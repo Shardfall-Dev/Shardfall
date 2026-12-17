@@ -103,3 +103,35 @@ test('O-01: town walls and shut doors stop the server\'s sight, as the game\'s',
   const p1 = join(w, 'Ann', cx, cy - 1, GH.veteran()), p2 = join(w, 'Bo', cx, cy + 1, GH.veteran()); w.step(); p1.s.x = cx; p1.s.y = cy - 1; p2.s.x = cx; p2.s.y = cy + 1;
   hold(w, p1, 'magery.05'); assert.match(String(w.cast(p1.characterId, { op: 'release', nid: p2.nid })), /line of sight/i);
 });
+
+/* owner 2026-12-17 (gameplay audit III, item 6): the same for a grey or red's pet. A Greenhand's friendly spell at it is refused and
+   stays held; Circle of Protection / Circle of Cure pass over it. An innocent's pet is helped as before, and a veteran helps any. */
+test('O-03 (audit III): a Greenhand cannot heal, bless or ward a grey or red\'s pet; an innocent\'s pet is helped', () => {
+  const { w, out } = world(); const p = openPatch(); const pop = w.populations.get('realm')!; pop.clear();
+  const gh = join(w, 'Fern', p.x, p.y, GH.fresh()), red = join(w, 'Vesk', p.x + 3, p.y, GH.veteran()), grey = join(w, 'Mott', p.x + 3, p.y + 2, GH.veteran()), blue = join(w, 'Bo', p.x, p.y + 2, GH.veteran());
+  w.step(); lawless(w, [grey], [red]);
+  const key = DATA.spawners.find(s => s.type === 'hound' && !/^(sm|fx|mimic|pet|tm):/.test(s.key))!.key;
+  const petOf = (o: Actor, dx: number, dy: number) => { const c = pop.spawnAt(key, p.x + dx, p.y + dy)!; assert.ok(c); c.pet = { owner: o.characterId, ownerName: o.info.name, row: '', order: 'stay', tgt: 0, ready: 0, loyal: SF.SK.LOYALTY.max } as any; c.hp = 5; return c; };
+  const redPet = petOf(red, 1, 0), greyPet = petOf(grey, 1, 1), bluePet = petOf(blue, 0, 1);
+  for (const c of [redPet, greyPet]) {
+    hold(w, gh, 'magery.04'); const why = w.cast(gh.characterId, { op: 'release', nid: c.nid });
+    assert.ok(why && why.includes(GH.RENOUNCE_LINE) && /still held/.test(why), 'refused with the prompt: ' + why);
+    assert.ok(gh.mg.held, 'still held'); assert.equal(gh.mg.readyAt, 0, 'no recovery'); assert.equal(c.hp, 5, 'no heal');
+    hold(w, gh, 'magery.15'); assert.ok(String(w.cast(gh.characterId, { op: 'release', nid: c.nid })).includes(GH.RENOUNCE_LINE), 'no ward either');
+  }
+  hold(w, gh, 'magery.04'); assert.equal(w.cast(gh.characterId, { op: 'release', nid: bluePet.nid }), null, 'an innocent\'s pet may be healed'); assert.ok(bluePet.hp > 5);
+  /* Circle of Protection on the Greenhand: the innocent's pet is warded, the grey and red pets are passed over */
+  out.length = 0; hold(w, gh, 'magery.26'); assert.equal(w.cast(gh.characterId, { op: 'release', nid: gh.nid }), null);
+  const ev = out.map(m => m[2]).find(e => e.k === 'spell' && e.id === 'magery.26' && e.warded)!; assert.ok(ev, 'the ring went out');
+  assert.ok(ev.warded.includes(bluePet.nid)); assert.ok(!ev.warded.includes(redPet.nid) && !ev.warded.includes(greyPet.nid), JSON.stringify(ev.warded));
+  /* Circle of Cure the same: a poisoned red's pet is not cured by a Greenhand */
+  redPet.poison = { tier: 1, ticks: 4, next: w.now + 5, src: 0 } as any; out.length = 0; hold(w, gh, 'magery.25'); assert.equal(w.cast(gh.characterId, { op: 'release', nid: gh.nid }), null);
+  const cev = out.map(m => m[2]).find(e => e.k === 'spell' && e.id === 'magery.25' && e.cured)!; assert.ok(!cev.cured.includes(redPet.nid) && !cev.failed.includes(redPet.nid), JSON.stringify(cev));
+  out.length = 0; hold(w, blue, 'magery.25'); assert.equal(w.cast(blue.characterId, { op: 'release', nid: redPet.nid }), null);
+  const vev = out.map(m => m[2]).find(e => e.k === 'spell' && e.id === 'magery.25' && e.cured)!; assert.ok(vev.cured.includes(redPet.nid) || vev.failed.includes(redPet.nid), 'a veteran\'s ring does reach it: ' + JSON.stringify(vev));
+  /* a veteran helps any pet (the law's own rules apply) */
+  hold(w, blue, 'magery.04'); assert.equal(w.cast(blue.characterId, { op: 'release', nid: redPet.nid }), null); assert.ok(redPet.hp > 5);
+  /* revoked: no longer refused */
+  w.renounceGreenhand(gh.characterId); w.step(); w.renounceGreenhand(gh.characterId); assert.equal(GH.active(gh.gh), false);
+  hold(w, gh, 'magery.04'); greyPet.hp = 5; assert.equal(w.cast(gh.characterId, { op: 'release', nid: greyPet.nid }), null); assert.ok(greyPet.hp > 5);
+});

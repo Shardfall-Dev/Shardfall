@@ -9,7 +9,7 @@ args = [a for a in sys.argv[1:] if not a.startswith('--')]
 shots = sys.argv[sys.argv.index('--shots') + 1] if '--shots' in sys.argv else None
 if shots and shots in args: args.remove(shots)
 if shots: os.makedirs(shots, exist_ok=True)
-f = os.path.abspath(args[0] if args else 'Shardfall_v0.317.html'); chrome = args[1] if len(args) > 1 else os.environ.get('CHROME', '/usr/bin/google-chrome')
+f = os.path.abspath(args[0] if args else 'Shardfall_v0.318.html'); chrome = args[1] if len(args) > 1 else os.environ.get('CHROME', '/usr/bin/google-chrome')
 fails, errs = [], []
 def check(ok, msg, got=None):
   print(('ok   ' if ok else 'FAIL ') + msg + ('' if ok or got is None else '  (got ' + json.dumps(got)[:500] + ')'))
