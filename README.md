@@ -96,6 +96,8 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `src/liarskeep.js` — Liar's Keep (tier 2), the ruined tower of illusions on Moonglen: three levels added to `LEVELS` after Hollowdeep's, halls and passages from its own seeded stream, mimic chests, false walls opened by levers, rock faces that roll from `SF.DUNGEON_ORE` lk1–lk3, creatures by level (harder with depth), the False King (a scaled, gold-painted, crowned boss mummy that splits into reflections) and props from the `keep-v1` Blender kit (`docs/art/ENVKIT_KEEP_V1.md`). Test: `python3 tests/liarskeep-smoke/run.py Shardfall_vX.html`.
 - `src/giltmaw.js` — Gilt Maw (tier 4), the serpent-swallowed treasury above Vespar: three levels added to `LEVELS` after Liar's Keep's (south-east sea pockets), halls and passages from its own seeded stream, trapped chests, hoard piles that pay gold, wake serpents and curse the greedy (`GM_GREED`), rock faces that roll from `SF.DUNGEON_ORE` gm1–gm3, creatures by level (harder with depth), the Gilded Wyrm (a scaled, gold-painted boss giant serpent that calls its brood) and props from the `keep-v1` Blender kit. Test: `python3 tests/giltmaw-smoke/run.py Shardfall_vX.html`.
 - `src/storeys.js` — two-storey buildings (Building shapes Stage 4): upper floors as sealed sea pockets linked by stairs, drawn over their buildings a storey up; `STOREY_PLAN` names the buildings. Test: `python3 tests/storeys-smoke/run.py Shardfall_vX.html`.
+- `src/paperdoll-art.js` — painted gear layers for the paper doll (generated: `python3 tools/art-pipeline/build_paperdoll_gear.py --embed` from `assets/art/creation/paperdoll-v1/gear/`).
+- `src/paperdoll.js` — the painted paper doll: the creation portrait dressed in worn gear (Character window) and the read-only paper doll of another player or NPC (double-click).
 - `src/creation-ui.js` — the title screen and the four-step character creator (identity and appearance, profession, stats and skills, town and review) with the live portrait and world-sprite preview; it starts the game loop.
 - `src/equipment-ui.js` — the equipment UI: paper doll window, backpack (search, sorts, filters, split and merge, virtualized grid), item tooltips with comparison, drag and drop, context menu, the Armor crafting category.
 - `src/hud-ui.js` — the HUD UI (v0.29): the delayed item tooltip, the item information popup with actions and drop confirmation, one popup manager (Escape order, outside taps never reach the world) and the compact target frame with its retention rules (`TARGET_RETAIN`).
@@ -229,12 +231,75 @@ Art only. The archer now plays a proper Ludo-animated draw instead of the old si
 - Clip: three Ludo presets (`bow_notch_quaternius`, `bow_aim_neutral_quaternius`, `bow_shoot_quaternius`, 1.5 credits) in `assets/art/ludo/hero-male-clips/v1.3.0`, played in order by `import_ludo_base.py` (`+` joins files, `file@a:b` keeps seconds a to b). The female body reuses them (same skeleton).
 - Re-rendered with `build_hero3d.py --clips Bow --force` on the owner's PC: every outfit, helmet, shield, piece and the bow weapons, both bodies. Before/after: `docs/art/bow/`.
 
+## vNEXT — Painted paper doll in game; the creator preview follows hair and skin
+
+- **Creator preview:** the small world figure in character creation now follows your hair colour, a bald head and your skin tone (it used to draw one fixed figure with only the shirt tinted). Your own figure in the world gets the same hair, bald and skin look. The 3D sheets have one hairstyle and no beards, so other hairstyles and beards are not in the world figures yet (the creator says so); they need hair and beard renders in Blender on the owner's PC.
+- **Painted paper doll:** the Character window shows the creator's painted portrait wearing what you wear: chest, arms, gloves, leggings, boots and gorget of plate, chain, ring, leather, studded, bone and dragon; ten helmets; four shields; all in their material colour (valorite is blue). Weapons hang from the right hand, closed into a fist round the grip: one painting per family (sword, curved sword, dagger, axe, great axe, mace, hammer, polearm, spear, staff, bow, crossbow), the metal in its material colour, sized to the body. The arm stays the suit's own, so the sleeve, gauntlet or bare skin always matches what is worn; the fist is the worn gloves' own (painted per set), or a bare fist in your skin tone. Anything outside those families falls back to the gear art. Under a helmet the head is drawn bald so hair does not poke through. The 3D world figure stays as a small inset. Pieces with no painted layer yet (robes, cloaks, tabards, aprons, jewellery) are listed under the doll as "Not painted yet".
+- **Other people's paper dolls:** in peace, double-click (or double-tap) another player, an adventurer or a townsperson to open their paper doll: their painted figure, name and title, and their worn pieces. Online it uses the look and gear the server already sends. Escape or × closes it; it closes when they leave.
+- Art: Ludo `editImage` picks of the creation figures (14 suits, 20 helmets, 8 shields, 16 fists) and 12 `createImage` weapon paintings, about 106 credits with retries, owner-approved; `tools/art-pipeline/build_paperdoll_gear.py --embed` cuts them into layers (`assets/art/creation/paperdoll-v1/gear-pack/`, `src/paperdoll-art.js`). No save change.
+- `src/paperdoll.js`, test `tests/paperdoll-smoke/run.py` (painted doll per set, valorite colour, every weapon has a held painting and every glove set a fist on both bodies, a townsperson's doll, Escape).
+
+## vNEXT — Every new character starts in Abeerdoom
+
+- The creator has no start-town step any more: its last step is **Review**, which says every traveller begins in Abeerdoom, the royal capital (owner, 2026-12-17). Offline and online.
+- Online the server ignores any town a client sends and creates the character in Abeerdoom (`START_TOWN`, default `abeerdoom`; any other value except `chosen` in the test suite refuses to start). Existing characters keep their town and position. No save change.
+- Tests: `tests/server/start-town.test.ts` (a sent town is ignored, a missing town is fine, an existing character keeps its town, production refuses `chosen`); `tests/creation-smoke/run.py` (no town choice, the new character is bound to Abeerdoom).
+
+## vNEXT — Server security updates: web framework and WebSocket library (launch PL-05-01)
+
+- `fastify` 5.8.5 → 5.12.10, `ws` 8.21.3 → 8.23.3, `@fastify/static` 8.2.0 → 11.0.0: clears all 3 high and 2 moderate `npm audit --omit=dev` advisories (one is a memory-exhaustion attack on WebSocket servers). Nothing changes for players.
+- Fastify 5.12 stopped honouring a bare proxy hop count (`TRUST_PROXY=1`): every player would have shared the proxy's address, so the per-address connection and rate limits would have become realm-wide. `server/src/config/trust-proxy.ts` keeps the hop count but believes forwarded addresses only when the direct peer is a private address (Fly.io's proxy); a client that reaches the server directly is never believed. Tests: `tests/server/unit/trust-proxy.test.ts`, `origin-lock.test.ts`.
+
+## vNEXT — Website fixes from the launch audit (no game change)
+
+Website and wiki only. The launch website audit of 2026-12-16 (branch `qa/launch-website-audit-2026-12-16`,
+`docs/audits/LAUNCH_WEBSITE_QA_2026-12-16.md`) found the site pointing search engines at the old development host, an empty
+gallery, dead links, a drawer that would not close and internal references in the text.
+
+- One public address, `site/content/site.json` (`https://anniabreen.com/`): canonical links, Open Graph (with image size and
+  alt), Twitter cards, structured data (WebSite + VideoGame on home, NewsArticle on dispatches) and both sitemaps come from it;
+  `--origin=` builds a preview. `tools/site/root_files.js` writes the root `robots.txt`, a sitemap index and a root 404 page
+  (`pages.yml`).
+- The screenshot gallery is built from all 45 records of `site/content/screenshots.json` (subject filter, a viewer that closes
+  on Escape and gives focus back, staged scenes labelled); the home page leads with the trailer, three calls to action, a short
+  pitch and four pictures from the game; the Mage and Tamer cards link to their guides; the law card shows Greenhand.
+- The trailer keeps its 16:9 box while loading and, if the video fails, brings the poster back with a message and a direct link.
+  The phone contents drawer has a close button, closes on Escape or a tap outside, keeps focus inside while open.
+- Copy checked against the code: the creator's starting town (Abeerdoom by default, others selectable), "up to three" starting
+  skills, Greenhand (account-wide online, no stealing either way), the offline build vs the online realm (FAQ). Feature-row
+  ids, PR numbers and repository paths removed from every public page; status tables lose their "Rows" column.
+- Release gate: `--release=fixture.json` builds a gate state without touching `release.json`; an open gate needs an
+  `https://` play address, an unknown state fails the build.
+- Tests: `tests/check-site.py` gains checks for the host of every canonical/OG URL and sitemap entry, internal references,
+  row-id columns, the news archive, the gallery count, the four cards' links, one h1 per page, doubled titles, and open/closed
+  gate fixtures. New browser suite `tests/site-smoke/pages.py` (CI `sitepages`): every site and wiki page at 1366 and 390 px
+  with no page error, console error, failed request or sideways scroll; a crawl of every local link; seven screen sizes; the
+  drawer, the gallery and the trailer (playing and failing).
+- Website at the domain root (owner, 2026-12-17): `anniabreen.com/` is the website, the wiki stays at `/wiki/`, and the
+  offline single-player build moves to `/play/` (the playtest link is now `anniabreen.com/play/`). Old `/launch/…` pages and
+  the old root `Shardfall_v….html` redirect (stub pages plus the root 404), `robots.txt` keeps search engines out of `/play/`.
+  The online Play button stays off until the owner opens the realm. `check-site.py` and `pages.py` check the redirects, the
+  `/play/` build and that no page links the game.
+- The published game is locked (owner, 2026-12-17: nobody may play it while the website is shown): `tools/site/lock_game.js`
+  gzips and encrypts the build (AES-256-GCM, PBKDF2-SHA-256 key) into `play/game.bin` behind a small password page that
+  decrypts it in the browser and remembers the key on that device. The password is the repository secret `PLAY_PASSWORD`
+  (never committed); without it Pages publishes a closed page and no game. The site has no offline button while it is locked.
+  Limit: the repository is public and holds the built game, so this closes the website, not GitHub.
+
 ## vNEXT — Website and wiki tables fit the page
 
 Website and wiki only (no game change). The owner saw Magery's spell rows hundreds of pixels tall and other tables scrolling sideways.
 
 - `site/src/js/site.js` fits every table to its column: a table too wide (or with a squeezed column) first tries a compact setting, then becomes one card per row with each cell under its column's name (`site.css` `t-compact`, `t-stack`). Without scripts the old sideways scroll stays. The wiki's two bare trade tables get their wrapper.
 - `tests/site-smoke/tables.py` (in the CI browser suites) builds the site and wiki and opens all 44 pages with tables at 1280 and 390 px: no table wider than its box, no page wider than the screen, no squeezed cell. Before the fix: 53 problems; after: 0.
+
+## vNEXT — A news panel for the website (anniabreen.com/admin)
+
+Website only (no game change). Owner, 2026-12-16: edit the website news himself, from a phone.
+
+- `site/admin/`: Sveltia CMS (free, git-based). Publish commits the dispatch to `site/content/news/` on `main` and Pages rebuilds the site. Sign-in with a GitHub token (no setup) or a free Cloudflare Worker later (`site/admin/README.md`). Published at `/admin/` by `pages.yml`.
+- `.github/workflows/news-discord.yml` + `tools/site/news_discord.js`: a new dispatch is announced on Discord once the secret `DISCORD_NEWS_WEBHOOK` is set.
+- The site's front matter reader takes the YAML the panel writes (quoted text, block lists, folded lines); `check-site.py` checks it. Fixed on the way: `news/index.md` was listed as a dispatch called "index" on the home page, and a quoted title showed its quotes (Greenhand guide).
 
 ## vNEXT — One crafting window with search, favourites and the outcome side by side (CRAFT-14a)
 

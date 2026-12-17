@@ -13,7 +13,7 @@ const UUID = { type: 'string', pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0
 // the creation payload: exactly the choices a player makes in the creator. Unknown fields (gold, items, skill values…) are refused.
 const LOOK = { type: 'object', additionalProperties: false, required: ['body', 'skinTone', 'hairStyle', 'hairColor', 'facialHairStyle', 'facialHairColor', 'clothingColor', 'cloak'],
   properties: Object.fromEntries(['body', 'skinTone', 'hairStyle', 'hairColor', 'facialHairStyle', 'facialHairColor', 'clothingColor', 'cloak'].map(k => [k, { type: 'string', maxLength: 24 }])) } as const;
-const CREATE = { type: 'object', additionalProperties: false, required: ['name', 'look', 'str', 'dex', 'int', 'skills', 'town'], properties: {
+const CREATE = { type: 'object', additionalProperties: false, required: ['name', 'look', 'str', 'dex', 'int', 'skills'], properties: {
   name: { type: 'string', maxLength: 64 }, look: LOOK, str: { type: 'integer' }, dex: { type: 'integer' }, int: { type: 'integer' },
   skills: { type: 'array', maxItems: 8, items: { type: 'array', minItems: 2, maxItems: 2, items: [{ type: ['string', 'null'], maxLength: 40 }, { type: 'integer' }] } },
   town: { type: 'string', maxLength: 24 } } } as const;

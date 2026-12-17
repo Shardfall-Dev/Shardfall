@@ -1,0 +1,15 @@
+{
+ "_": "how each held weapon (held-<family>.webp, painted upright) hangs from the figure's closed right fist: grip = where the fist closes, as a fraction of the painting's height from its top; flip = turned head or point down; len = its length as a fraction of the figure's height",
+ "sword":    {"grip": 0.85, "flip": true,  "len": 0.40},
+ "curved":   {"grip": 0.84, "flip": true,  "len": 0.38},
+ "dagger":   {"grip": 0.80, "flip": true,  "len": 0.20},
+ "axe":      {"grip": 0.88, "flip": true,  "len": 0.30},
+ "greataxe": {"grip": 0.50, "flip": false, "len": 0.55},
+ "mace":     {"grip": 0.82, "flip": true,  "len": 0.30},
+ "hammer":   {"grip": 0.88, "flip": true,  "len": 0.32},
+ "polearm":  {"grip": 0.59, "flip": false, "len": 1.05},
+ "spear":    {"grip": 0.59, "flip": false, "len": 1.05},
+ "staff":    {"grip": 0.55, "flip": false, "len": 0.95},
+ "bow":      {"grip": 0.52, "flip": false, "len": 0.60},
+ "crossbow": {"grip": 0.20, "flip": false, "len": 0.38}
+}

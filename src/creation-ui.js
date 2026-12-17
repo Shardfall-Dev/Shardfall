@@ -4,7 +4,7 @@
    wizard, and nothing is saved until boot() succeeds with a payload that SF.CREATION.validate accepts (the same validator boot
    runs again). The rules live in src/creation.js; this file is only the screen. It also starts the game loop (last line). */
 const CR = SF.CREATION;
-const CC_STEPS = ['Identity', 'Profession', 'Stats & Skills', 'Town & Review'];
+const CC_STEPS = ['Identity', 'Profession', 'Stats & Skills', 'Review'];   // no start-town step: everyone begins in Abeerdoom (owner, 2026-12-17)
 const CC_GROUPS = SF.SKILL_GROUPS;   // the classic skill-window groups (src/rules.js)
 const CCD = { screen: 'home', step: 0, name: '', look: CR.defaultLook('male'), tpl: 'swordsman', edited: false, pending: null, stats: [35, 20, 10], skills: [], town: 'abeerdoom', replace: false, facing: 0, guide: '', creating: false, err: '', tried: false };
 function ccSetTemplate(id) { const a = CR.template(id); if (!a) return; CCD.tpl = id; CCD.stats = a.stats; CCD.skills = a.skills; CCD.edited = false; CCD.pending = null; }
@@ -12,7 +12,7 @@ ccSetTemplate('swordsman');
 const ccSkillName = k => (SF.SKILL[k] || SF.SKILL[SF.skillKey(k)] || { n: String(k) }).n;   // drafts may hold any spelling (tests, old links)
 const ccSum = a => a.reduce((x, y) => x + y, 0);
 const ccSkillTotal = () => CCD.skills.reduce((x, r) => x + (r[0] ? r[1] : 0), 0);
-function ccPayload() { return { name: CCD.name, look: Object.assign({}, CCD.look), str: CCD.stats[0], dex: CCD.stats[1], int: CCD.stats[2], skills: CCD.skills.map(r => [r[0], r[0] ? r[1] : 0]), town: CCD.town }; }
+function ccPayload() { return { name: CCD.name, look: Object.assign({}, CCD.look), str: CCD.stats[0], dex: CCD.stats[1], int: CCD.stats[2], skills: CCD.skills.map(r => [r[0], r[0] ? r[1] : 0]), town: CCD.town }; }   // CCD.town is always Abeerdoom (owner, 2026-12-17: no start-town choice); only the test hook __CC.quick sets another, and the server ignores it
 function ccValidate() { return CR.validate(ccPayload()); }
 function ccMarkEdited() { const m = CR.matchTemplate(CCD.stats, CCD.skills); CCD.edited = !m || m !== CCD.tpl; if (m) CCD.tpl = m; }
 const ccTplName = () => CCD.edited ? 'Custom' : CR.TEMPLATE[CCD.tpl].n;
@@ -66,13 +66,16 @@ function drawDoll(cv, look) {
   const k = Math.max(1, Math.floor(Math.min(cv.width / out.width, cv.height / out.height))); g2.drawImage(out, Math.round((cv.width - out.width * k) / 2), Math.round(cv.height - out.height * k), out.width * k, out.height * k);
 }
 /* ---- the world sprite: the same 3D sheets the game draws (HERO3D, src/hero3d-art.js): the chosen body in the common clothes, in the shirt colour picked ---- */
+/* the world preview: the creator's look drawn by the world's own renderer (drawFigure3D → drawPlayer3D, src/game.js), so hair
+   colour, bald and skin tone show here exactly as they will in the world; the figure is cropped from its 128 px cell */
+const CCS = { cv: null };
 function ccSpriteFrame(cv, t) {
   const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); g.imageSmoothingEnabled = false;
   if (H3.off || typeof HERO3D === 'undefined') return;
-  const body = CCD.look.body === 'female' && HERO3D.have.female ? 'female' : 'male', im = h3Sheet(body, 'outfit_common', 'Walk', false); if (!im) return;   // still loading: empty, the next frame tries again
-  const C = HERO3D.cell[0], n = (HERO3D.clips.Walk || { n: 8 }).n, f = Math.floor(t * 9) % n, hx = SF.GEAR && SF.GEAR.clothHex ? SF.GEAR.clothHex(CCD.look) : null, shirt = typeof hx === 'string' && /^#[0-9a-f]{6}$/i.test(hx) ? hx.toLowerCase() : null;
-  const st = shirt ? n3Strip({ key: 'cc' + body + shirt, body, shirt, trous: null, force: true }, 'Walk', CCD.facing, im) : null;
-  if (st) g.drawImage(st, f * C + 24, 14, 80, 104, 0, 0, cv.width, cv.height); else g.drawImage(im, f * C + 24, CCD.facing * C + 14, 80, 104, 0, 0, cv.width, cv.height);   // the figure, cropped from its 128 px cell
+  const n = (HERO3D.clips.Walk || { n: 8 }).n, f = Math.floor(t * 9) % n, C = HERO3D.cell[0];
+  const o = CCS.cv || (CCS.cv = document.createElement('canvas')); o.width = o.height = C; const og = o.getContext('2d'); og.clearRect(0, 0, C, C);
+  if (!drawFigure3D(og, { look: CCD.look }, 'Walk', f, CCD.facing, HERO3D.anchor[0], HERO3D.anchor[1])) return;   // still loading: empty, the next frame tries again
+  g.drawImage(o, 24, 14, 80, 104, 0, 0, cv.width, cv.height);
 }
 let CC_RAF = 0;
 function ccAnimate(ts) { CC_RAF = 0; if ($('#cc').hidden || CCD.screen !== 'wiz') return; const cv = $('#ccsprite'); if (cv) ccSpriteFrame(cv, ts / 1000); CC_RAF = requestAnimationFrame(ccAnimate); }
@@ -92,11 +95,15 @@ function ccArtLoad() {
     load(E.fig, 'image/webp', d => B.fig = d); load(E.skin, 'image/png', d => B.skin = d); load(E.cloth, 'image/png', d => B.cloth = d);
     for (const kind of ['hair', 'beard']) for (const n of Object.keys(E[kind])) load(E[kind][n], 'image/png', d => B[kind][n] = d);
   }
-  Promise.all(jobs).then(() => { CCA.st = 2; if (!$('#cc').hidden) ccPreview(); });
+  Promise.all(jobs).then(() => { CCA.st = 2; if (!$('#cc').hidden) ccPreview(); const w = CCA.wait || []; CCA.wait = []; for (const f of w) try { f(); } catch (_) { } });
 }
-function ccPaper(cv, look) {
-  if (CCA.st !== 2) { ccArtLoad(); return false; }
-  const B = CCA.B[look.body === 'female' ? 'f' : 'm']; if (!B || !B.fig || !B.skin || !B.cloth) return false;
+/* the painted figure for a look, as a 300 x 420 canvas (cached per look: the paper doll in game repaints often); null while decoding,
+   then onReady runs once the layers are in */
+const CCA_FIG = new Map();
+function ccPaperCanvas(look, onReady) {
+  if (CCA.st !== 2) { if (onReady) (CCA.wait || (CCA.wait = [])).push(onReady); ccArtLoad(); return null; }
+  const B = CCA.B[look.body === 'female' ? 'f' : 'm']; if (!B || !B.fig || !B.skin || !B.cloth) return null;
+  const lk = SF.CREATION.lookKey(look); let o = CCA_FIG.get(lk); if (o) return o;
   const W = SF.CREATION_ART.w, H = SF.CREATION_ART.h, out = new Uint8ClampedArray(B.fig);
   const sk = ccHex((CR.SKIN_ID[look.skinTone] || CR.SKIN[1]).hex), cl = ccHex((CR.CLOTH_ID[look.clothingColor] || CR.CLOTHING[0]).hex);
   const lum = (r, g, b) => .299 * r + .587 * g + .114 * b, sl = lum(...B.skinMean), cll = lum(...B.clothMean);
@@ -109,7 +116,11 @@ function ccPaper(cv, look) {
   const over = (L, hex) => { if (!L) return; const t = ccHex(hex); for (let i = 0; i < out.length; i += 4) { const a = L[i + 3] / 255; if (!a) continue; const k = L[i] / 190; for (let c = 0; c < 3; c++) out[i + c] = out[i + c] * (1 - a) + Math.min(255, t[c] * k) * a; out[i + 3] = Math.max(out[i + 3], L[i + 3]); } };
   over(B.hair[look.hairStyle], (CR.HCOL_ID[look.hairColor] || CR.HAIR_COLORS[1]).hex);
   if (look.body !== 'female') over(B.beard[look.facialHairStyle], (CR.HCOL_ID[look.facialHairColor] || CR.HAIR_COLORS[1]).hex);
-  const o = document.createElement('canvas'); o.width = W; o.height = H; o.getContext('2d').putImageData(new ImageData(out, W, H), 0, 0);
+  o = document.createElement('canvas'); o.width = W; o.height = H; o.getContext('2d').putImageData(new ImageData(out, W, H), 0, 0);
+  if (CCA_FIG.size > 24) CCA_FIG.delete(CCA_FIG.keys().next().value); CCA_FIG.set(lk, o); return o;
+}
+function ccPaper(cv, look) {
+  const o = ccPaperCanvas(look); if (!o) return false;
   const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
   g.drawImage(o, 0, 0, cv.width, cv.height); return true;
 }
@@ -118,7 +129,7 @@ function ccPreview() {
   const n = $('#ccpname'); if (n) n.textContent = CR.cleanName(CCD.name) || 'Unnamed';
   const t = $('#ccptpl'); if (t) t.textContent = ccTplName() + ' · ' + (CCD.look.body === 'female' ? 'Female' : 'Male');
   const p = CR.preview(CCD.stats), dv = $('#ccderived'); if (dv) dv.innerHTML = `<span>Health</span><b>${p.hp}</b><span>Stamina</span><b>${p.stam}</b><span>Mana</span><b>${p.mana}</b><span>Carry</span><b>${Math.round(p.carry)}</b>`;
-  const ws = $('#ccwnote'); if (ws) ws.textContent = 'The portrait shows every choice. In the world your traveller shows the body you chose and your shirt colour.';   // checked in the world on the 3D sprites (hero3d v1.1.0)
+  const ws = $('#ccwnote'); if (ws) ws.textContent = 'The portrait shows every choice. In the world your traveller shows your body, skin tone, hair colour (or a bald head) and shirt colour; other hairstyles and beards are not in the world figures yet.';   // checked in the world on the 3D sprites (hero3d v1.1.0)
 }
 
 /* ---- markup helpers ---- */
@@ -156,12 +167,10 @@ function ccStepHtml() {
     <details class="ccguide"${CCD.guide ? ' open' : ''}><summary>Skill guide</summary><input id="ccgq" type="search" placeholder="Search skills" value="${esc(CCD.guide)}" aria-label="Search skills" autocomplete="off"><div id="ccglist">${ccGuideHtml()}</div></details></div>
     <div class="ccrow">${ccBtn('reset', 'Reset to ' + esc(CR.TEMPLATE[CCD.tpl].n))}</div>`;
   }
-  // step 3: town and review
+  // step 3: review (the town is always Abeerdoom)
   const v = ccValidate(); const val = v.ok ? v.value : null; const kit = val ? CR.kit(val) : null; const sv0 = CCD.online ? null : ccSaved();
-  return `<h2>Starting town &amp; review</h2>
-    <div class="cctowns" role="radiogroup" aria-label="Starting town">${CR.TOWNS.map(t => { const on = CCD.town === t.id, rec = CR.TEMPLATES.filter(x => x.town === t.id && !x.advanced).map(x => x.n);
-      return `<button type="button" role="radio" aria-checked="${on}" class="cctown ${on ? 'on' : ''}" data-c="town" data-t="${t.id}"><b>${esc(t.n)}</b>${t.capital ? '<span class="ccbadge">Recommended · first lessons</span>' : t.tutorial ? '<span class="ccbadge">Small tutorial isle</span>' : ''}<span class="ccnote">${esc(t.d)}</span><span class="cctk">${t.services.map(esc).join(' · ')}</span>${rec.length ? `<span class="ccnote">Suits: ${esc(rec.join(', '))}</span>` : ''}</button>`; }).join('')}</div>
-    ${CCD.town !== 'quay' ? '<p class="ccnote">The Quay\'s tutorial (Wren and the Shore Beacon) stays at Saltmarsh Quay; you can sail there from Vespar (the royal packet from Abeerdoom goes to Vespar).</p>' : ''}
+  return `<h2>Review</h2>
+    <p class="ccnote cctownfix">Every traveller begins in <b>Abeerdoom</b>, the royal capital: bank, healer, trainers, every shop and your first lessons. Other towns are a road or a boat away.</p>
     <div class="ccsec ccrev"><div class="cchd"><span>Review</span></div>
     <div class="cckv"><span>Name</span><b>${esc(CR.cleanName(CCD.name) || '—')}</b><span>Body</span><b>${CCD.look.body === 'female' ? 'Female' : 'Male'}</b><span>Template</span><b>${esc(ccTplName())}</b>
     <span>Attributes</span><b>STR ${CCD.stats[0]} · DEX ${CCD.stats[1]} · INT ${CCD.stats[2]}</b><span>Skills</span><b>${CCD.skills.filter(r => r[0] && r[1] > 0).map(r => esc(ccSkillName(r[0])) + ' ' + r[1]).join(' · ') || '—'}</b><span>Town</span><b>${esc(CR.TOWN[CCD.town].n)}</b>
@@ -282,7 +291,6 @@ $('#cc').addEventListener('click', ev => {
   if (c === 'kv') { const r = CCD.skills[+d.i]; if (r && r[0]) { ccSetSkill(+d.i, r[1] + (+d.d)); ccLiveNumbers(); } return; }
   if (c === 'reset') { ccSetTemplate(CCD.tpl); ccRenderStep(); return; }
   if (c === 'gadd') { const i = CCD.skills.findIndex(r => !r[0]); if (i >= 0 && CR.creatable(d.k) && !CCD.skills.some(r => r[0] === d.k)) { CCD.skills[i] = [d.k, 0]; ccMarkEdited(); ccRenderStep(`select[data-i="${i}"]`); } return; }
-  if (c === 'town') { CCD.town = d.t; ccRenderStep(`[data-c=town][data-t="${d.t}"]`); return; }
   if (c === 'fix') { ccGoStep({ name: 0, look: 0, stats: 2, skills: 2, town: 3 }[d.f] || 0); return; }
   if (c === 'export') { ccExport(); return; }
   if (c === 'restore') { const g = readSave(SAVEKEY + '.lastgood'); if (g.save) { const cur = readSave(); backupRaw('.damaged', cur.raw); try { localStorage.setItem(SAVEKEY, g.raw); } catch (e) { } CC.bootErr = ''; } ccRender(); return; }
@@ -316,6 +324,6 @@ window.__CC = {
   // quick({ name, template, town, look, stats, skills, replace, greenhand }) → true when the game started (greenhand: true for a Greenhand; tests default to a veteran)
   quick(o) { o = o || {}; CCD.screen = 'wiz'; ccSetTemplate(o.template || 'swordsman'); CCD.name = o.name || 'Tess'; CCD.look = Object.assign(CR.defaultLook((o.look && o.look.body) || 'male'), o.look || {});
     if (o.stats) CCD.stats = o.stats.slice(); if (o.skills) { CCD.skills = o.skills.map(r => r.slice()); while (CCD.skills.length < SF.CREATE_SKILL_SLOTS) CCD.skills.push([null, 0]); ccMarkEdited(); }
-    CCD.town = o.town || 'quay'; CCD.replace = o.replace !== false; CCD.step = 3; CC.testVeteran = o.greenhand !== true; ccRender(); try { return ccCommit(); } finally { CC.testVeteran = false; } } };   // a test's character is a veteran unless it asks to be a Greenhand (src/greenhand.js)
+    CCD.town = o.town || 'quay'; CCD.replace = o.replace !== false; CCD.step = 3; CC.testVeteran = o.greenhand !== true; ccRender(); try { return ccCommit(); } finally { CC.testVeteran = false; CCD.town = 'abeerdoom'; } } };   // a test's character is a veteran unless it asks to be a Greenhand (src/greenhand.js)
 
 if (!ONLINE.bootFromUrl()) ccRender(); resize(); requestAnimationFrame(loop);
