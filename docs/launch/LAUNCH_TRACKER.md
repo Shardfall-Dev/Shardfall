@@ -15,6 +15,7 @@ Last update: 2026-12-17 00:40 UTC.
 | PL-01-03 | Website HTTPS enforced | owner | — | P0 | GitHub Pages "Enforce HTTPS" ticked | handoff step 1 | open |
 | PL-01-04 | `test.anniabreen.com`: Fly certificate + DNS (grey) | owner | — | P0 | cert issued; health answers on the name | handoff steps 2–3 | open |
 | PL-01-05 | Orange cloud + SSL Full (strict); WSS through Cloudflare | owner, lead checks | 01-04 | P0 | game connects and plays over `wss://test.anniabreen.com` | handoff step 4 | open |
+| PL-01-05b | Cloudflare Access (free Zero Trust, email PIN, allow-list) on `anniabreen.com/play` (owner yes 12-17) | owner, lead checks | 01-05, #587 game under /play only | P1 | private window gets the PIN page; /launch and /wiki stay open | OWNER_STEPS.md step 4b | open |
 | PL-01-06 | Origin lock (`CF_ORIGIN_SECRET`) on staging; direct `*.fly.dev` refused; player IP = client IP | owner + lead | 01-05 | P0 | probe: direct hit 403, via CF 200; `/api/ready` shows client IPs, not Cloudflare's | code #563; handoff step 5 | open |
 | PL-01-07 | Database certificate verification (`DATABASE_CA_CERT`, `DATABASE_SSL=verify`) | owner (download CA) + lead | — | P1 | staging boots with verify; probe ready db true | — | open |
 | PL-01-08 | Staging/production isolation | lead | — | P0 | separate Supabase orgs, Fly apps, GH environments, keys; no shared secret | handoff §1 (separate orgs, envs) | partly verified (prod not deployed) |

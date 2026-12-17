@@ -3,7 +3,7 @@
 Owner brief: Asmax, 2026-12-16 ("Public Launch Masterplan V1.0", workstreams PL-01 to PL-15). This file is the plan and the
 dependency graph. Live status is in [LAUNCH_TRACKER.md](LAUNCH_TRACKER.md); the gates in [RELEASE_GATES.md](RELEASE_GATES.md);
 risks in [RISK_REGISTER.md](RISK_REGISTER.md); the final decision sheet in [GO_NO_GO.md](GO_NO_GO.md). Hosting state and the
-owner's next steps: [HOSTING_HANDOFF.md](HOSTING_HANDOFF.md) (from PR #594).
+owner's next steps: [HOSTING_HANDOFF.md](HOSTING_HANDOFF.md) (from PR #594) and the ordered list [OWNER_STEPS.md](OWNER_STEPS.md).
 
 **Goal:** prove, with evidence, that the existing game is stable, secure and operable for a public population with permanent
 characters. Not more features. Public beta is aimed at December 2026 only if the gates pass; player data integrity wins over the
