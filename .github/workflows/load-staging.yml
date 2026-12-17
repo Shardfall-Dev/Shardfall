@@ -31,7 +31,7 @@ on:
         description: 'soak: hours (at most 5 on a GitHub runner)'
         default: '1'
       mix:
-        description: 'role mix: launch (every role), default (the classic seven) or role=share,...'
+        description: 'role mix: launch (every role), gameplay (the owner''s 200-player gameplay test, with the database audit), default (the classic seven) or role=share,...'
         default: launch
       seed:
         default: '1'
@@ -92,6 +92,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Size check (over 100 bots or 2 h needs large)
         run: |
+          case "$MIX" in launch|gameplay|default) ;; *) echo "$MIX" | grep -Eq '^[a-z]+=[0-9.]+(,[a-z]+=[0-9.]+)*$' || { echo "::error::mix is launch, gameplay, default or role=share,..."; exit 1; } ;; esac
           if [ "$MODE" = ramp ]; then max=$(echo "$STAGES" | tr ',' '\n' | sort -n | tail -1); else max=$BOTS; fi
           echo "PEAK_BOTS=$max" >> "$GITHUB_ENV"
           if [ "$LARGE" != true ]; then
@@ -164,6 +165,7 @@ jobs:
           jq -r '.series[] | [.t, .bots, .connected, .tickAvg, .tickP99, .rssMB, .saveDepth, .cmdP99, .dbP99, .flyBusy, .flyBalance, .flyThrottle] | map(tostring) | join(",")' "$f"
           { echo "### Load test staging: $MODE ($(jq -r 'if .ok then "PASS" else "FAIL" end' "$f"))"; echo; echo "| window | bots | tick avg | p99 | >50 ms | cmd p99 | rss | Fly busy | balance | throttle |"; echo "|---|---|---|---|---|---|---|---|---|---|";
             jq -r '.windows[] | "| \(.name) | \(.connectedAtEnd)/\(.bots) | \(.tick.avgMs) | \(.tick.p99Ms) | \(.tick.overrunShare * 100) % | \(.commands.p99Ms) | \(.memory.rssMB) MB | \(.fly.busyAvg // "-") | \(.fly.balanceEnd // "-") | \(.fly.throttleMax // "-") |"' "$f";
+            jq -r 'if .dbAudit then "\nDatabase audit: \(if .dbAudit.ok then "ok" else "FAILED" end); gold drift \(.dbAudit.gold.driftStart // "-") → \(.dbAudit.gold.driftEnd // "-"); items \(.dbAudit.items.start // "-") → \(.dbAudit.items.end // "-"); characters reloaded \(.dbAudit.reload.ok // "-")/\(.dbAudit.reload.of // "-")" else empty end' "$f";
             echo; jq -r '.fails[] | "- " + .' "$f"; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
