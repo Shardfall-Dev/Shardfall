@@ -23,7 +23,7 @@ Run it in every PR that changes recipes, items, prices or shop lists, and commit
 
 ## Checking it against the built game
 
-On 2026-12-16 the built `Shardfall_v0.318.html`, opened in Chromium, had exactly the same 240 recipe ids and 386 item ids as this
+On 2026-12-16 the built `Shardfall_v0.319.html`, opened in Chromium, had exactly the same 240 recipe ids and 386 item ids as this
 tool (after `SF.SK.addInscription()`). To repeat: open the newest build with Playwright, wait for load, call
 `SF.SK.addInscription()`, and compare `SF.RECIPES.map(r => r.id)` and `Object.keys(SF.ITEMS)` with `recipes.json` / `items.json`.
 

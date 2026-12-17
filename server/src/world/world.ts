@@ -117,13 +117,14 @@ import SHX = require('../../../shared/ships');   // UOR-6: player ships (docs/de
 import { SHIPS, LINES as SHIP_LINES, SHIPWRIGHT, seaOf, shipView, holdsKey, nearPlank, STOREY_SEA, type ShipState } from './ships';   // UOR-6 step 2 (docs/server/SHIPS.md)
 import { castVeil, veilBroken, veilLeft, unveilChance, VEIL_LINES, type Veil } from './veil';   // MP-05-06b: Veil of Invisibility, Unveil
 import { MED_LINES, refuseMeditate, medWindow, armourBlocks, medActive, learnRefusal, type Meditation } from './meditation';   // MP-05-06b
-import { Townsfolk, FOLK, type Folk, type TownsfolkData } from './townsfolk';   // MP-04-02
+import { Townsfolk, FOLK, groundOf, smooth, type Folk, type TownsfolkData } from './townsfolk';   // MP-04-02
+import { RoundBudget, type RoundCtx, type RouteSearch as RoundSearch } from './walkround';   // 2026-12-17, AI audit stage 5
 import { NPC_FIGHT, type Fighter, type Blow, type Merchant, type FightProfile } from './merchant';   // MP-04-01c
 import * as HERALD from './herald';   // SBX-7: herald adverts at the town criers
 import type { RoadHost, RoadChar } from './roadlife';   // Living World part 2
 import type { Adv, AdvHost, Adventurers, FoeView, PreyView, BodyView } from './adventurers';   // MP-04-04d; MP-04-04e part 3
 import { Raids, type FightRow } from './raids';   // MP-04-01c
-import { Watch, WATCH, GUARD_FIGHTER, GUARD_CLOSE, townAt, guardPayload, type Guard, type Offender, type Beast, type WatchHost } from './watch';   // MP-04-03, the town watch (the PvP law, part 2)
+import { Watch, WATCH, GUARD_FIGHTER, GUARD_CLOSE, townAt, guardPayload, type Guard, type Offender, type Beast, type WatchHost, type RouteSearch } from './watch';   // MP-04-03, the town watch (the PvP law, part 2)
 import { TRADE, sideOf, otherOf, offerable, fingerprint, offerView, recheck as tradeRecheck, takeOut, putIn, packGold, type Trade as PlayerTrade, type Side as TradeSide, PET_TRADE_LINES, petOfferRefusal, petsAfter, HOUSE_TRADE_LINES, houseFingerprint, type HouseTradeView } from './trade';   // MP-08h-06: a house through the window   // UOR-3g: pets through the window   // MP-06-02
 import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, flaskDamage, type UseState, type Flask } from './use';
 import type { GuideFacts } from './guides';   // UOR-9c
@@ -547,6 +548,15 @@ export class World {
       creatureHitsFolk: (c, nid) => this.creatureHitsFolk(c, nid),
       raidIdle: c => { const R = this.raidsOf(c.realmId); return !!R && R.idle(c); },
       creatureGone: (c, died) => { const R = this.raids.get(c.realmId); if (R) R.gone(c, died); } };
+    /* 2026-12-17 (AI audit, AI-04): navigation telemetry in /api/metrics: the townsfolk's search queue (walkers waiting, the oldest
+       wait, the longest without nodes now and at worst, waits of recent searches p50/p95/p99/max in seconds, the budget's use), and
+       walkers stuck now; summed or maxed over the realms */
+    this.metrics.gauge('nav', () => {
+      const o: Record<string, number> = { pending: 0, walking: 0, stuckNow: 0, queueAgeMax: 0, starveMax: 0, starvePeak: 0, waitP50: 0, waitP95: 0, waitP99: 0, waitMax: 0, searches: 0, cached: 0, gaveUp: 0, jumps: 0, nodes: 0, fullTicks: 0, timeTicks: 0 };
+      const sum = ['pending', 'walking', 'stuckNow', 'searches', 'cached', 'gaveUp', 'jumps', 'nodes', 'fullTicks', 'timeTicks'];
+      for (const f of this.folk.values()) { const s = f.stats as unknown as Record<string, number>; for (const k in o) o[k] = sum.includes(k) ? o[k] + (s[k] || 0) : Math.max(o[k], s[k] || 0); }
+      return { folk: o };
+    });
   }
 
   start() { if (this.timer) return; let next = Date.now() + P.TICK_MS; const loop = () => { const t0 = performance.now(), late = Math.max(0, Date.now() - next); try { this.step(); } catch (e) { this.fault('tick', e); } const dt = performance.now() - t0; this.metrics.tick(dt, late); this.stats.lastStepMs = dt; this.stats.totalStepMs += dt; if (dt > this.stats.maxStepMs) this.stats.maxStepMs = dt; if (dt > P.TICK_MS) this.stats.overruns++; next += P.TICK_MS; const wait = Math.max(0, next - Date.now()); if (wait === 0) next = Date.now(); this.timer = setTimeout(loop, wait); }; this.timer = setTimeout(loop, P.TICK_MS); }
@@ -3703,7 +3713,22 @@ export class World {
       hour: () => this.creatureOpts ? this.creatureOpts.clock.hour() : null,
       hears: (r, x, y, rad) => { let n = false; this.near(r, x, y, rad, b => { if (b.kind === 'player' && !(b as Actor).ghost) n = true; }); return n; },
       door: (r, i, open, g) => this.folkDoor(r, i, open, g),
+      route: (_r, sx0, sy0, gx0, gy0, ok, pad, nodes) => this.guardRoute(sx0, sy0, gx0, gy0, ok, pad, nodes),
     };
+  }
+  /* 2026-12-17 (AI-03): a guard's tile path (watch.ts GNAV): the game's own search on the townsfolk's ground (every door open as
+     exported), narrowed by the guard's ok (his jurisdiction, what stands there now), smoothed; tile centres, the goal itself last */
+  private guardRoute(x0: number, y0: number, x1: number, y1: number, ok: (x: number, y: number) => boolean, pad: number, nodes: number): RouteSearch | null {
+    if (!this.terrain || !this.creatureOpts) return null;
+    const G = groundOf(this.terrain.world), [sx, sy] = G.snap(x0, y0), [gx, gy] = G.snap(x1, y1), W = G.w.W, H = G.w.H;
+    const S = this.creatureOpts.sim.newSearch({ sx, sy, gx, gy, passable: (x: number, y: number) => G.passable(x, y) && ok(x, y), canStep: G.canStep, minCost: 1, maxNodes: nodes, goalR: 1.5,
+      bounds: [Math.max(0, Math.min(sx, gx) - pad), Math.max(0, Math.min(sy, gy) - pad), Math.min(W - 1, Math.max(sx, gx) + pad), Math.min(H - 1, Math.max(sy, gy) + pad)] });
+    const r: RouteSearch = { status: 'running', expanded: 0, path: null, step: (n: number) => {
+      if (r.status !== 'running') return r.status;
+      const st = S.step(n); r.expanded = S.expanded;
+      if (st === 'found' && S.path) { const p = smooth(S.path, (ax: number, ay: number, bx: number, by: number) => G.clear(ax, ay, bx, by) && ok(ax, ay) && ok(bx, by)).map(([x, y]: number[]) => [x + .5, y + .5] as [number, number]); p.push([x1, y1]); r.path = p; }
+      return r.status = st === 'found' && !S.path ? 'failed' : st; } };
+    return r;
   }
   /* MP-04-03b: a creature the watch may keep fighting (npcThreat's first test): alive, wild, not hidden, not calmed by a song, not a
      practice drill (Hale's yard rats are the recruit's drill: the watch stands back) */
@@ -7578,7 +7603,7 @@ export class World {
     const t = new Townsfolk(realmId, this.terrain.world, this.folkData, this.creatureOpts.sim, {
       now: () => this.now, hour: () => clock.hour(), hourSeconds: () => clock.dayMinutes * 60 / 24, day: () => clock.day ? clock.day() : Math.floor(this.now / (clock.dayMinutes * 60)), world: r => this.worldOf(r), nextNid: () => this.nextNid++, place: f => this.place(f),
       seen: (r, x, y) => { for (const a of this.actors.values()) if (a.realmId === r && (a.s.x - x) ** 2 + (a.s.y - y) ** 2 <= R2) return true; return false; },
-      door: (r, i, open, f) => this.folkDoor(r, i, open, f),
+      door: (r, i, open, f) => this.folkDoor(r, i, open, f), round: r => this.roundOf(r),
       told: (f, say, swing) => { const m: Record<string, unknown> = say ? { nid: f.nid, act: f.act, doing: f.doing, say } : { nid: f.nid, act: f.act, doing: f.doing }; if (f.seated) m.sit = 1; if (swing) m.swing = 1; if (f.d.prof === 'carter') m.cart = f.carry;   /* MP-04-02f */ if (f.d.prof === 'trader') { const mm = this.folk.get(f.realmId)?.merchant; if (mm && mm.st.dest) m.dest = mm.st.dest; }   /* MP-04-01b */ for (const v of this.actors.values()) if (v.viewing && v.realmId === f.realmId && v.known.has(f)) this.sink(v, 'folk', m); },   // MP-04-02c: sit, on an inn chair
       /* MP-04-02b (game.js lifeDanger): the nearest live creature, not a pet, that would fight a citizen, within r and in sight */
       danger: (r, x, y, rad) => {
@@ -8493,11 +8518,34 @@ export class World {
   }
   /* the journeys on now in a realm, for escortsSystem's snapshot */
   escortRows(realmId: string): { cid: string; st: any }[] { const out: { cid: string; st: any }[] = []; for (const [cid, j] of this.escorts.journeys) if (j.f.realmId === realmId) out.push({ cid, st: j.st }); return out; }
+  /* 2026-12-17 (AI audit stage 5, walkround.ts): a realm's walks round for escorted travellers and Hale: this tick's small budget
+     (begun at the first walker of the tick) and the router, the game's own search on the townsfolk's ground (every door open as
+     exported) narrowed to where a body can stand in the realm now, smoothed; tile centres, the goal itself last */
+  private rounds = new Map<string, { tick: number; ctx: RoundCtx }>();
+  private roundOf(realmId: string): RoundCtx {
+    let r = this.rounds.get(realmId);
+    if (!r) { r = { tick: -1, ctx: { now: 0, B: new RoundBudget(), route: (x0, y0, x1, y1, pad, nodes) => this.folkRoute(realmId, x0, y0, x1, y1, pad, nodes) } }; this.rounds.set(realmId, r); }
+    if (r.tick !== this.tick) { r.tick = this.tick; r.ctx.B.begin(); }
+    r.ctx.now = this.now; return r.ctx;
+  }
+  private folkRoute(realmId: string, x0: number, y0: number, x1: number, y1: number, pad: number, nodes: number): RoundSearch | null {
+    if (!this.terrain || !this.creatureOpts) return null;
+    const w = this.worldOf(realmId), G = groundOf(this.terrain.world), ok = (x: number, y: number) => COL.canStand(w, x + .5, y + .5);
+    const [sx, sy] = G.snap(x0, y0), [gx, gy] = G.snap(x1, y1), W = G.w.W, H = G.w.H;
+    const S = this.creatureOpts.sim.newSearch({ sx, sy, gx, gy, passable: (x: number, y: number) => G.passable(x, y) && ok(x, y), canStep: G.canStep, minCost: 1, maxNodes: nodes, goalR: 1.5,
+      bounds: [Math.max(0, Math.min(sx, gx) - pad), Math.max(0, Math.min(sy, gy) - pad), Math.min(W - 1, Math.max(sx, gx) + pad), Math.min(H - 1, Math.max(sy, gy) + pad)] });
+    const r: RoundSearch = { status: 'running', expanded: 0, path: null, step: (n: number) => {
+      if (r.status !== 'running') return r.status;
+      const st = S.step(n); r.expanded = S.expanded;
+      if (st === 'found' && S.path) { const p = smooth(S.path, (ax: number, ay: number, bx: number, by: number) => G.clear(ax, ay, bx, by) && ok(ax, ay) && ok(bx, by)).map(([x, y]: number[]) => [x + .5, y + .5] as [number, number]); p.push([x1, y1]); r.path = p; }
+      return r.status = st === 'found' && !S.path ? 'failed' : st; } };
+    return r;
+  }
   private escortStep() {
     const SF = this.SF, E = SF.ESCORT, dt = MV.STEP, pace = SF.WALK * E.SPEED * MV.MOVE_SCALE, now = this.wall(), sec = this.tick % 20 === 9;
     for (const [id, j] of [...this.escorts.journeys]) {
       const a = this.actors.get(id); if (!a || !a.ch) { this.escortEnd(id, null); continue; }
-      if (this.escorts.walk(j, a.s.x, a.s.y, this.worldOf(a.realmId), dt, pace)) this.place(j.f);
+      if (this.escorts.walk(j, a.s.x, a.s.y, this.worldOf(a.realmId), dt, pace, this.roundOf(a.realmId))) this.place(j.f);
       if (!sec) continue;
       if (a.ghost) { this.folkSay(j.f, E.LINES.bolt); this.escortEnd(id, 'lost'); continue; }
       const d = Math.hypot(j.f.s.x - a.s.x, j.f.s.y - a.s.y); j.far = d > E.LOST ? j.far + 1 : 0;
