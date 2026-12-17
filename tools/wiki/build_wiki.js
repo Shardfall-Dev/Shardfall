@@ -35,7 +35,7 @@ const mdNav = id => (MDPAGES.find(p => p.id === id) || { fm: {} }).fm.nav;
 const PAGES = [
   ['index', 'Home'], ['getting-started', 'Getting started'], ['controls', 'Controls'], ['combat', 'Combat'], ['law', mdNav('law')],
   ['factions', mdNav('factions')], ['skills', 'Skills'], ['magery', 'Magery'], ['weapons', 'Weapons'], ['armor', 'Armour & materials'],
-  ['gathering', mdNav('gathering')], ['crafting', 'Crafting'], ['dyes-books', mdNav('dyes-books')], ['economy', mdNav('economy')], ['housing', 'Housing'], ['bestiary', 'Bestiary'],
+  ['gathering', mdNav('gathering')], ['crafting', 'Crafting'], ['crafting-guide', mdNav('crafting-guide')], ['dyes-books', mdNav('dyes-books')], ['economy', mdNav('economy')], ['housing', 'Housing'], ['bestiary', 'Bestiary'],
   ['taming', 'Taming'], ['world', 'Anniabreen'], ['faq', mdNav('faq')], ['coming-soon', 'Coming soon'],
 ].filter(([id, t]) => t);
 
