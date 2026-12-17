@@ -10,7 +10,7 @@ import { fastifyTrustProxy } from './config/trust-proxy';
 import websocket from '@fastify/websocket';
 import type { Config } from './config';
 import { createPool, type Db } from './db/pool';
-import { SupabaseAuth, authClientIp } from './auth/supabase';
+import { SupabaseAuth, AuthError, authClientIp } from './auth/supabase';
 import { Sessions } from './auth/sessions';
 import { makeGuards, HttpError } from './auth/guard';
 import { registerAuthRoutes } from './auth/routes';
@@ -30,6 +30,8 @@ import { PgHouseStore, loadHousingMask } from './world/housing';   // MP-08h-02
 import { auditGround } from './world/ground';
 import { Ledger, openRealm, goldIn } from './world/ledger';
 import { registerGmRoutes } from './gm/routes';
+import { createWatch, purgeSuspicions } from './gm/suspicions';   // PL-03-06
+import { journalGains } from './gm/watch';
 import { installOriginLock } from './ops/origin';
 import { HelpPages } from './gm/pages';   // MP-08d
 import { GuideBook } from './gm/guides';   // UOR-9c
@@ -75,6 +77,8 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   world.setHearthwake(cfg.hearthwake);   // the Hearthwake winter event's mode at start (shared/hearthwake.js)
   world.metrics.watchDb(db);   // MP-03-02: every query, from the boot reads on, is timed
   const gateway = new Gateway(cfg, sessions, chars, world, app.log, release);
+  /* PL-03-06: the suspicious-activity log (gm/watch.ts): it only counts and writes flags for moderators; it never acts */
+  const watch = createWatch(cfg, db, app.log); world.watch = watch; gateway.watch = watch;
   /* Server Living World step 1 (docs/server/LIVING_WORLD.md): every realm that is not offline is made now, before any
      character joins, and restored from game.world_state. If its rows cannot be read the server does not start: a saved
      world is never replaced by a fresh one because the database was away. */
@@ -84,6 +88,14 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
       queue: job => gateway.enqueue(job) });   // MP-02-02: the world's saves and the characters' saves share one ordered queue
     /* MP-02-04: the economy journal, written with the characters' items and with the ground (server/src/world/ledger.ts) */
     ledger = new Ledger(); world.ledger = ledger; living.ledger = ledger; gateway.attachLedger(ledger);
+    ledger.observe = e => {   // PL-03-06: gold and item gains, trades and vendor deals, from the journal's character rows
+      for (const [cid, g] of journalGains(e)) {
+        const who = { accountId: world.actors.get(cid)?.accountId ?? null, characterId: cid };
+        if (g.gold) watch.note('gold_gain', cid, g.gold, who, { op: e.op, category: e.category });
+        if (g.items) watch.note('item_gain', cid, g.items, who, { op: e.op });
+        if (g.deal) watch.note('trade_churn', cid, 1, who, { op: e.op });
+      }
+    };
     try {
       const realms = (await db.query(`select id from game.realms where status <> 'offline' order by sort, id`)).rows.map((r: any) => r.id as string);
       await living.boot(realms);
@@ -132,6 +144,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
 
   app.setErrorHandler((err: any, req, reply) => {
     if (err instanceof HttpError) return reply.code(err.status).send({ error: { code: err.code, message: err.message, details: (err as any).details } });
+    if (err instanceof AuthError && err.status === 403 && /^account_/.test(err.code)) return reply.code(403).send({ error: { code: err.code, message: err.code === 'account_banned' || err.code === 'account_suspended' ? err.message : 'This account cannot sign in.' } });   // PL-11-01: a ban or suspension says why
     if (err.validation) return reply.code(400).send({ error: { code: 'bad_request', message: 'The request is not valid.', details: err.validation.slice(0, 5).map((v: any) => ({ path: v.instancePath, message: v.message })) } });
     if (err.statusCode === 429) return reply.code(429).send({ error: { code: 'rate_limited', message: 'Too many requests. Wait a minute and try again.' } });
     if (err.statusCode && err.statusCode < 500) return reply.code(err.statusCode).send({ error: { code: 'bad_request', message: 'The request is not valid.' } });
@@ -145,10 +158,10 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
     if (living && living.stats.fenced && req.method !== 'GET' && req.method !== 'HEAD' && req.url.startsWith('/api/')) return reply.code(503).send({ error: { code: 'try_later', message: 'The server is moving. Try again in a moment.' } });
   });
   const endSessions = (ids: string[]) => gateway.closeSessions(ids);
-  registerAuthRoutes(app, cfg, db, sessions, guards, endSessions);
+  registerAuthRoutes(app, cfg, db, sessions, guards, endSessions, watch);
   registerAccountRoutes(app, cfg, db, sessions, guards, endSessions, id => gateway.closeAccount(id));
   chars.sworn = id => world.bannerHolds(id);   // BW-03: a sworn character is not deleted
-  registerCharacterRoutes(app, chars, rules, guards, id => gateway.closeCharacter(id));
+  registerCharacterRoutes(app, chars, rules, guards, id => gateway.closeCharacter(id), id => gateway.deleteRefusal(id));
   const pages = new HelpPages(db); gateway.attachHelp(pages);   // MP-08d: the help queue
   const guides = new GuideBook(db); gateway.attachGuides(guides);   // UOR-9c: Greenhand guides
   registerGmRoutes(app, cfg, db, sessions, guards, gateway, () => living ? [...living.realms.keys()] : [], pages, guides);
@@ -167,12 +180,24 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
       const h = (a: string) => crypto.createHash('sha256').update(a).digest(), given = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
       if (!crypto.timingSafeEqual(h(given), h(cfg.metricsToken))) return reply.code(401).send({ error: { code: 'unauthorized', message: 'A metrics token is required.' } });
     }
-    return reply.send(world.metrics.snapshot());
+    return reply.send(Object.assign(world.metrics.snapshot(), { suspicion: watch.info() }));   // PL-03-06: flag counts only
   });
+  /* PL-05-02: the database and Supabase Auth probes are shared for READY_PROBE_MS: /api/ready is open (no rate limit, reachable
+     past the origin lock), so a flood of it must not fill the pool the saves use or call Supabase once per request */
+  let probe: { at: number; p: Promise<{ db: boolean; auth: boolean }> } | null = null;
+  const READY_PROBE_MS = 5000;
+  const probeNow = (log: any) => {
+    if (probe && Date.now() - probe.at < READY_PROBE_MS) return probe.p;
+    const p = (async () => {
+      const r = { db: false, auth: false };
+      try { await db.query('select 1 from game.realms limit 1'); r.db = true; } catch (e) { log.warn({ err: (e as Error).message }, 'db not ready'); }
+      try { await auth.health(); r.auth = true; } catch { /* reported below */ }
+      return r;
+    })();
+    probe = { at: Date.now(), p }; return p;
+  };
   app.get('/api/ready', { config: { rateLimit: false } }, async (req, reply) => {
-    const out: Record<string, unknown> = { db: false, auth: false };
-    try { await db.query('select 1 from game.realms limit 1'); out.db = true; } catch (e) { req.log.warn({ err: (e as Error).message }, 'db not ready'); }
-    try { await auth.health(); out.auth = true; } catch { /* reported below */ }
+    const out: Record<string, unknown> = Object.assign({}, await probeNow(req.log));
     out.realtime = gateway.stats(); out.world = world.stats; out.living = living ? living.info() : null;
     out.saving = gateway.degraded();
     out.ledger = ledger ? ledger.info() : null;   // MP-02-04: journal rows recorded, written, waiting   // MP-02-03: characters whose item write failed and is being retried (their item and counter commands wait)
@@ -197,7 +222,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   world.metrics.start();
   const metricsLog = cfg.metricsLogSeconds > 0 ? setInterval(() => { try { app.log.info({ metrics: world.metrics.summary() }, 'server metrics'); world.metrics.resetWindow(); } catch { /* never stops the server */ } }, cfg.metricsLogSeconds * 1000) : null; metricsLog?.unref();
   world.start(); if (living) living.start();
-  const purge = setInterval(() => { chars.purge().catch(() => {}); sessions.cleanup().catch(() => {}); pages.purge().catch(() => {}); }, 3600_000); purge.unref();
+  const purge = setInterval(() => { chars.purge().catch(() => {}); sessions.cleanup().catch(() => {}); pages.purge().catch(() => {}); purgeSuspicions(db).catch(() => {}); watch.prune(); }, 3600_000); purge.unref();
   return {
     app, cfg, db, sessions, chars, gateway, world, living,
     async close() { clearInterval(purge); if (metricsLog) clearInterval(metricsLog); world.stop(); world.metrics.stop(); await gateway.shutdown(); if (living) { living.stop(); await living.flush(); } await app.close(); if (!opts.db) await db.end(); },

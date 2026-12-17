@@ -36,6 +36,7 @@ import type pg = require('pg');
 import COL = require('../../../shared/collision');
 import P = require('../../../shared/protocol');
 import R = require('../../../shared/release');
+import GH = require('../../../shared/greenhand');
 import { findRepoRoot } from '../../../server/src/config';
 import { loadTerrain, type Terrain } from '../../../server/src/world/terrain';
 import { loadEconomy } from '../../../server/src/world/economy';
@@ -44,7 +45,7 @@ import { loadResources } from '../../../server/src/world/gather';
 const ROOT = findRepoRoot();
 /* SK.TAME_MIN (src/skills.js): the lowest Animal Taming that may try each species */
 const SKT: Record<string, number> = (() => { try { const m = /SK\.TAME_MIN\s*=\s*(\{[^}]*\})/.exec(require('node:fs').readFileSync(require('node:path').join(ROOT, 'src/skills.js'), 'utf8')); return m ? Function('return ' + m[1])() : {}; } catch { return {}; } })();
-const RENOUNCE_LINE = 'I renounce my Greenhand standing';
+const RENOUNCE_LINE: string = GH.RENOUNCE_LINE;   // the owner's revoking line (2026-12-17), said twice
 const DEBUG_ROLE = process.env.LOAD_DEBUG_ROLE || '';   // print what one role's bots are told (not state or views)
 export const REALM = 'anniabreen';
 const RT = `/api/realms/${REALM}/characters`;

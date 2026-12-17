@@ -299,6 +299,37 @@ EQ.totalWt = ch => (SF.containerKg(ch.pack) + EQ.equipKg(ch)) * SF.WU;
 EQ.capWt = ch => SF.carryCap(ch);
 /* the pack's room left (kg) for addItem/transfer: equipped weight is counted, so moving gear in or out never changes the total */
 EQ.capFor = ch => ({ slots: Infinity, kg: SF.carryKg(ch) - EQ.equipKg(ch) });
+/* QA launch 2026-12-17 finding 3: a merchant's payout never takes a character past the carrying limit. The policy is one switch:
+   'bank' (owner card, recommended; as the architect's deed buy-back, PR #596): the coins that fit go into the backpack, the rest into
+   the bank, the sale itself unchanged; 'refuse': a sale whose coins would not fit is refused before anything moves.
+   Game (game.js ACT.sell) and server (economy.ts sell) both pay through EQ.payGold and ask EQ.payRefused first. */
+SF.PAYOUT_OVERFLOW = 'bank';
+/* how many coins still fit in the backpack (0 when it is already at or past the limit) */
+EQ.goldRoom = ch => { const each = SF.ITEMS.gold.kg, room = EQ.capFor(ch).kg - SF.containerKg(ch.pack); return each > 0 ? Math.max(0, Math.floor((room + 1e-9) / each)) : Infinity; };
+/* pay g coins of a sale: { pack, bank } is where they went (pack + bank === g) */
+EQ.payGold = (ch, g) => {
+  if (!(g > 0)) return { pack: 0, bank: 0 };
+  const p = SF.PAYOUT_OVERFLOW === 'bank' && ch.bank ? Math.min(g, EQ.goldRoom(ch)) : g;
+  if (p) SF.addItem(ch.pack, SF.newItem('gold', p)); if (g - p) SF.addItem(ch.bank, SF.newItem('gold', g - p));
+  return { pack: p, bank: g - p };
+};
+/* gold that is found or given rather than traded for (a hoard, alms, a fee, a quest purse, a contract reward): it never takes the character
+   past the limit under either policy and is never refused for weight: the coins that fit go in the backpack, the rest into the bank */
+EQ.payFound = (ch, g) => {
+  if (!(g > 0)) return { pack: 0, bank: 0 };
+  const p = ch.bank ? Math.min(g, EQ.goldRoom(ch)) : g;
+  if (p) SF.addItem(ch.pack, SF.newItem('gold', p)); if (g - p) SF.addItem(ch.bank, SF.newItem('gold', g - p));
+  return { pack: p, bank: g - p };
+};
+/* 'refuse' only: the reason to refuse selling n of it for at most maxGold, judged before anything changes (the n sold leave the pack
+   first, so selling heavy goods makes room for their price); null when the sale may go ahead */
+EQ.payRefused = (ch, it, n, maxGold) => {
+  if (SF.PAYOUT_OVERFLOW !== 'refuse' || !(maxGold > 0)) return null;
+  const freed = SF.ITEMS[it.id].kg * (it.kgMul || 1) * n + (it.items && n >= it.qty ? SF.containerKg(it) : 0), each = SF.ITEMS.gold.kg;
+  return maxGold * each > EQ.capFor(ch).kg - SF.containerKg(ch.pack) + freed + 1e-9 ? 'You could not carry that much gold. Bank some first.' : null;
+};
+/* the line telling the seller where the coins went (empty when all of them are in the backpack) */
+EQ.payNote = r => r && r.bank ? r.bank.toLocaleString('en-GB') + ' gold, more than you can carry, goes into your bank.' : '';
 EQ.ENCUMBRANCE = [
   { upTo: .75, n: 'Unburdened', stam: 1, speed: 1, run: true },
   { upTo: 1.00, n: 'Burdened', stam: 1.5, speed: 1, run: true },            // more stamina per sprinted second
@@ -421,6 +452,32 @@ EQ.unequipItem = (ch, a) => EQ.tx(ch, () => { const it = ch.equip[a.slot]; if (!
 /* moveItem / pickupItem: container to container through the conserving transfer, with the carrying-capacity check when cap is given */
 EQ.moveItem = (from, to, a) => SF.transfer(from, to, +a.uid, a.qty, { cap: a.cap, fromVer: a.fromVer });
 EQ.pickupItem = (ch, from, a) => { if (a.qty !== undefined && !(a.qty > 0)) return { ok: false, reason: 'nothing to take' }; return SF.transfer(from, ch.pack, +a.uid, a.qty, { cap: EQ.capFor(ch) }); };
+/* takeAll (launch QA 12-17): Take all from a pile or body. A refusal no longer stops it: every stack that fits whole comes first, in
+   order (so a light valuable behind a heavy stack is not left), then the most of each stack still there that fits. Returns
+   { took: [{ uid, id, qty, item }], why } (why: the first refusal, '' when everything came). item: the stack as it was (whole) or the
+   part's source (partial), for the server's ledger. Game and server. */
+EQ.takeAll = (ch, from, mayTake) => {
+  const took = [], refused = []; let why = '';
+  for (const it of from.items.slice()) { if (mayTake && !mayTake(it)) continue; const q = it.qty, r = EQ.pickupItem(ch, from, { uid: it.uid }); if (r.ok) took.push({ uid: it.uid, id: it.id, qty: q, item: it }); else { refused.push(it); if (!why) why = r.reason; } }
+  for (const it of refused) { if (!from.items.includes(it)) continue; const r = EQ.pickupMost(ch, from, { uid: it.uid }); if (r.ok) took.push({ uid: it.uid, id: it.id, qty: r.qty, item: it, partial: !!r.partial }); }
+  if (refused.every(it => !from.items.includes(it))) why = '';
+  return { took, why };
+};
+/* pickupMost (launch QA 12-17): what pickupItem would take, or, when that stack is too heavy to lift whole, the most of it that fits
+   (a merged load from a dead or released pack animal comes up in legal trips). Never more than asked, never over the carrying limit,
+   nothing when not one unit fits, and a non-stacking item never splits. { ok, qty, partial, asked } on success. Game and server. */
+EQ.pickupMost = (ch, from, a) => {
+  const r = EQ.pickupItem(ch, from, a); if (r.ok || !/too heavy/.test(r.reason || '')) return r;
+  const it = from.items.find(i => i.uid === +a.uid); if (!it || !SF.ITEMS[it.id] || !SF.ITEMS[it.id].stack) return r;
+  const want = a.qty === undefined ? it.qty : a.qty, cap = EQ.capFor(ch), unit = SF.itemKg(Object.assign({}, it, { qty: 1 }));
+  if (!(unit > 0)) return r;
+  let n = Math.min(want - 1, Math.floor((cap.kg - SF.containerKg(ch.pack)) / unit + 1e-9));
+  for (let k = 0; k < 4 && n >= 1; k++, n--) {   // the float edge: one or two fewer at most
+    const t = SF.transfer(from, ch.pack, it.uid, n, { cap }); if (t.ok) return Object.assign(t, { partial: true, asked: want });
+    if (!/too heavy/.test(t.reason || '')) return t;
+  }
+  return r;
+};
 /* dropItem: out of the pack or a slot; place(item) puts it in the world and must return true, or the drop is undone.
    Validate → stage (pack/equip change) → audit pack, bank, equipment → commit (place) last, so a refused drop never reaches
    the world and a placed item is never also left behind. An item whose uid is repeated anywhere is not dropped at all. */

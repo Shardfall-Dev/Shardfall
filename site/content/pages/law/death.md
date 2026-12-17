@@ -47,8 +47,8 @@ asks, and they ask nothing of the dead. Every town keeps a shrine, and traveller
 
 For a new character's first five hours of play, death takes nothing. The body is not left behind. The ghost is carried to the
 nearest healer or shrine and can be restored at once, with every belonging still in the pack. It is the only exception to full
-loot in Anniabreen. It ends after five hours of play, counted only while you play, or sooner if you say *"I renounce my
-Greenhand standing"* twice within thirty seconds.
+loot in Anniabreen. It ends after five hours of play, counted only while you play, or sooner if you say *"I WANT TO REVOKE MY
+GREENHAND STATUS"* twice within thirty seconds.
 
 ## Leaving the world
 

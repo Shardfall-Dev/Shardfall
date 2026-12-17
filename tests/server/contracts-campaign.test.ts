@@ -9,7 +9,7 @@ import crypto = require('node:crypto');
 import pg = require('pg');
 import COL = require('../../shared/collision');
 import PROTO = require('../../shared/protocol');
-import { ADMIN_DB, startServer, creation, WsClient, Client, sleep, type TestServer } from './helpers';
+import { ADMIN_DB, startServer, creation, WsClient, Client, sleep, untilDeletable, type TestServer } from './helpers';
 
 const REALM = 'anniabreen', RT = '/api/realms/anniabreen/characters';
 const BANK = { quay: 'Odile, banker', abeerdoom: 'Aldous Penwright, West Bank banker', mynoc: 'Hobb, Mynoc banker' } as Record<string, string>;
@@ -350,11 +350,11 @@ test('a character that holds a contract, or gold waiting at the bank, cannot be 
   const a = await boot(); const P = await player(a, 'Post', 'quay'); await give(a.db, P.ch.id, 'gold', 1000, 'bank'); const wP = await join(a, P);
   const del = (c: Client) => as(a, c).post(`/api/characters/${P.ch.id}/delete`, { confirmName: P.name });
   assert.equal(await ccmd(wP, a, 'quay', { op: 'post', kind: 'hunt', mon: 'rat', n: 1, reward: 100 }), 'saved'); await settle(a);
-  wP.close(); await sleep(300);
+  wP.close(); await untilDeletable(a, P.ch.id);
   let r = await del(P.c); assert.equal(r.status, 409); assert.equal(r.json.code ?? r.json.error?.code, 'holds_contract', r.text);
   const wP2 = await join(a, P); const cid = (await rows(a.db)).find(x => x.k === 'c').id;
   assert.equal(await ccmd(wP2, a, 'quay', { op: 'cancel', id: cid }), 'saved'); await settle(a);   // the reward is back in the bank at once: no parcel
-  assert.equal((await rows(a.db)).length, 0); wP2.close(); await sleep(300);
+  assert.equal((await rows(a.db)).length, 0); wP2.close(); await untilDeletable(a, P.ch.id);
   r = await del(P.c); assert.equal(r.status, 200, r.text);
   assert.equal((await supply(a.db)).held, 0); crash(a);
 });

@@ -173,6 +173,7 @@ function releaseHeld(t, extra) {
     default: break;
   }
   const pos = target.anchor || target;
+  if (!sp.hostile && sp.tgt !== 'anchor' && target !== P) { const no = ghAidRefusal(target); if (no) return rej(no); }   // owner 2026-12-17: a Greenhand helps no grey or red (src/greenhand.js)
   if (target !== P && sp.tgt !== 'rune') {
     const d = Math.hypot(pos.x - P.x, pos.y - P.y); if (d > rng + .01) return rej(`Out of range (${rng} m).`);
     if (!los(P, pos)) return rej('No line of sight.');
@@ -233,9 +234,9 @@ function effectOn(sp, t, x) {
     case 'stat_penalty_area': { for (const v of livingNear(t.x, t.y, sp.radius, e => e !== P && los({ x: t.x, y: t.y }, e))) { const until = GT + MG.ceilTick(MG.hexDuration(M, rOf(v))); applyStats(v, sp.stats, -A, until); aggro(v, P); floater(v.x, v.y, 'cursed', '#c97bff'); } FX.push({ k: 'ring', x: t.x, y: t.y, c: '#c97bff', t0: GT, dur: .9 }); return true; }
     case 'poison': { deliver(sp, a, ctx, () => poisonHit(sp, a, MG.poisonTier(M), ctx)); return true; }
     case 'cleanse': cureActor(a, M, 0); return true;
-    case 'area_cleanse': { for (const v of livingNear(t.x, t.y, sp.radius, e => los({ x: t.x, y: t.y }, e))) cureActor(v, M, .20, true); FX.push({ k: 'ring', x: t.x, y: t.y, c: '#7be07b', t0: GT, dur: .9 }); return true; }
+    case 'area_cleanse': { for (const v of livingNear(t.x, t.y, sp.radius, e => los({ x: t.x, y: t.y }, e) && !ghAidSkip(e))) cureActor(v, M, .20, true); FX.push({ k: 'ring', x: t.x, y: t.y, c: '#7be07b', t0: GT, dur: .9 }); return true; }
     case 'armor_boon': armorBoon(a, M); return true;
-    case 'area_armor_boon': { for (const v of livingNear(t.x, t.y, sp.radius, e => e.kind !== 'mon' && los({ x: t.x, y: t.y }, e))) armorBoon(v, M); FX.push({ k: 'ring', x: t.x, y: t.y, c: '#e8d090', t0: GT, dur: .9 }); return true; }
+    case 'area_armor_boon': { for (const v of livingNear(t.x, t.y, sp.radius, e => e.kind !== 'mon' && los({ x: t.x, y: t.y }, e) && !ghAidSkip(e))) armorBoon(v, M); FX.push({ k: 'ring', x: t.x, y: t.y, c: '#e8d090', t0: GT, dur: .9 }); return true; }
     case 'melee_ward': { const g = mgOf(P); g.reactive = { pool: MG.reactivePool(M), until: GT + MG.REACTIVE_LIFE }; g.mirror = false; floater(P.x, P.y, 'rebounding armor ' + g.reactive.pool, '#e8c070'); return true; }
     case 'spell_ward': { const g = mgOf(P); g.mirror = true; g.reactive = null; floater(P.x, P.y, 'mirror ward', '#d0f0ff'); return true; }
     case 'vision': { if (a !== P) { floater(a.x, a.y, 'night sight', '#fff0a0'); return true; } mgOf(P).night = GT + MG.nightSight(M); floater(P.x, P.y, 'night sight', '#fff0a0'); return true; }
@@ -263,6 +264,8 @@ function effectOn(sp, t, x) {
 }
 
 /* ---------- effect helpers ---------- */
+/* a friendly area passes over a grey or red when a Greenhand casts it (owner 2026-12-17); quietly, as an area spares the healthy */
+const ghAidSkip = e => e !== P && typeof ghActive === 'function' && ghActive() && !!GH.aidRefusal(true, notoOf(e));
 function applyStats(a, stats, amount, until) {
   const g = mgOf(a); g.mods = g.mods || {}; let any = false;
   for (const s of stats) any = MG.applyStatMod(g.mods, s, amount, until) || any;

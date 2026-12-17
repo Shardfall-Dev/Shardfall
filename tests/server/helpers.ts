@@ -158,3 +158,8 @@ export class WsClient {
 }
 
 export const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+/* PL-05-02: a character is deleted only once it has left the world and its writes have committed (the reconnect grace, D-05's
+   linger): wait for that */
+export async function untilDeletable(srv: TestServer, id: string, ms = 20_000) {
+  const end = Date.now() + ms; while (srv.app.gateway.deleteRefusal(id)) { if (Date.now() > end) throw new Error('still in the world: ' + srv.app.gateway.deleteRefusal(id)); await sleep(100); }
+}

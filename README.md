@@ -4,6 +4,70 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## v0.315 — Security audit fixes (PL-05-02)
+
+The launch security audit's confirmed findings, fixed with regression tests (`tests/server/pl05-security.test.ts`, all seven fail on the old code). Full report: `docs/security/PL05_AUDIT_2026-12-17.md`.
+
+- A character in the world (playing, lingering after a logout, in its reconnect grace) or still being saved cannot be deleted (409 `in_world` / `saving`). Every item write locks its characters' rows first and is refused whole if one was deleted.
+- A murder reported after the killer left the world (an inn, its own secure camp) is still counted, once, on the killer's row.
+- The Game Master password hash runs only for allow-listed accounts and one at a time; `/api/ready` shares one probe for 5 s; character creation is limited per address, not per cookie.
+- New character names cannot pass for staff or the king ("Game Master", "GM …", "Admin", "Lord Scottish", "Seer"…) or mix Latin with Cyrillic or Greek letters. House names drop bidi and zero-width characters. Rune tome commands check their item ids. A hidden character opening a door is no longer named to watchers. Open sockets recheck their session with Supabase Auth. The dev compose services listen on 127.0.0.1 only.
+
+## v0.315 — PvP rules before launch: moongate escape, Greenhands help no outlaws, walls stop sight
+
+Owner calls of 2026-12-17 on the PL-05 security audit (O-01, O-02, O-03; full text in `docs/STANDING_DECISIONS.md`).
+
+- **Moongates stay an escape route.** Nothing changed in play: the public moongates, a Rune Gate and Rune Recall never refused a traveller fresh from a fight, offline or online, and now that is the rule on record (no PvP travel lock, so gates cannot be camped). Rune Recall's spellbook text no longer promises a 25 s lock.
+- **A Greenhand cannot help criminals or murderers** (`shared/greenhand.js` `aidRefusal` / `dealRefusal`, `src/greenhand.js` `ghAidRefusal`, `World.ghAid` / `ghDeal`): no heal, cure, boon, ward, Night Sight, veil, bandage or Restore Life on a grey or red (friendly area spells pass over them), and no trade window or party with one, whoever asks. The refusal is the prompt: say "I WANT TO REVOKE MY GREENHAND STATUS" twice.
+- **The revoking line is the owner's:** "I WANT TO REVOKE MY GREENHAND STATUS", twice within 30 s, any case. The old "I renounce my Greenhand standing" no longer works. Wiki, site guide and banner-war refusal updated.
+- **Town walls and shut doors stop sight** (O-01): the town kit's walls and corner posts (`SF_COLLISION.SIGHT_WALL`) and closed doors now block line of sight in the game (`los`) and on the server (`Population.los`) through one shared test, `SF_COLLISION.sightCut`. Spells, arrows, melee and Blink Step no longer pass through buildings online, and creatures no longer see through them. The exported world carries which colliders are sight walls (`sight` in the world header, part of the hash), so `server/data/` is re-exported (`tools/export-world.py`, world hash changes; nothing else moved) and `tools/release-manifest.js` rerun.
+- Tests: `tests/server/unit/pvp-rules-pl05.test.ts` (heal/boon/bandage refused with the prompt, trade and party both ways, walls and doors stop the server's sight, a bolt across a wall is refused), `tests/greenhand.test.js` and `tests/greenhand-smoke/run.py` updated for the new line and the aid rule.
+
+## v0.315 — A suspicious-activity log for moderators (online)
+
+Launch row PL-03-06. Moderators had no way to see a cheat in progress. The server now flags activity worth a look and never acts
+by itself (`server/src/gm/watch.ts`, `server/src/gm/suspicions.ts`, docs `docs/server/SUSPICIOUS_ACTIVITY.md`, additive migration
+`20261217040000_suspicious_activity.sql`). Built on the sanctions of PL-11-01 below.
+
+- **Signals**, each a count in a sliding window, one flag when it passes its limit: gold gained fast (net of gold put down),
+  items gained from elsewhere fast, skill gains by use, many trades and vendor deals, movement intents faster than the tick (a
+  speed hack's only way in), actions over the rate limit, failed sign-ins from one address, wrong Game Master passwords or codes,
+  many accounts from one address. Addresses are kept only as a keyed hash.
+- **The limits are a host secret** (`SUSPICION_THRESHOLDS`); the public defaults are for development, and the server says so in
+  its log, `/api/metrics` and the GM panel when the secret is missing.
+- **GM panel**: a "Suspicious activity" list (observers read; moderators mark a flag reviewed with a note, and "Mute or suspend…"
+  fills the character into the sanctions form). Every read and review is audited. Each flag is a warn log line and counts in
+  `/api/metrics` (`suspicion`, aggregates only) for the realm watch's alerts.
+- The bot soak fails if any flag is raised.
+- Tests: `tests/server/unit/suspicion-watch.test.ts`, `tests/server/suspicions.test.ts` (new).
+
+## v0.315 — Bans, suspensions, mutes and Game Master two-factor sign-in (online)
+
+Launch rows PL-11-01 and PL-11-02. The online realm had no way to keep a harasser or a cheater out, and a Game Master needed only
+a password.
+
+- **Sanctions on an account** (`server/src/gm/sanctions.ts`, docs `docs/server/SANCTIONS.md`, additive migration
+  `20261217030000_account_sanctions.sql`): a moderator mutes (up to 30 days) or suspends (up to 365 days), an admin bans for good,
+  always with a reason the player is shown. A mute refuses overhead speech and notice-board posts; a suspension or ban refuses
+  sign-in, ends every session and removes the player from the world at once with the reason. Lifting keeps the record. Everything
+  is in the audit log for the GM and for the player's account, and it all survives a restart (the server reads the table).
+  The online GM panel has a form and the list of sanctions in force.
+- **Two-factor for Game Masters** (PL-11-02): with `GM_REQUIRE_MFA` (always on in production and staging; the server refuses to
+  start with it off there) every GM route needs the session at Supabase assurance level aal2. The GM panel sets up an
+  authenticator app once and then takes its 6-digit code with the GM password. No code, no authenticator, a wrong code, an
+  unreadable token or an unreachable sign-in service all refuse (fail closed).
+- Tests: `tests/server/sanctions.test.ts` (new), `tests/server/unit/gm-roles.test.ts`.
+
+## v0.315 — Merchant payouts never carry you past your limit (launch QA 12-17, finding 3)
+
+- Selling to a keeper used to add its gold to the backpack with no carrying check, offline (market on and off) and online. Now the full payout still arrives, but the coins that fit go to the backpack and the rest straight into the bank, with a line saying so (the architect's deed buy-back rule, #596). One switch, `SF.PAYOUT_OVERFLOW` in `src/equipment.js` (`'bank'` default, `'refuse'` refuses the sale before anything moves); game `ACT.sell` and server `economy.ts sell` (plain and trade-good paths) both use `EQ.payGold` / `EQ.payRefused`.
+- Tests: `tests/server/unit/sell-capacity.test.ts` (6, red on main), `tests/backpack-smoke/sell-weight.py` (runs in the backpack job); the D-03 purse test now counts pack + bank.
+
+## v0.315 — A dead pack animal's load comes up in trips (launch QA 12-17)
+
+- When a pack horse or mule dies, is released or runs wild, its pack falls as a pile; five loads of ore merged into one stack heavier than you can carry used to be stuck: **Take**, **Half** and **Take all** all refused and the pile crumbled after 10 minutes. Now Take and Half take the most of that stack that fits ("You take 71 of 300: the rest is too heavy to carry"), and **Take all** no longer stops at the first refusal: it takes every whole thing that fits first (a light valuable behind a heavy stack is not left), then as much of the rest as fits. The same for any body or pile, offline and online.
+- Never over the carrying limit, never more than asked, nothing when not one unit fits; a non-stacking item never splits. Range, loot rights, crimes, expiry and the journal are unchanged. Rules `SF.EQ.pickupMost` / `SF.EQ.takeAll` (`src/equipment.js`), server `World.itemOp` take/takeall. Tests: `tests/server/unit/pack-pile.test.ts` (death, release, loyalty loss, two looters, expiry, conservation), `tests/equipment.test.js`, pack pile section of `tests/pet-smoke/run.py`.
+
 ## v0.314 — the horse's fall fits its cell
 
 The mounted and wild horse sheets (`horse`, `horse_over`) are re-rendered so no frame is cut by the 160 px cell: the dying horse no longer slides out of its frame as it rolls onto its side, and two walk frames no longer touch the bottom. `tools/sprites3d/sf_render.py` gains `recentre` (keeps a falling body over its anchor), `recentre_nudge` and `shift_back_m` (set for the horse in `configs/horse_ride.json`). Before and after: `docs/art/horse/death_cell_fit.png` (the odd rows are before). The bestiary smoke test allows no border touches again.
@@ -194,6 +258,8 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/e2e/network_flow.py` — a desktop and a phone player against the real stack, the phone behind a bad network (a proxy in the script: 100/200/400 ms latency, a silent network switch, offline/online, short and long background): correct resume, each player seen once, a gold drop applied exactly once: `python3 tests/e2e/network_flow.py` (`E2E_WEBKIT=1` for the iPhone 13 profile in WebKit)
 - `tests/gm-smoke/run.py` — Game Master in Chrome, desktop and phone: a wrong password refused, a test hash accepted, the shipped hash is a hash; every creature, role and item in the menu, armor by family; spawning mobs and NPCs and removing them; a whole valorite platemail set; 100 bandages by search; all skills to 100 and one to any value; stats within the cap; god mode, unseen, heal, gold, teleport; the save holds no GM flags and reloads: `python3 tests/gm-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 - `tests/server/gm.test.ts`, `tests/server/unit/gm.test.ts` — Game Master on the server: hashing and config, sign-in needs a session and the password (CSRF, audit, never logged), the allow-list, rate limit, elevation ending with the session, GM tools and a player refused.
+- `tests/server/suspicions.test.ts`, `tests/server/unit/suspicion-watch.test.ts` — the suspicious-activity log (PL-03-06): every signal flags once at its limit, net gold, hashed addresses, the limits from the host secret, moderators review and observers read, audit, metrics carry counts only.
+- `tests/server/sanctions.test.ts` — bans, suspensions and mutes (PL-11-01) and GM two-factor (PL-11-02) against the real server and local Supabase Auth: speech and board posts refused, the player in the world removed with the reason, sign-in refused, admin-only bans, lifting, audit rows, a restart, the GM sign-in stepped up to aal2 with a TOTP code, fail closed.
 - `tests/abeerdoom-smoke/run.py` — Abeerdoom in Chrome: the plan as built, the Crownlands added without moving old towns, every interior, door and anchor reachable on foot, bridges with no water walking, the five timed walks, a deposit at West Bank withdrawn at East Bank after a reload (one copy), Lord Scottish's audience, keepers and guards, old saves in place, drawing cost against Mynoc: `python3 tests/abeerdoom-smoke/run.py Shardfall_v0.113.html`.
 - `tests/chat-smoke/run.py` — overhead chat in Chrome: Enter opens the one-line input, typing never moves or acts, Enter says it over your head, Escape cancels, expiry, burst limit, 100-character cut, a server line over the right character, the phone Say button: `python3 tests/chat-smoke/run.py Shardfall_v0.113.html`
 - `tests/loot-smoke/run.py` — loot and carving guards in Chrome (ghost, stale window, pending open, expired body, reclaim, ghost HUD body), and through `steal_persist.py` stolen creature loot across save and reload (SF-QA-024): `python3 tests/loot-smoke/run.py Shardfall_v0.113.html`
@@ -211,12 +277,12 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/ships-smoke/run.py` — player ships in Chrome: the shipwright's deeds, placing by the Abeerdoom quay with two keys, boarding and the deck's edges, the tillerman's orders and carrying you, only the key holder commands, the hold, a save made aboard, going ashore, dry dock, sinking, the helm bar: `python3 tests/ships-smoke/run.py Shardfall_v0.254.html`
 - `tests/world-smoke/trade_goods.py` — trade goods offline in Chrome: one home keeper, the shop panel, a town's falling pay as it is flooded, the plain buy-back at home, demand saved, loaded and recovering.
 - `tests/server/unit/towntrade.test.ts` — town price gaps (SBX-5, `shared/towntrade.js`) and trade goods (routes, bounds, the bot farm): the table's bounds, no shop-to-shop loop for any good of any shop in any town, the gaps at real counters, a hauler bounded by the purse (in `npm run test:unit`)
-- `tests/greenhand.test.js` — the Greenhand standing's pure rules (`shared/greenhand.js`): 5 hours, renouncing twice, damaged records are veterans, the harm and loot rules: `node tests/greenhand.test.js`
+- `tests/greenhand.test.js` — the Greenhand standing's pure rules (`shared/greenhand.js`): 5 hours, revoking twice, no help for greys and reds, damaged records are veterans, the harm and loot rules: `node tests/greenhand.test.js`
 - `tests/greenhand-smoke/run.py` — the Greenhand standing in Chrome: green name, a hostile creature holds back until struck, death keeps the belongings and carries the ghost, another's kill waits two minutes, no attacking the innocent, renouncing, the time running out, reload, old saves are veterans: `python3 tests/greenhand-smoke/run.py Shardfall_v0.253.html`
 - `tests/nameplate-smoke/run.py` — overhead names in Chrome: every drawn actor named with nothing selected, measured heights (rat, person, troll, boss), notoriety, hostility and ownership colours and tags, zoom, six overlapping rats, deterministic layout, selection, hidden / invisible / not drawn, ghost, Menu → Names, phone portrait and landscape, save and reload: `python3 tests/nameplate-smoke/run.py Shardfall_v0.113.html [chrome] [screenshot-dir]`
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.113.html`
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
-- `tests/craft-ui-smoke/run.py` — the crafting window (CRAFT-14a) in Chrome: desktop two panes, outcome and odds equal to the rules, tool uses, maker's mark, search over the whole catalogue, favourites, Ready, last made, HUD clear, WASD; landscape and upright phones (one pane, Back); Steam Deck with its controller at Handheld and Normal sizes: `python3 tests/craft-ui-smoke/run.py Shardfall_v0.314.html [chrome] [--shots DIR]`
+- `tests/craft-ui-smoke/run.py` — the crafting window (CRAFT-14a) in Chrome: desktop two panes, outcome and odds equal to the rules, tool uses, maker's mark, search over the whole catalogue, favourites, Ready, last made, HUD clear, WASD; landscape and upright phones (one pane, Back); Steam Deck with its controller at Handheld and Normal sizes: `python3 tests/craft-ui-smoke/run.py Shardfall_v0.315.html [chrome] [--shots DIR]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
 ## v0.314 — Lord Scottish's royal armour, and jewellery on the paper doll
@@ -283,7 +349,6 @@ The horse is re-rendered in Blender at real proportions (2.1 m to the ears besid
 Spells land with pixel-art flipbooks over the existing effects: rolling fire bursts (Fireball, Explosion, Flamestrike, meteor), a forked bolt from the sky (Lightning, Chain Lightning), rising healing light, sharp impact stars (Magic Arrow, Harm, Energy Bolt) and a churning orb for spells in flight. The sheets are made by `tools/art-pipeline/make_vfx.py` (no Ludo) and recoloured with each spell's palette. Presentation only; hits and timers are unchanged.
 
 ## v0.314 — Painted paper doll in game; the creator preview follows hair and skin
-=======
 ## v0.313 — Painted paper doll in game; the creator preview follows hair and skin
 
 - **Creator preview:** the small world figure in character creation now follows your hair colour, a bald head and your skin tone (it used to draw one fixed figure with only the shirt tinted). Your own figure in the world gets the same hair, bald and skin look. The 3D sheets have one hairstyle and no beards, so other hairstyles and beards are not in the world figures yet (the creator says so); they need hair and beard renders in Blender on the owner's PC.
