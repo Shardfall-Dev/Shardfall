@@ -335,8 +335,8 @@ function moveIntent() {
   else if (typeof gpIntent === 'function' && GP.on && (GP.x || GP.y) && !P.dead && !CHAT.open) { const g = gpIntent(); if (g) { vx = g.vx; vy = g.vy; want = g.want; JOY.sprint = g.sprint; } }   // a controller's left stick (src/gamepad.js)
   else if (RMB.on && !P.dead && !CHAT.open) {   /* UO-style mouse walking (v0.82): hold the right button and walk toward the cursor; hold Shift to run */
     const ps = { x: (SX(P.x, P.y) - CAM.x) / CAM.f, y: (SY(P.x, P.y) - CAM.y) / CAM.f }, jx = RMB.x - ps.x, jy = RMB.y - ps.y, m = Math.hypot(jx, jy);
-    if (m > RMB_DEAD) { const tx = jx / HW + jy / HH, ty = jy / HH - jx / HW, tm = Math.hypot(tx, ty); vx = tx / tm; vy = ty / tm; want = 1; JOY.sprint = !!KEYS.shift || !!P.sprintOn; } }
-  else if (KEYS.any) { const sx = (KEYS.r ? 1 : 0) - (KEYS.l ? 1 : 0), sy = (KEYS.d ? 1 : 0) - (KEYS.u ? 1 : 0); if (sx || sy) { const tx = sx / HW + sy / HH, ty = sy / HH - sx / HW, tm = Math.hypot(tx, ty); vx = tx / tm; vy = ty / tm; want = 1; JOY.sprint = !!KEYS.shift || !!P.sprintOn; } }
+    if (m > RMB_DEAD) { const tx = jx / HW + jy / HH, ty = jy / HH - jx / HW, tm = Math.hypot(tx, ty); vx = tx / tm; vy = ty / tm; want = 1; JOY.sprint = !!KEYS.sprint || !!P.sprintOn; } }
+  else if (KEYS.any) { const sx = (KEYS.r ? 1 : 0) - (KEYS.l ? 1 : 0), sy = (KEYS.d ? 1 : 0) - (KEYS.u ? 1 : 0); if (sx || sy) { const tx = sx / HW + sy / HH, ty = sy / HH - sx / HW, tm = Math.hypot(tx, ty); vx = tx / tm; vy = ty / tm; want = 1; JOY.sprint = !!KEYS.sprint || !!P.sprintOn; } }
   return { vx, vy, want, sprint: JOY.sprint && want > 0 && !P.ghost };
 }
 function playerMove(dt) {
@@ -3552,12 +3552,14 @@ const KEYS = {};
 /* held direction keys, each physical key on its own (controls stage 1): W and Up both held, letting go of one keeps walking north.
    Keyed by the key's place (e.code), so Shift pressed or let go mid-walk (w / W) cannot leave a direction stuck. */
 const HELD = new Map();
-function keyMove(e, down) {
+function keyMove(e, dir, down) {   // dir: 'u' 'd' 'l' 'r' from the binding (src/keys.js kbMoveDir)
   const id = e.code || String(e.key || '').toLowerCase();
-  if (down) { const d = KM[e.key]; if (!d) return; HELD.set(id, d); } else if (!HELD.delete(id)) return;
+  if (down) { if (!dir) return; HELD.set(id, dir); } else if (!HELD.delete(id)) return;
   KEYS.u = KEYS.d = KEYS.l = KEYS.r = 0; for (const v of HELD.values()) KEYS[v] = 1; KEYS.any = KEYS.u || KEYS.d || KEYS.l || KEYS.r;
 }
-const SETTINGS = { mirror: false, stickSprint: false };
+const SETTINGS = { mirror: false, stickSprint: false };   // also sprintToggle (the run key switches running on and off), padDead / padDeadR (controller stick dead zones, 0-1)
+/* the run keys held right now, each on its own (the first and second run key, Shift by default); a toggled run is P.sprintOn like the Sprint button */
+const RUNK = new Set();
 try { Object.assign(SETTINGS, JSON.parse(localStorage.getItem('shardfall.settings') || '{}')); } catch (e) { }
 // v0.91 (owner decision 2026-11-29): the backpack is a UO container by default, items lying freely on the bag with no squares around them.
 // A Grid choice saved before v0.91 is reset once; choosing Grid again in Options sticks.
@@ -3611,7 +3613,7 @@ function renderLog() { const el = $('#log'); if (!el) return; el.innerHTML = LOG
 
 /* ---------- panels ---------- */
 let PANEL = null, PTAB = null, ASSIGN = null, lootFar = false;   // lootFar: the open loot window is out of reach (2 m), its note shown
-function resetInput() { PT = null; JOY.on = false; JOY.sprint = false; RMB.on = false; HELD.clear(); for (const key in KEYS) KEYS[key] = 0; }
+function resetInput() { PT = null; JOY.on = false; JOY.sprint = false; RMB.on = false; HELD.clear(); RUNK.clear(); for (const key in KEYS) KEYS[key] = 0; }
 addEventListener('blur', resetInput);
 document.addEventListener('visibilitychange', () => { if (document.hidden) resetInput(); });   // a hidden tab never hears the key going up
 function openPanel(k, tab) { if (k === 'gear') { openCharacter(); return; } resetInput(); PANEL = k; PTAB = tab || null; if (k === 'help' && P && P.cx && !(typeof ONW !== 'undefined' && ONW)) questEvent({ type: 'help' }); renderPanel(true); }   // batch 5: Where to Turn (online the server counts the Help page)   // v0.64: Gear, Equip and the paper doll are one Character window
@@ -3835,7 +3837,7 @@ function optionsPanel() {
   h += row('Movable windows', onoff('optmove', SETTINGS.winMove !== false), 'Drag a window by its title bar.');
   h += row('Remember window positions', onoff('optremember', SETTINGS.winRemember !== false));
   h += row('Window layout', btn('optreset', 'Reset layout'), 'Puts every window back in its first place. Classic bag arrangements are kept.');
-  h += '<div class="sec">Controls</div><div class="grid2">' + btn('zoom', 'Zoom ×' + ZOOM) + btn('names', SETTINGS.names === false ? 'Names: off' : 'Names: on') + btn('mirror', SETTINGS.mirror ? 'Right-handed layout' : 'Left-handed layout') + btn('sprintt', SETTINGS.stickSprint ? 'Stick sprint: on (push far)' : 'Stick sprint: off (button only)') + btn('open', 'Key bindings', { p: 'keys' }) + btn('open', 'Abilities', { p: 'abilities' }) + '</div>';
+  h += '<div class="sec">Controls</div><div class="grid2">' + btn('zoom', 'Zoom ×' + ZOOM) + btn('names', SETTINGS.names === false ? 'Names: off' : 'Names: on') + btn('mirror', SETTINGS.mirror ? 'Right-handed layout' : 'Left-handed layout') + btn('sprintt', SETTINGS.stickSprint ? 'Stick sprint: on (push far)' : 'Stick sprint: off (button only)') + btn('open', 'Controls', { p: 'keys' }) + btn('open', 'Abilities', { p: 'abilities' }) + '</div>';
   h += row('Controls hint', onoff('opthint', SETTINGS.ctrlHint !== false), 'A small box on the left that shows which key or controller button does what, for the window you have open.');
   h += row('Winter snow', onoff('optsnow', SETTINGS.snow !== false), 'During Hearthwake (18 December to 6 January): falling snow, and snow on the ground in towns. Turn it off on a slow phone; the festive lights stay.');
   h += row('Reduced gore', onoff('optgore', SETTINGS.gore === 'reduced'), 'Wyrmhold\'s severed heads become carved wooden effigies, its blood dark water, its carcasses sacks. Nothing else changes.');
@@ -4957,15 +4959,16 @@ $('#chatin').addEventListener('blur', () => setTimeout(() => { if (CHAT.open && 
 addEventListener('keydown', e => { if (!P || e.target.matches('input,select,textarea') || e.target.isContentEditable) return;
   if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && !SCREEN && !PANEL && !UIPOP.stack.length) { e.preventDefault(); chatOpen(); return; }
   // v0.90: UO style, windows never take WASD or Shift away; only a focused text field does (handled at the top of this listener)
-  if (KM[e.key] && !e.ctrlKey && !e.metaKey && !e.altKey) { keyMove(e, true); e.preventDefault(); }
+  const md = kbMoveDir(e); if (md) { keyMove(e, md, true); e.preventDefault(); }   // walking: the keys chosen in Options > Controls (W A S D and the arrows by default), each key on its own
   if (e.key === 'Shift') KEYS.shift = 1;
+  if (kbSprintHit(e)) { if (!/^(Shift|Control|Alt)$/.test(e.key)) e.preventDefault(); if (SETTINGS.sprintToggle) { if (!e.repeat) ACT.sprint(); } else { RUNK.add(e.code || e.key); KEYS.sprint = 1; } }   // the run key: held, or once to switch running on and off (the Sprint button's own rule)
   // every other gameplay key, the fixed ones too (Space arms, Tab war / peace, 1 2 3 the visible hotbar slots): one resolver and one
   // adapter per action, offline and online, once per physical press (src/keys.js)
   if (keyDispatch(e)) { refreshHud(); return; }
   if (e.key !== 'Escape') { if (SCREEN || PANEL) refreshHud(); return; }
   if (SCREEN || PANEL) { e.preventDefault(); if (SCREEN) closeScreen(); else closePanel(); snd('ui.close'); refreshHud(); return; }
   escapeWorld(); closePanel(); refreshHud(); });   // v0.29: cancel first, then clear the target (src/hud-ui.js)
-addEventListener('keyup', e => { if (e.key === 'Tab') KEYS.tabHeld = 0; keyMove(e, false); if (e.key === 'Shift') KEYS.shift = 0; });
+addEventListener('keyup', e => { if (e.key === 'Tab') KEYS.tabHeld = 0; keyMove(e, null, false); if (e.key === 'Shift') KEYS.shift = 0; if (RUNK.delete(e.code || e.key) && !RUNK.size) KEYS.sprint = 0; });
 /* QA-434 W3: the turn-sideways gate is for phones in portrait, and once the player has chosen to play on it stays away (it came back on every entry, and on tablets) */
 const rotNeeded = () => VH > VW && Math.min(VW, VH) < 600 && !ROTOK;
 addEventListener('resize', () => { resize(); if (SCREEN === 'map') { sizeMap(); mapFit(); drawMap(); } $('#rot').hidden = !(P && rotNeeded()); });
