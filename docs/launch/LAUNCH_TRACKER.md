@@ -82,8 +82,8 @@ Last update: 2026-12-17 00:55 UTC.
 | PL-08-01 | Balance re-run after crafting gear changes (weapon_balance, weapon_matrix, server_parity) + spells/archery/pets/group fights | worker (Opus med) | crafting gear merged | P1 | B1–B7 pass, no dominant build | tools exist | open |
 | PL-09-01 | New-player journeys on staging (15 min, 1 h, 5 h; 8 builds) | worker (Sonnet med) | 01-05 | P1 | findings + fixes | earlier playtests 12-11..12-14 | open |
 | PL-10-01 | Device certification (Windows, Mac, Deck, iPhone, Android, tablet; keyboard, controller, touch) | owner + worker | 01-05 | P1 | real hardware results | Deck pending owner | open |
-| PL-11-01 | Durable bans, suspensions, mutes (account level, audited) | worker (Opus med) | — | P0 | GM can ban/suspend/mute; survives restart; audited; tests | none in game today | open |
-| PL-11-02 | GM MFA (Supabase MFA required for GM accounts) | worker | — | P0 | GM routes refuse without aal2 | — | open |
+| PL-11-01 | Durable bans, suspensions, mutes (account level, audited) | worker (Opus med) | — | P0 | GM can ban/suspend/mute; survives restart; audited; tests | PR #612: `game.account_sanctions` (additive), refused at sign-in + every session lookup, live sockets closed, mute blocks speech + board posts, audited, survives restart; `tests/server/sanctions.test.ts` 6/6 | PR open (hold) |
+| PL-11-02 | GM MFA (Supabase MFA required for GM accounts) | worker | — | P0 | GM routes refuse without aal2 | PR #612: `GM_REQUIRE_MFA` (forced on in production, server refuses to start without it), GM login takes a TOTP code, enroll/confirm in GM panel; tested vs local GoTrue. Owner step 6b before GM use | PR open (hold) |
 | PL-11-03 | Community rules (crime in game vs real harassment), appeals | lead + marketing | — | P0 | owner-approved draft | — | open |
 | PL-12-01 | Site/wiki claims match the deployed build; privacy, terms, support contact | marketing thread + lead | — | P1 | check-site passes, drafts approved | #587, #589, #548, #594 | in progress (marketing) |
 | PL-13-01 | Closed founders' beta (20–50) | lead | P0 rows | P0 | — | — | not started |

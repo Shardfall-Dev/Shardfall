@@ -14,6 +14,7 @@ is the same order with the Cloudflare Access gate fitted in (owner "yes", 2026-1
 | **4b** | **Cloudflare Access on `anniabreen.com/play`** (below) | Cloudflare Zero Trust | a private window gets the PIN page; an allowed email gets in |
 | 5 | Origin secret (`CF_ORIGIN_SECRET` + Transform Rule) | Bitwarden, GitHub staging env, Cloudflare Rules | redeploy staging; direct `*.fly.dev` refused, through Cloudflare 200 |
 | 6 | Google sign-in | Google Cloud, both Supabase projects, GitHub vars | button works on test realm |
+| 6b | GM two-factor (after #612): TOTP MFA on in both Supabase projects; each GM enrolls once in the GM panel with an authenticator app | Supabase → Authentication → Multi-Factor; in-game GM panel | GM sign-in asks for the 6-digit code; without it GM tools stay locked on staging/prod |
 | 7 | Discord sign-in (after #588) | Discord developers, Supabase, GitHub vars | button works |
 | 8 | News panel token (after #594) | GitHub fine-grained token, `anniabreen.com/admin/` | signs in |
 | 9 | Discord announcements webhook | Discord channel → Integrations | secret `DISCORD_NEWS_WEBHOOK` saved |
