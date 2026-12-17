@@ -4,7 +4,7 @@ Maintained by the launch-lead thread; every change to a row names its evidence. 
 Status words as defined there (verified / merged / deployed / tested / certified / unverified / blocked). Priority: P0 blocks the
 closed beta, P1 blocks public launch, P2 after launch. Owner "lead" = the launch-lead thread; "owner" = Asmax by hand.
 
-Last update: 2026-12-17 00:40 UTC.
+Last update: 2026-12-17 00:55 UTC.
 
 ## PL-01 Production infrastructure
 
@@ -47,6 +47,7 @@ Last update: 2026-12-17 00:40 UTC.
 | PL-03-03 | Alert thresholds: tick, players, CPU quota balance, memory, DB latency, save queue, WS errors, auth failures, currency creation, integrity violations | lead | 03-01 | P0 | each metric mapped to a threshold | `/api/metrics` keys verified | open |
 | PL-03-04 | Runbooks: crash, DB outage, dupe, economy corruption, leaked credentials, DDoS, failed deploy, emergency maintenance | lead | — | P0 | 8 runbooks | 4 exist (`docs/server/RUNBOOKS.md`) | partly |
 | PL-03-05 | Maintenance announcement + safe reconnect | lead | — | P1 | GM notice, countdown, clean shutdown, clients reconnect | GM notices exist | unverified |
+| PL-03-06 | Suspicious-activity log (owner ask 12-17): gold or item gain spikes per character/hour, impossible speed or teleport, skill gain rate, trade/vendor churn, many accounts per address; thresholds held in secret environment config (not in the public repo), GM read-only report + alert | worker (Opus med) | PL-03-01 | P0 | flags raised in tests for each signal; no false positives in a 2 h bot soak | — | open |
 
 ## PL-04 Capacity
 
@@ -69,6 +70,7 @@ Last update: 2026-12-17 00:40 UTC.
 | PL-05-03 | History secret scan (full history, gitleaks) | lead | — | P0 | 0 findings or rotated | 12-14 full-history run clean; 12-17 audit run clean (#603) | **verified** |
 | PL-05-04 | Stored content (books, names, adverts, help pages) escaping | worker | 05-02 | P0 | tests | — | open |
 | PL-05-05 | Connection/resource abuse (admission, rate limits, WS pong DoS) | worker | 05-01 | P0 | tests | admission caps MP-01-03 | partly |
+| PL-05-06 | Second attacker-style audit before launch, on the release candidate (owner ask 12-17) | worker (Opus high, security agent) | PL-15 RC, #599, #603 | P1 | fresh read-only pass by a different agent run; 0 open critical/high | — | open |
 
 ## PL-06 to PL-15
 
