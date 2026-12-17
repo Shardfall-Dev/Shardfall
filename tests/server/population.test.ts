@@ -82,3 +82,30 @@ test('PL-04 launch roles, 12 bots, 30 s: crafters craft, mages cast, tamers tame
     assert.equal(t.unsaved, 0, 'every change confirmed');
   } finally { await pop.stop(); await srv.close(); }
 });
+
+test('LV11 restock loops, 6 bots, 75 s: a crafter with no iron or pine mines, smelts and buys pine; a mage running out of reagents buys more', async () => {
+  const srv = await startServer({ LOG_LEVEL: 'error', METRICS_LOG_SECONDS: '0', WS_MAX_PER_ACCOUNT: '10' });
+  const sessions = srv.app.sessions;
+  const mix = Object.fromEntries(ROLES.map(r => [r, 0])) as typeof MIX; Object.assign(mix, { crafter: 2 / 6, miner: 2 / 6, mage: 2 / 6 });
+  /* stakes with the work's inputs already gone (as after an hour of play): only tools and gold; mages keep the starter kit's few reagents;
+     miners mine beside them (rock faces shared with the crafters' iron) */
+  const tools = { crafter: [['tongs', 1], ['pickaxe', 1], ['gold', 150]] as [string, number][], miner: [['gold', 120]] as [string, number][], mage: [['gold', 150]] as [string, number][] };
+  const pop = new Population({ base: srv.base, db: srv.db,
+    async newSession(i: number) { const s = await sessions.create({ access_token: 'load', refresh_token: 'load', expires_in: 86400, user: { id: crypto.randomUUID(), email: `lv${i}@load.test`, app_metadata: { provider: 'email' } } } as any); return { token: s.token, csrf: s.csrf }; } },
+    { seed: 11, mix, tools });
+  try {
+    const e0 = srv.app.world.stats.errors;
+    await pop.grow(6, 6);
+    assert.deepEqual(pop.roles(), { crafter: 2, miner: 2, mage: 2 });
+    await new Promise(r => setTimeout(r, 75_000));
+    const t = pop.t;
+    assert.equal(srv.app.world.stats.errors - e0, 0, 'no world system errors');
+    assert.deepEqual(t.closed, [], 'nobody disconnected by the server');
+    assert.deepEqual(t.errors, {}, 'no protocol errors: ' + JSON.stringify(t.errors));
+    assert.ok((t.restock['crafter:buy:pine'] || 0) >= 1, 'crafters buy pine from Pell: ' + JSON.stringify(t.restock) + ' ' + JSON.stringify(t.refused));
+    assert.ok(t.smelts >= 1 && t.strokes >= 1, 'crafters mine and smelt their own iron: ' + JSON.stringify({ strokes: t.strokes, ore: t.ore, smelts: t.smelts, moved: t.moved, restock: t.restock, refused: t.refused }));
+    assert.ok((t.restock['mage:buy:black_pearl'] || 0) >= 1, 'mages buy reagents from Sorrel: ' + JSON.stringify(t.restock) + ' ' + JSON.stringify(t.refused));
+    assert.ok((t.savedBy.counter || 0) >= 2, 'the purchases are confirmed: ' + JSON.stringify(t.savedBy));
+    assert.equal(t.unsaved, 0, 'every change confirmed');
+  } finally { await pop.stop(); await srv.close(); }
+});

@@ -263,11 +263,15 @@ const judge = (name: string, s0: Sample, s1: Sample, samples: Sample[], before: 
       if (reload.failed) fails.push(`reload: ${reload.failed} of ${reload.of} characters did not load again (${JSON.stringify(reload.bad)})`);
     } catch (e: any) { dbAudit = { error: String(e && e.stack || e) }; fails.push('audit: ' + dbAudit.error.slice(0, 300)); }
   }
+  /* LV11: which bots' roles the suspicious-activity flags fell on (report only: any flag still fails the run, verdict.ts) */
+  let flaggedRoles: Record<string, number> | null = null;
+  try { const role = new Map(pop.bots.map(b => [b.characterId, b.role])), q = await tg.db.query(`select signal, character_id::text as c from game.suspicious_activity where at >= $1`, [new Date(t0)]);
+    flaggedRoles = {}; for (const r of q.rows) { const k = r.signal + ':' + (role.get(r.c) || 'other'); flaggedRoles[k] = (flaggedRoles[k] || 0) + 1; } } catch { /* an older realm without the table */ }
   const report = { mp: 'MP-10-01', pl: 'PL-04', mode: O.mode, seed: O.seed, asked: { bots: O.bots, hours: O.hours, stages: O.stages, stageSeconds: O.stageSeconds, sampleSeconds: O.sampleSeconds }, commit: process.env.GITHUB_SHA || null, runId: process.env.GITHUB_RUN_ID || null, target: kind, targetInfo: tg.info || null, limits: LIMITS, mixName: O.mix || 'default', mix, roles: pop.roles(),
     runner: { node: process.version, cpus: require('node:os').cpus().length, cpuModel: require('node:os').cpus()[0]?.model, memGB: +(require('node:os').totalmem() / 2 ** 30).toFixed(1) },
     server: { machine: process.env.FLY_MACHINE_SPEC || null, flyBefore: fly0, flyAfter: await flyNow() },
     node: process.version, cpus: require('node:os').cpus().length, cpuModel: require('node:os').cpus()[0]?.model, startedAt: new Date(t0).toISOString(), seconds: Math.round((Date.now() - t0) / 1000),
-    storm, windows, conservation, dbAudit, tally: { ...tallyCopy(pop.t), closed: pop.t.closed.slice(0, 20) }, series, ok: !fails.length, fails };
+    storm, windows, conservation, dbAudit, flaggedRoles, tally: { ...tallyCopy(pop.t), closed: pop.t.closed.slice(0, 20) }, series, ok: !fails.length, fails };
   if (O.report) { fs.mkdirSync(path.dirname(path.resolve(O.report)), { recursive: true }); fs.writeFileSync(O.report, JSON.stringify(report, null, 2)); log('report ' + O.report); }
   else console.log(JSON.stringify({ ...report, series: `${series.length} samples (use --report to keep them)` }, null, 2));
   await tg.close();
