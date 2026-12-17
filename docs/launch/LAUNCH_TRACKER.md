@@ -53,13 +53,14 @@ Last update: 2026-12-17 00:55 UTC.
 
 | Id | Task | Owner | Depends | Pri | Acceptance | Evidence / PR | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| PL-04-01 | Load runner can target a hosted realm (staging only, sessions via its DB) | worker (Opus med) | — | P0 | ramp runs from a runner against staging | runner refuses non-localhost today | open |
+| PL-04-01 | Load runner can target a hosted realm (staging only, sessions via its DB) | worker (Opus med) | — | P0 | ramp runs from a runner against staging | #605 `load-staging.yml` (staging-only guards, Fly CPU/credit readout, launch roles, login storm) | in PR |
 | PL-04-02 | Staging sized as production for the run (1 GB) | lead | owner OK (cost cents) | P0 | — | — | open |
-| PL-04-03 | Ramps 25/100/250 (+500 if justified) on staging | lead | 04-01..02 | P0 | avg < 15 ms, p99 < 40 ms, < 1 % > 50 ms, 0 errors; CPU balance not draining | — | open |
-| PL-04-04 | Fly shared-CPU quota under sustained load (6.25 % baseline) | lead | 04-03 | P0 | balance trend over a 2 h hold; decide machine size | idle 2 % CPU, balance rising | open (top risk) |
+| PL-04-03 | Ramps 25/100/250 (+500 if justified) on staging | lead | 04-01..02 | P0 | avg < 15 ms, p99 < 40 ms, < 1 % > 50 ms, 0 errors; CPU balance not draining | #605: 25 bots PASS (tick 3.6/14.3 ms); 100 bots tick 11.0/37.5 ms, 0.5 % > 50 ms but FAIL on saves (oldest 59.5 s, queue 194, ~3.6 saves/s); 250 blocked | partly; blocked on PL-04-08 + CPU call |
+| PL-04-04 | Fly shared-CPU quota under sustained load (6.25 % baseline) | lead | 04-03 | P0 | balance trend over a 2 h hold; decide machine size | #605: idle realm 8–10 % (> 6.25 % baseline); credit gone in ~3 min at 100 bots, ~10–15 min at 25 | **confirmed risk**; owner CPU call |
 | PL-04-05 | 24 h soak | lead | 04-03 | P0 | flat tick, flat memory, conservation 0 | — | open |
 | PL-04-06 | Login storm, capital crowd, PvP groups, economy roles; more bot roles (crafters, mages, tamers, thieves, sailors, housing) | worker | 04-01 | P0 | scenario reports | 7 roles today | open |
 | PL-04-07 | Certified capacity + admission limit / queue | lead → owner | 04-03..06 | P0 | number with headroom; `WS_MAX_CONNECTIONS` and in-world cap below it | — | open |
+| PL-04-08 | Save throughput: the one serial save queue does ~3.6 saves/s; make independent saves run in parallel (per-key ordering), coalesce repeats, batch positions | worker (Opus med) | — | P0 | 100 bots on staging: oldest waiting save < 5 s, queue bounded; ordering, kill and #603 tests pass | — | open |
 
 ## PL-05 Security
 
