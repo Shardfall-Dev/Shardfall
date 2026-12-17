@@ -214,6 +214,10 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/craft-ui-smoke/run.py` — the crafting window (CRAFT-14a) in Chrome: desktop two panes, outcome and odds equal to the rules, tool uses, maker's mark, search over the whole catalogue, favourites, Ready, last made, HUD clear, WASD; landscape and upright phones (one pane, Back); Steam Deck with its controller at Handheld and Normal sizes: `python3 tests/craft-ui-smoke/run.py Shardfall_v0.312.html [chrome] [--shots DIR]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — Your hairstyle and beard on your traveller
+
+The figure in the world wears the hairstyle and beard chosen in the creator, in the chosen colours: long, pageboy, ponytail, receding and mohawk (men), buns and pigtails (women), and mustache, goatee, vandyke, short and long beards. They are grey overlay sheets rendered in Blender for every animation and direction (`tools/art-pipeline/blender/make_hair.py`, jobs `hair_*` and `beard_*` in `build_hero3d.py`) and tinted by the game. Helmets still hide hair; closed helms hide beards too. Robes and other whole outfits keep their rendered hair under the overlay.
+
 ## vNEXT — Painted paper doll in game; the creator preview follows hair and skin
 
 - **Creator preview:** the small world figure in character creation now follows your hair colour, a bald head and your skin tone (it used to draw one fixed figure with only the shirt tinted). Your own figure in the world gets the same hair, bald and skin look. The 3D sheets have one hairstyle and no beards, so other hairstyles and beards are not in the world figures yet (the creator says so); they need hair and beard renders in Blender on the owner's PC.

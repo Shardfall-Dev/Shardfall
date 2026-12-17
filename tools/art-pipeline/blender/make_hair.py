@@ -90,6 +90,17 @@ def build(style, body, ids, lo, hi, mat):
         add(shell(body, ids, lo, hi, CAP, 0.010, style, mat))
         bm = bmesh.new(); s = Vector((c.x, hi.y - 0.005, lo.z + H * .62))
         tube(bm, [s, s + Vector((0, .045, .0)), s + Vector((0, .065, -.06)), s + Vector((0, .06, -.14)), s + Vector((0, .05, -.21))], [.028, .035, .036, .026, .008]); add(bm, 'tail')
+    elif style in ('buns', 'pigtails'):
+        add(shell(body, ids, lo, hi, CAP, 0.010, style, mat))
+        for sx in (-1, 1):
+            bm = bmesh.new()
+            if style == 'buns':
+                s = Vector((c.x + sx * (hi.x - lo.x) * .36, c.y + .025, lo.z + H * .90))
+                tube(bm, [s + Vector((0, 0, -.028)), s + Vector((0, 0, -.012)), s + Vector((0, 0, .016)), s + Vector((0, 0, .034))], [.022, .037, .033, .006])
+            else:
+                s = Vector((c.x + sx * ((hi.x - lo.x) * .5 + .006), c.y + .02, lo.z + H * .50))
+                tube(bm, [s, s + Vector((sx * .035, .005, -.045)), s + Vector((sx * .045, .005, -.11)), s + Vector((sx * .03, 0, -.17))], [.020, .030, .024, .006])
+            add(bm, 'side')
     elif style == 'receding':
         add(shell(body, ids, lo, hi, lambda x, y, z: CAP(x, y, z) and (y > 0.1 or (abs(x) > 0.62 and z < 0.82)), 0.009, style, mat))
     elif style == 'mohawk':
