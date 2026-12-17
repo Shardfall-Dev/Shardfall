@@ -49,6 +49,11 @@ The online law kept only 96 fight records for the whole realm, a limit sized for
 - `shared/law.js`: a law over its limit now drops expired records before any live one (offline too).
 - Measured: the 200-mage campaign (`tests/qa/2026-12-17-ga2-magic-pvp.test.ts`, PR #641) goes from 8 of 21 defenders unreportable to 0 of 21 (21 reported). The audit's probe `tests/qa/2026-12-17-ga2-findings.test.ts` fails before and passes after.
 - Tests: `tests/server/unit/law-capacity.test.ts` (1,000 fights at once stay murders; the old limit loses them; expired records go first; 3,000 deaths are remembered).
+## vNEXT — Emptied bodies no longer stop a ship from dry-docking (owner, 2026-12-17)
+
+After a fight on deck, a looted body kept a ship from being turned back into her deed until it decayed (the gameplay audit's ship campaign: 0 of 36 ships could dock). The owner chose: an emptied body or pile on deck no longer blocks dry-docking and is set down on the shore beside the plank; one still holding items keeps blocking, so loot never vanishes with her. Online only (offline ships have no deck bodies from other players).
+
+- `server/src/world/world.ts` `shipDock`. Test: `tests/server/unit/ships.test.ts` (fails on the old code). The ship campaign (`tests/qa/2026-12-17-ga2-ships.test.ts`, #641) now docks 36 of 36.
 
 ## v0.315 — Security audit fixes (PL-05-02)
 

@@ -4771,11 +4771,15 @@ export class World {
     if (this.shipBusy(r)) return SHIP_LINES.settling;
     const on = this.onBoard(r);
     if (on.people.some(o => o !== a)) return SHIP_LINES.crew;
-    if (on.things.length || on.pets.some(c => !c.pet || c.pet.owner !== a.characterId)) return SHIP_LINES.deckClear;
+    /* owner 2026-12-17 (gameplay audit II, deck fights): an emptied body or pile on her deck no longer blocks dry-docking; it is set
+       down on the shore by the plank. Anything still holding items blocks, so nothing on deck vanishes with her. */
+    const loose = on.things.filter(t => t.cont.items.length === 0);
+    if (loose.length < on.things.length || on.pets.some(c => !c.pet || c.pet.owner !== a.characterId)) return SHIP_LINES.deckClear;
     const pl = nearPlank(sh, a.s.x, a.s.y), stand = this.landStand(a.realmId), land = a.ship === r.nid ? SHX.landNear(pl.x, pl.y, SHX.LAND_REACH, stand) : null;
     if (pl.d > SHX.BOARD_REACH + .5 || (a.ship === r.nid && !land)) return SHIP_LINES.alongside;
     if (land) this.shipPut(a, land, null);
     for (const c of on.pets) this.shipPut(c, SHX.landNear(a.s.x, a.s.y, 2.5, stand) || [a.s.x, a.s.y], null);
+    for (const t of loose) { const q = SHX.landNear(a.s.x, a.s.y, 2.5, stand) || [a.s.x, a.s.y]; t.s.x = q[0]; t.s.y = q[1]; t.changed = true; this.place(t); this.carriedNow.push(t); }
     const gone: ItemMove[] = [];
     for (const [c, where] of [[ch.pack, a.characterId], [ch.bank, 'bank']] as [any, string][]) { const ks = c.items.filter((it: any) => it.id === LOCKS.KEY && it.keyId === sh.keyId); for (const it of ks) { c.items.splice(c.items.indexOf(it), 1); gone.push({ sid: it.sid, def: it.id, qty: 1, from: where }); } if (ks.length) c.ver = (c.ver || 0) + 1; }
     const deed = SF.newItem(SHX.deedId(sh.kind), 1); ch.pack.items.push(deed); stamp(SF, allItems(ch));
