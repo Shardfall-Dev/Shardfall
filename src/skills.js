@@ -292,6 +292,56 @@ SK.reviveRefusal = (vet, lore, bandages) => vet < SK.BOND.vet || lore < SK.BOND.
 SK.BOND_LINES = { bonded: n => cap1s(n) + ' has bonded with you!', ghost: n => cap1s(n) + ' has died, but its spirit stays with you. A vet can call it back.',
   back: n => cap1s(n) + ' is called back to life!', fail: 'You fail to call the spirit back.', freed: n => 'The spirit of ' + n + ' fades away.', none: 'You have no pet spirit with you.' };
 function cap1s(t) { return t ? t.charAt(0).toUpperCase() + t.slice(1) : t; }
+/* Pets that grow (docs/design/PET_TRAINING.md): as in the classic era, a tamed pet slowly gets better at what it does by doing it.
+   Four lines, each a pet's own, saved on its row as gr { a, d, t, h } (whole numbers):
+     a  fighting   tenths of a point on its attack (hit chance)        gained on a swing of its own at a worthy wild foe
+     d  defence    tenths of a point on its defence (being missed)     gained on a worthy wild foe's swing at it
+     t  tactics    tenths of a percent on its blows                    gained on a blow of its own that lands on a worthy foe
+     h  toughness  whole points of health                             gained when a worthy foe's blow lands and it lives
+   Only real fights teach: a wild creature (never a pet, a summon, a character or a tutorial's practice creature) whose difficulty is
+   at least half the pet's own. Each line learns at most once a minute (GROW.cd, in the world's seconds), by a chance that falls as it
+   nears its limit. The limit is the species' own number raised by GROW.cap (20 %); a pet that has not bonded reaches only half of
+   that (GROW.unbonded): a wolf grows into a better wolf, never into anything else. Growth stays with the pet through stables, riding,
+   death as a spirit and a change of owner (a new owner's unbonded pet keeps what it learned but learns no further past the half).
+   The game (src/game.js fighter, strikeOne) and the server (server/src/world/world.ts dv, petHits, creatureHitsPet) share these. */
+SK.PET_GROW = { cap: .2, unbonded: .5, cd: 60, chance: .25, floor: .04, worthy: .5, hpChance: .35, step: { a: 1, d: 1, t: 2, h: 1 },
+  names: { a: 'fighting', d: 'defence', t: 'tactics', h: 'toughness' } };
+SK.GROW_LINES = ['a', 'd', 't', 'h'];
+/* the most a species can gain on each line (bonded: the full limit, else half) */
+SK.growCaps = (d, bonded) => { const G = SK.PET_GROW, k = G.cap * (bonded ? 1 : G.unbonded); d = d || {};
+  return { a: Math.floor((d.atk || 40) * k * 10), d: Math.floor((d.def || 30) * k * 10), t: Math.floor(k * 1000), h: Math.floor((d.hp || 30) * k) }; };
+/* a saved gr read back: whole numbers within the bonded limit, nothing for an empty or bad one (never a crash) */
+SK.growClean = (raw, d) => {
+  if (!raw || typeof raw !== 'object' || !d) return null; const cap = SK.growCaps(d, true), o = {}; let any = false;
+  for (const k of SK.GROW_LINES) { const v = Math.floor(Number(raw[k])); if (Number.isFinite(v) && v > 0) { o[k] = Math.min(v, cap[k]); any = true; } }
+  return any ? o : null;
+};
+/* the species as a grown pet fights: attack, defence, blows and health raised by what it has learned */
+SK.petGrown = (d, gr) => {
+  if (!d || !gr) return d; const m = 1 + (gr.t || 0) / 1000, dmg = d.dmg || [4, 7];
+  return Object.assign({}, d, { atk: (d.atk || 40) + (gr.a || 0) / 10, def: (d.def || 30) + (gr.d || 0) / 10, dmg: [Math.round(dmg[0] * m), Math.round(dmg[1] * m)], hp: (d.hp || 30) + (gr.h || 0) });
+};
+/* is this foe worth learning from: a wild creature at least half as hard as the pet */
+SK.growWorthy = (petD, foeD) => !!petD && !!foeD && (foeD.diff || 30) >= (petD.diff || 30) * SK.PET_GROW.worthy;
+/* one chance to learn on `line`. pet: the live pet's state (gr, grAt: when each line last learned, bonded); d: its species; now: the
+   world's seconds. Changes pet.gr / pet.grAt and returns what it gained (0: nothing) */
+SK.growTry = (pet, d, line, now, rng) => {
+  const G = SK.PET_GROW; if (!pet || !d || !G.step[line]) return 0;
+  const at = pet.grAt || (pet.grAt = {}); if (at[line] !== undefined && now - at[line] < G.cd) return 0;
+  const cap = SK.growCaps(d, !!pet.bonded)[line], cur = (pet.gr && pet.gr[line]) || 0; if (cur >= cap) return 0;
+  const p = Math.max(G.floor, G.chance * (1 - cur / cap)) * (line === 'h' ? G.hpChance : 1);
+  if (rng() >= p) return 0;
+  const n = Math.min(G.step[line], cap - cur); at[line] = now; pet.gr = Object.assign({}, pet.gr, { [line]: cur + n }); return n;
+};
+/* what Animal Lore says of it (exact: tenths, else whole numbers) */
+SK.growWords = (gr, d, bonded, exact) => {
+  const g = gr || {}, cap = SK.growCaps(d, true), f = v => exact ? (v / 10).toFixed(1) : String(Math.round(v / 10));
+  if (!SK.GROW_LINES.some(k => g[k] > 0)) return 'untrained';
+  const have = SK.GROW_LINES.reduce((n, k) => n + (g[k] || 0) / Math.max(1, cap[k]), 0) / SK.GROW_LINES.length;
+  return 'fighting +' + f(g.a || 0) + ', defence +' + f(g.d || 0) + ', tactics +' + f(g.t || 0) + '%, toughness +' + (g.h || 0)
+    + ' (' + Math.round(have * 100) + '% of what it can learn' + (bonded ? '' : '; it learns no further than half until it bonds') + ')';
+};
+SK.GROW_LINE = (n, line) => cap1s(n) + ' grows more skilled at ' + SK.PET_GROW.names[line] + '.';
 /* Stables (UOR-5a, docs/design/STABLES.md): the classic animal trainer. A stablemaster keeps tamed pets you leave with him and
    gives them back at any stable in the realm (stables share one ledger, as in the era). How many he keeps for you is the era's
    rule (RunUO pre-AoS GetMaxStabled): 2, 3 at Taming + Animal Lore + Veterinary 160, 4 at 200, 5 at 240, and one more for every

@@ -1067,6 +1067,7 @@ export class Population {
     if (!this.data.species[type] || !this.petStand(x, y)) return null;
     const keep = !!id && this.host.claimId(this.realmId, id);
     const c = this.born(petSpawner(type), x, y, 0, x, y, null, keep ? id : this.host.actorId(this.realmId, 'mon:' + type));
+    if (pet.gr && pet.gr.h) c.max += pet.gr.h;   // toughness it has learned (src/skills.js SK.PET_GROW)
     c.hp = Math.max(1, Math.min(c.max, hp)); c.pet = pet; c.act = 'following'; return c;
   }
   /* MP-05-06b: a summon called into the world (conjure.ts): its own species (the spell's numbers), its caster as owner */

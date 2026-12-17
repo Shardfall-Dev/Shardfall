@@ -19,7 +19,7 @@ const isRideable = e => !!(e && e.kind === 'pet' && e.type && SF.SK.rideable(e.t
 function rideLoad() {
   const m = P.mount; if (!m) { P.mount = null; return; }
   if (typeof m !== 'object' || !MON[m.type] || !SF.SK.rideable(m.type)) { P.mount = null; return; }
-  const d = MON[m.type]; P.mount = { id: typeof m.id === 'string' ? m.id : null, type: m.type, name: typeof m.name === 'string' ? m.name.slice(0, 60) : 'your ' + d.n, hp: Math.max(1, Math.min(d.hp, Math.ceil(+m.hp || d.hp))), loyal: Number.isFinite(m.loyal) ? m.loyal : SF.SK.LOYALTY.max, fedAgo: Number.isFinite(m.fedAgo) ? Math.max(0, m.fedAgo) : 0, slots: m.slots || 1, ...(m.bd === 1 ? { bd: 1 } : +m.bond > 0 ? { bond: Math.min(+m.bond, SF.SK.BOND.secs) } : {}), ...(Number.isSafeInteger(m.vari) && m.vari >= 0 ? { vari: m.vari } : {}) };
+  const d = MON[m.type], gr = SF.SK.growClean(m.gr, d); P.mount = { id: typeof m.id === 'string' ? m.id : null, type: m.type, name: typeof m.name === 'string' ? m.name.slice(0, 60) : 'your ' + d.n, hp: Math.max(1, Math.min(d.hp + ((gr && gr.h) || 0), Math.ceil(+m.hp || d.hp))), loyal: Number.isFinite(m.loyal) ? m.loyal : SF.SK.LOYALTY.max, fedAgo: Number.isFinite(m.fedAgo) ? Math.max(0, m.fedAgo) : 0, slots: m.slots || 1, ...(m.bd === 1 ? { bd: 1 } : +m.bond > 0 ? { bond: Math.min(+m.bond, SF.SK.BOND.secs) } : {}), ...(Number.isSafeInteger(m.vari) && m.vari >= 0 ? { vari: m.vari } : {}), ...(gr ? { gr } : {}) };   // gr: what it has learned (SK.PET_GROW)
   if (P.ghost) rideDown('quiet', { stay: true });   // a ghost saved in the saddle (older builds never did this): the horse waits beside it
 }
 /* the horse for a Ride press: the one you tapped, else the nearest of yours in reach */
@@ -34,7 +34,7 @@ function rideMount(e) {
   const why = SF.SK.rideRefusal({ ghost: !!P.ghost, mounted: !!P.mount, pet: !!e && e.kind === 'pet' && !e.foreign, type: e && e.type, dead: !!e && (e.dead || e.hp <= 0), ship: !!P.ship, far: !!e && dist(e, P) > SF.SK.RIDE.reach });
   if (why) return log(why, '#ffb070');
   if (typeof ONW !== 'undefined' && ONW) { if (!ONW.pets) return log('Riding is not open on this server.', '#ffb070'); owSend('pet', { op: 'ride', nid: e.nid }); return; }
-  P.mount = { id: aidOf(e), type: e.type, name: e.name, hp: Math.max(1, Math.ceil(e.hp)), loyal: e.loyal, fedAgo: Math.max(0, GT - (e.fedAt || GT)), slots: e.slots || 1, vari: bsVariantOf(e), ...(e.bonded ? { bd: 1 } : { bond: Math.min(SF.SK.BOND.secs, Math.max(0, Math.round(GT - (e.bondAt ?? GT)))) }) };   // SBX-14: the bond rides along   // vari: its coat, drawn the same under you
+  P.mount = { id: aidOf(e), type: e.type, name: e.name, hp: Math.max(1, Math.ceil(e.hp)), loyal: e.loyal, fedAgo: Math.max(0, GT - (e.fedAt || GT)), slots: e.slots || 1, vari: bsVariantOf(e), ...(e.bonded ? { bd: 1 } : { bond: Math.min(SF.SK.BOND.secs, Math.max(0, Math.round(GT - (e.bondAt ?? GT)))) }), ...(e.gr ? { gr: e.gr } : {}) };   // SBX-14: the bond rides along (and SK.PET_GROW, what it has learned)   // vari: its coat, drawn the same under you
   if (P.sel === e) P.sel = null; rmEnt(e); if (WS && e.actorId) WS.ids.release(e.actorId);   // its id comes back with it (src/stables.js does the same)
   const line = SF.SK.RIDE_LINES.up(MON[e.type].n); log(line, '#e8d8b0'); try { snd('ui.open'); } catch (x) { }
   simEmit('PetRidden', { actor: aidOf(P), pet: P.mount.id, type: e.type }); questEvent({ type: 'ride', op: 'up' });   // batch 6: Saddle Up
@@ -45,7 +45,7 @@ function rideDismount() { if (!P.mount) return; if (typeof ONW !== 'undefined' &
 function rideDown(line, o) {
   const m = P.mount; if (!m) return null; o = o || {}; P.mount = null;
   const d = MON[m.type], at = petFreeSpot(P.x + .8, P.y + .8, m.type) || { x: P.x, y: P.y };
-  const e = d ? addEnt({ kind: 'pet', type: m.type, name: m.name, x: at.x, y: at.y, hp: Math.min(m.hp, d.hp), max: d.hp, state: '', home: { x: at.x, y: at.y }, sect: P.sect || 0, ward: 0, order: o.stay ? 'stay' : 'follow', slots: m.slots || 1, target: null, loyal: m.loyal, fedAt: GT - (m.fedAgo || 0), bondAt: GT - (m.bond || 0), bonded: m.bd === 1, savedAid: m.id, owner: P.charId || null, ...(m.vari !== undefined ? { vari: m.vari } : {}) }) : null;
+  const e = d ? addEnt({ kind: 'pet', type: m.type, name: m.name, x: at.x, y: at.y, hp: Math.min(m.hp, d.hp + ((m.gr && m.gr.h) || 0)), max: d.hp + ((m.gr && m.gr.h) || 0), ...(m.gr ? { gr: m.gr } : {}), state: '', home: { x: at.x, y: at.y }, sect: P.sect || 0, ward: 0, order: o.stay ? 'stay' : 'follow', slots: m.slots || 1, target: null, loyal: m.loyal, fedAt: GT - (m.fedAgo || 0), bondAt: GT - (m.bond || 0), bonded: m.bd === 1, savedAid: m.id, owner: P.charId || null, ...(m.vari !== undefined ? { vari: m.vari } : {}) }) : null;
   if (line && line !== 'quiet') log(line, o.stay ? '#ffb070' : '#e8d8b0');
   simEmit('PetDismounted', { actor: aidOf(P), pet: m.id, why: o.why || 'down' }); rideHud(); save();
   return e;
