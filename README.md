@@ -212,6 +212,12 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/craft-ui-smoke/run.py` — the crafting window (CRAFT-14a) in Chrome: desktop two panes, outcome and odds equal to the rules, tool uses, maker's mark, search over the whole catalogue, favourites, Ready, last made, HUD clear, WASD; landscape and upright phones (one pane, Back); Steam Deck with its controller at Handheld and Normal sizes: `python3 tests/craft-ui-smoke/run.py Shardfall_v0.312.html [chrome] [--shots DIR]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — Every new character starts in Abeerdoom
+
+- The creator has no start-town step any more: its last step is **Review**, which says every traveller begins in Abeerdoom, the royal capital (owner, 2026-12-17). Offline and online.
+- Online the server ignores any town a client sends and creates the character in Abeerdoom (`START_TOWN`, default `abeerdoom`; any other value except `chosen` in the test suite refuses to start). Existing characters keep their town and position. No save change.
+- Tests: `tests/server/start-town.test.ts` (a sent town is ignored, a missing town is fine, an existing character keeps its town, production refuses `chosen`); `tests/creation-smoke/run.py` (no town choice, the new character is bound to Abeerdoom).
+
 ## vNEXT — Website fixes from the launch audit (no game change)
 
 Website and wiki only. The launch website audit of 2026-12-16 (branch `qa/launch-website-audit-2026-12-16`,

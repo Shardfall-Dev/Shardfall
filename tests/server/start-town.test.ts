@@ -4,6 +4,7 @@ import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto = require('node:crypto');
 import { startServer, signUp, creation, type TestServer } from './helpers';
+import { loadConfig } from '../../server/src/config';
 
 let srv: TestServer;
 before(async () => { srv = await startServer({ START_TOWN: 'abeerdoom' }); });
@@ -36,6 +37,9 @@ test('existing characters keep their town', async () => {
 });
 
 test('the config refuses START_TOWN=chosen outside the test suites', async () => {
-  const { loadConfig } = await import('../../server/src/config');
-  assert.throws(() => loadConfig({ NODE_ENV: 'production', START_TOWN: 'chosen' } as any), /START_TOWN/);
+  const base = { PUBLIC_URL: 'http://localhost:1', DATABASE_URL: 'postgres://x/y', SUPABASE_AUTH_URL: 'http://a', SUPABASE_ANON_KEY: 'k', SESSION_ENCRYPTION_KEY: crypto.randomBytes(32).toString('base64') };
+  assert.equal(loadConfig(base as any).startTown, 'abeerdoom');
+  assert.throws(() => loadConfig({ ...base, PUBLIC_URL: 'https://realm.example', NODE_ENV: 'production', START_TOWN: 'chosen' } as any), /START_TOWN/);
+  assert.throws(() => loadConfig({ ...base, START_TOWN: 'quay' } as any), /START_TOWN/);
+  assert.equal(loadConfig({ ...base, NODE_ENV: 'test', START_TOWN: 'chosen' } as any).startTown, null);
 });
