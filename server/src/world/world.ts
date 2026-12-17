@@ -5125,16 +5125,28 @@ export class World {
         const mine = (it: any) => { const t = this.settling.get(it.sid); return (!t || t.by === a.characterId) && !takenBy.has(it.sid); };
         const list = all.filter(mine), busy = all.length - list.length;
         if (!list.length) return 'That was only just put down. Try again in a moment.';
-        let took = 0, why = busy ? 'Some of it was only just put down. Try again in a moment.' : '';
-        for (const it of list) {
-          const q = cmd.op === 'take' && cmd.qty !== undefined ? cmd.qty : it.qty;
-          const before = it.qty, copy = this.trackTransit ? structuredClone(it) : null, res = EQ.pickupItem(ch, r.cont, { uid: it.uid, qty: q }); if (!res.ok) { why = cap1(res); break; } took++;
-          const n = r.cont.items.includes(it) ? before - it.qty : before;
+        let took = 0, why = busy ? 'Some of it was only just put down. Try again in a moment.' : '', part = '';
+        /* launch QA 12-17: a stack too heavy to lift whole gives the most of it that fits (EQ.pickupMost), so a dead or released pack
+           animal's merged load comes up in trips; Take all no longer stops at a refusal: every stack that fits whole first, in order (a
+           light valuable behind a heavy stack is not left), then the most of each one still there (src/equipment.js EQ.takeAll) */
+        const takeOne = (it: any, q: number | undefined, most: boolean) => {
+          const before = it.qty, copy = this.trackTransit ? structuredClone(it) : null, res = (most ? EQ.pickupMost : EQ.pickupItem)(ch, r.cont, q === undefined ? { uid: it.uid } : { uid: it.uid, qty: q });
+          if (!res.ok) return res;
+          took++; const n = r.cont.items.includes(it) ? before - it.qty : before;
           this.moved.push({ sid: copy ? copy.sid : it.sid, def: it.id, qty: n, from: r.id, to: a.characterId });
           if (copy) this.tookInTransit(a.characterId, r, copy, n);   // MP-02-06: still on the saved ground until this write commits
+          if (res.partial && cmd.op === 'take') part = 'You take ' + res.qty + ' of ' + res.asked + ': the rest is too heavy to carry.';
+          return res;
+        };
+        if (cmd.op === 'take') { const res = takeOne(list[0], cmd.qty, true); if (!res.ok) why = cap1(res); }
+        else {
+          const refused: any[] = []; let first = '';
+          for (const it of list) { const res = takeOne(it, undefined, false); if (!res.ok) { refused.push(it); if (!first) first = cap1(res); } }
+          for (const it of refused) if (r.cont.items.includes(it)) takeOne(it, undefined, true);
+          if (refused.some(it => r.cont.items.includes(it))) why = why || first;
         }
         if (took) { stamp(this.SF, allItems(ch), new Set(r.cont.items.map((i: any) => i.sid))); this.inventoryChanged(a, true, false, true); this.remainsChanged(r); this.lawLooted(a, r); }   // PvP: looting an innocent's body in its first SF.LOOT_RIGHTS s is a crime   // SF-QA-014: a part taken never shares an id with what stays on the ground
-        return took ? (why && cmd.op === 'takeall' ? 'Stopped: ' + why : null) : why || 'Not possible.';
+        return took ? (why && cmd.op === 'takeall' ? 'Some is left: ' + why : part || null) : why || 'Not possible.';
       }
       case 'split': {
         const it = own(cmd.item); if (!it || !ch.pack.items.includes(it)) return 'That item is not in your backpack.';
