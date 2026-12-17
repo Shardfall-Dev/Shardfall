@@ -26,8 +26,8 @@ Anniabreen, holds court. From its gates run the roads to the other towns, and pa
 game runs in a browser and on a phone and keeps its saves there. The server that will carry the shared world is built and
 tested, and it is not yet open to the public.
 
-> **Box. What this means.** You can try the game offline in a browser or on a phone today. A public online realm is not
+> **What this means.** You can try the game offline in a browser or on a phone today. A public online realm is not
 > running yet and this page does not pretend it is. Every dispatch that follows says which parts are playable offline,
-> which have passed their server tests, and which are still coming. *(rows A1, A2, E1, G1, G3, G4)*
+> which have passed their server tests, and which are still coming.
 
-The launch page went into the build on 14 December (#530). The seven dispatches below tell how the realm came together.
+The launch page went into the build on 14 December. The seven dispatches below tell how the realm came together.

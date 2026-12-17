@@ -19,7 +19,7 @@ standfirst: Tier 5. An old sealed crypt in Mirefen, a city of shame and grief th
 An old sealed crypt in **Mirefen**, in the Southern Reach, west of Southwatch. A crypt city, four levels deep: the mourning
 court, the ossuary, the bone cloisters and the weeping throne. The place is cold and sad, not bloody. Sarcophagi line the halls,
 and their dead wake if their graves are robbed. Mourning shrines stand in the halls, where a lit candle heals the living and
-forgives that level's shame. On the weeping throne sits the **Lich of Sorrowstone**. It is the fifth of six. *(row E2)*
+forgives that level's shame. On the weeping throne sits the **Lich of Sorrowstone**. It is the fifth of six.
 
 ## What they say on the road
 
@@ -38,12 +38,12 @@ The town's name, nobody knows. Whose names are in the keeper's book. Whether the
 
 :::aside
 **Box. Sorrowstone.** Tier 5, four levels, ore veins on each, better ore deeper. This is a place of grief, and it is the
-gentlest of the late dungeons in its imagery, not in its danger. *(rows E2, B3)*
+gentlest of the late dungeons in its imagery, not in its danger.
 :::
 
 ## What is playable
 
-| | Single-player | Online | Rows |
-| --- | --- | --- | --- |
-| The dungeon, its shrines and boss | **Playable** | **Online · verified** | E2 |
-| Mining veins | **Playable** | **Online · verified** | B3 |
+| | Single-player | Online |
+| --- | --- | --- |
+| The dungeon, its shrines and boss | **Playable** | **Online · verified** |
+| Mining veins | **Playable** | **Online · verified** |

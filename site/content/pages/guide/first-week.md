@@ -18,15 +18,16 @@ two hundred paces outside the capital's gates hold only gentle wildlife. Use the
 
 ## Before you begin: make a character
 
-The creator has four steps: your name and look, a starting profession, your stats and skills, and a starting town. The
+The creator has three steps: your name and look, a starting profession, and your stats and skills. The
 **profession is only a bundle**. It is a convenient set of starting skills and stats, and you can change every number or build
 your own with the *Advanced* choice.
 
 - You spread **80** stat points over Strength, Dexterity and Intelligence (10 to 60 each at the start).
-- You pick **three** starting skills and share **100** points between them, up to 50 in each.
+- You pick up to **three** starting skills and share **100** points between them, up to 50 in each.
 - Every other skill starts at 0 and rises as you use it.
 
-Every new character begins in **Abeerdoom**, the capital, and binds to its shrine. Whatever happens, a healer is near.
+Every new character begins in **Abeerdoom**, the capital, where the first lessons are, and binds to its shrine. The other
+towns are a road or a boat away.
 
 ## The first hour
 

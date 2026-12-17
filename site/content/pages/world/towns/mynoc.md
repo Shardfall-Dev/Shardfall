@@ -25,9 +25,9 @@ Show me your hands. Good. You'll do. This is Mynoc, beside the mine in the vale,
 **Redbell Forge** is Brega's, and Brega is the forgemistress. The Redbell is the bell the first forgemaster cast and rang
 red-hot to call the shift. It cracked, and it hangs cracked over the door to this day. Hobb keeps the **Counting House**, Tollin
 keeps **Wick & Wedge**, Sister Ewe has **the Quiet Ward**, Bess Kettleby the **Copper Kettle**, and Lark plays the **Hollow
-Fiddle**. Sabine Coll runs the **Weigh House**, Marrok Dunn **Deepdelvers' Hall**. *(row E1)*
+Fiddle**. Sabine Coll runs the **Weigh House**, Marrok Dunn **Deepdelvers' Hall**.
 
-If you want land, go to **Beam & Measure** and ask for Oswin Marl, the master builder, who sells house deeds. *(row F7)*
+If you want land, go to **Beam & Measure** and ask for Oswin Marl, the master builder, who sells house deeds.
 
 ## The charter
 
@@ -41,22 +41,22 @@ named for the oath the first wardens of the vale swore on an anvil.
 ## The Winter Levy
 
 We paid it in ore. That is why Mynoc has the most Pact sympathisers of any town, and the most Oath recruits too: it is angry,
-and it likes a fight. A banner standard stands in our square, and it changes hands. *(row D6)*
+and it likes a fight. A banner standard stands in our square, and it changes hands.
 
 ## The mountain
 
 The mountain is not stupid. It gives you iron at the top. Gold it makes you walk for. The ore that turns a blade blue in the
-light is down where nothing is lit and something is breathing, and the digging is the easy part. Bank before you dig. *(row B3)*
+light is down where nothing is lit and something is breathing, and the digging is the easy part. Bank before you dig.
 
 Ratmen have moved into the old workings since the lower gallery fell in. **Hollowdeep** lies under the Northern Ridge, and we
 no longer dig it; we buy what comes out of it and ask no questions. Wolves hold Greywolf Den and trolls hold Trollgate, in the
-north. The cart road to Vespar is where Tobin the merchant gets raided. *(row E4)*
+north. The cart road to Vespar is where Tobin the merchant gets raided.
 
 ## What is playable
 
-| | Single-player | Online | Rows |
-| --- | --- | --- | --- |
-| The town, forge and mine | **Playable** | **Online · verified** | E1, B3, B4 |
-| Shops and the Counting House | **Playable** | **Online · verified** | F1 |
-| Buying a house deed | **Playable** | **Online · verified** | F7 |
-| The banner standard in the square | — | **Online · verified** | D6 |
+| | Single-player | Online |
+| --- | --- | --- |
+| The town, forge and mine | **Playable** | **Online · verified** |
+| Shops and the Counting House | **Playable** | **Online · verified** |
+| Buying a house deed | **Playable** | **Online · verified** |
+| The banner standard in the square | — | **Online · verified** |

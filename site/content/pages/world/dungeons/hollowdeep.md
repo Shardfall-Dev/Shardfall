@@ -24,7 +24,7 @@ standfirst: Tier 3. The abandoned mine under the Northern Ridge: three levels, t
 The abandoned mine under the Northern Ridge. Three levels: the upper galleries, the drowned shafts and the hollow heart. The
 miners' old camp stands by the stairs on the first level, with a forge and an anvil still working. An earth elemental still
 guards the mouth outside. At the bottom is the best ore in Anniabreen, and the **Hollow Mother**, an earth elemental of terrible
-size. It is the third of six, and it is where a good miner and a poor fighter learn which they are. *(rows E2, B3)*
+size. It is the third of six, and it is where a good miner and a poor fighter learn which they are.
 
 ## What the miners say
 
@@ -44,12 +44,12 @@ found.
 
 :::aside
 **Box. Hollowdeep.** Tier 3, three levels, ore veins on all of them, better ore deeper; valorite is never on the first level and
-is rare below. Bank before you dig. *(rows E2, B3)*
+is rare below. Bank before you dig.
 :::
 
 ## What is playable
 
-| | Single-player | Online | Rows |
-| --- | --- | --- | --- |
-| The dungeon, its levels and its boss | **Playable** | **Online · verified** | E2 |
-| Mining veins | **Playable** | **Online · verified** | B3 |
+| | Single-player | Online |
+| --- | --- | --- |
+| The dungeon, its levels and its boss | **Playable** | **Online · verified** |
+| Mining veins | **Playable** | **Online · verified** |
