@@ -2962,7 +2962,9 @@ function drawPlayer3D(g, e, x, y, still) {
   const wh = P.ghost ? null : h3Whole(), whim = wh && h3Sheet(body, wh.job, clip, false);
   const tn = P.ghost || N3.noTint || clip === 'Death' ? null : h3ClothTint();   // creator shirt colour (and dyed trousers) tint the worn linen
   const hairJ = HERO3D.pieces ? 'piece_' + HERO3D.pieces.head_from + '_' + HERO3D.pieces.head_slot : '', hairMode = P.ghost ? 0 : h3HairMode(P.equip && P.equip.head);   // a helmet hides the hair (the head piece carries the face and the hair together)
-  const hairIm = hairJ && !wh ? h3Sheet(body, hairJ, clip, false) : null, LK = P.ghost ? null : h3LookOf(P);
+  const hairIm = hairJ && !wh ? h3Sheet(body, hairJ, clip, false) : null, LK0 = P.ghost ? null : h3LookOf(P);
+  const L0 = (!P.ghost && P.look) || {}, hairOv = !hairMode && h3HairSheet(body, 'hair_', L0.hairStyle, clip), beardOv = hairMode !== 2 && h3HairSheet(body, 'beard_', L0.facialHairStyle, clip);
+  const LK = LK0 && hairOv && !wh ? Object.assign({}, LK0, { bald: true, key: LK0.key + '/bare' }) : LK0;   // another hairstyle: the rendered hair comes off under it
   const ps = !wh && pcs && pcs.map(j => { const r = ((j, im) => {
     if (!im) return im;
     if (j === hairJ && hairMode) { if (hairMode === 2) return { skip: true }; const fs = LK && h3HeadStrip(body, clip, im, e.sect || 0, LK, true); return { tint: fs || h3FaceStrip(body + '/' + j + '/' + clip, im, e.sect || 0) }; }
@@ -2976,7 +2978,7 @@ function drawPlayer3D(g, e, x, y, still) {
   else { const im = h3Sheet(body, job, clip, P.ghost); if (!im) return false; const st = tn && /^outfit_(common|work)$/.test(job) ? n3Strip({ key: 'pl' + body + job + tn.s + tn.t, body, shirt: tn.s, trous: tn.t, force: true }, clip, e.sect || 0, im) : null; if (st) g.drawImage(st, fr * C, 0, C, C, X, Y, C, C); else g.drawImage(im, fr * C, row, C, C, X, Y, C, C); }   // else the whole outfit (ghosts, sets not split yet)
   const q = P.equip || {}, hj = P.ghost ? null : n3HelmJob(q.head && q.head.id), nj = P.ghost ? null : n3NeckJob(q.neck && q.neck.id), bj = P.ghost ? null : n3BeltJob(q.belt && q.belt.id), sj = P.ghost || (q.weapon && EQ.twoHanded(q.weapon)) ? null : n3ShieldJob(q.shield && q.shield.id);
   const over = (j, it) => matOver(g, body, j, clip, fr, e.sect || 0, it, X, Y, true);   // v0.88: shield, weapon, helmet overlays (src/npc3d.js), each in its material (src/mattint.js)
-  over(nj, q.neck); over(bj, q.belt); over(sj, q.shield); over(wj, q.weapon); over(hj, q.head);   // neck and belt first: the helmet, weapon and shield sit over them
+  over(nj, q.neck); over(bj, q.belt); h3Hair(g, body, clip, fr, e.sect || 0, beardOv, L0.facialHairColor, X, Y); h3Hair(g, body, clip, fr, e.sect || 0, hairOv, L0.hairColor, X, Y); over(sj, q.shield); over(wj, q.weapon); over(hj, q.head);   // neck and belt first: the helmet, weapon and shield sit over them
   return true;
 }
 /* another character's figure through the very same code (the creator's world preview): drawPlayer3D reads the player, so the
@@ -2984,6 +2986,20 @@ function drawPlayer3D(g, e, x, y, still) {
 function drawFigure3D(g, ch, clip, fr, sect, x, y) {
   const P0 = P; P = Object.assign({ equip: {}, ghost: false }, ch);
   try { return drawPlayer3D(g, { sect, speed: 0, clipAt: [clip, fr] }, x, y, true); } finally { P = P0; }
+}
+/* creator hairstyles and beards: grey overlay sheets (tools/art-pipeline/blender/make_hair.py) tinted with the chosen colour */
+function h3HairSheet(body, pre, style, clip) { const im = style ? h3Sheet(body, pre + style, clip, false) : null; return im && { im, key: body + '/' + pre + style + '/' + clip }; }
+function h3Hair(g, body, clip, fr, sect, ov, colorId, x, y) {
+  if (!ov) return; const C = HERO3D.cell[0], col = (SF.CREATION && SF.CREATION.HCOL_ID[colorId] || {}).hex || '#3b2618';
+  const c = h3LookCache(ov.key + '/' + sect + '/' + col, () => {
+    const s = document.createElement('canvas'); s.width = ov.im.width; s.height = C; const q = s.getContext('2d'); q.drawImage(ov.im, 0, sect * C, s.width, C, 0, 0, s.width, C);
+    const d = q.getImageData(0, 0, s.width, C), a = d.data, T = [1, 3, 5].map(i => parseInt(col.slice(i, i + 2), 16)); let ls = 0, ln = 0;
+    for (let i = 0; i < a.length; i += 4) if (a[i + 3] > 40) { const l = h3Lum(a, i); if (l > 40) { ls += l; ln++; } }
+    const ref = ln ? ls / ln : 80;
+    for (let i = 0; i < a.length; i += 4) { if (a[i + 3] <= 40) continue; const k = h3Lum(a, i) / ref; for (let j = 0; j < 3; j++) { const v = k > 1 ? T[j] + (255 - T[j]) * Math.min(.35, (k - 1) * .3) : T[j] * k; a[i + j] = v > 255 ? 255 : v; } }
+    q.putImageData(d, 0, 0); return s;
+  });
+  if (c) g.drawImage(c, fr * C, 0, C, C, x, y, C, C);
 }
 /* stack one frame of each piece back to front, then outline the whole figure once (piece sheets carry no outline, so no seams
    are drawn inside the body); the pack step's outline is 1 px, 4-neighbour, in the same brown */
@@ -3003,8 +3019,8 @@ function h3FaceStrip(key, im, sect) {
    same frame of outfit_common_helmed (Blender's hairless render of the same head, tools/art-pipeline/blender/strip_hair.py):
    pixels that are empty there are hair above the skull, pixels clearly darker than the bare scalp there are hair lying on it.
    Hair takes the chosen colour keeping its shading; bald drops the first and shows the bare scalp for the second; skin pixels
-   (face and the bare hands) shift from the rendered light tone to the chosen tone. Hairstyles other than the rendered one and
-   beards need their own renders (docs/art/PAPERDOLL_ART.md). Strips are kept in a bounded cache (the creator can click through
+   (face and the bare hands) shift from the rendered light tone to the chosen tone. Other hairstyles and beards are overlay
+   sheets (h3Hair below). Strips are kept in a bounded cache (the creator can click through
    every colour). */
 const H3_SKIN0 = [0xd0, 0xa0, 0x80];   // CR.SKIN 'light': the tone the sheets were rendered in
 function h3LookOf(ch) {
