@@ -69,7 +69,7 @@ Asmax: "Can we move Sunken Bell closer to Aberdoom? As starter island is abandon
 ## Full loot, except the Greenhand's first 5 hours (owner, 2026-12-06)
 Asmax, word for word: "Full loot is full loot period", then "Maybe no full loot for first 5hrs of gameplay. Green name", then "Oh yeah, lets fully copy young status changed into greenhand here".
 - PvP in Anniabreen is full loot. The only exception is the **Greenhand** standing: a full copy of the classic new-player status under the game's own name and text, lasting 5 hours of play (the owner's number, in place of the original 40 hours).
-- A Greenhand has a green name with "(Greenhand)". Creatures that would attack on sight hold back unless struck first, and the journal says so. Death keeps the belongings and carries the ghost to the nearest healer or shrine. No player may harm a Greenhand, and a Greenhand may harm no player (offline: no innocent townsperson either). A Greenhand may not steal. Nobody else may loot a Greenhand's kill, and a Greenhand may loot another's kill only after two minutes. A Greenhand leaves the world at once on logout. Saying "I renounce my Greenhand standing" twice within 30 seconds gives it up for good.
+- A Greenhand has a green name with "(Greenhand)". Creatures that would attack on sight hold back unless struck first, and the journal says so. Death keeps the belongings and carries the ghost to the nearest healer or shrine. No player may harm a Greenhand, and a Greenhand may harm no player (offline: no innocent townsperson either). A Greenhand may not steal. Nobody else may loot a Greenhand's kill, and a Greenhand may loot another's kill only after two minutes. A Greenhand leaves the world at once on logout. Saying "I WANT TO REVOKE MY GREENHAND STATUS" twice within 30 seconds gives it up for good (owner's wording, 2026-12-17; it replaced "I renounce my Greenhand standing"). A Greenhand may not help a criminal or a murderer (owner, 2026-12-17, below).
 - Online the standing is the account's, so a new character on an old account is not a Greenhand. Offline it is the character's. Characters and accounts from before the rule are veterans. Details: `docs/design/GREENHAND.md`.
 
 ## The law: PvP as in the old days (owner, 2026-12-06)
@@ -161,6 +161,37 @@ Asmax's "official website master project" brief (project thread "Build the offic
 - The wiki is the definitive player encyclopedia: every gameplay claim traceable to code, a spec or verified behaviour; nothing
   about GM commands, passwords, private APIs or exploitable weaknesses.
 
+## Website at the domain root, offline build at /play/ (owner, 2026-12-17)
+
+- Asmax, 2026-12-17: "im wondering just domain should be main page and /launch to play. its weird way around". The website is the
+  home page of https://anniabreen.com/; the offline single-player build moves to `/play/` (the coordinator chose `/play/` as
+  the clear name). Old `/launch/…` addresses and the old root game file redirect (`tools/site/root_files.js`). The online
+  realm's Play button stays behind the release gate; a clearly labelled link to the offline test build is allowed until launch
+  day (`site/content/release.json` "offline", checked by `tests/check-site.py`).
+- Asmax, 2026-12-17: "Right now we have to protect the game. Make fix that noone is able to play it, cause i want to show
+  website to people." The published game at `/play/` is locked behind a tester password: Pages publishes it only encrypted
+  (`tools/site/lock_game.js`, AES-GCM, key from the password by PBKDF2) and the password lives only in the repository secret
+  `PLAY_PASSWORD`, never in the repository or a PR. Without the secret no game is published. The site shows no offline button
+  while the lock is on. This closes the website only: the repository is public and holds the built game file.
+- Asmax, 2026-12-17 ("Aberdoom"): every new character starts in Abeerdoom; the start-town choice leaves the creator. Site and wiki
+  say so. The server ignores any town a client sends and creates every character in Abeerdoom (`START_TOWN`, default
+  `abeerdoom`; only the server test suite may set `chosen`). Existing characters keep where they are.
+
+## Marketing (owner brief, 2026-12-16)
+Asmax's "Anniabreen Online — Marketing Masterplan" brief (project thread "Build the pre-launch marketing machine"; plans in
+`marketing/`). Rules it sets for every video, post, press text and outreach message:
+- Central message: **"Remember when MMORPGs were worlds, not theme parks?"** Release message stays *Coming December 2026*.
+- Verify every advertised feature against the repository and mark it implemented, experimental or planned
+  (`marketing/FEATURE_TRUTH.md`).
+- No fake gameplay; no AI-generated cinematic footage presented as gameplay; no invented player populations; no footage of
+  features that do not exist; no generic AI marketing language; no art or branding copied from other games; no misleading
+  release promises. The game itself is the main marketing asset.
+- GM tools may stage scenes, but staged footage is never presented as a real player encounter.
+- Show variety: characters, armour types, material colours, weapons, cities, forests, dungeons, boats; avoid repetitive
+  footage and heavy camera effects.
+- No spam, no fake accounts, no automated promotional comments; we take part as the developers. Nothing is posted or sent to a
+  community or creator without the owner's approval.
+
 ## Trade between towns pays, modestly (owner, 2026-12-14)
 The #492 final review found that buying goods in one town and selling them in another never made a profit (0 of 290,245 routes in
 the 30-day sandbox sim). The coordinator recommended tuning it so a few routes pay a modest profit, like the classic trader's life;
@@ -196,3 +227,36 @@ every ordinary tool has a player route; properties survive every transfer; the s
 daily profession quests, profession classes, soulbinding or buff stacking; no recursive quality; original art only; depth over
 catalogue size. Recipe, item and price changes regenerate `docs/crafting/manifests/` with `node tools/crafting/registry.js`.
 
+## PvP rules before launch (owner, 2026-12-17, PL-05 audit O-02 and O-03)
+
+Asmax, word for word: "You should be able to escape through moongate. Otherwise moongates can be spawn killed non stop. Yeah green hand cant interract with criminals and murderers. Should be prompt if you want to do it u have to say I WANT TO REVOKE MY GREENHAND STATUS twice"
+
+- **Moongates and gates stay open in a fight.** No PvP travel lock on the public moongates, a Rune Gate or Rune Recall, offline or online. Boats and ferries still refuse a traveller fresh from a fight (`VOYAGE.IN_COMBAT`, unchanged). Rooted (Paralyzing Bind), too heavy, a ghost, or carrying a banner-war standard still refuse travel. The Rune Recall text no longer promises a travel lock.
+- **A Greenhand cannot help criminals or murderers** (grey or red), offline and online: no heal, cure, boon, ward, Night Sight, veil, bandage or return to life on them (a friendly area spell passes over them), and no trade window or party with them either way. The refusal is the prompt: "To do it you must give up your Greenhand status for good: say "I WANT TO REVOKE MY GREENHAND STATUS" twice." Rules in `shared/greenhand.js` (`aidRefusal`, `dealRefusal`).
+- **Nor their pets** (owner, 2026-12-17 17:06 UTC, decision card from gameplay audit III: "Yes, same rule as for players"): a Greenhand's heal, cure, boon, ward, Night Sight or veil at a grey or red owner's pet is refused with the same prompt and stays held, and Circle of Cure / Circle of Protection pass over those pets. A Greenhand's own pets and an innocent's pets are helped as before. Server `World.ghAidPet` (`server/src/world/world.ts`); offline there are no other players' pets.
+- **Revoking:** say "I WANT TO REVOKE MY GREENHAND STATUS" twice within 30 seconds (any case). It is gone for good. The old line no longer works.
+
+## NPC shops are a safety net: Poor goods, player-only plate, prices from inputs (owner, 2026-12-16)
+Asmax pressed "Yes, all three (recommended)" (2026-12-16 21:45 UTC) on the three calls in `docs/design/PLAYER_ECONOMY_ARCHITECTURE.md`
+section 7: (1) weapons, armour, clothes and work tools that NPC shops sell are Poor and shop-made (`EQ.QUALITY.low`, iron where
+metal; a Poor work tool has 75 uses); (2) plate armour and great weapons leave NPC shops (keep the chain coif, ringmail, leather,
+studded, the bascinet, shields and the simple weapons); (3) a crafted good's list price is derived from its recipe inputs and no shop
+pays more for a crafted good than its materials cost a grandmaster. Built in CRAFT-16a (`src/pricing.js`; checked by
+`node tools/crafting/registry.js --gate`). Items players already own are never changed.
+
+**Goods under a coin each are bought by the lot (owner, 2026-12-17, gameplay audit GP-01).** Asmax chose "Shops pay per lot" on
+the GP-01 card: a good that costs a grandmaster under a coin to make (bandages, cloth, lockpicks, nails) is no longer paid a whole
+coin each; a shop pays `SF.LOT_RATE` a unit (its cap share of the GM input cost), the lot rounded down, and does not buy a lot worth
+under a coin. Shops still buy bandages. `src/pricing.js` (`SF.lotGold`), game and server; `tests/server/unit/lot-pricing.test.ts`.
+
+## Riding (owner, 2026-12-17)
+
+The horse is drawn at real proportions beside a person (about 1.6 m at the withers, the rider mounted about 1.3 times a standing figure). A mounted rider sits a proper riding seat, legs down the horse's sides with the far leg hidden by its body, and horse and rider both move in walk and gallop cycles. These are Blender renders; never scale sprites or draw limbs in code to fake them.
+
+## Paper dolls: the painted figure, for everyone (owner, 2026-12-16)
+
+Owner, on the creator's painted paperdoll: "paperdoll here is perfect but we dont have this paperdoll in game with all armors", and with a classic paperdoll as a layout reference only: "we should dbl click other characters or npc and same thing should be visible". So the Character window shows the painted creation figure wearing the worn gear (`src/paperdoll.js`, layers in `src/paperdoll-art.js`), and double-clicking another player or an NPC in peace opens the same painted paper doll with their worn gear, offline and online. Weapons are shown too (owner: "i accept anyway we need that"). Layout reference only: never another game's art or names.
+
+## Dry-docking after a deck fight (owner, 2026-12-17)
+
+Asked whether an emptied body on a ship's deck should stop blocking dry-docking (gameplay audit II, #641: 0 of 36 ships could dock after deck fights), the owner chose "Empty bodies don't block": an emptied, looted body on deck no longer blocks dry-docking and is set down on the shore by the plank; a body or pile that still holds items keeps blocking, so nothing on deck vanishes with the ship (`World.shipDock`).

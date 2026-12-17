@@ -16,13 +16,14 @@ does (`shared/game-rules-adapter.js`) plus the Inscription recipes, and writes `
 node tools/crafting/registry.js              # write the manifests (about 2 s)
 node tools/crafting/registry.js --progress   # also the progression runs (about 10 s)
 node tools/crafting/registry.js --check      # exit 1 if the committed manifests are stale (progression.json is not checked)
+node tools/crafting/registry.js --gate       # exit 1 if a crafted good breaks the CRAFT-16a price rules (a shop pays over its GM input cost, or an NPC sells it under that)
 ```
 
 Run it in every PR that changes recipes, items, prices or shop lists, and commit the result.
 
 ## Checking it against the built game
 
-On 2026-12-16 the built `Shardfall_v0.312.html`, opened in Chromium, had exactly the same 240 recipe ids and 386 item ids as this
+On 2026-12-16 the built `Shardfall_v0.321.html`, opened in Chromium, had exactly the same 240 recipe ids and 386 item ids as this
 tool (after `SF.SK.addInscription()`). To repeat: open the newest build with Playwright, wait for load, call
 `SF.SK.addInscription()`, and compare `SF.RECIPES.map(r => r.id)` and `Object.keys(SF.ITEMS)` with `recipes.json` / `items.json`.
 

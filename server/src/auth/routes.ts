@@ -8,6 +8,7 @@ import { pkcePair } from './crypto';
 import { AuthError } from './supabase';
 import { Sessions, audit } from './sessions';
 import { fail, setSessionCookie, clearSessionCookie, setFlowCookie, clearFlowCookie, cookieNames, checkMutationOrigin, makeGuards } from './guard';
+import type { SuspicionWatch } from '../gm/watch';   // PL-03-06
 
 export const EMAIL = { type: 'string', minLength: 3, maxLength: 254, pattern: '^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$' } as const;
 export const PASSWORD = { type: 'string', minLength: 10, maxLength: 72 } as const;
@@ -21,7 +22,7 @@ export async function providerStatus(cfg: Config, sessions: Sessions) {
   return { emailPassword: ext.email !== false, google: cfg.oauth.google && !!ext.google, apple: cfg.oauth.apple && !!ext.apple, authReachable: reachable };
 }
 
-export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, sessions: Sessions, guards: ReturnType<typeof makeGuards>, onSessionsEnded: (ids: string[]) => void) {
+export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, sessions: Sessions, guards: ReturnType<typeof makeGuards>, onSessionsEnded: (ids: string[]) => void, watch: SuspicionWatch | null = null) {
   const callbackUrl = new URL('/api/auth/callback', cfg.publicUrl).toString();
   const home = (state: string, extra: Record<string, string> = {}) => { const u = new URL('/', cfg.publicUrl); u.searchParams.set('online', state); for (const [k, v] of Object.entries(extra)) u.searchParams.set(k, v); return u.pathname + u.search; };
   const authLimit = { rateLimit: { max: cfg.rateLimit.authPerMin, timeWindow: '1 minute' } };
@@ -57,6 +58,7 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
         if (ae.code === 'email_not_confirmed' || /not confirmed/i.test(ae.message)) throw fail(403, 'email_not_confirmed', 'Confirm your email address first: open the link we sent you.');
         if (ae.status === 429) throw fail(429, 'rate_limited', 'Too many attempts. Wait a minute and try again.');
         await audit(db, null, 'login.failed', {});
+        if (watch) watch.signInFailed(req.ip);   // PL-03-06: many failures from one address
         throw fail(401, 'invalid_credentials', 'The email or password is not right.');
       }
       const old = req.cookies[cookieNames(cfg).session]; if (old) { const prev = await sessions.lookup(old); if (prev) await sessions.revoke(prev.id, 'replaced_by_login'); }
@@ -178,7 +180,7 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
     const old = req.cookies[cookieNames(cfg).session]; if (old) { const prev = await sessions.lookup(old); if (prev) await sessions.revoke(prev.id, 'replaced_by_login'); }
     const kind = flow.kind === 'recovery' ? 'recovery' : 'full';
     let created;
-    try { created = await sessions.create(s, kind); } catch (e) { return reply.redirect(home('signin', { auth_error: 'account_unavailable' }), 303); }
+    try { created = await sessions.create(s, kind); } catch (e) { const c = (e as AuthError).code; return reply.redirect(home('signin', { auth_error: c === 'account_banned' || c === 'account_suspended' ? c : 'account_unavailable' }), 303); }   // PL-11-01
     sessionReply(reply, created, kind);
     return reply.redirect(home(kind === 'recovery' ? 'reset' : flow.kind === 'signup' ? 'verified' : 'roster'), 303);
   });

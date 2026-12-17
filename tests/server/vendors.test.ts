@@ -14,7 +14,7 @@ import adapter = require('../../shared/game-rules-adapter');
 import { loadTerrain } from '../../server/src/world/terrain';
 import { loadHousingMask } from '../../server/src/world/housing';
 import { auditSupply } from '../../server/src/world/ledger';
-import { startServer, creation, WsClient, Client, sleep, type TestServer } from './helpers';
+import { startServer, creation, WsClient, Client, sleep, untilDeletable, type TestServer } from './helpers';
 
 const ROOT = path.join(__dirname, '..', '..'); const T = loadTerrain(ROOT); const MASK = loadHousingMask(ROOT, T.hash); const SF = adapter.load().SF;
 const REALM = 'anniabreen', RT = '/api/realms/anniabreen/characters';
@@ -111,10 +111,13 @@ test('a vendor placed, stocked and bought from: each one transaction with the ve
   assert.equal(await units(c.db, o.ch.id, 'gold'), g0 + 20); assert.equal((await vendorRows(c.db))[0].g, 0);
   // a character with a hired vendor cannot be deleted, even with no house left (the house row is taken away here only to reach that check)
   await c.db.query('delete from game.houses where owner_id = $1', [o.ch.id]);
+  const inWorld = await o.c.post(`/api/characters/${o.ch.id}/delete`, { confirmName: o.ch.name }); assert.equal(inWorld.status, 409); assert.equal(inWorld.json.error?.code, 'in_world', 'PL-05-02: not while in the world');
+  wo2.close(); await untilDeletable(c, o.ch.id);
   const del = await o.c.post(`/api/characters/${o.ch.id}/delete`, { confirmName: o.ch.name }); assert.equal(del.status, 409, del.text); assert.equal(del.json.error?.code ?? del.json.code, 'hires_vendor');
   // dismissal: the vendor leaves the row in the same transaction
-  assert.equal(await vcmd(wo2, { op: 'dismiss', at: v2.keeper.nid }), 'saved');
+  const wo3 = await join(c, o.c, o.ch.id);
+  assert.equal(await vcmd(wo3, { op: 'dismiss', at: v2.keeper.nid }), 'saved');
   assert.deepEqual(await vendorRows(c.db), []);
   audit = await auditSupply(c.app.db, REALM); offOnly(audit);
-  wo2.close(); await sleep(100);
+  wo3.close(); await sleep(100);
 });

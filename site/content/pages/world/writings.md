@@ -34,7 +34,7 @@ and the clerks have not corrected them.*
 >
 > Beyond these gates the watch does not walk. The law still does. It is only slower.
 
-The law is explained in [the Law of Anniabreen](../law/index.html). *(row D1)*
+The law is explained in [the Law of Anniabreen](../law/index.html).
 
 ## What the forge knows
 
@@ -53,8 +53,6 @@ The law is explained in [the Law of Anniabreen](../law/index.html). *(row D1)*
 > again. Send me a note on the Exchange for the value and I will send you a note on the Counting House for the ore, and let the
 > roads keep their bandits to themselves. Also: the standard changed hands again. The new steward has put the tax back where the
 > old one had it, so I have put my prices back where I had them. The river remembers.
-
-*(row F1)*
 
 ## The Oath's proclamation
 
@@ -105,7 +103,7 @@ The law is explained in [the Law of Anniabreen](../law/index.html). *(row D1)*
 > forge lit for the shift that didn't come up. Then came the winter that wouldn't end and the king sent wood to every town, and
 > after that everybody kept their fire. Hang the star in the window. Somebody out there's walking home.
 
-Hearthwake is the midwinter feast, kept from 18 December to 6 January. *(row E7)*
+Hearthwake is the midwinter feast, kept from 18 December to 6 January.
 
 ## A captive's scratches
 
@@ -119,8 +117,8 @@ content warning.
 
 ## What is playable
 
-| | Single-player | Online | Rows |
-| --- | --- | --- | --- |
-| The Abeerdoom lessons, notices and chronicles | **Playable** | **Online · verified** | A2 |
-| The Hearthwake winter event | **Playable** | **Online · verified** | E7 |
-| Banners, standards and levies | — | **Online · verified** | D6 |
+| | Single-player | Online |
+| --- | --- | --- |
+| The Abeerdoom lessons, notices and chronicles | **Playable** | **Online · verified** |
+| The Hearthwake winter event | **Playable** | **Online · verified** |
+| Banners, standards and levies | — | **Online · verified** |

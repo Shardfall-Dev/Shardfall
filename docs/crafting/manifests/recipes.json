@@ -55,6 +55,8 @@
    "npcBuyback": 6,
    "trade": true,
    "nosell": false,
+   "basePrice": 16,
+   "buybackCap": 8,
    "insc": null,
    "online": true,
    "offline": true,
@@ -113,19 +115,21 @@
    "creatorRecorded": false,
    "stack": true,
    "npcSoldBy": [],
-   "npcPrice": 1,
+   "npcPrice": 3,
    "npcBuyback": 6,
    "trade": true,
    "nosell": false,
+   "basePrice": 1,
+   "buybackCap": 1,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 16,
     "expectedPerSuccessGM": 16.33,
-    "listValueOfOutput": 6,
+    "listValueOfOutput": 18,
     "buybackOfOutput": 6,
-    "costOverList": 2.72,
+    "costOverList": 0.91,
     "buybackMargin": -10.33
    },
    "tested": true
@@ -262,6 +266,8 @@
    "npcBuyback": 12,
    "trade": true,
    "nosell": false,
+   "basePrice": 30,
+   "buybackCap": 13,
    "insc": null,
    "online": true,
    "offline": true,
@@ -406,6 +412,8 @@
    "npcBuyback": 28,
    "trade": true,
    "nosell": false,
+   "basePrice": 70,
+   "buybackCap": 35,
    "insc": null,
    "online": true,
    "offline": true,
@@ -474,6 +482,8 @@
    "npcBuyback": 2,
    "trade": true,
    "nosell": false,
+   "basePrice": 3,
+   "buybackCap": 1,
    "insc": null,
    "online": true,
    "offline": true,
@@ -544,6 +554,8 @@
    "npcBuyback": 5,
    "trade": true,
    "nosell": false,
+   "basePrice": 2,
+   "buybackCap": 1,
    "insc": null,
    "online": true,
    "offline": true,
@@ -664,9 +676,11 @@
     "workshop"
    ],
    "npcPrice": 60,
-   "npcBuyback": 24,
+   "npcBuyback": 9,
    "trade": true,
    "nosell": false,
+   "basePrice": 60,
+   "buybackCap": 9,
    "insc": null,
    "online": true,
    "offline": true,
@@ -674,9 +688,9 @@
     "inputsAtList": 14,
     "expectedPerSuccessGM": 14.1,
     "listValueOfOutput": 60,
-    "buybackOfOutput": 24,
+    "buybackOfOutput": 9,
     "costOverList": 0.24,
-    "buybackMargin": 9.9
+    "buybackMargin": -5.1
    },
    "tested": true
   },
@@ -739,9 +753,11 @@
     "workshop"
    ],
    "npcPrice": 40,
-   "npcBuyback": 16,
+   "npcBuyback": 8,
    "trade": true,
    "nosell": false,
+   "basePrice": 40,
+   "buybackCap": 8,
    "insc": null,
    "online": true,
    "offline": true,
@@ -749,37 +765,43 @@
     "inputsAtList": 12,
     "expectedPerSuccessGM": 12.12,
     "listValueOfOutput": 40,
-    "buybackOfOutput": 16,
+    "buybackOfOutput": 8,
     "costOverList": 0.3,
-    "buybackMargin": 3.88
+    "buybackMargin": -4.12
    },
    "tested": true
   },
   {
    "id": "arrows",
    "out": "arrow",
-   "name": "Arrow",
+   "name": "Arrows",
    "item": "Arrow",
    "skill": "bowcraft",
-   "cat": null,
+   "cat": "Fletching",
    "itemCat": "ammo",
    "min": 10,
    "diff": 20,
    "station": "bench",
    "tool": "knife",
-   "qty": 20,
+   "qty": 40,
    "inputs": [
     {
-     "id": "pine",
+     "id": "shaft",
      "qty": 1,
      "failLoss": 1,
-     "price": 3
+     "price": 4
+    },
+    {
+     "id": "feather",
+     "qty": 10,
+     "failLoss": 3,
+     "price": 1
     },
     {
      "id": "ironshard",
      "qty": 1,
      "failLoss": 1,
-     "price": 1
+     "price": 3
     }
    ],
    "prim": null,
@@ -796,7 +818,7 @@
    "failLossShare": 0.25,
    "seconds": 1.5,
    "toolWear": 1,
-   "kg": 0.2,
+   "kg": 0.4,
    "qualityEffects": {
     "durMul": 1.1,
     "protMul": 1.08,
@@ -813,19 +835,21 @@
     "workshop"
    ],
    "npcPrice": 1,
-   "npcBuyback": 20,
+   "npcBuyback": 0,
    "trade": true,
    "nosell": false,
+   "basePrice": 1,
+   "buybackCap": 0,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 4,
-    "expectedPerSuccessGM": 4.08,
-    "listValueOfOutput": 20,
-    "buybackOfOutput": 20,
-    "costOverList": 0.2,
-    "buybackMargin": 15.92
+    "inputsAtList": 17,
+    "expectedPerSuccessGM": 17.2,
+    "listValueOfOutput": 40,
+    "buybackOfOutput": 0,
+    "costOverList": 0.43,
+    "buybackMargin": -17.2
    },
    "tested": true
   },
@@ -892,9 +916,11 @@
     "outlaw"
    ],
    "npcPrice": 25,
-   "npcBuyback": 10,
+   "npcBuyback": 5,
    "trade": true,
    "nosell": false,
+   "basePrice": 25,
+   "buybackCap": 5,
    "insc": null,
    "online": true,
    "offline": true,
@@ -902,9 +928,9 @@
     "inputsAtList": 8,
     "expectedPerSuccessGM": 8.16,
     "listValueOfOutput": 25,
-    "buybackOfOutput": 10,
+    "buybackOfOutput": 5,
     "costOverList": 0.33,
-    "buybackMargin": 1.84
+    "buybackMargin": -3.16
    },
    "tested": true
   },
@@ -965,6 +991,8 @@
    "npcBuyback": 6,
    "trade": true,
    "nosell": false,
+   "basePrice": 15,
+   "buybackCap": 6,
    "insc": null,
    "online": true,
    "offline": true,
@@ -1038,9 +1066,11 @@
     "apothecary"
    ],
    "npcPrice": 30,
-   "npcBuyback": 12,
+   "npcBuyback": 7,
    "trade": true,
    "nosell": false,
+   "basePrice": 30,
+   "buybackCap": 7,
    "insc": null,
    "online": true,
    "offline": true,
@@ -1048,9 +1078,9 @@
     "inputsAtList": 10,
     "expectedPerSuccessGM": 10.16,
     "listValueOfOutput": 30,
-    "buybackOfOutput": 12,
+    "buybackOfOutput": 7,
     "costOverList": 0.34,
-    "buybackMargin": 1.84
+    "buybackMargin": -3.16
    },
    "tested": true
   },
@@ -1109,9 +1139,11 @@
     "trader"
    ],
    "npcPrice": 6,
-   "npcBuyback": 2,
+   "npcBuyback": 1,
    "trade": true,
    "nosell": false,
+   "basePrice": 6,
+   "buybackCap": 1,
    "insc": null,
    "online": true,
    "offline": true,
@@ -1119,9 +1151,9 @@
     "inputsAtList": 2,
     "expectedPerSuccessGM": 2.04,
     "listValueOfOutput": 6,
-    "buybackOfOutput": 2,
+    "buybackOfOutput": 1,
     "costOverList": 0.34,
-    "buybackMargin": -0.04
+    "buybackMargin": -1.04
    },
    "tested": true
   },
@@ -1176,6 +1208,8 @@
    "npcBuyback": 2,
    "trade": true,
    "nosell": false,
+   "basePrice": 7,
+   "buybackCap": 2,
    "insc": null,
    "online": true,
    "offline": true,
@@ -1207,7 +1241,7 @@
      "id": "ironshard",
      "qty": 2,
      "failLoss": 1,
-     "price": 1
+     "price": 3
     }
    ],
    "prim": null,
@@ -1242,16 +1276,18 @@
    "npcBuyback": 5,
    "trade": true,
    "nosell": false,
+   "basePrice": 4,
+   "buybackCap": 1,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 2,
-    "expectedPerSuccessGM": 2.02,
+    "inputsAtList": 6,
+    "expectedPerSuccessGM": 6.06,
     "listValueOfOutput": 20,
     "buybackOfOutput": 5,
-    "costOverList": 0.1,
-    "buybackMargin": 2.98
+    "costOverList": 0.3,
+    "buybackMargin": -1.06
    },
    "tested": true
   },
@@ -1273,7 +1309,7 @@
      "id": "ironshard",
      "qty": 3,
      "failLoss": 1,
-     "price": 1
+     "price": 3
     },
     {
      "id": "sinew",
@@ -1312,19 +1348,21 @@
     "workshop"
    ],
    "npcPrice": 20,
-   "npcBuyback": 8,
+   "npcBuyback": 7,
    "trade": true,
    "nosell": false,
+   "basePrice": 20,
+   "buybackCap": 7,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 5,
-    "expectedPerSuccessGM": 5.06,
+    "inputsAtList": 11,
+    "expectedPerSuccessGM": 11.1,
     "listValueOfOutput": 20,
-    "buybackOfOutput": 8,
-    "costOverList": 0.25,
-    "buybackMargin": 2.94
+    "buybackOfOutput": 7,
+    "costOverList": 0.56,
+    "buybackMargin": -4.1
    },
    "tested": true
   },
@@ -1396,6 +1434,8 @@
    "npcBuyback": 12,
    "trade": true,
    "nosell": false,
+   "basePrice": 30,
+   "buybackCap": 15,
    "insc": null,
    "online": true,
    "offline": true,
@@ -1470,9 +1510,11 @@
     "outlaw"
    ],
    "npcPrice": 22,
-   "npcBuyback": 8,
+   "npcBuyback": 7,
    "trade": true,
    "nosell": false,
+   "basePrice": 22,
+   "buybackCap": 7,
    "insc": null,
    "online": true,
    "offline": true,
@@ -1480,9 +1522,9 @@
     "inputsAtList": 10,
     "expectedPerSuccessGM": 10.2,
     "listValueOfOutput": 22,
-    "buybackOfOutput": 8,
+    "buybackOfOutput": 7,
     "costOverList": 0.46,
-    "buybackMargin": -2.2
+    "buybackMargin": -3.2
    },
    "tested": true
   },
@@ -1543,6 +1585,8 @@
    "npcBuyback": 8,
    "trade": true,
    "nosell": false,
+   "basePrice": 2,
+   "buybackCap": 1,
    "insc": null,
    "online": true,
    "offline": true,
@@ -1672,19 +1716,21 @@
    "creatorRecorded": false,
    "stack": true,
    "npcSoldBy": [],
-   "npcPrice": 1,
+   "npcPrice": 3,
    "npcBuyback": 8,
    "trade": true,
    "nosell": false,
+   "basePrice": 1,
+   "buybackCap": 1,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 16,
     "expectedPerSuccessGM": 16.33,
-    "listValueOfOutput": 8,
+    "listValueOfOutput": 24,
     "buybackOfOutput": 8,
-    "costOverList": 2.04,
+    "costOverList": 0.68,
     "buybackMargin": -8.33
    },
    "tested": true
@@ -1805,19 +1851,21 @@
    "creatorRecorded": false,
    "stack": true,
    "npcSoldBy": [],
-   "npcPrice": 1,
+   "npcPrice": 2,
    "npcBuyback": 12,
    "trade": true,
    "nosell": false,
+   "basePrice": 1,
+   "buybackCap": 1,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 16,
     "expectedPerSuccessGM": 16.33,
-    "listValueOfOutput": 12,
+    "listValueOfOutput": 24,
     "buybackOfOutput": 12,
-    "costOverList": 1.36,
+    "costOverList": 0.68,
     "buybackMargin": -4.33
    },
    "tested": false
@@ -1938,19 +1986,21 @@
    "creatorRecorded": false,
    "stack": true,
    "npcSoldBy": [],
-   "npcPrice": 3,
+   "npcPrice": 7,
    "npcBuyback": 4,
    "trade": true,
    "nosell": false,
+   "basePrice": 3,
+   "buybackCap": 3,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 16,
     "expectedPerSuccessGM": 17.3,
-    "listValueOfOutput": 12,
+    "listValueOfOutput": 28,
     "buybackOfOutput": 4,
-    "costOverList": 1.44,
+    "costOverList": 0.62,
     "buybackMargin": -13.3
    },
    "tested": false
@@ -2071,19 +2121,21 @@
    "creatorRecorded": false,
    "stack": true,
    "npcSoldBy": [],
-   "npcPrice": 4,
+   "npcPrice": 9,
    "npcBuyback": 4,
    "trade": true,
    "nosell": false,
+   "basePrice": 4,
+   "buybackCap": 3,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 16,
     "expectedPerSuccessGM": 21.69,
-    "listValueOfOutput": 16,
+    "listValueOfOutput": 36,
     "buybackOfOutput": 4,
-    "costOverList": 1.36,
+    "costOverList": 0.6,
     "buybackMargin": -17.69
    },
    "tested": false
@@ -2112,7 +2164,7 @@
      "id": "rivet",
      "qty": 4,
      "failLoss": 1,
-     "price": 1
+     "price": 3
     }
    ],
    "prim": "metal",
@@ -2210,20 +2262,22 @@
    "creatorRecorded": false,
    "stack": true,
    "npcSoldBy": [],
-   "npcPrice": 4,
+   "npcPrice": 5,
    "npcBuyback": 2,
    "trade": true,
    "nosell": false,
+   "basePrice": 4,
+   "buybackCap": 2,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 20,
-    "expectedPerSuccessGM": 20.35,
-    "listValueOfOutput": 8,
+    "inputsAtList": 28,
+    "expectedPerSuccessGM": 28.39,
+    "listValueOfOutput": 10,
     "buybackOfOutput": 2,
-    "costOverList": 2.54,
-    "buybackMargin": -18.35
+    "costOverList": 2.84,
+    "buybackMargin": -26.39
    },
    "tested": true
   },
@@ -2276,6 +2330,8 @@
    "npcBuyback": 6,
    "trade": true,
    "nosell": false,
+   "basePrice": 16,
+   "buybackCap": 8,
    "insc": null,
    "online": true,
    "offline": true,
@@ -2338,6 +2394,8 @@
    "npcBuyback": 6,
    "trade": true,
    "nosell": false,
+   "basePrice": 16,
+   "buybackCap": 8,
    "insc": null,
    "online": true,
    "offline": true,
@@ -2400,6 +2458,8 @@
    "npcBuyback": 6,
    "trade": true,
    "nosell": false,
+   "basePrice": 16,
+   "buybackCap": 8,
    "insc": null,
    "online": true,
    "offline": true,
@@ -2462,6 +2522,8 @@
    "npcBuyback": 6,
    "trade": true,
    "nosell": false,
+   "basePrice": 16,
+   "buybackCap": 9,
    "insc": null,
    "online": true,
    "offline": true,
@@ -2520,19 +2582,21 @@
    "creatorRecorded": false,
    "stack": true,
    "npcSoldBy": [],
-   "npcPrice": 16,
+   "npcPrice": 17,
    "npcBuyback": 6,
    "trade": true,
    "nosell": false,
+   "basePrice": 16,
+   "buybackCap": 9,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 12,
     "expectedPerSuccessGM": 13.42,
-    "listValueOfOutput": 16,
+    "listValueOfOutput": 17,
     "buybackOfOutput": 6,
-    "costOverList": 0.84,
+    "costOverList": 0.79,
     "buybackMargin": -7.42
    },
    "tested": true
@@ -2582,19 +2646,21 @@
    "creatorRecorded": false,
    "stack": true,
    "npcSoldBy": [],
-   "npcPrice": 16,
+   "npcPrice": 17,
    "npcBuyback": 6,
    "trade": true,
    "nosell": false,
+   "basePrice": 16,
+   "buybackCap": 9,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 12,
     "expectedPerSuccessGM": 13.93,
-    "listValueOfOutput": 16,
+    "listValueOfOutput": 17,
     "buybackOfOutput": 6,
-    "costOverList": 0.87,
+    "costOverList": 0.82,
     "buybackMargin": -7.93
    },
    "tested": false
@@ -2644,19 +2710,21 @@
    "creatorRecorded": false,
    "stack": true,
    "npcSoldBy": [],
-   "npcPrice": 16,
+   "npcPrice": 18,
    "npcBuyback": 6,
    "trade": true,
    "nosell": false,
+   "basePrice": 16,
+   "buybackCap": 10,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 12,
     "expectedPerSuccessGM": 14.53,
-    "listValueOfOutput": 16,
+    "listValueOfOutput": 18,
     "buybackOfOutput": 6,
-    "costOverList": 0.91,
+    "costOverList": 0.81,
     "buybackMargin": -8.53
    },
    "tested": true
@@ -2706,19 +2774,21 @@
    "creatorRecorded": false,
    "stack": true,
    "npcSoldBy": [],
-   "npcPrice": 16,
+   "npcPrice": 19,
    "npcBuyback": 6,
    "trade": true,
    "nosell": false,
+   "basePrice": 16,
+   "buybackCap": 10,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 12,
     "expectedPerSuccessGM": 15.11,
-    "listValueOfOutput": 16,
+    "listValueOfOutput": 19,
     "buybackOfOutput": 6,
-    "costOverList": 0.94,
+    "costOverList": 0.8,
     "buybackMargin": -9.11
    },
    "tested": true
@@ -2768,19 +2838,21 @@
    "creatorRecorded": false,
    "stack": true,
    "npcSoldBy": [],
-   "npcPrice": 16,
+   "npcPrice": 19,
    "npcBuyback": 6,
    "trade": true,
    "nosell": false,
+   "basePrice": 16,
+   "buybackCap": 10,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 12,
     "expectedPerSuccessGM": 15.27,
-    "listValueOfOutput": 16,
+    "listValueOfOutput": 19,
     "buybackOfOutput": 6,
-    "costOverList": 0.95,
+    "costOverList": 0.8,
     "buybackMargin": -9.27
    },
    "tested": true
@@ -2911,19 +2983,21 @@
    "npcSoldBy": [
     "smith"
    ],
-   "npcPrice": 70,
+   "npcPrice": 84,
    "npcBuyback": 28,
    "trade": true,
    "nosell": false,
+   "basePrice": 70,
+   "buybackCap": 47,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 67,
     "expectedPerSuccessGM": 67.39,
-    "listValueOfOutput": 70,
+    "listValueOfOutput": 84,
     "buybackOfOutput": 28,
-    "costOverList": 0.96,
+    "costOverList": 0.8,
     "buybackMargin": -39.39
    },
    "tested": true
@@ -3054,19 +3128,21 @@
    "npcSoldBy": [
     "smith"
    ],
-   "npcPrice": 85,
+   "npcPrice": 87,
    "npcBuyback": 34,
    "trade": true,
    "nosell": false,
+   "basePrice": 85,
+   "buybackCap": 47,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 67,
     "expectedPerSuccessGM": 67.39,
-    "listValueOfOutput": 85,
+    "listValueOfOutput": 87,
     "buybackOfOutput": 34,
-    "costOverList": 0.79,
+    "costOverList": 0.77,
     "buybackMargin": -33.39
    },
    "tested": true
@@ -3201,6 +3277,8 @@
    "npcBuyback": 32,
    "trade": true,
    "nosell": false,
+   "basePrice": 80,
+   "buybackCap": 35,
    "insc": null,
    "online": true,
    "offline": true,
@@ -3344,6 +3422,8 @@
    "npcBuyback": 28,
    "trade": true,
    "nosell": false,
+   "basePrice": 70,
+   "buybackCap": 35,
    "insc": null,
    "online": true,
    "offline": true,
@@ -3483,19 +3563,21 @@
    "npcSoldBy": [
     "smith"
    ],
-   "npcPrice": 60,
+   "npcPrice": 64,
    "npcBuyback": 24,
    "trade": true,
    "nosell": false,
+   "basePrice": 60,
+   "buybackCap": 35,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 51,
     "expectedPerSuccessGM": 51.39,
-    "listValueOfOutput": 60,
+    "listValueOfOutput": 64,
     "buybackOfOutput": 24,
-    "costOverList": 0.86,
+    "costOverList": 0.8,
     "buybackMargin": -27.39
    },
    "tested": true
@@ -3626,19 +3708,21 @@
    "npcSoldBy": [
     "smith"
    ],
-   "npcPrice": 80,
+   "npcPrice": 84,
    "npcBuyback": 32,
    "trade": true,
    "nosell": false,
+   "basePrice": 80,
+   "buybackCap": 47,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 67,
     "expectedPerSuccessGM": 67.39,
-    "listValueOfOutput": 80,
+    "listValueOfOutput": 84,
     "buybackOfOutput": 32,
-    "costOverList": 0.84,
+    "costOverList": 0.8,
     "buybackMargin": -35.39
    },
    "tested": false
@@ -3769,19 +3853,21 @@
    "npcSoldBy": [
     "smith"
    ],
-   "npcPrice": 100,
+   "npcPrice": 107,
    "npcBuyback": 40,
    "trade": true,
    "nosell": false,
+   "basePrice": 100,
+   "buybackCap": 58,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 83,
     "expectedPerSuccessGM": 83.71,
-    "listValueOfOutput": 100,
+    "listValueOfOutput": 107,
     "buybackOfOutput": 40,
-    "costOverList": 0.84,
+    "costOverList": 0.78,
     "buybackMargin": -43.71
    },
    "tested": true
@@ -3912,19 +3998,21 @@
    "npcSoldBy": [
     "smith"
    ],
-   "npcPrice": 70,
+   "npcPrice": 105,
    "npcBuyback": 28,
    "trade": true,
    "nosell": false,
+   "basePrice": 70,
+   "buybackCap": 58,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 83,
     "expectedPerSuccessGM": 83.71,
-    "listValueOfOutput": 70,
+    "listValueOfOutput": 105,
     "buybackOfOutput": 28,
-    "costOverList": 1.2,
+    "costOverList": 0.8,
     "buybackMargin": -55.71
    },
    "tested": true
@@ -4052,22 +4140,22 @@
    "makersMark": true,
    "creatorRecorded": true,
    "stack": false,
-   "npcSoldBy": [
-    "smith"
-   ],
-   "npcPrice": 100,
+   "npcSoldBy": [],
+   "npcPrice": 120,
    "npcBuyback": 40,
    "trade": true,
    "nosell": false,
+   "basePrice": 100,
+   "buybackCap": 58,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 83,
     "expectedPerSuccessGM": 83.9,
-    "listValueOfOutput": 100,
+    "listValueOfOutput": 120,
     "buybackOfOutput": 40,
-    "costOverList": 0.84,
+    "costOverList": 0.7,
     "buybackMargin": -43.9
    },
    "tested": false
@@ -4195,22 +4283,22 @@
    "makersMark": true,
    "creatorRecorded": true,
    "stack": false,
-   "npcSoldBy": [
-    "smith"
-   ],
-   "npcPrice": 110,
+   "npcSoldBy": [],
+   "npcPrice": 126,
    "npcBuyback": 44,
    "trade": true,
    "nosell": false,
+   "basePrice": 110,
+   "buybackCap": 60,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 83,
     "expectedPerSuccessGM": 86.89,
-    "listValueOfOutput": 110,
+    "listValueOfOutput": 126,
     "buybackOfOutput": 44,
-    "costOverList": 0.79,
+    "costOverList": 0.69,
     "buybackMargin": -42.89
    },
    "tested": true
@@ -4338,22 +4426,22 @@
    "makersMark": true,
    "creatorRecorded": true,
    "stack": false,
-   "npcSoldBy": [
-    "smith"
-   ],
-   "npcPrice": 115,
+   "npcSoldBy": [],
+   "npcPrice": 151,
    "npcBuyback": 46,
    "trade": true,
    "nosell": false,
+   "basePrice": 115,
+   "buybackCap": 74,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 99,
     "expectedPerSuccessGM": 105.79,
-    "listValueOfOutput": 115,
+    "listValueOfOutput": 151,
     "buybackOfOutput": 46,
-    "costOverList": 0.92,
+    "costOverList": 0.7,
     "buybackMargin": -59.79
    },
    "tested": false
@@ -4481,22 +4569,22 @@
    "makersMark": true,
    "creatorRecorded": true,
    "stack": false,
-   "npcSoldBy": [
-    "smith"
-   ],
-   "npcPrice": 100,
+   "npcSoldBy": [],
+   "npcPrice": 120,
    "npcBuyback": 40,
    "trade": true,
    "nosell": false,
+   "basePrice": 100,
+   "buybackCap": 58,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 83,
     "expectedPerSuccessGM": 83.9,
-    "listValueOfOutput": 100,
+    "listValueOfOutput": 120,
     "buybackOfOutput": 40,
-    "costOverList": 0.84,
+    "costOverList": 0.7,
     "buybackMargin": -43.9
    },
    "tested": true
@@ -4624,26 +4712,25 @@
    "makersMark": true,
    "creatorRecorded": true,
    "stack": false,
-   "npcSoldBy": [
-    "smith",
-    "weaponsmith"
-   ],
-   "npcPrice": 100,
+   "npcSoldBy": [],
+   "npcPrice": 146,
    "npcBuyback": 40,
    "trade": true,
    "nosell": false,
+   "basePrice": 100,
+   "buybackCap": 72,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 99,
     "expectedPerSuccessGM": 102.89,
-    "listValueOfOutput": 100,
+    "listValueOfOutput": 146,
     "buybackOfOutput": 40,
-    "costOverList": 1.03,
+    "costOverList": 0.7,
     "buybackMargin": -62.89
    },
-   "tested": false
+   "tested": true
   },
   {
    "id": "scythe",
@@ -4771,19 +4858,21 @@
    "npcSoldBy": [
     "smith"
    ],
-   "npcPrice": 80,
+   "npcPrice": 130,
    "npcBuyback": 32,
    "trade": true,
    "nosell": false,
+   "basePrice": 80,
+   "buybackCap": 69,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 99,
     "expectedPerSuccessGM": 99.71,
-    "listValueOfOutput": 80,
+    "listValueOfOutput": 130,
     "buybackOfOutput": 32,
-    "costOverList": 1.25,
+    "costOverList": 0.77,
     "buybackMargin": -67.71
    },
    "tested": true
@@ -4914,19 +5003,21 @@
    "npcSoldBy": [
     "smith"
    ],
-   "npcPrice": 70,
+   "npcPrice": 105,
    "npcBuyback": 28,
    "trade": true,
    "nosell": false,
+   "basePrice": 70,
+   "buybackCap": 58,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 83,
     "expectedPerSuccessGM": 83.71,
-    "listValueOfOutput": 70,
+    "listValueOfOutput": 105,
     "buybackOfOutput": 28,
-    "costOverList": 1.2,
+    "costOverList": 0.8,
     "buybackMargin": -55.71
    },
    "tested": false
@@ -5057,19 +5148,21 @@
    "npcSoldBy": [
     "smith"
    ],
-   "npcPrice": 60,
+   "npcPrice": 84,
    "npcBuyback": 24,
    "trade": true,
    "nosell": false,
+   "basePrice": 60,
+   "buybackCap": 47,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 67,
     "expectedPerSuccessGM": 67.39,
-    "listValueOfOutput": 60,
+    "listValueOfOutput": 84,
     "buybackOfOutput": 24,
-    "costOverList": 1.12,
+    "costOverList": 0.8,
     "buybackMargin": -43.39
    },
    "tested": false
@@ -5200,19 +5293,21 @@
    "npcSoldBy": [
     "smith"
    ],
-   "npcPrice": 90,
+   "npcPrice": 130,
    "npcBuyback": 36,
    "trade": true,
    "nosell": false,
+   "basePrice": 90,
+   "buybackCap": 69,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 99,
     "expectedPerSuccessGM": 99.71,
-    "listValueOfOutput": 90,
+    "listValueOfOutput": 130,
     "buybackOfOutput": 36,
-    "costOverList": 1.11,
+    "costOverList": 0.77,
     "buybackMargin": -63.71
    },
    "tested": true
@@ -5343,19 +5438,21 @@
    "npcSoldBy": [
     "smith"
    ],
-   "npcPrice": 100,
+   "npcPrice": 155,
    "npcBuyback": 40,
    "trade": true,
    "nosell": false,
+   "basePrice": 100,
+   "buybackCap": 80,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 115,
     "expectedPerSuccessGM": 115.71,
-    "listValueOfOutput": 100,
+    "listValueOfOutput": 155,
     "buybackOfOutput": 40,
-    "costOverList": 1.16,
+    "costOverList": 0.75,
     "buybackMargin": -75.71
    },
    "tested": true
@@ -5490,6 +5587,8 @@
    "npcBuyback": 36,
    "trade": true,
    "nosell": false,
+   "basePrice": 90,
+   "buybackCap": 47,
    "insc": null,
    "online": true,
    "offline": true,
@@ -5630,9 +5729,11 @@
     "smith"
    ],
    "npcPrice": 50,
-   "npcBuyback": 20,
+   "npcBuyback": 13,
    "trade": true,
    "nosell": false,
+   "basePrice": 50,
+   "buybackCap": 13,
    "insc": null,
    "online": true,
    "offline": true,
@@ -5640,9 +5741,9 @@
     "inputsAtList": 19,
     "expectedPerSuccessGM": 19.39,
     "listValueOfOutput": 50,
-    "buybackOfOutput": 20,
+    "buybackOfOutput": 13,
     "costOverList": 0.39,
-    "buybackMargin": 0.61
+    "buybackMargin": -6.39
    },
    "tested": false
   },
@@ -5745,19 +5846,21 @@
    "npcSoldBy": [
     "workshop"
    ],
-   "npcPrice": 15,
+   "npcPrice": 19,
    "npcBuyback": 6,
    "trade": true,
    "nosell": false,
+   "basePrice": 15,
+   "buybackCap": 10,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 15,
     "expectedPerSuccessGM": 15.12,
-    "listValueOfOutput": 15,
+    "listValueOfOutput": 19,
     "buybackOfOutput": 6,
-    "costOverList": 1.01,
+    "costOverList": 0.8,
     "buybackMargin": -9.12
    },
    "tested": true
@@ -5888,19 +5991,21 @@
    "npcSoldBy": [
     "smith"
    ],
-   "npcPrice": 70,
+   "npcPrice": 127,
    "npcBuyback": 28,
    "trade": true,
    "nosell": false,
+   "basePrice": 70,
+   "buybackCap": 69,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 99,
     "expectedPerSuccessGM": 99.71,
-    "listValueOfOutput": 70,
+    "listValueOfOutput": 127,
     "buybackOfOutput": 28,
-    "costOverList": 1.42,
+    "costOverList": 0.79,
     "buybackMargin": -71.71
    },
    "tested": false
@@ -6031,19 +6136,21 @@
    "npcSoldBy": [
     "smith"
    ],
-   "npcPrice": 85,
+   "npcPrice": 150,
    "npcBuyback": 34,
    "trade": true,
    "nosell": false,
+   "basePrice": 85,
+   "buybackCap": 80,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 115,
     "expectedPerSuccessGM": 115.71,
-    "listValueOfOutput": 85,
+    "listValueOfOutput": 150,
     "buybackOfOutput": 34,
-    "costOverList": 1.36,
+    "costOverList": 0.77,
     "buybackMargin": -81.71
    },
    "tested": true
@@ -6174,19 +6281,21 @@
    "npcSoldBy": [
     "smith"
    ],
-   "npcPrice": 75,
+   "npcPrice": 105,
    "npcBuyback": 30,
    "trade": true,
    "nosell": false,
+   "basePrice": 75,
+   "buybackCap": 58,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 83,
     "expectedPerSuccessGM": 83.71,
-    "listValueOfOutput": 75,
+    "listValueOfOutput": 105,
     "buybackOfOutput": 30,
-    "costOverList": 1.12,
+    "costOverList": 0.8,
     "buybackMargin": -53.71
    },
    "tested": false
@@ -6317,19 +6426,21 @@
    "npcSoldBy": [
     "smith"
    ],
-   "npcPrice": 75,
+   "npcPrice": 84,
    "npcBuyback": 30,
    "trade": true,
    "nosell": false,
+   "basePrice": 75,
+   "buybackCap": 47,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 67,
     "expectedPerSuccessGM": 67.39,
-    "listValueOfOutput": 75,
+    "listValueOfOutput": 84,
     "buybackOfOutput": 30,
-    "costOverList": 0.9,
+    "costOverList": 0.8,
     "buybackMargin": -37.39
    },
    "tested": true
@@ -6434,9 +6545,11 @@
     "workshop"
    ],
    "npcPrice": 50,
-   "npcBuyback": 20,
+   "npcBuyback": 10,
    "trade": true,
    "nosell": false,
+   "basePrice": 50,
+   "buybackCap": 10,
    "insc": null,
    "online": true,
    "offline": true,
@@ -6444,9 +6557,9 @@
     "inputsAtList": 15,
     "expectedPerSuccessGM": 15.12,
     "listValueOfOutput": 50,
-    "buybackOfOutput": 20,
+    "buybackOfOutput": 10,
     "costOverList": 0.3,
-    "buybackMargin": 4.88
+    "buybackMargin": -5.12
    },
    "tested": false
   },
@@ -6550,9 +6663,11 @@
     "workshop"
    ],
    "npcPrice": 40,
-   "npcBuyback": 16,
+   "npcBuyback": 10,
    "trade": true,
    "nosell": false,
+   "basePrice": 40,
+   "buybackCap": 10,
    "insc": null,
    "online": true,
    "offline": true,
@@ -6560,9 +6675,9 @@
     "inputsAtList": 15,
     "expectedPerSuccessGM": 15.12,
     "listValueOfOutput": 40,
-    "buybackOfOutput": 16,
+    "buybackOfOutput": 10,
     "costOverList": 0.38,
-    "buybackMargin": 0.88
+    "buybackMargin": -5.12
    },
    "tested": false
   },
@@ -6666,9 +6781,11 @@
     "workshop"
    ],
    "npcPrice": 30,
-   "npcBuyback": 12,
+   "npcBuyback": 10,
    "trade": true,
    "nosell": false,
+   "basePrice": 30,
+   "buybackCap": 10,
    "insc": null,
    "online": true,
    "offline": true,
@@ -6676,9 +6793,9 @@
     "inputsAtList": 15,
     "expectedPerSuccessGM": 15.12,
     "listValueOfOutput": 30,
-    "buybackOfOutput": 12,
+    "buybackOfOutput": 10,
     "costOverList": 0.5,
-    "buybackMargin": -3.12
+    "buybackMargin": -5.12
    },
    "tested": true
   },
@@ -6805,22 +6922,22 @@
    "makersMark": true,
    "creatorRecorded": true,
    "stack": false,
-   "npcSoldBy": [
-    "smith"
-   ],
-   "npcPrice": 110,
+   "npcSoldBy": [],
+   "npcPrice": 171,
    "npcBuyback": 44,
    "trade": true,
    "nosell": false,
+   "basePrice": 110,
+   "buybackCap": 85,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 115,
     "expectedPerSuccessGM": 121.79,
-    "listValueOfOutput": 110,
+    "listValueOfOutput": 171,
     "buybackOfOutput": 44,
-    "costOverList": 1.11,
+    "costOverList": 0.71,
     "buybackMargin": -77.79
    },
    "tested": false
@@ -6931,9 +7048,11 @@
     "workshop"
    ],
    "npcPrice": 100,
-   "npcBuyback": 40,
+   "npcBuyback": 11,
    "trade": true,
    "nosell": false,
+   "basePrice": 100,
+   "buybackCap": 11,
    "insc": null,
    "online": true,
    "offline": true,
@@ -6941,9 +7060,9 @@
     "inputsAtList": 16,
     "expectedPerSuccessGM": 16.1,
     "listValueOfOutput": 100,
-    "buybackOfOutput": 40,
+    "buybackOfOutput": 11,
     "costOverList": 0.16,
-    "buybackMargin": 23.9
+    "buybackMargin": -5.1
    },
    "tested": true
   },
@@ -7053,9 +7172,11 @@
     "workshop"
    ],
    "npcPrice": 110,
-   "npcBuyback": 44,
+   "npcBuyback": 17,
    "trade": true,
    "nosell": false,
+   "basePrice": 110,
+   "buybackCap": 17,
    "insc": null,
    "online": true,
    "offline": true,
@@ -7063,9 +7184,9 @@
     "inputsAtList": 25,
     "expectedPerSuccessGM": 25.16,
     "listValueOfOutput": 110,
-    "buybackOfOutput": 44,
+    "buybackOfOutput": 17,
     "costOverList": 0.23,
-    "buybackMargin": 18.84
+    "buybackMargin": -8.16
    },
    "tested": true
   },
@@ -7195,19 +7316,21 @@
    "npcSoldBy": [
     "provisioner"
    ],
-   "npcPrice": 25,
+   "npcPrice": 44,
    "npcBuyback": 10,
    "trade": true,
    "nosell": false,
+   "basePrice": 25,
+   "buybackCap": 24,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 35,
     "expectedPerSuccessGM": 35.39,
-    "listValueOfOutput": 25,
+    "listValueOfOutput": 44,
     "buybackOfOutput": 10,
-    "costOverList": 1.42,
+    "costOverList": 0.8,
     "buybackMargin": -25.39
    },
    "tested": true
@@ -7338,19 +7461,21 @@
    "npcSoldBy": [
     "provisioner"
    ],
-   "npcPrice": 15,
+   "npcPrice": 24,
    "npcBuyback": 6,
    "trade": true,
    "nosell": false,
+   "basePrice": 15,
+   "buybackCap": 13,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 19,
     "expectedPerSuccessGM": 19.39,
-    "listValueOfOutput": 15,
+    "listValueOfOutput": 24,
     "buybackOfOutput": 6,
-    "costOverList": 1.29,
+    "costOverList": 0.81,
     "buybackMargin": -13.39
    },
    "tested": true
@@ -7478,23 +7603,22 @@
    "makersMark": true,
    "creatorRecorded": true,
    "stack": false,
-   "npcSoldBy": [
-    "smith",
-    "weaponsmith"
-   ],
-   "npcPrice": 85,
+   "npcSoldBy": [],
+   "npcPrice": 115,
    "npcBuyback": 34,
    "trade": true,
    "nosell": false,
+   "basePrice": 85,
+   "buybackCap": 58,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 83,
     "expectedPerSuccessGM": 83.71,
-    "listValueOfOutput": 85,
+    "listValueOfOutput": 115,
     "buybackOfOutput": 34,
-    "costOverList": 0.98,
+    "costOverList": 0.73,
     "buybackMargin": -49.71
    },
    "tested": true
@@ -7622,23 +7746,22 @@
    "makersMark": true,
    "creatorRecorded": true,
    "stack": false,
-   "npcSoldBy": [
-    "smith",
-    "weaponsmith"
-   ],
-   "npcPrice": 110,
+   "npcSoldBy": [],
+   "npcPrice": 131,
    "npcBuyback": 44,
    "trade": true,
    "nosell": false,
+   "basePrice": 110,
+   "buybackCap": 65,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 83,
     "expectedPerSuccessGM": 93.9,
-    "listValueOfOutput": 110,
+    "listValueOfOutput": 131,
     "buybackOfOutput": 44,
-    "costOverList": 0.85,
+    "costOverList": 0.72,
     "buybackMargin": -49.9
    },
    "tested": true
@@ -7771,9 +7894,11 @@
     "weaponsmith"
    ],
    "npcPrice": 70,
-   "npcBuyback": 28,
+   "npcBuyback": 13,
    "trade": true,
    "nosell": false,
+   "basePrice": 70,
+   "buybackCap": 13,
    "insc": null,
    "online": true,
    "offline": true,
@@ -7781,9 +7906,9 @@
     "inputsAtList": 19,
     "expectedPerSuccessGM": 19.39,
     "listValueOfOutput": 70,
-    "buybackOfOutput": 28,
+    "buybackOfOutput": 13,
     "costOverList": 0.28,
-    "buybackMargin": 8.61
+    "buybackMargin": -6.39
    },
    "tested": true
   },
@@ -7914,19 +8039,21 @@
     "smith",
     "weaponsmith"
    ],
-   "npcPrice": 65,
+   "npcPrice": 85,
    "npcBuyback": 26,
    "trade": true,
    "nosell": false,
+   "basePrice": 65,
+   "buybackCap": 47,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 67,
     "expectedPerSuccessGM": 67.39,
-    "listValueOfOutput": 65,
+    "listValueOfOutput": 85,
     "buybackOfOutput": 26,
-    "costOverList": 1.04,
+    "costOverList": 0.79,
     "buybackMargin": -41.39
    },
    "tested": true
@@ -8058,19 +8185,21 @@
     "smith",
     "weaponsmith"
    ],
-   "npcPrice": 60,
+   "npcPrice": 84,
    "npcBuyback": 24,
    "trade": true,
    "nosell": false,
+   "basePrice": 60,
+   "buybackCap": 47,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 67,
     "expectedPerSuccessGM": 67.39,
-    "listValueOfOutput": 60,
+    "listValueOfOutput": 84,
     "buybackOfOutput": 24,
-    "costOverList": 1.12,
+    "costOverList": 0.8,
     "buybackMargin": -43.39
    },
    "tested": true
@@ -8202,19 +8331,21 @@
     "smith",
     "weaponsmith"
    ],
-   "npcPrice": 75,
+   "npcPrice": 85,
    "npcBuyback": 30,
    "trade": true,
    "nosell": false,
+   "basePrice": 75,
+   "buybackCap": 47,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 67,
     "expectedPerSuccessGM": 67.39,
-    "listValueOfOutput": 75,
+    "listValueOfOutput": 85,
     "buybackOfOutput": 30,
-    "costOverList": 0.9,
+    "costOverList": 0.79,
     "buybackMargin": -37.39
    },
    "tested": true
@@ -8342,24 +8473,22 @@
    "makersMark": true,
    "creatorRecorded": true,
    "stack": false,
-   "npcSoldBy": [
-    "miner",
-    "smith",
-    "weaponsmith"
-   ],
-   "npcPrice": 75,
+   "npcSoldBy": [],
+   "npcPrice": 98,
    "npcBuyback": 30,
    "trade": true,
    "nosell": false,
+   "basePrice": 75,
+   "buybackCap": 51,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 67,
     "expectedPerSuccessGM": 72.92,
-    "listValueOfOutput": 75,
+    "listValueOfOutput": 98,
     "buybackOfOutput": 30,
-    "costOverList": 0.97,
+    "costOverList": 0.74,
     "buybackMargin": -42.92
    },
    "tested": true
@@ -8422,6 +8551,8 @@
    "npcBuyback": 4,
    "trade": true,
    "nosell": false,
+   "basePrice": 12,
+   "buybackCap": 5,
    "insc": null,
    "online": true,
    "offline": true,
@@ -8493,9 +8624,11 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 45,
-   "npcBuyback": 18,
+   "npcBuyback": 10,
    "trade": true,
    "nosell": false,
+   "basePrice": 45,
+   "buybackCap": 10,
    "insc": null,
    "online": true,
    "offline": true,
@@ -8503,9 +8636,9 @@
     "inputsAtList": 14,
     "expectedPerSuccessGM": 14.81,
     "listValueOfOutput": 45,
-    "buybackOfOutput": 18,
+    "buybackOfOutput": 10,
     "costOverList": 0.33,
-    "buybackMargin": 3.19
+    "buybackMargin": -4.81
    },
    "tested": true
   },
@@ -8567,9 +8700,11 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 90,
-   "npcBuyback": 36,
+   "npcBuyback": 20,
    "trade": true,
    "nosell": false,
+   "basePrice": 90,
+   "buybackCap": 20,
    "insc": null,
    "online": true,
    "offline": true,
@@ -8577,9 +8712,9 @@
     "inputsAtList": 21,
     "expectedPerSuccessGM": 29.18,
     "listValueOfOutput": 90,
-    "buybackOfOutput": 36,
+    "buybackOfOutput": 20,
     "costOverList": 0.32,
-    "buybackMargin": 6.82
+    "buybackMargin": -9.18
    },
    "tested": true
   },
@@ -8647,9 +8782,11 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 60,
-   "npcBuyback": 24,
+   "npcBuyback": 12,
    "trade": true,
    "nosell": false,
+   "basePrice": 60,
+   "buybackCap": 12,
    "insc": null,
    "online": true,
    "offline": true,
@@ -8657,9 +8794,9 @@
     "inputsAtList": 16,
     "expectedPerSuccessGM": 17.75,
     "listValueOfOutput": 60,
-    "buybackOfOutput": 24,
+    "buybackOfOutput": 12,
     "costOverList": 0.3,
-    "buybackMargin": 6.25
+    "buybackMargin": -5.75
    },
    "tested": true
   },
@@ -8718,6 +8855,8 @@
    "npcBuyback": 4,
    "trade": true,
    "nosell": false,
+   "basePrice": 12,
+   "buybackCap": 6,
    "insc": null,
    "online": true,
    "offline": true,
@@ -8792,6 +8931,8 @@
    "npcBuyback": 7,
    "trade": true,
    "nosell": false,
+   "basePrice": 18,
+   "buybackCap": 7,
    "insc": null,
    "online": true,
    "offline": true,
@@ -8869,9 +9010,11 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 45,
-   "npcBuyback": 18,
+   "npcBuyback": 14,
    "trade": true,
    "nosell": false,
+   "basePrice": 45,
+   "buybackCap": 14,
    "insc": null,
    "online": true,
    "offline": true,
@@ -8879,9 +9022,9 @@
     "inputsAtList": 16,
     "expectedPerSuccessGM": 20.71,
     "listValueOfOutput": 45,
-    "buybackOfOutput": 18,
+    "buybackOfOutput": 14,
     "costOverList": 0.46,
-    "buybackMargin": -2.71
+    "buybackMargin": -6.71
    },
    "tested": false
   },
@@ -8891,25 +9034,31 @@
    "name": "Bolts",
    "item": "Bolt",
    "skill": "bowcraft",
-   "cat": null,
+   "cat": "Fletching",
    "itemCat": "ammo",
    "min": 0,
    "diff": 20,
    "station": "bench",
    "tool": "knife",
-   "qty": 20,
+   "qty": 40,
    "inputs": [
     {
-     "id": "pine",
+     "id": "shaft",
      "qty": 1,
      "failLoss": 1,
-     "price": 3
+     "price": 4
+    },
+    {
+     "id": "feather",
+     "qty": 10,
+     "failLoss": 3,
+     "price": 1
     },
     {
      "id": "ironshard",
      "qty": 1,
      "failLoss": 1,
-     "price": 1
+     "price": 3
     }
    ],
    "prim": null,
@@ -8926,7 +9075,7 @@
    "failLossShare": 0.25,
    "seconds": 1.5,
    "toolWear": 1,
-   "kg": 0.4,
+   "kg": 0.8,
    "qualityEffects": {
     "durMul": 1.1,
     "protMul": 1.08,
@@ -8942,19 +9091,21 @@
     "workshop"
    ],
    "npcPrice": 1,
-   "npcBuyback": 20,
+   "npcBuyback": 0,
    "trade": true,
    "nosell": false,
+   "basePrice": 1,
+   "buybackCap": 0,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 4,
-    "expectedPerSuccessGM": 4.08,
-    "listValueOfOutput": 20,
-    "buybackOfOutput": 20,
-    "costOverList": 0.2,
-    "buybackMargin": 15.92
+    "inputsAtList": 17,
+    "expectedPerSuccessGM": 17.2,
+    "listValueOfOutput": 40,
+    "buybackOfOutput": 0,
+    "costOverList": 0.43,
+    "buybackMargin": -17.2
    },
    "tested": true
   },
@@ -9065,9 +9216,11 @@
     "workshop"
    ],
    "npcPrice": 95,
-   "npcBuyback": 38,
+   "npcBuyback": 18,
    "trade": true,
    "nosell": false,
+   "basePrice": 95,
+   "buybackCap": 18,
    "insc": null,
    "online": true,
    "offline": true,
@@ -9075,9 +9228,9 @@
     "inputsAtList": 25,
     "expectedPerSuccessGM": 26.28,
     "listValueOfOutput": 95,
-    "buybackOfOutput": 38,
+    "buybackOfOutput": 18,
     "costOverList": 0.28,
-    "buybackMargin": 11.72
+    "buybackMargin": -8.28
    },
    "tested": true
   },
@@ -9187,9 +9340,11 @@
     "workshop"
    ],
    "npcPrice": 140,
-   "npcBuyback": 56,
+   "npcBuyback": 29,
    "trade": true,
    "nosell": false,
+   "basePrice": 140,
+   "buybackCap": 29,
    "insc": null,
    "online": true,
    "offline": true,
@@ -9197,9 +9352,9 @@
     "inputsAtList": 36,
     "expectedPerSuccessGM": 41.92,
     "listValueOfOutput": 140,
-    "buybackOfOutput": 56,
+    "buybackOfOutput": 29,
     "costOverList": 0.3,
-    "buybackMargin": 14.08
+    "buybackMargin": -12.92
    },
    "tested": true
   },
@@ -9256,19 +9411,21 @@
    "npcSoldBy": [
     "tinker"
    ],
-   "npcPrice": 40,
+   "npcPrice": 48,
    "npcBuyback": 16,
    "trade": true,
    "nosell": false,
+   "basePrice": 40,
+   "buybackCap": 26,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 38,
     "expectedPerSuccessGM": 38.39,
-    "listValueOfOutput": 40,
+    "listValueOfOutput": 48,
     "buybackOfOutput": 16,
-    "costOverList": 0.96,
+    "costOverList": 0.8,
     "buybackMargin": -22.39
    },
    "tested": true
@@ -9303,7 +9460,7 @@
      "id": "ironshard",
      "qty": 3,
      "failLoss": 1,
-     "price": 1
+     "price": 3
     }
    ],
    "prim": null,
@@ -9332,20 +9489,22 @@
    "npcSoldBy": [
     "tinker"
    ],
-   "npcPrice": 45,
+   "npcPrice": 63,
    "npcBuyback": 18,
    "trade": true,
    "nosell": false,
+   "basePrice": 45,
+   "buybackCap": 33,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 41,
-    "expectedPerSuccessGM": 41.41,
-    "listValueOfOutput": 45,
+    "inputsAtList": 47,
+    "expectedPerSuccessGM": 47.45,
+    "listValueOfOutput": 63,
     "buybackOfOutput": 18,
-    "costOverList": 0.92,
-    "buybackMargin": -23.41
+    "costOverList": 0.75,
+    "buybackMargin": -29.45
    },
    "tested": true
   },
@@ -9367,7 +9526,7 @@
      "id": "ironshard",
      "qty": 2,
      "failLoss": 1,
-     "price": 1
+     "price": 3
     }
    ],
    "prim": null,
@@ -9400,16 +9559,18 @@
    "npcBuyback": 4,
    "trade": true,
    "nosell": false,
+   "basePrice": 10,
+   "buybackCap": 4,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 2,
-    "expectedPerSuccessGM": 2.02,
+    "inputsAtList": 6,
+    "expectedPerSuccessGM": 6.06,
     "listValueOfOutput": 10,
     "buybackOfOutput": 4,
-    "costOverList": 0.2,
-    "buybackMargin": 1.98
+    "costOverList": 0.61,
+    "buybackMargin": -2.06
    },
    "tested": true
   },
@@ -9431,7 +9592,7 @@
      "id": "ironshard",
      "qty": 2,
      "failLoss": 1,
-     "price": 1
+     "price": 3
     }
    ],
    "prim": null,
@@ -9465,16 +9626,18 @@
    "npcBuyback": 4,
    "trade": true,
    "nosell": false,
+   "basePrice": 10,
+   "buybackCap": 4,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 2,
-    "expectedPerSuccessGM": 2.02,
+    "inputsAtList": 6,
+    "expectedPerSuccessGM": 6.06,
     "listValueOfOutput": 10,
     "buybackOfOutput": 4,
-    "costOverList": 0.2,
-    "buybackMargin": 1.98
+    "costOverList": 0.61,
+    "buybackMargin": -2.06
    },
    "tested": true
   },
@@ -9502,13 +9665,13 @@
      "id": "gear",
      "qty": 2,
      "failLoss": 1,
-     "price": 2
+     "price": 5
     },
     {
      "id": "ironshard",
      "qty": 2,
      "failLoss": 1,
-     "price": 1
+     "price": 3
     }
    ],
    "prim": null,
@@ -9535,20 +9698,22 @@
    "creatorRecorded": false,
    "stack": true,
    "npcSoldBy": [],
-   "npcPrice": 70,
+   "npcPrice": 74,
    "npcBuyback": 28,
    "trade": true,
    "nosell": false,
+   "basePrice": 70,
+   "buybackCap": 34,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 38,
-    "expectedPerSuccessGM": 39.54,
-    "listValueOfOutput": 70,
+    "inputsAtList": 48,
+    "expectedPerSuccessGM": 49.95,
+    "listValueOfOutput": 74,
     "buybackOfOutput": 28,
-    "costOverList": 0.56,
-    "buybackMargin": -11.54
+    "costOverList": 0.67,
+    "buybackMargin": -21.95
    },
    "tested": false
   },
@@ -9576,19 +9741,19 @@
      "id": "gear",
      "qty": 3,
      "failLoss": 1,
-     "price": 2
+     "price": 5
     },
     {
      "id": "spring",
      "qty": 1,
      "failLoss": 1,
-     "price": 3
+     "price": 6
     },
     {
      "id": "ironshard",
      "qty": 2,
      "failLoss": 1,
-     "price": 1
+     "price": 3
     }
    ],
    "prim": null,
@@ -9615,20 +9780,22 @@
    "creatorRecorded": false,
    "stack": true,
    "npcSoldBy": [],
-   "npcPrice": 90,
+   "npcPrice": 99,
    "npcBuyback": 36,
    "trade": true,
    "nosell": false,
+   "basePrice": 90,
+   "buybackCap": 47,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 43,
-    "expectedPerSuccessGM": 49.39,
-    "listValueOfOutput": 90,
+    "inputsAtList": 59,
+    "expectedPerSuccessGM": 67.71,
+    "listValueOfOutput": 99,
     "buybackOfOutput": 36,
-    "costOverList": 0.55,
-    "buybackMargin": -13.39
+    "costOverList": 0.68,
+    "buybackMargin": -31.71
    },
    "tested": true
   },
@@ -9656,19 +9823,19 @@
      "id": "gear",
      "qty": 6,
      "failLoss": 2,
-     "price": 2
+     "price": 5
     },
     {
      "id": "spring",
      "qty": 4,
      "failLoss": 1,
-     "price": 3
+     "price": 6
     },
     {
      "id": "ironshard",
      "qty": 2,
      "failLoss": 1,
-     "price": 1
+     "price": 3
     }
    ],
    "prim": null,
@@ -9695,20 +9862,22 @@
    "creatorRecorded": false,
    "stack": true,
    "npcSoldBy": [],
-   "npcPrice": 140,
+   "npcPrice": 143,
    "npcBuyback": 56,
    "trade": true,
    "nosell": false,
+   "basePrice": 140,
+   "buybackCap": 79,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 58,
-    "expectedPerSuccessGM": 73.18,
-    "listValueOfOutput": 140,
+    "inputsAtList": 92,
+    "expectedPerSuccessGM": 114.14,
+    "listValueOfOutput": 143,
     "buybackOfOutput": 56,
-    "costOverList": 0.52,
-    "buybackMargin": -17.18
+    "costOverList": 0.8,
+    "buybackMargin": -58.14
    },
    "tested": true
   },
@@ -9843,6 +10012,8 @@
    "npcBuyback": 9,
    "trade": true,
    "nosell": false,
+   "basePrice": 24,
+   "buybackCap": 13,
    "insc": null,
    "online": true,
    "offline": true,
@@ -9984,19 +10155,21 @@
     "tinker",
     "trader"
    ],
-   "npcPrice": 20,
+   "npcPrice": 24,
    "npcBuyback": 8,
    "trade": true,
    "nosell": false,
+   "basePrice": 20,
+   "buybackCap": 13,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 19,
     "expectedPerSuccessGM": 19.39,
-    "listValueOfOutput": 20,
+    "listValueOfOutput": 24,
     "buybackOfOutput": 8,
-    "costOverList": 0.97,
+    "costOverList": 0.81,
     "buybackMargin": -11.39
    },
    "tested": true
@@ -10122,19 +10295,21 @@
     "tinker",
     "weighmaster"
    ],
-   "npcPrice": 15,
+   "npcPrice": 21,
    "npcBuyback": 6,
    "trade": true,
    "nosell": false,
+   "basePrice": 15,
+   "buybackCap": 11,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 16,
     "expectedPerSuccessGM": 16.33,
-    "listValueOfOutput": 15,
+    "listValueOfOutput": 21,
     "buybackOfOutput": 6,
-    "costOverList": 1.09,
+    "costOverList": 0.78,
     "buybackMargin": -10.33
    },
    "tested": true
@@ -10270,19 +10445,21 @@
     "tanner",
     "tinker"
    ],
-   "npcPrice": 8,
+   "npcPrice": 24,
    "npcBuyback": 3,
    "trade": true,
    "nosell": false,
+   "basePrice": 8,
+   "buybackCap": 13,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 19,
     "expectedPerSuccessGM": 19.39,
-    "listValueOfOutput": 8,
+    "listValueOfOutput": 24,
     "buybackOfOutput": 3,
-    "costOverList": 2.42,
+    "costOverList": 0.81,
     "buybackMargin": -16.39
    },
    "tested": true
@@ -10305,7 +10482,7 @@
      "id": "ironshard",
      "qty": 2,
      "failLoss": 1,
-     "price": 1
+     "price": 3
     },
     {
      "id": "cloth",
@@ -10341,20 +10518,22 @@
     "provisioner",
     "tailor"
    ],
-   "npcPrice": 6,
+   "npcPrice": 13,
    "npcBuyback": 2,
    "trade": true,
    "nosell": false,
+   "basePrice": 6,
+   "buybackCap": 7,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 6,
-    "expectedPerSuccessGM": 6.06,
-    "listValueOfOutput": 6,
+    "inputsAtList": 10,
+    "expectedPerSuccessGM": 10.1,
+    "listValueOfOutput": 13,
     "buybackOfOutput": 2,
-    "costOverList": 1.01,
-    "buybackMargin": -4.06
+    "costOverList": 0.78,
+    "buybackMargin": -8.1
    },
    "tested": true
   },
@@ -10465,19 +10644,21 @@
     "tinker",
     "trader"
    ],
-   "npcPrice": 12,
+   "npcPrice": 14,
    "npcBuyback": 4,
    "trade": true,
    "nosell": false,
+   "basePrice": 12,
+   "buybackCap": 7,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 11,
     "expectedPerSuccessGM": 11.1,
-    "listValueOfOutput": 12,
+    "listValueOfOutput": 14,
     "buybackOfOutput": 4,
-    "costOverList": 0.93,
+    "costOverList": 0.79,
     "buybackMargin": -7.1
    },
    "tested": true
@@ -10533,6 +10714,8 @@
    "npcBuyback": 6,
    "trade": true,
    "nosell": false,
+   "basePrice": 15,
+   "buybackCap": 6,
    "insc": null,
    "online": true,
    "offline": true,
@@ -10543,6 +10726,120 @@
     "buybackOfOutput": 6,
     "costOverList": 0.6,
     "buybackMargin": -3.06
+   },
+   "tested": true
+  },
+  {
+   "id": "shafts",
+   "out": "shaft",
+   "name": "Bundle of shafts",
+   "item": "Bundle of shafts",
+   "skill": "bowcraft",
+   "cat": "Fletching",
+   "itemCat": "timber",
+   "min": 0,
+   "diff": 10,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 1,
+     "failLoss": 1,
+     "price": 3
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 10,
+     "chanceGM": 0.98,
+     "excGM": 0.15
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.15
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.15
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.46,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.15,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 0.4,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": false,
+   "creatorRecorded": false,
+   "stack": true,
+   "npcSoldBy": [],
+   "npcPrice": 4,
+   "npcBuyback": 1,
+   "trade": true,
+   "nosell": false,
+   "basePrice": 3,
+   "buybackCap": 2,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 3,
+    "expectedPerSuccessGM": 3.06,
+    "listValueOfOutput": 4,
+    "buybackOfOutput": 1,
+    "costOverList": 0.77,
+    "buybackMargin": -2.06
    },
    "tested": true
   },
@@ -10662,19 +10959,21 @@
    "creatorRecorded": false,
    "stack": true,
    "npcSoldBy": [],
-   "npcPrice": 2,
+   "npcPrice": 5,
    "npcBuyback": 4,
    "trade": true,
    "nosell": false,
+   "basePrice": 2,
+   "buybackCap": 2,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 16,
     "expectedPerSuccessGM": 16.33,
-    "listValueOfOutput": 8,
+    "listValueOfOutput": 20,
     "buybackOfOutput": 4,
-    "costOverList": 2.04,
+    "costOverList": 0.82,
     "buybackMargin": -12.33
    },
    "tested": true
@@ -10795,19 +11094,21 @@
    "creatorRecorded": false,
    "stack": true,
    "npcSoldBy": [],
-   "npcPrice": 3,
+   "npcPrice": 6,
    "npcBuyback": 4,
    "trade": true,
    "nosell": false,
+   "basePrice": 3,
+   "buybackCap": 2,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 16,
     "expectedPerSuccessGM": 16.33,
-    "listValueOfOutput": 12,
+    "listValueOfOutput": 24,
     "buybackOfOutput": 4,
-    "costOverList": 1.36,
+    "costOverList": 0.68,
     "buybackMargin": -12.33
    },
    "tested": true
@@ -10928,19 +11229,21 @@
    "creatorRecorded": false,
    "stack": true,
    "npcSoldBy": [],
-   "npcPrice": 4,
+   "npcPrice": 5,
    "npcBuyback": 4,
    "trade": true,
    "nosell": false,
+   "basePrice": 4,
+   "buybackCap": 2,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 16,
     "expectedPerSuccessGM": 16.33,
-    "listValueOfOutput": 16,
+    "listValueOfOutput": 20,
     "buybackOfOutput": 4,
-    "costOverList": 1.02,
+    "costOverList": 0.82,
     "buybackMargin": -12.33
    },
    "tested": true
@@ -10991,9 +11294,11 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 18,
-   "npcBuyback": 7,
+   "npcBuyback": 2,
    "trade": true,
    "nosell": false,
+   "basePrice": 18,
+   "buybackCap": 2,
    "insc": null,
    "online": true,
    "offline": true,
@@ -11001,9 +11306,9 @@
     "inputsAtList": 4,
     "expectedPerSuccessGM": 4.08,
     "listValueOfOutput": 18,
-    "buybackOfOutput": 7,
+    "buybackOfOutput": 2,
     "costOverList": 0.23,
-    "buybackMargin": 2.92
+    "buybackMargin": -2.08
    },
    "tested": true
   },
@@ -11053,9 +11358,11 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 35,
-   "npcBuyback": 14,
+   "npcBuyback": 2,
    "trade": true,
    "nosell": false,
+   "basePrice": 35,
+   "buybackCap": 2,
    "insc": null,
    "online": true,
    "offline": true,
@@ -11063,9 +11370,9 @@
     "inputsAtList": 4,
     "expectedPerSuccessGM": 4.08,
     "listValueOfOutput": 35,
-    "buybackOfOutput": 14,
+    "buybackOfOutput": 2,
     "costOverList": 0.12,
-    "buybackMargin": 9.92
+    "buybackMargin": -2.08
    },
    "tested": false
   },
@@ -11115,9 +11422,11 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 60,
-   "npcBuyback": 24,
+   "npcBuyback": 2,
    "trade": true,
    "nosell": false,
+   "basePrice": 60,
+   "buybackCap": 2,
    "insc": null,
    "online": true,
    "offline": true,
@@ -11125,9 +11434,9 @@
     "inputsAtList": 4,
     "expectedPerSuccessGM": 4.08,
     "listValueOfOutput": 60,
-    "buybackOfOutput": 24,
+    "buybackOfOutput": 2,
     "costOverList": 0.07,
-    "buybackMargin": 19.92
+    "buybackMargin": -2.08
    },
    "tested": false
   },
@@ -11177,9 +11486,11 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 110,
-   "npcBuyback": 44,
+   "npcBuyback": 6,
    "trade": true,
    "nosell": false,
+   "basePrice": 110,
+   "buybackCap": 6,
    "insc": null,
    "online": true,
    "offline": true,
@@ -11187,9 +11498,9 @@
     "inputsAtList": 8,
     "expectedPerSuccessGM": 8.64,
     "listValueOfOutput": 110,
-    "buybackOfOutput": 44,
+    "buybackOfOutput": 6,
     "costOverList": 0.08,
-    "buybackMargin": 35.36
+    "buybackMargin": -2.64
    },
    "tested": false
   },
@@ -11239,9 +11550,11 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 16,
-   "npcBuyback": 12,
+   "npcBuyback": 4,
    "trade": true,
    "nosell": false,
+   "basePrice": 16,
+   "buybackCap": 2,
    "insc": null,
    "online": true,
    "offline": true,
@@ -11249,11 +11562,11 @@
     "inputsAtList": 8,
     "expectedPerSuccessGM": 8.16,
     "listValueOfOutput": 32,
-    "buybackOfOutput": 12,
+    "buybackOfOutput": 4,
     "costOverList": 0.26,
-    "buybackMargin": 3.84
+    "buybackMargin": -4.16
    },
-   "tested": true
+   "tested": false
   },
   {
    "id": "seasteak_silverjack",
@@ -11301,9 +11614,11 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 16,
-   "npcBuyback": 12,
+   "npcBuyback": 4,
    "trade": true,
    "nosell": false,
+   "basePrice": 16,
+   "buybackCap": 2,
    "insc": null,
    "online": true,
    "offline": true,
@@ -11311,11 +11626,11 @@
     "inputsAtList": 12,
     "expectedPerSuccessGM": 12.24,
     "listValueOfOutput": 32,
-    "buybackOfOutput": 12,
+    "buybackOfOutput": 4,
     "costOverList": 0.38,
-    "buybackMargin": -0.24
+    "buybackMargin": -8.24
    },
-   "tested": true
+   "tested": false
   },
   {
    "id": "seasteak_blackeel",
@@ -11363,9 +11678,11 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 16,
-   "npcBuyback": 12,
+   "npcBuyback": 4,
    "trade": true,
    "nosell": false,
+   "basePrice": 16,
+   "buybackCap": 2,
    "insc": null,
    "online": true,
    "offline": true,
@@ -11373,11 +11690,11 @@
     "inputsAtList": 14,
     "expectedPerSuccessGM": 14.29,
     "listValueOfOutput": 32,
-    "buybackOfOutput": 12,
+    "buybackOfOutput": 4,
     "costOverList": 0.45,
-    "buybackMargin": -2.29
+    "buybackMargin": -10.29
    },
-   "tested": true
+   "tested": false
   },
   {
    "id": "cloth_cap",
@@ -11429,9 +11746,11 @@
     "tailor"
    ],
    "npcPrice": 8,
-   "npcBuyback": 3,
+   "npcBuyback": 2,
    "trade": true,
    "nosell": false,
+   "basePrice": 8,
+   "buybackCap": 2,
    "insc": null,
    "online": true,
    "offline": true,
@@ -11439,9 +11758,9 @@
     "inputsAtList": 4,
     "expectedPerSuccessGM": 4.04,
     "listValueOfOutput": 8,
-    "buybackOfOutput": 3,
+    "buybackOfOutput": 2,
     "costOverList": 0.51,
-    "buybackMargin": -1.04
+    "buybackMargin": -2.04
    },
    "tested": true
   },
@@ -11499,6 +11818,8 @@
    "npcBuyback": 4,
    "trade": true,
    "nosell": false,
+   "basePrice": 10,
+   "buybackCap": 5,
    "insc": null,
    "online": true,
    "offline": true,
@@ -11566,6 +11887,8 @@
    "npcBuyback": 4,
    "trade": true,
    "nosell": false,
+   "basePrice": 10,
+   "buybackCap": 5,
    "insc": null,
    "online": true,
    "offline": true,
@@ -11629,9 +11952,11 @@
     "tailor"
    ],
    "npcPrice": 8,
-   "npcBuyback": 3,
+   "npcBuyback": 2,
    "trade": true,
    "nosell": false,
+   "basePrice": 8,
+   "buybackCap": 2,
    "insc": null,
    "online": true,
    "offline": true,
@@ -11639,9 +11964,9 @@
     "inputsAtList": 4,
     "expectedPerSuccessGM": 4.04,
     "listValueOfOutput": 8,
-    "buybackOfOutput": 3,
+    "buybackOfOutput": 2,
     "costOverList": 0.51,
-    "buybackMargin": -1.04
+    "buybackMargin": -2.04
    },
    "tested": true
   },
@@ -11698,6 +12023,8 @@
    "npcBuyback": 6,
    "trade": true,
    "nosell": false,
+   "basePrice": 16,
+   "buybackCap": 7,
    "insc": null,
    "online": true,
    "offline": true,
@@ -11766,6 +12093,8 @@
    "npcBuyback": 8,
    "trade": true,
    "nosell": false,
+   "basePrice": 22,
+   "buybackCap": 9,
    "insc": null,
    "online": true,
    "offline": true,
@@ -11832,6 +12161,8 @@
    "npcBuyback": 9,
    "trade": true,
    "nosell": false,
+   "basePrice": 24,
+   "buybackCap": 11,
    "insc": null,
    "online": true,
    "offline": true,
@@ -11956,6 +12287,8 @@
    "npcBuyback": 5,
    "trade": true,
    "nosell": false,
+   "basePrice": 14,
+   "buybackCap": 5,
    "insc": null,
    "online": true,
    "offline": true,
@@ -12080,6 +12413,8 @@
    "npcBuyback": 6,
    "trade": true,
    "nosell": false,
+   "basePrice": 16,
+   "buybackCap": 8,
    "insc": null,
    "online": true,
    "offline": true,
@@ -12200,19 +12535,21 @@
     "tailor",
     "tanner"
    ],
-   "npcPrice": 14,
+   "npcPrice": 20,
    "npcBuyback": 5,
    "trade": true,
    "nosell": false,
+   "basePrice": 14,
+   "buybackCap": 11,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 16,
     "expectedPerSuccessGM": 16.08,
-    "listValueOfOutput": 14,
+    "listValueOfOutput": 20,
     "buybackOfOutput": 5,
-    "costOverList": 1.15,
+    "costOverList": 0.8,
     "buybackMargin": -11.08
    },
    "tested": true
@@ -12324,19 +12661,21 @@
     "tailor",
     "tanner"
    ],
-   "npcPrice": 26,
+   "npcPrice": 40,
    "npcBuyback": 10,
    "trade": true,
    "nosell": false,
+   "basePrice": 26,
+   "buybackCap": 22,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 32,
     "expectedPerSuccessGM": 32.16,
-    "listValueOfOutput": 26,
+    "listValueOfOutput": 40,
     "buybackOfOutput": 10,
-    "costOverList": 1.24,
+    "costOverList": 0.8,
     "buybackMargin": -22.16
    },
    "tested": true
@@ -12448,19 +12787,21 @@
     "tailor",
     "tanner"
    ],
-   "npcPrice": 30,
+   "npcPrice": 50,
    "npcBuyback": 12,
    "trade": true,
    "nosell": false,
+   "basePrice": 30,
+   "buybackCap": 28,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 40,
     "expectedPerSuccessGM": 40.24,
-    "listValueOfOutput": 30,
+    "listValueOfOutput": 50,
     "buybackOfOutput": 12,
-    "costOverList": 1.34,
+    "costOverList": 0.8,
     "buybackMargin": -28.24
    },
    "tested": true
@@ -12572,19 +12913,21 @@
     "tailor",
     "tanner"
    ],
-   "npcPrice": 40,
+   "npcPrice": 61,
    "npcBuyback": 16,
    "trade": true,
    "nosell": false,
+   "basePrice": 40,
+   "buybackCap": 33,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 48,
     "expectedPerSuccessGM": 48.24,
-    "listValueOfOutput": 40,
+    "listValueOfOutput": 61,
     "buybackOfOutput": 16,
-    "costOverList": 1.21,
+    "costOverList": 0.79,
     "buybackMargin": -32.24
    },
    "tested": true
@@ -12701,6 +13044,8 @@
    "npcBuyback": 4,
    "trade": true,
    "nosell": false,
+   "basePrice": 10,
+   "buybackCap": 5,
    "insc": null,
    "online": true,
    "offline": true,
@@ -12821,19 +13166,21 @@
     "outfitter",
     "tailor"
    ],
-   "npcPrice": 18,
+   "npcPrice": 20,
    "npcBuyback": 7,
    "trade": true,
    "nosell": false,
+   "basePrice": 18,
+   "buybackCap": 11,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 16,
     "expectedPerSuccessGM": 16.08,
-    "listValueOfOutput": 18,
+    "listValueOfOutput": 20,
     "buybackOfOutput": 7,
-    "costOverList": 0.89,
+    "costOverList": 0.8,
     "buybackMargin": -9.08
    },
    "tested": true
@@ -12944,19 +13291,21 @@
    "npcSoldBy": [
     "tailor"
    ],
-   "npcPrice": 8,
+   "npcPrice": 10,
    "npcBuyback": 3,
    "trade": true,
    "nosell": false,
+   "basePrice": 8,
+   "buybackCap": 5,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 8,
     "expectedPerSuccessGM": 8.08,
-    "listValueOfOutput": 8,
+    "listValueOfOutput": 10,
     "buybackOfOutput": 3,
-    "costOverList": 1.01,
+    "costOverList": 0.81,
     "buybackMargin": -5.08
    },
    "tested": true
@@ -12985,7 +13334,7 @@
      "id": "rivet",
      "qty": 2,
      "failLoss": 1,
-     "price": 1
+     "price": 3
     }
    ],
    "prim": "hide",
@@ -13082,20 +13431,22 @@
    "creatorRecorded": true,
    "stack": false,
    "npcSoldBy": [],
-   "npcPrice": 22,
+   "npcPrice": 40,
    "npcBuyback": 8,
    "trade": true,
    "nosell": false,
+   "basePrice": 22,
+   "buybackCap": 21,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 26,
-    "expectedPerSuccessGM": 26.18,
-    "listValueOfOutput": 22,
+    "inputsAtList": 30,
+    "expectedPerSuccessGM": 30.22,
+    "listValueOfOutput": 40,
     "buybackOfOutput": 8,
-    "costOverList": 1.19,
-    "buybackMargin": -18.18
+    "costOverList": 0.76,
+    "buybackMargin": -22.22
    },
    "tested": true
   },
@@ -13123,7 +13474,7 @@
      "id": "rivet",
      "qty": 2,
      "failLoss": 1,
-     "price": 1
+     "price": 3
     }
    ],
    "prim": "hide",
@@ -13220,20 +13571,22 @@
    "creatorRecorded": true,
    "stack": false,
    "npcSoldBy": [],
-   "npcPrice": 22,
+   "npcPrice": 50,
    "npcBuyback": 8,
    "trade": true,
    "nosell": false,
+   "basePrice": 22,
+   "buybackCap": 26,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 34,
-    "expectedPerSuccessGM": 34.18,
-    "listValueOfOutput": 22,
+    "inputsAtList": 38,
+    "expectedPerSuccessGM": 38.22,
+    "listValueOfOutput": 50,
     "buybackOfOutput": 8,
-    "costOverList": 1.55,
-    "buybackMargin": -26.18
+    "costOverList": 0.76,
+    "buybackMargin": -30.22
    },
    "tested": true
   },
@@ -13261,7 +13614,7 @@
      "id": "rivet",
      "qty": 4,
      "failLoss": 1,
-     "price": 1
+     "price": 3
     }
    ],
    "prim": "hide",
@@ -13358,20 +13711,22 @@
    "creatorRecorded": true,
    "stack": false,
    "npcSoldBy": [],
-   "npcPrice": 38,
+   "npcPrice": 71,
    "npcBuyback": 15,
    "trade": true,
    "nosell": false,
+   "basePrice": 38,
+   "buybackCap": 36,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 44,
-    "expectedPerSuccessGM": 44.27,
-    "listValueOfOutput": 38,
+    "inputsAtList": 52,
+    "expectedPerSuccessGM": 52.31,
+    "listValueOfOutput": 71,
     "buybackOfOutput": 15,
-    "costOverList": 1.16,
-    "buybackMargin": -29.27
+    "costOverList": 0.74,
+    "buybackMargin": -37.31
    },
    "tested": true
   },
@@ -13399,7 +13754,7 @@
      "id": "rivet",
      "qty": 4,
      "failLoss": 1,
-     "price": 1
+     "price": 3
     }
    ],
    "prim": "hide",
@@ -13498,20 +13853,22 @@
    "npcSoldBy": [
     "tailor"
    ],
-   "npcPrice": 44,
+   "npcPrice": 82,
    "npcBuyback": 17,
    "trade": true,
    "nosell": false,
+   "basePrice": 44,
+   "buybackCap": 42,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 52,
-    "expectedPerSuccessGM": 52.51,
-    "listValueOfOutput": 44,
+    "inputsAtList": 60,
+    "expectedPerSuccessGM": 60.58,
+    "listValueOfOutput": 82,
     "buybackOfOutput": 17,
-    "costOverList": 1.19,
-    "buybackMargin": -35.51
+    "costOverList": 0.74,
+    "buybackMargin": -43.58
    },
    "tested": true
   },
@@ -13539,7 +13896,7 @@
      "id": "rivet",
      "qty": 6,
      "failLoss": 2,
-     "price": 1
+     "price": 3
     }
    ],
    "prim": "hide",
@@ -13638,20 +13995,22 @@
    "npcSoldBy": [
     "tailor"
    ],
-   "npcPrice": 60,
+   "npcPrice": 105,
    "npcBuyback": 24,
    "trade": true,
    "nosell": false,
+   "basePrice": 60,
+   "buybackCap": 53,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 62,
-    "expectedPerSuccessGM": 63.46,
-    "listValueOfOutput": 60,
+    "inputsAtList": 74,
+    "expectedPerSuccessGM": 75.78,
+    "listValueOfOutput": 105,
     "buybackOfOutput": 24,
-    "costOverList": 1.06,
-    "buybackMargin": -39.46
+    "costOverList": 0.72,
+    "buybackMargin": -51.78
    },
    "tested": true
   },
@@ -13708,19 +14067,21 @@
    "creatorRecorded": true,
    "stack": false,
    "npcSoldBy": [],
-   "npcPrice": 34,
+   "npcPrice": 39,
    "npcBuyback": 13,
    "trade": true,
    "nosell": false,
+   "basePrice": 34,
+   "buybackCap": 19,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 28,
     "expectedPerSuccessGM": 28.57,
-    "listValueOfOutput": 34,
+    "listValueOfOutput": 39,
     "buybackOfOutput": 13,
-    "costOverList": 0.84,
+    "costOverList": 0.73,
     "buybackMargin": -15.57
    },
    "tested": true
@@ -13782,6 +14143,8 @@
    "npcBuyback": 12,
    "trade": true,
    "nosell": false,
+   "basePrice": 30,
+   "buybackCap": 14,
    "insc": null,
    "online": true,
    "offline": true,
@@ -13848,19 +14211,21 @@
    "creatorRecorded": true,
    "stack": false,
    "npcSoldBy": [],
-   "npcPrice": 48,
+   "npcPrice": 58,
    "npcBuyback": 19,
    "trade": true,
    "nosell": false,
+   "basePrice": 48,
+   "buybackCap": 29,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 40,
     "expectedPerSuccessGM": 41.59,
-    "listValueOfOutput": 48,
+    "listValueOfOutput": 58,
     "buybackOfOutput": 19,
-    "costOverList": 0.87,
+    "costOverList": 0.72,
     "buybackMargin": -22.59
    },
    "tested": true
@@ -13918,19 +14283,21 @@
    "creatorRecorded": true,
    "stack": false,
    "npcSoldBy": [],
-   "npcPrice": 54,
+   "npcPrice": 63,
    "npcBuyback": 21,
    "trade": true,
    "nosell": false,
+   "basePrice": 54,
+   "buybackCap": 31,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 42,
     "expectedPerSuccessGM": 44.72,
-    "listValueOfOutput": 54,
+    "listValueOfOutput": 63,
     "buybackOfOutput": 21,
-    "costOverList": 0.83,
+    "costOverList": 0.71,
     "buybackMargin": -23.72
    },
    "tested": true
@@ -13988,19 +14355,21 @@
    "creatorRecorded": true,
    "stack": false,
    "npcSoldBy": [],
-   "npcPrice": 80,
+   "npcPrice": 81,
    "npcBuyback": 32,
    "trade": true,
    "nosell": false,
+   "basePrice": 80,
+   "buybackCap": 40,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 54,
     "expectedPerSuccessGM": 58.25,
-    "listValueOfOutput": 80,
+    "listValueOfOutput": 81,
     "buybackOfOutput": 32,
-    "costOverList": 0.73,
+    "costOverList": 0.72,
     "buybackMargin": -26.25
    },
    "tested": true
@@ -14126,19 +14495,21 @@
     "armourer",
     "smith"
    ],
-   "npcPrice": 22,
+   "npcPrice": 201,
    "npcBuyback": 8,
    "trade": true,
    "nosell": false,
+   "basePrice": 22,
+   "buybackCap": 112,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 160,
     "expectedPerSuccessGM": 160.98,
-    "listValueOfOutput": 22,
+    "listValueOfOutput": 201,
     "buybackOfOutput": 8,
-    "costOverList": 7.32,
+    "costOverList": 0.8,
     "buybackMargin": -152.98
    },
    "tested": true
@@ -14264,19 +14635,21 @@
     "armourer",
     "smith"
    ],
-   "npcPrice": 35,
+   "npcPrice": 282,
    "npcBuyback": 14,
    "trade": true,
    "nosell": false,
+   "basePrice": 35,
+   "buybackCap": 157,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 224,
     "expectedPerSuccessGM": 225.31,
-    "listValueOfOutput": 35,
+    "listValueOfOutput": 282,
     "buybackOfOutput": 14,
-    "costOverList": 6.44,
+    "costOverList": 0.8,
     "buybackMargin": -211.31
    },
    "tested": true
@@ -14402,19 +14775,21 @@
     "armourer",
     "smith"
    ],
-   "npcPrice": 40,
+   "npcPrice": 322,
    "npcBuyback": 16,
    "trade": true,
    "nosell": false,
+   "basePrice": 40,
+   "buybackCap": 180,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 256,
     "expectedPerSuccessGM": 257.31,
-    "listValueOfOutput": 40,
+    "listValueOfOutput": 322,
     "buybackOfOutput": 16,
-    "costOverList": 6.43,
+    "costOverList": 0.8,
     "buybackMargin": -241.31
    },
    "tested": false
@@ -14540,19 +14915,21 @@
     "armourer",
     "smith"
    ],
-   "npcPrice": 55,
+   "npcPrice": 362,
    "npcBuyback": 22,
    "trade": true,
    "nosell": false,
+   "basePrice": 55,
+   "buybackCap": 202,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 288,
     "expectedPerSuccessGM": 289.63,
-    "listValueOfOutput": 55,
+    "listValueOfOutput": 362,
     "buybackOfOutput": 22,
-    "costOverList": 5.27,
+    "costOverList": 0.8,
     "buybackMargin": -267.63
    },
    "tested": true
@@ -14678,19 +15055,21 @@
     "armourer",
     "smith"
    ],
-   "npcPrice": 30,
+   "npcPrice": 201,
    "npcBuyback": 12,
    "trade": true,
    "nosell": false,
+   "basePrice": 30,
+   "buybackCap": 112,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 160,
     "expectedPerSuccessGM": 160.98,
-    "listValueOfOutput": 30,
+    "listValueOfOutput": 201,
     "buybackOfOutput": 12,
-    "costOverList": 5.37,
+    "costOverList": 0.8,
     "buybackMargin": -148.98
    },
    "tested": true
@@ -14812,23 +15191,22 @@
    "makersMark": true,
    "creatorRecorded": true,
    "stack": false,
-   "npcSoldBy": [
-    "armourer",
-    "smith"
-   ],
-   "npcPrice": 60,
+   "npcSoldBy": [],
+   "npcPrice": 372,
    "npcBuyback": 24,
    "trade": true,
    "nosell": false,
+   "basePrice": 60,
+   "buybackCap": 202,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 288,
     "expectedPerSuccessGM": 289.63,
-    "listValueOfOutput": 60,
+    "listValueOfOutput": 372,
     "buybackOfOutput": 24,
-    "costOverList": 4.83,
+    "costOverList": 0.78,
     "buybackMargin": -265.63
    },
    "tested": true
@@ -14950,23 +15328,22 @@
    "makersMark": true,
    "creatorRecorded": true,
    "stack": false,
-   "npcSoldBy": [
-    "armourer",
-    "smith"
-   ],
-   "npcPrice": 80,
+   "npcSoldBy": [],
+   "npcPrice": 418,
    "npcBuyback": 32,
    "trade": true,
    "nosell": false,
+   "basePrice": 80,
+   "buybackCap": 225,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 320,
     "expectedPerSuccessGM": 321.63,
-    "listValueOfOutput": 80,
+    "listValueOfOutput": 418,
     "buybackOfOutput": 32,
-    "costOverList": 4.02,
+    "costOverList": 0.77,
     "buybackMargin": -289.63
    },
    "tested": true
@@ -15088,23 +15465,22 @@
    "makersMark": true,
    "creatorRecorded": true,
    "stack": false,
-   "npcSoldBy": [
-    "armourer",
-    "smith"
-   ],
-   "npcPrice": 35,
+   "npcSoldBy": [],
+   "npcPrice": 228,
    "npcBuyback": 14,
    "trade": true,
    "nosell": false,
+   "basePrice": 35,
+   "buybackCap": 114,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 160,
     "expectedPerSuccessGM": 163.89,
-    "listValueOfOutput": 35,
+    "listValueOfOutput": 228,
     "buybackOfOutput": 14,
-    "costOverList": 4.68,
+    "costOverList": 0.72,
     "buybackMargin": -149.89
    },
    "tested": true
@@ -15226,23 +15602,22 @@
    "makersMark": true,
    "creatorRecorded": true,
    "stack": false,
-   "npcSoldBy": [
-    "armourer",
-    "smith"
-   ],
-   "npcPrice": 40,
+   "npcSoldBy": [],
+   "npcPrice": 273,
    "npcBuyback": 16,
    "trade": true,
    "nosell": false,
+   "basePrice": 40,
+   "buybackCap": 138,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 192,
     "expectedPerSuccessGM": 198.08,
-    "listValueOfOutput": 40,
+    "listValueOfOutput": 273,
     "buybackOfOutput": 16,
-    "costOverList": 4.95,
+    "costOverList": 0.73,
     "buybackMargin": -182.08
    },
    "tested": true
@@ -15364,23 +15739,22 @@
    "makersMark": true,
    "creatorRecorded": true,
    "stack": false,
-   "npcSoldBy": [
-    "armourer",
-    "smith"
-   ],
-   "npcPrice": 60,
+   "npcSoldBy": [],
+   "npcPrice": 422,
    "npcBuyback": 24,
    "trade": true,
    "nosell": false,
+   "basePrice": 60,
+   "buybackCap": 216,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 288,
     "expectedPerSuccessGM": 309.59,
-    "listValueOfOutput": 60,
+    "listValueOfOutput": 422,
     "buybackOfOutput": 24,
-    "costOverList": 5.16,
+    "costOverList": 0.73,
     "buybackMargin": -285.59
    },
    "tested": true
@@ -15502,23 +15876,22 @@
    "makersMark": true,
    "creatorRecorded": true,
    "stack": false,
-   "npcSoldBy": [
-    "armourer",
-    "smith"
-   ],
-   "npcPrice": 70,
+   "npcSoldBy": [],
+   "npcPrice": 462,
    "npcBuyback": 28,
    "trade": true,
    "nosell": false,
+   "basePrice": 70,
+   "buybackCap": 241,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 320,
     "expectedPerSuccessGM": 344.92,
-    "listValueOfOutput": 70,
+    "listValueOfOutput": 462,
     "buybackOfOutput": 28,
-    "costOverList": 4.93,
+    "costOverList": 0.75,
     "buybackMargin": -316.92
    },
    "tested": true
@@ -15640,23 +16013,22 @@
    "makersMark": true,
    "creatorRecorded": true,
    "stack": false,
-   "npcSoldBy": [
-    "armourer",
-    "smith"
-   ],
-   "npcPrice": 95,
+   "npcSoldBy": [],
+   "npcPrice": 588,
    "npcBuyback": 38,
    "trade": true,
    "nosell": false,
+   "basePrice": 95,
+   "buybackCap": 317,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 400,
     "expectedPerSuccessGM": 453.93,
-    "listValueOfOutput": 95,
+    "listValueOfOutput": 588,
     "buybackOfOutput": 38,
-    "costOverList": 4.78,
+    "costOverList": 0.77,
     "buybackMargin": -415.93
    },
    "tested": true
@@ -15782,19 +16154,21 @@
     "armourer",
     "smith"
    ],
-   "npcPrice": 30,
+   "npcPrice": 302,
    "npcBuyback": 12,
    "trade": true,
    "nosell": false,
+   "basePrice": 30,
+   "buybackCap": 168,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 240,
     "expectedPerSuccessGM": 241.31,
-    "listValueOfOutput": 30,
+    "listValueOfOutput": 302,
     "buybackOfOutput": 12,
-    "costOverList": 8.04,
+    "costOverList": 0.8,
     "buybackMargin": -229.31
    },
    "tested": true
@@ -15916,23 +16290,22 @@
    "makersMark": true,
    "creatorRecorded": true,
    "stack": false,
-   "npcSoldBy": [
-    "armourer",
-    "smith"
-   ],
-   "npcPrice": 38,
+   "npcSoldBy": [],
+   "npcPrice": 302,
    "npcBuyback": 15,
    "trade": true,
    "nosell": false,
+   "basePrice": 38,
+   "buybackCap": 168,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 240,
     "expectedPerSuccessGM": 241.31,
-    "listValueOfOutput": 38,
+    "listValueOfOutput": 302,
     "buybackOfOutput": 15,
-    "costOverList": 6.35,
+    "costOverList": 0.8,
     "buybackMargin": -226.31
    },
    "tested": true
@@ -16055,19 +16428,21 @@
    "creatorRecorded": true,
    "stack": false,
    "npcSoldBy": [],
-   "npcPrice": 44,
+   "npcPrice": 312,
    "npcBuyback": 17,
    "trade": true,
    "nosell": false,
+   "basePrice": 44,
+   "buybackCap": 168,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 240,
     "expectedPerSuccessGM": 241.31,
-    "listValueOfOutput": 44,
+    "listValueOfOutput": 312,
     "buybackOfOutput": 17,
-    "costOverList": 5.48,
+    "costOverList": 0.77,
     "buybackMargin": -224.31
    },
    "tested": true
@@ -16189,23 +16564,22 @@
    "makersMark": true,
    "creatorRecorded": true,
    "stack": false,
-   "npcSoldBy": [
-    "armourer",
-    "smith"
-   ],
-   "npcPrice": 48,
+   "npcSoldBy": [],
+   "npcPrice": 319,
    "npcBuyback": 19,
    "trade": true,
    "nosell": false,
+   "basePrice": 48,
+   "buybackCap": 168,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 240,
     "expectedPerSuccessGM": 241.31,
-    "listValueOfOutput": 48,
+    "listValueOfOutput": 319,
     "buybackOfOutput": 19,
-    "costOverList": 5.03,
+    "costOverList": 0.76,
     "buybackMargin": -222.31
    },
    "tested": true
@@ -16327,23 +16701,22 @@
    "makersMark": true,
    "creatorRecorded": true,
    "stack": false,
-   "npcSoldBy": [
-    "armourer",
-    "smith"
-   ],
-   "npcPrice": 50,
+   "npcSoldBy": [],
+   "npcPrice": 349,
    "npcBuyback": 20,
    "trade": true,
    "nosell": false,
+   "basePrice": 50,
+   "buybackCap": 177,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 240,
     "expectedPerSuccessGM": 253.58,
-    "listValueOfOutput": 50,
+    "listValueOfOutput": 349,
     "buybackOfOutput": 20,
-    "costOverList": 5.07,
+    "costOverList": 0.73,
     "buybackMargin": -233.58
    },
    "tested": true
@@ -16466,19 +16839,21 @@
    "creatorRecorded": true,
    "stack": false,
    "npcSoldBy": [],
-   "npcPrice": 60,
+   "npcPrice": 422,
    "npcBuyback": 24,
    "trade": true,
    "nosell": false,
+   "basePrice": 60,
+   "buybackCap": 221,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 288,
     "expectedPerSuccessGM": 316.47,
-    "listValueOfOutput": 60,
+    "listValueOfOutput": 422,
     "buybackOfOutput": 24,
-    "costOverList": 5.27,
+    "costOverList": 0.75,
     "buybackMargin": -292.47
    },
    "tested": true
@@ -16610,19 +16985,21 @@
     "armourer",
     "smith"
    ],
-   "npcPrice": 60,
+   "npcPrice": 285,
    "npcBuyback": 24,
    "trade": true,
    "nosell": false,
+   "basePrice": 60,
+   "buybackCap": 159,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 227,
     "expectedPerSuccessGM": 228.37,
-    "listValueOfOutput": 60,
+    "listValueOfOutput": 285,
     "buybackOfOutput": 24,
-    "costOverList": 3.81,
+    "costOverList": 0.8,
     "buybackMargin": -204.37
    },
    "tested": false
@@ -16754,19 +17131,21 @@
     "armourer",
     "smith"
    ],
-   "npcPrice": 90,
+   "npcPrice": 344,
    "npcBuyback": 36,
    "trade": true,
    "nosell": false,
+   "basePrice": 90,
+   "buybackCap": 182,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 259,
     "expectedPerSuccessGM": 260.37,
-    "listValueOfOutput": 90,
+    "listValueOfOutput": 344,
     "buybackOfOutput": 36,
-    "costOverList": 2.89,
+    "costOverList": 0.76,
     "buybackMargin": -224.37
    },
    "tested": true
@@ -16895,19 +17274,21 @@
    "creatorRecorded": true,
    "stack": false,
    "npcSoldBy": [],
-   "npcPrice": 120,
+   "npcPrice": 431,
    "npcBuyback": 48,
    "trade": true,
    "nosell": false,
+   "basePrice": 120,
+   "buybackCap": 220,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 294,
     "expectedPerSuccessGM": 314.75,
-    "listValueOfOutput": 120,
+    "listValueOfOutput": 431,
     "buybackOfOutput": 48,
-    "costOverList": 2.62,
+    "costOverList": 0.73,
     "buybackMargin": -266.75
    },
    "tested": true
@@ -17022,6 +17403,8 @@
    "npcBuyback": 14,
    "trade": true,
    "nosell": false,
+   "basePrice": 35,
+   "buybackCap": 14,
    "insc": null,
    "online": true,
    "offline": true,
@@ -17088,19 +17471,21 @@
    "creatorRecorded": true,
    "stack": false,
    "npcSoldBy": [],
-   "npcPrice": 180,
+   "npcPrice": 1456,
    "npcBuyback": 72,
    "trade": true,
    "nosell": false,
+   "basePrice": 180,
+   "buybackCap": 815,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 966,
     "expectedPerSuccessGM": 1164.82,
-    "listValueOfOutput": 180,
+    "listValueOfOutput": 1456,
     "buybackOfOutput": 72,
-    "costOverList": 6.47,
+    "costOverList": 0.8,
     "buybackMargin": -1092.82
    },
    "tested": true
@@ -17158,19 +17543,21 @@
    "creatorRecorded": true,
    "stack": false,
    "npcSoldBy": [],
-   "npcPrice": 220,
+   "npcPrice": 1883,
    "npcBuyback": 88,
    "trade": true,
    "nosell": false,
+   "basePrice": 220,
+   "buybackCap": 1054,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 1209,
     "expectedPerSuccessGM": 1506,
-    "listValueOfOutput": 220,
+    "listValueOfOutput": 1883,
     "buybackOfOutput": 88,
-    "costOverList": 6.85,
+    "costOverList": 0.8,
     "buybackMargin": -1418
    },
    "tested": true
@@ -17228,19 +17615,21 @@
    "creatorRecorded": true,
    "stack": false,
    "npcSoldBy": [],
-   "npcPrice": 300,
+   "npcPrice": 2609,
    "npcBuyback": 120,
    "trade": true,
    "nosell": false,
+   "basePrice": 300,
+   "buybackCap": 1461,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 1692,
     "expectedPerSuccessGM": 2087.18,
-    "listValueOfOutput": 300,
+    "listValueOfOutput": 2609,
     "buybackOfOutput": 120,
-    "costOverList": 6.96,
+    "costOverList": 0.8,
     "buybackMargin": -1967.18
    },
    "tested": true
@@ -17298,19 +17687,21 @@
    "creatorRecorded": true,
    "stack": false,
    "npcSoldBy": [],
-   "npcPrice": 360,
+   "npcPrice": 3339,
    "npcBuyback": 144,
    "trade": true,
    "nosell": false,
+   "basePrice": 360,
+   "buybackCap": 1869,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 2175,
     "expectedPerSuccessGM": 2670.82,
-    "listValueOfOutput": 360,
+    "listValueOfOutput": 3339,
     "buybackOfOutput": 144,
-    "costOverList": 7.42,
+    "costOverList": 0.8,
     "buybackMargin": -2526.82
    },
    "tested": true
@@ -17368,19 +17759,21 @@
    "creatorRecorded": true,
    "stack": false,
    "npcSoldBy": [],
-   "npcPrice": 520,
+   "npcPrice": 4065,
    "npcBuyback": 208,
    "trade": true,
    "nosell": false,
+   "basePrice": 520,
+   "buybackCap": 2276,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 2658,
     "expectedPerSuccessGM": 3252,
-    "listValueOfOutput": 520,
+    "listValueOfOutput": 4065,
     "buybackOfOutput": 208,
-    "costOverList": 6.25,
+    "costOverList": 0.8,
     "buybackMargin": -3044
    },
    "tested": true
@@ -17507,6 +17900,8 @@
    "npcBuyback": 8,
    "trade": true,
    "nosell": false,
+   "basePrice": 20,
+   "buybackCap": 11,
    "insc": null,
    "online": true,
    "offline": true,
@@ -17638,19 +18033,21 @@
    "npcSoldBy": [
     "jeweller"
    ],
-   "npcPrice": 24,
+   "npcPrice": 40,
    "npcBuyback": 9,
    "trade": true,
    "nosell": false,
+   "basePrice": 24,
+   "buybackCap": 22,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 32,
     "expectedPerSuccessGM": 32.33,
-    "listValueOfOutput": 24,
+    "listValueOfOutput": 40,
     "buybackOfOutput": 9,
-    "costOverList": 1.35,
+    "costOverList": 0.81,
     "buybackMargin": -23.33
    },
    "tested": true
@@ -17773,19 +18170,21 @@
    "npcSoldBy": [
     "jeweller"
    ],
-   "npcPrice": 26,
+   "npcPrice": 40,
    "npcBuyback": 10,
    "trade": true,
    "nosell": false,
+   "basePrice": 26,
+   "buybackCap": 22,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 32,
     "expectedPerSuccessGM": 32.33,
-    "listValueOfOutput": 26,
+    "listValueOfOutput": 40,
     "buybackOfOutput": 10,
-    "costOverList": 1.24,
+    "costOverList": 0.81,
     "buybackMargin": -22.33
    },
    "tested": true
@@ -17889,6 +18288,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 29,
+   "buybackCap": 6,
    "insc": null,
    "online": true,
    "offline": true,
@@ -18001,6 +18402,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 38,
+   "buybackCap": 8,
    "insc": null,
    "online": true,
    "offline": true,
@@ -18113,6 +18516,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 48,
+   "buybackCap": 10,
    "insc": null,
    "online": true,
    "offline": true,
@@ -18225,6 +18630,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 48,
+   "buybackCap": 8,
    "insc": null,
    "online": true,
    "offline": true,
@@ -18262,7 +18669,7 @@
      "id": "ironshard",
      "qty": 2,
      "failLoss": 1,
-     "price": 1
+     "price": 3
     }
    ],
    "prim": "wood",
@@ -18343,15 +18750,17 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 65,
+   "buybackCap": 16,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 20,
-    "expectedPerSuccessGM": 20.14,
+    "inputsAtList": 24,
+    "expectedPerSuccessGM": 24.18,
     "listValueOfOutput": 65,
     "buybackOfOutput": null,
-    "costOverList": 0.31,
+    "costOverList": 0.37,
     "buybackMargin": null
    },
    "tested": true
@@ -18380,7 +18789,7 @@
      "id": "ironshard",
      "qty": 2,
      "failLoss": 1,
-     "price": 1
+     "price": 3
     }
    ],
    "prim": "wood",
@@ -18461,15 +18870,17 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 79,
+   "buybackCap": 21,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 26,
-    "expectedPerSuccessGM": 26.14,
+    "inputsAtList": 30,
+    "expectedPerSuccessGM": 30.18,
     "listValueOfOutput": 79,
     "buybackOfOutput": null,
-    "costOverList": 0.33,
+    "costOverList": 0.38,
     "buybackMargin": null
    },
    "tested": true
@@ -18573,6 +18984,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 67,
+   "buybackCap": 12,
    "insc": null,
    "online": true,
    "offline": true,
@@ -18685,6 +19098,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 77,
+   "buybackCap": 14,
    "insc": null,
    "online": true,
    "offline": true,
@@ -18797,6 +19212,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 95,
+   "buybackCap": 21,
    "insc": null,
    "online": true,
    "offline": true,
@@ -18909,6 +19326,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 87,
+   "buybackCap": 14,
    "insc": null,
    "online": true,
    "offline": true,
@@ -18946,7 +19365,7 @@
      "id": "ironshard",
      "qty": 2,
      "failLoss": 1,
-     "price": 1
+     "price": 3
     }
    ],
    "prim": "wood",
@@ -19027,15 +19446,17 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 94,
+   "buybackCap": 21,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 26,
-    "expectedPerSuccessGM": 26.14,
+    "inputsAtList": 30,
+    "expectedPerSuccessGM": 30.18,
     "listValueOfOutput": 94,
     "buybackOfOutput": null,
-    "costOverList": 0.28,
+    "costOverList": 0.32,
     "buybackMargin": null
    },
    "tested": true
@@ -19139,6 +19560,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 91,
+   "buybackCap": 16,
    "insc": null,
    "online": true,
    "offline": true,
@@ -19257,6 +19680,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 102,
+   "buybackCap": 19,
    "insc": null,
    "online": true,
    "offline": true,
@@ -19369,6 +19794,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 101,
+   "buybackCap": 19,
    "insc": null,
    "online": true,
    "offline": true,
@@ -19481,6 +19908,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 101,
+   "buybackCap": 16,
    "insc": null,
    "online": true,
    "offline": true,
@@ -19593,6 +20022,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 115,
+   "buybackCap": 21,
    "insc": null,
    "online": true,
    "offline": true,
@@ -19705,6 +20136,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 120,
+   "buybackCap": 22,
    "insc": null,
    "online": true,
    "offline": true,
@@ -19823,6 +20256,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 141,
+   "buybackCap": 32,
    "insc": null,
    "online": true,
    "offline": true,
@@ -19941,6 +20376,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 119,
+   "buybackCap": 19,
    "insc": null,
    "online": true,
    "offline": true,
@@ -20059,6 +20496,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 168,
+   "buybackCap": 41,
    "insc": null,
    "online": true,
    "offline": true,
@@ -20121,6 +20560,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 63,
+   "buybackCap": 8,
    "insc": null,
    "online": true,
    "offline": true,
@@ -20183,6 +20624,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 79,
+   "buybackCap": 11,
    "insc": null,
    "online": true,
    "offline": true,
@@ -20251,6 +20694,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 83,
+   "buybackCap": 8,
    "insc": null,
    "online": true,
    "offline": true,
@@ -20288,7 +20733,7 @@
      "id": "ironshard",
      "qty": 2,
      "failLoss": 1,
-     "price": 1
+     "price": 3
     }
    ],
    "prim": null,
@@ -20319,15 +20764,17 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 111,
+   "buybackCap": 26,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 34,
-    "expectedPerSuccessGM": 34.35,
+    "inputsAtList": 38,
+    "expectedPerSuccessGM": 38.39,
     "listValueOfOutput": 111,
     "buybackOfOutput": null,
-    "costOverList": 0.31,
+    "costOverList": 0.35,
     "buybackMargin": null
    },
    "tested": true
@@ -20387,6 +20834,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 142,
+   "buybackCap": 32,
    "insc": null,
    "online": true,
    "offline": true,
@@ -20499,6 +20948,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 50,
+   "buybackCap": 10,
    "insc": null,
    "online": true,
    "offline": true,
@@ -20617,6 +21068,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 98,
+   "buybackCap": 16,
    "insc": null,
    "online": true,
    "offline": true,
@@ -20729,6 +21182,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 84,
+   "buybackCap": 16,
    "insc": null,
    "online": true,
    "offline": true,
@@ -20772,7 +21227,7 @@
      "id": "ironshard",
      "qty": 4,
      "failLoss": 1,
-     "price": 1
+     "price": 3
     }
    ],
    "prim": "wood",
@@ -20853,15 +21308,17 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 173,
+   "buybackCap": 49,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 54,
-    "expectedPerSuccessGM": 62.08,
+    "inputsAtList": 62,
+    "expectedPerSuccessGM": 71.15,
     "listValueOfOutput": 173,
     "buybackOfOutput": null,
-    "costOverList": 0.36,
+    "costOverList": 0.41,
     "buybackMargin": null
    },
    "tested": false
@@ -20965,6 +21422,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 118,
+   "buybackCap": 23,
    "insc": null,
    "online": true,
    "offline": true,
@@ -21083,6 +21542,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 104,
+   "buybackCap": 19,
    "insc": null,
    "online": true,
    "offline": true,
@@ -21201,6 +21662,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 110,
+   "buybackCap": 21,
    "insc": null,
    "online": true,
    "offline": true,
@@ -21313,6 +21776,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 84,
+   "buybackCap": 14,
    "insc": null,
    "online": true,
    "offline": true,
@@ -21431,6 +21896,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 135,
+   "buybackCap": 35,
    "insc": null,
    "online": true,
    "offline": true,
@@ -21468,7 +21935,7 @@
      "id": "ironshard",
      "qty": 2,
      "failLoss": 1,
-     "price": 1
+     "price": 3
     }
    ],
    "prim": "wood",
@@ -21549,15 +22016,17 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 106,
+   "buybackCap": 25,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 32,
-    "expectedPerSuccessGM": 32.2,
+    "inputsAtList": 36,
+    "expectedPerSuccessGM": 36.24,
     "listValueOfOutput": 106,
     "buybackOfOutput": null,
-    "costOverList": 0.3,
+    "costOverList": 0.34,
     "buybackMargin": null
    },
    "tested": false
@@ -21661,6 +22130,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 30,
+   "buybackCap": 8,
    "insc": null,
    "online": true,
    "offline": true,
@@ -21773,6 +22244,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 46,
+   "buybackCap": 10,
    "insc": null,
    "online": true,
    "offline": true,
@@ -21810,7 +22283,7 @@
      "id": "ironshard",
      "qty": 4,
      "failLoss": 1,
-     "price": 1
+     "price": 3
     }
    ],
    "prim": "wood",
@@ -21891,15 +22364,17 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 135,
+   "buybackCap": 34,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 40,
-    "expectedPerSuccessGM": 41.59,
+    "inputsAtList": 48,
+    "expectedPerSuccessGM": 49.91,
     "listValueOfOutput": 135,
     "buybackOfOutput": null,
-    "costOverList": 0.31,
+    "costOverList": 0.37,
     "buybackMargin": null
    },
    "tested": false
@@ -21953,6 +22428,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 43,
+   "buybackCap": 7,
    "insc": null,
    "online": true,
    "offline": true,
@@ -21990,7 +22467,7 @@
      "id": "ironshard",
      "qty": 2,
      "failLoss": 1,
-     "price": 1
+     "price": 3
     }
    ],
    "prim": "wood",
@@ -22071,15 +22548,17 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 94,
+   "buybackCap": 21,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 26,
-    "expectedPerSuccessGM": 26.14,
+    "inputsAtList": 30,
+    "expectedPerSuccessGM": 30.18,
     "listValueOfOutput": 94,
     "buybackOfOutput": null,
-    "costOverList": 0.28,
+    "costOverList": 0.32,
     "buybackMargin": null
    },
    "tested": false
@@ -22108,7 +22587,7 @@
      "id": "ironshard",
      "qty": 2,
      "failLoss": 1,
-     "price": 1
+     "price": 3
     }
    ],
    "prim": "wood",
@@ -22189,15 +22668,17 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 104,
+   "buybackCap": 23,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 29,
-    "expectedPerSuccessGM": 29.2,
+    "inputsAtList": 33,
+    "expectedPerSuccessGM": 33.24,
     "listValueOfOutput": 104,
     "buybackOfOutput": null,
-    "costOverList": 0.28,
+    "costOverList": 0.32,
     "buybackMargin": null
    },
    "tested": false
@@ -22301,6 +22782,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 87,
+   "buybackCap": 14,
    "insc": null,
    "online": true,
    "offline": true,
@@ -22338,7 +22821,7 @@
      "id": "ironshard",
      "qty": 2,
      "failLoss": 1,
-     "price": 1
+     "price": 3
     }
    ],
    "prim": "wood",
@@ -22419,15 +22902,17 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 93,
+   "buybackCap": 19,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 23,
-    "expectedPerSuccessGM": 23.14,
+    "inputsAtList": 27,
+    "expectedPerSuccessGM": 27.18,
     "listValueOfOutput": 93,
     "buybackOfOutput": null,
-    "costOverList": 0.25,
+    "costOverList": 0.29,
     "buybackMargin": null
    },
    "tested": false
@@ -22537,6 +23022,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 103,
+   "buybackCap": 17,
    "insc": null,
    "online": true,
    "offline": true,
@@ -22655,6 +23142,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 122,
+   "buybackCap": 22,
    "insc": null,
    "online": true,
    "offline": true,
@@ -22767,6 +23256,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 87,
+   "buybackCap": 12,
    "insc": null,
    "online": true,
    "offline": true,
@@ -22804,7 +23295,7 @@
      "id": "ironshard",
      "qty": 2,
      "failLoss": 1,
-     "price": 1
+     "price": 3
     }
    ],
    "prim": "wood",
@@ -22885,15 +23376,17 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 93,
+   "buybackCap": 25,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 32,
-    "expectedPerSuccessGM": 32.2,
+    "inputsAtList": 36,
+    "expectedPerSuccessGM": 36.24,
     "listValueOfOutput": 93,
     "buybackOfOutput": null,
-    "costOverList": 0.35,
+    "costOverList": 0.39,
     "buybackMargin": null
    },
    "tested": false
@@ -23003,6 +23496,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 131,
+   "buybackCap": 30,
    "insc": null,
    "online": true,
    "offline": true,
@@ -23121,6 +23616,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 131,
+   "buybackCap": 30,
    "insc": null,
    "online": true,
    "offline": true,
@@ -23239,6 +23736,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 131,
+   "buybackCap": 30,
    "insc": null,
    "online": true,
    "offline": true,
@@ -23357,6 +23856,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 134,
+   "buybackCap": 31,
    "insc": null,
    "online": true,
    "offline": true,
@@ -23475,6 +23976,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 142,
+   "buybackCap": 34,
    "insc": null,
    "online": true,
    "offline": true,
@@ -23593,6 +24096,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 136,
+   "buybackCap": 31,
    "insc": null,
    "online": true,
    "offline": true,
@@ -23705,6 +24210,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 41,
+   "buybackCap": 8,
    "insc": null,
    "online": true,
    "offline": true,
@@ -23742,7 +24249,7 @@
      "id": "ironshard",
      "qty": 2,
      "failLoss": 1,
-     "price": 1
+     "price": 3
     }
    ],
    "prim": "wood",
@@ -23823,15 +24330,17 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 71,
+   "buybackCap": 12,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 14,
-    "expectedPerSuccessGM": 14.08,
+    "inputsAtList": 18,
+    "expectedPerSuccessGM": 18.12,
     "listValueOfOutput": 71,
     "buybackOfOutput": null,
-    "costOverList": 0.2,
+    "costOverList": 0.26,
     "buybackMargin": null
    },
    "tested": false
@@ -23860,7 +24369,7 @@
      "id": "ironshard",
      "qty": 1,
      "failLoss": 1,
-     "price": 1
+     "price": 3
     }
    ],
    "prim": "wood",
@@ -23941,15 +24450,17 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 83,
+   "buybackCap": 19,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 25,
-    "expectedPerSuccessGM": 25.14,
+    "inputsAtList": 27,
+    "expectedPerSuccessGM": 27.18,
     "listValueOfOutput": 83,
     "buybackOfOutput": null,
-    "costOverList": 0.3,
+    "costOverList": 0.33,
     "buybackMargin": null
    },
    "tested": false
@@ -24053,6 +24564,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 48,
+   "buybackCap": 10,
    "insc": null,
    "online": true,
    "offline": true,
@@ -24165,6 +24678,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 34,
+   "buybackCap": 6,
    "insc": null,
    "online": true,
    "offline": true,
@@ -24277,6 +24792,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 59,
+   "buybackCap": 14,
    "insc": null,
    "online": true,
    "offline": true,
@@ -24389,6 +24906,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 63,
+   "buybackCap": 10,
    "insc": null,
    "online": true,
    "offline": true,
@@ -24501,6 +25020,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 69,
+   "buybackCap": 12,
    "insc": null,
    "online": true,
    "offline": true,
@@ -24613,6 +25134,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 54,
+   "buybackCap": 12,
    "insc": null,
    "online": true,
    "offline": true,
@@ -24650,7 +25173,7 @@
      "id": "ironshard",
      "qty": 2,
      "failLoss": 1,
-     "price": 1
+     "price": 3
     }
    ],
    "prim": "wood",
@@ -24731,15 +25254,17 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 71,
+   "buybackCap": 12,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 14,
-    "expectedPerSuccessGM": 14.08,
+    "inputsAtList": 18,
+    "expectedPerSuccessGM": 18.12,
     "listValueOfOutput": 71,
     "buybackOfOutput": null,
-    "costOverList": 0.2,
+    "costOverList": 0.26,
     "buybackMargin": null
    },
    "tested": false
@@ -24849,6 +25374,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 82,
+   "buybackCap": 19,
    "insc": null,
    "online": true,
    "offline": true,
@@ -24886,7 +25413,7 @@
      "id": "ironshard",
      "qty": 1,
      "failLoss": 1,
-     "price": 1
+     "price": 3
     }
    ],
    "prim": null,
@@ -24917,15 +25444,17 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 95,
+   "buybackCap": 24,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 33,
-    "expectedPerSuccessGM": 33.35,
+    "inputsAtList": 35,
+    "expectedPerSuccessGM": 35.39,
     "listValueOfOutput": 95,
     "buybackOfOutput": null,
-    "costOverList": 0.35,
+    "costOverList": 0.37,
     "buybackMargin": null
    },
    "tested": false
@@ -24954,7 +25483,7 @@
      "id": "ironshard",
      "qty": 2,
      "failLoss": 1,
-     "price": 1
+     "price": 3
     }
    ],
    "prim": null,
@@ -24985,15 +25514,17 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 135,
+   "buybackCap": 38,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 50,
-    "expectedPerSuccessGM": 50.35,
+    "inputsAtList": 54,
+    "expectedPerSuccessGM": 54.39,
     "listValueOfOutput": 135,
     "buybackOfOutput": null,
-    "costOverList": 0.37,
+    "costOverList": 0.4,
     "buybackMargin": null
    },
    "tested": false
@@ -25053,6 +25584,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 97,
+   "buybackCap": 26,
    "insc": null,
    "online": true,
    "offline": true,
@@ -25115,6 +25648,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 127,
+   "buybackCap": 33,
    "insc": null,
    "online": true,
    "offline": true,
@@ -25177,6 +25712,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 79,
+   "buybackCap": 11,
    "insc": null,
    "online": true,
    "offline": true,
@@ -25245,6 +25782,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 73,
+   "buybackCap": 10,
    "insc": null,
    "online": true,
    "offline": true,
@@ -25313,6 +25852,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 73,
+   "buybackCap": 10,
    "insc": null,
    "online": true,
    "offline": true,
@@ -25383,6 +25924,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 900,
+   "buybackCap": 153,
    "insc": null,
    "online": true,
    "offline": true,
@@ -25448,6 +25991,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 600,
+   "buybackCap": 112,
    "insc": null,
    "online": true,
    "offline": true,
@@ -25485,7 +26030,7 @@
      "id": "ironshard",
      "qty": 4,
      "failLoss": 1,
-     "price": 1
+     "price": 3
     }
    ],
    "prim": "wood",
@@ -25570,15 +26115,17 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 350,
+   "buybackCap": 38,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 46,
-    "expectedPerSuccessGM": 46.27,
+    "inputsAtList": 54,
+    "expectedPerSuccessGM": 54.31,
     "listValueOfOutput": 350,
     "buybackOfOutput": null,
-    "costOverList": 0.13,
+    "costOverList": 0.16,
     "buybackMargin": null
    },
    "tested": true
@@ -25646,6 +26193,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 450,
+   "buybackCap": 32,
    "insc": null,
    "online": true,
    "offline": true,
@@ -25767,6 +26316,8 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 700,
+   "buybackCap": 70,
    "insc": null,
    "online": true,
    "offline": true,
@@ -25776,6 +26327,250 @@
     "listValueOfOutput": 700,
     "buybackOfOutput": null,
     "costOverList": 0.14,
+    "buybackMargin": null
+   },
+   "tested": true
+  },
+  {
+   "id": "fn_spinwheel",
+   "out": "fn_spinwheel",
+   "name": "Spinning wheel",
+   "item": "Spinning wheel",
+   "skill": "carpentry",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 30,
+   "diff": 50,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 8,
+     "failLoss": 2,
+     "price": 3
+    },
+    {
+     "id": "ironshard",
+     "qty": 2,
+     "failLoss": 1,
+     "price": 3
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 50,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.33,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 9,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [
+    "tailor"
+   ],
+   "npcPrice": 300,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "basePrice": 300,
+   "buybackCap": 21,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 30,
+    "expectedPerSuccessGM": 30.18,
+    "listValueOfOutput": 300,
+    "buybackOfOutput": null,
+    "costOverList": 0.1,
+    "buybackMargin": null
+   },
+   "tested": true
+  },
+  {
+   "id": "fn_loom",
+   "out": "fn_loom",
+   "name": "Loom",
+   "item": "Loom",
+   "skill": "carpentry",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 45,
+   "diff": 65,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 16,
+     "failLoss": 4,
+     "price": 3
+    },
+    {
+     "id": "ironshard",
+     "qty": 4,
+     "failLoss": 1,
+     "price": 3
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 65,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.33,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 22,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [
+    "tailor"
+   ],
+   "npcPrice": 500,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "basePrice": 500,
+   "buybackCap": 42,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 60,
+    "expectedPerSuccessGM": 60.31,
+    "listValueOfOutput": 500,
+    "buybackOfOutput": null,
+    "costOverList": 0.12,
     "buybackMargin": null
    },
    "tested": true
@@ -25842,6 +26637,8 @@
    "npcBuyback": 4,
    "trade": true,
    "nosell": false,
+   "basePrice": 3,
+   "buybackCap": 1,
    "insc": null,
    "online": true,
    "offline": true,
@@ -25910,6 +26707,8 @@
    "npcBuyback": 4,
    "trade": true,
    "nosell": false,
+   "basePrice": 12,
+   "buybackCap": 4,
    "insc": null,
    "online": true,
    "offline": true,
@@ -25978,6 +26777,8 @@
    "npcBuyback": 3,
    "trade": true,
    "nosell": false,
+   "basePrice": 8,
+   "buybackCap": 4,
    "insc": null,
    "online": true,
    "offline": true,
@@ -26054,6 +26855,8 @@
    "npcBuyback": 7,
    "trade": true,
    "nosell": false,
+   "basePrice": 18,
+   "buybackCap": 7,
    "insc": null,
    "online": true,
    "offline": true,
@@ -26134,9 +26937,11 @@
     "mage"
    ],
    "npcPrice": 22,
-   "npcBuyback": 8,
+   "npcBuyback": 7,
    "trade": true,
    "nosell": false,
+   "basePrice": 22,
+   "buybackCap": 7,
    "insc": null,
    "online": true,
    "offline": true,
@@ -26144,9 +26949,9 @@
     "inputsAtList": 11,
     "expectedPerSuccessGM": 11.22,
     "listValueOfOutput": 22,
-    "buybackOfOutput": 8,
+    "buybackOfOutput": 7,
     "costOverList": 0.51,
-    "buybackMargin": -3.22
+    "buybackMargin": -4.22
    },
    "tested": true
   },
@@ -26220,9 +27025,11 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 32,
-   "npcBuyback": 12,
+   "npcBuyback": 10,
    "trade": true,
    "nosell": false,
+   "basePrice": 32,
+   "buybackCap": 10,
    "insc": null,
    "online": true,
    "offline": true,
@@ -26230,9 +27037,9 @@
     "inputsAtList": 15,
     "expectedPerSuccessGM": 15.27,
     "listValueOfOutput": 32,
-    "buybackOfOutput": 12,
+    "buybackOfOutput": 10,
     "costOverList": 0.48,
-    "buybackMargin": -3.27
+    "buybackMargin": -5.27
    },
    "tested": true
   },
@@ -26294,9 +27101,11 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 22,
-   "npcBuyback": 8,
+   "npcBuyback": 7,
    "trade": true,
    "nosell": false,
+   "basePrice": 22,
+   "buybackCap": 7,
    "insc": null,
    "online": true,
    "offline": true,
@@ -26304,9 +27113,9 @@
     "inputsAtList": 10,
     "expectedPerSuccessGM": 10.2,
     "listValueOfOutput": 22,
-    "buybackOfOutput": 8,
+    "buybackOfOutput": 7,
     "costOverList": 0.46,
-    "buybackMargin": -2.2
+    "buybackMargin": -3.2
    },
    "tested": true
   },
@@ -26377,6 +27186,8 @@
    "npcBuyback": 16,
    "trade": true,
    "nosell": false,
+   "basePrice": 40,
+   "buybackCap": 16,
    "insc": null,
    "online": true,
    "offline": true,
@@ -26448,9 +27259,11 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 22,
-   "npcBuyback": 8,
+   "npcBuyback": 7,
    "trade": true,
    "nosell": false,
+   "basePrice": 22,
+   "buybackCap": 7,
    "insc": null,
    "online": true,
    "offline": true,
@@ -26458,9 +27271,9 @@
     "inputsAtList": 10,
     "expectedPerSuccessGM": 10.2,
     "listValueOfOutput": 22,
-    "buybackOfOutput": 8,
+    "buybackOfOutput": 7,
     "costOverList": 0.46,
-    "buybackMargin": -2.2
+    "buybackMargin": -3.2
    },
    "tested": true
   },
@@ -26528,9 +27341,11 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 40,
-   "npcBuyback": 16,
+   "npcBuyback": 15,
    "trade": true,
    "nosell": false,
+   "basePrice": 40,
+   "buybackCap": 15,
    "insc": null,
    "online": true,
    "offline": true,
@@ -26538,9 +27353,9 @@
     "inputsAtList": 18,
     "expectedPerSuccessGM": 22.63,
     "listValueOfOutput": 40,
-    "buybackOfOutput": 16,
+    "buybackOfOutput": 15,
     "costOverList": 0.57,
-    "buybackMargin": -6.63
+    "buybackMargin": -7.63
    },
    "tested": true
   },
@@ -26602,9 +27417,11 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 18,
-   "npcBuyback": 7,
+   "npcBuyback": 6,
    "trade": true,
    "nosell": false,
+   "basePrice": 18,
+   "buybackCap": 6,
    "insc": null,
    "online": true,
    "offline": true,
@@ -26612,9 +27429,9 @@
     "inputsAtList": 9,
     "expectedPerSuccessGM": 9.18,
     "listValueOfOutput": 18,
-    "buybackOfOutput": 7,
+    "buybackOfOutput": 6,
     "costOverList": 0.51,
-    "buybackMargin": -2.18
+    "buybackMargin": -3.18
    },
    "tested": true
   },
@@ -26685,6 +27502,8 @@
    "npcBuyback": 16,
    "trade": true,
    "nosell": false,
+   "basePrice": 40,
+   "buybackCap": 16,
    "insc": null,
    "online": true,
    "offline": true,
@@ -26722,7 +27541,7 @@
      "id": "ironshard",
      "qty": 4,
      "failLoss": 1,
-     "price": 1
+     "price": 3
     }
    ],
    "prim": null,
@@ -26753,16 +27572,435 @@
    "npcBuyback": 24,
    "trade": true,
    "nosell": false,
+   "basePrice": 60,
+   "buybackCap": 25,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 28,
-    "expectedPerSuccessGM": 28.14,
+    "inputsAtList": 36,
+    "expectedPerSuccessGM": 36.18,
     "listValueOfOutput": 60,
     "buybackOfOutput": 24,
-    "costOverList": 0.47,
-    "buybackMargin": -4.14
+    "costOverList": 0.6,
+    "buybackMargin": -12.18
+   },
+   "tested": true
+  },
+  {
+   "id": "spin_yarn",
+   "out": "yarn",
+   "name": "Spin wool into yarn",
+   "item": "Ball of yarn",
+   "skill": "tailoring",
+   "cat": "Textiles",
+   "itemCat": "cloth",
+   "min": 0,
+   "diff": 15,
+   "station": "spin",
+   "tool": null,
+   "qty": 3,
+   "inputs": [
+    {
+     "id": "wool",
+     "qty": 1,
+     "failLoss": 1,
+     "price": 1
+    }
+   ],
+   "prim": null,
+   "defMat": null,
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [],
+   "secondary": [],
+   "chanceAtMin": 0.39,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.15,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 0,
+   "kg": 0.3,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": false,
+   "creatorRecorded": false,
+   "stack": true,
+   "npcSoldBy": [],
+   "npcPrice": 1,
+   "npcBuyback": 0,
+   "trade": true,
+   "nosell": false,
+   "basePrice": 1,
+   "buybackCap": 0,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 1,
+    "expectedPerSuccessGM": 1.02,
+    "listValueOfOutput": 3,
+    "buybackOfOutput": 0,
+    "costOverList": 0.34,
+    "buybackMargin": -1.02
+   },
+   "tested": true
+  },
+  {
+   "id": "spin_thread",
+   "out": "thread",
+   "name": "Spin flax into linen thread",
+   "item": "Spool of linen thread",
+   "skill": "tailoring",
+   "cat": "Textiles",
+   "itemCat": "cloth",
+   "min": 0,
+   "diff": 15,
+   "station": "spin",
+   "tool": null,
+   "qty": 3,
+   "inputs": [
+    {
+     "id": "flax",
+     "qty": 1,
+     "failLoss": 1,
+     "price": 1
+    }
+   ],
+   "prim": null,
+   "defMat": null,
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [],
+   "secondary": [],
+   "chanceAtMin": 0.39,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.15,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 0,
+   "kg": 0.15,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": false,
+   "creatorRecorded": false,
+   "stack": true,
+   "npcSoldBy": [],
+   "npcPrice": 1,
+   "npcBuyback": 0,
+   "trade": true,
+   "nosell": false,
+   "basePrice": 1,
+   "buybackCap": 0,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 1,
+    "expectedPerSuccessGM": 1.02,
+    "listValueOfOutput": 3,
+    "buybackOfOutput": 0,
+    "costOverList": 0.34,
+    "buybackMargin": -1.02
+   },
+   "tested": true
+  },
+  {
+   "id": "weave_wool",
+   "out": "cloth",
+   "name": "Weave woollen cloth",
+   "item": "Cloth",
+   "skill": "tailoring",
+   "cat": "Textiles",
+   "itemCat": "cloth",
+   "min": 10,
+   "diff": 35,
+   "station": "loom",
+   "tool": null,
+   "qty": 6,
+   "inputs": [
+    {
+     "id": "yarn",
+     "qty": 4,
+     "failLoss": 1,
+     "price": 1
+    }
+   ],
+   "prim": null,
+   "defMat": null,
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [],
+   "secondary": [],
+   "chanceAtMin": 0.27,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.15,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 0,
+   "kg": 1.2,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": false,
+   "creatorRecorded": false,
+   "stack": true,
+   "npcSoldBy": [
+    "outlaw",
+    "provisioner",
+    "tailor",
+    "trader"
+   ],
+   "npcPrice": 2,
+   "npcBuyback": 6,
+   "trade": true,
+   "nosell": false,
+   "basePrice": 2,
+   "buybackCap": 1,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 4,
+    "expectedPerSuccessGM": 4.02,
+    "listValueOfOutput": 12,
+    "buybackOfOutput": 6,
+    "costOverList": 0.34,
+    "buybackMargin": 1.98
+   },
+   "tested": true
+  },
+  {
+   "id": "weave_linen",
+   "out": "cloth",
+   "name": "Weave linen cloth",
+   "item": "Cloth",
+   "skill": "tailoring",
+   "cat": "Textiles",
+   "itemCat": "cloth",
+   "min": 15,
+   "diff": 40,
+   "station": "loom",
+   "tool": null,
+   "qty": 6,
+   "inputs": [
+    {
+     "id": "thread",
+     "qty": 4,
+     "failLoss": 1,
+     "price": 1
+    }
+   ],
+   "prim": null,
+   "defMat": null,
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [],
+   "secondary": [],
+   "chanceAtMin": 0.26,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.15,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 0,
+   "kg": 1.2,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": false,
+   "creatorRecorded": false,
+   "stack": true,
+   "npcSoldBy": [
+    "outlaw",
+    "provisioner",
+    "tailor",
+    "trader"
+   ],
+   "npcPrice": 2,
+   "npcBuyback": 6,
+   "trade": true,
+   "nosell": false,
+   "basePrice": 2,
+   "buybackCap": 1,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 4,
+    "expectedPerSuccessGM": 4.02,
+    "listValueOfOutput": 12,
+    "buybackOfOutput": 6,
+    "costOverList": 0.34,
+    "buybackMargin": 1.98
+   },
+   "tested": true
+  },
+  {
+   "id": "bedroll",
+   "out": "bedroll",
+   "name": "Bedroll",
+   "item": "Bedroll",
+   "skill": "tailoring",
+   "cat": "Textiles",
+   "itemCat": "tool",
+   "min": 20,
+   "diff": 40,
+   "station": "bench",
+   "tool": "sewkit",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "cloth",
+     "qty": 6,
+     "failLoss": 2,
+     "price": 2
+    },
+    {
+     "id": "strap",
+     "qty": 2,
+     "failLoss": 1,
+     "price": 3
+    }
+   ],
+   "prim": null,
+   "defMat": null,
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [],
+   "secondary": [],
+   "chanceAtMin": 0.33,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 2,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [
+    "outfitter",
+    "provisioner"
+   ],
+   "npcPrice": 25,
+   "npcBuyback": 10,
+   "trade": true,
+   "nosell": false,
+   "basePrice": 25,
+   "buybackCap": 12,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 18,
+    "expectedPerSuccessGM": 18.14,
+    "listValueOfOutput": 25,
+    "buybackOfOutput": 10,
+    "costOverList": 0.73,
+    "buybackMargin": -8.14
+   },
+   "tested": true
+  },
+  {
+   "id": "dye_tub",
+   "out": "dye_tub",
+   "name": "Dye tub",
+   "item": "Dye tub",
+   "skill": "carpentry",
+   "cat": "Textiles",
+   "itemCat": "tool",
+   "min": 40,
+   "diff": 60,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 12,
+     "failLoss": 3,
+     "price": 3
+    },
+    {
+     "id": "ironbar",
+     "qty": 1,
+     "failLoss": 1,
+     "price": 16
+    },
+    {
+     "id": "ironshard",
+     "qty": 4,
+     "failLoss": 1,
+     "price": 3
+    }
+   ],
+   "prim": null,
+   "defMat": null,
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [],
+   "secondary": [],
+   "chanceAtMin": 0.33,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 3,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [
+    "tailor"
+   ],
+   "npcPrice": 120,
+   "npcBuyback": 45,
+   "trade": true,
+   "nosell": false,
+   "basePrice": 120,
+   "buybackCap": 45,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 64,
+    "expectedPerSuccessGM": 64.57,
+    "listValueOfOutput": 120,
+    "buybackOfOutput": 45,
+    "costOverList": 0.54,
+    "buybackMargin": -19.57
    },
    "tested": true
   },
@@ -26826,19 +28064,21 @@
     "apothecary",
     "mage"
    ],
-   "npcPrice": 10,
+   "npcPrice": 14,
    "npcBuyback": 4,
    "trade": true,
    "nosell": false,
+   "basePrice": 10,
+   "buybackCap": 7,
    "insc": "magery.01",
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 11,
     "expectedPerSuccessGM": 11.22,
-    "listValueOfOutput": 10,
+    "listValueOfOutput": 14,
     "buybackOfOutput": 4,
-    "costOverList": 1.12,
+    "costOverList": 0.8,
     "buybackMargin": -7.22
    },
    "tested": true
@@ -26909,19 +28149,21 @@
     "apothecary",
     "mage"
    ],
-   "npcPrice": 10,
+   "npcPrice": 15,
    "npcBuyback": 4,
    "trade": true,
    "nosell": false,
+   "basePrice": 10,
+   "buybackCap": 8,
    "insc": "magery.02",
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 12,
     "expectedPerSuccessGM": 12.24,
-    "listValueOfOutput": 10,
+    "listValueOfOutput": 15,
     "buybackOfOutput": 4,
-    "costOverList": 1.22,
+    "costOverList": 0.82,
     "buybackMargin": -8.24
    },
    "tested": false
@@ -26986,19 +28228,21 @@
     "apothecary",
     "mage"
    ],
-   "npcPrice": 10,
+   "npcPrice": 11,
    "npcBuyback": 4,
    "trade": true,
    "nosell": false,
+   "basePrice": 10,
+   "buybackCap": 6,
    "insc": "magery.03",
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 9,
     "expectedPerSuccessGM": 9.18,
-    "listValueOfOutput": 10,
+    "listValueOfOutput": 11,
     "buybackOfOutput": 4,
-    "costOverList": 0.92,
+    "costOverList": 0.83,
     "buybackMargin": -5.18
    },
    "tested": false
@@ -27069,19 +28313,21 @@
     "apothecary",
     "mage"
    ],
-   "npcPrice": 10,
+   "npcPrice": 15,
    "npcBuyback": 4,
    "trade": true,
    "nosell": false,
+   "basePrice": 10,
+   "buybackCap": 8,
    "insc": "magery.04",
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 12,
     "expectedPerSuccessGM": 12.24,
-    "listValueOfOutput": 10,
+    "listValueOfOutput": 15,
     "buybackOfOutput": 4,
-    "costOverList": 1.22,
+    "costOverList": 0.82,
     "buybackMargin": -8.24
    },
    "tested": true
@@ -27146,19 +28392,21 @@
     "apothecary",
     "mage"
    ],
-   "npcPrice": 10,
+   "npcPrice": 14,
    "npcBuyback": 4,
    "trade": true,
    "nosell": false,
+   "basePrice": 10,
+   "buybackCap": 7,
    "insc": "magery.05",
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 11,
     "expectedPerSuccessGM": 11.22,
-    "listValueOfOutput": 10,
+    "listValueOfOutput": 14,
     "buybackOfOutput": 4,
-    "costOverList": 1.12,
+    "costOverList": 0.8,
     "buybackMargin": -7.22
    },
    "tested": true
@@ -27223,19 +28471,21 @@
     "apothecary",
     "mage"
    ],
-   "npcPrice": 10,
+   "npcPrice": 11,
    "npcBuyback": 4,
    "trade": true,
    "nosell": false,
+   "basePrice": 10,
+   "buybackCap": 6,
    "insc": "magery.06",
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 9,
     "expectedPerSuccessGM": 9.18,
-    "listValueOfOutput": 10,
+    "listValueOfOutput": 11,
     "buybackOfOutput": 4,
-    "costOverList": 0.92,
+    "costOverList": 0.83,
     "buybackMargin": -5.18
    },
    "tested": false
@@ -27306,19 +28556,21 @@
     "apothecary",
     "mage"
    ],
-   "npcPrice": 10,
+   "npcPrice": 15,
    "npcBuyback": 4,
    "trade": true,
    "nosell": false,
+   "basePrice": 10,
+   "buybackCap": 8,
    "insc": "magery.07",
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 12,
     "expectedPerSuccessGM": 12.24,
-    "listValueOfOutput": 10,
+    "listValueOfOutput": 15,
     "buybackOfOutput": 4,
-    "costOverList": 1.22,
+    "costOverList": 0.82,
     "buybackMargin": -8.24
    },
    "tested": false
@@ -27383,19 +28635,21 @@
     "apothecary",
     "mage"
    ],
-   "npcPrice": 10,
+   "npcPrice": 11,
    "npcBuyback": 4,
    "trade": true,
    "nosell": false,
+   "basePrice": 10,
+   "buybackCap": 6,
    "insc": "magery.08",
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 9,
     "expectedPerSuccessGM": 9.18,
-    "listValueOfOutput": 10,
+    "listValueOfOutput": 11,
     "buybackOfOutput": 4,
-    "costOverList": 0.92,
+    "costOverList": 0.83,
     "buybackMargin": -5.18
    },
    "tested": false
@@ -27461,9 +28715,11 @@
     "mage"
    ],
    "npcPrice": 22,
-   "npcBuyback": 8,
+   "npcBuyback": 7,
    "trade": true,
    "nosell": false,
+   "basePrice": 22,
+   "buybackCap": 7,
    "insc": "magery.09",
    "online": true,
    "offline": true,
@@ -27471,9 +28727,9 @@
     "inputsAtList": 11,
     "expectedPerSuccessGM": 11.22,
     "listValueOfOutput": 22,
-    "buybackOfOutput": 8,
+    "buybackOfOutput": 7,
     "costOverList": 0.51,
-    "buybackMargin": -3.22
+    "buybackMargin": -4.22
    },
    "tested": false
   },
@@ -27538,9 +28794,11 @@
     "mage"
    ],
    "npcPrice": 22,
-   "npcBuyback": 8,
+   "npcBuyback": 6,
    "trade": true,
    "nosell": false,
+   "basePrice": 22,
+   "buybackCap": 6,
    "insc": "magery.10",
    "online": true,
    "offline": true,
@@ -27548,9 +28806,9 @@
     "inputsAtList": 9,
     "expectedPerSuccessGM": 9.18,
     "listValueOfOutput": 22,
-    "buybackOfOutput": 8,
+    "buybackOfOutput": 6,
     "costOverList": 0.42,
-    "buybackMargin": -1.18
+    "buybackMargin": -3.18
    },
    "tested": false
   },
@@ -27615,9 +28873,11 @@
     "mage"
    ],
    "npcPrice": 22,
-   "npcBuyback": 8,
+   "npcBuyback": 6,
    "trade": true,
    "nosell": false,
+   "basePrice": 22,
+   "buybackCap": 6,
    "insc": "magery.11",
    "online": true,
    "offline": true,
@@ -27625,9 +28885,9 @@
     "inputsAtList": 9,
     "expectedPerSuccessGM": 9.18,
     "listValueOfOutput": 22,
-    "buybackOfOutput": 8,
+    "buybackOfOutput": 6,
     "costOverList": 0.42,
-    "buybackMargin": -1.18
+    "buybackMargin": -3.18
    },
    "tested": false
   },
@@ -27692,9 +28952,11 @@
     "mage"
    ],
    "npcPrice": 22,
-   "npcBuyback": 8,
+   "npcBuyback": 6,
    "trade": true,
    "nosell": false,
+   "basePrice": 22,
+   "buybackCap": 6,
    "insc": "magery.12",
    "online": true,
    "offline": true,
@@ -27702,9 +28964,9 @@
     "inputsAtList": 9,
     "expectedPerSuccessGM": 9.18,
     "listValueOfOutput": 22,
-    "buybackOfOutput": 8,
+    "buybackOfOutput": 6,
     "costOverList": 0.42,
-    "buybackMargin": -1.18
+    "buybackMargin": -3.18
    },
    "tested": true
   },
@@ -27778,6 +29040,8 @@
    "npcBuyback": 8,
    "trade": true,
    "nosell": false,
+   "basePrice": 22,
+   "buybackCap": 8,
    "insc": "magery.13",
    "online": true,
    "offline": true,
@@ -27852,9 +29116,11 @@
     "mage"
    ],
    "npcPrice": 22,
-   "npcBuyback": 8,
+   "npcBuyback": 7,
    "trade": true,
    "nosell": false,
+   "basePrice": 22,
+   "buybackCap": 7,
    "insc": "magery.14",
    "online": true,
    "offline": true,
@@ -27862,9 +29128,9 @@
     "inputsAtList": 11,
     "expectedPerSuccessGM": 11.22,
     "listValueOfOutput": 22,
-    "buybackOfOutput": 8,
+    "buybackOfOutput": 7,
     "costOverList": 0.51,
-    "buybackMargin": -3.22
+    "buybackMargin": -4.22
    },
    "tested": false
   },
@@ -27938,6 +29204,8 @@
    "npcBuyback": 8,
    "trade": true,
    "nosell": false,
+   "basePrice": 22,
+   "buybackCap": 8,
    "insc": "magery.15",
    "online": true,
    "offline": true,
@@ -28012,9 +29280,11 @@
     "mage"
    ],
    "npcPrice": 22,
-   "npcBuyback": 8,
+   "npcBuyback": 6,
    "trade": true,
    "nosell": false,
+   "basePrice": 22,
+   "buybackCap": 6,
    "insc": "magery.16",
    "online": true,
    "offline": true,
@@ -28022,9 +29292,9 @@
     "inputsAtList": 9,
     "expectedPerSuccessGM": 9.18,
     "listValueOfOutput": 22,
-    "buybackOfOutput": 8,
+    "buybackOfOutput": 6,
     "costOverList": 0.42,
-    "buybackMargin": -1.18
+    "buybackMargin": -3.18
    },
    "tested": true
   },
@@ -28089,9 +29359,11 @@
     "mage"
    ],
    "npcPrice": 42,
-   "npcBuyback": 16,
+   "npcBuyback": 6,
    "trade": true,
    "nosell": false,
+   "basePrice": 42,
+   "buybackCap": 6,
    "insc": "magery.17",
    "online": true,
    "offline": true,
@@ -28099,9 +29371,9 @@
     "inputsAtList": 9,
     "expectedPerSuccessGM": 9.18,
     "listValueOfOutput": 42,
-    "buybackOfOutput": 16,
+    "buybackOfOutput": 6,
     "costOverList": 0.22,
-    "buybackMargin": 6.82
+    "buybackMargin": -3.18
    },
    "tested": false
   },
@@ -28166,9 +29438,11 @@
     "mage"
    ],
    "npcPrice": 42,
-   "npcBuyback": 16,
+   "npcBuyback": 7,
    "trade": true,
    "nosell": false,
+   "basePrice": 42,
+   "buybackCap": 7,
    "insc": "magery.18",
    "online": true,
    "offline": true,
@@ -28176,9 +29450,9 @@
     "inputsAtList": 11,
     "expectedPerSuccessGM": 11.22,
     "listValueOfOutput": 42,
-    "buybackOfOutput": 16,
+    "buybackOfOutput": 7,
     "costOverList": 0.27,
-    "buybackMargin": 4.78
+    "buybackMargin": -4.22
    },
    "tested": true
   },
@@ -28249,9 +29523,11 @@
     "mage"
    ],
    "npcPrice": 42,
-   "npcBuyback": 16,
+   "npcBuyback": 10,
    "trade": true,
    "nosell": false,
+   "basePrice": 42,
+   "buybackCap": 10,
    "insc": "magery.19",
    "online": true,
    "offline": true,
@@ -28259,9 +29535,9 @@
     "inputsAtList": 14,
     "expectedPerSuccessGM": 14.29,
     "listValueOfOutput": 42,
-    "buybackOfOutput": 16,
+    "buybackOfOutput": 10,
     "costOverList": 0.34,
-    "buybackMargin": 1.71
+    "buybackMargin": -4.29
    },
    "tested": false
   },
@@ -28320,9 +29596,11 @@
     "mage"
    ],
    "npcPrice": 42,
-   "npcBuyback": 16,
+   "npcBuyback": 4,
    "trade": true,
    "nosell": false,
+   "basePrice": 42,
+   "buybackCap": 4,
    "insc": "magery.20",
    "online": true,
    "offline": true,
@@ -28330,9 +29608,9 @@
     "inputsAtList": 6,
     "expectedPerSuccessGM": 6.12,
     "listValueOfOutput": 42,
-    "buybackOfOutput": 16,
+    "buybackOfOutput": 4,
     "costOverList": 0.15,
-    "buybackMargin": 9.88
+    "buybackMargin": -2.12
    },
    "tested": false
   },
@@ -28397,9 +29675,11 @@
     "mage"
    ],
    "npcPrice": 42,
-   "npcBuyback": 16,
+   "npcBuyback": 7,
    "trade": true,
    "nosell": false,
+   "basePrice": 42,
+   "buybackCap": 7,
    "insc": "magery.21",
    "online": true,
    "offline": true,
@@ -28407,9 +29687,9 @@
     "inputsAtList": 11,
     "expectedPerSuccessGM": 11.22,
     "listValueOfOutput": 42,
-    "buybackOfOutput": 16,
+    "buybackOfOutput": 7,
     "costOverList": 0.27,
-    "buybackMargin": 4.78
+    "buybackMargin": -4.22
    },
    "tested": false
   },
@@ -28474,9 +29754,11 @@
     "mage"
    ],
    "npcPrice": 42,
-   "npcBuyback": 16,
+   "npcBuyback": 7,
    "trade": true,
    "nosell": false,
+   "basePrice": 42,
+   "buybackCap": 7,
    "insc": "magery.22",
    "online": true,
    "offline": true,
@@ -28484,9 +29766,9 @@
     "inputsAtList": 11,
     "expectedPerSuccessGM": 11.22,
     "listValueOfOutput": 42,
-    "buybackOfOutput": 16,
+    "buybackOfOutput": 7,
     "costOverList": 0.27,
-    "buybackMargin": 4.78
+    "buybackMargin": -4.22
    },
    "tested": false
   },
@@ -28551,9 +29833,11 @@
     "mage"
    ],
    "npcPrice": 42,
-   "npcBuyback": 16,
+   "npcBuyback": 7,
    "trade": true,
    "nosell": false,
+   "basePrice": 42,
+   "buybackCap": 7,
    "insc": "magery.23",
    "online": true,
    "offline": true,
@@ -28561,9 +29845,9 @@
     "inputsAtList": 11,
     "expectedPerSuccessGM": 11.22,
     "listValueOfOutput": 42,
-    "buybackOfOutput": 16,
+    "buybackOfOutput": 7,
     "costOverList": 0.27,
-    "buybackMargin": 4.78
+    "buybackMargin": -4.22
    },
    "tested": false
   },
@@ -28628,9 +29912,11 @@
     "mage"
    ],
    "npcPrice": 42,
-   "npcBuyback": 16,
+   "npcBuyback": 7,
    "trade": true,
    "nosell": false,
+   "basePrice": 42,
+   "buybackCap": 7,
    "insc": "magery.24",
    "online": true,
    "offline": true,
@@ -28638,9 +29924,9 @@
     "inputsAtList": 11,
     "expectedPerSuccessGM": 11.22,
     "listValueOfOutput": 42,
-    "buybackOfOutput": 16,
+    "buybackOfOutput": 7,
     "costOverList": 0.27,
-    "buybackMargin": 4.78
+    "buybackMargin": -4.22
    },
    "tested": true
   },
@@ -28711,9 +29997,11 @@
     "outlaw"
    ],
    "npcPrice": 70,
-   "npcBuyback": 28,
+   "npcBuyback": 8,
    "trade": true,
    "nosell": false,
+   "basePrice": 70,
+   "buybackCap": 8,
    "insc": "magery.25",
    "online": true,
    "offline": true,
@@ -28721,9 +30009,9 @@
     "inputsAtList": 12,
     "expectedPerSuccessGM": 12.24,
     "listValueOfOutput": 70,
-    "buybackOfOutput": 28,
+    "buybackOfOutput": 8,
     "costOverList": 0.17,
-    "buybackMargin": 15.76
+    "buybackMargin": -4.24
    },
    "tested": false
   },
@@ -28800,9 +30088,11 @@
     "outlaw"
    ],
    "npcPrice": 70,
-   "npcBuyback": 28,
+   "npcBuyback": 10,
    "trade": true,
    "nosell": false,
+   "basePrice": 70,
+   "buybackCap": 10,
    "insc": "magery.26",
    "online": true,
    "offline": true,
@@ -28810,9 +30100,9 @@
     "inputsAtList": 15,
     "expectedPerSuccessGM": 15.31,
     "listValueOfOutput": 70,
-    "buybackOfOutput": 28,
+    "buybackOfOutput": 10,
     "costOverList": 0.22,
-    "buybackMargin": 12.69
+    "buybackMargin": -5.31
    },
    "tested": false
   },
@@ -28883,9 +30173,11 @@
     "outlaw"
    ],
    "npcPrice": 70,
-   "npcBuyback": 28,
+   "npcBuyback": 8,
    "trade": true,
    "nosell": false,
+   "basePrice": 70,
+   "buybackCap": 8,
    "insc": "magery.27",
    "online": true,
    "offline": true,
@@ -28893,9 +30185,9 @@
     "inputsAtList": 12,
     "expectedPerSuccessGM": 12.24,
     "listValueOfOutput": 70,
-    "buybackOfOutput": 28,
+    "buybackOfOutput": 8,
     "costOverList": 0.17,
-    "buybackMargin": 15.76
+    "buybackMargin": -4.24
    },
    "tested": false
   },
@@ -28966,9 +30258,11 @@
     "outlaw"
    ],
    "npcPrice": 70,
-   "npcBuyback": 28,
+   "npcBuyback": 10,
    "trade": true,
    "nosell": false,
+   "basePrice": 70,
+   "buybackCap": 10,
    "insc": "magery.28",
    "online": true,
    "offline": true,
@@ -28976,9 +30270,9 @@
     "inputsAtList": 14,
     "expectedPerSuccessGM": 14.29,
     "listValueOfOutput": 70,
-    "buybackOfOutput": 28,
+    "buybackOfOutput": 10,
     "costOverList": 0.2,
-    "buybackMargin": 13.71
+    "buybackMargin": -4.29
    },
    "tested": false
   },
@@ -29055,9 +30349,11 @@
     "outlaw"
    ],
    "npcPrice": 70,
-   "npcBuyback": 28,
+   "npcBuyback": 10,
    "trade": true,
    "nosell": false,
+   "basePrice": 70,
+   "buybackCap": 10,
    "insc": "magery.29",
    "online": true,
    "offline": true,
@@ -29065,9 +30361,9 @@
     "inputsAtList": 15,
     "expectedPerSuccessGM": 15.31,
     "listValueOfOutput": 70,
-    "buybackOfOutput": 28,
+    "buybackOfOutput": 10,
     "costOverList": 0.22,
-    "buybackMargin": 12.69
+    "buybackMargin": -5.31
    },
    "tested": true
   },
@@ -29138,9 +30434,11 @@
     "outlaw"
    ],
    "npcPrice": 70,
-   "npcBuyback": 28,
+   "npcBuyback": 10,
    "trade": true,
    "nosell": false,
+   "basePrice": 70,
+   "buybackCap": 10,
    "insc": "magery.30",
    "online": true,
    "offline": true,
@@ -29148,9 +30446,9 @@
     "inputsAtList": 14,
     "expectedPerSuccessGM": 14.29,
     "listValueOfOutput": 70,
-    "buybackOfOutput": 28,
+    "buybackOfOutput": 10,
     "costOverList": 0.2,
-    "buybackMargin": 13.71
+    "buybackMargin": -4.29
    },
    "tested": true
   },
@@ -29221,9 +30519,11 @@
     "outlaw"
    ],
    "npcPrice": 70,
-   "npcBuyback": 28,
+   "npcBuyback": 10,
    "trade": true,
    "nosell": false,
+   "basePrice": 70,
+   "buybackCap": 10,
    "insc": "magery.31",
    "online": true,
    "offline": true,
@@ -29231,9 +30531,9 @@
     "inputsAtList": 14,
     "expectedPerSuccessGM": 14.29,
     "listValueOfOutput": 70,
-    "buybackOfOutput": 28,
+    "buybackOfOutput": 10,
     "costOverList": 0.2,
-    "buybackMargin": 13.71
+    "buybackMargin": -4.29
    },
    "tested": false
   },
@@ -29304,9 +30604,11 @@
     "outlaw"
    ],
    "npcPrice": 70,
-   "npcBuyback": 28,
+   "npcBuyback": 11,
    "trade": true,
    "nosell": false,
+   "basePrice": 70,
+   "buybackCap": 11,
    "insc": "magery.32",
    "online": true,
    "offline": true,
@@ -29314,9 +30616,9 @@
     "inputsAtList": 16,
     "expectedPerSuccessGM": 16.33,
     "listValueOfOutput": 70,
-    "buybackOfOutput": 28,
+    "buybackOfOutput": 11,
     "costOverList": 0.23,
-    "buybackMargin": 11.67
+    "buybackMargin": -5.33
    },
    "tested": true
   },
@@ -29386,9 +30688,11 @@
     "outlaw"
    ],
    "npcPrice": 106,
-   "npcBuyback": 42,
+   "npcBuyback": 10,
    "trade": true,
    "nosell": false,
+   "basePrice": 106,
+   "buybackCap": 10,
    "insc": "magery.33",
    "online": true,
    "offline": true,
@@ -29396,9 +30700,9 @@
     "inputsAtList": 14,
     "expectedPerSuccessGM": 14.29,
     "listValueOfOutput": 106,
-    "buybackOfOutput": 42,
+    "buybackOfOutput": 10,
     "costOverList": 0.13,
-    "buybackMargin": 27.71
+    "buybackMargin": -4.29
    },
    "tested": false
   },
@@ -29474,9 +30778,11 @@
     "outlaw"
    ],
    "npcPrice": 106,
-   "npcBuyback": 42,
+   "npcBuyback": 12,
    "trade": true,
    "nosell": false,
+   "basePrice": 106,
+   "buybackCap": 12,
    "insc": "magery.34",
    "online": true,
    "offline": true,
@@ -29484,9 +30790,9 @@
     "inputsAtList": 17,
     "expectedPerSuccessGM": 17.35,
     "listValueOfOutput": 106,
-    "buybackOfOutput": 42,
+    "buybackOfOutput": 12,
     "costOverList": 0.16,
-    "buybackMargin": 24.65
+    "buybackMargin": -5.35
    },
    "tested": false
   },
@@ -29556,9 +30862,11 @@
     "outlaw"
    ],
    "npcPrice": 106,
-   "npcBuyback": 42,
+   "npcBuyback": 10,
    "trade": true,
    "nosell": false,
+   "basePrice": 106,
+   "buybackCap": 10,
    "insc": "magery.35",
    "online": true,
    "offline": true,
@@ -29566,9 +30874,9 @@
     "inputsAtList": 14,
     "expectedPerSuccessGM": 14.29,
     "listValueOfOutput": 106,
-    "buybackOfOutput": 42,
+    "buybackOfOutput": 10,
     "costOverList": 0.13,
-    "buybackMargin": 27.71
+    "buybackMargin": -4.29
    },
    "tested": false
   },
@@ -29638,9 +30946,11 @@
     "outlaw"
    ],
    "npcPrice": 106,
-   "npcBuyback": 42,
+   "npcBuyback": 8,
    "trade": true,
    "nosell": false,
+   "basePrice": 106,
+   "buybackCap": 8,
    "insc": "magery.36",
    "online": true,
    "offline": true,
@@ -29648,9 +30958,9 @@
     "inputsAtList": 12,
     "expectedPerSuccessGM": 12.24,
     "listValueOfOutput": 106,
-    "buybackOfOutput": 42,
+    "buybackOfOutput": 8,
     "costOverList": 0.12,
-    "buybackMargin": 29.76
+    "buybackMargin": -4.24
    },
    "tested": false
   },
@@ -29726,9 +31036,11 @@
     "outlaw"
    ],
    "npcPrice": 106,
-   "npcBuyback": 42,
+   "npcBuyback": 12,
    "trade": true,
    "nosell": false,
+   "basePrice": 106,
+   "buybackCap": 12,
    "insc": "magery.37",
    "online": true,
    "offline": true,
@@ -29736,9 +31048,9 @@
     "inputsAtList": 17,
     "expectedPerSuccessGM": 17.35,
     "listValueOfOutput": 106,
-    "buybackOfOutput": 42,
+    "buybackOfOutput": 12,
     "costOverList": 0.16,
-    "buybackMargin": 24.65
+    "buybackMargin": -5.35
    },
    "tested": false
   },
@@ -29808,9 +31120,11 @@
     "outlaw"
    ],
    "npcPrice": 106,
-   "npcBuyback": 42,
+   "npcBuyback": 8,
    "trade": true,
    "nosell": false,
+   "basePrice": 106,
+   "buybackCap": 8,
    "insc": "magery.38",
    "online": true,
    "offline": true,
@@ -29818,9 +31132,9 @@
     "inputsAtList": 12,
     "expectedPerSuccessGM": 12.24,
     "listValueOfOutput": 106,
-    "buybackOfOutput": 42,
+    "buybackOfOutput": 8,
     "costOverList": 0.12,
-    "buybackMargin": 29.76
+    "buybackMargin": -4.24
    },
    "tested": false
   },
@@ -29890,9 +31204,11 @@
     "outlaw"
    ],
    "npcPrice": 106,
-   "npcBuyback": 42,
+   "npcBuyback": 10,
    "trade": true,
    "nosell": false,
+   "basePrice": 106,
+   "buybackCap": 10,
    "insc": "magery.39",
    "online": true,
    "offline": true,
@@ -29900,9 +31216,9 @@
     "inputsAtList": 14,
     "expectedPerSuccessGM": 14.29,
     "listValueOfOutput": 106,
-    "buybackOfOutput": 42,
+    "buybackOfOutput": 10,
     "costOverList": 0.13,
-    "buybackMargin": 27.71
+    "buybackMargin": -4.29
    },
    "tested": false
   },
@@ -29972,9 +31288,11 @@
     "outlaw"
    ],
    "npcPrice": 106,
-   "npcBuyback": 42,
+   "npcBuyback": 10,
    "trade": true,
    "nosell": false,
+   "basePrice": 106,
+   "buybackCap": 10,
    "insc": "magery.40",
    "online": true,
    "offline": true,
@@ -29982,9 +31300,9 @@
     "inputsAtList": 14,
     "expectedPerSuccessGM": 14.29,
     "listValueOfOutput": 106,
-    "buybackOfOutput": 42,
+    "buybackOfOutput": 10,
     "costOverList": 0.13,
-    "buybackMargin": 27.71
+    "buybackMargin": -4.29
    },
    "tested": true
   },
@@ -30052,9 +31370,11 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 150,
-   "npcBuyback": 60,
+   "npcBuyback": 9,
    "trade": true,
    "nosell": false,
+   "basePrice": 150,
+   "buybackCap": 9,
    "insc": "magery.41",
    "online": true,
    "offline": true,
@@ -30062,9 +31382,9 @@
     "inputsAtList": 12,
     "expectedPerSuccessGM": 12.97,
     "listValueOfOutput": 150,
-    "buybackOfOutput": 60,
+    "buybackOfOutput": 9,
     "costOverList": 0.09,
-    "buybackMargin": 47.03
+    "buybackMargin": -3.97
    },
    "tested": false
   },
@@ -30126,9 +31446,11 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 150,
-   "npcBuyback": 60,
+   "npcBuyback": 8,
    "trade": true,
    "nosell": false,
+   "basePrice": 150,
+   "buybackCap": 8,
    "insc": "magery.42",
    "online": true,
    "offline": true,
@@ -30136,9 +31458,9 @@
     "inputsAtList": 11,
     "expectedPerSuccessGM": 11.89,
     "listValueOfOutput": 150,
-    "buybackOfOutput": 60,
+    "buybackOfOutput": 8,
     "costOverList": 0.08,
-    "buybackMargin": 48.11
+    "buybackMargin": -3.89
    },
    "tested": true
   },
@@ -30206,9 +31528,11 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 150,
-   "npcBuyback": 60,
+   "npcBuyback": 10,
    "trade": true,
    "nosell": false,
+   "basePrice": 150,
+   "buybackCap": 10,
    "insc": "magery.43",
    "online": true,
    "offline": true,
@@ -30216,9 +31540,9 @@
     "inputsAtList": 14,
     "expectedPerSuccessGM": 15.14,
     "listValueOfOutput": 150,
-    "buybackOfOutput": 60,
+    "buybackOfOutput": 10,
     "costOverList": 0.1,
-    "buybackMargin": 44.86
+    "buybackMargin": -5.14
    },
    "tested": true
   },
@@ -30280,9 +31604,11 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 150,
-   "npcBuyback": 60,
+   "npcBuyback": 8,
    "trade": true,
    "nosell": false,
+   "basePrice": 150,
+   "buybackCap": 8,
    "insc": "magery.44",
    "online": true,
    "offline": true,
@@ -30290,9 +31616,9 @@
     "inputsAtList": 11,
     "expectedPerSuccessGM": 11.89,
     "listValueOfOutput": 150,
-    "buybackOfOutput": 60,
+    "buybackOfOutput": 8,
     "costOverList": 0.08,
-    "buybackMargin": 48.11
+    "buybackMargin": -3.89
    },
    "tested": false
   },
@@ -30360,9 +31686,11 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 150,
-   "npcBuyback": 60,
+   "npcBuyback": 12,
    "trade": true,
    "nosell": false,
+   "basePrice": 150,
+   "buybackCap": 12,
    "insc": "magery.45",
    "online": true,
    "offline": true,
@@ -30370,9 +31698,9 @@
     "inputsAtList": 16,
     "expectedPerSuccessGM": 17.3,
     "listValueOfOutput": 150,
-    "buybackOfOutput": 60,
+    "buybackOfOutput": 12,
     "costOverList": 0.12,
-    "buybackMargin": 42.7
+    "buybackMargin": -5.3
    },
    "tested": false
   },
@@ -30446,9 +31774,11 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 150,
-   "npcBuyback": 60,
+   "npcBuyback": 11,
    "trade": true,
    "nosell": false,
+   "basePrice": 150,
+   "buybackCap": 11,
    "insc": "magery.46",
    "online": true,
    "offline": true,
@@ -30456,9 +31786,9 @@
     "inputsAtList": 15,
     "expectedPerSuccessGM": 16.22,
     "listValueOfOutput": 150,
-    "buybackOfOutput": 60,
+    "buybackOfOutput": 11,
     "costOverList": 0.11,
-    "buybackMargin": 43.78
+    "buybackMargin": -5.22
    },
    "tested": false
   },
@@ -30526,9 +31856,11 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 150,
-   "npcBuyback": 60,
+   "npcBuyback": 10,
    "trade": true,
    "nosell": false,
+   "basePrice": 150,
+   "buybackCap": 10,
    "insc": "magery.47",
    "online": true,
    "offline": true,
@@ -30536,9 +31868,9 @@
     "inputsAtList": 14,
     "expectedPerSuccessGM": 15.14,
     "listValueOfOutput": 150,
-    "buybackOfOutput": 60,
+    "buybackOfOutput": 10,
     "costOverList": 0.1,
-    "buybackMargin": 44.86
+    "buybackMargin": -5.14
    },
    "tested": false
   },
@@ -30600,9 +31932,11 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 150,
-   "npcBuyback": 60,
+   "npcBuyback": 8,
    "trade": true,
    "nosell": false,
+   "basePrice": 150,
+   "buybackCap": 8,
    "insc": "magery.48",
    "online": true,
    "offline": true,
@@ -30610,9 +31944,9 @@
     "inputsAtList": 11,
     "expectedPerSuccessGM": 11.89,
     "listValueOfOutput": 150,
-    "buybackOfOutput": 60,
+    "buybackOfOutput": 8,
     "costOverList": 0.08,
-    "buybackMargin": 48.11
+    "buybackMargin": -3.89
    },
    "tested": false
   },
@@ -30686,9 +32020,11 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 202,
-   "npcBuyback": 80,
+   "npcBuyback": 17,
    "trade": true,
    "nosell": false,
+   "basePrice": 202,
+   "buybackCap": 17,
    "insc": "magery.49",
    "online": true,
    "offline": true,
@@ -30696,9 +32032,9 @@
     "inputsAtList": 19,
     "expectedPerSuccessGM": 24.72,
     "listValueOfOutput": 202,
-    "buybackOfOutput": 80,
+    "buybackOfOutput": 17,
     "costOverList": 0.12,
-    "buybackMargin": 55.28
+    "buybackMargin": -7.72
    },
    "tested": false
   },
@@ -30772,9 +32108,11 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 202,
-   "npcBuyback": 80,
+   "npcBuyback": 15,
    "trade": true,
    "nosell": false,
+   "basePrice": 202,
+   "buybackCap": 15,
    "insc": "magery.50",
    "online": true,
    "offline": true,
@@ -30782,9 +32120,9 @@
     "inputsAtList": 17,
     "expectedPerSuccessGM": 22.11,
     "listValueOfOutput": 202,
-    "buybackOfOutput": 80,
+    "buybackOfOutput": 15,
     "costOverList": 0.11,
-    "buybackMargin": 57.89
+    "buybackMargin": -7.11
    },
    "tested": false
   },
@@ -30846,9 +32184,11 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 202,
-   "npcBuyback": 80,
+   "npcBuyback": 8,
    "trade": true,
    "nosell": false,
+   "basePrice": 202,
+   "buybackCap": 8,
    "insc": "magery.51",
    "online": true,
    "offline": true,
@@ -30856,9 +32196,9 @@
     "inputsAtList": 9,
     "expectedPerSuccessGM": 11.71,
     "listValueOfOutput": 202,
-    "buybackOfOutput": 80,
+    "buybackOfOutput": 8,
     "costOverList": 0.06,
-    "buybackMargin": 68.29
+    "buybackMargin": -3.71
    },
    "tested": false
   },
@@ -30926,9 +32266,11 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 202,
-   "npcBuyback": 80,
+   "npcBuyback": 12,
    "trade": true,
    "nosell": false,
+   "basePrice": 202,
+   "buybackCap": 12,
    "insc": "magery.52",
    "online": true,
    "offline": true,
@@ -30936,9 +32278,9 @@
     "inputsAtList": 14,
     "expectedPerSuccessGM": 18.21,
     "listValueOfOutput": 202,
-    "buybackOfOutput": 80,
+    "buybackOfOutput": 12,
     "costOverList": 0.09,
-    "buybackMargin": 61.79
+    "buybackMargin": -6.21
    },
    "tested": false
   },
@@ -31012,9 +32354,11 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 202,
-   "npcBuyback": 80,
+   "npcBuyback": 17,
    "trade": true,
    "nosell": false,
+   "basePrice": 202,
+   "buybackCap": 17,
    "insc": "magery.53",
    "online": true,
    "offline": true,
@@ -31022,9 +32366,9 @@
     "inputsAtList": 19,
     "expectedPerSuccessGM": 24.72,
     "listValueOfOutput": 202,
-    "buybackOfOutput": 80,
+    "buybackOfOutput": 17,
     "costOverList": 0.12,
-    "buybackMargin": 55.28
+    "buybackMargin": -7.72
    },
    "tested": false
   },
@@ -31098,9 +32442,11 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 202,
-   "npcBuyback": 80,
+   "npcBuyback": 15,
    "trade": true,
    "nosell": false,
+   "basePrice": 202,
+   "buybackCap": 15,
    "insc": "magery.54",
    "online": true,
    "offline": true,
@@ -31108,9 +32454,9 @@
     "inputsAtList": 17,
     "expectedPerSuccessGM": 22.11,
     "listValueOfOutput": 202,
-    "buybackOfOutput": 80,
+    "buybackOfOutput": 15,
     "costOverList": 0.11,
-    "buybackMargin": 57.89
+    "buybackMargin": -7.11
    },
    "tested": false
   },
@@ -31184,9 +32530,11 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 202,
-   "npcBuyback": 80,
+   "npcBuyback": 15,
    "trade": true,
    "nosell": false,
+   "basePrice": 202,
+   "buybackCap": 15,
    "insc": "magery.55",
    "online": true,
    "offline": true,
@@ -31194,9 +32542,9 @@
     "inputsAtList": 17,
     "expectedPerSuccessGM": 22.11,
     "listValueOfOutput": 202,
-    "buybackOfOutput": 80,
+    "buybackOfOutput": 15,
     "costOverList": 0.11,
-    "buybackMargin": 57.89
+    "buybackMargin": -7.11
    },
    "tested": false
   },
@@ -31264,9 +32612,11 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 202,
-   "npcBuyback": 80,
+   "npcBuyback": 12,
    "trade": true,
    "nosell": false,
+   "basePrice": 202,
+   "buybackCap": 12,
    "insc": "magery.56",
    "online": true,
    "offline": true,
@@ -31274,9 +32624,9 @@
     "inputsAtList": 14,
     "expectedPerSuccessGM": 18.21,
     "listValueOfOutput": 202,
-    "buybackOfOutput": 80,
+    "buybackOfOutput": 12,
     "costOverList": 0.09,
-    "buybackMargin": 61.79
+    "buybackMargin": -6.21
    },
    "tested": false
   },
@@ -31350,9 +32700,11 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 262,
-   "npcBuyback": 104,
+   "npcBuyback": 19,
    "trade": true,
    "nosell": false,
+   "basePrice": 262,
+   "buybackCap": 19,
    "insc": "magery.57",
    "online": true,
    "offline": true,
@@ -31360,9 +32712,9 @@
     "inputsAtList": 17,
     "expectedPerSuccessGM": 27.76,
     "listValueOfOutput": 262,
-    "buybackOfOutput": 104,
+    "buybackOfOutput": 19,
     "costOverList": 0.11,
-    "buybackMargin": 76.24
+    "buybackMargin": -8.76
    },
    "tested": true
   },
@@ -31436,9 +32788,11 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 262,
-   "npcBuyback": 104,
+   "npcBuyback": 21,
    "trade": true,
    "nosell": false,
+   "basePrice": 262,
+   "buybackCap": 21,
    "insc": "magery.58",
    "online": true,
    "offline": true,
@@ -31446,9 +32800,9 @@
     "inputsAtList": 19,
     "expectedPerSuccessGM": 31.02,
     "listValueOfOutput": 262,
-    "buybackOfOutput": 104,
+    "buybackOfOutput": 21,
     "costOverList": 0.12,
-    "buybackMargin": 72.98
+    "buybackMargin": -10.02
    },
    "tested": false
   },
@@ -31516,9 +32870,11 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 262,
-   "npcBuyback": 104,
+   "npcBuyback": 15,
    "trade": true,
    "nosell": false,
+   "basePrice": 262,
+   "buybackCap": 15,
    "insc": "magery.59",
    "online": true,
    "offline": true,
@@ -31526,9 +32882,9 @@
     "inputsAtList": 14,
     "expectedPerSuccessGM": 22.86,
     "listValueOfOutput": 262,
-    "buybackOfOutput": 104,
+    "buybackOfOutput": 15,
     "costOverList": 0.09,
-    "buybackMargin": 81.14
+    "buybackMargin": -7.86
    },
    "tested": false
   },
@@ -31596,9 +32952,11 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 262,
-   "npcBuyback": 104,
+   "npcBuyback": 15,
    "trade": true,
    "nosell": false,
+   "basePrice": 262,
+   "buybackCap": 15,
    "insc": "magery.60",
    "online": true,
    "offline": true,
@@ -31606,9 +32964,9 @@
     "inputsAtList": 14,
     "expectedPerSuccessGM": 22.86,
     "listValueOfOutput": 262,
-    "buybackOfOutput": 104,
+    "buybackOfOutput": 15,
     "costOverList": 0.09,
-    "buybackMargin": 81.14
+    "buybackMargin": -7.86
    },
    "tested": false
   },
@@ -31682,9 +33040,11 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 262,
-   "npcBuyback": 104,
+   "npcBuyback": 19,
    "trade": true,
    "nosell": false,
+   "basePrice": 262,
+   "buybackCap": 19,
    "insc": "magery.61",
    "online": true,
    "offline": true,
@@ -31692,9 +33052,9 @@
     "inputsAtList": 17,
     "expectedPerSuccessGM": 27.76,
     "listValueOfOutput": 262,
-    "buybackOfOutput": 104,
+    "buybackOfOutput": 19,
     "costOverList": 0.11,
-    "buybackMargin": 76.24
+    "buybackMargin": -8.76
    },
    "tested": false
   },
@@ -31762,9 +33122,11 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 262,
-   "npcBuyback": 104,
+   "npcBuyback": 15,
    "trade": true,
    "nosell": false,
+   "basePrice": 262,
+   "buybackCap": 15,
    "insc": "magery.62",
    "online": true,
    "offline": true,
@@ -31772,9 +33134,9 @@
     "inputsAtList": 14,
     "expectedPerSuccessGM": 22.86,
     "listValueOfOutput": 262,
-    "buybackOfOutput": 104,
+    "buybackOfOutput": 15,
     "costOverList": 0.09,
-    "buybackMargin": 81.14
+    "buybackMargin": -7.86
    },
    "tested": false
   },
@@ -31848,9 +33210,11 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 262,
-   "npcBuyback": 104,
+   "npcBuyback": 19,
    "trade": true,
    "nosell": false,
+   "basePrice": 262,
+   "buybackCap": 19,
    "insc": "magery.63",
    "online": true,
    "offline": true,
@@ -31858,9 +33222,9 @@
     "inputsAtList": 17,
     "expectedPerSuccessGM": 27.76,
     "listValueOfOutput": 262,
-    "buybackOfOutput": 104,
+    "buybackOfOutput": 19,
     "costOverList": 0.11,
-    "buybackMargin": 76.24
+    "buybackMargin": -8.76
    },
    "tested": false
   },
@@ -31928,9 +33292,11 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 262,
-   "npcBuyback": 104,
+   "npcBuyback": 15,
    "trade": true,
    "nosell": false,
+   "basePrice": 262,
+   "buybackCap": 15,
    "insc": "magery.64",
    "online": true,
    "offline": true,
@@ -31938,9 +33304,9 @@
     "inputsAtList": 14,
     "expectedPerSuccessGM": 22.86,
     "listValueOfOutput": 262,
-    "buybackOfOutput": 104,
+    "buybackOfOutput": 15,
     "costOverList": 0.09,
-    "buybackMargin": 81.14
+    "buybackMargin": -7.86
    },
    "tested": false
   },
@@ -32003,19 +33369,21 @@
    "npcSoldBy": [
     "apothecary"
    ],
-   "npcPrice": 250,
+   "npcPrice": 486,
    "npcBuyback": 100,
    "trade": true,
    "nosell": false,
+   "basePrice": 250,
+   "buybackCap": 211,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
     "inputsAtList": 296,
     "expectedPerSuccessGM": 301.67,
-    "listValueOfOutput": 250,
+    "listValueOfOutput": 486,
     "buybackOfOutput": 100,
-    "costOverList": 1.21,
+    "costOverList": 0.62,
     "buybackMargin": -201.67
    },
    "tested": true

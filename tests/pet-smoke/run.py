@@ -8,6 +8,9 @@
 # Mounts (UOR-5c, src/mounts.js): a stablemaster sells a riding horse; ridden it leaves the world and is saved on the character, the
 # rider's pace is a foot run, the Dismount button shows, a heavy blow throws the rider and death unseats it (the horse waits, told to
 # stay), a pack horse is not ridden.
+# A dead or released pack animal's pile (launch QA 12-17, W1): a merged stack heavier than you can carry comes up in legal trips;
+# Take and Half take the most that fits, Take all takes every whole thing that fits and then the most of the rest (light valuables
+# behind a heavy stack are not left), zero fit and a stale item change nothing, ore is conserved, no crime, expiry and save still hold.
 # Pet depth (SBX-14) and Discordance (SBX-15), after the era: a kind fills 1-3 of five control slots and a new pet must fit; a pet
 # two hours with its owner bonds at its next meal; a bonded pet that dies leaves its spirit (saved on the character, still a
 # follower), which a vet with 80 / 80 calls back with a bandage or which can be let go; Discordance (Enticement's second song) lowers a
@@ -175,6 +178,46 @@ GROW = """() => { const S = __SF, P = S.P, out = {}, SK = S.SF.SK, G = S.petGrow
   const sv = S.saveData(), row = sv.pets.find(r => r.type === 'boar'); out.saved = !!row && row.gr && row.gr.a === pet.gr.a && row.gr.h === pet.gr.h;
   S.setRng(null); S.rmEnt(rat); S.rmEnt(deer); S.rmEnt(pet);
   return out; }"""
+PILE = """() => { const S = __SF, P = S.P, out = {}, SK = S.SF.SK, SF = S.SF, D = S.stableDev, { ACT } = D;
+  const rolf = S.ents.find(e => e.kind === 'npc' && /Rolf/.test(e.name));
+  for (const e of S.ents.slice()) if (e.kind === 'pet' || e.kind === 'corpse') S.rmEnt(e);
+  P.x = rolf.x + 1; P.y = rolf.y + .5; P.talkTo = rolf; P.stabled = []; P.mount = null; P.ghost = false; P.hp = SF.maxHp(P); P.str = 50;
+  P.pack.items = P.pack.items.filter(i => !SF.ITEMS[i.id].trade); SF.addItem(P.pack, SF.newItem('gold', 700));
+  ACT.packbuy({ t: 'pack_horse' }); const h = S.ents.find(e => e.kind === 'pet' && !e.gone && e.type === 'pack_horse');
+  P.pack.items = P.pack.items.filter(i => i.id !== 'gold'); h.x = P.x + .8; h.y = P.y; P.sel = h; ACT.beastopen();
+  for (let k = 0; k < 5; k++) { const o = SF.newItem('ore', 60); SF.addItem(P.pack, o); ACT.beastput({ u: P.pack.items.find(i => i.id === 'ore').uid }); }
+  const gemId = Object.keys(SF.ITEMS).find(id => { const d = SF.ITEMS[id]; return d.trade && !d.stack && d.kg > 0 && d.kg <= .2 && !d.equip && !SK.packLoadRefusal({ id, qty: 1, uid: 1 }, []); });
+  const gem = SF.newItem(gemId, 1); SF.addItem(P.pack, gem); ACT.beastput({ u: gem.uid });
+  out.merged = h.cont.items.length === 2 && SF.count(h.cont, 'ore') === 300 && SF.count(h.cont, gemId) === 1;
+  const ore = SF.ITEMS.ore.kg, room = () => Math.floor((SF.EQ.capFor(P).kg - SF.containerKg(P.pack)) / ore + 1e-9);
+  const room0 = room(); out.tooHeavyWhole = room0 > 0 && room0 < 150;
+  const crimes0 = S.NPCD.stats.illegal, noto0 = S.notoOf(P);
+  S.killMon(h, null); const pile = S.ents.find(e => e.kind === 'corpse' && e.pile && !e.gone && /pack/.test(e.name));
+  out.dropped = !!pile && SF.count(pile.cont, 'ore') === 300;
+  const total = () => SF.count(P.pack, 'ore') + SF.count(pile.cont, 'ore');
+  P.lootOpen = pile; S.openPanel('loot'); const oreIt = () => pile.cont.items.find(i => i.id === 'ore');
+  ACT.take({ u: oreIt().uid, half: 1 }); out.halfTakesMostThatFits = SF.count(P.pack, 'ore') === room0 && total() === 300;
+  const back = () => { for (const it of P.pack.items.filter(i => i.id === 'ore' || i.id === gemId)) SF.transfer(P.pack, pile.cont, it.uid); };
+  back(); out.backOnPile = SF.count(pile.cont, 'ore') === 300 && SF.count(P.pack, 'ore') === 0;
+  ACT.take({ u: oreIt().uid }); out.takeTakesMostThatFits = SF.count(P.pack, 'ore') === room0 && SF.count(pile.cont, 'ore') === 300 - room0;
+  const n0 = S.LOG.length; ACT.take({ u: oreIt().uid }); out.zeroFit = SF.count(P.pack, 'ore') === room0 && total() === 300 && S.LOG.slice(n0).some(l => /heavy/.test(l.t || l));
+  const n1 = S.LOG.length; ACT.take({ u: 987654 }); out.stale = total() === 300 && S.LOG.slice(n1).some(l => /gone/.test(l.t || l));
+  back(); P.pack.items = P.pack.items.filter(i => i.id !== 'ore');
+  // Take all: the ore is first and too heavy whole; the light valuable behind it still comes, and then as much ore as fits
+  const first = pile.cont.items[0]; out.oreFirst = first.id === 'ore';
+  ACT.takeall(); out.takeAllGetsValuable = SF.count(P.pack, gemId) === 1 && SF.count(pile.cont, gemId) === 0;
+  out.takeAllTakesOre = SF.count(P.pack, 'ore') > 0 && room() === 0;   // then as much ore as fits: not one more unit would
+  out.underLimit = SF.containerKg(P.pack) <= SF.EQ.capFor(P).kg + 1e-9;
+  out.conserved = total() === 300;
+  out.noCrime = S.NPCD.stats.illegal === crimes0 && S.notoOf(P) === noto0 && !pile.crimeBy;
+  // trips: drop what you carry elsewhere and come back until the pile is empty
+  let trips = 0; while (SF.count(pile.cont, 'ore') && trips < 20) { P.pack.items = P.pack.items.filter(i => i.id !== 'ore' && i.id !== gemId); ACT.takeall(); trips++; }
+  out.emptiedInTrips = !pile.cont.items.length && trips >= 3 && trips < 20;
+  // save and expiry hold for what is left
+  SF.addItem(pile.cont, SF.newItem('ore', 120)); const sd = S.saveData(); const sp = (sd.piles || []).find(q => Math.hypot(q.x - pile.x, q.y - pile.y) < .01);
+  out.saved = !!sp && sp.items.reduce((a, i) => a + (i.id === 'ore' ? i.qty : 0), 0) === 120 && sp.left > 0 && sp.left <= 600;
+  P.pack.items = P.pack.items.filter(i => i.id !== 'ore'); pile.expires = S.GT - 1; ACT.take({ u: oreIt().uid }); out.expired = SF.count(P.pack, 'ore') === 0;
+  P.str = 60; return out; }"""
 errs = []; fails = 0
 with sync_playwright() as p:
   b = p.chromium.launch(executable_path=chrome, args=['--no-sandbox']); pg = b.new_page(viewport={'width': 1280, 'height': 720})
@@ -190,6 +233,9 @@ with sync_playwright() as p:
   out = pg.evaluate(PACK)
   for k in ['species', 'forSale', 'bought', 'tooPoor', 'panel', 'loaded', 'tooHeavy', 'saved', 'loadedNotStabled', 'reach', 'unloaded', 'dropped']:
     ok = out.get(k) is True; fails += not ok; print(('ok   ' if ok else 'FAIL ') + 'pack animals: ' + k)
+  out = pg.evaluate(PILE)
+  for k in ['merged', 'tooHeavyWhole', 'dropped', 'halfTakesMostThatFits', 'backOnPile', 'takeTakesMostThatFits', 'zeroFit', 'stale', 'oreFirst', 'takeAllGetsValuable', 'takeAllTakesOre', 'underLimit', 'conserved', 'noCrime', 'emptiedInTrips', 'saved', 'expired']:
+    ok = out.get(k) is True; fails += not ok; print(('ok   ' if ok else 'FAIL ') + 'pack pile: ' + k + ('' if ok else ' ' + str(out)))
   out = pg.evaluate(RIDE)
   for k in ['forSale', 'bought', 'packNotRidden', 'far', 'mounted', 'button', 'pace', 'follower', 'saved', 'dismounted', 'lightStays', 'thrown', 'death', 'ghostRefused']:
     ok = out.get(k) is True; fails += not ok; print(('ok   ' if ok else 'FAIL ') + 'mounts: ' + k)

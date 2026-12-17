@@ -65,12 +65,14 @@ function n3Look(e) {
       if (pc.robe && !ch && has('robe')) { outfit = 'robe'; mode = 'robe'; }
       else if (outfit === 'chain' && pc.tunic && pc.tunic.id === 'tabard' && has('tabard')) { outfit = 'tabard'; mode = 'light'; }
       else if (pc.cloak && (outfit === 'leather' || outfit === 'common') && !pc.robe && has('cloak')) outfit = 'cloak';
+      const king = e.role === 'king' && has('royal'); if (king) { outfit = 'royal'; mode = null; }   // Lord Scottish's own armour (AB_ROYAL), worn by nobody else
       const cloth = outfit === 'common' || outfit === 'work';
       const top = pc.robe || pc.shirt, wid = D.weapon ? D.weapon.id : (D.prop && N3_PROP[D.prop]) || null;
       L = { body, outfit, mode, wj: n3WeaponJob(wid), fam: (SF.WEAPONS[wid] || {}).fam || null,
         shirt: cloth || mode === 'robe' ? n3Hex(top && top.dye) : mode === 'light' ? n3Hex(pc.tunic.dye) : null, trous: cloth && outfit === 'common' ? n3Hex(pc.trousers && pc.trousers.dye) : null, role: D.role, rank: D.rank || null,
         hj: n3HelmJob(pc.head && pc.head.id), nj: n3NeckJob(pc.neck && pc.neck.id), bj: n3BeltJob(pc.belt && pc.belt.id), sj: D.shield && !(SF.WEAPONS[wid] && SF.WEAPONS[wid].two) ? n3ShieldJob(D.shield.id) : null,
         mat: { head: pc.head, neck: pc.neck, belt: pc.belt, shield: D.shield, weapon: D.weapon && { id: D.weapon.item || D.weapon.id, material: D.weapon.material } } };   // wardrobe materials tint the overlays
+      if (king) L.hj = L.nj = L.bj = L.sj = null;   // the crown, collar and cape are part of the sheet
     }
   }
   if (L) { if (!HERO3D.have[L.body]) L.body = 'male'; L.job = 'outfit_' + L.outfit;
@@ -81,6 +83,7 @@ function n3Look(e) {
 /* the simulation's state → the 3D clip and frame (visual only) */
 function n3Clip(e, L) {
   const n = c => (HERO3D.clips[c] || { n: 1 }).n, atk = HERO3D.families[L.fam] || 'Bash1h';
+  if (e._rideOn && HERO3D.clips.Ride) return e._rideOn;   // in the saddle (src/mounts.js rideSeat)
   if (e.downed) return ['Death', n('Death') - 1];
   if (e.kind === 'mon') { if (e.state === 'tele') return [atk, 2]; if (e.state === 'strike' || (e.state === 'rec' && GT - (e.st || 0) < .25)) return [atk, 5]; }
   if (e.lunge) return [atk, Math.min(n(atk) - 1, Math.floor(e.lunge * n(atk)))];

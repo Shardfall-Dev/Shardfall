@@ -43,6 +43,11 @@ nobody to party with.
   invited. An invitation stands 30 s (`PARTY.inviteFor`), one per invited character (a newer one replaces it), and a character
   invites at most every 2 s. When the leader leaves, the next member leads; a party left with one member ends. An invitation
   from someone the invited player ignores (MP-08a) goes nowhere and nobody is told.
+- **Greenhands and outlaws** (owner 2026-12-17; GP-03 of the 2026-12-17 gameplay audit). No invitation or acceptance between a
+  Greenhand and a grey or red. When a member of a party turns grey or red, the party step (every 2 s) takes the party's
+  Greenhands out (`greenhandsToDrop`, `World.partyLaw`; they hear `PARTY_LINES.greenhandLeft`, the others the usual leave line;
+  stat `partyLawDrops`). Their standing is never touched. Until then `World.partyLoot` already refuses party looting between a
+  Greenhand and a grey or red, either way. A party of veterans keeps its grey members (the law's own rules apply).
 - **Effects.** Members see each other's health and place (the Party window, green dots on the minimap). A member who switches
   on *Let my party loot my body* (`loot`, off by default) may be looted by any other member without the loot-rights crime
   (`World.partyLoot` in `lawLooted`; a Greenhand may then take too, since it is no crime). Nothing else changes: an attack on a

@@ -39,6 +39,23 @@ with sync_playwright() as p:
             check(v['shown'] and v['pct'] and not v['nan'], f'{k}: the panel shows the 70 % rate and the buy-back price, no NaN', v)
         check(r['plans'].get('longhouse_l', {}).get('paid') == 98000, 'the corner house deed pays 98,000', r['plans'].get('longhouse_l'))
         check(r['other']['kept'] == 1 and r['other']['paid'] == 0, 'no other keeper buys a house deed', r['other'])
+    # QA v0.311 P2: the architect's carrying checks. 79,000 carried at STR 45 (197.5 of 197.5 wt) buys a 30,000 cottage (the coins paid
+    # leave room for the deed); a full backpack paying from the bank is refused with nothing charged; the longhouse sold back at STR 40
+    # pays its 98,000 in full but banks what cannot be carried, never Immobile
+    c = pg.evaluate("""() => { const S = __SF, P = S.P, SF = S.SF, n = S.ents.find(e => e.kind === 'npc' && e.role === 'architect'); P.x = n.x + 1; P.y = n.y;
+      const clear = () => { P.pack.items = P.pack.items.filter(i => i.id !== 'gold' && i.id !== 'ironbar' && !/^deed_/.test(i.id)); P.bank.items = P.bank.items.filter(i => i.id !== 'gold'); };
+      const all = () => SF.count(P.pack, 'gold') + SF.count(P.bank, 'gold'), out = {}, str0 = P.str;
+      clear(); P.str = 45; const room = () => SF.EQ.capFor(P).kg - SF.containerKg(P.pack); SF.addItem(P.pack, SF.newItem('gold', Math.floor(room() / SF.ITEMS.gold.kg)));
+      S.talk(n); const g0 = SF.count(P.pack, 'gold'); S.ACT.hobuy({ k: 'cottage_timber' }); out.carried = { paid: g0 - SF.count(P.pack, 'gold'), deed: SF.count(P.pack, 'deed_cottage_timber'), stage: SF.EQ.encumbrance(P).n };
+      clear(); SF.addItem(P.pack, SF.newItem('ironbar', Math.floor(room() / SF.ITEMS.ironbar.kg))); SF.addItem(P.pack, SF.newItem('arrow', Math.floor((room() + 1e-9) / SF.ITEMS.arrow.kg))); SF.addItem(P.bank, SF.newItem('gold', 40000));
+      S.talk(n); S.ACT.hobuy({ k: 'cottage_timber' }); out.full = { bank: SF.count(P.bank, 'gold'), deed: SF.count(P.pack, 'deed_cottage_timber'), log: (S.LOG.slice(-1)[0] || {}).t };
+      clear(); P.pack.items = P.pack.items.filter(i => i.id !== 'arrow'); P.str = 40; SF.addItem(P.bank, SF.newItem('gold', 140000));
+      S.talk(n); S.ACT.hobuy({ k: 'longhouse_l' }); const d = P.pack.items.find(i => i.id === 'deed_longhouse_l'); const g1 = all(); S.ACT.hosell({ u: d.uid });
+      const e = SF.EQ.encumbrance(P); out.sold = { paid: all() - g1, pack: SF.count(P.pack, 'gold'), bank: SF.count(P.bank, 'gold'), stage: e.n, wt: e.wt, cap: e.cap, log: (S.LOG.slice(-1)[0] || {}).t };
+      P.str = str0; return out; }""")
+    check(c['carried']['paid'] == 30000 and c['carried']['deed'] == 1 and c['carried']['stage'] != 'Immobile', '79,000 carried at STR 45 buys a 30,000 cottage from the backpack', c['carried'])
+    check(c['full']['bank'] == 40000 and c['full']['deed'] == 0 and 'heavy' in (c['full']['log'] or '').lower(), 'a full backpack paying from the bank is refused, nothing charged', c['full'])
+    check(c['sold']['paid'] == 98000 and c['sold']['bank'] > 0 and c['sold']['wt'] <= c['sold']['cap'] + 1e-9 and 'bank' in (c['sold']['log'] or ''), 'the longhouse sold back at STR 40 pays 98,000: what cannot be carried is banked, never Immobile', c['sold'])
     check(not errs, 'no page errors', errs[:3])
     br.close()
 print('ALL PASS' if not fails else f'{len(fails)} FAILED'); sys.exit(1 if fails else 0)

@@ -43,7 +43,7 @@ test('a shop: the keeper is in view, buying and selling at the build’s prices 
   const inv = await w.wait(m => m.type === 'inv' && m.p.pack.some((i: any) => i.itemDef === 'bandage' && i.qty === b0 + 5));
   const band = inv.p.pack.find((i: any) => i.itemDef === 'bandage');
   assert.equal(await cmd(w, { op: 'sell', at: gus.p.nid, item: band.id, qty: 2 }), null); await sleep(300);
-  assert.equal(await units(a.ch.id, 'gold'), g0 - SF.PRICES.bandage * 5 + Math.max(1, Math.floor(SF.PRICES.bandage * .4)) * 2);
+  assert.equal(await units(a.ch.id, 'gold'), g0 - SF.PRICES.bandage * 5 + SF.lotGold({ id: 'bandage' }, 2, Math.max(1, Math.floor(SF.PRICES.bandage * .4))));   // GP-01: bandages are sold by the lot
   assert.equal(await units(a.ch.id, 'bandage'), b0 + 3);
   w.close(); await sleep(200);
 });
@@ -111,4 +111,45 @@ test('forged and out-of-reach counter messages are refused and change nothing', 
   assert.match(await cmd(w, { op: 'open', at: 999999 }) || '', /no one at that counter/);
   assert.equal(await units(a.ch.id, 'gold'), g0, 'no gold moved');
   w.close(); await sleep(200);
+});
+
+/* launch QA 2026-12-17 finding 3: a sale whose coins the seller cannot carry pays the rest into the bank (SF.PAYOUT_OVERFLOW 'bank');
+   that split is saved with the sale at once, survives a kill -9 and a restart, keeps every other item's id, makes no item twice and
+   the journal's shop_sell row is the whole payout */
+test('a sale past the carrying limit: the coins that do not fit are saved in the bank, through a crash and a restart, ids kept', async () => {
+  const first = await startServer({}, { keep: true }); let second: TestServer | null = null;
+  try {
+    const sess = await first.app.sessions.create({ user: { id: 'heavy-' + crypto.randomUUID() }, access_token: 'x', refresh_token: 'x', expires_at: Math.floor(Date.now() / 1000) + 3600 } as any);
+    const u = { c: new Client(first.base) }; u.c.cookies.set('sf_session', sess.token); u.c.csrf = sess.csrf; const made = await u.c.post(RT, creation(uniq('Heavy'))); assert.equal(made.status, 201, made.text); const ch = made.json.character; const s = spotBy('Gus, provisioner');
+    await first.db.query('update game.characters set position = $2 where id = $1', [ch.id, JSON.stringify({ map: 'anniabreen', town: 'quay', x: s.x, y: s.y })]);
+    const { w } = await WsClient.open(first, u.c); assert.ok(w); w!.send('hello', { characterId: ch.id }); await w!.wait(m => m.type === 'welcome');
+    const gus = await keeperIn(w!, 'Gus, provisioner');
+    const W = first.app.world as any, SFw = W.SF, a = W.actors.get(ch.id)!;
+    a.ch.pack.items.push(SFw.newItem('vendor_contract', 1, null)); a.ch.pack.items.push(SFw.newItem('gold', Math.max(0, SFw.EQ.goldRoom(a.ch)), null)); W.inventoryChanged(a, true); await sleep(500);
+    assert.equal(SFw.EQ.goldRoom(a.ch), 0, 'the seller is at the limit');
+    const rows = async (db: any, def: string, container: string) => Number((await db.query('select coalesce(sum(qty), 0) as n from game.items where character_id = $1 and item_def = $2 and container = $3', [ch.id, def, container])).rows[0].n);
+    const ids = async (db: any) => (await db.query('select id from game.items where character_id = $1', [ch.id])).rows.map((r: any) => r.id as string);
+    const pack0 = await rows(first.db, 'gold', 'pack'), bank0 = await rows(first.db, 'gold', 'bank'), i0 = await ids(first.db);
+    const vc = a.ch.pack.items.find((i: any) => i.id === 'vendor_contract'); assert.ok(vc.sid && i0.includes(vc.sid), 'the contract is saved');
+    assert.equal(await cmd(w!, { op: 'sell', at: gus.p.nid, item: vc.sid }), null); await sleep(500);
+    const pack1 = await rows(first.db, 'gold', 'pack'), bank1 = await rows(first.db, 'gold', 'bank'), paid = pack1 + bank1 - pack0 - bank0;
+    assert.ok(paid > 0 && bank1 > bank0, 'paid ' + paid + ', ' + (bank1 - bank0) + ' of it into the bank');
+    assert.ok(SFw.containerKg(a.ch.pack) <= SFw.EQ.capFor(a.ch).kg + 1e-9, 'never past the limit');
+    assert.equal(await rows(first.db, 'vendor_contract', 'pack'), 0, 'the contract is gone');
+    const j = (await first.db.query(`select gold from game.econ_journal where actor = $1 and op = 'counter.sell'`, [ch.id])).rows;
+    assert.equal(j.length, 1); assert.equal(Number(j[0].gold), paid, 'one shop_sell row for the whole payout');
+    const i1 = await ids(first.db); assert.equal(new Set(i1).size, i1.length, 'every item row has its own id');
+    assert.ok(!i1.includes(vc.sid)); for (const id of i0) if (id !== vc.sid) assert.ok(i1.includes(id), 'kept id ' + id);
+    /* kill -9 */
+    first.app.world.stop(); first.app.living!.stop(); (first.app.gateway as any).onFenced(); w!.close();
+    second = await startServer({}, { dbUrl: first.dbUrl, keep: true });
+    assert.equal(await rows(second.db, 'gold', 'pack'), pack1); assert.equal(await rows(second.db, 'gold', 'bank'), bank1, 'the bank part survived the restart');
+    assert.deepEqual([...(await ids(second.db))].sort(), [...i1].sort(), 'the same ids after the restart');
+    const k = await WsClient.open(second, u.c); k.w!.send('hello', { characterId: ch.id }); await k.w!.wait(m => m.type === 'welcome');
+    const a2 = (second.app.world as any).actors.get(ch.id); assert.equal(SFw.count(a2.ch.pack, 'gold') + SFw.count(a2.ch.bank, 'gold'), pack1 + bank1, 'rejoined with every coin');
+    k.w!.close(); await sleep(200);
+  } finally {
+    await second?.close().catch(() => { }); await first.close().catch(() => { });
+    const a = new pg.Client({ connectionString: ADMIN_DB }); await a.connect(); await a.query(`drop database if exists ${first.dbUrl.replace(/^.*\//, '')} with (force)`); await a.end();
+  }
 });

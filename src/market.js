@@ -90,7 +90,7 @@ function mktBuy(n, id, qty, gold) {
    goes into the rate, before SF.sellPrice rounds, so cheap raw goods (ore, fish, logs) still show the gap */
 function mktSellPrice(n, it) { const w = mktWant(n, it.id); if (w) return MKT_TT.cargoEach(SF.PRICES[it.id], w, MKT_TT.demandOf(MKT.demand, mktTownOf(n), it.id, GT, mktHourLen()));   // a trade good where it is wanted
   const base = SF.sellPrice(it, mypSellRate(n.role, it.id) * (MKT.on ? mktTownMul(mktTownOf(n), it.id) : 1)); if (!MKT.on) return base; const d = mktDef(n, it.id); if (!d) return base;
-  return Math.max(1, Math.floor(base * SIM.mktSellMul(mktShop(n), d, MKT.cfg))); }
+  return SF.capBuyback(it.id, Math.max(1, Math.floor(base * SIM.mktSellMul(mktShop(n), d, MKT.cfg))), it); }   // CRAFT-16a: never over the buy-back cap (src/pricing.js)
 /* selling: how many the keeper takes (its purse limits it) */
 function mktSell(n, it, qty) {
   const w = mktWant(n, it.id);
@@ -98,7 +98,12 @@ function mktSell(n, it, qty) {
     if (q.qty < 1) { MKT.stats.broke++; return { ok: false, reason: 'I cannot afford that. Come back when I have sold some.' }; }
     s.g = Math.max(0, s.g - q.gold); MKT_TT.demandAdd(MKT.demand, town, it.id, q.qty, GT, mktHourLen()); MKT.stats.sold += q.qty; MKT.stats.cargo = (MKT.stats.cargo || 0) + q.qty;
     return { ok: true, qty: q.qty, gold: q.gold, short: q.qty < qty }; }
-  const each = mktSellPrice(n, it); if (!MKT.on) return { ok: true, qty, gold: each * qty };
+  const each = mktSellPrice(n, it); if (SF.lotGold(it, qty, each) < 1) return { ok: false, reason: SF.lotLine(it) };   // GP-01: under a coin each, by the lot (src/pricing.js)
+  if (!MKT.on) return { ok: true, qty, gold: SF.lotGold(it, qty, each) };
+  if (SF.LOT_RATE[it.id] !== undefined && !(it.magic || it.charm)) { const s = mktShop(n), d = mktDef(n, it.id), k = SF.lotFor(it, qty, each, Math.floor(s.g || 0)), g = SF.lotGold(it, k, each);
+    if (k < 1 || g < 1) { MKT.stats.broke++; return { ok: false, reason: 'I cannot afford that. Come back when I have sold some.' }; }
+    s.g = Math.max(0, (s.g || 0) - g); if (d) s.s[it.id] = (s.s[it.id] ?? SIM.mktTarget(d.price, d.stack)) + k;   // as SIM.mktSell: onto the shelf of a keeper who sells it
+    MKT.stats.sold += k; return { ok: true, qty: k, gold: g, short: k < qty }; }
   const s = mktShop(n), d = mktDef(n, it.id) || { id: it.id, price: SF.PRICES[it.id] || 1, stack: !!SF.ITEMS[it.id].stack, untracked: true };
   const st = d.untracked ? s.s[it.id] : undefined, r = SIM.mktSell(s, d, qty, each, MKT.cfg); if (d.untracked) { if (st === undefined) delete s.s[it.id]; else s.s[it.id] = st; }   // only what the keeper sells is tracked
   if (!r.ok) { MKT.stats.broke++; return { ok: false, reason: 'I cannot afford that. Come back when I have sold some.' }; }

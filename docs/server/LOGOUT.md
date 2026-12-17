@@ -34,8 +34,10 @@ What the old shards did, in their own words:
 | Anywhere else, or in an inn within 2 minutes of a fight | Stays in the world for 5 minutes, where creatures (and later players) can attack it, then leaves |
 
 - "Leaves" covers every way out: the Leave button, closing or reloading the page, signing out (`/api/auth/logout`, logout
-  everywhere, a password change) and a lost connection. A deleted character, a closed account, a GM kick and a server restart
-  still remove the character at once.
+  everywhere, a password change) and a lost connection. A closed account, a GM kick and a server restart still remove the
+  character at once. A character cannot be deleted while it is in the world (playing, lingering or in its reconnect grace) or
+  while a write of it is still being saved (409 `in_world` / `saving`, PL-05-02): deleting and restoring used to pull a body
+  out of a fight at once and bring it back whole.
 - "Combat" is the server's `lastCombat`: a blow given or taken, a harmful spell. A character resurrected since counts as out of
   combat.
 - Coming back within the five minutes resumes the same body where it stands (no leave, no join for others).

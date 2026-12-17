@@ -20,6 +20,7 @@ export interface AuthUser {
   id: string; email?: string | null; email_confirmed_at?: string | null; created_at?: string;
   app_metadata?: { provider?: string; providers?: string[] }; user_metadata?: Record<string, unknown>;
   identities?: { identity_id?: string; id: string; provider: string; identity_data?: Record<string, unknown> }[];
+  factors?: { id: string; factor_type?: string; status?: string; friendly_name?: string }[];   // PL-11-02: MFA factors
 }
 export interface AuthSession { access_token: string; refresh_token: string; expires_in: number; expires_at?: number; user: AuthUser }
 
@@ -76,6 +77,16 @@ export class SupabaseAuth {
   }
   unlinkIdentity(accessToken: string, identityId: string) { return this.call<unknown>('/user/identities/' + encodeURIComponent(identityId), { method: 'DELETE', bearer: accessToken }); }
   adminDeleteUser(userId: string) { return this.call<unknown>('/admin/users/' + encodeURIComponent(userId), { method: 'DELETE', service: true }); }
+  /* PL-11-02: multi-factor (TOTP). A session reaches assurance level aal2 by verifying a code of a verified factor; refreshing an
+     aal2 session keeps aal2. The factors are listed on GET /user (factors, status 'verified' | 'unverified'). */
+  mfaEnroll(accessToken: string, friendlyName: string) {
+    return this.call<{ id: string; type: string; totp?: { qr_code?: string; secret: string; uri: string } }>('/factors', { method: 'POST', bearer: accessToken, body: { factor_type: 'totp', friendly_name: friendlyName } });
+  }
+  mfaChallenge(accessToken: string, factorId: string) { return this.call<{ id: string; expires_at?: number }>('/factors/' + encodeURIComponent(factorId) + '/challenge', { method: 'POST', bearer: accessToken, body: {} }); }
+  mfaVerify(accessToken: string, factorId: string, challengeId: string, code: string) {
+    return this.call<AuthSession>('/factors/' + encodeURIComponent(factorId) + '/verify', { method: 'POST', bearer: accessToken, body: { challenge_id: challengeId, code } });
+  }
+  mfaUnenroll(accessToken: string, factorId: string) { return this.call<unknown>('/factors/' + encodeURIComponent(factorId), { method: 'DELETE', bearer: accessToken }); }
   settings() { return this.call<{ external?: Record<string, boolean>; disable_signup?: boolean; mailer_autoconfirm?: boolean }>('/settings'); }
   health() { return this.call<unknown>('/health'); }
 }

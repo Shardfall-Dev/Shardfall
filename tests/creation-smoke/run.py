@@ -90,6 +90,7 @@ with sync_playwright() as p:
     pg.click('[data-c=tpl][data-t=swordsman]'); pg.click('[data-c=tplok]'); check(J(pg, "__CC.draft.stats") == [45, 25, 10] and J(pg, "__CC.draft.name") == 'Tess Vane' and J(pg, "__CC.draft.look.hairStyle") == 'buns', 'Replace loads the template, name and look kept')
     pg.click('[data-c=step][data-s="3"]'); pg.wait_for_selector('[data-c=go]')
     check(not J(pg, "document.querySelector('[data-c=go]').disabled"), 'valid draft: Begin enabled')
+    check(J(pg, "!document.querySelector('[data-c=town]') && /Abeerdoom/.test(document.querySelector('#ccmain').innerText) && __CC.draft.town === 'abeerdoom'"), 'no start-town choice: every new character begins in Abeerdoom (owner, 2026-12-17)')
     check('sword' in pg.inner_text('#ccmain') and '100 Gold' in pg.inner_text('#ccmain') and '10 Bandage' in pg.inner_text('#ccmain'), 'review lists the starting kit', pg.inner_text('#ccmain')[-400:])
     pg.screenshot(path=f'{shots}/d4-review.png')
     # invalid → disabled with a reason; fix returns
@@ -105,6 +106,7 @@ with sync_playwright() as p:
     check(st['locks'] == ['raise'] and st['sl'] == {'str': 'raise', 'dex': 'raise', 'int': 'raise'}, 'all skill and attribute locks Raise')
     check(st['gold'] == 100 and st['books'] == 1 and st['w'] == 'sword', 'one starter kit (100 gold, one journal, sword) after a double click', st)
     check(bool(st['id']), 'a stable character id')
+    check(P(pg, "P.bound") == 'abeerdoom', 'created in Abeerdoom (soul bound to its shrine)', P(pg, "P.bound"))
     pg.screenshot(path=f'{shots}/d5-world.png')
     # character page: natural stats, locks, no stat purchase
     J(pg, "__SF.openPanel('gear')"); pg.wait_for_timeout(100)   # v0.64: the Character window; the attributes are under Details

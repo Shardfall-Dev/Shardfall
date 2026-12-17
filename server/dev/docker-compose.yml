@@ -9,7 +9,7 @@ services:
     environment:
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: postgres
-    ports: ["54329:5432"]
+    ports: ["127.0.0.1:54329:5432"]   # this machine only: the dev passwords are public
     volumes:
       - ./init-auth.sql:/docker-entrypoint-initdb.d/00-init-auth.sql:ro
     healthcheck:
@@ -19,13 +19,13 @@ services:
       retries: 30
   mail:
     image: axllent/mailpit:v1.21.8
-    ports: ["8025:8025", "1025:1025"]
+    ports: ["127.0.0.1:8025:8025", "127.0.0.1:1025:1025"]
   auth:
     image: supabase/gotrue:v2.186.0
     depends_on:
       db: { condition: service_healthy }
       mail: { condition: service_started }
-    ports: ["9999:9999"]
+    ports: ["127.0.0.1:9999:9999"]
     environment:
       GOTRUE_API_HOST: 0.0.0.0
       GOTRUE_API_PORT: "9999"

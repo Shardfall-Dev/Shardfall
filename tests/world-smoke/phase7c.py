@@ -78,9 +78,10 @@ with sync_playwright() as p:
     return { after, used, dry } }""")
   check(r['after'] >= 1 and r['used'] > 0, f"four game hours later the smith has made a sword again from the forge's iron ({r['used']} drawn from the stores)", r)
   check(0 < r['dry'] < .5, f"with the forge idle, only a trickle ({round(r['dry'], 2)} of a sword)", r)
-  r = J(pg, """() => { const S = __SF, T = __T; const n = T.keeper('tailor') || T.keeper('provisioner'); const sh = S.mktShop(n); sh.g = 30; const it = S.SF.newItem('cloth', 50); const each = S.mktSellPrice(n, it); const q = S.mktSell(n, it, 50); const again = S.mktSell(n, it, 5);
-    return { each, sold: q.qty, gold: q.gold, short: q.short, again: again.ok, why: again.reason } }""")
-  check(r['sold'] < 50 and r['short'] and r['gold'] <= 30 and not r['again'], f"a keeper with 30 gold buys only {r['sold']} cloth of 50 (for {r['gold']} gold), then nothing: \"{r['why']}\"", r)
+  r = J(pg, """() => { const S = __SF, T = __T; const n = T.keeper('tailor') || T.keeper('provisioner'); const sh = S.mktShop(n); sh.g = 10; const it = S.SF.newItem('cloth', 50); const each = S.mktSellPrice(n, it); const q = S.mktSell(n, it, 50); const rest = S.mktSell(n, it, 50), again = S.mktSell(n, it, 50);
+    return { each, sold: q.qty, gold: q.gold, short: q.short, rest: rest.ok ? rest.gold : 0, purse: sh.g, again: again.ok, why: again.reason } }""")
+  # GP-01: cloth costs under a coin each, so shops buy it by the lot (SF.LOT_RATE); a 10-gold purse still runs dry
+  check(r['sold'] < 50 and r['short'] and r['gold'] + r['rest'] <= 10 and not r['again'], f"a keeper with 10 gold buys only {r['sold']} cloth of 50 (for {r['gold']} gold), then nothing: \"{r['why']}\"", r)
   r = J(pg, """() => { const S = __SF, T = __T, t = S.LIFE.trader; const ks = S.mktKeepers()[t.life.town === 'mynoc' ? 'vespar' : 'mynoc'] || []; const town = t.life.town === 'mynoc' ? 'vespar' : 'mynoc';
     const id = ks.map(k => S.mktDefs(k)[0]).find(Boolean); if (!id) return { none: true }; const k = ks.find(k => S.mktDefs(k)[0] === id), sh = S.mktShop(k); sh.s[id.id] = 0;
     const n = S.mktDeliver(town, [{ id: id.id, qty: 3 }]); return { id: id.id, n, now: sh.s[id.id], town } }""")

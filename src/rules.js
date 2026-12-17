@@ -584,6 +584,20 @@ SF.transfer = (from, to, uid, qty, opt) => {
   from.ver++; return { ok: true, qty };
 };
 
+/* QA v0.311 P1: how many units of stack `it` addItem would take into `to` under `cap` (no cap: the whole stack). The pack window,
+   the ship's hold and the bank offer this as the default part to move, so a merged load too heavy to lift at once comes out in
+   legal trips. 0 when nothing fits: no free slot for a new stack, or not even one unit's weight. */
+SF.fitQty = (to, it, cap) => {
+  if (!it || !SF.ITEMS[it.id] || !SF.validQty(it.qty)) return 0;
+  if (!cap) return it.qty;
+  const ex = to.items.find(o => o !== it && SF.canStack(o, it));
+  if (!ex && to.items.length >= cap.slots) return 0;
+  const unit = SF.ITEMS[it.id].kg, nest = it.items ? SF.containerKg(it) : 0, room = cap.kg - SF.containerKg(to) - nest + 1e-9;
+  if (!SF.ITEMS[it.id].stack) return room >= unit * it.qty ? it.qty : 0;
+  if (!(unit > 0)) return room >= 0 ? it.qty : 0;
+  return Math.max(0, Math.min(it.qty, Math.floor(room / unit)));
+};
+
 /* death transaction (§4): all tradeable carried items + equipment move into one corpse; protected stays. */
 SF.CORPSE_LIFE = 12 * 60; SF.LOOT_RIGHTS = 90;
 SF.deathTransaction = (ch, now, pos) => {
@@ -754,7 +768,9 @@ SF.toolMaxUses = it => it.maxu || Math.max(it.fine ? SF.TOOL_LEGACY_FINE : SF.TO
 SF.toolUses = it => it.uses === undefined ? SF.toolMaxUses(it) : it.uses;
 /* what a shopkeeper pays for one of an item (the one figure both the Sell tab shows and the sale pays): `rate` of its price (40% unless the keeper pays more, src/mynoc-people.js mypSellRate),
    a worn work tool in proportion to the uses it has left, never under 1 gold */
-SF.sellPrice = (it, rate = .4) => Math.max(1, Math.floor((SF.PRICES[it.id] || 1) * rate * (SF.WORK_TOOLS[it.id] && !SF.ITEMS[it.id].stack ? Math.min(1, SF.toolUses(it) / SF.toolMaxUses(it)) : 1)));
+/* CRAFT-16a: a shop pays from the old hand price (SF.BASE_PRICES, src/pricing.js), never from a derived reference price */
+SF.basePrice = id => (SF.BASE_PRICES && SF.BASE_PRICES[id] !== undefined ? SF.BASE_PRICES[id] : SF.PRICES[id]);
+SF.sellPrice = (it, rate = .4) => Math.max(1, Math.floor((SF.basePrice(it.id) || 1) * rate * (SF.WORK_TOOLS[it.id] && !SF.ITEMS[it.id].stack ? Math.min(1, SF.toolUses(it) / SF.toolMaxUses(it)) : 1)));
 SF.findTool = (c, id) => c.items.find(it => it.id === id && SF.toolUses(it) > 0) || null;
 SF.spendTool = (c, it) => { if (!it) return false; it.uses = SF.toolUses(it) - 1; if (it.uses <= 0) { const i = c.items.indexOf(it); if (i >= 0) c.items.splice(i, 1); c.ver++; return true; } return false; };
 

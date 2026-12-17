@@ -252,6 +252,9 @@ about four weeks if the bank runs dry, or three months if not.
   buyer's account already has a house.
 - **The architect buys deeds back** at 70 % of the price (a deed, not a placed house). Built (MP-08h-06): paid outside the D-03
   purse, as deeds are sold outside it (a 1,000-gold purse could never buy back a 30,000-gold deed); the other 30 % stays a sink.
+  QA v0.311 (call taken for the owner while he was away, open to change): the coins go to the backpack as far as the character can
+  carry them and the rest straight into the bank (98,000 gold is 245 wt, so a STR 40 seller was left Immobile); the 70 % is unchanged.
+  Buying checks the backpack as it will be once the coins paid from it are gone, before anything is charged.
 
 Built in MP-08h-06 (online): demolish, transfer and the buy-back, with two choices made while building: demolish also needs no hired
 vendors and nothing owed, and gives the upkeep purse's gold back to the owner; a transfer offer waits 30 s for the other's Accept. The

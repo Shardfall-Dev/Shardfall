@@ -34,7 +34,7 @@ import { assertOwner, type Fence } from './store';
 export const GROUND = 'ground';
 export const LEDGER = { requestMin: 16, requestMax: 64, maxItems: 200, recentMs: 10 * 60_000 };
 export type Category = 'opening' | 'starter' | 'loot' | 'shop_sell' | 'quest' | 'reconcile' | 'shop_buy' | 'training' | 'decay' | 'purge' | 'quarantine' | 'gm_grant' | 'gm_revoke' | 'plunder' | 'begging' | 'scavenge' | 'note_write' | 'note_cash' | 'guild_found' | 'housing' | 'escort' | 'stable' | 'ship_buy' | 'ship_sell' | 'vendor_wage' | 'repair' | 'work_order' | 'contract_fee' | 'herald' | 'gm_event';   // herald: an advert hired for a town crier (SBX-7, herald.ts), a sink   // work_order: a finished crafting work order paid from a keeper's purse (SBX-3, a source like shop_sell)   // repair: a paid repair at a crafting keeper (gold sinks 2026-12-12, economy.ts repairAt)   // vendor_wage: a player vendor's daily wage out of the gold it holds (UOR-4a, vendors.ts)   // stable: stable fees and pack animals (UOR-5a/5b)   // ship_*: a ship deed bought from the shipwright (a sink) or sold back (a source), UOR-6   // guild_found: the gold paid to found a guild (MP-08c, guilds.ts)   // note_*: a bank note written (its gold leaves the supply) and cashed (it comes back), UOR-1a   // scavenge: an NPC adventurer takes its kill's gold off the ground (MP-04-04e, adventurers.ts); plunder: raiders carry goods off the ground (MP-04-01c, raids.ts); gm_*: a Game Master's compensation (MP-09-02, gm/commands.ts); quest: an optional quest's purse (MP-05-10)
-export interface ItemMove { sid?: string; def: string; qty: number; from?: string; to?: string }
+export interface ItemMove { sid?: string; def: string; qty: number; from?: string; to?: string; into?: string }   // into: the stack the units are in now (QA v0.311: a bank merge or a part)
 export interface Entry {
   tx: string; realm: string; at: number; op: string; actor: string | null; req: string | null;
   category: Category | null; gold: number; moves: Record<string, number>; items: ItemMove[]; detail: Record<string, unknown>;
@@ -54,6 +54,8 @@ export class Ledger {
   private grounds = new Map<string, Entry[]>();
   /* the value command being applied right now (Gateway.runValue): its retry key goes on what it records */
   context: { req?: string } | null = null;
+  /* PL-03-06: told every character row as it is recorded (gm/watch.ts journalGains: gold and item gains, trades, vendor deals) */
+  observe: ((e: Entry) => void) | null = null;
   stats = { recorded: 0, written: 0, putBack: 0, failures: 0, opened: 0, reconciled: 0, undone: 0 };
   constructor(private now: () => number = Date.now) {}
 
@@ -68,6 +70,7 @@ export class Ledger {
   /* a character's transaction: written with that character's next item write */
   character(characterId: string, e: NewEntry): Entry {
     const x = this.entry(Object.assign({ actor: characterId }, e)); this.stats.recorded++;
+    if (this.observe) try { this.observe(x); } catch { /* the watch never stops a transaction */ }
     let l = this.chars.get(characterId); if (!l) this.chars.set(characterId, l = []); l.push(x); return x;
   }
   /* the ground's own transaction: written with the next write that carries the realm's ground row */

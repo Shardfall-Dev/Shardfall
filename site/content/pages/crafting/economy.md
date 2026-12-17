@@ -27,7 +27,7 @@ nearly bare sells dearer, up to a ceiling. Shops buy back what you bring, at a l
 A shop pays from a **purse**. A fresh shop counter holds 1,000 gold online, refills 150 gold an hour and fills a little further
 when players buy from it. It pays only what it holds. So a shop cannot be emptied of coin and cannot mint any: the purse
 is the only source of shop gold, and it refills at the same slow pace for everyone. If you bring more than the counter can
-pay, it asks you to come back later. Those numbers are the owner's and may be tuned.
+pay, it asks you to come back later. Those numbers may be tuned.
 
 Gear is bought back at a modest premium for better material and quality, reduced by wear and capped at twice the plain price.
 
@@ -72,5 +72,5 @@ warrior, who spends almost nothing else, a steady cost.
 :::aside
 **Status.** Shops, purses, banks, notes, regional prices, work orders and repairs are **Playable** in single-player and
 **Online · verified**. Secure trade, hired vendors, herald adverts, contracts and bounties need other players, so they are
-**Online · verified** only. Housing is both. No public online realm is open yet. Rows F1 to F7, F9, D10 and B5.
+**Online · verified** only. Housing is both. No public online realm is open yet.
 :::

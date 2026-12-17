@@ -69,14 +69,14 @@ export function stealPick(SF: any, items: any[], sid: string | undefined, skill:
   const now = Date.now(), can = items.filter(i => i && SF.ITEMS[i.id] && SF.ITEMS[i.id].trade && !BN.swornOf(i, now));   // BW-08: sworn gear cannot be stolen
   const it = sid ? can.find(i => i.sid === sid) : can[Math.floor(rng() * can.length)];
   if (!it) return { why: sid ? THEFT_LINES.gone : THEFT_LINES.empty };
-  const unitW = SF.itemKg({ id: it.id, qty: 1 }) * SF.WU; let qty = 1;
+  const unitW = SF.unitWt(it); let qty = 1;   // GA2-01: the item's own weight (material, contents), not its base row's
   if (SF.ITEMS[it.id].stack && it.qty > 1) { const mx = Math.max(1, Math.min(it.qty, Math.floor((skill / 10) / Math.max(unitW, 1e-6)))); qty = 1 + Math.floor(rng() * mx); }
   const stones = unitW * qty; if (stones > SF.SK.STEAL.maxStones) return { why: THEFT_LINES.heavy };
   return { it, qty, stones };
 }
 
 /* the pack as the snooper sees it: each top-level item, with its unit weight (the game's snoop panel) */
-export const packView = (SF: any, items: any[], pub: (it: any) => any) => items.map(it => Object.assign(pub(it), { wt: Math.round(SF.itemKg({ id: it.id, qty: 1 }) * SF.WU * 10) / 10 }));
+export const packView = (SF: any, items: any[], pub: (it: any) => any) => items.map(it => Object.assign(pub(it), { wt: Math.round(SF.unitWt(it) * 10) / 10 }));
 
 /* why a character may not steal at all, or null (shared/greenhand.js stealRefusal; a ghost) */
 export function thiefRefusal(GH: any, ghost: boolean, greenhand: boolean): string | null {

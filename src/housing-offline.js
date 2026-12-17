@@ -236,8 +236,11 @@ function hoBuy(k) {
   const n = P.talkTo; if (!npcAvail(n) || n.role !== 'architect' || dist(n, P) > 4) return;
   const rod = k === 'rod', p = rod ? null : HOX.plan(k); if (!rod && (!p || p.later)) return;
   const id = rod ? HOX.SURVEY_ROD : HOX.deedId(k), price = rod ? HOX.SURVEY_PRICE : p.price;
+  /* QA v0.311 P2 (as the server's buyDeed): the backpack must carry the deed once the coins paid from it are gone; checked first */
+  const fp = Math.min(SF.count(P.pack, 'gold'), price), room = SF.EQ.capFor(P).kg - (SF.containerKg(P.pack) - fp * SF.ITEMS.gold.kg);
+  if (SF.ITEMS[id].kg > room + 1e-9 && SF.count(P.pack, 'gold') + SF.count(P.bank, 'gold') >= price) return log('Too heavy to carry.', '#ffb070');
   if (!hoPayGold(price)) return log(`${rod ? 'The rod' : 'That deed'} costs ${gb(price)} gold (pack and bank together).`, '#ffb070');
-  SF.addItem(P.pack, SF.newItem(id, 1));   // light: always taken (the coins weighed more)
+  SF.addItem(P.pack, SF.newItem(id, 1));
   say(n, rod ? 'Plant it and look: green, the land will take a house; red, it will not.' : 'Build it square and keep it in repair.'); log(`You buy ${rod ? "a surveyor's rod" : 'a ' + p.n.toLowerCase() + ' deed'} for ${gb(price)} gold.`, '#ffe08a'); snd('loot.coin'); save(); renderPanel(true);
 }
 function hoSell(u) {
@@ -245,8 +248,9 @@ function hoSell(u) {
   /* the server's number (SF_HOUSING.buyBack, economy.ts deedBack): 70 % of the plan's price, outside the keeper's purse and the market.
      Never a deed for less than its worth: anything but a whole positive sum refuses the sale and keeps the deed (bug 2026-12-14: 1 gold) */
   const g = HOX.buyBack(k); if (!Number.isSafeInteger(g) || g <= 0) return log('Oswin cannot price that deed. Keep it.', '#ffb070');
-  P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; SF.addItem(P.pack, SF.newItem('gold', g));
-  log(`Oswin buys the deed back for ${gb(g)} gold.`, '#ffe08a'); snd('loot.coin'); save(); renderPanel(true);
+  const heavy = SF.EQ.payRefused(P, it, 1, g); if (heavy) return log(heavy, '#ffb070');   // QA 12-17 F3 ('refuse' policy only)
+  P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; const paid = SF.EQ.payGold(P, g);   // never past the carrying limit: the overflow goes to the bank
+  log(`Oswin buys the deed back for ${gb(g)} gold.`, '#ffe08a'); if (paid.bank) log(SF.EQ.payNote(paid), '#ffe08a'); snd('loot.coin'); save(); renderPanel(true);
 }
 
 /* ---- the save (format 11: `houses`) ---- */

@@ -1,0 +1,118 @@
+{
+ "slug": "death-01-the-road-home",
+ "series": "death",
+ "pillar": "Death has consequences",
+ "phase": "a",
+ "title": "The Road Home \u2014 Anniabreen Online",
+ "hook": "Death has a price here.",
+ "truth": [
+  "D3",
+  "D1",
+  "A4"
+ ],
+ "music": {
+  "cue": "s2-wilds-night",
+  "start": 2,
+  "gain": 0.45
+ },
+ "voice": {
+  "name": "am_michael",
+  "speed": 0.92
+ },
+ "lines": [
+  {
+   "at": 0.6,
+   "text": "Remember when dying in an MMORPG actually meant something?",
+   "say": "Remember when dying in an M M O R P G actually meant something?"
+  },
+  {
+   "at": 6.0,
+   "text": "In Anniabreen, your body stays where it fell, with everything you carried."
+  },
+  {
+   "at": 11.6,
+   "text": "Anyone may take it. And your ghost has to walk back."
+  }
+ ],
+ "shots": [
+  {
+   "id": "ambush",
+   "from": "road-ambush-night",
+   "seconds": 5.5,
+   "arm": 0,
+   "hud": false,
+   "hour": 21,
+   "settle": 150,
+   "at": [
+    690,
+    836
+   ],
+   "zoom": 1.7,
+   "spawn": [
+    {
+     "type": "bandit",
+     "dx": 3,
+     "dy": 3
+    },
+    {
+     "type": "bandit",
+     "dx": 7,
+     "dy": -2
+    }
+   ]
+  },
+  {
+   "id": "fall",
+   "from": "death-ghost-corpse",
+   "hour": 23,
+   "after": 35,
+   "seconds": 5,
+   "hud": false,
+   "zoom": 1.4,
+   "settle": 150
+  },
+  {
+   "id": "ghost-return",
+   "from": "death-ghost-corpse",
+   "hour": 23,
+   "after": 90,
+   "post2": [
+    "(()=>{const P=__SF.P;P.x+=5;P.y+=2})()"
+   ],
+   "route": [
+    [
+     700.5,
+     830.5
+    ]
+   ],
+   "seconds": 5.5,
+   "dissolve": true,
+   "hud": false,
+   "zoom": 1.4,
+   "settle": 150
+  }
+ ],
+ "thumb": {
+  "shot": "fall",
+  "t": 2.5,
+  "text": "Death has consequences"
+ },
+ "end": {
+  "line": "Coming December 2026",
+  "seconds": 3
+ },
+ "copy": {
+  "youtube_title": "The Road Home | Anniabreen Online",
+  "short_title": "Death has a price here. #AnniabreenOnline",
+  "description": "Ambushed on the road at night. In Anniabreen Online your body stays where it fell with everything you carried, and anyone may loot it; your ghost walks back. New players keep their belongings for their first five hours of play (Greenhand). Staged in-game scenes: the bandits were placed and the death was triggered in a test build. Coming December 2026.",
+  "caption": "Your body stays where it fell. Anniabreen Online, full-loot classic sandbox MMORPG in your browser. Staged in-game scene. Coming December 2026.",
+  "post": "Remember when dying in an MMORPG meant something? In Anniabreen your body stays where it fell, with everything you carried. (Staged in-game scene.)",
+  "hashtags": [
+   "#AnniabreenOnline",
+   "#MMORPG",
+   "#sandbox",
+   "#indiegame",
+   "#fullloot"
+  ]
+ }
+}

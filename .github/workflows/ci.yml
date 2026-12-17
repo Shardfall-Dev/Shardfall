@@ -140,6 +140,7 @@ jobs:
           run nameplate   python3 tests/nameplate-smoke/run.py "$G"
           run chat        python3 tests/chat-smoke/run.py "$G"
           run ships       python3 tests/ships-smoke/run.py "$G"
+          run cargo       python3 tests/cargo-smoke/run.py "$G"   # QA v0.311 P1: merged loads come out of pack animals and holds in parts
           run world       python3 tests/world-smoke/run.py "$G"
           run wilds       python3 tests/world-smoke/wilds.py "$G"
           run creation    python3 tests/creation-smoke/run.py "$G"
@@ -157,8 +158,11 @@ jobs:
           run craft-ui    python3 tests/craft-ui-smoke/run.py "$G"
           run los         python3 tests/los-smoke/run.py "$G"
           run sitetables  python3 tests/site-smoke/tables.py "$G"
+          run sitepages   python3 tests/site-smoke/pages.py "$G"
           run gm          python3 tests/gm-smoke/run.py "$G"
           run gm-inspect  python3 tests/gm-smoke/inspector.py "$G"
+          run abeerlife   python3 tests/abeerdoom-smoke/life.py "$G"
+          # keep abeerlife last: adding it anywhere else would move every later suite onto another shard
           exit $fail
 
   world:

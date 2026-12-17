@@ -29,7 +29,7 @@ is where everyone starts. Figure built from `assets/backpack-icons` and the play
 
 ## 1. The vein
 
-You need a pickaxe and a rock face. Mining takes a little time and wears the tool. Each face has a specialty, but the metal it
+You need a pickaxe and a rock face. Mining takes a little time and wears the tool: a pickaxe has a fixed number of uses set by its metal and quality, and a smith or tinker can make you a new one. Each face has a specialty, but the metal it
 gives you depends on your **Mining skill**: below the face's gate you get plain iron, above it about half your swings may turn
 up the better metal. Dungeons have veins too, and the deeper a dungeon level lies, the better the ore. Mynoc Mine is the place to
 learn. Hollowdeep is the mining dungeon. A level's ore is better than the one above it, and the monsters are worse; that
@@ -52,7 +52,7 @@ rarest has the highest. You can make your own forge as a piece of house furnitur
 At an anvil, with tongs, you turn ingots and a few fittings into a weapon or a piece of armour. A longsword takes a handful of
 ingots and a strap; a plate chest takes a great many more. Better metal means more durable kit that may weigh more or less than
 iron (the mithril blade is the light one), and the better metals gate **Blacksmithy** as well as Mining. Your hand matters: the
-chance to make something *exceptional* goes up with skill, and exceptional pieces carry the maker's mark and sell for more.
+chance to make something *exceptional* goes up with skill, and exceptional pieces carry the maker's mark and last longer. Plate, chainmail tunics and the great weapons are made only by players; no shop sells them.
 
 Forty-nine weapons are in the game, and each of them has one effect that triggers on its own: a bleed, a stagger, a strike that
 bites through armour. You do not press anything to use it; that is part of how combat works in Anniabreen (see
@@ -80,7 +80,7 @@ is the hunter's armourer.
 
 :::aside
 **Why it never runs dry.** Hunters and delvers bring new gold in from monsters and chests. Reagents, arrows, bandages, repairs,
-house deeds, wages and stable fees take gold back out. The owner keeps those recurring costs at about a quarter to two-fifths of
+house deeds, wages and stable fees take gold back out. Those recurring costs are kept at about a quarter to two-fifths of
 the gold entering the world, so prices can rise slowly without running away. Numbers are owner-set and may be tuned before
 launch.
 :::
