@@ -123,7 +123,7 @@ import * as HERALD from './herald';   // SBX-7: herald adverts at the town crier
 import type { RoadHost, RoadChar } from './roadlife';   // Living World part 2
 import type { Adv, AdvHost, Adventurers, FoeView, PreyView, BodyView } from './adventurers';   // MP-04-04d; MP-04-04e part 3
 import { Raids, type FightRow } from './raids';   // MP-04-01c
-import { Watch, WATCH, GUARD_FIGHTER, GUARD_CLOSE, townAt, guardPayload, type Guard, type Offender, type Beast, type WatchHost } from './watch';   // MP-04-03, the town watch (the PvP law, part 2)
+import { Watch, WATCH, GUARD_FIGHTER, GUARD_CLOSE, townAt, guardPayload, type Guard, type Offender, type Beast, type WatchHost, type RouteSearch } from './watch';   // MP-04-03, the town watch (the PvP law, part 2)
 import { TRADE, sideOf, otherOf, offerable, fingerprint, offerView, recheck as tradeRecheck, takeOut, putIn, packGold, type Trade as PlayerTrade, type Side as TradeSide, PET_TRADE_LINES, petOfferRefusal, petsAfter, HOUSE_TRADE_LINES, houseFingerprint, type HouseTradeView } from './trade';   // MP-08h-06: a house through the window   // UOR-3g: pets through the window   // MP-06-02
 import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, flaskDamage, type UseState, type Flask } from './use';
 import type { GuideFacts } from './guides';   // UOR-9c
@@ -3675,14 +3675,17 @@ export class World {
   }
   /* 2026-12-17 (AI-03): a guard's tile path (watch.ts GNAV): the game's own search on the townsfolk's ground (every door open as
      exported), narrowed by the guard's ok (his jurisdiction, what stands there now), smoothed; tile centres, the goal itself last */
-  private guardRoute(x0: number, y0: number, x1: number, y1: number, ok: (x: number, y: number) => boolean, pad: number, nodes: number): [number, number][] | null {
+  private guardRoute(x0: number, y0: number, x1: number, y1: number, ok: (x: number, y: number) => boolean, pad: number, nodes: number): RouteSearch | null {
     if (!this.terrain || !this.creatureOpts) return null;
     const G = groundOf(this.terrain.world), [sx, sy] = G.snap(x0, y0), [gx, gy] = G.snap(x1, y1), W = G.w.W, H = G.w.H;
     const S = this.creatureOpts.sim.newSearch({ sx, sy, gx, gy, passable: (x: number, y: number) => G.passable(x, y) && ok(x, y), canStep: G.canStep, minCost: 1, maxNodes: nodes, goalR: 1.5,
       bounds: [Math.max(0, Math.min(sx, gx) - pad), Math.max(0, Math.min(sy, gy) - pad), Math.min(W - 1, Math.max(sx, gx) + pad), Math.min(H - 1, Math.max(sy, gy) + pad)] });
-    if (S.step(nodes) !== 'found' || !S.path) return null;
-    const p = smooth(S.path, (ax: number, ay: number, bx: number, by: number) => G.clear(ax, ay, bx, by) && ok(ax, ay) && ok(bx, by)).map(([x, y]: number[]) => [x + .5, y + .5] as [number, number]);
-    p.push([x1, y1]); return p;
+    const r: RouteSearch = { status: 'running', expanded: 0, path: null, step: (n: number) => {
+      if (r.status !== 'running') return r.status;
+      const st = S.step(n); r.expanded = S.expanded;
+      if (st === 'found' && S.path) { const p = smooth(S.path, (ax: number, ay: number, bx: number, by: number) => G.clear(ax, ay, bx, by) && ok(ax, ay) && ok(bx, by)).map(([x, y]: number[]) => [x + .5, y + .5] as [number, number]); p.push([x1, y1]); r.path = p; }
+      return r.status = st === 'found' && !S.path ? 'failed' : st; } };
+    return r;
   }
   /* MP-04-03b: a creature the watch may keep fighting (npcThreat's first test): alive, wild, not hidden, not calmed by a song, not a
      practice drill (Hale's yard rats are the recruit's drill: the watch stands back) */

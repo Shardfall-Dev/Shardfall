@@ -79,15 +79,19 @@ export interface ShiftState {
   wp: number;                        // on the round: the point he stands at or walks from
   path: [number, number][] | null; pi: number;   // the walk he is on and the point he walks to
   waitUntil: number; offAt: number; opened: number[]; prog: { t: number; d: number }; stuck: number; strayed: boolean;
+  to?: [number, number] | null;      // 2026-12-17 (AI-03): back from a fight, the point of his walk he makes for first
 }
 /* 2026-12-17 (AI-03): a guard's way to his foe or back to his post. He walks straight while that gains ground; a window of
    GNAV.window s gaining less than GNAV.gain m (a fence, a stall, a corner) routes him on a tile path (the townsfolk's ground, every
    ordinary door open as he comes to it, never outside his jurisdiction plus WATCH.letGo, never through a house). The path is planned
    again when his foe has moved GNAV.moved m from its end (at most once every GNAV.replan s) and the line is looked at every
-   GNAV.recheck s: once it is clear and in sight he goes straight again. A realm plans at most GNAV.perTick routes a tick (bounded
-   CPU). He never jumps while anyone can see him. */
-export const GNAV = { window: 1, gain: .3, moved: 2, replan: 1, recheck: .25, retry: 2, perTick: 2, pad: 16, nodes: 4000 };
-export interface GuardNav { path: [number, number][] | null; wi: number; gx: number; gy: number; planAt: number; checkAt: number; route: boolean; prog: { t: number; d: number } | null; opened: number[] }
+   GNAV.recheck s: once it is clear and in sight he goes straight again. Bounded CPU: a realm starts at most GNAV.perTick searches a
+   tick, each of at most GNAV.nodes nodes, and its guards' searches share GNAV.tickNodes nodes and GNAV.tickMs ms a tick, in slices
+   (a search over ground nobody has crossed yet runs over a few ticks instead of spiking one). He never jumps while anyone can see him. */
+export const GNAV = { window: 1, gain: .3, moved: 2, replan: 1, recheck: .25, retry: 2, perTick: 2, pad: 16, nodes: 4000, tickNodes: 500, tickMs: .4, slice: 48 };
+/* a route search under way (world.ts guardRoute): sliced; once found, path holds the smoothed way, tile centres, the goal last */
+export interface RouteSearch { status: string; expanded: number; path: [number, number][] | null; step(n: number): string }
+export interface GuardNav { path: [number, number][] | null; wi: number; gx: number; gy: number; planAt: number; checkAt: number; route: boolean; prog: { t: number; d: number } | null; opened: number[]; search?: RouteSearch; sx?: number; sy?: number }
 /* a creature hostile to townsfolk this close to a guard is a threat even when it fights nobody (npcThreat: dist < 5) */
 export const GUARD_CLOSE = 5;
 /* the guard's fighting profile (src/npcfight.js NPC_FIGHT.guard) */
@@ -146,9 +150,9 @@ export interface WatchHost {
   hour?(): number | null;
   hears?(realmId: string, x: number, y: number, r: number): boolean;
   door?(realmId: string, i: number, open: boolean, g: Guard): boolean;
-  /* 2026-12-17 (AI-03): a tile path from (sx, sy) to (gx, gy) over ground where ok(x, y) holds (a tile's corner, its centre + .5),
-     within a box padded by pad, at most nodes searched; null: none. Without it a guard walks straight, as before. */
-  route?(realmId: string, sx: number, sy: number, gx: number, gy: number, ok: (x: number, y: number) => boolean, pad: number, nodes: number): [number, number][] | null;
+  /* 2026-12-17 (AI-03): a search for a tile path from (sx, sy) to (gx, gy) over ground where ok(x, y) holds (a tile's corner, its
+     centre + .5), within a box padded by pad, at most nodes searched, run in slices by its step. Without it a guard walks straight. */
+  route?(realmId: string, sx: number, sy: number, gx: number, gy: number, ok: (x: number, y: number) => boolean, pad: number, nodes: number): RouteSearch | null;
 }
 
 const LINES = {
@@ -162,7 +166,7 @@ export class Watch {
   stats = { engaged: 0, calls: 0, answered: 0, lost: 0, beasts: 0, handovers: 0, relieved: 0, rounds: 0, jumps: 0, doors: 0,
     /* 2026-12-17 (AI-03): routes planned, plans that found no way, plans put off to a later tick (the realm's budget), windows without ground gained */
     routes: 0, noRoute: 0, deferred: 0, stalls: 0 };
-  private plans = 0;   // routes planned this tick (GNAV.perTick)
+  private plans = 0; private left = 0; private until = 0;   // searches started this tick (GNAV.perTick), and what is left of its budget
   constructor(readonly realmId: string, readonly d: WatchData, readonly host: WatchHost, readonly walk: number) {
     const shiftOf = new Map<number, WatchShift>(), h = host.hour ? host.hour() : null;
     if (h !== null && d.sites && d.shifts) for (const sh of d.shifts) if (d.sites[sh.site] && d.posts[sh.i]) shiftOf.set(sh.i, sh);
@@ -219,7 +223,7 @@ export class Watch {
     for (let i = 1; i < n; i++) if (!COL.canStand(w, ax + (bx - ax) * i / n, ay + (by - ay) * i / n)) return false;
     return true;
   }
-  step(dt: number) { this.plans = 0; for (const g of this.list) this.guardStep(g, dt); }
+  step(dt: number) { this.plans = 0; this.left = GNAV.tickNodes; this.until = performance.now() + GNAV.tickMs; for (const g of this.list) this.guardStep(g, dt); }
   private guardStep(g: Guard, dt: number) {
     const H = this.host, now = H.now(), x0 = g.s.x, y0 = g.s.y, s0 = g.s.sect, sp0 = g.speed, J = this.d.jur[g.town];
     if (!g.foe && !g.beast && now >= g.scanAt) {   // look for a fight to step into, twice a second: a creature first, then a grey or red
@@ -258,7 +262,12 @@ export class Watch {
   private shiftStep(g: Guard, S: ShiftState, dt: number) {
     const H = this.host, now = H.now(), h = H.hour ? H.hour() : null; if (h === null) return;
     const on = this.onShift(S.d, h), route = S.site.route, n = route.length;
-    if (S.strayed) { S.strayed = false; if (S.path) this.rejoin(g, S); else if (S.st === 'off' || S.st === 'back') this.begin(g, S, 'back', [[g.s.x, g.s.y], S.d.rest]); else this.begin(g, S, S.st, [[g.s.x, g.s.y], route[S.st === 'out' ? 0 : S.wp]]); }
+    if (S.strayed) { S.strayed = false; if (S.path) this.rejoin(g, S); else { if (S.st === 'off' || S.st === 'back') this.begin(g, S, 'back', [[g.s.x, g.s.y], S.d.rest]); else this.begin(g, S, S.st, [[g.s.x, g.s.y], route[S.st === 'out' ? 0 : S.wp]]); if (S.path) S.to = S.path[1]; } }
+    if (S.to) {   // 2026-12-17 (AI-03): back from a fight to his walk, round what stands in the way (the walk's own legs are the game's search)
+      const [tx, ty] = S.to;
+      if (Math.hypot(tx - g.s.x, ty - g.s.y) < SHIFT.arrive * 2 || (!H.seen(this.realmId, g.s.x, g.s.y) && !H.seen(this.realmId, tx, ty))) { S.to = null; this.navDone(g); }
+      else { this.navTo(g, tx, ty, dt); return; }
+    }
     if (S.path && !this.follow(g, S, dt)) return;   // still walking
     switch (S.st) {
       case 'off': if (on) this.begin(g, S, 'out', S.d.out); return;
@@ -299,13 +308,13 @@ export class Watch {
   private rejoin(g: Guard, S: ShiftState) {
     const p = S.path!; let best = p.length - 1, bd = Infinity;
     for (let i = 1; i < p.length; i++) { const d = Math.hypot(p[i][0] - g.s.x, p[i][1] - g.s.y); if (d < bd) { bd = d; best = i; } }
-    const to = p[best], way = this.clearLine(g.s.x, g.s.y, to[0], to[1]) ? null : this.plan(g, to[0], to[1]);   // 2026-12-17 (AI-03): round what stands between
-    S.path = (way ? way.slice(0, -1) : [[g.s.x, g.s.y]] as [number, number][]).concat(p.slice(best)); S.pi = 1; S.stuck = 0; S.prog = { t: this.host.now(), d: Infinity };
+    S.path = ([[g.s.x, g.s.y]] as [number, number][]).concat(p.slice(best)); S.pi = 1; S.stuck = 0; S.prog = { t: this.host.now(), d: Infinity };
+    S.to = p[best];   // 2026-12-17 (AI-03): to that point by navTo, round whatever stands between
   }
   /* ---------- 2026-12-17 (AI-03): a guard's way round what stands in it (GNAV) ---------- */
-  /* a tile path for this guard to (tx, ty): inside his jurisdiction (plus letGo), over ground he can stand on now or an ordinary
-     door; null when there is none or the realm has used this tick's plans (counted in .deferred) */
-  private plan(g: Guard, tx: number, ty: number): [number, number][] | null {
+  /* a search for a tile path for this guard to (tx, ty): inside his jurisdiction (plus letGo), over ground he can stand on now or an
+     ordinary door; null when there is no searching here or the realm has started this tick's searches (counted in .deferred) */
+  private plan(g: Guard, tx: number, ty: number): RouteSearch | null {
     const H = this.host; if (!H.route) return null;
     if (this.plans >= GNAV.perTick) { this.stats.deferred++; return null; }
     this.plans++; this.stats.routes++;
@@ -313,10 +322,9 @@ export class Watch {
     for (const d of w.doors) { const [mx, my] = COL.doorMid(d); if (Math.abs(mx - cx0) < hx && Math.abs(my - cy0) < hy) doors.push([mx, my]); }
     const ok = (x: number, y: number) => { const cx = x + .5, cy = y + .5; if (J && !inJur(J, cx, cy, WATCH.letGo)) return false;
       if (COL.canStand(w, cx, cy)) return true; for (const [mx, my] of doors) if (Math.abs(mx - cx) < 1.2 && Math.abs(my - cy) < 1.2) return true; return false; };
-    const p = H.route(this.realmId, g.s.x, g.s.y, tx, ty, ok, GNAV.pad, GNAV.nodes);
-    if (!p) this.stats.noRoute++; return p;
+    return H.route(this.realmId, g.s.x, g.s.y, tx, ty, ok, GNAV.pad, GNAV.nodes);
   }
-  private navDone(g: Guard) { if (g.nav && g.nav.opened.length) this.closeDoors(g, g.nav, 0); g.nav = undefined; }
+  private navDone(g: Guard) { if (g.nav && g.nav.opened.length) this.closeDoors(g, g.nav, 0); g.nav = undefined; }   // a search under way is dropped with it
   /* one tick toward (tx, ty): straight while it gains ground, else on a route; an ordinary shut door in his way is opened */
   private navTo(g: Guard, tx: number, ty: number, dt: number) {
     const H = this.host, now = H.now(), N = g.nav || (g.nav = { path: null, wi: 1, gx: tx, gy: ty, planAt: 0, checkAt: 0, route: false, prog: null, opened: [] });
@@ -327,10 +335,17 @@ export class Watch {
       N.prog = { t: now, d: dd };
     }
     if (N.route && now >= N.checkAt) { N.checkAt = now + GNAV.recheck; if (this.freeLine(g.s.x, g.s.y, tx, ty) && H.los(this.realmId, g.s.x, g.s.y, tx, ty)) { N.route = false; N.path = null; } }   // the line is clear again: straight
-    if (N.route && now >= N.planAt && (!N.path || Math.hypot(N.gx - tx, N.gy - ty) > GNAV.moved)) {
-      const before = this.stats.deferred, p = this.plan(g, tx, ty);
-      if (p) { N.path = p; N.wi = p.length > 1 && this.freeLine(g.s.x, g.s.y, p[1][0], p[1][1]) ? 1 : 0; N.gx = tx; N.gy = ty; N.planAt = now + GNAV.replan; }
-      else if (this.stats.deferred === before) N.planAt = now + GNAV.retry;   // none (not merely put off to the next tick): try again in a while
+    if (N.route && !N.search && now >= N.planAt && (!N.path || Math.hypot(N.gx - tx, N.gy - ty) > GNAV.moved)) {
+      const before = this.stats.deferred, S = this.plan(g, tx, ty);
+      if (S) { N.search = S; N.gx = tx; N.gy = ty; N.planAt = now + GNAV.replan; }
+      else if (this.stats.deferred === before) N.planAt = now + GNAV.retry;   // no searching here: try again in a while
+    }
+    if (N.search) {   // its slices, from the realm's budget for this tick; the old route (if any) is walked meanwhile
+      const S = N.search; let st = S.status;
+      while (st === 'running' && this.left > 0 && performance.now() < this.until) { const e0 = S.expanded; st = S.step(Math.min(GNAV.slice, this.left)); this.left -= Math.max(1, S.expanded - e0); }
+      if (st !== 'running') { N.search = undefined;
+        if (st === 'found' && S.path) { const p = S.path; N.path = p; N.wi = p.length > 1 && this.freeLine(g.s.x, g.s.y, p[1][0], p[1][1]) ? 1 : 0; }
+        else { this.stats.noRoute++; N.planAt = now + GNAV.retry; } }
     }
     let wx = tx, wy = ty;
     if (N.route && N.path) {
