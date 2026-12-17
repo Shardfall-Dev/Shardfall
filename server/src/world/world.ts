@@ -77,6 +77,7 @@ import { Altars, type AltarHost } from './altars';   // SBX-10: blood altars
 import { GM_EVENT, chestItems, cleanName, type ChestCmd } from '../gm/events';
 import { Guilds, GUILD, LINES as GUILD_LINES, cleanTitle, cleanCharter, isRank, type Guild, type GuildCmd, type RelKind } from './guilds';   // MP-08c
 import { Banner, BANNER, type BannerCmd, type Stone, type StdNews } from './banner';   // BW-03/04: the banner war
+import type { SuspicionWatch } from '../gm/watch';   // PL-03-06
 /* BW-05: the key of the hashed addresses the anti-farm rule compares (never kept in the clear)
    (security review M6: an HMAC under BANNER_ADDR_SECRET; without it a random key for this process, so the rule then holds only since
    the last start; IPv6 by its /64, the household's prefix) */
@@ -395,6 +396,7 @@ export class World {
   onGroundSink: (s: GroundSink) => void = () => {};
   /* MP-02-04: the economy journal (server/src/world/ledger.ts). Set by the app when a living world runs; null: nothing is recorded */
   ledger: Ledger | null = null;
+  watch: SuspicionWatch | null = null;   // PL-03-06: the suspicious-activity log (gm/watch.ts): skill gains and movement intents
   private invSeq = 0;                 // counts inventoryChanged calls: did a command change anything
   private moved: ItemMove[] = [];     // the items the command being applied moved (filled by drop and take)
   private creatureOpts: CreatureOpts | null;
@@ -661,6 +663,7 @@ export class World {
   /* input(): queue movement intents for a character. Older and repeated sequence numbers are ignored; the queue is bounded. */
   input(characterId: string, inputs: Input[]): number {
     const a = this.actors.get(characterId); if (!a || !a.viewing) return 0;
+    if (this.watch) this.watch.note('input_flood', characterId, inputs.length, { accountId: a.accountId, characterId });   // PL-03-06: more intents than ticks
     let n = 0; const last = a.inputs.length ? a.inputs[a.inputs.length - 1].s : a.lastSeq;
     let hi = last;
     for (const i of inputs) { if (i.s <= hi) { this.stats.inputsLate++; continue; } hi = i.s; a.inputs.push(i); n++; }
@@ -3882,6 +3885,7 @@ export class World {
   /* skills and stats learned in a fight: told to the character, saved, and the movement context follows a changed Dexterity */
   private learned(a: Actor, list: Learned[]) {
     if (!list.length) return; a.dirty = true; let stat = false;
+    if (this.watch) this.watch.note('skill_gain', a.characterId, list.length, { accountId: a.accountId, characterId: a.characterId }, { last: list[list.length - 1].skill });   // PL-03-06: gains by use (a lesson is not here)
     for (const l of list) { if (l.stat) stat = true; this.sink(a, 'gain', l.stat ? { skill: l.skill, value: l.value, stat: l.stat, statValue: a.ch[l.stat] } : { skill: l.skill, value: l.value }); }
     if (stat) { const g = a.ctx.ghost; a.ctx = Object.assign(MV.ctxFor(this.SF, a.ch), { ghost: g }); }
   }

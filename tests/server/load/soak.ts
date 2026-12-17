@@ -12,7 +12,8 @@
      npm run test:soak -- --stages 25,100,250 --stage-seconds 120 --seed 1 --report reports/ramp.json
      npm run test:soak -- --mode soak --bots 100 --hours 2 --report reports/soak-2h.json
    Ceilings (flags or env, defaults in LIMITS below): --max-avg-ms, --max-p99-ms, --max-overrun-share, --max-cmd-p99-ms,
-   --max-rss-growth-mb-per-hour. A failing run still writes its report and exits 1. */
+   --max-rss-growth-mb-per-hour. A failing run still writes its report and exits 1.
+   PL-03-06: any suspicious-activity flag (/api/metrics suspicion) fails the run: ordinary bots must never be flagged. */
 import fs = require('node:fs');
 import path = require('node:path');
 import crypto = require('node:crypto');
@@ -105,9 +106,11 @@ function judge(name: string, s0: Sample, s1: Sample, samples: Sample[], before: 
     memory: s1.m.memory, eventLoop: s1.m.eventLoop, cpu: s1.m.cpu, gc: s1.m.gc,
     welcomeMs: { n: welcome.length, p50: pct(welcome, .5), p95: pct(welcome, .95), max: Math.max(0, ...welcome) },
     worldErrors: errs, bots_: d,
+    suspicion: s1.m.suspicion ? { flags: s1.m.suspicion.flags, bySignal: s1.m.suspicion.bySignal } : null,   // PL-03-06: since the server started
   };
   const f = (s: string) => fails.push(`${name}: ${s}`);
   if (errs) f(`${errs} world system errors`);
+  if (out.suspicion && out.suspicion.flags) f(`suspicious-activity flags on ordinary bots (false positives): ${JSON.stringify(out.suspicion.bySignal)}`);   // PL-03-06 acceptance
   if (s1.connected < s1.bots - (after.reconnects - before.reconnects > 0 ? Math.ceil(s1.bots * 0.05) : 0)) f(`only ${s1.connected} of ${s1.bots} bots connected at the end`);
   if (d.closed) f(`${d.closed} bots were disconnected by the server`);
   if (failed) f(`${failed} save jobs failed`);

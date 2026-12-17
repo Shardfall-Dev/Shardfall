@@ -29,6 +29,8 @@ import { PgHouseStore, loadHousingMask } from './world/housing';   // MP-08h-02
 import { auditGround } from './world/ground';
 import { Ledger, openRealm, goldIn } from './world/ledger';
 import { registerGmRoutes } from './gm/routes';
+import { createWatch, purgeSuspicions } from './gm/suspicions';   // PL-03-06
+import { journalGains } from './gm/watch';
 import { installOriginLock } from './ops/origin';
 import { HelpPages } from './gm/pages';   // MP-08d
 import { GuideBook } from './gm/guides';   // UOR-9c
@@ -74,6 +76,8 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   world.setHearthwake(cfg.hearthwake);   // the Hearthwake winter event's mode at start (shared/hearthwake.js)
   world.metrics.watchDb(db);   // MP-03-02: every query, from the boot reads on, is timed
   const gateway = new Gateway(cfg, sessions, chars, world, app.log, release);
+  /* PL-03-06: the suspicious-activity log (gm/watch.ts): it only counts and writes flags for moderators; it never acts */
+  const watch = createWatch(cfg, db, app.log); world.watch = watch; gateway.watch = watch;
   /* Server Living World step 1 (docs/server/LIVING_WORLD.md): every realm that is not offline is made now, before any
      character joins, and restored from game.world_state. If its rows cannot be read the server does not start: a saved
      world is never replaced by a fresh one because the database was away. */
@@ -83,6 +87,14 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
       queue: job => gateway.enqueue(job) });   // MP-02-02: the world's saves and the characters' saves share one ordered queue
     /* MP-02-04: the economy journal, written with the characters' items and with the ground (server/src/world/ledger.ts) */
     ledger = new Ledger(); world.ledger = ledger; living.ledger = ledger; gateway.attachLedger(ledger);
+    ledger.observe = e => {   // PL-03-06: gold and item gains, trades and vendor deals, from the journal's character rows
+      for (const [cid, g] of journalGains(e)) {
+        const who = { accountId: world.actors.get(cid)?.accountId ?? null, characterId: cid };
+        if (g.gold) watch.note('gold_gain', cid, g.gold, who, { op: e.op, category: e.category });
+        if (g.items) watch.note('item_gain', cid, g.items, who, { op: e.op });
+        if (g.deal) watch.note('trade_churn', cid, 1, who, { op: e.op });
+      }
+    };
     try {
       const realms = (await db.query(`select id from game.realms where status <> 'offline' order by sort, id`)).rows.map((r: any) => r.id as string);
       await living.boot(realms);
@@ -145,7 +157,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
     if (living && living.stats.fenced && req.method !== 'GET' && req.method !== 'HEAD' && req.url.startsWith('/api/')) return reply.code(503).send({ error: { code: 'try_later', message: 'The server is moving. Try again in a moment.' } });
   });
   const endSessions = (ids: string[]) => gateway.closeSessions(ids);
-  registerAuthRoutes(app, cfg, db, sessions, guards, endSessions);
+  registerAuthRoutes(app, cfg, db, sessions, guards, endSessions, watch);
   registerAccountRoutes(app, cfg, db, sessions, guards, endSessions, id => gateway.closeAccount(id));
   chars.sworn = id => world.bannerHolds(id);   // BW-03: a sworn character is not deleted
   registerCharacterRoutes(app, chars, rules, guards, id => gateway.closeCharacter(id));
@@ -167,7 +179,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
       const h = (a: string) => crypto.createHash('sha256').update(a).digest(), given = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
       if (!crypto.timingSafeEqual(h(given), h(cfg.metricsToken))) return reply.code(401).send({ error: { code: 'unauthorized', message: 'A metrics token is required.' } });
     }
-    return reply.send(world.metrics.snapshot());
+    return reply.send(Object.assign(world.metrics.snapshot(), { suspicion: watch.info() }));   // PL-03-06: flag counts only
   });
   app.get('/api/ready', { config: { rateLimit: false } }, async (req, reply) => {
     const out: Record<string, unknown> = { db: false, auth: false };
@@ -197,7 +209,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   world.metrics.start();
   const metricsLog = cfg.metricsLogSeconds > 0 ? setInterval(() => { try { app.log.info({ metrics: world.metrics.summary() }, 'server metrics'); world.metrics.resetWindow(); } catch { /* never stops the server */ } }, cfg.metricsLogSeconds * 1000) : null; metricsLog?.unref();
   world.start(); if (living) living.start();
-  const purge = setInterval(() => { chars.purge().catch(() => {}); sessions.cleanup().catch(() => {}); pages.purge().catch(() => {}); }, 3600_000); purge.unref();
+  const purge = setInterval(() => { chars.purge().catch(() => {}); sessions.cleanup().catch(() => {}); pages.purge().catch(() => {}); purgeSuspicions(db).catch(() => {}); watch.prune(); }, 3600_000); purge.unref();
   return {
     app, cfg, db, sessions, chars, gateway, world, living,
     async close() { clearInterval(purge); if (metricsLog) clearInterval(metricsLog); world.stop(); world.metrics.stop(); await gateway.shutdown(); if (living) { living.stop(); await living.flush(); } await app.close(); if (!opts.db) await db.end(); },

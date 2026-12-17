@@ -31,6 +31,7 @@ import { registerHeraldRoutes } from './heralds';   // SBX-7
 import { registerGuideRoutes, type GuideBook } from './guides';   // UOR-9c
 import { registerEventRoutes } from './eventroutes';   // SBX-8: live events
 import { registerSanctionRoutes } from './sanctions';   // PL-11-01: bans, suspensions, mutes
+import { registerSuspicionRoutes } from './suspicions';   // PL-03-06: the suspicious-activity log
 import { AuthError } from '../auth/supabase';
 import { GRANT_SCHEMA, REVOKE_SCHEMA, cleanReason, gmKey, normalise, fingerprint, type GmCmd } from './commands';
 
@@ -94,11 +95,13 @@ export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sess
     const s = req.sess!;
     const allowed = !cfg.gm.accounts || cfg.gm.accounts.has(s.account_id);
     const ok = (await verifyGmPassword(req.body.password, cfg.gm.hash)) && allowed;   // always run the hash: same timing either way
-    if (!ok) { await audit(db, s.account_id, 'gm.login_failed', { allowed }); throw fail(403, 'gm_denied', 'That Game Master password is not right.'); }
+    const watchFail = (extra: Record<string, unknown>) => { if (gateway.watch) gateway.watch.note('gm_signin_failed', s.account_id, 1, { accountId: s.account_id }, Object.assign({ allowed }, extra)); };   // PL-03-06
+    if (!ok) { watchFail({}); await audit(db, s.account_id, 'gm.login_failed', { allowed }); throw fail(403, 'gm_denied', 'That Game Master password is not right.'); }
     if (cfg.gm.requireMfa && (await sessions.aal(s.id)) !== 'aal2') {   // PL-11-02: the password is right; now the authenticator code
       const why = req.body.code ? await stepUp(s, req.body.code) : 'gm_mfa_required';
       const still = why || (await sessions.aal(s.id)) !== 'aal2' ? (why || 'gm_mfa_denied') : null;
-      if (still) { await audit(db, s.account_id, 'gm.login_failed', { allowed, mfa: still }); const [st, msg] = MFA_WHY[still]; throw fail(st, still, msg); }
+      if (still) { if (still === 'gm_mfa_denied') watchFail({ mfa: still });   // a wrong code (not a missing one or an authenticator not set up yet)
+        await audit(db, s.account_id, 'gm.login_failed', { allowed, mfa: still }); const [st, msg] = MFA_WHY[still]; throw fail(st, still, msg); }
       await audit(db, s.account_id, 'gm.mfa_verified', {});
     }
     await sessions.setGm(s.id, true); await audit(db, s.account_id, 'gm.login', { role: roleOf(cfg.gm, s.account_id), mfa: cfg.gm.requireMfa ? 'aal2' : 'off' });
@@ -155,6 +158,7 @@ export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sess
   });
 
   registerSanctionRoutes(app, cfg, db, sessions, gateway, pre);   // PL-11-01
+  registerSuspicionRoutes(app, db, gateway.watch, pre);   // PL-03-06
 
   app.get('/api/gm/players', { preHandler: pre('read') }, async () => ({ players: gateway.gmPlayers(), stats: gateway.stats() }));
 

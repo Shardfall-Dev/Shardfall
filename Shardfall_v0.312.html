@@ -30531,6 +30531,7 @@ async function onLoadGm() {
   ON.view = 'gm'; ON.busy = true; ON.gm = ON.gm || { players: null, off: false }; ccRender();
   try { const st = await onApi('GET', '/api/gm/status'); ON.session.gm = st.gm; ON.gm.until = st.until; ON.gm.off = false; ON.gm.mfa = st.mfa || null;
     if (st.gm && (st.can || []).includes('sanction')) { try { ON.gm.sanctions = (await onApi('GET', '/api/gm/sanctions?active=1')).sanctions; } catch (e) { ON.gm.sanctions = null; } }   // PL-11-01
+    if (st.gm) { try { ON.gm.susp = await onApi('GET', '/api/gm/suspicions' + (ON.gm.suspAll ? '?all=1' : '')); } catch (e) { ON.gm.susp = null; } }   // PL-03-06
     ON.gm.players = st.gm ? (await onApi('GET', '/api/gm/players')).players : null; ON.gm.can = st.can || [];
     if (st.gm) { const q = await onApi('GET', '/api/gm/pages'); ON.gm.pages = q.pages; ON.gm.counts = q.counts; try { ON.gm.guides = (await onApi('GET', '/api/gm/guides')).guides; } catch (e) { ON.gm.guides = null; }   /* UOR-9c */ try { ON.gm.hw = await onApi('GET', '/api/gm/hearthwake'); } catch (e) { ON.gm.hw = null; } try { ON.gm.events = (await onApi('GET', '/api/gm/events')).events; } catch (e) { ON.gm.events = null; } } }   // SBX-8: live events   // MP-08d: the help queue; Hearthwake: the realm's winter-event mode
   catch (e) { if (e.status === 404) ON.gm.off = true; else if (e.status === 403) { ON.session.gm = false; ON.gm.players = null; } else ON.err = e.message; }
@@ -30553,6 +30554,7 @@ function onGmHtml() {
     ${onGmPagesHtml(G)}
     ${onGmGuidesHtml(G)}
     ${onGmEventsHtml(G)}
+    ${onGmSuspicionsHtml(G)}
     ${onGmSanctionsHtml(G)}
     <p class="ccnote">Skills and stats stay in the offline GM menu; online, items go through compensations (grant, revoke) and event chests, which the economy journal records.</p>`;
 }
@@ -30563,8 +30565,24 @@ function onGmSanctionsHtml(G) {
   const xs = G.sanctions || [], kinds = can.includes('ban') ? ['mute', 'suspend', 'ban'] : ['mute', 'suspend'];
   const one = x => `<div class="ccgi"><b>${onEsc(x.kind)}</b> ${onEsc(x.characters || x.accountId)} <span class="ccnote">${x.until ? 'until ' + onEsc(new Date(x.until).toLocaleString()) : 'permanent'} · ${onEsc(x.reason)}</span> ${x.kind !== 'ban' || can.includes('ban') ? `<form class="onform" data-f="gmlift" data-id="${x.id}">${onField('on-sxlift-' + x.id, 'Why it is lifted (kept in the record)', 'text', 'maxlength="500" autocomplete="off"')}<button class="ccb sm" type="submit">Lift</button></form>` : ''}</div>`;
   return `<div class="ccsec"><div class="cchd"><span>Mutes, suspensions and bans (${xs.length} in force)</span></div>
-    <form class="onform" data-f="gmsanction">${onField('on-sxname', 'Character name (exact)', 'text', 'maxlength="40" autocomplete="off"')}<div class="ccfield"><label class="cclab" for="on-sxkind">What</label><select id="on-sxkind">${kinds.map(k => `<option value="${k}">${k}</option>`).join('')}</select></div>${onField('on-sxhours', 'Hours (mute, suspend)', 'number', 'min="0.1" max="8760" step="0.1" value="24"')}${onField('on-sxwhy', 'Reason (the player is shown it)', 'text', 'maxlength="500" autocomplete="off"')}<button class="ccb sm" type="submit">Apply to the account</button></form>
+    <form class="onform" data-f="gmsanction" id="on-sxform">${onField('on-sxname', 'Character name (exact)', 'text', 'maxlength="40" autocomplete="off"' + (G.sxname ? ` value="${onEsc(G.sxname)}"` : ''))}<div class="ccfield"><label class="cclab" for="on-sxkind">What</label><select id="on-sxkind">${kinds.map(k => `<option value="${k}">${k}</option>`).join('')}</select></div>${onField('on-sxhours', 'Hours (mute, suspend)', 'number', 'min="0.1" max="8760" step="0.1" value="24"')}${onField('on-sxwhy', 'Reason (the player is shown it)', 'text', 'maxlength="500" autocomplete="off"')}<button class="ccb sm" type="submit">Apply to the account</button></form>
     ${xs.length ? xs.map(one).join('') : '<p class="ccnote">None in force.</p>'}</div>`;
+}
+/* PL-03-06 (server/src/gm/watch.ts, gm/suspicions.ts): the suspicious-activity log. The server flags gold, item and skill gains,
+   trades, movement and actions sent too fast, failed sign-ins and many accounts from one address; it never acts by itself. A
+   moderator reads the flag, marks it reviewed with a note, and may fill the character into the mute/suspend form below. */
+function onGmSuspicionsHtml(G) {
+  const S = G.susp; if (!S) return '';
+  const can = G.can || [], open = Object.values(S.open || {}).reduce((a, b) => a + b, 0), fs = S.flags || [];
+  const who = x => x.characterName || (x.characters ? 'account of ' + x.characters : x.signal === 'signin_failed' ? 'one address (hashed)' : x.accountId || '—');
+  const det = x => { const d = x.detail || {}; return d.accounts ? d.accounts.length + ' accounts' : d.op ? 'last: ' + d.op : d.last ? 'last: ' + d.last : d.mfa ? 'code' : ''; };
+  const per = m => m >= 1440 ? (m / 1440) + ' d' : m >= 60 ? (m / 60) + ' h' : m + ' min';
+  const one = x => `<div class="ccgi"><b${x.severity === 'high' ? ' style="color:#ff9a7a"' : ''}>${onEsc(x.label)}</b> ${onEsc(who(x))}${x.sanctions ? ` <span class="ccnote">(${onEsc(x.sanctions)} in force)</span>` : ''}
+    <span class="ccnote">${onEsc(String(x.value))} in ${per(x.minutes)} (limit ${onEsc(String(x.limit))}) · ${onEsc(new Date(x.at).toLocaleString())}${det(x) ? ' · ' + onEsc(det(x)) : ''}</span>
+    ${x.reviewedAt ? `<span class="ccnote">Reviewed: ${onEsc(x.reviewNote || '')}</span>` : can.includes('sanction') ? `<form class="onform" data-f="gmsusp" data-id="${x.id}">${onField('on-susp-' + x.id, 'What you found (kept in the record)', 'text', 'maxlength="1000" autocomplete="off"')}<button class="ccb sm" type="submit">Mark reviewed</button>${x.characterName || x.characters ? ' ' + ccBtn('on-sxfill', 'Mute or suspend…', { n: x.characterName || x.characters.split(', ')[0] }, 'sm') : ''}</form>` : ''}</div>`;
+  return `<div class="ccsec"><div class="cchd"><span>Suspicious activity (${open} to review)</span></div>
+    <p class="ccnote">Flags the server raised; nothing was done to the player. Look before you act.${S.watch && !S.watch.secretThresholds ? ' This server runs on the development limits (SUSPICION_THRESHOLDS is not set).' : ''} ${ccBtn('on-suspall', G.suspAll ? 'Only to review' : 'Show reviewed too', {}, 'sm')}</p>
+    ${fs.length ? fs.map(one).join('') : '<p class="ccnote">Nothing to review.</p>'}</div>`;
 }
 /* SBX-8 (server/src/gm/events.ts, gm/eventroutes.ts): live events. A moderator starts an event and, inside it, raises named groups of
    existing creatures (they drop nothing), heralds who cry a line and props from the town kit; stopping the event takes them all
@@ -30662,6 +30680,8 @@ async function onClick(c, d) {
     if (c === 'on-evhgone') { await onApi('POST', '/api/gm/events/herald/remove', { eventId: d.ev, herald: d.h }); ON.msg = 'Herald gone.'; return onLoadGm(); }
     if (c === 'on-evdgone') { await onApi('POST', '/api/gm/events/decor/remove', { eventId: d.ev, decor: d.d }); ON.msg = 'Prop taken away.'; return onLoadGm(); }
     if (c === 'on-gmhide') { const r = await onApi('POST', '/api/gm/hide', { on: d.on === '1' }); ON.msg = r.unseen ? 'You are unseen. Any act shows you.' : 'You are seen again.'; return onLoadGm(); }
+    if (c === 'on-suspall') { ON.gm.suspAll = !ON.gm.suspAll; return onLoadGm(); }   // PL-03-06
+    if (c === 'on-sxfill') { ON.gm.sxname = d.n; ON.msg = 'Name filled into the mute/suspend form below.'; ccRender(); const el = document.getElementById('on-sxform'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center' }); return; }
     if (c === 'on-gmenrol') { ON.gm.enrol = await onApi('POST', '/api/gm/mfa/enroll', {}); ON.msg = ''; return; }   // PL-11-02
     if (c === 'on-gmkick') { await onApi('POST', '/api/gm/kick', { characterId: d.id }); ON.msg = 'Removed from the realm.'; return onLoadGm(); }
     if (c === 'on-pgclaim') { await onApi('POST', `/api/gm/pages/${+d.id}/claim`, {}); ON.msg = 'Page claimed. The player is told.'; return onLoadGm(); }   // MP-08d
@@ -30694,10 +30714,11 @@ async function onSubmit(form) {
     }
     if (f === 'gmlogin') { if (!v('on-gmpw')) throw { message: 'Enter the Game Master password.' }; const code = v('on-gmcode').replace(/\s/g, ''); await onApi('POST', '/api/gm/login', Object.assign({ password: v('on-gmpw') }, code ? { code } : {})); ON.session.gm = true; ON.msg = 'Welcome, Game Master.'; return onLoadGm(); }
     if (f === 'gmmfa') { const code = v('on-gmmfa').replace(/\s/g, ''); if (!/^\d{6}$/.test(code)) throw { message: 'Enter the 6-digit code.' }; await onApi('POST', '/api/gm/mfa/confirm', { factorId: ON.gm.enrol.factorId, code }); ON.gm.enrol = null; ON.msg = 'Authenticator set up. Now unlock GM tools with the password.'; return onLoadGm(); }   // PL-11-02
+    if (f === 'gmsusp') { const id = +form.dataset.id, note = v('on-susp-' + id).trim(); if (note.length < 3) throw { message: 'Write what you found in a few words.' }; await onApi('POST', `/api/gm/suspicions/${id}/review`, { note }); ON.msg = 'Marked reviewed.'; return onLoadGm(); }   // PL-03-06
     if (f === 'gmlift') { const id = +form.dataset.id, why = v('on-sxlift-' + id).trim(); if (why.length < 8) throw { message: 'Give the reason in a sentence.' }; await onApi('POST', `/api/gm/sanctions/${id}/lift`, { reason: why }); ON.msg = 'Lifted.'; return onLoadGm(); }   // PL-11-01
     if (f === 'gmsanction') { const kind = v('on-sxkind'), name = v('on-sxname').trim(), why = v('on-sxwhy').trim(); if (!name) throw { message: 'Name the character.' }; if (why.length < 8) throw { message: 'Give the reason in a sentence.' };   // PL-11-01
       const b = { kind, characterName: name, reason: why }; if (kind !== 'ban') b.minutes = Math.max(1, Math.round((+v('on-sxhours') || 0) * 60));
-      await onApi('POST', '/api/gm/sanctions', b); ON.msg = kind === 'mute' ? 'Muted.' : kind === 'ban' ? 'Banned.' : 'Suspended.'; return onLoadGm(); }
+      await onApi('POST', '/api/gm/sanctions', b); ON.gm.sxname = null; ON.msg = kind === 'mute' ? 'Muted.' : kind === 'ban' ? 'Banned.' : 'Suspended.'; return onLoadGm(); }
     if (f === 'pgclose') { const id = +form.dataset.id, note = v('on-pgnote-' + id).trim(), reply = v('on-pgreply-' + id).trim(); if (note.length < 3) throw { message: 'Write what was done in a few words.' }; await onApi('POST', `/api/gm/pages/${id}/close`, Object.assign({ note }, reply ? { reply } : {})); ON.msg = 'Page closed.'; return onLoadGm(); }   // MP-08d
     if (f === 'evstart') { const n = v('on-evnew').trim(); if (n.length < 3) throw { message: 'Name the event.' }; await onApi('POST', '/api/gm/events', { name: n }); ON.msg = 'Event started.'; return onLoadGm(); }   // SBX-8
     if (f === 'evspawn') { const ev = form.dataset.ev, why = v('on-evloot-' + ev).trim(), b = Object.assign({ eventId: ev, type: v('on-evtype-' + ev).trim(), count: Math.max(1, Math.min(20, +v('on-evn-' + ev) || 1)) }, onGmAt(v('on-evat-' + ev)));

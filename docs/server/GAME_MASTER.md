@@ -73,6 +73,7 @@ An observer can read the queue.
   are removed) returns `{ factorId, secret, uri, qr }`; `POST /api/gm/mfa/confirm {factorId, code}` verifies it and leaves the
   session at `aal2`. Audited: `gm.mfa_enroll_started`, `gm.mfa_enrolled`, `gm.mfa_enroll_failed`, `gm.mfa_verified`.
 - PL-11-01 bans, suspensions and mutes: [SANCTIONS.md](SANCTIONS.md).
+- PL-03-06 suspicious-activity log (`GET /api/gm/suspicions`, read; `POST /api/gm/suspicions/:id/review`, moderator): [SUSPICIOUS_ACTIVITY.md](SUSPICIOUS_ACTIVITY.md).
 
 ## Roles (MP-09-02)
 

@@ -187,6 +187,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/e2e/network_flow.py` — a desktop and a phone player against the real stack, the phone behind a bad network (a proxy in the script: 100/200/400 ms latency, a silent network switch, offline/online, short and long background): correct resume, each player seen once, a gold drop applied exactly once: `python3 tests/e2e/network_flow.py` (`E2E_WEBKIT=1` for the iPhone 13 profile in WebKit)
 - `tests/gm-smoke/run.py` — Game Master in Chrome, desktop and phone: a wrong password refused, a test hash accepted, the shipped hash is a hash; every creature, role and item in the menu, armor by family; spawning mobs and NPCs and removing them; a whole valorite platemail set; 100 bandages by search; all skills to 100 and one to any value; stats within the cap; god mode, unseen, heal, gold, teleport; the save holds no GM flags and reloads: `python3 tests/gm-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 - `tests/server/gm.test.ts`, `tests/server/unit/gm.test.ts` — Game Master on the server: hashing and config, sign-in needs a session and the password (CSRF, audit, never logged), the allow-list, rate limit, elevation ending with the session, GM tools and a player refused.
+- `tests/server/suspicions.test.ts`, `tests/server/unit/suspicion-watch.test.ts` — the suspicious-activity log (PL-03-06): every signal flags once at its limit, net gold, hashed addresses, the limits from the host secret, moderators review and observers read, audit, metrics carry counts only.
 - `tests/server/sanctions.test.ts` — bans, suspensions and mutes (PL-11-01) and GM two-factor (PL-11-02) against the real server and local Supabase Auth: speech and board posts refused, the player in the world removed with the reason, sign-in refused, admin-only bans, lifting, audit rows, a restart, the GM sign-in stepped up to aal2 with a TOTP code, fail closed.
 - `tests/abeerdoom-smoke/run.py` — Abeerdoom in Chrome: the plan as built, the Crownlands added without moving old towns, every interior, door and anchor reachable on foot, bridges with no water walking, the five timed walks, a deposit at West Bank withdrawn at East Bank after a reload (one copy), Lord Scottish's audience, keepers and guards, old saves in place, drawing cost against Mynoc: `python3 tests/abeerdoom-smoke/run.py Shardfall_v0.113.html`.
 - `tests/chat-smoke/run.py` — overhead chat in Chrome: Enter opens the one-line input, typing never moves or acts, Enter says it over your head, Escape cancels, expiry, burst limit, 100-character cut, a server line over the right character, the phone Say button: `python3 tests/chat-smoke/run.py Shardfall_v0.113.html`
@@ -212,6 +213,24 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
 - `tests/craft-ui-smoke/run.py` — the crafting window (CRAFT-14a) in Chrome: desktop two panes, outcome and odds equal to the rules, tool uses, maker's mark, search over the whole catalogue, favourites, Ready, last made, HUD clear, WASD; landscape and upright phones (one pane, Back); Steam Deck with its controller at Handheld and Normal sizes: `python3 tests/craft-ui-smoke/run.py Shardfall_v0.312.html [chrome] [--shots DIR]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
+
+## vNEXT — A suspicious-activity log for moderators (online)
+
+Launch row PL-03-06. Moderators had no way to see a cheat in progress. The server now flags activity worth a look and never acts
+by itself (`server/src/gm/watch.ts`, `server/src/gm/suspicions.ts`, docs `docs/server/SUSPICIOUS_ACTIVITY.md`, additive migration
+`20261217040000_suspicious_activity.sql`). Built on the sanctions of PL-11-01 below.
+
+- **Signals**, each a count in a sliding window, one flag when it passes its limit: gold gained fast (net of gold put down),
+  items gained from elsewhere fast, skill gains by use, many trades and vendor deals, movement intents faster than the tick (a
+  speed hack's only way in), actions over the rate limit, failed sign-ins from one address, wrong Game Master passwords or codes,
+  many accounts from one address. Addresses are kept only as a keyed hash.
+- **The limits are a host secret** (`SUSPICION_THRESHOLDS`); the public defaults are for development, and the server says so in
+  its log, `/api/metrics` and the GM panel when the secret is missing.
+- **GM panel**: a "Suspicious activity" list (observers read; moderators mark a flag reviewed with a note, and "Mute or suspend…"
+  fills the character into the sanctions form). Every read and review is audited. Each flag is a warn log line and counts in
+  `/api/metrics` (`suspicion`, aggregates only) for the realm watch's alerts.
+- The bot soak fails if any flag is raised.
+- Tests: `tests/server/unit/suspicion-watch.test.ts`, `tests/server/suspicions.test.ts` (new).
 
 ## vNEXT — Bans, suspensions, mutes and Game Master two-factor sign-in (online)
 
