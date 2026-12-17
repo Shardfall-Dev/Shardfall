@@ -15,7 +15,7 @@ const CW = { q: '', filter: 'all', wide: false, listKey: '', ls: 0, ds: 0, dKey:
 const cwFavs = () => Array.isArray(SETTINGS.craftFav) ? SETTINGS.craftFav : (SETTINGS.craftFav = []);
 const cwIsFav = id => cwFavs().includes(id);
 const cwLast = st => (SETTINGS.craftLast && SETTINGS.craftLast[st]) || null;
-const CW_STN = { forge: 'forge', anvil: 'anvil', bench: 'workbench', still: 'alchemy still', fire: 'cooking fire', any: '' };
+const CW_STN = { forge: 'forge', anvil: 'anvil', bench: 'workbench', still: 'alchemy still', fire: 'cooking fire', spin: 'spinning wheel', loom: 'loom', any: '' };   // spin, loom: CRAFT-06 (src/textiles.js)
 const cwStnName = r => r.station === 'any' ? SF.SKILL[r.skill].n : CW_STN[r.station] || r.station;
 /* a recipe made at this window's station (the forge window also shows the anvil's, as before) */
 const cwHere = r => FAMILY[CUI.st].includes(r.station) && (!FAMILY_SKILL[CUI.st] || r.skill === FAMILY_SKILL[CUI.st]);
