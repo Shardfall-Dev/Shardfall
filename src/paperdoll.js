@@ -12,7 +12,7 @@
        the hand closed into a fist round the grip (a fist painted per glove set, or a bare one in the skin tone). The arm stays
        the suit's own, so a sleeve, a gauntlet or bare skin always matches what is worn. Weapons outside the families fall back
        to the medieval equipment art (src/equipment-art.js).
-   Not painted yet (listed under the portrait, never drawn wrong): cloaks, robes, tabards, aprons and jewellery; a shirt,
+   Not painted yet (listed under the portrait, never drawn wrong): cloaks, robes, tabards and aprons; a shirt,
    trousers, belt and boots are the painting's own (the shirt in the creator's colour; dyes are not shown). Drawn to a 300 × 420 canvas.
 
    Where it shows: the Character window (the big portrait; the small 3D figure stays beside it as the world view), and the paper
@@ -39,7 +39,9 @@ function pdArtLoad(done) {
 const PD_SET = id => /^plate/.test(id) ? 'plate' : /^chain/.test(id) ? 'chain' : /^ringmail/.test(id) ? 'ring' : /^studded/.test(id) ? 'studded' : /^leather/.test(id) ? 'leather' : /^bone/.test(id) ? 'bone' : /^dragon/.test(id) ? 'dragon' : null;
 const PD_BASE = new Set(['weapon', 'shirt', 'trousers', 'belt']);   // the weapon is drawn on its own; the painting already wears a shirt (in the creator's colour), trousers, a belt and boots
 /* what to draw for an outfit: [{ k: layer id, it: the item for its material }] back to front, and the worn pieces with no painting */
-function pdPlan(equip) {
+const PD_ROYAL = ['royal_legs', 'royal_feet', 'royal_chest', 'royal_neck', 'royal_arms', 'royal_hands', 'helm_royal_crown'];   // Lord Scottish's armour, cape and crown: painted, not items (AB_ROYAL in src/abeerdoom.js)
+function pdPlan(equip, royal) {
+  if (royal) return { layers: PD_ROYAL.map(k => ({ k, it: null })), missing: [] };   // it replaces whatever his royal outfit would draw
   const q = equip || {}, out = [], missing = [], body = (s, it) => { const set = it && PD_SET(it.id); return set ? set + '_' + s : null; };
   const add = (k, it) => { if (k) out.push({ k, it }); };
   const legs = body('legs', q.legs), chest = body('chest', q.chest);
@@ -49,13 +51,13 @@ function pdPlan(equip) {
   add(body('neck', q.neck), q.neck); add(body('arms', q.arms), q.arms); add(body('hands', q.hands), q.hands);
   const hm = q.head && typeof HERO3D !== 'undefined' && HERO3D.helmets && HERO3D.helmets[q.head.id]; add(hm ? 'helm_' + hm : null, q.head);
   const two = q.weapon && EQ.twoHanded(q.weapon), sm = !two && q.shield && typeof HERO3D !== 'undefined' && HERO3D.shields && HERO3D.shields[q.shield.id]; add(sm ? 'shield_' + sm : null, q.shield);
-  const drawn = new Set(out.map(o => o.it));
+  const drawn = new Set(out.map(o => o.it)); for (const s of ['ring', 'bracelet', 'necklace']) if (q[s]) drawn.add(q[s]);   // gold jewellery, painted by pdJewels
   for (const s of Object.keys(q)) { const it = q[s]; if (!it || !SF.ITEMS[it.id] || drawn.has(it) || PD_BASE.has(s) || (s === 'feet' && /^(boots|shoes|sandals)/.test(it.id))) continue; if (s === 'shield' && two) continue; missing.push(SF.itemName ? SF.itemName(it) : it.id); }
   return { layers: out, missing };
 }
 /* a layer in its item's material, cached (the tint is a pixel pass over the layer's own box) */
 function pdLayerCanvas(L, k, it) {
-  const spec = typeof matTintSpec === 'function' ? matTintSpec(it) : null; if (!spec) return L.im;
+  const spec = it && typeof matTintSpec === 'function' ? matTintSpec(it) : null; if (!spec) return L.im;
   const key = k + '|' + spec.key; let c = PDA.tint.get(key); if (c) return c;
   c = document.createElement('canvas'); c.width = L.w; c.height = L.h; const g = c.getContext('2d'); g.drawImage(L.im, 0, 0);
   try { const d = g.getImageData(0, 0, L.w, L.h); matTintPixels(d.data, spec); g.putImageData(d, 0, 0); } catch (_) { return L.im; }
@@ -122,12 +124,24 @@ function pdWeaponIcon(g, b, it) {
     PDA.tint.set(key, c); }
   const hand = SF.PAPERDOLL_ART.hands[b].right, s = 150; g.save(); g.imageSmoothingQuality = 'high'; g.drawImage(c, hand[0] - s * .2, hand[1] - s * .8, s, s); g.restore(); return true;
 }
+/* gold jewellery on the painted figure (too small to show on the world figure). A piece covered by armour is not drawn. */
+const PD_JEWEL = { m: { neck: [140, 161, 81, 105], wrist: [199, 214, 215], finger: [206, 236] }, f: { neck: [140, 161, 84, 107], wrist: [202, 214, 209], finger: [208, 228] } };
+function pdJewels(g, b, q) {
+  const J = PD_JEWEL[b], gold = '#e8bc48', dark = '#6a4a12', lite = '#fff0b0';
+  const line = (path, w) => { g.lineCap = 'round'; for (const [c, lw] of [[dark, w + 1.4], [gold, w]]) { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); path(); g.stroke(); } };
+  const bead = (x, y, r) => { g.fillStyle = dark; g.beginPath(); g.arc(x, y, r + .8, 0, 7); g.fill(); g.fillStyle = gold; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.fillStyle = lite; g.fillRect(x - 1, y - 1, 1.2, 1.2); };
+  g.save();
+  if (q.necklace && !q.chest && !q.neck) { const [x0, x1, y0, y1] = J.neck, mx = (x0 + x1) / 2; line(() => { g.moveTo(x0, y0); g.quadraticCurveTo(mx, 2 * y1 - y0, x1, y0); }, 1.6); bead(mx, y1 + 2.5, 3); }
+  if (q.bracelet && !q.hands && !q.arms) { const [x0, x1, y] = J.wrist; line(() => { g.moveTo(x0, y); g.quadraticCurveTo((x0 + x1) / 2, y + 3, x1, y - 1); }, 2.6); }
+  if (q.ring && !q.hands) { const [x, y] = J.finger; bead(x, y, 1.6); }
+  g.restore();
+}
 /* ch = { look, equip, ghost } → { canvas (300 × 420), missing: [names] } or null while the art decodes */
 function pdCompose(ch, onReady) {
   if (!pdArtLoad(onReady) || typeof ccPaperCanvas !== 'function') return null;
   const look = SF.CREATION.normalizeLook(ch.look || {}), b = look.body === 'female' ? 'f' : 'm', hm = ch.equip && ch.equip.head && typeof HERO3D !== 'undefined' && HERO3D.helmets && HERO3D.helmets[ch.equip.head.id];
   const base = ccPaperCanvas(hm ? Object.assign({}, look, { hairStyle: 'bald' }) : look, onReady); if (!base) return null;   // under a helmet the painted hair is left off, so long hair never shows through the metal (the beard stays)
-  const A = SF.PAPERDOLL_ART, T = PDA.L[b] || {}, plan = pdPlan(ch.equip);
+  const A = SF.PAPERDOLL_ART, T = PDA.L[b] || {}, plan = pdPlan(ch.equip, ch.royal);
   const c = document.createElement('canvas'); c.width = A.w; c.height = A.h; const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
   g.drawImage(base, 0, 0, A.w, A.h);
   g.globalCompositeOperation = 'destination-out'; for (const o of plan.layers) { const L = T[o.k]; if (L && L.er) g.drawImage(L.er, L.x, L.y); }   // slimmer armour: no linen sticking out
@@ -136,8 +150,8 @@ function pdCompose(ch, onReady) {
   const q = ch.equip || {}, wf = q.weapon && PD_WOF[q.weapon.id], HW = wf && PDA.H && PDA.H[wf];
   if (HW) {   // the weapon hangs from the right hand (the viewer's left), closed into a fist round its grip: the worn glove's fist, else a bare one
     const hs = q.hands && PD_SET(q.hands.id), as = q.arms && PD_SET(q.arms.id), cs = q.chest && PD_SET(q.chest.id);
-    const fk = hs && T['fist_' + hs] ? hs : [as, cs].find(x => x && T['fist_' + x] && T['fist_' + x].bare) || 'base', FL = T['fist_' + fk];
-    const fit = fk === hs ? q.hands : fk === as ? q.arms : fk === cs ? q.chest : null;
+    const fk = ch.royal && T.fist_royal ? 'royal' : hs && T['fist_' + hs] ? hs : [as, cs].find(x => x && T['fist_' + x] && T['fist_' + x].bare) || 'base', FL = T['fist_' + fk];
+    const fit = fk === 'royal' ? null : fk === hs ? q.hands : fk === as ? q.arms : fk === cs ? q.chest : null;
     if (FL && FL.grip) {
       if (FL.er) { g.globalCompositeOperation = 'destination-out'; g.drawImage(FL.er, FL.x, FL.y); g.globalCompositeOperation = 'source-over'; }   // the open hand goes
       const k = HW.len * (A.figh[b] || 400) / HW.h, wc = document.createElement('canvas'); wc.width = A.w; wc.height = A.h; const wg = wc.getContext('2d'); wg.imageSmoothingQuality = 'high';
@@ -147,6 +161,7 @@ function pdCompose(ch, onReady) {
       g.drawImage(pdWeaponPainted(FL, 'fist_' + fk, fit, look, null, null), FL.x, FL.y);   // the fingers over the grip, in the glove's material or the skin tone
     }
   } else if (q.weapon && !pdWeapon(g, b, q.weapon, look)) plan.missing.push(SF.itemName ? SF.itemName(q.weapon) : q.weapon.id);
+  if (!ch.royal) pdJewels(g, b, q);
   if (ch.ghost) { const d = g.getImageData(0, 0, A.w, A.h), a = d.data; for (let i = 0; i < a.length; i += 4) { if (!a[i + 3]) continue; const l = (a[i] + a[i + 1] + a[i + 2]) / 3; a[i] = l * .7 + 40; a[i + 1] = l * .8 + 55; a[i + 2] = l + 80; a[i + 3] *= .7; } g.putImageData(d, 0, 0); }
   return { canvas: c, missing: plan.missing };
 }
@@ -170,7 +185,7 @@ function pdCharOf(e) {
   }
   const D = SF.WARDROBE && SF.WARDROBE.resolve(e, wdCtx(e)); if (!D) return null;
   const look = wdLook(D); if (D.palette && D.palette.p) look.clothingColor = pdNearestCloth(D.palette.p);
-  return { look, equip: wdEquip(D), ghost: false, name: e.name, title: e.title || pdRoleName(D.role, D.rank) };
+  return { look, equip: wdEquip(D), royal: e.role === 'king', ghost: false, name: e.name, title: e.title || pdRoleName(D.role, D.rank) };
 }
 const pdRoleName = (r, rank) => { const s = String(rank || r || '').replace(/[_-]+/g, ' ').trim(); return s ? s[0].toUpperCase() + s.slice(1) : ''; };
 function pdNearestCloth(hex) {   // the wardrobe's palette colour → the closest creator shirt colour (the painting's tunic recolour takes creator ids)
@@ -187,11 +202,11 @@ function renderPdWin() {
   if (!el) { el = document.createElement('div'); el.id = 'pdwin'; el.className = 'sfwin'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Paper doll'); document.body.appendChild(el);
     el.addEventListener('click', ev => { if (ev.target.closest('[data-pdx]')) { ev.stopPropagation(); closePaperdoll(); } }); }
   const ch = pdCharOf(e); if (!ch) return closePaperdoll();
-  const sig = JSON.stringify([ch.name, ch.title, SF.CREATION.lookKey(SF.CREATION.normalizeLook(ch.look || {})), ch.ghost, Object.entries(ch.equip || {}).map(([k, i]) => i ? [k, i.id, i.material, i.sec, i.dye] : 0)]);
+  const sig = JSON.stringify([ch.name, ch.title, SF.CREATION.lookKey(SF.CREATION.normalizeLook(ch.look || {})), ch.ghost, !!ch.royal, Object.entries(ch.equip || {}).map(([k, i]) => i ? [k, i.id, i.material, i.sec, i.dye] : 0)]);
   if (sig === PDW.sig && !el.hidden) return; PDW.sig = sig;
-  const worn = Object.entries(ch.equip || {}).filter(([, i]) => i && SF.ITEMS[i.id]);
+  const worn = ch.royal ? [] : Object.entries(ch.equip || {}).filter(([, i]) => i && SF.ITEMS[i.id]);
   el.innerHTML = `<div class="pdh sfh"><b>${esc(ch.name || 'Someone')}</b><button class="x" data-pdx aria-label="Close paper doll">×</button></div>
-    <div class="pdfig"><canvas id="pdwcv" width="300" height="420" role="img" aria-label="${esc((ch.name || 'Someone') + (worn.length ? ' wearing ' + worn.map(([, i]) => SF.itemName(i)).join(', ') : ''))}"></canvas></div>
+    <div class="pdfig"><canvas id="pdwcv" width="300" height="420" role="img" aria-label="${esc((ch.name || 'Someone') + (ch.royal ? ' in royal armour, a crimson cape and a gold crown' : worn.length ? ' wearing ' + worn.map(([, i]) => SF.itemName(i)).join(', ') : ''))}"></canvas></div>
     <div class="pdname">${esc(ch.name || '')}${ch.title ? ' <span>' + esc(ch.title) + '</span>' : ''}</div>
     <div class="pdworn">${worn.map(([, i]) => `<span title="${esc(SF.itemName(i))}">${bagIcon(i, 26)}</span>`).join('')}</div><p class="note pdmiss" id="pdwmiss"></p>`;
   el.hidden = false; if (typeof winOpened === 'function') winOpened('pdwin');

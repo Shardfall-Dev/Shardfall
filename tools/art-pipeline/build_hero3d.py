@@ -68,6 +68,8 @@ def jobs_for(C, o, body):
     if o['weapons']: keys = [k for k in o['weapons'].split(',') if k in keys]
     fam = {v[0]: v[1] for k, v in C['weapons'].items() if k != 'about'}
     J = [('outfit_' + s, 'outfit', list(C['clips'])) for s in outfits]
+    for n, S in (C.get('special') or {}).items():   # one-off outfits repainted from a fitted one (the king's royal plate)
+        if n != 'about' and body in S['bodies'] and (not o['outfits'] or n in o['outfits'].split(',')): J.append(('outfit_' + n, 'outfit', list(C['clips'])))
     J += [('weapon_' + k, 'weapon', ['Idle', 'Walk', 'Run', 'WarIdle', 'WarWalk', 'WarRun', C['families'][fam[k]], 'Cast1h', 'Hit', 'Death']) for k in keys]   # UO shows the weapon in hand at peace too
     for kind, pre in (('helmets', 'helm'), ('shields', 'shield'), ('necks', 'neck'), ('belts', 'belt')):   # v0.88: overlay sheets for the head and the off hand; gorgets and belts (gear pieces)
         T = C.get(kind) or {}; ks = sorted({v for k, v in T.items() if k not in ('about', 'clips')})
@@ -133,7 +135,11 @@ def main():
         J = jobs_for(C, o, body)
         for job, layer, clips in J:
             blend = os.path.join(W, '%s_%s.blend' % (body, job))
-            if layer == 'outfit' and job.endswith('_helmed') and 'fit' in steps and stale(blend, o):   # strip_hair.py on the set's merged outfit
+            sp = (C.get('special') or {}).get(job[len('outfit_'):]) if layer == 'outfit' else None
+            if sp:
+                if 'fit' in steps and stale(blend, o):
+                    blender(o, os.path.join(W, '%s_outfit_%s.blend' % (body, sp['base'])), sp['script'], [os.path.abspath(os.path.join(ROOT, blend))], os.path.join(ROOT, W, 'logs', '%s_%s.log' % (body, job)))
+            elif layer == 'outfit' and job.endswith('_helmed') and 'fit' in steps and stale(blend, o):   # strip_hair.py on the set's merged outfit
                 s = job[len('outfit_'):-len('_helmed')]; base = os.path.join(W, '%s_outfit_%s.blend' % (body, s))
                 if not os.path.exists(os.path.join(ROOT, base)): raise SystemExit('build_hero3d: %s needs %s: build outfit_%s first (--outfits %s)' % (job, base, s, s))
                 blender(o, base, 'strip_hair.py', [os.path.abspath(os.path.join(ROOT, blend)), '--report', os.path.abspath(os.path.join(ROOT, W, 'logs', '%s_%s.json' % (body, job)))],
