@@ -4,6 +4,12 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Camp trips and adventurers walk round fences (AI audit stage 6)
+
+- Online, a camp trip's leader walking a leg in sight now goes round a fence (the pets' walk, `followTo`, from the walks-home search budget, not raised) instead of sliding along it until the leg's 90 s run out; a packmate fallen more than 5 m behind its leader finds its way the same way, and on a trip the others keep up with their walking leader. An adventurer walking in sight goes round what is in its way (walkround.ts, the realm's small walk-round budget) instead of sliding until it gives its target up. Out of sight both still hop as before.
+- Mynoc cemetery fence: a trip leg across it was stuck 3.8 m off for the whole leg (then skipped); now walked round by the gate in 21 s. An adventurer: stuck 3.95 m off for 40 s; now there in 13 s. No jumps.
+- creatures.ts `tripStep`, `idle` (followers), `followTo`; adventurers.ts `straight`; world.ts adventurers' host `round`. Tests: `tests/server/unit/ai-nav-trips.test.ts`; `adventurer-outlaws.test.ts` keeps the two characters beside Vesk while he hunts (he now roams off across his ground).
+
 ## v0.319 — Pets, escorted travellers and Hale walk round fences instead of jumping (AI audit stage 5)
 
 - Online, a pet or summon following its owner (or sent at a creature) that is held by a fence now walks round it: judged by ground gained over 1 s (along its path once it has one), with a tile route from the walks-home search budget (sliced, not raised). The Mynoc cemetery case: before, it stayed pressed 3.95 m from its owner until they were 24 m off; now it is beside them in about 13 s. The 24 m catch-up (stairs, a recall) is unchanged.

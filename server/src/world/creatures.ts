@@ -155,7 +155,7 @@ export interface Creature {
   state: CreatureState; act: string; target: number; threat: number; fleeUntil: number; fleeT0: number; preyTired: number;
   crowd?: MV.CrowdState;   // crowd steering (townsfolk.ts crowdDir), never saved
   retNav?: RetNav;   // 2026-12-17: walking home round a fence (never saved)
-  petNav?: RetNav;   // 2026-12-17 (stage 5): a pet or summon walking to its owner or its quarry round a fence (never saved)
+  petNav?: RetNav;   // 2026-12-17 (stage 5): a pet or summon walking to its owner or its quarry round a fence; stage 6: a trip's leader on its leg, a packmate fallen behind its leader (never saved)
   chaseNav?: { clear: boolean; clearAt: number; path: number[][] | null; wi: number; gx: number; gy: number; planAt: number; failT: number; seenAt: number; sp: { t: number; x: number; y: number } | null; stalls?: number };   // game.js monChaseStep (never saved)
   wx: number; wy: number; wt: number; wStuck: number; thinkAt: number; leader: Creature | null; seenAt: number; why: string;
   led?: true;   // GA2 tick spikes: it has been some creature's leader (or a trip's), so its removal must clear the references to it
@@ -434,6 +434,7 @@ export class Population {
      round on a tile path from the walks-home budget (sliced, RETURN), planned again when the goal has moved FOLLOW.moved m. Never a jump. */
   private followTo(c: Creature, gx: number, gy: number, spd: number) {
     const F = c.petNav || (c.petNav = { path: null, wi: 1, planAt: 0, route: false, prog: null, stuck: 0, gx, gy });
+    if (F.prog && this.t - F.prog.t > FOLLOW.window * 3) { F.prog = null; F.route = false; F.path = null; F.search = undefined; }   // stage 6: a walk begun afresh (it was walking straight or still)
     if (this.immobile(c)) { F.prog = null; return; }
     const d = Math.hypot(gx - c.s.x, gy - c.s.y), P0 = F.path;
     const m = P0 && F.rest ? Math.hypot(P0[F.wi][0] - c.s.x, P0[F.wi][1] - c.s.y) + F.rest[F.wi] : d;   // on a path, ground gained along it (by a gate it first walks away)
@@ -844,7 +845,7 @@ export class Population {
     if (c.trip && c.trip.leader === c) { if (this.seen(c)) this.tripStep(c, period); else c.act = c.trip.kind + ' (on its way)'; return; }   // out of sight the trip hops (tripAdvance)   // MP-04-04b: a trip's leader walks its route; the rest follow it
     if (L && this.creatures.has(L)) {
       const ox = ((c.nid % 3) - 1) * 1.6, oy = 1.4 + (c.nid % 2) * .8, gx = L.s.x + ox, gy = L.s.y + oy, dd = Math.hypot(gx - c.s.x, gy - c.s.y);
-      if (dd > 1.2) this.stepTo(c, gx, gy, d.speed * (dd > 5 ? .75 : .4)); c.act = 'following'; return;
+      if (dd > 5) this.followTo(c, gx, gy, d.speed * .75); else if (dd > 1.2) this.stepTo(c, gx, gy, d.speed * (c.trip ? TRIP_PACE + .1 : .4)); c.act = 'following'; return;   // stage 6: fallen behind its leader (round a fence), it finds its way; on a trip it keeps up with a leader walking at TRIP_PACE (at .4 it hung 5 m back, closing only while the leader slid at a fence)
     }
     if (act === 'sleep') { c.act = 'asleep'; return; }
     const rad = (d.terr || 12) * (act === 'active' ? 1 : .3) * (d.night && act === 'active' ? 1.6 : 1);
@@ -974,7 +975,7 @@ export class Population {
     if (!c.trip) { c.act = 'idle'; return; }   // home: the trip is over
     if (!g) { c.act = this.tripWaitAct(tr); return; }
     if (Math.hypot(g.x - c.s.x, g.y - c.s.y) < 3) { if (tr.phase !== 'home') { tr.i++; tr.legAt = this.t; } return; }
-    this.stepTo(c, g.x, g.y, c.d.speed * TRIP_PACE); c.anchor = { x: c.s.x, y: c.s.y };
+    this.followTo(c, g.x, g.y, c.d.speed * TRIP_PACE); c.anchor = { x: c.s.x, y: c.s.y };   // 2026-12-17 (stage 6): round a fence, not slid along it until the leg's time runs out
     c.act = tr.kind + (tr.phase === 'out' ? ' (out)' : ' (home)');
   }
   /* far from everyone: the trip goes on at the same pace, waypoint to waypoint, its members beside their leader */
