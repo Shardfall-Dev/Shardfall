@@ -4,6 +4,13 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Falls, hits, riding and polearm lunges are no longer cut off; Character window header fits on handhelds
+
+- Art: Death, Hit, Ride, RideRun and Polearm sheets get their own frame box (`clips.<name>.box` = width, height, anchor x, anchor y in
+  `tools/art-pipeline/configs/hero3d_v1.json`) and were re-rendered for every layer, both bodies, on the owner's PC (0 Ludo credits).
+  The other clips keep the 128 px cell. `h3Box` in `src/game.js` draws them.
+- UI: at Handheld size the Character window shows the name and title on two lines instead of cutting both off.
+
 ## v0.320 — Creatures killed mid-tick no longer linger on the map (server slowdown after hours)
 
 - Server: a creature killed by another creature during the creatures' step (a bite, a camp fight) was still stepped later in that
