@@ -196,3 +196,20 @@ every ordinary tool has a player route; properties survive every transfer; the s
 daily profession quests, profession classes, soulbinding or buff stacking; no recursive quality; original art only; depth over
 catalogue size. Recipe, item and price changes regenerate `docs/crafting/manifests/` with `node tools/crafting/registry.js`.
 
+
+## Public launch: proof before opening (owner, 2026-12-16 and 2026-12-17)
+
+Public Launch Masterplan V1.0 (owner brief, 2026-12-16): the objective is a stable, secure, professionally operated realm, not
+more features. `docs/launch/` holds the plan, tracker, release gates, risks and go/no-go. No gate passes without evidence;
+emulation never certifies hardware; an in-process run never certifies hosted capacity; launch never happens without the owner's
+explicit go; never sacrifice player data integrity to meet a date. Optional content (continents, cities, dungeons, castles,
+professions, big art overhauls) waits until after launch unless a defect makes it release-critical.
+
+Launch capacity (owner, 2026-12-17): "server needs to be ready for at least 100 players. maybe more". The capacity gate is 100
+concurrent players with measured headroom to about 200, on the production machine size.
+
+Private server repository (owner, 2026-12-17): not before launch. The history is already public; instead a second attacker-style
+audit runs on the release candidate and the server logs suspicious activity with thresholds held in secret configuration.
+
+Cloudflare Access (owner, 2026-12-17, "yes"): `anniabreen.com/play` (the offline test build) sits behind Cloudflare Access with
+an email one-time PIN and an allow-list he chooses, after the site records go orange cloud (`docs/launch/OWNER_STEPS.md` 4b).
