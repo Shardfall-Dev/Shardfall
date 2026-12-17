@@ -4,7 +4,7 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
-## vNEXT — Security audit fixes (PL-05-02)
+## v0.315 — Security audit fixes (PL-05-02)
 
 The launch security audit's confirmed findings, fixed with regression tests (`tests/server/pl05-security.test.ts`, all seven fail on the old code). Full report: `docs/security/PL05_AUDIT_2026-12-17.md`.
 
@@ -13,7 +13,7 @@ The launch security audit's confirmed findings, fixed with regression tests (`te
 - The Game Master password hash runs only for allow-listed accounts and one at a time; `/api/ready` shares one probe for 5 s; character creation is limited per address, not per cookie.
 - New character names cannot pass for staff or the king ("Game Master", "GM …", "Admin", "Lord Scottish", "Seer"…) or mix Latin with Cyrillic or Greek letters. House names drop bidi and zero-width characters. Rune tome commands check their item ids. A hidden character opening a door is no longer named to watchers. Open sockets recheck their session with Supabase Auth. The dev compose services listen on 127.0.0.1 only.
 
-## vNEXT — PvP rules before launch: moongate escape, Greenhands help no outlaws, walls stop sight
+## v0.315 — PvP rules before launch: moongate escape, Greenhands help no outlaws, walls stop sight
 
 Owner calls of 2026-12-17 on the PL-05 security audit (O-01, O-02, O-03; full text in `docs/STANDING_DECISIONS.md`).
 
@@ -23,7 +23,7 @@ Owner calls of 2026-12-17 on the PL-05 security audit (O-01, O-02, O-03; full te
 - **Town walls and shut doors stop sight** (O-01): the town kit's walls and corner posts (`SF_COLLISION.SIGHT_WALL`) and closed doors now block line of sight in the game (`los`) and on the server (`Population.los`) through one shared test, `SF_COLLISION.sightCut`. Spells, arrows, melee and Blink Step no longer pass through buildings online, and creatures no longer see through them. The exported world carries which colliders are sight walls (`sight` in the world header, part of the hash), so `server/data/` is re-exported (`tools/export-world.py`, world hash changes; nothing else moved) and `tools/release-manifest.js` rerun.
 - Tests: `tests/server/unit/pvp-rules-pl05.test.ts` (heal/boon/bandage refused with the prompt, trade and party both ways, walls and doors stop the server's sight, a bolt across a wall is refused), `tests/greenhand.test.js` and `tests/greenhand-smoke/run.py` updated for the new line and the aid rule.
 
-## vNEXT — A suspicious-activity log for moderators (online)
+## v0.315 — A suspicious-activity log for moderators (online)
 
 Launch row PL-03-06. Moderators had no way to see a cheat in progress. The server now flags activity worth a look and never acts
 by itself (`server/src/gm/watch.ts`, `server/src/gm/suspicions.ts`, docs `docs/server/SUSPICIOUS_ACTIVITY.md`, additive migration
@@ -41,7 +41,7 @@ by itself (`server/src/gm/watch.ts`, `server/src/gm/suspicions.ts`, docs `docs/s
 - The bot soak fails if any flag is raised.
 - Tests: `tests/server/unit/suspicion-watch.test.ts`, `tests/server/suspicions.test.ts` (new).
 
-## vNEXT — Bans, suspensions, mutes and Game Master two-factor sign-in (online)
+## v0.315 — Bans, suspensions, mutes and Game Master two-factor sign-in (online)
 
 Launch rows PL-11-01 and PL-11-02. The online realm had no way to keep a harasser or a cheater out, and a Game Master needed only
 a password.
@@ -58,12 +58,12 @@ a password.
   unreadable token or an unreachable sign-in service all refuse (fail closed).
 - Tests: `tests/server/sanctions.test.ts` (new), `tests/server/unit/gm-roles.test.ts`.
 
-## vNEXT — Merchant payouts never carry you past your limit (launch QA 12-17, finding 3)
+## v0.315 — Merchant payouts never carry you past your limit (launch QA 12-17, finding 3)
 
 - Selling to a keeper used to add its gold to the backpack with no carrying check, offline (market on and off) and online. Now the full payout still arrives, but the coins that fit go to the backpack and the rest straight into the bank, with a line saying so (the architect's deed buy-back rule, #596). One switch, `SF.PAYOUT_OVERFLOW` in `src/equipment.js` (`'bank'` default, `'refuse'` refuses the sale before anything moves); game `ACT.sell` and server `economy.ts sell` (plain and trade-good paths) both use `EQ.payGold` / `EQ.payRefused`.
 - Tests: `tests/server/unit/sell-capacity.test.ts` (6, red on main), `tests/backpack-smoke/sell-weight.py` (runs in the backpack job); the D-03 purse test now counts pack + bank.
 
-## vNEXT — A dead pack animal's load comes up in trips (launch QA 12-17)
+## v0.315 — A dead pack animal's load comes up in trips (launch QA 12-17)
 
 - When a pack horse or mule dies, is released or runs wild, its pack falls as a pile; five loads of ore merged into one stack heavier than you can carry used to be stuck: **Take**, **Half** and **Take all** all refused and the pile crumbled after 10 minutes. Now Take and Half take the most of that stack that fits ("You take 71 of 300: the rest is too heavy to carry"), and **Take all** no longer stops at the first refusal: it takes every whole thing that fits first (a light valuable behind a heavy stack is not left), then as much of the rest as fits. The same for any body or pile, offline and online.
 - Never over the carrying limit, never more than asked, nothing when not one unit fits; a non-stacking item never splits. Range, loot rights, crimes, expiry and the journal are unchanged. Rules `SF.EQ.pickupMost` / `SF.EQ.takeAll` (`src/equipment.js`), server `World.itemOp` take/takeall. Tests: `tests/server/unit/pack-pile.test.ts` (death, release, loyalty loss, two looters, expiry, conservation), `tests/equipment.test.js`, pack pile section of `tests/pet-smoke/run.py`.
@@ -282,7 +282,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/nameplate-smoke/run.py` — overhead names in Chrome: every drawn actor named with nothing selected, measured heights (rat, person, troll, boss), notoriety, hostility and ownership colours and tags, zoom, six overlapping rats, deterministic layout, selection, hidden / invisible / not drawn, ghost, Menu → Names, phone portrait and landscape, save and reload: `python3 tests/nameplate-smoke/run.py Shardfall_v0.113.html [chrome] [screenshot-dir]`
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.113.html`
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
-- `tests/craft-ui-smoke/run.py` — the crafting window (CRAFT-14a) in Chrome: desktop two panes, outcome and odds equal to the rules, tool uses, maker's mark, search over the whole catalogue, favourites, Ready, last made, HUD clear, WASD; landscape and upright phones (one pane, Back); Steam Deck with its controller at Handheld and Normal sizes: `python3 tests/craft-ui-smoke/run.py Shardfall_v0.314.html [chrome] [--shots DIR]`
+- `tests/craft-ui-smoke/run.py` — the crafting window (CRAFT-14a) in Chrome: desktop two panes, outcome and odds equal to the rules, tool uses, maker's mark, search over the whole catalogue, favourites, Ready, last made, HUD clear, WASD; landscape and upright phones (one pane, Back); Steam Deck with its controller at Handheld and Normal sizes: `python3 tests/craft-ui-smoke/run.py Shardfall_v0.315.html [chrome] [--shots DIR]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
 ## v0.314 — Lord Scottish's royal armour, and jewellery on the paper doll
