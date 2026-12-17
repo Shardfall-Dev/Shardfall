@@ -222,6 +222,11 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - Art: Ludo `editImage` picks of the creation figures (14 suits, 20 helmets, 8 shields, 16 fists) and 12 `createImage` weapon paintings, about 106 credits with retries, owner-approved; `tools/art-pipeline/build_paperdoll_gear.py --embed` cuts them into layers (`assets/art/creation/paperdoll-v1/gear-pack/`, `src/paperdoll-art.js`). No save change.
 - `src/paperdoll.js`, test `tests/paperdoll-smoke/run.py` (painted doll per set, valorite colour, every weapon has a held painting and every glove set a fist on both bodies, a townsperson's doll, Escape).
 
+## vNEXT — Server security updates: web framework and WebSocket library (launch PL-05-01)
+
+- `fastify` 5.8.5 → 5.12.10, `ws` 8.21.3 → 8.23.3, `@fastify/static` 8.2.0 → 11.0.0: clears all 3 high and 2 moderate `npm audit --omit=dev` advisories (one is a memory-exhaustion attack on WebSocket servers). Nothing changes for players.
+- Fastify 5.12 stopped honouring a bare proxy hop count (`TRUST_PROXY=1`): every player would have shared the proxy's address, so the per-address connection and rate limits would have become realm-wide. `server/src/config/trust-proxy.ts` keeps the hop count but believes forwarded addresses only when the direct peer is a private address (Fly.io's proxy); a client that reaches the server directly is never believed. Tests: `tests/server/unit/trust-proxy.test.ts`, `origin-lock.test.ts`.
+
 ## vNEXT — Website fixes from the launch audit (no game change)
 
 Website and wiki only. The launch website audit of 2026-12-16 (branch `qa/launch-website-audit-2026-12-16`,
