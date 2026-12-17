@@ -4,7 +4,7 @@ Maintained by the launch-lead thread; every change to a row names its evidence. 
 Status words as defined there (verified / merged / deployed / tested / certified / unverified / blocked). Priority: P0 blocks the
 closed beta, P1 blocks public launch, P2 after launch. Owner "lead" = the launch-lead thread; "owner" = Asmax by hand.
 
-Last update: 2026-12-16 23:55 UTC.
+Last update: 2026-12-17 00:40 UTC.
 
 ## PL-01 Production infrastructure
 
@@ -64,8 +64,8 @@ Last update: 2026-12-16 23:55 UTC.
 | Id | Task | Owner | Depends | Pri | Acceptance | Evidence / PR | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | PL-05-01 | Dependency vulnerabilities: fastify, ws (non-major fixes), @fastify/static (major) | lead | — | P0 | `npm audit --omit=dev` 0 high | audit 2026-12-16: 3 high, 2 moderate → 0 in #599 (also keeps player IPs right: Fastify 5.12 ignores bare hop counts) | in PR #599 |
-| PL-05-02 | Independent adversarial audit of the trust boundary (brief list) | worker (Opus high, security agent) | — | P0 | findings by severity; confirmed ones with regression tests | earlier QA programmes #434/#492/#506 | open (worker requested) |
-| PL-05-03 | History secret scan (full history, gitleaks) | lead | — | P0 | 0 findings or rotated | gitleaks on PRs since #557 | open |
+| PL-05-02 | Independent adversarial audit of the trust boundary (brief list) | worker (Opus high, security agent) | — | P0 | findings by severity; confirmed ones with regression tests | #603, report `docs/security/PL05_AUDIT_2026-12-17.md`: 0 critical; 2 high + 4 medium + 6 low confirmed and fixed with failing-then-passing tests (`tests/server/pl05-security.test.ts`); open: 3 medium (server spells/arrows pass town building walls, needs its own thread) + 6 low; 2 owner calls; gitleaks clean | in PR; re-audit after #599 + #603 land |
+| PL-05-03 | History secret scan (full history, gitleaks) | lead | — | P0 | 0 findings or rotated | 12-14 full-history run clean; 12-17 audit run clean (#603) | **verified** |
 | PL-05-04 | Stored content (books, names, adverts, help pages) escaping | worker | 05-02 | P0 | tests | — | open |
 | PL-05-05 | Connection/resource abuse (admission, rate limits, WS pong DoS) | worker | 05-01 | P0 | tests | admission caps MP-01-03 | partly |
 
