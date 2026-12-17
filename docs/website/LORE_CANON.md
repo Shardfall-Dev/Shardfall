@@ -23,7 +23,7 @@ follow it.
 | The king is **Lord Scottish** (exact name). He speaks in the royal "we", holds court in the **Great Hall** from nine bells to six, and says: "this city is the heart of Anniabreen"; "A crown is a promise kept every day"; "Beyond the walls, the realm is wild, and it is yours to make." | `src/abeerdoom.js` 501–519 |
 | Court officers: **Chamberlain Aldric Vane**, **Herald Wyn Colbert**. | `src/abeerdoom.js` 473 |
 | By his order the gates close at dusk; the guard keeps the peace in town. | `shared/roadlife.js` criers, PVP_LAW |
-| A unique armour for Lord Scottish is planned, not made. | `src/abeerdoom.js` `AB_ROYAL` |
+| Lord Scottish wears unique black-and-gold armour with a crimson cape and crown. | `src/abeerdoom.js` `AB_ROYAL` |
 
 ### 1.2 Towns and places
 

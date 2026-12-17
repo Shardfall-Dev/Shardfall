@@ -3,7 +3,7 @@
 src/paperdoll-art.js embeds, drawn by src/paperdoll.js over the creation paperdoll figure (src/creation-art.js).
 
 Sources (Ludo editImage of the creation bases <b>-base.webp, masked with assets/art/creation/paperdoll-v1/masks/, see the README):
-  <b>-suit-<set>.webp      the figure in a whole armour set (head untouched)   set: plate chain ring leather studded bone dragon
+  <b>-suit-<set>.webp      the figure in a whole armour set (head untouched)   set: plate chain ring leather studded bone dragon royal (Lord Scottish's, not an item)
   <b>-helm-<model>.webp    the figure wearing one helmet (HERO3D.helmets models)
   <b>-shield-<model>.webp  the figure holding one shield in the left hand (HERO3D.shields models)
 
@@ -62,6 +62,7 @@ def box7(x, r=3):
 
 
 def changed(body, name, base_rgb, F, region, whole):
+    crown = name == 'helm-royal_crown'   # gold on the bald scalp: skin-hued, but all crown
     v = np.array(Image.open(os.path.join(GEAR, f'{body}-{name}.webp')).convert('RGB')).astype(np.float32)
     bg = np.median(np.concatenate([v[:40, :40].reshape(-1, 3), v[:40, -40:].reshape(-1, 3)]), 0)
     # background = the background-coloured pixels connected to the frame's edge (flood fill), so dark leather or mail that
@@ -86,7 +87,7 @@ def changed(body, name, base_rgb, F, region, whole):
         r, g, b = v[..., 0], v[..., 1], v[..., 2]; mx = v.max(2); sat = (mx - v.min(2)) / np.maximum(mx, 1)
         lum = .299 * r + .587 * g + .114 * b; skn = skin_like(v, skin_ref_of(F, base_rgb), .03)
         paint &= ~(F['a'] & (lum > 45) & (sat > .02) & (sat < .45) & ~skn)
-    if not whole and not weapon:   # a helmet keeps the base's own face (so the skin tone and the hair under it still apply): skin-coloured pixels the edit repainted are left out
+    if not whole and not weapon and not crown:   # a helmet keeps the base's own face (so the skin tone and the hair under it still apply): skin-coloured pixels the edit repainted are left out
         r, g, b = v[..., 0], v[..., 1], v[..., 2]; mx = v.max(2); sat = (mx - v.min(2)) / np.maximum(mx, 1)
         paint &= ~((r > g) & (g > b) & (sat > .22) & (sat < .62) & (mx > 95) & (r - b > 45) & (F['skin'] > .3))
     paint = ccpd.close(paint, 5)
@@ -225,7 +226,7 @@ def main():
         for f in sorted(glob.glob(os.path.join(GEAR, body + '-*.webp'))):
             name = os.path.basename(f)[2:-5]; kind, model = name.split('-', 1)
             if kind == 'suit':
-                region = np.array(Image.open(os.path.join(PD, 'masks', f'mask_suit_{body}.png')).convert('L')) > 127
+                region = np.array(Image.open(os.path.join(PD, 'masks', f'mask_{"royal" if model == "royal" else "suit"}_{body}.png')).convert('L')) > 127   # the king's mask reaches out for his cape
                 v, a, er = changed(body, name, base_rgb, F, region, True)
                 if smap is None: smap = slot_map(F, a.shape)
                 for s in SLOTS:

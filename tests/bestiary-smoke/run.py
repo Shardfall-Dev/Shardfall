@@ -48,9 +48,7 @@ for k, mm in enumerate(mans):
       check(f'{id}: {8 * n} non-empty cells', all(flat), str(sum(1 for b in flat if not b)))
       if not all(flat): continue
       touch = sum(1 for b in flat if not (b[0] > 0 and b[1] > 0 and b[2] < FW and b[3] < FH))
-      # the real-size horse (UOR-5d, #593) fills its 160 px cell: its fallen body and two walk frames touch the edge; owner approved the art, a re-render waits on his PC. Hold the line at today's count.
-      if id in ('horse', 'horse_over'): check(f'{id}: at most 38 cells touch the border (real-size horse, known; owner re-render pending)', touch <= 38, str(touch))
-      else: check(f'{id}: no cell touches its border (room for the swing and the fallen body)', touch == 0)
+      check(f'{id}: no cell touches its border (room for the swing and the fallen body)', touch == 0)
       feet = [bbs[r][c][3] for r in range(8) for c in an['idle']['frames']]
       check(f'{id}: idle stands on the pivot line (lowest pixel y {PY}-3..+24: nearer foot, a blade held low)', all(-3 <= f - PY <= 24 for f in feet), f'{min(feet)}..{max(feet)}')
       wf = an['walk']['frames']; ai = an['attack']; aci = ai['contactIndex']
