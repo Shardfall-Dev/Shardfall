@@ -212,6 +212,15 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/craft-ui-smoke/run.py` — the crafting window (CRAFT-14a) in Chrome: desktop two panes, outcome and odds equal to the rules, tool uses, maker's mark, search over the whole catalogue, favourites, Ready, last made, HUD clear, WASD; landscape and upright phones (one pane, Back); Steam Deck with its controller at Handheld and Normal sizes: `python3 tests/craft-ui-smoke/run.py Shardfall_v0.311.html [chrome] [--shots DIR]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — Security audit fixes (PL-05-02)
+
+The launch security audit's confirmed findings, fixed with regression tests (`tests/server/pl05-security.test.ts`, all seven fail on the old code). Full report: `docs/security/PL05_AUDIT_2026-12-17.md`.
+
+- A character in the world (playing, lingering after a logout, in its reconnect grace) or still being saved cannot be deleted (409 `in_world` / `saving`). Every item write locks its characters' rows first and is refused whole if one was deleted.
+- A murder reported after the killer left the world (an inn, its own secure camp) is still counted, once, on the killer's row.
+- The Game Master password hash runs only for allow-listed accounts and one at a time; `/api/ready` shares one probe for 5 s; character creation is limited per address, not per cookie.
+- New character names cannot pass for staff or the king ("Game Master", "GM …", "Admin", "Lord Scottish", "Seer"…) or mix Latin with Cyrillic or Greek letters. House names drop bidi and zero-width characters. Rune tome commands check their item ids. A hidden character opening a door is no longer named to watchers. Open sockets recheck their session with Supabase Auth. The dev compose services listen on 127.0.0.1 only.
+
 ## vNEXT — Website and wiki tables fit the page
 
 Website and wiki only (no game change). The owner saw Magery's spell rows hundreds of pixels tall and other tables scrolling sideways.

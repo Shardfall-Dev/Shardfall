@@ -8,7 +8,7 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto = require('node:crypto');
-import { startServer, signUp, creation, WsClient, Client, sleep, type TestServer } from './helpers';
+import { startServer, signUp, creation, WsClient, Client, sleep, untilDeletable, type TestServer } from './helpers';
 import P = require('../../shared/protocol');
 
 let srv: TestServer;
@@ -138,16 +138,16 @@ test('the socket closes while the hello is still loading: nothing is attached', 
   } finally { g.restore(); }
 });
 
-test('the character is deleted while the hello is still loading: the connection ends and nothing is attached', async () => {
+test('a delete while the hello is still loading is refused (PL-05-02): the character comes in whole', async () => {
   const c = await account(); const a = await newChar(c, R1, 'Doomed'); const acc = await accountOf(c, a.id);
   const g = gate([a.id]);
   try {
     const w = await socket(c); w.send('hello', { characterId: a.id }); await g.arrived(a.id);
-    const del = await c.post(`/api/characters/${a.id}/delete`, { confirmName: a.name }); assert.equal(del.status, 200, 'deleted: ' + del.text);
+    const del = await c.post(`/api/characters/${a.id}/delete`, { confirmName: a.name }); assert.equal(del.status, 409, del.text); assert.equal(del.json.error.code, 'in_world');
     g.release(a.id);
-    assert.equal((await w.waitClose()).code, P.CLOSE.SESSION_ENDED); await sleep(200);
-    assert.equal(welcomes(w).length, 0, 'no welcome for a deleted character');
-    assert.equal(held(acc).entries.length, 0); assert.equal(held(acc).actors.length, 0);
+    await w.wait(m => m.type === 'welcome');
+    assert.equal(held(acc).entries.length, 1); assert.equal(held(acc).actors.length, 1);
+    w.close();
   } finally { g.restore(); }
 });
 

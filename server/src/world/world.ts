@@ -1936,7 +1936,7 @@ export class World {
       if (blocked) { this.stats.doorsRefused++; return 'Something is standing in the doorway.'; }
     }
     COL.setDoor(w, i, open); this.doorCd.set(key, this.now + DOOR_CD); this.stats.doors++;
-    for (const v of this.actors.values()) if (v.viewing && v.realmId === a.realmId) this.sink(v, 'door', { i, open, by: a.nid });
+    for (const v of this.actors.values()) if (v.viewing && v.realmId === a.realmId) this.sink(v, 'door', a.hidden || a.gmHidden ? { i, open } : { i, open, by: a.nid });   // PL-05-02: a hidden opener's nid would place it
     return null;
   }
   /* MP-05-06b — Rune Gate (travel.ts). gate(): a character standing in a mouth of open gate id steps through it (the page asked
@@ -3572,13 +3572,22 @@ export class World {
     a.report = { key: a.characterId + '@' + Math.round(this.now * 100), at: this.now, list };
     this.sink(a, 'combat', { k: 'law', ph: 'report', list });
   }
-  /* law { op: 'report', id }: a ghost reports one of its murderers (the classic report on death). A count reaches the killer only
-     while it is in the world (the five-minute logout rule keeps it there after a fight). Returns a refusal or null. */
+  /* law { op: 'report', id }: a ghost reports one of its murderers (the classic report on death). A killer in the world gets the
+     count at once; one that has left gets it written to its row (offlineCount, PL-05-02). Returns a refusal or null. */
+  offlineCount?: (characterId: string, realmId: string) => void;
   report(characterId: string, id: string): string | null {
     const a = this.actors.get(characterId); if (!a || !a.ch) return 'Not available.';
     const r = a.report; if (!r || this.now - r.at > LAWRULE.reportSeconds) { a.report = null; return 'There is no murder of yours left to report.'; }
     const i = r.list.findIndex(o => o.id === id); if (i < 0) return 'You cannot report that one.';
     const who = r.list[i], k = this.actors.get(id);
+    if (!k && this.offlineCount) {   /* PL-05-02: the killer left the world (an inn, its own secure camp: at once even after a fight, D-05):
+      the count is still counted once per death here and written to its row, which its next hello reads */
+      r.list.splice(i, 1); if (!r.list.length) a.report = null;
+      const L = this.lawOf(a.realmId), res = L.count(id, this.now, r.key + ':' + id); L.forget(id); L.reported();
+      if (res.counted) this.offlineCount(id, a.realmId);
+      this.sink(a, 'combat', { k: 'law', ph: 'reported', msg: LAWC.LINES.report(who.name), list: a.report ? a.report.list : [] });
+      return null;
+    }
     if (!k || k.realmId !== a.realmId) return `${who.name} has left the world; the report cannot reach them now.`;
     r.list.splice(i, 1); if (!r.list.length) a.report = null;
     const L = this.lawOf(a.realmId), res = L.count(id, this.now, r.key + ':' + id); L.reported();

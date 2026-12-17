@@ -245,6 +245,7 @@ export class Characters {
   async saveInventory(characterId: string, rows: ItemRow[], progress: Progress | undefined, fence: Fence | null, also?: (c: Tx) => Promise<void>, journal: Entry[] = [],
     record?: (c: Tx) => Promise<void>) {   // MP-09-02: a GM command's audit row, committed with the change
     await writeTx(this.db, async c => {
+      await this.liveRows(c, [characterId]);
       if (fence) await this.homeCheck(c, fence, [characterId]);
       if (also) { if (!fence) throw new Error('a ground write needs the realm epoch'); await also(c); }
       await this.writeProgress(c, characterId, progress);
@@ -260,12 +261,32 @@ export class Characters {
   async saveTrade(sides: { id: string; rows: ItemRow[]; progress: Progress | undefined }[], fence: Fence | null, also?: (c: Tx) => Promise<void>, journal: Entry[] = []) {
     if (sides.length !== 2 || sides[0].id === sides[1].id) throw new Error('a trade write is two different characters');
     await writeTx(this.db, async c => {
+      await this.liveRows(c, sides.map(x => x.id));
       if (fence) await this.homeCheck(c, fence, sides.map(x => x.id));
       if (also) { if (!fence) throw new Error('a ground write needs the realm epoch'); await also(c); }
       for (const x of sides) await this.writeProgress(c, x.id, x.progress);
       await insertEntries(c, journal);
       for (const x of sides) await this.writeItems(c, x.id, x.rows);
     });
+  }
+  /* PL-05-02: a murder count reported while the killer is out of the world: one count, zero seconds old, added to its law row
+     (the next hello adopts it, LAW.cleanState keeps the newest MAX_COUNTS). A deleted character's row takes it too, so a restore
+     brings it back with the count. */
+  async addLawCount(id: string, realmId: string, fence: Fence | null) {
+    return writeTx(this.db, async c => {
+      if (fence) await assertOwner(c, fence);
+      const r = await c.query(`update game.characters set law = coalesce(law, '{}'::jsonb) || jsonb_build_object('counts', coalesce(case when jsonb_typeof(law -> 'counts') = 'array' then law -> 'counts' end, '[]'::jsonb) || '[0]'::jsonb), updated_at = now()
+        where id = $1 and realm_id = $2`, [id, realmId]);
+      return r.rowCount || 0;
+    });
+  }
+  /* PL-05-02: an item write locks its characters' rows first and is refused whole if one was deleted. Without it a delete that
+     committed while the write waited on the row lock skipped the write's progress updates (deleted_at is null) but let its items
+     through, so the items and the pets, quests or work orders they were saved with came apart (a duplicate after a restore).
+     Locked in id order, so two writes that share a character cannot deadlock. */
+  private async liveRows(c: Tx, ids: string[]) {
+    const r = await c.query('select id from game.characters where id = any($1::uuid[]) and deleted_at is null order by id for update', [ids]);
+    if (r.rowCount !== new Set(ids).size) throw new Error(`character ${ids.join(', ')} was deleted: its item write is refused whole`);
   }
   private async homeCheck(c: Tx, fence: Fence, ids: string[]) {
     await assertOwner(c, fence);
