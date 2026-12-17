@@ -224,8 +224,8 @@ const CHASE = { recheck: .25, replan: 1, moved: 2, pad: 24, nodes: 12000, giveUp
    on a tile path (legs of at most `leg` m, the chase's search box and budget); a plan that finds no way is tried again after `retry` s;
    after `putBack` windows without ground and out of everyone's sight it is put back home (game.js retStuck >= 8). Its home never moves
    because it is stuck, and a creature held where it stands (a bind, a Paralyzing Blow, a tamer) is not stuck. */
-export const RETURN = { window: 1.5, gain: .3, leg: 50, retry: 6, putBack: 8 };
-interface RetNav { path: number[][] | null; wi: number; planAt: number; route: boolean; prog: { t: number; d: number } | null; stuck: number; gx: number; gy: number }
+export const RETURN = { window: 1.5, gain: .3, leg: 50, retry: 6, putBack: 8, perTick: 2, nodes: 600, ms: .5, slice: 48 };   // perTick: walks home set out on a search a tick; a realm's searches home share `nodes` nodes and `ms` a tick, sliced (never one 12,000-node search in a tick)
+interface RetNav { path: number[][] | null; wi: number; planAt: number; route: boolean; prog: { t: number; d: number } | null; stuck: number; gx: number; gy: number; search?: any; tx?: number; ty?: number }
 const THINK_TICKS = 9;                    // ~0.45 s between looks (ecoThink)
 const SPAWN_EVERY = 20;                   // spawners are checked once a second
 const PLAYER_FACTION = 'adventurers';
@@ -286,6 +286,8 @@ export class Population {
   private prng: SimRng;
   private hrng: SimRng;   // MP-04-04c: whether one hides draws from its own stream ('hiding'), so no other dice move
   private chasePlans = 0;   // chase searches this tick (CHASE.perTick)
+  private retPlansTick = 0;   // 2026-12-17: walks home planned this tick (RETURN.perTick)
+  private retLeft = 0; private retUntil = 0;   // and what is left of this tick's search budget for them (RETURN.nodes, RETURN.ms)
   private mul = 1;   // MP-04-04b: steps taken at once by the creature being stepped (2 out of everyone's sight, every other tick)
   get now() { return this.t; }
 
@@ -386,7 +388,7 @@ export class Population {
      once a window gains none (RETURN). The window pauses while the creature is held, so a bind never counts as stuck. */
   private returnTo(c: Creature, bx: number, by: number, hd: number, spd: number) {
     const R = c.retNav || (c.retNav = { path: null, wi: 1, planAt: 0, route: false, prog: null, stuck: 0, gx: bx, gy: by });
-    if (R.gx !== bx || R.gy !== by || (R.prog && this.t - R.prog.t > RETURN.window * 3)) { R.gx = bx; R.gy = by; R.path = null; R.route = false; R.prog = null; R.stuck = 0; }   // a new goal (a trip's anchor), or a walk home begun afresh
+    if (R.gx !== bx || R.gy !== by || (R.prog && this.t - R.prog.t > RETURN.window * 3)) { R.gx = bx; R.gy = by; R.path = null; R.search = undefined; R.route = false; R.prog = null; R.stuck = 0; }   // a new goal (a trip's anchor), or a walk home begun afresh
     if (this.immobile(c)) { R.prog = null; return; }   // held: the clock starts again once it can move
     if (!R.prog) R.prog = { t: this.t, d: hd };
     else if (this.t - R.prog.t >= RETURN.window) {
@@ -397,25 +399,36 @@ export class Population {
     if (R.stuck >= RETURN.putBack && !this.seen(c) && this.stand(bx, by)) {   // out of everyone's sight, as game.js: back where it belongs
       c.s.x = bx; c.s.y = by; c.retNav = undefined; this.stats.stuckHomes++; return; }
     if (!R.route) { this.stepTo(c, bx, by, spd); return; }
-    if (this.t >= R.planAt && this.chasePlans < CHASE.perTick) {
-      const k = hd > RETURN.leg ? RETURN.leg / hd : 1, gx = c.s.x + (bx - c.s.x) * k, gy = c.s.y + (by - c.s.y) * k;   // a long way home goes in legs
-      R.path = this.pathFor(c, gx, gy); R.wi = 1; this.chasePlans++; this.stats.retPlans++;
-      if (R.path) R.planAt = this.t + RETURN.retry * 4; else { R.planAt = this.t + RETURN.retry; this.stats.retNoPath++; }
+    if (!R.search && this.t >= R.planAt && this.retPlansTick < RETURN.perTick) {
+      const k = hd > RETURN.leg ? RETURN.leg / hd : 1; R.tx = c.s.x + (bx - c.s.x) * k; R.ty = c.s.y + (by - c.s.y) * k;   // a long way home goes in legs
+      R.search = this.searchFor(c, R.tx, R.ty); this.retPlansTick++; this.stats.retPlans++; R.planAt = Infinity;
+    }
+    if (R.search) {   // the search runs in slices from the realm's budget for walks home, over as many ticks as it needs
+      const S = R.search; let st: string = S.status;
+      while (st === 'running' && this.retLeft > 0 && performance.now() < this.retUntil) { const e0 = S.expanded; st = S.step(Math.min(RETURN.slice, this.retLeft)); this.retLeft -= Math.max(1, S.expanded - e0); }
+      if (st !== 'running') { R.search = undefined;
+        if (st === 'found' && S.path) { R.path = this.pathOf(c, S.path, R.tx!, R.ty!); R.wi = 1; R.planAt = this.t + RETURN.retry * 4; }
+        else { R.path = null; R.planAt = this.t + RETURN.retry; this.stats.retNoPath++; } }
     }
     const P = R.path;
     if (!P) { this.stepTo(c, bx, by, spd); return; }
     while (R.wi < P.length - 1) { const l = Math.hypot(P[R.wi][0] - c.s.x, P[R.wi][1] - c.s.y); if (l < .05 || (l < .35 && this.freeFor(c, c.s.x, c.s.y, P[R.wi + 1][0], P[R.wi + 1][1]))) R.wi++; else break; }
     const last = P[P.length - 1];
     if (R.wi >= P.length - 1 && Math.hypot(last[0] - c.s.x, last[1] - c.s.y) < .35) {   // the leg is walked: straight again (a new window decides)
-      R.path = null; R.route = hd > 1.2 && Math.hypot(last[0] - bx, last[1] - by) > 1; R.planAt = 0; this.stepTo(c, bx, by, spd); return; }
+      R.path = null; R.route = hd > 1.2 && Math.hypot(last[0] - bx, last[1] - by) > 1; R.planAt = this.t; this.stepTo(c, bx, by, spd); return; }
     const [wx, wy] = P[Math.min(R.wi, P.length - 1)]; this.stepTo(c, wx, wy, spd);
   }
   private pathFor(c: Creature, tx: number, ty: number): number[][] | null {
+    const S = this.searchFor(c, tx, ty); if (S.step(CHASE.nodes) !== 'found' || !S.path) return null;
+    return this.pathOf(c, S.path, tx, ty);
+  }
+  private searchFor(c: Creature, tx: number, ty: number) {
     const G = groundOf(this.terrain.world), [sx, sy] = G.snap(c.s.x, c.s.y), [gx, gy] = G.snap(tx, ty), pad = CHASE.pad, W = G.w.W, H = G.w.H;
-    const S = this.SIM.newSearch({ sx, sy, gx, gy, passable: (x, y) => G.passable(x, y) && this.foot(c, x + .5, y + .5), canStep: G.canStep, minCost: 1, maxNodes: CHASE.nodes, goalR: 1.5,
+    return this.SIM.newSearch({ sx, sy, gx, gy, passable: (x, y) => G.passable(x, y) && this.foot(c, x + .5, y + .5), canStep: G.canStep, minCost: 1, maxNodes: CHASE.nodes, goalR: 1.5,
       bounds: [Math.max(0, Math.min(sx, gx) - pad), Math.max(0, Math.min(sy, gy) - pad), Math.min(W - 1, Math.max(sx, gx) + pad), Math.min(H - 1, Math.max(sy, gy) + pad)] });
-    if (S.step(CHASE.nodes) !== 'found' || !S.path) return null;
-    const p = smooth(S.path, (ax, ay, bx, by) => this.freeFor(c, ax + .5, ay + .5, bx + .5, by + .5)).map(([x, y]) => [x + .5, y + .5]); p.push([tx, ty]); return p;
+  }
+  private pathOf(c: Creature, tiles: number[][], tx: number, ty: number) {
+    const p = smooth(tiles, (ax, ay, bx, by) => this.freeFor(c, ax + .5, ay + .5, bx + .5, by + .5)).map(([x, y]) => [x + .5, y + .5]); p.push([tx, ty]); return p;
   }
   private face(c: Creature, tx: number, ty: number) { const dx = tx - c.s.x, dy = ty - c.s.y, l = Math.hypot(dx, dy); if (l > .05) c.s.sect = MV.facing(c.s.sect, dx / l, dy / l) ?? c.s.sect; }
 
@@ -542,7 +555,7 @@ export class Population {
 
   /* ---------- one 50 ms tick ---------- */
   step() {
-    this.t += STEP; this.ticks++; this.chasePlans = 0;
+    this.t += STEP; this.ticks++; this.chasePlans = 0; this.retPlansTick = 0; this.retLeft = RETURN.nodes; this.retUntil = performance.now() + RETURN.ms;
     if (this.ticks % SPAWN_EVERY === 0) { this.spawnTick(false); this.sinkTick(); }
     const period = this.clock.period(), dark = this.clock.dark();
     if (this.ticks % SEEN_EVERY === 1) this.host.activeCreatures(this.realmId, SEEN_RADIUS, c => { c.inView = this.ticks; });   // MP-04-04b: who could be seen
