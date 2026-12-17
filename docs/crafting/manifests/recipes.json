@@ -26355,7 +26355,7 @@
      "id": "ironshard",
      "qty": 2,
      "failLoss": 1,
-     "price": 1
+     "price": 3
     }
    ],
    "prim": "wood",
@@ -26438,15 +26438,17 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 300,
+   "buybackCap": 21,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 26,
-    "expectedPerSuccessGM": 26.14,
+    "inputsAtList": 30,
+    "expectedPerSuccessGM": 30.18,
     "listValueOfOutput": 300,
     "buybackOfOutput": null,
-    "costOverList": 0.09,
+    "costOverList": 0.1,
     "buybackMargin": null
    },
    "tested": true
@@ -26475,7 +26477,7 @@
      "id": "ironshard",
      "qty": 4,
      "failLoss": 1,
-     "price": 1
+     "price": 3
     }
    ],
    "prim": "wood",
@@ -26558,15 +26560,17 @@
    "npcBuyback": null,
    "trade": true,
    "nosell": true,
+   "basePrice": 500,
+   "buybackCap": 42,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 52,
-    "expectedPerSuccessGM": 52.27,
+    "inputsAtList": 60,
+    "expectedPerSuccessGM": 60.31,
     "listValueOfOutput": 500,
     "buybackOfOutput": null,
-    "costOverList": 0.1,
+    "costOverList": 0.12,
     "buybackMargin": null
    },
    "tested": true
@@ -27629,9 +27633,11 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 1,
-   "npcBuyback": 3,
+   "npcBuyback": 0,
    "trade": true,
    "nosell": false,
+   "basePrice": 1,
+   "buybackCap": 0,
    "insc": null,
    "online": true,
    "offline": true,
@@ -27639,9 +27645,9 @@
     "inputsAtList": 1,
     "expectedPerSuccessGM": 1.02,
     "listValueOfOutput": 3,
-    "buybackOfOutput": 3,
+    "buybackOfOutput": 0,
     "costOverList": 0.34,
-    "buybackMargin": 1.98
+    "buybackMargin": -1.02
    },
    "tested": true
   },
@@ -27691,9 +27697,11 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 1,
-   "npcBuyback": 3,
+   "npcBuyback": 0,
    "trade": true,
    "nosell": false,
+   "basePrice": 1,
+   "buybackCap": 0,
    "insc": null,
    "online": true,
    "offline": true,
@@ -27701,9 +27709,9 @@
     "inputsAtList": 1,
     "expectedPerSuccessGM": 1.02,
     "listValueOfOutput": 3,
-    "buybackOfOutput": 3,
+    "buybackOfOutput": 0,
     "costOverList": 0.34,
-    "buybackMargin": 1.98
+    "buybackMargin": -1.02
    },
    "tested": true
   },
@@ -27761,6 +27769,8 @@
    "npcBuyback": 6,
    "trade": true,
    "nosell": false,
+   "basePrice": 2,
+   "buybackCap": 1,
    "insc": null,
    "online": true,
    "offline": true,
@@ -27828,6 +27838,8 @@
    "npcBuyback": 6,
    "trade": true,
    "nosell": false,
+   "basePrice": 2,
+   "buybackCap": 1,
    "insc": null,
    "online": true,
    "offline": true,
@@ -27899,6 +27911,8 @@
    "npcBuyback": 10,
    "trade": true,
    "nosell": false,
+   "basePrice": 25,
+   "buybackCap": 12,
    "insc": null,
    "online": true,
    "offline": true,
@@ -27942,7 +27956,7 @@
      "id": "ironshard",
      "qty": 4,
      "failLoss": 1,
-     "price": 1
+     "price": 3
     }
    ],
    "prim": null,
@@ -27972,19 +27986,21 @@
     "tailor"
    ],
    "npcPrice": 120,
-   "npcBuyback": 48,
+   "npcBuyback": 45,
    "trade": true,
    "nosell": false,
+   "basePrice": 120,
+   "buybackCap": 45,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 56,
-    "expectedPerSuccessGM": 56.53,
+    "inputsAtList": 64,
+    "expectedPerSuccessGM": 64.57,
     "listValueOfOutput": 120,
-    "buybackOfOutput": 48,
-    "costOverList": 0.47,
-    "buybackMargin": -8.53
+    "buybackOfOutput": 45,
+    "costOverList": 0.54,
+    "buybackMargin": -19.57
    },
    "tested": true
   },

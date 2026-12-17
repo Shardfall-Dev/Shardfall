@@ -1460,7 +1460,9 @@ SF.toolMaxUses = it => it.maxu || Math.max(it.fine ? SF.TOOL_LEGACY_FINE : SF.TO
 SF.toolUses = it => it.uses === undefined ? SF.toolMaxUses(it) : it.uses;
 /* what a shopkeeper pays for one of an item (the one figure both the Sell tab shows and the sale pays): `rate` of its price (40% unless the keeper pays more, src/mynoc-people.js mypSellRate),
    a worn work tool in proportion to the uses it has left, never under 1 gold */
-SF.sellPrice = (it, rate = .4) => Math.max(1, Math.floor((SF.PRICES[it.id] || 1) * rate * (SF.WORK_TOOLS[it.id] && !SF.ITEMS[it.id].stack ? Math.min(1, SF.toolUses(it) / SF.toolMaxUses(it)) : 1)));
+/* CRAFT-16a: a shop pays from the old hand price (SF.BASE_PRICES, src/pricing.js), never from a derived reference price */
+SF.basePrice = id => (SF.BASE_PRICES && SF.BASE_PRICES[id] !== undefined ? SF.BASE_PRICES[id] : SF.PRICES[id]);
+SF.sellPrice = (it, rate = .4) => Math.max(1, Math.floor((SF.basePrice(it.id) || 1) * rate * (SF.WORK_TOOLS[it.id] && !SF.ITEMS[it.id].stack ? Math.min(1, SF.toolUses(it) / SF.toolMaxUses(it)) : 1)));
 SF.findTool = (c, id) => c.items.find(it => it.id === id && SF.toolUses(it) > 0) || null;
 SF.spendTool = (c, it) => { if (!it) return false; it.uses = SF.toolUses(it) - 1; if (it.uses <= 0) { const i = c.items.indexOf(it); if (i >= 0) c.items.splice(i, 1); c.ver++; return true; } return false; };
 
@@ -2402,6 +2404,19 @@ RX({ id: 'tool_rod', name: 'Fishing rod', out: 'rod', qty: 1, skill: 'bowcraft',
 RX({ id: 'crook', name: 'Shepherd\'s crook', out: 'crook', qty: 1, skill: 'carpentry', min: 0, diff: 20, station: 'bench', tool: 'knife', inputs: { pine: 3 } });
 // the shortbow becomes a wood-primary recipe like the crossbows, so rarer woods make harder, better bows
 { const sb = SF.RECIPES.find(r => r.id === 'shortbow'); Object.assign(sb, { name: 'Bow', prim: 'wood', defMat: 'pine', lines: [{ form: 'log', qty: 4 }, { item: 'sinew', qty: 1 }] }); delete sb.inputs; }
+/* CRAFT-10 (docs/design/CRAFTING_BOWCRAFT.md): fletching becomes a chain. A log of any wood is cut into a bundle of forty shafts; a bundle,
+   ten feathers (each split into the vanes of four arrows) and an iron shard for the heads make 40 arrows or bolts. Feathers come from
+   carving harpies, and fletchers keep them on the shelf as the safety net for crafters who never fight. The bundle takes no material (any
+   log does; the wood gate still applies, so pine is the sensible log) and is a commodity: an exceptional bundle is prestige only, never a
+   better arrow. Ammunition stays prestige only when exceptional (SF.QPROFILE consumable_combat). Shafts come in bundles because a price
+   is whole gold: one shaft at a gold would make an arrow cost two. At GM forty arrows cost under twenty gold of inputs, so no shop buys
+   them back (src/pricing.js coinFloor) and the list price stays 1. Icons are stand-ins until the owner's art. */
+SF.FLETCH = { OUT: 40, BUNDLES: 1, FEATHERS: 10, HEADS: 1 };
+ITEM('shaft', { n: 'Bundle of shafts', kg: .4, stack: 1, cat: 'timber', icon: 'kindling', qp: 'commodity' });
+ITEM('feather', { n: 'Feather', kg: .01, stack: 1, cat: 'hide', icon: 'scribepen' });
+PRICE({ shaft: 3, feather: 1 });
+RX({ id: 'shafts', name: 'Bundle of shafts', out: 'shaft', qty: 1, skill: 'bowcraft', min: 0, diff: 10, station: 'bench', tool: 'knife', cat: 'Fletching', prim: 'wood', defMat: 'pine', lines: [{ form: 'log', qty: 1 }] });
+for (const id of ['arrows', 'bolts']) { const r = SF.RECIPES.find(x => x.id === id); Object.assign(r, { name: id === 'arrows' ? 'Arrows' : 'Bolts', cat: 'Fletching', qty: SF.FLETCH.OUT, inputs: { shaft: SF.FLETCH.BUNDLES, feather: SF.FLETCH.FEATHERS, ironshard: SF.FLETCH.HEADS } }); }
 /* CRAFT-08 (docs/design/CRAFTING_TINKERING.md): the industrial backbone. Gears and springs (any metal) and a tinker's own hinges feed the
    instruments; the top of the skill (spyglass, clockwork) no longer needs loot-only bell-bronze shards, so Tinkering trains to 100 on ordinary iron. */
 RX({ id: 'tink_gear', name: 'Gears', out: 'gear', qty: 4, skill: 'tinkering', min: 20, diff: 45, station: 'bench', tool: 'tongs', cat: 'Components', prim: 'metal', defMat: 'iron', lines: [{ form: 'ingot', qty: 1 }] });
@@ -2458,6 +2473,7 @@ SK.addInscription = () => {
     SF.RECIPES.push({ id: 'insc_' + sp.id.replace('.', '_'), name: 'Scroll: ' + sp.n, out: sp.scroll, qty: 1, skill: 'inscription', min: SK.inscMin(sp.circle), diff: SK.inscDiff(sp.circle), station: 'any', tool: 'scribepen', cat: 'Circle ' + sp.circle, insc: sp.id, inputs }); }
   if (SF.RECIPES_TOME && !SF.RECIPE.insc_rune_tome) SF.RECIPES.push(Object.assign({}, SF.RECIPES_TOME));   // UOR-1b: the rune tome (src/magery.js)
   SF.reindexRecipes();
+  if (SF.applyRefPrices) SF.applyRefPrices();   // CRAFT-16a: the scrolls' reference prices and buy-back caps (src/pricing.js)
 };
 /* cartography recipes */
 SF.RECIPES.push(
@@ -3035,7 +3051,7 @@ SF.NPC_REPAIR = { skill: 95, perPoint: 1 / 200, minPerPoint: .1, min: 2,
     fletcher: ['bowcraft'], ranger: ['bowcraft'], workshop: ['bowcraft', 'carpentry'], carpenter: ['carpentry'] } };
 SF.npcRepairs = (role, it) => !!(it && SF.ITEMS[it.id] && SF.WEARABLE(it.id) && (SF.NPC_REPAIR.roles[role] || []).includes(SF.repairSkill(it.id)));
 SF.npcRepairCost = it => { const R = SF.NPC_REPAIR, mx = it.maxc === undefined ? 100 : it.maxc, lost = Math.max(0, mx - (it.cond === undefined ? mx : it.cond));
-  return Math.max(R.min, Math.ceil(lost * Math.max(R.minPerPoint, (SF.PRICES[it.id] || 20) * R.perPoint))); };
+  return Math.max(R.min, Math.ceil(lost * Math.max(R.minPerPoint, ((SF.basePrice ? SF.basePrice(it.id) : SF.PRICES[it.id]) || 20) * R.perPoint))); };   // CRAFT-16a: from the hand price, so the gold sinks keep their owner-set size
 
 /* ---------------- character totals ---------------- */
 EQ.equipKg = ch => { let k = 0; for (const s in ch.equip || {}) if (ch.equip[s]) k += SF.itemKg(ch.equip[s]) + (ch.equip[s].items ? SF.containerKg(ch.equip[s]) : 0); return k; };
@@ -4307,7 +4323,7 @@ W.offer = (who, c, sk, now) => {
   return Object.assign(o, { pay: W.pay(o), name: W.title(o) });
 };
 /* the gold a complete order pays */
-W.pay = o => { let g = 0; for (const l of o.lines) g += o.q * (SF.PRICES[l.i] || 1) * .5;
+W.pay = o => { let g = 0; for (const l of o.lines) g += o.q * ((SF.basePrice ? SF.basePrice(l.i) : SF.PRICES[l.i]) || 1) * .5;   // CRAFT-16a: from the hand price (pay unchanged)
   g *= (o.x ? 1.5 : 1) * (o.m ? 1 + .15 * rank(o.m) : 1) * (o.k === 'l' ? 1.25 : 1);
   return Math.max(W.PAY_MIN, Math.min(W.PAY_MAX, Math.round(g / 5) * 5)); };
 const pieceName = (id, m) => { const d = SF.ITEMS[id]; return ((m ? SF.matName(m) + ' ' : '') + (d.base || d.n)).toLowerCase(); };
@@ -4415,7 +4431,8 @@ SF.WORK = W;
    house, the server's game.house_items row. Merchants do not buy furniture (nosell): it is made for homes and for other players.
    The art is the town kit's and the interiors' own paintings (src/envkit-art*.js; src/furniture-ui.js draws them): a facing is a
    painting, or a painting mirrored (in the 2:1 isometric view a left-right mirror is the same piece turned a quarter).
-   SBX-1b: five of the pieces are home crafting stations (a small forge, an anvil, a workbench, an alchemy table, a stone hearth):
+   SBX-1b: five of the pieces are home crafting stations (a small forge, an anvil, a workbench, an alchemy table, a stone hearth;
+   CRAFT-06 adds the spinning wheel and the loom):
    made by crafters or bought from keepers, and once locked down they are stations for the house's owner, co-owners and friends. */
 (function (root) {
 const SF = root.SF; if (!SF || !SF.ITEMS || SF.FURN) return;
@@ -4513,7 +4530,11 @@ F.LIST = [
   ['fn_anvil', 'Anvil', 25, 'blacksmithy', 40, 65, { ironbar: 10 }, B('anvil_stump'), { station: 'anvil', at: 'anvil', price: 600 }],
   ['fn_workbench', 'Workbench', 18, 'carpentry', 40, 60, { pine: 14, ironshard: 4 }, B('int_workbench'), { station: 'bench', price: 350 }],
   ['fn_alchemy', 'Alchemy table', 10, 'tinkering', 45, 65, { pine: 6, ironbar: 1, vial: 4 }, B('td_alchemy_table'), { station: 'still', price: 450 }],
-  ['fn_hearth', 'Stone hearth', 35, 'carpentry', 60, 80, { pine: 10, ironbar: 4 }, B('td_inn_fireplace'), { station: 'fire', price: 700 }]];
+  ['fn_hearth', 'Stone hearth', 35, 'carpentry', 60, 80, { pine: 10, ironbar: 4 }, B('td_inn_fireplace'), { station: 'fire', price: 700 }],
+  /* CRAFT-06 (src/textiles.js): the spinning wheel and the loom, where wool and flax become yarn and thread and those become cloth.
+     Stand-in paintings (the cart wheel, the folding screen) until the owner's Blender pieces (docs/design/TEXTILES.md §6). */
+  ['fn_spinwheel', 'Spinning wheel', 9, 'carpentry', 30, 50, { pine: 8, ironshard: 2 }, B('td_cart_wheel'), { station: 'spin', price: 300 }],
+  ['fn_loom', 'Loom', 22, 'carpentry', 45, 65, { pine: 16, ironshard: 4 }, B('kp_screen'), { station: 'loom', price: 500 }]];
 const TOOL = { carpentry: 'knife', tailoring: 'sewkit', tinkering: 'tongs', blacksmithy: 'tongs' };
 F.BY = {};
 for (const [id, n, kg, skill, min, diff, inputs, facings, o] of F.LIST) {
@@ -4572,14 +4593,14 @@ F.arrangeRefusal = o => {
   if (!o.inside || !o.near) return 'Walk up to it.';
   return null;
 };
-/* SBX-1b: home crafting stations. The kind of station a piece is (forge, anvil, bench, still, fire), or null; who may work at one:
+/* SBX-1b: home crafting stations. The kind of station a piece is (forge, anvil, bench, still, fire; CRAFT-06 spin, loom), or null; who may work at one:
    the house's owner, co-owners and friends (H.roleOf), never visitors or the banned (era: a house's tools were its people's). */
 F.stationOf = id => (F.BY[id] && F.BY[id].station) || null;
 F.STATIONS = F.LIST.filter(r => r[8] && r[8].station).map(r => r[0]);
 F.stationUser = role => role === 'owner' || role === 'coowner' || role === 'friend';
 F.STATION_NO = 'Only the owner, co-owners and friends of this house may work there.';
 /* the keepers who sell the stations (shop role → pieces), the same offline (src/furniture-ui.js) and online (economy.json shops) */
-F.SHOPS = { smith: ['fn_forge', 'fn_anvil'], miner: ['fn_anvil'], carpenter: ['fn_workbench', 'fn_hearth'], workshop: ['fn_workbench', 'fn_hearth'], tinker: ['fn_workbench'], apothecary: ['fn_alchemy'] };
+F.SHOPS = { smith: ['fn_forge', 'fn_anvil'], miner: ['fn_anvil'], carpenter: ['fn_workbench', 'fn_hearth'], workshop: ['fn_workbench', 'fn_hearth'], tinker: ['fn_workbench'], apothecary: ['fn_alchemy'], tailor: ['fn_spinwheel', 'fn_loom'] };
 /* SBX-9: rares (docs/design/RARES.md). Decorations that are never made and never sold by a keeper: they turn up seldom, on a
    dungeon's boss, on strong creatures anywhere, in a deep dungeon chest, in a dug treasure chest, and in the Hearthwake season on
    the creatures of the wilds. A rare is a piece of furniture in every other way (F.BY: drawn as itself, turned and nudged, one lock
@@ -4783,6 +4804,134 @@ A.kegShape = p => {
 { const base = SF.itemName; SF.itemName = it => it && it.id === A.KEG ? 'Potion keg (' + (A.kegPot(it) ? A.kegLabel(it) : 'empty') + ')' : base(it); }
 
 SF.ALCH = A;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
+<script>
+/* Shardfall textiles (CRAFT-06, Crafting Master Plan V2.0; docs/design/TEXTILES.md).
+   Pure, renderer-free, network-free. Extends the rules module (SF) with SF.TEXTILE, the cloth chain a tailor can run from the field
+   to the finished garment without an NPC shelf:
+     · wool, carved from a sheep's remains (src/bestiary2.js B2.sheep skin), and flax, picked from the crop rows of the farms
+       (game.js NODE: a crop row is a forage ground; online server/data/resources.json forage, exported from the game);
+     · spun on a spinning wheel into balls of yarn (wool) or spools of linen thread (flax);
+     · woven on a loom into cloth, the same `cloth` every tailoring recipe already takes, so a garment never cares where its cloth
+       came from. The keepers still sell cloth: the safety net stays until the owner's CRAFT-16 calls.
+   The spinning wheel and the loom are home crafting stations (src/furniture.js SF.FURN, stations `spin` and `loom`): Carpentry
+   makes them (any wood), the tailor sells them, and locked down in a house they work for its owner, co-owners and friends, like
+   the forge or the workbench (SBX-1b). There is no public wheel or loom in the towns yet.
+   Also here: the bedroll (Tailoring) and the dye tub (Carpentry), both sold by keepers until now with no player route.
+   The same file is evaluated by the server (shared/game-rules-adapter.js), so offline and online follow one set of rules. Item and
+   recipe ids are new; no existing id changes meaning, and old saves load unchanged. */
+(function (G) {
+'use strict';
+const SF = G.SF; if (!SF || !SF.ITEMS || SF.TEXTILE) return;
+const X = { VERSION: '1.0.0', CAT: 'Textiles', WOOL: 'wool', FLAX: 'flax', YARN: 'yarn', THREAD: 'thread' };
+const ITEM = (id, o) => { SF.ITEMS[id] = Object.assign({ id, trade: true }, o); };
+
+/* ---------------- the fibres and what they are spun into (icons: stand-ins until the owner's art, docs/design/TEXTILES.md §6) ---------------- */
+ITEM(X.WOOL, { n: 'Wool', kg: .3, stack: 1, cat: 'cloth', icon: 'silk' });
+ITEM(X.FLAX, { n: 'Flax', kg: .2, stack: 1, cat: 'cloth', icon: 'kindling' });
+ITEM(X.YARN, { n: 'Ball of yarn', kg: .1, stack: 1, cat: 'cloth', icon: 'sinew', qp: 'commodity' });
+ITEM(X.THREAD, { n: 'Spool of linen thread', kg: .05, stack: 1, cat: 'cloth', icon: 'wick', qp: 'commodity' });
+/* list prices: the yardstick for valuation and buy-back. A fibre is worth half a cloth; spun, a third of one. */
+Object.assign(SF.PRICES, { [X.WOOL]: 1, [X.FLAX]: 1, [X.YARN]: 1, [X.THREAD]: 1 });
+/* woven cloth can come out exceptional (prestige only, CRAFT-03 commodity: it never changes a garment made of it) */
+SF.ITEMS.cloth.qp = 'commodity';
+
+/* ---------------- recipes (the existing crafting rules: SF.craftPlan / SF.craftAttempt) ----------------
+   Numbers: one wool or one flax spins into 3; four of those weave 6 cloth. A sheep (2-3 wool) makes about 11 cloth, a robe takes 8.
+   Spinning and weaving need no hand tool (the wheel and the loom are the tools); the bedroll needs a sewing kit as every sewn piece
+   does, the dye tub a carpenter's knife. */
+const RX = o => SF.RECIPES.push(Object.assign({ skill: 'tailoring', qty: 1, cat: X.CAT }, o));
+RX({ id: 'spin_yarn', name: 'Spin wool into yarn', out: X.YARN, qty: 3, min: 0, diff: 15, station: 'spin', inputs: { [X.WOOL]: 1 } });
+RX({ id: 'spin_thread', name: 'Spin flax into linen thread', out: X.THREAD, qty: 3, min: 0, diff: 15, station: 'spin', inputs: { [X.FLAX]: 1 } });
+RX({ id: 'weave_wool', name: 'Weave woollen cloth', out: 'cloth', qty: 6, min: 10, diff: 35, station: 'loom', inputs: { [X.YARN]: 4 } });
+RX({ id: 'weave_linen', name: 'Weave linen cloth', out: 'cloth', qty: 6, min: 15, diff: 40, station: 'loom', inputs: { [X.THREAD]: 4 } });
+RX({ id: 'bedroll', name: 'Bedroll', out: 'bedroll', min: 20, diff: 40, station: 'bench', tool: 'sewkit', inputs: { cloth: 6, strap: 2 } });
+/* the dye tub: staves and iron hoops; its inputs (56 g at list) stay above what a keeper pays back for one (48 g), below its shelf price */
+RX({ id: 'dye_tub', name: 'Dye tub', out: 'dye_tub', skill: 'carpentry', min: 40, diff: 60, station: 'bench', tool: 'knife', inputs: { pine: 12, ironbar: 1, ironshard: 4 } });
+if (typeof SF.reindexRecipes === 'function') SF.reindexRecipes(); else for (const r of SF.RECIPES) if (!SF.RECIPE[r.id]) SF.RECIPE[r.id] = r;
+
+/* ---------------- the home stations' icons (stand-ins: the cart wheel and the folding screen) ---------------- */
+if (SF.ITEMS.fn_spinwheel) SF.ITEMS.fn_spinwheel.icon = 'fn_cart_wheel';
+if (SF.ITEMS.fn_loom) SF.ITEMS.fn_loom.icon = 'fn_screen';
+
+/* the station names a crafting window and a refusal use (game.js STATION_N, server craft.ts STATION_N) */
+X.STATION_N = { spin: 'spinning wheel', loom: 'loom' };
+X.RECIPES = SF.RECIPES.filter(r => r.station === 'spin' || r.station === 'loom').map(r => r.id);
+SF.TEXTILE = X;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
+<script>
+/* Player economy, CRAFT-16a (Crafting Master Plan V2.0; docs/design/PLAYER_ECONOMY_ARCHITECTURE.md). Owner calls, 2026-12-16
+   ("Yes, all three"): (1) gear and tools that NPCs sell are Poor iron; (2) plate armour and great weapons leave NPC shops;
+   (3) reference prices come from recipe inputs, with a cap on what a shop pays back. Pure rules, loaded last of the rules modules
+   (build.sh after src/alchemy.js; shared/game-rules-adapter.js MODULES; shared/release.js RULES_FILES), so the game and the server
+   price every good the same way.
+     · SF.PRICES stays the one list price. For a crafted good it is raised to its reference price, max(old price, round(expected input
+       cost per success at the reference skill × markup)); the old hand price is the floor, so nothing gets cheaper. Inputs are priced
+       at their own (derived) list price, so it is solved to a fixed point. SF.BASE_PRICES keeps the hand prices.
+     · Buy-back: a shop pays from the old hand price (SF.BASE_PRICES), as before, so loot and gathering pay exactly what they did; and
+       for a crafted good never more than SF.REF.capShare of its expected input cost at GM (SF.BUYBACK_CAP), after every premium,
+       curve and town factor, so no recipe makes gold by selling to shops.
+     · SF.npcPlayerOnly(id): goods no NPC shop sells; SF.shopItem(id, n): the item an NPC shop hands over (Poor, iron, shop-made).
+   SF.applyRefPrices() is idempotent; SF.SK.addInscription calls it again once the scroll recipes exist. */
+(function (G) {
+const SF = G.SF;
+const R = SF.REF = { skill: 80, over: 20, markup: 1.25, capShare: .7, coinFloor: .5, iterations: 12 };
+SF.BASE_PRICES = SF.BASE_PRICES || {};
+SF.BUYBACK_CAP = {};
+SF.REF_COST = {};   // id -> { ref, gm }: expected input cost per unit at the reference skill and at GM (cheapest recipe)
+const charAt = (skill, v) => { const s = SF.newSkills(); s[skill].v = Math.round(v * 10); return { name: 'Reference', id: 'ref', str: 100, dex: 50, int: 100, skills: s, statLocks: {} }; };
+const EMPTY = { items: [], ver: 0 };
+/* expected input cost of one unit at skill v, inputs at the prices in P (failed attempts lose SF.CRAFT_FAIL_LOSS of each line) */
+const unitCost = (r, v, P) => { const p = SF.craftPlan(charAt(r.skill, v), EMPTY, r, r.defMat, r.defSec); if (!(p.chance > 0)) return Infinity;
+  let all = 0, lost = 0; for (const l of p.lines) { const c = P[l.id] || 0; all += c * l.qty; lost += c * l.fail; }
+  return (all + lost * (1 - p.chance) / p.chance) / (r.qty || 1); };
+/* the reference skill of a recipe: 80, or 20 over its effective minimum when that is higher (a master's recipe), never over 100 */
+const refSkill = r => Math.min(100, Math.max(R.skill, SF.craftPlan(charAt(r.skill, 100), EMPTY, r, r.defMat, r.defSec).effMin + R.over));
+SF.applyRefPrices = () => {
+  for (const id in SF.PRICES) if (!(id in SF.BASE_PRICES)) SF.BASE_PRICES[id] = SF.PRICES[id];
+  const B = SF.BASE_PRICES, P = Object.assign({}, SF.PRICES);
+  for (const id in B) P[id] = B[id];
+  const rs = SF.RECIPES.filter(r => B[r.out] > 0 && SF.ITEMS[r.out]).map(r => ({ r, v: refSkill(r) }));
+  let ref = {}, gm = {};
+  for (let i = 0; i < R.iterations; i++) {
+    ref = {}; gm = {}; let moved = 0;
+    for (const { r, v } of rs) { const a = unitCost(r, v, P), g = unitCost(r, 100, P); if (!(ref[r.out] <= a)) ref[r.out] = a; if (!(gm[r.out] <= g)) gm[r.out] = g; }
+    for (const id in ref) { const n = Number.isFinite(ref[id]) ? Math.max(B[id], Math.round(ref[id] * R.markup)) : B[id]; if (n !== P[id]) { P[id] = n; moved++; } }
+    if (!moved) break;
+  }
+  SF.REF_COST = {}; SF.BUYBACK_CAP = {};
+  for (const id in ref) { SF.PRICES[id] = P[id]; if (!Number.isFinite(gm[id])) continue;
+    SF.REF_COST[id] = { ref: Math.round(ref[id] * 100) / 100, gm: Math.round(gm[id] * 100) / 100 };
+    const c = Math.floor(gm[id] * R.capShare); SF.BUYBACK_CAP[id] = c >= 1 ? c : gm[id] >= R.coinFloor ? 1 : 0; }   // a shop pays at least a coin; 0: under half a coin to make, so no shop buys it (arrows, bolts)
+};
+/* what a shop pays for one unit, capped (callers apply it after their curve and town factor too) */
+SF.capBuyback = (id, each, it) => { const c = it ? SF.capFor(it) : SF.BUYBACK_CAP[id]; return c !== null && c !== undefined && each > c ? c : each; };
+SF.npcBuys = id => SF.BUYBACK_CAP[id] !== 0;
+/* magic (UOR-7) is loot, never crafted: its premium is outside the cap */
+SF.capFor = it => it && (it.magic || it.charm) ? null : SF.BUYBACK_CAP[it.id];
+{ const prev = SF.sellPrice; SF.sellPrice = (it, rate) => { const p = prev(it, rate), c = SF.capFor(it); return c !== null && c !== undefined && p > c ? c : p; }; }
+
+/* ---- NPC shops: a transparent safety net (economy doc section 3) ---- */
+/* plate armour, chain tunic and leggings, helms beyond the bascinet, and great weapons (two-handed metal, strength 55 or more) come from
+   players only; NPCs keep leather, studded, ringmail, the chain coif, the bascinet, shields and the simple weapons */
+const KEEP = { chain_coif: 1, bascinet: 1 };
+SF.npcPlayerOnly = id => { const d = SF.ITEMS[id]; if (!d || KEEP[id]) return false;
+  if (d.fam === 'plate' || d.fam === 'chain' || d.fam === 'helm' || d.fam === 'dragon' || d.fam === 'bone') return true;
+  const w = d.wpn && SF.WEAPONS[d.wpn]; return !!(w && w.two && w.mat === 'metal' && (w.str || 0) >= 55 && !SF.WORK_TOOLS[id]); };
+SF.npcStock = ids => (ids || []).filter(id => !SF.npcPlayerOnly(id));
+/* the item a shop hands over: gear with a quality grade and work tools are Poor and shop-made (origin 'npc'), metal ones iron; a Poor
+   work tool has SF.toolMaxFor(id, material, 'low') uses. Everything else is as it always was. */
+SF.shopItem = (id, n) => { const d = SF.ITEMS[id];
+  const T = SF.TOOL_DEF && SF.TOOL_DEF[id];
+  if (T && !d.stack) { const mat = T.kind === 'metal' ? 'iron' : T.kind === 'wood' ? 'pine' : null, mx = SF.toolMaxFor(id, mat, 'low');
+    const o = { cond: 100, origin: 'npc', quality: 'low', maxu: mx, uses: mx }; if (mat) o.material = mat; return SF.newItem(id, 1, o); }
+  if (SF.EQ.isGear(id) || (SF.WEARABLE(id) && !d.stack)) return SF.EQ.make(id, SF.QUALITY_CATS[d.cat] ? { origin: 'npc', quality: 'low', material: d.prim === 'metal' ? 'iron' : undefined } : { origin: 'npc' });
+  return SF.newItem(id, n, d.stack ? null : { cond: 100 }); };
+SF.shopPoor = id => { const d = SF.ITEMS[id]; return !!(d && !d.stack && ((SF.TOOL_DEF && SF.TOOL_DEF[id]) || ((SF.EQ.isGear(id) || SF.WEARABLE(id)) && SF.QUALITY_CATS[d.cat]))); };
+
+SF.applyRefPrices();
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script>
 <script>
@@ -6678,7 +6827,7 @@ SIM.tendPick = (cands, range, cfg) => {
 SIM.MKT_VERSION = 1;
 SIM.MKT_CFG = { restock: .25, decay: .1, lo: .85, hi: 1.5, slope: .5, sellLo: .6, sellHi: 1.1, sellSlope: .4, min: 3, minStack: 10, trickle: .2,
   purse: 600, purseCap: 1500, purseRefill: .2, perInput: 4 };
-SIM.MKT_ESSENTIAL = { bandage: 1, arrow: 1, bolt: 1, cookedmeat: 1, fish: 1, vial: 1, draught: 1, pickaxe: 1, hatchet: 1, knife: 1, rod: 1, tongs: 1, sewkit: 1, blankscroll: 1, reagent: 1 };
+SIM.MKT_ESSENTIAL = { bandage: 1, arrow: 1, bolt: 1, cookedmeat: 1, fish: 1, vial: 1, draught: 1, pickaxe: 1, hatchet: 1, knife: 1, rod: 1, tongs: 1, sewkit: 1, blankscroll: 1, reagent: 1, feather: 1 };
 /* raw material each kind of good is made from (the town's stores, LIFE.stock): ore → metal goods, pine → wood goods, fish → fish */
 SIM.mktInput = (it) => { if (!it) return null; if (it.id === 'fish' || it.id === 'cookedfish') return 'fish'; if (it.mat === 'metal' || it.metal || it.id === 'ironbar') return 'ore'; if (it.mat === 'wood' || it.ammo || it.id === 'pine' || it.id === 'arrow' || it.id === 'bolt') return 'pine'; return null; };
 SIM.mktTarget = (price, stack) => { const p = Math.max(1, price || 1); return stack ? Math.max(10, Math.min(120, Math.round(240 / p))) : Math.max(1, Math.min(6, Math.round(60 / p))); };
@@ -12575,7 +12724,7 @@ const ANN_SHOPS = {
   tinker: ['tongs', 'pickaxe', 'hatchet', 'knife', 'rod', 'repairkit', 'lockpick', 'trapkit'],
   fishmonger: ['fish', 'cookedmeat', 'rod'],
   innkeeper: ['cookedmeat', 'fish', 'bandage', 'draught', 'lanternoil'],
-  fletcher: ['arrow', 'bolt', 'pine', 'knife', 'strap'],
+  fletcher: ['arrow', 'bolt', 'feather', 'pine', 'knife', 'strap'],   // CRAFT-10: feathers are the fletcher's safety net for crafters who never fight
   ranger: ['shortbow', 'crossbow', 'arrow', 'bolt', 'knife', 'bandage', 'trapkit'],
   reagents: [], mage: ['vial', 'manatonic', 'draught'] };          // reagents and scrolls are filled in at boot from the Magery tables
 /* filled by genAnniabreen, global coordinates */
@@ -14953,7 +15102,7 @@ const B2 = {
   cougar:         { own: 1, base: 'dire_wolf', baseRef: 'dire_wolf', n: 'cougar', size: .95, set: { h: 54 }, eco: { f: 'predators', hab: ['forest', 'mountain'], hours: 'dusk', temper: 'hostile', prey: ['deer', 'hare', 'boar'], social: 'solo', grp: [1, 1], call: 0, resp: 240 } },
   horse:          { own: 1, base: 'deer', baseRef: 'hind', n: 'horse', size: 1.5, artScale: 1.3, set: { h: 102 }, eco: { f: 'wildlife', hab: ['plains'], hours: 'day', temper: 'passive', grp: [2, 3], social: 'herd', resp: 180 }, why: 'wild and tameable; a bought riding horse is ridden through the mounts system (src/mounts.js)' },
   cow:            { own: 1, base: 'deer', baseRef: 'hind', n: 'cow', size: 1.35, artScale: 1.15, set: { h: 68, speed: 2.6 }, eco: { f: 'wildlife', hab: ['plains'], hours: 'day', temper: 'passive', grp: [1, 2], social: 'herd', resp: 180 } },
-  sheep:          { own: 1, base: 'deer', baseRef: 'hind', n: 'sheep', size: .9, set: { h: 44, speed: 2.8 }, eco: { f: 'wildlife', hab: ['plains'], hours: 'day', temper: 'passive', grp: [2, 3], social: 'herd', resp: 150 } },
+  sheep:          { own: 1, base: 'deer', baseRef: 'hind', n: 'sheep', size: .9, set: { h: 44, speed: 2.8 }, skin: { wool: [2, 3] }, eco: { f: 'wildlife', hab: ['plains'], hours: 'day', temper: 'passive', grp: [2, 3], social: 'herd', resp: 150 } },
   /* Gilt Maw (vNEXT): the two own-sheet reptiles of pack v1.3.0 get their stat lines (they were art only; the wilds already list them for the swamps) */
   alligator:      { own: 1, base: 'bear', baseRef: 'brown_bear', n: 'alligator', size: 1.25, set: { h: 46, speed: 3.0 }, skin: { hide_spined: [1, 2] }, eco: { f: 'predators', hab: ['swamp', 'dungeon'], hours: 'always', temper: 'territorial', prey: ['hare', 'deer'], social: 'solo', grp: [1, 1], resp: 240 }, why: 'UO alligators are slow on land; Shardfall walks them at 3.0' },
   giant_serpent:  { own: 1, base: 'troll', baseRef: 'troll', n: 'giant serpent', size: 1.4, artScale: 1.1, set: { h: 64, speed: 3.4 }, poison: [3, .35], skin: { hide_spined: [1, 3] }, eco: { f: 'predators', hab: ['swamp', 'dungeon'], hours: 'always', temper: 'hostile', prey: ['hare', 'deer'], social: 'solo', grp: [1, 1], call: 0, resp: 300 }, why: 'UO giant serpents poison on the bite (Poisoning 70-100): Greater, about one bite in three' },
@@ -18253,7 +18402,7 @@ function mktBuy(n, id, qty, gold) {
    goes into the rate, before SF.sellPrice rounds, so cheap raw goods (ore, fish, logs) still show the gap */
 function mktSellPrice(n, it) { const w = mktWant(n, it.id); if (w) return MKT_TT.cargoEach(SF.PRICES[it.id], w, MKT_TT.demandOf(MKT.demand, mktTownOf(n), it.id, GT, mktHourLen()));   // a trade good where it is wanted
   const base = SF.sellPrice(it, mypSellRate(n.role, it.id) * (MKT.on ? mktTownMul(mktTownOf(n), it.id) : 1)); if (!MKT.on) return base; const d = mktDef(n, it.id); if (!d) return base;
-  return Math.max(1, Math.floor(base * SIM.mktSellMul(mktShop(n), d, MKT.cfg))); }
+  return SF.capBuyback(it.id, Math.max(1, Math.floor(base * SIM.mktSellMul(mktShop(n), d, MKT.cfg))), it); }   // CRAFT-16a: never over the buy-back cap (src/pricing.js)
 /* selling: how many the keeper takes (its purse limits it) */
 function mktSell(n, it, qty) {
   const w = mktWant(n, it.id);
@@ -19006,7 +19155,7 @@ Object.assign(MON, {
   giant_spider:    { n: 'giant spider',    size: 1.2, h: 66,  hp: 75,  atk: 62, def: 55, dmg: [8, 12],  reach: 1.3, tele: .55, rec: 1.2, speed: 4.2, aggro: 7,  leash: 20, armor: 12, diff: 65, poison: [2, .35], loot: { silk: [3, 6] }, skin: { sinew: [1, 2] } },
   orc:             { n: 'orc',             size: 1.05, h: 82, hp: 80,  atk: 60, def: 55, dmg: [9, 14],  reach: 1.4, tele: .6,  rec: 1.3, speed: 4.0, aggro: 8,  leash: 22, armor: 22, diff: 60, loot: { gold: [10, 30], bandage: [0, 2] } },
   lizardman:       { n: 'lizardman',       size: 1,   h: 92,  hp: 75,  atk: 62, def: 60, dmg: [8, 13],  reach: 1.6, tele: .55, rec: 1.2, speed: 4.3, aggro: 8,  leash: 22, armor: 18, diff: 60, loot: { gold: [8, 24] }, skin: { hide_spined: [2, 3] } },
-  harpy:           { n: 'harpy',           size: 1.05, h: 84, hp: 65,  atk: 60, def: 62, dmg: [7, 11],  reach: 1.3, tele: .5,  rec: 1.1, speed: 4.8, aggro: 9,  leash: 24, armor: 8,  diff: 60, loot: { gold: [5, 20] }, skin: { meat: [1, 2] } },
+  harpy:           { n: 'harpy',           size: 1.05, h: 84, hp: 65,  atk: 60, def: 62, dmg: [7, 11],  reach: 1.3, tele: .5,  rec: 1.1, speed: 4.8, aggro: 9,  leash: 24, armor: 8,  diff: 60, loot: { gold: [5, 20] }, skin: { meat: [1, 2], feather: [10, 20] } },
   gargoyle:        { n: 'gargoyle',        size: 1.2, h: 78,  hp: 110, atk: 68, def: 68, dmg: [11, 16], reach: 1.4, tele: .75, rec: 1.6, speed: 3.8, aggro: 8,  leash: 18, armor: 36, diff: 72, loot: { gold: [20, 50], ironbar: [0, 2] }, skin: { hide_barbed: [1, 3] } },
   troll:           { n: 'troll',           size: 1.8, h: 125, artScale: 1.3,  hp: 160, atk: 70, def: 60, dmg: [14, 20], reach: 1.6, tele: .9,  rec: 1.8, speed: 3.6, aggro: 7,  leash: 18, armor: 24, diff: 78, loot: { gold: [25, 60] }, skin: { hide_troll: [4, 5], meat: [3, 4], bone: [2, 3] } },
   ettin:           { n: 'ettin',           size: 2, h: 141, artScale: 1.5,  hp: 190, atk: 72, def: 62, dmg: [15, 22], reach: 1.7, tele: 1.0, rec: 2.0, speed: 3.4, aggro: 7,  leash: 18, armor: 26, diff: 80, loot: { gold: [30, 70] }, skin: { hide_horned: [2, 4], bone: [2, 4] } },
@@ -20126,10 +20275,10 @@ function interact() {
   if (sel && sel.kind === 'node') { const d = Math.hypot(sel.x + .5 - P.x, sel.y + .5 - P.y); if (d <= (sel.skill === 'fishing' ? 8 : 2)) return startGather(sel); }   // out of reach: fall through to what is next to you
   // nearest thing in reach
   const near = ents.filter(e => !e.gone && ((e.kind === 'corpse' && dist(e, P) <= 2) || (e.kind === 'npc' && dist(e, P) <= 2.5))).sort((a, b) => dist(a, P) - dist(b, P))[0];
-  const stn0 = nearestStation(['forge', 'anvil', 'bench', 'still', 'fire']);
+  const stn0 = nearestStation(['forge', 'anvil', 'bench', 'still', 'fire', 'spin', 'loom']);
   if (near && !(stn0 && near.kind === 'npc' && Math.hypot(stn0.x + .5 - P.x, stn0.y + .5 - P.y) < dist(near, P))) { P.sel = near; return near.kind === 'corpse' ? openCorpse(near) : talk(near); }
   for (const s of SHRINES) if (Math.hypot(s.x + .5 - P.x, s.y + .5 - P.y) <= 2.2) { P.bound = s.id; log('Your soul is bound to the ' + s.n + '.', '#ffe08a'); return; }
-  const st = nearestStation(['forge', 'anvil', 'bench', 'still', 'fire']); if (st) return openCraft(st.k, !!st.home);
+  const st = nearestStation(['forge', 'anvil', 'bench', 'still', 'fire', 'spin', 'loom']); if (st) return openCraft(st.k, !!st.home);
   if (typeof fnStationRefused === 'function' && fnStationRefused()) return;   // SBX-1b: someone else's house station
   for (let r = 1; r <= 2; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const n = nodeAt(Math.floor(P.x) + dx, Math.floor(P.y) + dy); if (n && n.skill !== 'fishing' && Math.hypot(n.x + .5 - P.x, n.y + .5 - P.y) <= 2) { P.sel = n; return startGather(n); } }
   for (let r = 1; r <= 7; r++) for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, x = Math.floor(P.x + Math.cos(a) * r), y = Math.floor(P.y + Math.sin(a) * r); if (tAt(x, y) === T.WA && SF.count(P.pack, 'rod')) { const n = { kind: 'node', x, y, t: T.WA, skill: 'fishing', name: 'fishing water' }; P.sel = n; return startGather(n); } }
@@ -20224,6 +20373,7 @@ Object.assign(SHOPS, ANN_SHOPS);
 /* v0.30 skill supplies: kindling and bedrolls, blank maps and scrolls, pens, crooks, poisons and the practice boxes */
 for (const [role, ids] of [['provisioner', ['kindling', 'bedroll', 'crook', 'blankmap']], ['scholar', ['blankmap', 'mappen', 'blankscroll', 'scribepen']], ['mage', ['blankscroll', 'scribepen']], ['reagents', ['blankscroll']],
   ['tinker', ['mappen', 'scribepen', 'lockbox', 'trapbox', 'lockpick']], ['apothecary', ['poison_lesser', 'venom']], ['outlaw', ['lockpick', 'poison_lesser', 'venom']]]) if (SHOPS[role]) for (const id of ids) if (!SHOPS[role].includes(id)) SHOPS[role].push(id);
+for (const role in SHOPS) SHOPS[role] = SF.npcStock(SHOPS[role]);   // CRAFT-16a (owner 2026-12-16): plate, chain tunics and leggings, closed helms and great weapons come from players only
 SF.SK.addInscription();   // one Inscription recipe per Magery spell (needs src/magery.js, loaded before the game)
 
 /* ---------- main tick ---------- */
@@ -21472,6 +21622,9 @@ const riverX = y => 420 + Math.round(7 * Math.sin(y / 23));
 T.BC = 30; T.BS = 31; BLK[T.BC] = 1; BLK[T.BS] = 1;
 /* Anniabreen tiles (v0.20): cliff, stone bridge deck, grave, crop rows */
 T.CL = 32; T.SBR = 33; T.GV = 34; T.CP = 35; BLK[T.CL] = 1; LOSB[T.CL] = 1;
+/* CRAFT-06 (src/textiles.js): the farms' crop rows are flax, picked like a reed bed (forage: no skill, no tool); online the server reads
+   what a forage ground gives from resources.json forage, exported from NODE / NODE_OUT (src/online.js onResourceSource) */
+NODE[T.CP] = 'forage'; NODE_OUT[T.CP] = 'flax'; NODE_NAME[T.CP] = 'flax row';
 /* Abeerdoom (v0.77): castle curtain wall, tall dressed grey stone (src/abeerdoom.js draws it) */
 T.CW = 36; BLK[T.CW] = 1; LOSB[T.CW] = 1; BLK[T.GV] = 1;
 const QUEST_CRAB = { x: LM.beacon.x + 4.5, y: LM.beacon.y + 4.5 };
@@ -22694,8 +22847,8 @@ const PANELS = {
     else if (tab === 'learn') h += trainerRows(n);
     else if (tab === 'orders') h += woRows(n);   // crafting work orders (SBX-3, src/workorders-ui.js)
     else if (tab === 'repair') h += mypRepairRows();   // paid repairs at a crafting keeper (SF.NPC_REPAIR; src/mynoc-people.js)
-    else if (tab === 'buy') for (const id of oc && oc.stock ? oc.stock.map(r => r.itemDef) : stock) { const p = oc && oc.stock ? oc.stock.find(r => r.itemDef === id).price : mktPriceOf(n, id), left = oc && oc.stock ? (oc.stock.find(r => r.itemDef === id).left || '') : mktLeft(n, id), out = left === 'sold out'; const st = SF.ITEMS[id].stack; h += `<div class="row">${rowIcon({ id })}<span class="nm">${esc(SF.itemName({ id, qty: 1 }))}${left ? ` <span class="note">${left}</span>` : ''}</span><span class="v">${p} gp</span>${out ? '' : btn('buy', 'Buy', { id, n: 1 })}${st && !out ? btn('buy', '×10', { id, n: 10 }) : ''}</div>`; }   // v0.92: today's price and what is left (src/market.js); online the server's shelf (MP-04-01)
-    else for (const it of P.pack.items) { if (!SF.ITEMS[it.id].trade || it.id === 'gold' || SF.ITEMS[it.id].nosell || SF.ITEMS[it.id].deed) continue; const p = oc && oc.offers ? oc.offers[it.sid] : mktSellPrice(n, it); if (p === undefined) continue; h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span><span class="v">${p} gp ea</span>${btn('sell', 'Sell 1', { u: it.uid })}${it.qty > 1 ? btn('sell', 'All', { u: it.uid, all: 1 }) : ''}</div>`; }
+    else if (tab === 'buy') for (const id of oc && oc.stock ? oc.stock.map(r => r.itemDef) : stock) { const p = oc && oc.stock ? oc.stock.find(r => r.itemDef === id).price : mktPriceOf(n, id), left = oc && oc.stock ? (oc.stock.find(r => r.itemDef === id).left || '') : mktLeft(n, id), out = left === 'sold out'; const st = SF.ITEMS[id].stack; h += `<div class="row">${rowIcon({ id })}<span class="nm">${esc(SF.itemName({ id, qty: 1 }))}${SF.shopPoor(id) ? ' <span class="note">Poor, shop-made</span>' : ''}${left ? ` <span class="note">${left}</span>` : ''}</span><span class="v">${p} gp</span>${out ? '' : btn('buy', 'Buy', { id, n: 1 })}${st && !out ? btn('buy', '×10', { id, n: 10 }) : ''}</div>`; }   // v0.92: today's price and what is left (src/market.js); online the server's shelf (MP-04-01)
+    else for (const it of P.pack.items) { if (!SF.ITEMS[it.id].trade || it.id === 'gold' || SF.ITEMS[it.id].nosell || SF.ITEMS[it.id].deed || !SF.npcBuys(it.id)) continue; const p = oc && oc.offers ? oc.offers[it.sid] : mktSellPrice(n, it); if (p === undefined) continue; h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span><span class="v">${p} gp ea</span>${btn('sell', 'Sell 1', { u: it.uid })}${it.qty > 1 ? btn('sell', 'All', { u: it.uid, all: 1 }) : ''}</div>`; }
     return [n.name, h]; },
   trainer: () => trainerPanel(),
   log: () => ['Combat and system log', LOG.slice(-150).reverse().map(l => `<div style="color:${l.c};padding:2px 0">${esc(l.t)}</div>`).join('')],
@@ -22773,7 +22926,7 @@ const ACT = {
   notecash: d => { const from = findU(P.pack, d.u) ? P.pack : P.bank, it = findU(from, d.u); const r = SF.cashNote(from, it, P.bank); if (!r.ok) { log(r.reason, '#ffb070'); return; } questEvent({ type: 'trade', op: 'cash' }); log(`The banker cashes your note: ${SF.goldText(r.gold)} gold into your bank.`, '#ffe08a'); snd('loot.coin'); save(); renderPanel(); },
   wd: d => { const it = findU(P.bank, d.u); if (!it) return; const n = bankTakeQty(it, d); if (n === null) return; const r = SF.transfer(P.bank, P.pack, it.uid, n, { cap: cap() }); if (!r.ok) log(r.reason, '#ffb070'); else questEvent({ type: 'trade', op: 'withdraw' }); save(); renderPanel(); },
   tab: d => { PTAB = d.t; renderPanel(true); snd('ui.page'); },
-  buy: d => { const q = mktBuy(P.talkTo, d.id, +d.n, SF.count(P.pack, 'gold')); if (!q.ok) { renderPanel(); return log(q.reason, '#ffb070'); } const p = q.cost; const it = SF.EQ.isGear(d.id) || (SF.WEARABLE(d.id) && !SF.ITEMS[d.id].stack) ? SF.EQ.make(d.id, { origin: 'npc' }) : SF.newItem(d.id, +d.n, SF.ITEMS[d.id].stack ? null : { cond: 100 }); // v0.92: from the keeper's real stock at today's price (src/market.js); v0.68.1: pay first, then check the pack as it will really be (the coins weigh too); both happen or neither does
+  buy: d => { const q = mktBuy(P.talkTo, d.id, +d.n, SF.count(P.pack, 'gold')); if (!q.ok) { renderPanel(); return log(q.reason, '#ffb070'); } const p = q.cost; const it = SF.shopItem(d.id, +d.n); // CRAFT-16a: shop gear and work tools are Poor and shop-made (src/pricing.js); v0.92: from the keeper's real stock at today's price (src/market.js); v0.68.1: pay first, then check the pack as it will really be (the coins weigh too); both happen or neither does
     const pk = P.pack, order = pk.items.slice(), coins = order.filter(i => i.id === 'gold').map(i => [i, i.qty]);
     if (!SF.removeQty(pk, 'gold', p)) { if (q.undo) q.undo(); return log('Not enough gold.', '#ffb070'); }
     const r = SF.addItem(pk, it, cap()); if (!r.ok) { for (const [i, n] of coins) i.qty = n; pk.items.length = 0; pk.items.push(...order); pk.ver++; if (q.undo) q.undo(); return log(r.reason, '#ffb070'); }
@@ -22781,7 +22934,7 @@ const ACT = {
   statlock: d => { const k = d.k; if (!SF.STATS.KEYS.includes(k)) return; const cur = (P.statLocks || SF.STATS.newLocks())[k]; SF.STATS.setLock(P, k, SF.STATS.cycleLock(cur)); save(); eqChanged(); renderPanel(); },
   nrepair: d => { mypRepair(d); renderPanel(); },
   wotake: () => { woTake(); renderPanel(); }, wofill: d => { woFill(d); renderPanel(); },   // work orders (SBX-3, src/workorders-ui.js)
-  sell: d => { const it = findU(P.pack, d.u); if (!it) return; if (it.starter) return log('Merchants do not buy back starter gear.', '#ffb070'); if (SF.ITEMS[it.id].nosell) return log('Merchants will not buy that. Any banker cashes a bank note.', '#ffb070'); if (SF.ITEMS[it.id].deed) return log('Only the architect buys back a house deed (Oswin Marl, Mynoc).', '#ffb070'); /* as online (economy.ts sellPrice): no keeper buys a deed */ const q = mktSell(P.talkTo, it, d.all ? it.qty : 1); if (!q.ok) { say(P.talkTo, q.reason); return log(q.reason, '#ffb070'); } const n = q.qty, g = q.gold; if (q.short) say(P.talkTo, 'That is all I can pay for today.'); it.qty -= n; if (it.qty <= 0) P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; SF.addItem(P.pack, SF.newItem('gold', g)); snd('loot.coin'); questEvent({ type: 'trade', op: 'sell' }); renderPanel(); },
+  sell: d => { const it = findU(P.pack, d.u); if (!it) return; if (it.starter) return log('Merchants do not buy back starter gear.', '#ffb070'); if (SF.ITEMS[it.id].nosell) return log('Merchants will not buy that. Any banker cashes a bank note.', '#ffb070'); if (SF.ITEMS[it.id].deed) return log('Only the architect buys back a house deed (Oswin Marl, Mynoc).', '#ffb070'); if (!SF.npcBuys(it.id)) return log('Merchants will not buy that.', '#ffb070');   /* CRAFT-16a, as online */ /* as online (economy.ts sellPrice): no keeper buys a deed */ const q = mktSell(P.talkTo, it, d.all ? it.qty : 1); if (!q.ok) { say(P.talkTo, q.reason); return log(q.reason, '#ffb070'); } const n = q.qty, g = q.gold; if (q.short) say(P.talkTo, 'That is all I can pay for today.'); it.qty -= n; if (it.qty <= 0) P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; SF.addItem(P.pack, SF.newItem('gold', g)); snd('loot.coin'); questEvent({ type: 'trade', op: 'sell' }); renderPanel(); },
   train: d => { const n = P.talkTo; if (!n || dist(n, P) > 4 || !(SF.SK.TRAINERS[trainerRole(n)] || []).includes(d.k)) return log('Speak to a teacher of that skill.', '#ffb070');
     if (d.t !== undefined) TRUI[d.k] = +d.t;
     const free = P.freeLessons > 0, q = SF.SK.train(P, d.k, SF.count(P.pack, 'gold'), free, trainTo(d.k)); if (!q.ok) { say(n, q.reason); log(q.reason, '#ffb070'); return renderPanel(); }
@@ -22851,7 +23004,7 @@ const anvilHasForge = a => STATIONS.some(s => s.k === 'forge' && (!s.home || fnS
 function craftStation(r) {
   if (r.station === 'any') { if (r.insc) { const sp = SF.MAGERY.SPELL[r.insc]; if (!SF.MAGERY.bookSpells(P.pack).has(r.insc)) return { st: null, why: 'That spell is not in your spellbook.', short: 'not in your book' }; if (P.mana < sp.mp) return { st: null, why: `You need ${sp.mp} mana to scribe it.`, short: sp.mp + ' mana' }; } return { st: { k: 'any', x: Math.floor(P.x), y: Math.floor(P.y) } }; }
   if (r.station === 'anvil') { const a = nearestStation(['anvil']); if (!a) return { st: null, why: typeof fnStationRefused === 'function' && fnStationRefused(['anvil'], true) || 'Move next to an anvil.' }; if (!anvilHasForge(a)) return { st: null, why: 'This anvil needs a forge burning within 2 m.' }; return { st: a }; }
-  const s = nearestStation([r.station]); return s ? { st: s } : { st: null, why: typeof fnStationRefused === 'function' && fnStationRefused([r.station], true) || 'Move next to the ' + ({ forge: 'forge', bench: 'workbench', still: 'alchemy still', fire: 'cooking fire' }[r.station] || r.station) + '.' };
+  const s = nearestStation([r.station]); return s ? { st: s } : { st: null, why: typeof fnStationRefused === 'function' && fnStationRefused([r.station], true) || 'Move next to the ' + ({ forge: 'forge', bench: 'workbench', still: 'alchemy still', fire: 'cooking fire', spin: 'spinning wheel', loom: 'loom' }[r.station] || r.station) + '.' };
 }
 const QUAY_ANVIL = () => STATIONS.find(s => s.k === 'anvil');
 const QUAY_FORGE = () => STATIONS.find(s => s.k === 'forge');
@@ -22958,7 +23111,7 @@ const GUILDS = [
   { k: 'vssupply', n: 'Adda’s Supplies', npc: 'provisioner', town: 'vespar', who: 'Adda, supplies', where: 'at Adda’s supplies in Vespar', buys: 'Sells tools and supplies, and buys what you carry in.', q: ['VS1'], road: true },
   { k: 'vstailor', n: 'Merrin’s Needle', npc: 'tailor', town: 'vespar', who: 'Merrin, tailor', where: 'at Merrin’s shop in Vespar', buys: 'Sells cloth goods and teaches Tailoring.', q: ['VS2'], road: true },
   { k: 'vshouse', n: 'Brother Lune’s House', npc: 'healer', town: 'vespar', who: 'Brother Lune, healer', where: 'at the Vespar healing house', buys: 'Teaches healing and tends the hurt.', q: ['VS3'], road: true },
-  { k: 'brfletch', n: 'Ash the Fletcher', npc: 'fletcher', town: 'skara', who: 'Ash, fletcher', where: 'at Ash’s fletchery in Brackenwold', buys: 'Sells bows and arrows, and buys good shafts.', q: ['BR1'], road: true },
+  { k: 'brfletch', n: 'Ash the Fletcher', npc: 'fletcher', town: 'skara', who: 'Ash, fletcher', where: 'at Ash’s fletchery in Brackenwold', buys: 'Sells bows, arrows and feathers for fletching.', q: ['BR1'], road: true },
   { k: 'mgorrin', n: 'The Moonglen College', npc: 'mage', town: 'moonglen', who: 'Magister Orrin, mage', where: 'at the Moonglen college', buys: 'Teaches Magery and sells spell scrolls.', q: ['ML1'], road: true },
   { k: 'mining', n: 'Mining', npc: 'assay', who: 'Dena, assaymaster', buys: 'Buys named ore and ingots, and pays for prospecting.', q: ['M1'] },
   { k: 'smithing', n: 'Blacksmithing', npc: 'qsmith', who: 'Mara, quay smith', buys: 'Buys fittings and arms, and orders repairs.', q: ['S1'] },
@@ -23276,10 +23429,10 @@ const GQD = {
     reward: { gold: 40, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“Rest well, poor souls. Take these; you will bleed more than you think.”',
     next: 'More road work opens in a later build.' },
   BR1: { id: 'BR1', guild: 'brfletch', npc: 'fletcher', town: 'skara', giver: 'Ash', skill: 'bowcraft', min: 10, n: 'Arrows for the Wardens',
-    say: '“The wardens of the Brackenwold road shoot faster than I fletch. Twenty arrows to the bundle at a workbench, a knife and shafts and shards, and fifteen of them come to me. The rest are yours to loose at whatever deserves it.”',
-    grant: [{ id: 'knife', qty: 1, ifNone: true }],
+    say: '“The wardens of the Brackenwold road shoot faster than I fletch. Forty arrows to the batch at a workbench: a knife, a bundle of shafts cut from a log, ten feathers and a shard for the heads, and fifteen of them come to me. The rest are yours to loose at whatever deserves it.”',
+    grant: [{ id: 'knife', qty: 1, ifNone: true }, { id: 'feather', qty: 10, ifNone: true }],
     steps: [
-      { t: 'Make 20 arrows at a workbench (pine and iron shards; a knife is lent if you have none)', short: 'Make 20 arrows', need: 20, ev: e => e.type === 'make' && e.out === 'arrow' ? e.qty : 0, at: () => gqNpc(GQD.BR1) },
+      { t: 'Make 20 arrows at a workbench (cut a bundle of shafts from a pine log, then 10 feathers and an iron shard; a knife and feathers are lent if you have none)', short: 'Make 20 arrows', need: 20, ev: e => e.type === 'make' && e.out === 'arrow' ? e.qty : 0, at: () => gqNpc(GQD.BR1) },
       { t: 'Give Ash 15 arrows (keep the rest)', short: 'Give Ash 15 arrows', deliver: { id: 'arrow', n: 15 }, at: () => gqNpc(GQD.BR1) }],
     reward: { gold: 40 }, done: '“Straight, and well fletched. The wardens will be glad of them.”',
     next: 'More road work opens in a later build.' },
@@ -23512,9 +23665,9 @@ function guildJournal() {
 
 /* ---------- crafting: category → recipe → detail with the full preview (§4.1, §10 compact mobile) ---------- */
 let CUI = null;
-const FAMILY = { forge: ['forge', 'anvil'], anvil: ['forge', 'anvil'], bench: ['bench'], still: ['still'], fire: ['fire'], map: ['any'], scribe: ['any'] };
+const FAMILY = { forge: ['forge', 'anvil'], anvil: ['forge', 'anvil'], bench: ['bench'], still: ['still'], fire: ['fire'], spin: ['spin'], loom: ['loom'], map: ['any'], scribe: ['any'] };   // spin, loom: CRAFT-06 home stations (src/textiles.js)
 const FAMILY_SKILL = { map: 'cartography', scribe: 'inscription' };
-const STATION_N = { forge: 'Public forge and anvil', anvil: 'Public forge and anvil', bench: 'Workbench', still: 'Alchemy still', fire: 'Cooking fire', map: 'Cartography', scribe: 'Inscription' };
+const STATION_N = { forge: 'Public forge and anvil', anvil: 'Public forge and anvil', bench: 'Workbench', still: 'Alchemy still', fire: 'Cooking fire', spin: 'Spinning wheel', loom: 'Loom', map: 'Cartography', scribe: 'Inscription' };
 const recipeCat = r => r.cat || SF.SKILL[r.skill].n;
 const recipeName = r => r.name || SF.ITEMS[r.out].n;
 function openCraft(k, home) { CUI = { st: k, cat: null, rid: null, mat: null, n: 10, x0: P.x, y0: P.y, home: !!home }; openPanel('craft'); }
@@ -30296,7 +30449,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.312","protocol":8,"rules":"bf462bda800710c4b42cec377fa73af92aa2293e447caa31fc8ffe22cd96a689"};
+const SF_RELEASE = {"build":"0.312","protocol":8,"rules":"ac740c7945a5f5691971d0fa3f088bb6d04316af8ed686bb61c460b753996c35"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -33507,7 +33660,7 @@ function owInteract(survey) {
   if (!survey && ONW.bannerOn && owTrapNear(1.5)) return openPanel('bwtraps');   // BW-08b: a side trap you can see beside you
   if (!survey && nearBeacon()) return owBeacon();   // MP-05-10c: game.js interact → useBeacon
   if (!survey && ONW.chests && owDevice()) return;   // MP-05-09b: a lever or a chest beside you (game.js interactExtra, src/liarskeep.js lkInteract)
-  if (!survey && ONW.craft && !(sel && sel.kind === 'node' && owNodeDist(sel) <= owNodeReach(sel))) { const st = nearestStation(['forge', 'anvil', 'bench', 'still', 'fire']); if (st) return openCraft(st.k, !!st.home); if (typeof fnStationRefused === 'function' && fnStationRefused()) return; }   // MP-05-05: game.js interact; SBX-1b: home stations
+  if (!survey && ONW.craft && !(sel && sel.kind === 'node' && owNodeDist(sel) <= owNodeReach(sel))) { const st = nearestStation(['forge', 'anvil', 'bench', 'still', 'fire', 'spin', 'loom']); if (st) return openCraft(st.k, !!st.home); if (typeof fnStationRefused === 'function' && fnStationRefused()) return; }   // MP-05-05: game.js interact; SBX-1b: home stations
   if (!ONW.gather) return log('Gathering is not online on this server.', '#ffb070');
   if (sel && sel.kind === 'node') { if (owNodeDist(sel) <= owNodeReach(sel)) return owGatherAt(sel, survey); if (survey) return log('Move within 2 m.'); }
   if (survey) return log('Select a rock face or a tree to survey.');
@@ -34597,7 +34750,7 @@ const FN_SHOWN = new Map();   // key → [[tile key, piece]]
    interact key) finds it. w: whoever plays may work there (offline: always, it is your house; online: the server's things w, the
    owner, co-owners and friends). A home station works only while you stand inside that house (never through a wall): fnStationOk. */
 const FN_ST = new Map();   // key → [station entries]
-const FN_HOME_N = { forge: 'Your forge and anvil', anvil: 'Your forge and anvil', bench: 'Your workbench', still: 'Your alchemy table', fire: 'Your hearth' };
+const FN_HOME_N = { forge: 'Your forge and anvil', anvil: 'Your forge and anvil', bench: 'Your workbench', still: 'Your alchemy table', fire: 'Your hearth', spin: 'Your spinning wheel', loom: 'Your loom' };
 /* the footprint of the house a key names ('off:<id>' offline, 'on:<id>' online), or null */
 function fnHouseRects(key) {
   const i = key.indexOf(':'), m = key.slice(0, i), id = key.slice(i + 1);
@@ -34758,7 +34911,7 @@ const CW = { q: '', filter: 'all', wide: false, listKey: '', ls: 0, ds: 0, dKey:
 const cwFavs = () => Array.isArray(SETTINGS.craftFav) ? SETTINGS.craftFav : (SETTINGS.craftFav = []);
 const cwIsFav = id => cwFavs().includes(id);
 const cwLast = st => (SETTINGS.craftLast && SETTINGS.craftLast[st]) || null;
-const CW_STN = { forge: 'forge', anvil: 'anvil', bench: 'workbench', still: 'alchemy still', fire: 'cooking fire', any: '' };
+const CW_STN = { forge: 'forge', anvil: 'anvil', bench: 'workbench', still: 'alchemy still', fire: 'cooking fire', spin: 'spinning wheel', loom: 'loom', any: '' };   // spin, loom: CRAFT-06 (src/textiles.js)
 const cwStnName = r => r.station === 'any' ? SF.SKILL[r.skill].n : CW_STN[r.station] || r.station;
 /* a recipe made at this window's station (the forge window also shows the anvil's, as before) */
 const cwHere = r => FAMILY[CUI.st].includes(r.station) && (!FAMILY_SKILL[CUI.st] || r.skill === FAMILY_SKILL[CUI.st]);

@@ -1315,7 +1315,7 @@
      255,
      450
     ],
-    "expectedCostGM": 26.14
+    "expectedCostGM": 30.18
    },
    {
     "out": "fn_loom",
@@ -1328,7 +1328,7 @@
      425,
      750
     ],
-    "expectedCostGM": 52.27
+    "expectedCostGM": 60.31
    },
    {
     "out": "vial",
@@ -1419,7 +1419,7 @@
      102,
      180
     ],
-    "expectedCostGM": 56.53
+    "expectedCostGM": 64.57
    },
    {
     "out": "scroll.01",

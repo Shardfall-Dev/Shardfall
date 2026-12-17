@@ -1,14 +1,14 @@
 {
  "note": "Generated.",
  "summary": {
-  "recipes": 318,
-  "baseRecipes": 314,
-  "items": 448,
+  "recipes": 326,
+  "baseRecipes": 321,
+  "items": 454,
   "bySkill": {
    "blacksmithy": 74,
-   "tailoring": 37,
+   "tailoring": 42,
    "bowcraft": 9,
-   "carpentry": 68,
+   "carpentry": 71,
    "alchemy": 20,
    "cooking": 8,
    "tinkering": 24,
@@ -16,10 +16,10 @@
    "cartography": 4,
    "inscription": 65
   },
-  "combos": 1856,
-  "qualityRecipes": 318,
+  "combos": 1876,
+  "qualityRecipes": 326,
   "costOverList": 2,
-  "positiveBuyback": 1,
+  "positiveBuyback": 3,
   "untested": 126,
   "noRouteItems": [
    "journal",
@@ -72,7 +72,9 @@
   "npcPlayerOnly": 31,
   "noShopBuys": [
    "arrow",
-   "bolt"
+   "bolt",
+   "thread",
+   "yarn"
   ]
  }
 }
