@@ -3,7 +3,7 @@
 # Creates a character, fills the pack, saves, reloads and continues the saved character,
 # then checks the three sorts, desktop hover stats, phone tap-to-inspect and item actions after sorting.
 # v0.29: the inline card became the item popup (#ipop) and the per-tile tooltip the shared delayed tooltip (#itip).
-import sys, os, json
+import sys, os, json, subprocess
 from playwright.sync_api import sync_playwright
 
 # v0.91: the backpack opens in the Classic (UO container) view by default; these checks drive the Grid view, so they choose it the way Options does, once the game has read its settings
@@ -129,4 +129,6 @@ with sync_playwright() as p:
     start(pg, errs, False); pg.evaluate("__SF.ACT.bag()"); pg.wait_for_timeout(200); pg.hover(cell('Healing draught')); pg.wait_for_timeout(150)
     pg.screenshot(path='/tmp/backpack-desktop.png'); ctx.close()
     b.close()
+# QA launch 2026-12-17 finding 3: a keeper's payout never carries the seller past the limit; runs in the same job (sell-weight.py)
+if subprocess.call([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sell-weight.py'), os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.313.html'), sys.argv[2] if len(sys.argv) > 2 else os.environ.get('CHROME', '/usr/bin/google-chrome')]): fails.append('merchant payout vs carry weight (sell-weight.py)')
 print('ALL PASS' if not fails else f'{len(fails)} FAILED'); sys.exit(1 if fails else 0)

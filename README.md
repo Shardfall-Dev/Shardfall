@@ -58,6 +58,11 @@ a password.
   unreadable token or an unreachable sign-in service all refuse (fail closed).
 - Tests: `tests/server/sanctions.test.ts` (new), `tests/server/unit/gm-roles.test.ts`.
 
+## vNEXT — Merchant payouts never carry you past your limit (launch QA 12-17, finding 3)
+
+- Selling to a keeper used to add its gold to the backpack with no carrying check, offline (market on and off) and online. Now the full payout still arrives, but the coins that fit go to the backpack and the rest straight into the bank, with a line saying so (the architect's deed buy-back rule, #596). One switch, `SF.PAYOUT_OVERFLOW` in `src/equipment.js` (`'bank'` default, `'refuse'` refuses the sale before anything moves); game `ACT.sell` and server `economy.ts sell` (plain and trade-good paths) both use `EQ.payGold` / `EQ.payRefused`.
+- Tests: `tests/server/unit/sell-capacity.test.ts` (6, red on main), `tests/backpack-smoke/sell-weight.py` (runs in the backpack job); the D-03 purse test now counts pack + bank.
+
 ## v0.314 — the horse's fall fits its cell
 
 The mounted and wild horse sheets (`horse`, `horse_over`) are re-rendered so no frame is cut by the 160 px cell: the dying horse no longer slides out of its frame as it rolls onto its side, and two walk frames no longer touch the bottom. `tools/sprites3d/sf_render.py` gains `recentre` (keeps a falling body over its anchor), `recentre_nudge` and `shift_back_m` (set for the horse in `configs/horse_ride.json`). Before and after: `docs/art/horse/death_cell_fit.png` (the odd rows are before). The bestiary smoke test allows no border touches again.

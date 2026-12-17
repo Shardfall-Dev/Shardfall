@@ -213,10 +213,11 @@ test('D-03: a shop pays out of its purse: part of a sale when short, nothing whe
   const { w, out } = world(); const { a, k } = beside(w, 'Dumper', 'Harl, smith'); const purses = w.pursesOf('realm')!;
   assert.equal(w.counter('Dumper', { op: 'open', at: k.nid }), null); assert.equal(last(out, a, 'counter').purse, PURSES.purse, 'a fresh purse is full');
   const bars = SF.newItem('ironbar', 500); SF.addItem(a.ch.pack, bars, { kg: 1e9 }); w.inventoryChanged(a, false);
-  const each = sellPrice(SF, ECO, bars)!, g0 = gold(a.ch.pack), can = Math.floor(PURSES.purse / each);
+  const each = sellPrice(SF, ECO, bars)!, g0 = gold(a.ch.pack) + gold(a.ch.bank), b0 = gold(a.ch.bank), can = Math.floor(PURSES.purse / each);
   assert.equal(w.counter('Dumper', { op: 'sell', at: k.nid, item: bars.sid, qty: 500 }), null);
-  assert.equal(gold(a.ch.pack), g0 + can * each, 'paid for as many as the purse covers'); assert.equal(bars.qty, 500 - can, 'the rest stays in the pack');
-  const v = last(out, a, 'counter'); assert.equal(v.say, PART_PURSE); assert.equal(v.purse, PURSES.purse - can * each);
+  assert.equal(gold(a.ch.pack) + gold(a.ch.bank), g0 + can * each, 'paid for as many as the purse covers'); assert.equal(bars.qty, 500 - can, 'the rest stays in the pack');
+  assert.equal(gold(a.ch.bank) - b0, can * each, 'QA 12-17 F3: still far past the carrying limit (500 bars), so the coins go into the bank');
+  const v = last(out, a, 'counter'); assert.ok(v.say.startsWith(PART_PURSE), v.say); assert.equal(v.purse, PURSES.purse - can * each);
   assert.equal(w.counter('Dumper', { op: 'sell', at: k.nid, item: bars.sid, qty: 1 }), v.offers[bars.sid] > v.purse ? SHORT_PURSE : null);   // MP-04-01: a glut of bars pays less
   purses.of(k.post.key).g = 0;
   assert.equal(w.counter('Dumper', { op: 'sell', at: k.nid, item: bars.sid, qty: 1 }), SHORT_PURSE, 'an empty purse buys nothing');
