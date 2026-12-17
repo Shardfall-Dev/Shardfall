@@ -29,7 +29,7 @@ Implement this on current main in staged, reviewable changes following AGENTS.md
 
 ### 2. Bottom action bar and Quick Bind
 
-- Desktop default is one bottom-centred row of 12 absolute slots, keys 1 through 0, minus and equals where free. Preserve custom binds first. Offer a compact paged layout with the same 12 positions. Preserve legacy page access on migration. Keep D-pad left/up/right mapped to the visible group of three, down to self-bandage, with an explicit way to switch groups. Use semantic pad actions independent of keyboard mappings. Keep left stick movement, targeting, cancel and panel navigation.
+- Desktop default is one bottom-centred row of 12 absolute slots, keys 1 through 0, minus and equals where free. Preserve custom binds first. Offer a compact paged layout with the same 12 positions. Preserve legacy page access on migration. In the optional Legacy controller preset only, keep D-pad left/up/right mapped to the visible group of three, down to self-bandage, with an explicit way to switch groups. Use semantic pad actions independent of keyboard mappings. Keep left stick movement, targeting, cancel and panel navigation.
 - Use original Anniabreen art, dark worn leather, narrow antiqued metal borders and legible high-contrast keycaps. Show icon, key top-right, quantity bottom-right, cooldown sweep and remaining time, equipped marker, pending target outline and unavailable reason in tooltip. Distinguish states without relying on colour. No invented cooldowns. Keep chat, combat controls, joystick and targeting visible. Avoid rebuilding the bar every frame.
 - Put a visible **Bind keys** button beside the bar and in Options → Controls. Click it, hover a slot, press a key or supported mouse button. Immediately show the new key and action name. Stay in mode for the next slot. Keyboard focus must work like hover. Support Shift/Ctrl/Alt chords, middle and side buttons where available. Reserve primary click and world RMB. Warn about unavailable browser/OS combinations. Suppress gameplay, click-through and held-key repeats during capture.
 - Show a compact instruction strip with current target, previous binding, Delete to clear the binding, Escape to cancel capture, Save and Cancel. Stage changes, offer undo, show the current owner on conflict and require explicit Replace or Cancel. Never silently steal movement, window or direct bindings. Ensure a repeat cannot confirm replacement. Provide searchable Controls with primary/secondary keys and category reset.
@@ -77,3 +77,53 @@ Ship profiles with the controls overhaul. A player should be able to save a setu
 **Required evidence**
 
 Test save → reload → switch → restore, PC → Deck via .txt, .json and paste round trips, Polish profile names, alternative characters with missing spells and duplicate weapons, bindings-only import preserving slots, slots 10–12 after reconnect, old settings migration, changed defaults, cancellation, invalid files, blocked storage and failed server sync. Assert zero gameplay commands on preview or activation except intended settings/hotbar persistence. Include a sanitized example export, automated tests and screenshots of the selector and import preview. Report simulated and physical device checks separately.
+
+### 6. Required owner addition — classic targeting, precast and layered gamepad controls
+
+This supersedes the earlier default controller mapping. Keep Legacy available for existing players. Ship the new layout as a selectable preset, default for new pad users. Preserve desktop 12 slots, Quick Bind and section 5 profiles.
+
+**Source review.** In src/game.js ACT.cycle currently filters living monsters in sight under 16 tiles. It cannot cover PvP or friendly targeting. src/magic.js castSlot and src/online.js owCast / owReleaseSel already support second-press release. Reuse the explicit target release paths, especially owRelease(t), rather than mutating selection and simulating button presses. Respect docs/STANDING_DECISIONS.md on precasting. src/gamepad.js maps LT to sprint, RT to cycle and bumpers to windows. Replace those conflicts in the new preset. Check the latest branch before editing.
+
+#### Target commands
+
+Expose every command through the shared action list, Quick Bind, controller, toolbar and touch picker. Suggested fresh keyboard defaults only where free.
+
+| Command | Behaviour |
+|---|---|
+| Next / Previous Hostile (Q / Shift+Q) | Move selection only. Wrap a stable list. No attack, spell release or change to last committed target. |
+| Nearest Hostile, Next / Previous Friendly, party member, pet, Next Creature | Separate filters for hunting, PvP, healing and taming. Keep explicit neutral targeting possible under normal law. |
+| Target Current (T) | Apply a pending compatible cursor or held spell to the selection explicitly. With no pending action, show the selected target only. |
+| Last Target (G) | With a pending compatible action, apply it to the last committed entity even when another is selected. Otherwise select that entity. |
+| Target Self (Shift+G) | Apply a compatible pending action to self, otherwise select self. Never redirect incompatible offensive spells. |
+| Set Last Target, Last Hostile, Last Friendly, Previous Selection | Allow deliberate marking without casting, separate helpful and hostile histories and a distinct selection swap. |
+| Cancel Target / Clear Selection (Escape or B) | Cancel one active layer at a time. Preserve existing cast cancellation and UI priority. Never also clear history on that press. |
+| Attack Last Hostile | Explicit attack command through the ordinary attack checks. Cycling and targeting by themselves must never initiate an attack. |
+
+- Maintain independent selection, armed combat target, previous selection, last committed non-self entity, last hostile and last friendly. Audit all readers of P.sel so cycling with an armed swing cannot silently redirect attacks. Update history on an accepted deliberate entity action or explicit Set Last. For multiplayer correlate server outcomes to the intended entity. Hover, UI focus, self-heals, ground clicks, invalid attempts and merely cycling must not overwrite Last Target.
+- Use authoritative identity scoped to world and entity lifetime. Invalidate stale records on removal, visibility loss, ID reuse, death where inappropriate, reconnect, zone or character change. Do not retain hidden positions or persist live targets in profiles. Sort eligible visible candidates deterministically, nearest first with stable tie-break, keep order for a short cycle burst and skip invalids. Never include unseen entities or treat every remote player as hostile. Respect PvP law, protected beginners, guild relations, party, pets and explicit crime confirmation.
+- Casting → held → explicit release. Preserve the existing roughly 30-second hold, swing timer, movement, expiry, cancellation and second-press shortcut. No autoqueue during preparation. Never start a new cast by pressing Last. Use the same target validation as a deliberate click, including line of sight, range, legal status and spell type. Invalid Last gives a reason and keeps the spell held where existing rules allow. No fallback to current, self or nearest. A pending confirmation must be scoped to that action and entity. Require a second deliberate input where the law requires one. Preserve special handling of runes, fields, ground, chests and summons.
+- Support compatible skill cursors including bandaging and taming. Maintain a readable Current / Last indicator with name, held spell, remaining time and live button prompts. Keep the red armed outline distinct from selection. Provide controller aim for ground targets with stick, confirm and cancel.
+
+**Decisive test:** Commit a hit on A, select B, precast a harmful spell, keep moving and swinging under existing rules, then press Last Target. Exactly one release is requested at A. B remains selected. Repeat with Current to hit B instead. Repeat with A hidden, out of range, protected, despawned or replaced by another entity using its old ID. No retargeting. Test self-healing between casts and confirmation on an innocent.
+
+#### Steam Deck and standard gamepads
+
+The requested reference is Forever. The verified layered reference is WoW Forever, Blizzard's “Explore WoW: Forever with a Gamepad” (https://worldofwarcraft.blizzard.com/en-gb/news/24316974). No exact UO Forever preset was verified. The Anniabreen mappings below are proposed adaptations. Use original artwork.
+
+- Render two compact matching diamonds near the bottom, D-pad on the left and Y/X/B/A in physical positions on the right. Show all eight current actions, trigger badges, active set, cooldowns, charges, availability and target hints. Switch instantly on trigger hold and restore on release. No permanent menu overlay. Show appropriate glyphs and support 1280×800.
+- Each of three sets has four base D-pad assignments plus eight each on LT, RT and LT+RT. That gives 28 action assignments per set, 84 total. Base face buttons are global contextual controls, also remappable. All eight positions on modified layers are independently assignable. Offer Combat, Support and Trades as editable starter sets.
+- Proposed example bindings for Combat, using available game actions only. Leave unavailable entries clearly unassigned or marked for linking.
+
+| Held | D-pad Up / Right / Down / Left | A / B / X / Y |
+|---|---|---|
+| None | Nearest Hostile / Next Hostile / Bandage Self / Previous Hostile | Target Current or confirm / Cancel / Interact / Last Target |
+| LT | Bandage Other / Next Friendly / Cure / Previous Friendly | Heal / Target Self / Bandage Self / Last Friendly |
+| RT | Weapon 1 / Weapon 2 / Shield / War-Peace | Offensive spell 1 / Offensive spell 2 / Arm attack / Last Hostile |
+| LT+RT | Mount / Taming / Blacksmithing / Mining | Recall / Potion / Spellbook / Backpack |
+
+- Left stick moves. L3 toggles sprint. Right stick aims or navigates UI according to context. RB taps next hostile, LB taps next friendly. Hold RB with right stick for directional enemy selection or D-pad left/right for previous/next. Hold LB with D-pad to select party members. LB+RB then D-pad left/right changes sets, B opens bag, Up journal, Down chat, Y statuses. Start opens menu. Provide a controller-accessible route to every displaced command and to Profiles.
+- Process both bumpers before single bumpers. Delay bumper tap until release if unused. Consume all component taps of a chord. Sample the full pad state before dispatch. Trigger hysteresis prevents flicker. Pressing LT or RT alone never acts. A held face button fires once on press, never again on layer change or release. Empty modified slots must never fire the base command. Releasing both triggers in either order must work. Modal UI, text entry, target aiming and bind capture take priority. Preserve accessible escape and focus navigation. Reset safely on disconnect, suspension, focus loss and profile switch.
+- In spellbook, skills, bag or action picker, focus an action, press X for Bind in the editing context, then hold the desired triggers and press a D-pad direction or face button. Show conflict and replace/cancel. Suppress gameplay while capturing. Allow editing entirely with the controller. Support optional rear buttons when exposed and Steam Input keyboard mappings otherwise. No dependence on rear buttons or double dispatch from emulation.
+- Store all sets, layers, global controls and active set in the controller profile. Reference semantic actions directly or explicitly link to desktop slots. Do not write 84 entries into the 12-slot server hotbar or replace desktop bindings on device switch. Include these settings in TXT/JSON and clipboard round trips.
+
+**Acceptance:** Test all 84 positions and base controls with unique test actions. Cover simultaneous trigger presses, both release orders, jitter, held buttons, bumper chords, menus, reconnect, mixed keyboard/pad, target filters in crowded PvP, aiming, profiles and playing without a mouse. Demonstrate RT+A to prepare a spell, release RT, RB to select B, then Y to release on A while moving. Provide browser traces, local multiplayer evidence and controller HUD screenshots. Label emulation separately from verified hardware tests.
