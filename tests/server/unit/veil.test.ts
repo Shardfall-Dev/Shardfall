@@ -155,3 +155,46 @@ test('Unveil: strips a veil at once, finds the skill-hidden on a roll, never its
   hold(w, b, UNVEIL_ID); assert.equal(w.cast('Bo', { op: 'release', nid: b.nid }), null);
   assert.equal(hides(out, b).at(-1).msg, REVEAL.spell); assert.ok(w.stats.unveiled >= 2);
 });
+
+/* Gameplay audit III, A3-01 (BW-06): a standard bearer is never veiled, and the refusal is a preflight like any other: the held
+   spell stays held, the hands do not start to recover and no 'released' is told (the page keeps its held spell on that), so the
+   same Veil goes to a valid target next. Book, scroll and a worn charm's charge; on another bearer and on yourself. */
+test('a standard bearer cannot be veiled; the refusal keeps the spell held and spends nothing (audit III A3-01)', () => {
+  const { w, out, a, b } = scene(); const c = join(w, 'Cy', a.s.x + 2, a.s.y); w.step();
+  const BB = w.bannerOf('realm'), bearer = (x: Actor) => { BB.swear({ id: x.characterId, acc: x.accountId, name: x.info.name }, 'oath', null); assert.ok(BB.take(BB.standard('mynoc')!, x.characterId, 'oath')); assert.equal(w.standardBound(x.characterId), true); };
+  const sp = MG.SPELL[VEIL_ID], released = (x: Actor) => spells(out, x).filter(p => p.ph === 'released' && p.id === VEIL_ID).length;
+  const units = (x: Actor) => JSON.stringify(x.ch.pack.items.map((i: any) => [i.id, i.qty]).sort());
+  const refused = (caster: Actor, target: Actor) => {
+    const held = JSON.stringify(caster.mg.held), ready = caster.mg.readyAt, mana = caster.mana, pack = units(caster), n = released(caster);
+    assert.equal(w.cast(caster.characterId, { op: 'release', nid: target.nid }), 'A standard bearer cannot be hidden. The spell is still held.');
+    assert.equal(JSON.stringify(caster.mg.held), held, 'still held'); assert.equal(caster.mg.readyAt, ready, 'no recovery started');
+    assert.equal(released(caster), n, 'no released event'); assert.equal(caster.mana, mana); assert.equal(units(caster), pack, 'nothing taken');
+    assert.ok(!target.veil && !target.hidden, 'the bearer stays seen');
+  };
+  const lands = (caster: Actor, target: Actor) => {
+    const n = released(caster); assert.equal(w.cast(caster.characterId, { op: 'release', nid: target.nid }), null);
+    assert.equal(caster.mg.held, null); assert.equal(caster.mg.readyAt, w.now + MG.RECOVERY); assert.equal(released(caster), n + 1, 'released once');
+    assert.ok(target.veil && target.hidden, 'the valid target is veiled');
+  };
+  bearer(a); setSkill(b, 'magery', 100); setSkill(a, 'magery', 100);
+  /* 1. a real book cast on another bearer: reagents and mana are spent once, at the preparation; the refusal takes nothing more */
+  const book = SF.newItem('spellbook', 1); book.spells = [VEIL_ID]; b.ch.pack.items.push(book);
+  for (const r of sp.regs) b.ch.pack.items.push(SF.newItem(r, 2));
+  b.ch.int = 100; b.mana = SF.maxMana(b.ch); b.mg.readyAt = 0; fixRng(w, .01);
+  assert.equal(w.cast('Bo', { op: 'prep', spell: VEIL_ID }), null); ticks(w, sp.prep + .2); assert.equal(b.mg.held!.id, VEIL_ID);
+  refused(b, a); lands(b, c);
+  /* 2. a scroll's veil, the same */
+  c.hidden = false; c.veil = null; hold(w, b, VEIL_ID); b.mg.held!.scroll = true; refused(b, a); lands(b, c);
+  /* 3. the bearer on itself, then the same spell on a friend */
+  c.hidden = false; c.veil = null; hold(w, a, VEIL_ID); a.mg.readyAt = -1e9; refused(a, a); lands(a, c);
+  /* 4. out of range and no target keep it held too (as before) */
+  c.hidden = false; c.veil = null; hold(w, b, VEIL_ID); const r0 = b.mg.readyAt;
+  assert.match(w.cast('Bo', { op: 'release', nid: 999999 })!, /still held/); assert.ok(b.mg.held); assert.equal(b.mg.readyAt, r0);
+  /* 5. a worn veil charm goes off on its wearer as it is held; on a bearer that is refused, so the charge (spent once, at the end of
+     the preparation) stays held for a friend instead of being lost */
+  b.mg.held = null; const ring = Object.assign(SF.EQ.make('ring', { origin: 'loot' }), { sid: '00000000-0000-4000-8000-0000000000aa' }); ring.charm = { s: VEIL_ID, c: 3, p: 88, l: 4 };
+  a.ch.equip.ring = ring; a.mg.held = null; a.mg.readyAt = 0; const n0 = released(a);
+  assert.equal(w.cast('Nim', { op: 'prep', spell: VEIL_ID, wand: ring.sid }), null); ticks(w, sp.prep + .2);
+  assert.equal(ring.charm.c, 2, 'one charge'); assert.ok(a.mg.held && (a.mg.held as any).pow === 88, 'the refused self-release leaves it held'); assert.equal(released(a), n0); assert.ok(!a.hidden);
+  c.hidden = false; c.veil = null; lands(a, c); assert.equal(ring.charm.c, 2, 'no second charge');
+});

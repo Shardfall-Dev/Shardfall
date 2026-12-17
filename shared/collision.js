@@ -181,12 +181,15 @@
 
   C.tileAt = (w, x, y) => { if (x < 0 || y < 0 || x >= w.W || y >= w.H) return C.WATER; const k = y * w.W + x; if (w.over && w.over.size) { const t = w.over.get(k); if (t !== undefined) return t; } return w.tiles[k]; };
 
-  function colBlocked(w, x, y, r) {
-    const a = w.ecol.get(Math.floor(y) * w.W + Math.floor(x));
+  /* tick cost (200 players): canStand is the server's most called function (every creature, walker and path search step), so the
+     centre's tile key is worked out once and the tile reads skip the override map when it is empty. Same answers as before. */
+  function tileIn(tiles, over, W, H, x, y) { if (x < 0 || y < 0 || x >= W || y >= H) return C.WATER; const k = y * W + x; if (over) { const t = over.get(k); if (t !== undefined) return t; } return tiles[k]; }   // C.tileAt, the override map looked up once per canStand
+  function colBlocked(w, x, y, r, k) {
+    const a = w.ecol.get(k);
     if (a) for (const c of a) if (x + r > c[0] && x - r < c[2] && y + r > c[1] && y - r < c[3]) return true;
-    const ds = w.doorK && w.doorK.get(Math.floor(y) * w.W + Math.floor(x));
+    const ds = w.doorK && w.doorK.get(k);
     if (ds) for (const i of ds) { const d = w.doors[i]; if (w.shut[i] && x + r > d[3] && x - r < d[5] && y + r > d[4] && y - r < d[6]) return true; }
-    const hs = w.hcol && w.hcol.size && w.hcol.get(Math.floor(y) * w.W + Math.floor(x));   // MP-08h-02: a player house's walls
+    const hs = w.hcol && w.hcol.size && w.hcol.get(k);   // MP-08h-02: a player house's walls
     if (hs) for (const c of hs) if (x + r > c[0] && x - r < c[2] && y + r > c[1] && y - r < c[3]) return true;
     return false;
   }
@@ -194,11 +197,11 @@
   C.canStand = function (w, x, y) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
     if (w.deck) return !!w.deck(x, y);   // UOR-6: aboard a ship, its deck is all the ground there is
-    const r = C.BODY; if (colBlocked(w, x, y, r)) return false;
-    if (w.fld && w.fld.size && w.fld.has(Math.floor(y) * w.W + Math.floor(x))) return false;   // a solid field on the centre's tile (game.js fieldBlocks)
-    for (let i = 0; i < 4; i++) { const ox = i & 1 ? r : -r, oy = i & 2 ? r : -r; const t = C.tileAt(w, Math.floor(x + ox), Math.floor(y + oy)); if (w.blk[t] && !w.soft[t]) return false; }
-    const fx = Math.floor(x), fy = Math.floor(y);
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const h = w.soft[C.tileAt(w, fx + dx, fy + dy)]; if (h && Math.abs(x - fx - dx - .5) < h + r && Math.abs(y - fy - dy - .5) < h + r) return false; }
+    const r = C.BODY, fx = Math.floor(x), fy = Math.floor(y), W = w.W; if (colBlocked(w, x, y, r, fy * W + fx)) return false;
+    if (w.fld && w.fld.size && w.fld.has(fy * W + fx)) return false;   // a solid field on the centre's tile (game.js fieldBlocks)
+    const H = w.H, tiles = w.tiles, blk = w.blk, soft = w.soft, over = w.over && w.over.size ? w.over : null;
+    for (let i = 0; i < 4; i++) { const ox = i & 1 ? r : -r, oy = i & 2 ? r : -r; const t = tileIn(tiles, over, W, H, Math.floor(x + ox), Math.floor(y + oy)); if (blk[t] && !soft[t]) return false; }
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const h = soft[tileIn(tiles, over, W, H, fx + dx, fy + dy)]; if (h && Math.abs(x - fx - dx - .5) < h + r && Math.abs(y - fy - dy - .5) < h + r) return false; }
     return true;
   };
   /* moveBy(world, pos, dx, dy) — the game's axis-separated slide: x first, then y. Mutates pos {x, y}; returns the distance moved. */

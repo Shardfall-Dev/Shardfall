@@ -29,7 +29,7 @@ import fs = require('node:fs');
 import path = require('node:path');
 import crypto = require('node:crypto');
 import pg = require('pg');
-import { Population, MIX, MIXES, ROLES, REALM, type Role, type Target, type Tally } from './population';
+import { Population, MIX, MIXES, ROLES, REALM, places, type Role, type Target, type Tally } from './population';
 import { auditStart, auditEnd, AUDIT_GOODS, type AuditStart } from './gameplay';
 import { refuseHosted } from './hosted-guard';
 import { judge as judgeWindow, pct, type Sample } from './verdict';
@@ -167,14 +167,28 @@ const judge = (name: string, s0: Sample, s1: Sample, samples: Sample[], before: 
 (async () => {
   const url = process.env.SERVER_URL, local = !!url && ['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname);
   const kind = !url ? 'in-process' : local ? 'external' : 'hosted';
+  places();   // LV11: the bots' places and walking fields (seconds of work) are laid out before an in-process server starts, never on its event loop
   const tg: Target & { close(): Promise<void>; info?: any } = kind === 'hosted' ? await hosted() : kind === 'external' ? await external() : await inProcess();
   log(`target ${tg.base} (${kind}); mode ${O.mode}; seed ${O.seed}; mix ${O.mix || 'default'}${tg.release ? '; release ' + (tg.release.build || '?') + ' rules ' + tg.release.rules.slice(0, 12) : ''}`);
   const fly0 = await flyNow(); if (fly0) log(`fly before: ${JSON.stringify(fly0)}`);
   const pop = new Population(tg, { seed: O.seed, mix });
   const fails: string[] = []; const windows: any[] = []; const series: any[] = [];
-  const keep = (s: Sample) => series.push({ t: Math.round((s.at - t0) / 1000), bots: s.bots, connected: s.connected, tickAvg: s.m.tick.window.avg, tickP99: s.m.tick.window.p99, overruns: s.m.tick.overruns,
+  /* per sample (#655 soak drift): each system's ms a tick since the previous sample and its worst single call in the last minute or two,
+     and the size of everything the world holds (GET /api/metrics `world`), so a soak shows which system slows and what grows with it */
+  let sysPrev: Record<string, any> | null = null, ticksPrev = 0;
+  const sysOf = (s: Sample) => {
+    const sys = s.m.tick.systems || {}, dt = Math.max(1, s.m.tick.ticks - ticksPrev), per: Record<string, number> = {}, max: Record<string, number> = {};
+    for (const [k, v] of Object.entries<any>(sys)) {
+      const ms = (v.totalMs - (sysPrev && sysPrev[k] ? sysPrev[k].totalMs : 0)) / dt; if (ms >= .02) per[k] = +ms.toFixed(3);
+      if ((v.recentMaxMs ?? 0) >= 2) max[k] = v.recentMaxMs;
+    }
+    sysPrev = sys; ticksPrev = s.m.tick.ticks; return { per, max };
+  };
+  const top = (o: Record<string, number>, n: number) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${k} ${v}`).join(', ');
+  const keep = (s: Sample) => { const sy = sysOf(s); s.sys = sy; series.push({ t: Math.round((s.at - t0) / 1000), bots: s.bots, connected: s.connected, tickAvg: s.m.tick.window.avg, tickP99: s.m.tick.window.p99, overruns: s.m.tick.overruns,
     ticks: s.m.tick.ticks, uptimeS: s.m.uptimeS, healthOk: s.health.ok !== false && !s.health.fenced, saveAgeMs: s.m.saveQueue.oldestAgeMs, steadyOn: s.steady ? s.steady.on : null, steadyOf: s.steady ? s.steady.of : null, work: s.work ? Object.fromEntries(Object.entries(s.work).map(([r, v]) => [r, [v.tries, v.done, v.refused]])) : null, rssMB: s.m.memory.rssMB, heapMB: s.m.memory.heapUsedMB, saveDepth: s.m.saveQueue.depth, cmdP99: s.m.commands.window.p99, dbP99: s.m.db.latency.p99, errors: s.health.errors,
-    ...(s.fly ? { flyBusy: s.fly.busy, flyBalance: s.fly.balance, flyThrottle: s.fly.throttle, flyMemAvailMB: s.fly.memAvailMB } : {}) });
+    sysMsPerTick: sy.per, sysRecentMaxMs: sy.max, world: s.m.world || null, gcMajor: s.m.gc ? s.m.gc.major : null, gcMs: s.m.gc ? s.m.gc.totalMs : null,
+    ...(s.fly ? { flyBusy: s.fly.busy, flyBalance: s.fly.balance, flyThrottle: s.fly.throttle, flyMemAvailMB: s.fly.memAvailMB } : {}) }); };
   let storm: any = null;
   let integrity0: any = null; let save0 = { failed: 0, dbErrors: 0, worldErrors: 0 };
   let audit0: AuditStart | null = null, dbAudit: any = null;
@@ -202,7 +216,11 @@ const judge = (name: string, s0: Sample, s1: Sample, samples: Sample[], before: 
       while (Date.now() < end) {
         await sleep(Math.min(every * 1000, Math.max(0, end - Date.now())));
         const s = await sample(tg, pop); samples.push(s); keep(s);
-        if (O.mode === 'soak') log(`${s.connected}/${s.bots} on; tick avg ${s.m.tick.window.avg} p99 ${s.m.tick.window.p99} ms; rss ${s.m.memory.rssMB} MB; save depth ${s.m.saveQueue.depth}; errors ${s.health.errors}`);
+        if (O.mode === 'soak') {
+          log(`${s.connected}/${s.bots} on; tick avg ${s.m.tick.window.avg} p99 ${s.m.tick.window.p99} ms; rss ${s.m.memory.rssMB} MB; save depth ${s.m.saveQueue.depth}; errors ${s.health.errors}`);
+          const w = s.m.world || {}, k = ['creatures*', 'creaturesActive*', 'gridDead*', 'remains', 'groundItems*', 'roadEncounters*', 'roadBodies*', 'lawRecords*', 'actors'];
+          log(`  systems ms/tick: ${top(s.sys!.per, 5)} | worst call: ${top(s.sys!.max, 4) || '-'} | world: ${k.filter(x => x in w).map(x => `${x.replace('*', '')} ${w[x]}`).join(', ')}`);
+        }
       }
       const s1 = samples[samples.length - 1];
       const f0 = fails.length;
@@ -263,11 +281,15 @@ const judge = (name: string, s0: Sample, s1: Sample, samples: Sample[], before: 
       if (reload.failed) fails.push(`reload: ${reload.failed} of ${reload.of} characters did not load again (${JSON.stringify(reload.bad)})`);
     } catch (e: any) { dbAudit = { error: String(e && e.stack || e) }; fails.push('audit: ' + dbAudit.error.slice(0, 300)); }
   }
+  /* LV11: which bots' roles the suspicious-activity flags fell on (report only: any flag still fails the run, verdict.ts) */
+  let flaggedRoles: Record<string, number> | null = null;
+  try { const role = new Map(pop.bots.map(b => [b.characterId, b.role])), q = await tg.db.query(`select signal, character_id::text as c from game.suspicious_activity where at >= $1`, [new Date(t0)]);
+    flaggedRoles = {}; for (const r of q.rows) { const k = r.signal + ':' + (role.get(r.c) || 'other'); flaggedRoles[k] = (flaggedRoles[k] || 0) + 1; } } catch { /* an older realm without the table */ }
   const report = { mp: 'MP-10-01', pl: 'PL-04', mode: O.mode, seed: O.seed, asked: { bots: O.bots, hours: O.hours, stages: O.stages, stageSeconds: O.stageSeconds, sampleSeconds: O.sampleSeconds }, commit: process.env.GITHUB_SHA || null, runId: process.env.GITHUB_RUN_ID || null, target: kind, targetInfo: tg.info || null, limits: LIMITS, mixName: O.mix || 'default', mix, roles: pop.roles(),
     runner: { node: process.version, cpus: require('node:os').cpus().length, cpuModel: require('node:os').cpus()[0]?.model, memGB: +(require('node:os').totalmem() / 2 ** 30).toFixed(1) },
     server: { machine: process.env.FLY_MACHINE_SPEC || null, flyBefore: fly0, flyAfter: await flyNow() },
     node: process.version, cpus: require('node:os').cpus().length, cpuModel: require('node:os').cpus()[0]?.model, startedAt: new Date(t0).toISOString(), seconds: Math.round((Date.now() - t0) / 1000),
-    storm, windows, conservation, dbAudit, tally: { ...tallyCopy(pop.t), closed: pop.t.closed.slice(0, 20) }, series, ok: !fails.length, fails };
+    storm, windows, conservation, dbAudit, flaggedRoles, tally: { ...tallyCopy(pop.t), closed: pop.t.closed.slice(0, 20) }, series, ok: !fails.length, fails };
   if (O.report) { fs.mkdirSync(path.dirname(path.resolve(O.report)), { recursive: true }); fs.writeFileSync(O.report, JSON.stringify(report, null, 2)); log('report ' + O.report); }
   else console.log(JSON.stringify({ ...report, series: `${series.length} samples (use --report to keep them)` }, null, 2));
   await tg.close();

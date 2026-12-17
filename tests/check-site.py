@@ -174,7 +174,9 @@ env0 = {k: v for k, v in os.environ.items() if k != 'PLAY_PASSWORD'}
 subprocess.run(['node', os.path.join(root, 'tools/site/lock_game.js'), os.path.join(root, gfile), os.path.join(lk, 'closed')], env=env0, capture_output=True, check=True)
 subprocess.run(['node', os.path.join(root, 'tools/site/lock_game.js'), os.path.join(root, gfile), os.path.join(lk, 'open')], env=dict(env0, PLAY_PASSWORD='check-site-test'), capture_output=True, check=True)
 ci, oi = (open(os.path.join(lk, d, 'index.html'), encoding='utf8').read() for d in ('closed', 'open'))
-gb = open(os.path.join(lk, 'open', 'game.bin'), 'rb').read()
-check(not os.path.exists(os.path.join(lk, 'closed', 'game.bin')) and 'game.bin' not in ci, 'without a password the lock publishes a closed page and no game')
+bins = [f for f in os.listdir(os.path.join(lk, 'open')) if re.fullmatch(r'game\.[0-9a-f]{12}\.bin', f)]
+check(len(bins) == 1 and bins[0] in oi, 'the locked page names its own game file (game.<salt>.bin), so a cached page never pairs with another publish')
+gb = open(os.path.join(lk, 'open', bins[0] if bins else 'game.bin'), 'rb').read() if bins else b'Anniabreen'
+check(not any(f.endswith('.bin') for f in os.listdir(os.path.join(lk, 'closed'))) and '.bin' not in ci, 'without a password the lock publishes a closed page and no game')
 check(len(ci) < 20000 and len(oi) < 20000 and 'check-site-test' not in oi and b'Anniabreen' not in gb and 'noindex' in oi, 'the locked page holds no game and no password; game.bin is encrypted')
 sys.exit(1 if fails else 0)

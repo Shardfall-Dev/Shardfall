@@ -41,7 +41,7 @@ export interface RoadHost {
   names?(): Record<string, string>;   // species' names (the news of a pack)
   near?: NearFn;                      // 2026-12-14: bodies near a point (crowd steering, townsfolk.ts crowdDir)
 }
-export const ROAD = { budget: 1500, retryS: 8, tries: 3, arrive: .35, there: 1.2, stuckS: 1.5, maxNodes: 120000, bigNodes: 400000, pad: 40, bigPad: 130,   // the passers-by's walk (RoadNav)
+export const ROAD = { budget: 1500, budgetMs: 1, slice: 48, retryS: 8, tries: 3, arrive: .35, there: 1.2, stuckS: 1.5, maxNodes: 120000, bigNodes: 400000, pad: 40, bigPad: 130,   // the passers-by's walk (RoadNav)
   walk: .45, seenR: 30, farR: 90, cap: 3, bardHear: 16, leaveEvery: 10, aroundR: 60 };   // leaveEvery: ticks between an old encounter's leave tests; aroundR: an encounter this near a character is one of its ROAD.cap
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -77,7 +77,7 @@ export class Roadlife {
   readonly byNid = new Map<number, Folk>();
   private rolled = new Map<string, number>();
   private tick = 0;
-  private left = 0;   // this tick's search nodes (ROAD.budget)
+  private left = 0; private until = 0;   // this tick's search nodes (ROAD.budget) and the time it ends (ROAD.budgetMs)
   stats = { rolls: 0, searches: 0, navFailed: 0, encounters: 0, people: 0, beasts: 0, gone: 0, calls: 0, songs: 0, news: 0, lines: 0 };
 
   constructor(readonly realmId: string, readonly data: RoadlifeData, private host: RoadHost, private walk: number, private nav: RoadNav | null = null) {
@@ -122,7 +122,7 @@ export class Roadlife {
 
   /* one 50 ms tick: the bards walk, the passers-by walk; once a second the calls, the songs and the encounter rolls */
   step(dt: number) {
-    this.tick++; this.left = ROAD.budget; for (const f of this.byNid.values()) f.changed = false;
+    this.tick++; this.left = ROAD.budget; this.until = performance.now() + ROAD.budgetMs; for (const f of this.byNid.values()) f.changed = false;
     if (this.nav) { const L = this.lands(); if (L && !L.done) L.step(RL.LANDS_STEP); }   // the lands, a slice a tick (once per ground)
     const h = this.absH();
     for (const B of this.bards) this.moveBard(B, h, dt);
@@ -247,7 +247,10 @@ export class Roadlife {
     if (!W.path && !W.search) this.plan(W, f);
     if (W.search) {
       let st = W.search.status;
-      while (st === 'running' && this.left > 0) { const b = W.search.expanded; st = W.search.step(Math.min(200, this.left)); this.left -= Math.max(1, W.search.expanded - b); }
+      /* tick cost (200 players, 2026-12-17): as the townsfolk's searches (FOLK.budgetMs), at most ROAD.budgetMs a tick as well as
+         ROAD.budget nodes: on ground no search has crossed yet every step's line test is new and a node costs many times more (a
+         realm with players spread over the wilds spent 20 ms a tick here). The path found is the same, a few ticks later. */
+      while (st === 'running' && this.left > 0 && performance.now() < this.until) { const b = W.search.expanded; st = W.search.step(Math.min(ROAD.slice, this.left)); this.left -= Math.max(1, W.search.expanded - b); }
       if (st === 'running') return;
       if (st === 'found') { const p = smooth(W.search.path!, this.nav.G.clear).map(([x, y]) => [x + .5, y + .5]); p.unshift([f.s.x, f.s.y]); p.push([gx, gy]); W.path = p; W.wi = 1; W.search = null; W.prog = { t: now, d: Infinity }; }
       else { W.search = null; if (!W.big) { W.big = true; this.plan(W, f); return; } this.walkFails(W, now); return; }

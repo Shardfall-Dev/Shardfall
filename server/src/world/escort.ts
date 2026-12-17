@@ -7,23 +7,28 @@
        them in order, so it goes where the character could go, through the doors and over the bridges the character crossed. A
        step that stays blocked for two seconds puts it back on the trail. It keeps 2 m behind and walks a little under the
        character's walking pace (SF.ESCORT.SPEED), faster when it has fallen well behind.
+     · 2026-12-17 (AI audit stage 5): a traveller wedged for two seconds is no longer set down on the trail ahead (a visible jump):
+       it walks round to its character on a tile path (walkround.ts: sliced, a small budget of its own), then takes up the trail
+       again from there. Without a router (a bare test) it waits where it is.
    Pure of I/O: the caller (World) owns time, the grid (place / unplace), the realm's walkable view and what it tells the page. */
 import COL = require('../../../shared/collision');
 import MV = require('../../../shared/movement');
 import { newFolk, type Folk } from './townsfolk';
 import type { Fighter } from './merchant';
 import type { WorldSystem } from './living';
+import { roundNav, roundStep, freeLine, type RoundNav, type RoundCtx } from './walkround';
 
-export interface Journey { st: any; f: Folk; fr: Fighter; cid: string; trail: number[][]; last: [number, number]; stuck: number; far: number; sentSpeed: number }
+export interface Journey { st: any; f: Folk; fr: Fighter; cid: string; trail: number[][]; last: [number, number]; stuck: number; far: number; sentSpeed: number; nav?: RoundNav }
 /* a journey set down when its character left the world (a lost signal, a restart): it comes back at their next entry within E.GRACE_MS */
 export interface Parked { st: any; at: number; realm: string }
-export const ESC = { gap: .8, keep: 64, behind: 2, catchUp: 6, boost: 1.35, snap: 40 /* ticks */ };
+export const ESC = { gap: .8, keep: 64, behind: 2, catchUp: 6, boost: 1.35, snap: 40 /* ticks wedged before it walks round (stage 5; it used to be set down on the trail) */ };
 
 export class Escorts {
   readonly journeys = new Map<string, Journey>();     // by character id
   readonly rest = new Map<string, number>();          // character id → wall ms before another journey is offered (in memory)
   readonly parked = new Map<string, Parked>();        // by character id: saved with the realm (escortsSystem)
-  readonly byNid = new Map<number, Journey>();        // the traveller's body nid → its journey (a creature's blow, creatures.ts folkView)
+  readonly byNid = new Map<number, Journey>();
+  readonly stats = { rounds: 0 };                      // stage 5: travellers that had to walk round something to their character        // the traveller's body nid → its journey (a creature's blow, creatures.ts folkView)
 
   /* a traveller steps out beside the character */
   begin(characterId: string, st: any, nid: number, realmId: string, x: number, y: number, label: string, w: COL.World): Journey {
@@ -36,13 +41,14 @@ export class Escorts {
   /* the journey is over: out of both maps */
   forget(characterId: string): Journey | null { const j = this.journeys.get(characterId); if (!j) return null; this.journeys.delete(characterId); this.byNid.delete(j.f.nid); return j; }
   /* carried over water with the character (the ferry, the boat): beside them, the old trail forgotten (it ran down the other shore) */
-  carry(j: Journey, w: COL.World, x: number, y: number) { const p = freeBeside(w, x, y); j.f.s.x = p[0]; j.f.s.y = p[1]; j.f.speed = 0; j.f.changed = true; j.trail.length = 0; j.last = [x, y]; j.stuck = 0; j.far = 0; }
+  carry(j: Journey, w: COL.World, x: number, y: number) { const p = freeBeside(w, x, y); j.f.s.x = p[0]; j.f.s.y = p[1]; j.f.speed = 0; j.f.changed = true; j.trail.length = 0; j.last = [x, y]; j.stuck = 0; j.far = 0; j.nav = undefined; }
   /* one tick of the walk: the character's place is the trail's end. Returns true when the traveller moved or changed pace (the
      caller places it and the interest grid sends the new position) */
-  walk(j: Journey, ox: number, oy: number, w: COL.World, dt: number, pace: number): boolean {
+  walk(j: Journey, ox: number, oy: number, w: COL.World, dt: number, pace: number, round?: RoundCtx): boolean {
     const f = j.f, sp0 = f.speed, x0 = f.s.x, y0 = f.s.y;
     if (Math.hypot(ox - j.last[0], oy - j.last[1]) >= ESC.gap) { j.trail.push([ox, oy]); j.last = [ox, oy]; if (j.trail.length > ESC.keep) j.trail.splice(0, j.trail.length - ESC.keep); }
     const away = Math.hypot(ox - f.s.x, oy - f.s.y);
+    if (j.nav && round) return this.round(j, ox, oy, w, dt, pace, away, round, sp0, x0, y0);
     if (away <= ESC.behind && j.trail.length < 3) { f.speed = 0; f.changed = f.speed !== sp0; return f.changed; }
     let step = pace * dt * (away > ESC.catchUp ? ESC.boost : 1), moved = 0;
     while (step > 1e-6) {
@@ -54,9 +60,18 @@ export class Escorts {
       if (m < s * .3) { j.stuck++; break; }
     }
     if (moved > 0) j.stuck = 0;
-    if (j.stuck >= ESC.snap) {   // wedged against something: back onto the trail, a few steps ahead of where it was
-      const k = j.trail.find(p => Math.hypot(p[0] - f.s.x, p[1] - f.s.y) > .5) || [ox, oy]; f.s.x = k[0]; f.s.y = k[1]; j.stuck = 0; moved = 1;
+    if (j.stuck >= ESC.snap && round) {   // wedged against something: round it to the character, walking (the trail behind is dropped)
+      j.nav = roundNav(); j.nav.route = true; j.nav.planAt = round.now; j.trail.length = 0; j.last = [ox, oy]; j.stuck = 0; this.stats.rounds++;
     }
+    f.speed = moved > 0 ? moved / dt : 0; f.changed = f.s.x !== x0 || f.s.y !== y0 || (f.speed === 0) !== (sp0 === 0); return f.changed;
+  }
+  /* stage 5: on its way round to the character (walkround.ts); the trail again once round the corner with them in the open */
+  private round(j: Journey, ox: number, oy: number, w: COL.World, dt: number, pace: number, away: number, R: RoundCtx, sp0: number, x0: number, y0: number): boolean {
+    const f = j.f, N = j.nav!, free = freeLine((x, y) => COL.canStand(w, x, y));
+    const [tx, ty] = roundStep(N, f.s.x, f.s.y, ox, oy, R.now, R.B, R.route, free);
+    if (!N.route || away <= ESC.behind) { j.nav = undefined; j.trail.length = 0; j.last = [ox, oy]; }   // round: on the trail from here
+    const dx = tx - f.s.x, dy = ty - f.s.y, l = Math.hypot(dx, dy); let moved = 0;
+    if (l > .05 && away > ESC.behind) { const s = Math.min(l, pace * dt * (away > ESC.catchUp ? ESC.boost : 1)); moved = COL.moveBy(w, f.s, dx / l * s, dy / l * s); if (moved < s * .3) moved += COL.moveBy(w, f.s, -dy / l * s * .5, dx / l * s * .5); f.s.sect = MV.facing(f.s.sect, dx, dy) ?? f.s.sect; }
     f.speed = moved > 0 ? moved / dt : 0; f.changed = f.s.x !== x0 || f.s.y !== y0 || (f.speed === 0) !== (sp0 === 0); return f.changed;
   }
 }
