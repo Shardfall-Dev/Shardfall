@@ -11,7 +11,8 @@
    Windows never take the left stick away: you keep walking with a window open, as with W A S D. Nothing here is saved
    except the one-off Handheld interface size the first time a Steam Deck's own controller is seen on a small screen. */
 var GP = { mode: 'kb', lastIn: 0, sig: '', fr: null, skey: '', hintKey: '', on: false, id: '', idx: -1, x: 0, y: 0, run: false, prev: [], held: {}, rs: 0, rsT: 0, focus: null, told: false, pads: 0 };
-const GP_DEAD = .22, GP_RS = .6, GP_REPEAT = 220;
+const GP_REPEAT = 220;
+const gpDead = () => Math.max(.05, Math.min(.6, SETTINGS.padDead === undefined ? .22 : +SETTINGS.padDead || .22)), gpRs = () => Math.max(.3, Math.min(.9, SETTINGS.padDeadR === undefined ? .6 : +SETTINGS.padDeadR || .6));   // Options > Controls > Gamepad
 const GP_NAV_SEL = 'button:not([disabled]),[data-a],a[href],input:not([type=hidden]),select,textarea,[tabindex]:not([tabindex="-1"])';
 const gpDeck = id => /steam deck|28de|valve/i.test(id || '');
 const gpKey = (id, def) => { try { const k = typeof kbKeyOf === 'function' ? kbKeyOf(id, def) : def; return k || null; } catch (_) { return def; } };
@@ -90,7 +91,7 @@ function gpRelease(i) { const k = GP.held[i]; if (k) { delete GP.held[i]; gpSend
 function gpFirst(pad) {
   GP.told = true; const deck = gpDeck(pad.id);
   if (deck && Math.min(screen.width, screen.height) <= 800 && SETTINGS.uiScale === undefined && typeof UI_SCALES !== 'undefined' && UI_SCALES.includes(1.3)) { SETTINGS.uiScale = 1.3; saveSettings(); try { applyUiScale(); placeAll(false); } catch (_) { } }
-  if (P) log('Controller ready: left stick walks, A interacts, X attacks, Y War / Peace, RT next target, LB / RB backpack and character, B goes back. Options > Key bindings lists every button.' + (deck && uiScale() === 1.3 ? ' Interface size is set to Handheld (Options).' : ''), '#9fd0ff');
+  if (P) log('Controller ready: left stick walks, A interacts, X attacks, Y War / Peace, RT next target, LB / RB backpack and character, B goes back. Options > Controls lists every button.' + (deck && uiScale() === 1.3 ? ' Interface size is set to Handheld (Options).' : ''), '#9fd0ff');
 }
 function gpPoll() {
   let pads = []; try { pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; } catch (_) { }
@@ -99,13 +100,13 @@ function gpPoll() {
   if (!GP.on || GP.idx !== pad.index) { GP.on = true; GP.idx = pad.index; GP.id = pad.id; GP.prev = []; document.body.classList.add('gp'); }
   if (!GP.told && P) gpFirst(pad);
   const ax = pad.axes[0] || 0, ay = pad.axes[1] || 0, m = Math.hypot(ax, ay);
-  if (m > GP_DEAD) { const k = Math.min(1, (m - GP_DEAD) / (1 - GP_DEAD - .05)) / m; GP.x = ax * k; GP.y = ay * k; } else { GP.x = 0; GP.y = 0; }
+  const gd = gpDead(); if (m > gd) { const k = Math.min(1, (m - gd) / (1 - gd - .05)) / m; GP.x = ax * k; GP.y = ay * k; } else { GP.x = 0; GP.y = 0; }
   const bv = j => { const b = pad.buttons[j]; return b ? (typeof b === 'object' ? b.pressed || b.value > .5 : b > .5) : false; };
   GP.run = bv(6);
   for (let j = 0; j < pad.buttons.length && j < 17; j++) { const now = bv(j), was = !!GP.prev[j]; if (now && !was) { GP.lastIn = performance.now(); GP.mode = 'pad'; gpPress(j); } else if (!now && was) gpRelease(j); GP.prev[j] = now; }
   const rx = pad.axes[2] || 0, ry = pad.axes[3] || 0, t = performance.now();   // right stick: the window highlight, with a repeat while held
-  if (m > GP_DEAD || Math.hypot(rx, ry) > GP_DEAD) { GP.lastIn = t; GP.mode = 'pad'; }
-  if (Math.hypot(rx, ry) > GP_RS) { const dx = Math.abs(rx) >= Math.abs(ry) ? Math.sign(rx) : 0, dy = dx ? 0 : Math.sign(ry); if (!GP.rs || t - GP.rsT > GP_REPEAT) { gpNav(dx, dy); GP.rsT = t; } GP.rs = 1; } else GP.rs = 0;
+  if (m > gd || Math.hypot(rx, ry) > gd) { GP.lastIn = t; GP.mode = 'pad'; }
+  if (Math.hypot(rx, ry) > gpRs()) { const dx = Math.abs(rx) >= Math.abs(ry) ? Math.sign(rx) : 0, dy = dx ? 0 : Math.sign(ry); if (!GP.rs || t - GP.rsT > GP_REPEAT) { gpNav(dx, dy); GP.rsT = t; } GP.rs = 1; } else GP.rs = 0;
   const sc = gpScope();
   if (GP.focus && (!document.contains(GP.focus) || !sc || !sc.contains(GP.focus))) {
     const old = GP.focus, same = sc && GP.skey === sc.id + ':' + (sc.dataset.kind || ''); GP.focus = null; if (old) old.classList.remove('gpf');

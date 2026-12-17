@@ -39,8 +39,8 @@ trigger CI once and stop.
 | # | Stage (brief §) | Model | Depends on | Status |
 |---|---|---|---|---|
 | C1 | Input resolver, action adapters, the nine audit bugs, 12 hotbar positions (§2) | Opus medium | — | PR open (this thread) |
-| C2 | Movement: rebindable directions and sprint, primary + secondary, toggle sprint, pad dead zones, RMB released outside the window, focus loss, controller unplug (§3) | Sonnet medium | C1 | queued |
-| C3 | Controls panel in Options: searchable categories, primary/secondary, mouse middle/side buttons, Replace/Cancel conflicts, reset category/all, search by key (§4) | Sonnet medium | C1 (with C2 in one thread) | queued |
+| C2 | Movement: rebindable directions and sprint, primary + secondary, toggle sprint, pad dead zones, RMB released outside the window, focus loss, controller unplug (§3) | Sonnet medium | C1 | PR open (C2+C3 thread) |
+| C3 | Controls panel in Options: searchable categories, primary/secondary, mouse middle/side buttons, Replace/Cancel conflicts, reset category/all, search by key (§4) | Sonnet medium | C1 (with C2 in one thread) | PR open (C2+C3 thread) |
 | C4 | Quick Bind (ElvUI hover-to-bind) from bar, spellbook, skills, bag, paper doll, pet commands, action catalogue; Save/Cancel/Undo; keyboard focus (§5) | Sonnet medium | C3, C5 | queued |
 | C5 | Bottom action bar: 12 slots, keys 1..0 - =, drag/drop/swap/lock/scale/position, picker, extra bars, slot states, touch long-press; legacy pages kept (§6) | Sonnet medium (UI) | C1 | PR open (hold), see C5 notes below |
 | C6 | Action coverage: every skill, spell, usable item, profession, pet command, window as a registry entry with name, category, icon, target mode, availability reason, online adapter; coverage matrix (§7) | Opus medium (adapters) + Haiku (matrix) | C1 | queued |
@@ -95,10 +95,15 @@ browser gameplay offline, local multiplayer (real server), real hardware. Hardwa
   server's refusal does not undo it); skill cursors (taming, Anatomy ...) take Last / Current / Self offline only, as online they act
   on the selection already; the controller has no default buttons for T / G / Shift+G until stage C10.
 
+- C2 + C3: `tests/keys-smoke/controls.py` (run by `tests/keys-smoke/run.py`): 44 checks, browser with real key / mouse events offline,
+  plus a stand-in online session for the key filter. Also passing: keys `run.py`, `input.py`, gamepad, controls, ui-shell suites.
+  Screenshots (desktop, 1280x800, phone landscape): project files `controls-c2c3/`. Not run: real controller, phone, a real server,
+  Profiles / Equipment / Crafting categories (later stages).
+
 ## C5 notes: the bottom action bar (`src/actionbar.js`)
 
 - Twelve slots, bottom centre, default keys `1 2 3 4 5 6 7 8 9 0 - =` (`KB_SLOT_KEYS` in `src/keys.js`; they are the position bindings
-  `slot:1`..`slot:12`, rebindable in Options, Keys, group "Action bar"). The old fixed `vis:1..3` keys are gone; the round three-slot
+  `slot:1`..`slot:12`, rebindable in Options > Controls, category "Action bars"). The old fixed `vis:1..3` keys are gone; the round three-slot
   bar and its page button stay in the page, hidden, because older code and the gamepad (`vis:N`) still address them.
 - A slot is `P.hotbar[i]` = `{ k: 'spell' | 'item' | 'act', id }`, the entry the server already holds; pressing one is
   `inputRun('slot:N', 'bar')`, the same intent as its key. Online the page's existing hotbar sync sends all 12 positions.
