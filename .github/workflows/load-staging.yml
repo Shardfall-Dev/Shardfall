@@ -39,12 +39,29 @@ on:
         description: 'allow more than 100 bots or a soak over 2 h (launch lead go needed)'
         type: boolean
         default: false
+  workflow_call:   # one segment of soak-staging.yml (24 h soak = segments of at most 5 h on one realm that keeps running)
+    inputs:
+      mode: { type: string, default: soak }
+      stages: { type: string, default: '25,100' }
+      stage_seconds: { type: string, default: '120' }
+      bots: { type: string, default: '50' }
+      hours: { type: string, default: '5' }
+      mix: { type: string, default: launch }
+      seed: { type: string, default: '1' }
+      large: { type: boolean, default: false }
+      tag: { type: string, default: '', description: 'artifact suffix, one per segment' }
+      restore_caps: { type: boolean, default: true, description: 'false: leave raised caps for the next segment (the caller puts them back)' }
+    outputs:
+      caps_raised: { value: '${{ jobs.load.outputs.caps_raised }}' }
+      old_ws_max_per_ip: { value: '${{ jobs.load.outputs.old_ws }}' }
+      old_rate_limit: { value: '${{ jobs.load.outputs.old_rl }}' }
+      ok: { value: '${{ jobs.load.outputs.ok }}' }
 
 permissions:
   contents: read
 
-concurrency:
-  group: load-staging
+concurrency:   # a segment called from soak-staging.yml runs under that workflow, which holds load-staging itself
+  group: ${{ github.workflow == 'Load test staging (PL-04)' && 'load-staging' || format('load-staging-in-{0}', github.run_id) }}
   cancel-in-progress: false
 
 jobs:
@@ -52,6 +69,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 340
     environment: staging
+    outputs:
+      caps_raised: ${{ steps.caps.outputs.raised }}
+      old_ws: ${{ steps.caps.outputs.old_ws }}
+      old_rl: ${{ steps.caps.outputs.old_rl }}
+      ok: ${{ steps.report.outputs.ok }}
     env:
       SERVER_URL: https://anniabreen-test.fly.dev
       LOAD_TARGET: staging
@@ -103,10 +125,12 @@ jobs:
           echo "Realm PUBLIC_URL (the Origin its API allows): $(jq -r .pu <<<"$line")"
           echo "Realm commit: $(jq -r .gc <<<"$line"); WS_MAX_PER_IP=$(jq -r '.ip // ""' <<<"$line" | sed 's/^$/default 30/'); RATE_LIMIT_PER_MINUTE=$(jq -r '.rl // ""' <<<"$line" | sed 's/^$/default 300/')"
       - name: Raise the per-address caps for the run (every bot comes from this runner)
+        id: caps
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
         run: |
           set -euo pipefail
+          echo "old_ws=$OLD_WS_MAX_PER_IP" >> "$GITHUB_OUTPUT"; echo "old_rl=$OLD_RATE_LIMIT" >> "$GITHUB_OUTPUT"
           ip=${OLD_WS_MAX_PER_IP:-30}; rl=${OLD_RATE_LIMIT:-300}
           want_ip=$((PEAK_BOTS + 20)); want_rl=$((PEAK_BOTS * 4 + 100))
           args=()
@@ -114,7 +138,7 @@ jobs:
           [ "$rl" -ge "$want_rl" ] || args+=("RATE_LIMIT_PER_MINUTE=$want_rl")
           if [ ${#args[@]} -eq 0 ]; then echo "caps already enough ($ip sockets, $rl requests a minute per address)"; echo "CAPS_RAISED=" >> "$GITHUB_ENV"; exit 0; fi
           echo "raising for the run: ${args[*]} (restarts the staging Machine)"
-          echo "CAPS_RAISED=${args[*]}" >> "$GITHUB_ENV"
+          echo "CAPS_RAISED=${args[*]}" >> "$GITHUB_ENV"; echo "raised=${args[*]}" >> "$GITHUB_OUTPUT"
           flyctl secrets set -a "$FLY_APP" "${args[@]}"
           for i in $(seq 1 60); do s=$(curl -s -o /dev/null -w '%{http_code}' "$SERVER_URL/api/health" || true); [ "$s" = 200 ] && break; sleep 5; done
           echo "health $s after the restart"; [ "$s" = 200 ]
@@ -130,9 +154,11 @@ jobs:
           mkdir -p reports
           npm run -s test:soak -- --mode "$MODE" --stages "$STAGES" --stage-seconds "$STAGE_SECONDS" --bots "$BOTS" --hours "$HOURS" --mix "$MIX" --seed "$SEED" --stop-on-fail --report "reports/load-staging-$MODE.json"
       - name: Report (aggregates only; the whole file, as artifacts cannot be read from every sandbox)
+        id: report
         if: always()
         run: |
           f="reports/load-staging-$MODE.json"; [ -f "$f" ] || exit 0
+          echo "ok=$(jq -r .ok "$f")" >> "$GITHUB_OUTPUT"
           jq -c 'del(.series)' "$f"
           echo "series (t, bots, connected, tickAvg, tickP99, rssMB, saveDepth, cmdP99, dbP99, flyBusy, flyBalance, flyThrottle):"
           jq -r '.series[] | [.t, .bots, .connected, .tickAvg, .tickP99, .rssMB, .saveDepth, .cmdP99, .dbP99, .flyBusy, .flyBalance, .flyThrottle] | map(tostring) | join(",")' "$f"
@@ -142,11 +168,11 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: load-staging-${{ github.run_id }}
+          name: load-staging-${{ github.run_id }}${{ inputs.tag && format('-{0}', inputs.tag) || '' }}
           path: reports/
           if-no-files-found: warn
       - name: Put the caps back
-        if: always() && env.CAPS_RAISED != ''
+        if: always() && env.CAPS_RAISED != '' && inputs.restore_caps != false
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
         run: |
