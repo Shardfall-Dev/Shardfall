@@ -212,6 +212,32 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/craft-ui-smoke/run.py` — the crafting window (CRAFT-14a) in Chrome: desktop two panes, outcome and odds equal to the rules, tool uses, maker's mark, search over the whole catalogue, favourites, Ready, last made, HUD clear, WASD; landscape and upright phones (one pane, Back); Steam Deck with its controller at Handheld and Normal sizes: `python3 tests/craft-ui-smoke/run.py Shardfall_v0.311.html [chrome] [--shots DIR]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — Website fixes from the launch audit (no game change)
+
+Website and wiki only. The launch website audit of 2026-12-16 (branch `qa/launch-website-audit-2026-12-16`,
+`docs/audits/LAUNCH_WEBSITE_QA_2026-12-16.md`) found the site pointing search engines at the old development host, an empty
+gallery, dead links, a drawer that would not close and internal references in the text.
+
+- One public address, `site/content/site.json` (`https://anniabreen.com/`): canonical links, Open Graph (with image size and
+  alt), Twitter cards, structured data (WebSite + VideoGame on home, NewsArticle on dispatches) and both sitemaps come from it;
+  `--origin=` builds a preview. `tools/site/root_files.js` writes the root `robots.txt`, a sitemap index and a root 404 page
+  (`pages.yml`).
+- The screenshot gallery is built from all 45 records of `site/content/screenshots.json` (subject filter, a viewer that closes
+  on Escape and gives focus back, staged scenes labelled); the home page leads with the trailer, three calls to action, a short
+  pitch and four pictures from the game; the Mage and Tamer cards link to their guides; the law card shows Greenhand.
+- The trailer keeps its 16:9 box while loading and, if the video fails, brings the poster back with a message and a direct link.
+  The phone contents drawer has a close button, closes on Escape or a tap outside, keeps focus inside while open.
+- Copy checked against the code: the creator's starting town (Abeerdoom by default, others selectable), "up to three" starting
+  skills, Greenhand (account-wide online, no stealing either way), the offline build vs the online realm (FAQ). Feature-row
+  ids, PR numbers and repository paths removed from every public page; status tables lose their "Rows" column.
+- Release gate: `--release=fixture.json` builds a gate state without touching `release.json`; an open gate needs an
+  `https://` play address, an unknown state fails the build.
+- Tests: `tests/check-site.py` gains checks for the host of every canonical/OG URL and sitemap entry, internal references,
+  row-id columns, the news archive, the gallery count, the four cards' links, one h1 per page, doubled titles, and open/closed
+  gate fixtures. New browser suite `tests/site-smoke/pages.py` (CI `sitepages`): every site and wiki page at 1366 and 390 px
+  with no page error, console error, failed request or sideways scroll; a crawl of every local link; seven screen sizes; the
+  drawer, the gallery and the trailer (playing and failing).
+
 ## vNEXT — Website and wiki tables fit the page
 
 Website and wiki only (no game change). The owner saw Magery's spell rows hundreds of pixels tall and other tables scrolling sideways.
