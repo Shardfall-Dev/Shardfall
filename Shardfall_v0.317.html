@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Anniabreen Online v0.316</title>
+<title>Anniabreen Online v0.317</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -3070,6 +3070,10 @@ SF.GEAR_SELL = { step: .2, cap: 2 };
       wear = it.cond === undefined ? 1 : .5 + .5 * clamp(0, 1, it.cond / (it.maxc || 1));
     return Math.max(1, Math.floor(p * prem * wear)); }; }
 SF.itemWt = it => SF.itemKg(it) * SF.WU;
+/* GA2-01: what ONE of an item really weighs, in stones: its own data (a material's kgMul, a keg's potions) at qty 1, plus whatever a
+   container holds. Stealing's 10-stone cap and difficulty and the snoop panel use it, so a mithril plate chest weighs what it
+   weighs and a golden ringmail tunic is not stolen as if it were iron. */
+SF.unitWt = it => (SF.itemKg(Object.assign({}, it, { qty: 1 })) + (it.items ? SF.containerKg(it) : 0)) * SF.WU;
 SF.repairSkill = id => { const d = SF.ITEMS[id]; if (d.repair) return d.repair; if (d.fam && EQ.FAMILIES[d.fam].repair) return EQ.FAMILIES[d.fam].repair;
   const w = d.wpn && SF.WEAPONS[d.wpn]; if (w && w.ammo) return 'bowcraft'; if (w && w.mat === 'wood') return 'carpentry'; if (d.armor === 'cloth' || d.armor === 'leather') return 'tailoring'; return 'blacksmithy'; };
 /* Paid repairs at a keeper's counter (gold sinks, owner go-ahead 2026-12-12, docs/design/GOLD_SINKS.md): the keepers who work a craft
@@ -7713,7 +7717,7 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
         const lawful = o.human === false || L.lawfulAttack(a, v, t, owner), selfDefence = o.human !== false && L.rights(who, v, t);
         let rec = recs.find(r => r.attacker === a && r.victim === v && t < r.expires), fresh = !rec;
         if (rec) { rec.expires = t + C.aggression; rec.t = t; if (!lawful && rec.lawful) { rec.lawful = false; fresh = true; } }
-        else { rec = { attacker: a, victim: v, owner, victimOwner: o.victimOwner || null, t, region: o.region || null, lawful, selfDefence, expires: t + C.aggression }; recs.push(rec); if (recs.length > C.maxRecords) recs.shift(); }
+        else { rec = { attacker: a, victim: v, owner, victimOwner: o.victimOwner || null, t, region: o.region || null, lawful, selfDefence, expires: t + C.aggression }; recs.push(rec); if (recs.length > C.maxRecords) { recs = recs.filter(r => t < r.expires); if (recs.length > C.maxRecords) recs.shift(); } }   // GA2-W1: over the cap, the expired go first; a live record is dropped only when every one is live
         stats.aggressions += fresh ? 1 : 0;
         if (!lawful) { if (fresh) stats.unlawful++; flags[who] = Math.max(fin(flags[who]), t + C.criminal); }
         return { rec, crime: !lawful, fresh };
@@ -21425,7 +21429,7 @@ const TASKS = {
     const pack = npcPack(e), items = pack.items.filter(i => SF.ITEMS[i.id].trade);
     const it = t.uid ? items.find(i => i.uid === t.uid) : items[Math.floor(R() * items.length)];
     if (!it) return log(t.uid ? 'That is no longer there.' : 'Their pack is empty.');
-    const unitW = SF.itemKg({ id: it.id, qty: 1 }) * SF.WU; let qty = 1;
+    const unitW = SF.unitWt(it); let qty = 1;   // GA2-01: the item's own weight (material, contents)
     if (SF.ITEMS[it.id].stack && it.qty > 1) { const mx = Math.max(1, Math.min(it.qty, Math.floor((sv('stealing') / 10) / Math.max(unitW, 1e-6)))); qty = 1 + Math.floor(R() * mx); }
     const stones = unitW * qty; if (stones > SKD.STEAL.maxStones) return log('That is too heavy to steal.', '#ffb070');
     const ok = skillCheck('stealing', ...SKD.stealWindow(stones)), caught = R() < SKD.caughtChance(sv('stealing'));
@@ -23063,7 +23067,7 @@ const PANELS = {
   keys: () => keysPanel(),
   abilities: () => ['Abilities', `<p class="note">Use now or put an action on a hotbar slot. Every skill with a use is here; the Skills page has the same Use buttons.</p>` + ABIL_LIST.filter(([id]) => ABIL[id] || ['hide', 'track', 'meditate'].includes(id)).map(([id, n]) => `<div class="row"><span class="nm">${n}${cdLeft(id) > 0 ? ` <span class="note">${Math.ceil(cdLeft(id))} s</span>` : ''}</span>${btn('abil', 'Use', { id })}${btn('assign', 'Slot', { k: 'act', id })}</div>`).join('')],
   snoop: () => { const e = SNOOP; if (!e || e.gone || dist(e, P) > SF.SK.STEAL.range + .5) { SNOOP = null; return null; } const pack = npcPack(e);
-    return [`${cap1(e.name || (MON[e.type] || {}).n)}'s pack`, '<p class="note">You peek inside. Stealing an item takes a moment, and you may be noticed.</p>' + (pack.items.map(it => `<div class="row">${rowIcon(it)}<span class="nm">${esc(SF.itemName(it))}${it.qty > 1 ? ' ×' + it.qty : ''}</span><span class="v">${(SF.itemKg({ id: it.id, qty: 1 }) * SF.WU).toFixed(1)} wt</span>${SF.ITEMS[it.id].trade ? btn('stealit', 'Steal', { u: it.uid }) : ''}</div>`).join('') || '<p class="note">Empty.</p>')]; },
+    return [`${cap1(e.name || (MON[e.type] || {}).n)}'s pack`, '<p class="note">You peek inside. Stealing an item takes a moment, and you may be noticed.</p>' + (pack.items.map(it => `<div class="row">${rowIcon(it)}<span class="nm">${esc(SF.itemName(it))}${it.qty > 1 ? ' ×' + it.qty : ''}</span><span class="v">${SF.unitWt(it).toFixed(1)} wt</span>${SF.ITEMS[it.id].trade ? btn('stealit', 'Steal', { u: it.uid }) : ''}</div>`).join('') || '<p class="note">Empty.</p>')]; },
   track: () => { const n = sv('tracking'); let h = `<p class="note">Range about ${Math.round(SF.SK.trackRange(n))} m. Choose what to look for, then whose trail to follow.</p><div class="grid2">${Object.entries(SF.SK.TRACK_KINDS).map(([k, l]) => btn('trackk', l, { k }, TRACKUI && TRACKUI.kind === k ? 'ac' : '')).join('')}</div>`;
     if (TRACKUI) h += TRACKUI.list.filter(e => !e.gone).map((e, i) => `<div class="row"><span class="nm">${esc(cap1(e.name || (MON[e.type] || {}).n || 'someone'))}</span><span class="v">${Math.round(dist(e, P))} m</span>${btn('trackf', 'Follow', { i })}</div>`).join('');
     return ['Tracking', h]; },
@@ -30776,7 +30780,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.316","protocol":8,"rules":"259ecad8e85ba180e2c6917233aeceec81f41b6132e1b0634ed1ed94858497c3"};
+const SF_RELEASE = {"build":"0.317","protocol":8,"rules":"8313e853b1d944b62d1059aa8db85b33da5f80d69912b4e9a761b896716bc070"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
