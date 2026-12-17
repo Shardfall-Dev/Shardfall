@@ -57,8 +57,10 @@ with sync_playwright() as p:
         pg.evaluate("e => { __SF.P.equip = e; }", VAL); pg.wait_for_timeout(1500)
         pg.evaluate("() => { __SF.P.ghost = true; }"); pg.keyboard.press('c'); pg.wait_for_timeout(300); pg.keyboard.press('c'); pg.wait_for_timeout(1500)
         ok(pg.evaluate(STATS) is not None, '%s: a ghost still gets a doll' % body)
-        gaps = pg.evaluate("() => { const S = __SF.SF, A = S.PAPERDOLL_ART.layers; return S.WEAPON_ROWS.map(r => r[0]).filter(id => { const W = S.PD_WEAPON_FAMILY; const k = f => 'weapon_' + (W[id] === 'bow' || W[id] === 'crossbow' ? 'grip' : W[id]); return !W[id] || !A.m[k()] || !A.f[k()]; }); }")
-        ok(not gaps, '%s: every weapon has a painted held weapon with a gripping fist, both bodies %s' % (body, gaps))
+        gaps = pg.evaluate("() => { const S = __SF.SF, A = S.PAPERDOLL_ART; return S.WEAPON_ROWS.map(r => r[0]).filter(id => { const f = S.PD_WEAPON_FAMILY[id]; return !f || !A.held[f]; }); }")
+        ok(not gaps, '%s: every weapon has a painted held weapon %s' % (body, gaps))
+        fists = pg.evaluate("() => { const A = __SF.SF.PAPERDOLL_ART.layers, out = []; for (const b of ['m', 'f']) for (const s of ['base', 'plate', 'chain', 'ring', 'leather', 'studded', 'bone', 'dragon']) { const e = A[b]['fist_' + s]; if (!e || !e.grip || !e.hull) out.push(b + ' ' + s); } return out; }")
+        ok(not fists, '%s: a closed fist for the bare hand and every glove set, both bodies %s' % (body, fists))
         # someone else's paper doll: the nearest townsperson, then the window closes with Escape
         who = pg.evaluate("""() => { const S = __SF, P = S.P; const c = S.ents.filter(e => e.kind === 'npc' && e.actorId).sort((a, b) => S.dist(a, P) - S.dist(b, P)); return c.length && openPaperdoll(c[0]) ? c[0].name : null; }""")
         ok(who is not None, '%s: a townsperson\'s paper doll opens (%s)' % (body, who))

@@ -23,6 +23,24 @@
    ]
   }
  },
+ "figh": {
+  "m": 398.1,
+  "f": 405.9
+ },
+ "held": [
+  "axe",
+  "bow",
+  "crossbow",
+  "curved",
+  "dagger",
+  "greataxe",
+  "hammer",
+  "mace",
+  "polearm",
+  "spear",
+  "staff",
+  "sword"
+ ],
  "layers": {
   "m": [
    "bone_arms",
@@ -43,6 +61,14 @@
    "dragon_hands",
    "dragon_legs",
    "dragon_neck",
+   "fist_base",
+   "fist_bone",
+   "fist_chain",
+   "fist_dragon",
+   "fist_leather",
+   "fist_plate",
+   "fist_ring",
+   "fist_studded",
    "helm_bascinet",
    "helm_bone_helm",
    "helm_chain_coif",
@@ -80,18 +106,7 @@
    "studded_feet",
    "studded_hands",
    "studded_legs",
-   "studded_neck",
-   "weapon_axe",
-   "weapon_curved",
-   "weapon_dagger",
-   "weapon_greataxe",
-   "weapon_grip",
-   "weapon_hammer",
-   "weapon_mace",
-   "weapon_polearm",
-   "weapon_spear",
-   "weapon_staff",
-   "weapon_sword"
+   "studded_neck"
   ],
   "f": [
    "bone_arms",
@@ -112,6 +127,14 @@
    "dragon_hands",
    "dragon_legs",
    "dragon_neck",
+   "fist_base",
+   "fist_bone",
+   "fist_chain",
+   "fist_dragon",
+   "fist_leather",
+   "fist_plate",
+   "fist_ring",
+   "fist_studded",
    "helm_bascinet",
    "helm_bone_helm",
    "helm_chain_coif",
@@ -149,18 +172,7 @@
    "studded_feet",
    "studded_hands",
    "studded_legs",
-   "studded_neck",
-   "weapon_axe",
-   "weapon_curved",
-   "weapon_dagger",
-   "weapon_greataxe",
-   "weapon_grip",
-   "weapon_hammer",
-   "weapon_mace",
-   "weapon_polearm",
-   "weapon_spear",
-   "weapon_staff",
-   "weapon_sword"
+   "studded_neck"
   ]
  }
 }
