@@ -6,6 +6,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
+import { fastifyTrustProxy } from './config/trust-proxy';
 import websocket from '@fastify/websocket';
 import type { Config } from './config';
 import { createPool, type Db } from './db/pool';
@@ -51,7 +52,7 @@ export function latestBuild(root: string): string | null {
 export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App> {
   const app = Fastify({
     logger: { level: cfg.logLevel, redact: { paths: ['req.headers.cookie', 'req.headers.authorization', 'req.headers["x-csrf-token"]', 'req.headers["x-origin-secret"]', 'res.headers["set-cookie"]', '*.password', '*.access_token', '*.refresh_token'], censor: '[redacted]' } },
-    trustProxy: cfg.trustProxy, bodyLimit: 32 * 1024, disableRequestLogging: false,
+    trustProxy: fastifyTrustProxy(cfg.trustProxy), bodyLimit: 32 * 1024, disableRequestLogging: false,
     ajv: { customOptions: { removeAdditional: false, coerceTypes: false, useDefaults: false, allErrors: false } },
   });
   const db = opts.db || createPool(cfg);
@@ -68,7 +69,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   const auth = new SupabaseAuth(cfg.authUrl, cfg.authAnonKey, cfg.authServiceKey, 10_000, cfg.authSecretKey);
   const sessions = new Sessions(db, cfg, auth);
   const guards = makeGuards(cfg, sessions);
-  const chars = new Characters(db, rules, cfg.characterPurgeDays);
+  const chars = new Characters(db, rules, cfg.characterPurgeDays, cfg.startTown);
   const terrain = loadTerrain(cfg.repoRoot); const sim = adapter.loadSim();
   const world = new World(terrain, { viewRadius: cfg.viewRadius, creatures: cfg.creatures ? { data: loadPopulation(cfg.repoRoot, terrain), sim, clock: worldClock(sim) } : null,
     combat: cfg.creatures ? { SF: rules.SF } : null, economy: cfg.creatures ? loadEconomy(cfg.repoRoot, terrain.hash) : null, resources: cfg.creatures ? loadResources(cfg.repoRoot, terrain.hash) : null,

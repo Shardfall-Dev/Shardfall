@@ -3,7 +3,7 @@
  "series": "death",
  "pillar": "Death has consequences",
  "phase": "a",
- "title": "The Road Home — Anniabreen Online",
+ "title": "The Road Home \u2014 Anniabreen Online",
  "hook": "Death has a price here.",
  "truth": [
   "D3",
@@ -42,7 +42,24 @@
    "arm": 0,
    "hud": false,
    "hour": 21,
-   "settle": 150
+   "settle": 150,
+   "at": [
+    690,
+    836
+   ],
+   "zoom": 1.7,
+   "spawn": [
+    {
+     "type": "bandit",
+     "dx": 3,
+     "dy": 3
+    },
+    {
+     "type": "bandit",
+     "dx": 7,
+     "dy": -2
+    }
+   ]
   },
   {
    "id": "fall",

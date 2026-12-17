@@ -18,7 +18,7 @@ const ANN_SHOPS = {
   tinker: ['tongs', 'pickaxe', 'hatchet', 'knife', 'rod', 'repairkit', 'lockpick', 'trapkit'],
   fishmonger: ['fish', 'cookedmeat', 'rod'],
   innkeeper: ['cookedmeat', 'fish', 'bandage', 'draught', 'lanternoil'],
-  fletcher: ['arrow', 'bolt', 'pine', 'knife', 'strap'],
+  fletcher: ['arrow', 'bolt', 'feather', 'pine', 'knife', 'strap'],   // CRAFT-10: feathers are the fletcher's safety net for crafters who never fight
   ranger: ['shortbow', 'crossbow', 'arrow', 'bolt', 'knife', 'bandage', 'trapkit'],
   reagents: [], mage: ['vial', 'manatonic', 'draught'] };          // reagents and scrolls are filled in at boot from the Magery tables
 /* filled by genAnniabreen, global coordinates */

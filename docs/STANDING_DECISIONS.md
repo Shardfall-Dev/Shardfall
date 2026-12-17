@@ -174,7 +174,8 @@ Asmax's "official website master project" brief (project thread "Build the offic
   `PLAY_PASSWORD`, never in the repository or a PR. Without the secret no game is published. The site shows no offline button
   while the lock is on. This closes the website only: the repository is public and holds the built game file.
 - Asmax, 2026-12-17 ("Aberdoom"): every new character starts in Abeerdoom; the start-town choice leaves the creator. Site and wiki
-  say so.
+  say so. The server ignores any town a client sends and creates every character in Abeerdoom (`START_TOWN`, default
+  `abeerdoom`; only the server test suite may set `chosen`). Existing characters keep where they are.
 
 ## Marketing (owner brief, 2026-12-16)
 Asmax's "Anniabreen Online — Marketing Masterplan" brief (project thread "Build the pre-launch marketing machine"; plans in
@@ -226,3 +227,18 @@ every ordinary tool has a player route; properties survive every transfer; the s
 daily profession quests, profession classes, soulbinding or buff stacking; no recursive quality; original art only; depth over
 catalogue size. Recipe, item and price changes regenerate `docs/crafting/manifests/` with `node tools/crafting/registry.js`.
 
+## NPC shops are a safety net: Poor goods, player-only plate, prices from inputs (owner, 2026-12-16)
+Asmax pressed "Yes, all three (recommended)" (2026-12-16 21:45 UTC) on the three calls in `docs/design/PLAYER_ECONOMY_ARCHITECTURE.md`
+section 7: (1) weapons, armour, clothes and work tools that NPC shops sell are Poor and shop-made (`EQ.QUALITY.low`, iron where
+metal; a Poor work tool has 75 uses); (2) plate armour and great weapons leave NPC shops (keep the chain coif, ringmail, leather,
+studded, the bascinet, shields and the simple weapons); (3) a crafted good's list price is derived from its recipe inputs and no shop
+pays more for a crafted good than its materials cost a grandmaster. Built in CRAFT-16a (`src/pricing.js`; checked by
+`node tools/crafting/registry.js --gate`). Items players already own are never changed.
+
+## Riding (owner, 2026-12-17)
+
+The horse is drawn at real proportions beside a person (about 1.6 m at the withers, the rider mounted about 1.3 times a standing figure). A mounted rider sits a proper riding seat, legs down the horse's sides with the far leg hidden by its body, and horse and rider both move in walk and gallop cycles. These are Blender renders; never scale sprites or draw limbs in code to fake them.
+
+## Paper dolls: the painted figure, for everyone (owner, 2026-12-16)
+
+Owner, on the creator's painted paperdoll: "paperdoll here is perfect but we dont have this paperdoll in game with all armors", and with a classic paperdoll as a layout reference only: "we should dbl click other characters or npc and same thing should be visible". So the Character window shows the painted creation figure wearing the worn gear (`src/paperdoll.js`, layers in `src/paperdoll-art.js`), and double-clicking another player or an NPC in peace opens the same painted paper doll with their worn gear, offline and online. Weapons are shown too (owner: "i accept anyway we need that"). Layout reference only: never another game's art or names.

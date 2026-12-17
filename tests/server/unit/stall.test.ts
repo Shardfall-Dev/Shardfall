@@ -60,7 +60,8 @@ test('at Mynoc market his stall is a shop: his goods off his own shelf, paid int
   assert.equal(w.pursesOf('realm')!.gold(m.stall.key), Math.min(PURSES.cap, PURSES.purse + paid), 'into his purse');
   assert.match(w.counter('Wren', { op: 'buy', at, itemDef: 'dagger' })!, /not for sale here/, 'only his own goods');
   /* selling to him: paid out of his purse */
-  const it = SF.newItem('arrow', 20); SF.addItem(a.ch.pack, it, { kg: 1e9 }); w.inventoryChanged(a, false); const p0 = w.pursesOf('realm')!.gold(m.stall.key), g1 = gold(a.ch.pack);
+  assert.match(w.counter('Wren', { op: 'sell', at, item: (() => { const x = SF.newItem('arrow', 5); SF.addItem(a.ch.pack, x, { kg: 1e9 }); w.inventoryChanged(a, false); return x.sid; })(), qty: 5 })!, /will not buy/, 'CRAFT-16a: arrows cost under half a coin to make; no shop buys them');
+  const it = SF.newItem('silverjack', 20); SF.addItem(a.ch.pack, it, { kg: 1e9 }); w.inventoryChanged(a, false); const p0 = w.pursesOf('realm')!.gold(m.stall.key), g1 = gold(a.ch.pack);
   assert.equal(w.counter('Wren', { op: 'sell', at, item: it.sid, qty: 10 }), null);
   const got = gold(a.ch.pack) - g1; assert.ok(got > 0); assert.equal(w.pursesOf('realm')!.gold(m.stall.key), p0 - got);
   /* the counter's reach, as every counter (game.js atCounter) */

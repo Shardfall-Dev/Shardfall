@@ -251,7 +251,7 @@ He is patron of the **Crown's Oath** **[C]**.
 **What the realm says of him** **[P]**: in Abeerdoom, that he is the best king in living memory. In the charter towns, that he is
 a good man with a long ledger. In the Pact, that a fair master is still a master.
 
-His unique armour is planned, not made **[C]** (`AB_ROYAL`); the website never mentions it until it exists.
+He wears his own armour, black and gilded with a crimson cape and crown **[C]** (`AB_ROYAL`); nobody else can own it.
 
 ### 4.3 The crown's arms
 

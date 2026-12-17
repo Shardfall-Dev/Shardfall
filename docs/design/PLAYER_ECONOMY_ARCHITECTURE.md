@@ -1,6 +1,6 @@
 # Player economy architecture for crafting (CRAFT-16 design, first version)
 
-Status: **design, not built.** Owner brief: Crafting Master Plan V2.0 principles 3, 9, 10 and section 23. Evidence:
+Status: **owner-confirmed 2026-12-16 (section 7); CRAFT-16a built (section 8).** Owner brief: Crafting Master Plan V2.0 principles 3, 9, 10 and section 23. Evidence:
 `docs/audits/CRAFTING_ECONOMY_AUDIT.md`. Existing rules this builds on and must not break: D-03 shop purses, Town trade (SBX-5 and
 trade goods), Gold sinks (#448, 25–40 % of new gold), merchant buy-back premium for gear (`SF.GEAR_SELL`), the living market
 (MP-04-01), work orders (SBX-3), contracts with escrow (SBX-4), player vendors (UOR-4a). The owner's earlier call stands: the
@@ -71,9 +71,38 @@ arrows by count).
 3. Work-order and commission rewards add no new gold beyond the keeper's purse (SBX-3 rule) and no combat power.
 4. Every new gold source names its cap (purse, want, mana, time) in its design doc.
 
-## 7. Owner calls this design needs (recommended answers)
+## 7. Owner calls (answered: **yes to all three**, Asmax, 2026-12-16 21:45 UTC, "Yes, all three (recommended)")
 
 1. NPC gear and tools become Poor iron (recommended: yes). Effect: shops still equip everyone; player work is clearly better.
 2. Plate armour and great weapons leave NPC shops (recommended: yes, keep chain coif, ringmail, leather, studded and simple weapons).
 3. Reference prices derived from inputs and the buy-back cap (recommended: yes); it raises some list prices (armour) and lowers
    what shops pay for scrolls and maps.
+
+## 8. As built (CRAFT-16a)
+
+Code: `src/pricing.js` (rules, loaded last of the rules modules in `build.sh`, `shared/game-rules-adapter.js` and the release
+manifest), so the game and the server price every good the same way (`tests/server/unit/economy.test.ts` checks the exported list).
+
+| Rule | Built as |
+|---|---|
+| Reference price | `SF.applyRefPrices()`: for every crafted good, `max(hand price, round(expected input cost per unit at the reference skill × 1.25))`, cheapest recipe, default material; reference skill 80, or 20 over the recipe's effective minimum when higher (cap 100). Inputs at their own list prices, solved to a fixed point (2 rounds today). Hand prices kept in `SF.BASE_PRICES`. Re-run by `SF.SK.addInscription()`; the rules adapter now adds the Inscription recipes at load, as the game does |
+| Buy-back | Shops pay from the **hand price** (`SF.basePrice`), as before, then never more than `floor(0.7 × expected input cost at GM)` (`SF.BUYBACK_CAP`), applied after the gear premium, the market curve and the town factor (`SF.sellPrice`, `src/market.js`, `server/src/world/economy.ts`). A shop's least payment is one coin; a good that costs under half a coin to make (arrows, bolts) is not bought. Identified magic is loot, never crafted: outside the cap |
+| Poor shop goods | `SF.shopItem(id, n)`: weapons, armour, shields and clothes are `quality: 'low'`, `origin: 'npc'`, iron where metal; work tools are Poor with `SF.toolMaxFor(id, mat, 'low')` = 75 uses. The shop row says "Poor, shop-made". Jewellery and stacks unchanged |
+| Player-only goods | `SF.npcPlayerOnly(id)`: plate, chain tunic and leggings, helms beyond the bascinet (open, closed, plate, norse, great), bone and dragon pieces, and great weapons (two-handed metal, strength 55+: battle axe, double axe, executioner's axe, large battle axe, two-handed axe, bardiche, glaive, war hammer, tetsubo). Filtered from every shop list at boot (`src/game.js`), so `economy.json` has none, and the server refuses them anyway |
+| Gate | `node tools/crafting/registry.js --gate`: no shop pays more for a crafted good (exceptional, top premium, curve and town factor) than its GM input cost; no NPC sells one under it |
+
+Calls taken in the build (not owner calls; say if any should change):
+
+- **Grandfathering.** Nothing players own is changed or quarantined: an item bought before this keeps its quality, uses and
+  buy-back. Only new purchases are Poor. A shop never knew which old items it sold, so there is nothing safe to migrate.
+- **Buy-back from the hand price**, not the new reference price, so loot, gathering and old shop goods sell exactly as before
+  and the raised armour prices add no gold faucet. NPC repairs and work-order pay also stay on the hand price, so the gold-sink
+  numbers the owner set (#448, SBX-3) do not move.
+- **Shields stay in shops** (Poor), and the chain coif and bascinet stay, as the recommendation named them.
+- **Bandages keep a one-coin buy-back** (it costs about 0.8 to make one) because the first starter lesson asks a new player to sell
+  something to Hal, and a bought bandage is what most will sell.
+
+What changes for players: ringmail and other shop armour cost what their iron costs (a ringmail tunic 55 → 362, a bascinet 30 →
+302, a plate chest 95 → 588 as a reference, but no shop sells it); scrolls and tools a little more (knife 8 → 24, tongs 15 → 21);
+shops pay less for crafted maps, high-circle scrolls and cooked food; leather and studded stay cheap (leather tunic 40 → 61).
+

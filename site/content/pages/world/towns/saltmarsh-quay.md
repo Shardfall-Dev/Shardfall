@@ -19,7 +19,7 @@ The Quay is a fishing harbour that became a landing for everyone who could not a
 it. Sister Maud heals, Mara and Harl smith, Dena is the assaymaster, Odile the banker, Master Vey the trainer, Pell the bowyer,
 Sorrel the apothecary and Gus the provisioner. Wren is a sellsword who works the quay. Hob Saltry cries the hour and tells
 everyone to bind at the shrine before they sail. A packet boat runs to Vespar and the *Saltwind* to Abeerdoom. New characters
-may still choose the Quay as their start.
+begin in Abeerdoom and can sail here.
 
 ## The beacon
 

@@ -66,12 +66,12 @@ export function stockOf(SF: any, eco: EconomyData, post: Post, market?: Market |
 /* tf (SBX-5, shared/towntrade.js): the keeper's town's factor for this good, in the rate itself before SF.sellPrice rounds (as the
    offline src/market.js mktSellPrice), so cheap raw goods still show the gap */
 export function sellPrice(SF: any, eco: EconomyData, it: any, mul = 1, tf = 1): number | null {
-  const d = SF.ITEMS[it.id]; if (!d || !d.trade || d.nosell || d.deed || it.id === 'gold' || it.starter) return null;   // nosell: a bank note (UOR-1a) is cashed at a bank, never sold; MP-08h-02: no shop buys a house deed (the architect's buy-back is MP-08h-06)
+  const d = SF.ITEMS[it.id]; if (!d || !d.trade || d.nosell || d.deed || it.id === 'gold' || it.starter || !SF.npcBuys(it.id)) return null;   // CRAFT-16a: a good worth under a coin to make is not bought   // nosell: a bank note (UOR-1a) is cashed at a bank, never sold; MP-08h-02: no shop buys a house deed (the architect's buy-back is MP-08h-06)
   /* MP-06-01: SF.sellPrice is the game's own buy-back: 40 % of the price (a work tool by its uses left), and for gear the owner's
      modest premium for material and quality (SF.GEAR_SELL, at most ×2) reduced by wear (src/equipment.js). The server's price
      list is the build's (tested), so the rule reads SF.PRICES. */
   void eco; const base = SF.sellPrice(it, ECONOMY.sellRate * (tf > 0 ? tf : 1));
-  return mul === 1 ? base : Math.max(1, Math.floor(base * mul));
+  return SF.capBuyback(it.id, mul === 1 ? base : Math.max(1, Math.floor(base * mul)), it);   // CRAFT-16a: never over the good's buy-back cap, after the curve
 }
 /* the sale prices of everything in the backpack a shop would buy, by server id */
 export function offersFor(SF: any, eco: EconomyData, ch: any, mul?: (id: string) => number, post?: Post, tf?: (id: string) => number, cargo?: (id: string) => number | null): Record<string, number> {
@@ -125,7 +125,7 @@ export function train(SF: any, ch: any, post: Post, k: string, upTo?: number): R
    the buyer paid of the shop's own price */
 export function buy(SF: any, eco: EconomyData, ch: any, post: Post, id: string, n: number, purse?: Purse, market?: Market | null, tax?: { pct: number; canFund: (g: number) => boolean }): Result {
   if (post.kind !== 'shop') return { ok: false, reason: 'This keeper sells nothing.' };
-  if (!((eco.shops[post.role] || []).includes(id) || TT.cargoFor(post.town, post.role).includes(id)) || !SF.ITEMS[id] || eco.prices[id] === undefined) return { ok: false, reason: 'That is not for sale here.' };   // a trade good only at its home keeper
+  if (!((eco.shops[post.role] || []).includes(id) || TT.cargoFor(post.town, post.role).includes(id)) || !SF.ITEMS[id] || eco.prices[id] === undefined || SF.npcPlayerOnly(id)) return { ok: false, reason: 'That is not for sale here.' };   // a trade good only at its home keeper; CRAFT-16a: never a player-only good
   if (!SF.validQty(n) || n > ECONOMY.maxBuy) return { ok: false, reason: 'That is not for sale here.' };
   const gear = isGearLike(SF, id); if ((gear || !SF.ITEMS[id].stack) && n !== 1) return { ok: false, reason: 'Buy that one at a time.' };
   const gold = SF.count(ch.pack, 'gold'), m = market ? market.buy(post, id, n, gold) : null;
@@ -134,7 +134,7 @@ export function buy(SF: any, eco: EconomyData, ch: any, post: Post, id: string, 
   let t = tax && tax.pct ? BN.taxOn(base, tax.pct) : 0; if (t < 0 && !tax!.canFund(-t)) t = 0;
   const price = base + t;
   if (gold < price) { undo(); return { ok: false, reason: 'Not enough gold.' }; }
-  const it = gear ? SF.EQ.make(id, { origin: 'npc' }) : SF.newItem(id, n, SF.ITEMS[id].stack ? null : { cond: 100 });
+  const it = SF.shopItem(id, n);   // CRAFT-16a (src/pricing.js): shop gear and work tools are Poor and shop-made, as offline
   const r = SF.addItem(ch.pack, it, SF.EQ.capFor(ch)); if (!r.ok) { undo(); return { ok: false, reason: cap1(r) }; }   // the shelf keeps what the pack refused
   if (!SF.removeQty(ch.pack, 'gold', price)) { SF.removeQty(ch.pack, id, n); undo(); return { ok: false, reason: 'Not enough gold.' }; }   // cannot happen after the count; never leaves goods unpaid
   if (purse) purse.g = Math.min(PURSES.cap, purse.g + Math.min(base, price));   // D-03: the price goes into the keeper's purse, up to its cap (the rest leaves the economy); BW-07: never the tax
