@@ -54,6 +54,7 @@ import path = require('node:path');
 import COL = require('../../../shared/collision');
 import MV = require('../../../shared/movement');
 import type { SimApi, SimSearch } from '../../../shared/game-rules-adapter';
+import { newSearch } from './gridsearch';   // 2026-12-17 (AI-04): SIM.newSearch node for node, cheaper
 import { Merchant, checkTrader, type TraderData, type Cargo, type MerchantHost } from './merchant';   // MP-04-01b
 import { Adventurers, checkAdventurers, checkAdvTowns, type AdvData, type AdvHost, type AdvTowns } from './adventurers';   // MP-04-04d
 import { checkExpeditions, type ExpData } from './expeditions';   // MP-04-04e part 3
@@ -80,6 +81,14 @@ export const FOLK = {
   budget: 1500,         // search nodes per tick per realm (game.js NAV.budget is 3000 for everything; the server's tick serves everyone)
   budgetMs: 1.5,        // and at most this long: a search over new ground (nothing cached yet) costs far more per node
   slice: 48,            // nodes per slice between two looks at the time
+  /* 2026-12-17 (AI-04): the tick's budget is shared out fairly. Every walker waiting on a search joins the realm's queue; each tick
+     the queue is served round-robin from where the last tick stopped, the budget over the number waiting (at least `minShare`, at most
+     `quantum` nodes each), until `fairPart` of the budget (nodes and time) is spent; the rest goes to the shortest walk waiting. So no
+     walker waits more than a few ticks for its next share however many set out at once (at least 1/roundTicks of the queue is given
+     minShare nodes every tick, past the time by graceMs at most if the clock ran out first), and short walks set out first (before, the first in the list
+     took the whole budget and later walkers got nothing for 40 to 50 s). Walkers setting out from the same tile to the same stop share
+     one search (a schedule change sends a household out together). `waits` completed searches are kept for the telemetry. */
+  quantum: 64, minShare: 12, fairPart: .8, roundTicks: 16, graceMs: .25, waits: 256,
   maxNodes: 120000,     // one search (game.js lifeGo); Abeerdoom's long walks round its river take more and a wider box
   bigNodes: 400000, pad: 40, bigPad: 130, bigWalk: 90,
   stuckS: 1.5,          // no ground gained for this long: sidestep; twice: plan again; four times: give up (game.js navStep)
@@ -183,13 +192,17 @@ export interface Folk {
   haul: boolean; backAt: number;        // on a run to the buyer with full hands, and when to go back to work after the sale
   final: { x: number; y: number } | null; hop: Spot | null;   // MP-04-02e: walking to a stair, where they go on to once it is taken, and its other end
   leg: number; stepAt: number; said: number; forgedAt: number;   // MP-04-02f: a routine's leg and next step, the block whose line was said, the carter's last forge run
+  /* 2026-12-17 (AI-04): waiting for a path (queued) or walking one; when the search joined the queue and was last given nodes, and
+     how many it was given; the cache key of the path being walked (dropped from the cache if the walk sticks on it) */
+  nav: 'idle' | 'queued' | 'walking'; qAt: number; qServed: number; qNodes: number; ckey: string;
 }
 /* a body for the interest grid, standing at home (MP-04-01b: the travelling merchant and his guard are folk too, server/src/world/merchant.ts) */
 export function newFolk(nid: number, realmId: string, d: FolkData): Folk {
   return { kind: 'folk', nid, realmId, s: { x: d.home[0], y: d.home[1], sect: 2 }, speed: 0, changed: false, cell: -1, slot: -1, d,
     bi: -1, si: 0, act: 'home', doing: 'home', goal: null, path: null, wi: 0, search: null, big: false, retried: false, dwellUntil: 0, retryAt: 0,
     prog: { t: 0, d: Infinity }, stuck: 0, replans: 0, opened: [], sent: '', safety: 0, chatAt: 0, zzzAt: 0, seat: -1, seated: false, seatBy: 0, seatUntil: 0, seatCool: 0,
-    carry: 0, strokeAt: 0, casts: 0, haul: false, backAt: 0, final: null, hop: null, leg: 0, stepAt: 0, said: -1, forgedAt: -Infinity };
+    carry: 0, strokeAt: 0, casts: 0, haul: false, backAt: 0, final: null, hop: null, leg: 0, stepAt: 0, said: -1, forgedAt: -Infinity,
+    nav: 'idle', qAt: 0, qServed: 0, qNodes: 0, ckey: '' };
 }
 /* the creature that frightened a townsperson (MP-04-02b) */
 export interface FolkThreat { nid: number; x: number; y: number }
@@ -283,7 +296,13 @@ export class Townsfolk {
   private left = 0; private until = 0;   // this tick's search budget: nodes, and the time it ends
   private tick = 0;
   stats = { walks: 0, jumps: 0, searches: 0, cached: 0, failed: 0, gaveUp: 0, doors: 0, walking: 0, frights: 0, sheltering: 0, lines: 0, sat: 0, seated: 0, strokes: 0, hauls: 0, sold: 0, crates: 0, stairs: 0,
-    fetches: 0, swings: 0, musters: 0, loads: 0, weighed: 0, forged: 0, docked: 0, tended: 0 };
+    fetches: 0, swings: 0, musters: 0, loads: 0, weighed: 0, forged: 0, docked: 0, tended: 0,
+    /* 2026-12-17 (AI-04) navigation telemetry: walkers waiting for a path now, the oldest wait now and the longest any of them has gone
+       without nodes, waits (s, enqueue to a finished search) over the last FOLK.waits searches, nodes a finished search took, searches
+       cancelled before they finished, cached paths dropped because a walk stuck on them, walkers stuck now (two windows or more) */
+    pending: 0, queueAgeMax: 0, starveMax: 0, starvePeak: 0, waitP50: 0, waitP95: 0, waitP99: 0, waitMax: 0, nodesAvg: 0, cancelled: 0, staleRoutes: 0, stuckNow: 0, shared: 0, nodes: 0, searchMs: 0, fullTicks: 0, timeTicks: 0 };
+  private queue: Folk[] = []; private cursor = 0; private inflight = new Map<string, SimSearch>();   // 2026-12-17 (AI-04): walkers waiting on a search, served round-robin; a search under way by its route key, shared
+  private waits: number[] = []; private nodesDone: number[] = [];
   readonly ore: OrePiles;   // MP-04-02f: Mynoc's ore piles in this realm (MP-04-01: the market's stores for Mynoc, saved with it)
   private seatOcc: Int32Array; private seatBad: Float64Array;   // MP-04-02c: who has each chair (nid, 0 free), and until when nobody tries it
   private lastHour = -1;
@@ -339,20 +358,78 @@ export class Townsfolk {
 
   /* one tick: searches run within the budget, walkers walk; once a second everyone checks the clock */
   step(dt: number) {
-    this.tick++; this.left = FOLK.budget; this.until = performance.now() + FOLK.budgetMs; let walking = 0;
+    this.tick++; this.left = FOLK.budget; this.until = performance.now() + FOLK.budgetMs; let walking = 0, pending = 0, stuck = 0;
+    this.serve();
     for (const f of this.list) {
       f.changed = false; const sp = f.speed;
-      if (f.goal) { walking++; this.walkStep(f, dt); }
+      if (f.goal) { if (f.search) pending++; else walking++; if (f.stuck >= 2) stuck++; this.walkStep(f, dt); }
       else if (f.opened.length) this.closeDoors(f, 0);
       if (!f.goal) f.speed = 0;
       if (f.speed !== sp) f.changed = true;
     }
-    this.stats.walking = walking;
+    this.stats.walking = walking; this.stats.pending = pending; this.stats.stuckNow = stuck;
     if (this.merchant) this.merchant.step(dt);   // MP-04-01b
     if (this.adventurers) this.adventurers.step(dt);   // MP-04-04d
     if (this.roadlife) this.roadlife.step(dt);   // Living World part 2 (its own once-a-second think)
-    if (this.tick % FOLK.thinkTicks === 0) { this.think(); if (this.merchant) this.merchant.think(); if (this.adventurers) { this.adventurers.think(); this.adventurers.settleAll(); } }
+    if (this.tick % FOLK.thinkTicks === 0) { this.telemetry(); this.think(); if (this.merchant) this.merchant.think(); if (this.adventurers) { this.adventurers.think(); this.adventurers.settleAll(); } }
   }
+  /* 2026-12-17 (AI-04): the tick's search budget, shared round-robin over the walkers waiting on a search, FOLK.quantum nodes each,
+     from where the last tick stopped. A walker whose search is gone (a new goal, a jump, a fright) leaves the queue when it comes up. */
+  private serve() {
+    const Q = this.queue, now = this.host.now(), left0 = this.left; if (!Q.length) return;
+    const t0 = performance.now(), until = this.until, fairUntil = t0 + (until - t0) * FOLK.fairPart, fairLeft = Math.floor(this.left * FOLK.fairPart);
+    /* first, the fair round: the fair part of the budget spread over everyone waiting, from where the last tick stopped (each a
+       little when many wait; nobody goes long without nodes) */
+    let i = this.cursor, spent = 0, served = 0; const share = Math.max(FOLK.minShare, Math.min(FOLK.quantum, Math.floor(fairLeft / Q.length)));
+    const need = Math.ceil(Q.length / FOLK.roundTicks), hard = until + FOLK.graceMs;   // at least this many served a tick, whatever the clock says: the whole queue within roundTicks
+    while (Q.length && this.left > 0 && ((spent < fairLeft && performance.now() < fairUntil) || (served < need && performance.now() < hard))) {
+      if (i >= Q.length) i = 0;
+      const f = Q[i]; if (this.drop(Q, i, f)) continue;
+      const mine = served < need ? Math.min(FOLK.minShare, this.left) : Math.min(share, this.left), used = this.give(f, mine, served < need ? hard : fairUntil); spent += used; served++;
+      if (f.search!.status !== 'running') { Q.splice(i, 1); this.done(f, now); continue; }   // walkStep takes the path (or the failure) this tick
+      i++;
+    }
+    this.cursor = Q.length ? i % Q.length : 0;
+    /* then the rest to the shortest walk waiting (its search is the likeliest to finish soon): most walkers, whose trips are short,
+       set out in a second or two while the long walks across the city still get their fair share */
+    while (Q.length && this.left > 0 && performance.now() < until) {
+      for (let k = Q.length - 1; k >= 0; k--) this.drop(Q, k, Q[k]);   // gone or over: out first (the indices below stay put)
+      let bi = -1, bd = Infinity;
+      for (let k = 0; k < Q.length; k++) { const f = Q[k], g = f.goal!, d = Math.abs(g.x - f.s.x) + Math.abs(g.y - f.s.y); if (d < bd) { bd = d; bi = k; } }
+      if (bi < 0) break;
+      const f = Q[bi]; this.give(f, this.left, until);
+      if (f.search!.status !== 'running') { Q.splice(bi, 1); this.done(f, now); } else break;   // the budget or the time ran out on it
+    }
+    if (this.cursor >= Q.length) this.cursor = 0;
+    this.stats.nodes += left0 - this.left; this.stats.searchMs += performance.now() - t0; if (this.left <= 0) this.stats.fullTicks++; else if (Q.length) this.stats.timeTicks++;   // the budget's use: nodes, time, ticks it ran out by nodes or by time
+  }
+  /* a queued walker whose search is gone or over leaves the queue (true) */
+  private drop(Q: Folk[], i: number, f: Folk) {
+    const S = f.search; if (S && S.status === 'running' && f.nav === 'queued') return false;
+    Q.splice(i, 1); if (f.nav === 'queued' && !S) { f.nav = 'idle'; this.stats.cancelled++; } return true;
+  }
+  /* up to n nodes of f's search, in slices, before `until`; the nodes used */
+  private give(f: Folk, n: number, until: number) {
+    const S = f.search!; let q = n, st: string = S.status, used = 0;
+    while (st === 'running' && q > 0 && performance.now() < until) { const before = S.expanded; st = S.step(Math.min(FOLK.slice, q)); const u = Math.max(1, S.expanded - before); q -= u; used += u; }
+    this.left -= used; f.qNodes += used; f.qServed = this.host.now(); return used;
+  }
+  private done(f: Folk, now: number) {
+    f.nav = 'walking'; for (const [k, S] of this.inflight) if (S === f.search) { this.inflight.delete(k); break; } const W = FOLK.waits;
+    this.waits.push(now - f.qAt); if (this.waits.length > W) this.waits.shift();
+    this.nodesDone.push(f.qNodes); if (this.nodesDone.length > W) this.nodesDone.shift();
+  }
+  /* once a second: the queue's state now and the waits of the last finished searches (stats) */
+  private telemetry() {
+    const now = this.host.now(); let age = 0, starve = 0, n = 0;
+    if (this.inflight.size) { const held = new Set(this.queue.map(f => f.search)); for (const [k, S] of this.inflight) if (!held.has(S)) this.inflight.delete(k); }   // nobody waits on it any more
+    for (const f of this.queue) if (f.nav === 'queued' && f.search) { n++; age = Math.max(age, now - f.qAt); starve = Math.max(starve, now - f.qServed); }
+    const w = this.waits.slice().sort((a, b) => a - b), q = (p: number) => w.length ? Math.round(w[Math.min(w.length - 1, Math.floor(w.length * p))] * 100) / 100 : 0;
+    Object.assign(this.stats, { pending: n, queueAgeMax: Math.round(age * 100) / 100, starveMax: Math.round(starve * 100) / 100, starvePeak: Math.max(this.stats.starvePeak, Math.round(starve * 100) / 100), waitP50: q(.5), waitP95: q(.95), waitP99: q(.99), waitMax: w.length ? Math.round(w[w.length - 1] * 100) / 100 : 0,
+      nodesAvg: this.nodesDone.length ? Math.round(this.nodesDone.reduce((a, b) => a + b, 0) / this.nodesDone.length) : 0 });
+  }
+  /* the queue, for tests and the metrics: walkers waiting, the oldest wait and the longest without nodes now (s) */
+  queueState() { const now = this.host.now(); let age = 0, starve = 0, n = 0; for (const f of this.queue) if (f.nav === 'queued' && f.search) { n++; age = Math.max(age, now - f.qAt); starve = Math.max(starve, now - f.qServed); } return { n, age, starve }; }
   /* the schedule: a new block, the next wandering stop, a walk that gave up and is due again; before it, danger (MP-04-02b) */
   think() {
     const hour = this.host.hour(), now = this.host.now();
@@ -561,35 +638,40 @@ export class Townsfolk {
     this.dropWalk(f); f.dwellUntil = this.host.now() + this.dwellOf(f); f.retryAt = 0; if (f.seat >= 0 && !f.seated) this.sitDown(f); this.setDoing(f, f.act); this.there(f); }
   /* a walker nobody sees, nor where they are going (MP-04-02e: nor where the stair leads them) */
   private unseen(f: Folk) { const g = f.goal!, r = this.realmId; return !this.host.seen(r, f.s.x, f.s.y) && !this.host.seen(r, g.x, g.y) && !(f.final && this.host.seen(r, f.final.x, f.final.y)); }
-  private dropWalk(f: Folk) { f.goal = null; f.path = null; f.search = null; f.wi = 0; f.final = null; f.hop = null; }
+  private dropWalk(f: Folk) { if (f.search && f.nav === 'queued') this.stats.cancelled++; f.goal = null; f.path = null; f.search = null; f.wi = 0; f.final = null; f.hop = null; f.nav = 'idle'; f.ckey = ''; }   // a search in the queue is cancelled (it leaves when it comes up)
   /* MP-04-02e: the upper floor a point is on (its index in the exported storeys), or -1 on the ground */
   floorOf(x: number, y: number) { const l = this.data.storeys; for (let i = 0; i < l.length; i++) { const b = l[i].box; if (x >= b[0] && x < b[2] && y >= b[1] && y < b[3]) return i; } return -1; }
   private giveUp(f: Folk) { this.stats.gaveUp++; if (f.seat >= 0 && !f.seated) { this.seatBad[f.seat] = this.host.now() + FOLK.sitBad; this.stand(f, this.host.now(), false); } this.dropWalk(f); f.retryAt = this.host.now() + FOLK.retryS; this.setDoing(f, f.act); }
   /* a path from here to the goal: from the cache, a straight line, or a search that runs over the next ticks */
-  private plan(f: Folk) {
+  private plan(f: Folk, stale = false) {
     const G = this.ground, g = f.goal!, [sx, sy] = G.snap(f.s.x, f.s.y), [gx, gy] = G.snap(g.x, g.y);
-    f.path = null; f.search = null; f.wi = 1;
+    if (stale && f.ckey && this.cache.delete(f.ckey)) this.stats.staleRoutes++;   // 2026-12-17: the cached path a walk stuck on is dropped (the next search finds the way as it is now)
+    if (f.search && f.nav === 'queued') this.stats.cancelled++;
+    f.path = null; f.search = null; f.wi = 1; f.nav = 'walking'; f.ckey = '';
     if (G.free(f.s.x, f.s.y, g.x, g.y)) { f.path = [[f.s.x, f.s.y], [g.x, g.y]]; return; }
     const key = sx + ',' + sy + '>' + gx + ',' + gy; const hit = this.cache.get(key);
-    if (hit) { this.stats.cached++; f.path = this.exact(hit, g, f); return; }
+    if (hit) { this.stats.cached++; f.path = this.exact(hit, g, f); f.ckey = key; return; }
     const far = Math.hypot(gx - sx, gy - sy) > FOLK.bigWalk, big = f.big || far, pad = big ? FOLK.bigPad : FOLK.pad, W = G.w.W, H = G.w.H;
-    f.search = this.SIM.newSearch({ sx, sy, gx, gy, passable: G.passable, canStep: G.canStep, minCost: 1, maxNodes: big ? FOLK.bigNodes : FOLK.maxNodes, goalR: 1.5,
+    const live = this.inflight.get(key);
+    if (live && live.status === 'running') { f.search = live; this.stats.shared++; }   // 2026-12-17: the same walk is being searched already: wait on it
+    else { f.search = newSearch({ sx, sy, gx, gy, passable: G.passable, canStep: G.canStep, minCost: 1, maxNodes: big ? FOLK.bigNodes : FOLK.maxNodes, goalR: 1.5,
       bounds: [Math.max(0, Math.min(sx, gx) - pad), Math.max(0, Math.min(sy, gy) - pad), Math.min(W - 1, Math.max(sx, gx) + pad), Math.min(H - 1, Math.max(sy, gy) + pad)] });
-    this.stats.searches++;
+    this.inflight.set(key, f.search); this.stats.searches++; }
+    f.nav = 'queued'; f.qAt = f.qServed = this.host.now(); f.qNodes = 0; this.queue.push(f);   // 2026-12-17 (AI-04): the queue gives it nodes (serve)
   }
   /* tile path → waypoints at tile centres, the last one the exact stop */
   private exact(tiles: number[][], g: { x: number; y: number }, f: Folk) { const p = tiles.map(([x, y]) => [x + .5, y + .5]); p.unshift([f.s.x, f.s.y]); p.push([g.x, g.y]); return p; }
   private walkStep(f: Folk, dt: number) {
     const g = f.goal!;
     if (f.search) {
-      let st: string = f.search.status;
-      while (st === 'running' && this.left > 0 && performance.now() < this.until) { const before = f.search.expanded; st = f.search.step(Math.min(FOLK.slice, this.left)); this.left -= Math.max(1, f.search.expanded - before); }
-      if (st === 'running') return;
+      const st: string = f.search.status;
+      if (st === 'running') return;   // 2026-12-17 (AI-04): waiting for its share of the queue (serve), standing still: not walking
+      f.nav = 'walking';
       if (st === 'found') {
         const tiles = smooth(f.search.path!, this.ground.clear); f.search = null;
         if (this.cache.size >= FOLK.cacheMax) this.cache.clear();
         const [sx, sy] = this.ground.snap(f.s.x, f.s.y), [gx, gy] = this.ground.snap(g.x, g.y);
-        this.cache.set(sx + ',' + sy + '>' + gx + ',' + gy, tiles);
+        f.ckey = sx + ',' + sy + '>' + gx + ',' + gy; this.cache.set(f.ckey, tiles);
         f.path = this.exact(tiles, g, f); f.wi = 1; f.prog = { t: this.host.now(), d: Infinity }; return;
       }
       this.stats.failed++; f.search = null;
@@ -622,7 +704,7 @@ export class Townsfolk {
     if (now - f.prog.t >= FOLK.stuckS) {
       if (!(dw < f.prog.d - .3)) {
         f.stuck++; f.prog.t = now;   // MP-04-02f: measured against the best so far, so a walker sliding to and fro against a corner still counts as stuck
-        if (f.stuck === 2) { if (++f.replans > 3) return this.stuckOut(f); this.plan(f); }
+        if (f.stuck === 2) { if (++f.replans > 3) return this.stuckOut(f); this.plan(f, true); }
         else if (f.stuck >= 4) return this.stuckOut(f);
       } else { f.stuck = 0; f.prog = { t: now, d: dw }; }
     }
