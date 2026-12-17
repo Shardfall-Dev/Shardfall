@@ -41,13 +41,18 @@ sheet. The factory itself is built in PR 3 of this programme under `tools/market
 One command makes one video in every format, plus everything needed to publish it, into a folder for approval:
 
 ```
-node tools/marketing/make.js marketing/videos/<series>/<episode>.json
-→ /mnt/project-files/marketing/<date>-<slug>/
+tools/marketing/get-voice.sh                                   # once: the Kokoro model (am_michael) and Python packages
+tools/marketing/make.sh marketing/videos/<series>/<episode>.json   # SITE=https://… adds the website to end cards and links
+→ /mnt/project-files/marketing/videos/<date>-<slug>/
     <slug>_16x9.mp4   <slug>_9x16.mp4   <slug>_1x1.mp4
     <slug>.srt        thumbnail_16x9.jpg   thumbnail_9x16.jpg
     APPROVAL.md       (title, description, captions, hashtags per platform; truth rows; staged scenes; music; voice)
-    manifest.csv      (every shot: build, SHA, scene, staged or not)
+    manifest.json     (every shot: build, commit, staged or not, frames, capture time)
 ```
+
+The steps run separately too: `tools/marketing/shoot.js` (film), `narrate.py` (voice), `compose.py` (edit and render); see
+`tools/marketing/README.md`. 16:9 and 9:16 are filmed as separate takes (each framed for its shape); 1:1 is a centre crop
+of the 16:9 take. A first sample per series is in `marketing/videos/` (one episode file each).
 
 Pipeline:
 
