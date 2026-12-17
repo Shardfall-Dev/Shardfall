@@ -12,7 +12,7 @@ const FN_SHOWN = new Map();   // key → [[tile key, piece]]
    interact key) finds it. w: whoever plays may work there (offline: always, it is your house; online: the server's things w, the
    owner, co-owners and friends). A home station works only while you stand inside that house (never through a wall): fnStationOk. */
 const FN_ST = new Map();   // key → [station entries]
-const FN_HOME_N = { forge: 'Your forge and anvil', anvil: 'Your forge and anvil', bench: 'Your workbench', still: 'Your alchemy table', fire: 'Your hearth' };
+const FN_HOME_N = { forge: 'Your forge and anvil', anvil: 'Your forge and anvil', bench: 'Your workbench', still: 'Your alchemy table', fire: 'Your hearth', spin: 'Your spinning wheel', loom: 'Your loom' };
 /* the footprint of the house a key names ('off:<id>' offline, 'on:<id>' online), or null */
 function fnHouseRects(key) {
   const i = key.indexOf(':'), m = key.slice(0, i), id = key.slice(i + 1);

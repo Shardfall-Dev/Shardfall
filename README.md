@@ -37,6 +37,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `src/dyebooks.js` — dye tubs and writable books (`SF.DYE`, `SF.BOOK`): pure rules, run by the game and the server; `src/dyebooks-ui.js` draws the tub and book panels. Design: `docs/design/DYE_TUBS_AND_BOOKS.md`.
 - `src/disguise.js` — disguise kits (`SF.DISGUISE`, SBX-6): pure rules run by the game and the server; `src/disguise-ui.js` puts them on and takes them off in the game. Design: `docs/design/DISGUISE_KITS.md`.
 - `src/furniture.js`, `src/furniture-ui.js` — furniture (SBX-1a): the pieces, their items and recipes, turning and nudging (`SF.FURN`, pure, run by the game and the server); the pieces drawn standing in houses and the Storage window's arrange buttons. Design `docs/design/FURNITURE.md`.
+- `src/textiles.js` — textiles (CRAFT-06, `SF.TEXTILE`, pure, run by the game and the server): wool, flax, yarn and linen thread, spinning and weaving into cloth at the spinning wheel and loom (home stations), the bedroll and dye tub recipes. Design: `docs/design/TEXTILES.md`.
 - `src/craft-ui.js` — the crafting window (CRAFT-14a, `docs/design/CRAFTING_UI_SPEC.md`): one window per station (two panes on a wide screen, one on a phone or the Deck at Handheld size), search over the whole catalogue, Ready and ★ filters, last made, the Normal / Exceptional outcome from `SF.craftOutputs`, tool uses; presentation only, Make is the game's own `cmake`. Test: `python3 tests/craft-ui-smoke/run.py Shardfall_vX.html`.
 - `src/housing-offline.js` — player houses in the single-player game (MP-08h-08): Oswin Marl's deeds, the survey judged in the game, the house in the save (`houses`, format 11), lock downs, upkeep on play time and the fall. Rules `shared/housing.js`; building, ghost and bar `src/housing-ui.js`.
 - `shared/weather.js`, `src/weather.js` — weather (UOR-9a): seeded regional rain, storms, fog and northern snow (`SF_WEATHER`, shared with the server), drawn and heard by `src/weather.js`; Options → Weather.
@@ -224,6 +225,13 @@ Website and wiki only (no game change). The owner saw Magery's spell rows hundre
 
 - `site/src/js/site.js` fits every table to its column: a table too wide (or with a squeezed column) first tries a compact setting, then becomes one card per row with each cell under its column's name (`site.css` `t-compact`, `t-stack`). Without scripts the old sideways scroll stays. The wiki's two bare trade tables get their wrapper.
 - `tests/site-smoke/tables.py` (in the CI browser suites) builds the site and wiki and opens all 44 pages with tables at 1280 and 390 px: no table wider than its box, no page wider than the screen, no squeezed cell. Before the fix: 53 problems; after: 0.
+
+## vNEXT — Tailoring from the field: wool, flax, spinning wheel and loom (CRAFT-06)
+
+- Crafting Master Plan V2.0 stage CRAFT-06 (`docs/design/TEXTILES.md`, rules `src/textiles.js` `SF.TEXTILE`). Carving a sheep gives 2-3 wool; the farms' crop rows are forage grounds that give flax (no skill, no tool, offline and online).
+- A spinning wheel turns 1 wool into 3 balls of yarn or 1 flax into 3 spools of linen thread; a loom weaves 4 of either into 6 cloth, the same cloth every garment takes. Both are home stations (`spin`, `loom`) like the SBX-1b forge: Carpentry makes them of any wood, the tailor sells them (300 and 500 gold), and locked down they work for the house's owner, co-owners and friends.
+- New recipes: the bedroll (Tailoring 20, six cloth and two straps) and the dye tub (Carpentry 40, pine and iron). Neither pays more at a keeper than its inputs cost. The keepers still sell cloth, bedrolls and tubs (CRAFT-16 is the owner's call).
+- Bags (containers inside the backpack) are left for CRAFT-06b. Stand-in art until the owner's Blender pieces (`TEXTILES.md` §6). Tests: `tests/server/unit/textiles.test.ts`, the home-station test in `housing.test.ts`; `server/data` re-exported.
 
 ## vNEXT — One crafting window with search, favourites and the outcome side by side (CRAFT-14a)
 

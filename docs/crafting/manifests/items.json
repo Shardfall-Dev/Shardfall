@@ -287,8 +287,12 @@
    "trade": true,
    "nosell": false,
    "price": 2,
-   "recipes": [],
+   "recipes": [
+    "weave_wool",
+    "weave_linen"
+   ],
    "routes": [
+    "craftable",
     "npc",
     "loot",
     "player-trade"
@@ -302,9 +306,10 @@
    "mentions": [
     "loot"
    ],
-   "noProductionRoute": true,
+   "noProductionRoute": false,
    "note": null,
    "acquisition": [
+    "craftable",
     "npc",
     "loot"
    ]
@@ -4253,8 +4258,11 @@
    "trade": true,
    "nosell": false,
    "price": 25,
-   "recipes": [],
+   "recipes": [
+    "bedroll"
+   ],
    "routes": [
+    "craftable",
     "npc",
     "quest",
     "player-trade"
@@ -4266,9 +4274,10 @@
    "mentions": [
     "quest"
    ],
-   "noProductionRoute": true,
+   "noProductionRoute": false,
    "note": null,
    "acquisition": [
+    "craftable",
     "npc",
     "quest"
    ]
@@ -8697,8 +8706,11 @@
    "trade": true,
    "nosell": false,
    "price": 120,
-   "recipes": [],
+   "recipes": [
+    "dye_tub"
+   ],
    "routes": [
+    "craftable",
     "npc",
     "player-trade"
    ],
@@ -8706,9 +8718,10 @@
     "tailor"
    ],
    "mentions": [],
-   "noProductionRoute": true,
+   "noProductionRoute": false,
    "note": null,
    "acquisition": [
+    "craftable",
     "npc"
    ]
   },
@@ -10737,6 +10750,62 @@
    ]
   },
   {
+   "id": "fn_spinwheel",
+   "n": "Spinning wheel",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 9,
+   "trade": true,
+   "nosell": true,
+   "price": 300,
+   "recipes": [
+    "fn_spinwheel"
+   ],
+   "routes": [
+    "craftable",
+    "npc",
+    "player-trade"
+   ],
+   "soldBy": [
+    "tailor"
+   ],
+   "mentions": [],
+   "noProductionRoute": false,
+   "note": null,
+   "acquisition": [
+    "craftable",
+    "npc"
+   ]
+  },
+  {
+   "id": "fn_loom",
+   "n": "Loom",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 22,
+   "trade": true,
+   "nosell": true,
+   "price": 500,
+   "recipes": [
+    "fn_loom"
+   ],
+   "routes": [
+    "craftable",
+    "npc",
+    "player-trade"
+   ],
+   "soldBy": [
+    "tailor"
+   ],
+   "mentions": [],
+   "noProductionRoute": false,
+   "note": null,
+   "acquisition": [
+    "craftable",
+    "npc"
+   ]
+  },
+  {
    "id": "rare_drowned_bell",
    "n": "Drowned chapel bell",
    "cat": "furniture",
@@ -11362,6 +11431,102 @@
    "price": 60,
    "recipes": [
     "potion_keg"
+   ],
+   "routes": [
+    "craftable",
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": false,
+   "note": null,
+   "acquisition": [
+    "craftable"
+   ]
+  },
+  {
+   "id": "wool",
+   "n": "Wool",
+   "cat": "cloth",
+   "stack": true,
+   "kg": 0.3,
+   "trade": true,
+   "nosell": false,
+   "price": 1,
+   "recipes": [],
+   "routes": [
+    "gatherable",
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [
+    "skinning"
+   ],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "gatherable"
+   ]
+  },
+  {
+   "id": "flax",
+   "n": "Flax",
+   "cat": "cloth",
+   "stack": true,
+   "kg": 0.2,
+   "trade": true,
+   "nosell": false,
+   "price": 1,
+   "recipes": [],
+   "routes": [
+    "gatherable",
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [
+    "gather"
+   ],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "gatherable"
+   ]
+  },
+  {
+   "id": "yarn",
+   "n": "Ball of yarn",
+   "cat": "cloth",
+   "stack": true,
+   "kg": 0.1,
+   "trade": true,
+   "nosell": false,
+   "price": 1,
+   "recipes": [
+    "spin_yarn"
+   ],
+   "routes": [
+    "craftable",
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": false,
+   "note": null,
+   "acquisition": [
+    "craftable"
+   ]
+  },
+  {
+   "id": "thread",
+   "n": "Spool of linen thread",
+   "cat": "cloth",
+   "stack": true,
+   "kg": 0.05,
+   "trade": true,
+   "nosell": false,
+   "price": 1,
+   "recipes": [
+    "spin_thread"
    ],
    "routes": [
     "craftable",

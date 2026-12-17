@@ -1305,6 +1305,32 @@
     "expectedCostGM": 100.25
    },
    {
+    "out": "fn_spinwheel",
+    "skill": "carpentry",
+    "posts": 3,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 9,
+    "npcPrice": 300,
+    "priceBand": [
+     255,
+     450
+    ],
+    "expectedCostGM": 26.14
+   },
+   {
+    "out": "fn_loom",
+    "skill": "carpentry",
+    "posts": 3,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 9,
+    "npcPrice": 500,
+    "priceBand": [
+     425,
+     750
+    ],
+    "expectedCostGM": 52.27
+   },
+   {
     "out": "vial",
     "skill": "alchemy",
     "posts": 11,
@@ -1342,6 +1368,58 @@
      33
     ],
     "expectedCostGM": 11.22
+   },
+   {
+    "out": "cloth",
+    "skill": "tailoring",
+    "posts": 9,
+    "shelfTarget": 120,
+    "unitsPerRealHourMax": 3240,
+    "npcPrice": 2,
+    "priceBand": [
+     1,
+     3
+    ],
+    "expectedCostGM": 4.02
+   },
+   {
+    "out": "cloth",
+    "skill": "tailoring",
+    "posts": 9,
+    "shelfTarget": 120,
+    "unitsPerRealHourMax": 3240,
+    "npcPrice": 2,
+    "priceBand": [
+     1,
+     3
+    ],
+    "expectedCostGM": 4.02
+   },
+   {
+    "out": "bedroll",
+    "skill": "tailoring",
+    "posts": 7,
+    "shelfTarget": 2,
+    "unitsPerRealHourMax": 42,
+    "npcPrice": 25,
+    "priceBand": [
+     21,
+     38
+    ],
+    "expectedCostGM": 18.14
+   },
+   {
+    "out": "dye_tub",
+    "skill": "carpentry",
+    "posts": 3,
+    "shelfTarget": 1,
+    "unitsPerRealHourMax": 9,
+    "npcPrice": 120,
+    "priceBand": [
+     102,
+     180
+    ],
+    "expectedCostGM": 56.53
    },
    {
     "out": "scroll.01",
@@ -2102,7 +2180,7 @@
    "outfitter": {
     "posts": 2,
     "items": 14,
-    "crafted": 10,
+    "crafted": 11,
     "ids": [
      "bedroll",
      "kindling",
@@ -2123,7 +2201,7 @@
    "outlaw": {
     "posts": 1,
     "items": 32,
-    "crafted": 27,
+    "crafted": 28,
     "ids": [
      "bandage",
      "draught",
@@ -2162,7 +2240,7 @@
    "provisioner": {
     "posts": 5,
     "items": 24,
-    "crafted": 18,
+    "crafted": 20,
     "ids": [
      "hatchet",
      "pickaxe",
@@ -2265,8 +2343,8 @@
    },
    "tailor": {
     "posts": 3,
-    "items": 40,
-    "crafted": 20,
+    "items": 42,
+    "crafted": 24,
     "ids": [
      "cloth",
      "sewkit",
@@ -2289,6 +2367,8 @@
      "leather_leggings",
      "studded_tunic",
      "studded_leggings",
+     "fn_spinwheel",
+     "fn_loom",
      "dye_tub",
      "dye_pot_madder",
      "dye_pot_rose",
@@ -2349,7 +2429,7 @@
    "trader": {
     "posts": 0,
     "items": 12,
-    "crafted": 9,
+    "crafted": 10,
     "ids": [
      "bandage",
      "cookedmeat",

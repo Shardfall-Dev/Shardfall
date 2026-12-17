@@ -26206,6 +26206,246 @@
    "tested": true
   },
   {
+   "id": "fn_spinwheel",
+   "out": "fn_spinwheel",
+   "name": "Spinning wheel",
+   "item": "Spinning wheel",
+   "skill": "carpentry",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 30,
+   "diff": 50,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 8,
+     "failLoss": 2,
+     "price": 3
+    },
+    {
+     "id": "ironshard",
+     "qty": 2,
+     "failLoss": 1,
+     "price": 1
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 50,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.33,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 9,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [
+    "tailor"
+   ],
+   "npcPrice": 300,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 26,
+    "expectedPerSuccessGM": 26.14,
+    "listValueOfOutput": 300,
+    "buybackOfOutput": null,
+    "costOverList": 0.09,
+    "buybackMargin": null
+   },
+   "tested": true
+  },
+  {
+   "id": "fn_loom",
+   "out": "fn_loom",
+   "name": "Loom",
+   "item": "Loom",
+   "skill": "carpentry",
+   "cat": "Furniture",
+   "itemCat": "furniture",
+   "min": 45,
+   "diff": 65,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 16,
+     "failLoss": 4,
+     "price": 3
+    },
+    {
+     "id": "ironshard",
+     "qty": 4,
+     "failLoss": 1,
+     "price": 1
+    }
+   ],
+   "prim": "wood",
+   "defMat": "pine",
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [
+    {
+     "mat": "pine",
+     "gate": 0,
+     "diff": 65,
+     "chanceGM": 0.98,
+     "excGM": 0.45
+    },
+    {
+     "mat": "oak",
+     "gate": 65,
+     "diff": 80,
+     "chanceGM": 0.8,
+     "excGM": 0.45
+    },
+    {
+     "mat": "ash",
+     "gate": 75,
+     "diff": 90,
+     "chanceGM": 0.68,
+     "excGM": 0.35
+    },
+    {
+     "mat": "yew",
+     "gate": 85,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.25
+    },
+    {
+     "mat": "heartwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "bloodwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    },
+    {
+     "mat": "frostwood",
+     "gate": 95,
+     "diff": 100,
+     "chanceGM": 0.55,
+     "excGM": 0.15
+    }
+   ],
+   "secondary": [],
+   "chanceAtMin": 0.33,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 22,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [
+    "tailor"
+   ],
+   "npcPrice": 500,
+   "npcBuyback": null,
+   "trade": true,
+   "nosell": true,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 52,
+    "expectedPerSuccessGM": 52.27,
+    "listValueOfOutput": 500,
+    "buybackOfOutput": null,
+    "costOverList": 0.1,
+    "buybackMargin": null
+   },
+   "tested": true
+  },
+  {
    "id": "vial",
    "out": "vial",
    "name": "Empty vials",
@@ -27214,6 +27454,411 @@
     "buybackOfOutput": 24,
     "costOverList": 0.6,
     "buybackMargin": -12.18
+   },
+   "tested": true
+  },
+  {
+   "id": "spin_yarn",
+   "out": "yarn",
+   "name": "Spin wool into yarn",
+   "item": "Ball of yarn",
+   "skill": "tailoring",
+   "cat": "Textiles",
+   "itemCat": "cloth",
+   "min": 0,
+   "diff": 15,
+   "station": "spin",
+   "tool": null,
+   "qty": 3,
+   "inputs": [
+    {
+     "id": "wool",
+     "qty": 1,
+     "failLoss": 1,
+     "price": 1
+    }
+   ],
+   "prim": null,
+   "defMat": null,
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [],
+   "secondary": [],
+   "chanceAtMin": 0.39,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.15,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 0,
+   "kg": 0.3,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": false,
+   "creatorRecorded": false,
+   "stack": true,
+   "npcSoldBy": [],
+   "npcPrice": 1,
+   "npcBuyback": 3,
+   "trade": true,
+   "nosell": false,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 1,
+    "expectedPerSuccessGM": 1.02,
+    "listValueOfOutput": 3,
+    "buybackOfOutput": 3,
+    "costOverList": 0.34,
+    "buybackMargin": 1.98
+   },
+   "tested": true
+  },
+  {
+   "id": "spin_thread",
+   "out": "thread",
+   "name": "Spin flax into linen thread",
+   "item": "Spool of linen thread",
+   "skill": "tailoring",
+   "cat": "Textiles",
+   "itemCat": "cloth",
+   "min": 0,
+   "diff": 15,
+   "station": "spin",
+   "tool": null,
+   "qty": 3,
+   "inputs": [
+    {
+     "id": "flax",
+     "qty": 1,
+     "failLoss": 1,
+     "price": 1
+    }
+   ],
+   "prim": null,
+   "defMat": null,
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [],
+   "secondary": [],
+   "chanceAtMin": 0.39,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.15,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 0,
+   "kg": 0.15,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": false,
+   "creatorRecorded": false,
+   "stack": true,
+   "npcSoldBy": [],
+   "npcPrice": 1,
+   "npcBuyback": 3,
+   "trade": true,
+   "nosell": false,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 1,
+    "expectedPerSuccessGM": 1.02,
+    "listValueOfOutput": 3,
+    "buybackOfOutput": 3,
+    "costOverList": 0.34,
+    "buybackMargin": 1.98
+   },
+   "tested": true
+  },
+  {
+   "id": "weave_wool",
+   "out": "cloth",
+   "name": "Weave woollen cloth",
+   "item": "Cloth",
+   "skill": "tailoring",
+   "cat": "Textiles",
+   "itemCat": "cloth",
+   "min": 10,
+   "diff": 35,
+   "station": "loom",
+   "tool": null,
+   "qty": 6,
+   "inputs": [
+    {
+     "id": "yarn",
+     "qty": 4,
+     "failLoss": 1,
+     "price": 1
+    }
+   ],
+   "prim": null,
+   "defMat": null,
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [],
+   "secondary": [],
+   "chanceAtMin": 0.27,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.15,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 0,
+   "kg": 1.2,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": false,
+   "creatorRecorded": false,
+   "stack": true,
+   "npcSoldBy": [
+    "outlaw",
+    "provisioner",
+    "tailor",
+    "trader"
+   ],
+   "npcPrice": 2,
+   "npcBuyback": 6,
+   "trade": true,
+   "nosell": false,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 4,
+    "expectedPerSuccessGM": 4.02,
+    "listValueOfOutput": 12,
+    "buybackOfOutput": 6,
+    "costOverList": 0.34,
+    "buybackMargin": 1.98
+   },
+   "tested": true
+  },
+  {
+   "id": "weave_linen",
+   "out": "cloth",
+   "name": "Weave linen cloth",
+   "item": "Cloth",
+   "skill": "tailoring",
+   "cat": "Textiles",
+   "itemCat": "cloth",
+   "min": 15,
+   "diff": 40,
+   "station": "loom",
+   "tool": null,
+   "qty": 6,
+   "inputs": [
+    {
+     "id": "thread",
+     "qty": 4,
+     "failLoss": 1,
+     "price": 1
+    }
+   ],
+   "prim": null,
+   "defMat": null,
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [],
+   "secondary": [],
+   "chanceAtMin": 0.26,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.15,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 0,
+   "kg": 1.2,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": false,
+   "creatorRecorded": false,
+   "stack": true,
+   "npcSoldBy": [
+    "outlaw",
+    "provisioner",
+    "tailor",
+    "trader"
+   ],
+   "npcPrice": 2,
+   "npcBuyback": 6,
+   "trade": true,
+   "nosell": false,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 4,
+    "expectedPerSuccessGM": 4.02,
+    "listValueOfOutput": 12,
+    "buybackOfOutput": 6,
+    "costOverList": 0.34,
+    "buybackMargin": 1.98
+   },
+   "tested": true
+  },
+  {
+   "id": "bedroll",
+   "out": "bedroll",
+   "name": "Bedroll",
+   "item": "Bedroll",
+   "skill": "tailoring",
+   "cat": "Textiles",
+   "itemCat": "tool",
+   "min": 20,
+   "diff": 40,
+   "station": "bench",
+   "tool": "sewkit",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "cloth",
+     "qty": 6,
+     "failLoss": 2,
+     "price": 2
+    },
+    {
+     "id": "strap",
+     "qty": 2,
+     "failLoss": 1,
+     "price": 3
+    }
+   ],
+   "prim": null,
+   "defMat": null,
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [],
+   "secondary": [],
+   "chanceAtMin": 0.33,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 2,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [
+    "outfitter",
+    "provisioner"
+   ],
+   "npcPrice": 25,
+   "npcBuyback": 10,
+   "trade": true,
+   "nosell": false,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 18,
+    "expectedPerSuccessGM": 18.14,
+    "listValueOfOutput": 25,
+    "buybackOfOutput": 10,
+    "costOverList": 0.73,
+    "buybackMargin": -8.14
+   },
+   "tested": true
+  },
+  {
+   "id": "dye_tub",
+   "out": "dye_tub",
+   "name": "Dye tub",
+   "item": "Dye tub",
+   "skill": "carpentry",
+   "cat": "Textiles",
+   "itemCat": "tool",
+   "min": 40,
+   "diff": 60,
+   "station": "bench",
+   "tool": "knife",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "pine",
+     "qty": 12,
+     "failLoss": 3,
+     "price": 3
+    },
+    {
+     "id": "ironbar",
+     "qty": 1,
+     "failLoss": 1,
+     "price": 16
+    },
+    {
+     "id": "ironshard",
+     "qty": 4,
+     "failLoss": 1,
+     "price": 1
+    }
+   ],
+   "prim": null,
+   "defMat": null,
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [],
+   "secondary": [],
+   "chanceAtMin": 0.33,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 3,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [
+    "tailor"
+   ],
+   "npcPrice": 120,
+   "npcBuyback": 48,
+   "trade": true,
+   "nosell": false,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 56,
+    "expectedPerSuccessGM": 56.53,
+    "listValueOfOutput": 120,
+    "buybackOfOutput": 48,
+    "costOverList": 0.47,
+    "buybackMargin": -8.53
    },
    "tested": true
   },
