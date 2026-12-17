@@ -68,7 +68,8 @@ test("the shipwright's ship-deed buy-back at the limit: whole price, within the 
     const { w } = world(); const k = [...w.keepers.values()].find(x => x.post.key === SHIPWRIGHT.key)!; assert.ok(k);
     const a = join(w, 'Mate', spot.x, spot.y); a.s.x = k.s.x + 1; a.s.y = k.s.y;
     const deed = SF.newItem('shipdeed_sloop', 1, null); SF.addItem(a.ch.pack, deed, { kg: 1e9 }); stamp(SF, allItems(a.ch)); fillToLimit(a); w.inventoryChanged(a, false);
-    const price = Math.floor(SHX.kind('sloop').price * SHX.BUY_BACK), all0 = goldOf(SF, a.ch), res = w.counter('Mate', { op: 'sell', at: k.nid, item: deed.sid });
+    const sloop = SHX.kind('sloop'); assert.ok(sloop, 'the sloop is a ship kind');
+    const price = Math.floor(sloop.price * SHX.BUY_BACK), all0 = goldOf(SF, a.ch), res = w.counter('Mate', { op: 'sell', at: k.nid, item: deed.sid });
     if (pol === 'bank') { assert.equal(res, null); assert.ok(room(a.ch) >= -1e-9, 'never past the limit: ' + room(a.ch)); assert.equal(goldOf(SF, a.ch) - all0, price); assert.ok(SF.count(a.ch.bank, 'gold') > 0); }
     else { assert.match(res!, /could not carry that much gold/); assert.ok(a.ch.pack.items.includes(deed)); assert.equal(goldOf(SF, a.ch), all0); }
   });
