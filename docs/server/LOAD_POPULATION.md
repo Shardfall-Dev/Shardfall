@@ -190,11 +190,14 @@ between samples at most 5 minutes apart. `tests/server/unit/load-verdict.test.ts
 
 Workload (LV11): each window reports `workload.roles`: per role the messages that were work, the outcomes the server confirmed
 back to that bot (a value command answered `saved`, a stroke that gave ore, a piece made, a spell released, a pet tamed, a theft
-that took something, a blow between fighters) and refusals, with the confirmed count in the window's first and last quarter.
+that took something, a blow between fighters, a hunter's quarry killed) and refusals, with the confirmed count in the window's first and last quarter.
 `workload.idleInLastQuarter` names working roles that confirmed nothing in the last quarter (still trying into refusals, or given
-up). It is logged and reported; `--fail-idle-roles` / `FAIL_IDLE_ROLES=1` makes it fail the window. It is off by default
-because today's roles run out of inputs within minutes (a 7-minute 30-bot soak: crafters, miners, PvP and tamers idle by the last
-quarter), so a long soak measures less play than its bot count says until the roles restock. Per-message rate limits are counted
+up). It is logged and reported; `--fail-idle-roles` / `FAIL_IDLE_ROLES=1` makes it fail the window. Before the restock loops the
+roles ran out of inputs within minutes (a 7-minute 30-bot soak: crafters, miners, PvP and tamers idle by the last quarter). With
+them (2026-12-17, local, in-process, 30 minutes each, `--fail-idle-roles`): 30 bots of the launch mix and 80 of the gameplay mix
+left no working role idle in the last quarter and raised no suspicious-activity flag (the 80-bot audit clean); both runs still
+failed on the tick in their first two to four minutes (p99 45 and 85 ms; the old bots showed 114 and 116 ms there) and the 80-bot
+run on its world clock (18.7 ticks a second), which are the server's, not the bots'. The switch stays off by default. Per-message rate limits are counted
 apart (`tally.rateLimited`), not as protocol errors.
 
 ## The report
