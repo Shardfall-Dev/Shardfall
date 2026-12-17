@@ -4,6 +4,15 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Cheaper creature deaths in big fights (gameplay audit II, tick spikes)
+
+The gameplay audit's 200-actor PvE run showed tick spikes when many creatures died in the same tick. Each death walked the whole realm's creatures (about 3,300) to clear the pack and trip leaders that pointed at it, and all 1,700 spawners to see whether it died in a town cemetery. Now only a creature that has ever led others is looked for, and the cemetery spawners are kept per species. Nothing players see changes.
+
+- `server/src/world/creatures.ts`: `led` is set on a pack leader at birth, a trip's leader and a leader restored from a save; `remove` walks the population only for those. `server/src/world/world.ts`: `cemeterySpawners(realm, type)`.
+- Measured (native runner, this container): 200 deaths in one tick on a full realm cost 0.053–0.070 ms each before, 0.023–0.029 ms after. In the audit's PvE campaign (200 warriors, 200 rats) the tick where all the rats die spent 32.6–34.8 ms in fights before (3 runs) and 19.8 ms or less after; that campaign's p99 tick went from 15.3–24.4 ms to 11.2–18.3 ms.
+- Not changed: the campaigns' largest tick (40–60 ms at tick 20) is their own set-up, which empties the realm and lets every spawner refill in one pulse. On a live server that happens once, at start; the respawn at dusk (94 creatures) costs about 3 ms.
+- Tests: `tests/server/unit/creature-death-refs.test.ts` (no living creature or trip points at a dead leader after a realm-wide massacre with trips under way, after a save restore, and a cemetery's dead still carry its loot).
+
 ## v0.315 — Security audit fixes (PL-05-02)
 
 The launch security audit's confirmed findings, fixed with regression tests (`tests/server/pl05-security.test.ts`, all seven fail on the old code). Full report: `docs/security/PL05_AUDIT_2026-12-17.md`.

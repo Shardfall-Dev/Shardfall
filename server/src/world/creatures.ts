@@ -156,6 +156,7 @@ export interface Creature {
   crowd?: MV.CrowdState;   // crowd steering (townsfolk.ts crowdDir), never saved
   chaseNav?: { clear: boolean; clearAt: number; path: number[][] | null; wi: number; gx: number; gy: number; planAt: number; failT: number; seenAt: number; sp: { t: number; x: number; y: number } | null; stalls?: number };   // game.js monChaseStep (never saved)
   wx: number; wy: number; wt: number; wStuck: number; thinkAt: number; leader: Creature | null; seenAt: number; why: string;
+  led?: true;   // GA2 tick spikes: it has been some creature's leader (or a trip's), so its removal must clear the references to it
   st: number; lastHurt: number; ward: number; fleeDone: boolean; dead: boolean;
   /* MP-05-09 (game.js aiMon): the attack being wound up (a blow, a boss's area slam, a boss's bolt), where a bolt is aimed, when a
      broken ward re-forms and when the next bolt may come */
@@ -414,6 +415,7 @@ export class Population {
       state: 'idle', act: 'idle', target: 0, threat: 0, fleeUntil: 0, fleeT0: 0, preyTired: 0, wx: hx, wy: hy, wt: 0, wStuck: 0, thinkAt: 0, leader, seenAt: -99, why: '',
       st: 0, lastHurt: -99, ward: d.ward || 0, fleeDone: false, dead: false, mode: 'melee', aim: { x, y }, wardAt: 0, r2At: 0, liveTick: -1, lone: 0,
       fedAt: this.t - this.prng() * (d.sated || 300), wildThinks: 0, inView: this.ticks, trip: undefined, anchor: null, feed: undefined, settledAt: undefined, hidden: false, shout: undefined, raid: undefined };   // ecology.js spawnTick: some come into the world hungry; a newcomer counts as in sight until the next look round
+    if (leader) leader.led = true;
     this.creatures.add(c); this.byNid.set(c.nid, c); this.host.place(c); s.n++; return c;
   }
   /* one spawn at a spawner: a creature, or its pack behind a leader, up to the cap. Returns how many came. */
@@ -479,7 +481,10 @@ export class Population {
     if (c.sp.camp && this.host.creatureGone) this.host.creatureGone(c, died);   // MP-04-01c: a raider's haul falls with it (a camp creature: it may carry after the raid is over)
     this.creatures.delete(c); this.byNid.delete(c.nid); c.sp.n--; this.campLeft(c.sp, died); this.host.unplace(c); this.host.releaseId(this.realmId, c.id);
     const tr = c.trip; if (tr) { if (tr.leader === c) this.endTrip(tr, died ? 'fallen' : 'gone'); else { tr.was.delete(c); c.trip = undefined; } }   // a patrol leader killed on the road ends the patrol (ecology.js ecoDied)
-    for (const o of this.creatures) { if (o.leader === c) o.leader = null; if (o.trip) { const w = o.trip.was; if (w.get(o) === c) w.set(o, null); } }
+    /* GA2 (gameplay audit II, tick spikes): only a creature that ever led others can be anyone's leader or a trip's remembered leader;
+       every other death skips the walk over the whole population (about 3,300 creatures a realm), which made a burst of kills cost
+       ~0.4 ms each */
+    if (c.led) for (const o of this.creatures) { if (o.leader === c) o.leader = null; if (o.trip) { const w = o.trip.was; if (w.get(o) === c) w.set(o, null); } }
   }
   /* at dawn the extra dead that rose for the night sink, out of everyone's sight (ecoSinkTick) */
   private sinkTick() {
@@ -807,7 +812,7 @@ export class Population {
     }
     const tr: Trip = { camp: cp.id, kind, leader: L, was: new Map(), pts, back: [], i: 0, phase: 'out', until: 0, legAt: this.t, wait, ground, walk: 0 };
     for (const o of grp) { tr.was.set(o, o.leader && this.creatures.has(o.leader) ? o.leader : null); o.trip = tr; o.anchor = null; if (o !== L) o.leader = L; }
-    L.leader = null; this.trips.set(cp.id, tr); this.stats.trips++;
+    L.leader = null; L.led = true; this.trips.set(cp.id, tr); this.stats.trips++;
     const k = kind as string; if (k === 'patrol') this.stats.patrols++; else if (k === 'haunt') this.stats.haunts++; else if (k === 'lurk') this.stats.lurks++; else if (k === 'hunt') this.stats.huntTrips++; else this.stats.scouts++;
   }
   /* a den's hunting grounds (patGround): worked out once from the prey spawners 60 to 160 m away; one picked by the prey alive now */
@@ -1237,7 +1242,7 @@ export class Population {
       if (r.pack) { if (r.lead) leaders.set(r.pack, c); else followers.push([c, r.pack]); }
       out.restored++;
     }
-    for (const [c, p] of followers) c.leader = leaders.get(p) || null;
+    for (const [c, p] of followers) { const l = leaders.get(p) || null; c.leader = l; if (l) l.led = true; }
     if (Number.isFinite(saved.rng)) this.rng.setState(saved.rng);
     const night = isNight(this.clock.period());
     /* MP-04-04a: a camp gets back only the members it would have while away: none before its recovery time is out, then one per
