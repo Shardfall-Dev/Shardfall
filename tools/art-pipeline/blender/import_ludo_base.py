@@ -178,6 +178,20 @@ def bisect(ts, t):
     return lo
 
 
+def pose_action(arm, name, path, n=8):
+    """A held pose as an action: every bone's local quaternion (and the pelvis' offset) from a mount_pose.py JSON, keyed on frames 1 and n."""
+    P = json.load(open(path)); a = bpy.data.actions.new(name); a.use_fake_user = True
+    if not arm.animation_data: arm.animation_data_create()
+    arm.animation_data.action = a
+    for f in (1, n):
+        for pb in arm.pose.bones:
+            q = P['bones'].get(pb.name)
+            if q is None: continue
+            pb.rotation_mode = 'QUATERNION'; pb.rotation_quaternion = q; pb.keyframe_insert('rotation_quaternion', frame=f)
+            if pb.name == 'Pelvis': pb.location = P['pelvis_loc']; pb.keyframe_insert('location', frame=f)
+    return a
+
+
 def clip_to_action(arm, A0, path, name, anim_index=0, pin_root=False, extra=(0.0, 0.0), cycle=True):
     """key arm's pose bones so each joint deforms as in the clip: P = D @ R, D = the joint's world motion from rest.
     pin_root keeps the root bone over its first-frame ground position (a death that falls 1 m backwards would leave the
@@ -382,6 +396,9 @@ def main():
         if check > 0.02: raise SystemExit('import_ludo_base: the clip conversion is off by %.3f m on the master\'s own animation' % check)
     for game_name, path in o['anim_glb']:
         flags = path.split('#')[1:]; path = path.split('#')[0]; pin = 'pin_root' in flags   # flags: #pin_root, #nocycle
+        if path.startswith('pose:'):    # a static pose from tools/art-pipeline/blender/mount_pose.py (the riding seat): the same pose on every frame
+            pose_action(arm, game_name, path[5:]); named.append(game_name); clips[game_name] = {'source': os.path.basename(path), 'mode': 'pose'}
+            print('import_ludo_base: %s <- pose %s' % (game_name, os.path.basename(path))); continue
         g, _ = read_glb(path)
         if not g.get('animations'): print('import_ludo_base: WARNING %s has no animation' % path); continue
         if g.get('skins'):          # a full rigged GLB: the importer makes a real bone action

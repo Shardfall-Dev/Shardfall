@@ -12,7 +12,7 @@
    keeps the row (rd: 1 in game.characters.pets) and sends rd (its kind) on the rider: P.mount / e.mount = { type }.
    Art: a stand-in until the riding renders (UOR-5d, the owner's PC): the horse's own bestiary sheet under the rider, the rider's
    upper body drawn on its back (rideSeat). No new art, no Ludo. */
-const RIDE_ART = { seat: 38, hip: 30, back: 4, sit: 34, horse: 1.5, rider: .9 };   // sit: the seated rider's feet above the horse's feet; horse, rider: scales (the horse sheet is a 1.15 m pony beside a 1.8 m rider)   // px at 1x: the saddle's height above the horse's feet, the rider's hip above its own feet, how far the rider sits back
+const RIDE_ART = { seat: 38, hip: 30, back: 4, over: { horse: 'horse_over' } };   // the stand-in seat (no Ride sheets): the saddle's height above the horse's feet, the rider's hip above its own feet, how far the rider sits back; over: the horse's second sheet, drawn over the rider   // sit: the seated rider's feet above the horse's feet; horse, rider: scales (the horse sheet is a 1.15 m pony beside a 1.8 m rider)   // px at 1x: the saddle's height above the horse's feet, the rider's hip above its own feet, how far the rider sits back
 const rideTypeOf = e => { const m = e && (e === P ? P.mount : e.mount); if (!m || e.ghost || e.form) return null; const t = typeof m === 'string' ? m : m.type; return MON[t] ? t : null; };
 const isRideable = e => !!(e && e.kind === 'pet' && e.type && SF.SK.rideable(e.type));
 /* the saved row read back (offline): a known kind that can be ridden, whole numbers; anything else is dropped */
@@ -69,21 +69,25 @@ function rideSeat(g, e, type, x, y) {
   if (h.type !== type) { h.type = type; delete h.vari; }
   const mv = e === P && P.mount && P.mount.vari; if (Number.isSafeInteger(mv)) h.vari = mv;   // offline: the coat of the horse you mounted
   h.x = e.x; h.y = e.y; h.sect = e.sect || 0; h.speed = Math.max(e.speed || 0, e === P && P.sprinting ? 2 : 0);
-  const big = typeof HERO3D !== 'undefined' && HERO3D.clips && HERO3D.clips.Ride;   // the seated rider sheets exist: draw a full-size horse under them
   if (!(BSL[type] || bsLoad(type), BSI[type])) return null;
-  if (big) { g.save(); g.translate(x, y); g.scale(RIDE_ART.horse, RIDE_ART.horse); g.translate(-x, -y); }
-  const ok = drawBestiary(g, h, x, y); if (big) g.restore();
-  if (!ok) return null;
-  const s = (MON[type].artScale || 1) / 1.3, seat = RIDE_ART.seat * s, lift = seat - RIDE_ART.hip, sv = { speed: e.speed, sprinting: e.sprinting };
-  if (typeof HERO3D !== 'undefined' && HERO3D.clips && HERO3D.clips.Ride) {   // the seated rider sheets (UOR-5d): the whole figure in the saddle, drawn in the Ride clip, no clipping
+  const over = RIDE_ART.over[type]; if (over && !BSL[over]) bsLoad(over);
+  if (!drawBestiary(g, h, x, y)) return null;
+  const sv = { speed: e.speed, sprinting: e.sprinting, h, x, y, over };
+  if (typeof HERO3D !== 'undefined' && HERO3D.clips && HERO3D.clips.Ride) {   // the rider sheets: a Blender riding seat on the horse's own scale (same camera, same ground point), no clipping
     sv.ride = true; sv.clipAt = e.clipAt; e._rideOn = true; if (e === P) e.clipAt = ['Ride', 0];
-    g.save(); g.translate(0, -RIDE_ART.sit * s); g.translate(x, y); g.scale(RIDE_ART.rider, RIDE_ART.rider); g.translate(-x, -y); e.speed = 0; e.sprinting = false; return sv;
+    g.save(); e.speed = 0; e.sprinting = false; return sv;
   }
+  const s = (MON[type].artScale || 1) / 1.3, seat = RIDE_ART.seat * s, lift = seat - RIDE_ART.hip;
   const bx = [0, .7, 1, .7, 0, -.7, -1, -.7][e.sect || 0] * RIDE_ART.back;   // a little toward the horse's tail, by its facing (atlas order S, SW, W, NW, N, NE, E, SE)
   g.save(); g.beginPath(); g.rect(x - 200, y - 400, 400, 400 - seat + 3); g.clip(); g.translate(bx, -lift);
   e.speed = 0; e.sprinting = false; return sv;
 }
-function rideSeatEnd(g, e, sv) { g.restore(); e.speed = sv.speed; e.sprinting = sv.sprinting; if (sv.ride) { e._rideOn = false; if (e === P) e.clipAt = sv.clipAt; } }
+function rideSeatEnd(g, e, sv) {
+  g.restore(); e.speed = sv.speed; e.sprinting = sv.sprinting;
+  if (sv.ride) { e._rideOn = false; if (e === P) e.clipAt = sv.clipAt; }
+  const o = sv.over, p = sv.h.pose;   // the horse's own parts that are in front of the rider (the far leg is behind its body): the second sheet, same cell, drawn over him
+  if (o && p && BSI[o] && BSR[o]) { const F = BESTIARY.frame; g.imageSmoothingEnabled = false; bsBlit(g, o, bsVariantOf(sv.h), p.row, p.col, Math.round(sv.x - F.pivot[0]), Math.round(sv.y - F.pivot[1]), F.width, F.height); }
+}
 /* the stablemaster's riding horse, offline (online: src/online.js owCounterAct 'packbuy', the counter's 'beast') */
 function rideBuy(n, t) {
   const B = SF.SK.MOUNTS[t]; const why = SF.SK.packBuyRefusal({ type: t, pets: petCount(), gold: SF.count(P.pack, 'gold') });
