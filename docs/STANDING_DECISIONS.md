@@ -227,3 +227,7 @@ every ordinary tool has a player route; properties survive every transfer; the s
 daily profession quests, profession classes, soulbinding or buff stacking; no recursive quality; original art only; depth over
 catalogue size. Recipe, item and price changes regenerate `docs/crafting/manifests/` with `node tools/crafting/registry.js`.
 
+
+## Riding (owner, 2026-12-17)
+
+The horse is drawn at real proportions beside a person (about 1.6 m at the withers, the rider mounted about 1.3 times a standing figure). A mounted rider sits a proper riding seat, legs down the horse's sides with the far leg hidden by its body, and horse and rider both move in walk and gallop cycles. These are Blender renders; never scale sprites or draw limbs in code to fake them.
