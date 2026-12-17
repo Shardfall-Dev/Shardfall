@@ -74,6 +74,28 @@
     return Math.min(speed, v);
   };
 
+  /* flight that turns at the water (2026-12-17, owner: "animals running away get stuck on river"). A fleeing creature used to run
+     straight away from its threat and only sidestep once that step had got it nowhere, always to its own left; pressed into a bank or
+     a corner of river it crept along the bank, then back, and stood there while you walked up to it. Now it looks a little way ahead
+     (FLEE.look, metres) on its line of flight; if that ground is water, a wall or a cliff it takes the nearest open heading, turning
+     in FLEE.turns steps (degrees) either side, up to past the threat's flank, so it runs along the bank, round the bend, or darts past
+     you out of a corner, the way game animals do. Once it has turned to one side it holds that side FLEE.hold s (no dithering at a
+     bank met head-on, no shuffling to and fro in the crook of a bend: it follows the bank round on that side, the other side only
+     when that one is shut). Without a side held it takes whichever side opens at the smaller turn. open(dx, dy) says whether the creature
+     could stand at that offset from where it is (game.js canStand, the server's foot); it is asked twice a step on open ground, and
+     only at a bank up to ~20 times, so the tick stays cheap. Returns [hx, hy, side] (a unit heading; side 0: straight on, ±1: which
+     way it turned) or null when nothing near is open (the callers then break for home, as before). Pure: game (src/game.js aiMon
+     'flee') and server (creatures.ts 'flee') alike. */
+  M.FLEE = { look: [.6, 1.4], turns: [30, 60, 90, 120, 150], hold: 2 };
+  M.fleeWay = function (ux, uy, open, side) {
+    const clear = (hx, hy) => { for (const r of M.FLEE.look) if (!open(hx * r, hy * r)) return false; return true; };
+    if (clear(ux, uy)) return [ux, uy, 0];
+    const at = (deg, s) => { const a = deg * Math.PI / 180 * s, c = Math.cos(a), n = Math.sin(a); return [ux * c - uy * n, ux * n + uy * c]; };
+    if (side) { for (const s of [side, -side]) for (const deg of M.FLEE.turns) { const [hx, hy] = at(deg, s); if (clear(hx, hy)) return [hx, hy, s]; } return null; }
+    for (const deg of M.FLEE.turns) for (const s of [1, -1]) { const [hx, hy] = at(deg, s); if (clear(hx, hy)) return [hx, hy, s]; }
+    return null;
+  };
+
   /* crowd steering (2026-12-14, owner: "can we work on better AI for NPC"): a walker that would walk into someone ahead of it eases
      round them instead of walking through them. Townsfolk, the road's passers-by and creatures, offline (src/living.js navStep,
      game.js aiMon) and online (server townsfolk, roadlife, creatures), call this once a step with the bodies within CROWD.look

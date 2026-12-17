@@ -19830,7 +19830,10 @@ function aiMon(m, dt) {
       if (pr.temper === 'timid' && (th === P || th.kind === 'pet')) {   // running from you: one short burst under your run, then slower than your walk (shared/movement.js preyFlee)
         const since = GT - m.fleeT0, fresh = !(m.preyTired > GT); if (!fresh || since >= SF_MOVEMENT.PREY.burstT) m.preyTired = GT + SF_MOVEMENT.PREY.rest;
         fs = SF_MOVEMENT.preyFlee(d.speed, since, fresh, m.hp < m.max * .5); }
-      step(th.x, th.y, fs, true);
+      const ax = m.x - th.x, ay = m.y - th.y, al = Math.hypot(ax, ay);   // 2026-12-17: at a river or a wall it turns along it (or darts past you out of a corner) instead of pressing into it (shared/movement.js fleeWay)
+      const w = al > .05 ? SF_MOVEMENT.fleeWay(ax / al, ay / al, (ox, oy) => canStand(m, m.x + ox, m.y + oy), m.fleeSideT > GT ? m.fleeSide : 0) : null;
+      if (w && w[2]) { m.fleeSide = w[2]; m.fleeSideT = GT + SF_MOVEMENT.FLEE.hold; }
+      if (w) step(m.x - w[0] * 10, m.y - w[1] * 10, fs, true); else step(th.x, th.y, fs, true);
       if (Math.hypot(m.x - x0, m.y - y0) < .01 * dt * 60) step(m.home.x, m.home.y, Math.min(d.speed, fs * 1.1));   // cornered: break for home
     } break;
     case 'return': {   // v0.43.1: walks home (slower than you walk), finds its way round trees, heals only when nobody is fighting it
@@ -30239,6 +30242,28 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
     return Math.min(speed, v);
   };
 
+  /* flight that turns at the water (2026-12-17, owner: "animals running away get stuck on river"). A fleeing creature used to run
+     straight away from its threat and only sidestep once that step had got it nowhere, always to its own left; pressed into a bank or
+     a corner of river it crept along the bank, then back, and stood there while you walked up to it. Now it looks a little way ahead
+     (FLEE.look, metres) on its line of flight; if that ground is water, a wall or a cliff it takes the nearest open heading, turning
+     in FLEE.turns steps (degrees) either side, up to past the threat's flank, so it runs along the bank, round the bend, or darts past
+     you out of a corner, the way game animals do. Once it has turned to one side it holds that side FLEE.hold s (no dithering at a
+     bank met head-on, no shuffling to and fro in the crook of a bend: it follows the bank round on that side, the other side only
+     when that one is shut). Without a side held it takes whichever side opens at the smaller turn. open(dx, dy) says whether the creature
+     could stand at that offset from where it is (game.js canStand, the server's foot); it is asked twice a step on open ground, and
+     only at a bank up to ~20 times, so the tick stays cheap. Returns [hx, hy, side] (a unit heading; side 0: straight on, ±1: which
+     way it turned) or null when nothing near is open (the callers then break for home, as before). Pure: game (src/game.js aiMon
+     'flee') and server (creatures.ts 'flee') alike. */
+  M.FLEE = { look: [.6, 1.4], turns: [30, 60, 90, 120, 150], hold: 2 };
+  M.fleeWay = function (ux, uy, open, side) {
+    const clear = (hx, hy) => { for (const r of M.FLEE.look) if (!open(hx * r, hy * r)) return false; return true; };
+    if (clear(ux, uy)) return [ux, uy, 0];
+    const at = (deg, s) => { const a = deg * Math.PI / 180 * s, c = Math.cos(a), n = Math.sin(a); return [ux * c - uy * n, ux * n + uy * c]; };
+    if (side) { for (const s of [side, -side]) for (const deg of M.FLEE.turns) { const [hx, hy] = at(deg, s); if (clear(hx, hy)) return [hx, hy, s]; } return null; }
+    for (const deg of M.FLEE.turns) for (const s of [1, -1]) { const [hx, hy] = at(deg, s); if (clear(hx, hy)) return [hx, hy, s]; }
+    return null;
+  };
+
   /* crowd steering (2026-12-14, owner: "can we work on better AI for NPC"): a walker that would walk into someone ahead of it eases
      round them instead of walking through them. Townsfolk, the road's passers-by and creatures, offline (src/living.js navStep,
      game.js aiMon) and online (server townsfolk, roadlife, creatures), call this once a step with the bodies within CROWD.look
@@ -30296,7 +30321,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.312","protocol":8,"rules":"bf462bda800710c4b42cec377fa73af92aa2293e447caa31fc8ffe22cd96a689"};
+const SF_RELEASE = {"build":"0.312","protocol":8,"rules":"a7300c58553bb6ccf0a37a759156c7301efc46b0ca31f4eb078fff8c6d218c7d"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save

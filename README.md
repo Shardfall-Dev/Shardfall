@@ -212,6 +212,14 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/craft-ui-smoke/run.py` — the crafting window (CRAFT-14a) in Chrome: desktop two panes, outcome and odds equal to the rules, tool uses, maker's mark, search over the whole catalogue, favourites, Ready, last made, HUD clear, WASD; landscape and upright phones (one pane, Back); Steam Deck with its controller at Handheld and Normal sizes: `python3 tests/craft-ui-smoke/run.py Shardfall_v0.312.html [chrome] [--shots DIR]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — Fleeing animals turn at rivers instead of sticking
+
+The owner saw animals running away get stuck on a river. A fleeing creature ran straight away from its threat and only sidestepped (always to its own left) once that step got nowhere, so at a bank or in the crook of a bend it crept to and fro against the water until you reached it: 32 of 62 river-bank chases in the new smoke test pinned the deer.
+
+- `shared/movement.js` `fleeWay` (`SF_MOVEMENT.FLEE`): the creature looks 0.6 and 1.4 m ahead on its line of flight; if that ground is water, a wall or a cliff it takes the nearest open heading, turning in 30° steps either side up to 150°, so it runs along the bank, round the bend, or darts past you out of a corner. A side once taken is held 2 s. Open ground: straight on, exactly as before (two ground checks a step). Nowhere open: it breaks for home, as before. Game (`src/game.js` aiMon `flee`) and server (`creatures.ts` `flee`) use the same rule.
+- Server parity: a creature hunting another creature keeps after it through its wind-up (the game's pounce since v0.46); before, online hunts only ended in a kill when the prey was pinned against something.
+- After: 2 of 62 runs pinned, both true dead ends (water and a wall on every side but yours). Tests: `tests/world-smoke/riverflee.py` (new, in `world-smoke/run.py`); two server unit tests that relied on a pinned hare were adjusted (`pets.test.ts` puts the startled hare back before taming).
+
 ## vNEXT — Website and wiki tables fit the page
 
 Website and wiki only (no game change). The owner saw Magery's spell rows hundreds of pixels tall and other tables scrolling sideways.
