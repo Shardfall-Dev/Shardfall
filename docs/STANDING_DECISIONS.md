@@ -213,3 +213,8 @@ audit runs on the release candidate and the server logs suspicious activity with
 
 Cloudflare Access (owner, 2026-12-17, "yes"): `anniabreen.com/play` (the offline test build) sits behind Cloudflare Access with
 an email one-time PIN and an allow-list he chooses, after the site records go orange cloud (`docs/launch/OWNER_STEPS.md` 4b).
+
+Production machine size (owner, 2026-12-17, "OKOK!" to the priced proposal): production runs on Fly **performance-1x, 2 GB**
+(a dedicated core, about $33–38 a month) instead of shared-cpu-1x, because the shared CPU's 6.25 % baseline runs out under 25–100
+players (`docs/launch/RISK_REGISTER.md` LR-01). `server/deploy/fly.production.toml` changes at the production setup step with
+him. Staging stays small and is resized to performance-1x only for load tests (billed per second).
