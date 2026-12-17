@@ -1,0 +1,8 @@
+{
+  "_comment": "Public address of the website (the domain root since 2026-12-17), the wiki and the offline test build. Canonical links, Open Graph, structured data and sitemaps come from here. A preview build may pass --origin=https://example.test/ to tools/site/build_site.js, tools/wiki/build_wiki.js and tools/site/root_files.js. old_site: where the website used to live; root_files.js leaves a redirect there for every page.",
+  "origin": "https://anniabreen.com/",
+  "launch": "",
+  "wiki": "wiki/",
+  "play": "play/",
+  "old_site": "launch/"
+}

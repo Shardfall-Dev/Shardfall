@@ -1,0 +1,34 @@
+# Builds the official Discord server from tools/discord/server.json (marketing/DISCORD.md). Run by hand only:
+# Actions → "Discord server setup" → Run workflow → server id, and "apply" ticked to really change the server (unticked = dry run).
+# Needs the repository secret DISCORD_SETUP_TOKEN (the setup bot's token). Remove the bot from the server afterwards.
+name: Discord server setup
+on:
+  workflow_dispatch:
+    inputs:
+      guild_id:
+        description: "Discord server id (right-click the server icon → Copy Server ID)"
+        required: true
+        type: string
+      apply:
+        description: "Really change the server (unticked = dry run that only prints the plan)"
+        required: false
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the server
+        env:
+          DISCORD_SETUP_TOKEN: ${{ secrets.DISCORD_SETUP_TOKEN }}
+          GUILD_ID: ${{ inputs.guild_id }}
+          APPLY: ${{ inputs.apply }}
+        run: |
+          if [ "$APPLY" = "true" ]; then node tools/discord/setup.mjs --guild "$GUILD_ID" --apply; else node tools/discord/setup.mjs --guild "$GUILD_ID"; fi

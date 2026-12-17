@@ -17,7 +17,7 @@ content warning, and the game has a setting for it.*
 
 :::aside
 **Box. Content warning.** Wyrmhold is the one brutal dungeon in the game. It shows blood, severed heads and cages. The game has
-a **Reduced gore** setting that turns heads into effigies and blood into dark water. *(row E3)*
+a **Reduced gore** setting that turns heads into effigies and blood into dark water.
 :::
 
 ## What it is
@@ -26,7 +26,7 @@ The old sealed cave in **Greyspine**, in the far east, guarded by two stone garg
 the Tithe Gate, the Trophy Halls, the Slaughter Pits and the Red Altar. The **Crimson Tithe** holds it: acolytes, flayers,
 priests who cut their palms to call a bound daemon, a high priest. All of them are ordinary human people. There are captives in
 cages, offering bowls and channels for blood. At the Red Altar, at the bottom, waits the **Archdaemon**. It is the last and the
-hardest of the six. *(row E2)*
+hardest of the six.
 
 ## What they say at Southwatch
 
@@ -54,13 +54,13 @@ one has shown a link.
 ## Plain panel
 
 :::aside
-**Box. Wyrmhold.** Tier 6, four levels, ore veins on each, better ore deeper. Not a place to go alone, or first. *(rows E2, B3)*
+**Box. Wyrmhold.** Tier 6, four levels, ore veins on each, better ore deeper. Not a place to go alone, or first.
 :::
 
 ## What is playable
 
-| | Single-player | Online | Rows |
-| --- | --- | --- | --- |
-| The dungeon, its cult and its boss | **Playable** | **Online · verified** | E2 |
-| Mining veins | **Playable** | **Online · verified** | B3 |
-| The Reduced gore setting | **Playable** | — | E3 |
+| | Single-player | Online |
+| --- | --- | --- |
+| The dungeon, its cult and its boss | **Playable** | **Online · verified** |
+| Mining veins | **Playable** | **Online · verified** |
+| The Reduced gore setting | **Playable** | — |

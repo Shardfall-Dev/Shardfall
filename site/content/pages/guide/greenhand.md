@@ -21,7 +21,7 @@ of a new player's play. That standing is called **Greenhand**, and while you hav
 - **If you fall, you keep everything.** No body is left behind, and your ghost goes to the nearest healer or shrine to be
   restored at once.
 - **No player may harm you, and you may harm no player.** Offline, a Greenhand cannot attack an innocent townsperson either.
-- **You cannot steal.**
+- **You cannot steal, and no player can steal from you.**
 - **Loot rules on kills.** You may loot something another hunter killed only after two minutes. Nobody else may loot your kills.
 - **Leave at once.** Online, a Greenhand leaves the world immediately on logging out, from anywhere, with no five-minute linger.
 
