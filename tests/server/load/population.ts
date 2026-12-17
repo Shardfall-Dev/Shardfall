@@ -63,10 +63,27 @@ const ROOT = findRepoRoot();
 /* SK.TAME_MIN (src/skills.js): the lowest Animal Taming that may try each species */
 const SKT: Record<string, number> = (() => { try { const m = /SK\.TAME_MIN\s*=\s*(\{[^}]*\})/.exec(require('node:fs').readFileSync(require('node:path').join(ROOT, 'src/skills.js'), 'utf8')); return m ? Function('return ' + m[1])() : {}; } catch { return {}; } })();
 const RENOUNCE_LINE: string = GH.RENOUNCE_LINE;   // the owner's revoking line (2026-12-17), said twice
-const DEBUG_ROLE = process.env.LOAD_DEBUG_ROLE || '';   // print what one role's bots are told (not state or views)
+const DEBUG_ROLE = process.env.LOAD_DEBUG_ROLE || '';
+const TRACE = new Set((process.env.LOAD_TRACE_ROLES || '').split(',').filter(Boolean));   // LV11: a status line every 30 s for each bot of these roles   // print what one role's bots are told (not state or views)
 export const REALM = 'anniabreen';
 const RT = `/api/realms/${REALM}/characters`;
 const SHOP = 'Gus, provisioner', BANK = 'Odile, banker';
+/* LV11 restock loops: the Quay keepers the bots buy from and sell to (economy.json posts; every shop buys any trade good from its D-03
+   purse): Gus sells bandages, tongs and pickaxes, Harl iron bars, Pell pine, Sorrel reagents */
+const HARL = 'Harl, smith', PELL = 'Pell, bowyer', SORREL = 'Sorrel, apothecary';
+const SHOPS = [SHOP, HARL, PELL, SORREL];
+/* LV11: a bot that plays for hours paces its skill and stat gains under the server's review limit for gains by use (gm/watch.ts
+   skill_gain, 300 an hour by default): a budget of GAIN_CAP that refills GAIN_PER_MIN a minute, so no 60 minutes hold more than
+   20 + 270 = 290. With none left it rests (out of war, near its post) until the budget refills: a player gaining that fast is one a GM
+   is asked to look at, and the bots are ordinary players. */
+const GAIN_CAP = 20, GAIN_PER_MIN = 4.5;
+const HUNT_R = 60, HUNT_FAR = 240, ERRAND_R = 120, FAR_R = 440, FACE_R = 60;   // the distance fields to the keepers and the forge (the Quay and its fields; far out), to each rock face
+/* what the restock loops sell of what a kill leaves (never reagents, bandages, gold or tools) */
+/* goods bought by the stack (one-off purchases, tools, are bought one at a time: economy.ts buy) */
+const STACKS = new Set(['bandage', 'pine', 'ironbar', 'black_pearl', 'nightshade', 'garlic', 'ginseng', 'spider_silk', 'sulfurous_ash', 'mandrake_root', 'blood_moss']);
+/* what a crafter sells: its lockboxes, and the odd rarer ore and iron shards its mining turns up (Blacksmithy 30 smelts only iron) */
+const WARES = (d: string) => d === 'lockbox' || d === 'ironshard' || /^ore_/.test(d);
+const LOOT = new Set(['bone', 'bellshard', 'hide', 'hide_spined', 'shelldust', 'lockpick', 'arrow', 'bolt', 'meat', 'sinew', 'ironshard']);
 
 export type Role = 'walker' | 'hunter' | 'miner' | 'trader' | 'banker' | 'talker' | 'churner' | 'crafter' | 'mage' | 'tamer' | 'thief' | 'pvp'
   | 'dungeon' | 'sailor' | 'houser' | 'trade' | 'resurrect';
@@ -128,8 +145,13 @@ export function roleOf(i: number, mix: Record<Role, number> = MIX): Role {
 
 /* ---------- the places the roles start at ---------- */
 type XY = { x: number; y: number };
-export interface Places { T: Terrain; hunts: { x: number; y: number; key: string }[]; faces: { x: number; y: number; tx: number; ty: number }[]; shop: XY; bank: XY; quay: XY;
-  benches: XY[]; tames: XY[]; arena: XY; corner: XY; gp: GameplayPlaces }
+type Face = { x: number; y: number; tx: number; ty: number; tier: number };
+export interface Places { T: Terrain; hunts: { x: number; y: number; key: string }[]; faces: Face[]; shop: XY; bank: XY; quay: XY;
+  benches: XY[]; tames: XY[]; arena: XY; corner: XY; gp: GameplayPlaces;
+  /* LV11 restock loops: where to stand at each Quay keeper the bots shop at (by name), the Quay forge, the grade-1 faces nearest it (a
+     crafter mines its own iron there) and the list prices (economy.json: what a purchase costs at most, ×1.5 on a bare shelf) */
+  keepers: Record<string, XY>; forge: XY | null; forgeFaces: Face[]; prices: Record<string, number>;
+  huntAt: XY[]; tameAt: XY[] }   // a standable tile at each hunting ground (its distance field says which creatures there are reachable on foot)
 let placesCache: Places | null = null;
 export function places(): Places {
   if (placesCache) return placesCache;
@@ -151,10 +173,10 @@ export function places(): Places {
   for (let r = 0; r < R0 && faces.length < 40; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
     if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
     const tx = Math.floor(quay.x) + dx, ty = Math.floor(quay.y) + dy; if (tx < 0 || ty < 0 || tx >= RES.W || ty >= RES.H) continue;
-    const b = RES.layer[ty * RES.W + tx]; if ((b & 3) !== 1) continue;
+    const b = RES.layer[ty * RES.W + tx]; if ((b & 3) !== 1 || ((b >> 2) & 3) > 1) continue;   // a rock face of grade 1 or 2 (Mining 0 or 30: gather.ts spotAt, SF.NODE_TIER_MIN)
     if (faces.some(f => Math.hypot(f.tx - tx, f.ty - ty) < 3)) continue;
     const st = COL.nearestStand(T.world, tx + .5, ty + .5, 1.6); if (!st || Math.hypot(st.x - tx - .5, st.y - ty - .5) > 1.7) continue;
-    faces.push({ x: st.x, y: st.y, tx, ty });
+    faces.push({ x: st.x, y: st.y, tx, ty, tier: (b >> 2) & 3 });
   }
   const post = (name: string) => { const p = ECO.posts.find((x: any) => x.name === name); if (!p) throw new Error('no post ' + name); return COL.nearestStand(T.world, p.x, p.y + 1.2, 6)!; };
   /* launch roles: the benches nearest the Quay (a place to stand beside each), the rat and hare grounds nearest it, the field east
@@ -166,7 +188,18 @@ export function places(): Places {
     .sort((a: any, b: any) => Math.hypot(a.x - quay.x, a.y - quay.y) - Math.hypot(b.x - quay.x, b.y - quay.y)).slice(0, 6)
     .map((s: any) => COL.nearestStand(T.world, s.x, s.y, 12)).filter(Boolean) as XY[];
   const arena = COL.nearestStand(T.world, quay.x + 34, quay.y + 6, 20) || quay, bk = post(BANK), corner = COL.nearestStand(T.world, arena.x - 10, arena.y - 4, 8) || arena;
-  placesCache = { T, hunts, faces, shop: post(SHOP), bank: bk, quay, benches, tames, arena, corner, gp: gameplayPlaces(T, RES, pop, quay) };
+  /* LV11: the keepers the restock loops visit, the forge nearest the benches and the grade-1 faces nearest that forge; the walks to them
+     are laid out now (a distance field computed mid-run would hold up an in-process server's tick) */
+  const keepers: Record<string, XY> = {}; for (const k of SHOPS) keepers[k] = post(k);
+  const forges = (RES.stations as [string, number, number][]).filter(s => s[0] === 'forge').sort((a, b) => Math.hypot(a[1] - quay.x, a[2] - quay.y) - Math.hypot(b[1] - quay.x, b[2] - quay.y));
+  const forge = forges.length && Math.hypot(forges[0][1] - quay.x, forges[0][2] - quay.y) < 120 ? besideOf(forges[0][1], forges[0][2]) : null;
+  const forgeFaces = forge ? faces.filter(f => f.tier === 0 && Math.hypot(f.x - forge.x, f.y - forge.y) < 30).sort((a, b) => Math.hypot(a.x - forge.x, a.y - forge.y) - Math.hypot(b.x - forge.x, b.y - forge.y)) : [];
+  for (const k of [...Object.values(keepers), ...(forge ? [forge] : [])]) { flowTo(T, k.x, k.y, ERRAND_R); flowTo(T, k.x, k.y, FAR_R); }   // FAR_R: a mage or hunter far out
+  for (const b of benches) flowTo(T, b.x, b.y, ERRAND_R);   // a crafter back from an errand or the forge
+  for (const f of faces) flowTo(T, f.x, f.y, FACE_R);   // a miner on to the next face
+  const huntAt = hunts.map(h => { const st = COL.nearestStand(T.world, h.x, h.y, 24) || h; flowTo(T, st.x, st.y, HUNT_R); flowTo(T, st.x, st.y, HUNT_FAR); return { x: st.x, y: st.y }; });   // a hunter or mage: what it can walk to
+  const tameAt = tames.map(h => { const st = COL.nearestStand(T.world, h.x, h.y, 24) || h; flowTo(T, st.x, st.y, HUNT_R); flowTo(T, st.x, st.y, HUNT_FAR); return { x: st.x, y: st.y }; });   // a tamer, the same
+  placesCache = { T, hunts, faces, shop: post(SHOP), bank: bk, quay, benches, tames, arena, corner, gp: gameplayPlaces(T, RES, pop, quay), keepers, forge, forgeFaces, prices: ECO.prices || {}, huntAt, tameAt };
   return placesCache;
 }
 
@@ -189,6 +222,9 @@ export interface Tally {
   levels: number; deepest: number; dungeonKills: number; bossFights: number; deeds: number; shipsPlaced: number; voyages: number; docked: number;
   housesPlaced: number; doors: number; secured: number; puts: number; takes: number; tradesOpened: number; trades: number; bodies: number; boundRestores: number;
   seeded: Record<string, number>;
+  /* LV11 restock loops: purchases and sales made to restock (by role and good: 'crafter:buy:pine'), errands given up (the keeper was
+     not at the counter), smelts sent at the forge, moves to another hunting or taming ground or rock face, spells of fighting for gold */
+  restock: Record<string, number>; errandsLost: number; smelts: number; moved: number; earning: number; gains: number; rests: number; huntKills: number;
   createMs: number[];           // character creation (POST) times, this run's new characters only
   /* deaths / restores: alive to ghost and back, from the bot's own state; targetsGone: a hunter's target left its view (killed, fled or out of sight) */
   closed: { role: Role; code: number; reason: string }[];   // closes nobody asked for
@@ -199,20 +235,23 @@ export const newTally = (): Tally => ({ sent: 0, bytesIn: 0, msgsIn: 0, states: 
   crafts: 0, crafted: 0, casts: 0, meditations: 0, tames: 0, tamed: 0, freed: 0, snoops: 0, steals: 0, stolen: 0, pvpEngages: 0, pvpBlows: 0, renounced: 0, bandages: 0,
   roles: {}, rateLimited: 0, savedBy: {}, createMs: [], closed: [], welcomeMs: [],
   levels: 0, deepest: -1, dungeonKills: 0, bossFights: 0, deeds: 0, shipsPlaced: 0, voyages: 0, docked: 0, housesPlaced: 0, doors: 0, secured: 0, puts: 0, takes: 0,
-  tradesOpened: 0, trades: 0, bodies: 0, boundRestores: 0, seeded: {} });
+  tradesOpened: 0, trades: 0, bodies: 0, boundRestores: 0, seeded: {}, restock: {}, errandsLost: 0, smelts: 0, moved: 0, earning: 0, gains: 0, rests: 0, huntKills: 0 });
 /* the messages that are not a role's work (walking, logging in, taking war mode) */
-const NOT_WORK = new Set(['move', 'hello', 'war', 'resurrect']);
+const PACED = new Set(['hunter', 'miner', 'crafter', 'mage', 'tamer', 'thief', 'pvp', 'dungeon']);   // roles that gain skill by use
+const NOT_WORK = new Set(['move', 'hello', 'war', 'resurrect', 'door']);
 
 const LINES = ['Well met!', 'Any orcs about?', 'Selling bandages, cheap.', 'Where is the bank?', 'Lovely day on the Quay.', 'Anyone for a hunt?', 'Hail and well met.', 'Watch out for rats.'];
 
 interface Seen { kind: string; x: number; y: number; hp?: number; max?: number; owner?: string; full?: boolean; name?: string; type?: string; characterId?: string; mon?: string; pile?: boolean; ship?: any }
 type House = { id: string; plan: string; x: number; y: number; side: string };
+/* LV11: one step of an errand at a keeper's counter (k: the keeper's nid); true when it sent something and wants another turn */
+type Job = (k: number) => boolean;
 
 /* ---------- one bot ---------- */
 export class Bot {
   ws: WebSocket | null = null; ready = false; leaving = false; x = 0; y = 0; ghost = false; dir: number;
   seen = new Map<number, Seen>(); pack: { id: string; itemDef: string; qty: number }[] = []; bank: { id: string; itemDef: string }[] = [];
-  keeper = 0; moveOn = false; faces: { x: number; y: number; tx: number; ty: number }[] = []; seq = 0; req = 0; target = 0; war = false; mining = false; nextAct = 0; nextChurn = 0; helloAt = 0; avoid = new Map<number, number>();
+  keeper = 0; moveOn = false; faces: Face[] = []; seq = 0; req = 0; target = 0; war = false; mining = false; nextAct = 0; nextChurn = 0; helloAt = 0; avoid = new Map<number, number>();
   /* launch roles: own nid, hp and mana from state.you; Greenhand minutes left; work under way; the spell to release; who is on the other side */
   nid = 0; hp = 0; hpMax = 0; mana = 0; gh = false; renouncing = false; busy = false; busyUntil = 0; release: { at: number; spell: string; nid: number } | null = null;
   foes: Set<string> | null = null; taming = 0; shrine: XY | null = null; marks: Set<string> | null = null; nextHeal = 0;
@@ -224,6 +263,12 @@ export class Bot {
   ship = 0; aboard = false; sailStep = 0; sailPhase: 'out' | 'dock' = 'out'; sailSpot: { lx: number; ly: number; cx: number; cy: number } | null = null; tries = 0;
   house: House | null = null; site: HouseSite | null = null; box: any = null; visit = 0; stored = false;
   invAt = 0; partner = ''; leader = false; tradeId = 0; tradeRev = 0; acceptAt = 0; offered = false;
+  /* LV11 restock loops: the places (keepers, the forge, rock faces); an errand to a keeper's counter; when it last sold or restocked; the rock
+     face it mines and the faces it gave up on; since when nothing to fight or tame was in sight, and on which ground; a spell of fighting
+     for gold (a trader or mage with nothing left to buy with) */
+  pl: Places | null = null; errand: { who: string; at: XY; jobs: Job[]; until: number } | null = null; nextErr = 0; soldAt = 0; restockAt = 0;
+  face: Face | null = null; badFaces = new Set<string>(); gainBudget = GAIN_CAP; gainAt = 0; resting = false; quietSince = 0; ground = 0; huntSpot: XY | null = null; field: { at: XY | null; f: ReturnType<typeof flowTo> | null } = { at: null, f: null }; spots: XY[] | null = null; earning = false; earnUntil = 0; post: XY | null = null; heavy = false;
+  shut = new Set<number>(); doorAt = 0; shelf = new Map<string, { have: number; price: number }>();   // the realm's closed doors (welcome, door messages): a bot opens one in its way, as a player does
   constructor(public i: number, public role: Role, public characterId: string, public cookie: string, public base: string, public r: Rng, public t: Tally,
     public home: { x: number; y: number; face?: { tx: number; ty: number } }) { this.dir = r.next() * Math.PI * 2; }
 
@@ -256,7 +301,7 @@ export class Bot {
     const p = m.p || {};
     if (DEBUG_ROLE === this.role && !['state', 'actor.enter', 'actor.leave', 'folk', 'say', 'tiles'].includes(m.type)) console.log(`[${this.role} ${this.i}]`, JSON.stringify(m).slice(0, 300));
     switch (m.type) {
-      case 'welcome': this.ready = true; this.t.welcomes++; this.t.welcomeMs.push(Date.now() - this.helloAt);
+      case 'welcome': this.ready = true; this.t.welcomes++; this.t.welcomeMs.push(Date.now() - this.helloAt); this.shut = new Set(Array.isArray(p.doors) ? p.doors : []);
         if (p.character && p.character.name) this.myName = p.character.name;
         if (this.role === 'houser' && !this.house && Array.isArray(p.houses)) { const h = p.houses.find((x: any) => x.owner === this.myName); if (h) this.house = { id: h.id, plan: h.plan, x: h.x, y: h.y, side: h.side }; }
         break;
@@ -266,6 +311,7 @@ export class Bot {
           this.nid = p.you.nid || this.nid; this.hp = p.you.hp ?? this.hp; this.hpMax = p.you.hpMax ?? this.hpMax; this.mana = p.you.mana ?? this.mana; this.gh = !!p.you.gh; this.renounce(); }
         if (Array.isArray(p.moves)) for (const mv of p.moves) { const s = mv && this.seen.get(mv.nid ?? mv[0]); if (s && typeof (mv.x ?? mv[1]) === 'number') { s.x = mv.x ?? mv[1]; s.y = mv.y ?? mv[2]; } }
         break;
+      case 'gain': this.gainBudget--; this.t.gains++; break;   // LV11: one skill or stat gain by use (the pace above)
       case 'actor.enter':
         this.seen.set(p.nid, { kind: p.kind, x: p.x, y: p.y, hp: p.hp, max: p.max, owner: p.owner, full: p.full, name: p.name, type: p.type, characterId: p.characterId, mon: p.mon, pile: p.pile, ship: p.ship });
         if (p.kind === 'npc' && (p.name === SHOP || p.name === BANK)) this.keeper = p.nid;
@@ -273,15 +319,18 @@ export class Bot {
       case 'actor.leave': { const s = this.seen.get(p.nid); if (s && s.kind === 'creature' && p.nid === this.target) this.t.targetsGone++; this.seen.delete(p.nid); if (p.nid === this.target) this.target = 0; break; }
       case 'remains': { const s = this.seen.get(p.nid); if (s) s.full = !!p.full; break; }
       case 'inv': this.pack = p.pack || []; this.invAt = Date.now(); break;
-      case 'counter': if (Array.isArray(p.bank)) this.bank = p.bank; break;
+      case 'counter': if (Array.isArray(p.bank)) this.bank = p.bank;
+        if (Array.isArray(p.stock)) { this.shelf.clear(); for (const r of p.stock) if (r && r.itemDef) this.shelf.set(r.itemDef, { have: typeof r.have === 'number' ? r.have : Infinity, price: r.price }); }   // LV11: what the shelf holds
+        break;
       case 'say': this.t.heard++; break;
+      case 'door': if (typeof p.i === 'number') { if (p.open) this.shut.delete(p.i); else this.shut.add(p.i); } break;
       case 'trade': this.onTrade(p); break;
       case 'gather': if (p.k === 'stroke') { this.t.strokes++; if (p.qty) { this.t.ore += p.qty; this.work().done++; } } else if (p.k === 'stop') this.mining = false; break;
       case 'craft': if (p.k === 'made' && p.success) { this.t.crafted++; this.work().done++; } else if (p.k === 'stop') { this.busy = false; this.nextAct = Date.now() + 1500; } break;
       case 'combat':
         if (p.k === 'saved') { this.t.saved++; this.t.savedBy[p.what || '?'] = (this.t.savedBy[p.what || '?'] || 0) + 1; this.work().done++; } else if (p.k === 'unsaved') this.t.unsaved++;
-        else if (p.k === 'refused') { this.work().refused++; const k = (p.what || '?') + ':' + String(p.reason || '').slice(0, 40); this.t.refused[k] = (this.t.refused[k] || 0) + 1; if (p.what === 'gather') { this.mining = false; if (/exhausted/.test(String(p.reason))) this.moveOn = true; }
-          if (['craft', 'pet', 'thief', 'cast'].includes(p.what)) { this.busy = false; this.release = null; this.nextAct = Math.max(this.nextAct, Date.now() + 3000); }
+        else if (p.k === 'refused') { this.work().refused++; const k = (p.what || '?') + ':' + String(p.reason || '').slice(0, 40); this.t.refused[k] = (this.t.refused[k] || 0) + 1; if (p.what === 'gather') { this.mining = false; if (/exhausted|grade \d/.test(String(p.reason))) this.moveOn = true; if (/grade \d/.test(String(p.reason)) && this.face) this.badFaces.add(this.face.tx + ',' + this.face.ty); if (/carrying too much/.test(String(p.reason))) this.heavy = true; if (/need a pickaxe/.test(String(p.reason))) this.pack = this.pack.filter(it => it.itemDef !== 'pickaxe'); }
+          if (['craft', 'pet', 'thief', 'cast'].includes(p.what)) { const w = /not ready \((\d+) s\)/.exec(String(p.reason || '')); this.busy = false; this.release = null; this.nextAct = Math.max(this.nextAct, Date.now() + (w ? +w[1] * 1000 + 300 : 3000)); }   // LV11: a skill's own wait, as the page shows it
           if (p.what === 'ship' && this.role === 'sailor') { this.tries++; if (/Another ship|open, deep water|beside a pier/.test(String(p.reason)) && this.gp && this.gp.sails.length) { const k = (this.gp.sails.indexOf(this.sailSpot!) + 1) % this.gp.sails.length; this.sailSpot = this.gp.sails[k]; } }
           if (p.what === 'house' && this.role === 'houser') { this.tries++; if (!this.house && this.tries > 3) this.site = null; }   // a site taken meanwhile: give up placing (counted)
           if (p.what === 'trade' && this.role === 'trade' && this.tradeId) this.acceptAt = Date.now() + 2000;   // an offer that changed: look again
@@ -291,8 +340,9 @@ export class Bot {
         else if (p.k === 'theft') { if (p.ph === 'done') { this.busy = false; if (p.ok) { this.t.stolen++; this.work().done++; } } else if (p.ph === 'stop') this.busy = false; }
         else if (p.k === 'meditate' && p.ph !== 'begin') this.busy = false;
         else if (p.k === 'spell' && p.ph === 'released') this.work().done++;   // the server let the spell go (reagents and mana taken)
-        else if (p.pvp && this.role === 'pvp') { this.t.pvpBlows++; this.work().done++; }
+        else if (p.pvp && this.role === 'pvp') { this.t.pvpBlows++; this.work().done++; this.aim = Date.now() + 20_000; }
         else if (p.k === 'death' && p.t && p.t === this.target && this.role === 'dungeon') { this.t.dungeonKills++; this.work().done++; this.target = 0; }
+        else if (p.k === 'death' && p.t && p.t === this.target && this.role === 'hunter') { this.t.huntKills++; this.work().done++; }   // LV11: the server says its quarry died (as a dungeon bot's); the loot is a second outcome
         else if (p.k === 'ship') { const s = p.nid && this.seen.get(p.nid); if (s && s.ship) { const { k: _k, nid: _n, ...v } = p; Object.assign(s.ship, v); }
           if (p.ph === 'placed') { this.t.shipsPlaced++; this.sailPhase = 'out'; this.tries = 0; } else if (p.ph === 'docked') { this.t.docked++; this.ship = 0; this.sailPhase = 'out'; this.tries = 0; this.nextAct = Date.now() + 8000; } }
         else if (p.k === 'house') this.onHouse(p);
@@ -303,6 +353,10 @@ export class Bot {
 
   /* walking: two intents every 100 ms, as the page sends them */
   private walk(dx: number, dy: number, run = false) {
+    if (this.shut.size && (dx || dy) && this.pl) {   // LV11: a closed door within reach (a keeper shut it): open it before walking on
+      const now = Date.now(), W = this.pl.T.world;
+      if (now >= this.doorAt) for (const i of this.shut) { const d = W.doors[i]; if (!d) continue; const [mx, my] = COL.doorMid(d); if (Math.hypot(mx - this.x, my - this.y) < 2.2) { this.send('door', { i, open: true }); this.doorAt = now + 2000; break; } }
+    }
     const inputs = [0, 1].map(() => ({ s: this.seq++, x: dx, y: dy, w: dx || dy ? 1 : 0, r: run }));
     this.send('move', { inputs });
   }
@@ -321,9 +375,17 @@ export class Bot {
     this.walk(x, y, this.r.next() < .2);
   }
 
+  /* LV11: the gain pace (GAIN_CAP above): refill the budget; with none left, a working role rests near its post until one gain is back */
+  private rest(T: Terrain, now: number) {
+    if (this.gainAt) this.gainBudget = Math.min(GAIN_CAP, this.gainBudget + (now - this.gainAt) * GAIN_PER_MIN / 60_000); this.gainAt = now;
+    if (!this.resting) { if (this.gainBudget > 0 || !PACED.has(this.role)) return false; this.resting = true; this.t.rests++; this.target = 0; this.mining = false; if (this.war) { this.send('war', { on: false }); this.war = false; } }
+    if (this.gainBudget < 1) { if (!this.goHome(T, 6)) this.wander(T, 6); return true; }
+    this.resting = false; return false;
+  }
   /* one beat (100 ms): movement every beat, decisions when their time comes */
   beat(T: Terrain, now: number) {
     if (!this.ws || !this.ready) return;
+    if (this.errand && !this.ghost && this.doErrand(T, now)) return;   // LV11: at a keeper's counter first
     if (this.ghost) {   // a ghost walks to the shrine nearest its home and asks for a body there
       const far = !this.shrine || Math.hypot(this.shrine.x - this.x, this.shrine.y - this.y) > 150;
       if (far) {   // a ghost deep in a dungeon (or far from any shrine): back at the bound shrine after the wait, as the page's ghost-return
@@ -333,13 +395,16 @@ export class Bot {
       else if (this.shrine) { const [x, y] = this.steer(T, this.shrine.x, this.shrine.y, 1.5); if (x || y) { this.walk(x, y, true); return; } }
       if (now >= this.nextAct) { this.send('resurrect', { at: 'shrine' }); this.nextAct = now + 5000; } return;
     }
+    if (this.rest(T, now)) return;
     switch (this.role) {
       case 'walker': this.wander(T, 60); break;
       case 'talker': this.wander(T, 12); if (now >= this.nextAct) { this.send('say', { t: this.r.pick(LINES) }); this.t.lines++; this.nextAct = now + 8000 + this.r.int(0, 12000); } break;
       case 'churner': this.wander(T, 40); break;
       case 'hunter': this.hunt(T, now); break;
       case 'miner': this.mine(T, now); break;
-      case 'trader': case 'banker': this.counter(now); break;
+      case 'trader': if (this.earning || (this.count('gold') < 15 && !this.has('bandage') && this.ready && this.invAt)) { if (this.earn(T, now, 120)) break; if (!this.goHome(T, 1.5)) this.counter(now); break; }
+        if (this.goHome(T, 1.5)) break; this.counter(now); break;
+      case 'banker': this.counter(now); break;
       case 'crafter': this.craft(T, now); break;
       case 'mage': this.conjure(T, now); break;
       case 'tamer': this.tame(T, now); break;
@@ -352,11 +417,95 @@ export class Bot {
       case 'resurrect': this.perish(T, now); break;
     }
   }
+  /* ---------- LV11: restock loops (what a player does when the work runs out: sell what it made or found, buy inputs, re-arm) ---------- */
+  tracedAt = 0;
+  trace() {
+    const c = (d: string) => this.count(d);
+    return `at ${this.x.toFixed(1)},${this.y.toFixed(1)} ready ${this.ready} ghost ${this.ghost} hp ${this.hp}/${this.hpMax} gold ${c('gold')} ore ${c('ore')} iron ${c('ironbar')} pine ${c('pine')} box ${c('lockbox')} pick ${this.has('pickaxe')} tongs ${this.has('tongs')} pearl ${c('black_pearl')} shade ${c('nightshade')} band ${c('bandage')} `
+      + `face ${this.face ? this.face.tx + ',' + this.face.ty : '-'} mining ${this.mining} busy ${this.busy && Date.now() < this.busyUntil} errand ${this.errand ? this.errand.who : '-'} earning ${this.earning} target ${this.target} nextAct ${Math.round((this.nextAct - Date.now()) / 1000)}s restockAt ${Math.round((this.restockAt - Date.now()) / 1000)}s gains ${this.gainBudget.toFixed(1)} resting ${this.resting}`;
+  }
+  count(def: string) { let n = 0; for (const it of this.pack) if (it.itemDef === def) n += it.qty; return n; }
+  has(def: string) { return this.pack.some(it => it.itemDef === def); }
+  /* an errand to a keeper (one at a time): walk to the counter, run the jobs in turn 1.3 s apart, then back to work. A keeper away from
+     the counter (a routine, the night) is given up after two minutes and tried again later */
+  errandTo(who: string, jobs: Job[], now: number) {
+    const at = this.pl && this.pl.keepers[who]; if (!at || this.errand) return false;
+    this.shelf.clear();
+    let looked = false; const look: Job = k => { if (looked || this.shelf.size) return false; looked = true; this.send('counter', { op: 'open', at: k }); return true; };   // the counter's stock first (what is on the shelf, at what price)
+    this.errand = { who, at, jobs: [look, ...jobs], until: now + 120_000 }; this.busy = false; this.release = null; this.mining = false; return true;
+  }
+  private doErrand(T: Terrain, now: number) {
+    const e = this.errand!; if (now > e.until) { this.errand = null; this.t.errandsLost++; return false; }
+    const k = this.nearest(s => s.kind === 'npc' && s.name === e.who, 14, now), s = k ? this.seen.get(k) : undefined;
+    const d = s ? Math.hypot(s.x - this.x, s.y - this.y) : Infinity;
+    if (d > 1.8) {
+      if (d < 6) { const [x, y] = this.steer(T, s!.x, s!.y, 1.4); this.walk(x, y); }
+      else if (!this.goTo(T, e.at.x, e.at.y, 1, Math.hypot(e.at.x - this.x, e.at.y - this.y) < 100 ? ERRAND_R : FAR_R)) this.wander(T, 1);
+      return true;
+    }
+    if (now < this.nextErr) return true;
+    while (e.jobs.length) { if (e.jobs[0](k)) { this.nextErr = now + 1300; return true; } e.jobs.shift(); }
+    this.errand = null; this.nextAct = Math.max(this.nextAct, now + 800); return false;
+  }
+  private noteRestock(op: string, def: string) { const key = `${this.role}:${op}:${def}`; this.t.restock[key] = (this.t.restock[key] || 0) + 1; }
+  /* buy def up to upTo in the pack with what gold there is above reserve (at the shelf's top price, list ×1.5, so a buy is never short) */
+  buyJob(def: string, upTo: number, reserve = 0): Job {
+    let sent = false;
+    return k => {
+      if (sent) return false; sent = true;
+      const sh = this.shelf.get(def), price = Math.ceil(sh && sh.price ? sh.price * 1.2 : (this.pl!.prices[def] || 1) * 1.5), one = !STACKS.has(def);   // the shelf's price rises as it empties
+      const n = Math.min(upTo - this.count(def), Math.floor((this.count('gold') - reserve) / price), one ? 1 : 100, sh ? sh.have : Infinity);
+      if (n < 1) return false;
+      this.send('counter', { op: 'buy', at: k, itemDef: def, qty: n }); this.noteRestock('buy', def); return true;
+    };
+  }
+  /* sell every stack of what pred names (up to max of each), one stack a turn; what the keeper's purse cannot pay stays in the pack */
+  sellJob(pred: (def: string) => boolean, max = Infinity): Job {
+    const tried = new Set<string>();
+    return k => {
+      const it = this.pack.find(x => pred(x.itemDef) && !tried.has(x.id)); if (!it) return false; tried.add(it.id);
+      this.send('counter', { op: 'sell', at: k, item: it.id, qty: Math.max(1, Math.min(it.qty, max)) }); this.noteRestock('sell', it.itemDef); this.soldAt = Date.now(); return true;
+    };
+  }
+  /* a keeper to sell at: a different one each time, so no single purse is emptied */
+  private seller() { return SHOPS[(this.i + Math.floor(Date.now() / 60_000)) % SHOPS.length]; }
+  /* fight for gold (a trader or a mage with nothing left to buy with): the nearest hunting ground, the nearest creature, its remains
+     looted; done once the purse holds enough or after five minutes */
+  private earn(T: Terrain, now: number, enough: number) {
+    if (!this.earning) { this.earning = true; this.earnUntil = now + 300_000; this.t.earning++; }
+    if (this.count('gold') >= enough || now > this.earnUntil) { this.earning = false; this.restockAt = 0; this.target = 0; if (this.war) { this.send('war', { on: false }); this.war = false; } return false; }
+    if (this.lootNear(now)) return true;
+    const P = this.pl!, g = P.hunts.slice().sort((a, b) => Math.hypot(a.x - this.post!.x, a.y - this.post!.y) - Math.hypot(b.x - this.post!.x, b.y - this.post!.y))[this.ground % Math.min(3, P.hunts.length)];
+    if (this.engage(T, now, () => this.nearest(s => s.kind === 'creature' && !s.owner && Math.hypot(s.x - g.x, s.y - g.y) < 30, 25, now))) { this.quietSince = now; return true; }
+    if (Math.hypot(g.x - this.x, g.y - this.y) > 12) { const st = P.huntAt[P.hunts.indexOf(g)], d = Math.hypot(st.x - this.x, st.y - this.y); if (d < 230) this.goTo(T, st.x, st.y, 8, HUNT_FAR); else { const [x, y] = this.steer(T, g.x, g.y, 8); this.walk(x, y, true); } }   // LV11: along the ground's field
+    else { if (this.r.next() < .05) this.dir += (this.r.next() - .5) * 2; const [x, y] = this.steer(T, g.x + Math.cos(this.dir) * 10, g.y + Math.sin(this.dir) * 10, 2); if (x || y) this.walk(x, y); else this.dir += 1.3;
+      if (now - this.quietSince > 40_000) { this.ground++; this.quietSince = now; this.t.moved++; } }
+    return true;
+  }
+
   /* ---------- gameplay roles ---------- */
+  /* LV11: a creature it can walk to from its hunting ground (not across water or behind a wall it would press against until it gave up) */
+  private onFoot(s: { x: number; y: number }) {
+    if (!this.huntSpot) return true;
+    if (this.field.at !== this.huntSpot) this.field = { at: this.huntSpot, f: flowTo(this.pl!.T, this.huntSpot.x, this.huntSpot.y, HUNT_R) };   // asked for every creature in sight, every beat: kept
+    return this.field.f!.dist(s.x, s.y) >= 0;
+  }
+  /* LV11: strayed off its ground's field (wandered or chased out of it): back along the field */
+  private strayed(T: Terrain) {
+    if (!this.huntSpot || flowTo(T, this.huntSpot.x, this.huntSpot.y, HUNT_R).dist(this.x, this.y) >= 0) return false;
+    if (this.spots && flowTo(T, this.huntSpot.x, this.huntSpot.y, HUNT_FAR).dist(this.x, this.y) < 0) {
+      /* no way back on foot within its field (an errand took it to the Quay, which is its own island): the nearest ground of the list
+         it can walk to from here becomes its ground */
+      let best = -1, bd = Infinity;
+      this.spots.forEach((g, k) => { const d = flowTo(T, g.x, g.y, HUNT_FAR).dist(this.x, this.y); if (d >= 0 && d < bd) { bd = d; best = k; } });
+      if (best >= 0) { this.huntSpot = this.spots[best]; this.home = { x: this.huntSpot.x, y: this.huntSpot.y }; this.t.moved++; }
+    }
+    return this.goTo(T, this.huntSpot.x, this.huntSpot.y, 3, HUNT_FAR);   // HUNT_FAR: back from anywhere near, or on to the next ground
+  }
   /* walk towards (x, y) along a distance field (gameplay.ts flowTo) until within reach; false once there */
-  private goTo(T: Terrain, x: number, y: number, reach: number) {
+  private goTo(T: Terrain, x: number, y: number, reach: number, fixedR = 0) {
     const d = Math.hypot(x - this.x, y - this.y); if (d <= reach) return false;
-    const R = d < 50 ? 60 : d < 200 ? 240 : 440;   // a few sizes, so bots going the same way share one field
+    const R = fixedR || (d < 50 ? 60 : d < 200 ? 240 : 440);   // a few sizes, so bots going the same way share one field
     const n = flowTo(T, x, y, R).next(this.x, this.y);
     if (!n) { const [sx, sy] = this.steer(T, x, y, reach); this.walk(sx, sy, d > 6); return true; }
     const dx = n.x - this.x, dy = n.y - this.y, l = Math.hypot(dx, dy) || 1; this.walk(dx / l, dy / l, d > 6); return true;
@@ -383,6 +532,9 @@ export class Bot {
     const G = this.gp!, D = G.dungeon, p = G.pocketOf(this.x, this.y), li = D.levels.findIndex(l => l.pocket === p);
     if (li !== this.level) { if (li >= 0 && li > this.level) { this.t.levels++; this.work().done++; if (li > this.t.deepest) this.t.deepest = li; } this.level = li; this.target = 0; }
     if (this.lootNear(now)) return;
+    if (this.hpMax && this.hp < this.hpMax * .5 && now >= this.nextHeal) {   // LV11: its bandages (Healing 20), as a player would
+      const band = this.pack.find(it => it.itemDef === 'bandage'); if (band) { this.send('item', { op: 'use', item: band.id }); this.t.bandages++; } this.nextHeal = now + 8000;
+    }
     if (p < 0 || li < 0) { if (this.war) { this.send('war', { on: false }); this.war = false; } this.goTo(T, D.entry.x, D.entry.y, 0); return; }   // walking onto the stair takes it
     const L = D.levels[li], bottom = !L.down;
     const pick = () => {
@@ -485,7 +637,7 @@ export class Bot {
       }
       const both = ((mine.items || []).length || mine.gold) && ((theirs.items || []).length || theirs.gold);
       this.acceptAt = both && !mine.ok ? Date.now() + 1800 : 0;
-    } else if (p.k === 'done') { this.t.trades++; this.tradeId = 0; this.offered = false; this.acceptAt = 0; this.nextAct = Date.now() + 10000 + this.r.int(0, 15000); }
+    } else if (p.k === 'done') { this.t.trades++; this.tradeId = 0; this.offered = false; this.acceptAt = 0; this.nextAct = Date.now() + 65_000 + this.r.int(0, 15_000); }   // LV11: under the review limit for trades (gm/watch.ts trade_churn, 60 an hour): about 50 an hour
     else if (p.k === 'closed') { this.tradeId = 0; this.offered = false; this.acceptAt = 0; this.nextAct = Date.now() + 5000; }
   }
   /* resurrect: fight stronger creatures near home with no healing until dead; after the shrine, back to the body and everything off it */
@@ -509,41 +661,104 @@ export class Bot {
     const say = () => this.send('say', { t: RENOUNCE_LINE });
     setTimeout(() => { say(); setTimeout(() => { if (say()) this.t.renounced++; }, 1300); }, 400 + this.r.int(0, 600));
   }
+  /* LV11: nothing to fight or tame in sight for 45 s (the ground's spawns all taken): on to the next ground of the list (the rest respawn) */
+  private nextGround(now: number, grounds: XY[], jitter: number) {
+    if (!this.quietSince) this.quietSince = now;
+    if (grounds.length < 2 || now - this.quietSince < 45_000) return;
+    this.quietSince = now;
+    /* one of the three nearest other grounds within 230 m of where it stands (walked along that ground's HUNT_FAR field: farther is a walk
+       greedy steering cannot make and a field too large to lay out mid-run) */
+    const P = this.pl!, spots = grounds === P.hunts ? P.huntAt : grounds === P.tames ? P.tameAt : null;   // its field: only a ground it can walk to
+    const near = grounds.map((g, k) => ({ g, k, d: Math.hypot(g.x - this.x, g.y - this.y) })).filter(o => o.d > 20 && o.d < 230 && (!spots || flowTo(P.T, spots[o.k].x, spots[o.k].y, HUNT_FAR).dist(this.x, this.y) >= 0)).sort((a, b) => a.d - b.d).slice(0, 3);
+    if (!near.length) return;
+    const pick = near[this.r.int(0, near.length - 1)]; this.ground = pick.k; const g = pick.g;
+    if (spots) this.huntSpot = spots[pick.k];
+    this.home = COL.nearestStand(this.pl!.T.world, g.x + this.r.int(-jitter, jitter), g.y + this.r.int(-jitter, jitter), 10) || { x: g.x, y: g.y }; this.t.moved++;
+  }
   private goHome(T: Terrain, reach: number) { const d = Math.hypot(this.home.x - this.x, this.home.y - this.y); if (d <= reach) return false; const [x, y] = this.steer(T, this.home.x, this.home.y, reach * .6); this.walk(x, y, d > 25); return true; }
   private nearest(pred: (s: Seen, nid: number) => boolean, within: number, now: number) {
     let best = 0, bd = within; for (const [nid, s] of this.seen) { if ((this.avoid.get(nid) || 0) > now || !pred(s, nid)) continue; const d = Math.hypot(s.x - this.x, s.y - this.y); if (d < bd) { bd = d; best = nid; } }
     return best;
   }
-  /* crafter: at its bench, lockboxes three at a time, dropped beside it afterwards; standing still while the work runs (moving would end it) */
+  /* crafter: a tinker who lives off its lockboxes. At its bench, lockboxes three at a time (standing still while the work runs: moving would
+     end it). LV11: what it makes it sells to a Quay keeper while its gold is low (else, and what no purse pays for, it leaves on the ground
+     beside the bench, as before: the pack would grow too heavy); pine it buys from Pell; its iron it mines at the faces by the Quay forge
+     and smelts there (Blacksmithy 30: iron bars from three ore); worn-out tongs or pick it buys again from Gus */
   private craft(T: Terrain, now: number) {
-    if (this.busy && now < this.busyUntil) return;
-    if (this.goHome(T, .9)) { this.busy = false; return; }
+    if (this.busy && now < this.busyUntil) return; this.busy = false;
+    const iron = this.count('ironbar'), pine = this.count('pine'), boxes = this.count('lockbox'), gold = this.count('gold');
+    if (boxes >= 3) {
+      if (gold < 150 && now - this.soldAt > 60_000 && this.errandTo(this.seller(), [this.sellJob(WARES)], now)) return;
+      if (this.toBench(T) || now < this.nextAct) return;
+      const box = this.pack.find(it => it.itemDef === 'lockbox')!; this.send('item', { op: 'drop', item: box.id, qty: 1 }); this.nextAct = now + 700; return;
+    }
+    if (!this.has('tongs') && now >= this.restockAt) { this.restockAt = now + 60_000; if (gold < 32 && boxes) this.errandTo(this.seller(), [this.sellJob(WARES)], now); else this.errandTo(SHOP, [this.buyJob('tongs', 1)], now); return; }
+    if (pine < 2 && now >= this.restockAt) {
+      this.restockAt = now + 30_000;
+      if (gold >= 10) { this.errandTo(PELL, [this.buyJob('pine', 24)], now); return; }
+      if (boxes) { this.errandTo(this.seller(), [this.sellJob(WARES)], now); return; }
+      if (iron >= 4) { this.errandTo(HARL, [this.sellJob(d => d === 'ironbar', iron - 2)], now); return; }   // bars for pine money
+    }
+    if (iron < 2 || (pine < 2 && gold < 10)) { this.smith(T, now); return; }
+    if (pine < 2) { if (!this.toBench(T)) this.wander(T, 1); return; }   // waiting for Pell
+    if (this.toBench(T)) return;
     if (now < this.nextAct) return;
-    const box = this.pack.find(it => it.itemDef === 'lockbox');   // what it made goes on the ground (the pack would grow too heavy)
-    if (box) { this.send('item', { op: 'drop', item: box.id, qty: 1 }); this.nextAct = now + 700; return; }
     this.send('craft', { op: 'make', rid: 'lockbox', n: 3 }); this.t.crafts++; this.busy = true; this.busyUntil = now + 30000; this.nextAct = now + 4000;
   }
+  /* the crafter's iron: ore from the grade-1 faces nearest the Quay forge (a pick bought from Gus when it wears out), smelted at the forge */
+  private smith(T: Terrain, now: number) {
+    const P = this.pl!, ore = this.count('ore'), gold = this.count('gold');
+    if (P.forge && ore >= 12) {
+      if (this.mining) { this.send('gather', { op: 'stop' }); this.mining = false; }
+      if (this.goTo(T, P.forge.x, P.forge.y, .7, ERRAND_R) || now < this.nextAct) return;
+      this.send('craft', { op: 'make', rid: 'ironbar', n: Math.min(20, Math.floor(ore / 3)) }); this.t.smelts++; this.busy = true; this.busyUntil = now + 40_000; this.nextAct = now + 3000; return;
+    }
+    if (!this.has('pickaxe')) {
+      if (now >= this.restockAt) { this.restockAt = now + 60_000; if (gold >= 36) this.errandTo(SHOP, [this.buyJob('pickaxe', 1)], now); else if (this.count('lockbox')) this.errandTo(this.seller(), [this.sellJob(WARES)], now); }
+      if (!this.errand && !this.toBench(T)) this.wander(T, 1); return;
+    }
+    this.dig(T, now, P.forgeFaces);
+  }
+  /* back to its bench along the laid-out field (greedy steering stalls behind the Quay's stalls) */
+  private toBench(T: Terrain) { const d = Math.hypot(this.home.x - this.x, this.home.y - this.y); if (d <= .9) return false; if (d < 100 && this.goTo(T, this.home.x, this.home.y, .9, ERRAND_R)) return true; return this.goHome(T, .9); }
   /* mage: Arcane Arrow at the nearest creature from up to 7 m, Lesser Mend on itself when hurt, meditation when the mana runs low */
+  /* LV11: it loots its kills; short of reagents it sells what it looted to Sorrel and buys them again; with no reagents and no gold to buy
+     any it fights for gold with its fists for a while (the nearest hunting ground) */
   private conjure(T: Terrain, now: number) {
     if (this.release) { if (now >= this.release.at) { const r = this.release; this.release = null; if (this.send('cast', { op: 'release', nid: r.nid })) this.t.casts++; this.nextAct = now + 1200; } return; }
     if (this.busy && now < this.busyUntil) return; this.busy = false;
+    if (this.earning && this.earn(T, now, 60)) return;
+    if (this.lootNear(now)) return;
+    const arrows = Math.min(this.count('black_pearl'), this.count('nightshade'));
+    const mend = Math.min(this.count('garlic'), this.count('ginseng'), this.count('spider_silk'));
+    if ((arrows < 6 || (mend < 1 && this.count('gold') >= 30)) && now >= this.restockAt) {
+      this.restockAt = now + 90_000;
+      if (this.count('gold') >= 8 || this.pack.some(it => LOOT.has(it.itemDef))) {
+        this.errandTo(SORREL, [this.sellJob(d => LOOT.has(d)), this.buyJob('black_pearl', 40), this.buyJob('nightshade', 40), this.buyJob('garlic', 10), this.buyJob('ginseng', 10), this.buyJob('spider_silk', 10)], now); return;
+      }
+    }
+    if (arrows < 1) { if (this.restockAt - now < 80_000 && this.earn(T, now, 60)) return; this.wander(T, 10); return; }
     if (now < this.nextAct) { const tg = this.target && this.seen.get(this.target); if (tg) { const [x, y] = this.steer(T, tg.x, tg.y, 6); if (x || y) this.walk(x, y); } return; }
     if (this.mana < 6) { this.send('cast', { op: 'meditate' }); this.t.meditations++; this.busy = true; this.busyUntil = now + 15000; return; }
-    if (this.hpMax && this.hp < this.hpMax * .6 && this.nid) { this.send('cast', { op: 'prep', spell: 'magery.04' }); this.release = { at: now + 800, spell: 'magery.04', nid: this.nid }; return; }
-    if (!this.target || !this.seen.has(this.target)) this.target = this.nearest(s => s.kind === 'creature' && !s.owner, 25, now);
+    if (this.hpMax && this.hp < this.hpMax * .6 && this.nid && this.has('garlic') && this.has('ginseng') && this.has('spider_silk')) { this.send('cast', { op: 'prep', spell: 'magery.04' }); this.release = { at: now + 800, spell: 'magery.04', nid: this.nid }; return; }
+    if (this.target && now > this.aim) { this.avoid.set(this.target, now + 30_000); this.target = 0; }   // LV11: not in reach in 25 s (behind a wall): another
+    if (!this.target || !this.seen.has(this.target)) { this.target = this.nearest(s => s.kind === 'creature' && !s.owner && this.onFoot(s), 25, now); this.aim = now + 25_000; }
     const tg = this.target && this.seen.get(this.target);
-    if (!tg) { this.wander(T, 30); return; }
+    if (!tg) { if (!this.strayed(T)) this.wander(T, 30); this.nextGround(now, this.pl!.hunts, 14); return; }
+    this.quietSince = now;
     const d = Math.hypot(tg.x - this.x, tg.y - this.y);
     if (d > 7) { const [x, y] = this.steer(T, tg.x, tg.y, 6); this.walk(x, y); return; }
-    this.send('cast', { op: 'prep', spell: 'magery.05' }); this.release = { at: now + 800, spell: 'magery.05', nid: this.target };
+    this.send('cast', { op: 'prep', spell: 'magery.05' }); this.release = { at: now + 800, spell: 'magery.05', nid: this.target }; this.aim = now + 25_000;
   }
   /* tamer: the nearest wild rat, hare or deer within 25 m; tame from 2 m, standing still; a tamed pet is let go two seconds later */
   private tame(T: Terrain, now: number) {
     if (this.busy && now < this.busyUntil) return; this.busy = false;
     if (now < this.nextAct) return;
-    if (!this.target || !this.seen.has(this.target)) this.target = this.nearest(s => s.kind === 'creature' && !s.owner && TAMABLE.has(String(s.type)), 25, now);
+    if (this.target && now > this.aim) { this.avoid.set(this.target, now + 60_000); this.target = 0; }   // LV11: not reached or tamed in 25 s: another
+    if (!this.target || !this.seen.has(this.target)) { this.target = this.nearest(s => s.kind === 'creature' && !s.owner && TAMABLE.has(String(s.type)) && this.onFoot(s), 25, now); this.aim = now + 25_000; }
     const tg = this.target && this.seen.get(this.target);
-    if (!tg) { if (!this.goHome(T, 8)) this.wander(T, 25); return; }
+    if (!tg) { if (!this.strayed(T) && !(this.huntSpot ? this.goTo(T, this.huntSpot.x, this.huntSpot.y, 8, HUNT_R) : this.goHome(T, 8))) this.wander(T, 25); this.nextGround(now, this.pl!.tames, 6); return; }   // LV11: back along its field, not into a wall
+    this.quietSince = now;
     const d = Math.hypot(tg.x - this.x, tg.y - this.y);
     if (d > 2) { const [x, y] = this.steer(T, tg.x, tg.y, 1.6); this.walk(x, y); return; }
     this.send('pet', { op: 'tame', nid: this.target }); this.t.tames++; this.taming = this.target; this.avoid.set(this.target, now + 20000); this.busy = true; this.busyUntil = now + 15000;
@@ -567,12 +782,24 @@ export class Bot {
       const band = this.pack.find(it => it.itemDef === 'bandage'); if (band) { this.send('item', { op: 'use', item: band.id }); this.t.bandages++; } this.nextHeal = now + 8000;
     }
     if (Math.hypot(this.home.x - this.x, this.home.y - this.y) > 40) { this.target = 0; this.goHome(T, 8); return; }
+    if (this.target && now > this.aim) { this.target = 0; this.war = false; }   // LV11: no blow either way in 20 s: pick again and say war mode again
     let tg = this.target ? this.seen.get(this.target) : undefined;
+    if (!tg && this.restockPvp(now)) return;
     if (!tg) {
       this.target = this.nearest(s => s.kind === 'player' && !!s.characterId && !!this.foes && this.foes.has(s.characterId), 30, now); tg = this.target ? this.seen.get(this.target) : undefined;
-      if (tg) { if (!this.war) { this.send('war', { on: true }); this.war = true; } this.send('target', { nid: this.target }); this.t.pvpEngages++; }
+      if (tg) { if (!this.war) { this.send('war', { on: true }); this.war = true; } this.send('target', { nid: this.target }); this.t.pvpEngages++; this.aim = now + 20_000; }
     }
     if (tg) { const [x, y] = this.steer(T, tg.x, tg.y, 1.2); this.walk(x, y); } else if (!this.goHome(T, 6)) this.wander(T, 8);
+  }
+  /* LV11: between fights a PvP fighter takes what lies on a fallen fighter's body nearby (full loot), and with its bandages gone buys
+     more from Gus with the gold it carries or took */
+  private restockPvp(now: number) {
+    if (now < this.nextAct) return false;
+    for (const [nid, s] of this.seen) if (s.kind === 'remains' && !s.mon && !s.ship && !s.pile && s.full && (this.avoid.get(nid) || 0) < now && Math.hypot(s.x - this.x, s.y - this.y) < 2.5) {
+      this.send('item', { op: 'takeall', from: nid }); this.t.loots++; this.avoid.set(nid, now + 30_000); this.nextAct = now + 1500; return true;
+    }
+    if (!this.has('bandage') && now >= this.restockAt) { this.restockAt = now + 120_000; if (this.count('gold') >= 3) { if (this.war) { this.send('war', { on: false }); this.war = false; } return this.errandTo(SHOP, [this.buyJob('bandage', 15)], now); } }
+    return false;
   }
   private hunt(T: Terrain, now: number) {
     /* a remains of its own within reach: take everything (the server says if it may) */
@@ -581,35 +808,65 @@ export class Bot {
     }
     let tgt = this.target ? this.seen.get(this.target) : undefined;
     if (!tgt || tgt.kind !== 'creature' || (this.avoid.get(this.target) || 0) > now) {
-      let best = 0, bd = 25; for (const [nid, s] of this.seen) { if (s.kind !== 'creature' || (this.avoid.get(nid) || 0) > now) continue; const d = Math.hypot(s.x - this.x, s.y - this.y); if (d < bd) { bd = d; best = nid; } }
+      let best = 0, bd = 25; for (const [nid, s] of this.seen) { if (s.kind !== 'creature' || s.owner || (this.avoid.get(nid) || 0) > now || !this.onFoot(s)) continue; const d = Math.hypot(s.x - this.x, s.y - this.y); if (d < bd) { bd = d; best = nid; } }
       this.target = best; tgt = best ? this.seen.get(best) : undefined;
       if (best) { if (!this.war) { this.send('war', { on: true }); this.war = true; } this.send('target', { nid: best }); this.t.engages++; this.nextAct = now + 20000; }
     }
     if (tgt) {
       if (now > this.nextAct) { this.avoid.set(this.target, now + 30000); this.target = 0; return; }   // could not reach it in 20 s: leave it for a while
-      const [x, y] = this.steer(T, tgt.x, tgt.y, 1.2); this.walk(x, y);
-    } else this.wander(T, 30);
+      if (Math.hypot(tgt.x - this.x, tgt.y - this.y) < 2.5) this.nextAct = Math.max(this.nextAct, now + 8000);   // LV11: in reach and fighting: not a target it cannot reach
+      const [x, y] = this.steer(T, tgt.x, tgt.y, 1.2); this.walk(x, y); this.quietSince = now;
+    } else { if (!this.strayed(T)) this.wander(T, 30); this.nextGround(now, this.pl!.hunts, 14); }
   }
+  /* miner: mines a rock face near the Quay. LV11: an emptied face (or one beyond its skill) sends it on to another; its ore it sells to a
+     Quay keeper while its gold is low (else drops it now and then, as before); a pick worn out it buys again from Gus */
   private mine(T: Terrain, now: number) {
-    if (this.moveOn && this.faces.length > 1) {   // an emptied face: on to the next one near the Quay (another miner may be there too)
-      this.moveOn = false; const k = (this.faces.findIndex(f => f.tx === this.home.face!.tx && f.ty === this.home.face!.ty) + 1 + this.r.int(0, 2)) % this.faces.length;
-      const f = this.faces[k]; this.home = { x: f.x, y: f.y, face: { tx: f.tx, ty: f.ty } };
+    const gold = this.count('gold'), ore = this.pack.filter(it => /^ore/.test(it.itemDef));
+    if (!this.has('pickaxe')) {
+      if (this.mining) this.mining = false;
+      if (now >= this.restockAt) { this.restockAt = now + 60_000; if (gold >= 36) this.errandTo(SHOP, [this.buyJob('pickaxe', 1)], now); else if (ore.length) this.errandTo(this.seller(), [this.sellJob(d => /^ore/.test(d))], now); }
+      if (!this.errand && !this.goHome(T, 2)) this.wander(T, 2); return;
     }
-    const f = this.home.face!;
-    const d = Math.hypot(this.home.x - this.x, this.home.y - this.y);
-    if (d > .8) { const [x, y] = this.steer(T, this.home.x, this.home.y, .5); this.walk(x, y); return; }
+    if (!this.mining && now >= this.nextAct && ore.length && (this.heavy || this.r.next() < .3)) {
+      this.heavy = false;
+      if (gold < 200 && now - this.soldAt > 120_000 && this.errandTo(this.seller(), [this.sellJob(d => /^ore/.test(d))], now)) return;
+      const it = ore[0]; this.send('item', { op: 'drop', item: it.id, qty: Math.min(it.qty, 5) }); this.nextAct = now + 1500; return;
+    }
+    this.dig(T, now, this.faces);
+  }
+  /* walk to the face being mined and keep a gathering task going there; on to another face when it is emptied or refused */
+  private dig(T: Terrain, now: number, faces: Face[]) {
+    if (!faces.length) { this.wander(T, 5); return; }
+    const key = (f: Face) => f.tx + ',' + f.ty;
+    if (!this.face || this.moveOn) {
+      if (this.face && this.moveOn) this.t.moved++;
+      if (!this.face) this.face = faces[this.i % faces.length];
+      else {   // one of the three nearest other faces within 45 m (else the nearest), so the walk stays short and on a laid-out field
+        const here = this.face, near = faces.filter(f => key(f) !== key(here) && !this.badFaces.has(key(f))).map(f => ({ f, d: Math.hypot(f.x - this.x, f.y - this.y) })).sort((a, b) => a.d - b.d);
+        const close = near.filter(n => n.d < 45).slice(0, 3);
+        if (close.length) this.face = close[this.r.int(0, close.length - 1)].f;
+        else if (Math.hypot(here.x - this.x, here.y - this.y) > 45 && near.length) this.face = near[0].f;   // far from its face (an errand): the nearest
+        else { this.moveOn = false; this.nextAct = now + 15_000; return; }   // every face near is emptied: wait for one to fill again (two minutes)
+      }
+      this.moveOn = false; this.mining = false;
+    }
+    const f = this.face, d = Math.hypot(f.x - this.x, f.y - this.y);
+    if (d > 45) {   // back from an errand far from its face: the face nearest where it stands
+      const n = faces.filter(x => !this.badFaces.has(key(x))).sort((a, b) => Math.hypot(a.x - this.x, a.y - this.y) - Math.hypot(b.x - this.x, b.y - this.y))[0];
+      if (n && key(n) !== key(f)) { this.face = n; this.mining = false; return; }
+    }
+    if (d > .8) { if (d < 50 && this.goTo(T, f.x, f.y, .8, FACE_R)) return; const [x, y] = this.steer(T, f.x, f.y, .5); this.walk(x, y); return; }
     if (this.mining || now < this.nextAct) return;
-    const ore = this.pack.filter(it => /ore/.test(it.itemDef));
-    if (ore.length && this.r.next() < .3) { const it = ore[0]; this.send('item', { op: 'drop', item: it.id, qty: Math.min(it.qty, 5) }); this.nextAct = now + 1500; return; }
     this.send('gather', { op: 'start', x: f.tx, y: f.ty }); this.mining = true; this.nextAct = now + 4000 + this.r.int(0, 3000);
   }
   private counter(now: number) {
     if (now < this.nextAct || !this.keeper) return;
     this.nextAct = now + 2500 + this.r.int(0, 3500);
     const at = this.keeper, band = this.pack.find(it => it.itemDef === 'bandage'), gold = this.pack.find(it => it.itemDef === 'gold');
-    if (this.role === 'trader') {
-      if (!band || this.r.next() < .5) { this.send('counter', { op: 'buy', at, itemDef: 'bandage', qty: this.r.int(1, 3) }); this.t.buys++; }
-      else { this.send('counter', { op: 'sell', at, item: band.id, qty: Math.max(1, Math.min(band.qty || 1, 5)) }); this.t.sells++; }   // GP-01: bandages sell by the lot (2 or more)
+    if (this.role === 'trader') {   // LV11: buys while it has gold to spare, sells down a pile; spent out, it fights for gold (trade())
+      const n = this.count('bandage'), g = gold ? gold.qty : 0;
+      if ((!band || n < 2 || this.r.next() < .5) && g >= 15 && n < 20) { this.send('counter', { op: 'buy', at, itemDef: 'bandage', qty: this.r.int(1, 3) }); this.t.buys++; }
+      else if (band && n >= 2) { this.send('counter', { op: 'sell', at, item: band.id, qty: n > 12 ? Math.min(n, 5) : 2 }); this.t.sells++; }   // GP-01: bandages sell by the lot (2 or more)
     } else {
       const x = this.r.next();
       if (x < .35 && band) { this.send('counter', { op: 'deposit', at, item: band.id }); this.t.deposits++; }
@@ -621,7 +878,9 @@ export class Bot {
 }
 
 /* ---------- the population ---------- */
-export interface PopulationOptions { seed: number; mix?: Record<Role, number>; churnSeconds?: [number, number]; log?: (s: string) => void }
+export interface PopulationOptions { seed: number; mix?: Record<Role, number>; churnSeconds?: [number, number]; log?: (s: string) => void;
+  tools?: Partial<Record<Role, [string, number][]>>;   // a role's stake in place of TOOLS (tests: a crafter with no inputs left must restock)
+}
 /* each role's three starting skills (creation spends 100 points) and stats */
 const KIT: Record<Role, { skills: [string, number][]; stats?: [number, number, number] }> = {
   walker: { skills: [['swordsmanship', 50], ['tactics', 30], ['healing', 20]] }, hunter: { skills: [['swordsmanship', 50], ['tactics', 30], ['healing', 20]] },
@@ -641,7 +900,7 @@ const KIT: Record<Role, { skills: [string, number][]; stats?: [number, number, n
    again from an earlier run is topped up to the same stake */
 const TOOLS: Partial<Record<Role, [string, number][]>> = {
   miner: [['pickaxe', 1]], trader: [['bandage', 10], ['gold', 400]], banker: [['bandage', 10], ['gold', 400]],
-  crafter: [['tongs', 1], ['ironbar', 25], ['pine', 25], ['strap', 12]],
+  crafter: [['tongs', 1], ['ironbar', 25], ['pine', 25], ['strap', 12], ['pickaxe', 1]],   // LV11: the pick for its own iron (crafter())
   mage: [['black_pearl', 80], ['nightshade', 80], ['garlic', 40], ['ginseng', 40], ['spider_silk', 40]],
   thief: [['gold', 150], ['bandage', 5]], pvp: [['bandage', 30]],
   dungeon: [['bandage', 20]], sailor: [['gold', 7600]],   // a sloop deed is 7,500 at the shipwright
@@ -682,12 +941,13 @@ export class Population {
     }
     let home: Bot['home'] = { x: P.quay.x, y: P.quay.y }; let house: any = null, site: HouseSite | null = null;
     const near = (p: XY, j = 1) => COL.nearestStand(P.T.world, p.x + r.int(-j, j), p.y + r.int(-j, j), 6) || p;
-    if (role === 'hunter' || role === 'mage') { const h = P.hunts[(i + (role === 'mage' ? 3 : 0)) % P.hunts.length]; const st = COL.nearestStand(P.T.world, h.x + r.int(-14, 14), h.y + r.int(-14, 14), 10) || COL.nearestStand(P.T.world, h.x, h.y, 24)!; home = { x: st.x, y: st.y }; }
+    let huntK = -1, tameK = -1;
+    if (role === 'hunter' || role === 'mage') { huntK = (i + (role === 'mage' ? 3 : 0)) % P.hunts.length; const h = P.hunts[huntK]; const st = COL.nearestStand(P.T.world, h.x + r.int(-14, 14), h.y + r.int(-14, 14), 10) || COL.nearestStand(P.T.world, h.x, h.y, 24)!; home = { x: st.x, y: st.y }; }
     else if (role === 'miner') { if (!P.faces.length) throw new Error('no rock face near the Quay'); const f = P.faces[i % P.faces.length]; home = { x: f.x, y: f.y, face: { tx: f.tx, ty: f.ty } }; }
     else if (role === 'trader') home = { x: P.shop.x + r.int(-1, 1) * .4, y: P.shop.y };
     else if (role === 'banker') home = { x: P.bank.x + r.int(-1, 1) * .4, y: P.bank.y };
     else if (role === 'crafter') { if (!P.benches.length) throw new Error('no bench near the Quay'); home = P.benches[i % P.benches.length]; }
-    else if (role === 'tamer') { if (!P.tames.length) throw new Error('no rats or hares near the Quay'); home = near(P.tames[i % P.tames.length], 6); }
+    else if (role === 'tamer') { if (!P.tames.length) throw new Error('no rats or hares near the Quay'); home = near(P.tames[i % P.tames.length], 6); tameK = i % P.tames.length; }
     else if (role === 'thief') home = near(P.corner, 2);
     else if (role === 'pvp') home = near(P.arena, 4);
     else if (role === 'dungeon') home = near(P.gp.dungeon.stand, 1);
@@ -707,7 +967,7 @@ export class Population {
     /* one stack per tool: an existing pack stack (the starter kit's, or what an earlier run left) is topped up to the stake, else a new
        stack goes in at its own position */
     let pos = 80;
-    const tools = [...(TOOLS[role] || [])]; if (role === 'houser' && site) tools.push([HO.deedId(site.plan), 1]);
+    const tools = [...((this.o.tools && this.o.tools[role]) || TOOLS[role] || [])]; if (role === 'houser' && site) tools.push([HO.deedId(site.plan), 1]);
     for (const [def, qty] of tools) {
       pos++;
       const was = (await tg.db.query(`select id, qty from game.items where character_id = $1 and container = 'pack' and item_def = $2 order by position limit 1`, [id, def])).rows[0];
@@ -720,7 +980,9 @@ export class Population {
       if (def === 'gold') await tg.db.query(`insert into game.econ_journal (tx_id, realm_id, at, op, actor, category, gold, moves) values (gen_random_uuid(), $1, now(), 'loadbot.seed', $2::uuid, 'loadbot', $3::bigint, jsonb_build_object($4::text, $3::bigint))`, [REALM, id, added, id]);
     }
     const b = new Bot(i, role, id!, cookie, tg.base, r, this.t, home); b.headers = H; b.origin = tg.origin || ''; b.rel = tg.release || null; b.shrine = (P.T.shrines || []).map((x: any) => ({ x: x.x + .5, y: x.y + .5 })).sort((p, q) => Math.hypot(p.x - home.x, p.y - home.y) - Math.hypot(q.x - home.x, q.y - home.y))[0] || P.quay;
+    b.pl = P; b.post = home; if (huntK >= 0) { b.huntSpot = P.huntAt[huntK]; b.spots = P.huntAt; } else if (tameK >= 0) { b.huntSpot = P.tameAt[tameK]; b.spots = P.tameAt; }
     if (role === 'miner') b.faces = P.faces;
+    if (role === 'crafter') b.faces = P.forgeFaces;
     if (role === 'pvp') { const k = [...this.pvpSide.keys()].length; this.pvpSide.set(id!, Math.floor(k / 4) * 2 + (k % 2)); b.foes = new Set(); }
     if (role === 'thief' || role === 'pvp') { this.marks.add(id!); }
     if (role === 'thief') b.marks = this.marks;
@@ -766,6 +1028,7 @@ export class Population {
       const now = Date.now(), T = this.P.T;
       for (const b of this.bots) {
         b.beat(T, now);
+        if (TRACE.has(b.role) && now - b.tracedAt > 30_000) { b.tracedAt = now; console.log(`[trace ${b.role} ${b.i}] ${b.trace()}`); }
         if (b.role === 'churner' && b.ready && now >= b.nextChurn) this.churn(b);
       }
     }, 100);

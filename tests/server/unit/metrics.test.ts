@@ -51,3 +51,15 @@ test('metrics: save queue depth, oldest age, wait and run times, failures', asyn
   const pa = a(); release(); assert.equal(await pa, 1); await assert.rejects(b());
   q = (m.snapshot() as any).saveQueue; assert.equal(q.depth, 0); assert.equal(q.oldestAgeMs, 0); assert.equal(q.completed, 1); assert.equal(q.failed, 1); assert.equal(q.waitMs.n, 2); assert.ok(q.waitMs.max >= 10);
 });
+
+/* 24 h staging soak follow-up: a soak sample shows each system's worst call of the last minute or two, not only since the start,
+   and what the world holds (GET /api/metrics `world`), so a slow drift shows which system and which collection */
+test('metrics: a system\'s recent worst call turns over each minute of ticks; the world reports its sizes', () => {
+  const m = new Metrics(); m.system('creatures', 30); for (let i = 0; i < 1200; i++) m.tick(1, 0);
+  m.system('creatures', 2); let s = (m.snapshot() as any).tick.systems.creatures;
+  assert.equal(s.maxMs, 30); assert.equal(s.recentMaxMs, 30, 'the minute before still counts');
+  for (let i = 0; i < 1200; i++) m.tick(1, 0); m.system('creatures', 3); s = (m.snapshot() as any).tick.systems.creatures;
+  assert.equal(s.maxMs, 30); assert.equal(s.recentMaxMs, 3, 'two minutes on, the old worst call has turned over');
+  const w = new World(null); const sz = (w.metrics.snapshot() as any).world;
+  assert.ok(sz && typeof sz === 'object'); assert.equal(sz['gridDead*'], 0); assert.equal(sz['creatures*'], 0); assert.ok(!('actors' in sz), 'empty collections are left out');
+});
