@@ -19,6 +19,14 @@ tagline: A world worth living in. A world worth dying for.
 lede: An old-school sandbox MMORPG where your name is earned, your possessions are never guaranteed, and your story belongs to you.
 seal: Coming December 2026
 
+## At a glance
+
+- **No classes.** Forty-nine skills rise by use; you are what you practise.
+- **Full loot under an old-school law.** Whoever falls leaves their belongings on their body, and murderers wear red. New players get five hours of grace.
+- **Made by players.** Mine, smelt, forge and sell; anything you craft can be Exceptional and carry your name.
+- **A world that keeps moving.** Townsfolk keep their own day, and the wilds grow more dangerous the farther you go from town.
+- **In your browser.** No download and no launcher, on a computer or a phone. Controllers and the Steam Deck are still experimental.
+
 ## In Anniabreen
 
 {.dropcap}
@@ -34,7 +42,7 @@ only place that keeps what you cannot bear to lose, and a long road is the only 
 
 Other people are the rest of the game. Towns are run by shopkeepers and guards, and in the online world by the people who
 trade, hire, rob, guard, hunt and fight in them. The law is old-school: a blue name is an honest one, a grey name is a
-criminal for a few minutes, a red name is a murderer, and every guard in every town knows the difference.
+criminal for a few minutes, a red name is a murderer, and the town guards know the difference.
 
 ## Four ways to live
 
@@ -43,23 +51,26 @@ criminal for a few minutes, a red name is a murderer, and every guard in every t
 | Way | Three lines | Link | Status |
 | --- | --- | --- | --- |
 | **The smith** | Dig ore in Mynoc, smelt it, forge a blade, put your mark on it and sell it to whoever lives long enough to need it. Quality is yours. So is the repair bill. | Forging a Living (`crafting/ore-to-blade.html`) | Playable · Online · verified (B3, B4, B5) |
-| **The mage** | Sixty-four spells in eight circles. Prepare one and it waits about half a minute for your word; a sword swing will not spoil it. Mana and reagents are the limit, not a talent tree. | Game Guide | Playable · Online · verified (C6, C7) |
-| **The tamer** | Win a creature over, feed it, keep it loyal, and bond it so that it comes back when it falls. A pet that dies unbonded is gone. | Game Guide | Playable · Online · verified (B6) |
-| **The outlaw** | Take what is not guarded. Anyone may steal from anyone, and nobody runs a guild for thieves. The price is a name that guards read on sight. | The Law of Anniabreen (`law/index.html`) | Playable · Online · verified (B8, D1) |
+| **The mage** | Sixty-four spells in eight circles. Prepare one and it waits about half a minute for your word; a sword swing will not spoil it. Mana and reagents are the limit, not a talent tree. | The battle mage (`guide/lives/battle-mage.html`) | Playable · Online · verified (C6, C7) |
+| **The tamer** | Win a creature over, feed it, keep it loyal, and bond it so that it comes back when it falls. A pet that dies unbonded is gone. | The tamer (`guide/lives/tamer.html`) | Playable · Online · verified (B6) |
+| **The outlaw** | Take what is not guarded. Any traveller past their first hours may be robbed, and nobody runs a guild for thieves. The price is a name that guards read on sight. | The Law of Anniabreen (`law/index.html`) | Playable · Online · verified (B8, D1) |
 
 ## The law in one picture
 
-*Three figures in a row with one sentence each. Full page: [The Law of Anniabreen](law/index.html).*
+*Four colours in a row with one sentence each. Full page: [The Law of Anniabreen](law/index.html).*
 
 | Name | Sentence |
 | --- | --- |
+| Green | A newcomer in their first five hours of play: no fighting other players either way, no stealing, and death takes nothing. |
 | Blue | An honest person. Strike one unprovoked and you will not be blue for long. |
 | Grey | A criminal for a short while. Anyone may fight a grey, and the guards will. |
 | Red | A murderer, counted by the dead. Guards and townsfolk will have nothing to do with a red. |
 
+Outside the green hours, Anniabreen is full loot: whoever falls leaves their belongings on their body.
+
 ## Step into Abeerdoom
 
-*The trailer poster and a click-to-play. No autoplay. Caption text:* A walk through Abeerdoom from the West Road at dusk.
+*The trailer poster and a click-to-play. No autoplay. Caption text:* A walk through Abeerdoom.
 
 *(The caption is written for the S4-2 capture; if the final trailer shows another scene, the caption changes with it.)*
 

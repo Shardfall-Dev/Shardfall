@@ -5,16 +5,29 @@
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const slugify = s => String(s).toLowerCase().replace(/<[^>]+>/g, '').replace(/&[a-z]+;/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
+/* Front matter: the small YAML subset the hand-written files use (key: value, key: [a, b]) plus what the news panel
+   (site/admin, Sveltia CMS) writes: quoted strings, block lists (key: then "- item" lines), long values folded onto indented
+   lines, and | / > block scalars. Every value stays a string (or a list of strings), as before. */
+function unquote(v) {
+  v = v.trim();
+  if (v.length >= 2 && v[0] === "'" && v[v.length - 1] === "'") return v.slice(1, -1).replace(/''/g, "'");
+  if (v.length >= 2 && v[0] === '"' && v[v.length - 1] === '"') return v.slice(1, -1).replace(/\\(["\\\/nt])/g, (_, c) => ({ n: '\n', t: '\t' })[c] || c);
+  return v;
+}
 function parseFrontMatter(text) {
   const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(text);
   if (!m) return { fm: {}, body: text };
-  const fm = {};
-  for (const line of m[1].split(/\r?\n/)) {
-    const k = /^([A-Za-z_][\w-]*):\s*(.*)$/.exec(line);
+  const fm = {}, lines = m[1].split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const k = /^([A-Za-z_][\w-]*):(?:\s+(.*)|\s*)$/.exec(lines[i]);
     if (!k) continue;
-    let v = k[2].trim();
-    if (v.startsWith('[') && v.endsWith(']')) v = v.slice(1, -1).split(',').map(x => x.trim()).filter(Boolean);
-    fm[k[1]] = v;
+    let v = (k[2] || '').trim();
+    const more = []; while (i + 1 < lines.length && (/^\s+\S/.test(lines[i + 1]) || /^- /.test(lines[i + 1]) || lines[i + 1].trim() === '' && i + 2 < lines.length && /^\s+\S/.test(lines[i + 2]))) more.push(lines[++i]);
+    if (!v && more.length && more.every(l => /^\s*- /.test(l) || !l.trim())) { fm[k[1]] = more.filter(l => l.trim()).map(l => unquote(l.replace(/^\s*- /, ''))); continue; }
+    if (/^[|>][-+]?$/.test(v)) { const ind = Math.min(...more.filter(l => l.trim()).map(l => /^\s*/.exec(l)[0].length)); const body = more.map(l => l.slice(ind)); fm[k[1]] = (v[0] === '|' ? body.join('\n') : body.join(' ').replace(/ {2,}/g, ' ')).replace(/\s+$/, ''); continue; }
+    if (more.length) v = [v, ...more.map(l => l.trim())].filter(Boolean).join(' ');
+    if (v.startsWith('[') && v.endsWith(']')) { fm[k[1]] = v.slice(1, -1).split(',').map(x => unquote(x)).filter(Boolean); continue; }
+    fm[k[1]] = unquote(v);
   }
   return { fm, body: text.slice(m[0].length) };
 }

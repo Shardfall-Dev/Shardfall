@@ -1,0 +1,77 @@
+{
+ "slug": "life-01-an-evening-in-town",
+ "series": "life",
+ "pillar": "A world to live in",
+ "phase": "a",
+ "title": "An Evening in Town — Anniabreen Online",
+ "hook": "Some days, you just live here.",
+ "truth": [
+  "A2",
+  "E5"
+ ],
+ "music": {
+  "cue": "s2-inn",
+  "start": 2,
+  "gain": 0.5
+ },
+ "voice": {
+  "name": "am_michael",
+  "speed": 0.92
+ },
+ "lines": [
+  {
+   "at": 0.6,
+   "text": "Not every day in Anniabreen is a fight."
+  },
+  {
+   "at": 5.4,
+   "text": "Ships come in at the Royal Docks. The streets of Vespar fill up."
+  },
+  {
+   "at": 11.2,
+   "text": "And at night, the inns of Abeerdoom keep their lamps lit."
+  }
+ ],
+ "shots": [
+  {
+   "id": "docks",
+   "from": "royal-docks",
+   "seconds": 5.5
+  },
+  {
+   "id": "vespar",
+   "from": "vespar-street",
+   "seconds": 5,
+   "dissolve": true
+  },
+  {
+   "id": "inn",
+   "from": "inn-interior",
+   "seconds": 6,
+   "dissolve": true
+  }
+ ],
+ "thumb": {
+  "shot": "inn",
+  "t": 3.0,
+  "text": "Some days, you just live here"
+ },
+ "end": {
+  "line": "Coming December 2026",
+  "seconds": 3
+ },
+ "copy": {
+  "youtube_title": "An Evening in Town | Anniabreen Online",
+  "short_title": "Some days, you just live here. #AnniabreenOnline",
+  "description": "The Royal Docks of Abeerdoom, a street in Vespar and an inn at night. Anniabreen Online is a classic-inspired isometric sandbox MMORPG in your browser. Filmed in the game. Coming December 2026.",
+  "caption": "Some days you just live here. Anniabreen Online, a classic isometric sandbox MMORPG in your browser. Coming December 2026.",
+  "post": "Not every day is a fight. Docks, streets and an inn at night in Anniabreen, filmed in the game.",
+  "hashtags": [
+   "#AnniabreenOnline",
+   "#MMORPG",
+   "#sandbox",
+   "#indiegame",
+   "#cozy"
+  ]
+ }
+}
