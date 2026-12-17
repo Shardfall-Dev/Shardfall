@@ -531,6 +531,15 @@ export class World {
       creatureHitsFolk: (c, nid) => this.creatureHitsFolk(c, nid),
       raidIdle: c => { const R = this.raidsOf(c.realmId); return !!R && R.idle(c); },
       creatureGone: (c, died) => { const R = this.raids.get(c.realmId); if (R) R.gone(c, died); } };
+    /* 2026-12-17 (AI audit, AI-04): navigation telemetry in /api/metrics: the townsfolk's search queue (walkers waiting, the oldest
+       wait, the longest without nodes now and at worst, waits of recent searches p50/p95/p99/max in seconds, the budget's use), and
+       walkers stuck now; summed or maxed over the realms */
+    this.metrics.gauge('nav', () => {
+      const o: Record<string, number> = { pending: 0, walking: 0, stuckNow: 0, queueAgeMax: 0, starveMax: 0, starvePeak: 0, waitP50: 0, waitP95: 0, waitP99: 0, waitMax: 0, searches: 0, cached: 0, gaveUp: 0, jumps: 0, nodes: 0, fullTicks: 0, timeTicks: 0 };
+      const sum = ['pending', 'walking', 'stuckNow', 'searches', 'cached', 'gaveUp', 'jumps', 'nodes', 'fullTicks', 'timeTicks'];
+      for (const f of this.folk.values()) { const s = f.stats as unknown as Record<string, number>; for (const k in o) o[k] = sum.includes(k) ? o[k] + (s[k] || 0) : Math.max(o[k], s[k] || 0); }
+      return { folk: o };
+    });
   }
 
   start() { if (this.timer) return; let next = Date.now() + P.TICK_MS; const loop = () => { const t0 = performance.now(), late = Math.max(0, Date.now() - next); try { this.step(); } catch (e) { this.fault('tick', e); } const dt = performance.now() - t0; this.metrics.tick(dt, late); this.stats.lastStepMs = dt; this.stats.totalStepMs += dt; if (dt > this.stats.maxStepMs) this.stats.maxStepMs = dt; if (dt > P.TICK_MS) this.stats.overruns++; next += P.TICK_MS; const wait = Math.max(0, next - Date.now()); if (wait === 0) next = Date.now(); this.timer = setTimeout(loop, wait); }; this.timer = setTimeout(loop, P.TICK_MS); }
