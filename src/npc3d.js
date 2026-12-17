@@ -83,6 +83,7 @@ function n3Look(e) {
 /* the simulation's state → the 3D clip and frame (visual only) */
 function n3Clip(e, L) {
   const n = c => (HERO3D.clips[c] || { n: 1 }).n, atk = HERO3D.families[L.fam] || 'Bash1h';
+  if (e._rideOn && HERO3D.clips.Ride) return e._rideOn;   // in the saddle (src/mounts.js rideSeat)
   if (e.downed) return ['Death', n('Death') - 1];
   if (e.kind === 'mon') { if (e.state === 'tele') return [atk, 2]; if (e.state === 'strike' || (e.state === 'rec' && GT - (e.st || 0) < .25)) return [atk, 5]; }
   if (e.lunge) return [atk, Math.min(n(atk) - 1, Math.floor(e.lunge * n(atk)))];

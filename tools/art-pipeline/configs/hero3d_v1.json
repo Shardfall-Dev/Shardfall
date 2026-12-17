@@ -14,11 +14,11 @@
              "Run": "assets/art/ludo/hero-male-clips/v1.2.0/clips/run.glb", "WarIdle": "assets/art/ludo/hero-male-clips/v1.2.0/clips/idle.glb", "WarMace": "assets/art/ludo/hero-male-clips/v1.1.0/clips/war_idle_mace.glb",
              "WarWalk": "assets/art/ludo/hero-male-clips/v1.2.0/clips/war_walk.glb", "WarRun": "assets/art/ludo/hero-male-clips/v1.2.0/clips/war_run.glb",
              "Bash1h": "assets/art/ludo/hero-male-clips/v1.1.0/clips/bash1h_overhead.glb", "Slash1h": "assets/art/ludo/hero-male-clips/v1.1.0/clips/slash1h.glb",
-             "Thrust1h": "assets/art/ludo/hero-male-clips/v1.1.0/clips/thrust1h.glb", "Overhead2h": "assets/art/ludo/hero-male-clips/v1.1.0/clips/overhead2h.glb",
-             "Polearm": "assets/art/ludo/hero-male-clips/v1.1.0/clips/polearm.glb", "Bow": "assets/art/ludo/hero-male-clips/v1.1.0/clips/bow.glb",
+             "Thrust1h": "assets/art/ludo/hero-male-clips/v1.1.0/clips/thrust1h.glb#stay", "Overhead2h": "assets/art/ludo/hero-male-clips/v1.1.0/clips/overhead2h.glb",
+             "Polearm": "assets/art/ludo/hero-male-clips/v1.1.0/clips/polearm.glb#stay", "Bow": "assets/art/ludo/hero-male-clips/v1.3.0/clips/bow_notch.glb@0:1.6+assets/art/ludo/hero-male-clips/v1.3.0/clips/bow_aim.glb@0:0.3+assets/art/ludo/hero-male-clips/v1.3.0/clips/bow_shoot.glb#nocycle",
              "Crossbow": "assets/art/ludo/hero-male-clips/v1.1.0/clips/crossbow.glb", "Block": "assets/art/ludo/hero-male-clips/v1.1.0/clips/block.glb",
              "Cast1h": "assets/art/ludo/hero-male-clips/v1.0.0/clips/cast1h_cast_projectile.glb", "Hit": "assets/art/ludo/hero-male-clips/v1.0.0/clips/hit_hit_front_heavy.glb",
-             "Death": "assets/art/ludo/hero-male-clips/v1.0.0/clips/death_death_backward.glb"},
+             "Death": "assets/art/ludo/hero-male-clips/v1.0.0/clips/death_death_backward.glb", "Ride": "pose:assets/art/ludo/ride-pose/male_walk.json", "RideRun": "pose:assets/art/ludo/ride-pose/male_run.json"},
    "outfits": "assets/art/ludo/outfits/v1.0.0/model/%s_rigged.glb"
   },
   "female": {
@@ -27,11 +27,11 @@
              "Run": "assets/art/ludo/hero-female-clips/v1.2.0/clips/run.glb", "WarIdle": "assets/art/ludo/hero-female-clips/v1.2.0/clips/idle.glb", "WarMace": "assets/art/ludo/hero-female-clips/v1.1.0/clips/war_idle_mace.glb",
              "WarWalk": "assets/art/ludo/hero-female-clips/v1.2.0/clips/war_walk.glb", "WarRun": "assets/art/ludo/hero-female-clips/v1.2.0/clips/war_run.glb",
              "Bash1h": "assets/art/ludo/hero-female-clips/v1.1.0/clips/bash1h_overhead.glb", "Slash1h": "assets/art/ludo/hero-female-clips/v1.1.0/clips/slash1h.glb",
-             "Thrust1h": "assets/art/ludo/hero-female-clips/v1.1.0/clips/thrust1h.glb", "Overhead2h": "assets/art/ludo/hero-female-clips/v1.1.0/clips/overhead2h.glb",
-             "Polearm": "assets/art/ludo/hero-female-clips/v1.1.0/clips/polearm.glb", "Bow": "assets/art/ludo/hero-female-clips/v1.1.0/clips/bow.glb",
+             "Thrust1h": "assets/art/ludo/hero-female-clips/v1.1.0/clips/thrust1h.glb#stay", "Overhead2h": "assets/art/ludo/hero-female-clips/v1.1.0/clips/overhead2h.glb",
+             "Polearm": "assets/art/ludo/hero-female-clips/v1.1.0/clips/polearm.glb#stay", "Bow": "assets/art/ludo/hero-male-clips/v1.3.0/clips/bow_notch.glb@0:1.6+assets/art/ludo/hero-male-clips/v1.3.0/clips/bow_aim.glb@0:0.3+assets/art/ludo/hero-male-clips/v1.3.0/clips/bow_shoot.glb#nocycle",
              "Crossbow": "assets/art/ludo/hero-female-clips/v1.1.0/clips/crossbow.glb", "Block": "assets/art/ludo/hero-female-clips/v1.1.0/clips/block.glb",
              "Cast1h": "assets/art/ludo/hero-female-clips/v1.0.0/clips/cast1h_cast_projectile.glb", "Hit": "assets/art/ludo/hero-female-clips/v1.0.0/clips/hit_hit_front_heavy.glb",
-             "Death": "assets/art/ludo/hero-female-clips/v1.0.0/clips/death_death_backward.glb"},
+             "Death": "assets/art/ludo/hero-female-clips/v1.0.0/clips/death_death_backward.glb", "Ride": "pose:assets/art/ludo/ride-pose/female_walk.json", "RideRun": "pose:assets/art/ludo/ride-pose/female_run.json"},
    "outfits": "assets/art/ludo/outfits-female/v1.0.0/model/f_%s_rigged.glb"
   }
  },
@@ -55,7 +55,9 @@
   "Bash1h": {"n": 8, "fps": 12, "loop": false}, "Slash1h": {"n": 8, "fps": 12, "loop": false}, "Thrust1h": {"n": 8, "fps": 12, "loop": false},
   "Polearm": {"n": 8, "fps": 12, "loop": false}, "Bow": {"n": 8, "fps": 10, "loop": false, "turn_deg": -80},
   "Crossbow": {"n": 8, "fps": 10, "loop": false, "turn_deg": 70}, "Cast1h": {"n": 8, "fps": 10, "loop": false},
-  "Hit": {"n": 4, "fps": 10, "loop": false}, "Death": {"n": 8, "fps": 10, "loop": false}
+  "Hit": {"n": 4, "fps": 10, "loop": false}, "Death": {"n": 8, "fps": 10, "loop": false},
+  "Ride": {"n": 8, "fps": 12, "loop": true},
+  "RideRun": {"n": 8, "fps": 12, "loop": true}
  },
  "families": {
   "about": "game weapon family (src/rules.js fam) -> the attack clip; Ready and Walk use WarIdle and WarWalk",
@@ -84,11 +86,14 @@
   "gear": {"about": "single-slot worn clothing modelled from the body (armor_sets_v1.json outfits gear_*; make_armor_set.py on the master, then piece_core.py): shoes and boots draw the feet slot over any legs, cloth gloves the hands slot. The game picks them from the worn item (src/game.js h3Pieces).", "shoes": {"outfit": "gear_shoes", "slot": "feet"}, "boots": {"outfit": "gear_boots", "slot": "feet"}, "cloth": {"outfit": "gear_gloves", "slot": "hands"}},
   "derived": {"about": "sets with no Ludo outfit of their own: plates modelled in Blender over the base set's fitted outfit (armor bible M14 scale; dragon is the bone geometry in red scale until it gets its own art)",
    "bone": {"base": "leather", "script": "make_scale_set.py", "pattern": "bone"}, "dragon": {"base": "leather", "script": "make_scale_set.py", "pattern": "dragon"}}, "slots": ["legs", "feet", "chest", "arms", "hands"], "head_slot": "hair", "head_from": "common",
-  "order": ["legs", "feet", "chest", "arms", "hands", "hair"], "inset": 0.025,
+  "order": ["legs", "feet", "chest", "arms", "hands", "hair"], "inset": 0.025, "no_core_slots": ["legs"],
   "render": {"engine": "cycles", "cycles_samples": 16}},
  "helmets": {"about": "game item id -> armor_sets_v1.json ludo_items key: an overlay sheet over the outfit (v0.88, NPCs first). Every clip, since the head moves in all of them.",
   "open_helm": "open_helm", "closed_helm": "closed_helm", "norse_helm": "norse_helm", "bascinet": "bascinet", "plate_helm": "plate_helm", "great_helm": "plate_helm",
   "chain_coif": "chain_coif", "leather_cap": "leather_cap", "cloth_cap": "cloth_cap", "bone_helm": "bone_helm", "dragon_helm": "dragon_helm"},
+ "hair": {"about": "creator hairstyles and beards (src/creation.js ids; blender/make_hair.py): grey overlay sheets the game tints with the chosen colour. 'short' is the head the sheets already have.",
+  "male": ["hair_long", "hair_pageboy", "hair_ponytail", "hair_receding", "hair_mohawk", "beard_mustache", "beard_goatee", "beard_vandyke", "beard_short", "beard_long"],
+  "female": ["hair_long", "hair_pageboy", "hair_ponytail", "hair_buns", "hair_pigtails"]},
  "shields": {"about": "game item id -> ludo_items key: an overlay sheet on the left arm, rendered with the body as holdout (v0.88). Shields go with one-handed weapons, so two-handed attack clips are skipped.",
   "clips": ["Idle", "Walk", "Run", "WarIdle", "WarWalk", "WarRun", "Bash1h", "Slash1h", "Thrust1h", "Cast1h", "Hit", "Death"],
   "metal_shield": "metal_shield", "heater_shield": "heater_shield", "kite_shield": "kite_shield", "wooden_shield": "wooden_shield", "buckler": "wooden_shield"},

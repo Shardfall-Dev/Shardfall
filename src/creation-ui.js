@@ -129,7 +129,7 @@ function ccPreview() {
   const n = $('#ccpname'); if (n) n.textContent = CR.cleanName(CCD.name) || 'Unnamed';
   const t = $('#ccptpl'); if (t) t.textContent = ccTplName() + ' · ' + (CCD.look.body === 'female' ? 'Female' : 'Male');
   const p = CR.preview(CCD.stats), dv = $('#ccderived'); if (dv) dv.innerHTML = `<span>Health</span><b>${p.hp}</b><span>Stamina</span><b>${p.stam}</b><span>Mana</span><b>${p.mana}</b><span>Carry</span><b>${Math.round(p.carry)}</b>`;
-  const ws = $('#ccwnote'); if (ws) ws.textContent = 'The portrait shows every choice. In the world your traveller shows your body, skin tone, hair colour (or a bald head) and shirt colour; other hairstyles and beards are not in the world figures yet.';   // checked in the world on the 3D sprites (hero3d v1.1.0)
+  const ws = $('#ccwnote'); if (ws) ws.textContent = 'The portrait and your traveller in the world show your hairstyle, beard, colours and skin tone.';   // checked in the world on the 3D sprites (hero3d v1.1.0)
 }
 
 /* ---- markup helpers ---- */

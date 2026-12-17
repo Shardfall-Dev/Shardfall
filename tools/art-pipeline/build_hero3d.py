@@ -2,7 +2,7 @@
 in, packed sheets and the game's table out. Every step skips work whose output already exists, so a stopped run resumes.
 
     python3 tools/art-pipeline/build_hero3d.py [--blender PATH] [--work work/hero3d] [--bodies male,female]
-        [--outfits common,...] [--weapons longsword,...] [--helmets open_helm,...] [--shields metal_shield,...] [--necks plate_gorget,...] [--belts belt] [--pieces common,...] [--steps master,fit,weapons,render,pack,embed] [--jobs 2]
+        [--outfits common,...] [--weapons longsword,...] [--helmets open_helm,...] [--shields metal_shield,...] [--necks plate_gorget,...] [--belts belt] [--hair hair_long,beard_goatee,...] [--pieces common,...] [--steps master,fit,weapons,render,pack,embed] [--jobs 2]
         [--dirs S,SW,...] [--clips Walk,...] [--preview] [--force]
 
 Steps (each per body):
@@ -32,7 +32,7 @@ DIRS = ['S', 'SW', 'W', 'NW', 'N', 'NE', 'E', 'SE']
 
 def args():
     a = sys.argv[1:]; o = {'blender': os.environ.get('BLENDER', 'blender'), 'work': 'work/hero3d', 'bodies': None, 'outfits': None,
-                          'weapons': None, 'helmets': None, 'shields': None, 'necks': None, 'belts': None, 'pieces': None, 'steps': 'master,fit,weapons,render,pack,embed', 'jobs': '1', 'dirs': None, 'clips': None,
+                          'weapons': None, 'helmets': None, 'shields': None, 'necks': None, 'belts': None, 'hair': None, 'pieces': None, 'steps': 'master,fit,weapons,render,pack,embed', 'jobs': '1', 'dirs': None, 'clips': None,
                           'preview': False, 'force': False, 'config': 'tools/art-pipeline/configs/hero3d_v1.json', 'embed_to': 'src/hero3d-art.js'}
     i = 0
     while i < len(a):
@@ -76,6 +76,8 @@ def jobs_for(C, o, body):
         if o[kind] is not None: ks = [k for k in o[kind].split(',') if k in ks]
         cl = list(C['clips']) if pre in ('helm', 'neck', 'belt') else [c for c in T.get('clips', []) if c in C['clips']]
         J += [(pre + '_' + k, pre, cl) for k in ks]
+    for k in (C.get('hair') or {}).get(body, []):   # creator hairstyles and beards: grey overlay sheets (make_hair.py), every clip
+        if o['hair'] is None or k in o['hair'].split(','): J.append((k, 'hair', list(C['clips'])))
     PC = C.get('pieces') or {}   # per-piece armour layers (UO paperdoll stacking)
     ps = [s for s in PC.get('sets', []) if o['pieces'] is None or s in o['pieces'].split(',')]
     J += [('piece_' + s, 'piece', list(C['clips'])) for s in ps]
@@ -86,9 +88,9 @@ def jobs_for(C, o, body):
 def render_config(C, o, body, job, layer, clips):
     cfg = dict(C['render']); W = o['work']
     if layer == 'piece':
-        P = C['pieces']; cfg.update(P.get('render') or {}); cfg['layers'] = [{'id': 'body'}, {'id': 'core'}] + [{'id': sl, 'slot': sl, 'holdout': ['core']} for sl in piece_slots(C, job)]
+        P = C['pieces']; cfg.update(P.get('render') or {}); cfg['layers'] = [{'id': 'body'}, {'id': 'core'}] + [{'id': sl, 'slot': sl, 'holdout': [] if sl in P.get('no_core_slots', []) else ['core']} for sl in piece_slots(C, job)]
     else: cfg['layers'] = [{'id': 'body'}, {'id': 'outfit', 'slot': 'outfit', 'z': 5, 'holdout': []}] if layer == 'outfit' else \
-                    [{'id': 'body'}, {'id': 'head', 'slot': 'head', 'z': 18, 'holdout': ['body']}] if layer == 'helm' else \
+                    [{'id': 'body'}, {'id': 'head', 'slot': 'head', 'z': 18, 'holdout': ['body']}] if layer in ('helm', 'hair') else \
                     [{'id': 'body'}, {'id': 'shield', 'slot': 'shield', 'z': 14, 'holdout': ['body']}] if layer == 'shield' else \
                     [{'id': 'body'}, {'id': layer, 'slot': layer, 'z': 15, 'holdout': ['body']}] if layer in ('neck', 'belt') else \
                     [{'id': 'body'}, {'id': 'weapon', 'slot': 'weapon', 'z': 16, 'holdout': ['body']}]
@@ -166,13 +168,16 @@ def main():
                     dh = os.path.join(W, '%s_outfit_%s_hands.blend' % (body, s))
                     blender(o, hands, dv['script'], ['--pattern', dv['pattern'], '--out', os.path.abspath(os.path.join(ROOT, dh))], lg + '_plates.log'); hands = dh
                 blender(o, hands, 'piece_core.py', [os.path.abspath(os.path.join(ROOT, blend)), '--inset', str(C['pieces'].get('inset', 0.025))], lg + '_core.log')
+            if layer == 'hair' and 'weapons' in steps and stale(blend, o):
+                kind, style = job.split('_', 1)
+                blender(o, master, 'make_hair.py', ['--style', 'longbeard' if job == 'beard_long' else style, '--out', os.path.abspath(os.path.join(ROOT, blend))], os.path.join(ROOT, W, 'logs', '%s_%s.log' % (body, job)))
             gear = C.get('gear') or {}; gk = job[len(layer) + 1:]
             if layer in ('helm', 'neck', 'belt') and gk in gear and 'weapons' in steps and stale(blend, o):   # gear pieces: modelled from the body, no Ludo item
                 blender(o, master, 'make_gear_piece.py', ['--piece', gk, '--out', blend], os.path.join(ROOT, W, 'logs', '%s_%s.log' % (body, job)))
             elif layer in ('weapon', 'helm', 'shield', 'neck', 'belt') and 'weapons' in steps and stale(blend, o):
                 blender(o, master, 'make_armor_set.py', ['--sets', 'tools/art-pipeline/configs/armor_sets_v1.json', '--outfit', 'ludo.' + job[len(layer) + 1:], '--out', blend],
                         os.path.join(ROOT, W, 'logs', '%s_%s.log' % (body, job)))
-            rl = 'head' if layer == 'helm' else layer   # helmets sit in the master's "head" collection (make_armor_set links by slot)
+            rl = 'head' if layer in ('helm', 'hair') else layer   # helmets sit in the master's "head" collection (make_armor_set links by slot)
             if layer == 'piece':
                 if 'render' in steps:
                     cfgp, cfg = render_config(C, o, body, job, layer, clips); sl = piece_slots(C, job)
@@ -196,7 +201,7 @@ def main():
                     if p.returncode: raise SystemExit('build_hero3d: render %s %s failed, see %s' % (body, job, lf.name))
                 nf = sum(C['clips'][c]['n'] for c in clips) * len(dirs)
                 print('build_hero3d: rendered %s %s: %d frames in %.0f s (%.2f s/frame), %.0f min since start' % (body, job, nf, time.time() - tj, (time.time() - tj) / max(1, nf), (time.time() - t0) / 60), flush=True)
-            if 'pack' in steps: pack(C, o, body, job, rl, clips)
+            if 'pack' in steps: pack(C, o, body, job, rl, clips, edge=not job.startswith('beard_'))
     if 'embed' in steps: embed(C, o)
 
 
