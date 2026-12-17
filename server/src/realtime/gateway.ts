@@ -1063,7 +1063,7 @@ export class Gateway implements PageWorld, GuideWorld {
   private say(c: Conn, raw: string, reqId?: string) {
     const e = c.characterId ? this.presence.get(c.characterId) : null; if (!e) return;
     const t = CHAT.clean(raw); if (!t) return this.error(c, 'bad_payload', 'Nothing to say.', reqId);
-    if (GH.isRenounce(t) && this.world.actors.has(e.characterId)) { this.world.renounceGreenhand(e.characterId); return; }   // the Greenhand renouncing line: said twice, so heard before the repeat guard; the world answers the speaker alone
+    if (GH.isRenounce(t) && this.world.actors.has(e.characterId)) { this.world.renounceGreenhand(e.characterId); const ra = this.world.actors.get(e.characterId)!; if (ra.gh && !GH.active(ra.gh)) void this.persist([ra]); return; }   /* W4 QA: a revoked status is written at once, not with the 30 s save (a crash in between brought the Greenhand back) */   // the Greenhand renouncing line: said twice, so heard before the repeat guard; the world answers the speaker alone
     /* UOR-6: an order said aloud to the tillerman of the ship you stand on is obeyed and heard by those near, and is never held back
        as a repeat ("Forward one" said twice); the speech rate limit still holds (security review), and ship commands keep their pace */
     const order = this.world.actors.has(e.characterId) && this.world.shipOrderIn(e.characterId, t);
