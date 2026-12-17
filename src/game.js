@@ -2962,10 +2962,12 @@ function drawPlayer3D(g, e, x, y, still) {
   const wh = P.ghost ? null : h3Whole(), whim = wh && h3Sheet(body, wh.job, clip, false);
   const tn = P.ghost || N3.noTint || clip === 'Death' ? null : h3ClothTint();   // creator shirt colour (and dyed trousers) tint the worn linen
   const hairJ = HERO3D.pieces ? 'piece_' + HERO3D.pieces.head_from + '_' + HERO3D.pieces.head_slot : '', hairMode = P.ghost ? 0 : h3HairMode(P.equip && P.equip.head);   // a helmet hides the hair (the head piece carries the face and the hair together)
-  const hairIm = hairJ && !wh ? h3Sheet(body, hairJ, clip, false) : null;
+  const hairIm = hairJ && !wh ? h3Sheet(body, hairJ, clip, false) : null, LK = P.ghost ? null : h3LookOf(P);
   const ps = !wh && pcs && pcs.map(j => { const r = ((j, im) => {
     if (!im) return im;
-    if (j === hairJ && hairMode) return hairMode === 2 ? { skip: true } : { tint: h3FaceStrip(body + '/' + j + '/' + clip, im, e.sect || 0) };   // 2: closed helm, nothing of the head shows; 1: open helm, coif or cap, the face only
+    if (j === hairJ && hairMode) { if (hairMode === 2) return { skip: true }; const fs = LK && h3HeadStrip(body, clip, im, e.sect || 0, LK, true); return { tint: fs || h3FaceStrip(body + '/' + j + '/' + clip, im, e.sect || 0) }; }
+    if (j === hairJ && LK) { const hs = h3HeadStrip(body, clip, im, e.sect || 0, LK, false); return hs ? { tint: hs } : im; }   // the creator's hair colour, bald, skin tone
+    if (LK && LK.skin && /^piece_(common|work)_hands$/.test(j)) { const t0 = tn ? n3Strip({ key: 'pl' + body + j + tn.s + tn.t, body, shirt: tn.s, trous: tn.t, force: true }, clip, e.sect || 0, im) : null; return h3SkinEntry(body + '/' + j + '/' + clip + (t0 ? tn.s + tn.t : ''), t0 ? { tint: t0 } : im, e.sect || 0, LK.skin); }   // 2: closed helm, nothing of the head shows; 1: open helm, coif or cap, the face only
     const pm = /^piece_(leather|chain|plate|boots|shoes)_(legs|feet|chest|arms|hands)$/.exec(j), mit = pm && (P.equip || {})[/^(boots|shoes)$/.test(pm[1]) ? 'feet' : pm[2] === 'feet' ? 'legs' : pm[2]];   // GM-003: armour pieces in their material (feet follow the leggings; worn boots and shoes take their own hide)
     if (pm) { const st = mit ? matStrip(body + '/' + j + '/' + clip, im, e.sect || 0, matTintSpec(mit), true) : null; return st ? { tint: st } : im; }
     if (!tn || !/^piece_(common|work)_/.test(j)) return im; const st = n3Strip({ key: 'pl' + body + j + tn.s + tn.t, body, shirt: tn.s, trous: tn.t, force: true }, clip, e.sect || 0, im); return st ? { tint: st } : im; })(j, h3Sheet(body, j, clip, false)); return r && j !== hairJ && hairIm ? h3Unhair(r, hairIm, e.sect || 0) : r; });
@@ -2976,6 +2978,12 @@ function drawPlayer3D(g, e, x, y, still) {
   const over = (j, it) => matOver(g, body, j, clip, fr, e.sect || 0, it, X, Y, true);   // v0.88: shield, weapon, helmet overlays (src/npc3d.js), each in its material (src/mattint.js)
   over(nj, q.neck); over(bj, q.belt); over(sj, q.shield); over(wj, q.weapon); over(hj, q.head);   // neck and belt first: the helmet, weapon and shield sit over them
   return true;
+}
+/* another character's figure through the very same code (the creator's world preview): drawPlayer3D reads the player, so the
+   character stands in for P during the call. ch = { look, equip }; clip and frame are given. */
+function drawFigure3D(g, ch, clip, fr, sect, x, y) {
+  const P0 = P; P = Object.assign({ equip: {}, ghost: false }, ch);
+  try { return drawPlayer3D(g, { sect, speed: 0, clipAt: [clip, fr] }, x, y, true); } finally { P = P0; }
 }
 /* stack one frame of each piece back to front, then outline the whole figure once (piece sheets carry no outline, so no seams
    are drawn inside the body); the pack step's outline is 1 px, 4-neighbour, in the same brown */
@@ -2989,6 +2997,60 @@ function h3FaceStrip(key, im, sect) {
   const d = g.getImageData(0, 0, c.width, C), a = d.data;
   for (let i = 0; i < a.length; i += 4) { if (!a[i + 3]) continue; const r = a[i], gg = a[i + 1], b = a[i + 2]; if (!((r >= 140 && r - b >= 48) || (r + gg + b) / 3 >= 160)) a[i + 3] = 0; }
   g.putImageData(d, 0, 0); return c;
+}
+/* the creator's look on the 3D figure (hair colour, bald, skin tone). The sheets are rendered with one head (one hairstyle, light skin,
+   brown hair) and no beards, so the look is applied to the head piece's pixels: the hair is told apart from the face by the
+   same frame of outfit_common_helmed (Blender's hairless render of the same head, tools/art-pipeline/blender/strip_hair.py):
+   pixels that are empty there are hair above the skull, pixels clearly darker than the bare scalp there are hair lying on it.
+   Hair takes the chosen colour keeping its shading; bald drops the first and shows the bare scalp for the second; skin pixels
+   (face and the bare hands) shift from the rendered light tone to the chosen tone. Hairstyles other than the rendered one and
+   beards need their own renders (docs/art/PAPERDOLL_ART.md). Strips are kept in a bounded cache (the creator can click through
+   every colour). */
+const H3_SKIN0 = [0xd0, 0xa0, 0x80];   // CR.SKIN 'light': the tone the sheets were rendered in
+function h3LookOf(ch) {
+  const L = ch && ch.look, C = SF.CREATION; if (!L || !C) return null;
+  const hx = h => { const m = /^#([0-9a-f]{6})$/i.exec(h || ''); return m ? [parseInt(m[1].slice(0, 2), 16), parseInt(m[1].slice(2, 4), 16), parseInt(m[1].slice(4, 6), 16)] : null; };
+  const sk = hx((C.SKIN_ID[L.skinTone] || {}).hex), hc = hx((C.HCOL_ID[L.hairColor] || {}).hex), bald = L.hairStyle === 'bald';
+  const skin = sk && (sk[0] !== H3_SKIN0[0] || sk[1] !== H3_SKIN0[1] || sk[2] !== H3_SKIN0[2]) ? sk.map((v, i) => v / H3_SKIN0[i]) : null;
+  if (!skin && !hc && !bald) return null;
+  return { skin, hair: hc, bald, key: (L.skinTone || '') + '/' + (bald ? 'bald' : L.hairColor || '') };
+}
+function h3LookCache(k, make) {
+  if (!H3.looks) H3.looks = new Map(); let c = H3.looks.get(k); if (c) { H3.looks.delete(k); H3.looks.set(k, c); return c; }
+  c = make(); if (!c) return null; H3.looks.set(k, c); while (H3.looks.size > 48) H3.looks.delete(H3.looks.keys().next().value); return c;
+}
+const h3Lum = (a, i) => a[i] * .299 + a[i + 1] * .587 + a[i + 2] * .114;
+const h3Skin = (a, i, F) => { for (let j = 0; j < 3; j++) { const v = a[i + j] * F[j]; a[i + j] = v > 255 ? 255 : v; } };
+/* the head piece in the look; faceOnly: under an open helmet, coif or cap (no hair at all). null while the hairless sheet loads. */
+function h3HeadStrip(body, clip, im, sect, LK, faceOnly) {
+  const H = HERO3D.have[body]; if (!H || !H.outfit_common_helmed || H.outfit_common_helmed.indexOf(clip) < 0) return null;
+  const hm = h3Sheet(body, 'outfit_common_helmed', clip, false); if (!hm) return null;
+  return h3LookCache(body + '/' + clip + '/' + sect + '/' + (LK ? LK.key : '') + (faceOnly ? '/face' : ''), () => {
+    const C = HERO3D.cell[0], w = im.width, c = document.createElement('canvas'); c.width = w; c.height = C; const g = c.getContext('2d');
+    g.drawImage(hm, 0, sect * C, w, C, 0, 0, w, C); const b = g.getImageData(0, 0, w, C).data; g.clearRect(0, 0, w, C);
+    g.drawImage(im, 0, sect * C, w, C, 0, 0, w, C); const d = g.getImageData(0, 0, w, C), a = d.data, F = LK && LK.skin, T = LK && LK.hair;
+    const hair = new Uint8Array(a.length >> 2); let ls = 0, ln = 0;
+    for (let i = 0, p = 0; i < a.length; i += 4, p++) { if (a[i + 3] <= 40) continue; if (b[i + 3] <= 40) hair[p] = 1; else if (h3Lum(a, i) < h3Lum(b, i) - 25) hair[p] = 2; if (hair[p]) { ls += h3Lum(a, i); ln++; } }
+    const lref = ln ? ls / ln : 80;
+    for (let i = 0, p = 0; i < a.length; i += 4, p++) {
+      if (a[i + 3] <= 40) continue; const h = hair[p];
+      if (h && (faceOnly || (LK && LK.bald))) { if (h === 1 || faceOnly) { a[i + 3] = 0; continue; } a[i] = b[i]; a[i + 1] = b[i + 1]; a[i + 2] = b[i + 2]; if (F) h3Skin(a, i, F); continue; }   // bald: the bare scalp of the hairless render
+      if (h) { if (!T) continue; const k = h3Lum(a, i) / lref; for (let j = 0; j < 3; j++) { const v = k > 1 ? T[j] + (255 - T[j]) * Math.min(.35, (k - 1) * .3) : T[j] * k; a[i + j] = v > 255 ? 255 : v; } continue; }
+      if (F) h3Skin(a, i, F);
+    }
+    g.putImageData(d, 0, 0); return c;
+  });
+}
+/* the bare hands of the common and work clothes in the skin tone (entry: a sheet, or { tint } a one-row strip) */
+function h3SkinEntry(key, entry, sect, F) {
+  const src = entry.tint || entry; if (!src || !src.width) return entry;
+  const out = h3LookCache('sk/' + key + '/' + sect + '/' + F.join(','), () => {
+    const C = HERO3D.cell[0], w = src.width, c = document.createElement('canvas'); c.width = w; c.height = C; const g = c.getContext('2d');
+    g.drawImage(src, 0, entry.tint ? 0 : sect * C, w, C, 0, 0, w, C); const d = g.getImageData(0, 0, w, C), a = d.data;
+    for (let i = 0; i < a.length; i += 4) { if (!a[i + 3]) continue; const r = a[i], b = a[i + 2]; if (r - b >= 30 && r >= a[i + 1]) h3Skin(a, i, F); }   // warm skin; cuffs and outline stay
+    g.putImageData(d, 0, 0); return c;
+  });
+  return out ? { tint: out } : entry;
 }
 /* every non-common armour set's piece sheets carry a copy of the head with that set's own hair, bigger than the real head piece, so hair
    showed round helmets and above plate and mail. The real head (HERO3D.pieces.head_from) is the one head: hair-coloured pixels of the
@@ -4781,7 +4843,8 @@ function tapWorld(sx, sy) {
   if (PICKT && hits.length && pickTap(hits)) return;   // a skill waiting for its target
   if (hits.length > 1 && hits[0].kind !== hits[1].kind && Math.abs(dist(hits[0], hits[1])) < .8) { PICK = hits.slice(0, 5); return openPanel('picker'); }
   if (hits.length) { if (hits[0].kind === 'corpse') { P.sel = hits[0]; if (dist(hits[0], P) <= 2.2) return interact(); return log('Walk next to the remains to loot them.'); }
-    const again = P.sel === hits[0]; P.sel = hits[0]; if (P.sel.kind === 'mon') P.sel.nameUntil = GT + 3;
+    const again = P.sel === hits[0], quick = performance.now() - (P._selAt || 0) < 700; P.sel = hits[0]; P._selAt = performance.now(); if (P.sel.kind === 'mon') P.sel.nameUntil = GT + 3;
+    if (again && quick && !P.war && typeof openPaperdoll === 'function' && openPaperdoll(hits[0])) return;   // in peace, the classic double-click on a person opens their paper doll (src/paperdoll.js)
     if (again && P.war && !P.armed && (hits[0].kind === 'mon' && alive(hits[0]) && !isAlly(hits[0]) || hits[0].kind === 'npc' && npcUp(hits[0]))) armOn(hits[0]);   // war mode: the second tap attacks (the classic double-click); in peace a tap only selects
     return; }
   if (typeof shipTap === 'function' && shipTap(w)) return;   // a tap on a ship's deck (src/ships.js)
