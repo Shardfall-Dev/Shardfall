@@ -18,7 +18,7 @@ two hundred paces outside the capital's gates hold only gentle wildlife. Use the
 
 ## Before you begin: make a character
 
-The creator has four steps: your name and look, a starting profession, your stats and skills, and a starting town. The
+The creator has three steps: your name and look, a starting profession, and your stats and skills. The
 **profession is only a bundle**. It is a convenient set of starting skills and stats, and you can change every number or build
 your own with the *Advanced* choice.
 
@@ -26,9 +26,8 @@ your own with the *Advanced* choice.
 - You pick up to **three** starting skills and share **100** points between them, up to 50 in each.
 - Every other skill starts at 0 and rises as you use it.
 
-**Abeerdoom**, the capital, is the starting town the creator picks for you and the one with the first lessons. You may choose
-another town in the last step (Vespar, Mynoc, Moonglen, Brackenwold or the small harbour of Saltmarsh Quay); wherever you
-start, you bind to its shrine and a healer is near.
+Every new character begins in **Abeerdoom**, the capital, where the first lessons are, and binds to its shrine. The other
+towns are a road or a boat away.
 
 ## The first hour
 
