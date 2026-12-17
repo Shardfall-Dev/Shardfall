@@ -32,5 +32,6 @@ persistent realm, 20–50 players) and **Public launch**. Rows: [LAUNCH_TRACKER.
 | Item and gold conservation | 0 violations (journal supply = what exists) | CONSERVATION.md, db:status drift |
 | Memory | flat over a 24 h soak (no growth trend beyond GC noise), under 70 % of the machine | brief |
 | Fly CPU quota | balance not trending to zero over a 2 h hold at the certified population | Fly metrics (baseline 6.25 % per shared vCPU) |
-| Capacity headroom | certified number = the largest stage passing all of the above, minus 30 % | lead's proposal, owner to confirm |
+| Launch capacity (owner, 2026-12-17) | **at least 100 concurrent players**, measured headroom to about 200, on the production machine size | owner: "server needs to be ready for at least 100 players, maybe more" |
+| Capacity headroom | certified number = the largest stage passing all of the above, minus 30 % (so 100 needs a passing 150 stage; 200 headroom needs about 250-300) | lead's proposal |
 | Restore | identical comparison; RTO and RPO within the numbers agreed in PL-02-06 | BACKUPS.md |
