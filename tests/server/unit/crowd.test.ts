@@ -63,8 +63,13 @@ test('interest: a body moved far away in one go (a teleport) leaves the view, an
    while it scans. This plays a busy random scene (walkers, teleports, hiding, a second realm, piles on the ground, joins and
    leaves) and checks, tick by tick and viewer by viewer, that what is sent is what the plain scan it replaced sends: the same
    enters in the same order, the same move rows in the same order, the same leavers. */
-test('interest: the cell snapshots send exactly what the plain per-body scan sent', () => {
-  const RAD = 10, CELL = 16, LEAVE_MARGIN = 4, ENTER = 40;
+test('interest: the cell snapshots send exactly what the plain per-body scan sent', () => snapshotsMatchPlain(10, { leaves: 300 }));
+/* tick cost (200 players, 2026-12-17): at the real view radius (P.VIEW_RADIUS, 40) most cells lie wholly inside a viewer's view, and
+   such a cell is read without a realm or radius test per body (a cell shared with the second realm, or reaching past the radius,
+   still takes the full test): the same scene there */
+test('interest: at the real view radius, cells wholly in view send exactly what the plain scan sent', () => snapshotsMatchPlain(P.VIEW_RADIUS, { leaves: 30 }));
+function snapshotsMatchPlain(RAD: number, min: { leaves: number }) {
+  const CELL = 16, LEAVE_MARGIN = 4, ENTER = 40;
   const w = new World(T, { viewRadius: RAD, creatures: { data: loadPopulation(ROOT, T), sim: adapter.loadSim(), clock: worldClock(adapter.loadSim(), () => CLOCK_EPOCH_MS), seed: 5 }, combat: { SF, seed: 9 } });
   const out: [Actor, string, any][] = []; w.setSink((a, t, q) => out.push([a, t, q])); w.openRealm('anniabreen'); const p = openStrip(12);
   let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
@@ -106,5 +111,35 @@ test('interest: the cell snapshots send exactly what the plain per-body scan sen
       assert.deepEqual(got, want, `tick ${t}, viewer ${v.characterId}`); checked++; enters += want.enters.length; leaves += want.leaves.length; moves += want.moves.length;
     }
   }
-  assert.ok(checked > 8000 && enters > 500 && leaves > 300 && moves > 5000, `a busy scene (${checked} views, ${enters} enters, ${leaves} leaves, ${moves} rows)`);
+  assert.ok(checked > 8000 && enters > 500 && leaves > min.leaves && moves > 5000, `a busy scene (${checked} views, ${enters} enters, ${leaves} leaves, ${moves} rows)`);
+}
+
+/* tick cost (200 players, 2026-12-17): the creatures that step each tick (activeCreatures) are found once per grid cell the characters
+   stand in, with a mark per cell instead of a set; they must be the same creatures in the same order as the plain walk (the order
+   is the order they step in, and so how the realm's random numbers fall) */
+test('creatures that step: the same creatures in the same order as the plain walk over every character\'s cells', () => {
+  const CELL = 16, sim = adapter.loadSim();
+  const w = new World(T, { creatures: { data: loadPopulation(ROOT, T), sim, clock: worldClock(sim, () => CLOCK_EPOCH_MS), seed: 5 }, combat: { SF, seed: 9 } });
+  w.setSink(() => {}); w.openRealm('anniabreen'); w.openRealm('elsewhere');
+  const grid: Map<number, Set<any>> = (w as any).grid, host = (w as any).host;
+  const plain = (realm: string, r: number) => {
+    const span = Math.ceil(r / CELL), cells = new Set<number>();
+    for (const a of w.actors.values()) { if (a.realmId !== realm) continue; const cx = Math.floor(a.s.x / CELL), cy = Math.floor(a.s.y / CELL); for (let gy = cy - span; gy <= cy + span; gy++) for (let gx = cx - span; gx <= cx + span; gx++) cells.add(gy * 4096 + gx); }
+    const list: number[] = []; for (const k of cells) { const g = grid.get(k); if (g) for (const o of g) if (o.kind === 'creature' && o.realmId === realm) list.push(o.nid); }
+    return list;
+  };
+  let seed = 3; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const spots = Object.values(T.spawns) as { x: number; y: number }[]; let made = 0, compared = 0, most = 0;
+  for (let round = 0; round < 12; round++) {
+    for (let i = 0; i < 25; i++) {   // a crowd in one town (many characters in one cell), others spread, a few in a second realm, one at the map's edge
+      const s = round % 4 === 3 && i === 0 ? { x: 3, y: 3 } : i < 10 ? spots[0] : rnd() < .5 ? spots[Math.floor(rnd() * spots.length)] : { x: rnd() * W.W, y: rnd() * W.H };
+      const id = 'c' + made++; w.add({ characterId: id, accountId: 'acc-' + id, realmId: i % 9 === 8 ? 'elsewhere' : 'anniabreen', info: info(id), position: { x: s.x + rnd() * 30 - 15, y: s.y + rnd() * 30 - 15 }, stam: 50, ctx });
+    }
+    for (let t = 0; t < 5; t++) w.step();
+    for (const realm of ['anniabreen', 'elsewhere']) for (const r of [56, 46, 20]) {
+      const got: number[] = []; host.activeCreatures(realm, r, (c: any) => got.push(c.nid));
+      assert.deepEqual(got, plain(realm, r), `round ${round}, ${realm}, radius ${r}`); compared++; most = Math.max(most, got.length);
+    }
+  }
+  assert.ok(compared === 72 && most > 200, `compared ${compared} walks, up to ${most} creatures`);
 });
