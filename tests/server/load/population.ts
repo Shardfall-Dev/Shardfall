@@ -153,6 +153,9 @@ export interface Tally {
      steals tried and stolen; PvP targets taken, blows between characters heard by the fighters, Greenhand standings renounced */
   crafts: number; crafted: number; casts: number; meditations: number; tames: number; tamed: number; freed: number;
   snoops: number; steals: number; stolen: number; pvpEngages: number; pvpBlows: number; renounced: number; bandages: number;
+  /* QA audit LV11: what each role tried, what the server confirmed back to it (a value command answered 'saved', a stroke that gave ore, a piece
+     made, a pet tamed, a theft that took something, a blow between fighters) and what it refused; per-message rate limits are counted apart */
+  roles: Partial<Record<Role, { tries: number; done: number; refused: number }>>; rateLimited: number; savedBy: Record<string, number>;
   createMs: number[];           // character creation (POST) times, this run's new characters only
   /* deaths / restores: alive to ghost and back, from the bot's own state; targetsGone: a hunter's target left its view (killed, fled or out of sight) */
   closed: { role: Role; code: number; reason: string }[];   // closes nobody asked for
@@ -161,7 +164,9 @@ export interface Tally {
 export const newTally = (): Tally => ({ sent: 0, bytesIn: 0, msgsIn: 0, states: 0, welcomes: 0, refused: {}, errors: {}, engages: 0, targetsGone: 0, loots: 0, deaths: 0, restores: 0,
   strokes: 0, ore: 0, buys: 0, sells: 0, deposits: 0, withdrawals: 0, lines: 0, heard: 0, reconnects: 0, saved: 0, unsaved: 0,
   crafts: 0, crafted: 0, casts: 0, meditations: 0, tames: 0, tamed: 0, freed: 0, snoops: 0, steals: 0, stolen: 0, pvpEngages: 0, pvpBlows: 0, renounced: 0, bandages: 0,
-  createMs: [], closed: [], welcomeMs: [] });
+  roles: {}, rateLimited: 0, savedBy: {}, createMs: [], closed: [], welcomeMs: [] });
+/* the messages that are not a role's work (walking, logging in, taking war mode) */
+const NOT_WORK = new Set(['move', 'hello', 'war', 'resurrect']);
 
 const LINES = ['Well met!', 'Any orcs about?', 'Selling bandages, cheap.', 'Where is the bank?', 'Lovely day on the Quay.', 'Anyone for a hunt?', 'Hail and well met.', 'Watch out for rats.'];
 
@@ -199,8 +204,9 @@ export class Bot {
   leave() { this.leaving = true; try { this.ws?.close(); } catch { /* */ } }
   send(type: string, p: object, id?: string) {
     if (!this.ws || this.ws.readyState !== 1) return false;
-    this.ws.send(JSON.stringify({ v: P.PROTOCOL_VERSION, type, id: id || `b${this.i}-${++this.req}`, p })); this.t.sent++; return true;
+    this.ws.send(JSON.stringify({ v: P.PROTOCOL_VERSION, type, id: id || `b${this.i}-${++this.req}`, p })); this.t.sent++; if (!NOT_WORK.has(type)) this.work().tries++; return true;
   }
+  private work() { return this.t.roles[this.role] || (this.t.roles[this.role] = { tries: 0, done: 0, refused: 0 }); }
   private on(m: any) {
     const p = m.p || {};
     if (DEBUG_ROLE === this.role && !['state', 'actor.enter', 'actor.leave', 'folk', 'say', 'tiles'].includes(m.type)) console.log(`[${this.role} ${this.i}]`, JSON.stringify(m).slice(0, 300));
@@ -219,20 +225,21 @@ export class Bot {
       case 'inv': this.pack = p.pack || []; break;
       case 'counter': if (Array.isArray(p.bank)) this.bank = p.bank; break;
       case 'say': this.t.heard++; break;
-      case 'gather': if (p.k === 'stroke') { this.t.strokes++; if (p.qty) this.t.ore += p.qty; } else if (p.k === 'stop') this.mining = false; break;
-      case 'craft': if (p.k === 'made' && p.success) this.t.crafted++; else if (p.k === 'stop') { this.busy = false; this.nextAct = Date.now() + 1500; } break;
+      case 'gather': if (p.k === 'stroke') { this.t.strokes++; if (p.qty) { this.t.ore += p.qty; this.work().done++; } } else if (p.k === 'stop') this.mining = false; break;
+      case 'craft': if (p.k === 'made' && p.success) { this.t.crafted++; this.work().done++; } else if (p.k === 'stop') { this.busy = false; this.nextAct = Date.now() + 1500; } break;
       case 'combat':
-        if (p.k === 'saved') this.t.saved++; else if (p.k === 'unsaved') this.t.unsaved++;
-        else if (p.k === 'refused') { const k = (p.what || '?') + ':' + String(p.reason || '').slice(0, 40); this.t.refused[k] = (this.t.refused[k] || 0) + 1; if (p.what === 'gather') { this.mining = false; if (/exhausted/.test(String(p.reason))) this.moveOn = true; }
+        if (p.k === 'saved') { this.t.saved++; this.t.savedBy[p.what || '?'] = (this.t.savedBy[p.what || '?'] || 0) + 1; this.work().done++; } else if (p.k === 'unsaved') this.t.unsaved++;
+        else if (p.k === 'refused') { this.work().refused++; const k = (p.what || '?') + ':' + String(p.reason || '').slice(0, 40); this.t.refused[k] = (this.t.refused[k] || 0) + 1; if (p.what === 'gather') { this.mining = false; if (/exhausted/.test(String(p.reason))) this.moveOn = true; }
           if (['craft', 'pet', 'thief', 'cast'].includes(p.what)) { this.busy = false; this.release = null; this.nextAct = Math.max(this.nextAct, Date.now() + 3000); }
           if (['target', 'attack'].includes(p.what) && this.target) { this.avoid.set(this.target, Date.now() + 8000); this.target = 0; } }
         else if (p.k === 'pet') { if (['tamed', 'failed', 'stop', 'balked', 'unseen'].includes(p.ph)) { this.busy = false; this.nextAct = Date.now() + 1500; }
-          if (p.ph === 'tamed') { this.t.tamed++; const nid = this.taming; this.taming = 0; this.target = 0; if (nid) setTimeout(() => { if (this.send('pet', { op: 'release', nid })) this.t.freed++; }, 2000); } }
-        else if (p.k === 'theft') { if (p.ph === 'done') { this.busy = false; if (p.ok) this.t.stolen++; } else if (p.ph === 'stop') this.busy = false; }
+          if (p.ph === 'tamed') { this.t.tamed++; this.work().done++; const nid = this.taming; this.taming = 0; this.target = 0; if (nid) setTimeout(() => { if (this.send('pet', { op: 'release', nid })) this.t.freed++; }, 2000); } }
+        else if (p.k === 'theft') { if (p.ph === 'done') { this.busy = false; if (p.ok) { this.t.stolen++; this.work().done++; } } else if (p.ph === 'stop') this.busy = false; }
         else if (p.k === 'meditate' && p.ph !== 'begin') this.busy = false;
-        else if (p.pvp && this.role === 'pvp') this.t.pvpBlows++;
+        else if (p.k === 'spell' && p.ph === 'released') this.work().done++;   // the server let the spell go (reagents and mana taken)
+        else if (p.pvp && this.role === 'pvp') { this.t.pvpBlows++; this.work().done++; }
         break;
-      case 'error': if (p.code !== 'rate_limited') this.t.errors[p.code] = (this.t.errors[p.code] || 0) + 1; break;
+      case 'error': if (p.code === 'rate_limited') this.t.rateLimited++; else this.t.errors[p.code] = (this.t.errors[p.code] || 0) + 1; break;
     }
   }
 

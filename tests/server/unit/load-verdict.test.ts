@@ -7,7 +7,7 @@ import fs = require('node:fs');
 import os = require('node:os');
 import path = require('node:path');
 import cp = require('node:child_process');
-import { judge, type Sample, type Limits } from '../load/verdict';
+import { judge, workload, type Sample, type Limits } from '../load/verdict';
 const J = require('../load/soak-join.js');
 
 const ROOT = path.join(__dirname, '..', '..', '..');
@@ -126,4 +126,15 @@ test('LV09: missing or non-numeric sample fields fail', () => {
 });
 test('LV09: a restart seen only in uptime (counters restored from elsewhere) fails', () => {
   const d = day(); for (const p of d[3].r.series as any[]) p.uptimeS -= 4 * 3600; has(jfails(d), /s4 sample 0: the server restarted/);
+});
+
+/* ---------- LV11: a workload that decays into refusals is seen ---------- */
+const worked = (t: number, crafterDone: number, minerDone: number) => ({ ...mk(t), work: { crafter: { tries: t / 1000, done: crafterDone, refused: t / 2000 }, miner: { tries: t / 1000, done: minerDone, refused: 0 }, walker: { tries: 0, done: 0, refused: 0 } } });
+test('LV11: a working role that keeps trying but gets nothing confirmed late in the window is named, and fails with failIdleRoles', () => {
+  const ss = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(k => worked(k * 15000, Math.min(k, 4) * 3, k * 5));   // crafters stop succeeding half way, miners keep going
+  const w = workload(ss)!; assert.deepEqual(w.idleInLastQuarter, ['crafter']); assert.equal(w.roles.crafter.doneLastQuarter, 0); assert.ok(w.roles.miner.doneLastQuarter > 0);
+  const fails: string[] = []; judge('w', ss[0], ss[8], ss, played(0), played(50), [40], fails, L); assert.deepEqual(fails, []);   // report only by default
+  const strict: string[] = []; judge('w', ss[0], ss[8], ss, played(0), played(50), [40], strict, { ...L, failIdleRoles: true }); has(strict, /nothing confirmed in the last quarter.*crafter/);
+  const gaveUp = [0, 1, 2, 3, 4].map(k => ({ ...mk(k * 15000), work: { pvp: { tries: Math.min(k, 2), done: Math.min(k, 2) * 4, refused: 0 } } }));
+  assert.deepEqual(workload(gaveUp)!.idleInLastQuarter, ['pvp']);   // stopped trying altogether
 });
