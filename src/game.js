@@ -3209,9 +3209,9 @@ function bsLayoutPose(e, L) {
   if (at && e.impactT != null) { let ms = (GT - e.impactT) * 1000; for (let i = at.contactIndex; i < at.frames.length; i++) { if (ms < at.durationMs[i]) return { row: e.atkRow ?? row, col: at.frames[i], ph: i === at.contactIndex ? 'impact' : 'recover' }; ms -= at.durationMs[i]; } }
   if (A.hit && e.hitT != null) { const c = bsTimed(A.hit, (GT - e.hitT) * 1000); if (c != null) return { row, col: c, ph: 'hit' }; }
   const war = warOf(e);                                                                  // engaged: the stance clips when the pack has them (ready / stancewalk), else idle and walk
-  if (A.walk && e.speed > .3) { const w = (war && A.stancewalk) || A.walk, n = w.frames.length;
+  if (A.walk && e.speed > .3) { const run = A.run && (e.run ?? e.speed > 3.5), w = run ? A.run : (war && A.stancewalk) || A.walk, n = w.frames.length;
     const f = w.strideTiles ? Math.floor((((e._wd || 0) / w.strideTiles) % 1) * n) % n : Math.floor(((GT * 1000 + (e.id || 0) * 37) % w.durationMs.reduce((a, b) => a + b, 0)) / (w.durationMs[0] || 100)) % n;
-    return { row, col: w.frames[f], ph: 'walk' }; }
+    return { row, col: w.frames[f], ph: run ? 'run' : 'walk', step: f }; }
   const I = (war && (A.stance || A.ready)) || A.idle || { frames: [0], durationMs: [1000] }, tot = I.durationMs.reduce((a, b) => a + b, 0);
   return { row, col: bsTimed(I, (GT * 1000 + (e.id || 0) * 53) % tot, true), ph: war && I !== A.idle ? 'stance' : 'idle' };
 }
