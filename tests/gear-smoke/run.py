@@ -60,12 +60,12 @@ with sync_playwright() as p:
     for _ in range(10): J(pg, FRAME)
     check(J(pg, "__GEAR.strips.stats.built") == 0 and J(pg, "__GEAR.strips.strips.size") == 0, 'flag off: no layered strips are built or drawn')
     J(pg, "__SF.ACT.eqwin()"); pg.wait_for_timeout(150)
-    check(J(pg, "!!document.querySelector('#eqwin .doll') && !document.querySelector('#eqwin .gdoll')"), 'flag off: the paper doll shows the previous figure')
+    check(J(pg, "!!document.querySelector('#eqwin .doll, #eqwin .pdpaint, #eqwin .pdoll') && !document.querySelector('#eqwin .gdoll')"), 'flag off: the paper doll shows the previous figure (painted doll, 3D doll or plain)')
     pg.click('[data-a=gearart]'); pg.wait_for_timeout(200)
     check(J(pg, "__GEAR.on() && JSON.parse(localStorage.getItem('shardfall.settings')).gearArt === true"), '"New art" turns it on and remembers it')
     check(J(pg, "!!document.querySelector('#eqwin .gdoll') && document.querySelector('[data-a=gearart]').getAttribute('aria-pressed') === 'true'"), 'the paper doll switches to the new art at once')
     pg.click('[data-a=gearart]'); pg.wait_for_timeout(150)
-    check(J(pg, "!__GEAR.on() && !!document.querySelector('#eqwin .doll')"), '…and back')
+    check(J(pg, "!__GEAR.on() && !!document.querySelector('#eqwin .doll, #eqwin .pdpaint, #eqwin .pdoll')"), '…and back')
     check(not errs, 'no page errors (flag off)', errs[:3]); ctx.close()
 
     # ================= both bodies: paper dolls for every set, world sprites =================

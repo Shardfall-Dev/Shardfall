@@ -19,7 +19,7 @@ standfirst: Six old places below the hills and the shore, each with its own char
 Below the hills and the shore of Anniabreen lie halls nobody living built. Six of them are open to the traveller. Each has its own
 theme and its own difficulty tier, and inside each one the upper levels are the easier ones and every level down is harder,
 with a boss at the bottom. Every dungeon has mining veins, and the ore is better the deeper you go. The mining skill you need
-still applies, and the best ore stays rare. *(rows E2, B3)*
+still applies, and the best ore stays rare.
 
 | Dungeon | Tier | Where | Levels | Boss |
 | --- | --- | --- | --- | --- |
@@ -44,7 +44,7 @@ still applies, and the best ore stays rare. *(rows E2, B3)*
   Wyrmhold is ordinary people.
 
 Wyrmhold is the one brutal place. The game has a **Reduced gore** setting that turns heads into effigies and blood into dark
-water. *(row E3)*
+water.
 
 ## The road rule
 
@@ -52,8 +52,8 @@ water. *(row E3)*
 
 ## What is playable
 
-| | Single-player | Online | Rows |
-| --- | --- | --- | --- |
-| Six dungeons, each deeper level harder, a boss at the bottom | **Playable** | **Online · verified** | E2 |
-| Mining veins, better ore deeper | **Playable** | **Online · verified** | B3 |
-| The Reduced gore setting | **Playable** | — | E3 |
+| | Single-player | Online |
+| --- | --- | --- |
+| Six dungeons, each deeper level harder, a boss at the bottom | **Playable** | **Online · verified** |
+| Mining veins, better ore deeper | **Playable** | **Online · verified** |
+| The Reduced gore setting | **Playable** | — |

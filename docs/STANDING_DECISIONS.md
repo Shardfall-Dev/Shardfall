@@ -161,6 +161,37 @@ Asmax's "official website master project" brief (project thread "Build the offic
 - The wiki is the definitive player encyclopedia: every gameplay claim traceable to code, a spec or verified behaviour; nothing
   about GM commands, passwords, private APIs or exploitable weaknesses.
 
+## Website at the domain root, offline build at /play/ (owner, 2026-12-17)
+
+- Asmax, 2026-12-17: "im wondering just domain should be main page and /launch to play. its weird way around". The website is the
+  home page of https://anniabreen.com/; the offline single-player build moves to `/play/` (the coordinator chose `/play/` as
+  the clear name). Old `/launch/…` addresses and the old root game file redirect (`tools/site/root_files.js`). The online
+  realm's Play button stays behind the release gate; a clearly labelled link to the offline test build is allowed until launch
+  day (`site/content/release.json` "offline", checked by `tests/check-site.py`).
+- Asmax, 2026-12-17: "Right now we have to protect the game. Make fix that noone is able to play it, cause i want to show
+  website to people." The published game at `/play/` is locked behind a tester password: Pages publishes it only encrypted
+  (`tools/site/lock_game.js`, AES-GCM, key from the password by PBKDF2) and the password lives only in the repository secret
+  `PLAY_PASSWORD`, never in the repository or a PR. Without the secret no game is published. The site shows no offline button
+  while the lock is on. This closes the website only: the repository is public and holds the built game file.
+- Asmax, 2026-12-17 ("Aberdoom"): every new character starts in Abeerdoom; the start-town choice leaves the creator. Site and wiki
+  say so. The server ignores any town a client sends and creates every character in Abeerdoom (`START_TOWN`, default
+  `abeerdoom`; only the server test suite may set `chosen`). Existing characters keep where they are.
+
+## Marketing (owner brief, 2026-12-16)
+Asmax's "Anniabreen Online — Marketing Masterplan" brief (project thread "Build the pre-launch marketing machine"; plans in
+`marketing/`). Rules it sets for every video, post, press text and outreach message:
+- Central message: **"Remember when MMORPGs were worlds, not theme parks?"** Release message stays *Coming December 2026*.
+- Verify every advertised feature against the repository and mark it implemented, experimental or planned
+  (`marketing/FEATURE_TRUTH.md`).
+- No fake gameplay; no AI-generated cinematic footage presented as gameplay; no invented player populations; no footage of
+  features that do not exist; no generic AI marketing language; no art or branding copied from other games; no misleading
+  release promises. The game itself is the main marketing asset.
+- GM tools may stage scenes, but staged footage is never presented as a real player encounter.
+- Show variety: characters, armour types, material colours, weapons, cities, forests, dungeons, boats; avoid repetitive
+  footage and heavy camera effects.
+- No spam, no fake accounts, no automated promotional comments; we take part as the developers. Nothing is posted or sent to a
+  community or creator without the owner's approval.
+
 ## Trade between towns pays, modestly (owner, 2026-12-14)
 The #492 final review found that buying goods in one town and selling them in another never made a profit (0 of 290,245 routes in
 the 30-day sandbox sim). The coordinator recommended tuning it so a few routes pay a modest profit, like the classic trader's life;
@@ -196,3 +227,7 @@ every ordinary tool has a player route; properties survive every transfer; the s
 daily profession quests, profession classes, soulbinding or buff stacking; no recursive quality; original art only; depth over
 catalogue size. Recipe, item and price changes regenerate `docs/crafting/manifests/` with `node tools/crafting/registry.js`.
 
+
+## Paper dolls: the painted figure, for everyone (owner, 2026-12-16)
+
+Owner, on the creator's painted paperdoll: "paperdoll here is perfect but we dont have this paperdoll in game with all armors", and with a classic paperdoll as a layout reference only: "we should dbl click other characters or npc and same thing should be visible". So the Character window shows the painted creation figure wearing the worn gear (`src/paperdoll.js`, layers in `src/paperdoll-art.js`), and double-clicking another player or an NPC in peace opens the same painted paper doll with their worn gear, offline and online. Weapons are shown too (owner: "i accept anyway we need that"). Layout reference only: never another game's art or names.

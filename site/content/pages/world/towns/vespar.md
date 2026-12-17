@@ -23,13 +23,12 @@ standfirst: The river-trade town of boats, bridges and ledgers. Everyone in it i
 Welcome to the river. Everything worth having comes through here, and most of it goes out again at a better price. You'll want
 the tailor Merrin, the tinker Pip and the provisioner Adda for kit; Old Cray at the fish hall for anything that swims; Quill the
 banker for anything you'd like to keep; and Brother Lune the healer for anything you've failed to. The river bridge is open to
-carts. *(row E1)*
+carts.
 
 ## Boats
 
 Captain Rhea runs to Moonglen, Captain Ysolde to Saltmarsh Quay. The *Gilded Heron* comes in from Abeerdoom and the *Moon Barge*
-from Moonglen. Ship hulls are pitched here, which is why Abeerdoom's pitch comes from Vespar and Abeerdoom never says so.
-*(row E8)* The crier is Piers Ashby, and bards pass through: Elsbet Larkin, Quentin Fennick.
+from Moonglen. Ship hulls are pitched here, which is why Abeerdoom's pitch comes from Vespar and Abeerdoom never says so. The crier is Piers Ashby, and bards pass through: Elsbet Larkin, Quentin Fennick.
 
 ## How it began
 
@@ -46,18 +45,18 @@ still claim what the Gilt Maw holds as Vespar's by right. We swear oaths "by the
 ## Standards and wars
 
 A banner standard stands in the square. Vespar has changed hands in the songs more often than any other town, because Vespar
-sells to both sides. *(row D6)*
+sells to both sides.
 
 ## Dangers nearby
 
 The north-east cliffs and the **Gilt Maw**. The cart road to Mynoc, where Tobin's cart is raided. The Scarlet Spire stands to
-the south-west. *(row E4)*
+the south-west.
 
 ## What is playable
 
-| | Single-player | Online | Rows |
-| --- | --- | --- | --- |
-| The town, its shops and its docks | **Playable** | **Online · verified** | E1, F1 |
-| Boats to Moonglen and the Quay | **Playable** | **Online · verified** | E8 |
-| Price gaps between towns | **Playable** | **Online · verified** | F4 |
-| The banner standard in the square | — | **Online · verified** | D6 |
+| | Single-player | Online |
+| --- | --- | --- |
+| The town, its shops and its docks | **Playable** | **Online · verified** |
+| Boats to Moonglen and the Quay | **Playable** | **Online · verified** |
+| Price gaps between towns | **Playable** | **Online · verified** |
+| The banner standard in the square | — | **Online · verified** |
