@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Anniabreen Online v0.315</title>
+<title>Anniabreen Online v0.316</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -233,7 +233,7 @@ body.online #panel{top:calc(50% + 26px);max-height:min(88vh,calc(100vh - 76px))}
 /* MP-08h-03: the House sign button by a house's door (carved wood, above the bottom bar, never over the HUD's middle) */
 #hssign,#hosign{position:fixed;left:50%;bottom:max(96px,calc(env(safe-area-inset-bottom) + 96px));transform:translateX(-50%);z-index:40;min-height:36px;max-width:min(320px,calc(100vw - 24px));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 body:has(#panel:not([hidden])) #hssign,body:has(#panel:not([hidden])) #hosign{display:none}   /* QA-434 W4: the House sign button sat over an open window (the vendor's Collect button) */
-@media (max-height:520px){body:has(#panel:not([hidden])) #shipbar{display:none}}   /* QA-434 W4: on a landscape phone the helm bar lay over the open hold window; it returns when the window closes */
+@media (max-height:520px){body:has(#panel:not([hidden])) #shipbar{display:none!important}}   /* QA-434 W4: on a landscape phone the helm bar lay over the open hold window; it returns when the window closes. QA v0.311: !important, since the bar sets display:flex inline */
 #hsbar[hidden]{display:none}   /* the id rule's display:flex would otherwise keep the bar up after Cancel or Place */
 @media (pointer:coarse){#hsbar .hsb button,#hsbar .hsh button{min-height:40px;min-width:40px}}
 @media (max-height:520px){#hsbar{top:auto;bottom:max(8px,env(safe-area-inset-bottom));left:calc(env(safe-area-inset-left) + 70px);right:calc(env(safe-area-inset-right) + 214px);transform:none;flex-direction:row;flex-wrap:wrap;justify-content:center;gap:2px 10px;padding:4px 10px}#hsbar .hsb button{padding:4px 10px;min-height:40px}#hsbar .hsh button{min-height:40px;min-width:40px}#hsbar .hsm{max-width:none;flex:1 1 100%}}   /* phones held sideways (QA-434 W3): the bar was at the top, over the online bar; it now sits low, between the Say button and the action buttons, so the house preview ahead of you stays in sight */

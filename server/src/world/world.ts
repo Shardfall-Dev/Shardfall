@@ -100,7 +100,7 @@ const BANNER_WHY = {
   they: { side: 'they are sworn to the other side.', sworn: 'they are sworn to a side, and your guild is not.', greenhand: 'they are a Greenhand.', account: 'another character of their account is sworn.', rejoin: 'they left a side not long ago.', balance: 'your side has too many sworn for now.' },
   short: { side: 'sworn to the other side', sworn: 'sworn elsewhere', greenhand: 'a Greenhand', account: 'another character of the account is sworn', rejoin: 'left a side not long ago', balance: 'the side is full' },
 } as const;
-import { PARTY, LINES as PARTY_LINES, inviteRefusal, dropMember, partyLoots, type Party, type Invite } from './party';   // MP-08b
+import { PARTY, LINES as PARTY_LINES, inviteRefusal, dropMember, partyLoots, greenhandsToDrop, type Party, type Invite } from './party';   // MP-08b
 import { questBook, beaconRefusal, accept as questAccept, claim as questClaim, more as questMore, questEvent, questsAt, givesAt, drillOn, isAnvil, pickLoan, tongsLoan, cleanQuests, questsOf, type QuestBook, type QEvent, type QResult, type Moved } from './quests';   // MP-05-10
 import { ContractBook, CONTRACTS, HOLDER as CHOLDER, unpackContracts, newContract, newParcel, rowOf as rowOfRec, type Contract, type Parcel, type Rec } from './contracts';   // SBX-4, contracts and bounties
 import { VendorBook, VENDORS, unpackVendors, freshVendor, goodsView, wageOf, notePeak, rowOf as rowOfVendor, holder as vholder, type Vendor } from './vendors';   // UOR-4a, player vendors
@@ -473,7 +473,7 @@ export class World {
   private sink: Sink = () => {};
   readonly viewRadius: number;
   stats = { disguises: 0, disguiseSlips: 0, contractsPosted: 0, contractsDone: 0, contractsLapsed: 0, bountiesEarned: 0, parcelsCollected: 0, houses: 0, housePasses: 0, housesFallen: 0, houseWeeksPaid: 0, houseUpkeepGold: 0, houseDebtsSettled: 0, housePrepaid: 0, housesPlaced: 0, housesRefused: 0, housesDemolished: 0, housesTransferred: 0, houseDoors: 0, houseEjects: 0, houseEdits: 0, houseStores: 0, houseItemsLoaded: 0, houseItemsSkipped: 0, errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, voyages: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, guards: 0, guardKills: 0, entersDeferred: 0,
-    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, loreUses: 0, begged: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, wrecks: 0, serpents: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0, tracks: 0, locksTurned: 0, boxesDisarmed: 0, partiesFormed: 0, partyJoins: 0, guildsFounded: 0, guildJoins: 0, guildsEnded: 0, guildWars: 0, guildWarsEnded: 0, petsStabled: 0, petsClaimed: 0, petsBought: 0, packMoves: 0, packsDropped: 0, shipsSunk: 0, shipsCarryFail: 0, wearied: 0, wearyEnded: 0, bannerKills: 0, bannerKillsVoid: 0, standardSteals: 0, standardMoves: 0, townsTaken: 0, vendorsPlaced: 0, vendorSales: 0, vendorWages: 0, vendorsQuit: 0, vendorsDismissed: 0, petsTraded: 0, housesTraded: 0, mountsRidden: 0, ridersThrown: 0, petsBonded: 0, petsGhosted: 0, petsRevived: 0, discorded: 0 };
+    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, loreUses: 0, begged: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, wrecks: 0, serpents: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0, tracks: 0, locksTurned: 0, boxesDisarmed: 0, partiesFormed: 0, partyJoins: 0, partyLawDrops: 0, guildsFounded: 0, guildJoins: 0, guildsEnded: 0, guildWars: 0, guildWarsEnded: 0, petsStabled: 0, petsClaimed: 0, petsBought: 0, packMoves: 0, packsDropped: 0, shipsSunk: 0, shipsCarryFail: 0, wearied: 0, wearyEnded: 0, bannerKills: 0, bannerKillsVoid: 0, standardSteals: 0, standardMoves: 0, townsTaken: 0, vendorsPlaced: 0, vendorSales: 0, vendorWages: 0, vendorsQuit: 0, vendorsDismissed: 0, petsTraded: 0, housesTraded: 0, mountsRidden: 0, ridersThrown: 0, petsBonded: 0, petsGhosted: 0, petsRevived: 0, discorded: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null; townsfolk?: TownsfolkData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
@@ -7613,6 +7613,7 @@ export class World {
     const SF = this.SF, seq = this.invSeq, g0 = goldOf(SF, a.ch), p0 = SF.count(a.ch.pack, 'gold'), sold = cmd.op === 'sell' && cmd.item ? findSid(a.ch.pack.items, cmd.item) : null;
     const soldDef = sold ? sold.id : null, soldQ0 = sold ? sold.qty : 0, k = this.keeperAt(a.realmId, cmd.at);
     const cashed = cmd.op === 'cash' && cmd.item ? findSid(a.ch.pack.items, cmd.item) || findSid(a.ch.bank.items, cmd.item) : null, noteVal = cashed ? SF.noteValue(cashed) : 0;   // UOR-1a
+    const bank0 = this.bankBefore(a.ch, cmd);   // QA v0.311 P2: what a bank move takes, read before it happens
     const why = this.counterOp(characterId, cmd);
     if (!why && this.invSeq !== seq) {
       const d = goldOf(SF, a.ch) - g0, dp = SF.count(a.ch.pack, 'gold') - p0;
@@ -7621,17 +7622,45 @@ export class World {
       if (k && (k.post.kind as string) === 'ship' && category) category = cmd.op === 'buy' ? 'ship_buy' : 'ship_sell';   // UOR-6: a deed bought from the shipwright (a sink), one sold back (a source)
       const items: ItemMove[] = cmd.op === 'buy' ? [{ def: String(cmd.itemDef), qty: cmd.qty ?? 1, to: characterId }]
         : cmd.op === 'sell' && soldDef ? [{ sid: cmd.item, def: soldDef, qty: a.ch.pack.items.includes(sold) ? soldQ0 - sold.qty : soldQ0, from: characterId }]   // QA #492: what was sold (a short purse buys part of a stack: economy.ts sell), not what was asked
-        : cmd.op === 'deposit' || cmd.op === 'withdraw' ? this.bankMove(a.ch, cmd) : cmd.op === 'quest' ? this.questMoves
+        : bank0 ? this.bankMoved(a.ch, bank0) : cmd.op === 'quest' ? this.questMoves
         : cmd.op === 'repair' && cmd.item ? [] : cmd.op === 'order' ? this.orderMoves : cmd.op === 'note' ? [{ def: 'bank_note', qty: 1, to: characterId }] : cmd.op === 'cash' && cashed ? [{ sid: cmd.item, def: 'bank_note', qty: 1, from: characterId }] : [];
       this.ledger.character(characterId, { realm: a.realmId, op: 'counter.' + cmd.op, category: category && d ? category : null, gold: category ? d : 0, moves: { [characterId]: d }, items,
         detail: Object.assign({ keeper: k ? k.post.key : null }, cmd.op === 'charter' ? { guild: this.lastCharter } : {}, dp !== d ? { pack: dp, bank: d - dp } : {}, cmd.op === 'train' && cmd.skill ? { skill: cmd.skill } : {}, cmd.op === 'quest' ? { quest: cmd.quest, act: cmd.act } : {}, cmd.op === 'depositworn' && cmd.slot ? { slot: cmd.slot } : {}, cmd.op === 'repair' ? { item: cmd.item } : {}, cmd.op === 'note' || cmd.op === 'cash' ? { note: cmd.op === 'note' ? -d : noteVal } : {}, (cmd.op === 'stable' || cmd.op === 'claim' || cmd.op === 'beast') && this.stableNote ? this.stableNote : {}) });
     }
     return why;
   }
-  private bankMove(ch: any, cmd: CounterCmd): ItemMove[] {
-    if (!cmd.item) return [];
-    const it = findSid(ch.bank.items, cmd.item) || findSid(ch.pack.items, cmd.item);
-    return it ? [{ sid: cmd.item, def: it.id, qty: cmd.op === 'withdraw' && cmd.qty !== undefined ? Math.min(cmd.qty, it.qty) : it.qty, from: cmd.op === 'withdraw' ? 'bank' : 'pack', to: cmd.op === 'withdraw' ? 'pack' : 'bank' }] : [];
+  /* QA v0.311 P2: a bank move's journal items are read from the stacks as they were BEFORE the move and as they are after it, never
+     from the command alone: a part withdrawn leaves a smaller remainder behind its id, and a stack merged away retires its id. One
+     item per source stack that moved: sid = the source's id, qty = the units that actually moved, into = the id of the stack they
+     are in now (the same id for a whole stack that moved, the stack it merged into, or a part's new id). deposit / withdraw /
+     depositgold / depositworn; anything else is not a bank move (null). */
+  private bankBefore(ch: any, cmd: CounterCmd): { from: 'pack' | 'bank' | 'worn'; to: 'pack' | 'bank'; src: { it: any; sid: string; def: string; qty: number }[]; dest: Map<any, number> } | null {
+    if (!ch) return null;
+    const one = (it: any) => it ? [{ it, sid: String(it.sid), def: String(it.id), qty: it.qty | 0 }] : [];
+    let from: 'pack' | 'bank' | 'worn', to: 'pack' | 'bank', src: { it: any; sid: string; def: string; qty: number }[];
+    if (cmd.op === 'deposit') { from = 'pack'; to = 'bank'; src = one(cmd.item ? findSid(ch.pack.items, cmd.item) : null); }
+    else if (cmd.op === 'withdraw') { from = 'bank'; to = 'pack'; src = one(cmd.item ? findSid(ch.bank.items, cmd.item) : null); }
+    else if (cmd.op === 'depositgold') { from = 'pack'; to = 'bank'; src = ch.pack.items.filter((i: any) => i.id === 'gold').flatMap(one); }
+    else if (cmd.op === 'depositworn') { from = 'worn'; to = 'bank'; src = one(cmd.slot && Object.hasOwn(ch.equip, cmd.slot) ? ch.equip[cmd.slot] : null); }
+    else return null;
+    const defs = new Set(src.map(x => x.def)), dest = new Map<any, number>();
+    for (const it of ch[to].items) if (defs.has(it.id)) dest.set(it, it.qty);
+    return { from, to, src, dest };
+  }
+  private bankMoved(ch: any, b: NonNullable<ReturnType<World['bankBefore']>>): ItemMove[] {
+    const out: ItemMove[] = [], claimed = new Map<any, number>();
+    const still = (it: any) => b.from === 'worn' ? Object.values(ch.equip).includes(it) : ch[b.from].items.includes(it);
+    for (const s of b.src) {
+      const n = still(s.it) ? s.qty - s.it.qty : s.qty; if (!(n > 0)) continue;
+      // where the units are now: the same object moved whole, else a stack of the def that grew (or is new) by at least n units
+      // not yet claimed by another source (two pack gold stacks may merge into one bank stack)
+      const grew = (o: any) => o.qty - (b.dest.get(o) ?? 0) - (claimed.get(o) ?? 0);
+      const into: any = ch[b.to].items.includes(s.it) ? s.it : ch[b.to].items.find((o: any) => o.id === s.def && grew(o) >= n) || null;
+      if (into) claimed.set(into, (claimed.get(into) ?? 0) + n);
+      const m: ItemMove = { sid: s.sid, def: s.def, qty: n, from: b.from, to: b.to }; if (into && typeof into.sid === 'string') m.into = into.sid;
+      out.push(m);
+    }
+    return out;
   }
   private counterOp(characterId: string, cmd: CounterCmd): string | null {
     const a = this.actors.get(characterId); if (!a || !a.ch || !this.eco) return 'Counters are not available.';
@@ -7928,7 +7957,13 @@ export class World {
   }
   /* ---------- MP-08b, parties (server/src/world/party.ts; docs/server/SOCIAL.md "Parties") ---------- */
   /* may `looter` take from `owner`'s body without a crime because they share a party and the owner allows it? */
-  partyLoot(owner: string, looter: string) { return partyLoots(this.partyBy.get(owner), owner, looter); }
+  partyLoot(owner: string, looter: string) {
+    if (!partyLoots(this.partyBy.get(owner), owner, looter)) return false;
+    /* GP-03: fail closed between the moment a member turns grey or red and partyStep taking the Greenhand out: no party loot between a
+       Greenhand and a grey or red, either way */
+    const o = this.actors.get(owner), l = this.actors.get(looter);
+    return !(o && l && this.ghDeal(o, l));
+  }
   partyOf(characterId: string): Party | undefined { return this.partyBy.get(characterId); }
   party(characterId: string, p: { op: string; nid?: number; id?: string; on?: boolean }): string | null {
     const a = this.actors.get(characterId); if (!a || a.kind !== 'player') return 'Parties are not available.';
@@ -7998,10 +8033,10 @@ export class World {
     for (const m of pt.members) { if (m.id === skip) continue; const o = this.actors.get(m.id); if (o) this.sink(o, 'combat', msg ? { k: 'party', ...v, msg } : { k: 'party', ...v }); }
   }
   /* a member leaves (left, removed, or gone from the world); a party of one ends */
-  private partyDrop(pt: Party, id: string, how: 'left' | 'removed' | 'gone') {
+  private partyDrop(pt: Party, id: string, how: 'left' | 'removed' | 'gone' | 'law') {
     const o = this.actors.get(id), name = o ? o.info.name : 'Someone';
     const r = dropMember(pt, id); this.partyBy.delete(id);
-    if (o && how !== 'gone') this.sink(o, 'combat', { k: 'party', ...this.partyView(undefined), msg: how === 'removed' ? PARTY_LINES.youRemoved : PARTY_LINES.youLeft });
+    if (o && how !== 'gone') this.sink(o, 'combat', { k: 'party', ...this.partyView(undefined), msg: how === 'removed' ? PARTY_LINES.youRemoved : how === 'law' ? PARTY_LINES.greenhandLeft : PARTY_LINES.youLeft });
     if (r.ended) {
       this.parties.delete(pt.id);
       for (const m of pt.members) { this.partyBy.delete(m.id); const x = this.actors.get(m.id); if (x) this.sink(x, 'combat', { k: 'party', ...this.partyView(undefined), msg: (how === 'removed' ? PARTY_LINES.removed(name) : PARTY_LINES.left(name)) + ' ' + PARTY_LINES.disbanded }); }
@@ -8012,6 +8047,13 @@ export class World {
     const lead = r.leader ? this.actors.get(r.leader) : null;
     this.partyTell(pt, (how === 'removed' ? PARTY_LINES.removed(name) : PARTY_LINES.left(name)) + (lead ? ' ' + PARTY_LINES.leads(lead.info.name) : ''));
     if (r.leader) for (const [to, inv] of this.invites) if (inv.party === pt.id) this.invites.delete(to);   // the old leader's invitations lapse
+  }
+  /* GP-03 (owner 2026-12-17, no Greenhand in a party with a grey or red): a member turned grey or red, so the party's Greenhands leave it,
+     told why; the standing itself is never touched here (giving it up is the player's own act, the revoking line said twice) */
+  private partyLaw(pt: Party) {
+    const gh = (id: string) => { const o = this.actors.get(id); return !!o && GH.active(o.gh); };
+    const bad = (id: string) => { const o = this.actors.get(id); return !!o && GH.AID_NOTO.includes(this.notoOf(o)); };
+    for (const id of greenhandsToDrop(pt, gh, bad)) { if (!pt.members.some(m => m.id === id)) continue; this.partyDrop(pt, id, 'law'); this.stats.partyLawDrops++; }
   }
   /* the character left the world: out of its party, its invitations gone */
   private partyGone(characterId: string) {
@@ -8027,6 +8069,7 @@ export class World {
   }
   private partyStep() {
     for (const [to, inv] of this.invites) if (inv.until < this.now) this.invites.delete(to);
+    for (const pt of [...this.parties.values()]) this.partyLaw(pt);
     for (const pt of this.parties.values()) this.partyStatus(pt);
   }
   /* ---------- MP-08c, guilds and guild wars (server/src/world/guilds.ts; docs/server/GUILDS.md) ---------- */

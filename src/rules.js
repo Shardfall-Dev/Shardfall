@@ -584,6 +584,20 @@ SF.transfer = (from, to, uid, qty, opt) => {
   from.ver++; return { ok: true, qty };
 };
 
+/* QA v0.311 P1: how many units of stack `it` addItem would take into `to` under `cap` (no cap: the whole stack). The pack window,
+   the ship's hold and the bank offer this as the default part to move, so a merged load too heavy to lift at once comes out in
+   legal trips. 0 when nothing fits: no free slot for a new stack, or not even one unit's weight. */
+SF.fitQty = (to, it, cap) => {
+  if (!it || !SF.ITEMS[it.id] || !SF.validQty(it.qty)) return 0;
+  if (!cap) return it.qty;
+  const ex = to.items.find(o => o !== it && SF.canStack(o, it));
+  if (!ex && to.items.length >= cap.slots) return 0;
+  const unit = SF.ITEMS[it.id].kg, nest = it.items ? SF.containerKg(it) : 0, room = cap.kg - SF.containerKg(to) - nest + 1e-9;
+  if (!SF.ITEMS[it.id].stack) return room >= unit * it.qty ? it.qty : 0;
+  if (!(unit > 0)) return room >= 0 ? it.qty : 0;
+  return Math.max(0, Math.min(it.qty, Math.floor(room / unit)));
+};
+
 /* death transaction (§4): all tradeable carried items + equipment move into one corpse; protected stays. */
 SF.CORPSE_LIFE = 12 * 60; SF.LOOT_RIGHTS = 90;
 SF.deathTransaction = (ch, now, pos) => {

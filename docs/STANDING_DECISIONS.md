@@ -243,6 +243,11 @@ studded, the bascinet, shields and the simple weapons); (3) a crafted good's lis
 pays more for a crafted good than its materials cost a grandmaster. Built in CRAFT-16a (`src/pricing.js`; checked by
 `node tools/crafting/registry.js --gate`). Items players already own are never changed.
 
+**Goods under a coin each are bought by the lot (owner, 2026-12-17, gameplay audit GP-01).** Asmax chose "Shops pay per lot" on
+the GP-01 card: a good that costs a grandmaster under a coin to make (bandages, cloth, lockpicks, nails) is no longer paid a whole
+coin each; a shop pays `SF.LOT_RATE` a unit (its cap share of the GM input cost), the lot rounded down, and does not buy a lot worth
+under a coin. Shops still buy bandages. `src/pricing.js` (`SF.lotGold`), game and server; `tests/server/unit/lot-pricing.test.ts`.
+
 ## Riding (owner, 2026-12-17)
 
 The horse is drawn at real proportions beside a person (about 1.6 m at the withers, the rider mounted about 1.3 times a standing figure). A mounted rider sits a proper riding seat, legs down the horse's sides with the far leg hidden by its body, and horse and rider both move in walk and gallop cycles. These are Blender renders; never scale sprites or draw limbs in code to fake them.

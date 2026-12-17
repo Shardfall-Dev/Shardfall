@@ -12,7 +12,7 @@
               asks the shrine for a body when it dies (combat, creature AI, deaths, remains, saves after loot)
      miner    stands at a rock face near the Quay with a pickaxe and mines it; drops its ore now and then (gathering, node
               contention, the resources system, ground piles)
-     trader   stands at the Quay provisioner and buys and sells bandages (counter commands, D-03 purses, the market, the
+     trader   stands at the Quay provisioner and buys bandages and sells them by the lot (counter commands, D-03 purses, the market, the
               confirmed-value save queue)
      banker   stands at the Quay banker and deposits and withdraws (bank rows, saves)
      talker   walks a little and speaks overhead lines (speech fan-out, the chat limiter)
@@ -391,7 +391,7 @@ export class Bot {
     const at = this.keeper, band = this.pack.find(it => it.itemDef === 'bandage'), gold = this.pack.find(it => it.itemDef === 'gold');
     if (this.role === 'trader') {
       if (!band || this.r.next() < .5) { this.send('counter', { op: 'buy', at, itemDef: 'bandage', qty: this.r.int(1, 3) }); this.t.buys++; }
-      else { this.send('counter', { op: 'sell', at, item: band.id, qty: 1 }); this.t.sells++; }
+      else { this.send('counter', { op: 'sell', at, item: band.id, qty: Math.max(1, Math.min(band.qty || 1, 5)) }); this.t.sells++; }   // GP-01: bandages sell by the lot (2 or more)
     } else {
       const x = this.r.next();
       if (x < .35 && band) { this.send('counter', { op: 'deposit', at, item: band.id }); this.t.deposits++; }

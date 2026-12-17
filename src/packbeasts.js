@@ -76,17 +76,20 @@ function packPanel() {
   const c = packOf(e), kg = SF.containerKg(c), cap = SF.SK.packKg(e.type), far = dist(e, P) > SF.SK.PACK_REACH + .3, wt = v => (v * SF.WU).toFixed(1);
   let h = `<div class="note">${wt(kg)} of ${wt(cap)} wt · you carry ${carriedText()}</div>`;
   if (far) h += '<p class="note" style="color:#ffb070">Out of reach: move within ' + SF.SK.PACK_REACH + ' m.</p>';
-  h += '<div class="sec">In its pack</div>' + (c.items.map(it => `<div class="row">${rowIcon(it)}<span class="nm">${esc(SF.itemName(it))}${it.qty > 1 ? ' ×' + it.qty : ''}</span><span class="v">${wt(SF.itemKg(it))} wt</span>${far ? '' : btn('beasttake', 'Take', { u: it.uid })}</div>`).join('') || '<p class="note">Empty.</p>');
+  /* QA v0.311 P1: Take / Load a part (what fits, by default) as well as the whole stack, so a merged load comes off in trips */
+  const row = (it, act, verb, fit, label) => `<div class="row">${rowIcon(it)}<span class="nm">${esc(SF.itemName(it))}${it.qty > 1 ? ' ×' + it.qty : ''}</span><span class="v">${wt(SF.itemKg(it))} wt</span>${far ? '' : (partField(act, it, fit, label) ? partField(act, it, fit, label) + btn(act, verb, { u: it.uid, part: 1 }) + btn(act, verb + ' all', { u: it.uid }) : btn(act, verb, { u: it.uid }))}</div>`;
+  h += '<div class="sec">In its pack</div>' + (c.items.map(it => row(it, 'beasttake', 'Take', SF.fitQty(P.pack, it, SF.EQ.capFor(P)), 'How many to take')).join('') || '<p class="note">Empty.</p>');
   const mine = P.pack.items.filter(it => !SF.SK.packLoadRefusal(it, null));
-  h += '<div class="sec">Your backpack</div>' + (mine.map(it => `<div class="row">${rowIcon(it)}<span class="nm">${esc(SF.itemName(it))}${it.qty > 1 ? ' ×' + it.qty : ''}</span><span class="v">${wt(SF.itemKg(it))} wt</span>${far ? '' : btn('beastput', 'Load', { u: it.uid })}</div>`).join('') || '<p class="note">Nothing to load.</p>');
+  h += '<div class="sec">Your backpack</div>' + (mine.map(it => row(it, 'beastput', 'Load', SF.fitQty(c, it, packCap(e)), 'How many to load')).join('') || '<p class="note">Nothing to load.</p>');
   return [cap1(e.name) + '’s pack', h];
 }
 function packMove(d, load) {
   const e = PACKUI; if (!e || e.gone || !isPackBeast(e)) { closePanel(); return; }
   if (!inReach(e, SF.SK.PACK_REACH + .3)) return renderPanel();
-  const c = packOf(e), u = +d.u;
-  if (load) { const it = P.pack.items.find(i => i.uid === u), no = SF.SK.packLoadRefusal(it, c.items); if (no) { log(no, '#ffb070'); return renderPanel(); } }
-  const r = load ? SF.transfer(P.pack, c, u, undefined, { cap: packCap(e) }) : SF.transfer(c, P.pack, u, undefined, { cap: cap() });
+  const c = packOf(e), u = +d.u, it = (load ? P.pack : c).items.find(i => i.uid === u); if (!it) { log('That item is gone.', '#ffb070'); return renderPanel(); }
+  const q = partQty(load ? 'beastput' : 'beasttake', it, d); if (q === null) return renderPanel();
+  if (load) { const no = SF.SK.packLoadRefusal(it, c.items); if (no) { log(no, '#ffb070'); return renderPanel(); } }
+  const r = load ? SF.transfer(P.pack, c, u, q, { cap: packCap(e) }) : SF.transfer(c, P.pack, u, q, { cap: cap() });
   if (!r.ok) log(cap1(load ? r.reason.replace('to carry', 'for it to carry') : r.reason) + '.', '#ffb070'); else { try { snd('ui.page'); } catch (x) { } save(); }
   renderPanel();
 }

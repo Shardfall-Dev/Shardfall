@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Anniabreen Online v0.315</title>
+<title>Anniabreen Online v0.316</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -233,7 +233,7 @@ body.online #panel{top:calc(50% + 26px);max-height:min(88vh,calc(100vh - 76px))}
 /* MP-08h-03: the House sign button by a house's door (carved wood, above the bottom bar, never over the HUD's middle) */
 #hssign,#hosign{position:fixed;left:50%;bottom:max(96px,calc(env(safe-area-inset-bottom) + 96px));transform:translateX(-50%);z-index:40;min-height:36px;max-width:min(320px,calc(100vw - 24px));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 body:has(#panel:not([hidden])) #hssign,body:has(#panel:not([hidden])) #hosign{display:none}   /* QA-434 W4: the House sign button sat over an open window (the vendor's Collect button) */
-@media (max-height:520px){body:has(#panel:not([hidden])) #shipbar{display:none}}   /* QA-434 W4: on a landscape phone the helm bar lay over the open hold window; it returns when the window closes */
+@media (max-height:520px){body:has(#panel:not([hidden])) #shipbar{display:none!important}}   /* QA-434 W4: on a landscape phone the helm bar lay over the open hold window; it returns when the window closes. QA v0.311: !important, since the bar sets display:flex inline */
 #hsbar[hidden]{display:none}   /* the id rule's display:flex would otherwise keep the bar up after Cancel or Place */
 @media (pointer:coarse){#hsbar .hsb button,#hsbar .hsh button{min-height:40px;min-width:40px}}
 @media (max-height:520px){#hsbar{top:auto;bottom:max(8px,env(safe-area-inset-bottom));left:calc(env(safe-area-inset-left) + 70px);right:calc(env(safe-area-inset-right) + 214px);transform:none;flex-direction:row;flex-wrap:wrap;justify-content:center;gap:2px 10px;padding:4px 10px}#hsbar .hsb button{padding:4px 10px;min-height:40px}#hsbar .hsh button{min-height:40px;min-width:40px}#hsbar .hsm{max-width:none;flex:1 1 100%}}   /* phones held sideways (QA-434 W3): the bar was at the top, over the online bar; it now sits low, between the Say button and the action buttons, so the house preview ahead of you stays in sight */
@@ -1304,6 +1304,20 @@ SF.transfer = (from, to, uid, qty, opt) => {
   if (!r.ok) return r;
   if (moving === it) { from.items.splice(idx, 1); } else { it.qty -= qty; }
   from.ver++; return { ok: true, qty };
+};
+
+/* QA v0.311 P1: how many units of stack `it` addItem would take into `to` under `cap` (no cap: the whole stack). The pack window,
+   the ship's hold and the bank offer this as the default part to move, so a merged load too heavy to lift at once comes out in
+   legal trips. 0 when nothing fits: no free slot for a new stack, or not even one unit's weight. */
+SF.fitQty = (to, it, cap) => {
+  if (!it || !SF.ITEMS[it.id] || !SF.validQty(it.qty)) return 0;
+  if (!cap) return it.qty;
+  const ex = to.items.find(o => o !== it && SF.canStack(o, it));
+  if (!ex && to.items.length >= cap.slots) return 0;
+  const unit = SF.ITEMS[it.id].kg, nest = it.items ? SF.containerKg(it) : 0, room = cap.kg - SF.containerKg(to) - nest + 1e-9;
+  if (!SF.ITEMS[it.id].stack) return room >= unit * it.qty ? it.qty : 0;
+  if (!(unit > 0)) return room >= 0 ? it.qty : 0;
+  return Math.max(0, Math.min(it.qty, Math.floor(room / unit)));
 };
 
 /* death transaction (§4): all tradeable carried items + equipment move into one corpse; protected stays. */
@@ -4974,11 +4988,24 @@ SF.applyRefPrices = () => {
     for (const id in ref) { const n = Number.isFinite(ref[id]) ? Math.max(B[id], Math.round(ref[id] * R.markup)) : B[id]; if (n !== P[id]) { P[id] = n; moved++; } }
     if (!moved) break;
   }
-  SF.REF_COST = {}; SF.BUYBACK_CAP = {};
+  SF.REF_COST = {}; SF.BUYBACK_CAP = {}; SF.LOT_RATE = {};
   for (const id in ref) { SF.PRICES[id] = P[id]; if (!Number.isFinite(gm[id])) continue;
     SF.REF_COST[id] = { ref: Math.round(ref[id] * 100) / 100, gm: Math.round(gm[id] * 100) / 100 };
-    const c = Math.floor(gm[id] * R.capShare); SF.BUYBACK_CAP[id] = c >= 1 ? c : gm[id] >= R.coinFloor ? 1 : 0; }   // a shop pays at least a coin; 0: under half a coin to make, so no shop buys it (arrows, bolts)
+    const c = Math.floor(gm[id] * R.capShare); SF.BUYBACK_CAP[id] = c >= 1 ? c : gm[id] >= R.coinFloor ? 1 : 0;   // a shop pays at least a coin; 0: under half a coin to make, so no shop buys it (arrows, bolts)
+    if (c < 1 && gm[id] >= R.coinFloor) SF.LOT_RATE[id] = Math.floor(gm[id] * R.capShare * 1000) / 1000; }   // GP-01: under a coin each, paid by the lot
 };
+/* GP-01 (gameplay audit 2026-12-17; owner call "shops pay per lot"): a good worth under a coin to make at GM (bandages, cloth, lockpicks,
+   nails) was paid a whole coin each, so 2 cloth bought at 2 gold made 5 bandages sold for 5. Now a shop pays for such a good by the
+   lot: SF.LOT_RATE[id] gold a unit (its cap share of the GM input cost, under 1), the lot rounded down, never over a coin a unit; a
+   lot worth under a coin is not bought. Every other good pays each × n as before. lotGold: gold for n at `each`; lotMin: the
+   smallest lot a shop buys; lotFor: how many of n a purse of `gold` pays for. Magic and charmed pieces keep their own price. */
+SF.LOT_RATE = SF.LOT_RATE || {};
+const lotRate = it => it && !(it.magic || it.charm) ? SF.LOT_RATE[it.id] : undefined;
+SF.lotGold = (it, n, each) => { const r = lotRate(it); return r === undefined ? each * n : Math.floor(n * Math.min(each, r) + 1e-9); };
+SF.lotMin = it => { const r = lotRate(it); return r === undefined ? 1 : Math.ceil(1 / r - 1e-9); };
+SF.lotFor = (it, n, each, gold) => { const r = lotRate(it); if (r === undefined) return each > 0 ? Math.min(n, Math.floor(gold / each)) : n;
+  let k = Math.min(n, Math.floor((gold + 1) / Math.min(each, r))); while (k > 0 && SF.lotGold(it, k, each) > gold) k--; return Math.max(0, k); };
+SF.lotLine = it => 'Merchants buy these by the lot, at least ' + SF.lotMin(it) + ' at a time.';
 /* what a shop pays for one unit, capped (callers apply it after their curve and town factor too) */
 SF.capBuyback = (id, each, it) => { const c = it ? SF.capFor(it) : SF.BUYBACK_CAP[id]; return c !== null && c !== undefined && each > c ? c : each; };
 SF.npcBuys = id => SF.BUYBACK_CAP[id] !== 0;
@@ -18534,7 +18561,12 @@ function mktSell(n, it, qty) {
     if (q.qty < 1) { MKT.stats.broke++; return { ok: false, reason: 'I cannot afford that. Come back when I have sold some.' }; }
     s.g = Math.max(0, s.g - q.gold); MKT_TT.demandAdd(MKT.demand, town, it.id, q.qty, GT, mktHourLen()); MKT.stats.sold += q.qty; MKT.stats.cargo = (MKT.stats.cargo || 0) + q.qty;
     return { ok: true, qty: q.qty, gold: q.gold, short: q.qty < qty }; }
-  const each = mktSellPrice(n, it); if (!MKT.on) return { ok: true, qty, gold: each * qty };
+  const each = mktSellPrice(n, it); if (SF.lotGold(it, qty, each) < 1) return { ok: false, reason: SF.lotLine(it) };   // GP-01: under a coin each, by the lot (src/pricing.js)
+  if (!MKT.on) return { ok: true, qty, gold: SF.lotGold(it, qty, each) };
+  if (SF.LOT_RATE[it.id] !== undefined && !(it.magic || it.charm)) { const s = mktShop(n), d = mktDef(n, it.id), k = SF.lotFor(it, qty, each, Math.floor(s.g || 0)), g = SF.lotGold(it, k, each);
+    if (k < 1 || g < 1) { MKT.stats.broke++; return { ok: false, reason: 'I cannot afford that. Come back when I have sold some.' }; }
+    s.g = Math.max(0, (s.g || 0) - g); if (d) s.s[it.id] = (s.s[it.id] ?? SIM.mktTarget(d.price, d.stack)) + k;   // as SIM.mktSell: onto the shelf of a keeper who sells it
+    MKT.stats.sold += k; return { ok: true, qty: k, gold: g, short: k < qty }; }
   const s = mktShop(n), d = mktDef(n, it.id) || { id: it.id, price: SF.PRICES[it.id] || 1, stack: !!SF.ITEMS[it.id].stack, untracked: true };
   const st = d.untracked ? s.s[it.id] : undefined, r = SIM.mktSell(s, d, qty, each, MKT.cfg); if (d.untracked) { if (st === undefined) delete s.s[it.id]; else s.s[it.id] = st; }   // only what the keeper sells is tracked
   if (!r.ok) { MKT.stats.broke++; return { ok: false, reason: 'I cannot afford that. Come back when I have sold some.' }; }
@@ -23062,7 +23094,7 @@ const PANELS = {
     else if (tab === 'orders') h += woRows(n);   // crafting work orders (SBX-3, src/workorders-ui.js)
     else if (tab === 'repair') h += mypRepairRows();   // paid repairs at a crafting keeper (SF.NPC_REPAIR; src/mynoc-people.js)
     else if (tab === 'buy') for (const id of oc && oc.stock ? oc.stock.map(r => r.itemDef) : stock) { const p = oc && oc.stock ? oc.stock.find(r => r.itemDef === id).price : mktPriceOf(n, id), left = oc && oc.stock ? (oc.stock.find(r => r.itemDef === id).left || '') : mktLeft(n, id), out = left === 'sold out'; const st = SF.ITEMS[id].stack; h += `<div class="row">${rowIcon({ id })}<span class="nm">${esc(SF.itemName({ id, qty: 1 }))}${SF.shopPoor(id) ? ' <span class="note">Poor, shop-made</span>' : ''}${left ? ` <span class="note">${left}</span>` : ''}</span><span class="v">${p} gp</span>${out ? '' : btn('buy', 'Buy', { id, n: 1 })}${st && !out ? btn('buy', '×10', { id, n: 10 }) : ''}</div>`; }   // v0.92: today's price and what is left (src/market.js); online the server's shelf (MP-04-01)
-    else for (const it of P.pack.items) { if (!SF.ITEMS[it.id].trade || it.id === 'gold' || SF.ITEMS[it.id].nosell || SF.ITEMS[it.id].deed || !SF.npcBuys(it.id)) continue; const p = oc && oc.offers ? oc.offers[it.sid] : mktSellPrice(n, it); if (p === undefined) continue; h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span><span class="v">${p} gp ea</span>${btn('sell', 'Sell 1', { u: it.uid })}${it.qty > 1 ? btn('sell', 'All', { u: it.uid, all: 1 }) : ''}</div>`; }
+    else for (const it of P.pack.items) { if (!SF.ITEMS[it.id].trade || it.id === 'gold' || SF.ITEMS[it.id].nosell || SF.ITEMS[it.id].deed || !SF.npcBuys(it.id)) continue; const p = oc && oc.offers ? oc.offers[it.sid] : mktSellPrice(n, it); if (p === undefined) continue; h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${SF.LOT_RATE[it.id] !== undefined && !(it.magic || it.charm) ? `<span class="v">${SF.lotGold(it, it.qty, p)} gp for ${it.qty}</span>${SF.lotGold(it, it.qty, p) >= 1 ? btn('sell', 'All', { u: it.uid, all: 1 }) : ''}` : `<span class="v">${p} gp ea</span>${btn('sell', 'Sell 1', { u: it.uid })}${it.qty > 1 ? btn('sell', 'All', { u: it.uid, all: 1 }) : ''}`}</div>`; }   // GP-01: a good under a coin each is sold by the lot
     return [n.name, h]; },
   trainer: () => trainerPanel(),
   log: () => ['Combat and system log', LOG.slice(-150).reverse().map(l => `<div style="color:${l.c};padding:2px 0">${esc(l.t)}</div>`).join('')],
@@ -23148,7 +23180,7 @@ const ACT = {
   statlock: d => { const k = d.k; if (!SF.STATS.KEYS.includes(k)) return; const cur = (P.statLocks || SF.STATS.newLocks())[k]; SF.STATS.setLock(P, k, SF.STATS.cycleLock(cur)); save(); eqChanged(); renderPanel(); },
   nrepair: d => { mypRepair(d); renderPanel(); },
   wotake: () => { woTake(); renderPanel(); }, wofill: d => { woFill(d); renderPanel(); },   // work orders (SBX-3, src/workorders-ui.js)
-  sell: d => { const it = findU(P.pack, d.u); if (!it) return; if (it.starter) return log('Merchants do not buy back starter gear.', '#ffb070'); if (SF.ITEMS[it.id].nosell) return log('Merchants will not buy that. Any banker cashes a bank note.', '#ffb070'); if (SF.ITEMS[it.id].deed) return log('Only the architect buys back a house deed (Oswin Marl, Mynoc).', '#ffb070'); if (!SF.npcBuys(it.id)) return log('Merchants will not buy that.', '#ffb070');   /* CRAFT-16a, as online */ /* as online (economy.ts sellPrice): no keeper buys a deed */ const want = d.all ? it.qty : 1, heavy = SF.EQ.payRefused(P, it, want, mktSellPrice(P.talkTo, it) * want); if (heavy) return log(heavy, '#ffb070');   /* QA 12-17 F3 ('refuse' policy only): before the market moves */ const q = mktSell(P.talkTo, it, want); if (!q.ok) { say(P.talkTo, q.reason); return log(q.reason, '#ffb070'); } const n = q.qty, g = q.gold; if (q.short) say(P.talkTo, 'That is all I can pay for today.'); it.qty -= n; if (it.qty <= 0) P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; const paid = SF.EQ.payGold(P, g); if (paid.bank) log(SF.EQ.payNote(paid), '#ffe08a'); snd('loot.coin');   /* QA launch 2026-12-17 finding 3: never past the carrying limit (SF.PAYOUT_OVERFLOW, src/equipment.js) */ questEvent({ type: 'trade', op: 'sell' }); renderPanel(); },
+  sell: d => { const it = findU(P.pack, d.u); if (!it) return; if (it.starter) return log('Merchants do not buy back starter gear.', '#ffb070'); if (SF.ITEMS[it.id].nosell) return log('Merchants will not buy that. Any banker cashes a bank note.', '#ffb070'); if (SF.ITEMS[it.id].deed) return log('Only the architect buys back a house deed (Oswin Marl, Mynoc).', '#ffb070'); if (!SF.npcBuys(it.id)) return log('Merchants will not buy that.', '#ffb070');   /* CRAFT-16a, as online */ /* as online (economy.ts sellPrice): no keeper buys a deed */ const want = d.all ? it.qty : 1, heavy = SF.EQ.payRefused(P, it, want, SF.lotGold(it, want, mktSellPrice(P.talkTo, it))); if (heavy) return log(heavy, '#ffb070');   /* QA 12-17 F3 ('refuse' policy only): before the market moves */ const q = mktSell(P.talkTo, it, want); if (!q.ok) { say(P.talkTo, q.reason); return log(q.reason, '#ffb070'); } const n = q.qty, g = q.gold; if (q.short) say(P.talkTo, 'That is all I can pay for today.'); it.qty -= n; if (it.qty <= 0) P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; const paid = SF.EQ.payGold(P, g); if (paid.bank) log(SF.EQ.payNote(paid), '#ffe08a'); snd('loot.coin');   /* QA launch 2026-12-17 finding 3: never past the carrying limit (SF.PAYOUT_OVERFLOW, src/equipment.js) */ questEvent({ type: 'trade', op: 'sell' }); renderPanel(); },
   train: d => { const n = P.talkTo; if (!n || dist(n, P) > 4 || !(SF.SK.TRAINERS[trainerRole(n)] || []).includes(d.k)) return log('Speak to a teacher of that skill.', '#ffb070');
     if (d.t !== undefined) TRUI[d.k] = +d.t;
     const free = P.freeLessons > 0, q = SF.SK.train(P, d.k, SF.count(P.pack, 'gold'), free, trainTo(d.k)); if (!q.ok) { say(n, q.reason); log(q.reason, '#ffb070'); return renderPanel(); }
@@ -23182,6 +23214,19 @@ function bankTakeQty(it, d) {
   if (!d.part) return it.qty;
   const el = document.getElementById('bankq-' + it.uid), n = el ? Math.floor(+el.value) : NaN;
   if (!(n >= 1 && n <= it.qty)) { log('Take between 1 and ' + it.qty + '.', '#ffb070'); return null; }
+  return n;
+}
+/* QA v0.311 P1: the same part-of-a-stack control for a pack animal's pack and a ship's hold: a number field (<pfx>-<uid>) set to what
+   fits where it goes, a button that moves that many (data-part) and one for the whole stack. A merged load too heavy to lift at once
+   then comes out in legal trips, on old saves too. partQty: undefined = the whole stack, null (and a word in the log) = nonsense */
+function partField(pfx, it, fit, label) {
+  if (!(it.qty > 1 && SF.ITEMS[it.id].stack)) return '';
+  return `<input id="${pfx}-${it.uid}" type="number" inputmode="numeric" min="1" max="${it.qty}" step="1" value="${Math.max(1, Math.min(it.qty, fit))}" style="width:4.6em" aria-label="${esc(label)}">`;
+}
+function partQty(pfx, it, d) {
+  if (!d || !d.part) return undefined;
+  const el = document.getElementById(pfx + '-' + it.uid), n = el ? Math.floor(+el.value) : NaN;
+  if (!(n >= 1 && n <= it.qty)) { log('Choose between 1 and ' + it.qty + '.', '#ffb070'); return null; }
   return n;
 }
 function noteRow() {
@@ -26022,17 +26067,20 @@ function packPanel() {
   const c = packOf(e), kg = SF.containerKg(c), cap = SF.SK.packKg(e.type), far = dist(e, P) > SF.SK.PACK_REACH + .3, wt = v => (v * SF.WU).toFixed(1);
   let h = `<div class="note">${wt(kg)} of ${wt(cap)} wt · you carry ${carriedText()}</div>`;
   if (far) h += '<p class="note" style="color:#ffb070">Out of reach: move within ' + SF.SK.PACK_REACH + ' m.</p>';
-  h += '<div class="sec">In its pack</div>' + (c.items.map(it => `<div class="row">${rowIcon(it)}<span class="nm">${esc(SF.itemName(it))}${it.qty > 1 ? ' ×' + it.qty : ''}</span><span class="v">${wt(SF.itemKg(it))} wt</span>${far ? '' : btn('beasttake', 'Take', { u: it.uid })}</div>`).join('') || '<p class="note">Empty.</p>');
+  /* QA v0.311 P1: Take / Load a part (what fits, by default) as well as the whole stack, so a merged load comes off in trips */
+  const row = (it, act, verb, fit, label) => `<div class="row">${rowIcon(it)}<span class="nm">${esc(SF.itemName(it))}${it.qty > 1 ? ' ×' + it.qty : ''}</span><span class="v">${wt(SF.itemKg(it))} wt</span>${far ? '' : (partField(act, it, fit, label) ? partField(act, it, fit, label) + btn(act, verb, { u: it.uid, part: 1 }) + btn(act, verb + ' all', { u: it.uid }) : btn(act, verb, { u: it.uid }))}</div>`;
+  h += '<div class="sec">In its pack</div>' + (c.items.map(it => row(it, 'beasttake', 'Take', SF.fitQty(P.pack, it, SF.EQ.capFor(P)), 'How many to take')).join('') || '<p class="note">Empty.</p>');
   const mine = P.pack.items.filter(it => !SF.SK.packLoadRefusal(it, null));
-  h += '<div class="sec">Your backpack</div>' + (mine.map(it => `<div class="row">${rowIcon(it)}<span class="nm">${esc(SF.itemName(it))}${it.qty > 1 ? ' ×' + it.qty : ''}</span><span class="v">${wt(SF.itemKg(it))} wt</span>${far ? '' : btn('beastput', 'Load', { u: it.uid })}</div>`).join('') || '<p class="note">Nothing to load.</p>');
+  h += '<div class="sec">Your backpack</div>' + (mine.map(it => row(it, 'beastput', 'Load', SF.fitQty(c, it, packCap(e)), 'How many to load')).join('') || '<p class="note">Nothing to load.</p>');
   return [cap1(e.name) + '’s pack', h];
 }
 function packMove(d, load) {
   const e = PACKUI; if (!e || e.gone || !isPackBeast(e)) { closePanel(); return; }
   if (!inReach(e, SF.SK.PACK_REACH + .3)) return renderPanel();
-  const c = packOf(e), u = +d.u;
-  if (load) { const it = P.pack.items.find(i => i.uid === u), no = SF.SK.packLoadRefusal(it, c.items); if (no) { log(no, '#ffb070'); return renderPanel(); } }
-  const r = load ? SF.transfer(P.pack, c, u, undefined, { cap: packCap(e) }) : SF.transfer(c, P.pack, u, undefined, { cap: cap() });
+  const c = packOf(e), u = +d.u, it = (load ? P.pack : c).items.find(i => i.uid === u); if (!it) { log('That item is gone.', '#ffb070'); return renderPanel(); }
+  const q = partQty(load ? 'beastput' : 'beasttake', it, d); if (q === null) return renderPanel();
+  if (load) { const no = SF.SK.packLoadRefusal(it, c.items); if (no) { log(no, '#ffb070'); return renderPanel(); } }
+  const r = load ? SF.transfer(P.pack, c, u, q, { cap: packCap(e) }) : SF.transfer(c, P.pack, u, q, { cap: cap() });
   if (!r.ok) log(cap1(load ? r.reason.replace('to carry', 'for it to carry') : r.reason) + '.', '#ffb070'); else { try { snd('ui.page'); } catch (x) { } save(); }
   renderPanel();
 }
@@ -26535,7 +26583,7 @@ function shipwrightPanel() {
   const n = P.talkTo; if (!npcAvail(n) || dist(n, P) > 4) return null;
   const gold = SF.count(P.pack, 'gold'), bank = SF.count(P.bank, 'gold');
   let h = `<p class="note">“A hull of Kingswood oak, pitched in Vespar. Place her from the deed on open water beside a pier or the shore. You get two keys: one in your pack, one at the bank. Use her or lose her: a ship left idle ${SHX.DECAY_DAYS} days sinks.”</p><div class="note">${gold} gold in your pack · ${bank} in the bank</div>`;
-  for (const [id, k] of Object.entries(SHX.KINDS)) h += `<div class="row"><span class="nm">${esc(k.n)} deed<br><span class="note">${k.L} × ${k.B} paces · hold ${k.hold.slots} stacks, ${k.hold.kg} stones</span></span><span class="v">${k.price} g</span>${btn('shipbuy', 'Buy', { k: id })}</div>`;
+  for (const [id, k] of Object.entries(SHX.KINDS)) h += `<div class="row"><span class="nm">${esc(k.n)} deed<br><span class="note">${k.L} × ${k.B} paces · hold ${k.hold.slots} stacks, ${k.hold.kg * SF.WU} wt</span></span><span class="v">${k.price} g</span>${btn('shipbuy', 'Buy', { k: id })}</div>`;
   const deeds = P.pack.items.filter(it => SHX.kindOfDeed(it.id));
   if (deeds.length) h += '<p class="note">Deeds you carry (bought back for ' + Math.round(SHX.BUY_BACK * 100) + ' %):</p>' + deeds.map(it => { const k = SHX.kind(SHX.kindOfDeed(it.id)); return `<div class="row"><span class="nm">${esc(SF.itemName(it))}</span><span class="v">${Math.floor(k.price * SHX.BUY_BACK)} g</span>${btn('shipsell', 'Sell', { u: it.uid })}</div>`; }).join('');
   return ['Kingsway Shipwrights', h];
@@ -26669,18 +26717,24 @@ function shipHoldOk() { const s = shipById(SHIPV.open); if (!s || P.ship !== s.i
 function shipHoldPanel() {
   const s = shipHoldOk(); if (!s) return null; const k = SHX.kind(s.kind), c = s.hold;
   if (ONW && !s.holdSeen) return [s.name + ' · hold', '<p class="note">Opening the hold…</p>'];
-  let h = `<div class="note">${c.items.length} of ${k.hold.slots} stacks · ${Math.round(SF.containerKg(c))} of ${k.hold.kg} stones · carrying ${typeof carriedText === 'function' ? carriedText() : ''}</div>`;
-  h += c.items.length ? c.items.map(it => `<div class="row"><span class="nm">${esc(SF.itemName(it))}${it.qty > 1 ? ' ×' + it.qty : ''}</span>${btn('shiptake', 'Take', { u: it.uid })}</div>`).join('') : '<p class="note">The hold is empty.</p>';
+  /* QA v0.311: the hold in the same weight units as the backpack (stones × SF.WU), and Take / Stow a part (what fits, by default) as
+     well as the whole stack, so a merged cargo comes ashore in legal trips and the ship can be dry-docked (old saves too) */
+  const wt = v => (v * SF.WU).toFixed(1), hc = k.hold;
+  let h = `<div class="note">${c.items.length} of ${hc.slots} stacks · ${wt(SF.containerKg(c))} of ${wt(hc.kg)} wt · you carry ${typeof carriedText === 'function' ? carriedText() : ''}</div>`;
+  const row = (it, act, verb, fit, label) => `<div class="row"><span class="nm">${esc(SF.itemName(it))}${it.qty > 1 ? ' ×' + it.qty : ''}</span><span class="v">${wt(SF.itemKg(it))} wt</span>${partField(act, it, fit, label) ? partField(act, it, fit, label) + btn(act, verb, { u: it.uid, part: 1 }) + btn(act, verb + ' all', { u: it.uid }) : btn(act, verb, { u: it.uid })}</div>`;
+  h += c.items.length ? c.items.map(it => row(it, 'shiptake', 'Take', SF.fitQty(P.pack, it, SF.EQ.capFor(P)), 'How many to take')).join('') : '<p class="note">The hold is empty.</p>';
   const mine = P.pack.items.filter(it => it.id !== 'gold' || it.qty > 0);
-  h += '<p class="note">Stow from your pack:</p>' + mine.map(it => `<div class="row"><span class="nm">${esc(SF.itemName(it))}${it.qty > 1 ? ' ×' + it.qty : ''}</span>${btn('shipstow', 'Stow', { u: it.uid })}</div>`).join('');
+  h += '<p class="note">Stow from your pack:</p>' + mine.map(it => row(it, 'shipstow', 'Stow', SF.fitQty(c, it, hc), 'How many to stow')).join('');
   return [s.name + ' · hold', h];
 }
-function shipTake(u) { const s = shipHoldOk(); if (!s) return renderPanel();
-  if (ONW) { const it = s.hold.items.find(i => i.uid === +u); if (it && it.sid) owSend('item', { op: 'take', from: s.nid, item: it.sid }); return; }
-  const r = SF.EQ.pickupItem(P, s.hold, { uid: +u }); if (!r.ok) log(r.reason, '#ffb070'); renderPanel(); save(); }
-function shipStow(u) { const s = shipHoldOk(); if (!s) return renderPanel(); const it = findU(P.pack, u); if (!it) return; if (Object.values(P.equip || {}).includes(it)) return;
-  if (ONW) { if (it.sid) owSend('item', { op: 'stow', item: it.sid, from: s.nid }); try { sndAt('loot.rummage', P); } catch (e) { } return; }
-  const r = SF.transfer(P.pack, s.hold, +u, undefined, { cap: SHX.kind(s.kind).hold }); if (!r.ok) log(r.reason === 'too heavy to carry' ? 'The hold cannot take that much weight.' : r.reason, '#ffb070'); renderPanel(); save(); }
+function shipTake(u, d) { const s = shipHoldOk(); if (!s) return renderPanel(); const it = s.hold.items.find(i => i.uid === +u); if (!it) { log('That is gone.', '#ffb070'); return renderPanel(); }
+  const q = partQty('shiptake', it, d); if (q === null) return renderPanel();
+  if (ONW) { if (it.sid) owSend('item', Object.assign({ op: 'take', from: s.nid, item: it.sid }, q === undefined ? {} : { qty: q })); return; }
+  const r = SF.EQ.pickupItem(P, s.hold, { uid: +u, qty: q }); if (!r.ok) log(cap1(r.reason) + '.', '#ffb070'); renderPanel(); save(); }
+function shipStow(u, d) { const s = shipHoldOk(); if (!s) return renderPanel(); const it = findU(P.pack, u); if (!it) return; if (Object.values(P.equip || {}).includes(it)) return;
+  const q = partQty('shipstow', it, d); if (q === null) return renderPanel();
+  if (ONW) { if (it.sid) owSend('item', Object.assign({ op: 'stow', item: it.sid, from: s.nid }, q === undefined ? {} : { qty: q })); try { sndAt('loot.rummage', P); } catch (e) { } return; }
+  const r = SF.transfer(P.pack, s.hold, +u, q, { cap: SHX.kind(s.kind).hold }); if (!r.ok) log(r.reason === 'too heavy to carry' ? 'The hold cannot take that much weight.' : cap1(r.reason) + '.', '#ffb070'); renderPanel(); save(); }
 
 /* ---- dry dock: the key holder turns an empty, anchored ship back into its deed from beside a pier or the shore ---- */
 function shipDryDock(s) {
@@ -26828,7 +26882,7 @@ function shipsLoad(rows) {
 /* ---- panels and buttons ---- */
 function shipsUi() {
   Object.assign(PANELS, { shipwright: shipwrightPanel, shiphold: shipHoldPanel });
-  Object.assign(ACT, { ship: d => shipCmd(d), shipbuy: d => shipBuy(d.k), shipsell: d => shipSell(+d.u), shiptake: d => shipTake(d.u), shipstow: d => shipStow(d.u) });
+  Object.assign(ACT, { ship: d => shipCmd(d), shipbuy: d => shipBuy(d.k), shipsell: d => shipSell(+d.u), shiptake: d => shipTake(d.u, d), shipstow: d => shipStow(d.u, d) });
 }
 shipsUi();
 if (typeof window !== 'undefined') window.__SHIPS = { V: SHIPV, S: SHX, place: (u, pt) => shipPlace(u, pt), heard: t => shipHeard(t), board: s => shipBoard(s), leave: s => shipLeave(s), cmd: c => shipCmd({ c }), tick: dt => shipsTick(dt), sea: () => shipSea(), dock: s => shipDryDock(s) };   // test hook
@@ -26894,7 +26948,7 @@ function shipOnPlace(u, pt) {
 function shipOnWrightPanel() {
   const c = ONW && ONW.counter, n = P.talkTo, v = c && c.kind === 'ship' && c.ship; if (!v || !n || n.nid !== c.nid) return null;
   let h = `<p class="note">“A hull of Kingswood oak, pitched in Vespar. Place her from the deed on open water beside a pier or the shore. You get two keys: one in your pack, one at the bank. Use her or lose her: a ship left idle ${v.decayDays} days sinks.”</p><div class="note">${v.gold} gold in your pack · ${v.bank} in the bank</div>`;
-  for (const k of v.kinds || []) { const kid = SHX.kindOfDeed(k.itemDef); if (!kid) continue; h += `<div class="row"><span class="nm">${esc(k.n)} deed<br><span class="note">${k.L} × ${k.B} paces · hold ${k.hold.slots} stacks, ${k.hold.kg} stones</span></span><span class="v">${k.price} g</span>${btn('shipbuy', 'Buy', { k: kid })}</div>`; }
+  for (const k of v.kinds || []) { const kid = SHX.kindOfDeed(k.itemDef); if (!kid) continue; h += `<div class="row"><span class="nm">${esc(k.n)} deed<br><span class="note">${k.L} × ${k.B} paces · hold ${k.hold.slots} stacks, ${k.hold.kg * SF.WU} wt</span></span><span class="v">${k.price} g</span>${btn('shipbuy', 'Buy', { k: kid })}</div>`; }
   const deeds = P.pack.items.filter(it => SHX.kindOfDeed(it.id));
   if (deeds.length) h += '<p class="note">Deeds you carry (bought back for ' + Math.round(v.buyBack * 100) + ' %):</p>' + deeds.map(it => { const k = SHX.kind(SHX.kindOfDeed(it.id)); return `<div class="row"><span class="nm">${esc(SF.itemName(it))}</span><span class="v">${Math.floor(k.price * v.buyBack)} g</span>${btn('shipsell', 'Sell', { u: it.uid })}</div>`; }).join('');
   return ['Kingsway Shipwrights', h];
@@ -30722,7 +30776,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.315","protocol":8,"rules":"29b22e2e4764d579e1100ee8b473b45134818f0c1d10b07f5f28d6eac61d6ca3"};
+const SF_RELEASE = {"build":"0.316","protocol":8,"rules":"259ecad8e85ba180e2c6917233aeceec81f41b6132e1b0634ed1ed94858497c3"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -33520,8 +33574,10 @@ function owPackAct(a, d) {
   if (P.ghost) return log('Ghosts cannot do that.', '#ffb070');
   if (a === 'beastopen') { const e = P.sel; if (!e || e.kind !== 'pet' || !e.online || e.foreign || !isPackBeast(e)) return log('Tap one of your pack animals first.', '#ffb070'); return owSend('pet', { op: 'pack', nid: e.nid }); }
   const B = ONW.beastPack, e = PACKUI; if (!B || !e || e.nid !== B.nid) { closePanel(); return; }
-  if (a === 'beastput') { const sid = owSidOf(d.u); if (sid) owSend('pet', { op: 'load', nid: B.nid, item: sid }); return; }
-  const it = B.items.find(i => i.uid === +d.u); if (it) owSend('pet', { op: 'unload', nid: B.nid, item: it.sid });
+  /* QA v0.311 P1: a part (the window's number field) goes as qty; the server's World.packOp moves exactly that many or nothing */
+  const it = a === 'beastput' ? P.pack.items.find(i => i.uid === +d.u) : B.items.find(i => i.uid === +d.u); if (!it || !it.sid) return;
+  const q = partQty(a, it, d); if (q === null) return;
+  owSend('pet', Object.assign({ op: a === 'beastput' ? 'load' : 'unload', nid: B.nid, item: it.sid }, q === undefined ? {} : { qty: q }));
 }
 function owPackNews(p, t) {
   if (!t) return; ONW.beastPack = { nid: p.t, items: (p.items || []).map(owItem), kg: +p.kg || 0, cap: +p.cap || 0 };
@@ -35022,8 +35078,11 @@ function hoBuy(k) {
   const n = P.talkTo; if (!npcAvail(n) || n.role !== 'architect' || dist(n, P) > 4) return;
   const rod = k === 'rod', p = rod ? null : HOX.plan(k); if (!rod && (!p || p.later)) return;
   const id = rod ? HOX.SURVEY_ROD : HOX.deedId(k), price = rod ? HOX.SURVEY_PRICE : p.price;
+  /* QA v0.311 P2 (as the server's buyDeed): the backpack must carry the deed once the coins paid from it are gone; checked first */
+  const fp = Math.min(SF.count(P.pack, 'gold'), price), room = SF.EQ.capFor(P).kg - (SF.containerKg(P.pack) - fp * SF.ITEMS.gold.kg);
+  if (SF.ITEMS[id].kg > room + 1e-9 && SF.count(P.pack, 'gold') + SF.count(P.bank, 'gold') >= price) return log('Too heavy to carry.', '#ffb070');
   if (!hoPayGold(price)) return log(`${rod ? 'The rod' : 'That deed'} costs ${gb(price)} gold (pack and bank together).`, '#ffb070');
-  SF.addItem(P.pack, SF.newItem(id, 1));   // light: always taken (the coins weighed more)
+  SF.addItem(P.pack, SF.newItem(id, 1));
   say(n, rod ? 'Plant it and look: green, the land will take a house; red, it will not.' : 'Build it square and keep it in repair.'); log(`You buy ${rod ? "a surveyor's rod" : 'a ' + p.n.toLowerCase() + ' deed'} for ${gb(price)} gold.`, '#ffe08a'); snd('loot.coin'); save(); renderPanel(true);
 }
 function hoSell(u) {

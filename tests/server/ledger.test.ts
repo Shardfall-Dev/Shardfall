@@ -68,14 +68,14 @@ test('a purchase, a sale, a deposit and a drop are each one row with its own tra
   const buy = 'buy-' + crypto.randomUUID();
   sendAs(w, 'counter', { op: 'buy', at: gus.p.nid, itemDef: 'bandage', qty: 4 }, buy); await answer(w, buy, 'saved');
   const live = srv.app.world.actors.get(p.ch.id)!; const band = live.ch.pack.items.find((i: any) => i.id === 'bandage');
-  const sell = w.send('counter', { op: 'sell', at: gus.p.nid, item: band.sid, qty: 1 }); await answer(w, sell, 'saved');
+  const nb = band.qty, sell = w.send('counter', { op: 'sell', at: gus.p.nid, item: band.sid, qty: nb });   // GP-01: bandages sell by the lot await answer(w, sell, 'saved');
   const coins = live.ch.pack.items.find((i: any) => i.id === 'gold');
   const drop = w.send('item', { op: 'drop', item: coins.sid, qty: 9 }); await answer(w, drop, 'saved');
   const list = await rows(srv.db, p.ch.id);
   assert.deepEqual(list.map(r => r.op), ['starter', 'counter.buy', 'counter.sell', 'item.drop']);
   const [, b, s, d] = list;
   assert.equal(b.category, 'shop_buy'); assert.equal(Number(b.gold), -SF.PRICES.bandage * 4); assert.equal(b.request_id, buy, 'the retry key is kept');
-  assert.equal(s.category, 'shop_sell'); assert.equal(Number(s.gold), Math.max(1, Math.floor(SF.PRICES.bandage * .4)));
+  assert.equal(s.category, 'shop_sell'); assert.equal(Number(s.gold), SF.lotGold(band, nb, Math.max(1, Math.floor(SF.PRICES.bandage * .4))));
   assert.equal(s.request_id, null, 'a short id is not kept');
   assert.equal(d.category, null); assert.equal(Number(d.gold), 0); assert.deepEqual(d.moves, { [p.ch.id]: -9, ground: 9 });
   assert.equal(new Set(list.map(r => r.tx_id)).size, list.length);

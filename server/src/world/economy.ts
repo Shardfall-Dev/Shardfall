@@ -135,8 +135,12 @@ export function buy(SF: any, eco: EconomyData, ch: any, post: Post, id: string, 
   const price = base + t;
   if (gold < price) { undo(); return { ok: false, reason: 'Not enough gold.' }; }
   const it = SF.shopItem(id, n);   // CRAFT-16a (src/pricing.js): shop gear and work tools are Poor and shop-made, as offline
-  const r = SF.addItem(ch.pack, it, SF.EQ.capFor(ch)); if (!r.ok) { undo(); return { ok: false, reason: cap1(r) }; }   // the shelf keeps what the pack refused
-  if (!SF.removeQty(ch.pack, 'gold', price)) { SF.removeQty(ch.pack, id, n); undo(); return { ok: false, reason: 'Not enough gold.' }; }   // cannot happen after the count; never leaves goods unpaid
+  /* GP-02 (gameplay audit 2026-12-17): pay first, then check the pack as it will really be (the coins weigh too), as the game's
+     ACT.buy does; both happen or neither does: on a refusal the coins and the pack's order are put back exactly as they were */
+  const pk = ch.pack, order = pk.items.slice(), coins = order.filter((i: any) => i.id === 'gold').map((i: any) => [i, i.qty] as [any, number]);
+  const restore = () => { for (const [i, q] of coins) i.qty = q; pk.items.length = 0; pk.items.push(...order); pk.ver++; };
+  if (!SF.removeQty(pk, 'gold', price)) { undo(); return { ok: false, reason: 'Not enough gold.' }; }   // cannot happen after the count
+  const r = SF.addItem(pk, it, SF.EQ.capFor(ch)); if (!r.ok) { restore(); undo(); return { ok: false, reason: cap1(r) }; }   // the shelf keeps what the pack refused
   if (purse) purse.g = Math.min(PURSES.cap, purse.g + Math.min(base, price));   // D-03: the price goes into the keeper's purse, up to its cap (the rest leaves the economy); BW-07: never the tax
   return t ? { ok: true, gold: -price, tax: t } : { ok: true, gold: -price };
 }
@@ -164,12 +168,20 @@ export function buyDeed(SF: any, ch: any, post: Post, id: string, n: number): Re
      in coin is 30 kg. counter() journals the pack and bank parts (detail { pack, bank }) */
   const inPack = SF.count(ch.pack, 'gold'), inBank = ch.bank ? SF.count(ch.bank, 'gold') : 0;
   if (inPack + inBank < price) return { ok: false, reason: 'Not enough gold. A ' + plan.n.toLowerCase() + ' costs ' + price.toLocaleString('en-GB') + ' gold, from your backpack, then your bank.' };
-  const it = SF.newItem(id, 1, null);
-  const r = SF.addItem(ch.pack, it, SF.EQ.capFor(ch)); if (!r.ok) return { ok: false, reason: cap1(r) };
-  const fp = Math.min(inPack, price);
+  const it = SF.newItem(id, 1, null), fp = Math.min(inPack, price);
+  /* QA v0.311 P2: the carrying check is on the backpack as it will be, after the coins paid from it are gone (79,000 carried at STR 45
+     is 197.5 of 197.5 wt; paying 30,000 of it leaves room for the deed). Checked before anything changes, so a refusal moves nothing */
+  const room = SF.EQ.capFor(ch).kg - (SF.containerKg(ch.pack) - fp * SF.ITEMS.gold.kg);
+  if (SF.itemKg(it) > room + 1e-9) return { ok: false, reason: 'Too heavy to carry.' };
+  const r = SF.addItem(ch.pack, it); if (!r.ok) return { ok: false, reason: cap1(r) };
   if (fp && !SF.removeQty(ch.pack, 'gold', fp)) { SF.removeQty(ch.pack, id, 1); return { ok: false, reason: 'Not enough gold.' }; }   // cannot happen after the count; never a deed unpaid
   if (price - fp && !SF.removeQty(ch.bank, 'gold', price - fp)) { if (fp) SF.addItem(ch.pack, SF.newItem('gold', fp, null)); SF.removeQty(ch.pack, id, 1); return { ok: false, reason: 'Not enough gold.' }; }
   return { ok: true, gold: -price, note: contract ? 'Use the contract inside your house, where the vendor should stand.' : 'Choose your land well: use the deed where the house should stand.' };
+}
+/* QA v0.311 P2: how much of a deed's buy-back fits in the backpack (the rest goes to the bank; src/housing-offline.js hoSell the same) */
+export function deedPayPack(SF: any, ch: any, gold: number): number {
+  const room = SF.EQ.capFor(ch).kg - SF.containerKg(ch.pack), each = SF.ITEMS.gold.kg;
+  return each > 0 ? Math.max(0, Math.min(gold, Math.floor((room + 1e-9) / each))) : gold;
 }
 /* sell qty of one backpack item to any shop (game.js ACT.sell) */
 /* D-03 (docs/server/SHOP_PURSES.md): with a purse, the keeper pays out of it: as many as it covers, none when it covers not one */
@@ -199,10 +211,11 @@ export function sell(SF: any, eco: EconomyData, ch: any, post: Post, it: any, qt
   }
   const each = sellPrice(SF, eco, it, market && it.id !== 'gold' ? market.sellMul(post, it.id) : 1, market && it.id !== 'gold' ? market.townMul(post, it.id) : 1); if (each === null) return { ok: false, reason: 'Merchants will not buy that.' };
   let n = qty === undefined ? 1 : qty; if (!SF.validQty(n) || n > it.qty) return { ok: false, reason: 'You do not have that many.' };
+  if (SF.lotGold(it, n, each) < 1) return { ok: false, reason: SF.lotLine(it) };   // GP-01: a good under a coin each is paid by the lot (src/pricing.js)
   let note: string | undefined;
-  if (purse) { const afford = Math.floor(Math.max(0, purse.g) / each); if (afford < 1) return { ok: false, reason: SHORT_PURSE };
+  if (purse) { const afford = SF.lotFor(it, n, each, Math.max(0, purse.g)); if (afford < 1 || SF.lotGold(it, afford, each) < 1) return { ok: false, reason: SHORT_PURSE };
     if (afford < n) { n = afford; note = PART_PURSE; } }
-  const g = each * n, heavy = SF.EQ.payRefused(ch, it, n, g); if (heavy) return { ok: false, reason: heavy };   // QA 12-17 F3: before anything moves
+  const g = SF.lotGold(it, n, each), heavy = SF.EQ.payRefused(ch, it, n, g); if (heavy) return { ok: false, reason: heavy };   // QA 12-17 F3: before anything moves
   if (purse) purse.g = Math.max(0, purse.g - g);
   if (market) market.sold(post, it.id, n);
   it.qty -= n; if (it.qty <= 0) ch.pack.items.splice(ch.pack.items.indexOf(it), 1); ch.pack.ver++;

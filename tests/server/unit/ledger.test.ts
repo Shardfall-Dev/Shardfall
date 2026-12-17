@@ -91,7 +91,7 @@ test('counters: a purchase is a sink, a sale a source, the bank moves gold withi
   const [buy, sell, ...rest] = S.ledger.takeCharacter('Tess'); assert.equal(rest.length, 0, 'open and refusals record nothing');
   assert.equal(buy.category, 'shop_buy'); assert.equal(buy.gold, -SF.PRICES.bandage * 3); assert.deepEqual(buy.items, [{ def: 'bandage', qty: 3, to: 'Tess' }]);
   const each = Math.max(1, Math.floor(SF.PRICES.bandage * .4));
-  assert.equal(sell.category, 'shop_sell'); assert.equal(sell.gold, each * 2); assert.equal(sell.detail.keeper, GUS.key);
+  assert.equal(sell.category, 'shop_sell'); assert.equal(sell.gold, SF.lotGold(band, 2, each)); assert.ok(sell.gold >= 1);   // GP-01: bandages are sold by the lot assert.equal(sell.detail.keeper, GUS.key);
   assert.equal(goldOf(SF, a.ch), g0 + buy.gold + sell.gold);
   /* the bank */
   const b = join(S.w, 'Bea', near(BANK)); const bank = keeper(S.w, BANK);
@@ -114,7 +114,7 @@ test('conservation: after a random mix of everything, the journal explains every
     if (x < .2 && coins) S.w.item(n, { op: 'drop', item: coins.sid, qty: 1 + Math.floor(rnd() * Math.min(coins.qty, 30)) });
     else if (x < .4 && piles.length) { const r = piles[Math.floor(rnd() * piles.length)]; for (const it of r.cont.items) S.w.settling.delete(it.sid); a.s.x = r.s.x; a.s.y = r.s.y; S.w.item(n, { op: 'takeall', from: r.nid }); a.s.x = gus.s.x; a.s.y = gus.s.y + 1.2; }
     else if (x < .5) S.w.counter(n, { op: 'buy', at: gus.nid, itemDef: 'bandage', qty: 1 + Math.floor(rnd() * 4) });
-    else if (x < .6) { const b = a.ch.pack.items.find((it: any) => it.id === 'bandage'); if (b) S.w.counter(n, { op: 'sell', at: gus.nid, item: b.sid, qty: 1 }); }
+    else if (x < .6) { const b = a.ch.pack.items.find((it: any) => it.id === 'bandage'); if (b) S.w.counter(n, { op: 'sell', at: gus.nid, item: b.sid, qty: b.qty }); }   // GP-01: by the lot
     else if (x < .7) w.creatureRemains(REALM, 'boar', { n: 'a boar', loot: {}, purse: [1, 20] }, a.s.x + 1, a.s.y, 0, n);
     else if (x < .75) { for (const r of piles) if (rnd() < .5) r.expires = 0; w.decayStep(); }
     else if (x < .8) await save();
