@@ -17,6 +17,23 @@ export interface Limits {
   ackMaxMs: number;      // a confirmed-value command answered 'saved' this long after it arrived (the save queue's 15 s ceiling)
   dbErrors: number;      // database errors in the window (0: this runner plans no database faults)
   failIdleRoles?: boolean;   // a working role that confirmed nothing in the window's last quarter fails it (off by default: report only)
+  /* a hosted target (staging): every bot connects from the one runner address, so the accounts-per-address signal fires on the
+     runner itself, not on the bots' play. Only that signal is set aside, only here; it is still reported */
+  hosted?: boolean;
+}
+/* the suspicious-activity signals a window is not judged on for a hosted target (one runner address plays every bot) */
+export const HOSTED_RUNNER_SIGNALS = ['accounts_per_ip'];
+/* flags that fail the window: all of them, except the runner-address signals when the target is hosted. Fails closed: flags without
+   a per-signal count cannot be told apart and all count */
+export function suspicionFlags(sus: { flags?: number; bySignal?: Record<string, number> } | null | undefined, hosted: boolean) {
+  if (!sus || !sus.flags) return { flags: 0, bySignal: {} as Record<string, number> };
+  const by = sus.bySignal && typeof sus.bySignal === 'object' ? sus.bySignal : null;
+  if (!hosted || !by) return { flags: sus.flags, bySignal: by || {} };
+  const kept = Object.fromEntries(Object.entries(by).filter(([k, n]) => !HOSTED_RUNNER_SIGNALS.includes(k) && (n as number) > 0));
+  const known = Object.values(by).reduce((a, n) => a + (+n || 0), 0);
+  /* flags the per-signal counts do not explain are kept too (they could be anything) */
+  const rest = Object.values(kept).reduce((a, n) => a + (n as number), 0) + Math.max(0, sus.flags - known);
+  return { flags: rest, bySignal: kept };
 }
 /* roles whose work the server confirms (walkers, talkers and churners only move, speak and log in) */
 export const WORKING_ROLES = ['hunter', 'miner', 'trader', 'banker', 'crafter', 'mage', 'tamer', 'thief', 'pvp'];
@@ -105,7 +122,8 @@ export function judge(name: string, s0: Sample, s1: Sample, samples: Sample[], b
   /* health at every sample, not only its error count (LV05) */
   if (unhealthy.length) f(`/api/health was not ok at ${unhealthy.length} of ${all.length} samples (${JSON.stringify({ ok: unhealthy[0].health.ok, fenced: unhealthy[0].health.fenced, sinceTickMs: unhealthy[0].health.sinceTickMs })})`);
   if (errs) f(`${errs} world system errors`);
-  if (out.suspicion && out.suspicion.flags) f(`suspicious-activity flags on ordinary bots (false positives): ${JSON.stringify(out.suspicion.bySignal)}`);   // PL-03-06 acceptance
+  { const sus = suspicionFlags(out.suspicion, !!L.hosted);   // PL-03-06 acceptance; a hosted runner's own address is not the bots' play
+    if (sus.flags) f(`suspicious-activity flags on ordinary bots (false positives): ${JSON.stringify(Object.keys(sus.bySignal).length ? sus.bySignal : out.suspicion.bySignal || { flags: sus.flags })}`); }
   /* every bot that is not a churner must be on; churners are judged by their own login errors (LV04) */
   if (s1.steady) { if (s1.steady.on < s1.steady.of) f(`only ${s1.steady.on} of ${s1.steady.of} bots that are not churners connected at the end (${s1.connected} of ${s1.bots} in all)`); }
   else if (s1.connected < s1.bots) f(`only ${s1.connected} of ${s1.bots} bots connected at the end`);

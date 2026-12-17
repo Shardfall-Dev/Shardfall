@@ -24,7 +24,8 @@
      npm run test:soak -- --mode soak --bots 100 --hours 2 --report reports/soak-2h.json
    Ceilings (flags or env, defaults in LIMITS below): --max-avg-ms, --max-p99-ms, --max-overrun-share, --max-cmd-p99-ms,
    --max-rss-growth-mb-per-hour. A failing run still writes its report and exits 1.
-   PL-03-06: any suspicious-activity flag (/api/metrics suspicion) fails the run: ordinary bots must never be flagged. */
+   PL-03-06: any suspicious-activity flag (/api/metrics suspicion) fails the run: ordinary bots must never be flagged. A hosted target
+   (staging) sets aside accounts_per_ip only: every bot there connects from this runner's one address (verdict.ts suspicionFlags). */
 import fs = require('node:fs');
 import path = require('node:path');
 import crypto = require('node:crypto');
@@ -161,12 +162,13 @@ async function sample(tg: Target, pop: Population): Promise<Sample> {
 }
 const tallyCopy = (t: Tally) => JSON.parse(JSON.stringify({ ...t, welcomeMs: undefined, createMs: undefined, closed: t.closed.length })) as any;
 /* the verdict on a window (and its negative controls): tests/server/load/verdict.ts */
-const judge = (name: string, s0: Sample, s1: Sample, samples: Sample[], before: any, after: any, welcome: number[], fails: string[], grown?: any) => judgeWindow(name, s0, s1, samples, before, after, welcome, fails, LIMITS, grown);
+let hostedTarget = false;   // set once the target is known: a hosted realm's bots all come from this runner's one address
+const judge = (name: string, s0: Sample, s1: Sample, samples: Sample[], before: any, after: any, welcome: number[], fails: string[], grown?: any) => judgeWindow(name, s0, s1, samples, before, after, welcome, fails, { ...LIMITS, hosted: hostedTarget }, grown);
 
 /* ---------- the run ---------- */
 (async () => {
   const url = process.env.SERVER_URL, local = !!url && ['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname);
-  const kind = !url ? 'in-process' : local ? 'external' : 'hosted';
+  const kind = !url ? 'in-process' : local ? 'external' : 'hosted'; hostedTarget = kind === 'hosted';
   places();   // LV11: the bots' places and walking fields (seconds of work) are laid out before an in-process server starts, never on its event loop
   const tg: Target & { close(): Promise<void>; info?: any } = kind === 'hosted' ? await hosted() : kind === 'external' ? await external() : await inProcess();
   log(`target ${tg.base} (${kind}); mode ${O.mode}; seed ${O.seed}; mix ${O.mix || 'default'}${tg.release ? '; release ' + (tg.release.build || '?') + ' rules ' + tg.release.rules.slice(0, 12) : ''}`);

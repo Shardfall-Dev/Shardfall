@@ -85,12 +85,14 @@ test('never a Greenhand, never one who looks stronger, never under a guard\'s ey
   const vesk = named(A, 'Vesk'); quiet(A, [vesk]); hunting(w, vesk, vesk.d.home[0] - 8, vesk.d.home[1] + 6);
   const g = join(w, vesk.f.s.x + 5, vesk.f.s.y + 2, 'Gil'); g.hp = 6; g.gh = GH.fresh();
   const s = join(w, vesk.f.s.x - 5, vesk.f.s.y + 2, 'Stout'); s.hp = 1e4;   // far stronger than he is
-  steps(w, 20 * 20);
+  // the two keep beside him while he hunts (since 2026-12-17 he walks round what is in his way, so he roams off across his ground)
+  const by = (a: any, dx: number, dy: number) => { const q = COL.nearestStand(T.world, vesk.f.s.x + dx, vesk.f.s.y + dy, 4); if (q) { a.s.x = q.x; a.s.y = q.y; (w as any).place(a); } };
+  for (let k = 0; k < 20 * 20; k++) { w.step(); if (k % 10 === 0) { by(g, 5, 2); by(s, -5, 2); } }
   assert.equal(A.stats.preys, 0, 'nobody he may take: ' + JSON.stringify(A.stats));
   const H = (w as any).advHost('realm'), prey = H.prey(vesk, SIM.CRIM_CFG.sight);
   assert.deepEqual(prey.map((p: any) => p.id), ['Stout'], 'a Greenhand is nobody\'s prey');
   assert.ok(!(SIM.crimPrey(prey, SIM.CRIM_CFG)), 'and the strong one looks too strong');
-  vesk.nextCrime = w.now + 100; s.hp = 3; steps(w, 20 * 5); assert.equal(A.stats.preys, 0, 'his next chance is not yet');
+  vesk.nextCrime = w.now + 100; s.hp = 3; for (let k = 0; k < 20 * 5; k++) { w.step(); if (k % 10 === 0) by(s, -5, 2); } assert.equal(A.stats.preys, 0, 'his next chance is not yet');
   const W = w.watches.get('realm')!, post = W.list[0];
   assert.equal((w as any).outlawGuarded('realm', post.s.x + 2, post.s.y), true, 'beside a guard of the watch');
 });
