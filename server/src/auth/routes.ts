@@ -178,7 +178,7 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
     const old = req.cookies[cookieNames(cfg).session]; if (old) { const prev = await sessions.lookup(old); if (prev) await sessions.revoke(prev.id, 'replaced_by_login'); }
     const kind = flow.kind === 'recovery' ? 'recovery' : 'full';
     let created;
-    try { created = await sessions.create(s, kind); } catch (e) { return reply.redirect(home('signin', { auth_error: 'account_unavailable' }), 303); }
+    try { created = await sessions.create(s, kind); } catch (e) { const c = (e as AuthError).code; return reply.redirect(home('signin', { auth_error: c === 'account_banned' || c === 'account_suspended' ? c : 'account_unavailable' }), 303); }   // PL-11-01
     sessionReply(reply, created, kind);
     return reply.redirect(home(kind === 'recovery' ? 'reset' : flow.kind === 'signup' ? 'verified' : 'roster'), 303);
   });

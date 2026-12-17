@@ -37,7 +37,8 @@ test('roles: observer reads, moderator notices and kicks, admin compensates; lis
   assert.ok(can('observer', 'read')); assert.ok(!can('observer', 'notice')); assert.ok(!can('observer', 'kick')); assert.ok(!can('observer', 'compensate'));
   assert.ok(can('moderator', 'kick')); assert.ok(!can('moderator', 'compensate'));
   assert.ok(can('admin', 'compensate')); assert.ok(!can(null, 'read'));
-  assert.deepEqual(permissionsOf('admin').sort(), ['compensate', 'event', 'help', 'kick', 'notice', 'read']);
+  assert.deepEqual(permissionsOf('admin').sort(), ['ban', 'compensate', 'event', 'help', 'kick', 'notice', 'read', 'sanction']);
+  assert.ok(can('moderator', 'sanction')); assert.ok(!can('moderator', 'ban')); assert.ok(!can('observer', 'sanction'));   // PL-11-01
   assert.ok(can('moderator', 'event')); assert.ok(!can('observer', 'event'));   // SBX-8: live events
 });
 

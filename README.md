@@ -213,6 +213,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/e2e/network_flow.py` — a desktop and a phone player against the real stack, the phone behind a bad network (a proxy in the script: 100/200/400 ms latency, a silent network switch, offline/online, short and long background): correct resume, each player seen once, a gold drop applied exactly once: `python3 tests/e2e/network_flow.py` (`E2E_WEBKIT=1` for the iPhone 13 profile in WebKit)
 - `tests/gm-smoke/run.py` — Game Master in Chrome, desktop and phone: a wrong password refused, a test hash accepted, the shipped hash is a hash; every creature, role and item in the menu, armor by family; spawning mobs and NPCs and removing them; a whole valorite platemail set; 100 bandages by search; all skills to 100 and one to any value; stats within the cap; god mode, unseen, heal, gold, teleport; the save holds no GM flags and reloads: `python3 tests/gm-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 - `tests/server/gm.test.ts`, `tests/server/unit/gm.test.ts` — Game Master on the server: hashing and config, sign-in needs a session and the password (CSRF, audit, never logged), the allow-list, rate limit, elevation ending with the session, GM tools and a player refused.
+- `tests/server/sanctions.test.ts` — bans, suspensions and mutes (PL-11-01) and GM two-factor (PL-11-02) against the real server and local Supabase Auth: speech and board posts refused, the player in the world removed with the reason, sign-in refused, admin-only bans, lifting, audit rows, a restart, the GM sign-in stepped up to aal2 with a TOTP code, fail closed.
 - `tests/abeerdoom-smoke/run.py` — Abeerdoom in Chrome: the plan as built, the Crownlands added without moving old towns, every interior, door and anchor reachable on foot, bridges with no water walking, the five timed walks, a deposit at West Bank withdrawn at East Bank after a reload (one copy), Lord Scottish's audience, keepers and guards, old saves in place, drawing cost against Mynoc: `python3 tests/abeerdoom-smoke/run.py Shardfall_v0.113.html`.
 - `tests/chat-smoke/run.py` — overhead chat in Chrome: Enter opens the one-line input, typing never moves or acts, Enter says it over your head, Escape cancels, expiry, burst limit, 100-character cut, a server line over the right character, the phone Say button: `python3 tests/chat-smoke/run.py Shardfall_v0.113.html`
 - `tests/loot-smoke/run.py` — loot and carving guards in Chrome (ghost, stale window, pending open, expired body, reclaim, ghost HUD body), and through `steal_persist.py` stolen creature loot across save and reload (SF-QA-024): `python3 tests/loot-smoke/run.py Shardfall_v0.113.html`
@@ -238,6 +239,24 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/craft-ui-smoke/run.py` — the crafting window (CRAFT-14a) in Chrome: desktop two panes, outcome and odds equal to the rules, tool uses, maker's mark, search over the whole catalogue, favourites, Ready, last made, HUD clear, WASD; landscape and upright phones (one pane, Back); Steam Deck with its controller at Handheld and Normal sizes: `python3 tests/craft-ui-smoke/run.py Shardfall_v0.314.html [chrome] [--shots DIR]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — Bans, suspensions, mutes and Game Master two-factor sign-in (online)
+
+Launch rows PL-11-01 and PL-11-02. The online realm had no way to keep a harasser or a cheater out, and a Game Master needed only
+a password.
+
+- **Sanctions on an account** (`server/src/gm/sanctions.ts`, docs `docs/server/SANCTIONS.md`, additive migration
+  `20261217030000_account_sanctions.sql`): a moderator mutes (up to 30 days) or suspends (up to 365 days), an admin bans for good,
+  always with a reason the player is shown. A mute refuses overhead speech and notice-board posts; a suspension or ban refuses
+  sign-in, ends every session and removes the player from the world at once with the reason. Lifting keeps the record. Everything
+  is in the audit log for the GM and for the player's account, and it all survives a restart (the server reads the table).
+  The online GM panel has a form and the list of sanctions in force.
+- **Two-factor for Game Masters** (PL-11-02): with `GM_REQUIRE_MFA` (always on in production and staging; the server refuses to
+  start with it off there) every GM route needs the session at Supabase assurance level aal2. The GM panel sets up an
+  authenticator app once and then takes its 6-digit code with the GM password. No code, no authenticator, a wrong code, an
+  unreadable token or an unreachable sign-in service all refuse (fail closed).
+- Tests: `tests/server/sanctions.test.ts` (new), `tests/server/unit/gm-roles.test.ts`.
+
+## vNEXT — Website fixes from the launch audit (no game change)
 ## v0.314 — Lord Scottish's royal armour, and jewellery on the paper doll
 
 Lord Scottish wears his own armour: blackened plate with gilded edges, a crimson cape, a white fur collar and a gold crown (`tools/art-pipeline/blender/make_royal.py`, sheets `outfit_royal`). It is looks only: no item exists, so nobody else can own it. His paper doll (second click on him) is painted too: the armour, cape and crown as their own layers for both bodies, with a gauntleted fist for a held weapon (`gear/<m|f>-{suit-royal,helm-royal_crown,fist-royal}.webp`). Rings, bracelets and necklaces now show in gold on the painted paper doll when armour does not cover them; they are too small to show on the world figure.

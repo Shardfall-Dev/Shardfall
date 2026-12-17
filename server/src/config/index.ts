@@ -37,7 +37,7 @@ export interface Config {
   startTown: string | null;   // every new character's town (owner, 2026-12-17: Abeerdoom); null only for the test suites, whose fixtures start where they say
   creatures: boolean;
   hearthwake: 'auto' | 'on' | 'off';   // the Hearthwake winter event at start (shared/hearthwake.js): auto follows the calendar; a GM can change it live
-  gm: { hash: GmHash | null; accounts: Set<string> | null; roles: Map<string, GmRole>; sessionMs: number; loginPerWindow: number; adminFreshMs: number };   // Game Master (v0.44): off unless GM_PASSWORD_HASH is set
+  gm: { hash: GmHash | null; accounts: Set<string> | null; roles: Map<string, GmRole>; sessionMs: number; loginPerWindow: number; adminFreshMs: number; requireMfa: boolean };   // Game Master (v0.44): off unless GM_PASSWORD_HASH is set
 }
 
 export function findRepoRoot(from = __dirname): string {
@@ -88,6 +88,10 @@ export function loadConfig(e: NodeJS.ProcessEnv = process.env): Config {
   // MP-09-02: roles (gm/roles.ts). An account named in GM_ROLES is allowed as well; the allow-list is both lists together.
   const gmRoles = parseGmRoles(e.GM_ROLES);
   for (const id of gmRoles.keys()) if (!gmIds.includes(id)) gmIds.push(id);
+  // PL-11-02: GM powers need the session at Supabase assurance level aal2 (a verified authenticator code). Always on in production
+  // (staging too): turning it off there stops the server rather than quietly weakening GM sign-in. Development and tests may choose.
+  const gmMfa = bool(e.GM_REQUIRE_MFA, env === 'production');
+  if (env === 'production' && !gmMfa) throw new Error('GM_REQUIRE_MFA cannot be off in production: Game Masters must sign in with an authenticator code');
   if (env === 'production' && gmHash && !gmIds.length) throw new Error('GM_PASSWORD_HASH is set but GM_ACCOUNT_IDS is not — in production the Game Master must be limited to named accounts (comma-separated account UUIDs); unset GM_PASSWORD_HASH to keep GM off');
   return {
     env, host: e.HOST || (env === 'production' ? '0.0.0.0' : '127.0.0.1'), port: num(e.PORT, 8787, 1, 65535, 'PORT'),
@@ -124,6 +128,6 @@ export function loadConfig(e: NodeJS.ProcessEnv = process.env): Config {
     rateLimit: { globalPerMin: num(e.RATE_LIMIT_PER_MINUTE, 300, 10, 100000, 'RATE_LIMIT_PER_MINUTE'), authPerMin: num(e.AUTH_RATE_LIMIT_PER_MINUTE, 10, 1, 10000, 'AUTH_RATE_LIMIT_PER_MINUTE') },
     gm: { hash: gmHash, accounts: gmIds.length ? new Set(gmIds) : null, roles: gmRoles,
       adminFreshMs: num(e.GM_ADMIN_FRESH_MINUTES, 15, 1, 24 * 60, 'GM_ADMIN_FRESH_MINUTES') * 60_000, sessionMs: num(e.GM_SESSION_MINUTES, 120, 5, 24 * 60, 'GM_SESSION_MINUTES') * 60_000,
-      loginPerWindow: num(e.GM_LOGIN_ATTEMPTS_PER_15_MINUTES, 5, 1, 1000, 'GM_LOGIN_ATTEMPTS_PER_15_MINUTES') },
+      loginPerWindow: num(e.GM_LOGIN_ATTEMPTS_PER_15_MINUTES, 5, 1, 1000, 'GM_LOGIN_ATTEMPTS_PER_15_MINUTES'), requireMfa: gmMfa },
   };
 }
