@@ -67,7 +67,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   const auth = new SupabaseAuth(cfg.authUrl, cfg.authAnonKey, cfg.authServiceKey, 10_000, cfg.authSecretKey);
   const sessions = new Sessions(db, cfg, auth);
   const guards = makeGuards(cfg, sessions);
-  const chars = new Characters(db, rules, cfg.characterPurgeDays);
+  const chars = new Characters(db, rules, cfg.characterPurgeDays, cfg.startTown);
   const terrain = loadTerrain(cfg.repoRoot); const sim = adapter.loadSim();
   const world = new World(terrain, { viewRadius: cfg.viewRadius, creatures: cfg.creatures ? { data: loadPopulation(cfg.repoRoot, terrain), sim, clock: worldClock(sim) } : null,
     combat: cfg.creatures ? { SF: rules.SF } : null, economy: cfg.creatures ? loadEconomy(cfg.repoRoot, terrain.hash) : null, resources: cfg.creatures ? loadResources(cfg.repoRoot, terrain.hash) : null,
