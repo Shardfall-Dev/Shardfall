@@ -288,11 +288,13 @@ export class Bot {
     let best = 0, bd = within; for (const [nid, s] of this.seen) { if ((this.avoid.get(nid) || 0) > now || !pred(s, nid)) continue; const d = Math.hypot(s.x - this.x, s.y - this.y); if (d < bd) { bd = d; best = nid; } }
     return best;
   }
-  /* crafter: at its bench, lockboxes three at a time; standing still while the work runs (moving would end it) */
+  /* crafter: at its bench, lockboxes three at a time, dropped beside it afterwards; standing still while the work runs (moving would end it) */
   private craft(T: Terrain, now: number) {
     if (this.busy && now < this.busyUntil) return;
     if (this.goHome(T, .9)) { this.busy = false; return; }
     if (now < this.nextAct) return;
+    const box = this.pack.find(it => it.itemDef === 'lockbox');   // what it made goes on the ground (the pack would grow too heavy)
+    if (box) { this.send('item', { op: 'drop', item: box.id, qty: 1 }); this.nextAct = now + 700; return; }
     this.send('craft', { op: 'make', rid: 'lockbox', n: 3 }); this.t.crafts++; this.busy = true; this.busyUntil = now + 30000; this.nextAct = now + 4000;
   }
   /* mage: Arcane Arrow at the nearest creature from up to 7 m, Lesser Mend on itself when hurt, meditation when the mana runs low */
@@ -407,7 +409,7 @@ const KIT: Record<Role, { skills: [string, number][]; stats?: [number, number, n
   pvp: { skills: [['swordsmanship', 50], ['tactics', 30], ['healing', 20]] },
 };
 /* tools of the trade, put in the pack before a character's first login (as the integrity tests seed rows); a character played
-   again from an earlier run gets only what it no longer has */
+   again from an earlier run is topped up to the same stake */
 const TOOLS: Partial<Record<Role, [string, number][]>> = {
   miner: [['pickaxe', 1]], trader: [['bandage', 10], ['gold', 400]], banker: [['bandage', 10], ['gold', 400]],
   crafter: [['tongs', 1], ['ironbar', 25], ['pine', 25], ['strap', 12]],
@@ -451,9 +453,13 @@ export class Population {
     else { const st = COL.nearestStand(P.T.world, P.quay.x + r.int(-20, 20), P.quay.y + r.int(-20, 20), 8); if (st) home = { x: st.x, y: st.y }; }
     const at = COL.nearestStand(P.T.world, home.x, home.y, 3) || home;
     await tg.db.query('update game.characters set position = $2 where id = $1', [id, JSON.stringify({ map: REALM, town: 'quay', x: at.x, y: at.y })]);
+    /* one stack per tool: an existing pack stack (the starter kit's, or what an earlier run left) is topped up to the stake, else a new
+       stack goes in at its own position */
+    let pos = 80;
     for (const [def, qty] of TOOLS[role] || []) {
-      if (tg.reuse && (await tg.db.query(`select 1 from game.items where character_id = $1 and item_def = $2 limit 1`, [id, def])).rowCount) continue;
-      await tg.db.query(`insert into game.items (character_id, container, slot, position, item_def, qty, props) values ($1, 'pack', null, $2, $3, $4, '{}')`, [id, 80 + qty % 7 + (def.length % 5), def, qty]);
+      pos++;
+      const up = await tg.db.query(`update game.items set qty = greatest(qty, $3) where id = (select id from game.items where character_id = $1 and container = 'pack' and item_def = $2 order by position limit 1) returning id`, [id, def, qty]);
+      if (!up.rowCount) await tg.db.query(`insert into game.items (character_id, container, slot, position, item_def, qty, props) values ($1, 'pack', null, $2, $3, $4, '{}')`, [id, pos, def, qty]);
     }
     const b = new Bot(i, role, id!, cookie, tg.base, r, this.t, home); b.headers = H; b.origin = tg.origin || ''; b.rel = tg.release || null; b.shrine = (P.T.shrines || []).map((x: any) => ({ x: x.x + .5, y: x.y + .5 })).sort((p, q) => Math.hypot(p.x - home.x, p.y - home.y) - Math.hypot(q.x - home.x, q.y - home.y))[0] || P.quay;
     if (role === 'miner') b.faces = P.faces;

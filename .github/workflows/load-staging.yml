@@ -62,7 +62,7 @@ jobs:
       FLY_APP: ${{ vars.FLY_APP || 'anniabreen-test' }}
       FLY_ORG: ${{ vars.FLY_ORG || 'personal' }}
       MODE: ${{ inputs.mode || 'ramp' }}
-      STAGES: ${{ inputs.stages || '25' }}
+      STAGES: ${{ inputs.stages || '100' }}
       STAGE_SECONDS: ${{ inputs.stage_seconds || '120' }}
       BOTS: ${{ inputs.bots || '100' }}
       HOURS: ${{ inputs.hours || '1' }}
