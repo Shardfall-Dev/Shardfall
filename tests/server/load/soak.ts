@@ -31,6 +31,7 @@ import crypto = require('node:crypto');
 import pg = require('pg');
 import { Population, MIX, MIXES, ROLES, type Role, type Target, type Tally } from './population';
 import { refuseHosted } from './hosted-guard';
+import { judge as judgeWindow, pct, type Sample } from './verdict';
 
 /* ---------- options ---------- */
 const argv = process.argv.slice(2);
@@ -58,6 +59,10 @@ const LIMITS = {
   welcomeP95Ms: +arg('max-welcome-p95-ms', 'MAX_WELCOME_P95_MS', '5000'),
   rssGrowthMbH: +arg('max-rss-growth-mb-per-hour', 'MAX_RSS_GROWTH_MB_H', '64'),   // soak: heap that keeps growing
   tickDrift: +arg('max-tick-drift', 'MAX_TICK_DRIFT', '1.5'),     // soak: last hour's tick avg ÷ first hour's
+  minTickRate: +arg('min-tick-rate', 'MIN_TICK_RATE', '19.5'),    // the world's clock over a window (20 a second; QA audit LV02)
+  ackMaxMs: +arg('max-ack-ms', 'MAX_ACK_MS', '15000'),            // a confirmed command's 'saved' answer, end to end (LV07; the save queue's own 15 s)
+  dbErrors: +arg('max-db-errors', 'MAX_DB_ERRORS', '0'),          // database errors in a window (LV06; this runner plans no faults)
+  drainMs: +arg('max-drain-ms', 'MAX_DRAIN_MS', '60000'),         // after the bots stop: the save queue empty within this (LV10)
 };
 if (!['ramp', 'soak', 'storm'].includes(O.mode)) throw new Error('--mode is ramp, soak or storm');
 let mix: Record<Role, number> = MIX;
@@ -67,7 +72,6 @@ else if (O.mix) { mix = Object.fromEntries(ROLES.map(r => [r, 0])) as any; for (
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 const t0 = Date.now();
 const log = (s: string) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0).padStart(5)}s] ${s}`);
-const pct = (a: number[], p: number) => { if (!a.length) return 0; const s = a.slice().sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
 
 /* ---------- the target ---------- */
 async function inProcess(): Promise<Target & { close(): Promise<void> }> {
@@ -144,58 +148,15 @@ async function flyNow(): Promise<Record<string, number | null> | null> {
 }
 
 /* ---------- sampling ---------- */
-interface Sample { at: number; bots: number; connected: number; m: any; health: any; fly: Record<string, number | null> | null }
 async function sample(tg: Target, pop: Population): Promise<Sample> {
   const H = tg.headers || {}, mh = process.env.METRICS_TOKEN ? { ...H, authorization: 'Bearer ' + process.env.METRICS_TOKEN } : H;
   const get = async (p: string, h: Record<string, string>) => { const r = await fetch(tg.base + p, { headers: h }); if (!r.ok && r.status !== 503) throw new Error(`${p}: ${r.status}`); return r.json(); };
   const [m, h, fly] = await Promise.all([get('/api/metrics', mh), get('/api/health', H), flyNow()]);
-  return { at: Date.now(), bots: pop.bots.length, connected: pop.connected(), m, health: h, fly };
+  return { at: Date.now(), bots: pop.bots.length, connected: pop.connected(), steady: pop.steady(), m, health: h, fly };
 }
 const tallyCopy = (t: Tally) => JSON.parse(JSON.stringify({ ...t, welcomeMs: undefined, createMs: undefined, closed: t.closed.length })) as any;
-function tallyDelta(a: any, b: any) {
-  const o: any = {}; for (const k of Object.keys(b)) { if (typeof b[k] === 'number') o[k] = b[k] - (a[k] || 0); else if (b[k] && typeof b[k] === 'object') { o[k] = {}; for (const kk of Object.keys(b[k])) { const d = b[k][kk] - ((a[k] || {})[kk] || 0); if (d) o[k][kk] = d; } } }
-  return o;
-}
-
-/* one measured window: what the server said at its start and end, judged against LIMITS */
-function judge(name: string, s0: Sample, s1: Sample, samples: Sample[], before: any, after: any, welcome: number[], fails: string[]) {
-  const ticks = s1.m.tick.ticks - s0.m.tick.ticks, over = s1.m.tick.overruns - s0.m.tick.overruns, secs = (s1.at - s0.at) / 1000;
-  const errs = (s1.health.errors || 0) - (s0.health.errors || 0);
-  const tickAvg = (() => { const sys = (s: Sample) => s.m.tick.window; return sys(s1).avg; })();
-  const p99s = samples.map(s => s.m.tick.window.p99), avgs = samples.map(s => s.m.tick.window.avg);
-  const cmdP99 = s1.m.commands.window.p99, save = samples.reduce((a, s) => ({ depth: Math.max(a.depth, s.m.saveQueue.depth), age: Math.max(a.age, s.m.saveQueue.oldestAgeMs) }), { depth: 0, age: 0 });
-  const failed = s1.m.saveQueue.failed - s0.m.saveQueue.failed, slow = s1.m.net.slowConsumers - s0.m.net.slowConsumers;
-  const d = tallyDelta(before, after);
-  const out: any = {
-    name, bots: s1.bots, connectedAtEnd: s1.connected, seconds: +secs.toFixed(1), ticks, ticksPerSecond: +(ticks / secs).toFixed(1),
-    tick: { avgMs: tickAvg, p95Ms: s1.m.tick.window.p95, p99Ms: s1.m.tick.window.p99, maxMs: s1.m.tick.window.max, worstSampleP99Ms: Math.max(...p99s), worstSampleAvgMs: Math.max(...avgs), overruns: over, overrunShare: +(ticks ? over / ticks : 0).toFixed(4), lateness: s1.m.tick.lateness },
-    systemsMsPerTick: Object.fromEntries(Object.entries(s1.m.tick.systems || {}).filter(([k]) => !k.includes(':')).map(([k, v]: any) => [k, v.msPerTick])),
-    commands: { p50Ms: s1.m.commands.window.p50, p99Ms: cmdP99, maxMs: s1.m.commands.window.max, rejects: s1.m.commands.rejects },
-    saveQueue: { maxDepth: save.depth, maxOldestAgeMs: save.age, completed: s1.m.saveQueue.completed - s0.m.saveQueue.completed, failed, runP99Ms: s1.m.saveQueue.runMs.p99 },
-    db: { p99Ms: s1.m.db.latency.p99, slow: s1.m.db.slow - s0.m.db.slow, errors: s1.m.db.errors - s0.m.db.errors, pool: s1.m.db.pool },
-    net: { kBOutPerSecond: +((s1.m.net.bytesOut - s0.m.net.bytesOut) / secs / 1024).toFixed(1), kBInPerSecond: +((s1.m.net.bytesIn - s0.m.net.bytesIn) / secs / 1024).toFixed(1), slowConsumers: slow, realtime: s1.m.realtime },
-    memory: s1.m.memory, eventLoop: s1.m.eventLoop, cpu: s1.m.cpu, gc: s1.m.gc,
-    welcomeMs: { n: welcome.length, p50: pct(welcome, .5), p95: pct(welcome, .95), max: Math.max(0, ...welcome) },
-    worldErrors: errs, bots_: d,
-    suspicion: s1.m.suspicion ? { flags: s1.m.suspicion.flags, bySignal: s1.m.suspicion.bySignal } : null,   // PL-03-06: since the server started
-  };
-  const f = (s: string) => fails.push(`${name}: ${s}`);
-  if (errs) f(`${errs} world system errors`);
-  if (out.suspicion && out.suspicion.flags) f(`suspicious-activity flags on ordinary bots (false positives): ${JSON.stringify(out.suspicion.bySignal)}`);   // PL-03-06 acceptance
-  if (s1.connected < s1.bots - (after.reconnects - before.reconnects > 0 ? Math.ceil(s1.bots * 0.05) : 0)) f(`only ${s1.connected} of ${s1.bots} bots connected at the end`);
-  if (d.closed) f(`${d.closed} bots were disconnected by the server`);
-  if (failed) f(`${failed} save jobs failed`);
-  if (slow) f(`${slow} connections closed as slow consumers`);
-  if (tickAvg > LIMITS.avgMs) f(`tick avg ${tickAvg} ms > ${LIMITS.avgMs} ms`);
-  if (out.tick.p99Ms > LIMITS.p99Ms) f(`tick p99 ${out.tick.p99Ms} ms > ${LIMITS.p99Ms} ms`);
-  if (out.tick.overrunShare > LIMITS.overrunShare) f(`${over} of ${ticks} ticks over budget (${(out.tick.overrunShare * 100).toFixed(2)} %)`);
-  if (cmdP99 > LIMITS.cmdP99Ms) f(`command p99 ${cmdP99} ms > ${LIMITS.cmdP99Ms} ms`);
-  if (save.depth > LIMITS.saveDepth) f(`save queue ${save.depth} deep`);
-  if (save.age > LIMITS.saveAgeMs) f(`a save waited ${save.age} ms`);
-  if (out.welcomeMs.p95 > LIMITS.welcomeP95Ms) f(`welcome p95 ${out.welcomeMs.p95} ms > ${LIMITS.welcomeP95Ms} ms`);
-  const protoErrs = Object.entries(d.errors || {}).filter(([, n]) => (n as number) > 0); if (protoErrs.length) f(`protocol errors ${JSON.stringify(Object.fromEntries(protoErrs))}`);
-  return out;
-}
+/* the verdict on a window (and its negative controls): tests/server/load/verdict.ts */
+const judge = (name: string, s0: Sample, s1: Sample, samples: Sample[], before: any, after: any, welcome: number[], fails: string[], grown?: any) => judgeWindow(name, s0, s1, samples, before, after, welcome, fails, LIMITS, grown);
 
 /* ---------- the run ---------- */
 (async () => {
@@ -207,17 +168,18 @@ function judge(name: string, s0: Sample, s1: Sample, samples: Sample[], before: 
   const pop = new Population(tg, { seed: O.seed, mix });
   const fails: string[] = []; const windows: any[] = []; const series: any[] = [];
   const keep = (s: Sample) => series.push({ t: Math.round((s.at - t0) / 1000), bots: s.bots, connected: s.connected, tickAvg: s.m.tick.window.avg, tickP99: s.m.tick.window.p99, overruns: s.m.tick.overruns,
-    rssMB: s.m.memory.rssMB, heapMB: s.m.memory.heapUsedMB, saveDepth: s.m.saveQueue.depth, cmdP99: s.m.commands.window.p99, dbP99: s.m.db.latency.p99, errors: s.health.errors,
+    ticks: s.m.tick.ticks, uptimeS: s.m.uptimeS, healthOk: s.health.ok !== false && !s.health.fenced, saveAgeMs: s.m.saveQueue.oldestAgeMs, steadyOn: s.steady ? s.steady.on : null, steadyOf: s.steady ? s.steady.of : null, rssMB: s.m.memory.rssMB, heapMB: s.m.memory.heapUsedMB, saveDepth: s.m.saveQueue.depth, cmdP99: s.m.commands.window.p99, dbP99: s.m.db.latency.p99, errors: s.health.errors,
     ...(s.fly ? { flyBusy: s.fly.busy, flyBalance: s.fly.balance, flyThrottle: s.fly.throttle, flyMemAvailMB: s.fly.memAvailMB } : {}) });
   let storm: any = null;
-  let integrity0: any = null;
+  let integrity0: any = null; let save0 = { failed: 0, dbErrors: 0, worldErrors: 0 };
   try {
-    integrity0 = (await sample(tg, pop)).m.integrity || null;
+    const sStart = await sample(tg, pop); integrity0 = sStart.m.integrity || null;
+    save0 = { failed: sStart.m.saveQueue.failed || 0, dbErrors: sStart.m.db.errors || 0, worldErrors: sStart.health.errors || 0 };
     const stages = O.mode === 'soak' ? [O.bots] : O.mode === 'storm' ? [O.bots] : O.stages;
     const holdS = O.mode === 'soak' ? O.hours * 3600 : O.stageSeconds;
     const every = O.mode === 'soak' ? O.sampleSeconds : Math.min(10, O.stageSeconds);
     for (const n of stages) {
-      const w0 = pop.t.welcomeMs.length; const g0 = Date.now();
+      const w0 = pop.t.welcomeMs.length; const g0 = Date.now(); const grown = tallyCopy(pop.t);
       if (O.mode === 'storm') {
         const c0 = pop.t.createMs.length, r = await pop.storm(n), cm = pop.t.createMs.slice(c0), wm = pop.t.welcomeMs.slice(w0);
         storm = { ...r, seconds: +((Date.now() - g0) / 1000).toFixed(1), createMs: { n: cm.length, p50: pct(cm, .5), p95: pct(cm, .95), max: Math.max(0, ...cm) },
@@ -237,7 +199,7 @@ function judge(name: string, s0: Sample, s1: Sample, samples: Sample[], before: 
       }
       const s1 = samples[samples.length - 1];
       const f0 = fails.length;
-      const w = judge(O.mode === 'ramp' ? `stage ${n}` : O.mode === 'storm' ? `storm ${n}` : `soak ${n} × ${O.hours} h`, s0, s1, samples, before, tallyCopy(pop.t), pop.t.welcomeMs.slice(w0), fails);
+      const w = judge(O.mode === 'ramp' ? `stage ${n}` : O.mode === 'storm' ? `storm ${n}` : `soak ${n} × ${O.hours} h`, s0, s1, samples, before, tallyCopy(pop.t), pop.t.welcomeMs.slice(w0), fails, grown);
       const fl = samples.map(x => x.fly).filter(Boolean) as Record<string, number | null>[];
       if (fl.length) { const v = (k: string) => fl.map(f => f[k]).filter((x): x is number => typeof x === 'number');
         w.fly = { busyAvg: v('busy').length ? +(v('busy').reduce((a, b) => a + b, 0) / v('busy').length).toFixed(3) : null, busyMax: v('busy').length ? Math.max(...v('busy')) : null,
@@ -246,7 +208,7 @@ function judge(name: string, s0: Sample, s1: Sample, samples: Sample[], before: 
         if (w.fly.throttleMax) log(`${w.name}: Fly throttled the CPU (max ${w.fly.throttleMax} s/s); quota balance ${w.fly.balanceStart} → ${w.fly.balanceEnd}`); }
       windows.push(w);
       if (O.stopOnFail && fails.length > f0 && O.mode === 'ramp') { log(`${w.name} failed: stopping the ramp here (--stop-on-fail)`); break; }
-      log(`${w.name}: tick avg ${w.tick.avgMs} p99 ${w.tick.p99Ms} max ${w.tick.maxMs} ms, overruns ${w.tick.overruns}/${w.ticks}; cmd p99 ${w.commands.p99Ms} ms; save depth ≤ ${w.saveQueue.maxDepth}; ${w.net.kBOutPerSecond} kB/s out; rss ${w.memory.rssMB} MB`);
+      if (!w.invalid) log(`${w.name}: tick avg ${w.tick.avgMs} p99 ${w.tick.p99Ms} max ${w.tick.maxMs} ms, overruns ${w.tick.overruns}/${w.ticks}; cmd p99 ${w.commands.p99Ms} ms; save depth ≤ ${w.saveQueue.maxDepth}; ${w.net.kBOutPerSecond} kB/s out; rss ${w.memory.rssMB} MB`);
       if (O.mode === 'soak' && samples.length >= 4) {   // drift: memory per hour (least squares over the second half), tick avg first vs last stretch
         const half = samples.slice(Math.floor(samples.length / 2)); const xs = half.map(s => (s.at - half[0].at) / 3.6e6), ys = half.map(s => s.m.memory.heapUsedMB);
         const mx = xs.reduce((a, b) => a + b, 0) / xs.length, my = ys.reduce((a, b) => a + b, 0) / ys.length;
@@ -259,16 +221,28 @@ function judge(name: string, s0: Sample, s1: Sample, samples: Sample[], before: 
       }
     }
   } catch (e: any) { fails.push('run: ' + (e && e.stack || e)); }
+  const sLast = series.length ? series[series.length - 1] : null;
   await pop.stop();
-  /* conservation, as far as the server's aggregates go: stored items quarantined or duplicate ids reissued during the run (MP-02-05),
+  /* drain (QA audit LV10): after the bots stop, the server must finish every save it was given; the end sample is part of the verdict.
+     Conservation, as far as the server's aggregates go: stored items quarantined or duplicate ids reissued during the run (MP-02-05),
      save jobs failed, and unconfirmed saves the bots were told about. Item and gold conservation proper is the MP-02-06 harness. */
   let conservation: any = null;
-  try { const sEnd = await sample(tg, pop);
-    conservation = { integrityAtEnd: sEnd.m.integrity, saveFailedAtEnd: sEnd.m.saveQueue.failed, unsavedTold: pop.t.unsaved, savedTold: pop.t.saved, worldErrorsAtEnd: sEnd.health.errors };
+  try {
+    const d0 = Date.now(); let sEnd = await sample(tg, pop);
+    while (sEnd.m.saveQueue.depth > 0 && Date.now() - d0 < LIMITS.drainMs) { await sleep(1000); sEnd = await sample(tg, pop); }
+    const drainMs = Date.now() - d0;
+    conservation = { integrityAtEnd: sEnd.m.integrity, saveFailedAtEnd: sEnd.m.saveQueue.failed, saveDepthAtEnd: sEnd.m.saveQueue.depth, drainMs, dbErrorsAtEnd: sEnd.m.db.errors, healthAtEnd: sEnd.health,
+      unsavedTold: pop.t.unsaved, savedTold: pop.t.saved, worldErrorsAtEnd: sEnd.health.errors, realtimeAtEnd: sEnd.m.realtime && sEnd.m.realtime.counters ? { valueSaved: sEnd.m.realtime.counters.valueSaved, valueUnsaved: sEnd.m.realtime.counters.valueUnsaved, valueUndone: sEnd.m.realtime.counters.valueUndone, itemWriteFailures: sEnd.m.realtime.counters.itemWriteFailures, ackMsMax: sEnd.m.realtime.counters.ackMsMax } : null };
+    if (sEnd.m.saveQueue.depth > 0) fails.push(`drain: ${sEnd.m.saveQueue.depth} save jobs still queued ${Math.round(drainMs / 1000)} s after the bots stopped`);
+    if (sEnd.health.ok === false || sEnd.health.fenced) fails.push(`drain: /api/health not ok after the run (${JSON.stringify(sEnd.health)})`);
     if (integrity0 && sEnd.m.integrity && (sEnd.m.integrity.quarantined > integrity0.quarantined || sEnd.m.integrity.dupIds > integrity0.dupIds)) fails.push(`integrity: items quarantined or ids reissued during the run (${JSON.stringify(integrity0)} → ${JSON.stringify(sEnd.m.integrity)})`);
+    if (sEnd.m.saveQueue.failed > save0.failed) fails.push(`drain: ${sEnd.m.saveQueue.failed - save0.failed} save jobs failed over the run`);
+    if (sEnd.m.db.errors - save0.dbErrors > LIMITS.dbErrors) fails.push(`drain: ${sEnd.m.db.errors - save0.dbErrors} database errors over the run (> ${LIMITS.dbErrors})`);
+    if (sEnd.health.errors > save0.worldErrors) fails.push(`drain: ${sEnd.health.errors - save0.worldErrors} world system errors over the run`);
+    if (sLast && sEnd.m.tick.ticks < sLast.ticks) fails.push(`drain: the server restarted during the run (ticks ${sLast.ticks} → ${sEnd.m.tick.ticks})`);
     if (pop.t.unsaved) fails.push(`${pop.t.unsaved} changes were told unsaved`);
-  } catch (e: any) { conservation = { error: String(e && e.message || e) }; }
-  const report = { mp: 'MP-10-01', pl: 'PL-04', mode: O.mode, seed: O.seed, target: kind, targetInfo: tg.info || null, limits: LIMITS, mixName: O.mix || 'default', mix, roles: pop.roles(),
+  } catch (e: any) { conservation = { error: String(e && e.message || e) }; fails.push(`drain: the end sample could not be read (${conservation.error}): the run cannot be judged`); }
+  const report = { mp: 'MP-10-01', pl: 'PL-04', mode: O.mode, seed: O.seed, asked: { bots: O.bots, hours: O.hours, stages: O.stages, stageSeconds: O.stageSeconds, sampleSeconds: O.sampleSeconds }, commit: process.env.GITHUB_SHA || null, runId: process.env.GITHUB_RUN_ID || null, target: kind, targetInfo: tg.info || null, limits: LIMITS, mixName: O.mix || 'default', mix, roles: pop.roles(),
     runner: { node: process.version, cpus: require('node:os').cpus().length, cpuModel: require('node:os').cpus()[0]?.model, memGB: +(require('node:os').totalmem() / 2 ** 30).toFixed(1) },
     server: { machine: process.env.FLY_MACHINE_SPEC || null, flyBefore: fly0, flyAfter: await flyNow() },
     node: process.version, cpus: require('node:os').cpus().length, cpuModel: require('node:os').cpus()[0]?.model, startedAt: new Date(t0).toISOString(), seconds: Math.round((Date.now() - t0) / 1000),

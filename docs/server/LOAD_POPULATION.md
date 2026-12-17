@@ -111,18 +111,31 @@ A failing run still writes its report and exits 1. Each can be set by flag or en
 | Check | Default | Flag / env |
 | --- | --- | --- |
 | world system errors (`/api/health` errors) | none | — |
+| `/api/health` not ok (stalled tick, fenced) at any sample | none | — |
 | bots disconnected by the server, slow consumers, failed save jobs, protocol errors to bots | none | — |
-| bots connected at the end | all (churners may be between logins: 5 %) | — |
-| tick average (2-minute window) | 15 ms | `--max-avg-ms` / `MAX_AVG_STEP_MS` |
-| tick p99 | 40 ms | `--max-p99-ms` / `MAX_P99_STEP_MS` |
+| bots never welcomed since the stage began growing (logins before the window count) | none | — |
+| bots connected at the end | every bot that is not a churner (churners are judged by their own login errors) | — |
+| database errors in a window | 0 | `--max-db-errors` / `MAX_DB_ERRORS` |
+| world clock over a window | 19.5 ticks a second | `--min-tick-rate` / `MIN_TICK_RATE` |
+| tick average (2-minute window), at the end and at every sample after the first | 15 ms | `--max-avg-ms` / `MAX_AVG_STEP_MS` |
+| tick p99, at the end and at every sample after the first | 40 ms | `--max-p99-ms` / `MAX_P99_STEP_MS` |
 | ticks over the 50 ms budget | 1 % | `--max-overrun-share` |
-| command latency p99 (receipt to handled) | 250 ms | `--max-cmd-p99-ms` |
+| command latency p99 (receipt to handled), at the end and at every sample after the first | 250 ms | `--max-cmd-p99-ms` |
+| a confirmed-value command answered `saved` (receipt to after its commit), largest new in the window | 15 s | `--max-ack-ms` / `MAX_ACK_MS` |
+| after the bots stop: save queue empty, health ok, no restart, no failed saves / db / world errors over the run | 60 s | `--max-drain-ms` / `MAX_DRAIN_MS` |
 | save queue depth / oldest job at any sample | 200 / 15 s | `--max-save-depth`, `--max-save-age-ms` |
 | login (hello to welcome) p95 | 5 s | `--max-welcome-p95-ms` |
 | soak ≥ 1 h: heap growth over the second half (least squares) | 64 MB an hour | `--max-rss-growth-mb-per-hour` |
 | soak ≥ 1 h: tick average, last quarter over first quarter | 1.5× | `--max-tick-drift` |
 
 The tick defaults are MP-03-01's acceptance (average under 15 ms, p99 under 40 ms).
+
+The verdict fails closed (QA audit 2026-12-17, `docs/qa/2026-12-17-load-verdict-audit.md` LV01–LV09): a window whose telemetry is
+missing, whose server counters go back (a restart), that handled no commands or in which the bots did nothing that counts as play
+is INVALID, which fails the run. The judge lives in `tests/server/load/verdict.ts`; the 24 h joiner (`soak-join.js`) judges the
+day from every segment's raw samples: segments s1–s5 once each, one realm, build, commit, machine and bot count, the server's uptime
+keeping pace with the clock, and at least 23.5 h (of the 24 h plan) with every steady bot on and the realm healthy, counted only
+between samples at most 5 minutes apart. `tests/server/unit/load-verdict.test.ts` holds the negative controls.
 
 ## The report
 

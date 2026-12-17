@@ -83,7 +83,16 @@ jobs:
           pattern: load-staging-${{ github.run_id }}-s*
           path: reports
       - name: Join the segments (24 h verdict)
-        run: node tests/server/load/soak-join.js reports | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash   # -eo pipefail: the joiner's exit 1 (FAIL) turns the job red through the tee
+        env:
+          JOIN_BOTS: ${{ inputs.bots }}
+          JOIN_SEGMENTS: '5'
+          SEG_H: ${{ inputs.segment_hours }}
+          LAST_H: ${{ inputs.last_segment_hours }}
+        run: |
+          # every steady bot on and the realm healthy for the whole plan but half an hour (23.5 h of 5,5,5,5,4)
+          export JOIN_MIN_HOURS=$(awk -v s="$SEG_H" -v l="$LAST_H" 'BEGIN { m = 4 * s + l - 0.5; print (m > 0 ? m : (4 * s + l) * 0.9) }')
+          node tests/server/load/soak-join.js reports | tee -a "$GITHUB_STEP_SUMMARY"
 
   put-back:
     needs: [size-up, s1, s5, verdict]
