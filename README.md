@@ -33,6 +33,14 @@ Stealing judged a crafted piece by its plain iron or leather weight. A golden ri
 
 - `SF.unitWt(item)` (`src/equipment.js`): the weight of one, from the item's own data. Used by `server/src/world/theft.ts` (`stealPick`, `packView`) and the offline game (`TASKS.steal`, snoop panel).
 - Tests: `tests/server/unit/theft-material.test.ts` (every recipe output in every legal material, secondary and quality, 3,752 pieces; all wearable gear in every material and quality; the 10-stone boundary; stacks; kegs; the World path: snoop weight, a refusal changes nothing, a theft moves the piece once and is journaled once). 6 of its 9 tests fail on the old code. Offline: `tests/magery-smoke/theft.js`.
+## vNEXT — Cheaper creature deaths in big fights (gameplay audit II, tick spikes)
+
+The gameplay audit's 200-actor PvE run showed tick spikes when many creatures died in the same tick. Each death walked the whole realm's creatures (about 3,300) to clear the pack and trip leaders that pointed at it, and all 1,700 spawners to see whether it died in a town cemetery. Now only a creature that has ever led others is looked for, and the cemetery spawners are kept per species. Nothing players see changes.
+
+- `server/src/world/creatures.ts`: `led` is set on a pack leader at birth, a trip's leader and a leader restored from a save; `remove` walks the population only for those. `server/src/world/world.ts`: `cemeterySpawners(realm, type)`.
+- Measured (native runner, this container): 200 deaths in one tick on a full realm cost 0.053–0.070 ms each before, 0.023–0.029 ms after. In the audit's PvE campaign (200 warriors, 200 rats) the tick where all the rats die spent 32.6–34.8 ms in fights before (3 runs) and 19.8 ms or less after; that campaign's p99 tick went from 15.3–24.8 ms to 11.2–18.3 ms (6 runs each).
+- Not changed: the campaigns' largest tick (40–60 ms at tick 20) is their own set-up, which empties the realm and lets every spawner refill in one pulse. On a live server that happens once, at start; the respawn at dusk (94 creatures) costs about 3 ms.
+- Tests: `tests/server/unit/creature-death-refs.test.ts` (no living creature or trip points at a dead leader after a realm-wide massacre with trips under way, after a save restore, and a cemetery's dead still carry its loot).
 
 ## v0.315 — Security audit fixes (PL-05-02)
 
