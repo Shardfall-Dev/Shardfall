@@ -1,11 +1,11 @@
 {
  "format": 1,
- "build": "0.312",
+ "build": "0.313",
  "world": "3b744084",
  "W": 2620,
  "H": 1520,
- "nodes": 74162,
- "sha256": "515b4dfb7f7ca2bc1077878ae25063888f3221793773778221cdc254aa8d01e7",
+ "nodes": 75447,
+ "sha256": "c79ae2d6af10717c1fa4d35599f1095640cbd650a6c3d844a8b2c460a639822a",
  "levels": [
   [
    10,
@@ -114,7 +114,8 @@
   "19": "reedash",
   "20": "shelldust",
   "21": "marshroot",
-  "22": "blacksalt"
+  "22": "blacksalt",
+  "35": "flax"
  },
  "water": 2,
  "fishing": {
@@ -1783,6 +1784,11 @@
      {
       "id": "knife",
       "qty": 1,
+      "ifNone": true
+     },
+     {
+      "id": "feather",
+      "qty": 10,
       "ifNone": true
      }
     ],

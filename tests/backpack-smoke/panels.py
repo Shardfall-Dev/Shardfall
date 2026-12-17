@@ -83,7 +83,7 @@ def run(pg, tag, phone):
     pg.evaluate('__SF.toggleEqWin(false)')
 
     # ---------- vendors: Harl (smith) and the workshop sell the weapons; selling shows the icon too ----------
-    for role, ids in [('smith', ['kryss', 'spear', 'battleaxe', 'mace', 'waraxe']), ('workshop', ['heavycrossbow'])]:
+    for role, ids in [('smith', ['kryss', 'spear', 'mace', 'waraxe']), ('workshop', ['heavycrossbow'])]:   # CRAFT-16a: the battle axe is a great weapon, player-made only
         ok = pg.evaluate("""role => { const S = __SF, P = S.P, n = S.ents.find(e => e.kind === 'npc' && e.role === role); if (!n) return false;
           P.x = n.x + 1; P.y = n.y; P.talkTo = n; S.openPanel('shop', 'buy'); return true; }""", role)
         check(ok, f'{tag} found a {role} vendor')

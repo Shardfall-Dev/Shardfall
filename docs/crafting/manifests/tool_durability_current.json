@@ -16,7 +16,7 @@
     "id": "hatchet",
     "n": "Hatchet",
     "worksAsCounted": true,
-    "price": 20,
+    "price": 24,
     "soldBy": [
      "carpenter",
      "outfitter",
@@ -49,7 +49,7 @@
     "id": "knife",
     "n": "Skinning knife",
     "worksAsCounted": true,
-    "price": 8,
+    "price": 24,
     "soldBy": [
      "butcher",
      "fletcher",
@@ -73,7 +73,7 @@
     "id": "rod",
     "n": "Fishing rod",
     "worksAsCounted": true,
-    "price": 12,
+    "price": 14,
     "soldBy": [
      "fishmonger",
      "outfitter",
@@ -90,7 +90,7 @@
     "id": "tongs",
     "n": "Smith tongs",
     "worksAsCounted": true,
-    "price": 15,
+    "price": 21,
     "soldBy": [
      "miner",
      "provisioner",
@@ -109,7 +109,7 @@
     "id": "sewkit",
     "n": "Sewing kit",
     "worksAsCounted": true,
-    "price": 6,
+    "price": 13,
     "soldBy": [
      "provisioner",
      "tailor"
@@ -186,7 +186,7 @@
     "id": "lockbox",
     "n": "Tinker's lockbox",
     "worksAsCounted": false,
-    "price": 40,
+    "price": 48,
     "soldBy": [
      "tinker"
     ],
@@ -199,7 +199,7 @@
     "id": "trapbox",
     "n": "Trapped practice box",
     "worksAsCounted": false,
-    "price": 45,
+    "price": 63,
     "soldBy": [
      "tinker"
     ],
@@ -221,7 +221,7 @@
     "id": "sextant",
     "n": "Sextant",
     "worksAsCounted": false,
-    "price": 70,
+    "price": 74,
     "soldBy": [],
     "recipe": [
      "sextant"
@@ -232,7 +232,7 @@
     "id": "spyglass",
     "n": "Spyglass",
     "worksAsCounted": false,
-    "price": 90,
+    "price": 99,
     "soldBy": [],
     "recipe": [
      "spyglass"
@@ -243,7 +243,7 @@
     "id": "clockwork",
     "n": "Clockwork movement",
     "worksAsCounted": false,
-    "price": 140,
+    "price": 143,
     "soldBy": [],
     "recipe": [
      "clockwork"
@@ -303,7 +303,9 @@
      "outfitter",
      "provisioner"
     ],
-    "recipe": [],
+    "recipe": [
+     "bedroll"
+    ],
     "usedBy": []
    },
    {
@@ -314,7 +316,9 @@
     "soldBy": [
      "tailor"
     ],
-    "recipe": [],
+    "recipe": [
+     "dye_tub"
+    ],
     "usedBy": []
    },
    {

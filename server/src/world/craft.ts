@@ -14,7 +14,7 @@ import LOCKS = require('../../../shared/locks');   // UOR-1e: the one lock model
 
 export const CRAFT = { reach: 2.2, forgeBy: 2.01, slack: .35, still: .5, again: .25, maxBatch: 20, combat: 6 };
 export type Station = [string, number, number];
-const STATION_N: Record<string, string> = { forge: 'forge', bench: 'workbench', still: 'alchemy still', fire: 'cooking fire' };
+const STATION_N: Record<string, string> = { forge: 'forge', bench: 'workbench', still: 'alchemy still', fire: 'cooking fire', spin: 'spinning wheel', loom: 'loom' };   // spin, loom: CRAFT-06 home stations only (src/textiles.js)
 
 /* game.js nearestStation: the nearest station of these kinds within reach of (x, y), or null */
 export function nearestStation(list: Station[], kinds: string[], x: number, y: number, reach = CRAFT.reach + CRAFT.slack): Station | null {

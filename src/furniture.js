@@ -11,7 +11,8 @@
    house, the server's game.house_items row. Merchants do not buy furniture (nosell): it is made for homes and for other players.
    The art is the town kit's and the interiors' own paintings (src/envkit-art*.js; src/furniture-ui.js draws them): a facing is a
    painting, or a painting mirrored (in the 2:1 isometric view a left-right mirror is the same piece turned a quarter).
-   SBX-1b: five of the pieces are home crafting stations (a small forge, an anvil, a workbench, an alchemy table, a stone hearth):
+   SBX-1b: five of the pieces are home crafting stations (a small forge, an anvil, a workbench, an alchemy table, a stone hearth;
+   CRAFT-06 adds the spinning wheel and the loom):
    made by crafters or bought from keepers, and once locked down they are stations for the house's owner, co-owners and friends. */
 (function (root) {
 const SF = root.SF; if (!SF || !SF.ITEMS || SF.FURN) return;
@@ -109,7 +110,11 @@ F.LIST = [
   ['fn_anvil', 'Anvil', 25, 'blacksmithy', 40, 65, { ironbar: 10 }, B('anvil_stump'), { station: 'anvil', at: 'anvil', price: 600 }],
   ['fn_workbench', 'Workbench', 18, 'carpentry', 40, 60, { pine: 14, ironshard: 4 }, B('int_workbench'), { station: 'bench', price: 350 }],
   ['fn_alchemy', 'Alchemy table', 10, 'tinkering', 45, 65, { pine: 6, ironbar: 1, vial: 4 }, B('td_alchemy_table'), { station: 'still', price: 450 }],
-  ['fn_hearth', 'Stone hearth', 35, 'carpentry', 60, 80, { pine: 10, ironbar: 4 }, B('td_inn_fireplace'), { station: 'fire', price: 700 }]];
+  ['fn_hearth', 'Stone hearth', 35, 'carpentry', 60, 80, { pine: 10, ironbar: 4 }, B('td_inn_fireplace'), { station: 'fire', price: 700 }],
+  /* CRAFT-06 (src/textiles.js): the spinning wheel and the loom, where wool and flax become yarn and thread and those become cloth.
+     Stand-in paintings (the cart wheel, the folding screen) until the owner's Blender pieces (docs/design/TEXTILES.md §6). */
+  ['fn_spinwheel', 'Spinning wheel', 9, 'carpentry', 30, 50, { pine: 8, ironshard: 2 }, B('td_cart_wheel'), { station: 'spin', price: 300 }],
+  ['fn_loom', 'Loom', 22, 'carpentry', 45, 65, { pine: 16, ironshard: 4 }, B('kp_screen'), { station: 'loom', price: 500 }]];
 const TOOL = { carpentry: 'knife', tailoring: 'sewkit', tinkering: 'tongs', blacksmithy: 'tongs' };
 F.BY = {};
 for (const [id, n, kg, skill, min, diff, inputs, facings, o] of F.LIST) {
@@ -168,14 +173,14 @@ F.arrangeRefusal = o => {
   if (!o.inside || !o.near) return 'Walk up to it.';
   return null;
 };
-/* SBX-1b: home crafting stations. The kind of station a piece is (forge, anvil, bench, still, fire), or null; who may work at one:
+/* SBX-1b: home crafting stations. The kind of station a piece is (forge, anvil, bench, still, fire; CRAFT-06 spin, loom), or null; who may work at one:
    the house's owner, co-owners and friends (H.roleOf), never visitors or the banned (era: a house's tools were its people's). */
 F.stationOf = id => (F.BY[id] && F.BY[id].station) || null;
 F.STATIONS = F.LIST.filter(r => r[8] && r[8].station).map(r => r[0]);
 F.stationUser = role => role === 'owner' || role === 'coowner' || role === 'friend';
 F.STATION_NO = 'Only the owner, co-owners and friends of this house may work there.';
 /* the keepers who sell the stations (shop role → pieces), the same offline (src/furniture-ui.js) and online (economy.json shops) */
-F.SHOPS = { smith: ['fn_forge', 'fn_anvil'], miner: ['fn_anvil'], carpenter: ['fn_workbench', 'fn_hearth'], workshop: ['fn_workbench', 'fn_hearth'], tinker: ['fn_workbench'], apothecary: ['fn_alchemy'] };
+F.SHOPS = { smith: ['fn_forge', 'fn_anvil'], miner: ['fn_anvil'], carpenter: ['fn_workbench', 'fn_hearth'], workshop: ['fn_workbench', 'fn_hearth'], tinker: ['fn_workbench'], apothecary: ['fn_alchemy'], tailor: ['fn_spinwheel', 'fn_loom'] };
 /* SBX-9: rares (docs/design/RARES.md). Decorations that are never made and never sold by a keeper: they turn up seldom, on a
    dungeon's boss, on strong creatures anywhere, in a deep dungeon chest, in a dug treasure chest, and in the Hearthwake season on
    the creatures of the wilds. A rare is a piece of furniture in every other way (F.BY: drawn as itself, turned and nudged, one lock

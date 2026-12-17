@@ -13,8 +13,8 @@ const path = require('path');
 const vm = require('vm');
 
 const SRC = path.join(__dirname, '..', 'src');
-// load order is build.sh's: rules → procs → skills → magery → equipment → stats → creation → dyebooks → disguise → boards → workorders → furniture → alchemy
-const MODULES = ['rules.js', 'procs.js', 'skills.js', 'magery.js', 'equipment.js', 'stats.js', 'creation.js', 'dyebooks.js', 'disguise.js', 'boards.js', 'workorders.js', 'furniture.js', 'alchemy.js'];
+// load order is build.sh's: rules → procs → skills → magery → equipment → stats → creation → dyebooks → disguise → boards → workorders → furniture → alchemy → textiles → pricing
+const MODULES = ['rules.js', 'procs.js', 'skills.js', 'magery.js', 'equipment.js', 'stats.js', 'creation.js', 'dyebooks.js', 'disguise.js', 'boards.js', 'workorders.js', 'furniture.js', 'alchemy.js', 'textiles.js', 'pricing.js'];
 
 let cached = null;
 function load(srcDir) {
@@ -37,6 +37,7 @@ function load(srcDir) {
   /* UOR-6: ship deeds (shared/ships.js), registered exactly as the game's src/ships.js does (the client module is not loaded here) */
   for (const d of require('./ships.js').ITEMS()) { SF.ITEMS[d.id] = { id: d.id, n: d.n, kg: d.kg, cat: 'deed', trade: true, nosell: true, shipKind: d.shipKind }; SF.PRICES[d.id] = d.price; }
   if (!SF || !SF.CREATION || !SF.EQ || !SF.SK || !SF.STATS || !SF.MAGERY) throw new Error('game rules did not load');
+  SF.SK.addInscription();   // the Inscription recipes, as the game adds them at load (src/game.js) and world.ts does; CRAFT-16a: so the scrolls' and the rune tome's reference prices (src/pricing.js) are the build's from the start
   const api = makeApi(SF);
   if (!srcDir) cached = api;
   return api;
