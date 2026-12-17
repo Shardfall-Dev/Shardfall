@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Anniabreen Online v0.311</title>
+<title>Anniabreen Online v0.312</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -30311,7 +30311,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.311","protocol":8,"rules":"bf462bda800710c4b42cec377fa73af92aa2293e447caa31fc8ffe22cd96a689"};
+const SF_RELEASE = {"build":"0.312","protocol":8,"rules":"bf462bda800710c4b42cec377fa73af92aa2293e447caa31fc8ffe22cd96a689"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -34932,7 +34932,7 @@ SF.CREATION_ART={"w":300,"h":420,"bodies":{"m":{"fig":"UklGRupKAABXRUJQVlA4WAoAA
    wizard, and nothing is saved until boot() succeeds with a payload that SF.CREATION.validate accepts (the same validator boot
    runs again). The rules live in src/creation.js; this file is only the screen. It also starts the game loop (last line). */
 const CR = SF.CREATION;
-const CC_STEPS = ['Identity', 'Profession', 'Stats & Skills', 'Town & Review'];
+const CC_STEPS = ['Identity', 'Profession', 'Stats & Skills', 'Review'];   // no start-town step: everyone begins in Abeerdoom (owner, 2026-12-17)
 const CC_GROUPS = SF.SKILL_GROUPS;   // the classic skill-window groups (src/rules.js)
 const CCD = { screen: 'home', step: 0, name: '', look: CR.defaultLook('male'), tpl: 'swordsman', edited: false, pending: null, stats: [35, 20, 10], skills: [], town: 'abeerdoom', replace: false, facing: 0, guide: '', creating: false, err: '', tried: false };
 function ccSetTemplate(id) { const a = CR.template(id); if (!a) return; CCD.tpl = id; CCD.stats = a.stats; CCD.skills = a.skills; CCD.edited = false; CCD.pending = null; }
@@ -34940,7 +34940,7 @@ ccSetTemplate('swordsman');
 const ccSkillName = k => (SF.SKILL[k] || SF.SKILL[SF.skillKey(k)] || { n: String(k) }).n;   // drafts may hold any spelling (tests, old links)
 const ccSum = a => a.reduce((x, y) => x + y, 0);
 const ccSkillTotal = () => CCD.skills.reduce((x, r) => x + (r[0] ? r[1] : 0), 0);
-function ccPayload() { return { name: CCD.name, look: Object.assign({}, CCD.look), str: CCD.stats[0], dex: CCD.stats[1], int: CCD.stats[2], skills: CCD.skills.map(r => [r[0], r[0] ? r[1] : 0]), town: CCD.town }; }
+function ccPayload() { return { name: CCD.name, look: Object.assign({}, CCD.look), str: CCD.stats[0], dex: CCD.stats[1], int: CCD.stats[2], skills: CCD.skills.map(r => [r[0], r[0] ? r[1] : 0]), town: CCD.town }; }   // CCD.town is always Abeerdoom (owner, 2026-12-17: no start-town choice); only the test hook __CC.quick sets another, and the server ignores it
 function ccValidate() { return CR.validate(ccPayload()); }
 function ccMarkEdited() { const m = CR.matchTemplate(CCD.stats, CCD.skills); CCD.edited = !m || m !== CCD.tpl; if (m) CCD.tpl = m; }
 const ccTplName = () => CCD.edited ? 'Custom' : CR.TEMPLATE[CCD.tpl].n;
@@ -35084,12 +35084,10 @@ function ccStepHtml() {
     <details class="ccguide"${CCD.guide ? ' open' : ''}><summary>Skill guide</summary><input id="ccgq" type="search" placeholder="Search skills" value="${esc(CCD.guide)}" aria-label="Search skills" autocomplete="off"><div id="ccglist">${ccGuideHtml()}</div></details></div>
     <div class="ccrow">${ccBtn('reset', 'Reset to ' + esc(CR.TEMPLATE[CCD.tpl].n))}</div>`;
   }
-  // step 3: town and review
+  // step 3: review (the town is always Abeerdoom)
   const v = ccValidate(); const val = v.ok ? v.value : null; const kit = val ? CR.kit(val) : null; const sv0 = CCD.online ? null : ccSaved();
-  return `<h2>Starting town &amp; review</h2>
-    <div class="cctowns" role="radiogroup" aria-label="Starting town">${CR.TOWNS.map(t => { const on = CCD.town === t.id, rec = CR.TEMPLATES.filter(x => x.town === t.id && !x.advanced).map(x => x.n);
-      return `<button type="button" role="radio" aria-checked="${on}" class="cctown ${on ? 'on' : ''}" data-c="town" data-t="${t.id}"><b>${esc(t.n)}</b>${t.capital ? '<span class="ccbadge">Recommended · first lessons</span>' : t.tutorial ? '<span class="ccbadge">Small tutorial isle</span>' : ''}<span class="ccnote">${esc(t.d)}</span><span class="cctk">${t.services.map(esc).join(' · ')}</span>${rec.length ? `<span class="ccnote">Suits: ${esc(rec.join(', '))}</span>` : ''}</button>`; }).join('')}</div>
-    ${CCD.town !== 'quay' ? '<p class="ccnote">The Quay\'s tutorial (Wren and the Shore Beacon) stays at Saltmarsh Quay; you can sail there from Vespar (the royal packet from Abeerdoom goes to Vespar).</p>' : ''}
+  return `<h2>Review</h2>
+    <p class="ccnote cctownfix">Every traveller begins in <b>Abeerdoom</b>, the royal capital: bank, healer, trainers, every shop and your first lessons. Other towns are a road or a boat away.</p>
     <div class="ccsec ccrev"><div class="cchd"><span>Review</span></div>
     <div class="cckv"><span>Name</span><b>${esc(CR.cleanName(CCD.name) || '—')}</b><span>Body</span><b>${CCD.look.body === 'female' ? 'Female' : 'Male'}</b><span>Template</span><b>${esc(ccTplName())}</b>
     <span>Attributes</span><b>STR ${CCD.stats[0]} · DEX ${CCD.stats[1]} · INT ${CCD.stats[2]}</b><span>Skills</span><b>${CCD.skills.filter(r => r[0] && r[1] > 0).map(r => esc(ccSkillName(r[0])) + ' ' + r[1]).join(' · ') || '—'}</b><span>Town</span><b>${esc(CR.TOWN[CCD.town].n)}</b>
@@ -35210,7 +35208,6 @@ $('#cc').addEventListener('click', ev => {
   if (c === 'kv') { const r = CCD.skills[+d.i]; if (r && r[0]) { ccSetSkill(+d.i, r[1] + (+d.d)); ccLiveNumbers(); } return; }
   if (c === 'reset') { ccSetTemplate(CCD.tpl); ccRenderStep(); return; }
   if (c === 'gadd') { const i = CCD.skills.findIndex(r => !r[0]); if (i >= 0 && CR.creatable(d.k) && !CCD.skills.some(r => r[0] === d.k)) { CCD.skills[i] = [d.k, 0]; ccMarkEdited(); ccRenderStep(`select[data-i="${i}"]`); } return; }
-  if (c === 'town') { CCD.town = d.t; ccRenderStep(`[data-c=town][data-t="${d.t}"]`); return; }
   if (c === 'fix') { ccGoStep({ name: 0, look: 0, stats: 2, skills: 2, town: 3 }[d.f] || 0); return; }
   if (c === 'export') { ccExport(); return; }
   if (c === 'restore') { const g = readSave(SAVEKEY + '.lastgood'); if (g.save) { const cur = readSave(); backupRaw('.damaged', cur.raw); try { localStorage.setItem(SAVEKEY, g.raw); } catch (e) { } CC.bootErr = ''; } ccRender(); return; }
@@ -35244,7 +35241,7 @@ window.__CC = {
   // quick({ name, template, town, look, stats, skills, replace, greenhand }) → true when the game started (greenhand: true for a Greenhand; tests default to a veteran)
   quick(o) { o = o || {}; CCD.screen = 'wiz'; ccSetTemplate(o.template || 'swordsman'); CCD.name = o.name || 'Tess'; CCD.look = Object.assign(CR.defaultLook((o.look && o.look.body) || 'male'), o.look || {});
     if (o.stats) CCD.stats = o.stats.slice(); if (o.skills) { CCD.skills = o.skills.map(r => r.slice()); while (CCD.skills.length < SF.CREATE_SKILL_SLOTS) CCD.skills.push([null, 0]); ccMarkEdited(); }
-    CCD.town = o.town || 'quay'; CCD.replace = o.replace !== false; CCD.step = 3; CC.testVeteran = o.greenhand !== true; ccRender(); try { return ccCommit(); } finally { CC.testVeteran = false; } } };   // a test's character is a veteran unless it asks to be a Greenhand (src/greenhand.js)
+    CCD.town = o.town || 'quay'; CCD.replace = o.replace !== false; CCD.step = 3; CC.testVeteran = o.greenhand !== true; ccRender(); try { return ccCommit(); } finally { CC.testVeteran = false; CCD.town = 'abeerdoom'; } } };   // a test's character is a veteran unless it asks to be a Greenhand (src/greenhand.js)
 
 if (!ONLINE.bootFromUrl()) ccRender(); resize(); requestAnimationFrame(loop);
 }

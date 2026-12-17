@@ -1,0 +1,488 @@
+{
+ "_doc": "The official Discord server as data (marketing/DISCORD.md Part A). tools/discord/setup.mjs builds it through a setup bot: roles, categories, channels, permissions, Community, onboarding, AutoMod, and the first posts. Names are matched, so a second run adds only what is missing and never deletes anything. Colours are hex; permissions are Discord permission names.",
+ "server": {
+  "verification_level": 2,
+  "explicit_content_filter": 2,
+  "default_message_notifications": 1,
+  "rules_channel": "rules",
+  "updates_channel": "mod-queue",
+  "everyone_deny": [
+   "MENTION_EVERYONE",
+   "CREATE_INSTANT_INVITE"
+  ]
+ },
+ "roles": [
+  {
+   "name": "Developer",
+   "color": "#c9a24a",
+   "hoist": true,
+   "permissions": [
+    "MANAGE_GUILD",
+    "MANAGE_CHANNELS",
+    "MANAGE_ROLES",
+    "KICK_MEMBERS",
+    "BAN_MEMBERS",
+    "MODERATE_MEMBERS",
+    "MANAGE_MESSAGES",
+    "MANAGE_THREADS",
+    "VIEW_AUDIT_LOG",
+    "MANAGE_EVENTS",
+    "MENTION_EVERYONE",
+    "MANAGE_NICKNAMES",
+    "MUTE_MEMBERS",
+    "MOVE_MEMBERS",
+    "CREATE_INSTANT_INVITE"
+   ]
+  },
+  {
+   "name": "Moderator",
+   "color": "#6e1f1f",
+   "hoist": true,
+   "permissions": [
+    "KICK_MEMBERS",
+    "BAN_MEMBERS",
+    "MODERATE_MEMBERS",
+    "MANAGE_MESSAGES",
+    "MANAGE_THREADS",
+    "VIEW_AUDIT_LOG",
+    "MANAGE_NICKNAMES",
+    "MUTE_MEMBERS",
+    "MOVE_MEMBERS",
+    "CREATE_INSTANT_INVITE"
+   ]
+  },
+  {
+   "name": "Greenhand Helper",
+   "color": "#2f4a2e",
+   "hoist": false,
+   "permissions": []
+  },
+  {
+   "name": "Playtester",
+   "color": "#efe3c4",
+   "hoist": false,
+   "permissions": []
+  },
+  {
+   "name": "Content Creator",
+   "color": "#2a4fa8",
+   "hoist": false,
+   "permissions": []
+  },
+  {
+   "name": "PvP",
+   "permissions": []
+  },
+  {
+   "name": "Crafter",
+   "permissions": []
+  },
+  {
+   "name": "Trader",
+   "permissions": []
+  },
+  {
+   "name": "Explorer",
+   "permissions": []
+  },
+  {
+   "name": "Tamer",
+   "permissions": []
+  },
+  {
+   "name": "Roleplayer",
+   "permissions": []
+  },
+  {
+   "name": "PC",
+   "permissions": []
+  },
+  {
+   "name": "Mac",
+   "permissions": []
+  },
+  {
+   "name": "Phone",
+   "permissions": []
+  },
+  {
+   "name": "Steam Deck",
+   "permissions": []
+  },
+  {
+   "name": "New to classic sandboxes",
+   "permissions": []
+  }
+ ],
+ "readonly": {
+  "deny_everyone": [
+   "SEND_MESSAGES",
+   "CREATE_PUBLIC_THREADS",
+   "SEND_MESSAGES_IN_THREADS"
+  ],
+  "allow_roles": [
+   "Developer"
+  ]
+ },
+ "categories": [
+  {
+   "name": "START HERE",
+   "channels": [
+    {
+     "name": "welcome",
+     "type": "text",
+     "readonly": true,
+     "topic": "What Anniabreen Online is, what is true today, and where to start."
+    },
+    {
+     "name": "rules",
+     "type": "text",
+     "readonly": true,
+     "topic": "The rules of this server."
+    },
+    {
+     "name": "faq",
+     "type": "text",
+     "readonly": true,
+     "topic": "Short answers to the questions people ask most."
+    },
+    {
+     "name": "support",
+     "type": "text",
+     "readonly": true,
+     "topic": "Private help: press a button below to open a ticket with the staff (Ticket Tool)."
+    }
+   ]
+  },
+  {
+   "name": "NEWS",
+   "channels": [
+    {
+     "name": "announcements",
+     "type": "announcement",
+     "readonly": true,
+     "topic": "News from the developers. Follow this channel to get it in your own server."
+    },
+    {
+     "name": "dev-log",
+     "type": "announcement",
+     "readonly": true,
+     "topic": "Developer Diaries, weekly progress and patch notes."
+    },
+    {
+     "name": "playtests",
+     "type": "announcement",
+     "readonly": true,
+     "topic": "Playtest windows and what to test."
+    },
+    {
+     "name": "events",
+     "type": "text",
+     "readonly": true,
+     "topic": "Q&As, contests, launch night and in-game events."
+    }
+   ]
+  },
+  {
+   "name": "THE REALM",
+   "channels": [
+    {
+     "name": "general",
+     "type": "text",
+     "topic": "Everything Anniabreen."
+    },
+    {
+     "name": "new-players",
+     "type": "text",
+     "topic": "Questions from newcomers. Veterans and Greenhand Helpers answer. No gatekeeping."
+    },
+    {
+     "name": "pvp-and-the-law",
+     "type": "text",
+     "topic": "Fights, name colours, murder counts, the Banner War."
+    },
+    {
+     "name": "crafting-and-trade",
+     "type": "text",
+     "topic": "Crafting, price checks and in-game trades. No real-money trading."
+    },
+    {
+     "name": "guild-recruitment",
+     "type": "forum",
+     "topic": "One post per guild. Say whether you take new players. Bump at most once a week.",
+     "tags": [
+      "PvP",
+      "Crafting",
+      "Trading",
+      "New players welcome",
+      "Roleplay",
+      "Banner War"
+     ]
+    },
+    {
+     "name": "screenshots-and-videos",
+     "type": "text",
+     "topic": "Your own captures from the game. Staff pick a screenshot of the week, with your permission."
+    },
+    {
+     "name": "lore-and-tales",
+     "type": "text",
+     "topic": "Lore, stories and roleplay."
+    }
+   ]
+  },
+  {
+   "name": "FEEDBACK",
+   "channels": [
+    {
+     "name": "bug-reports",
+     "type": "forum",
+     "topic": "One bug per post, using this template:\nBuild or version (Options shows it):\nOnline or offline:\nPlatform and browser:\nWhat happened:\nWhat you expected:\nSteps to make it happen again:\nScreenshot or clip (optional):\n\nExploits: never post them here. Send them to a Developer by direct message.",
+     "tags": [
+      "new",
+      "confirmed",
+      "fixed",
+      "can't reproduce",
+      "duplicate"
+     ]
+    },
+    {
+     "name": "suggestions",
+     "type": "forum",
+     "topic": "One idea per post. Staff answer each within a week with a tag and a reason.",
+     "tags": [
+      "under review",
+      "planned",
+      "not planned",
+      "done"
+     ]
+    },
+    {
+     "name": "playtest-feedback",
+     "type": "forum",
+     "role_only": "Playtester",
+     "topic": "Feedback during playtest windows. Say the build and what you tested.",
+     "tags": [
+      "bug",
+      "balance",
+      "new players",
+      "performance",
+      "phone",
+      "Steam Deck"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "VOICE",
+   "channels": [
+    {
+     "name": "Tavern",
+     "type": "voice"
+    },
+    {
+     "name": "Guild Hall 1",
+     "type": "voice"
+    },
+    {
+     "name": "Guild Hall 2",
+     "type": "voice"
+    },
+    {
+     "name": "Town Square",
+     "type": "stage",
+     "topic": "Developer Q&A and launch night."
+    }
+   ]
+  },
+  {
+   "name": "STAFF",
+   "private": [
+    "Developer",
+    "Moderator"
+   ],
+   "channels": [
+    {
+     "name": "staff",
+     "type": "text"
+    },
+    {
+     "name": "mod-log",
+     "type": "text"
+    },
+    {
+     "name": "mod-queue",
+     "type": "text"
+    },
+    {
+     "name": "realm-status",
+     "type": "text",
+     "topic": "Uptime alerts for the realm (UptimeRobot webhook)."
+    }
+   ]
+  }
+ ],
+ "onboarding": {
+  "default_channels": [
+   "welcome",
+   "announcements",
+   "dev-log",
+   "general",
+   "new-players",
+   "pvp-and-the-law",
+   "crafting-and-trade",
+   "screenshots-and-videos",
+   "lore-and-tales"
+  ],
+  "prompts": [
+   {
+    "title": "Which platform will you play on?",
+    "options": [
+     {
+      "title": "PC",
+      "roles": [
+       "PC"
+      ]
+     },
+     {
+      "title": "Mac",
+      "roles": [
+       "Mac"
+      ]
+     },
+     {
+      "title": "Phone",
+      "roles": [
+       "Phone"
+      ]
+     },
+     {
+      "title": "Steam Deck",
+      "roles": [
+       "Steam Deck"
+      ]
+     }
+    ]
+   },
+   {
+    "title": "What do you enjoy?",
+    "options": [
+     {
+      "title": "PvP",
+      "roles": [
+       "PvP"
+      ],
+      "channels": [
+       "pvp-and-the-law"
+      ]
+     },
+     {
+      "title": "Crafting",
+      "roles": [
+       "Crafter"
+      ],
+      "channels": [
+       "crafting-and-trade"
+      ]
+     },
+     {
+      "title": "Trading",
+      "roles": [
+       "Trader"
+      ],
+      "channels": [
+       "crafting-and-trade"
+      ]
+     },
+     {
+      "title": "Exploring and dungeons",
+      "roles": [
+       "Explorer"
+      ]
+     },
+     {
+      "title": "Taming",
+      "roles": [
+       "Tamer"
+      ]
+     },
+     {
+      "title": "Roleplay and lore",
+      "roles": [
+       "Roleplayer"
+      ],
+      "channels": [
+       "lore-and-tales"
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Have you played classic isometric sandbox MMOs before?",
+    "single": true,
+    "options": [
+     {
+      "title": "Yes, I'm a veteran",
+      "roles": []
+     },
+     {
+      "title": "No, I'm new",
+      "roles": [
+       "New to classic sandboxes"
+      ],
+      "channels": [
+       "new-players"
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Want to join playtests?",
+    "single": true,
+    "options": [
+     {
+      "title": "Yes, count me in",
+      "roles": [
+       "Playtester"
+      ],
+      "channels": [
+       "playtest-feedback",
+       "playtests"
+      ]
+     },
+     {
+      "title": "Not now",
+      "roles": []
+     }
+    ]
+   }
+  ]
+ },
+ "automod": {
+  "alert_channel": "mod-log",
+  "exempt_roles": [
+   "Developer",
+   "Moderator"
+  ],
+  "scam_keywords": [
+   "*free nitro*",
+   "*nitro gift*",
+   "*steamcommunity.com/gift*",
+   "*airdrop*",
+   "*crypto giveaway*",
+   "*buy gold*",
+   "*cheap gold*",
+   "*account for sale*"
+  ],
+  "invite_keywords": [
+   "*discord.gg/*",
+   "*discord.com/invite/*"
+  ],
+  "mention_limit": 5
+ },
+ "posts": {
+  "rules": "**The rules of the Anniabreen Online server**\n\n1. Be decent. In the game you may be a murderer; here you are a neighbour. No harassment, hate, threats or personal attacks.\n2. In-game conflict stays in-game. No call-outs of real identities, no doxxing.\n3. No real-money trading, account selling or account sharing.\n4. No advertising other games, servers or your own channels outside #screenshots-and-videos (your own Anniabreen content is welcome).\n5. Bugs go to #bug-reports. Anything that could be abused goes to a Developer by direct message, never in public.\n6. Spoilers for new content go behind spoiler tags for the first week.\n7. English in public channels unless a language channel exists.\n8. Moderators' decisions can be appealed to a Developer by direct message, calmly.\n\nA warning, then a timeout, then a ban. Spam bots and raids are banned straight away.",
+  "welcome": "**Welcome to Anniabreen Online.**\n\nA classic-inspired isometric sandbox MMORPG: no classes, skills that grow by use, full loot with five hours of protection for newcomers, a law that marks murderers red, crafters who make the best gear, houses, ships and six dungeons. It runs in a browser.\n\nWhat is true today: the world is playable in your browser and on phones, and the online realm is built and tested on our servers. It opens when it is ready. **Coming December 2026.**\n\nStart here: read #rules, pick what you enjoy in Channels & Roles, and say hello in #general.",
+  "faq": "**FAQ**\n\n**When does it launch?** Coming December 2026. We announce the day in #announcements when the realm is ready, not before.\n**What does it cost?** Not announced yet.\n**Where can I play?** In a web browser on PC and Mac, and on phones. Controller support and a Steam Deck size are in testing.\n**Is it full loot?** Yes. When you die, what you carry stays on your body and anyone may take it. A new player's first five hours are protected (Greenhand).\n**Are there classes or levels?** No. 49 skills grow by use; your character is what you practise.\n**Is there PvP?** Yes, open PvP online. Attacking innocents turns you grey, murder turns you red, and town guards hunt reds.\n**Can I craft my own gear?** Yes. Every crafted item can be Exceptional and carries its maker's name.\n**What does \"staged in-game scene\" mean in your videos?** We set the scene with developer tools (placing a monster, picking the hour). Everything you see is the real game; staged scenes are never shown as real player encounters.\n**Where do I report a bug?** #bug-reports, one bug per post. Exploits by direct message to a Developer."
+ }
+}

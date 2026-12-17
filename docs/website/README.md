@@ -23,7 +23,7 @@ Rules every stage follows:
 
 `node tools/site/build_site.js <outDir>` builds the website from `site/content/` (pages, news, `nav.json`, `release.json`,
 `screenshots.json`, `featured.json`) and `site/src/` (partials, CSS, JS, self-hosted OFL fonts, optimised art). `pages.yml` publishes it at
-`/launch/`; the game stays at the Pages root. Rules: a Contents entry without a page becomes a "chapter in preparation" page; a link to a
+the domain root (owner, 2026-12-17); the offline test build is at `/play/`, old `/launch/` links redirect (`tools/site/root_files.js`). Rules: a Contents entry without a page becomes a "chapter in preparation" page; a link to a
 page not written yet shows as plain text (listed in the build report; `--strict` fails on it); an unknown `rows:` id fails the build;
 the release gate in `release.json` renders every Play button disabled. `tests/check-site.py` builds the site and checks every page.
 Art: `python3 tools/site/optimize_art.py` shrinks `assets/art/website/` into `site/src/img/` (outputs are committed).

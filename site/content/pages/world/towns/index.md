@@ -27,15 +27,15 @@ calls the hour.*
 | [Southwatch](southwatch.html) | An outpost on the southern road, where the King's peace runs out | No |
 
 Seven shrines, say the pilgrims, seven summers: the old pilgrimage is to visit one shrine each summer. The outlaws of Ashfen
-keep an eighth shrine of their own, and say it is the only honest one, because nobody prays there for show. *(row E1)*
+keep an eighth shrine of their own, and say it is the only honest one, because nobody prays there for show.
 
-Boats and moongates link the towns; the crier at each dock calls the timetable. *(row E8)* On the chart in
+Boats and moongates link the towns; the crier at each dock calls the timetable. On the chart in
 [the atlas](../atlas.html) you can see where each one stands.
 
 ## What is playable
 
-| | Single-player | Online | Rows |
-| --- | --- | --- | --- |
-| The towns, with their shops, healers and criers | **Playable** | **Online · verified** | E1 |
-| Boats, ferries and public moongates | **Playable** | **Online · verified** | E8 |
-| Banner standards in four town squares | — | **Online · verified** | D6 |
+| | Single-player | Online |
+| --- | --- | --- |
+| The towns, with their shops, healers and criers | **Playable** | **Online · verified** |
+| Boats, ferries and public moongates | **Playable** | **Online · verified** |
+| Banner standards in four town squares | — | **Online · verified** |

@@ -209,12 +209,74 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/nameplate-smoke/run.py` — overhead names in Chrome: every drawn actor named with nothing selected, measured heights (rat, person, troll, boss), notoriety, hostility and ownership colours and tags, zoom, six overlapping rats, deterministic layout, selection, hidden / invisible / not drawn, ghost, Menu → Names, phone portrait and landscape, save and reload: `python3 tests/nameplate-smoke/run.py Shardfall_v0.113.html [chrome] [screenshot-dir]`
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.113.html`
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
-- `tests/craft-ui-smoke/run.py` — the crafting window (CRAFT-14a) in Chrome: desktop two panes, outcome and odds equal to the rules, tool uses, maker's mark, search over the whole catalogue, favourites, Ready, last made, HUD clear, WASD; landscape and upright phones (one pane, Back); Steam Deck with its controller at Handheld and Normal sizes: `python3 tests/craft-ui-smoke/run.py Shardfall_v0.311.html [chrome] [--shots DIR]`
+- `tests/craft-ui-smoke/run.py` — the crafting window (CRAFT-14a) in Chrome: desktop two panes, outcome and odds equal to the rules, tool uses, maker's mark, search over the whole catalogue, favourites, Ready, last made, HUD clear, WASD; landscape and upright phones (one pane, Back); Steam Deck with its controller at Handheld and Normal sizes: `python3 tests/craft-ui-smoke/run.py Shardfall_v0.312.html [chrome] [--shots DIR]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
 ## vNEXT — Seated riders on a real-size horse (UOR-5d)
 
 The horse is re-rendered in Blender at real proportions (2.1 m to the ears beside a 1.8 m person, same camera and pixels per metre as the hero sheets, so `artScale` is 1 and nothing is scaled at run time) and replaces the old pony-sized sheet for wild, pet and ridden horses. A mounted player or NPC sits in a riding seat (`tools/art-pipeline/blender/mount_pose.py`, pose JSON in `assets/art/ludo/ride-pose/`): upright, thighs down the horse's sides, knees bent, hands forward. The `Ride` clip is rendered for every outfit, helmet, shield, neck, belt and piece. A second sheet, `horse_over` (the horse rendered with the rider as a holdout), is drawn over the rider, so the far leg is hidden by the horse's body. No new Ludo credits (the existing horse model). The horse has its own walk and gallop cycles (`run` in its layout; `quadruped.run` in `configs/horse_ride.json`), and the rider moves with them frame for frame (`Ride` walk, `RideRun` gallop: leaning forward, up out of the saddle). Held weapons are not drawn while mounted. Pictures: `docs/art/riding/`.
+
+## vNEXT — Every new character starts in Abeerdoom
+
+- The creator has no start-town step any more: its last step is **Review**, which says every traveller begins in Abeerdoom, the royal capital (owner, 2026-12-17). Offline and online.
+- Online the server ignores any town a client sends and creates the character in Abeerdoom (`START_TOWN`, default `abeerdoom`; any other value except `chosen` in the test suite refuses to start). Existing characters keep their town and position. No save change.
+- Tests: `tests/server/start-town.test.ts` (a sent town is ignored, a missing town is fine, an existing character keeps its town, production refuses `chosen`); `tests/creation-smoke/run.py` (no town choice, the new character is bound to Abeerdoom).
+
+## vNEXT — Server security updates: web framework and WebSocket library (launch PL-05-01)
+
+- `fastify` 5.8.5 → 5.12.10, `ws` 8.21.3 → 8.23.3, `@fastify/static` 8.2.0 → 11.0.0: clears all 3 high and 2 moderate `npm audit --omit=dev` advisories (one is a memory-exhaustion attack on WebSocket servers). Nothing changes for players.
+- Fastify 5.12 stopped honouring a bare proxy hop count (`TRUST_PROXY=1`): every player would have shared the proxy's address, so the per-address connection and rate limits would have become realm-wide. `server/src/config/trust-proxy.ts` keeps the hop count but believes forwarded addresses only when the direct peer is a private address (Fly.io's proxy); a client that reaches the server directly is never believed. Tests: `tests/server/unit/trust-proxy.test.ts`, `origin-lock.test.ts`.
+
+## vNEXT — Website fixes from the launch audit (no game change)
+
+Website and wiki only. The launch website audit of 2026-12-16 (branch `qa/launch-website-audit-2026-12-16`,
+`docs/audits/LAUNCH_WEBSITE_QA_2026-12-16.md`) found the site pointing search engines at the old development host, an empty
+gallery, dead links, a drawer that would not close and internal references in the text.
+
+- One public address, `site/content/site.json` (`https://anniabreen.com/`): canonical links, Open Graph (with image size and
+  alt), Twitter cards, structured data (WebSite + VideoGame on home, NewsArticle on dispatches) and both sitemaps come from it;
+  `--origin=` builds a preview. `tools/site/root_files.js` writes the root `robots.txt`, a sitemap index and a root 404 page
+  (`pages.yml`).
+- The screenshot gallery is built from all 45 records of `site/content/screenshots.json` (subject filter, a viewer that closes
+  on Escape and gives focus back, staged scenes labelled); the home page leads with the trailer, three calls to action, a short
+  pitch and four pictures from the game; the Mage and Tamer cards link to their guides; the law card shows Greenhand.
+- The trailer keeps its 16:9 box while loading and, if the video fails, brings the poster back with a message and a direct link.
+  The phone contents drawer has a close button, closes on Escape or a tap outside, keeps focus inside while open.
+- Copy checked against the code: the creator's starting town (Abeerdoom by default, others selectable), "up to three" starting
+  skills, Greenhand (account-wide online, no stealing either way), the offline build vs the online realm (FAQ). Feature-row
+  ids, PR numbers and repository paths removed from every public page; status tables lose their "Rows" column.
+- Release gate: `--release=fixture.json` builds a gate state without touching `release.json`; an open gate needs an
+  `https://` play address, an unknown state fails the build.
+- Tests: `tests/check-site.py` gains checks for the host of every canonical/OG URL and sitemap entry, internal references,
+  row-id columns, the news archive, the gallery count, the four cards' links, one h1 per page, doubled titles, and open/closed
+  gate fixtures. New browser suite `tests/site-smoke/pages.py` (CI `sitepages`): every site and wiki page at 1366 and 390 px
+  with no page error, console error, failed request or sideways scroll; a crawl of every local link; seven screen sizes; the
+  drawer, the gallery and the trailer (playing and failing).
+- Website at the domain root (owner, 2026-12-17): `anniabreen.com/` is the website, the wiki stays at `/wiki/`, and the
+  offline single-player build moves to `/play/` (the playtest link is now `anniabreen.com/play/`). Old `/launch/…` pages and
+  the old root `Shardfall_v….html` redirect (stub pages plus the root 404), `robots.txt` keeps search engines out of `/play/`.
+  The online Play button stays off until the owner opens the realm. `check-site.py` and `pages.py` check the redirects, the
+  `/play/` build and that no page links the game.
+- The published game is locked (owner, 2026-12-17: nobody may play it while the website is shown): `tools/site/lock_game.js`
+  gzips and encrypts the build (AES-256-GCM, PBKDF2-SHA-256 key) into `play/game.bin` behind a small password page that
+  decrypts it in the browser and remembers the key on that device. The password is the repository secret `PLAY_PASSWORD`
+  (never committed); without it Pages publishes a closed page and no game. The site has no offline button while it is locked.
+  Limit: the repository is public and holds the built game, so this closes the website, not GitHub.
+
+## vNEXT — Website and wiki tables fit the page
+
+Website and wiki only (no game change). The owner saw Magery's spell rows hundreds of pixels tall and other tables scrolling sideways.
+
+- `site/src/js/site.js` fits every table to its column: a table too wide (or with a squeezed column) first tries a compact setting, then becomes one card per row with each cell under its column's name (`site.css` `t-compact`, `t-stack`). Without scripts the old sideways scroll stays. The wiki's two bare trade tables get their wrapper.
+- `tests/site-smoke/tables.py` (in the CI browser suites) builds the site and wiki and opens all 44 pages with tables at 1280 and 390 px: no table wider than its box, no page wider than the screen, no squeezed cell. Before the fix: 53 problems; after: 0.
+
+## vNEXT — A news panel for the website (anniabreen.com/admin)
+
+Website only (no game change). Owner, 2026-12-16: edit the website news himself, from a phone.
+
+- `site/admin/`: Sveltia CMS (free, git-based). Publish commits the dispatch to `site/content/news/` on `main` and Pages rebuilds the site. Sign-in with a GitHub token (no setup) or a free Cloudflare Worker later (`site/admin/README.md`). Published at `/admin/` by `pages.yml`.
+- `.github/workflows/news-discord.yml` + `tools/site/news_discord.js`: a new dispatch is announced on Discord once the secret `DISCORD_NEWS_WEBHOOK` is set.
+- The site's front matter reader takes the YAML the panel writes (quoted text, block lists, folded lines); `check-site.py` checks it. Fixed on the way: `news/index.md` was listed as a dispatch called "index" on the home page, and a quoted title showed its quotes (Greenhand guide).
 
 ## vNEXT — One crafting window with search, favourites and the outcome side by side (CRAFT-14a)
 
