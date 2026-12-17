@@ -33,7 +33,7 @@ function fnStationsClear(key) { const l = FN_ST.get(key); if (!l) return; FN_ST.
 if (SF.FURN && SF.FURN.SHOPS && typeof SHOPS !== 'undefined') for (const [role, ids] of Object.entries(SF.FURN.SHOPS)) if (SHOPS[role]) for (const id of ids) if (!SHOPS[role].includes(id)) SHOPS[role].push(id);
 /* the ENV_SPR id that draws one facing of a piece (made on first use), or null when the art is not in this build */
 function fnSprite(id, fr, mat) {
-  const F = SF.FURN, wa = F && mat && typeof ENV_SPR !== 'undefined' ? F.woodArt(id, mat, fr) : null;   // CRAFT-07: the piece in its own wood, once rendered
+  const F = SF.FURN, wa = F && typeof ENV_SPR !== 'undefined' ? F.woodArt(id, mat || (F.PINEDEF.has(id) ? 'pine' : null), fr) : null;   // CRAFT-07: the piece in its own wood, once rendered
   const a = wa && ENV_SPR[wa[0]] ? wa : F && F.art(id, fr); if (!a || typeof ENV_SPR === 'undefined' || !ENV_SPR[a[0]]) return null;
   const p = F.BY[id], an = wa && ENV_SPR[wa[0]] ? null : p.anchor, sid = a[1] || an ? 'fn~' + a[0] + (a[1] ? '~m' : '') + (an ? '~a' : '') : a[0];
   if (!ENV_SPR[sid]) { const s = ENV_SPR[a[0]], px = an ? an[0] : s[5], py = an ? an[1] : s[6]; ENV_SPR[sid] = [s[0], s[1], s[2], s[3], s[4], a[1] ? s[3] - px : px, py].concat(a[1] ? [1] : []); }
