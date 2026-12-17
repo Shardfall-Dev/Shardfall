@@ -73,6 +73,7 @@ export interface Target {
   reuse?: boolean;              // hosted: bot accounts are stable (one per role and index), so their characters are played again, not made anew
   headers?: Record<string, string>;   // sent with every request and WebSocket upgrade (a staging realm behind Cloudflare: x-origin-secret)
   release?: { build?: string; rules: string };   // the release the server's page was built from (else this checkout's)
+  origin?: string;              // the Origin the realm allows (its PUBLIC_URL; else base)
   cookie?: string;              // the session cookie's name: sf_session, or __Host-sf_session on an https realm (server/src/config cookiePrefix)
 }
 
@@ -173,13 +174,13 @@ export class Bot {
   /* launch roles: own nid, hp and mana from state.you; Greenhand minutes left; work under way; the spell to release; who is on the other side */
   nid = 0; hp = 0; hpMax = 0; mana = 0; gh = false; renouncing = false; busy = false; busyUntil = 0; release: { at: number; spell: string; nid: number } | null = null;
   foes: Set<string> | null = null; taming = 0; shrine: XY | null = null; marks: Set<string> | null = null; nextHeal = 0;
-  headers: Record<string, string> = {}; rel: { build?: string; rules: string } | null = null;
+  headers: Record<string, string> = {}; origin = ''; rel: { build?: string; rules: string } | null = null;
   constructor(public i: number, public role: Role, public characterId: string, public cookie: string, public base: string, public r: Rng, public t: Tally,
     public home: { x: number; y: number; face?: { tx: number; ty: number } }) { this.dir = r.next() * Math.PI * 2; }
 
   async connect(): Promise<boolean> {
     this.ready = false; this.seen.clear(); this.keeper = 0; this.target = 0; this.war = false; this.mining = false; this.leaving = false; this.busy = false; this.release = null; this.renouncing = false;
-    const ws = new WebSocket(this.base.replace(/^http/, 'ws') + '/ws', { headers: { ...this.headers, origin: this.base, cookie: this.cookie } });
+    const ws = new WebSocket(this.base.replace(/^http/, 'ws') + '/ws', { headers: { ...this.headers, origin: this.origin || this.base, cookie: this.cookie } });
     this.ws = ws;
     const opened = await new Promise<boolean>(res => { ws.once('open', () => res(true)); ws.once('error', () => res(false)); ws.once('unexpected-response', () => res(false)); });
     if (!opened) { this.ws = null; return false; }
@@ -431,7 +432,7 @@ export class Population {
       const look = { body: i % 2 ? 'female' : 'male', skinTone: 'light', hairStyle: 'short', hairColor: 'darkbrown', facialHairStyle: 'none', facialHairColor: 'darkbrown', clothingColor: 'oatmeal', cloak: 'teal' };
       const k = KIT[role], [str, dex, int] = k.stats || [45, 25, 10];
       const t0 = Date.now();
-      const res = await fetch(tg.base + RT, { method: 'POST', headers: { ...H, 'content-type': 'application/json', origin: tg.base, 'x-shardfall': '1', 'x-csrf-token': s.csrf, cookie },
+      const res = await fetch(tg.base + RT, { method: 'POST', headers: { ...H, 'content-type': 'application/json', origin: tg.origin || tg.base, 'x-shardfall': '1', 'x-csrf-token': s.csrf, cookie },
         body: JSON.stringify({ name, look, str, dex, int, skills: k.skills, town: 'quay' }) });
       const j: any = await res.json().catch(() => ({})); if (res.status !== 201) { this.t.errors['create_' + res.status] = (this.t.errors['create_' + res.status] || 0) + 1; throw new Error(`character creation for bot ${i} (${role}): ${res.status} ${JSON.stringify(j).slice(0, 300)}`); }
       this.t.createMs.push(Date.now() - t0);
@@ -454,7 +455,7 @@ export class Population {
       if (tg.reuse && (await tg.db.query(`select 1 from game.items where character_id = $1 and item_def = $2 limit 1`, [id, def])).rowCount) continue;
       await tg.db.query(`insert into game.items (character_id, container, slot, position, item_def, qty, props) values ($1, 'pack', null, $2, $3, $4, '{}')`, [id, 80 + qty % 7 + (def.length % 5), def, qty]);
     }
-    const b = new Bot(i, role, id!, cookie, tg.base, r, this.t, home); b.headers = H; b.rel = tg.release || null; b.shrine = (P.T.shrines || []).map((x: any) => ({ x: x.x + .5, y: x.y + .5 })).sort((p, q) => Math.hypot(p.x - home.x, p.y - home.y) - Math.hypot(q.x - home.x, q.y - home.y))[0] || P.quay;
+    const b = new Bot(i, role, id!, cookie, tg.base, r, this.t, home); b.headers = H; b.origin = tg.origin || ''; b.rel = tg.release || null; b.shrine = (P.T.shrines || []).map((x: any) => ({ x: x.x + .5, y: x.y + .5 })).sort((p, q) => Math.hypot(p.x - home.x, p.y - home.y) - Math.hypot(q.x - home.x, q.y - home.y))[0] || P.quay;
     if (role === 'miner') b.faces = P.faces;
     if (role === 'pvp') { const k = [...this.pvpSide.keys()].length; this.pvpSide.set(id!, Math.floor(k / 4) * 2 + (k % 2)); b.foes = new Set(); }
     if (role === 'thief' || role === 'pvp') { this.marks.add(id!); }

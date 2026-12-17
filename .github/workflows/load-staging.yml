@@ -94,15 +94,16 @@ jobs:
           spec=$(jq -r '[.[] | "\(.config.guest.cpu_kind)-cpu-\(.config.guest.cpus)x \(.config.guest.memory_mb)MB \(.region) \(.state) image=\(.image_ref.tag // "?")"] | join("; ")' "$RUNNER_TEMP/machines.json")
           echo "Machine: $spec"
           echo "FLY_MACHINE_SPEC=$spec" >> "$GITHUB_ENV"
-          js='const e=process.env;console.log("LOADENV:"+JSON.stringify({k:e.SESSION_ENCRYPTION_KEY||"",m:e.METRICS_TOKEN||"",o:e.CF_ORIGIN_SECRET||"",ip:e.WS_MAX_PER_IP||"",rl:e.RATE_LIMIT_PER_MINUTE||"",gc:e.GIT_COMMIT||"",db:(()=>{try{const u=new URL(e.DATABASE_URL);return require("crypto").createHash("sha256").update(u.hostname+"|"+u.port+"|"+u.pathname+"|"+decodeURIComponent(u.username)).digest("hex").slice(0,12)}catch{return ""}})()}))'
+          js='const e=process.env;console.log("LOADENV:"+JSON.stringify({k:e.SESSION_ENCRYPTION_KEY||"",m:e.METRICS_TOKEN||"",o:e.CF_ORIGIN_SECRET||"",ip:e.WS_MAX_PER_IP||"",rl:e.RATE_LIMIT_PER_MINUTE||"",gc:e.GIT_COMMIT||"",pu:e.PUBLIC_URL||"",db:(()=>{try{const u=new URL(e.DATABASE_URL);return require("crypto").createHash("sha256").update(u.hostname+"|"+u.port+"|"+u.pathname+"|"+decodeURIComponent(u.username)).digest("hex").slice(0,12)}catch{return ""}})()}))'
           line=$(flyctl ssh console -a "$FLY_APP" -C "node -e '$js'" 2>/dev/null | tr -d '\r' | grep -m1 '^LOADENV:' | sed 's/^LOADENV://' || true)
           [ -n "$line" ] || { echo "::error::could not read the realm's keys from the Machine (flyctl ssh)"; exit 1; }
           for f in k m o; do v=$(jq -r ".$f" <<<"$line"); [ -z "$v" ] || echo "::add-mask::$v"; done
           { echo "SESSION_ENCRYPTION_KEY=$(jq -r .k <<<"$line")"; echo "METRICS_TOKEN=$(jq -r .m <<<"$line")"; echo "ORIGIN_SECRET=$(jq -r .o <<<"$line")";
-            echo "OLD_WS_MAX_PER_IP=$(jq -r .ip <<<"$line")"; echo "OLD_RATE_LIMIT=$(jq -r .rl <<<"$line")"; echo "STAGING_COMMIT=$(jq -r .gc <<<"$line")"; } >> "$GITHUB_ENV"
+            echo "OLD_WS_MAX_PER_IP=$(jq -r .ip <<<"$line")"; echo "OLD_RATE_LIMIT=$(jq -r .rl <<<"$line")"; echo "STAGING_COMMIT=$(jq -r .gc <<<"$line")"; echo "LOAD_ORIGIN=$(jq -r .pu <<<"$line")"; } >> "$GITHUB_ENV"
           mine=$(DATABASE_URL="$DATABASE_URL" node -e 'const u=new URL(process.env.DATABASE_URL);console.log(require("crypto").createHash("sha256").update(u.hostname+"|"+u.port+"|"+u.pathname+"|"+decodeURIComponent(u.username)).digest("hex").slice(0,12))')
           echo "database fingerprint (host, port, name, user; sha256): Machine $(jq -r .db <<<"$line"), staging environment secret $mine"
           [ "$(jq -r .db <<<"$line")" = "$mine" ] || { echo "::error::the staging environment's DATABASE_URL is not the database the staging Machine uses: the load runner would write bots where the server cannot see them. Fix the secret (GitHub → Settings → Environments → staging) first."; exit 1; }
+          echo "Realm PUBLIC_URL (the Origin its API allows): $(jq -r .pu <<<"$line")"
           echo "Realm commit: $(jq -r .gc <<<"$line"); WS_MAX_PER_IP=$(jq -r '.ip // ""' <<<"$line" | sed 's/^$/default 30/'); RATE_LIMIT_PER_MINUTE=$(jq -r '.rl // ""' <<<"$line" | sed 's/^$/default 300/')"
       - name: Raise the per-address caps for the run (every bot comes from this runner)
         env:

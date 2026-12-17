@@ -96,6 +96,7 @@ async function hosted(): Promise<Target & { close(): Promise<void>; info: any }>
   const cfg = loadConfig({ NODE_ENV: 'test', PORT: '1', HOST: '127.0.0.1', PUBLIC_URL: base, DATABASE_URL: process.env.DATABASE_URL, DATABASE_SSL: process.env.DATABASE_SSL || 'no-verify',
     SUPABASE_AUTH_URL: 'https://auth.invalid/auth/v1', SUPABASE_ANON_KEY: 'unused', SESSION_ENCRYPTION_KEY: process.env.SESSION_ENCRYPTION_KEY });
   const db = new pg.Pool({ connectionString: cfg.databaseUrl, ssl: cfg.databaseSsl || undefined, max: 3, connectionTimeoutMillis: 15_000 } as pg.PoolConfig);
+  const origin = (process.env.LOAD_ORIGIN || base).replace(/\/$/, '');   // the realm's PUBLIC_URL: the Origin its API allows
   const headers: Record<string, string> = process.env.ORIGIN_SECRET ? { 'x-origin-secret': process.env.ORIGIN_SECRET } : {};
   /* 1. read only, before any write: a realm full of players is not a staging realm */
   const maxPlayers = +(process.env.LOAD_MAX_PLAYER_CHARACTERS || 20);
@@ -113,13 +114,13 @@ async function hosted(): Promise<Target & { close(): Promise<void>; info: any }>
      session (/api/account also asks Supabase Auth for the user, which a bot does not have) */
   const probe = await make('loadbot:probe:0');
   const cookie = new URL(base).protocol === 'https:' ? '__Host-sf_session' : 'sf_session';   // a secure realm prefixes its cookie (cookiePrefix)
-  const r = await fetch(base + '/api/realms', { headers: { ...headers, cookie: cookie + '=' + probe.token, origin: base } });
+  const r = await fetch(base + '/api/realms', { headers: { ...headers, cookie: cookie + '=' + probe.token, origin } });
   if (r.status !== 200) { await db.end(); throw new Error(`refused: the server at ${base} does not accept a session written to this database (GET /api/realms ${r.status} ${(await r.text().catch(() => '')).slice(0, 160)}): SERVER_URL and DATABASE_URL are not the same realm`); }
   /* 3. the release the realm's page was built from: the bots say it in their hello, as the page does */
   let release: { build?: string; rules: string } | undefined;
   try { const html = await (await fetch(base + '/', { headers })).text(); const m = /const SF_RELEASE = (\{[^;]*\});/.exec(html); if (m) { const x = JSON.parse(m[1]); release = { build: x.build, rules: x.rules }; } } catch { /* the checkout's own */ }
-  const info = { host: new URL(base).hostname, release: release || null, playerCharacters: q.rows[0].n };
-  return { base, db, headers, cookie, reuse: true, release, info, close: () => db.end(),
+  const info = { host: new URL(base).hostname, origin, release: release || null, playerCharacters: q.rows[0].n };
+  return { base, origin, db, headers, cookie, reuse: true, release, info, close: () => db.end(),
     async newSession(i: number, role: Role) { const s = await make(`loadbot:${role}:${i}`); return { token: s.token, csrf: s.csrf, accountId: s.accountId }; } };
 }
 
