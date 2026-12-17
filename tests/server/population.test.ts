@@ -16,10 +16,17 @@ test('the role mix holds at every ramp stage (bots 0..n-1 keep their roles as th
   /* PL-04's launch mix: every role from 25 bots up, and at least two PvP fighters (a fight needs two sides) */
   for (const n of [25, 100, 250]) {
     const c: Record<string, number> = {}; for (let i = 0; i < n; i++) { const r = roleOf(i, MIXES.launch); c[r] = (c[r] || 0) + 1; }
-    for (const r of ROLES) assert.ok((c[r] || 0) >= 1, `${n} launch bots hold a ${r}: ${JSON.stringify(c)}`);
+    for (const r of ROLES) if (MIXES.launch[r] > 0) assert.ok((c[r] || 0) >= 1, `${n} launch bots hold a ${r}: ${JSON.stringify(c)}`);
     assert.ok(c.pvp >= 2, 'two PvP fighters at least');
   }
   assert.ok(Math.abs(Object.values(MIXES.launch).reduce((a, b) => a + b, 0) - 1) < 1e-9, 'the launch mix adds up to the whole population');
+});
+
+test('the gameplay mix: 200 bots in the owner\'s shares (PR #631 campaign), trade bots in pairs', () => {
+  const c: Record<string, number> = {}; for (let i = 0; i < 200; i++) { const r = roleOf(i, MIXES.gameplay); c[r] = (c[r] || 0) + 1; }
+  assert.deepEqual(c, { hunter: 30, resurrect: 10, pvp: 30, miner: 15, crafter: 15, tamer: 20, mage: 20, trader: 5, banker: 4, trade: 6, dungeon: 15, sailor: 10, houser: 10, churner: 10 });
+  assert.equal((c.hunter + c.resurrect), 40, '40 PvE'); assert.equal(c.miner + c.crafter, 30, '30 gatherers and crafters'); assert.equal(c.trader + c.banker + c.trade, 15, '15 merchants and traders');
+  assert.ok(Math.abs(Object.values(MIXES.gameplay).reduce((a, b) => a + b, 0) - 1) < 1e-9, 'the gameplay mix adds up to the whole population');
 });
 
 test('14 bots, every role, 20 s: they play, the server keeps up, nobody is dropped', async () => {

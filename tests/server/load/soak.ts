@@ -29,7 +29,8 @@ import fs = require('node:fs');
 import path = require('node:path');
 import crypto = require('node:crypto');
 import pg = require('pg');
-import { Population, MIX, MIXES, ROLES, type Role, type Target, type Tally } from './population';
+import { Population, MIX, MIXES, ROLES, REALM, type Role, type Target, type Tally } from './population';
+import { auditStart, auditEnd, AUDIT_GOODS, type AuditStart } from './gameplay';
 import { refuseHosted } from './hosted-guard';
 import { judge as judgeWindow, pct, type Sample } from './verdict';
 
@@ -47,7 +48,10 @@ const O = {
   seed: +arg('seed', 'SEED', '1'),
   report: arg('report', 'SOAK_REPORT', ''),
   mix: arg('mix', 'MIX', ''),
-  stopOnFail: argv.includes('--stop-on-fail') || process.env.STOP_ON_FAIL === '1',   // ramp: stop after the first stage that fails (do not climb on a failing realm)
+  stopOnFail: argv.includes('--stop-on-fail') || process.env.STOP_ON_FAIL === '1',
+  /* the database audit after the run (gameplay.ts auditEnd: gold against the journal, item ids in one place, retry keys once, the audited
+     goods, every character loads again): on with --audit or LOAD_AUDIT=1, and always with --mix gameplay */
+  audit: argv.includes('--audit') || process.env.LOAD_AUDIT === '1',   // ramp: stop after the first stage that fails (do not climb on a failing realm)
 };
 const LIMITS = {
   avgMs: +arg('max-avg-ms', 'MAX_AVG_STEP_MS', '15'),             // MP-03-01's acceptance: average tick under 15 ms
@@ -77,7 +81,7 @@ const log = (s: string) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0)
 /* ---------- the target ---------- */
 async function inProcess(): Promise<Target & { close(): Promise<void> }> {
   const { startServer } = require('../helpers');
-  const srv = await startServer({ PROVIDER_RECHECK_MINUTES: '1440', LOG_LEVEL: 'error', METRICS_LOG_SECONDS: '0', WS_MAX_PER_ACCOUNT: '10' });
+  const srv = await startServer({ PROVIDER_RECHECK_MINUTES: '1440', LOG_LEVEL: 'error', METRICS_LOG_SECONDS: '0', WS_MAX_PER_ACCOUNT: '10', RATE_LIMIT_PER_MINUTE: process.env.RATE_LIMIT_PER_MINUTE || '100000' });
   const sessions = srv.app.sessions;
   return { base: srv.base, db: srv.db, close: () => srv.close(),
     async newSession(i: number) { const s = await sessions.create({ access_token: 'load', refresh_token: 'load', expires_in: 86400, user: { id: crypto.randomUUID(), email: `pop${i}@load.test`, app_metadata: { provider: 'email' }, user_metadata: { display_name: 'Pop ' + i } } } as any); return { token: s.token, csrf: s.csrf }; } };
@@ -173,7 +177,9 @@ const judge = (name: string, s0: Sample, s1: Sample, samples: Sample[], before: 
     ...(s.fly ? { flyBusy: s.fly.busy, flyBalance: s.fly.balance, flyThrottle: s.fly.throttle, flyMemAvailMB: s.fly.memAvailMB } : {}) });
   let storm: any = null;
   let integrity0: any = null; let save0 = { failed: 0, dbErrors: 0, worldErrors: 0 };
+  let audit0: AuditStart | null = null, dbAudit: any = null;
   try {
+    if (O.audit || O.mix === 'gameplay') { audit0 = await auditStart(tg.db, REALM); log(`audit at the start: gold drift ${audit0.drift}, ${audit0.items} items, goods ${JSON.stringify(audit0.goods)}`); }
     const sStart = await sample(tg, pop); integrity0 = sStart.m.integrity || null;
     save0 = { failed: sStart.m.saveQueue.failed || 0, dbErrors: sStart.m.db.errors || 0, worldErrors: sStart.health.errors || 0 };
     const stages = O.mode === 'soak' ? [O.bots] : O.mode === 'storm' ? [O.bots] : O.stages;
@@ -244,11 +250,24 @@ const judge = (name: string, s0: Sample, s1: Sample, samples: Sample[], before: 
     if (sLast && sEnd.m.tick.ticks < sLast.ticks) fails.push(`drain: the server restarted during the run (ticks ${sLast.ticks} → ${sEnd.m.tick.ticks})`);
     if (pop.t.unsaved) fails.push(`${pop.t.unsaved} changes were told unsaved`);
   } catch (e: any) { conservation = { error: String(e && e.message || e) }; fails.push(`drain: the end sample could not be read (${conservation.error}): the run cannot be judged`); }
+  /* the database audit (gameplay mix, or --audit): read after the drain; a write still landing is given two more looks 10 s apart */
+  if (audit0) {
+    try {
+      const seededGoods = Object.fromEntries(AUDIT_GOODS.map(d => [d, pop.t.seeded[d] || 0]));
+      let a: any = null, looks = 0;
+      for (; looks < 3; looks++) { a = await auditEnd(tg.db, REALM, audit0, { bots: pop.characterIds(), seededGoods }); if (a.ok) break; await sleep(10_000); }
+      const reload = await pop.reload();
+      dbAudit = { ...a, looks: looks + (a.ok ? 1 : 0), reload };
+      log(`audit: ${a.ok ? 'ok' : 'FAILED'}; gold drift ${a.gold.driftStart} → ${a.gold.driftEnd}, journal rows ${a.gold.journalRows}; items ${a.items.start} → ${a.items.end}; goods ${JSON.stringify(a.goods)} (expected ${JSON.stringify(a.goodsExpected)}); reload ${reload.ok}/${reload.of}`);
+      for (const f of a.fails) fails.push('audit: ' + f);
+      if (reload.failed) fails.push(`reload: ${reload.failed} of ${reload.of} characters did not load again (${JSON.stringify(reload.bad)})`);
+    } catch (e: any) { dbAudit = { error: String(e && e.stack || e) }; fails.push('audit: ' + dbAudit.error.slice(0, 300)); }
+  }
   const report = { mp: 'MP-10-01', pl: 'PL-04', mode: O.mode, seed: O.seed, asked: { bots: O.bots, hours: O.hours, stages: O.stages, stageSeconds: O.stageSeconds, sampleSeconds: O.sampleSeconds }, commit: process.env.GITHUB_SHA || null, runId: process.env.GITHUB_RUN_ID || null, target: kind, targetInfo: tg.info || null, limits: LIMITS, mixName: O.mix || 'default', mix, roles: pop.roles(),
     runner: { node: process.version, cpus: require('node:os').cpus().length, cpuModel: require('node:os').cpus()[0]?.model, memGB: +(require('node:os').totalmem() / 2 ** 30).toFixed(1) },
     server: { machine: process.env.FLY_MACHINE_SPEC || null, flyBefore: fly0, flyAfter: await flyNow() },
     node: process.version, cpus: require('node:os').cpus().length, cpuModel: require('node:os').cpus()[0]?.model, startedAt: new Date(t0).toISOString(), seconds: Math.round((Date.now() - t0) / 1000),
-    storm, windows, conservation, tally: { ...tallyCopy(pop.t), closed: pop.t.closed.slice(0, 20) }, series, ok: !fails.length, fails };
+    storm, windows, conservation, dbAudit, tally: { ...tallyCopy(pop.t), closed: pop.t.closed.slice(0, 20) }, series, ok: !fails.length, fails };
   if (O.report) { fs.mkdirSync(path.dirname(path.resolve(O.report)), { recursive: true }); fs.writeFileSync(O.report, JSON.stringify(report, null, 2)); log('report ' + O.report); }
   else console.log(JSON.stringify({ ...report, series: `${series.length} samples (use --report to keep them)` }, null, 2));
   await tg.close();

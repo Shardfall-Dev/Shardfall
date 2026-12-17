@@ -35,8 +35,33 @@ Launch roles (PL-04, `--mix launch`: every role, shares below; the default mix a
 | thief | 6 % | renounces its Greenhand standing, works the thieves' corner by the PvP field: snoops on another thief or a fighter, steals 1.2 s later | Snooping, Stealing, theft saves, crimes |
 | pvp | 8 % | renounces its Greenhand standing, fights in groups of four (two a side) east of the Quay: war mode on the nearest bot of the other side, a bandage when hurt; a ghost walks to the shrine nearest its home | PvP blows, deaths, full loot, the PvP law (criminals, murderers), resurrection |
 
-New characters are Greenhands (no stealing, no PvP), so thieves and PvP fighters say the renouncing line twice on their first
-login, as a player would. `LOAD_DEBUG_ROLE=<role>` prints what that role's bots are told (not states or views).
+Gameplay roles (launch QA, PR #631 campaign, `--mix gameplay`: the owner's 200-player gameplay test; places, paths and the audit
+in `tests/server/load/gameplay.ts`):
+
+| Role | Bots of 200 | What it does | What it exercises |
+| --- | --- | --- | --- |
+| hunter / resurrect | 30 / 10 (40 PvE) | hunter as above; resurrect renounces its Greenhand standing, fights the Quay cemetery's undead (or the strongest creatures within 300 m) with no healing until it dies, walks as a ghost to the shrine, is restored and takes everything from its own body | deaths, resurrection, full loot of one's own body |
+| pvp | 30 | as above | as above |
+| miner / crafter | 15 / 15 | as above | as above |
+| tamer / mage | 20 / 20 | as above | as above |
+| trader / banker / trade | 5 / 4 / 6 | trade: pairs at the Quay bank; the leader opens a trade, each side offers a spyglass, a few bandages or a little gold, both accept once the offer has settled | MP-06-02 secure trade, the two-character transaction |
+| dungeon | 15 | from the Sunken Bell's surface stair down level by level (a distance field to each stair down), fights what comes within 7 m, loots its kills, fights the strongest creature at the bottom; a ghost deep down returns at the bound shrine and walks back | dungeon stairs and levels, dungeon creatures, the boss level, deaths far from a shrine |
+| sailor | 10 | buys a sloop deed from Bram Keelson (7,500 gold), places her on open water by the shore near him, boards, raises the anchor, sails forward and back, drops the anchor, goes ashore and dry-docks her; again | ships, the shipwright's counter, orders aloud, placing and docking (value commands) |
+| houser | 10 | places a timber cottage from a deed on the nearest open land (the Quay's island is starter ground) or finds the one it owns; visits: opens the door with its key, goes in, secures a lockbox, puts a spyglass in or takes it out, goes out and shuts the door | housing, keys and doors, secure containers, house items |
+| churner | 10 | as above (new and reconnecting players) | as above |
+
+The audit (`--mix gameplay`, or `--audit` / `LOAD_AUDIT=1` with any mix): before the bots are made the runner reads the database
+(the gold audit `auditSupply` and the item snapshot of `tests/server/conservation/invariants.ts`); after the bots stop and the save
+queue drains it checks: gold supply by the journal equals the gold that exists (its drift unchanged from the start, so a realm's old
+drift is not blamed on the run) and every bot character's gold matches its journal; every item id is in exactly one place (character
+items, house items, the ground, contract parcels), no empty stacks, no duplicate ids; no retry key on two journal rows; the spyglasses
+(no creature drops them, no shop needs them, no role uses them up: the trade bots swap them, the housers store them) are exactly the
+start plus what was seeded; and every bot's character logs in again and receives its inventory. A write still landing gets two more
+looks 10 s apart. The report carries it as `dbAudit`; a failure fails the run. What the population puts in packs before the first
+login is recorded: gold as an economy-journal source (`op 'loadbot.seed'`, category `loadbot`), everything in `tally.seeded`.
+
+New characters are Greenhands (no stealing, no PvP), so thieves, PvP fighters and resurrect bots say the renouncing line twice on
+their first login, as a player would. `LOAD_DEBUG_ROLE=<role>` prints what that role's bots are told (not states or views).
 
 The roles are assigned in a fixed interleaved order (largest remainder), so bots 0..24 already hold every role in its share and
 the mix is the same at 25, 100 and 250. `--mix hunter=1` (or `MIX=…`) changes it. Bots are seeded (`--seed`); timing still varies.
