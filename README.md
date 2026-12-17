@@ -221,6 +221,10 @@ The realm saved every character, trade, ground and world change one at a time, s
 - `tests/server/unit/savequeue.test.ts` — the queue alone: overlap, per-key order with failures, two-key jobs, barriers, lanes, requeue, idle and drain (in `npm run test:unit`).
 - `tests/server/save-lanes.test.ts` — on a real database: one character's write stuck in the database does not hold up another's, its own later writes land in order, a world save waits for it, and repeats join the waiting write.
 
+## vNEXT — Dungeon entrances worth finding
+
+The overworld mouths of all six dungeons are now Ludo 3D landmarks rendered through the envkit instead of the old procedural stub: a drowned chapel arch with its bell (Sunken Bell, inside its old ruined enclosure), the masked gatehouse (Liar's Keep), the timber-braced mine adit with its ore cart (Hollowdeep), the golden serpent's jaws (Gilt Maw), the weeping-angel mausoleum (Sorrowstone) and the black dragon-skull gate (Wyrmhold). Each stands behind its stair tile with a collider, so nothing about entering changes. Pieces `en_*` live in the existing kits (`PASS4` in `tools/envkit/kit_blender.py`, GLBs in `assets/art/ludo/dungeons/v4/`, 27 Ludo credits); placement is `DG_ENTRANCE` in `src/frontier.js` and `genBellSite` in `src/game.js`.
+
 ## vNEXT — Painted paper doll in game; the creator preview follows hair and skin
 
 - **Creator preview:** the small world figure in character creation now follows your hair colour, a bald head and your skin tone (it used to draw one fixed figure with only the shirt tinted). Your own figure in the world gets the same hair, bald and skin look. The 3D sheets have one hairstyle and no beards, so other hairstyles and beards are not in the world figures yet (the creator says so); they need hair and beard renders in Blender on the owner's PC.

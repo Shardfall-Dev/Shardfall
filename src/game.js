@@ -1556,6 +1556,7 @@ function genBellSite() {
     const gap = Math.abs(x - b.cx) <= 1 && y < b.cy;   // the way in from the path
     tSet(x, y, d > .8 && !gap && r() < .55 && !spawnNear(x, y) ? T.WL : T.DI); }
   tSet(b.cx, b.cy, T.SD); tSet(b.cx + 1, b.cy - 1, T.BL); tSet(b.cx - 3, b.cy + 2, T.LP);
+  if (ENV_SPR.en_bell) place('en_bell', b.cx - .5, b.cy - 2.8, { col: true });
   flm('sign', b.cx - 1.5, b.cy - b.r - 1.5, { col: .12 }); ANN.signs.push({ x: b.cx - 1.5, y: b.cy - b.r - 1.5, lines: ['The Sunken Bell', '↓ the way down: three levels to the Bellkeeper', '↑ the West Road · Abeerdoom'] });
 }
 function lpath(x0, y0, x1, y1) { const out = []; let x = x0, y = y0; while (x !== x1) { out.push([x, y]); x += Math.sign(x1 - x); } while (y !== y1) { out.push([x, y]); y += Math.sign(y1 - y); } out.push([x, y]); return out; }
