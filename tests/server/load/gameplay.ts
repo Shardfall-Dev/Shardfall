@@ -118,6 +118,101 @@ export function gameplayPlaces(T: Terrain, RES: any, pop: any, quay: XY): Gamepl
   return gp;
 }
 
+/* ---------- GA2 roles (gameplay audit II, item 5: the in-process campaigns of PR #641 as staging load roles) ----------
+   Where the ga2 mix's roles work: the tier 3-5 dungeons the raid parties delve (each with the shrine a ghost is bound to, the nearest
+   one it can walk back from), the wild grounds of the pet fighters (beasts a veteran tamer can take, near a shrine), trees and fishing
+   water near the Quay for the gatherers, the anvil beside the Quay forge for the artisans, and duel spots in the field east of the
+   Quay (no watch there) for the duelling mages. Every distance field a bot walks is laid out here, before a run, never mid-run. */
+type Spot = { x: number; y: number; tx: number; ty: number; tier: number };
+export interface Raid { id: string; tier: number; route: DungeonRoute; bound: string; boundAt: XY; R: number }
+export interface PetGround { x: number; y: number; type: string; bound: string; shrine: XY }
+export interface Ga2Places { raids: Raid[]; petGrounds: PetGround[]; trees: Spot[]; waters: Spot[]; anvil: XY | null; duels: XY[]; deckBound: string; deckShrine: XY }
+/* the levels of one dungeon (by its pockets' prefix: hd, gm, sr), from its surface stair down */
+export function dungeonRoute(T: Terrain, pockets: Pocket[], prefix: string): DungeonRoute {
+  const pocketOf = (x: number, y: number) => pockets.findIndex(p => x >= p[0] && y >= p[1] && x < p[0] + p[2] && y < p[1] + p[2]);
+  const stairs: Stair[] = (T.world.stairs || []).filter((s: Stair) => s[4] === 0);
+  const first = pockets.findIndex(p => p[3] === prefix + '1'); if (first < 0) throw new Error('no dungeon level ' + prefix + '1');
+  const e = stairs.find(s => pocketOf(s[0], s[1]) < 0 && pocketOf(s[2], s[3]) === first); if (!e) throw new Error('no surface stair into ' + prefix + '1');
+  const levels: DungeonRoute['levels'] = [], seen = new Set<number>([-1]);
+  for (let p = first; p >= 0 && !seen.has(p);) {
+    seen.add(p);
+    const down = stairs.find(s => pocketOf(s[0], s[1]) === p && !seen.has(pocketOf(s[2], s[3])) && pocketOf(s[2], s[3]) >= 0) || null;
+    levels.push({ pocket: p, name: pockets[p][3], down });
+    p = down ? pocketOf(down[2], down[3]) : -1;
+  }
+  const stand = COL.nearestStand(T.world, e[0] + 2.5, e[1] + 2.5, 6) || { x: e[0] + .5, y: e[1] + 1.5 };
+  return { name: levels.map(l => l.name).join('>'), entry: { x: e[0] + .5, y: e[1] + .5 }, stand, levels };
+}
+let g2: Ga2Places | null = null;
+export function ga2Places(T: Terrain, RES: any, pop: any, quay: XY, arena: XY, sails: { lx: number; ly: number }[]): Ga2Places {
+  if (g2) return g2;
+  const W = T.world, pockets: Pocket[] = RES.pockets || [];
+  const inPocket = (x: number, y: number) => pockets.some(p => x >= p[0] && y >= p[1] && x < p[0] + p[2] && y < p[1] + p[2]);
+  const shrines = (T.shrines || []).map((s: any) => ({ id: s.id as string, at: COL.nearestStand(W, s.x + .5, s.y + 1.7, 12) || { x: s.x + .5, y: s.y + 1.7 } }));
+  /* raids: Hollowdeep (tier 3), Gilt Maw (tier 4), Sorrowstone (tier 5); the bound shrine is the nearest one a restored character can
+     walk back to the entrance from, on the smallest field that reaches one */
+  const raids: Raid[] = [];
+  for (const [id, tier] of [['hd', 3], ['gm', 4], ['sr', 5]] as [string, number][]) {
+    let route: DungeonRoute; try { route = dungeonRoute(T, pockets, id); } catch { continue; }
+    let best: Raid | null = null;
+    for (const R of [440, 520, 600]) {
+      const f = flowTo(T, route.entry.x, route.entry.y, R);
+      for (const s of shrines) { const d = f.dist(s.at.x, s.at.y); if (d >= 0 && (!best || d < best.R)) best = { id, tier, route, bound: s.id, boundAt: s.at, R: d }; }
+      if (best) { best.R = R; break; }
+    }
+    if (!best) continue;
+    flowTo(T, route.entry.x, route.entry.y, 60);
+    for (const L of route.levels) if (L.down) { flowTo(T, L.down[0] + .5, L.down[1] + .5, 60); flowTo(T, L.down[0] + .5, L.down[1] + .5, 240); }
+    raids.push(best);
+  }
+  /* pet grounds: beasts a tamer of 100 may take and set on others, on the surface within 140 m of a shrine (a ghost walks back), 60 m
+     apart, nearest the Quay first */
+  const BEASTS = new Set(['bear', 'black_bear', 'grizzly_bear', 'timber_wolf', 'grey_wolf', 'boar', 'cougar', 'hound', 'great_hart']);
+  const petGrounds: PetGround[] = [];
+  for (const s of pop.spawners.filter((s: any) => s.max > 0 && BEASTS.has(s.type) && !inPocket(s.x, s.y) && !/^(sm|fx|tm):/.test(s.key))
+    .sort((a: any, b: any) => Math.hypot(a.x - quay.x, a.y - quay.y) - Math.hypot(b.x - quay.x, b.y - quay.y))) {
+    if (petGrounds.length >= 6) break;
+    if (petGrounds.some(g => Math.hypot(g.x - s.x, g.y - s.y) < 60)) continue;
+    const st = COL.nearestStand(W, s.x, s.y, 12); if (!st) continue;
+    const f = flowTo(T, st.x, st.y, 240), sh = shrines.map(z => ({ z, d: f.dist(z.at.x, z.at.y) })).filter(o => o.d >= 0 && o.d < 200).sort((a, b) => a.d - b.d)[0];
+    if (!sh) continue;
+    flowTo(T, st.x, st.y, 60); flowTo(T, sh.z.at.x, sh.z.at.y, 240);
+    petGrounds.push({ x: st.x, y: st.y, type: s.type, bound: sh.z.id, shrine: sh.z.at });
+  }
+  /* gathering: trees (grade 1 or 2) and fishing water near the Quay, each with a place to stand within reach */
+  const trees: Spot[] = [], waters: Spot[] = [];
+  for (let r = 0; r < 140 && (trees.length < 30 || waters.length < 30); r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+    if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+    const tx = Math.floor(quay.x) + dx, ty = Math.floor(quay.y) + dy; if (tx < 0 || ty < 0 || tx >= RES.W || ty >= RES.H) continue;
+    const b = RES.layer[ty * RES.W + tx];
+    if (trees.length < 30 && (b & 3) === 2 && ((b >> 2) & 3) <= 1 && !trees.some(f => Math.hypot(f.tx - tx, f.ty - ty) < 3)) {
+      const st = COL.nearestStand(W, tx + .5, ty + .5, 1.6); if (st && Math.hypot(st.x - tx - .5, st.y - ty - .5) <= 1.7) trees.push({ x: st.x, y: st.y, tx, ty, tier: (b >> 2) & 3 });
+    }
+    if (waters.length < 30 && COL.canStand(W, tx + .5, ty + .5) && !COL.stairAt(W, tx + .5, ty + .5) && !inPocket(tx, ty) && !waters.some(f => Math.hypot(f.x - tx, f.y - ty) < 6)) {
+      let wt: number[] | null = null; for (let k = 2; k <= 5 && !wt; k++) for (const [ox, oy] of [[k, 0], [-k, 0], [0, k], [0, -k]]) if (COL.tileAt(W, tx + ox, ty + oy) === RES.water) { wt = [tx + ox, ty + oy]; break; }
+      if (wt) waters.push({ x: tx + .5, y: ty + .5, tx: wt[0], ty: wt[1], tier: 0 });
+    }
+  }
+  for (const f of [...trees, ...waters]) flowTo(T, f.x, f.y, 60);
+  const anv = (RES.stations as [string, number, number][]).filter(s => s[0] === 'anvil').sort((a, b) => Math.hypot(a[1] - quay.x, a[2] - quay.y) - Math.hypot(b[1] - quay.x, b[2] - quay.y))[0];
+  let anvil: XY | null = null;
+  if (anv && Math.hypot(anv[1] - quay.x, anv[2] - quay.y) < 120) for (const [dx, dy] of [[0, 1.3], [1.3, 0], [0, -1.3], [-1.3, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]]) { const px = anv[1] + .5 + dx, py = anv[2] + .5 + dy; if (COL.canStand(W, px, py)) { anvil = { x: px, y: py }; break; } }
+  if (anvil) { flowTo(T, anvil.x, anvil.y, 120); flowTo(T, anvil.x, anvil.y, 440); }
+  /* duel spots: a 10 m grid in the field east of the Quay, room for two mages 3 m apart at each */
+  const duels: XY[] = [];
+  for (let gy = -30; gy <= 30 && duels.length < 40; gy += 10) for (let gx = -30; gx <= 40 && duels.length < 40; gx += 10) {
+    const st = COL.nearestStand(W, arena.x + gx, arena.y + gy, 4); if (!st || duels.some(d => Math.hypot(d.x - st.x, d.y - st.y) < 8)) continue;
+    if (!COL.canStand(W, st.x - 1.5, st.y) || !COL.canStand(W, st.x + 1.5, st.y)) continue;
+    duels.push(st);
+  }
+  for (const d of duels) flowTo(T, d.x, d.y, 60);
+  /* the deck crews: the shrine nearest the shipwright's shore (a ghost taken off a deck is restored there and walks back) */
+  const sl = sails[0] ? { x: sails[0].lx, y: sails[0].ly } : quay, ds = shrines.slice().sort((a, b) => Math.hypot(a.at.x - sl.x, a.at.y - sl.y) - Math.hypot(b.at.x - sl.x, b.at.y - sl.y))[0];
+  for (const s of sails) flowTo(T, s.lx, s.ly, 240);
+  g2 = { raids, petGrounds, trees, waters, anvil, duels, deckBound: ds ? ds.id : 'quay', deckShrine: ds ? ds.at : quay };
+  return g2;
+}
+
 /* houses: open land for a timber cottage near the Quay (door south), clear of the houses the realm already has and of each other;
    st is where the placer stands (just south of the door, off the margin) */
 export interface HouseSite { x: number; y: number; side: 'S'; plan: 'cottage_timber'; st: XY }

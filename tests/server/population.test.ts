@@ -29,6 +29,13 @@ test('the gameplay mix: 200 bots in the owner\'s shares (PR #631 campaign), trad
   assert.ok(Math.abs(Object.values(MIXES.gameplay).reduce((a, b) => a + b, 0) - 1) < 1e-9, 'the gameplay mix adds up to the whole population');
 });
 
+test('the ga2 mix: gameplay audit II\'s campaigns as roles, 200 bots in whole pairs and groups', () => {
+  const c: Record<string, number> = {}; for (let i = 0; i < 200; i++) { const r = roleOf(i, MIXES.ga2); c[r] = (c[r] || 0) + 1; }
+  assert.deepEqual(c, { duelist: 30, raider: 30, petfighter: 24, gatherer: 30, estate: 20, deckhand: 30, artisan: 36 });
+  assert.equal(c.duelist % 2 + c.petfighter % 2 + c.estate % 2, 0, 'duels, pet pairs and housing pairs are whole'); assert.equal(c.raider % 5 + c.deckhand % 5, 0, 'parties and deck crews of five');
+  assert.ok(Math.abs(Object.values(MIXES.ga2).reduce((a, b) => a + b, 0) - 1) < 1e-9, 'the ga2 mix adds up to the whole population');
+});
+
 test('14 bots, every role, 20 s: they play, the server keeps up, nobody is dropped', async () => {
   const srv = await startServer({ LOG_LEVEL: 'error', METRICS_LOG_SECONDS: '0', WS_MAX_PER_ACCOUNT: '10' });
   const sessions = srv.app.sessions;

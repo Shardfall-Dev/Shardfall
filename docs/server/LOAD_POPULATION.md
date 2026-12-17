@@ -86,6 +86,37 @@ under it as a player would by pausing: each working role has a budget of 20 gain
 more than 290); with none left it leaves war mode and rests near its post until one is back (`tally.gains`, `tally.rests`). Trade
 pairs wait 65–80 s after each completed trade (about 50 an hour) for the same reason (`trade_churn`, 60 an hour).
 
+### GA2 roles (`--mix ga2`)
+
+Gameplay audit II (PR #637) item 5 asked for its campaigns (PR #641, `tests/qa/2026-12-17-ga2-*.test.ts`, report
+`docs/qa/2026-12-17-ga2-campaigns.md`) to run on staging with real connections and database persistence. The `ga2` mix plays them
+as seven roles over the real gateway; their places and walking fields are in `gameplay.ts ga2Places` (laid out before a run). In
+200 bots: 30 duelists, 30 raiders, 24 pet fighters, 30 gatherers, 20 estate players, 30 deck crew and 36 artisans. Pairs and groups
+are filled in order of arrival (a bot's place among its role's bots), so a smaller run has fewer whole groups, not thinner ones.
+The audit is on with this mix, as with `gameplay`.
+
+| Role | Group | What it does | What it exercises |
+| --- | --- | --- | --- |
+| duelist | pairs | at a duel spot in the field east of the Quay (no watch); the pair takes turns to strike first, the other answers once struck (lawful); the strongest attack the mana allows (Magery circles 6, 4, 3, 2, 1), Greater Mend under 40 %, meditation when empty; a ghost reports its murderer 40 % of the time; the winner loots the body; a breath of 60-90 s between duels; reagents bought again from Sorrel (a murderer is refused there) | spells between players, reagents, mana, the PvP law (aggression, murder reports), full loot, deaths and restores |
+| raider | fives | a party (the first invites the others as they come into sight, each accepts and switches party loot on) of veterans in plate delves Hollowdeep, Gilt Maw or Sorrowstone (tiers 3-5) from the surface stair level by level, fights what stands in its way, bandages itself, loots its kills and fallen members, and fights the boss at the bottom; a ghost is restored at the bound shrine (the nearest one it can walk back from) and walks back | parties, party loot, stairs and dungeon levels, tier 3-5 creatures and bosses, deaths far from a shrine |
+| petfighter | pairs | on a wild ground of beasts near a shrine: tames a bear, wolf, boar or the like, sets it on the creatures about and loots the kills, feeds it every five minutes; the pair's first sets its pet on its partner's pet every four minutes (a crime) and the partner answers with its own; a bonded pet that falls is called back from its spirit with a bandage (bonding needs two hours of play with the pet: on staging, characters played again keep their pets) | taming, pet orders, pets against creatures and against pets, the law of a pet's attack, bonding, spirits and revival |
+| gatherer | | four minutes each of mining, lumberjacking and fishing at the faces, trees and water nearest the Quay; an emptied node sends it on to another (they refill); sells what it gathered to a Quay keeper, or drops some when too heavy; a worn-out tool is bought again from Gus | gathering of all three kinds, node depletion and refill, contention |
+| estate | pairs | the owner places a cottage from a deed (or finds its own), opens it, secures a lockbox, locks a stool down, lists its visitor as a friend and opens the box to friends, puts a dagger in; the visitor follows it in, takes the dagger and leaves it on the floor for the owner to pick up. Even pairs hire a vendor (contract) the owner stocks with a dagger at 20 gold, the visitor buys and the owner collects; odd pairs give the house to each other every few rounds (transfer, accept) | housing storage and access lists, lock downs, vendors (stock, buy, collect), house transfer |
+| deckhand | fives | captain, two crew, two raiders at a shore by the shipwright. The captain buys a sloop deed, places her, boards (her key opens the locked plank) and holds a muster at anchor for 150 s; the raiders (refused at the locked plank before her) and the crew board, the raiders attack the crew on the deck, the crew answers, the living loot bodies on the deck, the crew and raiders go ashore after 100 s; a ghost on a deck is restored at the bound shrine. Then the captain sails out, fishes from the deck for 30 s, sails back, goes ashore and dry-docks her. No ship cannons exist, so none are played | ships (place, board, orders aloud, leave, dock), deck combat, loot at sea, fishing from a deck |
+| artisan | | one character's round: mines at the faces by the Quay forge, smelts, forges daggers at the anvil (straps from Pell), sells them to Harl, fights for gold at the nearest hunting ground, banks its gold at Odile and takes 80 back | mixed professions: gathering, smelting, crafting, selling, fighting and banking by one character |
+
+These are veterans, as in PR #641's campaigns (test setup, said here): before the first login the population sets the character's
+skills and stats (`VET` in `population.ts`; locked, so a run gains nothing on them and the skill-gain review limit is not touched by
+them), packs a veteran's gear (plate, a broadsword and a heater shield for raiders; a broadsword for deck crews), which the bot puts on
+at login with the page's own `item { op: 'equip' }`, writes the duellists' six spells into their spellbooks, and binds raiders, pet
+fighters and deck crews to the shrine nearest their work. Stakes (`TOOLS`): reagents and 300 gold for duellists; 7,600 gold and a rod
+for a deck captain (the sloop deed is bought from Bram Keelson); a cottage deed for an estate pair's owner and a vendor contract for
+even pairs; meat and travel loaves for pet fighters; three daggers, a lockbox and a stool for estate players. Gold is journaled as
+`loadbot.seed`, as for every role.
+
+`load-staging.yml`: `mix: ga2`; `fail_idle_roles: true` fails a window in which a working role (the GA2 roles included) confirmed
+nothing in its last quarter. A ramp `stages: 25,100` with `stage_seconds: 900` stays under 100 bots (no `large` needed).
+
 New characters are Greenhands (no stealing, no PvP), so thieves, PvP fighters and resurrect bots say the renouncing line twice on
 their first login, as a player would. `LOAD_DEBUG_ROLE=<role>` prints what that role's bots are told (not states or views).
 

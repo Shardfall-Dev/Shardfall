@@ -20,6 +20,8 @@
    Third mode: storm (--mode storm --bots N): every character made at once, then every bot connects at once (PL-04 login storm);
    judged on creation failures, bots never welcomed and login p95, then held --stage-seconds and judged like a ramp stage.
    --mix launch: every role, PL-04's MMO crowd (crafters, mages, tamers, thieves and PvP groups beside the classic seven).
+   --mix ga2: gameplay audit II's seven campaigns as roles (duelling mages, raid parties, pet fighters, gatherers, housing pairs,
+   deck crews, artisans), with the database audit, as --mix gameplay has it.
      npm run test:soak -- --stages 25,100,250 --stage-seconds 120 --seed 1 --report reports/ramp.json
      npm run test:soak -- --mode soak --bots 100 --hours 2 --report reports/soak-2h.json
    Ceilings (flags or env, defaults in LIMITS below): --max-avg-ms, --max-p99-ms, --max-overrun-share, --max-cmd-p99-ms,
@@ -180,7 +182,7 @@ const judge = (name: string, s0: Sample, s1: Sample, samples: Sample[], before: 
   let integrity0: any = null; let save0 = { failed: 0, dbErrors: 0, worldErrors: 0 };
   let audit0: AuditStart | null = null, dbAudit: any = null;
   try {
-    if (O.audit || O.mix === 'gameplay') { audit0 = await auditStart(tg.db, REALM); log(`audit at the start: gold drift ${audit0.drift}, ${audit0.items} items, goods ${JSON.stringify(audit0.goods)}`); }
+    if (O.audit || O.mix === 'gameplay' || O.mix === 'ga2') { audit0 = await auditStart(tg.db, REALM); log(`audit at the start: gold drift ${audit0.drift}, ${audit0.items} items, goods ${JSON.stringify(audit0.goods)}`); }
     const sStart = await sample(tg, pop); integrity0 = sStart.m.integrity || null;
     save0 = { failed: sStart.m.saveQueue.failed || 0, dbErrors: sStart.m.db.errors || 0, worldErrors: sStart.health.errors || 0 };
     const stages = O.mode === 'soak' ? [O.bots] : O.mode === 'storm' ? [O.bots] : O.stages;
