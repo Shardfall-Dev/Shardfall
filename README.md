@@ -220,7 +220,6 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/craft-ui-smoke/run.py` — the crafting window (CRAFT-14a) in Chrome: desktop two panes, outcome and odds equal to the rules, tool uses, maker's mark, search over the whole catalogue, favourites, Ready, last made, HUD clear, WASD; landscape and upright phones (one pane, Back); Steam Deck with its controller at Handheld and Normal sizes: `python3 tests/craft-ui-smoke/run.py Shardfall_v0.314.html [chrome] [--shots DIR]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
-<<<<<<< HEAD
 ## vNEXT — Bans, suspensions, mutes and Game Master two-factor sign-in (online)
 
 Launch rows PL-11-01 and PL-11-02. The online realm had no way to keep a harasser or a cheater out, and a Game Master needed only
@@ -239,7 +238,6 @@ a password.
 - Tests: `tests/server/sanctions.test.ts` (new), `tests/server/unit/gm-roles.test.ts`.
 
 ## vNEXT — Website fixes from the launch audit (no game change)
-=======
 ## v0.314 — Lord Scottish's royal armour, and jewellery on the paper doll
 
 Lord Scottish wears his own armour: blackened plate with gilded edges, a crimson cape, a white fur collar and a gold crown (`tools/art-pipeline/blender/make_royal.py`, sheets `outfit_royal`). It is looks only: no item exists, so nobody else can own it. His paper doll (second click on him) is painted too: the armour, cape and crown as their own layers for both bodies, with a gauntleted fist for a held weapon (`gear/<m|f>-{suit-royal,helm-royal_crown,fist-royal}.webp`). Rings, bracelets and necklaces now show in gold on the painted paper doll when armour does not cover them; they are too small to show on the world figure.
@@ -304,7 +302,6 @@ The horse is re-rendered in Blender at real proportions (2.1 m to the ears besid
 Spells land with pixel-art flipbooks over the existing effects: rolling fire bursts (Fireball, Explosion, Flamestrike, meteor), a forked bolt from the sky (Lightning, Chain Lightning), rising healing light, sharp impact stars (Magic Arrow, Harm, Energy Bolt) and a churning orb for spells in flight. The sheets are made by `tools/art-pipeline/make_vfx.py` (no Ludo) and recoloured with each spell's palette. Presentation only; hits and timers are unchanged.
 
 ## v0.314 — Painted paper doll in game; the creator preview follows hair and skin
-=======
 ## v0.313 — Painted paper doll in game; the creator preview follows hair and skin
 
 - **Creator preview:** the small world figure in character creation now follows your hair colour, a bald head and your skin tone (it used to draw one fixed figure with only the shirt tinted). Your own figure in the world gets the same hair, bald and skin look. The 3D sheets have one hairstyle and no beards, so other hairstyles and beards are not in the world figures yet (the creator says so); they need hair and beard renders in Blender on the owner's PC.
@@ -325,7 +322,6 @@ Spells land with pixel-art flipbooks over the existing effects: rolling fire bur
 - Fastify 5.12 stopped honouring a bare proxy hop count (`TRUST_PROXY=1`): every player would have shared the proxy's address, so the per-address connection and rate limits would have become realm-wide. `server/src/config/trust-proxy.ts` keeps the hop count but believes forwarded addresses only when the direct peer is a private address (Fly.io's proxy); a client that reaches the server directly is never believed. Tests: `tests/server/unit/trust-proxy.test.ts`, `origin-lock.test.ts`.
 
 ## v0.313 — Website fixes from the launch audit (no game change)
->>>>>>> origin/main
 
 Website and wiki only. The launch website audit of 2026-12-16 (branch `qa/launch-website-audit-2026-12-16`,
 `docs/audits/LAUNCH_WEBSITE_QA_2026-12-16.md`) found the site pointing search engines at the old development host, an empty
