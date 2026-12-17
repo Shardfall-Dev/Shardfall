@@ -37,6 +37,10 @@ GM tools online: who is online, a notice to everyone, removing a character from 
    staging** (`NODE_ENV=production`): with `GM_PASSWORD_HASH` set and no list the server refuses to start. Only in local
    development may it be left out, when any signed-in account that knows the password can.
 4. Restart the server. A malformed hash, or a plain password put there by mistake, stops the server with a clear message.
+5. **Two-factor (PL-11-02, always on in production and staging).** Each GM account sets up an authenticator app once: sign in,
+   open Game Master, press *Set up authenticator* (you may be asked for your account password again), add the key to the app
+   and enter its code. From then on the GM sign-in takes the GM password **and** the app's 6-digit code. Supabase Auth must have
+   TOTP multi-factor enabled (Authentication → Multi-Factor; on by default for supabase.co projects).
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
@@ -46,6 +50,7 @@ GM tools online: who is online, a notice to everyone, removing a character from 
 | `GM_LOGIN_ATTEMPTS_PER_15_MINUTES` | 5 | GM password attempts per IP |
 | `GM_ROLES` | empty | MP-09-02: `account-uuid=role` pairs (observer, moderator, admin), comma separated; an account named here may be GM too |
 | `GM_ADMIN_FRESH_MINUTES` | 15 | an admin's compensations need a GM sign-in at most this old |
+| `GM_REQUIRE_MFA` | on in production (cannot be turned off there: the server refuses to start), off in development and tests | PL-11-02: every GM route needs the session at Supabase assurance level `aal2` |
 
 MP-08d: the `help` permission (moderator and admin) answers players' help pages: `/api/gm/pages*`, see [HELP.md](HELP.md).
 An observer can read the queue.
@@ -58,6 +63,16 @@ An observer can read the queue.
 - `GET /api/gm/hearthwake` (read) and `POST /api/gm/hearthwake {mode: auto|on|off}` (moderator): the Hearthwake winter event for this realm ([../design/HEARTHWAKE.md](../design/HEARTHWAKE.md)); audited as `gm.hearthwake`, heard by everyone online at once (`combat { k: 'hearthwake', on, mode }`), not saved: a restart goes back to the `HEARTHWAKE` setting (default `auto`, the calendar).
 - The realtime protocol gains one server message, `notice` (`{ from: 'gm', text }`); a removed player gets `kicked` with reason `gm_kick`.
 - Every attempt (`gm.login`, `gm.login_failed`) and every GM action is written to `game.audit_events`. The password never is.
+- PL-11-02 two-factor: `POST /api/gm/login {password, code?}`. With `GM_REQUIRE_MFA` the right password is not enough: the
+  session must be at `aal2`, which the `code` (6 digits from the account's verified TOTP factor) does by a Supabase challenge and
+  verify; the new tokens replace the session's. Answers: `gm_mfa_required` (no code), `gm_mfa_setup` (no authenticator yet),
+  `gm_mfa_denied` (wrong or expired code). Every other GM route re-reads the session's assurance level from its Supabase access
+  token and refuses with `gm_mfa_required` (audited `gm.mfa_refused`) below `aal2`, so a GM flag set any other way opens nothing;
+  an unreadable token or an unreachable provider also refuses (fail closed). `GET /api/gm/status` adds `mfa: { required, aal }`.
+  Set-up: `POST /api/gm/mfa/enroll` (an allowed GM account, signed in again within the re-auth window; old unfinished set-ups
+  are removed) returns `{ factorId, secret, uri, qr }`; `POST /api/gm/mfa/confirm {factorId, code}` verifies it and leaves the
+  session at `aal2`. Audited: `gm.mfa_enroll_started`, `gm.mfa_enrolled`, `gm.mfa_enroll_failed`, `gm.mfa_verified`.
+- PL-11-01 bans, suspensions and mutes: [SANCTIONS.md](SANCTIONS.md).
 
 ## Roles (MP-09-02)
 

@@ -54,7 +54,7 @@ import P = require('../../../shared/protocol');
 import CHAT = require('../../../shared/chat');
 import GH = require('../../../shared/greenhand');   // the Greenhand standing (docs/design/GREENHAND.md)
 import { originAllowed, requestOrigin } from '../auth/guard';
-import type { Sessions } from '../auth/sessions';
+import { sanctionText, type Sessions, type Sanction } from '../auth/sessions';
 import type { Characters } from '../characters/service';
 import { COMMAND_UNDONE, UndoFailed, cleanWorkOrders, type World, type Actor, type SnapCtx, type HouseFall } from '../world/world';
 import { rowsOf, ITEMS, stamp, allItems } from '../world/items';
@@ -223,6 +223,7 @@ export class Gateway implements PageWorld, GuideWorld {
      the realm's world save keeps the last committed ground (Living.holdGround), so the ground never runs ahead of a
      character whose items did not move with it. */
   private groundRetry = new Set<string>();
+  private mutes = new Map<string, { until: number; text: string }>();   // PL-11-01: account → the mute in force (read at each join, set by gm/sanctions.ts)
   private shipOps = new Map<string, number>();   // UOR-6: one ship command per character every SHIPS.opPaceMs
   private groundOps = new Map<string, number>();
   private houseOps = new Map<string, number>();
@@ -796,6 +797,7 @@ export class Gateway implements PageWorld, GuideWorld {
       return;
     }
     if (m.type === 'board') {   // UOR-9b: the notice board at a bank: answered with combat { k: 'board' }; only a refusal is answered here
+      const mute = m.p.op === 'post' && this.muted(c.accountId); if (mute) { this.world.metrics.reject('refused:board'); this.send(c, 'combat', { k: 'refused', what: 'board', reason: mute }, m.id, true); return; }   // PL-11-01
       const why = this.world.board(c.characterId, m.p as any);
       if (why) { this.world.metrics.reject('refused:board'); this.send(c, 'combat', { k: 'refused', what: 'board', reason: why }, m.id, true); }
       return;
@@ -997,7 +999,8 @@ export class Gateway implements PageWorld, GuideWorld {
         if (!this.world.actors.has(characterId) && !(await this.settled(characterId))) break;
         ch = await this.chars.snapshot(c.accountId, characterId, { quarantine: !this.fenced && !this.world.actors.has(characterId) });   // MP-02-05: a load into play sets bad stored items aside (never by a replaced process)
         if (ch && this.ledger && !this.world.actors.has(characterId)) await this.recallRequests(characterId);
-        if (ch && !this.world.actors.has(characterId)) { greenhand = await this.chars.greenhandOf(c.accountId); if (this.guides) guide = await this.guides.isGuide(c.accountId); }   // the account's Greenhand standing, after the account's other writes (a character still in the world keeps its live one)
+        if (ch && !this.world.actors.has(characterId)) { greenhand = await this.chars.greenhandOf(c.accountId); if (this.guides) guide = await this.guides.isGuide(c.accountId); }
+        if (ch && i === 0) this.setMute(c.accountId, await this.sessions.muteOf(c.accountId));   // PL-11-01: a mute put on from another process is read at the join   // the account's Greenhand standing, after the account's other writes (a character still in the world keeps its live one)
         fresh = (this.removals.get(characterId) || 0) === gen;
       }
     } finally { c.joining = null; }
@@ -1063,7 +1066,12 @@ export class Gateway implements PageWorld, GuideWorld {
   private say(c: Conn, raw: string, reqId?: string) {
     const e = c.characterId ? this.presence.get(c.characterId) : null; if (!e) return;
     const t = CHAT.clean(raw); if (!t) return this.error(c, 'bad_payload', 'Nothing to say.', reqId);
-    if (GH.isRenounce(t) && this.world.actors.has(e.characterId)) { this.world.renounceGreenhand(e.characterId); return; }   // the Greenhand renouncing line: said twice, so heard before the repeat guard; the world answers the speaker alone
+    if (GH.isRenounce(t) && this.world.actors.has(e.characterId)) { this.world.renounceGreenhand(e.characterId); return; }
+    const mute = this.muted(c.accountId);
+    if (mute) {   // PL-11-01: a muted account is heard by nobody; an order to the tillerman of its own ship is still obeyed (at the usual pace), silently
+      if (this.world.actors.has(e.characterId) && this.world.shipOrderIn(e.characterId, t) && Date.now() - (this.shipOps.get(e.characterId) ?? 0) >= SHIPS.opPaceMs) { this.shipOps.set(e.characterId, Date.now()); this.world.shipHears(e.characterId, t); return; }
+      return this.error(c, 'muted', mute, reqId);
+    }   // the Greenhand renouncing line: said twice, so heard before the repeat guard; the world answers the speaker alone
     /* UOR-6: an order said aloud to the tillerman of the ship you stand on is obeyed and heard by those near, and is never held back
        as a repeat ("Forward one" said twice); the speech rate limit still holds (security review), and ship commands keep their pace */
     const order = this.world.actors.has(e.characterId) && this.world.shipOrderIn(e.characterId, t);
@@ -1393,13 +1401,28 @@ export class Gateway implements PageWorld, GuideWorld {
   }
 
   private beat() { for (const c of this.conns) { if (!c.alive) { c.log.info('heartbeat missed'); c.socket.terminate(); continue; } c.alive = false; try { c.socket.ping(); } catch { /* closing */ } } }
-  private async checkSessions() { for (const c of [...this.conns]) { const s = await this.sessions.lookup(c.sessionToken); if (!s) this.endConn(c, 'session_ended'); } }
+  private async checkSessions() { for (const c of [...this.conns]) { if (c.closed) continue; const s = await this.sessions.lookup(c.sessionToken); if (s) continue;
+    const held = await this.sessions.blockOf(c.accountId); if (held) this.sanctionAccount(c.accountId, held); else this.endConn(c, 'session_ended'); } }   // PL-11-01: a ban put on elsewhere ends it as a ban
   /* a sign-out (session_ended) is a logout (D-05): the character leaves by the logout rule; a closed account or a deleted character
      leaves at once */
   private endConn(c: Conn, reason: string) { this.send(c, 'kicked', { reason }, undefined, true); const out = reason === 'session_ended' && this.lingerOn; if (out) c.leaving = true; this.close(c, P.CLOSE.SESSION_ENDED, reason, !out); }
 
   /* hooks for the HTTP side */
   closeSessions(ids: string[]) { const set = new Set(ids); for (const c of [...this.conns]) if (set.has(c.sessionId)) this.endConn(c, 'session_ended'); }
+  /* PL-11-01 (gm/sanctions.ts): a ban or suspension ends every socket of the account at once (no grace, no D-05 linger: a GM
+     decision), the player told why; a character left lingering from an earlier logout leaves too */
+  sanctionAccount(accountId: string, x: Sanction): number {
+    let n = 0; const reason = x.kind === 'ban' ? 'banned' : 'suspended', text = sanctionText(x);
+    for (const c of [...this.conns]) if (c.accountId === accountId && !c.closed) { this.send(c, 'kicked', { reason, text }, undefined, true); this.close(c, P.CLOSE.SESSION_ENDED, reason, true); n++; }
+    for (const e of [...this.presence.values()]) if (e.accountId === accountId && !e.conn) this.removeEntry(e);
+    return n;
+  }
+  /* PL-11-01: the mute in force for an account (null lifts it); the player is told when it changes while online */
+  setMute(accountId: string, x: Sanction | null, tell = false) {
+    if (x && x.until && x.until.getTime() > Date.now()) this.mutes.set(accountId, { until: x.until.getTime(), text: sanctionText(x) }); else this.mutes.delete(accountId);
+    if (tell) for (const e of this.presence.values()) if (e.accountId === accountId && e.conn) this.send(e.conn, 'notice', { from: 'gm', text: x ? sanctionText(x) : 'You may speak again.' });
+  }
+  private muted(accountId: string): string | null { const m = this.mutes.get(accountId); if (!m) return null; if (m.until <= Date.now()) { this.mutes.delete(accountId); return null; } return m.text; }
   closeAccount(accountId: string) { for (const c of [...this.conns]) if (c.accountId === accountId) this.endConn(c, 'account_closed'); }
   closeCharacter(characterId: string) {
     for (const c of [...this.conns]) if (c.characterId === characterId || c.joining === characterId) this.endConn(c, 'character_deleted');

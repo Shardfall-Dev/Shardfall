@@ -9,7 +9,7 @@ import fastifyStatic from '@fastify/static';
 import websocket from '@fastify/websocket';
 import type { Config } from './config';
 import { createPool, type Db } from './db/pool';
-import { SupabaseAuth, authClientIp } from './auth/supabase';
+import { SupabaseAuth, AuthError, authClientIp } from './auth/supabase';
 import { Sessions } from './auth/sessions';
 import { makeGuards, HttpError } from './auth/guard';
 import { registerAuthRoutes } from './auth/routes';
@@ -131,6 +131,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
 
   app.setErrorHandler((err: any, req, reply) => {
     if (err instanceof HttpError) return reply.code(err.status).send({ error: { code: err.code, message: err.message, details: (err as any).details } });
+    if (err instanceof AuthError && err.status === 403 && /^account_/.test(err.code)) return reply.code(403).send({ error: { code: err.code, message: err.code === 'account_banned' || err.code === 'account_suspended' ? err.message : 'This account cannot sign in.' } });   // PL-11-01: a ban or suspension says why
     if (err.validation) return reply.code(400).send({ error: { code: 'bad_request', message: 'The request is not valid.', details: err.validation.slice(0, 5).map((v: any) => ({ path: v.instancePath, message: v.message })) } });
     if (err.statusCode === 429) return reply.code(429).send({ error: { code: 'rate_limited', message: 'Too many requests. Wait a minute and try again.' } });
     if (err.statusCode && err.statusCode < 500) return reply.code(err.statusCode).send({ error: { code: 'bad_request', message: 'The request is not valid.' } });
