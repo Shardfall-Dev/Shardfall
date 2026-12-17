@@ -89,4 +89,8 @@ with sync_playwright() as p:
     check(ev("() => __SF.kbKeyOf('ui:bag', 'b')") == 'b', 'a damaged store falls back to the defaults')
     check(not errs, 'no page errors', errs)
     b.close()
+# controls overhaul stage 1: the audit's regression probes (offline, controller, simulated online)
+import subprocess
+r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'input.py'), f, chrome])
+check(r.returncode == 0, 'tests/keys-smoke/input.py passes')
 print('FAIL: ' + '; '.join(fails) if fails else 'ALL OK'); sys.exit(1 if fails else 0)

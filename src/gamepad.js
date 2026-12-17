@@ -1,7 +1,7 @@
 /* ---------- controllers (Steam Deck and any standard gamepad), presentation and input only ----------
    The Gamepad API in the UO spirit: the left stick walks (the same intent as the touch stick, so online play sends the same
-   moves), and every button stands in for a key the game already has: it sends that key through the page's own key handlers,
-   so offline and online behave exactly as the keyboard does, and a rebound key (Options > Key bindings) moves with it.
+   moves), and every button runs the same action as the key the game already has for it (src/keys.js inputRun: one adapter,
+   offline and online), wherever that key has been rebound.
    No pressed combat abilities: X arms your swings (Space), Y switches War / Peace (Tab), RT is Next target (Q).
      A  interact (talk, gather, loot, open) or press the highlighted window button     B  Escape (close, cancel, clear target)
      X  attack (arm swings, Space)     Y  War / Peace (Tab)     LB  Backpack     RB  Character (paper doll)
@@ -15,14 +15,16 @@ const GP_DEAD = .22, GP_RS = .6, GP_REPEAT = 220;
 const GP_NAV_SEL = 'button:not([disabled]),[data-a],a[href],input:not([type=hidden]),select,textarea,[tabindex]:not([tabindex="-1"])';
 const gpDeck = id => /steam deck|28de|valve/i.test(id || '');
 const gpKey = (id, def) => { try { const k = typeof kbKeyOf === 'function' ? kbKeyOf(id, def) : def; return k || null; } catch (_) { return def; } };
-/* the button table: index in the standard mapping → what it does. Keys go through the page's handlers like real ones. */
+/* the button table: index in the standard mapping → the action it runs (src/keys.js inputRun, the same adapter as the key, offline
+   and online; controls stage 1: no pretend key presses for gameplay). Only B (Escape: close, cancel, clear) and L3 (Enter: say)
+   still go through the page's key handlers, because every window and popup layers its own Escape. */
 const GP_MAP = {
-  0: { key: () => gpKey('act:interact', 'e'), n: 'Interact' }, 1: { key: () => 'Escape', n: 'Back / cancel' },
-  2: { key: () => ' ', n: 'Attack (arm swings)' }, 3: { key: () => 'Tab', n: 'War / Peace' },
-  4: { key: () => gpKey('ui:bag', 'b'), n: 'Backpack' }, 5: { key: () => gpKey('ui:character', 'c'), n: 'Character' },
-  7: { key: () => gpKey('act:cycle', 'q'), n: 'Next target' }, 8: { key: () => gpKey('ui:map', 'm'), n: 'World map' },
-  9: { key: () => gpKey('ui:menu', 'o'), n: 'Options' }, 10: { key: () => 'Enter', n: 'Say' }, 11: { key: () => gpKey('ui:journal', 'l'), n: 'Journal' },
-  12: { key: () => '2', n: 'Hotbar 2' }, 13: { key: () => gpKey('act:firstaid', 'f'), n: 'Bandage yourself' }, 14: { key: () => '1', n: 'Hotbar 1' }, 15: { key: () => '3', n: 'Hotbar 3' },
+  0: { act: 'act:interact', n: 'Interact' }, 1: { key: () => 'Escape', n: 'Back / cancel' },
+  2: { act: 'act:arm', n: 'Attack (arm swings)' }, 3: { act: 'act:war', n: 'War / Peace' },
+  4: { act: 'ui:bag', n: 'Backpack' }, 5: { act: 'ui:character', n: 'Character' },
+  7: { act: 'act:cycle', n: 'Next target' }, 8: { act: 'ui:map', n: 'World map' },
+  9: { act: 'ui:menu', n: 'Options' }, 10: { key: () => 'Enter', n: 'Say' }, 11: { act: 'ui:journal', n: 'Journal' },
+  12: { act: 'vis:2', n: 'Hotbar 2' }, 13: { act: 'act:firstaid', n: 'Bandage yourself' }, 14: { act: 'vis:1', n: 'Hotbar 1' }, 15: { act: 'vis:3', n: 'Hotbar 3' },
 };
 const GP_HELP = [['Left stick', 'Walk (hold LT to run)'], ['A', 'Interact, or press the highlighted button'], ['B', 'Back: close a window, cancel, clear the target'], ['X', 'Attack: arm your swings on the target'], ['Y', 'War / Peace'], ['RT', 'Next target'], ['LB / RB', 'Backpack / Character'], ['D-pad', 'Hotbar 1 2 3 (left, up, right), bandage yourself (down)'], ['Right stick', 'Move between the buttons of the open window'], ['View / Menu', 'World map / Options'], ['L3 / R3', 'Say / Journal']];
 function gpSend(key, type) {   // a key through the page's own listeners (body target: a focused window button never swallows Space)
@@ -80,7 +82,9 @@ function gpPress(i) {
   if (!P && i !== 0 && i !== 1) return;
   if (i === 2 && P && typeof PANEL !== 'undefined' && PANEL === 'loot') { const ta = document.querySelector('#panel:not([hidden]) [data-a="takeall"]'); if (ta) { ta.click(); return; } }   // X in a loot window: Take all
   if (typeof CHAT !== 'undefined' && CHAT.open && i !== 1) return;   // typing a line: only B (Escape) closes it
-  const m = GP_MAP[i]; if (!m) return; const k = m.key(); if (!k) return; GP.held[i] = k; gpSend(k, 'keydown');
+  const m = GP_MAP[i]; if (!m) return;
+  if (m.act) { if (typeof SCREEN !== 'undefined' && SCREEN && !(SCREEN === 'map' && m.act === 'ui:map') && m.act !== 'act:war') return; inputRun(m.act, 'pad'); return; }   // one press, one intent (a held button never repeats)
+  const k = m.key(); if (!k) return; GP.held[i] = k; gpSend(k, 'keydown');
 }
 function gpRelease(i) { const k = GP.held[i]; if (k) { delete GP.held[i]; gpSend(k, 'keyup'); } }
 function gpFirst(pad) {

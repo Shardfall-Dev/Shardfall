@@ -1117,6 +1117,10 @@ function meditate() {
   if (SF.EQ.effective(P).med >= SF.SK.MED.armorBlocks) return log('Regenerative forces cannot penetrate your armor.', '#ffb070');
   P.meditating = { t0: GT, gained: 0 }; log('You enter a meditative trance. Moving or acting stops it.', '#9fd0ff');
 }
+/* the hotbar: 12 positions (the server's HOTBAR_SLOTS), four pages of three on the round bar (controls stage 1; saves from before
+   kept 9, the rest arrive empty). Filling is idempotent and never moves or drops a slot. */
+const HOTBAR_SLOTS = 12, HOTBAR_PAGES = HOTBAR_SLOTS / 3;
+function hotbarFill(c) { if (!Array.isArray(c.hotbar)) c.hotbar = []; while (c.hotbar.length < HOTBAR_SLOTS) c.hotbar.push(null); return c.hotbar; }
 function useSlot(i) { const s = P.hotbar[i]; if (!s) { openPanel('bag'); return; } return useEntry(s); }
 function useEntry(s) {   // one hotbar-style entry {k, id}: also what a bound key runs (src/keys.js)
   if (s.k === 'spell') return castSlot(s.id);
@@ -3544,7 +3548,16 @@ function mapHeading(e) { const [hx, hy] = headingOf(e); return MAPROT(hx, hy); }
 function compassN(g, x, y, f) { g.save(); g.font = `bold ${f}px ${PXF}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(10,20,40,.85)'; g.beginPath(); g.arc(x, y, f * .85, 0, 7); g.fill(); g.strokeStyle = '#c8a860'; g.lineWidth = Math.max(1, f / 8); g.stroke(); g.fillStyle = '#ffe9b0'; g.fillText('N', x, y + 1); g.restore(); }
 
 /* ================= UI: HUD, panels, touch input, creation, persistence ================= */
-const KEYS = {}; const SETTINGS = { mirror: false, stickSprint: false };
+const KEYS = {};
+/* held direction keys, each physical key on its own (controls stage 1): W and Up both held, letting go of one keeps walking north.
+   Keyed by the key's place (e.code), so Shift pressed or let go mid-walk (w / W) cannot leave a direction stuck. */
+const HELD = new Map();
+function keyMove(e, down) {
+  const id = e.code || String(e.key || '').toLowerCase();
+  if (down) { const d = KM[e.key]; if (!d) return; HELD.set(id, d); } else if (!HELD.delete(id)) return;
+  KEYS.u = KEYS.d = KEYS.l = KEYS.r = 0; for (const v of HELD.values()) KEYS[v] = 1; KEYS.any = KEYS.u || KEYS.d || KEYS.l || KEYS.r;
+}
+const SETTINGS = { mirror: false, stickSprint: false };
 try { Object.assign(SETTINGS, JSON.parse(localStorage.getItem('shardfall.settings') || '{}')); } catch (e) { }
 // v0.91 (owner decision 2026-11-29): the backpack is a UO container by default, items lying freely on the bag with no squares around them.
 // A Grid choice saved before v0.91 is reset once; choosing Grid again in Options sticks.
@@ -3569,7 +3582,7 @@ function refreshHud() {
   if (typeof rideHud === 'function') rideHud();   // UOR-5c: Dismount shows only while riding
   { const wb = $('#b-war'); if (wb) { wb.classList.toggle('on', !!P.war); wb.textContent = P.war ? 'War' : 'Peace'; wb.setAttribute('aria-pressed', P.war ? 'true' : 'false'); } document.body.classList.toggle('warmode', !!P.war); }
   const ab = $('#b-atk'); ab.classList.toggle('on', !!P.armed); ab.querySelector('b').textContent = P.armed ? 'Armed' : 'Attack'; { const w = wDef(), left = SF.swingLeft(P.sw, GT, P.stam, w, dexOf(P), maxStamOf(P)); ab.querySelector('small').textContent = weaponLabel(P) + (left > 0 ? ' · ' + left.toFixed(1) + ' s' : ' · ready'); }
-  P.hbPage = P.hbPage || 0; $('#b-page').textContent = 'Bar ' + (P.hbPage + 1) + '/3';
+  P.hbPage = P.hbPage || 0; $('#b-page').textContent = 'Bar ' + (P.hbPage + 1) + '/' + HOTBAR_PAGES;
   document.querySelectorAll('.slot').forEach((b, i0) => { const i = i0 + P.hbPage * 3; const s = P.hotbar[i]; const [a, c] = slotLabel(s); b.querySelector('b').textContent = a; b.querySelector('small').textContent = c; const held = s && s.k === 'spell' && P.held && P.held.sp.id === s.id, prep = s && s.k === 'spell' && P.prep && P.prep.sp.id === s.id; b.classList.toggle('held', !!held); b.classList.toggle('prep', !!prep); let cd = 0; if (s && s.k === 'item' && SF.CONSUMABLES[s.id] && P.cd) cd = Math.max(0, (P.cd[SF.CONSUMABLES[s.id].fam] || 0) - GT); b.querySelector('em').textContent = cd ? Math.ceil(cd) : ''; }); magicSlots();
   const g = $('#ghost'); g.hidden = !P.ghost;
   if (P.ghost) { const left = 12 - (GT - P.ghostAt); const s = SHRINES.find(z => z.id === P.bound); const body = ghostBody(); g.querySelector('p').textContent = (body ? `Your body is ${Math.round(dist(body, P))} m away, crumbling in ${Math.ceil((body.expires - GT) / 60)} min. ` : '') + 'Walk to a shrine or healer, or return to your bound shrine.'; const b = g.querySelector('button'); b.disabled = left > 0; b.textContent = left > 0 ? `Return to ${s.n} in ${Math.ceil(left)} s` : `Return to ${s.n} now`;  const rb = g.querySelector('[data-a=report]'); rb.hidden = !P.report; if (P.report) rb.textContent = 'Report murder by ' + P.report.name; }
@@ -3598,8 +3611,9 @@ function renderLog() { const el = $('#log'); if (!el) return; el.innerHTML = LOG
 
 /* ---------- panels ---------- */
 let PANEL = null, PTAB = null, ASSIGN = null, lootFar = false;   // lootFar: the open loot window is out of reach (2 m), its note shown
-function resetInput() { PT = null; JOY.on = false; JOY.sprint = false; RMB.on = false; for (const key in KEYS) KEYS[key] = 0; }
+function resetInput() { PT = null; JOY.on = false; JOY.sprint = false; RMB.on = false; HELD.clear(); for (const key in KEYS) KEYS[key] = 0; }
 addEventListener('blur', resetInput);
+document.addEventListener('visibilitychange', () => { if (document.hidden) resetInput(); });   // a hidden tab never hears the key going up
 function openPanel(k, tab) { if (k === 'gear') { openCharacter(); return; } resetInput(); PANEL = k; PTAB = tab || null; if (k === 'help' && P && P.cx && !(typeof ONW !== 'undefined' && ONW)) questEvent({ type: 'help' }); renderPanel(true); }   // batch 5: Where to Turn (online the server counts the Help page)   // v0.64: Gear, Equip and the paper doll are one Character window
 function closePanel() { PANEL = null; const el = $('#panel'); el.hidden = true; el._h = ''; if (P) P.lootOpen = null; }
 const btn = (a, label, data, cls) => `<button class="btn sm ${cls || ''}" data-a="${a}"${Object.entries(data || {}).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('')}>${label}</button>`;
@@ -3856,7 +3870,7 @@ const ACT = {
   atk: toggleArm, war: () => toggleWar(), interact, bandother: () => firstAidOther(), allycmd: d => allyCommand(d.c),
   pool: d => { const n = SF.assignPool(P, d.k, 10); if (n) { log(`${SF.SKILL[d.k].n} +${f1(n)} from the skill reform (${f1(P.skillPool)} left).`, '#7fd4ff'); save(); } else log('That skill or your total is at its cap.', '#ffb070'); renderPanel(); }, cancel: () => { if (P.armed) P.calmOn = P.sel; P.armed = false; if (P.prep || P.held) cancelCast(); AIM = null; if (PICKT) { PICKT = null; log("Targeting cancelled."); } P.batch = null; if (P.task) { log(P.task.label + ' cancelled.'); P.task = null; } P.meditating = null; },
   cycle: () => { const L = ents.filter(e => e.kind === 'mon' && alive(e) && dist(e, P) < 16 && los(P, e)).sort((a, b) => dist(a, P) - dist(b, P)); if (!L.length) return log('No creatures in sight.'); const i = L.indexOf(P.sel); P.sel = L[(i + 1) % L.length]; },
-  slot: d => useSlot(+d.i + (P.hbPage || 0) * 3), page: () => { P.hbPage = ((P.hbPage || 0) + 1) % 3; },
+  slot: d => useSlot(+d.i + (P.hbPage || 0) * 3), page: () => { P.hbPage = ((P.hbPage || 0) + 1) % HOTBAR_PAGES; },
   abil: d => { useAbility(d.id); },
   trackk: d => trackStart(d.k), trackf: d => { const e = TRACKUI && TRACKUI.list[+d.i]; if (e) trackFollow(e); },
   poisonapply: d => poisonApply(+d.u, d.t),
@@ -4942,21 +4956,16 @@ addEventListener('keydown', e => { if (!CHAT.open || e.key !== 'Escape') return;
 $('#chatin').addEventListener('blur', () => setTimeout(() => { if (CHAT.open && document.activeElement !== $('#chatin') && !$('#chatbox').matches(':hover')) chatClose(); }, 150));
 addEventListener('keydown', e => { if (!P || e.target.matches('input,select,textarea') || e.target.isContentEditable) return;
   if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && !SCREEN && !PANEL && !UIPOP.stack.length) { e.preventDefault(); chatOpen(); return; }
-  if (keyDispatch(e)) { refreshHud(); return; }   // v0.64: C, B, L, P, K, M, O, Q, E, F and every key you bound (src/keys.js)
-  if (SCREEN || PANEL) {
-    if (e.key === 'Escape') { e.preventDefault(); if (SCREEN) closeScreen(); else closePanel(); snd('ui.close'); refreshHud(); return; }
-    // v0.90: UO style, windows never take WASD or Shift away; only a focused text field does (handled at the top of this listener)
-    if (KM[e.key] && !e.ctrlKey && !e.metaKey && !e.altKey) { KEYS[KM[e.key]] = 1; KEYS.any = 1; e.preventDefault(); }
-    if (e.key === 'Shift') KEYS.shift = 1;
-    // Tab (war / peace), the 1-3 hotbar and Space also work with a window open, as in UO; Space leaves a focused button alone
-    if (e.key === 'Tab') { if (!e.repeat && !KEYS.tabHeld) toggleWar(); KEYS.tabHeld = 1; e.preventDefault(); }
-    else if (!SCREEN && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      if (/^[1-3]$/.test(e.key)) ACT.slot({ i: +e.key - 1 });
-      else if (e.key === ' ' && !(e.target.closest && e.target.closest('button,a,[role=button]'))) { if (!e.repeat) toggleArm(); e.preventDefault(); }
-    }
-    refreshHud(); return;
-  } if (KM[e.key]) { KEYS[KM[e.key]] = 1; KEYS.any = 1; e.preventDefault(); } if (e.key === 'Shift') KEYS.shift = 1; if (e.key === ' ') { toggleArm(); e.preventDefault(); } if (/^[1-3]$/.test(e.key)) ACT.slot({ i: +e.key - 1 }); if (e.key === 'Tab') { if (!e.repeat && !KEYS.tabHeld) toggleWar(); KEYS.tabHeld = 1; e.preventDefault(); } /* Tab: war / peace (the classic key), once per physical press (v0.68.1); Q cycles targets */ if (e.key === 'Escape') { escapeWorld(); closePanel(); } refreshHud(); });   // v0.29: cancel first, then clear the target (src/hud-ui.js)
-addEventListener('keyup', e => { if (e.key === 'Tab') KEYS.tabHeld = 0; if (KM[e.key]) KEYS[KM[e.key]] = 0; if (e.key === 'Shift') KEYS.shift = 0; KEYS.any = KEYS.u || KEYS.d || KEYS.l || KEYS.r; });
+  // v0.90: UO style, windows never take WASD or Shift away; only a focused text field does (handled at the top of this listener)
+  if (KM[e.key] && !e.ctrlKey && !e.metaKey && !e.altKey) { keyMove(e, true); e.preventDefault(); }
+  if (e.key === 'Shift') KEYS.shift = 1;
+  // every other gameplay key, the fixed ones too (Space arms, Tab war / peace, 1 2 3 the visible hotbar slots): one resolver and one
+  // adapter per action, offline and online, once per physical press (src/keys.js)
+  if (keyDispatch(e)) { refreshHud(); return; }
+  if (e.key !== 'Escape') { if (SCREEN || PANEL) refreshHud(); return; }
+  if (SCREEN || PANEL) { e.preventDefault(); if (SCREEN) closeScreen(); else closePanel(); snd('ui.close'); refreshHud(); return; }
+  escapeWorld(); closePanel(); refreshHud(); });   // v0.29: cancel first, then clear the target (src/hud-ui.js)
+addEventListener('keyup', e => { if (e.key === 'Tab') KEYS.tabHeld = 0; keyMove(e, false); if (e.key === 'Shift') KEYS.shift = 0; });
 /* QA-434 W3: the turn-sideways gate is for phones in portrait, and once the player has chosen to play on it stays away (it came back on every entry, and on tablets) */
 const rotNeeded = () => VH > VW && Math.min(VW, VH) < 600 && !ROTOK;
 addEventListener('resize', () => { resize(); if (SCREEN === 'map') { sizeMap(); mapFit(); drawMap(); } $('#rot').hidden = !(P && rotNeeded()); });
@@ -5075,7 +5084,7 @@ function statusLoad(c) {
 function sanitizeChar() {
   const fin = (v, d) => Number.isFinite(v) ? v : d;
   P.hp = Math.min(SF.maxHp(P), Math.max(0, fin(P.hp, SF.maxHp(P)))); P.stam = Math.min(SF.maxStam(P), Math.max(0, fin(P.stam, SF.maxStam(P)))); P.mana = Math.min(SF.maxMana(P), Math.max(0, fin(P.mana, SF.maxMana(P))));
-  if (!Array.isArray(P.hotbar)) P.hotbar = []; P.freeLessons = fin(P.freeLessons, 0); P.skillPool = fin(P.skillPool, 0);
+  if (!Array.isArray(P.hotbar)) P.hotbar = []; hotbarFill(P); P.freeLessons = fin(P.freeLessons, 0); P.skillPool = fin(P.skillPool, 0);
 }
 
 /* ---------- boot ---------- (the character creator and the title screen are src/creation-ui.js) */
@@ -5166,7 +5175,7 @@ function boot(saved, fresh) {
   if (!saved) simEmit('CharacterCreated', { actor: aidOf(P), charId: P.charId, template: P.created.template, town: P.created.town, body: P.look.body });
   if (saved && !(saved.sim && saved.sim.clock)) WS.clock.setHour(GT, (GT / 60 + 9) % 24);   // older saves keep the hour they were at; from now on a day lasts 120 minutes
   NAV.walk = null; NAV.edge = null; NAV.graph = null; devInit();
-  ents.unshift(P); P.sect = P.sect || 0; P.drawn = false; P.war = false; P.sw = SF.newSwing(); P.procCd = SF.PROC.cdLoad(saved && saved.char && saved.char.procCd, GT); { const cc = SF.consumeCdLoad(saved && saved.char && saved.char.consumeCd, GT); P.cd = cc.cd; P.consumeGap = cc.gap; delete P.consumeCd; } P.wfx = null; P.ccr = null; P.movedAt = -99; while (P.hotbar.length < 9) P.hotbar.push(null); Q(); ecoLoad(saved && saved.eco); populate(); lifeLoad(saved && saved.life); advLoad(saved && saved.adv); npcPacksLoad(saved && saved.npcPacks); remainsLoad(saved && saved.remains); seedTraps();
+  ents.unshift(P); hotbarFill(P); P.sect = P.sect || 0; P.drawn = false; P.war = false; P.sw = SF.newSwing(); P.procCd = SF.PROC.cdLoad(saved && saved.char && saved.char.procCd, GT); { const cc = SF.consumeCdLoad(saved && saved.char && saved.char.consumeCd, GT); P.cd = cc.cd; P.consumeGap = cc.gap; delete P.consumeCd; } P.wfx = null; P.ccr = null; P.movedAt = -99; while (P.hotbar.length < 9) P.hotbar.push(null); Q(); ecoLoad(saved && saved.eco); populate(); lifeLoad(saved && saved.life); advLoad(saved && saved.adv); npcPacksLoad(saved && saved.npcPacks); remainsLoad(saved && saved.remains); seedTraps();
   { const al = makeAlly(saved && saved.ally); const bd = saved && saved.ally && saved.ally.body; if (bd && bd.left > 0) { const cont = SF.newContainer('corpse', al.aid); cont.items = bd.items; cont.diedAt = GT - (bd.diedAgo ?? 999); cont.expires = GT + bd.left; addEnt({ kind: 'corpse', allyBody: al.aid, name: al.name + "'s body", x: bd.x, y: bd.y, cont, expires: GT + bd.left }); } }
   P.bandage = null; if (saved) bandageLoad(saved.char.bandage); P.prep = null; P.held = null; if (saved) statusLoad(saved.char);          // an application in flight resumes once, never twice
   if (saved) for (const pt of saved.pets || []) { if (!pt) continue; const d = MON[pt.type]; if (!d) continue; const at = petLoadPos(pt, saved.char);

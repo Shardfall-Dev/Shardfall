@@ -4,6 +4,29 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Controls stage 1: every key, button and slot goes through one input resolver
+
+First stage of the controls, targeting, action bar and gamepad overhaul (plan and tracker: `docs/design/CONTROLS_PROGRAMME.md`;
+audit: `docs/audits/CONTROLS-ACTION-BAR-2026-12-17.md`).
+
+- One resolver for every gameplay key (`src/keys.js` `inputResolve`, `inputRun`): a key, a controller button and a hotbar slot run
+  the same action through one adapter, offline or online. Online the adapter only sends the server's own commands.
+- Online, custom spell and skill keys, F (bandage yourself) and Q (next target) did nothing: the online key filter swallowed every
+  key it did not know. They now work, and keys the server does not run yet say so.
+- Holding W and Up and letting go of one no longer stops the walk; Shift pressed or let go mid-walk cannot leave a direction stuck;
+  a hidden tab stops walking.
+- A held key runs its action once (the offline hotbar ran on every key repeat).
+- Shift, Ctrl and Alt combinations are real bindings (Shift+G and G are different keys; Ctrl+Alt+M works). Shift with a key that
+  has no Shift binding runs the plain key, so running never blocks the hotbar. Keys the browser keeps (Ctrl+W, F5 ...) are refused.
+- The hotbar has 12 positions everywhere (four pages of three on the round bar for now). Online the page kept only 9 of the
+  server's 12 and the next sync cut the rest.
+- A key bound to a spell stays with that spell; a key can also be bound to a hotbar position (`slot:1` .. `slot:12`).
+- The controller runs actions directly instead of sending pretend key presses (B and L3 still send Escape and Enter for the window
+  layers and the speech line).
+- Online Bandage other no longer picks the nearest stranger: select the player first.
+- Test: `tests/keys-smoke/input.py` (run by `tests/keys-smoke/run.py`); its online checks use a stand-in session (commands captured,
+  no server).
+
 ## v0.320 — Creatures killed mid-tick no longer linger on the map (server slowdown after hours)
 
 - Server: a creature killed by another creature during the creatures' step (a bite, a camp fight) was still stepped later in that

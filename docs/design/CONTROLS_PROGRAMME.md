@@ -1,0 +1,84 @@
+# Controls, targeting, action bars and gamepad: programme plan and tracker
+
+Owner brief: Asmax, 2026-12-17 ("Master controls, targeting, action bars and gamepad overhaul"), launch requirement. Owner,
+2026-12-17 22:01 Warsaw: the whole scope ships before launch, nothing is cut; launch may slip a week rather than ship without it.
+Audit this builds on: `docs/audits/CONTROLS-ACTION-BAR-2026-12-17.md` (branch `audit/input-action-bar-20261217`, commit
+024cb7dc). The audit's sections 1–6 are the acceptance text for each stage below; the owner brief adds the 84-position controller
+layout, TXT/JSON profiles and the classic targeting commands.
+
+Rules that bind every stage (CLAUDE.md, docs/STANDING_DECISIONS.md): no pressed weapon abilities, cooldown bars for invented
+cooldowns or rotations; precast holds about 30 s (`SF.MAGERY.HOLD`) and swings never cancel it; war mode only attacks from the
+combat stance; Right mouse walks, Shift runs, `SF.MOVE_SCALE` stays the only pace; chat stays overhead only; the server decides
+online (the page never runs an offline rule online); old saves keep loading; original art only (Ludo only after a priced batch is
+approved; never draw limbs in code); every PR gets the `hold` label, the version is chosen at merge time, builders open the PR,
+trigger CI once and stop.
+
+## Architecture (stage C1, in `src/keys.js`)
+
+- **Chord**: the key without what Shift does to it, after its modifiers in a fixed order: `g`, `shift+g`, `ctrl+alt+1`, `num4`,
+  `f3`, `tab`, `' '`. `kbChord(e)` makes it from a key event (digits and punctuation by place, letters by letter).
+- **Resolver** `inputResolve(e)`: chord → action id, or nothing (typing, chat, the main menu, house placement, a key being chosen,
+  a full screen except the map key and Tab). A chosen binding beats any default. Shift with a chord that has no Shift binding runs
+  the plain binding (Shift is the run key); a Shift binding wins alone. Ctrl and Alt chords match exactly.
+- **Intent** `inputRun(id, source)`: one deliberate press is one call; repeats of a held key run nothing. Every intent is kept in
+  `INPUT.trace` (`{ id, src, online, t }`, last 60) for tests and support.
+- **Adapters**: `inputOffline(id)` runs the offline game's own function; `inputOnline(id)` runs only the server's commands from
+  `src/online.js` (`owRunEntry` for hotbar-style entries, `owUse`, `owToggleArm`, `owInteractNear`, `castSlot` → `owCast`), and says
+  "not available online yet" for anything else. A key, a controller button and a hotbar slot all end here.
+- **Action ids**: `ui:<window>`, `act:<action or ability>`, `spell:<spell id>`, `slot:1`..`slot:12` (a hotbar position, whatever is
+  in it), `vis:1`..`vis:3` (the slot shown in that place on the round bar now). Later stages add `tgt:*` (targeting), `eq:<ref>`
+  (an exact item), `pad:*`. Position bindings (`slot:N`) and direct bindings (`spell:`, `act:`) are separate ids, so replacing the
+  spell in slot 2 never moves the spell's own key.
+- **Movement** (`src/game.js` `HELD`, `keyMove`): each physical key is tracked by its place (`e.code`); a direction is held while
+  any of its keys is. Cleared on blur, hidden tab, a key being chosen, `resetInput`.
+- **Hotbar**: 12 positions everywhere (`HOTBAR_SLOTS`, `hotbarFill`), four pages of three on the round bar until stage C5 replaces
+  it. Online the page keeps all 12 the server holds (it kept 9 and the next sync cut the server's tail).
+
+## Stages
+
+| # | Stage (brief §) | Model | Depends on | Status |
+|---|---|---|---|---|
+| C1 | Input resolver, action adapters, the nine audit bugs, 12 hotbar positions (§2) | Opus medium | — | PR open (this thread) |
+| C2 | Movement: rebindable directions and sprint, primary + secondary, toggle sprint, pad dead zones, RMB released outside the window, focus loss, controller unplug (§3) | Sonnet medium | C1 | queued |
+| C3 | Controls panel in Options: searchable categories, primary/secondary, mouse middle/side buttons, Replace/Cancel conflicts, reset category/all, search by key (§4) | Sonnet medium | C1 (with C2 in one thread) | queued |
+| C4 | Quick Bind (ElvUI hover-to-bind) from bar, spellbook, skills, bag, paper doll, pet commands, action catalogue; Save/Cancel/Undo; keyboard focus (§5) | Sonnet medium | C3, C5 | queued |
+| C5 | Bottom action bar: 12 slots, keys 1..0 - =, drag/drop/swap/lock/scale/position, picker, extra bars, slot states, touch long-press; legacy pages kept (§6) | Sonnet medium (UI) | C1 | queued |
+| C6 | Action coverage: every skill, spell, usable item, profession, pet command, window as a registry entry with name, category, icon, target mode, availability reason, online adapter; coverage matrix (§7) | Opus medium (adapters) + Haiku (matrix) | C1 | queued |
+| C7 | Weapon and item switching by exact instance: hotbar entry for an owned item, server-validated, stale and missing handled, replenishing stacks (§8) | Opus medium + security review (items) | C5, C6 | queued |
+| C8 | Classic targeting: next/prev/nearest hostile, friendly, creature, party, pet, self, current, last, last hostile/friendly, previous selection, set last, attack last hostile, cancel, clear; separate histories; legal and visibility checks (§9) | Opus medium | C1 | queued |
+| C9 | Precast with Last Target / Target Current / Target Self, compatible cursors (bandage, taming, pet commands), prepared-spell indicator (§10) | Opus medium | C8 | queued |
+| C10 | Gamepad: two diamonds, LT / RT / LT+RT layers, 3 sets × 28 = 84 positions, bumper chords, hysteresis, controller quick bind, Legacy profile, controller navigation of every window, 1280×800 (§11–14) | Opus medium (input state) + Sonnet (HUD) | C1, C8, C9 | queued |
+| C11 | Profiles: create/save as/rename/duplicate/delete/switch/copy to character/restore; TXT and JSON export/import with preview and selective import; clipboard; sanitising; previous-setup recovery (§15–16, audit §5) | Opus medium (format, validation, migration) + Sonnet (manager UI) | C3, C5, C10 | queued |
+| C12 | Mobile and responsive: compact bar, touch assignment, adjustable position/scale, safe areas, external keyboard and controllers (§17) | Sonnet medium | C5 | queued |
+| C13 | Final QA: the seven scenarios in the browser, two-character local multiplayer, screenshots desktop / 1280×800 / phone, wiki and help pages, known limitations (§19, §21) | Opus medium (QA) + Sonnet (docs) | all | queued |
+
+Code placement to keep parallel PRs apart: C8/C9 in a new `src/targeting.js` (plus the online release paths), C5 in a new
+`src/actionbar.js`, C10 in `src/gamepad.js`, C11 in a new `src/profiles.js`; `src/keys.js` stays the resolver and is changed by
+C2/C3 only. Add each new file to `build.sh` right after `src/keys.js`.
+
+## NEXT FREE SLOT (start in this order; at most the project's 4 work threads)
+
+1. **C8 + C9 targeting and precast** (Opus medium, one thread, branch stacked on C1).
+2. **C5 bottom action bar** (Sonnet medium, stacked on C1). Icons: existing art first; a priced Ludo batch only after the owner
+   approves it.
+3. **C2 + C3 movement and the Controls panel** (Sonnet medium, stacked on C1).
+4. **C6 coverage and adapters** (Opus medium; Haiku for the matrix rows).
+5. C7 equipment identity (Opus medium, then security review).
+6. C4 Quick Bind (Sonnet medium).
+7. C10 gamepad layers (Opus medium, then Sonnet for the HUD).
+8. C11 profiles (Opus medium, then Sonnet for the manager).
+9. C12 mobile (Sonnet medium).
+10. C13 final QA and docs (Opus medium, Sonnet for docs).
+
+## Testing ledger
+
+Say for every result which kind it is: source inspection, automated simulation (page with a stand-in online session),
+browser gameplay offline, local multiplayer (real server), real hardware. Hardware is never claimed without a device.
+
+- C1: `tests/keys-smoke/input.py` (run by `tests/keys-smoke/run.py`): 29 checks, all pass. Run against v0.320 main, it fails at
+  once on two keys for one direction, repeats, Shift / Ctrl / Alt chords and Shift running a plain key (8 failures before it stops
+  on the new label helper); a separate probe on main confirmed online G (spell), T (taming), F (bandage) and Q (next target) sent
+  no command and selected nothing. Online checks are automated simulation: the commands the page sends are captured, no server
+  answers. Also passing on the C1 build (browser, offline): keys, gamepad, controls, backpack, chat, craft-ui, death, housing,
+  magery, pets, skills, stability, stability fixes, ui, ui-shell, gm, loot, combat (all its scenarios; its v0.16 save-migration
+  step needs an old build this container did not have). Not yet run: real server, real controller.

@@ -20413,6 +20413,10 @@ function meditate() {
   if (SF.EQ.effective(P).med >= SF.SK.MED.armorBlocks) return log('Regenerative forces cannot penetrate your armor.', '#ffb070');
   P.meditating = { t0: GT, gained: 0 }; log('You enter a meditative trance. Moving or acting stops it.', '#9fd0ff');
 }
+/* the hotbar: 12 positions (the server's HOTBAR_SLOTS), four pages of three on the round bar (controls stage 1; saves from before
+   kept 9, the rest arrive empty). Filling is idempotent and never moves or drops a slot. */
+const HOTBAR_SLOTS = 12, HOTBAR_PAGES = HOTBAR_SLOTS / 3;
+function hotbarFill(c) { if (!Array.isArray(c.hotbar)) c.hotbar = []; while (c.hotbar.length < HOTBAR_SLOTS) c.hotbar.push(null); return c.hotbar; }
 function useSlot(i) { const s = P.hotbar[i]; if (!s) { openPanel('bag'); return; } return useEntry(s); }
 function useEntry(s) {   // one hotbar-style entry {k, id}: also what a bound key runs (src/keys.js)
   if (s.k === 'spell') return castSlot(s.id);
@@ -22840,7 +22844,16 @@ function mapHeading(e) { const [hx, hy] = headingOf(e); return MAPROT(hx, hy); }
 function compassN(g, x, y, f) { g.save(); g.font = `bold ${f}px ${PXF}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(10,20,40,.85)'; g.beginPath(); g.arc(x, y, f * .85, 0, 7); g.fill(); g.strokeStyle = '#c8a860'; g.lineWidth = Math.max(1, f / 8); g.stroke(); g.fillStyle = '#ffe9b0'; g.fillText('N', x, y + 1); g.restore(); }
 
 /* ================= UI: HUD, panels, touch input, creation, persistence ================= */
-const KEYS = {}; const SETTINGS = { mirror: false, stickSprint: false };
+const KEYS = {};
+/* held direction keys, each physical key on its own (controls stage 1): W and Up both held, letting go of one keeps walking north.
+   Keyed by the key's place (e.code), so Shift pressed or let go mid-walk (w / W) cannot leave a direction stuck. */
+const HELD = new Map();
+function keyMove(e, down) {
+  const id = e.code || String(e.key || '').toLowerCase();
+  if (down) { const d = KM[e.key]; if (!d) return; HELD.set(id, d); } else if (!HELD.delete(id)) return;
+  KEYS.u = KEYS.d = KEYS.l = KEYS.r = 0; for (const v of HELD.values()) KEYS[v] = 1; KEYS.any = KEYS.u || KEYS.d || KEYS.l || KEYS.r;
+}
+const SETTINGS = { mirror: false, stickSprint: false };
 try { Object.assign(SETTINGS, JSON.parse(localStorage.getItem('shardfall.settings') || '{}')); } catch (e) { }
 // v0.91 (owner decision 2026-11-29): the backpack is a UO container by default, items lying freely on the bag with no squares around them.
 // A Grid choice saved before v0.91 is reset once; choosing Grid again in Options sticks.
@@ -22865,7 +22878,7 @@ function refreshHud() {
   if (typeof rideHud === 'function') rideHud();   // UOR-5c: Dismount shows only while riding
   { const wb = $('#b-war'); if (wb) { wb.classList.toggle('on', !!P.war); wb.textContent = P.war ? 'War' : 'Peace'; wb.setAttribute('aria-pressed', P.war ? 'true' : 'false'); } document.body.classList.toggle('warmode', !!P.war); }
   const ab = $('#b-atk'); ab.classList.toggle('on', !!P.armed); ab.querySelector('b').textContent = P.armed ? 'Armed' : 'Attack'; { const w = wDef(), left = SF.swingLeft(P.sw, GT, P.stam, w, dexOf(P), maxStamOf(P)); ab.querySelector('small').textContent = weaponLabel(P) + (left > 0 ? ' · ' + left.toFixed(1) + ' s' : ' · ready'); }
-  P.hbPage = P.hbPage || 0; $('#b-page').textContent = 'Bar ' + (P.hbPage + 1) + '/3';
+  P.hbPage = P.hbPage || 0; $('#b-page').textContent = 'Bar ' + (P.hbPage + 1) + '/' + HOTBAR_PAGES;
   document.querySelectorAll('.slot').forEach((b, i0) => { const i = i0 + P.hbPage * 3; const s = P.hotbar[i]; const [a, c] = slotLabel(s); b.querySelector('b').textContent = a; b.querySelector('small').textContent = c; const held = s && s.k === 'spell' && P.held && P.held.sp.id === s.id, prep = s && s.k === 'spell' && P.prep && P.prep.sp.id === s.id; b.classList.toggle('held', !!held); b.classList.toggle('prep', !!prep); let cd = 0; if (s && s.k === 'item' && SF.CONSUMABLES[s.id] && P.cd) cd = Math.max(0, (P.cd[SF.CONSUMABLES[s.id].fam] || 0) - GT); b.querySelector('em').textContent = cd ? Math.ceil(cd) : ''; }); magicSlots();
   const g = $('#ghost'); g.hidden = !P.ghost;
   if (P.ghost) { const left = 12 - (GT - P.ghostAt); const s = SHRINES.find(z => z.id === P.bound); const body = ghostBody(); g.querySelector('p').textContent = (body ? `Your body is ${Math.round(dist(body, P))} m away, crumbling in ${Math.ceil((body.expires - GT) / 60)} min. ` : '') + 'Walk to a shrine or healer, or return to your bound shrine.'; const b = g.querySelector('button'); b.disabled = left > 0; b.textContent = left > 0 ? `Return to ${s.n} in ${Math.ceil(left)} s` : `Return to ${s.n} now`;  const rb = g.querySelector('[data-a=report]'); rb.hidden = !P.report; if (P.report) rb.textContent = 'Report murder by ' + P.report.name; }
@@ -22894,8 +22907,9 @@ function renderLog() { const el = $('#log'); if (!el) return; el.innerHTML = LOG
 
 /* ---------- panels ---------- */
 let PANEL = null, PTAB = null, ASSIGN = null, lootFar = false;   // lootFar: the open loot window is out of reach (2 m), its note shown
-function resetInput() { PT = null; JOY.on = false; JOY.sprint = false; RMB.on = false; for (const key in KEYS) KEYS[key] = 0; }
+function resetInput() { PT = null; JOY.on = false; JOY.sprint = false; RMB.on = false; HELD.clear(); for (const key in KEYS) KEYS[key] = 0; }
 addEventListener('blur', resetInput);
+document.addEventListener('visibilitychange', () => { if (document.hidden) resetInput(); });   // a hidden tab never hears the key going up
 function openPanel(k, tab) { if (k === 'gear') { openCharacter(); return; } resetInput(); PANEL = k; PTAB = tab || null; if (k === 'help' && P && P.cx && !(typeof ONW !== 'undefined' && ONW)) questEvent({ type: 'help' }); renderPanel(true); }   // batch 5: Where to Turn (online the server counts the Help page)   // v0.64: Gear, Equip and the paper doll are one Character window
 function closePanel() { PANEL = null; const el = $('#panel'); el.hidden = true; el._h = ''; if (P) P.lootOpen = null; }
 const btn = (a, label, data, cls) => `<button class="btn sm ${cls || ''}" data-a="${a}"${Object.entries(data || {}).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('')}>${label}</button>`;
@@ -23152,7 +23166,7 @@ const ACT = {
   atk: toggleArm, war: () => toggleWar(), interact, bandother: () => firstAidOther(), allycmd: d => allyCommand(d.c),
   pool: d => { const n = SF.assignPool(P, d.k, 10); if (n) { log(`${SF.SKILL[d.k].n} +${f1(n)} from the skill reform (${f1(P.skillPool)} left).`, '#7fd4ff'); save(); } else log('That skill or your total is at its cap.', '#ffb070'); renderPanel(); }, cancel: () => { if (P.armed) P.calmOn = P.sel; P.armed = false; if (P.prep || P.held) cancelCast(); AIM = null; if (PICKT) { PICKT = null; log("Targeting cancelled."); } P.batch = null; if (P.task) { log(P.task.label + ' cancelled.'); P.task = null; } P.meditating = null; },
   cycle: () => { const L = ents.filter(e => e.kind === 'mon' && alive(e) && dist(e, P) < 16 && los(P, e)).sort((a, b) => dist(a, P) - dist(b, P)); if (!L.length) return log('No creatures in sight.'); const i = L.indexOf(P.sel); P.sel = L[(i + 1) % L.length]; },
-  slot: d => useSlot(+d.i + (P.hbPage || 0) * 3), page: () => { P.hbPage = ((P.hbPage || 0) + 1) % 3; },
+  slot: d => useSlot(+d.i + (P.hbPage || 0) * 3), page: () => { P.hbPage = ((P.hbPage || 0) + 1) % HOTBAR_PAGES; },
   abil: d => { useAbility(d.id); },
   trackk: d => trackStart(d.k), trackf: d => { const e = TRACKUI && TRACKUI.list[+d.i]; if (e) trackFollow(e); },
   poisonapply: d => poisonApply(+d.u, d.t),
@@ -24238,21 +24252,16 @@ addEventListener('keydown', e => { if (!CHAT.open || e.key !== 'Escape') return;
 $('#chatin').addEventListener('blur', () => setTimeout(() => { if (CHAT.open && document.activeElement !== $('#chatin') && !$('#chatbox').matches(':hover')) chatClose(); }, 150));
 addEventListener('keydown', e => { if (!P || e.target.matches('input,select,textarea') || e.target.isContentEditable) return;
   if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && !SCREEN && !PANEL && !UIPOP.stack.length) { e.preventDefault(); chatOpen(); return; }
-  if (keyDispatch(e)) { refreshHud(); return; }   // v0.64: C, B, L, P, K, M, O, Q, E, F and every key you bound (src/keys.js)
-  if (SCREEN || PANEL) {
-    if (e.key === 'Escape') { e.preventDefault(); if (SCREEN) closeScreen(); else closePanel(); snd('ui.close'); refreshHud(); return; }
-    // v0.90: UO style, windows never take WASD or Shift away; only a focused text field does (handled at the top of this listener)
-    if (KM[e.key] && !e.ctrlKey && !e.metaKey && !e.altKey) { KEYS[KM[e.key]] = 1; KEYS.any = 1; e.preventDefault(); }
-    if (e.key === 'Shift') KEYS.shift = 1;
-    // Tab (war / peace), the 1-3 hotbar and Space also work with a window open, as in UO; Space leaves a focused button alone
-    if (e.key === 'Tab') { if (!e.repeat && !KEYS.tabHeld) toggleWar(); KEYS.tabHeld = 1; e.preventDefault(); }
-    else if (!SCREEN && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      if (/^[1-3]$/.test(e.key)) ACT.slot({ i: +e.key - 1 });
-      else if (e.key === ' ' && !(e.target.closest && e.target.closest('button,a,[role=button]'))) { if (!e.repeat) toggleArm(); e.preventDefault(); }
-    }
-    refreshHud(); return;
-  } if (KM[e.key]) { KEYS[KM[e.key]] = 1; KEYS.any = 1; e.preventDefault(); } if (e.key === 'Shift') KEYS.shift = 1; if (e.key === ' ') { toggleArm(); e.preventDefault(); } if (/^[1-3]$/.test(e.key)) ACT.slot({ i: +e.key - 1 }); if (e.key === 'Tab') { if (!e.repeat && !KEYS.tabHeld) toggleWar(); KEYS.tabHeld = 1; e.preventDefault(); } /* Tab: war / peace (the classic key), once per physical press (v0.68.1); Q cycles targets */ if (e.key === 'Escape') { escapeWorld(); closePanel(); } refreshHud(); });   // v0.29: cancel first, then clear the target (src/hud-ui.js)
-addEventListener('keyup', e => { if (e.key === 'Tab') KEYS.tabHeld = 0; if (KM[e.key]) KEYS[KM[e.key]] = 0; if (e.key === 'Shift') KEYS.shift = 0; KEYS.any = KEYS.u || KEYS.d || KEYS.l || KEYS.r; });
+  // v0.90: UO style, windows never take WASD or Shift away; only a focused text field does (handled at the top of this listener)
+  if (KM[e.key] && !e.ctrlKey && !e.metaKey && !e.altKey) { keyMove(e, true); e.preventDefault(); }
+  if (e.key === 'Shift') KEYS.shift = 1;
+  // every other gameplay key, the fixed ones too (Space arms, Tab war / peace, 1 2 3 the visible hotbar slots): one resolver and one
+  // adapter per action, offline and online, once per physical press (src/keys.js)
+  if (keyDispatch(e)) { refreshHud(); return; }
+  if (e.key !== 'Escape') { if (SCREEN || PANEL) refreshHud(); return; }
+  if (SCREEN || PANEL) { e.preventDefault(); if (SCREEN) closeScreen(); else closePanel(); snd('ui.close'); refreshHud(); return; }
+  escapeWorld(); closePanel(); refreshHud(); });   // v0.29: cancel first, then clear the target (src/hud-ui.js)
+addEventListener('keyup', e => { if (e.key === 'Tab') KEYS.tabHeld = 0; keyMove(e, false); if (e.key === 'Shift') KEYS.shift = 0; });
 /* QA-434 W3: the turn-sideways gate is for phones in portrait, and once the player has chosen to play on it stays away (it came back on every entry, and on tablets) */
 const rotNeeded = () => VH > VW && Math.min(VW, VH) < 600 && !ROTOK;
 addEventListener('resize', () => { resize(); if (SCREEN === 'map') { sizeMap(); mapFit(); drawMap(); } $('#rot').hidden = !(P && rotNeeded()); });
@@ -24371,7 +24380,7 @@ function statusLoad(c) {
 function sanitizeChar() {
   const fin = (v, d) => Number.isFinite(v) ? v : d;
   P.hp = Math.min(SF.maxHp(P), Math.max(0, fin(P.hp, SF.maxHp(P)))); P.stam = Math.min(SF.maxStam(P), Math.max(0, fin(P.stam, SF.maxStam(P)))); P.mana = Math.min(SF.maxMana(P), Math.max(0, fin(P.mana, SF.maxMana(P))));
-  if (!Array.isArray(P.hotbar)) P.hotbar = []; P.freeLessons = fin(P.freeLessons, 0); P.skillPool = fin(P.skillPool, 0);
+  if (!Array.isArray(P.hotbar)) P.hotbar = []; hotbarFill(P); P.freeLessons = fin(P.freeLessons, 0); P.skillPool = fin(P.skillPool, 0);
 }
 
 /* ---------- boot ---------- (the character creator and the title screen are src/creation-ui.js) */
@@ -24462,7 +24471,7 @@ function boot(saved, fresh) {
   if (!saved) simEmit('CharacterCreated', { actor: aidOf(P), charId: P.charId, template: P.created.template, town: P.created.town, body: P.look.body });
   if (saved && !(saved.sim && saved.sim.clock)) WS.clock.setHour(GT, (GT / 60 + 9) % 24);   // older saves keep the hour they were at; from now on a day lasts 120 minutes
   NAV.walk = null; NAV.edge = null; NAV.graph = null; devInit();
-  ents.unshift(P); P.sect = P.sect || 0; P.drawn = false; P.war = false; P.sw = SF.newSwing(); P.procCd = SF.PROC.cdLoad(saved && saved.char && saved.char.procCd, GT); { const cc = SF.consumeCdLoad(saved && saved.char && saved.char.consumeCd, GT); P.cd = cc.cd; P.consumeGap = cc.gap; delete P.consumeCd; } P.wfx = null; P.ccr = null; P.movedAt = -99; while (P.hotbar.length < 9) P.hotbar.push(null); Q(); ecoLoad(saved && saved.eco); populate(); lifeLoad(saved && saved.life); advLoad(saved && saved.adv); npcPacksLoad(saved && saved.npcPacks); remainsLoad(saved && saved.remains); seedTraps();
+  ents.unshift(P); hotbarFill(P); P.sect = P.sect || 0; P.drawn = false; P.war = false; P.sw = SF.newSwing(); P.procCd = SF.PROC.cdLoad(saved && saved.char && saved.char.procCd, GT); { const cc = SF.consumeCdLoad(saved && saved.char && saved.char.consumeCd, GT); P.cd = cc.cd; P.consumeGap = cc.gap; delete P.consumeCd; } P.wfx = null; P.ccr = null; P.movedAt = -99; while (P.hotbar.length < 9) P.hotbar.push(null); Q(); ecoLoad(saved && saved.eco); populate(); lifeLoad(saved && saved.life); advLoad(saved && saved.adv); npcPacksLoad(saved && saved.npcPacks); remainsLoad(saved && saved.remains); seedTraps();
   { const al = makeAlly(saved && saved.ally); const bd = saved && saved.ally && saved.ally.body; if (bd && bd.left > 0) { const cont = SF.newContainer('corpse', al.aid); cont.items = bd.items; cont.diedAt = GT - (bd.diedAgo ?? 999); cont.expires = GT + bd.left; addEnt({ kind: 'corpse', allyBody: al.aid, name: al.name + "'s body", x: bd.x, y: bd.y, cont, expires: GT + bd.left }); } }
   P.bandage = null; if (saved) bandageLoad(saved.char.bandage); P.prep = null; P.held = null; if (saved) statusLoad(saved.char);          // an application in flight resumes once, never twice
   if (saved) for (const pt of saved.pets || []) { if (!pt) continue; const d = MON[pt.type]; if (!d) continue; const at = petLoadPos(pt, saved.char);
@@ -28509,110 +28518,198 @@ addEventListener('orientationchange', () => setTimeout(() => placeAll(false), 25
 
 /* test hook additions (see tests/ui-shell-smoke) */
 if (window.__SF) Object.assign(window.__SF, { renderPanel: t => renderPanel(t), WIN, MENU, openMenu, closeMenu, toggleMenu, openCharacter, toggleCharacter, placePanel, uiScale, resetLayout, get SETTINGS() { return SETTINGS; } });
-/* ---------- v0.64 key bindings (desktop) ----------
-   Windows and actions have default keys; any spell, skill ability or action can be given a key of your choice in
-   Options > Key bindings. Stored per character on this device only (localStorage shardfall.keys.v1.<character>), never in the
-   save: { v: 1, b: { actionId: key | null } } holds only what you changed (null = unbound). Keys never fire while typing in
-   a field or on a full screen, and never with Ctrl, Cmd or Alt held. Movement (W A S D, arrows), Shift, Space, Tab (war / peace), Enter (chat), Escape and
-   the digits 1-3 (hotbar) stay fixed and cannot be assigned. */
+/* ---------- key bindings and the input resolver (v0.64; controls overhaul stage 1, docs/design/CONTROLS_PROGRAMME.md) ----------
+   Every gameplay key goes through one resolver: a key chord (Shift, Ctrl and Alt are part of it) names one action id, and
+   inputRun(id, source) runs that action through one adapter, offline or online: a key, a controller button and a hotbar slot reach
+   the same code, and online the adapter only ever asks the server (never the offline rules). One deliberate press is one intent:
+   a held key's repeats run nothing. Windows and actions have default keys; any spell, skill ability or action can be given a key
+   of your choice in Options > Key bindings. Stored per character on this device only (localStorage shardfall.keys.v1.<character>),
+   never in the save: { v: 1, b: { actionId: chord | null } } holds only what you changed (null = unbound). A chord is the key in
+   lower case after its modifiers in a fixed order: 'g', 'shift+g', 'ctrl+alt+1', 'num4', 'f3' (stage 1; stage-1 builds read the
+   old one-letter values unchanged). Keys never fire while typing in a field, on a full screen or with Cmd held. Movement
+   (W A S D, arrows), Shift, Enter (chat), Escape and the fixed keys Space (arm), Tab (war / peace) and 1 2 3 (the visible
+   hotbar slots) stay fixed and cannot be assigned. Shift is also the run key: Shift with a key that has no Shift binding of its
+   own runs that key's plain binding, so running never blocks the hotbar; a Shift binding, when there is one, wins alone. */
 const KB = { listen: null, conflict: null, cache: null, key: null, msg: '' };
+const INPUT = { trace: [], last: null };   // trace: the last 60 intents { id, src, online, t } (tests and the dev console read it)
 const kbListening = () => { if (KB.listen && PANEL !== 'keys') { KB.listen = null; KB.conflict = null; } return !!KB.listen; };
-const KB_RESERVED = new Set(['w', 'a', 's', 'd', ' ', 'tab', 'escape', 'shift', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', '1', '2', '3', 'enter']);
+const KB_MOVE = new Set(['w', 'a', 's', 'd']);   // never a base key, with or without modifiers (Shift+W is running north)
+const KB_RESERVED = new Set([' ', 'tab', '1', '2', '3']);   // fixed keys (bare); their Ctrl / Alt / Shift chords are free
+const KB_BROWSER = new Set(['ctrl+w', 'ctrl+t', 'ctrl+n', 'ctrl+q', 'ctrl+r', 'ctrl+l', 'ctrl+tab', 'ctrl+shift+w', 'ctrl+shift+t', 'ctrl+shift+n', 'ctrl+shift+q', 'ctrl+shift+i', 'ctrl+shift+j', 'ctrl+shift+c', 'ctrl+shift+r', 'alt+f4', 'f5', 'f11', 'f12', 'shift+f5', 'ctrl+f5', 'ctrl+shift+tab']);   // the browser or the system keeps these (Shift+F5 is the GM menu)
 const KB_WIN = [['ui:character', 'Character (paper doll)', 'c'], ['ui:bag', 'Backpack', 'b'], ['ui:journal', 'Journal and quests', 'l'], ['ui:spells', 'Spellbook', 'p'], ['ui:skills', 'Skills', 'k'], ['ui:map', 'World map', 'm'], ['ui:menu', 'Options', 'o'], ['ui:log', 'Event log', null]];
 const KB_ACT = [['act:cycle', 'Next target', 'q'], ['act:interact', 'Interact (talk, gather, loot)', 'e'], ['act:firstaid', 'Bandage yourself', 'f'], ['act:ride', 'Mount or dismount your horse', 'r']];
+const KB_FIXED = [['act:arm', 'Attack (arm your swings)', ' '], ['act:war', 'War / Peace', 'tab'], ['vis:1', 'Hotbar: first visible slot', '1'], ['vis:2', 'Hotbar: second visible slot', '2'], ['vis:3', 'Hotbar: third visible slot', '3']];
 const KB_UIOPEN = { 'ui:bag': 'bag', 'ui:journal': 'journal', 'ui:spells': 'spells', 'ui:skills': 'skills', 'ui:menu': 'menu', 'ui:log': 'log' };
+const KB_CODE = { Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\', Backquote: '`', Space: ' ', Tab: 'tab', NumpadAdd: 'num+', NumpadSubtract: 'num-', NumpadMultiply: 'num*', NumpadDivide: 'num/', NumpadDecimal: 'num.' };
+/* the key itself, without what Shift does to it: the digit row and punctuation by their place (Shift+1 is '1', not '!'), letters
+   by their letter (so other keyboard layouts keep their letters), the number pad and F keys by name */
+function kbBase(e) {
+  const c = e.code || '', k = e.key || ''; let m;
+  if ((m = /^Digit(\d)$/.exec(c))) return m[1];
+  if ((m = /^Numpad(\d)$/.exec(c))) return 'num' + m[1];
+  if (KB_CODE[c] !== undefined) return KB_CODE[c];
+  if ((m = /^F(\d{1,2})$/.exec(k)) && +m[1] >= 1 && +m[1] <= 12) return 'f' + m[1];
+  if (k === 'Tab') return 'tab';
+  if (k.length === 1) return k.toLowerCase();
+  return '';
+}
+const KB_MODS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock', 'OS']);
+function kbChord(e) {   // '' for a key that is no chord (a modifier alone, Cmd, a named key such as Escape)
+  if (e.metaKey || KB_MODS.has(e.key)) return ''; const b = kbBase(e); if (!b) return '';
+  return (e.ctrlKey ? 'ctrl+' : '') + (e.altKey ? 'alt+' : '') + (e.shiftKey ? 'shift+' : '') + b;
+}
+const KB_BASE_RE = /^([a-z0-9,.;'\[\]\-=\/\\`]|num[0-9+\-*\/.]|f([1-9]|1[0-2]))$/;
+function kbSplit(v) { const m = /^(ctrl\+)?(alt\+)?(shift\+)?(.+)$/.exec(v); return m ? { ctrl: !!m[1], alt: !!m[2], shift: !!m[3], base: m[4] } : null; }
+const kbOk = v => { if (typeof v !== 'string' || v.length > 24) return false; const p = kbSplit(v); if (!p || !KB_BASE_RE.test(p.base) || KB_MOVE.has(p.base) || KB_BROWSER.has(v)) return false; if (!p.ctrl && !p.alt && !p.shift && KB_RESERVED.has(p.base)) return false; return true; };
+function kbLabel(v) {   // 'shift+g' -> 'Shift+G', 'num4' -> 'Num 4', ' ' -> 'Space'
+  const p = v ? kbSplit(v) : null; if (!p) return '';
+  const b = p.base === ' ' ? 'Space' : p.base === 'tab' ? 'Tab' : /^num./.test(p.base) ? 'Num ' + p.base.slice(3) : p.base.toUpperCase();
+  return (p.ctrl ? 'Ctrl+' : '') + (p.alt ? 'Alt+' : '') + (p.shift ? 'Shift+' : '') + b;
+}
 function kbStoreKey() { return P ? 'shardfall.keys.v1.' + String(P.charId || P.name || 'player').slice(0, 80) : null; }
 function kbLoad() {
   const k = kbStoreKey(); if (!k) return {}; if (KB.cache && KB.key === k) return KB.cache; KB.key = k; KB.cache = {};
-  try { const o = JSON.parse(localStorage.getItem(k) || 'null'); if (o && o.v === 1 && o.b && typeof o.b === 'object') for (const [id, v] of Object.entries(o.b)) if (/^(ui|act|spell):[\w-]{1,40}$/.test(id) && (v === null || (typeof v === 'string' && kbOk(v)))) KB.cache[id] = v; } catch (_) { }
+  try { const o = JSON.parse(localStorage.getItem(k) || 'null'); if (o && o.v === 1 && o.b && typeof o.b === 'object') for (const [id, v] of Object.entries(o.b)) if (/^(ui|act|spell|slot):[\w-]{1,40}$/.test(id) && (v === null || kbOk(v))) KB.cache[id] = v; } catch (_) { }
   return KB.cache;
 }
-function kbSave() { const k = kbStoreKey(); if (!k || !KB.cache) return; try { localStorage.setItem(k, JSON.stringify({ v: 1, b: KB.cache })); } catch (_) { } }
-const kbOk = v => typeof v === 'string' && v.length === 1 && /[a-z0-9,.;'\[\]\-=\/\\`]/.test(v) && !KB_RESERVED.has(v);
-function kbDefs() {   // every bindable action: [id, name, defaultKey, group]
-  const out = [...KB_WIN.map(a => [...a, 'Windows']), ...KB_ACT.map(a => [...a, 'Actions'])];
+function kbSave() {   // false when the browser refused the write (storage full or blocked): the change works until a reload, and the panel says so
+  const k = kbStoreKey(); if (!k || !KB.cache) return true;
+  try { localStorage.setItem(k, JSON.stringify({ v: 1, b: KB.cache })); return true; } catch (_) { KB.msg = 'This browser would not save the key (storage full or blocked). It works until you reload.'; return false; }
+}
+function kbDefs() {   // every bindable action: [id, name, defaultKey, group, fixed]
+  const out = [...KB_WIN.map(a => [...a, 'Windows']), ...KB_ACT.map(a => [...a, 'Actions']), ...KB_FIXED.map(a => [...a, 'Fixed keys', true])];
+  for (let i = 1; i <= HOTBAR_SLOTS; i++) out.push(['slot:' + i, 'Hotbar slot ' + i + ' (bar ' + Math.ceil(i / 3) + ', ' + ((i - 1) % 3 + 1) + ')', null, 'Hotbar']);
   try { for (const sp of MG.SPELLS) if (knownSpells().has(sp.id)) out.push(['spell:' + sp.id, sp.n, null, 'Spells']); } catch (_) { }
   try { for (const [id, n] of ABIL_LIST) if (ABIL[id] || ['hide', 'track', 'meditate'].includes(id)) out.push(['act:' + id, n.replace(/ \(.*\)$/, ''), null, 'Abilities']); } catch (_) { }
   return out;
 }
 function kbKeyOf(id, def) { const b = kbLoad(); return Object.prototype.hasOwnProperty.call(b, id) ? b[id] : def; }
-function kbMap() { const m = {}; for (const [id, , def] of kbDefs()) { const k = kbKeyOf(id, def); if (k && !m[k]) m[k] = id; } return m; }   // key -> action id
+/* chord -> action id. A binding you chose comes before any default, so a default never takes a key you gave to something else.
+   A direct binding stays with its action (a spell, an ability), never with a hotbar position. */
+function kbMap() {
+  const m = {}, b = kbLoad(), defs = kbDefs(), fixed = new Set(KB_FIXED.map(f => f[0]));
+  for (const [id, v] of Object.entries(b)) if (v && !fixed.has(id) && !m[v]) m[v] = id;   // also a spell not in the book right now: pressing it says why it cannot be cast
+  for (const d of defs) { if (!d[4] && Object.prototype.hasOwnProperty.call(b, d[0])) continue; if (d[2] && !m[d[2]]) m[d[2]] = d[0]; }
+  return m;
+}
 function kbOwner(key, except) { const m = kbMap(); return m[key] && m[key] !== except ? m[key] : null; }
 function kbName(id) { const d = kbDefs().find(x => x[0] === id); return d ? d[1] : id; }
 function kbAssign(id, key, force) {   // returns '' when done, or a message when it needs a second press
   if (key === null) { kbLoad()[id] = null; kbSave(); return ''; }
-  if (!kbOk(key)) return 'That key cannot be assigned.';
+  if (!kbOk(key)) return kbLabel(key) ? kbLabel(key) + ' cannot be assigned' + (KB_BROWSER.has(key) ? ' (the browser keeps it).' : '.') : 'That key cannot be assigned.';
   const o = kbOwner(key, id);
-  if (o && !force) { KB.conflict = { id, key, other: o }; return key.toUpperCase() + ' already opens ' + kbName(o) + '.'; }
+  if (o && !force) { KB.conflict = { id, key, other: o }; return kbLabel(key) + ' already opens ' + kbName(o) + '.'; }
   if (o) kbLoad()[o] = null;
   kbLoad()[id] = key; kbSave(); KB.conflict = null; return '';
 }
-function kbRun(id) {
-  const [kind, what] = id.split(':');
-  if (kind === 'ui') {
-    if (what === 'character') return toggleCharacter();
-    if (what === 'map') { if (SCREEN === 'map') return ACT.scrclose(); return ACT.map(); }
-    if (SCREEN) return;
-    const pk = KB_UIOPEN[id]; if (PANEL === pk && !$('#panel').hidden) { closePanel(); snd('ui.close'); } else { closeMenu(true); uiOpen(pk); }
-    return;
-  }
+/* ---------- the resolver: which action, if any, a key press is ---------- */
+function inputResolve(e) {
+  if (typeof P === 'undefined' || !P || kbListening() || e.metaKey) return null;
+  const t = e.target; if (t && t.matches && (t.matches('input,select,textarea') || t.isContentEditable)) return null;
+  if (typeof CHAT !== 'undefined' && CHAT.open) return null;
+  if (typeof MENU !== 'undefined' && MENU.open) return null;   // the main menu keeps its own keys (src/ui-shell.js)
+  if (typeof HSU !== 'undefined' && HSU.on && /^(r|R|Enter|\[|\])$/.test(e.key)) return null;   // placing a house: src/housing-ui.js
+  const c = kbChord(e); if (!c) return null;
+  const m = kbMap(); let id = m[c];
+  if (!id && e.shiftKey && !e.ctrlKey && !e.altKey) id = m[c.slice(6)];   // Shift runs: a plain binding still works while running
+  if (!id) return null;
+  if (id === 'act:arm' && t && t.closest && t.closest('button,a,[role=button]')) return null;   // Space presses a focused button
+  if (typeof SCREEN !== 'undefined' && SCREEN && !(SCREEN === 'map' && id === 'ui:map') && id !== 'act:war') return null;   // on the map only the map key (whatever it is) closes it
+  return id;
+}
+function keyDispatch(e) {   // true when the key was a binding and has been used (a held key's repeats are swallowed and run nothing)
+  const id = inputResolve(e); if (!id) return false;
+  e.preventDefault(); if (!e.repeat) inputRun(id, 'key'); return true;
+}
+/* ---------- one intent: the same adapter for a key, a controller button, a hotbar slot ---------- */
+function inputRun(id, src) {
+  if (typeof P === 'undefined' || !P || typeof id !== 'string') return false;
+  const online = typeof ONW !== 'undefined' && !!ONW;
+  INPUT.trace.push({ id, src: src || 'key', online, t: Math.round(performance.now()) }); if (INPUT.trace.length > 60) INPUT.trace.shift(); INPUT.last = id;
+  try { if (online) inputOnline(id); else inputOffline(id); } catch (err) { console.error(err); }
+  return true;
+}
+function inputUi(id, what) {   // windows only draw: the same offline and online
+  if (what === 'character') return toggleCharacter();
+  if (what === 'map') { if (SCREEN === 'map') return ACT.scrclose(); return ACT.map(); }
   if (SCREEN) return;
-  if (kind === 'act' && what === 'cycle') return ACT.cycle();
-  if (kind === 'act' && what === 'interact') return interact();
-  if (kind === 'act' && what === 'firstaid') return firstAid(P);
-  if (kind === 'act' && what === 'ride') return rideToggle();   // UOR-5c (src/mounts.js)
+  const pk = KB_UIOPEN[id]; if (!pk) return; if (PANEL === pk && !$('#panel').hidden) { closePanel(); snd('ui.close'); } else { closeMenu(true); uiOpen(pk); }
+}
+const inputVis = n => n - 1 + (P.hbPage || 0) * 3;   // vis:1 .. vis:3: the slot shown in that place on the round hotbar now
+function inputOffline(id) {
+  const i = id.indexOf(':'), kind = id.slice(0, i), what = id.slice(i + 1);
+  if (kind === 'ui') return inputUi(id, what);
+  if (id === 'act:war') return toggleWar();
+  if (SCREEN) return;
+  if (id === 'act:arm') return toggleArm();
+  if (kind === 'vis') return useSlot(inputVis(+what));
+  if (kind === 'slot') return useSlot(+what - 1);
+  if (id === 'act:cycle') return ACT.cycle();
+  if (id === 'act:interact') return interact();
+  if (id === 'act:firstaid') return firstAid(P);
+  if (id === 'act:ride') return rideToggle();   // UOR-5c (src/mounts.js)
   if (kind === 'spell') return castSlot(what);
   if (kind === 'act') return useEntry({ k: 'act', id: what });
 }
-function keyDispatch(e) {   // true when the key was a binding and has been used
-  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || kbListening()) return false;
-  const k = e.key.length === 1 ? e.key.toLowerCase() : ''; if (!k) return false;
-  const id = kbMap()[k]; if (!id) return false;
-  if (SCREEN && !(SCREEN === 'map' && id === 'ui:map')) return false;   // v0.68.1: on the map only the key bound to World map (whatever it is) closes it
-  e.preventDefault(); kbRun(id); return true;
+/* online: only the server's own commands (src/online.js). Nothing here may reach an offline rule: what the server does not run yet says so */
+const inputNo = what => log(what + ' is not available online yet.', '#ffb070');
+function inputOnline(id) {
+  const i = id.indexOf(':'), kind = id.slice(0, i), what = id.slice(i + 1);
+  if (kind === 'ui') return inputUi(id, what);
+  if (id === 'act:war') return ONW.combat ? owToggleWar() : inputNo('War mode');
+  if (SCREEN) return;
+  if (id === 'act:arm') return ONW.combat ? owToggleArm() : inputNo('Attack');
+  if (kind === 'vis' || kind === 'slot') { if (!ONW.items) return inputNo('The hotbar'); return owUseSlot(kind === 'vis' ? inputVis(+what) : +what - 1); }
+  if (id === 'act:cycle') return ACT.cycle();   // the selection is this page's own; acting on it asks the server
+  if (id === 'act:interact') return owInteractNear();
+  if (id === 'act:firstaid') return ONW.items ? owUse('bandage') : inputNo('Bandaging');
+  if (id === 'act:ride') return ONW.pets ? rideToggle() : inputNo('Riding');
+  if (kind === 'spell') return castSlot(what);   // magic.js castSlot -> owCast when online
+  if (kind === 'act') return owRunEntry({ k: 'act', id: what });
 }
 /* choosing a key: the next key press goes to the row being edited */
 addEventListener('keydown', e => {
   if (!P || !kbListening()) return;
   e.preventDefault(); e.stopImmediatePropagation();
-  if (e.key === 'Shift' || e.key === 'Control' || e.key === 'Alt' || e.key === 'Meta') return;
+  if (KB_MODS.has(e.key) || e.repeat) return;   // a modifier alone waits for the key; a held key never confirms a take-over
   const id = KB.listen;
   if (e.key === 'Escape') { KB.listen = null; KB.conflict = null; KB.msg = ''; }
   else if (e.key === 'Backspace' || e.key === 'Delete') { KB.listen = null; kbAssign(id, null); KB.msg = ''; }
   else {
-    const k = e.key.length === 1 ? e.key.toLowerCase() : '';
+    const k = kbChord(e);
     const force = KB.conflict && KB.conflict.id === id && KB.conflict.key === k;
     const msg = k ? kbAssign(id, k, force) : 'That key cannot be assigned.';
-    KB.msg = msg ? msg + (KB.conflict ? ' Press it again to take it over.' : '') : ''; if (!msg) KB.listen = null;
+    KB.msg = msg ? msg + (KB.conflict ? ' Press it again to take it over.' : '') : (KB.msg || ''); if (!msg) KB.listen = null;
   }
   if (PANEL === 'keys') renderPanel();
 }, true);
 function keysPanel() {
-  const defs = kbDefs(); let h = `<p class="note">Choose a key for a window, a spell or a skill ability. Click a key box, then press the key you want. Backspace clears it, Escape cancels. Keys are saved for this character on this device and never work while you type. Fixed: W A S D and arrows move, Space arms, Tab switches War/Peace, 1 2 3 use the hotbar. Next target: ${kbKeyOf('act:cycle', 'q') ? esc(kbKeyOf('act:cycle', 'q').toUpperCase()) : 'no key'} (change it below).</p>`;
+  const defs = kbDefs(); let h = `<p class="note">Choose a key for a window, a spell, a skill ability or a hotbar slot. Click a key box, then press the key you want; Shift, Ctrl and Alt combinations work (Shift+G). Backspace clears it, Escape cancels. Keys are saved for this character on this device and never work while you type. Fixed: W A S D and arrows move, Shift runs, Space arms, Tab switches War/Peace, 1 2 3 use the visible hotbar slots. Next target: ${kbKeyOf('act:cycle', 'q') ? esc(kbLabel(kbKeyOf('act:cycle', 'q'))) : 'no key'} (change it below).</p>`;
   if (KB.msg) h += `<p class="note warn" role="alert">${esc(KB.msg)}</p>`;
   let g = '';
-  for (const [id, n, def, grp] of defs) {
+  for (const [id, n, def, grp, fixed] of defs) {
     if (grp !== g) { g = grp; h += `<div class="sec">${grp}</div>`; }
     const k = kbKeyOf(id, def), on = KB.listen === id;
-    h += `<div class="optrow"><span class="nm">${esc(n)}</span><span><button class="btn sm kbkey ${on ? 'ac' : ''}" data-a="kbset" data-id="${id}" aria-label="Key for ${esc(n)}: ${k ? k.toUpperCase() : 'none'}">${on ? 'Press a key…' : k ? k.toUpperCase() : 'None'}</button>${k && !on ? `<button class="btn sm" data-a="kbclear" data-id="${id}" aria-label="Clear key for ${esc(n)}">×</button>` : ''}</span></div>`;
+    if (fixed) { h += `<div class="optrow"><span class="nm">${esc(n)}</span><span class="note">${esc(kbLabel(def))}</span></div>`; continue; }
+    h += `<div class="optrow"><span class="nm">${esc(n)}</span><span><button class="btn sm kbkey ${on ? 'ac' : ''}" data-a="kbset" data-id="${id}" aria-label="Key for ${esc(n)}: ${k ? esc(kbLabel(k)) : 'none'}">${on ? 'Press a key…' : k ? esc(kbLabel(k)) : 'None'}</button>${k && !on ? `<button class="btn sm" data-a="kbclear" data-id="${id}" aria-label="Clear key for ${esc(n)}">×</button>` : ''}</span></div>`;
   }
   if (!defs.some(d => d[3] === 'Spells')) h += '<div class="sec">Spells</div><p class="note">Spells in your spellbook appear here.</p>';
-  if (typeof GP_HELP !== 'undefined') h += '<div class="sec">Controller</div><p class="note">' + (GP.on ? 'Controller connected.' : 'Connect a controller (Steam Deck, Xbox, PlayStation) and press any button.') + ' Buttons follow the keys above, so a rebound key moves with its button.</p>' + GP_HELP.map(([b, n]) => `<div class="optrow"><span class="nm">${esc(n)}</span><span class="note">${esc(b)}</span></div>`).join('');
+  if (typeof GP_HELP !== 'undefined') h += '<div class="sec">Controller</div><p class="note">' + (GP.on ? 'Controller connected.' : 'Connect a controller (Steam Deck, Xbox, PlayStation) and press any button.') + ' Each button runs the same action as its key, wherever that key is.</p>' + GP_HELP.map(([b, n]) => `<div class="optrow"><span class="nm">${esc(n)}</span><span class="note">${esc(b)}</span></div>`).join('');
   h += `<div class="sec">Reset</div><div class="grid2">${btn('kbreset', 'Back to default keys')}${btn('open', 'Back to Options', { p: 'menu' })}</div>`;
   return ['Key bindings', h];
 }
 Object.assign(ACT, {
-  kbset: d => { KB.listen = KB.listen === d.id ? null : d.id; KB.conflict = null; KB.msg = ''; renderPanel(); },
+  kbset: d => { KB.listen = KB.listen === d.id ? null : d.id; KB.conflict = null; KB.msg = ''; resetInput(); renderPanel(); },   // a held walk stops while a key is chosen
   kbclear: d => { kbAssign(d.id, null); KB.msg = ''; renderPanel(); },
-  kbreset: () => { KB.cache = {}; kbSave(); KB.listen = null; KB.conflict = null; KB.msg = ''; renderPanel(); },
+  kbreset: () => { KB.cache = {}; KB.msg = ''; kbSave(); KB.listen = null; KB.conflict = null; renderPanel(); },
 });
 /* leaving the panel or switching character drops any half-finished choice */
 { const base = closePanel; closePanel = function () { KB.listen = null; KB.conflict = null; KB.msg = ''; return base.apply(this, arguments); }; }
-if (window.__SF) Object.assign(window.__SF, { KB, kbMap, kbAssign, kbKeyOf, kbLoad, kbDefs });
+if (window.__SF) Object.assign(window.__SF, { KB, INPUT, kbMap, kbAssign, kbKeyOf, kbLoad, kbDefs, kbChord, kbLabel, kbOk, inputResolve, inputRun });
 /* ---------- controllers (Steam Deck and any standard gamepad), presentation and input only ----------
    The Gamepad API in the UO spirit: the left stick walks (the same intent as the touch stick, so online play sends the same
-   moves), and every button stands in for a key the game already has: it sends that key through the page's own key handlers,
-   so offline and online behave exactly as the keyboard does, and a rebound key (Options > Key bindings) moves with it.
+   moves), and every button runs the same action as the key the game already has for it (src/keys.js inputRun: one adapter,
+   offline and online), wherever that key has been rebound.
    No pressed combat abilities: X arms your swings (Space), Y switches War / Peace (Tab), RT is Next target (Q).
      A  interact (talk, gather, loot, open) or press the highlighted window button     B  Escape (close, cancel, clear target)
      X  attack (arm swings, Space)     Y  War / Peace (Tab)     LB  Backpack     RB  Character (paper doll)
@@ -28626,14 +28723,16 @@ const GP_DEAD = .22, GP_RS = .6, GP_REPEAT = 220;
 const GP_NAV_SEL = 'button:not([disabled]),[data-a],a[href],input:not([type=hidden]),select,textarea,[tabindex]:not([tabindex="-1"])';
 const gpDeck = id => /steam deck|28de|valve/i.test(id || '');
 const gpKey = (id, def) => { try { const k = typeof kbKeyOf === 'function' ? kbKeyOf(id, def) : def; return k || null; } catch (_) { return def; } };
-/* the button table: index in the standard mapping → what it does. Keys go through the page's handlers like real ones. */
+/* the button table: index in the standard mapping → the action it runs (src/keys.js inputRun, the same adapter as the key, offline
+   and online; controls stage 1: no pretend key presses for gameplay). Only B (Escape: close, cancel, clear) and L3 (Enter: say)
+   still go through the page's key handlers, because every window and popup layers its own Escape. */
 const GP_MAP = {
-  0: { key: () => gpKey('act:interact', 'e'), n: 'Interact' }, 1: { key: () => 'Escape', n: 'Back / cancel' },
-  2: { key: () => ' ', n: 'Attack (arm swings)' }, 3: { key: () => 'Tab', n: 'War / Peace' },
-  4: { key: () => gpKey('ui:bag', 'b'), n: 'Backpack' }, 5: { key: () => gpKey('ui:character', 'c'), n: 'Character' },
-  7: { key: () => gpKey('act:cycle', 'q'), n: 'Next target' }, 8: { key: () => gpKey('ui:map', 'm'), n: 'World map' },
-  9: { key: () => gpKey('ui:menu', 'o'), n: 'Options' }, 10: { key: () => 'Enter', n: 'Say' }, 11: { key: () => gpKey('ui:journal', 'l'), n: 'Journal' },
-  12: { key: () => '2', n: 'Hotbar 2' }, 13: { key: () => gpKey('act:firstaid', 'f'), n: 'Bandage yourself' }, 14: { key: () => '1', n: 'Hotbar 1' }, 15: { key: () => '3', n: 'Hotbar 3' },
+  0: { act: 'act:interact', n: 'Interact' }, 1: { key: () => 'Escape', n: 'Back / cancel' },
+  2: { act: 'act:arm', n: 'Attack (arm swings)' }, 3: { act: 'act:war', n: 'War / Peace' },
+  4: { act: 'ui:bag', n: 'Backpack' }, 5: { act: 'ui:character', n: 'Character' },
+  7: { act: 'act:cycle', n: 'Next target' }, 8: { act: 'ui:map', n: 'World map' },
+  9: { act: 'ui:menu', n: 'Options' }, 10: { key: () => 'Enter', n: 'Say' }, 11: { act: 'ui:journal', n: 'Journal' },
+  12: { act: 'vis:2', n: 'Hotbar 2' }, 13: { act: 'act:firstaid', n: 'Bandage yourself' }, 14: { act: 'vis:1', n: 'Hotbar 1' }, 15: { act: 'vis:3', n: 'Hotbar 3' },
 };
 const GP_HELP = [['Left stick', 'Walk (hold LT to run)'], ['A', 'Interact, or press the highlighted button'], ['B', 'Back: close a window, cancel, clear the target'], ['X', 'Attack: arm your swings on the target'], ['Y', 'War / Peace'], ['RT', 'Next target'], ['LB / RB', 'Backpack / Character'], ['D-pad', 'Hotbar 1 2 3 (left, up, right), bandage yourself (down)'], ['Right stick', 'Move between the buttons of the open window'], ['View / Menu', 'World map / Options'], ['L3 / R3', 'Say / Journal']];
 function gpSend(key, type) {   // a key through the page's own listeners (body target: a focused window button never swallows Space)
@@ -28691,7 +28790,9 @@ function gpPress(i) {
   if (!P && i !== 0 && i !== 1) return;
   if (i === 2 && P && typeof PANEL !== 'undefined' && PANEL === 'loot') { const ta = document.querySelector('#panel:not([hidden]) [data-a="takeall"]'); if (ta) { ta.click(); return; } }   // X in a loot window: Take all
   if (typeof CHAT !== 'undefined' && CHAT.open && i !== 1) return;   // typing a line: only B (Escape) closes it
-  const m = GP_MAP[i]; if (!m) return; const k = m.key(); if (!k) return; GP.held[i] = k; gpSend(k, 'keydown');
+  const m = GP_MAP[i]; if (!m) return;
+  if (m.act) { if (typeof SCREEN !== 'undefined' && SCREEN && !(SCREEN === 'map' && m.act === 'ui:map') && m.act !== 'act:war') return; inputRun(m.act, 'pad'); return; }   // one press, one intent (a held button never repeats)
+  const k = m.key(); if (!k) return; GP.held[i] = k; gpSend(k, 'keydown');
 }
 function gpRelease(i) { const k = GP.held[i]; if (k) { delete GP.held[i]; gpSend(k, 'keyup'); } }
 function gpFirst(pad) {
@@ -31965,8 +32066,6 @@ const OW_PAGE_ACTS = new Set(['speak', 'ctkind', 'trto', 'skview', 'skgrp', 'bag
 const OW_HOUSE_ACTS = new Set(['hsuse', 'hsdoor', 'hsname', 'hsdoors', 'hsrekey', 'hslist', 'hsunlist', 'hseject', 'hsstore', 'hsdown', 'hssecure', 'hsrelease', 'hsacc', 'hsput', 'hstake', 'hspay', 'hsprepay', 'hsdemolish', 'hsgive']);   // MP-08h-06: demolish, give away   // MP-08h-05: the upkeep   // MP-08h-04: the storage window   // src/housing-ui.js: online-only, sent by hsGo / hsSend
 /* Options online (MP-05-09): only the settings that stay on this device (Reduced gore among them); saving, the character and keys stay offline */
 const OW_OPTIONS = new Set(['optgore', 'names', 'zoom', 'mute', 'music', 'mirror', 'sprintt', 'optscale', 'opthint', 'close']);
-const OW_KEYS_FIGHT = new Set([' ', 'Escape', 'Tab']);   // Tab: war / peace (v0.67)
-const OW_KEYS_ITEMS = new Set(['c', 'C', 'b', 'B', 'i', 'I']);   // C the paper doll, B / I the backpack
 /* online item UI (Server Items v1): panels and views that only draw are allowed; item changes are sent to the server */
 const OW_UI = new Set(['tfmore', 'bag', 'gear', 'eqwin', 'eqclose', 'eqsel', 'bagfilter', 'bagsort', 'baginspect', 'close', 'tab', 'gearart', 'page', 'assign', 'setslot', 'gqtrack', 'gqrechide']);   // gqtrack / gqrechide: tracking a quest is this page's own (MP-05-10)   // page, assign, setslot: the hotbar (MP-05-03), kept by the server since MP-05-03b (owHotbarSync)
 const OW_ITEM_ACTS = new Set(['equip', 'uneq', 'drop', 'take', 'takeall', 'split', 'mergekind', 'bagmerge', 'useitem', 'bandother', 'slot']);   // useitem / bandother / slot: bandages, potions and food (MP-05-03)
@@ -31985,7 +32084,7 @@ function owEnter(L, w) {
   for (const it of ch.items || []) { const o = Object.assign(SF.newItem(it.itemDef, it.qty), it.props || {}, { sid: it.id }); if (it.container === 'equip' && it.slot) P.equip[it.slot] = o; else if (it.container === 'bank') P.bank.items.push(o); else P.pack.items.push(o); }
   P.hp = ch.vitals.hp; P.mana = ch.vitals.mana; P.stam = you.stam; P.x = you.x; P.y = you.y; P.sect = you.sect || 0; SHIPV.list = SHIPV.list.filter(o => !o.online); SHIPV.bar = ''; shipOnSelf(you.sh);   // UOR-6: aboard after a login at sea
   P.charId = ch.id; P.online = true; P.created = { v: SF.CREATION.VERSION, template: ch.template, town: ch.startingTown }; P.bound = ch.boundShrine;
-  P.cx = { survey: {}, pins: [], track: null, mark: false, doors: {} }; owQuestState(ch.quests || {}); P.batch = null; owDoors(world, w.doors); owTiles(world, w.tiles); owFixtures(w.fixtures); owGates(w.gates); owFields(world, w.fields); if (Array.isArray(ch.hotbar)) P.hotbar = ch.hotbar.slice(0, 9).map(owSlotNorm); while (P.hotbar.length < 9) P.hotbar.push(null);   // MP-05-03b: the server's hotbar
+  P.cx = { survey: {}, pins: [], track: null, mark: false, doors: {} }; owQuestState(ch.quests || {}); P.batch = null; owDoors(world, w.doors); owTiles(world, w.tiles); owFixtures(w.fixtures); owGates(w.gates); owFields(world, w.fields); if (Array.isArray(ch.hotbar)) P.hotbar = ch.hotbar.slice(0, ONP.HOTBAR_SLOTS || 12).map(owSlotNorm); hotbarFill(P);   // MP-05-03b: the server's hotbar, all twelve (controls stage 1: the page kept only nine, and the next sync cut the server's tail)
   WS = SIM.create({ clock: () => GT, onError: e => console.error(e) }); simAdopt(P);
   if (typeof hwServer === 'function') hwServer(w.hearthwake || null);   // Hearthwake: the realm's mode (the server decides; src/hearthwake.js)
   owGmDecor(w.gmdecor || null);   // SBX-8: a Game Master event's props in this realm
@@ -32808,7 +32907,7 @@ function owUse(id, u, on) {
   if (SF.CONSUMABLES[id] && SF.CONSUMABLES[id].blast) return owThrow(it);   // MP-05-03b
   owItemCmd('use', on ? { item: it.sid, on } : { item: it.sid });
 }
-/* Bandage other: the selected character, else the nearest one within 2 m (game.js firstAidOther) */
+/* Bandage other: the selected character only (controls stage 1: never the nearest stranger) */
 /* MP-05-03b: a cinder flask is thrown at the ground (game.js throwFlask): tap a point within 9 m; the server checks the reach, the
    sight and the cooldowns, spends it and bursts it after its fuse */
 function owThrow(it) {
@@ -33342,13 +33441,13 @@ function owHotbarSync() {
   if (owSend('hotbar', { slots })) ONW.hbSent = j;
 }
 function owBandOther() {
-  const s = P.sel; let t = s && s.kind === 'remote' && s.nid ? s : null;
-  if (!t) t = [...ONW.remotes.values()].filter(e => e.kind === 'remote' && dist(e, P) <= SF.FIRST_AID.range).sort((a, b) => dist(a, P) - dist(b, P))[0] || null;
-  if (!t) { log('Tap another player or a player ghost, then press Bandage other.', '#ffb070'); return; }
+  const s = P.sel, t = s && s.kind === 'remote' && s.nid ? s : null;   // controls stage 1: only the player you chose, never the nearest stranger
+  if (!t) { log('Select another player or a player ghost first, then press Bandage other.', '#ffb070'); return; }
   P.sel = t; owUse('bandage', null, t.nid);
 }
-function owUseSlot(i) {
-  const s = P.hotbar[i]; if (!s) { try { uiOpen('bag'); } catch (e) { } return; }
+function owUseSlot(i) { const s = P.hotbar[i]; if (!s) { try { uiOpen('bag'); } catch (e) { } return; } return owRunEntry(s); }
+/* one hotbar-style entry { k, id } online: what a slot, a bound key and a controller button all run (src/keys.js inputOnline) */
+function owRunEntry(s) {
   if (s.k === 'item' && (s.id === 'bandage' || SF.CONSUMABLES[s.id] || (SF.ITEMS[s.id] && SF.ITEMS[s.id].use === 'eat'))) return owUse(s.id);
   if (s.k === 'act' && s.id === 'bandother') return owBandOther();
   if (s.k === 'act' && s.id === 'tame' && ONW.pets) return owTame();   // MP-05-07
@@ -33363,7 +33462,8 @@ function owUseSlot(i) {
   if (s.k === 'act' && ONW.gather && s.id === 'camp') return owCamp();   // MP-05-05b
   if (s.k === 'act' && ONW.magic && s.id === 'meditate') return owMeditate();   // MP-05-06b
   if (s.k === 'spell' && ONW.magic) return castSlot(s.id);   // MP-05-06: the server prepares it (magic.js castSlot -> owCast)
-  log('Not available online yet: that slot.', '#ffb070');
+  if (s.k === 'act' && s.id === 'ride' && ONW.pets) return rideToggle();   // UOR-5c
+  log('Not available online yet: ' + (s.k === 'act' && typeof ABIL !== 'undefined' && ABIL[s.id] ? ABIL[s.id].n : 'that action') + '.', '#ffb070');
 }
 /* what the server says about a use: the line to show, numbers over heads, a potion's cooldown, being fed or poisoned */
 function owUseNews(p, a, t) {
@@ -34175,14 +34275,12 @@ function owEnded(note) {
 }
 function owLeave() { const L = ONW && ONW.L; if (L) { L.stop = true; try { if (L.ws) L.ws.close(1000, 'leave'); } catch (e) { } } location.assign('/?online=roster'); }
 /* online, only walking is live: other keys and HUD actions are held back here, before the offline handlers see them */
-addEventListener('keydown', e => { if (!ONW || e.target.matches('input,select,textarea')) return; if (ONW.items && OW_KEYS_ITEMS.has(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.stopImmediatePropagation(); e.preventDefault(); if (e.key === 'c' || e.key === 'C') { try { toggleEqWin(); } catch (x) { } } else uiOpen('bag'); refreshHud(); return; }
+addEventListener('keydown', e => { if (!ONW || e.target.matches('input,select,textarea') || e.target.isContentEditable) return;
   if (typeof HSU !== 'undefined' && HSU.on && /^(r|R|Enter|\[|\])$/.test(e.key)) return;   // placing a house: Turn (R), Place (Enter), the rod's plans ([ ]) belong to src/housing-ui.js, registered after this
-  const rk = typeof kbKeyOf === 'function' ? kbKeyOf('act:ride', 'r') : 'r';   // UOR-5c: the ride key (R by default) mounts and dismounts online too
-  if (rk && e.key.toLowerCase() === rk.toLowerCase() && !e.ctrlKey && !e.metaKey && !e.altKey) { e.stopImmediatePropagation(); e.preventDefault(); if (!e.repeat && ONW.pets) rideToggle(); return; }
-  const ik = typeof kbKeyOf === 'function' ? kbKeyOf('act:interact', 'e') : 'e';
-  if (ik && e.key.toLowerCase() === ik.toLowerCase() && !e.ctrlKey && !e.metaKey && !e.altKey) { e.stopImmediatePropagation(); e.preventDefault(); if (!e.repeat) owInteractNear(); return; }   // the interact key (E)
-  if (ONW.items && /^[1-3]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.stopImmediatePropagation(); e.preventDefault(); if (!e.repeat) owUseSlot(+e.key - 1 + (P.hbPage || 0) * 3); return; }   // the hotbar (MP-05-03): bandages, potions, food
-  if (ONW.combat && OW_KEYS_FIGHT.has(e.key)) { e.stopImmediatePropagation(); e.preventDefault(); if (e.key === ' ' && !e.repeat) owToggleArm(); else if (e.key === 'Tab' && !e.repeat) owToggleWar(); else if (e.key === 'Escape') { if (P.prep || P.held || P.meditating) owCancelCast(); else P.sel = null; } return; } if (!OW_KEYS.has(e.key)) { e.stopImmediatePropagation(); } }, true);
+  if (typeof inputResolve === 'function' && inputResolve(e)) return;   // controls stage 1: a binding (every spell, ability, window, slot, Q, F, E, R, Space, Tab, 1 2 3) goes on to the game's key handler, whose resolver runs it through its online adapter (src/keys.js inputOnline): never an offline rule
+  if (ONW.items && (e.key === 'i' || e.key === 'I') && !e.ctrlKey && !e.metaKey && !e.altKey) { e.stopImmediatePropagation(); e.preventDefault(); if (!e.repeat) uiOpen('bag'); refreshHud(); return; }   // I: the backpack too, online
+  if (ONW.combat && e.key === 'Escape') { e.stopImmediatePropagation(); e.preventDefault(); if (P.prep || P.held || P.meditating) owCancelCast(); else P.sel = null; return; }
+  if (!OW_KEYS.has(e.key)) e.stopImmediatePropagation(); }, true);   // online, only walking and the bound keys are live: other keys are held back here, before the offline handlers see them
 document.addEventListener('click', e => {
   if (!ONW) return; const ow = e.target.closest('[data-ow]'); if (ow) { e.preventDefault(); e.stopImmediatePropagation(); if (ow.dataset.ow === 'leave') owLeave(); else if (ow.dataset.ow === 'opts') { try { uiOpen('menu'); } catch (x) { console.error(x); } } else if (ow.dataset.ow === 'spells') { try { openPanel('spells'); } catch (x) { console.error(x); } } else if (ow.dataset.ow === 'res-shrine') owSend('resurrect', { at: 'shrine' }); else if (ow.dataset.ow === 'res-bound') owSend('resurrect', { at: 'bound' }); else if (ow.dataset.ow === 'report') lawReport(); return; }   // the PvP law: report a murderer
   const fb = e.target.closest('[data-a]'); if (fb && fb.dataset.a === 'atk' && ONW.combat) { e.preventDefault(); e.stopImmediatePropagation(); owToggleArm(); return; }
