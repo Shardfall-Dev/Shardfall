@@ -157,7 +157,8 @@
    "name": "Walk",
    "action": "Walk",
    "frames": 8,
-   "fps": 12
+   "fps": 12,
+   "shift_back_m": 0.05
   },
   {
    "name": "Run",
@@ -182,7 +183,13 @@
    "action": "Death",
    "frames": 8,
    "loop": false,
-   "drift_back_m": 0.1
+   "recentre": true,
+   "recentre_nudge": [
+    0.05,
+    0.05
+   ],
+   "shift_back_m": 0.15,
+   "drift_back_m": 0.6
   }
  ],
  "bestiary": {
