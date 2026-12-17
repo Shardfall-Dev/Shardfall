@@ -96,7 +96,7 @@
      "val": 2.5
     },
     "orePrice": 4,
-    "ingotPrice": 16
+    "ingotPrice": 17
    },
    {
     "id": "agapite",
@@ -112,7 +112,7 @@
      "val": 3
     },
     "orePrice": 4,
-    "ingotPrice": 16
+    "ingotPrice": 17
    },
    {
     "id": "verite",
@@ -128,7 +128,7 @@
      "val": 3.5
     },
     "orePrice": 4,
-    "ingotPrice": 16
+    "ingotPrice": 18
    },
    {
     "id": "valorite",
@@ -144,7 +144,7 @@
      "val": 4.5
     },
     "orePrice": 4,
-    "ingotPrice": 16
+    "ingotPrice": 19
    },
    {
     "id": "mithril",
@@ -160,7 +160,7 @@
      "val": 6
     },
     "orePrice": 4,
-    "ingotPrice": 16
+    "ingotPrice": 19
    }
   ],
   "woods": [

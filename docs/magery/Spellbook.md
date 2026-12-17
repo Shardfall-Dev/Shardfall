@@ -412,7 +412,7 @@ References: [Classic behavior](https://wiki.uosecondage.com/Mana_Drain)
 Classic words: Kal Ort Por. Shardfall chant: Call Spark Pass.
 Target: Owned marked rune. Range: 0 m. Reagents (one each): Black Pearl, Blood Moss, Mandrake Root.
 Effect: Move caster to bound coordinates.
-The rune pulls its bearer to its saved location. Check the origin, destination, encumbrance and 25 s PvP travel lock on release. The rune stays in the pack and can be used again.
+The rune pulls its bearer to its saved location. Check the origin, destination and encumbrance on release; a fight does not hold you back. The rune stays in the pack and can be used again.
 
 No standard spell-resistance roll. Bypasses Mirror Ward.
 Classic spell role and 1998 reagent recipe. Detailed status, duration, targeting and world-interaction choices are Shardfall settings unless a source is specified.

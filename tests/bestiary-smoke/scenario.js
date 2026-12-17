@@ -58,7 +58,7 @@
     for (let i = 0; i < 1500; i++) {
       const lh = P.lastHit, it = m.impactT; preTick(); S.update(.02); if (P.lastHit !== lh) dmgSeen++; if (m.impactT !== it) seen.strikes = (seen.strikes || 0) + 1; seen.died = seen.died || !!P.ghost; keepAlive();
       const p = S.bestiaryPose(m);
-      if (p.ph === 'walk') seen.walkCols.add(p.col);
+      if (p.ph === 'walk' || p.ph === 'run') seen.walkCols.add(p.col);   // a chasing horse gallops (A.run)
       const inAtk = ph => ph === 'windup' || ph === 'impact' || ph === 'recover';
       if (p.ph === 'windup' && !inAtk(prevPh)) atkRow = p.row;   // a new attack latches its own row
       if (p.ph === 'windup') { seen.windupCol = p.col; P.x += .01; }   // player shuffles mid-telegraph; the pose must not turn   // player shuffles mid-telegraph; the pose must not turn

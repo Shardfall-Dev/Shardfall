@@ -24,7 +24,7 @@ async function onApi(method, path, body, extra) {
 }
 
 const ON_AUTH_MSG = { cancelled: 'Sign-in was cancelled.', link_expired: 'That link has expired or was already used. Ask for a new one.', failed: 'Sign-in did not complete. Try again.',
-  unavailable: 'The sign-in service is unreachable. Try again shortly.', account_unavailable: 'This account cannot sign in.', different_account: 'That sign-in belongs to a different account; nothing was linked.',
+  unavailable: 'The sign-in service is unreachable. Try again shortly.', account_unavailable: 'This account cannot sign in.', account_banned: 'This account is banned. Sign in with your email and password to see why.', account_suspended: 'This account is suspended for now. Sign in with your email and password to see until when and why.', different_account: 'That sign-in belongs to a different account; nothing was linked.',
   open_in_same_browser: 'If you were confirming your email, it is confirmed — sign in below. Password reset links must be opened in the browser where you asked for them.', link_invalid: 'That link is not valid any more.' };
 
 /* ---- entering online play ---- */
@@ -116,8 +116,9 @@ function onConnect() {
     else if (m.type === 'notice') { L.notices = (L.notices || []).concat([m.p.text]).slice(-5); if (ONW) log('Game Master: ' + m.p.text, '#ffd27a'); }
     else if (m.type === 'say') { if (typeof chatHear === 'function') chatHear(m.p); }
     else if (m.type === 'pong') { if (typeof m.p.t === 'number') L.rtt = Math.round(performance.now() - m.p.t); L.tick = m.p.tick; }
-    else if (m.type === 'kicked') { L.stop = true; L.status = 'ended'; L.note = ({ taken_over: 'This character was opened in another window or device.', another_character: 'Another of your characters joined this realm.', session_ended: 'You were signed out.', character_deleted: 'This character was deleted.', account_closed: 'This account was closed.', server_restart: 'The server is restarting. Try again in a moment.', gm_kick: 'A Game Master removed you from the realm.' })[m.p.reason] || 'Disconnected by the server.'; if (m.p.reason === 'server_restart') L.stop = false; }
+    else if (m.type === 'kicked') { L.stop = true; L.status = 'ended'; L.note = ({ taken_over: 'This character was opened in another window or device.', another_character: 'Another of your characters joined this realm.', session_ended: 'You were signed out.', character_deleted: 'This character was deleted.', account_closed: 'This account was closed.', server_restart: 'The server is restarting. Try again in a moment.', gm_kick: 'A Game Master removed you from the realm.', banned: m.p.text || 'This account is banned.', suspended: m.p.text || 'This account is suspended.' })[m.p.reason] || 'Disconnected by the server.'; if (m.p.reason === 'server_restart') L.stop = false; }
     else if (m.type === 'error' && m.id === 'hello') { L.stop = true; L.status = 'ended'; L.note = m.p.message; }
+    else if (m.type === 'error' && m.p && m.p.code === 'muted') { if (ONW) log(m.p.message, '#ff9a7a'); }   // PL-11-01: a muted player is told why nobody hears them
     if (ONW) { if (L.status === 'ended') owEnded(L.note); else owBar(); return; }
     onLobbyPaint();
   };
@@ -229,7 +230,9 @@ const ON_PURGE = 7;
 /* ---- Game Master (v0.44): the server checks the GM password against its own secret hash; see server/src/gm/ ---- */
 async function onLoadGm() {
   ON.view = 'gm'; ON.busy = true; ON.gm = ON.gm || { players: null, off: false }; ccRender();
-  try { const st = await onApi('GET', '/api/gm/status'); ON.session.gm = st.gm; ON.gm.until = st.until; ON.gm.off = false;
+  try { const st = await onApi('GET', '/api/gm/status'); ON.session.gm = st.gm; ON.gm.until = st.until; ON.gm.off = false; ON.gm.mfa = st.mfa || null;
+    if (st.gm && (st.can || []).includes('sanction')) { try { ON.gm.sanctions = (await onApi('GET', '/api/gm/sanctions?active=1')).sanctions; } catch (e) { ON.gm.sanctions = null; } }   // PL-11-01
+    if (st.gm) { try { ON.gm.susp = await onApi('GET', '/api/gm/suspicions' + (ON.gm.suspAll ? '?all=1' : '')); } catch (e) { ON.gm.susp = null; } }   // PL-03-06
     ON.gm.players = st.gm ? (await onApi('GET', '/api/gm/players')).players : null; ON.gm.can = st.can || [];
     if (st.gm) { const q = await onApi('GET', '/api/gm/pages'); ON.gm.pages = q.pages; ON.gm.counts = q.counts; try { ON.gm.guides = (await onApi('GET', '/api/gm/guides')).guides; } catch (e) { ON.gm.guides = null; }   /* UOR-9c */ try { ON.gm.hw = await onApi('GET', '/api/gm/hearthwake'); } catch (e) { ON.gm.hw = null; } try { ON.gm.events = (await onApi('GET', '/api/gm/events')).events; } catch (e) { ON.gm.events = null; } } }   // SBX-8: live events   // MP-08d: the help queue; Hearthwake: the realm's winter-event mode
   catch (e) { if (e.status === 404) ON.gm.off = true; else if (e.status === 403) { ON.session.gm = false; ON.gm.players = null; } else ON.err = e.message; }
@@ -238,8 +241,12 @@ async function onLoadGm() {
 function onGmHtml() {
   const G = ON.gm || {}; if (ON.busy && !G.players) return '<p class="ccnote">Loading…</p>';
   if (G.off) return '<p>Game Master is not set up on this server.</p><p class="ccnote">The server owner turns it on with the GM_PASSWORD_HASH secret (docs/server/GAME_MASTER.md).</p>';
-  if (!ON.session.gm) return `<p class="ccnote">Signed in as your account. Enter the Game Master password to unlock GM tools for this session.</p>
-    <form class="onform" data-f="gmlogin" novalidate>${onField('on-gmpw', 'Game Master password', 'password', 'autocomplete="current-password" required maxlength="256"')}<div class="ccmenu"><button class="ccb pri big" type="submit"${ON.busy ? ' disabled' : ''}>Unlock GM tools</button></div></form>`;
+  if (!ON.session.gm) { const mf = G.mfa || {}, en = G.enrol;   // PL-11-02: GM tools need the code from an authenticator app (always on the public realm)
+    return `<p class="ccnote">Signed in as your account. Enter the Game Master password${mf.required ? ' and the 6-digit code from your authenticator app' : ''} to unlock GM tools for this session.</p>
+    <form class="onform" data-f="gmlogin" novalidate>${onField('on-gmpw', 'Game Master password', 'password', 'autocomplete="current-password" required maxlength="256"')}${mf.required ? onField('on-gmcode', 'Authenticator code', 'text', 'inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6"') : ''}<div class="ccmenu"><button class="ccb pri big" type="submit"${ON.busy ? ' disabled' : ''}>Unlock GM tools</button></div></form>
+    ${mf.required ? (en ? `<div class="ccsec"><div class="cchd"><span>Set up your authenticator</span></div><p class="ccnote">Add this key to an authenticator app (scan the code or type the key), then enter the 6-digit code it shows.</p>${en.qr ? `<img alt="Authenticator QR code" src="${onEsc(en.qr)}" width="180" height="180">` : ''}<p><code>${onEsc(en.secret || '')}</code></p>
+      <form class="onform" data-f="gmmfa">${onField('on-gmmfa', 'Code from the app', 'text', 'inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6"')}<button class="ccb sm" type="submit">Confirm</button></form></div>`
+      : `<p class="ccnote">No authenticator yet? ${ccBtn('on-gmenrol', 'Set up authenticator', {}, 'sm')} (you may be asked to sign in again first)</p>`) : ''}`; }
   const ps = (G.players || []).slice().sort((a, b) => a.name.localeCompare(b.name));
   return `<p class="onmsg">Game Master tools are unlocked${G.until ? ' until ' + onEsc(new Date(G.until).toLocaleTimeString()) : ''}. ${ccBtn('on-gmout', 'Lock GM tools', {}, 'sm')}</p>
     ${G.hw ? `<div class="ccsec"><div class="cchd"><span>Hearthwake (winter event)</span></div><p class="ccnote">Now ${G.hw.on ? 'running' : 'not running'} (${G.hw.mode === 'auto' ? 'by the calendar, ' + SF_HEARTHWAKE.WINDOW.from[1] + ' December to ' + SF_HEARTHWAKE.WINDOW.to[1] + ' January' : 'forced ' + G.hw.mode}). Everyone online sees the change at once; a restart goes back to the server's setting.</p><div class="ccmenu">${SF_HEARTHWAKE.MODES.map(m => ccBtn('on-gmhw', m === 'auto' ? 'By the calendar' : m === 'on' ? 'Force on' : 'Force off', { m }, 'sm' + (G.hw.mode === m ? ' pri' : ''))).join(' ')}</div></div>` : ''}
@@ -248,7 +255,35 @@ function onGmHtml() {
     ${onGmPagesHtml(G)}
     ${onGmGuidesHtml(G)}
     ${onGmEventsHtml(G)}
+    ${onGmSuspicionsHtml(G)}
+    ${onGmSanctionsHtml(G)}
     <p class="ccnote">Skills and stats stay in the offline GM menu; online, items go through compensations (grant, revoke) and event chests, which the economy journal records.</p>`;
+}
+/* PL-11-01 (server/src/gm/sanctions.ts): mute and suspend (moderators) or ban (admins) a player's whole account, always with a
+   reason the player is shown; the list shows the sanctions in force, each with Lift. */
+function onGmSanctionsHtml(G) {
+  const can = G.can || []; if (!can.includes('sanction')) return '';
+  const xs = G.sanctions || [], kinds = can.includes('ban') ? ['mute', 'suspend', 'ban'] : ['mute', 'suspend'];
+  const one = x => `<div class="ccgi"><b>${onEsc(x.kind)}</b> ${onEsc(x.characters || x.accountId)} <span class="ccnote">${x.until ? 'until ' + onEsc(new Date(x.until).toLocaleString()) : 'permanent'} · ${onEsc(x.reason)}</span> ${x.kind !== 'ban' || can.includes('ban') ? `<form class="onform" data-f="gmlift" data-id="${x.id}">${onField('on-sxlift-' + x.id, 'Why it is lifted (kept in the record)', 'text', 'maxlength="500" autocomplete="off"')}<button class="ccb sm" type="submit">Lift</button></form>` : ''}</div>`;
+  return `<div class="ccsec"><div class="cchd"><span>Mutes, suspensions and bans (${xs.length} in force)</span></div>
+    <form class="onform" data-f="gmsanction" id="on-sxform">${onField('on-sxname', 'Character name (exact)', 'text', 'maxlength="40" autocomplete="off"' + (G.sxname ? ` value="${onEsc(G.sxname)}"` : ''))}<div class="ccfield"><label class="cclab" for="on-sxkind">What</label><select id="on-sxkind">${kinds.map(k => `<option value="${k}">${k}</option>`).join('')}</select></div>${onField('on-sxhours', 'Hours (mute, suspend)', 'number', 'min="0.1" max="8760" step="0.1" value="24"')}${onField('on-sxwhy', 'Reason (the player is shown it)', 'text', 'maxlength="500" autocomplete="off"')}<button class="ccb sm" type="submit">Apply to the account</button></form>
+    ${xs.length ? xs.map(one).join('') : '<p class="ccnote">None in force.</p>'}</div>`;
+}
+/* PL-03-06 (server/src/gm/watch.ts, gm/suspicions.ts): the suspicious-activity log. The server flags gold, item and skill gains,
+   trades, movement and actions sent too fast, failed sign-ins and many accounts from one address; it never acts by itself. A
+   moderator reads the flag, marks it reviewed with a note, and may fill the character into the mute/suspend form below. */
+function onGmSuspicionsHtml(G) {
+  const S = G.susp; if (!S) return '';
+  const can = G.can || [], open = Object.values(S.open || {}).reduce((a, b) => a + b, 0), fs = S.flags || [];
+  const who = x => x.characterName || (x.characters ? 'account of ' + x.characters : x.signal === 'signin_failed' ? 'one address (hashed)' : x.accountId || '—');
+  const det = x => { const d = x.detail || {}; return d.accounts ? d.accounts.length + ' accounts' : d.op ? 'last: ' + d.op : d.last ? 'last: ' + d.last : d.mfa ? 'code' : ''; };
+  const per = m => m >= 1440 ? (m / 1440) + ' d' : m >= 60 ? (m / 60) + ' h' : m + ' min';
+  const one = x => `<div class="ccgi"><b${x.severity === 'high' ? ' style="color:#ff9a7a"' : ''}>${onEsc(x.label)}</b> ${onEsc(who(x))}${x.sanctions ? ` <span class="ccnote">(${onEsc(x.sanctions)} in force)</span>` : ''}
+    <span class="ccnote">${onEsc(String(x.value))} in ${per(x.minutes)} (limit ${onEsc(String(x.limit))}) · ${onEsc(new Date(x.at).toLocaleString())}${det(x) ? ' · ' + onEsc(det(x)) : ''}</span>
+    ${x.reviewedAt ? `<span class="ccnote">Reviewed: ${onEsc(x.reviewNote || '')}</span>` : can.includes('sanction') ? `<form class="onform" data-f="gmsusp" data-id="${x.id}">${onField('on-susp-' + x.id, 'What you found (kept in the record)', 'text', 'maxlength="1000" autocomplete="off"')}<button class="ccb sm" type="submit">Mark reviewed</button>${x.characterName || x.characters ? ' ' + ccBtn('on-sxfill', 'Mute or suspend…', { n: x.characterName || x.characters.split(', ')[0] }, 'sm') : ''}</form>` : ''}</div>`;
+  return `<div class="ccsec"><div class="cchd"><span>Suspicious activity (${open} to review)</span></div>
+    <p class="ccnote">Flags the server raised; nothing was done to the player. Look before you act.${S.watch && !S.watch.secretThresholds ? ' This server runs on the development limits (SUSPICION_THRESHOLDS is not set).' : ''} ${ccBtn('on-suspall', G.suspAll ? 'Only to review' : 'Show reviewed too', {}, 'sm')}</p>
+    ${fs.length ? fs.map(one).join('') : '<p class="ccnote">Nothing to review.</p>'}</div>`;
 }
 /* SBX-8 (server/src/gm/events.ts, gm/eventroutes.ts): live events. A moderator starts an event and, inside it, raises named groups of
    existing creatures (they drop nothing), heralds who cry a line and props from the town kit; stopping the event takes them all
@@ -346,6 +381,9 @@ async function onClick(c, d) {
     if (c === 'on-evhgone') { await onApi('POST', '/api/gm/events/herald/remove', { eventId: d.ev, herald: d.h }); ON.msg = 'Herald gone.'; return onLoadGm(); }
     if (c === 'on-evdgone') { await onApi('POST', '/api/gm/events/decor/remove', { eventId: d.ev, decor: d.d }); ON.msg = 'Prop taken away.'; return onLoadGm(); }
     if (c === 'on-gmhide') { const r = await onApi('POST', '/api/gm/hide', { on: d.on === '1' }); ON.msg = r.unseen ? 'You are unseen. Any act shows you.' : 'You are seen again.'; return onLoadGm(); }
+    if (c === 'on-suspall') { ON.gm.suspAll = !ON.gm.suspAll; return onLoadGm(); }   // PL-03-06
+    if (c === 'on-sxfill') { ON.gm.sxname = d.n; ON.msg = 'Name filled into the mute/suspend form below.'; ccRender(); const el = document.getElementById('on-sxform'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center' }); return; }
+    if (c === 'on-gmenrol') { ON.gm.enrol = await onApi('POST', '/api/gm/mfa/enroll', {}); ON.msg = ''; return; }   // PL-11-02
     if (c === 'on-gmkick') { await onApi('POST', '/api/gm/kick', { characterId: d.id }); ON.msg = 'Removed from the realm.'; return onLoadGm(); }
     if (c === 'on-pgclaim') { await onApi('POST', `/api/gm/pages/${+d.id}/claim`, {}); ON.msg = 'Page claimed. The player is told.'; return onLoadGm(); }   // MP-08d
     if (c === 'on-pggoto') { await onApi('POST', `/api/gm/pages/${+d.id}/goto`, {}); ON.msg = 'Your character is there.'; return onLoadGm(); }
@@ -375,7 +413,13 @@ async function onSubmit(form) {
       const pw = v(f === 'reset' ? 'on-pw' : 'on-npw'); if (pw.length < 10) throw { message: 'The password needs at least 10 characters.' }; if (f === 'reset' && pw !== v('on-pw2')) throw { message: 'The two passwords differ.' };
       await onApi('POST', '/api/auth/password', { password: pw }); await onRefreshSession(); ON.msg = 'Your password has been changed.'; return f === 'reset' ? onLoadRoster() : onLoadAccount();
     }
-    if (f === 'gmlogin') { if (!v('on-gmpw')) throw { message: 'Enter the Game Master password.' }; await onApi('POST', '/api/gm/login', { password: v('on-gmpw') }); ON.session.gm = true; ON.msg = 'Welcome, Game Master.'; return onLoadGm(); }
+    if (f === 'gmlogin') { if (!v('on-gmpw')) throw { message: 'Enter the Game Master password.' }; const code = v('on-gmcode').replace(/\s/g, ''); await onApi('POST', '/api/gm/login', Object.assign({ password: v('on-gmpw') }, code ? { code } : {})); ON.session.gm = true; ON.msg = 'Welcome, Game Master.'; return onLoadGm(); }
+    if (f === 'gmmfa') { const code = v('on-gmmfa').replace(/\s/g, ''); if (!/^\d{6}$/.test(code)) throw { message: 'Enter the 6-digit code.' }; await onApi('POST', '/api/gm/mfa/confirm', { factorId: ON.gm.enrol.factorId, code }); ON.gm.enrol = null; ON.msg = 'Authenticator set up. Now unlock GM tools with the password.'; return onLoadGm(); }   // PL-11-02
+    if (f === 'gmsusp') { const id = +form.dataset.id, note = v('on-susp-' + id).trim(); if (note.length < 3) throw { message: 'Write what you found in a few words.' }; await onApi('POST', `/api/gm/suspicions/${id}/review`, { note }); ON.msg = 'Marked reviewed.'; return onLoadGm(); }   // PL-03-06
+    if (f === 'gmlift') { const id = +form.dataset.id, why = v('on-sxlift-' + id).trim(); if (why.length < 8) throw { message: 'Give the reason in a sentence.' }; await onApi('POST', `/api/gm/sanctions/${id}/lift`, { reason: why }); ON.msg = 'Lifted.'; return onLoadGm(); }   // PL-11-01
+    if (f === 'gmsanction') { const kind = v('on-sxkind'), name = v('on-sxname').trim(), why = v('on-sxwhy').trim(); if (!name) throw { message: 'Name the character.' }; if (why.length < 8) throw { message: 'Give the reason in a sentence.' };   // PL-11-01
+      const b = { kind, characterName: name, reason: why }; if (kind !== 'ban') b.minutes = Math.max(1, Math.round((+v('on-sxhours') || 0) * 60));
+      await onApi('POST', '/api/gm/sanctions', b); ON.gm.sxname = null; ON.msg = kind === 'mute' ? 'Muted.' : kind === 'ban' ? 'Banned.' : 'Suspended.'; return onLoadGm(); }
     if (f === 'pgclose') { const id = +form.dataset.id, note = v('on-pgnote-' + id).trim(), reply = v('on-pgreply-' + id).trim(); if (note.length < 3) throw { message: 'Write what was done in a few words.' }; await onApi('POST', `/api/gm/pages/${id}/close`, Object.assign({ note }, reply ? { reply } : {})); ON.msg = 'Page closed.'; return onLoadGm(); }   // MP-08d
     if (f === 'evstart') { const n = v('on-evnew').trim(); if (n.length < 3) throw { message: 'Name the event.' }; await onApi('POST', '/api/gm/events', { name: n }); ON.msg = 'Event started.'; return onLoadGm(); }   // SBX-8
     if (f === 'evspawn') { const ev = form.dataset.ev, why = v('on-evloot-' + ev).trim(), b = Object.assign({ eventId: ev, type: v('on-evtype-' + ev).trim(), count: Math.max(1, Math.min(20, +v('on-evn-' + ev) || 1)) }, onGmAt(v('on-evat-' + ev)));
@@ -407,7 +451,8 @@ function onWorldSource() {
   const stairs = []; for (const o of STAIRS) { const k = o.y * W + o.x, house = STOREY_STAIRK.size && STOREY_STAIRK.get(k) === o; if (house || map[k] === T.SD || map[k] === T.SU) stairs.push([o.x, o.y, o.to.x, o.to.y, house ? 1 : 0]); }
   stairs.sort((a, b) => b[4] - a[4]);   // stable: house stairs first, each kind in STAIRS order
   const doors = DOORS.map(d => [d.x, d.y, d.axis === 'z' ? 1 : 0, d.col[0], d.col[1], d.col[2], d.col[3]]);
-  return { W, H, tiles: map, blk: BLK, soft: SOFT, rects, stairs, doors, ecol: ECOL, setDoors: open => { for (const d of DOORS) setDoor(d, open); }, shrines: SHRINES.map(s => ({ id: s.id, x: s.x, y: s.y })),
+  const sight = []; rects.forEach((r, i) => { if (SIGHT_R.has(r)) sight.push(i); });   // O-01: the colliders that are sight walls (town kit walls and corners)
+  return { W, H, tiles: map, blk: BLK, soft: SOFT, rects, stairs, doors, sight, ecol: ECOL, setDoors: open => { for (const d of DOORS) setDoor(d, open); }, shrines: SHRINES.map(s => ({ id: s.id, x: s.x, y: s.y })),
     gameStand: (x, y) => canStand({ kind: 'player' }, x, y),
     monStand: (x, y) => canStand({ kind: 'mon' }, x, y),
     population: onPopulationSource,
@@ -2173,7 +2218,7 @@ function owBannerPanel() {
     if (a.later) h += `<p class="note">${a.later | 0} away will be asked when they next come into the world.</p>`;
     h += `<div class="acts">${btn('bwconfirm', 'Swear the guild', {}, 'ac')}${btn('bwview', 'Not now', {})}</div>`;
   } else if (far) h += '<p class="note">Stand at the banner stone to swear or resign.</p>';
-  else if (!mine && ghActive()) h += `<div class="acts"><button class="btn sm" disabled aria-disabled="true" title="Greenhands cannot join the war">Swear to the ${esc(S.name)}</button></div><p class="note">Greenhands cannot join the war. Your Greenhand standing ends after 5 hours of play, or say "I renounce my Greenhand standing" twice to give it up now.</p>`;   // playtest 2026-12-12: greyed with its reason (the server refuses a Greenhand's swear)
+  else if (!mine && ghActive()) h += `<div class="acts"><button class="btn sm" disabled aria-disabled="true" title="Greenhands cannot join the war">Swear to the ${esc(S.name)}</button></div><p class="note">Greenhands cannot join the war. Your Greenhand standing ends after 5 hours of play, or say "I WANT TO REVOKE MY GREENHAND STATUS" twice to give it up now.</p>`;   // playtest 2026-12-12: greyed with its reason (the server refuses a Greenhand's swear)
   else if (!mine) h += `<div class="acts">${btn('bwswear', 'Swear to the ' + esc(S.name), {}, open[side] ? 'ac' : '')}</div><p class="note">Only one character of an account may be sworn. A guildmaster swears the whole guild; a member of a guild cannot swear alone. Leaving takes 7 days, and you may not swear again for 7 days after.</p>`;
   else if (!b.resigning) h += `<div class="acts">${btn('bwresign', b.guild ? 'Resign the guild from the side' : 'Resign from the side', {})}</div><p class="note">You stay sworn, and an enemy, for 7 days after you resign.</p>`;
   if (mine && !b.resigning) {   // BW-05: the daily gift to a member of your side you have chosen
@@ -3208,7 +3253,7 @@ function owInteract(survey) {
   if (!survey && ONW.bannerOn && owTrapNear(1.5)) return openPanel('bwtraps');   // BW-08b: a side trap you can see beside you
   if (!survey && nearBeacon()) return owBeacon();   // MP-05-10c: game.js interact → useBeacon
   if (!survey && ONW.chests && owDevice()) return;   // MP-05-09b: a lever or a chest beside you (game.js interactExtra, src/liarskeep.js lkInteract)
-  if (!survey && ONW.craft && !(sel && sel.kind === 'node' && owNodeDist(sel) <= owNodeReach(sel))) { const st = nearestStation(['forge', 'anvil', 'bench', 'still', 'fire']); if (st) return openCraft(st.k, !!st.home); if (typeof fnStationRefused === 'function' && fnStationRefused()) return; }   // MP-05-05: game.js interact; SBX-1b: home stations
+  if (!survey && ONW.craft && !(sel && sel.kind === 'node' && owNodeDist(sel) <= owNodeReach(sel))) { const st = nearestStation(['forge', 'anvil', 'bench', 'still', 'fire', 'spin', 'loom']); if (st) return openCraft(st.k, !!st.home); if (typeof fnStationRefused === 'function' && fnStationRefused()) return; }   // MP-05-05: game.js interact; SBX-1b: home stations
   if (!ONW.gather) return log('Gathering is not online on this server.', '#ffb070');
   if (sel && sel.kind === 'node') { if (owNodeDist(sel) <= owNodeReach(sel)) return owGatherAt(sel, survey); if (survey) return log('Move within 2 m.'); }
   if (survey) return log('Select a rock face or a tree to survey.');

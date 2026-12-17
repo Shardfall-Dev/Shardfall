@@ -4,6 +4,80 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — The architect checks what you can carry (QA v0.311 P2)
+
+- Buying a house deed checks the backpack as it will be once the coins paid from it are gone, before anything is charged: 79,000 gold carried at STR 45 (197.5 of 197.5 wt) now buys a 30,000 cottage and leaves 122.75 wt, instead of "Too heavy to carry". A backpack too full for the deed is refused with nothing taken from the pack or the bank (offline it was charged).
+- Selling a deed back still pays 70 %, but the coins the character cannot carry go straight into the bank instead of leaving them Immobile (the corner longhouse's 98,000 gold is 245 wt). Call taken for the owner; see `docs/design/HOUSING.md`.
+- `server/src/world/economy.ts` (`buyDeed`, `sell`, `deedPayPack`), `src/housing-offline.js`. Tests: `tests/server/unit/deed-capacity.test.ts`, `tests/housing-smoke/deed-buyback.py`.
+
+## v0.315 — Security audit fixes (PL-05-02)
+
+The launch security audit's confirmed findings, fixed with regression tests (`tests/server/pl05-security.test.ts`, all seven fail on the old code). Full report: `docs/security/PL05_AUDIT_2026-12-17.md`.
+
+- A character in the world (playing, lingering after a logout, in its reconnect grace) or still being saved cannot be deleted (409 `in_world` / `saving`). Every item write locks its characters' rows first and is refused whole if one was deleted.
+- A murder reported after the killer left the world (an inn, its own secure camp) is still counted, once, on the killer's row.
+- The Game Master password hash runs only for allow-listed accounts and one at a time; `/api/ready` shares one probe for 5 s; character creation is limited per address, not per cookie.
+- New character names cannot pass for staff or the king ("Game Master", "GM …", "Admin", "Lord Scottish", "Seer"…) or mix Latin with Cyrillic or Greek letters. House names drop bidi and zero-width characters. Rune tome commands check their item ids. A hidden character opening a door is no longer named to watchers. Open sockets recheck their session with Supabase Auth. The dev compose services listen on 127.0.0.1 only.
+
+## v0.315 — PvP rules before launch: moongate escape, Greenhands help no outlaws, walls stop sight
+
+Owner calls of 2026-12-17 on the PL-05 security audit (O-01, O-02, O-03; full text in `docs/STANDING_DECISIONS.md`).
+
+- **Moongates stay an escape route.** Nothing changed in play: the public moongates, a Rune Gate and Rune Recall never refused a traveller fresh from a fight, offline or online, and now that is the rule on record (no PvP travel lock, so gates cannot be camped). Rune Recall's spellbook text no longer promises a 25 s lock.
+- **A Greenhand cannot help criminals or murderers** (`shared/greenhand.js` `aidRefusal` / `dealRefusal`, `src/greenhand.js` `ghAidRefusal`, `World.ghAid` / `ghDeal`): no heal, cure, boon, ward, Night Sight, veil, bandage or Restore Life on a grey or red (friendly area spells pass over them), and no trade window or party with one, whoever asks. The refusal is the prompt: say "I WANT TO REVOKE MY GREENHAND STATUS" twice.
+- **The revoking line is the owner's:** "I WANT TO REVOKE MY GREENHAND STATUS", twice within 30 s, any case. The old "I renounce my Greenhand standing" no longer works. Wiki, site guide and banner-war refusal updated.
+- **Town walls and shut doors stop sight** (O-01): the town kit's walls and corner posts (`SF_COLLISION.SIGHT_WALL`) and closed doors now block line of sight in the game (`los`) and on the server (`Population.los`) through one shared test, `SF_COLLISION.sightCut`. Spells, arrows, melee and Blink Step no longer pass through buildings online, and creatures no longer see through them. The exported world carries which colliders are sight walls (`sight` in the world header, part of the hash), so `server/data/` is re-exported (`tools/export-world.py`, world hash changes; nothing else moved) and `tools/release-manifest.js` rerun.
+- Tests: `tests/server/unit/pvp-rules-pl05.test.ts` (heal/boon/bandage refused with the prompt, trade and party both ways, walls and doors stop the server's sight, a bolt across a wall is refused), `tests/greenhand.test.js` and `tests/greenhand-smoke/run.py` updated for the new line and the aid rule.
+
+## v0.315 — A suspicious-activity log for moderators (online)
+
+Launch row PL-03-06. Moderators had no way to see a cheat in progress. The server now flags activity worth a look and never acts
+by itself (`server/src/gm/watch.ts`, `server/src/gm/suspicions.ts`, docs `docs/server/SUSPICIOUS_ACTIVITY.md`, additive migration
+`20261217040000_suspicious_activity.sql`). Built on the sanctions of PL-11-01 below.
+
+- **Signals**, each a count in a sliding window, one flag when it passes its limit: gold gained fast (net of gold put down),
+  items gained from elsewhere fast, skill gains by use, many trades and vendor deals, movement intents faster than the tick (a
+  speed hack's only way in), actions over the rate limit, failed sign-ins from one address, wrong Game Master passwords or codes,
+  many accounts from one address. Addresses are kept only as a keyed hash.
+- **The limits are a host secret** (`SUSPICION_THRESHOLDS`); the public defaults are for development, and the server says so in
+  its log, `/api/metrics` and the GM panel when the secret is missing.
+- **GM panel**: a "Suspicious activity" list (observers read; moderators mark a flag reviewed with a note, and "Mute or suspend…"
+  fills the character into the sanctions form). Every read and review is audited. Each flag is a warn log line and counts in
+  `/api/metrics` (`suspicion`, aggregates only) for the realm watch's alerts.
+- The bot soak fails if any flag is raised.
+- Tests: `tests/server/unit/suspicion-watch.test.ts`, `tests/server/suspicions.test.ts` (new).
+
+## v0.315 — Bans, suspensions, mutes and Game Master two-factor sign-in (online)
+
+Launch rows PL-11-01 and PL-11-02. The online realm had no way to keep a harasser or a cheater out, and a Game Master needed only
+a password.
+
+- **Sanctions on an account** (`server/src/gm/sanctions.ts`, docs `docs/server/SANCTIONS.md`, additive migration
+  `20261217030000_account_sanctions.sql`): a moderator mutes (up to 30 days) or suspends (up to 365 days), an admin bans for good,
+  always with a reason the player is shown. A mute refuses overhead speech and notice-board posts; a suspension or ban refuses
+  sign-in, ends every session and removes the player from the world at once with the reason. Lifting keeps the record. Everything
+  is in the audit log for the GM and for the player's account, and it all survives a restart (the server reads the table).
+  The online GM panel has a form and the list of sanctions in force.
+- **Two-factor for Game Masters** (PL-11-02): with `GM_REQUIRE_MFA` (always on in production and staging; the server refuses to
+  start with it off there) every GM route needs the session at Supabase assurance level aal2. The GM panel sets up an
+  authenticator app once and then takes its 6-digit code with the GM password. No code, no authenticator, a wrong code, an
+  unreadable token or an unreachable sign-in service all refuse (fail closed).
+- Tests: `tests/server/sanctions.test.ts` (new), `tests/server/unit/gm-roles.test.ts`.
+
+## v0.315 — Merchant payouts never carry you past your limit (launch QA 12-17, finding 3)
+
+- Selling to a keeper used to add its gold to the backpack with no carrying check, offline (market on and off) and online. Now the full payout still arrives, but the coins that fit go to the backpack and the rest straight into the bank, with a line saying so (the architect's deed buy-back rule, #596). One switch, `SF.PAYOUT_OVERFLOW` in `src/equipment.js` (`'bank'` default, `'refuse'` refuses the sale before anything moves); game `ACT.sell` and server `economy.ts sell` (plain and trade-good paths) both use `EQ.payGold` / `EQ.payRefused`.
+- Tests: `tests/server/unit/sell-capacity.test.ts` (6, red on main), `tests/backpack-smoke/sell-weight.py` (runs in the backpack job); the D-03 purse test now counts pack + bank.
+
+## v0.315 — A dead pack animal's load comes up in trips (launch QA 12-17)
+
+- When a pack horse or mule dies, is released or runs wild, its pack falls as a pile; five loads of ore merged into one stack heavier than you can carry used to be stuck: **Take**, **Half** and **Take all** all refused and the pile crumbled after 10 minutes. Now Take and Half take the most of that stack that fits ("You take 71 of 300: the rest is too heavy to carry"), and **Take all** no longer stops at the first refusal: it takes every whole thing that fits first (a light valuable behind a heavy stack is not left), then as much of the rest as fits. The same for any body or pile, offline and online.
+- Never over the carrying limit, never more than asked, nothing when not one unit fits; a non-stacking item never splits. Range, loot rights, crimes, expiry and the journal are unchanged. Rules `SF.EQ.pickupMost` / `SF.EQ.takeAll` (`src/equipment.js`), server `World.itemOp` take/takeall. Tests: `tests/server/unit/pack-pile.test.ts` (death, release, loyalty loss, two looters, expiry, conservation), `tests/equipment.test.js`, pack pile section of `tests/pet-smoke/run.py`.
+
+## v0.314 — the horse's fall fits its cell
+
+The mounted and wild horse sheets (`horse`, `horse_over`) are re-rendered so no frame is cut by the 160 px cell: the dying horse no longer slides out of its frame as it rolls onto its side, and two walk frames no longer touch the bottom. `tools/sprites3d/sf_render.py` gains `recentre` (keeps a falling body over its anchor), `recentre_nudge` and `shift_back_m` (set for the horse in `configs/horse_ride.json`). Before and after: `docs/art/horse/death_cell_fit.png` (the odd rows are before). The bestiary smoke test allows no border touches again.
+
 ## Play
 
 **Online:** every merge to `main` runs all checks (`.github/workflows/ci.yml`) and, if they pass, publishes the newest build on GitHub Pages (`.github/workflows/pages.yml`): `https://shardfall-dev.github.io/Shardfall/`. The repository is public and Pages is enabled (source: GitHub Actions). On iPhone, Share → Add to Home Screen gives it an app icon.
@@ -37,6 +111,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `src/dyebooks.js` — dye tubs and writable books (`SF.DYE`, `SF.BOOK`): pure rules, run by the game and the server; `src/dyebooks-ui.js` draws the tub and book panels. Design: `docs/design/DYE_TUBS_AND_BOOKS.md`.
 - `src/disguise.js` — disguise kits (`SF.DISGUISE`, SBX-6): pure rules run by the game and the server; `src/disguise-ui.js` puts them on and takes them off in the game. Design: `docs/design/DISGUISE_KITS.md`.
 - `src/furniture.js`, `src/furniture-ui.js` — furniture (SBX-1a): the pieces, their items and recipes, turning and nudging (`SF.FURN`, pure, run by the game and the server); the pieces drawn standing in houses and the Storage window's arrange buttons. Design `docs/design/FURNITURE.md`.
+- `src/textiles.js` — textiles (CRAFT-06, `SF.TEXTILE`, pure, run by the game and the server): wool, flax, yarn and linen thread, spinning and weaving into cloth at the spinning wheel and loom (home stations), the bedroll and dye tub recipes. Design: `docs/design/TEXTILES.md`.
 - `src/craft-ui.js` — the crafting window (CRAFT-14a, `docs/design/CRAFTING_UI_SPEC.md`): one window per station (two panes on a wide screen, one on a phone or the Deck at Handheld size), search over the whole catalogue, Ready and ★ filters, last made, the Normal / Exceptional outcome from `SF.craftOutputs`, tool uses; presentation only, Make is the game's own `cmake`. Test: `python3 tests/craft-ui-smoke/run.py Shardfall_vX.html`.
 - `src/housing-offline.js` — player houses in the single-player game (MP-08h-08): Oswin Marl's deeds, the survey judged in the game, the house in the save (`houses`, format 11), lock downs, upkeep on play time and the fall. Rules `shared/housing.js`; building, ghost and bar `src/housing-ui.js`.
 - `shared/weather.js`, `src/weather.js` — weather (UOR-9a): seeded regional rain, storms, fog and northern snow (`SF_WEATHER`, shared with the server), drawn and heard by `src/weather.js`; Options → Weather.
@@ -96,6 +171,8 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `src/liarskeep.js` — Liar's Keep (tier 2), the ruined tower of illusions on Moonglen: three levels added to `LEVELS` after Hollowdeep's, halls and passages from its own seeded stream, mimic chests, false walls opened by levers, rock faces that roll from `SF.DUNGEON_ORE` lk1–lk3, creatures by level (harder with depth), the False King (a scaled, gold-painted, crowned boss mummy that splits into reflections) and props from the `keep-v1` Blender kit (`docs/art/ENVKIT_KEEP_V1.md`). Test: `python3 tests/liarskeep-smoke/run.py Shardfall_vX.html`.
 - `src/giltmaw.js` — Gilt Maw (tier 4), the serpent-swallowed treasury above Vespar: three levels added to `LEVELS` after Liar's Keep's (south-east sea pockets), halls and passages from its own seeded stream, trapped chests, hoard piles that pay gold, wake serpents and curse the greedy (`GM_GREED`), rock faces that roll from `SF.DUNGEON_ORE` gm1–gm3, creatures by level (harder with depth), the Gilded Wyrm (a scaled, gold-painted boss giant serpent that calls its brood) and props from the `keep-v1` Blender kit. Test: `python3 tests/giltmaw-smoke/run.py Shardfall_vX.html`.
 - `src/storeys.js` — two-storey buildings (Building shapes Stage 4): upper floors as sealed sea pockets linked by stairs, drawn over their buildings a storey up; `STOREY_PLAN` names the buildings. Test: `python3 tests/storeys-smoke/run.py Shardfall_vX.html`.
+- `src/paperdoll-art.js` — painted gear layers for the paper doll (generated: `python3 tools/art-pipeline/build_paperdoll_gear.py --embed` from `assets/art/creation/paperdoll-v1/gear/`).
+- `src/paperdoll.js` — the painted paper doll: the creation portrait dressed in worn gear (Character window) and the read-only paper doll of another player or NPC (double-click).
 - `src/creation-ui.js` — the title screen and the four-step character creator (identity and appearance, profession, stats and skills, town and review) with the live portrait and world-sprite preview; it starts the game loop.
 - `src/equipment-ui.js` — the equipment UI: paper doll window, backpack (search, sorts, filters, split and merge, virtualized grid), item tooltips with comparison, drag and drop, context menu, the Armor crafting category.
 - `src/hud-ui.js` — the HUD UI (v0.29): the delayed item tooltip, the item information popup with actions and drop confirmation, one popup manager (Escape order, outside taps never reach the world) and the compact target frame with its retention rules (`TARGET_RETAIN`).
@@ -187,6 +264,8 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/e2e/network_flow.py` — a desktop and a phone player against the real stack, the phone behind a bad network (a proxy in the script: 100/200/400 ms latency, a silent network switch, offline/online, short and long background): correct resume, each player seen once, a gold drop applied exactly once: `python3 tests/e2e/network_flow.py` (`E2E_WEBKIT=1` for the iPhone 13 profile in WebKit)
 - `tests/gm-smoke/run.py` — Game Master in Chrome, desktop and phone: a wrong password refused, a test hash accepted, the shipped hash is a hash; every creature, role and item in the menu, armor by family; spawning mobs and NPCs and removing them; a whole valorite platemail set; 100 bandages by search; all skills to 100 and one to any value; stats within the cap; god mode, unseen, heal, gold, teleport; the save holds no GM flags and reloads: `python3 tests/gm-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 - `tests/server/gm.test.ts`, `tests/server/unit/gm.test.ts` — Game Master on the server: hashing and config, sign-in needs a session and the password (CSRF, audit, never logged), the allow-list, rate limit, elevation ending with the session, GM tools and a player refused.
+- `tests/server/suspicions.test.ts`, `tests/server/unit/suspicion-watch.test.ts` — the suspicious-activity log (PL-03-06): every signal flags once at its limit, net gold, hashed addresses, the limits from the host secret, moderators review and observers read, audit, metrics carry counts only.
+- `tests/server/sanctions.test.ts` — bans, suspensions and mutes (PL-11-01) and GM two-factor (PL-11-02) against the real server and local Supabase Auth: speech and board posts refused, the player in the world removed with the reason, sign-in refused, admin-only bans, lifting, audit rows, a restart, the GM sign-in stepped up to aal2 with a TOTP code, fail closed.
 - `tests/abeerdoom-smoke/run.py` — Abeerdoom in Chrome: the plan as built, the Crownlands added without moving old towns, every interior, door and anchor reachable on foot, bridges with no water walking, the five timed walks, a deposit at West Bank withdrawn at East Bank after a reload (one copy), Lord Scottish's audience, keepers and guards, old saves in place, drawing cost against Mynoc: `python3 tests/abeerdoom-smoke/run.py Shardfall_v0.113.html`.
 - `tests/chat-smoke/run.py` — overhead chat in Chrome: Enter opens the one-line input, typing never moves or acts, Enter says it over your head, Escape cancels, expiry, burst limit, 100-character cut, a server line over the right character, the phone Say button: `python3 tests/chat-smoke/run.py Shardfall_v0.113.html`
 - `tests/loot-smoke/run.py` — loot and carving guards in Chrome (ghost, stale window, pending open, expired body, reclaim, ghost HUD body), and through `steal_persist.py` stolen creature loot across save and reload (SF-QA-024): `python3 tests/loot-smoke/run.py Shardfall_v0.113.html`
@@ -204,52 +283,187 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/ships-smoke/run.py` — player ships in Chrome: the shipwright's deeds, placing by the Abeerdoom quay with two keys, boarding and the deck's edges, the tillerman's orders and carrying you, only the key holder commands, the hold, a save made aboard, going ashore, dry dock, sinking, the helm bar: `python3 tests/ships-smoke/run.py Shardfall_v0.254.html`
 - `tests/world-smoke/trade_goods.py` — trade goods offline in Chrome: one home keeper, the shop panel, a town's falling pay as it is flooded, the plain buy-back at home, demand saved, loaded and recovering.
 - `tests/server/unit/towntrade.test.ts` — town price gaps (SBX-5, `shared/towntrade.js`) and trade goods (routes, bounds, the bot farm): the table's bounds, no shop-to-shop loop for any good of any shop in any town, the gaps at real counters, a hauler bounded by the purse (in `npm run test:unit`)
-- `tests/greenhand.test.js` — the Greenhand standing's pure rules (`shared/greenhand.js`): 5 hours, renouncing twice, damaged records are veterans, the harm and loot rules: `node tests/greenhand.test.js`
+- `tests/greenhand.test.js` — the Greenhand standing's pure rules (`shared/greenhand.js`): 5 hours, revoking twice, no help for greys and reds, damaged records are veterans, the harm and loot rules: `node tests/greenhand.test.js`
 - `tests/greenhand-smoke/run.py` — the Greenhand standing in Chrome: green name, a hostile creature holds back until struck, death keeps the belongings and carries the ghost, another's kill waits two minutes, no attacking the innocent, renouncing, the time running out, reload, old saves are veterans: `python3 tests/greenhand-smoke/run.py Shardfall_v0.253.html`
 - `tests/nameplate-smoke/run.py` — overhead names in Chrome: every drawn actor named with nothing selected, measured heights (rat, person, troll, boss), notoriety, hostility and ownership colours and tags, zoom, six overlapping rats, deterministic layout, selection, hidden / invisible / not drawn, ghost, Menu → Names, phone portrait and landscape, save and reload: `python3 tests/nameplate-smoke/run.py Shardfall_v0.113.html [chrome] [screenshot-dir]`
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.113.html`
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
-- `tests/craft-ui-smoke/run.py` — the crafting window (CRAFT-14a) in Chrome: desktop two panes, outcome and odds equal to the rules, tool uses, maker's mark, search over the whole catalogue, favourites, Ready, last made, HUD clear, WASD; landscape and upright phones (one pane, Back); Steam Deck with its controller at Handheld and Normal sizes: `python3 tests/craft-ui-smoke/run.py Shardfall_v0.311.html [chrome] [--shots DIR]`
+- `tests/craft-ui-smoke/run.py` — the crafting window (CRAFT-14a) in Chrome: desktop two panes, outcome and odds equal to the rules, tool uses, maker's mark, search over the whole catalogue, favourites, Ready, last made, HUD clear, WASD; landscape and upright phones (one pane, Back); Steam Deck with its controller at Handheld and Normal sizes: `python3 tests/craft-ui-smoke/run.py Shardfall_v0.315.html [chrome] [--shots DIR]`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
-## vNEXT — The architect checks what you can carry (QA v0.311 P2)
+## v0.314 — Lord Scottish's royal armour, and jewellery on the paper doll
 
-- Buying a house deed checks the backpack as it will be once the coins paid from it are gone, before anything is charged: 79,000 gold carried at STR 45 (197.5 of 197.5 wt) now buys a 30,000 cottage and leaves 122.75 wt, instead of "Too heavy to carry". A backpack too full for the deed is refused with nothing taken from the pack or the bank (offline it was charged).
-- Selling a deed back still pays 70 %, but the coins the character cannot carry go straight into the bank instead of leaving them Immobile (the corner longhouse's 98,000 gold is 245 wt). Call taken for the owner; see `docs/design/HOUSING.md`.
-- `server/src/world/economy.ts` (`buyDeed`, `sell`, `deedPayPack`), `src/housing-offline.js`. Tests: `tests/server/unit/deed-capacity.test.ts`, `tests/housing-smoke/deed-buyback.py`.
+Lord Scottish wears his own armour: blackened plate with gilded edges, a crimson cape, a white fur collar and a gold crown (`tools/art-pipeline/blender/make_royal.py`, sheets `outfit_royal`). It is looks only: no item exists, so nobody else can own it. His paper doll (second click on him) is painted too: the armour, cape and crown as their own layers for both bodies, with a gauntleted fist for a held weapon (`gear/<m|f>-{suit-royal,helm-royal_crown,fist-royal}.webp`). Rings, bracelets and necklaces now show in gold on the painted paper doll when armour does not cover them; they are too small to show on the world figure.
 
-## vNEXT — One crafting window with search, favourites and the outcome side by side (CRAFT-14a)
+## v0.314 — Painted paper doll in game; the creator preview follows hair and skin
+
+## v0.313 — Bowcraft and fletching: shafts, feathers, arrows (CRAFT-10)
+
+- Fletching is a chain now: cut a log into a **bundle of shafts** at a workbench, then a bundle, **10 feathers** and an iron shard make **40 arrows or bolts**. Feathers come from carving harpies (10–20) and every fletcher sells them; Ash's arrow lesson lends ten.
+- Arrows stay 1 gold in shops and no shop buys them back, so fletching cannot make gold from NPCs; exceptional arrows are prestige only. Offline and online use the same rules; test `tests/server/unit/fletching.test.ts`; design `docs/design/CRAFTING_BOWCRAFT.md`.
+
+## v0.313 — Player crafting pays over NPC shops (CRAFT-16a)
+
+- Owner calls, 2026-12-16: weapons, armour, clothes and work tools bought from a shop are **Poor, shop-made** (a Poor work tool has 75 uses); plate, chainmail tunics and leggings, helms beyond the bascinet and the great two-handed weapons are no longer sold by any shop.
+- A crafted good's list price now follows its materials (`SF.applyRefPrices`, never below the old price): a ringmail tunic 362, a bascinet 302, a knife 24. Shops still pay from the old price and never more than 70 % of what the materials cost a grandmaster, so maps, high-circle scrolls and cooked food no longer make gold at a shop; arrows and bolts are not bought.
+- Nothing a player already owns changes. Offline and online use the same rules (`src/pricing.js`); `node tools/crafting/registry.js --gate`; test `tests/server/unit/pricing.test.ts`; design `docs/design/PLAYER_ECONOMY_ARCHITECTURE.md` section 8.
+
+## v0.313 — Dungeon entrances worth finding
+
+## v0.314 — Saves keep up with 100+ players (server, PL-04-08)
+
+The realm saved every character, trade, ground and world change one at a time, so at 100 players on a database one network hop away saves fell a minute behind (`docs/server/LOAD_POPULATION.md`). The save queue is now ordered per key (`server/src/realtime/savequeue.ts`): each character's writes still land in the order they happened, and anything that passes between characters or touches the realm's own rows (the ground, a trade, a vendor, a contract, a house, guilds, the banner war, heralds) goes through the realm's key in order, but unrelated characters save side by side, up to 8 at once. The living world's saves are barriers (they wait for everything before them; everything after waits for them). A write that finds at its turn that it carries more than it was queued for is queued again behind those keys. A repeated item write of a character joins the one still waiting. Shutdown waits for every save as before.
+
+- `tests/server/unit/savequeue.test.ts` — the queue alone: overlap, per-key order with failures, two-key jobs, barriers, lanes, requeue, idle and drain (in `npm run test:unit`).
+- `tests/server/save-lanes.test.ts` — on a real database: one character's write stuck in the database does not hold up another's, its own later writes land in order, a world save waits for it, and repeats join the waiting write.
+
+## v0.314 — Dungeon entrances worth finding
+
+The overworld mouths of all six dungeons are now Ludo 3D landmarks rendered through the envkit instead of the old procedural stub: a drowned chapel arch with its bell (Sunken Bell, inside its old ruined enclosure), the masked gatehouse (Liar's Keep), the timber-braced mine adit with its ore cart (Hollowdeep), the golden serpent's jaws (Gilt Maw), the weeping-angel mausoleum (Sorrowstone) and the black dragon-skull gate (Wyrmhold). Each stands behind its stair tile with a collider, so nothing about entering changes. Pieces `en_*` live in the existing kits (`PASS4` in `tools/envkit/kit_blender.py`, GLBs in `assets/art/ludo/dungeons/v4/`, 27 Ludo credits); placement is `DG_ENTRANCE` in `src/frontier.js` and `genBellSite` in `src/game.js`.
+
+## v0.314 — Weapons sit in the hand (re-rendered, the code shift removed)
+
+The weapons that floated beside the body (scimitar, sai, maul, staffs and others) had been rendered against the old Idle, Walk and Run animations. Every weapon sheet is re-rendered in Blender on both bodies against the current ones (`build_hero3d.py`, weapon jobs, `--force`), so the runtime shift (`src/weapon-grip.js`, `tools/art-pipeline/fit_weapon_grip.py`) is gone. Idle weapon frames off the hand are back to the longsword's level (about 12%, grips hidden behind the body).
+
+## v0.314 — Male trousers close at the knee
+
+Art only. A bare band showed at the knee of the male trousers: the hidden body core used for layer stacking has a wide band at the knee that stuck out through the trouser leg and cut a hole in it. The `legs` piece slot no longer uses the core as a holdout (`pieces.no_core_slots` in `hero3d_v1.json`, read by `build_hero3d.py`); every male leg piece was re-rendered. Before/after: `docs/art/knee/`.
+
+
+## v0.314 — Lunge clips stay inside the sprite cell
+
+Art only. `Thrust1h` and `Polearm` carried the body out of its 128 px cell in every outfit (mostly on the female body). The importer has a new `#stay` flag on a clip (`import_ludo_base.py`): the root keeps its first-frame ground position, the arms still lunge. Both clips use it on both bodies, and every outfit, helmet, shield and piece sheet was re-rendered (`build_hero3d.py --clips Thrust1h,Polearm --force`). Long polearm weapon sheets (spear, pike, lance, staves) still touch the cell edge because the weapon itself is longer than the cell; that needs a bigger cell and is left alone.
+
+
+## v0.314 — A real bow draw and release
+
+Art only. The archer now plays a proper Ludo-animated draw instead of the old single-pose Bow clip, on both bodies: notch, draw, hold, release, return, with the bow in the left hand (`hand: "L"` in `armor_sets_v1.json`, new `hand` key in `make_armor_set.py`). No limb is drawn in code.
+
+- Clip: three Ludo presets (`bow_notch_quaternius`, `bow_aim_neutral_quaternius`, `bow_shoot_quaternius`, 1.5 credits) in `assets/art/ludo/hero-male-clips/v1.3.0`, played in order by `import_ludo_base.py` (`+` joins files, `file@a:b` keeps seconds a to b). The female body reuses them (same skeleton).
+- Re-rendered with `build_hero3d.py --clips Bow --force` on the owner's PC: every outfit, helmet, shield, piece and the bow weapons, both bodies. Before/after: `docs/art/bow/`.
+
+## v0.314 — Your hairstyle and beard on your traveller
+
+The figure in the world wears the hairstyle and beard chosen in the creator, in the chosen colours: long, pageboy, ponytail, receding and mohawk (men), buns and pigtails (women), and mustache, goatee, vandyke, short and long beards. They are grey overlay sheets rendered in Blender for every animation and direction (`tools/art-pipeline/blender/make_hair.py`, jobs `hair_*` and `beard_*` in `build_hero3d.py`) and tinted by the game. Helmets still hide hair; closed helms hide beards too. Robes and other whole outfits keep their rendered hair under the overlay.
+
+## v0.314 — Seated riders on a real-size horse (UOR-5d)
+
+The horse is re-rendered in Blender at real proportions (2.1 m to the ears beside a 1.8 m person, same camera and pixels per metre as the hero sheets, so `artScale` is 1 and nothing is scaled at run time) and replaces the old pony-sized sheet for wild, pet and ridden horses. A mounted player or NPC sits in a riding seat (`tools/art-pipeline/blender/mount_pose.py`, pose JSON in `assets/art/ludo/ride-pose/`): upright, thighs down the horse's sides, knees bent, hands forward. The `Ride` clip is rendered for every outfit, helmet, shield, neck, belt and piece. A second sheet, `horse_over` (the horse rendered with the rider as a holdout), is drawn over the rider, so the far leg is hidden by the horse's body. No new Ludo credits (the existing horse model). The horse has its own walk and gallop cycles (`run` in its layout; `quadruped.run` in `configs/horse_ride.json`), and the rider moves with them frame for frame (`Ride` walk, `RideRun` gallop: leaning forward, up out of the saddle). Held weapons are not drawn while mounted. Pictures: `docs/art/riding/`.
+
+## v0.314 — Painted spell effects
+
+Spells land with pixel-art flipbooks over the existing effects: rolling fire bursts (Fireball, Explosion, Flamestrike, meteor), a forked bolt from the sky (Lightning, Chain Lightning), rising healing light, sharp impact stars (Magic Arrow, Harm, Energy Bolt) and a churning orb for spells in flight. The sheets are made by `tools/art-pipeline/make_vfx.py` (no Ludo) and recoloured with each spell's palette. Presentation only; hits and timers are unchanged.
+
+## v0.314 — Painted paper doll in game; the creator preview follows hair and skin
+## v0.313 — Painted paper doll in game; the creator preview follows hair and skin
+
+- **Creator preview:** the small world figure in character creation now follows your hair colour, a bald head and your skin tone (it used to draw one fixed figure with only the shirt tinted). Your own figure in the world gets the same hair, bald and skin look. The 3D sheets have one hairstyle and no beards, so other hairstyles and beards are not in the world figures yet (the creator says so); they need hair and beard renders in Blender on the owner's PC.
+- **Painted paper doll:** the Character window shows the creator's painted portrait wearing what you wear: chest, arms, gloves, leggings, boots and gorget of plate, chain, ring, leather, studded, bone and dragon; ten helmets; four shields; all in their material colour (valorite is blue). Weapons hang from the right hand, closed into a fist round the grip: one painting per family (sword, curved sword, dagger, axe, great axe, mace, hammer, polearm, spear, staff, bow, crossbow), the metal in its material colour, sized to the body. The arm stays the suit's own, so the sleeve, gauntlet or bare skin always matches what is worn; the fist is the worn gloves' own (painted per set), or a bare fist in your skin tone. Anything outside those families falls back to the gear art. Under a helmet the head is drawn bald so hair does not poke through. The 3D world figure stays as a small inset. Pieces with no painted layer yet (robes, cloaks, tabards, aprons, jewellery) are listed under the doll as "Not painted yet".
+- **Other people's paper dolls:** in peace, double-click (or double-tap) another player, an adventurer or a townsperson to open their paper doll: their painted figure, name and title, and their worn pieces. Online it uses the look and gear the server already sends. Escape or × closes it; it closes when they leave.
+- Art: Ludo `editImage` picks of the creation figures (14 suits, 20 helmets, 8 shields, 16 fists) and 12 `createImage` weapon paintings, about 106 credits with retries, owner-approved; `tools/art-pipeline/build_paperdoll_gear.py --embed` cuts them into layers (`assets/art/creation/paperdoll-v1/gear-pack/`, `src/paperdoll-art.js`). No save change.
+- `src/paperdoll.js`, test `tests/paperdoll-smoke/run.py` (painted doll per set, valorite colour, every weapon has a held painting and every glove set a fist on both bodies, a townsperson's doll, Escape).
+
+## v0.313 — Every new character starts in Abeerdoom
+
+- The creator has no start-town step any more: its last step is **Review**, which says every traveller begins in Abeerdoom, the royal capital (owner, 2026-12-17). Offline and online.
+- Online the server ignores any town a client sends and creates the character in Abeerdoom (`START_TOWN`, default `abeerdoom`; any other value except `chosen` in the test suite refuses to start). Existing characters keep their town and position. No save change.
+- Tests: `tests/server/start-town.test.ts` (a sent town is ignored, a missing town is fine, an existing character keeps its town, production refuses `chosen`); `tests/creation-smoke/run.py` (no town choice, the new character is bound to Abeerdoom).
+
+## v0.313 — Server security updates: web framework and WebSocket library (launch PL-05-01)
+
+- `fastify` 5.8.5 → 5.12.10, `ws` 8.21.3 → 8.23.3, `@fastify/static` 8.2.0 → 11.0.0: clears all 3 high and 2 moderate `npm audit --omit=dev` advisories (one is a memory-exhaustion attack on WebSocket servers). Nothing changes for players.
+- Fastify 5.12 stopped honouring a bare proxy hop count (`TRUST_PROXY=1`): every player would have shared the proxy's address, so the per-address connection and rate limits would have become realm-wide. `server/src/config/trust-proxy.ts` keeps the hop count but believes forwarded addresses only when the direct peer is a private address (Fly.io's proxy); a client that reaches the server directly is never believed. Tests: `tests/server/unit/trust-proxy.test.ts`, `origin-lock.test.ts`.
+
+## v0.313 — Website fixes from the launch audit (no game change)
+
+Website and wiki only. The launch website audit of 2026-12-16 (branch `qa/launch-website-audit-2026-12-16`,
+`docs/audits/LAUNCH_WEBSITE_QA_2026-12-16.md`) found the site pointing search engines at the old development host, an empty
+gallery, dead links, a drawer that would not close and internal references in the text.
+
+- One public address, `site/content/site.json` (`https://anniabreen.com/`): canonical links, Open Graph (with image size and
+  alt), Twitter cards, structured data (WebSite + VideoGame on home, NewsArticle on dispatches) and both sitemaps come from it;
+  `--origin=` builds a preview. `tools/site/root_files.js` writes the root `robots.txt`, a sitemap index and a root 404 page
+  (`pages.yml`).
+- The screenshot gallery is built from all 45 records of `site/content/screenshots.json` (subject filter, a viewer that closes
+  on Escape and gives focus back, staged scenes labelled); the home page leads with the trailer, three calls to action, a short
+  pitch and four pictures from the game; the Mage and Tamer cards link to their guides; the law card shows Greenhand.
+- The trailer keeps its 16:9 box while loading and, if the video fails, brings the poster back with a message and a direct link.
+  The phone contents drawer has a close button, closes on Escape or a tap outside, keeps focus inside while open.
+- Copy checked against the code: the creator's starting town (Abeerdoom by default, others selectable), "up to three" starting
+  skills, Greenhand (account-wide online, no stealing either way), the offline build vs the online realm (FAQ). Feature-row
+  ids, PR numbers and repository paths removed from every public page; status tables lose their "Rows" column.
+- Release gate: `--release=fixture.json` builds a gate state without touching `release.json`; an open gate needs an
+  `https://` play address, an unknown state fails the build.
+- Tests: `tests/check-site.py` gains checks for the host of every canonical/OG URL and sitemap entry, internal references,
+  row-id columns, the news archive, the gallery count, the four cards' links, one h1 per page, doubled titles, and open/closed
+  gate fixtures. New browser suite `tests/site-smoke/pages.py` (CI `sitepages`): every site and wiki page at 1366 and 390 px
+  with no page error, console error, failed request or sideways scroll; a crawl of every local link; seven screen sizes; the
+  drawer, the gallery and the trailer (playing and failing).
+- Website at the domain root (owner, 2026-12-17): `anniabreen.com/` is the website, the wiki stays at `/wiki/`, and the
+  offline single-player build moves to `/play/` (the playtest link is now `anniabreen.com/play/`). Old `/launch/…` pages and
+  the old root `Shardfall_v….html` redirect (stub pages plus the root 404), `robots.txt` keeps search engines out of `/play/`.
+  The online Play button stays off until the owner opens the realm. `check-site.py` and `pages.py` check the redirects, the
+  `/play/` build and that no page links the game.
+- The published game is locked (owner, 2026-12-17: nobody may play it while the website is shown): `tools/site/lock_game.js`
+  gzips and encrypts the build (AES-256-GCM, PBKDF2-SHA-256 key) into `play/game.bin` behind a small password page that
+  decrypts it in the browser and remembers the key on that device. The password is the repository secret `PLAY_PASSWORD`
+  (never committed); without it Pages publishes a closed page and no game. The site has no offline button while it is locked.
+  Limit: the repository is public and holds the built game, so this closes the website, not GitHub.
+
+## v0.312 — Website and wiki tables fit the page
+
+Website and wiki only (no game change). The owner saw Magery's spell rows hundreds of pixels tall and other tables scrolling sideways.
+
+- `site/src/js/site.js` fits every table to its column: a table too wide (or with a squeezed column) first tries a compact setting, then becomes one card per row with each cell under its column's name (`site.css` `t-compact`, `t-stack`). Without scripts the old sideways scroll stays. The wiki's two bare trade tables get their wrapper.
+- `tests/site-smoke/tables.py` (in the CI browser suites) builds the site and wiki and opens all 44 pages with tables at 1280 and 390 px: no table wider than its box, no page wider than the screen, no squeezed cell. Before the fix: 53 problems; after: 0.
+
+## v0.313 — Tailoring from the field: wool, flax, spinning wheel and loom (CRAFT-06)
+
+- Crafting Master Plan V2.0 stage CRAFT-06 (`docs/design/TEXTILES.md`, rules `src/textiles.js` `SF.TEXTILE`). Carving a sheep gives 2-3 wool; the farms' crop rows are forage grounds that give flax (no skill, no tool, offline and online).
+- A spinning wheel turns 1 wool into 3 balls of yarn or 1 flax into 3 spools of linen thread; a loom weaves 4 of either into 6 cloth, the same cloth every garment takes. Both are home stations (`spin`, `loom`) like the SBX-1b forge: Carpentry makes them of any wood, the tailor sells them (300 and 500 gold), and locked down they work for the house's owner, co-owners and friends.
+- New recipes: the bedroll (Tailoring 20, six cloth and two straps) and the dye tub (Carpentry 40, pine and iron). Neither pays more at a keeper than its inputs cost. The keepers still sell cloth, bedrolls and tubs (CRAFT-16 is the owner's call).
+- Bags (containers inside the backpack) are left for CRAFT-06b. Stand-in art until the owner's Blender pieces (`TEXTILES.md` §6). Tests: `tests/server/unit/textiles.test.ts`, the home-station test in `housing.test.ts`; `server/data` re-exported.
+
+## v0.313 — A news panel for the website (anniabreen.com/admin)
+
+Website only (no game change). Owner, 2026-12-16: edit the website news himself, from a phone.
+
+- `site/admin/`: Sveltia CMS (free, git-based). Publish commits the dispatch to `site/content/news/` on `main` and Pages rebuilds the site. Sign-in with a GitHub token (no setup) or a free Cloudflare Worker later (`site/admin/README.md`). Published at `/admin/` by `pages.yml`.
+- `.github/workflows/news-discord.yml` + `tools/site/news_discord.js`: a new dispatch is announced on Discord once the secret `DISCORD_NEWS_WEBHOOK` is set.
+- The site's front matter reader takes the YAML the panel writes (quoted text, block lists, folded lines); `check-site.py` checks it. Fixed on the way: `news/index.md` was listed as a dispatch called "index" on the home page, and a quoted title showed its quotes (Greenhand guide).
+
+## v0.312 — One crafting window with search, favourites and the outcome side by side (CRAFT-14a)
 
 - The station window is one window: on a computer the recipes sit on the left and the chosen recipe on the right; on a phone and on the Steam Deck at Handheld size it is one pane with Back. It never covers the player frame, minimap or action buttons when there is room beside them.
 - Search looks through every recipe in the game, not only this station's (a recipe made elsewhere says where). Filters: All, Ready (what you can make here now) and ★ favourites. The last recipe made at a station is one press away. Favourites are kept on this device, not in the save.
 - "One success makes" shows the Normal and the Exceptional piece side by side (name, maker's mark, weight, protection or damage, durability, tool uses, well-fed time), straight from the crafting rules; the tool line shows its metal and uses left of its maximum. Making is unchanged offline and online.
 - `src/craft-ui.js`, spec `docs/design/CRAFTING_UI_SPEC.md`, test `tests/craft-ui-smoke/run.py`.
 
-## vNEXT — Tools of any metal, with lasting uses (CRAFT-04)
+## v0.312 — Tools of any metal, with lasting uses (CRAFT-04)
 
 - The six work tools can be made: pickaxe, hatchet, smith tongs and skinning knife by Tinkering (any metal head), the sewing kit by Tailoring, the fishing rod by Bowcraft (any wood).
 - A tool's material and quality set its maximum uses (iron 100, valorite 200, exceptional ×1.5, mithril exceptional 338) and its weight; nothing else. Crafted tools show their maker.
 - Old tools keep the uses they have (never refilled); work-order fine tools count 300 and now sell in proportion to the uses left (CR-QA-005).
 
-## vNEXT — Carpentry: 46 new housing goods and a choice of wood (CRAFT-07)
+## v0.312 — Carpentry: 46 new housing goods and a choice of wood (CRAFT-07)
 
 Carpenters, tailors and tinkerers can make 46 more pieces for a home: wardrobes, a linen press, chest of drawers, weapon and bow racks, six market stalls, signposts and a notice board, planters and troughs, lanterns, banners and more (75 pieces in all). Every Carpentry piece made of logs takes any wood you can work, keeps it ("Oak bookcase"), can come out Exceptional, and turns and nudges in a house like the rest. They draw with the town's existing paintings for now; the dedicated wood paintings are a Blender kit waiting to be rendered. Rules: `src/furniture.js`; notes: `docs/design/FURNITURE.md` (CRAFT-07).
 
-## vNEXT — Alchemy as a trade: potion families, vials, kegs (CRAFT-09)
+## v0.312 — Alchemy as a trade: potion families, vials, kegs (CRAFT-09)
 
 - Crafting Master Plan V2.0 stage CRAFT-09 (`docs/design/ALCHEMY.md`, rules `src/alchemy.js` `SF.ALCH`, keg panel `src/alchemy-ui.js`). Potion families in strengths: healing (lesser, regular, greater), cure (lesser, regular), refresh (regular, greater), mana, strength and agility elixirs (regular, greater), night sight, explosion (regular, greater cinder flask); poison keeps its four strengths. Stamina and mana tonics are now brewable. 12 new alchemy recipes and one carpentry recipe; every new potion is player-made only.
 - Empty vials are blown at a forge from gathered reed ash and shell dust (Alchemy 20, four a batch). The potion keg (Carpentry 45) holds 100 potions of one kind, one quality and one maker: pouring in gives the vials back, drawing needs an empty vial, it weighs what it holds, and it never mixes, so pouring cannot upgrade a potion. Offline and online (item ops `kegfill`, `kegdraw`).
 - PvP review: an exceptional healing, stamina or mana potion restores 5 % more; cures, elixirs, night sight, flasks, poisons and bandages are prestige only. Cooldowns and the shared gap are unchanged; elixirs follow the spells' one-strongest-boon rule, so a potion never stacks on a spell. A lesser antidote refuses greater and deadly poison and is kept.
 - No new buy-back arbitrage (40 % of each new list price is under its ingredient cost); manifests regenerated. Test: `tests/server/unit/alchemy.test.ts`.
 
-## vNEXT — Every crafted product can be Exceptional (CRAFT-03)
+## v0.312 — Every crafted product can be Exceptional (CRAFT-03)
 
 - Crafting Master Plan V2.0 stage CRAFT-03 (`docs/design/CRAFTING_QUALITY_ARCHITECTURE.md`): one quality profile per product (`SF.QPROFILE`, `SF.qualityOf` in `src/rules.js`). All 240 recipes can now come out exceptional at GM skill, capped per profile (gear and garments 45 %, heal/combat consumables and scrolls 30 %, refined goods 15 %); raw resources have no quality.
 - Exceptional and plain goods never share a stack; marked stacks merge only with the same maker; old items read as normal and keep stacking. No save format change.
 - Effects: gear as before; exceptional food keeps you well fed 25 % longer (offline and online); an exceptional work tool has 150 uses. Everything else is prestige, and shopkeepers pay the plain price for it.
 - Online: the stored-item check knows the shape of quality, maker's mark and tool uses. Test: `tests/server/unit/craft-quality.test.ts`.
 
-## vNEXT — Online crafting confirmed after commit (CRAFT-19a)
+## v0.312 — Online crafting confirmed after commit (CRAFT-19a)
 
 - **Fix (CRAFT-19a)**: an online crafting attempt or repair is now held to the same rule as an item command (MP-02-03). It is
   confirmed (`combat { k: 'saved', what: 'craft' }`) only once its write has committed; a failed write is told at once
@@ -258,14 +472,14 @@ Carpenters, tailors and tinkerers can make 46 more pieces for a home: wardrobes,
   still being written. A crash between the tell and the commit loses that one attempt only (inputs, tool and skill back; no
   piece, no lockbox key). Gateway `taskValue`, `World.valueTask`. Kill tests in `tests/server/craft-crash.test.ts`.
 
-## vNEXT — Supabase sees each player's address, not the server's
+## v0.312 — Supabase sees each player's address, not the server's
 
 Server and deploy only; the browser build is unchanged.
 
 - Every Supabase Auth call leaves from the realm's one address, so Supabase's per-address limits (sign-ins 30 per 5 minutes, token refreshes 150) were shared by the whole realm. With the new optional secret `SUPABASE_SECRET_KEY` (an `sb_secret_` key) and "Enable IP address forwarding" switched on in the Supabase project, calls made while serving a player carry that player's address in `Sb-Forwarded-For` (`server/src/auth/supabase.ts`, `authClientIp`). Without the key nothing changes. Admin calls (account deletion) still use the service key.
 - The phone deploy carries the new secret to Fly (`env-from-ci.ts`, `deploy.yml`); `check-env` warns while it is missing. `docs/server/LAUNCH.md` says where to make it. `tests/server/unit/supabase-forward.test.ts` (in `npm run test:unit`).
 
-## vNEXT — Crafting Master Plan V2.0 step 1, and the lockbox key fix
+## v0.312 — Crafting Master Plan V2.0 step 1, and the lockbox key fix
 
 - **Crafting audit and plan** (docs and a read-only tool): `tools/crafting/registry.js` writes the runtime recipe and item
   registry to `docs/crafting/manifests/`; audits in `docs/audits/CRAFTING_*.md`; designs, plan and stage tracker in
@@ -276,11 +490,11 @@ Server and deploy only; the browser build is unchanged.
 - **Fix (CR-QA-004)**: offline, a crafted trapped practice box is armed with its maker's Tinkering power again, as online (the line
   had slipped into a comment).
 
-## vNEXT — Every shop weapon can be crafted (CRAFT-05a)
+## v0.312 — Every shop weapon can be crafted (CRAFT-05a)
 
 - Battle axe, glaive, kryss, spear, mace, war axe and war hammer now have Blacksmithy recipes (any metal, the same weight-based rule as the other weapons). New cheap high-skill smithing products: clasps (skill 50) and buckles (skill 65). Offline and online share the rules; `server/data` re-exported by hand for the two prices, manifests regenerated. No save change.
 
-## vNEXT — Realm behind Cloudflare, and a deploy you can start from a phone
+## v0.312 — Realm behind Cloudflare, and a deploy you can start from a phone
 
 Server and deploy only; the browser build is unchanged. For the launch hosting the owner approved on 2026-12-15 (`docs/server/LAUNCH.md`).
 

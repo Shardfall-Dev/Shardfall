@@ -9,8 +9,10 @@
      · no other player may harm a Greenhand, and a Greenhand may harm no other player (nor an innocent townsperson);
      · a Greenhand may not steal, and may not loot a kill someone else made until LOOT_WAIT seconds after it fell;
        nobody else may loot a Greenhand's kill;
+     · may not help a criminal (grey) or a murderer (red): no heal, cure, boon, ward, bandage or return to life on them, no trade
+       and no party with them (owner, 2026-12-17); the refusal tells how to give the standing up (aidRefusal, LINES.aid);
      · leaves the world at once when logging out (no linger);
-     · it ends for good after PLAY_S seconds of play, or at once when the player renounces it (say RENOUNCE_LINE twice).
+     · it ends for good after PLAY_S seconds of play, or at once when the player revokes it (say RENOUNCE_LINE twice).
    State: { s: seconds played as a Greenhand so far, end: null | 'time' | 'renounced' | 'veteran' }.
    Offline the state is the character's (the save); online it is the account's, so a new character of an old account is not
    a Greenhand. Characters and accounts from before this rule start as 'veteran'. */
@@ -19,13 +21,14 @@
   if (typeof module !== 'undefined' && module.exports) module.exports = G; else root.SF_GREENHAND = G;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
-  const G = { VERSION: '1.0.0' };
+  const G = { VERSION: '1.1.0' };
   G.PLAY_S = 5 * 3600;        // owner, 2026-12-06: "first 5hrs of gameplay"
   G.LOOT_WAIT = 120;          // seconds before a Greenhand may loot a kill someone else made
   G.CONFIRM_S = 30;           // the renouncing line must be said again within this many seconds
   G.COLOR = '#3fd46a';        // the green name
   G.TAG = '(Greenhand)';
-  G.RENOUNCE_LINE = 'I renounce my Greenhand standing';
+  G.RENOUNCE_LINE = 'I WANT TO REVOKE MY GREENHAND STATUS';   // owner's words, 2026-12-17 (was "I renounce my Greenhand standing")
+  G.AID_NOTO = ['criminal', 'murderer'];   // whom a Greenhand may not help (owner, 2026-12-17)
   G.ENDS = ['time', 'renounced', 'veteran'];
 
   G.fresh = () => ({ s: 0, end: null });
@@ -49,8 +52,9 @@
   /* "3 h 12 min", "8 min", "under a minute" */
   G.leftText = g => { const m = Math.ceil(G.left(g) / 60); if (m <= 1) return 'under a minute'; const h = Math.floor(m / 60), r = m % 60; return h ? h + ' h' + (r ? ' ' + r + ' min' : '') : r + ' min'; };
 
-  /* the renouncing line, forgiving of case, spacing and a trailing stop; "status" is accepted for "standing" */
-  G.isRenounce = text => /^\s*i\s+renounce\s+my\s+greenhand(\s+(standing|status))?\s*[.!]*\s*$/i.test(String(text || ''));
+  /* the revoking line (owner, 2026-12-17: "I WANT TO REVOKE MY GREENHAND STATUS", said twice), forgiving of case, spacing and a
+     trailing stop; nothing else counts, the old renouncing line included */
+  G.isRenounce = text => /^\s*i\s+want\s+to\s+revoke\s+my\s+greenhand\s+status\s*[.!]*\s*$/i.test(String(text || ''));
   /* the two-step renouncing: the first line arms it, the same line within CONFIRM_S ends the standing.
      Returns 'armed' | 'renounced' | null (not a Greenhand). pending: the time the first line was said, kept by the caller. */
   G.renounce = (g, now, pending) => {
@@ -73,15 +77,27 @@
     if (o.looterGh && !(o.ago >= G.LOOT_WAIT)) return 'As a Greenhand you may loot another\'s kill only after two minutes.';
     return null;
   };
+  /* may a helper help someone (heal, cure, boon, ward, bandage, return to life, trade, party)? helperGh: the helper is a Greenhand;
+     noto: the other's notoriety ('innocent' | 'criminal' | 'murderer'). null when yes, else the prompt that says how to give the
+     standing up. otherGh/helperNoto: the same seen from the other side (a grey or red asking a Greenhand), for a two-way act */
+  G.aidRefusal = (helperGh, noto) => helperGh && G.AID_NOTO.includes(noto) ? G.LINES.aid : null;
+  G.dealRefusal = (o) => {
+    if (!o) return null;
+    if (o.meGh && G.AID_NOTO.includes(o.themNoto)) return G.LINES.aid;
+    if (o.themGh && G.AID_NOTO.includes(o.meNoto)) return G.LINES.aidThem;
+    return null;
+  };
   /* may a Greenhand steal? never (classic rule: no stealing from players or townsfolk) */
   G.stealRefusal = gh => gh ? 'A Greenhand may not steal.' : null;
 
   G.LINES = {
-    welcome: 'You are a Greenhand: for your first 5 hours of play creatures leave you be unless you strike first, other players cannot harm you, and you keep your belongings when you die. Say "' + G.RENOUNCE_LINE + '" to give it up early.',
+    welcome: 'You are a Greenhand: for your first 5 hours of play creatures leave you be unless you strike first, other players cannot harm you, and you keep your belongings when you die. Say "' + G.RENOUNCE_LINE + '" twice to give it up for good.',
     held: n => 'The ' + n + ' eyes you, but leaves a Greenhand be.',
     death: 'As a Greenhand you keep your belongings. Your spirit is carried to the nearest healer.',
-    armed: 'Say it once more within 30 seconds to give up your Greenhand standing for good.',
-    renounced: 'You have renounced your Greenhand standing. The realm will treat you as any other now.',
+    armed: 'Say it once more within 30 seconds to give up your Greenhand status for good.',
+    renounced: 'You have revoked your Greenhand status for good. The realm will treat you as any other now.',
+    aid: 'A Greenhand may not help criminals or murderers. To do it you must give up your Greenhand status for good: say "' + G.RENOUNCE_LINE + '" twice.',
+    aidThem: 'That is a Greenhand: they may not deal with criminals or murderers.',
     ended: 'Your time as a Greenhand is over. The realm will treat you as any other now.',
     notOne: 'You are not a Greenhand.'
   };

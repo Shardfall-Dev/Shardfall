@@ -33,7 +33,7 @@ the town you stand in will come for you. Grey is the law's way of saying: this p
 allowed to answer it.
 
 > **Box. Stealing.** Stealing from other players is open to everyone. There is no thieves' guild in Anniabreen and none is
-> planned. A theft that is seen makes the thief a criminal. *(row B8)*
+> planned. A theft that is seen makes the thief a criminal.
 
 ## Red: a murderer
 
@@ -48,8 +48,6 @@ If you die with five or more short counts, the healer who restores you takes a s
 It starts at ten per cent and rises 2.5 per cent for each count past five, never more than twenty per cent.
 
 > **Box. What you will not see.** The game never shows a player a count as a number. The colour of the name says it all.
-> *(row D1; `docs/design/PVP_LAW.md`)*
-
 ## Fighting back is lawful
 
 The law keeps a short memory on purpose. If someone attacks you, or your pet, you may fight them for two minutes, and nothing
@@ -66,7 +64,7 @@ Guards guard **towns**. A guard will not follow you into the wilds, and he will 
 road. That is not neglect. It is how the law was written.
 
 > **Box. Online and offline.** In the single-player game the same law governs townsfolk, adventurers and outlaws, so you can see
-> it work. Fighting other *players* needs the online world. *(rows D1, D2, D4)*
+> it work. Fighting other *players* needs the online world.
 
 ## Greenhands
 
@@ -75,12 +73,12 @@ criminal grey or a murderer red name still shows through. See [Death, loot and g
 
 ## Bounties
 
-A murderer may have a price. Bounties can be posted against reds, and only against reds; a blue or a grey cannot have one. *(row D10)*
+A murderer may have a price. Bounties can be posted against reds, and only against reds; a blue or a grey cannot have one.
 
 ## What is playable
 
-| | Single-player | Online | Rows |
-| --- | --- | --- | --- |
-| Notoriety, counts and guards | **Playable** | **Online · verified** | D1, D2 |
-| Fights between players | n/a | **Online · verified** | D4 |
-| Bounties on reds | **Playable** (read the board) | **Online · verified** (post and claim) | D10 |
+| | Single-player | Online |
+| --- | --- | --- |
+| Notoriety, counts and guards | **Playable** | **Online · verified** |
+| Fights between players | n/a | **Online · verified** |
+| Bounties on reds | **Playable** (read the board) | **Online · verified** (post and claim) |

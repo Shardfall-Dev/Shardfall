@@ -248,11 +248,9 @@ function hoSell(u) {
   /* the server's number (SF_HOUSING.buyBack, economy.ts deedBack): 70 % of the plan's price, outside the keeper's purse and the market.
      Never a deed for less than its worth: anything but a whole positive sum refuses the sale and keeps the deed (bug 2026-12-14: 1 gold) */
   const g = HOX.buyBack(k); if (!Number.isSafeInteger(g) || g <= 0) return log('Oswin cannot price that deed. Keep it.', '#ffb070');
-  P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++;
-  /* QA v0.311 P2 (as the server's economy.ts deedPayPack): what the character cannot carry goes into the bank, never Immobile */
-  const room = SF.EQ.capFor(P).kg - SF.containerKg(P.pack), each = SF.ITEMS.gold.kg, toPack = each > 0 ? Math.max(0, Math.min(g, Math.floor((room + 1e-9) / each))) : g;
-  if (toPack) SF.addItem(P.pack, SF.newItem('gold', toPack)); if (g - toPack) SF.addItem(P.bank, SF.newItem('gold', g - toPack));
-  log(`Oswin buys the deed back for ${gb(g)} gold${g - toPack ? `: ${gb(g - toPack)} of it, more than you can carry, goes into your bank` : ''}.`, '#ffe08a'); snd('loot.coin'); save(); renderPanel(true);
+  const heavy = SF.EQ.payRefused(P, it, 1, g); if (heavy) return log(heavy, '#ffb070');   // QA 12-17 F3 ('refuse' policy only)
+  P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; const paid = SF.EQ.payGold(P, g);   // never past the carrying limit: the overflow goes to the bank
+  log(`Oswin buys the deed back for ${gb(g)} gold.`, '#ffe08a'); if (paid.bank) log(SF.EQ.payNote(paid), '#ffe08a'); snd('loot.coin'); save(); renderPanel(true);
 }
 
 /* ---- the save (format 11: `houses`) ---- */

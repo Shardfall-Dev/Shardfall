@@ -80,7 +80,7 @@ is the hunter's armourer.
 
 :::aside
 **Why it never runs dry.** Hunters and delvers bring new gold in from monsters and chests. Reagents, arrows, bandages, repairs,
-house deeds, wages and stable fees take gold back out. The owner keeps those recurring costs at about a quarter to two-fifths of
+house deeds, wages and stable fees take gold back out. Those recurring costs are kept at about a quarter to two-fifths of
 the gold entering the world, so prices can rise slowly without running away. Numbers are owner-set and may be tuned before
 launch.
 :::

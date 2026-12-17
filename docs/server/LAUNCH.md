@@ -25,7 +25,9 @@ the "Launch hosting plan" page; the steps below are the same, for a PC.
 **No PC?** Every step works from a browser: put the values in the GitHub environment (secrets `FLY_API_TOKEN`, `DATABASE_URL`,
 `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_SECRET_KEY`, optional `DATABASE_CA_CERT`, later `CF_ORIGIN_SECRET`; variables
 `PUBLIC_URL`, `SUPABASE_AUTH_URL`) and run **Actions → Deploy server**. Its first step (`deploy.sh sync`) creates the Fly app if
-it is missing, makes `SESSION_ENCRYPTION_KEY` and `METRICS_TOKEN` once, and stores everything on Fly. `FLY_API_TOKEN` must then
+it is missing, makes `SESSION_ENCRYPTION_KEY` and `METRICS_TOKEN` once, and stores everything on Fly. A repository secret `METRICS_TOKEN`
+(a random 48-character value from the password manager) replaces the generated one on every realm, so the realm watch
+(`realm-watch.yml`) can read `/api/metrics` for integrity, save-queue and suspicious-activity alerts. `FLY_API_TOKEN` must then
 be an organisation token (Fly dashboard → Tokens), because an app token cannot create the app.
 
 ## 1. Sign-ups (you; about 30 minutes)

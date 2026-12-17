@@ -24,6 +24,20 @@ and CI's quick load step.
 | churner | 8 % | walks, then leaves and comes back every 60-120 s | hello, character loads, logout, first views |
 | banker | 5 % | at Odile the banker: deposits and withdraws | bank rows and their saves |
 
+Launch roles (PL-04, `--mix launch`: every role, shares below; the default mix above keeps only the classic seven):
+
+| Role | Launch share | What it does | What it exercises |
+| --- | --- | --- | --- |
+| hunter / walker / miner / trader / banker / talker / churner | 20 / 12 / 9 / 7 / 5 / 7 / 6 % | as above | as above |
+| crafter | 7 % | at the bench nearest the Quay with tongs, iron bars, pine and straps: makes lockboxes, three at a time (Tinkering 50) | crafting, station checks, inputs used up, exceptional rolls, craft saves |
+| mage | 8 % | hunts with spells: Arcane Arrow at the nearest creature from 7 m, Lesser Mend on itself when hurt, meditates when low | casting, reagents, mana, spell damage, meditation |
+| tamer | 5 % | at the rat and hare grounds nearest the Quay: tames the nearest wild one from 2 m, lets each tamed pet go 2 s later | Animal Taming, pets made and released |
+| thief | 6 % | renounces its Greenhand standing, works the thieves' corner by the PvP field: snoops on another thief or a fighter, steals 1.2 s later | Snooping, Stealing, theft saves, crimes |
+| pvp | 8 % | renounces its Greenhand standing, fights in groups of four (two a side) east of the Quay: war mode on the nearest bot of the other side, a bandage when hurt; a ghost walks to the shrine nearest its home | PvP blows, deaths, full loot, the PvP law (criminals, murderers), resurrection |
+
+New characters are Greenhands (no stealing, no PvP), so thieves and PvP fighters say the renouncing line twice on their first
+login, as a player would. `LOAD_DEBUG_ROLE=<role>` prints what that role's bots are told (not states or views).
+
 The roles are assigned in a fixed interleaved order (largest remainder), so bots 0..24 already hold every role in its share and
 the mix is the same at 25, 100 and 250. `--mix hunter=1` (or `MIX=…`) changes it. Bots are seeded (`--seed`); timing still varies.
 
@@ -60,6 +74,36 @@ be anywhere local:
   `npm run dev`) is measured with clean event-loop and CPU numbers. A `Target` in `population.ts` is just a base URL, the
   database pool and a way to make a session.
 
+## Login storm
+
+`--mode storm --bots N`: every character is made at once (`POST /api/realms/anniabreen/characters`), then every bot connects at
+once. The report's `storm` block has the creation and login (hello to welcome) p50 / p95 / max; a character that could not be
+made or a bot never welcomed fails the run. The population is then held `--stage-seconds` and judged like a ramp stage.
+
+## Hosted staging (PL-04)
+
+`.github/workflows/load-staging.yml` (manual, `staging` environment) runs the population against the hosted staging realm
+(https://anniabreen-test.fly.dev, a Fly shared-cpu-1x with 512 MB). Production is never played:
+`tests/server/load/hosted-guard.ts` lets the runner play only a host on its staging list, refuses the production Fly app and any
+`play.` / `www.` / `prod` / `live` host by name, and needs `LOAD_TARGET=staging`; at run time it also refuses a realm with more
+than `LOAD_MAX_PLAYER_CHARACTERS` (20) characters that are not bots (read before any write) and a database whose sessions the
+server does not accept (SERVER_URL and DATABASE_URL must be the same realm).
+
+- Sessions are written to the realm's database (the `staging` environment's `DATABASE_URL` secret) with the realm's own
+  `SESSION_ENCRYPTION_KEY`, read from the Machine over `flyctl ssh` and masked at once (never printed or stored). A bot has no
+  Supabase user, so its session's provider check is put three days ahead.
+- Bot accounts are stable (auth subject `loadbot:<role>:<i>`): a later run plays the same characters again (missing tools topped
+  up) instead of filling the realm with new ones. A realm keeps at most one character per role and index ever used.
+- Every bot comes from the runner's one address, so the job raises `WS_MAX_PER_IP` and `RATE_LIMIT_PER_MINUTE` on the staging
+  Machine for the run when the population needs it (one restart) and puts them back afterwards (another restart).
+- The bots say the release of the page the realm serves (`SF_RELEASE` in its HTML) in their hello, as a player's page would.
+- Each sample also reads Fly's Prometheus: CPU busy share, the shared-CPU quota balance (`fly_instance_cpu_balance`) and
+  throttling. A shared CPU runs on a 6.25 % baseline plus burst credit, so a load that fits in a short ramp can be throttled
+  hours into a soak: each window reports `fly.balanceStart` / `balanceEnd` / `throttleMax`.
+- `--stop-on-fail`: the ramp stops at the first failing stage. More than 100 bots or a soak over 2 hours needs `large: true`
+  (the launch lead's go: CPU credit and cost).
+- The job prints the whole report (aggregates only) in its log and step summary. Raw reports are kept in `docs/launch/load/`.
+
 ## Ceilings
 
 A failing run still writes its report and exits 1. Each can be set by flag or environment.
@@ -67,18 +111,31 @@ A failing run still writes its report and exits 1. Each can be set by flag or en
 | Check | Default | Flag / env |
 | --- | --- | --- |
 | world system errors (`/api/health` errors) | none | — |
+| `/api/health` not ok (stalled tick, fenced) at any sample | none | — |
 | bots disconnected by the server, slow consumers, failed save jobs, protocol errors to bots | none | — |
-| bots connected at the end | all (churners may be between logins: 5 %) | — |
-| tick average (2-minute window) | 15 ms | `--max-avg-ms` / `MAX_AVG_STEP_MS` |
-| tick p99 | 40 ms | `--max-p99-ms` / `MAX_P99_STEP_MS` |
+| bots never welcomed since the stage began growing (logins before the window count) | none | — |
+| bots connected at the end | every bot that is not a churner (churners are judged by their own login errors) | — |
+| database errors in a window | 0 | `--max-db-errors` / `MAX_DB_ERRORS` |
+| world clock over a window | 19.5 ticks a second | `--min-tick-rate` / `MIN_TICK_RATE` |
+| tick average (2-minute window), at the end and at every sample after the first | 15 ms | `--max-avg-ms` / `MAX_AVG_STEP_MS` |
+| tick p99, at the end and at every sample after the first | 40 ms | `--max-p99-ms` / `MAX_P99_STEP_MS` |
 | ticks over the 50 ms budget | 1 % | `--max-overrun-share` |
-| command latency p99 (receipt to handled) | 250 ms | `--max-cmd-p99-ms` |
+| command latency p99 (receipt to handled), at the end and at every sample after the first | 250 ms | `--max-cmd-p99-ms` |
+| a confirmed-value command answered `saved` (receipt to after its commit), largest new in the window | 15 s | `--max-ack-ms` / `MAX_ACK_MS` |
+| after the bots stop: save queue empty, health ok, no restart, no failed saves / db / world errors over the run | 60 s | `--max-drain-ms` / `MAX_DRAIN_MS` |
 | save queue depth / oldest job at any sample | 200 / 15 s | `--max-save-depth`, `--max-save-age-ms` |
 | login (hello to welcome) p95 | 5 s | `--max-welcome-p95-ms` |
 | soak ≥ 1 h: heap growth over the second half (least squares) | 64 MB an hour | `--max-rss-growth-mb-per-hour` |
 | soak ≥ 1 h: tick average, last quarter over first quarter | 1.5× | `--max-tick-drift` |
 
 The tick defaults are MP-03-01's acceptance (average under 15 ms, p99 under 40 ms).
+
+The verdict fails closed (QA audit 2026-12-17, `docs/qa/2026-12-17-load-verdict-audit.md` LV01–LV09): a window whose telemetry is
+missing, whose server counters go back (a restart), that handled no commands or in which the bots did nothing that counts as play
+is INVALID, which fails the run. The judge lives in `tests/server/load/verdict.ts`; the 24 h joiner (`soak-join.js`) judges the
+day from every segment's raw samples: segments s1–s5 once each, one realm, build, commit, machine and bot count, the server's uptime
+keeping pace with the clock, and at least 23.5 h (of the 24 h plan) with every steady bot on and the realm healthy, counted only
+between samples at most 5 minutes apart. `tests/server/unit/load-verdict.test.ts` holds the negative controls.
 
 ## The report
 
@@ -105,3 +162,28 @@ Over the run: 1 775 saves confirmed, none unsaved; 34 deaths, 119 loots, 297 str
 Not run here: the 2 h and 24 h soaks. A cloud thread cannot hold a process that long. The 2 h soak runs from the
 `Soak (manual)` workflow (GitHub runners stop a job at 6 h). The 24 h soak needs a machine that stays up: the staging host
 (MP-09-01, the owner's choice) or a local PC, with the external target above.
+
+### Hosted staging, 2026-12-17 (PL-04)
+
+The staging realm (Fly `shared-cpu-1x`, 512 MB, Frankfurt, build 0.311, commit a91e82d4; database Supabase through its pooler),
+played from a GitHub runner (4 cores, AMD EPYC 9V74) by `.github/workflows/load-staging.yml`, launch mix, seed 1, 120 s a stage.
+Raw reports with every sample: [docs/launch/load/](../launch/load/).
+
+| Bots | Tick avg | p99 | Over 50 ms | Saves: deepest queue / oldest wait | Out | RSS | Login p95 | Fly CPU busy | Quota balance | Verdict |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 25 | 3.6 ms | 14.3 ms | 0.16 % (4 / 2 429) | 9 / 3.2 s | 235 kB/s | 224 MB | 265 ms | 14 % | 4 621 → 3 601 in 2.5 min | pass |
+| 100 | 11.0 ms | 37.5 ms | 0.5 % (13 / 2 400) | 194 / 59.5 s | 1.7 MB/s | 233 MB | 474 ms | 31 % | 4 502 → 1 227 in 2 min | **fail**: saves |
+
+No disconnects, no world errors, no protocol errors, no failed saves, no items quarantined, nothing told unsaved at either size.
+
+- The tick holds 100 players inside the gates (avg < 15 ms, p99 < 40 ms, < 1 % over 50 ms), close to the p99 limit.
+- **Saves fall behind at 100.** The ordered save queue finished about 3.6 jobs a second (a job's p99 490 ms; database p99 45-54 ms
+  per query from Fly to the Supabase pooler), so it grew to 194 jobs and a change waited up to 59 s for its confirmation. Nothing
+  was lost, but a crash in that window would have lost up to a minute of play. Throughput of the save path against the hosted
+  database is the first thing to fix before 100 concurrent players.
+- **The shared CPU's burst credit drains.** Fly's baseline for a shared-cpu-1x is 6.25 %. The realm used about 8-10 % idle,
+  14 % with 25 bots and 31 % with 100; the quota balance fell about 400 a minute at 25 and about 1 600 a minute at 100, so 100
+  players would be throttled within about 3 minutes and 25 players within about 10-15 (not yet observed: throttling stayed 0 in
+  these short stages). A capacity claim needs a longer run and a performance CPU, or a larger shared one; that is the owner's call
+  (cost).
+

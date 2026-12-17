@@ -1,0 +1,101 @@
+{
+ "slug": "beyond-01-past-the-gates",
+ "series": "beyond",
+ "pillar": "The wilds are alive",
+ "phase": "a",
+ "title": "Past the Gates — Anniabreen Online",
+ "hook": "How far from town dare you go?",
+ "truth": [
+  "E1",
+  "E4",
+  "E2",
+  "E5"
+ ],
+ "music": {
+  "cue": "s2-wilds-day",
+  "start": 3,
+  "gain": 0.45
+ },
+ "voice": {
+  "name": "am_michael",
+  "speed": 0.92
+ },
+ "lines": [
+  {
+   "at": 0.6,
+   "text": "Past the city gates, the wilds are alive."
+  },
+  {
+   "at": 5.6,
+   "text": "The farther you travel from a town, the more dangerous they become."
+  },
+  {
+   "at": 11.8,
+   "text": "Camps, old ruins, and six dungeons, each level deeper and harder than the last."
+  }
+ ],
+ "shots": [
+  {
+   "id": "forest-road",
+   "from": "wild-forest",
+   "hour": 15,
+   "seconds": 5,
+   "route": [
+    [
+     328,
+     206
+    ],
+    [
+     338,
+     212
+    ]
+   ]
+  },
+  {
+   "id": "deer",
+   "from": "wild-deer",
+   "seconds": 5,
+   "dissolve": true
+  },
+  {
+   "id": "camp",
+   "from": "wild-camp",
+   "seconds": 4.5,
+   "dissolve": true
+  },
+  {
+   "id": "ruin",
+   "from": "wild-ruin-liarskeep",
+   "seconds": 4
+  },
+  {
+   "id": "hollowdeep",
+   "from": "dungeon-hollowdeep",
+   "seconds": 5,
+   "arm": 0
+  }
+ ],
+ "thumb": {
+  "shot": "ruin",
+  "t": 2.0,
+  "text": "Beyond the walls"
+ },
+ "end": {
+  "line": "Coming December 2026",
+  "seconds": 3
+ },
+ "copy": {
+  "youtube_title": "Past the Gates | Anniabreen Online",
+  "short_title": "How far from town dare you go? #AnniabreenOnline",
+  "description": "The forest road, deer on the downs, a camp at night, the mouth of Liar’s Keep and the depths of Hollowdeep. In Anniabreen Online danger grows with distance from the nearest town. The Hollowdeep shot is staged: the skeleton was placed in a test build. Coming December 2026.",
+  "caption": "How far from town dare you go? Anniabreen Online, a classic isometric sandbox MMORPG in your browser. Coming December 2026.",
+  "post": "Past the gates the wilds are alive, and the farther you go, the worse it gets. Filmed in the game.",
+  "hashtags": [
+   "#AnniabreenOnline",
+   "#MMORPG",
+   "#sandbox",
+   "#indiegame",
+   "#exploration"
+  ]
+ }
+}

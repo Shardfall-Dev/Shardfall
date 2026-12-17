@@ -1,0 +1,35 @@
+# Announces a NEW Royal Dispatch on Discord (owner, 2026-12-16: news from the panel at /admin). Runs when a push to main adds a
+# file under site/content/news/. Does nothing until the repository secret DISCORD_NEWS_WEBHOOK holds an announcements-channel
+# webhook URL (Discord: channel → Edit → Integrations → Webhooks → New Webhook → Copy URL). Optional repository variable
+# SITE_URL (default https://anniabreen.com/). Edits and deletions are not announced.
+name: News to Discord
+
+on:
+  push:
+    branches: [main]
+    paths: ['site/content/news/*.md']
+
+permissions:
+  contents: read
+
+jobs:
+  announce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Post new dispatches
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_NEWS_WEBHOOK }}
+          SITE_URL: ${{ vars.SITE_URL || 'https://anniabreen.com/' }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          if [ -z "$WEBHOOK" ]; then echo "DISCORD_NEWS_WEBHOOK is not set: nothing to announce"; exit 0; fi
+          if [ -z "$BEFORE" ] || [ "$BEFORE" = 0000000000000000000000000000000000000000 ]; then echo "no previous commit"; exit 0; fi
+          git diff --name-only --diff-filter=A "$BEFORE" "$AFTER" -- 'site/content/news/*.md' | grep -v '/index\.md$' > /tmp/new.txt || true
+          if [ ! -s /tmp/new.txt ]; then echo "no new dispatch"; exit 0; fi
+          sleep 120   # let the Pages deploy publish the page first
+          node tools/site/news_discord.js $(cat /tmp/new.txt)

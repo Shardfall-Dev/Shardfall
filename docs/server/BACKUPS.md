@@ -96,8 +96,12 @@ and a local stand-in for R2. The rules it follows:
 
 ## Drill log
 
+A hosted realm's drill without the off-site copy: Actions → **Ops probe and restore drill** → target, job `drill` (the
+production environment asks the owner to approve the run). It reads the realm's database only.
+
 | Date | Where | Data | Backup | Restore + compare | Result |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-11 | cloud sandbox, PostgreSQL 16, empty realm | 11 tables, 13 rows | 215 ms, 35 KB | 175 ms | identical |
 | 2026-12-12 | cloud sandbox, `server/deploy/backup-offsite.sh` round trip (verify-full TLS, age, stand-in bucket) | 14 tables | 240 ms, 60 KB (72 KB encrypted) | 202 ms | identical |
+| 2026-12-16 | **hosted:** staging realm (Supabase test project, session pooler, `no-verify` TLS) → empty PostgreSQL 17 on a GitHub runner, `.github/workflows/ops-probe.yml` run 49925560784 | 14 tables, 254 rows, 0 characters (empty realm, living world and journal only) | 15.8 s, 141.6 KB | 93 ms | identical |
 | 2026-12-11 | `tests/server/backup.test.ts` (runs in CI with every server change) | a live server, one character, the ground, a writer committing during the dump | about 0.3 s | about 0.3 s | identical; server boots on it, audit balances |

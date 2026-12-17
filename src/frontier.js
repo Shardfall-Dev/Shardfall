@@ -80,18 +80,20 @@ function genFrontier(carve, disc) {
   // 6. thin the new woods: one tree in a 3×3 cell
   const cell = new Set(); for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) { if (tAt(x, y) !== T.TR) continue; const k = Math.floor(x / 3) + ',' + Math.floor(y / 3); if (x % 3 === 2 || y % 3 === 2 || cell.has(k)) tSet(x, y, T.G); else cell.add(k); }
 }
+/* Dungeon art pass 4: each overworld mouth is a Ludo landmark (tools/envkit/kit_blender.py PASS4, assets/art/ludo/dungeons/v4) standing d tiles north of the stair tile, its door side facing the stair */
+const DG_ENTRANCE = { hollowdeep: { id: 'en_hollow', d: 2.8, dx: -1 }, liarskeep: { id: 'en_keep', d: 2.6, dx: -1 }, giltmaw: { id: 'en_gilt', d: 2.8, dx: -1 }, sorrowstone: { id: 'en_sorrow', d: 2.2, dx: -1 }, wyrmhold: { id: 'en_wyrm', d: 2.6, dx: -1 } };
 function flm(kind, x, y, o) { o = o || {}; const p = place('__lm', x, y, { d: o.d !== undefined ? o.d : x + y }); p.draw = FLMD[kind] || LMD[kind]; p.lm = kind; Object.assign(p, o.extra || {}); if (o.col) addCol(x - o.col, y - o.col, x + o.col, y + o.col); return p; }
 /* clear ground for a site, draw it, give it a trail to the nearest road and (for camps) a provisional spawner */
 function placeSite(s, carve, disc) {
   const [x, y] = s.at || annWarp(s.local[0], s.local[1]); s.x = Math.round(x); s.y = Math.round(y); FRONT.sites.push(s);
   if (s.k === 'outpost') { s.join = [s.x, s.y]; return; }
-  const R = s.k === 'dungeon' ? 6 : 11, clearT = s.camp === 'graves' ? null : T.G;
+  const R = s.k === 'dungeon' ? 8 : 11, clearT = s.camp === 'graves' ? null : T.G;
   disc(s.x, s.y, R, (xx, yy) => { const t = tAt(xx, yy); if (t === T.WA || t === T.FL || t === T.WL || t === T.AK) return; if (s.k === 'dungeon' && yy < s.y - 2 && Math.abs(xx - s.x) > 2 && t === T.CL) return; if (clearT !== null && t !== T.GV) tSet(xx, yy, t === T.SH ? T.G : clearT); });
   // a trail over land to the nearest road tile (never across water); dirt, two tiles wide, cut through cliffs where it must
   const sy2 = s.y + (s.k === 'dungeon' ? 2 : 0), tr = landTrail(s.x, sy2, 120) || landTrail(s.x, sy2, 320);
   if (tr) for (const [tx, ty] of tr) for (const [ox, oy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const t = tAt(tx + ox, ty + oy); if (protAt(tx + ox, ty + oy)) continue; if (t !== T.RD && t !== T.WA && t !== T.SH && t !== T.BR && t !== T.FL && t !== T.AK && t !== T.WL && t !== T.FN) tSet(tx + ox, ty + oy, T.DI); }
   s.trail = tr ? tr.length : 0; s.join = tr && tr.length ? tr[tr.length - 1] : [s.x, s.y];
-  if (s.k === 'dungeon') { flm(s.art, s.x + .5, s.y - .5, { d: s.x + s.y + 1.2 }); for (let k = -2; k <= 2; k++) addCol(s.x + k + .1, s.y - 1.6, s.x + k + .9, s.y - 1.1); tSet(s.x - 3, s.y + 1, T.LP); ANN.labels.push({ n: s.n, x: s.x, y: s.y - 10, minor: true, dungeon: true }); }
+  if (s.k === 'dungeon') { const E = DG_ENTRANCE[s.id]; if (E && ENV_SPR[E.id]) place(E.id, s.x + .5 + (E.dx || 0), s.y - E.d, { col: true }); else { flm(s.art, s.x + .5, s.y - .5, { d: s.x + s.y + 1.2 }); for (let k = -2; k <= 2; k++) addCol(s.x + k + .1, s.y - 1.6, s.x + k + .9, s.y - 1.1); } tSet(s.x - 3, s.y + 1, T.LP); ANN.labels.push({ n: s.n, x: s.x, y: s.y - 10, minor: true, dungeon: true }); }
   else {
     const tents = { bandit: 3, orc: 4, lizard: 3, den: 0, web: 0, lair: 0, nest: 0, graves: 0 }[s.camp] || 0;
     for (let i = 0; i < tents; i++) { const a = i / tents * Math.PI * 2 + .6, tx = s.x + Math.cos(a) * 6, ty = s.y + Math.sin(a) * 6; flm(s.camp === 'lizard' ? 'hut' : 'tent', tx, ty, { col: .9, extra: { tint: s.camp } }); }

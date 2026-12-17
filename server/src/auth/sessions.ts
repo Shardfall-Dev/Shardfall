@@ -53,6 +53,8 @@ export class Sessions {
   async create(s: AuthSession, kind: 'full' | 'recovery' = 'full'): Promise<{ token: string; sessionId: string; accountId: string; csrf: string }> {
     const acct = await this.upsertAccount(this.db, s.user);
     if (acct.status !== 'active') throw new AuthError(403, 'account_' + acct.status, 'this account cannot sign in');
+    const held = await this.blockOf(acct.id);   // PL-11-01: a ban or a suspension in force refuses the sign-in, with its reason
+    if (held) { await audit(this.db, acct.id, 'login.refused_sanction', { sanction: held.id, kind: held.kind }); throw new AuthError(403, held.kind === 'ban' ? 'account_banned' : 'account_suspended', sanctionText(held)); }
     const token = randomToken(32), csrf = randomToken(24);
     const ttl = kind === 'recovery' ? this.cfg.recoveryTtlMs : this.cfg.sessionTtlMs;
     const r = await this.db.query(`insert into game.sessions (token_hash, account_id, kind, csrf_token, provider_tokens, expires_at)
@@ -67,7 +69,8 @@ export class Sessions {
     const r = await this.db.query(`select s.id, s.account_id, s.kind, s.csrf_token, s.authenticated_at, s.provider_checked_at, s.created_at, s.expires_at, s.last_seen_at, s.gm_at,
         a.status as account_status, a.display_name, a.auth_subject, a.character_slots
       from game.sessions s join game.accounts a on a.id = s.account_id
-      where s.token_hash = $1 and s.revoked_at is null and s.expires_at > now() and s.last_seen_at > now() - ($2 || ' milliseconds')::interval`, [sha256(token), String(this.cfg.sessionIdleMs)]);
+      where s.token_hash = $1 and s.revoked_at is null and s.expires_at > now() and s.last_seen_at > now() - ($2 || ' milliseconds')::interval
+        and not exists (select 1 from game.account_sanctions x where x.account_id = a.id and x.kind in ('ban', 'suspend') and x.lifted_at is null and (x.until is null or x.until > now()))`, [sha256(token), String(this.cfg.sessionIdleMs)]);   // PL-11-01: a ban or suspension in force ends every session
     const row = r.rows[0]; if (!row || row.account_status !== 'active') return null;
     if (Date.now() - new Date(row.last_seen_at).getTime() > 60_000) await this.db.query('update game.sessions set last_seen_at = now() where id = $1', [row.id]);
     return row;
@@ -117,6 +120,26 @@ export class Sessions {
   isGm(s: SessionRow) { return !!s.gm_at && !!this.cfg.gm.hash && s.kind === 'full' && Date.now() - new Date(s.gm_at).getTime() <= this.cfg.gm.sessionMs
     && (!this.cfg.gm.accounts || this.cfg.gm.accounts.has(s.account_id)); }
 
+  /* PL-11-01 (gm/sanctions.ts): the ban or suspension in force on an account (a ban first, else the suspension that ends last),
+     and the mute in force; null when there is none */
+  async blockOf(accountId: string): Promise<Sanction | null> {
+    const r = await this.db.query(`select id, kind, reason, until from game.account_sanctions where account_id = $1 and kind in ('ban', 'suspend') and lifted_at is null
+      and (until is null or until > now()) order by (kind = 'ban') desc, until desc limit 1`, [accountId]);
+    return r.rows[0] ? sanctionRow(r.rows[0]) : null;
+  }
+  async muteOf(accountId: string): Promise<Sanction | null> {
+    const r = await this.db.query(`select id, kind, reason, until from game.account_sanctions where account_id = $1 and kind = 'mute' and lifted_at is null and until > now()
+      order by until desc limit 1`, [accountId]);
+    return r.rows[0] ? sanctionRow(r.rows[0]) : null;
+  }
+
+  /* PL-11-02: the assurance level of the session's Supabase tokens ('aal1' | 'aal2'), read from the access token's aal claim.
+     The token came to this server straight from Supabase Auth over TLS and is kept encrypted (never from the browser), so its
+     claims are read without checking the signature. Anything unreadable is 'none' (fail closed). */
+  async aal(sessionId: string): Promise<'aal1' | 'aal2' | 'none'> {
+    try { const a = jwtClaims(await this.accessToken(sessionId)).aal; return a === 'aal2' ? 'aal2' : a === 'aal1' ? 'aal1' : 'none'; } catch { return 'none'; }
+  }
+
   async revoke(sessionId: string, reason: string) { await this.db.query('update game.sessions set revoked_at = now(), revoked_reason = $2 where id = $1 and revoked_at is null', [sessionId, reason]); }
   async revokeAll(accountId: string, reason: string, except?: string) {
     const r = await this.db.query('update game.sessions set revoked_at = now(), revoked_reason = $2 where account_id = $1 and revoked_at is null and ($3::uuid is null or id <> $3) returning id', [accountId, reason, except || null]);
@@ -146,4 +169,20 @@ export class Sessions {
 
 export async function audit(db: Db | Tx, accountId: string | null, kind: string, detail: Record<string, unknown> = {}) {
   await db.query('insert into game.audit_events (account_id, kind, detail) values ($1, $2, $3)', [accountId, kind, JSON.stringify(detail)]);
+}
+
+/* PL-11-01: one ban, suspension or mute (game.account_sanctions) as the server uses it */
+export interface Sanction { id: number; kind: 'ban' | 'suspend' | 'mute'; reason: string; until: Date | null }
+export const sanctionRow = (x: any): Sanction => ({ id: Number(x.id), kind: x.kind, reason: x.reason, until: x.until ? new Date(x.until) : null });
+/* the line the player is shown (sign-in refused, removed from the realm, speech refused); times in UTC so every client reads the same */
+export function sanctionText(x: Sanction): string {
+  const when = x.until ? x.until.toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : '';
+  if (x.kind === 'ban') return 'This account is banned. Reason: ' + x.reason;
+  if (x.kind === 'suspend') return 'This account is suspended until ' + when + '. Reason: ' + x.reason;
+  return 'You are muted until ' + when + '. Reason: ' + x.reason;
+}
+/* the claims of a JWT (no signature check: see Sessions.aal) */
+export function jwtClaims(token: string): Record<string, unknown> {
+  const part = String(token).split('.')[1]; if (!part) throw new Error('not a JWT');
+  return JSON.parse(Buffer.from(part.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'));
 }

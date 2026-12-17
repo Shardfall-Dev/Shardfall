@@ -68,8 +68,9 @@ function shipBuy(id) {
 function shipSell(u) {
   if (ONW) return owCounterAct('sell', { u });
   const n = P.talkTo, it = findU(P.pack, u), kid = it && SHX.kindOfDeed(it.id); if (!kid || !npcAvail(n) || dist(n, P) > 4 || n.role !== 'shipwright') return;
-  const g = Math.floor(SHX.kind(kid).price * SHX.BUY_BACK); P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; SF.addItem(P.pack, SF.newItem('gold', g));
-  log(`Bram buys the deed back for ${g} gold.`, '#ffe08a'); snd('loot.coin'); save(); renderPanel();
+  const g = Math.floor(SHX.kind(kid).price * SHX.BUY_BACK), heavy = SF.EQ.payRefused(P, it, 1, g); if (heavy) return log(heavy, '#ffb070');   /* QA 12-17 F3 ('refuse' policy only) */
+  P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; const paid = SF.EQ.payGold(P, g);   /* never past the carrying limit: the overflow goes to the bank */
+  log(`Bram buys the deed back for ${g} gold.`, '#ffe08a'); if (paid.bank) log(SF.EQ.payNote(paid), '#ffe08a'); snd('loot.coin'); save(); renderPanel();
 }
 
 /* ---- placing a ship from its deed ---- */

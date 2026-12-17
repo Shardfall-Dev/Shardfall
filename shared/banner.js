@@ -82,7 +82,7 @@
     o = o || {};
     if (!B.isSide(o.side)) return 'Choose a side.';
     if (o.ghost) return 'The dead swear no oaths.';
-    if (o.greenhand) return 'A Greenhand cannot swear to a side. Say "I renounce my Greenhand standing" twice to give it up first.';
+    if (o.greenhand) return 'A Greenhand cannot swear to a side. Say "I WANT TO REVOKE MY GREENHAND STATUS" twice to give it up first.';
     if (o.sworn) return o.sworn === o.side ? `You are already sworn to the ${B.SIDE[o.side].name}.` : `You are sworn to the ${B.SIDE[o.sworn].name}.`;
     if (o.accountSworn) return 'Another character of your account is already sworn to a side. Only one may be.';
     if (o.rejoinLeft > 0) return `You left a side not long ago. You may swear again in ${B.days(o.rejoinLeft)} day${B.days(o.rejoinLeft) === 1 ? '' : 's'}.`;
