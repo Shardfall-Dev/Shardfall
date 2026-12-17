@@ -181,9 +181,10 @@ export function sell(SF: any, eco: EconomyData, ch: any, post: Post, it: any, qt
   const back = deedBack(SF, post, it);   // MP-08h-06: the architect's buy-back of a deed, outside the purse and the market
   if (back !== null) {
     if (qty !== undefined && qty !== 1) return { ok: false, reason: 'Deeds are sold one at a time.' };
+    const heavy = SF.EQ.payRefused(ch, it, 1, back); if (heavy) return { ok: false, reason: heavy };   // QA 12-17 F3 ('refuse' policy only)
     ch.pack.items.splice(ch.pack.items.indexOf(it), 1); ch.pack.ver++;
-    SF.addItem(ch.pack, SF.newItem('gold', back));
-    return { ok: true, gold: back, note: 'The architect buys the deed back for ' + back.toLocaleString('en-GB') + ' gold.' };
+    const paid = SF.EQ.payGold(ch, back);   // never past the carrying limit: the overflow goes to the bank (SF.PAYOUT_OVERFLOW)
+    return { ok: true, gold: back, note: payNote(SF, paid, 'The architect buys the deed back for ' + back.toLocaleString('en-GB') + ' gold.') };
   }
   /* a trade good in a town that wants it: unit by unit at the town's demand, out of the purse, and the town wants the next one less */
   if (market && market.want(post, it.id) > 0 && SF.ITEMS[it.id] && SF.ITEMS[it.id].trade) {

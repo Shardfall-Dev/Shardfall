@@ -4526,7 +4526,7 @@ const gqOwed = id => { const q = gq(id); return !!(q.pending || (q.pendingItems 
 /* each part of the reward leaves the owed list only once it is in the pack, so a full pack never loses it and a second claim pays nothing */
 function payPending(id, quiet) { const q = gq(id); if (!gqOwed(id)) return; let full = false;
   while (q.pendingItems && q.pendingItems.length) { const w = q.pendingItems[0], it = SF.newItem(w.id, w.qty || 1); if (w.starter) it.starter = true; const r = SF.addItem(P.pack, it, cap()); if (!r.ok) { full = true; break; } q.pendingItems.shift(); if (!quiet) snd('loot.coin'); }
-  if (!full && q.pending) { const r = SF.addItem(P.pack, SF.newItem('gold', q.pending), cap()); if (r.ok) { q.pending = 0; if (!quiet) snd('loot.coin'); } else full = true; }
+  if (!full && q.pending) { const r = SF.EQ.payFound(P, q.pending); q.pending = 0; if (!quiet) snd('loot.coin'); if (r.bank && !quiet) log(SF.EQ.payNote(r), '#ffe08a'); }   // QA 12-17 F3: the purse never blocks a claim and never passes the limit; the overflow goes to the bank
   if (full) log('Your pack is full. Collect the reward from the mentor when you have room.', '#ffb070'); }
 const PIN_AT = { abmine: () => Object.assign({ n: 'King’s Mine face' }, abMineFace()), abforge: () => Object.assign({ n: 'Mine forge' }, abMineForge()), quarry: () => ({ n: 'Quay quarry', x: 75.5, y: 282.5 }), forge: () => ({ n: 'Public forge', x: QUAY_FORGE().x, y: QUAY_FORGE().y }), anvil: () => ({ n: 'Mara\'s anvil', x: QUAY_ANVIL().x, y: QUAY_ANVIL().y }) };
 function addPin(k) { P.cx.pins = P.cx.pins || []; if (!P.cx.pins.some(p => p.k === k)) { const o = PIN_AT[k](); P.cx.pins.push({ k, n: o.n, x: o.x, y: o.y }); } }
