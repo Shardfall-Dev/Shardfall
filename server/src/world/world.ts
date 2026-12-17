@@ -1320,6 +1320,7 @@ export class World {
     if (!tp && !tc) return (this.petOf(a, nid!) ? `${sp.n} cannot be cast on your own pet.` : `${sp.n} needs a living target.`) + ' The spell is still held.';
     if (tc && tc.c.pet && !FRIEND_TGT.has(sp.tgt)) { const no = this.petShield(a, tc.c); if (no) return no + ' The spell is still held.'; }
     if (tp && tp !== a && !sp.hostile) { const no = this.ghAid(a, tp); if (no) return 'The spell is still held. ' + no; }   // owner 2026-12-17: a Greenhand helps no grey or red (heal, cure, boons, Night Sight, the veil, Restore Life)
+    if (tc && tc.c.pet && sp.tgt === 'friend') { const no = this.ghAidPet(a, tc.c); if (no) return 'The spell is still held. ' + no; }   // owner 2026-12-17 (audit III): nor a grey or red's pet
     if (sp.effect === 'resurrection') return this.restoreLife(a, sp, tp);   // MP-05-06b: Restore Life names a ghost (provisions.ts)
     if (tp && tp.ghost) return `${sp.n} needs a living target. The spell is still held.`;
     const hostile = !!tp && tp !== a && sp.tgt === 'living';   // the PvP law, part 3: a harmful spell at another character (docs/design/PVP_LAW.md)
@@ -1328,6 +1329,7 @@ export class World {
     if (GUISE_EFFECTS.has(sp.effect)) return this.guise(a, sp, cmd);   // MP-05-06b: Veiled Identity, Borrowed Form (yourself)
     if (sp.effect === 'provision') return this.conjureRations(a, sp);   // MP-05-06b: Conjure Rations (a full pack keeps it held)
     if (sp.effect === 'concealment' && !tp) return VEIL_LINES.creature;   // MP-05-06b: the veil is for characters online (veil.ts)
+    if (sp.effect === 'concealment' && this.stdCarrier(tp)) return 'A standard bearer cannot be hidden. The spell is still held.';   // BW-06; audit III A3-01: refused before the spell is spent, so it stays held for another target
     const tx = tp ? tp.s.x : tc!.c.s.x, ty = tp ? tp.s.y : tc!.c.s.y;
     if (tp !== a) {
       const rng = sp.range || SF.SPELL_RANGE; if (Math.hypot(tx - a.s.x, ty - a.s.y) > rng + .5) return `Out of range (${rng} m). The spell is still held.`;   // +0.5: what the client shows trails the server a little
@@ -1357,7 +1359,7 @@ export class World {
     if (sp.effect === 'area_armor_boon') { this.protectArea(a, sp, M, tx, ty, nid!); return null; }
     if (WARD_EFFECTS.has(sp.effect)) { this.ward(a, sp, M); return null; }   // MP-05-06b: Rebounding Armor, Mirror Ward
     if (sp.effect === 'vision') { this.nightSight(a, sp, M, tp, tx, ty, nid!); return null; }   // MP-05-06b: Night Sight
-    if (sp.effect === 'concealment') { if (this.stdCarrier(tp!)) return 'A standard bearer cannot be hidden. The spell is still held.'; this.veilOn(a, sp, M, tp!); return null; }   // BW-06   // MP-05-06b: Veil of Invisibility
+    if (sp.effect === 'concealment') { this.veilOn(a, sp, M, tp!); return null; }   // MP-05-06b: Veil of Invisibility (a standard bearer was refused above, before the spell was spent)
     if (tc) a.lastCombat = now;
     if (sp.effect === 'stat_penalty') { this.hex(a, sp, M, tp, tc); return null; }
     if (sp.effect === 'stat_penalty_area') { this.hexArea(a, sp, M, tx, ty, nid!); return null; }
@@ -1526,7 +1528,7 @@ export class World {
     const tally = (nid: number, res: 'ok' | 'fail' | 'none') => { if (res === 'ok') cured.push(nid); else if (res === 'fail') failed.push(nid); };
     const ps: Actor[] = [], cs: Creature[] = [];
     this.host.playersNear(a.realmId, x, y, r, b => { const o = b as Actor; if (o.ch && !o.ghost && Math.hypot(o.s.x - x, o.s.y - y) <= r && seen(o.s.x, o.s.y) && !this.ghAid(a, o)) ps.push(o); });   // a Greenhand's ring passes over a grey or red
-    if (p) this.host.creaturesNear(a.realmId, x, y, r, b => { const c = b as Creature; if (!c.dead && Math.hypot(c.s.x - x, c.s.y - y) <= r && seen(c.s.x, c.s.y)) cs.push(c); });
+    if (p) this.host.creaturesNear(a.realmId, x, y, r, b => { const c = b as Creature; if (!c.dead && Math.hypot(c.s.x - x, c.s.y - y) <= r && seen(c.s.x, c.s.y) && !this.ghAidPet(a, c)) cs.push(c); });   // nor a grey or red's pet (owner 2026-12-17, audit III)
     for (const o of ps) tally(o.nid, this.cureOn(o, null, M, .2));
     for (const c of cs) tally(c.nid, this.cureOn(null, { p: p!, c }, M, .2));
     this.event(a.realmId, x, y, { k: 'spell', a: a.nid, t: anchor, id: sp.id, x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, r, cured, failed });
@@ -1635,7 +1637,7 @@ export class World {
     const SF = this.SF, p = this.populations.get(a.realmId), r = sp.radius || 3, warded: Actor[] = [];
     this.host.playersNear(a.realmId, x, y, r, b => { const o = b as Actor; if (o.ch && !o.ghost && Math.hypot(o.s.x - x, o.s.y - y) <= r && (!p || p.los(x, y, o.s.x, o.s.y)) && !this.ghAid(a, o)) warded.push(o); });   // a Greenhand's ring passes over a grey or red
     const pets: Creature[] = [];   // MP-05-07c: magic.js livingNear(e.kind !== 'mon'): the pets inside are warded too, never a wild creature
-    if (p) this.host.creaturesNear(a.realmId, x, y, r, b => { const c = b as Creature; if (!c.dead && c.pet && Math.hypot(c.s.x - x, c.s.y - y) <= r && p.los(x, y, c.s.x, c.s.y)) pets.push(c); });
+    if (p) this.host.creaturesNear(a.realmId, x, y, r, b => { const c = b as Creature; if (!c.dead && c.pet && Math.hypot(c.s.x - x, c.s.y - y) <= r && p.los(x, y, c.s.x, c.s.y) && !this.ghAidPet(a, c)) pets.push(c); });   // nor a grey or red's pet (owner 2026-12-17, audit III)
     let v = 0; for (const o of warded) { v = armorBoon(SF, o.mg, M, this.now); this.restat(o, true); }
     for (const c of pets) v = armorBoon(SF, this.creatureMg(c), M, p!.now);
     this.event(a.realmId, x, y, { k: 'spell', a: a.nid, t: anchor, id: sp.id, x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, r, warded: [...warded.map(o => o.nid), ...pets.map(c => c.nid)], armor: v || SF.MAGERY.armorBonus(M), dur: boonSecs(SF, M) });
@@ -3403,6 +3405,9 @@ export class World {
   /* owner, 2026-12-17 (PL-05 O-03): a Greenhand may not help a criminal or a murderer: no heal, cure, boon, ward, bandage or return
      to life (shared/greenhand.js aidRefusal). null when a may help t, else the prompt (say the revoking line twice) */
   private ghAid(a: Actor, t: Actor): string | null { return t === a || !GH.active(a.gh) ? null : GH.aidRefusal(true, this.notoOf(t)); }
+  /* owner 2026-12-17 (gameplay audit III): a Greenhand helps no grey or red's pet either; its owner's standing counts (an owner not in
+     the world has no pets out; your own pet is always yours to help) */
+  private ghAidPet(a: Actor, c: Creature): string | null { if (!c.pet || c.pet.owner === a.characterId || !GH.active(a.gh)) return null; const o = this.actors.get(c.pet.owner); return o ? this.ghAid(a, o) : null; }
   /* the same for dealing both ways (a trade, a party): a Greenhand with a grey or red, whichever of the two asks */
   private ghDeal(a: Actor, b: Actor): string | null {
     if (!GH.active(a.gh) && !GH.active(b.gh)) return null;
