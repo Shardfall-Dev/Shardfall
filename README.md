@@ -222,6 +222,12 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - Art: Ludo `editImage` picks of the creation figures (14 suits, 20 helmets, 8 shields, 16 fists) and 12 `createImage` weapon paintings, about 106 credits with retries, owner-approved; `tools/art-pipeline/build_paperdoll_gear.py --embed` cuts them into layers (`assets/art/creation/paperdoll-v1/gear-pack/`, `src/paperdoll-art.js`). No save change.
 - `src/paperdoll.js`, test `tests/paperdoll-smoke/run.py` (painted doll per set, valorite colour, every weapon has a held painting and every glove set a fist on both bodies, a townsperson's doll, Escape).
 
+## vNEXT — Every new character starts in Abeerdoom
+
+- The creator has no start-town step any more: its last step is **Review**, which says every traveller begins in Abeerdoom, the royal capital (owner, 2026-12-17). Offline and online.
+- Online the server ignores any town a client sends and creates the character in Abeerdoom (`START_TOWN`, default `abeerdoom`; any other value except `chosen` in the test suite refuses to start). Existing characters keep their town and position. No save change.
+- Tests: `tests/server/start-town.test.ts` (a sent town is ignored, a missing town is fine, an existing character keeps its town, production refuses `chosen`); `tests/creation-smoke/run.py` (no town choice, the new character is bound to Abeerdoom).
+
 ## vNEXT — Server security updates: web framework and WebSocket library (launch PL-05-01)
 
 - `fastify` 5.8.5 → 5.12.10, `ws` 8.21.3 → 8.23.3, `@fastify/static` 8.2.0 → 11.0.0: clears all 3 high and 2 moderate `npm audit --omit=dev` advisories (one is a memory-exhaustion attack on WebSocket servers). Nothing changes for players.

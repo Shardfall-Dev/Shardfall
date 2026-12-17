@@ -174,7 +174,8 @@ Asmax's "official website master project" brief (project thread "Build the offic
   `PLAY_PASSWORD`, never in the repository or a PR. Without the secret no game is published. The site shows no offline button
   while the lock is on. This closes the website only: the repository is public and holds the built game file.
 - Asmax, 2026-12-17 ("Aberdoom"): every new character starts in Abeerdoom; the start-town choice leaves the creator. Site and wiki
-  say so.
+  say so. The server ignores any town a client sends and creates every character in Abeerdoom (`START_TOWN`, default
+  `abeerdoom`; only the server test suite may set `chosen`). Existing characters keep where they are.
 
 ## Marketing (owner brief, 2026-12-16)
 Asmax's "Anniabreen Online — Marketing Masterplan" brief (project thread "Build the pre-launch marketing machine"; plans in
