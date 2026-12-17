@@ -4,6 +4,17 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Creatures killed mid-tick no longer linger on the map (server slowdown after hours)
+
+- Server: a creature killed by another creature during the creatures' step (a bite, a camp fight) was still stepped later in that
+  tick and put back on the world grid, where it stayed for good: an undead body that was stepped, pushed apart and shown to everyone
+  near every tick. Dozens piled up over hours; the creatures' step cost doubled in an accelerated 4 h run, the likely cause of the
+  24 h staging soak's slowdown from 4.5 h. Fixed in `Population.step` (`server/src/world/creatures.ts`), test
+  `tests/server/unit/creature-dead-grid.test.ts`.
+- Soak reports: every sample now carries each system's ms a tick and its worst call of the last minute or two
+  (`recentMaxMs`), and the size of everything the world holds (`GET /api/metrics` `world`, incl. `gridDead*`, which must stay 0);
+  the soak log prints the top ones each sample.
+
 ## v0.318 — A Veil refused on a standard bearer stays held; Greenhands don't help outlaws' pets (gameplay audit III)
 
 - Veil of Invisibility aimed at a standard bearer (another one, or yourself while carrying) is now refused before the spell is spent: it stays held, the hands do not start to recover and no "released" is sent, so the same Veil goes to a valid target next. Before, the refusal came after the spell had been let go, so the Veil, its reagents and mana were lost and the page dropped its held spell. Book, scroll and a worn veil charm's charge alike; the bearer still can never be hidden.
