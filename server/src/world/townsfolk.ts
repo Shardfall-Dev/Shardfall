@@ -207,9 +207,11 @@ export function crowdDir(near: NearFn | undefined, realmId: string, me: { nid: n
   if (!n && !(st && st.off)) { if (st) st.quiet = now + MV.CROWD.quiet; else me.crowd = { quiet: now + MV.CROWD.quiet }; return [ux, uy]; }
   return MV.crowdSteer(me.crowd || (me.crowd = {}), me.s.x, me.s.y, ux, uy, CROWD_BUF, n, now, dt, Math.hypot(gx - me.s.x, gy - me.s.y) - .6, spd);
 }
+import type { RoundCtx } from './walkround';
 export interface FolkHost {
   now(): number; hour(): number; hourSeconds(): number; day(): number;   // world seconds, game hour, seconds in a game hour, the game day
   world(realmId: string): COL.World;    // the realm's walkable view (its doors, its fields)
+  round?(realmId: string): RoundCtx;    // 2026-12-17 (stage 5): a walk round something in the way (walkround.ts), this tick's budget
   seen(realmId: string, x: number, y: number): boolean;   // can any character in the realm see this point
   nextNid(): number; place(f: Folk): void;
   door(realmId: string, i: number, open: boolean, f: Folk): boolean;   // open or close a door for a walker (false: refused)
@@ -304,7 +306,7 @@ export class Townsfolk {
       this.list.push(f); this.byNid.set(f.nid, f); host.place(f);
     }
     if (data.trader && host.prices) {
-      const H = host, m = new Merchant(realmId, data.trader, SIM, { now: H.now, hour: H.hour, hourSeconds: H.hourSeconds, world: H.world, nextNid: H.nextNid, place: H.place, told: (f, say) => H.told(f, say),
+      const H = host, m = new Merchant(realmId, data.trader, SIM, { now: H.now, hour: H.hour, hourSeconds: H.hourSeconds, world: H.world, nextNid: H.nextNid, place: H.place, told: (f, say) => H.told(f, say), round: H.round,
         danger: H.danger, hears: H.hears, deliver: H.deliver, prices: H.prices!, validItem: H.validItem || (() => true), seen: H.seen, ...(H.fight || {}) }, walk / FOLK.pace, H.rng || (() => .5));
       this.merchant = m; for (const f of m.bodies) { this.byNid.set(f.nid, f); host.place(f); }
     }

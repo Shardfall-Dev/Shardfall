@@ -4,6 +4,12 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Pets, escorted travellers and Hale walk round fences instead of jumping (AI audit stage 5)
+
+- Online, a pet or summon following its owner (or sent at a creature) that is held by a fence now walks round it: judged by ground gained over 1 s (along its path once it has one), with a tile route from the walks-home search budget (sliced, not raised). The Mynoc cemetery case: before, it stayed pressed 3.95 m from its owner until they were 24 m off; now it is beside them in about 13 s. The 24 m catch-up (stairs, a recall) is unchanged.
+- An escorted traveller wedged for 2 s is no longer set down on its character's trail (a 3.9 m jump through the fence): it walks round to them and takes up the trail again. Hale, Tobin's guard, wedged off his place is no longer set down on the road: he walks round; from more than 12 m away he is set down only where nobody sees him, else he runs up.
+- `server/src/world/walkround.ts` (new: `roundStep`, `ROUND` budget 300 nodes / 0.25 ms a tick per realm, these walkers never searched before), `followTo` and `FOLLOW` in creatures.ts, escort.ts `round`, merchant.ts `escort`, world.ts `roundOf` / `folkRoute`. Tests: `tests/server/unit/ai-nav-pets.test.ts`, `tests/server/unit/ai-nav-walkround.test.ts`.
+
 ## vNEXT — Creatures find their way home round fences, and a bind no longer moves their home (AI audit stage 1)
 
 - Online, a creature walking home after a chase (or back to its trip) is judged by ground gained toward home every 1.5 s, not by one step's movement. A window with no ground gained routes it round on a short tile path (the chase's search and box, legs of at most 50 m), searched in slices over as many ticks as it needs from a small budget of its own (600 nodes and 0.5 ms a tick for the realm, two new searches a tick), so a walk home never costs a tick spike on ground no search has crossed yet, planned again when it still gains nothing. Its home never moves because it is stuck (the old rule wrote its home where it stood after 4 s without moving), and after 8 windows without ground and out of everyone's sight it is put back home, as offline (game.js `retStuck`). Audit AI-01: the Mynoc cemetery skeleton that chased over the fence stalled 3.9 m from home for 80 s; it is now home by the gate in about 14 s.

@@ -155,6 +155,7 @@ export interface Creature {
   state: CreatureState; act: string; target: number; threat: number; fleeUntil: number; fleeT0: number; preyTired: number;
   crowd?: MV.CrowdState;   // crowd steering (townsfolk.ts crowdDir), never saved
   retNav?: RetNav;   // 2026-12-17: walking home round a fence (never saved)
+  petNav?: RetNav;   // 2026-12-17 (stage 5): a pet or summon walking to its owner or its quarry round a fence (never saved)
   chaseNav?: { clear: boolean; clearAt: number; path: number[][] | null; wi: number; gx: number; gy: number; planAt: number; failT: number; seenAt: number; sp: { t: number; x: number; y: number } | null; stalls?: number };   // game.js monChaseStep (never saved)
   wx: number; wy: number; wt: number; wStuck: number; thinkAt: number; leader: Creature | null; seenAt: number; why: string;
   led?: true;   // GA2 tick spikes: it has been some creature's leader (or a trip's), so its removal must clear the references to it
@@ -225,7 +226,10 @@ const CHASE = { recheck: .25, replan: 1, moved: 2, pad: 24, nodes: 12000, giveUp
    after `putBack` windows without ground and out of everyone's sight it is put back home (game.js retStuck >= 8). Its home never moves
    because it is stuck, and a creature held where it stands (a bind, a Paralyzing Blow, a tamer) is not stuck. */
 export const RETURN = { window: 1.5, gain: .3, leg: 50, retry: 6, putBack: 8, perTick: 2, nodes: 600, ms: .5, slice: 48 };   // perTick: walks home set out on a search a tick; a realm's searches home share `nodes` nodes and `ms` a tick, sliced (never one 12,000-node search in a tick)
-interface RetNav { path: number[][] | null; wi: number; planAt: number; route: boolean; prog: { t: number; d: number } | null; stuck: number; gx: number; gy: number; search?: any; tx?: number; ty?: number }
+/* 2026-12-17 (AI audit stage 5): a pet's or summon's walk to a goal that moves (followTo): judged every `window` s, planned again once the goal
+   has moved `moved` m or after `replan` s on a path; searches and budget are RETURN's (the walks-home budget, not raised) */
+const FOLLOW = { window: 1, moved: 2, replan: 3 };
+interface RetNav { path: number[][] | null; wi: number; planAt: number; route: boolean; prog: { t: number; d: number } | null; stuck: number; gx: number; gy: number; search?: any; tx?: number; ty?: number; rest?: number[] }
 const THINK_TICKS = 9;                    // ~0.45 s between looks (ecoThink)
 const SPAWN_EVERY = 20;                   // spawners are checked once a second
 const PLAYER_FACTION = 'adventurers';
@@ -277,7 +281,9 @@ export class Population {
     hid: 0, unhid: 0, ambushes: 0,
     /* 2026-12-17 (AI-01/AI-02): walking home: route plans made, plans that found no way, windows with no ground gained (held
        creatures not counted), and ones put back home out of everyone's sight after RETURN.putBack such windows (game.js stuckHomes) */
-    retPlans: 0, retNoPath: 0, retStalls: 0, stuckHomes: 0 };
+    retPlans: 0, retNoPath: 0, retStalls: 0, stuckHomes: 0,
+    /* 2026-12-17 (stage 5): a pet or summon walking round something in the way (followTo): plans, plans with no way, held windows */
+    petPlans: 0, petNoPath: 0, petStalls: 0 };
   /* MP-04-04b: each camp's trip under way and when it may send the next; trips and settled fights draw from their own stream
      (src/patrols.js: SIM.stream 'patrols'), so they shift no other dice */
   readonly trips = new Map<string, Trip>();
@@ -404,8 +410,7 @@ export class Population {
       R.search = this.searchFor(c, R.tx, R.ty); this.retPlansTick++; this.stats.retPlans++; R.planAt = Infinity;
     }
     if (R.search) {   // the search runs in slices from the realm's budget for walks home, over as many ticks as it needs
-      const S = R.search; let st: string = S.status;
-      while (st === 'running' && this.retLeft > 0 && performance.now() < this.retUntil) { const e0 = S.expanded; st = S.step(Math.min(RETURN.slice, this.retLeft)); this.retLeft -= Math.max(1, S.expanded - e0); }
+      const S = R.search, st = this.sliceRet(S);
       if (st !== 'running') { R.search = undefined;
         if (st === 'found' && S.path) { R.path = this.pathOf(c, S.path, R.tx!, R.ty!); R.wi = 1; R.planAt = this.t + RETURN.retry * 4; }
         else { R.path = null; R.planAt = this.t + RETURN.retry; this.stats.retNoPath++; } }
@@ -417,6 +422,42 @@ export class Population {
     if (R.wi >= P.length - 1 && Math.hypot(last[0] - c.s.x, last[1] - c.s.y) < .35) {   // the leg is walked: straight again (a new window decides)
       R.path = null; R.route = hd > 1.2 && Math.hypot(last[0] - bx, last[1] - by) > 1; R.planAt = this.t; this.stepTo(c, bx, by, spd); return; }
     const [wx, wy] = P[Math.min(R.wi, P.length - 1)]; this.stepTo(c, wx, wy, spd);
+  }
+  /* a search's next slices from the realm's budget for walks home (and, since stage 5, pets' walks): RETURN.nodes and RETURN.ms a tick */
+  private sliceRet(S: any): string {
+    let st: string = S.status;
+    while (st === 'running' && this.retLeft > 0 && performance.now() < this.retUntil) { const e0 = S.expanded; st = S.step(Math.min(RETURN.slice, this.retLeft)); this.retLeft -= Math.max(1, S.expanded - e0); }
+    return st;
+  }
+  /* 2026-12-17 (AI audit stage 5): a pet or a summon walking to a goal that moves (the spot behind its owner, its quarry). Straight
+     while that gains ground or the line is open (an owner walking off is not a fence); once a window gains none with the line blocked,
+     round on a tile path from the walks-home budget (sliced, RETURN), planned again when the goal has moved FOLLOW.moved m. Never a jump. */
+  private followTo(c: Creature, gx: number, gy: number, spd: number) {
+    const F = c.petNav || (c.petNav = { path: null, wi: 1, planAt: 0, route: false, prog: null, stuck: 0, gx, gy });
+    if (this.immobile(c)) { F.prog = null; return; }
+    const d = Math.hypot(gx - c.s.x, gy - c.s.y), P0 = F.path;
+    const m = P0 && F.rest ? Math.hypot(P0[F.wi][0] - c.s.x, P0[F.wi][1] - c.s.y) + F.rest[F.wi] : d;   // on a path, ground gained along it (by a gate it first walks away)
+    if ((F.path || F.search) && Math.hypot(F.gx - gx, F.gy - gy) > FOLLOW.moved) { F.path = null; F.search = undefined; F.planAt = Math.min(F.planAt, this.t); }   // the goal moved on: plan again
+    if (!F.prog) F.prog = { t: this.t, d: m };
+    else if (this.t - F.prog.t >= FOLLOW.window) {
+      if (m < F.prog.d - RETURN.gain) F.stuck = 0;
+      else if (!this.freeFor(c, c.s.x, c.s.y, gx, gy)) { F.stuck++; this.stats.petStalls++; if (!F.route) { F.route = true; F.planAt = this.t; } else if (F.path) { F.path = null; F.planAt = this.t; } }   // held by something in the way
+      F.prog = { t: this.t, d: m };
+    }
+    if (!F.route) { this.stepTo(c, gx, gy, spd); return; }
+    if (!F.search && !F.path && this.t >= F.planAt && this.retPlansTick < RETURN.perTick) {
+      F.gx = gx; F.gy = gy; F.search = this.searchFor(c, gx, gy); this.retPlansTick++; this.stats.petPlans++; F.planAt = Infinity; }
+    if (F.search) { const S = F.search, st = this.sliceRet(S);
+      if (st !== 'running') { F.search = undefined;
+        if (st === 'found' && S.path) { const Q = F.path = this.pathOf(c, S.path, F.gx, F.gy); F.wi = 1; F.planAt = this.t + FOLLOW.replan; F.prog = null; F.rest = Q.map(() => 0); for (let i = Q.length - 2; i >= 0; i--) F.rest[i] = F.rest[i + 1] + Math.hypot(Q[i + 1][0] - Q[i][0], Q[i + 1][1] - Q[i][1]); }
+        else { F.path = null; F.planAt = this.t + RETURN.retry; this.stats.petNoPath++; } } }
+    const P = F.path;
+    if (!P) { this.stepTo(c, gx, gy, spd); return; }
+    while (F.wi < P.length - 1) { const l = Math.hypot(P[F.wi][0] - c.s.x, P[F.wi][1] - c.s.y); if (l < .05 || (l < .35 && this.freeFor(c, c.s.x, c.s.y, P[F.wi + 1][0], P[F.wi + 1][1]))) F.wi++; else break; }
+    const last = P[P.length - 1];
+    if ((F.wi >= P.length - 1 && Math.hypot(last[0] - c.s.x, last[1] - c.s.y) < .35) || this.freeFor(c, c.s.x, c.s.y, gx, gy)) {   // walked, or round the corner with the goal in the open: straight again
+      F.path = null; F.route = false; F.stuck = 0; F.prog = null; this.stepTo(c, gx, gy, spd); return; }
+    const [wx, wy] = P[Math.min(F.wi, P.length - 1)]; this.stepTo(c, wx, wy, spd);
   }
   private pathFor(c: Creature, tx: number, ty: number): number[][] | null {
     const S = this.searchFor(c, tx, ty); if (S.step(CHASE.nodes) !== 'found' || !S.path) return null;
@@ -1198,7 +1239,7 @@ export class Population {
       const dd = Math.hypot(goal.x - c.s.x, goal.y - c.s.y), held = !!(c.rootUntil && c.rootUntil > this.t);
       if (!ts && o && Math.hypot(o.s.x - c.s.x, o.s.y - c.s.y) > PET.follow.catchUp && !held) {   // stairs, a recall: it is beside you again
         const at = this.petStand(goal.x, goal.y) ? goal : o.s; c.s.x = at.x; c.s.y = at.y; c.act = 'following';
-      } else if (dd > (ts ? (d.reach || 1.2) * .9 : PET.follow.near)) { this.stepTo(c, goal.x, goal.y, d.speed); c.act = ts ? 'attacking' : 'following'; }
+      } else if (dd > (ts ? (d.reach || 1.2) * .9 : PET.follow.near)) { this.followTo(c, goal.x, goal.y, d.speed); c.act = ts ? 'attacking' : 'following'; }   // stage 5: round a fence, not pressed on it
       else { if (ts) this.face(c, ts.x, ts.y); c.act = ts ? 'attacking' : 'following'; }
     } else c.act = pt.order === 'stay' ? 'staying' : 'waiting';
     c.state = ts ? 'stalk' : 'idle'; c.target = 0;
@@ -1227,7 +1268,7 @@ export class Population {
     if (goal) {
       const gd = Math.hypot(goal.x - c.s.x, goal.y - c.s.y), held = !!(c.rootUntil && c.rootUntil > this.t);
       if (!tp && o && Math.hypot(o.s.x - c.s.x, o.s.y - c.s.y) > PET.follow.catchUp && !held) { const at = this.petStand(goal.x, goal.y) ? goal : o.s; c.s.x = at.x; c.s.y = at.y; }
-      else if (gd > (tp ? reach * .9 : PET.follow.near)) this.stepTo(c, goal.x, goal.y, c.d.speed);
+      else if (gd > (tp ? reach * .9 : PET.follow.near)) this.followTo(c, goal.x, goal.y, c.d.speed);   // stage 5
     } else if (tp) this.face(c, tp.x, tp.y);
     c.act = tp ? 'attacking' : sm.wild ? 'waiting' : pt.order === 'stay' ? 'staying' : 'following';
     c.state = tp ? 'stalk' : 'idle'; c.target = 0;

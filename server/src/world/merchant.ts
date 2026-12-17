@@ -59,6 +59,8 @@ export const TRADER = {
   hear: 16,             // a line overhead only with someone in earshot (the townsfolk's FOLK.hearChat)
   maxCargo: 6,
 };
+/* stage 5: Hale far behind in sight runs to catch up (he is no longer set down beside Tobin where he can be seen) */
+const TRAILER_BOOST = 1.6;
 export type MerchantPhase = 'selling' | 'travel';
 export interface Cargo { id: string; qty: number }
 export interface MerchantState { phase: MerchantPhase; town: string; dest: string | null; d: number; until: number; legs: number; gold: number; cargo: Cargo[];
@@ -86,9 +88,11 @@ export const FIGHT = {
 const CRIES = { creature: ['Help! Guards!', 'Guards! Guards!', 'Get it off me!'], person: ['Help! Murder!', 'Guards! Guards!', 'Stop! Help!'] };
 const DROP_LINES = ['Take it! Take the goods!', 'Take the cart, just let me go!', 'It is yours, all of it!'];
 const BACK_LINES = ['Still here, thank the gods.', 'Not all lost, then.', 'Back on the cart with you.'];
+import { roundNav, roundStep, freeLine, type RoundCtx, type RoundNav } from './walkround';
 export interface MerchantHost {
   now(): number; hour(): number; hourSeconds(): number;
   world(realmId: string): COL.World;
+  round?(realmId: string): RoundCtx;   // 2026-12-17 (stage 5): Hale walks round what is in his way (walkround.ts)
   nextNid(): number; place(f: Folk): void;
   told(f: Folk, say?: string): void;
   danger(realmId: string, x: number, y: number, r: number): unknown;
@@ -153,6 +157,7 @@ class Road {
 
 export class Merchant {
   readonly tobin: Folk; readonly hale: Folk | null;
+  private haleNav: RoundNav | null = null;   // stage 5: his walk round something in his way (never saved)
   readonly st: MerchantState;
   private roads = new Map<string, Road>();
   private hurry = false;
@@ -331,16 +336,23 @@ export class Merchant {
     }
     const b = this.data.beside[s.town]; return { x: b[0], y: b[1] };
   }
+  /* 2026-12-17 (AI audit stage 5): Hale walks back to his place, round what is in his way (walkround.ts), instead of being set down on
+     the road once wedged; set down there only from far off (TRADER.escortJump: a restore, Tobin moved on) and only while nobody sees
+     where he stands (as an adventurer: nobody watches him vanish); seen, he runs up instead */
   private escort(dt: number) {
     const e = this.hale; if (!e) return;
     const hf = this.fighterOf(e); if (hf && hf.dead !== null) return;
     if (hf && hf.foe && this.fight(hf, dt)) return;   // MP-04-01c: at his foe
-    const g = this.haleSpot(), dx = g.x - e.s.x, dy = g.y - e.s.y, l = Math.hypot(dx, dy);
-    if (l > TRADER.escortJump) { this.moveTo(e, g.x, g.y, dx, dy, 0); return; }
-    if (l < .05) { if (e.speed) { e.speed = 0; e.changed = true; } return; }
-    const v = this.walk * TRADER.escortPace * MV.MOVE_SCALE, sp = Math.min(l, v * dt), x0 = e.s.x, y0 = e.s.y;
-    const moved = COL.moveBy(this.host.world(this.realmId), e.s, dx / l * sp, dy / l * sp);
-    if (moved < sp * .3 && l > 2.5) { this.moveTo(e, g.x, g.y, dx, dy, v); return; }   // wedged and falling behind: on the road again (the road is clear ground)
+    const g = this.haleSpot(), l0 = Math.hypot(g.x - e.s.x, g.y - e.s.y), seen = (x: number, y: number) => !!(this.host.seen && this.host.seen(this.realmId, x, y));
+    if (l0 > TRADER.escortJump && !seen(e.s.x, e.s.y)) { this.haleNav = null; this.moveTo(e, g.x, g.y, g.x - e.s.x, g.y - e.s.y, 0); return; }
+    if (l0 < .05) { if (e.speed) { e.speed = 0; e.changed = true; } this.haleNav = null; return; }
+    const w = this.host.world(this.realmId), R = this.host.round ? this.host.round(this.realmId) : null;
+    let tx = g.x, ty = g.y;
+    if (R && (l0 > 2.5 || this.haleNav)) { const N = this.haleNav || (this.haleNav = roundNav()); [tx, ty] = roundStep(N, e.s.x, e.s.y, g.x, g.y, R.now, R.B, R.route, freeLine((x, y) => COL.canStand(w, x, y))); if (!N.route && l0 < 2.5) this.haleNav = null; }
+    const dx = tx - e.s.x, dy = ty - e.s.y, l = Math.hypot(dx, dy); if (l < .01) return;
+    const v = this.walk * TRADER.escortPace * MV.MOVE_SCALE * (l0 > TRADER.escortJump ? TRAILER_BOOST : 1), sp = Math.min(l, v * dt), x0 = e.s.x, y0 = e.s.y;
+    let moved = COL.moveBy(w, e.s, dx / l * sp, dy / l * sp);
+    if (moved < sp * .3) moved += COL.moveBy(w, e.s, -dy / l * sp * .5, dx / l * sp * .5);   // slide along it; a window that gains nothing sends him round
     const sp0 = e.speed; e.speed = moved / dt;
     if (e.s.x !== x0 || e.s.y !== y0) { e.s.sect = MV.facing(e.s.sect, dx, dy) ?? e.s.sect; e.changed = true; this.host.place(e); } else if (sp0 !== e.speed) e.changed = true;
   }
