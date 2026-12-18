@@ -16,6 +16,7 @@ metal reads matte like the painted body, and a slight warm grade towards the pai
 layer still sits exactly where it was rendered.
 
   python3 tools/art-pipeline/build_paperdoll_v2.py --body m RENDERS_DIR [--body f RENDERS_DIR] [--no-paint] [--embed]
+  python3 tools/art-pipeline/build_paperdoll_v2.py --bodies-only --embed   (refresh only the bodies' skin mask and head data)
   python3 tools/art-pipeline/build_paperdoll_v2.py --empty --embed      # no layers yet: the game keeps drawing the v1 doll
 """
 import base64, json, os, sys
@@ -45,6 +46,48 @@ def shrink(im):
     return im.resize((round(im.width * SCALE), round(im.height * SCALE)), Image.LANCZOS)
 
 
+def neck_of(alpha, rows=160):
+    """crown, neck middle and neck centre x of a figure's head (bool array): the neck is the narrow run of rows between the
+    widest row of the head (the ears) and the shoulders"""
+    w = alpha.sum(1); ys = np.nonzero(w)[0]; top = int(ys[0])
+    seg = w[top:top + rows].astype(float); ear = int(np.argmax(seg[:len(seg) // 2]))
+    sh = next(i for i in range(ear, len(seg)) if seg[i] > seg[ear] * 1.8 or not seg[i])   # the shoulders (or, on a skin mask, the collar)
+    lo = seg[ear:sh].min(); run = [i for i in range(ear, sh) if seg[i] <= lo * 1.1]
+    ny = top + (run[0] + run[-1]) / 2
+    cx = float(np.mean([np.nonzero(alpha[top + i])[0].mean() for i in run]))
+    return [top, round(ny, 1), round(cx, 1)]
+
+
+def creator_heads():
+    """crown, neck and centre of the creator figures' heads (src/creation-art.js), whose painted face and hair go on the v2 head"""
+    import io, re
+    src = open(os.path.join(ROOT, 'src/creation-art.js')).read()
+    A = json.loads(re.search(r'SF\.CREATION_ART=(\{.*\});?\s*$', src, re.S).group(1))
+    out = {}
+    for b, B in A['bodies'].items():
+        m = np.array(Image.open(io.BytesIO(base64.b64decode(B['skin'].split(',')[-1]))).convert('L')) > 127
+        out[b] = neck_of(m, 110)
+    return out
+
+
+def body_meta(b, T):
+    """the v2 body's skin mask (everything but its plain underclothes) and mean skin colour, for the creator's skin tone, and
+    where its head sits, for the creator's face and hair (src/paperdoll-v2.js pd2Base)"""
+    import cv2
+    out = os.path.join(PD, b); v = np.array(Image.open(os.path.join(out, 'body.webp')).convert('RGBA'))
+    a = v[..., 3] > 0; red = cv2.cvtColor(np.ascontiguousarray(v[..., :3]), cv2.COLOR_RGB2LAB)[..., 1].astype(int) - 128
+    cl = cv2.morphologyEx((a & (red < 8)).astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    n, lab, st, _ = cv2.connectedComponentsWithStats(cl); keep = np.zeros_like(cl)
+    for i in range(1, n):
+        if st[i, 4] > 300: keep[lab == i] = 1   # the underclothes; specks of pale skin stay skin
+    keep = cv2.morphologyEx(keep, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
+    skin = a & (keep == 0)
+    Image.fromarray((skin * 255).astype(np.uint8)).convert('1').save(os.path.join(out, 'body.skin.png'))
+    T['skin'] = base64.b64encode(open(os.path.join(out, 'body.skin.png'), 'rb').read()).decode()
+    T['skinMean'] = [round(float(x), 1) for x in v[skin & (v[..., 3] > 200)][:, :3].mean(0)]
+    T['head'] = neck_of(v[..., 3] > 127); T['ccHead'] = creator_heads()[b]
+
+
 def pack_body(b, src, paint, table):
     out = os.path.join(PD, b); os.makedirs(out, exist_ok=True)
     body = Image.open(os.path.join(PD, 'source', f'{b}-body-painted.webp')).convert('RGBA')
@@ -70,7 +113,7 @@ def pack_body(b, src, paint, table):
                 shrink(Image.open(mp).convert('L')).crop(box).point(lambda v: 255 if v > 127 else 0).convert('1').save(os.path.join(out, f'{key}.{k}.png'))
                 e[k] = b64(os.path.join(out, f'{key}.{k}.png'))
         T['layers'][key] = e
-    print(f'{b}: {len(T["layers"])} layers')
+    body_meta(b, T); print(f'{b}: {len(T["layers"])} layers')
 
 
 def main(argv):
@@ -79,6 +122,10 @@ def main(argv):
     while i < len(argv):
         if argv[i] == '--body': pack_body(argv[i + 1], argv[i + 2], paint, table); i += 3
         else: i += 1
+    if '--bodies-only' in argv:   # refresh the bodies' skin and head data in the embedded table, keeping every layer
+        js = open(os.path.join(ROOT, 'src/paperdoll-v2-art.js')).read(); meta = json.loads(js[js.index('=') + 1:].strip().rstrip(';'))
+        for b, T in meta['bodies'].items(): body_meta(b, T); print(b, 'head', T['head'], 'creator head', T['ccHead'], 'skin', T['skinMean'])
+        table = meta['bodies']
     if not table and '--empty' not in argv: print(__doc__); return 2
     if embed:
         meta = {'version': '2.0.0', 'frame': [round(FRAME[0] * SCALE), round(FRAME[1] * SCALE)], 'bodies': table}

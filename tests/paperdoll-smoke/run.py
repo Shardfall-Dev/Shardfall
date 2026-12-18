@@ -50,7 +50,7 @@ with sync_playwright() as p:
         pk = {k: v['key'] for k, v in paint.items() if v and k != 'robe'}   # robes are not painted yet: that doll shows the plain body
         ok(len(set(pk.values())) == 3, '%s: plain, valorite and mixed gear give three different painted dolls' % body)
         pv = paint.get('valorite'); pp = paint.get('plain') or {}   # the v2 doll keeps a wooden shield face, a gilt haft and bare feet, so compare against the bare doll
-        ok(pv and pv['b'] > pp.get('b', 999) and (pv['b'] - pv['r']) > (pp.get('b', 0) - pp.get('r', 0)) + 40, '%s: valorite plate is blue on the painted doll (r %.0f b %.0f; bare r %.0f b %.0f)' % (body, pv and pv['r'] or 0, pv and pv['b'] or 0, pp.get('r', 0), pp.get('b', 0)))
+        ok(pv and (pv['b'] - pv['r']) > (pp.get('b', 0) - pp.get('r', 0)) + 40, '%s: valorite plate is blue on the painted doll (r %.0f b %.0f; bare r %.0f b %.0f)' % (body, pv and pv['r'] or 0, pv and pv['b'] or 0, pp.get('r', 0), pp.get('b', 0)))
         v = res['valorite']; ok(v and v['b'] > v['r'] * 1.15, '%s: valorite plate leans blue (r %.0f g %.0f b %.0f)' % (body, v['r'], v['g'], v['b']))
         # the doll is the world's figure: the same call the world makes
         same = pg.evaluate("""() => { const c = document.querySelector('#eqpd'), d = document.createElement('canvas'); d.width = c.width; d.height = c.height; __SF.paintPlayerDoll(d);

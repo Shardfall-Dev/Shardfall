@@ -9,7 +9,7 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 - The paper doll is rebuilt in the classic pose: arms angled out from the body, forearms bent, a weapon held in the right fist and a shield or bow in the left. Asmax's call (2026-12-18): hands hanging straight down made every weapon look wrong.
 - Each body is one painted base figure (rendered on the owner's PC, painted with Ludo: 8 credits, ledger in `assets/art/paperdoll-v2/README.md`) with one layer per item on top, drawn in a fixed order (cloak back, trousers, feet, shirt, legs, arms, chest, tunic, hands, robe, belt, neck, head, cloak, shield, weapon). Metal and cloth are coloured at draw time from masks, so every ore and dye shows.
 - 111 layers for the male body and 110 for the female: every armour family and piece, 11 helms, 3 gorgets, 5 shields and all 49 weapons. They are built by `tools/art-pipeline/build_paperdoll_v2.py` (with a light painterly pass) and checked by `tools/art-pipeline/check_doll_proportions.py`.
-- The base figure is bare. Shirt, trousers, belt and footwear are separate pieces, and taking boots off shows bare feet.
+- The base figure is bare and wears the character's own looks: the body takes their skin tone, and the head is their painted creator head (face, hair and beard) scaled onto the doll. Under a helmet the hair is left off, as before. Shirt, trousers, belt and footwear are separate pieces, and taking boots off shows bare feet.
 - Items with no v2 layer yet (jewellery) are listed, not drawn. Royal outfits and bodies with no v2 layers keep the v1 doll.
 - Pointing at an item on the figure still names it.
 - Test: `tests/paperdoll-smoke/v2.py` (in CI).
