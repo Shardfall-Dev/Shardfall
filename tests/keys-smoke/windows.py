@@ -43,8 +43,9 @@ with sync_playwright() as p:
     free_spot()
     # Steam Deck size (this page is 1280x800): the backpack on its own opens above the hotbar, every slot stays visible and on top
     k.press('b'); pg.wait_for_timeout(350)
-    hid = ev("() => [...document.querySelectorAll('#abar .abs')].filter(e => e.offsetParent).map((e, i) => { const r = e.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return t && e.closest('#abar').contains(t) ? null : i + 1; }).filter(Boolean)")
-    check(panel() == 'bag' and not hid, 'at 1280x800 the backpack opens above the hotbar (no slot hidden under it)', hid)
+    hb = ev("() => { const p = document.getElementById('panel').getBoundingClientRect(), a = document.getElementById('abar'), r = a && a.getBoundingClientRect(); return r && r.width ? { panel: [p.left, p.top, p.right, p.bottom], abar: [r.left, r.top, r.right, r.bottom] } : null; }")
+    over = hb and hb['panel'][0] < hb['abar'][2] and hb['abar'][0] < hb['panel'][2] and hb['panel'][1] < hb['abar'][3] and hb['abar'][1] < hb['panel'][3]
+    check(panel() == 'bag' and not over, 'at 1280x800 the backpack opens clear of the hotbar (it covered slots 6-12)', hb)
     k.press('Escape'); pg.wait_for_timeout(150); ev("() => __SF.closePanel()")
     def walk_through(key, wkey, label):
         """hold a walking key, open a window with its key mid-walk, and measure the walk after the window opened"""
