@@ -47,8 +47,9 @@
    the gardener on Crown Green, the grooms at the mews and the scullion at the castle kitchen move between four spots of their place
    (exported, as a stroll's) every 22-38 s, and take a stroke every 5-8 s while anyone sees them (folk { swing: 1 }, the lunge offline);
    arriving at a stop of a stroll or of work, one time in three they say the act's line in earshot, then nothing for 40 s.
-   Not here: guards (their own system since MP-04-03, server/src/world/watch.ts), and not yet the travelling merchant (step 7), the routines of those who keep a counter (Brega's forge,
-   the veteran's calls, the fiddler's sets: they stand at their posts online). */
+   Not here: guards (their own system since MP-04-03, server/src/world/watch.ts), the travelling merchant and the adventurers (their
+   own walks, merchant.ts and adventurers.ts), and the routines of those who keep a counter (Brega's forge, the veteran's drill, the
+   fiddler's sets: MP-04-02h, server/src/world/keepers.ts, at their posts). */
 import fs = require('node:fs');
 import path = require('node:path');
 import COL = require('../../../shared/collision');
@@ -56,6 +57,7 @@ import MV = require('../../../shared/movement');
 import type { SimApi, SimSearch } from '../../../shared/game-rules-adapter';
 import { newSearch } from './gridsearch';   // 2026-12-17 (AI-04): SIM.newSearch node for node, cheaper
 import { Merchant, checkTrader, type TraderData, type Cargo, type MerchantHost } from './merchant';   // MP-04-01b
+import { checkKeepers, type KeeperRoutine } from './keepers';   // MP-04-02h
 import { Adventurers, checkAdventurers, checkAdvTowns, type AdvData, type AdvHost, type AdvTowns } from './adventurers';   // MP-04-04d
 import { checkExpeditions, type ExpData } from './expeditions';   // MP-04-04e part 3
 import { Roadlife, checkRoadlife, type RoadlifeData, type RoadHost } from './roadlife';   // Living World part 2
@@ -69,7 +71,7 @@ export interface FolkData { id: string; name: string; role: string; prof: string
 export type Seat = [number, number, number, number];
 /* MP-04-02e: an upper floor (src/storeys.js): its stair foot on the street, the landing at the top in its pocket, and the pocket's box */
 export interface Storey { id: string; foot: Spot; landing: Spot; box: [number, number, number, number] }
-export interface TownsfolkData { world: string; build: string; people: FolkData[]; shelters: Record<string, Spot[]>; lines: Record<string, string[]>; seats: Seat[]; storeys: Storey[]; trader?: TraderData | null; adventurers?: AdvData[]; advTowns?: AdvTowns | null; expeditions?: ExpData | null; roadlife?: RoadlifeData | null }
+export interface TownsfolkData { world: string; build: string; people: FolkData[]; shelters: Record<string, Spot[]>; lines: Record<string, string[]>; seats: Seat[]; storeys: Storey[]; trader?: TraderData | null; adventurers?: AdvData[]; advTowns?: AdvTowns | null; expeditions?: ExpData | null; roadlife?: RoadlifeData | null; keepers?: KeeperRoutine[] }
 
 export const FOLK = {
   pace: .55,            // game.js lifeGo: townsfolk walk at SF.WALK × .55
@@ -169,7 +171,7 @@ export function checkTownsfolk(m: any): TownsfolkData {
   const floor = (p: Spot) => storeys.findIndex(st => p[0] >= st.box[0] && p[0] < st.box[2] && p[1] >= st.box[1] && p[1] < st.box[3]);
   for (const st of storeys) if (floor(st.landing) < 0 || floor(st.foot) >= 0) throw new Error('townsfolk.json: the stair of ' + st.id + ' does not join the street to its floor');
   for (const f of m.people) for (const b of f.blocks) for (const p of b[3]) if (p[0] >= 2100 && p[0] <= 2600 && p[1] <= 120 && floor(p) < 0) throw new Error('townsfolk.json: ' + f.id + ' sleeps on no floor with a stair');
-  return { world: m.world, build: m.build, people: m.people, shelters, lines, seats, storeys, trader: checkTrader(m.trader), ...((list: AdvData[]) => ({ adventurers: list, advTowns: checkAdvTowns(m.advTowns, list) }))(checkAdventurers(m.adventurers)), expeditions: checkExpeditions(m.expeditions), roadlife: checkRoadlife(m.roadlife) };   // MP-04-01b: the travelling merchant
+  return { world: m.world, build: m.build, people: m.people, shelters, lines, seats, storeys, trader: checkTrader(m.trader), ...((list: AdvData[]) => ({ adventurers: list, advTowns: checkAdvTowns(m.advTowns, list) }))(checkAdventurers(m.adventurers)), expeditions: checkExpeditions(m.expeditions), roadlife: checkRoadlife(m.roadlife), keepers: checkKeepers(m.keepers) };   // MP-04-01b: the travelling merchant; MP-04-02h: the keepers' routines
 }
 
 export interface Folk {
