@@ -49,7 +49,7 @@ trigger CI once and stop.
 | C9 | Precast with Last Target / Target Current / Target Self, compatible cursors (bandage, taming, pet commands), prepared-spell indicator (§10) | Opus medium | C8 | PR open with C8 |
 | C10 | Gamepad: two diamonds, LT / RT / LT+RT layers, 3 sets × 28 = 84 positions, bumper chords, hysteresis, controller quick bind, Legacy profile, controller navigation of every window, 1280×800 (§11–14) | Opus medium (input state) + Sonnet (HUD) | C1, C8, C9 | PR open (hold), `src/padlayers.js`, `docs/controls/GAMEPAD.md`, see C10 notes below |
 | C11 | Profiles: create/save as/rename/duplicate/delete/switch/copy to character/restore; TXT and JSON export/import with preview and selective import; clipboard; sanitising; previous-setup recovery (§15–16, audit §5) | Opus medium (format, validation, migration) + Sonnet (manager UI) | C3, C5, C10 | PR open (hold), see C11 notes |
-| C12 | Mobile and responsive: compact bar, touch assignment, adjustable position/scale, safe areas, external keyboard and controllers (§17) | Sonnet medium | C5 | queued |
+| C12 | Mobile and responsive: compact bar, touch assignment, adjustable position/scale, safe areas, external keyboard and controllers (§17) | Sonnet medium | C5 | PR open (stacked on C11) |
 | C13 | Final QA: the seven scenarios in the browser, two-character local multiplayer, screenshots desktop / 1280×800 / phone, wiki and help pages, known limitations (§19, §21) | Opus medium (QA) + Sonnet (docs) | all | queued |
 
 Code placement to keep parallel PRs apart: C8/C9 in a new `src/targeting.js` (plus the online release paths), C5 in a new

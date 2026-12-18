@@ -205,7 +205,8 @@ function qbTip() {
   QB.tip.innerHTML = h; QB.tip.hidden = false; qbPlace();
 }
 function qbSet(hit, via) {
-  QB.tgt = hit; QB.via = via; if (!hit) { qbTip(); return; }
+  QB.tgt = hit; QB.via = via; if (via === 'touch') { qbRender(); return; }   // controls C12: a tap picks, and the strip says what touch can and cannot do
+  if (!hit) { qbTip(); return; }
   if (QB.conflict && QB.conflict.id !== hit.id) { /* the question stays until answered */ }
   qbTip();
 }
@@ -237,7 +238,8 @@ addEventListener('pointerdown', e => {
   if (e.button === 1 || e.button === 3 || e.button === 4) {   // middle and side buttons bind
     if (qbTyping(e.target)) return; e.preventDefault(); e.stopImmediatePropagation(); const h = qbOf(e.target); if (h) QB.tgt = h; qbPress(kbChord(e)); return;
   }
-  if (!inUi) { e.preventDefault(); e.stopImmediatePropagation(); }   // left and right clicks do nothing in the game
+  if (!inUi) { if (e.pointerType === 'touch' && !qbTyping(e.target)) { QB.lastEl = e.target; qbSet(qbOf(e.target), 'touch'); }   // a tap picks what it lands on (the listener below never hears it: this one stops the event)
+    e.preventDefault(); e.stopImmediatePropagation(); }   // left and right clicks do nothing in the game
 }, true);
 for (const ev of ['mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'auxclick', 'pointerup', 'dragstart', 'touchstart']) addEventListener(ev, e => {
   if (!QB.on) return; const t = e.target; if (t && t.closest && t.closest(QB_NAV)) { if (ev === 'contextmenu' || ev === 'auxclick') e.preventDefault(); return; }

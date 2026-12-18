@@ -4,6 +4,13 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Controls stage 12: mobile and touch
+
+- **Phones and tablets:** the action bar becomes two rows of six 44 px slots between the Say button and the Attack cluster (between the diamonds when a controller is used), below the player frame and inside the safe areas. A small **Last / Target / Self** strip sits above it. Computers are unchanged.
+- **Touch assignment:** long press a slot for the picker; drag slots with a finger to swap or clear (never fires, locked bar refuses); long press a spell, skill, item or pet command anywhere for **Add to bar** (twelve big slots, shortcut only). Quick Bind on touch picks by tap and says plainly that a key needs a keyboard or controller.
+- The Controls search stays above the on-screen keyboard; the log no longer runs under a controller's diamonds.
+- Docs `docs/controls/MOBILE.md` (emulated only; no real phone tested; a 568 px phone gets 38 px slots). Test `tests/keys-smoke/mobile.py` (in `run.py`). Code `src/touchui.js`, `src/actionbar.js`.
+
 ## vNEXT — Controls stage 11: saveable control profiles (TXT, JSON, clipboard)
 
 - **Profiles:** Options > Controls > **Profiles**, or the **Profile:** tab above the action bar. Save your whole setup under a name (PvP Mage, Blacksmith, Steam Deck…): every key, the twelve bar slots and the bar's size and place, the controller's 3 sets × 28 positions, dead zones and trigger point, running and stick settings, and interface choices (left-handed touch, names, windows, UI size). Load, Save, Rename, Duplicate, Delete (asks first). Changes made while a profile is in play are saved to it automatically (can be turned off). Profiles are kept in this browser and shared by every character on the device; nothing is stored on the server.

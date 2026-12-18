@@ -97,25 +97,60 @@ body.online:not(.online-items) #abar{display:none}
 #abmenu .abl small{margin-left:auto;color:#a8977a}
 #abmenu .abset{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}#abmenu .abset button{flex:1;min-height:34px;border-radius:4px;border:1px solid #6b5230;background:#2c1d10;color:#f2dfa8;font:12px var(--px);cursor:pointer}
 @media (pointer:coarse){.abs{width:48px;height:48px}.abtool{width:26px}.abtool button{width:26px;height:26px}}
+.abs{touch-action:none}
+.abtg{display:none;position:absolute;right:0;bottom:calc(100% + 22px);gap:3px;pointer-events:auto}#abar.tch .abtg{display:flex}
+.abtg button{width:44px;height:44px;padding:0;border-radius:6px;font:700 10px/1.1 var(--px);color:#f2dfa8;cursor:pointer;touch-action:manipulation;background:linear-gradient(#3a2714,#1c1108);border:1px solid #120b05;box-shadow:0 0 0 1px #8c6b33,0 2px 5px rgba(0,0,0,.6)}
+.abtg button:active{box-shadow:0 0 0 1px #ffd060}
+#abar.two{align-items:stretch}#abar.two .abrow{display:grid;grid-template-columns:repeat(6,auto);grid-auto-flow:row}
+#abar.two .abtool{width:44px;min-height:0;flex-direction:column;gap:3px;justify-content:stretch}#abar.two .abtool button{width:44px;height:44px;flex:1;font-size:16px}
+#abghost{position:fixed;z-index:80;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:7px;pointer-events:none;opacity:.9;box-shadow:0 0 0 2px #ffd060,0 6px 14px rgba(0,0,0,.7);overflow:hidden;background:#241709}
+#abghost .abi{position:absolute;inset:3px;display:flex;align-items:center;justify-content:center;background-size:cover;background-position:center}
 .slot,#b-page{display:none!important}`;
   document.head.appendChild(css);
   const el = document.createElement('div'); el.id = 'abar'; el.setAttribute('role', 'toolbar'); el.setAttribute('aria-label', 'Action bar, keys 1 to 0, minus and equals'); el.hidden = true;
   let h = '<div class="abrow">'; for (let i = 0; i < HOTBAR_SLOTS; i++) h += `<button type="button" class="abs empty" data-i="${i}" data-drop="abar:${i}" draggable="true"><span class="abi"></span><span class="abk"></span><span class="abq"></span><span class="abc" hidden></span><span class="abt"></span></button>`;
   h += '</div><div class="abtool"><button type="button" class="grip" aria-label="Move the action bar (drag)" title="Drag to move the bar">⠿</button><button type="button" class="cfg" aria-label="Action bar settings" title="Settings" aria-haspopup="dialog">⚙</button></div>';
+  h += '<div class="abtg" role="group" aria-label="Targets (touch)"><button type="button" data-tg="tgt:last" aria-label="Last target">Last</button><button type="button" data-tg="tgt:current" aria-label="Target current selection">Target</button><button type="button" data-tg="tgt:self" aria-label="Target yourself">Self</button></div>';
   el.innerHTML = h; document.body.appendChild(el); ABX.el = el;
   ABX.slots = [...el.querySelectorAll('.abs')]; ABX.sig = new Array(HOTBAR_SLOTS).fill(null);
   const tip = document.createElement('div'); tip.id = 'abtip'; tip.hidden = true; document.body.appendChild(tip); ABX.tipEl = tip;
   abWire(el); return el;
 }
 
+/* A phone or tablet (touch, or a screen the single row would not fit): two rows of six, slots of at least 44 px, kept clear of the Attack cluster,
+   the Say button, a controller's diamonds, the player frame and the safe areas. Desktop keeps the old single row and its old maths. */
+const abCoarse = () => !!(window.matchMedia && matchMedia('(pointer:coarse)').matches);
+function abSafe() {
+  let pr = ABX.probe; if (!pr) { pr = ABX.probe = document.createElement('div'); pr.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'; document.body.appendChild(pr); }
+  const c = getComputedStyle(pr); return { t: parseFloat(c.paddingTop) || 0, r: parseFloat(c.paddingRight) || 0, b: parseFloat(c.paddingBottom) || 0, l: parseFloat(c.paddingLeft) || 0 };
+}
+function abVisRect(sel) { const e = document.querySelector(sel); if (!e) return null; const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden') return null; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 ? r : null; }
 function abApplyLayout() {
-  const p = abPref(), el = abBuild(), small = p.compact || abPhone();
-  ABX.nat = el.offsetWidth || ABX.nat || 0; const bw = 0, vw = VW || innerWidth, vh = VH || innerHeight;
-  const lim = Math.max(0, vw / 2 - 40), dx = Math.max(-lim, Math.min(lim, p.dx)), dy = Math.max(-(vh - 120), Math.min(40, p.dy));
-  let auto = 0; if (abPhone() && ABX.nat) { const a = $('#b-atk'), ar = a && a.getBoundingClientRect(); if (ar && ar.width) { const half = ABX.nat * p.scale * (small ? .78 : 1) / 2, right = vw / 2 + dx + half; if (right > ar.left - 8) auto = ar.left - 8 - right; } }   // a phone: slide the bar left of the Attack button
-  el.style.setProperty('--abx', Math.round(dx + auto) + 'px'); el.style.setProperty('--aby', dy + 'px'); el.style.setProperty('--abs', String(p.scale * (small ? .78 : 1)));
-  ABX.slots.forEach((b, i) => { const empty = !P.hotbar[i]; b.classList.toggle('hide', p.hideEmpty && empty && ABX.pend !== i && ABX.pickSlot !== i); });
-  el.querySelector('.grip').hidden = p.lock; el.querySelector('.grip').disabled = p.lock; void bw;
+  const p = abPref(), el = abBuild(), vw = VW || innerWidth, vh = VH || innerHeight;
+  const touch = abPhone() || abCoarse(), padon = document.body.classList.contains('padon');
+  el.classList.toggle('tch', touch);
+  if (!touch && !padon) {   // a computer: the old layout, untouched
+    el.classList.remove('two'); document.documentElement.style.removeProperty('--abh'); const small = p.compact;
+    ABX.nat = el.offsetWidth || ABX.nat || 0;
+    const lim = Math.max(0, vw / 2 - 40), dx = Math.max(-lim, Math.min(lim, p.dx)), dy = Math.max(-(vh - 120), Math.min(40, p.dy));
+    el.style.setProperty('--abx', Math.round(dx) + 'px'); el.style.setProperty('--aby', dy + 'px'); el.style.setProperty('--abs', String(p.scale * (small ? .78 : 1)));
+  } else {
+    const sf = abSafe(); let L = sf.l + 8, R = vw - sf.r - 8;
+    const act = padon ? null : abVisRect('#act'), say = abVisRect('#b-say'), dl = padon ? abVisRect('.pdia.l') : null, dr = padon ? abVisRect('.pdia.r') : null;
+    if (act) R = Math.min(R, act.left - 6); if (say) L = Math.max(L, say.right + 6); if (dl) L = Math.max(L, dl.right + 6); if (dr) R = Math.min(R, dr.left - 6);
+    ABX.slots.forEach((b, i) => b.classList.toggle('hide', p.hideEmpty && !P.hotbar[i] && ABX.pend !== i && ABX.pickSlot !== i));
+    el.classList.remove('two'); el.style.setProperty('--abs', '1'); const w1 = el.offsetWidth || 1;
+    const two = abPhone() || w1 > R - L; el.classList.toggle('two', two);
+    const w = el.offsetWidth || w1, h = el.offsetHeight || 60, sw = (ABX.slots[0] && ABX.slots[0].offsetWidth) || 44;
+    let s = Math.max(p.scale, two ? 44 / sw : 0); if (w * s > R - L) s = Math.max(.8, (R - L) / w);
+    const half = w * s / 2; let cx = vw / 2 + p.dx; cx = R - L < 2 * half ? (L + R) / 2 : Math.max(L + half, Math.min(R - half, cx));
+    const top0 = vh - sf.b - 8 - h * s, me = abVisRect('#me'); let dy = Math.min(0, p.dy);
+    if (me) dy = Math.max(dy, me.bottom + 6 + 70 - top0);   // the strip and the tabs above the bar stay below the player frame
+    el.style.setProperty('--abx', Math.round(cx - vw / 2) + 'px'); el.style.setProperty('--aby', Math.round(dy) + 'px'); el.style.setProperty('--abs', String(s));
+    ABX.nat = w; document.documentElement.style.setProperty('--abh', Math.round(h * s) + 'px');
+  }
+  ABX.slots.forEach((b, i) => { const empty = !P.hotbar[i]; b.classList.toggle('hide', p.hideEmpty && empty && ABX.pend !== i && ABX.pickSlot !== i && !ABX.addOpen); });
+  el.querySelector('.grip').hidden = p.lock; el.querySelector('.grip').disabled = p.lock;
 }
 
 function abRefresh() {
@@ -227,9 +262,27 @@ function abWire(el) {
   el.addEventListener('pointerover', e => { const b = e.target.closest('.abs'); if (b && e.pointerType === 'mouse') abTip(+b.dataset.i); });
   el.addEventListener('pointerout', e => { if (e.target.closest('.abs')) abTipHide(); });
   el.addEventListener('focusin', e => { const b = e.target.closest('.abs'); if (b) abTip(+b.dataset.i); }); el.addEventListener('focusout', abTipHide);
-  /* touch: a long press opens the picker (the tap that follows is swallowed) */
-  let lp = null; el.addEventListener('pointerdown', e => { const b = e.target.closest('.abs'); if (!b || e.pointerType === 'mouse') return; clearTimeout(lp); lp = setTimeout(() => { lp = null; ABX.kill = performance.now() + 500; abPick(+b.dataset.i); }, 450); });
-  for (const t of ['pointerup', 'pointercancel', 'pointermove']) el.addEventListener(t, e => { if (t === 'pointermove' && e.pointerType === 'mouse') return; if (lp) { clearTimeout(lp); lp = null; } });
+  /* touch: a long press opens the picker (the tap that follows is swallowed); a drag of more than a few pixels moves the shortcut (swap with
+     another slot, or drop it outside the bar to clear it) and never also fires the slot. Pointer events, because touch never starts a mouse drag. */
+  let lp = null, tp = null; const ghostDrop = e => { const g = document.elementFromPoint(e.clientX, e.clientY); return g && g.closest && g.closest('#abar .abs'); };
+  const tpEnd = () => { clearTimeout(lp); lp = null; if (tp && tp.ghost) tp.ghost.remove(); if (tp) { ABX.slots.forEach(x => x.classList.remove('drop', 'srcdrag')); } ABX.drag = -1; tp = null; };
+  el.addEventListener('pointerdown', e => { const b = e.target.closest('.abs'); if (!b || e.pointerType === 'mouse') return; tpEnd(); tp = { id: e.pointerId, i: +b.dataset.i, x: e.clientX, y: e.clientY, drag: false, ghost: null }; lp = setTimeout(() => { lp = null; if (tp && !tp.drag) { ABX.kill = performance.now() + 500; const i = tp.i; tp = null; abPick(i); } }, 450); });
+  el.addEventListener('pointermove', e => {
+    if (e.pointerType === 'mouse' || !tp || e.pointerId !== tp.id) return;
+    if (!tp.drag) { if (Math.hypot(e.clientX - tp.x, e.clientY - tp.y) < 10) return; clearTimeout(lp); lp = null;
+      if (abPref().lock || !P.hotbar[tp.i]) { tp = null; return; }   // a locked bar, or an empty slot: a drag is just a wobble
+      tp.drag = true; ABX.drag = tp.i; abTipHide(); const src = ABX.slots[tp.i]; try { src.setPointerCapture(e.pointerId); } catch (_) { }
+      const g = document.createElement('div'); g.id = 'abghost'; g.innerHTML = src.querySelector('.abi').outerHTML; document.body.appendChild(g); tp.ghost = g; src.classList.add('srcdrag'); }
+    tp.ghost.style.left = e.clientX + 'px'; tp.ghost.style.top = e.clientY + 'px';
+    const over = ghostDrop(e); ABX.slots.forEach(x => x.classList.toggle('drop', x === over && +x.dataset.i !== tp.i));
+  });
+  const tpUp = e => { if (e.pointerType === 'mouse' || !tp || e.pointerId !== tp.id) return;
+    if (tp.drag) { ABX.kill = performance.now() + 500; const from = tp.i, over = e.type === 'pointerup' ? ghostDrop(e) : null, r = el.getBoundingClientRect();
+      tpEnd(); if (over && +over.dataset.i !== from) abSwap(from, +over.dataset.i);
+      else if (!over && e.type === 'pointerup' && (e.clientX < r.left - 14 || e.clientX > r.right + 14 || e.clientY < r.top - 14 || e.clientY > r.bottom + 14)) { abSet(from, null); log('Slot ' + (from + 1) + ' cleared.'); } }
+    else tpEnd(); };
+  el.addEventListener('pointerup', tpUp); el.addEventListener('pointercancel', tpUp);
+  el.addEventListener('click', e => { const t = e.target.closest('.abtg button'); if (!t) return; e.preventDefault(); inputRun(t.dataset.tg, 'touch'); refreshHud(); });
   /* drag: slot to slot swaps; out of the bar clears; a spell sign from the spellbook or an item from the backpack sets (never moves) */
   el.addEventListener('dragstart', e => { const b = e.target.closest('.abs'); if (!b || abPref().lock || !P.hotbar[+b.dataset.i]) { e.preventDefault(); return; } ABX.drag = +b.dataset.i; abTipHide(); e.dataTransfer.setData('text/x-shardfall-slot', String(ABX.drag)); e.dataTransfer.effectAllowed = 'move'; b.classList.add('srcdrag'); });
   el.addEventListener('dragend', e => { const b = e.target.closest('.abs'); if (b) b.classList.remove('srcdrag'); const from = ABX.drag; ABX.drag = -1; if (from >= 0 && e.dataTransfer.dropEffect === 'none' && !abPref().lock) { const r = el.getBoundingClientRect(); if (e.clientX < r.left - 6 || e.clientX > r.right + 6 || e.clientY < r.top - 6 || e.clientY > r.bottom + 6) { abSet(from, null); log('Slot ' + (from + 1) + ' cleared.'); } } });
