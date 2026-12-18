@@ -4,6 +4,12 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Controls stage 13: final QA of the whole controls line
+
+- One integrated build of the controls overhaul (C1–C12, C14, plus #682 / #692 / #693); every suite the brief names passes, the audit's nine bugs are fixed offline and online (stand-in session), and the owner brief's acceptance matrix has a test for every row: `docs/qa/CONTROLS_FINAL_QA.md` (with the gaps and the hardware still untried).
+- New `tests/keys-smoke/integration.py` (in `run.py`): checks across stages (no clashing default keys, every catalogue action online leaves the character to the server, pets through Quick Bind / controller / profiles, walking with the new windows open).
+- Wiki Controls page: the twelve-slot action bar, gear by the exact item, the phone bar and target strip, windows that move.
+
 ## vNEXT — Controls stage 12: mobile and touch
 
 - **Phones and tablets:** the action bar becomes two rows of six 44 px slots between the Say button and the Attack cluster (between the diamonds when a controller is used), below the player frame and inside the safe areas. A small **Last / Target / Self** strip sits above it. Computers are unchanged.

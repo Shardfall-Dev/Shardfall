@@ -174,7 +174,8 @@ ${table(['Input', 'Action'], [
   ['<kbd>G</kbd>', 'Last target: release a held spell on the last one you cast at, attacked or bandaged, even with someone else selected; with nothing held, select it again'],
   ['<kbd>Shift</kbd>+<kbd>G</kbd>', 'Target self: release a held healing or helpful spell on yourself (never a harmful one); with nothing held, select yourself'],
   ['<kbd>F</kbd>', 'Apply a bandage to yourself'],
-  ['<kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>', 'Hotbar slots'],
+  ['<kbd>1</kbd> … <kbd>0</kbd> <kbd>-</kbd> <kbd>=</kbd>', 'The twelve slots of the action bar at the bottom of the screen'],
+  ['<kbd>Shift</kbd>+<kbd>P</kbd>', 'The Pets window (orders for all your pets or one)'],
   ['<kbd>C</kbd> <kbd>B</kbd>', 'Character (paper doll) / backpack'],
   ['Double-click a person', 'In peace mode, open their paper doll: what they are wearing'],
   ['<kbd>L</kbd> <kbd>P</kbd> <kbd>K</kbd> <kbd>M</kbd> <kbd>O</kbd>', 'Journal, spellbook, skills, world map, options'],
@@ -190,8 +191,16 @@ ${table(['Input', 'Action'], [
   ['<b>Attack</b> button', 'Attack your target (takes war mode first)'],
   ['Tap the bones of a fallen creature', 'Loot it'],
   ['Menu button', 'Skills, spellbook, backpack, options'],
+  ['Action bar (two rows of six)', 'Tap a slot to use it; long press for the list of actions; drag a slot with your finger to swap or clear it'],
+  ['Long press a spell, skill, item or pet order', '<b>Add to bar</b>: choose one of the twelve slots for it'],
+  ['<b>Last</b> / <b>Target</b> / <b>Self</b> strip', 'Above the action bar: the same as <kbd>G</kbd>, <kbd>T</kbd> and <kbd>Shift</kbd>+<kbd>G</kbd> (release a held spell)'],
 ])}
+<p>A keyboard or a controller connected to a phone or tablet works as it does on a computer; typing a line never sets off a key.</p>
 <p>Every window and action key can be changed in Options &gt; Controls (a first and a second key for every action, walking and running included), including the Targeting group: nearest hostile, next and previous friendly, next creature, party member, pet, set last target, last hostile, last friendly, previous selection, attack last hostile, cancel target and clear selection (no key until you give them one).</p>
+<h2>Action bar</h2>
+<p>Twelve slots sit at the bottom of the screen, on <kbd>1</kbd> to <kbd>0</kbd>, <kbd>-</kbd> and <kbd>=</kbd>. Drag a spell from the spellbook, a skill, an item from the backpack, a pet order or anything from the Actions list onto a slot, or click an empty slot (right-click or long press a full one) to choose from a searchable list. Dragging only makes a shortcut: nothing is used, dropped or taken off. Drag slots onto each other to swap them, or off the bar to clear one; lock the bar so nothing moves by accident. Its size and place are in the bar's settings (the cog at its right end); an empty slot stays visible.</p>
+<p>A slot's key belongs to the <i>position</i>: put Animal Taming where Heal was and that key now tames. A key given to an action itself (in Options &gt; Controls or by Quick Bind) stays with the action wherever it sits on the bar.</p>
+<p><b>Weapons and gear by the exact item.</b> Drag a weapon, shield or any piece you wear onto a slot (or bind a key to it under Options &gt; Controls &gt; Equipment) and the key equips <i>that very item</i>. Two swords of a different metal, quality or maker are two shortcuts. If the item is broken, banked, sold or lost the slot greys out and says why; it never picks another one of the same kind. Online the server checks the item is yours.</p>
 <h2>Quick Bind</h2>
 <p>Click <b>Bind keys</b> above the left end of the action bar (or Options &gt; Controls &gt; Start Quick Bind), hover any action in the bar, spellbook, skills window, backpack or the Actions list, and press the key you want; a middle or side mouse button works too. <kbd>Delete</kbd> clears a key, <kbd>Esc</kbd> leaves. Nothing is saved until you press <b>Save</b>; <b>Undo</b> and <b>Cancel</b> take changes back, and a key that is already used asks Replace or Cancel. A bar slot can take the key itself (the key runs whatever is in the slot) or the action in it (the key keeps running that spell wherever you move it). While it is on, the game itself does nothing. Equipment shortcuts come with the equipment switch (coming soon).</p>
 <h2>Control profiles</h2>
@@ -220,6 +229,7 @@ ${table(['Button', 'Action'], [
   ['<b>R3</b>', 'Set your last target to the selection'],
 ])}
 <p>To change a position, highlight an action in the spellbook, skills, backpack, paper doll or the Actions list with the right stick, press <b>X</b>, then hold the triggers you want and press the button. A position already in use asks first (<b>A</b> replace, <b>B</b> cancel). Options &gt; Controls &gt; <b>Controller layout</b> shows all three sets, lets you pick any action (or link a position to a slot of the action bar), rename sets, set how far the triggers go down before they count, undo and reset. A trigger on its own never does anything, an empty position stays empty (it never falls back to the plain button), and a press counts once. The layout is kept on this device. The old layout (LT runs, RT next target, bumpers open windows) is still there as <b>Legacy</b> in the same window.</p>
+<p>Every window moves by its title bar and keeps its place, paper dolls included (several at once). You can keep walking with a window open, with the keys or the left stick.</p>
 <p>Windows never stop you walking: the left stick keeps working with the backpack or your skills open, as the keys do.</p>
 <h2>Playing on Steam Deck</h2>
 <ul>
