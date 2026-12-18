@@ -155,6 +155,7 @@ jobs:
           run map         python3 tests/map-smoke/run.py "$G"
           run controls    python3 tests/controls-smoke/run.py "$G"
           run gamepad     python3 tests/gamepad-smoke/run.py "$G"
+          run layout      python3 tests/layout-smoke/run.py "$G"
           run craft-ui    python3 tests/craft-ui-smoke/run.py "$G"
           run los         python3 tests/los-smoke/run.py "$G"
           run sitetables  python3 tests/site-smoke/tables.py "$G"

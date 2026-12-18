@@ -22,6 +22,178 @@ Owner, 2026-12-18: macroing is allowed, as in the old game, and the land gets th
 - Measured: one spot at the densest King's Mine faces gives 492 yields in an hour instead of 1,198; a miner who walks to the next face is unchanged; 100 gatherers at the Quay, the King's Mine and the west woods all keep above half the lone rate (`tools/economy/gather_crowd.ts`, now with `--no-banks`).
 - Tests: `tests/server/unit/ground-banks.test.ts`, `tests/world-smoke/ground_banks.py`. Wiki Gathering page updated.
 
+## v0.328 — Controls stage 13: final QA of the whole controls line
+
+- One integrated build of the controls overhaul (C1–C12, C14, plus #682 / #692 / #693); every suite the brief names passes, the audit's nine bugs are fixed offline and online (stand-in session), and the owner brief's acceptance matrix has a test for every row: `docs/qa/CONTROLS_FINAL_QA.md` (with the gaps and the hardware still untried).
+- New `tests/keys-smoke/integration.py` (in `run.py`): checks across stages (no clashing default keys, every catalogue action online leaves the character to the server, pets through Quick Bind / controller / profiles, walking with the new windows open).
+- Wiki Controls page: the twelve-slot action bar, gear by the exact item, the phone bar and target strip, windows that move.
+- Action bar art: Bandage other and Bandage yourself show the bandage, and catalogue actions with an item picture (crafting, Smelt ore) show it instead of letters (the controller diamonds already did). 78 actions still show letters until art is approved.
+
+## v0.328 — Controls stage 12: mobile and touch
+
+- **Phones and tablets:** the action bar becomes two rows of six 44 px slots between the Say button and the Attack cluster (between the diamonds when a controller is used), below the player frame and inside the safe areas. A small **Last / Target / Self** strip sits above it. Computers are unchanged.
+- **Touch assignment:** long press a slot for the picker; drag slots with a finger to swap or clear (never fires, locked bar refuses); long press a spell, skill, item or pet command anywhere for **Add to bar** (twelve big slots, shortcut only). Quick Bind on touch picks by tap and says plainly that a key needs a keyboard or controller.
+- The Controls search stays above the on-screen keyboard; the log no longer runs under a controller's diamonds.
+- Docs `docs/controls/MOBILE.md` (emulated only; no real phone tested; a 568 px phone gets 38 px slots). Test `tests/keys-smoke/mobile.py` (in `run.py`). Code `src/touchui.js`, `src/actionbar.js`.
+
+## v0.328 — Controls stage 11: saveable control profiles (TXT, JSON, clipboard)
+
+- **Profiles:** Options > Controls > **Profiles**, or the **Profile:** tab above the action bar. Save your whole setup under a name (PvP Mage, Blacksmith, Steam Deck…): every key, the twelve bar slots and the bar's size and place, the controller's 3 sets × 28 positions, dead zones and trigger point, running and stick settings, and interface choices (left-handed touch, names, windows, UI size). Load, Save, Rename, Duplicate, Delete (asks first). Changes made while a profile is in play are saved to it automatically (can be turned off). Profiles are kept in this browser and shared by every character on the device; nothing is stored on the server.
+- **Export and import:** a readable TXT ("Action = Key" list with the data at the end), JSON, or Copy as text; import from a file or pasted text. A preview shows changed keys, conflicts, bar slots, missing spells and equipment to link again before anything changes; choose Replace or Merge and which parts. Bad, foreign, newer or oversized files change nothing and say why; every entry is checked. Exports never hold passwords, ids, items or targets; equipment travels as "Iron sword" and links back only to the one item that fits (or stays empty for you to drag in).
+- **Restore previous setup** undoes the last load, import or reset; **Restore defaults** puts back the game's controls (the bar's slots stay). Online an imported bar goes through the normal hotbar sync, so the server checks it as before.
+- Docs `docs/controls/PROFILES.md`, examples `docs/controls/examples/`; wiki Controls page updated. Test `tests/keys-smoke/profiles.py` (run by `tests/keys-smoke/run.py`): browser offline plus a simulated online session; no real server, second device or hardware.
+
+## v0.328 — Controls stage 14: the Pets window, with Guard and Stop orders
+
+- **Pets window** (Shift+P, the Pets button under the minimap while you have pets, or the game menu): every pet with health, loyalty and its order; All Kill / Guard / Follow / Stay / Stop for all pets, the same per pet, and Release (press twice). Moves by its title bar and keeps its place; Escape or B closes it.
+- **New orders, offline and online:** Guard (follow you and fight whoever attacks you, then keep guarding) and Stop (peace: drop the target and stand passive). The meaning is shared by game and server (`shared/petorders.js`); every order keeps the control roll. Online the page sends `pet { op: 'guard' | 'halt' }` and the server decides.
+- **Bindable:** `act:pet_attack`, `act:pet_guard`, `act:pet_follow`, `act:pet_stay`, `act:pet_stop`, `act:pet_dismiss` and `ui:pets` on keys, the action bar, Quick Bind (hover a window button) and controller positions. Docs: `docs/controls/PETS_WINDOW.md`. Tests: `python3 tests/keys-smoke/petwin.py Shardfall_v0.321.html`, `tests/server/unit/pet-orders.test.ts`.
+
+## v0.328 — Walking and talking with windows open (player-experience QA 2026-12-18)
+
+From the player-experience QA report (docs/qa/2026-12-18-player-experience.md, UX-05, UX-06, UX-10), checked with real keys and
+mouse in the browser offline and against a real local server with two online clients.
+- **Opening a window no longer stops you.** Pressing B (backpack), L, K or any other window key while walking with the keys, the
+  right mouse button or the stick stopped the character dead, offline and online (`openPanel` let go of every held input). Windows
+  are not modal: you keep walking. A text field, chat, the Controls panel's "choose a key", leaving the tab and the full-screen map
+  still stop you.
+- **Enter talks with windows open.** Enter opened overhead speech only with no window open at all. Now it opens with the backpack,
+  Character or other ordinary windows open, as long as the keyboard is on the world or a window's frame; a focused button or link
+  in a window still takes its Enter, and a field never opens chat. The first Escape ends typing, the next closes the top window.
+- **Online, Enter could never open chat on a computer.** The online key filter held Enter back, so desktop players had no way to
+  talk (phones have the Say button). Fixed: two clients on a local server hear each other.
+- **A held harmful spell no longer hits you by mistake.** With Arcane Arrow (or any "living target" spell) held, a click at your own
+  feet, or a double-click on a body lying there, loosed it into yourself. Only "living target or self" spells (Lesser Mend and
+  the like) take a tap at your feet as you now, offline and online; a harmful one stays held and says it needs a living target.
+  `tests/magery-smoke/targeting.js` covers both.
+- **Two keys together walk straight along the street.** W+D, W+A, S+A and S+D walked the 45° screen diagonal, a third of a step
+  sideways for every step forward, so a player walking at a doorway caught the jamb and slid along the wall (seen at the West Bank
+  in Abeerdoom). They now follow the tile grid, as in the classic client (W+D straight north). One key alone is unchanged.
+  `tests/keys-smoke/grid.py` covers the eight directions and walking through the West Bank door.
+- **On a Steam Deck the backpack no longer covers the hotbar.** With the new window layout and the hotbar together, the backpack
+  opened over slots 6 to 12 at 1280x800. On screens at least 600 px tall a window now opens above the hotbar it would cover, as it
+  already did for the online bar. Checked in `tests/keys-smoke/windows.py`.
+- **No walking blind behind the world map.** Keys and the stick moved the character behind the full-screen map. Now the character
+  stands while the map is open (the online world goes on); a key still held when the map closes walks again.
+- Test: `tests/keys-smoke/windows.py` (run by `tests/keys-smoke/run.py`): real key and mouse events over http, an online stand-in
+  session for the key filter. Screens of the online check: `/mnt/project-files/px-audit/online/` (project files).
+
+## v0.328 — Controls stage 10: controller layers (two diamonds, LT / RT / LT + RT, 84 positions)
+
+- **Two action diamonds** at the bottom corners while you play with a controller: the D-pad on the left, Y / B / A / X on the right in their places on the pad. Hold **LT**, **RT** or both and the diamonds change. A set holds 28 positions (D-pad alone, then 8 each on LT, RT and LT + RT); three sets (Combat, Healing and support, Crafting and utility) make 84, all changeable. The face buttons without a trigger are Target current, Cancel, Interact and Last target, also changeable.
+- **Fixed helpers:** RB / LB tap next hostile / friend, RB with the D-pad or the right stick picks hostiles (the right stick by direction), LB with the D-pad party, pets and friends, LB + RB with the D-pad left / right changes the set and with the other buttons opens backpack, character, skills, spellbook, journal or the speech line. L3 runs, R3 sets your last target. The right stick aims a thrown flask or a ground spell (A places it).
+- **Clean input:** the pad is read whole before anything runs; triggers have a press point and a lower release point (hysteresis); a trigger alone never acts; LT + RT in either order; a press acts once and never again on a layer change or release; an empty layered position never falls back to the plain button; one pad at a time (Steam Input's virtual pad never doubles a press); a pad plugged in, a focus loss or a sleep ignores buttons still held.
+- **Controller Quick Bind:** highlight an action in the spellbook, skills, backpack, paper doll or Actions list, press **X**, then hold the triggers and press the position. A taken position asks Replace (A) or Cancel (B). Equipment binds the exact item. Keyboard Quick Bind now binds equipment too (paper doll and wearable backpack items).
+- **Options > Controls > Controller layout:** every position of the three sets, a list of every action (or a link to a desktop bar slot), set names, trigger press point, Undo, resets, diamonds on / off, and **Legacy** (the old layout) for anyone who wants it. Kept on this device (`shardfall.pad.v1`).
+- The precast indicator shows the pad's buttons for Current / Last / Self while you use the pad. Legacy L3 opens the speech line directly.
+- Docs `docs/controls/GAMEPAD.md`; wiki Controls page updated. Test `tests/gamepad-smoke/layers.py` (fake gamepad: all 84 positions, triggers, chords, disconnects, precast, binding, simulated online), run by `tests/gamepad-smoke/run.py`. No real controller or Steam Deck was used.
+
+## v0.328 — Controls stage 7: switch weapons and gear by the exact item
+
+- **Gear on the action bar.** Drag a weapon, shield or any wearable piece from the backpack or the paper doll onto a slot of the bottom action bar (or pick it under "Equipment" in the slot picker). The slot is a shortcut to *that very item* (`{ k: 'eq', id, ref }` in `P.hotbar`; `src/equipslots.js`): its key equips it. Nothing moves when the shortcut is made.
+- **Keys bound straight to an item.** Options > Controls > Equipment lists every piece you own by itself (identical ones are numbered); a key given there (`eq:<item>`) equips that item wherever it sits on the bar, so changing a slot never moves it.
+- **Never another item.** Two longswords of different metal, quality, wear, venom or maker are two shortcuts. When the bound piece is broken, in the bank, on your remains, sold, traded or lost, the slot stays, is greyed and says why; a press does nothing and never picks another of the same kind. Taken back from your body it works again.
+- One press is one equip through the game's own path: two-handed weapons and shields displace each other as before (you are told), Strength, ghosts and swing timers follow the existing rules. Online the page only sends the ordinary item equip for that item's server id; the server checks it is yours. Already in hand: nothing happens.
+- The slot shows a brass corner mark while the piece is equipped, its durability and "envenomed" in the tooltip.
+- Food shortcuts never eat a stack you know is tainted (tasted with Taste Identification); an untasted coating stays hidden as before.
+- Online the server keeps gear slots with the hotbar (`hotbar { slots }` accepts `{ k: 'eq', id, ref }`, ref an item id; `World.setHotbar` keeps it for wearable items only and never acts on it). Saved games keep their shortcuts (the uid is already in the save); no save format change.
+- Tests: `tests/keys-smoke/equipslots.py` (browser offline + a stand-in online session), protocol and `setHotbar` cases in `tests/server/unit/use-b.test.ts`.
+
+## v0.328 — Controls stages 8 and 9: classic targeting and precasting with Last Target
+
+Stages C8 and C9 of the controls overhaul (plan: `docs/design/CONTROLS_PROGRAMME.md`; code: `src/targeting.js`, after
+`src/keys.js`). Stacked on stage 1.
+
+- Targeting commands, every one bindable (Options > Key bindings, "Targeting"): next / previous / nearest hostile, next / previous
+  friendly, next creature, party member or companion, pet, Target Current (T), Last Target (G), Target Self (Shift+G), Set Last
+  Target, Last Hostile, Last Friendly, Previous Selection, Attack Last Hostile, Cancel Target (one step at a time), Clear Selection.
+  Q is Next hostile (the old Next target; your own key for it is kept), Shift+Q previous hostile. A key you already gave to
+  something else keeps it: the new defaults only take free keys.
+- Separate state: the selection, the previous selection, the armed swing target, the last target, the last hostile and the last
+  friendly one. Only an accepted deliberate act on someone else (a spell released at them, an attack armed, a bandage begun, a skill
+  cursor answered) or Set Last Target changes the history; cycling, hovering, clicks and anything done to yourself never do.
+- Cycling only selects: it never attacks, releases a spell or changes the last target. An armed swing keeps its own target while
+  the selection moves (offline it used to follow the selection; online the selection snapped back to the swing target).
+- Hostile lists hold wild creatures and greys, reds and enemy guilds or banner sides online; never an innocent stranger, a
+  Greenhand, someone's pet, the hidden or the invisible. Order is nearest first and stays put during a quick run of presses.
+- Precast: hold a spell, select B, press G and it goes to A (your last target); T sends it to B; Shift+G puts a helpful spell on you
+  and never a harmful one. A last target that is gone, replaced under its old id, hidden, dead, out of range or out of sight gets a
+  reason and the spell stays held: no fallback to the selection, yourself or the nearest one. Harmful spells on an innocent ask
+  twice (offline too now when released this way); Greenhands are never harmed. Ground, field, chest and rune spells keep their own
+  tap. The ~30 s hold, preparation, mana, reagents, recovery and swing timers are unchanged; the keys never start a cast.
+- A dashed ring marks your last target; a small panel above the hotbar shows the held spell, its time left, the selection, the last
+  target and the keys.
+- Test: `tests/keys-smoke/targeting.py` (run by `tests/keys-smoke/run.py`): the brief's mage-PvP scenario offline (the game's own
+  release path) and online (stand-in session: commands captured, no server).
+
+## v0.328 — Controls stage 1: every key, button and slot goes through one input resolver
+
+First stage of the controls, targeting, action bar and gamepad overhaul (plan and tracker: `docs/design/CONTROLS_PROGRAMME.md`;
+audit: `docs/audits/CONTROLS-ACTION-BAR-2026-12-17.md`).
+
+- One resolver for every gameplay key (`src/keys.js` `inputResolve`, `inputRun`): a key, a controller button and a hotbar slot run
+  the same action through one adapter, offline or online. Online the adapter only sends the server's own commands.
+- Online, custom spell and skill keys, F (bandage yourself) and Q (next target) did nothing: the online key filter swallowed every
+  key it did not know. They now work, and keys the server does not run yet say so.
+- Holding W and Up and letting go of one no longer stops the walk; Shift pressed or let go mid-walk cannot leave a direction stuck;
+  a hidden tab stops walking.
+- A held key runs its action once (the offline hotbar ran on every key repeat).
+- Shift, Ctrl and Alt combinations are real bindings (Shift+G and G are different keys; Ctrl+Alt+M works). Shift with a key that
+  has no Shift binding runs the plain key, so running never blocks the hotbar. Keys the browser keeps (Ctrl+W, F5 ...) are refused.
+- The hotbar has 12 positions everywhere (four pages of three on the round bar for now). Online the page kept only 9 of the
+  server's 12 and the next sync cut the rest.
+- A key bound to a spell stays with that spell; a key can also be bound to a hotbar position (`slot:1` .. `slot:12`).
+- The controller runs actions directly instead of sending pretend key presses (B and L3 still send Escape and Enter for the window
+  layers and the speech line).
+- Online Bandage other no longer picks the nearest stranger: select the player first.
+- Test: `tests/keys-smoke/input.py` (run by `tests/keys-smoke/run.py`); its online checks use a stand-in session (commands captured,
+  no server).
+## v0.328 — Controls stages 2 and 3: rebind walking and running, and the Controls panel
+
+Stages C2 and C3 of the controls overhaul (`docs/design/CONTROLS_PROGRAMME.md`, details `docs/controls/KEYBOARD_BINDINGS.md`).
+
+- Options > Controls (was Key bindings): every action has a first and a second key; Shift / Ctrl / Alt combinations, number pad,
+  F keys, arrows, Home / End / Page Up / Page Down / Insert and the middle and side mouse buttons can be bound.
+- Walking is rebindable (W A S D and the arrows are only the defaults, each direction has two keys and always keeps one). The run key
+  is rebindable too (any plain key, or Shift / Ctrl / Alt alone) and can be hold or toggle (the Sprint button's rule and stamina).
+  Speed, collision, reconciliation and stamina are unchanged. Online, rebound walking and run keys pass the key filter.
+- A key someone else holds asks Replace or Cancel (a held repeat never confirms, no silent overwrite). Search by action or by key,
+  category chips, reset a category or everything.
+- Gamepad: left-stick dead zone and right-stick (menu) threshold sliders (Controls > Gamepad).
+- Never stuck: blur, hidden tab, chat, choosing a key, a changed binding, a controller unplugged and a right mouse button released
+  outside the window all stop walking.
+- Test: `tests/keys-smoke/controls.py` (run by `tests/keys-smoke/run.py`): browser, real key events; the online checks use a
+  stand-in session. Not run: real controller, phone, server.
+
+## v0.328 — Controls stage C6: every action can be bound and put on the bar
+
+Stage C6 of the controls overhaul (`docs/design/CONTROLS_PROGRAMME.md`).
+
+- `src/actions-catalog.js` lists every active thing a character can do (175 actions): the six core actions, 17 targeting commands, 11 windows, 36 skill
+  abilities, 64 spells, Cancel spell, 23 potions and foods, Blacksmithy, Tailoring, Carpentry, Bowcraft, Tinkering, Alchemy and
+  Cooking at their stations, Smelt, Mine, Chop wood, Fish, Forage, and the pet commands (follow, stay, attack, release, open a
+  pack animal's pack). Each has an id, a category, an icon from the game's own art where there is one, a description, what it
+  targets and why it cannot be used right now. Passive skills (weapon skills, Tactics, Parrying, Resisting Spells) stay passive.
+- New actions run through what the buttons and Interact already do: a crafting key opens that skill's recipes at the station
+  beside you (or says which station and tool it needs), a gathering key works the nearest rock, tree, water or plant of that kind,
+  a potion key uses one. Online they only send the server's own commands or open a window; Cartography, Inscription and
+  Poisoning from the hotbar now work online (they said "not available online yet").
+- With the bottom bar (C5): its slots name the new entries and its picker offers every catalogue action, targeting commands too.
+- Coverage matrix: `docs/controls/ACTION_COVERAGE.md`, generated from the page by `tools/controls/action_coverage.py`.
+- Test: `tests/keys-smoke/catalog.py` (run by `tests/keys-smoke/run.py`): blacksmith, tamer and mage probes offline and in the
+  stand-in online session.
+
+## v0.328 — Every window moves: paper dolls (several at once), the game menu, the GM window
+
+- You can open other people's paper dolls side by side, up to four at once. The oldest closes to make room for a fifth. A new one opens down and left of the last one, so none hides another. Each window moves by its title bar and opens again where you left it. Escape closes the newest one first.
+- The game menu card and the Game Master window now move by their title bars too. The backpack, spellbook, skills, journal, vendors and the Character window already did.
+- Every moved place is kept under Options > Interface "Remember window places", and Reset layout puts everything back.
+- Pointing at what someone wears names it. Hover over a weapon or a piece of armour on any painted paper doll, yours in the Character window or anyone else's, to see its tooltip. A click or tap pins it. The gear icons under someone else's doll show it too, and they take keyboard and controller focus.
+- There is one shared helper for this, `winFree` in `src/ui-shell.js`.
+- Window layout on small screens (QA UX-07/08/09). A fresh Character window, backpack or journal now goes where it covers least: never the player, the minimap, the action buttons or another open window, and as little as possible of the status frame, event log and controls hint (`winSlot` in `src/ui-shell.js`; the first place is chosen once per opening). At 1280 × 800 the Character window sits right of the player and the log and hint stay readable. On a landscape phone or the Handheld size the doll and backpack sit side by side (the backpack narrowed to the room before the action buttons) so dragging between them still works; with no room at all the two gear windows take turns. Places you moved or saved still win and are clamped on screen.
+- The Character window's name and title wrap instead of ending in "…", and the weapon caption under Damage wraps.
+- Test: `tests/layout-smoke/run.py` (real C, B, L presses and a drag at 1920 × 1080, 1440 × 900, 1280 × 800, Handheld 1.3 and 844 × 390: no overlaps, close buttons on screen, no ellipsis, off-screen saved place clamped).
+- Test: `tests/paperdoll-smoke/run.py` opens three paper dolls, drags one, closes them with Escape, and drags and resets the menu.
 ## v0.322 — Running costs little, every paper doll is the world figure, a bigger minimap that names shops, painted shop signs in every town, the drawbridge has real chains
 
 - Running: 0.4 stamina a second (was 5), the same rule offline and online (`SF.SPRINT_DRAIN`, shared/movement.js). A full bar now runs about 330 m for a 25-Dex swordsman (was 26 m) and 130 m for a 10-Dex mage (was 10 m). Weight is the limit: a Burdened pack costs 4× (was 1.5×), Overloaded still can't run (`EQ.ENCUMBRANCE`).

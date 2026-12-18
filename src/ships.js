@@ -127,7 +127,7 @@ function shipLeave(s) {
   s = s || shipOf(P); if (!s || P.ship !== s.id) return; const p = shipNearPlank(s, P.x, P.y); if (p.d > SHX.BOARD_REACH) return log('Walk to a plank to go ashore.', '#ffb070');
   const why = shipOpenPlank(s, p.i); if (why) return log(why, '#ffb070');
   const land = SHX.landNear(p.x, p.y, SHX.LAND_REACH, shipLand); if (!land) return log('There is no land near enough to step onto.', '#ffb070');
-  const pets = ents.filter(e => e.kind === 'pet' && !e.gone && e.ship === s.id && e.order !== 'stay');
+  const pets = ents.filter(e => e.kind === 'pet' && !e.gone && e.ship === s.id && !SF_PETORDERS.holds(e.order));
   shipPut(P, null, land); P.task = null;
   pets.forEach((e, n) => { const q = SHX.landNear(land[0], land[1], 2.5, shipLand) || land; shipPut(e, null, n ? q : land); });
   log('You step ashore.', '#9fd0ff'); save();

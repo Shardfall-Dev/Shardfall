@@ -68,11 +68,72 @@ with sync_playwright() as p:
             pg.wait_for_function("(() => { const c = document.querySelector('#pdwin canvas'); if (!c) return false; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 16) if (d[i] > 128) n++; return n > 2500; })()", timeout=10000); ok(True, '%s: their painted doll is drawn' % body)
         except Exception as e: ok(False, '%s: their painted doll is drawn (%s)' % (body, str(e)[:60]))
         pg.query_selector('#pdwin').screenshot(path='%s/%s_npc.png' % (SHOTS, body))
+        # their paper doll is moved by its title bar, like every other window, and opens where it was left
+        r0 = pg.evaluate("() => { const r = document.querySelector('#pdwin').getBoundingClientRect(); return [r.left, r.top]; }")
+        h = pg.query_selector('#pdwin .pdh b').bounding_box(); pg.mouse.move(h['x'] + 10, h['y'] + 8); pg.mouse.down()
+        pg.mouse.move(h['x'] - 300, h['y'] + 120, steps=6); pg.mouse.up(); pg.wait_for_timeout(100)
+        r1 = pg.evaluate("() => { const r = document.querySelector('#pdwin').getBoundingClientRect(); return [r.left, r.top]; }")
+        ok(abs(r1[0] - (r0[0] - 310)) < 25 and abs(r1[1] - (r0[1] + 120)) < 25, '%s: dragging the title bar moves their paper doll %s -> %s' % (body, r0, r1))
+        pg.evaluate("() => { closePaperdoll(); const S = __SF, P = S.P; const c = S.ents.filter(e => e.kind === 'npc' && e.actorId).sort((a, b) => S.dist(a, P) - S.dist(b, P)); openPaperdoll(c[0]); }"); pg.wait_for_timeout(150)
+        r2 = pg.evaluate("() => { const r = document.querySelector('#pdwin').getBoundingClientRect(); return [r.left, r.top]; }")
+        ok(abs(r2[0] - r1[0]) < 2 and abs(r2[1] - r1[1]) < 2, '%s: it opens again where it was left %s' % (body, r2))
+        # pointing at what they wear (Asmax 2026-12-18): hover the weapon and a piece of armour on the painted figure, tap an icon under it
+        PT = """([slot, sel]) => { const cv = document.querySelector(sel || '#pdwin canvas'), eq = cv._pdEquip || {}, it = eq[slot]; const h = it && (cv._pdHits || []).find(x => x.it === it); if (!h) return null;
+          const A = __SF.SF.PAPERDOLL_ART, r = cv.getBoundingClientRect(); let c = h.cv; if (!c.getContext) { c = document.createElement('canvas'); c.width = h.cv.width; c.height = h.cv.height; c.getContext('2d').drawImage(h.cv, 0, 0); }
+          const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, hs = cv._pdHits, top = hs.indexOf(h);
+          for (let y = 0; y < c.height; y += 3) for (let x = 0; x < c.width; x += 3) if (d[(y * c.width + x) * 4 + 3] > 200) { const cx = r.left + (x + h.x + .5) * r.width / A.w, cy = r.top + (y + h.y + .5) * r.height / A.h; if (pdHitAt(cv, cx, cy) === it) return [cx, cy, __SF.SF.itemName(it)]; }
+          return null; }"""
+        armed = pg.evaluate("""() => { closePaperdoll(); const S = __SF, P = S.P; const c = S.ents.filter(e => e.kind === 'npc' && e.actorId && (() => { try { const ch = pdCharOf(e); return ch && ch.equip && ch.equip.weapon && (ch.equip.chest || ch.equip.head); } catch (_) { return false; } })()).sort((a, b) => S.dist(a, P) - S.dist(b, P));
+          return c.length && openPaperdoll(c[0]) ? c[0].name : null; }""")
+        ok(bool(armed), '%s: an armed and armoured townsperson to look at (%s)' % (body, armed))
+        if armed: pg.wait_for_function("(() => { const c = document.querySelector('#pdwin canvas'); return c && c._pdHits && c._pdHits.length > 0; })", timeout=20000)
+        worn = pg.evaluate("() => Object.keys(document.querySelector('#pdwin canvas')._pdEquip || {}).filter(s => (document.querySelector('#pdwin canvas')._pdEquip || {})[s])")
+        armour = next((s2 for s2 in ('chest', 'head', 'legs', 'arms', 'hands') if s2 in worn), None)
+        for slot in [x for x in ('weapon', armour) if x]:
+            pt = pg.evaluate(PT, [slot, None])
+            if not pt: ok(False, '%s: their %s is drawn and can be pointed at' % (body, slot)); continue
+            pg.mouse.move(pt[0] - 40, pt[1] - 60); pg.mouse.move(pt[0], pt[1], steps=3); pg.wait_for_timeout(150)
+            tip = pg.evaluate("() => { const t = document.querySelector('#itip'); return t && !t.hidden ? t.textContent : ''; }")
+            ok(pt[2] in tip, '%s: hovering their %s on the figure names it (%s)' % (body, slot, pt[2]), )
+            pg.mouse.click(pt[0], pt[1]); pg.wait_for_timeout(150)
+            ok(pg.evaluate("() => !document.querySelector('#itip').hidden && __SF.ITIP ? __SF.ITIP.pin : !document.querySelector('#itip').hidden"), '%s: a click on their %s pins its tooltip (touch)' % (body, slot))
+            pg.mouse.click(5, 300); pg.wait_for_timeout(100)
+        ic = pg.evaluate("() => { const s = document.querySelector('#pdwin .pdworn [data-tip]'); if (!s) return null; s.focus(); const t = document.querySelector('#itip'); return [s.getAttribute('aria-label'), !t.hidden ? t.textContent : '']; }")
+        ok(ic and ic[0] and ic[0] in ic[1], '%s: focusing a gear icon under their doll (keyboard / controller) shows what it is %s' % (body, ic and ic[0]))
+        pg.evaluate("() => { hideTip(); closePaperdoll(); }")
+        # your own painted doll in the Character window too (its keys are the Character window's)
+        pg.evaluate("e => { __SF.P.ghost = false; __SF.P.equip = e; __SF.eqChanged && __SF.eqChanged(); openCharacter(); }", VAL); pg.wait_for_timeout(2500)
+        mine = pg.evaluate(PT, ['chest', '#eqpaint'])
+        if mine:
+            pg.mouse.move(mine[0] - 30, mine[1] - 30); pg.mouse.move(mine[0], mine[1], steps=3); pg.wait_for_timeout(150)
+            tt = pg.evaluate("([x, y]) => { const t = document.querySelector('#itip'), el = document.elementFromPoint(x, y); return [t.hidden ? '' : t.textContent, el ? el.outerHTML.slice(0, 80) : '']; }", [mine[0], mine[1]]); ok(mine[2].lower() in tt[0].lower(), '%s: hovering your own chest piece names it (%s) %s' % (body, mine[2], tt))
+        else: ok(False, '%s: your own painted doll can be pointed at' % body)
+        pg.mouse.move(5, 300); pg.evaluate("() => { hideTip(); toggleEqWin(false); }")
+        # three people's paper dolls at once (Asmax 2026-12-18): three windows, none on top of another, each moves on its own; Escape closes the newest
+        n3 = pg.evaluate("""() => { const S = __SF, P = S.P; const c = S.ents.filter(e => e.kind === 'npc' && e.actorId && SF.WARDROBE && SF.WARDROBE.resolve(e, wdCtx(e))).sort((a, b) => S.dist(a, P) - S.dist(b, P)); let n = 0; for (const e of c.slice(0, 3)) if (openPaperdoll(e)) n++; return n; }"""); pg.wait_for_timeout(200)
+        rs = pg.evaluate("() => [...document.querySelectorAll('.pdwin')].filter(e => !e.hidden).map(e => { const r = e.getBoundingClientRect(); return [e.id, Math.round(r.left), Math.round(r.top)]; })")
+        ok(n3 == 3 and len(rs) == 3 and len({(x[1], x[2]) for x in rs}) == 3, '%s: three paper dolls open at once, each in its own place %s' % (body, rs))
+        hb = pg.query_selector('#pdwin3 .pdh b').bounding_box(); pg.mouse.move(hb['x'] + 5, hb['y'] + 8); pg.mouse.down(); pg.mouse.move(hb['x'] - 200, hb['y'] + 200, steps=5); pg.mouse.up(); pg.wait_for_timeout(100)
+        rs2 = pg.evaluate("() => [...document.querySelectorAll('.pdwin')].map(e => { const r = e.getBoundingClientRect(); return [e.id, Math.round(r.left), Math.round(r.top)]; })")
+        ok(rs2[0] == rs[0] and rs2[1] == rs[1] and abs(rs2[2][1] - (rs[2][1] - 205)) < 25, '%s: dragging the third moves only the third %s' % (body, rs2))
+        pg.keyboard.press('Escape'); pg.wait_for_timeout(150)
+        ok(pg.evaluate("() => [...document.querySelectorAll('.pdwin')].map(e => e.id)") == ['pdwin', 'pdwin2'], '%s: Escape closes the newest paper doll first' % body)
+        pg.keyboard.press('Escape'); pg.wait_for_timeout(150)
         # every person's doll is their world figure: one source (n3Figure) feeds both, so no clothing, armour, weapon or dye may differ
         au = pg.evaluate("""() => { const es = __SF.ents.filter(e => n3Figure(e)).slice(0, 400); let n = 0; const bad = [];
           for (const e of es) { const r = __PD.match(e); if (!r) continue; n++; if (r.diff.length) bad.push(r.name + ': ' + r.diff.join('; ')); } return { n, bad: bad.slice(0, 4), nb: bad.length }; }""")
         ok(au['n'] > 100 and au['nb'] == 0, '%s: every townsperson\'s doll matches their world figure (%d checked, %d differ %s)' % (body, au['n'], au['nb'], au['bad']))
         pg.keyboard.press('Escape'); pg.wait_for_timeout(200); ok(not pg.is_visible('#pdwin'), '%s: Escape closes their paper doll' % body)
+        # every window moves (Asmax 2026-12-18): the game menu card too, and Reset layout puts it back beside its button
+        pg.evaluate("() => openMenu()"); pg.wait_for_timeout(150)
+        m0 = pg.evaluate("() => { const r = document.querySelector('#menuScr').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; }")
+        mb = pg.query_selector('#menuScr .mh b').bounding_box(); pg.mouse.move(mb['x'] + 5, mb['y'] + 8); pg.mouse.down(); pg.mouse.move(mb['x'] - 150, mb['y'] + 100, steps=5); pg.mouse.up(); pg.wait_for_timeout(100)
+        pg.evaluate("() => { closeMenu(true); openMenu(); }"); pg.wait_for_timeout(150)
+        m1 = pg.evaluate("() => { const r = document.querySelector('#menuScr').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; }")
+        ok(abs(m1[0] - (m0[0] - 155)) < 25 and abs(m1[1] - (m0[1] + 100)) < 25, '%s: the game menu moves by its title bar and opens where it was left %s -> %s' % (body, m0, m1))
+        pg.evaluate("() => resetLayout()"); pg.wait_for_timeout(100)
+        m2 = pg.evaluate("() => { const r = document.querySelector('#menuScr').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; }")
+        ok(m2 == m0, '%s: Reset layout puts the menu back %s' % (body, m2)); pg.evaluate("() => closeMenu(true)")
         ok(not errs, '%s: no page errors %s' % (body, errs[:2])); pg.close()
     b.close()
 print('\n%d failed' % len(fails) if fails else '\nall paper doll checks passed'); sys.exit(1 if fails else 0)

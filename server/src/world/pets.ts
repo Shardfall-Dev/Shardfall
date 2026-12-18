@@ -14,6 +14,7 @@
    Pure: no I/O, no timers; the world (world.ts) and the population (creatures.ts) call these. */
 import type { Species } from './creatures';
 import { monT2A } from './combat';
+import PO = require('../../../shared/petorders');   // controls C14: what follow / stay / attack / guard / halt mean, shared with the game
 
 export const PET = {
   follow: { dx: -.8, dy: .8, near: .8, catchUp: 24 },   // petTick: the spot behind the owner, close enough, the jump to catch up
@@ -22,13 +23,13 @@ export const PET = {
   cmdRange: 24, attackRange: 14,                         // a pet hears its owner within this; an attack names a creature within this
   max: 5,                                                // SF.SK.PET_LIMIT (read from the rules when they have it)
 };
-export type PetOrder = 'follow' | 'stay' | 'attack';
+export type PetOrder = PO.Order;   // controls C14: + guard (go for whoever attacks the owner) and halt (Stop: passive until the next order), shared/petorders.js
 /* pets that grow (src/skills.js SK.PET_GROW, docs/design/PET_TRAINING.md): fighting, defence (tenths of a point), tactics (tenths of a
    percent), toughness (health) */
 export interface Grow { a?: number; d?: number; t?: number; h?: number }
-export interface PetState { owner: string; ownerName: string; row: string; order: PetOrder; tgt: number; ready: number; loyal: number; fedAt?: number; pack?: any[]; bondAt?: number; bonded?: boolean; gr?: Grow; grAt?: Record<string, number> }   // gr / grAt: what it has learned and when each line last learned (SK.PET_GROW)   // SBX-14: bondAt, the world time its bond began (now − the row's bond); bonded   // UOR-5b: pack, a pack animal's own items   // MP-05-07b: fedAt, world time of its last meal (unset: now)
+export interface PetState { owner: string; ownerName: string; row: string; order: PetOrder; tgt: number; ready: number; loyal: number; look?: number; fedAt?: number; pack?: any[]; bondAt?: number; bonded?: boolean; gr?: Grow; grAt?: Record<string, number> }   // gr / grAt: what it has learned and when each line last learned (SK.PET_GROW)   // SBX-14: bondAt, the world time its bond began (now − the row's bond); bonded   // UOR-5b: pack, a pack animal's own items   // MP-05-07b: fedAt, world time of its last meal (unset: now)
 /* the saved row (the offline save's pets[] entry, by actor id): kept on the character, at most PET.max */
-export interface PetRow { id: string; type: string; hp: number; order: 'follow' | 'stay'; x: number; y: number; loyal: number; fedAgo?: number; pack?: any[]; rd?: 1; bond?: number; bd?: 1; gh?: 1; gr?: Grow }   // gr: what it has learned (src/skills.js SK.PET_GROW)   // SBX-14: bond, seconds in the world with its owner; bd, bonded; gh, its spirit (dead, out of the world, still a follower)   // UOR-5c: rd, the horse its owner rides (out of the world, still a follower)   // UOR-5b: pack, a pack animal's items (saved here, in the same write as the character's items)   // MP-05-07b: fedAgo, seconds in the world since its last meal (the offline save's fedAgo)
+export interface PetRow { id: string; type: string; hp: number; order: PO.SavedOrder; x: number; y: number; loyal: number; fedAgo?: number; pack?: any[]; rd?: 1; bond?: number; bd?: 1; gh?: 1; gr?: Grow }   // gr: what it has learned (src/skills.js SK.PET_GROW)   // SBX-14: bond, seconds in the world with its owner; bd, bonded; gh, its spirit (dead, out of the world, still a follower)   // UOR-5c: rd, the horse its owner rides (out of the world, still a follower)   // UOR-5b: pack, a pack animal's items (saved here, in the same write as the character's items)   // MP-05-07b: fedAgo, seconds in the world since its last meal (the offline save's fedAgo)
 
 /* the chance a failed attempt angers the beast (MON.bite: src/game.js for the rat, boar, hound, snapper and spider, src/ecology.js for
    the bear; the others never turn on a tamer). Not in the exported species, so kept here. */
@@ -74,7 +75,7 @@ export function cleanRows(SF: any, species: Record<string, Species>, rows: unkno
     const hp = Number(r.hp); if (!(hp > 0)) continue; const gr = SF.SK.growClean(r.gr, d) as Grow | null;
     const x = Number(r.x), y = Number(r.y), loyal = Number(r.loyal), ago = Number(r.fedAgo), bond = Number(r.bond);
     seen.add(r.id);
-    out.push({ id: r.id, type: r.type, hp: Math.min(d.hp + ((gr && gr.h) || 0), Math.ceil(hp)), order: r.order === 'stay' ? 'stay' : 'follow', x: Number.isFinite(x) ? x : -1, y: Number.isFinite(y) ? y : -1,
+    out.push({ id: r.id, type: r.type, hp: Math.min(d.hp + ((gr && gr.h) || 0), Math.ceil(hp)), order: PO.saved(r.order), x: Number.isFinite(x) ? x : -1, y: Number.isFinite(y) ? y : -1,
       loyal: Number.isFinite(loyal) ? Math.max(0, Math.min(SF.SK.LOYALTY.max, Math.round(loyal))) : SF.SK.LOYALTY.max,
       fedAgo: Number.isFinite(ago) && ago > 0 ? Math.min(Math.round(ago), SF.SK.LOYALTY.max * SF.SK.LOYALTY.step) : 0,
       ...(isPackBeast(SF, r.type) ? { pack: cleanPack(SF, r.pack) } : {}),
@@ -113,7 +114,7 @@ export const packCap = (SF: any, type: string) => ({ slots: Infinity, kg: SF.SK.
 /* where a pet comes back (game.js petLoadPos): one told to stay waits where it was left when it can stand there and is not too
    far (the same pocket); otherwise beside its owner, on the first free spot of a small ring */
 export function petSpot(row: PetRow, ox: number, oy: number, stand: (x: number, y: number) => boolean, taken: (x: number, y: number) => boolean): { x: number; y: number } {
-  if (row.order === 'stay' && row.x >= 0 && row.y >= 0 && Math.hypot(row.x - ox, row.y - oy) < 200 && stand(row.x, row.y) && !taken(row.x, row.y)) return { x: row.x, y: row.y };
+  if (PO.holds(row.order) && row.x >= 0 && row.y >= 0 && Math.hypot(row.x - ox, row.y - oy) < 200 && stand(row.x, row.y) && !taken(row.x, row.y)) return { x: row.x, y: row.y };
   for (let ring = 1; ring <= 3; ring++) for (let k = 0; k < 8; k++) {
     const a = k * Math.PI / 4 + ring * .4, x = ox + Math.cos(a) * ring * .9, y = oy + Math.sin(a) * ring * .9;
     if (stand(x, y) && !taken(x, y)) return { x, y };

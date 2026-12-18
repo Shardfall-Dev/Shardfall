@@ -104,7 +104,7 @@ with sync_playwright() as p:
     check(J(pg, "() => { const f = document.querySelector('#eqwin .eqfig').getBoundingClientRect(), s = document.querySelector('#eqwin .eqs').getBoundingClientRect(); return f.width * f.height > 12 * s.width * s.height; }"), 'the paper doll is the largest element of the window')
     pg.click('#b-menu'); pg.click('#menuScr [data-p=bag]'); pg.wait_for_timeout(300)
     side = J(pg, "() => { const a = document.querySelector('#eqwin').getBoundingClientRect(), b = document.querySelector('#panel').getBoundingClientRect(); return { gap: Math.round(b.left - a.right), overlap: a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom, bw: Math.round(b.width) }; }")
-    check(not side['overlap'] and 0 <= side['gap'] < 40 and side['bw'] <= 360, 'desktop: the Backpack opens beside the Character window, compact', side)
+    check(not side['overlap'] and side['bw'] <= 360, 'desktop: the Backpack opens clear of the Character window, compact', side)   # UX-09: placed where it covers least (src/ui-shell.js winSlot), not necessarily touching the doll
     check(J(pg, "document.querySelector('#panel').dataset.kind") == 'bag' and J(pg, "__SF.bagStyle()") == 'grid', 'the backpack opens in the Grid view once it is chosen')
 
     # ---- compare and equip (mouse): the slot popup ----
@@ -132,8 +132,12 @@ with sync_playwright() as p:
     # drag the plate from the bag onto the doll
     mouse_drag(pg, f"#panel .bagcell[data-u='{uid['plate']}']", "#eqwin .eqs[data-s=chest]")
     check(J(pg, "__SF.P.equip.chest.id") == 'plate_chest' and J(pg, AR_TILE) == ar1, 'dragging the plate onto the chest slot equips it')
-    mouse_drag(pg, f"#panel .bagcell[data-u='{uid['plate']}']", to=(1000, 500)) if J(pg, f"!!document.querySelector('#panel .bagcell[data-u=\"{uid['plate']}\"]')") else None
-    mouse_drag(pg, "#eqwin .eqs[data-s=chest]", to=(1000, 600))
+    # a point of open world: the windows' first places move with the HUD (the bigger computer minimap), so look for one
+    WP = J(pg, "(() => { for (let y = 640; y > 200; y -= 20) for (let x = 1240; x > 400; x -= 20) { const e = document.elementFromPoint(x, y); if (e && e.id === 'c') return [x, y]; } return null; })()")
+    check(bool(WP), 'some open world to drop onto', WP)
+    WP = tuple(WP or (1000, 600))
+    mouse_drag(pg, f"#panel .bagcell[data-u='{uid['plate']}']", to=WP) if J(pg, f"!!document.querySelector('#panel .bagcell[data-u=\"{uid['plate']}\"]')") else None
+    mouse_drag(pg, "#eqwin .eqs[data-s=chest]", to=WP)
     check(J(pg, "__SF.P.equip.chest.id") == 'plate_chest' and J(pg, UNITS) == units0, 'a drag released on the world does nothing: no world drop, nothing lost')
     check(J(pg, UNITS) == units0 and J(pg, UIDS) == uids0, 'item conservation: every unit and item id is still owned after the equipment changes')
 
@@ -243,7 +247,7 @@ with sync_playwright() as p:
     pg.tap('#b-menu'); pg.wait_for_timeout(200)
     check(J(pg, HEADS_OK) == [] and J(pg, "() => { const r = document.querySelector('#menuScr').getBoundingClientRect(); return r.bottom <= innerHeight && r.top >= 0; }"), 'phone: the menu fits the landscape screen with its close button reachable')
     pg.screenshot(path=f'{shots}/phone-menu.png')
-    before = J(pg, STILL); pg.tap('#c', position={'x': 300, 'y': 300}); J(pg, "() => { for (let i = 0; i < 10; i++) __SF.update(.05); __SF.refreshHud(); }")
+    before = J(pg, STILL); pg.tap('#c', position={'x': 150, 'y': 330}); J(pg, "() => { for (let i = 0; i < 10; i++) __SF.update(.05); __SF.refreshHud(); }")   # a world spot clear of the menu and the phone action bar (controls C12)
     check(J(pg, "document.querySelector('#menuScr').hidden") and J(pg, STILL) == before, 'phone: tapping the world closes the menu without moving or targeting', [before, J(pg, STILL)])
     pg.tap('#b-menu'); pg.tap('#menuScr [data-p=eqwin]'); pg.wait_for_timeout(200); pg.tap('#b-menu'); pg.tap('#menuScr [data-p=bag]'); pg.wait_for_timeout(300)
     lay = J(pg, "() => { const a = document.querySelector('#eqwin').getBoundingClientRect(), b = document.querySelector('#panel').getBoundingClientRect(), m = document.querySelector('#b-menu').getBoundingClientRect(); return { overlap: a.left < b.right && b.left < a.right, fit: a.bottom <= innerHeight + 1 && b.bottom <= innerHeight + 1, menuFree: m.left >= b.right || m.bottom <= b.top, eh: Math.round(a.height), bw: Math.round(b.width) }; }")
