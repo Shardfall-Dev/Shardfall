@@ -4,13 +4,14 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
-## vNEXT — 8x8 gain squares and the daily keen hour (owner, 2026-12-18)
+## v0.326 — Ground banks: every 8 m square of land holds a shared store of ore, wood and fish
+## v0.327 — 8x8 gain squares and the daily keen hour (owner, 2026-12-18)
 
 - A skill over 10.0 gains at most 3 times in one 8 m square in 5 minutes (`SF.SK.MACRO`, `src/skills.js`); moving on (a sailing deck counts) teaches again. The player is told once. Weapon skills, Tactics, Parrying and the crafts are free; anyone the host cannot place (creatures, adventurers, townsfolk) is never held. Offline and online alike (server `SK.locate` in `server/src/world/world.ts`).
 - The keen hour (`SF.SK.POWER`): each character's first hour of play every day triples the chance of a gain. Offline its clock is `localStorage` `shardfall.keenhour` beside the save (the save format is unchanged); online the server keeps it in memory per character and UTC day (`World.keenStep`), told with `combat { k: 'keen' }`.
 - Tests: `tests/server/unit/gain-squares.test.ts`, `tests/world-smoke/gain_squares.py`. Design: `docs/design/GAIN_SQUARES.md`.
 
-## vNEXT — Ground banks: every 8 m square of land holds a shared store of ore, wood and fish
+## v0.327 — Ground banks: every 8 m square of land holds a shared store of ore, wood and fish
 
 Owner, 2026-12-18: macroing is allowed, as in the old game, and the land gets the old game's 8×8 resource banks (`docs/design/GROUND_BANKS.md`).
 
@@ -61,7 +62,7 @@ Owner, 2026-12-16: easy sign-up, and no single-player once the public realm is u
 - **Real wood shades.** The seven woods are honey, golden oak, pale ash, orange yew, walnut, mahogany and pale birch, with a painted grain that reads at game size (six Ludo textures, 3 credits, plus the existing oak).
 - **Wood art.** Chairs, tables, beds, chests and the other plain wooden pieces are drawn in the wood they are made of. Where the town painting is richer (the park bench, the high-backed seat, stalls, bookcases, racks and so on) the painting stays. Backpack icons are unchanged.
 
-## vNEXT — Anticheat: the server closes four gaps and flags bots; optional "I am human" check at sign-in
+## v0.326 — Anticheat: the server closes four gaps and flags bots; optional "I am human" check at sign-in
 
 Report: `docs/security/ANTICHEAT_2026-12-18.md`. Installed anticheat does not exist for browsers or phones; the server is the
 anticheat, the same on every device.
