@@ -25,6 +25,14 @@ Yes. The game is also the phone version: drag for a joystick, tap to select and 
 
 Controller support and a Handheld interface size are in the game and pass their tests; they have not yet been tried on real handheld hardware. See [Controls](controls.html).
 
+## Why did my skill stop rising where I stand?
+
+A skill over 10.0 learns at most three times in one small patch of ground (8 by 8 paces) in five minutes. Walk on a few steps, or sail on, and it teaches again; waiting five minutes works too. You are told the first time. Weapon skills, Tactics, Parrying and the crafts are never held back, and skills under 10.0 always rise.
+
+## What is the keen hour?
+
+Each character's first hour of play every day is its keen hour: skills are three times as likely to rise. A line tells you when it begins and when it ends; it comes back the next day.
+
 ## Can I change the keys?
 
 On a computer, yes: windows and spells have keyboard shortcuts, with your own bindings. Phones use touch controls.

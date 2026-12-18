@@ -21,6 +21,10 @@ Fell trees with a woodcutting tool. Better woods need more **Lumberjacking** to 
 
 Fish from any shore or pier with a rod. Water with no land within four paces is deep water, where the catch is better and the skill rises faster: see [Deep-sea fishing](world.html#deep-sea-fishing). Cooking and its recipes are on [Crafting](crafting.html).
 
+## Worked-out ground
+
+Every rock face and tree has its own stock, and the land around it has a limit too. Anniabreen is cut into squares eight paces across, and each square holds a shared store of ore, a shared store of wood and a shared store of fish. Every face, tree or patch of water in a square draws on that one store. When it runs out you are told the rock, the trees or the water around here are worked out for now: walk eight or more paces off to fresh ground, or come back later. A square comes back full a while after it was first worked: about 4 to 8 minutes on starter ground, longer where the ore and wood are richer, and 10 to 20 minutes for fish. Standing in one spot for hours drains it, so a gatherer who moves from stand to stand does best. Surveying a face or a tree also tells you roughly how much the ground around it still holds. Online, the more people work the same stretch of land, the sooner its squares come back.
+
 ## Wool and flax
 
 Cloth starts in the fields. **Carve a sheep** with any blade and you get wool beside its hide and meat. **Pick flax** from the crop rows of the farms (Mynoc's and the eastern farmland have the most): like reeds and shell banks it takes no skill and no tool, and a picked row grows back after a while.

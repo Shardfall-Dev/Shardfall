@@ -4,34 +4,52 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
-## vNEXT — Controls stage 13: final QA of the whole controls line
+## v0.326 — Ground banks: every 8 m square of land holds a shared store of ore, wood and fish
+## v0.327 — 8x8 gain squares and the daily keen hour (owner, 2026-12-18)
+
+- A skill over 10.0 gains at most 3 times in one 8 m square in 5 minutes (`SF.SK.MACRO`, `src/skills.js`); moving on (a sailing deck counts) teaches again. The player is told once. Weapon skills, Tactics, Parrying and the crafts are free; anyone the host cannot place (creatures, adventurers, townsfolk) is never held. Offline and online alike (server `SK.locate` in `server/src/world/world.ts`).
+- The keen hour (`SF.SK.POWER`): each character's first hour of play every day triples the chance of a gain. Offline its clock is `localStorage` `shardfall.keenhour` beside the save (the save format is unchanged); online the server keeps it in memory per character and UTC day (`World.keenStep`), told with `combat { k: 'keen' }`.
+- Tests: `tests/server/unit/gain-squares.test.ts`, `tests/world-smoke/gain_squares.py`. Design: `docs/design/GAIN_SQUARES.md`.
+
+## v0.327 — Ground banks: every 8 m square of land holds a shared store of ore, wood and fish
+
+Owner, 2026-12-18: macroing is allowed, as in the old game, and the land gets the old game's 8×8 resource banks (`docs/design/GROUND_BANKS.md`).
+
+- Each 8 m square holds one shared bank of ore, one of wood and one of fish (`SF.BANK`, `SF.bankKey`, src/rules.js). Every rock face, tree or stretch of water in the square draws on it as well as on its own stock. A dry square says "The rock / trees around here are worked out for now" or "The fish have moved off from these waters for now", "try 8 or more paces off, or come back in about N min".
+- Size, rolled when first worked: ore 2.5–4.25 × a face's stock (20–34 strokes on starter ground), wood 2.5–5.5 ×, fish 8–16 bites. The square comes back full on one timer from its first take: ore 2–4 × the face's refill (4–8 min on starter ground), wood 2.5–4.5 ×, fish 10–20 min.
+- Fishing has a limit for the first time. Survey tells how much the ground around a face or tree still holds; the hover note on a node says when its square is worked out.
+- Online: the server keeps the banks (`Nodes.bank`, `refuseStart`, `resolve` in server/src/world/gather.ts) and saves the worked squares in the realm's `resources` row (an old row loads with every square full). Busy ground hastens a square's timer as it does a node's (`CROWD.bankHeadroom`, `bankMax`, `bankMinRefill` in regrowth.ts). Offline the banks are not saved (a reload finds every square full; the save format is unchanged).
+- Measured: one spot at the densest King's Mine faces gives 492 yields in an hour instead of 1,198; a miner who walks to the next face is unchanged; 100 gatherers at the Quay, the King's Mine and the west woods all keep above half the lone rate (`tools/economy/gather_crowd.ts`, now with `--no-banks`).
+- Tests: `tests/server/unit/ground-banks.test.ts`, `tests/world-smoke/ground_banks.py`. Wiki Gathering page updated.
+
+## v0.328 — Controls stage 13: final QA of the whole controls line
 
 - One integrated build of the controls overhaul (C1–C12, C14, plus #682 / #692 / #693); every suite the brief names passes, the audit's nine bugs are fixed offline and online (stand-in session), and the owner brief's acceptance matrix has a test for every row: `docs/qa/CONTROLS_FINAL_QA.md` (with the gaps and the hardware still untried).
 - New `tests/keys-smoke/integration.py` (in `run.py`): checks across stages (no clashing default keys, every catalogue action online leaves the character to the server, pets through Quick Bind / controller / profiles, walking with the new windows open).
 - Wiki Controls page: the twelve-slot action bar, gear by the exact item, the phone bar and target strip, windows that move.
 - Action bar art: Bandage other and Bandage yourself show the bandage, and catalogue actions with an item picture (crafting, Smelt ore) show it instead of letters (the controller diamonds already did). 78 actions still show letters until art is approved.
 
-## vNEXT — Controls stage 12: mobile and touch
+## v0.328 — Controls stage 12: mobile and touch
 
 - **Phones and tablets:** the action bar becomes two rows of six 44 px slots between the Say button and the Attack cluster (between the diamonds when a controller is used), below the player frame and inside the safe areas. A small **Last / Target / Self** strip sits above it. Computers are unchanged.
 - **Touch assignment:** long press a slot for the picker; drag slots with a finger to swap or clear (never fires, locked bar refuses); long press a spell, skill, item or pet command anywhere for **Add to bar** (twelve big slots, shortcut only). Quick Bind on touch picks by tap and says plainly that a key needs a keyboard or controller.
 - The Controls search stays above the on-screen keyboard; the log no longer runs under a controller's diamonds.
 - Docs `docs/controls/MOBILE.md` (emulated only; no real phone tested; a 568 px phone gets 38 px slots). Test `tests/keys-smoke/mobile.py` (in `run.py`). Code `src/touchui.js`, `src/actionbar.js`.
 
-## vNEXT — Controls stage 11: saveable control profiles (TXT, JSON, clipboard)
+## v0.328 — Controls stage 11: saveable control profiles (TXT, JSON, clipboard)
 
 - **Profiles:** Options > Controls > **Profiles**, or the **Profile:** tab above the action bar. Save your whole setup under a name (PvP Mage, Blacksmith, Steam Deck…): every key, the twelve bar slots and the bar's size and place, the controller's 3 sets × 28 positions, dead zones and trigger point, running and stick settings, and interface choices (left-handed touch, names, windows, UI size). Load, Save, Rename, Duplicate, Delete (asks first). Changes made while a profile is in play are saved to it automatically (can be turned off). Profiles are kept in this browser and shared by every character on the device; nothing is stored on the server.
 - **Export and import:** a readable TXT ("Action = Key" list with the data at the end), JSON, or Copy as text; import from a file or pasted text. A preview shows changed keys, conflicts, bar slots, missing spells and equipment to link again before anything changes; choose Replace or Merge and which parts. Bad, foreign, newer or oversized files change nothing and say why; every entry is checked. Exports never hold passwords, ids, items or targets; equipment travels as "Iron sword" and links back only to the one item that fits (or stays empty for you to drag in).
 - **Restore previous setup** undoes the last load, import or reset; **Restore defaults** puts back the game's controls (the bar's slots stay). Online an imported bar goes through the normal hotbar sync, so the server checks it as before.
 - Docs `docs/controls/PROFILES.md`, examples `docs/controls/examples/`; wiki Controls page updated. Test `tests/keys-smoke/profiles.py` (run by `tests/keys-smoke/run.py`): browser offline plus a simulated online session; no real server, second device or hardware.
 
-## vNEXT — Controls stage 14: the Pets window, with Guard and Stop orders
+## v0.328 — Controls stage 14: the Pets window, with Guard and Stop orders
 
 - **Pets window** (Shift+P, the Pets button under the minimap while you have pets, or the game menu): every pet with health, loyalty and its order; All Kill / Guard / Follow / Stay / Stop for all pets, the same per pet, and Release (press twice). Moves by its title bar and keeps its place; Escape or B closes it.
 - **New orders, offline and online:** Guard (follow you and fight whoever attacks you, then keep guarding) and Stop (peace: drop the target and stand passive). The meaning is shared by game and server (`shared/petorders.js`); every order keeps the control roll. Online the page sends `pet { op: 'guard' | 'halt' }` and the server decides.
 - **Bindable:** `act:pet_attack`, `act:pet_guard`, `act:pet_follow`, `act:pet_stay`, `act:pet_stop`, `act:pet_dismiss` and `ui:pets` on keys, the action bar, Quick Bind (hover a window button) and controller positions. Docs: `docs/controls/PETS_WINDOW.md`. Tests: `python3 tests/keys-smoke/petwin.py Shardfall_v0.321.html`, `tests/server/unit/pet-orders.test.ts`.
 
-## vNEXT — Walking and talking with windows open (player-experience QA 2026-12-18)
+## v0.328 — Walking and talking with windows open (player-experience QA 2026-12-18)
 
 From the player-experience QA report (docs/qa/2026-12-18-player-experience.md, UX-05, UX-06, UX-10), checked with real keys and
 mouse in the browser offline and against a real local server with two online clients.
@@ -60,7 +78,7 @@ mouse in the browser offline and against a real local server with two online cli
 - Test: `tests/keys-smoke/windows.py` (run by `tests/keys-smoke/run.py`): real key and mouse events over http, an online stand-in
   session for the key filter. Screens of the online check: `/mnt/project-files/px-audit/online/` (project files).
 
-## vNEXT — Controls stage 10: controller layers (two diamonds, LT / RT / LT + RT, 84 positions)
+## v0.328 — Controls stage 10: controller layers (two diamonds, LT / RT / LT + RT, 84 positions)
 
 - **Two action diamonds** at the bottom corners while you play with a controller: the D-pad on the left, Y / B / A / X on the right in their places on the pad. Hold **LT**, **RT** or both and the diamonds change. A set holds 28 positions (D-pad alone, then 8 each on LT, RT and LT + RT); three sets (Combat, Healing and support, Crafting and utility) make 84, all changeable. The face buttons without a trigger are Target current, Cancel, Interact and Last target, also changeable.
 - **Fixed helpers:** RB / LB tap next hostile / friend, RB with the D-pad or the right stick picks hostiles (the right stick by direction), LB with the D-pad party, pets and friends, LB + RB with the D-pad left / right changes the set and with the other buttons opens backpack, character, skills, spellbook, journal or the speech line. L3 runs, R3 sets your last target. The right stick aims a thrown flask or a ground spell (A places it).
@@ -70,7 +88,7 @@ mouse in the browser offline and against a real local server with two online cli
 - The precast indicator shows the pad's buttons for Current / Last / Self while you use the pad. Legacy L3 opens the speech line directly.
 - Docs `docs/controls/GAMEPAD.md`; wiki Controls page updated. Test `tests/gamepad-smoke/layers.py` (fake gamepad: all 84 positions, triggers, chords, disconnects, precast, binding, simulated online), run by `tests/gamepad-smoke/run.py`. No real controller or Steam Deck was used.
 
-## vNEXT — Controls stage 7: switch weapons and gear by the exact item
+## v0.328 — Controls stage 7: switch weapons and gear by the exact item
 
 - **Gear on the action bar.** Drag a weapon, shield or any wearable piece from the backpack or the paper doll onto a slot of the bottom action bar (or pick it under "Equipment" in the slot picker). The slot is a shortcut to *that very item* (`{ k: 'eq', id, ref }` in `P.hotbar`; `src/equipslots.js`): its key equips it. Nothing moves when the shortcut is made.
 - **Keys bound straight to an item.** Options > Controls > Equipment lists every piece you own by itself (identical ones are numbered); a key given there (`eq:<item>`) equips that item wherever it sits on the bar, so changing a slot never moves it.
@@ -81,7 +99,7 @@ mouse in the browser offline and against a real local server with two online cli
 - Online the server keeps gear slots with the hotbar (`hotbar { slots }` accepts `{ k: 'eq', id, ref }`, ref an item id; `World.setHotbar` keeps it for wearable items only and never acts on it). Saved games keep their shortcuts (the uid is already in the save); no save format change.
 - Tests: `tests/keys-smoke/equipslots.py` (browser offline + a stand-in online session), protocol and `setHotbar` cases in `tests/server/unit/use-b.test.ts`.
 
-## vNEXT — Controls stages 8 and 9: classic targeting and precasting with Last Target
+## v0.328 — Controls stages 8 and 9: classic targeting and precasting with Last Target
 
 Stages C8 and C9 of the controls overhaul (plan: `docs/design/CONTROLS_PROGRAMME.md`; code: `src/targeting.js`, after
 `src/keys.js`). Stacked on stage 1.
@@ -108,7 +126,7 @@ Stages C8 and C9 of the controls overhaul (plan: `docs/design/CONTROLS_PROGRAMME
 - Test: `tests/keys-smoke/targeting.py` (run by `tests/keys-smoke/run.py`): the brief's mage-PvP scenario offline (the game's own
   release path) and online (stand-in session: commands captured, no server).
 
-## vNEXT — Controls stage 1: every key, button and slot goes through one input resolver
+## v0.328 — Controls stage 1: every key, button and slot goes through one input resolver
 
 First stage of the controls, targeting, action bar and gamepad overhaul (plan and tracker: `docs/design/CONTROLS_PROGRAMME.md`;
 audit: `docs/audits/CONTROLS-ACTION-BAR-2026-12-17.md`).
@@ -130,7 +148,7 @@ audit: `docs/audits/CONTROLS-ACTION-BAR-2026-12-17.md`).
 - Online Bandage other no longer picks the nearest stranger: select the player first.
 - Test: `tests/keys-smoke/input.py` (run by `tests/keys-smoke/run.py`); its online checks use a stand-in session (commands captured,
   no server).
-## vNEXT — Controls stages 2 and 3: rebind walking and running, and the Controls panel
+## v0.328 — Controls stages 2 and 3: rebind walking and running, and the Controls panel
 
 Stages C2 and C3 of the controls overhaul (`docs/design/CONTROLS_PROGRAMME.md`, details `docs/controls/KEYBOARD_BINDINGS.md`).
 
@@ -147,7 +165,7 @@ Stages C2 and C3 of the controls overhaul (`docs/design/CONTROLS_PROGRAMME.md`, 
 - Test: `tests/keys-smoke/controls.py` (run by `tests/keys-smoke/run.py`): browser, real key events; the online checks use a
   stand-in session. Not run: real controller, phone, server.
 
-## vNEXT — Controls stage C6: every action can be bound and put on the bar
+## v0.328 — Controls stage C6: every action can be bound and put on the bar
 
 Stage C6 of the controls overhaul (`docs/design/CONTROLS_PROGRAMME.md`).
 
@@ -165,7 +183,7 @@ Stage C6 of the controls overhaul (`docs/design/CONTROLS_PROGRAMME.md`).
 - Test: `tests/keys-smoke/catalog.py` (run by `tests/keys-smoke/run.py`): blacksmith, tamer and mage probes offline and in the
   stand-in online session.
 
-## vNEXT — Every window moves: paper dolls (several at once), the game menu, the GM window
+## v0.328 — Every window moves: paper dolls (several at once), the game menu, the GM window
 
 - You can open other people's paper dolls side by side, up to four at once. The oldest closes to make room for a fifth. A new one opens down and left of the last one, so none hides another. Each window moves by its title bar and opens again where you left it. Escape closes the newest one first.
 - The game menu card and the Game Master window now move by their title bars too. The backpack, spellbook, skills, journal, vendors and the Character window already did.
@@ -216,7 +234,7 @@ Owner, 2026-12-16: easy sign-up, and no single-player once the public realm is u
 - **Real wood shades.** The seven woods are honey, golden oak, pale ash, orange yew, walnut, mahogany and pale birch, with a painted grain that reads at game size (six Ludo textures, 3 credits, plus the existing oak).
 - **Wood art.** Chairs, tables, beds, chests and the other plain wooden pieces are drawn in the wood they are made of. Where the town painting is richer (the park bench, the high-backed seat, stalls, bookcases, racks and so on) the painting stays. Backpack icons are unchanged.
 
-## vNEXT — Anticheat: the server closes four gaps and flags bots; optional "I am human" check at sign-in
+## v0.326 — Anticheat: the server closes four gaps and flags bots; optional "I am human" check at sign-in
 
 Report: `docs/security/ANTICHEAT_2026-12-18.md`. Installed anticheat does not exist for browsers or phones; the server is the
 anticheat, the same on every device.

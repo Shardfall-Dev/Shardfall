@@ -301,3 +301,19 @@ Asmax, word for word: "Well uo never banned for mafroing"
 - The `machine_cadence` and `marathon` suspicious-activity flags (`server/src/gm/watch.ts`, docs/security/ANTICHEAT_2026-12-18.md) are
   information for Game Masters only: never a reason to sanction by themselves, never an automatic action. A GM acts only on a real
   rule break they find while looking (for example a hacked client, a dupe, or harassment).
+
+## Macroing allowed; ground banks in 8 m squares (owner, 2026-12-18)
+
+Owner, 2026-12-18 15:16 UTC: "Well uo never banned for mafroing" (macroing is allowed, as it was in the old game), then "We should
+make 8x8", "8x8 uo read about this" and "I know it came from design itself." So the land is cut into 8 m squares and each square
+holds one shared bank of ore, one of wood and one of fish, on top of every node's own stock: every face, tree or stretch of water in a
+square draws on it, a dry square refuses until its timer (started by the first take of the cycle) brings it back full, and a
+gatherer, or a macro, has to move at least 8 m to fresh ground. Offline and online alike (`SF.BANK`, src/rules.js); online the
+busy-ground speed-up (PR #707) applies to the banks too. Forage and the townsfolk draw on no bank. Design and numbers:
+`docs/design/GROUND_BANKS.md`.
+
+## 8x8 gain squares and the keen hour (owner, 2026-12-18)
+
+The owner, on macroing and the old game's "8x8": "Well uo never banned for mafroing", "8x8 uo read about this.", "8x8 was something else skill gain on boat?", "Not only this that wasn't reason", "Deep research it was guaranteed gain once u have one gain and follow 8x8". Shown the research (the old anti-macro rule of limited gains per small square of land, and the daily hour of faster gains that made "gain, move 8 tiles, gain again" the classic way to train, easiest on a boat), the owner chose "Yes, power hour too".
+
+So: macroing stays allowed. A skill over 10.0 gains at most 3 times in one 8 m square in 5 minutes, then that skill learns nothing more in that square until the oldest gain is 5 minutes old; walking or sailing to another square teaches again (a ship's deck carries its people through the squares). Weapon skills, Tactics, Parrying and the crafts are never limited, nor anyone the game cannot place. Each character's first hour of play each day (the keen hour; offline the local day, online the realm's UTC day) triples the chance of a gain, never its size. Neither is saved: the save format is unchanged. Rules `SF.SK.MACRO` and `SF.SK.POWER` in `src/skills.js`; design `docs/design/GAIN_SQUARES.md`.

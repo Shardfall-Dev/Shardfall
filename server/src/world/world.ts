@@ -47,7 +47,7 @@ import { Market } from './market';   // MP-04-01
 import { buy, buyDeed, isDeedBuy, sell, sellPrice, deposit, depositGold, depositWorn, withdraw, writeNote, cashNote, stockOf, offersFor, lessonsFor, train, repairAt, type EconomyData, type Post, type Keeper, type Result } from './economy';
 import { GROUND, goldOf, goldIn, itemMoves, type Ledger, type ItemMove, type Category } from './ledger';
 import { COAT, refuseCoat, coat, bladeVenom, type CoatTask } from './venom';
-import { GATHER, EXHAUSTED, Nodes, spotAt, reachOf, refuseStart, refuseSurvey, resolve, survey, type ResourceData, type Spot, type Outcome, type SeaCtx, type DeepNews } from './gather';
+import { GATHER, EXHAUSTED, isBankDry, Nodes, spotAt, reachOf, refuseStart, refuseSurvey, resolve, survey, type ResourceData, type Spot, type Outcome, type SeaCtx, type DeepNews } from './gather';
 import DS = require('../../../shared/deepsea');   // UOR-6d deep-sea fishing
 import WXR = require('../../../shared/weather');   // UOR-9a: a storm over the angler (the realm's weather from the wall clock)
 import { CRAFT, planFor, stationFor, refuseCraft, attempt, refuseRepair, repairOne, type CraftCmd, type Attempt, type Repaired, type Plan } from './craft';
@@ -139,6 +139,8 @@ export interface Actor {
   /* the account's Greenhand standing (shared/greenhand.js), read at the hello and written with the position; ghArmed: when the
      renouncing line was first said (it must be said again within GH.CONFIRM_S) */
   gh?: GH.Greenhand; ghArmed?: number | null; ghNoted?: number;
+  /* the keen hour (SK.POWER, docs/design/GAIN_SQUARES.md): true while this character's first hour of play today runs (World.keenStep) */
+  keen?: boolean;
   /* UOR-9c: the account is a Greenhand guide (gm/guides.ts), read at the hello; others see gd: 1 with the guild tag */
   guide?: boolean;
   s: MV.MoveState; ctx: MV.MoveCtx; speed: number; changed: boolean;
@@ -203,6 +205,13 @@ export interface GatherTask { op: 'gather' | 'survey' | 'carve' | 'kindling'; sp
 export interface Impact { a: Actor; sp: any; to: { kind: 'creature' | 'player' | 'guard'; nid: number }; at: number; M: number; E: number; base?: number; mode?: string; back?: boolean; lx: number; ly: number; area?: { x: number; y: number; r: number } }
 export interface CastCmd { op: 'prep' | 'release' | 'cancel' | 'meditate'; spell?: string; scroll?: boolean; nid?: number; rune?: string; x?: number; y?: number; name?: string; form?: string; entry?: number; tome?: string; wand?: string; house?: string }   // house (SBX-2): the tome is that house's rune library   // entry / tome: rune tomes (UOR-1b)   // rune / x, y / name: the travel spells (travel.ts)
 export interface Shot { a: Actor; nid: number; at: number; x0: number; y0: number; reach: number; r: SwingResult | null; pvp?: boolean }   // pvp: an arrow at a character, resolved where it lands (characterSwing)
+/* 8x8 gain squares (src/skills.js SK.MACRO, docs/design/GAIN_SQUARES.md): a player's character → its actor, so the rules can ask
+   where a gain happens. Only players are placed; adventurers' and pets' sheets are never in here, so they are never limited. A body on
+   a ship's deck stands at the ship's place on the map, so sailing carries it from square to square. */
+const CH_AT = new WeakMap<object, { a: Actor; w: World }>();
+const locateCh = (ch: any) => { const e = ch && CH_AT.get(ch); return e ? { x: e.a.s.x, y: e.a.s.y, sect: e.a.s.sect || 0 } : null; };
+const keenCh = (ch: any) => { const e = ch && CH_AT.get(ch); return !!(e && e.a.keen); };   // the keen hour (SK.POWER): set by World.keenStep
+const squareCh = (ch: any, key: string) => { const e = ch && CH_AT.get(ch); if (e) e.w.squareNote(e.a, key); };
 export interface CombatOpts { SF: any; seed?: number }
 /* MP-08d: the shrines' towns as the help menu names them */
 const TOWN_NAMES: Record<string, string> = { quay: 'the Quay', camp: 'the Ashfen shrine', mynoc: 'Mynoc', vespar: 'Vespar', skara: 'Brackenwold', moonglen: 'Moonglen', southwatch: 'Southwatch', abeerdoom: 'Abeerdoom' };
@@ -267,6 +276,7 @@ export interface GroundSink { realmId: string; id: string; kind: 'corpse' | 'bod
 export const ENTER_PER_TICK = 40;
 export const GH_TICKS = 20;   // the Greenhand clock: a second of play, counted while the character is in the world and connected
 export const PULSE_TICKS = 100;   // the world pulse: every 5 s (docs/server/LIVING_WORLD.md, rule 4)
+export const KEEN_TICKS = 20;   // the keen hour's play clock advances every second (SK.POWER)
 /* what a realm keeps besides its systems: the stable actor id counter (SIM.newIds) */
 export interface RealmCore { ids: SimIds }
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
@@ -348,6 +358,10 @@ export class World {
   guildsLive = false;
   /* MP-08c: the gateway says when a character's next write is a pair write (a trade or a theft not yet saved), which cannot carry the guilds row */
   charterBlocked: (characterId: string) => boolean = () => false;
+  /* the keen hour (SK.POWER): seconds of play per character on its realm day (UTC), kept in memory only (never saved: a restart
+     gives today's hour back, a small kindness); today() is the day's name, replaceable in tests */
+  keen = new Map<string, { day: string; used: number }>();
+  today: () => string = () => new Date().toISOString().slice(0, 10);
   private guildMade: { realmId: string; g: Guild } | null = null;   // the guild a command founded: World.command takes it back if the command throws
   private impacts: Impact[] = [];   // MP-05-06: spells on their way
   /* MP-05-03: bandages, potion cooldowns, poison and being fed, by character id (server/src/world/use.ts) */
@@ -500,6 +514,7 @@ export class World {
        every realm shares them, and sent in the welcome (wades) so the client's prediction slows on the same steps */
     if (terrain && this.res) COL.setWades(terrain.world, this.res.wades);
     if (opts.combat && opts.creatures) { this.SF = opts.combat.SF; this.crng = opts.creatures.sim.stream(opts.combat.seed ?? 2026, 'combat'); }
+    if (this.SF && this.SF.SK) { this.SF.SK.locate = locateCh; this.SF.SK.powerOf = keenCh; this.SF.SK.onSquare = squareCh; }   // 8x8 gain squares (SK.MACRO): where a player's gains count; the keen hour (SK.POWER)
     if (this.SF && this.SF.SK.addInscription) this.SF.SK.addInscription();   // MP-05-05: the Inscription recipes, as the game adds them once the spellbook is loaded
     const each = (realmId: string, x: number, y: number, r: number, fn: (b: Body) => void) => {
       const r2 = r * r, x0 = Math.floor((x - r) / CELL), x1 = Math.floor((x + r) / CELL), y0 = Math.floor((y - r) / CELL), y1 = Math.floor((y + r) / CELL);   // only the cells the circle touches (MP-04-04b: a creature's push-apart looked at nine)
@@ -656,7 +671,7 @@ export class World {
       s: { x: p.x, y: p.y, sect: p.sect, stam: Math.min(o.stam, o.ctx.stamMax), lastDrain: -99, t: 0 }, ctx: o.ctx, speed: 0, changed: true,
       inputs: [], lastSeq: -1, credit: 0, acked: -1, viewing: true, known: new Known(), cell: -1, slot: -1, dirty: false, lastSentSelf: '',
       gh: GH.clean(o.greenhand), ghArmed: null, guide: !!o.guide, ch: this.SF && o.ch ? o.ch : null, hp: 0, mana: o.mana ?? 0, ghost: !!o.ghost, ghostAt: this.now, bound: o.bound ?? null, sw: { t: -1e9, ready: true }, armed: 0, war: false, lastCombat: -99, movedAt: -99, invDirty: false, mg: newCasting() };
-    if (a.ch) stamp(this.SF, allItems(a.ch));
+    if (a.ch) { stamp(this.SF, allItems(a.ch)); CH_AT.set(a.ch, { a, w: this }); }
     if (a.ch) { const mx = this.SF.maxHp(a.ch); a.hp = Math.min(mx, Math.max(a.ghost ? 0 : 1, o.hp ?? mx)); if (a.ghost) { a.hp = 0; a.ctx = Object.assign({}, a.ctx, { ghost: true }); } a.mana = Math.max(0, Math.min(this.SF.maxMana(a.ch), Number.isFinite(a.mana) ? a.mana : 0)); }
     if (ab) a.ship = ab.r.nid;
     this.actors.set(o.characterId, a); this.byNid.set(a.nid, a); this.place(a); this.stats.actors = this.actors.size;
@@ -749,6 +764,7 @@ export class World {
       }, () => { a.inputs = []; });   // a character whose step failed drops its queued intents rather than failing on them every tick
       // 1a. characters fight; arrows in flight land; remains decay
       if (this.SF) { for (const a of this.actors.values()) this.guard('fight', () => this.fightStep(a)); for (const a of this.actors.values()) this.guard('magic', () => this.magicStep(a), () => { a.mg.prep = null; a.mg.held = null; }); if (this.impacts.length) this.guard('spells', () => this.impactsStep(), () => { this.impacts = this.impacts.filter(i => i.at > this.now); }); this.guard('shots', () => this.shotsStep(), () => { this.shots = this.shots.filter(sh => sh.at > this.now); }); if (this.bleeding.size) this.guard('procs', () => this.procStep(), () => this.bleeding.clear()); if (this.bleedingPc.size) this.guard('procsPc', () => this.procStepPc(), () => { for (const v of this.bleedingPc) { if (v.wfx) v.wfx.bleed = []; if (v.ch) delete v.ch.manaMul; } this.bleedingPc.clear(); }); if (this.venomed.size) this.guard('venom', () => this.venomStep(), () => { for (const c of this.venomed) c.poison = undefined; this.venomed.clear(); }); if (this.flasks.length) this.guard('flasks', () => this.flaskStep(), () => { this.flasks = this.flasks.filter(f => f.at > this.now); }); if (this.fields.size) this.guard('fields', () => this.fieldStep(), () => { for (const r of this.fields.keys()) COL.setFields(this.worldOf(r), []); this.fields.clear(); }); if (this.tick % 20 === 0) this.guard('decay', () => this.decayStep()); }
+      if (this.SF && this.tick % KEEN_TICKS === 0) this.guard('keen', () => this.keenStep(KEEN_TICKS * P.TICK_MS / 1000));   // the keen hour (SK.POWER)
       // 1a'. gathering strokes finish (MP-05-04); nodes whose refill time came are new again (every 5 s)
       if (this.res && this.SF) { for (const a of this.actors.values()) if (a.task) this.guard('gather', () => this.gatherStep(a), () => { a.task = null; }); if (this.tick % PULSE_TICKS === 0) this.guard('nodes', () => this.refillStep()); if (this.fires.size && this.tick % 4 === 0) this.guard('camps', () => this.campStep()); }
       // 1a''. crafting attempts and repairs finish (MP-05-05)
@@ -4008,6 +4024,19 @@ export class World {
     return { town: to.name };
   }
   /* skills and stats learned in a fight: told to the character, saved, and the movement context follows a changed Dexterity */
+  /* the keen hour (SK.POWER): every viewing character's play clock runs on; tells it when its hour begins and ends */
+  keenStep(dt: number) {
+    const SK = this.SF.SK, day = this.today();
+    for (const a of this.actors.values()) {
+      if (!a.ch || !a.viewing) continue;
+      const r = SK.powerClock(this.keen.get(a.characterId), day, dt); this.keen.set(a.characterId, r.st); a.keen = r.on;
+      if (r.began) this.sink(a, 'combat', { k: 'keen', on: true, t: a.nid, msg: SK.POWER_LINES.begins });
+      if (r.ended) this.sink(a, 'combat', { k: 'keen', on: false, t: a.nid, msg: SK.POWER_LINES.ends });
+    }
+    if (this.keen.size > this.actors.size * 4 + 256) for (const [id, st] of this.keen) if (st.day !== day) this.keen.delete(id);   // yesterday's clocks
+  }
+  /* 8x8 gain squares (SK.MACRO): the first time in a while a gain is held back where the character stands */
+  squareNote(a: Actor, key: string) { if (this.actors.get(a.characterId) === a) this.sink(a, 'combat', { k: 'square', skill: key, t: a.nid }); }
   private learned(a: Actor, list: Learned[]) {
     if (!list.length) return; a.dirty = true; let stat = false;
     if (this.watch) this.watch.note('skill_gain', a.characterId, list.length, { accountId: a.accountId, characterId: a.characterId }, { last: list[list.length - 1].skill });   // PL-03-06: gains by use (a lesson is not here)
@@ -5537,8 +5566,9 @@ export class World {
     if (cmd.op === 'survey' && s.skill !== 'mining' && s.skill !== 'lumberjacking') return 'There is nothing to survey there.';
     if (Math.hypot(s.x + .5 - a.s.x, s.y + .5 - a.s.y) > reachOf(s) + GATHER.slack) return `Move within ${reachOf(s)} m.`;
     const nodes = this.nodesOf(a.realmId)!, st = s.skill === 'fishing' ? null : nodes.stock(s, this.now, this.rng);
-    const why = cmd.op === 'survey' ? refuseSurvey(this.SF, a.ch, s, st!) : refuseStart(this.SF, a.ch, s, st, this.pickLent(a, s));
-    if (cmd.op !== 'survey' && st && (!why || (st.n <= 0 && why === EXHAUSTED))) nodes.crowd.worked(a.characterId, s, this.now);   // busy ground (regrowth.ts): one at a spent node still counts
+    const bank = cmd.op === 'survey' ? null : nodes.bank(s, this.now, this.rng);   // the square's shared bank (SF.BANK)
+    const why = cmd.op === 'survey' ? refuseSurvey(this.SF, a.ch, s, st!) : refuseStart(this.SF, a.ch, s, st, this.pickLent(a, s), bank, this.now);
+    if (cmd.op !== 'survey' && st && (!why || (st.n <= 0 && why === EXHAUSTED) || isBankDry(why))) nodes.crowd.worked(a.characterId, s, this.now);   // busy ground (regrowth.ts): one at a spent node or dry square still counts
     if (why) { if (a.task) this.endTask(a, null); return why; }
     if (a.craft) this.endCraft(a, null);   // MP-05-05: one task at a time (game.js P.task): a stroke replaces a batch
     if (a.coat) this.endCoat(a, null);   // MP-05-02c: so does applying poison
@@ -5562,7 +5592,8 @@ export class World {
     if (t.op === 'survey') {
       const st = nodes.stock(s, this.now, this.rng), why = refuseSurvey(this.SF, a.ch, s, st);
       if (why) return this.endTask(a, why);
-      this.sink(a, 'gather', Object.assign({ k: 'survey', skill: s.skill, x: s.x, y: s.y, tier: s.tier }, survey(this.SF, a.ch, s, st)));
+      const bk = nodes.bank(s, this.now, this.rng);   // SF.BANK: what the square around still holds (the offline survey says the same)
+      this.sink(a, 'gather', Object.assign({ k: 'survey', skill: s.skill, x: s.x, y: s.y, tier: s.tier }, survey(this.SF, a.ch, s, st), bk ? { ground: bk.n, groundLeft: bk.n > 0 || !bk.t ? 0 : Math.max(1, Math.ceil((bk.t - this.now) / 60)) } : {}));
       return;
     }
     let o: Outcome | null = null, why: string | null;
@@ -5577,7 +5608,7 @@ export class World {
     /* the next stroke by itself (game.js finishStroke / finishGather: again) while the character stays, the node lasts and the rest allows */
     if (r.exhausted) return this.endTask(a, null);
     if (a.ghost || Math.hypot(s.x + .5 - a.s.x, s.y + .5 - a.s.y) > reachOf(s) + GATHER.slack) return this.endTask(a, null);
-    const st = s.skill === 'fishing' ? null : nodes.stock(s, this.now, this.rng), no = refuseStart(this.SF, a.ch, s, st, this.pickLent(a, s));
+    const st = s.skill === 'fishing' ? null : nodes.stock(s, this.now, this.rng), no = refuseStart(this.SF, a.ch, s, st, this.pickLent(a, s), nodes.bank(s, this.now, this.rng), this.now);
     if (no) return this.endTask(a, no);
     this.startTask(a, 'gather', s, GATHER.again);
   }
@@ -5586,7 +5617,8 @@ export class World {
     const nodes = this.nodesOf(a.realmId)!, st = s.skill === 'fishing' ? null : nodes.stock(s, this.now, this.rng);
     const sea = s.skill === 'fishing' && s.tier === DS.TIER ? this.seaOf(a) : null;   // UOR-6d
     if (st) nodes.crowd.worked(a.characterId, s, this.now);
-    const o = resolve(this.SF, a.ch, s, st, st ? nodes.refillNow(s, this.now) : 0, this.res!, this.rng, this.now, this.pickLent(a, s), sea);
+    const bank = nodes.bank(s, this.now, this.rng);   // SF.BANK: the square's shared bank, its timer started by the cycle's first take
+    const o = resolve(this.SF, a.ch, s, st, st ? nodes.refillNow(s, this.now) : 0, this.res!, this.rng, this.now, this.pickLent(a, s), sea, bank, bank && !bank.t ? nodes.bankRefillNow(s, this.now, this.rng) : 0);
     if (!o.ok) return o;
     if (o.learned.length) this.learned(a, o.learned);
     if (o.added.length || o.broke || o.removed) {
