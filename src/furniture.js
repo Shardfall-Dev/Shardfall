@@ -137,14 +137,22 @@ if (typeof SF.reindexRecipes === 'function') SF.reindexRecipes(); else SF.RECIPE
 
 /* CRAFT-07: the wood a piece is made of draws in that wood once its painting is rendered (tools/envkit/kit_blender.py --kit furniture-v1:
    fw_<painting>_<wood>); until then, or for a wood or piece with no painting, the stand-in's own painting is drawn. A piece's wood is
-   the item's own prop `material`. WOODART: piece id → the fw_ painting it takes; a market stall takes the stall for all six. */
-F.WOODART = { fn_wardrobe: 'wardrobe', fn_linen_press: 'linen_press', fn_dresser: 'dresser', fn_table_trestle: 'trestle', fn_armchair: 'armchair',
-  fn_weapon_rack: 'weapon_rack', fn_notice_board: 'notice_board', fn_signpost: 'signpost', fn_planter: 'planter', fn_trough: 'trough',
-  fn_firewood: 'firewood', fn_bookcase: 'bookcase_tall', fn_stall_bread: 'stall', fn_stall_produce: 'stall', fn_stall_fish: 'stall',
-  fn_stall_meat: 'stall', fn_stall_cloth: 'stall', fn_stall_pottery: 'stall' };
+   the item's own prop `material`. WOODART: piece id → the fw_ painting it takes. */
+/* a piece not listed keeps its town painting in every wood: the painting is richer than a model would be (owner, 2026-12-18) */
+F.WOODART = { fn_stool: 'stool', fn_crates: 'crates', fn_bench: 'plain_bench', fn_chest: 'chest', fn_table: 'small_table', fn_cabinet: 'cabinet_low',
+  fn_table_long: 'long_table', fn_bottle_rack: 'bottle_rack', fn_settle: 'settle', fn_desk: 'desk', fn_bed: 'bed', fn_workbench: 'workbench',
+  fn_table_trestle: 'trestle', fn_wardrobe: 'wardrobe', fn_armchair: 'armchair', fn_dresser: 'dresser', fn_strongbox: 'strongbox', fn_shield_display: 'shield_display',
+  fn_trough: 'trough', fn_cart_wheel: 'cart_wheel', fn_dummy: 'dummy', fn_spinwheel: 'spinwheel', fn_loom: 'loom',
+  fn_chair: ['chair_se', 'chair_sw', 'chair_nw', 'chair_ne'] };   // a painting per facing
+/* housing goods whose borrowed painting was not of the thing itself: one with no recorded wood is drawn in pine */
+F.PINEDEF = new Set(['fn_wardrobe', 'fn_dresser', 'fn_table_trestle', 'fn_armchair', 'fn_strongbox', 'fn_shield_display', 'fn_cart_wheel', 'fn_spinwheel', 'fn_loom']);
 F.woodOf = it => { const m = it && it.material; return typeof m === 'string' && Object.prototype.hasOwnProperty.call(SF.WOOD, m) ? m : null; };
 /* the wood painting for a piece made of a wood and a facing: [art id, mirrored], or null (the stand-in is drawn) */
-F.woodArt = (id, mat, fr) => { const w = F.WOODART[id]; if (!w || !mat || !Object.prototype.hasOwnProperty.call(SF.WOOD, mat)) return null; const a = F.art(id, fr); return ['fw_' + w + '_' + mat, a ? a[1] : 0]; };
+F.woodArt = (id, mat, fr) => {
+  let w = F.WOODART[id]; if (!w || !mat || !Object.prototype.hasOwnProperty.call(SF.WOOD, mat)) return null;
+  const a = F.art(id, fr); if (Array.isArray(w)) w = w[F.facing({ id, fr })] || w[0];
+  return ['fw_' + w + '_' + mat, a ? a[1] : 0];
+};
 
 F.is = it => !!(it && F.BY[it.id]);
 /* a piece's facing: its prop fr, a whole number below its facings' count, else 0 */
