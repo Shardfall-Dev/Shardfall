@@ -44,6 +44,21 @@ Owner, 2026-12-16: easy sign-up, and no single-player once the public realm is u
 - **Real wood shades.** The seven woods are honey, golden oak, pale ash, orange yew, walnut, mahogany and pale birch, with a painted grain that reads at game size (six Ludo textures, 3 credits, plus the existing oak).
 - **Wood art.** Chairs, tables, beds, chests and the other plain wooden pieces are drawn in the wood they are made of. Where the town painting is richer (the park bench, the high-backed seat, stalls, bookcases, racks and so on) the painting stays. Backpack icons are unchanged.
 
+## vNEXT — Anticheat: the server closes four gaps and flags bots; optional "I am human" check at sign-in
+
+Report: `docs/security/ANTICHEAT_2026-12-18.md`. Installed anticheat does not exist for browsers or phones; the server is the
+anticheat, the same on every device.
+
+- Per-address limits count an IPv6 address by its /64 (a phone or home line owns a whole /64), one helper `server/src/ops/addr.ts`
+  for the API rate limits, the WebSocket per-address cap and the address hashes (PL-05 O-04).
+- `resync` is paced: one per 2 s a connection, the ones in between answered once at the end of the gap (`RESYNC_GAP_MS`, O-05).
+- Online, a ghost's speech reaches the living as moans, as offline; ghosts and Spirit Speak hear the words (`GHOST_MOANS`, O-07).
+- Two new suspicious-activity flags for moderators, never automatic: `machine_cadence` (commands at machine-exact intervals) and
+  `marathon` (an account active 18 of 24 hours). Migration `20261218150000_suspicion_bot_signals.sql`. Load-test verdicts set them
+  aside (bots are scripts by design).
+- Optional Cloudflare Turnstile on email sign-up, sign-in and reset (`server/src/auth/captcha.ts`, `TURNSTILE_SITE_KEY` +
+  `TURNSTILE_SECRET_KEY`, `docs/server/DEPLOYMENT.md` §3b). Off without the keys: nothing changes for players until the owner sets them.
+
 ## v0.321 — Camp trips and adventurers walk round fences (AI audit stage 6)
 
 - Online, a camp trip's leader walking a leg in sight now goes round a fence (the pets' walk, `followTo`, from the walks-home search budget, not raised) instead of sliding along it until the leg's 90 s run out; a packmate fallen more than 5 m behind its leader finds its way the same way, and on a trip the others keep up with their walking leader. An adventurer walking in sight goes round what is in its way (walkround.ts, the realm's small walk-round budget) instead of sliding until it gives its target up. Out of sight both still hop as before.

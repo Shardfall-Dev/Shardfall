@@ -9,6 +9,7 @@ import { AuthError } from './supabase';
 import { Sessions, audit } from './sessions';
 import { fail, setSessionCookie, clearSessionCookie, setFlowCookie, clearFlowCookie, cookieNames, checkMutationOrigin, makeGuards } from './guard';
 import type { SuspicionWatch } from '../gm/watch';   // PL-03-06
+import { Captcha, CAPTCHA_TOKEN } from './captcha';   // anticheat audit 2026-12-18: optional Cloudflare Turnstile
 
 export const EMAIL = { type: 'string', minLength: 3, maxLength: 254, pattern: '^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$' } as const;
 export const PASSWORD = { type: 'string', minLength: 10, maxLength: 72 } as const;
@@ -22,7 +23,7 @@ export async function providerStatus(cfg: Config, sessions: Sessions) {
   return { emailPassword: ext.email !== false, google: cfg.oauth.google && !!ext.google, apple: cfg.oauth.apple && !!ext.apple, discord: cfg.oauth.discord && !!ext.discord, authReachable: reachable };
 }
 
-export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, sessions: Sessions, guards: ReturnType<typeof makeGuards>, onSessionsEnded: (ids: string[]) => void, watch: SuspicionWatch | null = null) {
+export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, sessions: Sessions, guards: ReturnType<typeof makeGuards>, onSessionsEnded: (ids: string[]) => void, watch: SuspicionWatch | null = null, captcha: Captcha = new Captcha(null)) {
   const callbackUrl = new URL('/api/auth/callback', cfg.publicUrl).toString();
   const home = (state: string, extra: Record<string, string> = {}) => { const u = new URL('/', cfg.publicUrl); u.searchParams.set('online', state); for (const [k, v] of Object.entries(extra)) u.searchParams.set(k, v); return u.pathname + u.search; };
   const authLimit = { rateLimit: { max: cfg.rateLimit.authPerMin, timeWindow: '1 minute' } };
@@ -30,9 +31,10 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
     setSessionCookie(cfg, reply, created.token, kind === 'recovery' ? cfg.recoveryTtlMs : cfg.sessionTtlMs);
   };
 
-  app.post<{ Body: { email: string; password: string; displayName?: string } }>('/api/auth/register', { config: authLimit, schema: { body: { type: 'object', additionalProperties: false, required: ['email', 'password'], properties: { email: EMAIL, password: PASSWORD, displayName: DISPLAY } } } },
+  app.post<{ Body: { email: string; password: string; displayName?: string; captchaToken?: string } }>('/api/auth/register', { config: authLimit, schema: { body: { type: 'object', additionalProperties: false, required: ['email', 'password'], properties: { email: EMAIL, password: PASSWORD, displayName: DISPLAY, captchaToken: CAPTCHA_TOKEN } } } },
     async (req, reply) => {
       checkMutationOrigin(cfg, req);
+      await captcha.check(req.body.captchaToken, req.ip, 'register');
       const { verifier, challenge } = pkcePair();
       const flow = await sessions.createFlow('signup', verifier, { provider: 'email' });
       try { await sessions.auth.signUp(req.body.email.trim(), req.body.password, callbackUrl, challenge, req.body.displayName?.trim()); }
@@ -47,9 +49,10 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
       return { ok: true, message: 'If this address can be used, a confirmation email is on its way. Open the link in this browser to finish.' };
     });
 
-  app.post<{ Body: { email: string; password: string } }>('/api/auth/login', { config: authLimit, schema: { body: { type: 'object', additionalProperties: false, required: ['email', 'password'], properties: { email: EMAIL, password: { type: 'string', minLength: 1, maxLength: 72 } } } } },
+  app.post<{ Body: { email: string; password: string; captchaToken?: string } }>('/api/auth/login', { config: authLimit, schema: { body: { type: 'object', additionalProperties: false, required: ['email', 'password'], properties: { email: EMAIL, password: { type: 'string', minLength: 1, maxLength: 72 }, captchaToken: CAPTCHA_TOKEN } } } },
     async (req, reply) => {
       checkMutationOrigin(cfg, req);
+      await captcha.check(req.body.captchaToken, req.ip, 'login');
       let s;
       try { s = await sessions.auth.signInWithPassword(req.body.email.trim(), req.body.password); }
       catch (e) {
@@ -83,9 +86,10 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
     return { ok: true, ended: ids.length };
   });
 
-  app.post<{ Body: { email: string } }>('/api/auth/recover', { config: authLimit, schema: { body: { type: 'object', additionalProperties: false, required: ['email'], properties: { email: EMAIL } } } },
+  app.post<{ Body: { email: string; captchaToken?: string } }>('/api/auth/recover', { config: authLimit, schema: { body: { type: 'object', additionalProperties: false, required: ['email'], properties: { email: EMAIL, captchaToken: CAPTCHA_TOKEN } } } },
     async (req, reply) => {
       checkMutationOrigin(cfg, req);
+      await captcha.check(req.body.captchaToken, req.ip, 'recover');
       const { verifier, challenge } = pkcePair();
       const flow = await sessions.createFlow('recovery', verifier, { provider: 'email' });
       try { await sessions.auth.recover(req.body.email.trim(), callbackUrl, challenge); }
