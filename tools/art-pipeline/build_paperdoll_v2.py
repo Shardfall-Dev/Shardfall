@@ -96,7 +96,7 @@ def pack_body(b, src, paint, table):
     b64 = lambda path: base64.b64encode(open(path, 'rb').read()).decode()
     T = table.setdefault(b, {'body': b64(os.path.join(out, 'body.webp')), 'layers': {}})
     for f in sorted(os.listdir(src)):
-        if not f.endswith('.png') or any(f.endswith('_' + k + '.png') for k in MASKS): continue
+        if not f.endswith('.png') or any(f.endswith('_' + k + '.png') for k in MASKS + ('albedo',)): continue   # _albedo: the PC's unlit colour pass, not a layer
         key = f[:-4]
         if key == 'body': continue   # the bare 3D body: the painted one (source/<b>-body-painted.webp) is the base
         im = Image.open(os.path.join(src, f)).convert('RGBA')
@@ -127,6 +127,11 @@ def main(argv):
         for b, T in meta['bodies'].items(): body_meta(b, T); print(b, 'head', T['head'], 'creator head', T['ccHead'], 'skin', T['skinMean'])
         table = meta['bodies']
     if not table and '--empty' not in argv: print(__doc__); return 2
+    if embed and '--bodies-only' not in argv and os.path.exists(os.path.join(ROOT, 'src/paperdoll-v2-art.js')):   # a body not packed this run keeps its embedded layers
+        js = open(os.path.join(ROOT, 'src/paperdoll-v2-art.js')).read()
+        try: old = json.loads(js[js.index('=') + 1:].strip().rstrip(';'))['bodies']
+        except ValueError: old = {}
+        for b, T in old.items(): table.setdefault(b, T)
     if embed:
         meta = {'version': '2.0.0', 'frame': [round(FRAME[0] * SCALE), round(FRAME[1] * SCALE)], 'bodies': table}
         with open(os.path.join(ROOT, 'src/paperdoll-v2-art.js'), 'w') as fh:
