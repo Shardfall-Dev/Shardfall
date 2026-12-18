@@ -1512,6 +1512,40 @@ SF.gateFor = (skill, m) => skill === 'mining' ? SF.METAL[m].mine : SF.WOOD[m].fe
 /* which material a successful stroke yields: the node's specialty only at or above its gate, and then 50% */
 SF.strokeMaterial = (skill, spec, sk, rng) => { const com = SF.commonOf(skill); if (!spec || spec === com || sk < SF.gateFor(skill, spec)) return com; return rng() < .5 ? spec : com; };
 SF.STROKE_YIELD = { mining: 3, lumberjacking: 2 };
+/* ground banks (owner, 2026-12-18, "we should make 8x8", docs/design/GROUND_BANKS.md): as in the old game, the land is cut into
+   SF.BANK.size-metre squares and each square holds one shared bank per kind (ore, wood, fish). Every rock face, tree or stretch of water
+   in a square draws on that one bank as well as on its own stock, so standing in one spot (or a macro) drains the square and has to
+   move on at least SF.BANK.size metres; a player who walks from one stand of trees to the next barely notices. The bank's size is
+   rolled when it is first worked (mining and wood: a multiple of the node's own stock, so richer ground has deeper banks; fish: a flat
+   range), and the whole square comes back full a while after its first take of the cycle (one timer from the first stroke, as in the
+   old game), with a fresh roll: for ore and wood SF.BANK[kind].wait times the node's own refill (SF.REGIONS, so 4-8 min on starter
+   ground and longer on rich ground), for fish SF.BANK.fishing.refill seconds. Forage and townsfolk's work draw on no bank. Pure: the caller gives time and dice. */
+SF.BANK = {
+  size: 8,
+  mining: { mult: [2.5, 4.25], wait: [2, 4] },
+  lumberjacking: { mult: [2.5, 5.5], wait: [2.5, 4.5] },
+  fishing: { n: [8, 16], refill: [600, 1200] },
+};
+SF.BANK_KINDS = { mining: 1, lumberjacking: 2, fishing: 3 };
+SF.bankKey = (skill, x, y) => { const k = SF.BANK_KINDS[skill]; if (!k) return -1; const S = SF.BANK.size; return ((Math.floor(y / S) * 65536) + Math.floor(x / S)) * 4 + k; };
+/* a fresh bank: stock is the node's own full stock (mining, wood), ignored for fish */
+SF.bankNew = (skill, stock, rng) => {
+  const c = SF.BANK[skill]; let n;
+  if (c.n) n = c.n[0] + Math.floor(rng() * (c.n[1] - c.n[0] + 1));
+  else n = Math.max(1, Math.round(stock * (c.mult[0] + rng() * (c.mult[1] - c.mult[0]))));
+  return { n, max: n, t: 0 };
+};
+/* the bank as it stands now: back to full (null: make a fresh one) once its timer has run out */
+SF.bankLive = (b, now) => (b && b.t && now >= b.t ? null : b);
+/* seconds until a square that is first worked now comes back full; node: the node's own refill time (ore and wood) */
+SF.bankRefill = (skill, rng, node) => { const c = SF.BANK[skill], r = c.refill || c.wait.map(w => w * node); return r[0] + rng() * (r[1] - r[0]); };
+/* one take from the bank; the first take from a full bank starts its timer (refill: seconds) */
+SF.bankTake = (b, now, refill) => { if (!b || b.n <= 0) return false; if (!b.t) b.t = now + refill; b.n--; return true; };
+SF.bankDry = (skill, mins) => ({
+  mining: 'The rock around here is worked out for now',
+  lumberjacking: 'The trees around here are cut out for now',
+  fishing: 'The fish have moved off from these waters for now',
+}[skill] + (mins > 0 ? `: try ${SF.BANK.size} or more paces off, or come back in about ${mins} min.` : `: try ${SF.BANK.size} or more paces off.`));
 /* dungeon ore (v0.83): a dungeon level can roll its rock faces from its own table instead of its grade's region table. Hollowdeep, the
    mining dungeon, sits above the surface tiers and gets better the deeper you go: level 1 is richer than G2, level 2 matches G3 (the Bell's
    seams), level 3 is the best ore in Anniabreen. Valorite stays rare: it is one specialty roll in five even at the bottom, a stroke gives it
@@ -20648,6 +20682,7 @@ function startGather(n) {
   if (!tl.ok) return log('You need a ' + SF.ITEMS[tl.id].n.toLowerCase() + '.', '#ffb070');
   if (n.skill !== 'fishing') { const tier = nodeTier(n.x, n.y), nm = nodeLabel(n); if (n.skill !== 'forage' && sv(n.skill) < SF.NODE_TIER_MIN[tier]) return log(`This ${nm} is grade ${tier + 1}; it needs ${SF.SKILL[n.skill].n} ${SF.NODE_TIER_MIN[tier]}.`, '#ffb070'); if (nodeStock(n.x, n.y).n <= 0) return log('This ' + nm + ' is exhausted for now.'); }
   if (overweight()) return log('You are carrying too much.', '#ffb070');
+  const bk = bankOf(n.skill, n.x, n.y); if (bk && bk.n <= 0) return log(bankDryNote(n.skill, bk), '#ffb070');   // the 8 m square is worked out (SF.BANK)
   P.task = { kind: 'gather', node: n, label: n.skill === 'forage' ? 'Foraging' : n.skill === 'fishing' && typeof dsDeep === 'function' && dsDeep(n.x, n.y) ? 'Deep-sea fishing' : SF.SKILL[n.skill].n, t0: GT, t1: GT + SF.GATHER_TIME[n.skill], still: true, x0: P.x, y0: P.y }; faceToward(P, n.x + .5, n.y + .5);
   if (n.skill === 'fishing') snd('fish.cast', { key: 'P' });   // the committed cast
 }
@@ -20655,8 +20690,10 @@ function fishCheck(diff) { const ch = SF.opposed(sv('fishing'), diff), ok = R() 
 function finishGather(n) {
   if (n.skill === 'mining' || n.skill === 'lumberjacking') return finishStroke(n);
   const sk = n.skill, sea = sk === 'fishing' && typeof dsDeep === 'function' && dsDeep(n.x, n.y), tier = sea ? SF_DEEPSEA.TIER : sk === 'fishing' ? (Math.hypot(n.x - 92, n.y - 300) < 120 ? 0 : 1) : nodeTier(n.x, n.y), diff = SF.NODE_TIER_DIFF[tier];   // UOR-6d: deep water is the third grade (src/deepsea.js)
+  const fbk = sk === 'fishing' ? bankOf('fishing', n.x, n.y) : null; if (fbk && fbk.n <= 0) return log(bankDryNote('fishing', fbk), '#ffb070');
   if (sk === 'fishing') { const rod = findTool('rod'); if (!rod) return log('You need a fishing rod.', '#ffb070'); if (spendTool(rod)) log('Your fishing rod snaps.', '#ff6a5a'); }
   if (sk === 'fishing' && !fishCheck(diff)) { log('Nothing bites.'); return again(); }   // forage: picking reagents takes no skill in the Second Age
+  if (fbk) SF.bankTake(fbk, GT, SF.bankRefill('fishing', R, 0));   // a bite takes from these waters' bank (SF.BANK)
   if (sea) { dsCatch(n); return again(); }   // UOR-6d: the deep sea's own catch
   if (sk === 'fishing') { give('fish', 1, tier ? { q: tier } : null); simEmit('ResourceGathered', { actor: aidOf(P), skill: sk, item: 'fish', qty: 1, x: n.x, y: n.y }); log('You land a brine perch.'); questEvent({ type: 'harvest', skill: 'fishing', mat: null, qty: 1 }); snd('fish.catch', { key: 'P' }); return again(); }
   const st = nodeStock(n.x, n.y); st.n--; if (st.n <= 0) st.t = GT + 300;
@@ -23473,6 +23510,16 @@ function nodeStock(x, y) {
   if (!o) { o = newNode(x, y, NODE[tAt(x, y)], 1); RES.set(k, o); }
   return o;
 }
+/* ground banks (SF.BANK, docs/design/GROUND_BANKS.md): one shared bank per 8 m square and kind (ore, wood, fish) on top of each node's
+   own stock. Not saved: a reload finds every square full (the server keeps its realm's banks through a restart). */
+const BANKS = new Map();
+function bankOf(skill, x, y) {
+  const k = SF.bankKey(skill, x, y); if (k < 0) return null;
+  let b = SF.bankLive(BANKS.get(k), GT);
+  if (!b) { b = SF.bankNew(skill, skill === 'fishing' ? 0 : nodeStock(x, y).max, R); BANKS.set(k, b); }
+  return b;
+}
+const bankDryNote = (skill, b) => SF.bankDry(skill, Math.max(1, Math.ceil((b.t - GT) / 60)));
 const surveyOf = (x, y) => { const s = P.cx.survey[y * W + x], o = RES.get(y * W + x); return s && o && s.gen === o.gen ? s : null; };
 function nodeLabel(n) {
   if (n.skill !== 'mining' && n.skill !== 'lumberjacking') return n.name;
@@ -23483,7 +23530,8 @@ function nodeLabel(n) {
 }
 function nodeNote(n) {
   const st = nodeStock(n.x, n.y), sv0 = surveyOf(n.x, n.y);
-  return (sv0 ? `${st.n}/${st.max} strokes` : SF.stockLabel(st.n, st.max)) + (st.n <= 0 ? ` · refills in ${Math.max(1, Math.ceil((st.t - GT) / 60))} min` : '');
+  const bk = SF.bankLive(BANKS.get(SF.bankKey(n.skill, n.x, n.y)), GT);
+  return (sv0 ? `${st.n}/${st.max} strokes` : SF.stockLabel(st.n, st.max)) + (st.n <= 0 ? ` · refills in ${Math.max(1, Math.ceil((st.t - GT) / 60))} min` : bk && bk.n <= 0 ? ` · ground worked out, back in ${Math.max(1, Math.ceil((bk.t - GT) / 60))} min` : '');
 }
 /* tool or a guild loan at the marked Quay faces */
 /* a work tool in the pack or in your hand (a hatchet can be wielded and still chop) */
@@ -23502,6 +23550,7 @@ const tongsLoan = st => gq('S1').s === 'active' && st && st === QUAY_ANVIL();
 function finishStroke(n) {
   const sk = n.skill, tier = nodeTier(n.x, n.y), diff = SF.NODE_TIER_DIFF[tier], st = nodeStock(n.x, n.y), nm = nodeLabel(n);
   if (st.n <= 0) return log('This ' + nm + ' is exhausted for now.');
+  const bk = bankOf(sk, n.x, n.y); if (bk.n <= 0) return log(bankDryNote(sk, bk), '#ffb070');
   const tl = gatherTool(n); if (!tl.ok) return log('You need a ' + SF.ITEMS[tl.id].n.toLowerCase() + '.', '#ffb070');
   const s = sv(sk), hch = SF.opposed(s, diff), hit = R() < hch;
   let win = SF.SK.HARVEST.common;
@@ -23511,6 +23560,7 @@ function finishStroke(n) {
     if (!add.ok) { log(`No room for ${q} ${SF.ITEMS[id].n.toLowerCase()}: ${add.reason}. Nothing was taken.`, '#ffb070'); return; }   // commit nothing
     if (mat !== SF.commonOf(sk)) win = SF.SK.HARVEST.rare(SF.gateFor(sk, mat));   // a coloured ore or rare wood teaches from its gate − 40
     st.n--; if (st.n <= 0) st.t = GT + nodeRegion(n.x, n.y).refill;
+    SF.bankTake(bk, GT, SF.bankRefill(sk, R, nodeRegion(n.x, n.y).refill));   // the square's shared bank (SF.BANK)
     log(`You ${sk === 'mining' ? 'break loose' : 'fell'} ${q} ${SF.ITEMS[id].n.toLowerCase()}${mat !== SF.commonOf(sk) ? '!' : '.'}`, mat !== SF.commonOf(sk) ? '#ffe08a' : undefined);
     if (sk === 'mining' && R() < .12) { const r2 = SF.addItem(P.pack, SF.newItem('ironshard', 2), cap()); if (r2.ok) log('Two iron shards come away with it.'); else log('Two iron shards fell away: no room.', '#a8a8a8'); }
     questEvent({ type: 'harvest', skill: sk, mat, qty: q, quay: isQuayNode(n.x, n.y), mine: abMineAt(n.x, n.y) > 0 }); simEmit('ResourceGathered', { actor: aidOf(P), skill: sk, item: id, qty: q, node: n.y * W + n.x, x: n.x, y: n.y });
@@ -23518,6 +23568,7 @@ function finishStroke(n) {
   sndAt(sk === 'mining' ? 'gather.mine' : 'gather.chop', { x: n.x + .5, y: n.y + .5 }); skillUse(sk, hch, hit, null, win);
   if (tl.it && spendTool(tl.it)) log('Your ' + SF.ITEMS[tl.id].n.toLowerCase() + ' breaks.', '#ff6a5a');
   if (st.n <= 0) { log('The ' + nm + ' is exhausted.'); return; }
+  if (bk.n <= 0) { log(bankDryNote(sk, bk), '#e8d8b0'); return; }
   at(.15, () => { if (!P.task && !P.ghost && P.sel === n && Math.hypot(n.x + .5 - P.x, n.y + .5 - P.y) <= 2 && !overweight() && P.speed < .1) startGather(n); });
 }
 /* survey / read the grain: 2 s, needs the tool, no cost, no skill gain */
@@ -23533,7 +23584,8 @@ TASKS.survey = t => {
   const n = t.node, st = nodeStock(n.x, n.y), k = n.y * W + n.x, gateOk = sv(n.skill) >= SF.gateFor(n.skill, st.spec);
   P.cx.survey[k] = { gen: st.gen, id: gateOk ? st.spec : null };
   const nm = nodeLabel(n); if (gateOk) P.cx.vein = { x: n.x, y: n.y, n: cap1(nm) };
-  log(gateOk ? `${cap1(nm)}: ${st.n} of ${st.max} strokes left.` : `An ${nm}: ${st.n} of ${st.max} strokes left. You cannot yet tell what it holds.`, '#e8d8b0');
+  const bk = bankOf(n.skill, n.x, n.y), gnd = bk.n > 0 ? ` The ground around it has about ${bk.n} more in it.` : ' ' + bankDryNote(n.skill, bk);   // SF.BANK
+  log((gateOk ? `${cap1(nm)}: ${st.n} of ${st.max} strokes left.` : `An ${nm}: ${st.n} of ${st.max} strokes left. You cannot yet tell what it holds.`) + gnd, '#e8d8b0');
   questEvent({ type: 'survey', skill: n.skill, key: k, gen: st.gen, tier: nodeTier(n.x, n.y) });
 };
 
@@ -24702,7 +24754,7 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
   return addEnt({ kind: 'mon', type, name: d.n, x, y, hp: d.hp, max: d.hp, state: 'idle', home: { x, y }, sect: 0, ward: 0 }); }
 /* __SF is a development and test hook (the browser suites drive the game through it). It is not a security boundary: anything
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
-window.__SF = { GCACHE, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, mktShopIds, mktDemandSave, mktDemandLoad, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; }, npName, disguiseEnd, disguiseWear, disguiseShownName, disguiseShownLook, lawFace };   // SBX-6: disguise kits (tests/magery-smoke/disguise.js)
+window.__SF = { GCACHE, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, mktShopIds, mktDemandSave, mktDemandLoad, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, BANKS, bankOf, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; }, npName, disguiseEnd, disguiseWear, disguiseShownName, disguiseShownLook, lawFace };   // SBX-6: disguise kits (tests/magery-smoke/disguise.js)
 window.__SF.mktPurse = mktPurse;   // tests: the keeper's market purse (SBX-3 work orders smoke)
 window.__SF.petGrowDev = { petGrow, petGrowFight, loreUse };   // tests: pets that grow (SK.PET_GROW, tests/pet-smoke)
 Object.assign(window.__SF, { RL, RLG, rlDev, rlTick, rlGrid, rlPlan, rlNews, rlBardPos, rlEncStart, rlTownName, rlNearestTown });   // Living World part 2 (src/roadlife.js)
@@ -31036,7 +31088,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.324","protocol":8,"rules":"708b2628c7be76958aaa4179668d23e97b63b7db488ed638806c5c1c9f2cb2cd"};
+const SF_RELEASE = {"build":"0.324","protocol":8,"rules":"c5e38e3b92da4a4c42e3e73bb590219ecdd0f548061a6ec63f1edc3cf5bf51d5"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -34374,7 +34426,8 @@ function owGather(p) {
   if (p.k === 'survey') {
     owNode(p.x, p.y, { gen: p.gen, n: p.n, max: p.max }); P.task = null;
     P.cx.survey[p.y * W + p.x] = { gen: p.gen, id: p.id || null }; const label = nodeLabel(n); if (p.id) P.cx.vein = { x: p.x, y: p.y, n: cap1(label) };
-    log(p.id ? `${cap1(label)}: ${p.n} of ${p.max} strokes left.` : `An ${label}: ${p.n} of ${p.max} strokes left. You cannot yet tell what it holds.`, '#e8d8b0');
+    const gnd = typeof p.ground !== 'number' ? '' : p.ground > 0 ? ` The ground around it has about ${p.ground} more in it.` : ' ' + SF.bankDry(p.skill, p.groundLeft || 0);   // SF.BANK (game.js TASKS.survey)
+    log((p.id ? `${cap1(label)}: ${p.n} of ${p.max} strokes left.` : `An ${label}: ${p.n} of ${p.max} strokes left. You cannot yet tell what it holds.`) + gnd, '#e8d8b0');
     return;
   }
   if (p.k === 'carved' || p.k === 'kindling' || p.k === 'camp') return owCampNews(p);   // MP-05-04b / MP-05-05b

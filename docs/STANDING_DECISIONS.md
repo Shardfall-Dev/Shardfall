@@ -269,3 +269,13 @@ Owner, on the creator's painted paperdoll: "paperdoll here is perfect but we don
 ## Dry-docking after a deck fight (owner, 2026-12-17)
 
 Asked whether an emptied body on a ship's deck should stop blocking dry-docking (gameplay audit II, #641: 0 of 36 ships could dock after deck fights), the owner chose "Empty bodies don't block": an emptied, looted body on deck no longer blocks dry-docking and is set down on the shore by the plank; a body or pile that still holds items keeps blocking, so nothing on deck vanishes with the ship (`World.shipDock`).
+
+## Macroing allowed; ground banks in 8 m squares (owner, 2026-12-18)
+
+Owner, 2026-12-18 15:16 UTC: "Well uo never banned for mafroing" (macroing is allowed, as it was in the old game), then "We should
+make 8x8", "8x8 uo read about this" and "I know it came from design itself." So the land is cut into 8 m squares and each square
+holds one shared bank of ore, one of wood and one of fish, on top of every node's own stock: every face, tree or stretch of water in a
+square draws on it, a dry square refuses until its timer (started by the first take of the cycle) brings it back full, and a
+gatherer, or a macro, has to move at least 8 m to fresh ground. Offline and online alike (`SF.BANK`, src/rules.js); online the
+busy-ground speed-up (PR #707) applies to the banks too. Forage and the townsfolk draw on no bank. Design and numbers:
+`docs/design/GROUND_BANKS.md`.
