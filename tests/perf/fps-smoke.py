@@ -28,6 +28,7 @@ DIFF = """() => { const S = __SF, P = S.P, g = S.LB.getContext('2d'), pn = perfo
     const cmp = (a, b) => { let n = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) n++; return n; };
     const both = () => { const a = grab(); S.GCACHE.on = false; const b = grab(); S.GCACHE.on = true; return cmp(a, b); };
     const out = {}, G = S.lifeTownGeo('abeerdoom'); P.x = G.center.x; P.y = G.center.y + 4; S.WS.clock.setHour(S.GT, 12);
+    const NF = window.__NPC3D && __NPC3D.N3F; if (NF) for (let k = 0, w = -1; k < 400 && w !== NF.waits; k++) { w = NF.waits; S.render(); }   // people's figures are composed a few a frame after a teleport (src/npc3d.js): let them finish so both renders show the same people
     S.GCACHE.on = true; grab(); out.still = both(); const b0 = S.GCACHE.builds, s0 = S.GCACHE.scrolls;
     for (let k = 0; k < 90; k++) { P.x += .37; P.y -= .21; fake += 16; S.render(); }
     for (let k = 0; k < 90; k++) { P.x -= .55; P.y += .45; fake += 16; S.render(); }

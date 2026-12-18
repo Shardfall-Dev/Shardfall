@@ -336,9 +336,9 @@ EQ.payRefused = (ch, it, n, maxGold) => {
 EQ.payNote = r => r && r.bank ? r.bank.toLocaleString('en-GB') + ' gold, more than you can carry, goes into your bank.' : '';
 EQ.ENCUMBRANCE = [
   { upTo: .75, n: 'Unburdened', stam: 1, speed: 1, run: true },
-  { upTo: 1.00, n: 'Burdened', stam: 1.5, speed: 1, run: true },            // more stamina per sprinted second
-  { upTo: 1.25, n: 'Overloaded', stam: 1.5, speed: .6, run: false },        // slower, no running
-  { upTo: Infinity, n: 'Immobile', stam: 1.5, speed: 0, run: false }];      // drop something to move
+  { upTo: 1.00, n: 'Burdened', stam: 4, speed: 1, run: true },              // a heavy pack is what tires a runner: 4× the run cost (1.5× until vNEXT, when running itself was dear)
+  { upTo: 1.25, n: 'Overloaded', stam: 4, speed: .6, run: false },        // slower, no running
+  { upTo: Infinity, n: 'Immobile', stam: 4, speed: 0, run: false }];      // drop something to move
 EQ.encumbrance = ch => { const wt = EQ.totalWt(ch), cap = EQ.capWt(ch), ratio = cap > 0 ? wt / cap : Infinity; let i = 0; while (ratio > EQ.ENCUMBRANCE[i].upTo + 1e-9) i++; return Object.assign({ wt, cap, ratio, stage: i }, EQ.ENCUMBRANCE[i]); };
 EQ.wouldFit = (ch, addKg) => EQ.totalWt(ch) + addKg * SF.WU <= EQ.capWt(ch) + 1e-9;
 

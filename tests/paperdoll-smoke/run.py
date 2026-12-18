@@ -68,6 +68,10 @@ with sync_playwright() as p:
             pg.wait_for_function("(() => { const c = document.querySelector('#pdwin canvas'); if (!c) return false; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 16) if (d[i] > 128) n++; return n > 2500; })()", timeout=10000); ok(True, '%s: their painted doll is drawn' % body)
         except Exception as e: ok(False, '%s: their painted doll is drawn (%s)' % (body, str(e)[:60]))
         pg.query_selector('#pdwin').screenshot(path='%s/%s_npc.png' % (SHOTS, body))
+        # every person's doll is their world figure: one source (n3Figure) feeds both, so no clothing, armour, weapon or dye may differ
+        au = pg.evaluate("""() => { const es = __SF.ents.filter(e => n3Figure(e)).slice(0, 400); let n = 0; const bad = [];
+          for (const e of es) { const r = __PD.match(e); if (!r) continue; n++; if (r.diff.length) bad.push(r.name + ': ' + r.diff.join('; ')); } return { n, bad: bad.slice(0, 4), nb: bad.length }; }""")
+        ok(au['n'] > 100 and au['nb'] == 0, '%s: every townsperson\'s doll matches their world figure (%d checked, %d differ %s)' % (body, au['n'], au['nb'], au['bad']))
         pg.keyboard.press('Escape'); pg.wait_for_timeout(200); ok(not pg.is_visible('#pdwin'), '%s: Escape closes their paper doll' % body)
         ok(not errs, '%s: no page errors %s' % (body, errs[:2])); pg.close()
     b.close()

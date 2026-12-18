@@ -99,20 +99,37 @@ function ccArtLoad() {
 }
 /* the painted figure for a look, as a 300 x 420 canvas (cached per look: the paper doll in game repaints often); null while decoding,
    then onReady runs once the layers are in */
+/* the painted trousers, found once per body from the painting itself (no extra art): opaque pixels that are neither skin nor shirt,
+   from the shirt's hem down to the boots (row 0.836 of the painting on both bodies, or sooner where saddle-brown boot leather is most of the row), leaving the shirt's
+   own light hem; with their mean brightness, so a dye keeps the painting's folds (pdShirtHex's twin for the trousers, owner 12-18) */
+function ccTrousMask(B) {
+  if (B.trous !== undefined) return B.trous; const W = SF.CREATION_ART.w, H = SF.CREATION_ART.h, F = B.fig, S = B.skin, Cm = B.cloth, m = new Uint8Array(W * H);
+  const lum = i => .299 * F[i] + .587 * F[i + 1] + .114 * F[i + 2], boot = i => { const r = F[i], g = F[i + 1], b = F[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b); return r - g > 38 && (mx - mn) / (mx + 1) > .42; };
+  let hem = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x += 2) if (Cm[(y * W + x) * 4] > 128) hem = y;
+  let sb = hem; for (let y = hem; y < Math.min(H, hem + 40); y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; if (F[i + 3] > 128 && S[i] < 64 && lum(i) > 140) sb = y; }
+  let bt = Math.round(H * .836); for (let y = hem + 40; y < bt; y++) { let n = 0, k = 0; for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; if (F[i + 3] > 128) { n++; if (boot(i)) k++; } } if (n && k / n > .5) { bt = y; break; } }
+  let ls = 0, ln = 0;
+  for (let y = hem; y < bt; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; if (F[i + 3] < 128 || Cm[i] > 64 || S[i] > 64 || (y <= sb && lum(i) > 75)) continue; m[y * W + x] = 1; ls += lum(i); ln++; }
+  B.trousMean = ln ? ls / ln : 60; return B.trous = ln ? m : null;
+}
+/* a colour lit by the painting's own brightness k (1 = the painting's mean): shadows scale it down, highlights lift it gently toward
+   white instead of multiplying past 255, so a pale skin (porcelain) keeps its features rather than burning to a flat white */
+const ccLit = (c, k) => k > 1 ? c + (255 - c) * Math.min(1, (k - 1) * .5) : c * k;
 const CCA_FIG = new Map();
 function ccPaperCanvas(look, onReady) {
   if (CCA.st !== 2) { if (onReady) (CCA.wait || (CCA.wait = [])).push(onReady); ccArtLoad(); return null; }
   const B = CCA.B[look.body === 'female' ? 'f' : 'm']; if (!B || !B.fig || !B.skin || !B.cloth) return null;
-  const lk = SF.CREATION.lookKey(look); let o = CCA_FIG.get(lk); if (o) return o;
+  const lk = SF.CREATION.lookKey(look) + (look.pdShirtHex || '') + '/' + (look.pdTrousHex || ''); let o = CCA_FIG.get(lk); if (o) return o;   // pdShirtHex / pdTrousHex: the worn shirt and trousers dyes (src/paperdoll.js pdCompose), as the world figure shows them
   const W = SF.CREATION_ART.w, H = SF.CREATION_ART.h, out = new Uint8ClampedArray(B.fig);
-  const sk = ccHex((CR.SKIN_ID[look.skinTone] || CR.SKIN[1]).hex), cl = ccHex((CR.CLOTH_ID[look.clothingColor] || CR.CLOTHING[0]).hex);
+  const sk = ccHex((CR.SKIN_ID[look.skinTone] || CR.SKIN[1]).hex), cl = ccHex(look.pdShirtHex || (CR.CLOTH_ID[look.clothingColor] || CR.CLOTHING[0]).hex);
   const lum = (r, g, b) => .299 * r + .587 * g + .114 * b, sl = lum(...B.skinMean), cll = lum(...B.clothMean);
   for (let i = 0; i < out.length; i += 4) {
     const ms = B.skin[i] / 255, mc = B.cloth[i] / 255; if (!ms && !mc) continue;
     const l = lum(out[i], out[i + 1], out[i + 2]);
-    if (ms) { const k = l / sl; for (let c = 0; c < 3; c++) out[i + c] = out[i + c] * (1 - ms) + Math.min(255, sk[c] * k) * ms; }
-    if (mc) { const k = l / cll; for (let c = 0; c < 3; c++) out[i + c] = out[i + c] * (1 - mc) + Math.min(255, cl[c] * k) * mc; }
+    if (ms) { const k = l / sl; for (let c = 0; c < 3; c++) out[i + c] = out[i + c] * (1 - ms) + ccLit(sk[c], k) * ms; }
+    if (mc) { const k = l / cll; for (let c = 0; c < 3; c++) out[i + c] = out[i + c] * (1 - mc) + ccLit(cl[c], k) * mc; }
   }
+  const TM = look.pdTrousHex && ccTrousMask(B); if (TM) { const t = ccHex(look.pdTrousHex), tl = B.trousMean; for (let p = 0; p < TM.length; p++) if (TM[p]) { const i = p * 4, k = lum(out[i], out[i + 1], out[i + 2]) / tl; for (let c = 0; c < 3; c++) out[i + c] = ccLit(t[c], k); } }
   const over = (L, hex) => { if (!L) return; const t = ccHex(hex); for (let i = 0; i < out.length; i += 4) { const a = L[i + 3] / 255; if (!a) continue; const k = L[i] / 190; for (let c = 0; c < 3; c++) out[i + c] = out[i + c] * (1 - a) + Math.min(255, t[c] * k) * a; out[i + 3] = Math.max(out[i + 3], L[i + 3]); } };
   over(B.hair[look.hairStyle], (CR.HCOL_ID[look.hairColor] || CR.HAIR_COLORS[1]).hex);
   if (look.body !== 'female') over(B.beard[look.facialHairStyle], (CR.HCOL_ID[look.facialHairColor] || CR.HAIR_COLORS[1]).hex);

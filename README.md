@@ -4,13 +4,22 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
-## vNEXT — Online: poison on food is learned by tasting, not from the item list
+## v0.322 — Running costs little, every paper doll is the world figure, a bigger minimap that names shops, painted shop signs in every town, the drawbridge has real chains
+
+- Running: 0.4 stamina a second (was 5), the same rule offline and online (`SF.SPRINT_DRAIN`, shared/movement.js). A full bar now runs about 330 m for a 25-Dex swordsman (was 26 m) and 130 m for a 10-Dex mage (was 10 m). Weight is the limit: a Burdened pack costs 4× (was 1.5×), Overloaded still can't run (`EQ.ENCUMBRANCE`).
+- Every person's paper doll is their world figure, from one source (`n3Figure` in src/npc3d.js): the world now draws townsfolk, guards and adventurers through the player's own per-piece renderer (`drawFigure3D`), and the doll (`pdCharOf`, `pdDyes`) reads the same look, equipment and cloth dyes, so they can't drift apart. Audit of 500 people near the start (`__PD.match`): 471 differed before (shirt colour 317, sleeves 263, legs 164, trousers colour 135, weapon 15), 0 now; paperdoll-smoke checks it for 400 people. Robes and cloaks have no painting on the doll yet: it shows them as clothes of the same colour. Finished figure frames are cached per clip, so a crowd draws faster than before (0.05 ms per person, was 0.24).
+- The painted doll takes trouser and shirt dyes from the world figure (`ccTrousMask`, exact hex), and pale skin no longer burns white.
+- Arms trainers (Sergeant-at-arms Roderic Hale and every `trainer`) wear the mercenary kit from docs/art/NPC_LOOK_ASSIGNMENTS.md §15: mail tunic and leggings, ringmail sleeves, open helm, sash. The world figure (chain sheet + helm) and the painted doll now both show mail; before, the doll showed armour and the world a brown leather figure that read as a villager.
+- Minimap on a computer: 190 px across (was 64), drawn at 2× so it stays sharp; badges a quarter bigger; hovering a badge names it (Bank, Smith, Alchemist, a dungeon…; `shopMiniAt`). Phones keep 64 px and tap opens the world map as before.
+- Shop signs: a painted hanging sign per shop kind (24 Ludo paintings, 13 credits, `assets/art/ludo/shopsigns/v1/ledger.tsv`), the same in every town, on an iron bracket beside the door of all 86 shops (Quay, Vespar, Brackenwold and Moonglen had none). Twice the old board's size. Pointing at one with the mouse or tapping it names the shop. `genShopSigns` (src/shopicons.js), art `src/shopsign-art.js` from `tools/art-pipeline/build_shopsigns.py`; the old Mynoc and Abeerdoom boards are replaced. Test: `tests/world-smoke/shopsigns.py`.
+- Abeerdoom drawbridge: the two lifting chains are drawn as forged links (eye bolt on the deck, hole in the gatehouse wall) instead of two thin lines (`abChain`).
+## v0.323 — Online: poison on food is learned by tasting, not from the item list
 
 - The server no longer tells a player that a piece of food is poisoned until they have tasted it (Taste Identification) or are the one who coated it. Before, the coating came to the holder with the item, so a modified page could see it. Applies to the backpack, bank, remains and chests, house storage, pet packs, vendors' stalls, a trade window, snooping and the welcome (`server/src/world/items.ts` `shownProps` / `shownItem`; the saved record is unchanged).
 - Coating food records who did it (`coatBy`, never sent to anyone) and a freshly coated piece forgets an earlier taste. A successful taste online now updates the page's copy at once.
 - Offline play is unchanged. Test: `tests/server/unit/food-poison-hidden.test.ts`.
 
-## vNEXT — Navigation figures in /api/metrics and the soak report (AI audit)
+## v0.323 — Navigation figures in /api/metrics and the soak report (AI audit)
 
 - `/api/metrics` `nav` now also reports, summed over the realms, the route plans, plans that found no way and stalled windows of creatures (walks home, pets, trips; and how many were put back home unseen), guards (pursuits and posts) and the walk-round walkers (escorts, Hale, adventurers, with the nodes their budget spent), beside the townsfolk's queue figures.
 - The soak runner keeps `nav` in every sample of its report and logs a `nav:` line per sample, so a staging run shows the navigation figures. world.ts `nav` gauge; tests/server/load/soak.ts; check in `tests/server/unit/ai-nav-walkround.test.ts`.
@@ -399,7 +408,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/cargo-smoke/run.py` — QA v0.311 P1 in Chrome at 1280×800 and 844×390 touch: a merged load too heavy to lift comes out of a pack horse, a pack mule and an offline sloop's hold in parts (Take field defaulting to what fits), nonsense and stale amounts move nothing, units conserved and ids distinct after every trip, also after save and reload; then stable and dry-dock; the hold in wt; the helm bar hidden over the open hold on a phone: `python3 tests/cargo-smoke/run.py Shardfall_v0.311.html`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
-## vNEXT — Pets learn from their fights
+## v0.323 — Pets learn from their fights
 
 - A tamed pet slowly gets better by fighting worthy wild creatures, as in the classic era: fighting, defence, tactics and toughness, each at most once a minute and more slowly near its limit. At most +20 % over its kind; half that until it bonds, so bonded pets keep improving. Characters, other pets, summons, practice creatures and easy prey teach nothing. Offline and online alike (`src/skills.js` `SK.PET_GROW`, design `docs/design/PET_TRAINING.md`).
 - Animal Lore shows what a pet has learned; the owner hears "Your boar grows more skilled at fighting." It stays with the pet through saves, restarts, stables, riding, a bonded spirit and a trade. No save migration: one more optional key (`gr`) on the existing pet rows.
