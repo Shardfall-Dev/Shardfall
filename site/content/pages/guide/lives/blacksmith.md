@@ -38,5 +38,5 @@ Rarer metals gate your skill in Mining and in Blacksmithy. Buy or make a **small
 to sell your work while you are away. See [From ore to blade](../../crafting/ore-to-blade.html).
 
 :::aside
-**Status.** Everything on this page is **Playable** in single-player and **Online · verified**. No public online realm is open yet. Rows B3, B4, B5, F5, F8.
+**Status.** Everything on this page is **Playable** in single-player and **Online · verified**. No public online realm is open yet.
 :::

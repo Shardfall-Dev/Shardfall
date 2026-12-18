@@ -41,8 +41,9 @@ shape what you can carry, how hard you hit and how much mana you hold. Think of 
 Anniabreen has **no talent trees, no weapon levels and no combat ability buttons**. Weapons and spells follow other rules.
 
 - **49 weapons**, in the sword, fencing, mace and archery families, each with **one effect that fires by itself**: a bleed, a
-  stagger, a strike that bites through armour. You choose a weapon for its character, not for a button to press. A balance
-  revision is in progress, so the exact numbers may change before launch.
+  stagger, a strike that bites through armour. You choose a weapon for its character, not for a button to press. They were
+  rebalanced so that every weapon is the best pick somewhere and none rules them all: a dagger still finds the gaps in plate, a mace
+  breaks it, and the best gear makes you stronger without making you untouchable.
 - **A spellbook of 64 spells** in eight circles. You prepare a spell, then release it at a target. A prepared spell is held for
   about thirty seconds, so you may **precast** before a fight and it is not cancelled by your weapon swinging.
 - Armour absorbs a share of every blow, by region. Heavy metal armour hampers a caster.

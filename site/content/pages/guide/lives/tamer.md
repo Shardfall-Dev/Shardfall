@@ -4,7 +4,7 @@ voice: A tutor at the Moonglen college
 status: [playable-offline, online-verified]
 rows: [B6, E10, A6]
 sources: [docs/website/FEATURE_STATUS.md, src/creation.js, src/rules.js]
-checked: v0.309
+checked: v0.320
 wiki: [getting-started, skills]
 description: Companions that follow, fight and sometimes come back.
 ---
@@ -28,14 +28,14 @@ them, bandage them with Veterinary and keep their loyalty up. Pets follow, stay,
 
 ## What it risks
 
-A tame creature that dies without a bond is gone. **Bonded pets** come back; the bond has to be made first. A pet is also a target
+A tame creature that dies without a bond is gone. A pet that has spent two hours of play in the world with you **bonds** at its next meal. When a bonded pet dies its spirit stays with you and keeps filling its slots. With Veterinary 80, Animal Lore 80 and a bandage, use *Call back a pet's spirit* and stand still for ten seconds: it returns with a tenth of its health. *Let a pet's spirit go* frees the slots for good. A pet you trade starts its bond again. A pet is also a target
 and part of the law: its owner answers for what it does. The horse you ride takes up slots too.
 
 ## Where it leads
 
-Stables look after pets for a fee, pack animals carry your goods and a horse carries you. Pets can be sold or given through the
+A bard's **Discordance** (Enticement's second song) weakens one creature, a boss too, for a short while. Stables look after pets for a fee, pack animals carry your goods and a horse carries you. Pets can be sold or given through the
 secure trade window online.
 
 :::aside
-**Status.** Everything on this page is **Playable** in single-player and **Online · verified**. No public online realm is open yet. Rows B6, E10, A6.
+**Status.** Everything on this page is **Playable** in single-player and **Online · verified**. No public online realm is open yet.
 :::

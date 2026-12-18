@@ -39,5 +39,5 @@ Scrolls you can find or inscribe, summons, fields and walls, spells of travel su
 the higher circles. Some effects (boons and hexes, wards, summons, travel) have their own online modules and tests.
 
 :::aside
-**Status.** Everything on this page is **Playable** in single-player and **Online · verified**. No public online realm is open yet. Rows C6, C7, C8, C5, B9.
+**Status.** Everything on this page is **Playable** in single-player and **Online · verified**. No public online realm is open yet.
 :::
