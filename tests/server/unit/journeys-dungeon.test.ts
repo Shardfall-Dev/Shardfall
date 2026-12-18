@@ -168,7 +168,7 @@ test('journey: a party delves Liar’s Keep to the False King, loots him, climbs
   await t.test('a chest on the second level: Bo finds the trap, takes it off, picks the lock; the chest’s goods are conserved into his pack', () => {
     const ck = RES.chests.find(c => pocketOf(c[0], c[1])?.[3] === 'lk2' && !c[4] && c[2] === 1)!; assert.ok(ck);
     const spot = COL.nearestStand(W, ck[0] + .5, ck[1] + 1.2, 3)!; assert.ok(spot); moveTo(w, bo, spot.x, spot.y);
-    (w as any).crng = () => .3; (w as any).rng = () => .3; const c = w.chestsOf('realm').get(ck[0] + ',' + ck[1])!; c.trap = 70;
+    (w as any).crng = () => .3; const c = w.chestsOf('realm').get(ck[0] + ',' + ck[1])!; c.trap = 70;
     assert.equal(w.chest(bo.characterId, { op: 'search' }), null); ticks(w, SF.SEARCH.wind + .2);
     assert.ok(c.seen && c.seen.has(bo.characterId), 'the trap is found, by Bo');
     assert.equal(w.chest(bo.characterId, { op: 'untrap', x: ck[0], y: ck[1] }), null); ticks(w, 3); assert.equal(c.trap, 0, 'the trap is off');
@@ -184,7 +184,7 @@ test('journey: a party delves Liar’s Keep to the False King, loots him, climbs
   await t.test('an untouched trap fires on whoever lifts the lid: damage, the chest still opens, the picker lives and can walk', () => {
     const ck = RES.chests.find(c => pocketOf(c[0], c[1])?.[3] === 'lk2' && !c[4] && c[2] === 1 && c[0] !== 469 || false) || RES.chests.find(c => pocketOf(c[0], c[1])?.[3] === 'lk2' && !c[4])!;
     const key = ck[0] + ',' + ck[1]; const c = w.chestsOf('realm').get(key)!; if (c.open) throw new Error('chest taken'); const spot = COL.nearestStand(W, ck[0] + .5, ck[1] + 1.2, 3)!; moveTo(w, ann, spot.x, spot.y); full(ann);
-    ann.ch.skills.lockpicking.v = 1000; (w as any).rng = () => .3; (w as any).crng = () => .3; c.trap = 40; const hp0 = ann.hp; out.length = 0;
+    ann.ch.skills.lockpicking.v = 1000; (w as any).crng = () => .3; c.trap = 40; const hp0 = ann.hp; out.length = 0;
     assert.equal(w.chest(ann.characterId, { op: 'open', x: ck[0], y: ck[1] }), null); ticks(w, SF.LOCK_TIME + .3);
     const ev = out.filter(m => m[0] === ann && m[1] === 'combat' && m[2].k === 'trap').map(m => m[2]); assert.equal(ev.length, 1, 'the trap fires once: ' + JSON.stringify(ev)); assert.equal(ev[0].t, ann.nid);
     assert.ok(!ann.ghost && ann.hp < hp0, `it hurt: ${hp0} → ${ann.hp}`); assert.ok(w.remains.get(c.open), 'the chest is open all the same'); assert.ok(canWalk(w, ann));

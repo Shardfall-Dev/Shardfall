@@ -181,12 +181,12 @@ test('campaign 4: digging is a Mining check by the map\'s level, as offline; a f
   for (const [dx, dy] of [[0, 1.2], [1.2, 0], [0, -1.2], [-1.2, 0]]) if (!at && COL.canStand(T.world, s.x + .5 + dx, s.y + .5 + dy)) at = { x: s.x + .5 + dx, y: s.y + .5 + dy };
   const a = join(w, 'Nim', at!.x, at!.y); a.ch.skills.mining = { v: 0, lock: 'up' };
   const map = give(a, 'tmap', 1, { level: 5, seed: 7, tx: s.x, ty: s.y, decoded: true }); give(a, 'pickaxe');
-  (w as any).crng = () => .99; (w as any).rng = () => .99;
+  (w as any).crng = () => .99;
   assert.equal(w.item('Nim', { op: 'dig', item: map.sid }), null); ticks(w, 3.2);
   assert.ok(!map.dug, 'Mining 0 against a level-5 map (60-110) finds nothing yet');
   assert.ok(!w.chestsOf(REALM).has(s.x + ',' + s.y), 'no chest');
   assert.match(String(msgs(out, a, 'chest').at(-1)?.reason || ''), /Keep digging/);
-  a.ch.skills.mining = { v: 1100, lock: 'up' }; (w as any).crng = () => .01; (w as any).rng = () => .01;
+  a.ch.skills.mining = { v: 1100, lock: 'up' }; (w as any).crng = () => .01;
   assert.equal(w.item('Nim', { op: 'dig', item: map.sid }), null); ticks(w, 3.2);
   assert.ok(map.dug, 'a miner digs it up'); assert.ok(w.chestsOf(REALM).has(s.x + ',' + s.y));
 });
