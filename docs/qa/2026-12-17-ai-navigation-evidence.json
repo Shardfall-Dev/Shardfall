@@ -1,0 +1,2819 @@
+{
+  "ai-upload.log": {
+    "ROOT_HOME": {
+      "duration": 10.399999999999999,
+      "home": {
+        "x": 1114.5,
+        "y": 400.5
+      },
+      "at": {
+        "x": 1117.0300000000002,
+        "y": 400.5,
+        "sect": 7
+      },
+      "changed": true,
+      "states": [
+        {
+          "t": 1,
+          "state": "return",
+          "home": {
+            "x": 1114.5,
+            "y": 400.5
+          },
+          "x": 1117.0300000000002,
+          "y": 400.5
+        },
+        {
+          "t": 2,
+          "state": "return",
+          "home": {
+            "x": 1114.5,
+            "y": 400.5
+          },
+          "x": 1117.0300000000002,
+          "y": 400.5
+        },
+        {
+          "t": 3,
+          "state": "return",
+          "home": {
+            "x": 1114.5,
+            "y": 400.5
+          },
+          "x": 1117.0300000000002,
+          "y": 400.5
+        },
+        {
+          "t": 4,
+          "state": "return",
+          "home": {
+            "x": 1114.5,
+            "y": 400.5
+          },
+          "x": 1117.0300000000002,
+          "y": 400.5
+        },
+        {
+          "t": 5,
+          "state": "idle",
+          "home": {
+            "x": 1117.0300000000002,
+            "y": 400.5
+          },
+          "x": 1117.0300000000002,
+          "y": 400.5
+        },
+        {
+          "t": 6,
+          "state": "idle",
+          "home": {
+            "x": 1117.0300000000002,
+            "y": 400.5
+          },
+          "x": 1117.0300000000002,
+          "y": 400.5
+        },
+        {
+          "t": 7,
+          "state": "idle",
+          "home": {
+            "x": 1117.0300000000002,
+            "y": 400.5
+          },
+          "x": 1117.0300000000002,
+          "y": 400.5
+        },
+        {
+          "t": 8,
+          "state": "idle",
+          "home": {
+            "x": 1117.0300000000002,
+            "y": 400.5
+          },
+          "x": 1117.0300000000002,
+          "y": 400.5
+        },
+        {
+          "t": 9,
+          "state": "idle",
+          "home": {
+            "x": 1117.0300000000002,
+            "y": 400.5
+          },
+          "x": 1117.0300000000002,
+          "y": 400.5
+        }
+      ],
+      "final": {
+        "x": 1117.0300000000002,
+        "y": 400.5
+      },
+      "errors": 0
+    },
+    "FENCE_RETURN": {
+      "home": {
+        "x": 1292.5,
+        "y": 325.5
+      },
+      "at": {
+        "x": 1293.9662418333048,
+        "y": 331.346193043617,
+        "sect": 2
+      },
+      "route": [
+        [
+          1293.5,
+          331.5
+        ],
+        [
+          1301.5,
+          330.5
+        ],
+        [
+          1301.5,
+          314.5
+        ],
+        [
+          1299.5,
+          314.5
+        ],
+        [
+          1297.5,
+          317.5
+        ],
+        [
+          1297.5,
+          319.5
+        ],
+        [
+          1295.5,
+          321.5
+        ],
+        [
+          1295.5,
+          323.5
+        ],
+        [
+          1293.5,
+          324.5
+        ],
+        [
+          1292.5,
+          325.5
+        ]
+      ],
+      "final": {
+        "x": 1293.804811976152,
+        "y": 329.27907148512634,
+        "sect": 5
+      },
+      "min": 3.9460207008051653,
+      "homeChanged": false,
+      "states": {
+        "return": 1600
+      },
+      "samples": [
+        {
+          "t": 10,
+          "x": 1293.74,
+          "y": 329.28,
+          "state": "return",
+          "why": "lost its quarry",
+          "home": {
+            "x": 1292.5,
+            "y": 325.5
+          }
+        },
+        {
+          "t": 20,
+          "x": 1293.65,
+          "y": 329.28,
+          "state": "return",
+          "why": "lost its quarry",
+          "home": {
+            "x": 1292.5,
+            "y": 325.5
+          }
+        },
+        {
+          "t": 30,
+          "x": 1293.74,
+          "y": 329.28,
+          "state": "return",
+          "why": "lost its quarry",
+          "home": {
+            "x": 1292.5,
+            "y": 325.5
+          }
+        },
+        {
+          "t": 40,
+          "x": 1293.64,
+          "y": 329.28,
+          "state": "return",
+          "why": "lost its quarry",
+          "home": {
+            "x": 1292.5,
+            "y": 325.5
+          }
+        },
+        {
+          "t": 50,
+          "x": 1293.73,
+          "y": 329.28,
+          "state": "return",
+          "why": "lost its quarry",
+          "home": {
+            "x": 1292.5,
+            "y": 325.5
+          }
+        },
+        {
+          "t": 60,
+          "x": 1293.64,
+          "y": 329.28,
+          "state": "return",
+          "why": "lost its quarry",
+          "home": {
+            "x": 1292.5,
+            "y": 325.5
+          }
+        },
+        {
+          "t": 70,
+          "x": 1293.73,
+          "y": 329.28,
+          "state": "return",
+          "why": "lost its quarry",
+          "home": {
+            "x": 1292.5,
+            "y": 325.5
+          }
+        },
+        {
+          "t": 80,
+          "x": 1293.8,
+          "y": 329.28,
+          "state": "return",
+          "why": "lost its quarry",
+          "home": {
+            "x": 1292.5,
+            "y": 325.5
+          }
+        }
+      ],
+      "errors": 0
+    },
+    "AI200": {
+      "actors": 200,
+      "seconds": 30,
+      "byType": {
+        "hound": {
+          "count": 50,
+          "aggro": 50,
+          "attack": 50,
+          "invalid": 0,
+          "stalls": 0
+        },
+        "skeleton": {
+          "count": 50,
+          "aggro": 30,
+          "attack": 30,
+          "invalid": 0,
+          "stalls": 0
+        },
+        "boar": {
+          "count": 50,
+          "aggro": 27,
+          "attack": 27,
+          "invalid": 0,
+          "stalls": 0
+        },
+        "dire_wolf": {
+          "count": 50,
+          "aggro": 50,
+          "attack": 50,
+          "invalid": 0,
+          "stalls": 0
+        }
+      },
+      "strikes": 2357,
+      "worldErrors": 0,
+      "tickP95": 2.5196940000000723,
+      "tickMax": 10.232338000000027,
+      "popStats": {
+        "spawned": 3274,
+        "sunk": 0,
+        "active": 204,
+        "thinks": 11578,
+        "stalking": 0,
+        "fleeing": 0,
+        "strikes": 2357,
+        "killed": 0,
+        "settled": 0,
+        "blasts": 0,
+        "bolts": 0,
+        "campsCleared": 0,
+        "campsRecovered": 0,
+        "campReturns": 0,
+        "trips": 0,
+        "patrols": 0,
+        "haunts": 0,
+        "lurks": 0,
+        "scouts": 0,
+        "huntTrips": 0,
+        "tripsHome": 0,
+        "tripsFallen": 0,
+        "tripSkips": 0,
+        "hunts": 0,
+        "mvm": 0,
+        "fightsSettled": 0,
+        "fightDead": 0,
+        "fightFled": 0,
+        "hid": 0,
+        "unhid": 0,
+        "ambushes": 0
+      }
+    },
+    "GUARD_ROUTE": {
+      "town": "mynoc",
+      "name": "Mynoc warden",
+      "home": {
+        "x": 1394.5,
+        "y": 403.4,
+        "sect": 0
+      },
+      "target": {
+        "x": 1392.5,
+        "y": 394.5
+      },
+      "route": [
+        [
+          1394,
+          403
+        ],
+        [
+          1393,
+          402
+        ],
+        [
+          1393,
+          401
+        ],
+        [
+          1393,
+          400
+        ],
+        [
+          1392,
+          399
+        ],
+        [
+          1392,
+          398
+        ],
+        [
+          1392,
+          397
+        ],
+        [
+          1392,
+          396
+        ],
+        [
+          1392,
+          395
+        ],
+        [
+          1392,
+          394
+        ]
+      ],
+      "acquired": true,
+      "best": 7.481951545584954,
+      "final": {
+        "x": 1394.7814555685884,
+        "y": 401.7999038005125,
+        "sect": 5
+      },
+      "dead": false,
+      "states": [
+        {
+          "t": 10,
+          "x": 1394.747395240787,
+          "y": 401.7999038005125,
+          "d": 7.638022051882846,
+          "foe": "00000000-0000-4000-9000-000000000001"
+        },
+        {
+          "t": 20,
+          "x": 1394.7917824910555,
+          "y": 401.7999038005125,
+          "d": 7.6512000681622006,
+          "foe": "00000000-0000-4000-9000-000000000001"
+        },
+        {
+          "t": 30,
+          "x": 1394.8397904930682,
+          "y": 401.7999038005125,
+          "d": 7.665716864598445,
+          "foe": "00000000-0000-4000-9000-000000000001"
+        },
+        {
+          "t": 40,
+          "x": 1394.8859101441,
+          "y": 401.7999038005125,
+          "d": 7.67991944700309,
+          "foe": "00000000-0000-4000-9000-000000000001"
+        },
+        {
+          "t": 50,
+          "x": 1394.9294509598476,
+          "y": 401.7999038005125,
+          "d": 7.69355752971543,
+          "foe": "00000000-0000-4000-9000-000000000001"
+        },
+        {
+          "t": 60,
+          "x": 1394.7814555685884,
+          "y": 401.7999038005125,
+          "d": 7.648113166538502,
+          "foe": "00000000-0000-4000-9000-000000000001"
+        }
+      ],
+      "errors": 0
+    },
+    "PVE_AI200": {
+      "elapsed": 45.299999999999564,
+      "players": 200,
+      "byType": {
+        "hound": {
+          "players": 50,
+          "monsterKilled": 41,
+          "playerDead": 9,
+          "ongoing": 0,
+          "damaged": 50,
+          "monsterAttacked": 50
+        },
+        "skeleton": {
+          "players": 50,
+          "monsterKilled": 25,
+          "playerDead": 25,
+          "ongoing": 0,
+          "damaged": 50,
+          "monsterAttacked": 50
+        },
+        "boar": {
+          "players": 50,
+          "monsterKilled": 49,
+          "playerDead": 1,
+          "ongoing": 0,
+          "damaged": 48,
+          "monsterAttacked": 50
+        },
+        "dire_wolf": {
+          "players": 50,
+          "monsterKilled": 10,
+          "playerDead": 40,
+          "ongoing": 0,
+          "damaged": 50,
+          "monsterAttacked": 50
+        }
+      },
+      "looted": 120,
+      "lootGold": 733,
+      "tickP95": 9.859255999999732,
+      "tickMax": 52.19482099999982,
+      "errors": 0,
+      "undoFailed": 0
+    },
+    "TOWN200": {
+      "actors": 200,
+      "folk": 78,
+      "goals": 2048,
+      "coverage": 2048,
+      "seconds": 540,
+      "phases": [
+        {
+          "hour": 6.5,
+          "walking": 4,
+          "walks": 51,
+          "jumps": 0,
+          "failed": 0,
+          "gaveUp": 0,
+          "stairs": 3
+        },
+        {
+          "hour": 9.5,
+          "walking": 23,
+          "walks": 145,
+          "jumps": 0,
+          "failed": 0,
+          "gaveUp": 0,
+          "stairs": 5
+        },
+        {
+          "hour": 12.5,
+          "walking": 26,
+          "walks": 156,
+          "jumps": 0,
+          "failed": 0,
+          "gaveUp": 0,
+          "stairs": 0
+        },
+        {
+          "hour": 17.5,
+          "walking": 6,
+          "walks": 190,
+          "jumps": 0,
+          "failed": 0,
+          "gaveUp": 0,
+          "stairs": 0
+        },
+        {
+          "hour": 20.5,
+          "walking": 20,
+          "walks": 113,
+          "jumps": 0,
+          "failed": 0,
+          "gaveUp": 0,
+          "stairs": 0
+        },
+        {
+          "hour": 23.5,
+          "walking": 2,
+          "walks": 51,
+          "jumps": 0,
+          "failed": 0,
+          "gaveUp": 0,
+          "stairs": 8
+        }
+      ],
+      "stalls": [
+        {
+          "name": "Hobart Quill",
+          "town": "abeerdoom",
+          "hour": 20.5,
+          "sec": 50,
+          "x": 532.7219632097602,
+          "y": 887.3693763778582,
+          "goal": "455.88,985.23",
+          "d": 124.42422981736574,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Sybil Marrow",
+          "town": "abeerdoom",
+          "hour": 20.5,
+          "sec": 50,
+          "x": 531.2061865849923,
+          "y": 897.305986822929,
+          "goal": "563.22,876.95",
+          "d": 37.93745443366201,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Rosamund Thorne, pilgrim",
+          "town": "abeerdoom",
+          "hour": 20.5,
+          "sec": 50,
+          "x": 412.30067000645056,
+          "y": 1047.41034034579,
+          "goal": "394.6,1067.91",
+          "d": 27.084123848035134,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Gideon Vale, wool merchant",
+          "town": "abeerdoom",
+          "hour": 20.5,
+          "sec": 50,
+          "x": 416.29754364157196,
+          "y": 1057.3002152369097,
+          "goal": "397,1067.27",
+          "d": 21.72076883585665,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Briony Larch, minstrel",
+          "town": "abeerdoom",
+          "hour": 20.5,
+          "sec": 50,
+          "x": 417.32155003715894,
+          "y": 1049.3431157885645,
+          "goal": "400.1,1067.5",
+          "d": 25.025072026866226,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Fenwick Oake",
+          "town": "abeerdoom",
+          "hour": 20.5,
+          "sec": 49,
+          "x": 444.5551492947158,
+          "y": 981.4929353166985,
+          "goal": "562.45,875.69",
+          "d": 158.4091441314255,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Pippa Gage",
+          "town": "abeerdoom",
+          "hour": 20.5,
+          "sec": 46,
+          "x": 322.95605855670397,
+          "y": 993.9807161059426,
+          "goal": "427.6,872.13",
+          "d": 160.61740720208067,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Alaric Venn",
+          "town": "abeerdoom",
+          "hour": 20.5,
+          "sec": 44,
+          "x": 314.53283134142833,
+          "y": 983.4654217606547,
+          "goal": "564.66,867.4",
+          "d": 275.7440527547824,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Linnet Ashby",
+          "town": "abeerdoom",
+          "hour": 20.5,
+          "sec": 43,
+          "x": 453.3007244678355,
+          "y": 988.8022554985632,
+          "goal": "451.4,982.81",
+          "d": 6.2864838711866975,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Tarquin Bell",
+          "town": "abeerdoom",
+          "hour": 20.5,
+          "sec": 43,
+          "x": 454.64206626309357,
+          "y": 984.686925179751,
+          "goal": "457.5,982.81",
+          "d": 3.419156822219712,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Maudlin Reed",
+          "town": "abeerdoom",
+          "hour": 20.5,
+          "sec": 42,
+          "x": 322.8444426295242,
+          "y": 987.5396202885025,
+          "goal": "425.71,870.36",
+          "d": 155.92429670867935,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Caspar Tillow",
+          "town": "abeerdoom",
+          "hour": 20.5,
+          "sec": 36,
+          "x": 578.4166149980608,
+          "y": 1065.2853628176526,
+          "goal": "429.51,1107.57",
+          "d": 154.79396154832224,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Bryony Faulkes",
+          "town": "abeerdoom",
+          "hour": 20.5,
+          "sec": 35,
+          "x": 568.6277897279407,
+          "y": 1061.1743382075538,
+          "goal": "452.36,976.36",
+          "d": 143.91549914378905,
+          "doing": "walk",
+          "search": false
+        },
+        {
+          "name": "Sigrid Pitt, hauler",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 34,
+          "x": 576.3686159161257,
+          "y": 859.5867389261297,
+          "goal": "456.17,985.61",
+          "d": 174.15386759944548,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Tamsin Coalby, hauler",
+          "town": "abeerdoom",
+          "hour": 20.5,
+          "sec": 34,
+          "x": 562.21,
+          "y": 875.6,
+          "goal": "614.61,876.42",
+          "d": 52.406415637782345,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Leofric Roame, traveller",
+          "town": "abeerdoom",
+          "hour": 20.5,
+          "sec": 33,
+          "x": 569.7393796765518,
+          "y": 1067.1006985427205,
+          "goal": "455.17,988.28",
+          "d": 139.0641768329727,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Orrin Slate, hauler",
+          "town": "abeerdoom",
+          "hour": 20.5,
+          "sec": 33,
+          "x": 578.7964532682483,
+          "y": 858.8137778513347,
+          "goal": "538.45,878.5",
+          "d": 44.89302433355924,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Corwin Marsh, groom",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 32,
+          "x": 292.6209896139804,
+          "y": 1104.4621547057247,
+          "goal": "453.89,987.27",
+          "d": 199.35319118453214,
+          "doing": "walk",
+          "search": false
+        },
+        {
+          "name": "Isaura Wayfarer, traveller",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 32,
+          "x": 417.13758818737534,
+          "y": 1041.1960257206194,
+          "goal": "425.97,873.57",
+          "d": 167.8585594997096,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Philippa Rowe",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 31,
+          "x": 412.27393395798504,
+          "y": 1048.3898242311927,
+          "goal": "563.67,867.98",
+          "d": 235.51745899641494,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Perdita Hargrave",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 31,
+          "x": 569.7358932250733,
+          "y": 916.6257166435712,
+          "goal": "453.07,987.66",
+          "d": 136.58989733492595,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Ozias Penn",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 30,
+          "x": 405.7852727517256,
+          "y": 937.4548881995864,
+          "goal": "564.32,867.15",
+          "d": 173.42444190033055,
+          "doing": "walk",
+          "search": false
+        },
+        {
+          "name": "Nessa Orchard",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 29,
+          "x": 446.45792193862474,
+          "y": 1023.672272094499,
+          "goal": "562,869.1",
+          "d": 192.98331301746472,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Hettie Brook",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 28,
+          "x": 412.3204530651034,
+          "y": 1046.6514611049586,
+          "goal": "457.37,984.92",
+          "d": 76.42143003891299,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Jessamy Cole",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 28,
+          "x": 570.87229134298,
+          "y": 908.4644761594394,
+          "goal": "561.12,871.38",
+          "d": 38.34534598172761,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Kit Wetherby",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 28,
+          "x": 420.5001032970158,
+          "y": 1030.8769141420235,
+          "goal": "458.46,984.95",
+          "d": 59.583850163530194,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Thessaly Dray",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 28,
+          "x": 557.1999954342017,
+          "y": 902.4683405527842,
+          "goal": "562.54,870.61",
+          "d": 32.302778696884864,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Garrow Sparrow",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 28,
+          "x": 572.5541143333774,
+          "y": 915.948459520334,
+          "goal": "430.24,1106.79",
+          "d": 238.06259830377715,
+          "doing": "walk",
+          "search": false
+        },
+        {
+          "name": "Gwendal Prosser",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 28,
+          "x": 410.6217292390623,
+          "y": 1055.6250981705396,
+          "goal": "425.94,872.93",
+          "d": 183.33616204843088,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Eglantine Vo",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 24,
+          "x": 422.527898623934,
+          "y": 1055.1677274141389,
+          "goal": "564.7,873.38",
+          "d": 230.7805976421841,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Dorian Ashlock",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 22,
+          "x": 575.5244141571426,
+          "y": 1067.4932361584033,
+          "goal": "453.42,986.87",
+          "d": 146.32017689065535,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Barnaby Strawe, groom",
+          "town": "abeerdoom",
+          "hour": 6.5,
+          "sec": 21,
+          "x": 452.4,
+          "y": 948.7,
+          "goal": "292.09,1104.24",
+          "d": 223.36514432650407,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Cecily Fairweather",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 21,
+          "x": 419.012605939226,
+          "y": 1051.7106198170304,
+          "goal": "565.38,871.39",
+          "d": 232.24758335737306,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Ulmer Larkspur",
+          "town": "abeerdoom",
+          "hour": 20.5,
+          "sec": 18,
+          "x": 564.8385964887465,
+          "y": 913.242272006861,
+          "goal": "453.48,986.97",
+          "d": 133.5534158566293,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Halvard, docker",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 14,
+          "x": 508.9044487673756,
+          "y": 1118.2550482041913,
+          "goal": "396.03,1065.34",
+          "d": 124.662117385318,
+          "doing": "walk",
+          "search": false
+        },
+        {
+          "name": "Ines Netter, netmender",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 14,
+          "x": 509.00304571884874,
+          "y": 1107.1596168799467,
+          "goal": "427.14,1107.67",
+          "d": 81.8646367199877,
+          "doing": "walk",
+          "search": false
+        },
+        {
+          "name": "Wilmot Greenhand, gardener",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 14,
+          "x": 389.0752972629621,
+          "y": 989.5820366911521,
+          "goal": "423.42,873.09",
+          "d": 121.44938541856938,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Agnes Pail, scullion",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 14,
+          "x": 276.89269099795945,
+          "y": 1033.6796542599975,
+          "goal": "456.01,987.85",
+          "d": 184.88744574395358,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Joss Fenner, docker",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 13,
+          "x": 435.32913888965504,
+          "y": 1116.922399437146,
+          "goal": "456.39,987.23",
+          "d": 131.39131760688545,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Pike Alder, docker",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 13,
+          "x": 537.4880310579409,
+          "y": 1118.02506861443,
+          "goal": "428.01,1110.32",
+          "d": 109.7488376552415,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Lowell Rigger, docker",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 12,
+          "x": 394.54414001914733,
+          "y": 1118.2632265581485,
+          "goal": "456.26,986.17",
+          "d": 145.79940972349158,
+          "doing": "walk",
+          "search": true
+        }
+      ],
+      "searchStarvation": [
+        {
+          "name": "Sybil Marrow",
+          "hour": 20.5,
+          "wait": 50,
+          "expanded": 0,
+          "goal": {
+            "x": 563.22,
+            "y": 876.95
+          }
+        },
+        {
+          "name": "Rosamund Thorne, pilgrim",
+          "hour": 20.5,
+          "wait": 50,
+          "expanded": 0,
+          "goal": {
+            "x": 394.6,
+            "y": 1067.91
+          }
+        },
+        {
+          "name": "Gideon Vale, wool merchant",
+          "hour": 20.5,
+          "wait": 50,
+          "expanded": 0,
+          "goal": {
+            "x": 397,
+            "y": 1067.27
+          }
+        },
+        {
+          "name": "Briony Larch, minstrel",
+          "hour": 20.5,
+          "wait": 50,
+          "expanded": 0,
+          "goal": {
+            "x": 400.1,
+            "y": 1067.5
+          }
+        },
+        {
+          "name": "Hobart Quill",
+          "hour": 20.5,
+          "wait": 49,
+          "expanded": 0,
+          "goal": {
+            "x": 455.88,
+            "y": 985.23
+          }
+        },
+        {
+          "name": "Fenwick Oake",
+          "hour": 20.5,
+          "wait": 46,
+          "expanded": 0,
+          "goal": {
+            "x": 562.45,
+            "y": 875.69
+          }
+        },
+        {
+          "name": "Pippa Gage",
+          "hour": 20.5,
+          "wait": 44,
+          "expanded": 0,
+          "goal": {
+            "x": 427.6,
+            "y": 872.13
+          }
+        },
+        {
+          "name": "Linnet Ashby",
+          "hour": 20.5,
+          "wait": 43,
+          "expanded": 0,
+          "goal": {
+            "x": 451.4,
+            "y": 982.81
+          }
+        },
+        {
+          "name": "Tarquin Bell",
+          "hour": 20.5,
+          "wait": 43,
+          "expanded": 0,
+          "goal": {
+            "x": 457.5,
+            "y": 982.81
+          }
+        },
+        {
+          "name": "Alaric Venn",
+          "hour": 20.5,
+          "wait": 42,
+          "expanded": 0,
+          "goal": {
+            "x": 564.66,
+            "y": 867.4
+          }
+        },
+        {
+          "name": "Maudlin Reed",
+          "hour": 20.5,
+          "wait": 36,
+          "expanded": 0,
+          "goal": {
+            "x": 425.71,
+            "y": 870.36
+          }
+        },
+        {
+          "name": "Bryony Faulkes",
+          "hour": 20.5,
+          "wait": 34,
+          "expanded": 0,
+          "goal": {
+            "x": 452.36,
+            "y": 976.36
+          }
+        },
+        {
+          "name": "Caspar Tillow",
+          "hour": 20.5,
+          "wait": 34,
+          "expanded": 0,
+          "goal": {
+            "x": 429.51,
+            "y": 1107.57
+          }
+        },
+        {
+          "name": "Orrin Slate, hauler",
+          "hour": 20.5,
+          "wait": 33,
+          "expanded": 0,
+          "goal": {
+            "x": 538.45,
+            "y": 878.5
+          }
+        },
+        {
+          "name": "Sigrid Pitt, hauler",
+          "hour": 20.5,
+          "wait": 33,
+          "expanded": 0,
+          "goal": {
+            "x": 526.4,
+            "y": 878.7
+          }
+        },
+        {
+          "name": "Tamsin Coalby, hauler",
+          "hour": 20.5,
+          "wait": 33,
+          "expanded": 0,
+          "goal": {
+            "x": 614.61,
+            "y": 876.42
+          }
+        },
+        {
+          "name": "Leofric Roame, traveller",
+          "hour": 12.5,
+          "wait": 32,
+          "expanded": 0,
+          "goal": {
+            "x": 454.59,
+            "y": 984.01
+          }
+        },
+        {
+          "name": "Corwin Marsh, groom",
+          "hour": 12.5,
+          "wait": 31,
+          "expanded": 0,
+          "goal": {
+            "x": 453.89,
+            "y": 987.27
+          }
+        },
+        {
+          "name": "Perdita Hargrave",
+          "hour": 12.5,
+          "wait": 31,
+          "expanded": 0,
+          "goal": {
+            "x": 453.07,
+            "y": 987.66
+          }
+        },
+        {
+          "name": "Isaura Wayfarer, traveller",
+          "hour": 12.5,
+          "wait": 31,
+          "expanded": 0,
+          "goal": {
+            "x": 425.97,
+            "y": 873.57
+          }
+        },
+        {
+          "name": "Ozias Penn",
+          "hour": 12.5,
+          "wait": 29,
+          "expanded": 0,
+          "goal": {
+            "x": 564.32,
+            "y": 867.15
+          }
+        },
+        {
+          "name": "Philippa Rowe",
+          "hour": 12.5,
+          "wait": 29,
+          "expanded": 0,
+          "goal": {
+            "x": 563.67,
+            "y": 867.98
+          }
+        },
+        {
+          "name": "Hettie Brook",
+          "hour": 12.5,
+          "wait": 28,
+          "expanded": 0,
+          "goal": {
+            "x": 457.37,
+            "y": 984.92
+          }
+        },
+        {
+          "name": "Jessamy Cole",
+          "hour": 12.5,
+          "wait": 28,
+          "expanded": 0,
+          "goal": {
+            "x": 561.12,
+            "y": 871.38
+          }
+        },
+        {
+          "name": "Kit Wetherby",
+          "hour": 12.5,
+          "wait": 28,
+          "expanded": 0,
+          "goal": {
+            "x": 458.46,
+            "y": 984.95
+          }
+        },
+        {
+          "name": "Thessaly Dray",
+          "hour": 12.5,
+          "wait": 28,
+          "expanded": 0,
+          "goal": {
+            "x": 562.54,
+            "y": 870.61
+          }
+        },
+        {
+          "name": "Nessa Orchard",
+          "hour": 12.5,
+          "wait": 28,
+          "expanded": 0,
+          "goal": {
+            "x": 562,
+            "y": 869.1
+          }
+        },
+        {
+          "name": "Gwendal Prosser",
+          "hour": 12.5,
+          "wait": 27,
+          "expanded": 0,
+          "goal": {
+            "x": 425.94,
+            "y": 872.93
+          }
+        },
+        {
+          "name": "Garrow Sparrow",
+          "hour": 12.5,
+          "wait": 24,
+          "expanded": 0,
+          "goal": {
+            "x": 430.24,
+            "y": 1106.79
+          }
+        },
+        {
+          "name": "Eglantine Vo",
+          "hour": 12.5,
+          "wait": 22,
+          "expanded": 0,
+          "goal": {
+            "x": 564.7,
+            "y": 873.38
+          }
+        },
+        {
+          "name": "Dorian Ashlock",
+          "hour": 12.5,
+          "wait": 21,
+          "expanded": 0,
+          "goal": {
+            "x": 453.42,
+            "y": 986.87
+          }
+        },
+        {
+          "name": "Cecily Fairweather",
+          "hour": 12.5,
+          "wait": 19,
+          "expanded": 0,
+          "goal": {
+            "x": 565.38,
+            "y": 871.39
+          }
+        },
+        {
+          "name": "Ulmer Larkspur",
+          "hour": 20.5,
+          "wait": 17,
+          "expanded": 0,
+          "goal": {
+            "x": 453.48,
+            "y": 986.97
+          }
+        },
+        {
+          "name": "Barnaby Strawe, groom",
+          "hour": 12.5,
+          "wait": 14,
+          "expanded": 0,
+          "goal": {
+            "x": 427.49,
+            "y": 871.11
+          }
+        },
+        {
+          "name": "Wilmot Greenhand, gardener",
+          "hour": 12.5,
+          "wait": 14,
+          "expanded": 0,
+          "goal": {
+            "x": 423.42,
+            "y": 873.09
+          }
+        },
+        {
+          "name": "Agnes Pail, scullion",
+          "hour": 12.5,
+          "wait": 14,
+          "expanded": 0,
+          "goal": {
+            "x": 456.01,
+            "y": 987.85
+          }
+        },
+        {
+          "name": "Halvard, docker",
+          "hour": 12.5,
+          "wait": 13,
+          "expanded": 0,
+          "goal": {
+            "x": 396.03,
+            "y": 1065.34
+          }
+        },
+        {
+          "name": "Pike Alder, docker",
+          "hour": 12.5,
+          "wait": 13,
+          "expanded": 0,
+          "goal": {
+            "x": 428.01,
+            "y": 1110.32
+          }
+        },
+        {
+          "name": "Ines Netter, netmender",
+          "hour": 12.5,
+          "wait": 13,
+          "expanded": 0,
+          "goal": {
+            "x": 427.14,
+            "y": 1107.67
+          }
+        },
+        {
+          "name": "Joss Fenner, docker",
+          "hour": 12.5,
+          "wait": 12,
+          "expanded": 0,
+          "goal": {
+            "x": 456.39,
+            "y": 987.23
+          }
+        },
+        {
+          "name": "Berrit Quayle, docker",
+          "hour": 12.5,
+          "wait": 11,
+          "expanded": 0,
+          "goal": {
+            "x": 398.32,
+            "y": 1063.79
+          }
+        },
+        {
+          "name": "Lowell Rigger, docker",
+          "hour": 12.5,
+          "wait": 11,
+          "expanded": 0,
+          "goal": {
+            "x": 456.26,
+            "y": 986.17
+          }
+        },
+        {
+          "name": "Ilsa, miner",
+          "hour": 12.5,
+          "wait": 10,
+          "expanded": 0,
+          "goal": {
+            "x": 1392.14,
+            "y": 361.53
+          }
+        },
+        {
+          "name": "Cobb, miner",
+          "hour": 12.5,
+          "wait": 10,
+          "expanded": 0,
+          "goal": {
+            "x": 1387.86,
+            "y": 358.87
+          }
+        },
+        {
+          "name": "Foreman Hadley",
+          "hour": 12.5,
+          "wait": 10,
+          "expanded": 0,
+          "goal": {
+            "x": 1382.02,
+            "y": 402.61
+          }
+        },
+        {
+          "name": "Mother Orla, caravan cook",
+          "hour": 12.5,
+          "wait": 10,
+          "expanded": 0,
+          "goal": {
+            "x": 1363.7,
+            "y": 424.5
+          }
+        },
+        {
+          "name": "Old Wenna",
+          "hour": 12.5,
+          "wait": 10,
+          "expanded": 0,
+          "goal": {
+            "x": 1388.52,
+            "y": 369.19
+          }
+        },
+        {
+          "name": "Dunmar Hobday, porter",
+          "hour": 12.5,
+          "wait": 10,
+          "expanded": 0,
+          "goal": {
+            "x": 437.27,
+            "y": 1057.32
+          }
+        },
+        {
+          "name": "Marn Tolliver, porter",
+          "hour": 12.5,
+          "wait": 10,
+          "expanded": 0,
+          "goal": {
+            "x": 393.55,
+            "y": 1123.66
+          }
+        },
+        {
+          "name": "Brannock, docker",
+          "hour": 12.5,
+          "wait": 10,
+          "expanded": 0,
+          "goal": {
+            "x": 395.33,
+            "y": 1062.2
+          }
+        },
+        {
+          "name": "Garth, ore carter",
+          "hour": 12.5,
+          "wait": 9,
+          "expanded": 0,
+          "goal": {
+            "x": 1363.47,
+            "y": 393.07
+          }
+        },
+        {
+          "name": "Jory, forge apprentice",
+          "hour": 12.5,
+          "wait": 8,
+          "expanded": 0,
+          "goal": {
+            "x": 1388.48,
+            "y": 370.74
+          }
+        },
+        {
+          "name": "Odo Harrow, town clerk",
+          "hour": 12.5,
+          "wait": 8,
+          "expanded": 0,
+          "goal": {
+            "x": 1389.22,
+            "y": 372.46
+          }
+        },
+        {
+          "name": "Counsellor Imre Vane",
+          "hour": 12.5,
+          "wait": 8,
+          "expanded": 0,
+          "goal": {
+            "x": 1382.75,
+            "y": 369.42
+          }
+        },
+        {
+          "name": "Rook, recruit",
+          "hour": 12.5,
+          "wait": 8,
+          "expanded": 0,
+          "goal": {
+            "x": 1381.7,
+            "y": 400.45
+          }
+        },
+        {
+          "name": "Elsie, recruit",
+          "hour": 12.5,
+          "wait": 8,
+          "expanded": 0,
+          "goal": {
+            "x": 1386,
+            "y": 376
+          }
+        },
+        {
+          "name": "Marrok Dunn, shift boss",
+          "hour": 12.5,
+          "wait": 8,
+          "expanded": 0,
+          "goal": {
+            "x": 1383.04,
+            "y": 369.49
+          }
+        },
+        {
+          "name": "Fen, surveyor",
+          "hour": 12.5,
+          "wait": 8,
+          "expanded": 0,
+          "goal": {
+            "x": 1393.62,
+            "y": 401.97
+          }
+        }
+      ],
+      "invalid": [],
+      "stats": {
+        "walks": 706,
+        "jumps": 0,
+        "searches": 377,
+        "cached": 51,
+        "failed": 0,
+        "gaveUp": 0,
+        "doors": 0,
+        "walking": 2,
+        "frights": 0,
+        "sheltering": 0,
+        "lines": 613,
+        "sat": 30,
+        "seated": 0,
+        "strokes": 8,
+        "hauls": 1,
+        "sold": 1,
+        "crates": 2,
+        "stairs": 16,
+        "fetches": 15,
+        "swings": 28,
+        "musters": 0,
+        "loads": 0,
+        "weighed": 0,
+        "forged": 0,
+        "docked": 80,
+        "tended": 57
+      },
+      "worldErrors": 0
+    }
+  },
+  "ai-town-final.log": {
+    "TOWN200": {
+      "actors": 200,
+      "folk": 78,
+      "goals": 2048,
+      "coverage": 2048,
+      "seconds": 540,
+      "phases": [
+        {
+          "hour": 6.5,
+          "walking": 4,
+          "walks": 51,
+          "jumps": 0,
+          "failed": 0,
+          "gaveUp": 0,
+          "stairs": 3
+        },
+        {
+          "hour": 9.5,
+          "walking": 23,
+          "walks": 145,
+          "jumps": 0,
+          "failed": 0,
+          "gaveUp": 0,
+          "stairs": 5
+        },
+        {
+          "hour": 12.5,
+          "walking": 22,
+          "walks": 156,
+          "jumps": 0,
+          "failed": 0,
+          "gaveUp": 0,
+          "stairs": 0
+        },
+        {
+          "hour": 17.5,
+          "walking": 7,
+          "walks": 193,
+          "jumps": 0,
+          "failed": 0,
+          "gaveUp": 0,
+          "stairs": 0
+        },
+        {
+          "hour": 20.5,
+          "walking": 20,
+          "walks": 114,
+          "jumps": 0,
+          "failed": 0,
+          "gaveUp": 1,
+          "stairs": 0
+        },
+        {
+          "hour": 23.5,
+          "walking": 2,
+          "walks": 51,
+          "jumps": 0,
+          "failed": 0,
+          "gaveUp": 0,
+          "stairs": 8
+        }
+      ],
+      "stalls": [
+        {
+          "name": "Tarquin Bell",
+          "town": "abeerdoom",
+          "hour": 9.5,
+          "sec": 41,
+          "x": 615.4,
+          "y": 998.7,
+          "goal": "441.99,998.72",
+          "d": 173.41000115333597,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Rosamund Thorne, pilgrim",
+          "town": "abeerdoom",
+          "hour": 9.5,
+          "sec": 41,
+          "x": 2103.5,
+          "y": 22.5,
+          "goal": "2103.5,17.5",
+          "d": 5,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Gideon Vale, wool merchant",
+          "town": "abeerdoom",
+          "hour": 9.5,
+          "sec": 41,
+          "x": 2110.5,
+          "y": 22.5,
+          "goal": "2103.5,17.5",
+          "d": 8.602325267042627,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Briony Larch, minstrel",
+          "town": "abeerdoom",
+          "hour": 9.5,
+          "sec": 41,
+          "x": 2116.5,
+          "y": 18.5,
+          "goal": "2103.5,17.5",
+          "d": 13.038404810405298,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Linnet Ashby",
+          "town": "abeerdoom",
+          "hour": 9.5,
+          "sec": 40,
+          "x": 587.4,
+          "y": 980.7,
+          "goal": "456.32,991.75",
+          "d": 131.54493110720762,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Hobart Quill",
+          "town": "abeerdoom",
+          "hour": 9.5,
+          "sec": 40,
+          "x": 516.4,
+          "y": 878.7,
+          "goal": "528.48,894.97",
+          "d": 20.26423697058442,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Sybil Marrow",
+          "town": "abeerdoom",
+          "hour": 9.5,
+          "sec": 40,
+          "x": 539.4,
+          "y": 902.7,
+          "goal": "522.17,894.55",
+          "d": 19.060309546279726,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Fenwick Oake",
+          "town": "abeerdoom",
+          "hour": 9.5,
+          "sec": 39,
+          "x": 516.4,
+          "y": 902.7,
+          "goal": "454.55,987.24",
+          "d": 104.74938711037878,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Pippa Gage",
+          "town": "abeerdoom",
+          "hour": 9.5,
+          "sec": 38,
+          "x": 539.4,
+          "y": 953.7,
+          "goal": "323,994.24",
+          "d": 220.16460115104786,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Sigrid Pitt, hauler",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 37,
+          "x": 576.3686159161257,
+          "y": 859.5867389261297,
+          "goal": "456.17,985.61",
+          "d": 174.15386759944548,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Alaric Venn",
+          "town": "abeerdoom",
+          "hour": 9.5,
+          "sec": 36,
+          "x": 461.5,
+          "y": 877.5,
+          "goal": "314.75,993.66",
+          "d": 187.1595792365435,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Isaura Wayfarer, traveller",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 34,
+          "x": 416.2569336131573,
+          "y": 1041.900088055153,
+          "goal": "425.97,873.57",
+          "d": 168.61008926897213,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Leofric Roame, traveller",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 34,
+          "x": 423.3061641410245,
+          "y": 1036.261431021778,
+          "goal": "454.59,984.01",
+          "d": 60.90066034022079,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Orrin Slate, hauler",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 34,
+          "x": 573.1602806673089,
+          "y": 858.8268248018726,
+          "goal": "425.34,870.05",
+          "d": 148.24572519330823,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Maudlin Reed",
+          "town": "abeerdoom",
+          "hour": 9.5,
+          "sec": 34,
+          "x": 450.4,
+          "y": 878.7,
+          "goal": "323.11,987.49",
+          "d": 167.44553801161732,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Corwin Marsh, groom",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 33,
+          "x": 292.6209896139804,
+          "y": 1104.4621547057247,
+          "goal": "453.89,987.27",
+          "d": 199.35319118453214,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Philippa Rowe",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 32,
+          "x": 412.27393395798504,
+          "y": 1048.3898242311927,
+          "goal": "563.67,867.98",
+          "d": 235.51745899641494,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Perdita Hargrave",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 32,
+          "x": 568.1339152427689,
+          "y": 915.0386780352783,
+          "goal": "453.07,987.66",
+          "d": 136.0645471638328,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Ozias Penn",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 30,
+          "x": 409.27156479678615,
+          "y": 946.0604077558239,
+          "goal": "564.32,867.15",
+          "d": 173.97376155948234,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Bryony Faulkes",
+          "town": "abeerdoom",
+          "hour": 9.5,
+          "sec": 30,
+          "x": 593.4,
+          "y": 996.7,
+          "goal": "568.35,1060.93",
+          "d": 68.94197125119067,
+          "doing": "walk",
+          "search": false
+        },
+        {
+          "name": "Caspar Tillow",
+          "town": "abeerdoom",
+          "hour": 9.5,
+          "sec": 30,
+          "x": 615.4,
+          "y": 1039.7,
+          "goal": "572.86,1061.25",
+          "d": 47.687043313671644,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Nessa Orchard",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 29,
+          "x": 446.00003894776626,
+          "y": 1024.5778441397736,
+          "goal": "562,869.1",
+          "d": 193.98286259995098,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Tamsin Coalby, hauler",
+          "town": "abeerdoom",
+          "hour": 9.5,
+          "sec": 29,
+          "x": 615.4,
+          "y": 876.7,
+          "goal": "575.92,851.55",
+          "d": 46.810179448491816,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Jessamy Cole",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 28,
+          "x": 570.87229134298,
+          "y": 908.4644761594394,
+          "goal": "561.12,871.38",
+          "d": 38.34534598172761,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Kit Wetherby",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 28,
+          "x": 420.5001018957431,
+          "y": 1031.102414142019,
+          "goal": "458.46,984.95",
+          "d": 59.75783793965431,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Thessaly Dray",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 28,
+          "x": 557.3635343352495,
+          "y": 902.6235992976076,
+          "goal": "562.54,870.61",
+          "d": 32.42940543343528,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Gwendal Prosser",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 28,
+          "x": 410.6289745055652,
+          "y": 1055.6157052021385,
+          "goal": "425.94,872.93",
+          "d": 183.32619667383577,
+          "doing": "walk",
+          "search": false
+        },
+        {
+          "name": "Hettie Brook",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 28,
+          "x": 412.3204530651034,
+          "y": 1046.6514611049586,
+          "goal": "457.37,984.92",
+          "d": 76.42143003891299,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Garrow Sparrow",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 27,
+          "x": 572.6701338631144,
+          "y": 915.8328353767808,
+          "goal": "430.24,1106.79",
+          "d": 238.22464556213302,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Eglantine Vo",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 23,
+          "x": 420.9547422601398,
+          "y": 1055.297501467998,
+          "goal": "564.7,873.38",
+          "d": 231.8548607708234,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Barnaby Strawe, groom",
+          "town": "abeerdoom",
+          "hour": 6.5,
+          "sec": 21,
+          "x": 452.4,
+          "y": 948.7,
+          "goal": "292.09,1104.24",
+          "d": 223.36514432650407,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Dorian Ashlock",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 21,
+          "x": 575.5244141571426,
+          "y": 1067.4932361584033,
+          "goal": "453.42,986.87",
+          "d": 146.32017689065535,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Cecily Fairweather",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 20,
+          "x": 419.012605939226,
+          "y": 1051.7106198170304,
+          "goal": "565.38,871.39",
+          "d": 232.24758335737306,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Ulmer Larkspur",
+          "town": "abeerdoom",
+          "hour": 9.5,
+          "sec": 17,
+          "x": 579.4,
+          "y": 876.7,
+          "goal": "417.21,1054.23",
+          "d": 240.46308864355876,
+          "doing": "walk",
+          "search": false
+        },
+        {
+          "name": "Halvard, docker",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 13,
+          "x": 509.1240280878384,
+          "y": 1118.306279509108,
+          "goal": "396.03,1065.34",
+          "d": 124.88268876897928,
+          "doing": "walk",
+          "search": false
+        },
+        {
+          "name": "Pike Alder, docker",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 13,
+          "x": 537.4908716153802,
+          "y": 1118.1377828270806,
+          "goal": "428.01,1110.32",
+          "d": 109.7596418452373,
+          "doing": "walk",
+          "search": false
+        },
+        {
+          "name": "Ines Netter, netmender",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 13,
+          "x": 509.00304571884874,
+          "y": 1107.1596168799467,
+          "goal": "427.14,1107.67",
+          "d": 81.8646367199877,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Wilmot Greenhand, gardener",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 13,
+          "x": 389.0752972629621,
+          "y": 989.5820366911521,
+          "goal": "423.42,873.09",
+          "d": 121.44938541856938,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Agnes Pail, scullion",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 13,
+          "x": 276.89156188065647,
+          "y": 1033.680709819423,
+          "goal": "456.01,987.85",
+          "d": 184.8888012748886,
+          "doing": "walk",
+          "search": true
+        },
+        {
+          "name": "Joss Fenner, docker",
+          "town": "abeerdoom",
+          "hour": 12.5,
+          "sec": 12,
+          "x": 435.32913888965504,
+          "y": 1116.922399437146,
+          "goal": "456.39,987.23",
+          "d": 131.39131760688545,
+          "doing": "walk",
+          "search": true
+        }
+      ],
+      "searchStarvation": [
+        {
+          "name": "Rosamund Thorne, pilgrim",
+          "hour": 9.5,
+          "wait": 41,
+          "expanded": 0,
+          "goal": {
+            "x": 2103.5,
+            "y": 17.5
+          }
+        },
+        {
+          "name": "Gideon Vale, wool merchant",
+          "hour": 9.5,
+          "wait": 41,
+          "expanded": 0,
+          "goal": {
+            "x": 2103.5,
+            "y": 17.5
+          }
+        },
+        {
+          "name": "Briony Larch, minstrel",
+          "hour": 9.5,
+          "wait": 41,
+          "expanded": 0,
+          "goal": {
+            "x": 2103.5,
+            "y": 17.5
+          }
+        },
+        {
+          "name": "Hobart Quill",
+          "hour": 9.5,
+          "wait": 40,
+          "expanded": 0,
+          "goal": {
+            "x": 528.48,
+            "y": 894.97
+          }
+        },
+        {
+          "name": "Sybil Marrow",
+          "hour": 9.5,
+          "wait": 40,
+          "expanded": 0,
+          "goal": {
+            "x": 522.17,
+            "y": 894.55
+          }
+        },
+        {
+          "name": "Tarquin Bell",
+          "hour": 9.5,
+          "wait": 40,
+          "expanded": 0,
+          "goal": {
+            "x": 441.99,
+            "y": 998.72
+          }
+        },
+        {
+          "name": "Linnet Ashby",
+          "hour": 9.5,
+          "wait": 39,
+          "expanded": 0,
+          "goal": {
+            "x": 456.32,
+            "y": 991.75
+          }
+        },
+        {
+          "name": "Fenwick Oake",
+          "hour": 9.5,
+          "wait": 38,
+          "expanded": 0,
+          "goal": {
+            "x": 454.55,
+            "y": 987.24
+          }
+        },
+        {
+          "name": "Pippa Gage",
+          "hour": 9.5,
+          "wait": 37,
+          "expanded": 0,
+          "goal": {
+            "x": 323,
+            "y": 994.24
+          }
+        },
+        {
+          "name": "Leofric Roame, traveller",
+          "hour": 12.5,
+          "wait": 34,
+          "expanded": 0,
+          "goal": {
+            "x": 454.59,
+            "y": 984.01
+          }
+        },
+        {
+          "name": "Orrin Slate, hauler",
+          "hour": 12.5,
+          "wait": 34,
+          "expanded": 0,
+          "goal": {
+            "x": 425.34,
+            "y": 870.05
+          }
+        },
+        {
+          "name": "Sigrid Pitt, hauler",
+          "hour": 12.5,
+          "wait": 34,
+          "expanded": 0,
+          "goal": {
+            "x": 456.17,
+            "y": 985.61
+          }
+        },
+        {
+          "name": "Isaura Wayfarer, traveller",
+          "hour": 12.5,
+          "wait": 33,
+          "expanded": 0,
+          "goal": {
+            "x": 425.97,
+            "y": 873.57
+          }
+        },
+        {
+          "name": "Alaric Venn",
+          "hour": 9.5,
+          "wait": 33,
+          "expanded": 0,
+          "goal": {
+            "x": 314.75,
+            "y": 993.66
+          }
+        },
+        {
+          "name": "Corwin Marsh, groom",
+          "hour": 12.5,
+          "wait": 32,
+          "expanded": 0,
+          "goal": {
+            "x": 453.89,
+            "y": 987.27
+          }
+        },
+        {
+          "name": "Perdita Hargrave",
+          "hour": 12.5,
+          "wait": 32,
+          "expanded": 0,
+          "goal": {
+            "x": 453.07,
+            "y": 987.66
+          }
+        },
+        {
+          "name": "Philippa Rowe",
+          "hour": 12.5,
+          "wait": 30,
+          "expanded": 0,
+          "goal": {
+            "x": 563.67,
+            "y": 867.98
+          }
+        },
+        {
+          "name": "Caspar Tillow",
+          "hour": 9.5,
+          "wait": 30,
+          "expanded": 0,
+          "goal": {
+            "x": 572.86,
+            "y": 1061.25
+          }
+        },
+        {
+          "name": "Maudlin Reed",
+          "hour": 9.5,
+          "wait": 30,
+          "expanded": 0,
+          "goal": {
+            "x": 323.11,
+            "y": 987.49
+          }
+        },
+        {
+          "name": "Ozias Penn",
+          "hour": 12.5,
+          "wait": 29,
+          "expanded": 0,
+          "goal": {
+            "x": 564.32,
+            "y": 867.15
+          }
+        },
+        {
+          "name": "Tamsin Coalby, hauler",
+          "hour": 9.5,
+          "wait": 29,
+          "expanded": 0,
+          "goal": {
+            "x": 575.92,
+            "y": 851.55
+          }
+        },
+        {
+          "name": "Bryony Faulkes",
+          "hour": 9.5,
+          "wait": 29,
+          "expanded": 0,
+          "goal": {
+            "x": 568.35,
+            "y": 1060.93
+          }
+        },
+        {
+          "name": "Hettie Brook",
+          "hour": 12.5,
+          "wait": 28,
+          "expanded": 0,
+          "goal": {
+            "x": 457.37,
+            "y": 984.92
+          }
+        },
+        {
+          "name": "Jessamy Cole",
+          "hour": 12.5,
+          "wait": 28,
+          "expanded": 0,
+          "goal": {
+            "x": 561.12,
+            "y": 871.38
+          }
+        },
+        {
+          "name": "Kit Wetherby",
+          "hour": 12.5,
+          "wait": 28,
+          "expanded": 0,
+          "goal": {
+            "x": 458.46,
+            "y": 984.95
+          }
+        },
+        {
+          "name": "Thessaly Dray",
+          "hour": 12.5,
+          "wait": 28,
+          "expanded": 0,
+          "goal": {
+            "x": 562.54,
+            "y": 870.61
+          }
+        },
+        {
+          "name": "Nessa Orchard",
+          "hour": 12.5,
+          "wait": 28,
+          "expanded": 0,
+          "goal": {
+            "x": 562,
+            "y": 869.1
+          }
+        },
+        {
+          "name": "Gwendal Prosser",
+          "hour": 12.5,
+          "wait": 27,
+          "expanded": 0,
+          "goal": {
+            "x": 425.94,
+            "y": 872.93
+          }
+        },
+        {
+          "name": "Garrow Sparrow",
+          "hour": 12.5,
+          "wait": 23,
+          "expanded": 0,
+          "goal": {
+            "x": 430.24,
+            "y": 1106.79
+          }
+        },
+        {
+          "name": "Eglantine Vo",
+          "hour": 12.5,
+          "wait": 21,
+          "expanded": 0,
+          "goal": {
+            "x": 564.7,
+            "y": 873.38
+          }
+        },
+        {
+          "name": "Dorian Ashlock",
+          "hour": 12.5,
+          "wait": 20,
+          "expanded": 0,
+          "goal": {
+            "x": 453.42,
+            "y": 986.87
+          }
+        },
+        {
+          "name": "Cecily Fairweather",
+          "hour": 12.5,
+          "wait": 18,
+          "expanded": 0,
+          "goal": {
+            "x": 565.38,
+            "y": 871.39
+          }
+        },
+        {
+          "name": "Ulmer Larkspur",
+          "hour": 20.5,
+          "wait": 15,
+          "expanded": 0,
+          "goal": {
+            "x": 453.48,
+            "y": 986.97
+          }
+        },
+        {
+          "name": "Barnaby Strawe, groom",
+          "hour": 12.5,
+          "wait": 13,
+          "expanded": 0,
+          "goal": {
+            "x": 427.49,
+            "y": 871.11
+          }
+        },
+        {
+          "name": "Wilmot Greenhand, gardener",
+          "hour": 12.5,
+          "wait": 13,
+          "expanded": 0,
+          "goal": {
+            "x": 423.42,
+            "y": 873.09
+          }
+        },
+        {
+          "name": "Agnes Pail, scullion",
+          "hour": 12.5,
+          "wait": 13,
+          "expanded": 0,
+          "goal": {
+            "x": 456.01,
+            "y": 987.85
+          }
+        },
+        {
+          "name": "Halvard, docker",
+          "hour": 12.5,
+          "wait": 12,
+          "expanded": 0,
+          "goal": {
+            "x": 396.03,
+            "y": 1065.34
+          }
+        },
+        {
+          "name": "Pike Alder, docker",
+          "hour": 12.5,
+          "wait": 12,
+          "expanded": 0,
+          "goal": {
+            "x": 428.01,
+            "y": 1110.32
+          }
+        },
+        {
+          "name": "Ines Netter, netmender",
+          "hour": 12.5,
+          "wait": 12,
+          "expanded": 0,
+          "goal": {
+            "x": 427.14,
+            "y": 1107.67
+          }
+        },
+        {
+          "name": "Joss Fenner, docker",
+          "hour": 12.5,
+          "wait": 11,
+          "expanded": 0,
+          "goal": {
+            "x": 456.39,
+            "y": 987.23
+          }
+        },
+        {
+          "name": "Berrit Quayle, docker",
+          "hour": 12.5,
+          "wait": 10,
+          "expanded": 0,
+          "goal": {
+            "x": 398.32,
+            "y": 1063.79
+          }
+        },
+        {
+          "name": "Lowell Rigger, docker",
+          "hour": 12.5,
+          "wait": 10,
+          "expanded": 0,
+          "goal": {
+            "x": 456.26,
+            "y": 986.17
+          }
+        },
+        {
+          "name": "Foreman Hadley",
+          "hour": 12.5,
+          "wait": 10,
+          "expanded": 0,
+          "goal": {
+            "x": 1382.02,
+            "y": 402.61
+          }
+        },
+        {
+          "name": "Mother Orla, caravan cook",
+          "hour": 12.5,
+          "wait": 10,
+          "expanded": 0,
+          "goal": {
+            "x": 1363.7,
+            "y": 424.5
+          }
+        },
+        {
+          "name": "Old Wenna",
+          "hour": 12.5,
+          "wait": 10,
+          "expanded": 0,
+          "goal": {
+            "x": 1388.52,
+            "y": 369.19
+          }
+        },
+        {
+          "name": "Dunmar Hobday, porter",
+          "hour": 12.5,
+          "wait": 10,
+          "expanded": 0,
+          "goal": {
+            "x": 437.27,
+            "y": 1057.32
+          }
+        },
+        {
+          "name": "Marn Tolliver, porter",
+          "hour": 12.5,
+          "wait": 10,
+          "expanded": 0,
+          "goal": {
+            "x": 393.55,
+            "y": 1123.66
+          }
+        },
+        {
+          "name": "Brannock, docker",
+          "hour": 12.5,
+          "wait": 10,
+          "expanded": 0,
+          "goal": {
+            "x": 395.33,
+            "y": 1062.2
+          }
+        },
+        {
+          "name": "Ilsa, miner",
+          "hour": 12.5,
+          "wait": 9,
+          "expanded": 0,
+          "goal": {
+            "x": 1392.14,
+            "y": 361.53
+          }
+        },
+        {
+          "name": "Cobb, miner",
+          "hour": 12.5,
+          "wait": 9,
+          "expanded": 0,
+          "goal": {
+            "x": 1387.86,
+            "y": 358.87
+          }
+        },
+        {
+          "name": "Odo Harrow, town clerk",
+          "hour": 12.5,
+          "wait": 8,
+          "expanded": 0,
+          "goal": {
+            "x": 1389.22,
+            "y": 372.46
+          }
+        },
+        {
+          "name": "Counsellor Imre Vane",
+          "hour": 12.5,
+          "wait": 8,
+          "expanded": 0,
+          "goal": {
+            "x": 1382.75,
+            "y": 369.42
+          }
+        },
+        {
+          "name": "Rook, recruit",
+          "hour": 12.5,
+          "wait": 8,
+          "expanded": 0,
+          "goal": {
+            "x": 1381.7,
+            "y": 400.45
+          }
+        },
+        {
+          "name": "Elsie, recruit",
+          "hour": 12.5,
+          "wait": 8,
+          "expanded": 0,
+          "goal": {
+            "x": 1386,
+            "y": 376
+          }
+        },
+        {
+          "name": "Marrok Dunn, shift boss",
+          "hour": 12.5,
+          "wait": 8,
+          "expanded": 0,
+          "goal": {
+            "x": 1383.04,
+            "y": 369.49
+          }
+        },
+        {
+          "name": "Fen, surveyor",
+          "hour": 12.5,
+          "wait": 8,
+          "expanded": 0,
+          "goal": {
+            "x": 1393.62,
+            "y": 401.97
+          }
+        },
+        {
+          "name": "Garth, ore carter",
+          "hour": 12.5,
+          "wait": 8,
+          "expanded": 0,
+          "goal": {
+            "x": 1363.47,
+            "y": 393.07
+          }
+        },
+        {
+          "name": "Jory, forge apprentice",
+          "hour": 12.5,
+          "wait": 7,
+          "expanded": 0,
+          "goal": {
+            "x": 1388.48,
+            "y": 370.74
+          }
+        }
+      ],
+      "invalid": [],
+      "stats": {
+        "walks": 710,
+        "jumps": 0,
+        "searches": 375,
+        "cached": 51,
+        "failed": 0,
+        "gaveUp": 1,
+        "doors": 0,
+        "walking": 2,
+        "frights": 0,
+        "sheltering": 0,
+        "lines": 606,
+        "sat": 31,
+        "seated": 0,
+        "strokes": 8,
+        "hauls": 1,
+        "sold": 1,
+        "crates": 2,
+        "stairs": 16,
+        "fetches": 15,
+        "swings": 28,
+        "musters": 0,
+        "loads": 0,
+        "weighed": 0,
+        "forged": 0,
+        "docked": 81,
+        "tended": 57
+      },
+      "worldErrors": 0
+    }
+  }
+}
