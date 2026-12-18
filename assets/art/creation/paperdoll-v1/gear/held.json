@@ -9,6 +9,7 @@
  "hammer":   {"grip": 0.88, "flip": true,  "len": 0.32},
  "polearm":  {"grip": 0.59, "flip": false, "len": 1.05},
  "spear":    {"grip": 0.59, "flip": false, "len": 1.05},
+ "crook":    {"grip": 0.55, "flip": false, "len": 0.95},
  "staff":    {"grip": 0.55, "flip": false, "len": 0.95},
  "bow":      {"grip": 0.52, "flip": false, "len": 0.60},
  "crossbow": {"grip": 0.20, "flip": false, "len": 0.38}
