@@ -90,9 +90,29 @@ function shopMapDraw(g, X, Y, s, DPR_, f) {
 function shopMiniDraw(g, sc) {
   dungeonMiniDraw(g, sc);
   g.save(); g.scale(1 / sc, 1 / sc);
-  for (const B of KBUILD) { const k = shopKind(B.role); if (!k) continue; const dx = B.cx - P.x, dy = B.cy - P.y; if (Math.abs(dx) > 41 || Math.abs(dy) > 41) continue; shopBadge(g, k, dx * sc, dy * sc, 7); }
+  for (const B of KBUILD) { const k = shopKind(B.role); if (!k) continue; const dx = B.cx - P.x, dy = B.cy - P.y; if (Math.abs(dx) > 41 || Math.abs(dy) > 41) continue; shopBadge(g, k, dx * sc, dy * sc, 7 * sc / 2.2 * 1.25); }   // a quarter bigger than before at the old scale, and in step with the canvas
   g.restore();
 }
+/* What a minimap badge is: the shop or dungeon under a point of the minimap (CSS pixels from its corner), or null. The minimap is
+   turned 45° and scaled like drawMini, so the point is turned back first. A computer shows it on hover (owner, 2026-12-18:
+   "minimap on pc should be much bigger so u can see what kind of shop is that"). */
+function shopMiniAt(px, py) {
+  const cv = document.getElementById('mini'); if (!cv || !P || !cv.clientWidth) return null;
+  const s = cv.width, K = s / 180, sc = 2.2 * K, f = s / cv.clientWidth, x = px * f - s / 2, y = py * f - s / 2;
+  if (Math.hypot(x, y) > s / 2) return null;
+  const wx = (x + y) * Math.SQRT1_2 / sc + P.x, wy = (y - x) * Math.SQRT1_2 / sc + P.y, hit = 7 * 1.25 / 2.2;   // a badge's radius in tiles (shopMiniDraw)
+  let best = null, bd = Infinity;
+  for (const B of KBUILD) { const k = shopKind(B.role); if (!k) continue; const d = Math.hypot(B.cx - wx, B.cy - wy); if (d < bd) { bd = d; best = B.n || SHOP_KIND_NAME[k]; } }
+  for (const d0 of dungeonList()) { const d = Math.hypot(d0.x - wx, d0.y - wy); if (d < bd) { bd = d; best = d0.n || 'Dungeon'; } }
+  return bd <= hit ? best : null;
+}
+document.addEventListener('pointermove', ev => {
+  if (ev.pointerType !== 'mouse') return; const cv = ev.target && ev.target.id === 'mini' ? ev.target : null; let tip = document.getElementById('minitip');
+  const n = cv ? shopMiniAt(ev.offsetX, ev.offsetY) : null;
+  if (!n) { if (tip) tip.hidden = true; return; }
+  if (!tip) { tip = document.createElement('div'); tip.id = 'minitip'; document.body.appendChild(tip); }
+  tip.textContent = n; tip.hidden = false; tip.style.left = Math.max(4, ev.clientX - 12 - tip.offsetWidth) + 'px'; tip.style.top = (ev.clientY + 14) + 'px';
+}, { passive: true });
 /* Dungeon mouths (FRONT.sites with k 'dungeon', from src/frontier.js): a stone disc with a dark cave arch and the dungeon's
    name, at every zoom on the world map and inside 41 tiles on the minimap. A mouth with no `open` flag is sealed and greyed;
    a dungeon that opens (its site gets open: true) lights up on its own. */
@@ -123,6 +143,6 @@ function dungeonMapDraw(g, X, Y, s, DPR_, f) {
 }
 function dungeonMiniDraw(g, sc) {
   g.save(); g.scale(1 / sc, 1 / sc);
-  for (const d of dungeonList()) { const dx = d.x - P.x, dy = d.y - P.y; if (Math.abs(dx) > 41 || Math.abs(dy) > 41) continue; dungeonBadge(g, dx * sc, dy * sc, 8, !d.open); }
+  for (const d of dungeonList()) { const dx = d.x - P.x, dy = d.y - P.y; if (Math.abs(dx) > 41 || Math.abs(dy) > 41) continue; dungeonBadge(g, dx * sc, dy * sc, 8 * sc / 2.2, !d.open); }
   g.restore();
 }

@@ -259,6 +259,8 @@ body.portrait #ghost{left:8px;top:calc(env(safe-area-inset-top) + 112px);width:c
 .slot{width:56px;height:48px}.slot b{font-size:10px}.slot small{font-size:9px}
 .round{width:42px;height:42px;font-size:10px}
 #topr{flex-direction:row}#mini{width:64px;height:64px}#clock{font-size:9px}
+@media (min-width:900px) and (min-height:620px) and (pointer:fine){#mini{width:190px;height:190px}}
+#minitip{position:fixed;z-index:40;pointer-events:none;background:rgba(10,16,30,.92);border:1px solid #c8a860;color:#f0e4c4;font:13px var(--px);padding:3px 8px;border-radius:4px;white-space:nowrap}#minitip[hidden]{display:none}   /* a computer: a minimap big enough to tell the shops apart (owner, 12-18) */
 #b-menu{font-size:20px;width:42px;height:42px}
 #topr .menu{display:none;position:absolute;top:48px;right:0;grid-template-columns:repeat(2,58px);padding:6px;background:rgba(10,16,30,.92);border:1px solid var(--edge);border-radius:10px;z-index:30}
 #topr.open .menu{display:grid}#topr .menu button{width:58px;height:40px}
@@ -681,7 +683,7 @@ body.hh #me,body.hh #obj,body.hh #log,body.hh #act,body.hh #topr,body.hh #tgt,bo
  <div id="chips"></div>
 </div>
 <div id="tgt" class="panel" hidden></div>
-<div id="topr"><button class="round" id="b-menu" data-a="hudmenu" aria-label="Menu" aria-haspopup="dialog" aria-controls="menuScr" aria-expanded="false">☰</button><div class="panel mm" data-a="map" title="Open map"><canvas id="mini" width="180" height="180"></canvas><div id="clock"></div></div></div>
+<div id="topr"><button class="round" id="b-menu" data-a="hudmenu" aria-label="Menu" aria-haspopup="dialog" aria-controls="menuScr" aria-expanded="false">☰</button><div class="panel mm" data-a="map" title="Open map"><canvas id="mini" width="380" height="380"></canvas><div id="clock"></div></div></div>
 <button id="obj" data-a="journal" hidden><i>!</i><span></span></button>
 <div id="log"></div>
 <div id="act">
@@ -19283,9 +19285,29 @@ function shopMapDraw(g, X, Y, s, DPR_, f) {
 function shopMiniDraw(g, sc) {
   dungeonMiniDraw(g, sc);
   g.save(); g.scale(1 / sc, 1 / sc);
-  for (const B of KBUILD) { const k = shopKind(B.role); if (!k) continue; const dx = B.cx - P.x, dy = B.cy - P.y; if (Math.abs(dx) > 41 || Math.abs(dy) > 41) continue; shopBadge(g, k, dx * sc, dy * sc, 7); }
+  for (const B of KBUILD) { const k = shopKind(B.role); if (!k) continue; const dx = B.cx - P.x, dy = B.cy - P.y; if (Math.abs(dx) > 41 || Math.abs(dy) > 41) continue; shopBadge(g, k, dx * sc, dy * sc, 7 * sc / 2.2 * 1.25); }   // a quarter bigger than before at the old scale, and in step with the canvas
   g.restore();
 }
+/* What a minimap badge is: the shop or dungeon under a point of the minimap (CSS pixels from its corner), or null. The minimap is
+   turned 45° and scaled like drawMini, so the point is turned back first. A computer shows it on hover (owner, 2026-12-18:
+   "minimap on pc should be much bigger so u can see what kind of shop is that"). */
+function shopMiniAt(px, py) {
+  const cv = document.getElementById('mini'); if (!cv || !P || !cv.clientWidth) return null;
+  const s = cv.width, K = s / 180, sc = 2.2 * K, f = s / cv.clientWidth, x = px * f - s / 2, y = py * f - s / 2;
+  if (Math.hypot(x, y) > s / 2) return null;
+  const wx = (x + y) * Math.SQRT1_2 / sc + P.x, wy = (y - x) * Math.SQRT1_2 / sc + P.y, hit = 7 * 1.25 / 2.2;   // a badge's radius in tiles (shopMiniDraw)
+  let best = null, bd = Infinity;
+  for (const B of KBUILD) { const k = shopKind(B.role); if (!k) continue; const d = Math.hypot(B.cx - wx, B.cy - wy); if (d < bd) { bd = d; best = B.n || SHOP_KIND_NAME[k]; } }
+  for (const d0 of dungeonList()) { const d = Math.hypot(d0.x - wx, d0.y - wy); if (d < bd) { bd = d; best = d0.n || 'Dungeon'; } }
+  return bd <= hit ? best : null;
+}
+document.addEventListener('pointermove', ev => {
+  if (ev.pointerType !== 'mouse') return; const cv = ev.target && ev.target.id === 'mini' ? ev.target : null; let tip = document.getElementById('minitip');
+  const n = cv ? shopMiniAt(ev.offsetX, ev.offsetY) : null;
+  if (!n) { if (tip) tip.hidden = true; return; }
+  if (!tip) { tip = document.createElement('div'); tip.id = 'minitip'; document.body.appendChild(tip); }
+  tip.textContent = n; tip.hidden = false; tip.style.left = Math.max(4, ev.clientX - 12 - tip.offsetWidth) + 'px'; tip.style.top = (ev.clientY + 14) + 'px';
+}, { passive: true });
 /* Dungeon mouths (FRONT.sites with k 'dungeon', from src/frontier.js): a stone disc with a dark cave arch and the dungeon's
    name, at every zoom on the world map and inside 41 tiles on the minimap. A mouth with no `open` flag is sealed and greyed;
    a dungeon that opens (its site gets open: true) lights up on its own. */
@@ -19316,7 +19338,7 @@ function dungeonMapDraw(g, X, Y, s, DPR_, f) {
 }
 function dungeonMiniDraw(g, sc) {
   g.save(); g.scale(1 / sc, 1 / sc);
-  for (const d of dungeonList()) { const dx = d.x - P.x, dy = d.y - P.y; if (Math.abs(dx) > 41 || Math.abs(dy) > 41) continue; dungeonBadge(g, dx * sc, dy * sc, 8, !d.open); }
+  for (const d of dungeonList()) { const dx = d.x - P.x, dy = d.y - P.y; if (Math.abs(dx) > 41 || Math.abs(dy) > 41) continue; dungeonBadge(g, dx * sc, dy * sc, 8 * sc / 2.2, !d.open); }
   g.restore();
 }
 /* ================= GAME: actors, intents, combat, magic, gathering, crafting, death ================= */
@@ -22847,16 +22869,16 @@ let miniImg = null, miniCtx = null;
 function buildMini() { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); const id = g.createImageData(W, H); const col = { 30: [255, 190, 80], 31: [220, 80, 60], [T.G]: [74, 138, 60], [T.TR]: [30, 80, 44], [T.WA]: [30, 90, 150], [T.RK]: [110, 104, 98], [T.SA]: [216, 192, 138], [T.RD]: [150, 144, 132], [T.FL]: [160, 106, 58], [T.WL]: [180, 172, 156], [T.CW]: [150, 148, 142], [T.DI]: [124, 92, 60], [T.SH]: [74, 110, 88], [T.FG]: [200, 90, 40], [T.AN]: [60, 60, 60], [T.BR]: [154, 106, 60], [T.DR]: [74, 40, 16], [T.AK]: [255, 214, 120], [T.LP]: [255, 210, 122], [T.BN]: [176, 124, 68], [T.ST]: [138, 106, 74], [T.FP]: [255, 120, 30], [T.RB]: [138, 160, 64], [T.SB]: [240, 230, 210], [T.HB]: [122, 192, 80], [T.SC]: [220, 216, 206], [T.FN]: [154, 116, 72], [T.BL]: [90, 106, 90], [T.MR]: [58, 48, 40], [T.CL]: [92, 84, 76], [T.CF]: [70, 64, 58], [T.SBR]: [196, 188, 170], [T.GV]: [120, 130, 110], [T.CP]: [150, 130, 70] };
   for (let i = 0; i < W * H; i++) { const c3 = col[map[i]] || [0, 0, 0]; id.data[i * 4] = c3[0]; id.data[i * 4 + 1] = c3[1]; id.data[i * 4 + 2] = c3[2]; id.data[i * 4 + 3] = 255; } g.putImageData(id, 0, 0); miniImg = c; miniCtx = $('#mini').getContext('2d'); }
 function drawMini() {
-  if (!miniCtx || !P) return; const s = 180, sc = 2.2, g = miniCtx; g.save(); g.clearRect(0, 0, s, s); g.beginPath(); g.arc(s / 2, s / 2, s / 2, 0, 7); g.clip(); g.fillStyle = '#0a1a30'; g.fillRect(0, 0, s, s); g.imageSmoothingEnabled = false;
+  if (!miniCtx || !P) return; const s = miniCtx.canvas.width, K = s / 180, sc = 2.2 * K, g = miniCtx; g.save(); g.clearRect(0, 0, s, s); g.beginPath(); g.arc(s / 2, s / 2, s / 2, 0, 7); g.clip(); g.fillStyle = '#0a1a30'; g.fillRect(0, 0, s, s); g.imageSmoothingEnabled = false;   // K: the canvas is drawn at 2× (380 px) so the big computer minimap stays sharp; the view still spans the same ground
   g.translate(s / 2, s / 2); g.rotate(Math.PI / 4); g.scale(sc, sc); const VP = viewPos(); g.drawImage(miniImg, -VP.x, -VP.y);   // upstairs: the place over the building   // turned 45° like the camera and the full map (v0.93): north is up-right, as on UO's radar
   annMiniDraw(g);
   shopMiniDraw(g, sc);   // shop and service badges (v0.87)
   if (typeof owPartyMini === 'function') owPartyMini(g, VP);   // MP-08b: your party online
   if (!P.ghost) for (const e of ents) { if (e.gone || e === P || e.hidden) continue; if (e.kind !== 'mon' && e.kind !== 'npc' && e.kind !== 'ally' && !(e.kind === 'corpse' && e.mine)) continue; const dx = e.x - VP.x, dy = e.y - VP.y; if (Math.abs(dx) > 45 || Math.abs(dy) > 45) continue; g.fillStyle = e.kind === 'corpse' ? '#f0c94a' : relColor(e); g.fillRect(dx - 1, dy - 1, 2, 2); }
   for (const sh of SHRINES) { g.fillStyle = '#ffd678'; g.fillRect(sh.x - VP.x - 2, sh.y - VP.y - 2, 4, 4); }
-  g.restore(); g.strokeStyle = '#c8a860'; g.lineWidth = 3; g.beginPath(); g.arc(s / 2, s / 2, s / 2 - 1.5, 0, 7); g.stroke();
-  const [ux, uy] = mapHeading(P); g.save(); g.translate(s / 2, s / 2); g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.moveTo(ux * 9, uy * 9); g.lineTo(-ux * 6 - uy * 6, -uy * 6 + ux * 6); g.lineTo(-ux * 2, -uy * 2); g.lineTo(-ux * 6 + uy * 6, -uy * 6 - ux * 6); g.closePath(); g.stroke(); g.fill(); g.restore();
-  compassN(g, s / 2 + (s / 2 - 13) * MAPK, s / 2 - (s / 2 - 13) * MAPK, 11);   // north sits up-right on the turned map
+  g.restore(); g.strokeStyle = '#c8a860'; g.lineWidth = 3 * K; g.beginPath(); g.arc(s / 2, s / 2, s / 2 - 1.5 * K, 0, 7); g.stroke();
+  const [ux, uy] = mapHeading(P); g.save(); g.translate(s / 2, s / 2); g.scale(K, K); g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.moveTo(ux * 9, uy * 9); g.lineTo(-ux * 6 - uy * 6, -uy * 6 + ux * 6); g.lineTo(-ux * 2, -uy * 2); g.lineTo(-ux * 6 + uy * 6, -uy * 6 - ux * 6); g.closePath(); g.stroke(); g.fill(); g.restore();
+  compassN(g, s / 2 + (s / 2 - 13 * K) * MAPK, s / 2 - (s / 2 - 13 * K) * MAPK, 11 * K);   // north sits up-right on the turned map
 }
 /* the player's facing as a world (map) direction; screen sectors are isometric */
 function headingOf(e) { const a = SECT_ANG[e.sect || 0] * Math.PI / 180, hx = (Math.cos(a) + 2 * Math.sin(a)) / 2, hy = (2 * Math.sin(a) - Math.cos(a)) / 2, hl = Math.hypot(hx, hy) || 1; return [hx / hl, hy / hl]; }
@@ -28251,6 +28273,56 @@ function n3Strip(L, clip, dir, im) {
   while (N3.px > N3.MAXPX && N3.strips.size > 1) { const [k0, s0] = N3.strips.entries().next().value; N3.strips.delete(k0); N3.px -= s0.width * s0.height; }
   return s;
 }
+/* ONE SOURCE for another character's figure (owner 12-18: "make script to match all like for player character"): { look, equip, royal }
+   for an NPC, the hireling, an NPC adventurer or another player. The world draws it with the player's own piece-by-piece renderer
+   (drawFigure3D → drawPlayer3D: every worn piece in its set and material, the shirt and trousers in their dyes, hair, skin, helmet,
+   shield, weapon) and the paper doll (src/paperdoll.js pdCharOf) paints the very same object, so the two cannot disagree.
+   NPCs without equipment wear the wardrobe's cosmetic preset (src/wardrobe.js), turned into items by wdEquip; a working prop that is
+   a real tool (pickaxe, hatchet, knife) is held as one. Re-checked twice a second, like n3Look. */
+function n3Figure(e) {
+  if (e._fig !== undefined && GT - (e._figT || 0) < .5) return e._fig; e._figT = GT;
+  let F = null;
+  if (e.kind === 'remote') F = { look: e.look || {}, equip: e.equip || {} };
+  else if (e.equip && (e.kind === 'ally' || e.adv || e.advOn)) {
+    const id = e.actorId || e.aid || e.name || 'ally', idt = SF.WARDROBE ? SF.WARDROBE.identityFor(id, {}) : null;
+    F = { look: idt ? wdLook(Object.assign({ palette: null }, idt, { body: e.kind === 'ally' ? 'female' : idt.body })) : SF.CREATION.defaultLook(e.kind === 'ally' ? 'female' : 'male'), equip: e.equip };
+  } else if (SF.WARDROBE && e.actorId && (e.kind === 'npc' || e.kind === 'mon')) {
+    const c = wdCtx(e), sig = SF.WARDROBE.outfitState(e, c);
+    if (e._fig !== undefined && e._figSig === sig) return e._fig; e._figSig = sig;
+    const D = SF.WARDROBE.resolve(e, c);
+    if (D) {
+      const look = wdLook(D), equip = wdEquip(D);   // the shirt and trousers carry their dyes as items: both renderers read them there
+      if (!equip.weapon && D.prop && N3_PROP[D.prop] && SF.ITEMS[D.prop]) equip.weapon = { id: D.prop, uid: 'npc' };
+      F = { look, equip, royal: e.role === 'king', D };
+    }
+  }
+  if (F) F.key = (SF.CREATION ? SF.CREATION.lookKey(SF.CREATION.normalizeLook(F.look)) : '') + '|' + Object.keys(F.equip).sort().map(k => { const i = F.equip[k]; return i ? k + ':' + i.id + ':' + (i.material || '') + ':' + (i.dye || '') : ''; }).join(',');
+  return e._fig = F;
+}
+/* finished figures, one strip per figure × clip × direction holding every frame of the clip (composed in one go while the piece
+   tints are fresh), least recently used first out, bounded in pixels (less on touch devices); at most PER_FRAME new strips a frame.
+   A crowd then costs one drawImage per person, as the whole-outfit sheets did. */
+const N3F = { cv: null, strips: new Map(), px: 0, MAXPX: (() => { try { return matchMedia('(pointer:coarse)').matches ? 6e6 : 14e6; } catch (_) { return 8e6; } })(), frame: -1, built: 0, PER_FRAME: 2 };
+function n3FigureFrame(e, F, clip, fr, dir) {
+  const C = HERO3D.cell[0] + 2, k = F.key + '#' + (e.downed ? 'd' : '') + clip + '#' + dir; let s = N3F.strips.get(k);
+  if (s) { N3F.strips.delete(k); N3F.strips.set(k, s); }
+  else {
+    if (N3F.frame !== NPM.frame) { N3F.frame = NPM.frame; N3F.built = 0; }
+    if (N3F.built >= N3F.PER_FRAME) return e._figCell && e._figKey === F.key ? e._figCell : null;   // over this frame's budget: the last frame drawn, else (a first sight) the whole-outfit sheet for a moment
+    N3F.built++; const n = (HERO3D.clips[clip] || { n: 1 }).n; s = document.createElement('canvas'); s.width = C * n; s.height = C; const g = s.getContext('2d'); let miss = 0;
+    for (let f = 0; f < n; f++) { const cell = n3FigureCell(F, clip, f, dir, e.downed); miss += H3.miss; if (!cell) return null; g.drawImage(cell, f * C, 0); }
+    if (!miss) { N3F.strips.set(k, s); N3F.px += s.width * C; while (N3F.px > N3F.MAXPX && N3F.strips.size > 1) { const [k0, s0] = N3F.strips.entries().next().value; N3F.strips.delete(k0); N3F.px -= s0.width * s0.height; } }   // a sheet still loading: drawn now, composed again later
+  }
+  e._figKey = F.key; return e._figCell = [s, Math.min(fr, s.width / C - 1) * C];   // [strip, x]: also what is shown while over budget
+}
+/* draw a figure frame through the player's renderer into a scratch cell (so the sitting crop and the ghost fade still apply) */
+function n3FigureCell(F, clip, fr, dir, downed) {
+  const C = HERO3D.cell[0], A = HERO3D.anchor;
+  if (!N3F.cv) { N3F.cv = document.createElement('canvas'); N3F.cv.width = N3F.cv.height = C + 2; }
+  const g = N3F.cv.getContext('2d'); g.clearRect(0, 0, C + 2, C + 2);
+  const eq = downed && F.equip.weapon ? Object.assign({}, F.equip, { weapon: null }) : F.equip; H3.miss = 0;
+  const ok = drawFigure3D(g, { look: F.look, equip: eq }, clip, fr, dir, A[0] + 1, A[1] + 1); return ok ? N3F.cv : null;
+}
 const N3_SIT = { drop: 14, top: 30, hip: 70, legs: 16 };   // sitting pose: rows of the 128-px cell (head from row 30, hips at row 70), how far the body drops, the folded leg height
 /* draw a human NPC from the 3D sheets; false → the caller draws the previous sprite */
 function drawNpc3D(g, e, x, y) {
@@ -28264,6 +28336,15 @@ function drawNpc3D(g, e, x, y) {
   const useClip = im === h3Sheet(L.body, job, clip, false) ? clip : 'Idle', f = useClip === clip ? fr : 0;
   const C = HERO3D.cell[0], A = HERO3D.anchor, dir = e.sect || 0, X = Math.round(x - A[0]), Y = Math.round(y - A[1]);
   if (e.ghost) g.globalAlpha = .75;
+  const F = !N3.wholeOnly && L.outfit !== 'royal' ? n3Figure(e) : null, cell = F && n3FigureFrame(e, F, clip, fr, dir);
+  if (cell) {   // the one-source figure (n3Figure): exactly what the paper doll paints
+    g.imageSmoothingEnabled = false; const sit = e.seated && clip === 'Idle' && !e.downed;
+    const [im, sx] = cell;
+    if (sit) { const sip = (GT * .35 + e.id * 1.9) % 6 < .45 ? -2 : 0, T0 = N3_SIT.top, HP = N3_SIT.hip, SD = N3_SIT.drop;
+      g.drawImage(im, sx + 1, 1 + HP, C, 106 - HP + 2, X, Y + HP + SD, C, N3_SIT.legs); g.drawImage(im, sx + 1, 1 + T0, C, HP - T0, X, Y + T0 + SD + sip, C, HP - T0); }
+    else g.drawImage(im, sx, 0, C + 2, C + 2, X - 1, Y - 1, C + 2, C + 2);
+    return true;
+  }
   g.imageSmoothingEnabled = false;
   const st = (L.shirt || L.trous) && job === L.job && !N3.noTint && useClip !== 'Death' ? n3Strip(L, useClip, dir, im) : null;
   const sit = e.seated && useClip === 'Idle' && !e.downed, SD = sit ? N3_SIT.drop : 0;
@@ -28277,7 +28358,7 @@ function drawNpc3D(g, e, x, y) {
   return true;
 }
 /* test and developer access */
-globalThis.__NPC3D = { N3, look: n3Look, clip: n3Clip, draw: drawNpc3D, outfitOf: n3OutfitOf, tint: n3Tint, helmJob: n3HelmJob, neckJob: n3NeckJob, beltJob: n3BeltJob, shieldJob: n3ShieldJob };
+globalThis.__NPC3D = { N3, look: n3Look, figure: n3Figure, clip: n3Clip, draw: drawNpc3D, outfitOf: n3OutfitOf, tint: n3Tint, helmJob: n3HelmJob, neckJob: n3NeckJob, beltJob: n3BeltJob, shieldJob: n3ShieldJob };
 /* ================= MATERIAL TINT (GM equipment Stage 2, GM-003): gear art takes the colour of its material =================
    A valorite plate chest is blue, a golden war axe gold, spined leather green: on the backpack and paper-doll icons, on the worn
    3D sprite (player and NPCs) and on every overlay (helmet, gorget, belt, shield, weapon). No per-material sheets and no new art:
@@ -35575,20 +35656,37 @@ function ccArtLoad() {
 }
 /* the painted figure for a look, as a 300 x 420 canvas (cached per look: the paper doll in game repaints often); null while decoding,
    then onReady runs once the layers are in */
+/* the painted trousers, found once per body from the painting itself (no extra art): opaque pixels that are neither skin nor shirt,
+   from the shirt's hem down to the boots (row 0.836 of the painting on both bodies, or sooner where saddle-brown boot leather is most of the row), leaving the shirt's
+   own light hem; with their mean brightness, so a dye keeps the painting's folds (pdShirtHex's twin for the trousers, owner 12-18) */
+function ccTrousMask(B) {
+  if (B.trous !== undefined) return B.trous; const W = SF.CREATION_ART.w, H = SF.CREATION_ART.h, F = B.fig, S = B.skin, Cm = B.cloth, m = new Uint8Array(W * H);
+  const lum = i => .299 * F[i] + .587 * F[i + 1] + .114 * F[i + 2], boot = i => { const r = F[i], g = F[i + 1], b = F[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b); return r - g > 38 && (mx - mn) / (mx + 1) > .42; };
+  let hem = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x += 2) if (Cm[(y * W + x) * 4] > 128) hem = y;
+  let sb = hem; for (let y = hem; y < Math.min(H, hem + 40); y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; if (F[i + 3] > 128 && S[i] < 64 && lum(i) > 140) sb = y; }
+  let bt = Math.round(H * .836); for (let y = hem + 40; y < bt; y++) { let n = 0, k = 0; for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; if (F[i + 3] > 128) { n++; if (boot(i)) k++; } } if (n && k / n > .5) { bt = y; break; } }
+  let ls = 0, ln = 0;
+  for (let y = hem; y < bt; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; if (F[i + 3] < 128 || Cm[i] > 64 || S[i] > 64 || (y <= sb && lum(i) > 75)) continue; m[y * W + x] = 1; ls += lum(i); ln++; }
+  B.trousMean = ln ? ls / ln : 60; return B.trous = ln ? m : null;
+}
+/* a colour lit by the painting's own brightness k (1 = the painting's mean): shadows scale it down, highlights lift it gently toward
+   white instead of multiplying past 255, so a pale skin (porcelain) keeps its features rather than burning to a flat white */
+const ccLit = (c, k) => k > 1 ? c + (255 - c) * Math.min(1, (k - 1) * .5) : c * k;
 const CCA_FIG = new Map();
 function ccPaperCanvas(look, onReady) {
   if (CCA.st !== 2) { if (onReady) (CCA.wait || (CCA.wait = [])).push(onReady); ccArtLoad(); return null; }
   const B = CCA.B[look.body === 'female' ? 'f' : 'm']; if (!B || !B.fig || !B.skin || !B.cloth) return null;
-  const lk = SF.CREATION.lookKey(look) + (look.pdShirtHex || ''); let o = CCA_FIG.get(lk); if (o) return o;   // pdShirtHex: an NPC's exact shirt dye (src/paperdoll.js pdCharOf)
+  const lk = SF.CREATION.lookKey(look) + (look.pdShirtHex || '') + '/' + (look.pdTrousHex || ''); let o = CCA_FIG.get(lk); if (o) return o;   // pdShirtHex / pdTrousHex: the worn shirt and trousers dyes (src/paperdoll.js pdCompose), as the world figure shows them
   const W = SF.CREATION_ART.w, H = SF.CREATION_ART.h, out = new Uint8ClampedArray(B.fig);
   const sk = ccHex((CR.SKIN_ID[look.skinTone] || CR.SKIN[1]).hex), cl = ccHex(look.pdShirtHex || (CR.CLOTH_ID[look.clothingColor] || CR.CLOTHING[0]).hex);
   const lum = (r, g, b) => .299 * r + .587 * g + .114 * b, sl = lum(...B.skinMean), cll = lum(...B.clothMean);
   for (let i = 0; i < out.length; i += 4) {
     const ms = B.skin[i] / 255, mc = B.cloth[i] / 255; if (!ms && !mc) continue;
     const l = lum(out[i], out[i + 1], out[i + 2]);
-    if (ms) { const k = l / sl; for (let c = 0; c < 3; c++) out[i + c] = out[i + c] * (1 - ms) + Math.min(255, sk[c] * k) * ms; }
-    if (mc) { const k = l / cll; for (let c = 0; c < 3; c++) out[i + c] = out[i + c] * (1 - mc) + Math.min(255, cl[c] * k) * mc; }
+    if (ms) { const k = l / sl; for (let c = 0; c < 3; c++) out[i + c] = out[i + c] * (1 - ms) + ccLit(sk[c], k) * ms; }
+    if (mc) { const k = l / cll; for (let c = 0; c < 3; c++) out[i + c] = out[i + c] * (1 - mc) + ccLit(cl[c], k) * mc; }
   }
+  const TM = look.pdTrousHex && ccTrousMask(B); if (TM) { const t = ccHex(look.pdTrousHex), tl = B.trousMean; for (let p = 0; p < TM.length; p++) if (TM[p]) { const i = p * 4, k = lum(out[i], out[i + 1], out[i + 2]) / tl; for (let c = 0; c < 3; c++) out[i + c] = ccLit(t[c], k); } }
   const over = (L, hex) => { if (!L) return; const t = ccHex(hex); for (let i = 0; i < out.length; i += 4) { const a = L[i + 3] / 255; if (!a) continue; const k = L[i] / 190; for (let c = 0; c < 3; c++) out[i + c] = out[i + c] * (1 - a) + Math.min(255, t[c] * k) * a; out[i + 3] = Math.max(out[i + 3], L[i + 3]); } };
   over(B.hair[look.hairStyle], (CR.HCOL_ID[look.hairColor] || CR.HAIR_COLORS[1]).hex);
   if (look.body !== 'female') over(B.beard[look.facialHairStyle], (CR.HCOL_ID[look.facialHairColor] || CR.HAIR_COLORS[1]).hex);
@@ -35943,10 +36041,22 @@ function pdJewels(g, b, q) {
   if (q.ring && !q.hands) { const [x, y] = J.finger; bead(x, y, 1.6); }
   g.restore();
 }
+/* the cloth colours the world figure wears (drawPlayer3D: h3ClothTint, h3Whole), for anyone: the shirt in its dye (else the look's
+   shirt colour), the trousers in theirs, and a robe or hooded cloak colours both, as the world figure shows it */
+function pdDyes(ch) {   // asked of the world renderer itself (h3Whole, h3ClothTint with the character standing in for P), so the two cannot differ
+  const o = {}, hx = h => typeof h === 'string' && /^#[0-9a-f]{6}$/i.test(h) ? h.toLowerCase() : null, P0 = P;
+  if (typeof h3Whole !== 'function' || typeof HERO3D === 'undefined') return o;
+  try { P = Object.assign({ equip: {}, ghost: false }, { look: ch.look || {}, equip: ch.equip || {} });
+    const wh = h3Whole(), tn = h3ClothTint();
+    if (wh && wh.mode === 'robe') o.pdShirtHex = o.pdTrousHex = hx(wh.shirt) || undefined;   // a robe or a hooded cloak: the world figure is that cloth from the shoulders down
+    else { const s0 = tn && hx(tn.s), t0 = tn && hx(tn.t); if (s0) o.pdShirtHex = s0; if (t0) o.pdTrousHex = t0; }
+  } finally { P = P0; }
+  return o;
+}
 /* ch = { look, equip, ghost } → { canvas (300 × 420), missing: [names] } or null while the art decodes */
 function pdCompose(ch, onReady) {
   if (!pdArtLoad(onReady) || typeof ccPaperCanvas !== 'function') return null;
-  const look = Object.assign(SF.CREATION.normalizeLook(ch.look || {}), ch.look && ch.look.pdShirtHex ? { pdShirtHex: ch.look.pdShirtHex } : null), b = look.body === 'female' ? 'f' : 'm', hm = ch.equip && ch.equip.head && typeof HERO3D !== 'undefined' && HERO3D.helmets && HERO3D.helmets[ch.equip.head.id];
+  const look = Object.assign(SF.CREATION.normalizeLook(ch.look || {}), pdDyes(ch)), b = look.body === 'female' ? 'f' : 'm', hm = ch.equip && ch.equip.head && typeof HERO3D !== 'undefined' && HERO3D.helmets && HERO3D.helmets[ch.equip.head.id];
   const base = ccPaperCanvas(hm ? Object.assign({}, look, { hairStyle: 'bald' }) : look, onReady); if (!base) return null;   // under a helmet the painted hair is left off, so long hair never shows through the metal (the beard stays)
   const A = SF.PAPERDOLL_ART, T = PDA.L[b] || {}, plan = pdPlan(ch.equip, ch.royal);
   const c = document.createElement('canvas'); c.width = A.w; c.height = A.h; const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
@@ -35983,18 +36093,10 @@ function pdPaint(cv, ch, onReady) {
 const PDW = { e: null, sig: '' };
 const pdIsPerson = e => !!e && e !== P && (e.kind === 'remote' || e.kind === 'ally' || e.adv || e.advOn || (e.kind === 'npc' && !!e.actorId) || (e.kind === 'mon' && !!e.actorId && SF.WARDROBE && !!SF.WARDROBE.resolve(e, wdCtx(e))));
 /* what another character looks like and wears (the same sources the world figure uses) */
-function pdCharOf(e) {
-  if (e.kind === 'remote') return { look: e.look, equip: e.equip, ghost: !!e.ghost, name: e.name, title: e.title || '' };
-  if (e.equip && (e.kind === 'ally' || e.adv || e.advOn)) {
-    const id = e.actorId || e.aid || e.name || 'ally', idt = SF.WARDROBE ? SF.WARDROBE.identityFor(id, {}) : null;
-    const look = idt ? wdLook(Object.assign({ palette: null }, idt, { body: e.kind === 'ally' ? 'female' : idt.body })) : SF.CREATION.defaultLook(e.kind === 'ally' ? 'female' : 'male');
-    return { look, equip: e.equip, ghost: !!e.ghost, name: e.name, title: e.title || (e.adv || e.advOn ? 'Adventurer' : '') };
-  }
-  const D = SF.WARDROBE && SF.WARDROBE.resolve(e, wdCtx(e)); if (!D) return null;
-  /* the shirt takes the colour the world figure's shirt is drawn in (n3Look in src/npc3d.js: a tabard's dye over mail, else the robe or shirt piece's dye), never the
-     palette's primary, which for many townsfolk is the trousers colour (owner 12-18: Nessa's doll had a cream shirt over a brown one) */
-  const look = wdLook(D), pc = D.pieces || {}, top = (pc.tunic && pc.tunic.id === 'tabard' && pc.chest ? pc.tunic : null) || pc.robe || pc.shirt, hex = (top && top.dye) || (D.palette && D.palette.p); if (hex) { look.clothingColor = pdNearestCloth(hex); look.pdShirtHex = /^#[0-9a-f]{6}$/i.test(hex) ? hex.toLowerCase() : undefined; }
-  return { look, equip: wdEquip(D), royal: e.role === 'king', ghost: false, name: e.name, title: e.title || pdRoleName(D.role, D.rank) };
+function pdCharOf(e) {   // the world figure's own source (n3Figure in src/npc3d.js): one object feeds both
+  const F = n3Figure(e); if (!F) return null;
+  const D = F.D, title = e.title || (e.adv || e.advOn ? 'Adventurer' : D ? pdRoleName(D.role, D.rank) : '');
+  return { look: F.look, equip: F.equip, royal: !!F.royal, ghost: !!e.ghost && e.kind !== 'npc', name: e.name, title };
 }
 const pdRoleName = (r, rank) => { const s = String(rank || r || '').replace(/[_-]+/g, ' ').trim(); return s ? s[0].toUpperCase() + s.slice(1) : ''; };
 function pdNearestCloth(hex) {   // the wardrobe's palette colour → the closest creator shirt colour (the painting's tunic recolour takes creator ids)
@@ -36022,6 +36124,33 @@ function renderPdWin() {
   const paint = () => { const cv = $('#pdwcv'); if (!cv || PDW.e !== e) return; if (pdPaint(cv, ch, paint)) { const m = $('#pdwmiss'); if (m) m.textContent = cv.dataset.missing ? 'Not painted yet: ' + cv.dataset.missing : ''; } };
   paint();
 }
+/* the audit (tests/paperdoll-smoke/npc_match.py): what the world figure draws against what the doll paints, slot by slot, for one
+   person; both come from n3Figure, so a difference here is a renderer gap, listed by kind. art: worn pieces with no painting yet. */
+const PD_CANON = s => s === 'ring' ? 'chain' : s === 'studded' ? 'leather' : s;
+function pdWorldMatch(e) {
+  const F = n3Figure(e); if (!F || F.royal) return null; const ch = pdCharOf(e); if (!ch) return null;
+  const P0 = P; let W;
+  try { P = Object.assign({ equip: {}, ghost: false }, { look: F.look, equip: F.equip });
+    const pcs = h3Pieces() || [], wh = h3Whole(), tn = h3ClothTint(), q = P.equip || {}, sets = {};
+    for (const j of pcs) { const m = /^piece_([a-z]+)_([a-z]+)$/.exec(j); if (m && !/^(common|work|cloth|boots|shoes)$/.test(m[1])) sets[m[2]] = m[1]; }
+    W = { sets, whole: wh ? wh.job : null, helm: n3HelmJob(q.head && q.head.id), shield: q.weapon && EQ.twoHanded(q.weapon) ? null : n3ShieldJob(q.shield && q.shield.id), weapon: !!h3Weapon(),
+      shirt: wh && wh.mode === 'robe' ? wh.shirt : tn && tn.s, trous: wh && wh.mode === 'robe' ? wh.shirt : tn && tn.t };
+  } finally { P = P0; }
+  const plan = pdPlan(ch.equip, ch.royal), dy = pdDyes(ch), sets = {}; let helm = null, shield = null;
+  for (const L of plan.layers) { let m = /^helm_(.+)$/.exec(L.k); if (m) { helm = 'helm_' + m[1]; continue; } m = /^shield_(.+)$/.exec(L.k); if (m) { shield = 'shield_' + m[1]; continue; } m = /^([a-z]+)_(chest|legs|arms|hands)$/.exec(L.k); if (m) sets[m[2]] = PD_CANON(m[1]); }
+  const wf = ch.equip.weapon && PD_WOF[ch.equip.weapon.id], Dl = { sets, helm, shield, weapon: !!(wf && SF.PAPERDOLL_ART && SF.PAPERDOLL_ART.held && SF.PAPERDOLL_ART.held[wf]),
+    shirt: dy.pdShirtHex || ((SF.CREATION.CLOTH_ID[ch.look.clothingColor] || {}).hex || '').toLowerCase(), trous: dy.pdTrousHex || null };
+  const diff = [], lc = h => h ? String(h).toLowerCase() : null;
+  for (const sl of ['chest', 'legs', 'arms', 'hands']) if (PD_CANON(W.sets[sl] || null) !== (Dl.sets[sl] || null)) diff.push(sl + ': world ' + (W.sets[sl] || 'cloth') + ', doll ' + (Dl.sets[sl] || 'cloth'));
+  if (W.helm !== Dl.helm) diff.push('head: world ' + W.helm + ', doll ' + Dl.helm);
+  if (W.shield !== Dl.shield) diff.push('shield: world ' + W.shield + ', doll ' + Dl.shield);
+  if (W.weapon !== Dl.weapon) diff.push('weapon: world ' + W.weapon + ', doll ' + Dl.weapon);
+  if (lc(W.shirt) && lc(W.shirt) !== lc(Dl.shirt)) diff.push('shirt colour: world ' + W.shirt + ', doll ' + Dl.shirt);
+  if (lc(W.trous) !== lc(Dl.trous)) diff.push('trousers colour: world ' + W.trous + ', doll ' + Dl.trous);
+  const art = W.whole && W.whole !== 'outfit_robe' ? [W.whole.replace('outfit_', '') + ' (world draws it, the doll has no painting yet)'] : [];
+  return { name: e.name, diff, art, missing: plan.missing };
+}
+globalThis.__PD = Object.assign(globalThis.__PD || {}, { match: pdWorldMatch, charOf: pdCharOf });
 function pdTick() { if (!PDW.e) return; if (!ents.includes(PDW.e)) return closePaperdoll(); if ((pdTick.n = (pdTick.n || 0) + 1) % 15 === 0) renderPdWin(); }   // gone (left, despawned, out of sight online) closes it; a change of gear repaints
 }
 </script>
