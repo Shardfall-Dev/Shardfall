@@ -260,3 +260,25 @@ Owner, on the creator's painted paperdoll: "paperdoll here is perfect but we don
 ## Dry-docking after a deck fight (owner, 2026-12-17)
 
 Asked whether an emptied body on a ship's deck should stop blocking dry-docking (gameplay audit II, #641: 0 of 36 ships could dock after deck fights), the owner chose "Empty bodies don't block": an emptied, looted body on deck no longer blocks dry-docking and is set down on the shore by the plank; a body or pile that still holds items keeps blocking, so nothing on deck vanishes with the ship (`World.shipDock`).
+
+## Public launch: proof before opening (owner, 2026-12-16 and 2026-12-17)
+
+Public Launch Masterplan V1.0 (owner brief, 2026-12-16): the objective is a stable, secure, professionally operated realm, not
+more features. `docs/launch/` holds the plan, tracker, release gates, risks and go/no-go. No gate passes without evidence;
+emulation never certifies hardware; an in-process run never certifies hosted capacity; launch never happens without the owner's
+explicit go; never sacrifice player data integrity to meet a date. Optional content (continents, cities, dungeons, castles,
+professions, big art overhauls) waits until after launch unless a defect makes it release-critical.
+
+Launch capacity (owner, 2026-12-17): "server needs to be ready for at least 100 players. maybe more". The capacity gate is 100
+concurrent players with measured headroom to about 200, on the production machine size.
+
+Private server repository (owner, 2026-12-17): not before launch. The history is already public; instead a second attacker-style
+audit runs on the release candidate and the server logs suspicious activity with thresholds held in secret configuration.
+
+Cloudflare Access (owner, 2026-12-17, "yes"): `anniabreen.com/play` (the offline test build) sits behind Cloudflare Access with
+an email one-time PIN and an allow-list he chooses, after the site records go orange cloud (`docs/launch/OWNER_STEPS.md` 4b).
+
+Production machine size (owner, 2026-12-17, "OKOK!" to the priced proposal): production runs on Fly **performance-1x, 2 GB**
+(a dedicated core, about $33–38 a month) instead of shared-cpu-1x, because the shared CPU's 6.25 % baseline runs out under 25–100
+players (`docs/launch/RISK_REGISTER.md` LR-01). `server/deploy/fly.production.toml` changes at the production setup step with
+him. Staging stays small and is resized to performance-1x only for load tests (billed per second).
