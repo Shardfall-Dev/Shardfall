@@ -60,7 +60,7 @@ None of these needs old work recovered from history. Each one needs a PR that is
 | 39 | branches without a PR that carry commits not in main: 11 code branches (all superseded), 28 documents (section 2.4) |
 | 462 | features and fixes inventoried (`inventory_claims.tsv` 93, `inventory_design.tsv` 163, `inventory_server_qa.tsv` 206) |
 | 341 | of those source-verified (`PRESENT_TESTED`); 25 present without a CI test; 29 partial; 15 unmerged; 9 fix in an open PR; 8 open bugs with no fix |
-| 23 | browser suites run against the built game in this audit (section 7) |
+| 23 | browser suites run against the built game in this audit: all pass (controls is flaky under CPU load), section 7 |
 
 ## 2. Branch and pull request reconciliation
 
@@ -262,12 +262,66 @@ By system, in short. The detailed rows are in the TSVs.
 
 ## 7. Gameplay verification
 
-See section 7 of the appendix table below. Every run used the committed `Shardfall_v0.321.html` (main `7d6a096f4`) in Chromium 1243,
+Every run used the committed `Shardfall_v0.321.html` (main `7d6a096f4`) in Chromium 1243,
 headless, through the repository's own browser suites, which drive the game as a player does (keys, clicks, windows, saves, reloads).
 Online play (two clients against a server) was not run in this audit: the server needs Postgres and Docker, and the suite runs in
 CI (`server.yml`). Real phones, a real Steam Deck and a real gamepad were not available: those rows stay unverified.
 
-<!-- GAMEPLAY-RESULTS -->
+| Suite | What it drives | Checks passed | Result |
+|---|---|---|---|
+| creation | new character wizard, presets, save replace + backup | 130 | PASS |
+| equipment | equip by material/quality, windows reopen after reload | 103 | PASS |
+| paperdoll | painted doll drawn for both bodies and materials | 40 | PASS |
+| backpack | bag modes, sort, tooltips, carry weight | 51 | PASS |
+| ui | HUD and windows on desktop and phone sizes | 103 | PASS |
+| keys | key bindings, WASD with windows | 39 | PASS |
+| controls | right-mouse walk/steer, Shift run, select/attack, war mode with windows open | 26 | PASS alone; under 3-way CPU load 2 timing checks failed ("moving the pointer while holding steers the walk"): timing-sensitive, flaky |
+| gamepad | controller walk, menus, loot window | 42 | PASS |
+| combat | melee, archery, first aid, bosses, phone play-test fight | 14 | PASS |
+| magery | casting, precast hold, targeting, cancel, spellbook migration | 17 | PASS |
+| loot | kill and loot corpses, item integrity, stealing persistence | 81 | PASS |
+| death | death, ghost, resurrection, ghost on dungeon stairs | 27 | PASS |
+| skills | skill gain, trainers, stealing | 64 | PASS |
+| craft-ui | crafting window, recipes, exceptional | 48 | PASS |
+| housing | deeds, placement, furniture, rares, offline houses | 114 | PASS |
+| ships | player ships offline | 27 | PASS |
+| stability | save/reload round trips, conservation | 32 | PASS |
+| hollowdeep | dungeon entry and levels | 19 | PASS |
+| abeerdoom | capital layout, citizens, guards, draw cost | 203 | PASS |
+| rename | v0.300 save (old name) loads in v0.321 | 6 | PASS |
+| inn_seats | townsfolk inn seats (not in CI) | 7 | PASS |
+| trade_goods | town trade goods (not in CI) | 12 | PASS |
+| perf-phone | phone frame time (not in CI) | 6 | PASS |
+
+Also run by hand: `node tests/housing.test.js` and `node tests/ships.test.js` (never run by CI): ALL PASS.
+
+**Gameplay-verified (offline build v0.321, desktop and phone viewport, Chromium):** these all passed in this audit:
+- character creation
+- equipping by material and quality
+- paper doll drawing
+- backpack
+- HUD and windows
+- keyboard and right-mouse movement
+- emulated gamepad
+- melee and archery
+- spellcasting and precasting
+- looting
+- death and resurrection
+- skill gain
+- crafting
+- housing
+- ships
+- save and reload
+- a dungeon
+- the capital
+- loading an old (v0.300) save
+
+**Not gameplay-verified in this audit:**
+- **Online play.** Two clients and a server need Postgres and Docker. CI's `server.yml` runs those suites, and staging's realm watch reports health 200 with 48 bots in the world.
+- **Real phones, a real Steam Deck and a real gamepad.** Only emulated viewports and the Gamepad API stub were used.
+- **The password-locked `/play/` build.** It is encrypted, and its password is not available here.
+- **Everything that exists only in open PRs** (section 2.2).
+
 
 ## 8. Findings
 
