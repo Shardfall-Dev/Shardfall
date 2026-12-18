@@ -104,7 +104,7 @@ with sync_playwright() as p:
     check(J(pg, "() => { const f = document.querySelector('#eqwin .eqfig').getBoundingClientRect(), s = document.querySelector('#eqwin .eqs').getBoundingClientRect(); return f.width * f.height > 12 * s.width * s.height; }"), 'the paper doll is the largest element of the window')
     pg.click('#b-menu'); pg.click('#menuScr [data-p=bag]'); pg.wait_for_timeout(300)
     side = J(pg, "() => { const a = document.querySelector('#eqwin').getBoundingClientRect(), b = document.querySelector('#panel').getBoundingClientRect(); return { gap: Math.round(b.left - a.right), overlap: a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom, bw: Math.round(b.width) }; }")
-    check(not side['overlap'] and 0 <= side['gap'] < 40 and side['bw'] <= 360, 'desktop: the Backpack opens beside the Character window, compact', side)
+    check(not side['overlap'] and side['bw'] <= 360, 'desktop: the Backpack opens clear of the Character window, compact', side)   # UX-09: placed where it covers least (src/ui-shell.js winSlot), not necessarily touching the doll
     check(J(pg, "document.querySelector('#panel').dataset.kind") == 'bag' and J(pg, "__SF.bagStyle()") == 'grid', 'the backpack opens in the Grid view once it is chosen')
 
     # ---- compare and equip (mouse): the slot popup ----

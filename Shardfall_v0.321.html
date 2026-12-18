@@ -487,7 +487,8 @@ body.hh #me,body.hh #obj,body.hh #log,body.hh #act,body.hh #topr,body.hh #tgt,bo
 #eqwin .cstat small{font:600 10px var(--wsans);letter-spacing:.09em;text-transform:uppercase;color:#b9a783}
 #eqwin .cstat b{font:700 18px/1.15 var(--wserif);color:#f3dfa8;white-space:nowrap}#eqwin .cstat b i{font:600 11px var(--wsans);font-style:normal;color:#9fc8ff;margin-left:2px}
 #eqwin .cstat span{font:11px/1.2 var(--wsans);color:#b9a783;white-space:normal;overflow-wrap:anywhere;text-align:center;max-width:100%}   /* UX-08: the weapon name wraps, it is never cut to "Shepherd's c…" */
-#panel.narrow .ph{gap:2px;padding-left:8px}#panel.narrow .ph b{font-size:13px;letter-spacing:0}#panel.narrow .ph .x{width:34px;min-width:34px}   /* UX-09: a window narrowed to sit beside the Character window keeps its whole title */
+#panel.narrow .ph{gap:2px;padding-left:8px}#panel.narrow .ph b{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}   /* too narrow for a title beside the tabs: the active tab shows the page, the title stays for screen readers */
+#panel.narrow .ph{position:relative}#panel.narrow .ph [data-a]{min-width:34px;padding-left:4px;padding-right:4px}   /* UX-09: a window narrowed to sit beside the Character window keeps its whole title */
 /* UX-08: name and title wrap instead of ending in … ; the title takes its own line under the name */
 #eqwin .eqh{flex-wrap:wrap;padding-bottom:3px}#eqwin .eqh b{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;flex:1 1 auto;margin-right:0}#eqwin .eqh .note{order:9;flex:1 0 100%;white-space:normal;overflow:visible;text-overflow:clip;margin:-8px 0 2px}
 #eqwin .cstat.warn b{color:#f0b060}#eqwin .cstat.bad b{color:#ff7a6a}

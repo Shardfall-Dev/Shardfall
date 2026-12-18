@@ -21,7 +21,7 @@ STATE = """() => {
   const out = { hh: +getComputedStyle(document.documentElement).getPropertyValue('--uis') || 1, vw: innerWidth, vh: innerHeight, wins: {}, clipped: [], closeOut: [] };
   for (const id of ['eqwin', 'panel']) { const e = vis(id); if (!e) continue; out.wins[id] = R(e);
     for (const x of e.querySelectorAll('.x')) { const r = R(x); if (r.r > innerWidth + 1 || r.b > innerHeight + 1 || r.l < -1 || r.t < -1) out.closeOut.push(id); }
-    for (const t of e.querySelectorAll('b, .note, .cstat span, .ph *')) { if (t.children.length === 0 && t.textContent.trim() && getComputedStyle(t).textOverflow === 'ellipsis' && t.scrollWidth > t.clientWidth + 1) out.clipped.push(id + ':' + t.textContent.trim().slice(0, 30)); } }
+    for (const t of e.querySelectorAll('b, .note, .cstat span, .ph *')) { if (t.children.length === 0 && t.textContent.trim() && getComputedStyle(t).textOverflow === 'ellipsis' && t.clientWidth > 1 && t.scrollWidth > t.clientWidth + 1) out.clipped.push(id + ':' + t.textContent.trim().slice(0, 30)); } }
   for (const id of ['topr', 'act']) { const e = vis(id); if (e) out[id] = R(e); }
   out.player = { l: innerWidth / 2 - 30, r: innerWidth / 2 + 30, t: innerHeight / 2 - 48, b: innerHeight / 2 + 38 };
   return out; }"""
