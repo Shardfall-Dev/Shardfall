@@ -4,6 +4,15 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Hair stays under robes and cloaks; a tabard looks like a tabard in the world
+
+- Look (player-experience QA 2026-12-18): a character in a robe or a cloak keeps its own hair and hair colour in the world. The
+  whole-outfit sheets are rendered bald, so a man in the default hairstyle went bald under them. `drawPlayer3D` now draws the
+  player's own head piece over the outfit unless a helm covers it.
+- Look: a tabard over plain clothes is drawn as the tabard outfit in the world, as its icon and the paper doll show (it drew the
+  blacksmith's work apron).
+- Test: `tests/equipment-smoke/look.py` (run by `tests/equipment-smoke/run.py`), both bodies, items put on from the backpack.
+
 ## vNEXT — Falls, hits, riding and polearm lunges are no longer cut off; Character window header fits on handhelds
 
 - Art: Death, Hit, Ride, RideRun and Polearm sheets get their own frame box (`clips.<name>.box` = width, height, anchor x, anchor y in
