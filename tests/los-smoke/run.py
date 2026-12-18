@@ -49,6 +49,7 @@ def run_view(b, label, viewport, touch, real):
         s = ev(SETUP, {'spot': spot, 'dx': dx}); check(s is not None, f'{label}: found open ground'); sim(.1)
         if wall_at is not None: ev(WALL, {'at': wall_at})
         return s
+    if touch: ev("() => { const a = document.getElementById('abar'); if (a) a.style.display = 'none'; }")   # controls C12: the two-row phone bar can sit over the creature being tapped; these checks are about line of sight
     def hold_spell():
         ev("() => { const S = __SF; S.castSlot('magery.05'); }"); sim(1.2)
         h = ev("() => { const h = __SF.P.held; return h && h.sp.id; }"); check(h == 'magery.05', f'{label}: the spell is prepared and held', h)

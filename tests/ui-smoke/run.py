@@ -377,6 +377,7 @@ with sync_playwright() as p:
         pg.evaluate("__SF.closePanel()")
         pg.evaluate("() => { const S = __SF; for (const e of S.ents.slice()) if (e.kind === 'mon') S.rmEnt(e); const m = S.spawnMon('rat', 3, 0); m.pacified = 1e9; S.refreshHud(); window.__r = m; }")
         sc = pg.evaluate("() => __SF.screenOf(window.__r)")
+        pg.evaluate("() => { document.getElementById('abar').style.display = 'none'; }")   # controls C12: the two-row phone bar can sit over a creature at this spot; this test is about the target frame
         pg.touchscreen.tap(sc['x'], sc['y'] - 12); pg.wait_for_timeout(200)
         t = pg.evaluate(TGT)
         check(t and t['n'] == 'dock rat' and 180 <= t['w'] <= 220 and t['xw'] >= 44, f'phone {vw}x{vh}: tap selects; frame 180–220 px, 44 px close', t)
