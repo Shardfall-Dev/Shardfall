@@ -70,10 +70,10 @@ Era rule: a house could hold its own forge, anvil and the like, and its people w
 
 ## Wood art (2026-12-18)
 
-The owner asked for wood textures and different colours (\"we need textures and ludo textures and different colours\"). `furniture-v1` now draws every
-wooden piece in its wood: `FW_WOODS` is the colour, `ludo/tex_<wood>.webp` the grain (only its brightness is used; `ludo/LEDGER.json`), and the metal and
-cloth pieces in `SF.FURN.PLAINART` have one painting each. `SF.FURN.PINEDEF` pieces with no recorded wood are drawn in pine; older pieces with no wood keep
-their town painting. This replaces the \"stand-ins\" note below. Backpack icons are still cut from the old paintings.
+The owner asked for wood textures in "nice colours like real wood shades" and said the park bench "looked better before". `FW_WOODS` is the colour
+(natural timber only, no fantasy tints), `furniture-v1/ludo/tex_<wood>.webp` the grain (only its brightness is used; `ludo/LEDGER.json`). `SF.FURN.WOODART`
+lists the pieces drawn in their wood; every other piece keeps its town painting, which is richer than a model would be. Do not replace a painting with a
+plainer model. `SF.FURN.PINEDEF` pieces with no recorded wood are drawn in pine. Backpack icons are still cut from the old paintings.
 
 ## CRAFT-07: the housing-goods catalogue and wood choice
 

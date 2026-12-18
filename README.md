@@ -4,10 +4,10 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
-## vNEXT — Furniture shows its wood: grain, seven distinct colours, and its own models
+## vNEXT — Furniture shows its wood: natural timber shades and grain
 
-- **Wood grain.** Each of the seven woods has its own painted grain texture (six new Ludo textures, 3 credits, plus the existing oak) and a clearly different colour.
-- **Own models.** The housing goods that borrowed a town painting now have their own Blender models, and chairs, tables, beds, chests and the other older wooden pieces are drawn in the wood they are made of (`furniture-v1`, 428 sprites). An older wooden piece with no recorded wood keeps its painting. Backpack icons are unchanged.
+- **Real wood shades.** The seven woods are honey, golden oak, pale ash, orange yew, walnut, mahogany and pale birch, with a painted grain that reads at game size (six Ludo textures, 3 credits, plus the existing oak).
+- **Wood art.** Chairs, tables, beds, chests and the other plain wooden pieces are drawn in the wood they are made of. Where the town painting is richer (the park bench, the high-backed seat, stalls, bookcases, racks and so on) the painting stays. Backpack icons are unchanged.
 
 ## v0.321 — Camp trips and adventurers walk round fences (AI audit stage 6)
 
