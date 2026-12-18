@@ -54,6 +54,9 @@
   {
    "id": "deer",
    "from": "wild-deer",
+   "at": [843, 685],
+   "spawn": [],
+   "note": "a wild herd where it lives, no spawned animals (spawned deer at the old spot fled into the shore and froze)",
    "seconds": 5,
    "dissolve": true
   },
