@@ -657,22 +657,22 @@ body.hh #me,body.hh #obj,body.hh #log,body.hh #act,body.hh #topr,body.hh #tgt,bo
 #clock{color:#cdb98f}
 #obj{color:#f2dfa8}
 #obj{margin-top:8px;margin-left:4px}#log{margin-top:14px}
-/* painted paper doll (src/paperdoll.js): the creation portrait wearing the gear; the 3D world figure sits small in the corner; anyone else's in #pdwin */
+/* painted paper doll (src/paperdoll.js): the creation portrait wearing the gear; the 3D world figure sits small in the corner; anyone else's in .pdwin */
 #eqwin .eqfig{position:relative}
 #eqwin .pdpaint{display:block;width:100%;height:auto;max-height:100%;object-fit:contain;pointer-events:none;user-select:none;filter:drop-shadow(0 3px 4px rgba(0,0,0,.55))}
 #eqwin .pdmini{position:absolute;right:3px;bottom:3px;width:40px;height:60px;border:1px solid rgba(60,40,20,.6);border-radius:3px;background:rgba(30,20,10,.28);image-rendering:pixelated;pointer-events:none}
-#pdwin[hidden]{display:none!important}
-#pdwin{position:fixed;z-index:13;right:max(8px,env(safe-area-inset-right));top:72px;width:min(270px,calc(100vw - 16px));max-height:calc(100vh - 84px);display:flex;flex-direction:column;overflow:auto;background:linear-gradient(#2c2016,#1a120b);border:1px solid #6f5631;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.6);color:#e8d8b4}
-#pdwin .pdh{cursor:move;touch-action:none;display:flex;align-items:center;gap:4px;min-height:40px;padding:0 0 0 12px;background:linear-gradient(#3e2d1f,#2a1d13);border-bottom:1px solid #6f5631;border-radius:6px 6px 0 0}
-#pdwin .pdh b{font:600 15px/1.15 var(--wserif);color:#ecd6a0;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#pdwin .x{width:40px;height:40px;font-size:23px;color:#dcc79c;background:none;border:0;cursor:pointer}
-#pdwin .pdfig{margin:8px;border:1px solid #120b05;border-radius:44% 44% 4px 4px / 16% 16% 4px 4px;background:radial-gradient(ellipse at 50% 38%,rgba(255,236,190,.22),transparent 64%),linear-gradient(#3a2b1c,#1d140c);box-shadow:inset 0 0 18px rgba(0,0,0,.75)}
-#pdwin canvas{display:block;width:100%;height:auto;filter:drop-shadow(0 3px 4px rgba(0,0,0,.55))}
-#pdwin .pdname{margin:0 10px;padding:6px 8px;border:1px solid #5c4524;border-radius:3px;background:linear-gradient(#e9dcc0,#cdbb95);color:#2a1d10;font:600 14px var(--wserif);text-align:center}
-#pdwin .pdname span{display:block;font:italic 12px var(--wserif);color:#4a3520}
-#pdwin .pdworn{display:flex;flex-wrap:wrap;gap:3px;justify-content:center;margin:8px 8px 2px}
-#pdwin .pdworn span{display:inline-flex;width:30px;height:30px;align-items:center;justify-content:center;border:1px solid #120b05;border-radius:2px;background:radial-gradient(circle at 50% 38%,#3d3024,#1c140d 80%)}
-#pdwin .pdmiss{margin:2px 10px 8px;font-size:11px;color:#a8977a;text-align:center}
+.pdwin[hidden]{display:none!important}
+.pdwin{position:fixed;z-index:13;right:max(8px,env(safe-area-inset-right));top:72px;width:min(270px,calc(100vw - 16px));max-height:calc(100vh - 84px);display:flex;flex-direction:column;overflow:auto;background:linear-gradient(#2c2016,#1a120b);border:1px solid #6f5631;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.6);color:#e8d8b4}
+.pdwin .pdh{cursor:move;touch-action:none;display:flex;align-items:center;gap:4px;min-height:40px;padding:0 0 0 12px;background:linear-gradient(#3e2d1f,#2a1d13);border-bottom:1px solid #6f5631;border-radius:6px 6px 0 0}
+.pdwin .pdh b{font:600 15px/1.15 var(--wserif);color:#ecd6a0;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pdwin .x{width:40px;height:40px;font-size:23px;color:#dcc79c;background:none;border:0;cursor:pointer}
+.pdwin .pdfig{margin:8px;border:1px solid #120b05;border-radius:44% 44% 4px 4px / 16% 16% 4px 4px;background:radial-gradient(ellipse at 50% 38%,rgba(255,236,190,.22),transparent 64%),linear-gradient(#3a2b1c,#1d140c);box-shadow:inset 0 0 18px rgba(0,0,0,.75)}
+.pdwin canvas{display:block;width:100%;height:auto;filter:drop-shadow(0 3px 4px rgba(0,0,0,.55))}
+.pdwin .pdname{margin:0 10px;padding:6px 8px;border:1px solid #5c4524;border-radius:3px;background:linear-gradient(#e9dcc0,#cdbb95);color:#2a1d10;font:600 14px var(--wserif);text-align:center}
+.pdwin .pdname span{display:block;font:italic 12px var(--wserif);color:#4a3520}
+.pdwin .pdworn{display:flex;flex-wrap:wrap;gap:3px;justify-content:center;margin:8px 8px 2px}
+.pdwin .pdworn span{display:inline-flex;width:30px;height:30px;align-items:center;justify-content:center;border:1px solid #120b05;border-radius:2px;background:radial-gradient(circle at 50% 38%,#3d3024,#1c140d 80%)}
+.pdwin .pdmiss{margin:2px 10px 8px;font-size:11px;color:#a8977a;text-align:center}
 </style></head><body>
 <canvas id="c"></canvas>
 <div id="me" class="panel" data-a="self" title="Tap to target yourself">
@@ -28436,6 +28436,37 @@ function placePanel(fresh) {
   const end = e => { if (mv && e.pointerId === mv.id) { mv = null; saveSettings(); } };
   document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end); }
 
+/* ---------- free windows: every other window moves by its title bar too, and keeps its place (Asmax 2026-12-18: "everything should move").
+   winFree(selector, title bar selector, key, raise): key names its place in SETTINGS.winPos (a string, or a function of the window
+   element); raise puts it on top of the panel and Character windows while it is dragged. A window never moved keeps its own place. */
+const FREEWIN = [];
+function winFree(sel, hd, key, raise) { FREEWIN.push({ sel, hd, key: key || (el => el.id), raise: !!raise }); }
+const winFreeKey = (f, el) => typeof f.key === 'function' ? f.key(el) : f.key;
+function winFreePlace(el, key) {
+  if (!el || el.hidden) return false; const p = winSaved(key);
+  if (!p) { if (el._free0) { Object.assign(el.style, el._free0); el._free0 = null; } return false; }   // back to its own place (Reset layout)
+  if (!el._free0) el._free0 = { left: el.style.left, top: el.style.top, right: el.style.right, bottom: el.style.bottom, transform: el.style.transform };
+  if (!SAFE.ok) readSafe();
+  el.style.right = el.style.bottom = 'auto'; el.style.transform = 'none';
+  const r = el.getBoundingClientRect(), x0 = SAFE.l + 4, y0 = SAFE.t + 4, x1 = Math.max(x0, VW - SAFE.r - r.width - 4), y1 = Math.max(y0, VH - SAFE.b - 44);   // the title bar always stays on screen
+  el.style.left = Math.round(cl(p.x, x0, x1)) + 'px'; el.style.top = Math.round(cl(p.y, y0, y1)) + 'px'; return true;
+}
+function winFreeAll() { for (const f of FREEWIN) for (const el of document.querySelectorAll(f.sel)) winFreePlace(el, winFreeKey(f, el)); }
+{ let mv = null;
+  document.addEventListener('pointerdown', e => {
+    if (SETTINGS.winMove === false || !e.target.closest || e.target.closest('button,input,select,textarea,a')) return;
+    for (const f of FREEWIN) {
+      const hd = e.target.closest(f.sel + ' ' + f.hd), el = hd && hd.closest(f.sel); if (!el) continue;
+      const r = el.getBoundingClientRect(); mv = { id: e.pointerId, el, key: winFreeKey(f, el), dx: e.clientX - r.left, dy: e.clientY - r.top };
+      try { hd.setPointerCapture(e.pointerId); } catch (_) { } if (f.raise) winRaise(el.id); e.preventDefault(); e.stopPropagation(); return;
+    }
+  }, true);   // capture: some windows stop their own pointer events from reaching the page (the GM window)
+  document.addEventListener('pointermove', e => { if (!mv || e.pointerId !== mv.id) return; winStore(mv.key, { x: Math.round(e.clientX - mv.dx), y: Math.round(e.clientY - mv.dy) }); winFreePlace(mv.el, mv.key); });
+  const end = e => { if (mv && e.pointerId === mv.id) { mv = null; saveSettings(); } };
+  document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
+  addEventListener('resize', () => winFreeAll()); }
+winFree('#menuScr', '.mh', 'menuScr');
+
 /* ---------- the menu: a compact card beside the HUD menu button; the world and the HUD stay visible ---------- */
 const MENU = { open: false, swallow: 0 };
 { const m = $('#menuScr'); if (m) for (const b of m.querySelectorAll('[data-icon]')) { const n = b.closest('.mfoot') ? 24 : 34; b.insertAdjacentHTML('afterbegin', `<i class="mico mico-${b.dataset.p}" aria-hidden="true" style="width:${n}px;height:${n}px"></i>`); }; }
@@ -28444,6 +28475,7 @@ function placeMenu() {
   const k = uiScale(), r = bt.getBoundingClientRect(), w = el.offsetWidth * k, h = el.offsetHeight * k, leftSide = r.left + r.width / 2 < VW / 2;
   let x = leftSide ? r.left : r.right - w, y = r.bottom + 6;
   if (y + h > VH - SAFE.b - 6) { x = leftSide ? r.right + 6 : r.left - w - 6; y = r.top; }   // short screens: beside the button instead of under it
+  if (winSaved('menuScr')) { winFreePlace(el, 'menuScr'); return; }   // moved by its title bar: it opens where it was left
   el.style.left = Math.round(cl(x, SAFE.l + 4, Math.max(SAFE.l + 4, VW - SAFE.r - w - 4))) + 'px'; el.style.top = Math.round(cl(y, SAFE.t + 4, Math.max(SAFE.t + 4, VH - SAFE.b - h - 4))) + 'px';
 }
 function openMenu() {
@@ -28497,7 +28529,7 @@ addEventListener('keydown', e => {
 
 /* ---------- Options → Interface ---------- */
 function resetLayout() { delete SETTINGS.winPos; delete SETTINGS.eqPos; WIN.tmp = {}; EQW.tmp = null; const pn = $('#panel'); if (pn) pn._pos = null; saveSettings(); placeAll(true); }
-function placeAll(fresh) { SAFE.ok = false; if (SETTINGS.eqOpen && !$('#eqwin').hidden) placeEqWin(); placePanel(!!fresh); placeMenu(); if (IPOP.key) placeIpop(); }
+function placeAll(fresh) { SAFE.ok = false; if (SETTINGS.eqOpen && !$('#eqwin').hidden) placeEqWin(); placePanel(!!fresh); winFreeAll(); placeMenu(); if (IPOP.key) placeIpop(); }
 Object.assign(ACT, {
   optbag: d => { SETTINGS.bagStyle = d.v === 'grid' ? 'grid' : 'classic'; saveSettings(); renderPanel(); snd('ui.page'); },
   optscale: d => { SETTINGS.uiScale = UI_SCALES.includes(+d.v) ? +d.v : 1; saveSettings(); applyUiScale(); renderPanel(); placeAll(false); },
@@ -29010,7 +29042,7 @@ function gmOpen() {
     w.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') gmClose(); });
     w.addEventListener('pointerdown', e => e.stopPropagation());
   }
-  gmRender();
+  gmRender(); if (typeof winFreePlace === 'function') winFreePlace(w, 'gmw');
 }
 function gmClose() { GM.open = false; const w = document.getElementById('gmw'); if (w) w.remove(); }
 
@@ -29234,6 +29266,7 @@ function gmChange(e) {
 }
 function gmInput(e) { if (e.target.id === 'gmq') { GM.q = e.target.value; GM._focusQ = true; gmRender(); } }
 window.__GM = { state: GM, give: gmGive, suit: gmSuit, suitIds: gmSuitIds, fit: gmFit, itemName: gmItemName, check: gmCheckPassword, open: gmOpen, close: gmClose, login: gmOpenLogin, signOut: gmSignOut, catalog: gmCatalog, places: gmPlaces };   // test hook (tests/gm-smoke); not a security boundary
+if (typeof winFree === 'function') winFree('#gmw', '.gmhd', 'gmw');   // the Game Master window moves by its title bar too
 /* ---------- Game Master item inspector (GM equipment programme, Stage 5) ----------
    A tab in the GM menu (src/gm.js) that shows everything about any worn or backpack item: id and uid, material and studs,
    quality, durability, weight, the effective armour or damage it gives this character, strength, value, where it came from
@@ -35954,8 +35987,10 @@ function pdPaint(cv, ch, onReady) {
   cv.dataset.missing = r.missing.join(', '); return true;
 }
 
-/* ---- someone else's paper doll: a read-only window (the classic double-click on a person) ---- */
-const PDW = { e: null, sig: '' };
+/* ---- someone else's paper doll: read-only windows (the classic double-click on a person). Several can be open at once (Asmax
+   2026-12-18: "at least 3"): up to PDW.max, the oldest closing to make room; each moves by its title bar and keeps its place
+   (winPos pdwin, pdwin2, ...), a new one opens down and left of the last so none hides another. Escape closes the newest. ---- */
+const PDW = { list: [], max: 4 };   // open windows, oldest first: { e, sig, el, slot }
 const pdIsPerson = e => !!e && e !== P && (e.kind === 'remote' || e.kind === 'ally' || e.adv || e.advOn || (e.kind === 'npc' && !!e.actorId) || (e.kind === 'mon' && !!e.actorId && SF.WARDROBE && !!SF.WARDROBE.resolve(e, wdCtx(e))));
 /* what another character looks like and wears (the same sources the world figure uses) */
 function pdCharOf(e) {
@@ -35975,45 +36010,48 @@ function pdNearestCloth(hex) {   // the wardrobe's palette colour → the closes
   let best = 'oatmeal', bd = 1e9; for (const c of SF.CREATION.CLOTHING) { const w = [1, 3, 5].map(i => parseInt(c.hex.slice(i, i + 2), 16)), d = w.reduce((s, x, i) => s + (x - v[i]) ** 2, 0); if (d < bd) { bd = d; best = c.id; } } return best;
 }
 function openPaperdoll(e) {
-  if (!pdIsPerson(e)) return false; PDW.e = e; PDW.sig = ''; renderPdWin(); if (typeof popOpen === 'function') popOpen('pdwin', closePaperdoll); if (typeof snd === 'function') snd('ui.open'); return true;
+  if (!pdIsPerson(e)) return false;
+  let w = PDW.list.find(x => x.e === e);
+  if (w) { if (typeof winRaise === 'function') winRaise(w.el.id); return true; }   // theirs is open already: bring it forward
+  if (PDW.list.length >= PDW.max) closePaperdoll(PDW.list[0].e);
+  const used = new Set(PDW.list.map(x => x.slot)); let slot = 0; while (used.has(slot)) slot++;
+  const prev = PDW.list[PDW.list.length - 1], el = document.createElement('div');
+  el.id = slot ? 'pdwin' + (slot + 1) : 'pdwin'; el.className = 'sfwin pdwin'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Paper doll'); document.body.appendChild(el);
+  el.addEventListener('click', ev => { if (ev.target.closest('[data-pdx]')) { ev.stopPropagation(); closePaperdoll(e); } });
+  w = { e, sig: '', el, slot }; PDW.list.push(w); renderPdWin(w); pdPlace(w, prev);
+  if (typeof popOpen === 'function') popOpen(el.id, () => closePaperdoll(e)); if (typeof snd === 'function') snd('ui.open'); return true;
 }
-function closePaperdoll() { if (!PDW.e) return; PDW.e = null; PDW.sig = ''; const el = $('#pdwin'); if (el) el.hidden = true; if (typeof popDrop === 'function') popDrop('pdwin'); if (typeof winClosed === 'function') winClosed('pdwin'); }
-function renderPdWin() {
-  let el = $('#pdwin'); const e = PDW.e;
-  if (!e) { if (el) el.hidden = true; return; }
-  if (!el) { el = document.createElement('div'); el.id = 'pdwin'; el.className = 'sfwin'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Paper doll'); document.body.appendChild(el);
-    el.addEventListener('click', ev => { if (ev.target.closest('[data-pdx]')) { ev.stopPropagation(); closePaperdoll(); } }); }
-  const ch = pdCharOf(e); if (!ch) return closePaperdoll();
+function closePaperdoll(e) {   // one person's, or every one with no argument
+  for (const w of PDW.list.filter(x => e === undefined || x.e === e)) {
+    PDW.list.splice(PDW.list.indexOf(w), 1); w.el.remove();
+    if (typeof popDrop === 'function') popDrop(w.el.id); if (typeof winClosed === 'function') winClosed(w.el.id);
+  }
+}
+function renderPdWin(w) {
+  if (!w) { for (const x of [...PDW.list]) renderPdWin(x); return; }
+  const e = w.e, el = w.el, ch = pdCharOf(e); if (!ch) return closePaperdoll(e);
   const sig = JSON.stringify([ch.name, ch.title, SF.CREATION.lookKey(SF.CREATION.normalizeLook(ch.look || {})), ch.ghost, !!ch.royal, Object.entries(ch.equip || {}).map(([k, i]) => i ? [k, i.id, i.material, i.sec, i.dye] : 0)]);
-  if (sig === PDW.sig && !el.hidden) return; PDW.sig = sig;
+  if (sig === w.sig) return; w.sig = sig;
   const worn = ch.royal ? [] : Object.entries(ch.equip || {}).filter(([, i]) => i && SF.ITEMS[i.id]);
-  el.innerHTML = `<div class="pdh sfh"><b>${esc(ch.name || 'Someone')}</b><button class="x" data-pdx aria-label="Close paper doll">×</button></div>
-    <div class="pdfig"><canvas id="pdwcv" width="300" height="420" role="img" aria-label="${esc((ch.name || 'Someone') + (ch.royal ? ' in royal armour, a crimson cape and a gold crown' : worn.length ? ' wearing ' + worn.map(([, i]) => SF.itemName(i)).join(', ') : ''))}"></canvas></div>
+  el.innerHTML = `<div class="pdh sfh"><b>${esc(ch.name || 'Someone')}</b><button class="x" data-pdx aria-label="Close ${esc(ch.name || 'this')} paper doll">×</button></div>
+    <div class="pdfig"><canvas width="300" height="420" role="img" aria-label="${esc((ch.name || 'Someone') + (ch.royal ? ' in royal armour, a crimson cape and a gold crown' : worn.length ? ' wearing ' + worn.map(([, i]) => SF.itemName(i)).join(', ') : ''))}"></canvas></div>
     <div class="pdname">${esc(ch.name || '')}${ch.title ? ' <span>' + esc(ch.title) + '</span>' : ''}</div>
-    <div class="pdworn">${worn.map(([, i]) => `<span title="${esc(SF.itemName(i))}">${bagIcon(i, 26)}</span>`).join('')}</div><p class="note pdmiss" id="pdwmiss"></p>`;
-  el.hidden = false; pdPlace(); if (typeof winOpened === 'function') winOpened('pdwin');
-  const paint = () => { const cv = $('#pdwcv'); if (!cv || PDW.e !== e) return; if (pdPaint(cv, ch, paint)) { const m = $('#pdwmiss'); if (m) m.textContent = cv.dataset.missing ? 'Not painted yet: ' + cv.dataset.missing : ''; } };
+    <div class="pdworn">${worn.map(([, i]) => `<span title="${esc(SF.itemName(i))}">${bagIcon(i, 26)}</span>`).join('')}</div><p class="note pdmiss"></p>`;
+  if (typeof winOpened === 'function' && !el.dataset.shown) { el.dataset.shown = '1'; winOpened(el.id); }
+  const paint = () => { const cv = el.querySelector('canvas'); if (!cv || !PDW.list.includes(w)) return; if (pdPaint(cv, ch, paint)) { const m = el.querySelector('.pdmiss'); if (m) m.textContent = cv.dataset.missing ? 'Not painted yet: ' + cv.dataset.missing : ''; } };
   paint();
 }
-/* the window is moved by its title bar, like the other windows (src/ui-shell.js), and keeps its place (Options > Interface: remember window places) */
-function pdPlace() {
-  const el = $('#pdwin'); if (!el || el.hidden) return; const p = typeof winSaved === 'function' ? winSaved('pdwin') : null;
-  if (!p) { el.style.left = el.style.top = ''; return; }   // never moved: the stylesheet's place (top right)
-  const r = el.getBoundingClientRect(), sf = typeof SAFE !== 'undefined' ? SAFE : { l: 0, t: 0, r: 0, b: 0 }, vw = innerWidth, vh = innerHeight;
-  const x0 = sf.l + 4, y0 = sf.t + 4, x1 = Math.max(x0, vw - sf.r - r.width - 4), y1 = Math.max(y0, vh - sf.b - 44);   // the title bar always stays on screen
-  el.style.left = Math.round(Math.min(x1, Math.max(x0, p.x))) + 'px'; el.style.top = Math.round(Math.min(y1, Math.max(y0, p.y))) + 'px'; el.style.right = 'auto';
+/* where a paper doll window sits: where you left that one (src/ui-shell.js winFree), else down and left of the newest one open,
+   else the stylesheet's place at the top right */
+const pdKey = el => el.id;
+function pdPlace(w, prev) {
+  if (typeof winFreePlace === 'function' && winFreePlace(w.el, pdKey(w.el))) return;
+  if (!prev) return; const r = prev.el.getBoundingClientRect(), me = w.el.getBoundingClientRect();
+  const x = Math.max(4, Math.min(r.left - 28, innerWidth - me.width - 4)), y = Math.max(4, Math.min(r.top + 28, innerHeight - 60));
+  Object.assign(w.el.style, { left: Math.round(x) + 'px', top: Math.round(y) + 'px', right: 'auto' });
 }
-{ let mv = null;
-  document.addEventListener('pointerdown', e => {
-    const hd = e.target.closest && e.target.closest('#pdwin .pdh'); if (!hd || e.target.closest('button,input,select,a') || (typeof SETTINGS !== 'undefined' && SETTINGS.winMove === false)) return;
-    const r = $('#pdwin').getBoundingClientRect(); mv = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top };
-    try { hd.setPointerCapture(e.pointerId); } catch (_) { } if (typeof winRaise === 'function') winRaise('pdwin'); e.preventDefault(); e.stopPropagation(); });
-  document.addEventListener('pointermove', e => { if (!mv || e.pointerId !== mv.id) return; winStore('pdwin', { x: Math.round(e.clientX - mv.dx), y: Math.round(e.clientY - mv.dy) }); pdPlace(); });
-  const end = e => { if (mv && e.pointerId === mv.id) { mv = null; if (typeof saveSettings === 'function') saveSettings(); } };
-  document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
-  addEventListener('resize', () => pdPlace());
-  if (typeof resetLayout === 'function') { const base = resetLayout; resetLayout = function () { base(); pdPlace(); }; } }   // Reset layout puts it back at the top right
-function pdTick() { if (!PDW.e) return; if (!ents.includes(PDW.e)) return closePaperdoll(); if ((pdTick.n = (pdTick.n || 0) + 1) % 15 === 0) renderPdWin(); }   // gone (left, despawned, out of sight online) closes it; a change of gear repaints
+if (typeof winFree === 'function') winFree('.pdwin', '.pdh', pdKey, true);
+function pdTick() { if (!PDW.list.length) return; for (const w of [...PDW.list]) if (!ents.includes(w.e)) closePaperdoll(w.e); if ((pdTick.n = (pdTick.n || 0) + 1) % 15 === 0) renderPdWin(); }   // gone (left, despawned, out of sight online) closes it; a change of gear repaints
 }
 </script>
 </body></html>

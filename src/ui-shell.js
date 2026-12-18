@@ -94,6 +94,37 @@ function placePanel(fresh) {
   const end = e => { if (mv && e.pointerId === mv.id) { mv = null; saveSettings(); } };
   document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end); }
 
+/* ---------- free windows: every other window moves by its title bar too, and keeps its place (Asmax 2026-12-18: "everything should move").
+   winFree(selector, title bar selector, key, raise): key names its place in SETTINGS.winPos (a string, or a function of the window
+   element); raise puts it on top of the panel and Character windows while it is dragged. A window never moved keeps its own place. */
+const FREEWIN = [];
+function winFree(sel, hd, key, raise) { FREEWIN.push({ sel, hd, key: key || (el => el.id), raise: !!raise }); }
+const winFreeKey = (f, el) => typeof f.key === 'function' ? f.key(el) : f.key;
+function winFreePlace(el, key) {
+  if (!el || el.hidden) return false; const p = winSaved(key);
+  if (!p) { if (el._free0) { Object.assign(el.style, el._free0); el._free0 = null; } return false; }   // back to its own place (Reset layout)
+  if (!el._free0) el._free0 = { left: el.style.left, top: el.style.top, right: el.style.right, bottom: el.style.bottom, transform: el.style.transform };
+  if (!SAFE.ok) readSafe();
+  el.style.right = el.style.bottom = 'auto'; el.style.transform = 'none';
+  const r = el.getBoundingClientRect(), x0 = SAFE.l + 4, y0 = SAFE.t + 4, x1 = Math.max(x0, VW - SAFE.r - r.width - 4), y1 = Math.max(y0, VH - SAFE.b - 44);   // the title bar always stays on screen
+  el.style.left = Math.round(cl(p.x, x0, x1)) + 'px'; el.style.top = Math.round(cl(p.y, y0, y1)) + 'px'; return true;
+}
+function winFreeAll() { for (const f of FREEWIN) for (const el of document.querySelectorAll(f.sel)) winFreePlace(el, winFreeKey(f, el)); }
+{ let mv = null;
+  document.addEventListener('pointerdown', e => {
+    if (SETTINGS.winMove === false || !e.target.closest || e.target.closest('button,input,select,textarea,a')) return;
+    for (const f of FREEWIN) {
+      const hd = e.target.closest(f.sel + ' ' + f.hd), el = hd && hd.closest(f.sel); if (!el) continue;
+      const r = el.getBoundingClientRect(); mv = { id: e.pointerId, el, key: winFreeKey(f, el), dx: e.clientX - r.left, dy: e.clientY - r.top };
+      try { hd.setPointerCapture(e.pointerId); } catch (_) { } if (f.raise) winRaise(el.id); e.preventDefault(); e.stopPropagation(); return;
+    }
+  }, true);   // capture: some windows stop their own pointer events from reaching the page (the GM window)
+  document.addEventListener('pointermove', e => { if (!mv || e.pointerId !== mv.id) return; winStore(mv.key, { x: Math.round(e.clientX - mv.dx), y: Math.round(e.clientY - mv.dy) }); winFreePlace(mv.el, mv.key); });
+  const end = e => { if (mv && e.pointerId === mv.id) { mv = null; saveSettings(); } };
+  document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
+  addEventListener('resize', () => winFreeAll()); }
+winFree('#menuScr', '.mh', 'menuScr');
+
 /* ---------- the menu: a compact card beside the HUD menu button; the world and the HUD stay visible ---------- */
 const MENU = { open: false, swallow: 0 };
 { const m = $('#menuScr'); if (m) for (const b of m.querySelectorAll('[data-icon]')) { const n = b.closest('.mfoot') ? 24 : 34; b.insertAdjacentHTML('afterbegin', `<i class="mico mico-${b.dataset.p}" aria-hidden="true" style="width:${n}px;height:${n}px"></i>`); }; }
@@ -102,6 +133,7 @@ function placeMenu() {
   const k = uiScale(), r = bt.getBoundingClientRect(), w = el.offsetWidth * k, h = el.offsetHeight * k, leftSide = r.left + r.width / 2 < VW / 2;
   let x = leftSide ? r.left : r.right - w, y = r.bottom + 6;
   if (y + h > VH - SAFE.b - 6) { x = leftSide ? r.right + 6 : r.left - w - 6; y = r.top; }   // short screens: beside the button instead of under it
+  if (winSaved('menuScr')) { winFreePlace(el, 'menuScr'); return; }   // moved by its title bar: it opens where it was left
   el.style.left = Math.round(cl(x, SAFE.l + 4, Math.max(SAFE.l + 4, VW - SAFE.r - w - 4))) + 'px'; el.style.top = Math.round(cl(y, SAFE.t + 4, Math.max(SAFE.t + 4, VH - SAFE.b - h - 4))) + 'px';
 }
 function openMenu() {
@@ -155,7 +187,7 @@ addEventListener('keydown', e => {
 
 /* ---------- Options → Interface ---------- */
 function resetLayout() { delete SETTINGS.winPos; delete SETTINGS.eqPos; WIN.tmp = {}; EQW.tmp = null; const pn = $('#panel'); if (pn) pn._pos = null; saveSettings(); placeAll(true); }
-function placeAll(fresh) { SAFE.ok = false; if (SETTINGS.eqOpen && !$('#eqwin').hidden) placeEqWin(); placePanel(!!fresh); placeMenu(); if (IPOP.key) placeIpop(); }
+function placeAll(fresh) { SAFE.ok = false; if (SETTINGS.eqOpen && !$('#eqwin').hidden) placeEqWin(); placePanel(!!fresh); winFreeAll(); placeMenu(); if (IPOP.key) placeIpop(); }
 Object.assign(ACT, {
   optbag: d => { SETTINGS.bagStyle = d.v === 'grid' ? 'grid' : 'classic'; saveSettings(); renderPanel(); snd('ui.page'); },
   optscale: d => { SETTINGS.uiScale = UI_SCALES.includes(+d.v) ? +d.v : 1; saveSettings(); applyUiScale(); renderPanel(); placeAll(false); },

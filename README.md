@@ -4,10 +4,13 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
-## vNEXT — Move someone else's paper doll window
+## vNEXT — Every window moves: paper dolls (several at once), the game menu, the GM window
 
-- The paper doll you open on another person can now be dragged by its title bar, like the other windows. It opens again where you left it. Options > Interface "Remember window places" decides whether that place is kept after a reload, and Reset layout puts it back at the top right.
-- Test: `tests/paperdoll-smoke/run.py` drags it and reopens it.
+- You can open other people's paper dolls side by side, up to four at once. The oldest closes to make room for a fifth. A new one opens down and left of the last one, so none hides another. Each window moves by its title bar and opens again where you left it. Escape closes the newest one first.
+- The game menu card and the Game Master window now move by their title bars too. The backpack, spellbook, skills, journal, vendors and the Character window already did.
+- Every moved place is kept under Options > Interface "Remember window places", and Reset layout puts everything back.
+- There is one shared helper for this, `winFree` in `src/ui-shell.js`.
+- Test: `tests/paperdoll-smoke/run.py` opens three paper dolls, drags one, closes them with Escape, and drags and resets the menu.
 
 ## v0.321 — Camp trips and adventurers walk round fences (AI audit stage 6)
 

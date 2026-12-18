@@ -172,8 +172,10 @@ function pdPaint(cv, ch, onReady) {
   cv.dataset.missing = r.missing.join(', '); return true;
 }
 
-/* ---- someone else's paper doll: a read-only window (the classic double-click on a person) ---- */
-const PDW = { e: null, sig: '' };
+/* ---- someone else's paper doll: read-only windows (the classic double-click on a person). Several can be open at once (Asmax
+   2026-12-18: "at least 3"): up to PDW.max, the oldest closing to make room; each moves by its title bar and keeps its place
+   (winPos pdwin, pdwin2, ...), a new one opens down and left of the last so none hides another. Escape closes the newest. ---- */
+const PDW = { list: [], max: 4 };   // open windows, oldest first: { e, sig, el, slot }
 const pdIsPerson = e => !!e && e !== P && (e.kind === 'remote' || e.kind === 'ally' || e.adv || e.advOn || (e.kind === 'npc' && !!e.actorId) || (e.kind === 'mon' && !!e.actorId && SF.WARDROBE && !!SF.WARDROBE.resolve(e, wdCtx(e))));
 /* what another character looks like and wears (the same sources the world figure uses) */
 function pdCharOf(e) {
@@ -193,42 +195,45 @@ function pdNearestCloth(hex) {   // the wardrobe's palette colour → the closes
   let best = 'oatmeal', bd = 1e9; for (const c of SF.CREATION.CLOTHING) { const w = [1, 3, 5].map(i => parseInt(c.hex.slice(i, i + 2), 16)), d = w.reduce((s, x, i) => s + (x - v[i]) ** 2, 0); if (d < bd) { bd = d; best = c.id; } } return best;
 }
 function openPaperdoll(e) {
-  if (!pdIsPerson(e)) return false; PDW.e = e; PDW.sig = ''; renderPdWin(); if (typeof popOpen === 'function') popOpen('pdwin', closePaperdoll); if (typeof snd === 'function') snd('ui.open'); return true;
+  if (!pdIsPerson(e)) return false;
+  let w = PDW.list.find(x => x.e === e);
+  if (w) { if (typeof winRaise === 'function') winRaise(w.el.id); return true; }   // theirs is open already: bring it forward
+  if (PDW.list.length >= PDW.max) closePaperdoll(PDW.list[0].e);
+  const used = new Set(PDW.list.map(x => x.slot)); let slot = 0; while (used.has(slot)) slot++;
+  const prev = PDW.list[PDW.list.length - 1], el = document.createElement('div');
+  el.id = slot ? 'pdwin' + (slot + 1) : 'pdwin'; el.className = 'sfwin pdwin'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Paper doll'); document.body.appendChild(el);
+  el.addEventListener('click', ev => { if (ev.target.closest('[data-pdx]')) { ev.stopPropagation(); closePaperdoll(e); } });
+  w = { e, sig: '', el, slot }; PDW.list.push(w); renderPdWin(w); pdPlace(w, prev);
+  if (typeof popOpen === 'function') popOpen(el.id, () => closePaperdoll(e)); if (typeof snd === 'function') snd('ui.open'); return true;
 }
-function closePaperdoll() { if (!PDW.e) return; PDW.e = null; PDW.sig = ''; const el = $('#pdwin'); if (el) el.hidden = true; if (typeof popDrop === 'function') popDrop('pdwin'); if (typeof winClosed === 'function') winClosed('pdwin'); }
-function renderPdWin() {
-  let el = $('#pdwin'); const e = PDW.e;
-  if (!e) { if (el) el.hidden = true; return; }
-  if (!el) { el = document.createElement('div'); el.id = 'pdwin'; el.className = 'sfwin'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Paper doll'); document.body.appendChild(el);
-    el.addEventListener('click', ev => { if (ev.target.closest('[data-pdx]')) { ev.stopPropagation(); closePaperdoll(); } }); }
-  const ch = pdCharOf(e); if (!ch) return closePaperdoll();
+function closePaperdoll(e) {   // one person's, or every one with no argument
+  for (const w of PDW.list.filter(x => e === undefined || x.e === e)) {
+    PDW.list.splice(PDW.list.indexOf(w), 1); w.el.remove();
+    if (typeof popDrop === 'function') popDrop(w.el.id); if (typeof winClosed === 'function') winClosed(w.el.id);
+  }
+}
+function renderPdWin(w) {
+  if (!w) { for (const x of [...PDW.list]) renderPdWin(x); return; }
+  const e = w.e, el = w.el, ch = pdCharOf(e); if (!ch) return closePaperdoll(e);
   const sig = JSON.stringify([ch.name, ch.title, SF.CREATION.lookKey(SF.CREATION.normalizeLook(ch.look || {})), ch.ghost, !!ch.royal, Object.entries(ch.equip || {}).map(([k, i]) => i ? [k, i.id, i.material, i.sec, i.dye] : 0)]);
-  if (sig === PDW.sig && !el.hidden) return; PDW.sig = sig;
+  if (sig === w.sig) return; w.sig = sig;
   const worn = ch.royal ? [] : Object.entries(ch.equip || {}).filter(([, i]) => i && SF.ITEMS[i.id]);
-  el.innerHTML = `<div class="pdh sfh"><b>${esc(ch.name || 'Someone')}</b><button class="x" data-pdx aria-label="Close paper doll">×</button></div>
-    <div class="pdfig"><canvas id="pdwcv" width="300" height="420" role="img" aria-label="${esc((ch.name || 'Someone') + (ch.royal ? ' in royal armour, a crimson cape and a gold crown' : worn.length ? ' wearing ' + worn.map(([, i]) => SF.itemName(i)).join(', ') : ''))}"></canvas></div>
+  el.innerHTML = `<div class="pdh sfh"><b>${esc(ch.name || 'Someone')}</b><button class="x" data-pdx aria-label="Close ${esc(ch.name || 'this')} paper doll">×</button></div>
+    <div class="pdfig"><canvas width="300" height="420" role="img" aria-label="${esc((ch.name || 'Someone') + (ch.royal ? ' in royal armour, a crimson cape and a gold crown' : worn.length ? ' wearing ' + worn.map(([, i]) => SF.itemName(i)).join(', ') : ''))}"></canvas></div>
     <div class="pdname">${esc(ch.name || '')}${ch.title ? ' <span>' + esc(ch.title) + '</span>' : ''}</div>
-    <div class="pdworn">${worn.map(([, i]) => `<span title="${esc(SF.itemName(i))}">${bagIcon(i, 26)}</span>`).join('')}</div><p class="note pdmiss" id="pdwmiss"></p>`;
-  el.hidden = false; pdPlace(); if (typeof winOpened === 'function') winOpened('pdwin');
-  const paint = () => { const cv = $('#pdwcv'); if (!cv || PDW.e !== e) return; if (pdPaint(cv, ch, paint)) { const m = $('#pdwmiss'); if (m) m.textContent = cv.dataset.missing ? 'Not painted yet: ' + cv.dataset.missing : ''; } };
+    <div class="pdworn">${worn.map(([, i]) => `<span title="${esc(SF.itemName(i))}">${bagIcon(i, 26)}</span>`).join('')}</div><p class="note pdmiss"></p>`;
+  if (typeof winOpened === 'function' && !el.dataset.shown) { el.dataset.shown = '1'; winOpened(el.id); }
+  const paint = () => { const cv = el.querySelector('canvas'); if (!cv || !PDW.list.includes(w)) return; if (pdPaint(cv, ch, paint)) { const m = el.querySelector('.pdmiss'); if (m) m.textContent = cv.dataset.missing ? 'Not painted yet: ' + cv.dataset.missing : ''; } };
   paint();
 }
-/* the window is moved by its title bar, like the other windows (src/ui-shell.js), and keeps its place (Options > Interface: remember window places) */
-function pdPlace() {
-  const el = $('#pdwin'); if (!el || el.hidden) return; const p = typeof winSaved === 'function' ? winSaved('pdwin') : null;
-  if (!p) { el.style.left = el.style.top = ''; return; }   // never moved: the stylesheet's place (top right)
-  const r = el.getBoundingClientRect(), sf = typeof SAFE !== 'undefined' ? SAFE : { l: 0, t: 0, r: 0, b: 0 }, vw = innerWidth, vh = innerHeight;
-  const x0 = sf.l + 4, y0 = sf.t + 4, x1 = Math.max(x0, vw - sf.r - r.width - 4), y1 = Math.max(y0, vh - sf.b - 44);   // the title bar always stays on screen
-  el.style.left = Math.round(Math.min(x1, Math.max(x0, p.x))) + 'px'; el.style.top = Math.round(Math.min(y1, Math.max(y0, p.y))) + 'px'; el.style.right = 'auto';
+/* where a paper doll window sits: where you left that one (src/ui-shell.js winFree), else down and left of the newest one open,
+   else the stylesheet's place at the top right */
+const pdKey = el => el.id;
+function pdPlace(w, prev) {
+  if (typeof winFreePlace === 'function' && winFreePlace(w.el, pdKey(w.el))) return;
+  if (!prev) return; const r = prev.el.getBoundingClientRect(), me = w.el.getBoundingClientRect();
+  const x = Math.max(4, Math.min(r.left - 28, innerWidth - me.width - 4)), y = Math.max(4, Math.min(r.top + 28, innerHeight - 60));
+  Object.assign(w.el.style, { left: Math.round(x) + 'px', top: Math.round(y) + 'px', right: 'auto' });
 }
-{ let mv = null;
-  document.addEventListener('pointerdown', e => {
-    const hd = e.target.closest && e.target.closest('#pdwin .pdh'); if (!hd || e.target.closest('button,input,select,a') || (typeof SETTINGS !== 'undefined' && SETTINGS.winMove === false)) return;
-    const r = $('#pdwin').getBoundingClientRect(); mv = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top };
-    try { hd.setPointerCapture(e.pointerId); } catch (_) { } if (typeof winRaise === 'function') winRaise('pdwin'); e.preventDefault(); e.stopPropagation(); });
-  document.addEventListener('pointermove', e => { if (!mv || e.pointerId !== mv.id) return; winStore('pdwin', { x: Math.round(e.clientX - mv.dx), y: Math.round(e.clientY - mv.dy) }); pdPlace(); });
-  const end = e => { if (mv && e.pointerId === mv.id) { mv = null; if (typeof saveSettings === 'function') saveSettings(); } };
-  document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
-  addEventListener('resize', () => pdPlace());
-  if (typeof resetLayout === 'function') { const base = resetLayout; resetLayout = function () { base(); pdPlace(); }; } }   // Reset layout puts it back at the top right
-function pdTick() { if (!PDW.e) return; if (!ents.includes(PDW.e)) return closePaperdoll(); if ((pdTick.n = (pdTick.n || 0) + 1) % 15 === 0) renderPdWin(); }   // gone (left, despawned, out of sight online) closes it; a change of gear repaints
+if (typeof winFree === 'function') winFree('.pdwin', '.pdh', pdKey, true);
+function pdTick() { if (!PDW.list.length) return; for (const w of [...PDW.list]) if (!ents.includes(w.e)) closePaperdoll(w.e); if ((pdTick.n = (pdTick.n || 0) + 1) % 15 === 0) renderPdWin(); }   // gone (left, despawned, out of sight online) closes it; a change of gear repaints
