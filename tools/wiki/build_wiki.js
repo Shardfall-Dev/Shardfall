@@ -175,6 +175,7 @@ ${table(['Input', 'Action'], [
   ['<kbd>Tab</kbd>', 'War mode / peace mode: you only attack in war mode, with your weapon raised'],
   ['<kbd>Space</kbd>', 'Attack your target (takes war mode first); again to stop'],
   ['<kbd>Q</kbd> / <kbd>Shift</kbd>+<kbd>Q</kbd>', 'Next / previous hostile target in sight (it only selects: never attacks, casts or changes your last target)'],
+  ['<kbd>Shift</kbd>+<kbd>E</kbd>', 'Next person in sight: townsfolk, guards, merchants, adventurers, your hireling and other players (it only selects)'],
   ['<kbd>T</kbd>', 'Target current: release a held spell (or a skill waiting for its target) on what you have selected'],
   ['<kbd>G</kbd>', 'Last target: release a held spell on the last one you cast at, attacked or bandaged, even with someone else selected; with nothing held, select it again'],
   ['<kbd>Shift</kbd>+<kbd>G</kbd>', 'Target self: release a held healing or helpful spell on yourself (never a harmful one); with nothing held, select yourself'],
@@ -185,7 +186,7 @@ ${table(['Input', 'Action'], [
   ['Double-click a person', 'In peace mode, open their paper doll: what they are wearing'],
   ['<kbd>L</kbd> <kbd>P</kbd> <kbd>K</kbd> <kbd>M</kbd> <kbd>O</kbd>', 'Journal, spellbook, skills, world map, options'],
   ['<kbd>Enter</kbd>', 'Say something (the words appear over your head)'],
-  ['<kbd>Esc</kbd>', 'Cancel, clear target, close a window'],
+  ['<kbd>Esc</kbd>', 'Cancel, clear target, close a window. A held spell or a waiting target goes first, even with windows open; the next press closes the window'],
 ])}
 <h2>Phone and tablet</h2>
 ${table(['Input', 'Action'], [
@@ -227,7 +228,7 @@ ${table(['Button', 'Action'], [
   ['<b>LT</b> + <b>RT</b> held', 'Utility: recall, potion, spellbook, backpack, mount, taming, blacksmithing, mining'],
   ['<b>RB</b> / <b>LB</b> tap', 'Next hostile / next friend (selects only, never attacks)'],
   ['<b>RB</b> + D-pad or right stick', 'Hostiles: previous, next, nearest, last; the right stick picks the one in that direction'],
-  ['<b>LB</b> + D-pad', 'Party members, your pets, friends'],
+  ['<b>LB</b> + D-pad or right stick', 'Party members, your pets, friends; the right stick picks the person in that direction (townsfolk, players, your hireling)'],
   ['<b>LB</b> + <b>RB</b>', 'D-pad left / right changes the set; B backpack, Y character, A skills, X spellbook, up journal, down say something'],
   ['Right stick', 'Move the highlight in a window; aim a thrown flask or a ground spell (A places it)'],
   ['<b>View</b> / <b>Start</b>', 'World map / Options'],

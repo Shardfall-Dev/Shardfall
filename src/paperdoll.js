@@ -208,8 +208,11 @@ const pdIsPerson = e => !!e && e !== P && (e.kind === 'remote' || e.kind === 'al
 /* what another character looks like and wears (the same sources the world figure uses) */
 function pdCharOf(e) {   // the world figure's own source (n3Figure in src/npc3d.js): one object feeds both
   const F = n3Figure(e); if (!F) return null;
-  const D = F.D, title = e.title || (e.adv || e.advOn ? 'Adventurer' : D ? pdRoleName(D.role, D.rank) : '');
-  return { look: F.look, equip: F.equip, royal: !!F.royal, ghost: !!e.ghost && e.kind !== 'npc', name: e.name, title };
+  /* QA-15 (PR #690): a townsperson is named and titled here exactly as on the target card (hud-ui.js npcLabel: "Rosamund Thorne",
+     "Pilgrim"), not by the wardrobe's clothing family ("Villager") */
+  const nl = e.kind === 'npc' && !e.title && typeof npcLabel === 'function' ? npcLabel(e) : null;
+  const D = F.D, title = e.title || (e.adv || e.advOn ? 'Adventurer' : nl ? nl[1] : D ? pdRoleName(D.role, D.rank) : '');
+  return { look: F.look, equip: F.equip, royal: !!F.royal, ghost: !!e.ghost && e.kind !== 'npc', name: nl ? nl[0] : e.name, title };
 }
 const pdRoleName = (r, rank) => { const s = String(rank || r || '').replace(/[_-]+/g, ' ').trim(); return s ? s[0].toUpperCase() + s.slice(1) : ''; };
 function pdNearestCloth(hex) {   // the wardrobe's palette colour → the closest creator shirt colour (the painting's tunic recolour takes creator ids)
@@ -280,8 +283,13 @@ globalThis.__PD = Object.assign(globalThis.__PD || {}, { match: pdWorldMatch, ch
 const pdKey = el => el.id;
 function pdPlace(w, prev) {
   if (typeof winFreePlace === 'function' && winFreePlace(w.el, pdKey(w.el))) return;
-  if (!prev) return; const r = prev.el.getBoundingClientRect(), me = w.el.getBoundingClientRect();
-  const x = Math.max(4, Math.min(r.left - 28, innerWidth - me.width - 4)), y = Math.max(4, Math.min(r.top + 28, innerHeight - 60));
+  const me = w.el.getBoundingClientRect(); let x = me.left, y = me.top;
+  if (prev) { const r = prev.el.getBoundingClientRect(); x = Math.max(4, Math.min(r.left - 28, innerWidth - me.width - 4)); y = Math.max(4, Math.min(r.top + 28, innerHeight - 60)); }
+  /* QA-13 (PR #690): never over the minimap and the menu button (the stylesheet's place is under the top right corner, but the
+     desktop minimap is taller than that): it starts just below them */
+  const tr = document.getElementById('topr'), t = tr && tr.getBoundingClientRect();
+  if (t && t.width && x < t.right && x + me.width > t.left && y < t.bottom + 6) y = Math.min(t.bottom + 8, Math.max(4, innerHeight - 60));
+  if (!prev && y === me.top) return;   // its own place is clear: leave the stylesheet's
   Object.assign(w.el.style, { left: Math.round(x) + 'px', top: Math.round(y) + 'px', right: 'auto' });
 }
 if (typeof winFree === 'function') winFree('.pdwin', '.pdh', pdKey, true);
