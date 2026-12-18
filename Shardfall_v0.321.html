@@ -20374,7 +20374,7 @@ function throwFlask(pt, id) {
   const f = { k: 'flask', sx: P.x, sy: P.y, x: pt.x, y: pt.y, r: c.radius, t0: GT, until: GT + c.fuse + .5 }; EFX.push(f);
   at(c.fuse, () => { FX.push({ k: 'boom', x: pt.x, y: pt.y, r: c.radius, t0: GT, dur: .5 }); sndAt('combat.blast', pt); const dmg = c.blast + Math.round(5 * sv('alchemy') / 100); for (const m of ents.slice()) if (m.kind === 'mon' && alive(m) && Math.hypot(m.x - pt.x, m.y - pt.y) <= c.radius) damageMon(m, dmg, 'phys', P, { area: 1 }); if (Math.hypot(P.x - pt.x, P.y - pt.y) <= c.radius) damagePlayer(Math.round(dmg / 2), null, 'phys', { area: 1 }); });
 }
-function eat(id, uid) { const pz = uid ? findU(P.pack, uid) : P.pack.items.find(i => i.id === id && !i.poison) || P.pack.items.find(i => i.id === id); if (!pz || pz.id !== id) return;   /* uid: the very stack chosen in the backpack (v0.61.3); none (the hotbar): clean food first */ const lvl = pz.poison || 0; if (pz.qty > 1) { pz.qty--; P.pack.ver++; } else { P.pack.items.splice(P.pack.items.indexOf(pz), 1); P.pack.ver++; }
+function eat(id, uid) { const pz = uid ? findU(P.pack, uid) : P.pack.items.find(i => i.id === id && !i.poison) || P.pack.items.find(i => i.id === id && !eqTainted(i)); if (!uid && !pz && P.pack.items.some(i => i.id === id)) return log('Only tainted ' + SF.ITEMS[id].n.toLowerCase() + ' is left. Eat it from your backpack if you mean to.', '#ffb070'); if (!pz || pz.id !== id) return;   /* uid: the very stack chosen in the backpack (v0.61.3); none (the hotbar or a key): clean food only (controls C7: a shortcut never picks a stack you know is tainted) */ const lvl = pz.poison || 0; if (pz.qty > 1) { pz.qty--; P.pack.ver++; } else { P.pack.items.splice(P.pack.items.indexOf(pz), 1); P.pack.ver++; }
   if (lvl) { applyPoison(P, Math.min(4, lvl)); log('The food tastes strange…', '#7be07b'); } snd('item.eat', { key: 'P' }); P.fed = GT + SF.fedFor(pz); log('You eat. Out of combat you recover health faster for 5 minutes.', '#7ee08a'); }
 function hide() {
   if (P.ghost || P.hidden) return; if (cdLeft('hide') > 0) return log('You must wait to perform another action (' + Math.ceil(cdLeft('hide')) + ' s).');
@@ -20425,12 +20425,13 @@ const HOTBAR_SLOTS = 12, HOTBAR_PAGES = HOTBAR_SLOTS / 3;
 function hotbarFill(c) { if (!Array.isArray(c.hotbar)) c.hotbar = []; while (c.hotbar.length < HOTBAR_SLOTS) c.hotbar.push(null); return c.hotbar; }
 function useSlot(i) { const s = P.hotbar[i]; if (!s) { openPanel('bag'); return; } return useEntry(s); }
 function useEntry(s) {   // one hotbar-style entry {k, id}: also what a bound key runs (src/keys.js)
+  if (s.k === 'eq') return eqRunEntry(s);   // controls C7: this very item (src/equipslots.js)
   if (s.k === 'spell') return castSlot(s.id);
   if (s.k === 'act' && ABIL[s.id]) return ABIL[s.id].fn();
   if (s.k === 'act') return ({ hide, track, meditate, brace: () => log('Braced Guard is retired: Anniabreen has no pressed combat abilities (Weapon System V1.1). Parries and Riposte happen on their own.', '#ffb070') }[s.id] || (() => { }))();
   if (s.k === 'item') { if (s.id === 'bandage') return firstAid(P); if (SF.CONSUMABLES[s.id]) return useConsumable(s.id); if (SF.ITEMS[s.id].use === 'eat') return eat(s.id); }
 }
-function slotLabel(s) { if (!s) return ['+', 'empty']; if (s.k === 'spell') return [SF.SPELL[s.id].n, SF.SPELL[s.id].mp + ' mp']; if (s.k === 'act') return [ABIL[s.id] ? ABIL[s.id].n : { hide: 'Hide', track: 'Track', meditate: 'Meditate', brace: 'Brace' }[s.id], ABIL[s.id] && ABIL[s.id].cd && P.cdA && P.cdA[s.id] > GT ? Math.ceil(P.cdA[s.id] - GT) + 's' : '']; return [s.id === 'bandage' ? 'Bandage self' : SF.ITEMS[s.id].n.replace('Healing draught', 'Draught'), '×' + SF.count(P.pack, s.id)]; }
+function slotLabel(s) { if (!s) return ['+', 'empty']; if (s.k === 'eq') { const f = eqFind(s.ref); return [f.it ? SF.itemName(f.it) : (SF.ITEMS[s.id] || { n: '?' }).n, f.where === 'equip' ? 'worn' : f.where === 'pack' ? '' : 'missing']; } if (s.k === 'spell') return [SF.SPELL[s.id].n, SF.SPELL[s.id].mp + ' mp']; if (s.k === 'act') return [ABIL[s.id] ? ABIL[s.id].n : { hide: 'Hide', track: 'Track', meditate: 'Meditate', brace: 'Brace' }[s.id], ABIL[s.id] && ABIL[s.id].cd && P.cdA && P.cdA[s.id] > GT ? Math.ceil(P.cdA[s.id] - GT) + 's' : '']; return [s.id === 'bandage' ? 'Bandage self' : SF.ITEMS[s.id].n.replace('Healing draught', 'Draught'), '×' + SF.count(P.pack, s.id)]; }
 
 /* ---------- world interaction: gather, skin, fish, loot, NPCs, shrines, stations ---------- */
 function nodeAt(x, y) { const t = tAt(x, y); return NODE[t] ? { kind: 'node', x, y, t, skill: NODE[t], name: NODE_NAME[t] } : abMineNode(x, y, t); }   // v0.77: the King's Mine is mined UO-style, mountain and floor (src/abeerdoom.js)
@@ -24314,7 +24315,7 @@ function wipeRefused() {
   saveLock(SAVE.expect === undefined ? 'tab' : 'replaced');
   return 'The saved game now belongs to another tab or character, so nothing was deleted. Reload to continue with it.';
 }
-function saveExportNow() { if (!P) return; try { exportSave(JSON.stringify(saveData()), 'Anniabreen_' + String(P.name || 'character').replace(/[^\p{L}\p{N}_-]+/gu, '_') + '_unsaved.json'); } catch (e) { console.warn(e); } }
+function saveExportNow() { if (!P || ONW) return;   /* online the server holds the character: no local export (it would carry server item ids) */ try { exportSave(JSON.stringify(saveData()), 'Anniabreen_' + String(P.name || 'character').replace(/[^\p{L}\p{N}_-]+/gu, '_') + '_unsaved.json'); } catch (e) { console.warn(e); } }
 function saveData() {
   {
     const c = {}; for (const k of ['name', 'x', 'y', 'str', 'dex', 'int', 'hp', 'stam', 'mana', 'skills', 'pack', 'bank', 'equip', 'look', 'bound', 'quest', 'freeLessons', 'hotbar', 'ghost', 'ghostAt', 'gainLog', 'recipeN', 'cx', 'skillPool', 'combatMig', 't2aMig', 'camp', 'eqMig', 'bandSeq', 'bandDone', 'lowerRank', 'statLocks', 'charId', 'created', 'report', 'deathSafe', 'greenhand', 'stabled', 'mount']) c[k] = P[k];   // stabled: UOR-5a, pets kept at the stables (src/stables.js)
@@ -28631,6 +28632,7 @@ function kbDefs() {   // every bindable action: [id, name, defaultKey, category,
   for (let i = 1; i <= HOTBAR_SLOTS; i++) out.push(['slot:' + i, 'Action bar slot ' + i, KB_SLOT_KEYS[i - 1] || null, 'Action bars', false, null]);
   try { for (const sp of MG.SPELLS) if (knownSpells().has(sp.id)) out.push(['spell:' + sp.id, sp.n, null, 'Magery', false, null]); } catch (_) { }
   if (typeof tgtDefs === 'function') for (const d of tgtDefs()) out.push([d[0], d[1], d[2], 'Targeting', false, null]);   // controls C8 + C9 (src/targeting.js)
+  if (typeof eqDefs === 'function') for (const d of eqDefs()) out.push(d);   // controls C7: each owned item by itself (src/equipslots.js)
   try { for (const [id, n] of ABIL_LIST) if (ABIL[id] || ['hide', 'track', 'meditate'].includes(id)) out.push(['act:' + id, n.replace(/ \(.*\)$/, ''), null, kbCatOf('act:' + id), false, null]); } catch (_) { }
   return out;
 }
@@ -28735,6 +28737,7 @@ function inputOffline(id) {
   if (id === 'act:firstaid') return firstAid(P);
   if (id === 'act:ride') return rideToggle();   // UOR-5c (src/mounts.js)
   if (kind === 'spell') return castSlot(what);
+  if (kind === 'eq') return eqRun(what);   // controls C7: this very item (src/equipslots.js)
   if (kind === 'act') return useEntry({ k: 'act', id: what });
 }
 /* online: only the server's own commands (src/online.js). Nothing here may reach an offline rule: what the server does not run yet says so */
@@ -28752,6 +28755,7 @@ function inputOnline(id) {
   if (id === 'act:firstaid') return ONW.items ? owUse('bandage') : inputNo('Bandaging');
   if (id === 'act:ride') return ONW.pets ? rideToggle() : inputNo('Riding');
   if (kind === 'spell') return castSlot(what);   // magic.js castSlot -> owCast when online
+  if (kind === 'eq') return ONW.items ? eqRun(what) : inputNo('Equipping');   // controls C7: the server's equip command for this very item
   if (kind === 'act') return owRunEntry({ k: 'act', id: what });
 }
 /* walking and running read these from the key handlers (src/game.js, and the online capture in src/online.js) */
@@ -29133,6 +29137,7 @@ const abPhone = () => VW < 900 && VH < 520;   // a phone held sideways: smaller 
 /* what a slot shows and says: one description per entry, shared by the picture, the tooltip and the state classes */
 function abInfo(s) {
   if (!s) return null;
+  if (s.k === 'eq') return eqInfo(s);   // controls C7: one exact item (src/equipslots.js)
   const o = { name: '', sub: '', desc: '', qty: '', cd: 0, cdMax: 0, icon: '', url: '', flags: [] };
   if (s.k === 'spell') {
     const sp = (typeof MG !== 'undefined' && MG.SPELL[s.id]) || SF.SPELL[s.id]; if (!sp) { o.name = s.id; o.flags.push('missing'); o.desc = 'This spell is no longer in the game.'; return o; }
@@ -29154,7 +29159,7 @@ function abInfo(s) {
   }
   if (s.k === 'item') {
     const d = SF.ITEMS[s.id]; if (!d) { o.name = s.id; o.flags.push('missing'); o.desc = 'This item is no longer in the game.'; return o; }
-    o.name = s.id === 'bandage' ? 'Bandage self' : d.n; const n = SF.count(P.pack, s.id); o.qty = n > 0 ? String(n) : '0'; o.sub = 'in your backpack: ' + n;
+    o.name = s.id === 'bandage' ? 'Bandage self' : d.n; const n = d.use === 'eat' ? eqCleanCount(s.id) : SF.count(P.pack, s.id); /* food: clean stacks only (a shortcut never eats a tainted one) */ o.qty = n > 0 ? String(n) : '0'; o.sub = 'in your backpack: ' + n;
     o.desc = AB_DESC[s.id] || (SF.CONSUMABLES[s.id] ? 'Use one from your backpack.' : d.use === 'eat' ? 'Eat one from your backpack.' : 'Use from your backpack.');
     if (n < 1) o.flags.push('missing');
     const c = SF.CONSUMABLES[s.id]; if (c && P.cd && (P.cd[c.fam] || 0) > GT) { o.cd = P.cd[c.fam] - GT; o.cdMax = c.cd; }
@@ -29184,6 +29189,7 @@ body.online:not(.online-items) #abar{display:none}
 .abs .abt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 15px var(--px);color:#fff;text-shadow:0 0 4px #000;pointer-events:none}
 .abs.nomana .abi{filter:brightness(.55) saturate(.6) hue-rotate(-20deg)}.abs.nomana{box-shadow:0 0 0 1px #4a5aa8,0 2px 5px rgba(0,0,0,.6)}
 .abs.missing .abi{filter:grayscale(1) brightness(.5)}.abs.missing .abq{color:#ff9a6a}
+.abs.equipped::after{content:'';position:absolute;right:2px;top:2px;width:0;height:0;border-left:9px solid transparent;border-top:9px solid #d8b25a;filter:drop-shadow(0 0 1px #000);pointer-events:none}.abs.equipped .abk{color:#ffe7a0}
 .abs.active{box-shadow:0 0 0 1px #7ee08a,0 0 10px rgba(126,224,138,.7)}
 .abs.pend{box-shadow:0 0 0 1px #f0c040,0 0 12px rgba(240,192,64,.85);animation:abpend 1s ease-in-out infinite alternate}
 @keyframes abpend{to{box-shadow:0 0 0 1px #f0c040,0 0 4px rgba(240,192,64,.4)}}
@@ -29237,16 +29243,17 @@ function abRefresh() {
     if (ABX.sig[i] === sig) continue; ABX.sig[i] = sig;
     const ic = b.querySelector('.abi'), q = b.querySelector('.abq'), c = b.querySelector('.abc'), t = b.querySelector('.abt');
     b.classList.toggle('empty', !inf);
-    for (const f of ['nomana', 'missing', 'active', 'prep', 'held']) b.classList.toggle(f, !!(inf && inf.flags.includes(f)));
+    for (const f of ['nomana', 'missing', 'active', 'prep', 'held', 'equipped']) b.classList.toggle(f, !!(inf && inf.flags.includes(f)));
     b.classList.toggle('pend', ABX.pend === i); b.disabled = false;
     b.querySelector('.abk').textContent = kl;
     if (!inf) { ic.innerHTML = ''; ic.style.backgroundImage = ''; q.textContent = ''; c.hidden = true; t.textContent = ''; b.setAttribute('aria-label', 'Slot ' + (i + 1) + ', empty' + (kl ? ', key ' + kl : '')); b.draggable = false; continue; }
     b.draggable = !abPref().lock;
     if (inf.url) { ic.innerHTML = ''; ic.style.backgroundImage = `linear-gradient(rgba(8,12,24,.05),rgba(8,12,24,.35)),url(${inf.url})`; }
     else if (s.k === 'item' && SF.ITEMS[s.id]) { ic.style.backgroundImage = ''; ic.innerHTML = bagIcon({ id: s.id }, 34); }
+    else if (s.k === 'eq' && SF.ITEMS[s.id]) { ic.style.backgroundImage = ''; ic.innerHTML = bagIcon(inf.item || { id: s.id }, 34); }
     else { ic.style.backgroundImage = ''; ic.innerHTML = `<span class="abg">${esc(inf.icon || '?')}</span>`; }
     q.textContent = inf.qty; c.hidden = !inf.cd; if (inf.cd) c.style.transform = 'scaleY(' + Math.min(1, inf.cd / (inf.cdMax || inf.cd)) + ')'; t.textContent = inf.cd ? Math.ceil(inf.cd) : '';
-    b.setAttribute('aria-label', 'Slot ' + (i + 1) + ': ' + inf.name + (inf.qty ? ', ' + inf.qty + ' left' : '') + (kl ? ', key ' + kl : '') + (inf.flags.includes('missing') ? ', unavailable' : '') + (inf.flags.includes('nomana') ? ', not enough mana' : ''));
+    b.setAttribute('aria-label', 'Slot ' + (i + 1) + ': ' + inf.name + (inf.qty ? ', ' + inf.qty + ' left' : '') + (kl ? ', key ' + kl : '') + (inf.flags.includes('equipped') ? ', equipped' : '') + (inf.flags.includes('missing') ? ', unavailable' : '') + (inf.flags.includes('nomana') ? ', not enough mana' : ''));
   }
   abApplyLayout();
 }
@@ -29256,7 +29263,8 @@ function abTip(i) {
   const inf = abInfo(P.hotbar[i]), kl = abKeyLabel(i), t = ABX.tipEl; if (!t) return;
   let h; if (!inf) h = `<b>Slot ${i + 1}</b>Empty. Right-click or hold to choose an action, or drag a spell, ability or item here.${kl ? ` <kbd>${esc(kl)}</kbd>` : ''}`;
   else { h = `<b>${esc(inf.name)}</b>${esc(inf.desc)}`; if (inf.sub) h += `<br>${esc(inf.sub)}`; if (inf.cd) h += `<br>Ready in ${Math.ceil(inf.cd)} s`;
-    if (inf.flags.includes('nomana')) h += '<br><span class="w">Not enough mana.</span>'; if (inf.flags.includes('missing')) h += '<br><span class="w">' + (P.hotbar[i].k === 'item' ? 'None in your backpack.' : 'Not available.') + '</span>';
+    if (inf.flags.includes('nomana')) h += '<br><span class="w">Not enough mana.</span>'; if (inf.flags.includes('missing')) h += '<br><span class="w">' + esc(inf.why || (P.hotbar[i].k === 'item' ? 'None in your backpack.' : 'Not available.')) + '</span>';
+    if (inf.flags.includes('equipped')) h += '<br>Equipped now.';
     if (kl) h += `<br>Key <kbd>${esc(kl)}</kbd>`; }
   t.innerHTML = h; t.hidden = false; const r = ABX.slots[i].getBoundingClientRect(), w = t.offsetWidth, hh = t.offsetHeight;
   t.style.left = Math.max(4, Math.min((VW || innerWidth) - w - 4, r.left + r.width / 2 - w / 2)) + 'px'; t.style.top = Math.max(4, r.top - hh - 8) + 'px';
@@ -29265,15 +29273,19 @@ function abTipHide() { if (ABX.tipEl) ABX.tipEl.hidden = true; }
 
 /* ---------- setting a slot ---------- */
 function abSet(i, entry) {   // one place writes a slot; online the page's own sync sends the whole bar to the server (src/online.js owHotbarSend)
-  if (!P) return; hotbarFill(P); P.hotbar[i] = entry ? { k: entry.k, id: entry.id } : null; ABX.sig[i] = null;
+  if (!P) return; hotbarFill(P); P.hotbar[i] = entry ? (entry.k === 'eq' ? { k: 'eq', id: entry.id, ref: entry.ref } : { k: entry.k, id: entry.id }) : null; ABX.sig[i] = null;
   if (!ONW) { try { save(); } catch (_) { } } refreshHud();
 }
 function abSwap(a, b) { if (a === b) return; hotbarFill(P); const t = P.hotbar[a]; P.hotbar[a] = P.hotbar[b]; P.hotbar[b] = t; ABX.sig[a] = ABX.sig[b] = null; if (!ONW) { try { save(); } catch (_) { } } refreshHud(); }
 const abUsable = id => id === 'bandage' || !!SF.CONSUMABLES[id] || !!(SF.ITEMS[id] && SF.ITEMS[id].use === 'eat');
 function abDropItem(src, i) {   // a backpack item onto a slot: a shortcut to its kind; the item stays where it is
-  const [k, v] = src.split(':'); if (k !== 'pack') { log('Worn gear cannot be placed on the bar yet.', '#ffb070'); return; }
-  const it = findU(P.pack, v); if (!it) return;
-  if (!abUsable(it.id)) { log(SF.itemName(it) + ' has no use to put on the bar. Weapons and armour come later.', '#ffb070'); return; }
+  const [k, v] = src.split(':'); if (k !== 'pack' && k !== 'eq') return;
+  const it = k === 'eq' ? P.equip[v] : findU(P.pack, v); if (!it) return;
+  if (SF.ITEMS[it.id] && SF.ITEMS[it.id].slot) {   // controls C7: gear makes a shortcut to this very item, never to its kind
+    const e = eqEntryFor(it); if (!e) { log(SF.itemName(it) + ' cannot be put on the bar yet (the server has not named it).', '#ffb070'); return; }
+    abSet(i, e); log(SF.itemName(it) + ' is on slot ' + (i + 1) + ': that key equips this very item. It stays where it is.'); return;
+  }
+  if (!abUsable(it.id)) { log(SF.itemName(it) + ' has no use to put on the bar.', '#ffb070'); return; }
   abSet(i, { k: 'item', id: it.id }); log(SF.ITEMS[it.id].n + ' is on slot ' + (i + 1) + '. The item stays in your backpack.');
 }
 { const base = performDrop; performDrop = function (src, dst, at) { if (dst && /^abar:\d+$/.test(dst)) { const i = +dst.slice(5); if (i >= 0 && i < HOTBAR_SLOTS) abDropItem(src, i); renderPanel(); return; } return base(src, dst, at); }; }
@@ -29285,6 +29297,7 @@ function abChoices() {
   try { for (const [id, n] of ABIL_LIST) if (ABIL[id] || ['hide', 'track', 'meditate'].includes(id)) out.push({ g: 'Abilities', k: 'act', id, n: n.replace(/ \(.*\)$/, ''), s: '' }); } catch (_) { }
   const seen = new Set(); for (const it of P.pack.items) { if (seen.has(it.id) || !SF.ITEMS[it.id] || !abUsable(it.id)) continue; seen.add(it.id); out.push({ g: 'Items', k: 'item', id: it.id, n: it.id === 'bandage' ? 'Bandage self' : SF.ITEMS[it.id].n, s: '×' + SF.count(P.pack, it.id) }); }
   if (!seen.has('bandage')) out.push({ g: 'Items', k: 'item', id: 'bandage', n: 'Bandage self', s: '×0' });
+  for (const [it, w] of [...Object.values(P.equip || {}).filter(Boolean).map(x => [x, 'worn']), ...P.pack.items.map(x => [x, ''])]) { const e = eqEntryFor(it); if (e) out.push({ g: 'Equipment', k: 'eq', id: it.id, ref: e.ref, n: (SF.EQ.fullName ? SF.EQ.fullName(it) : SF.itemName(it)), s: w || (it.cond !== undefined && it.cond <= 0 ? 'broken' : '') }); }   // controls C7: each owned piece by itself
   return out;
 }
 function abPickClose() { if (ABX.pickEl) { ABX.pickEl.remove(); ABX.pickEl = null; } const was = ABX.pickSlot; ABX.pickSlot = -1; if (was >= 0) { const f = ABX.slots && ABX.slots[was]; if (f) f.focus(); } }
@@ -29293,9 +29306,9 @@ function abPick(i) {
   const all = abChoices();
   m.innerHTML = `<h4>Slot ${i + 1}${abKeyLabel(i) ? ' · ' + esc(abKeyLabel(i)) : ''}</h4><input type="search" placeholder="Search spells, abilities, items…" aria-label="Search" autocomplete="off"><div class="abl"></div><div class="abset"><button type="button" data-x="clear">Clear slot</button><button type="button" data-x="close">Close</button></div>`;
   document.body.appendChild(m); ABX.pickEl = m; const list = m.querySelector('.abl'), inp = m.querySelector('input');
-  const draw = () => { const q = inp.value.trim().toLowerCase(); let g = '', h = ''; for (const c of all) { if (q && !(c.n.toLowerCase().includes(q) || c.g.toLowerCase().includes(q))) continue; if (c.g !== g) { g = c.g; h += `<div class="gh">${g}</div>`; } h += `<button type="button" data-k="${c.k}" data-id="${esc(c.id)}">${esc(c.n)}<small>${esc(c.s)}</small></button>`; } list.innerHTML = h || '<div class="gh">Nothing matches</div>'; };
+  const draw = () => { const q = inp.value.trim().toLowerCase(); let g = '', h = ''; for (const c of all) { if (q && !(c.n.toLowerCase().includes(q) || c.g.toLowerCase().includes(q))) continue; if (c.g !== g) { g = c.g; h += `<div class="gh">${g}</div>`; } h += `<button type="button" data-k="${c.k}" data-id="${esc(c.id)}"${c.ref ? ` data-ref="${esc(c.ref)}"` : ''}>${esc(c.n)}<small>${esc(c.s)}</small></button>`; } list.innerHTML = h || '<div class="gh">Nothing matches</div>'; };
   draw(); inp.addEventListener('input', draw);
-  m.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.x === 'close') return abPickClose(); if (b.dataset.x === 'clear') { abSet(i, null); return abPickClose(); } if (b.dataset.k) { abSet(i, { k: b.dataset.k, id: b.dataset.id }); abPickClose(); } });
+  m.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.x === 'close') return abPickClose(); if (b.dataset.x === 'clear') { abSet(i, null); return abPickClose(); } if (b.dataset.k) { abSet(i, { k: b.dataset.k, id: b.dataset.id, ref: b.dataset.ref }); abPickClose(); } });
   m.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); abPickClose(); } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { const bs = [...m.querySelectorAll('.abl button')]; if (!bs.length) return; const at = bs.indexOf(document.activeElement); bs[(at + (e.key === 'ArrowDown' ? 1 : bs.length - 1)) % bs.length].focus(); e.preventDefault(); } });
   const r = ABX.slots[i].getBoundingClientRect(), w = Math.min(300, (VW || innerWidth) * .92); m.style.left = Math.max(4, Math.min((VW || innerWidth) - w - 4, r.left + r.width / 2 - w / 2)) + 'px'; m.style.bottom = Math.max(4, (VH || innerHeight) - r.top + 8) + 'px';
   inp.focus(); abApplyLayout();
@@ -29351,6 +29364,123 @@ function abWire(el) {
 ABX.kill = 0;
 { const base = refreshHud; refreshHud = function () { base(); try { abRefresh(); } catch (e) { console.error(e); } }; }
 if (window.__SF) Object.assign(window.__SF, { ABX, abInfo, abSet, abPref, abRefresh });   // tests/keys-smoke/actionbar.py
+/* Weapon and item switching by exact item (controls programme stage C7, owner brief §8, docs/design/CONTROLS_PROGRAMME.md).
+   An equipment shortcut names ONE item, never its kind: { k: 'eq', id: <item definition>, ref: <that item> } on the action bar
+   (P.hotbar), and the action id 'eq:<ref>' for a key bound straight to the item (Options > Controls, category Equipment).
+   ref is the item's own identity: offline its save-wide uid (kept in the save, never reused), online the server's item id (sid).
+   Two longswords of different metal, quality, wear, poison or maker are two different shortcuts; when the bound one is gone the
+   shortcut stays, says where it went and does nothing: it never picks another item of the same kind.
+   Activation goes through the game's one equip path (game.js equipUid: offline SF.EQ.equipItem, online owEquip, the server's item
+   command), so two-hander / shield swaps, Strength, ghosts and the swing timer rules (weaponChanged / the server) stay as they are.
+   Online the page only asks; the paper doll changes when the server says so.
+   Exports never carry ref (eqPortable): a profile file names the item by what it is, and has to be linked again on the other side.
+   Consumables stay kind shortcuts ({ k: 'item', id }) that draw from every clean stack of that kind; a hotbar or key never picks a
+   tainted (poisoned) stack: that one is only eaten from the backpack, on purpose. */
+const EQS = { last: null };   // last: what the last activation did (tests and support read it): { ref, res, at }
+const EQ_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const eqOnline = () => typeof ONW !== 'undefined' && !!ONW;
+const eqWearable = id => !!(SF.ITEMS[id] && SF.ITEMS[id].slot);
+/* the reference for an item in this game: the server's id online (stable through reconnects and container moves), the save's uid offline */
+function eqRefOf(it) {
+  if (!it) return null;
+  if (eqOnline()) return typeof it.sid === 'string' && EQ_UUID.test(it.sid) ? it.sid : null;
+  return Number.isSafeInteger(it.uid) && it.uid > 0 ? String(it.uid) : null;
+}
+const eqRefOk = ref => typeof ref === 'string' && (EQ_UUID.test(ref) || /^[1-9]\d{0,15}$/.test(ref));
+const eqSame = (it, ref) => !!it && (eqOnline() ? it.sid === ref : String(it.uid) === ref);
+/* where the bound item is now: { it, where: 'equip' | 'pack' | 'bank' | 'remains', slot } or { where: null } */
+function eqFind(ref) {
+  if (!P || !eqRefOk(ref)) return { where: null };
+  for (const s in P.equip || {}) if (eqSame(P.equip[s], ref)) return { it: P.equip[s], where: 'equip', slot: s };
+  for (const it of (P.pack && P.pack.items) || []) if (eqSame(it, ref)) return { it, where: 'pack' };
+  for (const it of (P.bank && P.bank.items) || []) if (eqSame(it, ref)) return { it, where: 'bank' };
+  try { for (const e of ents) if (e && e.kind === 'corpse' && e.mine && !e.gone && e.cont && Array.isArray(e.cont.items)) for (const it of e.cont.items) if (eqSame(it, ref)) return { it, where: 'remains' }; } catch (_) { }
+  return { where: null };
+}
+const eqName = it => { try { return SF.EQ && SF.EQ.fullName ? SF.EQ.fullName(it) : SF.itemName(it); } catch (_) { return (SF.ITEMS[it.id] || {}).n || it.id; } };
+const eqDefName = id => (SF.ITEMS[id] && (SF.ITEMS[id].n || SF.ITEMS[id].base)) || 'item';
+const eqBroken = it => !!(SF.EQ && SF.EQ.broken ? SF.EQ.broken(it) : it.cond !== undefined && it.cond <= 0);
+/* a shortcut to this exact item (for the action bar), or null when it cannot be one */
+function eqEntryFor(it) {
+  const ref = eqRefOf(it); if (!ref || !eqWearable(it.id)) return null;
+  return { k: 'eq', id: it.id, ref };
+}
+/* why the shortcut cannot run now ('' when it can): shown in the tooltip and said on a press */
+function eqWhy(f, id) {
+  const nm = f.it ? eqName(f.it) : 'Your ' + eqDefName(id).toLowerCase();
+  if (!f.where) return nm + ' from this shortcut is no longer with you (sold, traded, lost or destroyed). Drag the item you want onto the slot to link it again.';
+  if (f.it && id && f.it.id !== id) return 'That shortcut no longer matches the item it was made for. Drag the item onto the slot again.';
+  if (f.where === 'bank') return nm + ' is in your bank box. Take it out first.';
+  if (f.where === 'remains') return nm + ' lies with your remains. Recover it first.';
+  if (f.where === 'equip') return '';
+  if (P.ghost) return 'Ghosts cannot handle equipment.';
+  if (eqBroken(f.it)) return nm + ' is broken. Have it mended (or wear it from your backpack if you mean to).';
+  return '';
+}
+/* run a shortcut: one press, at most one equip request; never another item */
+function eqRun(ref, id) {
+  const f = eqFind(ref), why = eqWhy(f, id);
+  const done = res => { EQS.last = { ref, res, at: Math.round(performance.now()) }; return res; };
+  if (why) { log(why, '#ffb070'); return done('refused'); }
+  if (f.where === 'equip') { log(eqName(f.it) + ' is already ' + (f.slot === 'weapon' || f.slot === 'shield' ? 'in hand' : 'worn') + '.'); return done('already'); }
+  const it = f.it, d = SF.ITEMS[it.id], two = !!(SF.EQ && SF.EQ.twoHanded && SF.EQ.twoHanded(it));
+  if (d.slot === 'weapon' && two && P.equip.shield) log('Both hands for ' + eqName(it) + ': your ' + eqName(P.equip.shield).toLowerCase() + ' goes to your backpack.');
+  if (d.slot === 'shield' && P.equip.weapon && SF.EQ && SF.EQ.twoHanded && SF.EQ.twoHanded(P.equip.weapon)) log('Your ' + eqName(P.equip.weapon).toLowerCase() + ' needs both hands: it goes to your backpack.');
+  if (eqOnline()) {   // the server's item command for the bound id itself, not a uid round-trip (security review L1); the server checks it is yours
+    if (!it.sid || it.sid !== ref || !owItemCmd('equip', { item: ref, slot: d.slot })) return done('refused');
+    try { snd('item.equip'); } catch (_) { } return done('asked');
+  }
+  const r = equipUid(it.uid, d.slot);   // the one offline equip path (SF.EQ.equipItem, weaponChanged)
+  return done(r === false ? 'refused' : 'equipped');
+}
+function eqRunEntry(s) { if (!s || s.k !== 'eq') return; return eqRun(s.ref, s.id); }
+/* what an equipment slot shows (src/actionbar.js abInfo shape) */
+function eqInfo(s) {
+  const o = { name: '', sub: '', desc: '', qty: '', cd: 0, cdMax: 0, icon: '', url: '', flags: [], item: null };
+  const f = eqFind(s.ref), why = eqWhy(f, s.id);
+  o.item = f.it || null; o.name = f.it ? eqName(f.it) : eqDefName(s.id);
+  o.desc = 'Equips this very item' + (f.it ? '' : ' (when you have it)') + '. Another of the same kind is never used instead.';
+  if (f.it && f.it.cond !== undefined && SF.WEARABLE && SF.WEARABLE(f.it.id)) o.sub = 'durability ' + Math.max(0, Math.round(f.it.cond)) + ' / ' + (f.it.maxc || 100);
+  if (f.it && f.it.poison && SF.ITEMS[f.it.id].slot === 'weapon') o.sub = (o.sub ? o.sub + ' · ' : '') + 'envenomed';
+  if (f.where === 'equip') o.flags.push('equipped');
+  if (why) { o.flags.push('missing'); o.why = why; }
+  return o;
+}
+/* every item that can have a key of its own (Options > Controls, category Equipment): worn, in the backpack or the bank; and keys
+   still bound to an item that is gone, so they can be cleared. [id, name, defaultKey, category, fixed, defaultSecondKey] */
+function eqDefs() {
+  if (!P) return []; const out = [], seen = new Set(), names = new Map();
+  const add = (it, where) => { const ref = eqRefOf(it); if (!ref || seen.has(ref) || !eqWearable(it.id)) return; seen.add(ref);
+    let n = eqName(it); const c = (names.get(n) || 0) + 1; names.set(n, c); if (c > 1) n += ' (' + c + ')';
+    out.push(['eq:' + ref, 'Equip ' + n + (where === 'equip' ? ' · worn' : where === 'bank' ? ' · in the bank' : ''), null, 'Equipment', false, null]); };
+  for (const s in P.equip || {}) if (P.equip[s]) add(P.equip[s], 'equip');
+  for (const it of (P.pack && P.pack.items) || []) add(it, 'pack');
+  for (const it of (P.bank && P.bank.items) || []) add(it, 'bank');
+  try { for (const st of [kbLoad(), kbLoad2()]) for (const [id, v] of Object.entries(st)) if (v && id.startsWith('eq:') && !seen.has(id.slice(3))) { seen.add(id.slice(3)); out.push([id, 'Missing item (its key is kept; clear it or get the item back)', null, 'Equipment', false, null]); } } catch (_) { }
+  return out;
+}
+/* ---------- profiles (stage C11 uses these): never a private item id in anything that leaves the device ---------- */
+/* a description of the bound item for an exported profile: what it is, never which one it is */
+function eqPortable(s) {
+  if (!s || s.k !== 'eq' || !SF.ITEMS[s.id]) return null;
+  const f = eqFind(s.ref), it = f.it, o = { k: 'eq', id: s.id, name: it ? eqName(it) : eqDefName(s.id) };
+  if (it) { try { const m = SF.matOf && SF.matOf(it); if (m) o.mat = String(m).slice(0, 24); } catch (_) { } if (it.quality === 'exceptional') o.exceptional = true; }
+  return o;
+}
+/* a portable description becomes a live shortcut only when the player picks the item: the owned items that fit it, best match first */
+function eqCandidates(p) {
+  if (!P || !p || !SF.ITEMS[p.id]) return [];
+  const all = [...Object.values(P.equip || {}).filter(Boolean), ...P.pack.items].filter(it => it.id === p.id && eqRefOf(it));
+  const score = it => { let n = 0; try { if (p.mat && SF.matOf(it) === p.mat) n += 2; } catch (_) { } if (!!p.exceptional === (it.quality === 'exceptional')) n += 1; if (p.name && eqName(it) === p.name) n += 1; return n; };
+  return all.sort((a, b) => score(b) - score(a));
+}
+/* ---------- consumables: what a shortcut or a key may use ---------- */
+/* known tainted: poisoned AND tasted (Taste Identification told you). An untasted coating is not revealed by the bar's count or by a
+   refusal (security review M1); the old pick order (clean stacks first) is kept as it was */
+const eqTainted = it => !!(it && it.poison && it.tasted);
+function eqCleanCount(id) { let n = 0; for (const it of (P && P.pack && P.pack.items) || []) if (it.id === id && !eqTainted(it)) n += it.qty || 1; return n; }
+
+if (window.__SF) Object.assign(window.__SF, { EQS, eqRun, eqRunEntry, eqFind, eqInfo, eqDefs, eqEntryFor, eqRefOf, eqPortable, eqCandidates, eqCleanCount, eqDrop: (src, i) => abDropItem(src, i), abChoices });   // tests/keys-smoke/equipslots.py
 /* ---------- controllers (Steam Deck and any standard gamepad), presentation and input only ----------
    The Gamepad API in the UO spirit: the left stick walks (the same intent as the touch stick, so online play sends the same
    moves), and every button runs the same action as the key the game already has for it (src/keys.js inputRun: one adapter,
@@ -30310,7 +30440,8 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    (x, y: the world point, within 9 m and in sight); everyone in view sees combat { k: 'flask', a, x, y, r, fuse } as it flies and
    combat { k: 'boom', a, x, y, r } when it bursts (each creature it burns: combat { k: 'wound', why: 'flask' }). A creature's venom
    reaches the bitten character as combat { k: 'use', id: 'poison', ph: 'poisoned', tier, msg }. The hotbar is kept by the server:
-   hotbar { slots } (at most P.HOTBAR_SLOTS entries, each null or { k: 'item' | 'spell' | 'act', id }) replaces it; it is saved
+   hotbar { slots } (at most P.HOTBAR_SLOTS entries, each null, { k: 'item' | 'spell' | 'act', id } or, controls C7, { k: 'eq', id, ref }:
+   a shortcut to one item of this character's, ref its item id; the server only keeps it, every use is an ordinary item equip) replaces it; it is saved
    with the character and comes back as character.hotbar in the welcome. Refusals: combat { k: 'refused', what: 'hotbar', reason }.
    Since build vNEXT (MP-05-09b, dungeon chests, traps, mimics and levers; no version change; the welcome's
    authoritative.chests says the server does it): the world's chests (server/data/resources.json chests) are the realm's. A
@@ -31045,7 +31176,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
     lever: p => !onlyKeys(p, ['i']) || !(Number.isSafeInteger(p.i) && p.i >= 0 && p.i < 10000) ? 'i must be a lever index' : null,
     hotbar: p => {   // MP-05-03b: the whole hotbar, saved with the character
       if (!onlyKeys(p, ['slots']) || !Array.isArray(p.slots) || p.slots.length > P.HOTBAR_SLOTS) return 'slots must be a list of at most ' + P.HOTBAR_SLOTS;
-      for (const s of p.slots) if (s !== null && !(isObj(s) && onlyKeys(s, ['k', 'id']) && ['item', 'spell', 'act'].includes(s.k) && typeof s.id === 'string' && /^[a-z0-9_.]{1,40}$/.test(s.id))) return "each slot is null or { k: 'item' | 'spell' | 'act', id }";
+      for (const s of p.slots) if (s !== null && !(isObj(s) && typeof s.id === 'string' && /^[a-z0-9_.]{1,40}$/.test(s.id) && (s.k === 'eq' ? onlyKeys(s, ['k', 'id', 'ref']) && P.isUuid(s.ref) : onlyKeys(s, ['k', 'id']) && ['item', 'spell', 'act'].includes(s.k)))) return "each slot is null, { k: 'item' | 'spell' | 'act', id } or { k: 'eq', id, ref }";   // controls C7: eq names one item by its id (ref)
       return null;
     },
     war: p => !onlyKeys(p, ['on']) || typeof p.on !== 'boolean' ? 'on must be true or false' : null,
@@ -31530,7 +31661,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.321","protocol":8,"rules":"530efb1c351fc3fb4162e520f39edeaf347393d85a206a078fdf3a0e943631db"};
+const SF_RELEASE = {"build":"0.321","protocol":8,"rules":"70401589bada3baadbe9ea860dde9344f2df4b957f4afde96847eb51c85fb494"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -33548,7 +33679,8 @@ function owItemAct(a, d) {
 function owUse(id, u, on) {
   if (P.ghost) { log('Ghosts cannot handle items.', '#ffb070'); return; }
   const d = SF.ITEMS[id]; if (!d) return;
-  const it = (u && P.pack.items.find(i => i.uid === +u && i.id === id)) || P.pack.items.find(i => i.id === id && !i.poison) || P.pack.items.find(i => i.id === id);
+  const it = (u && P.pack.items.find(i => i.uid === +u && i.id === id)) || P.pack.items.find(i => i.id === id && !i.poison) || (u ? null : P.pack.items.find(i => i.id === id && !(d.use === 'eat' && eqTainted(i))));   // controls C7: a shortcut or a key never eats a stack you know is tainted
+  if (!it && !u && d.use === 'eat' && P.pack.items.some(i => i.id === id)) { log('Only tainted ' + d.n.toLowerCase() + ' is left. Eat it from your backpack if you mean to.', '#ffb070'); return; }
   if (!it || !it.sid) { log('You have no ' + d.n.toLowerCase() + '.', '#ffb070'); return; }
   if (SF.CONSUMABLES[id] && SF.CONSUMABLES[id].blast) return owThrow(it);   // MP-05-03b
   owItemCmd('use', on ? { item: it.sid, on } : { item: it.sid });
@@ -34080,7 +34212,10 @@ function owHelpAct(a, d) {
   }
 }
 /* MP-05-03b: the hotbar is the server's: a slot as the protocol takes it, and the whole bar sent when it changed (checked each second) */
-function owSlotNorm(s) { return s && (s.k === 'item' || s.k === 'spell' || s.k === 'act') && typeof s.id === 'string' && /^[a-z0-9_.]{1,40}$/.test(s.id) ? { k: s.k, id: s.id } : null; }
+function owSlotNorm(s) {
+  if (s && s.k === 'eq') return typeof s.id === 'string' && /^[a-z0-9_.]{1,40}$/.test(s.id) && typeof s.ref === 'string' && EQ_UUID.test(s.ref) ? { k: 'eq', id: s.id, ref: s.ref } : null;   // controls C7: one item, by the server's id
+  return s && (s.k === 'item' || s.k === 'spell' || s.k === 'act') && typeof s.id === 'string' && /^[a-z0-9_.]{1,40}$/.test(s.id) ? { k: s.k, id: s.id } : null;
+}
 function owHotbarSync() {
   const slots = (P.hotbar || []).slice(0, ONP.HOTBAR_SLOTS || 12).map(owSlotNorm), j = JSON.stringify(slots);
   if (j === ONW.hbSent) return;
@@ -34094,6 +34229,7 @@ function owBandOther() {
 function owUseSlot(i) { const s = P.hotbar[i]; if (!s) { try { uiOpen('bag'); } catch (e) { } return; } return owRunEntry(s); }
 /* one hotbar-style entry { k, id } online: what a slot, a bound key and a controller button all run (src/keys.js inputOnline) */
 function owRunEntry(s) {
+  if (s.k === 'eq') return eqRunEntry(s);   // controls C7: the server's equip command for this very item (src/equipslots.js)
   if (s.k === 'item' && (s.id === 'bandage' || SF.CONSUMABLES[s.id] || (SF.ITEMS[s.id] && SF.ITEMS[s.id].use === 'eat'))) return owUse(s.id);
   if (s.k === 'act' && s.id === 'bandother') return owBandOther();
   if (s.k === 'act' && s.id === 'tame' && ONW.pets) return owTame();   // MP-05-07

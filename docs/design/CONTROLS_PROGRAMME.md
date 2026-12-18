@@ -44,7 +44,7 @@ trigger CI once and stop.
 | C4 | Quick Bind (ElvUI hover-to-bind) from bar, spellbook, skills, bag, paper doll, pet commands, action catalogue; Save/Cancel/Undo; keyboard focus (§5) | Sonnet medium | C3, C5 | queued |
 | C5 | Bottom action bar: 12 slots, keys 1..0 - =, drag/drop/swap/lock/scale/position, picker, extra bars, slot states, touch long-press; legacy pages kept (§6) | Sonnet medium (UI) | C1 | PR open (hold), see C5 notes below |
 | C6 | Action coverage: every skill, spell, usable item, profession, pet command, window as a registry entry with name, category, icon, target mode, availability reason, online adapter; coverage matrix (§7) | Opus medium (adapters) + Haiku (matrix) | C1 | queued |
-| C7 | Weapon and item switching by exact instance: hotbar entry for an owned item, server-validated, stale and missing handled, replenishing stacks (§8) | Opus medium + security review (items) | C5, C6 | queued |
+| C7 | Weapon and item switching by exact instance: hotbar entry for an owned item, server-validated, stale and missing handled, replenishing stacks (§8) | Opus medium + security review (items) | C5, C6 | PR open (hold), see C7 notes below |
 | C8 | Classic targeting: next/prev/nearest hostile, friendly, creature, party, pet, self, current, last, last hostile/friendly, previous selection, set last, attack last hostile, cancel, clear; separate histories; legal and visibility checks (§9) | Opus medium | C1 | PR open with C9 (`src/targeting.js`) |
 | C9 | Precast with Last Target / Target Current / Target Self, compatible cursors (bandage, taming, pet commands), prepared-spell indicator (§10) | Opus medium | C8 | PR open with C8 |
 | C10 | Gamepad: two diamonds, LT / RT / LT+RT layers, 3 sets × 28 = 84 positions, bumper chords, hysteresis, controller quick bind, Legacy profile, controller navigation of every window, 1280×800 (§11–14) | Opus medium (input state) + Sonnet (HUD) | C1, C8, C9 | queued |
@@ -120,3 +120,30 @@ browser gameplay offline, local multiplayer (real server), real hardware. Hardwa
 - Not in this PR (later stages): extra bars, Quick Bind (C4), equipped-item slots (C7), profile storage (C11), controller layers (C10).
 - Tests: `tests/keys-smoke/actionbar.py` (called from `run.py`), 45 checks: browser gameplay offline plus an online stand-in session
   (commands captured, no server). Screenshots: project files `controls-c5/` (PNGs are gitignored). Not run: real server, real touch device, real controller.
+
+## C7 notes: weapon and item switching by exact item (`src/equipslots.js`)
+
+- A gear shortcut is `{ k: 'eq', id: <item definition>, ref: <the item> }` in `P.hotbar`; a key bound to one item is the action id
+  `eq:<ref>` (category Equipment in Options > Controls). ref offline is the save-wide `uid` (kept in the save, never reused); online it
+  is the server's item id (`sid`, a UUID, stable through reconnects and container moves). Made by dragging gear from the backpack or the
+  paper doll onto the bar, or from the slot picker's Equipment group.
+- `eqRun(ref)`: finds the item by ref only (worn, backpack, bank, your own remains). Already worn: nothing. Bank, remains, broken, ghost,
+  gone: refused with the reason, no command. Otherwise offline `equipUid` (SF.EQ.equipItem, weaponChanged), online one
+  `item { op: 'equip', item: ref, slot }` straight from the ref (the page changes nothing itself). No fallback to a same-kind item exists.
+- Server: `shared/protocol.js` hotbar accepts `{ k: 'eq', id, ref }` (ref a UUID, exact keys); `World.setHotbar` keeps it for wearable
+  definitions (own property of SF.ITEMS) and never acts on it. Every use is the existing equip command, which only finds the
+  character's own items (a foreign or unknown id answers "That item is gone.", no existence oracle).
+- For C11 profiles: `eqPortable(entry)` is what a file may hold (`{ k: 'eq', id, name, mat?, exceptional? }`, never ref, uid or sid);
+  `eqCandidates(portable)` lists the owned items that fit, best first, for the player to pick (never linked by itself). Key ids
+  `eq:<ref>` in localStorage, `INPUT.trace` and `EQS.last` hold refs too: C11 must convert or leave them out. Note item ids are not
+  secret between players (a corpse's contents carry them), so the rule is about files and pastes leaving the device.
+- Consumables stay kind shortcuts across every stack; food skips stacks you know are tainted (`poison` and `tasted`).
+- Security review (subagent, Fable 5.2, read-only): no critical or high. Fixed: L1 online equip sent by the ref itself; L2 server
+  `Object.hasOwn` and UUID check; L3 only your own remains; L4 save export blocked online; M1 the bar no longer reveals an untasted
+  coating. Still open (owner call, pre-existing): the server sends `poison` on food to its holder untasted (`server/src/world/items.ts`
+  `publicItem`), so a modified page can see it. Info for combat QA: offline a weapon swap restarts a not-ready swing (`swingEquip`),
+  the server only locks procs; one-key swaps make a `server_parity.ts` run worthwhile.
+- Tests: `tests/keys-smoke/equipslots.py` (43 checks: browser offline through the game's own equip path; online stand-in session,
+  commands captured, no server), `tests/server/unit/use-b.test.ts` (protocol, setHotbar). Also passing on this build: keys run.py
+  (input, targeting, actionbar, controls), backpack, gamepad, controls-smoke, stability fixes, check-build. Not run: a real server with
+  two clients (the DB-backed item tests already cover a foreign item id being refused), real hardware.

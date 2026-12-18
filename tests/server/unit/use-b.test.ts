@@ -122,3 +122,23 @@ test('the hotbar is kept on the actor for the next save; unknown items and spell
   assert.ok(a.dirty, 'written with the next position save');
   assert.deepEqual(w.takeDirty().map(x => x.characterId), ['Bar']);
 });
+
+/* controls C7 (src/equipslots.js): a shortcut to one item, { k: 'eq', id, ref }. The server keeps it and never acts on it; every press is
+   an ordinary item equip, which looks the ref up in the character's own backpack (tests/server/items.test.ts: someone else's item is refused) */
+test('protocol: an eq slot names one item by its id; anything else in it is refused', () => {
+  const ok = (p: any) => P.parseClient(JSON.stringify({ v: P.PROTOCOL_VERSION, type: 'hotbar', p }));
+  const id = '11111111-1111-4111-8111-111111111111';
+  assert.ok(ok({ slots: [{ k: 'eq', id: 'sword', ref: id }, null, { k: 'item', id: 'bandage' }] }).ok);
+  for (const s of [{ k: 'eq', id: 'sword' }, { k: 'eq', id: 'sword', ref: '42' }, { k: 'eq', id: 'sword', ref: id + 'x' }, { k: 'eq', id: 'sword', ref: id, uid: 4 },
+    { k: 'item', id: 'bandage', ref: id }, { k: 'eq', id: 'Sword!', ref: id }, { k: 'eq', id: 'sword', ref: 7 }])
+    assert.equal(ok({ slots: [s] }).ok, false, JSON.stringify(s));
+});
+test('the hotbar keeps an eq slot for gear (with its ref) and drops one for something that cannot be worn', () => {
+  const { w } = world(); const o = openPatch(3); const a = join(w, 'Eq', o.x, o.y);
+  const id = '22222222-2222-4222-8222-222222222222';
+  assert.equal(w.setHotbar('Eq', [{ k: 'eq', id: 'sword', ref: id }, { k: 'eq', id: 'bandage', ref: id }, { k: 'eq', id: 'no_such_thing', ref: id }]), null);
+  assert.deepEqual(a.hotbar, [{ k: 'eq', id: 'sword', ref: id }, null, null]);
+  assert.equal(JSON.stringify(a.hotbar).length < 200, true, 'small enough to save with the position');
+  assert.equal(w.setHotbar('Eq', [{ k: 'eq', id: 'sword', ref: 'x' }, { k: 'item', id: 'constructor' }, { k: 'eq', id: 'constructor', ref: id }]), null);
+  assert.deepEqual(a.hotbar, [null, null, null], 'a ref that is no item id, and names from the object prototype, are dropped');
+});

@@ -2015,7 +2015,8 @@ function owItemAct(a, d) {
 function owUse(id, u, on) {
   if (P.ghost) { log('Ghosts cannot handle items.', '#ffb070'); return; }
   const d = SF.ITEMS[id]; if (!d) return;
-  const it = (u && P.pack.items.find(i => i.uid === +u && i.id === id)) || P.pack.items.find(i => i.id === id && !i.poison) || P.pack.items.find(i => i.id === id);
+  const it = (u && P.pack.items.find(i => i.uid === +u && i.id === id)) || P.pack.items.find(i => i.id === id && !i.poison) || (u ? null : P.pack.items.find(i => i.id === id && !(d.use === 'eat' && eqTainted(i))));   // controls C7: a shortcut or a key never eats a stack you know is tainted
+  if (!it && !u && d.use === 'eat' && P.pack.items.some(i => i.id === id)) { log('Only tainted ' + d.n.toLowerCase() + ' is left. Eat it from your backpack if you mean to.', '#ffb070'); return; }
   if (!it || !it.sid) { log('You have no ' + d.n.toLowerCase() + '.', '#ffb070'); return; }
   if (SF.CONSUMABLES[id] && SF.CONSUMABLES[id].blast) return owThrow(it);   // MP-05-03b
   owItemCmd('use', on ? { item: it.sid, on } : { item: it.sid });
@@ -2547,7 +2548,10 @@ function owHelpAct(a, d) {
   }
 }
 /* MP-05-03b: the hotbar is the server's: a slot as the protocol takes it, and the whole bar sent when it changed (checked each second) */
-function owSlotNorm(s) { return s && (s.k === 'item' || s.k === 'spell' || s.k === 'act') && typeof s.id === 'string' && /^[a-z0-9_.]{1,40}$/.test(s.id) ? { k: s.k, id: s.id } : null; }
+function owSlotNorm(s) {
+  if (s && s.k === 'eq') return typeof s.id === 'string' && /^[a-z0-9_.]{1,40}$/.test(s.id) && typeof s.ref === 'string' && EQ_UUID.test(s.ref) ? { k: 'eq', id: s.id, ref: s.ref } : null;   // controls C7: one item, by the server's id
+  return s && (s.k === 'item' || s.k === 'spell' || s.k === 'act') && typeof s.id === 'string' && /^[a-z0-9_.]{1,40}$/.test(s.id) ? { k: s.k, id: s.id } : null;
+}
 function owHotbarSync() {
   const slots = (P.hotbar || []).slice(0, ONP.HOTBAR_SLOTS || 12).map(owSlotNorm), j = JSON.stringify(slots);
   if (j === ONW.hbSent) return;
@@ -2561,6 +2565,7 @@ function owBandOther() {
 function owUseSlot(i) { const s = P.hotbar[i]; if (!s) { try { uiOpen('bag'); } catch (e) { } return; } return owRunEntry(s); }
 /* one hotbar-style entry { k, id } online: what a slot, a bound key and a controller button all run (src/keys.js inputOnline) */
 function owRunEntry(s) {
+  if (s.k === 'eq') return eqRunEntry(s);   // controls C7: the server's equip command for this very item (src/equipslots.js)
   if (s.k === 'item' && (s.id === 'bandage' || SF.CONSUMABLES[s.id] || (SF.ITEMS[s.id] && SF.ITEMS[s.id].use === 'eat'))) return owUse(s.id);
   if (s.k === 'act' && s.id === 'bandother') return owBandOther();
   if (s.k === 'act' && s.id === 'tame' && ONW.pets) return owTame();   // MP-05-07
