@@ -556,7 +556,13 @@ export class World {
       const o: Record<string, number> = { pending: 0, walking: 0, stuckNow: 0, queueAgeMax: 0, starveMax: 0, starvePeak: 0, waitP50: 0, waitP95: 0, waitP99: 0, waitMax: 0, searches: 0, cached: 0, gaveUp: 0, jumps: 0, nodes: 0, fullTicks: 0, timeTicks: 0 };
       const sum = ['pending', 'walking', 'stuckNow', 'searches', 'cached', 'gaveUp', 'jumps', 'nodes', 'fullTicks', 'timeTicks'];
       for (const f of this.folk.values()) { const s = f.stats as unknown as Record<string, number>; for (const k in o) o[k] = sum.includes(k) ? o[k] + (s[k] || 0) : Math.max(o[k], s[k] || 0); }
-      return { folk: o };
+      /* stages 1, 2, 5, 6: route plans, plans that found no way and windows without ground gained, summed over the realms (creatures:
+         walks home, pets, trips; guards: pursuits and posts; round: escorts, Hale, adventurers, with the nodes their budget spent) */
+      const sumOf = (rows: Iterable<Record<string, number>>, keys: string[]) => { const r: Record<string, number> = {}; for (const k of keys) r[k] = 0; for (const x of rows) for (const k of keys) r[k] += x[k] || 0; return r; };
+      const creatures = sumOf([...this.populations.values()].map(p => p.stats as unknown as Record<string, number>), ['retPlans', 'retNoPath', 'retStalls', 'stuckHomes', 'petPlans', 'petNoPath', 'petStalls']);
+      const guards = sumOf([...this.watches.values()].map(w => w.stats as unknown as Record<string, number>), ['routes', 'noRoute', 'deferred', 'stalls']);
+      const round = sumOf([...this.rounds.values()].map(r => r.ctx.B.stats as unknown as Record<string, number>), ['plans', 'noPath', 'stalls', 'nodes']);
+      return { folk: o, creatures, guards, round };
     });
   }
 
