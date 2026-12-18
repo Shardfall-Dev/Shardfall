@@ -52,7 +52,8 @@ test('a reused bot still lingering from the last run: its stake is written only 
     assert.deepEqual(run2.characterIds().sort(), ids().sort(), 'run 2 plays the same characters again');
     assert.equal(run2.t.seeded.spyglass, 2, 'one spyglass topped up for each bot'); assert.equal(run2.t.seeded.gold, 400, '200 gold for each');
     assert.deepEqual(run2.t.errors, {}, 'no bot came back into a body the server still held: ' + JSON.stringify(run2.t.errors));
-    for (const b of run2.bots) assert.ok(b.count('spyglass') >= 1, 'the topped-up spyglass is in the pack the server holds');
+    for (const b of run2.bots) { const t0 = Date.now(); while (!b.invAt && Date.now() - t0 < 8000) await sleep(50); }   // the inventory follows the welcome
+    for (const b of run2.bots) assert.ok(b.count('spyglass') >= 1, `the topped-up spyglass is in the pack the server holds (inventory ${b.invAt ? 'came' : 'never came'}: ${JSON.stringify(b.pack.map((it: any) => it.itemDef))})`);
     await sleep(3000);
     await run2.stop(); await out();
     const a = await auditEnd(srv.db, 'anniabreen', a0, { bots: run2.characterIds(), seededGoods: { spyglass: run2.t.seeded.spyglass || 0 } });
