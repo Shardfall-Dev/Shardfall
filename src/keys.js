@@ -11,7 +11,7 @@
    hotbar slots) stay fixed and cannot be assigned. Shift is also the run key: Shift with a key that has no Shift binding of its
    own runs that key's plain binding, so running never blocks the hotbar; a Shift binding, when there is one, wins alone. */
 const KB = { listen: null, n: 0, conflict: null, cache: null, s: null, key: null, msg: '', cat: 'All', q: '' };   // n: which key of the action is being chosen (0 first, 1 second)
-const INPUT = { trace: [], last: null };   // trace: the last 60 intents { id, src, online, t } (tests and the dev console read it)
+const INPUT = { trace: [], last: null, down: new Set() };   // down: the keys held now that ran an action (by kbBase), so one press is one intent   // trace: the last 60 intents { id, src, online, t } (tests and the dev console read it)
 const kbListening = () => { if (KB.listen && PANEL !== 'keys') { KB.listen = null; KB.conflict = null; } return !!KB.listen; };
 /* walking: four directions on the screen (up, down, left, right), a first and a second key each (W A S D and the arrows by default), and the run key */
 const KB_DIRS = [['u', 'up the screen', 'w', 'arrowup'], ['d', 'down the screen', 's', 'arrowdown'], ['l', 'left', 'a', 'arrowleft'], ['r', 'right', 'd', 'arrowright']];
@@ -167,10 +167,13 @@ function inputResolve(e) {
 }
 function keyDispatch(e) {   // true when the key was a binding and has been used (a held key's repeats are swallowed and run nothing)
   const id = inputResolve(e); if (!id) return false;
-  e.preventDefault();
-  if (e.key === 'Tab') { if (e.repeat || KEYS.tabHeld) return true; KEYS.tabHeld = 1; }   // one toggle per physical Tab press: a second keydown before the keyup is no new press (as on main before stage 1)
-  if (!e.repeat) inputRun(id, 'key'); return true;
+  e.preventDefault(); const k = kbBase(e);
+  if (e.repeat || INPUT.down.has(k)) return true;   // still held: a repeat, or a second keydown before its keyup (one physical press)
+  INPUT.down.add(k); inputRun(id, 'key'); return true;
 }
+addEventListener('keyup', e => { INPUT.down.delete(kbBase(e)); }, true);
+addEventListener('blur', () => INPUT.down.clear());
+document.addEventListener('visibilitychange', () => { if (document.hidden) INPUT.down.clear(); });
 /* ---------- one intent: the same adapter for a key, a controller button, a hotbar slot ---------- */
 function inputRun(id, src) {
   if (typeof P === 'undefined' || !P || typeof id !== 'string') return false;
