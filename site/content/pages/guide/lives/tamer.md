@@ -6,7 +6,7 @@ rows: [B6, E10, A6]
 sources: [docs/website/FEATURE_STATUS.md, src/creation.js, src/rules.js, src/skills.js]
 checked: v0.320
 wiki: [getting-started, skills]
-description: Companions that follow, fight and sometimes come back.
+description: The animal tamer in Anniabreen Online: how to win over a creature, keep it loyal, and bond it so that it can come back when it falls.
 ---
 
 # The animal tamer

@@ -1,5 +1,6 @@
 ---
 title: Royal Dispatches
+description: Royal Dispatches: dated news from the makers of Anniabreen Online, each one set down by the Clerk on the day its change reached the game.
 slug: news
 voice: Clerk of the Royal Dispatches
 status: [playable-offline, online-verified, coming-soon]

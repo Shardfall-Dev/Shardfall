@@ -1,5 +1,6 @@
 ---
 title: The Law of Anniabreen
+description: The Law of Anniabreen: how blue, grey and red names, town guards, death and full loot work in Anniabreen Online, told by a watch sergeant.
 slug: law
 voice: Sergeant-at-arms Roderic Hale, Abeerdoom watch, then plain rules boxes
 status: [playable-offline, online-verified]

@@ -1,5 +1,6 @@
 ---
 title: Community
+description: Anniabreen Online has no public realm or public community channels yet. This page says where news appears first and what is planned.
 slug: community
 voice: editorial
 status: [coming-soon]

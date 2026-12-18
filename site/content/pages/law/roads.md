@@ -1,5 +1,6 @@
 ---
 title: Risk and reward on the road
+description: Risk and reward on the road in Anniabreen Online: what a factor, a miner and a merchant say about dangerous routes and carrying gold.
 slug: law/roads
 voice: three first-person pieces, a Vespar factor, a Mynoc miner, an anonymous outlaw; plain boxes between them
 status: [playable-offline, online-verified]

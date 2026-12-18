@@ -1,5 +1,6 @@
 ---
 title: Death, loot and getting back up
+description: What happens when you die in Anniabreen Online: full loot, ghosts, getting back up and how to recover your belongings.
 slug: law/death
 voice: Sergeant-at-arms Roderic Hale, then plain rules boxes
 status: [playable-offline, online-verified]

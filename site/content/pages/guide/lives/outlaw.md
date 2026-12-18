@@ -6,7 +6,7 @@ rows: [B8, D1, D2, D3, D10]
 sources: [docs/website/FEATURE_STATUS.md, src/creation.js, src/rules.js]
 checked: v0.309
 wiki: [getting-started, skills]
-description: Hidden, quick of hand and ready for the consequences.
+description: The outlaw in Anniabreen Online: a life of hiding, stealing and running from the town guards, and the name you pay for it.
 ---
 
 # The outlaw
