@@ -29482,6 +29482,7 @@ if (window.__SF) Object.assign(window.__SF, { TG, tgtRun, tgtCandidates, tgtClas
    Layout choices (scale, position, lock, hiding empty slots, compact) belong to this device and character (localStorage), not to the save.
    The round three-slot bar stays in the page (hidden) because older code and the gamepad still address it; the page buttons are not shown. */
 const ABX = { pref: null, key: null, sig: [], pend: -1, tipEl: null, pickEl: null, pickSlot: -1, drag: -1, last: 0 };
+const AB_ACT_ITEM = { bandother: 'bandage', firstaid: 'bandage' };   // abilities drawn with an item's own icon until they have art of their own
 const AB_DEF = { scale: 1, dx: 0, dy: 0, lock: false, hideEmpty: false, compact: false };
 const AB_SCALES = [.7, .85, 1, 1.15, 1.3, 1.5];
 const AB_FALLBACK = { hide: 'Hide', track: 'Track', meditate: 'Meditate', brace: 'Brace' };
@@ -29518,6 +29519,7 @@ function abInfo(s) {
     if (a && a.cd && P.cdA && P.cdA[s.id] > GT) { o.cd = P.cdA[s.id] - GT; o.cdMax = a.cd; }
     if (s.id === 'hide' && P.hidden) o.flags.push('active'); if (s.id === 'meditate' && P.meditating) o.flags.push('active');
     o.icon = o.name.replace(/\b(the|of|a)\b/gi, '').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+    if (AB_ACT_ITEM[s.id] && SF.ITEMS[AB_ACT_ITEM[s.id]]) o.iconItem = AB_ACT_ITEM[s.id];   // an ability that uses an item shows that item's icon
     return o;
   }
   if (s.k === 'item') {
@@ -29649,6 +29651,7 @@ function abRefresh() {
     if (inf.url) { ic.innerHTML = ''; ic.style.backgroundImage = `linear-gradient(rgba(8,12,24,.05),rgba(8,12,24,.35)),url(${inf.url})`; }
     else if (s.k === 'item' && SF.ITEMS[s.id]) { ic.style.backgroundImage = ''; ic.innerHTML = bagIcon({ id: s.id }, 34); }
     else if (s.k === 'eq' && SF.ITEMS[s.id]) { ic.style.backgroundImage = ''; ic.innerHTML = bagIcon(inf.item || { id: s.id }, 34); }
+    else if (inf.iconItem && SF.ITEMS[inf.iconItem]) { ic.style.backgroundImage = ''; ic.innerHTML = bagIcon({ id: inf.iconItem }, 34); }   // a catalogue action with an item picture (crafting, smelting, Bandage other)
     else { ic.style.backgroundImage = ''; ic.innerHTML = `<span class="abg">${esc(inf.icon || '?')}</span>`; }
     q.textContent = inf.qty; c.hidden = !inf.cd; if (inf.cd) c.style.transform = 'scaleY(' + Math.min(1, inf.cd / (inf.cdMax || inf.cd)) + ')'; t.textContent = inf.cd ? Math.ceil(inf.cd) : '';
     b.setAttribute('aria-label', 'Slot ' + (i + 1) + ': ' + inf.name + (inf.qty ? ', ' + inf.qty + ' left' : '') + (kl ? ', key ' + kl : '') + (inf.flags.includes('equipped') ? ', equipped' : '') + (inf.flags.includes('missing') ? ', unavailable' : '') + (inf.flags.includes('nomana') ? ', not enough mana' : ''));

@@ -9,6 +9,7 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 - One integrated build of the controls overhaul (C1–C12, C14, plus #682 / #692 / #693); every suite the brief names passes, the audit's nine bugs are fixed offline and online (stand-in session), and the owner brief's acceptance matrix has a test for every row: `docs/qa/CONTROLS_FINAL_QA.md` (with the gaps and the hardware still untried).
 - New `tests/keys-smoke/integration.py` (in `run.py`): checks across stages (no clashing default keys, every catalogue action online leaves the character to the server, pets through Quick Bind / controller / profiles, walking with the new windows open).
 - Wiki Controls page: the twelve-slot action bar, gear by the exact item, the phone bar and target strip, windows that move.
+- Action bar art: Bandage other and Bandage yourself show the bandage, and catalogue actions with an item picture (crafting, Smelt ore) show it instead of letters (the controller diamonds already did). 78 actions still show letters until art is approved.
 
 ## vNEXT — Controls stage 12: mobile and touch
 

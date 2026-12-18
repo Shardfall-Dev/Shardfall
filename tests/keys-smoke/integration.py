@@ -23,7 +23,7 @@ PAD = """() => { const pad = { id: 'Xbox test pad', index: 0, connected: true, m
   window.__pad = pad; Object.defineProperty(Navigator.prototype, 'getGamepads', { configurable: true, value: () => [pad.connected ? pad : null, null, null, null] }); }"""
 ONLINE = """() => { const S = __SF; window.__sent = [];
   const ws = { readyState: 1, send: m => window.__sent.push(JSON.parse(m)) };
-  window.__onw = { L: { ws, status: 'connected' }, combat: true, items: true, magic: true, pets: true, gather: true, craft: true, chests: true, stealth: true, lore: true, track: true, bard: true, theft: true, remotes: new Map(), ctx: SF_MOVEMENT.ctxFor(SF, S.P), ps: { x: S.P.x, y: S.P.y, stam: S.P.stam, sect: S.P.sect || 0, t: 0, lastDrain: -99, sc: 0 }, world: SF_COLLISION.makeWorld(onWorldSource()), seq: 1, hbTick: 0, pending: [], batch: [], uidOf: new Map(), pstat: new Map() }; S.owStdOnw(window.__onw);   // a walkable stand-in: the game's own movement state and collision world
+  window.__onw = { L: { ws, status: 'connected' }, nid: 1, combat: true, items: true, magic: true, pets: true, gather: true, craft: true, chests: true, stealth: true, lore: true, track: true, bard: true, theft: true, remotes: new Map(), ctx: SF_MOVEMENT.ctxFor(SF, S.P), ps: { x: S.P.x, y: S.P.y, stam: S.P.stam, sect: S.P.sect || 0, t: 0, lastDrain: -99, sc: 0 }, world: SF_COLLISION.makeWorld(onWorldSource()), seq: 1, hbTick: 0, pending: [], batch: [], uidOf: new Map(), pstat: new Map() }; S.owStdOnw(window.__onw);   // a walkable stand-in: the game's own movement state and collision world
   setInterval(() => { if (window.__onw) window.__onw.pending.length = 0; }, 20);   // no server acks the stand-in's steps; keep its queue open
   let n = 9000; for (const it of S.P.pack.items) it.sid = ++n; }"""
 with sync_playwright() as p:
@@ -53,6 +53,13 @@ with sync_playwright() as p:
       const procs = (S.SF.WEAPON_ROWS || []).map(r => String(r.proc || r.p || '').toLowerCase()).filter(Boolean);
       return [...ids].filter(id => /rotation|macro|combo|weapon_?abil|special_?move|proc/i.test(id) || procs.some(p => p.length > 3 && id.toLowerCase().endsWith(':' + p))); }""")
     check(not bad, 'no catalogue or bar action is a pressed weapon ability, macro or rotation', bad)
+    # ---------- slot art: Bandage other shows the bandage, catalogue actions with an item picture show it ----------
+    ev("() => { const P = __SF.P; P.hotbar[9] = { k: 'act', id: 'bandother' }; P.hotbar[10] = { k: 'act', id: 'smelt' }; __SF.abRefresh(); }"); pg.wait_for_timeout(150)
+    art = ev("() => [9, 10].map(i => { const b = document.querySelectorAll('#abar .abs')[i]; return b && !b.querySelector('.abi .abg') && b.querySelector('.abi').innerHTML.length > 0; })")
+    check(art == [True, True], 'Bandage other and Smelt ore show item icons on the bar, not letters', art)
+    mono = ev("""() => { const S = __SF, out = []; for (const c of (S.actBarChoices() || [])) { if (c.k !== 'act') continue; const i = S.abInfo({ k: 'act', id: c.id }); if (i && !i.url && !i.iconItem) out.push(c.id); } return out; }""")
+    print('info lettered (monogram) bar actions:', len(mono), ' '.join(mono))
+    ev("() => { const P = __SF.P; P.hotbar[9] = null; P.hotbar[10] = null; __SF.abRefresh(); }")
     # ---------- audit probes offline: G (Last target with nothing held selects), T, F, Q all reach an action ----------
     ev("() => { const S = __SF, P = S.P; window.__mons = []; for (const [dx, dy] of [[1.5, .2], [2.5, .4]]) { const m = S.spawnMon('rat', P.x + dx, P.y + dy); if (m) { m.x = P.x + dx; m.y = P.y + dy; m.sect = P.sect; window.__mons.push(m); } } }")
     if not ev("() => __SF.SF.addItem && __SF.P.pack.items.some(i => i.id === 'bandage')"): ev("() => __SF.SF.addItem(__SF.P.pack, __SF.SF.newItem('bandage', 5))")
@@ -126,6 +133,24 @@ with sync_playwright() as p:
     ev("() => { const b = window.__pad.buttons[13]; b.pressed = true; b.value = 1; }"); pg.wait_for_timeout(400); ev("() => { const b = window.__pad.buttons[13]; b.pressed = false; b.value = 0; }"); pg.wait_for_timeout(150)
     check(trace() == ['act:firstaid/pad'] and sent() == ['item:use'] and ev("() => window.__synth") == 0, 'online: D-pad down held: one bandage use, no pretend key presses', [trace(), sent(), ev("() => window.__synth")])
     ev("() => __SF.plSetLayout('layered')"); pg.wait_for_timeout(100)
+    # ---------- QA 2026-12-18 (#692) online: two keys walk along the tile grid; a harmful held spell never takes a tap at your feet ----------
+    def oput(x, y): ev("([x, y]) => { const P = __SF.P, W = window.__onw; P.x = W.ps.x = x; P.y = W.ps.y = y; W.ps.sect = P.sect = 0; W.ps.stam = P.stam = 100; }", [x, y]); pg.wait_for_timeout(150)
+    import math
+    for ks, (ux, uy) in {'w+d': (0, -1), 's+a': (0, 1), 'w+a': (-1, 0), 's+d': (1, 0)}.items():
+        oput(400.5, 1035.5); a = pos()
+        for kk in ks.split('+'): k.down(kk)
+        pg.wait_for_timeout(350)
+        for kk in ks.split('+'): k.up(kk)
+        pg.wait_for_timeout(150); c = pos(); dx, dy = c[0] - a[0], c[1] - a[1]; m = math.hypot(dx, dy) or 1
+        check((dx * ux + dy * uy) / m > .995 and m > .5, f'online: {ks.upper()} walks along the grid ({ux:+d}, {uy:+d})', [round(dx, 2), round(dy, 2)])
+    feet = "() => { const S = __SF, P = S.P, SX = (P.x - P.y) * 32, SY = (P.x + P.y) * 16; S.tapWorld((SX - S.CAM.x) / S.CAM.f, (SY - S.CAM.y) / S.CAM.f); }"   # the ground under your feet (as tests/magery-smoke/targeting.js)
+    ev("() => { const S = __SF; for (const e of S.ents.slice()) if ((e.kind === 'mon' || e.kind === 'npc' || e.kind === 'pet') && Math.hypot(e.x - S.P.x, e.y - S.P.y) < 3) S.rmEnt(e); S.P.sel = null; }")
+    ev("() => { __SF.P.held = { sp: __SF.SF.SPELL['magery.05'], t: 0, until: 1e9 }; }"); sclear(); ev(feet); pg.wait_for_timeout(100)
+    check(sent() == [] and ev("() => !!__SF.P.held"), 'online: a held harmful spell (Arcane Arrow) tapped at your own feet sends nothing and stays held', [sent(), ev("() => __SF.LOG.slice(-1)[0].t")])
+    check('needs a living target' in ev("() => __SF.LOG.slice(-1)[0].t"), 'online: and says it needs a living target', ev("() => __SF.LOG.slice(-1)[0].t"))
+    ev("() => { __SF.P.held = { sp: __SF.SF.SPELL['magery.04'], t: 0, until: 1e9 }; }"); sclear(); ev(feet); pg.wait_for_timeout(100)
+    check(sent() == ['cast:release'] or sent() == ['cast:'], 'online: a held mend tapped at your own feet is released on you', [sent(), ev("() => window.__sent.slice(-1)")])
+    ev("() => { __SF.P.held = null; }")
     # ---------- online sweep: every catalogue action asks the server, none runs the offline rule ----------
     snap = """() => { const P = __SF.P, sk = {}; for (const k in P.skills) sk[k] = P.skills[k].v;
       return JSON.stringify({ pack: P.pack.items.map(i => i.id + 'x' + (i.q || i.n || 1)).sort(), gold: P.gold, hp: P.hp, mana: P.mana, stam: P.stam, sk,

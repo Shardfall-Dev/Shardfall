@@ -23,7 +23,8 @@ Branch `claude/project-thread-iouyab`. It is the C12 branch (#697), which alread
 
 1. #673's branch, which brings `main` and the los-smoke wording fix;
 2. #688 (C14 Pets window);
-3. #692 (walk and talk with windows open, QA UX-05/06/10);
+3. #692 (walk and talk with windows open, QA UX-05/06/10, two keys walking along the tile grid, no harmful spell on a tap at your
+   own feet), including its latest commit;
 4. #693 (window layout on small screens, which carries #682, every window moves).
 
 Conflicts were where the brief expected:
@@ -40,7 +41,7 @@ Conflicts were where the brief expected:
 | Suite | Result |
 |---|---|
 | `tests/check-build.py` | ALL PASS |
-| `tests/keys-smoke/run.py` (input, targeting, actionbar, controls, catalog, quickbind, equipslots, profiles, mobile, petwin, windows, integration) | 723 checks, all pass |
+| `tests/keys-smoke/run.py` (input, targeting, actionbar, controls, catalog, quickbind, equipslots, profiles, mobile, petwin, windows, grid, integration) | 776 checks, all pass |
 | `tests/gamepad-smoke/run.py` (with `layers.py`) | 110, all pass |
 | `tests/controls-smoke/run.py` | 26, all pass |
 | `tests/ui-shell-smoke/run.py` | 88, all pass after a test fix (below) |
@@ -116,6 +117,9 @@ The audit's other row ("no equipment or smithing shortcut") is covered by C6 and
 | all | **No clickable weapon abilities, no rotations** | `integration.py`: no catalogue, bar or pad entry is a weapon proc, macro, combo or rotation | pass |
 | all | **Online always asks the server** | `integration.py` online sweep, and every stage's own online checks | pass (stand-in) |
 | all | No two default keys clash | `integration.py` across C1–C14 | pass |
+| #692 | Two keys together walk straight along the tile grid (W+D north, S+A south, W+A west, S+D east) | `grid.py` offline (with the West Bank doorway), `integration.py` online (the stand-in walks with the game's own movement and collision) | pass |
+| #692 | A held harmful spell never takes a tap at your own feet; a mend still does | `magery-smoke` offline, `integration.py` online (Arcane Arrow: nothing sent, still held, "needs a living target"; Lesser Mend: one release) | pass |
+| C5 | Slot art: no lettered disc where an item picture exists | `integration.py`: Bandage other and Bandage yourself show the bandage, Smelt ore and the crafting actions show their item (the bar ignored the catalogue's item pictures; fixed, the controller diamonds already used them) | pass; 78 actions still lettered, gap 7 |
 
 ## 4. Screenshots
 
@@ -155,7 +159,14 @@ They were made with the throwaway script described in the rerun section.
    - a real server with two characters (slots 10–12 after reconnect, the profile on an alt).
 6. **Open from earlier stages:**
    - The server sends a food item's `poison` to its holder untasted (C7 note; pre-existing).
-   - 59 actions still use lettered discs for icons (a priced Ludo batch needs the owner's yes).
+7. **78 bar actions still show letters, not pictures:**
+   - skills such as Hiding, Tracking, Animal Taming and Stealing;
+   - targeting commands;
+   - pet orders;
+   - windows.
+
+   C13 gave the bandage, crafting and smelting actions their item's icon at no cost. Real icons for the rest need a priced Ludo card
+   that the owner approves. `integration.py` prints the list.
 
 ## 6. Rerun everything
 
