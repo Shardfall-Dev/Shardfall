@@ -164,7 +164,7 @@ add('controls', 'Controls', `
 ${table(['Input', 'Action'], [
   ['<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrow keys', 'Walk'],
   ['Hold the right mouse button', 'Walk toward the mouse pointer, as long as you hold it'],
-  ['<kbd>Shift</kbd>', `Run, with the keys or the right mouse button (uses ${SF.SPRINT_DRAIN} stamina a second)`],
+  ['<kbd>Shift</kbd>', `Run, with the keys or the right mouse button (uses ${SF.SPRINT_DRAIN} stamina a second, ${SF.SPRINT_DRAIN * SF.EQ.ENCUMBRANCE[1].stam} with a heavy pack)`],
   ['Click a person, creature or object', 'Select, talk or use it; in war mode, click a selected creature again to attack it. A selected target has a ring at its feet; the one you are attacking is outlined in red'],
   ['<kbd>E</kbd>', 'Interact with what is next to you (talk, open, loot)'],
   ['<kbd>Tab</kbd>', 'War mode / peace mode: you only attack in war mode, with your weapon raised'],

@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Anniabreen Online v0.321</title>
+<title>Anniabreen Online v0.322</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -259,6 +259,8 @@ body.portrait #ghost{left:8px;top:calc(env(safe-area-inset-top) + 112px);width:c
 .slot{width:56px;height:48px}.slot b{font-size:10px}.slot small{font-size:9px}
 .round{width:42px;height:42px;font-size:10px}
 #topr{flex-direction:row}#mini{width:64px;height:64px}#clock{font-size:9px}
+@media (min-width:900px) and (min-height:620px) and (pointer:fine){#mini{width:190px;height:190px}}
+#minitip{position:fixed;z-index:40;pointer-events:none;background:rgba(10,16,30,.92);border:1px solid #c8a860;color:#f0e4c4;font:13px var(--px);padding:3px 8px;border-radius:4px;white-space:nowrap}#minitip[hidden]{display:none}   /* a computer: a minimap big enough to tell the shops apart (owner, 12-18) */
 #b-menu{font-size:20px;width:42px;height:42px}
 #topr .menu{display:none;position:absolute;top:48px;right:0;grid-template-columns:repeat(2,58px);padding:6px;background:rgba(10,16,30,.92);border:1px solid var(--edge);border-radius:10px;z-index:30}
 #topr.open .menu{display:grid}#topr .menu button{width:58px;height:40px}
@@ -681,7 +683,7 @@ body.hh #me,body.hh #obj,body.hh #log,body.hh #act,body.hh #topr,body.hh #tgt,bo
  <div id="chips"></div>
 </div>
 <div id="tgt" class="panel" hidden></div>
-<div id="topr"><button class="round" id="b-menu" data-a="hudmenu" aria-label="Menu" aria-haspopup="dialog" aria-controls="menuScr" aria-expanded="false">☰</button><div class="panel mm" data-a="map" title="Open map"><canvas id="mini" width="180" height="180"></canvas><div id="clock"></div></div></div>
+<div id="topr"><button class="round" id="b-menu" data-a="hudmenu" aria-label="Menu" aria-haspopup="dialog" aria-controls="menuScr" aria-expanded="false">☰</button><div class="panel mm" data-a="map" title="Open map"><canvas id="mini" width="380" height="380"></canvas><div id="clock"></div></div></div>
 <button id="obj" data-a="journal" hidden><i>!</i><span></span></button>
 <div id="log"></div>
 <div id="act">
