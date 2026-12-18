@@ -278,12 +278,14 @@ export interface Tally {
   createMs: number[];           // character creation (POST) times, this run's new characters only
   /* deaths / restores: alive to ghost and back, from the bot's own state; targetsGone: a hunter's target left its view (killed, fled or out of sight) */
   closed: { role: Role; code: number; reason: string }[];   // closes nobody asked for
+  loginRetries: number;         // churner logins that worked on a later try (not an error: a dropped upgrade or a 'try_later')
+  loginFails: string[];         // why each failed try failed (the first 20)
   welcomeMs: number[];          // hello sent to welcome received (every connect, churners included)
 }
 export const newTally = (): Tally => ({ sent: 0, bytesIn: 0, msgsIn: 0, states: 0, welcomes: 0, refused: {}, errors: {}, engages: 0, targetsGone: 0, loots: 0, deaths: 0, restores: 0,
   strokes: 0, ore: 0, buys: 0, sells: 0, deposits: 0, withdrawals: 0, lines: 0, heard: 0, reconnects: 0, saved: 0, unsaved: 0,
   crafts: 0, crafted: 0, casts: 0, meditations: 0, tames: 0, tamed: 0, freed: 0, snoops: 0, steals: 0, stolen: 0, pvpEngages: 0, pvpBlows: 0, renounced: 0, bandages: 0,
-  roles: {}, rateLimited: 0, savedBy: {}, createMs: [], closed: [], welcomeMs: [],
+  roles: {}, rateLimited: 0, savedBy: {}, createMs: [], closed: [], loginRetries: 0, loginFails: [], welcomeMs: [],
   levels: 0, deepest: -1, dungeonKills: 0, bossFights: 0, deeds: 0, shipsPlaced: 0, voyages: 0, docked: 0, housesPlaced: 0, doors: 0, secured: 0, puts: 0, takes: 0,
   tradesOpened: 0, trades: 0, bodies: 0, boundRestores: 0, seeded: {}, restock: {}, errandsLost: 0, smelts: 0, moved: 0, earning: 0, gains: 0, rests: 0, huntKills: 0, ga2: {} });
 /* the messages that are not a role's work (walking, logging in, taking war mode) */
@@ -301,7 +303,7 @@ type Job = (k: number) => boolean;
 export class Bot {
   ws: WebSocket | null = null; ready = false; leaving = false; x = 0; y = 0; ghost = false; dir: number;
   seen = new Map<number, Seen>(); pack: { id: string; itemDef: string; qty: number }[] = []; bank: { id: string; itemDef: string }[] = [];
-  keeper = 0; moveOn = false; faces: Face[] = []; seq = 0; req = 0; target = 0; war = false; mining = false; nextAct = 0; nextChurn = 0; helloAt = 0; avoid = new Map<number, number>();
+  failed = ''; keeper = 0; moveOn = false; faces: Face[] = []; seq = 0; req = 0; target = 0; war = false; mining = false; nextAct = 0; nextChurn = 0; helloAt = 0; avoid = new Map<number, number>();
   /* launch roles: own nid, hp and mana from state.you; Greenhand minutes left; work under way; the spell to release; who is on the other side */
   nid = 0; hp = 0; hpMax = 0; mana = 0; gh = false; renouncing = false; busy = false; busyUntil = 0; release: { at: number; spell: string; nid: number } | null = null;
   foes: Set<string> | null = null; taming = 0; shrine: XY | null = null; marks: Set<string> | null = null; nextHeal = 0;
@@ -336,7 +338,8 @@ export class Bot {
     this.tradeId = 0; this.acceptAt = 0; this.offered = false; this.aboard = false; this.visit = 0;
     const ws = new WebSocket(this.base.replace(/^http/, 'ws') + '/ws', { headers: { ...this.headers, origin: this.origin || this.base, cookie: this.cookie } });
     this.ws = ws;
-    const opened = await new Promise<boolean>(res => { ws.once('open', () => res(true)); ws.once('error', () => res(false)); ws.once('unexpected-response', () => res(false)); });
+    this.failed = '';
+    const opened = await new Promise<boolean>(res => { ws.once('open', () => res(true)); ws.once('error', e => { this.failed = 'socket: ' + String((e as Error)?.message || e); res(false); }); ws.once('unexpected-response', (_q, r) => { this.failed = 'upgrade refused: HTTP ' + r?.statusCode; res(false); }); });
     if (!opened) { this.ws = null; return false; }
     ws.on('message', (d: Buffer) => { this.t.bytesIn += d.length; this.t.msgsIn++; let m: any; try { m = JSON.parse(String(d)); } catch { return; } this.on(m); });
     ws.on('close', (code: number, reason: Buffer) => {
@@ -347,6 +350,7 @@ export class Bot {
     this.helloAt = Date.now();
     this.send('hello', { characterId: this.characterId, release: this.rel || { build: R.buildId(ROOT) || undefined, rules: R.rulesHash(ROOT) } });
     const t0 = Date.now(); while (!this.ready && this.ws && Date.now() - t0 < 30_000) await sleep(50);
+    if (!this.ready) { this.failed = this.failed || (this.ws ? 'no welcome in 30 s' : 'socket closed before the welcome'); try { if (this.ws === ws) { this.leaving = true; ws.close(); } } catch { /* */ } }
     return this.ready;
   }
   leave() { this.leaving = true; try { this.ws?.close(); } catch { /* */ } }
@@ -1595,7 +1599,17 @@ export class Population {
     const [lo, hi] = this.o.churnSeconds || [60, 120];
     b.nextChurn = Date.now() + 1000 * (lo + b.r.next() * (hi - lo));
     b.leave(); this.t.reconnects++;
-    const t = setTimeout(() => { this.later.delete(t); if (this.stopped) return; b.connect().then(ok => { if (!ok && !this.stopped) this.t.errors['churn_no_welcome'] = (this.t.errors['churn_no_welcome'] || 0) + 1; }); }, 1500 + b.r.int(0, 2000));
+    /* A login that fails once is tried again (a dropped upgrade on the hosted edge, a hello answered 'try_later'): the 24 h soak lost two
+       churners for good at about 1.5 h, because the bot gave up after one 30 s wait and was never scheduled again. Only three
+       failures in a row count as a real login bug, and the reason is kept. */
+    const t = setTimeout(async () => {
+      this.later.delete(t); if (this.stopped) return;
+      for (let k = 0; k < 3 && !this.stopped; k++) {
+        if (await b.connect()) { if (k) this.t.loginRetries++; return; }
+        if (!this.stopped) { if (this.t.loginFails.length < 20) this.t.loginFails.push(`churner ${b.i} try ${k + 1}: ${b.failed}`); await sleep(2000 * (k + 1)); }
+      }
+      if (!this.stopped) this.t.errors['churn_no_welcome'] = (this.t.errors['churn_no_welcome'] || 0) + 1;
+    }, 1500 + b.r.int(0, 2000));
     this.later.add(t);
   }
   connected() { return this.bots.filter(b => b.ready).length; }
