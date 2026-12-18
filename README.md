@@ -249,6 +249,11 @@ anticheat, the same on every device.
 - Optional Cloudflare Turnstile on email sign-up, sign-in and reset (`server/src/auth/captcha.ts`, `TURNSTILE_SITE_KEY` +
   `TURNSTILE_SECRET_KEY`, `docs/server/DEPLOYMENT.md` §3b). Off without the keys: nothing changes for players until the owner sets them.
 
+## vNEXT — Pictures for the 78 lettered bar actions
+
+- The skills, targeting commands, pet orders, window toggles, draw, scribe and forage actions on the action bar (and the pad layers) now show original emblems instead of letters. Blender relief renders on the spell signs' pane and frame, muted earthy colours; letters stay as the fallback. `docs/art/ACTION_ICONS_V1.md`.
+- `tests/keys-smoke/integration.py` now fails if any catalogue bar action is left with letters.
+
 ## v0.321 — Camp trips and adventurers walk round fences (AI audit stage 6)
 
 - Online, a camp trip's leader walking a leg in sight now goes round a fence (the pets' walk, `followTo`, from the walks-home search budget, not raised) instead of sliding along it until the leg's 90 s run out; a packmate fallen more than 5 m behind its leader finds its way the same way, and on a trip the others keep up with their walking leader. An adventurer walking in sight goes round what is in its way (walkround.ts, the realm's small walk-round budget) instead of sliding until it gives its target up. Out of sight both still hop as before.

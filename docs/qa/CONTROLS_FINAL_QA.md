@@ -159,11 +159,12 @@ They were made with the throwaway script described in the rerun section.
    - a real server with two characters (slots 10–12 after reconnect, the profile on an alt).
 6. **Open from earlier stages:**
    - The server sends a food item's `poison` to its holder untasted (C7 note; pre-existing).
-7. **78 bar actions still show letters, not pictures:**
+7. **78 bar actions showed letters, not pictures (fixed, `assets/action-icons/v1`):**
    - skills such as Hiding, Tracking, Animal Taming and Stealing;
    - targeting commands;
    - pet orders;
    - windows.
+   They now have original emblems rendered in Blender (`docs/art/ACTION_ICONS_V1.md`); `integration.py` checks that none is left lettered.
 
    C13 gave the bandage, crafting and smelting actions their item's icon at no cost. Real icons for the rest need a priced Ludo card
    that the owner approves. `integration.py` prints the list.
