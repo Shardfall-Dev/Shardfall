@@ -7,8 +7,9 @@
    The base wears only plain underclothes and goes barefoot: a shirt, trousers, a belt or footwear show only when worn (UX-03).
    While SF.PAPERDOLL_V2 has no layers for a body, the v1 painted doll (src/paperdoll.js) draws instead, unchanged. */
 const PD2 = { st: 0, L: {}, tint: new Map() };
-/* draw order, back to front: the slot (or pseudo-slot) whose layer goes in that place */
-const PD2_ORDER = ['cloak_back', 'trousers', 'feet', 'shirt', 'legs', 'arms', 'chest', 'tunic', 'hands', 'robe', 'belt', 'neck', 'head', 'cloak', 'shield', 'weapon'];
+/* draw order, back to front: the slot (or pseudo-slot) whose layer goes in that place. A ring is under a glove, a bracelet over
+   it, a necklace over the clothes and under a gorget. */
+const PD2_ORDER = ['cloak_back', 'trousers', 'feet', 'shirt', 'legs', 'arms', 'chest', 'tunic', 'ring', 'hands', 'bracelet', 'robe', 'necklace', 'belt', 'neck', 'head', 'cloak', 'shield', 'weapon'];
 /* armour shapes: studded is drawn on the leather shape and ringmail on the chain shape, as the classic doll shared one picture
    between pieces of one cut; the material tint tells them apart */
 const PD2_SHAPE = id => /^plate/.test(id) ? 'plate' : /^(chain|ringmail)/.test(id) ? 'chain' : /^(studded|leather)/.test(id) ? 'leather' : /^bone/.test(id) ? 'bone' : /^dragon/.test(id) ? 'dragon' : /^cloth/.test(id) ? 'common' : null;
@@ -39,17 +40,17 @@ function pd2Plan(equip, T) {
   if (q.belt) put('belt', 'belt_belt', q.belt);
   if (q.robe) put('robe', 'outfit_robe', q.robe);
   if (q.tunic) put('tunic', 'outfit_tabard', q.tunic);
-  if (q.cloak) { if (T.outfit_cloak_back) put('cloak_back', 'outfit_cloak_back', q.cloak); put('cloak', T.outfit_cloak_front ? 'outfit_cloak_front' : 'outfit_cloak', q.cloak); }
+  if (q.cloak) put('cloak_back', 'outfit_cloak', q.cloak);   // a draped cape rendered with the body held out: it hangs behind the figure, drawn under the base
   if (q.neck) put('neck', H.necks && H.necks[q.neck.id] ? 'neck_' + H.necks[q.neck.id] : null, q.neck);
   if (q.head) put('head', H.helmets && H.helmets[q.head.id] ? 'helm_' + H.helmets[q.head.id] : null, q.head);
   const two = q.weapon && EQ.twoHanded(q.weapon);
   if (q.shield && !two) put('shield', H.shields && H.shields[q.shield.id] ? 'shield_' + H.shields[q.shield.id] : null, q.shield);
   if (q.weapon) put('weapon', H.weapons && H.weapons[q.weapon.id] ? 'weapon_' + H.weapons[q.weapon.id][0] : null, q.weapon);   // every weapon, bows too, in the right fist (owner 2026-12-18: a bow held by its wooden grip)
+  for (const s of ['ring', 'bracelet', 'necklace']) if (q[s]) put(s, 'jewel_' + s, q[s]);   // the band or chain takes the item's metal; a gem keeps its own colour
   const layers = [], seen = new Set();
   for (const s of PD2_ORDER) for (const o of at[s] || []) {
-    if (o.k && T[o.k]) layers.push(o); else if (!seen.has(o.it)) { seen.add(o.it); missing.push(SF.itemName ? SF.itemName(o.it) : o.it.id); }
+    if (o.k && T[o.k]) layers.push(s === 'cloak_back' ? Object.assign(o, { under: true }) : o); else if (!seen.has(o.it)) { seen.add(o.it); missing.push(SF.itemName ? SF.itemName(o.it) : o.it.id); }
   }
-  for (const s of ['ring', 'bracelet', 'necklace']) if (q[s]) missing.push(SF.itemName ? SF.itemName(q[s]) : q[s].id);   // jewellery layers are not rendered yet
   return { layers, missing };
 }
 /* a layer in its item's colour, cached: material through src/mattint.js, a dye on the cloth mask (or the whole layer of a cloth piece) */
@@ -84,7 +85,8 @@ function pd2Base(b, look, helm, onReady) {
     const d = g.getImageData(0, 0, F[0], F[1]), a = d.data;
     if (S.skin && B.skinMean && typeof CR !== 'undefined') {   // the skin tone, keeping the painting's light: each pixel's brightness against the body's mean skin
       const sk = ccHex((CR.SKIN_ID[look.skinTone] || CR.SKIN[1]).hex), lum = (r, g2, b2) => .299 * r + .587 * g2 + .114 * b2, sl = lum(...B.skinMean);
-      for (let i = 0, p = 0; i < a.length; i += 4, p++) if (S.skin[p] && a[i + 3]) { const k = lum(a[i], a[i + 1], a[i + 2]) / sl; for (let q = 0; q < 3; q++) a[i + q] = Math.min(255, sk[q] * k); }
+      const knee = v => v > 200 ? Math.min(255, 200 + (v - 200) * .4) : v;   // a soft shoulder on the highlights, so a pale tone keeps its shading instead of burning to white
+      for (let i = 0, p = 0; i < a.length; i += 4, p++) if (S.skin[p] && a[i + 3]) { const k = lum(a[i], a[i + 1], a[i + 2]) / sl; for (let q = 0; q < 3; q++) a[i + q] = knee(sk[q] * k); }
     }
     if (cc) {   // the base's own head goes (down to a third of the way above its neck): the creator's head covers it
       const [top, neck] = B.head, cut = Math.round(neck - (neck - top) * .35);
@@ -113,9 +115,11 @@ function pd2Compose(ch, onReady) {
   const S = PD2.L[b], F = SF.PAPERDOLL_V2.frame, plan = pd2Plan(ch.equip, S.T);
   const c = document.createElement('canvas'); c.width = F[0]; c.height = F[1]; const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
   const helm = !!(ch.equip && ch.equip.head && typeof HERO3D !== 'undefined' && HERO3D.helmets && HERO3D.helmets[ch.equip.head.id]);
-  if (S.body) { const base = pd2Base(b, look, helm, onReady); if (!base) return null; g.drawImage(base, 0, 0); }
-  const hits = [];
-  for (const o of plan.layers) { const L = S.T[o.k], lc = pd2LayerCanvas(L, o.k, o.it); g.drawImage(lc, L.x, L.y); if (o.it) hits.push({ it: o.it, cv: lc, x: L.x, y: L.y }); }
+  const base = S.body ? pd2Base(b, look, helm, onReady) : null; if (S.body && !base) return null;
+  const hits = [], draw = o => { const L = S.T[o.k], lc = pd2LayerCanvas(L, o.k, o.it); g.drawImage(lc, L.x, L.y); if (o.it) hits.push({ it: o.it, cv: lc, x: L.x, y: L.y }); };
+  for (const o of plan.layers) if (o.under) draw(o);   // behind the body (a cloak)
+  if (base) g.drawImage(base, 0, 0);
+  for (const o of plan.layers) if (!o.under) draw(o);
   if (ch.ghost) { const d = g.getImageData(0, 0, F[0], F[1]), a = d.data; for (let i = 0; i < a.length; i += 4) { if (!a[i + 3]) continue; const l = (a[i] + a[i + 1] + a[i + 2]) / 3; a[i] = l * .7 + 40; a[i + 1] = l * .8 + 55; a[i + 2] = l + 80; a[i + 3] *= .7; } g.putImageData(d, 0, 0); }
   return { canvas: c, missing: plan.missing, hits, frame: F };
 }
