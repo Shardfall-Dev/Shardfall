@@ -3357,7 +3357,8 @@ function owGather(p) {
   if (p.k === 'survey') {
     owNode(p.x, p.y, { gen: p.gen, n: p.n, max: p.max }); P.task = null;
     P.cx.survey[p.y * W + p.x] = { gen: p.gen, id: p.id || null }; const label = nodeLabel(n); if (p.id) P.cx.vein = { x: p.x, y: p.y, n: cap1(label) };
-    log(p.id ? `${cap1(label)}: ${p.n} of ${p.max} strokes left.` : `An ${label}: ${p.n} of ${p.max} strokes left. You cannot yet tell what it holds.`, '#e8d8b0');
+    const gnd = typeof p.ground !== 'number' ? '' : p.ground > 0 ? ` The ground around it has about ${p.ground} more in it.` : ' ' + SF.bankDry(p.skill, p.groundLeft || 0);   // SF.BANK (game.js TASKS.survey)
+    log((p.id ? `${cap1(label)}: ${p.n} of ${p.max} strokes left.` : `An ${label}: ${p.n} of ${p.max} strokes left. You cannot yet tell what it holds.`) + gnd, '#e8d8b0');
     return;
   }
   if (p.k === 'carved' || p.k === 'kindling' || p.k === 'camp') return owCampNews(p);   // MP-05-04b / MP-05-05b

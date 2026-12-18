@@ -4,6 +4,17 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## v0.326 — Ground banks: every 8 m square of land holds a shared store of ore, wood and fish
+
+Owner, 2026-12-18: macroing is allowed, as in the old game, and the land gets the old game's 8×8 resource banks (`docs/design/GROUND_BANKS.md`).
+
+- Each 8 m square holds one shared bank of ore, one of wood and one of fish (`SF.BANK`, `SF.bankKey`, src/rules.js). Every rock face, tree or stretch of water in the square draws on it as well as on its own stock. A dry square says "The rock / trees around here are worked out for now" or "The fish have moved off from these waters for now", "try 8 or more paces off, or come back in about N min".
+- Size, rolled when first worked: ore 2.5–4.25 × a face's stock (20–34 strokes on starter ground), wood 2.5–5.5 ×, fish 8–16 bites. The square comes back full on one timer from its first take: ore 2–4 × the face's refill (4–8 min on starter ground), wood 2.5–4.5 ×, fish 10–20 min.
+- Fishing has a limit for the first time. Survey tells how much the ground around a face or tree still holds; the hover note on a node says when its square is worked out.
+- Online: the server keeps the banks (`Nodes.bank`, `refuseStart`, `resolve` in server/src/world/gather.ts) and saves the worked squares in the realm's `resources` row (an old row loads with every square full). Busy ground hastens a square's timer as it does a node's (`CROWD.bankHeadroom`, `bankMax`, `bankMinRefill` in regrowth.ts). Offline the banks are not saved (a reload finds every square full; the save format is unchanged).
+- Measured: one spot at the densest King's Mine faces gives 492 yields in an hour instead of 1,198; a miner who walks to the next face is unchanged; 100 gatherers at the Quay, the King's Mine and the west woods all keep above half the lone rate (`tools/economy/gather_crowd.ts`, now with `--no-banks`).
+- Tests: `tests/server/unit/ground-banks.test.ts`, `tests/world-smoke/ground_banks.py`. Wiki Gathering page updated.
+
 ## v0.322 — Running costs little, every paper doll is the world figure, a bigger minimap that names shops, painted shop signs in every town, the drawbridge has real chains
 
 - Running: 0.4 stamina a second (was 5), the same rule offline and online (`SF.SPRINT_DRAIN`, shared/movement.js). A full bar now runs about 330 m for a 25-Dex swordsman (was 26 m) and 130 m for a 10-Dex mage (was 10 m). Weight is the limit: a Burdened pack costs 4× (was 1.5×), Overloaded still can't run (`EQ.ENCUMBRANCE`).
@@ -44,7 +55,7 @@ Owner, 2026-12-16: easy sign-up, and no single-player once the public realm is u
 - **Real wood shades.** The seven woods are honey, golden oak, pale ash, orange yew, walnut, mahogany and pale birch, with a painted grain that reads at game size (six Ludo textures, 3 credits, plus the existing oak).
 - **Wood art.** Chairs, tables, beds, chests and the other plain wooden pieces are drawn in the wood they are made of. Where the town painting is richer (the park bench, the high-backed seat, stalls, bookcases, racks and so on) the painting stays. Backpack icons are unchanged.
 
-## vNEXT — Anticheat: the server closes four gaps and flags bots; optional "I am human" check at sign-in
+## v0.326 — Anticheat: the server closes four gaps and flags bots; optional "I am human" check at sign-in
 
 Report: `docs/security/ANTICHEAT_2026-12-18.md`. Installed anticheat does not exist for browsers or phones; the server is the
 anticheat, the same on every device.
