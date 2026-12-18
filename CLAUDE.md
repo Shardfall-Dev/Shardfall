@@ -29,6 +29,7 @@ Session-by-session usage is the cost that matters.
 
 ## Working rules
 
+- **Definition of DONE (owner, 2026-12-18, `docs/audits/FULL_MERGE_RECONCILIATION.md`):** implemented, committed, merged, integrated with current main, regression tests passing and run by CI, assets present, deployed, and verified through real functionality. Until all hold, say "in PR #n" / "merged, not deployed", never "done" or "fixed", in chat, trackers and QA results. Checklist: `docs/audits/reconciliation/DONE_CHECKLIST.md`; checks: `python3 tools/audit/release_check.py` (registry, unrun suites, fix claims, deploy lag, open-PR queue) and `tools/audit/pr_survival.py`.
 - The repo wins. If an old chat, ZIP or handoff conflicts with the repo, follow the repo unless the owner explicitly asks for a change.
 - Several tasks run at once. Before starting, check open PRs and branches so you don't duplicate or clash.
 - Implementation work: feature branch, relevant checks, a PR. Leave merging to the queue or the owner.
