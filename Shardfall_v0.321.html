@@ -28577,7 +28577,9 @@ function panelDefault(kind, w, h) {
       if (act) for (const b of act.querySelectorAll('button')) { const r = b.getBoundingClientRect(); if (r.width && r.height && r.top < SAFE.t + 6 + h && r.left < lim) lim = r.left - 6; }
       const side = tr ? tr.left - 6 - w : right - w, x = lim - w > (eq ? eq.right + 4 : 0) ? lim - w : side;   // with the Character window open there is no room for both: side by side wins
       return { x, y: SAFE.t + 6 }; }
-    return { x: right - w - 8, y: tr ? tr.bottom + 10 : 110 };
+    const y = tr ? tr.bottom + 10 : 110; let x = right - w - 8; const act = $('#act');   // under the minimap (190 px on a computer since 12-18), but never over the action buttons
+    if (act) for (const b of act.querySelectorAll('button, .slot')) { const r = b.getBoundingClientRect(); if (r.width && r.height && r.top < y + h && r.bottom > y && r.left < x + w) x = Math.min(x, r.left - 6 - w); }
+    return { x: Math.max(SAFE.l + 4, x), y };
   }
   let x = (VW - w) / 2; const y = Math.max(SAFE.t + 6, (VH - h) / 2);
   if (phone && !eq) {   // QA-434 W3: no window sits over the action buttons (Sprint, Peace, hotbar, Attack) or the minimap: slide it left of them when there is room
