@@ -155,7 +155,7 @@ export interface Creature {
   kind: 'creature'; nid: number; id: string; realmId: string; type: string; sp: Spawner; d: Species;
   s: { x: number; y: number; sect: number }; home: { x: number; y: number };
   hp: number; max: number; speed: number; changed: boolean; cell: number; slot: number;
-  state: CreatureState; act: string; target: number; threat: number; fleeUntil: number; fleeT0: number; preyTired: number;
+  state: CreatureState; act: string; target: number; threat: number; fleeUntil: number; fleeT0: number; preyTired: number; fleeSide?: number; fleeSideT?: number; fleeProg?: { t: number; x: number; y: number } | null; cornerUntil?: number;
   crowd?: MV.CrowdState;   // crowd steering (townsfolk.ts crowdDir), never saved
   retNav?: RetNav;   // 2026-12-17: walking home round a fence (never saved)
   petNav?: RetNav;   // 2026-12-17 (stage 5): a pet or summon walking to its owner or its quarry round a fence; stage 6: a trip's leader on its leg, a packmate fallen behind its leader (never saved)
@@ -284,7 +284,7 @@ export class Population {
     hid: 0, unhid: 0, ambushes: 0,
     /* 2026-12-17 (AI-01/AI-02): walking home: route plans made, plans that found no way, windows with no ground gained (held
        creatures not counted), and ones put back home out of everyone's sight after RETURN.putBack such windows (game.js stuckHomes) */
-    retPlans: 0, retNoPath: 0, retStalls: 0, stuckHomes: 0,
+    retPlans: 0, retNoPath: 0, retStalls: 0, stuckHomes: 0, cornered: 0,
     /* 2026-12-17 (stage 5): a pet or summon walking round something in the way (followTo): plans, plans with no way, held windows */
     petPlans: 0, petNoPath: 0, petStalls: 0 };
   /* MP-04-04b: each camp's trip under way and when it may send the next; trips and settled fights draw from their own stream
@@ -672,6 +672,7 @@ export class Population {
       if (d.temper === 'timid' && dd < (d.flight || 6) && dd < fleeD) { fleeFrom = p; fleeD = dd; }
       if (enemy && !this.prot(p.s.x, p.s.y) && !(d.temper === 'territorial' && dd > d.aggro * (act === 'sleep' ? .5 : 1)) && dd < chaseD && !this.held(c, p)) { chase = p; chaseD = dd; }
     });
+    if (fleeFrom && (c.cornerUntil || 0) > this.t) fleeFrom = null;   // 2026-12-18: just out of a corner it ran into ('flee', fleeStuck), it walks out before it bolts again (game.js ecoApply)
     if (fleeFrom) { const p = fleeFrom as PlayerView; if (c.state !== 'flee') { c.fleeT0 = this.t; c.fleeUntil = this.t + 5 + this.rng() * 3; } c.state = 'flee'; c.threat = p.nid; c.target = 0; c.why = 'startled by a player'; this.callPack(c, null); return; }
     if (chase && (c.raid || (c.lure && c.lure > this.t)) && c.state === 'stalk' && this.host.folkView && this.host.folkView(this.realmId, c.target)) chase = null;   // MP-04-01c (ambThinkOpts): striking, a raider keeps to the merchant
     if (chase && (c.state === 'idle' || c.state === 'return' || c.state === 'stalk')) { const p = chase as PlayerView; if (c.state !== 'stalk' && c.trip) c.anchor = { x: c.s.x, y: c.s.y }; c.state = 'stalk'; c.target = p.nid; c.why = d.temper === 'territorial' ? 'defends its ground' : 'enemy in sight'; this.callPack(c, p); return; }
@@ -739,6 +740,7 @@ export class Population {
     const pick = best as { o: Creature; kind: 'flee' | 'attack' | 'hunt'; score: number } | null;
     if (!pick || pick.score <= .2) return;   // carrying on scores .2
     const o = pick.o;
+    if (pick.kind === 'flee' && (c.cornerUntil || 0) > this.t) return;   // 2026-12-18 (game.js ecoApply): out of a corner, it walks out before it bolts again
     if (pick.kind === 'flee') { c.fleeT0 = this.t; c.fleeUntil = this.t + 5 + this.prng() * 3; c.state = 'flee'; c.threat = o.nid; c.target = 0; c.why = (this.preys(o.d, c) ? 'hunted by ' : 'startled by ') + o.d.n; this.callPack(c, null); return; }
     if (on) return;   // already after a creature: it keeps to it (ecoThink commits to a choice for a while)
     if (c.state !== 'stalk' && c.trip) c.anchor = { x: c.s.x, y: c.s.y };   // out on a trip, it fights from where it stands (v0.53)
@@ -752,7 +754,7 @@ export class Population {
     this.host.creaturesNear(this.realmId, L.s.x, L.s.y, PACK_REACH, o => {   // a pack keeps together: its members are near their leader
       if (o === c || (o.leader !== L && o !== L)) return;
       if (p && o.state !== 'flee' && o.state !== 'tele' && o.state !== 'rec') { o.state = 'stalk'; o.target = p.nid; o.why = 'with its pack'; }
-      else if (!p && c.state === 'flee' && o.state === 'idle') { o.state = 'flee'; o.threat = c.threat; o.fleeT0 = this.t; o.fleeUntil = this.t + 5 + this.rng() * 3; o.why = 'its herd bolted'; }
+      else if (!p && c.state === 'flee' && o.state === 'idle' && !((o.cornerUntil || 0) > this.t)) { o.state = 'flee'; o.threat = c.threat; o.fleeT0 = this.t; o.fleeUntil = this.t + 5 + this.rng() * 3; o.why = 'its herd bolted'; }
     });
   }
 
@@ -790,6 +792,7 @@ export class Population {
       }
       case 'tele': {
         const p = this.quarry(c.target); if (p && c.mode !== 'aoe') this.face(c, p.s.x, p.s.y);
+        if (p && c.mode === 'melee' && this.wild(c.target) && Math.hypot(p.s.x - c.s.x, p.s.y - c.s.y) > (d.reach || 1.2) * .6) { this.stepTo(c, p.s.x, p.s.y, d.speed * 1.25); this.face(c, p.s.x, p.s.y); }   // 2026-12-17 (game.js aiMon 'tele'): a pounce, a creature keeps after fleeing creature prey through its wind-up (prey that turns along a river no longer waits pinned for the blow)
         if (c.mode === 'r2' && d.ranged2) {   // the bolt flies to where it was aimed; it lands later (bolts) and hits only a target still there
           if (this.t - c.st < d.ranged2.tele) break;
           c.state = 'rec'; c.st = this.t; c.act = 'striking'; c.mode = 'melee'; c.r2At = this.t + BOLT_EVERY; this.stats.bolts++;
@@ -832,8 +835,14 @@ export class Population {
           const since = this.t - c.fleeT0, fresh = !(c.preyTired > this.t); if (!fresh || since >= MV.PREY.burstT) c.preyTired = this.t + MV.PREY.rest;
           fs = MV.preyFlee(d.speed, since, fresh, c.hp < c.max * .5);
         }
-        this.stepTo(c, p.s.x, p.s.y, fs, true);
+        const ax = c.s.x - p.s.x, ay = c.s.y - p.s.y, al = Math.hypot(ax, ay);   // 2026-12-17 (game.js aiMon 'flee'): at a river or a wall it turns along it, or darts past out of a corner (shared/movement.js fleeWay)
+        const w = al > .05 ? MV.fleeWay(ax / al, ay / al, (ox, oy) => this.foot(c, c.s.x + ox, c.s.y + oy), (c.fleeSideT || 0) > this.t ? c.fleeSide || 0 : 0) : null;
+        if (w && w[2]) { c.fleeSide = w[2]; c.fleeSideT = this.t + MV.FLEE.hold; }
+        if (w) this.stepTo(c, c.s.x - w[0] * 10, c.s.y - w[1] * 10, fs, true); else this.stepTo(c, p.s.x, p.s.y, fs, true);
         if (Math.hypot(c.s.x - x0, c.s.y - y0) < .01) this.stepTo(c, c.home.x, c.home.y, Math.min(d.speed, fs * 1.1));     // cornered: break for home
+        if (!this.immobile(c) && MV.fleeStuck(c, c.s.x, c.s.y, this.t)) {   // 2026-12-18 (game.js aiMon 'flee'): a flight that has got nowhere in 1.5 s (a cove, a dead end) is given up; it walks home on a routed path and ignores that fright a few seconds
+          c.state = 'return'; c.threat = 0; c.fleeProg = null; c.cornerUntil = this.t + MV.FLEE.calm; c.why = 'cornered: making its way out'; this.stats.cornered++;
+          c.retNav = { path: null, wi: 1, planAt: 0, route: true, prog: null, stuck: 0, gx: base.x, gy: base.y }; break; }
         c.act = 'fleeing'; break;
       }
       case 'return': {   // home, or (MP-04-04b) back to where it left its trip or its meal
