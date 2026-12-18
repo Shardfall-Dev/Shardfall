@@ -85,6 +85,8 @@ test('stage 5: Hale with a fence between him and his place (the Mynoc cemetery) 
     assert.ok(best < .5, `at his place (nearest ${best.toFixed(2)} m)`);
     assert.ok(jump < .5, 'walked round, never set down while seen: largest tick move ' + jump.toFixed(2));
     assert.ok(maxNodes <= ROUND.tickNodes + ROUND.slice, 'within the budget: ' + maxNodes + ' nodes in a tick');
+    const nav = ((w as any).metrics.snapshot() as any).nav;   // /api/metrics 'nav': the walk-round plans and nodes are reported (the soak report samples them)
+    assert.ok(nav && nav.round && nav.round.plans >= 1 && nav.round.nodes > 0 && nav.creatures && nav.guards && nav.folk, 'nav gauge: ' + JSON.stringify(nav && nav.round));
     assert.equal(w.stats.errors, 0);
   } finally { (m as any).data.beside[m.st.town] = keep; }
 });

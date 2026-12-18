@@ -189,7 +189,7 @@ const judge = (name: string, s0: Sample, s1: Sample, samples: Sample[], before: 
   const top = (o: Record<string, number>, n: number) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${k} ${v}`).join(', ');
   const keep = (s: Sample) => { const sy = sysOf(s); s.sys = sy; series.push({ t: Math.round((s.at - t0) / 1000), bots: s.bots, connected: s.connected, tickAvg: s.m.tick.window.avg, tickP99: s.m.tick.window.p99, overruns: s.m.tick.overruns,
     ticks: s.m.tick.ticks, uptimeS: s.m.uptimeS, healthOk: s.health.ok !== false && !s.health.fenced, saveAgeMs: s.m.saveQueue.oldestAgeMs, steadyOn: s.steady ? s.steady.on : null, steadyOf: s.steady ? s.steady.of : null, work: s.work ? Object.fromEntries(Object.entries(s.work).map(([r, v]) => [r, [v.tries, v.done, v.refused]])) : null, rssMB: s.m.memory.rssMB, heapMB: s.m.memory.heapUsedMB, saveDepth: s.m.saveQueue.depth, cmdP99: s.m.commands.window.p99, dbP99: s.m.db.latency.p99, errors: s.health.errors,
-    sysMsPerTick: sy.per, sysRecentMaxMs: sy.max, world: s.m.world || null, gcMajor: s.m.gc ? s.m.gc.major : null, gcMs: s.m.gc ? s.m.gc.totalMs : null,
+    sysMsPerTick: sy.per, sysRecentMaxMs: sy.max, world: s.m.world || null, nav: s.m.nav || null, gcMajor: s.m.gc ? s.m.gc.major : null, gcMs: s.m.gc ? s.m.gc.totalMs : null,
     ...(s.fly ? { flyBusy: s.fly.busy, flyBalance: s.fly.balance, flyThrottle: s.fly.throttle, flyMemAvailMB: s.fly.memAvailMB } : {}) }); };
   let storm: any = null;
   let integrity0: any = null; let save0 = { failed: 0, dbErrors: 0, worldErrors: 0 };
@@ -222,6 +222,7 @@ const judge = (name: string, s0: Sample, s1: Sample, samples: Sample[], before: 
           log(`${s.connected}/${s.bots} on; tick avg ${s.m.tick.window.avg} p99 ${s.m.tick.window.p99} ms; rss ${s.m.memory.rssMB} MB; save depth ${s.m.saveQueue.depth}; errors ${s.health.errors}`);
           const w = s.m.world || {}, k = ['creatures*', 'creaturesActive*', 'gridDead*', 'remains', 'groundItems*', 'roadEncounters*', 'roadBodies*', 'lawRecords*', 'actors'];
           log(`  systems ms/tick: ${top(s.sys!.per, 5)} | worst call: ${top(s.sys!.max, 4) || '-'} | world: ${k.filter(x => x in w).map(x => `${x.replace('*', '')} ${w[x]}`).join(', ')}`);
+          const nv = s.m.nav; if (nv && nv.folk) log(`  nav: folk pending ${nv.folk.pending}, starve peak ${nv.folk.starvePeak} s, wait p95 ${nv.folk.waitP95} s, stuck ${nv.folk.stuckNow}; plans creatures ${nv.creatures ? nv.creatures.retPlans + nv.creatures.petPlans : '-'}, guards ${nv.guards ? nv.guards.routes : '-'}, round ${nv.round ? nv.round.plans : '-'}; put back unseen ${nv.creatures ? nv.creatures.stuckHomes : '-'}`);   // 2026-12-17 AI audit: the navigation gauge (world.ts 'nav')
         }
       }
       const s1 = samples[samples.length - 1];
