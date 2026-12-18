@@ -4,6 +4,28 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Every action has a picture, and the phone bar keeps clear of the ground below you
+
+- **Action icons:** the 80 actions that showed letters on the action bar and the controller diamonds now have pictures: 46 hand-painted icons (Ludo, 23 credits, owner-approved; sources and ledger in `assets/art/ludo/actionicons/v1/`, built into `src/action-icons-art.js` by `tools/art-pipeline/build_actionicons.py`), the game's own item icons where the action is about an item (a lute for Musicianship, a lockpick for Lockpicking), and three reticles (hostile, friendly, anyone) with a small mark for the targeting actions. Mapping in `src/action-icons.js`. `docs/controls/ACTION_COVERAGE.md` now lists none lettered.
+- **Phone bar:** on a phone held sideways with room (844×390 and wider) the bar folds to one row of six with the Last / Target / Self strip beside it and a **7–12** button; it now starts about 100 px below the player instead of just under their feet. Narrow phones keep two rows.
+- **Pets window** first opens clear of the bar, shorter if needed; **Say** moves off a controller's left diamond on a phone.
+- Tests: new `tests/keys-smoke/icons.py` (every catalogue action on the real bar, no lettered disc), `tests/keys-smoke/mobile.py` (folded bar, Pets window, Say). Emulated only; no real phone.
+## vNEXT — Hair stays under robes and cloaks; a tabard looks like a tabard in the world
+
+- Look (player-experience QA 2026-12-18): a character in a robe or a cloak keeps its own hair and hair colour in the world. The
+  whole-outfit sheets are rendered bald, so a man in the default hairstyle went bald under them. `drawPlayer3D` now draws the
+  player's own head piece over the outfit unless a helm covers it.
+- Look: a tabard over plain clothes is drawn as the tabard outfit in the world, as its icon and the paper doll show (it drew the
+  blacksmith's work apron).
+- Test: `tests/equipment-smoke/look.py` (run by `tests/equipment-smoke/run.py`), both bodies, items put on from the backpack.
+
+## vNEXT — Falls, hits, riding and polearm lunges are no longer cut off; Character window header fits on handhelds
+
+- Art: Death, Hit, Ride, RideRun and Polearm sheets get their own frame box (`clips.<name>.box` = width, height, anchor x, anchor y in
+  `tools/art-pipeline/configs/hero3d_v1.json`) and were re-rendered for every layer, both bodies, on the owner's PC (0 Ludo credits).
+  The other clips keep the 128 px cell. `h3Box` in `src/game.js` draws them.
+- UI: at Handheld size the Character window shows the name and title on two lines instead of cutting both off.
+- Art: the shepherd's crook has its own hooked backpack icon and paper doll painting (it borrowed the spear and the quarterstaff).
 ## vNEXT — Winter snow no longer stalls walking outdoors
 
 - Hearthwake switched itself on at 00:00 UTC on 18 December. Walking outdoors while it ran was very slow. The cause was the snow on the ground: each time the ground cache scrolled, it repainted the snow on every tile of the cached layer (about 2,000 clipped draws a scroll at 1080p) instead of only on the strips that had just come into view. The snow now follows the same rule as the ground tiles (`hwGround(…, hit)` from `gcPaint`), so it stays pixel-identical while walking (`tests/perf/fps-smoke.py` compares the result with a full redraw).
