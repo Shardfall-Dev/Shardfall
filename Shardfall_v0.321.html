@@ -28606,7 +28606,7 @@ function kbLoad() {
   const k = kbStoreKey(); if (!k) return {}; if (KB.cache && KB.key === k) return KB.cache; KB.key = k; KB.cache = {}; KB.s = {};
   try {
     const o = JSON.parse(localStorage.getItem(k) || 'null');
-    if (o && o.v === 1) for (const [from, to] of [[o.b, KB.cache], [o.s, KB.s]]) if (from && typeof from === 'object') for (const [id, v] of Object.entries(from)) if (/^(ui|act|spell|slot|vis|mv|tgt|eq|pad):[\w-]{1,40}$/.test(id) && (v === null || kbOkShape(v, id))) to[id] = v;
+    if (o && o.v === 1) for (const [from, to] of [[o.b, KB.cache], [o.s, KB.s]]) if (from && typeof from === 'object') for (const [id, v] of Object.entries(from)) if (/^(ui|act|spell|slot|vis|mv|tgt|eq|pad):[\w.-]{1,40}$/.test(id) && (v === null || kbOkShape(v, id))) to[id] = v;
   } catch (_) { }
   return KB.cache;
 }

@@ -90,6 +90,9 @@ with sync_playwright() as p:
     # a corrupted store is ignored
     ev("() => { localStorage.setItem(Object.keys(localStorage).find(k => k.startsWith('shardfall.keys.v1.')) || 'shardfall.keys.v1.Keys', '{bad'); __SF.KB.cache = null; }")
     check(ev("() => __SF.kbKeyOf('ui:bag', 'b')") == 'b', 'a damaged store falls back to the defaults')
+    # a spell's key survives a reload (spell ids hold a dot: magery.01)
+    ev("() => { __SF.KB.cache = null; __SF.kbAssign('spell:magery.04', 'ctrl+j', true); __SF.KB.cache = null; __SF.KB.s = null; }")
+    check(ev("() => __SF.kbKeyOf('spell:magery.04', null)") == 'ctrl+j', 'a spell key is still there after the store is read again', ev("() => __SF.kbKeyOf('spell:magery.04', null)"))
     check(not errs, 'no page errors', errs)
     b.close()
 # controls overhaul stage 1: the audit's regression probes (offline, controller, simulated online)
