@@ -227,7 +227,7 @@ test('journey: a party delves Liar’s Keep to the False King, loots him, climbs
   });
 
   await t.test('the party’s loot: Ann takes the gold item by item, the rest in one command; every unit lands once; nothing is left or duplicated', () => {
-    moveTo(w, ann, bossRemains.s.x - .5, bossRemains.s.y); const items0 = bossRemains.cont.items.slice(), poolWas = sorted(poolUnits()); assert.equal(w.openRemains(ann.characterId, bossRemains.nid), null);
+    const at = COL.nearestStand(W, bossRemains.s.x - .5, bossRemains.s.y, 3) || { x: bossRemains.s.x - .5, y: bossRemains.s.y }; moveTo(w, ann, at.x, at.y); const items0 = bossRemains.cont.items.slice(), poolWas = sorted(poolUnits()); assert.equal(w.openRemains(ann.characterId, bossRemains.nid), null);
     const first = items0[0]; assert.equal(w.item(ann.characterId, { op: 'take', from: bossRemains.nid, item: first.sid }), null);
     assert.equal(bossRemains.cont.items.some((i: any) => i.sid === first.sid), false, 'gone from the body');
     if (bossRemains.cont.items.length) assert.equal(w.item(ann.characterId, { op: 'takeall', from: bossRemains.nid }), null);
