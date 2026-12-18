@@ -4,7 +4,7 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
-## vNEXT — Running costs little, every paper doll is the world figure, a bigger minimap that names shops, painted shop signs in every town, the drawbridge has real chains
+## v0.322 — Running costs little, every paper doll is the world figure, a bigger minimap that names shops, painted shop signs in every town, the drawbridge has real chains
 
 - Running: 0.4 stamina a second (was 5), the same rule offline and online (`SF.SPRINT_DRAIN`, shared/movement.js). A full bar now runs about 330 m for a 25-Dex swordsman (was 26 m) and 130 m for a 10-Dex mage (was 10 m). Weight is the limit: a Burdened pack costs 4× (was 1.5×), Overloaded still can't run (`EQ.ENCUMBRANCE`).
 - Every person's paper doll is their world figure, from one source (`n3Figure` in src/npc3d.js): the world now draws townsfolk, guards and adventurers through the player's own per-piece renderer (`drawFigure3D`), and the doll (`pdCharOf`, `pdDyes`) reads the same look, equipment and cloth dyes, so they can't drift apart. Audit of 500 people near the start (`__PD.match`): 471 differed before (shirt colour 317, sleeves 263, legs 164, trousers colour 135, weapon 15), 0 now; paperdoll-smoke checks it for 400 people. Robes and cloaks have no painting on the doll yet: it shows them as clothes of the same colour. Finished figure frames are cached per clip, so a crowd draws faster than before (0.05 ms per person, was 0.24).
