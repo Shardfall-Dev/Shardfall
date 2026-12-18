@@ -128,6 +128,7 @@ import { Watch, WATCH, GUARD_FIGHTER, GUARD_CLOSE, townAt, guardPayload, type Gu
 import { TRADE, sideOf, otherOf, offerable, fingerprint, offerView, recheck as tradeRecheck, takeOut, putIn, packGold, type Trade as PlayerTrade, type Side as TradeSide, PET_TRADE_LINES, petOfferRefusal, petsAfter, HOUSE_TRADE_LINES, houseFingerprint, type HouseTradeView } from './trade';   // MP-08h-06: a house through the window   // UOR-3g: pets through the window   // MP-06-02
 import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, flaskDamage, type UseState, type Flask } from './use';
 import type { GuideFacts } from './guides';   // UOR-9c
+import { treeClone } from './treeclone';   // QA #709: the undo copy of a value command
 const rnd2 = (v: number) => Math.round(v * 100) / 100;
 
 export interface Input { s: number; x: number; y: number; w: number; r?: boolean }
@@ -9792,8 +9793,8 @@ export class World {
       if (Math.hypot(r.s.x - a.s.x, r.s.y - a.s.y) <= (r.ship ? near + SHIPS.bodyReach : near)) here.push(r);   // UOR-6: a ship's hatch and planks lie away from her middle
     }
     return {
-      a, ch: structuredClone(a.ch), info: a.info, ctx: a.ctx, stam: a.s.stam, dirty: a.dirty, invDirty: a.invDirty,
-      remains: here.map(r => ({ r, items: structuredClone(r.cont.items), expires: r.expires, ver: r.cont.ver })), nidMark: this.nextNid,
+      a, ch: treeClone(a.ch), info: a.info, ctx: a.ctx, stam: a.s.stam, dirty: a.dirty, invDirty: a.invDirty,
+      remains: here.map(r => ({ r, items: treeClone(r.cont.items), expires: r.expires, ver: r.cont.ver })), nidMark: this.nextNid,
       ledger: this.ledger ? this.ledger.mark(a.characterId, a.realmId) : null,
       settling: new Map(this.settling), taken: new Map(this.taken), docking: new Map(this.docking), drops: (this.dropsBy.get(a.characterId) || []).slice(), hadDrops: this.dropsBy.has(a.characterId),
     };
