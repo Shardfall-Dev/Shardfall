@@ -20,7 +20,13 @@ with sync_playwright() as p:
     check(all((has and price) != later for (k, has, price, later) in items), 'a deed item at the plan price for every placeable plan, none for later ones', items)
     check(pg.evaluate("() => !!SF.ITEMS.survey_rod && SF.ITEMS.survey_rod.survey === true"), "the surveyor's rod is an item")
     snap = "() => __SF.hsCounts()"
+    # the world finishes dressing itself a moment after the character appears (about 40 lit pieces placed late: ~0.3 s here, longer
+    # on a slow CI runner), so the baseline is taken once the counts hold still for a second, not at a fixed time
     s0 = pg.evaluate(snap)
+    for _ in range(30):
+        pg.wait_for_timeout(1000); s1 = pg.evaluate(snap)
+        if s1 == s0: break
+        s0 = s1
     # an open stretch of grass well away from the start: every plan and side, one at a time
     res = pg.evaluate("""() => { const out = [], x0 = Math.round(__SF.P.x) + 40, y0 = Math.round(__SF.P.y) + 40;
       const S = __SF, DOORS = S.DOORS, KBUILD = S.KBUILD;
