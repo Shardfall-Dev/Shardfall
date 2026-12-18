@@ -233,6 +233,7 @@ export const RETURN = { window: 1.5, gain: .3, leg: 50, retry: 6, putBack: 8, pe
    has moved `moved` m or after `replan` s on a path; searches and budget are RETURN's (the walks-home budget, not raised) */
 const FOLLOW = { window: 1, moved: 2, replan: 3 };
 interface RetNav { path: number[][] | null; wi: number; planAt: number; route: boolean; prog: { t: number; d: number } | null; stuck: number; gx: number; gy: number; search?: any; tx?: number; ty?: number; rest?: number[] }
+export const IDLE_EVERY = 2;              // 2026-12-18: an idle creature in sight steps every IDLE_EVERY ticks (Population.idleLazy); the client draws 120 ms behind, so never more than 2
 const THINK_TICKS = 9;                    // ~0.45 s between looks (ecoThink)
 const SPAWN_EVERY = 20;                   // spawners are checked once a second
 const PLAYER_FACTION = 'adventurers';
@@ -286,7 +287,9 @@ export class Population {
        creatures not counted), and ones put back home out of everyone's sight after RETURN.putBack such windows (game.js stuckHomes) */
     retPlans: 0, retNoPath: 0, retStalls: 0, stuckHomes: 0, cornered: 0,
     /* 2026-12-17 (stage 5): a pet or summon walking round something in the way (followTo): plans, plans with no way, held windows */
-    petPlans: 0, petNoPath: 0, petStalls: 0 };
+    petPlans: 0, petNoPath: 0, petStalls: 0,
+    /* 2026-12-18: idle creatures in sight stepped at half rate (steps taken, each covering IDLE_EVERY ticks) */
+    lazy: 0 };
   /* MP-04-04b: each camp's trip under way and when it may send the next; trips and settled fights draw from their own stream
      (src/patrols.js: SIM.stream 'patrols'), so they shift no other dice */
   readonly trips = new Map<string, Trip>();
@@ -299,6 +302,8 @@ export class Population {
   private retLeft = 0; private retUntil = 0;   // and what is left of this tick's search budget for them (RETURN.nodes, RETURN.ms)
   private mul = 1;   // MP-04-04b: steps taken at once by the creature being stepped (2 out of everyone's sight, every other tick)
   get now() { return this.t; }
+  /* 2026-12-18: an idle creature that may walk at half rate (IDLE_EVERY) while in sight: nothing about it needs a look every tick */
+  static idleLazy(c: Creature) { return !c.pet && !c.practice && !c.lured && !c.held && !c.hidden && !c.trip && !c.raid && !c.feed; }
 
   constructor(readonly realmId: string, private terrain: Terrain, private data: PopulationData, private SIM: SimApi, private clock: Clock, private host: CreatureHost, seed = 1999) {
     this.rng = SIM.stream(seed, 'creatures:' + realmId);
@@ -513,7 +518,12 @@ export class Population {
       s: { x, y, sect }, home: { x: hx, y: hy }, hp: d.hp, max: d.hp, speed: 0, changed: true, cell: -1, slot: -1,
       state: 'idle', act: 'idle', target: 0, threat: 0, fleeUntil: 0, fleeT0: 0, preyTired: 0, wx: hx, wy: hy, wt: 0, wStuck: 0, thinkAt: 0, leader, seenAt: -99, why: '',
       st: 0, lastHurt: -99, ward: d.ward || 0, fleeDone: false, dead: false, mode: 'melee', aim: { x, y }, wardAt: 0, r2At: 0, liveTick: -1, lone: 0,
-      fedAt: this.t - this.prng() * (d.sated || 300), wildThinks: 0, inView: this.ticks, trip: undefined, anchor: null, feed: undefined, settledAt: undefined, hidden: false, shout: undefined, raid: undefined };   // ecology.js spawnTick: some come into the world hungry; a newcomer counts as in sight until the next look round
+      fedAt: this.t - this.prng() * (d.sated || 300), wildThinks: 0, inView: this.ticks, trip: undefined, anchor: null, feed: undefined, settledAt: undefined, hidden: false, shout: undefined, raid: undefined,
+      /* 2026-12-18 (tick cost at 200 players): every field set later on some creatures is here from birth, so all creatures share one
+         object shape; added one by one in any order they made ~75 shapes, and every look at a creature in the step went the slow way */
+      ghStruck: undefined, discord: undefined, crowd: undefined, retNav: undefined, petNav: undefined, chaseNav: undefined, led: undefined, wfx: undefined, ccr: undefined,
+      rootUntil: undefined, pinUntil: undefined, slowUntil: undefined, pcd: undefined, movedAt: undefined, poison: undefined, mg: undefined, pet: undefined, held: undefined,
+      summon: undefined, lured: undefined, practice: undefined, passing: undefined, gm: undefined, pacified: undefined, provoked: undefined, bag: undefined, lure: undefined };   // ecology.js spawnTick: some come into the world hungry; a newcomer counts as in sight until the next look round
     if (leader) leader.led = true;
     this.creatures.add(c); this.byNid.set(c.nid, c); this.host.place(c); s.n++; return c;
   }
@@ -618,17 +628,29 @@ export class Population {
       const far = !this.seen(c) && !c.pet && !c.practice && !c.lured && !c.held && c.state !== 'tele' && c.state !== 'rec';
       if (far && c.state === 'idle' && !c.feed) { c.speed = 0; c.changed = false; return; }
       if (far && (this.ticks + c.nid) % 2) return;
-      this.mul = far ? 2 : 1;
+      /* 2026-12-18 (tick cost at 200 players): one in sight but idle, with nobody to go for (grazing, roaming about home, following its
+         leader, asleep), walks every other tick, twice as far: the same pace and path, shown at 10 moves a second, which the client's
+         120 ms interpolation draws as smoothly as 20. It still looks round on its own beat (thinkAt), so it notices a character, a
+         predator or prey exactly as before, and from that look on it steps every tick. A pet, a practice drill, a herded, held or
+         hidden one (an ambush is checked every tick), one on a trip or a raid always steps every tick (IDLE_EVERY). */
+      let lazy = !far && c.state === 'idle' && Population.idleLazy(c), thought = false;
+      if (lazy && this.t >= c.thinkAt) {   // its look comes first, so a creature that sees something steps this very tick at the full rate
+        c.thinkAt = this.t + THINK_TICKS * STEP + (c.nid % 10) * .01; this.think(c, period, dark); this.stats.thinks++; thought = true;
+        if (c.state !== 'idle') lazy = false;
+      }
+      if (lazy && (this.ticks + c.nid) % IDLE_EVERY) { c.changed = false; return; }   // nothing to do about anyone: it walks on next tick
+      this.mul = far || lazy ? IDLE_EVERY : 1;
+      if (lazy) this.stats.lazy++;
       const x0 = c.s.x, y0 = c.s.y, sp0 = c.speed, sect0 = c.s.sect; c.speed = 0;
       if (c.pet) this.petAct(c);   // MP-05-07: a pet does as its owner says
       else if (c.held && c.held > this.t && c.state !== 'tele' && c.state !== 'rec') c.act = 'held';   // game.js aiMon: a creature being tamed holds still
       else if (c.lured && this.lureAct(c)) { /* MP-05-07b: herded, it walks where it was sent */ }
       else {
         if (c.hidden && !this.calm(c) && this.ambush(c)) { /* MP-04-04c: it sprang out of hiding and winds its blow up at once */ }
-        else if (this.t >= c.thinkAt) { c.thinkAt = this.t + THINK_TICKS * STEP + (c.nid % 10) * .01; this.think(c, period, dark); this.stats.thinks++; }
+        else if (!thought && this.t >= c.thinkAt) { c.thinkAt = this.t + THINK_TICKS * STEP + (c.nid % 10) * .01; this.think(c, period, dark); this.stats.thinks++; }
         this.act(c, period);
       }
-      const still = c.s.x === x0 && c.s.y === y0; if (!still || (this.ticks + c.nid) % 4 === 0) this.separate(c, still ? 4 : 1);   // MP-04-04b: one standing still is pushed apart every fourth tick, four times as far (the same pace, a quarter of the looking)
+      const still = c.s.x === x0 && c.s.y === y0; if (!still || (this.ticks + c.nid) % 4 === 0) this.separate(c, still ? (lazy ? 4 / IDLE_EVERY : 4) : 1);   // lazy: as often, and as far, as every tick (mul doubles the push)   // MP-04-04b: one standing still is pushed apart every fourth tick, four times as far (the same pace, a quarter of the looking)
       c.changed = c.s.x !== x0 || c.s.y !== y0 || c.s.sect !== sect0 || (c.speed === 0) !== (sp0 === 0);
       if (c.dead) return;   // it died in its own turn (a blow it drew): already off the grid
       if (c.s.x !== x0 || c.s.y !== y0) { c.movedAt = this.t; this.host.place(c); }
