@@ -36,6 +36,12 @@ Needs a Google Cloud project. APIs & Services → OAuth consent screen (app name
 OAuth client ID → Web application; Authorized redirect URI: `https://<project-ref>.supabase.co/auth/v1/callback`. Paste the
 client id and secret into Supabase → Providers → Google, enable it, then set `OAUTH_GOOGLE_ENABLED=true` on the server.
 
+## 2b. Discord sign-in (optional)
+
+Discord Developer Portal → New Application → OAuth2: copy the Client ID, reset and copy the Client Secret, and add the redirect
+`https://<project-ref>.supabase.co/auth/v1/callback`. Paste both into Supabase → Authentication → Sign In / Providers → Discord,
+enable it, then set `OAUTH_DISCORD_ENABLED=true` on the server (GitHub environment variable for the phone deploy).
+
 ## 3. Sign in with Apple (optional)
 
 Needs a paid **Apple Developer Program** membership. In Certificates, Identifiers & Profiles: an App ID with Sign in with Apple;

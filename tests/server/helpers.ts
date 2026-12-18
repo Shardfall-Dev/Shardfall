@@ -38,7 +38,7 @@ export async function startServer(env: Record<string, string> = {}, reuse: { dbU
   const cfg = loadConfig(Object.assign({
     NODE_ENV: 'test', PORT: String(port), HOST: '127.0.0.1', PUBLIC_URL: origin, DATABASE_URL: dbUrl, DATABASE_SSL: 'off',
     SUPABASE_AUTH_URL: AUTH_URL, SUPABASE_ANON_KEY: devJwt('anon'), SUPABASE_SERVICE_ROLE_KEY: devJwt('service_role'),
-    SESSION_ENCRYPTION_KEY: crypto.randomBytes(32).toString('base64'), OAUTH_GOOGLE_ENABLED: 'true', OAUTH_APPLE_ENABLED: 'true',
+    SESSION_ENCRYPTION_KEY: crypto.randomBytes(32).toString('base64'), OAUTH_GOOGLE_ENABLED: 'true', OAUTH_APPLE_ENABLED: 'true', OAUTH_DISCORD_ENABLED: 'true',
     AUTH_RATE_LIMIT_PER_MINUTE: '1000', RATE_LIMIT_PER_MINUTE: '100000',
     LOGOUT_LINGER_SECONDS: '0',
     START_TOWN: 'chosen',   // the fixtures start at the Quay; tests/server/start-town.test.ts checks the real rule (Abeerdoom for everyone)   // D-05 off (only the reconnect grace): tests/server/logout.test.ts sets the real rule

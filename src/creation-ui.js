@@ -202,6 +202,9 @@ function ccRecoverHtml() {
     <p class="ccnote">Creating a new character keeps a copy of the damaged save.</p></div>`;
 }
 function ccHomeHtml() {
+  if (ONLINE.only()) return `<div class="cchome"><div class="ccbrand"><h1>Anniabreen Online</h1><div class="ccsub">A Second Age sandbox · Anniabreen</div></div>
+    <div class="ccmodes"><section class="ccmode" aria-labelledby="ccm-on"><h3 id="ccm-on">Play</h3><div class="ccmenu">${ccBtn('online', 'Play Online', {}, 'pri big')}</div>
+    <p class="ccnote">Sign in or make an account. Your characters live on the Anniabreen Online server.</p></section></div></div>`;
   const sv0 = CC.bootErr ? null : ccSaved();
   // two modes: Offline (the single-player game, saved in this browser, unchanged) and Online (src/online.js, alpha)
   return `<div class="cchome"><div class="ccbrand"><h1>Anniabreen Online</h1><div class="ccsub">A Second Age sandbox · Anniabreen</div></div>${ccRecoverHtml()}
@@ -326,4 +329,4 @@ window.__CC = {
     if (o.stats) CCD.stats = o.stats.slice(); if (o.skills) { CCD.skills = o.skills.map(r => r.slice()); while (CCD.skills.length < SF.CREATE_SKILL_SLOTS) CCD.skills.push([null, 0]); ccMarkEdited(); }
     CCD.town = o.town || 'quay'; CCD.replace = o.replace !== false; CCD.step = 3; CC.testVeteran = o.greenhand !== true; ccRender(); try { return ccCommit(); } finally { CC.testVeteran = false; CCD.town = 'abeerdoom'; } } };   // a test's character is a veteran unless it asks to be a Greenhand (src/greenhand.js)
 
-if (!ONLINE.bootFromUrl()) ccRender(); resize(); requestAnimationFrame(loop);
+ONLINE.probeMode(); if (!ONLINE.bootFromUrl()) ccRender(); resize(); requestAnimationFrame(loop);
