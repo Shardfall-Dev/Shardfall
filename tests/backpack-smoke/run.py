@@ -86,7 +86,8 @@ with sync_playwright() as p:
     pg.click(cell('Pine log')); pg.click(cardbtn('Drop')); pg.wait_for_timeout(100)
     check('pine' not in pack(pg) and pack(pg).get('reedash') == 12, 'Drop after Category sort drops only the pine', pack(pg))
     pg.click(cell('Bandage')); pg.click(cardbtn('Slot')); pg.wait_for_timeout(100)
-    check(pg.evaluate("__SF.PANEL") == 'assign' and 'Bandage' in pg.inner_text('#panel'), 'Slot opens hotbar assignment for the bandage')
+    check(pg.evaluate("() => { const s = document.getElementById('tusheet'); return !!s && /Bandage/.test(s.textContent); }"), 'Slot opens hotbar assignment for the bandage (controls C12: the twelve-slot sheet)')   # was the old 'assign' page
+    pg.evaluate("__SF.tuSheetClose()")
     pg.evaluate("__SF.ACT.bag()"); pg.wait_for_timeout(100)
     pg.click(cell('Iron chainmail tunic')); pg.click(cardbtn('Identify')); pg.wait_for_timeout(100)
     check(not errs, 'Identify (Item Identification) runs without errors', errs)
