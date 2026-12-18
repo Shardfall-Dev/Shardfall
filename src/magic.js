@@ -429,7 +429,7 @@ function landingSpot(anchor, pref, who, taken) {
    point to it (the mouth itself as the last resort, which travelCheck checked). Followers each get a legal spot beside the caster, never on
    each other; a pet with no free spot stands on the caster's own point, which is legal ground. */
 function moveWithFollowers(dest, land) {
-  const fol = ents.filter(e => e.kind === 'pet' && !e.gone && !e.dead && e.order !== 'stay' && dist(e, P) <= 3 && los(P, e) && !(e.rooted > GT));
+  const fol = ents.filter(e => e.kind === 'pet' && !e.gone && !e.dead && !SF_PETORDERS.holds(e.order) && dist(e, P) <= 3 && los(P, e) && !(e.rooted > GT));
   const to = land ? landingSpot(land, { x: land.x + .7, y: land.y + .7 }, P, []) || { x: land.x, y: land.y } : { x: dest.x, y: dest.y };
   FX.push({ k: 'ring', x: P.x, y: P.y, c: '#ffe08a', t0: GT, dur: .8 }); P.x = to.x; P.y = to.y;
   const placed = [P]; for (const p of fol) { const s = landingSpot(P, { x: P.x - .6, y: P.y + .6 }, p, placed) || { x: P.x, y: P.y }; p.x = s.x; p.y = s.y; placed.push(p); }
@@ -486,9 +486,10 @@ function summonTick(p, dt) {
   if (p.gone) return; if (p.until && GT > p.until) { log(cap1(p.name) + ' fades away.'); rmEnt(p); return; }
   const s = p.summon; let t = null;
   if (s.wild) { if (!isLiving(p.tgt) || GT > (p.retarget || 0)) { p.tgt = summonTarget(p); p.retarget = GT + 2; } t = p.tgt; }
-  else { t = p.order === 'attack' && isLiving(p.tgt) && p.tgt.kind === 'mon' ? p.tgt : null; if (p.order === 'attack' && !t) p.order = 'follow'; }
+  else { if (p.order === 'guard' && typeof petGuardLook === 'function') petGuardLook(p);   // controls C14: a controlled summon guards as a pet does
+    t = SF_PETORDERS.fights(p.order) && isLiving(p.tgt) && p.tgt.kind === 'mon' ? p.tgt : null; if (p.order === 'attack' && !t) p.order = 'follow'; if (p.order === 'guard' && !t) p.tgt = null; }
   const reach = 1.1, rng = s.ranged ? s.ranged[3] : 0, dd = t ? dist(p, t) : 0;
-  const goal = t ? (dd <= reach || (rng && dd <= rng && los(p, t)) ? null : t) : (s.wild || p.order === 'stay' ? null : { x: P.x - .8, y: P.y + .8 });
+  const goal = t ? (dd <= reach || (rng && dd <= rng && los(p, t)) ? null : t) : (s.wild || SF_PETORDERS.holds(p.order) ? null : { x: P.x - .8, y: P.y + .8 });
   if (goal && !(p.rooted > GT)) { const gd = Math.hypot(goal.x - p.x, goal.y - p.y); if (gd > (t ? reach * .9 : .8)) { const st = Math.min(gd, 4.6 * MOVE_SCALE * dt); moveBy(p, (goal.x - p.x) / gd * st, (goal.y - p.y) / gd * st); p.speed = st / dt; updateFacing(p, goal.x - p.x, goal.y - p.y); } else p.speed = 0; } else p.speed = 0;
   if (!t || GT < (p.ready || 0)) return;
   if (dd <= reach + .2) { p.ready = GT + s.melee[2]; p.state = 'strike'; at(.15, () => p.state = ''); summonMelee(p, t); }

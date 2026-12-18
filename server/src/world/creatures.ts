@@ -33,6 +33,7 @@ import type { SimApi, SimClock, SimFactions, SimRng, SimCamp } from '../../../sh
 import type { Terrain } from './terrain';
 import { groundOf, smooth, crowdDir, type NearFn } from './townsfolk';
 import { PET, type PetState } from './pets';
+import PO = require('../../../shared/petorders');   // controls C14: guard and halt
 import { bindBreak } from './magic';
 import { CONJURE, type SummonState } from './conjure';
 
@@ -120,6 +121,8 @@ export interface CreatureHost {
      stands (null: no longer a lawful, living, seen foe), a pet's blow at it (resolved by the world: the owner answers for it), and any
      harm that reaches a pet (Population.hurt hands it over: the law, the pet's own death; never remains, so always false) */
   petFoe?(c: Creature, nid: number): { x: number; y: number } | null;
+  /* controls C14, guard: the characters who harmed a pet's owner lately (shared/petorders.js GUARD.memory) and may lawfully be fought back */
+  petGuardFoes?(c: Creature, owner: PlayerView): { id: number; x: number; y: number }[];
   petStrikesFoe?(c: Creature, nid: number): void;
   petHurt?(c: Creature, dmg: number, from: PlayerView): boolean;
   unbound?(c: Creature): void;   // QA III #506: a wound broke its bind (told to everyone in view as combat { k: 'unbind' })
@@ -1235,25 +1238,43 @@ export class Population {
   private petAct(c: Creature) {
     if (c.summon) return this.summonAct(c);
     const pt = c.pet!, d = c.d, o = this.host.petOwner ? this.host.petOwner(c) : null;
-    let t = pt.order === 'attack' ? this.byNid.get(pt.tgt) : undefined;
+    if (pt.order === 'guard') this.guardLook(c, o);   // controls C14: whoever attacks the owner (shared/petorders.js)
+    const fights = PO.fights(pt.order) && pt.tgt > 0;
+    let t = fights ? this.byNid.get(pt.tgt) : undefined;
     if (t && (t.dead || t.pet)) t = undefined;
-    const foe = pt.order === 'attack' && !t && this.host.petFoe ? this.host.petFoe(c, pt.tgt) : null;   // the PvP law, part 3c: a character or another's pet
+    const foe = fights && !t && this.host.petFoe ? this.host.petFoe(c, pt.tgt) : null;   // the PvP law, part 3c: a character or another's pet
     if (pt.order === 'attack' && !t && !foe) { pt.order = 'follow'; pt.tgt = 0; }
+    if (pt.order === 'guard' && pt.tgt && !t && !foe) pt.tgt = 0;   // guard: that one is gone, keep guarding
     const ts = t ? t.s : foe;
-    const goal = ts ? ts : pt.order === 'stay' || !o ? null : { x: o.s.x + PET.follow.dx, y: o.s.y + PET.follow.dy };
+    const goal = ts ? ts : PO.holds(pt.order) || !o ? null : { x: o.s.x + PET.follow.dx, y: o.s.y + PET.follow.dy };
     if (goal) {
       const dd = Math.hypot(goal.x - c.s.x, goal.y - c.s.y), held = !!(c.rootUntil && c.rootUntil > this.t);
       if (!ts && o && Math.hypot(o.s.x - c.s.x, o.s.y - c.s.y) > PET.follow.catchUp && !held) {   // stairs, a recall: it is beside you again
         const at = this.petStand(goal.x, goal.y) ? goal : o.s; c.s.x = at.x; c.s.y = at.y; c.act = 'following';
       } else if (dd > (ts ? (d.reach || 1.2) * .9 : PET.follow.near)) { this.followTo(c, goal.x, goal.y, d.speed); c.act = ts ? 'attacking' : 'following'; }   // stage 5: round a fence, not pressed on it
       else { if (ts) this.face(c, ts.x, ts.y); c.act = ts ? 'attacking' : 'following'; }
-    } else c.act = pt.order === 'stay' ? 'staying' : 'waiting';
+    } else c.act = PO.holds(pt.order) ? 'staying' : 'waiting';
     c.state = ts ? 'stalk' : 'idle'; c.target = 0;
     if (ts && this.t >= pt.ready && Math.hypot(ts.x - c.s.x, ts.y - c.s.y) <= (d.reach || 1.2) + .2 && this.los(c.s.x, c.s.y, ts.x, ts.y)) {
       pt.ready = this.t + (d.rec || 1.2) + .4; this.stats.strikes++;
       if (t) { if (this.host.petStrikes) this.host.petStrikes(c, t); } else if (this.host.petStrikesFoe) this.host.petStrikesFoe(c, pt.tgt);
     }
     if (c.hp < c.max && this.t - c.lastHurt > PET.calm && !c.poison) c.hp = Math.min(c.max, c.hp + PET.regen * STEP);
+  }
+  /* controls C14, guard (shared/petorders.js): a guarding pet keeps the one it is fighting while that one stays within GUARD.leash of
+     the owner; otherwise, once a second, it looks for whoever attacks the owner within GUARD.radius: a creature hunting the owner, or
+     a character who harmed the owner in the last GUARD.memory seconds (the world's petGuardFoes, under the law as an attack order is) */
+  private guardLook(c: Creature, o: PlayerView | null) {
+    const pt = c.pet!; if (!o) { pt.tgt = 0; return; }
+    if (pt.tgt) {
+      const t = this.byNid.get(pt.tgt), at = t && !t.dead && !t.pet ? t.s : this.host.petFoe ? this.host.petFoe(c, pt.tgt) : null;
+      if (at && PO.guardKeeps(o.s, at)) return; pt.tgt = 0;
+    }
+    if (this.t < (pt.look || 0)) return; pt.look = this.t + PO.GUARD.look;
+    const list: { id: number; x: number; y: number }[] = [];
+    this.host.creaturesNear(this.realmId, o.s.x, o.s.y, PO.GUARD.radius, h => { if (h !== c && !h.dead && !h.pet && h.target === o.nid && h.state === 'stalk') list.push({ id: h.nid, x: h.s.x, y: h.s.y }); });
+    if (this.host.petGuardFoes) for (const f of this.host.petGuardFoes(c, o)) list.push(f);
+    const pick = PO.guardPick(o.s, list); if (pick) pt.tgt = pick.id;
   }
   /* summonTick: a wild summon hunts what it picked (looking again every 2 s) and never follows; a controlled one does as its owner
      says, like a pet. It walks into its reach, or stops where its bolt reaches and it can see; then a blow at its melee pace or a
@@ -1264,19 +1285,22 @@ export class Population {
     if (sm.wild) {
       if (this.t >= sm.retarget || !sm.tgt || !look || !look(c, sm.tgt)) { sm.tgt = this.host.conjuredPick ? this.host.conjuredPick(c) : 0; sm.retarget = this.t + CONJURE.retarget; }
       if (sm.tgt && look) { tp = look(c, sm.tgt); if (tp) tn = sm.tgt; else sm.tgt = 0; }
-    } else if (pt.order === 'attack') {
-      const t = this.byNid.get(pt.tgt), foe = t && !t.dead && !t.pet ? null : this.host.petFoe ? this.host.petFoe(c, pt.tgt) : null;   // the PvP law, part 3c: or a character, or another's pet
-      if (t && !t.dead && !t.pet) { tn = t.nid; tp = t.s; } else if (foe) { tn = pt.tgt; tp = foe; } else { pt.order = 'follow'; pt.tgt = 0; }
+    } else {
+      if (pt.order === 'guard') this.guardLook(c, o);   // controls C14: a controlled summon guards as a pet does
+      if (PO.fights(pt.order) && pt.tgt > 0) {
+        const t = this.byNid.get(pt.tgt), foe = t && !t.dead && !t.pet ? null : this.host.petFoe ? this.host.petFoe(c, pt.tgt) : null;   // the PvP law, part 3c: or a character, or another's pet
+        if (t && !t.dead && !t.pet) { tn = t.nid; tp = t.s; } else if (foe) { tn = pt.tgt; tp = foe; } else if (pt.order === 'attack') { pt.order = 'follow'; pt.tgt = 0; } else pt.tgt = 0;
+      }
     }
     const reach = c.d.reach || CONJURE.reach, rng = sm.ranged ? sm.ranged[3] : 0, dd = tp ? Math.hypot(tp.x - c.s.x, tp.y - c.s.y) : 0;
     const sees = !!tp && this.los(c.s.x, c.s.y, tp.x, tp.y);
-    const goal = tp ? (dd <= reach || (rng && dd <= rng && sees) ? null : tp) : sm.wild || pt.order === 'stay' || !o ? null : { x: o.s.x + PET.follow.dx, y: o.s.y + PET.follow.dy };
+    const goal = tp ? (dd <= reach || (rng && dd <= rng && sees) ? null : tp) : sm.wild || PO.holds(pt.order) || !o ? null : { x: o.s.x + PET.follow.dx, y: o.s.y + PET.follow.dy };
     if (goal) {
       const gd = Math.hypot(goal.x - c.s.x, goal.y - c.s.y), held = !!(c.rootUntil && c.rootUntil > this.t);
       if (!tp && o && Math.hypot(o.s.x - c.s.x, o.s.y - c.s.y) > PET.follow.catchUp && !held) { const at = this.petStand(goal.x, goal.y) ? goal : o.s; c.s.x = at.x; c.s.y = at.y; }
       else if (gd > (tp ? reach * .9 : PET.follow.near)) this.followTo(c, goal.x, goal.y, c.d.speed);   // stage 5
     } else if (tp) this.face(c, tp.x, tp.y);
-    c.act = tp ? 'attacking' : sm.wild ? 'waiting' : pt.order === 'stay' ? 'staying' : 'following';
+    c.act = tp ? 'attacking' : sm.wild ? 'waiting' : PO.holds(pt.order) ? 'staying' : 'following';
     c.state = tp ? 'stalk' : 'idle'; c.target = 0;
     if (!tp || this.t < pt.ready || !sees) return;
     if (dd <= reach + .2) { pt.ready = this.t + (c.d.rec || 1.8); this.stats.strikes++; if (this.host.conjuredStrikes) this.host.conjuredStrikes(c, tn, 'melee'); }

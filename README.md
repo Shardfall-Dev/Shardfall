@@ -4,6 +4,12 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Controls stage 14: the Pets window, with Guard and Stop orders
+
+- **Pets window** (Shift+P, the Pets button under the minimap while you have pets, or the game menu): every pet with health, loyalty and its order; All Kill / Guard / Follow / Stay / Stop for all pets, the same per pet, and Release (press twice). Moves by its title bar and keeps its place; Escape or B closes it.
+- **New orders, offline and online:** Guard (follow you and fight whoever attacks you, then keep guarding) and Stop (peace: drop the target and stand passive). The meaning is shared by game and server (`shared/petorders.js`); every order keeps the control roll. Online the page sends `pet { op: 'guard' | 'halt' }` and the server decides.
+- **Bindable:** `act:pet_attack`, `act:pet_guard`, `act:pet_follow`, `act:pet_stay`, `act:pet_stop`, `act:pet_dismiss` and `ui:pets` on keys, the action bar, Quick Bind (hover a window button) and controller positions. Docs: `docs/controls/PETS_WINDOW.md`. Tests: `python3 tests/keys-smoke/petwin.py Shardfall_v0.321.html`, `tests/server/unit/pet-orders.test.ts`.
+
 ## vNEXT — Controls stage 10: controller layers (two diamonds, LT / RT / LT + RT, 84 positions)
 
 - **Two action diamonds** at the bottom corners while you play with a controller: the D-pad on the left, Y / B / A / X on the right in their places on the pad. Hold **LT**, **RT** or both and the diamonds change. A set holds 28 positions (D-pad alone, then 8 each on LT, RT and LT + RT); three sets (Combat, Healing and support, Crafting and utility) make 84, all changeable. The face buttons without a trigger are Target current, Cancel, Interact and Last target, also changeable.

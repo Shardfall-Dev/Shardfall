@@ -51,6 +51,7 @@ trigger CI once and stop.
 | C11 | Profiles: create/save as/rename/duplicate/delete/switch/copy to character/restore; TXT and JSON export/import with preview and selective import; clipboard; sanitising; previous-setup recovery (§15–16, audit §5) | Opus medium (format, validation, migration) + Sonnet (manager UI) | C3, C5, C10 | queued |
 | C12 | Mobile and responsive: compact bar, touch assignment, adjustable position/scale, safe areas, external keyboard and controllers (§17) | Sonnet medium | C5 | queued |
 | C13 | Final QA: the seven scenarios in the browser, two-character local multiplayer, screenshots desktop / 1280×800 / phone, wiki and help pages, known limitations (§19, §21) | Opus medium (QA) + Sonnet (docs) | all | queued |
+| C14 | Pets window (Asmax 12-18): All Kill / Guard / Follow / Stay / Stop + per-pet rows and Release; act:pet_* bindable on keys, bar, Quick Bind and pad; new Guard and Stop orders offline and on the server (shared/petorders.js); docs/controls/PETS_WINDOW.md | Opus medium | C4, C6, C10 | PR open (hold) |
 
 Code placement to keep parallel PRs apart: C8/C9 in a new `src/targeting.js` (plus the online release paths), C5 in a new
 `src/actionbar.js`, C10 in `src/gamepad.js`, C11 in a new `src/profiles.js`; `src/keys.js` stays the resolver and is changed by

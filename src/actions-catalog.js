@@ -59,8 +59,14 @@ const ACT_GATHER = [['mining', 'Mine', 'pickaxe', 'rock face'], ['lumberjacking'
 const ACT_CRAFT = [['blacksmithy', 'Blacksmithy', 'tongs'], ['tailoring', 'Tailoring', 'sewkit'], ['carpentry', 'Carpentry', 'knife'], ['bowcraft', 'Bowcraft and Fletching', 'knife'],
   ['tinkering', 'Tinkering', 'tongs'], ['alchemy', 'Alchemy', 'vial'], ['cooking', 'Cooking', 'cookedmeat']];
 const ACT_STN_N = { forge: 'a forge', anvil: 'an anvil', bench: 'a workbench', still: 'an alchemy still', fire: 'a cooking fire', spin: 'a spinning wheel', loom: 'a loom' };
-const ACT_PETS = [['follow', 'Pets: follow me', 'Your pets (or the selected one) follow you.'], ['stay', 'Pets: stay', 'Your pets (or the selected one) stay where they are.'],
-  ['attack', 'Pets: attack my selection', 'Your pets attack what you have selected. The PvP law judges it as yours.'], ['dismiss', 'Pets: release the selected pet', 'Release the selected pet (or your first) into the wild. It is gone for good.']];
+/* the tamer's orders (controls C14, the Pets window src/petwin.js; meanings in shared/petorders.js): [id suffix, name, what it does, order].
+   act:pet_attack and act:pet_dismiss keep their ids from C6 (saved keys, bar slots and pad positions still point at them): they are the
+   window's All Kill and Release. Guard and Stop are new orders, offline and on the server. */
+const ACT_PETS = [['attack', 'Pets: all kill (attack my selection)', 'Your pets (or the selected one) attack what you have selected. The PvP law judges it as yours.', 'attack'],
+  ['guard', 'Pets: all guard me', 'Your pets (or the selected one) follow you and go for whoever attacks you.', 'guard'],
+  ['follow', 'Pets: all follow me', 'Your pets (or the selected one) follow you.', 'follow'], ['stay', 'Pets: all stay', 'Your pets (or the selected one) stay where they are.', 'stay'],
+  ['stop', 'Pets: all stop (peace)', 'Your pets (or the selected one) stop fighting and stand passive until your next order.', 'halt'],
+  ['dismiss', 'Pets: release the selected pet', 'Release the selected pet (or your first) into the wild. It is gone for good.', 'dismiss']];
 const actNoOnline = what => { if (typeof inputNo === 'function') return inputNo(what); log(what + ' is not available online yet.', '#ffb070'); };
 const actGhost = () => { if (P.ghost) { log('Ghosts cannot do that.', '#ffb070'); return true; } return false; };
 const actHas = id => typeof findTool === 'function' ? !!findTool(id) : SF.count(P.pack, id) > 0;
@@ -100,7 +106,7 @@ function actConsume(id) {
   if (ONW) return ONW.items ? owUse(id) : actNoOnline('Using items');
   return useEntry({ k: 'item', id });
 }
-function actPet(c) { if (!actPetsHere()) return log('You have no pets here.', '#ffb070'); if (ONW) return ONW.pets ? owPetCmd(c) : actNoOnline('Pet commands'); return petCommand(c); }
+function actPet(c, one) { if (!actPetsHere()) return log('You have no pets here.', '#ffb070'); if (ONW) return ONW.pets ? owPetCmd(c, one) : actNoOnline('Pet commands'); return petCommand(c, one); }   // one: a pet of yours (the Pets window's row, controls C14)
 const actPetsHere = () => ents.some(e => e.kind === 'pet' && !e.gone && !e.foreign && !(e.summon && e.summon.wild));
 /* ---- building the catalogue (once per character; cheap to rebuild) ---- */
 function actAdd(o) { if (ACTC.byId.has(o.id)) return; o.bar = o.bar || null; ACTC.list.push(o); ACTC.byId.set(o.id, o); if (o.bar) ACTC.byBar.set(o.bar.k + ':' + o.bar.id, o); }
@@ -122,7 +128,7 @@ function actBuild() {
   for (const [sk, n, tool] of ACT_CRAFT) actAdd({ id: 'act:craft_' + sk, n, cat: 'Crafting', tgt: 'a station beside you', kind: 'station', desc: 'Open the ' + n + ' recipes at ' + actStations(sk).map(k => ACT_STN_N[k] || k).join(' or ') + ' beside you. Making still checks tools, materials and skill.', icon: { item: tool }, bar: { k: 'act', id: 'craft_' + sk }, own: true, skill: sk, run: () => actCraft(sk, n, tool) });
   actAdd({ id: 'act:smelt', n: 'Smelt ore', cat: 'Crafting', tgt: 'a forge beside you', kind: 'station', desc: 'Open the forge\'s smelting recipes (Mining).', icon: { item: 'ore' in SF.ITEMS ? 'ore' : 'pickaxe' }, bar: { k: 'act', id: 'smelt' }, own: true, skill: 'mining', run: () => actCraft('mining', 'Smelting', null) });
   for (const [sk, n, tool, what] of ACT_GATHER) actAdd({ id: 'act:gather_' + sk, n, cat: 'Gathering', tgt: 'the nearest ' + what + ' (or the selected one)', kind: 'gather', desc: n + ': the nearest ' + what + ' in reach' + (tool ? ', with a ' + SF.ITEMS[tool].n.toLowerCase() : '') + '.', icon: tool ? { item: tool } : { glyph: n }, bar: { k: 'act', id: 'gather_' + sk }, own: true, skill: sk, run: () => actGather(sk) });
-  for (const [c, n, desc] of ACT_PETS) actAdd({ id: 'act:pet_' + c, n, cat: 'Pets', tgt: c === 'attack' ? 'your selection' : 'your pets', kind: c === 'attack' ? 'targeted' : 'direct', desc, icon: { glyph: n.replace('Pets: ', '') }, bar: { k: 'act', id: 'pet_' + c }, own: true, run: () => actPet(c) });
+  for (const [c, n, desc, o] of ACT_PETS) actAdd({ id: 'act:pet_' + c, n, cat: 'Pets', tgt: c === 'attack' ? 'your selection' : 'your pets', kind: c === 'attack' ? 'targeted' : 'direct', desc, icon: { glyph: n.replace('Pets: ', '').replace(/ \(.*\)$/, '') }, bar: { k: 'act', id: 'pet_' + c }, own: true, pet: o, run: () => actPet(o) });
   actAdd({ id: 'act:pet_pack', n: 'Open the pack animal\'s pack', cat: 'Pets', tgt: 'the selected pack animal', kind: 'targeted', desc: 'Open the pack of the pack animal you have selected.', icon: { glyph: 'Pack' }, bar: { k: 'act', id: 'pet_pack' }, own: true, run: () => ONW ? (ONW.pets ? owPackAct('beastopen', {}) : actNoOnline('Pack animals')) : (ACT.beastopen ? ACT.beastopen({}) : null) });
   return ACTC.list;
 }
