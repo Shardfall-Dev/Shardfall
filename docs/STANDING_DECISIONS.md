@@ -147,9 +147,9 @@ spirit"). If Asmax answers the card differently, his answer wins.
 ## The official website (owner brief, 2026-12-14)
 Asmax's "official website master project" brief (project thread "Build the official Anniabreen Online website"; plan in
 `docs/website/`). Rules it sets for every website and wiki change:
-- Public release message: **Coming December 2026**. No exact day is invented, and the version never becomes 1.0 for it.
+- Public release message: **Coming soon™** (owner, 2026-12-18: "Maybe comming soon (tm)", replacing *Coming December 2026*; launch moved past December to build the community first). No exact date is invented, and the version never becomes 1.0 for it.
 - **No working public Play button** before the owner explicitly approves launch. A Play button, if shown, is visibly disabled and
-  reads "Coming December 2026". The development and QA entry points (the Pages game build, `Shardfall_vX.Y.html`, `?dev` flags,
+  reads "Coming soon™". The development and QA entry points (the Pages game build, `Shardfall_vX.Y.html`, `?dev` flags,
   the local server, the test suites) keep working. The release gate defaults to closed.
 - Never advertise unfinished features as playable: mark each claim playable (offline), online and verified, in testing, or coming
   soon. No fake player counts, reviews, awards, screenshots, server-status indicators, links or dates; no invented pricing,
@@ -180,7 +180,7 @@ Asmax's "official website master project" brief (project thread "Build the offic
 ## Marketing (owner brief, 2026-12-16)
 Asmax's "Anniabreen Online — Marketing Masterplan" brief (project thread "Build the pre-launch marketing machine"; plans in
 `marketing/`). Rules it sets for every video, post, press text and outreach message:
-- Central message: **"Remember when MMORPGs were worlds, not theme parks?"** Release message stays *Coming December 2026*.
+- Central message: **"Remember when MMORPGs were worlds, not theme parks?"** Release message stays *Coming soon™*.
 - Verify every advertised feature against the repository and mark it implemented, experimental or planned
   (`marketing/FEATURE_TRUTH.md`).
 - No fake gameplay; no AI-generated cinematic footage presented as gameplay; no invented player populations; no footage of

@@ -1,5 +1,5 @@
 # Website checks (no browser): builds the official site (tools/site/build_site.js) into a temp folder and checks every page:
-# the release gate is closed (no Play link, "Coming December 2026"), no link to the game, no "Free" pricing claim, every local
+# the release gate is closed (no Play link, "Coming soon™"), no link to the game, no "Free" pricing claim, every local
 # file exists, no classic-UO place or IP names, the independent/not-affiliated line, size budgets, unique titles, alt text.
 # usage: python3 tests/check-site.py
 import os, re, subprocess, sys, tempfile
@@ -36,7 +36,7 @@ def to_game(p, h):
   return hits
 bad = {p: to_game(p, h) for p, h in pages.items()}
 check(not any(bad.values()), 'no page links to the game (play/, Shardfall_v*.html) except the labelled offline test-build button ' + str({k: v for k, v in bad.items() if v}))
-check(all('Coming December 2026' in h for h in pages.values()), 'every page carries "Coming December 2026"')
+check(all('Coming soon™' in h for h in pages.values()), 'every page carries "Coming soon™"')
 check(all(not re.search(r'Play now|\bfree[- ]to[- ]play\b|\bfor free\b|\bfree (game|in your browser|to play)\b|\bfree\b[^.<]{0,20}\b(download|account)', re.sub(r'<script.*?</script>', '', h, flags=re.S), re.I) for h in pages.values()), 'no "Play now" and no "Free" pricing wording')
 check('href="wiki/index.html"' in pages['index.html'], 'the home page links the player wiki')
 offb = re.findall(r'<a class="btn offline" href="([^"]+)">([^<]+)</a>', pages['index.html'])
@@ -86,7 +86,7 @@ try:
   m = re.search(r'(\d+) creatures', wpages.get('index.html', ''))
   check(m and int(m.group(1)) >= 70, 'the bestiary lists the full creature set (' + (m.group(1) if m else '?') + ')')
   check(wpages and all('assets/css/site.css' in h and 'class="masthead' in h and 'id="contents"' in h for h in wpages.values()), "every wiki page wears the site's shell (stylesheet, masthead, contents)")
-  check(wpages and all('Coming December 2026' in h for h in wpages.values()), 'every wiki page carries "Coming December 2026"')
+  check(wpages and all('Coming soon™' in h for h in wpages.values()), 'every wiki page carries "Coming soon™"')
   c = subprocess.run(['node', os.path.join(root, 'tools', 'wiki', 'coverage.js'), wd], capture_output=True, text=True)
   check(c.returncode == 0, 'every FEATURE_STATUS row has a wiki entry and every wiki link and anchor resolves ' + (c.stderr or c.stdout).strip()[:400])
 finally:
@@ -119,7 +119,7 @@ check(os.path.exists(wsm) and all(u.startswith(WIKI) for u in re.findall(r'<loc>
 ld = [json.loads(x) for x in re.findall(r'<script type="application/ld\+json">(.*?)</script>', pages['index.html'])]
 check(any(o.get('@type') == 'VideoGame' and o.get('url') == SITE for o in ld), 'home structured data: a VideoGame on the public address')
 def text(h): return re.sub(r'<[^>]+>', ' ', re.sub(r'<(script|style|head)\b.*?</\1>', ' ', h, flags=re.S))
-INTERNAL = r'\(rows? [A-G]\d|\brows? [A-G]\d+\b|\b[A-G]\d{1,2}(?:, [A-G]\d{1,2}){2,}\b|\b[A-G]\d{1,2} to [A-G]\d{1,2}\b|\bFEATURE_STATUS\b|\bPR\s?#\d+|\(#\d{3}|\b(?:S[1-7]-\d|PL-\d+|CRAFT-\d+[a-z]?|SBX-\d+|UOR-\d+|MP-\d\d-\d\d|QA-\d{3})\b|\b(?:src|server|shared|tools|docs|tests)/[\w./-]+\.(?:js|ts|md|py|json)\b|\bthe owner (?:decided|said|chose)|none (?:is )?invented'
+INTERNAL = r'\(rows? [A-G]\d|\b[Rr]ows?:?\s+[A-Za-z]{1,3}\d{1,2}\b|\b[Rr]ows?\s+[A-Z]\d{1,2}(?:\s*(?:,|and|to|&)\s*[A-Z]\d{1,2})+|\b[A-G]\d{1,2}(?:, [A-G]\d{1,2}){2,}\b|\b[A-G]\d{1,2} to [A-G]\d{1,2}\b|\bFEATURE_STATUS\b|\bPR\s?#\d+|\(#\d{3}|\b(?:S[1-7]-\d|PL-\d+|CRAFT-\d+[a-z]?|SBX-\d+|UOR-\d+|MP-\d\d-\d\d|QA-\d{3})\b|\b(?:src|server|shared|tools|docs|tests)/[\w./-]+\.(?:js|ts|md|py|json)\b|\bthe owner (?:decided|said|chose)|none (?:is )?invented'
 leaks = {p: m.group(0) for p, h in list(pages.items()) + [('wiki/' + k, v) for k, v in wpages.items()] for m in [re.search(INTERNAL, text(h))] if m}
 rowcells = {p: m.group(0) for p, h in pages.items() for m in [re.search(r'<td[^>]*>\s*[A-G]\d+(?:,\s*[A-G]\d+)*\s*</td>|<th[^>]*>\s*Rows?\s*</th>', h)] if m}
 check(not rowcells, 'no feature-row id columns in public tables ' + str(rowcells)[:300])

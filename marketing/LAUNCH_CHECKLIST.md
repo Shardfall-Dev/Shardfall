@@ -8,7 +8,7 @@ with the date and who checked.
 
 - [ ] Owner created the accounts (M1): Discord, YouTube, TikTok, Instagram, X, Facebook page, Reddit developer account.
 - [ ] Same handle and profile art everywhere (logo mark, masthead banner), bio line from [BRAND_GUIDELINES.md](BRAND_GUIDELINES.md).
-- [ ] Website reachable at its own domain (`anniabreen.com`), release gate closed, "Coming December 2026" shown.
+- [ ] Website reachable at its own domain (`anniabreen.com`), release gate closed, "Coming soon™" shown.
 - [ ] Website links to the accounts that exist (Community page updated; no dead links).
 - [ ] Press contact address works (M2).
 - [ ] Trailer end card shows the website domain, not the GitHub Pages URL.

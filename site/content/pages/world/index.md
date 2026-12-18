@@ -78,4 +78,4 @@ hungrier with every mile from the nearest town shrine, and camps, packs and ambu
 | Six dungeons | **Playable** | **Online · verified** |
 
 *"Online · verified" means the server code and its tests are finished. It does not mean a public realm is open. The realm
-opens in December 2026.*
+is coming soon™.*
