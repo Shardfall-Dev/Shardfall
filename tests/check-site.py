@@ -119,7 +119,7 @@ check(os.path.exists(wsm) and all(u.startswith(WIKI) for u in re.findall(r'<loc>
 ld = [json.loads(x) for x in re.findall(r'<script type="application/ld\+json">(.*?)</script>', pages['index.html'])]
 check(any(o.get('@type') == 'VideoGame' and o.get('url') == SITE for o in ld), 'home structured data: a VideoGame on the public address')
 def text(h): return re.sub(r'<[^>]+>', ' ', re.sub(r'<(script|style|head)\b.*?</\1>', ' ', h, flags=re.S))
-INTERNAL = r'\(rows? [A-G]\d|\brows? [A-G]\d+\b|\b[A-G]\d{1,2}(?:, [A-G]\d{1,2}){2,}\b|\b[A-G]\d{1,2} to [A-G]\d{1,2}\b|\bFEATURE_STATUS\b|\bPR\s?#\d+|\(#\d{3}|\b(?:S[1-7]-\d|PL-\d+|CRAFT-\d+[a-z]?|SBX-\d+|UOR-\d+|MP-\d\d-\d\d|QA-\d{3})\b|\b(?:src|server|shared|tools|docs|tests)/[\w./-]+\.(?:js|ts|md|py|json)\b|\bthe owner (?:decided|said|chose)|none (?:is )?invented'
+INTERNAL = r'\(rows? [A-G]\d|\b[Rr]ows?:?\s+[A-Za-z]{1,3}\d{1,2}\b|\b[Rr]ows?\s+[A-Z]\d{1,2}(?:\s*(?:,|and|to|&)\s*[A-Z]\d{1,2})+|\b[A-G]\d{1,2}(?:, [A-G]\d{1,2}){2,}\b|\b[A-G]\d{1,2} to [A-G]\d{1,2}\b|\bFEATURE_STATUS\b|\bPR\s?#\d+|\(#\d{3}|\b(?:S[1-7]-\d|PL-\d+|CRAFT-\d+[a-z]?|SBX-\d+|UOR-\d+|MP-\d\d-\d\d|QA-\d{3})\b|\b(?:src|server|shared|tools|docs|tests)/[\w./-]+\.(?:js|ts|md|py|json)\b|\bthe owner (?:decided|said|chose)|none (?:is )?invented'
 leaks = {p: m.group(0) for p, h in list(pages.items()) + [('wiki/' + k, v) for k, v in wpages.items()] for m in [re.search(INTERNAL, text(h))] if m}
 rowcells = {p: m.group(0) for p, h in pages.items() for m in [re.search(r'<td[^>]*>\s*[A-G]\d+(?:,\s*[A-G]\d+)*\s*</td>|<th[^>]*>\s*Rows?\s*</th>', h)] if m}
 check(not rowcells, 'no feature-row id columns in public tables ' + str(rowcells)[:300])
