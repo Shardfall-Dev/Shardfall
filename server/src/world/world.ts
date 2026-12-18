@@ -336,15 +336,28 @@ export class Known {
   delete(o: Body) {
     if (!this.bodies.delete(o.nid)) return false;
     const s = o.slot; if (s >= 0 && s < this.at.length && this.at[s] === o.nid) this.at[s] = 0;
-    if (this.settled.size) { if (o.cell >= 0) this.settled.delete(o.cell); else this.settled.clear(); }   // its cell is no longer wholly known
+    if (this.sKeys.length) {   // its cell is no longer wholly known
+      const k = o.cell; if (k < 0) this.sVer.fill(-1); else { const i = this.sKeys.indexOf(k); if (i >= 0) this.sVer[i] = -1; }
+    }
     return true;
   }
-  /* tick cost (200 players, 2026-12-18): the grid cells this viewer knew every body of, at the cell's version (CellView.ver), by cell:
-     ver * SETTLE + the bodies it counted there (itself left out). While the cell's version stands (no body came, went, hid or showed)
-     and the viewer has forgotten none of them (delete), they are all still known, and the interest scan reads only the cell's movers. */
-  readonly settled = new Map<number, number>();
+  /* tick cost (200 players, 2026-12-18): the grid cells this viewer knew every body of, at the cell's version (CellView.ver): for the
+     cells of the square it was last scanned over (sHood, its cells' keys in sKeys), by their place in it, the version then (sVer, -1:
+     none) and the bodies it counted there (sCnt, itself left out). While the cell's version stands (no body came, went, hid or showed)
+     and the viewer has forgotten none of them (delete), they are all still known, and the interest scan reads only the cell's movers.
+     Kept by place in the square, not by cell in a map: two array reads a cell instead of a hash lookup and a division. */
+  sHood: object | null = null; sKeys: number[] = []; sVer: number[] = []; sCnt: number[] = [];
+  /* the viewer is scanned over another square (hood, keys in ascending order as hood lists them): the records of the cells in both
+     are kept, by key */
+  rehood(hood: object, keys: number[]) {
+    const ok = this.sKeys, ov = this.sVer, oc = this.sCnt, n = keys.length, ver = new Array<number>(n), cnt = new Array<number>(n);
+    for (let i = 0, j = 0; i < n; i++) {
+      const k = keys[i]; while (j < ok.length && ok[j] < k) j++;
+      if (j < ok.length && ok[j] === k) { ver[i] = ov[j]; cnt[i] = oc[j]; } else { ver[i] = -1; cnt[i] = 0; }
+    }
+    this.sHood = hood; this.sKeys = keys; this.sVer = ver; this.sCnt = cnt;
+  }
 }
-const SETTLE = 65536;
 
 /* tick cost (crowd tick): one grid cell as the interest scan sees it this tick, made once a tick and read by every viewer near it.
    Before, each viewer walked every body of every cell around it (a Set of differently shaped bodies: actors, creatures, remains,
@@ -355,8 +368,12 @@ const SETTLE = 65536;
    is only re-filed when it is placed). */
 interface CellView { g: Set<Body>; key: number; ver: number; mv: number[]; nmv: number; tick: number; n: number; body: Body[]; slot: number[]; nid: number[]; x: number[]; y: number[]; realm: string[]; moved: boolean[]; row: (number[] | undefined)[];
   text: string[];   // text[i]: row[i] as JSON text, made with the row (tick cost, 2026-12-18: MOVES_TEXT)
+  /* tick cost (200 players, 2026-12-18, fillView): every body of the cell (hidden ones too) in the grid set's order, with what cannot
+     change while it stays in the cell (its nid, its grid slot, whether its kind can hide), read again from the set only when a body
+     came or went (memOk false: cellChanged). A cell's bodies are of many shapes, and each field read from them is a slow lookup */
+  mem: Body[]; memNid: number[]; memSlot: number[]; memHk: boolean[]; memOk: boolean;
   /* ver: a number new whenever the cell's bodies in view change (one comes, goes, hides or shows: place, unplace, fillView), unique
-     across cells; mv[0..nmv): the indexes of the bodies that moved this tick, in order (Known.settled) */
+     across cells; mv[0..nmv): the indexes of the bodies that moved this tick, in order (Known.sVer) */
   x0: number; x1: number; y0: number; y1: number; realm1: string | null }   // realm1: the realm of every body of the cell, null when they differ (or none)
 /* tick cost (200 players, 2026-12-18): a viewer's state is written as text by the gateway (encodeState), and in a crowd most of that
    text is its move rows. The interest scan joins each viewer's rows as text while it collects them (every row is turned into text
@@ -366,7 +383,7 @@ interface CellView { g: Set<Body>; key: number; ver: number; mv: number[]; nmv: 
 export const MOVES_TEXT: { moves: unknown; n: number; text: string } = { moves: null, n: 0, text: '' };
 
 /* a viewer cell's square of grid cells (World.hood) and the versions of the regions it lies over when it was found */
-interface Hood { cells: CellView[]; rk: number[]; ver: number[] }
+interface Hood { cells: CellView[]; keys: number[]; rk: number[]; ver: number[]; gen: number }   // keys: the cells' keys (ascending); gen: World.gridGen when last found good
 const REGION_SHIFT = 3;   // regions of 8 × 8 grid cells (128 tiles): a square of 7 × 7 cells lies over at most 2 × 2 of them
 /* the character's own view of itself in a state (World.selfPayload); the optional fields are there only when they apply */
 export interface SelfView { nid: number; x: number; y: number; sect: number; stam: number; stamMax: number; ack: number; t: number; ld: number; sc: number; sl?: number;
@@ -522,6 +539,7 @@ export class World {
      a square overlaps at most four regions, so a creature crossing into an empty cell costs one count, not a search of the squares */
   private hoods = new Map<number, Hood>();
   private hoodSpan = 0;
+  private gridGen = 0;
   private regionVer = new Map<number, number>();
   private viewVer = 0;   // CellView.ver's counter
   /* MP-05-01b: each realm walks on its own view of the terrain (COL.view): the ground is shared, the doors are the realm's */
@@ -675,11 +693,13 @@ export class World {
   /* no gameplay command other than movement has a server handler yet */
   submit(_cmd: { kind: string; characterId: string; payload: Record<string, unknown> }): boolean { return false; }
 
-  /* a body came into or left a grid cell: the cell's snapshot takes a new version (Known.settled) */
-  private cellChanged(key: number) { const cv = this.cellViews.get(key); if (cv) cv.ver = ++this.viewVer; }
+  /* a body came into or left a grid cell: the cell's snapshot takes a new version (Known.sVer) */
+  private cellChanged(key: number) { const cv = this.cellViews.get(key); if (cv) { cv.ver = ++this.viewVer; cv.memOk = false; cv.mem.length = 0; } }
   /* a grid cell was made or emptied: its region's version moves on, so the viewers' squares (hoods) over that region are found again
-     at their next look. A cell key is gy * 4096 + gx (cellOf), gx well inside ±2048 */
+     at their next look. A cell key is gy * 4096 + gx (cellOf), gx well inside ±2048. gridGen: any cell made or emptied anywhere (a hood
+     found good since none was needs no region check) */
   private gridCell(key: number) {
+    this.gridGen++;
     const gy = Math.floor((key + 2048) / 4096), gx = key - gy * 4096, rk = (gy >> REGION_SHIFT) * 4096 + (gx >> REGION_SHIFT);
     this.regionVer.set(rk, (this.regionVer.get(rk) || 0) + 1);
   }
@@ -937,9 +957,11 @@ export class World {
         const vx = v.s.x, vy = v.s.y, realm = v.realmId, known = v.known;
         const cx = Math.floor(vx / CELL), cy = Math.floor(vy / CELL); const moves: number[][] = []; let kept = 0;
         const fresh: [number, Body][] = [];   // in view but not yet announced to this viewer
-        const vslot = v.slot, at = known.slots, atN = at.length, settled = known.settled; const gone: Body[] = [];   // known bodies the scan found beyond the leave radius or in another realm
+        const vslot = v.slot, at = known.slots, atN = at.length; const gone: Body[] = [];   // known bodies the scan found beyond the leave radius or in another realm
         let mt = '';   // the move rows as text, joined (MOVES_TEXT)
-        const hood = this.hood(cx, cy, span);
+        const hd = this.hood(cx, cy, span), hood = hd.cells;
+        if (known.sHood !== hd) known.rehood(hd, hd.keys);
+        const sVer = known.sVer, sCnt = known.sCnt;
         for (let h = 0; h < hood.length; h++) {
           const cv = hood[h]; if (cv.tick !== this.tick) this.fillView(cv);
           const n = cv.n; if (!n) continue;
@@ -950,16 +972,12 @@ export class World {
              needs no realm or radius test per body (each body's distance is at most the box's farthest corner's): only known or new */
           const fx = vx - cv.x0 > cv.x1 - vx ? vx - cv.x0 : cv.x1 - vx, fy = vy - cv.y0 > cv.y1 - vy ? vy - cv.y0 : cv.y1 - vy;
           if (cv.realm1 === realm && fx * fx + fy * fy <= R2) {
-            /* tick cost (2026-12-18): a cell whose every body this viewer already knew at the cell's present version (Known.settled):
+            /* tick cost (2026-12-18): a cell whose every body this viewer already knew at the cell's present version (Known.sVer):
                they are all still known and in view, so only its movers are read, in the cell's order, as the loop below would */
-            const st = settled.get(cv.key);
-            if (st !== undefined) {
-              const ck = st % SETTLE;
-              if ((st - ck) / SETTLE === cv.ver) {
-                kept += ck; const mv = cv.mv;
-                for (let j = 0, m = cv.nmv; j < m; j++) { const i = mv[j]; if (slots[i] === vslot) continue; let row = cv.row[i]; if (row === undefined) { row = cv.row[i] = this.moveRow(cv.body[i]); cv.text[i] = rowText(row); } moves.push(row); mt = mt.length ? mt + ',' + cv.text[i] : cv.text[i]; }
-                continue;
-              }
+            if (sVer[h] === cv.ver) {
+              kept += sCnt[h]; const mv = cv.mv;
+              for (let j = 0, m = cv.nmv; j < m; j++) { const i = mv[j]; if (slots[i] === vslot) continue; let row = cv.row[i]; if (row === undefined) { row = cv.row[i] = this.moveRow(cv.body[i]); cv.text[i] = rowText(row); } moves.push(row); mt = mt.length ? mt + ',' + cv.text[i] : cv.text[i]; }
+              continue;
             }
             let ck = 0, cf = 0;
             for (let i = 0; i < n; i++) {
@@ -968,7 +986,7 @@ export class World {
               else { const dx = xs[i] - vx, dy = ys[i] - vy; fresh.push([dx * dx + dy * dy, cv.body[i]]); cf++; }
             }
             kept += ck;
-            if (!cf && ck < SETTLE) { if (settled.size >= 1024) settled.clear(); settled.set(cv.key, cv.ver * SETTLE + ck); }
+            if (!cf) { sVer[h] = cv.ver; sCnt[h] = ck; }
             continue;
           }
           for (let i = 0; i < n; i++) {
@@ -1003,38 +1021,45 @@ export class World {
   /* the grid cells of the scan's square around cell (cx, cy), in the scan's order (row by row, west to east), as their snapshots
      (CellView, each made fresh at its first look in a tick: the scan calls fillView): kept in hoods until a cell of the square is made
      or emptied (gridCell), and shared by every viewer standing in that cell */
-  private hood(cx: number, cy: number, span: number): CellView[] {
+  private hood(cx: number, cy: number, span: number): Hood {
     if (span !== this.hoodSpan) { this.hoods.clear(); this.hoodSpan = span; }
     const hk = cy * 4096 + cx, rv = this.regionVer; let h = this.hoods.get(hk);
     if (h !== undefined) {
+      if (h.gen === this.gridGen) return h;
       const rk = h.rk, ver = h.ver; let ok = true;
       for (let i = 0; i < rk.length; i++) if ((rv.get(rk[i]) || 0) !== ver[i]) { ok = false; break; }
-      if (ok) return h.cells;
+      if (ok) { h.gen = this.gridGen; return h; }
     }
-    const cells: CellView[] = [];
+    const cells: CellView[] = [], keys: number[] = [];
     for (let gy = cy - span; gy <= cy + span; gy++) for (let gx = cx - span; gx <= cx + span; gx++) {
-      const key = gy * 4096 + gx, g = this.grid.get(key); if (g) cells.push(this.cellView(key, g));
+      const key = gy * 4096 + gx, g = this.grid.get(key); if (g) { cells.push(this.cellView(key, g)); keys.push(key); }
     }
     const rk: number[] = [], ver: number[] = [];
     for (let ry = (cy - span) >> REGION_SHIFT; ry <= (cy + span) >> REGION_SHIFT; ry++) for (let rx = (cx - span) >> REGION_SHIFT; rx <= (cx + span) >> REGION_SHIFT; rx++) { const k = ry * 4096 + rx; rk.push(k); ver.push(rv.get(k) || 0); }
-    this.hoods.set(hk, { cells, rk, ver }); return cells;
+    h = { cells, keys, rk, ver, gen: this.gridGen }; this.hoods.set(hk, h); return h;
   }
   /* the interest scan's snapshot of one grid cell (CellView), kept while the cell is in the grid; fillView remakes it at its first look in a tick, then it is shared */
   private cellView(key: number, g: Set<Body>): CellView {
     let cv = this.cellViews.get(key);
-    if (!cv) this.cellViews.set(key, cv = { g, key, ver: ++this.viewVer, mv: [], nmv: 0, tick: -1, n: 0, body: [], slot: [], nid: [], x: [], y: [], realm: [], moved: [], row: [], text: [], x0: 0, x1: 0, y0: 0, y1: 0, realm1: null });
+    if (!cv) this.cellViews.set(key, cv = { g, key, ver: ++this.viewVer, mv: [], nmv: 0, tick: -1, n: 0, body: [], slot: [], nid: [], x: [], y: [], realm: [], moved: [], row: [], text: [], mem: [], memNid: [], memSlot: [], memHk: [], memOk: false, x0: 0, x1: 0, y0: 0, y1: 0, realm1: null });
     return cv;
   }
   private fillView(cv: CellView) {
     const g = cv.g; cv.tick = this.tick; let n = 0, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, realm1: string | null = null, mixed = false;
     let same = true, nmv = 0; const mv = cv.mv, nids = cv.nid, slots = cv.slot;   // same: the same bodies in view, in the same grid slots, as the last snapshot
-    for (const o of g) {
-      if ((o.kind === 'player' || o.kind === 'creature') && o.hidden) continue;   // MP-05-08a: a hidden character is shown to nobody else; MP-04-04c: nor a hidden creature
-      const x = o.s.x, y = o.s.y, moved = !!o.changed;
-      if (same && (n >= cv.n || nids[n] !== o.nid || slots[n] !== o.slot)) same = false;
+    const mem = cv.mem, memNid = cv.memNid, memSlot = cv.memSlot, memHk = cv.memHk;
+    if (!cv.memOk) {
+      let m = 0; for (const o of g) { mem[m] = o; memNid[m] = o.nid; memSlot[m] = o.slot; memHk[m] = o.kind === 'player' || o.kind === 'creature'; m++; }
+      mem.length = memNid.length = memSlot.length = memHk.length = m; cv.memOk = true;
+    }
+    for (let k = 0, m = mem.length; k < m; k++) {
+      const o = mem[k];
+      if (memHk[k] && (o as Actor | Creature).hidden) continue;   // MP-05-08a: a hidden character is shown to nobody else; MP-04-04c: nor a hidden creature
+      const os = o.s, x = os.x, y = os.y, moved = !!o.changed, nid = memNid[k], sl = memSlot[k], rl = o.realmId;
+      if (same && (n >= cv.n || nids[n] !== nid || slots[n] !== sl)) same = false;
       if (moved) mv[nmv++] = n;
-      cv.body[n] = o; slots[n] = o.slot; nids[n] = o.nid; cv.x[n] = x; cv.y[n] = y; cv.realm[n] = o.realmId; cv.moved[n] = moved; cv.row[n] = undefined; n++;
-      if (realm1 === null && !mixed) realm1 = o.realmId; else if (realm1 !== o.realmId) { realm1 = null; mixed = true; }
+      cv.body[n] = o; slots[n] = sl; nids[n] = nid; cv.x[n] = x; cv.y[n] = y; cv.realm[n] = rl; cv.moved[n] = moved; cv.row[n] = undefined; n++;
+      if (realm1 === null && !mixed) realm1 = rl; else if (realm1 !== rl) { realm1 = null; mixed = true; }
       if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
       if (x !== x || y !== y) { x0 = y0 = -Infinity; x1 = y1 = Infinity; }   // a position that is not a number: never skip its cell (each viewer decides as before)
     }
