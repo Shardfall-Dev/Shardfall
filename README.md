@@ -26,6 +26,21 @@ audit: `docs/audits/CONTROLS-ACTION-BAR-2026-12-17.md`).
 - Online Bandage other no longer picks the nearest stranger: select the player first.
 - Test: `tests/keys-smoke/input.py` (run by `tests/keys-smoke/run.py`); its online checks use a stand-in session (commands captured,
   no server).
+
+Stage C6 of the same programme: every action can be bound and put on the bar.
+
+- `src/actions-catalog.js` lists every active thing a character can do (158 actions): the six core actions, 11 windows, 36 skill
+  abilities, 64 spells, Cancel spell, 23 potions and foods, Blacksmithy, Tailoring, Carpentry, Bowcraft, Tinkering, Alchemy and
+  Cooking at their stations, Smelt, Mine, Chop wood, Fish, Forage, and the pet commands (follow, stay, attack, release, open a
+  pack animal's pack). Each has an id, a category, an icon from the game's own art where there is one, a description, what it
+  targets and why it cannot be used right now. Passive skills (weapon skills, Tactics, Parrying, Resisting Spells) stay passive.
+- New actions run through what the buttons and Interact already do: a crafting key opens that skill's recipes at the station
+  beside you (or says which station and tool it needs), a gathering key works the nearest rock, tree, water or plant of that kind,
+  a potion key uses one. Online they only send the server's own commands or open a window; Cartography, Inscription and
+  Poisoning from the hotbar now work online (they said "not available online yet").
+- Coverage matrix: `docs/controls/ACTION_COVERAGE.md`, generated from the page by `tools/controls/action_coverage.py`.
+- Test: `tests/keys-smoke/catalog.py` (run by `tests/keys-smoke/run.py`): blacksmith, tamer and mage probes offline and in the
+  stand-in online session.
 ## v0.321 — Camp trips and adventurers walk round fences (AI audit stage 6)
 
 - Online, a camp trip's leader walking a leg in sight now goes round a fence (the pets' walk, `followTo`, from the walks-home search budget, not raised) instead of sliding along it until the leg's 90 s run out; a packmate fallen more than 5 m behind its leader finds its way the same way, and on a trip the others keep up with their walking leader. An adventurer walking in sight goes round what is in its way (walkround.ts, the realm's small walk-round budget) instead of sliding until it gives its target up. Out of sight both still hop as before.

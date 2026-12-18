@@ -43,7 +43,7 @@ trigger CI once and stop.
 | C3 | Controls panel in Options: searchable categories, primary/secondary, mouse middle/side buttons, Replace/Cancel conflicts, reset category/all, search by key (§4) | Sonnet medium | C1 (with C2 in one thread) | queued |
 | C4 | Quick Bind (ElvUI hover-to-bind) from bar, spellbook, skills, bag, paper doll, pet commands, action catalogue; Save/Cancel/Undo; keyboard focus (§5) | Sonnet medium | C3, C5 | queued |
 | C5 | Bottom action bar: 12 slots, keys 1..0 - =, drag/drop/swap/lock/scale/position, picker, extra bars, slot states, touch long-press; legacy pages kept (§6) | Sonnet medium (UI) | C1 | queued |
-| C6 | Action coverage: every skill, spell, usable item, profession, pet command, window as a registry entry with name, category, icon, target mode, availability reason, online adapter; coverage matrix (§7) | Opus medium (adapters) + Haiku (matrix) | C1 | queued |
+| C6 | Action coverage: every skill, spell, usable item, profession, pet command, window as a registry entry with name, category, icon, target mode, availability reason, online adapter; coverage matrix (§7) | Opus medium (adapters) + Haiku (matrix) | C1 | PR open (thread "Make every action bindable and placeable") |
 | C7 | Weapon and item switching by exact instance: hotbar entry for an owned item, server-validated, stale and missing handled, replenishing stacks (§8) | Opus medium + security review (items) | C5, C6 | queued |
 | C8 | Classic targeting: next/prev/nearest hostile, friendly, creature, party, pet, self, current, last, last hostile/friendly, previous selection, set last, attack last hostile, cancel, clear; separate histories; legal and visibility checks (§9) | Opus medium | C1 | queued |
 | C9 | Precast with Last Target / Target Current / Target Self, compatible cursors (bandage, taming, pet commands), prepared-spell indicator (§10) | Opus medium | C8 | queued |
@@ -82,3 +82,11 @@ browser gameplay offline, local multiplayer (real server), real hardware. Hardwa
   answers. Also passing on the C1 build (browser, offline): keys, gamepad, controls, backpack, chat, craft-ui, death, housing,
   magery, pets, skills, stability, stability fixes, ui, ui-shell, gm, loot, combat (all its scenarios; its v0.16 save-migration
   step needs an old build this container did not have). Not yet run: real server, real controller.
+- C6: `tests/keys-smoke/catalog.py` (run by `tests/keys-smoke/run.py`): 50 checks, all pass. Browser gameplay offline in the real page
+  (blacksmith: Blacksmithy and Smelt keys at an anvil and a forge, away from them, Mine with and without a pickaxe; tamer: Animal
+  Taming asks for a creature, pet stay / follow / attack; mage: a spell key prepares, Cancel lets go, a potion key drinks one;
+  hotbar slots for the new actions and a window) and automated simulation online (stand-in session: one command per key, or only
+  a window; every catalogue action run online sends at most one command and throws nothing). Coverage matrix
+  `docs/controls/ACTION_COVERAGE.md` from `tools/controls/action_coverage.py` (automated simulation, both modes). Not run: a real
+  server, a real controller. Found, not fixed here (it is `src/keys.js`, C1/C3): a key bound to a spell is lost on reload, because
+  `kbLoad` only keeps ids matching `[\w-]` and spell ids have a dot (`spell:magery.01`).
