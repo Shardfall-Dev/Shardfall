@@ -157,6 +157,74 @@ def shrink_plate_shoulders(k=float(os.environ.get('DOLL_PAULD', '0.78'))):
             elif abs(p.x) > 0.2 and p.z > 1.30: v.co = inv @ (c + Vector((d.x * k, d.y, d.z)))
         o.data['sf_pauld'] = 1
 shrink_plate_shoulders()
+# ---- jewellery (original, procedural): ring on the left ring finger, bracelet on the left wrist, necklace with a gem pendant.
+# Built in the rest pose and parented to bones, so they follow the stance; each is its own collection (jewel_ring, jewel_bracelet, jewel_necklace).
+import bmesh as _bm
+def _metal(name, col, metal, rough):
+    m = bpy.data.materials.new(name); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']
+    b.inputs['Base Color'].default_value = col; b.inputs['Metallic'].default_value = metal; b.inputs['Roughness'].default_value = rough; return m
+def _tube(bm, pts, r, seg=7, closed=False, mat=0):
+    rings = []
+    n = len(pts)
+    for i, p in enumerate(pts):
+        t = (pts[(i + 1) % n] - pts[i - 1]) if closed or 0 < i < n - 1 else (pts[min(i + 1, n - 1)] - pts[max(i - 1, 0)])
+        t = t.normalized(); ref = Vector((0, 0, 1)) if abs(t.z) < .9 else Vector((1, 0, 0)); u = t.cross(ref).normalized(); v = t.cross(u).normalized()
+        rings.append([bm.verts.new(p + (u * math.cos(2 * math.pi * k / seg) + v * math.sin(2 * math.pi * k / seg)) * r) for k in range(seg)])
+    for i in range(n if closed else n - 1):
+        A, B = rings[i], rings[(i + 1) % n]
+        for k in range(seg): bm.faces.new((A[k], A[(k + 1) % seg], B[(k + 1) % seg], B[k])).material_index = mat
+def _make(name, bone, build, mats):
+    me = bpy.data.meshes.new(name); bm = _bm.new(); build(bm); bm.normal_update(); bm.to_mesh(me); bm.free()
+    for f in me.polygons: f.use_smooth = True
+    for m in mats: me.materials.append(m)
+    o = bpy.data.objects.new(name, me); col = bpy.data.collections.new('jewel_' + name); sc.collection.children.link(col); col.objects.link(o)
+    want = o.matrix_world.copy(); o.parent = arm; o.parent_type = 'BONE'; o.parent_bone = bone; bpy.context.view_layer.update()
+    o.matrix_world = want; return o
+if any(L.get('jewel') for L in JOB['layers']):
+    metal = _metal('jw_metal', (0.74, 0.74, 0.77, 1), 0.9, 0.3); gem = _metal('jw_gem', (0.08, 0.22, 0.62, 1), 0.1, 0.18)
+    Wb = lambda b: arm.matrix_world @ arm.data.bones[b].head_local
+    # ring: a plain band round the proximal phalanx of the left ring finger
+    f0, f1 = Wb('bone_19'), Wb('bone_20'); c = f0.lerp(f1, 0.4); axd = (f1 - f0).normalized()
+    def ring_b(bm):
+        pts = []
+        ref = Vector((0, 1, 0)); u = axd.cross(ref).normalized(); v = axd.cross(u).normalized()
+        pts = [c + (u * math.cos(2 * math.pi * k / 20) + v * math.sin(2 * math.pi * k / 20)) * 0.0125 for k in range(20)]
+        _tube(bm, pts, 0.0048, 7, True)
+        bm_c = bm.verts.new(c + v * 0.0125)   # a tiny bezel
+        for e in bm.edges: pass
+    _make('ring', 'bone_19', ring_b, [metal])
+    # bracelet: a wide band on the left forearm just above the wrist
+    wr, el = Wb('L_Wrist'), Wb('L_Elbow'); fa = (el - wr).normalized(); cb = wr + fa * 0.052
+    def brace_b(bm):
+        ref = Vector((0, 1, 0)); u = fa.cross(ref).normalized(); v = fa.cross(u).normalized(); rings = []
+        for h in (-0.014, -0.007, 0.007, 0.014):
+            rings.append([bm.verts.new(cb + fa * h + (u * math.cos(2 * math.pi * k / 28) + v * math.sin(2 * math.pi * k / 28)) * (0.0425 + (0.003 if abs(h) < 0.01 else 0.0))) for k in range(28)])
+        for i in range(3):
+            for k in range(28): bm.faces.new((rings[i][k], rings[i][(k + 1) % 28], rings[i + 1][(k + 1) % 28], rings[i + 1][k]))
+    _make('bracelet', 'L_Elbow', brace_b, [metal])
+    # necklace: a fine chain round the neck base, dipping to a gem on the chest
+    nk = Wb('Neck'); path = []
+    for k in range(48):
+        th = 2 * math.pi * k / 48; fr = max(0.0, math.cos(th))
+        path.append(Vector((0.07 * math.sin(th), nk.y - (0.125 + 0.06 * fr ** 1.5) * math.cos(th), nk.z - 0.004 - 0.018 * abs(math.sin(th)) - 0.12 * fr ** 2.2)))
+    body_o = bpy.data.objects.get('geometry_0')
+    if body_o:   # lay the chain on the skin: from the front, every point rests 7 mm off the surface (rest pose)
+        dg = bpy.context.evaluated_depsgraph_get()
+        for i, p_ in enumerate(path):
+            if p_.y < nk.y - 0.01:
+                inv_b = body_o.matrix_world.inverted(); o_l = inv_b @ Vector((p_.x, -1.0, p_.z)); d_l = (inv_b.to_3x3() @ Vector((0, 1, 0))).normalized()
+                ok, loc, nrm, fi = body_o.ray_cast(o_l, d_l, depsgraph=dg)
+                if ok: path[i] = Vector((p_.x, (body_o.matrix_world @ loc).y - 0.007, p_.z))
+    def neck_b(bm):
+        _tube(bm, path, 0.0032, 6, True)
+        g = path[0]; r = 0.0125
+        for i in range(8 + 1):
+            pass
+        res = _bm.ops.create_uvsphere(bm, u_segments=12, v_segments=8, radius=r, matrix=Matrix.Translation(g + Vector((0, -0.014, -0.014))))
+        for f in bm.faces:
+            if all((v.co - (g + Vector((0, -0.014, -0.014)))).length < r * 1.05 for v in f.verts): f.material_index = 1
+    _make('necklace', 'Spine3', neck_b, [metal, gem])
+    for cn in ('ring', 'bracelet', 'necklace'): pass
 # ---- the stance
 arm.data.pose_position = 'POSE'
 act = bpy.data.actions.get('Idle')

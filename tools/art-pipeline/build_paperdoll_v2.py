@@ -60,6 +60,8 @@ def main():
                 kind = 'bow' if 'bow' in key and 'cross' not in key else 'crossbow' if 'cross' in key else 'axe' if axe else 'pole' if fam[key] == 'Glaive' else 'blade'
                 layers = [{'name': 'weapon_' + key, 'show': [], 'hold': ['body'], 'weapon': b, 'wkind': kind}]
                 job('weapon_' + key, 'weapon_' + key, layers)
+        if 'jewel' in steps:   # ring, bracelet, necklace: original jewellery, rendered over the bare body as holdout
+            job('jewel', 'master', [{'name': 'jewel_' + n, 'show': ['jewel_' + n], 'hold': ['body'], 'jewel': n} for n in ('ring', 'bracelet', 'necklace')])
         if 'bodychk' in steps:   # the body inside every job blend, garment hidden, mask off: it must BE the approved body (check_doll_proportions.py --body)
             jobs = [(n, b, [{'name': 'bodychk_' + n, 'show': ['body'], 'hold': [], 'drop': [], 'albedo': False, 'bare_body_under': True, 'out': os.path.join(OUT, 'bodychk', sex)}]) for n, b, _ in jobs]
             os.makedirs(os.path.join(OUT, 'bodychk', sex), exist_ok=True)
@@ -103,7 +105,8 @@ def masks(out):
                 im2 = np.array(Image.open(fp).convert('RGBA')); im2[..., 3][cut] = 0; Image.fromarray(im2).save(fp)
             a = a & ~cut; skin = skin & ~cut; rest = a & ~skin
         metal = a & False; cloth = a & False; rest = a & ~skin
-        if name.startswith('weapon_'): metal = a & (s < .22)
+        if name.startswith('jewel_'): metal = a & (s < .3)   # the band and chain take the metal tint; the gem keeps its colour
+        elif name.startswith('weapon_'): metal = a & (s < .22)
         elif name.startswith('shield_'): metal = a & (s < .25)
         elif any(t in name for t in ('common', 'work', 'robe', 'cloak', 'tabard', 'cloth_')): cloth = rest if not name.endswith('_feet') else a & False
         elif name not in ('body', 'belt_belt') and not name.startswith(('piece_boots', 'piece_shoes')): metal = rest
