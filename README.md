@@ -21,6 +21,10 @@ mouse in the browser offline and against a real local server with two online cli
   feet, or a double-click on a body lying there, loosed it into yourself. Only "living target or self" spells (Lesser Mend and
   the like) take a tap at your feet as you now, offline and online; a harmful one stays held and says it needs a living target.
   `tests/magery-smoke/targeting.js` covers both.
+- **Two keys together walk straight along the street.** W+D, W+A, S+A and S+D walked the 45° screen diagonal, a third of a step
+  sideways for every step forward, so a player walking at a doorway caught the jamb and slid along the wall (seen at the West Bank
+  in Abeerdoom). They now follow the tile grid, as in the classic client (W+D straight north). One key alone is unchanged.
+  `tests/keys-smoke/grid.py` covers the eight directions and walking through the West Bank door.
 - **No walking blind behind the world map.** Keys and the stick moved the character behind the full-screen map. Now the character
   stands while the map is open (the online world goes on); a key still held when the map closes walks again.
 - Test: `tests/keys-smoke/windows.py` (run by `tests/keys-smoke/run.py`): real key and mouse events over http, an online stand-in
