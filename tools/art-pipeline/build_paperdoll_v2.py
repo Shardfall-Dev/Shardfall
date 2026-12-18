@@ -45,11 +45,11 @@ def main():
             for p in ('leather_gorget', 'plate_gorget', 'studded_gorget'): job('neck_' + p, 'neck_' + p, [{'name': 'neck_' + p, 'show': ['neck'], 'hold': ['body']}])
             job('belt_belt', 'belt_belt', [{'name': 'belt_belt', 'show': ['belt'], 'hold': ['body']}])
             for s in SETS + ['common', 'work']:
-                job('piece_' + s, 'piece_' + s, [{'name': 'piece_%s_%s' % (s, sl), 'show': [sl], 'hold': [] if sl in ('legs', 'hands') else ['core'], 'drop': ['cuffs']}
+                job('piece_' + s, 'piece_' + s, [{'name': 'piece_%s_%s' % (s, sl), 'show': [sl], 'hold': [] if sl in ('legs', 'hands') else ['core'], 'drop': [] if (s == 'chain' and sl == 'hands') else ['cuffs']}
                                                  for sl in ('chest', 'arms', 'legs', 'hands', 'feet')])
             for s, sl in (('cloth', 'hands'), ('boots', 'feet'), ('shoes', 'feet')): job('piece_' + s, 'piece_' + s, [{'name': 'piece_%s_%s' % (s, sl), 'show': [sl], 'hold': ['core']}])
             for s in ('robe', 'cloak', 'tabard', 'royal'):
-                job('outfit_' + s, 'outfit_' + s, [{'name': 'outfit_' + s, 'show': ['outfit'], 'hold': ['body'], 'drop': ['hair', 'hands', 'cuffs'] + ([] if s == 'royal' else ['feet'])}])
+                job('outfit_' + s, 'outfit_' + s, [{'name': 'outfit_' + s, 'show': ['outfit'], 'hold': ['body'], 'drop': ['hair'] + ([] if s == 'robe' else ['hands', 'cuffs']) + ([] if s == 'royal' else ['feet'])}])
             for s in ('heater_shield', 'kite_shield', 'metal_shield', 'wooden_shield'):
                 job('shield_' + s, 'shield_' + s, [{'name': 'shield_' + s, 'show': ['shield'], 'hold': ['body'], 'shield': True}])
             fam = {v[0]: v[1] for k, v in C['weapons'].items() if k != 'about'}
@@ -59,12 +59,17 @@ def main():
                 axe = any(t in key for t in ('axe', 'maul', 'hammer', 'tetsubo')) and fam[key] == 'Glaive'
                 kind = 'bow' if 'bow' in key and 'cross' not in key else 'crossbow' if 'cross' in key else 'axe' if axe else 'pole' if fam[key] == 'Glaive' else 'blade'
                 layers = [{'name': 'weapon_' + key, 'show': [], 'hold': ['body'], 'weapon': b, 'wkind': kind}]
-                if kind == 'bow': layers.append(dict(layers[0], name='weapon_%s_lefthand' % key, wkind='bowleft'))
                 job('weapon_' + key, 'weapon_' + key, layers)
         if 'bodychk' in steps:   # the body inside every job blend, garment hidden, mask off: it must BE the approved body (check_doll_proportions.py --body)
             jobs = [(n, b, [{'name': 'bodychk_' + n, 'show': ['body'], 'hold': [], 'drop': [], 'albedo': False, 'bare_body_under': True, 'out': os.path.join(OUT, 'bodychk', sex)}]) for n, b, _ in jobs]
             os.makedirs(os.path.join(OUT, 'bodychk', sex), exist_ok=True)
         os.makedirs(os.path.join(OUT, 'jobs'), exist_ok=True); os.makedirs(out, exist_ok=True)
+        dc = os.path.join(out, 'piece_dragon_chest_albedo.png')   # the dragon helm takes the dragon suit's colour
+        if os.path.exists(dc):
+            import numpy as np
+            from PIL import Image
+            im = np.array(Image.open(dc).convert('RGBA')).astype(float); m = im[..., 3] > 200
+            if m.any(): os.environ['DOLL_DRAGON'] = json.dumps([round(float(x) / 255 * .8, 3) for x in im[..., :3][m].mean(0)])
         for i, (name, b, layers) in enumerate(jobs):
             jp = os.path.join(OUT, 'jobs', '%s_%s.json' % (sex, name)); json.dump({'body': sex, 'layers': layers}, open(jp, 'w'))
             r = subprocess.run([o.blender, '-b', b, '--python-exit-code', '1', '-P', os.path.join(ROOT, 'tools/art-pipeline/blender/doll_pose.py'), '--', jp], capture_output=True, text=True, errors='replace')

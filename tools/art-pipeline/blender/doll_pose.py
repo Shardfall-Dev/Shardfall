@@ -96,12 +96,47 @@ def drop_stray_chest_bits():   # the chain chest carries a loose hand-like piece
         if kill: bmesh.ops.delete(bm, geom=kill, context='VERTS'); bm.to_mesh(o.data); print('DOLL stray removed', o.name, len(kill))
         o.data['sf_stray'] = 1; bm.free()
 drop_stray_chest_bits()
+# gorgets ride the lifted head and covered the chin: seat them lower (rest-pose world metres)
+for o in list(bpy.data.objects):
+    if o.type == 'MESH' and 'neck' in [c.name for c in o.users_collection] and not o.get('sf_seated'):
+        mw = o.matrix_world.copy(); mw.translation.z -= float(os.environ.get('DOLL_GORGET', '0.062')); o.matrix_world = mw; o['sf_seated'] = 1
+DR = json.loads(os.environ.get('DOLL_DRAGON', '[0.26, 0.07, 0.05]'))
+for o in list(bpy.data.objects):   # a closed dragon-scale helm: no horns, crest or skull face
+    if o.name.startswith('GEAR_dragon_helm_'): bpy.data.objects.remove(o, do_unlink=True)
+    elif o.name == 'GEAR_dragon_helm':
+        for m in o.data.materials:
+            if m and 'helm_dark_B' in m.name and m.node_tree:
+                for b in [n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED']: b.inputs['Base Color'].default_value = (DR[0], DR[1], DR[2], 1); b.inputs['Metallic'].default_value = .4; b.inputs['Roughness'].default_value = .5
+def close_dragon_face():   # the skull recesses are geometry: cover the face with a smooth plate that follows the helm's own front, leaving one visor slit
+    import bmesh
+    o = bpy.data.objects.get('GEAR_dragon_helm')
+    if not o or o.data.get('sf_closed'): return
+    mw = o.matrix_world; me = o.data; ws = [mw @ v.co for v in me.vertices]
+    x0, x1 = min(p.x for p in ws), max(p.x for p in ws); z0, z1 = min(p.z for p in ws), max(p.z for p in ws); hw = (x1 - x0) / 2; xc = (x0 + x1) / 2
+    zlo, zhi = z0 + 0.04 * (z1 - z0), z0 + 0.66 * (z1 - z0)
+    bm = bmesh.new(); bm.from_mesh(me); NX, NZ = 14, 14; inv = mw.inverted(); grid = []; idx = len(me.materials)
+    def front(gx, gz):
+        c = [p.y for p in ws if abs(p.x - gx) < 0.012 and abs(p.z - gz) < 0.02]
+        return min(c) if c else None
+    for j in range(NZ + 1):
+        row = []
+        for i in range(NX + 1):
+            gx = xc + (i / NX * 2 - 1) * hw * 0.93; gz = zlo + (zhi - zlo) * j / NZ; y = front(gx, gz)
+            if y is None: y = front(xc, gz) or min(p.y for p in ws)
+            slit = 0.0045 if (0.50 < j / NZ < 0.62 and abs(i / NX * 2 - 1) < 0.78) else -0.0035
+            row.append(bm.verts.new(inv @ Vector((gx, y + slit, gz))))
+        grid.append(row)
+    for j in range(NZ):
+        for i in range(NX):
+            f = bm.faces.new((grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i])); f.material_index = 0; f.smooth = True
+    bm.to_mesh(me); bm.free(); me['sf_closed'] = 1
+close_dragon_face()
 # helm shells came as a flat grey recolour-mask texture: give them real material
-HELM = {'cloth_cap': ((.55, .5, .4, 1), 0, .8), 'leather_cap': ((.22, .12, .06, 1), 0, .6), 'dragon_helm': ((.3, .07, .05, 1), .5, .45)}
+HELM = {'dragon_helm_trim': ((DR[0], DR[1], DR[2], 1), .4, .5), 'cloth_cap': ((.55, .5, .4, 1), 0, .8), 'leather_cap': ((.22, .12, .06, 1), 0, .6), 'dragon_helm': ((DR[0], DR[1], DR[2], 1), .4, .5)}
 for o in bpy.data.objects:
     if o.type != 'MESH' or 'head' not in [c.name for c in o.users_collection]: continue
     for m in o.data.materials:
-        if not m.node_tree or '_shell_R' not in m.name: continue
+        if not m.node_tree or not ('_shell_R' in m.name or 'dragon_helm_trim' in m.name): continue
         for b in [n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED']:
             for l in list(b.inputs['Base Color'].links): m.node_tree.links.remove(l)
             hk = next((k for k in HELM if k in m.name), None); col, me_, ro = HELM[hk] if hk else ((.46, .46, .48, 1), .85, .36)
@@ -181,10 +216,17 @@ def place(path, kind):
     frac = {'pole': .50, 'axe': .28, 'bow': .5, 'bowleft': .5}.get(kind)
     g = lo + frac * (hi - lo) if frac is not None else 0.0
     near = [v for v, t in zip(vs, ts) if abs(t - g) < .06]
-    grip = sum(near, Vector()) / len(near) if near and kind not in ('bow', 'bowleft') else o + ax * g
+    grip = sum(near, Vector()) / len(near) if near else o + ax * g
     hand = 'L' if kind == 'bowleft' else 'R'; x = sx[hand]
     want = Vector({'pole': (0.16 * x, -0.10, 1.0), 'axe': (0.34 * x, -0.20, 1.0), 'bow': (0.14 * x, -0.12, 1.0), 'bowleft': (0.14 * x, -0.12, 1.0),
                    'crossbow': (0.45 * x, -0.60, 0.35)}.get(kind, (0.30 * x, -0.45, 0.84))).normalized()
+    if kind == 'blade':   # the sculpts are long and thin for the doll: a longsword held upright reaches about floor to hip (0.95 m), blades wider
+        L0 = hi - lo; sl = min(1.0, float(os.environ.get('DOLL_BLADE_LEN', '0.95')) / L0); wf = float(os.environ.get('DOLL_BLADE_WIDE', '1.45'))
+        inv = mw.inverted()
+        for v, vv in zip(wp.data.vertices, vs):
+            d = vv - grip; al = d.dot(ax); pp = d - ax * al
+            v.co = inv @ (grip + ax * (al * sl) + pp * wf * (1.0 if sl >= 1 else 0.5 + 0.5 * sl))
+        vs = [mw @ v.co for v in wp.data.vertices]; ts = [(v - o).dot(ax) for v in vs]; lo, hi = min(ts), max(ts)
     q = ax.rotation_difference(want)
     if kind in ('pole', 'axe', 'bow', 'bowleft'):   # turn the head (hook, blade, belly of the bow) into the picture plane
         rel = [q @ (v - grip) for v in vs]; top = max(p.dot(want) for p in rel); bot = min(p.dot(want) for p in rel)
