@@ -14,7 +14,7 @@ owner approves it; until then it is internal.
 | Publisher | Self-published |
 | Platforms | Web browser on PC and Mac (no install); phones through the browser; Steam Deck through its browser (controller support in testing). No store versions yet. |
 | Input | Mouse and keyboard; touch; controller (in testing) |
-| Release | **Coming December 2026** (the date is announced when the online realm opens) |
+| Release | **Coming soon™** (the date is announced when the online realm opens) |
 | Price | *Not announced* |
 | Languages | English |
 | Website | *[https://anniabreen.com once live; today the site is at `/launch/` on the project's GitHub Pages]* |
@@ -30,7 +30,7 @@ someone.*
 
 Anniabreen Online is an independent isometric sandbox MMORPG for people who miss worlds instead of theme parks. There are no
 classes: skills grow by use. Death is full loot, the law marks murderers red, and crafters make the best gear. It runs in a
-browser on PC, Mac and phone. Coming December 2026.
+browser on PC, Mac and phone. Coming soon™.
 
 ## Extended description (about 200 words)
 
@@ -47,7 +47,7 @@ five hours of protection to learn the ropes. Two sworn sides, the Crown's Oath a
 the towns' standards, and guilds wage their own wars.
 
 The world goes on without you: townsfolk work and sleep, merchants travel the roads, bandits wait at night, and weather rolls
-in. Anniabreen Online runs in a web browser on PC, Mac and phones. Coming December 2026.
+in. Anniabreen Online runs in a web browser on PC, Mac and phones. Coming soon™.
 
 ## Feature list (each line is "Implemented" in FEATURE_TRUTH.md unless marked)
 
