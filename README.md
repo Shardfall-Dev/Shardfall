@@ -4,6 +4,15 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Every window moves: paper dolls (several at once), the game menu, the GM window
+
+- You can open other people's paper dolls side by side, up to four at once. The oldest closes to make room for a fifth. A new one opens down and left of the last one, so none hides another. Each window moves by its title bar and opens again where you left it. Escape closes the newest one first.
+- The game menu card and the Game Master window now move by their title bars too. The backpack, spellbook, skills, journal, vendors and the Character window already did.
+- Every moved place is kept under Options > Interface "Remember window places", and Reset layout puts everything back.
+- Pointing at what someone wears names it. Hover over a weapon or a piece of armour on any painted paper doll, yours in the Character window or anyone else's, to see its tooltip. A click or tap pins it. The gear icons under someone else's doll show it too, and they take keyboard and controller focus.
+- There is one shared helper for this, `winFree` in `src/ui-shell.js`.
+- Test: `tests/paperdoll-smoke/run.py` opens three paper dolls, drags one, closes them with Escape, and drags and resets the menu.
+
 ## v0.321 — Camp trips and adventurers walk round fences (AI audit stage 6)
 
 - Online, a camp trip's leader walking a leg in sight now goes round a fence (the pets' walk, `followTo`, from the walks-home search budget, not raised) instead of sliding along it until the leg's 90 s run out; a packmate fallen more than 5 m behind its leader finds its way the same way, and on a trip the others keep up with their walking leader. An adventurer walking in sight goes round what is in its way (walkround.ts, the realm's small walk-round budget) instead of sliding until it gives its target up. Out of sight both still hop as before.
