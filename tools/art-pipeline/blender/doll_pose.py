@@ -96,6 +96,15 @@ def drop_stray_chest_bits():   # the chain chest carries a loose hand-like piece
         if kill: bmesh.ops.delete(bm, geom=kill, context='VERTS'); bm.to_mesh(o.data); print('DOLL stray removed', o.name, len(kill))
         o.data['sf_stray'] = 1; bm.free()
 drop_stray_chest_bits()
+def trim_cuff_tails():   # the chain cuffs carry a ragged tail hanging below the wrist that drags the fist 40 px off the approved body
+    import bmesh
+    for o in bpy.data.objects:
+        if o.type != 'MESH' or not o.name.endswith('_cuffs') or o.data.get('sf_trim'): continue
+        mw = o.matrix_world; bm = bmesh.new(); bm.from_mesh(o.data)
+        kill = [v for v in bm.verts if (mw @ v.co).z < float(os.environ.get('DOLL_CUFFZ', '0.955'))]
+        if kill: bmesh.ops.delete(bm, geom=kill, context='VERTS'); bm.to_mesh(o.data); print('DOLL cuff tail removed', o.name, len(kill))
+        o.data['sf_trim'] = 1; bm.free()
+trim_cuff_tails()
 # gorgets ride the lifted head and covered the chin: seat them lower (rest-pose world metres)
 for o in list(bpy.data.objects):
     if o.type == 'MESH' and 'neck' in [c.name for c in o.users_collection] and not o.get('sf_seated'):
@@ -114,7 +123,8 @@ def close_dragon_face():   # the skull recesses are geometry: cover the face wit
     mw = o.matrix_world; me = o.data; ws = [mw @ v.co for v in me.vertices]
     x0, x1 = min(p.x for p in ws), max(p.x for p in ws); z0, z1 = min(p.z for p in ws), max(p.z for p in ws); hw = (x1 - x0) / 2; xc = (x0 + x1) / 2
     zlo, zhi = z0 + 0.04 * (z1 - z0), z0 + 0.66 * (z1 - z0)
-    bm = bmesh.new(); bm.from_mesh(me); NX, NZ = 14, 14; inv = mw.inverted(); grid = []; idx = len(me.materials)
+    slit_m = bpy.data.materials.new('dr_slit'); slit_m.use_nodes = True; slit_m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.01, 0.008, 0.008, 1); me.materials.append(slit_m)
+    bm = bmesh.new(); bm.from_mesh(me); NX, NZ = 28, 24; inv = mw.inverted(); grid = []; idx = len(me.materials) - 1
     def front(gx, gz):
         c = [p.y for p in ws if abs(p.x - gx) < 0.012 and abs(p.z - gz) < 0.02]
         return min(c) if c else None
@@ -123,14 +133,52 @@ def close_dragon_face():   # the skull recesses are geometry: cover the face wit
         for i in range(NX + 1):
             gx = xc + (i / NX * 2 - 1) * hw * 0.93; gz = zlo + (zhi - zlo) * j / NZ; y = front(gx, gz)
             if y is None: y = front(xc, gz) or min(p.y for p in ws)
-            slit = 0.0045 if (0.50 < j / NZ < 0.62 and abs(i / NX * 2 - 1) < 0.78) else -0.0035
+            u = i / NX * 2 - 1; v = j / NZ
+            brow = -0.019 * math.exp(-((v - 0.71) / 0.07) ** 2) * (1 - 0.5 * abs(u) ** 2)           # the brow ridge
+            cheek = -0.015 * max(0.0, abs(u) - 0.45) / 0.55 * max(0.0, 0.62 - v) / 0.62 * 2.0           # cheek guards standing out at the sides, low
+            nose = -0.007 * math.exp(-(u / 0.11) ** 2) * (1 if v < 0.5 else 0)                          # a nose ridge under the slit
+            in_slit = 0.505 < v < 0.625 and abs(u) < 0.8
+            slit = 0.014 if in_slit else brow + cheek + nose - 0.0035
             row.append(bm.verts.new(inv @ Vector((gx, y + slit, gz))))
         grid.append(row)
     for j in range(NZ):
         for i in range(NX):
-            f = bm.faces.new((grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i])); f.material_index = 0; f.smooth = True
+            f = bm.faces.new((grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i])); f.material_index = (idx if (0.505 <= (j + 0.5) / NZ <= 0.625 and abs((i + 0.5) / NX * 2 - 1) < 0.8) else 0); f.smooth = True
+    # a low crest ridge along the top: front to back at x = centre, riding the helm's own top surface
+    def top(y):
+        c = [p.z for p in ws if abs(p.x - xc) < 0.014 and abs(p.y - y) < 0.012]
+        return max(c) if c else None
+    ys = sorted(set(round(p.y, 3) for p in ws)); y0, y1 = ys[0] + 0.02, ys[-1] - 0.03; NY = 18; prev = None
+    for k in range(NY + 1):
+        y = y0 + (y1 - y0) * k / NY; zt = top(y)
+        if zt is None: prev = None; continue
+        hgt = 0.011 * math.sin(math.pi * k / NY) ** 0.6
+        pts = [bm.verts.new(inv @ Vector((xc + dx, y, zt + dz))) for dx, dz in ((-0.016, -0.004), (0.0, hgt), (0.016, -0.004))]
+        if prev:
+            for a in range(2):
+                f = bm.faces.new((prev[a], prev[a + 1], pts[a + 1], pts[a])); f.material_index = 0; f.smooth = True
+        prev = pts
     bm.to_mesh(me); bm.free(); me['sf_closed'] = 1
 close_dragon_face()
+def dragon_scales(m):   # the suit's red scales: a Voronoi scale pattern in object space, each scale a little different, dark edging between them
+    nt = m.node_tree; N = nt.nodes; Lk = nt.links; b = next(n for n in N if n.type == 'BSDF_PRINCIPLED')
+    for l in list(b.inputs['Base Color'].links): Lk.remove(l)
+    tc = N.new('ShaderNodeTexCoord'); mp = N.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (17, 17, 17)
+    vo = N.new('ShaderNodeTexVoronoi'); vo.feature = 'F1'; vo.inputs['Randomness'].default_value = 0.85
+    ve = N.new('ShaderNodeTexVoronoi'); ve.feature = 'DISTANCE_TO_EDGE'; ve.inputs['Randomness'].default_value = 0.85
+    Lk.new(tc.outputs['Object'], mp.inputs['Vector']); Lk.new(mp.outputs['Vector'], vo.inputs['Vector']); Lk.new(mp.outputs['Vector'], ve.inputs['Vector'])
+    var = N.new('ShaderNodeMapRange'); var.inputs['To Min'].default_value = 0.55; var.inputs['To Max'].default_value = 1.35; Lk.new(vo.outputs['Color'], var.inputs['Value'])
+    edge = N.new('ShaderNodeMapRange'); edge.inputs['From Min'].default_value = 0.0; edge.inputs['From Max'].default_value = 0.09; edge.inputs['To Min'].default_value = 0.12; edge.inputs['To Max'].default_value = 1.0; edge.clamp = True
+    Lk.new(ve.outputs['Distance'], edge.inputs['Value'])
+    mul = N.new('ShaderNodeMath'); mul.operation = 'MULTIPLY'; Lk.new(var.outputs['Result'], mul.inputs[0]); Lk.new(edge.outputs['Result'], mul.inputs[1])
+    col = N.new('ShaderNodeMix'); col.data_type = 'RGBA'; col.blend_type = 'MULTIPLY'; col.inputs['Factor'].default_value = 1.0
+    col.inputs[6].default_value = (DR[0] * 0.95, DR[1] * 0.8, DR[2] * 0.8, 1)
+    cr = N.new('ShaderNodeCombineColor')
+    for k in range(3): Lk.new(mul.outputs['Value'], cr.inputs[k])
+    Lk.new(cr.outputs['Color'], col.inputs[7]); Lk.new(col.outputs['Result'], b.inputs['Base Color'])
+    bump = N.new('ShaderNodeBump'); bump.inputs['Strength'].default_value = 0.6; bump.inputs['Distance'].default_value = 0.003
+    Lk.new(edge.outputs['Result'], bump.inputs['Height']); Lk.new(bump.outputs['Normal'], b.inputs['Normal'])
+    b.inputs['Metallic'].default_value = .2; b.inputs['Roughness'].default_value = .5
 # helm shells came as a flat grey recolour-mask texture: give them real material
 HELM = {'dragon_helm_trim': ((DR[0], DR[1], DR[2], 1), .4, .5), 'cloth_cap': ((.55, .5, .4, 1), 0, .8), 'leather_cap': ((.22, .12, .06, 1), 0, .6), 'dragon_helm': ((DR[0], DR[1], DR[2], 1), .4, .5)}
 for o in bpy.data.objects:
@@ -141,6 +189,38 @@ for o in bpy.data.objects:
             for l in list(b.inputs['Base Color'].links): m.node_tree.links.remove(l)
             hk = next((k for k in HELM if k in m.name), None); col, me_, ro = HELM[hk] if hk else ((.46, .46, .48, 1), .85, .36)
             b.inputs['Base Color'].default_value = col; b.inputs['Metallic'].default_value = me_; b.inputs['Roughness'].default_value = ro
+        if 'dragon' in m.name: dragon_scales(m)
+
+# the chain coif is a ragged open hood that left the face bare: inflate it and add mail bands that follow the head over the forehead and down the cheeks
+def thicken_coif():
+    import bmesh
+    o = bpy.data.objects.get('GEAR_chain_coif'); body_o = bpy.data.objects.get('geometry_0')
+    if not o or not body_o or o.data.get('sf_thick'): return
+    me = o.data; mw = o.matrix_world; inv = mw.inverted(); bm = bmesh.new(); bm.from_mesh(me); bm.normal_update()
+    for v in bm.verts: v.co += v.normal * 0.010                                              # thicker mail all round
+    dg = bpy.context.evaluated_depsgraph_get(); ibw = body_o.matrix_world.inverted(); idx = 0
+    def skin(gx, gz):
+        ok, loc, nrm, fi = body_o.ray_cast(ibw @ Vector((gx, -1.0, gz)), (ibw.to_3x3() @ Vector((0, 1, 0))).normalized(), depsgraph=dg)
+        return (body_o.matrix_world @ loc).y if ok else None
+    def band(xs, zs):
+        rows = []
+        for z in zs:
+            row = []
+            for x in xs:
+                y = skin(x, z)
+                if y is None: y = skin(0.0, z) or 0.0
+                row.append(bm.verts.new(inv @ Vector((x, y - 0.014, z))))
+            rows.append(row)
+        for j in range(len(zs) - 1):
+            for i in range(len(xs) - 1):
+                f = bm.faces.new((rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i])); f.material_index = 0; f.smooth = True
+    L = lambda a, b, n: [a + (b - a) * k / n for k in range(n + 1)]
+    bw = body_o.matrix_world; top = max((bw @ v.co).z for v in body_o.data.vertices if abs((bw @ v.co).x) < 0.04 and (bw @ v.co).z > 1.5 and abs((bw @ v.co).y - 0.04) < 0.1)   # the crown of this head
+    band(L(-0.088, 0.088, 14), L(top - 0.092, top - 0.035, 5))                               # forehead band, down to the brows
+    for sd in (-1, 1):
+        band([sd * x for x in L(0.048, 0.092, 5)], L(top - 0.30, top - 0.15, 9))             # cheek bands, down to the jaw
+    bm.to_mesh(me); bm.free(); me['sf_thick'] = 1
+thicken_coif()
 
 # plate pauldrons run about 20 % wider than the body (gate allows +15 %): pull the cap and the chest wings in toward the shoulder joint.
 def shrink_plate_shoulders(k=float(os.environ.get('DOLL_PAULD', '0.78'))):
