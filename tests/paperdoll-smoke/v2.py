@@ -52,7 +52,7 @@ with sync_playwright() as p:
     show({'chest': mk('plate_chest', 'valorite'), 'necklace': mk('necklace'), 'legs': mk('plate_leggings')})
     px = pg.evaluate(AT, [300, 300]); ok(px and px[2] > px[0] + 15, 'valorite plate chest leans blue (%s)' % px)
     miss = pg.evaluate("() => document.querySelector('#eqpaint').dataset.missing || ''")
-    ok('eggings' in miss and 'ecklace' in miss, 'pieces with no layer are listed as missing (%s)' % miss)
+    ok('eggings' in miss and 'ecklace' in miss, 'pieces with no layer are listed as missing, jewellery too when its layer is absent (%s)' % miss)
     hit = pg.evaluate("""() => { const c = document.querySelector('#eqpaint'), r = c.getBoundingClientRect(); const it = pdHitAt(c, r.left + r.width * 300 / 600, r.top + r.height * 300 / 840); return it && it.id; }""")
     ok(hit == 'plate_chest', 'hovering the chest layer finds the plate chest (%s)' % hit)
     plan = pg.evaluate("() => __SF.SF.__PD2.order"); ok(plan.index('feet') < plan.index('legs') < plan.index('chest') < plan.index('hands') < plan.index('weapon'), 'draw order: feet, legs, chest, hands, weapon')
