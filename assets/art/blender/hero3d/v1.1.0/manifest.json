@@ -82,12 +82,28 @@
   "Hit": {
    "n": 4,
    "fps": 10,
-   "loop": false
+   "loop": false,
+   "cell": [
+    192,
+    192
+   ],
+   "anchor": [
+    96,
+    138
+   ]
   },
   "Death": {
    "n": 8,
    "fps": 10,
-   "loop": false
+   "loop": false,
+   "cell": [
+    192,
+    192
+   ],
+   "anchor": [
+    96,
+    138
+   ]
   },
   "Ride": {
    "n": 8,
