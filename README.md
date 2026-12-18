@@ -4,6 +4,12 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Every action has a picture, and the phone bar keeps clear of the ground below you
+
+- **Action icons:** the 80 actions that showed letters on the action bar and the controller diamonds now have pictures: 46 hand-painted icons (Ludo, 23 credits, owner-approved; sources and ledger in `assets/art/ludo/actionicons/v1/`, built into `src/action-icons-art.js` by `tools/art-pipeline/build_actionicons.py`), the game's own item icons where the action is about an item (a lute for Musicianship, a lockpick for Lockpicking), and three reticles (hostile, friendly, anyone) with a small mark for the targeting actions. Mapping in `src/action-icons.js`. `docs/controls/ACTION_COVERAGE.md` now lists none lettered.
+- **Phone bar:** on a phone held sideways with room (844×390 and wider) the bar folds to one row of six with the Last / Target / Self strip beside it and a **7–12** button; it now starts about 100 px below the player instead of just under their feet. Narrow phones keep two rows.
+- **Pets window** first opens clear of the bar, shorter if needed; **Say** moves off a controller's left diamond on a phone.
+- Tests: new `tests/keys-smoke/icons.py` (every catalogue action on the real bar, no lettered disc), `tests/keys-smoke/mobile.py` (folded bar, Pets window, Say). Emulated only; no real phone.
 ## vNEXT — Hair stays under robes and cloaks; a tabard looks like a tabard in the world
 
 - Look (player-experience QA 2026-12-18): a character in a robe or a cloak keeps its own hair and hair colour in the world. The

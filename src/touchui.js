@@ -18,7 +18,8 @@ const TU = { swallow: false, touching: false, sheet: null, lp: null, kbd: 0 };
 #tusheet .tug button:active{box-shadow:0 0 0 1px #ffd060}
 #tusheet .tux{margin-top:6px;width:100%;min-height:44px;border-radius:5px;border:1px solid #6b5230;background:#2c1d10;color:#f2dfa8;font:12px var(--px);cursor:pointer}
 #qb .tuadd{min-height:44px}
-@media (max-height:520px){body.padon:has(#abar.two) #log{max-height:calc(100dvh - env(safe-area-inset-bottom) - 330px)}}   /* a controller's diamonds and their badges own the corners: the log ends above them */
+@media (max-height:520px){body.padon:has(#abar.two) #log{max-height:calc(100dvh - env(safe-area-inset-bottom) - 330px)}}
+@media (max-height:520px){body.padon:has(#abar.fold) #log{max-height:calc(100dvh - env(safe-area-inset-bottom) - 312px)}}   /* with a controller, Say stands above the folded bar's left end: the log ends above it */   /* a controller's diamonds and their badges own the corners: the log ends above them */
 body:has(#abar.two) #qb{bottom:calc(env(safe-area-inset-bottom) + 8px + var(--abh,99px) + 26px)}   /* Quick Bind's strip sits above the two-row bar, never over it */
 body:has(#abar.two) #log{max-height:calc(100dvh - env(safe-area-inset-bottom) - 316px);overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;-webkit-mask-image:linear-gradient(transparent,#000 16px);mask-image:linear-gradient(transparent,#000 16px)}   /* the two-row bar and its tabs own the strip above the bottom edge */
 html.kbd-open #panel{top:4px!important;max-height:calc(var(--kbvh,100vh) - 8px)!important;transform:none!important}

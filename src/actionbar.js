@@ -4,7 +4,7 @@
    traded. Pressing a slot (mouse, touch or key) runs inputRun('slot:N') in src/keys.js, the one resolver every input uses, offline and online.
    Layout choices (scale, position, lock, hiding empty slots, compact) belong to this device and character (localStorage), not to the save.
    The round three-slot bar stays in the page (hidden) because older code and the gamepad still address it; the page buttons are not shown. */
-const ABX = { pref: null, key: null, sig: [], pend: -1, tipEl: null, pickEl: null, pickSlot: -1, drag: -1, last: 0 };
+const ABX = { pref: null, key: null, sig: [], pend: -1, tipEl: null, pickEl: null, pickSlot: -1, drag: -1, last: 0, page: 0 };   // page: which six slots a folded phone bar shows (0: 1-6, 1: 7-12)
 const AB_ACT_ITEM = { bandother: 'bandage', firstaid: 'bandage' };   // abilities drawn with an item's own icon until they have art of their own
 const AB_DEF = { scale: 1, dx: 0, dy: 0, lock: false, hideEmpty: false, compact: false };
 const AB_SCALES = [.7, .85, 1, 1.15, 1.3, 1.5];
@@ -107,11 +107,15 @@ body.online:not(.online-items) #abar{display:none}
 #abar.two .abtool{width:44px;min-height:0;flex-direction:column;gap:3px;justify-content:stretch}#abar.two .abtool button{width:44px;height:44px;flex:1;font-size:16px}
 #abghost{position:fixed;z-index:80;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:7px;pointer-events:none;opacity:.9;box-shadow:0 0 0 2px #ffd060,0 6px 14px rgba(0,0,0,.7);overflow:hidden;background:#241709}
 #abghost .abi{position:absolute;inset:3px;display:flex;align-items:center;justify-content:center;background-size:cover;background-position:center}
+.abtool .flip{display:none}
+#abar.fold{align-items:center}#abar.fold .abs.pgoff{display:none}
+#abar.fold .abtg{display:flex;position:static;order:-1;margin-right:3px}#abar.fold .abtool{flex-direction:row;width:auto;min-height:0;gap:3px}
+#abar.fold .abtool button{width:40px;height:44px;font-size:15px}#abar.fold .abtool .grip{display:none}#abar.fold .abtool .flip{display:block;font:700 11px/1.05 var(--px)}
 .slot,#b-page{display:none!important}`;
   document.head.appendChild(css);
   const el = document.createElement('div'); el.id = 'abar'; el.setAttribute('role', 'toolbar'); el.setAttribute('aria-label', 'Action bar, keys 1 to 0, minus and equals'); el.hidden = true;
   let h = '<div class="abrow">'; for (let i = 0; i < HOTBAR_SLOTS; i++) h += `<button type="button" class="abs empty" data-i="${i}" data-drop="abar:${i}" draggable="true"><span class="abi"></span><span class="abk"></span><span class="abq"></span><span class="abc" hidden></span><span class="abt"></span></button>`;
-  h += '</div><div class="abtool"><button type="button" class="grip" aria-label="Move the action bar (drag)" title="Drag to move the bar">⠿</button><button type="button" class="cfg" aria-label="Action bar settings" title="Settings" aria-haspopup="dialog">⚙</button></div>';
+  h += '</div><div class="abtool"><button type="button" class="grip" aria-label="Move the action bar (drag)" title="Drag to move the bar">⠿</button><button type="button" class="flip" aria-label="Show slots 7 to 12" title="Other six slots">7–12</button><button type="button" class="cfg" aria-label="Action bar settings" title="Settings" aria-haspopup="dialog">⚙</button></div>';
   h += '<div class="abtg" role="group" aria-label="Targets (touch)"><button type="button" data-tg="tgt:last" aria-label="Last target">Last</button><button type="button" data-tg="tgt:current" aria-label="Target current selection">Target</button><button type="button" data-tg="tgt:self" aria-label="Target yourself">Self</button></div>';
   el.innerHTML = h; document.body.appendChild(el); ABX.el = el;
   ABX.slots = [...el.querySelectorAll('.abs')]; ABX.sig = new Array(HOTBAR_SLOTS).fill(null);
@@ -138,20 +142,32 @@ function abApplyLayout() {
     el.style.setProperty('--abx', Math.round(dx) + 'px'); el.style.setProperty('--aby', dy + 'px'); el.style.setProperty('--abs', String(p.scale * (small ? .78 : 1)));
   } else {
     const sf = abSafe(); let L = sf.l + 8, R = vw - sf.r - 8;
-    const act = padon ? null : abVisRect('#act'), say = abVisRect('#b-say'), dl = padon ? abVisRect('.pdia.l') : null, dr = padon ? abVisRect('.pdia.r') : null;
+    const sayEl = document.getElementById('b-say'); if (sayEl && sayEl.style.top) Object.assign(sayEl.style, { left: '', right: '', top: '', bottom: '' });   // back to its stylesheet place before measuring
+    const act = padon ? null : abVisRect('#act'), dl = padon ? abVisRect('.pdia.l') : null, dr = padon ? abVisRect('.pdia.r') : null;
+    const meet = (a, b) => a && b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    let say = abVisRect('#b-say'); const sayOn = say && (meet(say, dl) ? dl : meet(say, dr) ? dr : null); if (sayOn) say = null;   // a controller's diamond sits over Say: Say moves beside it (below)
     if (act) R = Math.min(R, act.left - 6); if (say) L = Math.max(L, say.right + 6); if (dl) L = Math.max(L, dl.right + 6); if (dr) R = Math.min(R, dr.left - 6);
     ABX.slots.forEach((b, i) => b.classList.toggle('hide', p.hideEmpty && !P.hotbar[i] && ABX.pend !== i && ABX.pickSlot !== i));
-    el.classList.remove('two'); el.style.setProperty('--abs', '1'); const w1 = el.offsetWidth || 1;
-    const two = abPhone() || w1 > R - L; el.classList.toggle('two', two);
+    el.classList.remove('two', 'fold'); el.style.setProperty('--abs', '1'); const w1 = el.offsetWidth || 1;
+    /* a phone held sideways: one row of six (the target strip beside it, a button for the other six) when that fits at full size, so the
+       bar keeps clear of the ground just below the player (QA 2026-12-18 gap 1); two rows of six where it does not */
+    let fold = false; if (abPhone() || vh < 520) { el.classList.add('fold'); abPageShow(); fold = el.offsetWidth <= R - L; if (!fold) el.classList.remove('fold'); }
+    const two = !fold && (abPhone() || w1 > R - L); el.classList.toggle('two', two);
     const w = el.offsetWidth || w1, h = el.offsetHeight || 60, sw = (ABX.slots[0] && ABX.slots[0].offsetWidth) || 44;
-    let s = Math.max(p.scale, two ? 44 / sw : 0); if (w * s > R - L) s = Math.max(.8, (R - L) / w);
+    let s = Math.max(p.scale, two || fold ? 44 / sw : 0); if (w * s > R - L) s = Math.max(.8, (R - L) / w);
     const half = w * s / 2; let cx = vw / 2 + p.dx; cx = R - L < 2 * half ? (L + R) / 2 : Math.max(L + half, Math.min(R - half, cx));
     const top0 = vh - sf.b - 8 - h * s, me = abVisRect('#me'); let dy = Math.min(0, p.dy);
-    if (me) dy = Math.max(dy, me.bottom + 6 + 70 - top0);   // the strip and the tabs above the bar stay below the player frame
+    if (me) dy = Math.max(dy, me.bottom + 6 + (fold ? 20 : 70) - top0);   // the strip and the tabs above the bar stay below the player frame
     el.style.setProperty('--abx', Math.round(cx - vw / 2) + 'px'); el.style.setProperty('--aby', Math.round(dy) + 'px'); el.style.setProperty('--abs', String(s));
+    if (sayOn) {   // QA 2026-12-18 gap 3: on a phone with a controller the left diamond covered Say; it stands just inside that diamond, above the bar's tabs
+      const sw2 = sayEl.offsetWidth || 42, sh = sayEl.offsetHeight || 42, top = Math.max(sf.t + 4, top0 + dy - 22 - 6 - sh);
+      const x = sayOn === dl ? sayOn.right + 8 : sayOn.left - 8 - sw2;
+      Object.assign(sayEl.style, { left: Math.round(x) + 'px', right: 'auto', top: Math.round(top) + 'px', bottom: 'auto' });
+    }
     ABX.nat = w; document.documentElement.style.setProperty('--abh', Math.round(h * s) + 'px');
   }
   ABX.slots.forEach((b, i) => { const empty = !P.hotbar[i]; b.classList.toggle('hide', p.hideEmpty && empty && ABX.pend !== i && ABX.pickSlot !== i && !ABX.addOpen); });
+  abPageShow();
   el.querySelector('.grip').hidden = p.lock; el.querySelector('.grip').disabled = p.lock;
 }
 
@@ -171,7 +187,7 @@ function abRefresh() {
     b.querySelector('.abk').textContent = kl;
     if (!inf) { ic.innerHTML = ''; ic.style.backgroundImage = ''; q.textContent = ''; c.hidden = true; t.textContent = ''; b.setAttribute('aria-label', 'Slot ' + (i + 1) + ', empty' + (kl ? ', key ' + kl : '')); b.draggable = false; continue; }
     b.draggable = !abPref().lock;
-    if (inf.url) { ic.innerHTML = ''; ic.style.backgroundImage = `linear-gradient(rgba(8,12,24,.05),rgba(8,12,24,.35)),url(${inf.url})`; }
+    if (inf.url) { ic.innerHTML = inf.badge ? `<span class="abbd">${esc(inf.badge)}</span>` : ''; ic.style.backgroundImage = `linear-gradient(rgba(8,12,24,.05),rgba(8,12,24,.35)),url(${inf.url})`; }   // badge: which of the shared targeting reticles (src/action-icons.js)
     else if (s.k === 'item' && SF.ITEMS[s.id]) { ic.style.backgroundImage = ''; ic.innerHTML = bagIcon({ id: s.id }, 34); }
     else if (s.k === 'eq' && SF.ITEMS[s.id]) { ic.style.backgroundImage = ''; ic.innerHTML = bagIcon(inf.item || { id: s.id }, 34); }
     else if (inf.iconItem && SF.ITEMS[inf.iconItem]) { ic.style.backgroundImage = ''; ic.innerHTML = bagIcon({ id: inf.iconItem }, 34); }   // a catalogue action with an item picture (crafting, smelting, Bandage other)
@@ -252,11 +268,19 @@ function abSettings() {
   m.querySelector('button').focus();
 }
 
+/* the folded phone bar shows six slots at a time: the page with a slot that is waiting (pending, being picked) comes forward */
+function abPageShow() {
+  const el = ABX.el; if (!el) return; const want = ABX.pend >= 0 ? ABX.pend : ABX.pickSlot >= 0 ? ABX.pickSlot : -1;
+  if (want >= 0) ABX.page = want >= 6 ? 1 : 0;
+  ABX.slots.forEach((b, i) => b.classList.toggle('pgoff', (i >= 6 ? 1 : 0) !== ABX.page));
+  const f = el.querySelector('.flip'); if (f) { const t = ABX.page ? '1–6' : '7–12'; if (f.textContent !== t) { f.textContent = t; f.setAttribute('aria-label', 'Show slots ' + (ABX.page ? '1 to 6' : '7 to 12')); } }
+}
 /* ---------- input ---------- */
 function abWire(el) {
   el.addEventListener('click', e => {
     if (performance.now() < ABX.kill) { e.preventDefault(); return; }
     if (e.target.closest('.cfg')) return abSettings();
+    if (e.target.closest('.flip')) { ABX.page = ABX.page ? 0 : 1; abPageShow(); return; }
     const b = e.target.closest('.abs'); if (!b) return; const i = +b.dataset.i;
     if (!P.hotbar[i]) return abPick(i);   // an empty slot: choose what goes in it
     abPickClose(); ABX.pend = i; inputRun('slot:' + (i + 1), 'bar'); refreshHud();
