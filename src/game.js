@@ -331,6 +331,7 @@ function los(a, b) { const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.ceil(d
 function losShutAt(k) { const ds = DOORK.get(k); if (!ds) return null; let o = null; for (const d of ds) if (!d.open) (o || (o = [])).push(d.col); return o; }
 function moveIntent() {
   let vx = 0, vy = 0, want = 0;
+  if (SCREEN) return { vx, vy, want, sprint: false };   // QA 2026-12-18 UX-10: nobody walks blind behind the full-screen world map (keys, stick, right mouse); online the world goes on
   if (JOY.on && !P.dead) { const jx = JOY.x - JOY.x0, jy = JOY.y - JOY.y0, m = Math.hypot(jx, jy); if (m > 10) { const tx = jx / HW + jy / HH, ty = jy / HH - jx / HW, tm = Math.hypot(tx, ty); vx = tx / tm; vy = ty / tm; want = Math.min(1, m / 56); JOY.sprint = !!P.sprintOn || (SETTINGS.stickSprint && m > 70); } }
   else if (typeof gpIntent === 'function' && GP.on && (GP.x || GP.y) && !P.dead && !CHAT.open) { const g = gpIntent(); if (g) { vx = g.vx; vy = g.vy; want = g.want; JOY.sprint = g.sprint; } }   // a controller's left stick (src/gamepad.js)
   else if (RMB.on && !P.dead && !CHAT.open) {   /* UO-style mouse walking (v0.82): hold the right button and walk toward the cursor; hold Shift to run */
@@ -2633,7 +2634,7 @@ function journalPanel() {
 /* ---------- screens: menu and area map ---------- */
 let SCREEN = null;
 function openScreen(k) {
-  closePanel(); SCREEN = k; resetInput();
+  closePanel(); SCREEN = k; PT = null; RMB.on = false; JOY.on = false;   // QA 2026-12-18 UX-10: held walking keys stay held (moveIntent stands still behind a screen), so letting go or closing the map behaves
   if (typeof closeMenu === 'function') closeMenu(true); document.body.classList.add('scr-open'); $('#mapScr').hidden = k !== 'map';
   if (k === 'map') { sizeMap(); mapFit(); drawMap(); }
 }
@@ -3618,7 +3619,7 @@ let PANEL = null, PTAB = null, ASSIGN = null, lootFar = false;   // lootFar: the
 function resetInput() { PT = null; JOY.on = false; JOY.sprint = false; RMB.on = false; HELD.clear(); RUNK.clear(); for (const key in KEYS) KEYS[key] = 0; }
 addEventListener('blur', resetInput);
 document.addEventListener('visibilitychange', () => { if (document.hidden) resetInput(); });   // a hidden tab never hears the key going up
-function openPanel(k, tab) { if (k === 'gear') { openCharacter(); return; } resetInput(); PANEL = k; PTAB = tab || null; if (k === 'help' && P && P.cx && !(typeof ONW !== 'undefined' && ONW)) questEvent({ type: 'help' }); renderPanel(true); }   // batch 5: Where to Turn (online the server counts the Help page)   // v0.64: Gear, Equip and the paper doll are one Character window
+function openPanel(k, tab) { if (k === 'gear') { openCharacter(); return; } PANEL = k; PTAB = tab || null; if (k === 'help' && P && P.cx && !(typeof ONW !== 'undefined' && ONW)) questEvent({ type: 'help' }); renderPanel(true); }   // batch 5: Where to Turn (online the server counts the Help page)   // v0.64: Gear, Equip and the paper doll are one Character window   // QA 2026-12-18 UX-05: a window opening never lets go of a held walking key, the right mouse or the stick (UO style: windows are not modal; a text field, chat, blur and a hidden tab still release them)
 function closePanel() { PANEL = null; const el = $('#panel'); el.hidden = true; el._h = ''; if (P) P.lootOpen = null; }
 const btn = (a, label, data, cls) => `<button class="btn sm ${cls || ''}" data-a="${a}"${Object.entries(data || {}).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('')}>${label}</button>`;
 const iname = it => (it.qty > 1 ? it.qty + ' × ' : '') + SF.itemName(it) + (it.q ? ` (grade ${it.q + 1})` : '') + (it.quality === 'exceptional' ? ' · exceptional' : '') + (it.maker ? ` · by ${it.maker}` : '') + (SF.WORK_TOOLS[it.id] && !SF.ITEMS[it.id].stack ? ` · ${SF.toolUses(it)} uses` : '') + (it.cond !== undefined && SF.WEARABLE(it.id) ? ` · ${Math.round(it.cond)}/${it.maxc || 100}${it.cond <= 0 ? ' broken' : it.cond < .2 * (it.maxc || 100) ? ' worn' : ''}` : '') + (it.venom ? ` · venom ×${it.venom.charges}` : '') + (SF.weaponOf(it) ? ` · ${SF.weaponSkillName(it)}` : '');
@@ -4934,7 +4935,7 @@ const KM = { ArrowUp: 'u', w: 'u', W: 'u', ArrowDown: 'd', s: 'd', S: 'd', Arrow
 /* ---------- overhead chat (v0.59): Enter (or the Say button on phones) opens a one-line input; Enter says it, Escape cancels ---------- */
 const CHAT = { open: false, lim: SF_CHAT.limiter(), net: null };
 function chatOpen() {
-  if (!P || P.dead || CHAT.open || SCREEN || PANEL) return; CHAT.open = true; resetInput(); const f = $('#chatbox'), i = $('#chatin'); f.hidden = false; i.value = ''; i.focus({ preventScroll: true });
+  if (!P || P.dead || CHAT.open || SCREEN) return; CHAT.open = true; resetInput(); const f = $('#chatbox'), i = $('#chatin'); f.hidden = false; i.value = ''; i.focus({ preventScroll: true });
   if (window.visualViewport) { const k = () => f.style.setProperty('--kb', Math.max(0, innerHeight - visualViewport.height - visualViewport.offsetTop) + 'px'); CHAT.kb = k; visualViewport.addEventListener('resize', k); k(); }
 }
 function chatClose() { if (!CHAT.open) return; CHAT.open = false; const i = $('#chatin'); i.blur(); $('#chatbox').hidden = true; if (window.visualViewport && CHAT.kb) { visualViewport.removeEventListener('resize', CHAT.kb); CHAT.kb = null; } resetInput(); }
@@ -4958,8 +4959,11 @@ function chatHear(l) {
 document.addEventListener('submit', e => { if (e.target.id !== 'chatbox') return; e.preventDefault(); const v = $('#chatin').value; chatClose(); chatSay(v); });
 addEventListener('keydown', e => { if (!CHAT.open || e.key !== 'Escape') return; e.preventDefault(); e.stopImmediatePropagation(); chatClose(); }, true);
 $('#chatin').addEventListener('blur', () => setTimeout(() => { if (CHAT.open && document.activeElement !== $('#chatin') && !$('#chatbox').matches(':hover')) chatClose(); }, 150));
+/* Enter opens chat when the keyboard is on the world: the page, the canvas or a window's own frame (C and B focus their frame), never a
+   control inside a window (Enter presses that) nor while a confirming popup (quantity, item menu) is open */
+function chatKeyFree(t) { if (UIPOP.stack.some(q => !/^(pdwin|itip)/.test(q.id))) return false; if (!t || t === document.body || t === document.documentElement || t.id === 'c') return true; return !!(t.matches && t.matches('#panel,#eqwin,.sfwin,.pdwin,#hud') ); }
 addEventListener('keydown', e => { if (!P || e.target.matches('input,select,textarea') || e.target.isContentEditable) return;
-  if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && !SCREEN && !PANEL && !UIPOP.stack.length) { e.preventDefault(); chatOpen(); return; }
+  if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && !SCREEN && chatKeyFree(e.target)) { e.preventDefault(); chatOpen(); return; }   // QA 2026-12-18 UX-06: Enter speaks with ordinary windows open; a focused button or link keeps its Enter
   // v0.90: UO style, windows never take WASD or Shift away; only a focused text field does (handled at the top of this listener)
   const md = kbMoveDir(e); if (md) { keyMove(e, md, true); e.preventDefault(); }   // walking: the keys chosen in Options > Controls (W A S D and the arrows by default), each key on its own
   if (e.key === 'Shift') KEYS.shift = 1;

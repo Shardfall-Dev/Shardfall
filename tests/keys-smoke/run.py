@@ -97,7 +97,7 @@ with sync_playwright() as p:
     b.close()
 # controls overhaul stage 1: the audit's regression probes (offline, controller, simulated online)
 import subprocess
-for name in ('input.py', 'targeting.py', 'actionbar.py', 'controls.py', 'catalog.py', 'quickbind.py', 'equipslots.py'):   # stage 1, C8 + C9 targeting and precast, C5 action bar, C2 + C3 controls, C6 action catalogue, C4 quick bind, C7 exact-item switching
+for name in ('input.py', 'targeting.py', 'actionbar.py', 'controls.py', 'catalog.py', 'quickbind.py', 'equipslots.py', 'windows.py'):   # stage 1, C8 + C9 targeting and precast, C5 action bar, C2 + C3 controls, C6 action catalogue, C4 quick bind, C7 exact-item switching, QA 2026-12-18 walking and chat with windows open
     r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), name), f, chrome])
     check(r.returncode == 0, 'tests/keys-smoke/' + name + ' passes')
 print('FAIL: ' + '; '.join(fails) if fails else 'ALL OK'); sys.exit(1 if fails else 0)
