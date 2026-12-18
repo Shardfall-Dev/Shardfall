@@ -35,6 +35,18 @@ with sync_playwright() as p:
         put(400.5, 1035.5); a = pos(); hold(ks.split('+'), 350); c = pos(); dx, dy = c[0] - a[0], c[1] - a[1]; m = math.hypot(dx, dy) or 1
         cos = (dx * ux + dy * uy) / (m * math.hypot(ux, uy))
         check(cos > .995 and m > 1, f'{ks.upper()} walks along the grid ({ux:+d}, {uy:+d})', [round(dx, 2), round(dy, 2)])
+    # the pace is the same on a key pair as on one key (SF.MOVE_SCALE, normalised direction)
+    rate = {}
+    for ks in ('d', 'w+d'):
+        put(400.5, 1036.5); hold(ks.split('+'), 150); a = pos(); hold(ks.split('+'), 500); c = pos(); rate[ks] = math.hypot(c[0] - a[0], c[1] - a[1])
+    check(abs(rate['w+d'] / rate['d'] - 1) < .08, 'a key pair walks at the same pace as one key', {k: round(v, 2) for k, v in rate.items()})
+    # online (a stand-in session, no server): the move inputs sent to the server carry the same grid direction
+    ev("""() => { const S = __SF; window.__sent = []; const ws = { readyState: 1, send: m => window.__sent.push(JSON.parse(m)) };
+      window.__W = { L: { ws, status: 'connected' }, combat: true, items: true, magic: true, pets: true, gather: true, craft: true, remotes: new Map(), ctx: {}, ps: {}, pending: [], batch: [], uidOf: new Map(), pstat: new Map() }; S.owStdOnw(window.__W); }""")
+    hold(['w', 'd'], 300)   # the stand-in has no movement context: the step after queueing fails, so read the queued inputs (what is sent to the server)
+    mv = ev("() => window.__W.pending.concat(window.__sent.filter(m => m.type === 'move').flatMap(m => m.p.inputs)).filter(i => i.w > 0).map(i => [i.x, i.y])")
+    check(len(mv) > 0 and all(abs(x) < .01 and y < -.99 for x, y in mv), 'online: W+D sends the server straight-north move inputs', mv[:4])
+    ev("() => { __SF.owStdOnw(null); __SF.KEYS.u = __SF.KEYS.r = 0; }")
     # walking up to a door from its middle goes in (door tile 400,1031 on the bank's south wall)
     DOOR = "() => { const d = __SF.DOORS.find(d => d.key === '400,1031'); return d ? d.key : null; }"
     check(ev(DOOR) is not None, 'the West Bank door is where the test expects it')
