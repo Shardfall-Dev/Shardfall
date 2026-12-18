@@ -4,7 +4,7 @@ voice: editorial
 status: [playable-offline, online-verified]
 rows: [B3, B4, B5, F1, F5]
 sources: [docs/website/FEATURE_STATUS.md, src/rules.js, docs/design/GOLD_SINKS.md]
-checked: v0.309
+checked: v0.320
 wiki: [crafting, armor, weapons]
 description: How trades work in Anniabreen Online, from the mine face to the shop counter.
 ---
@@ -31,8 +31,9 @@ they run on the game server and the server tests cover them. No public online re
 
 ## Three ideas that explain the rest
 
-**Quality is made, not bought.** A maker's mark and an *exceptional* finish come from the crafter's skill and the roll of the
-hammer. A shop sells plain goods. The best blade in a town was probably made by someone who stood at an anvil for a week.
+**Quality is made, not bought.** Every product can come out *exceptional* at high skill, and carries its maker's mark. A shop
+sells plain, Poor goods, and some kit no shop sells at all. The best blade in a town was probably made by someone who stood at
+an anvil for a week. Even the pickaxe in your hand was made by somebody, and its metal decides how long it lasts.
 
 **Materials gate skill.** Iron is for beginners. The rarer metals and woods ask for a higher Mining, Lumberjacking or
 crafting skill before you may even take them from the ground or work them. A rare metal is also a lighter, tougher or stranger
