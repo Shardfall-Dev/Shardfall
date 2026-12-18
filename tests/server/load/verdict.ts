@@ -36,7 +36,8 @@ export function suspicionFlags(sus: { flags?: number; bySignal?: Record<string, 
   return { flags: rest, bySignal: kept };
 }
 /* roles whose work the server confirms (walkers, talkers and churners only move, speak and log in) */
-export const WORKING_ROLES = ['hunter', 'miner', 'trader', 'banker', 'crafter', 'mage', 'tamer', 'thief', 'pvp'];
+export const WORKING_ROLES = ['hunter', 'miner', 'trader', 'banker', 'crafter', 'mage', 'tamer', 'thief', 'pvp',
+  'duelist', 'raider', 'petfighter', 'gatherer', 'estate', 'deckhand', 'artisan'];   // GA2 roles: their work is confirmed too (gameplay audit II item 5)
 
 /* per role over the window: tries, confirmed, refused, and confirmed in the first and last quarter (LV11: a workload that decays into
    refusals and no-ops while the server stays green) */
