@@ -269,3 +269,13 @@ Owner, on the creator's painted paperdoll: "paperdoll here is perfect but we don
 ## Dry-docking after a deck fight (owner, 2026-12-17)
 
 Asked whether an emptied body on a ship's deck should stop blocking dry-docking (gameplay audit II, #641: 0 of 36 ships could dock after deck fights), the owner chose "Empty bodies don't block": an emptied, looted body on deck no longer blocks dry-docking and is set down on the shore by the plank; a body or pile that still holds items keeps blocking, so nothing on deck vanishes with the ship (`World.shipDock`).
+
+## Macroing is allowed; bot flags are watch-only (owner, 2026-12-18)
+
+Asmax, word for word: "Well uo never banned for mafroing"
+
+- Macroing, unattended or not, is not against the rules, as in classic UO. Each action stays paced only by its own server cooldown
+  (`SK.POLICY.antiMacro` false).
+- The `machine_cadence` and `marathon` suspicious-activity flags (`server/src/gm/watch.ts`, docs/security/ANTICHEAT_2026-12-18.md) are
+  information for Game Masters only: never a reason to sanction by themselves, never an automatic action. A GM acts only on a real
+  rule break they find while looking (for example a hacked client, a dupe, or harassment).

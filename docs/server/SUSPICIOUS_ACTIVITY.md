@@ -32,8 +32,8 @@ The gold, item and trade signals read the economy journal's character rows as th
 exactly what the journal records. Skill gains and movement intents come from the world (`World.watch`), action floods,
 addresses and the bot-pattern signals (`SuspicionWatch.acted`) from the gateway, failed sign-ins from the sign-in routes.
 
-Whether scripted or round-the-clock play is against the rules is the owner's call (macroing paced by each action's own server
-cooldown is classic and allowed, `SK.POLICY.antiMacro` false). These two signals only show a moderator who to look at.
+Macroing is allowed (owner, 2026-12-18, as in classic UO; `SK.POLICY.antiMacro` false). These two signals are watch-only
+information for GMs, never a reason to sanction by themselves (docs/STANDING_DECISIONS.md).
 
 ## Limits are a host secret
 

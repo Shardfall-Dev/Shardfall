@@ -47,8 +47,8 @@ flags on them are the detector working (`BOT_PATTERN_SIGNALS`, `tests/server/loa
 
 ## Owner calls (flagged, nothing decided here)
 
-1. **Is unattended macroing or a bot program against the rules?** Classic play allows macroing paced by each action's own cooldown
-   (`SK.POLICY.antiMacro` false). The new flags only show a moderator who to look at; what they do then is a rules question.
+1. ~~Is unattended macroing or a bot program against the rules?~~ **Decided (owner, 2026-12-18): no, as in classic UO.** The new
+   flags are watch-only information for GMs, never a sanction by themselves (docs/STANDING_DECISIONS.md).
 2. **Turn on Turnstile?** It needs the two keys from the Cloudflare account (free). Recommended before the public launch.
 3. **Real limits:** set `SUSPICION_THRESHOLDS` as a Fly secret (public defaults are for development).
 
