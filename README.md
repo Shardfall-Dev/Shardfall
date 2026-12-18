@@ -150,6 +150,19 @@ Stage C6 of the controls overhaul (`docs/design/CONTROLS_PROGRAMME.md`).
 - Coverage matrix: `docs/controls/ACTION_COVERAGE.md`, generated from the page by `tools/controls/action_coverage.py`.
 - Test: `tests/keys-smoke/catalog.py` (run by `tests/keys-smoke/run.py`): blacksmith, tamer and mage probes offline and in the
   stand-in online session.
+
+## vNEXT — Every window moves: paper dolls (several at once), the game menu, the GM window
+
+- You can open other people's paper dolls side by side, up to four at once. The oldest closes to make room for a fifth. A new one opens down and left of the last one, so none hides another. Each window moves by its title bar and opens again where you left it. Escape closes the newest one first.
+- The game menu card and the Game Master window now move by their title bars too. The backpack, spellbook, skills, journal, vendors and the Character window already did.
+- Every moved place is kept under Options > Interface "Remember window places", and Reset layout puts everything back.
+- Pointing at what someone wears names it. Hover over a weapon or a piece of armour on any painted paper doll, yours in the Character window or anyone else's, to see its tooltip. A click or tap pins it. The gear icons under someone else's doll show it too, and they take keyboard and controller focus.
+- There is one shared helper for this, `winFree` in `src/ui-shell.js`.
+- Window layout on small screens (QA UX-07/08/09). A fresh Character window, backpack or journal now goes where it covers least: never the player, the minimap, the action buttons or another open window, and as little as possible of the status frame, event log and controls hint (`winSlot` in `src/ui-shell.js`; the first place is chosen once per opening). At 1280 × 800 the Character window sits right of the player and the log and hint stay readable. On a landscape phone or the Handheld size the doll and backpack sit side by side (the backpack narrowed to the room before the action buttons) so dragging between them still works; with no room at all the two gear windows take turns. Places you moved or saved still win and are clamped on screen.
+- The Character window's name and title wrap instead of ending in "…", and the weapon caption under Damage wraps.
+- Test: `tests/layout-smoke/run.py` (real C, B, L presses and a drag at 1920 × 1080, 1440 × 900, 1280 × 800, Handheld 1.3 and 844 × 390: no overlaps, close buttons on screen, no ellipsis, off-screen saved place clamped).
+- Test: `tests/paperdoll-smoke/run.py` opens three paper dolls, drags one, closes them with Escape, and drags and resets the menu.
+
 ## v0.321 — Camp trips and adventurers walk round fences (AI audit stage 6)
 
 - Online, a camp trip's leader walking a leg in sight now goes round a fence (the pets' walk, `followTo`, from the walks-home search budget, not raised) instead of sliding along it until the leg's 90 s run out; a packmate fallen more than 5 m behind its leader finds its way the same way, and on a trip the others keep up with their walking leader. An adventurer walking in sight goes round what is in its way (walkround.ts, the realm's small walk-round budget) instead of sliding until it gives its target up. Out of sight both still hop as before.
