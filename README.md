@@ -52,6 +52,9 @@ mouse in the browser offline and against a real local server with two online cli
   sideways for every step forward, so a player walking at a doorway caught the jamb and slid along the wall (seen at the West Bank
   in Abeerdoom). They now follow the tile grid, as in the classic client (W+D straight north). One key alone is unchanged.
   `tests/keys-smoke/grid.py` covers the eight directions and walking through the West Bank door.
+- **On a Steam Deck the backpack no longer covers the hotbar.** With the new window layout and the hotbar together, the backpack
+  opened over slots 6 to 12 at 1280x800. On screens at least 600 px tall a window now opens above the hotbar it would cover, as it
+  already did for the online bar. Checked in `tests/keys-smoke/windows.py`.
 - **No walking blind behind the world map.** Keys and the stick moved the character behind the full-screen map. Now the character
   stands while the map is open (the online world goes on); a key still held when the map closes walks again.
 - Test: `tests/keys-smoke/windows.py` (run by `tests/keys-smoke/run.py`): real key and mouse events over http, an online stand-in

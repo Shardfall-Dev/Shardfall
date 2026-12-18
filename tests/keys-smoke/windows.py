@@ -41,6 +41,12 @@ with sync_playwright() as p:
             fresh(); a = pos(); k.down(key); pg.wait_for_timeout(300); k.up(key); pg.wait_for_timeout(150)
             if moved(a, pos()) > .3: return key
     free_spot()
+    # Steam Deck size (this page is 1280x800): the backpack on its own opens above the hotbar, every slot stays visible and on top
+    k.press('b'); pg.wait_for_timeout(350)
+    hb = ev("() => { const p = document.getElementById('panel').getBoundingClientRect(), a = document.getElementById('abar'), r = a && a.getBoundingClientRect(); return r && r.width ? { panel: [p.left, p.top, p.right, p.bottom], abar: [r.left, r.top, r.right, r.bottom] } : null; }")
+    over = hb and hb['panel'][0] < hb['abar'][2] and hb['abar'][0] < hb['panel'][2] and hb['panel'][1] < hb['abar'][3] and hb['abar'][1] < hb['panel'][3]
+    check(panel() == 'bag' and not over, 'at 1280x800 the backpack opens clear of the hotbar (it covered slots 6-12)', hb)
+    k.press('Escape'); pg.wait_for_timeout(150); ev("() => __SF.closePanel()")
     def walk_through(key, wkey, label):
         """hold a walking key, open a window with its key mid-walk, and measure the walk after the window opened"""
         fresh(); k.down(wkey); pg.wait_for_timeout(250); k.press(key); pg.wait_for_timeout(120)
