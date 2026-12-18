@@ -4,6 +4,13 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Running costs little, NPC paper dolls match their clothes, the drawbridge has real chains
+
+- Running: 0.4 stamina a second (was 5), the same rule offline and online (`SF.SPRINT_DRAIN`, shared/movement.js). A full bar now runs about 330 m for a 25-Dex swordsman (was 26 m) and 130 m for a 10-Dex mage (was 10 m). Weight is the limit: a Burdened pack costs 4× (was 1.5×), Overloaded still can't run (`EQ.ENCUMBRANCE`).
+- Another person's paper doll: the shirt is the wardrobe's own shirt dye, the colour the world figure wears (it took the palette's primary, often the trousers colour: Nessa Orchard showed a cream shirt over a brown one). `pdCharOf`, `ccPaperCanvas` take an exact `pdShirtHex`.
+- Arms trainers (Sergeant-at-arms Roderic Hale and every `trainer`) wear the mercenary kit from docs/art/NPC_LOOK_ASSIGNMENTS.md §15: mail tunic and leggings, ringmail sleeves, open helm, sash. The world figure (chain sheet + helm) and the painted doll now both show mail; before, the doll showed armour and the world a brown leather figure that read as a villager.
+- Abeerdoom drawbridge: the two lifting chains are drawn as forged links (eye bolt on the deck, hole in the gatehouse wall) instead of two thin lines (`abChain`).
+
 ## v0.321 — Camp trips and adventurers walk round fences (AI audit stage 6)
 
 - Online, a camp trip's leader walking a leg in sight now goes round a fence (the pets' walk, `followTo`, from the walks-home search budget, not raised) instead of sliding along it until the leg's 90 s run out; a packmate fallen more than 5 m behind its leader finds its way the same way, and on a trip the others keep up with their walking leader. An adventurer walking in sight goes round what is in its way (walkround.ts, the realm's small walk-round budget) instead of sliding until it gives its target up. Out of sight both still hop as before.

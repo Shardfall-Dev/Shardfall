@@ -103,9 +103,9 @@ const CCA_FIG = new Map();
 function ccPaperCanvas(look, onReady) {
   if (CCA.st !== 2) { if (onReady) (CCA.wait || (CCA.wait = [])).push(onReady); ccArtLoad(); return null; }
   const B = CCA.B[look.body === 'female' ? 'f' : 'm']; if (!B || !B.fig || !B.skin || !B.cloth) return null;
-  const lk = SF.CREATION.lookKey(look); let o = CCA_FIG.get(lk); if (o) return o;
+  const lk = SF.CREATION.lookKey(look) + (look.pdShirtHex || ''); let o = CCA_FIG.get(lk); if (o) return o;   // pdShirtHex: an NPC's exact shirt dye (src/paperdoll.js pdCharOf)
   const W = SF.CREATION_ART.w, H = SF.CREATION_ART.h, out = new Uint8ClampedArray(B.fig);
-  const sk = ccHex((CR.SKIN_ID[look.skinTone] || CR.SKIN[1]).hex), cl = ccHex((CR.CLOTH_ID[look.clothingColor] || CR.CLOTHING[0]).hex);
+  const sk = ccHex((CR.SKIN_ID[look.skinTone] || CR.SKIN[1]).hex), cl = ccHex(look.pdShirtHex || (CR.CLOTH_ID[look.clothingColor] || CR.CLOTHING[0]).hex);
   const lum = (r, g, b) => .299 * r + .587 * g + .114 * b, sl = lum(...B.skinMean), cll = lum(...B.clothMean);
   for (let i = 0; i < out.length; i += 4) {
     const ms = B.skin[i] / 255, mc = B.cloth[i] / 255; if (!ms && !mc) continue;

@@ -426,6 +426,27 @@ function abImg(n) {
 }
 /* draw a stone piece whose footprint's north corner is tile corner (x0, y0); false while the image is not ready */
 function abSpr(g, n, x0, y0) { const im = abImg(n); if (!im) return false; const p = AB_ART_PIV[n]; g.drawImage(im, Math.round(SX(x0, y0) - p[0]), Math.round(SY(x0, y0) - p[1])); return true; }
+/* a hanging iron chain from (x0, y0) to (x1, y1) in screen pixels (the drawbridge's lifting chains): an eye bolt at the low end, a dark
+   chain hole at the high end, links every 4.5 px alternating face-on and edge-on, outlined dark with a lit upper edge */
+function abChain(g, x0, y0, x1, y1) {
+  const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy); if (L < 2) return; const ux = dx / L, uy = dy / L, ang = Math.atan2(dy, dx), n = Math.max(2, Math.round(L / 4.5));
+  g.save(); g.lineCap = 'round';
+  g.fillStyle = '#17120e'; g.beginPath(); g.ellipse(x1, y1, 3.2, 2.4, 0, 0, 7); g.fill();                         // the chain hole in the wall
+  g.strokeStyle = '#1c1712'; g.lineWidth = 2.6; g.beginPath(); g.arc(x0, y0 - 1.5, 2.6, 0, 7); g.stroke();             // the eye bolt on the deck
+  g.strokeStyle = '#8b8b88'; g.lineWidth = 1; g.beginPath(); g.arc(x0, y0 - 1.5, 2.6, Math.PI, 2 * Math.PI); g.stroke();
+  for (let i = 0; i < n; i++) {
+    const t = (i + .5) / n, cx = x0 + dx * t, cy = y0 + dy * t;
+    if (i % 2 === 0) {   // face-on: an open oval along the chain
+      g.strokeStyle = '#1c1712'; g.lineWidth = 2.4; g.beginPath(); g.ellipse(cx, cy, 3.1, 1.8, ang, 0, 7); g.stroke();
+      g.strokeStyle = '#7d7d79'; g.lineWidth = 1.1; g.beginPath(); g.ellipse(cx, cy, 3.1, 1.8, ang, 0, 7); g.stroke();
+      g.strokeStyle = '#b9b8b2'; g.lineWidth = .9; g.beginPath(); g.ellipse(cx, cy, 3.1, 1.8, ang, Math.PI * 1.05, Math.PI * 1.7); g.stroke();
+    } else {             // edge-on: a short bar
+      g.strokeStyle = '#1c1712'; g.lineWidth = 2.8; g.beginPath(); g.moveTo(cx - ux * 2.6, cy - uy * 2.6); g.lineTo(cx + ux * 2.6, cy + uy * 2.6); g.stroke();
+      g.strokeStyle = '#8f8f8a'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(cx - ux * 2.2, cy - uy * 2.2); g.lineTo(cx + ux * 2.2, cy + uy * 2.2); g.stroke();
+    }
+  }
+  g.restore();
+}
 function abArtWarm() { if (typeof AB_ART !== 'undefined') for (const n in AB_ART) abImg(n); }
 function abParapet(g, p) { if (!abSpr(g, 'parapet_x_v' + (hash(p.x, p.y) % 3), p.x, p.y)) envDraw(g, 'fence_stone_x', p.x, p.y); }
 function abBridgePost(g, p) { abSpr(g, 'bridgepost_v0', p.x, p.y); }
@@ -642,7 +663,9 @@ const AB_LMD = {
     g.fillStyle = ABC.burg; poly(g, [[X - 12 * sc, Y - h - 30 * sc], [X + 12 * sc, Y - h - 36 * sc], [X + 12 * sc, Y - h - 6 * sc], [X, Y - h + 2 * sc], [X - 12 * sc, Y - h]]); g.fillStyle = ABC.gold; g.beginPath(); g.arc(X, Y - h - 18 * sc, 4 * sc, 0, 7); g.fill(); },
   ab_drawbridge(g, p) { const pt = (x, y) => [SX(x, y), SY(x, y)]; g.fillStyle = ABC.woodL; poly(g, [pt(p.x - 3.4, p.y - 2.4), pt(p.x + 3.6, p.y - 2.4), pt(p.x + 3.6, p.y + 2.6), pt(p.x - 3.4, p.y + 2.6)]);
     g.strokeStyle = 'rgba(30,20,12,.5)'; g.lineWidth = 1; for (let k = -3; k <= 3; k += .7) { const a = pt(p.x + k, p.y - 2.4), b = pt(p.x + k, p.y + 2.6); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); }
-    g.strokeStyle = ABC.iron; g.lineWidth = 2; for (const dy of [-2.3, 2.5]) { const a = pt(p.x + 3.5, p.y + dy), b = pt(p.x - 3.4, p.y + dy); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1] - 70); g.stroke(); } },
+    // the lifting chains (owner 12-18: two thin lines "like a placeholder"): forged links from an iron eye on the deck's outer edge up to a
+    // chain hole in the gatehouse wall, each link alternately face-on (an open oval) and edge-on (a short bar), dark outline under a lit top
+    for (const dy of [-2.3, 2.5]) { const a = pt(p.x + 3.5, p.y + dy), b = pt(p.x - 3.4, p.y + dy); abChain(g, a[0], a[1], b[0], b[1] - 70); } },
   ab_throne(g, p) { const [X, Y] = mynXY(p); annShadow(g, X, Y + 2, 16, 6); mynBox(g, p.x - .4, p.y - .3, .8, .6, 18, ABC.gold, '#9a7c2a', '#7a6020');
     mynBox(g, p.x - .4, p.y - .35, .8, .12, 62, ABC.burgL, ABC.burg, '#4a1520'); g.fillStyle = ABC.gold; g.beginPath(); g.arc(X - 4, Y - 66, 4, 0, 7); g.fill(); g.fillStyle = ABC.burgL; g.fillRect(X - 10, Y - 26, 18, 6); },
   ab_canopy(g, p) { const [X, Y] = mynXY(p); g.fillStyle = ABC.burg; poly(g, [[X - 42, Y - 120], [X + 42, Y - 140], [X + 42, Y - 60], [X - 42, Y - 40]]); g.fillStyle = ABC.burgL; poly(g, [[X - 46, Y - 124], [X + 46, Y - 146], [X + 46, Y - 136], [X - 46, Y - 114]]);

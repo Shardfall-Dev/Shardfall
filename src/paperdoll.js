@@ -76,7 +76,7 @@ function pdMean(cv) { const d = cv.getContext ? cv.getContext('2d').getImageData
 function pdLayerOnCanvas(L) { if (L.im.getContext) return L.im; const c = document.createElement('canvas'); c.width = L.w; c.height = L.h; c.getContext('2d').drawImage(L.im, 0, 0); return c; }
 /* a fist (or other layer with skin and cloth flags) for this item and character: tinted in the item's material, skin pixels in the skin tone (or a given glove colour), cloth in the shirt colour (or a given arm colour) */
 function pdWeaponPainted(L, k, it, look, glove, arm) {
-  const key = k + '|' + (it ? (it.id + (it.mat || '') + (it.sec || '')) : '') + '|' + look.skinTone + '|' + look.clothingColor + '|' + (glove || '') + '|' + (arm || ''); let c = PDA.tint.get(key); if (c) return c;
+  const key = k + '|' + (it ? (it.id + (it.mat || '') + (it.sec || '')) : '') + '|' + look.skinTone + '|' + look.clothingColor + (look.pdShirtHex || '') + '|' + (glove || '') + '|' + (arm || ''); let c = PDA.tint.get(key); if (c) return c;
   const B = typeof CCA !== 'undefined' && CCA.B && CCA.B[look.body === 'female' ? 'f' : 'm'];
   c = document.createElement('canvas'); c.width = L.w; c.height = L.h; const g = c.getContext('2d'); g.drawImage(L.im, 0, 0);
   try {
@@ -86,7 +86,7 @@ function pdWeaponPainted(L, k, it, look, glove, arm) {
     // a worn piece's colour goes on with the painted shading kept around the piece's own mean (so a dark gauntlet stays dark); a skin
     // tone or shirt colour keeps the painting's own brightness (measured against the painting's mean skin or linen)
     const recol = (mask, col, ref) => { if (!mask || !col) return; const lr = Math.max(1, ref); for (let i = 0; i < a.length; i += 4) { if (!mask[i]) continue; const l = pdLum([orig[i], orig[i + 1], orig[i + 2]]) / lr; for (let q = 0; q < 3; q++) a[i + q] = Math.min(255, col[q] * l); } };
-    const sk = ccHex((CR.SKIN_ID[look.skinTone] || CR.SKIN[1]).hex), cl = ccHex((CR.CLOTH_ID[look.clothingColor] || CR.CLOTHING[0]).hex);
+    const sk = ccHex((CR.SKIN_ID[look.skinTone] || CR.SKIN[1]).hex), cl = ccHex(look.pdShirtHex || (CR.CLOTH_ID[look.clothingColor] || CR.CLOTHING[0]).hex);   // an NPC's shirt: the wardrobe dye itself (pdCharOf)
     if (L.skin) recol(L.skin, glove || sk, glove ? own(L.skin) : B ? pdLum(B.skinMean) : 150);
     if (L.cloth) recol(L.cloth, arm || cl, arm ? own(L.cloth) : B ? pdLum(B.clothMean) : 170);
     g.putImageData(d, 0, 0);
@@ -139,7 +139,7 @@ function pdJewels(g, b, q) {
 /* ch = { look, equip, ghost } → { canvas (300 × 420), missing: [names] } or null while the art decodes */
 function pdCompose(ch, onReady) {
   if (!pdArtLoad(onReady) || typeof ccPaperCanvas !== 'function') return null;
-  const look = SF.CREATION.normalizeLook(ch.look || {}), b = look.body === 'female' ? 'f' : 'm', hm = ch.equip && ch.equip.head && typeof HERO3D !== 'undefined' && HERO3D.helmets && HERO3D.helmets[ch.equip.head.id];
+  const look = Object.assign(SF.CREATION.normalizeLook(ch.look || {}), ch.look && ch.look.pdShirtHex ? { pdShirtHex: ch.look.pdShirtHex } : null), b = look.body === 'female' ? 'f' : 'm', hm = ch.equip && ch.equip.head && typeof HERO3D !== 'undefined' && HERO3D.helmets && HERO3D.helmets[ch.equip.head.id];
   const base = ccPaperCanvas(hm ? Object.assign({}, look, { hairStyle: 'bald' }) : look, onReady); if (!base) return null;   // under a helmet the painted hair is left off, so long hair never shows through the metal (the beard stays)
   const A = SF.PAPERDOLL_ART, T = PDA.L[b] || {}, plan = pdPlan(ch.equip, ch.royal);
   const c = document.createElement('canvas'); c.width = A.w; c.height = A.h; const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
@@ -184,7 +184,9 @@ function pdCharOf(e) {
     return { look, equip: e.equip, ghost: !!e.ghost, name: e.name, title: e.title || (e.adv || e.advOn ? 'Adventurer' : '') };
   }
   const D = SF.WARDROBE && SF.WARDROBE.resolve(e, wdCtx(e)); if (!D) return null;
-  const look = wdLook(D); if (D.palette && D.palette.p) look.clothingColor = pdNearestCloth(D.palette.p);
+  /* the shirt takes the colour the world figure's shirt is drawn in (n3Look in src/npc3d.js: a tabard's dye over mail, else the robe or shirt piece's dye), never the
+     palette's primary, which for many townsfolk is the trousers colour (owner 12-18: Nessa's doll had a cream shirt over a brown one) */
+  const look = wdLook(D), pc = D.pieces || {}, top = (pc.tunic && pc.tunic.id === 'tabard' && pc.chest ? pc.tunic : null) || pc.robe || pc.shirt, hex = (top && top.dye) || (D.palette && D.palette.p); if (hex) { look.clothingColor = pdNearestCloth(hex); look.pdShirtHex = /^#[0-9a-f]{6}$/i.test(hex) ? hex.toLowerCase() : undefined; }
   return { look, equip: wdEquip(D), royal: e.role === 'king', ghost: false, name: e.name, title: e.title || pdRoleName(D.role, D.rank) };
 }
 const pdRoleName = (r, rank) => { const s = String(rank || r || '').replace(/[_-]+/g, ' ').trim(); return s ? s[0].toUpperCase() + s.slice(1) : ''; };
