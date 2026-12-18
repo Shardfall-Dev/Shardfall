@@ -4,6 +4,14 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Player experience QA III fixes (PR #708: QA-19 to QA-22)
+
+- **The target card's button acts on that target only.** Talk, Trade, Bank, Loot, Mine, Chop, Fish and Gather on the card used to run the contextual Interact: with the person out of reach it could bind the shrine, open a door or gather something else beside you. Now out of reach or out of sight it says "Walk up to … first" (or "Move closer") and does nothing else, offline and online. E keeps its contextual meaning.
+- **Sell tab:** starter gear is no longer offered and then refused; the tab says it is never bought back and names it. The Sell tab, the offline sale and the server read one rule, `SF.npcSellRefusal` (`src/pricing.js`).
+- **How to play** gives the real spell hold (30 s, `SF.MAGERY.HOLD`), the twelve-slot action bar and the keys you have bound now; First Aid, body and skill numbers come from the rules.
+- **First hints:** a character whose chosen skills are already past what teachers offer (a Blacksmith: Blacksmithy and Mining 50) is told they rise by work, with Greta Delve and Tobias Ironhand first, and the arms teacher only as optional.
+- New `tests/keys-smoke/qa708.py` (in `run.py`).
+
 ## vNEXT — Player experience QA II fixes (PR #690: QA-11 to QA-18)
 
 - **Escape** lets go of a held spell, a spell being prepared, or a skill waiting for its target first, as in the classic client, even with the backpack, spellbook, a popup or any window open. The next press closes the window. The controller's B does the same. A text field keeps Escape for itself.

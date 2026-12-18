@@ -59,6 +59,15 @@ SF.lotLine = it => 'Merchants buy these by the lot, at least ' + SF.lotMin(it) +
 /* what a shop pays for one unit, capped (callers apply it after their curve and town factor too) */
 SF.capBuyback = (id, each, it) => { const c = it ? SF.capFor(it) : SF.BUYBACK_CAP[id]; return c !== null && c !== undefined && each > c ? c : each; };
 SF.npcBuys = id => SF.BUYBACK_CAP[id] !== 0;
+/* QA-20 (QA PR #708): the one rule for whether a shop buys this backpack item, read by the Sell tab (offline and online), the
+   offline sale (game.js ACT.sell) and the server (economy.ts sellPrice): null when it may be offered, else what the player is told.
+   The architect's deed buy-back stays its own path (economy.ts deedBack). */
+SF.npcSellRefusal = it => { const d = it && SF.ITEMS[it.id]; if (!d || it.id === 'gold' || !d.trade) return 'Merchants will not buy that.';
+  if (it.starter) return 'Merchants do not buy back starter gear.';
+  if (d.nosell) return 'Merchants will not buy that. Any banker cashes a bank note.';
+  if (d.deed) return 'Only the architect buys back a house deed (Oswin Marl, Mynoc).';
+  if (!SF.npcBuys(it.id)) return 'Merchants will not buy that.';
+  return null; };
 /* magic (UOR-7) is loot, never crafted: its premium is outside the cap */
 SF.capFor = it => it && (it.magic || it.charm) ? null : SF.BUYBACK_CAP[it.id];
 { const prev = SF.sellPrice; SF.sellPrice = (it, rate) => { const p = prev(it, rate), c = SF.capFor(it); return c !== null && c !== undefined && p > c ? c : p; }; }
