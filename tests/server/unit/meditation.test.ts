@@ -44,7 +44,7 @@ function join(w: World, name: string, ch = mage()) {
 const give = (w: World, a: Actor, id: string, q: number) => { const it = SF.newItem(id, q); a.ch.pack.items.push(it); w.inventoryChanged(a, false); return it; };
 const meds = (out: [Actor, string, any][], a: Actor) => out.filter(m => m[0] === a && m[1] === 'combat' && m[2].k === 'meditate').map(m => m[2]);
 const ticks = (w: World, s: number) => { for (let i = 0; i < Math.round(s / MV.STEP); i++) w.step(); };
-const sure = (w: World) => { (w as any).rng = () => .01; (w as any).crng = () => .01; };
+const sure = (w: World) => { (w as any).crng = () => .01; };
 let seq = 0;
 const walk = (w: World, a: Actor, tiles: number) => { const x0 = a.s.x; for (let i = 0; i < 200 && a.s.x - x0 < tiles; i++) { w.input(a.characterId, [{ s: seq++, x: 1, y: 0, w: 1, r: false }]); w.step(); } };
 
@@ -81,7 +81,7 @@ test('meditation: refusals in the game order, the 5 s wait, a failed check, armo
   (w as any).damagePlayer(a, 1, 'a test');
   assert.equal(w.cast('Ilse', { op: 'meditate' }), 'You cannot focus your concentration under fire.');
   ticks(w, SF.MEDITATE_DELAY + .1);
-  a.ch.skills.meditation.v = 0; (w as any).rng = () => .99;
+  a.ch.skills.meditation.v = 0; (w as any).crng = () => .99;
   assert.equal(w.cast('Ilse', { op: 'meditate' }), null);
   assert.deepEqual(meds(out, a).at(-1), { k: 'meditate', ph: 'fail', msg: MED_LINES.fail });
   assert.match(w.cast('Ilse', { op: 'meditate' })!, /You must wait to meditate again \(\d s\)/);
