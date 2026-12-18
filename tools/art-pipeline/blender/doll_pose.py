@@ -279,6 +279,15 @@ def shrink_scale_vambraces(k=float(os.environ.get('DOLL_SCALEVAMB', '0.8'))):
         for v, p in zip(o.data.vertices, P): v.co = inv @ (c + (p - c) * k - Vector((sd * float(os.environ.get('DOLL_VAMBIN', '0.035')), 0.0, 0.0)))   # and inward: the arm below is thinner
         o.data['sf_vamb'] = 1; print('shrink_scale_vambraces', o.name)
 shrink_scale_vambraces()
+def pull_scale_knuckles(d=float(os.environ.get('DOLL_KNUCKIN', '0.022'))):
+    # the bone and dragon knuckle plates stand out past the fist of the bare body (the gate allows 8 px): move them in toward the wrist
+    from mathutils import Vector
+    for o in bpy.data.objects:
+        if o.type != 'MESH' or not o.name.startswith('SCALE_') or not any(t in o.name for t in ('_hand', '_knuckles')) or o.data.get('sf_knuck'): continue
+        mw = o.matrix_world; inv = mw.inverted(); sd = 1 if o.name.startswith('SCALE_L') else -1
+        for v in o.data.vertices: v.co = inv @ (mw @ v.co - Vector((sd * d, 0.0, 0.0)))
+        o.data['sf_knuck'] = 1; print('pull_scale_knuckles', o.name)
+pull_scale_knuckles()
 # ---- jewellery (original, procedural): ring on the left ring finger, bracelet on the left wrist, necklace with a gem pendant.
 # Built in the rest pose and parented to bones, so they follow the stance; each is its own collection (jewel_ring, jewel_bracelet, jewel_necklace).
 import bmesh as _bm
