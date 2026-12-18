@@ -28696,7 +28696,9 @@ function inputResolve(e) {
 }
 function keyDispatch(e) {   // true when the key was a binding and has been used (a held key's repeats are swallowed and run nothing)
   const id = inputResolve(e); if (!id) return false;
-  e.preventDefault(); if (!e.repeat) inputRun(id, 'key'); return true;
+  e.preventDefault();
+  if (e.key === 'Tab') { if (e.repeat || KEYS.tabHeld) return true; KEYS.tabHeld = 1; }   // one toggle per physical Tab press: a second keydown before the keyup is no new press (as on main before stage 1)
+  if (!e.repeat) inputRun(id, 'key'); return true;
 }
 /* ---------- one intent: the same adapter for a key, a controller button, a hotbar slot ---------- */
 function inputRun(id, src) {
@@ -28818,7 +28820,7 @@ function kbListHtml(defs) {
 }
 function keysPanel() {
   const defs = kbDefs(), cats = ['All', ...KB_CATS_SHOWN(defs), 'Gamepad']; if (!cats.includes(KB.cat)) KB.cat = 'All';
-  let h = `<p class="note">Give any action a first and a second key: click a key box, then press the key (Shift, Ctrl and Alt combinations, the number pad, F keys, the middle and side mouse buttons all work). Backspace clears it, Escape cancels. Keys are saved for this character on this device, and never work while you type. Fixed: Space arms, Tab switches War / Peace, 1 2 3 use the visible hotbar slots; the right mouse button walks.</p>`;
+  let h = `<p class="note">Give any action a first and a second key: click a key box, then press the key (Shift, Ctrl and Alt combinations, the number pad, F keys, the middle and side mouse buttons all work). Backspace clears it, Escape cancels. Keys are saved for this character on this device, and never work while you type. Fixed: Space arms, Tab switches War/Peace, 1 2 3 use the visible hotbar slots; the right mouse button walks. Next target: ${kbKeyOf('act:cycle', 'q') ? esc(kbLabel(kbKeyOf('act:cycle', 'q'))) : 'no key'} (change it below).</p>`;
   if (KB.msg && !KB.conflict) h += `<p class="note warn" role="alert">${esc(KB.msg)}</p>`;
   if (KB.conflict) { const c = KB.conflict; h += `<div class="kbconf" role="alert"><span>${esc(KB.msg)} Give it to <b>${esc(kbName(c.id))}</b> instead?</span><span>${btn('kbreplace', 'Replace')}${btn('kbcancel', 'Cancel')}</span></div>`; }
   h += `<div class="kbtools"><input type="search" class="kbq" data-kbq="1" value="${esc(KB.q)}" placeholder="Search an action or a key" aria-label="Search an action or a key" maxlength="40" autocomplete="off"></div>`;
