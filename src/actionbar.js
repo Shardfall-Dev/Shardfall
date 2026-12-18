@@ -6,7 +6,7 @@
    The round three-slot bar stays in the page (hidden) because older code and the gamepad still address it; the page buttons are not shown. */
 const ABX = { pref: null, key: null, sig: [], pend: -1, tipEl: null, pickEl: null, pickSlot: -1, drag: -1, last: 0 };
 const AB_ACT_ITEM = { bandother: 'bandage', firstaid: 'bandage' };   // abilities drawn with an item's own icon until they have art of their own
-const AB_DEF = { scale: 1, dx: 0, dy: 0, lock: false, hideEmpty: false, compact: false };
+const AB_DEF = { scale: 1, dx: 0, dy: 0, lock: false, hideEmpty: false, compact: false, fold: false };
 const AB_SCALES = [.7, .85, 1, 1.15, 1.3, 1.5];
 const AB_FALLBACK = { hide: 'Hide', track: 'Track', meditate: 'Meditate', brace: 'Brace' };
 const AB_DESC = { bandage: 'Bandage yourself. Needs a bandage in your backpack.', bandother: 'Bandage an ally or a pet.', hide: 'Try to hide from sight.', track: 'Look for creatures nearby.', meditate: 'Sit and recover mana.', tame: 'Pick a creature to tame.', lore: 'Pick a creature to study.' };
@@ -15,7 +15,7 @@ function abKey() { return P ? 'shardfall.abar.v1.' + String(P.charId || P.name |
 function abPref() {
   const k = abKey(); if (!k) return Object.assign({}, AB_DEF); if (ABX.pref && ABX.key === k) return ABX.pref;
   ABX.key = k; ABX.pref = Object.assign({}, AB_DEF);
-  try { const o = JSON.parse(localStorage.getItem(k) || 'null'); if (o && o.v === 1 && o.p && typeof o.p === 'object') { const p = o.p; if (AB_SCALES.includes(p.scale)) ABX.pref.scale = p.scale; if (Number.isFinite(p.dx)) ABX.pref.dx = Math.round(p.dx); if (Number.isFinite(p.dy)) ABX.pref.dy = Math.round(p.dy); for (const f of ['lock', 'hideEmpty', 'compact']) ABX.pref[f] = p[f] === true; } } catch (_) { }
+  try { const o = JSON.parse(localStorage.getItem(k) || 'null'); if (o && o.v === 1 && o.p && typeof o.p === 'object') { const p = o.p; if (AB_SCALES.includes(p.scale)) ABX.pref.scale = p.scale; if (Number.isFinite(p.dx)) ABX.pref.dx = Math.round(p.dx); if (Number.isFinite(p.dy)) ABX.pref.dy = Math.round(p.dy); for (const f of ['lock', 'hideEmpty', 'compact', 'fold']) ABX.pref[f] = p[f] === true; } } catch (_) { }
   return ABX.pref;
 }
 function abSavePref() { const k = abKey(); if (!k || !ABX.pref) return; try { localStorage.setItem(k, JSON.stringify({ v: 1, p: ABX.pref })); } catch (_) { log('This browser would not save the action bar layout (storage full or blocked). It works until you reload.', '#ffb070'); } }
@@ -142,9 +142,9 @@ function abApplyLayout() {
     if (act) R = Math.min(R, act.left - 6); if (say) L = Math.max(L, say.right + 6); if (dl) L = Math.max(L, dl.right + 6); if (dr) R = Math.min(R, dr.left - 6);
     ABX.slots.forEach((b, i) => b.classList.toggle('hide', p.hideEmpty && !P.hotbar[i] && ABX.pend !== i && ABX.pickSlot !== i));
     el.classList.remove('two'); el.style.setProperty('--abs', '1'); const w1 = el.offsetWidth || 1;
-    const two = abPhone() || w1 > R - L; el.classList.toggle('two', two);
+    ABX.foldFits = w1 * .6 <= R - L; const two = !(p.fold && ABX.foldFits) && (abPhone() || w1 > R - L); el.classList.toggle('two', two);   // fold: one row, slots shrink to fit (gap 1 of the controls QA)
     const w = el.offsetWidth || w1, h = el.offsetHeight || 60, sw = (ABX.slots[0] && ABX.slots[0].offsetWidth) || 44;
-    let s = Math.max(p.scale, two ? 44 / sw : 0); if (w * s > R - L) s = Math.max(.8, (R - L) / w);
+    let s = Math.max(p.scale, two ? 44 / sw : 0); if (w * s > R - L) s = Math.max(p.fold && ABX.foldFits ? .6 : .8, (R - L) / w);
     const half = w * s / 2; let cx = vw / 2 + p.dx; cx = R - L < 2 * half ? (L + R) / 2 : Math.max(L + half, Math.min(R - half, cx));
     const top0 = vh - sf.b - 8 - h * s, me = abVisRect('#me'); let dy = Math.min(0, p.dy);
     if (me) dy = Math.max(dy, me.bottom + 6 + 70 - top0);   // the strip and the tabs above the bar stay below the player frame
@@ -241,12 +241,12 @@ function abPick(i) {
 function abSettings() {
   abPickClose(); abTipHide(); const p = abPref(); ABX.pickSlot = -2; const m = document.createElement('div'); m.id = 'abmenu'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Action bar settings');
   const si = AB_SCALES.indexOf(p.scale);
-  m.innerHTML = `<h4>Action bar</h4><div class="abset"><button type="button" data-x="smaller">Smaller</button><button type="button" data-x="bigger">Bigger · ${Math.round(p.scale * 100)}%</button></div><div class="abset"><button type="button" data-x="lock" aria-pressed="${p.lock}">${p.lock ? 'Unlock layout' : 'Lock layout'}</button><button type="button" data-x="hide" aria-pressed="${p.hideEmpty}">${p.hideEmpty ? 'Show empty slots' : 'Hide empty slots'}</button></div><div class="abset"><button type="button" data-x="compact" aria-pressed="${p.compact}">${p.compact ? 'Normal size slots' : 'Compact slots'}</button><button type="button" data-x="reset">Reset position</button></div><p class="note" style="font-size:11px;margin:8px 0 0;color:#a8977a">Saved on this device for this character. Slots follow your character online. Keys can be changed in Options, Keys.</p><div class="abset"><button type="button" data-x="close">Close</button></div>`;
+  m.innerHTML = `<h4>Action bar</h4><div class="abset"><button type="button" data-x="smaller">Smaller</button><button type="button" data-x="bigger">Bigger · ${Math.round(p.scale * 100)}%</button></div><div class="abset"><button type="button" data-x="lock" aria-pressed="${p.lock}">${p.lock ? 'Unlock layout' : 'Lock layout'}</button><button type="button" data-x="hide" aria-pressed="${p.hideEmpty}">${p.hideEmpty ? 'Show empty slots' : 'Hide empty slots'}</button></div><div class="abset"><button type="button" data-x="compact" aria-pressed="${p.compact}">${p.compact ? 'Normal size slots' : 'Compact slots'}</button><button type="button" data-x="reset">Reset position</button></div>${abCoarse() || abPhone() ? `<div class="abset"><button type="button" data-x="fold" aria-pressed="${p.fold}"${ABX.foldFits || p.fold ? '' : ' disabled'}>${p.fold ? 'Two rows' : ABX.foldFits ? 'Fold to one row' : 'One row needs a wider screen'}</button></div>` : ''}<p class="note" style="font-size:11px;margin:8px 0 0;color:#a8977a">Saved on this device for this character. Slots follow your character online. Keys can be changed in Options, Keys.</p><div class="abset"><button type="button" data-x="close">Close</button></div>`;
   document.body.appendChild(m); ABX.pickEl = m; void si;
   m.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const x = b.dataset.x;
     if (x === 'close') return abPickClose();
     if (x === 'smaller') p.scale = AB_SCALES[Math.max(0, AB_SCALES.indexOf(p.scale) - 1)]; else if (x === 'bigger') p.scale = AB_SCALES[Math.min(AB_SCALES.length - 1, AB_SCALES.indexOf(p.scale) + 1)];
-    else if (x === 'lock') p.lock = !p.lock; else if (x === 'hide') p.hideEmpty = !p.hideEmpty; else if (x === 'compact') p.compact = !p.compact; else if (x === 'reset') { p.dx = 0; p.dy = 0; p.scale = 1; }
+    else if (x === 'lock') p.lock = !p.lock; else if (x === 'hide') p.hideEmpty = !p.hideEmpty; else if (x === 'compact') p.compact = !p.compact; else if (x === 'fold') p.fold = !p.fold; else if (x === 'reset') { p.dx = 0; p.dy = 0; p.scale = 1; }
     abSavePref(); ABX.sig.fill(null); abRefresh(); abSettings(); });
   m.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); abPickClose(); } });
   const r = ABX.el.querySelector('.cfg').getBoundingClientRect(), w = Math.min(300, (VW || innerWidth) * .92); m.style.left = Math.max(4, Math.min((VW || innerWidth) - w - 4, r.right - w)) + 'px'; m.style.bottom = Math.max(4, (VH || innerHeight) - r.top + 8) + 'px';
