@@ -184,12 +184,13 @@ function pdCompose(ch, onReady) {
 function pdPaint(cv, ch, onReady) {
   const r = pdCompose(ch, onReady); if (!r) return false;
   const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(r.canvas, 0, 0, cv.width, cv.height);
-  cv.dataset.missing = r.missing.join(', '); cv._pdHits = r.hits; cv._pdEquip = ch.equip || {}; return true;
+  cv.dataset.missing = r.missing.join(', '); cv._pdHits = r.hits; cv._pdFrame = r.frame || null; cv._pdEquip = ch.equip || {}; return true;
 }
 /* which worn item is under a point of a painted doll (front first, by the drawn pixels), or null */
 function pdHitAt(cv, cx, cy) {
   const hits = cv && cv._pdHits; if (!hits || !hits.length) return null; const r = cv.getBoundingClientRect(), A = SF.PAPERDOLL_ART; if (!r.width) return null;
-  const x = Math.floor((cx - r.left) * A.w / r.width), y = Math.floor((cy - r.top) * A.h / r.height);
+  const fw = cv._pdFrame ? cv._pdFrame[0] : A.w, fh = cv._pdFrame ? cv._pdFrame[1] : A.h;   // a v2 doll is drawn in its own frame (src/paperdoll-v2.js)
+  const x = Math.floor((cx - r.left) * fw / r.width), y = Math.floor((cy - r.top) * fh / r.height);
   for (let i = hits.length - 1; i >= 0; i--) {
     const h = hits[i], lx = x - h.x, ly = y - h.y; if (lx < 0 || ly < 0 || lx >= h.cv.width || ly >= h.cv.height) continue;
     if (!h.px) { try { let c = h.cv; if (!c.getContext) { c = document.createElement('canvas'); c.width = h.cv.width; c.height = h.cv.height; c.getContext('2d').drawImage(h.cv, 0, 0); }   // an untinted layer is still an image
