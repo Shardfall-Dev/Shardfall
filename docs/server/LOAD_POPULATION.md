@@ -281,3 +281,30 @@ No disconnects, no world errors, no protocol errors, no failed saves, no items q
   these short stages). A capacity claim needs a longer run and a performance CPU, or a larger shared one; that is the owner's call
   (cost).
 
+
+### GA2 mix, local, 2026-12-17 (gameplay audit II item 5)
+
+In-process, a 4-core cloud container (Intel Xeon 2.1 GHz), local PostgreSQL 16, `--mode ramp --stages 100 --stage-seconds 1800
+--mix ga2 --fail-idle-roles` (audit on with this mix). Three 30-minute runs; the first two found roles that ran out of work and were
+fixed before the next. Raw reports in the project files (`qa-launch-2026-12-17/load/ga2/`).
+
+| Run | Seed | Tick avg | p99 | max | Overruns | Out | RSS | Audit | Verdict |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 7 | 9.1 ms | 15.3 ms | 18.0 ms | 0 / 35 962 | 860 kB/s | 463 MB | ok: drift 0, reload 100/100 | fail: duelist, estate, petfighter idle in the last quarter |
+| 2 | 11 | 7.0 ms | 10.8 ms | 17.8 ms | 0 / 35 990 | 958 kB/s | 481 MB | ok: drift 0, reload 100/100 | fail: petfighter idle in the last quarter |
+| 3 | 21 | 5.8 ms | 9.8 ms | 12.6 ms | 0 / 35 989 | 928 kB/s | 482 MB | ok: drift 0 (supply 40 232), 6 471 journal rows, 1 232 items, reload 100/100 | **all pass** |
+
+Run 3: login p95 55 ms; no world errors, disconnects, reconnects or unsaved values (3 521 value commands saved). Confirmed work over
+the 30 minutes (done / last quarter over first): artisan 1 631 (1.00), deckhand 3 884 (0.09), duelist 1 028 (0.32), estate 1 604
+(0.66), gatherer 994 (0.03), petfighter 248 (0.73), raider 485 (0.17). Of the GA2 scenarios: 117 duels won, 903 duel casts, 22 murders
+reported (27 ghosts chose not to), 29 kits handed back; 14 parties formed, 93 dungeon levels descended, 12 parties at the bottom,
+296 kills and 801 boss engagements; 76 beasts tamed, 117 kills by pets, 65 pets lost, 4 pet-on-pet fights; 226 puts and 225 takes
+in secure boxes, 96 vendor stockings and 90 vendor sales, 19 house transfers; 7 ship boardings by captains, 92 deck fights, 39 kills
+on decks; 79 full artisan rounds (mine, smelt, forge, sell, fight, bank).
+
+What the runs found and fixed in the bots (not the server): full loot strips the losing duellist of its spellbook (the winner now
+hands it back with the reagents and gold), pet fighters left their grounds along paths no field covered (they now go back along a
+laid-out field and bandage themselves), gatherers waited at emptied nodes (they now change kind), and estate owners stood in the
+doorway (they now walk to the middle of the room). Not reached in 30 minutes: a bonded pet's death and revival (bonding needs two
+hours of play with the pet). Gatherers and deck crews slow down late in the window (nodes near the Quay emptied; ships at anchor
+waiting on the muster) without going idle.
