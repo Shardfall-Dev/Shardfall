@@ -24,6 +24,28 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 - **New orders, offline and online:** Guard (follow you and fight whoever attacks you, then keep guarding) and Stop (peace: drop the target and stand passive). The meaning is shared by game and server (`shared/petorders.js`); every order keeps the control roll. Online the page sends `pet { op: 'guard' | 'halt' }` and the server decides.
 - **Bindable:** `act:pet_attack`, `act:pet_guard`, `act:pet_follow`, `act:pet_stay`, `act:pet_stop`, `act:pet_dismiss` and `ui:pets` on keys, the action bar, Quick Bind (hover a window button) and controller positions. Docs: `docs/controls/PETS_WINDOW.md`. Tests: `python3 tests/keys-smoke/petwin.py Shardfall_v0.321.html`, `tests/server/unit/pet-orders.test.ts`.
 
+## vNEXT — Walking and talking with windows open (player-experience QA 2026-12-18)
+
+From the player-experience QA report (docs/qa/2026-12-18-player-experience.md, UX-05, UX-06, UX-10), checked with real keys and
+mouse in the browser offline and against a real local server with two online clients.
+- **Opening a window no longer stops you.** Pressing B (backpack), L, K or any other window key while walking with the keys, the
+  right mouse button or the stick stopped the character dead, offline and online (`openPanel` let go of every held input). Windows
+  are not modal: you keep walking. A text field, chat, the Controls panel's "choose a key", leaving the tab and the full-screen map
+  still stop you.
+- **Enter talks with windows open.** Enter opened overhead speech only with no window open at all. Now it opens with the backpack,
+  Character or other ordinary windows open, as long as the keyboard is on the world or a window's frame; a focused button or link
+  in a window still takes its Enter, and a field never opens chat. The first Escape ends typing, the next closes the top window.
+- **Online, Enter could never open chat on a computer.** The online key filter held Enter back, so desktop players had no way to
+  talk (phones have the Say button). Fixed: two clients on a local server hear each other.
+- **A held harmful spell no longer hits you by mistake.** With Arcane Arrow (or any "living target" spell) held, a click at your own
+  feet, or a double-click on a body lying there, loosed it into yourself. Only "living target or self" spells (Lesser Mend and
+  the like) take a tap at your feet as you now, offline and online; a harmful one stays held and says it needs a living target.
+  `tests/magery-smoke/targeting.js` covers both.
+- **No walking blind behind the world map.** Keys and the stick moved the character behind the full-screen map. Now the character
+  stands while the map is open (the online world goes on); a key still held when the map closes walks again.
+- Test: `tests/keys-smoke/windows.py` (run by `tests/keys-smoke/run.py`): real key and mouse events over http, an online stand-in
+  session for the key filter. Screens of the online check: `/mnt/project-files/px-audit/online/` (project files).
+
 ## vNEXT — Controls stage 10: controller layers (two diamonds, LT / RT / LT + RT, 84 positions)
 
 - **Two action diamonds** at the bottom corners while you play with a controller: the D-pad on the left, Y / B / A / X on the right in their places on the pad. Hold **LT**, **RT** or both and the diamonds change. A set holds 28 positions (D-pad alone, then 8 each on LT, RT and LT + RT); three sets (Combat, Healing and support, Crafting and utility) make 84, all changeable. The face buttons without a trigger are Target current, Cancel, Interact and Last target, also changeable.

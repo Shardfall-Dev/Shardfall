@@ -148,7 +148,7 @@ function heldTap(hits, w) {
   if (!P.held) return false; const sp = P.held.sp;
   const nearSelf = Math.hypot(w.x - P.x, w.y - P.y) < .7;
   if (sp.tgt === 'living' || sp.tgt === 'friend' || sp.tgt === 'summon' || sp.tgt === 'ghost') {
-    const t = hits.find(e => sp.tgt === 'summon' ? e.summon : sp.tgt === 'ghost' ? isPlayerGhost(e) : isLiving(e)) || ((sp.tgt === 'friend' || sp.tgt === 'living') && nearSelf ? P : null);
+    const t = hits.find(e => sp.tgt === 'summon' ? e.summon : sp.tgt === 'ghost' ? isPlayerGhost(e) : isLiving(e)) || (sp.tgt === 'friend' && nearSelf ? P : null);   // QA 2026-12-18: only a "living target or self" spell takes a tap at your feet as you; a harmful one ("living target") never does (a mage loosed Arcane Arrow into herself by double-clicking a body at her feet)
     if (t) { releaseHeld(t); return true; }
     log(`${sp.n} needs ${TGT_TEXT[sp.tgt]}. The spell is still held.`, '#ffb070'); return true;
   }
