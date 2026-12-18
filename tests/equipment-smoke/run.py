@@ -261,4 +261,7 @@ rc = subprocess.call([sys.executable, os.path.join(os.path.dirname(os.path.abspa
 check(rc == 0, 'strength.py: Strength requirements against buffs, hexes, natural loss and reload')
 rc = subprocess.call([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'stats.py'), f, chrome])
 check(rc == 0, 'stats.py: item cards, Character window and swing agree; unidentified magic hidden')
+# QA 2026-12-18: hair kept under a robe or cloak, tabard drawn as a tabard (served over http: the 3D sheets do not load from file://)
+rc = subprocess.call([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'look.py'), f, chrome])
+check(rc == 0, 'look.py: world figure keeps its hair under a robe or cloak; a tabard is drawn as a tabard')
 print('ALL PASS' if not fails else f'{len(fails)} FAILED'); sys.exit(1 if fails else 0)

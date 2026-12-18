@@ -67,7 +67,7 @@ function pdLayerCanvas(L, k, it) {
 const PD_WFAM = { sword: 'broadsword sword vikingsword cutlass boneharvester crescentblade', curved: 'katana scimitar', dagger: 'dagger kryss sai butcherknife knife',
   axe: 'hatchet waraxe cleaver', greataxe: 'axe battleaxe doubleaxe largebattleaxe twohandedaxe executionersaxe', mace: 'club mace warmace scepter',
   hammer: 'maul hammerpick hammer pickaxe tetsubo', polearm: 'bardiche glaive scythe halberd', spear: 'shortspear spear pike warfork lance',
-  staff: 'quarterstaff blackstaff gnarledstaff doublestaff crook', bow: 'shortbow compositebow', crossbow: 'crossbow heavycrossbow repeatingcrossbow' };
+  staff: 'quarterstaff blackstaff gnarledstaff doublestaff', crook: 'crook', bow: 'shortbow compositebow', crossbow: 'crossbow heavycrossbow repeatingcrossbow' };
 const PD_WOF = SF.PD_WEAPON_FAMILY = {}; for (const [f, ids] of Object.entries(PD_WFAM)) for (const id of ids.split(' ')) PD_WOF[id] = f;
 const pdLum = c => .299 * c[0] + .587 * c[1] + .114 * c[2];
 /* the mean colour of a drawn layer (a worn glove or arm piece in its metal): the fist or sleeve of a weapon painting takes it */

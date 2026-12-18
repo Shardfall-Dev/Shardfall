@@ -168,6 +168,9 @@ python3 tools/art-pipeline/run_tests.py --no-blender
 ## Contracts in use (two, on purpose)
 
 - `tools/sprites3d` (and the painted-human path): 128×128 cells, feet at (64, 106), figure 72 px. The configs here use it.
+  A player clip that does not fit (falls, knockback, the saddle, the polearm lunge) sets `clips.<name>.box` = [width, height,
+  anchor x, anchor y] in `hero3d_v1.json`: the same pixels per metre in its own frame. Every layer of that clip must be rendered
+  with it, from blends built from the current repo (old `work/` blends can carry older animations).
 - World rig `classic-humans-v2` (`src/human-rig.js`, `docs/art/SPRITES_PAPERDOLL_EQUIPMENT_GAPS.md` §3): 112×100 cells, feet at (56, 86).
 
 Which one the rendered layers ship in is a game-integration decision for the development sessions; `sf_render.py` takes either through `cell` / `anchor` / `figure_px`. Bestiary monsters use 160×160, feet at (80, 137).

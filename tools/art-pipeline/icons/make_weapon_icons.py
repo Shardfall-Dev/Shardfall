@@ -12,7 +12,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..')
 ITEMS = json.load(open(os.path.join(ROOT, 'tools/art-pipeline/configs/armor_sets_v1.json')))['ludo_items']
 # game item id -> ludo_items key (mirrors hero3d_v1.json "weapons"), icon tilt in degrees (negative = head to the upper right), spin in degrees
 W = {'axe': 'axe', 'bardiche': 'bardiche', 'blackstaff': 'black_staff', 'boneharvester': 'bone_harvester', 'broadsword': 'broadsword',
-     'butcherknife': 'butcher_knife', 'cleaver': 'cleaver', 'club': 'club', 'compositebow': 'composite_bow', 'crescentblade': 'crescent_blade',
+     'butcherknife': 'butcher_knife', 'cleaver': 'cleaver', 'club': 'club', 'compositebow': 'composite_bow', 'crook': 'crook', 'crescentblade': 'crescent_blade',
      'cutlass': 'cutlass', 'doubleaxe': 'double_axe', 'doublestaff': 'double_staff', 'executionersaxe': 'executioner_axe',
      'gnarledstaff': 'gnarled_staff', 'hammerpick': 'hammer_pick', 'katana': 'katana', 'lance': 'lance', 'largebattleaxe': 'large_battle_axe',
      'maul': 'maul', 'pike': 'pike', 'quarterstaff': 'quarterstaff', 'repeatingcrossbow': 'repeating_crossbow', 'sai': 'sai', 'scepter': 'scepter',
@@ -24,7 +24,7 @@ OVERRIDE = {'repeatingcrossbow': {'tilt': -28, 'spin': 90}, 'compositebow': {'ti
             'broadsword': {'exposure': 2.2}, 'vikingsword': {'exposure': 2.0}, 'butcherknife': {'exposure': 2.0}, 'cleaver': {'exposure': 2.2},
             'sai': {'exposure': 2.0}, 'gnarledstaff': {'thick': 1.0, 'exposure': 1.3}, 'pike': {'thick': 1.6, 'exposure': 1.2},
             'lance': {'thick': 1.6, 'exposure': 1.2}, 'shortspear': {'thick': 1.4, 'exposure': 1.2}, 'warfork': {'thick': 1.4, 'exposure': 1.2},
-            'bardiche': {'thick': 1.6, 'exposure': 1.2}}  # id -> {'tilt':, 'spin':, 'stretch':} hand tuning after looking at the contact sheet
+            'bardiche': {'thick': 1.6, 'exposure': 1.2}, 'crook': {'thick': 1.6, 'exposure': 1.2}}  # id -> {'tilt':, 'spin':, 'stretch':} hand tuning after looking at the contact sheet
 def resolve(key):
     d = ITEMS[key]; base, stretch = d, 1.0
     if 'glb' not in d:

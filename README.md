@@ -10,6 +10,22 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 - **Phone bar:** on a phone held sideways with room (844×390 and wider) the bar folds to one row of six with the Last / Target / Self strip beside it and a **7–12** button; it now starts about 100 px below the player instead of just under their feet. Narrow phones keep two rows.
 - **Pets window** first opens clear of the bar, shorter if needed; **Say** moves off a controller's left diamond on a phone.
 - Tests: new `tests/keys-smoke/icons.py` (every catalogue action on the real bar, no lettered disc), `tests/keys-smoke/mobile.py` (folded bar, Pets window, Say). Emulated only; no real phone.
+## vNEXT — Hair stays under robes and cloaks; a tabard looks like a tabard in the world
+
+- Look (player-experience QA 2026-12-18): a character in a robe or a cloak keeps its own hair and hair colour in the world. The
+  whole-outfit sheets are rendered bald, so a man in the default hairstyle went bald under them. `drawPlayer3D` now draws the
+  player's own head piece over the outfit unless a helm covers it.
+- Look: a tabard over plain clothes is drawn as the tabard outfit in the world, as its icon and the paper doll show (it drew the
+  blacksmith's work apron).
+- Test: `tests/equipment-smoke/look.py` (run by `tests/equipment-smoke/run.py`), both bodies, items put on from the backpack.
+
+## vNEXT — Falls, hits, riding and polearm lunges are no longer cut off; Character window header fits on handhelds
+
+- Art: Death, Hit, Ride, RideRun and Polearm sheets get their own frame box (`clips.<name>.box` = width, height, anchor x, anchor y in
+  `tools/art-pipeline/configs/hero3d_v1.json`) and were re-rendered for every layer, both bodies, on the owner's PC (0 Ludo credits).
+  The other clips keep the 128 px cell. `h3Box` in `src/game.js` draws them.
+- UI: at Handheld size the Character window shows the name and title on two lines instead of cutting both off.
+- Art: the shepherd's crook has its own hooked backpack icon and paper doll painting (it borrowed the spear and the quarterstaff).
 
 ## v0.326 — Ground banks: every 8 m square of land holds a shared store of ore, wood and fish
 ## v0.327 — 8x8 gain squares and the daily keen hour (owner, 2026-12-18)
