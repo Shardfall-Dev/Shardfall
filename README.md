@@ -4,6 +4,11 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Furniture shows its wood: natural timber shades and grain
+
+- **Real wood shades.** The seven woods are honey, golden oak, pale ash, orange yew, walnut, mahogany and pale birch, with a painted grain that reads at game size (six Ludo textures, 3 credits, plus the existing oak).
+- **Wood art.** Chairs, tables, beds, chests and the other plain wooden pieces are drawn in the wood they are made of. Where the town painting is richer (the park bench, the high-backed seat, stalls, bookcases, racks and so on) the painting stays. Backpack icons are unchanged.
+
 ## v0.321 — Camp trips and adventurers walk round fences (AI audit stage 6)
 
 - Online, a camp trip's leader walking a leg in sight now goes round a fence (the pets' walk, `followTo`, from the walks-home search budget, not raised) instead of sliding along it until the leg's 90 s run out; a packmate fallen more than 5 m behind its leader finds its way the same way, and on a trip the others keep up with their walking leader. An adventurer walking in sight goes round what is in its way (walkround.ts, the realm's small walk-round budget) instead of sliding until it gives its target up. Out of sight both still hop as before.
