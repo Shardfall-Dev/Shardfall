@@ -24,10 +24,13 @@ with sync_playwright() as p:
     ev("() => { document.activeElement && document.activeElement.blur(); __SF.closePanel(); }")
     def put(x, y): ev("([x, y]) => { const P = __SF.P; P.x = x; P.y = y; P.vx = P.vy = 0; }", [x, y]); pg.wait_for_timeout(120)
     def pos(): return ev("() => [__SF.P.x, __SF.P.y]")
+    CODES = {'w': 'KeyW', 'a': 'KeyA', 's': 'KeyS', 'd': 'KeyD'}
+    def keys_ev(keys, kind):   # both keys of a pair in the same frame (two real key presses are never exactly together; one lone frame of W would walk the screen diagonal)
+        ev("([ks, kind]) => { for (const [k, c] of ks) document.body.dispatchEvent(new KeyboardEvent(kind, { key: k, code: c, bubbles: true, cancelable: true })); }", [[[k, CODES[k]] for k in keys], kind])
     def hold(keys, ms):
-        for k in keys: pg.keyboard.down(k)
+        keys_ev(keys, 'keydown')
         pg.wait_for_timeout(ms)
-        for k in keys: pg.keyboard.up(k)
+        keys_ev(keys, 'keyup')
         pg.wait_for_timeout(80)
     # on the open street in front of the West Bank (clear for a couple of steps each way)
     want = {'w': (-1, -1), 'd': (1, -1), 'w+d': (0, -1), 's+a': (0, 1), 'w+a': (-1, 0), 's+d': (1, 0)}
@@ -38,8 +41,12 @@ with sync_playwright() as p:
     # the pace is the same on a key pair as on one key (SF.MOVE_SCALE, normalised direction)
     rate = {}
     for ks in ('d', 'w+d'):
-        put(400.5, 1036.5); hold(ks.split('+'), 150); a = pos(); hold(ks.split('+'), 500); c = pos(); rate[ks] = math.hypot(c[0] - a[0], c[1] - a[1])
-    check(abs(rate['w+d'] / rate['d'] - 1) < .08, 'a key pair walks at the same pace as one key', {k: round(v, 2) for k, v in rate.items()})
+        put(400.5, 1036.5)   # distance per second of game time, read while the keys stay held: wall-clock frames vary on a busy runner, the pace does not
+        keys_ev(ks.split('+'), 'keydown')
+        pg.wait_for_timeout(150); a = ev("() => [__SF.P.x, __SF.P.y, __SF.GT]"); pg.wait_for_timeout(500); c = ev("() => [__SF.P.x, __SF.P.y, __SF.GT]")
+        keys_ev(ks.split('+'), 'keyup')
+        pg.wait_for_timeout(80); rate[ks] = math.hypot(c[0] - a[0], c[1] - a[1]) / max(1e-6, c[2] - a[2])
+    check(abs(rate['w+d'] / rate['d'] - 1) < .08, 'a key pair walks at the same pace as one key (tiles per game second)', {k: round(v, 2) for k, v in rate.items()})
     # online (a stand-in session, no server): the move inputs sent to the server carry the same grid direction
     ev("""() => { const S = __SF; window.__sent = []; const ws = { readyState: 1, send: m => window.__sent.push(JSON.parse(m)) };
       window.__W = { L: { ws, status: 'connected' }, combat: true, items: true, magic: true, pets: true, gather: true, craft: true, remotes: new Map(), ctx: {}, ps: {}, pending: [], batch: [], uidOf: new Map(), pstat: new Map() }; S.owStdOnw(window.__W); }""")
