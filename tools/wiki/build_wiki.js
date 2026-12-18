@@ -65,12 +65,17 @@ function layout(id, title, body, desc) {
   const playBtn = (RELEASE.gate === 'closed' ? `<span class="btn off" role="link" aria-disabled="true">Play online: ${esc(RELEASE.message)}</span>` : `<a class="btn" href="${esc(RELEASE.playUrl)}">Play now</a>`) + off;
   const vars = { prefix: SITE, version: 'v' + G.version, message: esc(RELEASE.message) };
   const rail = fill(readP('rail'), Object.assign({}, vars, { play: playBtn, featured: '', dispatches: '' }));
-  const description = desc || `${title}: the Anniabreen Online player wiki, written from the game's own data (build v${G.version}).`;
+  // SEO (2026-12-18): a page without a description of its own gets its first real paragraph, not a line that changes every build.
+  const para = [...body.matchAll(/<p(?:\s[^>]*)?>(.*?)<\/p>/gs)].map(x => x[1].replace(/<[^>]+>/g, ' ').replace(/&[a-z]+;/g, ' ').replace(/\s+/g, ' ').trim()).find(t => t.length >= 70);
+  const description = desc || (para ? `${title}: ${para}` : `${title}: a page of the Anniabreen Online player wiki, written from the game's own data.`).replace(/^(.{157}).{4,}$/s, (m, a) => a.replace(/\s\S*$/, '') + '…');
+  const wikiUrl = WIKI_URL + (id === 'index' ? '' : id + '.html');
+  const crumbs = [['Home', LAUNCH_URL], ['Wiki', WIKI_URL]].concat(id === 'index' ? [] : [[title, wikiUrl]]);
+  const jsonld = `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: crumbs.map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, item })) }).replace(/</g, '\\u003c')}</script>\n`;
   body = body.replace(/<h([23])>([^<]*)<\/h\1>/g, (m, l, t) => `<h${l} id="${slug(t.replace(/&amp;/g, ' '))}">${t}</h${l}>`);
   const main = `<div class="page wiki">${crumb}<h1>${esc(title)}</h1><nav class="wikinav" aria-label="Wiki pages">${wikiNav}</nav>\n${body}\n<p class="checked">Generated from game build v${esc(G.version)}. <a href="coming-soon.html">What is still in the works</a>.</p></div>`;
   const html = fill(readP('layout'), {
     prefix: SITE, title: esc(/Anniabreen Online Wiki/.test(title) ? title : title + ' · Anniabreen Online Wiki'), description: esc(description), canonical: WIKI_URL + (id === 'index' ? '' : id + '.html'),
-    og_title: esc(title), og_type: 'website', og_image: LAUNCH_URL + 'assets/img/og-card.jpg', og_image_meta: '<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<meta property="og:image:alt" content="Anniabreen Online">\n', robots: '', jsonld: '', bodyclass: 'inner wikibody',
+    og_title: esc(title), og_type: 'website', og_image: LAUNCH_URL + 'assets/img/og-card.jpg', og_image_meta: '<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<meta property="og:image:alt" content="Anniabreen Online">\n', og_alt: 'Anniabreen Online', robots: '<meta name="robots" content="index,follow,max-image-preview:large">\n', jsonld, bodyclass: 'inner wikibody',
     strip: stripLinks, nav: NAV.map(navItem).join(''), rail, footer: fill(readP('footer'), vars),
     masthead: `<div class="masthead slim" role="region" aria-label="Anniabreen Online"><a href="${SITE}index.html" class="mast-logo"><img src="${SITE}assets/img/logo-horizontal.svg" alt="Anniabreen Online" width="300" height="121"></a></div>`,
     main,
@@ -164,7 +169,7 @@ add('controls', 'Controls', `
 ${table(['Input', 'Action'], [
   ['<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrow keys', 'Walk'],
   ['Hold the right mouse button', 'Walk toward the mouse pointer, as long as you hold it'],
-  ['<kbd>Shift</kbd>', `Run, with the keys or the right mouse button (uses ${SF.SPRINT_DRAIN} stamina a second)`],
+  ['<kbd>Shift</kbd>', `Run, with the keys or the right mouse button (uses ${SF.SPRINT_DRAIN} stamina a second, ${SF.SPRINT_DRAIN * SF.EQ.ENCUMBRANCE[1].stam} with a heavy pack)`],
   ['Click a person, creature or object', 'Select, talk or use it; in war mode, click a selected creature again to attack it. A selected target has a ring at its feet; the one you are attacking is outlined in red'],
   ['<kbd>E</kbd>', 'Interact with what is next to you (talk, open, loot)'],
   ['<kbd>Tab</kbd>', 'War mode / peace mode: you only attack in war mode, with your weapon raised'],
@@ -362,6 +367,8 @@ add('taming', 'Taming', `
 <li><b>Skill:</b> each species needs a minimum Animal Taming. <a href="skills.html#animallore">Animal Lore</a> and <a href="skills.html#veterinary">Veterinary</a> help you control and heal them.</li></ul>
 ${table(['Creature', 'Minimum Taming', 'Control slots', 'Eats', 'Health', 'Damage'], tamable.map(k => [`<b>${esc(cap(MON[k].n))}</b>`, SK.TAME_MIN[k], SK.petSlots(k), esc({ veg: 'plants', meat: 'meat', fish: 'fish', any: 'anything' }[SK.DIET[k]] || SK.DIET[k] || '—'), MON[k].hp, range(MON[k].dmg)]))}
 
+<h2>Pets that learn</h2>
+<p>A pet gets better by fighting. Each time it trades blows with a wild creature at least half as tough as itself, it may learn a little: <b>fighting</b> (it hits more often), <b>defence</b> (it is missed more often), <b>tactics</b> (its blows land harder) and <b>toughness</b> (more health). Each of the four learns at most once a minute and more slowly as it nears its limit, so a well-trained pet is hours of real fighting. A pet can grow at most ${Math.round(SK.PET_GROW.cap * 100)}% above its kind; until it has bonded with you it stops at half of that. Sparring with other pets, people or practice dummies teaches nothing, and easy prey (a rat for a boar) teaches nothing either. What a pet has learned stays with it in the stable, in the saddle, as a spirit and when it changes hands. <a href="skills.html#animallore">Animal Lore</a> shows how far it has come.</p>
 <h2>Bonded pets</h2>
 <p>A pet that has spent ${SK.BOND.secs / 3600} hours of play in the world with you bonds with you the next time you feed it (“Your pet has bonded with you!”). When a bonded pet dies it is not lost: its spirit stays with you, out of sight, still filling its control slots, and is saved with your character. With ${SK.BOND.vet} Veterinary, ${SK.BOND.lore} Animal Lore and a bandage, use <b>Call back a pet's spirit</b> (Abilities) and stand still for ${SK.BOND.time} seconds: Veterinary and Animal Lore are checked, and it comes back beside you with a tenth of its health, still bonded. <b>Let a pet's spirit go</b> frees its slots for good. A pet that changes hands through a trade starts its bond again; a stabled pet keeps what it had. An unbonded pet that dies is gone, as before.</p>
 <h2>Bard songs and Discordance</h2>

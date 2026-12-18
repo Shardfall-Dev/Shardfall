@@ -17,16 +17,37 @@
 import crypto = require('node:crypto');
 import { duplicateId } from './integrity';
 import type { ShipState } from './ships';
+import HS = require('../../../shared/housing');   // QA-1812: a fallen house's ruins are named HS.RUINS_PREFIX + its name
 
 export const ITEMS = { reach: 2.2, openReach: 3, corpseLife: 240, bossCorpseLife: 600, pileLife: 600, pileJoin: 1, maxStack: 1_000_000_000,
   maxPileItems: 4000,   // dropped stacks a realm's ground holds at most (a bound on the saved row, not a game rule)
   pileCap: 200,         // stacks in one pile; a further drop on that spot starts a new pile (MP-02-02: every pile restores whole)
   dropsPerLife: 400 };  // drops one character may make within a pile's life (MP-02-03): no single player can hold maxPileItems
+/* QA-1812-01..03 (QA PR #709): what kind of pile a ground pile is. Only 'drop' piles (a character's dropped items, or what did not
+   fit in the pack, game.js dropPile's 'dropped items') take further drops; every special pile keeps its own items, lifetime and
+   rights: a fallen house's ruins (an hour), Tobin's abandoned cargo (he takes back only his own goods), a raider's stolen goods,
+   a pack animal's pack, a GM event chest, a fixture's overflow. 'other': a pile of no known kind (never joined). Saved with the
+   ground row (pk); an older row without it is classified by its name (pileKindOf). */
+export type PileKind = 'drop' | 'ruins' | 'cargo' | 'stolen' | 'pack' | 'gm' | 'fixture' | 'other';
+export const PILE_KINDS: readonly PileKind[] = ['drop', 'ruins', 'cargo', 'stolen', 'pack', 'gm', 'fixture', 'other'];
+/* QA-1812: the kind of a pile that was not given one (a ground row saved before kinds were, or a caller that names none), from
+   the name it was given (world.ts addRemains callers) */
+export function pileKindOf(name: string): PileKind {
+  if (name === 'dropped items') return 'drop';
+  if (name.startsWith(HS.RUINS_PREFIX)) return 'ruins';
+  if (name === "Tobin's cargo") return 'cargo';
+  if (name === 'stolen goods') return 'stolen';
+  if (name === 'pile') return 'fixture';
+  if (name.endsWith('’s pack')) return 'pack';
+  return 'other';   // a GM event chest's name is the GM's own: an old one is never joined, and lies at most a pile's life
+}
 
 export interface Remains {
   kind: 'remains'; nid: number; realmId: string; s: { x: number; y: number; sect: number }; speed: number; changed: boolean; cell: number; slot: number;
   cont: { cid: string; kind: string; items: any[]; ver: number }; name: string; mon: string | null; owner: string | null; ownerName: string | null;
   expires: number; pile: boolean; killer: string | null;
+  /* QA-1812: a pile's kind (PileKind), absent on anything that is not a pile */
+  pk?: PileKind;
   /* MP-02-02: the stable id ('corpse:12', 'pile:40', LIVING_WORLD rule 8), and the world-clock second it decays at, worked
      out once for the tick time in untilOf so an unchanged remains is saved as the same row every time */
   id: string; until: number; untilOf: number;
@@ -54,9 +75,21 @@ export interface Remains {
 /* the public face of an item: its server id, definition, quantity and its other fields (condition, material, quality, magic …) */
 const DENY = new Set(['uid', 'sid', 'id', 'qty']);
 export function publicItem(it: any) { const props: Record<string, unknown> = {}; for (const k of Object.keys(it)) if (!DENY.has(k)) props[k] = it[k]; return { id: it.sid as string, itemDef: it.id as string, qty: it.qty as number, props }; }
-export function inventoryOf(ch: any) {
-  const equip: Record<string, any> = {}; for (const s of Object.keys(ch.equip || {})) equip[s] = ch.equip[s] ? publicItem(ch.equip[s]) : null;
-  return { pack: ch.pack.items.map(publicItem), equip, bank: ch.bank.items.length };
+/* what a player is shown of an item. Poison on food is learned only by Taste Identification (it.tasted) or by eating it, never from the
+   item list; the one who coated it (it.coatBy, a character id) knows. coatBy itself is never shown. publicItem stays the full record
+   (saving, trade fingerprints, GM views); every message to a player goes through shownItem / shownProps. */
+export function shownProps(SF: any, def: string, props: Record<string, unknown> | null | undefined, viewer?: string | null) {
+  if (!props || !('poison' in props || 'coatBy' in props)) return props || {};
+  const o: Record<string, unknown> = Object.assign({}, props); const by = o.coatBy; delete o.coatBy;
+  const d = SF && Object.hasOwn(SF.ITEMS, def) ? SF.ITEMS[def] : null;
+  if (o.poison && (!d || d.use === 'eat') && !(o.tasted || (viewer && by === viewer))) delete o.poison;
+  return o;
+}
+export function shownItem(SF: any, it: any, viewer?: string | null) { const p = publicItem(it); p.props = shownProps(SF, p.itemDef, p.props, viewer); return p; }
+export function inventoryOf(ch: any, SF?: any, viewer?: string | null) {
+  const show = (it: any) => SF ? shownItem(SF, it, viewer) : publicItem(it);
+  const equip: Record<string, any> = {}; for (const s of Object.keys(ch.equip || {})) equip[s] = ch.equip[s] ? show(ch.equip[s]) : null;
+  return { pack: ch.pack.items.map(show), equip, bank: ch.bank.items.length };
 }
 /* worn pieces as the appearance code wants them (gateway wornOf, for other players' look) */
 export function wornOf(ch: any) { const o: Record<string, any> = {}; for (const s of Object.keys(ch.equip || {})) { const it = ch.equip[s]; if (it) o[s] = Object.assign(publicItem(it).props, { id: it.id }); } return o; }

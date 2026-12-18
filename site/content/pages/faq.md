@@ -1,5 +1,6 @@
 ---
 title: Frequently asked questions
+description: Answers to common questions about Anniabreen Online: what kind of game it is, full loot and PvP, new players, devices and saves.
 slug: faq
 voice: editorial
 status: [playable-offline, online-verified, in-testing, coming-soon]

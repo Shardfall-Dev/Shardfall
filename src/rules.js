@@ -33,7 +33,7 @@ SF.SLOTS = Infinity;                                                      // no 
    slows or speeds up the whole world together and keeps chases and fights in balance. Walk 4.1 tiles/s, run 5.3 (UO's on-foot run
    is about 5 tiles/s). It was 1.5 before v0.82 (walk 6.15). shared/movement.js keeps the same number for the server (a test checks). */
 SF.MOVE_SCALE = 1.0;
-SF.WALK = 4.1; SF.SPRINT = 5.3; SF.SPRINT_DRAIN = 5; SF.STAM_REGEN = 5; SF.STAM_REGEN_COMBAT = 3; SF.STAM_DELAY = 0.75;   // sprint drain per second: 7 before v0.82 (owner: a bit lower stamina use)
+SF.WALK = 4.1; SF.SPRINT = 5.3; SF.SPRINT_DRAIN = 0.4; SF.STAM_REGEN = 5; SF.STAM_REGEN_COMBAT = 3; SF.STAM_DELAY = 0.75;   // run drain per second: 7 before v0.82, 5 until vNEXT (owner 12-18: "I can run like 3 meters"). Classic feel: an unburdened run costs little (a 25-Dex character runs ~330 m on a full bar, a 10-Dex mage ~130 m); weight is the limit (SF.EQ.ENCUMBRANCE stam)
 
 /* ---------------- skills: the 49 classic skills of UO The Second Age (docs/skills/T2A_SKILL_PARITY_v1.md) ----------------
    One authoritative registry. Each row: id, display name, classic skill-window group, active (has a use button), target mode,
