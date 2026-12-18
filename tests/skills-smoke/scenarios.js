@@ -53,8 +53,13 @@
   run('stealing: an item leaves their pack and never comes back as loot', () => {
     set('stealing', 100); const m = near('smuggler', 1.2, 0); m.state = 'idle'; m.pacified = S.GT + 99; const pack = S.npcPack(m); const n0 = pack.items.reduce((a, i) => a + i.qty, 0); const mine0 = P.pack.items.reduce((a, i) => a + i.qty, 0);
     rng0(); S.stealStart(m, pack.items[0]); step(1.2); const n1 = pack.items.reduce((a, i) => a + i.qty, 0);
-    const stolen = n0 - n1; S.killMon(m, P); const body = S.ents.find(e => e.kind === 'corpse' && e.mon === 'smuggler' && Math.hypot(e.x - m.x, e.y - m.y) < .1); const inBody = body ? body.cont.items.filter(i => !(i.unid && (i.magic || i.charm))).reduce((a, i) => a + i.qty, 0) : -1;   // UOR-7: the tier drop (rolled with the dice at 0) is not from the pack
-    return { ok: stolen > 0 && inBody === n1, stolen, n1, inBody, log: lastLog(2) }; });
+    const stolen = n0 - n1, left = new Set(pack.items.map(i => i.uid)), mine = new Set(P.pack.items.map(i => i.uid)); S.killMon(m, P); const body = S.ents.find(e => e.kind === 'corpse' && e.mon === 'smuggler' && Math.hypot(e.x - m.x, e.y - m.y) < .1);
+    /* the body is what was left in the pack, by item identity, plus what the kill itself rolls (UOR-7 tier drops, SBX-9 rares: with the dice at 0 the
+       Hearthwake winter rare always drops in December). Counting every item made this fail on the calendar, not on a duplicate. */
+    const fromPack = body ? body.cont.items.filter(i => left.has(i.uid)) : [], inBody = fromPack.reduce((a, i) => a + i.qty, 0);
+    const back = body ? body.cont.items.filter(i => mine.has(i.uid)).length : -1, rolled = body ? body.cont.items.filter(i => !left.has(i.uid)).map(i => i.id) : [];
+    const rolledOk = rolled.every(id => /^rare_/.test(id) || (body.cont.items.find(i => i.id === id) || {}).unid);
+    return { ok: stolen > 0 && inBody === n1 && back === 0 && rolledOk, stolen, n1, inBody, back, rolled, log: lastLog(2) }; });
   run('poisoning: a blade takes charges by strength; the potion is used', () => {
     set('poisoning', 60); P.equip.weapon = SF.newItem('dagger', 1, { cond: 100 }); S.weaponChanged && S.weaponChanged(); SF.addItem(P.pack, SF.newItem('venom', 1)); const pot = P.pack.items.find(i => i.id === 'venom');
     rng0(); S.poisonApply(pot.uid, 'weapon'); step(2.2); const w = P.equip.weapon;
