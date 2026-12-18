@@ -162,6 +162,12 @@ export interface Target {
   release?: { build?: string; rules: string };   // the release the server's page was built from (else this checkout's)
   origin?: string;              // the Origin the realm allows (its PUBLIC_URL; else base)
   cookie?: string;              // the session cookie's name: sf_session, or __Host-sf_session on an https realm (server/src/config cookiePrefix)
+  /* reuse: how many characters the server holds in the world now (playing, or lingering after a logout, D-05), and the longest a
+     character stays after its player has gone (the realm's LOGOUT_LINGER_SECONDS, with a margin). The stake is written straight to the
+     database before a bot logs in; a character the server still holds is rewritten from its memory (Characters.writeItems), so a stake
+     written under it never enters the game (the 12-18 soak's three "missing" spyglasses). Population.settle waits for both. */
+  inWorld?: () => Promise<number>;
+  lingerSeconds?: number;
 }
 
 /* ---------- seeded randomness (the same generator as the conservation harness) ---------- */
@@ -304,6 +310,7 @@ type Job = (k: number) => boolean;
 
 /* ---------- one bot ---------- */
 export class Bot {
+  staked = false; welcomed = false;   // the population wrote a stake for this character before it logged in; its first welcome came
   ws: WebSocket | null = null; ready = false; leaving = false; x = 0; y = 0; ghost = false; dir: number;
   seen = new Map<number, Seen>(); pack: { id: string; itemDef: string; qty: number }[] = []; bank: { id: string; itemDef: string }[] = [];
   failed = ''; dropped = false; redoAt = 0; redoing = false; keeper = 0; moveOn = false; faces: Face[] = []; seq = 0; req = 0; target = 0; war = false; mining = false; nextAct = 0; nextChurn = 0; helloAt = 0; avoid = new Map<number, number>();
@@ -370,7 +377,10 @@ export class Bot {
     const p = m.p || {};
     if (DEBUG_ROLE === this.role && !['state', 'actor.enter', 'actor.leave', 'folk', 'say', 'tiles'].includes(m.type)) console.log(`[${this.role} ${this.i}]`, JSON.stringify(m).slice(0, 300));
     switch (m.type) {
-      case 'welcome': this.ready = true; this.t.welcomes++; this.t.welcomeMs.push(Date.now() - this.helloAt); this.shut = new Set(Array.isArray(p.doors) ? p.doors : []);
+      case 'welcome':
+        /* the first welcome of a character staked in the database: a body the server still held (resumed) never got the stake */
+        if (!this.welcomed && this.staked && p.resumed) this.t.errors['stake_in_live_body'] = (this.t.errors['stake_in_live_body'] || 0) + 1;
+        this.welcomed = true; this.ready = true; this.t.welcomes++; this.t.welcomeMs.push(Date.now() - this.helloAt); this.shut = new Set(Array.isArray(p.doors) ? p.doors : []);
         if (p.character && p.character.name) this.myName = p.character.name;
         if (this.role === 'houser' && !this.house && Array.isArray(p.houses)) { const h = p.houses.find((x: any) => x.owner === this.myName); if (h) this.house = { id: h.id, plan: h.plan, x: h.x, y: h.y, side: h.side }; }
         break;
@@ -1514,6 +1524,7 @@ export class Population {
     /* one stack per tool: an existing pack stack (the starter kit's, or what an earlier run left) is topped up to the stake, else a new
        stack goes in at its own position */
     let pos = 80;
+    let staked = false;
     const tools = [...((this.o.tools && this.o.tools[role]) || TOOLS[role] || [])]; if (role === 'houser' && site) tools.push([HO.deedId(site.plan), 1]);
     for (const [d, q] of extra) { const k = tools.findIndex(t => t[0] === d); if (k >= 0) tools[k] = [d, Math.max(tools[k][1], q)]; else tools.push([d, q]); }
     for (const [def, qty] of tools) {
@@ -1521,18 +1532,18 @@ export class Population {
       if (SINGLES.has(def)) {   // GA2: an item that never stacks (a dagger) goes in one to a row, topped up to the stake
         const have = (await tg.db.query(`select count(*)::int as n from game.items where character_id = $1 and container = 'pack' and item_def = $2`, [id, def])).rows[0].n;
         for (let k = have; k < qty; k++) await tg.db.query(`insert into game.items (character_id, container, slot, position, item_def, qty, props) values ($1, 'pack', null, $2, $3, 1, '{}')`, [id, pos + k, def]);
-        pos += qty; if (qty > have) this.t.seeded[def] = (this.t.seeded[def] || 0) + qty - have; continue;
+        pos += qty; if (qty > have) { this.t.seeded[def] = (this.t.seeded[def] || 0) + qty - have; staked = true; } continue;
       }
       const was = (await tg.db.query(`select id, qty from game.items where character_id = $1 and container = 'pack' and item_def = $2 order by position limit 1`, [id, def])).rows[0];
       if (was) await tg.db.query(`update game.items set qty = greatest(qty, $2) where id = $1`, [was.id, qty]);
       else await tg.db.query(`insert into game.items (character_id, container, slot, position, item_def, qty, props) values ($1, 'pack', null, $2, $3, $4, '{}')`, [id, pos, def, qty]);
       const added = was ? Math.max(0, qty - Number(was.qty)) : qty;
       if (!added) continue;
-      this.t.seeded[def] = (this.t.seeded[def] || 0) + added;
+      this.t.seeded[def] = (this.t.seeded[def] || 0) + added; staked = true;
       /* gold put in a pack is a source in the economy journal (MP-02-04), so the run's gold audit stays exact holder by holder */
       if (def === 'gold') await tg.db.query(`insert into game.econ_journal (tx_id, realm_id, at, op, actor, category, gold, moves) values (gen_random_uuid(), $1, now(), 'loadbot.seed', $2::uuid, 'loadbot', $3::bigint, jsonb_build_object($4::text, $3::bigint))`, [REALM, id, added, id]);
     }
-    const b = new Bot(i, role, id!, cookie, tg.base, r, this.t, home); b.headers = H; b.origin = tg.origin || ''; b.rel = tg.release || null; b.shrine = (P.T.shrines || []).map((x: any) => ({ x: x.x + .5, y: x.y + .5 })).sort((p, q) => Math.hypot(p.x - home.x, p.y - home.y) - Math.hypot(q.x - home.x, q.y - home.y))[0] || P.quay;
+    const b = new Bot(i, role, id!, cookie, tg.base, r, this.t, home); b.staked = staked; b.headers = H; b.origin = tg.origin || ''; b.rel = tg.release || null; b.shrine = (P.T.shrines || []).map((x: any) => ({ x: x.x + .5, y: x.y + .5 })).sort((p, q) => Math.hypot(p.x - home.x, p.y - home.y) - Math.hypot(q.x - home.x, q.y - home.y))[0] || P.quay;
     b.pl = P; b.post = home; if (huntK >= 0) { b.huntSpot = P.huntAt[huntK]; b.spots = P.huntAt; } else if (tameK >= 0) { b.huntSpot = P.tameAt[tameK]; b.spots = P.tameAt; }
     if (role === 'miner') b.faces = P.faces;
     if (role === 'crafter') b.faces = P.forgeFaces;
@@ -1563,8 +1574,26 @@ export class Population {
   private sides() { for (const b of this.bots) if (b.role === 'pvp') { const me = this.pvpSide.get(b.characterId)!; b.foes = new Set([...this.pvpSide].filter(([, s]) => (s >> 1) === (me >> 1) && s !== me).map(([c]) => c)); } }
 
   /* grow to n bots (created and connected in small batches so the server sees logins as a ramp, not a wall) */
+  /* reuse (a hosted realm): the bot characters of the run before may still be in the world, lingering after its closing reload (D-05:
+     5 minutes on staging). Nothing is written to a character before they have gone: wait until the server holds no character in the
+     world, or, if it never gets there (a tester is on) or cannot be asked, until the longest linger has passed since this run began
+     (the run before had ended, and its bots left, before this process started). */
+  settledS: number | null = null; private settling: Promise<void> | null = null; private born = Date.now();
+  settle() {
+    if (!this.target.reuse) return Promise.resolve();
+    return this.settling || (this.settling = (async () => {
+      const t0 = Date.now(), until = this.born + (this.target.lingerSeconds ?? 330) * 1000;
+      while (!this.stopped && Date.now() < until) {
+        const n = this.target.inWorld ? await this.target.inWorld().catch(() => -1) : -1;
+        if (n === 0) break;
+        await sleep(Math.min(2000, Math.max(0, until - Date.now())));
+      }
+      this.settledS = Math.round((Date.now() - t0) / 1000);
+    })());
+  }
   async grow(n: number, batch = 10) {
     this.patient = true;
+    await this.settle();
     while (this.bots.length < n) {
       const k = Math.min(batch, n - this.bots.length), start = this.bots.length;
       const made = await Promise.all(Array.from({ length: k }, (_, j) => this.make(start + j)));
@@ -1579,6 +1608,7 @@ export class Population {
      counted (create_<status>, no_welcome), not thrown: the runner judges the storm by them and by the login times */
   async storm(n: number) {
     this.patient = false;
+    await this.settle();
     const k = n - this.bots.length, start = this.bots.length;
     const made = (await Promise.allSettled(Array.from({ length: k }, (_, j) => this.make(start + j)))).flatMap(x => x.status === 'fulfilled' ? [x.value] : []);
     const ok = await Promise.all(made.map(b => b.connect()));
