@@ -28442,6 +28442,12 @@ function placePanel(fresh) {
     if (obr.top < VH / 2) top = Math.max(top, obr.bottom + 2); else bot = Math.max(bot, VH - obr.top + 2);
     el.style.maxHeight = Math.max(180, Math.min(PANEL_MAXH[kind] || 1e4, (VH - top - bot - 12) / k)) + 'px'; w = el.offsetWidth * k; h = el.offsetHeight * k;
   }
+  /* QA 2026-12-18: on a screen at least 600 px tall (Steam Deck and up) a window that would cover part of the hotbar sits above it
+     (the backpack hid slots 6-12 at 1280x800); landscape phones keep their own rules */
+  const hb = VH >= 600 && document.getElementById('abar'), hbr = hb && !hb.hidden ? hb.getBoundingClientRect() : null;
+  if (hbr && hbr.height && hbr.top > VH / 2 && px < hbr.right && px + w > hbr.left && VH - hbr.top + 2 > bot) {
+    bot = VH - hbr.top + 2; el.style.maxHeight = Math.max(180, Math.min(PANEL_MAXH[kind] || 1e4, (VH - top - bot - 12) / k)) + 'px'; w = el.offsetWidth * k; h = el.offsetHeight * k;
+  }
   /* QA-434 W4: on a landscape phone a window never covers the player frame (HP, stamina, mana): it starts right of it and narrows to stay left of the action buttons */
   const me = VH < 520 && kind !== 'bag' && $('#me') && $('#me').getBoundingClientRect();
   if (me && me.width && p.x < me.right + 6 && top + 4 < me.bottom) { let lim = VW - SAFE.r - 4; const act = $('#act');
