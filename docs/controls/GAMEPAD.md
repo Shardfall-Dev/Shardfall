@@ -54,6 +54,7 @@ and says so when pressed.
 | RB + D-pad | previous (left), next (right), nearest (up), last hostile (down) |
 | RB + right stick | the hostile in that direction on the screen (selection only) |
 | LB + D-pad | party member (up), your pet (down), previous / next friend |
+| LB + right stick | the person in that direction on the screen: townsfolk, other players, your hireling (selection only; QA PR #690) |
 | LB + RB + D-pad left / right | previous / next set |
 | LB + RB + B / Y / A / X / up / down | backpack / character / skills / spellbook / journal / say something |
 | Right stick | window highlight; with a ground cursor (thrown flask, ground spell, herding) moves the aim circle, A places it |

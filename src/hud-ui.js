@@ -14,9 +14,22 @@ function popOpen(id, close) { popDrop(id); UIPOP.stack.push({ id, close }); }
 function popDrop(id) { const i = UIPOP.stack.findIndex(p => p.id === id); if (i >= 0) UIPOP.stack.splice(i, 1); }
 function popClose(id) { const p = UIPOP.stack.find(q => q.id === id); if (p) { popDrop(id); p.close(); } }
 const popTop = () => UIPOP.stack[UIPOP.stack.length - 1] || null;
-/* Escape: the newest popup first; the game's own handler (panels, screens, cancel, clear target) only sees it when none is open */
+/* Escape, QA-11 (PR #690): a spell held or being prepared, or a skill or throw waiting for its target, is what Escape means first,
+   as in the classic client: the first press lets it go (the same Cancel, with its usual cost), even with the backpack, a popup or any
+   window open; the next press closes those. A text field being typed in or a key being chosen keeps Escape for itself. */
+function escTargeting(e) {
+  if (!P || P.ghost || (e && e.target && e.target.matches && e.target.matches('input,select,textarea')) || (typeof kbListening === 'function' && kbListening())) return false;
+  if (P.prep || P.held) { cancelCast(); return 'spell'; }
+  if (typeof ONW !== 'undefined' && ONW) return false;   // online the server owns every other cursor
+  if (PICKT && GT <= PICKT.until) { PICKT = null; log('Target cancelled.', '#a8a8a8'); return 'pick'; }
+  if (AIM) { AIM = null; log('Target cancelled.', '#a8a8a8'); return 'aim'; }
+  return false;
+}
+/* then the newest popup; the game's own handler (panels, screens, cancel, clear target) only sees it when none is open */
 addEventListener('keydown', e => {
-  if (e.key !== 'Escape' || !P) return; const top = popTop(); if (!top) return;
+  if (e.key !== 'Escape' || !P) return;
+  if (escTargeting(e)) { e.preventDefault(); e.stopImmediatePropagation(); if (typeof refreshHud === 'function') refreshHud(); return; }
+  const top = popTop(); if (!top) return;
   e.preventDefault(); e.stopImmediatePropagation(); popDrop(top.id); top.close(); snd('ui.close');
 }, true);
 /* a press outside an open popup closes it; on the game world it does nothing else (no walk, no target, no attack) */
@@ -283,4 +296,4 @@ function escapeWorld() {
 }
 
 /* test hook additions (see tests/ui-smoke) */
-if (window.__SF) Object.assign(window.__SF, { UIPOP, IPOP, TGT, TARGET_RETAIN, openItemPop, closeItemPop, refreshItemPop, tgtClear, tgtTrack, combatTarget, interactTarget, isValuable, escapeWorld, renderTarget: () => renderTarget(), closePanel: () => closePanel(), refreshHud: () => refreshHud(), get bagUid() { return bagUid; } });   // the wrapped versions
+if (window.__SF) Object.assign(window.__SF, { escTargeting, UIPOP, IPOP, TGT, TARGET_RETAIN, openItemPop, closeItemPop, refreshItemPop, tgtClear, tgtTrack, combatTarget, interactTarget, isValuable, escapeWorld, renderTarget: () => renderTarget(), closePanel: () => closePanel(), refreshHud: () => refreshHud(), get bagUid() { return bagUid; } });   // the wrapped versions

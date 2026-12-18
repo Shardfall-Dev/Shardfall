@@ -16,6 +16,7 @@ const TU = { swallow: false, touching: false, sheet: null, lp: null, kbd: 0 };
 #tusheet .tug button{min-height:48px;padding:2px;border-radius:5px;border:1px solid #120b05;background:#2c1d10;box-shadow:0 0 0 1px #6b5230;color:#f2dfa8;font:700 11px/1.05 var(--px);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;touch-action:manipulation}
 #tusheet .tug button small{font:9px/1 var(--wsans,system-ui);color:#a8977a;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #tusheet .tug button:active{box-shadow:0 0 0 1px #ffd060}
+#tusheet .tug button.tufull{background:#3a2412}#tusheet .tug button .tutag{color:#d8a860;font-size:8px}#tusheet .tug2{display:flex;gap:6px}#tusheet .tug2 .tux{flex:1}
 #tusheet .tux{margin-top:6px;width:100%;min-height:44px;border-radius:5px;border:1px solid #6b5230;background:#2c1d10;color:#f2dfa8;font:12px var(--px);cursor:pointer}
 #qb .tuadd{min-height:44px}
 @media (max-height:520px){body.padon:has(#abar.two) #log{max-height:calc(100dvh - env(safe-area-inset-bottom) - 330px)}}   /* a controller's diamonds and their badges own the corners: the log ends above them */
@@ -32,15 +33,26 @@ function tuEntryOf(el) {
   if (!h || !h.id) return null; const a = typeof actionOf === 'function' ? actionOf(h.id) : null; if (!a || !a.bar) return null;
   return { entry: { k: a.bar.k, id: a.bar.id }, name: h.name || a.n, id: h.id };
 }
-function tuSheetClose() { if (TU.sheet) { TU.sheet.remove(); TU.sheet = null; } ABX.addOpen = false; }
+function tuSheetClose() { if (TU.sheet) { TU.sheet.remove(); TU.sheet = null; } ABX.addOpen = false; TU.undo = null; if (typeof popDrop === 'function') popDrop('tusheet'); }
 function tuAddSheet(entry, name, near) {
   tuSheetClose(); abPickClose(); abTipHide(); ABX.addOpen = true; hotbarFill(P);
   const m = document.createElement('div'); m.id = 'tusheet'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Add ' + name + ' to the action bar');
-  let g = ''; for (let i = 0; i < HOTBAR_SLOTS; i++) { const inf = abInfo(P.hotbar[i]), kl = abKeyLabel(i); g += `<button type="button" data-slot="${i}" aria-label="Slot ${i + 1}${inf ? ', now ' + esc(inf.name) : ', empty'}">${esc(kl || String(i + 1))}<small>${inf ? esc(inf.name) : 'empty'}</small></button>`; }
-  m.innerHTML = `<h4>Add ${esc(name)} to the bar</h4><p>Choose a slot. It is a shortcut only: nothing moves or is used up.</p><div class="tug">${g}</div><button type="button" class="tux" data-x="close">Cancel</button>`;
+  /* QA-17 (PR #690): every slot shows what it holds (a filled one is marked "replace", the same thing "already here"); a filled slot
+     is replaced at once, without a confirmation, and the sheet then says what was there and offers Undo */
+  const same = s => !!s && s.k === entry.k && s.id === entry.id && (entry.k !== 'eq' || s.ref === entry.ref);
+  let g = ''; for (let i = 0; i < HOTBAR_SLOTS; i++) { const s = P.hotbar[i], inf = abInfo(s), kl = abKeyLabel(i), tag = !inf ? '' : same(s) ? 'already here' : 'replace';
+    g += `<button type="button" data-slot="${i}" class="${inf && !same(s) ? 'tufull' : ''}" aria-label="Slot ${i + 1}${inf ? ', now ' + esc(inf.name) + (tag === 'replace' ? ', replace it' : ', already here') : ', empty'}" title="${inf ? esc(inf.name) + ' (' + tag + ')' : 'empty'}">${esc(kl || String(i + 1))}<small>${inf ? esc(inf.name) : 'empty'}</small>${inf ? '<small class="tutag">' + tag + '</small>' : ''}</button>`; }
+  m.innerHTML = `<h4>Add ${esc(name)} to the bar</h4><p>Choose a slot. It is a shortcut only: nothing moves or is used up. A filled slot is replaced.</p><div class="tug">${g}</div><button type="button" class="tux" data-x="close">Cancel</button>`;
   document.body.appendChild(m); TU.sheet = m; abApplyLayout();
   m.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.x === 'close') return tuSheetClose();
-    if (b.dataset.slot !== undefined) { const i = +b.dataset.slot, was = abInfo(P.hotbar[i]); abSet(i, entry); tuSheetClose(); log(name + ' is on slot ' + (i + 1) + (was ? ' (it was ' + was.name + ')' : '') + '.'); try { snd('ui.click'); } catch (_) { } } });
+    if (b.dataset.x === 'undo' && TU.undo) { const u = TU.undo; TU.undo = null; abSet(u.i, u.was); tuSheetClose(); log('Slot ' + (u.i + 1) + ' holds ' + u.wasName + ' again.'); return; }
+    if (b.dataset.slot !== undefined) { const i = +b.dataset.slot, prev = P.hotbar[i] ? Object.assign({}, P.hotbar[i]) : null, was = abInfo(prev); abSet(i, entry);
+      log(name + ' is on slot ' + (i + 1) + (was && !same(prev) ? ' (it replaced ' + was.name + ')' : '') + '.'); try { snd('ui.click'); } catch (_) { }
+      if (!was || same(prev)) return tuSheetClose();
+      TU.undo = { i, was: prev, wasName: was.name };
+      m.innerHTML = `<h4>Slot ${i + 1}: ${esc(name)}</h4><p class="tudone">Slot ${i + 1} now holds ${esc(name)}. It replaced ${esc(was.name)}.</p><div class="tug2"><button type="button" class="tux" data-x="undo">Undo</button><button type="button" class="tux" data-x="close">Done</button></div>`;
+      const d = m.querySelector('[data-x=close]'); if (d) d.focus({ preventScroll: true }); } });
+  if (typeof popOpen === 'function') popOpen('tusheet', tuSheetClose);   // Escape (and the controller's B) closes the sheet first, before the window under it
   const w = Math.min(318, innerWidth * .94), h = m.offsetHeight, r = near && near.getBoundingClientRect ? near.getBoundingClientRect() : null;
   m.style.left = Math.max(4, Math.min(innerWidth - w - 4, r ? r.left + r.width / 2 - w / 2 : (innerWidth - w) / 2)) + 'px';
   m.style.top = Math.max(4, Math.min(innerHeight - h - 4, r ? r.bottom + 6 : (innerHeight - h) / 2)) + 'px';

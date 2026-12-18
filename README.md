@@ -4,6 +4,17 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Player experience QA II fixes (PR #690: QA-11 to QA-18)
+
+- **Escape** lets go of a held spell, a spell being prepared, or a skill waiting for its target first, as in the classic client, even with the backpack, spellbook, a popup or any window open. The next press closes the window. The controller's B does the same. A text field keeps Escape for itself.
+- **Next person** (Shift+E; also Previous person and Next anyone, unbound): townsfolk, guards, merchants, adventurers, your hireling and other players. Q is labelled **Next hostile** everywhere. With no hostile near, Q points to Shift+E. Controller: hold LB and push the right stick to pick the person that way.
+- Speech bubbles are part of the overhead label layout, so bubbles and names no longer overlap.
+- Someone's paper doll opens below the minimap, not over it, and names and titles a townsperson as the target card does ("Pilgrim", not the clothing family "Villager").
+- A stack's weight "each" is the item's own (bandages: 0.05 for 1, 19 or 100), not the rounded stack total divided back.
+- The slot sheet marks each slot "replace", "already here" or "empty". Replacing a slot says what it replaced and offers Undo.
+- Closing the backpack clears its search. A narrowed backpack says how many stacks it shows, with **Show everything**.
+- New `tests/keys-smoke/qa690.py` (in `run.py`): keys, mouse, touch and a stand-in gamepad. Results: `docs/qa/2026-12-18-player-experience-ii-results.md`.
+
 ## vNEXT — Phone overlaps in the new controls (controls QA gaps 1 to 3)
 
 - The Pets window opens above the phone action bar and its Last / Target / Self strip, left of the minimap; its list scrolls inside the room left. A window you moved keeps your place.

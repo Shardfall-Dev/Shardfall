@@ -203,7 +203,10 @@ function pdCharOf(e) {
   }
   const D = SF.WARDROBE && SF.WARDROBE.resolve(e, wdCtx(e)); if (!D) return null;
   const look = wdLook(D); if (D.palette && D.palette.p) look.clothingColor = pdNearestCloth(D.palette.p);
-  return { look, equip: wdEquip(D), royal: e.role === 'king', ghost: false, name: e.name, title: e.title || pdRoleName(D.role, D.rank) };
+  /* QA-15 (PR #690): a townsperson is named and titled here exactly as on the target card (hud-ui.js npcLabel: "Rosamund Thorne",
+     "Pilgrim"), not by the wardrobe's clothing family ("Villager") */
+  const nl = e.kind === 'npc' && !e.title && typeof npcLabel === 'function' ? npcLabel(e) : null;
+  return { look, equip: wdEquip(D), royal: e.role === 'king', ghost: false, name: nl ? nl[0] : e.name, title: e.title || (nl ? nl[1] : pdRoleName(D.role, D.rank)) };
 }
 const pdRoleName = (r, rank) => { const s = String(rank || r || '').replace(/[_-]+/g, ' ').trim(); return s ? s[0].toUpperCase() + s.slice(1) : ''; };
 function pdNearestCloth(hex) {   // the wardrobe's palette colour → the closest creator shirt colour (the painting's tunic recolour takes creator ids)
@@ -247,8 +250,13 @@ function renderPdWin(w) {
 const pdKey = el => el.id;
 function pdPlace(w, prev) {
   if (typeof winFreePlace === 'function' && winFreePlace(w.el, pdKey(w.el))) return;
-  if (!prev) return; const r = prev.el.getBoundingClientRect(), me = w.el.getBoundingClientRect();
-  const x = Math.max(4, Math.min(r.left - 28, innerWidth - me.width - 4)), y = Math.max(4, Math.min(r.top + 28, innerHeight - 60));
+  const me = w.el.getBoundingClientRect(); let x = me.left, y = me.top;
+  if (prev) { const r = prev.el.getBoundingClientRect(); x = Math.max(4, Math.min(r.left - 28, innerWidth - me.width - 4)); y = Math.max(4, Math.min(r.top + 28, innerHeight - 60)); }
+  /* QA-13 (PR #690): never over the minimap and the menu button (the stylesheet's place is under the top right corner, but the
+     desktop minimap is taller than that): it starts just below them */
+  const tr = document.getElementById('topr'), t = tr && tr.getBoundingClientRect();
+  if (t && t.width && x < t.right && x + me.width > t.left && y < t.bottom + 6) y = Math.min(t.bottom + 8, Math.max(4, innerHeight - 60));
+  if (!prev && y === me.top) return;   // its own place is clear: leave the stylesheet's
   Object.assign(w.el.style, { left: Math.round(x) + 'px', top: Math.round(y) + 'px', right: 'auto' });
 }
 if (typeof winFree === 'function') winFree('.pdwin', '.pdh', pdKey, true);

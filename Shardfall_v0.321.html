@@ -22854,9 +22854,13 @@ function npOverlay(g, S) {
     const lb = L[n] || (L[n] = {}); n++;
     lb.e = e; lb.x = Math.round(x); lb.y = Math.round(top); lb.text = text; lb.color = r.color; lb.glow = typeof owStdCarrier === 'function' && !!owStdCarrier(e); lb.bar = bar; lb.tele = tele; lb.say = say; lb.dim = (self && !!P.hidden) || (!!e.ghost && !self);   // BW-06: glow = a standard bearer's name glows purple
     lb.w = Math.max(text ? npW(font, text) + 4 : 0, bar ? 36 : 0, tele ? 12 : 0); lb.h = (text ? fs + 2 : 0) + (bar ? 6 : 0) + (tele ? 18 : 0);
+    if (say) {   // QA-12 (PR #690): the speech bubble is part of the label's box, so bubbles and names step out of each other's way too
+      g.font = `13px ${PXF}`; if (e.say._w !== e.say.t) { e.say._w = e.say.t; e.say._l = CHATR.wrap(e.say.t, s => g.measureText(s).width, 190); }
+      lb.sw = Math.max(...e.say._l.map(s => g.measureText(s).width)) + 12; lb.sh = e.say._l.length * 16 + 4; lb.w = Math.max(lb.w, lb.sw); lb.h += lb.sh + 1; g.font = font;
+    }
     lb.pri = sel ? 0 : self ? 1 : (tele || (e.kind === 'mon' && e.target === P)) ? 2 : isC ? 4 : 3; lb.d = Math.round(Math.hypot(e.x - P.x, e.y - P.y) * 100); lb.key = String(e.actorId || e.aid || e.id || e.name || ''); lb.oy = 0; lb.crowded = false;
   }
-  L.length = n; NPL.layout(L, { gap: 1, maxShift: 6 }); NPM.shown = n;
+  L.length = n; NPL.layout(L, { gap: 1, maxShift: 10 }); NPM.shown = n;
   g.textAlign = 'center'; g.lineJoin = 'round';
   for (const lb of L) {
     const e = lb.e; let b = lb.y - lb.oy; g.globalAlpha = lb.dim ? .6 : lb.crowded ? .8 : 1;
@@ -22864,8 +22868,8 @@ function npOverlay(g, S) {
     if (lb.text) { g.font = font; g.textBaseline = 'bottom'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,10,.92)'; if (lb.glow) { g.save(); g.shadowColor = '#b070ff'; g.shadowBlur = 10; g.strokeText(lb.text, lb.x, b + 1); g.restore(); } else g.strokeText(lb.text, lb.x, b + 1); g.fillStyle = lb.color; g.fillText(lb.text, lb.x, b + 1); b -= fs + 2; }
     if (lb.tele) { g.font = `bold 18px ${PXF}`; g.textBaseline = 'bottom'; g.lineWidth = 3; g.strokeStyle = '#000'; g.strokeText('!', lb.x, b + 2); g.fillStyle = '#ff5040'; g.fillText('!', lb.x, b + 2); b -= 18; }
     g.textBaseline = 'alphabetic';
-    if (lb.say) { g.globalAlpha = 1; g.font = `13px ${PXF}`; const sp = !!e.say.spoken; if (e.say._w !== e.say.t) { e.say._w = e.say.t; e.say._l = CHATR.wrap(e.say.t, s => g.measureText(s).width, 190); }
-      const ls = e.say._l, lh = 16, tw = Math.max(...ls.map(s => g.measureText(s).width)) + 12, th = ls.length * lh + 4, ty = b - 6 - th + 18; g.fillStyle = sp ? 'rgba(20,16,6,.9)' : 'rgba(14,20,36,.88)'; g.fillRect(lb.x - tw / 2, ty - 13, tw, th); g.strokeStyle = sp ? '#ffd060' : '#c8a860'; g.lineWidth = 1; g.strokeRect(lb.x - tw / 2 + .5, ty - 12.5, tw - 1, th - 1); g.fillStyle = sp ? '#fff2b8' : '#f2ecdc'; ls.forEach((l, i) => g.fillText(l, lb.x, ty + i * lh)); }
+    if (lb.say) { g.globalAlpha = 1; g.font = `13px ${PXF}`; const sp = !!e.say.spoken;
+      const ls = e.say._l, lh = 16, tw = lb.sw, th = lb.sh, ty = b - 6 - th + 18; g.fillStyle = sp ? 'rgba(20,16,6,.9)' : 'rgba(14,20,36,.88)'; g.fillRect(lb.x - tw / 2, ty - 13, tw, th); g.strokeStyle = sp ? '#ffd060' : '#c8a860'; g.lineWidth = 1; g.strokeRect(lb.x - tw / 2 + .5, ty - 12.5, tw - 1, th - 1); g.fillStyle = sp ? '#fff2b8' : '#f2ecdc'; ls.forEach((l, i) => g.fillText(l, lb.x, ty + i * lh)); }
   }
   g.globalAlpha = 1; g.textBaseline = 'alphabetic';
 }
@@ -27087,6 +27091,9 @@ bagIcon = function (it, size) {
 
 /* ---------- item tooltips: one builder for the backpack, paper doll, crafting, vendor and loot windows ---------- */
 const f1w = v => (Math.round(v * 10) / 10).toFixed(1);
+/* QA-14 (PR #690): one item's weight, from the item itself (never the rounded stack total divided back), with enough places to be
+   the same for 1, 19, 20 or 100 of them: 0.05 stays 0.05 */
+const fUnitW = v => !(v > 0) ? '0.0' : v >= .1 ? f1w(v) : v >= .01 ? String(+v.toFixed(2)) : v >= .001 ? String(+v.toFixed(3)) : '<0.001';
 const sgn = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + f1w(Math.abs(v)).replace(/\.0$/, '');
 const dmgRange = (w, sc) => { const lo = w.dmg[0], hi = w.dmg[1]; return sc ? [Math.floor(lo * sc), Math.floor(hi * sc)] : [lo, hi]; };
 /* the compact V1.1 weapon lines: skill and hands, damage and its types, speed, reach, the innate property and the automatic proc.
@@ -27115,7 +27122,7 @@ function tipLines(it) {
     if (w.proc) L.push(['Automatic', SF.PROC.describe(w)]); if (w.poison) L.push(['Venom', 'can carry poison']); }
   else if (d.legacy) L.push(['Old suit', 'Converted to pieces when your save loads']);
   else L.push(['Type', cap1(d.cat || 'item') + (it.qty > 1 ? ' · ' + it.qty : '')]);
-  L.push(['Weight', f1w(SF.itemWt(it)) + (it.qty > 1 ? ' (' + f1w(SF.itemWt(it) / it.qty) + ' each)' : '')]);
+  L.push(['Weight', f1w(SF.itemWt(it)) + (it.qty > 1 ? ' (' + fUnitW(SF.unitWt(Object.assign({}, it, { items: null }))) + ' each)' : '')]);
   const req = EQ.strReq(it); if (req) L.push(['Required Strength', String(req), P && P.str < req ? 'bad' : '']);
   if (d.dex) L.push(['Dexterity modifier', String(d.dex)]);
   if (d.med) L.push(['Meditation', '−' + Math.round(d.med * 100) + '% mana regeneration']);
@@ -27508,7 +27515,9 @@ function bagPanel2() {
       out += `<div class="bagrow" style="grid-template-columns:repeat(${BAG.cols},minmax(0,1fr))">${r.items.map(it => it.head ? `<b class="baggroup" data-n="${it.n}">${esc(cap1(it.head))}</b>` : bagCell(it, selected, tags.get(it))).join('')}</div>`; }
     h += `<div class="bagv" data-drop="pack" style="height:${total}px"><div class="bagwin" style="top:${top || 0}px">${out}</div></div>`;
   }
-  if (!items.length) h += `<p class="note">${all.length ? 'Nothing matches.' : 'Your backpack is empty.'}</p>`;
+  const narrowed = !!BAG.q.trim() || BAG.filter !== 'All';   // QA-18 (PR #690): a search or a filter never reads as an empty backpack
+  if (!items.length) h += `<p class="note bagnone">${all.length ? (BAG.q.trim() ? 'Nothing matches “' + esc(BAG.q.trim()) + '”' : 'Nothing under ' + esc(BAG.filter)) + ': ' + all.length + ' stack' + (all.length === 1 ? ' is' : 's are') + ' hidden by the ' + (BAG.q.trim() ? 'search' : 'filter') + '. ' + btn('bagclear', 'Show everything') : 'Your backpack is empty.'}</p>`;
+  else if (narrowed && items.length < all.length) h += `<p class="note bagnone">Showing ${items.length} of ${all.length} stacks. ${btn('bagclear', 'Show everything')}</p>`;
   const vt = (k, t) => `<button class="vt${style === k ? ' on' : ''}" data-a="bagstyle" data-s="${k}" aria-pressed="${style === k}" title="${t}" aria-label="${t}">${BAG_SVG[k]}</button>`;
   return ['Backpack', h, `<span class="phx" role="group" aria-label="Backpack view">${vt('classic', 'Classic view')}${vt('grid', 'Grid view')}</span><button class="vt" data-a="eqwin" title="Character (C)" aria-label="Character">${BAG_SVG.doll}</button>`];
 }
@@ -27518,6 +27527,10 @@ function bagActions2(it) {
   return a;
 }
 PANELS.bag = bagPanel2;
+/* QA-18 (PR #690): the search words are for this look in the backpack: closing it clears them, so it never reopens looking empty
+   (the Show filter chip stays, as it is always lit) */
+{ const base = closePanel; closePanel = function () { if (PANEL === 'bag') BAG.q = ''; return base.apply(this, arguments); }; }
+{ const base = openPanel; openPanel = function (k) { if (PANEL === 'bag' && k !== 'bag') BAG.q = ''; return base.apply(this, arguments); }; }
 /* only the rows near the scroll position are in the page: re-render when the visible window moves */
 function bagMeasure() {
   if (PANEL !== 'bag') return false; const pb = $('#panel .pb'), g = pb && pb.querySelector('.bagv'); if (!g) return false;
@@ -27619,6 +27632,7 @@ Object.assign(ACT, {
   eqsel: d => { if (EQW.sel === d.s && IPOP.key === 'slot:' + d.s) { closeItemPop(); return; } EQW.sel = d.s; renderEqWin(true); openItemPop('slot:' + d.s); },
   chardetails: () => { SETTINGS.charDetails = !SETTINGS.charDetails; saveSettings(); renderEqWin(true); snd('ui.page'); },
   bagfilter: d => { BAG.filter = d.f; BAG.rows = [0, 18]; renderPanel(); },
+  bagclear: () => { BAG.q = ''; BAG.filter = 'All'; BAG.rows = [0, 18]; renderPanel(); const q = document.getElementById('bagq'); if (q) q.value = ''; },
   bagsort: d => { bagSort = d.s; BAG.rows = [0, 18]; renderPanel(); },
   bagstyle: d => { const k = d.s === 'grid' ? 'grid' : 'classic'; if (bagStyle() === k) return; SETTINGS.bagStyle = k; saveSettings(); BAG.rows = [0, 18]; if (typeof closeItemPop === 'function') closeItemPop(); renderPanel(true); snd('ui.page'); },
   bagtidy: () => { if (performance.now() < BAGL.tidyArm) { BAGL.tidyArm = 0; bagTidy(); snd('ui.page'); } else { BAGL.tidyArm = performance.now() + 3000; setTimeout(() => { if (PANEL === 'bag') renderPanel(); }, 3050); } renderPanel(); },
@@ -27645,9 +27659,22 @@ function popOpen(id, close) { popDrop(id); UIPOP.stack.push({ id, close }); }
 function popDrop(id) { const i = UIPOP.stack.findIndex(p => p.id === id); if (i >= 0) UIPOP.stack.splice(i, 1); }
 function popClose(id) { const p = UIPOP.stack.find(q => q.id === id); if (p) { popDrop(id); p.close(); } }
 const popTop = () => UIPOP.stack[UIPOP.stack.length - 1] || null;
-/* Escape: the newest popup first; the game's own handler (panels, screens, cancel, clear target) only sees it when none is open */
+/* Escape, QA-11 (PR #690): a spell held or being prepared, or a skill or throw waiting for its target, is what Escape means first,
+   as in the classic client: the first press lets it go (the same Cancel, with its usual cost), even with the backpack, a popup or any
+   window open; the next press closes those. A text field being typed in or a key being chosen keeps Escape for itself. */
+function escTargeting(e) {
+  if (!P || P.ghost || (e && e.target && e.target.matches && e.target.matches('input,select,textarea')) || (typeof kbListening === 'function' && kbListening())) return false;
+  if (P.prep || P.held) { cancelCast(); return 'spell'; }
+  if (typeof ONW !== 'undefined' && ONW) return false;   // online the server owns every other cursor
+  if (PICKT && GT <= PICKT.until) { PICKT = null; log('Target cancelled.', '#a8a8a8'); return 'pick'; }
+  if (AIM) { AIM = null; log('Target cancelled.', '#a8a8a8'); return 'aim'; }
+  return false;
+}
+/* then the newest popup; the game's own handler (panels, screens, cancel, clear target) only sees it when none is open */
 addEventListener('keydown', e => {
-  if (e.key !== 'Escape' || !P) return; const top = popTop(); if (!top) return;
+  if (e.key !== 'Escape' || !P) return;
+  if (escTargeting(e)) { e.preventDefault(); e.stopImmediatePropagation(); if (typeof refreshHud === 'function') refreshHud(); return; }
+  const top = popTop(); if (!top) return;
   e.preventDefault(); e.stopImmediatePropagation(); popDrop(top.id); top.close(); snd('ui.close');
 }, true);
 /* a press outside an open popup closes it; on the game world it does nothing else (no walk, no target, no attack) */
@@ -27914,7 +27941,7 @@ function escapeWorld() {
 }
 
 /* test hook additions (see tests/ui-smoke) */
-if (window.__SF) Object.assign(window.__SF, { UIPOP, IPOP, TGT, TARGET_RETAIN, openItemPop, closeItemPop, refreshItemPop, tgtClear, tgtTrack, combatTarget, interactTarget, isValuable, escapeWorld, renderTarget: () => renderTarget(), closePanel: () => closePanel(), refreshHud: () => refreshHud(), get bagUid() { return bagUid; } });   // the wrapped versions
+if (window.__SF) Object.assign(window.__SF, { escTargeting, UIPOP, IPOP, TGT, TARGET_RETAIN, openItemPop, closeItemPop, refreshItemPop, tgtClear, tgtTrack, combatTarget, interactTarget, isValuable, escapeWorld, renderTarget: () => renderTarget(), closePanel: () => closePanel(), refreshHud: () => refreshHud(), get bagUid() { return bagUid; } });   // the wrapped versions
 /* ================= GEAR RENDER (v0.32): the layered equipment renderer =================
    One appearance (SF.GEAR.resolve: the actual equipment, its materials and the occlusion rules) drives four views:
    - the paper doll: a fitted male or female body with the painted Medieval Equipment Art v1 pieces on it, each recoloured per
@@ -29059,7 +29086,7 @@ const ACT_ABIL = {
 const ACT_FIXED = [   // the actions keys.js already runs: described here, their code stays there
   ['act:arm', 'Attack (arm your swings)', 'Combat', 'the selected creature or person', 'direct', 'Arm your swings at what you have selected (from the combat stance).'],
   ['act:war', 'War / Peace', 'Combat', 'none', 'direct', 'Switch between the peace and the combat stance.'],
-  ['act:cycle', 'Next target', 'Targeting', 'none', 'direct', 'Select the next creature or person near you. Never attacks or releases a spell.'],
+  ['act:cycle', 'Next hostile', 'Targeting', 'none', 'direct', 'Select the next hostile near you: creatures, and anyone attacking you or a criminal. Townsfolk and other players are under Next person. Never attacks or releases a spell.'],
   ['act:interact', 'Interact (talk, gather, loot, doors, stations)', 'Interaction', 'what is beside you', 'contextual', 'Do the obvious thing with what is beside you.'],
   ['act:firstaid', 'Bandage yourself', 'Consumables', 'yourself', 'direct', 'Bandage yourself. Needs a bandage.'],
   ['act:ride', 'Mount or dismount', 'Mounts', 'your horse', 'direct', 'Mount your horse, or get down.'],
@@ -29247,6 +29274,7 @@ const TGT_RANGE = 16, TGT_BURST = 2000;   // metres a target may be listed at (t
 const TGT_DEFS = [
   ['tgt:prevhostile', 'Previous hostile', 'shift+q'], ['tgt:nearesthostile', 'Nearest hostile', null],
   ['tgt:nextfriend', 'Next friendly', null], ['tgt:prevfriend', 'Previous friendly', null], ['tgt:nextcreature', 'Next creature (any)', null],
+  ['tgt:nextperson', 'Next person (townsfolk and players)', 'shift+e'], ['tgt:prevperson', 'Previous person', null], ['tgt:nextany', 'Next anyone (people and creatures)', null],
   ['tgt:party', 'Next party member or companion', null], ['tgt:pet', 'Next pet of yours', null],
   ['tgt:current', 'Target current (release on the selection)', 't'], ['tgt:last', 'Last target (release on it, or select it)', 'g'],
   ['tgt:self', 'Target self (release on yourself, or select yourself)', 'shift+g'], ['tgt:setlast', 'Set last target to the selection', null],
@@ -29306,6 +29334,10 @@ const TGT_FILTER = {
   creature: e => e.kind === 'mon' || e.kind === 'pet',
   party: e => tgtOnline() ? e.kind === 'remote' && !!(ONW.party && ONW.party.members && ONW.party.members.some(m => m.nid === e.nid)) : e.kind === 'ally',
   pet: e => e.kind === 'pet' && !e.foreign,
+  /* QA-16 (PR #690): Q is Next hostile, so a town's people were never reachable by cycling. People: townsfolk, guards, merchants,
+     adventurers, your hireling and (online) other players; anyone: every one of those and every creature */
+  person: e => e.kind === 'npc' || e.kind === 'ally' || e.kind === 'remote' || !!(e.adv || e.advOn),
+  any: e => tgtClass(e) !== null,
 };
 const tgtKey = e => tgtOnline() ? 'n' + e.nid : 'o' + e.id;
 function tgtCandidates(kind) {   // nearest first, ties by identity: a stable order
@@ -29328,9 +29360,11 @@ function tgtSelect(e) {
   if (P.sel && (P.sel === P || P.sel.kind && P.sel.kind !== 'node')) TG.prev = tgtRec(P.sel);
   P.sel = e; if (e !== P) e.nameUntil = GT + 3;
 }
-const TGT_NONE = { hostile: 'No hostile in sight.', friend: 'No friend in sight.', creature: 'No creature in sight.', party: 'No party member or companion in sight.', pet: 'No pet of yours in sight.' };
+const TGT_NONE = { person: 'No one in sight.', any: 'No one and nothing in sight.', hostile: 'No hostile in sight.', friend: 'No friend in sight.', creature: 'No creature in sight.', party: 'No party member or companion in sight.', pet: 'No pet of yours in sight.' };
 function tgtCycle(kind, step) {
-  const L = tgtList(kind); if (!L.length) return log(TGT_NONE[kind], '#b6a68a');
+  const L = tgtList(kind);
+  if (!L.length) { const k = kind === 'hostile' && typeof kbKeyOf === 'function' && kbKeyOf('tgt:nextperson', 'shift+e'), people = k && tgtCandidates('person').length;   // QA-16: say where the people are
+    return log(TGT_NONE[kind] + (people ? ' ' + (typeof kbLabel === 'function' ? kbLabel(k) : k) + ' picks the people near you.' : ''), '#b6a68a'); }
   const i = L.indexOf(P.sel); tgtSelect(step === 0 ? L[0] : i < 0 ? (step > 0 ? L[0] : L[L.length - 1]) : L[(i + step + L.length) % L.length]);
 }
 /* the history: written only by an accepted deliberate action on someone else (never yourself) or Set Last Target */
@@ -29407,6 +29441,9 @@ function tgtRun(what) {
     case 'nextfriend': return tgtCycle('friend', 1);
     case 'prevfriend': return tgtCycle('friend', -1);
     case 'nextcreature': return tgtCycle('creature', 1);
+    case 'nextperson': return tgtCycle('person', 1);
+    case 'prevperson': return tgtCycle('person', -1);
+    case 'nextany': return tgtCycle('any', 1);
     case 'party': return tgtCycle('party', 1);
     case 'pet': return tgtCycle('pet', 1);
     case 'current': {
@@ -30169,7 +30206,7 @@ if (window.__SF) for (const [n, g] of [['PANEL', () => PANEL], ['PTAB', () => PT
    The Gamepad API in the UO spirit: the left stick walks (the same intent as the touch stick, so online play sends the same
    moves), and every button runs the same action as the key the game already has for it (src/keys.js inputRun: one adapter,
    offline and online), wherever that key has been rebound.
-   No pressed combat abilities: X arms your swings (Space), Y switches War / Peace (Tab), RT is Next target (Q).
+   No pressed combat abilities: X arms your swings (Space), Y switches War / Peace (Tab), RT is Next hostile (Q).
      A  interact (talk, gather, loot, open) or press the highlighted window button     B  Escape (close, cancel, clear target)
      X  attack (arm swings, Space)     Y  War / Peace (Tab)     LB  Backpack     RB  Character (paper doll)
      LT hold to run     RT  next target     View  World map     Menu  Options     L3  Say (speech line)     R3  Journal
@@ -30191,11 +30228,11 @@ const GP_MAP = {
   0: { act: 'act:interact', n: 'Interact' }, 1: { key: () => 'Escape', n: 'Back / cancel' },
   2: { act: 'act:arm', n: 'Attack (arm swings)' }, 3: { act: 'act:war', n: 'War / Peace' },
   4: { act: 'ui:bag', n: 'Backpack' }, 5: { act: 'ui:character', n: 'Character' },
-  7: { act: 'act:cycle', n: 'Next target' }, 8: { act: 'ui:map', n: 'World map' },
+  7: { act: 'act:cycle', n: 'Next hostile' }, 8: { act: 'ui:map', n: 'World map' },
   9: { act: 'ui:menu', n: 'Options' }, 10: { n: 'Say' }, 11: { act: 'ui:journal', n: 'Journal' },
   12: { act: 'vis:2', n: 'Hotbar 2' }, 13: { act: 'act:firstaid', n: 'Bandage yourself' }, 14: { act: 'vis:1', n: 'Hotbar 1' }, 15: { act: 'vis:3', n: 'Hotbar 3' },
 };
-const GP_HELP = [['Left stick', 'Walk (hold LT to run)'], ['A', 'Interact, or press the highlighted button'], ['B', 'Back: close a window, cancel, clear the target'], ['X', 'Attack: arm your swings on the target'], ['Y', 'War / Peace'], ['RT', 'Next target'], ['LB / RB', 'Backpack / Character'], ['D-pad', 'Hotbar 1 2 3 (left, up, right), bandage yourself (down)'], ['Right stick', 'Move between the buttons of the open window'], ['View / Menu', 'World map / Options'], ['L3 / R3', 'Say / Journal']];
+const GP_HELP = [['Left stick', 'Walk (hold LT to run)'], ['A', 'Interact, or press the highlighted button'], ['B', 'Back: close a window, cancel, clear the target'], ['X', 'Attack: arm your swings on the target'], ['Y', 'War / Peace'], ['RT', 'Next hostile'], ['LB / RB', 'Backpack / Character'], ['D-pad', 'Hotbar 1 2 3 (left, up, right), bandage yourself (down)'], ['Right stick', 'Move between the buttons of the open window'], ['View / Menu', 'World map / Options'], ['L3 / R3', 'Say / Journal']];
 function gpSend(key, type) {   // a key through the page's own listeners (body target: a focused window button never swallows Space)
   if (!key) return; const code = key === ' ' ? 'Space' : key.length === 1 && /[a-z]/i.test(key) ? 'Key' + key.toUpperCase() : key.length === 1 && /\d/.test(key) ? 'Digit' + key : key;
   try { document.body.dispatchEvent(new KeyboardEvent(type, { key, code, bubbles: true, cancelable: true })); } catch (e) { console.error(e); }
@@ -30314,15 +30351,15 @@ function gpHintRows(pad) {   // [[glyph, what]]
     const kind = typeof PANEL !== 'undefined' ? PANEL : null, open = document.getElementById('panel') && !document.getElementById('panel').hidden && kind;
     if (open === 'loot') return [['A', 'Take'], ['X', 'Take all'], ['R-stick', 'Choose'], ['B', 'Close']];
     if (open) return [['A', 'Press'], ['X', 'Bind the highlighted action'], ['R-stick', 'Choose'], ['B', 'Close'], ['L-stick', 'Walk']];
-    return [['L-stick', 'Walk (L3 runs)'], ['LT / RT', 'More actions'], ['RB / LB', 'Next hostile / friend'], ['LB + RB', 'Sets and windows'], ['Start', 'Options']];
+    return [['L-stick', 'Walk (L3 runs)'], ['LT / RT', 'More actions'], ['RB / LB', 'Next hostile / friend'], ['LB + R-stick', 'Person that way'], ['LB + RB', 'Sets and windows'], ['Start', 'Options']];
   }
   const k = (id, def) => gpKeyName(gpKey(id, def)) || '–', kind = typeof PANEL !== 'undefined' ? PANEL : null;
   const open = document.getElementById('panel') && !document.getElementById('panel').hidden && kind;
   if (open === 'loot') return pad ? [['A', 'Take'], ['X', 'Take all'], ['R-stick', 'Choose'], ['B', 'Close']] : [['Click', 'Take'], ['Esc', 'Close'], ['W A S D', 'Walk away']];
   if (open && !GP_NOAUTO.has(open)) return pad ? [['A', 'Press'], ['R-stick', 'Choose'], ['B', 'Close'], ['L-stick', 'Walk']] : [['Click', 'Press'], ['Esc', 'Close'], ['W A S D', 'Walk']];
   if (open) return pad ? [['R-stick', 'Choose'], ['A', 'Press'], ['B', 'Close'], ['L-stick', 'Walk']] : [['Esc', 'Close'], ['W A S D', 'Walk']];
-  return pad ? [['L-stick', 'Walk'], ['LT', 'Run'], ['A', 'Interact'], ['X', 'Attack'], ['Y', 'War / Peace'], ['RT', 'Next target'], ['LB', 'Backpack'], ['RB', 'Character'], ['Menu', 'Options']]
-    : [['W A S D', 'Walk'], ['Right mouse', 'Walk to'], ['Shift', 'Run'], [k('act:interact', 'e'), 'Interact'], ['Space', 'Attack'], ['Tab', 'War / Peace'], [k('act:cycle', 'q'), 'Next target'], [k('ui:bag', 'b'), 'Backpack'], [k('ui:character', 'c'), 'Character'], [k('ui:menu', 'o'), 'Options']];
+  return pad ? [['L-stick', 'Walk'], ['LT', 'Run'], ['A', 'Interact'], ['X', 'Attack'], ['Y', 'War / Peace'], ['RT', 'Next hostile'], ['LB', 'Backpack'], ['RB', 'Character'], ['Menu', 'Options']]
+    : [['W A S D', 'Walk'], ['Right mouse', 'Walk to'], ['Shift', 'Run'], [k('act:interact', 'e'), 'Interact'], ['Space', 'Attack'], ['Tab', 'War / Peace'], [k('act:cycle', 'q'), 'Next hostile'], [k('tgt:nextperson', 'shift+e'), 'Next person'], [k('ui:bag', 'b'), 'Backpack'], [k('ui:character', 'c'), 'Character'], [k('ui:menu', 'o'), 'Options']];
 }
 const GP_COL = { A: '#4fb04f', B: '#d4503c', X: '#3f7fd8', Y: '#e0b030' };
 function gpHint() {
@@ -30471,6 +30508,7 @@ function plStep(pad, now, val) {
   // RB held + the right stick: the hostile that way on the screen (selection only)
   const rx = pad.axes[2] || 0, ry = pad.axes[3] || 0, rm = Math.hypot(rx, ry);
   if (PL.rb.down && !plWindow() && P) { if (rm > gpRs()) { PL.rb.used = true; if (!PL.rsLatch) { PL.rsLatch = true; plAimSelect(rx, ry); } } else if (rm < gpRs() * .6) PL.rsLatch = false; }
+  else if (PL.lb.down && !plWindow() && P) { if (rm > gpRs()) { PL.lb.used = true; if (!PL.rsLatch) { PL.rsLatch = true; plAimSelect(rx, ry, 'person'); } } else if (rm < gpRs() * .6) PL.rsLatch = false; }   // QA-16 (PR #690): LB held + the right stick: the person that way (townsfolk, players, your hireling)
   else if (typeof AIM !== 'undefined' && AIM && P && !plWindow()) plAimMove(rx, ry, rm);
   else PL.rsLatch = false;
 }
@@ -30514,12 +30552,13 @@ function plAimConfirm() {
   return AIM.fn(pt);
 }
 /* ---------- RB + right stick: the hostile in that direction on the screen ---------- */
-function plAimSelect(rx, ry) {
-  if (typeof tgtCandidates !== 'function') return; const L = tgtCandidates('hostile'); if (!L.length) return log('No hostile in sight.', '#b6a68a');
+function plAimSelect(rx, ry, kind) {
+  kind = kind || 'hostile'; const what = kind === 'person' ? 'person' : 'hostile';
+  if (typeof tgtCandidates !== 'function') return; const L = tgtCandidates(kind); if (!L.length) return log(kind === 'person' ? 'No one in sight.' : 'No hostile in sight.', '#b6a68a');
   const me = { x: SX(P.x, P.y), y: SY(P.x, P.y) }, a0 = Math.atan2(ry, rx); let best = null, bs = Infinity;
   for (const e of L) { const dx = SX(e.x, e.y) - me.x, dy = SY(e.x, e.y) - me.y; let da = Math.abs(Math.atan2(dy, dx) - a0); if (da > Math.PI) da = 2 * Math.PI - da; if (da > Math.PI / 3) continue; const s = da * 3 + Math.hypot(dx, dy) / 400; if (s < bs) { bs = s; best = e; } }
-  if (!best) return log('No hostile that way.', '#b6a68a');
-  PL.last = { id: 'tgt:direction', how: 'rb+stick', t: Math.round(performance.now()) }; tgtSelect(best);
+  if (!best) return log('No ' + what + ' that way.', '#b6a68a');
+  PL.last = { id: 'tgt:direction', how: kind === 'person' ? 'lb+stick' : 'rb+stick', t: Math.round(performance.now()) }; tgtSelect(best);
 }
 /* ---------- controller Quick Bind (§14): highlight an action in a window, X, then the position ---------- */
 function plBindable(el) {
@@ -31316,6 +31355,7 @@ const TU = { swallow: false, touching: false, sheet: null, lp: null, kbd: 0 };
 #tusheet .tug button{min-height:48px;padding:2px;border-radius:5px;border:1px solid #120b05;background:#2c1d10;box-shadow:0 0 0 1px #6b5230;color:#f2dfa8;font:700 11px/1.05 var(--px);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;touch-action:manipulation}
 #tusheet .tug button small{font:9px/1 var(--wsans,system-ui);color:#a8977a;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #tusheet .tug button:active{box-shadow:0 0 0 1px #ffd060}
+#tusheet .tug button.tufull{background:#3a2412}#tusheet .tug button .tutag{color:#d8a860;font-size:8px}#tusheet .tug2{display:flex;gap:6px}#tusheet .tug2 .tux{flex:1}
 #tusheet .tux{margin-top:6px;width:100%;min-height:44px;border-radius:5px;border:1px solid #6b5230;background:#2c1d10;color:#f2dfa8;font:12px var(--px);cursor:pointer}
 #qb .tuadd{min-height:44px}
 @media (max-height:520px){body.padon:has(#abar.two) #log{max-height:calc(100dvh - env(safe-area-inset-bottom) - 330px)}}   /* a controller's diamonds and their badges own the corners: the log ends above them */
@@ -31332,15 +31372,26 @@ function tuEntryOf(el) {
   if (!h || !h.id) return null; const a = typeof actionOf === 'function' ? actionOf(h.id) : null; if (!a || !a.bar) return null;
   return { entry: { k: a.bar.k, id: a.bar.id }, name: h.name || a.n, id: h.id };
 }
-function tuSheetClose() { if (TU.sheet) { TU.sheet.remove(); TU.sheet = null; } ABX.addOpen = false; }
+function tuSheetClose() { if (TU.sheet) { TU.sheet.remove(); TU.sheet = null; } ABX.addOpen = false; TU.undo = null; if (typeof popDrop === 'function') popDrop('tusheet'); }
 function tuAddSheet(entry, name, near) {
   tuSheetClose(); abPickClose(); abTipHide(); ABX.addOpen = true; hotbarFill(P);
   const m = document.createElement('div'); m.id = 'tusheet'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Add ' + name + ' to the action bar');
-  let g = ''; for (let i = 0; i < HOTBAR_SLOTS; i++) { const inf = abInfo(P.hotbar[i]), kl = abKeyLabel(i); g += `<button type="button" data-slot="${i}" aria-label="Slot ${i + 1}${inf ? ', now ' + esc(inf.name) : ', empty'}">${esc(kl || String(i + 1))}<small>${inf ? esc(inf.name) : 'empty'}</small></button>`; }
-  m.innerHTML = `<h4>Add ${esc(name)} to the bar</h4><p>Choose a slot. It is a shortcut only: nothing moves or is used up.</p><div class="tug">${g}</div><button type="button" class="tux" data-x="close">Cancel</button>`;
+  /* QA-17 (PR #690): every slot shows what it holds (a filled one is marked "replace", the same thing "already here"); a filled slot
+     is replaced at once, without a confirmation, and the sheet then says what was there and offers Undo */
+  const same = s => !!s && s.k === entry.k && s.id === entry.id && (entry.k !== 'eq' || s.ref === entry.ref);
+  let g = ''; for (let i = 0; i < HOTBAR_SLOTS; i++) { const s = P.hotbar[i], inf = abInfo(s), kl = abKeyLabel(i), tag = !inf ? '' : same(s) ? 'already here' : 'replace';
+    g += `<button type="button" data-slot="${i}" class="${inf && !same(s) ? 'tufull' : ''}" aria-label="Slot ${i + 1}${inf ? ', now ' + esc(inf.name) + (tag === 'replace' ? ', replace it' : ', already here') : ', empty'}" title="${inf ? esc(inf.name) + ' (' + tag + ')' : 'empty'}">${esc(kl || String(i + 1))}<small>${inf ? esc(inf.name) : 'empty'}</small>${inf ? '<small class="tutag">' + tag + '</small>' : ''}</button>`; }
+  m.innerHTML = `<h4>Add ${esc(name)} to the bar</h4><p>Choose a slot. It is a shortcut only: nothing moves or is used up. A filled slot is replaced.</p><div class="tug">${g}</div><button type="button" class="tux" data-x="close">Cancel</button>`;
   document.body.appendChild(m); TU.sheet = m; abApplyLayout();
   m.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.x === 'close') return tuSheetClose();
-    if (b.dataset.slot !== undefined) { const i = +b.dataset.slot, was = abInfo(P.hotbar[i]); abSet(i, entry); tuSheetClose(); log(name + ' is on slot ' + (i + 1) + (was ? ' (it was ' + was.name + ')' : '') + '.'); try { snd('ui.click'); } catch (_) { } } });
+    if (b.dataset.x === 'undo' && TU.undo) { const u = TU.undo; TU.undo = null; abSet(u.i, u.was); tuSheetClose(); log('Slot ' + (u.i + 1) + ' holds ' + u.wasName + ' again.'); return; }
+    if (b.dataset.slot !== undefined) { const i = +b.dataset.slot, prev = P.hotbar[i] ? Object.assign({}, P.hotbar[i]) : null, was = abInfo(prev); abSet(i, entry);
+      log(name + ' is on slot ' + (i + 1) + (was && !same(prev) ? ' (it replaced ' + was.name + ')' : '') + '.'); try { snd('ui.click'); } catch (_) { }
+      if (!was || same(prev)) return tuSheetClose();
+      TU.undo = { i, was: prev, wasName: was.name };
+      m.innerHTML = `<h4>Slot ${i + 1}: ${esc(name)}</h4><p class="tudone">Slot ${i + 1} now holds ${esc(name)}. It replaced ${esc(was.name)}.</p><div class="tug2"><button type="button" class="tux" data-x="undo">Undo</button><button type="button" class="tux" data-x="close">Done</button></div>`;
+      const d = m.querySelector('[data-x=close]'); if (d) d.focus({ preventScroll: true }); } });
+  if (typeof popOpen === 'function') popOpen('tusheet', tuSheetClose);   // Escape (and the controller's B) closes the sheet first, before the window under it
   const w = Math.min(318, innerWidth * .94), h = m.offsetHeight, r = near && near.getBoundingClientRect ? near.getBoundingClientRect() : null;
   m.style.left = Math.max(4, Math.min(innerWidth - w - 4, r ? r.left + r.width / 2 - w / 2 : (innerWidth - w) / 2)) + 'px';
   m.style.top = Math.max(4, Math.min(innerHeight - h - 4, r ? r.bottom + 6 : (innerHeight - h) / 2)) + 'px';
@@ -34599,7 +34650,7 @@ const OW_HOUSE_ACTS = new Set(['hsuse', 'hsdoor', 'hsname', 'hsdoors', 'hsrekey'
 /* Options online (MP-05-09): only the settings that stay on this device (Reduced gore among them); saving, the character and keys stay offline */
 const OW_OPTIONS = new Set(['optgore', 'names', 'zoom', 'mute', 'music', 'mirror', 'sprintt', 'optscale', 'opthint', 'close']);
 /* online item UI (Server Items v1): panels and views that only draw are allowed; item changes are sent to the server */
-const OW_UI = new Set(['tfmore', 'bag', 'gear', 'eqwin', 'eqclose', 'eqsel', 'bagfilter', 'bagsort', 'baginspect', 'close', 'tab', 'gearart', 'page', 'assign', 'setslot', 'gqtrack', 'gqrechide']);   // gqtrack / gqrechide: tracking a quest is this page's own (MP-05-10)   // page, assign, setslot: the hotbar (MP-05-03), kept by the server since MP-05-03b (owHotbarSync)
+const OW_UI = new Set(['tfmore', 'bag', 'gear', 'eqwin', 'eqclose', 'eqsel', 'bagfilter', 'bagsort', 'bagclear', 'baginspect', 'close', 'tab', 'gearart', 'page', 'assign', 'setslot', 'gqtrack', 'gqrechide']);   // gqtrack / gqrechide: tracking a quest is this page's own (MP-05-10)   // page, assign, setslot: the hotbar (MP-05-03), kept by the server since MP-05-03b (owHotbarSync)
 const OW_ITEM_ACTS = new Set(['equip', 'uneq', 'drop', 'take', 'takeall', 'split', 'mergekind', 'bagmerge', 'useitem', 'bandother', 'slot']);   // useitem / bandother / slot: bandages, potions and food (MP-05-03)
 const OW_COUNTER_ACTS = new Set(['depgold', 'dep', 'depeq', 'wd', 'buy', 'sell', 'train', 'gqacc', 'gqclaim', 'gqmore', 'qaccept', 'qwick', 'qturn', 'notewrite', 'notecash', 'stablein', 'stableout', 'packbuy', 'nrepair', 'wotake', 'wofill']);   // wotake / wofill: crafting work orders (SBX-3)   // nrepair: a paid repair at a crafting keeper (gold sinks, SF.NPC_REPAIR)   // packbuy: a pack animal (UOR-5b)   // stablein / stableout: the stable (UOR-5a)   // notewrite / notecash: bank notes (UOR-1a)   // gq*: the quest buttons (MP-05-10)   // the game's bank, shop and lesson buttons (Server Economy v1, Server Trainers v1)
 const OW_COUNTER_REACH = 4;   // game.js atCounter; the server allows half a tile more for latency   // Space arms on a creature (or stands down); Escape clears the selection
@@ -38622,7 +38673,10 @@ function pdCharOf(e) {
   }
   const D = SF.WARDROBE && SF.WARDROBE.resolve(e, wdCtx(e)); if (!D) return null;
   const look = wdLook(D); if (D.palette && D.palette.p) look.clothingColor = pdNearestCloth(D.palette.p);
-  return { look, equip: wdEquip(D), royal: e.role === 'king', ghost: false, name: e.name, title: e.title || pdRoleName(D.role, D.rank) };
+  /* QA-15 (PR #690): a townsperson is named and titled here exactly as on the target card (hud-ui.js npcLabel: "Rosamund Thorne",
+     "Pilgrim"), not by the wardrobe's clothing family ("Villager") */
+  const nl = e.kind === 'npc' && !e.title && typeof npcLabel === 'function' ? npcLabel(e) : null;
+  return { look, equip: wdEquip(D), royal: e.role === 'king', ghost: false, name: nl ? nl[0] : e.name, title: e.title || (nl ? nl[1] : pdRoleName(D.role, D.rank)) };
 }
 const pdRoleName = (r, rank) => { const s = String(rank || r || '').replace(/[_-]+/g, ' ').trim(); return s ? s[0].toUpperCase() + s.slice(1) : ''; };
 function pdNearestCloth(hex) {   // the wardrobe's palette colour → the closest creator shirt colour (the painting's tunic recolour takes creator ids)
@@ -38666,8 +38720,13 @@ function renderPdWin(w) {
 const pdKey = el => el.id;
 function pdPlace(w, prev) {
   if (typeof winFreePlace === 'function' && winFreePlace(w.el, pdKey(w.el))) return;
-  if (!prev) return; const r = prev.el.getBoundingClientRect(), me = w.el.getBoundingClientRect();
-  const x = Math.max(4, Math.min(r.left - 28, innerWidth - me.width - 4)), y = Math.max(4, Math.min(r.top + 28, innerHeight - 60));
+  const me = w.el.getBoundingClientRect(); let x = me.left, y = me.top;
+  if (prev) { const r = prev.el.getBoundingClientRect(); x = Math.max(4, Math.min(r.left - 28, innerWidth - me.width - 4)); y = Math.max(4, Math.min(r.top + 28, innerHeight - 60)); }
+  /* QA-13 (PR #690): never over the minimap and the menu button (the stylesheet's place is under the top right corner, but the
+     desktop minimap is taller than that): it starts just below them */
+  const tr = document.getElementById('topr'), t = tr && tr.getBoundingClientRect();
+  if (t && t.width && x < t.right && x + me.width > t.left && y < t.bottom + 6) y = Math.min(t.bottom + 8, Math.max(4, innerHeight - 60));
+  if (!prev && y === me.top) return;   // its own place is clear: leave the stylesheet's
   Object.assign(w.el.style, { left: Math.round(x) + 'px', top: Math.round(y) + 'px', right: 'auto' });
 }
 if (typeof winFree === 'function') winFree('.pdwin', '.pdh', pdKey, true);
