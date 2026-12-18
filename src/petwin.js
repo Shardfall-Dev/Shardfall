@@ -74,7 +74,17 @@ function pwDragOwn(el) {
 function pwPlace() {
   const el = PW.el; if (!el || el.hidden) return; if (typeof SAFE !== 'undefined' && !SAFE.ok && typeof readSafe === 'function') readSafe();
   const sl = typeof SAFE !== 'undefined' ? SAFE : { l: 0, t: 0, r: 0, b: 0 }, r = el.getBoundingClientRect(), saved = winSaved('petwin');
-  let p = saved; if (!p) { const tr = document.getElementById('topr'), tb = tr ? tr.getBoundingClientRect() : null; p = { x: VW - sl.r - r.width - 10, y: tb ? tb.bottom + 64 : 120 }; }
+  const pwb = el.querySelector('.pwb'); if (pwb) pwb.style.maxHeight = '';
+  let p = saved; if (!p) { const tr = document.getElementById('topr'), tb = tr ? tr.getBoundingClientRect() : null; p = { x: VW - sl.r - r.width - 10, y: tb ? tb.bottom + 64 : 120 };
+    /* its first place keeps clear of the action bar (QA 2026-12-18 gap 2: on a phone it covered half the bar): shorter (the pet list
+       scrolls) so it ends above the bar, and on a phone the free place that covers least of the HUD and the player */
+    const ab = document.getElementById('abar'), br = ab && !ab.hidden ? ab.getBoundingClientRect() : null;
+    if (br && br.width) {
+      let btop = br.top; for (const t of ab.querySelectorAll('.qbtab, .pftab, .abtg')) { const q = t.getBoundingClientRect(); if (q.width && q.height) btop = Math.min(btop, q.top); }   // its tabs and target strip too
+      const phone = VH < 520, top = phone ? sl.t + 4 : p.y, room = btop - 6 - top, h = el.getBoundingClientRect().height;
+      if (pwb && h > room) pwb.style.maxHeight = Math.max(90, pwb.getBoundingClientRect().height - (h - room)) + 'px';
+      if (phone && typeof winSlot === 'function') { const q = el.getBoundingClientRect(), s0 = winSlot(q.width, q.height, ['abar']); if (s0) p = { x: s0.x, y: Math.min(s0.y, btop - 6 - q.height) }; }
+    } }
   const x0 = sl.l + 4, y0 = sl.t + 4, x1 = Math.max(x0, VW - sl.r - r.width - 4), y1 = Math.max(y0, VH - sl.b - 44);
   el.style.left = Math.round(cl(p.x, x0, x1)) + 'px'; el.style.top = Math.round(cl(p.y, y0, y1)) + 'px';
 }

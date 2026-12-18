@@ -4,6 +4,9 @@ Everything below was checked in an **emulated touch device in Chromium** (`tests
 
 ## The bar on a phone or tablet
 - A touch screen, or any screen the single row would not fit on, gets **two rows of six** slots, each at least 44 px, with the Bind keys and Profile tabs above. Computers keep the one row, unchanged.
+- **A phone held sideways (screen under 520 px tall) folds the bar to one row of six** when that row, the Last / Target / Self strip beside it and a **7–12** button fit at full size (844×390 and wider). The button shows the other six slots; a slot waiting for a target or being picked brings its six forward; keys 7 to = work whichever six show. This keeps the bar, its tabs and the strip about 100 px below the player instead of just under their feet (owner QA 2026-12-18). A 667 or 568 px phone has no room and keeps two rows.
+- **The Pets window** first opens clear of the bar, its tabs and the strip: shorter (the pet list scrolls) and, on a phone, in the free place that covers least of the HUD (usually over the player frame on the left). Where you drag it is kept.
+- **With a controller on a phone**, the Say button moves off the left diamond to just inside it, above the bar's tabs, and the log ends above it.
 - The bar stays between the Say button and the Attack / Sprint / War cluster; when a controller is in use it stays between the two diamonds. It also stays below the player frame and inside the safe-area insets (`env(safe-area-inset-*)`). Dragging the grip or stepping the scale cannot park it over those; scale steps below 100 % do nothing on a phone (slots stay 44 px).
 - **Known limit:** on a 568 px wide phone there is no room for 44 px slots between Say and the Attack cluster; slots shrink to about 38 px there.
 - The lock setting hides the grip and stops touch drags.

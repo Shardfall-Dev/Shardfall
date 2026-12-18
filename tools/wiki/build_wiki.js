@@ -196,7 +196,7 @@ ${table(['Input', 'Action'], [
   ['<b>Attack</b> button', 'Attack your target (takes war mode first)'],
   ['Tap the bones of a fallen creature', 'Loot it'],
   ['Menu button', 'Skills, spellbook, backpack, options'],
-  ['Action bar (two rows of six)', 'Tap a slot to use it; long press for the list of actions; drag a slot with your finger to swap or clear it'],
+  ['Action bar (one row of six on a phone held sideways, with a 7–12 button for the other six; two rows of six where one row does not fit)', 'Tap a slot to use it; long press for the list of actions; drag a slot with your finger to swap or clear it'],
   ['Long press a spell, skill, item or pet order', '<b>Add to bar</b>: choose one of the twelve slots for it'],
   ['<b>Last</b> / <b>Target</b> / <b>Self</b> strip', 'Above the action bar: the same as <kbd>G</kbd>, <kbd>T</kbd> and <kbd>Shift</kbd>+<kbd>G</kbd> (release a held spell)'],
 ])}
