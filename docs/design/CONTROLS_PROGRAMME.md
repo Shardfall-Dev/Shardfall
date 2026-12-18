@@ -48,7 +48,7 @@ trigger CI once and stop.
 | C8 | Classic targeting: next/prev/nearest hostile, friendly, creature, party, pet, self, current, last, last hostile/friendly, previous selection, set last, attack last hostile, cancel, clear; separate histories; legal and visibility checks (§9) | Opus medium | C1 | PR open with C9 (`src/targeting.js`) |
 | C9 | Precast with Last Target / Target Current / Target Self, compatible cursors (bandage, taming, pet commands), prepared-spell indicator (§10) | Opus medium | C8 | PR open with C8 |
 | C10 | Gamepad: two diamonds, LT / RT / LT+RT layers, 3 sets × 28 = 84 positions, bumper chords, hysteresis, controller quick bind, Legacy profile, controller navigation of every window, 1280×800 (§11–14) | Opus medium (input state) + Sonnet (HUD) | C1, C8, C9 | PR open (hold), `src/padlayers.js`, `docs/controls/GAMEPAD.md`, see C10 notes below |
-| C11 | Profiles: create/save as/rename/duplicate/delete/switch/copy to character/restore; TXT and JSON export/import with preview and selective import; clipboard; sanitising; previous-setup recovery (§15–16, audit §5) | Opus medium (format, validation, migration) + Sonnet (manager UI) | C3, C5, C10 | queued |
+| C11 | Profiles: create/save as/rename/duplicate/delete/switch/copy to character/restore; TXT and JSON export/import with preview and selective import; clipboard; sanitising; previous-setup recovery (§15–16, audit §5) | Opus medium (format, validation, migration) + Sonnet (manager UI) | C3, C5, C10 | PR open (hold), see C11 notes |
 | C12 | Mobile and responsive: compact bar, touch assignment, adjustable position/scale, safe areas, external keyboard and controllers (§17) | Sonnet medium | C5 | queued |
 | C13 | Final QA: the seven scenarios in the browser, two-character local multiplayer, screenshots desktop / 1280×800 / phone, wiki and help pages, known limitations (§19, §21) | Opus medium (QA) + Sonnet (docs) | all | queued |
 
@@ -170,3 +170,14 @@ browser gameplay offline, local multiplayer (real server), real hardware. Hardwa
   two pads, precast, controller bind, panel, storage, ground aim, Legacy, simulated online. `tests/gamepad-smoke/run.py` and
   `tests/keys-smoke/input.py` switch to Legacy for their old-button checks; `tests/craft-ui-smoke/run.py` uses X for Interact.
   Not run: real controller, real Steam Deck, real server.
+
+## C11 notes: control profiles (`src/profiles.js`, `docs/controls/PROFILES.md`)
+
+- One file, after `src/padlayers.js`; it wraps `kbSave`, `plSave`, `abSavePref`, `abSet`, `abSwap` (auto-save), `keysPanel` (the
+  Profiles row), `abBuild` (the Profile tab, right end, beside C4's Bind keys tab) and `closePanel`. Online page-only action: `pf`.
+- Library `shardfall.profiles.v1` is device-wide (the owner asked for profiles across characters); per character
+  `shardfall.profiles.char.v1.<char>` holds the active name, auto-save switch and the previous setup. Not on the server.
+- Exact items: the library keeps the saving character's refs beside the portable data; files never do. Elsewhere an item links only
+  when exactly one owned item fits.
+- Imported bars online go through `owHotbarSync` (the server validates). Quick Bind is ended without saving when a profile is applied.
+- Tests: `tests/keys-smoke/profiles.py` (offline browser + simulated online). Not run: real server, second device, hardware.

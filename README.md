@@ -4,6 +4,13 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Controls stage 11: saveable control profiles (TXT, JSON, clipboard)
+
+- **Profiles:** Options > Controls > **Profiles**, or the **Profile:** tab above the action bar. Save your whole setup under a name (PvP Mage, Blacksmith, Steam Deck…): every key, the twelve bar slots and the bar's size and place, the controller's 3 sets × 28 positions, dead zones and trigger point, running and stick settings, and interface choices (left-handed touch, names, windows, UI size). Load, Save, Rename, Duplicate, Delete (asks first). Changes made while a profile is in play are saved to it automatically (can be turned off). Profiles are kept in this browser and shared by every character on the device; nothing is stored on the server.
+- **Export and import:** a readable TXT ("Action = Key" list with the data at the end), JSON, or Copy as text; import from a file or pasted text. A preview shows changed keys, conflicts, bar slots, missing spells and equipment to link again before anything changes; choose Replace or Merge and which parts. Bad, foreign, newer or oversized files change nothing and say why; every entry is checked. Exports never hold passwords, ids, items or targets; equipment travels as "Iron sword" and links back only to the one item that fits (or stays empty for you to drag in).
+- **Restore previous setup** undoes the last load, import or reset; **Restore defaults** puts back the game's controls (the bar's slots stay). Online an imported bar goes through the normal hotbar sync, so the server checks it as before.
+- Docs `docs/controls/PROFILES.md`, examples `docs/controls/examples/`; wiki Controls page updated. Test `tests/keys-smoke/profiles.py` (run by `tests/keys-smoke/run.py`): browser offline plus a simulated online session; no real server, second device or hardware.
+
 ## vNEXT — Controls stage 10: controller layers (two diamonds, LT / RT / LT + RT, 84 positions)
 
 - **Two action diamonds** at the bottom corners while you play with a controller: the D-pad on the left, Y / B / A / X on the right in their places on the pad. Hold **LT**, **RT** or both and the diamonds change. A set holds 28 positions (D-pad alone, then 8 each on LT, RT and LT + RT); three sets (Combat, Healing and support, Crafting and utility) make 84, all changeable. The face buttons without a trigger are Target current, Cancel, Interact and Last target, also changeable.
