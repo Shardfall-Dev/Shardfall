@@ -156,6 +156,23 @@ server's verdict. Spells are listed once, by circle, at the end (they all take o
 | Meditation | `act:meditate` | `act:meditate` | direct | none | none (lettered disc) | says "You are at peace." | sends cast meditate |
 | Cancel or let go of the spell | `act:spell_cancel` | `act:spell_cancel` | direct | none | none (lettered disc) | nothing visible | nothing visible |
 
+## Pets
+
+| Action | Id | Bar entry | Kind | Target | Icon | Offline (no setup) | Online (stand-in) |
+|---|---|---|---|---|---|---|---|
+| Pets window | `ui:pets` | `act:ui_pets` | window | none | none (lettered disc) | says "You have no pets here. Tame a creature (Animal Taming) and it will show in the Pets window" | nothing visible |
+| Veterinary | `act:vet` | `act:vet` | targeted | one of your pets (pick) | none (lettered disc) | asks you to pick a target; says "Tap the pet to treat." | says "Select the pet to treat." |
+| Feed pet | `act:feed` | `act:feed` | targeted | one of your pets (pick) | none (lettered disc) | asks you to pick a target; says "Tap the pet to feed." | says "Select the pet to feed." |
+| Call back a pet | `act:callpet` | `act:callpet` | direct | your bonded pet's spirit | none (lettered disc) | says "You have no pet spirit with you." | sends pet revive |
+| Let a pet's spirit go | `act:freepet` | `act:freepet` | direct | your bonded pet's spirit | none (lettered disc) | says "You have no pet spirit with you." | sends pet free |
+| Pets: all kill (attack my selection) | `act:pet_attack` | `act:pet_attack` | targeted | your selection | none (lettered disc) | says "You have no pets here." | says "You have no pets here." |
+| Pets: all guard me | `act:pet_guard` | `act:pet_guard` | direct | your pets | none (lettered disc) | says "You have no pets here." | says "You have no pets here." |
+| Pets: all follow me | `act:pet_follow` | `act:pet_follow` | direct | your pets | none (lettered disc) | says "You have no pets here." | says "You have no pets here." |
+| Pets: all stay | `act:pet_stay` | `act:pet_stay` | direct | your pets | none (lettered disc) | says "You have no pets here." | says "You have no pets here." |
+| Pets: all stop (peace) | `act:pet_stop` | `act:pet_stop` | direct | your pets | none (lettered disc) | says "You have no pets here." | says "You have no pets here." |
+| Pets: release the selected pet | `act:pet_dismiss` | `act:pet_dismiss` | direct | your pets | none (lettered disc) | not run (releases a pet for good) | not run (releases a pet for good) |
+| Open the pack animal's pack | `act:pet_pack` | `act:pet_pack` | targeted | the selected pack animal | none (lettered disc) | says "Tap one of your pack animals first." | says "Tap one of your pack animals first." |
+
 ## Skills
 
 | Action | Id | Bar entry | Kind | Target | Icon | Offline (no setup) | Online (stand-in) |
@@ -187,20 +204,6 @@ server's verdict. Spells are listed once, by circle, at the end (they all take o
 | Item Identification | `act:itemid` | `act:itemid` | targeted | an item (pick) | none (lettered disc) | opens bag; says "Choose an item in your backpack and press Identify." | opens bag; says "Choose an item in your backpack and press Identify." |
 | Taste Identification | `act:taste` | `act:taste` | targeted | food or a potion (pick) | none (lettered disc) | opens bag; says "Choose food, drink or a potion in your backpack and press Taste." | opens bag; says "Choose food, drink or a potion in your backpack and press Taste." |
 | Set snare | `act:trap` | `act:trap` | direct | the ground where you stand | none (lettered disc) | says "You need a snare kit (Tinkering makes them)." | says "Not available online yet: Set snare." |
-
-## Pets
-
-| Action | Id | Bar entry | Kind | Target | Icon | Offline (no setup) | Online (stand-in) |
-|---|---|---|---|---|---|---|---|
-| Veterinary | `act:vet` | `act:vet` | targeted | one of your pets (pick) | none (lettered disc) | asks you to pick a target; says "Tap the pet to treat." | says "Select the pet to treat." |
-| Feed pet | `act:feed` | `act:feed` | targeted | one of your pets (pick) | none (lettered disc) | asks you to pick a target; says "Tap the pet to feed." | says "Select the pet to feed." |
-| Call back a pet | `act:callpet` | `act:callpet` | direct | your bonded pet's spirit | none (lettered disc) | says "You have no pet spirit with you." | sends pet revive |
-| Let a pet's spirit go | `act:freepet` | `act:freepet` | direct | your bonded pet's spirit | none (lettered disc) | says "You have no pet spirit with you." | sends pet free |
-| Pets: follow me | `act:pet_follow` | `act:pet_follow` | direct | your pets | none (lettered disc) | says "You have no pets here." | says "You have no pets here." |
-| Pets: stay | `act:pet_stay` | `act:pet_stay` | direct | your pets | none (lettered disc) | says "You have no pets here." | says "You have no pets here." |
-| Pets: attack my selection | `act:pet_attack` | `act:pet_attack` | targeted | your selection | none (lettered disc) | says "You have no pets here." | says "You have no pets here." |
-| Pets: release the selected pet | `act:pet_dismiss` | `act:pet_dismiss` | direct | your pets | none (lettered disc) | not run (releases a pet for good) | not run (releases a pet for good) |
-| Open the pack animal's pack | `act:pet_pack` | `act:pet_pack` | targeted | the selected pack animal | none (lettered disc) | says "Tap one of your pack animals first." | says "Tap one of your pack animals first." |
 
 ## Crafting
 
@@ -309,7 +312,7 @@ server's verdict. Spells are listed once, by circle, at the end (they all take o
 
 ## Actions without their own art
 
-77 actions show a lettered disc until art exists (a later priced Ludo batch; no credits spent in C6):
+80 actions show a lettered disc until art exists (a later priced Ludo batch; no credits spent in C6):
 
-Attack (arm your swings), War / Peace, Next target, Interact (talk, gather, loot, doors, stations), Bandage yourself, Mount or dismount, Previous hostile, Nearest hostile, Next friendly, Previous friendly, Next creature (any), Next party member or companion, Next pet of yours, Target current (release on the selection), Last target (release on it, or select it), Target self (release on yourself, or select yourself), Set last target to the selection, Select last hostile, Select last friendly, Previous selection (swap), Attack last hostile, Cancel target (one step), Clear selection, Character (paper doll), Backpack, Journal and quests, Spellbook, Skills, World map, Options, Event log, Abilities list, How to play, Controls (key bindings), Bandage other, Anatomy, Evaluating Intelligence, Hiding, Stealth, Detect Hidden, Tracking, Meditation, Animal Taming, Animal Lore, Veterinary, Feed pet, Herding, Musicianship, Peacemaking, Enticement, Discordance, Provocation, Call back a pet, Let a pet's spirit go, Snooping, Stealing, Poisoning, Lockpicking, Remove Trap, Begging, Camping, Forensic Evaluation, Spirit Speak, Arms Lore, Item Identification, Taste Identification, Set snare, Dig for treasure, Cartography, Inscription, Cancel or let go of the spell, Forage for reagents, Pets: follow me, Pets: stay, Pets: attack my selection, Pets: release the selected pet, Open the pack animal's pack
+Attack (arm your swings), War / Peace, Next target, Interact (talk, gather, loot, doors, stations), Bandage yourself, Mount or dismount, Previous hostile, Nearest hostile, Next friendly, Previous friendly, Next creature (any), Next party member or companion, Next pet of yours, Target current (release on the selection), Last target (release on it, or select it), Target self (release on yourself, or select yourself), Set last target to the selection, Select last hostile, Select last friendly, Previous selection (swap), Attack last hostile, Cancel target (one step), Clear selection, Character (paper doll), Backpack, Journal and quests, Spellbook, Skills, World map, Options, Event log, Abilities list, How to play, Controls (key bindings), Pets window, Bandage other, Anatomy, Evaluating Intelligence, Hiding, Stealth, Detect Hidden, Tracking, Meditation, Animal Taming, Animal Lore, Veterinary, Feed pet, Herding, Musicianship, Peacemaking, Enticement, Discordance, Provocation, Call back a pet, Let a pet's spirit go, Snooping, Stealing, Poisoning, Lockpicking, Remove Trap, Begging, Camping, Forensic Evaluation, Spirit Speak, Arms Lore, Item Identification, Taste Identification, Set snare, Dig for treasure, Cartography, Inscription, Cancel or let go of the spell, Forage for reagents, Pets: all kill (attack my selection), Pets: all guard me, Pets: all follow me, Pets: all stay, Pets: all stop (peace), Pets: release the selected pet, Open the pack animal's pack
 

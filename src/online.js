@@ -2783,14 +2783,15 @@ function owTame() {
   if (tameMin(t.type) === null) return log('That creature cannot be tamed.', '#ffb070');
   owSend('pet', { op: 'tame', nid: t.nid });
 }
-function owPetCmd(c) {
+function owPetCmd(c, only) {   // only: one pet of yours (the Pets window's row), else the selected pet, else all of them
   const mine = ents.filter(e => e.kind === 'pet' && e.online && !e.gone && !e.foreign && !(c !== 'dismiss' && e.summon && e.summon.wild)); if (!mine.length) return;   // MP-05-06b: someone else's summon is drawn as a pet but is not yours; a wild one hears nobody
-  const one = P.sel && P.sel.kind === 'pet' && !P.sel.foreign ? P.sel : null;
+  const one = only && mine.includes(only) ? only : P.sel && P.sel.kind === 'pet' && !P.sel.foreign && mine.includes(P.sel) ? P.sel : null;
   if (c === 'dismiss') { const p = one || mine[0]; return owSend('pet', { op: 'release', nid: p.nid }); }
   if (c === 'attack') {   // the PvP law, part 3c: a creature, another character or someone else's pet (the server judges the law)
     const t = P.sel, ok = t && t !== P && ((t.kind === 'mon' && t.online) || (t.kind === 'remote' && !t.ghost) || owTheirPet(t));
-    if (!ok) return log('Select a creature or someone for your pets to attack.'); say(P, 'Attack!'); return owSend('pet', { op: 'attack', at: t.nid }); }
-  say(P, c === 'follow' ? 'Heel.' : 'Stay.'); owSend('pet', one ? { op: c, nid: one.nid } : { op: c });
+    if (!ok) return log('Select a creature or someone for your pets to attack.'); say(P, 'Attack!'); return owSend('pet', one ? { op: 'attack', nid: one.nid, at: t.nid } : { op: 'attack', at: t.nid }); }
+  if (!SF_PETORDERS.ok(c)) return;   // controls C14: follow, stay, guard, halt (the server's petCommand rolls the control chance)
+  say(P, SF_PETORDERS.SAY[c]); owSend('pet', one ? { op: c, nid: one.nid } : { op: c });
 }
 /* UOR-5b: a pack animal's pack online (server pets.ts / World.packOp). The window is the offline one (src/packbeasts.js packPanel),
    drawn from what the server last sent (ONW.beastPack); Load / Take name the item by its server id. */

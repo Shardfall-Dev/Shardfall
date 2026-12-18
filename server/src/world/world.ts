@@ -128,6 +128,7 @@ import { Watch, WATCH, GUARD_FIGHTER, GUARD_CLOSE, townAt, guardPayload, type Gu
 import { TRADE, sideOf, otherOf, offerable, fingerprint, offerView, recheck as tradeRecheck, takeOut, putIn, packGold, type Trade as PlayerTrade, type Side as TradeSide, PET_TRADE_LINES, petOfferRefusal, petsAfter, HOUSE_TRADE_LINES, houseFingerprint, type HouseTradeView } from './trade';   // MP-08h-06: a house through the window   // UOR-3g: pets through the window   // MP-06-02
 import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, flaskDamage, type UseState, type Flask } from './use';
 import type { GuideFacts } from './guides';   // UOR-9c
+import PO = require('../../../shared/petorders');   // controls C14: pet orders guard and halt
 const rnd2 = (v: number) => Math.round(v * 100) / 100;
 
 export interface Input { s: number; x: number; y: number; w: number; r?: boolean }
@@ -532,6 +533,7 @@ export class World {
       creatureStrikes: (c, nid, dmg, magic) => { const pc = this.petLive.get(nid); if (pc) this.creatureHitsPet(c, pc, dmg); else this.creatureHits(c, nid, dmg, magic); },
       petOwner: c => { const a = c.pet && this.actors.get(c.pet.owner); return a && a.realmId === c.realmId && !a.ghost ? a : null; },
       petStrikes: (c, t) => this.petHits(c, t),
+      petGuardFoes: (c, o) => this.petGuardFoes(c, o),   // controls C14: guard
       petFoe: (c, nid) => this.petFoe(c, nid), petStrikesFoe: (c, nid) => this.petStrikesFoe(c, nid), petHurt: (c, dmg, from) => this.petHurt(c, dmg, from), unbound: c => this.event(c.realmId, c.s.x, c.s.y, { k: 'unbind', t: c.nid }),   // the PvP law, part 3c
       conjuredPick: c => this.conjuredPick(c),
       conjuredVictim: (c, nid) => this.conjuredVictim(c, nid),
@@ -4010,7 +4012,7 @@ export class World {
   livePets(a: Actor): Creature[] { const out: Creature[] = []; for (const c of this.petLive.values()) if (c.pet!.owner === a.characterId) out.push(c); return out; }
   petRows(a: Actor): PetRow[] | undefined {
     if (!a.pets) return undefined;
-    for (const c of this.livePets(a)) { const r = a.pets.find(o => o.id === c.pet!.row); if (r) { r.hp = Math.max(1, Math.ceil(c.hp)); r.x = rnd2(c.s.x); r.y = rnd2(c.s.y); r.order = c.pet!.order === 'stay' ? 'stay' : 'follow'; r.loyal = c.pet!.loyal; r.fedAgo = Math.max(0, Math.round(this.now - (c.pet!.fedAt ?? this.now))); if (c.pet!.pack) r.pack = c.pet!.pack; this.bondRow(c, r); } }   // UOR-5b: the pack is the live one
+    for (const c of this.livePets(a)) { const r = a.pets.find(o => o.id === c.pet!.row); if (r) { r.hp = Math.max(1, Math.ceil(c.hp)); r.x = rnd2(c.s.x); r.y = rnd2(c.s.y); r.order = PO.saved(c.pet!.order); r.loyal = c.pet!.loyal; r.fedAgo = Math.max(0, Math.round(this.now - (c.pet!.fedAt ?? this.now))); if (c.pet!.pack) r.pack = c.pet!.pack; this.bondRow(c, r); } }   // UOR-5b: the pack is the live one
     return a.pets;
   }
   /* SBX-14: a live pet's bond written onto its row (seconds in the world with its owner, capped; bonded) and read back as state */
@@ -4111,7 +4113,7 @@ export class World {
     for (const c of list) {   // petCommand: a pet that cannot see you does not hear you; a harder one obeys by the control chance
       if (Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y) > PET.cmdRange || !p.los(a.s.x, a.s.y, c.s.x, c.s.y)) { this.sink(a, 'combat', { k: 'pet', ph: 'unseen', t: c.nid }); continue; }
       if (!c.summon && this.crng() > SF.SK.controlChance(taming, lore, tameMin(SF, c.type) ?? 0, c.pet!.loyal)) { this.sink(a, 'combat', { k: 'pet', ph: 'balked', t: c.nid }); continue; }   // a summon obeys at once
-      c.pet!.order = op; c.pet!.tgt = tgt;
+      c.pet!.order = op; c.pet!.tgt = tgt; c.pet!.look = 0;   // controls C14: guard looks at once; halt drops the target (tgt 0)
       this.sink(a, 'combat', { k: 'pet', ph: 'order', t: c.nid, order: op, at: tgt || undefined });
     }
     a.dirty = true; return null;
@@ -4453,6 +4455,16 @@ export class World {
   }
   /* where a character, or someone else's pet, that a pet or controlled summon was set on stands; null once it is no lawful, living,
      seen foe for it (a Greenhand neither sets a pet on anyone nor is set upon) */
+  /* controls C14, guard (shared/petorders.js): the characters who harmed this pet's owner in the last GUARD.memory seconds, standing
+     within GUARD.radius of the owner, and a lawful foe for the pet (petFoe: alive, seen, not the owner, no Greenhand refusal) */
+  private petGuardFoes(c: Creature, o: { nid: number }): { id: number; x: number; y: number }[] {
+    const a = this.byNid.get(o.nid), out: { id: number; x: number; y: number }[] = []; if (!a || !a.harm) return out;
+    for (const [cid, at] of a.harm) {
+      if (!PO.guardFresh(at, this.now)) continue; const v = this.actors.get(cid); if (!v || v === a) continue;
+      const s = this.petFoe(c, v.nid); if (s) out.push({ id: v.nid, x: s.x, y: s.y });
+    }
+    return out;
+  }
   private petFoe(c: Creature, nid: number): { x: number; y: number } | null {
     const o = this.actors.get(c.pet!.owner), by = o && o.realmId === c.realmId ? o : null, v = this.byNid.get(nid);
     if (v && v.kind === 'player') return v.ch && !v.ghost && !v.hidden && v.realmId === c.realmId && v.characterId !== c.pet!.owner && !GH.harmRefusal(by ? GH.active(by.gh) : false, GH.active(v.gh)) ? v.s : null;
@@ -4685,7 +4697,7 @@ export class World {
   }
   /* the pets of this character that follow it, within reach */
   private followers(a: Actor, reach: number): Creature[] {
-    const out: Creature[] = []; for (const c of this.petLive.values()) if (c.pet && c.pet.owner === a.characterId && c.realmId === a.realmId && !c.dead && c.pet.order !== 'stay' && Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y) <= reach) out.push(c); return out;
+    const out: Creature[] = []; for (const c of this.petLive.values()) if (c.pet && c.pet.owner === a.characterId && c.realmId === a.realmId && !c.dead && !PO.holds(c.pet.order) && Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y) <= reach) out.push(c); return out;
   }
   /* QA-028 (issue #506): the pets that followed a traveller arrive with them, as offline (src/magic.js moveWithFollowers). The pet's own
      catch-up (pets.ts follow.catchUp) only runs for creatures within ACTIVE_RADIUS of a character, so after a moongate, a ferry or a
@@ -4783,7 +4795,7 @@ export class World {
     if (!sh.planks[pl.i] && sh.locked && !key) return SHIP_LINES.locked;
     const stand = this.landStand(a.realmId), land = SHX.landNear(pl.x, pl.y, SHX.LAND_REACH, stand); if (!land) return SHIP_LINES.noLand;
     if (!sh.planks[pl.i]) { sh.locked = false; sh.planks[pl.i] = true; }
-    const pets = this.onBoard(r).pets.filter(c => c.pet && c.pet.owner === a.characterId && c.pet.order !== 'stay');
+    const pets = this.onBoard(r).pets.filter(c => c.pet && c.pet.owner === a.characterId && !PO.holds(c.pet.order));
     this.shipPut(a, land, null);
     for (const c of pets) this.shipPut(c, SHX.landNear(land[0], land[1], 2.5, stand) || land, null);
     this.tellShip(r); this.shipTell(a, 'You step ashore.', { ph: 'leave', nid: r.nid }); return null;
@@ -6668,7 +6680,7 @@ export class World {
     if (op === 'peace') {
       const secs = B.peaceFor(SF.SK.value(ch, 'peacemaking'));
       for (const c of near) p.pacify(c, secs);
-      for (const c of this.livePets(a)) if (c.pet!.order === 'attack') { c.pet!.order = 'follow'; c.pet!.tgt = 0; }   // game.js peaceUse: your pets stop fighting
+      for (const c of this.livePets(a)) if (PO.fights(c.pet!.order)) { if (c.pet!.order === 'attack') c.pet!.order = 'follow'; c.pet!.tgt = 0; }   // game.js peaceUse: your pets stop fighting (a guard keeps guarding)
       a.armed = 0; this.stats.calmed += near.length;
       show(true, { mons: near.map(c => c.nid), r: Math.round(range * 10) / 10 }); tell(true, BARD_LINES.calm(near.length), { n: near.length, dur: Math.round(secs * 10) / 10 });
       return null;
@@ -9635,7 +9647,7 @@ export class World {
         const pp = this.populations.get(c.realmId); if (pp) pp.reown(c);
         /* whoever was fighting it under the old master stands down: a swing or a pet's order kept would now be an attack on the new one */
         for (const x of this.actors.values()) if (x.armed === c.nid) x.armed = 0;
-        for (const o of this.petLive.values()) if (o.pet && o.pet.tgt === c.nid) { o.pet.order = 'follow'; o.pet.tgt = 0; }
+        for (const o of this.petLive.values()) if (o.pet && o.pet.tgt === c.nid) { if (o.pet.order === 'attack') o.pet.order = 'follow'; o.pet.tgt = 0; }   // controls C14: a guard keeps guarding
       }   // everyone meets the pet again as the new master's
       this.refreshInventory(A, false); this.refreshInventory(B, false);
     } catch (e) { this.fault('trade notice', e); }
