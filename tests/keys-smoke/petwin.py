@@ -27,7 +27,7 @@ with sync_playwright() as p:
     lastlog = lambda: ev("() => __SF.LOG.length ? __SF.LOG[__SF.LOG.length - 1].t : ''")
     vis = lambda sel: ev("s => { const e = document.querySelector(s); return !!e && !e.hidden && e.getClientRects().length > 0; }", sel)
     pg.wait_for_timeout(400)
-    check(not vis('#b-pets'), 'no pets: the HUD Pets button is hidden')
+    check(not vis('#b-pets') and ev("() => { const b = document.querySelector('#b-pets'); return !b || b.getClientRects().length === 0; }"), 'no pets: the HUD Pets button is hidden (not drawn at all)')
     check(not ev("() => !!document.querySelector('#menuScr [data-pw=open]')"), 'no pets: the game menu keeps its six entries')
     # ---------- binds: the catalogue, the key list, the bar picker, the pad picker ----------
     acts = ev("() => Object.fromEntries(__SF.actionList().filter(a => /^act:pet_|^ui:pets$/.test(a.id)).map(a => [a.id, a.cat]))")

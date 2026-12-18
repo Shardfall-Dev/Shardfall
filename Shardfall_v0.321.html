@@ -30634,7 +30634,7 @@ function pwCss() {
 #petwin .pwcmd{display:grid;grid-template-columns:repeat(6,1fr);gap:3px}#petwin .pwcmd button.pc{min-height:32px;font-size:11px}
 #petwin .pwnote{color:#bfa874;font-size:12px}
 #b-pets{position:fixed;z-index:6;width:46px;height:46px;padding:0;display:flex;align-items:center;justify-content:center;flex-direction:column;font:600 10px var(--wsans,sans-serif)}
-#b-pets .bagico,#b-pets .bagglyph{margin-bottom:-2px}`;
+#b-pets .bagico,#b-pets .bagglyph{margin-bottom:-2px}#b-pets[hidden]{display:none!important}`;   /* display:flex above would beat the hidden attribute: the button showed with no pets, unplaced at the top left */
   document.head.appendChild(st);
 }
 function pwBuild() {
