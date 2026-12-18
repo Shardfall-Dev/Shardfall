@@ -55,7 +55,7 @@
   "Bash1h": {"n": 8, "fps": 12, "loop": false}, "Slash1h": {"n": 8, "fps": 12, "loop": false}, "Thrust1h": {"n": 8, "fps": 12, "loop": false},
   "Polearm": {"n": 8, "fps": 12, "loop": false}, "Bow": {"n": 8, "fps": 10, "loop": false, "turn_deg": -80},
   "Crossbow": {"n": 8, "fps": 10, "loop": false, "turn_deg": 70}, "Cast1h": {"n": 8, "fps": 10, "loop": false},
-  "Hit": {"n": 4, "fps": 10, "loop": false}, "Death": {"n": 8, "fps": 10, "loop": false},
+  "Hit": {"n": 4, "fps": 10, "loop": false, "cell": [192, 192]}, "Death": {"n": 8, "fps": 10, "loop": false, "cell": [192, 192]},
   "Ride": {"n": 8, "fps": 12, "loop": true},
   "RideRun": {"n": 8, "fps": 12, "loop": true}
  },

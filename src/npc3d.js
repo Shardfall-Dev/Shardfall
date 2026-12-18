@@ -121,7 +121,7 @@ function n3Strip(L, clip, dir, im) {
   const k = L.key + '/' + clip + '/' + dir; let s = N3.strips.get(k);
   if (s) { N3.strips.delete(k); N3.strips.set(k, s); return s; }   // least recently used goes first
   if (!L.force) { if (N3.frame !== NPM.frame) { N3.frame = NPM.frame; N3.built = 0; } if (N3.built >= N3.PER_FRAME) return null; N3.built++; }   // L.force: the player's own strips are never skipped
-  const C = HERO3D.cell[0], w = im.width; s = document.createElement('canvas'); s.width = w; s.height = C; const g = s.getContext('2d');
+  const C = h3SheetCell(im), w = im.width; s = document.createElement('canvas'); s.width = w; s.height = C; const g = s.getContext('2d');
   g.drawImage(im, 0, dir * C, w, C, 0, 0, w, C);
   try { const d = g.getImageData(0, 0, w, C); n3Tint(d.data, L.shirt, L.trous, w, N3_HEM[L.body], L.mode); g.putImageData(d, 0, 0); } catch (_) { N3.noTint = true; return null; }
   N3.strips.set(k, s); N3.px += w * C;
@@ -139,7 +139,7 @@ function drawNpc3D(g, e, x, y) {
   const [clip, fr] = n3Clip(e, L), job = h3Sheet(L.body, L.job, clip, false) || !L.job0 ? L.job : L.job0;   // the helmed sheet still loading: the plain outfit meanwhile
   const im = h3Sheet(L.body, job, clip, false) || h3Sheet(L.body, job, 'Idle', false); if (!im) return false;
   const useClip = im === h3Sheet(L.body, job, clip, false) ? clip : 'Idle', f = useClip === clip ? fr : 0;
-  const C = HERO3D.cell[0], A = HERO3D.anchor, dir = e.sect || 0, X = Math.round(x - A[0]), Y = Math.round(y - A[1]);
+  const C = h3Cell(useClip), A = h3Anchor(useClip), dir = e.sect || 0, X = Math.round(x - A[0]), Y = Math.round(y - A[1]);
   if (e.ghost) g.globalAlpha = .75;
   g.imageSmoothingEnabled = false;
   const st = (L.shirt || L.trous) && job === L.job && !N3.noTint && useClip !== 'Death' ? n3Strip(L, useClip, dir, im) : null;

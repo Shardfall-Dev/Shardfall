@@ -4,6 +4,13 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Death and Hit sprites no longer cut off at the cell edge
+
+- The Death and Hit clips of the 3D player figures were cut off by the 128 px cell (every outfit: a body lying on the ground is wider than a standing one; 587 of 1984 Death cells and 304 of 992 Hit cells touched the edge). Those two clips now have their own 192 px cell with the feet anchor moved to (96, 138); the figure keeps its exact size (same pixels per metre). Every other clip is unchanged at 128 px.
+- Re-rendered Death and Hit for every outfit, piece, helmet, shield, weapon, neck, belt, hair and beard sheet on both bodies (`tools/art-pipeline/build_hero3d.py --steps render,pack --clips Death,Hit`).
+- Pipeline: a clip in `configs/hero3d_v1.json` may carry `"cell"`; `sf_render.py` frames the camera per clip, `build_hero3d.py` packs and embeds it (`HERO3D.clips.Death.cell` and `.anchor`). Game: `h3Cell(clip)` / `h3Anchor(clip)` in `src/game.js`, strips and overlays take the cell from the sheet, so players, NPCs, materials, hair, beards and the creator preview all draw Death and Hit in the larger cell, offline and online (one client).
+- `tests/gm-smoke/clips.py` knows per-clip cells.
+
 ## v0.321 — Camp trips and adventurers walk round fences (AI audit stage 6)
 
 - Online, a camp trip's leader walking a leg in sight now goes round a fence (the pets' walk, `followTo`, from the walks-home search budget, not raised) instead of sliding along it until the leg's 90 s run out; a packmate fallen more than 5 m behind its leader finds its way the same way, and on a trip the others keep up with their walking leader. An adventurer walking in sight goes round what is in its way (walkround.ts, the realm's small walk-round budget) instead of sliding until it gives its target up. Out of sight both still hop as before.

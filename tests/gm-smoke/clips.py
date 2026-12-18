@@ -27,15 +27,17 @@ def check(cond, msg, info=None):
 # the whole harness lives in the page: render one frame of one clip and measure it
 HARNESS = r"""
 window.__cl = (() => {
-  const SF = __SF.SF, P = __SF.P, H = __SF.HERO3D, C = H.cell[0], W = C + 80, CV = document.createElement('canvas'); CV.width = W; CV.height = W;
-  const g = CV.getContext('2d', { willReadFrequently: true }); const OX = 40 + 64, OY = 40 + 106;     // feet anchor on the canvas
-  const cellX0 = 40, cellY0 = 40;                                                                       // the 128 px cell sits at (40,40)
+  const SF = __SF.SF, P = __SF.P, H = __SF.HERO3D, C = H.cell[0], W = 192 + 80, CV = document.createElement('canvas'); CV.width = W; CV.height = W;
+  const g = CV.getContext('2d', { willReadFrequently: true }); const OX = 40 + 96, OY = 40 + 138;     // feet anchor on the canvas (room for the wider Death and Hit cells)
+  const cellOf = clip => (H.clips[clip] && H.clips[clip].cell) ? H.clips[clip].cell[0] : C, anchorOf = clip => (H.clips[clip] && H.clips[clip].anchor) || H.anchor;
+  let cellX0 = OX - 64, cellY0 = OY - 106, CC = C;                                                       // the clip's cell on the canvas, set by grab()
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const make = (id, m) => SF.EQ.make(id, Object.assign({ quality: 'normal', origin: 'gm' }, m ? { material: m } : {}));
   function setLook(body, ids) { P.look = Object.assign({}, P.look, { body }); P.equip = {}; if (P.war) __SF.setWar(false); for (const id of ids) { const it = make(id); P.equip[SF.ITEMS[id].slot] = it; } }
   // draw until every sheet of the look is decoded; returns pixels
   async function grab(clip, fr, dir) {
     for (let t = 0; t < 120; t++) {
+      CC = cellOf(clip); cellX0 = OX - anchorOf(clip)[0]; cellY0 = OY - anchorOf(clip)[1];
       g.clearRect(0, 0, W, W); const ok = __SF.drawPlayer3D(g, { sect: dir, speed: 0, clipAt: [clip, fr] }, OX, OY, false);
       if (ok && __SF.H3.miss === 0) return g.getImageData(0, 0, W, W).data;
       __SF.H3.miss = 0; await sleep(25);
@@ -45,7 +47,7 @@ window.__cl = (() => {
   function stats(a) {
     let n = 0, edge = 0, bottom = -1, minx = 1e9, maxx = -1, top = 1e9;
     for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) { if (!a[(y * W + x) * 4 + 3]) continue; n++; if (y > bottom) bottom = y; if (y < top) top = y; if (x < minx) minx = x; if (x > maxx) maxx = x;
-      if (x === cellX0 || x === cellX0 + C - 1 || y === cellY0 || y === cellY0 + C - 1) edge++; }
+      if (x === cellX0 || x === cellX0 + CC - 1 || y === cellY0 || y === cellY0 + CC - 1) edge++; }
     return { n, edge, bottom: bottom - OY, top: top - OY, minx: minx - OX, maxx: maxx - OX };
   }
   // pixels the weapon adds (differs from the unarmed render); attached if a component overlaps or touches the figure
@@ -90,10 +92,10 @@ SHEETS = r"""async () => {
   const cv = document.createElement('canvas'), g = cv.getContext('2d', { willReadFrequently: true }); let n = 0;
   for (const body of ['male', 'female']) for (const [job, clips] of Object.entries(H.have[body])) for (const clip of clips) {
     const im = new Image(); im.src = H.base + body + '/' + job + '/' + clip + '.png'; try { await im.decode(); } catch (e) { bad.push([body, job, clip, 'does not load']); continue; } n++;
-    const frames = (H.clips[clip] || {}).n; if (im.width !== frames * C || im.height !== 8 * C) { bad.push([body, job, clip, im.width + 'x' + im.height, 'expected', frames * C + 'x' + 8 * C]); continue; }
+    const frames = (H.clips[clip] || {}).n, CL = (H.clips[clip] && H.clips[clip].cell) ? H.clips[clip].cell[0] : C; if (im.width !== frames * CL || im.height !== 8 * CL) { bad.push([body, job, clip, im.width + 'x' + im.height, 'expected', frames * CL + 'x' + 8 * CL]); continue; }
     if (/^(weapon|shield)_/.test(job) || !/^outfit_/.test(job)) continue;   // blank-cell scan on whole outfits only (weapon cells are legitimately empty when the weapon is hidden)
     cv.width = im.width; cv.height = im.height; g.clearRect(0, 0, cv.width, cv.height); g.drawImage(im, 0, 0);
-    for (let r = 0; r < 8; r++) for (let f = 0; f < frames; f++) { const a = g.getImageData(f * C, r * C, C, C).data; let k = 0; for (let i = 3; i < a.length; i += 4) if (a[i]) k++; if (k < 300) blank.push([body, job, clip, r, f, k]); } }
+    for (let r = 0; r < 8; r++) for (let f = 0; f < frames; f++) { const a = g.getImageData(f * CL, r * CL, CL, CL).data; let k = 0; for (let i = 3; i < a.length; i += 4) if (a[i]) k++; if (k < 300) blank.push([body, job, clip, r, f, k]); } }
   return { n, bad, blank }; }"""
 
 SETS = {
