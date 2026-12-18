@@ -63,3 +63,23 @@ test('metrics: a system\'s recent worst call turns over each minute of ticks; th
   const w = new World(null); const sz = (w.metrics.snapshot() as any).world;
   assert.ok(sz && typeof sz === 'object'); assert.equal(sz['gridDead*'], 0); assert.equal(sz['creatures*'], 0); assert.ok(!('actors' in sz), 'empty collections are left out');
 });
+
+/* tick cost (200 players, 2026-12-18): the per-character systems (move, fight, magic, interest) are timed once a pass, each character
+   still in its own try; the socket flush at the end of the tick is timed as 'send' (it was the largest share of the tick that
+   /api/metrics did not show) */
+test('guardEach: one timing a pass, every character in order, a failing one undone and counted while the rest go on', () => {
+  const w = new World(null); w.onError = () => {}; const actors = (w as any).actors as Map<string, any>;
+  for (const id of ['a', 'b', 'c', 'd']) actors.set(id, { characterId: id });
+  const ran: string[] = [], undone: string[] = []; const e0 = w.stats.errors;
+  w.guardEach('probeEach', a => { ran.push(a.characterId); if (a.characterId === 'b') throw new Error('b fails'); }, a => { undone.push(a.characterId); });
+  assert.deepEqual(ran, ['a', 'b', 'c', 'd']); assert.deepEqual(undone, ['b']); assert.equal(w.stats.errors, e0 + 1);
+  w.guardEach('probeEach', a => { if (a.characterId === 'c') throw new Error('c fails'); }, () => { throw new Error('undo fails too'); });
+  assert.equal(w.stats.errors, e0 + 2, 'a failing undo is swallowed as in guard');
+  assert.equal((w.metrics.snapshot() as any).tick.systems.probeEach.calls, 2, 'timed once a pass, not once a character');
+});
+
+test('the tick\'s flush is timed as the send system, and a failing flusher does not stop the others', () => {
+  const w = new World(null); let n = 0; const quiet = console.error; console.error = () => {};
+  try { w.onFlush(() => { n++; throw new Error('a socket failed'); }); w.onFlush(() => { n++; }); w.step(); w.step(); } finally { console.error = quiet; }
+  assert.equal(n, 4); const s = (w.metrics.snapshot() as any).tick.systems.send; assert.equal(s.calls, 2); assert.ok(s.totalMs >= 0);
+});
