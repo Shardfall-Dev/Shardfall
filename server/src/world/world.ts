@@ -78,14 +78,13 @@ import { GM_EVENT, chestItems, cleanName, type ChestCmd } from '../gm/events';
 import { Guilds, GUILD, LINES as GUILD_LINES, cleanTitle, cleanCharter, isRank, type Guild, type GuildCmd, type RelKind } from './guilds';   // MP-08c
 import { Banner, BANNER, type BannerCmd, type Stone, type StdNews } from './banner';   // BW-03/04: the banner war
 import type { SuspicionWatch } from '../gm/watch';   // PL-03-06
+import { addrPrefix } from '../ops/addr';   // IPv6 by its /64, one helper for every per-address rule
 /* BW-05: the key of the hashed addresses the anti-farm rule compares (never kept in the clear)
    (security review M6: an HMAC under BANNER_ADDR_SECRET; without it a random key for this process, so the rule then holds only since
    the last start; IPv6 by its /64, the household's prefix) */
 const BANNER_KEY = process.env.BANNER_ADDR_SECRET || crypto.randomBytes(32).toString('hex');
 function addrKey(ip: string): string {
-  let s = ip.trim().toLowerCase(); if (s.startsWith('::ffff:')) s = s.slice(7);
-  if (s.includes(':')) { const [head, tail] = s.split('::'), h = head ? head.split(':') : [], t = tail !== undefined && tail ? tail.split(':') : []; const full = tail === undefined ? h : h.concat(Array(Math.max(0, 8 - h.length - t.length)).fill('0'), t); s = full.slice(0, 4).map(x => (x || '0').replace(/^0+(?=.)/, '')).join(':') + '::/64'; }
-  return crypto.createHmac('sha256', BANNER_KEY).update(s).digest('hex').slice(0, 16);
+  return crypto.createHmac('sha256', BANNER_KEY).update(addrPrefix(ip)).digest('hex').slice(0, 16);
 }
 /* BW-06: the Stealing check for a town's standard (whole skill points, as SK.check takes them): 80 has about half, 100 most */
 const STD_STEAL: [number, number] = [50, 110];

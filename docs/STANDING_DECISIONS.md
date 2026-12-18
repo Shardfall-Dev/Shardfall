@@ -291,3 +291,13 @@ Production machine size (owner, 2026-12-17, "OKOK!" to the priced proposal): pro
 (a dedicated core, about $33–38 a month) instead of shared-cpu-1x, because the shared CPU's 6.25 % baseline runs out under 25–100
 players (`docs/launch/RISK_REGISTER.md` LR-01). `server/deploy/fly.production.toml` changes at the production setup step with
 him. Staging stays small and is resized to performance-1x only for load tests (billed per second).
+
+## Macroing is allowed; bot flags are watch-only (owner, 2026-12-18)
+
+Asmax, word for word: "Well uo never banned for mafroing"
+
+- Macroing, unattended or not, is not against the rules, as in classic UO. Each action stays paced only by its own server cooldown
+  (`SK.POLICY.antiMacro` false).
+- The `machine_cadence` and `marathon` suspicious-activity flags (`server/src/gm/watch.ts`, docs/security/ANTICHEAT_2026-12-18.md) are
+  information for Game Masters only: never a reason to sanction by themselves, never an automatic action. A GM acts only on a real
+  rule break they find while looking (for example a hacked client, a dupe, or harassment).

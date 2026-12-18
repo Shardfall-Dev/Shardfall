@@ -5,6 +5,7 @@ import path = require('node:path');
 import Fastify, { type FastifyInstance } from 'fastify';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
+import { rateKey } from './ops/addr';
 import fastifyStatic from '@fastify/static';
 import { fastifyTrustProxy } from './config/trust-proxy';
 import websocket from '@fastify/websocket';
@@ -14,6 +15,7 @@ import { SupabaseAuth, AuthError, authClientIp } from './auth/supabase';
 import { Sessions } from './auth/sessions';
 import { makeGuards, HttpError } from './auth/guard';
 import { registerAuthRoutes } from './auth/routes';
+import { Captcha } from './auth/captcha';
 import { registerAccountRoutes } from './accounts/routes';
 import { Characters } from './characters/service';
 import { registerCharacterRoutes } from './characters/routes';
@@ -39,7 +41,7 @@ import { loadRelease, checkSchema } from './release';
 import P = require('../../shared/protocol');
 import adapter = require('../../shared/game-rules-adapter');
 
-export interface App { app: FastifyInstance; cfg: Config; db: Db; sessions: Sessions; chars: Characters; gateway: Gateway; world: World; living: Living | null; close(): Promise<void> }
+export interface App { app: FastifyInstance; cfg: Config; db: Db; sessions: Sessions; chars: Characters; gateway: Gateway; world: World; living: Living | null; captcha: Captcha; close(): Promise<void> }
 
 /* the newest committed browser build (Shardfall_vX.Y[.Z].html), the same file GitHub Pages publishes */
 export function latestBuild(root: string): string | null {
@@ -128,9 +130,9 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   // the player's address for Supabase Auth calls made while serving this request (Sb-Forwarded-For, auth/supabase.ts)
   if (cfg.authSecretKey) app.addHook('onRequest', (req, _reply, done) => authClientIp.run({ ip: req.ip }, done));
   await app.register(cookie);
-  // the API and the WebSocket upgrade are rate limited; the game page and its ~250 audio files are not (one page load would
+  // the API and the WebSocket upgrade are rate limited, per client address (an IPv6 one by its /64: anticheat audit O-04); the game page and its ~250 audio files are not (one page load would
   // otherwise use up a player's budget)
-  await app.register(rateLimit, { global: true, max: cfg.rateLimit.globalPerMin, timeWindow: '1 minute', allowList: (req: any) => !(req.url.startsWith('/api/') || req.url.startsWith('/ws')) });
+  await app.register(rateLimit, { global: true, max: cfg.rateLimit.globalPerMin, timeWindow: '1 minute', keyGenerator: rateKey, allowList: (req: any) => !(req.url.startsWith('/api/') || req.url.startsWith('/ws')) });
   await app.register(websocket, { options: { maxPayload: P.MAX_MESSAGE_BYTES } });
 
   // security headers for everything this server returns (the game page itself needs inline scripts and data: images)
@@ -158,7 +160,8 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
     if (living && living.stats.fenced && req.method !== 'GET' && req.method !== 'HEAD' && req.url.startsWith('/api/')) return reply.code(503).send({ error: { code: 'try_later', message: 'The server is moving. Try again in a moment.' } });
   });
   const endSessions = (ids: string[]) => gateway.closeSessions(ids);
-  registerAuthRoutes(app, cfg, db, sessions, guards, endSessions, watch);
+  const captcha = new Captcha(cfg.captcha);   // anticheat audit 2026-12-18: optional Cloudflare Turnstile (off without its keys)
+  registerAuthRoutes(app, cfg, db, sessions, guards, endSessions, watch, captcha);
   registerAccountRoutes(app, cfg, db, sessions, guards, endSessions, id => gateway.closeAccount(id));
   chars.sworn = id => world.bannerHolds(id);   // BW-03: a sworn character is not deleted
   registerCharacterRoutes(app, chars, rules, guards, id => gateway.closeCharacter(id), id => gateway.deleteRefusal(id));
@@ -180,7 +183,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
       const h = (a: string) => crypto.createHash('sha256').update(a).digest(), given = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
       if (!crypto.timingSafeEqual(h(given), h(cfg.metricsToken))) return reply.code(401).send({ error: { code: 'unauthorized', message: 'A metrics token is required.' } });
     }
-    return reply.send(Object.assign(world.metrics.snapshot(), { suspicion: watch.info() }));   // PL-03-06: flag counts only
+    return reply.send(Object.assign(world.metrics.snapshot(), { suspicion: watch.info(), captcha: { on: captcha.on, ...captcha.stats } }));   // PL-03-06: flag counts only
   });
   /* PL-05-02: the database and Supabase Auth probes are shared for READY_PROBE_MS: /api/ready is open (no rate limit, reachable
      past the origin lock), so a flood of it must not fill the pool the saves use or call Supabase once per request */
@@ -227,7 +230,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   world.start(); if (living) living.start();
   const purge = setInterval(() => { chars.purge().catch(() => {}); sessions.cleanup().catch(() => {}); pages.purge().catch(() => {}); purgeSuspicions(db).catch(() => {}); watch.prune(); }, 3600_000); purge.unref();
   return {
-    app, cfg, db, sessions, chars, gateway, world, living,
+    app, cfg, db, sessions, chars, gateway, world, living, captcha,
     async close() { clearInterval(purge); if (metricsLog) clearInterval(metricsLog); world.stop(); world.metrics.stop(); await gateway.shutdown(); if (living) { living.stop(); await living.flush(); } await app.close(); if (!opts.db) await db.end(); },
   };
 }
