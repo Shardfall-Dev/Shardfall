@@ -237,6 +237,48 @@ def shrink_plate_shoulders(k=float(os.environ.get('DOLL_PAULD', '0.78'))):
             elif abs(p.x) > 0.2 and p.z > 1.30: v.co = inv @ (c + Vector((d.x * k, d.y, d.z)))
         o.data['sf_pauld'] = 1
 shrink_plate_shoulders()
+
+# any set's sleeves, pauldrons and upper-arm plates can stand wider than the body's arm (the female sets run +18 % to +35 % in the shoulder
+# rows; the gate allows +15 %): pull each arm piece in toward the shoulder, from nothing at the elbow (z 1.0) to the full amount by z 1.3,
+# so that its widest point in the shoulder rows (z 1.27..1.41) is no more than DOLL_ARMLIM (default 1.05) times the body's. A piece already inside is untouched.
+def fit_arms_to_gate(ratio=float(os.environ.get('DOLL_ARMLIM', '1.05'))):
+    body = bpy.data.objects.get('geometry_0')
+    if not body: return
+    bw = body.matrix_world; band = lambda p: 1.27 <= p.z <= 1.41
+    lim = max(abs((bw @ v.co).x) for v in body.data.vertices if band(bw @ v.co)) * ratio; X0 = 0.2
+    for o in bpy.data.objects:
+        if o.type != 'MESH' or o.data.get('sf_armfit') or not any(t in o.name.lower() for t in ('arms', 'upperarm', 'pauldron', 'cuffs')): continue
+        mw = o.matrix_world; inv = mw.inverted(); P = [mw @ v.co for v in o.data.vertices]; K = {}
+        for sd in (-1, 1):
+            m = max([abs(p.x) for p in P if band(p) and p.x * sd > 0] or [0])
+            K[sd] = min(1.0, (lim - X0) / (m - X0)) if m > lim else 1.0
+        if K[-1] == 1.0 and K[1] == 1.0: o.data['sf_armfit'] = 1; continue
+        for v, p in zip(o.data.vertices, P):
+            sd = 1 if p.x > 0 else -1
+            if abs(p.x) <= X0 or p.z <= 1.0: continue
+            t = min(1.0, (p.z - 1.0) / 0.3); w = t * t * (3 - 2 * t)
+            v.co = inv @ type(p)((X0 * sd + (p.x - X0 * sd) * (1 - w * (1 - K[sd])), p.y, p.z))
+        o.data['sf_armfit'] = 1; print('fit_arms_to_gate', o.name, {k: round(v, 3) for k, v in K.items()})
+fit_arms_to_gate()
+def shrink_scale_pauldrons(k=float(os.environ.get('DOLL_SCALEPAULD', '0.8'))):
+    # bone and dragon pauldrons are round caps that fill the gap between torso and arm (the silhouette counts it): scale them down about the shoulder joint
+    from mathutils import Vector
+    for o in bpy.data.objects:
+        if o.type != 'MESH' or 'pauldron' not in o.name.lower() or not o.name.startswith('SCALE_') or o.data.get('sf_pauld2'): continue
+        mw = o.matrix_world; inv = mw.inverted(); sd = 1 if o.name.startswith('SCALE_L') else -1; c = Vector((0.2 * sd, 0.0, 1.36))
+        for v in o.data.vertices: v.co = inv @ (c + (mw @ v.co - c) * k)
+        o.data['sf_pauld2'] = 1; print('shrink_scale_pauldrons', o.name)
+shrink_scale_pauldrons()
+def shrink_scale_vambraces(k=float(os.environ.get('DOLL_SCALEVAMB', '0.8'))):
+    # the bone and dragon forearm plates stand about 20 % thicker than the arm they cover: scale each about its own centre
+    from mathutils import Vector
+    for o in bpy.data.objects:
+        if o.type != 'MESH' or not any(t in o.name.lower() for t in ('vambrace', 'upperarm')) or not o.name.startswith('SCALE_') or o.data.get('sf_vamb'): continue
+        mw = o.matrix_world; inv = mw.inverted(); P = [mw @ v.co for v in o.data.vertices]; c = sum(P, Vector()) / len(P)
+        sd = 1 if c.x > 0 else -1
+        for v, p in zip(o.data.vertices, P): v.co = inv @ (c + (p - c) * k - Vector((sd * float(os.environ.get('DOLL_VAMBIN', '0.035')), 0.0, 0.0)))   # and inward: the arm below is thinner
+        o.data['sf_vamb'] = 1; print('shrink_scale_vambraces', o.name)
+shrink_scale_vambraces()
 # ---- jewellery (original, procedural): ring on the left ring finger, bracelet on the left wrist, necklace with a gem pendant.
 # Built in the rest pose and parented to bones, so they follow the stance; each is its own collection (jewel_ring, jewel_bracelet, jewel_necklace).
 import bmesh as _bm
