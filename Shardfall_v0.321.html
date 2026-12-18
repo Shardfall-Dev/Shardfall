@@ -30741,10 +30741,14 @@ function pwHudBtn() {
   b.setAttribute('aria-label', 'Pets window'); b.title = 'Pets window'; b.innerHTML = (typeof bagIcon === 'function' ? bagIcon({ id: 'crook' }, 24) : '') + '<span>Pets</span>';
   document.body.appendChild(b); PW.btn = b; return b;
 }
-{ const g = document.querySelector('#menuScr .mgrid'); if (g && !g.querySelector('[data-pw]')) g.insertAdjacentHTML('beforeend', `<button type="button" data-pw="open" data-qbid="ui:pets">${typeof bagIcon === 'function' ? bagIcon({ id: 'crook' }, 30) : ''}<span>Pets</span><kbd>⇧P</kbd></button>`); }
+/* the menu's Pets entry is there only while you have pets (the menu stays the six destinations for everyone else) */
+function pwMenu(on) {
+  const g = document.querySelector('#menuScr .mgrid'), b = g && g.querySelector('[data-pw]'); if (!g || !!b === on) return;
+  if (on) g.insertAdjacentHTML('beforeend', `<button type="button" data-pw="open" data-qbid="ui:pets">${typeof bagIcon === 'function' ? bagIcon({ id: 'crook' }, 30) : ''}<span>Pets</span><kbd>⇧P</kbd></button>`); else b.remove();
+}
 function pwTick() {
-  if (!P) { if (PW.btn) PW.btn.hidden = true; if (PW.el && !PW.el.hidden) pwClose(); return; }
-  const n = pwPets().length, b = pwHudBtn(), hide = !n || (typeof SCREEN !== 'undefined' && !!SCREEN);
+  if (!P) { if (PW.btn) PW.btn.hidden = true; pwMenu(false); if (PW.el && !PW.el.hidden) pwClose(); return; }
+  const n = pwPets().length, b = pwHudBtn(); pwMenu(n > 0); const hide = !n || (typeof SCREEN !== 'undefined' && !!SCREEN);
   if (b.hidden !== hide) b.hidden = hide;
   if (!hide) { const tr = document.getElementById('topr'), r = tr && tr.getBoundingClientRect(); const top = (r && r.height ? r.bottom + 8 : 200) + 'px', right = (r && r.width ? Math.max(4, VW - r.right) : 8) + 'px'; if (b.style.top !== top) b.style.top = top; if (b.style.right !== right) b.style.right = right; }
   if (PW.el && !PW.el.hidden) pwRender();

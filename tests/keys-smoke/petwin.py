@@ -28,7 +28,7 @@ with sync_playwright() as p:
     vis = lambda sel: ev("s => { const e = document.querySelector(s); return !!e && !e.hidden && e.getClientRects().length > 0; }", sel)
     pg.wait_for_timeout(400)
     check(not vis('#b-pets'), 'no pets: the HUD Pets button is hidden')
-    check(ev("() => !!document.querySelector('#menuScr [data-pw=open]')"), 'the game menu has a Pets entry')
+    check(not ev("() => !!document.querySelector('#menuScr [data-pw=open]')"), 'no pets: the game menu keeps its six entries')
     # ---------- binds: the catalogue, the key list, the bar picker, the pad picker ----------
     acts = ev("() => Object.fromEntries(__SF.actionList().filter(a => /^act:pet_|^ui:pets$/.test(a.id)).map(a => [a.id, a.cat]))")
     for i in ['act:pet_attack', 'act:pet_guard', 'act:pet_follow', 'act:pet_stay', 'act:pet_stop', 'act:pet_dismiss', 'ui:pets']:
@@ -53,6 +53,7 @@ with sync_playwright() as p:
     check(ok == 2, 'two test pets placed', ok)
     pg.wait_for_timeout(400)
     check(vis('#b-pets'), 'with pets the HUD Pets button shows')
+    check(ev("() => !!document.querySelector('#menuScr [data-pw=open]')"), 'with pets the game menu has a Pets entry')
     pg.click('#b-pets'); pg.wait_for_timeout(300)
     check(vis('#petwin') and ev("() => document.querySelectorAll('#petwin .pwrow').length") == 2, 'the button opens the window with one row per pet')
     order = lambda i: ev("i => window.__pets[i].order", i)
