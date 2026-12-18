@@ -15,7 +15,7 @@
      · A trade ends (cancelled, nothing moves) when either side cancels, dies, leaves the world or loses the connection,
        walks out of reach, or after TRADE.idle seconds without a change.
    Pure: no I/O, no timers; World (world.ts) applies it. */
-import { publicItem } from './items';
+import { publicItem, shownItem } from './items';
 
 export const TRADE = {
   reach: 3,          // metres between the two traders to open and to complete (the server allows a little more while open)
@@ -61,7 +61,7 @@ export function offerable(SF: any, ch: any, sid: string): { it?: any; why?: stri
 /* the offer as the two windows show it: each item as it is in the giver's backpack (its name, quality, maker, wear…), with the
    quantity offered */
 export function offerView(SF: any, ch: any, s: Side) {
-  const items = s.items.map(o => { const it = ch.pack.items.find((i: any) => i.sid === o.sid); return it ? Object.assign(publicItem(it), { qty: o.qty }) : null; }).filter(Boolean);
+  const items = s.items.map(o => { const it = ch.pack.items.find((i: any) => i.sid === o.sid); return it ? Object.assign(shownItem(SF, it), { qty: o.qty }) : null; }).filter(Boolean);
   return { items, gold: s.gold, ok: s.ok };
 }
 

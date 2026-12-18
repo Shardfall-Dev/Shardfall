@@ -33662,7 +33662,7 @@ function owLoreNews(p) {
   if (p.op === 'appraise' && P.task && P.task.kind === 'owappraise') P.task = null;
   if (p.op === 'beg') { const f = p.t ? ONW.remotes.get(p.t) : null; if (p.ask) say(P, p.ask); if (f && p.reply) say(f, p.reply); }
   if (p.op === 'spirit' && p.ok) P.spiritUntil = GT + (p.dur || 60);
-  if (p.op === 'taste' && p.ok) { const it = P.pack.items.find(i => i && i.sid === p.item); if (it) it.tasted = true; }
+  if (p.op === 'taste' && p.ok) { const it = P.pack.items.find(i => i && i.sid === p.item); if (it) { it.tasted = true; if (p.poison && SF.ITEMS[it.id] && SF.ITEMS[it.id].use === 'eat') it.poison = p.poison; P.pack.ver = (P.pack.ver || 0) + 1; } }   // the server hides food poison until it is tasted (server items.ts shownProps)
   if (p.msg) log(p.msg, !p.ok ? '#a8a8a8' : p.op === 'beg' ? '#ffe08a' : p.op === 'spirit' ? '#c8b0ff' : p.op === 'taste' && p.poison ? '#7be07b' : '#e8d8b0');
 }
 /* MP-05-09f: treasure maps. Decode asks the server (Cartography is checked there); a decoded map only shows where it points.

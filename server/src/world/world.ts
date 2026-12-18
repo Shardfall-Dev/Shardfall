@@ -41,7 +41,7 @@ import { characterSwing, type PvpResult } from './combat';   // PvP (docs/design
 import { newRealmLaw, cleanLaw, notoShort, harmers, LAW as LAWRULE, LAWC, type Noto, type Report, type LawState } from './law';   // the PvP law (shared/law.js)
 import { playerSwing, creatureBlow, weaponOf, swingDelay, dexOf, secondaryOnCreature, secondaryOnCharacter, riposteRoll, monT2A, note, BOSS_WARD_SHARE, type Learned, type SwingResult, type BlowResult } from './combat';
 import { cemeteryLoot } from './cemetery';
-import { ITEMS, stamp, allItems, findSid, inventoryOf, publicItem, rollLoot, wornOf, wear, type Remains } from './items';
+import { ITEMS, stamp, allItems, findSid, inventoryOf, publicItem, shownItem, rollLoot, wornOf, wear, type Remains } from './items';
 import { Purses, PURSES } from './purses';   // D-03
 import { Market } from './market';   // MP-04-01
 import { buy, buyDeed, isDeedBuy, sell, sellPrice, deposit, depositGold, depositWorn, withdraw, writeNote, cashNote, stockOf, offersFor, lessonsFor, train, repairAt, type EconomyData, type Post, type Keeper, type Result } from './economy';
@@ -1090,7 +1090,7 @@ export class World {
       why = this.command(a.characterId, () => {
         const ch = a.ch, used: ItemMove[] = [];
         const take = (it: any) => { used.push({ def: it.id, qty: 1, sid: it.sid, from: a.characterId } as ItemMove); if (it.qty > 1) it.qty--; else ch.pack.items.splice(ch.pack.items.indexOf(it), 1); ch.pack.ver = (ch.pack.ver || 0) + 1; };
-        o = coat(this.SF, ch, t, findSid(ch.pack.items, t.pot), t.into ? findSid(ch.pack.items, t.into) : null, this.rng, this.now, take, (b, k, r, out) => note(this.SF, ch, b, k, r, out));
+        o = coat(this.SF, ch, t, findSid(ch.pack.items, t.pot), t.into ? findSid(ch.pack.items, t.into) : null, this.rng, this.now, take, (b, k, r, out) => note(this.SF, ch, b, k, r, out), a.characterId);
         if (!o.ok) return o.why;
         this.learned(a, o.learned);
         if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'poisoning', moves: {}, items: used.concat(o.vial ? [{ def: 'vial', qty: 1, to: a.characterId } as ItemMove] : []),
@@ -2735,13 +2735,13 @@ export class World {
     const libOk = HS.libraryRefusal({ role, open: HS.isPublic(h), inside: true, near: true }) === null;   // SBX-2: the rune libraries this character may use
     if (libOk) out.lib = [];
     for (const [sid, t] of h.store) {
-      if (t.st === 'down' && co) out.items.push(Object.assign(publicItem(t.it), { x: hr2(t.x), y: hr2(t.y) }));
-      if (t.st === 'down' && libOk && HS.isLibrary(t.it)) out.lib.push(Object.assign(publicItem(t.it), { x: hr2(t.x), y: hr2(t.y) }));
+      if (t.st === 'down' && co) out.items.push(Object.assign(shownItem(this.SF, t.it, a.characterId), { x: hr2(t.x), y: hr2(t.y) }));
+      if (t.st === 'down' && libOk && HS.isLibrary(t.it)) out.lib.push(Object.assign(shownItem(this.SF, t.it, a.characterId), { x: hr2(t.x), y: hr2(t.y) }));
       if (t.st !== 'secure') continue;
       const open = inside && HS.secureOpen(role, t.acc!);
       if (!co && !open) continue;
-      const b: any = Object.assign(publicItem(t.it), { x: hr2(t.x), y: hr2(t.y), acc: t.acc, open: open ? 1 : 0, n: 0 });
-      if (open) b.in = []; for (const x of h.store.values()) if (x.st === 'in' && x.box === sid) { b.n++; if (open) b.in.push(publicItem(x.it)); }
+      const b: any = Object.assign(shownItem(this.SF, t.it, a.characterId), { x: hr2(t.x), y: hr2(t.y), acc: t.acc, open: open ? 1 : 0, n: 0 });
+      if (open) b.in = []; for (const x of h.store.values()) if (x.st === 'in' && x.box === sid) { b.n++; if (open) b.in.push(shownItem(this.SF, x.it, a.characterId)); }
       out.boxes.push(b);
     }
     return out;
@@ -2826,7 +2826,7 @@ export class World {
   /* what a character sees at a vendor: its goods and prices; its owner also sees the gold it holds and its wage */
   vendorView(a: Actor, v: Vendor, msg?: string) {
     const SF = this.SF, mine = v.owner === a.characterId, wage = wageOf(v);
-    this.sink(a, 'combat', Object.assign({ k: 'vendor', op: 'view', nid: v.keeper.nid, id: v.id, name: this.vendorShown(v), owner: v.ownerName, mine, quit: v.quit, goods: goodsView(v),
+    this.sink(a, 'combat', Object.assign({ k: 'vendor', op: 'view', nid: v.keeper.nid, id: v.id, name: this.vendorShown(v), owner: v.ownerName, mine, quit: v.quit, goods: goodsView(v, this.SF, a.characterId),
       purse: SF.count(a.ch.pack, 'gold') + SF.count(a.ch.bank, 'gold') }, mine ? { gold: v.gold, wage, days: wage > 0 ? Math.floor(v.gold / wage) : 0, left: Math.max(0, Math.round(HS.VENDOR.DAY - v.worked)), slots: HS.VENDOR.GOODS } : {}, msg ? { msg } : {}));
   }
   vendorOpen(characterId: string, cmd: { at?: number }): string | null {
@@ -4128,7 +4128,7 @@ export class World {
      type, items, kg, cap }. */
   private packView(c: Creature) {
     const SF = this.SF, items = c.pet!.pack || [];
-    return { k: 'pet', ph: 'pack', t: c.nid, type: c.type, items: items.map(publicItem), kg: Math.round(SF.containerKg({ items }) * 100) / 100, cap: SF.SK.packKg(c.type) };
+    return { k: 'pet', ph: 'pack', t: c.nid, type: c.type, items: items.map((it: any) => shownItem(SF, it)), kg: Math.round(SF.containerKg({ items }) * 100) / 100, cap: SF.SK.packKg(c.type) };
   }
   /* ---------- UOR-5c: mounts (docs/design/MOUNTS.md; the rules are src/skills.js SK.RIDE, the offline game's src/mounts.js) ----------
      pet { op: 'ride', nid } mounts one of your horses within SK.RIDE.reach: it leaves the world and its row stays in the
@@ -5082,7 +5082,7 @@ export class World {
      realm or beyond openReach (plus a step) stops watching and learns nothing more; everyone else in view hears only when the
      remains go from holding something to empty or back (the glint the game draws), never what. */
   private tellRemains(r: Remains) {
-    const items = r.cont.items.map(publicItem), full = items.length > 0, reach2 = (ITEMS.openReach + 1) ** 2;
+    const items = r.cont.items.map((it: any) => shownItem(this.SF, it)), full = items.length > 0, reach2 = (ITEMS.openReach + 1) ** 2;
     for (const id of [...r.watch]) {
       const v = this.actors.get(id);
       if (!v || !v.viewing || v.ghost || v.realmId !== r.realmId || !v.known.has(r) || (r.ship ? this.holdRefusal(v, r, false) !== null : (v.s.x - r.s.x) ** 2 + (v.s.y - r.s.y) ** 2 > reach2)) { r.watch.delete(id); continue; }   // UOR-6: a hold's watchers stay aboard by the hatch
@@ -5104,7 +5104,7 @@ export class World {
     { const no = this.bodyRefusal(a, r); if (no) return no; }   // PvP: anyone may look into another character's body (full loot); a Greenhand only where it is lawful
     { const no = this.lootRefusal(a, r); if (no) return no; }   // the Greenhand loot rules
     r.watch.add(characterId);
-    this.sink(a, 'remains', Object.assign({ nid: r.nid, full: r.cont.items.length > 0, items: r.cont.items.map(publicItem), open: true }, r.chest ? { chest: true } : {}));
+    this.sink(a, 'remains', Object.assign({ nid: r.nid, full: r.cont.items.length > 0, items: r.cont.items.map((it: any) => shownItem(this.SF, it, a.characterId)), open: true }, r.chest ? { chest: true } : {}));
     return null;
   }
   /* after any change to a character's items: identities fixed, movement follows the weight, the owner gets the new inventory,
@@ -5118,7 +5118,7 @@ export class World {
     this.invSeq++;
     stamp(this.SF, allItems(a.ch));
     const g = a.ctx.ghost; a.ctx = Object.assign(MV.ctxFor(this.SF, a.ch), { ghost: g }); a.s.stam = Math.min(a.s.stam, a.ctx.stamMax);
-    this.sink(a, 'inv', inventoryOf(a.ch));
+    this.sink(a, 'inv', inventoryOf(a.ch, this.SF, a.characterId));
     if (lookChanged) { a.info = Object.assign({}, a.info, { equip: wornOf(a.ch) }); this.event(a.realmId, a.s.x, a.s.y, { k: 'look', t: a.nid, equip: a.info.equip }); }
     if (this.tradeBy.size) { const t = this.tradeBy.get(a.characterId); if (t) this.tradeRecheckOf(t, a); }   // MP-06-02: an offered item that left the backpack leaves the offer
   }
@@ -5544,7 +5544,7 @@ export class World {
         detail: Object.assign({ x: s.x, y: s.y }, o.broke ? { broke: o.broke.def } : {}, o.deep ? { deep: o.deep.k } : {}) });
       if (o.item && o.qty && !(o.deep && o.deep.k === 'bottle')) this.questHappened(a, { type: 'harvest', skill: s.skill, mat: o.mat ?? null, qty: o.qty, x: s.x, y: s.y }, true);   // MP-05-10 (game.js finishStroke questEvent): saved with the same write
       this.inventoryChanged(a, true, !!o.lookChanged);
-    } else if (o.worn) { a.invDirty = true; this.sink(a, 'inv', inventoryOf(a.ch)); }   // a tool's use: saved with the next save, like wear
+    } else if (o.worn) { a.invDirty = true; this.sink(a, 'inv', inventoryOf(a.ch, this.SF, a.characterId)); }   // a tool's use: saved with the next save, like wear
     if (o.exhausted) this.event(a.realmId, s.x + .5, s.y + .5, { k: 'node', x: s.x, y: s.y, empty: true });
     return o;
   }
@@ -5900,7 +5900,7 @@ export class World {
     const key = chestKey(cmd.x as number, cmd.y as number), c0 = this.chestsOf(a.realmId).get(key), c = c0 && c0.spent && !c0.open ? undefined : c0;   // MP-05-09f: a spent treasure chest is about to go
     const why = chestRefusal(this.SF, a.ch, c, a.s.x, a.s.y, characterId, this.now); if (why) return why;
     if (c!.open && c!.rtrap) { this.springRune(a.realmId, c!, a); if (a.ghost) return null; }   // MP-05-06b: magic.js openChest: a rune trap fires as the chest is looked into
-    if (c!.open) { const r = this.remains.get(c!.open); if (r && !a.known.has(r)) { r.watch.add(characterId); this.sink(a, 'remains', { nid: r.nid, full: r.cont.items.length > 0, items: r.cont.items.map(publicItem), open: true, chest: true }); return null; } return this.openRemains(characterId, c!.open); }
+    if (c!.open) { const r = this.remains.get(c!.open); if (r && !a.known.has(r)) { r.watch.add(characterId); this.sink(a, 'remains', { nid: r.nid, full: r.cont.items.length > 0, items: r.cont.items.map((it: any) => shownItem(this.SF, it, a.characterId)), open: true, chest: true }); return null; } return this.openRemains(characterId, c!.open); }
     if (c!.mimic) {   // src/liarskeep.js lkInteract: a mimic its waker found warns once first (MP-05-09c)
       const w = c!.seen && c!.seen.get(characterId);
       if (w !== undefined && !(w > this.now)) { c!.seen!.set(characterId, this.now + CHEST.mimicWarn); this.sink(a, 'chest', { k: 'breathes', x: c!.x, y: c!.y }); return null; }
@@ -5965,7 +5965,7 @@ export class World {
     if (c.rtrap) this.springRune(a.realmId, c, a);   // MP-05-06b: then a rune trap (magic.js openChest)
     if (a.ghost) return;   // a trap that killed the opener shows the ghost nothing; the contents stay in the chest
     r.watch.add(a.characterId);
-    this.sink(a, 'remains', { nid: r.nid, full: r.cont.items.length > 0, items: r.cont.items.map(publicItem), open: true, chest: true });
+    this.sink(a, 'remains', { nid: r.nid, full: r.cont.items.length > 0, items: r.cont.items.map((it: any) => shownItem(this.SF, it, a.characterId)), open: true, chest: true });
   }
   /* MP-05-06b, the chest spells (containers.ts; magic.js chestSpell). The release names a point near a chest, within the spell's
      range and in sight; a refusal leaves the spell held. Everyone in view of the chest sees spell { a, id, chest: [x, y], res, need?, sprung? }. */
@@ -6419,7 +6419,7 @@ export class World {
   }
   private packSeen(a: Actor, nid: number, m: NonNullable<ReturnType<World['markOf']>>) {
     const items = m.c ? this.bagOf(m.c).items : m.v!.ch.pack.items;
-    a.snooped = nid; this.sink(a, 'combat', { k: 'theft', ph: 'pack', nid, name: m.name, items: packView(this.SF, items, publicItem) });
+    a.snooped = nid; this.sink(a, 'combat', { k: 'theft', ph: 'pack', nid, name: m.name, items: packView(this.SF, items, (it: any) => shownItem(this.SF, it)) });
   }
   /* game.js snoopUse: a second apart; reveals; Snooping across 0-100; a failure is noticed */
   private snoop(a: Actor, nid: number): string | null {
@@ -7688,7 +7688,7 @@ export class World {
   /* what the character sees at a keeper's counter: a shop's stock and what it would pay for each backpack item, or the bank */
   counterView(a: Actor, k: Keeper) {
     const SF = this.SF, base = { nid: k.nid, kind: k.post.kind, role: k.post.role, name: k.post.name };
-    if (k.post.kind === 'bank') return Object.assign(base, { bank: a.ch.bank.items.map(publicItem), gold: SF.count(a.ch.bank, 'gold') }, this.heraldView(a, k));
+    if (k.post.kind === 'bank') return Object.assign(base, { bank: a.ch.bank.items.map((it: any) => shownItem(SF, it, a.characterId)), gold: SF.count(a.ch.bank, 'gold') }, this.heraldView(a, k));
     const lessons = lessonsFor(SF, k.post, a.ch), teach = lessons.length ? { lessons } : {};   // Server Trainers v1
     const work = this.quests && questsAt(this.quests, k.post).length ? { quests: questsOf(a.ch) } : {};   // MP-05-10: a giver's counter carries the character's quests
     const stable = k.post.role === 'stable' && this.petsOn && a.pets ? { stable: this.stableView(a) } : {};   // UOR-5a: a stablemaster's counter carries the stable
@@ -9822,12 +9822,12 @@ export class World {
   }
   private tellRestored(s: CommandSnapshot, lookChanged: boolean) {
     const a = s.a;
-    this.sink(a, 'inv', inventoryOf(a.ch));
+    this.sink(a, 'inv', inventoryOf(a.ch, this.SF, a.characterId));
     if (lookChanged) this.event(a.realmId, a.s.x, a.s.y, { k: 'look', t: a.nid, equip: a.info.equip });
     for (const o of s.remains) if (this.remains.has(o.r.nid)) this.tellRemains(o.r);   // MP-03-03: contents to its watchers only
   }
   /* the live inventory for a character that just (re)joined: the welcome's snapshot comes from the database, which can trail memory */
-  sendInventory(characterId: string) { const a = this.actors.get(characterId); if (a && a.ch) this.sink(a, 'inv', inventoryOf(a.ch)); }
+  sendInventory(characterId: string) { const a = this.actors.get(characterId); if (a && a.ch) this.sink(a, 'inv', inventoryOf(a.ch, this.SF, a.characterId)); }
   /* characters whose items changed through wear or arrows since they were last saved */
   takeInvDirty(): Actor[] { const out: Actor[] = []; for (const a of this.actors.values()) if (a.invDirty) { a.invDirty = false; out.push(a); } return out; }
   /* characters whose position changed since they were last saved */

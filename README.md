@@ -4,6 +4,12 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Online: poison on food is learned by tasting, not from the item list
+
+- The server no longer tells a player that a piece of food is poisoned until they have tasted it (Taste Identification) or are the one who coated it. Before, the coating came to the holder with the item, so a modified page could see it. Applies to the backpack, bank, remains and chests, house storage, pet packs, vendors' stalls, a trade window, snooping and the welcome (`server/src/world/items.ts` `shownProps` / `shownItem`; the saved record is unchanged).
+- Coating food records who did it (`coatBy`, never sent to anyone) and a freshly coated piece forgets an earlier taste. A successful taste online now updates the page's copy at once.
+- Offline play is unchanged. Test: `tests/server/unit/food-poison-hidden.test.ts`.
+
 ## v0.321 — Camp trips and adventurers walk round fences (AI audit stage 6)
 
 - Online, a camp trip's leader walking a leg in sight now goes round a fence (the pets' walk, `followTo`, from the walks-home search budget, not raised) instead of sliding along it until the leg's 90 s run out; a packmate fallen more than 5 m behind its leader finds its way the same way, and on a trip the others keep up with their walking leader. An adventurer walking in sight goes round what is in its way (walkround.ts, the realm's small walk-round budget) instead of sliding until it gives its target up. Out of sight both still hop as before.
