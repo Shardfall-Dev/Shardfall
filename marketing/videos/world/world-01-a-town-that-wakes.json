@@ -20,12 +20,12 @@
   { "id": "night-lamps", "from": "abeerdoom-night-lamps", "hour": 22, "seconds": 5.5, "route": [[412, 1004], [420, 1008]], "dissolve": true }
  ],
  "thumb": { "shot": "exchange-morning", "t": 3.0, "text": "A world, not a theme park" },
- "end": { "line": "Coming December 2026", "seconds": 3 },
+ "end": { "line": "Coming soon™", "sub": "Join the Discord", "seconds": 3 },
  "copy": {
   "youtube_title": "A Town That Wakes Without You | Anniabreen Online",
   "short_title": "Remember when MMORPGs were worlds? #AnniabreenOnline",
-  "description": "Abeerdoom, the royal capital of Anniabreen, from morning to night: townsfolk at work, the Mynoc forge, the forest road, the lamps after dark. Anniabreen Online is a classic-inspired isometric sandbox MMORPG that runs in your browser. Coming December 2026.",
-  "caption": "A town that wakes without you. Anniabreen Online, a classic isometric sandbox MMORPG in your browser. Coming December 2026.",
+  "description": "Abeerdoom, the royal capital of Anniabreen, from morning to night: townsfolk at work, the Mynoc forge, the forest road, the lamps after dark. Anniabreen Online is a classic-inspired isometric sandbox MMORPG that runs in your browser. Coming soon™.",
+  "caption": "A town that wakes without you. Anniabreen Online, a classic isometric sandbox MMORPG in your browser. Coming soon™.",
   "post": "Remember when MMORPGs were worlds, not theme parks? Morning to night in Abeerdoom, filmed in the game.",
   "hashtags": ["#AnniabreenOnline", "#MMORPG", "#sandbox", "#indiegame"]
  }

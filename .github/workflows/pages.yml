@@ -35,7 +35,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
     steps:
       - name: Is GitHub Pages enabled?
         id: pages
@@ -84,6 +84,16 @@ jobs:
         if: steps.pages.outputs.enabled == 'true'
         with:
           path: _site
+      # QA v0.311: deploy-pages asks for the artifact a fraction of a second after the upload finalizes and sometimes gets
+      # "No artifacts named github-pages" (the listing had not caught up: 12-14 13:55, 12-15 11:31, 12-16 19:00 UTC). The checks had
+      # passed and the next push deployed, so the site never went down, but that build was not published. Wait and try once more.
       - id: deployment
         if: steps.pages.outputs.enabled == 'true'
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: Wait for the artifact listing to catch up
+        if: steps.pages.outputs.enabled == 'true' && steps.deployment.outcome == 'failure'
+        run: sleep 45
+      - id: deployment_retry
+        if: steps.pages.outputs.enabled == 'true' && steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v4

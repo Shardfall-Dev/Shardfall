@@ -54,8 +54,8 @@ with sync_playwright() as p:
   # self-bandage from the hotbar
   ev("() => { const P = __SF.P; P.armed = false; P.hp = Math.min(P.hp, 30); }"); pg.wait_for_timeout(200)
   hp0 = ev("() => __SF.P.hp"); b0 = ev("() => __SF.SF.count(__SF.P.pack, 'bandage')")
-  tap_sel('.slot[data-i="0"]'); pg.wait_for_timeout(1500); shot('2-self-bandage.png')
-  out['selfBand'] = ev("() => ({ active: !!__SF.P.bandage, kind: __SF.P.bandage && __SF.P.bandage.kind, label: document.querySelector('.slot[data-i=\"0\"] b').textContent })")
+  tap_sel('#abar .abs[data-i="0"]'); pg.wait_for_timeout(1500); shot('2-self-bandage.png')
+  out['selfBand'] = ev("() => ({ active: !!__SF.P.bandage, kind: __SF.P.bandage && __SF.P.bandage.kind, label: document.querySelector('#abar .abs[data-i=\"0\"]').getAttribute('aria-label') })")
   pg.wait_for_timeout(14500)
   out['selfBand']['after'] = ev(f"() => ({{ done: !__SF.P.bandage, bandages: {b0} - __SF.SF.count(__SF.P.pack, 'bandage'), log: __SF.LOG.filter(l => /bandage|heal yourself|bleeding|slip/i.test(l.t)).slice(-2).map(l => l.t) }})")
   check(out['selfBand']['active'] and out['selfBand']['after']['done'] and out['selfBand']['after']['bandages'] == 1, 'self-bandage: one tap on the hotbar, one bandage, 15 s, a result line')

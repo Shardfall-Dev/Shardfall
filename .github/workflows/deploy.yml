@@ -94,6 +94,7 @@ jobs:
           GM_ROLES: ${{ secrets.GM_ROLES }}
           OAUTH_GOOGLE_ENABLED: ${{ vars.OAUTH_GOOGLE_ENABLED }}
           OAUTH_APPLE_ENABLED: ${{ vars.OAUTH_APPLE_ENABLED }}
+          OAUTH_DISCORD_ENABLED: ${{ vars.OAUTH_DISCORD_ENABLED }}
         run: server/deploy/deploy.sh sync "${{ inputs.target }}"
       - name: Deploy
         env:

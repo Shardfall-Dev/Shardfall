@@ -107,7 +107,7 @@ function gmOpen() {
     w.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') gmClose(); });
     w.addEventListener('pointerdown', e => e.stopPropagation());
   }
-  gmRender();
+  gmRender(); if (typeof winFreePlace === 'function') winFreePlace(w, 'gmw');
 }
 function gmClose() { GM.open = false; const w = document.getElementById('gmw'); if (w) w.remove(); }
 
@@ -331,3 +331,4 @@ function gmChange(e) {
 }
 function gmInput(e) { if (e.target.id === 'gmq') { GM.q = e.target.value; GM._focusQ = true; gmRender(); } }
 window.__GM = { state: GM, give: gmGive, suit: gmSuit, suitIds: gmSuitIds, fit: gmFit, itemName: gmItemName, check: gmCheckPassword, open: gmOpen, close: gmClose, login: gmOpenLogin, signOut: gmSignOut, catalog: gmCatalog, places: gmPlaces };   // test hook (tests/gm-smoke); not a security boundary
+if (typeof winFree === 'function') winFree('#gmw', '.gmhd', 'gmw');   // the Game Master window moves by its title bar too

@@ -44,7 +44,7 @@ EXPECT = {
                  'selfDamageBreaks': {'bound': True, 'dur': 2, 'rootedAfterHit': False, 'immuneAfter': True}, 'fieldWhileImmune': {'immune': True, 'rooted': False},
                  'blinkRooted': {'rooted': True, 'released': True, 'moved': 3}, 'heldBlinkRooted': {'held': True, 'rooted': True, 'moved': 3},
                  'blinkOverweight': {'released': True, 'moved': -3}},
-  'targeting.js': {'keptAfterMiss': True, 'releasedOnTap': True, 'scrollInterrupt': {'after': {'scroll': 1, 'manaLost': 3}}, 'scrollHeld': 'magery.12', 'scrollLeft': 0},
+  'targeting.js': {'keptAfterMiss': True, 'harmKeptAtFeet': True, 'releasedOnTap': True, 'friendAtFeet': True, 'scrollInterrupt': {'after': {'scroll': 1, 'manaLost': 3}}, 'scrollHeld': 'magery.12', 'scrollLeft': 0},
 }
 def sub(exp, got, path=''):
   bad = []

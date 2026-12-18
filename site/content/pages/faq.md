@@ -1,5 +1,6 @@
 ---
 title: Frequently asked questions
+description: Answers to common questions about Anniabreen Online: what kind of game it is, full loot and PvP, new players, devices and saves.
 slug: faq
 voice: editorial
 status: [playable-offline, online-verified, in-testing, coming-soon]
@@ -25,7 +26,7 @@ No. It is an independent game with its own world, towns, creatures and law. It i
 by Electronic Arts, Broadside Entertainment or the makers of Ultima Online, and it does not use their code, art or names.
 
 ### When does it open?
-**December 2026.** No exact day has been announced yet.
+**Coming soon™.** No date has been announced yet.
 
 ### Can I play it now?
 Not the shared world yet. There are two different things:

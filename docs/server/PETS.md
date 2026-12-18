@@ -25,6 +25,7 @@ Online, Animal Taming and pets are the server's. The rules are the offline game'
 
 - A pet follows a step behind its owner, and is beside the owner again at once when the owner is more than 24 m away (stairs,
   Rune Recall, Rune Gate). It walks on town ground, where wild creatures cannot.
+- `pet { op: 'guard' | 'halt', nid? }` (controls C14, `docs/controls/PETS_WINDOW.md`, meanings in `shared/petorders.js`): guard follows the owner and goes for whoever attacks the owner (a creature hunting them, or a character who harmed them in the last 8 s, under the law), then keeps guarding; halt (the Pets window's Stop) drops the target and stands passive. Both keep the control roll; guard and halt are saved in the row's `order` like stay.
 - `pet { op: 'follow' | 'stay', nid? }` and `pet { op: 'attack', nid?, at }` command one pet (`nid`) or all of them. A pet more
   than 24 m away or out of sight does not hear; a harder one obeys by the control chance (80% Taming + 20% Animal Lore against
   its minimum; anyone commands one of 45 or less). Attack names a creature within 14 m.
@@ -137,3 +138,11 @@ After the era, under our own names (owner, 2026-12-13: later ideas are welcome w
 | Saving | No migration: `bond`, `bd` and `gh` are new optional fields of the rows in `game.characters.pets`; old rows read as unbonded. |
 
 Counters on `/api/ready`: `petsBonded`, `petsGhosted`, `petsRevived`. Tests: `tests/server/unit/pet-depth.test.ts`.
+
+## Pets that grow (pet training)
+
+A pet slowly gets better at fighting by fighting worthy wild creatures (`src/skills.js` `SK.PET_GROW`, design
+`docs/design/PET_TRAINING.md`): fighting, defence, tactics and toughness, at most +20 % over its species (half until it bonds), at
+most once a minute per line. The world applies it in `dv` (attack, defence, blows) and `Population.petAt` (health); the row keeps it as
+`gr`. The owner hears `combat { k: 'pet', ph: 'grew', t, line, msg }`; Animal Lore's report carries `grow`. No gains from characters,
+pets, summons or practice creatures.

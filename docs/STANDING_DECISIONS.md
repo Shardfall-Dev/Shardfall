@@ -147,9 +147,9 @@ spirit"). If Asmax answers the card differently, his answer wins.
 ## The official website (owner brief, 2026-12-14)
 Asmax's "official website master project" brief (project thread "Build the official Anniabreen Online website"; plan in
 `docs/website/`). Rules it sets for every website and wiki change:
-- Public release message: **Coming December 2026**. No exact day is invented, and the version never becomes 1.0 for it.
+- Public release message: **Coming soon™** (owner, 2026-12-18: "Maybe comming soon (tm)", replacing *Coming December 2026*; launch moved past December to build the community first). No exact date is invented, and the version never becomes 1.0 for it.
 - **No working public Play button** before the owner explicitly approves launch. A Play button, if shown, is visibly disabled and
-  reads "Coming December 2026". The development and QA entry points (the Pages game build, `Shardfall_vX.Y.html`, `?dev` flags,
+  reads "Coming soon™". The development and QA entry points (the Pages game build, `Shardfall_vX.Y.html`, `?dev` flags,
   the local server, the test suites) keep working. The release gate defaults to closed.
 - Never advertise unfinished features as playable: mark each claim playable (offline), online and verified, in testing, or coming
   soon. No fake player counts, reviews, awards, screenshots, server-status indicators, links or dates; no invented pricing,
@@ -180,7 +180,7 @@ Asmax's "official website master project" brief (project thread "Build the offic
 ## Marketing (owner brief, 2026-12-16)
 Asmax's "Anniabreen Online — Marketing Masterplan" brief (project thread "Build the pre-launch marketing machine"; plans in
 `marketing/`). Rules it sets for every video, post, press text and outreach message:
-- Central message: **"Remember when MMORPGs were worlds, not theme parks?"** Release message stays *Coming December 2026*.
+- Central message: **"Remember when MMORPGs were worlds, not theme parks?"** Release message stays *Coming soon™*.
 - Verify every advertised feature against the repository and mark it implemented, experimental or planned
   (`marketing/FEATURE_TRUTH.md`).
 - No fake gameplay; no AI-generated cinematic footage presented as gameplay; no invented player populations; no footage of
@@ -205,6 +205,15 @@ Asmax answered, word for word: "Yes make town trades t?profitable".
   (D-03); recurring gold sinks stay inside 25–40 % of new gold. Offline and online identical.
 - Proof on every change to the numbers: `node --import tsx tools/economy/trade_routes.ts` (exit 0) and the 30-day
   `npm run test:economy -- --sandbox`. Raising what a town pays, the shelf, or the recovery beyond these targets needs the owner.
+
+## Online only from launch, and easy sign-up (owner, 2026-12-16)
+
+- 2026-12-16 22:25 UTC: "Ok, can we implement google login etc? for easy account making. And from now on, once public server is
+  up - no more singeplayer." **From launch the public realm is the only way to play.** The production realm runs with
+  `ONLINE_ONLY=true` (`server/deploy/fly.production.toml`), so the page it serves offers Play Online only; the launch-day site
+  change sends every Play link to the realm and stops publishing the offline game on GitHub Pages. The offline build stays in
+  the repository for tests, CI and trailer capture. Sign-up: email, Google and Discord (Apple needs a paid developer account;
+  off unless the owner asks).
 
 ## Hosting and repository (owner, 2026-12-14 and 2026-12-15)
 
@@ -260,3 +269,51 @@ Owner, on the creator's painted paperdoll: "paperdoll here is perfect but we don
 ## Dry-docking after a deck fight (owner, 2026-12-17)
 
 Asked whether an emptied body on a ship's deck should stop blocking dry-docking (gameplay audit II, #641: 0 of 36 ships could dock after deck fights), the owner chose "Empty bodies don't block": an emptied, looted body on deck no longer blocks dry-docking and is set down on the shore by the plank; a body or pile that still holds items keeps blocking, so nothing on deck vanishes with the ship (`World.shipDock`).
+
+## Public launch: proof before opening (owner, 2026-12-16 and 2026-12-17)
+
+Public Launch Masterplan V1.0 (owner brief, 2026-12-16): the objective is a stable, secure, professionally operated realm, not
+more features. `docs/launch/` holds the plan, tracker, release gates, risks and go/no-go. No gate passes without evidence;
+emulation never certifies hardware; an in-process run never certifies hosted capacity; launch never happens without the owner's
+explicit go; never sacrifice player data integrity to meet a date. Optional content (continents, cities, dungeons, castles,
+professions, big art overhauls) waits until after launch unless a defect makes it release-critical.
+
+Launch capacity (owner, 2026-12-17): "server needs to be ready for at least 100 players. maybe more". The capacity gate is 100
+concurrent players with measured headroom to about 200, on the production machine size.
+
+Private server repository (owner, 2026-12-17): not before launch. The history is already public; instead a second attacker-style
+audit runs on the release candidate and the server logs suspicious activity with thresholds held in secret configuration.
+
+Cloudflare Access (owner, 2026-12-17, "yes"): `anniabreen.com/play` (the offline test build) sits behind Cloudflare Access with
+an email one-time PIN and an allow-list he chooses, after the site records go orange cloud (`docs/launch/OWNER_STEPS.md` 4b).
+
+Production machine size (owner, 2026-12-17, "OKOK!" to the priced proposal): production runs on Fly **performance-1x, 2 GB**
+(a dedicated core, about $33–38 a month) instead of shared-cpu-1x, because the shared CPU's 6.25 % baseline runs out under 25–100
+players (`docs/launch/RISK_REGISTER.md` LR-01). `server/deploy/fly.production.toml` changes at the production setup step with
+him. Staging stays small and is resized to performance-1x only for load tests (billed per second).
+
+## Macroing is allowed; bot flags are watch-only (owner, 2026-12-18)
+
+Asmax, word for word: "Well uo never banned for mafroing"
+
+- Macroing, unattended or not, is not against the rules, as in classic UO. Each action stays paced only by its own server cooldown
+  (`SK.POLICY.antiMacro` false).
+- The `machine_cadence` and `marathon` suspicious-activity flags (`server/src/gm/watch.ts`, docs/security/ANTICHEAT_2026-12-18.md) are
+  information for Game Masters only: never a reason to sanction by themselves, never an automatic action. A GM acts only on a real
+  rule break they find while looking (for example a hacked client, a dupe, or harassment).
+
+## Macroing allowed; ground banks in 8 m squares (owner, 2026-12-18)
+
+Owner, 2026-12-18 15:16 UTC: "Well uo never banned for mafroing" (macroing is allowed, as it was in the old game), then "We should
+make 8x8", "8x8 uo read about this" and "I know it came from design itself." So the land is cut into 8 m squares and each square
+holds one shared bank of ore, one of wood and one of fish, on top of every node's own stock: every face, tree or stretch of water in a
+square draws on it, a dry square refuses until its timer (started by the first take of the cycle) brings it back full, and a
+gatherer, or a macro, has to move at least 8 m to fresh ground. Offline and online alike (`SF.BANK`, src/rules.js); online the
+busy-ground speed-up (PR #707) applies to the banks too. Forage and the townsfolk draw on no bank. Design and numbers:
+`docs/design/GROUND_BANKS.md`.
+
+## 8x8 gain squares and the keen hour (owner, 2026-12-18)
+
+The owner, on macroing and the old game's "8x8": "Well uo never banned for mafroing", "8x8 uo read about this.", "8x8 was something else skill gain on boat?", "Not only this that wasn't reason", "Deep research it was guaranteed gain once u have one gain and follow 8x8". Shown the research (the old anti-macro rule of limited gains per small square of land, and the daily hour of faster gains that made "gain, move 8 tiles, gain again" the classic way to train, easiest on a boat), the owner chose "Yes, power hour too".
+
+So: macroing stays allowed. A skill over 10.0 gains at most 3 times in one 8 m square in 5 minutes, then that skill learns nothing more in that square until the oldest gain is 5 minutes old; walking or sailing to another square teaches again (a ship's deck carries its people through the squares). Weapon skills, Tactics, Parrying and the crafts are never limited, nor anyone the game cannot place. Each character's first hour of play each day (the keen hour; offline the local day, online the realm's UTC day) triples the chance of a gain, never its size. Neither is saved: the save format is unchanged. Rules `SF.SK.MACRO` and `SF.SK.POWER` in `src/skills.js`; design `docs/design/GAIN_SQUARES.md`.

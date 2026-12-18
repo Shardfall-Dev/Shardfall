@@ -25,10 +25,15 @@ same signal and subject is not flagged again until a whole window has passed.
 | `signin_failed` | hashed address | Wrong email-or-password sign-ins. | review |
 | `gm_signin_failed` | account | Wrong Game Master passwords and wrong authenticator codes (a missing code or an authenticator not set up yet is not counted). An account that is not a GM trying counts too. | high |
 | `accounts_per_ip` | hashed address | Different accounts that entered the world from the address. Households, schools and cafés share one, so this is only ever a reason to look. | review |
+| `machine_cadence` | character | (anticheat audit 2026-12-18) One kind of command sent 40 times in a row at intervals no human hand keeps: a spread under 8 ms around a mean of at least 250 ms (`CADENCE` in `watch.ts`). A script on a timer does that; a person reacting to the game does not. Timed on arrival, so network jitter can only hide a script, never make a person look like one. Walking, pings, resyncs and hotbar saves are not judged. | review |
+| `marathon` | account | (same) Minutes the account sent gameplay commands in (walking included). The default flags 18 active hours in 24: an unattended macro or a shared account, rarely one person. | review |
 
 The gold, item and trade signals read the economy journal's character rows as they are recorded (`Ledger.observe`), so they see
-exactly what the journal records. Skill gains and movement intents come from the world (`World.watch`), action floods and
-addresses from the gateway, failed sign-ins from the sign-in routes.
+exactly what the journal records. Skill gains and movement intents come from the world (`World.watch`), action floods,
+addresses and the bot-pattern signals (`SuspicionWatch.acted`) from the gateway, failed sign-ins from the sign-in routes.
+
+Macroing is allowed (owner, 2026-12-18, as in classic UO; `SK.POLICY.antiMacro` false). These two signals are watch-only
+information for GMs, never a reason to sanction by themselves (docs/STANDING_DECISIONS.md).
 
 ## Limits are a host secret
 
@@ -86,3 +91,5 @@ Against a hosted staging realm (`load-staging.yml`, `soak-staging.yml`) every bo
 `accounts_per_ip` flags the runner's address, not the bots' play: for a hosted target only, the verdict sets that one signal
 aside (it stays in the report). Every other signal, flags the per-signal counts do not explain, and every flag on a local or
 in-process target still fail the run (`tests/server/load/verdict.ts` `suspicionFlags`, `tests/server/unit/load-verdict.test.ts`).
+Load bots are scripts on timers that play for hours, so `machine_cadence` and `marathon` flagging them is the detector working,
+not a false positive: the verdict sets those two aside on every target (`BOT_PATTERN_SIGNALS`; they stay in the report).

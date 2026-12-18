@@ -128,6 +128,56 @@ function n3Strip(L, clip, dir, im) {
   while (N3.px > N3.MAXPX && N3.strips.size > 1) { const [k0, s0] = N3.strips.entries().next().value; N3.strips.delete(k0); N3.px -= s0.width * s0.height; }
   return s;
 }
+/* ONE SOURCE for another character's figure (owner 12-18: "make script to match all like for player character"): { look, equip, royal }
+   for an NPC, the hireling, an NPC adventurer or another player. The world draws it with the player's own piece-by-piece renderer
+   (drawFigure3D → drawPlayer3D: every worn piece in its set and material, the shirt and trousers in their dyes, hair, skin, helmet,
+   shield, weapon) and the paper doll (src/paperdoll.js pdCharOf) paints the very same object, so the two cannot disagree.
+   NPCs without equipment wear the wardrobe's cosmetic preset (src/wardrobe.js), turned into items by wdEquip; a working prop that is
+   a real tool (pickaxe, hatchet, knife) is held as one. Re-checked twice a second, like n3Look. */
+function n3Figure(e) {
+  if (e._fig !== undefined && GT - (e._figT || 0) < .5) return e._fig; e._figT = GT;
+  let F = null;
+  if (e.kind === 'remote') F = { look: e.look || {}, equip: e.equip || {} };
+  else if (e.equip && (e.kind === 'ally' || e.adv || e.advOn)) {
+    const id = e.actorId || e.aid || e.name || 'ally', idt = SF.WARDROBE ? SF.WARDROBE.identityFor(id, {}) : null;
+    F = { look: idt ? wdLook(Object.assign({ palette: null }, idt, { body: e.kind === 'ally' ? 'female' : idt.body })) : SF.CREATION.defaultLook(e.kind === 'ally' ? 'female' : 'male'), equip: e.equip };
+  } else if (SF.WARDROBE && e.actorId && (e.kind === 'npc' || e.kind === 'mon')) {
+    const c = wdCtx(e), sig = SF.WARDROBE.outfitState(e, c);
+    if (e._fig !== undefined && e._figSig === sig) return e._fig; e._figSig = sig;
+    const D = SF.WARDROBE.resolve(e, c);
+    if (D) {
+      const look = wdLook(D), equip = wdEquip(D);   // the shirt and trousers carry their dyes as items: both renderers read them there
+      if (!equip.weapon && D.prop && N3_PROP[D.prop] && SF.ITEMS[D.prop]) equip.weapon = { id: D.prop, uid: 'npc' };
+      F = { look, equip, royal: e.role === 'king', D };
+    }
+  }
+  if (F) F.key = (SF.CREATION ? SF.CREATION.lookKey(SF.CREATION.normalizeLook(F.look)) : '') + '|' + Object.keys(F.equip).sort().map(k => { const i = F.equip[k]; return i ? k + ':' + i.id + ':' + (i.material || '') + ':' + (i.dye || '') : ''; }).join(',');
+  return e._fig = F;
+}
+/* finished figures, one strip per figure × clip × direction holding every frame of the clip (composed in one go while the piece
+   tints are fresh), least recently used first out, bounded in pixels (less on touch devices); at most PER_FRAME new strips a frame.
+   A crowd then costs one drawImage per person, as the whole-outfit sheets did. */
+const N3F = { cv: null, strips: new Map(), px: 0, MAXPX: (() => { try { return matchMedia('(pointer:coarse)').matches ? 6e6 : 14e6; } catch (_) { return 8e6; } })(), frame: -1, built: 0, PER_FRAME: 2, waits: 0, waitF: -1 };
+function n3FigureFrame(e, F, clip, fr, dir) {
+  const C = HERO3D.cell[0] + 2, k = F.key + '#' + (e.downed ? 'd' : '') + clip + '#' + dir; let s = N3F.strips.get(k);
+  if (s) { N3F.strips.delete(k); N3F.strips.set(k, s); }
+  else {
+    if (N3F.frame !== NPM.frame) { N3F.frame = NPM.frame; N3F.built = 0; }
+    if (N3F.built >= N3F.PER_FRAME) { N3F.waits++; N3F.waitF = NPM.frame; return e._figCell && e._figKey === F.key ? e._figCell : null; }   // over this frame's budget: the last frame drawn, else (a first sight) the whole-outfit sheet for a moment
+    N3F.built++; const n = (HERO3D.clips[clip] || { n: 1 }).n; s = document.createElement('canvas'); s.width = C * n; s.height = C; const g = s.getContext('2d'); let miss = 0;
+    for (let f = 0; f < n; f++) { const cell = n3FigureCell(F, clip, f, dir, e.downed); miss += H3.miss; if (!cell) return null; g.drawImage(cell, f * C, 0); }
+    if (!miss) { N3F.strips.set(k, s); N3F.px += s.width * C; while (N3F.px > N3F.MAXPX && N3F.strips.size > 1) { const [k0, s0] = N3F.strips.entries().next().value; N3F.strips.delete(k0); N3F.px -= s0.width * s0.height; } }   // a sheet still loading: drawn now, composed again later
+  }
+  e._figKey = F.key; return e._figCell = [s, Math.min(fr, s.width / C - 1) * C];   // [strip, x]: also what is shown while over budget
+}
+/* draw a figure frame through the player's renderer into a scratch cell (so the sitting crop and the ghost fade still apply) */
+function n3FigureCell(F, clip, fr, dir, downed) {
+  const C = HERO3D.cell[0], A = HERO3D.anchor;
+  if (!N3F.cv) { N3F.cv = document.createElement('canvas'); N3F.cv.width = N3F.cv.height = C + 2; }
+  const g = N3F.cv.getContext('2d'); g.clearRect(0, 0, C + 2, C + 2);
+  const eq = downed && F.equip.weapon ? Object.assign({}, F.equip, { weapon: null }) : F.equip; H3.miss = 0;
+  const ok = drawFigure3D(g, { look: F.look, equip: eq }, clip, fr, dir, A[0] + 1, A[1] + 1); return ok ? N3F.cv : null;
+}
 const N3_SIT = { drop: 14, top: 30, hip: 70, legs: 16 };   // sitting pose: rows of the 128-px cell (head from row 30, hips at row 70), how far the body drops, the folded leg height
 /* draw a human NPC from the 3D sheets; false → the caller draws the previous sprite */
 function drawNpc3D(g, e, x, y) {
@@ -141,6 +191,15 @@ function drawNpc3D(g, e, x, y) {
   const useClip = im === h3Sheet(L.body, job, clip, false) ? clip : 'Idle', f = useClip === clip ? fr : 0;
   const B = h3Box(useClip), C = B.w, H = B.h, dir = e.sect || 0, X = Math.round(x - B.x), Y = Math.round(y - B.y);
   if (e.ghost) g.globalAlpha = .75;
+  const F = !N3.wholeOnly && L.outfit !== 'royal' ? n3Figure(e) : null, cell = F && n3FigureFrame(e, F, clip, fr, dir);
+  if (cell) {   // the one-source figure (n3Figure): exactly what the paper doll paints
+    g.imageSmoothingEnabled = false; const sit = e.seated && clip === 'Idle' && !e.downed;
+    const [im, sx] = cell;
+    if (sit) { const sip = (GT * .35 + e.id * 1.9) % 6 < .45 ? -2 : 0, T0 = N3_SIT.top, HP = N3_SIT.hip, SD = N3_SIT.drop;
+      g.drawImage(im, sx + 1, 1 + HP, C, 106 - HP + 2, X, Y + HP + SD, C, N3_SIT.legs); g.drawImage(im, sx + 1, 1 + T0, C, HP - T0, X, Y + T0 + SD + sip, C, HP - T0); }
+    else g.drawImage(im, sx, 0, C + 2, C + 2, X - 1, Y - 1, C + 2, C + 2);
+    return true;
+  }
   g.imageSmoothingEnabled = false;
   const st = (L.shirt || L.trous) && job === L.job && !N3.noTint && useClip !== 'Death' ? n3Strip(L, useClip, dir, im) : null;
   const sit = e.seated && useClip === 'Idle' && !e.downed, SD = sit ? N3_SIT.drop : 0;
@@ -154,4 +213,4 @@ function drawNpc3D(g, e, x, y) {
   return true;
 }
 /* test and developer access */
-globalThis.__NPC3D = { N3, look: n3Look, clip: n3Clip, draw: drawNpc3D, outfitOf: n3OutfitOf, tint: n3Tint, helmJob: n3HelmJob, neckJob: n3NeckJob, beltJob: n3BeltJob, shieldJob: n3ShieldJob };
+globalThis.__NPC3D = { N3, N3F, look: n3Look, figure: n3Figure, clip: n3Clip, draw: drawNpc3D, outfitOf: n3OutfitOf, tint: n3Tint, helmJob: n3HelmJob, neckJob: n3NeckJob, beltJob: n3BeltJob, shieldJob: n3ShieldJob };

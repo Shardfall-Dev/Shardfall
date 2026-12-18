@@ -65,12 +65,17 @@ function layout(id, title, body, desc) {
   const playBtn = (RELEASE.gate === 'closed' ? `<span class="btn off" role="link" aria-disabled="true">Play online: ${esc(RELEASE.message)}</span>` : `<a class="btn" href="${esc(RELEASE.playUrl)}">Play now</a>`) + off;
   const vars = { prefix: SITE, version: 'v' + G.version, message: esc(RELEASE.message) };
   const rail = fill(readP('rail'), Object.assign({}, vars, { play: playBtn, featured: '', dispatches: '' }));
-  const description = desc || `${title}: the Anniabreen Online player wiki, written from the game's own data (build v${G.version}).`;
+  // SEO (2026-12-18): a page without a description of its own gets its first real paragraph, not a line that changes every build.
+  const para = [...body.matchAll(/<p(?:\s[^>]*)?>(.*?)<\/p>/gs)].map(x => x[1].replace(/<[^>]+>/g, ' ').replace(/&[a-z]+;/g, ' ').replace(/\s+/g, ' ').trim()).find(t => t.length >= 70);
+  const description = desc || (para ? `${title}: ${para}` : `${title}: a page of the Anniabreen Online player wiki, written from the game's own data.`).replace(/^(.{157}).{4,}$/s, (m, a) => a.replace(/\s\S*$/, '') + '…');
+  const wikiUrl = WIKI_URL + (id === 'index' ? '' : id + '.html');
+  const crumbs = [['Home', LAUNCH_URL], ['Wiki', WIKI_URL]].concat(id === 'index' ? [] : [[title, wikiUrl]]);
+  const jsonld = `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: crumbs.map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, item })) }).replace(/</g, '\\u003c')}</script>\n`;
   body = body.replace(/<h([23])>([^<]*)<\/h\1>/g, (m, l, t) => `<h${l} id="${slug(t.replace(/&amp;/g, ' '))}">${t}</h${l}>`);
   const main = `<div class="page wiki">${crumb}<h1>${esc(title)}</h1><nav class="wikinav" aria-label="Wiki pages">${wikiNav}</nav>\n${body}\n<p class="checked">Generated from game build v${esc(G.version)}. <a href="coming-soon.html">What is still in the works</a>.</p></div>`;
   const html = fill(readP('layout'), {
     prefix: SITE, title: esc(/Anniabreen Online Wiki/.test(title) ? title : title + ' · Anniabreen Online Wiki'), description: esc(description), canonical: WIKI_URL + (id === 'index' ? '' : id + '.html'),
-    og_title: esc(title), og_type: 'website', og_image: LAUNCH_URL + 'assets/img/og-card.jpg', og_image_meta: '<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<meta property="og:image:alt" content="Anniabreen Online">\n', robots: '', jsonld: '', bodyclass: 'inner wikibody',
+    og_title: esc(title), og_type: 'website', og_image: LAUNCH_URL + 'assets/img/og-card.jpg', og_image_meta: '<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<meta property="og:image:alt" content="Anniabreen Online">\n', og_alt: 'Anniabreen Online', robots: '<meta name="robots" content="index,follow,max-image-preview:large">\n', jsonld, bodyclass: 'inner wikibody',
     strip: stripLinks, nav: NAV.map(navItem).join(''), rail, footer: fill(readP('footer'), vars),
     masthead: `<div class="masthead slim" role="region" aria-label="Anniabreen Online"><a href="${SITE}index.html" class="mast-logo"><img src="${SITE}assets/img/logo-horizontal.svg" alt="Anniabreen Online" width="300" height="121"></a></div>`,
     main,
@@ -164,14 +169,18 @@ add('controls', 'Controls', `
 ${table(['Input', 'Action'], [
   ['<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrow keys', 'Walk'],
   ['Hold the right mouse button', 'Walk toward the mouse pointer, as long as you hold it'],
-  ['<kbd>Shift</kbd>', `Run, with the keys or the right mouse button (uses ${SF.SPRINT_DRAIN} stamina a second)`],
+  ['<kbd>Shift</kbd>', `Run, with the keys or the right mouse button (uses ${SF.SPRINT_DRAIN} stamina a second, ${SF.SPRINT_DRAIN * SF.EQ.ENCUMBRANCE[1].stam} with a heavy pack)`],
   ['Click a person, creature or object', 'Select, talk or use it; in war mode, click a selected creature again to attack it. A selected target has a ring at its feet; the one you are attacking is outlined in red'],
   ['<kbd>E</kbd>', 'Interact with what is next to you (talk, open, loot)'],
   ['<kbd>Tab</kbd>', 'War mode / peace mode: you only attack in war mode, with your weapon raised'],
   ['<kbd>Space</kbd>', 'Attack your target (takes war mode first); again to stop'],
-  ['<kbd>Q</kbd>', 'Cycle through nearby targets'],
+  ['<kbd>Q</kbd> / <kbd>Shift</kbd>+<kbd>Q</kbd>', 'Next / previous hostile target in sight (it only selects: never attacks, casts or changes your last target)'],
+  ['<kbd>T</kbd>', 'Target current: release a held spell (or a skill waiting for its target) on what you have selected'],
+  ['<kbd>G</kbd>', 'Last target: release a held spell on the last one you cast at, attacked or bandaged, even with someone else selected; with nothing held, select it again'],
+  ['<kbd>Shift</kbd>+<kbd>G</kbd>', 'Target self: release a held healing or helpful spell on yourself (never a harmful one); with nothing held, select yourself'],
   ['<kbd>F</kbd>', 'Apply a bandage to yourself'],
-  ['<kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>', 'Hotbar slots'],
+  ['<kbd>1</kbd> … <kbd>0</kbd> <kbd>-</kbd> <kbd>=</kbd>', 'The twelve slots of the action bar at the bottom of the screen'],
+  ['<kbd>Shift</kbd>+<kbd>P</kbd>', 'The Pets window (orders for all your pets or one)'],
   ['<kbd>C</kbd> <kbd>B</kbd>', 'Character (paper doll) / backpack'],
   ['Double-click a person', 'In peace mode, open their paper doll: what they are wearing'],
   ['<kbd>L</kbd> <kbd>P</kbd> <kbd>K</kbd> <kbd>M</kbd> <kbd>O</kbd>', 'Journal, spellbook, skills, world map, options'],
@@ -187,23 +196,45 @@ ${table(['Input', 'Action'], [
   ['<b>Attack</b> button', 'Attack your target (takes war mode first)'],
   ['Tap the bones of a fallen creature', 'Loot it'],
   ['Menu button', 'Skills, spellbook, backpack, options'],
+  ['Action bar (two rows of six)', 'Tap a slot to use it; long press for the list of actions; drag a slot with your finger to swap or clear it'],
+  ['Long press a spell, skill, item or pet order', '<b>Add to bar</b>: choose one of the twelve slots for it'],
+  ['<b>Last</b> / <b>Target</b> / <b>Self</b> strip', 'Above the action bar: the same as <kbd>G</kbd>, <kbd>T</kbd> and <kbd>Shift</kbd>+<kbd>G</kbd> (release a held spell)'],
 ])}
-<p>Every window and action key can be changed in Options &gt; Key bindings.</p>
+<p>A keyboard or a controller connected to a phone or tablet works as it does on a computer; typing a line never sets off a key.</p>
+<p>Every window and action key can be changed in Options &gt; Controls (a first and a second key for every action, walking and running included), including the Targeting group: nearest hostile, next and previous friendly, next creature, party member, pet, set last target, last hostile, last friendly, previous selection, attack last hostile, cancel target and clear selection (no key until you give them one).</p>
+<h2>Action bar</h2>
+<p>Twelve slots sit at the bottom of the screen, on <kbd>1</kbd> to <kbd>0</kbd>, <kbd>-</kbd> and <kbd>=</kbd>. Drag a spell from the spellbook, a skill, an item from the backpack, a pet order or anything from the Actions list onto a slot, or click an empty slot (right-click or long press a full one) to choose from a searchable list. Dragging only makes a shortcut: nothing is used, dropped or taken off. Drag slots onto each other to swap them, or off the bar to clear one; lock the bar so nothing moves by accident. Its size and place are in the bar's settings (the cog at its right end); an empty slot stays visible.</p>
+<p>A slot's key belongs to the <i>position</i>: put Animal Taming where Heal was and that key now tames. A key given to an action itself (in Options &gt; Controls or by Quick Bind) stays with the action wherever it sits on the bar.</p>
+<p><b>Weapons and gear by the exact item.</b> Drag a weapon, shield or any piece you wear onto a slot (or bind a key to it under Options &gt; Controls &gt; Equipment) and the key equips <i>that very item</i>. Two swords of a different metal, quality or maker are two shortcuts. If the item is broken, banked, sold or lost the slot greys out and says why; it never picks another one of the same kind. Online the server checks the item is yours.</p>
+<h2>Quick Bind</h2>
+<p>Click <b>Bind keys</b> above the left end of the action bar (or Options &gt; Controls &gt; Start Quick Bind), hover any action in the bar, spellbook, skills window, backpack or the Actions list, and press the key you want; a middle or side mouse button works too. <kbd>Delete</kbd> clears a key, <kbd>Esc</kbd> leaves. Nothing is saved until you press <b>Save</b>; <b>Undo</b> and <b>Cancel</b> take changes back, and a key that is already used asks Replace or Cancel. A bar slot can take the key itself (the key runs whatever is in the slot) or the action in it (the key keeps running that spell wherever you move it). While it is on, the game itself does nothing. Equipment shortcuts come with the equipment switch (coming soon).</p>
+<h2>Control profiles</h2>
+<p>Options &gt; Controls &gt; <b>Profiles</b> (or the <b>Profile</b> tab above the right end of the action bar) saves your whole controls setup under a name: every key, the twelve action bar slots and the bar's size and place, the controller's three sets of 28 positions and its dead zones, running and stick settings, and a few interface choices (left-handed touch, names, window handling, UI size). <b>Save as new profile</b>, <b>Load</b>, <b>Save</b>, <b>Rename</b>, <b>Duplicate</b> and <b>Delete</b> (it asks first). While a profile is in play, the changes you make are saved to it as you go (Auto-save can be turned off). Profiles stay in this browser on this device and every character here can use them; they are not kept on the server.</p>
+<p>To move a setup to another device or share it, <b>Export TXT</b> (a readable list of your keys and bar, with the data the game reads at the end), <b>Export JSON</b> or <b>Copy as text</b>; on the other side, <b>Open a file</b> or paste it. Before anything changes you see what would: changed keys, conflicts, bar slots, spells not in your spellbook, equipment to link again. Choose <b>Replace</b> or <b>Merge</b> and which parts to take. A file never holds your password, account, character, items or targets, and importing never gives you items, spells or skills. Equipment is named by kind and linked again only to the one item of yours that fits; if you have none or several, drag the one you mean onto the slot. <b>Restore previous setup</b> undoes the last load, import or reset; <b>Restore defaults</b> puts back the game's keys, controller and bar layout.</p>
+<h2>Precasting and Last Target</h2>
+<p>Prepare a spell and it is held for about 30 seconds while you keep walking and swinging. Select someone else, and <kbd>G</kbd> still releases it at your last target, while <kbd>T</kbd> releases it at whoever is selected now. If the last target is gone, hidden, dead, out of range or out of sight, nothing is cast: you are told why and the spell stays held. It is never moved to someone else or to you. A harmful spell on an innocent asks for a second press, as an attack does. Ground, field, chest and rune spells still need their own tap. Healing yourself never changes your last hostile target. Your last target has a dashed ring at its feet, and a small panel above the hotbar shows the held spell, its time left, your selection, your last target and the keys.</p>
 <h2>Controller</h2>
-<p>Any standard controller works in the browser (Xbox, PlayStation, Steam Deck): press a button once the game is open. Each button does what its key does, so a key you rebind moves its button with it. There are no combat ability buttons: you arm your swings and your weapon does the rest.</p>
+<p>Any standard controller works in the browser (Xbox, PlayStation, Steam Deck): press a button once the game is open. Two diamonds appear at the bottom corners: the D-pad on the left, the face buttons on the right. Hold <b>LT</b>, <b>RT</b> or both and the diamonds change: each holds four or eight more actions. A set has 28 positions (D-pad alone, LT, RT, LT + RT) and there are three sets, Combat, Healing and support, Crafting and utility, so 84 positions in all, every one yours to change. There are no combat ability buttons: you arm your swings and your weapon does the rest.</p>
 ${table(['Button', 'Action'], [
-  ['Left stick', 'Walk; hold <b>LT</b> to run'],
-  ['<b>A</b>', 'Interact (talk, gather, loot, open), or press the highlighted window button'],
-  ['<b>B</b>', 'Back: close a window, cancel, clear the target'],
-  ['<b>X</b>', 'Attack your target (arm your swings)'],
-  ['<b>Y</b>', 'War mode / peace mode'],
-  ['<b>RT</b>', 'Next target'],
-  ['<b>LB</b> / <b>RB</b>', 'Backpack / Character (paper doll)'],
-  ['D-pad', 'Hotbar 1, 2, 3 (left, up, right); bandage yourself (down)'],
-  ['Right stick', 'Move the highlight between the buttons of the open window'],
-  ['<b>View</b> / <b>Menu</b>', 'World map / Options'],
-  ['<b>L3</b> / <b>R3</b>', 'Say something / Journal'],
+  ['Left stick', 'Walk; click it (<b>L3</b>) to run'],
+  ['<b>A</b>', 'Target current: release a held spell or bandage on whoever is selected; in a window, press the highlighted button'],
+  ['<b>B</b>', 'Cancel one step (cursor, spell, swing, selection); in a window, go back'],
+  ['<b>X</b>', 'Interact (talk, gather, loot, open); in a window, bind the highlighted action'],
+  ['<b>Y</b>', 'Last target: release a held spell at your last target'],
+  ['D-pad (Combat set)', 'Nearest hostile, next hostile, bandage yourself, previous hostile'],
+  ['<b>LT</b> held', 'Support: heal, target self, bandage, last friendly, bandage other, friends, cure'],
+  ['<b>RT</b> held', 'Combat: two attack spells, arm your swings, last hostile, War / Peace, and empty places for your own weapons and shield'],
+  ['<b>LT</b> + <b>RT</b> held', 'Utility: recall, potion, spellbook, backpack, mount, taming, blacksmithing, mining'],
+  ['<b>RB</b> / <b>LB</b> tap', 'Next hostile / next friend (selects only, never attacks)'],
+  ['<b>RB</b> + D-pad or right stick', 'Hostiles: previous, next, nearest, last; the right stick picks the one in that direction'],
+  ['<b>LB</b> + D-pad', 'Party members, your pets, friends'],
+  ['<b>LB</b> + <b>RB</b>', 'D-pad left / right changes the set; B backpack, Y character, A skills, X spellbook, up journal, down say something'],
+  ['Right stick', 'Move the highlight in a window; aim a thrown flask or a ground spell (A places it)'],
+  ['<b>View</b> / <b>Start</b>', 'World map / Options'],
+  ['<b>R3</b>', 'Set your last target to the selection'],
 ])}
+<p>To change a position, highlight an action in the spellbook, skills, backpack, paper doll or the Actions list with the right stick, press <b>X</b>, then hold the triggers you want and press the button. A position already in use asks first (<b>A</b> replace, <b>B</b> cancel). Options &gt; Controls &gt; <b>Controller layout</b> shows all three sets, lets you pick any action (or link a position to a slot of the action bar), rename sets, set how far the triggers go down before they count, undo and reset. A trigger on its own never does anything, an empty position stays empty (it never falls back to the plain button), and a press counts once. The layout is kept on this device. The old layout (LT runs, RT next target, bumpers open windows) is still there as <b>Legacy</b> in the same window.</p>
+<p>Every window moves by its title bar and keeps its place, paper dolls included (several at once). You can keep walking with a window open, with the keys or the left stick.</p>
 <p>Windows never stop you walking: the left stick keeps working with the backpack or your skills open, as the keys do.</p>
 <h2>Playing on Steam Deck</h2>
 <ul>
@@ -211,7 +242,7 @@ ${table(['Button', 'Action'], [
 <li><b>Game Mode:</b> in Desktop Mode, add the browser to Steam as a non-Steam game, set its launch options to open the game's page full screen, then start it from your library. In its controller settings choose the <i>Gamepad with Mouse Trackpad</i> layout, so the sticks and buttons reach the game and the right trackpad stays a mouse.</li>
 <li>The first time the game sees the Deck's controller it switches Options &gt; Window size to <b>Handheld</b>: bigger windows, health bars, log and buttons for the small sharp screen. Pick another size there at any time.</li>
 <li>The touchscreen works like a phone's: drag on the left of the screen to walk, tap to select. The right trackpad works like a mouse.</li>
-<li>To type a line, press <b>L3</b> and then <b>Steam</b> + <b>X</b> for the on-screen keyboard.</li>
+<li>To type a line, press <b>LB</b> + <b>RB</b> + D-pad down (Legacy: <b>L3</b>) and then <b>Steam</b> + <b>X</b> for the on-screen keyboard.</li>
 <li>For a longer battery, cap the frame rate at 30 or 40 in the Deck's performance menu: the game plays the same at a lower frame rate.</li>
 </ul>`);
 
@@ -362,6 +393,11 @@ add('taming', 'Taming', `
 <li><b>Skill:</b> each species needs a minimum Animal Taming. <a href="skills.html#animallore">Animal Lore</a> and <a href="skills.html#veterinary">Veterinary</a> help you control and heal them.</li></ul>
 ${table(['Creature', 'Minimum Taming', 'Control slots', 'Eats', 'Health', 'Damage'], tamable.map(k => [`<b>${esc(cap(MON[k].n))}</b>`, SK.TAME_MIN[k], SK.petSlots(k), esc({ veg: 'plants', meat: 'meat', fish: 'fish', any: 'anything' }[SK.DIET[k]] || SK.DIET[k] || '—'), MON[k].hp, range(MON[k].dmg)]))}
 
+<h2>Orders and the Pets window</h2>
+<p>Your pets take five orders: <b>Kill</b> (attack what you have selected), <b>Guard</b> (follow you and go for whoever attacks you, then keep guarding), <b>Follow</b>, <b>Stay</b> and <b>Stop</b> (peace: drop the fight and stand passive until your next order). Every order is a check on your control of the pet (80% Animal Taming and 20% Animal Lore against the creature), and a pet that cannot see you does not hear you. Stay, Stop and Guard are remembered when you log out.</p>
+<p>The <b>Pets window</b> (the Pets button under the minimap while you have pets, <b>Shift+P</b>, or the game menu) lists every pet with its health, loyalty and order. The top row gives an order to all of them, each pet's row to that pet alone, and Release lets one go after you press it twice. The window moves by its title bar and keeps its place. Every order can have its own key, action bar slot or controller position: use <b>Bind keys</b> and hover a window button, or Options &gt; Controls, category Pets. On a controller the window's buttons are picked with the highlight like any window.</p>
+<h2>Pets that learn</h2>
+<p>A pet gets better by fighting. Each time it trades blows with a wild creature at least half as tough as itself, it may learn a little: <b>fighting</b> (it hits more often), <b>defence</b> (it is missed more often), <b>tactics</b> (its blows land harder) and <b>toughness</b> (more health). Each of the four learns at most once a minute and more slowly as it nears its limit, so a well-trained pet is hours of real fighting. A pet can grow at most ${Math.round(SK.PET_GROW.cap * 100)}% above its kind; until it has bonded with you it stops at half of that. Sparring with other pets, people or practice dummies teaches nothing, and easy prey (a rat for a boar) teaches nothing either. What a pet has learned stays with it in the stable, in the saddle, as a spirit and when it changes hands. <a href="skills.html#animallore">Animal Lore</a> shows how far it has come.</p>
 <h2>Bonded pets</h2>
 <p>A pet that has spent ${SK.BOND.secs / 3600} hours of play in the world with you bonds with you the next time you feed it (“Your pet has bonded with you!”). When a bonded pet dies it is not lost: its spirit stays with you, out of sight, still filling its control slots, and is saved with your character. With ${SK.BOND.vet} Veterinary, ${SK.BOND.lore} Animal Lore and a bandage, use <b>Call back a pet's spirit</b> (Abilities) and stand still for ${SK.BOND.time} seconds: Veterinary and Animal Lore are checked, and it comes back beside you with a tenth of its health, still bonded. <b>Let a pet's spirit go</b> frees its slots for good. A pet that changes hands through a trade starts its bond again; a stabled pet keeps what it had. An unbonded pet that dies is gone, as before.</p>
 <h2>Bard songs and Discordance</h2>

@@ -1,5 +1,6 @@
 ---
 title: About the Game
+description: About Anniabreen Online: an old-school sandbox MMORPG for the browser, with no classes, full loot and open PvP. What it is and what is playable.
 slug: about
 voice: editorial
 status: [playable-offline, online-verified, in-testing, coming-soon]
@@ -14,8 +15,8 @@ og_image: shots/about-abeerdoom-dusk
 
 **Anniabreen Online** is an old-school sandbox MMORPG in isometric view, played in a browser, on a phone or on a handheld.
 It is built to be the spiritual successor to Ultima Online: full loot, open PvP under an old-school law, no classes, a
-world that does not follow you around with a quest marker. The realm is called **Anniabreen**. It opens in
-**December 2026**.
+world that does not follow you around with a quest marker. The realm is called **Anniabreen**. It is
+**coming soon™**.
 
 ## What kind of game it is
 
@@ -68,7 +69,7 @@ v0.309. Anything that is not on it is not claimed.
 | The single-player game, in a browser or on a phone: the world, its towns and dungeons, crafting, magic, taming, law, living world | **Playable** |
 | The server-authoritative online world: shared movement, combat, trade, law, guilds, parties, the Banner War, housing and vendors | **Online · verified** (server code and its tests; no public realm yet) |
 | Controller support and a handheld interface size | **In testing** (passes its tests; not yet tried on real Steam Deck hardware) |
-| A public online realm that players can join | **Coming soon**; opens December 2026 |
+| A public online realm that players can join | **Coming soon™** |
 | Keeps, towers and castles; player settlements | **Coming soon** (planned, not placeable) |
 
 "Online · verified" means that the online code is in the game and the server's tests exercise it. It does not mean that a

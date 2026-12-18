@@ -32,6 +32,7 @@ function world() {
   const w = new World(T, { creatures: { data: DATA, sim: SIM, clock: worldClock(SIM, () => CLOCK_EPOCH_MS + 3 * 300_000), seed: 5 }, combat: { SF, seed: 9 }, economy: ECO, resources: RES });
   const out: [Actor, string, any][] = []; const saved: string[] = [];
   w.setSink((a, t, p) => out.push([a, t, p])); w.onInventory = a => saved.push(a.characterId); w.openRealm('realm', false); w.placeKeepers('realm');
+  w.keenStep = () => {};   // a normal day after the keen hour: its faster gains would move this journey's timed face (tests/server/unit/gain-squares.test.ts covers it)
   const ledger = new Ledger(); w.ledger = ledger;
   return { w, out, saved, ledger };
 }

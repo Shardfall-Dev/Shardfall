@@ -1,0 +1,236 @@
+Anniabreen Online controls profile: PvP Mage
+Format 1, exported 2026-12-18. Open it in the game: Options > Controls > Profiles > Import (open this file, or paste all of it).
+
+Key bindings (only the keys this profile changes; every other key is the game's default)
+  Hiding = H
+  Lesser Mend = Shift+1
+  Last target (release on it, or select it) = Mouse Back
+  Equip Iron sword = Alt+1
+  Backpack (second key) = I
+
+Action bar
+  1 (1) = Lesser Mend
+  2 (2) = Arcane Arrow
+  3 (3) = empty
+  4 (4) = empty
+  5 (5) = Bandage self
+  6 (6) = Equip Iron sword
+  7 (7) = empty
+  8 (8) = empty
+  9 (9) = empty
+  10 (0) = Meditation
+  11 (-) = empty
+  12 (=) = empty
+
+Controller: Layered layout, sets 1. Combat, 2. Healing and support, 3. Crafting and utility
+
+This file holds no sign-in details, account or character ids, items or targets. Equipment is named by kind and must be linked again on another character.
+
+--- JSON (the game reads this part; keep it whole) ---
+{
+  "format": "anniabreen-controls",
+  "v": 1,
+  "name": "PvP Mage",
+  "made": "2026-12-18",
+  "items": [
+    {
+      "id": "sword",
+      "name": "Iron sword",
+      "mat": "iron"
+    }
+  ],
+  "keys": {
+    "b": {
+      "act:hide": "h",
+      "spell:magery.04": "shift+1",
+      "tgt:last": "mouse4",
+      "eq#1": "alt+1"
+    },
+    "s": {
+      "ui:bag": "i"
+    }
+  },
+  "move": {
+    "sprintToggle": false,
+    "stickSprint": false
+  },
+  "bar": {
+    "slots": [
+      {
+        "k": "spell",
+        "id": "magery.04"
+      },
+      {
+        "k": "spell",
+        "id": "magery.05"
+      },
+      null,
+      null,
+      {
+        "k": "item",
+        "id": "bandage"
+      },
+      {
+        "k": "eq",
+        "item": 1
+      },
+      null,
+      null,
+      null,
+      {
+        "k": "act",
+        "id": "meditate"
+      },
+      null,
+      null
+    ],
+    "layout": {
+      "scale": 1,
+      "dx": 0,
+      "dy": 0,
+      "lock": false,
+      "hideEmpty": false,
+      "compact": false
+    }
+  },
+  "pad": {
+    "layout": "layered",
+    "active": 0,
+    "sets": [
+      {
+        "name": "Combat",
+        "base": {
+          "up": "tgt:nearesthostile",
+          "right": "act:cycle",
+          "down": "act:firstaid",
+          "left": "tgt:prevhostile"
+        },
+        "lt": {
+          "a": "spell:magery.04",
+          "b": "tgt:self",
+          "x": "act:firstaid",
+          "y": "tgt:lastfriend",
+          "up": "act:bandother",
+          "right": "tgt:nextfriend",
+          "down": "spell:magery.11",
+          "left": "tgt:prevfriend"
+        },
+        "rt": {
+          "a": "spell:magery.05",
+          "b": "spell:magery.18",
+          "x": "act:arm",
+          "y": "tgt:lasthostile",
+          "up": "eq#1",
+          "right": null,
+          "down": null,
+          "left": "act:war"
+        },
+        "ltrt": {
+          "a": "spell:magery.32",
+          "b": "act:use_draught",
+          "x": "ui:spells",
+          "y": "ui:bag",
+          "up": "act:ride",
+          "right": "act:tame",
+          "down": "act:craft_blacksmithy",
+          "left": "act:gather_mining"
+        }
+      },
+      {
+        "name": "Healing and support",
+        "base": {
+          "up": "tgt:party",
+          "right": "tgt:nextfriend",
+          "down": "act:firstaid",
+          "left": "tgt:prevfriend"
+        },
+        "lt": {
+          "a": "spell:magery.29",
+          "b": "tgt:self",
+          "x": "act:firstaid",
+          "y": "tgt:lastfriend",
+          "up": "act:bandother",
+          "right": "spell:magery.25",
+          "down": "spell:magery.11",
+          "left": "spell:magery.15"
+        },
+        "rt": {
+          "a": "spell:magery.17",
+          "b": "spell:magery.07",
+          "x": "act:vet",
+          "y": "tgt:pet",
+          "up": "act:pet_follow",
+          "right": "act:pet_attack",
+          "down": "act:pet_stay",
+          "left": "act:feed"
+        },
+        "ltrt": {
+          "a": "spell:magery.59",
+          "b": "act:use_draught",
+          "x": "act:use_antidote",
+          "y": "act:use_manatonic",
+          "up": "act:meditate",
+          "right": "act:hide",
+          "down": "act:use_stamtonic",
+          "left": "act:detect"
+        }
+      },
+      {
+        "name": "Crafting and utility",
+        "base": {
+          "up": "act:gather_mining",
+          "right": "act:gather_lumberjacking",
+          "down": "act:firstaid",
+          "left": "act:gather_fishing"
+        },
+        "lt": {
+          "a": "act:craft_blacksmithy",
+          "b": "act:smelt",
+          "x": "act:craft_tailoring",
+          "y": "act:craft_carpentry",
+          "up": "act:craft_tinkering",
+          "right": "act:craft_alchemy",
+          "down": "act:craft_cooking",
+          "left": "act:craft_bowcraft"
+        },
+        "rt": {
+          "a": "act:tame",
+          "b": "act:lore",
+          "x": "act:camp",
+          "y": "act:track",
+          "up": "act:gather_forage",
+          "right": "act:armslore",
+          "down": "act:itemid",
+          "left": "act:dig"
+        },
+        "ltrt": {
+          "a": "spell:magery.32",
+          "b": "spell:magery.45",
+          "x": "ui:spells",
+          "y": "ui:bag",
+          "up": "act:ride",
+          "right": "ui:skills",
+          "down": "ui:journal",
+          "left": "ui:map"
+        }
+      }
+    ],
+    "face": {
+      "a": "tgt:current",
+      "b": "tgt:cancel",
+      "x": "act:interact",
+      "y": "tgt:last"
+    },
+    "taps": {
+      "lb": "tgt:nextfriend",
+      "rb": "act:cycle"
+    },
+    "padDead": 0.22,
+    "padDeadR": 0.6,
+    "padTrigOn": 0.5,
+    "padHud": true
+  },
+  "ui": {
+    "mirror": false
+  }
+}

@@ -10,6 +10,9 @@
        the next touch makes a new generation with a new specialty. Nodes are shared by everyone in the realm (contention): two
        miners at one face empty it together, and whoever finds it empty is told so.
      · A generation number is unique within a realm (genSeq), so a survey of one generation never names the next one's seam.
+     · Ground banks (SF.BANK, docs/design/GROUND_BANKS.md): on top of its own stock every rock face, tree and stretch of water draws on
+       the one shared bank of its 8 m square and kind; a dry square refuses with SF.bankDry until its timer (started by the first take
+       of the cycle, hastened on busy ground like a node's refill) brings it back full. Forage and townsfolk draw on no bank.
      · The realm's nodes are a WorldSystem (key 'resources'): saved with the world, restored after a restart; the time the server
        was down counts toward a refill (the world went on). At most NODES.keep nodes are kept; past that the least recently used
        untouched-since-long ones are forgotten (they come back full, as a fresh generation).
@@ -26,10 +29,12 @@ import type { Inn } from './logout';
 import type { WatchData } from './watch';
 import type { VoyageData } from './voyages';
 import DS = require('../../../shared/deepsea');   // UOR-6d deep-sea fishing (docs/design/WEATHER_AND_DEEP_SEA.md)
+import { Crowd } from './regrowth';   // busy ground regrows faster (docs/server/GATHERING.md "Busy ground")
 
 export const GATHER = { reach: 2, fishReach: 8, slack: .35, again: .15, still: .5, surveyTime: 2 };
 export const NODES = { keep: 30_000, forageRefill: 300 };
 export const KIND = ['', 'mining', 'lumberjacking', 'forage'] as const;
+export const EXHAUSTED = 'This is exhausted for now.';
 export type Skill = 'mining' | 'lumberjacking' | 'forage' | 'fishing';
 const TOOL: Record<string, string> = { lumberjacking: 'hatchet', mining: 'pickaxe', fishing: 'rod' };
 
@@ -77,14 +82,20 @@ export function spotAt(R: ResourceData, tileAt: (x: number, y: number) => number
 export const reachOf = (s: Spot) => s.skill === 'fishing' ? GATHER.fishReach : GATHER.reach;
 
 export interface NodeState { gen: number; n: number; max: number; t: number; spec?: string }
+export interface BankState { n: number; max: number; t: number }
+export const banked = (s: Spot) => s.skill === 'mining' || s.skill === 'lumberjacking' || s.skill === 'fishing';
 
 /* one realm's nodes (game.js RES) */
 export class Nodes {
   readonly map = new Map<number, NodeState>();
+  readonly banks = new Map<number, BankState>();   // SF.bankKey → the square's shared bank (only squares worked this cycle)
   genSeq = 0;
-  constructor(private R: ResourceData, private SF: any) {}
+  readonly crowd: Crowd;   // who gathers where: a node on busy ground refills sooner (regrowth.ts)
+  constructor(private R: ResourceData, private SF: any) { this.crowd = new Crowd(R, SF); }
   private zoneAt(x: number, y: number) { for (const L of this.R.levels) if (x >= L[0] && x < L[0] + L[2] && y >= L[1] && y < L[1] + L[2]) return L[3]; return null; }
   refillOf(s: Spot) { return s.skill === 'forage' ? NODES.forageRefill : this.SF.REGIONS[s.tier].refill; }
+  /* the refill time of a node that runs dry now: its region's, hastened when many gatherers work the ground around it (regrowth.ts) */
+  refillNow(s: Spot, now: number) { return this.crowd.refill(s, this.refillOf(s), now); }
   /* game.js newNode */
   private fresh(s: Spot, rng: () => number): NodeState {
     const SF = this.SF, gen = ++this.genSeq;
@@ -105,13 +116,33 @@ export class Nodes {
     return o;
   }
   peek(x: number, y: number) { return this.map.get(y * this.R.W + x) || null; }
+  /* the shared bank of a spot's 8 m square (SF.BANK), made full or renewed if its timer has run out; null where no bank applies */
+  bank(s: Spot, now: number, rng: () => number): BankState | null {
+    if (!banked(s)) return null;
+    const k = this.SF.bankKey(s.skill, s.x, s.y); let b: BankState | null = this.SF.bankLive(this.banks.get(k), now);
+    if (!b) {
+      let stock = 0;
+      if (s.skill !== 'fishing') { const reg = this.SF.REGIONS[s.tier], zone = s.skill === 'mining' ? this.zoneAt(s.x, s.y) : null, dt = zone ? this.SF.DUNGEON_ORE[zone] : null; stock = dt ? dt.stock : reg.stock; }
+      b = this.SF.bankNew(s.skill, stock, rng) as BankState; this.banks.set(k, b);
+    }
+    return b;
+  }
+  peekBank(s: Spot, now: number): BankState | null { return banked(s) ? this.SF.bankLive(this.banks.get(this.SF.bankKey(s.skill, s.x, s.y)), now) || null : null; }
+  /* seconds until a square first worked now comes back full: its kind's time, hastened on busy ground (regrowth.ts) */
+  bankRefillNow(s: Spot, now: number, rng: () => number) { const base = this.SF.bankRefill(s.skill, rng, s.skill === 'fishing' ? 0 : this.refillOf(s)); return s.skill === 'fishing' ? base : this.crowd.refill(s, base, now, true); }
   /* exhausted nodes whose refill time has passed: forgotten (the next touch makes the new generation). Returns their tiles. */
   refilled(now: number): [number, number][] {
     const out: [number, number][] = [];
     for (const [k, v] of this.map) if (v.n <= 0 && now > v.t) { this.map.delete(k); out.push([k % this.R.W, Math.floor(k / this.R.W)]); }
+    for (const [k, b] of this.banks) if (b.t && now >= b.t) this.banks.delete(k);   // back full: the next take rolls a fresh one
+    this.crowd.prune(now);
     return out;
   }
-  pack(now: number) { const nodes: (number | string)[][] = []; for (const [k, v] of this.map) nodes.push([k, v.gen, v.spec || 0, v.n, v.max, v.n > 0 ? 0 : Math.max(0, Math.round((v.t - now) * 10) / 10)]); return { gen: this.genSeq, nodes }; }
+  pack(now: number) {
+    const nodes: (number | string)[][] = []; for (const [k, v] of this.map) nodes.push([k, v.gen, v.spec || 0, v.n, v.max, v.n > 0 ? 0 : Math.max(0, Math.round((v.t - now) * 10) / 10)]);
+    const banks: number[][] = []; for (const [k, b] of this.banks) if (b.t && now < b.t) banks.push([k, b.n, b.max, Math.round((b.t - now) * 10) / 10]);   // a bank still untouched is the same as a fresh one
+    return { gen: this.genSeq, nodes, banks };
+  }
   unpack(d: any, now: number, away: number) {
     this.map.clear(); this.genSeq = 0;
     if (!d || typeof d !== 'object' || !Number.isSafeInteger(d.gen) || d.gen < 0 || !Array.isArray(d.nodes)) throw new Error('resources row: malformed');
@@ -123,7 +154,15 @@ export class Nodes {
       const left = r[5] - away; if (r[3] <= 0 && left <= 0) continue;   // refilled while the server was down
       this.map.set(r[0], { gen: r[1], n: r[3], max: r[4], t: r[3] <= 0 ? now + left : 0, spec: r[2] || undefined });
     }
-    return { nodes: this.map.size, bad };
+    this.banks.clear();
+    if (d.banks !== undefined && !Array.isArray(d.banks)) bad++;   // a row from before ground banks has none: every square full
+    else for (const r of d.banks || []) {
+      const ok = Array.isArray(r) && r.length === 4 && Number.isSafeInteger(r[0]) && r[0] >= 0 && (r[0] & 3) >= 1 && Number.isSafeInteger(r[1]) && Number.isSafeInteger(r[2]) && r[2] >= 1 && r[1] >= 0 && r[1] <= r[2] && Number.isFinite(r[3]) && r[3] >= 0;
+      if (!ok) { bad++; continue; }
+      const left = r[3] - away; if (left <= 0) continue;   // came back full while the server was down
+      this.banks.set(r[0], { n: r[1], max: r[2], t: now + left });
+    }
+    return { nodes: this.map.size, banks: this.banks.size, bad };
   }
 }
 
@@ -134,6 +173,7 @@ export interface Outcome {
   hit?: boolean; item?: string; qty?: number; mat?: string; rare?: boolean; q?: number; shards?: number; shardsLost?: boolean;
   added: { def: string; qty: number }[]; learned: Learned[]; broke?: { sid: string; def: string } | null; worn?: boolean; lookChanged?: boolean;
   node?: { gen: number; n: number; max: number; left: number; spec?: string }; exhausted?: boolean; full?: boolean;
+  bankDry?: boolean;   // this take emptied the square's bank (SF.BANK): the strokes stop here
   removed?: { def: string; qty: number; sid: string }[];   // UOR-6d: a bottled letter spent on its wreck
   deep?: DeepNews | null;                                  // UOR-6d: what a deep cast brought (the world acts on wreck and serpent after the command)
 }
@@ -164,25 +204,32 @@ const nodeView = (st: NodeState, now: number) => ({ gen: st.gen, n: st.n, max: s
 
 /* why gathering cannot start or go on here (game.js startGather), or null. loan (MP-05-10b, game.js gatherTool): Dena lends a pick
    at this face, so none of your own is needed */
-export function refuseStart(SF: any, ch: any, s: Spot, st: NodeState | null, loan = false): string | null {
+export function refuseStart(SF: any, ch: any, s: Spot, st: NodeState | null, loan = false, bank: BankState | null = null, now = 0): string | null {
   const tid = toolFor(s.skill); if (tid && !findTool(SF, ch, tid) && !(loan && s.skill === 'mining')) return 'You need a ' + lower(SF, tid) + '.';
   if (s.skill !== 'fishing') {
     if (s.skill !== 'forage' && SF.SK.value(ch, s.skill) < SF.NODE_TIER_MIN[s.tier]) return `This is grade ${s.tier + 1}; it needs ${SF.SKILL[s.skill].n} ${SF.NODE_TIER_MIN[s.tier]}.`;
-    if (st && st.n <= 0) return 'This is exhausted for now.';
+    if (st && st.n <= 0) return EXHAUSTED;
   }
+  if (bank && bank.n <= 0) return bankDry(SF, s, bank, now);
   if (SF.EQ.encumbrance(ch).ratio > 1 + 1e-9) return 'You are carrying too much.';
   return null;
 }
 
+/* a dry square's refusal (SF.bankDry), with the minutes until it is back */
+export function bankDry(SF: any, s: Spot, bank: BankState, now: number) { return SF.bankDry(s.skill, bank.t ? Math.max(1, Math.ceil((bank.t - now) / 60)) : 0); }
+export const isBankDry = (why: string | null) => !!why && / for now: try \d+ or more paces off/.test(why);
+
 /* the stroke itself. st is the node (null for fishing); refill: its refill time in seconds; loan (MP-05-10b): a borrowed pick when you
-   have none (game.js gatherTool: it wears nothing of yours) */
-export function resolve(SF: any, ch: any, s: Spot, st: NodeState | null, refill: number, R: ResourceData, rng: () => number, now: number, loan = false, sea: SeaCtx | null = null): Outcome {
+   have none (game.js gatherTool: it wears nothing of yours); bank: the square's shared bank (SF.BANK), bankRefill its timer in seconds
+   if this take starts one */
+export function resolve(SF: any, ch: any, s: Spot, st: NodeState | null, refill: number, R: ResourceData, rng: () => number, now: number, loan = false, sea: SeaCtx | null = null, bank: BankState | null = null, bankRefill = 0): Outcome {
   const out: Outcome = { ok: true, skill: s.skill, x: s.x, y: s.y, added: [], learned: [] }, cap = () => SF.EQ.capFor(ch);
   const fail = (why: string): Outcome => Object.assign(out, { ok: false, why });
   const diff = SF.NODE_TIER_DIFF[s.tier];
   if (s.skill === 'mining' || s.skill === 'lumberjacking') {
     const sk = s.skill;
     if (!st || st.n <= 0) return fail('This is exhausted for now.');
+    if (bank && bank.n <= 0) return fail(bankDry(SF, s, bank, now));
     const tool = findTool(SF, ch, toolFor(sk)!); if (!tool && !(loan && sk === 'mining')) return fail('You need a ' + lower(SF, toolFor(sk)!) + '.');
     const v = SF.SK.value(ch, sk), hch = SF.opposed(v, diff), hit = rng() < hch; let win = SF.SK.HARVEST.common;
     out.hit = hit;
@@ -193,6 +240,7 @@ export function resolve(SF: any, ch: any, s: Spot, st: NodeState | null, refill:
       out.added.push({ def: id, qty: q }); out.item = id; out.qty = q; out.mat = mat; out.rare = mat !== SF.commonOf(sk);
       if (out.rare) win = SF.SK.HARVEST.rare(SF.gateFor(sk, mat));
       st.n--; if (st.n <= 0) { st.t = now + refill; out.exhausted = true; }
+      if (bank) { SF.bankTake(bank, now, bankRefill); if (bank.n <= 0) out.bankDry = true; }
       if (sk === 'mining' && rng() < .12) { const r2 = SF.addItem(ch.pack, SF.newItem('ironshard', 2), cap()); if (r2.ok) { out.shards = 2; out.added.push({ def: 'ironshard', qty: 2 }); } else out.shardsLost = true; }
     }
     learn(SF, ch, sk, hch, hit, win, rng, now, out.learned);
@@ -202,11 +250,13 @@ export function resolve(SF: any, ch: any, s: Spot, st: NodeState | null, refill:
   }
   if (s.skill === 'fishing') {
     const rod = findTool(SF, ch, 'rod'); if (!rod) return fail('You need a fishing rod.');
+    if (bank && bank.n <= 0) return fail(bankDry(SF, s, bank, now));
     const wasHeld = ch.equip && ch.equip.weapon === rod;
     out.worn = true; if (spendTool(SF, ch, rod)) { out.broke = { sid: rod.sid, def: rod.id }; out.lookChanged = wasHeld; }
     const ch0 = SF.opposed(SF.SK.value(ch, 'fishing'), diff), hit = rng() < ch0; out.hit = hit;
     learn(SF, ch, 'fishing', ch0, hit, SF.SK.HARVEST.common, rng, now, out.learned);
     if (!hit) return out;
+    if (bank) { SF.bankTake(bank, now, bankRefill); if (bank.n <= 0) out.bankDry = true; }   // a bite takes from these waters' bank
     if (s.tier === DS.TIER && sea) return deepCatch(SF, ch, s, sea, rng, out, cap());   // UOR-6d
     const fish = SF.newItem('fish', 1, s.tier ? { q: s.tier } : null), add = SF.addItem(ch.pack, fish, cap());
     if (!add.ok) { out.full = true; out.why = 'Your pack is full: ' + add.reason + '. The fish slips back into the water.'; return out; }

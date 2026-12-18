@@ -6,7 +6,7 @@ rows: [E11, E2, E12, B8, B3]
 sources: [docs/website/FEATURE_STATUS.md, src/creation.js, src/rules.js]
 checked: v0.309
 wiki: [getting-started, skills]
-description: Maps, picks, shovels and a very long way home.
+description: The treasure seeker in Anniabreen Online: maps, picks and shovels, what is buried in the realm, and the long road home with it.
 ---
 
 # The treasure seeker

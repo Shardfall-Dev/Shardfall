@@ -6,7 +6,7 @@ rows: [F1, F2, F3, F4, F5, F9, E10, E8]
 sources: [docs/website/FEATURE_STATUS.md, src/creation.js, src/rules.js]
 checked: v0.309
 wiki: [getting-started, skills]
-description: Goods in one town and coin in another.
+description: The merchant in Anniabreen Online: how to buy goods where they are cheap, carry them across the realm and sell them where coin is plentiful.
 ---
 
 # The merchant

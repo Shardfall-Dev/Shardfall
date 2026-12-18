@@ -54,7 +54,7 @@ test server with our own characters and is labelled as such.
 | Multiplayer, server-authoritative | Implemented (server) · public realm Planned | Movement, combat, inventory and saves on the server; backups, health checks, bot load and 4-hour soak passed. | `server/src/realtime/gateway.ts`, `tests/e2e/online_flow.py` (G3, G5, G6) |
 | Single-player after launch | Planned change | Owner, 2026-12-16: once the public server is up, no more single-player (`ONLINE_ONLY`, open PR #588). Launch copy must not promise an offline mode; today's "playable offline" lines are pre-launch only. | PR #588 |
 | Sign in with Google or Discord | Planned | Google sign-in is built and waits for the owner's provider setup; Discord sign-in is in open PR #588. | PR #588, `server/src/auth/` |
-| A public realm you can join | Planned | Owner's call; hosting plan in `docs/server/LAUNCH.md`. Release message stays **"Coming December 2026"**. | G4, `site/content/release.json` (`gate: closed`) |
+| A public realm you can join | Planned | Owner's call; hosting plan in `docs/server/LAUNCH.md`. Release message stays **"Coming soon™"**. | G4, `site/content/release.json` (`gate: closed`) |
 
 ## Words we must not use (they are false today)
 

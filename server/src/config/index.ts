@@ -1,5 +1,6 @@
 /* Server configuration — environment only (see .env.example). Secrets never have defaults; a missing one stops the server at
    start-up with a clear message instead of running half-configured. */
+import { captchaConfig, type CaptchaConfig } from '../auth/captcha';
 import fs = require('node:fs');
 import path = require('node:path');
 import { parseGmHash, type GmHash } from '../gm/password';
@@ -20,7 +21,9 @@ export interface Config {
   sessionKey: Buffer;                   // 32 bytes: AES-256-GCM key for provider tokens and PKCE verifiers at rest
   cookieSecure: boolean; cookiePrefix: string;
   sessionTtlMs: number; sessionIdleMs: number; recoveryTtlMs: number; reauthWindowMs: number; providerRecheckMs: number; providerGraceMs: number;
-  oauth: { google: boolean; apple: boolean };
+  oauth: { google: boolean; apple: boolean; discord: boolean };
+  captcha: CaptchaConfig | null;   // TURNSTILE_SITE_KEY + TURNSTILE_SECRET_KEY: optional Cloudflare Turnstile on email sign-up/sign-in/reset (auth/captcha.ts)
+  onlineOnly: boolean;   // ONLINE_ONLY (owner, 2026-12-16): the page this realm serves offers no single-player game
   characterPurgeDays: number;
   serveGame: boolean; repoRoot: string;
   trustProxy: boolean | number | string;   // true: every hop; a number: that many proxy hops (Fly.io: 1); a string: trusted proxy addresses
@@ -111,7 +114,9 @@ export function loadConfig(e: NodeJS.ProcessEnv = process.env): Config {
     reauthWindowMs: num(e.REAUTH_WINDOW_MINUTES, 10, 1, 60, 'REAUTH_WINDOW_MINUTES') * 60_000,
     providerRecheckMs: num(e.PROVIDER_RECHECK_MINUTES, 10, 0, 1440, 'PROVIDER_RECHECK_MINUTES') * 60_000,
     providerGraceMs: 60 * 60_000,
-    oauth: { google: bool(e.OAUTH_GOOGLE_ENABLED, false), apple: bool(e.OAUTH_APPLE_ENABLED, false) },
+    oauth: { google: bool(e.OAUTH_GOOGLE_ENABLED, false), apple: bool(e.OAUTH_APPLE_ENABLED, false), discord: bool(e.OAUTH_DISCORD_ENABLED, false) },
+    captcha: captchaConfig(e),   // anticheat audit 2026-12-18: off unless both Turnstile keys are set
+    onlineOnly: bool(e.ONLINE_ONLY, false),
     characterPurgeDays: num(e.CHARACTER_PURGE_DAYS, 7, 0, 90, 'CHARACTER_PURGE_DAYS'),
     serveGame: bool(e.SERVE_GAME, true), repoRoot: findRepoRoot(),
     /* a hop count is the safe setting behind one proxy that appends the client's address (Fly.io): `true` trusts the

@@ -112,10 +112,12 @@ def endcard_png(asp, path):
   d = ImageDraw.Draw(im); lw = int(min(W, H) * (0.62 if asp != 'land' else 0.48))
   lg = Image.open(logo_png(lw)).convert('RGBA'); y = int(H * (0.18 if asp != 'vert' else 0.28))
   im.paste(lg, ((W - lg.width) // 2, y), lg); y += lg.height + int(H * 0.05)
-  ln = ep.get('end', {}).get('line', 'Coming December 2026')
+  ln = ep.get('end', {}).get('line', 'Coming soon™')
   outlined(d, (W / 2, y), ln, font(CINZEL, {'land': 54, 'vert': 64, 'square': 54}[asp]), GOLDT, anchor='mt')
   d.line([(W / 2 - 160, y - 22), (W / 2 + 160, y - 22)], fill=GOLD, width=2)
-  if SITE: outlined(d, (W / 2, y + 100), SITE.replace('https://', ''), font(GARA, 40), PARCH, anchor='mt')
+  sub = ep.get('end', {}).get('sub', '')   # optional second line under the release line, e.g. "Join the Discord"
+  if sub: outlined(d, (W / 2, y + 90), sub, font(GARA, {'land': 44, 'vert': 52, 'square': 44}[asp]), PARCH, anchor='mt')
+  if SITE: outlined(d, (W / 2, y + (165 if sub else 100)), SITE.replace('https://', ''), font(GARA, 40), PARCH, anchor='mt')
   im.save(path)
 
 # ---------- timeline ----------

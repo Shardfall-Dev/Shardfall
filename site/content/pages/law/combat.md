@@ -1,5 +1,6 @@
 ---
 title: How fighting works
+description: How fighting works in Anniabreen Online: war mode, weapons, armour and magic, and the rules that decide who wins a fight.
 slug: law/combat
 voice: Sergeant-at-arms Roderic Hale for the first lines, then plain guide text
 status: [playable-offline, online-verified, in-testing]

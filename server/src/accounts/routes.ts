@@ -15,7 +15,8 @@ export function registerAccountRoutes(app: FastifyInstance, cfg: Config, db: Db,
   const notice = 'Online play is an early alpha: you can create characters and meet other players in a test lobby. The world itself is not simulated on the server yet.';
 
   /* public: what this server offers (the client decides which buttons to show) */
-  app.get('/api/config', async () => ({ online: true, protocol: P.PROTOCOL_VERSION, providers: await providerStatus(cfg, sessions), serverAuthoritative: false, notice }));
+  app.get('/api/config', async () => ({ online: true, protocol: P.PROTOCOL_VERSION, providers: await providerStatus(cfg, sessions), serverAuthoritative: false, onlineOnly: cfg.onlineOnly, notice,
+    captcha: cfg.captcha ? { provider: 'turnstile', siteKey: cfg.captcha.siteKey } : null }));   // anticheat audit 2026-12-18: the browser draws the Turnstile widget when set
 
   app.get('/api/session', async (req, reply) => {
     const s = await guards.loadSession(req, reply);

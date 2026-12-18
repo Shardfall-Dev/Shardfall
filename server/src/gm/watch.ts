@@ -14,6 +14,12 @@
      · signin_failed    wrong email-or-password sign-ins from one client address.
      · gm_signin_failed wrong Game Master passwords or codes on one account (an account that is not a GM trying is a flag too).
      · accounts_per_ip  different accounts that entered the world from one client address (households and cafés share one: review).
+     · machine_cadence  (anticheat audit 2026-12-18) one kind of command sent CADENCE.run times in a row at intervals no human hand
+                        keeps: their spread under CADENCE.sdMs over a mean of at least CADENCE.minMeanMs. A script on a timer
+                        does that; a person reacting to the game, even practised, does not. Measured on arrival, so network jitter
+                        can only hide a script, never make a person look like one. Walking, pings and resyncs are not counted.
+     · marathon         (same) minutes an account sent gameplay commands in (walking included), per window: one person does
+                        not play 18 of 24 hours day after day; an unattended macro or a shared account does.
    The limits are the host's secret: SUSPICION_THRESHOLDS (JSON, `{"gold_gain":{"limit":50000,"minutes":60},…}`), read at start.
    The defaults below are only for development and tests; production without the secret still runs them and says so at start
    and in /api/metrics (suspicion.secretThresholds false), because a public limit is one a cheat can stay just under.
@@ -22,8 +28,9 @@
    restart (a flag already written stays). Everything here runs off the tick: the world and the gateway only call note().
    Pure apart from the sink it is given. */
 import crypto = require('node:crypto');
+import { addrPrefix } from '../ops/addr';   // IPv6 by its /64 (anticheat audit 2026-12-18, O-04)
 
-export const SIGNALS = ['gold_gain', 'item_gain', 'skill_gain', 'trade_churn', 'input_flood', 'action_flood', 'signin_failed', 'gm_signin_failed', 'accounts_per_ip'] as const;
+export const SIGNALS = ['gold_gain', 'item_gain', 'skill_gain', 'trade_churn', 'input_flood', 'action_flood', 'signin_failed', 'gm_signin_failed', 'accounts_per_ip', 'machine_cadence', 'marathon'] as const;
 export type Signal = typeof SIGNALS[number];
 export interface Threshold { limit: number; minutes: number }
 export type Thresholds = Record<Signal, Threshold>;
@@ -39,16 +46,23 @@ export const DEFAULT_THRESHOLDS: Thresholds = {
   signin_failed: { limit: 20, minutes: 15 },
   gm_signin_failed: { limit: 3, minutes: 60 },
   accounts_per_ip: { limit: 5, minutes: 24 * 60 },
+  machine_cadence: { limit: 1, minutes: 60 },     // one machine-exact run is already a reason to look
+  marathon: { limit: 18 * 60, minutes: 24 * 60 },  // active in 18 of the last 24 hours
 };
+/* machine_cadence: how regular a run must be. A person's taps spread by tens of milliseconds at the very least; a timer's by a few. */
+export const CADENCE = { run: 40, sdMs: 8, minMeanMs: 250, maxMeanMs: 10 * 60_000 };
+/* commands never judged for cadence: the client sends these on its own clock (walking batches, keep-alive pings, a resync) */
+export const CADENCE_SKIP = new Set(['move', 'ping', 'resync', 'hello', 'hotbar']);
 /* a GM sign-in failure, an input flood and a crowd of accounts read as attempts; the rest may be luck and wait for a look */
 export const SEVERITY: Record<Signal, 'high' | 'review'> = {
   gold_gain: 'review', item_gain: 'review', skill_gain: 'review', trade_churn: 'review', input_flood: 'high', action_flood: 'review',
-  signin_failed: 'review', gm_signin_failed: 'high', accounts_per_ip: 'review',
+  signin_failed: 'review', gm_signin_failed: 'high', accounts_per_ip: 'review', machine_cadence: 'review', marathon: 'review',
 };
 export const LABEL: Record<Signal, string> = {
   gold_gain: 'Gold gained fast', item_gain: 'Items gained fast', skill_gain: 'Skill gains fast', trade_churn: 'Many trades and vendor deals',
   input_flood: 'Movement sent faster than the game runs (speed hack?)', action_flood: 'Actions sent faster than allowed',
   signin_failed: 'Many failed sign-ins from one address', gm_signin_failed: 'Failed Game Master sign-ins', accounts_per_ip: 'Many accounts from one address',
+  machine_cadence: 'Actions at machine-exact intervals (script or bot?)', marathon: 'Playing almost round the clock (unattended macro or shared account?)',
 };
 
 /* SUSPICION_THRESHOLDS → the full table (defaults for any signal it leaves out). Throws on anything malformed: a typo must never
@@ -69,9 +83,7 @@ export function parseThresholds(raw: string | undefined): { table: Thresholds; s
 
 /* the keyed hash an address is kept as (IPv6 by its /64, the household's prefix) */
 export function addressKey(ip: string, key: string): string {
-  let s = String(ip || '').trim().toLowerCase(); if (s.startsWith('::ffff:')) s = s.slice(7);
-  if (s.includes(':')) { const [head, tail] = s.split('::'), h = head ? head.split(':') : [], t = tail !== undefined && tail ? tail.split(':') : []; const full = tail === undefined ? h : h.concat(Array(Math.max(0, 8 - h.length - t.length)).fill('0'), t); s = full.slice(0, 4).map(x => (x || '0').replace(/^0+(?=.)/, '')).join(':') + '::/64'; }
-  return 'a:' + crypto.createHmac('sha256', key).update(s).digest('hex').slice(0, 16);
+  return 'a:' + crypto.createHmac('sha256', key).update(addrPrefix(ip)).digest('hex').slice(0, 16);
 }
 export const isLoopback = (ip: string) => { const s = String(ip || '').toLowerCase().replace(/^::ffff:/, ''); return s === '::1' || s.startsWith('127.') || s === 'localhost'; };
 
@@ -92,6 +104,8 @@ export class SuspicionWatch {
   private counts = new Map<string, Window>();         // signal|subject → window
   private sets = new Map<string, Map<string, number>>(); // accounts_per_ip: address → account → minute last seen
   private flagged = new Map<string, number>();         // signal|subject → when it was last flagged (ms)
+  private cad = new Map<string, { last: number; iv: number[] }>();   // machine_cadence: character|command → arrival gaps (ms)
+  private activeMin = new Map<string, number>();       // marathon: account → the last minute it was counted in
   stats = { noted: 0, flags: 0, suppressed: 0, sinkErrors: 0, bySignal: {} as Record<string, number> };
   ignoreLoopback = true;                               // tests switch it off; in production every address is a real client's
   constructor(public table: Thresholds, public secret: boolean, private sink: (f: Flag) => void, private addrSecret: string = crypto.randomBytes(32).toString('hex'),
@@ -121,6 +135,22 @@ export class SuspicionWatch {
     const addr = addressKey(ip, this.addrSecret); this.note('signin_failed', addr, 1, {}, { address: addr });
   }
   address(ip: string) { return addressKey(ip, this.addrSecret); }
+  /* a gameplay command arrived from a character's connection (the gateway, after the rate limit and the protocol check):
+     marathon counts the minute once per account; machine_cadence keeps the last CADENCE.run gaps between commands of one kind */
+  acted(accountId: string, characterId: string, type: string) {
+    if (!accountId || !characterId || type === 'ping' || type === 'hello') return;
+    const at = this.now(), min = Math.floor(at / 60_000), who = { accountId, characterId };
+    if (this.activeMin.get(accountId) !== min) { this.activeMin.set(accountId, min); this.note('marathon', accountId, 1, who, {}); }
+    if (CADENCE_SKIP.has(type)) return;
+    const k = characterId + '|' + type, r = this.cad.get(k);
+    if (!r) { this.cad.set(k, { last: at, iv: [] }); return; }
+    const gap = at - r.last; r.last = at;
+    if (gap > CADENCE.maxMeanMs) { r.iv.length = 0; return; }   // a long pause starts a new run
+    r.iv.push(gap); if (r.iv.length > CADENCE.run) r.iv.shift();
+    if (r.iv.length < CADENCE.run) return;
+    const c = cadenceOf(r.iv);
+    if (c.meanMs >= CADENCE.minMeanMs && c.sdMs <= CADENCE.sdMs) { r.iv.length = 0; this.note('machine_cadence', characterId, 1, who, { command: type, meanMs: Math.round(c.meanMs), sdMs: Math.round(c.sdMs * 10) / 10, run: CADENCE.run }); }
+  }
 
   private raise(signal: Signal, key: string, subject: string, value: number, who: { accountId?: string | null; characterId?: string | null }, detail: Record<string, unknown>, at: number) {
     const t = this.table[signal], last = this.flagged.get(key);
@@ -136,9 +166,18 @@ export class SuspicionWatch {
     for (const [k, w] of this.counts) if (w.last() < min - Math.max(day, this.table[k.split('|')[0] as Signal]?.minutes || 0)) this.counts.delete(k);
     for (const [k, s] of this.sets) { for (const [a, m] of s) if (m <= min - this.table.accounts_per_ip.minutes) s.delete(a); if (!s.size) this.sets.delete(k); }
     for (const [k, at] of this.flagged) if (this.now() - at > 7 * day * 60_000) this.flagged.delete(k);
+    for (const [k, r] of this.cad) if (this.now() - r.last > CADENCE.maxMeanMs) this.cad.delete(k);
+    for (const [k, m] of this.activeMin) if (m < min - 60) this.activeMin.delete(k);
   }
   /* what /api/metrics shows: aggregates only, nothing about a player */
-  info() { return { secretThresholds: this.secret, flags: this.stats.flags, suppressed: this.stats.suppressed, sinkErrors: this.stats.sinkErrors, bySignal: Object.assign({}, this.stats.bySignal), tracked: this.counts.size + this.sets.size }; }
+  info() { return { secretThresholds: this.secret, flags: this.stats.flags, suppressed: this.stats.suppressed, sinkErrors: this.stats.sinkErrors, bySignal: Object.assign({}, this.stats.bySignal), tracked: this.counts.size + this.sets.size + this.cad.size }; }
+}
+
+/* the mean and the spread (population standard deviation) of a run of gaps, in ms */
+export function cadenceOf(iv: number[]): { meanMs: number; sdMs: number } {
+  if (!iv.length) return { meanMs: 0, sdMs: 0 };
+  const mean = iv.reduce((a, b) => a + b, 0) / iv.length, v = iv.reduce((a, b) => a + (b - mean) * (b - mean), 0) / iv.length;
+  return { meanMs: mean, sdMs: Math.sqrt(v) };
 }
 
 /* ---------- the economy journal's rows → gold_gain, item_gain, trade_churn ---------- */

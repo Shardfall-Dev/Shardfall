@@ -185,7 +185,7 @@ function paintEqDoll(tries) {
 function renderEqWin(force) {
   const el = $('#eqwin'); if (!el) return;
   const open = !!(P && SETTINGS.eqOpen && !SCREEN); document.body.classList.toggle('eqopen', open);
-  if (!open) { if (!el.hidden) { el.hidden = true; EQW.html = ''; if (typeof winClosed === 'function') winClosed('eqwin'); } return; }
+  if (!open) { EQW.auto = null; if (!el.hidden) { el.hidden = true; EQW.html = ''; if (typeof winClosed === 'function') winClosed('eqwin'); } return; }
   const fine = typeof FINE !== 'undefined' && FINE.matches, det = !!SETTINGS.charDetails;
   let h = `<div class="eqh sfh" data-eqmove><div class="eqname"><b>${esc(P.name)}</b><span class="note">${esc(SF.CREATION.title(P))}</span></div><button class="gtog war${P.war ? ' on' : ''}" data-a="war" aria-pressed="${!!P.war}" title="War / peace mode (Tab)">${P.war ? 'War' : 'Peace'}</button><button class="gtog${gearOn() ? ' on' : ''}" data-a="gearart" aria-pressed="${gearOn()}" title="Medieval equipment art (preview): layered paper doll and world sprites">New art</button><button class="x" data-a="eqclose" aria-label="Close character">×</button></div><div class="eqb">`;
   h += `<div class="eqdoll"><div class="eqcol eqcol-l" role="group" aria-label="Armour">${EQ_LEFT.map(eqSlotHtml).join('')}</div><div class="eqfig" data-drop="eq:auto">${(gearOn() && gearDollSrc(P)) ? `<img class="gdoll" src="${gearDollSrc(P)}" alt="${esc(P.name)} in the equipment worn" draggable="false">` : paintedOk() ? `<canvas class="pdpaint" id="eqpaint" width="300" height="420" role="img" aria-label="${esc(P.name)} wearing the equipment shown" data-sig="${esc(dollSig())}"></canvas>${paperdollOk() ? `<canvas class="pdoll pdmini" id="eqpd" width="64" height="96" role="img" aria-label="${esc(P.name)} as seen in the world"></canvas>` : ''}` : paperdollOk() ? `<canvas class="pdoll" id="eqpd" width="64" height="96" role="img" aria-label="${esc(P.name)} wearing the equipment shown" data-sig="${esc(dollSig())}"></canvas>` : `<i class="doll"></i>`}${P.ghost ? '<span class="note">ghost</span>' : ''}</div><div class="eqcol eqcol-r" role="group" aria-label="Clothing and neck">${EQ_RIGHT.map(eqSlotHtml).join('')}</div>`;
@@ -211,7 +211,8 @@ function readSafe() {
 function placeEqWin() {
   const el = $('#eqwin'); if (!SAFE.ok) readSafe(); const k = uiScale();
   el.style.maxHeight = Math.max(200, (VH - SAFE.t - SAFE.b - 8) / k) + 'px';
-  const p = (SETTINGS.winRemember !== false && SETTINGS.eqPos) || EQW.tmp || eqDefaultPos(); let w = (el.offsetWidth || 300) * k, h = (el.offsetHeight || 300) * k;
+  let w = (el.offsetWidth || 300) * k, h = (el.offsetHeight || 300) * k;
+  const p = (SETTINGS.winRemember !== false && SETTINGS.eqPos) || EQW.tmp || eqDefaultPos(w, h);
   /* QA-434 W3: online, the bar sits over the top (wide screens) or bottom (narrow ones): a window under it keeps its title bar clear */
   let top = SAFE.t, bot = SAFE.b; const ob = document.getElementById('owbar'), obr = ob && !ob.hidden ? ob.getBoundingClientRect() : null;
   const px = cl(p.x, SAFE.l + 4, Math.max(SAFE.l + 4, VW - SAFE.r - w - 4));
@@ -223,16 +224,27 @@ function placeEqWin() {
   const x = cl(p.x, x0, Math.max(x0, x1)), y = cl(p.y, y0, Math.max(y0, y1));
   el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(y) + 'px';
 }
-/* first placement: under the status frame on a desktop, at the left edge on a phone */
-function eqDefaultPos() { return VH < 520 ? { x: 0, y: 0 } : { x: 8, y: 118 }; }
+/* first placement (UX-07/UX-09): where it covers the least that matters (src/ui-shell.js winSlot): not the player, the minimap, the action buttons or
+   the other window; the status frame, event log and controls hint as little as possible. Chosen once per opening, so it does not jump about. */
+function eqDefaultPos(w, h) {
+  if (EQW.auto) return EQW.auto;
+  const pn = $('#panel'), other = pn && !pn.hidden && (PANEL === 'bag' || PANEL === 'journal');
+  let s = winSlot(w, h, other ? ['panel'] : []);
+  if (other && s.hs > 0) {
+    if (winSideBySide()) {   // a landscape phone or the Handheld size keeps both (drag between them): the doll takes the left edge and the backpack is placed again beside it (src/ui-shell.js panelDefault)
+      s = { x: SAFE.l + 4, y: Math.max(SAFE.t + 4, VH - SAFE.b - 4 - h) }; pn._pos = null; setTimeout(() => { if (typeof placePanel === 'function') placePanel(true); }, 0);
+    } else { closePanel(); s = winSlot(w, h, []); }   // no free place beside the backpack: the two take turns
+  }
+  return EQW.auto = { x: s.x, y: s.y };
+}
 /* the window moves by its title bar and remembers where it was put (Options → Interface can turn either off) */
 { let mv = null;
   document.addEventListener('pointerdown', e => { const hd = e.target.closest('[data-eqmove]'); if (!hd || e.target.closest('button') || SETTINGS.winMove === false) return; const el = $('#eqwin'); const r = el.getBoundingClientRect(); mv = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top }; try { hd.setPointerCapture(e.pointerId); } catch (_) { } e.preventDefault(); });
   document.addEventListener('pointermove', e => { if (!mv || e.pointerId !== mv.id) return; const p = { x: Math.round(e.clientX - mv.dx), y: Math.round(e.clientY - mv.dy) }; if (SETTINGS.winRemember !== false) SETTINGS.eqPos = p; else EQW.tmp = p; placeEqWin(); if (typeof placeIpop === 'function') placeIpop(); });
   document.addEventListener('pointerup', e => { if (mv && e.pointerId === mv.id) { mv = null; saveSettings(); } });
   document.addEventListener('pointercancel', e => { if (mv && e.pointerId === mv.id) { mv = null; saveSettings(); } }); }
-addEventListener('resize', () => { SAFE.ok = false; if (SETTINGS.eqOpen) placeEqWin(); });
-addEventListener('orientationchange', () => setTimeout(() => { SAFE.ok = false; if (SETTINGS.eqOpen) placeEqWin(); }, 250));
+addEventListener('resize', () => { SAFE.ok = false; EQW.auto = null; if (SETTINGS.eqOpen) placeEqWin(); });
+addEventListener('orientationchange', () => setTimeout(() => { SAFE.ok = false; EQW.auto = null; if (SETTINGS.eqOpen) placeEqWin(); }, 250));
 /* called after every equipment change and from the HUD refresh: transient effective stats, the appearance-change hook, the window */
 function eqChanged() { renderEqWin(true); if (PANEL === 'bag' || PANEL === 'gear') renderPanel(); }
 function eqTick() {

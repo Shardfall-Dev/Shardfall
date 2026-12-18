@@ -36,6 +36,12 @@ Needs a Google Cloud project. APIs & Services → OAuth consent screen (app name
 OAuth client ID → Web application; Authorized redirect URI: `https://<project-ref>.supabase.co/auth/v1/callback`. Paste the
 client id and secret into Supabase → Providers → Google, enable it, then set `OAUTH_GOOGLE_ENABLED=true` on the server.
 
+## 2b. Discord sign-in (optional)
+
+Discord Developer Portal → New Application → OAuth2: copy the Client ID, reset and copy the Client Secret, and add the redirect
+`https://<project-ref>.supabase.co/auth/v1/callback`. Paste both into Supabase → Authentication → Sign In / Providers → Discord,
+enable it, then set `OAUTH_DISCORD_ENABLED=true` on the server (GitHub environment variable for the phone deploy).
+
 ## 3. Sign in with Apple (optional)
 
 Needs a paid **Apple Developer Program** membership. In Certificates, Identifiers & Profiles: an App ID with Sign in with Apple;
@@ -45,6 +51,15 @@ key (Supabase's Apple guide has a generator), paste Services ID and secret into 
 `OAUTH_APPLE_ENABLED=true`. **The Apple client secret expires every 6 months** — put the rotation in a calendar; when it lapses
 Apple sign-in fails with `invalid_client`. Apple shares the name only on the first sign-in and may give a private relay address:
 the game handles both (display name optional, relay addresses accepted).
+
+## 3b. "I am human" check at sign-in (optional, Cloudflare Turnstile)
+
+Free. Cloudflare dashboard → **Turnstile** → *Add widget*: the game's hostname(s), widget mode **Managed**. It gives a **site key**
+and a **secret key**. Set both on the realm (`fly secrets set TURNSTILE_SITE_KEY=… TURNSTILE_SECRET_KEY=…`); one without the
+other stops the server at start. Email sign-up, sign-in and password reset then show the check and the server verifies each token
+with Cloudflare (`server/src/auth/captcha.ts`); Google, Apple and Discord sign-in are not affected. Works in every browser (PC,
+Mac, phones, Steam Deck). **Do not also turn on captcha in Supabase → Auth → Bot protection**: a token is good once, and the
+server spends it. Leave both keys unset to switch it off. `/api/metrics` `captcha` shows passed / failed / unavailable counts.
 
 ## 4. The server on Fly.io
 
