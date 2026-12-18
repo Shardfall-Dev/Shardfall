@@ -2010,6 +2010,47 @@ SF.sv = SK.value;                                   // every rules caller (craft
    SK.POLICY is a separate, switched-off anti-automation hook for a future multiplayer server; progression never depends on it. */
 SK.GAIN = { rate: 1, floor: .01, fastBelow: 100 };   // rate: single-player tuning multiplier (documented config, 1 = reference)
 SK.POLICY = { antiMacro: false, window: 600, max: 3 };
+/* 8x8 gain squares (owner, 2026-12-18, "8x8 uo read about this"; docs/design/GAIN_SQUARES.md): the old game's anti-macro rule. The
+   land is cut into SK.MACRO.size-metre squares; in one square a character gains a skill at most SK.MACRO.allowance times in
+   SK.MACRO.window seconds, then that skill learns nothing more there until the oldest of those gains is that old. Walk (or sail) to
+   another square and it teaches again: a ship's deck moves through the squares with her. Only a character the host can place counts
+   (offline the player, ctx.at; online the server's players through SK.locate), so creatures, adventurers and townsfolk never do.
+   Skills under SK.MACRO.from tenths (the fast early gains), the weapon skills, Tactics, Parrying and the crafts are never limited.
+   Kept in memory only (never saved): logging out and back in forgets it, as a few minutes of waiting would. */
+SK.MACRO = { on: true, size: 8, allowance: 3, window: 300, from: 100,
+  free: new Set(['swordsmanship', 'macefighting', 'fencing', 'archery', 'wrestling', 'tactics', 'parrying',
+    'alchemy', 'blacksmithy', 'bowcraft', 'carpentry', 'cartography', 'cooking', 'inscription', 'tailoring', 'tinkering']) };
+SK.MACRO_REASON = 'this place has taught you all it can for now';
+SK.onSquare = null;   // host hook: (ch, key, ctx) the first time in a window a gain was held back by its square (the server tells the player)
+SK.locate = null;   // host hook (the server): ch → { x, y, sect } for a character it places, else null
+const MACRO_LOG = new WeakMap();   // ch → Map('skill|sect|sx|sy' → gain times)
+SK.squareOf = (at, size) => { const S = size || SK.MACRO.size; return (at.sect || 0) + '|' + Math.floor(at.x / S) + '|' + Math.floor(at.y / S); };
+/* would a gain of `key` here be refused (1, or 2 the first time in a window), or is it allowed and counted (false)? */
+SK.macroLimited = (ch, key, s, ctx) => {
+  const M = SK.MACRO; if (!M.on || M.free.has(key) || !(s.v >= M.from)) return false;
+  const at = ctx.at || (SK.locate && SK.locate(ch)); if (!at || !Number.isFinite(at.x) || !Number.isFinite(at.y)) return false;
+  const now = Number.isFinite(ctx.now) ? ctx.now : 0;
+  let log = MACRO_LOG.get(ch); if (!log) MACRO_LOG.set(ch, log = new Map());
+  const k = key + '|' + SK.squareOf(at), L = (log.get(k) || []).filter(t => now - t < M.window && now >= t);
+  if (log.size > 64) for (const [kk, v] of log) if (!v.length || now - v[v.length - 1] >= M.window) log.delete(kk);   // forget old squares
+  if (L.length >= M.allowance) { log.set(k, L); const tk = k + '!', told = log.get(tk), first = !told || now - told[0] >= M.window || now < told[0]; if (first) log.set(tk, [now]); return first ? 2 : 1; }   // 2: the first refusal here in a while (worth a word to the player)
+  L.push(now); log.set(k, L); return false;
+};
+SK.macroForget = ch => { MACRO_LOG.delete(ch); };
+/* the keen hour (owner, 2026-12-18, "Yes, power hour too"; docs/design/GAIN_SQUARES.md): each character's first SK.POWER.seconds of
+   play every day learns SK.POWER.mult times as readily (the chance of a gain, never its size; capped at certain). Gain, walk on a square,
+   gain again: the old run works best inside it. The host keeps the clock outside the save (offline localStorage, online the server's
+   memory) and says whether it runs through ctx.power or SK.powerOf. SK.powerClock is the one clock both use. */
+SK.POWER = { on: true, seconds: 3600, mult: 3 };
+SK.POWER_LINES = { begins: 'Your keen hour begins: for your next hour of play today, your skills grow much faster.', ends: 'Your keen hour is over for today. It comes back tomorrow.' };
+SK.powerOf = null;   // host hook (the server): ch → true while its keen hour runs
+/* advance a day's clock by dt seconds of play: returns { st, on, began, ended } (st is a fresh { day, used } on a new day) */
+SK.powerClock = (st, day, dt) => {
+  const fresh = !st || st.day !== day; if (fresh) st = { day, used: 0 };
+  const T = SK.POWER.seconds, was = st.used < T; st.used = Math.min(T + 1, st.used + Math.max(0, dt || 0));
+  return { st, on: SK.POWER.on && st.used < T, began: SK.POWER.on && fresh && st.used < T, ended: SK.POWER.on && was && st.used >= T };
+};
+SK.powerGc = (gc, on) => on && SK.POWER.on ? Math.min(1, gc * SK.POWER.mult) : gc;
 SK.windowChance = (value, min, max) => value < min ? 0 : value >= max ? 1 : (value - min) / (max - min);
 SK.gainChance = (real10, chance, success) => Math.max(SK.GAIN.floor, ((SF.SKILL_MAX - real10) / SF.SKILL_MAX + (1 - chance) * (success ? .5 : .2)) / 2 * SK.GAIN.rate);
 /* learn from one eligible use. Returns { gained, amount, lowered, stat, reason }. ctx = { rng, now, target } */
@@ -2021,8 +2062,10 @@ SK.learn = (ch, key, chance, success, ctx) => {
     ch.gainLog = ch.gainLog || {}; const k = key + '|' + ctx.target, L = (ch.gainLog[k] || []).filter(t => ctx.now - t < SK.POLICY.window);
     if (L.length >= SK.POLICY.max) { ch.gainLog[k] = L; out.reason = 'anti-automation limit'; return out; } L.push(ctx.now); ch.gainLog[k] = L;
   }
-  const gc = SK.gainChance(s.v, chance, success); out.gc = gc;
+  const power = ctx.power !== undefined ? !!ctx.power : !!(SK.powerOf && SK.powerOf(ch));
+  const gc = SK.powerGc(SK.gainChance(s.v, chance, success), power); out.gc = gc; if (power) out.power = true;   // the keen hour
   if (!(s.v < SK.GAIN.fastBelow || rng() < gc)) { out.reason = 'no gain this time'; return out; }
+  { const lim = SK.macroLimited(ch, key, s, ctx); if (lim) { out.reason = SK.MACRO_REASON; out.square = lim; if (lim === 2 && SK.onSquare) SK.onSquare(ch, key, ctx); return out; } }   // 8x8 gain squares: move on
   // the gain event: the skill rises if it can, and the stats may rise with it (stats can still rise at 100.0 or at the 700 cap)
   if (s.v < SF.SKILL_MAX) {
     let amt = s.v < SK.GAIN.fastBelow ? 1 + Math.floor(rng() * 4) : 1; amt = Math.min(amt, SF.SKILL_MAX - s.v);
@@ -19601,7 +19644,21 @@ function noteLearn(key, r) {
 /* Strength falling under a worn piece's requirement (a buff ending, a hex, a point given up at the 225 cap) puts the piece back in the
    backpack, never on the ground (SF-QA-030; recomputeStats in src/magic.js calls this whenever the effective Strength drops) */
 function strDropped(from) { if (!P || P.ghost || !P.equip) return; for (const sl of SF.EQ.overStrength(P, from)) { const it = P.equip[sl]; if (unequipTo(sl)) log(`${iname(it)} is too heavy for your Strength now; you put it in your backpack.`, '#ffb070'); } }
-const skCtx = ctx => Object.assign({ rng: R, now: GT, stats: P.base || P, locks: P.statLocks }, ctx || {});   // stat gains land on the unbuffed stats (src/magic.js keeps buffs on top)
+const skCtx = ctx => Object.assign({ rng: R, now: GT, stats: P.base || P, locks: P.statLocks, at: { x: P.x, y: P.y, sect: P.sect || 0 }, power: keenOn() }, ctx || {});   // at: where the 8x8 gain squares count (SK.MACRO)   // stat gains land on the unbuffed stats (src/magic.js keeps buffs on top)
+/* the keen hour (SF.SK.POWER): the first hour of play each local day learns faster. Its clock lives beside the save, never in it
+   (localStorage 'shardfall.keenhour': { name, day, used }), so old saves load as they are; online the server keeps its own. */
+const KEEN = { st: null, name: null, dirty: 0, today: () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); } };
+function keenLoad() { if (KEEN.name === P.name) return; KEEN.name = P.name; KEEN.st = null; try { const j = JSON.parse(localStorage.getItem('shardfall.keenhour') || 'null'); if (j && j.name === P.name && typeof j.day === 'string' && Number.isFinite(j.used)) KEEN.st = { day: j.day, used: j.used }; } catch (e) { } }
+function keenStore() { KEEN.dirty = 0; try { localStorage.setItem('shardfall.keenhour', JSON.stringify({ name: P.name, day: KEEN.st.day, used: Math.round(KEEN.st.used) })); } catch (e) { } }
+function keenTick(dt) {
+  if (ONW || !P) return; keenLoad();
+  const r = SF.SK.powerClock(KEEN.st, KEEN.today(), dt); KEEN.st = r.st; KEEN.dirty += dt;
+  if (r.began) log(SF.SK.POWER_LINES.begins, '#ffe08a', 'skill'); if (r.ended) log(SF.SK.POWER_LINES.ends, '#ffe08a', 'skill');
+  if (r.began || r.ended || KEEN.dirty >= 15) keenStore();
+}
+const keenOn = () => !ONW && !!KEEN.st && KEEN.name === (P && P.name) && KEEN.st.day === KEEN.today() && SF.SK.POWER.on && KEEN.st.used < SF.SK.POWER.seconds;
+/* the 8x8 gain squares (SF.SK.MACRO): a word the first time in a while a gain is held back where you stand */
+SF.SK.onSquare = (ch, key) => { if (ch === P && !ONW) log(`You feel you have learned all you can of ${SF.SKILL[key].n} here for now. Move on a little way.`, '#b8c8d8', 'skill'); };
 /* a use checked against a difficulty window [min, max] in skill points: returns whether it succeeded; teaches when it was a challenge */
 function skillCheck(key, min, max, ctx) { const r = SF.SK.check(P, key, min, max, skCtx(ctx)); noteLearn(key, r.learn); return r.success; }
 /* the action rolled its own success with chance `chance`; teach from it (optionally only inside a window) */
@@ -20738,7 +20795,7 @@ SF.SK.addInscription();   // one Inscription recipe per Magery spell (needs src/
 let spawnT = 0, saveT = 0;
 function update(dt) {
   if (ONW) return onlineStep(dt);
-  GT += dt; ghTick(dt);   // Greenhand: seconds of play (src/greenhand.js)
+  GT += dt; ghTick(dt); keenTick(dt);   // Greenhand: seconds of play (src/greenhand.js); the keen hour (SF.SK.POWER)
   for (let i = TIMERS.length - 1; i >= 0; i--) if (GT >= TIMERS[i].t) { const t = TIMERS.splice(i, 1)[0]; try { t.fn(); } catch (e) { console.error(e); } }
   for (let i = EFX.length - 1; i >= 0; i--) { const f = EFX[i]; if (f.at && GT >= f.at) { f.at = 0; try { f.fn && f.fn(); } catch (e) { console.error(e); } if (f.k !== 'flask') { EFX.splice(i, 1); continue; } } if (f.until && GT > f.until) EFX.splice(i, 1); else if (f.k === 'proj' && GT > f.t1 + .05) EFX.splice(i, 1); }
   for (let i = FX.length - 1; i >= 0; i--) if (GT - FX[i].t0 > FX[i].dur) FX.splice(i, 1);
@@ -24710,7 +24767,7 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
   return addEnt({ kind: 'mon', type, name: d.n, x, y, hp: d.hp, max: d.hp, state: 'idle', home: { x, y }, sect: 0, ward: 0 }); }
 /* __SF is a development and test hook (the browser suites drive the game through it). It is not a security boundary: anything
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
-window.__SF = { GCACHE, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, mktShopIds, mktDemandSave, mktDemandLoad, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; }, npName, disguiseEnd, disguiseWear, disguiseShownName, disguiseShownLook, lawFace };   // SBX-6: disguise kits (tests/magery-smoke/disguise.js)
+window.__SF = { GCACHE, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, mktShopIds, mktDemandSave, mktDemandLoad, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; }, KEEN, keenTick, keenOn, skillUse, npName, disguiseEnd, disguiseWear, disguiseShownName, disguiseShownLook, lawFace };   // SBX-6: disguise kits (tests/magery-smoke/disguise.js)
 window.__SF.mktPurse = mktPurse;   // tests: the keeper's market purse (SBX-3 work orders smoke)
 window.__SF.petGrowDev = { petGrow, petGrowFight, loreUse };   // tests: pets that grow (SK.PET_GROW, tests/pet-smoke)
 Object.assign(window.__SF, { RL, RLG, rlDev, rlTick, rlGrid, rlPlan, rlNews, rlBardPos, rlEncStart, rlTownName, rlNearestTown });   // Living World part 2 (src/roadlife.js)
@@ -31044,7 +31101,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.325","protocol":8,"rules":"0072f295fc5c30bcce55bd954febd754eb647fd2bb879796e282acb79fd68e2e"};
+const SF_RELEASE = {"build":"0.325","protocol":8,"rules":"1482fe706c4b0c49bb77b1997176681a2bade954d0d7714ab76430b41a58412b"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -32595,7 +32652,9 @@ function owCombat(p) {
   if (p.k === 'altar') { if (typeof altOnNews === 'function') altOnNews(p); return; }   // SBX-10: a blood altar's state and lines (server/src/world/altars.ts)
   if (p.k === 'gmdecor') { owGmDecor(p.list); return; }   // SBX-8: an event's props changed
   if (p.k === 'hearthwake') { if (typeof hwServer === 'function') hwServer(p); log(p.on ? 'Hearthwake has begun: warm hearth till dawn!' : 'Hearthwake is over for this year.', '#ffe08a'); if (PANEL) renderPanel(true); return; }   // MP-05-10: the optional quests
-  if (p.k === 'gh') { owGreenhand(p, t, me); return; }   // the Greenhand standing (shared/greenhand.js)
+  if (p.k === 'gh') { owGreenhand(p, t, me); return; }
+  if (p.k === 'keen') { if (me) log(p.msg || (p.on ? SF.SK.POWER_LINES.begins : SF.SK.POWER_LINES.ends), '#ffe08a', 'skill'); return; }   // the keen hour (SF.SK.POWER)
+  if (p.k === 'square') { if (me && SF.SKILL[p.skill]) log(`You feel you have learned all you can of ${SF.SKILL[p.skill].n} here for now. Move on a little way.`, '#b8c8d8', 'skill'); return; }   // 8x8 gain squares (SF.SK.MACRO)   // the Greenhand standing (shared/greenhand.js)
   if (p.k === 'noto') { if (t && t !== P) t.noto = SF_LAW.LONG[p.n] || 'innocent'; return; }   // the PvP law: someone in view turned grey, red or blue
   if (p.k === 'law') { owLaw(p, a); return; }
   if (p.k === 'guard') { if (t && typeof p.say === 'string' && p.say) try { say(t, p.say); } catch (e) { } return; }

@@ -1548,7 +1548,9 @@ function owCombat(p) {
   if (p.k === 'altar') { if (typeof altOnNews === 'function') altOnNews(p); return; }   // SBX-10: a blood altar's state and lines (server/src/world/altars.ts)
   if (p.k === 'gmdecor') { owGmDecor(p.list); return; }   // SBX-8: an event's props changed
   if (p.k === 'hearthwake') { if (typeof hwServer === 'function') hwServer(p); log(p.on ? 'Hearthwake has begun: warm hearth till dawn!' : 'Hearthwake is over for this year.', '#ffe08a'); if (PANEL) renderPanel(true); return; }   // MP-05-10: the optional quests
-  if (p.k === 'gh') { owGreenhand(p, t, me); return; }   // the Greenhand standing (shared/greenhand.js)
+  if (p.k === 'gh') { owGreenhand(p, t, me); return; }
+  if (p.k === 'keen') { if (me) log(p.msg || (p.on ? SF.SK.POWER_LINES.begins : SF.SK.POWER_LINES.ends), '#ffe08a', 'skill'); return; }   // the keen hour (SF.SK.POWER)
+  if (p.k === 'square') { if (me && SF.SKILL[p.skill]) log(`You feel you have learned all you can of ${SF.SKILL[p.skill].n} here for now. Move on a little way.`, '#b8c8d8', 'skill'); return; }   // 8x8 gain squares (SF.SK.MACRO)   // the Greenhand standing (shared/greenhand.js)
   if (p.k === 'noto') { if (t && t !== P) t.noto = SF_LAW.LONG[p.n] || 'innocent'; return; }   // the PvP law: someone in view turned grey, red or blue
   if (p.k === 'law') { owLaw(p, a); return; }
   if (p.k === 'guard') { if (t && typeof p.say === 'string' && p.say) try { say(t, p.say); } catch (e) { } return; }

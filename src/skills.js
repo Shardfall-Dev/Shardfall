@@ -76,6 +76,47 @@ SF.sv = SK.value;                                   // every rules caller (craft
    SK.POLICY is a separate, switched-off anti-automation hook for a future multiplayer server; progression never depends on it. */
 SK.GAIN = { rate: 1, floor: .01, fastBelow: 100 };   // rate: single-player tuning multiplier (documented config, 1 = reference)
 SK.POLICY = { antiMacro: false, window: 600, max: 3 };
+/* 8x8 gain squares (owner, 2026-12-18, "8x8 uo read about this"; docs/design/GAIN_SQUARES.md): the old game's anti-macro rule. The
+   land is cut into SK.MACRO.size-metre squares; in one square a character gains a skill at most SK.MACRO.allowance times in
+   SK.MACRO.window seconds, then that skill learns nothing more there until the oldest of those gains is that old. Walk (or sail) to
+   another square and it teaches again: a ship's deck moves through the squares with her. Only a character the host can place counts
+   (offline the player, ctx.at; online the server's players through SK.locate), so creatures, adventurers and townsfolk never do.
+   Skills under SK.MACRO.from tenths (the fast early gains), the weapon skills, Tactics, Parrying and the crafts are never limited.
+   Kept in memory only (never saved): logging out and back in forgets it, as a few minutes of waiting would. */
+SK.MACRO = { on: true, size: 8, allowance: 3, window: 300, from: 100,
+  free: new Set(['swordsmanship', 'macefighting', 'fencing', 'archery', 'wrestling', 'tactics', 'parrying',
+    'alchemy', 'blacksmithy', 'bowcraft', 'carpentry', 'cartography', 'cooking', 'inscription', 'tailoring', 'tinkering']) };
+SK.MACRO_REASON = 'this place has taught you all it can for now';
+SK.onSquare = null;   // host hook: (ch, key, ctx) the first time in a window a gain was held back by its square (the server tells the player)
+SK.locate = null;   // host hook (the server): ch → { x, y, sect } for a character it places, else null
+const MACRO_LOG = new WeakMap();   // ch → Map('skill|sect|sx|sy' → gain times)
+SK.squareOf = (at, size) => { const S = size || SK.MACRO.size; return (at.sect || 0) + '|' + Math.floor(at.x / S) + '|' + Math.floor(at.y / S); };
+/* would a gain of `key` here be refused (1, or 2 the first time in a window), or is it allowed and counted (false)? */
+SK.macroLimited = (ch, key, s, ctx) => {
+  const M = SK.MACRO; if (!M.on || M.free.has(key) || !(s.v >= M.from)) return false;
+  const at = ctx.at || (SK.locate && SK.locate(ch)); if (!at || !Number.isFinite(at.x) || !Number.isFinite(at.y)) return false;
+  const now = Number.isFinite(ctx.now) ? ctx.now : 0;
+  let log = MACRO_LOG.get(ch); if (!log) MACRO_LOG.set(ch, log = new Map());
+  const k = key + '|' + SK.squareOf(at), L = (log.get(k) || []).filter(t => now - t < M.window && now >= t);
+  if (log.size > 64) for (const [kk, v] of log) if (!v.length || now - v[v.length - 1] >= M.window) log.delete(kk);   // forget old squares
+  if (L.length >= M.allowance) { log.set(k, L); const tk = k + '!', told = log.get(tk), first = !told || now - told[0] >= M.window || now < told[0]; if (first) log.set(tk, [now]); return first ? 2 : 1; }   // 2: the first refusal here in a while (worth a word to the player)
+  L.push(now); log.set(k, L); return false;
+};
+SK.macroForget = ch => { MACRO_LOG.delete(ch); };
+/* the keen hour (owner, 2026-12-18, "Yes, power hour too"; docs/design/GAIN_SQUARES.md): each character's first SK.POWER.seconds of
+   play every day learns SK.POWER.mult times as readily (the chance of a gain, never its size; capped at certain). Gain, walk on a square,
+   gain again: the old run works best inside it. The host keeps the clock outside the save (offline localStorage, online the server's
+   memory) and says whether it runs through ctx.power or SK.powerOf. SK.powerClock is the one clock both use. */
+SK.POWER = { on: true, seconds: 3600, mult: 3 };
+SK.POWER_LINES = { begins: 'Your keen hour begins: for your next hour of play today, your skills grow much faster.', ends: 'Your keen hour is over for today. It comes back tomorrow.' };
+SK.powerOf = null;   // host hook (the server): ch → true while its keen hour runs
+/* advance a day's clock by dt seconds of play: returns { st, on, began, ended } (st is a fresh { day, used } on a new day) */
+SK.powerClock = (st, day, dt) => {
+  const fresh = !st || st.day !== day; if (fresh) st = { day, used: 0 };
+  const T = SK.POWER.seconds, was = st.used < T; st.used = Math.min(T + 1, st.used + Math.max(0, dt || 0));
+  return { st, on: SK.POWER.on && st.used < T, began: SK.POWER.on && fresh && st.used < T, ended: SK.POWER.on && was && st.used >= T };
+};
+SK.powerGc = (gc, on) => on && SK.POWER.on ? Math.min(1, gc * SK.POWER.mult) : gc;
 SK.windowChance = (value, min, max) => value < min ? 0 : value >= max ? 1 : (value - min) / (max - min);
 SK.gainChance = (real10, chance, success) => Math.max(SK.GAIN.floor, ((SF.SKILL_MAX - real10) / SF.SKILL_MAX + (1 - chance) * (success ? .5 : .2)) / 2 * SK.GAIN.rate);
 /* learn from one eligible use. Returns { gained, amount, lowered, stat, reason }. ctx = { rng, now, target } */
@@ -87,8 +128,10 @@ SK.learn = (ch, key, chance, success, ctx) => {
     ch.gainLog = ch.gainLog || {}; const k = key + '|' + ctx.target, L = (ch.gainLog[k] || []).filter(t => ctx.now - t < SK.POLICY.window);
     if (L.length >= SK.POLICY.max) { ch.gainLog[k] = L; out.reason = 'anti-automation limit'; return out; } L.push(ctx.now); ch.gainLog[k] = L;
   }
-  const gc = SK.gainChance(s.v, chance, success); out.gc = gc;
+  const power = ctx.power !== undefined ? !!ctx.power : !!(SK.powerOf && SK.powerOf(ch));
+  const gc = SK.powerGc(SK.gainChance(s.v, chance, success), power); out.gc = gc; if (power) out.power = true;   // the keen hour
   if (!(s.v < SK.GAIN.fastBelow || rng() < gc)) { out.reason = 'no gain this time'; return out; }
+  { const lim = SK.macroLimited(ch, key, s, ctx); if (lim) { out.reason = SK.MACRO_REASON; out.square = lim; if (lim === 2 && SK.onSquare) SK.onSquare(ch, key, ctx); return out; } }   // 8x8 gain squares: move on
   // the gain event: the skill rises if it can, and the stats may rise with it (stats can still rise at 100.0 or at the 700 cap)
   if (s.v < SF.SKILL_MAX) {
     let amt = s.v < SK.GAIN.fastBelow ? 1 + Math.floor(rng() * 4) : 1; amt = Math.min(amt, SF.SKILL_MAX - s.v);

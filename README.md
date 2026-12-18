@@ -4,6 +4,12 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — 8x8 gain squares and the daily keen hour (owner, 2026-12-18)
+
+- A skill over 10.0 gains at most 3 times in one 8 m square in 5 minutes (`SF.SK.MACRO`, `src/skills.js`); moving on (a sailing deck counts) teaches again. The player is told once. Weapon skills, Tactics, Parrying and the crafts are free; anyone the host cannot place (creatures, adventurers, townsfolk) is never held. Offline and online alike (server `SK.locate` in `server/src/world/world.ts`).
+- The keen hour (`SF.SK.POWER`): each character's first hour of play every day triples the chance of a gain. Offline its clock is `localStorage` `shardfall.keenhour` beside the save (the save format is unchanged); online the server keeps it in memory per character and UTC day (`World.keenStep`), told with `combat { k: 'keen' }`.
+- Tests: `tests/server/unit/gain-squares.test.ts`, `tests/world-smoke/gain_squares.py`. Design: `docs/design/GAIN_SQUARES.md`.
+
 ## v0.322 — Running costs little, every paper doll is the world figure, a bigger minimap that names shops, painted shop signs in every town, the drawbridge has real chains
 
 - Running: 0.4 stamina a second (was 5), the same rule offline and online (`SF.SPRINT_DRAIN`, shared/movement.js). A full bar now runs about 330 m for a 25-Dex swordsman (was 26 m) and 130 m for a 10-Dex mage (was 10 m). Weight is the limit: a Burdened pack costs 4× (was 1.5×), Overloaded still can't run (`EQ.ENCUMBRANCE`).
