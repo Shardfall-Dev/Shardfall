@@ -48,8 +48,9 @@ def main():
                 job('piece_' + s, 'piece_' + s, [{'name': 'piece_%s_%s' % (s, sl), 'show': [sl], 'hold': [] if sl in ('legs', 'hands') else ['core'], 'drop': [] if (s == 'chain' and sl == 'hands') else ['cuffs']}
                                                  for sl in ('chest', 'arms', 'legs', 'hands', 'feet')])
             for s, sl in (('cloth', 'hands'), ('boots', 'feet'), ('shoes', 'feet')): job('piece_' + s, 'piece_' + s, [{'name': 'piece_%s_%s' % (s, sl), 'show': [sl], 'hold': ['core']}])
-            for s in ('robe', 'cloak', 'tabard', 'royal'):
-                job('outfit_' + s, 'outfit_' + s, [{'name': 'outfit_' + s, 'show': ['outfit'], 'hold': ['body'], 'drop': ['hair'] + ([] if s == 'robe' else ['hands', 'cuffs']) + ([] if s == 'royal' else ['feet'])}])
+            for s in ('robe', 'tabard', 'royal'):
+                lay = [{'name': 'outfit_' + s, 'show': ['outfit'], 'hold': ['body'], 'drop': ['hair'] + ([] if s == 'robe' else ['hands', 'cuffs']) + ([] if s == 'royal' else ['feet'])}]
+                job('outfit_' + s, 'outfit_' + s, lay)
             for s in ('heater_shield', 'kite_shield', 'metal_shield', 'wooden_shield'):
                 job('shield_' + s, 'shield_' + s, [{'name': 'shield_' + s, 'show': ['shield'], 'hold': ['body'], 'shield': True}])
             fam = {v[0]: v[1] for k, v in C['weapons'].items() if k != 'about'}
@@ -60,6 +61,8 @@ def main():
                 kind = 'bow' if 'bow' in key and 'cross' not in key else 'crossbow' if 'cross' in key else 'axe' if axe else 'pole' if fam[key] == 'Glaive' else 'blade'
                 layers = [{'name': 'weapon_' + key, 'show': [], 'hold': ['body'], 'weapon': b, 'wkind': kind}]
                 job('weapon_' + key, 'weapon_' + key, layers)
+        if 'render' in steps or 'cape' in steps:   # procedural cloak: a draped cape behind the body, the body as holdout
+            job('cape', 'master', [{'name': 'outfit_cloak', 'show': ['jewel_cape'], 'hold': ['body'], 'cape': True}])
         if 'jewel' in steps:   # ring, bracelet, necklace: original jewellery, rendered over the bare body as holdout
             job('jewel', 'master', [{'name': 'jewel_' + n, 'show': ['jewel_' + n], 'hold': ['body'], 'jewel': n} for n in ('ring', 'bracelet', 'necklace')])
         if 'bodychk' in steps:   # the body inside every job blend, garment hidden, mask off: it must BE the approved body (check_doll_proportions.py --body)
@@ -92,10 +95,22 @@ def masks(out):
         a = im[..., 3] > 100; hsv = np.array(Image.fromarray(im[..., :3]).convert('HSV')).astype(float); h, s, v = hsv[..., 0] * 360 / 255, hsv[..., 1] / 255, hsv[..., 2] / 255
         skin = a & (h >= 8) & (h <= 34) & (s >= .28) & (s <= .68) & (v >= .45)
         if not (name == 'body' or name.endswith('_hands') or name.startswith('outfit_') or name.endswith('_arms') and ('common' in name or 'work' in name)): skin = a & False
+        # the cloak and tabard sculpts are whole outfits (cloak over a leather suit, tabard over mail and boots): keep the garment's own colours
+        keep = None
+        if name == 'outfit_tabard': keep = (h >= 18) & (h <= 60) & (s <= .55) & (v >= .5)
+        if keep is not None:
+            from scipy import ndimage as _nd
+            keep = _nd.binary_opening(keep & a, iterations=2); keep = _nd.binary_closing(keep, iterations=2) & a
+            lab, nl = _nd.label(keep)
+            if nl:
+                sizes = _nd.sum(keep, lab, range(1, nl + 1)); keep = np.isin(lab, [i + 1 for i, z in enumerate(sizes) if z > 400])
+            for fp in (os.path.join(out, name + '.png'), f):
+                im2 = np.array(Image.open(fp).convert('RGBA')); im2[..., 3][~keep] = 0; Image.fromarray(im2).save(fp)
+            a = a & keep; im = np.array(Image.open(f).convert('RGBA'))
         # garment only: the painted base supplies all the skin, so cut skin-coloured pixels out of every garment layer
         # (a neck-collar scrap in the chest mesh, bare forearms of shirts and robes); leather and cloth are never cut except in the neck band
         cut = skin & a if name != 'body' and not name.endswith('_hands') else a & False
-        if name.endswith('_chest') or name.startswith('outfit_'):
+        if (name.endswith('_chest') or name.startswith('outfit_')) and a.any():
             ys = np.where(a.any(1))[0]; top = ys.min(); neck = a & False; neck[top:top + int(.14 * (ys.max() - top))] = True
             xs = np.where(a.any(0))[0]; cx = (xs.min() + xs.max()) // 2; band = a & False; band[:, cx - 70:cx + 70] = True
             cut = cut | (a & neck & band & (h >= 5) & (h <= 40) & (s >= .2) & (s <= .75) & (v >= .4))

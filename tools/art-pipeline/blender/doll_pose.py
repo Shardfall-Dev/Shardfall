@@ -225,6 +225,29 @@ if any(L.get('jewel') for L in JOB['layers']):
             if all((v.co - (g + Vector((0, -0.014, -0.014)))).length < r * 1.05 for v in f.verts): f.material_index = 1
     _make('necklace', 'Spine3', neck_b, [metal, gem])
     for cn in ('ring', 'bracelet', 'necklace'): pass
+# ---- cloak (original, procedural): a plain draped cape behind the body with a collar; the sculpted cloak outfit is a whole suit and cannot be split
+if any(L.get('cape') for L in JOB['layers']):
+    cloth = _metal('cape_cloth', (0.20, 0.14, 0.05, 1), 0.0, 0.85)
+    def cape_b(bm):
+        NU, NV = 40, 36; rows = []
+        for j in range(NV + 1):
+            v = j / NV; row = []
+            hw = 0.27 + 0.2 * v ** 1.1
+            for i in range(NU + 1):
+                u = i / NU * 2 - 1
+                fold = 0.016 * math.sin(u * math.pi * 3.5 + v * 1.5) * (0.25 + v) + 0.004 * math.sin(u * 17 + v * 3)
+                row.append(bm.verts.new(Vector((u * hw, 0.150 + 0.06 * v + fold - 0.05 * abs(u) ** 2 * (1 - v) + 0.02 * (1 - abs(u)) * (1 - v) * 0, 1.465 - 1.02 * v + 0.012 * math.sin(u * 9) * v))))
+            rows.append(row)
+        for j in range(NV):
+            for i in range(NU): bm.faces.new((rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i]))
+        # shoulder mantle: from the back panel's top over the shoulders to the collarbone, then the collar ring round the neck
+        nk = Vector((0, 0.042, 1.47)); pts = [nk + Vector((0.115 * math.sin(2 * math.pi * k / 28), 0.045 * math.cos(2 * math.pi * k / 28), 0)) for k in range(28)]
+        _tube(bm, pts, 0.03, 8, True)
+        for sx in (-1, 1):
+            arc = [Vector((sx * (0.10 + 0.11 * t), 0.15 - 0.17 * t * 0.55, 1.485 - 0.04 * t - 0.025 * t * t)) for t in [k / 8 for k in range(9)]]
+            for off in (-0.02, 0.0, 0.02): pass
+    _make('cape', 'Spine3', cape_b, [cloth])
+
 # ---- the stance
 arm.data.pose_position = 'POSE'
 act = bpy.data.actions.get('Idle')
