@@ -4,7 +4,7 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
-## vNEXT — Ground banks: every 8 m square of land holds a shared store of ore, wood and fish
+## v0.326 — Ground banks: every 8 m square of land holds a shared store of ore, wood and fish
 
 Owner, 2026-12-18: macroing is allowed, as in the old game, and the land gets the old game's 8×8 resource banks (`docs/design/GROUND_BANKS.md`).
 
@@ -55,7 +55,7 @@ Owner, 2026-12-16: easy sign-up, and no single-player once the public realm is u
 - **Real wood shades.** The seven woods are honey, golden oak, pale ash, orange yew, walnut, mahogany and pale birch, with a painted grain that reads at game size (six Ludo textures, 3 credits, plus the existing oak).
 - **Wood art.** Chairs, tables, beds, chests and the other plain wooden pieces are drawn in the wood they are made of. Where the town painting is richer (the park bench, the high-backed seat, stalls, bookcases, racks and so on) the painting stays. Backpack icons are unchanged.
 
-## vNEXT — Anticheat: the server closes four gaps and flags bots; optional "I am human" check at sign-in
+## v0.326 — Anticheat: the server closes four gaps and flags bots; optional "I am human" check at sign-in
 
 Report: `docs/security/ANTICHEAT_2026-12-18.md`. Installed anticheat does not exist for browsers or phones; the server is the
 anticheat, the same on every device.
