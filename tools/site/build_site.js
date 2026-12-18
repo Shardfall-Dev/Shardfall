@@ -204,7 +204,7 @@ function newsIndexBody(pre) {
 }
 
 function stubBody(n, pre) {
-  return `<h1>${esc(n.stub.title)}</h1><p class="standfirst">${esc(n.stub.blurb)}</p><p class="prep"><strong>This chapter is in preparation.</strong> The clerks of Abeerdoom are still writing it, and it will be bound into the book before the gates open in December 2026.</p>` +
+  return `<h1>${esc(n.stub.title)}</h1><p class="standfirst">${esc(n.stub.blurb)}</p><p class="prep"><strong>This chapter is in preparation.</strong> The clerks of Abeerdoom are still writing it, and it will be bound into the book before the gates open.</p>` +
     `<p>In the meantime: <a href="${pre}law/index.html">The Law of Anniabreen</a>, <a href="${pre}faq.html">the FAQ</a> and <a href="${pre}wiki/index.html">the Wiki</a>.</p>`;
 }
 function notFoundBody(pre) {
@@ -253,7 +253,7 @@ function render(page) {
   else if (page.stub) main = stubBody(page.stub, pre);
   else if (page.notFound) main = notFoundBody(pre);
   else main = pageBody(page, pre) + (page.newsArchive ? `<h2>All dispatches</h2>` + newsListHtml(pre) : '');
-  const desc = page.fm.description || page.fm.standfirst || (page.home ? 'Anniabreen Online, the spiritual successor to Ultima Online: an old-school sandbox MMORPG with full loot, open PvP under an old-school law, no classes and a world that keeps moving. Coming December 2026.' : plainText(main).slice(0, 170).replace(/\s\S*$/, '') + '…');
+  const desc = page.fm.description || page.fm.standfirst || (page.home ? 'Anniabreen Online, the spiritual successor to Ultima Online: an old-school sandbox MMORPG with full loot, open PvP under an old-school law, no classes and a world that keeps moving. Coming soon™.' : plainText(main).slice(0, 170).replace(/\s\S*$/, '') + '…');
   const title = page.home ? 'Anniabreen Online: the spiritual successor to Ultima Online' : `${page.fm.title} · Anniabreen Online`;
   const ogShot = (() => { const m = /^shots\/(.+)$/.exec(page.fm.og_image || ''); return m && shot(m[1]); })();
   const og = SITE_URL + (ogShot ? 'assets/media/' + ogShot.file : 'assets/img/og-card.jpg');

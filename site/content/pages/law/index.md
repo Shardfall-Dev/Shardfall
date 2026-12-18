@@ -67,4 +67,4 @@ people who have decided what it is worth to them. This section explains the law 
 | Leaving the world, the 5-minute rule | not applicable | **Online · verified** |
 | Greenhand | **Playable** | **Online · verified** |
 
-The online parts are in the game and tested on the server. No public realm is running yet; the realm opens in December 2026.
+The online parts are in the game and tested on the server. No public realm is running yet; the realm is coming soon™.

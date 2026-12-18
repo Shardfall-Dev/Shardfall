@@ -1,5 +1,5 @@
 # Website checks (no browser): builds the official site (tools/site/build_site.js) into a temp folder and checks every page:
-# the release gate is closed (no Play link, "Coming December 2026"), no link to the game, no "Free" pricing claim, every local
+# the release gate is closed (no Play link, "Coming soon™"), no link to the game, no "Free" pricing claim, every local
 # file exists, no classic-UO place or IP names, the independent/not-affiliated line, size budgets, unique titles, alt text.
 # usage: python3 tests/check-site.py
 import os, re, subprocess, sys, tempfile
@@ -36,7 +36,7 @@ def to_game(p, h):
   return hits
 bad = {p: to_game(p, h) for p, h in pages.items()}
 check(not any(bad.values()), 'no page links to the game (play/, Shardfall_v*.html) except the labelled offline test-build button ' + str({k: v for k, v in bad.items() if v}))
-check(all('Coming December 2026' in h for h in pages.values()), 'every page carries "Coming December 2026"')
+check(all('Coming soon™' in h for h in pages.values()), 'every page carries "Coming soon™"')
 check(all(not re.search(r'Play now|\bfree[- ]to[- ]play\b|\bfor free\b|\bfree (game|in your browser|to play)\b|\bfree\b[^.<]{0,20}\b(download|account)', re.sub(r'<script.*?</script>', '', h, flags=re.S), re.I) for h in pages.values()), 'no "Play now" and no "Free" pricing wording')
 check('href="wiki/index.html"' in pages['index.html'], 'the home page links the player wiki')
 offb = re.findall(r'<a class="btn offline" href="([^"]+)">([^<]+)</a>', pages['index.html'])
@@ -86,7 +86,7 @@ try:
   m = re.search(r'(\d+) creatures', wpages.get('index.html', ''))
   check(m and int(m.group(1)) >= 70, 'the bestiary lists the full creature set (' + (m.group(1) if m else '?') + ')')
   check(wpages and all('assets/css/site.css' in h and 'class="masthead' in h and 'id="contents"' in h for h in wpages.values()), "every wiki page wears the site's shell (stylesheet, masthead, contents)")
-  check(wpages and all('Coming December 2026' in h for h in wpages.values()), 'every wiki page carries "Coming December 2026"')
+  check(wpages and all('Coming soon™' in h for h in wpages.values()), 'every wiki page carries "Coming soon™"')
   c = subprocess.run(['node', os.path.join(root, 'tools', 'wiki', 'coverage.js'), wd], capture_output=True, text=True)
   check(c.returncode == 0, 'every FEATURE_STATUS row has a wiki entry and every wiki link and anchor resolves ' + (c.stderr or c.stdout).strip()[:400])
 finally:

@@ -17,7 +17,7 @@ og_image: shots/abeerdoom-exchange-bridge
 
 tagline: A world worth living in. A world worth dying for.
 lede: An old-school sandbox MMORPG where your name is earned, your possessions are never guaranteed, and your story belongs to you.
-seal: Coming December 2026
+seal: Coming soon™
 
 ## At a glance
 
@@ -76,8 +76,8 @@ Outside the green hours, Anniabreen is full loot: whoever falls leaves their bel
 
 ## The gates
 
-The gates open in **December 2026**. The page does not give a day, and it does not give a count of players, because there is
+The gates open **soon™**. The page does not give a date, and it does not give a count of players, because there is
 no public realm yet to count. The single-player game is playable now as the way the world is built and tested, and the online
 world, with its shared law, markets and wars, is built and tested on the server and waits for the realm to open.
 
-*Right-rail text:* The gates open in December 2026. Until then: the Handbook, the World, the Screenshots, and the Wiki.
+*Right-rail text:* Coming soon™. Until then: the Handbook, the World, the Screenshots, and the Wiki.
