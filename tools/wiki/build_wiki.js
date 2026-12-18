@@ -65,12 +65,17 @@ function layout(id, title, body, desc) {
   const playBtn = (RELEASE.gate === 'closed' ? `<span class="btn off" role="link" aria-disabled="true">Play online: ${esc(RELEASE.message)}</span>` : `<a class="btn" href="${esc(RELEASE.playUrl)}">Play now</a>`) + off;
   const vars = { prefix: SITE, version: 'v' + G.version, message: esc(RELEASE.message) };
   const rail = fill(readP('rail'), Object.assign({}, vars, { play: playBtn, featured: '', dispatches: '' }));
-  const description = desc || `${title}: the Anniabreen Online player wiki, written from the game's own data (build v${G.version}).`;
+  // SEO (2026-12-18): a page without a description of its own gets its first real paragraph, not a line that changes every build.
+  const para = [...body.matchAll(/<p(?:\s[^>]*)?>(.*?)<\/p>/gs)].map(x => x[1].replace(/<[^>]+>/g, ' ').replace(/&[a-z]+;/g, ' ').replace(/\s+/g, ' ').trim()).find(t => t.length >= 70);
+  const description = desc || (para ? `${title}: ${para}` : `${title}: a page of the Anniabreen Online player wiki, written from the game's own data.`).replace(/^(.{157}).{4,}$/s, (m, a) => a.replace(/\s\S*$/, '') + '…');
+  const wikiUrl = WIKI_URL + (id === 'index' ? '' : id + '.html');
+  const crumbs = [['Home', LAUNCH_URL], ['Wiki', WIKI_URL]].concat(id === 'index' ? [] : [[title, wikiUrl]]);
+  const jsonld = `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: crumbs.map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, item })) }).replace(/</g, '\\u003c')}</script>\n`;
   body = body.replace(/<h([23])>([^<]*)<\/h\1>/g, (m, l, t) => `<h${l} id="${slug(t.replace(/&amp;/g, ' '))}">${t}</h${l}>`);
   const main = `<div class="page wiki">${crumb}<h1>${esc(title)}</h1><nav class="wikinav" aria-label="Wiki pages">${wikiNav}</nav>\n${body}\n<p class="checked">Generated from game build v${esc(G.version)}. <a href="coming-soon.html">What is still in the works</a>.</p></div>`;
   const html = fill(readP('layout'), {
     prefix: SITE, title: esc(/Anniabreen Online Wiki/.test(title) ? title : title + ' · Anniabreen Online Wiki'), description: esc(description), canonical: WIKI_URL + (id === 'index' ? '' : id + '.html'),
-    og_title: esc(title), og_type: 'website', og_image: LAUNCH_URL + 'assets/img/og-card.jpg', og_image_meta: '<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<meta property="og:image:alt" content="Anniabreen Online">\n', robots: '', jsonld: '', bodyclass: 'inner wikibody',
+    og_title: esc(title), og_type: 'website', og_image: LAUNCH_URL + 'assets/img/og-card.jpg', og_image_meta: '<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<meta property="og:image:alt" content="Anniabreen Online">\n', og_alt: 'Anniabreen Online', robots: '<meta name="robots" content="index,follow,max-image-preview:large">\n', jsonld, bodyclass: 'inner wikibody',
     strip: stripLinks, nav: NAV.map(navItem).join(''), rail, footer: fill(readP('footer'), vars),
     masthead: `<div class="masthead slim" role="region" aria-label="Anniabreen Online"><a href="${SITE}index.html" class="mast-logo"><img src="${SITE}assets/img/logo-horizontal.svg" alt="Anniabreen Online" width="300" height="121"></a></div>`,
     main,

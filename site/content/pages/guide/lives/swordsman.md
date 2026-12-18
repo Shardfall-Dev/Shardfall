@@ -6,7 +6,7 @@ rows: [C1, C2, C3, C5, A3, C9]
 sources: [docs/website/FEATURE_STATUS.md, src/creation.js, src/rules.js]
 checked: v0.309
 wiki: [getting-started, skills]
-description: Steady arm, bandages and a good blade.
+description: The swordsman in Anniabreen Online: a steady melee fighter with bandages and a good blade, and how to survive the first fights.
 ---
 
 # The swordsman
