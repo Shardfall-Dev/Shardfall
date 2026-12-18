@@ -24,7 +24,7 @@ Hover-to-bind, in the manner of ElvUI. Code: `src/quickbind.js` (after `src/acti
 | Pet command buttons, ability buttons, window buttons | the same action ids the Controls list uses |
 | Controls panel rows, Actions-list rows | the action of the row |
 | Actions list (strip button) | every bindable action, grouped by category and searchable by name or key; reached with Tab |
-| Equipment | **not yet**: the equipment switch (C7) registers its own targets with `qbHook(fn)`; until it lands the paper doll says so |
+| Equipment | a paper doll slot or a wearable backpack item binds that exact item (`eq:<ref>`, stage C7); registered with `qbHook` in `src/padlayers.js` (C10) |
 
 **Position vs direct.** A position binding follows the slot: moving a spell to another slot moves what the key does. A direct binding
 follows the action: with slot 2 on key `2` and Heal directly on `G`, replacing Heal in slot 2 with Animal Taming leaves `G` on Heal

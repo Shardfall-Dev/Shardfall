@@ -4,6 +4,16 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Controls stage 10: controller layers (two diamonds, LT / RT / LT + RT, 84 positions)
+
+- **Two action diamonds** at the bottom corners while you play with a controller: the D-pad on the left, Y / B / A / X on the right in their places on the pad. Hold **LT**, **RT** or both and the diamonds change. A set holds 28 positions (D-pad alone, then 8 each on LT, RT and LT + RT); three sets (Combat, Healing and support, Crafting and utility) make 84, all changeable. The face buttons without a trigger are Target current, Cancel, Interact and Last target, also changeable.
+- **Fixed helpers:** RB / LB tap next hostile / friend, RB with the D-pad or the right stick picks hostiles (the right stick by direction), LB with the D-pad party, pets and friends, LB + RB with the D-pad left / right changes the set and with the other buttons opens backpack, character, skills, spellbook, journal or the speech line. L3 runs, R3 sets your last target. The right stick aims a thrown flask or a ground spell (A places it).
+- **Clean input:** the pad is read whole before anything runs; triggers have a press point and a lower release point (hysteresis); a trigger alone never acts; LT + RT in either order; a press acts once and never again on a layer change or release; an empty layered position never falls back to the plain button; one pad at a time (Steam Input's virtual pad never doubles a press); a pad plugged in, a focus loss or a sleep ignores buttons still held.
+- **Controller Quick Bind:** highlight an action in the spellbook, skills, backpack, paper doll or Actions list, press **X**, then hold the triggers and press the position. A taken position asks Replace (A) or Cancel (B). Equipment binds the exact item. Keyboard Quick Bind now binds equipment too (paper doll and wearable backpack items).
+- **Options > Controls > Controller layout:** every position of the three sets, a list of every action (or a link to a desktop bar slot), set names, trigger press point, Undo, resets, diamonds on / off, and **Legacy** (the old layout) for anyone who wants it. Kept on this device (`shardfall.pad.v1`).
+- The precast indicator shows the pad's buttons for Current / Last / Self while you use the pad. Legacy L3 opens the speech line directly.
+- Docs `docs/controls/GAMEPAD.md`; wiki Controls page updated. Test `tests/gamepad-smoke/layers.py` (fake gamepad: all 84 positions, triggers, chords, disconnects, precast, binding, simulated online), run by `tests/gamepad-smoke/run.py`. No real controller or Steam Deck was used.
+
 ## vNEXT — Controls stage 7: switch weapons and gear by the exact item
 
 - **Gear on the action bar.** Drag a weapon, shield or any wearable piece from the backpack or the paper doll onto a slot of the bottom action bar (or pick it under "Equipment" in the slot picker). The slot is a shortcut to *that very item* (`{ k: 'eq', id, ref }` in `P.hotbar`; `src/equipslots.js`): its key equips it. Nothing moves when the shortcut is made.

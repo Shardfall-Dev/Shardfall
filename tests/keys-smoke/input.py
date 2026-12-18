@@ -48,6 +48,7 @@ with sync_playwright() as p:
     ev("() => { const o = { key: ' ', code: 'Space', bubbles: true, cancelable: true }; document.body.dispatchEvent(new KeyboardEvent('keydown', o)); for (let i = 0; i < 3; i++) document.body.dispatchEvent(new KeyboardEvent('keydown', Object.assign({ repeat: true }, o))); document.body.dispatchEvent(new KeyboardEvent('keyup', o)); }")
     check(trace() == ['act:arm/key'], 'Space held: one arm intent, repeats do nothing', trace())
     if ev("() => !!__SF.P.armed"): ev("() => __SF.toggleArm()")
+    ev("() => __SF.plSetLayout && __SF.plSetLayout('layered')")
     # --- 7. chords: Shift+G and G are different keys; Ctrl chords bind; Shift with an unbound chord runs the plain key ---
     spell = ev("() => [...__SF.SF.MAGERY.SPELLS].find(s => s.circle === 1) ? [...__SF.SF.MAGERY.SPELLS].find(s => s.circle === 1).id : null") if ev("() => !!(__SF.SF.MAGERY && __SF.SF.MAGERY.SPELLS)") else None
     ev("() => { __SF.KB.cache = null; }")
@@ -67,6 +68,7 @@ with sync_playwright() as p:
     ev("() => { __SF.P.hotbar[11] = { k: 'act', id: 'meditate' }; __SF.kbAssign('slot:12', '='); }"); clear(); k.press('='); pg.wait_for_timeout(100)
     check(trace() == ['slot:12/key'], 'a key bound to slot 12 runs slot 12', trace())
     # --- 9. the controller sends no pretend key presses ---
+    ev("() => __SF.plSetLayout && __SF.plSetLayout('legacy')"); pg.wait_for_timeout(100)   # these are the Legacy controller's buttons (controls C10 made the layered layout the default; tests/gamepad-smoke/layers.py)
     synth = ev("() => { window.__synth = 0; addEventListener('keydown', e => { if (!e.isTrusted) window.__synth++; }, true); return 0; }")
     pg.wait_for_timeout(300); clear()
     for i in (3, 3, 7, 13):

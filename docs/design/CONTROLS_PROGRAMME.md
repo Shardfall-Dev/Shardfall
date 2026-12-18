@@ -41,13 +41,13 @@ trigger CI once and stop.
 | C1 | Input resolver, action adapters, the nine audit bugs, 12 hotbar positions (§2) | Opus medium | — | PR open (this thread) |
 | C2 | Movement: rebindable directions and sprint, primary + secondary, toggle sprint, pad dead zones, RMB released outside the window, focus loss, controller unplug (§3) | Sonnet medium | C1 | PR open (C2+C3 thread) |
 | C3 | Controls panel in Options: searchable categories, primary/secondary, mouse middle/side buttons, Replace/Cancel conflicts, reset category/all, search by key (§4) | Sonnet medium | C1 (with C2 in one thread) | PR open (C2+C3 thread) |
-| C4 | Quick Bind (ElvUI hover-to-bind) from bar, spellbook, skills, bag, paper doll, pet commands, action catalogue; Save/Cancel/Undo; keyboard focus (§5) | Sonnet medium | C3, C5 | PR open (hold), `docs/controls/QUICK_BIND.md`, equipment targets wait for C7 |
+| C4 | Quick Bind (ElvUI hover-to-bind) from bar, spellbook, skills, bag, paper doll, pet commands, action catalogue; Save/Cancel/Undo; keyboard focus (§5) | Sonnet medium | C3, C5 | PR open (hold), `docs/controls/QUICK_BIND.md`, equipment targets wired by C10 (`qbHook`) |
 | C5 | Bottom action bar: 12 slots, keys 1..0 - =, drag/drop/swap/lock/scale/position, picker, extra bars, slot states, touch long-press; legacy pages kept (§6) | Sonnet medium (UI) | C1 | PR open (hold), see C5 notes below |
 | C6 | Action coverage: every skill, spell, usable item, profession, pet command, window as a registry entry with name, category, icon, target mode, availability reason, online adapter; coverage matrix (§7) | Opus medium (adapters) + Haiku (matrix) | C1 | PR open (thread "Make every action bindable and placeable") |
 | C7 | Weapon and item switching by exact instance: hotbar entry for an owned item, server-validated, stale and missing handled, replenishing stacks (§8) | Opus medium + security review (items) | C5, C6 | PR open (hold), see C7 notes below |
 | C8 | Classic targeting: next/prev/nearest hostile, friendly, creature, party, pet, self, current, last, last hostile/friendly, previous selection, set last, attack last hostile, cancel, clear; separate histories; legal and visibility checks (§9) | Opus medium | C1 | PR open with C9 (`src/targeting.js`) |
 | C9 | Precast with Last Target / Target Current / Target Self, compatible cursors (bandage, taming, pet commands), prepared-spell indicator (§10) | Opus medium | C8 | PR open with C8 |
-| C10 | Gamepad: two diamonds, LT / RT / LT+RT layers, 3 sets × 28 = 84 positions, bumper chords, hysteresis, controller quick bind, Legacy profile, controller navigation of every window, 1280×800 (§11–14) | Opus medium (input state) + Sonnet (HUD) | C1, C8, C9 | queued |
+| C10 | Gamepad: two diamonds, LT / RT / LT+RT layers, 3 sets × 28 = 84 positions, bumper chords, hysteresis, controller quick bind, Legacy profile, controller navigation of every window, 1280×800 (§11–14) | Opus medium (input state) + Sonnet (HUD) | C1, C8, C9 | PR open (hold), `src/padlayers.js`, `docs/controls/GAMEPAD.md`, see C10 notes below |
 | C11 | Profiles: create/save as/rename/duplicate/delete/switch/copy to character/restore; TXT and JSON export/import with preview and selective import; clipboard; sanitising; previous-setup recovery (§15–16, audit §5) | Opus medium (format, validation, migration) + Sonnet (manager UI) | C3, C5, C10 | queued |
 | C12 | Mobile and responsive: compact bar, touch assignment, adjustable position/scale, safe areas, external keyboard and controllers (§17) | Sonnet medium | C5 | queued |
 | C13 | Final QA: the seven scenarios in the browser, two-character local multiplayer, screenshots desktop / 1280×800 / phone, wiki and help pages, known limitations (§19, §21) | Opus medium (QA) + Sonnet (docs) | all | queued |
@@ -155,3 +155,18 @@ browser gameplay offline, local multiplayer (real server), real hardware. Hardwa
   commands captured, no server), `tests/server/unit/use-b.test.ts` (protocol, setHotbar). Also passing on this build: keys run.py
   (input, targeting, actionbar, controls), backpack, gamepad, controls-smoke, stability fixes, check-build. Not run: a real server with
   two clients (the DB-backed item tests already cover a foreign item id being refused), real hardware.
+
+## C10 notes: controller layers (`src/padlayers.js`, `docs/controls/GAMEPAD.md`)
+
+- Layered layout is the default; Legacy (the old table in `src/gamepad.js`) stays selectable in Options > Controls > Controller layout.
+  `gpPoll` reads the whole pad first, then hands it to `plStep` (layered) or the old edge loop (Legacy). One pad at a time (the last used).
+- Stored per device in `localStorage['shardfall.pad.v1']` (`plSanitize` checks every value). Positions hold resolver ids, `slot:N`
+  (explicit link to a desktop bar slot) or `eq:<ref>`; nothing is written to the 12-slot server hotbar. For C11: carry the whole object,
+  convert `eq:` refs with `eqPortable`.
+- Controller Quick Bind: X on a highlighted action in a window (uses C4's `qbOf`), then the position. The C7 equipment entries are wired
+  into `qbHook` here (paper doll slot and wearable backpack items give `eq:<ref>`), so keyboard Quick Bind gets them too.
+- `src/targeting.js` indicator shows pad buttons (`plGlyphOf`) while the pad is in use. L3 in Legacy now calls `chatOpen` (no pretend Enter).
+- Tests: `tests/gamepad-smoke/layers.py` (run by `tests/gamepad-smoke/run.py`; CI unchanged): 84 positions, triggers, chords, disconnects,
+  two pads, precast, controller bind, panel, storage, ground aim, Legacy, simulated online. `tests/gamepad-smoke/run.py` and
+  `tests/keys-smoke/input.py` switch to Legacy for their old-button checks; `tests/craft-ui-smoke/run.py` uses X for Interact.
+  Not run: real controller, real Steam Deck, real server.

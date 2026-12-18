@@ -295,7 +295,7 @@ function kbListHtml(defs) {
   if (!q && (cat === 'All' || cat === 'Gamepad')) {
     h += '<div class="sec">Gamepad</div>' + rng('padDead', 'Left stick dead zone', 5, 50, .22, 'How far the stick must move before you walk. Raise it if the character drifts.')
       + rng('padDeadR', 'Right stick (menus) threshold', 30, 90, .6, 'How far the right stick must move to step through a window.');
-    if (typeof GP_HELP !== 'undefined') h += '<p class="note">' + (GP.on ? 'Controller connected.' : 'Connect a controller (Steam Deck, Xbox, PlayStation) and press any button.') + ' Each button runs the same action as its key, wherever that key is.</p>' + GP_HELP.map(([b, nm]) => `<div class="optrow"><span class="nm">${esc(nm)}</span><span class="note">${esc(b)}</span></div>`).join('');
+    if (typeof GP_HELP !== 'undefined' && !(typeof plLayered === 'function' && plLayered())) h += '<p class="note">' + (GP.on ? 'Controller connected.' : 'Connect a controller (Steam Deck, Xbox, PlayStation) and press any button.') + ' Each button runs the same action as its key, wherever that key is.</p>' + GP_HELP.map(([b, nm]) => `<div class="optrow"><span class="nm">${esc(nm)}</span><span class="note">${esc(b)}</span></div>`).join('');
   }
   return h;
 }

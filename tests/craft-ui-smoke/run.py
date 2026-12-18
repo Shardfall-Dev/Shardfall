@@ -137,8 +137,8 @@ def deck(br):
   def rs(x, y): ev("a => { window.__pad.axes = a; }", [0, 0, x, y]); pg.wait_for_timeout(60); ev("() => { window.__pad.axes = [0, 0, 0, 0]; }"); pg.wait_for_timeout(60)
   fo = lambda: ev("() => { const f = __SF.GP.focus; return f ? [f.dataset.a || f.id || '', f.dataset.r || f.dataset.f || ''] : null; }")
   check(ev("() => __SF.uiScale()") == 1.3, 'Steam Deck: Handheld interface size', ev("() => __SF.uiScale()"))
-  ev("() => { __SF.closePanel(); __SF.GP.lastIn = performance.now(); }"); press(0); pg.wait_for_timeout(250)   # A at the anvil: interact
-  s = ev(ST); check(s['kind'] == 'craft' and not s['wide'] and s['rows'] > 0, 'Deck: A at the anvil opens the crafting window (one pane: two would cover the HUD at Handheld size)', s)
+  ev("() => { __SF.closePanel(); __SF.GP.lastIn = performance.now(); }"); press(2); pg.wait_for_timeout(250)   # X at the anvil: interact (A in the Legacy layout; controls C10)
+  s = ev(ST); check(s['kind'] == 'craft' and not s['wide'] and s['rows'] > 0, 'Deck: X at the anvil opens the crafting window (one pane: two would cover the HUD at Handheld size)', s)
   pn = ev(RECT, 'panel'); check(pn[2] <= 1281 and pn[3] <= 801, 'Deck: the window fits the 1280 × 800 screen', pn)
   me, tr = ev(RECT, 'me'), ev(RECT, 'topr'); check(not meets(me, pn) and not meets(tr, pn), 'Deck: the window covers neither the player frame nor the minimap', [me, tr, pn])
   hid = ev("p => [...document.querySelectorAll('#act button')].filter(b => { const r = b.getBoundingClientRect(); return r.width && r.left < p[2] && r.right > p[0] && r.top < p[3] && r.bottom > p[1]; }).map(b => b.textContent.trim())", pn)

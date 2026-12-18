@@ -197,20 +197,26 @@ ${table(['Input', 'Action'], [
 <h2>Precasting and Last Target</h2>
 <p>Prepare a spell and it is held for about 30 seconds while you keep walking and swinging. Select someone else, and <kbd>G</kbd> still releases it at your last target, while <kbd>T</kbd> releases it at whoever is selected now. If the last target is gone, hidden, dead, out of range or out of sight, nothing is cast: you are told why and the spell stays held. It is never moved to someone else or to you. A harmful spell on an innocent asks for a second press, as an attack does. Ground, field, chest and rune spells still need their own tap. Healing yourself never changes your last hostile target. Your last target has a dashed ring at its feet, and a small panel above the hotbar shows the held spell, its time left, your selection, your last target and the keys.</p>
 <h2>Controller</h2>
-<p>Any standard controller works in the browser (Xbox, PlayStation, Steam Deck): press a button once the game is open. Each button does what its key does, so a key you rebind moves its button with it. There are no combat ability buttons: you arm your swings and your weapon does the rest.</p>
+<p>Any standard controller works in the browser (Xbox, PlayStation, Steam Deck): press a button once the game is open. Two diamonds appear at the bottom corners: the D-pad on the left, the face buttons on the right. Hold <b>LT</b>, <b>RT</b> or both and the diamonds change: each holds four or eight more actions. A set has 28 positions (D-pad alone, LT, RT, LT + RT) and there are three sets, Combat, Healing and support, Crafting and utility, so 84 positions in all, every one yours to change. There are no combat ability buttons: you arm your swings and your weapon does the rest.</p>
 ${table(['Button', 'Action'], [
-  ['Left stick', 'Walk; hold <b>LT</b> to run'],
-  ['<b>A</b>', 'Interact (talk, gather, loot, open), or press the highlighted window button'],
-  ['<b>B</b>', 'Back: close a window, cancel, clear the target'],
-  ['<b>X</b>', 'Attack your target (arm your swings)'],
-  ['<b>Y</b>', 'War mode / peace mode'],
-  ['<b>RT</b>', 'Next hostile target'],
-  ['<b>LB</b> / <b>RB</b>', 'Backpack / Character (paper doll)'],
-  ['D-pad', 'Hotbar 1, 2, 3 (left, up, right); bandage yourself (down)'],
-  ['Right stick', 'Move the highlight between the buttons of the open window'],
-  ['<b>View</b> / <b>Menu</b>', 'World map / Options'],
-  ['<b>L3</b> / <b>R3</b>', 'Say something / Journal'],
+  ['Left stick', 'Walk; click it (<b>L3</b>) to run'],
+  ['<b>A</b>', 'Target current: release a held spell or bandage on whoever is selected; in a window, press the highlighted button'],
+  ['<b>B</b>', 'Cancel one step (cursor, spell, swing, selection); in a window, go back'],
+  ['<b>X</b>', 'Interact (talk, gather, loot, open); in a window, bind the highlighted action'],
+  ['<b>Y</b>', 'Last target: release a held spell at your last target'],
+  ['D-pad (Combat set)', 'Nearest hostile, next hostile, bandage yourself, previous hostile'],
+  ['<b>LT</b> held', 'Support: heal, target self, bandage, last friendly, bandage other, friends, cure'],
+  ['<b>RT</b> held', 'Combat: two attack spells, arm your swings, last hostile, War / Peace, and empty places for your own weapons and shield'],
+  ['<b>LT</b> + <b>RT</b> held', 'Utility: recall, potion, spellbook, backpack, mount, taming, blacksmithing, mining'],
+  ['<b>RB</b> / <b>LB</b> tap', 'Next hostile / next friend (selects only, never attacks)'],
+  ['<b>RB</b> + D-pad or right stick', 'Hostiles: previous, next, nearest, last; the right stick picks the one in that direction'],
+  ['<b>LB</b> + D-pad', 'Party members, your pets, friends'],
+  ['<b>LB</b> + <b>RB</b>', 'D-pad left / right changes the set; B backpack, Y character, A skills, X spellbook, up journal, down say something'],
+  ['Right stick', 'Move the highlight in a window; aim a thrown flask or a ground spell (A places it)'],
+  ['<b>View</b> / <b>Start</b>', 'World map / Options'],
+  ['<b>R3</b>', 'Set your last target to the selection'],
 ])}
+<p>To change a position, highlight an action in the spellbook, skills, backpack, paper doll or the Actions list with the right stick, press <b>X</b>, then hold the triggers you want and press the button. A position already in use asks first (<b>A</b> replace, <b>B</b> cancel). Options &gt; Controls &gt; <b>Controller layout</b> shows all three sets, lets you pick any action (or link a position to a slot of the action bar), rename sets, set how far the triggers go down before they count, undo and reset. A trigger on its own never does anything, an empty position stays empty (it never falls back to the plain button), and a press counts once. The layout is kept on this device. The old layout (LT runs, RT next target, bumpers open windows) is still there as <b>Legacy</b> in the same window.</p>
 <p>Windows never stop you walking: the left stick keeps working with the backpack or your skills open, as the keys do.</p>
 <h2>Playing on Steam Deck</h2>
 <ul>
@@ -218,7 +224,7 @@ ${table(['Button', 'Action'], [
 <li><b>Game Mode:</b> in Desktop Mode, add the browser to Steam as a non-Steam game, set its launch options to open the game's page full screen, then start it from your library. In its controller settings choose the <i>Gamepad with Mouse Trackpad</i> layout, so the sticks and buttons reach the game and the right trackpad stays a mouse.</li>
 <li>The first time the game sees the Deck's controller it switches Options &gt; Window size to <b>Handheld</b>: bigger windows, health bars, log and buttons for the small sharp screen. Pick another size there at any time.</li>
 <li>The touchscreen works like a phone's: drag on the left of the screen to walk, tap to select. The right trackpad works like a mouse.</li>
-<li>To type a line, press <b>L3</b> and then <b>Steam</b> + <b>X</b> for the on-screen keyboard.</li>
+<li>To type a line, press <b>LB</b> + <b>RB</b> + D-pad down (Legacy: <b>L3</b>) and then <b>Steam</b> + <b>X</b> for the on-screen keyboard.</li>
 <li>For a longer battery, cap the frame rate at 30 or 40 in the Deck's performance menu: the game plays the same at a lower frame rate.</li>
 </ul>`);
 
