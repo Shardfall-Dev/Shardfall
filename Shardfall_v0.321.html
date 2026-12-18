@@ -553,6 +553,12 @@ body.hh #me,body.hh #obj,body.hh #log,body.hh #act,body.hh #topr,body.hh #tgt,bo
 #ipop.slotpop{width:288px}#ipop .ipworn{display:flex;align-items:center;gap:8px;margin:2px 0 4px}#ipop .ipworn .bagico,#ipop .ipworn .bagglyph{flex:none;border:1px solid #6f5631;border-radius:4px;background-color:#1d140d}
 /* options */
 #panel .optrow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid rgba(176,141,74,.18)}#panel .optrow .nm{flex:1;min-width:0}#panel .optrow .note{font-size:12px}
+/* Options > Controls (src/keys.js): two key boxes per action, a search box, category chips, the take-over question */
+#panel .kbbtns{display:inline-flex;gap:3px;align-items:center;flex:none}#panel .kbkey{min-width:62px;font-family:var(--wserif)}#panel .kbkey.ac{outline:2px solid #e0c27c}#panel .kbx{padding:2px 6px;min-width:0;opacity:.8}
+#panel .kbtools{margin:6px 0}#panel .kbq{width:100%;box-sizing:border-box;padding:6px 8px;background:#1d140b;color:#f1deb0;border:1px solid #6b5230;border-radius:5px;font:600 13px var(--wserif)}
+#panel .kbchips{display:flex;flex-wrap:wrap;gap:3px;margin:4px 0 6px}#panel .kbchips .btn{border-radius:5px;margin-left:0}
+#panel .kbconf{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:6px 0;padding:8px;background:#3a2410;border:1px solid #b08d4a;border-radius:6px;color:#f1deb0}
+#panel .optrow input[type=range]{flex:none;width:110px}#panel .kbpct{min-width:34px;text-align:right}
 #panel .seg{display:inline-flex;flex:none}#panel .seg .btn{border-radius:0;margin-left:-1px}#panel .seg .btn:first-child{border-radius:5px 0 0 5px;margin-left:0}#panel .seg .btn:last-child{border-radius:0 5px 5px 0}
 /* CRAFT-14a crafting window (src/craft-ui.js): two panes on a wide screen, one on a phone; carved-wood gump, parchment outcome card */
 #panel[data-kind=craft]{width:min(480px,calc((100vw - 16px) / var(--uis)))}
@@ -19631,8 +19637,8 @@ function moveIntent() {
   else if (typeof gpIntent === 'function' && GP.on && (GP.x || GP.y) && !P.dead && !CHAT.open) { const g = gpIntent(); if (g) { vx = g.vx; vy = g.vy; want = g.want; JOY.sprint = g.sprint; } }   // a controller's left stick (src/gamepad.js)
   else if (RMB.on && !P.dead && !CHAT.open) {   /* UO-style mouse walking (v0.82): hold the right button and walk toward the cursor; hold Shift to run */
     const ps = { x: (SX(P.x, P.y) - CAM.x) / CAM.f, y: (SY(P.x, P.y) - CAM.y) / CAM.f }, jx = RMB.x - ps.x, jy = RMB.y - ps.y, m = Math.hypot(jx, jy);
-    if (m > RMB_DEAD) { const tx = jx / HW + jy / HH, ty = jy / HH - jx / HW, tm = Math.hypot(tx, ty); vx = tx / tm; vy = ty / tm; want = 1; JOY.sprint = !!KEYS.shift || !!P.sprintOn; } }
-  else if (KEYS.any) { const sx = (KEYS.r ? 1 : 0) - (KEYS.l ? 1 : 0), sy = (KEYS.d ? 1 : 0) - (KEYS.u ? 1 : 0); if (sx || sy) { const tx = sx / HW + sy / HH, ty = sy / HH - sx / HW, tm = Math.hypot(tx, ty); vx = tx / tm; vy = ty / tm; want = 1; JOY.sprint = !!KEYS.shift || !!P.sprintOn; } }
+    if (m > RMB_DEAD) { const tx = jx / HW + jy / HH, ty = jy / HH - jx / HW, tm = Math.hypot(tx, ty); vx = tx / tm; vy = ty / tm; want = 1; JOY.sprint = !!KEYS.sprint || !!P.sprintOn; } }
+  else if (KEYS.any) { const sx = (KEYS.r ? 1 : 0) - (KEYS.l ? 1 : 0), sy = (KEYS.d ? 1 : 0) - (KEYS.u ? 1 : 0); if (sx || sy) { const tx = sx / HW + sy / HH, ty = sy / HH - sx / HW, tm = Math.hypot(tx, ty); vx = tx / tm; vy = ty / tm; want = 1; JOY.sprint = !!KEYS.sprint || !!P.sprintOn; } }
   return { vx, vy, want, sprint: JOY.sprint && want > 0 && !P.ghost };
 }
 function playerMove(dt) {
@@ -22848,12 +22854,14 @@ const KEYS = {};
 /* held direction keys, each physical key on its own (controls stage 1): W and Up both held, letting go of one keeps walking north.
    Keyed by the key's place (e.code), so Shift pressed or let go mid-walk (w / W) cannot leave a direction stuck. */
 const HELD = new Map();
-function keyMove(e, down) {
+function keyMove(e, dir, down) {   // dir: 'u' 'd' 'l' 'r' from the binding (src/keys.js kbMoveDir)
   const id = e.code || String(e.key || '').toLowerCase();
-  if (down) { const d = KM[e.key]; if (!d) return; HELD.set(id, d); } else if (!HELD.delete(id)) return;
+  if (down) { if (!dir) return; HELD.set(id, dir); } else if (!HELD.delete(id)) return;
   KEYS.u = KEYS.d = KEYS.l = KEYS.r = 0; for (const v of HELD.values()) KEYS[v] = 1; KEYS.any = KEYS.u || KEYS.d || KEYS.l || KEYS.r;
 }
-const SETTINGS = { mirror: false, stickSprint: false };
+const SETTINGS = { mirror: false, stickSprint: false };   // also sprintToggle (the run key switches running on and off), padDead / padDeadR (controller stick dead zones, 0-1)
+/* the run keys held right now, each on its own (the first and second run key, Shift by default); a toggled run is P.sprintOn like the Sprint button */
+const RUNK = new Set();
 try { Object.assign(SETTINGS, JSON.parse(localStorage.getItem('shardfall.settings') || '{}')); } catch (e) { }
 // v0.91 (owner decision 2026-11-29): the backpack is a UO container by default, items lying freely on the bag with no squares around them.
 // A Grid choice saved before v0.91 is reset once; choosing Grid again in Options sticks.
@@ -22907,7 +22915,7 @@ function renderLog() { const el = $('#log'); if (!el) return; el.innerHTML = LOG
 
 /* ---------- panels ---------- */
 let PANEL = null, PTAB = null, ASSIGN = null, lootFar = false;   // lootFar: the open loot window is out of reach (2 m), its note shown
-function resetInput() { PT = null; JOY.on = false; JOY.sprint = false; RMB.on = false; HELD.clear(); for (const key in KEYS) KEYS[key] = 0; }
+function resetInput() { PT = null; JOY.on = false; JOY.sprint = false; RMB.on = false; HELD.clear(); RUNK.clear(); for (const key in KEYS) KEYS[key] = 0; }
 addEventListener('blur', resetInput);
 document.addEventListener('visibilitychange', () => { if (document.hidden) resetInput(); });   // a hidden tab never hears the key going up
 function openPanel(k, tab) { if (k === 'gear') { openCharacter(); return; } resetInput(); PANEL = k; PTAB = tab || null; if (k === 'help' && P && P.cx && !(typeof ONW !== 'undefined' && ONW)) questEvent({ type: 'help' }); renderPanel(true); }   // batch 5: Where to Turn (online the server counts the Help page)   // v0.64: Gear, Equip and the paper doll are one Character window
@@ -23131,7 +23139,7 @@ function optionsPanel() {
   h += row('Movable windows', onoff('optmove', SETTINGS.winMove !== false), 'Drag a window by its title bar.');
   h += row('Remember window positions', onoff('optremember', SETTINGS.winRemember !== false));
   h += row('Window layout', btn('optreset', 'Reset layout'), 'Puts every window back in its first place. Classic bag arrangements are kept.');
-  h += '<div class="sec">Controls</div><div class="grid2">' + btn('zoom', 'Zoom ×' + ZOOM) + btn('names', SETTINGS.names === false ? 'Names: off' : 'Names: on') + btn('mirror', SETTINGS.mirror ? 'Right-handed layout' : 'Left-handed layout') + btn('sprintt', SETTINGS.stickSprint ? 'Stick sprint: on (push far)' : 'Stick sprint: off (button only)') + btn('open', 'Key bindings', { p: 'keys' }) + btn('open', 'Abilities', { p: 'abilities' }) + '</div>';
+  h += '<div class="sec">Controls</div><div class="grid2">' + btn('zoom', 'Zoom ×' + ZOOM) + btn('names', SETTINGS.names === false ? 'Names: off' : 'Names: on') + btn('mirror', SETTINGS.mirror ? 'Right-handed layout' : 'Left-handed layout') + btn('sprintt', SETTINGS.stickSprint ? 'Stick sprint: on (push far)' : 'Stick sprint: off (button only)') + btn('open', 'Controls', { p: 'keys' }) + btn('open', 'Abilities', { p: 'abilities' }) + '</div>';
   h += row('Controls hint', onoff('opthint', SETTINGS.ctrlHint !== false), 'A small box on the left that shows which key or controller button does what, for the window you have open.');
   h += row('Winter snow', onoff('optsnow', SETTINGS.snow !== false), 'During Hearthwake (18 December to 6 January): falling snow, and snow on the ground in towns. Turn it off on a slow phone; the festive lights stay.');
   h += row('Reduced gore', onoff('optgore', SETTINGS.gore === 'reduced'), 'Wyrmhold\'s severed heads become carved wooden effigies, its blood dark water, its carcasses sacks. Nothing else changes.');
@@ -24253,15 +24261,16 @@ $('#chatin').addEventListener('blur', () => setTimeout(() => { if (CHAT.open && 
 addEventListener('keydown', e => { if (!P || e.target.matches('input,select,textarea') || e.target.isContentEditable) return;
   if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && !SCREEN && !PANEL && !UIPOP.stack.length) { e.preventDefault(); chatOpen(); return; }
   // v0.90: UO style, windows never take WASD or Shift away; only a focused text field does (handled at the top of this listener)
-  if (KM[e.key] && !e.ctrlKey && !e.metaKey && !e.altKey) { keyMove(e, true); e.preventDefault(); }
+  const md = kbMoveDir(e); if (md) { keyMove(e, md, true); e.preventDefault(); }   // walking: the keys chosen in Options > Controls (W A S D and the arrows by default), each key on its own
   if (e.key === 'Shift') KEYS.shift = 1;
+  if (kbSprintHit(e)) { if (!/^(Shift|Control|Alt)$/.test(e.key)) e.preventDefault(); if (SETTINGS.sprintToggle) { if (!e.repeat) ACT.sprint(); } else { RUNK.add(e.code || e.key); KEYS.sprint = 1; } }   // the run key: held, or once to switch running on and off (the Sprint button's own rule)
   // every other gameplay key, the fixed ones too (Space arms, Tab war / peace, 1 2 3 the visible hotbar slots): one resolver and one
   // adapter per action, offline and online, once per physical press (src/keys.js)
   if (keyDispatch(e)) { refreshHud(); return; }
   if (e.key !== 'Escape') { if (SCREEN || PANEL) refreshHud(); return; }
   if (SCREEN || PANEL) { e.preventDefault(); if (SCREEN) closeScreen(); else closePanel(); snd('ui.close'); refreshHud(); return; }
   escapeWorld(); closePanel(); refreshHud(); });   // v0.29: cancel first, then clear the target (src/hud-ui.js)
-addEventListener('keyup', e => { if (e.key === 'Tab') KEYS.tabHeld = 0; keyMove(e, false); if (e.key === 'Shift') KEYS.shift = 0; });
+addEventListener('keyup', e => { if (e.key === 'Tab') KEYS.tabHeld = 0; keyMove(e, null, false); if (e.key === 'Shift') KEYS.shift = 0; if (RUNK.delete(e.code || e.key) && !RUNK.size) KEYS.sprint = 0; });
 /* QA-434 W3: the turn-sideways gate is for phones in portrait, and once the player has chosen to play on it stays away (it came back on every entry, and on tablets) */
 const rotNeeded = () => VH > VW && Math.min(VW, VH) < 600 && !ROTOK;
 addEventListener('resize', () => { resize(); if (SCREEN === 'map') { sizeMap(); mapFit(); drawMap(); } $('#rot').hidden = !(P && rotNeeded()); });
@@ -28524,16 +28533,18 @@ if (window.__SF) Object.assign(window.__SF, { renderPanel: t => renderPanel(t), 
    the same code, and online the adapter only ever asks the server (never the offline rules). One deliberate press is one intent:
    a held key's repeats run nothing. Windows and actions have default keys; any spell, skill ability or action can be given a key
    of your choice in Options > Key bindings. Stored per character on this device only (localStorage shardfall.keys.v1.<character>),
-   never in the save: { v: 1, b: { actionId: chord | null } } holds only what you changed (null = unbound). A chord is the key in
+   never in the save: { v: 1, b: { actionId: chord | null }, s: { actionId: chord | null } } holds only what you changed (b = first key, s = second key, null = unbound; a build before the second key ignores s). A chord is the key in
    lower case after its modifiers in a fixed order: 'g', 'shift+g', 'ctrl+alt+1', 'num4', 'f3' (stage 1; stage-1 builds read the
    old one-letter values unchanged). Keys never fire while typing in a field, on a full screen or with Cmd held. Movement
    (W A S D, arrows), Shift, Enter (chat), Escape and the fixed keys Space (arm), Tab (war / peace) and 1 2 3 (the visible
    hotbar slots) stay fixed and cannot be assigned. Shift is also the run key: Shift with a key that has no Shift binding of its
    own runs that key's plain binding, so running never blocks the hotbar; a Shift binding, when there is one, wins alone. */
-const KB = { listen: null, conflict: null, cache: null, key: null, msg: '' };
+const KB = { listen: null, n: 0, conflict: null, cache: null, s: null, key: null, msg: '', cat: 'All', q: '' };   // n: which key of the action is being chosen (0 first, 1 second)
 const INPUT = { trace: [], last: null, down: new Set() };   // down: the keys held now that ran an action (by kbBase), so one press is one intent   // trace: the last 60 intents { id, src, online, t } (tests and the dev console read it)
 const kbListening = () => { if (KB.listen && PANEL !== 'keys') { KB.listen = null; KB.conflict = null; } return !!KB.listen; };
-const KB_MOVE = new Set(['w', 'a', 's', 'd']);   // never a base key, with or without modifiers (Shift+W is running north)
+/* walking: four directions on the screen (up, down, left, right), a first and a second key each (W A S D and the arrows by default), and the run key */
+const KB_DIRS = [['u', 'up the screen', 'w', 'arrowup'], ['d', 'down the screen', 's', 'arrowdown'], ['l', 'left', 'a', 'arrowleft'], ['r', 'right', 'd', 'arrowright']];
+const KB_DEF2 = { 'mv:sprint': null }; for (const [d, , , k2] of KB_DIRS) KB_DEF2['mv:' + d] = k2;   // default second keys
 const KB_RESERVED = new Set([' ', 'tab', '1', '2', '3']);   // fixed keys (bare); their Ctrl / Alt / Shift chords are free
 const KB_BROWSER = new Set(['ctrl+w', 'ctrl+t', 'ctrl+n', 'ctrl+q', 'ctrl+r', 'ctrl+l', 'ctrl+tab', 'ctrl+shift+w', 'ctrl+shift+t', 'ctrl+shift+n', 'ctrl+shift+q', 'ctrl+shift+i', 'ctrl+shift+j', 'ctrl+shift+c', 'ctrl+shift+r', 'alt+f4', 'f5', 'f11', 'f12', 'shift+f5', 'ctrl+f5', 'ctrl+shift+tab']);   // the browser or the system keeps these (Shift+F5 is the GM menu)
 const KB_WIN = [['ui:character', 'Character (paper doll)', 'c'], ['ui:bag', 'Backpack', 'b'], ['ui:journal', 'Journal and quests', 'l'], ['ui:spells', 'Spellbook', 'p'], ['ui:skills', 'Skills', 'k'], ['ui:map', 'World map', 'm'], ['ui:menu', 'Options', 'o'], ['ui:log', 'Event log', null]];
@@ -28544,12 +28555,14 @@ const KB_CODE = { Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', S
 /* the key itself, without what Shift does to it: the digit row and punctuation by their place (Shift+1 is '1', not '!'), letters
    by their letter (so other keyboard layouts keep their letters), the number pad and F keys by name */
 function kbBase(e) {
+  if (e.type && /^(mouse|aux|pointer)/.test(e.type)) return ({ 1: 'mouse3', 3: 'mouse4', 4: 'mouse5' })[e.button] || '';   // middle, back, forward (the left and right buttons play the game)
   const c = e.code || '', k = e.key || ''; let m;
   if ((m = /^Digit(\d)$/.exec(c))) return m[1];
   if ((m = /^Numpad(\d)$/.exec(c))) return 'num' + m[1];
   if (KB_CODE[c] !== undefined) return KB_CODE[c];
   if ((m = /^F(\d{1,2})$/.exec(k)) && +m[1] >= 1 && +m[1] <= 12) return 'f' + m[1];
   if (k === 'Tab') return 'tab';
+  if (/^Arrow(Up|Down|Left|Right)$/.test(k) || /^(Home|End|PageUp|PageDown|Insert)$/.test(k)) return k.toLowerCase();
   if (k.length === 1) return k.toLowerCase();
   return '';
 }
@@ -28558,49 +28571,113 @@ function kbChord(e) {   // '' for a key that is no chord (a modifier alone, Cmd,
   if (e.metaKey || KB_MODS.has(e.key)) return ''; const b = kbBase(e); if (!b) return '';
   return (e.ctrlKey ? 'ctrl+' : '') + (e.altKey ? 'alt+' : '') + (e.shiftKey ? 'shift+' : '') + b;
 }
-const KB_BASE_RE = /^([a-z0-9,.;'\[\]\-=\/\\`]|num[0-9+\-*\/.]|f([1-9]|1[0-2]))$/;
+const KB_BASE_RE = /^([a-z0-9,.;'\[\]\-=\/\\`]|num[0-9+\-*\/.]|f([1-9]|1[0-2])|arrow(up|down|left|right)|home|end|pageup|pagedown|insert|mouse[345])$/;
 function kbSplit(v) { const m = /^(ctrl\+)?(alt\+)?(shift\+)?(.+)$/.exec(v); return m ? { ctrl: !!m[1], alt: !!m[2], shift: !!m[3], base: m[4] } : null; }
-const kbOk = v => { if (typeof v !== 'string' || v.length > 24) return false; const p = kbSplit(v); if (!p || !KB_BASE_RE.test(p.base) || KB_MOVE.has(p.base) || KB_BROWSER.has(v)) return false; if (!p.ctrl && !p.alt && !p.shift && KB_RESERVED.has(p.base)) return false; return true; };
+const KB_MV = /^mv:[udlr]$/;
+const KB_MODKEY = { shift: 'Shift', ctrl: 'Control', alt: 'Alt' };
+/* is this chord allowed for this action, by its shape alone (the storage reader uses this; kbAssign adds what depends on the other keys) */
+const kbOkShape = (v, id) => {
+  if (typeof v !== 'string' || v.length > 24) return false;
+  if (id === 'mv:sprint' && KB_MODKEY[v]) return true;   // Shift, Ctrl or Alt alone can be the run key
+  const p = kbSplit(v); if (!p || !KB_BASE_RE.test(p.base) || KB_BROWSER.has(v)) return false;
+  if (KB_MV.test(id || '') || id === 'mv:sprint') return !p.ctrl && !p.alt && !p.shift && !/^mouse/.test(p.base) && !KB_RESERVED.has(p.base);   // walking and running take a plain key (Shift is the run key)
+  if (!p.ctrl && !p.alt && !p.shift && KB_RESERVED.has(p.base)) return false; return true;
+};
+function kbMoveBases() {   // the plain keys that walk right now
+  const out = new Set(); for (const [d, , k1, k2] of KB_DIRS) for (const [n, def] of [[0, k1], [1, k2]]) { const v = kbKeyAt('mv:' + d, def, n); if (v) out.add(v); }
+  return out;
+}
+/* allowed for this action right now: the right shape, and (for anything but walking) not Shift with a key that walks (that is running; Ctrl and Alt chords are free) */
+function kbOk(v, id) {
+  if (!kbOkShape(v, id)) return false; if (/^mv:/.test(id || '')) return true;
+  const p = kbSplit(v); return !(p.shift && !p.ctrl && !p.alt && kbMoveBases().has(p.base));   // Shift with a walking key is running; a plain walking key can be taken, after the Replace question
+}
 function kbLabel(v) {   // 'shift+g' -> 'Shift+G', 'num4' -> 'Num 4', ' ' -> 'Space'
   const p = v ? kbSplit(v) : null; if (!p) return '';
-  const b = p.base === ' ' ? 'Space' : p.base === 'tab' ? 'Tab' : /^num./.test(p.base) ? 'Num ' + p.base.slice(3) : p.base.toUpperCase();
+  if (KB_MODKEY[v]) return KB_MODKEY[v] === 'Control' ? 'Ctrl' : KB_MODKEY[v];   // the run key may be a modifier alone
+  const NAMED = { ' ': 'Space', tab: 'Tab', arrowup: 'Up', arrowdown: 'Down', arrowleft: 'Left', arrowright: 'Right', pageup: 'Page Up', pagedown: 'Page Down', home: 'Home', end: 'End', insert: 'Insert', mouse3: 'Middle Mouse', mouse4: 'Mouse Back', mouse5: 'Mouse Forward' };
+  const b = NAMED[p.base] || (/^num./.test(p.base) ? 'Num ' + p.base.slice(3) : p.base.toUpperCase());
   return (p.ctrl ? 'Ctrl+' : '') + (p.alt ? 'Alt+' : '') + (p.shift ? 'Shift+' : '') + b;
 }
 function kbStoreKey() { return P ? 'shardfall.keys.v1.' + String(P.charId || P.name || 'player').slice(0, 80) : null; }
 function kbLoad() {
-  const k = kbStoreKey(); if (!k) return {}; if (KB.cache && KB.key === k) return KB.cache; KB.key = k; KB.cache = {};
-  try { const o = JSON.parse(localStorage.getItem(k) || 'null'); if (o && o.v === 1 && o.b && typeof o.b === 'object') for (const [id, v] of Object.entries(o.b)) if (/^(ui|act|spell|slot):[\w-]{1,40}$/.test(id) && (v === null || kbOk(v))) KB.cache[id] = v; } catch (_) { }
+  const k = kbStoreKey(); if (!k) return {}; if (KB.cache && KB.key === k) return KB.cache; KB.key = k; KB.cache = {}; KB.s = {};
+  try {
+    const o = JSON.parse(localStorage.getItem(k) || 'null');
+    if (o && o.v === 1) for (const [from, to] of [[o.b, KB.cache], [o.s, KB.s]]) if (from && typeof from === 'object') for (const [id, v] of Object.entries(from)) if (/^(ui|act|spell|slot|vis|mv|tgt|eq|pad):[\w-]{1,40}$/.test(id) && (v === null || kbOkShape(v, id))) to[id] = v;
+  } catch (_) { }
   return KB.cache;
 }
+const kbLoad2 = () => { kbLoad(); return KB.s || (KB.s = {}); };   // the second keys
 function kbSave() {   // false when the browser refused the write (storage full or blocked): the change works until a reload, and the panel says so
   const k = kbStoreKey(); if (!k || !KB.cache) return true;
-  try { localStorage.setItem(k, JSON.stringify({ v: 1, b: KB.cache })); return true; } catch (_) { KB.msg = 'This browser would not save the key (storage full or blocked). It works until you reload.'; return false; }
+  try { localStorage.setItem(k, JSON.stringify({ v: 1, b: KB.cache, s: KB.s || {} })); return true; } catch (_) { KB.msg = 'This browser would not save the key (storage full or blocked). It works until you reload.'; return false; }
 }
-function kbDefs() {   // every bindable action: [id, name, defaultKey, group, fixed]
-  const out = [...KB_WIN.map(a => [...a, 'Windows']), ...KB_ACT.map(a => [...a, 'Actions']), ...KB_FIXED.map(a => [...a, 'Fixed keys', true])];
-  for (let i = 1; i <= HOTBAR_SLOTS; i++) out.push(['slot:' + i, 'Hotbar slot ' + i + ' (bar ' + Math.ceil(i / 3) + ', ' + ((i - 1) % 3 + 1) + ')', null, 'Hotbar']);
-  try { for (const sp of MG.SPELLS) if (knownSpells().has(sp.id)) out.push(['spell:' + sp.id, sp.n, null, 'Spells']); } catch (_) { }
-  try { for (const [id, n] of ABIL_LIST) if (ABIL[id] || ['hide', 'track', 'meditate'].includes(id)) out.push(['act:' + id, n.replace(/ \(.*\)$/, ''), null, 'Abilities']); } catch (_) { }
+const KB_PETS = new Set(['tame', 'lore', 'vet', 'feed', 'herd', 'callpet', 'freepet']), KB_MAGE = new Set(['meditate', 'evalint']), KB_CONS = new Set(['bandother']), KB_COMBAT = new Set(['poison']);
+const KB_CAT_OF = { 'act:cycle': 'Targeting', 'act:interact': 'Interaction', 'act:firstaid': 'Consumables', 'act:ride': 'Mounts', 'act:arm': 'Combat', 'act:war': 'Combat' };
+function kbCatOf(id) {   // the Controls category an action belongs to
+  if (KB_CAT_OF[id]) return KB_CAT_OF[id]; const i = id.indexOf(':'), k = id.slice(0, i), w = id.slice(i + 1);
+  if (k === 'mv') return 'Movement'; if (k === 'ui') return 'Interface'; if (k === 'slot' || k === 'vis') return 'Action bars'; if (k === 'spell') return 'Magery'; if (k === 'tgt') return 'Targeting'; if (k === 'eq') return 'Equipment';
+  if (KB_PETS.has(w)) return 'Pets'; if (KB_MAGE.has(w)) return 'Magery'; if (KB_CONS.has(w)) return 'Consumables'; if (KB_COMBAT.has(w)) return 'Combat'; return 'Skills';
+}
+const KB_CATS = ['Movement', 'Combat', 'Targeting', 'Magery', 'Skills', 'Equipment', 'Consumables', 'Crafting', 'Gathering', 'Pets', 'Mounts', 'Interaction', 'Interface', 'Action bars'];   // the order of the chips; a category with no action yet is not shown
+function kbDefs() {   // every bindable action: [id, name, defaultKey, category, fixed, defaultSecondKey]
+  const out = [];
+  for (const [d, n, k1] of KB_DIRS) out.push(['mv:' + d, 'Walk ' + n, k1, 'Movement', false, KB_DEF2['mv:' + d]]);
+  out.push(['mv:sprint', 'Run (hold, or toggle in the options below)', 'shift', 'Movement', false, null]);
+  for (const a of [...KB_WIN, ...KB_ACT, ...KB_FIXED]) out.push([a[0], a[1], a[2], kbCatOf(a[0]), KB_FIXED.includes(a), null]);
+  for (let i = 1; i <= HOTBAR_SLOTS; i++) out.push(['slot:' + i, 'Hotbar slot ' + i + ' (bar ' + Math.ceil(i / 3) + ', ' + ((i - 1) % 3 + 1) + ')', null, 'Action bars', false, null]);
+  try { for (const sp of MG.SPELLS) if (knownSpells().has(sp.id)) out.push(['spell:' + sp.id, sp.n, null, 'Magery', false, null]); } catch (_) { }
+  try { for (const [id, n] of ABIL_LIST) if (ABIL[id] || ['hide', 'track', 'meditate'].includes(id)) out.push(['act:' + id, n.replace(/ \(.*\)$/, ''), null, kbCatOf('act:' + id), false, null]); } catch (_) { }
   return out;
 }
-function kbKeyOf(id, def) { const b = kbLoad(); return Object.prototype.hasOwnProperty.call(b, id) ? b[id] : def; }
+function kbKeyAt(id, def, n) { const b = n ? kbLoad2() : kbLoad(); return Object.prototype.hasOwnProperty.call(b, id) ? b[id] : (n ? (KB_DEF2[id] || null) : def); }   // the key now on an action: n 0 first, 1 second
+function kbKeyOf(id, def) { return kbKeyAt(id, def, 0); }
+function kbKeyOf2(id) { return kbKeyAt(id, null, 1); }
 /* chord -> action id. A binding you chose comes before any default, so a default never takes a key you gave to something else.
-   A direct binding stays with its action (a spell, an ability), never with a hotbar position. */
+   A direct binding stays with its action (a spell, an ability), never with a hotbar position. Both keys of an action count. */
 function kbMap() {
-  const m = {}, b = kbLoad(), defs = kbDefs(), fixed = new Set(KB_FIXED.map(f => f[0]));
-  for (const [id, v] of Object.entries(b)) if (v && !fixed.has(id) && !m[v]) m[v] = id;   // also a spell not in the book right now: pressing it says why it cannot be cast
-  for (const d of defs) { if (!d[4] && Object.prototype.hasOwnProperty.call(b, d[0])) continue; if (d[2] && !m[d[2]]) m[d[2]] = d[0]; }
+  const m = {}, b = kbLoad(), s = kbLoad2(), defs = kbDefs(), fixed = new Set(KB_FIXED.map(f => f[0]));
+  for (const st of [b, s]) for (const [id, v] of Object.entries(st)) if (v && !fixed.has(id) && !m[v]) m[v] = id;   // also a spell not in the book right now: pressing it says why it cannot be cast
+  for (const d of defs) {
+    if (!(!d[4] && Object.prototype.hasOwnProperty.call(b, d[0])) && d[2] && !m[d[2]]) m[d[2]] = d[0];
+    if (d[5] && !Object.prototype.hasOwnProperty.call(s, d[0]) && !m[d[5]]) m[d[5]] = d[0];
+  }
   return m;
 }
-function kbOwner(key, except) { const m = kbMap(); return m[key] && m[key] !== except ? m[key] : null; }
+/* who holds a chord: { id, n } or null (n: which of its keys) */
+function kbHolder(key) {
+  const defs = kbDefs(), b = kbLoad(), s = kbLoad2();
+  for (const [n, st] of [[0, b], [1, s]]) for (const [id, v] of Object.entries(st)) if (v === key) return { id, n };
+  for (const d of defs) {
+    if (d[2] === key && (d[4] || !Object.prototype.hasOwnProperty.call(b, d[0]))) return { id: d[0], n: 0 };
+    if (d[5] === key && !Object.prototype.hasOwnProperty.call(s, d[0])) return { id: d[0], n: 1 };
+  }
+  return null;
+}
+function kbOwner(key, except) { const h = kbHolder(key); return h && h.id !== except ? h.id : null; }
 function kbName(id) { const d = kbDefs().find(x => x[0] === id); return d ? d[1] : id; }
-function kbAssign(id, key, force) {   // returns '' when done, or a message when it needs a second press
-  if (key === null) { kbLoad()[id] = null; kbSave(); return ''; }
-  if (!kbOk(key)) return kbLabel(key) ? kbLabel(key) + ' cannot be assigned' + (KB_BROWSER.has(key) ? ' (the browser keeps it).' : '.') : 'That key cannot be assigned.';
-  const o = kbOwner(key, id);
-  if (o && !force) { KB.conflict = { id, key, other: o }; return kbLabel(key) + ' already opens ' + kbName(o) + '.'; }
-  if (o) kbLoad()[o] = null;
-  kbLoad()[id] = key; kbSave(); KB.conflict = null; return '';
+const kbMvLeft = id => [kbKeyAt(id, KB_DIRS.find(d => 'mv:' + d[0] === id)[2], 0), kbKeyAt(id, null, 1)].filter(Boolean).length;   // keys a walking direction has
+const kbDirName = id => 'walking ' + KB_DIRS.find(d => 'mv:' + d[0] === id)[1];
+function kbSet(id, n, v) { (n ? kbLoad2() : kbLoad())[id] = v; }
+/* give an action a key (n 0 first key, 1 second), or null to clear it. Returns '' when done, or a message; a key somebody else holds is only taken when force is true
+   (the panel asks with Replace or Cancel first). Walking always keeps at least one key per direction. */
+function kbAssign(id, key, force, n) {
+  n = n ? 1 : 0; KB.conflict = null;
+  if (key === null) {
+    if (KB_MV.test(id) && kbKeyAt(id, KB_DIRS.find(d => 'mv:' + d[0] === id)[2], n) && kbMvLeft(id) <= 1) return 'That is the only key for ' + kbDirName(id) + '. Give it another key first.';
+    kbSet(id, n, null); kbSave(); return '';
+  }
+  if (!kbOk(key, id)) return kbLabel(key) ? kbLabel(key) + ' cannot be assigned' + (KB_BROWSER.has(key) ? ' (the browser keeps it).' : kbMoveBases().has((kbSplit(key) || {}).base) && !KB_MV.test(id) ? ' (Shift with a walking key is running; Ctrl or Alt with it are free).' : '.') : 'That key cannot be assigned.';
+  const h = kbHolder(key);
+  if (h && h.id === id && h.n === n) { kbSave(); return ''; }   // already there
+  if (h && h.id === id) return kbLabel(key) + ' is already this action\'s ' + (h.n ? 'second' : 'first') + ' key.';
+  if (h && !force) { KB.conflict = { id, key, n, other: h.id, on: h.n }; return kbLabel(key) + ' already ' + (KB_MV.test(h.id) ? 'walks: ' : 'opens ') + kbName(h.id) + '.'; }
+  if (h) {
+    if (KB_MV.test(h.id) && kbMvLeft(h.id) <= 1) return 'That is the only key for ' + kbDirName(h.id) + '. Give that direction another key first.';
+    kbSet(h.id, h.n, null);
+  }
+  kbSet(id, n, key); kbSave(); return '';
 }
 /* ---------- the resolver: which action, if any, a key press is ---------- */
 function inputResolve(e) {
@@ -28612,7 +28689,7 @@ function inputResolve(e) {
   const c = kbChord(e); if (!c) return null;
   const m = kbMap(); let id = m[c];
   if (!id && e.shiftKey && !e.ctrlKey && !e.altKey) id = m[c.slice(6)];   // Shift runs: a plain binding still works while running
-  if (!id) return null;
+  if (!id || id.startsWith('mv:')) return null;   // walking and running are held keys, read by the key handlers themselves (src/game.js keyMove)
   if (id === 'act:arm' && t && t.closest && t.closest('button,a,[role=button]')) return null;   // Space presses a focused button
   if (typeof SCREEN !== 'undefined' && SCREEN && !(SCREEN === 'map' && id === 'ui:map') && id !== 'act:war') return null;   // on the map only the map key (whatever it is) closes it
   return id;
@@ -28672,45 +28749,108 @@ function inputOnline(id) {
   if (kind === 'spell') return castSlot(what);   // magic.js castSlot -> owCast when online
   if (kind === 'act') return owRunEntry({ k: 'act', id: what });
 }
-/* choosing a key: the next key press goes to the row being edited */
+/* walking and running read these from the key handlers (src/game.js, and the online capture in src/online.js) */
+function kbMoveDir(e) {   // 'u' 'd' 'l' 'r' for a key press that walks (Shift, Ctrl and Alt chords never do), else null
+  if (e.ctrlKey || e.altKey || e.metaKey) return null; const b = kbBase(e); if (!b) return null;
+  for (const [d, , k1, k2] of KB_DIRS) if (b === kbKeyAt('mv:' + d, k1, 0) || b === kbKeyAt('mv:' + d, null, 1)) return d;
+  return null;
+}
+function kbSprintHit(e) {   // is this key event one of the run keys
+  for (const v of [kbKeyAt('mv:sprint', 'shift', 0), kbKeyAt('mv:sprint', null, 1)]) {
+    if (!v) continue; if (KB_MODKEY[v]) { if (e.key === KB_MODKEY[v]) return true; } else if (!e.ctrlKey && !e.altKey && !e.metaKey && kbBase(e) === v) return true;
+  }
+  return false;
+}
+/* choosing a key: the next key press (or middle / side mouse button) goes to the key box being edited */
+function kbCapture(e, k) {   // k: the chord, or '' when the press is no chord; handles Escape, Delete and the take-over question
+  const id = KB.listen, n = KB.n;
+  if (e.key === 'Escape') { KB.listen = null; KB.conflict = null; KB.msg = ''; }
+  else if (e.key === 'Backspace' || e.key === 'Delete') { KB.listen = null; KB.msg = kbAssign(id, null, false, n); }
+  else {
+    const msg = k ? kbAssign(id, k, false, n) : 'That key cannot be assigned.';
+    if (msg) { KB.msg = msg; if (KB.conflict) KB.listen = null; } else { KB.msg = ''; KB.listen = null; }
+  }
+  if (PANEL === 'keys') renderPanel();
+}
 addEventListener('keydown', e => {
   if (!P || !kbListening()) return;
   e.preventDefault(); e.stopImmediatePropagation();
-  if (KB_MODS.has(e.key) || e.repeat) return;   // a modifier alone waits for the key; a held key never confirms a take-over
-  const id = KB.listen;
-  if (e.key === 'Escape') { KB.listen = null; KB.conflict = null; KB.msg = ''; }
-  else if (e.key === 'Backspace' || e.key === 'Delete') { KB.listen = null; kbAssign(id, null); KB.msg = ''; }
-  else {
-    const k = kbChord(e);
-    const force = KB.conflict && KB.conflict.id === id && KB.conflict.key === k;
-    const msg = k ? kbAssign(id, k, force) : 'That key cannot be assigned.';
-    KB.msg = msg ? msg + (KB.conflict ? ' Press it again to take it over.' : '') : (KB.msg || ''); if (!msg) KB.listen = null;
-  }
-  if (PANEL === 'keys') renderPanel();
+  if (e.repeat) return;   // a held key never chooses anything
+  if (KB_MODS.has(e.key)) { if (KB.listen === 'mv:sprint' && KB_MODKEY_REV[e.key]) { const msg = kbAssign('mv:sprint', KB_MODKEY_REV[e.key], false, KB.n); KB.msg = msg; if (!msg || !KB.conflict) { if (!msg) KB.listen = null; } else KB.listen = null; if (PANEL === 'keys') renderPanel(); } return; }   // a modifier alone waits for the key (only the run key may be one)
+  kbCapture(e, kbChord(e));
 }, true);
-function keysPanel() {
-  const defs = kbDefs(); let h = `<p class="note">Choose a key for a window, a spell, a skill ability or a hotbar slot. Click a key box, then press the key you want; Shift, Ctrl and Alt combinations work (Shift+G). Backspace clears it, Escape cancels. Keys are saved for this character on this device and never work while you type. Fixed: W A S D and arrows move, Shift runs, Space arms, Tab switches War/Peace, 1 2 3 use the visible hotbar slots. Next target: ${kbKeyOf('act:cycle', 'q') ? esc(kbLabel(kbKeyOf('act:cycle', 'q'))) : 'no key'} (change it below).</p>`;
-  if (KB.msg) h += `<p class="note warn" role="alert">${esc(KB.msg)}</p>`;
-  let g = '';
-  for (const [id, n, def, grp, fixed] of defs) {
-    if (grp !== g) { g = grp; h += `<div class="sec">${grp}</div>`; }
-    const k = kbKeyOf(id, def), on = KB.listen === id;
-    if (fixed) { h += `<div class="optrow"><span class="nm">${esc(n)}</span><span class="note">${esc(kbLabel(def))}</span></div>`; continue; }
-    h += `<div class="optrow"><span class="nm">${esc(n)}</span><span><button class="btn sm kbkey ${on ? 'ac' : ''}" data-a="kbset" data-id="${id}" aria-label="Key for ${esc(n)}: ${k ? esc(kbLabel(k)) : 'none'}">${on ? 'Press a key…' : k ? esc(kbLabel(k)) : 'None'}</button>${k && !on ? `<button class="btn sm" data-a="kbclear" data-id="${id}" aria-label="Clear key for ${esc(n)}">×</button>` : ''}</span></div>`;
+const KB_MODKEY_REV = { Shift: 'shift', Control: 'ctrl', Alt: 'alt' };
+addEventListener('pointerdown', e => {   // pointer events: the world's own pointerdown handler holds back the old mouse events
+  if (!P || e.pointerType !== 'mouse' || (e.button !== 1 && e.button !== 3 && e.button !== 4)) return;
+  if (kbListening()) { e.preventDefault(); e.stopImmediatePropagation(); kbCapture(e, kbChord(e)); return; }
+  const id = inputResolve(e); if (!id) return;
+  e.preventDefault(); inputRun(id, 'mouse');
+}, true);
+for (const ev of ['mouseup', 'auxclick', 'pointerup']) addEventListener(ev, e => { if (P && (e.button === 1 || e.button === 3 || e.button === 4) && (kbListening() || kbMap()[kbChord(e)])) e.preventDefault(); }, true);   // the browser's own middle-click scroll and back / forward steps stay off a mouse button you gave to the game
+const KB_CATS_SHOWN = defs => KB_CATS.filter(c => defs.some(d => d[3] === c));
+const kbKeyBtn = (d, n) => {
+  const [id, name, def1, , , def2] = d, v = n ? kbKeyAt(id, null, 1) : kbKeyAt(id, def1, 0), on = KB.listen === id && KB.n === n;
+  return `<button class="btn sm kbkey ${on ? 'ac' : ''}" data-a="kbset" data-id="${id}" data-n="${n}" aria-label="${n ? 'Second' : 'First'} key for ${esc(name)}: ${v ? esc(kbLabel(v)) : 'none'}">${on ? 'Press a key…' : v ? esc(kbLabel(v)) : (n ? '+' : '—')}</button>`
+    + (v && !on ? `<button class="btn sm kbx" data-a="kbclear" data-id="${id}" data-n="${n}" aria-label="Clear the ${n ? 'second' : 'first'} key for ${esc(name)}" title="Clear">×</button>` : '');
+};
+function kbMatches(d, q) {
+  if (!q) return true; q = q.toLowerCase().trim(); if (d[1].toLowerCase().includes(q) || d[3].toLowerCase().includes(q)) return true;
+  return [kbKeyAt(d[0], d[2], 0), kbKeyAt(d[0], null, 1)].some(v => v && (kbLabel(v).toLowerCase().includes(q) || v.includes(q)));
+}
+function kbListHtml(defs) {
+  const q = KB.q.trim(), cat = KB.cat, rng = (k, n, lo, hi, def, note) => { const v = Math.round((SETTINGS[k] === undefined ? def : SETTINGS[k]) * 100);
+    return `<div class="optrow"><span class="nm">${n}<br><span class="note">${note}</span></span><input type="range" min="${lo}" max="${hi}" step="1" data-kbpad="${k}" value="${v}" aria-label="${n}"><span class="note kbpct">${v}%</span></div>`; };
+  let h = '';
+  if (!q && (cat === 'All' || cat === 'Movement')) {
+    h += '<div class="sec">Running</div>' + `<div class="optrow"><span class="nm">Run key<br><span class="note">Hold it to run, or press it once to switch running on and off (the Sprint button does the same). Running still costs stamina.</span></span><span class="seg" role="group">${btn('kbsprint', 'Hold', { v: 0 }, SETTINGS.sprintToggle ? '' : 'ac')}${btn('kbsprint', 'Toggle', { v: 1 }, SETTINGS.sprintToggle ? 'ac' : '')}</span></div>`;
+    h += `<div class="optrow"><span class="nm">Stick sprint<br><span class="note">Pushing the touch or controller stick all the way runs.</span></span>${btn('sprintt', SETTINGS.stickSprint ? 'On' : 'Off', {}, SETTINGS.stickSprint ? 'ac' : '')}</div>`;
   }
-  if (!defs.some(d => d[3] === 'Spells')) h += '<div class="sec">Spells</div><p class="note">Spells in your spellbook appear here.</p>';
-  if (typeof GP_HELP !== 'undefined') h += '<div class="sec">Controller</div><p class="note">' + (GP.on ? 'Controller connected.' : 'Connect a controller (Steam Deck, Xbox, PlayStation) and press any button.') + ' Each button runs the same action as its key, wherever that key is.</p>' + GP_HELP.map(([b, n]) => `<div class="optrow"><span class="nm">${esc(n)}</span><span class="note">${esc(b)}</span></div>`).join('');
-  h += `<div class="sec">Reset</div><div class="grid2">${btn('kbreset', 'Back to default keys')}${btn('open', 'Back to Options', { p: 'menu' })}</div>`;
-  return ['Key bindings', h];
+  let g = '', n = 0;
+  for (const d of defs) {
+    if (cat !== 'All' && d[3] !== cat) continue; if (!kbMatches(d, q)) continue; n++;
+    if (d[3] !== g) { g = d[3]; h += `<div class="sec">${esc(g)}</div>`; }
+    if (d[4]) { h += `<div class="optrow"><span class="nm">${esc(d[1])}</span><span class="note">${esc(kbLabel(d[2]))} (fixed)</span></div>`; continue; }
+    h += `<div class="optrow"><span class="nm">${esc(d[1])}</span><span class="kbbtns">${kbKeyBtn(d, 0)}${kbKeyBtn(d, 1)}</span></div>`;
+  }
+  if (!n && !(cat === 'Gamepad' && !q)) h += `<p class="note">${q ? 'Nothing matches “' + esc(q) + '”.' : 'Nothing to bind here yet.'}</p>`;
+  if (cat === 'Magery' && !q && !defs.some(d => d[3] === 'Magery' && d[0].startsWith('spell:'))) h += '<p class="note">Spells in your spellbook appear here.</p>';
+  if (!q && (cat === 'All' || cat === 'Gamepad')) {
+    h += '<div class="sec">Gamepad</div>' + rng('padDead', 'Left stick dead zone', 5, 50, .22, 'How far the stick must move before you walk. Raise it if the character drifts.')
+      + rng('padDeadR', 'Right stick (menus) threshold', 30, 90, .6, 'How far the right stick must move to step through a window.');
+    if (typeof GP_HELP !== 'undefined') h += '<p class="note">' + (GP.on ? 'Controller connected.' : 'Connect a controller (Steam Deck, Xbox, PlayStation) and press any button.') + ' Each button runs the same action as its key, wherever that key is.</p>' + GP_HELP.map(([b, nm]) => `<div class="optrow"><span class="nm">${esc(nm)}</span><span class="note">${esc(b)}</span></div>`).join('');
+  }
+  return h;
+}
+function keysPanel() {
+  const defs = kbDefs(), cats = ['All', ...KB_CATS_SHOWN(defs), 'Gamepad']; if (!cats.includes(KB.cat)) KB.cat = 'All';
+  let h = `<p class="note">Give any action a first and a second key: click a key box, then press the key (Shift, Ctrl and Alt combinations, the number pad, F keys, the middle and side mouse buttons all work). Backspace clears it, Escape cancels. Keys are saved for this character on this device, and never work while you type. Fixed: Space arms, Tab switches War/Peace, 1 2 3 use the visible hotbar slots; the right mouse button walks. Next target: ${kbKeyOf('act:cycle', 'q') ? esc(kbLabel(kbKeyOf('act:cycle', 'q'))) : 'no key'} (change it below).</p>`;
+  if (KB.msg && !KB.conflict) h += `<p class="note warn" role="alert">${esc(KB.msg)}</p>`;
+  if (KB.conflict) { const c = KB.conflict; h += `<div class="kbconf" role="alert"><span>${esc(KB.msg)} Give it to <b>${esc(kbName(c.id))}</b> instead?</span><span>${btn('kbreplace', 'Replace')}${btn('kbcancel', 'Cancel')}</span></div>`; }
+  h += `<div class="kbtools"><input type="search" class="kbq" data-kbq="1" value="${esc(KB.q)}" placeholder="Search an action or a key" aria-label="Search an action or a key" maxlength="40" autocomplete="off"></div>`;
+  h += `<div class="seg kbchips" role="group">${cats.map(c => btn('kbcat', c, { v: c }, KB.cat === c ? 'ac' : '')).join('')}</div>`;
+  h += `<div id="kbList">${kbListHtml(defs)}</div>`;
+  h += `<div class="sec">Reset</div><div class="grid2">${KB.cat !== 'All' && KB.cat !== 'Gamepad' ? btn('kbresetcat', 'Reset ' + esc(KB.cat)) : ''}${btn('kbreset', 'Back to default keys')}${btn('open', 'Back to Options', { p: 'menu' })}</div>`;
+  return ['Controls', h];
 }
 Object.assign(ACT, {
-  kbset: d => { KB.listen = KB.listen === d.id ? null : d.id; KB.conflict = null; KB.msg = ''; resetInput(); renderPanel(); },   // a held walk stops while a key is chosen
-  kbclear: d => { kbAssign(d.id, null); KB.msg = ''; renderPanel(); },
-  kbreset: () => { KB.cache = {}; KB.msg = ''; kbSave(); KB.listen = null; KB.conflict = null; renderPanel(); },
+  kbset: d => { const n = +d.n ? 1 : 0, same = KB.listen === d.id && KB.n === n; KB.listen = same ? null : d.id; KB.n = n; KB.conflict = null; KB.msg = ''; resetInput(); renderPanel(); },   // a held walk stops while a key is chosen
+  kbclear: d => { KB.msg = kbAssign(d.id, null, false, +d.n ? 1 : 0); KB.listen = null; renderPanel(); },
+  kbreplace: () => { const c = KB.conflict; KB.conflict = null; KB.msg = c ? kbAssign(c.id, c.key, true, c.n) : ''; resetInput(); renderPanel(); },
+  kbcancel: () => { KB.conflict = null; KB.msg = ''; renderPanel(); },
+  kbcat: d => { KB.cat = d.v; renderPanel(); },
+  kbsprint: d => { SETTINGS.sprintToggle = !!+d.v; saveSettings(); resetInput(); renderPanel(); },
+  kbresetcat: () => { const b = kbLoad(), s = kbLoad2(); for (const d of kbDefs()) if (d[3] === KB.cat && !d[4]) { delete b[d[0]]; delete s[d[0]]; } if (KB.cat === 'Movement') { delete SETTINGS.sprintToggle; saveSettings(); } kbSave(); KB.conflict = null; KB.msg = ''; KB.listen = null; resetInput(); renderPanel(); },
+  kbreset: () => { KB.cache = {}; KB.s = {}; KB.msg = ''; kbSave(); KB.listen = null; KB.conflict = null; delete SETTINGS.sprintToggle; delete SETTINGS.padDead; delete SETTINGS.padDeadR; saveSettings(); resetInput(); renderPanel(); },
+});
+/* the search box and the stick sliders: only the list is redrawn, so the box keeps its focus */
+document.addEventListener('input', e => {
+  const t = e.target; if (!t || !t.dataset) return;
+  if (t.dataset.kbq) { KB.q = t.value.slice(0, 40); const l = $('#kbList'); if (l) l.innerHTML = kbListHtml(kbDefs()); }
+  else if (t.dataset.kbpad) { const v = Math.max(.05, Math.min(.9, (+t.value || 0) / 100)); SETTINGS[t.dataset.kbpad] = v; saveSettings(); const o = t.nextElementSibling; if (o) o.textContent = Math.round(v * 100) + '%'; }
 });
 /* leaving the panel or switching character drops any half-finished choice */
-{ const base = closePanel; closePanel = function () { KB.listen = null; KB.conflict = null; KB.msg = ''; return base.apply(this, arguments); }; }
-if (window.__SF) Object.assign(window.__SF, { KB, INPUT, kbMap, kbAssign, kbKeyOf, kbLoad, kbDefs, kbChord, kbLabel, kbOk, inputResolve, inputRun });
+{ const base = closePanel; closePanel = function () { KB.listen = null; KB.conflict = null; KB.msg = ''; KB.q = ''; return base.apply(this, arguments); }; }
+if (window.__SF) Object.assign(window.__SF, { KB, INPUT, KEYS, RMB, kbMap, kbAssign, kbKeyOf, kbKeyOf2, kbHolder, kbLoad, kbDefs, kbChord, kbLabel, kbOk, kbMoveDir, kbSprintHit, inputResolve, inputRun });
 /* ---------- controllers (Steam Deck and any standard gamepad), presentation and input only ----------
    The Gamepad API in the UO spirit: the left stick walks (the same intent as the touch stick, so online play sends the same
    moves), and every button runs the same action as the key the game already has for it (src/keys.js inputRun: one adapter,
@@ -28724,7 +28864,8 @@ if (window.__SF) Object.assign(window.__SF, { KB, INPUT, kbMap, kbAssign, kbKeyO
    Windows never take the left stick away: you keep walking with a window open, as with W A S D. Nothing here is saved
    except the one-off Handheld interface size the first time a Steam Deck's own controller is seen on a small screen. */
 var GP = { mode: 'kb', lastIn: 0, sig: '', fr: null, skey: '', hintKey: '', on: false, id: '', idx: -1, x: 0, y: 0, run: false, prev: [], held: {}, rs: 0, rsT: 0, focus: null, told: false, pads: 0 };
-const GP_DEAD = .22, GP_RS = .6, GP_REPEAT = 220;
+const GP_REPEAT = 220;
+const gpDead = () => Math.max(.05, Math.min(.6, SETTINGS.padDead === undefined ? .22 : +SETTINGS.padDead || .22)), gpRs = () => Math.max(.3, Math.min(.9, SETTINGS.padDeadR === undefined ? .6 : +SETTINGS.padDeadR || .6));   // Options > Controls > Gamepad
 const GP_NAV_SEL = 'button:not([disabled]),[data-a],a[href],input:not([type=hidden]),select,textarea,[tabindex]:not([tabindex="-1"])';
 const gpDeck = id => /steam deck|28de|valve/i.test(id || '');
 const gpKey = (id, def) => { try { const k = typeof kbKeyOf === 'function' ? kbKeyOf(id, def) : def; return k || null; } catch (_) { return def; } };
@@ -28803,7 +28944,7 @@ function gpRelease(i) { const k = GP.held[i]; if (k) { delete GP.held[i]; gpSend
 function gpFirst(pad) {
   GP.told = true; const deck = gpDeck(pad.id);
   if (deck && Math.min(screen.width, screen.height) <= 800 && SETTINGS.uiScale === undefined && typeof UI_SCALES !== 'undefined' && UI_SCALES.includes(1.3)) { SETTINGS.uiScale = 1.3; saveSettings(); try { applyUiScale(); placeAll(false); } catch (_) { } }
-  if (P) log('Controller ready: left stick walks, A interacts, X attacks, Y War / Peace, RT next target, LB / RB backpack and character, B goes back. Options > Key bindings lists every button.' + (deck && uiScale() === 1.3 ? ' Interface size is set to Handheld (Options).' : ''), '#9fd0ff');
+  if (P) log('Controller ready: left stick walks, A interacts, X attacks, Y War / Peace, RT next target, LB / RB backpack and character, B goes back. Options > Controls lists every button.' + (deck && uiScale() === 1.3 ? ' Interface size is set to Handheld (Options).' : ''), '#9fd0ff');
 }
 function gpPoll() {
   let pads = []; try { pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; } catch (_) { }
@@ -28812,13 +28953,13 @@ function gpPoll() {
   if (!GP.on || GP.idx !== pad.index) { GP.on = true; GP.idx = pad.index; GP.id = pad.id; GP.prev = []; document.body.classList.add('gp'); }
   if (!GP.told && P) gpFirst(pad);
   const ax = pad.axes[0] || 0, ay = pad.axes[1] || 0, m = Math.hypot(ax, ay);
-  if (m > GP_DEAD) { const k = Math.min(1, (m - GP_DEAD) / (1 - GP_DEAD - .05)) / m; GP.x = ax * k; GP.y = ay * k; } else { GP.x = 0; GP.y = 0; }
+  const gd = gpDead(); if (m > gd) { const k = Math.min(1, (m - gd) / (1 - gd - .05)) / m; GP.x = ax * k; GP.y = ay * k; } else { GP.x = 0; GP.y = 0; }
   const bv = j => { const b = pad.buttons[j]; return b ? (typeof b === 'object' ? b.pressed || b.value > .5 : b > .5) : false; };
   GP.run = bv(6);
   for (let j = 0; j < pad.buttons.length && j < 17; j++) { const now = bv(j), was = !!GP.prev[j]; if (now && !was) { GP.lastIn = performance.now(); GP.mode = 'pad'; gpPress(j); } else if (!now && was) gpRelease(j); GP.prev[j] = now; }
   const rx = pad.axes[2] || 0, ry = pad.axes[3] || 0, t = performance.now();   // right stick: the window highlight, with a repeat while held
-  if (m > GP_DEAD || Math.hypot(rx, ry) > GP_DEAD) { GP.lastIn = t; GP.mode = 'pad'; }
-  if (Math.hypot(rx, ry) > GP_RS) { const dx = Math.abs(rx) >= Math.abs(ry) ? Math.sign(rx) : 0, dy = dx ? 0 : Math.sign(ry); if (!GP.rs || t - GP.rsT > GP_REPEAT) { gpNav(dx, dy); GP.rsT = t; } GP.rs = 1; } else GP.rs = 0;
+  if (m > gd || Math.hypot(rx, ry) > gd) { GP.lastIn = t; GP.mode = 'pad'; }
+  if (Math.hypot(rx, ry) > gpRs()) { const dx = Math.abs(rx) >= Math.abs(ry) ? Math.sign(rx) : 0, dy = dx ? 0 : Math.sign(ry); if (!GP.rs || t - GP.rsT > GP_REPEAT) { gpNav(dx, dy); GP.rsT = t; } GP.rs = 1; } else GP.rs = 0;
   const sc = gpScope();
   if (GP.focus && (!document.contains(GP.focus) || !sc || !sc.contains(GP.focus))) {
     const old = GP.focus, same = sc && GP.skey === sc.id + ':' + (sc.dataset.kind || ''); GP.focus = null; if (old) old.classList.remove('gpf');
@@ -32061,7 +32202,7 @@ const OW_ACTIONS = new Set(['sprint', 'map', 'mapfit', 'mapall', 'scrclose', 'ro
    the lesson length) or already speaks to the server itself when online (ships: src/ships.js shipOn*; vendors: src/vendors-ui.js vnSend).
    The click filter below holds every action it does not know, so these never ran online: no ship could be placed, no vendor hired or
    bought from, no book or dye tub opened, and a phone could not speak. A new online-aware button goes here (or into its own set). */
-const OW_PAGE_ACTS = new Set(['speak', 'ctkind', 'trto', 'skview', 'skgrp', 'bagstyle', 'chardetails', 'csub', 'jtab', 'ipclose', 'ipcmp', 'ipmore', 'kbset', 'dsread',
+const OW_PAGE_ACTS = new Set(['speak', 'ctkind', 'trto', 'skview', 'skgrp', 'bagstyle', 'chardetails', 'csub', 'jtab', 'ipclose', 'ipcmp', 'ipmore', 'kbset', 'kbclear', 'kbreplace', 'kbcancel', 'kbcat', 'kbsprint', 'kbresetcat', 'kbreset', 'dsread',
   'dtub', 'bopen', 'bgo', 'dgwear', 'dgoff', 'kopen',   // CRAFT-09: opening a potion keg (the pours and draws are OW_KEG_ACTS)
     // SBX-6: disguise kits (src/disguise-ui.js sends item { op: 'disguise' | 'undisguise' } itself)
     // UOR-1c / UOR-9b: opening a dye tub or a book, turning its pages (the writes are OW_DYEBOOK_ACTS)
@@ -34282,10 +34423,11 @@ function owLeave() { const L = ONW && ONW.L; if (L) { L.stop = true; try { if (L
 /* online, only walking is live: other keys and HUD actions are held back here, before the offline handlers see them */
 addEventListener('keydown', e => { if (!ONW || e.target.matches('input,select,textarea') || e.target.isContentEditable) return;
   if (typeof HSU !== 'undefined' && HSU.on && /^(r|R|Enter|\[|\])$/.test(e.key)) return;   // placing a house: Turn (R), Place (Enter), the rod's plans ([ ]) belong to src/housing-ui.js, registered after this
+  if (typeof kbMoveDir === 'function' && (kbMoveDir(e) || kbSprintHit(e))) return;   // walking and running keys (Options > Controls) pass, whatever they are
   if (typeof inputResolve === 'function' && inputResolve(e)) return;   // controls stage 1: a binding (every spell, ability, window, slot, Q, F, E, R, Space, Tab, 1 2 3) goes on to the game's key handler, whose resolver runs it through its online adapter (src/keys.js inputOnline): never an offline rule
   if (ONW.items && (e.key === 'i' || e.key === 'I') && !e.ctrlKey && !e.metaKey && !e.altKey) { e.stopImmediatePropagation(); e.preventDefault(); if (!e.repeat) uiOpen('bag'); refreshHud(); return; }   // I: the backpack too, online
   if (ONW.combat && e.key === 'Escape') { e.stopImmediatePropagation(); e.preventDefault(); if (P.prep || P.held || P.meditating) owCancelCast(); else P.sel = null; return; }
-  if (!OW_KEYS.has(e.key)) e.stopImmediatePropagation(); }, true);   // online, only walking and the bound keys are live: other keys are held back here, before the offline handlers see them
+  if (!OW_KEYS.has(e.key) && !kbMoveDir(e) && !kbSprintHit(e)) e.stopImmediatePropagation(); }, true);   // online, only walking and the bound keys are live: other keys are held back here, before the offline handlers see them
 document.addEventListener('click', e => {
   if (!ONW) return; const ow = e.target.closest('[data-ow]'); if (ow) { e.preventDefault(); e.stopImmediatePropagation(); if (ow.dataset.ow === 'leave') owLeave(); else if (ow.dataset.ow === 'opts') { try { uiOpen('menu'); } catch (x) { console.error(x); } } else if (ow.dataset.ow === 'spells') { try { openPanel('spells'); } catch (x) { console.error(x); } } else if (ow.dataset.ow === 'res-shrine') owSend('resurrect', { at: 'shrine' }); else if (ow.dataset.ow === 'res-bound') owSend('resurrect', { at: 'bound' }); else if (ow.dataset.ow === 'report') lawReport(); return; }   // the PvP law: report a murderer
   const fb = e.target.closest('[data-a]'); if (fb && fb.dataset.a === 'atk' && ONW.combat) { e.preventDefault(); e.stopImmediatePropagation(); owToggleArm(); return; }

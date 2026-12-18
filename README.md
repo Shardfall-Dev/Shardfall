@@ -26,6 +26,22 @@ audit: `docs/audits/CONTROLS-ACTION-BAR-2026-12-17.md`).
 - Online Bandage other no longer picks the nearest stranger: select the player first.
 - Test: `tests/keys-smoke/input.py` (run by `tests/keys-smoke/run.py`); its online checks use a stand-in session (commands captured,
   no server).
+## vNEXT — Controls stages 2 and 3: rebind walking and running, and the Controls panel
+
+Stages C2 and C3 of the controls overhaul (`docs/design/CONTROLS_PROGRAMME.md`, details `docs/controls/KEYBOARD_BINDINGS.md`).
+
+- Options > Controls (was Key bindings): every action has a first and a second key; Shift / Ctrl / Alt combinations, number pad,
+  F keys, arrows, Home / End / Page Up / Page Down / Insert and the middle and side mouse buttons can be bound.
+- Walking is rebindable (W A S D and the arrows are only the defaults, each direction has two keys and always keeps one). The run key
+  is rebindable too (any plain key, or Shift / Ctrl / Alt alone) and can be hold or toggle (the Sprint button's rule and stamina).
+  Speed, collision, reconciliation and stamina are unchanged. Online, rebound walking and run keys pass the key filter.
+- A key someone else holds asks Replace or Cancel (a held repeat never confirms, no silent overwrite). Search by action or by key,
+  category chips, reset a category or everything.
+- Gamepad: left-stick dead zone and right-stick (menu) threshold sliders (Controls > Gamepad).
+- Never stuck: blur, hidden tab, chat, choosing a key, a changed binding, a controller unplugged and a right mouse button released
+  outside the window all stop walking.
+- Test: `tests/keys-smoke/controls.py` (run by `tests/keys-smoke/run.py`): browser, real key events; the online checks use a
+  stand-in session. Not run: real controller, phone, server.
 ## v0.321 — Camp trips and adventurers walk round fences (AI audit stage 6)
 
 - Online, a camp trip's leader walking a leg in sight now goes round a fence (the pets' walk, `followTo`, from the walks-home search budget, not raised) instead of sliding along it until the leg's 90 s run out; a packmate fallen more than 5 m behind its leader finds its way the same way, and on a trip the others keep up with their walking leader. An adventurer walking in sight goes round what is in its way (walkround.ts, the realm's small walk-round budget) instead of sliding until it gives its target up. Out of sight both still hop as before.

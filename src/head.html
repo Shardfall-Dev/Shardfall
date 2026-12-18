@@ -553,6 +553,12 @@ body.hh #me,body.hh #obj,body.hh #log,body.hh #act,body.hh #topr,body.hh #tgt,bo
 #ipop.slotpop{width:288px}#ipop .ipworn{display:flex;align-items:center;gap:8px;margin:2px 0 4px}#ipop .ipworn .bagico,#ipop .ipworn .bagglyph{flex:none;border:1px solid #6f5631;border-radius:4px;background-color:#1d140d}
 /* options */
 #panel .optrow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid rgba(176,141,74,.18)}#panel .optrow .nm{flex:1;min-width:0}#panel .optrow .note{font-size:12px}
+/* Options > Controls (src/keys.js): two key boxes per action, a search box, category chips, the take-over question */
+#panel .kbbtns{display:inline-flex;gap:3px;align-items:center;flex:none}#panel .kbkey{min-width:62px;font-family:var(--wserif)}#panel .kbkey.ac{outline:2px solid #e0c27c}#panel .kbx{padding:2px 6px;min-width:0;opacity:.8}
+#panel .kbtools{margin:6px 0}#panel .kbq{width:100%;box-sizing:border-box;padding:6px 8px;background:#1d140b;color:#f1deb0;border:1px solid #6b5230;border-radius:5px;font:600 13px var(--wserif)}
+#panel .kbchips{display:flex;flex-wrap:wrap;gap:3px;margin:4px 0 6px}#panel .kbchips .btn{border-radius:5px;margin-left:0}
+#panel .kbconf{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:6px 0;padding:8px;background:#3a2410;border:1px solid #b08d4a;border-radius:6px;color:#f1deb0}
+#panel .optrow input[type=range]{flex:none;width:110px}#panel .kbpct{min-width:34px;text-align:right}
 #panel .seg{display:inline-flex;flex:none}#panel .seg .btn{border-radius:0;margin-left:-1px}#panel .seg .btn:first-child{border-radius:5px 0 0 5px;margin-left:0}#panel .seg .btn:last-child{border-radius:0 5px 5px 0}
 /* CRAFT-14a crafting window (src/craft-ui.js): two panes on a wide screen, one on a phone; carved-wood gump, parchment outcome card */
 #panel[data-kind=craft]{width:min(480px,calc((100vw - 16px) / var(--uis)))}

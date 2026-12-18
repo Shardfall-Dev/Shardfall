@@ -45,24 +45,27 @@ with sync_playwright() as p:
     names = ev("() => [...document.querySelectorAll('#panel .optrow .nm')].map(e => e.textContent.trim())")
     check(any('Backpack' in n for n in names) and any('Bandage' in n for n in names) and any('Hiding' in n or 'Hide' in n for n in names), 'windows, actions and abilities are listed', names[:20])
     # bind Hiding to H
-    pg.locator('#panel [data-a=kbset][data-id="act:hide"]').click(); pg.wait_for_timeout(100)
-    check('Press a key' in pg.locator('#panel [data-a=kbset][data-id="act:hide"]').inner_text(), 'clicking a key box waits for a key')
-    key('h'); check(pg.locator('#panel [data-a=kbset][data-id="act:hide"]').inner_text().strip() == 'H', 'H is now assigned to Hiding')
+    pg.locator('#panel [data-a=kbset][data-id="act:hide"][data-n="0"]').click(); pg.wait_for_timeout(100)
+    check('Press a key' in pg.locator('#panel [data-a=kbset][data-id="act:hide"][data-n="0"]').inner_text(), 'clicking a key box waits for a key')
+    key('h'); check(pg.locator('#panel [data-a=kbset][data-id="act:hide"][data-n="0"]').inner_text().strip() == 'H', 'H is now assigned to Hiding')
     key('Escape'); check(panel() is None, 'Escape closes the panel when not choosing a key')
     ev("() => { __SF.P.hidden = false; }"); key('h'); pg.wait_for_timeout(300)
     check(ev("() => !!(__SF.P.task && __SF.P.task.kind === 'hide') || !!__SF.P.hidden || __SF.LOG.some(l => /hide/i.test(l.t))"), 'the bound key uses the ability')
     # conflict: give the Backpack the H key -> warned, nothing changes until the second press
     ev("() => __SF.openPanel('keys')"); pg.wait_for_timeout(150)
-    pg.locator('#panel [data-a=kbset][data-id="ui:bag"]').click(); key('h')
+    pg.locator('#panel [data-a=kbset][data-id="ui:bag"][data-n="0"]').click(); key('h')
     check('already opens' in pg.locator('#panel [role=alert]').inner_text(), 'a conflict is explained', pg.locator('#panel').inner_text()[:200])
     check(ev("() => __SF.kbKeyOf('ui:bag', 'b')") == 'b', 'the first press changes nothing')
-    key('h'); check(ev("() => __SF.kbKeyOf('ui:bag', 'b')") == 'h' and ev("() => __SF.kbKeyOf('act:hide', null)") is None, 'the second press takes the key over and unbinds the other')
+    key('h'); check(ev("() => __SF.kbKeyOf('ui:bag', 'b')") == 'b', 'pressing the key again does not take it over (only Replace does)')
+    pg.locator('#panel [data-a=kbcancel]').click(); check(ev("() => __SF.kbKeyOf('ui:bag', 'b')") == 'b' and ev("() => __SF.kbKeyOf('act:hide', null)") == 'h', 'Cancel changes nothing')
+    pg.locator('#panel [data-a=kbset][data-id="ui:bag"][data-n="0"]').click(); key('h'); pg.locator('#panel [data-a=kbreplace]').click()
+    check(ev("() => __SF.kbKeyOf('ui:bag', 'b')") == 'h' and ev("() => __SF.kbKeyOf('act:hide', null)") is None, 'Replace takes the key over and unbinds the other')
     # reserved keys refused
-    pg.locator('#panel [data-a=kbset][data-id="ui:skills"]').click(); key('w')
-    check(ev("() => __SF.kbKeyOf('ui:skills', 'k')") == 'k', 'W (movement) cannot be assigned')
-    key('Escape'); check('Press a key' not in pg.locator('#panel [data-a=kbset][data-id="ui:skills"]').inner_text(), 'Escape cancels choosing'); 
+    pg.locator('#panel [data-a=kbset][data-id="ui:skills"][data-n="0"]').click(); key('w')
+    check(ev("() => __SF.kbKeyOf('ui:skills', 'k')") == 'k', 'W (it walks) cannot be given to another action')
+    pg.locator('#panel [data-a=kbcancel]').click(); pg.locator('#panel [data-a=kbset][data-id="ui:skills"][data-n="0"]').click(); key('Escape'); check('Press a key' not in pg.locator('#panel [data-a=kbset][data-id="ui:skills"][data-n="0"]').inner_text(), 'Escape cancels choosing'); 
     # clear a key with Backspace
-    pg.locator('#panel [data-a=kbset][data-id="ui:skills"]').click(); key('Backspace')
+    pg.locator('#panel [data-a=kbset][data-id="ui:skills"][data-n="0"]').click(); key('Backspace')
     check(ev("() => __SF.kbKeyOf('ui:skills', 'k')") is None, 'Backspace clears a key'); key('k'); check(panel() == 'keys', 'a cleared key opens nothing')
     # persistence per character
     stored = ev("() => Object.keys(localStorage).filter(k => k.startsWith('shardfall.keys.v1.'))")
@@ -75,12 +78,12 @@ with sync_playwright() as p:
     # war mode / chat keys stay theirs: Tab is war/peace, Q is next target, Enter is chat; none can be taken over silently
     check(ev("() => __SF.kbKeyOf('act:cycle', 'q')") == 'q', 'Q is the default key for next target')
     ev("() => __SF.openPanel('keys')"); pg.wait_for_timeout(150)
-    row = '#panel [data-a=kbset][data-id="ui:spells"]'
+    row = '#panel [data-a=kbset][data-id="ui:spells"][data-n="0"]'
     pg.locator(row).click(); key('Tab')
     check(ev("() => __SF.kbKeyOf('ui:spells', 'p')") == 'p', 'Tab (war / peace) cannot be assigned')
     key('Enter'); check(ev("() => __SF.kbKeyOf('ui:spells', 'p')") == 'p', 'Enter (chat) cannot be assigned')
-    key('q'); check('already opens' in pg.locator('#panel [role=alert]').inner_text() and ev("() => __SF.kbKeyOf('ui:spells', 'p')") == 'p', 'taking Q from next target needs a second press')
-    key('Escape'); key('Escape')
+    key('q'); check('already opens' in pg.locator('#panel [role=alert]').inner_text() and ev("() => __SF.kbKeyOf('ui:spells', 'p')") == 'p', 'taking Q from next target asks Replace or Cancel')
+    pg.locator('#panel [data-a=kbcancel]').click(); key('Escape')
     # reset
     ev("() => __SF.openPanel('keys')"); pg.wait_for_timeout(150); pg.locator('#panel [data-a=kbreset]').click(); pg.wait_for_timeout(100)
     check(ev("() => __SF.kbKeyOf('ui:bag', 'b')") == 'b', 'reset restores the default keys')
@@ -91,6 +94,7 @@ with sync_playwright() as p:
     b.close()
 # controls overhaul stage 1: the audit's regression probes (offline, controller, simulated online)
 import subprocess
-r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'input.py'), f, chrome])
-check(r.returncode == 0, 'tests/keys-smoke/input.py passes')
+for name in ('input.py', 'controls.py'):
+    r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), name), f, chrome])
+    check(r.returncode == 0, 'tests/keys-smoke/' + name + ' passes')
 print('FAIL: ' + '; '.join(fails) if fails else 'ALL OK'); sys.exit(1 if fails else 0)

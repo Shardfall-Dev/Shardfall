@@ -39,8 +39,8 @@ trigger CI once and stop.
 | # | Stage (brief §) | Model | Depends on | Status |
 |---|---|---|---|---|
 | C1 | Input resolver, action adapters, the nine audit bugs, 12 hotbar positions (§2) | Opus medium | — | PR open (this thread) |
-| C2 | Movement: rebindable directions and sprint, primary + secondary, toggle sprint, pad dead zones, RMB released outside the window, focus loss, controller unplug (§3) | Sonnet medium | C1 | queued |
-| C3 | Controls panel in Options: searchable categories, primary/secondary, mouse middle/side buttons, Replace/Cancel conflicts, reset category/all, search by key (§4) | Sonnet medium | C1 (with C2 in one thread) | queued |
+| C2 | Movement: rebindable directions and sprint, primary + secondary, toggle sprint, pad dead zones, RMB released outside the window, focus loss, controller unplug (§3) | Sonnet medium | C1 | PR open (C2+C3 thread) |
+| C3 | Controls panel in Options: searchable categories, primary/secondary, mouse middle/side buttons, Replace/Cancel conflicts, reset category/all, search by key (§4) | Sonnet medium | C1 (with C2 in one thread) | PR open (C2+C3 thread) |
 | C4 | Quick Bind (ElvUI hover-to-bind) from bar, spellbook, skills, bag, paper doll, pet commands, action catalogue; Save/Cancel/Undo; keyboard focus (§5) | Sonnet medium | C3, C5 | queued |
 | C5 | Bottom action bar: 12 slots, keys 1..0 - =, drag/drop/swap/lock/scale/position, picker, extra bars, slot states, touch long-press; legacy pages kept (§6) | Sonnet medium (UI) | C1 | queued |
 | C6 | Action coverage: every skill, spell, usable item, profession, pet command, window as a registry entry with name, category, icon, target mode, availability reason, online adapter; coverage matrix (§7) | Opus medium (adapters) + Haiku (matrix) | C1 | queued |
@@ -82,3 +82,7 @@ browser gameplay offline, local multiplayer (real server), real hardware. Hardwa
   answers. Also passing on the C1 build (browser, offline): keys, gamepad, controls, backpack, chat, craft-ui, death, housing,
   magery, pets, skills, stability, stability fixes, ui, ui-shell, gm, loot, combat (all its scenarios; its v0.16 save-migration
   step needs an old build this container did not have). Not yet run: real server, real controller.
+- C2 + C3: `tests/keys-smoke/controls.py` (run by `tests/keys-smoke/run.py`): 44 checks, browser with real key / mouse events offline,
+  plus a stand-in online session for the key filter. Also passing: keys `run.py`, `input.py`, gamepad, controls, ui-shell suites.
+  Screenshots (desktop, 1280x800, phone landscape): project files `controls-c2c3/`. Not run: real controller, phone, a real server,
+  Profiles / Equipment / Crafting categories (later stages).

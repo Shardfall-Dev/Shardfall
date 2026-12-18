@@ -188,7 +188,7 @@ ${table(['Input', 'Action'], [
   ['Tap the bones of a fallen creature', 'Loot it'],
   ['Menu button', 'Skills, spellbook, backpack, options'],
 ])}
-<p>Every window and action key can be changed in Options &gt; Key bindings.</p>
+<p>Every window and action key can be changed in Options &gt; Controls (a first and a second key for every action, walking and running included).</p>
 <h2>Controller</h2>
 <p>Any standard controller works in the browser (Xbox, PlayStation, Steam Deck): press a button once the game is open. Each button does what its key does, so a key you rebind moves its button with it. There are no combat ability buttons: you arm your swings and your weapon does the rest.</p>
 ${table(['Button', 'Action'], [
