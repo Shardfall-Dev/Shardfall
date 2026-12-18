@@ -335,8 +335,8 @@ function moveIntent() {
   else if (typeof gpIntent === 'function' && GP.on && (GP.x || GP.y) && !P.dead && !CHAT.open) { const g = gpIntent(); if (g) { vx = g.vx; vy = g.vy; want = g.want; JOY.sprint = g.sprint; } }   // a controller's left stick (src/gamepad.js)
   else if (RMB.on && !P.dead && !CHAT.open) {   /* UO-style mouse walking (v0.82): hold the right button and walk toward the cursor; hold Shift to run */
     const ps = { x: (SX(P.x, P.y) - CAM.x) / CAM.f, y: (SY(P.x, P.y) - CAM.y) / CAM.f }, jx = RMB.x - ps.x, jy = RMB.y - ps.y, m = Math.hypot(jx, jy);
-    if (m > RMB_DEAD) { const tx = jx / HW + jy / HH, ty = jy / HH - jx / HW, tm = Math.hypot(tx, ty); vx = tx / tm; vy = ty / tm; want = 1; JOY.sprint = !!KEYS.shift || !!P.sprintOn; } }
-  else if (KEYS.any) { const sx = (KEYS.r ? 1 : 0) - (KEYS.l ? 1 : 0), sy = (KEYS.d ? 1 : 0) - (KEYS.u ? 1 : 0); if (sx || sy) { const tx = sx / HW + sy / HH, ty = sy / HH - sx / HW, tm = Math.hypot(tx, ty); vx = tx / tm; vy = ty / tm; want = 1; JOY.sprint = !!KEYS.shift || !!P.sprintOn; } }
+    if (m > RMB_DEAD) { const tx = jx / HW + jy / HH, ty = jy / HH - jx / HW, tm = Math.hypot(tx, ty); vx = tx / tm; vy = ty / tm; want = 1; JOY.sprint = !!KEYS.sprint || !!P.sprintOn; } }
+  else if (KEYS.any) { const sx = (KEYS.r ? 1 : 0) - (KEYS.l ? 1 : 0), sy = (KEYS.d ? 1 : 0) - (KEYS.u ? 1 : 0); if (sx || sy) { const tx = sx / HW + sy / HH, ty = sy / HH - sx / HW, tm = Math.hypot(tx, ty); vx = tx / tm; vy = ty / tm; want = 1; JOY.sprint = !!KEYS.sprint || !!P.sprintOn; } }
   return { vx, vy, want, sprint: JOY.sprint && want > 0 && !P.ghost };
 }
 function playerMove(dt) {
@@ -699,7 +699,7 @@ function setWar(on, why) {
   on = !!on; if (on && P.ghost) return false; if (!!P.war === on) return true;
   P.war = on; P.warAt = GT; if (why !== 'quiet') questEvent({ type: 'war', on });   // Stage 5: Stand Easy counts the stance the player chose
   if (on) { const w = wDef(); if (!P.drawn && w.fam !== 'Unarmed') snd('weapon.draw', { key: 'Pdraw', gain: .7 }); P.drawn = true; P.drawing = 0; if (why !== 'quiet') log('War mode.', '#ff9a7a'); }
-  else { P.armed = false; P.armConfirm = null; P.calmOn = null; stowWeapon(); if (why !== 'quiet') log('Peace mode.', '#9fd0ff'); }
+  else { P.armed = false; P.armT = null; P.armConfirm = null; P.calmOn = null; stowWeapon(); if (why !== 'quiet') log('Peace mode.', '#9fd0ff'); }
   return true;
 }
 function toggleWar() { if (P.ghost) return; setWar(!P.war); }
@@ -710,12 +710,12 @@ function armOn(t) {
   if (t.kind === 'npc' && notoOf(t) === 'innocent' && !LAW.rights(aidOf(P), aidOf(t), GT)) {
     if (!(P.armConfirm && P.armConfirm.t === t && GT < P.armConfirm.until)) { P.armConfirm = { t, until: GT + 4 }; log(`Attacking ${t.name.split(',')[0]} is a crime: you will be a criminal and the guards will come. Press Attack again to do it.`, '#ffb070'); return false; }
   }
-  setWar(true, 'quiet'); P.sel = t; P.armConfirm = null; P.calmOn = null; P.armed = true; log('Attack armed on ' + t.name + '.'); return true;
+  setWar(true, 'quiet'); P.sel = t; P.armT = t; P.armConfirm = null; P.calmOn = null; P.armed = true; log('Attack armed on ' + t.name + '.'); return true;
 }
 /* Attack (Space, the HUD button): in peace mode it takes the combat stance first, then engages */
 function toggleArm() {
   if (P.ghost) return;
-  if (P.armed) { P.calmOn = P.sel; P.armed = false; log('Attack disarmed.'); return; }
+  if (P.armed) { P.calmOn = P.armT || P.sel; P.armed = false; P.armT = null; log('Attack disarmed.'); return; }
   const t = autoTarget();
   if (!t) { log('No creature in sight to attack.', '#ffb070'); return; }
   armOn(t);
@@ -726,7 +726,7 @@ function warDefend(src) {
   if (!(src.kind === 'mon' || src.kind === 'npc') || !fighterAlive(src) || src.hidden || isAlly(src)) return;
   if (src === P.calmOn) return;                                                            // you called off the attack on this one yourself (Attack, Escape, Cancel, ×): it stays off until you engage again
   if (P.sel && P.sel !== src && fighterAlive(P.sel) && P.sel.kind !== 'corpse') return;   // you chose someone else: keep them
-  P.sel = src; P.armed = true;
+  P.sel = src; P.armT = src; P.armed = true;
 }
 /* presentation-only one-shot clip; simulation timing stays authoritative */
 function playOnce(clip, contactIn) { P.once = { clip, t0: GT, tc: GT + (contactIn || 0) }; }
@@ -734,9 +734,9 @@ function stowWeapon() { if (!P.drawn) return 0; if (wDef().fam !== 'Unarmed') sn
 function weaponChanged() { SF.swingEquip(P.sw, GT, P.stam, wDef(), dexOf(P), maxStamOf(P)); SF.PROC.swapped(procCdOf(P), GT); P.drawn = false; }   // a swap never resets proc cooldowns and locks procs briefly
 function attackTick() {
   SF.swingTick(P.sw, GT, P.stam, wDef(), dexOf(P), maxStamOf(P));
-  if (!P.armed || P.ghost) return; const t = P.sel;
+  if (!P.armed || P.ghost) return; const t = P.armT || P.sel;   // controls C8: the swing keeps the target you armed it on while the selection moves (src/targeting.js)
   if (!P.war) setWar(true, 'quiet');                                                     // armed implies the combat stance: nobody swings from peace
-  if (!fighterAlive(t) || (t.kind !== 'mon' && !npcUp(t)) || t.hidden) { P.armed = false; return; }
+  if (!fighterAlive(t) || (t.kind !== 'mon' && !npcUp(t)) || t.hidden) { P.armed = false; P.armT = null; return; }   // never moves on to someone else
   if (P.prep || P.opening) return;
   swingAt(P, t);
 }
@@ -777,7 +777,7 @@ function killMon(m, src, hx) {
   if (corpse && src && src.adv && !m.pHit) { corpse.advKill = src.actorId; src.adv.rec.kills++; ADV.stats.kills++; }   // its own kill: it may loot it (src/adventurers.js)
   if (corpse && (P.sel === m || src === P) && mine) { P.sel = corpse; if (!P.lootHinted) { P.lootHinted = true; log('Tap the bones (or press Interact) beside them to loot.', '#ffe08a'); } }
   for (const e of ents) if (e.target === m) { e.target = null; if (e.kind === 'mon') e.state = 'return'; }
-  if (P.sel === m) { P.sel = mine ? null : corpse; P.armed = false; }
+  if (P.sel === m) { P.sel = mine ? null : corpse; if (!P.armT || P.armT === m) P.armed = false; }   // a swing armed on someone else (controls C8) goes on
   if (mine) { log((d.boss ? 'You have felled ' : 'You slay the ') + (typeof m.quest === 'string' && m.name || d.n) + '.', '#ffe08a'); if (d.boss) { say(P, d.fallLine || 'The bell falls silent.'); } }
   else if (src && src.kind === 'mon' && dist(m, P) < 22) log(`A ${MON[src.type].n} kills a ${d.n}.`, '#b6a68a');
   else if (src && src.kind === 'npc' && dist(m, P) < 22) log(`${(src.name || 'A guard').split(',')[0]} kills the ${d.n}.`, '#b6a68a');   // guards fight back (phase 5)   // creatures fight each other (Living World phase 3)
@@ -3287,7 +3287,7 @@ function drawEnt(e) {
    keeps the ground ring. The sprite is drawn into a scratch canvas with the back buffer's own transform, its silhouette is laid
    down in red one back-buffer pixel out in all eight directions, then the sprite goes on top. Overhead-name heights are still measured (offset back). */
 const OUTL = { c: null, g: null, s: null, sg: null, ox: 0, oy: 0, W: 384, H: 384, col: '#ff2a1a', k: [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]] };
-function attackOutlined(e) { return !!P && P.armed && P.sel === e && e !== P && !P.ghost && !e.gone; }
+function attackOutlined(e) { return !!P && P.armed && (P.armT || P.sel) === e && e !== P && !P.ghost && !e.gone; }
 function olBegin(g0, x, y) {
   const O = OUTL; if (!O.c) { O.c = document.createElement('canvas'); O.c.width = O.W; O.c.height = O.H; O.g = O.c.getContext('2d'); O.s = document.createElement('canvas'); O.s.width = O.W; O.s.height = O.H; O.sg = O.s.getContext('2d');
     O.g.drawImage = function () { if (NPM.on) npTrack(this, arguments); return npDraw.apply(this, arguments); }; }   // name heights keep tracking inside the scratch canvas
@@ -3314,6 +3314,7 @@ function drawEnt0(e) {
   if (e.ward > 0) { g.strokeStyle = 'rgba(255,220,120,.8)'; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y - 20 * big, 22 * big, 30 * big, 0, 0, 7); g.stroke(); }
   if (e.kind === 'pet') { g.strokeStyle = '#5aa8ff'; g.lineWidth = 1.5; g.beginPath(); g.ellipse(x, y, 14 * big, 7 * big, 0, 0, 7); g.stroke(); }
   if (P.sel === e && !P.ghost) { g.strokeStyle = relColor(e); g.lineWidth = 2; g.beginPath(); g.ellipse(x, y, 20 * big, 10 * big, 0, 0, 7); g.stroke(); }
+  else if (!P.ghost && typeof tgtIsLast === 'function' && tgtIsLast(e)) { g.save(); g.strokeStyle = relColor(e); g.globalAlpha = .7; g.lineWidth = 1.5; g.setLineDash([4, 4]); g.beginPath(); g.ellipse(x, y, 20 * big, 10 * big, 0, 0, 7); g.stroke(); g.restore(); }   // controls C8: your last target, a dashed ring
   const ol = attackOutlined(e) && ctx === lbx; if (ol) { g = ctx = olBegin(g0, x, y); }   // the attacked target: sprite into the scratch canvas (ctx too: some renderers draw on ctx)
   const rt = (e === P || e.kind === 'remote') && typeof rideTypeOf === 'function' ? rideTypeOf(e) : null, rs = rt ? rideSeat(g, e, rt, x, y) : null;   // UOR-5c: a rider: the horse, then the rider in its saddle (src/mounts.js)
   if ((e.kind === 'player' || e.kind === 'remote') && drawForm(g, e, x, y)) { }
@@ -3552,12 +3553,14 @@ const KEYS = {};
 /* held direction keys, each physical key on its own (controls stage 1): W and Up both held, letting go of one keeps walking north.
    Keyed by the key's place (e.code), so Shift pressed or let go mid-walk (w / W) cannot leave a direction stuck. */
 const HELD = new Map();
-function keyMove(e, down) {
+function keyMove(e, dir, down) {   // dir: 'u' 'd' 'l' 'r' from the binding (src/keys.js kbMoveDir)
   const id = e.code || String(e.key || '').toLowerCase();
-  if (down) { const d = KM[e.key]; if (!d) return; HELD.set(id, d); } else if (!HELD.delete(id)) return;
+  if (down) { if (!dir) return; HELD.set(id, dir); } else if (!HELD.delete(id)) return;
   KEYS.u = KEYS.d = KEYS.l = KEYS.r = 0; for (const v of HELD.values()) KEYS[v] = 1; KEYS.any = KEYS.u || KEYS.d || KEYS.l || KEYS.r;
 }
-const SETTINGS = { mirror: false, stickSprint: false };
+const SETTINGS = { mirror: false, stickSprint: false };   // also sprintToggle (the run key switches running on and off), padDead / padDeadR (controller stick dead zones, 0-1)
+/* the run keys held right now, each on its own (the first and second run key, Shift by default); a toggled run is P.sprintOn like the Sprint button */
+const RUNK = new Set();
 try { Object.assign(SETTINGS, JSON.parse(localStorage.getItem('shardfall.settings') || '{}')); } catch (e) { }
 // v0.91 (owner decision 2026-11-29): the backpack is a UO container by default, items lying freely on the bag with no squares around them.
 // A Grid choice saved before v0.91 is reset once; choosing Grid again in Options sticks.
@@ -3611,7 +3614,7 @@ function renderLog() { const el = $('#log'); if (!el) return; el.innerHTML = LOG
 
 /* ---------- panels ---------- */
 let PANEL = null, PTAB = null, ASSIGN = null, lootFar = false;   // lootFar: the open loot window is out of reach (2 m), its note shown
-function resetInput() { PT = null; JOY.on = false; JOY.sprint = false; RMB.on = false; HELD.clear(); for (const key in KEYS) KEYS[key] = 0; }
+function resetInput() { PT = null; JOY.on = false; JOY.sprint = false; RMB.on = false; HELD.clear(); RUNK.clear(); for (const key in KEYS) KEYS[key] = 0; }
 addEventListener('blur', resetInput);
 document.addEventListener('visibilitychange', () => { if (document.hidden) resetInput(); });   // a hidden tab never hears the key going up
 function openPanel(k, tab) { if (k === 'gear') { openCharacter(); return; } resetInput(); PANEL = k; PTAB = tab || null; if (k === 'help' && P && P.cx && !(typeof ONW !== 'undefined' && ONW)) questEvent({ type: 'help' }); renderPanel(true); }   // batch 5: Where to Turn (online the server counts the Help page)   // v0.64: Gear, Equip and the paper doll are one Character window
@@ -3796,7 +3799,7 @@ const PANELS = {
       h += w ? btn('poisonapply', 'On ' + esc(SF.itemName(w)), { u: p.uid, t: 'weapon' }) : '<span class="note">No bladed or piercing weapon in hand.</span>';
       for (const f of foods.slice(0, 4)) h += btn('poisonapply', 'On ' + esc(SF.ITEMS[f.id].n), { u: p.uid, t: f.uid }); h += '</div>'; }
     return ['Poisoning', h]; },
-  assign: () => ['Choose a slot', `<p class="note">Assign ${esc(ASSIGN.k === 'spell' ? SF.SPELL[ASSIGN.id].n : ASSIGN.k === 'item' ? SF.ITEMS[ASSIGN.id].n : (ABIL[ASSIGN.id] ? ABIL[ASSIGN.id].n : ASSIGN.id))} to:</p><div class="grid2">${P.hotbar.map((_, i) => btn('setslot', 'Bar ' + (1 + Math.floor(i / 3)) + ' · ' + (i % 3 + 1) + ': ' + esc(slotLabel(P.hotbar[i])[0]), { i })).join('')}</div>`],
+  assign: () => ['Choose a slot', `<p class="note">Assign ${esc(ASSIGN.k === 'spell' ? SF.SPELL[ASSIGN.id].n : ASSIGN.k === 'item' ? SF.ITEMS[ASSIGN.id].n : (ABIL[ASSIGN.id] ? ABIL[ASSIGN.id].n : ASSIGN.id))} to:</p><div class="grid2">${P.hotbar.map((_, i) => btn('setslot', 'Slot ' + (i + 1) + ': ' + esc(slotLabel(P.hotbar[i])[0]), { i })).join('')}</div>`],
   loot: () => { const c = P.lootOpen; if (!c || c.gone) return null; const ls = c.cont && Number.isFinite(c.cont.diedAt) ? SF.lootStatus(c.cont, P.id, GT) : { label: '' }; let h = `<div class="note">${c.mine ? 'Your body · ' : ''}${ls.label ? esc(ls.label) + ' · ' : ''}${c.kind === 'chest' ? 'relocks' : 'crumbles'} in ${Math.ceil((c.expires - GT) / 60)} min · carrying ${carriedText()}</div>`;
     if (dist(c, P) > 2) h += '<p class="note" style="color:#ffb070">Out of reach: move within 2 m to take anything.</p>';
     if (!c.cont.items.length) h += '<p class="note">Empty.</p>'; else h += btn('takeall', 'Take all', {}, 'ac');
@@ -3823,7 +3826,7 @@ const PANELS = {
   picker: () => ['Which one?', PICK.map((e, i) => `<div class="row"><span class="nm">${esc(e.name)}</span><span class="v">${dist(e, P).toFixed(1)} m</span>${btn('pick', 'Select', { i })}</div>`).join('')],
   menu: () => optionsPanel(),
   quest: () => questPanel(), journal: () => journalPanel(),
-  help: () => ['How to play', `<p><b>Move</b> with the floating stick on the left. Press <b>Sprint</b> to run faster; it drains ${SF.SPRINT_DRAIN} stamina a second and switches off when you run out. Tapping the world never moves you.</p><p><b>Target</b> by tapping a creature, person, corpse or resource, or press <b>Target</b> to cycle nearby creatures. Tap your portrait to target yourself.</p><p><b>Attack</b> arms your basic attack on the selected creature or person; with nothing selected it picks the nearest creature you can see (never a person). Enemy spells do the same. You swing whenever it is in reach and your weapon is ready. It never chases, picks targets, casts or loots for you. <b>Cancel</b> disarms and stops actions.</p><p><b>Combat</b> follows the Second Age rules: your weapon skill against the defender's sets the hit chance; Tactics, Anatomy and Strength set the damage; armor absorbs part of each blow; a shield parries with half your Parrying as a percent. Swing speed comes from the weapon and your current stamina. Bows and crossbows reload while you move, but you must stand still to aim, and the shot lands a second later.</p><p><b>First Aid</b>: the bandage slot treats you (15 s; poison 18 s). Tap an ally or a ghost and press <b>Bandage</b> to treat them (5 s; poison 6 s; resurrection 10 s at 80 Healing and Anatomy). Being hit makes your fingers slip and the bandage heal less. Wren, a sellsword by the plaza, will follow you if asked.</p><p><b>Spells</b>: tap a spell slot to prepare (stand still), it is then held for 3 s; tap a target or tap the slot again to release. Ground spells need a tap on the ground. Casting stows your weapon.</p><p><b>Interact</b> gathers, opens bodies and chests, disarms revealed snares, talks and uses stations in reach. The Sunken Bell, a drowned ruin on the shore just south-west of Abeerdoom's West Gate, leads down three levels to the Bellkeeper (an old hatch in north Ashfen still reaches its upper vault). Hollowdeep, the old mine in the Northern Ridge, goes three levels down to the Hollow Mother: each level is harder than the one above, and its rock faces hold better ore. The miners' old camp by its stairs still has a forge and an anvil.</p><p><b>Menu → Abilities</b> holds every skill you can use: Detect Hidden, Animal Taming, pet care, the bardic skills, Stealing, Poisoning and more. <b>Bar</b> cycles through three pages of three slots.</p><p><b>Law</b>: your name is blue while innocent, grey while a criminal and red as a murderer. Attacking an innocent townsperson (press Attack twice to confirm) or being caught stealing makes you a criminal for two minutes: witnesses shout for the guards, and guards fight criminals and murderers inside their town. Anyone who attacks you first may be fought back lawfully. Killing an innocent is reported as a murder; five murders within 40 hours of play make you red, and townsfolk will not deal with you. The dead leave a body with what they carried: taking from an innocent's body in its first 90 seconds is a crime too. Townsfolk who die are back home ten minutes later. Beware the outlaws of the Ashfen camp: a cutthroat who preys on lone travellers in the wild, and a cutpurse who robs the dead. Once they are grey or red, anyone may fight them.</p><p><b>Death</b> in the wilderness leaves tradeable gear on your body for 12 minutes. On protected roads you keep your gear. Walk to a shrine or healer, or wait 12 s to return to your bound shrine. Bank what you cannot afford to lose.</p><p><b>Crafting</b>: Interact at the forge, anvil, bench, still or fire. Pick a category, then a recipe: the detail shows every input, the metal, your odds and what a failure costs before you commit. Mining and Blacksmithy mentors stand by the public forge.</p><p><b>Skills</b> are the 49 of the Second Age. They rise from real use while the task is still a challenge for you, to 100 each and 700 in all; set one to Lower to make room at the cap. Your Strength, Dexterity and Intelligence grow with the skills that use them (225 in all). Townsfolk teach their trades up to ${f1(SF.SK.TRAIN_CAP)} for a gold piece a tenth: tap a teacher, choose how far to learn (2.0, 20.0, 33.0…) and see the price before you pay. ${esc(trainerHint(true))}</p><p class="note">Keyboard and mouse: WASD/arrows move, or hold the right mouse button to walk toward the pointer; Shift runs. A selected target has a ring at its feet; the one you are attacking is outlined in red. Keys: Space attack, Tab war or peace, Q next target, Enter chat, E interact, F bandage self, 1–3 current bar slots, Esc cancel. Windows: C character, B backpack, L journal, P spellbook, K skills, M map, O options. Options &gt; Key bindings lets you give any spell or ability its own key.</p>`] };
+  help: () => ['How to play', `<p><b>Move</b> with the floating stick on the left. Press <b>Sprint</b> to run faster; it drains ${SF.SPRINT_DRAIN} stamina a second and switches off when you run out. Tapping the world never moves you.</p><p><b>Target</b> by tapping a creature, person, corpse or resource, or press <b>Target</b> to cycle nearby creatures. Tap your portrait to target yourself.</p><p><b>Attack</b> arms your basic attack on the selected creature or person; with nothing selected it picks the nearest creature you can see (never a person). Enemy spells do the same. You swing whenever it is in reach and your weapon is ready. It never chases, picks targets, casts or loots for you. <b>Cancel</b> disarms and stops actions.</p><p><b>Combat</b> follows the Second Age rules: your weapon skill against the defender's sets the hit chance; Tactics, Anatomy and Strength set the damage; armor absorbs part of each blow; a shield parries with half your Parrying as a percent. Swing speed comes from the weapon and your current stamina. Bows and crossbows reload while you move, but you must stand still to aim, and the shot lands a second later.</p><p><b>First Aid</b>: the bandage slot treats you (15 s; poison 18 s). Tap an ally or a ghost and press <b>Bandage</b> to treat them (5 s; poison 6 s; resurrection 10 s at 80 Healing and Anatomy). Being hit makes your fingers slip and the bandage heal less. Wren, a sellsword by the plaza, will follow you if asked.</p><p><b>Spells</b>: tap a spell slot to prepare (stand still), it is then held for 3 s; tap a target or tap the slot again to release. Ground spells need a tap on the ground. Casting stows your weapon.</p><p><b>Interact</b> gathers, opens bodies and chests, disarms revealed snares, talks and uses stations in reach. The Sunken Bell, a drowned ruin on the shore just south-west of Abeerdoom's West Gate, leads down three levels to the Bellkeeper (an old hatch in north Ashfen still reaches its upper vault). Hollowdeep, the old mine in the Northern Ridge, goes three levels down to the Hollow Mother: each level is harder than the one above, and its rock faces hold better ore. The miners' old camp by its stairs still has a forge and an anvil.</p><p><b>Menu → Abilities</b> holds every skill you can use: Detect Hidden, Animal Taming, pet care, the bardic skills, Stealing, Poisoning and more. <b>Bar</b> cycles through three pages of three slots.</p><p><b>Law</b>: your name is blue while innocent, grey while a criminal and red as a murderer. Attacking an innocent townsperson (press Attack twice to confirm) or being caught stealing makes you a criminal for two minutes: witnesses shout for the guards, and guards fight criminals and murderers inside their town. Anyone who attacks you first may be fought back lawfully. Killing an innocent is reported as a murder; five murders within 40 hours of play make you red, and townsfolk will not deal with you. The dead leave a body with what they carried: taking from an innocent's body in its first 90 seconds is a crime too. Townsfolk who die are back home ten minutes later. Beware the outlaws of the Ashfen camp: a cutthroat who preys on lone travellers in the wild, and a cutpurse who robs the dead. Once they are grey or red, anyone may fight them.</p><p><b>Death</b> in the wilderness leaves tradeable gear on your body for 12 minutes. On protected roads you keep your gear. Walk to a shrine or healer, or wait 12 s to return to your bound shrine. Bank what you cannot afford to lose.</p><p><b>Crafting</b>: Interact at the forge, anvil, bench, still or fire. Pick a category, then a recipe: the detail shows every input, the metal, your odds and what a failure costs before you commit. Mining and Blacksmithy mentors stand by the public forge.</p><p><b>Skills</b> are the 49 of the Second Age. They rise from real use while the task is still a challenge for you, to 100 each and 700 in all; set one to Lower to make room at the cap. Your Strength, Dexterity and Intelligence grow with the skills that use them (225 in all). Townsfolk teach their trades up to ${f1(SF.SK.TRAIN_CAP)} for a gold piece a tenth: tap a teacher, choose how far to learn (2.0, 20.0, 33.0…) and see the price before you pay. ${esc(trainerHint(true))}</p><p class="note">Keyboard and mouse: WASD/arrows move, or hold the right mouse button to walk toward the pointer; Shift runs. A selected target has a ring at its feet; the one you are attacking is outlined in red. Keys: Space attack, Tab war or peace, Q / Shift+Q next / previous hostile (selects only), T releases a held spell on the selection, G on your last target (or selects it), Shift+G on yourself, Enter chat, E interact, F bandage self, 1–3 current bar slots, Esc cancel. Windows: C character, B backpack, L journal, P spellbook, K skills, M map, O options. Options &gt; Key bindings lets you give any spell or ability its own key.</p>`] };
 /* Options (v0.64): grouped settings; every earlier switch is still here with the same action */
 function optionsPanel() {
   const seg = (a, cur, opts) => `<span class="seg" role="group">${opts.map(([v, l]) => btn(a, l, { v }, String(cur) === String(v) ? 'ac' : '')).join('')}</span>`;
@@ -3835,7 +3838,7 @@ function optionsPanel() {
   h += row('Movable windows', onoff('optmove', SETTINGS.winMove !== false), 'Drag a window by its title bar.');
   h += row('Remember window positions', onoff('optremember', SETTINGS.winRemember !== false));
   h += row('Window layout', btn('optreset', 'Reset layout'), 'Puts every window back in its first place. Classic bag arrangements are kept.');
-  h += '<div class="sec">Controls</div><div class="grid2">' + btn('zoom', 'Zoom ×' + ZOOM) + btn('names', SETTINGS.names === false ? 'Names: off' : 'Names: on') + btn('mirror', SETTINGS.mirror ? 'Right-handed layout' : 'Left-handed layout') + btn('sprintt', SETTINGS.stickSprint ? 'Stick sprint: on (push far)' : 'Stick sprint: off (button only)') + btn('open', 'Key bindings', { p: 'keys' }) + btn('open', 'Abilities', { p: 'abilities' }) + '</div>';
+  h += '<div class="sec">Controls</div><div class="grid2">' + btn('zoom', 'Zoom ×' + ZOOM) + btn('names', SETTINGS.names === false ? 'Names: off' : 'Names: on') + btn('mirror', SETTINGS.mirror ? 'Right-handed layout' : 'Left-handed layout') + btn('sprintt', SETTINGS.stickSprint ? 'Stick sprint: on (push far)' : 'Stick sprint: off (button only)') + btn('open', 'Controls', { p: 'keys' }) + btn('open', 'Abilities', { p: 'abilities' }) + '</div>';
   h += row('Controls hint', onoff('opthint', SETTINGS.ctrlHint !== false), 'A small box on the left that shows which key or controller button does what, for the window you have open.');
   h += row('Winter snow', onoff('optsnow', SETTINGS.snow !== false), 'During Hearthwake (18 December to 6 January): falling snow, and snow on the ground in towns. Turn it off on a slow phone; the festive lights stay.');
   h += row('Reduced gore', onoff('optgore', SETTINGS.gore === 'reduced'), 'Wyrmhold\'s severed heads become carved wooden effigies, its blood dark water, its carcasses sacks. Nothing else changes.');
@@ -3868,7 +3871,7 @@ const ACT = {
     snd('quest.complete'); log('Quest complete: A Light for the Quay.', '#7ee08a'); payBeacon(true); log('Brine Road runs east to the gate. Past the gate pillars, full-loot wilderness rules begin.', '#ffb070'); save(); renderPanel(true); },
   qpay: () => { if (!atBrann()) return; payBeacon(); save(); renderPanel(true); },
   atk: toggleArm, war: () => toggleWar(), interact, bandother: () => firstAidOther(), allycmd: d => allyCommand(d.c),
-  pool: d => { const n = SF.assignPool(P, d.k, 10); if (n) { log(`${SF.SKILL[d.k].n} +${f1(n)} from the skill reform (${f1(P.skillPool)} left).`, '#7fd4ff'); save(); } else log('That skill or your total is at its cap.', '#ffb070'); renderPanel(); }, cancel: () => { if (P.armed) P.calmOn = P.sel; P.armed = false; if (P.prep || P.held) cancelCast(); AIM = null; if (PICKT) { PICKT = null; log("Targeting cancelled."); } P.batch = null; if (P.task) { log(P.task.label + ' cancelled.'); P.task = null; } P.meditating = null; },
+  pool: d => { const n = SF.assignPool(P, d.k, 10); if (n) { log(`${SF.SKILL[d.k].n} +${f1(n)} from the skill reform (${f1(P.skillPool)} left).`, '#7fd4ff'); save(); } else log('That skill or your total is at its cap.', '#ffb070'); renderPanel(); }, cancel: () => { if (P.armed) P.calmOn = P.armT || P.sel; P.armed = false; P.armT = null; if (P.prep || P.held) cancelCast(); AIM = null; if (PICKT) { PICKT = null; log("Targeting cancelled."); } P.batch = null; if (P.task) { log(P.task.label + ' cancelled.'); P.task = null; } P.meditating = null; },
   cycle: () => { const L = ents.filter(e => e.kind === 'mon' && alive(e) && dist(e, P) < 16 && los(P, e)).sort((a, b) => dist(a, P) - dist(b, P)); if (!L.length) return log('No creatures in sight.'); const i = L.indexOf(P.sel); P.sel = L[(i + 1) % L.length]; },
   slot: d => useSlot(+d.i + (P.hbPage || 0) * 3), page: () => { P.hbPage = ((P.hbPage || 0) + 1) % HOTBAR_PAGES; },
   abil: d => { useAbility(d.id); },
@@ -3877,7 +3880,7 @@ const ACT = {
   stealit: d => { const e = SNOOP; if (!e) return; const it = npcPack(e).items.find(i => i.uid === +d.u); if (it) stealStart(e, it); },
   skitem: d => itemSkill(d.k, +d.u), petcmd: d => petCommand(d.c), appraise: d => { const it = findU(P.pack, d.u); if (!it) return; closePanel(); P.task = { kind: 'appraise', item: it, label: 'Appraising', t0: GT, t1: GT + SF.APPRAISE_TIME, still: true, x0: P.x, y0: P.y }; },
   repair: d => { const it = findU(P.pack, d.u) || Object.values(P.equip).find(e => e && e.uid === +d.u); if (!it) return; const k = SF.repairSkill(it.id); const st = nearestStation(k === 'blacksmithy' ? ['anvil', 'forge'] : ['bench']); if (!st) return log(k === 'blacksmithy' ? 'Repair metal at the smithy anvil.' : 'Repair this at a workbench.', '#ffb070'); if (!SF.count(P.pack, 'repairkit')) return log('You need a repair kit.', '#ffb070'); const rp = SF.repairPlan(it); if (!rp.ok) return log(cap1(rp.reason), '#ffb070'); P.task = { kind: 'repair', item: it, label: 'Repairing', t0: GT, t1: GT + SF.CRAFT_TIME, still: true, x0: P.x, y0: P.y }; }, self: () => { P.sel = P; if (P.held && SF.SPELL[P.held.sp.id].t === 'ally') releaseHeld(P); },
-  desel: () => { if (P.armed) P.calmOn = P.sel; P.sel = null; P.armed = false; }, report: () => { lawReport(); refreshHud(); }, ghostret: () => { if (GT - P.ghostAt >= 12) { const s = SHRINES.find(z => z.id === P.bound); resurrect({ x: s.x + .5, y: s.y + .5 }); } },
+  desel: () => { if (P.armed) P.calmOn = P.armT || P.sel; P.sel = null; P.armed = false; P.armT = null; }, report: () => { lawReport(); refreshHud(); }, ghostret: () => { if (GT - P.ghostAt >= 12) { const s = SHRINES.find(z => z.id === P.bound); resurrect({ x: s.x + .5, y: s.y + .5 }); } },
   equip: d => { equipUid(d.u, d.slot); renderPanel(); },
   uneq: d => { unequipTo(d.s); renderPanel(); }, useitem: d => { const def = SF.ITEMS[d.id]; if (!def) return; if (d.id === 'bandage') firstAid(P); else if (def.use === 'eat') eat(d.id, d.u ? +d.u : undefined); else useConsumable(d.id, d.u ? +d.u : undefined); renderPanel(); },   // u: the backpack stack chosen (v0.61.3)
   drop: d => { const r = SF.EQ.dropItem(P, { uid: d.u, qty: d.q ? +d.q : undefined }, it => { dropPile(it); return true; }); if (!r.ok) log(cap1(r.reason) + '.', '#ffb070'); else { if (r.from !== 'pack' && r.from === 'weapon') weaponChanged(); snd('loot.rummage'); bagUid = null; eqChanged(); } renderPanel(); },
@@ -4903,7 +4906,7 @@ function tapWorld(sx, sy) {
   if (hits.length) { if (hits[0].kind === 'corpse') { P.sel = hits[0]; if (dist(hits[0], P) <= 2.2) return interact(); return log('Walk next to the remains to loot them.'); }
     const again = P.sel === hits[0], quick = performance.now() - (P._selAt || 0) < 700; P.sel = hits[0]; P._selAt = performance.now(); if (P.sel.kind === 'mon') P.sel.nameUntil = GT + 3;
     if (again && quick && !P.war && typeof openPaperdoll === 'function' && openPaperdoll(hits[0])) return;   // in peace, the classic double-click on a person opens their paper doll (src/paperdoll.js)
-    if (again && P.war && !P.armed && (hits[0].kind === 'mon' && alive(hits[0]) && !isAlly(hits[0]) || hits[0].kind === 'npc' && npcUp(hits[0]))) armOn(hits[0]);   // war mode: the second tap attacks (the classic double-click); in peace a tap only selects
+    if (again && P.war && !(P.armed && (P.armT || P.sel) === hits[0]) && (hits[0].kind === 'mon' && alive(hits[0]) && !isAlly(hits[0]) || hits[0].kind === 'npc' && npcUp(hits[0]))) armOn(hits[0]);   // war mode: the second tap attacks (the classic double-click); in peace a tap only selects
     return; }
   if (typeof shipTap === 'function' && shipTap(w)) return;   // a tap on a ship's deck (src/ships.js)
   const dr = doorAtScreen(w.wx, w.wy); if (dr) { if (doorDist(dr) <= 2.2) return useDoor(dr); return log('Walk up to the door.'); }
@@ -4957,15 +4960,16 @@ $('#chatin').addEventListener('blur', () => setTimeout(() => { if (CHAT.open && 
 addEventListener('keydown', e => { if (!P || e.target.matches('input,select,textarea') || e.target.isContentEditable) return;
   if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && !SCREEN && !PANEL && !UIPOP.stack.length) { e.preventDefault(); chatOpen(); return; }
   // v0.90: UO style, windows never take WASD or Shift away; only a focused text field does (handled at the top of this listener)
-  if (KM[e.key] && !e.ctrlKey && !e.metaKey && !e.altKey) { keyMove(e, true); e.preventDefault(); }
+  const md = kbMoveDir(e); if (md) { keyMove(e, md, true); e.preventDefault(); }   // walking: the keys chosen in Options > Controls (W A S D and the arrows by default), each key on its own
   if (e.key === 'Shift') KEYS.shift = 1;
+  if (kbSprintHit(e)) { if (!/^(Shift|Control|Alt)$/.test(e.key)) e.preventDefault(); if (SETTINGS.sprintToggle) { if (!e.repeat) ACT.sprint(); } else { RUNK.add(e.code || e.key); KEYS.sprint = 1; } }   // the run key: held, or once to switch running on and off (the Sprint button's own rule)
   // every other gameplay key, the fixed ones too (Space arms, Tab war / peace, 1 2 3 the visible hotbar slots): one resolver and one
   // adapter per action, offline and online, once per physical press (src/keys.js)
   if (keyDispatch(e)) { refreshHud(); return; }
   if (e.key !== 'Escape') { if (SCREEN || PANEL) refreshHud(); return; }
   if (SCREEN || PANEL) { e.preventDefault(); if (SCREEN) closeScreen(); else closePanel(); snd('ui.close'); refreshHud(); return; }
   escapeWorld(); closePanel(); refreshHud(); });   // v0.29: cancel first, then clear the target (src/hud-ui.js)
-addEventListener('keyup', e => { if (e.key === 'Tab') KEYS.tabHeld = 0; keyMove(e, false); if (e.key === 'Shift') KEYS.shift = 0; });
+addEventListener('keyup', e => { if (e.key === 'Tab') KEYS.tabHeld = 0; keyMove(e, null, false); if (e.key === 'Shift') KEYS.shift = 0; if (RUNK.delete(e.code || e.key) && !RUNK.size) KEYS.sprint = 0; });
 /* QA-434 W3: the turn-sideways gate is for phones in portrait, and once the player has chosen to play on it stays away (it came back on every entry, and on tablets) */
 const rotNeeded = () => VH > VW && Math.min(VW, VH) < 600 && !ROTOK;
 addEventListener('resize', () => { resize(); if (SCREEN === 'map') { sizeMap(); mapFit(); drawMap(); } $('#rot').hidden = !(P && rotNeeded()); });

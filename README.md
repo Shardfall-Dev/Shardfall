@@ -4,6 +4,33 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Controls stages 8 and 9: classic targeting and precasting with Last Target
+
+Stages C8 and C9 of the controls overhaul (plan: `docs/design/CONTROLS_PROGRAMME.md`; code: `src/targeting.js`, after
+`src/keys.js`). Stacked on stage 1.
+
+- Targeting commands, every one bindable (Options > Key bindings, "Targeting"): next / previous / nearest hostile, next / previous
+  friendly, next creature, party member or companion, pet, Target Current (T), Last Target (G), Target Self (Shift+G), Set Last
+  Target, Last Hostile, Last Friendly, Previous Selection, Attack Last Hostile, Cancel Target (one step at a time), Clear Selection.
+  Q is Next hostile (the old Next target; your own key for it is kept), Shift+Q previous hostile. A key you already gave to
+  something else keeps it: the new defaults only take free keys.
+- Separate state: the selection, the previous selection, the armed swing target, the last target, the last hostile and the last
+  friendly one. Only an accepted deliberate act on someone else (a spell released at them, an attack armed, a bandage begun, a skill
+  cursor answered) or Set Last Target changes the history; cycling, hovering, clicks and anything done to yourself never do.
+- Cycling only selects: it never attacks, releases a spell or changes the last target. An armed swing keeps its own target while
+  the selection moves (offline it used to follow the selection; online the selection snapped back to the swing target).
+- Hostile lists hold wild creatures and greys, reds and enemy guilds or banner sides online; never an innocent stranger, a
+  Greenhand, someone's pet, the hidden or the invisible. Order is nearest first and stays put during a quick run of presses.
+- Precast: hold a spell, select B, press G and it goes to A (your last target); T sends it to B; Shift+G puts a helpful spell on you
+  and never a harmful one. A last target that is gone, replaced under its old id, hidden, dead, out of range or out of sight gets a
+  reason and the spell stays held: no fallback to the selection, yourself or the nearest one. Harmful spells on an innocent ask
+  twice (offline too now when released this way); Greenhands are never harmed. Ground, field, chest and rune spells keep their own
+  tap. The ~30 s hold, preparation, mana, reagents, recovery and swing timers are unchanged; the keys never start a cast.
+- A dashed ring marks your last target; a small panel above the hotbar shows the held spell, its time left, the selection, the last
+  target and the keys.
+- Test: `tests/keys-smoke/targeting.py` (run by `tests/keys-smoke/run.py`): the brief's mage-PvP scenario offline (the game's own
+  release path) and online (stand-in session: commands captured, no server).
+
 ## vNEXT — Controls stage 1: every key, button and slot goes through one input resolver
 
 First stage of the controls, targeting, action bar and gamepad overhaul (plan and tracker: `docs/design/CONTROLS_PROGRAMME.md`;
@@ -26,10 +53,28 @@ audit: `docs/audits/CONTROLS-ACTION-BAR-2026-12-17.md`).
 - Online Bandage other no longer picks the nearest stranger: select the player first.
 - Test: `tests/keys-smoke/input.py` (run by `tests/keys-smoke/run.py`); its online checks use a stand-in session (commands captured,
   no server).
+## vNEXT — Controls stages 2 and 3: rebind walking and running, and the Controls panel
 
-Stage C6 of the same programme: every action can be bound and put on the bar.
+Stages C2 and C3 of the controls overhaul (`docs/design/CONTROLS_PROGRAMME.md`, details `docs/controls/KEYBOARD_BINDINGS.md`).
 
-- `src/actions-catalog.js` lists every active thing a character can do (158 actions): the six core actions, 11 windows, 36 skill
+- Options > Controls (was Key bindings): every action has a first and a second key; Shift / Ctrl / Alt combinations, number pad,
+  F keys, arrows, Home / End / Page Up / Page Down / Insert and the middle and side mouse buttons can be bound.
+- Walking is rebindable (W A S D and the arrows are only the defaults, each direction has two keys and always keeps one). The run key
+  is rebindable too (any plain key, or Shift / Ctrl / Alt alone) and can be hold or toggle (the Sprint button's rule and stamina).
+  Speed, collision, reconciliation and stamina are unchanged. Online, rebound walking and run keys pass the key filter.
+- A key someone else holds asks Replace or Cancel (a held repeat never confirms, no silent overwrite). Search by action or by key,
+  category chips, reset a category or everything.
+- Gamepad: left-stick dead zone and right-stick (menu) threshold sliders (Controls > Gamepad).
+- Never stuck: blur, hidden tab, chat, choosing a key, a changed binding, a controller unplugged and a right mouse button released
+  outside the window all stop walking.
+- Test: `tests/keys-smoke/controls.py` (run by `tests/keys-smoke/run.py`): browser, real key events; the online checks use a
+  stand-in session. Not run: real controller, phone, server.
+
+## vNEXT — Controls stage C6: every action can be bound and put on the bar
+
+Stage C6 of the controls overhaul (`docs/design/CONTROLS_PROGRAMME.md`).
+
+- `src/actions-catalog.js` lists every active thing a character can do (175 actions): the six core actions, 17 targeting commands, 11 windows, 36 skill
   abilities, 64 spells, Cancel spell, 23 potions and foods, Blacksmithy, Tailoring, Carpentry, Bowcraft, Tinkering, Alchemy and
   Cooking at their stations, Smelt, Mine, Chop wood, Fish, Forage, and the pet commands (follow, stay, attack, release, open a
   pack animal's pack). Each has an id, a category, an icon from the game's own art where there is one, a description, what it
@@ -38,6 +83,7 @@ Stage C6 of the same programme: every action can be bound and put on the bar.
   beside you (or says which station and tool it needs), a gathering key works the nearest rock, tree, water or plant of that kind,
   a potion key uses one. Online they only send the server's own commands or open a window; Cartography, Inscription and
   Poisoning from the hotbar now work online (they said "not available online yet").
+- With the bottom bar (C5): its slots name the new entries and its picker offers every catalogue action, targeting commands too.
 - Coverage matrix: `docs/controls/ACTION_COVERAGE.md`, generated from the page by `tools/controls/action_coverage.py`.
 - Test: `tests/keys-smoke/catalog.py` (run by `tests/keys-smoke/run.py`): blacksmith, tamer and mage probes offline and in the
   stand-in online session.

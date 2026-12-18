@@ -107,6 +107,7 @@ function actAdd(o) { if (ACTC.byId.has(o.id)) return; o.bar = o.bar || null; ACT
 function actBuild() {
   ACTC.list = []; ACTC.byId = new Map(); ACTC.byBar = new Map();
   for (const [id, n, cat, tgt, kind, desc] of ACT_FIXED) actAdd({ id, n, cat, tgt, kind, desc, icon: { glyph: n }, bar: { k: 'act', id: id.slice(4) === 'firstaid' ? 'firstaid' : id.slice(4) }, own: false });
+  if (typeof TGT_DEFS !== 'undefined') for (const [id, n] of TGT_DEFS) actAdd({ id, n, cat: 'Targeting', tgt: 'selection and history', kind: 'direct', desc: n + '. Selecting never attacks or releases a spell by itself (src/targeting.js).', icon: { glyph: n }, bar: { k: 'act', id: 'tgt_' + id.slice(4) }, own: false, targ: true });   // stage C8 + C9
   for (const [w, n, cat] of ACT_WIN) actAdd({ id: 'ui:' + w, n, cat, tgt: 'none', kind: 'window', desc: 'Open or close the ' + n.toLowerCase().replace(/ \(.*\)/, '') + ' window.', icon: { glyph: n }, bar: { k: 'act', id: 'ui_' + w }, own: false, win: w });
   const abilIds = (typeof ABIL_LIST !== 'undefined' ? ABIL_LIST.map(a => a[0]) : []).concat(Object.keys(ACT_ABIL)).filter((v, i, a) => a.indexOf(v) === i);
   for (const a of abilIds) {
@@ -177,7 +178,7 @@ function actBarRun(s) {
   if (!s || s.k !== 'act') return false; const a = actionOfBar(s); if (!a) return false;
   if (a.win) { inputUi(a.id, a.win); return true; }
   if (a.own && a.id !== 'act:firstaid') { actRun(a); return true; }
-  if (/^act:(arm|war|cycle|interact|ride|firstaid)$/.test(a.id)) { (ONW ? inputOnline : inputOffline)(a.id); return true; }
+  if (a.targ || /^act:(arm|war|cycle|interact|ride|firstaid)$/.test(a.id)) { (ONW ? inputOnline : inputOffline)(a.id); return true; }
   return false;
 }
 { const base = useEntry; useEntry = function (s) { if (actBarRun(s)) return; return base.apply(this, arguments); }; }
@@ -190,5 +191,13 @@ if (typeof abInfo === 'function') { const base = abInfo; abInfo = function (s) {
   const why = actionAvail(a.id); if (why && a.kind !== 'window' && !o.flags.includes('missing')) o.flags.push('missing'); if (why) o.sub = why;
   return o;
 }; }
-if (window.__SF) Object.assign(window.__SF, { ACTC, actionList, actionOf, actionOfBar, actionAvail, actBuild, ACT_PASSIVE, kbDefs, actSkillCover,
+/* the bottom bar's picker, when the bar is in the build: every catalogue action it did not list yet, by category (spells stay the
+   bar's own list: the ones in your book) */
+if (typeof abChoices === 'function') { const base = abChoices; abChoices = function () {   // eslint-disable-line no-func-assign
+  const out = base.apply(this, arguments), seen = new Set(out.map(c => c.k + ':' + c.id)), add = [];
+  try { for (const a of actionList()) { if (a.spell) continue; const k = a.bar.k + ':' + a.bar.id; if (seen.has(k)) continue; seen.add(k); add.push({ g: a.cat, k: a.bar.k, id: a.bar.id, n: a.n, s: actionAvail(a.id) ? 'not now' : '' }); } } catch (_) { }
+  add.sort((x, y) => ACT_CATS.indexOf(x.g) - ACT_CATS.indexOf(y.g));
+  return out.concat(add);
+}; }
+if (window.__SF) Object.assign(window.__SF, { ACTC, actionList, actionOf, actionOfBar, actionAvail, actBuild, ACT_PASSIVE, kbDefs, actSkillCover, actBarChoices: () => typeof abChoices === 'function' ? abChoices() : null,
   actReset: () => { PICKT = null; AIM = null; }, actState: () => ({ panel: $('#panel') && !$('#panel').hidden ? PANEL : null, cui: CUI && PANEL === 'craft' ? { st: CUI.st, cat: CUI.cat } : null, task: P && P.task ? P.task.kind : null, pick: !!PICKT, prep: P && P.prep ? P.prep.sp.id : null, held: P && P.held ? P.held.sp.id : null }) });

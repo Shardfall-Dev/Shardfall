@@ -40,7 +40,7 @@ with sync_playwright() as p:
       for (const id of ['act:arm', 'act:war', 'act:cycle', 'act:interact', 'act:firstaid', 'act:bandother', 'act:ride', 'act:tame', 'act:spell_cancel', 'act:smelt']) if (!ids.has(id)) m.push(id);
       return m; }""")
     check(not miss, 'every spell, consumable, food, pet command, window and core action is in the catalogue', miss)
-    badid = ev("""() => __SF.actionList().filter(a => !/^(ui|act):[\\w-]{1,40}$|^spell:[\\w.-]{1,40}$/.test(a.id) || !a.bar || !['item', 'spell', 'act'].includes(a.bar.k) || !/^[a-z0-9_.]{1,40}$/.test(a.bar.id)).map(a => a.id)""")
+    badid = ev("""() => __SF.actionList().filter(a => !/^(ui|act|tgt):[\\w-]{1,40}$|^spell:[\\w.-]{1,40}$/.test(a.id) || !a.bar || !['item', 'spell', 'act'].includes(a.bar.k) || !/^[a-z0-9_.]{1,40}$/.test(a.bar.id)).map(a => a.id)""")
     check(not badid, 'every id fits the key store, and every hotbar entry fits the server hotbar', badid)
     dup = ev("() => { const s = new Set(), d = []; for (const a of __SF.actionList()) { const k = a.bar.k + ':' + a.bar.id; if (s.has(k)) d.push(k); s.add(k); } return d; }")
     check(not dup, 'no two actions share a hotbar entry', dup)
@@ -102,6 +102,14 @@ with sync_playwright() as p:
     reset(); ev("s => { __SF.P.x = s.x + .5 + 1.2; __SF.P.y = s.y + .5; __SF.P.hotbar[0] = { k: 'act', id: 'craft_blacksmithy' }; __SF.P.hotbar[1] = { k: 'act', id: 'ui_help' }; __SF.P.hbPage = 0; }", stn)
     press('1'); check(st()['panel'] == 'craft', 'a Blacksmithy hotbar slot opens the crafting window', st())
     reset(); press('2'); check(st()['panel'] == 'help', 'a window on the hotbar opens it', st())
+    if ev("() => !!document.getElementById('abar')"):   # the bottom bar (stage C5) names the new entries and offers them in its picker
+        pg.wait_for_timeout(400)
+        lab = ev("() => document.querySelector('#abar .abs[data-i=\"0\"]').getAttribute('aria-label')")
+        check('Blacksmithy' in lab, 'the action bar names a Blacksmithy slot', lab)
+        ch = ev("() => (__SF.actBarChoices() || []).map(c => c.k + ':' + c.id)")
+        if ev("() => !!__SF.actionOf('tgt:last')"):
+            check(ev("() => __SF.actionOf('tgt:last').bar.id") == 'tgt_last' and 'act:tgt_last' in ch, 'targeting commands (stage C8) can go on the bar too', ev("() => __SF.actionOf('tgt:last')"))
+        check(all(x in ch for x in ['act:craft_blacksmithy', 'act:gather_mining', 'act:pet_follow', 'item:draught', 'act:ui_map']), 'the action bar picker offers the new actions', [x for x in ['act:craft_blacksmithy', 'act:gather_mining', 'act:pet_follow', 'item:draught', 'act:ui_map'] if x not in ch])
     reset(); ev("h => { __SF.P.x = h[0]; __SF.P.y = h[1]; }", home)
     # ---------- online (simulated session) ----------
     ev("""() => { const S = __SF; window.__sent = [];

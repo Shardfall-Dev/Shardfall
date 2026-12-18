@@ -39,14 +39,14 @@ trigger CI once and stop.
 | # | Stage (brief §) | Model | Depends on | Status |
 |---|---|---|---|---|
 | C1 | Input resolver, action adapters, the nine audit bugs, 12 hotbar positions (§2) | Opus medium | — | PR open (this thread) |
-| C2 | Movement: rebindable directions and sprint, primary + secondary, toggle sprint, pad dead zones, RMB released outside the window, focus loss, controller unplug (§3) | Sonnet medium | C1 | queued |
-| C3 | Controls panel in Options: searchable categories, primary/secondary, mouse middle/side buttons, Replace/Cancel conflicts, reset category/all, search by key (§4) | Sonnet medium | C1 (with C2 in one thread) | queued |
+| C2 | Movement: rebindable directions and sprint, primary + secondary, toggle sprint, pad dead zones, RMB released outside the window, focus loss, controller unplug (§3) | Sonnet medium | C1 | PR open (C2+C3 thread) |
+| C3 | Controls panel in Options: searchable categories, primary/secondary, mouse middle/side buttons, Replace/Cancel conflicts, reset category/all, search by key (§4) | Sonnet medium | C1 (with C2 in one thread) | PR open (C2+C3 thread) |
 | C4 | Quick Bind (ElvUI hover-to-bind) from bar, spellbook, skills, bag, paper doll, pet commands, action catalogue; Save/Cancel/Undo; keyboard focus (§5) | Sonnet medium | C3, C5 | queued |
-| C5 | Bottom action bar: 12 slots, keys 1..0 - =, drag/drop/swap/lock/scale/position, picker, extra bars, slot states, touch long-press; legacy pages kept (§6) | Sonnet medium (UI) | C1 | queued |
+| C5 | Bottom action bar: 12 slots, keys 1..0 - =, drag/drop/swap/lock/scale/position, picker, extra bars, slot states, touch long-press; legacy pages kept (§6) | Sonnet medium (UI) | C1 | PR open (hold), see C5 notes below |
 | C6 | Action coverage: every skill, spell, usable item, profession, pet command, window as a registry entry with name, category, icon, target mode, availability reason, online adapter; coverage matrix (§7) | Opus medium (adapters) + Haiku (matrix) | C1 | PR open (thread "Make every action bindable and placeable") |
 | C7 | Weapon and item switching by exact instance: hotbar entry for an owned item, server-validated, stale and missing handled, replenishing stacks (§8) | Opus medium + security review (items) | C5, C6 | queued |
-| C8 | Classic targeting: next/prev/nearest hostile, friendly, creature, party, pet, self, current, last, last hostile/friendly, previous selection, set last, attack last hostile, cancel, clear; separate histories; legal and visibility checks (§9) | Opus medium | C1 | queued |
-| C9 | Precast with Last Target / Target Current / Target Self, compatible cursors (bandage, taming, pet commands), prepared-spell indicator (§10) | Opus medium | C8 | queued |
+| C8 | Classic targeting: next/prev/nearest hostile, friendly, creature, party, pet, self, current, last, last hostile/friendly, previous selection, set last, attack last hostile, cancel, clear; separate histories; legal and visibility checks (§9) | Opus medium | C1 | PR open with C9 (`src/targeting.js`) |
+| C9 | Precast with Last Target / Target Current / Target Self, compatible cursors (bandage, taming, pet commands), prepared-spell indicator (§10) | Opus medium | C8 | PR open with C8 |
 | C10 | Gamepad: two diamonds, LT / RT / LT+RT layers, 3 sets × 28 = 84 positions, bumper chords, hysteresis, controller quick bind, Legacy profile, controller navigation of every window, 1280×800 (§11–14) | Opus medium (input state) + Sonnet (HUD) | C1, C8, C9 | queued |
 | C11 | Profiles: create/save as/rename/duplicate/delete/switch/copy to character/restore; TXT and JSON export/import with preview and selective import; clipboard; sanitising; previous-setup recovery (§15–16, audit §5) | Opus medium (format, validation, migration) + Sonnet (manager UI) | C3, C5, C10 | queued |
 | C12 | Mobile and responsive: compact bar, touch assignment, adjustable position/scale, safe areas, external keyboard and controllers (§17) | Sonnet medium | C5 | queued |
@@ -82,7 +82,45 @@ browser gameplay offline, local multiplayer (real server), real hardware. Hardwa
   answers. Also passing on the C1 build (browser, offline): keys, gamepad, controls, backpack, chat, craft-ui, death, housing,
   magery, pets, skills, stability, stability fixes, ui, ui-shell, gm, loot, combat (all its scenarios; its v0.16 save-migration
   step needs an old build this container did not have). Not yet run: real server, real controller.
-- C6: `tests/keys-smoke/catalog.py` (run by `tests/keys-smoke/run.py`): 50 checks, all pass. Browser gameplay offline in the real page
+- C8 + C9: `tests/keys-smoke/targeting.py` (run by `tests/keys-smoke/run.py`): 41 checks, all pass. Offline (browser, the game's
+  own release path, two frozen rats): cycling selects only; commit on A, select B, G releases once at A with B still selected; T
+  releases at B; Shift+G mends yourself and keeps Last Hostile; a harmful spell is never put on yourself; Last Target out of range,
+  hidden, despawned or replaced under its old id releases nothing and keeps the spell held; an armed swing keeps its target while
+  Q moves the selection; Attack last hostile arms through the ordinary attack; the indicator shows. Online (automated simulation:
+  commands captured, no server): hostiles exclude innocents, Greenhands and the hidden; cycling sends nothing; T / G / Shift+G
+  send exactly one release at the intended nid; an innocent asks twice; a Greenhand is never harmed; a gone or re-used nid sends
+  nothing. Also passing on this build: keys (with input.py), magery, controls, gamepad, greenhand, pets, stability, combat (every
+  scenario, the v0.16 save migration too). Not run: real server,
+  two real clients, real controller. Known gaps: online, Last Target is recorded when the page sends the release or the attack (the
+  server's refusal does not undo it); skill cursors (taming, Anatomy ...) take Last / Current / Self offline only, as online they act
+  on the selection already; the controller has no default buttons for T / G / Shift+G until stage C10.
+
+- C2 + C3: `tests/keys-smoke/controls.py` (run by `tests/keys-smoke/run.py`): 44 checks, browser with real key / mouse events offline,
+  plus a stand-in online session for the key filter. Also passing: keys `run.py`, `input.py`, gamepad, controls, ui-shell suites.
+  Screenshots (desktop, 1280x800, phone landscape): project files `controls-c2c3/`. Not run: real controller, phone, a real server,
+  Profiles / Equipment / Crafting categories (later stages).
+
+## C5 notes: the bottom action bar (`src/actionbar.js`)
+
+- Twelve slots, bottom centre, default keys `1 2 3 4 5 6 7 8 9 0 - =` (`KB_SLOT_KEYS` in `src/keys.js`; they are the position bindings
+  `slot:1`..`slot:12`, rebindable in Options > Controls, category "Action bars"). The old fixed `vis:1..3` keys are gone; the round three-slot
+  bar and its page button stay in the page, hidden, because older code and the gamepad (`vis:N`) still address them.
+- A slot is `P.hotbar[i]` = `{ k: 'spell' | 'item' | 'act', id }`, the entry the server already holds; pressing one is
+  `inputRun('slot:N', 'bar')`, the same intent as its key. Online the page's existing hotbar sync sends all 12 positions.
+- Setting a slot: drag a spell sign from the spellbook, drag a usable backpack item onto it (creates a shortcut to the kind; the item
+  never moves or is used up; gear is refused until C7), drag slot to slot (swap), drag a slot off the bar (clear), click an empty
+  slot or right-click / long-press any slot for the searchable picker (spells in the book, abilities, usable items).
+- Slot states: icon (spell signs, backpack icons, a lettered medallion for abilities until art exists), key label, quantity,
+  cooldown (only real cooldowns: consumable families and abilities that already have one), not enough mana, missing (no scroll / book,
+  none left), active (hidden, meditating, bandage), pending (just used and waiting for a target), prepared and held spell.
+  Tooltip on hover and on keyboard focus. Not yet drawn: equipped indicator (C7), controller prompts (C10).
+- Layout (gear button): scale (six steps), compact slots, hide empty slots, lock layout (blocks drag and rearranging, not use),
+  drag the grip to move, reset. Stored per character on this device (`shardfall.abar.v1.<char>`), not in the save and not synced.
+  On a phone held sideways the slots shrink and the bar slides left of the Attack button.
+- Not in this PR (later stages): extra bars, Quick Bind (C4), equipped-item slots (C7), profile storage (C11), controller layers (C10).
+- Tests: `tests/keys-smoke/actionbar.py` (called from `run.py`), 45 checks: browser gameplay offline plus an online stand-in session
+  (commands captured, no server). Screenshots: project files `controls-c5/` (PNGs are gitignored). Not run: real server, real touch device, real controller.
+- C6: `tests/keys-smoke/catalog.py` (run by `tests/keys-smoke/run.py`): 53 checks, all pass. Browser gameplay offline in the real page
   (blacksmith: Blacksmithy and Smelt keys at an anvil and a forge, away from them, Mine with and without a pickaxe; tamer: Animal
   Taming asks for a creature, pet stay / follow / attack; mage: a spell key prepares, Cancel lets go, a potion key drinks one;
   hotbar slots for the new actions and a window) and automated simulation online (stand-in session: one command per key, or only

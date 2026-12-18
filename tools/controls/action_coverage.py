@@ -59,7 +59,7 @@ L += ['', '## Not in this catalogue, and why', '',
       '- Pet **Guard** and **Come**: the game has no such pet orders (follow, stay, attack and release are all there is). Not invented.',
       '- **Mount** and **Dismount** are one action, `act:ride`, as in the game.',
       '- **Repair**: chosen per item in the backpack beside an anvil or workbench (contextual); a key cannot know which item.',
-      '- **Weapon, shield and item switching** by exact item: stage C7. **Targeting commands** (next / previous / nearest hostile, last target, target self ...): stage C8 (`tgt:*`). **Releasing a held spell** at the last or current target: stage C9.',
+      '- **Weapon, shield and item switching** by exact item: stage C7. The targeting commands (`tgt:*`, stages C8 and C9, `src/targeting.js`) are in the Targeting table: bindable there, and placeable through this catalogue (`act:tgt_<name>`).',
       '- **Scrolls, wands, rune tomes and runes**: used from the backpack or the spellbook on a particular item (contextual); exact-item shortcuts are C7.',
       '- **Set snare** (`act:trap`) runs offline only: the server has no snare command yet, and online it says so.',
       '- Weapon procs and passive skills: never actions (owner rule).']

@@ -71,7 +71,24 @@ server's verdict. Spells are listed once, by circle, at the end (they all take o
 
 | Action | Id | Bar entry | Kind | Target | Icon | Offline (no setup) | Online (stand-in) |
 |---|---|---|---|---|---|---|---|
-| Next target | `act:cycle` | `act:cycle` | direct | none | none (lettered disc) | says "No creatures in sight." | says "No creatures in sight." |
+| Next target | `act:cycle` | `act:cycle` | direct | none | none (lettered disc) | says "No hostile in sight." | says "No hostile in sight." |
+| Previous hostile | `tgt:prevhostile` | `act:tgt_prevhostile` | direct | selection and history | none (lettered disc) | says "No hostile in sight." | says "No hostile in sight." |
+| Nearest hostile | `tgt:nearesthostile` | `act:tgt_nearesthostile` | direct | selection and history | none (lettered disc) | says "No hostile in sight." | says "No hostile in sight." |
+| Next friendly | `tgt:nextfriend` | `act:tgt_nextfriend` | direct | selection and history | none (lettered disc) | nothing visible | says "No friend in sight." |
+| Previous friendly | `tgt:prevfriend` | `act:tgt_prevfriend` | direct | selection and history | none (lettered disc) | nothing visible | says "No friend in sight." |
+| Next creature (any) | `tgt:nextcreature` | `act:tgt_nextcreature` | direct | selection and history | none (lettered disc) | says "No creature in sight." | says "No creature in sight." |
+| Next party member or companion | `tgt:party` | `act:tgt_party` | direct | selection and history | none (lettered disc) | nothing visible | says "No party member or companion in sight." |
+| Next pet of yours | `tgt:pet` | `act:tgt_pet` | direct | selection and history | none (lettered disc) | says "No pet of yours in sight." | says "No pet of yours in sight." |
+| Target current (release on the selection) | `tgt:current` | `act:tgt_current` | direct | selection and history | none (lettered disc) | says "Nothing is selected." | says "Nothing is selected." |
+| Last target (release on it, or select it) | `tgt:last` | `act:tgt_last` | direct | selection and history | none (lettered disc) | says "You have no last target." | says "You have no last target." |
+| Target self (release on yourself, or select yourself) | `tgt:self` | `act:tgt_self` | direct | selection and history | none (lettered disc) | nothing visible | nothing visible |
+| Set last target to the selection | `tgt:setlast` | `act:tgt_setlast` | direct | selection and history | none (lettered disc) | says "Select someone else first." | says "Select someone else first." |
+| Select last hostile | `tgt:lasthostile` | `act:tgt_lasthostile` | direct | selection and history | none (lettered disc) | says "You have no last hostile target." | says "You have no last hostile target." |
+| Select last friendly | `tgt:lastfriend` | `act:tgt_lastfriend` | direct | selection and history | none (lettered disc) | says "You have no last friendly target." | says "You have no last friendly target." |
+| Previous selection (swap) | `tgt:prevsel` | `act:tgt_prevsel` | direct | selection and history | none (lettered disc) | says "There is no previous selection." | says "There is no previous selection." |
+| Attack last hostile | `tgt:attacklast` | `act:tgt_attacklast` | direct | selection and history | none (lettered disc) | says "You have no last hostile target." | says "You have no last hostile target." |
+| Cancel target (one step) | `tgt:cancel` | `act:tgt_cancel` | direct | selection and history | none (lettered disc) | nothing visible | nothing visible |
+| Clear selection | `tgt:clear` | `act:tgt_clear` | direct | selection and history | none (lettered disc) | nothing visible | nothing visible |
 
 ## Interaction
 
@@ -214,7 +231,7 @@ server's verdict. Spells are listed once, by circle, at the end (they all take o
 - Pet **Guard** and **Come**: the game has no such pet orders (follow, stay, attack and release are all there is). Not invented.
 - **Mount** and **Dismount** are one action, `act:ride`, as in the game.
 - **Repair**: chosen per item in the backpack beside an anvil or workbench (contextual); a key cannot know which item.
-- **Weapon, shield and item switching** by exact item: stage C7. **Targeting commands** (next / previous / nearest hostile, last target, target self ...): stage C8 (`tgt:*`). **Releasing a held spell** at the last or current target: stage C9.
+- **Weapon, shield and item switching** by exact item: stage C7. The targeting commands (`tgt:*`, stages C8 and C9, `src/targeting.js`) are in the Targeting table: bindable there, and placeable through this catalogue (`act:tgt_<name>`).
 - **Scrolls, wands, rune tomes and runes**: used from the backpack or the spellbook on a particular item (contextual); exact-item shortcuts are C7.
 - **Set snare** (`act:trap`) runs offline only: the server has no snare command yet, and online it says so.
 - Weapon procs and passive skills: never actions (owner rule).
@@ -292,7 +309,7 @@ server's verdict. Spells are listed once, by circle, at the end (they all take o
 
 ## Actions without their own art
 
-60 actions show a lettered disc until art exists (a later priced Ludo batch; no credits spent in C6):
+77 actions show a lettered disc until art exists (a later priced Ludo batch; no credits spent in C6):
 
-Attack (arm your swings), War / Peace, Next target, Interact (talk, gather, loot, doors, stations), Bandage yourself, Mount or dismount, Character (paper doll), Backpack, Journal and quests, Spellbook, Skills, World map, Options, Event log, Abilities list, How to play, Controls (key bindings), Bandage other, Anatomy, Evaluating Intelligence, Hiding, Stealth, Detect Hidden, Tracking, Meditation, Animal Taming, Animal Lore, Veterinary, Feed pet, Herding, Musicianship, Peacemaking, Enticement, Discordance, Provocation, Call back a pet, Let a pet's spirit go, Snooping, Stealing, Poisoning, Lockpicking, Remove Trap, Begging, Camping, Forensic Evaluation, Spirit Speak, Arms Lore, Item Identification, Taste Identification, Set snare, Dig for treasure, Cartography, Inscription, Cancel or let go of the spell, Forage for reagents, Pets: follow me, Pets: stay, Pets: attack my selection, Pets: release the selected pet, Open the pack animal's pack
+Attack (arm your swings), War / Peace, Next target, Interact (talk, gather, loot, doors, stations), Bandage yourself, Mount or dismount, Previous hostile, Nearest hostile, Next friendly, Previous friendly, Next creature (any), Next party member or companion, Next pet of yours, Target current (release on the selection), Last target (release on it, or select it), Target self (release on yourself, or select yourself), Set last target to the selection, Select last hostile, Select last friendly, Previous selection (swap), Attack last hostile, Cancel target (one step), Clear selection, Character (paper doll), Backpack, Journal and quests, Spellbook, Skills, World map, Options, Event log, Abilities list, How to play, Controls (key bindings), Bandage other, Anatomy, Evaluating Intelligence, Hiding, Stealth, Detect Hidden, Tracking, Meditation, Animal Taming, Animal Lore, Veterinary, Feed pet, Herding, Musicianship, Peacemaking, Enticement, Discordance, Provocation, Call back a pet, Let a pet's spirit go, Snooping, Stealing, Poisoning, Lockpicking, Remove Trap, Begging, Camping, Forensic Evaluation, Spirit Speak, Arms Lore, Item Identification, Taste Identification, Set snare, Dig for treasure, Cartography, Inscription, Cancel or let go of the spell, Forage for reagents, Pets: follow me, Pets: stay, Pets: attack my selection, Pets: release the selected pet, Open the pack animal's pack
 

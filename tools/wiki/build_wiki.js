@@ -169,7 +169,10 @@ ${table(['Input', 'Action'], [
   ['<kbd>E</kbd>', 'Interact with what is next to you (talk, open, loot)'],
   ['<kbd>Tab</kbd>', 'War mode / peace mode: you only attack in war mode, with your weapon raised'],
   ['<kbd>Space</kbd>', 'Attack your target (takes war mode first); again to stop'],
-  ['<kbd>Q</kbd>', 'Cycle through nearby targets'],
+  ['<kbd>Q</kbd> / <kbd>Shift</kbd>+<kbd>Q</kbd>', 'Next / previous hostile target in sight (it only selects: never attacks, casts or changes your last target)'],
+  ['<kbd>T</kbd>', 'Target current: release a held spell (or a skill waiting for its target) on what you have selected'],
+  ['<kbd>G</kbd>', 'Last target: release a held spell on the last one you cast at, attacked or bandaged, even with someone else selected; with nothing held, select it again'],
+  ['<kbd>Shift</kbd>+<kbd>G</kbd>', 'Target self: release a held healing or helpful spell on yourself (never a harmful one); with nothing held, select yourself'],
   ['<kbd>F</kbd>', 'Apply a bandage to yourself'],
   ['<kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>', 'Hotbar slots'],
   ['<kbd>C</kbd> <kbd>B</kbd>', 'Character (paper doll) / backpack'],
@@ -188,7 +191,9 @@ ${table(['Input', 'Action'], [
   ['Tap the bones of a fallen creature', 'Loot it'],
   ['Menu button', 'Skills, spellbook, backpack, options'],
 ])}
-<p>Every window and action key can be changed in Options &gt; Key bindings.</p>
+<p>Every window and action key can be changed in Options &gt; Controls (a first and a second key for every action, walking and running included), including the Targeting group: nearest hostile, next and previous friendly, next creature, party member, pet, set last target, last hostile, last friendly, previous selection, attack last hostile, cancel target and clear selection (no key until you give them one).</p>
+<h2>Precasting and Last Target</h2>
+<p>Prepare a spell and it is held for about 30 seconds while you keep walking and swinging. Select someone else, and <kbd>G</kbd> still releases it at your last target, while <kbd>T</kbd> releases it at whoever is selected now. If the last target is gone, hidden, dead, out of range or out of sight, nothing is cast: you are told why and the spell stays held. It is never moved to someone else or to you. A harmful spell on an innocent asks for a second press, as an attack does. Ground, field, chest and rune spells still need their own tap. Healing yourself never changes your last hostile target. Your last target has a dashed ring at its feet, and a small panel above the hotbar shows the held spell, its time left, your selection, your last target and the keys.</p>
 <h2>Controller</h2>
 <p>Any standard controller works in the browser (Xbox, PlayStation, Steam Deck): press a button once the game is open. Each button does what its key does, so a key you rebind moves its button with it. There are no combat ability buttons: you arm your swings and your weapon does the rest.</p>
 ${table(['Button', 'Action'], [
@@ -197,7 +202,7 @@ ${table(['Button', 'Action'], [
   ['<b>B</b>', 'Back: close a window, cancel, clear the target'],
   ['<b>X</b>', 'Attack your target (arm your swings)'],
   ['<b>Y</b>', 'War mode / peace mode'],
-  ['<b>RT</b>', 'Next target'],
+  ['<b>RT</b>', 'Next hostile target'],
   ['<b>LB</b> / <b>RB</b>', 'Backpack / Character (paper doll)'],
   ['D-pad', 'Hotbar 1, 2, 3 (left, up, right); bandage yourself (down)'],
   ['Right stick', 'Move the highlight between the buttons of the open window'],
