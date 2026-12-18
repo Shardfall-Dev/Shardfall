@@ -243,7 +243,7 @@ with sync_playwright() as p:
     pg.tap('#b-menu'); pg.wait_for_timeout(200)
     check(J(pg, HEADS_OK) == [] and J(pg, "() => { const r = document.querySelector('#menuScr').getBoundingClientRect(); return r.bottom <= innerHeight && r.top >= 0; }"), 'phone: the menu fits the landscape screen with its close button reachable')
     pg.screenshot(path=f'{shots}/phone-menu.png')
-    before = J(pg, STILL); pg.tap('#c', position={'x': 300, 'y': 300}); J(pg, "() => { for (let i = 0; i < 10; i++) __SF.update(.05); __SF.refreshHud(); }")
+    before = J(pg, STILL); pg.tap('#c', position={'x': 150, 'y': 330}); J(pg, "() => { for (let i = 0; i < 10; i++) __SF.update(.05); __SF.refreshHud(); }")   # a world spot clear of the menu and the phone action bar (controls C12)
     check(J(pg, "document.querySelector('#menuScr').hidden") and J(pg, STILL) == before, 'phone: tapping the world closes the menu without moving or targeting', [before, J(pg, STILL)])
     pg.tap('#b-menu'); pg.tap('#menuScr [data-p=eqwin]'); pg.wait_for_timeout(200); pg.tap('#b-menu'); pg.tap('#menuScr [data-p=bag]'); pg.wait_for_timeout(300)
     lay = J(pg, "() => { const a = document.querySelector('#eqwin').getBoundingClientRect(), b = document.querySelector('#panel').getBoundingClientRect(), m = document.querySelector('#b-menu').getBoundingClientRect(); return { overlap: a.left < b.right && b.left < a.right, fit: a.bottom <= innerHeight + 1 && b.bottom <= innerHeight + 1, menuFree: m.left >= b.right || m.bottom <= b.top, eh: Math.round(a.height), bw: Math.round(b.width) }; }")

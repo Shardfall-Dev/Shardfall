@@ -35,6 +35,7 @@ def run_view(b, label, viewport, touch, real):
     pg.on('pageerror', lambda e: errs.append(label + ': ' + str(e)))
     pg.goto('file://' + f); pg.wait_for_timeout(500); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_timeout(600)
     pg.evaluate("o => __CC.quick(o)", {'name': 'Sight', 'template': 'mage'}); pg.wait_for_timeout(1000); ev = pg.evaluate
+    if touch: ev("() => { const st = document.createElement('style'); st.textContent = '#abar{visibility:hidden!important}'; document.head.appendChild(st); }")   # the phone action bar (controls C12) sits over the creature 4-6 tiles east; this suite tests line of sight, not the HUD
     def tap(x, y):
         if touch: pg.touchscreen.tap(x, y)
         else: pg.mouse.click(x, y)
