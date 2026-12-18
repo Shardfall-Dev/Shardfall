@@ -39,5 +39,5 @@ Online, **secure trade** with other players, **contracts** on notice boards, **w
 hired vendors in your own house. Ships and pack animals widen the trade. Vendors, trade and contracts are online only.
 
 :::aside
-**Status.** Everything on this page is **Playable** in single-player and **Online · verified**. No public online realm is open yet. Rows F1, F2, F3, F4, F5, F9, E10, E8.
+**Status.** Everything on this page is **Playable** in single-player and **Online · verified**. No public online realm is open yet.
 :::

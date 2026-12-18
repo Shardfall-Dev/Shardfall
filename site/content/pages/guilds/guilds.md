@@ -57,6 +57,6 @@ A guild is for whatever its members make of it: a trade company, a hunting band,
 gang of road-wardens or a family. It is also the unit that swears to a side in the banner war, which is the next page.
 
 :::aside
-**Status.** Parties and guilds are **Online · verified** only. They have no single-player form. Rows D8 and D9.
+**Status.** Parties and guilds are **Online · verified** only. They have no single-player form.
 Guild houses and a placed Charter Stone are not in the game; the charter stays at the bank.
 :::

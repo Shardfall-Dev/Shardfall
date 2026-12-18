@@ -89,7 +89,7 @@ def run_view(b, label, viewport, touch, real):
     # --- Q cycles only through creatures in sight (keyboard, so desktop only) ---------------------------------------------------------
     if not touch:
         scene(None, 5, wall_at=2); ev("() => { __SF.P.sel = null; }"); pg.keyboard.press('q'); pg.wait_for_timeout(120)
-        check(ev("() => __SF.P.sel") is None and 'No creatures in sight' in ev(LASTLOG), f'{label}: Q finds nothing behind a wall', ev(LASTLOG))
+        check(ev("() => __SF.P.sel") is None and 'No hostile in sight' in ev(LASTLOG), f'{label}: Q finds nothing behind a wall (C8 wording: "No hostile in sight")', ev(LASTLOG))
         ev(UNWALL); pg.keyboard.press('q'); pg.wait_for_timeout(120)
         check(ev("() => __SF.P.sel && __SF.P.sel.id") == 97000, f'{label}: Q selects the creature in the open')
     # --- a real building wall from the world (nothing placed by the test): refused across it, allowed on the same side ---------------
