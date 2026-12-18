@@ -11,6 +11,9 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 - Every moved place is kept under Options > Interface "Remember window places", and Reset layout puts everything back.
 - Pointing at what someone wears names it. Hover over a weapon or a piece of armour on any painted paper doll, yours in the Character window or anyone else's, to see its tooltip. A click or tap pins it. The gear icons under someone else's doll show it too, and they take keyboard and controller focus.
 - There is one shared helper for this, `winFree` in `src/ui-shell.js`.
+- Window layout on small screens (QA UX-07/08/09). A fresh Character window, backpack or journal now goes where it covers least: never the player, the minimap, the action buttons or another open window, and as little as possible of the status frame, event log and controls hint (`winSlot` in `src/ui-shell.js`; the first place is chosen once per opening). At 1280 × 800 the Character window sits right of the player and the log and hint stay readable. On a landscape phone or the Handheld size the doll and backpack sit side by side (the backpack narrowed to the room before the action buttons) so dragging between them still works; with no room at all the two gear windows take turns. Places you moved or saved still win and are clamped on screen.
+- The Character window's name and title wrap instead of ending in "…", and the weapon caption under Damage wraps.
+- Test: `tests/layout-smoke/run.py` (real C, B, L presses and a drag at 1920 × 1080, 1440 × 900, 1280 × 800, Handheld 1.3 and 844 × 390: no overlaps, close buttons on screen, no ellipsis, off-screen saved place clamped).
 - Test: `tests/paperdoll-smoke/run.py` opens three paper dolls, drags one, closes them with Escape, and drags and resets the menu.
 
 ## v0.321 — Camp trips and adventurers walk round fences (AI audit stage 6)

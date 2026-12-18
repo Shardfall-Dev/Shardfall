@@ -23,6 +23,37 @@ document.addEventListener('focusin', e => { const w = e.target.closest && e.targ
 const rectsMeet = (a, b) => a && b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 const visRect = id => { const el = document.getElementById(id); return el && !el.hidden ? el.getBoundingClientRect() : null; };
 
+
+/* ---------- default places (UX-07, UX-09): scored against what the player must keep seeing ----------
+   A fresh Character window or backpack/journal goes where it covers nothing that matters: first the player's own figure, the other
+   open window, the minimap and the action buttons; then, much less, the status frame, the event log and the controls hint.
+   Where no free place exists (a landscape phone) the two gear windows take turns: opening one closes the other, so neither hides the player.
+   A place the player chose (saved or dragged) always wins; this only picks the first one. */
+const winSideBySide = () => VH < 520 || uiScale() >= 1.3;   // a landscape phone or the Handheld size: both gear windows stay open, side by side
+function winOverlap(a, b) { return Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)); }
+function winSlot(w, h, takenIds) {
+  if (!SAFE.ok) readSafe();
+  const L = SAFE.l + 4, T = SAFE.t + 4, R = VW - SAFE.r - 4, B = VH - SAFE.b - 4;
+  const box = (id, m) => { const e = document.getElementById(id); if (!e || e.hidden) return null; const r = e.getBoundingClientRect(); return r.width && r.height ? { left: r.left - m, right: r.right + m, top: r.top - m, bottom: r.bottom + m } : null; };
+  const hard = [{ left: VW / 2 - 34, right: VW / 2 + 34, top: VH / 2 - 52, bottom: VH / 2 + 42 }], soft = [];   // the player stands at the centre of the screen
+  const me = box('me', 0), tr = box('topr', 0), act = box('act', 0), taken = (takenIds || []).map(id => box(id, 4)).filter(Boolean);
+  for (const id of ['topr', 'act']) { const r = box(id, 4); if (r) hard.push(r); }
+  hard.push(...taken);
+  for (const id of ['me', 'log', 'gph']) { const r = box(id, 0); if (r) soft.push({ r, k: id === 'me' ? 5 : 1 }); }
+  const xs = [L, R - w], ys = [T];
+  if (me) ys.unshift(me.bottom + 6); if (tr) ys.push(tr.bottom + 10);
+  if (act) { xs.push(act.left - 10 - w); ys.push(act.top - 6 - h); }
+  for (const t of taken) { xs.push(t.right + 6, t.left - 6 - w); ys.push(t.top + 4); }
+  ys.push(B - h);
+  let best = null;
+  for (const y0 of ys) for (const x0 of xs) {
+    const x = cl(x0, L, Math.max(L, R - w)), y = cl(y0, T, Math.max(T, B - h)), r = { left: x, right: x + w, top: y, bottom: y + h };
+    let hs = 0, ss = 0; for (const o of hard) hs += winOverlap(r, o); for (const o of soft) ss += o.k * winOverlap(r, o.r);
+    if (!best || hs < best.hs || (hs === best.hs && ss < best.ss)) best = { x, y, hs, ss };
+  }
+  return best;
+}
+
 /* ---------- Character: one entry point for the menu, the C key, the backpack button and the old Gear page ---------- */
 function openCharacter() {
   if (!P) return; const el = $('#eqwin');
@@ -46,14 +77,18 @@ function winStore(key, p) { if (SETTINGS.winRemember !== false) { SETTINGS.winPo
 function panelDefault(kind, w, h) {
   const eq = visRect('eqwin'), tr = $('#topr') && $('#topr').getBoundingClientRect(), phone = VH < 520 || VW < 600;
   const right = VW - SAFE.r - 6;
-  if (kind === 'bag') {
-    if (!phone && eq && eq.right + 10 + w <= right) return { x: eq.right + 10, y: eq.top };
-    if (phone) {   // clear of the minimap AND of the action buttons at the lower right (menus must not hide the HUD)
-      let lim = tr ? tr.left - 6 : right; const act = $('#act');
-      if (act) for (const b of act.querySelectorAll('button')) { const r = b.getBoundingClientRect(); if (r.width && r.height && r.top < SAFE.t + 6 + h && r.left < lim) lim = r.left - 6; }
-      const side = tr ? tr.left - 6 - w : right - w, x = lim - w > (eq ? eq.right + 4 : 0) ? lim - w : side;   // with the Character window open there is no room for both: side by side wins
-      return { x, y: SAFE.t + 6 }; }
-    return { x: right - w - 8, y: tr ? tr.bottom + 10 : 110 };
+  if (kind === 'bag' || kind === 'journal') {
+    let s = winSlot(w, h, eq ? ['eqwin'] : []);
+    if (eq && s.hs > 0) {
+      /* no free place beside the Character window. On a landscape phone dragging between the backpack and the slots matters, so the two sit side by side
+         (the backpack narrowed to the room left of the action buttons) and may cover the player; with too little room the two take turns */
+      const act = $('#act'), ar = act && act.getBoundingClientRect(), x = eq.right + 4, room = (ar && ar.width ? ar.left - 6 : right) - x;
+      if (winSideBySide() && room >= 250) return { x, y: Math.max(SAFE.t + 4, Math.min(eq.top, VH - SAFE.b - 4 - h)), auto: true, maxW: room / uiScale() };
+      toggleEqWin(false); s = winSlot(w, h, []);
+    }
+    /* a window wider than the free strip beside the player is narrowed to it (its content scrolls), never drawn over the player */
+    const room = VW / 2 - 34 - 6 - s.x;
+    return { x: s.x, y: s.y, auto: true, maxW: s.hs > 0 && s.x < VW / 2 && room >= 240 ? room / uiScale() : 0 };
   }
   let x = (VW - w) / 2; const y = Math.max(SAFE.t + 6, (VH - h) / 2);
   if (phone && !eq) {   // QA-434 W3: no window sits over the action buttons (Sprint, Peace, hotbar, Attack) or the minimap: slide it left of them when there is room
@@ -68,7 +103,10 @@ function placePanel(fresh) {
   const el = $('#panel'); if (!el || el.hidden) return; if (!SAFE.ok) readSafe(); const k = uiScale(), kind = winKey(el.dataset.kind);
   el.style.maxHeight = Math.max(180, Math.min(PANEL_MAXH[kind] || 1e4, (VH - SAFE.t - SAFE.b - 12) / k)) + 'px';
   let w = el.offsetWidth * k, h = el.offsetHeight * k;
+  el.style.maxWidth = '';
   const p = winSaved(kind) || (fresh || !el._pos ? panelDefault(kind, w, h) : el._pos); el._pos = p;
+  el.classList.toggle('narrow', !!p.maxW);
+  if (p.maxW) { el.style.maxWidth = Math.round(p.maxW) + 'px'; w = el.offsetWidth * k; h = el.offsetHeight * k; }
   /* online, the bar (top on wide screens, bottom on narrow ones) is drawn over windows: a window under it keeps its title clear */
   let top = SAFE.t, bot = SAFE.b; const ob = document.getElementById('owbar'), obr = ob && !ob.hidden ? ob.getBoundingClientRect() : null;
   const px = cl(p.x, SAFE.l + 4, Math.max(SAFE.l + 4, VW - SAFE.r - w - 4));
@@ -77,7 +115,7 @@ function placePanel(fresh) {
     el.style.maxHeight = Math.max(180, Math.min(PANEL_MAXH[kind] || 1e4, (VH - top - bot - 12) / k)) + 'px'; w = el.offsetWidth * k; h = el.offsetHeight * k;
   }
   /* QA-434 W4: on a landscape phone a window never covers the player frame (HP, stamina, mana): it starts right of it and narrows to stay left of the action buttons */
-  const me = VH < 520 && kind !== 'bag' && $('#me') && $('#me').getBoundingClientRect();
+  const me = VH < 520 && kind !== 'bag' && kind !== 'journal' && $('#me') && $('#me').getBoundingClientRect();
   if (me && me.width && p.x < me.right + 6 && top + 4 < me.bottom) { let lim = VW - SAFE.r - 4; const act = $('#act');
     if (act) for (const bt of act.querySelectorAll('button')) { const r = bt.getBoundingClientRect(); if (r.width && r.height && r.bottom > top && r.left > me.right && r.left - 6 < lim) lim = r.left - 6; }
     p.x = me.right + 6; el.style.maxWidth = Math.max(220, (lim - p.x) / k) + 'px'; w = el.offsetWidth * k; h = el.offsetHeight * k; }
@@ -186,7 +224,7 @@ addEventListener('keydown', e => {
 { const base = renderEqWin; renderEqWin = function (force) { base(force); if (IPOP.key && (IPOP.key.startsWith('slot:') || IPOP.key.startsWith('eq:'))) refreshItemPop(); }; }
 
 /* ---------- Options → Interface ---------- */
-function resetLayout() { delete SETTINGS.winPos; delete SETTINGS.eqPos; WIN.tmp = {}; EQW.tmp = null; const pn = $('#panel'); if (pn) pn._pos = null; saveSettings(); placeAll(true); }
+function resetLayout() { delete SETTINGS.winPos; delete SETTINGS.eqPos; WIN.tmp = {}; EQW.tmp = null; EQW.auto = null; const pn = $('#panel'); if (pn) pn._pos = null; saveSettings(); placeAll(true); }
 function placeAll(fresh) { SAFE.ok = false; if (SETTINGS.eqOpen && !$('#eqwin').hidden) placeEqWin(); placePanel(!!fresh); winFreeAll(); placeMenu(); if (IPOP.key) placeIpop(); }
 Object.assign(ACT, {
   optbag: d => { SETTINGS.bagStyle = d.v === 'grid' ? 'grid' : 'classic'; saveSettings(); renderPanel(); snd('ui.page'); },
@@ -195,7 +233,7 @@ Object.assign(ACT, {
   optremember: () => { SETTINGS.winRemember = SETTINGS.winRemember === false; if (SETTINGS.winRemember === false) { WIN.tmp = Object.assign({}, SETTINGS.winPos || {}); EQW.tmp = SETTINGS.eqPos || null; } saveSettings(); renderPanel(); },
   optreset: () => { resetLayout(); log('Window layout reset.'); renderPanel(); } });
 addEventListener('resize', () => placeAll(false));
-addEventListener('orientationchange', () => setTimeout(() => placeAll(false), 250));
+addEventListener('orientationchange', () => setTimeout(() => { EQW.auto = null; placeAll(true); }, 250));
 
 /* test hook additions (see tests/ui-shell-smoke) */
 if (window.__SF) Object.assign(window.__SF, { renderPanel: t => renderPanel(t), WIN, MENU, openMenu, closeMenu, toggleMenu, openCharacter, toggleCharacter, placePanel, uiScale, resetLayout, get SETTINGS() { return SETTINGS; } });
