@@ -3405,7 +3405,7 @@ function gcPaint(g, rs, up) {
   const [x0, x1, y0, y1] = tileBounds(cx - 96, cy - 96, w + 192, h + 160);
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (!hit(X, Y)) continue; const t = tAt(x, y), gid = kitGroundId(t, x, y) || worldGroundId(t, x, y) || envGroundId(t, x, y, 0); if (gid) envDraw(g, gid, x, y); else g.drawImage(ground(t, x, y, 0), X - 34, Y - 2); }
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (!hit(X, Y)) continue; envOverlay(g, tAt(x, y), x, y); }
-  if (!up && typeof hwGround === 'function') hwGround(g, x0, x1, y0, y1, cx, cy, w, h);
+  if (!up && typeof hwGround === 'function') hwGround(g, x0, x1, y0, y1, cx, cy, w, h, hit);   // only the tiles that touch the strips (a scroll used to repaint the whole layer's snow)
   g.restore();
 }
 function groundCached(g0, camX, camY, vw, vh, up) {
