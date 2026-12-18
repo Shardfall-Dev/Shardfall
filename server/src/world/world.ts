@@ -41,7 +41,7 @@ import { characterSwing, type PvpResult } from './combat';   // PvP (docs/design
 import { newRealmLaw, cleanLaw, notoShort, harmers, LAW as LAWRULE, LAWC, type Noto, type Report, type LawState } from './law';   // the PvP law (shared/law.js)
 import { playerSwing, creatureBlow, weaponOf, swingDelay, dexOf, secondaryOnCreature, secondaryOnCharacter, riposteRoll, monT2A, note, BOSS_WARD_SHARE, type Learned, type SwingResult, type BlowResult } from './combat';
 import { cemeteryLoot } from './cemetery';
-import { ITEMS, stamp, allItems, findSid, inventoryOf, publicItem, rollLoot, wornOf, wear, type Remains } from './items';
+import { ITEMS, stamp, allItems, findSid, inventoryOf, publicItem, rollLoot, wornOf, wear, type Remains, type PileKind, pileKindOf } from './items';
 import { Purses, PURSES } from './purses';   // D-03
 import { Market } from './market';   // MP-04-01
 import { buy, buyDeed, isDeedBuy, sell, sellPrice, deposit, depositGold, depositWorn, withdraw, writeNote, cashNote, stockOf, offersFor, lessonsFor, train, repairAt, type EconomyData, type Post, type Keeper, type Result } from './economy';
@@ -224,7 +224,7 @@ export function cleanWorkOrders(raw: unknown): Record<string, number> {
 export class UndoFailed extends Error { constructor(public characterId: string, public cause: unknown) { super('a command could not be undone for ' + characterId + ': ' + ((cause as Error)?.message || cause)); } }
 /* MP-02-06 — an item taken off the ground by a character whose write has not committed yet (World.taken): where it lay, as the
    saved ground row has it, and the part taken (a copy, with the ground stack's id and the quantity taken) */
-export interface Taken { by: string; at: number; realmId: string; rid: string; head: { k: 'c' | 'b' | 'p' | 'h' | 's'; sh?: unknown; ch?: string; x: number; y: number; s: number; n: string; m?: string; o?: string; on?: string; by?: string; expires: number }; item: any }
+export interface Taken { by: string; at: number; realmId: string; rid: string; head: { k: 'c' | 'b' | 'p' | 'h' | 's'; pk?: PileKind; sh?: unknown; ch?: string; x: number; y: number; s: number; n: string; m?: string; o?: string; on?: string; by?: string; expires: number }; item: any }
 interface CommandSnapshot {
   a: Actor; ch: any; info: ActorInfo; ctx: MV.MoveCtx; stam: number; dirty: boolean; invDirty: boolean;
   remains: { r: Remains; items: any[]; expires: number; ver: number }[]; nidMark: number;
@@ -2314,7 +2314,7 @@ export class World {
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, piles: string[] = [], life = Math.max(ITEMS.pileLife, ITEMS.corpseLife, HS.RUINS_LIFE_S);   // owner call 2026-12-13: ruins lie an hour
     for (let i = 0; i < items.length; i += ITEMS.pileCap) {
       const chunk = items.slice(i, i + ITEMS.pileCap), n = piles.length;
-      const r = this.addRemains(realmId, { name: HS.RUINS_PREFIX + h.name, items: chunk, x: cx + (n % 3) * .6, y: cy + Math.floor(n / 3) * .6, sect: 0, life, pile: true });
+      const r = this.addRemains(realmId, { name: HS.RUINS_PREFIX + h.name, items: chunk, x: cx + (n % 3) * .6, y: cy + Math.floor(n / 3) * .6, sect: 0, life, pile: true, pk: 'ruins' });
       this.inTransit(key, chunk); piles.push(r.id);
       if (this.ledger) { const g = goldIn(chunk); this.ledger.sys(realmId, key, { op: 'house.fall', moves: { [key]: -g, [GROUND]: g }, items: itemMoves(chunk, key, r.id), detail: { house: h.id, why, owner: h.owner, pile: r.id } }); }   // a move, not a sink: the gold is on the ground now
     }
@@ -3936,7 +3936,7 @@ export class World {
     const w = this.worldOf(e.realm); if (!(x >= 0 && y >= 0 && x < w.W && y < w.H) || !COL.canStand(w, x, y) || COL.houseAt(w, x, y)) return { ok: false, why: 'There is no room for a chest there.', code: 'no_room' };
     const items = chestItems(this.SF, cmd.items); if (typeof items === 'string') return { ok: false, why: items, code: 'refused' };
     const nm = cleanName(cmd.name, GM_EVENT.nameMax) || e.name + ' chest';
-    const r = this.addRemains(e.realm, { name: nm, items, x, y, sect: 0, life: GM_EVENT.chestLife, pile: true });
+    const r = this.addRemains(e.realm, { name: nm, items, x, y, sect: 0, life: GM_EVENT.chestLife, pile: true, pk: 'gm' });
     const g = goldIn(items);
     const en = this.ledger.ground(e.realm, { op: 'gm.chest', category: 'gm_event', gold: g, moves: { [GROUND]: g }, items: itemMoves(items, undefined, r.id),
       detail: { gm: gm.accountId, role: gm.role, reason, event: e.id, eventName: e.name, remains: r.id, cmd: fp } });
@@ -4195,7 +4195,7 @@ export class World {
   private packDrop(a: Actor | undefined, c: Creature) {
     const pt = c.pet; if (!pt || !pt.pack || !pt.pack.length) return;
     const items = pt.pack; pt.pack = [];
-    const r = this.addRemains(c.realmId, { name: ((c.d && c.d.n) || 'pack animal') + '’s pack', items, x: c.s.x, y: c.s.y, sect: c.s.sect ?? 0, life: ITEMS.pileLife, pile: true });
+    const r = this.addRemains(c.realmId, { name: ((c.d && c.d.n) || 'pack animal') + '’s pack', items, x: c.s.x, y: c.s.y, sect: c.s.sect ?? 0, life: ITEMS.pileLife, pile: true, pk: 'pack' });
     this.stats.packsDropped++;
     if (!a) return;
     this.inTransit(a.characterId, r.cont.items);
@@ -4983,7 +4983,7 @@ export class World {
     if (!this.trackTransit || !(qty > 0) || typeof copy.sid !== 'string') return;
     const head: Taken['head'] = { k: r.ship ? 's' : r.pile ? 'p' : r.owner ? 'b' : r.chest ? 'h' : 'c', x: r.s.x, y: r.s.y, s: r.s.sect, n: r.name, expires: r.expires };
     if (r.ship) head.sh = Object.assign({}, r.ship, { planks: r.ship.planks.slice() as [boolean, boolean] });   // UOR-6: her state, should she leave memory before the take is written
-    if (r.chest) head.ch = r.chest;
+    if (r.chest) head.ch = r.chest; if (r.pk) head.pk = r.pk;
     if (r.mon) head.m = r.mon; if (r.owner) head.o = r.owner; if (r.ownerName) head.on = r.ownerName; if (r.killer) head.by = r.killer;
     copy.qty = qty;
     this.taken.set(++this.takenSeq, { by: characterId, at: ++this.markSeq, realmId: r.realmId, rid: r.id, head, item: copy });
@@ -4992,12 +4992,13 @@ export class World {
   takenBack(realmId: string, writer?: string): Taken[] { const out: Taken[] = []; for (const t of this.taken.values()) if (t.realmId === realmId && t.by !== writer) out.push(t); return out; }
   takenSettling(): Taken[] { return [...this.taken.values()]; }
   /* ---------- items (Server Items v1) ---------- */
-  private addRemains(realmId: string, o: { name: string; items: any[]; x: number; y: number; sect: number; life: number; mon?: string | null; owner?: string | null; ownerName?: string | null; pile?: boolean; killer?: string | null; id?: string; chest?: string; ship?: ShipState }) {
+  private addRemains(realmId: string, o: { name: string; items: any[]; x: number; y: number; sect: number; life: number; mon?: string | null; owner?: string | null; ownerName?: string | null; pile?: boolean; pk?: PileKind; killer?: string | null; id?: string; chest?: string; ship?: ShipState }) {
     stamp(this.SF, o.items);
     const id = o.id || this.coreOf(realmId).ids.seq(o.ship ? 'ship' : o.pile ? 'pile' : 'corpse');   // the stable id, kept through a restart (rule 8)
     const r: Remains = { id, until: 0, untilOf: NaN, kind: 'remains', nid: this.nextNid++, realmId, s: { x: o.x, y: o.y, sect: o.sect }, speed: 0, changed: false, cell: -1, slot: -1,
       cont: { cid: 'r' + this.nextNid, kind: o.pile ? 'pile' : 'corpse', items: o.items, ver: 0 }, name: o.name, mon: o.mon ?? null, owner: o.owner ?? null, ownerName: o.ownerName ?? null,
       expires: this.now + o.life, pile: !!o.pile, killer: o.killer ?? null, watch: new Set(), fullSent: o.items.length > 0, died: this.now };
+    if (o.pile) r.pk = o.pk || pileKindOf(o.name);   // QA-1812: a pile of no stated kind is known by its name (only 'drop' takes another's drop)
     if (o.chest) { const c = this.chestsOf(realmId).get(o.chest); if (c && !c.gone && !c.open) { r.chest = o.chest; c.open = r.nid; } }   // MP-05-09b: an open chest's loot
     if (o.ship) { o.ship.id = id; r.ship = o.ship; r.expires = Infinity; r.cont.kind = 'hold'; r.fullSent = true; this.ships.set(r.nid, r); }   // UOR-6: a ship (her hold, never decaying by the clock)
     this.remains.set(r.nid, r); this.place(r); return r;
@@ -5035,7 +5036,7 @@ export class World {
   /* MP-02-02 (server/src/world/ground.ts): the ground of a realm cleared before a restore, and put back from its saved row */
   clearRemains(realmId: string) { for (const r of [...this.remains.values()]) if (r.realmId === realmId) this.removeRemains(r); }
   /* one saved remains back on the ground under its own id; null if that id is already in the world */
-  putRemains(realmId: string, o: { id: string; name: string; items: any[]; x: number; y: number; sect: number; life: number; mon?: string | null; owner?: string | null; ownerName?: string | null; pile?: boolean; killer?: string | null; chest?: string; ship?: ShipState }): Remains | null {
+  putRemains(realmId: string, o: { id: string; name: string; items: any[]; x: number; y: number; sect: number; life: number; mon?: string | null; owner?: string | null; ownerName?: string | null; pile?: boolean; pk?: PileKind; killer?: string | null; chest?: string; ship?: ShipState }): Remains | null {
     if (!this.SF) throw new Error('no item rules: the ground cannot be restored');
     if (!this.coreOf(realmId).ids.claim(o.id)) return null;
     const r = this.addRemains(realmId, o); r.died = undefined; return r;   // MP-05-08d: when it fell is not saved (Forensic Evaluation: 'dead for some time')
@@ -5187,7 +5188,7 @@ export class World {
       case 'drop': {
         const it = own(cmd.item); if (!it) return 'That item is gone.'; const worn = Object.values(ch.equip).includes(it);
         let pile: Remains | null = null, lying = 0;
-        for (const r of this.remains.values()) if (r.pile && r.realmId === a.realmId) { lying += r.cont.items.length; if (!pile && r.cont.items.length < ITEMS.pileCap && Math.hypot(r.s.x - a.s.x, r.s.y - a.s.y) < ITEMS.pileJoin) pile = r; }
+        for (const r of this.remains.values()) if (r.pile && r.realmId === a.realmId) { lying += r.cont.items.length; if (!pile && r.pk === 'drop' && r.expires > this.now && r.cont.items.length < ITEMS.pileCap && Math.hypot(r.s.x - a.s.x, r.s.y - a.s.y) < ITEMS.pileJoin) pile = r; }
         if (lying >= ITEMS.maxPileItems) return 'There is no room left on the ground.';
         /* MP-02-02 follow-up: one character cannot keep the realm's drop limit full by itself (each drop also renews its pile) */
         const recent = (this.dropsBy.get(a.characterId) || []).filter(t => t > this.now - ITEMS.pileLife);
@@ -5196,7 +5197,7 @@ export class World {
         const res = EQ.dropItem(ch, { uid: it.uid, qty: cmd.qty }, (out: any) => {
           dropped = out;
           if (pile) { pile.cont.items.push(out); pile.expires = this.now + ITEMS.pileLife; }
-          else pile = this.addRemains(a.realmId, { name: 'dropped items', items: [out], x: a.s.x, y: a.s.y, sect: 0, life: ITEMS.pileLife, pile: true });
+          else pile = this.addRemains(a.realmId, { name: 'dropped items', items: [out], x: a.s.x, y: a.s.y, sect: 0, life: ITEMS.pileLife, pile: true, pk: 'drop' });
           return true;
         });
         /* MP-01-04: the rules catch an exception in their own transaction and put the pack back, but the pile already holds the
@@ -5652,7 +5653,7 @@ export class World {
   /* what does not fit in the pack is left at the worker's feet (game.js give / dropPile), a recorded source on the ground */
   private leaveAtFeet(a: Actor, left: any[], detail: object) {
     if (!left.length) return;
-    const r = this.addRemains(a.realmId, { name: 'dropped items', items: left, x: a.s.x, y: a.s.y, sect: 0, life: ITEMS.pileLife, pile: true });
+    const r = this.addRemains(a.realmId, { name: 'dropped items', items: left, x: a.s.x, y: a.s.y, sect: 0, life: ITEMS.pileLife, pile: true, pk: 'drop' });
     if (this.ledger) this.ledger.ground(a.realmId, { op: 'loot', category: 'loot', gold: 0, moves: {}, items: itemMoves(left, undefined, r.id), detail: Object.assign({ remains: r.id }, detail) });
   }
   /* game.js finishSkin: checked again (the remains, reach, the blade), then the parts as one command */
@@ -6987,7 +6988,7 @@ export class World {
     });
     if (no) return no;
     if (left.length) {   // game.js give: what the pack cannot hold is left on the ground
-      const r = this.addRemains(a.realmId, { name: 'pile', items: left, x: f.x, y: f.y, sect: 0, life: ITEMS.pileLife, pile: true });
+      const r = this.addRemains(a.realmId, { name: 'pile', items: left, x: f.x, y: f.y, sect: 0, life: ITEMS.pileLife, pile: true, pk: 'fixture' });
       if (this.ledger) this.ledger.ground(a.realmId, { op: 'loot', category: 'loot', gold: 0, moves: {}, items: itemMoves(left, undefined, r.id), detail: { remains: r.id, fixture: i } });
     }
     const count = (f.kind === 'hoard' || f.kind === 'tomb') ? (cnt[f.zone] = (cnt[f.zone] || 0) + 1) : 0;
@@ -7270,14 +7271,14 @@ export class World {
   /* the merchant abandons his cart (ambMerchantHit): the cargo, real items, on the road as a pile */
   private dropCargo(realmId: string, x: number, y: number, cargo: { id: string; qty: number }[]): string | null {
     const SF = this.SF, items: any[] = []; for (const c of cargo) if (SF.ITEMS[c.id] && c.qty > 0) items.push(SF.newItem(c.id, c.qty)); if (!items.length) return null;
-    const r = this.addRemains(realmId, { name: "Tobin's cargo", items, x, y, sect: 0, life: ITEMS.corpseLife, pile: true });
+    const r = this.addRemains(realmId, { name: "Tobin's cargo", items, x, y, sect: 0, life: ITEMS.corpseLife, pile: true, pk: 'cargo' });
     if (this.ledger) this.ledger.ground(realmId, { op: 'cargo', items: itemMoves(items, undefined, r.id), detail: { remains: r.id, what: 'the merchant abandoned his cargo' } });
     return r.id;
   }
   private remainsById(realmId: string, id: string): Remains | null { for (const r of this.remains.values()) if (r.realmId === realmId && r.id === id) return r; return null; }
   /* what he takes back onto the cart (ambTraderDetour): the goods of his pile that are not on their way somewhere */
   private takeBackCargo(realmId: string, id: string): { id: string; qty: number }[] {
-    const r = this.remainsById(realmId, id); if (!r) return [];
+    const r = this.remainsById(realmId, id); if (!r || r.pk !== 'cargo') return [];   // QA-1812-03: only his own cargo pile
     const got = r.cont.items.filter((it: any) => !this.settling.has(it.sid) && it.id !== 'gold' && this.eco && this.eco.prices[it.id] !== undefined); if (!got.length) return [];
     r.cont.items = r.cont.items.filter((it: any) => !got.includes(it));
     if (this.ledger) this.ledger.ground(realmId, { op: 'cargo', items: itemMoves(got, r.id), detail: { remains: r.id, what: 'the merchant took his goods back' } });
@@ -7296,7 +7297,7 @@ export class World {
   /* a fallen raider's haul (ambSave: what it carried lies where it falls) */
   private raidDrop(realmId: string, x: number, y: number, items: any[], who: string) {
     if (!items.length || !this.SF) return;
-    const r = this.addRemains(realmId, { name: 'stolen goods', items, x, y, sect: 0, life: ITEMS.corpseLife, pile: true });
+    const r = this.addRemains(realmId, { name: 'stolen goods', items, x, y, sect: 0, life: ITEMS.corpseLife, pile: true, pk: 'stolen' });
     if (this.ledger) { const g = goldIn(items); this.ledger.ground(realmId, { op: 'loot', category: 'loot', gold: g, moves: { [GROUND]: g }, items: itemMoves(items, undefined, r.id), detail: { remains: r.id, raider: who } }); }
   }
   /* SIM.resolveEncounter's numbers for Tobin or Hale (combat.ts playerFighter: the weapon skill, its damage scaled by Tactics,
