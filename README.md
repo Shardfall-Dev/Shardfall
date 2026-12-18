@@ -4,6 +4,11 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Winter snow no longer stalls walking outdoors
+
+- Hearthwake switched itself on at 00:00 UTC on 18 December. Walking outdoors while it ran was very slow. The cause was the snow on the ground: each time the ground cache scrolled, it repainted the snow on every tile of the cached layer (about 2,000 clipped draws a scroll at 1080p) instead of only on the strips that had just come into view. The snow now follows the same rule as the ground tiles (`hwGround(…, hit)` from `gcPaint`), so it stays pixel-identical while walking (`tests/perf/fps-smoke.py` compares the result with a full redraw).
+- Walking in Abeerdoom at 1080p, Chrome in the cloud (software canvas): the snow went from ~90 to ~20 extra image draws a frame. A frame that scrolls now costs about the same as with Winter snow off.
+
 ## v0.321 — Camp trips and adventurers walk round fences (AI audit stage 6)
 
 - Online, a camp trip's leader walking a leg in sight now goes round a fence (the pets' walk, `followTo`, from the walks-home search budget, not raised) instead of sliding along it until the leg's 90 s run out; a packmate fallen more than 5 m behind its leader finds its way the same way, and on a trip the others keep up with their walking leader. An adventurer walking in sight goes round what is in its way (walkround.ts, the realm's small walk-round budget) instead of sliding until it gives its target up. Out of sight both still hop as before.

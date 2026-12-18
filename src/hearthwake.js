@@ -91,12 +91,14 @@ function hwMask() {
 }
 const HW_GROUND = new Map([[T.G, 1], [T.DI, 1], [T.SA, .9], [T.RD, .9]]);   // how much snow each kind of open ground keeps (roads are trodden)
 /* Ludo snow tiles (hw_snow_<deep|trod>_q<i><j>_c<k>): k = how much of the tile the snow covers, deeper near guarded ground; the
-   texture runs on across 4 x 4 tiles and the patches across 8 x 8 (q), roads take the trodden snow */
-function hwGround(g, x0, x1, y0, y1, camX, camY, vw, vh) {
+   texture runs on across 4 x 4 tiles and the patches across 8 x 8 (q), roads take the trodden snow. hit (the ground cache, src/game.js
+   gcPaint): only tiles that touch the strips being repainted; without it every snowy tile in the box was drawn on every scroll,
+   ~2,000 clipped draws a scroll at 1080p, which turned walking outdoors into a slideshow on 18 December (the feast's first day) */
+function hwGround(g, x0, x1, y0, y1, camX, camY, vw, vh, hit) {
   if (!HWK.applied || !hwSnowOn() || !ENV_SPR.hw_snow_deep_q00_c0) return; const M = hwMask();
   for (let y = Math.max(0, y0); y <= Math.min(H - 1, y1); y++) for (let x = Math.max(0, x0); x <= Math.min(W - 1, x1); x++) {
     const i = y * W + x, m = M[i]; if (!m) continue; const t = map[i], f = HW_GROUND.get(t); if (!f || VOID[i]) continue;
-    const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + TH) continue;
+    const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + TH || (hit && !hit(X, Y))) continue;
     const h = ((x * 374761393 + y * 668265263) >>> 0) % 1000 / 1000, a = m / 255 * f * (.92 + .12 * h);
     const c = a > .78 ? 3 : a > .55 ? 2 : a > .33 ? 1 : a > .12 ? 0 : -1; if (c < 0) continue;
     const s = ENV_SPR['hw_snow_' + (t === T.RD ? 'trod' : 'deep') + '_q' + (c === 3 ? (x & 3) + '' + (y & 3) : (x & 7) + '' + (y & 7)) + '_c' + c], im = s && ENVI[s[0]]; if (!im) continue;
