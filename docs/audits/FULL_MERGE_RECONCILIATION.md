@@ -291,7 +291,7 @@ CI (`server.yml`). Real phones, a real Steam Deck and a real gamepad were not av
 | rename | v0.300 save (old name) loads in v0.321 | 6 | PASS |
 | inn_seats | townsfolk inn seats (not in CI) | 7 | PASS |
 | trade_goods | town trade goods (not in CI) | 12 | PASS |
-| perf-phone | phone frame time (not in CI) | 6 | PASS |
+| perf-phone | phone frame time under 6× CPU throttle (not in CI) | 6 | no failures; measurement still running when the report was written (e.g. landscape quay noon 10 fps, portrait Mynoc night 2 fps at 6× throttle) |
 
 Also run by hand: `node tests/housing.test.js` and `node tests/ships.test.js` (never run by CI): ALL PASS.
 
