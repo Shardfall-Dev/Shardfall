@@ -661,6 +661,14 @@ export class World {
      error is counted (stats.errors, /api/ready) and logged (the first 20, then one in a hundred), and the tick goes on. */
   onError: (where: string, e: Error) => void = (where, e) => console.error('world ' + where + ' failed:', e && e.stack || e);
   guard(where: string, fn: () => void, undo?: () => void) { const t0 = performance.now(); try { fn(); } catch (e) { this.fault(where, e); if (undo) try { undo(); } catch { /* */ } } this.metrics.system(where, performance.now() - t0); }
+  /* tick cost (200 players, 2026-12-18): a system run once for every character is timed once for the whole pass, not once per
+     character (two clock reads and a closure each: 800 a tick at 200 players for move, fight, magic and interest). Each character
+     still runs in its own try, in the same order: a fault is counted, the character's undo runs, and the others go on, as guard. */
+  guardEach(where: string, fn: (a: Actor) => void, undo?: (a: Actor) => void) {
+    const t0 = performance.now();
+    for (const a of this.actors.values()) { try { fn(a); } catch (e) { this.fault(where, e); if (undo) try { undo(a); } catch { /* */ } } }
+    this.metrics.system(where, performance.now() - t0);
+  }
   private fault(where: string, e: unknown) { const n = ++this.stats.errors; if (n <= 20 || n % 100 === 0) { try { this.onError(where, e as Error); } catch { /* the logger itself */ } } }
   onFlush(f: () => void) { this.flushers.add(f); return () => this.flushers.delete(f); }
   setSink(s: Sink) { this.sink = s; }
@@ -832,7 +840,7 @@ export class World {
     if (t) {
       // 1. movement
       const zero = { x: 0, y: 0, want: 0, sprint: false };
-      for (const a of this.actors.values()) this.guard('move', () => {
+      this.guardEach('move', a => {
         const tw = this.walkWorld(a);   // UOR-6: aboard a ship, her deck is the only ground
         a.credit = Math.min(MAX_CREDIT, a.credit + 1);
         const x0 = a.s.x, y0 = a.s.y, s0 = a.s.sect; let moved = 0, steps = 0, stair = false, sprint = false;
@@ -850,9 +858,9 @@ export class World {
         if (a.veil && (moved > 0 || stair)) this.endVeil(a, VEIL_LINES.ends);   // MP-05-06b: magic.js magicTick, moving ends the veil (a skill-hidden character stays hidden and walks on its quiet steps)
         if (moved > 0 && (a.mg as Meditation).med) this.endMeditate(a, MED_LINES.moved);   // MP-05-06b: game.js onPlayerMoved
         if (a.hidden && !a.gmHidden && moved > 0) { const why = sprint ? REVEAL.sprint : walkQuiet(this.SF, a.quiet || (a.quiet = { left: 0, acc: 0, used: false }), moved); if (why) this.reveal(a, why); }   // MP-05-08a: game.js onPlayerMoved
-      }, () => { a.inputs = []; });   // a character whose step failed drops its queued intents rather than failing on them every tick
+      }, a => { a.inputs = []; });   // a character whose step failed drops its queued intents rather than failing on them every tick
       // 1a. characters fight; arrows in flight land; remains decay
-      if (this.SF) { for (const a of this.actors.values()) this.guard('fight', () => this.fightStep(a)); for (const a of this.actors.values()) this.guard('magic', () => this.magicStep(a), () => { a.mg.prep = null; a.mg.held = null; }); if (this.impacts.length) this.guard('spells', () => this.impactsStep(), () => { this.impacts = this.impacts.filter(i => i.at > this.now); }); this.guard('shots', () => this.shotsStep(), () => { this.shots = this.shots.filter(sh => sh.at > this.now); }); if (this.bleeding.size) this.guard('procs', () => this.procStep(), () => this.bleeding.clear()); if (this.bleedingPc.size) this.guard('procsPc', () => this.procStepPc(), () => { for (const v of this.bleedingPc) { if (v.wfx) v.wfx.bleed = []; if (v.ch) delete v.ch.manaMul; } this.bleedingPc.clear(); }); if (this.venomed.size) this.guard('venom', () => this.venomStep(), () => { for (const c of this.venomed) c.poison = undefined; this.venomed.clear(); }); if (this.flasks.length) this.guard('flasks', () => this.flaskStep(), () => { this.flasks = this.flasks.filter(f => f.at > this.now); }); if (this.fields.size) this.guard('fields', () => this.fieldStep(), () => { for (const r of this.fields.keys()) COL.setFields(this.worldOf(r), []); this.fields.clear(); }); if (this.tick % 20 === 0) this.guard('decay', () => this.decayStep()); }
+      if (this.SF) { this.guardEach('fight', a => this.fightStep(a)); this.guardEach('magic', a => this.magicStep(a), a => { a.mg.prep = null; a.mg.held = null; }); if (this.impacts.length) this.guard('spells', () => this.impactsStep(), () => { this.impacts = this.impacts.filter(i => i.at > this.now); }); this.guard('shots', () => this.shotsStep(), () => { this.shots = this.shots.filter(sh => sh.at > this.now); }); if (this.bleeding.size) this.guard('procs', () => this.procStep(), () => this.bleeding.clear()); if (this.bleedingPc.size) this.guard('procsPc', () => this.procStepPc(), () => { for (const v of this.bleedingPc) { if (v.wfx) v.wfx.bleed = []; if (v.ch) delete v.ch.manaMul; } this.bleedingPc.clear(); }); if (this.venomed.size) this.guard('venom', () => this.venomStep(), () => { for (const c of this.venomed) c.poison = undefined; this.venomed.clear(); }); if (this.flasks.length) this.guard('flasks', () => this.flaskStep(), () => { this.flasks = this.flasks.filter(f => f.at > this.now); }); if (this.fields.size) this.guard('fields', () => this.fieldStep(), () => { for (const r of this.fields.keys()) COL.setFields(this.worldOf(r), []); this.fields.clear(); }); if (this.tick % 20 === 0) this.guard('decay', () => this.decayStep()); }
       if (this.SF && this.tick % KEEN_TICKS === 0) this.guard('keen', () => this.keenStep(KEEN_TICKS * P.TICK_MS / 1000));   // the keen hour (SK.POWER)
       // 1a'. gathering strokes finish (MP-05-04); nodes whose refill time came are new again (every 5 s)
       if (this.res && this.SF) { for (const a of this.actors.values()) if (a.task) this.guard('gather', () => this.gatherStep(a), () => { a.task = null; }); if (this.tick % PULSE_TICKS === 0) this.guard('nodes', () => this.refillStep()); if (this.fires.size && this.tick % 4 === 0) this.guard('camps', () => this.campStep()); }
@@ -920,7 +928,7 @@ export class World {
       // 2. interest management and state
       this.rows.clear();
       const R = this.viewRadius, R2 = R * R, L2 = (R + LEAVE_MARGIN) ** 2, span = Math.ceil((R + LEAVE_MARGIN) / CELL);
-      for (const v of this.actors.values()) this.guard('interest', () => {
+      this.guardEach('interest', v => {
         if (!v.viewing) return;
         /* SF-QA-021 (tick cost): one array read per body in range (Known.has) and no per-viewer set. The scan counts the known
            bodies still within the leave radius; only when that count falls short of everything known are the known bodies walked
@@ -985,8 +993,11 @@ export class World {
         if (moves.length || changed || this.tick % SELF_KEEPALIVE_TICKS === 0) { MOVES_TEXT.moves = moves; MOVES_TEXT.n = moves.length; MOVES_TEXT.text = mt; try { this.sink(v, 'state', { tick: this.tick, you: self, moves }); } finally { MOVES_TEXT.moves = null; MOVES_TEXT.text = ''; } }
       });
     }
-    // 3. send
+    // 3. send (timed as 'send': each connection's messages of the tick in one socket write; at 200 players this is a large share of
+    //    the tick outside the world's systems, so /api/metrics and the soak report show it)
+    const f0 = performance.now();
     for (const f of this.flushers) try { f(); } catch (e) { console.error('flush failed', (e as Error).message); }
+    if (this.flushers.size) this.metrics.system('send', performance.now() - f0);
   }
 
   /* the grid cells of the scan's square around cell (cx, cy), in the scan's order (row by row, west to east), as their snapshots
