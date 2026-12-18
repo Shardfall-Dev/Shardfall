@@ -179,4 +179,35 @@ check(len(bins) == 1 and bins[0] in oi, 'the locked page names its own game file
 gb = open(os.path.join(lk, 'open', bins[0] if bins else 'game.bin'), 'rb').read() if bins else b'Anniabreen'
 check(not any(f.endswith('.bin') for f in os.listdir(os.path.join(lk, 'closed'))) and '.bin' not in ci, 'without a password the lock publishes a closed page and no game')
 check(len(ci) < 20000 and len(oi) < 20000 and 'check-site-test' not in oi and b'Anniabreen' not in gb and 'noindex' in oi, 'the locked page holds no game and no password; game.bin is encrypted')
+# ---- Search ranking (SEO, 2026-12-18): titles, descriptions and structured data that search engines read ----
+# Trademarks are never keywords: the title, description, Open Graph and structured data of the home page use generic words.
+def head_of(h): return re.search(r'<head>.*?</head>', h, re.S).group(0)
+hh = head_of(home)
+check(not re.search(r'ultima|\bUO\b', hh, re.I), 'home <head> (title, description, Open Graph, structured data) names no trademark')
+check(re.search(r'<title>Anniabreen Online[^<]*MMORPG[^<]*</title>', home) is not None, 'the home title leads with the name and says MMORPG')
+def desc_of(h): return re.search(r'<meta name="description" content="([^"]*)"', h).group(1)
+weak = {p: len(desc_of(h)) for p, h in list(pages.items()) + [('wiki/' + k, v) for k, v in wpages.items()] if p != '404.html' and not 70 <= len(desc_of(h)) <= 175}
+check(not weak, 'every description is 70 to 175 characters ' + str(weak)[:300])
+junk = {p: desc_of(h)[:60] for p, h in list(pages.items()) + [('wiki/' + k, v) for k, v in wpages.items()] if re.search(r'Playable|Online · verified|In testing|On this page', desc_of(h))}
+check(not junk, 'no description is made of badge or contents-list words ' + str(junk)[:300])
+alld = [desc_of(h) for p, h in list(pages.items()) + [('wiki/' + k, v) for k, v in wpages.items()] if p != '404.html']
+check(len(set(alld)) == len(alld), 'every page and wiki page has its own description')
+long_t = {p: len(re.search(r'<title>(.*?)</title>', h).group(1)) for p, h in list(pages.items()) + [('wiki/' + k, v) for k, v in wpages.items()] if len(re.search(r'<title>(.*?)</title>', h).group(1)) > 80}
+check(not long_t, 'no title over 80 characters ' + str(long_t))
+def lds(h): return [json.loads(x.replace('\\u003c', '<')) for x in re.findall(r'<script type="application/ld\+json">(.*?)</script>', h)]
+check(all(lds(h) is not None for h in allhtml), 'all structured data parses as JSON')
+hl = lds(home); kinds = {o.get('@type') for o in hl}
+check({'Organization', 'WebSite', 'VideoGame'} <= kinds, 'home structured data: Organization, WebSite and VideoGame ' + str(kinds))
+vg = next(o for o in hl if o.get('@type') == 'VideoGame')
+check(vg.get('applicationCategory') == 'Game' and vg.get('publisher') and vg.get('screenshot') and 'offers' not in vg and 'datePublished' not in vg, 'VideoGame names category, publisher and screenshots and states no price or date (FEATURE_TRUTH)')
+inner = [p for p, h in pages.items() if p not in ('index.html', '404.html') and 'noindex' not in h]
+nobc = [p for p in inner if not any(o.get('@type') == 'BreadcrumbList' for o in lds(pages[p]))]
+check(not nobc, 'every indexable inner page has BreadcrumbList data ' + str(nobc[:5]))
+nobw = [k for k, v in wpages.items() if not any(o.get('@type') == 'BreadcrumbList' for o in lds(v))]
+check(not nobw, 'every wiki page has BreadcrumbList data ' + str(nobw[:5]))
+check(all('name="robots" content="index,follow,max-image-preview:large"' in pages[p] for p in inner) and all('noindex' in h for p, h in pages.items() if 'in preparation' in h), 'indexable pages allow large image previews; chapters in preparation stay noindex')
+check(all(f'<link rel="canonical" href="' in h and 'name="twitter:image:alt"' in h and 'property="og:locale"' in h for h in pages.values()), 'every page has canonical, og:locale and twitter:image:alt')
+lm = re.findall(r'<lastmod>([^<]+)</lastmod>', sm)
+check(lm and all(re.fullmatch(r'\d{4}-\d\d-\d\d', x) for x in lm), f'the sitemap gives each dispatch its date as lastmod ({len(lm)})')
+check(not any('/play/' in u or '/admin/' in u or u.endswith('404.html') for u in locs), 'the sitemap lists neither /play/, /admin/ nor the 404 page')
 sys.exit(1 if fails else 0)

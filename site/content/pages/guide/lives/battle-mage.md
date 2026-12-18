@@ -6,7 +6,7 @@ rows: [C6, C7, C8, C5, B9]
 sources: [docs/website/FEATURE_STATUS.md, src/creation.js, src/rules.js]
 checked: v0.309
 wiki: [getting-started, skills]
-description: Spells, reagents and mana, and a plan for when they run out.
+description: The battle mage in Anniabreen Online: how a spellcaster starts, what reagents and mana cost, and a plan for when they run out.
 ---
 
 # The battle mage

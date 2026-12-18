@@ -7,6 +7,8 @@ order: 63
 ---
 ## Shops and their purses
 
+Every shop in every town hangs the same painted sign of its trade beside its door: an anvil for a smith, coins for a bank, a tankard for an inn. Point at a sign with the mouse, or tap it, to read the shop's name. On a computer the minimap is large enough to tell the shop badges apart, and pointing at a badge names it too.
+
 Every shopkeeper has real stock and a purse. What you buy leaves the shelf, and a keeper pays you only from the purse, so sell a big haul across several shops. Online each shop's purse is shared by everyone playing: it holds 1,000 gold and refills about 150 gold an hour, and what players spend there tops it up. Bandages, arrows, reagents, food and basic tools never run out, though they cost more when stock is low. Full detail is in [Anniabreen](world.html#shops-and-prices).
 
 ## Price gaps between towns

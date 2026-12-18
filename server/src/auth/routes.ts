@@ -13,13 +13,13 @@ import type { SuspicionWatch } from '../gm/watch';   // PL-03-06
 export const EMAIL = { type: 'string', minLength: 3, maxLength: 254, pattern: '^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$' } as const;
 export const PASSWORD = { type: 'string', minLength: 10, maxLength: 72 } as const;
 const DISPLAY = { type: 'string', minLength: 2, maxLength: 32 } as const;
-export const PROVIDERS = ['google', 'apple'] as const;
+export const PROVIDERS = ['google', 'apple', 'discord'] as const;
 
 export async function providerStatus(cfg: Config, sessions: Sessions) {
   // a provider button shows only when it is enabled here AND in Supabase Auth (where its credentials live)
   let ext: Record<string, boolean> = {}; let reachable = true;
   try { ext = (await sessions.auth.settings()).external || {}; } catch { reachable = false; }
-  return { emailPassword: ext.email !== false, google: cfg.oauth.google && !!ext.google, apple: cfg.oauth.apple && !!ext.apple, authReachable: reachable };
+  return { emailPassword: ext.email !== false, google: cfg.oauth.google && !!ext.google, apple: cfg.oauth.apple && !!ext.apple, discord: cfg.oauth.discord && !!ext.discord, authReachable: reachable };
 }
 
 export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, sessions: Sessions, guards: ReturnType<typeof makeGuards>, onSessionsEnded: (ids: string[]) => void, watch: SuspicionWatch | null = null) {

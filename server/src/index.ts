@@ -12,7 +12,7 @@ if (process.env.NODE_ENV !== 'production' && fs.existsSync(envFile)) process.loa
   const cfg = loadConfig();
   const s = await buildApp(cfg);
   await s.app.listen({ host: cfg.host, port: cfg.port });
-  s.app.log.info({ publicUrl: cfg.publicUrl.origin, google: cfg.oauth.google, apple: cfg.oauth.apple }, 'Anniabreen Online server ready');
+  s.app.log.info({ publicUrl: cfg.publicUrl.origin, google: cfg.oauth.google, apple: cfg.oauth.apple, discord: cfg.oauth.discord }, 'Anniabreen Online server ready');
   let stopping = false;
   const stop = async (sig: string) => { if (stopping) return; stopping = true; s.app.log.info({ sig }, 'shutting down'); if (sig === 'uncaughtException') process.exitCode = 1; setTimeout(() => process.exit(1), 10_000); await s.close(); process.exit(process.exitCode || 0); };   // the 10 s timer is not unref'd: a close that never settles still exits 1
   s.gateway.onFatal = () => { process.exitCode = 1; void stop('command undo failed').then(() => {}, () => process.exit(1)); };   // MP-01-04

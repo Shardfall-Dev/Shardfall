@@ -6,7 +6,7 @@ rows: [D8, D9, D6, D4]
 sources: [docs/website/FEATURE_STATUS.md, src/creation.js, src/rules.js]
 checked: v0.309
 wiki: [getting-started, skills]
-description: A fighter with a company at their back.
+description: The guild warrior in Anniabreen Online: a front-line fighter who fights beside a company, with the gear, skills and risks that come with it.
 ---
 
 # The guild warrior

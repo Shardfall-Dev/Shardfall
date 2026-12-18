@@ -6,7 +6,7 @@ rows: [B3, B4, B5, F5, F8]
 sources: [docs/website/FEATURE_STATUS.md, src/creation.js, src/rules.js]
 checked: v0.309
 wiki: [getting-started, skills]
-description: Ore, ingots and the sound of the forge.
+description: The blacksmith in Anniabreen Online: how to start with Blacksmithy and Mining, smelt your own ingots and forge a blade of your own.
 ---
 
 # The blacksmith

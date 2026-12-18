@@ -37,7 +37,7 @@ export interface Coated { ok: boolean; why?: string; success?: boolean; target?:
 /* the finished work (game.js TASKS.poison, in its order): the potion is spent and a vial comes back, Poisoning is checked, then the
    weapon (the same one, still in hand) or the food (still there, still clean) takes the poison; if it is gone the dose is wasted.
    take: removes one potion from the backpack (World's, so the journal sees it); learnNote: combat.ts note */
-export function coat(SF: any, ch: any, t: CoatTask, pot: any, into: any | null, rng: () => number, now: number, take: (it: any) => void, learnNote: (b: any, key: string, r: any, out: any[]) => void): Coated {
+export function coat(SF: any, ch: any, t: CoatTask, pot: any, into: any | null, rng: () => number, now: number, take: (it: any) => void, learnNote: (b: any, key: string, r: any, out: any[]) => void, by?: string): Coated {
   const learned: any[] = [];
   if (!pot || SF.ITEMS[pot.id].poisonLvl !== t.lvl) return { ok: false, why: 'That poison is no longer in your backpack.', learned };
   take(pot);
@@ -54,8 +54,8 @@ export function coat(SF: any, ch: any, t: CoatTask, pot: any, into: any | null, 
   if (!into || into.poison || !SF.ITEMS[into.id] || SF.ITEMS[into.id].use !== 'eat') return { ok: true, success: true, target, vial, learned, wasted: 'That food is gone; the dose is wasted.' };
   // B03-009 (game.js): one unit of a stack splits off with the poison; it adds nothing to the pack, so weight and slots do not change
   let split: any = null;
-  if (into.qty > 1) { into.qty--; ch.pack.ver = (ch.pack.ver || 0) + 1; split = SF.newItem(into.id, 1, Object.assign(Object.fromEntries(Object.entries(into).filter(([k]) => !['uid', 'sid', 'id', 'qty'].includes(k))), { poison: t.lvl })); SF.addItem(ch.pack, split); }
-  else into.poison = t.lvl;
+  if (into.qty > 1) { into.qty--; ch.pack.ver = (ch.pack.ver || 0) + 1; split = SF.newItem(into.id, 1, Object.assign(Object.fromEntries(Object.entries(into).filter(([k]) => !['uid', 'sid', 'id', 'qty', 'tasted'].includes(k))), { poison: t.lvl }, by ? { coatBy: by } : {})); SF.addItem(ch.pack, split); }
+  else { into.poison = t.lvl; delete into.tasted; if (by) into.coatBy = by; }   // a coating is new: an earlier taste no longer tells (items.ts shownItem); the one who coated it knows
   return { ok: true, success: true, target, vial, learned, split };
 }
 

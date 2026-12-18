@@ -1,5 +1,6 @@
 ---
 title: About the Game
+description: About Anniabreen Online: an old-school sandbox MMORPG for the browser, with no classes, full loot and open PvP. What it is and what is playable.
 slug: about
 voice: editorial
 status: [playable-offline, online-verified, in-testing, coming-soon]
