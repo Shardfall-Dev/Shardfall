@@ -846,8 +846,13 @@ function aiMon(m, dt) {
       if (pr.temper === 'timid' && (th === P || th.kind === 'pet')) {   // running from you: one short burst under your run, then slower than your walk (shared/movement.js preyFlee)
         const since = GT - m.fleeT0, fresh = !(m.preyTired > GT); if (!fresh || since >= SF_MOVEMENT.PREY.burstT) m.preyTired = GT + SF_MOVEMENT.PREY.rest;
         fs = SF_MOVEMENT.preyFlee(d.speed, since, fresh, m.hp < m.max * .5); }
-      step(th.x, th.y, fs, true);
+      const ax = m.x - th.x, ay = m.y - th.y, al = Math.hypot(ax, ay);   // 2026-12-17: at a river or a wall it turns along it (or darts past you out of a corner) instead of pressing into it (shared/movement.js fleeWay)
+      const w = al > .05 ? SF_MOVEMENT.fleeWay(ax / al, ay / al, (ox, oy) => canStand(m, m.x + ox, m.y + oy), m.fleeSideT > GT ? m.fleeSide : 0) : null;
+      if (w && w[2]) { m.fleeSide = w[2]; m.fleeSideT = GT + SF_MOVEMENT.FLEE.hold; }
+      if (w) step(m.x - w[0] * 10, m.y - w[1] * 10, fs, true); else step(th.x, th.y, fs, true);
       if (Math.hypot(m.x - x0, m.y - y0) < .01 * dt * 60) step(m.home.x, m.home.y, Math.min(d.speed, fs * 1.1));   // cornered: break for home
+      if (!(m.rooted > GT) && SF_MOVEMENT.fleeStuck(m, m.x, m.y, GT)) {   // 2026-12-18: a flight that has got nowhere in 1.5 s (a cove, a dead end) is given up: it finds its way home round what hemmed it in, and that fright is ignored a few seconds (shared/movement.js fleeStuck; ecoApply)
+        m.state = 'return'; m.threat = null; m.fleeT0 = 0; m.fleeProg = null; m.cornerUntil = GT + SF_MOVEMENT.FLEE.calm; m.retStuck = Math.max(1, m.retStuck || 0); m.retProg = null; m.nav = null; if (m.mind) m.mind.act = null; ECOS.cornered = (ECOS.cornered || 0) + 1; }
     } break;
     case 'return': {   // v0.43.1: walks home (slower than you walk), finds its way round trees, heals only when nobody is fighting it
       const hd = Math.hypot(m.x - m.home.x, m.y - m.home.y), calm = monCalm(m), rs = d.speed * .75;

@@ -4,6 +4,15 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Fleeing animals no longer freeze against shores, rivers or walls
+
+The owner saw a red deer standing stuck on the sea shore of the Abeerdoom east road (2026-12-18; earlier, 12-17: "animals running away get stuck on river"). A fleeing creature ran straight away from its fright and only sidestepped, always to its own left, once that step got nowhere; pressed against water, a cliff or a wall it shuffled on the spot for as long as the fright stayed in sight, which for a sated wolf lying nearby is for ever. The river fix (PR #606) never reached `main`; it is carried here and extended.
+
+- `shared/movement.js` `fleeWay` (`SF_MOVEMENT.FLEE`, from #606): the creature looks 0.6 and 1.4 m ahead on its line of flight; if that ground is water, a wall or a cliff it takes the nearest open heading, turning in 30° steps either side up to 150°, so it runs along the bank or the beach, round the bend, or darts past out of a corner. A side once taken is held 2 s. Open ground: straight on, as before.
+- `shared/movement.js` `fleeStuck` (new): a flight that has not moved 0.8 m in 1.5 s (a cove, a dead-end gully) is given up: the creature walks home by its routed walk, round whatever hemmed it in, and ignores that fright for 4 s so it does not bolt straight back into the same corner. A rooted or bound creature is never judged stuck. Being struck still makes it flee at once.
+- Game (`src/game.js` aiMon `flee`, `src/ecology.js`) and server (`server/src/world/creatures.ts` `flee`, stat `cornered`) use the same rules. Server parity from #606: a creature hunting a creature keeps after it through its wind-up (the game's pounce).
+- Map-wide survey (579 sampled shore, cliff and wall edges, a deer with a resting wolf or you 4 m inland): pinned more than 2 s 41 times by a wolf and 89 times by you on v0.321; now 0 and 0. Tests: `tests/world-smoke/riverflee.py` (river banks, the Abeerdoom shore spot, shores/cliffs/walls map-wide with a wolf and with you; in `world-smoke/run.py`), new `tests/server/unit/flee-shore.test.ts` (the rule, the Abeerdoom spot, 40 map edges online); `pets.test.ts` puts a startled hare back before taming it.
+
 ## v0.321 — Camp trips and adventurers walk round fences (AI audit stage 6)
 
 - Online, a camp trip's leader walking a leg in sight now goes round a fence (the pets' walk, `followTo`, from the walks-home search budget, not raised) instead of sliding along it until the leg's 90 s run out; a packmate fallen more than 5 m behind its leader finds its way the same way, and on a trip the others keep up with their walking leader. An adventurer walking in sight goes round what is in its way (walkround.ts, the realm's small walk-round budget) instead of sliding until it gives its target up. Out of sight both still hop as before.

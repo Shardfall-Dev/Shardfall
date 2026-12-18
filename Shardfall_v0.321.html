@@ -14858,7 +14858,7 @@ function ecoThink(m) {
 }
 function ecoApply(m, pick) {
   const c = pick.c;
-  if (pick.kind === 'flee') { if (m.state === 'tele' || m.state === 'strike') return; if (m.state !== 'flee') ECOS.flees++; m.state = 'flee'; m.threat = c; m.fleeUntil = GT + 5 + R() * 3; m.target = null; if (pick.force) m.fleeDone = true; ecoCall(m, c, true); return; }
+  if (pick.kind === 'flee') { if (m.state === 'tele' || m.state === 'strike' || (m.cornerUntil > GT && !pick.force)) return;   /* 2026-12-18: just out of a corner it ran into (aiMon 'flee', fleeStuck), it walks out before it bolts again */ if (m.state !== 'flee') ECOS.flees++; m.state = 'flee'; m.threat = c; m.fleeUntil = GT + 5 + R() * 3; m.target = null; if (pick.force) m.fleeDone = true; ecoCall(m, c, true); return; }
   if (m.target === c && m.state !== 'idle' && m.state !== 'return') return;
   if (m.state === 'return') {   // v0.43.1: a creature walking home after a long chase does not turn back the moment it sees you (that flipped it between chase and home every half second); attacked within 10 s, it fights from where it stands
     const a = m.anchor || m.home; if (GT - (m.aggroT ?? -99) < 10) m.anchor = { x: m.x, y: m.y }; else if (Math.hypot(m.x - a.x, m.y - a.y) > (ecoP(m.type).pur || MON[m.type].leash) * .9) return; }
@@ -14875,7 +14875,7 @@ function ecoCall(m, c, flee, kind) {
     if (o === m || o.kind !== 'mon' || o.gone || o.dead || o.pacified > GT) return; if (!(o.type === m.type || (o.sp && m.sp && o.sp.camp && o.sp.camp === m.sp.camp))) return;
     if (o.state !== 'idle' && o.state !== 'return') return;
     if (o.raid && (o.raid.phase === 'out' || o.raid.phase === 'wait')) return;   // a raider on the way or lying in wait keeps to the plan (v0.46, src/ambush.js)
-    if (flee) { if (ecoP(o.type).temper === 'timid') { o.state = 'flee'; o.threat = c; o.fleeUntil = GT + 5 + R() * 3; } return; }
+    if (flee) { if (ecoP(o.type).temper === 'timid' && !(o.cornerUntil > GT)) { o.state = 'flee'; o.threat = c; o.fleeUntil = GT + 5 + R() * 3; } return; }
     if (!ecoTargetable(o, c)) return; o.target = c; o.state = 'chase'; o.alertUntil = GT + 10; o.nav = null; o.mind = o.mind || {}; kind = kind || 'attack'; o.mind.act = kind + ':' + aidOf(c); o.mind.at = GT; o.mind.kind = kind; o.chaseKind = kind; o.mind.why = 'answered ' + (m.name || 'a call');
   });
 }
@@ -20142,8 +20142,13 @@ function aiMon(m, dt) {
       if (pr.temper === 'timid' && (th === P || th.kind === 'pet')) {   // running from you: one short burst under your run, then slower than your walk (shared/movement.js preyFlee)
         const since = GT - m.fleeT0, fresh = !(m.preyTired > GT); if (!fresh || since >= SF_MOVEMENT.PREY.burstT) m.preyTired = GT + SF_MOVEMENT.PREY.rest;
         fs = SF_MOVEMENT.preyFlee(d.speed, since, fresh, m.hp < m.max * .5); }
-      step(th.x, th.y, fs, true);
+      const ax = m.x - th.x, ay = m.y - th.y, al = Math.hypot(ax, ay);   // 2026-12-17: at a river or a wall it turns along it (or darts past you out of a corner) instead of pressing into it (shared/movement.js fleeWay)
+      const w = al > .05 ? SF_MOVEMENT.fleeWay(ax / al, ay / al, (ox, oy) => canStand(m, m.x + ox, m.y + oy), m.fleeSideT > GT ? m.fleeSide : 0) : null;
+      if (w && w[2]) { m.fleeSide = w[2]; m.fleeSideT = GT + SF_MOVEMENT.FLEE.hold; }
+      if (w) step(m.x - w[0] * 10, m.y - w[1] * 10, fs, true); else step(th.x, th.y, fs, true);
       if (Math.hypot(m.x - x0, m.y - y0) < .01 * dt * 60) step(m.home.x, m.home.y, Math.min(d.speed, fs * 1.1));   // cornered: break for home
+      if (!(m.rooted > GT) && SF_MOVEMENT.fleeStuck(m, m.x, m.y, GT)) {   // 2026-12-18: a flight that has got nowhere in 1.5 s (a cove, a dead end) is given up: it finds its way home round what hemmed it in, and that fright is ignored a few seconds (shared/movement.js fleeStuck; ecoApply)
+        m.state = 'return'; m.threat = null; m.fleeT0 = 0; m.fleeProg = null; m.cornerUntil = GT + SF_MOVEMENT.FLEE.calm; m.retStuck = Math.max(1, m.retStuck || 0); m.retProg = null; m.nav = null; if (m.mind) m.mind.act = null; ECOS.cornered = (ECOS.cornered || 0) + 1; }
     } break;
     case 'return': {   // v0.43.1: walks home (slower than you walk), finds its way round trees, heals only when nobody is fighting it
       const hd = Math.hypot(m.x - m.home.x, m.y - m.home.y), calm = monCalm(m), rs = d.speed * .75;
@@ -30726,6 +30731,43 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
     return Math.min(speed, v);
   };
 
+  /* flight that turns at the water (2026-12-17, owner: "animals running away get stuck on river"). A fleeing creature used to run
+     straight away from its threat and only sidestep once that step had got it nowhere, always to its own left; pressed into a bank or
+     a corner of river it crept along the bank, then back, and stood there while you walked up to it. Now it looks a little way ahead
+     (FLEE.look, metres) on its line of flight; if that ground is water, a wall or a cliff it takes the nearest open heading, turning
+     in FLEE.turns steps (degrees) either side, up to past the threat's flank, so it runs along the bank, round the bend, or darts past
+     you out of a corner, the way game animals do. Once it has turned to one side it holds that side FLEE.hold s (no dithering at a
+     bank met head-on, no shuffling to and fro in the crook of a bend: it follows the bank round on that side, the other side only
+     when that one is shut). Without a side held it takes whichever side opens at the smaller turn. open(dx, dy) says whether the creature
+     could stand at that offset from where it is (game.js canStand, the server's foot); it is asked twice a step on open ground, and
+     only at a bank up to ~20 times, so the tick stays cheap. Returns [hx, hy, side] (a unit heading; side 0: straight on, ±1: which
+     way it turned) or null when nothing near is open (the callers then break for home, as before). Pure: game (src/game.js aiMon
+     'flee') and server (creatures.ts 'flee') alike. */
+  M.FLEE = { look: [.6, 1.4], turns: [30, 60, 90, 120, 150], hold: 2, window: 1.5, gain: .8, calm: 4 };
+  M.fleeWay = function (ux, uy, open, side) {
+    const clear = (hx, hy) => { for (const r of M.FLEE.look) if (!open(hx * r, hy * r)) return false; return true; };
+    if (clear(ux, uy)) return [ux, uy, 0];
+    const at = (deg, s) => { const a = deg * Math.PI / 180 * s, c = Math.cos(a), n = Math.sin(a); return [ux * c - uy * n, ux * n + uy * c]; };
+    if (side) { for (const s of [side, -side]) for (const deg of M.FLEE.turns) { const [hx, hy] = at(deg, s); if (clear(hx, hy)) return [hx, hy, s]; } return null; }
+    for (const deg of M.FLEE.turns) for (const s of [1, -1]) { const [hx, hy] = at(deg, s); if (clear(hx, hy)) return [hx, hy, s]; }
+    return null;
+  };
+
+  /* a flight that gets nowhere (2026-12-18, owner: "pets still stuck", a red deer frozen against the sea shore by an idle wolf). Where
+     no heading is open (a cove, a dead-end gully, water and rock on every side but the threat's) fleeWay has nothing to offer, and the
+     old "cornered: break for home" step shuffles to and fro on the spot for as long as the threat stays in sight, which for a sated
+     wolf lying nearby is for ever. fleeStuck(o, x, y, t) is asked once a flee step: every FLEE.window s it compares where the creature
+     is with where it was; under FLEE.gain m from where it was (a flight runs metres in that time; one shuffling to and fro in a corner stays within a stride) and the flight is given up (the caller sends it home by its
+     routed walk, round whatever hemmed it in, and lets it ignore that fright for FLEE.calm s, so it does not bolt straight back into
+     the same corner). A held creature (rooted, bound) is never asked. o.fleeProg is scratch, never saved. Pure: game and server. */
+  M.fleeStuck = function (o, x, y, t) {
+    const g = o.fleeProg;
+    if (!g || t - g.t > M.FLEE.window * 2 || t < g.t) { o.fleeProg = { t: t, x: x, y: y }; return false; }   // a new flight (or one resumed after a pause)
+    if (t - g.t < M.FLEE.window) return false;
+    const moved = Math.hypot(x - g.x, y - g.y); o.fleeProg = { t: t, x: x, y: y };
+    return moved < M.FLEE.gain;
+  };
+
   /* crowd steering (2026-12-14, owner: "can we work on better AI for NPC"): a walker that would walk into someone ahead of it eases
      round them instead of walking through them. Townsfolk, the road's passers-by and creatures, offline (src/living.js navStep,
      game.js aiMon) and online (server townsfolk, roadlife, creatures), call this once a step with the bodies within CROWD.look
@@ -30783,7 +30825,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.321","protocol":8,"rules":"530efb1c351fc3fb4162e520f39edeaf347393d85a206a078fdf3a0e943631db"};
+const SF_RELEASE = {"build":"0.321","protocol":8,"rules":"e41e56e3ce28a1fa0d8076c1676597619ccf7ee4e53f2ce763343063e844dc2b"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
