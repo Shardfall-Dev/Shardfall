@@ -23,13 +23,15 @@ export interface Limits {
 }
 /* the suspicious-activity signals a window is not judged on for a hosted target (one runner address plays every bot) */
 export const HOSTED_RUNNER_SIGNALS = ['accounts_per_ip'];
-/* flags that fail the window: all of them, except the runner-address signals when the target is hosted. Fails closed: flags without
-   a per-signal count cannot be told apart and all count */
+/* the signals that look for scripts and round-the-clock play (anticheat audit 2026-12-18): load bots ARE scripts on timers that play
+   for hours, so on them these flags are the detector working, not a false positive. Set aside on every target (kept in the report). */
+export const BOT_PATTERN_SIGNALS = ['machine_cadence', 'marathon'];
 export function suspicionFlags(sus: { flags?: number; bySignal?: Record<string, number> } | null | undefined, hosted: boolean) {
   if (!sus || !sus.flags) return { flags: 0, bySignal: {} as Record<string, number> };
   const by = sus.bySignal && typeof sus.bySignal === 'object' ? sus.bySignal : null;
-  if (!hosted || !by) return { flags: sus.flags, bySignal: by || {} };
-  const kept = Object.fromEntries(Object.entries(by).filter(([k, n]) => !HOSTED_RUNNER_SIGNALS.includes(k) && (n as number) > 0));
+  if (!by) return { flags: sus.flags, bySignal: {} };
+  const aside = hosted ? HOSTED_RUNNER_SIGNALS.concat(BOT_PATTERN_SIGNALS) : BOT_PATTERN_SIGNALS;
+  const kept = Object.fromEntries(Object.entries(by).filter(([k, n]) => !aside.includes(k) && (n as number) > 0));
   const known = Object.values(by).reduce((a, n) => a + (+n || 0), 0);
   /* flags the per-signal counts do not explain are kept too (they could be anything) */
   const rest = Object.values(kept).reduce((a, n) => a + (n as number), 0) + Math.max(0, sus.flags - known);

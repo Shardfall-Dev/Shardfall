@@ -40,6 +40,21 @@ Owner, 2026-12-16: easy sign-up, and no single-player once the public realm is u
 - **Discord sign-in** beside Google (and Apple): `OAUTH_DISCORD_ENABLED` plus the Discord provider in Supabase Auth; the button shows only when both are on. Linking, unlinking and re-authentication work as for Google. Setup in `docs/server/DEPLOYMENT.md` §2b.
 - **Online only**: a realm with `ONLINE_ONLY=true` serves the page with `Server-Timing: sf-online-only` (and says so in `/api/config`), and the title then offers Play Online only (no offline game, no offline note). Production sets it in `fly.production.toml`, so it starts with the public launch; staging, GitHub Pages and local runs keep both modes. Test `tests/server/unit/online-only.test.ts`.
 
+## vNEXT — Anticheat: the server closes four gaps and flags bots; optional "I am human" check at sign-in
+
+Report: `docs/security/ANTICHEAT_2026-12-18.md`. Installed anticheat does not exist for browsers or phones; the server is the
+anticheat, the same on every device.
+
+- Per-address limits count an IPv6 address by its /64 (a phone or home line owns a whole /64), one helper `server/src/ops/addr.ts`
+  for the API rate limits, the WebSocket per-address cap and the address hashes (PL-05 O-04).
+- `resync` is paced: one per 2 s a connection, the ones in between answered once at the end of the gap (`RESYNC_GAP_MS`, O-05).
+- Online, a ghost's speech reaches the living as moans, as offline; ghosts and Spirit Speak hear the words (`GHOST_MOANS`, O-07).
+- Two new suspicious-activity flags for moderators, never automatic: `machine_cadence` (commands at machine-exact intervals) and
+  `marathon` (an account active 18 of 24 hours). Migration `20261218150000_suspicion_bot_signals.sql`. Load-test verdicts set them
+  aside (bots are scripts by design).
+- Optional Cloudflare Turnstile on email sign-up, sign-in and reset (`server/src/auth/captcha.ts`, `TURNSTILE_SITE_KEY` +
+  `TURNSTILE_SECRET_KEY`, `docs/server/DEPLOYMENT.md` §3b). Off without the keys: nothing changes for players until the owner sets them.
+
 ## v0.321 — Camp trips and adventurers walk round fences (AI audit stage 6)
 
 - Online, a camp trip's leader walking a leg in sight now goes round a fence (the pets' walk, `followTo`, from the walks-home search budget, not raised) instead of sliding along it until the leg's 90 s run out; a packmate fallen more than 5 m behind its leader finds its way the same way, and on a trip the others keep up with their walking leader. An adventurer walking in sight goes round what is in its way (walkround.ts, the realm's small walk-round budget) instead of sliding until it gives its target up. Out of sight both still hop as before.

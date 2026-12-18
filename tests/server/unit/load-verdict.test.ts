@@ -152,4 +152,9 @@ test('suspicion: accounts_per_ip is set aside for a hosted target only; anything
   has(go({ flags: 1 }, true), /suspicious-activity flags/);                                // no per-signal counts: cannot tell, fail
   assert.equal(suspicionFlags({ flags: 1, bySignal: { accounts_per_ip: 1 } }, true).flags, 0);
   assert.equal(suspicionFlags({ flags: 1, bySignal: { accounts_per_ip: 1 } }, false).flags, 1);
+  // anticheat audit 2026-12-18: bots are scripts on timers, so the script detectors flagging them is the detector working
+  const bots = { flags: 2, bySignal: { machine_cadence: 1, marathon: 1 } };
+  assert.deepEqual(go(bots, false), []); assert.deepEqual(go(bots, true), []);
+  has(go({ flags: 3, bySignal: { machine_cadence: 2, skill_gain: 1 } }, false), /suspicious-activity flags.*skill_gain/);   // every other signal still fails
+  has(go({ flags: 3, bySignal: { machine_cadence: 2 } }, false), /suspicious-activity flags/);   // unexplained flags still fail
 });
