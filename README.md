@@ -399,6 +399,13 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/cargo-smoke/run.py` — QA v0.311 P1 in Chrome at 1280×800 and 844×390 touch: a merged load too heavy to lift comes out of a pack horse, a pack mule and an offline sloop's hold in parts (Take field defaulting to what fits), nonsense and stale amounts move nothing, units conserved and ids distinct after every trip, also after save and reload; then stable and dry-dock; the hold in wt; the helm bar hidden over the open hold on a phone: `python3 tests/cargo-smoke/run.py Shardfall_v0.311.html`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## vNEXT — Pets learn from their fights
+
+- A tamed pet slowly gets better by fighting worthy wild creatures, as in the classic era: fighting, defence, tactics and toughness, each at most once a minute and more slowly near its limit. At most +20 % over its kind; half that until it bonds, so bonded pets keep improving. Characters, other pets, summons, practice creatures and easy prey teach nothing. Offline and online alike (`src/skills.js` `SK.PET_GROW`, design `docs/design/PET_TRAINING.md`).
+- Animal Lore shows what a pet has learned; the owner hears "Your boar grows more skilled at fighting." It stays with the pet through saves, restarts, stables, riding, a bonded spirit and a trade. No save migration: one more optional key (`gr`) on the existing pet rows.
+- Tests: `tests/server/unit/pet-training.test.ts`, `tests/server/pet-training.test.ts` (gateway, PostgreSQL, restart), pets that grow in `tests/pet-smoke/run.py`. Wiki: Taming → Pets that learn.
+
+
 ## v0.316 — Bank journal rows match what was saved (QA v0.311 P2)
 
 - Online, the economy journal row of a bank move now records the units that actually moved, under the source stack's id, with `into` naming the saved stack that holds them (the same id, the stack it merged into, or a part's new id). Before, a part withdrawn was journaled as the remainder left behind, and a stack merged away (the last unit out, one unit back onto a bank stack) was not journaled at all: 6 of the playtest's 16 operations. Items and gold themselves were always right; net gold of a bank move stays zero.
