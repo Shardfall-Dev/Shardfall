@@ -174,7 +174,8 @@ function abRefresh() {
     if (inf.url) { ic.innerHTML = ''; ic.style.backgroundImage = `linear-gradient(rgba(8,12,24,.05),rgba(8,12,24,.35)),url(${inf.url})`; }
     else if (s.k === 'item' && SF.ITEMS[s.id]) { ic.style.backgroundImage = ''; ic.innerHTML = bagIcon({ id: s.id }, 34); }
     else if (s.k === 'eq' && SF.ITEMS[s.id]) { ic.style.backgroundImage = ''; ic.innerHTML = bagIcon(inf.item || { id: s.id }, 34); }
-    else if (inf.iconItem && SF.ITEMS[inf.iconItem]) { ic.style.backgroundImage = ''; ic.innerHTML = bagIcon({ id: inf.iconItem }, 34); }   // a catalogue action with an item picture (crafting, smelting, Bandage other)
+    else if (inf.iconItem && SF.ITEMS[inf.iconItem]) { ic.style.backgroundImage = ''; ic.innerHTML = bagIcon({ id: inf.iconItem }, 34); }
+    else if (typeof actIconId === 'function' && actIconId(s)) { ic.style.backgroundImage = ''; ic.innerHTML = actIconHtml(s.id, 38); }   // an emblem for the skill, targeting, pet and window actions (src/action-icons.js); letters stay for the rest   // a catalogue action with an item picture (crafting, smelting, Bandage other)
     else { ic.style.backgroundImage = ''; ic.innerHTML = `<span class="abg">${esc(inf.icon || '?')}</span>`; }
     q.textContent = inf.qty; c.hidden = !inf.cd; if (inf.cd) c.style.transform = 'scaleY(' + Math.min(1, inf.cd / (inf.cdMax || inf.cd)) + ')'; t.textContent = inf.cd ? Math.ceil(inf.cd) : '';
     b.setAttribute('aria-label', 'Slot ' + (i + 1) + ': ' + inf.name + (inf.qty ? ', ' + inf.qty + ' left' : '') + (kl ? ', key ' + kl : '') + (inf.flags.includes('equipped') ? ', equipped' : '') + (inf.flags.includes('missing') ? ', unavailable' : '') + (inf.flags.includes('nomana') ? ', not enough mana' : ''));

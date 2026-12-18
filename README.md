@@ -177,6 +177,11 @@ Stage C6 of the controls overhaul (`docs/design/CONTROLS_PROGRAMME.md`).
 - Test: `tests/layout-smoke/run.py` (real C, B, L presses and a drag at 1920 × 1080, 1440 × 900, 1280 × 800, Handheld 1.3 and 844 × 390: no overlaps, close buttons on screen, no ellipsis, off-screen saved place clamped).
 - Test: `tests/paperdoll-smoke/run.py` opens three paper dolls, drags one, closes them with Escape, and drags and resets the menu.
 
+## vNEXT — Pictures for the 78 lettered bar actions
+
+- The skills, targeting commands, pet orders, window toggles, draw, scribe and forage actions on the action bar (and the pad layers) now show original emblems instead of letters. Blender relief renders on the spell signs' pane and frame, muted earthy colours; letters stay as the fallback. `docs/art/ACTION_ICONS_V1.md`.
+- `tests/keys-smoke/integration.py` now fails if any catalogue bar action is left with letters.
+
 ## v0.321 — Camp trips and adventurers walk round fences (AI audit stage 6)
 
 - Online, a camp trip's leader walking a leg in sight now goes round a fence (the pets' walk, `followTo`, from the walks-home search budget, not raised) instead of sliding along it until the leg's 90 s run out; a packmate fallen more than 5 m behind its leader finds its way the same way, and on a trip the others keep up with their walking leader. An adventurer walking in sight goes round what is in its way (walkround.ts, the realm's small walk-round budget) instead of sliding until it gives its target up. Out of sight both still hop as before.

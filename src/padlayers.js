@@ -306,6 +306,7 @@ function plHud() {
     if (inf && inf.url) { pi.innerHTML = ''; pi.style.backgroundImage = `url(${inf.url})`; }
     else if (e && e.s && (e.s.k === 'item' || e.s.k === 'eq') && SF.ITEMS[e.s.id] && typeof bagIcon === 'function') { pi.style.backgroundImage = ''; pi.innerHTML = bagIcon(inf && inf.item || { id: e.s.id }, 36); }
     else if (inf && inf.iconItem && typeof bagIcon === 'function') { pi.style.backgroundImage = ''; pi.innerHTML = bagIcon({ id: inf.iconItem }, 36); }
+    else if (e && e.s && typeof actIconId === 'function' && actIconId(e.s)) { pi.style.backgroundImage = ''; pi.innerHTML = actIconHtml(e.s.id, 36); }
     else { pi.style.backgroundImage = ''; const g = o && o.glyph ? o.glyph : inf && inf.icon ? inf.icon : e ? (typeof actIconGlyph === 'function' ? actIconGlyph(e.name) : '?') : (o && o.hint ? '+' : ''); pi.innerHTML = g ? `<span class="pgl">${esc(g)}</span>` : ''; }
     cd.hidden = !(inf && inf.cd); if (inf && inf.cd) cd.style.transform = 'scaleY(' + Math.min(1, inf.cd / (inf.cdMax || inf.cd)) + ')';
   }
