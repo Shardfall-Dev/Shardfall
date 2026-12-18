@@ -39,6 +39,10 @@ Owner, 2026-12-16: easy sign-up, and no single-player once the public realm is u
 
 - **Discord sign-in** beside Google (and Apple): `OAUTH_DISCORD_ENABLED` plus the Discord provider in Supabase Auth; the button shows only when both are on. Linking, unlinking and re-authentication work as for Google. Setup in `docs/server/DEPLOYMENT.md` §2b.
 - **Online only**: a realm with `ONLINE_ONLY=true` serves the page with `Server-Timing: sf-online-only` (and says so in `/api/config`), and the title then offers Play Online only (no offline game, no offline note). Production sets it in `fly.production.toml`, so it starts with the public launch; staging, GitHub Pages and local runs keep both modes. Test `tests/server/unit/online-only.test.ts`.
+## v0.325 — Furniture shows its wood: natural timber shades and grain
+
+- **Real wood shades.** The seven woods are honey, golden oak, pale ash, orange yew, walnut, mahogany and pale birch, with a painted grain that reads at game size (six Ludo textures, 3 credits, plus the existing oak).
+- **Wood art.** Chairs, tables, beds, chests and the other plain wooden pieces are drawn in the wood they are made of. Where the town painting is richer (the park bench, the high-backed seat, stalls, bookcases, racks and so on) the painting stays. Backpack icons are unchanged.
 
 ## v0.321 — Camp trips and adventurers walk round fences (AI audit stage 6)
 

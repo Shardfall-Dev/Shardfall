@@ -1,0 +1,47 @@
+{
+ "note": "Ludo.ai wood grain textures for the furniture kit. The owner approved up to 10 credits on 2026-12-17; 3 were spent (balance 58.31 -> 55.31). tex_oak.webp is a copy of mining-v1/ludo/tex_oak.webp (no new spend). The renderer reads only their brightness; colour comes from FW_WOODS.",
+ "jobs": [
+  {
+   "id": "366fb48c-d11c-4877-aa07-9ffd44dc5e6a",
+   "tool": "createImage",
+   "request_id": "furniture-v1-tex-pine",
+   "credits": 0.5,
+   "result": "used -> tex_pine.webp (512 px)"
+  },
+  {
+   "id": "3de347f8-97f4-4af5-a7d5-58c686135eb7",
+   "tool": "createImage",
+   "request_id": "furniture-v1-tex-ash",
+   "credits": 0.5,
+   "result": "used -> tex_ash.webp (512 px)"
+  },
+  {
+   "id": "1e562d0c-d32f-4c4c-a73e-f0545c1c236d",
+   "tool": "createImage",
+   "request_id": "furniture-v1-tex-yew",
+   "credits": 0.5,
+   "result": "used -> tex_yew.webp (512 px)"
+  },
+  {
+   "id": "ea9bff9d-07b3-416b-8731-4b6a9af3d2da",
+   "tool": "createImage",
+   "request_id": "furniture-v1-tex-heartwood",
+   "credits": 0.5,
+   "result": "used -> tex_heartwood.webp (512 px)"
+  },
+  {
+   "id": "ababb29f-832b-4cfa-940b-7ac3c4342874",
+   "tool": "createImage",
+   "request_id": "furniture-v1-tex-bloodwood",
+   "credits": 0.5,
+   "result": "used -> tex_bloodwood.webp (512 px)"
+  },
+  {
+   "id": "16ed4c58-e67f-4fb4-a4f2-5a3e8ad4ffe4",
+   "tool": "createImage",
+   "request_id": "furniture-v1-tex-frostwood",
+   "credits": 0.5,
+   "result": "used -> tex_frostwood.webp (512 px)"
+  }
+ ]
+}
