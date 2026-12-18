@@ -12,6 +12,7 @@ chrome = sys.argv[2] if len(sys.argv) > 2 else '/usr/bin/google-chrome'
 HOLD = "window.__rafHold = true; { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = cb => window.__rafHold ? (window.__rafCb = cb, 0) : raf(cb); }"
 SEED = "S => { let a = %d >>> 0; S.setRng(() => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }); }"
 fails = 0
+REL_LIMIT = 9.5
 def check(ok, msg, got=None):
   global fails
   print(('ok   ' if ok else 'FAIL ') + msg + ('' if ok or got is None else '  got: ' + json.dumps(got)[:900])); fails += 0 if ok else 1
@@ -195,22 +196,29 @@ with sync_playwright() as p:
   r = J(pg, """() => { const S = __SF, P = S.P; S.WS.clock.setDayMinutes(S.GT, 6); P.hidden = true; P.stepBudget = 1e9; P.hp = 1e6;
     const species = t => S.ents.filter(e => e.kind === 'mon' && e.type === t).length, sp0 = {}; for (const t of ['deer', 'hare', 'dire_wolf', 'bear', 'orc', 'skeleton', 'boar']) sp0[t] = species(t);
     const n0 = S.ents.length, heap0 = performance.memory ? performance.memory.usedJSHeapSize : 0; let maxN = 0, maxOver = 0, t0 = performance.now(), steps = 0, minSp = {};
-    for (let i = 0; i < 21600; i++) { S.update(.05); steps++; if (i % 600 === 0) { P.hidden = true; P.hp = 1e6; maxN = Math.max(maxN, S.ents.length); for (const s of S.SPAWNS) maxOver = Math.max(maxOver, s.n - Math.max(s.max, s.nightMax || 0)); for (const t in sp0) minSp[t] = Math.min(minSp[t] ?? 1e9, species(t)); } }
-    const ms = (performance.now() - t0) / steps, sp1 = {}; for (const t in sp0) sp1[t] = species(t);
+    // yardstick (2026-12-18): a fixed amount of plain JS (object walk, distance maths, Map traffic) on synthetic data, timed on the same
+    // page between the same steps. Each block of 600 steps is divided by the quickest of 8 yardstick runs beside it, and the verdict is
+    // the median block ratio: a runner that is slow, or that loses the CPU for a few blocks, moves both numbers (or only a few blocks).
+    const ys = Array.from({ length: 2500 }, (_, i) => ({ x: (i * 37) % 997, y: (i * 91) % 883, hp: i % 50 })), ym = new Map(); let ysink = 0;
+    const yard = () => { const a = performance.now(); for (let r = 0; r < 3; r++) for (let i = 0; i < ys.length; i++) { const o = ys[i]; for (let k = 1; k <= 8; k++) { const q = ys[(i + k * 13) % ys.length]; ysink += Math.hypot(o.x - q.x, o.y - q.y) < 40 ? 1 : 0; } ym.set(i, o.hp + r); ysink += ym.get((i * 7) % ys.length) || 0; } return performance.now() - a; };
+    for (let i = 0; i < 40; i++) yard();   // warm the JIT before anything is timed
+    const ratios = [], stepMs = [], yardMs = []; let blockT = performance.now();
+    for (let i = 0; i < 21600; i++) { S.update(.05); steps++; if (i % 600 === 599) { const bt = (performance.now() - blockT) / 600; let y = 1e9; for (let k = 0; k < 8; k++) y = Math.min(y, yard()); ratios.push(bt / y); stepMs.push(bt); yardMs.push(y); blockT = performance.now(); }
+      if (i % 600 === 0) { P.hidden = true; P.hp = 1e6; maxN = Math.max(maxN, S.ents.length); for (const s of S.SPAWNS) maxOver = Math.max(maxOver, s.n - Math.max(s.max, s.nightMax || 0)); for (const t in sp0) minSp[t] = Math.min(minSp[t] ?? 1e9, species(t)); } }
+    const ms = (performance.now() - t0) / steps, sorted = ratios.slice().sort((p, q) => p - q), rel = sorted[sorted.length >> 1], sp1 = {}; for (const t in sp0) sp1[t] = species(t);
     const stale = S.ents.filter(e => e.kind === 'mon' && ((e.target && (e.target.gone || e.target.dead)) || (e.threat && e.threat.gone && e.state === 'flee'))).length;
     const ids = S.ents.filter(e => !e.gone && e.actorId), uniq = new Set(ids.map(e => e.actorId)).size;
-    return { days: S.WS.clock.dayAt(S.GT) - 1, n0, n1: S.ents.length, maxN, maxOver, sp0, sp1, minSp, ms: +ms.toFixed(3), log: S.WS.bus.size, stale, uniq, ids: ids.length, reg: S.WS.reg.size,
+    return { days: S.WS.clock.dayAt(S.GT) - 1, n0, n1: S.ents.length, maxN, maxOver, sp0, sp1, minSp, ms: +ms.toFixed(3), rel: +rel.toFixed(3), yard: +yardMs[yardMs.length >> 1].toFixed(3), log: S.WS.bus.size, stale, uniq, ids: ids.length, reg: S.WS.reg.size,
       heap: heap0 ? Math.round((performance.memory.usedJSHeapSize - heap0) / 1048576) : null, kills: S.ECOS.kills, hunts: S.ECOS.hunts, mvm: S.ECOS.mvm, q: S.NAV.jobs.length, counts: S.WS.bus.counts() }; }""")
   check(r['days'] >= 3 and r['maxOver'] <= 0 and r['maxN'] < r['n0'] * 1.25, f"{r['days']} in-game days (seeded, accelerated): {r['n0']} → {r['n1']} actors, peak {r['maxN']}, no spawner ever over its cap", r)
   check(all(r['sp1'][t] > 0 for t in r['sp1']), f"no species dies out: {r['sp1']} (lowest {r['minSp']})", r)
   check(r['log'] <= 256 and r['stale'] == 0 and r['uniq'] == r['ids'] == r['reg'] and r['q'] < 40, f"event log bounded ({r['log']}), no stale targets, every live actor id unique and registered", r)
   check(r['kills'] > 0 and r['hunts'] > 0 and r['mvm'] > 0, f"the ecosystem was busy: {r['hunts']} hunts, {r['mvm']} creature fights, {r['kills']} deaths", r)
-  # 8 ms, not 5 (2026-12-02): the world grew (the wilds of v0.94, the towns up to v0.108: 3166 actors at the start of this run) and
-  # the same build now measures 2.6-5.4 ms on GitHub runners and 4.9-5.3 ms in the cloud container (main itself measured 5.3 ms there).
-  # 5 ms (set 2026-11-29 as 2.5x a usual 1.9-3.6 ms) had become a coin toss on slow runners. 8 ms is 1.5x the slowest figure seen
-  # and 3x the fastest, so a real regression still fails it. (Calibrating against a CPU benchmark was tried: too noisy, 41-49 ms
-  # for the same step time.)
-  check(r['ms'] < 8 and (r['heap'] is None or r['heap'] < 60), f"{r['ms']} ms per simulation step on average over the run; heap growth {r['heap']} MB", r)
+  # Steady cost (2026-12-18): the old limit was 8 ms of wall time, and it failed on CI runners at 8.2-9.2 ms on unrelated PRs (and on main):
+  # the runner's CPU, not the code. The step is now judged against a yardstick of plain JS timed on the same page next to it (see the
+  # run above): `rel` is the median over blocks of 600 steps of (step time / yardstick time). Measured with the current build: 5.8-6.0 yardsticks (three runs, 8.2-8.3 ms in a slow container); a step run twice (2x) reads 12.9.
+  # The limit is about 1.6x that, so a 2x slower step fails and a slow runner does not. Heap growth is still checked.
+  check(r['rel'] < REL_LIMIT and (r['heap'] is None or r['heap'] < 60), f"{r['ms']} ms per simulation step ({r['rel']} yardsticks of {r['yard']} ms; limit {REL_LIMIT}); heap growth {r['heap']} MB", r)
   check(not errs, 'no page errors in the long run', errs[:5])
   ctx.close(); b.close()
 print('ALL PASS' if not fails else f'{fails} FAILED'); sys.exit(1 if fails else 0)

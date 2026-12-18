@@ -75,9 +75,21 @@ export interface Remains {
 /* the public face of an item: its server id, definition, quantity and its other fields (condition, material, quality, magic …) */
 const DENY = new Set(['uid', 'sid', 'id', 'qty']);
 export function publicItem(it: any) { const props: Record<string, unknown> = {}; for (const k of Object.keys(it)) if (!DENY.has(k)) props[k] = it[k]; return { id: it.sid as string, itemDef: it.id as string, qty: it.qty as number, props }; }
-export function inventoryOf(ch: any) {
-  const equip: Record<string, any> = {}; for (const s of Object.keys(ch.equip || {})) equip[s] = ch.equip[s] ? publicItem(ch.equip[s]) : null;
-  return { pack: ch.pack.items.map(publicItem), equip, bank: ch.bank.items.length };
+/* what a player is shown of an item. Poison on food is learned only by Taste Identification (it.tasted) or by eating it, never from the
+   item list; the one who coated it (it.coatBy, a character id) knows. coatBy itself is never shown. publicItem stays the full record
+   (saving, trade fingerprints, GM views); every message to a player goes through shownItem / shownProps. */
+export function shownProps(SF: any, def: string, props: Record<string, unknown> | null | undefined, viewer?: string | null) {
+  if (!props || !('poison' in props || 'coatBy' in props)) return props || {};
+  const o: Record<string, unknown> = Object.assign({}, props); const by = o.coatBy; delete o.coatBy;
+  const d = SF && Object.hasOwn(SF.ITEMS, def) ? SF.ITEMS[def] : null;
+  if (o.poison && (!d || d.use === 'eat') && !(o.tasted || (viewer && by === viewer))) delete o.poison;
+  return o;
+}
+export function shownItem(SF: any, it: any, viewer?: string | null) { const p = publicItem(it); p.props = shownProps(SF, p.itemDef, p.props, viewer); return p; }
+export function inventoryOf(ch: any, SF?: any, viewer?: string | null) {
+  const show = (it: any) => SF ? shownItem(SF, it, viewer) : publicItem(it);
+  const equip: Record<string, any> = {}; for (const s of Object.keys(ch.equip || {})) equip[s] = ch.equip[s] ? show(ch.equip[s]) : null;
+  return { pack: ch.pack.items.map(show), equip, bank: ch.bank.items.length };
 }
 /* worn pieces as the appearance code wants them (gateway wornOf, for other players' look) */
 export function wornOf(ch: any) { const o: Record<string, any> = {}; for (const s of Object.keys(ch.equip || {})) { const it = ch.equip[s]; if (it) o[s] = Object.assign(publicItem(it).props, { id: it.id }); } return o; }

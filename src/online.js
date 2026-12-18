@@ -2817,6 +2817,7 @@ function owPetNews(p, t) {
   if (p.ph === 'released') { if (P.sel === t) P.sel = null; log(cap1(nm) + ' is released into the wild.'); return; }
   if (p.ph === 'died') { if (P.sel === t) P.sel = null; log(p.ghost && p.msg ? p.msg : cap1(nm) + ' has died.', p.ghost ? '#c8b0ff' : '#ff6a5a'); return; }
   /* SBX-14: bonding and a bonded pet's spirit (the offline lines: feedPet, killMon, TASKS.revive, freeSpirit) */
+  if (p.ph === 'grew') { if (t) floater(t.x, t.y, 'learned', '#c8e0ff'); if (p.msg) log(p.msg, '#c8e0ff'); return; }   // SK.PET_GROW: a pet learned from a fight
   if (p.ph === 'bonded') { if (t) floater(t.x, t.y, 'bonded', '#ffe08a'); if (p.msg) log(p.msg, '#ffe08a'); return; }
   if (p.ph === 'reviving') { P.task = { kind: 'owrevive', online: true, label: 'Calling ' + nm + ' back', t0: GT, t1: GT + (p.dur || SF.SK.BOND.time), still: true, x0: P.x, y0: P.y }; return; }
   if (p.ph === 'revived') { if (P.task && P.task.kind === 'owrevive') P.task = null; if (p.msg) log(p.msg, p.ok ? '#ffe08a' : '#a8a8a8'); return; }
@@ -2831,7 +2832,7 @@ function owPetNews(p, t) {
   if (p.ph === 'treated') { P.task = null; if (p.cured && t) floater(t.x, t.y, 'cured', '#7ee08a'); if (p.msg) log(p.msg, p.amt || p.cured ? '#7ee08a' : undefined); return; }
   if (p.ph === 'lore') { if (!p.ok) return log('You can\'t think of anything you know offhand.', '#a8a8a8');
     const r = v => p.exact ? v : v + '±5', diet = { meat: 'eats meat', fish: 'eats fish', veg: 'grazes on plants', any: 'eats anything' }[p.diet] || 'cannot be fed';
-    log(`${cap1(p.name || nm)}: health ${p.hp}/${p.max}, STR ${r(p.str)}, DEX ${r(p.dex)}, armor ${p.armor}; ${diet}; ${p.min === null || p.min === undefined ? 'cannot be tamed' : 'tamable from ' + Number(p.min).toFixed(1)}${p.loyal !== undefined ? '; seems ' + loyaltyWord({ loyal: p.loyal }) : ''}.`, '#e8d8b0'); return; }
+    log(`${cap1(p.name || nm)}: health ${p.hp}/${p.max}, STR ${r(p.str)}, DEX ${r(p.dex)}, armor ${p.armor}; ${diet}; ${p.min === null || p.min === undefined ? 'cannot be tamed' : 'tamable from ' + Number(p.min).toFixed(1)}${p.loyal !== undefined ? '; seems ' + loyaltyWord({ loyal: p.loyal }) : ''}${typeof p.grow === 'string' ? '; ' + p.grow : ''}.`, '#e8d8b0'); return; }
   if (p.ph === 'herd') { if (!p.ok) return log('You don\'t seem to be able to persuade that to move.', '#a8a8a8'); if (t) floater(t.x, t.y, 'herded', '#c8e0ff'); log(`The ${MON[p.type] ? MON[p.type].n : 'animal'} is herded toward the spot.`, '#c8e0ff'); }
 }
 /* MP-05-07b: Treat, Feed, Animal Lore and Herding on the selected creature (the offline abilities pick by tap; online the selection
@@ -2876,7 +2877,7 @@ function owLoreNews(p) {
   if (p.op === 'appraise' && P.task && P.task.kind === 'owappraise') P.task = null;
   if (p.op === 'beg') { const f = p.t ? ONW.remotes.get(p.t) : null; if (p.ask) say(P, p.ask); if (f && p.reply) say(f, p.reply); }
   if (p.op === 'spirit' && p.ok) P.spiritUntil = GT + (p.dur || 60);
-  if (p.op === 'taste' && p.ok) { const it = P.pack.items.find(i => i && i.sid === p.item); if (it) it.tasted = true; }
+  if (p.op === 'taste' && p.ok) { const it = P.pack.items.find(i => i && i.sid === p.item); if (it) { it.tasted = true; if (p.poison && SF.ITEMS[it.id] && SF.ITEMS[it.id].use === 'eat') it.poison = p.poison; P.pack.ver = (P.pack.ver || 0) + 1; } }   // the server hides food poison until it is tasted (server items.ts shownProps)
   if (p.msg) log(p.msg, !p.ok ? '#a8a8a8' : p.op === 'beg' ? '#ffe08a' : p.op === 'spirit' ? '#c8b0ff' : p.op === 'taste' && p.poison ? '#7be07b' : '#e8d8b0');
 }
 /* MP-05-09f: treasure maps. Decode asks the server (Cartography is checked there); a decoded map only shows where it points.
