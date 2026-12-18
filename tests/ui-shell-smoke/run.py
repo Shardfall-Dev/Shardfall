@@ -132,8 +132,12 @@ with sync_playwright() as p:
     # drag the plate from the bag onto the doll
     mouse_drag(pg, f"#panel .bagcell[data-u='{uid['plate']}']", "#eqwin .eqs[data-s=chest]")
     check(J(pg, "__SF.P.equip.chest.id") == 'plate_chest' and J(pg, AR_TILE) == ar1, 'dragging the plate onto the chest slot equips it')
-    mouse_drag(pg, f"#panel .bagcell[data-u='{uid['plate']}']", to=(1000, 500)) if J(pg, f"!!document.querySelector('#panel .bagcell[data-u=\"{uid['plate']}\"]')") else None
-    mouse_drag(pg, "#eqwin .eqs[data-s=chest]", to=(1000, 600))
+    # a point of open world: the windows' first places move with the HUD (the bigger computer minimap), so look for one
+    WP = J(pg, "(() => { for (let y = 640; y > 200; y -= 20) for (let x = 1240; x > 400; x -= 20) { const e = document.elementFromPoint(x, y); if (e && e.id === 'c') return [x, y]; } return null; })()")
+    check(bool(WP), 'some open world to drop onto', WP)
+    WP = tuple(WP or (1000, 600))
+    mouse_drag(pg, f"#panel .bagcell[data-u='{uid['plate']}']", to=WP) if J(pg, f"!!document.querySelector('#panel .bagcell[data-u=\"{uid['plate']}\"]')") else None
+    mouse_drag(pg, "#eqwin .eqs[data-s=chest]", to=WP)
     check(J(pg, "__SF.P.equip.chest.id") == 'plate_chest' and J(pg, UNITS) == units0, 'a drag released on the world does nothing: no world drop, nothing lost')
     check(J(pg, UNITS) == units0 and J(pg, UIDS) == uids0, 'item conservation: every unit and item id is still owned after the equipment changes')
 

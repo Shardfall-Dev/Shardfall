@@ -129,7 +129,7 @@ with sync_playwright() as p:
     ev("() => { __SF.P.armed = false; }")
     # controller online: one command per press, no pretend keys
     ev("() => { window.__synth = 0; addEventListener('keydown', e => { if (!e.isTrusted) window.__synth++; }, true); }")
-    ev("() => __SF.plSetLayout('legacy')"); pg.wait_for_timeout(100); sclear(); clear()
+    ev("() => { __SF.plSetLayout('legacy'); owHotbarSync(); }"); pg.wait_for_timeout(100); sclear(); clear()   # the bar changed above: send it now, so the once-a-second hotbar sync cannot land inside the window below
     ev("() => { const b = window.__pad.buttons[13]; b.pressed = true; b.value = 1; }"); pg.wait_for_timeout(400); ev("() => { const b = window.__pad.buttons[13]; b.pressed = false; b.value = 0; }"); pg.wait_for_timeout(150)
     check(trace() == ['act:firstaid/pad'] and sent() == ['item:use'] and ev("() => window.__synth") == 0, 'online: D-pad down held: one bandage use, no pretend key presses', [trace(), sent(), ev("() => window.__synth")])
     ev("() => __SF.plSetLayout('layered')"); pg.wait_for_timeout(100)
