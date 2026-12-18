@@ -4,6 +4,17 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Controls stage 7: switch weapons and gear by the exact item
+
+- **Gear on the action bar.** Drag a weapon, shield or any wearable piece from the backpack or the paper doll onto a slot of the bottom action bar (or pick it under "Equipment" in the slot picker). The slot is a shortcut to *that very item* (`{ k: 'eq', id, ref }` in `P.hotbar`; `src/equipslots.js`): its key equips it. Nothing moves when the shortcut is made.
+- **Keys bound straight to an item.** Options > Controls > Equipment lists every piece you own by itself (identical ones are numbered); a key given there (`eq:<item>`) equips that item wherever it sits on the bar, so changing a slot never moves it.
+- **Never another item.** Two longswords of different metal, quality, wear, venom or maker are two shortcuts. When the bound piece is broken, in the bank, on your remains, sold, traded or lost, the slot stays, is greyed and says why; a press does nothing and never picks another of the same kind. Taken back from your body it works again.
+- One press is one equip through the game's own path: two-handed weapons and shields displace each other as before (you are told), Strength, ghosts and swing timers follow the existing rules. Online the page only sends the ordinary item equip for that item's server id; the server checks it is yours. Already in hand: nothing happens.
+- The slot shows a brass corner mark while the piece is equipped, its durability and "envenomed" in the tooltip.
+- Food shortcuts never eat a stack you know is tainted (tasted with Taste Identification); an untasted coating stays hidden as before.
+- Online the server keeps gear slots with the hotbar (`hotbar { slots }` accepts `{ k: 'eq', id, ref }`, ref an item id; `World.setHotbar` keeps it for wearable items only and never acts on it). Saved games keep their shortcuts (the uid is already in the save); no save format change.
+- Tests: `tests/keys-smoke/equipslots.py` (browser offline + a stand-in online session), protocol and `setHotbar` cases in `tests/server/unit/use-b.test.ts`.
+
 ## vNEXT — Controls stages 8 and 9: classic targeting and precasting with Last Target
 
 Stages C8 and C9 of the controls overhaul (plan: `docs/design/CONTROLS_PROGRAMME.md`; code: `src/targeting.js`, after

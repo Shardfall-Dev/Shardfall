@@ -1072,7 +1072,7 @@ function throwFlask(pt, id) {
   const f = { k: 'flask', sx: P.x, sy: P.y, x: pt.x, y: pt.y, r: c.radius, t0: GT, until: GT + c.fuse + .5 }; EFX.push(f);
   at(c.fuse, () => { FX.push({ k: 'boom', x: pt.x, y: pt.y, r: c.radius, t0: GT, dur: .5 }); sndAt('combat.blast', pt); const dmg = c.blast + Math.round(5 * sv('alchemy') / 100); for (const m of ents.slice()) if (m.kind === 'mon' && alive(m) && Math.hypot(m.x - pt.x, m.y - pt.y) <= c.radius) damageMon(m, dmg, 'phys', P, { area: 1 }); if (Math.hypot(P.x - pt.x, P.y - pt.y) <= c.radius) damagePlayer(Math.round(dmg / 2), null, 'phys', { area: 1 }); });
 }
-function eat(id, uid) { const pz = uid ? findU(P.pack, uid) : P.pack.items.find(i => i.id === id && !i.poison) || P.pack.items.find(i => i.id === id); if (!pz || pz.id !== id) return;   /* uid: the very stack chosen in the backpack (v0.61.3); none (the hotbar): clean food first */ const lvl = pz.poison || 0; if (pz.qty > 1) { pz.qty--; P.pack.ver++; } else { P.pack.items.splice(P.pack.items.indexOf(pz), 1); P.pack.ver++; }
+function eat(id, uid) { const pz = uid ? findU(P.pack, uid) : P.pack.items.find(i => i.id === id && !i.poison) || P.pack.items.find(i => i.id === id && !eqTainted(i)); if (!uid && !pz && P.pack.items.some(i => i.id === id)) return log('Only tainted ' + SF.ITEMS[id].n.toLowerCase() + ' is left. Eat it from your backpack if you mean to.', '#ffb070'); if (!pz || pz.id !== id) return;   /* uid: the very stack chosen in the backpack (v0.61.3); none (the hotbar or a key): clean food only (controls C7: a shortcut never picks a stack you know is tainted) */ const lvl = pz.poison || 0; if (pz.qty > 1) { pz.qty--; P.pack.ver++; } else { P.pack.items.splice(P.pack.items.indexOf(pz), 1); P.pack.ver++; }
   if (lvl) { applyPoison(P, Math.min(4, lvl)); log('The food tastes strange…', '#7be07b'); } snd('item.eat', { key: 'P' }); P.fed = GT + SF.fedFor(pz); log('You eat. Out of combat you recover health faster for 5 minutes.', '#7ee08a'); }
 function hide() {
   if (P.ghost || P.hidden) return; if (cdLeft('hide') > 0) return log('You must wait to perform another action (' + Math.ceil(cdLeft('hide')) + ' s).');
@@ -1123,12 +1123,13 @@ const HOTBAR_SLOTS = 12, HOTBAR_PAGES = HOTBAR_SLOTS / 3;
 function hotbarFill(c) { if (!Array.isArray(c.hotbar)) c.hotbar = []; while (c.hotbar.length < HOTBAR_SLOTS) c.hotbar.push(null); return c.hotbar; }
 function useSlot(i) { const s = P.hotbar[i]; if (!s) { openPanel('bag'); return; } return useEntry(s); }
 function useEntry(s) {   // one hotbar-style entry {k, id}: also what a bound key runs (src/keys.js)
+  if (s.k === 'eq') return eqRunEntry(s);   // controls C7: this very item (src/equipslots.js)
   if (s.k === 'spell') return castSlot(s.id);
   if (s.k === 'act' && ABIL[s.id]) return ABIL[s.id].fn();
   if (s.k === 'act') return ({ hide, track, meditate, brace: () => log('Braced Guard is retired: Anniabreen has no pressed combat abilities (Weapon System V1.1). Parries and Riposte happen on their own.', '#ffb070') }[s.id] || (() => { }))();
   if (s.k === 'item') { if (s.id === 'bandage') return firstAid(P); if (SF.CONSUMABLES[s.id]) return useConsumable(s.id); if (SF.ITEMS[s.id].use === 'eat') return eat(s.id); }
 }
-function slotLabel(s) { if (!s) return ['+', 'empty']; if (s.k === 'spell') return [SF.SPELL[s.id].n, SF.SPELL[s.id].mp + ' mp']; if (s.k === 'act') return [ABIL[s.id] ? ABIL[s.id].n : { hide: 'Hide', track: 'Track', meditate: 'Meditate', brace: 'Brace' }[s.id], ABIL[s.id] && ABIL[s.id].cd && P.cdA && P.cdA[s.id] > GT ? Math.ceil(P.cdA[s.id] - GT) + 's' : '']; return [s.id === 'bandage' ? 'Bandage self' : SF.ITEMS[s.id].n.replace('Healing draught', 'Draught'), '×' + SF.count(P.pack, s.id)]; }
+function slotLabel(s) { if (!s) return ['+', 'empty']; if (s.k === 'eq') { const f = eqFind(s.ref); return [f.it ? SF.itemName(f.it) : (SF.ITEMS[s.id] || { n: '?' }).n, f.where === 'equip' ? 'worn' : f.where === 'pack' ? '' : 'missing']; } if (s.k === 'spell') return [SF.SPELL[s.id].n, SF.SPELL[s.id].mp + ' mp']; if (s.k === 'act') return [ABIL[s.id] ? ABIL[s.id].n : { hide: 'Hide', track: 'Track', meditate: 'Meditate', brace: 'Brace' }[s.id], ABIL[s.id] && ABIL[s.id].cd && P.cdA && P.cdA[s.id] > GT ? Math.ceil(P.cdA[s.id] - GT) + 's' : '']; return [s.id === 'bandage' ? 'Bandage self' : SF.ITEMS[s.id].n.replace('Healing draught', 'Draught'), '×' + SF.count(P.pack, s.id)]; }
 
 /* ---------- world interaction: gather, skin, fish, loot, NPCs, shrines, stations ---------- */
 function nodeAt(x, y) { const t = tAt(x, y); return NODE[t] ? { kind: 'node', x, y, t, skill: NODE[t], name: NODE_NAME[t] } : abMineNode(x, y, t); }   // v0.77: the King's Mine is mined UO-style, mountain and floor (src/abeerdoom.js)
@@ -5012,7 +5013,7 @@ function wipeRefused() {
   saveLock(SAVE.expect === undefined ? 'tab' : 'replaced');
   return 'The saved game now belongs to another tab or character, so nothing was deleted. Reload to continue with it.';
 }
-function saveExportNow() { if (!P) return; try { exportSave(JSON.stringify(saveData()), 'Anniabreen_' + String(P.name || 'character').replace(/[^\p{L}\p{N}_-]+/gu, '_') + '_unsaved.json'); } catch (e) { console.warn(e); } }
+function saveExportNow() { if (!P || ONW) return;   /* online the server holds the character: no local export (it would carry server item ids) */ try { exportSave(JSON.stringify(saveData()), 'Anniabreen_' + String(P.name || 'character').replace(/[^\p{L}\p{N}_-]+/gu, '_') + '_unsaved.json'); } catch (e) { console.warn(e); } }
 function saveData() {
   {
     const c = {}; for (const k of ['name', 'x', 'y', 'str', 'dex', 'int', 'hp', 'stam', 'mana', 'skills', 'pack', 'bank', 'equip', 'look', 'bound', 'quest', 'freeLessons', 'hotbar', 'ghost', 'ghostAt', 'gainLog', 'recipeN', 'cx', 'skillPool', 'combatMig', 't2aMig', 'camp', 'eqMig', 'bandSeq', 'bandDone', 'lowerRank', 'statLocks', 'charId', 'created', 'report', 'deathSafe', 'greenhand', 'stabled', 'mount']) c[k] = P[k];   // stabled: UOR-5a, pets kept at the stables (src/stables.js)

@@ -106,7 +106,8 @@
    (x, y: the world point, within 9 m and in sight); everyone in view sees combat { k: 'flask', a, x, y, r, fuse } as it flies and
    combat { k: 'boom', a, x, y, r } when it bursts (each creature it burns: combat { k: 'wound', why: 'flask' }). A creature's venom
    reaches the bitten character as combat { k: 'use', id: 'poison', ph: 'poisoned', tier, msg }. The hotbar is kept by the server:
-   hotbar { slots } (at most P.HOTBAR_SLOTS entries, each null or { k: 'item' | 'spell' | 'act', id }) replaces it; it is saved
+   hotbar { slots } (at most P.HOTBAR_SLOTS entries, each null, { k: 'item' | 'spell' | 'act', id } or, controls C7, { k: 'eq', id, ref }:
+   a shortcut to one item of this character's, ref its item id; the server only keeps it, every use is an ordinary item equip) replaces it; it is saved
    with the character and comes back as character.hotbar in the welcome. Refusals: combat { k: 'refused', what: 'hotbar', reason }.
    Since build vNEXT (MP-05-09b, dungeon chests, traps, mimics and levers; no version change; the welcome's
    authoritative.chests says the server does it): the world's chests (server/data/resources.json chests) are the realm's. A
@@ -841,7 +842,7 @@
     lever: p => !onlyKeys(p, ['i']) || !(Number.isSafeInteger(p.i) && p.i >= 0 && p.i < 10000) ? 'i must be a lever index' : null,
     hotbar: p => {   // MP-05-03b: the whole hotbar, saved with the character
       if (!onlyKeys(p, ['slots']) || !Array.isArray(p.slots) || p.slots.length > P.HOTBAR_SLOTS) return 'slots must be a list of at most ' + P.HOTBAR_SLOTS;
-      for (const s of p.slots) if (s !== null && !(isObj(s) && onlyKeys(s, ['k', 'id']) && ['item', 'spell', 'act'].includes(s.k) && typeof s.id === 'string' && /^[a-z0-9_.]{1,40}$/.test(s.id))) return "each slot is null or { k: 'item' | 'spell' | 'act', id }";
+      for (const s of p.slots) if (s !== null && !(isObj(s) && typeof s.id === 'string' && /^[a-z0-9_.]{1,40}$/.test(s.id) && (s.k === 'eq' ? onlyKeys(s, ['k', 'id', 'ref']) && P.isUuid(s.ref) : onlyKeys(s, ['k', 'id']) && ['item', 'spell', 'act'].includes(s.k)))) return "each slot is null, { k: 'item' | 'spell' | 'act', id } or { k: 'eq', id, ref }";   // controls C7: eq names one item by its id (ref)
       return null;
     },
     war: p => !onlyKeys(p, ['on']) || typeof p.on !== 'boolean' ? 'on must be true or false' : null,

@@ -65,7 +65,7 @@ with sync_playwright() as p:
     if c.count():
         bb = c.bounding_box(); tb = slot(6).bounding_box()
         pg.mouse.move(bb['x'] + bb['width'] / 2, bb['y'] + bb['height'] / 2); pg.mouse.down(); pg.mouse.move(bb['x'] + 30, bb['y'] + 30, steps=4); pg.mouse.move(tb['x'] + 20, tb['y'] + 20, steps=8); pg.mouse.up(); pg.wait_for_timeout(300)
-        check(ev("() => __SF.P.hotbar[6]") is None and ev("() => __SF.SF.count(__SF.P.pack, 'dagger')") == 1, 'a dagger cannot be put on the bar (gear shortcuts wait for stage C7) and stays in the pack')
+        check(ev("() => JSON.stringify(__SF.P.hotbar[6])") == json.dumps({'k': 'eq', 'id': 'dagger', 'ref': str(d)}, separators=(',', ':')) and ev("() => __SF.SF.count(__SF.P.pack, 'dagger')") == 1, 'a dagger dropped on the bar makes a shortcut to that very dagger (stage C7) and stays in the pack', ev("() => __SF.P.hotbar[6]"))
     ev("() => __SF.closePanel()")
     # --- picker: empty slot click opens it, search, choose ---
     ev("() => { __SF.P.hotbar[7] = null; __SF.ABX.sig[7] = null; __SF.refreshHud(); }")

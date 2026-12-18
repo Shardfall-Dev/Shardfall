@@ -23,6 +23,7 @@ const abPhone = () => VW < 900 && VH < 520;   // a phone held sideways: smaller 
 /* what a slot shows and says: one description per entry, shared by the picture, the tooltip and the state classes */
 function abInfo(s) {
   if (!s) return null;
+  if (s.k === 'eq') return eqInfo(s);   // controls C7: one exact item (src/equipslots.js)
   const o = { name: '', sub: '', desc: '', qty: '', cd: 0, cdMax: 0, icon: '', url: '', flags: [] };
   if (s.k === 'spell') {
     const sp = (typeof MG !== 'undefined' && MG.SPELL[s.id]) || SF.SPELL[s.id]; if (!sp) { o.name = s.id; o.flags.push('missing'); o.desc = 'This spell is no longer in the game.'; return o; }
@@ -44,7 +45,7 @@ function abInfo(s) {
   }
   if (s.k === 'item') {
     const d = SF.ITEMS[s.id]; if (!d) { o.name = s.id; o.flags.push('missing'); o.desc = 'This item is no longer in the game.'; return o; }
-    o.name = s.id === 'bandage' ? 'Bandage self' : d.n; const n = SF.count(P.pack, s.id); o.qty = n > 0 ? String(n) : '0'; o.sub = 'in your backpack: ' + n;
+    o.name = s.id === 'bandage' ? 'Bandage self' : d.n; const n = d.use === 'eat' ? eqCleanCount(s.id) : SF.count(P.pack, s.id); /* food: clean stacks only (a shortcut never eats a tainted one) */ o.qty = n > 0 ? String(n) : '0'; o.sub = 'in your backpack: ' + n;
     o.desc = AB_DESC[s.id] || (SF.CONSUMABLES[s.id] ? 'Use one from your backpack.' : d.use === 'eat' ? 'Eat one from your backpack.' : 'Use from your backpack.');
     if (n < 1) o.flags.push('missing');
     const c = SF.CONSUMABLES[s.id]; if (c && P.cd && (P.cd[c.fam] || 0) > GT) { o.cd = P.cd[c.fam] - GT; o.cdMax = c.cd; }
@@ -74,6 +75,7 @@ body.online:not(.online-items) #abar{display:none}
 .abs .abt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 15px var(--px);color:#fff;text-shadow:0 0 4px #000;pointer-events:none}
 .abs.nomana .abi{filter:brightness(.55) saturate(.6) hue-rotate(-20deg)}.abs.nomana{box-shadow:0 0 0 1px #4a5aa8,0 2px 5px rgba(0,0,0,.6)}
 .abs.missing .abi{filter:grayscale(1) brightness(.5)}.abs.missing .abq{color:#ff9a6a}
+.abs.equipped::after{content:'';position:absolute;right:2px;top:2px;width:0;height:0;border-left:9px solid transparent;border-top:9px solid #d8b25a;filter:drop-shadow(0 0 1px #000);pointer-events:none}.abs.equipped .abk{color:#ffe7a0}
 .abs.active{box-shadow:0 0 0 1px #7ee08a,0 0 10px rgba(126,224,138,.7)}
 .abs.pend{box-shadow:0 0 0 1px #f0c040,0 0 12px rgba(240,192,64,.85);animation:abpend 1s ease-in-out infinite alternate}
 @keyframes abpend{to{box-shadow:0 0 0 1px #f0c040,0 0 4px rgba(240,192,64,.4)}}
@@ -127,16 +129,17 @@ function abRefresh() {
     if (ABX.sig[i] === sig) continue; ABX.sig[i] = sig;
     const ic = b.querySelector('.abi'), q = b.querySelector('.abq'), c = b.querySelector('.abc'), t = b.querySelector('.abt');
     b.classList.toggle('empty', !inf);
-    for (const f of ['nomana', 'missing', 'active', 'prep', 'held']) b.classList.toggle(f, !!(inf && inf.flags.includes(f)));
+    for (const f of ['nomana', 'missing', 'active', 'prep', 'held', 'equipped']) b.classList.toggle(f, !!(inf && inf.flags.includes(f)));
     b.classList.toggle('pend', ABX.pend === i); b.disabled = false;
     b.querySelector('.abk').textContent = kl;
     if (!inf) { ic.innerHTML = ''; ic.style.backgroundImage = ''; q.textContent = ''; c.hidden = true; t.textContent = ''; b.setAttribute('aria-label', 'Slot ' + (i + 1) + ', empty' + (kl ? ', key ' + kl : '')); b.draggable = false; continue; }
     b.draggable = !abPref().lock;
     if (inf.url) { ic.innerHTML = ''; ic.style.backgroundImage = `linear-gradient(rgba(8,12,24,.05),rgba(8,12,24,.35)),url(${inf.url})`; }
     else if (s.k === 'item' && SF.ITEMS[s.id]) { ic.style.backgroundImage = ''; ic.innerHTML = bagIcon({ id: s.id }, 34); }
+    else if (s.k === 'eq' && SF.ITEMS[s.id]) { ic.style.backgroundImage = ''; ic.innerHTML = bagIcon(inf.item || { id: s.id }, 34); }
     else { ic.style.backgroundImage = ''; ic.innerHTML = `<span class="abg">${esc(inf.icon || '?')}</span>`; }
     q.textContent = inf.qty; c.hidden = !inf.cd; if (inf.cd) c.style.transform = 'scaleY(' + Math.min(1, inf.cd / (inf.cdMax || inf.cd)) + ')'; t.textContent = inf.cd ? Math.ceil(inf.cd) : '';
-    b.setAttribute('aria-label', 'Slot ' + (i + 1) + ': ' + inf.name + (inf.qty ? ', ' + inf.qty + ' left' : '') + (kl ? ', key ' + kl : '') + (inf.flags.includes('missing') ? ', unavailable' : '') + (inf.flags.includes('nomana') ? ', not enough mana' : ''));
+    b.setAttribute('aria-label', 'Slot ' + (i + 1) + ': ' + inf.name + (inf.qty ? ', ' + inf.qty + ' left' : '') + (kl ? ', key ' + kl : '') + (inf.flags.includes('equipped') ? ', equipped' : '') + (inf.flags.includes('missing') ? ', unavailable' : '') + (inf.flags.includes('nomana') ? ', not enough mana' : ''));
   }
   abApplyLayout();
 }
@@ -146,7 +149,8 @@ function abTip(i) {
   const inf = abInfo(P.hotbar[i]), kl = abKeyLabel(i), t = ABX.tipEl; if (!t) return;
   let h; if (!inf) h = `<b>Slot ${i + 1}</b>Empty. Right-click or hold to choose an action, or drag a spell, ability or item here.${kl ? ` <kbd>${esc(kl)}</kbd>` : ''}`;
   else { h = `<b>${esc(inf.name)}</b>${esc(inf.desc)}`; if (inf.sub) h += `<br>${esc(inf.sub)}`; if (inf.cd) h += `<br>Ready in ${Math.ceil(inf.cd)} s`;
-    if (inf.flags.includes('nomana')) h += '<br><span class="w">Not enough mana.</span>'; if (inf.flags.includes('missing')) h += '<br><span class="w">' + (P.hotbar[i].k === 'item' ? 'None in your backpack.' : 'Not available.') + '</span>';
+    if (inf.flags.includes('nomana')) h += '<br><span class="w">Not enough mana.</span>'; if (inf.flags.includes('missing')) h += '<br><span class="w">' + esc(inf.why || (P.hotbar[i].k === 'item' ? 'None in your backpack.' : 'Not available.')) + '</span>';
+    if (inf.flags.includes('equipped')) h += '<br>Equipped now.';
     if (kl) h += `<br>Key <kbd>${esc(kl)}</kbd>`; }
   t.innerHTML = h; t.hidden = false; const r = ABX.slots[i].getBoundingClientRect(), w = t.offsetWidth, hh = t.offsetHeight;
   t.style.left = Math.max(4, Math.min((VW || innerWidth) - w - 4, r.left + r.width / 2 - w / 2)) + 'px'; t.style.top = Math.max(4, r.top - hh - 8) + 'px';
@@ -155,15 +159,19 @@ function abTipHide() { if (ABX.tipEl) ABX.tipEl.hidden = true; }
 
 /* ---------- setting a slot ---------- */
 function abSet(i, entry) {   // one place writes a slot; online the page's own sync sends the whole bar to the server (src/online.js owHotbarSend)
-  if (!P) return; hotbarFill(P); P.hotbar[i] = entry ? { k: entry.k, id: entry.id } : null; ABX.sig[i] = null;
+  if (!P) return; hotbarFill(P); P.hotbar[i] = entry ? (entry.k === 'eq' ? { k: 'eq', id: entry.id, ref: entry.ref } : { k: entry.k, id: entry.id }) : null; ABX.sig[i] = null;
   if (!ONW) { try { save(); } catch (_) { } } refreshHud();
 }
 function abSwap(a, b) { if (a === b) return; hotbarFill(P); const t = P.hotbar[a]; P.hotbar[a] = P.hotbar[b]; P.hotbar[b] = t; ABX.sig[a] = ABX.sig[b] = null; if (!ONW) { try { save(); } catch (_) { } } refreshHud(); }
 const abUsable = id => id === 'bandage' || !!SF.CONSUMABLES[id] || !!(SF.ITEMS[id] && SF.ITEMS[id].use === 'eat');
 function abDropItem(src, i) {   // a backpack item onto a slot: a shortcut to its kind; the item stays where it is
-  const [k, v] = src.split(':'); if (k !== 'pack') { log('Worn gear cannot be placed on the bar yet.', '#ffb070'); return; }
-  const it = findU(P.pack, v); if (!it) return;
-  if (!abUsable(it.id)) { log(SF.itemName(it) + ' has no use to put on the bar. Weapons and armour come later.', '#ffb070'); return; }
+  const [k, v] = src.split(':'); if (k !== 'pack' && k !== 'eq') return;
+  const it = k === 'eq' ? P.equip[v] : findU(P.pack, v); if (!it) return;
+  if (SF.ITEMS[it.id] && SF.ITEMS[it.id].slot) {   // controls C7: gear makes a shortcut to this very item, never to its kind
+    const e = eqEntryFor(it); if (!e) { log(SF.itemName(it) + ' cannot be put on the bar yet (the server has not named it).', '#ffb070'); return; }
+    abSet(i, e); log(SF.itemName(it) + ' is on slot ' + (i + 1) + ': that key equips this very item. It stays where it is.'); return;
+  }
+  if (!abUsable(it.id)) { log(SF.itemName(it) + ' has no use to put on the bar.', '#ffb070'); return; }
   abSet(i, { k: 'item', id: it.id }); log(SF.ITEMS[it.id].n + ' is on slot ' + (i + 1) + '. The item stays in your backpack.');
 }
 { const base = performDrop; performDrop = function (src, dst, at) { if (dst && /^abar:\d+$/.test(dst)) { const i = +dst.slice(5); if (i >= 0 && i < HOTBAR_SLOTS) abDropItem(src, i); renderPanel(); return; } return base(src, dst, at); }; }
@@ -175,6 +183,7 @@ function abChoices() {
   try { for (const [id, n] of ABIL_LIST) if (ABIL[id] || ['hide', 'track', 'meditate'].includes(id)) out.push({ g: 'Abilities', k: 'act', id, n: n.replace(/ \(.*\)$/, ''), s: '' }); } catch (_) { }
   const seen = new Set(); for (const it of P.pack.items) { if (seen.has(it.id) || !SF.ITEMS[it.id] || !abUsable(it.id)) continue; seen.add(it.id); out.push({ g: 'Items', k: 'item', id: it.id, n: it.id === 'bandage' ? 'Bandage self' : SF.ITEMS[it.id].n, s: '×' + SF.count(P.pack, it.id) }); }
   if (!seen.has('bandage')) out.push({ g: 'Items', k: 'item', id: 'bandage', n: 'Bandage self', s: '×0' });
+  for (const [it, w] of [...Object.values(P.equip || {}).filter(Boolean).map(x => [x, 'worn']), ...P.pack.items.map(x => [x, ''])]) { const e = eqEntryFor(it); if (e) out.push({ g: 'Equipment', k: 'eq', id: it.id, ref: e.ref, n: (SF.EQ.fullName ? SF.EQ.fullName(it) : SF.itemName(it)), s: w || (it.cond !== undefined && it.cond <= 0 ? 'broken' : '') }); }   // controls C7: each owned piece by itself
   return out;
 }
 function abPickClose() { if (ABX.pickEl) { ABX.pickEl.remove(); ABX.pickEl = null; } const was = ABX.pickSlot; ABX.pickSlot = -1; if (was >= 0) { const f = ABX.slots && ABX.slots[was]; if (f) f.focus(); } }
@@ -183,9 +192,9 @@ function abPick(i) {
   const all = abChoices();
   m.innerHTML = `<h4>Slot ${i + 1}${abKeyLabel(i) ? ' · ' + esc(abKeyLabel(i)) : ''}</h4><input type="search" placeholder="Search spells, abilities, items…" aria-label="Search" autocomplete="off"><div class="abl"></div><div class="abset"><button type="button" data-x="clear">Clear slot</button><button type="button" data-x="close">Close</button></div>`;
   document.body.appendChild(m); ABX.pickEl = m; const list = m.querySelector('.abl'), inp = m.querySelector('input');
-  const draw = () => { const q = inp.value.trim().toLowerCase(); let g = '', h = ''; for (const c of all) { if (q && !(c.n.toLowerCase().includes(q) || c.g.toLowerCase().includes(q))) continue; if (c.g !== g) { g = c.g; h += `<div class="gh">${g}</div>`; } h += `<button type="button" data-k="${c.k}" data-id="${esc(c.id)}">${esc(c.n)}<small>${esc(c.s)}</small></button>`; } list.innerHTML = h || '<div class="gh">Nothing matches</div>'; };
+  const draw = () => { const q = inp.value.trim().toLowerCase(); let g = '', h = ''; for (const c of all) { if (q && !(c.n.toLowerCase().includes(q) || c.g.toLowerCase().includes(q))) continue; if (c.g !== g) { g = c.g; h += `<div class="gh">${g}</div>`; } h += `<button type="button" data-k="${c.k}" data-id="${esc(c.id)}"${c.ref ? ` data-ref="${esc(c.ref)}"` : ''}>${esc(c.n)}<small>${esc(c.s)}</small></button>`; } list.innerHTML = h || '<div class="gh">Nothing matches</div>'; };
   draw(); inp.addEventListener('input', draw);
-  m.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.x === 'close') return abPickClose(); if (b.dataset.x === 'clear') { abSet(i, null); return abPickClose(); } if (b.dataset.k) { abSet(i, { k: b.dataset.k, id: b.dataset.id }); abPickClose(); } });
+  m.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.x === 'close') return abPickClose(); if (b.dataset.x === 'clear') { abSet(i, null); return abPickClose(); } if (b.dataset.k) { abSet(i, { k: b.dataset.k, id: b.dataset.id, ref: b.dataset.ref }); abPickClose(); } });
   m.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); abPickClose(); } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { const bs = [...m.querySelectorAll('.abl button')]; if (!bs.length) return; const at = bs.indexOf(document.activeElement); bs[(at + (e.key === 'ArrowDown' ? 1 : bs.length - 1)) % bs.length].focus(); e.preventDefault(); } });
   const r = ABX.slots[i].getBoundingClientRect(), w = Math.min(300, (VW || innerWidth) * .92); m.style.left = Math.max(4, Math.min((VW || innerWidth) - w - 4, r.left + r.width / 2 - w / 2)) + 'px'; m.style.bottom = Math.max(4, (VH || innerHeight) - r.top + 8) + 'px';
   inp.focus(); abApplyLayout();

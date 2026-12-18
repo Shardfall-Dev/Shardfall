@@ -101,6 +101,7 @@ function kbDefs() {   // every bindable action: [id, name, defaultKey, category,
   for (let i = 1; i <= HOTBAR_SLOTS; i++) out.push(['slot:' + i, 'Action bar slot ' + i, KB_SLOT_KEYS[i - 1] || null, 'Action bars', false, null]);
   try { for (const sp of MG.SPELLS) if (knownSpells().has(sp.id)) out.push(['spell:' + sp.id, sp.n, null, 'Magery', false, null]); } catch (_) { }
   if (typeof tgtDefs === 'function') for (const d of tgtDefs()) out.push([d[0], d[1], d[2], 'Targeting', false, null]);   // controls C8 + C9 (src/targeting.js)
+  if (typeof eqDefs === 'function') for (const d of eqDefs()) out.push(d);   // controls C7: each owned item by itself (src/equipslots.js)
   try { for (const [id, n] of ABIL_LIST) if (ABIL[id] || ['hide', 'track', 'meditate'].includes(id)) out.push(['act:' + id, n.replace(/ \(.*\)$/, ''), null, kbCatOf('act:' + id), false, null]); } catch (_) { }
   return out;
 }
@@ -205,6 +206,7 @@ function inputOffline(id) {
   if (id === 'act:firstaid') return firstAid(P);
   if (id === 'act:ride') return rideToggle();   // UOR-5c (src/mounts.js)
   if (kind === 'spell') return castSlot(what);
+  if (kind === 'eq') return eqRun(what);   // controls C7: this very item (src/equipslots.js)
   if (kind === 'act') return useEntry({ k: 'act', id: what });
 }
 /* online: only the server's own commands (src/online.js). Nothing here may reach an offline rule: what the server does not run yet says so */
@@ -222,6 +224,7 @@ function inputOnline(id) {
   if (id === 'act:firstaid') return ONW.items ? owUse('bandage') : inputNo('Bandaging');
   if (id === 'act:ride') return ONW.pets ? rideToggle() : inputNo('Riding');
   if (kind === 'spell') return castSlot(what);   // magic.js castSlot -> owCast when online
+  if (kind === 'eq') return ONW.items ? eqRun(what) : inputNo('Equipping');   // controls C7: the server's equip command for this very item
   if (kind === 'act') return owRunEntry({ k: 'act', id: what });
 }
 /* walking and running read these from the key handlers (src/game.js, and the online capture in src/online.js) */
