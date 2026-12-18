@@ -47,7 +47,7 @@ import { Market } from './market';   // MP-04-01
 import { buy, buyDeed, isDeedBuy, sell, sellPrice, deposit, depositGold, depositWorn, withdraw, writeNote, cashNote, stockOf, offersFor, lessonsFor, train, repairAt, type EconomyData, type Post, type Keeper, type Result } from './economy';
 import { GROUND, goldOf, goldIn, itemMoves, type Ledger, type ItemMove, type Category } from './ledger';
 import { COAT, refuseCoat, coat, bladeVenom, type CoatTask } from './venom';
-import { GATHER, EXHAUSTED, Nodes, spotAt, reachOf, refuseStart, refuseSurvey, resolve, survey, type ResourceData, type Spot, type Outcome, type SeaCtx, type DeepNews } from './gather';
+import { GATHER, EXHAUSTED, isBankDry, Nodes, spotAt, reachOf, refuseStart, refuseSurvey, resolve, survey, type ResourceData, type Spot, type Outcome, type SeaCtx, type DeepNews } from './gather';
 import DS = require('../../../shared/deepsea');   // UOR-6d deep-sea fishing
 import WXR = require('../../../shared/weather');   // UOR-9a: a storm over the angler (the realm's weather from the wall clock)
 import { CRAFT, planFor, stationFor, refuseCraft, attempt, refuseRepair, repairOne, type CraftCmd, type Attempt, type Repaired, type Plan } from './craft';
@@ -78,14 +78,13 @@ import { GM_EVENT, chestItems, cleanName, type ChestCmd } from '../gm/events';
 import { Guilds, GUILD, LINES as GUILD_LINES, cleanTitle, cleanCharter, isRank, type Guild, type GuildCmd, type RelKind } from './guilds';   // MP-08c
 import { Banner, BANNER, type BannerCmd, type Stone, type StdNews } from './banner';   // BW-03/04: the banner war
 import type { SuspicionWatch } from '../gm/watch';   // PL-03-06
+import { addrPrefix } from '../ops/addr';   // IPv6 by its /64, one helper for every per-address rule
 /* BW-05: the key of the hashed addresses the anti-farm rule compares (never kept in the clear)
    (security review M6: an HMAC under BANNER_ADDR_SECRET; without it a random key for this process, so the rule then holds only since
    the last start; IPv6 by its /64, the household's prefix) */
 const BANNER_KEY = process.env.BANNER_ADDR_SECRET || crypto.randomBytes(32).toString('hex');
 function addrKey(ip: string): string {
-  let s = ip.trim().toLowerCase(); if (s.startsWith('::ffff:')) s = s.slice(7);
-  if (s.includes(':')) { const [head, tail] = s.split('::'), h = head ? head.split(':') : [], t = tail !== undefined && tail ? tail.split(':') : []; const full = tail === undefined ? h : h.concat(Array(Math.max(0, 8 - h.length - t.length)).fill('0'), t); s = full.slice(0, 4).map(x => (x || '0').replace(/^0+(?=.)/, '')).join(':') + '::/64'; }
-  return crypto.createHmac('sha256', BANNER_KEY).update(s).digest('hex').slice(0, 16);
+  return crypto.createHmac('sha256', BANNER_KEY).update(addrPrefix(ip)).digest('hex').slice(0, 16);
 }
 /* BW-06: the Stealing check for a town's standard (whole skill points, as SK.check takes them): 80 has about half, 100 most */
 const STD_STEAL: [number, number] = [50, 110];
@@ -5552,8 +5551,9 @@ export class World {
     if (cmd.op === 'survey' && s.skill !== 'mining' && s.skill !== 'lumberjacking') return 'There is nothing to survey there.';
     if (Math.hypot(s.x + .5 - a.s.x, s.y + .5 - a.s.y) > reachOf(s) + GATHER.slack) return `Move within ${reachOf(s)} m.`;
     const nodes = this.nodesOf(a.realmId)!, st = s.skill === 'fishing' ? null : nodes.stock(s, this.now, this.rng);
-    const why = cmd.op === 'survey' ? refuseSurvey(this.SF, a.ch, s, st!) : refuseStart(this.SF, a.ch, s, st, this.pickLent(a, s));
-    if (cmd.op !== 'survey' && st && (!why || (st.n <= 0 && why === EXHAUSTED))) nodes.crowd.worked(a.characterId, s, this.now);   // busy ground (regrowth.ts): one at a spent node still counts
+    const bank = cmd.op === 'survey' ? null : nodes.bank(s, this.now, this.rng);   // the square's shared bank (SF.BANK)
+    const why = cmd.op === 'survey' ? refuseSurvey(this.SF, a.ch, s, st!) : refuseStart(this.SF, a.ch, s, st, this.pickLent(a, s), bank, this.now);
+    if (cmd.op !== 'survey' && st && (!why || (st.n <= 0 && why === EXHAUSTED) || isBankDry(why))) nodes.crowd.worked(a.characterId, s, this.now);   // busy ground (regrowth.ts): one at a spent node or dry square still counts
     if (why) { if (a.task) this.endTask(a, null); return why; }
     if (a.craft) this.endCraft(a, null);   // MP-05-05: one task at a time (game.js P.task): a stroke replaces a batch
     if (a.coat) this.endCoat(a, null);   // MP-05-02c: so does applying poison
@@ -5577,7 +5577,8 @@ export class World {
     if (t.op === 'survey') {
       const st = nodes.stock(s, this.now, this.rng), why = refuseSurvey(this.SF, a.ch, s, st);
       if (why) return this.endTask(a, why);
-      this.sink(a, 'gather', Object.assign({ k: 'survey', skill: s.skill, x: s.x, y: s.y, tier: s.tier }, survey(this.SF, a.ch, s, st)));
+      const bk = nodes.bank(s, this.now, this.rng);   // SF.BANK: what the square around still holds (the offline survey says the same)
+      this.sink(a, 'gather', Object.assign({ k: 'survey', skill: s.skill, x: s.x, y: s.y, tier: s.tier }, survey(this.SF, a.ch, s, st), bk ? { ground: bk.n, groundLeft: bk.n > 0 || !bk.t ? 0 : Math.max(1, Math.ceil((bk.t - this.now) / 60)) } : {}));
       return;
     }
     let o: Outcome | null = null, why: string | null;
@@ -5592,7 +5593,7 @@ export class World {
     /* the next stroke by itself (game.js finishStroke / finishGather: again) while the character stays, the node lasts and the rest allows */
     if (r.exhausted) return this.endTask(a, null);
     if (a.ghost || Math.hypot(s.x + .5 - a.s.x, s.y + .5 - a.s.y) > reachOf(s) + GATHER.slack) return this.endTask(a, null);
-    const st = s.skill === 'fishing' ? null : nodes.stock(s, this.now, this.rng), no = refuseStart(this.SF, a.ch, s, st, this.pickLent(a, s));
+    const st = s.skill === 'fishing' ? null : nodes.stock(s, this.now, this.rng), no = refuseStart(this.SF, a.ch, s, st, this.pickLent(a, s), nodes.bank(s, this.now, this.rng), this.now);
     if (no) return this.endTask(a, no);
     this.startTask(a, 'gather', s, GATHER.again);
   }
@@ -5601,7 +5602,8 @@ export class World {
     const nodes = this.nodesOf(a.realmId)!, st = s.skill === 'fishing' ? null : nodes.stock(s, this.now, this.rng);
     const sea = s.skill === 'fishing' && s.tier === DS.TIER ? this.seaOf(a) : null;   // UOR-6d
     if (st) nodes.crowd.worked(a.characterId, s, this.now);
-    const o = resolve(this.SF, a.ch, s, st, st ? nodes.refillNow(s, this.now) : 0, this.res!, this.rng, this.now, this.pickLent(a, s), sea);
+    const bank = nodes.bank(s, this.now, this.rng);   // SF.BANK: the square's shared bank, its timer started by the cycle's first take
+    const o = resolve(this.SF, a.ch, s, st, st ? nodes.refillNow(s, this.now) : 0, this.res!, this.rng, this.now, this.pickLent(a, s), sea, bank, bank && !bank.t ? nodes.bankRefillNow(s, this.now, this.rng) : 0);
     if (!o.ok) return o;
     if (o.learned.length) this.learned(a, o.learned);
     if (o.added.length || o.broke || o.removed) {

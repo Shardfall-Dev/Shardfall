@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import crypto = require('node:crypto');
 import { startServer, signUp, creation, WsClient, Client, sleep, type TestServer } from './helpers';
 import { hashGmPassword } from '../../server/src/gm/password';
+import { CADENCE, DEFAULT_THRESHOLDS } from '../../server/src/gm/watch';
 
 const GM_PW = 'test-only-gm-password';
 const LIMITS = { gold_gain: { limit: 50, minutes: 60 }, input_flood: { limit: 40, minutes: 1 }, action_flood: { limit: 3, minutes: 5 },
@@ -111,4 +112,20 @@ test('wrong GM passwords flag the account (high); moderators read and review, ob
   const met = await (await fetch(srv.base + '/api/metrics')).json() as any;
   assert.ok(met.suspicion.flags >= 6); assert.equal(met.suspicion.secretThresholds, true);
   const text = JSON.stringify(met.suspicion); assert.ok(!text.includes(ta) && !/[0-9a-f]{8}-[0-9a-f]{4}-/.test(text), 'aggregates only, nothing about a player');
+});
+
+test('anticheat audit 2026-12-18: a script\'s machine-exact rhythm and round-the-clock play are flagged end to end (review, flags only)', async () => {
+  const p = await player('Tock'), w = await join(p), acct = await acctOf(p.ch.id);
+  const keep = Object.assign({}, CADENCE);
+  Object.assign(CADENCE, { run: 6, minMeanMs: 100, sdMs: 40 });   // a short run so the test is quick; the rule is the same
+  try {
+    for (let k = 0; k < 8; k++) { w.send('war', { on: k % 2 === 0 }); await sleep(200); }   // a timer, as a script would
+  } finally { Object.assign(CADENCE, keep); }
+  const f = await rows('machine_cadence'); assert.equal(f.length, 1, 'one flag');
+  assert.equal(f[0].character_id, p.ch.id); assert.equal(f[0].account_id, acct); assert.equal(f[0].severity, 'review'); assert.equal(f[0].detail.command, 'war');
+  assert.equal((await srv.db.query('select count(*)::int n from game.account_sanctions where account_id = $1', [acct])).rows[0].n, 0, 'a flag never acts by itself');
+  assert.ok(srv.app.world.actors.has(p.ch.id), 'the character plays on');
+  watch().note('marathon', acct, DEFAULT_THRESHOLDS.marathon.limit, { accountId: acct, characterId: p.ch.id });   // the table takes the new signal
+  const m = await rows('marathon'); assert.equal(m.length, 1); assert.equal(m[0].subject, acct);
+  w.close();
 });

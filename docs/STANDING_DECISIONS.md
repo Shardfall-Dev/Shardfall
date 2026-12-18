@@ -292,6 +292,26 @@ Production machine size (owner, 2026-12-17, "OKOK!" to the priced proposal): pro
 players (`docs/launch/RISK_REGISTER.md` LR-01). `server/deploy/fly.production.toml` changes at the production setup step with
 him. Staging stays small and is resized to performance-1x only for load tests (billed per second).
 
+## Macroing is allowed; bot flags are watch-only (owner, 2026-12-18)
+
+Asmax, word for word: "Well uo never banned for mafroing"
+
+- Macroing, unattended or not, is not against the rules, as in classic UO. Each action stays paced only by its own server cooldown
+  (`SK.POLICY.antiMacro` false).
+- The `machine_cadence` and `marathon` suspicious-activity flags (`server/src/gm/watch.ts`, docs/security/ANTICHEAT_2026-12-18.md) are
+  information for Game Masters only: never a reason to sanction by themselves, never an automatic action. A GM acts only on a real
+  rule break they find while looking (for example a hacked client, a dupe, or harassment).
+
+## Macroing allowed; ground banks in 8 m squares (owner, 2026-12-18)
+
+Owner, 2026-12-18 15:16 UTC: "Well uo never banned for mafroing" (macroing is allowed, as it was in the old game), then "We should
+make 8x8", "8x8 uo read about this" and "I know it came from design itself." So the land is cut into 8 m squares and each square
+holds one shared bank of ore, one of wood and one of fish, on top of every node's own stock: every face, tree or stretch of water in a
+square draws on it, a dry square refuses until its timer (started by the first take of the cycle) brings it back full, and a
+gatherer, or a macro, has to move at least 8 m to fresh ground. Offline and online alike (`SF.BANK`, src/rules.js); online the
+busy-ground speed-up (PR #707) applies to the banks too. Forage and the townsfolk draw on no bank. Design and numbers:
+`docs/design/GROUND_BANKS.md`.
+
 ## 8x8 gain squares and the keen hour (owner, 2026-12-18)
 
 The owner, on macroing and the old game's "8x8": "Well uo never banned for mafroing", "8x8 uo read about this.", "8x8 was something else skill gain on boat?", "Not only this that wasn't reason", "Deep research it was guaranteed gain once u have one gain and follow 8x8". Shown the research (the old anti-macro rule of limited gains per small square of land, and the daily hour of faster gains that made "gain, move 8 tiles, gain again" the classic way to train, easiest on a boat), the owner chose "Yes, power hour too".

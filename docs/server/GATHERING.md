@@ -69,6 +69,28 @@ alone, and that no ground gives over 6 times its supply. 100 gatherers, seed 1 (
 At 200 gatherers the Quay goes from 5.3 to 13.0 and the west woods from 10.0 to 13.5. The King's Mine mountainside is big enough
 for any launch crowd by itself. The offline game is one player, who never outdraws the ground: offline refills are unchanged.
 
+## Ground banks (8 m squares)
+
+Owner, 2026-12-18 ("we should make 8x8"): on top of every node's own stock, each 8 m square of land holds one shared bank per kind
+(ore, wood, fish), as the old game's resource banks did. Rules, numbers and why: `docs/design/GROUND_BANKS.md`; code `SF.BANK` and
+`SF.bank*` in src/rules.js (both games), `Nodes.bank` / `peekBank` / `bankRefillNow` in gather.ts, the refusal and the take in
+`refuseStart` / `resolve`, the crowd speed-up for banks in regrowth.ts (`bankSupplyNear`, `CROWD.bankHeadroom` 3, `bankMax` 20,
+`bankMinRefill` 30 s). The banks of squares worked this cycle are saved in the same `resources` row (`banks: [key, n, max, left]`;
+a row from before has none and every square starts full; the time down counts toward the refill). Survey replies carry `ground`
+(what the square still holds) and `groundLeft` (minutes until a dry square is back). Townsfolk and forage draw on no bank.
+
+The crowd tool plays the banks too (`--no-banks` for without). 100 gatherers, seed 1, yielding strokes a minute a head in the last quarter hour (lone about 18.5):
+
+| ground | busy ground, no banks | with banks |
+| --- | --- | --- |
+| Quay faces (34 heads, 148 faces) | 13.2 | 9.8 |
+| King's Mine (33 heads) | 17.5 | 16.7 |
+| Abeerdoom west woods (33 heads) | 15.3 | 14.2 |
+
+All three checks pass at 100. At 200 the King's Mine (15.4) and the west woods (12.5) hold; the Quay faces (67 heads on 148
+sparse faces) drop to 8.7, under the tool's half-the-lone-rate bar (9.2): that is the banks doing their job on a small, crowded
+field, and the King's Mine beside Abeerdoom takes any launch crowd.
+
 The load bots (`tests/server/load/population.ts`, `gameplay.ts`) now spread like players: 120 faces and 90 trees laid out near the
 Quay (homes still among the nearest 40), where they used 40 faces and 30 trees, so a crowd moves on across the whole ground.
 

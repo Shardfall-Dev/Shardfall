@@ -10,6 +10,7 @@ import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto = require('node:crypto');
 import { startServer, signUp, creation, WsClient, Client, sleep, type TestServer } from './helpers';
+import { RESYNC_GAP_MS, GHOST_MOANS } from '../../server/src/realtime/gateway';
 
 let srv: TestServer;
 before(async () => { srv = await startServer({}); });
@@ -109,4 +110,39 @@ test('SF-QA-022: resync answers from the live actor (position, vitals, inventory
   await sleep(200);
   assertOrdered(A.w, 'resync');
   A.w.close(); B.w.close();
+});
+
+test('anticheat audit O-05: resyncs are paced per connection; the ones in between fold into one answer at the end of the gap', async () => {
+  const a = await player('Resp'); const A = await join(a);
+  await A.w.wait(m => m.type === 'inv');
+  const snaps = () => A.w.msgs.filter(m => m.type === 'snapshot').length, n0 = snaps(), paced0 = gw().counters.resyncPaced;
+  A.w.send('resync'); await A.w.wait(m => m.type === 'snapshot' && A.w.msgs.filter(x => x.type === 'snapshot').length > n0);
+  for (let k = 0; k < 6; k++) A.w.send('resync');   // a flood of rebuild requests
+  await sleep(600);
+  assert.equal(snaps(), n0 + 1, 'nothing more inside the gap');
+  assert.equal(gw().counters.resyncPaced - paced0, 6);
+  await sleep(RESYNC_GAP_MS);
+  assert.equal(snaps(), n0 + 2, 'one answer for the six, once the gap is over');
+  await sleep(200);
+  assertOrdered(A.w, 'paced resync');
+  A.w.close();
+});
+
+test('anticheat audit O-07: a ghost\'s words reach the living as moans; ghosts and Spirit Speak hear them; the words never leave the server otherwise', async () => {
+  const a = await player('Gho'), b = await player('Liv'), c = await player('Gst');
+  await srv.db.query(`update game.characters set position = $2 where id = any($1)`, [[a.ch.id, b.ch.id, c.ch.id], JSON.stringify({ map: 'anniabreen', town: 'quay', x: 92.5, y: 304.5 })]);
+  const A = await join(a), B = await join(b), C = await join(c);
+  await B.w.wait(m => m.type === 'actor.enter' && m.p.characterId === a.ch.id); await C.w.wait(m => m.type === 'actor.enter' && m.p.characterId === a.ch.id);
+  const W = srv.app.world as any; W.actors.get(a.ch.id).ghost = true; W.actors.get(c.ch.id).ghost = true;
+  const secret = 'the red waits behind the inn';
+  A.w.send('say', { t: secret });
+  const toB = await B.w.wait(m => m.type === 'say' && m.p.characterId === a.ch.id);
+  assert.ok(GHOST_MOANS.includes(toB.p.t), 'the living hear a moan: ' + toB.p.t);
+  assert.ok(!B.w.msgs.some(m => JSON.stringify(m).includes(secret)), 'the words never reached the living client');
+  assert.equal((await C.w.wait(m => m.type === 'say' && m.p.characterId === a.ch.id)).p.t, secret, 'another ghost hears the words');
+  assert.equal((await A.w.wait(m => m.type === 'say' && m.p.characterId === a.ch.id)).p.t, secret, 'the speaker sees its own line');
+  W.actors.get(b.ch.id).spiritUntil = W.now + 60;   // Spirit Speak open
+  A.w.send('say', { t: 'now you hear me' });
+  assert.equal((await B.w.wait(m => m.type === 'say' && m.p.t === 'now you hear me')).p.characterId, a.ch.id);
+  A.w.close(); B.w.close(); C.w.close();
 });

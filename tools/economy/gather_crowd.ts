@@ -13,6 +13,8 @@
      2. no gatherer beats one alone (the rate tools/economy/shop_purses.py and the economy sim count for every miner): a head's
         rate over the hour stays under the lone rate (plus 5 % for dice);
      3. the ground never gives more than CROWD.max times its own supply (regrowth.ts) in the last quarter.
+   Ground banks (SF.BANK, docs/design/GROUND_BANKS.md): every yielding stroke also takes from the 8 m square's shared bank, and a
+   gatherer passes over nodes in a dry square as over spent ones. --no-banks plays the hour without them (what v0.324 did).
    The same seed gives the same numbers. --before plays the same hour with the speed-up off (what v0.321 did). */
 import path = require('node:path');
 import adapter = require('../../shared/game-rules-adapter');
@@ -55,7 +57,7 @@ export interface GroundReport { name: string; heads: number; nodes: number; supp
 export interface Report { heads: number; minutes: number; seed: number; before: boolean; grounds: GroundReport[]; fails: string[] }
 
 /* one run: `heads` gatherers split over the grounds (heads per ground in `split`, else even), for `minutes` */
-export function play(o: { heads: number; minutes: number; seed: number; before?: boolean; split?: number[]; grounds?: Ground[] }): { perHead: number[][]; strokesQ: number[][] } {
+export function play(o: { heads: number; minutes: number; seed: number; before?: boolean; noBanks?: boolean; split?: number[]; grounds?: Ground[] }): { perHead: number[][]; strokesQ: number[][] } {
   const { R, SF } = setup(), grounds = o.grounds || GROUNDS, rng = mulberry(o.seed * 7919 + 1), nodes = new Nodes(R, SF);
   const max0 = CROWD.max; if (o.before) CROWD.max = 1;
   try {
@@ -70,10 +72,11 @@ export function play(o: { heads: number; minutes: number; seed: number; before?:
         if (now < h.busy) continue;
         const g = grounds[h.g], list = lists[h.g];
         let st = h.node ? nodes.peek(h.node.x, h.node.y) : null;
-        if (!h.node || (st && st.n <= 0 && now <= st.t)) {   // pick the nearest node with stock (a spent one shows its mark)
+        const dry = (s: Spot) => { if (o.noBanks) return false; const b = nodes.peekBank(s, now); return !!b && b.n <= 0; };
+        if (!h.node || (st && st.n <= 0 && now <= st.t) || dry(h.node)) {   // pick the nearest node with stock (a spent one shows its mark)
           if (h.node) nodes.crowd.worked(h.id, h.node, now);   // standing at a spent node: still working this ground
           let best: Spot | null = null, bd = Infinity;
-          for (const s of list) { const o2 = nodes.peek(s.x, s.y); if (o2 && o2.n <= 0 && now <= o2.t) continue; const d = Math.hypot(s.x + .5 - h.x, s.y + .5 - h.y); if (d < bd) { bd = d; best = s; } }
+          for (const s of list) { const o2 = nodes.peek(s.x, s.y); if ((o2 && o2.n <= 0 && now <= o2.t) || dry(s)) continue; const d = Math.hypot(s.x + .5 - h.x, s.y + .5 - h.y); if (d < bd) { bd = d; best = s; } }
           if (!best) { h.busy = now + 15; continue; }   // all spent: wait and look again (as the load bots)
           h.node = best; h.busy = now + Math.max(0, bd - 1.5) / run; h.x = best.x + .5; h.y = best.y + 1.5; continue;
         }
@@ -81,7 +84,8 @@ export function play(o: { heads: number; minutes: number; seed: number; before?:
         const node = nodes.stock(s, now, rng);
         h.busy = now + SF.GATHER_TIME[s.skill] + PAUSE;
         if (node.n <= 0) continue;
-        if (rng() < HIT) { node.n--; h.yields++; h.q[qi]++; strokesQ[h.g][qi]++; if (node.n <= 0) node.t = now + nodes.refillNow(s, now); }
+        const bank = o.noBanks ? null : nodes.bank(s, now, rng); if (bank && bank.n <= 0) continue;
+        if (rng() < HIT) { node.n--; h.yields++; h.q[qi]++; strokesQ[h.g][qi]++; if (node.n <= 0) node.t = now + nodes.refillNow(s, now); if (bank) SF.bankTake(bank, now, bank.t ? 0 : nodes.bankRefillNow(s, now, rng)); }
       }
       if (Math.abs(now % 5) < DT / 2) nodes.refilled(now);
     }
@@ -90,11 +94,11 @@ export function play(o: { heads: number; minutes: number; seed: number; before?:
   } finally { CROWD.max = max0; }
 }
 
-export function report(o: { heads: number; minutes: number; seed: number; before?: boolean }): Report {
+export function report(o: { heads: number; minutes: number; seed: number; before?: boolean; noBanks?: boolean }): Report {
   const { R, SF } = setup(), Q = o.minutes * 60 / 4, fails: string[] = [];
   const crowdRun = play(o);
   const grounds = GROUNDS.map((g, gi) => {
-    const lone = play({ heads: 1, minutes: o.minutes, seed: o.seed, split: GROUNDS.map((_, i) => i === gi ? 1 : 0), before: o.before }).perHead[gi];
+    const lone = play({ heads: 1, minutes: o.minutes, seed: o.seed, split: GROUNDS.map((_, i) => i === gi ? 1 : 0), before: o.before, noBanks: o.noBanks }).perHead[gi];
     const lonePerMin = lone.reduce((a, b) => a + b, 0) / 4, q = crowdRun.perHead[gi], heads = Math.floor(o.heads / GROUNDS.length) + (gi < o.heads % GROUNDS.length ? 1 : 0);
     const supply = supplyOf(SF, nodesOf(R, g));
     const perMinHour = q.reduce((a, b) => a + b, 0) / 4, cap = supply * CROWD.max * Q;
@@ -111,7 +115,7 @@ export function report(o: { heads: number; minutes: number; seed: number; before
 
 if (require.main === module) {
   const a = process.argv.slice(2), arg = (k: string, d: number) => { const i = a.indexOf('--' + k); return i >= 0 ? +a[i + 1] : d; };
-  const o = { heads: arg('heads', 100), minutes: arg('minutes', 60), seed: arg('seed', 1) };
+  const o = { heads: arg('heads', 100), minutes: arg('minutes', 60), seed: arg('seed', 1), noBanks: a.includes('--no-banks') };
   const show = (r: Report) => {
     if (a.includes('--json')) { console.log(JSON.stringify(r, null, 1)); return; }
     console.log(`${r.before ? 'BEFORE (no speed-up)' : 'busy ground'}: ${r.heads} gatherers, ${r.minutes} min, seed ${r.seed}`);

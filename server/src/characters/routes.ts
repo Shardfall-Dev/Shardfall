@@ -1,5 +1,6 @@
 /* /api/realms, /api/characters — the online roster. Creation takes only the creation choices; the server answers with the
    authoritative character (stats, skills, starter equipment with server item ids). */
+import { rateKey } from '../ops/addr';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { makeGuards } from '../auth/guard';
 import { fail } from '../auth/guard';
@@ -19,7 +20,7 @@ const CREATE = { type: 'object', additionalProperties: false, required: ['name',
 
 /* per address (PL-05-02): the limit runs before the session is checked, so a key taken from the cookie let a client send a new
    made-up cookie with each request, get a fresh budget each time and make the server look every one up in the database */
-const perAddress = (req: any) => 'ip:' + req.ip;
+const perAddress = rateKey;   // IPv6 by its /64 (anticheat audit 2026-12-18, O-04)
 
 export function registerCharacterRoutes(app: FastifyInstance, chars: Characters, rules: RulesApi, guards: ReturnType<typeof makeGuards>, onCharacterGone: (id: string) => void,
   deleteRefusal: (id: string) => string | null = () => null) {
