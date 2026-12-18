@@ -157,13 +157,13 @@ function n3Figure(e) {
 /* finished figures, one strip per figure × clip × direction holding every frame of the clip (composed in one go while the piece
    tints are fresh), least recently used first out, bounded in pixels (less on touch devices); at most PER_FRAME new strips a frame.
    A crowd then costs one drawImage per person, as the whole-outfit sheets did. */
-const N3F = { cv: null, strips: new Map(), px: 0, MAXPX: (() => { try { return matchMedia('(pointer:coarse)').matches ? 6e6 : 14e6; } catch (_) { return 8e6; } })(), frame: -1, built: 0, PER_FRAME: 2 };
+const N3F = { cv: null, strips: new Map(), px: 0, MAXPX: (() => { try { return matchMedia('(pointer:coarse)').matches ? 6e6 : 14e6; } catch (_) { return 8e6; } })(), frame: -1, built: 0, PER_FRAME: 2, waits: 0, waitF: -1 };
 function n3FigureFrame(e, F, clip, fr, dir) {
   const C = HERO3D.cell[0] + 2, k = F.key + '#' + (e.downed ? 'd' : '') + clip + '#' + dir; let s = N3F.strips.get(k);
   if (s) { N3F.strips.delete(k); N3F.strips.set(k, s); }
   else {
     if (N3F.frame !== NPM.frame) { N3F.frame = NPM.frame; N3F.built = 0; }
-    if (N3F.built >= N3F.PER_FRAME) return e._figCell && e._figKey === F.key ? e._figCell : null;   // over this frame's budget: the last frame drawn, else (a first sight) the whole-outfit sheet for a moment
+    if (N3F.built >= N3F.PER_FRAME) { N3F.waits++; N3F.waitF = NPM.frame; return e._figCell && e._figKey === F.key ? e._figCell : null; }   // over this frame's budget: the last frame drawn, else (a first sight) the whole-outfit sheet for a moment
     N3F.built++; const n = (HERO3D.clips[clip] || { n: 1 }).n; s = document.createElement('canvas'); s.width = C * n; s.height = C; const g = s.getContext('2d'); let miss = 0;
     for (let f = 0; f < n; f++) { const cell = n3FigureCell(F, clip, f, dir, e.downed); miss += H3.miss; if (!cell) return null; g.drawImage(cell, f * C, 0); }
     if (!miss) { N3F.strips.set(k, s); N3F.px += s.width * C; while (N3F.px > N3F.MAXPX && N3F.strips.size > 1) { const [k0, s0] = N3F.strips.entries().next().value; N3F.strips.delete(k0); N3F.px -= s0.width * s0.height; } }   // a sheet still loading: drawn now, composed again later
@@ -213,4 +213,4 @@ function drawNpc3D(g, e, x, y) {
   return true;
 }
 /* test and developer access */
-globalThis.__NPC3D = { N3, look: n3Look, figure: n3Figure, clip: n3Clip, draw: drawNpc3D, outfitOf: n3OutfitOf, tint: n3Tint, helmJob: n3HelmJob, neckJob: n3NeckJob, beltJob: n3BeltJob, shieldJob: n3ShieldJob };
+globalThis.__NPC3D = { N3, N3F, look: n3Look, figure: n3Figure, clip: n3Clip, draw: drawNpc3D, outfitOf: n3OutfitOf, tint: n3Tint, helmJob: n3HelmJob, neckJob: n3NeckJob, beltJob: n3BeltJob, shieldJob: n3ShieldJob };
