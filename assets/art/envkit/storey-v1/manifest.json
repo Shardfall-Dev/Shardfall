@@ -1,0 +1,82 @@
+{
+ "atlases": {
+  "storey": "assets/art/envkit/storey-v1/atlas_storey.png"
+ },
+ "colliders": {},
+ "contract": "ENV_SPR [atlas, sx, sy, w, h, pivotX, pivotY]; pivot = the game point (tile corner or prop foot) in sprite pixels",
+ "kinds": {
+  "st_joist_c": "wall",
+  "st_joist_x": "wall",
+  "st_joist_x_b": "wall",
+  "st_joist_z": "wall",
+  "st_joist_z_b": "wall",
+  "st_stair_x": "prop",
+  "st_stair_y": "prop"
+ },
+ "kit": "storey-v1",
+ "sprites": {
+  "st_joist_c": [
+   "storey",
+   448,
+   2,
+   16,
+   17,
+   8,
+   5
+  ],
+  "st_joist_x": [
+   "storey",
+   288,
+   2,
+   38,
+   27,
+   3,
+   2
+  ],
+  "st_joist_x_b": [
+   "storey",
+   328,
+   2,
+   38,
+   27,
+   3,
+   2
+  ],
+  "st_joist_z": [
+   "storey",
+   368,
+   2,
+   38,
+   27,
+   35,
+   2
+  ],
+  "st_joist_z_b": [
+   "storey",
+   408,
+   2,
+   38,
+   27,
+   35,
+   2
+  ],
+  "st_stair_x": [
+   "storey",
+   2,
+   2,
+   139,
+   156,
+   31,
+   92
+  ],
+  "st_stair_y": [
+   "storey",
+   143,
+   2,
+   143,
+   156,
+   95,
+   92
+  ]
+ }
+}

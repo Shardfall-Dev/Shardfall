@@ -2178,6 +2178,57 @@ def kit_inn_v1():
     K['ic_lantern'] = (lambda: ic_lantern(703), 50, 130, 25, 118, 'hang')
     return K
 
+# ---------------------------------------------------------------- Storey kit (storey-v1): the wooden house stair and the floor-edge joist band
+# The stair of a two-storey building (src/storeys.js, docs/design/BUILDING_SHAPES.md Stage 4): three tiles long, STOREY_H (2.35 m) high, nine
+# oak steps with stringers, risers and a rail on the open side; one piece per direction (st_stair_x rises west, st_stair_y rises north).
+# Anchor = the stair's top corner tile corner (the game's s0 corner, x or y = 0); the foot is 3 tiles away. The joist band is the beam that
+# carries the upper floor: drawn at the foot of each upper wall piece (lifted a storey with it), a little proud of the wall, with beam ends.
+# Original, no Ludo, no masks. Helpers prefixed st_.
+STPAL = dict(tread='#a87a46', treadl='#c19259', riser='#6a4524', string='#7d542b', fill='#3d2a17', post='#5a3b1e', rail='#8a6035', joist='#6a4a2c', joistd='#4a3220', joistl='#8a6440')
+def st_c(k, j=0.0, rnd=None): return hexcol(STPAL[k], j, rnd)
+def st_oak(): return mat_color('st_oak', rough=0.85, noise=0.4)
+ST_N, ST_RISE = 9, WALL_H
+
+def stair_piece(direction, seed):
+    rnd = random.Random(seed); om = st_oak(); N = ST_N
+    P = (lambda u, v: (3.0 - u, v)) if direction == 'x' else (lambda u, v: (v, 3.0 - u))   # run coordinate u (0 foot .. 3 top), across v
+    def bx(u0, u1, v0, v1, z0, z1, col, **kw):
+        (xa, ya), (xb, yb) = P(u0, v0), P(u1, v1); box(min(xa, xb), min(ya, yb), z0, max(xa, xb), max(ya, yb), z1, col, mat=om, **kw)
+    for i in range(N):
+        u0, u1 = i * 3.0 / N, (i + 1) * 3.0 / N; h = ST_RISE * (i + 1) / N; hp = ST_RISE * i / N
+        for v0, v1 in ((0.06, 0.13), (0.87, 0.94)): bx(u0, u1, v0, v1, 0.0, h, st_c('string', 0.06, rnd))          # the stringers, stepped
+        bx(u0, u1, 0.13, 0.87, 0.0, h - 0.05, st_c('fill'))                                                          # the dark body under the treads
+        bx(u0 - 0.025 if i else u0, u1, 0.1, 0.9, h - 0.05, h, st_c('tread', 0.07, rnd), bevel=0.008)               # the tread, nosing over the riser
+        bx(u0 - 0.002, u0 + 0.02, 0.13, 0.87, hp, h - 0.05, st_c('riser', 0.05, rnd))                               # the riser board
+    for i in (0, 2, 4, 6):   # newel posts and balusters on the open side (up to the ceiling's reach), a rail along the slope
+        u = (i + 0.5) * 3.0 / N; h = ST_RISE * (i + 1) / N
+        bx(u - 0.03, u + 0.03, 0.9, 0.96, h, h + 0.74, st_c('post', 0.05, rnd))
+    top = 5; ua, ub = 0.3 / N, (top + 0.5) * 3.0 / N; ha, hb = ST_RISE * 1 / N + 0.74, ST_RISE * (top + 1) / N + 0.74
+    (xa, ya), (xb, yb) = P(ua, 0.93), P(ub, 0.93); hd_beam((xa, ya, ha), (xb, yb, hb), 0.07, 0.05, st_c('rail', 0.04, rnd), om)
+
+def joist_piece(along, seed, which='band'):
+    """the floor-edge joist band of one wall piece (relative to the wall's own origin, z 0 = the floor line a storey up)"""
+    rnd = random.Random(seed); om = st_oak()
+    if which == 'corner':
+        box(-0.13, -0.13, -0.22, 0.13, 0.13, 0.03, st_c('joistd', 0.05, rnd), mat=om, bevel=0.012); return
+    X = along == 'x'
+    def bb(a0, a1, b0, b1, z0, z1, col, **kw):
+        if X: box(a0, b0, z0, a1, b1, z1, col, mat=om, **kw)
+        else: box(b0, a0, z0, b1, a1, z1, col, mat=om, **kw)
+    bb(0.0, 1.0, -0.105, 0.105, -0.2, 0.03, st_c('joist', 0.06, rnd), bevel=0.01)     # the rim joist, a little proud of the 0.15 wall
+    for k in range(4):                                                                  # the ends of the floor joists sticking out of it
+        a = 0.12 + k * 0.25; bb(a, a + 0.1, -0.14, 0.14, -0.17, -0.03, st_c('joistl', 0.08, rnd), bevel=0.008)
+
+def kit_storey_v1():
+    K = {}
+    K['st_stair_x'] = (lambda: stair_piece('x', 801), 160, 180, 44, 100, 'prop')
+    K['st_stair_y'] = (lambda: stair_piece('y', 802), 160, 180, 112, 100, 'prop')
+    for suf, offs in (('', (0, 0)), ('_b', None)):
+        K['st_joist_x' + suf] = ((lambda: joist_piece('x', 811)) if not suf else off(lambda: joist_piece('x', 812), .5, 0), 64, 48, 12, 14, 'wall')
+        K['st_joist_z' + suf] = ((lambda: joist_piece('z', 813)) if not suf else off(lambda: joist_piece('z', 814), 0, .5), 64, 48, 52, 14, 'wall')
+    K['st_joist_c'] = (lambda: joist_piece('x', 815, 'corner'), 32, 36, 16, 14, 'wall')
+    return K
+
 # ---------------------------------------------------------------- Bell kit (bell-v1): the Sunken Bell, the tier-1 drowned chapel by Abeerdoom
 # Barnacle-crusted columns and pews, hanging fishing nets, kelp, rotted barrels, a rusted anchor and chain, a ship's ribs, a green bronze
 # bell on its side, shells and weed. Self-contained like keep-v1 (helpers prefixed sb_), no Ludo, no masks.
@@ -2905,7 +2956,7 @@ def kit_furniture_v1():
         for wood in FW_WOODS: K[f'fw_{piece}_{wood}'] = ((lambda fn=fn, wood=wood: fn(wood)), W, H, ax, ay, 'prop')
     return K
 
-EXTRA_KITS = {'bell-v1': kit_bell_v1, 'hollowdeep-v1': kit_hollowdeep_v1, 'keep-v1': kit_keep_v1, 'crypt-v1': kit_crypt_v1, 'tithe-v1': kit_tithe_v1, 'inn-v1': kit_inn_v1, 'furniture-v1': kit_furniture_v1}
+EXTRA_KITS = {'bell-v1': kit_bell_v1, 'hollowdeep-v1': kit_hollowdeep_v1, 'keep-v1': kit_keep_v1, 'crypt-v1': kit_crypt_v1, 'tithe-v1': kit_tithe_v1, 'inn-v1': kit_inn_v1, 'storey-v1': kit_storey_v1, 'furniture-v1': kit_furniture_v1}
 
 # ---------------------------------------------------------------- the kit
 # id: (builder, canvas W, H at 1x, anchor x, y at 1x, kind)    kind: wall (no outline, no ground shadow) | prop | tree | hang (outlined, no ground shadow)
