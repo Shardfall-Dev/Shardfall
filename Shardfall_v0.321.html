@@ -663,7 +663,7 @@ body.hh #me,body.hh #obj,body.hh #log,body.hh #act,body.hh #topr,body.hh #tgt,bo
 #eqwin .pdmini{position:absolute;right:3px;bottom:3px;width:40px;height:60px;border:1px solid rgba(60,40,20,.6);border-radius:3px;background:rgba(30,20,10,.28);image-rendering:pixelated;pointer-events:none}
 #pdwin[hidden]{display:none!important}
 #pdwin{position:fixed;z-index:13;right:max(8px,env(safe-area-inset-right));top:72px;width:min(270px,calc(100vw - 16px));max-height:calc(100vh - 84px);display:flex;flex-direction:column;overflow:auto;background:linear-gradient(#2c2016,#1a120b);border:1px solid #6f5631;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.6);color:#e8d8b4}
-#pdwin .pdh{display:flex;align-items:center;gap:4px;min-height:40px;padding:0 0 0 12px;background:linear-gradient(#3e2d1f,#2a1d13);border-bottom:1px solid #6f5631;border-radius:6px 6px 0 0}
+#pdwin .pdh{cursor:move;touch-action:none;display:flex;align-items:center;gap:4px;min-height:40px;padding:0 0 0 12px;background:linear-gradient(#3e2d1f,#2a1d13);border-bottom:1px solid #6f5631;border-radius:6px 6px 0 0}
 #pdwin .pdh b{font:600 15px/1.15 var(--wserif);color:#ecd6a0;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #pdwin .x{width:40px;height:40px;font-size:23px;color:#dcc79c;background:none;border:0;cursor:pointer}
 #pdwin .pdfig{margin:8px;border:1px solid #120b05;border-radius:44% 44% 4px 4px / 16% 16% 4px 4px;background:radial-gradient(ellipse at 50% 38%,rgba(255,236,190,.22),transparent 64%),linear-gradient(#3a2b1c,#1d140c);box-shadow:inset 0 0 18px rgba(0,0,0,.75)}
@@ -35991,10 +35991,28 @@ function renderPdWin() {
     <div class="pdfig"><canvas id="pdwcv" width="300" height="420" role="img" aria-label="${esc((ch.name || 'Someone') + (ch.royal ? ' in royal armour, a crimson cape and a gold crown' : worn.length ? ' wearing ' + worn.map(([, i]) => SF.itemName(i)).join(', ') : ''))}"></canvas></div>
     <div class="pdname">${esc(ch.name || '')}${ch.title ? ' <span>' + esc(ch.title) + '</span>' : ''}</div>
     <div class="pdworn">${worn.map(([, i]) => `<span title="${esc(SF.itemName(i))}">${bagIcon(i, 26)}</span>`).join('')}</div><p class="note pdmiss" id="pdwmiss"></p>`;
-  el.hidden = false; if (typeof winOpened === 'function') winOpened('pdwin');
+  el.hidden = false; pdPlace(); if (typeof winOpened === 'function') winOpened('pdwin');
   const paint = () => { const cv = $('#pdwcv'); if (!cv || PDW.e !== e) return; if (pdPaint(cv, ch, paint)) { const m = $('#pdwmiss'); if (m) m.textContent = cv.dataset.missing ? 'Not painted yet: ' + cv.dataset.missing : ''; } };
   paint();
 }
+/* the window is moved by its title bar, like the other windows (src/ui-shell.js), and keeps its place (Options > Interface: remember window places) */
+function pdPlace() {
+  const el = $('#pdwin'); if (!el || el.hidden) return; const p = typeof winSaved === 'function' ? winSaved('pdwin') : null;
+  if (!p) { el.style.left = el.style.top = ''; return; }   // never moved: the stylesheet's place (top right)
+  const r = el.getBoundingClientRect(), sf = typeof SAFE !== 'undefined' ? SAFE : { l: 0, t: 0, r: 0, b: 0 }, vw = innerWidth, vh = innerHeight;
+  const x0 = sf.l + 4, y0 = sf.t + 4, x1 = Math.max(x0, vw - sf.r - r.width - 4), y1 = Math.max(y0, vh - sf.b - 44);   // the title bar always stays on screen
+  el.style.left = Math.round(Math.min(x1, Math.max(x0, p.x))) + 'px'; el.style.top = Math.round(Math.min(y1, Math.max(y0, p.y))) + 'px'; el.style.right = 'auto';
+}
+{ let mv = null;
+  document.addEventListener('pointerdown', e => {
+    const hd = e.target.closest && e.target.closest('#pdwin .pdh'); if (!hd || e.target.closest('button,input,select,a') || (typeof SETTINGS !== 'undefined' && SETTINGS.winMove === false)) return;
+    const r = $('#pdwin').getBoundingClientRect(); mv = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top };
+    try { hd.setPointerCapture(e.pointerId); } catch (_) { } if (typeof winRaise === 'function') winRaise('pdwin'); e.preventDefault(); e.stopPropagation(); });
+  document.addEventListener('pointermove', e => { if (!mv || e.pointerId !== mv.id) return; winStore('pdwin', { x: Math.round(e.clientX - mv.dx), y: Math.round(e.clientY - mv.dy) }); pdPlace(); });
+  const end = e => { if (mv && e.pointerId === mv.id) { mv = null; if (typeof saveSettings === 'function') saveSettings(); } };
+  document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
+  addEventListener('resize', () => pdPlace());
+  if (typeof resetLayout === 'function') { const base = resetLayout; resetLayout = function () { base(); pdPlace(); }; } }   // Reset layout puts it back at the top right
 function pdTick() { if (!PDW.e) return; if (!ents.includes(PDW.e)) return closePaperdoll(); if ((pdTick.n = (pdTick.n || 0) + 1) % 15 === 0) renderPdWin(); }   // gone (left, despawned, out of sight online) closes it; a change of gear repaints
 }
 </script>

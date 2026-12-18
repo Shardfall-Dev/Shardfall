@@ -209,8 +209,26 @@ function renderPdWin() {
     <div class="pdfig"><canvas id="pdwcv" width="300" height="420" role="img" aria-label="${esc((ch.name || 'Someone') + (ch.royal ? ' in royal armour, a crimson cape and a gold crown' : worn.length ? ' wearing ' + worn.map(([, i]) => SF.itemName(i)).join(', ') : ''))}"></canvas></div>
     <div class="pdname">${esc(ch.name || '')}${ch.title ? ' <span>' + esc(ch.title) + '</span>' : ''}</div>
     <div class="pdworn">${worn.map(([, i]) => `<span title="${esc(SF.itemName(i))}">${bagIcon(i, 26)}</span>`).join('')}</div><p class="note pdmiss" id="pdwmiss"></p>`;
-  el.hidden = false; if (typeof winOpened === 'function') winOpened('pdwin');
+  el.hidden = false; pdPlace(); if (typeof winOpened === 'function') winOpened('pdwin');
   const paint = () => { const cv = $('#pdwcv'); if (!cv || PDW.e !== e) return; if (pdPaint(cv, ch, paint)) { const m = $('#pdwmiss'); if (m) m.textContent = cv.dataset.missing ? 'Not painted yet: ' + cv.dataset.missing : ''; } };
   paint();
 }
+/* the window is moved by its title bar, like the other windows (src/ui-shell.js), and keeps its place (Options > Interface: remember window places) */
+function pdPlace() {
+  const el = $('#pdwin'); if (!el || el.hidden) return; const p = typeof winSaved === 'function' ? winSaved('pdwin') : null;
+  if (!p) { el.style.left = el.style.top = ''; return; }   // never moved: the stylesheet's place (top right)
+  const r = el.getBoundingClientRect(), sf = typeof SAFE !== 'undefined' ? SAFE : { l: 0, t: 0, r: 0, b: 0 }, vw = innerWidth, vh = innerHeight;
+  const x0 = sf.l + 4, y0 = sf.t + 4, x1 = Math.max(x0, vw - sf.r - r.width - 4), y1 = Math.max(y0, vh - sf.b - 44);   // the title bar always stays on screen
+  el.style.left = Math.round(Math.min(x1, Math.max(x0, p.x))) + 'px'; el.style.top = Math.round(Math.min(y1, Math.max(y0, p.y))) + 'px'; el.style.right = 'auto';
+}
+{ let mv = null;
+  document.addEventListener('pointerdown', e => {
+    const hd = e.target.closest && e.target.closest('#pdwin .pdh'); if (!hd || e.target.closest('button,input,select,a') || (typeof SETTINGS !== 'undefined' && SETTINGS.winMove === false)) return;
+    const r = $('#pdwin').getBoundingClientRect(); mv = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top };
+    try { hd.setPointerCapture(e.pointerId); } catch (_) { } if (typeof winRaise === 'function') winRaise('pdwin'); e.preventDefault(); e.stopPropagation(); });
+  document.addEventListener('pointermove', e => { if (!mv || e.pointerId !== mv.id) return; winStore('pdwin', { x: Math.round(e.clientX - mv.dx), y: Math.round(e.clientY - mv.dy) }); pdPlace(); });
+  const end = e => { if (mv && e.pointerId === mv.id) { mv = null; if (typeof saveSettings === 'function') saveSettings(); } };
+  document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
+  addEventListener('resize', () => pdPlace());
+  if (typeof resetLayout === 'function') { const base = resetLayout; resetLayout = function () { base(); pdPlace(); }; } }   // Reset layout puts it back at the top right
 function pdTick() { if (!PDW.e) return; if (!ents.includes(PDW.e)) return closePaperdoll(); if ((pdTick.n = (pdTick.n || 0) + 1) % 15 === 0) renderPdWin(); }   // gone (left, despawned, out of sight online) closes it; a change of gear repaints
