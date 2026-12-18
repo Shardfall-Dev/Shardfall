@@ -73,9 +73,18 @@ function pwDragOwn(el) {
 /* where it opens: where you left it, else at the right below the minimap; the title bar always stays on screen */
 function pwPlace() {
   const el = PW.el; if (!el || el.hidden) return; if (typeof SAFE !== 'undefined' && !SAFE.ok && typeof readSafe === 'function') readSafe();
-  const sl = typeof SAFE !== 'undefined' ? SAFE : { l: 0, t: 0, r: 0, b: 0 }, r = el.getBoundingClientRect(), saved = winSaved('petwin');
-  let p = saved; if (!p) { const tr = document.getElementById('topr'), tb = tr ? tr.getBoundingClientRect() : null; p = { x: VW - sl.r - r.width - 10, y: tb ? tb.bottom + 64 : 120 }; }
-  const x0 = sl.l + 4, y0 = sl.t + 4, x1 = Math.max(x0, VW - sl.r - r.width - 4), y1 = Math.max(y0, VH - sl.b - 44);
+  const sl = typeof SAFE !== 'undefined' ? SAFE : { l: 0, t: 0, r: 0, b: 0 }, saved = winSaved('petwin'), body = el.querySelector('.pwb');
+  /* a phone: the window opens above the action bar and its Last / Target / Self strip, never over them, and its list scrolls inside the room left
+     (the controls QA gap 2). A window you moved yourself keeps your place. */
+  const phone = VH < 520 || VW < 600, k = typeof uiScale === 'function' ? uiScale() : 1; let barTop = VH;
+  if (phone && !saved) for (const sel of ['#abar', '#abar .abtg']) { const e = document.querySelector(sel); if (!e || e.hidden) continue; const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden') continue; const q = e.getBoundingClientRect(); if (q.width && q.height) barTop = Math.min(barTop, q.top); }
+  if (body) { body.style.maxHeight = ''; if (barTop < VH) { const room = (barTop - 6 - (sl.t + 4)) / k, head = (el.querySelector('.pwh') || { offsetHeight: 36 }).offsetHeight; body.style.maxHeight = Math.max(90, Math.floor(room - head - 2)) + 'px'; } }
+  const r = el.getBoundingClientRect();
+  let p = saved; if (!p) {
+    const tr = document.getElementById('topr'), tb = tr ? tr.getBoundingClientRect() : null; p = { x: VW - sl.r - r.width - 10, y: tb ? tb.bottom + 64 : 120 };
+    if (phone) { p = { x: tb && tb.width && tb.left - r.width - 6 >= sl.l + 4 ? tb.left - r.width - 6 : p.x, y: sl.t + 4 }; }   // left of the minimap, from the top
+  }
+  const x0 = sl.l + 4, y0 = sl.t + 4, x1 = Math.max(x0, VW - sl.r - r.width - 4), y1 = Math.max(y0, (barTop < VH ? barTop - 6 - r.height : VH - sl.b - 44));
   el.style.left = Math.round(cl(p.x, x0, x1)) + 'px'; el.style.top = Math.round(cl(p.y, y0, y1)) + 'px';
 }
 function pwOpen() {
@@ -101,6 +110,7 @@ function pwRender() {
     body.innerHTML = `<div class="pwall" role="group" aria-label="Orders for all your pets">${allBtns}</div>` + (pets.length ? rows : '<div class="pwnote">You have no pets here. Tame a creature with Animal Taming and it shows here.</div>')
       + '<div class="pwnote">Kill attacks your selection. Guard follows you and fights whoever attacks you. Stop: peace, stand passive. Hover a button and use Bind keys to give it a key.</div>';
     if (typeof GP !== 'undefined' && GP.focus && !document.contains(GP.focus) && typeof gpRefind === 'function') { const b = gpRefind(el); if (b) gpSetFocus(b); }
+    pwPlace();   // more pets make it taller: keep it above the phone bar
   }
   pwLive();
 }

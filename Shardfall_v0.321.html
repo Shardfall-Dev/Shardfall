@@ -29483,7 +29483,7 @@ if (window.__SF) Object.assign(window.__SF, { TG, tgtRun, tgtCandidates, tgtClas
    The round three-slot bar stays in the page (hidden) because older code and the gamepad still address it; the page buttons are not shown. */
 const ABX = { pref: null, key: null, sig: [], pend: -1, tipEl: null, pickEl: null, pickSlot: -1, drag: -1, last: 0 };
 const AB_ACT_ITEM = { bandother: 'bandage', firstaid: 'bandage' };   // abilities drawn with an item's own icon until they have art of their own
-const AB_DEF = { scale: 1, dx: 0, dy: 0, lock: false, hideEmpty: false, compact: false };
+const AB_DEF = { scale: 1, dx: 0, dy: 0, lock: false, hideEmpty: false, compact: false, fold: false };
 const AB_SCALES = [.7, .85, 1, 1.15, 1.3, 1.5];
 const AB_FALLBACK = { hide: 'Hide', track: 'Track', meditate: 'Meditate', brace: 'Brace' };
 const AB_DESC = { bandage: 'Bandage yourself. Needs a bandage in your backpack.', bandother: 'Bandage an ally or a pet.', hide: 'Try to hide from sight.', track: 'Look for creatures nearby.', meditate: 'Sit and recover mana.', tame: 'Pick a creature to tame.', lore: 'Pick a creature to study.' };
@@ -29492,7 +29492,7 @@ function abKey() { return P ? 'shardfall.abar.v1.' + String(P.charId || P.name |
 function abPref() {
   const k = abKey(); if (!k) return Object.assign({}, AB_DEF); if (ABX.pref && ABX.key === k) return ABX.pref;
   ABX.key = k; ABX.pref = Object.assign({}, AB_DEF);
-  try { const o = JSON.parse(localStorage.getItem(k) || 'null'); if (o && o.v === 1 && o.p && typeof o.p === 'object') { const p = o.p; if (AB_SCALES.includes(p.scale)) ABX.pref.scale = p.scale; if (Number.isFinite(p.dx)) ABX.pref.dx = Math.round(p.dx); if (Number.isFinite(p.dy)) ABX.pref.dy = Math.round(p.dy); for (const f of ['lock', 'hideEmpty', 'compact']) ABX.pref[f] = p[f] === true; } } catch (_) { }
+  try { const o = JSON.parse(localStorage.getItem(k) || 'null'); if (o && o.v === 1 && o.p && typeof o.p === 'object') { const p = o.p; if (AB_SCALES.includes(p.scale)) ABX.pref.scale = p.scale; if (Number.isFinite(p.dx)) ABX.pref.dx = Math.round(p.dx); if (Number.isFinite(p.dy)) ABX.pref.dy = Math.round(p.dy); for (const f of ['lock', 'hideEmpty', 'compact', 'fold']) ABX.pref[f] = p[f] === true; } } catch (_) { }
   return ABX.pref;
 }
 function abSavePref() { const k = abKey(); if (!k || !ABX.pref) return; try { localStorage.setItem(k, JSON.stringify({ v: 1, p: ABX.pref })); } catch (_) { log('This browser would not save the action bar layout (storage full or blocked). It works until you reload.', '#ffb070'); } }
@@ -29619,9 +29619,9 @@ function abApplyLayout() {
     if (act) R = Math.min(R, act.left - 6); if (say) L = Math.max(L, say.right + 6); if (dl) L = Math.max(L, dl.right + 6); if (dr) R = Math.min(R, dr.left - 6);
     ABX.slots.forEach((b, i) => b.classList.toggle('hide', p.hideEmpty && !P.hotbar[i] && ABX.pend !== i && ABX.pickSlot !== i));
     el.classList.remove('two'); el.style.setProperty('--abs', '1'); const w1 = el.offsetWidth || 1;
-    const two = abPhone() || w1 > R - L; el.classList.toggle('two', two);
+    ABX.foldFits = w1 * .6 <= R - L; const two = !(p.fold && ABX.foldFits) && (abPhone() || w1 > R - L); el.classList.toggle('two', two);   // fold: one row, slots shrink to fit (gap 1 of the controls QA)
     const w = el.offsetWidth || w1, h = el.offsetHeight || 60, sw = (ABX.slots[0] && ABX.slots[0].offsetWidth) || 44;
-    let s = Math.max(p.scale, two ? 44 / sw : 0); if (w * s > R - L) s = Math.max(.8, (R - L) / w);
+    let s = Math.max(p.scale, two ? 44 / sw : 0); if (w * s > R - L) s = Math.max(p.fold && ABX.foldFits ? .6 : .8, (R - L) / w);
     const half = w * s / 2; let cx = vw / 2 + p.dx; cx = R - L < 2 * half ? (L + R) / 2 : Math.max(L + half, Math.min(R - half, cx));
     const top0 = vh - sf.b - 8 - h * s, me = abVisRect('#me'); let dy = Math.min(0, p.dy);
     if (me) dy = Math.max(dy, me.bottom + 6 + 70 - top0);   // the strip and the tabs above the bar stay below the player frame
@@ -29717,12 +29717,12 @@ function abPick(i) {
 function abSettings() {
   abPickClose(); abTipHide(); const p = abPref(); ABX.pickSlot = -2; const m = document.createElement('div'); m.id = 'abmenu'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Action bar settings');
   const si = AB_SCALES.indexOf(p.scale);
-  m.innerHTML = `<h4>Action bar</h4><div class="abset"><button type="button" data-x="smaller">Smaller</button><button type="button" data-x="bigger">Bigger · ${Math.round(p.scale * 100)}%</button></div><div class="abset"><button type="button" data-x="lock" aria-pressed="${p.lock}">${p.lock ? 'Unlock layout' : 'Lock layout'}</button><button type="button" data-x="hide" aria-pressed="${p.hideEmpty}">${p.hideEmpty ? 'Show empty slots' : 'Hide empty slots'}</button></div><div class="abset"><button type="button" data-x="compact" aria-pressed="${p.compact}">${p.compact ? 'Normal size slots' : 'Compact slots'}</button><button type="button" data-x="reset">Reset position</button></div><p class="note" style="font-size:11px;margin:8px 0 0;color:#a8977a">Saved on this device for this character. Slots follow your character online. Keys can be changed in Options, Keys.</p><div class="abset"><button type="button" data-x="close">Close</button></div>`;
+  m.innerHTML = `<h4>Action bar</h4><div class="abset"><button type="button" data-x="smaller">Smaller</button><button type="button" data-x="bigger">Bigger · ${Math.round(p.scale * 100)}%</button></div><div class="abset"><button type="button" data-x="lock" aria-pressed="${p.lock}">${p.lock ? 'Unlock layout' : 'Lock layout'}</button><button type="button" data-x="hide" aria-pressed="${p.hideEmpty}">${p.hideEmpty ? 'Show empty slots' : 'Hide empty slots'}</button></div><div class="abset"><button type="button" data-x="compact" aria-pressed="${p.compact}">${p.compact ? 'Normal size slots' : 'Compact slots'}</button><button type="button" data-x="reset">Reset position</button></div>${abCoarse() || abPhone() ? `<div class="abset"><button type="button" data-x="fold" aria-pressed="${p.fold}"${ABX.foldFits || p.fold ? '' : ' disabled'}>${p.fold ? 'Two rows' : ABX.foldFits ? 'Fold to one row' : 'One row needs a wider screen'}</button></div>` : ''}<p class="note" style="font-size:11px;margin:8px 0 0;color:#a8977a">Saved on this device for this character. Slots follow your character online. Keys can be changed in Options, Keys.</p><div class="abset"><button type="button" data-x="close">Close</button></div>`;
   document.body.appendChild(m); ABX.pickEl = m; void si;
   m.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const x = b.dataset.x;
     if (x === 'close') return abPickClose();
     if (x === 'smaller') p.scale = AB_SCALES[Math.max(0, AB_SCALES.indexOf(p.scale) - 1)]; else if (x === 'bigger') p.scale = AB_SCALES[Math.min(AB_SCALES.length - 1, AB_SCALES.indexOf(p.scale) + 1)];
-    else if (x === 'lock') p.lock = !p.lock; else if (x === 'hide') p.hideEmpty = !p.hideEmpty; else if (x === 'compact') p.compact = !p.compact; else if (x === 'reset') { p.dx = 0; p.dy = 0; p.scale = 1; }
+    else if (x === 'lock') p.lock = !p.lock; else if (x === 'hide') p.hideEmpty = !p.hideEmpty; else if (x === 'compact') p.compact = !p.compact; else if (x === 'fold') p.fold = !p.fold; else if (x === 'reset') { p.dx = 0; p.dy = 0; p.scale = 1; }
     abSavePref(); ABX.sig.fill(null); abRefresh(); abSettings(); });
   m.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); abPickClose(); } });
   const r = ABX.el.querySelector('.cfg').getBoundingClientRect(), w = Math.min(300, (VW || innerWidth) * .92); m.style.left = Math.max(4, Math.min((VW || innerWidth) - w - 4, r.right - w)) + 'px'; m.style.bottom = Math.max(4, (VH || innerHeight) - r.top + 8) + 'px';
@@ -30594,9 +30594,10 @@ function plCss() {
 .plgrid .btn i{font-style:normal;font:700 10px var(--px,system-ui);color:#d8c08a}.plgrid .btn.emp{opacity:.65}
 .plpick{display:flex;flex-direction:column;gap:2px;max-height:46vh;overflow:auto}.plpick .btn{text-align:left}
 body.padon #b-run,body.padon #b-war,body.padon #b-atk,body.padon #b-int,body.padon #b-cancel{display:none!important}
+body.padon #b-say{left:calc(env(safe-area-inset-left) + 14px + 150px + 8px);right:auto;bottom:calc(env(safe-area-inset-bottom) + 12px)}   /* the left diamond owns the corner: Say sits just right of it (the bar keeps clear of both; above the diamond there is no room on a landscape phone: the log and the LT badge are there) */
 body.padon #gph{bottom:calc(env(safe-area-inset-bottom) + 196px)}
 @media (max-height:560px){body.padon #gph{display:none}}
-@media (max-width:900px) and (max-height:520px){.pdia{transform:scale(.78);transform-origin:bottom left}.pdia.r{transform-origin:bottom right}.ptr,.pset,.play{bottom:122px}}`;
+@media (max-width:900px) and (max-height:520px){body.padon #b-say{left:calc(env(safe-area-inset-left) + 14px + 117px + 8px)}.pdia{transform:scale(.78);transform-origin:bottom left}.pdia.r{transform-origin:bottom right}.ptr,.pset,.play{bottom:122px}}`;
   document.head.appendChild(st);
 }
 function plHudBuild() {
@@ -31191,9 +31192,18 @@ function pwDragOwn(el) {
 /* where it opens: where you left it, else at the right below the minimap; the title bar always stays on screen */
 function pwPlace() {
   const el = PW.el; if (!el || el.hidden) return; if (typeof SAFE !== 'undefined' && !SAFE.ok && typeof readSafe === 'function') readSafe();
-  const sl = typeof SAFE !== 'undefined' ? SAFE : { l: 0, t: 0, r: 0, b: 0 }, r = el.getBoundingClientRect(), saved = winSaved('petwin');
-  let p = saved; if (!p) { const tr = document.getElementById('topr'), tb = tr ? tr.getBoundingClientRect() : null; p = { x: VW - sl.r - r.width - 10, y: tb ? tb.bottom + 64 : 120 }; }
-  const x0 = sl.l + 4, y0 = sl.t + 4, x1 = Math.max(x0, VW - sl.r - r.width - 4), y1 = Math.max(y0, VH - sl.b - 44);
+  const sl = typeof SAFE !== 'undefined' ? SAFE : { l: 0, t: 0, r: 0, b: 0 }, saved = winSaved('petwin'), body = el.querySelector('.pwb');
+  /* a phone: the window opens above the action bar and its Last / Target / Self strip, never over them, and its list scrolls inside the room left
+     (the controls QA gap 2). A window you moved yourself keeps your place. */
+  const phone = VH < 520 || VW < 600, k = typeof uiScale === 'function' ? uiScale() : 1; let barTop = VH;
+  if (phone && !saved) for (const sel of ['#abar', '#abar .abtg']) { const e = document.querySelector(sel); if (!e || e.hidden) continue; const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden') continue; const q = e.getBoundingClientRect(); if (q.width && q.height) barTop = Math.min(barTop, q.top); }
+  if (body) { body.style.maxHeight = ''; if (barTop < VH) { const room = (barTop - 6 - (sl.t + 4)) / k, head = (el.querySelector('.pwh') || { offsetHeight: 36 }).offsetHeight; body.style.maxHeight = Math.max(90, Math.floor(room - head - 2)) + 'px'; } }
+  const r = el.getBoundingClientRect();
+  let p = saved; if (!p) {
+    const tr = document.getElementById('topr'), tb = tr ? tr.getBoundingClientRect() : null; p = { x: VW - sl.r - r.width - 10, y: tb ? tb.bottom + 64 : 120 };
+    if (phone) { p = { x: tb && tb.width && tb.left - r.width - 6 >= sl.l + 4 ? tb.left - r.width - 6 : p.x, y: sl.t + 4 }; }   // left of the minimap, from the top
+  }
+  const x0 = sl.l + 4, y0 = sl.t + 4, x1 = Math.max(x0, VW - sl.r - r.width - 4), y1 = Math.max(y0, (barTop < VH ? barTop - 6 - r.height : VH - sl.b - 44));
   el.style.left = Math.round(cl(p.x, x0, x1)) + 'px'; el.style.top = Math.round(cl(p.y, y0, y1)) + 'px';
 }
 function pwOpen() {
@@ -31219,6 +31229,7 @@ function pwRender() {
     body.innerHTML = `<div class="pwall" role="group" aria-label="Orders for all your pets">${allBtns}</div>` + (pets.length ? rows : '<div class="pwnote">You have no pets here. Tame a creature with Animal Taming and it shows here.</div>')
       + '<div class="pwnote">Kill attacks your selection. Guard follows you and fights whoever attacks you. Stop: peace, stand passive. Hover a button and use Bind keys to give it a key.</div>';
     if (typeof GP !== 'undefined' && GP.focus && !document.contains(GP.focus) && typeof gpRefind === 'function') { const b = gpRefind(el); if (b) gpSetFocus(b); }
+    pwPlace();   // more pets make it taller: keep it above the phone bar
   }
   pwLive();
 }

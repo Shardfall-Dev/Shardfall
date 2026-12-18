@@ -252,9 +252,10 @@ function plCss() {
 .plgrid .btn i{font-style:normal;font:700 10px var(--px,system-ui);color:#d8c08a}.plgrid .btn.emp{opacity:.65}
 .plpick{display:flex;flex-direction:column;gap:2px;max-height:46vh;overflow:auto}.plpick .btn{text-align:left}
 body.padon #b-run,body.padon #b-war,body.padon #b-atk,body.padon #b-int,body.padon #b-cancel{display:none!important}
+body.padon #b-say{left:calc(env(safe-area-inset-left) + 14px + 150px + 8px);right:auto;bottom:calc(env(safe-area-inset-bottom) + 12px)}   /* the left diamond owns the corner: Say sits just right of it (the bar keeps clear of both; above the diamond there is no room on a landscape phone: the log and the LT badge are there) */
 body.padon #gph{bottom:calc(env(safe-area-inset-bottom) + 196px)}
 @media (max-height:560px){body.padon #gph{display:none}}
-@media (max-width:900px) and (max-height:520px){.pdia{transform:scale(.78);transform-origin:bottom left}.pdia.r{transform-origin:bottom right}.ptr,.pset,.play{bottom:122px}}`;
+@media (max-width:900px) and (max-height:520px){body.padon #b-say{left:calc(env(safe-area-inset-left) + 14px + 117px + 8px)}.pdia{transform:scale(.78);transform-origin:bottom left}.pdia.r{transform-origin:bottom right}.ptr,.pset,.play{bottom:122px}}`;
   document.head.appendChild(st);
 }
 function plHudBuild() {

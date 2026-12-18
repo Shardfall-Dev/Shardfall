@@ -4,6 +4,13 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Phone overlaps in the new controls (controls QA gaps 1 to 3)
+
+- The Pets window opens above the phone action bar and its Last / Target / Self strip, left of the minimap; its list scrolls inside the room left. A window you moved keeps your place.
+- With a controller on a phone, the Say button moves to the right of the left diamond (it was under it).
+- New bar option **Fold to one row** (bar settings, phones and tablets): one row of twelve slots frees the ground the second row covered, so creatures there can be tapped. Two rows stay the default. A screen too narrow for tappable slots (about 740 px wide or less) keeps two rows and the button says so.
+- New `tests/keys-smoke/phonefix.py` (in `run.py`): 844×390, 740×360, 667×375 and portrait phones.
+
 ## vNEXT — Controls stage 13: final QA of the whole controls line
 
 - One integrated build of the controls overhaul (C1–C12, C14, plus #682 / #692 / #693); every suite the brief names passes, the audit's nine bugs are fixed offline and online (stand-in session), and the owner brief's acceptance matrix has a test for every row: `docs/qa/CONTROLS_FINAL_QA.md` (with the gaps and the hardware still untried).
