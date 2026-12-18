@@ -116,3 +116,23 @@ test('LV11 restock loops, 6 bots, 75 s: a crafter with no iron or pine mines, sm
     assert.equal(t.unsaved, 0, 'every change confirmed');
   } finally { await pop.stop(); await srv.close(); }
 });
+
+test('a churner whose login fails once tries again and stays in the soak (24 h soak: two churners were lost for good at 1.5 h)', async () => {
+  const srv = await startServer({ LOG_LEVEL: 'error', METRICS_LOG_SECONDS: '0', WS_MAX_PER_ACCOUNT: '10' });
+  const sessions = srv.app.sessions;
+  const mix = Object.fromEntries(ROLES.map(r => [r, 0])) as typeof MIX; Object.assign(mix, { churner: 1 });
+  const pop = new Population({ base: srv.base, db: srv.db,
+    async newSession(i: number) { const s = await sessions.create({ access_token: 'load', refresh_token: 'load', expires_in: 86400, user: { id: crypto.randomUUID(), email: `churn${i}@load.test`, app_metadata: { provider: 'email' } } } as any); return { token: s.token, csrf: s.csrf }; } },
+    { seed: 7, mix, churnSeconds: [2, 3] });
+  try {
+    await pop.grow(1, 3);
+    const b = pop.bots[0]; assert.equal(b.role, 'churner'); assert.ok(b.ready, 'welcomed at the start');
+    const real = b.connect.bind(b); let fails = 0;
+    b.connect = async () => { if (fails++ < 1) { b.failed = 'test: dropped upgrade'; return false; } return real(); };   // the first re-login is lost, as the hosted edge can lose one
+    await new Promise(r => setTimeout(r, 14_000));
+    assert.ok(fails >= 2, 'the bot tried again after the failure');
+    assert.ok(pop.t.loginRetries >= 1, 'the retry is counted: ' + JSON.stringify(pop.t.loginFails));
+    assert.deepEqual(pop.t.errors, {}, 'no protocol errors');
+    assert.ok(pop.t.welcomes >= 2, 'welcomed again');
+  } finally { await pop.stop(); await srv.close(); }
+});
