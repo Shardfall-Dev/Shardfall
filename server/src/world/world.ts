@@ -512,7 +512,6 @@ export class World {
   dropsBy = new Map<string, number[]>();   // MP-02-03 follow-up of MP-02-02: when each character's recent drops were made
   private nextNid = 1;
   private nextSlot = 0; private freeSlots: number[] = [];   // grid slots (Known): a body's while it is in the grid, then reused
-  private rows = new Map<Body, number[]>();   // this tick's move rows, one per body that moved (see moveRow)
   private cellViews = new Map<number, CellView>();   // the interest scan's snapshot of each grid cell (CellView), remade once a tick
   /* tick cost (200 players, 2026-12-18): the grid cells around one viewer's cell (the scan's square, in the scan's order, cells with
      nobody in the grid left out), by the viewer's cell. Each viewer looked up the same 49 cells in two maps every tick; now a square
@@ -916,7 +915,6 @@ export class World {
       if (this.houseDoorsOpen && this.tick % 10 === 4) this.guard('housedoors', () => this.houseDoorStep());   // MP-08h-03: opened house doors swing shut   // the PvP law: notoriety changes are told, records pruned
       if (this.living && this.tick % PULSE_TICKS === 0) { const l = this.living; this.guard('pulse', () => l.pulse(PULSE_TICKS * MV.STEP)); }
       // 2. interest management and state
-      this.rows.clear();
       const R = this.viewRadius, R2 = R * R, L2 = (R + LEAVE_MARGIN) ** 2, span = Math.ceil((R + LEAVE_MARGIN) / CELL);
       this.guardEach('interest', v => {
         if (!v.viewing) return;
@@ -1039,12 +1037,10 @@ export class World {
   }
   /* SF-QA-021 (tick cost): the [nid, x, y, sect, speed] row of a body that moved this tick. A crowd puts the same body in every
      nearby viewer's state, so the row is made once a tick and the same array is shared; the gateway writes each shared row as
-     text once (gateway.ts, encodeState), not once per viewer. Rows are never changed after they are made. */
-  private moveRow(o: Body) {
-    let row = this.rows.get(o);
-    if (row === undefined) { row = [o.nid, r3(o.s.x), r3(o.s.y), o.s.sect ?? 0, r3(o.speed)]; this.rows.set(o, row); }
-    return row;
-  }
+     text once (gateway.ts, encodeState), not once per viewer. Rows are never changed after they are made. A body is in one grid cell,
+     whose snapshot keeps its row for the tick (CellView.row: the scan asks for it only there), so no other store is needed (tick cost,
+     2026-12-18: a map of this tick's rows was a second, slower copy of the same) */
+  private moveRow(o: Body): number[] { const s = o.s; return [o.nid, r3(s.x), r3(s.y), s.sect ?? 0, r3(o.speed)]; }
   /* soak diagnostics (GET /api/metrics `world`): the size of every collection the world holds, and the counts that live a level down
      (creatures, ground items, the road's passers-by, aggression records), so a long run shows whatever keeps growing. Read once a
      sample, never in the tick; an object that is not a Map, Set or array is skipped */
