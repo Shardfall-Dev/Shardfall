@@ -23,6 +23,22 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 
 - `/api/metrics` `nav` now also reports, summed over the realms, the route plans, plans that found no way and stalled windows of creatures (walks home, pets, trips; and how many were put back home unseen), guards (pursuits and posts) and the walk-round walkers (escorts, Hale, adventurers, with the nodes their budget spent), beside the townsfolk's queue figures.
 - The soak runner keeps `nav` in every sample of its report and logs a `nav:` line per sample, so a staging run shows the navigation figures. world.ts `nav` gauge; tests/server/load/soak.ts; check in `tests/server/unit/ai-nav-walkround.test.ts`.
+## v0.324 — Online: Mynoc's keepers keep their own routines at their posts (MP-04-02h)
+
+Brega, the veteran and the fiddler now do online what they do offline, without ever leaving their counters (`docs/server/TOWNSFOLK.md` "The keepers' routines").
+
+- Brega the forgemistress works her round in the forge hours while anyone watches: the hearth, the anvil (the hammer rings) and back. When someone steps up to her counter she stops and serves where she stands.
+- Veteran Gorm Ashby swings with the recruits in the drill hours and calls "Guard up!" or "Again!" to anyone within earshot.
+- Lark the fiddler rehearses in the afternoon and plays his sets at night: a tune when the town sits about for the evening, "…to an empty hall" when nobody does.
+- Like an old-school vendor, every keeper's counter stays open all day online: they never walk off for a meal or to bed.
+- `tools/export-world.py` now writes the keepers' routines into `server/data/townsfolk.json` (`keepers`); the fiddler's lines moved into the game's `LIFE_LINES` so the server says the same ones.
+
+## v0.324 — Sign in with Discord, and a realm that is online only
+
+Owner, 2026-12-16: easy sign-up, and no single-player once the public realm is up (`docs/STANDING_DECISIONS.md`).
+
+- **Discord sign-in** beside Google (and Apple): `OAUTH_DISCORD_ENABLED` plus the Discord provider in Supabase Auth; the button shows only when both are on. Linking, unlinking and re-authentication work as for Google. Setup in `docs/server/DEPLOYMENT.md` §2b.
+- **Online only**: a realm with `ONLINE_ONLY=true` serves the page with `Server-Timing: sf-online-only` (and says so in `/api/config`), and the title then offers Play Online only (no offline game, no offline note). Production sets it in `fly.production.toml`, so it starts with the public launch; staging, GitHub Pages and local runs keep both modes. Test `tests/server/unit/online-only.test.ts`.
 
 ## v0.321 — Camp trips and adventurers walk round fences (AI audit stage 6)
 
