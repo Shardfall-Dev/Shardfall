@@ -28788,7 +28788,13 @@ function panelDefault(kind, w, h) {
       /* no free place beside the Character window. On a landscape phone dragging between the backpack and the slots matters, so the two sit side by side
          (the backpack narrowed to the room left of the action buttons) and may cover the player; with too little room the two take turns */
       const act = $('#act'), ar = act && act.getBoundingClientRect(), x = eq.right + 4, room = (ar && ar.width ? ar.left - 6 : right) - x;
-      if (winSideBySide() && room >= 250) return { x, y: Math.max(SAFE.t + 4, Math.min(eq.top, VH - SAFE.b - 4 - h)), auto: true, maxW: room / uiScale() };
+      if (winSideBySide() && room >= 250) {
+        let y = Math.max(SAFE.t + 4, Math.min(eq.top, VH - SAFE.b - 4 - h)), mw = room;
+        if (tr && y < tr.bottom + 4 && x + Math.min(w, mw) > tr.left - 4) {   // never under the minimap: narrower beside it, else below it
+          if (tr.left - 6 - x >= 250) mw = tr.left - 6 - x; else y = Math.min(tr.bottom + 10, Math.max(SAFE.t + 4, VH - SAFE.b - 4 - h));
+        }
+        return { x, y, auto: true, maxW: mw / uiScale() };
+      }
       toggleEqWin(false); s = winSlot(w, h, []);
     }
     /* a window wider than the free strip beside the player is narrowed to it (its content scrolls), never drawn over the player */
@@ -28830,6 +28836,10 @@ function placePanel(fresh) {
   if (me && me.width && p.x < me.right + 6 && top + 4 < me.bottom) { let lim = VW - SAFE.r - 4; const act = $('#act');
     if (act) for (const bt of act.querySelectorAll('button')) { const r = bt.getBoundingClientRect(); if (r.width && r.height && r.bottom > top && r.left > me.right && r.left - 6 < lim) lim = r.left - 6; }
     p.x = me.right + 6; el.style.maxWidth = Math.max(220, (lim - p.x) / k) + 'px'; w = el.offsetWidth * k; h = el.offsetHeight * k; }
+  /* a first place (auto) keeps its top, which clears the minimap: a window too tall for the room down to the hotbar gets shorter (its
+     content scrolls) rather than sliding up under the minimap (1280x800, the 190 px computer minimap) */
+  if (p.auto && p.y > top + 4 && p.y + h > VH - bot - 4) { const room = VH - bot - 4 - p.y;
+    if (room >= 180 * k) { el.style.maxHeight = Math.floor(room / k) + 'px'; w = el.offsetWidth * k; h = el.offsetHeight * k; } }
   const x0 = SAFE.l + 4, y0 = top + 4, x1 = VW - SAFE.r - w - 4, y1 = VH - bot - h - 4;
   el.style.left = Math.round(cl(p.x, x0, Math.max(x0, x1))) + 'px'; el.style.top = Math.round(cl(p.y, y0, Math.max(y0, y1))) + 'px';
   if (fresh) winRaise('panel');
