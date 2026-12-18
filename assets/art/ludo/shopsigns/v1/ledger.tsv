@@ -1,0 +1,28 @@
+date	request_id	tool	credits	result	note
+2026-12-18	shopsign-v1-coin	createImage sprite Hand-Painted	0.5	coin.webp	kept
+2026-12-18	shopsign-v1-shield	createImage sprite Hand-Painted	0.5	shield.webp	kept
+2026-12-18	shopsign-v1-anvil	createImage sprite Hand-Painted	0.5	anvil.webp	kept
+2026-12-18	shopsign-v1-needle	createImage sprite Hand-Painted	0.5	needle.webp	kept
+2026-12-18	shopsign-v1-cross	createImage sprite Hand-Painted	0.5	cross.webp	kept
+2026-12-18	shopsign-v1-book	createImage sprite Hand-Painted	0.5	book.webp	kept
+2026-12-18	shopsign-v1-star	createImage sprite Hand-Painted	0.5	star.webp	kept
+2026-12-18	shopsign-v1-flask	createImage sprite Hand-Painted	0.5	flask.webp	kept
+2026-12-18	shopsign-v1-mug	createImage sprite Hand-Painted	0.5	mug.webp	kept
+2026-12-18	shopsign-v1-note	createImage sprite Hand-Painted	0.5	note.webp	kept
+2026-12-18	shopsign-v1-shoe	createImage sprite Hand-Painted	0.5	shoe.webp	kept
+2026-12-18	shopsign-v1-anchor	createImage sprite Hand-Painted	0.5	anchor.webp	kept
+2026-12-18	shopsign-v1-fish	createImage sprite Hand-Painted	0.5	fish.webp	kept
+2026-12-18	shopsign-v1-scales	createImage sprite Hand-Painted	0.5	scales.webp	rejected: cutout punched holes in the board
+2026-12-18	shopsign-v1-bow	createImage sprite Hand-Painted	0.5	bow.webp	rejected: cutout punched holes in the board
+2026-12-18	shopsign-v1-hide	createImage sprite Hand-Painted	0.5	hide.webp	kept
+2026-12-18	shopsign-v1-cleaver	createImage sprite Hand-Painted	0.5	cleaver.webp	kept
+2026-12-18	shopsign-v1-swords	createImage sprite Hand-Painted	0.5	swords.webp	kept
+2026-12-18	shopsign-v1-pick	createImage sprite Hand-Painted	0.5	pick.webp	kept
+2026-12-18	shopsign-v1-banner	createImage sprite Hand-Painted	0.5	banner.webp	kept
+2026-12-18	shopsign-v1-basket	createImage sprite Hand-Painted	0.5	basket.webp	kept
+2026-12-18	shopsign-v1-gear	createImage sprite Hand-Painted	0.5	gear.webp	kept
+2026-12-18	shopsign-v1-gem	createImage sprite Hand-Painted	0.5	gem.webp	kept
+2026-12-18	shopsign-v1-flame	createImage sprite Hand-Painted	0.5	flame.webp	kept
+2026-12-18	shopsign-v1-scales-2	createImage sprite Hand-Painted	0.5	scales.webp	kept (redo)
+2026-12-18	shopsign-v1-bow-2	createImage sprite Hand-Painted	0.5	bow.webp	kept (redo)
+total			13.0		26 images, owner cap about 30 credits

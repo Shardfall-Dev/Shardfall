@@ -57,7 +57,7 @@ import { originAllowed, requestOrigin } from '../auth/guard';
 import { sanctionText, type Sessions, type Sanction } from '../auth/sessions';
 import type { Characters } from '../characters/service';
 import { COMMAND_UNDONE, UndoFailed, cleanWorkOrders, type World, type Actor, type SnapCtx, type HouseFall } from '../world/world';
-import { rowsOf, ITEMS, stamp, allItems } from '../world/items';
+import { rowsOf, ITEMS, stamp, allItems, shownProps } from '../world/items';
 import { applyCmd, journalOf, type GmCmd } from '../gm/commands';
 import type { Tx } from '../db/pool';
 import type { CraftCmd } from '../world/craft';
@@ -80,10 +80,11 @@ const GM_PASSIVE = new Set(['move', 'ignore', 'help', 'guide']);   // SBX-8: wha
 import { GUIDE, LINES as GUIDE_LINES, GuideDesk, callRefusal, guideRefusal, stepRefusal, callView, listView, type Call as GuideCall } from '../world/guides';   // UOR-9c
 import type { GuideBook, GuideWorld } from '../gm/guides';
 import type { SuspicionWatch } from '../gm/watch';   // PL-03-06
+import { addrPrefix } from '../ops/addr';   // IPv6 by its /64 (anticheat audit 2026-12-18, O-04)
 
 interface Conn {
   id: number; socket: WebSocket; sessionId: string; sessionToken: string; accountId: string; characterId: string | null; realmId: string | null; joining: string | null;
-  seq: number; alive: boolean; tokens: number; lastRefill: number; violations: number; outbox: string[]; outboxBytes: number; closed: boolean; noGrace: boolean; leaving?: boolean; log: any;
+  seq: number; alive: boolean; tokens: number; lastRefill: number; violations: number; outbox: string[]; outboxBytes: number; closed: boolean; noGrace: boolean; leaving?: boolean; log: any; resyncAt?: number; resyncWait?: ReturnType<typeof setTimeout> | null;
   openedAt: number; bytesIn: number; bytesOut: number; msgsOut: number;   // traffic of this connection, for the health metrics
   ip: string; helloTimer: NodeJS.Timeout | null;                            // admission (MP-01-03)
 }
@@ -98,6 +99,11 @@ const wornOf = (ch: any) => { const o: Record<string, any> = {}; for (const i of
 /* PL-04-08: item and position writes running side by side (the pool has 10 connections: two stay for logins, reads and the
    world's own saves); the realm's key in the save queue */
 export const SAVE_LANES = 8, REALM_KEY = 'realm:';
+/* anticheat audit 2026-12-18 (PL-05 O-05): a resync rebuilds several realm-wide lists, so one connection gets at most one every
+   RESYNC_GAP_MS; one asked for sooner is answered once when the gap is over (a client that really lost its place still gets it) */
+export const RESYNC_GAP_MS = 2000;
+/* O-07: what the living hear of a ghost (the same moans as offline, src/game.js ghostSpeech) */
+export const GHOST_MOANS = ['OOooOOoo', 'oOOoooO', 'OOoo… oOOo'];
 const BUCKET = 40, REFILL_PER_S = 20, MAX_OUTBOX_BYTES = 1 << 20, MAX_BUFFERED = 1 << 20, SESSION_CHECK_MS = 30_000, SAVE_MS = 30_000, GROUND_OP_MS = 100;
 /* SF-QA-021 (tick cost): a 'state' is written as text by hand so that its move rows, which the world shares between every viewer
    of a body that moved (World.moveRow), are turned into text once a tick instead of once per viewer. The result is exactly
@@ -138,7 +144,7 @@ export class Gateway implements PageWorld, GuideWorld {
   counters = { saveJoined: 0, opened: 0, closed: 0, rejectedUpgrades: 0, takeovers: 0, reconnects: 0, lingered: 0, refused: 0, fencedWrites: 0, releaseRefused: 0,
     refusedFull: 0, refusedAccount: 0, refusedIp: 0, helloTimeouts: 0,
     valueCmds: 0, valueUndone: 0, undoFailed: 0, valueSaved: 0, valueUnsaved: 0, valueLate: 0, valueReplayed: 0, valueRefusedSaving: 0, itemWriteFailures: 0, ackMsTotal: 0, ackMsMax: 0,
-    helpPages: 0, helpStuck: 0, guideCalls: 0, guideSteps: 0 };   // UOR-9c: calls for a guide, guides' steps to a Greenhand   // MP-08d: help pages filed, self-help journeys taken
+    helpPages: 0, helpStuck: 0, guideCalls: 0, guideSteps: 0, resyncPaced: 0 };   // UOR-9c: calls for a guide, guides' steps to a Greenhand   // MP-08d: help pages filed, self-help journeys taken
 
   constructor(private cfg: Config, private sessions: Sessions, private chars: Characters, private world: World, private log: any, readonly release: Release) {
     world.charterBlocked = id => this.links.has(id);   // MP-08c: a pair write (trade, theft) cannot carry the guilds row
@@ -780,10 +786,10 @@ export class Gateway implements PageWorld, GuideWorld {
     c.helloTimer.unref();
   }
   /* MP-01-03: sockets still open (one already closing — taken over, kicked — no longer counts) */
-  private openFrom(ip: string) { let n = 0; for (const c of this.conns) if (c.ip === ip && c.socket.readyState === 1) n++; return n; }
+  private openFrom(ip: string) { const k = addrPrefix(ip); let n = 0; for (const c of this.conns) if (addrPrefix(c.ip) === k && c.socket.readyState === 1) n++; return n; }   // IPv6 by its /64 (O-04)
   private admit(c: Conn): 'full' | 'account' | 'ip' | null {
     const A = this.cfg.admission; let all = 0, acct = 0, ip = 0;
-    for (const o of this.conns) { if (o.socket.readyState !== 1) continue; all++; if (o.accountId === c.accountId) acct++; if (o.ip === c.ip) ip++; }
+    const k = addrPrefix(c.ip); for (const o of this.conns) { if (o.socket.readyState !== 1) continue; all++; if (o.accountId === c.accountId) acct++; if (addrPrefix(o.ip) === k) ip++; }
     return all >= A.total ? 'full' : acct >= A.perAccount ? 'account' : ip >= A.perIp ? 'ip' : null;
   }
   private take(c: Conn) { const now = Date.now(); c.tokens = Math.min(BUCKET, c.tokens + (now - c.lastRefill) / 1000 * REFILL_PER_S); c.lastRefill = now; if (c.tokens < 1) return false; c.tokens -= 1; return true; }
@@ -818,6 +824,7 @@ export class Gateway implements PageWorld, GuideWorld {
       return this.hello(c, m.p.characterId, m.id);
     }
     if (!c.characterId) return this.error(c, 'hello_first', 'Say hello with a character first.', m.id);
+    if (this.watch && c.accountId) this.watch.acted(c.accountId, c.characterId, m.type);   // anticheat audit 2026-12-18: machine cadence, round-the-clock play (flags only)
     if (!GM_PASSIVE.has(m.type)) this.world.gmActs(c.characterId);   // SBX-8 (security review M3): a Game Master unseen who does anything but walk is seen
     if (m.type === 'say') return this.say(c, m.p.t, m.id);
     if (m.type === 'ignore') return this.ignore(c, m.p.op as 'add' | 'remove', m.p.id as string, m.id);   // MP-08a
@@ -1005,7 +1012,20 @@ export class Gateway implements PageWorld, GuideWorld {
       if (why) { this.world.metrics.reject('refused:hotbar'); this.send(c, 'combat', { k: 'refused', what: 'hotbar', reason: why }, m.id, true); }
       return;
     }
-    if (m.type === 'resync') return this.resync(c, m.id);
+    if (m.type === 'resync') return this.paceResync(c, m.id);
+  }
+
+  /* O-05: at most one resync per RESYNC_GAP_MS a connection; the ones in between fold into a single answer at the end of the gap */
+  private paceResync(c: Conn, reqId?: string) {
+    const now = Date.now(), wait = (c.resyncAt || 0) + RESYNC_GAP_MS - now;
+    if (wait <= 0 && !c.resyncWait) { c.resyncAt = now; return this.resync(c, reqId); }
+    this.counters.resyncPaced++;
+    if (c.resyncWait) return;
+    c.resyncWait = setTimeout(() => {
+      c.resyncWait = null; if (c.closed || !c.characterId) return;
+      c.resyncAt = Date.now();
+      this.resync(c, reqId).catch(e => c.log.error({ err: (e as Error).message }, 'resync failed'));
+    }, Math.max(0, wait)); c.resyncWait.unref?.();
   }
 
   /* resync (SF-QA-022): the client saw a gap and asks for the truth again. It is answered from the live world, never from the
@@ -1092,7 +1112,7 @@ export class Gateway implements PageWorld, GuideWorld {
     if (actor.ch) ch.quests = actor.ch.quests || {};   // MP-05-10: the live quest state (back in the world before its last write: memory's)
     if (inWorld && actor.pets) ch.pets = this.world.petRows(actor);   // MP-05-07: the live pets, not the last written rows   // MP-05-03b: back in the world before its last hotbar was written: the live one
     this.send(c, 'welcome', { protocol: P.PROTOCOL_VERSION, tick: this.world.tick, tickMs: P.TICK_MS, serverAuthoritative: false, release: { build: this.release.build, protocol: this.release.protocol, rules: this.release.rules, world: this.release.world, commit: this.release.commit }, authoritative: { movement: true, creatures: !!this.world.clockInfo(), combat: this.world.combatOn, items: this.world.combatOn, economy: this.world.economyOn, magic: this.world.magicOn, gathering: this.world.gatherOn, crafting: this.world.craftOn, chests: this.world.chestsOn, pets: this.world.petsOn, stealth: this.world.stealthOn, lore: this.world.loreOn, track: this.world.trackOn, locks: this.world.locksOn, bard: this.world.bardOn, theft: this.world.theftOn, ships: this.world.shipsOn, voyages: this.world.voyagesOn, trade: this.world.tradeOn, pvp: this.world.combatOn, party: true, guild: true, banner: true, board: this.world.boardsOn }, clock: this.world.clockInfo(), hearthwake: { on: this.world.hearthwakeOn(), mode: this.world.hearthwakeMode }, gmdecor: this.world.gmDecorOf(actor.realmId), weather: { now: Date.now(), v: WX.VERSION },
-      notice: NOTICE, resumed: resumed || inWorld, character: ch, presence: this.others(c),
+      notice: NOTICE, resumed: resumed || inWorld, character: Array.isArray((ch as any).items) ? Object.assign({}, ch, { items: (ch as any).items.map((i: any) => Object.assign({}, i, { props: shownProps(this.chars.SF, i.itemDef, i.props, characterId) })) }) : ch, presence: this.others(c),
       world: { hash: t.hash, W: t.world.W, H: t.world.H, step: MV.STEP, viewRadius: this.world.viewRadius, wades: this.world.wades }, you: this.world.selfPayload(actor), doors: this.world.doorsShut(ch.realmId), tiles: this.world.tilesOf(ch.realmId), fixtures: this.world.fixturesUsed(ch.realmId), gates: this.world.gatesOpen(ch.realmId), fields: this.world.fieldsStanding(ch.realmId), houses: this.world.housesStanding(ch.realmId) }, reqId, true);
     this.world.sendInventory(characterId);   // after the welcome: the live items (Server Items v1)
     this.world.sendGuild(characterId);   // MP-08c: your guild (or none)
@@ -1129,7 +1149,13 @@ export class Gateway implements PageWorld, GuideWorld {
     hear(e.heard || (e.heard = []), heard, heard.at);
     if (/\bguards?\b/i.test(t) && this.world.actors.has(e.characterId)) this.world.cry(e.characterId);   // MP-04-03: "Guards!" brings the watch for a grey or red in sight (src/law.js lawCallOut)
     const at = (o: { characterId: string; pos: { x: number; y: number } | null }) => { const a = this.world.actors.get(o.characterId); return a ? { x: a.s.x, y: a.s.y } : o.pos; };   // the shared world's positions (v0.47), else setPosition
-    const here = at(e); for (const o of this.presence.values()) if (o !== e && o.realmId === e.realmId && o.conn && CHAT.inRange(here, at(o)) && !ignores(this.world.actors.get(o.characterId)?.ignores, e.characterId)) { this.send(o.conn, 'say', line); hear(o.heard || (o.heard = []), heard, heard.at); }   // MP-08a: not to those ignoring the speaker
+    /* anticheat audit 2026-12-18 (PL-05 O-07): a ghost's words reach the living only as moans, as offline (src/game.js ghostSpeech),
+       unless the listener is a ghost too or has Spirit Speak open. The words never leave the server for them, so no client can
+       read a dead scout's report; the speaker still sees its own line */
+    const ghost = !!(sa && sa.ghost), moan = ghost ? { ...line, t: GHOST_MOANS[t.length % GHOST_MOANS.length], ms: 1500 } : line;
+    const hearsDead = (id: string) => { const la = this.world.actors.get(id); return !!la && (la.ghost || (la.spiritUntil || 0) > this.world.now); };
+    const moanHeard: Heard = { ...heard, t: moan.t };
+    const here = at(e); for (const o of this.presence.values()) if (o !== e && o.realmId === e.realmId && o.conn && CHAT.inRange(here, at(o)) && !ignores(this.world.actors.get(o.characterId)?.ignores, e.characterId)) { const clear = !ghost || hearsDead(o.characterId); this.send(o.conn, 'say', clear ? line : moan); hear(o.heard || (o.heard = []), clear ? heard : moanHeard, heard.at); }   // MP-08a: not to those ignoring the speaker
   }
   /* MP-08a: ignore { op, id }. The other character must be in this realm now (the presence list everyone here sees) to be added;
      anyone on the list can be taken off. The list lives on the world actor and is written with the next position save. */

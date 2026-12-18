@@ -29,6 +29,13 @@ test('the gameplay mix: 200 bots in the owner\'s shares (PR #631 campaign), trad
   assert.ok(Math.abs(Object.values(MIXES.gameplay).reduce((a, b) => a + b, 0) - 1) < 1e-9, 'the gameplay mix adds up to the whole population');
 });
 
+test('the ga2 mix: gameplay audit II\'s campaigns as roles, 200 bots in whole pairs and groups', () => {
+  const c: Record<string, number> = {}; for (let i = 0; i < 200; i++) { const r = roleOf(i, MIXES.ga2); c[r] = (c[r] || 0) + 1; }
+  assert.deepEqual(c, { duelist: 30, raider: 30, petfighter: 24, gatherer: 30, estate: 20, deckhand: 30, artisan: 36 });
+  assert.equal(c.duelist % 2 + c.petfighter % 2 + c.estate % 2, 0, 'duels, pet pairs and housing pairs are whole'); assert.equal(c.raider % 5 + c.deckhand % 5, 0, 'parties and deck crews of five');
+  assert.ok(Math.abs(Object.values(MIXES.ga2).reduce((a, b) => a + b, 0) - 1) < 1e-9, 'the ga2 mix adds up to the whole population');
+});
+
 test('14 bots, every role, 20 s: they play, the server keeps up, nobody is dropped', async () => {
   const srv = await startServer({ LOG_LEVEL: 'error', METRICS_LOG_SECONDS: '0', WS_MAX_PER_ACCOUNT: '10' });
   const sessions = srv.app.sessions;
@@ -107,5 +114,43 @@ test('LV11 restock loops, 6 bots, 75 s: a crafter with no iron or pine mines, sm
     assert.ok((t.restock['mage:buy:black_pearl'] || 0) >= 1, 'mages buy reagents from Sorrel: ' + JSON.stringify(t.restock) + ' ' + JSON.stringify(t.refused));
     assert.ok((t.savedBy.counter || 0) >= 2, 'the purchases are confirmed: ' + JSON.stringify(t.savedBy));
     assert.equal(t.unsaved, 0, 'every change confirmed');
+  } finally { await pop.stop(); await srv.close(); }
+});
+
+test('a churner whose login fails once tries again and stays in the soak (24 h soak: two churners were lost for good at 1.5 h)', async () => {
+  const srv = await startServer({ LOG_LEVEL: 'error', METRICS_LOG_SECONDS: '0', WS_MAX_PER_ACCOUNT: '10' });
+  const sessions = srv.app.sessions;
+  const mix = Object.fromEntries(ROLES.map(r => [r, 0])) as typeof MIX; Object.assign(mix, { churner: 1 });
+  const pop = new Population({ base: srv.base, db: srv.db,
+    async newSession(i: number) { const s = await sessions.create({ access_token: 'load', refresh_token: 'load', expires_in: 86400, user: { id: crypto.randomUUID(), email: `churn${i}@load.test`, app_metadata: { provider: 'email' } } } as any); return { token: s.token, csrf: s.csrf }; } },
+    { seed: 7, mix, churnSeconds: [2, 3] });
+  try {
+    await pop.grow(1, 3);
+    const b = pop.bots[0]; assert.equal(b.role, 'churner'); assert.ok(b.ready, 'welcomed at the start');
+    const real = b.connect.bind(b); let fails = 0;
+    b.connect = async () => { if (fails++ < 1) { b.failed = 'test: dropped upgrade'; return false; } return real(); };   // the first re-login is lost, as the hosted edge can lose one
+    await new Promise(r => setTimeout(r, 14_000));
+    assert.ok(fails >= 2, 'the bot tried again after the failure');
+    assert.ok(pop.t.loginRetries >= 1, 'the retry is counted: ' + JSON.stringify(pop.t.loginFails));
+    assert.deepEqual(pop.t.errors, {}, 'no protocol errors');
+    assert.ok(pop.t.welcomes >= 2, 'welcomed again');
+  } finally { await pop.stop(); await srv.close(); }
+});
+
+test('a bot whose line is cut (1006, no close frame) logs in again by itself and the drop is reported with its time', async () => {
+  const srv = await startServer({ LOG_LEVEL: 'error', METRICS_LOG_SECONDS: '0', WS_MAX_PER_ACCOUNT: '10' });
+  const sessions = srv.app.sessions;
+  const mix = Object.fromEntries(ROLES.map(r => [r, 0])) as typeof MIX; Object.assign(mix, { walker: 1 });
+  const pop = new Population({ base: srv.base, db: srv.db,
+    async newSession(i: number) { const s = await sessions.create({ access_token: 'load', refresh_token: 'load', expires_in: 86400, user: { id: crypto.randomUUID(), email: `cut${i}@load.test`, app_metadata: { provider: 'email' } } } as any); return { token: s.token, csrf: s.csrf }; } },
+    { seed: 9, mix });
+  try {
+    await pop.grow(1, 3);
+    const b = pop.bots[0]; assert.ok(b.ready);
+    (b.ws as any).terminate();   // the TCP line is cut: the bot sees 1006 and no frame
+    await new Promise(r => setTimeout(r, 12_000));
+    assert.equal(pop.t.drops, 1); assert.equal(pop.t.closedServer, 0);
+    assert.equal(pop.t.closed[0].code, 1006); assert.ok(pop.t.closed[0].at && pop.t.closed[0].afterS >= 0);
+    assert.equal(pop.t.dropReconnects, 1); assert.ok(b.ready, 'back in the world');
   } finally { await pop.stop(); await srv.close(); }
 });

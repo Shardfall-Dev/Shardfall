@@ -35,6 +35,7 @@ def run_view(b, label, viewport, touch, real):
     pg.on('pageerror', lambda e: errs.append(label + ': ' + str(e)))
     pg.goto('file://' + f); pg.wait_for_timeout(500); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_timeout(600)
     pg.evaluate("o => __CC.quick(o)", {'name': 'Sight', 'template': 'mage'}); pg.wait_for_timeout(1000); ev = pg.evaluate
+    if touch: ev("() => { const st = document.createElement('style'); st.textContent = '#abar{visibility:hidden!important}'; document.head.appendChild(st); }")   # the phone action bar (controls C12) sits over the creature 4-6 tiles east; this suite tests line of sight, not the HUD
     def tap(x, y):
         if touch: pg.touchscreen.tap(x, y)
         else: pg.mouse.click(x, y)
@@ -89,7 +90,7 @@ def run_view(b, label, viewport, touch, real):
     # --- Q cycles only through creatures in sight (keyboard, so desktop only) ---------------------------------------------------------
     if not touch:
         scene(None, 5, wall_at=2); ev("() => { __SF.P.sel = null; }"); pg.keyboard.press('q'); pg.wait_for_timeout(120)
-        check(ev("() => __SF.P.sel") is None and 'No creatures in sight' in ev(LASTLOG), f'{label}: Q finds nothing behind a wall', ev(LASTLOG))
+        check(ev("() => __SF.P.sel") is None and 'No hostile in sight' in ev(LASTLOG), f'{label}: Q finds nothing behind a wall (C8 wording: "No hostile in sight")', ev(LASTLOG))
         ev(UNWALL); pg.keyboard.press('q'); pg.wait_for_timeout(120)
         check(ev("() => __SF.P.sel && __SF.P.sel.id") == 97000, f'{label}: Q selects the creature in the open')
     # --- a real building wall from the world (nothing placed by the test): refused across it, allowed on the same side ---------------

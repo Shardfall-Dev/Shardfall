@@ -106,7 +106,8 @@
    (x, y: the world point, within 9 m and in sight); everyone in view sees combat { k: 'flask', a, x, y, r, fuse } as it flies and
    combat { k: 'boom', a, x, y, r } when it bursts (each creature it burns: combat { k: 'wound', why: 'flask' }). A creature's venom
    reaches the bitten character as combat { k: 'use', id: 'poison', ph: 'poisoned', tier, msg }. The hotbar is kept by the server:
-   hotbar { slots } (at most P.HOTBAR_SLOTS entries, each null or { k: 'item' | 'spell' | 'act', id }) replaces it; it is saved
+   hotbar { slots } (at most P.HOTBAR_SLOTS entries, each null, { k: 'item' | 'spell' | 'act', id } or, controls C7, { k: 'eq', id, ref }:
+   a shortcut to one item of this character's, ref its item id; the server only keeps it, every use is an ordinary item equip) replaces it; it is saved
    with the character and comes back as character.hotbar in the welcome. Refusals: combat { k: 'refused', what: 'hotbar', reason }.
    Since build vNEXT (MP-05-09b, dungeon chests, traps, mimics and levers; no version change; the welcome's
    authoritative.chests says the server does it): the world's chests (server/data/resources.json chests) are the realm's. A
@@ -145,7 +146,8 @@
    Since build vNEXT (MP-05-07, taming and pets; no version change; the welcome's authoritative.pets says the server does it):
    pet { op: 'tame', nid } starts Animal Taming on a creature (pet { op: 'stop' } or moving ends it); pet { op: 'follow' | 'stay',
    nid? } and pet { op: 'attack', nid?, at } command one of your pets (nid) or all of them (at: the creature to attack);
-   pet { op: 'release', nid } lets one go. The owner hears combat { k: 'pet', ph: 'taming' | 'stop' | 'failed' | 'tamed' | 'order'
+   pet { op: 'guard' | 'halt', nid? } (controls C14, shared/petorders.js; no version change): guard, follow you and go for whoever
+   attacks you; halt (the window's Stop), drop the target and stand passive until the next order. pet { op: 'release', nid } lets one go. The owner hears combat { k: 'pet', ph: 'taming' | 'stop' | 'failed' | 'tamed' | 'order'
    | 'unseen' | 'balked' | 'released' | 'died', t?, dur?, type?, order?, at?, angry?, msg? }. A pet is a creature (actor.enter kind
    'creature' with owner, ownerName, order, loyal); its blows and death reach everyone in view as any creature's. The welcome's
    character.pets lists the saved pets. Refusals: combat { k: 'refused', what: 'pet', reason }.
@@ -479,7 +481,7 @@
   P.TRADE_OPS = ['open', 'add', 'remove', 'gold', 'accept', 'unaccept', 'cancel', 'pet', 'unpet', 'house', 'unhouse'];   // MP-08h-06: house / unhouse { id, house }, your house's title deed on your side   // UOR-3g: pet / unpet { id, pet }, one of your pets on your side   // MP-06-02: secure two-party trade (docs/server/TRADE.md)
   P.BARD_OPS = ['play', 'peace', 'entice', 'provoke', 'discord'];   // SBX-15: Discordance { nid }, Enticement's second song (docs/server/BARD.md)
     // MP-05-08c: Musicianship, Peacemaking (an area), Enticement { nid }, Provocation { nid, nid2 }
-  P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'release', 'feed', 'vet', 'lore', 'herd', 'pack', 'load', 'unload', 'ride', 'dismount', 'revive', 'free'];   // SBX-14: revive / free (nothing else) call back or let go the first spirit of a bonded pet   // UOR-5c: ride { nid } mounts one of your horses, dismount gets down (combat { k: 'ride', t, rd } to everyone in view; rd '' when on foot)   // UOR-5b: pack { nid } shows a pack animal's pack, load / unload { nid, item, qty? } move a stack into or out of it   // MP-05-07: taming and pet commands; MP-05-07b: feed, vet, lore, herd
+  P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'guard', 'halt', 'release', 'feed', 'vet', 'lore', 'herd', 'pack', 'load', 'unload', 'ride', 'dismount', 'revive', 'free'];   // SBX-14: revive / free (nothing else) call back or let go the first spirit of a bonded pet   // UOR-5c: ride { nid } mounts one of your horses, dismount gets down (combat { k: 'ride', t, rd } to everyone in view; rd '' when on foot)   // UOR-5b: pack { nid } shows a pack animal's pack, load / unload { nid, item, qty? } move a stack into or out of it   // MP-05-07: taming and pet commands; MP-05-07b: feed, vet, lore, herd
   P.TRACK_OPS = ['look', 'follow', 'stop']; P.TRACK_KINDS = ['animals', 'monsters', 'people'];   // UOR-1e: Tracking (docs/server/TRACKING.md)
   P.SHIP_OPS = ['place', 'board', 'leave', 'plank', 'lock', 'order', 'dock'];   // UOR-6 step 2: player ships (docs/server/SHIPS.md); the hold is item { op: 'open' | 'take' | 'takeall' | 'stow', from: the ship's nid }
   P.LOCK_OPS = ['lock', 'unlock', 'pick', 'arm', 'untrap', 'stop'];   // UOR-1e: lockboxes, keys and practice boxes (docs/server/LOCKS.md)
@@ -841,7 +843,7 @@
     lever: p => !onlyKeys(p, ['i']) || !(Number.isSafeInteger(p.i) && p.i >= 0 && p.i < 10000) ? 'i must be a lever index' : null,
     hotbar: p => {   // MP-05-03b: the whole hotbar, saved with the character
       if (!onlyKeys(p, ['slots']) || !Array.isArray(p.slots) || p.slots.length > P.HOTBAR_SLOTS) return 'slots must be a list of at most ' + P.HOTBAR_SLOTS;
-      for (const s of p.slots) if (s !== null && !(isObj(s) && onlyKeys(s, ['k', 'id']) && ['item', 'spell', 'act'].includes(s.k) && typeof s.id === 'string' && /^[a-z0-9_.]{1,40}$/.test(s.id))) return "each slot is null or { k: 'item' | 'spell' | 'act', id }";
+      for (const s of p.slots) if (s !== null && !(isObj(s) && typeof s.id === 'string' && /^[a-z0-9_.]{1,40}$/.test(s.id) && (s.k === 'eq' ? onlyKeys(s, ['k', 'id', 'ref']) && P.isUuid(s.ref) : onlyKeys(s, ['k', 'id']) && ['item', 'spell', 'act'].includes(s.k)))) return "each slot is null, { k: 'item' | 'spell' | 'act', id } or { k: 'eq', id, ref }";   // controls C7: eq names one item by its id (ref)
       return null;
     },
     war: p => !onlyKeys(p, ['on']) || typeof p.on !== 'boolean' ? 'on must be true or false' : null,

@@ -107,7 +107,7 @@ Write | Don't write
 "You can lose everything you carry. So can they." | "Epic PvP action awaits!"
 "No classes. Your skills grow by use." | "Unleash limitless possibilities"
 "Opens in your browser. No install." | "Next-gen MMO experience"
-"Coming December 2026." | "Launching soon on all platforms!"
+"Coming soon™." | "Launching soon on all platforms!"
 "Controller support is in testing." | "Fully optimised for Steam Deck"
 
 Banned words in our own copy: *epic, immersive, unleash, embark, revolutionary, next-gen, ultimate, game-changer, AAA,

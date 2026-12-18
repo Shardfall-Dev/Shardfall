@@ -204,7 +204,7 @@ function newsIndexBody(pre) {
 }
 
 function stubBody(n, pre) {
-  return `<h1>${esc(n.stub.title)}</h1><p class="standfirst">${esc(n.stub.blurb)}</p><p class="prep"><strong>This chapter is in preparation.</strong> The clerks of Abeerdoom are still writing it, and it will be bound into the book before the gates open in December 2026.</p>` +
+  return `<h1>${esc(n.stub.title)}</h1><p class="standfirst">${esc(n.stub.blurb)}</p><p class="prep"><strong>This chapter is in preparation.</strong> The clerks of Abeerdoom are still writing it, and it will be bound into the book before the gates open.</p>` +
     `<p>In the meantime: <a href="${pre}law/index.html">The Law of Anniabreen</a>, <a href="${pre}faq.html">the FAQ</a> and <a href="${pre}wiki/index.html">the Wiki</a>.</p>`;
 }
 function notFoundBody(pre) {
@@ -243,6 +243,9 @@ function pageBody(page, pre) {
   return html + (page.fm.gallery ? galleryHtml(pre) : '') + checkedLine(page.fm);
 }
 
+// Home title and description: what the game is, in plain generic words (a browser sandbox MMORPG with full loot).
+const HOME_TITLE = 'Anniabreen Online: a browser sandbox MMORPG with full loot';
+const HOME_DESC = 'Anniabreen Online is a classic isometric sandbox MMORPG for your browser: no classes, full loot, open PvP under an old-school law, and a world that keeps moving. Coming soon™.';
 // ---- render -------------------------------------------------------------------------------------------------------------
 function plainText(h) { return h.replace(/<[^>]+>/g, ' ').replace(/&[a-z]+;/g, ' ').replace(/\s+/g, ' ').trim(); }
 function render(page) {
@@ -253,25 +256,38 @@ function render(page) {
   else if (page.stub) main = stubBody(page.stub, pre);
   else if (page.notFound) main = notFoundBody(pre);
   else main = pageBody(page, pre) + (page.newsArchive ? `<h2>All dispatches</h2>` + newsListHtml(pre) : '');
-  const desc = page.fm.description || page.fm.standfirst || (page.home ? 'Anniabreen Online, the spiritual successor to Ultima Online: an old-school sandbox MMORPG with full loot, open PvP under an old-school law, no classes and a world that keeps moving. Coming December 2026.' : plainText(main).slice(0, 170).replace(/\s\S*$/, '') + '…');
-  const title = page.home ? 'Anniabreen Online: the spiritual successor to Ultima Online' : `${page.fm.title} · Anniabreen Online`;
+  // Search-result text (SEO, 2026-12-18): written for people, generic wording only (no trademarks as keywords). A page without a
+  // description of its own gets its first real paragraph, never the heading, badges and contents list run together.
+  const firstPara = () => { const m = [...main.matchAll(/<p(?![^>]*class="(?:badges|date|checked|small|crumbs)")[^>]*>(.*?)<\/p>/gs)].map(x => plainText(x[1])).find(t => t.length >= 60); return m ? (m.length > 160 ? m.slice(0, 157).replace(/\s\S*$/, '') + '…' : m) : ''; };
+  const desc = page.fm.description || page.fm.standfirst || (page.home ? HOME_DESC : firstPara() || 'Anniabreen Online, an old-school sandbox MMORPG for the browser.');
+  const title = page.home ? HOME_TITLE : `${page.fm.title} · Anniabreen Online`;
   const ogShot = (() => { const m = /^shots\/(.+)$/.exec(page.fm.og_image || ''); return m && shot(m[1]); })();
   const og = SITE_URL + (ogShot ? 'assets/media/' + ogShot.file : 'assets/img/og-card.jpg');
   const ogDims = ogShot ? [ogShot.w, ogShot.h] : [1200, 630];
   const ogAlt = ogShot ? ogShot.caption : 'Anniabreen Online';
   const og_image_meta = `<meta property="og:image:width" content="${ogDims[0]}">\n<meta property="og:image:height" content="${ogDims[1]}">\n<meta property="og:image:alt" content="${esc(ogAlt)}">\n`;
   const canonical = SITE_URL + rel.replace(/index\.html$/, '');
+  const ORG = { '@type': 'Organization', '@id': SITE_URL + '#org', name: 'Anniabreen Online', url: SITE_URL, logo: { '@type': 'ImageObject', url: SITE_URL + 'assets/img/logo-mark-180.png', width: 180, height: 180 } };
+  const crumbLd = (() => {
+    if (page.home || page.notFound || page.stub) return [];
+    const items = [['Home', SITE_URL]];
+    const n = NAV.find(x => x.href !== 'index.html' && rel.startsWith(x.href.split('/')[0] + '/') && x.href.includes('/'));
+    if (n && n.href !== rel) items.push([n.label, SITE_URL + n.href.replace(/index\.html$/, '')]);
+    items.push([page.fm.title, canonical]);
+    return [{ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: items.map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, item })) }];
+  })();
   const ld = page.home ? [
-    { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Anniabreen Online', url: SITE_URL },
-    { '@context': 'https://schema.org', '@type': 'VideoGame', name: 'Anniabreen Online', genre: ['MMORPG', 'Sandbox'], gamePlatform: 'Web browser', playMode: 'MultiPlayer', description: desc, url: SITE_URL, image: SITE_URL + 'assets/img/og-card.jpg' },
-  ] : page.news ? [{ '@context': 'https://schema.org', '@type': 'NewsArticle', headline: page.fm.title, datePublished: page.date, description: desc, url: canonical, image: og, author: { '@type': 'Organization', name: 'Anniabreen Online' }, publisher: { '@type': 'Organization', name: 'Anniabreen Online', logo: { '@type': 'ImageObject', url: SITE_URL + 'assets/img/logo-mark-180.png' } } }] : [];
+    Object.assign({ '@context': 'https://schema.org' }, ORG),
+    { '@context': 'https://schema.org', '@type': 'WebSite', '@id': SITE_URL + '#website', name: 'Anniabreen Online', alternateName: 'Anniabreen', url: SITE_URL, inLanguage: 'en', publisher: { '@id': SITE_URL + '#org' } },
+    { '@context': 'https://schema.org', '@type': 'VideoGame', name: 'Anniabreen Online', alternateName: 'Anniabreen', genre: ['MMORPG', 'Sandbox', 'Role-playing'], gamePlatform: 'Web browser', playMode: 'MultiPlayer', applicationCategory: 'Game', inLanguage: 'en', description: desc, url: SITE_URL, image: SITE_URL + 'assets/img/og-card.jpg', screenshot: ['abeerdoom-exchange-bridge', 'royal-docks', 'craft-smithing'].map(shot).filter(Boolean).map(s => SITE_URL + 'assets/media/' + s.file), publisher: { '@id': SITE_URL + '#org' } },
+  ] : page.news ? crumbLd.concat([{ '@context': 'https://schema.org', '@type': 'NewsArticle', headline: page.fm.title, datePublished: page.date, description: desc, url: canonical, image: og, author: { '@type': 'Organization', name: 'Anniabreen Online' }, publisher: { '@type': 'Organization', name: 'Anniabreen Online', logo: { '@type': 'ImageObject', url: SITE_URL + 'assets/img/logo-mark-180.png' } } }]) : crumbLd;
   const jsonld = ld.map(o => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>\n`).join('');
   const vars = { prefix: pre, version: VERSION, message: esc(release.message) };
   const rail = fill(RAIL, Object.assign({}, vars, { play: playButton(pre), featured: featuredHtml(pre), dispatches: dispatchesRail(pre) }));
   const stubOrDead = page.stub || page.notFound || page.newsIndex && !newsList.length;
   return fill(LAYOUT, {
     prefix: pre, title: esc(title), description: esc(desc), canonical, og_type: page.news ? 'article' : 'website', og_image_meta, og_title: esc(page.home ? 'Anniabreen Online' : page.fm.title),
-    og_image: og, robots: stubOrDead ? '<meta name="robots" content="noindex">\n' : '', jsonld, bodyclass: page.home ? 'home' : 'inner',
+    og_image: og, robots: stubOrDead ? '<meta name="robots" content="noindex">\n' : '<meta name="robots" content="index,follow,max-image-preview:large">\n', og_alt: esc(ogAlt), jsonld, bodyclass: page.home ? 'home' : 'inner',
     strip: stripHtml(pre), masthead: masthead(rel, pre, page), nav: navHtml(rel, pre),
     main: `<div class="page">${crumbs(rel, page.fm.title, pre)}${main}</div>`, rail, footer: fill(FOOT, vars),
   });
@@ -284,7 +300,7 @@ for (const page of pages.values()) rendered.set(page.rel, render(page));
 for (const [rel, html] of rendered) { const f = path.join(OUT, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, html); }
 for (const d of ['css', 'js', 'fonts', 'img']) copyTree(path.join(S, d), path.join(OUT, 'assets', d));
 copyTree(path.join(ROOT, 'site', 'media'), path.join(OUT, 'assets', 'media'));
-const sitemap = [...pages.values()].filter(p => !p.stub && !p.notFound && !p.newsIndex).map(p => `<url><loc>${SITE_URL}${p.rel.replace(/index\.html$/, '')}</loc></url>`).join('\n');
+const sitemap = [...pages.values()].filter(p => !p.stub && !p.notFound && !p.newsIndex).map(p => `<url><loc>${SITE_URL}${p.rel.replace(/index\.html$/, '')}</loc>${p.news && /^\d{4}-\d\d-\d\d$/.test(p.date) ? `<lastmod>${p.date}</lastmod>` : ''}</url>`).join('\n');
 fs.writeFileSync(path.join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${sitemap}\n</urlset>\n`);
 
 // ---- checks: every local reference in every page exists ------------------------------------------------------------------

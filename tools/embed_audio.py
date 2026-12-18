@@ -63,6 +63,7 @@ def music(root):
 
 
 def main():
+    if hasattr(sys.stdout, 'reconfigure'): sys.stdout.reconfigure(newline='\n')   # the build must be the same bytes on Windows and in CI
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
     hosted = '--hosted' in sys.argv
     root = args[0] if args else os.path.join(os.path.dirname(__file__), '..', 'assets', 'audio')

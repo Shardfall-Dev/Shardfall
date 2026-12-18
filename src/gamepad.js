@@ -1,7 +1,7 @@
 /* ---------- controllers (Steam Deck and any standard gamepad), presentation and input only ----------
    The Gamepad API in the UO spirit: the left stick walks (the same intent as the touch stick, so online play sends the same
-   moves), and every button stands in for a key the game already has: it sends that key through the page's own key handlers,
-   so offline and online behave exactly as the keyboard does, and a rebound key (Options > Key bindings) moves with it.
+   moves), and every button runs the same action as the key the game already has for it (src/keys.js inputRun: one adapter,
+   offline and online), wherever that key has been rebound.
    No pressed combat abilities: X arms your swings (Space), Y switches War / Peace (Tab), RT is Next target (Q).
      A  interact (talk, gather, loot, open) or press the highlighted window button     B  Escape (close, cancel, clear target)
      X  attack (arm swings, Space)     Y  War / Peace (Tab)     LB  Backpack     RB  Character (paper doll)
@@ -10,19 +10,23 @@
      Right stick  moves the highlight between the buttons of the open window (on the title screen the D-pad does too)
    Windows never take the left stick away: you keep walking with a window open, as with W A S D. Nothing here is saved
    except the one-off Handheld interface size the first time a Steam Deck's own controller is seen on a small screen. */
-var GP = { mode: 'kb', lastIn: 0, sig: '', fr: null, skey: '', hintKey: '', on: false, id: '', idx: -1, x: 0, y: 0, run: false, prev: [], held: {}, rs: 0, rsT: 0, focus: null, told: false, pads: 0 };
-const GP_DEAD = .22, GP_RS = .6, GP_REPEAT = 220;
+var GP = { guard: false, mode: 'kb', lastIn: 0, sig: '', fr: null, skey: '', hintKey: '', on: false, id: '', idx: -1, x: 0, y: 0, run: false, prev: [], held: {}, rs: 0, rsT: 0, focus: null, told: false, pads: 0 };
+const GP_REPEAT = 220;
+const gpDead = () => Math.max(.05, Math.min(.6, SETTINGS.padDead === undefined ? .22 : +SETTINGS.padDead || .22)), gpRs = () => Math.max(.3, Math.min(.9, SETTINGS.padDeadR === undefined ? .6 : +SETTINGS.padDeadR || .6));   // Options > Controls > Gamepad
 const GP_NAV_SEL = 'button:not([disabled]),[data-a],a[href],input:not([type=hidden]),select,textarea,[tabindex]:not([tabindex="-1"])';
+const gpLayered = () => typeof plLayered === 'function' && plLayered();   // controls C10: the layered layout is the default; Legacy is the old table below
 const gpDeck = id => /steam deck|28de|valve/i.test(id || '');
 const gpKey = (id, def) => { try { const k = typeof kbKeyOf === 'function' ? kbKeyOf(id, def) : def; return k || null; } catch (_) { return def; } };
-/* the button table: index in the standard mapping → what it does. Keys go through the page's handlers like real ones. */
+/* the button table: index in the standard mapping → the action it runs (src/keys.js inputRun, the same adapter as the key, offline
+   and online; controls stage 1: no pretend key presses for gameplay). Only B (Escape: close, cancel, clear) and L3 (Enter: say)
+   still go through the page's key handlers, because every window and popup layers its own Escape. */
 const GP_MAP = {
-  0: { key: () => gpKey('act:interact', 'e'), n: 'Interact' }, 1: { key: () => 'Escape', n: 'Back / cancel' },
-  2: { key: () => ' ', n: 'Attack (arm swings)' }, 3: { key: () => 'Tab', n: 'War / Peace' },
-  4: { key: () => gpKey('ui:bag', 'b'), n: 'Backpack' }, 5: { key: () => gpKey('ui:character', 'c'), n: 'Character' },
-  7: { key: () => gpKey('act:cycle', 'q'), n: 'Next target' }, 8: { key: () => gpKey('ui:map', 'm'), n: 'World map' },
-  9: { key: () => gpKey('ui:menu', 'o'), n: 'Options' }, 10: { key: () => 'Enter', n: 'Say' }, 11: { key: () => gpKey('ui:journal', 'l'), n: 'Journal' },
-  12: { key: () => '2', n: 'Hotbar 2' }, 13: { key: () => gpKey('act:firstaid', 'f'), n: 'Bandage yourself' }, 14: { key: () => '1', n: 'Hotbar 1' }, 15: { key: () => '3', n: 'Hotbar 3' },
+  0: { act: 'act:interact', n: 'Interact' }, 1: { key: () => 'Escape', n: 'Back / cancel' },
+  2: { act: 'act:arm', n: 'Attack (arm swings)' }, 3: { act: 'act:war', n: 'War / Peace' },
+  4: { act: 'ui:bag', n: 'Backpack' }, 5: { act: 'ui:character', n: 'Character' },
+  7: { act: 'act:cycle', n: 'Next target' }, 8: { act: 'ui:map', n: 'World map' },
+  9: { act: 'ui:menu', n: 'Options' }, 10: { n: 'Say' }, 11: { act: 'ui:journal', n: 'Journal' },
+  12: { act: 'vis:2', n: 'Hotbar 2' }, 13: { act: 'act:firstaid', n: 'Bandage yourself' }, 14: { act: 'vis:1', n: 'Hotbar 1' }, 15: { act: 'vis:3', n: 'Hotbar 3' },
 };
 const GP_HELP = [['Left stick', 'Walk (hold LT to run)'], ['A', 'Interact, or press the highlighted button'], ['B', 'Back: close a window, cancel, clear the target'], ['X', 'Attack: arm your swings on the target'], ['Y', 'War / Peace'], ['RT', 'Next target'], ['LB / RB', 'Backpack / Character'], ['D-pad', 'Hotbar 1 2 3 (left, up, right), bandage yourself (down)'], ['Right stick', 'Move between the buttons of the open window'], ['View / Menu', 'World map / Options'], ['L3 / R3', 'Say / Journal']];
 function gpSend(key, type) {   // a key through the page's own listeners (body target: a focused window button never swallows Space)
@@ -80,35 +84,50 @@ function gpPress(i) {
   if (!P && i !== 0 && i !== 1) return;
   if (i === 2 && P && typeof PANEL !== 'undefined' && PANEL === 'loot') { const ta = document.querySelector('#panel:not([hidden]) [data-a="takeall"]'); if (ta) { ta.click(); return; } }   // X in a loot window: Take all
   if (typeof CHAT !== 'undefined' && CHAT.open && i !== 1) return;   // typing a line: only B (Escape) closes it
-  const m = GP_MAP[i]; if (!m) return; const k = m.key(); if (!k) return; GP.held[i] = k; gpSend(k, 'keydown');
+  if (i === 10) { if (typeof chatOpen === 'function') chatOpen(); return; }   // L3: the speech line, opened directly (no pretend Enter)
+  const m = GP_MAP[i]; if (!m) return;
+  if (m.act) { if (typeof SCREEN !== 'undefined' && SCREEN && !(SCREEN === 'map' && m.act === 'ui:map') && m.act !== 'act:war') return; inputRun(m.act, 'pad'); return; }   // one press, one intent (a held button never repeats)
+  const k = m.key(); if (!k) return; GP.held[i] = k; gpSend(k, 'keydown');
 }
 function gpRelease(i) { const k = GP.held[i]; if (k) { delete GP.held[i]; gpSend(k, 'keyup'); } }
 function gpFirst(pad) {
   GP.told = true; const deck = gpDeck(pad.id);
   if (deck && Math.min(screen.width, screen.height) <= 800 && SETTINGS.uiScale === undefined && typeof UI_SCALES !== 'undefined' && UI_SCALES.includes(1.3)) { SETTINGS.uiScale = 1.3; saveSettings(); try { applyUiScale(); placeAll(false); } catch (_) { } }
-  if (P) log('Controller ready: left stick walks, A interacts, X attacks, Y War / Peace, RT next target, LB / RB backpack and character, B goes back. Options > Key bindings lists every button.' + (deck && uiScale() === 1.3 ? ' Interface size is set to Handheld (Options).' : ''), '#9fd0ff');
+  if (P && gpLayered()) log('Controller ready: left stick walks (L3 runs), A target current, B back, X interact, Y last target. Hold LT, RT or both for more actions; LB / RB tap for friends / hostiles; LB + RB with the D-pad changes the set. Options > Controls > Controller layout changes any of it (Legacy is there too).' + (deck && uiScale() === 1.3 ? ' Interface size is set to Handheld (Options).' : ''), '#9fd0ff');
+  else if (P) log('Controller ready: left stick walks, A interacts, X attacks, Y War / Peace, RT next target, LB / RB backpack and character, B goes back. Options > Controls lists every button.' + (deck && uiScale() === 1.3 ? ' Interface size is set to Handheld (Options).' : ''), '#9fd0ff');
 }
 function gpPoll() {
   let pads = []; try { pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; } catch (_) { }
-  const pad = pads.find(p => p.connected && p.mapping === 'standard') || pads.find(p => p.connected) || null; GP.pads = pads.length;
+  /* one controller at a time: the one in use stays until another one is used while it is idle (a Steam Deck can show its own pad
+     and Steam Input's virtual one; reading both would act twice) */
+  const live = pads.filter(p => p.connected), busy = p => p.buttons.some(b => b && (typeof b === 'object' ? b.pressed : b > .5)) || p.axes.some(a => Math.abs(a) > .5);
+  let pad = live.find(p => p.index === GP.idx) || null;
+  if (!pad || !busy(pad)) { const other = live.find(p => p !== pad && busy(p)); if (other) pad = other; }
+  if (!pad) pad = live.find(p => p.mapping === 'standard') || live[0] || null; GP.pads = pads.length;
   if (!pad) { if (GP.on) gpLost(); return; }
-  if (!GP.on || GP.idx !== pad.index) { GP.on = true; GP.idx = pad.index; GP.id = pad.id; GP.prev = []; document.body.classList.add('gp'); }
+  if (!GP.on || GP.idx !== pad.index) { for (const i of Object.keys(GP.held)) gpRelease(i); GP.on = true; GP.idx = pad.index; GP.id = pad.id; GP.prev = []; GP.guard = true; document.body.classList.add('gp'); if (typeof plReset === 'function') plReset(); }   // buttons already down when a pad appears are ignored until let go
   if (!GP.told && P) gpFirst(pad);
   const ax = pad.axes[0] || 0, ay = pad.axes[1] || 0, m = Math.hypot(ax, ay);
-  if (m > GP_DEAD) { const k = Math.min(1, (m - GP_DEAD) / (1 - GP_DEAD - .05)) / m; GP.x = ax * k; GP.y = ay * k; } else { GP.x = 0; GP.y = 0; }
+  const gd = gpDead(); if (m > gd) { const k = Math.min(1, (m - gd) / (1 - gd - .05)) / m; GP.x = ax * k; GP.y = ay * k; } else { GP.x = 0; GP.y = 0; }
   const bv = j => { const b = pad.buttons[j]; return b ? (typeof b === 'object' ? b.pressed || b.value > .5 : b > .5) : false; };
-  GP.run = bv(6);
-  for (let j = 0; j < pad.buttons.length && j < 17; j++) { const now = bv(j), was = !!GP.prev[j]; if (now && !was) { GP.lastIn = performance.now(); GP.mode = 'pad'; gpPress(j); } else if (!now && was) gpRelease(j); GP.prev[j] = now; }
+  const val = j => { const b = pad.buttons[j]; return b ? (typeof b === 'object' ? Math.max(+b.value || 0, b.pressed ? 1 : 0) : +b || 0) : 0; };
+  const now = []; for (let j = 0; j < 17; j++) now[j] = j < pad.buttons.length && bv(j);   // the whole pad is read before anything runs
+  if (gpLayered()) { GP.run = false; plStep(pad, now, val); }   // controls C10: the layered layout (src/padlayers.js)
+  else {
+    GP.run = bv(6);
+    if (GP.guard) { GP.prev = now.slice(); GP.guard = false; }
+    for (let j = 0; j < 17; j++) { const was = !!GP.prev[j]; if (now[j] && !was) { GP.lastIn = performance.now(); GP.mode = 'pad'; gpPress(j); } else if (!now[j] && was) gpRelease(j); GP.prev[j] = now[j]; }
+  }
   const rx = pad.axes[2] || 0, ry = pad.axes[3] || 0, t = performance.now();   // right stick: the window highlight, with a repeat while held
-  if (m > GP_DEAD || Math.hypot(rx, ry) > GP_DEAD) { GP.lastIn = t; GP.mode = 'pad'; }
-  if (Math.hypot(rx, ry) > GP_RS) { const dx = Math.abs(rx) >= Math.abs(ry) ? Math.sign(rx) : 0, dy = dx ? 0 : Math.sign(ry); if (!GP.rs || t - GP.rsT > GP_REPEAT) { gpNav(dx, dy); GP.rsT = t; } GP.rs = 1; } else GP.rs = 0;
+  if (m > gd || Math.hypot(rx, ry) > gd) { GP.lastIn = t; GP.mode = 'pad'; }
+  if (Math.hypot(rx, ry) > gpRs()) { const dx = Math.abs(rx) >= Math.abs(ry) ? Math.sign(rx) : 0, dy = dx ? 0 : Math.sign(ry); if (!GP.rs || t - GP.rsT > GP_REPEAT) { gpNav(dx, dy); GP.rsT = t; } GP.rs = 1; } else GP.rs = 0;
   const sc = gpScope();
   if (GP.focus && (!document.contains(GP.focus) || !sc || !sc.contains(GP.focus))) {
     const old = GP.focus, same = sc && GP.skey === sc.id + ':' + (sc.dataset.kind || ''); GP.focus = null; if (old) old.classList.remove('gpf');
     const back = same ? gpRefind(sc) : null; gpSetFocus(back || null);
   } else if (!GP.focus && sc) { const a = gpAuto(sc); if (a) gpSetFocus(a); }
 }
-function gpLost() { for (const i of Object.keys(GP.held)) gpRelease(i); GP.on = false; GP.x = GP.y = 0; GP.run = false; GP.prev = []; gpSetFocus(null); document.body.classList.remove('gp'); }
+function gpLost() { for (const i of Object.keys(GP.held)) gpRelease(i); if (typeof plReset === 'function') plReset(); GP.on = false; GP.x = GP.y = 0; GP.run = false; GP.prev = []; gpSetFocus(null); document.body.classList.remove('gp'); }
 /* the walk intent from the stick, the same shape as the touch stick's (src/game.js moveIntent) */
 function gpIntent() {
   if (!GP.on || (!GP.x && !GP.y) || !P || P.dead || (typeof CHAT !== 'undefined' && CHAT.open)) return null;
@@ -124,6 +143,12 @@ for (const t of ['keydown', 'pointerdown']) document.addEventListener(t, e => { 
 const gpEsc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const gpKeyName = k => !k ? '' : k === ' ' ? 'Space' : k.length === 1 ? k.toUpperCase() : k;
 function gpHintRows(pad) {   // [[glyph, what]]
+  if (pad && gpLayered()) {   // controls C10: the diamonds show the actions; the hint only says how to reach them
+    const kind = typeof PANEL !== 'undefined' ? PANEL : null, open = document.getElementById('panel') && !document.getElementById('panel').hidden && kind;
+    if (open === 'loot') return [['A', 'Take'], ['X', 'Take all'], ['R-stick', 'Choose'], ['B', 'Close']];
+    if (open) return [['A', 'Press'], ['X', 'Bind the highlighted action'], ['R-stick', 'Choose'], ['B', 'Close'], ['L-stick', 'Walk']];
+    return [['L-stick', 'Walk (L3 runs)'], ['LT / RT', 'More actions'], ['RB / LB', 'Next hostile / friend'], ['LB + RB', 'Sets and windows'], ['Start', 'Options']];
+  }
   const k = (id, def) => gpKeyName(gpKey(id, def)) || '–', kind = typeof PANEL !== 'undefined' ? PANEL : null;
   const open = document.getElementById('panel') && !document.getElementById('panel').hidden && kind;
   if (open === 'loot') return pad ? [['A', 'Take'], ['X', 'Take all'], ['R-stick', 'Choose'], ['B', 'Close']] : [['Click', 'Take'], ['Esc', 'Close'], ['W A S D', 'Walk away']];
@@ -147,4 +172,4 @@ function gpHint() {
 addEventListener('gamepadconnected', () => { try { gpPoll(); } catch (_) { } });
 addEventListener('gamepaddisconnected', () => { try { gpPoll(); } catch (_) { } });
 { const base = resetInput; resetInput = function () { for (const i of Object.keys(GP.held)) gpRelease(i); GP.x = GP.y = 0; GP.run = false; return base.apply(this, arguments); }; }
-if (window.__SF) Object.assign(window.__SF, { gpHint, gpHintRows, GP, GP_MAP, GP_HELP, gpPoll, gpNav, gpScope, gpIntent, gpDeck });
+if (window.__SF) Object.assign(window.__SF, { gpHint, gpHintRows, GP, GP_MAP, GP_HELP, gpPoll, gpNav, gpScope, gpIntent, gpDeck, gpSetFocus, gpLayered });

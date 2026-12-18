@@ -76,7 +76,7 @@ function pdMean(cv) { const d = cv.getContext ? cv.getContext('2d').getImageData
 function pdLayerOnCanvas(L) { if (L.im.getContext) return L.im; const c = document.createElement('canvas'); c.width = L.w; c.height = L.h; c.getContext('2d').drawImage(L.im, 0, 0); return c; }
 /* a fist (or other layer with skin and cloth flags) for this item and character: tinted in the item's material, skin pixels in the skin tone (or a given glove colour), cloth in the shirt colour (or a given arm colour) */
 function pdWeaponPainted(L, k, it, look, glove, arm) {
-  const key = k + '|' + (it ? (it.id + (it.mat || '') + (it.sec || '')) : '') + '|' + look.skinTone + '|' + look.clothingColor + '|' + (glove || '') + '|' + (arm || ''); let c = PDA.tint.get(key); if (c) return c;
+  const key = k + '|' + (it ? (it.id + (it.mat || '') + (it.sec || '')) : '') + '|' + look.skinTone + '|' + look.clothingColor + (look.pdShirtHex || '') + '|' + (glove || '') + '|' + (arm || ''); let c = PDA.tint.get(key); if (c) return c;
   const B = typeof CCA !== 'undefined' && CCA.B && CCA.B[look.body === 'female' ? 'f' : 'm'];
   c = document.createElement('canvas'); c.width = L.w; c.height = L.h; const g = c.getContext('2d'); g.drawImage(L.im, 0, 0);
   try {
@@ -86,7 +86,7 @@ function pdWeaponPainted(L, k, it, look, glove, arm) {
     // a worn piece's colour goes on with the painted shading kept around the piece's own mean (so a dark gauntlet stays dark); a skin
     // tone or shirt colour keeps the painting's own brightness (measured against the painting's mean skin or linen)
     const recol = (mask, col, ref) => { if (!mask || !col) return; const lr = Math.max(1, ref); for (let i = 0; i < a.length; i += 4) { if (!mask[i]) continue; const l = pdLum([orig[i], orig[i + 1], orig[i + 2]]) / lr; for (let q = 0; q < 3; q++) a[i + q] = Math.min(255, col[q] * l); } };
-    const sk = ccHex((CR.SKIN_ID[look.skinTone] || CR.SKIN[1]).hex), cl = ccHex((CR.CLOTH_ID[look.clothingColor] || CR.CLOTHING[0]).hex);
+    const sk = ccHex((CR.SKIN_ID[look.skinTone] || CR.SKIN[1]).hex), cl = ccHex(look.pdShirtHex || (CR.CLOTH_ID[look.clothingColor] || CR.CLOTHING[0]).hex);   // an NPC's shirt: the wardrobe dye itself (pdCharOf)
     if (L.skin) recol(L.skin, glove || sk, glove ? own(L.skin) : B ? pdLum(B.skinMean) : 150);
     if (L.cloth) recol(L.cloth, arm || cl, arm ? own(L.cloth) : B ? pdLum(B.clothMean) : 170);
     g.putImageData(d, 0, 0);
@@ -136,17 +136,29 @@ function pdJewels(g, b, q) {
   if (q.ring && !q.hands) { const [x, y] = J.finger; bead(x, y, 1.6); }
   g.restore();
 }
+/* the cloth colours the world figure wears (drawPlayer3D: h3ClothTint, h3Whole), for anyone: the shirt in its dye (else the look's
+   shirt colour), the trousers in theirs, and a robe or hooded cloak colours both, as the world figure shows it */
+function pdDyes(ch) {   // asked of the world renderer itself (h3Whole, h3ClothTint with the character standing in for P), so the two cannot differ
+  const o = {}, hx = h => typeof h === 'string' && /^#[0-9a-f]{6}$/i.test(h) ? h.toLowerCase() : null, P0 = P;
+  if (typeof h3Whole !== 'function' || typeof HERO3D === 'undefined') return o;
+  try { P = Object.assign({ equip: {}, ghost: false }, { look: ch.look || {}, equip: ch.equip || {} });
+    const wh = h3Whole(), tn = h3ClothTint();
+    if (wh && wh.mode === 'robe') o.pdShirtHex = o.pdTrousHex = hx(wh.shirt) || undefined;   // a robe or a hooded cloak: the world figure is that cloth from the shoulders down
+    else { const s0 = tn && hx(tn.s), t0 = tn && hx(tn.t); if (s0) o.pdShirtHex = s0; if (t0) o.pdTrousHex = t0; }
+  } finally { P = P0; }
+  return o;
+}
 /* ch = { look, equip, ghost } → { canvas (300 × 420), missing: [names] } or null while the art decodes */
 function pdCompose(ch, onReady) {
   if (!pdArtLoad(onReady) || typeof ccPaperCanvas !== 'function') return null;
-  const look = SF.CREATION.normalizeLook(ch.look || {}), b = look.body === 'female' ? 'f' : 'm', hm = ch.equip && ch.equip.head && typeof HERO3D !== 'undefined' && HERO3D.helmets && HERO3D.helmets[ch.equip.head.id];
+  const look = Object.assign(SF.CREATION.normalizeLook(ch.look || {}), pdDyes(ch)), b = look.body === 'female' ? 'f' : 'm', hm = ch.equip && ch.equip.head && typeof HERO3D !== 'undefined' && HERO3D.helmets && HERO3D.helmets[ch.equip.head.id];
   const base = ccPaperCanvas(hm ? Object.assign({}, look, { hairStyle: 'bald' }) : look, onReady); if (!base) return null;   // under a helmet the painted hair is left off, so long hair never shows through the metal (the beard stays)
   const A = SF.PAPERDOLL_ART, T = PDA.L[b] || {}, plan = pdPlan(ch.equip, ch.royal);
   const c = document.createElement('canvas'); c.width = A.w; c.height = A.h; const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
   g.drawImage(base, 0, 0, A.w, A.h);
   g.globalCompositeOperation = 'destination-out'; for (const o of plan.layers) { const L = T[o.k]; if (L && L.er) g.drawImage(L.er, L.x, L.y); }   // slimmer armour: no linen sticking out
-  g.globalCompositeOperation = 'source-over'; const drawnL = {};
-  for (const o of plan.layers) { const L = T[o.k]; if (L) g.drawImage(drawnL[o.k.replace(/^[a-z]+_/, '')] = pdLayerCanvas(L, o.k, o.it), L.x, L.y); else plan.missing.push(SF.itemName ? SF.itemName(o.it) : o.k); }
+  g.globalCompositeOperation = 'source-over'; const drawnL = {}, hits = [];   // hits: what is drawn where, back to front, for the hover and tap tooltip (pdHitAt)
+  for (const o of plan.layers) { const L = T[o.k]; if (L) { const lc = drawnL[o.k.replace(/^[a-z]+_/, '')] = pdLayerCanvas(L, o.k, o.it); g.drawImage(lc, L.x, L.y); if (o.it) hits.push({ it: o.it, cv: lc, x: L.x, y: L.y }); } else plan.missing.push(SF.itemName ? SF.itemName(o.it) : o.k); }
   const q = ch.equip || {}, wf = q.weapon && PD_WOF[q.weapon.id], HW = wf && PDA.H && PDA.H[wf];
   if (HW) {   // the weapon hangs from the right hand (the viewer's left), closed into a fist round its grip: the worn glove's fist, else a bare one
     const hs = q.hands && PD_SET(q.hands.id), as = q.arms && PD_SET(q.arms.id), cs = q.chest && PD_SET(q.chest.id);
@@ -157,35 +169,47 @@ function pdCompose(ch, onReady) {
       const k = HW.len * (A.figh[b] || 400) / HW.h, wc = document.createElement('canvas'); wc.width = A.w; wc.height = A.h; const wg = wc.getContext('2d'); wg.imageSmoothingQuality = 'high';
       wg.drawImage(pdHeld(wf, q.weapon), FL.grip[0] - HW.grip[0] * k, FL.grip[1] - HW.grip[1] * k, HW.w * k, HW.h * k);
       if (FL.hull) { wg.globalCompositeOperation = 'destination-out'; wg.drawImage(FL.hull, FL.x, FL.y); }   // inside the fist only the fingers show
-      g.drawImage(wc, 0, 0);
+      g.drawImage(wc, 0, 0); hits.push({ it: q.weapon, cv: wc, x: 0, y: 0 });
       g.drawImage(pdWeaponPainted(FL, 'fist_' + fk, fit, look, null, null), FL.x, FL.y);   // the fingers over the grip, in the glove's material or the skin tone
     }
-  } else if (q.weapon && !pdWeapon(g, b, q.weapon, look)) plan.missing.push(SF.itemName ? SF.itemName(q.weapon) : q.weapon.id);
+  } else if (q.weapon) {   // drawn on a canvas of its own first, so a hover can find it
+    const wc = document.createElement('canvas'); wc.width = A.w; wc.height = A.h;
+    if (pdWeapon(wc.getContext('2d'), b, q.weapon, look)) { g.drawImage(wc, 0, 0); hits.push({ it: q.weapon, cv: wc, x: 0, y: 0 }); } else plan.missing.push(SF.itemName ? SF.itemName(q.weapon) : q.weapon.id);
+  }
   if (!ch.royal) pdJewels(g, b, q);
   if (ch.ghost) { const d = g.getImageData(0, 0, A.w, A.h), a = d.data; for (let i = 0; i < a.length; i += 4) { if (!a[i + 3]) continue; const l = (a[i] + a[i + 1] + a[i + 2]) / 3; a[i] = l * .7 + 40; a[i + 1] = l * .8 + 55; a[i + 2] = l + 80; a[i + 3] *= .7; } g.putImageData(d, 0, 0); }
-  return { canvas: c, missing: plan.missing };
+  return { canvas: c, missing: plan.missing, hits };
 }
 /* draw into a canvas; returns true when drawn (false: the art is still decoding, onReady runs when it is) */
 function pdPaint(cv, ch, onReady) {
   const r = pdCompose(ch, onReady); if (!r) return false;
   const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(r.canvas, 0, 0, cv.width, cv.height);
-  cv.dataset.missing = r.missing.join(', '); return true;
+  cv.dataset.missing = r.missing.join(', '); cv._pdHits = r.hits; cv._pdEquip = ch.equip || {}; return true;
 }
+/* which worn item is under a point of a painted doll (front first, by the drawn pixels), or null */
+function pdHitAt(cv, cx, cy) {
+  const hits = cv && cv._pdHits; if (!hits || !hits.length) return null; const r = cv.getBoundingClientRect(), A = SF.PAPERDOLL_ART; if (!r.width) return null;
+  const x = Math.floor((cx - r.left) * A.w / r.width), y = Math.floor((cy - r.top) * A.h / r.height);
+  for (let i = hits.length - 1; i >= 0; i--) {
+    const h = hits[i], lx = x - h.x, ly = y - h.y; if (lx < 0 || ly < 0 || lx >= h.cv.width || ly >= h.cv.height) continue;
+    if (!h.px) { try { let c = h.cv; if (!c.getContext) { c = document.createElement('canvas'); c.width = h.cv.width; c.height = h.cv.height; c.getContext('2d').drawImage(h.cv, 0, 0); }   // an untinted layer is still an image
+      h.px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; } catch (_) { h.px = null; continue; } }
+    if (h.px[(ly * h.cv.width + lx) * 4 + 3] > 40) return h.it;
+  }
+  return null;
+}
+const pdSlotOf = (equip, it) => Object.keys(equip || {}).find(s => equip[s] === it) || null;
 
-/* ---- someone else's paper doll: a read-only window (the classic double-click on a person) ---- */
-const PDW = { e: null, sig: '' };
+/* ---- someone else's paper doll: read-only windows (the classic double-click on a person). Several can be open at once (Asmax
+   2026-12-18: "at least 3"): up to PDW.max, the oldest closing to make room; each moves by its title bar and keeps its place
+   (winPos pdwin, pdwin2, ...), a new one opens down and left of the last so none hides another. Escape closes the newest. ---- */
+const PDW = { list: [], max: 4 };   // open windows, oldest first: { e, sig, el, slot }
 const pdIsPerson = e => !!e && e !== P && (e.kind === 'remote' || e.kind === 'ally' || e.adv || e.advOn || (e.kind === 'npc' && !!e.actorId) || (e.kind === 'mon' && !!e.actorId && SF.WARDROBE && !!SF.WARDROBE.resolve(e, wdCtx(e))));
 /* what another character looks like and wears (the same sources the world figure uses) */
-function pdCharOf(e) {
-  if (e.kind === 'remote') return { look: e.look, equip: e.equip, ghost: !!e.ghost, name: e.name, title: e.title || '' };
-  if (e.equip && (e.kind === 'ally' || e.adv || e.advOn)) {
-    const id = e.actorId || e.aid || e.name || 'ally', idt = SF.WARDROBE ? SF.WARDROBE.identityFor(id, {}) : null;
-    const look = idt ? wdLook(Object.assign({ palette: null }, idt, { body: e.kind === 'ally' ? 'female' : idt.body })) : SF.CREATION.defaultLook(e.kind === 'ally' ? 'female' : 'male');
-    return { look, equip: e.equip, ghost: !!e.ghost, name: e.name, title: e.title || (e.adv || e.advOn ? 'Adventurer' : '') };
-  }
-  const D = SF.WARDROBE && SF.WARDROBE.resolve(e, wdCtx(e)); if (!D) return null;
-  const look = wdLook(D); if (D.palette && D.palette.p) look.clothingColor = pdNearestCloth(D.palette.p);
-  return { look, equip: wdEquip(D), royal: e.role === 'king', ghost: false, name: e.name, title: e.title || pdRoleName(D.role, D.rank) };
+function pdCharOf(e) {   // the world figure's own source (n3Figure in src/npc3d.js): one object feeds both
+  const F = n3Figure(e); if (!F) return null;
+  const D = F.D, title = e.title || (e.adv || e.advOn ? 'Adventurer' : D ? pdRoleName(D.role, D.rank) : '');
+  return { look: F.look, equip: F.equip, royal: !!F.royal, ghost: !!e.ghost && e.kind !== 'npc', name: e.name, title };
 }
 const pdRoleName = (r, rank) => { const s = String(rank || r || '').replace(/[_-]+/g, ' ').trim(); return s ? s[0].toUpperCase() + s.slice(1) : ''; };
 function pdNearestCloth(hex) {   // the wardrobe's palette colour → the closest creator shirt colour (the painting's tunic recolour takes creator ids)
@@ -193,24 +217,98 @@ function pdNearestCloth(hex) {   // the wardrobe's palette colour → the closes
   let best = 'oatmeal', bd = 1e9; for (const c of SF.CREATION.CLOTHING) { const w = [1, 3, 5].map(i => parseInt(c.hex.slice(i, i + 2), 16)), d = w.reduce((s, x, i) => s + (x - v[i]) ** 2, 0); if (d < bd) { bd = d; best = c.id; } } return best;
 }
 function openPaperdoll(e) {
-  if (!pdIsPerson(e)) return false; PDW.e = e; PDW.sig = ''; renderPdWin(); if (typeof popOpen === 'function') popOpen('pdwin', closePaperdoll); if (typeof snd === 'function') snd('ui.open'); return true;
+  if (!pdIsPerson(e)) return false;
+  let w = PDW.list.find(x => x.e === e);
+  if (w) { if (typeof winRaise === 'function') winRaise(w.el.id); return true; }   // theirs is open already: bring it forward
+  if (PDW.list.length >= PDW.max) closePaperdoll(PDW.list[0].e);
+  const used = new Set(PDW.list.map(x => x.slot)); let slot = 0; while (used.has(slot)) slot++;
+  const prev = PDW.list[PDW.list.length - 1], el = document.createElement('div');
+  el.id = slot ? 'pdwin' + (slot + 1) : 'pdwin'; el.className = 'sfwin pdwin'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Paper doll'); document.body.appendChild(el);
+  el.addEventListener('click', ev => { if (ev.target.closest('[data-pdx]')) { ev.stopPropagation(); closePaperdoll(e); } });
+  w = { e, sig: '', el, slot }; PDW.list.push(w); renderPdWin(w); pdPlace(w, prev);
+  if (typeof popOpen === 'function') popOpen(el.id, () => closePaperdoll(e)); if (typeof snd === 'function') snd('ui.open'); return true;
 }
-function closePaperdoll() { if (!PDW.e) return; PDW.e = null; PDW.sig = ''; const el = $('#pdwin'); if (el) el.hidden = true; if (typeof popDrop === 'function') popDrop('pdwin'); if (typeof winClosed === 'function') winClosed('pdwin'); }
-function renderPdWin() {
-  let el = $('#pdwin'); const e = PDW.e;
-  if (!e) { if (el) el.hidden = true; return; }
-  if (!el) { el = document.createElement('div'); el.id = 'pdwin'; el.className = 'sfwin'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Paper doll'); document.body.appendChild(el);
-    el.addEventListener('click', ev => { if (ev.target.closest('[data-pdx]')) { ev.stopPropagation(); closePaperdoll(); } }); }
-  const ch = pdCharOf(e); if (!ch) return closePaperdoll();
+function closePaperdoll(e) {   // one person's, or every one with no argument
+  for (const w of PDW.list.filter(x => e === undefined || x.e === e)) {
+    PDW.list.splice(PDW.list.indexOf(w), 1); w.el.remove();
+    if (typeof popDrop === 'function') popDrop(w.el.id); if (typeof winClosed === 'function') winClosed(w.el.id);
+  }
+}
+function renderPdWin(w) {
+  if (!w) { for (const x of [...PDW.list]) renderPdWin(x); return; }
+  const e = w.e, el = w.el, ch = pdCharOf(e); if (!ch) return closePaperdoll(e);
   const sig = JSON.stringify([ch.name, ch.title, SF.CREATION.lookKey(SF.CREATION.normalizeLook(ch.look || {})), ch.ghost, !!ch.royal, Object.entries(ch.equip || {}).map(([k, i]) => i ? [k, i.id, i.material, i.sec, i.dye] : 0)]);
-  if (sig === PDW.sig && !el.hidden) return; PDW.sig = sig;
+  if (sig === w.sig) return; w.sig = sig;
   const worn = ch.royal ? [] : Object.entries(ch.equip || {}).filter(([, i]) => i && SF.ITEMS[i.id]);
-  el.innerHTML = `<div class="pdh sfh"><b>${esc(ch.name || 'Someone')}</b><button class="x" data-pdx aria-label="Close paper doll">×</button></div>
-    <div class="pdfig"><canvas id="pdwcv" width="300" height="420" role="img" aria-label="${esc((ch.name || 'Someone') + (ch.royal ? ' in royal armour, a crimson cape and a gold crown' : worn.length ? ' wearing ' + worn.map(([, i]) => SF.itemName(i)).join(', ') : ''))}"></canvas></div>
+  el.innerHTML = `<div class="pdh sfh"><b>${esc(ch.name || 'Someone')}</b><button class="x" data-pdx aria-label="Close ${esc(ch.name || 'this')} paper doll">×</button></div>
+    <div class="pdfig"><canvas width="300" height="420" role="img" aria-label="${esc((ch.name || 'Someone') + (ch.royal ? ' in royal armour, a crimson cape and a gold crown' : worn.length ? ' wearing ' + worn.map(([, i]) => SF.itemName(i)).join(', ') : ''))}"></canvas></div>
     <div class="pdname">${esc(ch.name || '')}${ch.title ? ' <span>' + esc(ch.title) + '</span>' : ''}</div>
-    <div class="pdworn">${worn.map(([, i]) => `<span title="${esc(SF.itemName(i))}">${bagIcon(i, 26)}</span>`).join('')}</div><p class="note pdmiss" id="pdwmiss"></p>`;
-  el.hidden = false; if (typeof winOpened === 'function') winOpened('pdwin');
-  const paint = () => { const cv = $('#pdwcv'); if (!cv || PDW.e !== e) return; if (pdPaint(cv, ch, paint)) { const m = $('#pdwmiss'); if (m) m.textContent = cv.dataset.missing ? 'Not painted yet: ' + cv.dataset.missing : ''; } };
+    <div class="pdworn">${worn.map(([sl, i]) => `<span data-tip="pd:${el.id}|${sl}" tabindex="0" role="button" aria-label="${esc(SF.itemName(i))}">${bagIcon(i, 26)}</span>`).join('')}</div><p class="note pdmiss"></p>`;
+  if (typeof winOpened === 'function' && !el.dataset.shown) { el.dataset.shown = '1'; winOpened(el.id); }
+  const paint = () => { const cv = el.querySelector('canvas'); if (!cv || !PDW.list.includes(w)) return; if (pdPaint(cv, ch, paint)) { const m = el.querySelector('.pdmiss'); if (m) m.textContent = cv.dataset.missing ? 'Not painted yet: ' + cv.dataset.missing : ''; } };
   paint();
 }
-function pdTick() { if (!PDW.e) return; if (!ents.includes(PDW.e)) return closePaperdoll(); if ((pdTick.n = (pdTick.n || 0) + 1) % 15 === 0) renderPdWin(); }   // gone (left, despawned, out of sight online) closes it; a change of gear repaints
+/* the audit (tests/paperdoll-smoke/npc_match.py): what the world figure draws against what the doll paints, slot by slot, for one
+   person; both come from n3Figure, so a difference here is a renderer gap, listed by kind. art: worn pieces with no painting yet. */
+const PD_CANON = s => s === 'ring' ? 'chain' : s === 'studded' ? 'leather' : s;
+function pdWorldMatch(e) {
+  const F = n3Figure(e); if (!F || F.royal) return null; const ch = pdCharOf(e); if (!ch) return null;
+  const P0 = P; let W;
+  try { P = Object.assign({ equip: {}, ghost: false }, { look: F.look, equip: F.equip });
+    const pcs = h3Pieces() || [], wh = h3Whole(), tn = h3ClothTint(), q = P.equip || {}, sets = {};
+    for (const j of pcs) { const m = /^piece_([a-z]+)_([a-z]+)$/.exec(j); if (m && !/^(common|work|cloth|boots|shoes)$/.test(m[1])) sets[m[2]] = m[1]; }
+    W = { sets, whole: wh ? wh.job : null, helm: n3HelmJob(q.head && q.head.id), shield: q.weapon && EQ.twoHanded(q.weapon) ? null : n3ShieldJob(q.shield && q.shield.id), weapon: !!h3Weapon(),
+      shirt: wh && wh.mode === 'robe' ? wh.shirt : tn && tn.s, trous: wh && wh.mode === 'robe' ? wh.shirt : tn && tn.t };
+  } finally { P = P0; }
+  const plan = pdPlan(ch.equip, ch.royal), dy = pdDyes(ch), sets = {}; let helm = null, shield = null;
+  for (const L of plan.layers) { let m = /^helm_(.+)$/.exec(L.k); if (m) { helm = 'helm_' + m[1]; continue; } m = /^shield_(.+)$/.exec(L.k); if (m) { shield = 'shield_' + m[1]; continue; } m = /^([a-z]+)_(chest|legs|arms|hands)$/.exec(L.k); if (m) sets[m[2]] = PD_CANON(m[1]); }
+  const wf = ch.equip.weapon && PD_WOF[ch.equip.weapon.id], Dl = { sets, helm, shield, weapon: !!(wf && SF.PAPERDOLL_ART && SF.PAPERDOLL_ART.held && SF.PAPERDOLL_ART.held[wf]),
+    shirt: dy.pdShirtHex || ((SF.CREATION.CLOTH_ID[ch.look.clothingColor] || {}).hex || '').toLowerCase(), trous: dy.pdTrousHex || null };
+  const diff = [], lc = h => h ? String(h).toLowerCase() : null;
+  for (const sl of ['chest', 'legs', 'arms', 'hands']) if (PD_CANON(W.sets[sl] || null) !== (Dl.sets[sl] || null)) diff.push(sl + ': world ' + (W.sets[sl] || 'cloth') + ', doll ' + (Dl.sets[sl] || 'cloth'));
+  if (W.helm !== Dl.helm) diff.push('head: world ' + W.helm + ', doll ' + Dl.helm);
+  if (W.shield !== Dl.shield) diff.push('shield: world ' + W.shield + ', doll ' + Dl.shield);
+  if (W.weapon !== Dl.weapon) diff.push('weapon: world ' + W.weapon + ', doll ' + Dl.weapon);
+  if (lc(W.shirt) && lc(W.shirt) !== lc(Dl.shirt)) diff.push('shirt colour: world ' + W.shirt + ', doll ' + Dl.shirt);
+  if (lc(W.trous) !== lc(Dl.trous)) diff.push('trousers colour: world ' + W.trous + ', doll ' + Dl.trous);
+  const art = W.whole && W.whole !== 'outfit_robe' ? [W.whole.replace('outfit_', '') + ' (world draws it, the doll has no painting yet)'] : [];
+  return { name: e.name, diff, art, missing: plan.missing };
+}
+globalThis.__PD = Object.assign(globalThis.__PD || {}, { match: pdWorldMatch, charOf: pdCharOf });
+/* where a paper doll window sits: where you left that one (src/ui-shell.js winFree), else down and left of the newest one open,
+   else the stylesheet's place at the top right */
+const pdKey = el => el.id;
+function pdPlace(w, prev) {
+  if (typeof winFreePlace === 'function' && winFreePlace(w.el, pdKey(w.el))) return;
+  if (!prev) return; const r = prev.el.getBoundingClientRect(), me = w.el.getBoundingClientRect();
+  const x = Math.max(4, Math.min(r.left - 28, innerWidth - me.width - 4)), y = Math.max(4, Math.min(r.top + 28, innerHeight - 60));
+  Object.assign(w.el.style, { left: Math.round(x) + 'px', top: Math.round(y) + 'px', right: 'auto' });
+}
+if (typeof winFree === 'function') winFree('.pdwin', '.pdh', pdKey, true);
+/* what is worn, by pointing at it (Asmax 2026-12-18: "when you press or mouseover weapon in paperdoll ... it should say what he have",
+   "armor too"): on your own painted doll and on anyone else's, hovering a worn piece shows its tooltip, a tap or click pins it, and
+   the gear icons under someone else's doll do the same (they take the keyboard and controller focus too). Your own pieces use the
+   Character window's keys (eq:<slot>); someone else's are pd:<window>|<slot>, read from what their window shows. */
+function pdTipKey(cv, it) {
+  const s = pdSlotOf(cv._pdEquip, it); if (!s) return null;
+  const win = cv.closest && cv.closest('.pdwin'); return win ? 'pd:' + win.id + '|' + s : P && P.equip[s] === it ? 'eq:' + s : null;
+}
+const pdDollCv = t => t && t.closest && (t.closest('.pdwin canvas') || (t.closest('#eqwin .eqfig') && document.getElementById('eqpaint')) || null);   // your own painted doll sits under the figure box, which takes the pointer
+{ let cur = null;
+  document.addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse') return; const cv = pdDollCv(e.target);
+    const key = cv ? (it => it && pdTipKey(cv, it))(pdHitAt(cv, e.clientX, e.clientY)) : null;
+    if (key === cur) return; if (cur && ITIP.key === cur && !ITIP.pin) hideTip(); cur = key;
+    if (key && !ITIP.pin) showTip(key, e.clientX, e.clientY);
+    if (cv) cv.style.cursor = key ? 'help' : '';
+  });
+  document.addEventListener('click', e => {   // after the page's own capture handler has closed any pinned tooltip
+    const cv = pdDollCv(e.target); if (!cv) return; const it = pdHitAt(cv, e.clientX, e.clientY), key = it && pdTipKey(cv, it); if (!key) return;
+    e.stopPropagation(); showTip(key, e.clientX, e.clientY, true);
+  });
+  document.addEventListener('focusin', e => { const t = e.target.closest && e.target.closest('.pdwin [data-tip]'); if (!t) return; const r = t.getBoundingClientRect(); showTip(t.dataset.tip, r.left, r.bottom, true); });
+}
+if (typeof tipItem === 'function') { const base = tipItem; tipItem = function (key) {   // someone else's worn piece, as their window shows it
+  const m = /^pd:([\w-]+)\|(\w+)$/.exec(key || ''); if (!m) return base(key);
+  const w = PDW.list.find(x => x.el.id === m[1]), ch = w && pdCharOf(w.e); return ch && ch.equip ? ch.equip[m[2]] || null : null; }; }
+function pdTick() { if (!PDW.list.length) return; for (const w of [...PDW.list]) if (!ents.includes(w.e)) closePaperdoll(w.e); if ((pdTick.n = (pdTick.n || 0) + 1) % 15 === 0) renderPdWin(); }   // gone (left, despawned, out of sight online) closes it; a change of gear repaints

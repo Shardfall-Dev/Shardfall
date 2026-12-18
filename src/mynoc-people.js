@@ -120,7 +120,9 @@ Object.assign(LIFE_LINES, {
   cartweigh: ['Put her on the scale.', 'Weigh it fair, Sabine.'], cartforge: ['Ore for the forge!'], cartwait: ['Waiting on the next load.'], deliver: ['Delivery!', 'Signed for, mind.'],
   forge: ['Hot iron waits for no one.'], fetch: ['More stock, right away.'], unload: ['Bars off the cart.'], parts: ['Brought you the pins, Brega.'], receive: ['That\'ll be the butcher.'],
   notice: ['New notice up.'], inspect: ['Props look sound.'], feed: ['Easy, girl.'], lead: ['Come on, then.'], rehearse: ['From the top…'], perform: ['This one\'s for the night crew.'],
-  drill: ['Guard up!', 'Again!'], mustercall: ['East face, the lot of you.', 'Mind the props in the north drift.', 'Full shift, no heroics.'], survey: ['Two rods and a span.'], tend: ['Clean linen, please.'], campfire: ['Pull up a log.', 'The road was long today.'], wait: ['Waiting on the weighing.'], wash: ['Ore dust gets into everything.', 'Hand me that pail.'] });
+  drill: ['Guard up!', 'Again!'], mustercall: ['East face, the lot of you.', 'Mind the props in the north drift.', 'Full shift, no heroics.'], survey: ['Two rods and a span.'], tend: ['Clean linen, please.'], campfire: ['Pull up a log.', 'The road was long today.'], wait: ['Waiting on the weighing.'], wash: ['Ore dust gets into everything.', 'Hand me that pail.'],
+  /* the fiddler's sets (mypDo 'perform' / 'rehearse'): a tune to a crowd, to an empty hall, and the rehearsal's stops; the server says the same (MP-04-02h) */
+  tune: ['♪ The Deep Seam Reel ♪', '♪ Lamps Along the Ridge ♪', '♪ Copper and Coal ♪'], emptyhall: ['♪ …to an empty hall ♪'], again: ['♪ …no, again. ♪', '♪ From the top. ♪'] });
 Object.assign(LIFE_COL, { apprentice: '#6a4a2a', courier: '#5a6a4a', carter: '#4a4a52', crewA: '#4a4a52', crewB: '#4a4a52', foreman: '#5a5a4a', recruit: '#6a3a2a', surveyor: '#5a5a6a',
   orderly: '#d8d0c0', caravaner: '#7a5a1a' });
 LIFE_ITEM.crewA = LIFE_ITEM.crewB = 'ore';
@@ -276,7 +278,7 @@ function mypDo(e, g, dt) {
       if (near && L.prof === 'veteran' && GT > (L.sayAt || 0)) { L.sayAt = GT + 18; say(e, pick(LIFE_LINES.drill)); } else if (near && L.prof === 'recruit' && (e.id + Math.floor(GT)) % 9 === 0) sndAt('swing.hammer', e, { gain: .3 }); return true; }
     case 'perform': case 'rehearse': {
       if (GT < (L.stepAt || 0)) return true; L.stepAt = GT + 20; MYP.events.sets++;
-      if (near) { const aud = LIFE.npcs.filter(o => o !== e && !o.gone && o.life.doing === 'social' && dist(o, e) < 8).length; say(e, g.act === 'perform' ? (aud ? pick(['♪ The Deep Seam Reel ♪', '♪ Lamps Along the Ridge ♪', '♪ Copper and Coal ♪']) : '♪ …to an empty hall ♪') : pick(['♪ …no, again. ♪', '♪ From the top. ♪'])); }
+      if (near) { const aud = LIFE.npcs.filter(o => o !== e && !o.gone && o.life.doing === 'social' && dist(o, e) < 8).length; say(e, pick(g.act === 'perform' ? (aud ? LIFE_LINES.tune : LIFE_LINES.emptyhall) : LIFE_LINES.again)); }
       return true; }
     case 'muster': {
       if (GT < (L.stepAt || 0)) return true; L.stepAt = GT + 30;

@@ -6,7 +6,7 @@ rows: [C2, B3, A6, E14, B9]
 sources: [docs/website/FEATURE_STATUS.md, src/creation.js, src/rules.js]
 checked: v0.309
 wiki: [getting-started, skills]
-description: Bow, tracks and a campfire.
+description: The hunter in Anniabreen Online: how to start with a bow, follow tracks, skin and cook what you kill, and make camp in the wilds.
 ---
 
 # The hunter

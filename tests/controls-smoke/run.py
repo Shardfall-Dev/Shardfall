@@ -25,7 +25,7 @@ with sync_playwright() as p:
     pg.evaluate("o => __CC.quick(o)", {'name': 'Walker', 'template': 'swordsman'}); pg.wait_for_timeout(900)
     ev = pg.evaluate
     check(ev('() => __SF.SF.MOVE_SCALE') == 1.0 and ev('() => SF_MOVEMENT.MOVE_SCALE') == ev('() => __SF.SF.MOVE_SCALE'), 'one world speed constant, shared with the online movement step')
-    check(ev('() => __SF.SF.SPRINT_DRAIN') == 5, 'sprint drains 5 stamina a second')
+    check(ev('() => __SF.SF.SPRINT_DRAIN') == 0.4, 'running drains 0.4 stamina a second (owner 12-18: classic, weight is the limit)')
     spot = ev(OPEN); check(spot is not None, 'found an open stretch of ground', spot); ev(CALM); pg.wait_for_timeout(300)
     ps = lambda: ev("() => { const s = __SF.screenOf(__SF.P); return [s.x, s.y]; }")
     pos = lambda: ev("() => [__SF.P.x, __SF.P.y, __SF.P.speed, __SF.P.stam, __SF.GT]")
@@ -48,7 +48,7 @@ with sync_playwright() as p:
     sx, sy = fresh(); pg.mouse.move(min(1270, sx + 560), sy); pg.wait_for_timeout(100)
     pg.keyboard.down('Shift'); pg.wait_for_timeout(250); r0 = pos(); pg.wait_for_timeout(1000); r = pos(); pg.keyboard.up('Shift')
     check(abs(rate(r0, r) - 5.3) < .4, 'Shift + right button runs at 5.3 tiles a second', rate(r0, r))
-    sp = (r0[3] - r[3]) / (r[4] - r0[4]); check(4 < sp < 6, 'running costs about 5 stamina a second', sp)
+    sp = (r0[3] - r[3]) / (r[4] - r0[4]); check(0.3 < sp < 0.5, 'running costs about 0.4 stamina a second', sp)
     # the pointer steers while held
     sx, sy = ps(); pg.mouse.move(sx, sy + 220); pg.wait_for_timeout(500); y0 = ev("() => __SF.screenOf(__SF.P).y"); pg.wait_for_timeout(400)
     check(ev("() => __SF.screenOf(__SF.P).y") >= y0 - 1 and pos()[2] > 3, 'moving the pointer while holding steers the walk', pos()[2])
@@ -86,7 +86,7 @@ with sync_playwright() as p:
     check(red_px() < arm_red / 3, 'disarming removes the outline', red_px())
     # v0.90: windows keep the action buttons on screen and never take WASD away
     ev(OPEN); ev(CALM); ev("() => __SF.openPanel('bag')"); pg.wait_for_timeout(300)
-    vis = ev("() => ['#b-run', '#b-war', '#b-atk', '.slot'].every(s => { const e = document.querySelector(s), r = e.getBoundingClientRect(); const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return getComputedStyle(e).display !== 'none' && r.width > 0 && !!top && e.contains(top); })")
+    vis = ev("() => ['#b-run', '#b-war', '#b-atk', '#abar .abs'].every(s => { const e = document.querySelector(s), r = e.getBoundingClientRect(); const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return getComputedStyle(e).display !== 'none' && r.width > 0 && !!top && e.contains(top); })")
     check(vis, 'with the backpack open Sprint, Peace, Attack and the hotbar stay visible and on top')
     a = pos(); pg.keyboard.down('d'); pg.wait_for_timeout(700); pg.keyboard.up('d'); m = pos()
     check(((m[0] - a[0]) ** 2 + (m[1] - a[1]) ** 2) ** .5 > 1.5, 'WASD walks with the backpack open', [a, m])

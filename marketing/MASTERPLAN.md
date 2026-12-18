@@ -5,7 +5,7 @@ It is kept up to date the same way as the code: one PR per change, nothing publi
 
 **Central message:** *Remember when MMORPGs were worlds, not theme parks?*
 
-**Release message (binding until the owner says otherwise):** *Coming December 2026.* No exact day, no price, no platform
+**Release message (binding until the owner says otherwise):** *Coming soon™.* No exact day, no price, no platform
 store, no player numbers (see [FEATURE_TRUTH.md](FEATURE_TRUTH.md)).
 
 ## Files in this folder
@@ -138,7 +138,7 @@ Claude never posts, sends, signs up, follows, comments or contacts anyone on its
 | M2 | Public contact address for press and creators | `press@anniabreen.com` (forwarded to the owner) once the domain is live | Press kit, outreach |
 | M3 | Developer name shown publicly | An independent studio name, or the owner's chosen handle | Press kit, store pages |
 | M4 | How to describe AI-assisted development and AI-generated art if asked (Steam requires an AI disclosure on its store page) | Be honest and brief when asked; do not lead with it; never claim hand-made art for generated pieces | Press kit, store page, AMAs |
-| M5 | Launch date and what launches (public realm, offline only, or a playtest) | Announce only when the realm is ready; keep "Coming December 2026" until then | Phase D |
+| M5 | Launch date and what launches (public realm, offline only, or a playtest) | Announce only when the realm is ready; keep "Coming soon™" until then | Phase D |
 | M6 | Analytics on the website | Cloudflare Web Analytics (no cookies, no banner, free) once on Cloudflare | Weekly report |
 | M7 | Playtest sign-up channel | A Discord role plus a short form on the website, no personal data beyond an email | Phase C |
 | M8 | Budget for paid promotion | None at launch; revisit with the first weekly report | — |

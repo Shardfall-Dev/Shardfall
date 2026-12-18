@@ -3,6 +3,7 @@
 # B closes, D-pad down bandages, View the map, the right stick moves a highlight through a window and A presses it (Handheld
 # interface size), the Options key page lists the buttons, and a Steam Deck's own controller on a 1280 × 800 screen picks
 # Handheld once.
+# (controls C10: since the layered layout became the default, this file switches to Legacy first; tests/gamepad-smoke/layers.py checks layers)
 # usage: python3 tests/gamepad-smoke/run.py Shardfall_vX.html [/path/to/chrome] [--shots DIR]
 import sys, os, json
 from playwright.sync_api import sync_playwright
@@ -26,6 +27,7 @@ def run(pg):
   panel = lambda: ev("() => document.getElementById('panel').hidden ? null : document.getElementById('panel').dataset.kind")
   pos = lambda: ev("() => [__SF.P.x, __SF.P.y]")
   ev("o => __CC.quick(o)", {'name': 'Pad', 'town': 'abeerdoom', 'greenhand': True}); pg.wait_for_timeout(1200)
+  ev("() => __SF.plSetLayout('legacy')"); pg.wait_for_timeout(100)   # controls C10: this file checks the Legacy layout; tests/gamepad-smoke/layers.py checks the layered one
   check(ev("() => __SF.GP.on"), 'the controller is seen')
   check(ev("() => [...document.querySelectorAll('#log div')].some(d => /Controller ready/.test(d.textContent))"), 'the log says how the controller plays')
   # walking
@@ -131,4 +133,8 @@ with sync_playwright() as p:
   check(pg.evaluate("() => __SF.uiScale() === 1"), 'a size the player chose is kept')
   ctx.close(); br.close()
 check(not errs, 'no page errors', errs[:3])
+# controls C10: the layered layout (its own file, run from here so CI needs no new line)
+import subprocess
+r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'layers.py'), f, chrome] + (['--shots', shots] if shots else []))
+check(r.returncode == 0, 'tests/gamepad-smoke/layers.py passes')
 print('ALL PASS' if not fails else '%d FAILED' % len(fails)); sys.exit(1 if fails else 0)

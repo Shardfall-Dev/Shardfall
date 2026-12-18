@@ -15,6 +15,8 @@
 # two hours with its owner bonds at its next meal; a bonded pet that dies leaves its spirit (saved on the character, still a
 # follower), which a vet with 80 / 80 calls back with a bandage or which can be let go; Discordance (Enticement's second song) lowers a
 # creature's attack, defence, armour and blows for a while; the target frame's Lullaby / Entice / Provoke / Discord buttons work.
+# Pets that grow (SK.PET_GROW, docs/design/PET_TRAINING.md): a pet learns fighting, defence, tactics and toughness only from worthy
+# wild creatures, an unbonded one up to half its limit; the fighter reads the grown numbers, Animal Lore tells of it, the save keeps it.
 # usage: python3 tests/pet-smoke/run.py Shardfall_vX.Y.html [/path/to/chrome]
 import sys, os
 from playwright.sync_api import sync_playwright
@@ -156,6 +158,26 @@ DEPTH = """() => { const S = __SF, P = S.P, out = {}, SK = S.SF.SK, { addEnt, MO
   out.buttons = ['peace', 'entice', 'provoke', 'discordance', 'callpet', 'freepet'].every(i => !!S.ABIL[i]);
   S.rmEnt(orc);
   return out; }"""
+GROW = """() => { const S = __SF, P = S.P, out = {}, SK = S.SF.SK, G = S.petGrowDev, MON = S.MON, { addEnt } = S.stableDev;
+  for (const e of S.ents.slice()) if (e.kind === 'pet') S.rmEnt(e);
+  const pet = addEnt({ kind: 'pet', type: 'boar', name: 'your boar', x: P.x + .8, y: P.y, hp: MON.boar.hp, max: MON.boar.hp, state: '', home: { x: P.x, y: P.y }, order: 'follow', slots: 1, target: null, loyal: 10, fedAt: S.GT, bondAt: S.GT, bonded: false });
+  const rat = S.spawnMon('rat', 2, 0), deer = S.spawnMon('deer', 2, 1); deer.hp = deer.max = 9999; rat.hp = rat.max = 9999;
+  const base = S.fighter(pet).atk; S.setRng(() => .001);
+  for (let i = 0; i < 6; i++) { S.strikeOne(pet, rat); S.strikeOne(rat, pet); pet.hp = pet.max; }
+  out.ratTeachesNothing = !pet.gr;
+  const n0 = S.LOG.length; S.strikeOne(pet, deer); S.strikeOne(deer, pet);
+  out.learned = !!pet.gr && pet.gr.a === 1 && pet.gr.t === 2 && pet.gr.d === 1 && pet.gr.h === 1 && pet.max === MON.boar.hp + 1;
+  out.told = S.LOG.slice(n0).some(l => /grows more skilled at fighting/.test(l.t || l));
+  S.strikeOne(pet, deer); out.onceAMinute = pet.gr.a === 1;
+  for (let m = 0; m < 300; m++) { S.skipGT(SK.PET_GROW.cd); pet.hp = pet.max; S.strikeOne(pet, deer); S.strikeOne(deer, pet); }
+  const half = SK.growCaps(MON.boar, false);
+  out.halfUnbonded = ['a', 'd', 't', 'h'].every(k => pet.gr[k] === half[k]);
+  out.fighterGrown = S.fighter(pet).atk === base + half.a / 10 && S.fighter(pet).range[1] === Math.round(MON.boar.dmg[1] * (1 + half.t / 1000));
+  pet.bonded = true; S.skipGT(SK.PET_GROW.cd); S.strikeOne(pet, deer); out.bondedLearnsOn = pet.gr.a === half.a + 1;
+  S.P.skills.animallore.v = 1000; const n1 = S.LOG.length; S.P.cdA = {}; G.loreUse(pet); out.lore = S.LOG.slice(n1).some(l => /fighting \\+\\d+\\.\\d.*of what it can learn/.test(l.t || l));
+  const sv = S.saveData(), row = sv.pets.find(r => r.type === 'boar'); out.saved = !!row && row.gr && row.gr.a === pet.gr.a && row.gr.h === pet.gr.h;
+  S.setRng(null); S.rmEnt(rat); S.rmEnt(deer); S.rmEnt(pet);
+  return out; }"""
 PILE = """() => { const S = __SF, P = S.P, out = {}, SK = S.SF.SK, SF = S.SF, D = S.stableDev, { ACT } = D;
   const rolf = S.ents.find(e => e.kind === 'npc' && /Rolf/.test(e.name));
   for (const e of S.ents.slice()) if (e.kind === 'pet' || e.kind === 'corpse') S.rmEnt(e);
@@ -220,6 +242,9 @@ with sync_playwright() as p:
   out = pg.evaluate(DEPTH)
   for k in ['slots', 'slotRefused', 'tooSoon', 'bondSaved', 'bonded', 'ghost', 'ghostSaved', 'reviveNeedsSkill', 'reviveNeedsBandage', 'reviving', 'revived', 'freed', 'unbondedGone', 'discorded', 'once', 'wearsOff', 'buttons']:
     ok = out.get(k) is True; fails += not ok; print(('ok   ' if ok else 'FAIL ') + 'pet depth: ' + k + ('' if ok else ' ' + str(out)))
+  out = pg.evaluate(GROW)
+  for k in ['ratTeachesNothing', 'learned', 'told', 'onceAMinute', 'halfUnbonded', 'fighterGrown', 'bondedLearnsOn', 'lore', 'saved']:
+    ok = out.get(k) is True; fails += not ok; print(('ok   ' if ok else 'FAIL ') + 'pets that grow: ' + k + ('' if ok else ' ' + str(out)))
   for e in errs: fails += 1; print('FAIL page error: ' + e)
   b.close()
 print('ALL PASS' if not fails else f'{fails} FAILED'); sys.exit(1 if fails else 0)

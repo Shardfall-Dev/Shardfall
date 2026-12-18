@@ -30,6 +30,8 @@ async function take(s, aspect) {
     const lo = s.loadout ? loadout(s.loadout) : null;
     await c.newHero(Object.assign({ name: 'Aldric', template: 'swordsman', town: 'abeerdoom' }, lo ? { name: lo.name, template: lo.template, look: lo.look } : {}, s.hero || {}));
     await c.seed(s.seed || ep.seed || 7);
+    // a tall take is a phone in portrait: keep the game's "Turn your phone sideways" gate out of the footage (a player can wave it away too)
+    await c.eval(() => { const st = document.createElement('style'); st.textContent = '#rot{display:none !important}'; document.head.appendChild(st); });
     if (lo) { const r = await c.dress(lo); const bad = r.filter(x => x.error || x.worn === false); if (bad.length) console.warn(s.id, 'loadout problems', JSON.stringify(bad)); }
     for (const e of s.pre || []) await c.eval(e);
     if (s.at) await c.tp(s.at[0], s.at[1]);

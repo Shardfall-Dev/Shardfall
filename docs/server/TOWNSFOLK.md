@@ -126,8 +126,8 @@ whose house has an upper floor sleep in its bedroom; everyone else sleeps at hom
 
 ## Mynoc's routines (MP-04-02f)
 
-As offline (`src/mynoc-people.js` `mypDo`), for the Mynoc townsfolk who live online (those who keep a counter, Brega the
-forgemistress, Gorm the veteran and Lark the fiddler among them, stand at their posts and have no routine online):
+As offline (`src/mynoc-people.js` `mypDo`), for the Mynoc townsfolk who live online (those who keep a counter stand at their posts;
+Brega the forgemistress, Gorm the veteran and Lark the fiddler do their routines there since MP-04-02h, below):
 
 - Jory, the forge apprentice, in a `fetch` block walks between the rack at the forge's door and the hearth's side, 10 to 13 s at
   each (by id). The two spots are the game's `mypFetchSpots`, exported as `people[].steps.fetch`. Only while someone sees him:
@@ -160,6 +160,31 @@ As offline (`src/abeerdoom-life.js` `ablDo` `stroll`, `dock`, `tend`, `serve`):
   `tend`, `serve`) if a character is within 16 m, then nothing for 40 s.
 - The porters' round was already online (MP-04-02d). Abeerdoom's patrol guards and shift changes wait for law (MP-04-03).
 
+## The keepers' routines (MP-04-02h)
+
+Offline (`src/mynoc-people.js` `mypDo`) three of Mynoc's keepers have a routine of their own: Brega the forgemistress works the
+forge, Veteran Gorm Ashby calls the drill in the practice yard and Lark the fiddler rehearses and plays his sets. Online they keep a
+counter (Server Economy v1), and a counter stays open all day, as an old-school vendor's does: they never walk off to a meal or to
+bed. In the blocks of their day that are a routine they do it at their post (`server/src/world/keepers.ts`):
+
+- `townsfolk.json` `keepers` (`src/online.js onKeeperRoutines`): `{ key, name, town, blocks, steps? }`, the counter's post key,
+  only the routine's blocks `[from, to, act]` (forge, drill, rehearse, perform), and Brega's round `steps.forge`: the hearth, the
+  anvil and the slack tub in mypDo's order, each `[x, y, seconds there, 1 for the hammer]` (7, 12 and 7 s). A spot a character
+  could not stand on is moved to the nearest point within 1 m that one can; the slack tub has none, so for that step she stays at
+  the anvil, as mypDo does when it cannot go there. A bad file stops the boot.
+- Brega, in a forge block while anyone sees her, walks her round at the townsfolk's pace. The way between two spots is found once
+  on the ground (a breadth-first search on a half-metre grid within 8 m of her post, string-pulled) and walked; a wall of magic in
+  her way stops her where she is. On reaching the anvil she swings (`folk { nid, act: 'forge', doing, swing: 1 }`; the page plays
+  the lunge and the smith's ring). While a living character stands within reach of her counter (4.5 m) she stops and serves where
+  she stands: the counter is wherever she is (`world.ts keeperAt`, the reach check uses her body). Out of the forge, or seen by
+  nobody, she is back at her post.
+- The veteran, in a drill block while seen, swings every 4-6 s (`folk { …, swing: 1 }`) and calls the drill (`drill` lines) at most
+  every 18 s to a character within 16 m.
+- The fiddler, in a rehearse or perform block, says a line every 20 s when a character is within 16 m: the rehearsal's stops
+  (`again`) in the afternoon; at night a tune (`tune`) when townsfolk at their evening (doing `social`) stand within 8 m, else
+  `emptyhall`. The three kinds of line are now in the game's `LIFE_LINES`, used by mypDo and exported with the others.
+- Nothing is saved: a restart puts every keeper at the post.
+
 ## What the page is told
 
 - `actor.enter` kind `folk`: `{ nid, x, y, sect, speed, id, name, role, prof, town, hx, hy, act, doing }` (`id` the actor id, `hx, hy`
@@ -175,8 +200,8 @@ take no orders: a tap passes them by.
 ## Not yet
 
 - Being hunted: creatures do not attack townsfolk online (they only take fright and shelter, MP-04-02b).
-- The routines of Mynoc's keepers (Brega's forge, the veteran's calls, the
-  fiddler's sets): they stand at the place their block names, or at their counter. The clerk's noticeboard and the shift board.
+- Keepers walking their whole day (meals, home, bed): online a keeper keeps the counter all day (MP-04-02h does their routines at
+  the post). The clerk's noticeboard and the shift board.
 - Any stair other than an upper floor's (no townsperson's day takes them into a dungeon).
 - Dying, being robbed or healed (needs law and the PvP contract).
 
@@ -195,3 +220,8 @@ their hands from the realm's nodes, the run, the sale and back to work, nothing 
 as `trade`; a porter's legs in order and a crate down at the market drop. MP-04-02e: the floors and beds in the export, the three
 lodgers a bed each at the King's Rest, a bed on no floor stops the boot; unseen, the sleepers are upstairs at night and down by day;
 seen from the landing, a lodger comes up the stair to bed and goes down it in the morning.
+`tests/server/unit/keepers.test.ts` (MP-04-02h): the export (the three keepers at counters, their blocks, Brega's round with a
+walkable way between every two spots, a bad file stops the boot); nobody online, every keeper at the post all day; Brega watched in
+the forge hours leaves her post, reaches the anvil, swings there, stays within 6 m and is back after the forge; a customer at her
+counter holds her round and the counter opens; the veteran's swings and calls; the fiddler's rehearsal and night lines, none out of
+earshot.

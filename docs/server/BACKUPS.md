@@ -94,6 +94,39 @@ and a local stand-in for R2. The rules it follows:
 - **Drill monthly**, and after any change to the schema: run `npm run db:drill` against a scratch database, and write the
   date and the time it took in the table below. A backup that has never been restored is not yet a backup.
 
+## Player property drill (PL-02-04)
+
+`tests/server/property-restore.test.ts` runs with every server change (`npm run test:server`, CI job Server). It proves that a
+restore gives players back exactly what they owned, not only that the tables match:
+
+1. A realm is filled as players fill it: gold and goods in backpacks and banks (GM grants, so every coin is journalled), a
+   katana wielded, trained skills and stats, two pets (a bonded hound and a pack horse carrying cargo), a cottage with a locked
+   down good and a secure container with goods inside, a hired vendor with two goods on sale, one bought by another player.
+2. `backup` runs while the server is up; `restore` puts it into an empty database.
+3. Every character (stats, skills, pets), every item (container, slot, quantity, properties), every house and its storage, the
+   `vendors`, `ground` and `contracts` rows and the economy audit (sources, sinks, supply, gold that exists) are read back from
+   the restored database and must be identical, field for field. A difference names the row that moved.
+4. A fresh server boots on the restored database. The owner and the buyer sign in again: every item and both pets are back
+   (the pets stand in the world), the house stands with its 3 stored things, the vendor with its good and its 40 gold. A sale
+   on the restored vendor moves 75 gold once, and the supply audit still balances to the coin.
+5. A tamper check proves the comparison is not blind: one coin in a bank, one pet's loyalty, one stored good or one coin of
+   vendor takings changed after a restore each fail the comparison by name.
+
+Set `PROPERTY_DRILL_REPORT=/path/report.json` to write the timings. Sizes for planning, measured in the cloud sandbox (4 cores,
+PostgreSQL 16 on the same machine, 2026-12-16; a hosted restore adds the download and the network to the database):
+
+| Data | Dump | Backup | Restore + compare | Server boot on it |
+| --- | --- | --- | --- | --- |
+| The drill realm: 3 characters, 30 items, a house, a vendor | 131 KB | 0.19 s | 0.21 s | 0.31 s |
+| 5,000 characters, 200,000 items (pets, skills, bank and pack rows), 68 MB database | 9.6 MB | 2.2 s | 3.1 s | not measured |
+
+What this means for recovery, from these numbers: restoring the data itself takes seconds at launch sizes, so the recovery
+time is set by the people and steps around it (noticing, fetching and decrypting the copy, pointing the server at the restored
+database: RUNBOOKS.md). The data that can be lost is everything since the last good copy: up to 24 hours with the daily backup
+alone, less when a pre-deploy copy is newer. Shorter loss windows need Supabase point-in-time recovery, which is a paid add-on
+and the owner's decision. The hosted drill (`.github/workflows/backup.yml`, monthly) measures the real numbers once backups are
+switched on.
+
 ## Drill log
 
 A hosted realm's drill without the off-site copy: Actions → **Ops probe and restore drill** → target, job `drill` (the
@@ -105,3 +138,5 @@ production environment asks the owner to approve the run). It reads the realm's 
 | 2026-12-12 | cloud sandbox, `server/deploy/backup-offsite.sh` round trip (verify-full TLS, age, stand-in bucket) | 14 tables | 240 ms, 60 KB (72 KB encrypted) | 202 ms | identical |
 | 2026-12-16 | **hosted:** staging realm (Supabase test project, session pooler, `no-verify` TLS) → empty PostgreSQL 17 on a GitHub runner, `.github/workflows/ops-probe.yml` run 49925560784 | 14 tables, 254 rows, 0 characters (empty realm, living world and journal only) | 15.8 s, 141.6 KB | 93 ms | identical |
 | 2026-12-11 | `tests/server/backup.test.ts` (runs in CI with every server change) | a live server, one character, the ground, a writer committing during the dump | about 0.3 s | about 0.3 s | identical; server boots on it, audit balances |
+| 2026-12-16 | `tests/server/property-restore.test.ts` (CI, every server change) | 3 characters with banks, gear, skills, pets, a house with storage, a vendor with goods | 0.19 s, 131 KB | 0.21 s | identical property field for field; server boots on it, sale works, audit balances |
+| 2026-12-16 | cloud sandbox, PostgreSQL 16, bulk realm | 5,000 characters, 200,000 items | 2.2 s, 9.6 MB | 3.1 s | identical |

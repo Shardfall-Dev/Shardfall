@@ -20,7 +20,7 @@
    (ledger.ts heldGold), so the audit balances per vendor as it does per character. */
 import crypto = require('node:crypto');
 import HS = require('../../../shared/housing');
-import { publicItem } from './items';
+import { publicItem, shownItem } from './items';
 import adapter = require('../../../shared/game-rules-adapter');
 import type { Keeper } from './economy';
 
@@ -62,7 +62,7 @@ export function wageOf(v: Vendor) { return HS.vendorWage([{ price: Math.max(v.pe
 export function notePeak(v: Vendor) { v.peak = Math.max(v.peak || 0, listed(v.goods)); }
 
 /* what a buyer sees: each good with its price and description (never the owner's ids) */
-export function goodsView(v: Vendor) { return v.goods.map(g => Object.assign(publicItem(g.it), { price: g.price, desc: g.desc })); }
+export function goodsView(v: Vendor, SF?: any, viewer?: string) { return v.goods.map(g => Object.assign(SF ? shownItem(SF, g.it, viewer) : publicItem(g.it), { price: g.price, desc: g.desc })); }
 
 export class VendorBook {
   readonly byId = new Map<string, Vendor>();

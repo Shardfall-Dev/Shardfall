@@ -34,6 +34,66 @@ world every minute and at shutdown, restored at boot. The time the server was do
 `NODES.keep` (30 000) nodes are kept; past that the least recently used ones that are not waiting for a refill are forgotten
 (they come back full, as a new generation). The nobody-online test holds: nodes need no pulse, only their refill time.
 
+## Busy ground
+
+A node still runs dry and you still move on, as in the old game. What changes online is how soon a spent node comes back when many
+people work the same stretch of land (`server/src/world/regrowth.ts`; the 12-18 staging hour of 100 load bots on v0.321 had its
+gatherers almost idle by the last quarter: a grade 1 face holds 8 strokes, about 20 s of one miner's work, then rests 120 s).
+
+- The land is cut into 32 m cells; the ground around a node is its cell and the eight around it (about 100 m a side, as far as a
+  gatherer walks to the next node).
+- **Supply**: what that ground gives by itself, in yielding strokes a second: the sum over its nodes of the same kind and grade of
+  stock / refill (`SF.REGIONS`, a dungeon level's own stock, 6 to 11 for forage over 300 s). Worked out once a cell from the layer.
+- **Demand**: the characters working that ground now, each counted once (where it last started or made a stroke, within 180 s, so a
+  crowd standing at spent nodes still counts), times what one gatherer draws (`CROWD.draw`: 0.33 yielding strokes a second for
+  mining and lumberjacking, 0.6 for forage). Townsfolk do not count; their strokes take the same refill time.
+- A node that runs dry refills in its region's time divided by the speed-up `demand × 1.5 / supply`, never below 1 (one gatherer
+  alone always gets the region's time, as offline) and never above `CROWD.max` (6), and never sooner than 20 s.
+
+Economy: one gatherer still yields at most what one gatherer alone on fresh ground yields (a stroke takes its time), which is the
+rate `tools/economy/shop_purses.py` and the economy sim already count for every miner, and a ground as a whole gives at most 6 times
+its own supply. Nothing new is made: no extra stock, no bigger yields, no new nodes; spent nodes come back sooner only while the crowd
+is there. Heads are not saved; a node's refill time is decided when it runs dry and saved with it as before.
+
+`node --import tsx tools/economy/gather_crowd.ts [--heads 100] [--before]` plays a crowd for an hour on the real layer (the Quay
+faces the load bots work, the King's Mine and the woods west of Abeerdoom, one third each), with the server's own nodes, and
+checks that every ground still yields at least half the lone rate a head in the last quarter, that no head beats a gatherer
+alone, and that no ground gives over 6 times its supply. 100 gatherers, seed 1 (yielding strokes a minute a head, lone 18.7):
+
+| ground | before | busy ground |
+| --- | --- | --- |
+| Quay faces (34 heads, 148 faces) | 9.4 | 13.4 |
+| King's Mine (33 heads) | 17.5 | 17.6 |
+| Abeerdoom west woods (33 heads) | 14.8 | 14.9 |
+
+At 200 gatherers the Quay goes from 5.3 to 13.0 and the west woods from 10.0 to 13.5. The King's Mine mountainside is big enough
+for any launch crowd by itself. The offline game is one player, who never outdraws the ground: offline refills are unchanged.
+
+## Ground banks (8 m squares)
+
+Owner, 2026-12-18 ("we should make 8x8"): on top of every node's own stock, each 8 m square of land holds one shared bank per kind
+(ore, wood, fish), as the old game's resource banks did. Rules, numbers and why: `docs/design/GROUND_BANKS.md`; code `SF.BANK` and
+`SF.bank*` in src/rules.js (both games), `Nodes.bank` / `peekBank` / `bankRefillNow` in gather.ts, the refusal and the take in
+`refuseStart` / `resolve`, the crowd speed-up for banks in regrowth.ts (`bankSupplyNear`, `CROWD.bankHeadroom` 3, `bankMax` 20,
+`bankMinRefill` 30 s). The banks of squares worked this cycle are saved in the same `resources` row (`banks: [key, n, max, left]`;
+a row from before has none and every square starts full; the time down counts toward the refill). Survey replies carry `ground`
+(what the square still holds) and `groundLeft` (minutes until a dry square is back). Townsfolk and forage draw on no bank.
+
+The crowd tool plays the banks too (`--no-banks` for without). 100 gatherers, seed 1, yielding strokes a minute a head in the last quarter hour (lone about 18.5):
+
+| ground | busy ground, no banks | with banks |
+| --- | --- | --- |
+| Quay faces (34 heads, 148 faces) | 13.2 | 9.8 |
+| King's Mine (33 heads) | 17.5 | 16.7 |
+| Abeerdoom west woods (33 heads) | 15.3 | 14.2 |
+
+All three checks pass at 100. At 200 the King's Mine (15.4) and the west woods (12.5) hold; the Quay faces (67 heads on 148
+sparse faces) drop to 8.7, under the tool's half-the-lone-rate bar (9.2): that is the banks doing their job on a small, crowded
+field, and the King's Mine beside Abeerdoom takes any launch crowd.
+
+The load bots (`tests/server/load/population.ts`, `gameplay.ts`) now spread like players: 120 faces and 90 trees laid out near the
+Quay (homes still among the nearest 40), where they used 40 faces and 30 trees, so a crowd moves on across the whole ground.
+
 ## A stroke
 
 `gather { op: 'start', x, y }` names a tile. The server checks what `game.js startGather` checks: a node there (or water to fish),
@@ -71,5 +131,6 @@ Messages: `shared/protocol.js` (MP-05-04 paragraph). The page shows the game's o
 ## Tests
 
 `tests/server/unit/gather.test.ts` (the layer, protocol, a face mined out and refilled, moving, reach, ghosts, capacity,
-contention, grades and survey, dungeon ore, fishing, a held pick breaking, the restart), and the browser flow
+contention, grades and survey, dungeon ore, fishing, a held pick breaking, the restart), `tests/server/unit/regrowth.test.ts`
+(busy ground: alone, a crowd, the bounds, a short run of the crowd tool), and the browser flow
 (`tests/e2e/online_flow.py`) mines at a Quay face with E.

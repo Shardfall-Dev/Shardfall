@@ -68,6 +68,13 @@ Era rule: a house could hold its own forge, anvil and the like, and its people w
   back. No loom yet: no painting of one, and nothing to weave.
 
 
+## Wood art (2026-12-18)
+
+The owner asked for wood textures in "nice colours like real wood shades" and said the park bench "looked better before". `FW_WOODS` is the colour
+(natural timber only, no fantasy tints), `furniture-v1/ludo/tex_<wood>.webp` the grain (only its brightness is used; `ludo/LEDGER.json`). `SF.FURN.WOODART`
+lists the pieces drawn in their wood; every other piece keeps its town painting, which is richer than a model would be. Do not replace a painting with a
+plainer model. `SF.FURN.PINEDEF` pieces with no recorded wood are drawn in pine. Backpack icons are still cut from the old paintings.
+
 ## CRAFT-07: the housing-goods catalogue and wood choice
 
 Crafting Master Plan V2.0 stage CRAFT-07 (docs/design/CRAFTING_TRACKER.md). Builds on SBX-1a/1b; nothing is replaced.

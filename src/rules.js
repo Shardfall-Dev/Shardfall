@@ -33,7 +33,7 @@ SF.SLOTS = Infinity;                                                      // no 
    slows or speeds up the whole world together and keeps chases and fights in balance. Walk 4.1 tiles/s, run 5.3 (UO's on-foot run
    is about 5 tiles/s). It was 1.5 before v0.82 (walk 6.15). shared/movement.js keeps the same number for the server (a test checks). */
 SF.MOVE_SCALE = 1.0;
-SF.WALK = 4.1; SF.SPRINT = 5.3; SF.SPRINT_DRAIN = 5; SF.STAM_REGEN = 5; SF.STAM_REGEN_COMBAT = 3; SF.STAM_DELAY = 0.75;   // sprint drain per second: 7 before v0.82 (owner: a bit lower stamina use)
+SF.WALK = 4.1; SF.SPRINT = 5.3; SF.SPRINT_DRAIN = 0.4; SF.STAM_REGEN = 5; SF.STAM_REGEN_COMBAT = 3; SF.STAM_DELAY = 0.75;   // run drain per second: 7 before v0.82, 5 until vNEXT (owner 12-18: "I can run like 3 meters"). Classic feel: an unburdened run costs little (a 25-Dex character runs ~330 m on a full bar, a 10-Dex mage ~130 m); weight is the limit (SF.EQ.ENCUMBRANCE stam)
 
 /* ---------------- skills: the 49 classic skills of UO The Second Age (docs/skills/T2A_SKILL_PARITY_v1.md) ----------------
    One authoritative registry. Each row: id, display name, classic skill-window group, active (has a use button), target mode,
@@ -788,6 +788,40 @@ SF.gateFor = (skill, m) => skill === 'mining' ? SF.METAL[m].mine : SF.WOOD[m].fe
 /* which material a successful stroke yields: the node's specialty only at or above its gate, and then 50% */
 SF.strokeMaterial = (skill, spec, sk, rng) => { const com = SF.commonOf(skill); if (!spec || spec === com || sk < SF.gateFor(skill, spec)) return com; return rng() < .5 ? spec : com; };
 SF.STROKE_YIELD = { mining: 3, lumberjacking: 2 };
+/* ground banks (owner, 2026-12-18, "we should make 8x8", docs/design/GROUND_BANKS.md): as in the old game, the land is cut into
+   SF.BANK.size-metre squares and each square holds one shared bank per kind (ore, wood, fish). Every rock face, tree or stretch of water
+   in a square draws on that one bank as well as on its own stock, so standing in one spot (or a macro) drains the square and has to
+   move on at least SF.BANK.size metres; a player who walks from one stand of trees to the next barely notices. The bank's size is
+   rolled when it is first worked (mining and wood: a multiple of the node's own stock, so richer ground has deeper banks; fish: a flat
+   range), and the whole square comes back full a while after its first take of the cycle (one timer from the first stroke, as in the
+   old game), with a fresh roll: for ore and wood SF.BANK[kind].wait times the node's own refill (SF.REGIONS, so 4-8 min on starter
+   ground and longer on rich ground), for fish SF.BANK.fishing.refill seconds. Forage and townsfolk's work draw on no bank. Pure: the caller gives time and dice. */
+SF.BANK = {
+  size: 8,
+  mining: { mult: [2.5, 4.25], wait: [2, 4] },
+  lumberjacking: { mult: [2.5, 5.5], wait: [2.5, 4.5] },
+  fishing: { n: [8, 16], refill: [600, 1200] },
+};
+SF.BANK_KINDS = { mining: 1, lumberjacking: 2, fishing: 3 };
+SF.bankKey = (skill, x, y) => { const k = SF.BANK_KINDS[skill]; if (!k) return -1; const S = SF.BANK.size; return ((Math.floor(y / S) * 65536) + Math.floor(x / S)) * 4 + k; };
+/* a fresh bank: stock is the node's own full stock (mining, wood), ignored for fish */
+SF.bankNew = (skill, stock, rng) => {
+  const c = SF.BANK[skill]; let n;
+  if (c.n) n = c.n[0] + Math.floor(rng() * (c.n[1] - c.n[0] + 1));
+  else n = Math.max(1, Math.round(stock * (c.mult[0] + rng() * (c.mult[1] - c.mult[0]))));
+  return { n, max: n, t: 0 };
+};
+/* the bank as it stands now: back to full (null: make a fresh one) once its timer has run out */
+SF.bankLive = (b, now) => (b && b.t && now >= b.t ? null : b);
+/* seconds until a square that is first worked now comes back full; node: the node's own refill time (ore and wood) */
+SF.bankRefill = (skill, rng, node) => { const c = SF.BANK[skill], r = c.refill || c.wait.map(w => w * node); return r[0] + rng() * (r[1] - r[0]); };
+/* one take from the bank; the first take from a full bank starts its timer (refill: seconds) */
+SF.bankTake = (b, now, refill) => { if (!b || b.n <= 0) return false; if (!b.t) b.t = now + refill; b.n--; return true; };
+SF.bankDry = (skill, mins) => ({
+  mining: 'The rock around here is worked out for now',
+  lumberjacking: 'The trees around here are cut out for now',
+  fishing: 'The fish have moved off from these waters for now',
+}[skill] + (mins > 0 ? `: try ${SF.BANK.size} or more paces off, or come back in about ${mins} min.` : `: try ${SF.BANK.size} or more paces off.`));
 /* dungeon ore (v0.83): a dungeon level can roll its rock faces from its own table instead of its grade's region table. Hollowdeep, the
    mining dungeon, sits above the surface tiers and gets better the deeper you go: level 1 is richer than G2, level 2 matches G3 (the Bell's
    seams), level 3 is the best ore in Anniabreen. Valorite stays rare: it is one specialty roll in five even at the bottom, a stroke gives it

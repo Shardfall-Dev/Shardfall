@@ -72,5 +72,5 @@ death leaves your ghost to find a healer, and your body keeps your goods for the
 :::aside
 **Status.** Character creation, Abeerdoom, the starter quests, trainers, Greenhand and starter grounds are **Playable** in
 single-player and **Online · verified**. Greenhand guides, who help new players, need other people and are online only. No public
-online realm is open yet; the public release is **Coming December 2026**.
+online realm is open yet; the public release is **Coming soon™**.
 :::

@@ -5,7 +5,7 @@ owner approves that item (see [MASTERPLAN.md §7](MASTERPLAN.md)). Times are War
 North American and European audience are 15:00–18:00 CET (US morning, EU evening) for video and 14:00–16:00 CET on weekdays
 for Reddit.
 
-**Launch day is written L.** The owner has not announced a date; the release message stays *Coming December 2026*. The plan
+**Launch day is written L.** The owner has not announced a date; the release message stays *Coming soon™*. The plan
 below assumes L falls between 26 and 30 December; rows marked L−n move with it. If the realm is not ready, phase D waits and
 phases A–C continue with the offline game and the test realm.
 
@@ -24,7 +24,7 @@ Status words: `idea` → `drafted` (asset in `/mnt/project-files/marketing/`) �
 
 | Date | Phase | Platform | Item | Series | Status |
 | --- | --- | --- | --- | --- | --- |
-| Thu 17 | A | all | Accounts created, profile art (logo mark, banner from `site/src/img/masthead.webp`), bio line "Remember when MMORPGs were worlds, not theme parks? Classic isometric sandbox. Coming December 2026." | — | idea |
+| Thu 17 | A | all | Accounts created, profile art (logo mark, banner from `site/src/img/masthead.webp`), bio line "Remember when MMORPGs were worlds, not theme parks? Classic isometric sandbox. Coming soon™." | — | idea |
 | Thu 17 | A | YouTube, X | 30 s trailer (v2, existing) with the new end card (website URL) | World | drafted (`/mnt/project-files/trailer/Anniabreen_trailer_v2_16x9.mp4`; end card needs the new domain) |
 | Fri 18 | A | Shorts, TikTok, Reels | "This is a world, not a theme park" (Abeerdoom waking up at dawn, townsfolk, guards, market) | World | idea |
 | Fri 18 | A | X | 4 screenshots: Abeerdoom, Mynoc forge, a dungeon, a ship | World | idea (shots exist in `site/media/shots/`) |
