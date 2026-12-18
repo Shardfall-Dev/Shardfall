@@ -136,3 +136,21 @@ test('a churner whose login fails once tries again and stays in the soak (24 h s
     assert.ok(pop.t.welcomes >= 2, 'welcomed again');
   } finally { await pop.stop(); await srv.close(); }
 });
+
+test('a bot whose line is cut (1006, no close frame) logs in again by itself and the drop is reported with its time', async () => {
+  const srv = await startServer({ LOG_LEVEL: 'error', METRICS_LOG_SECONDS: '0', WS_MAX_PER_ACCOUNT: '10' });
+  const sessions = srv.app.sessions;
+  const mix = Object.fromEntries(ROLES.map(r => [r, 0])) as typeof MIX; Object.assign(mix, { walker: 1 });
+  const pop = new Population({ base: srv.base, db: srv.db,
+    async newSession(i: number) { const s = await sessions.create({ access_token: 'load', refresh_token: 'load', expires_in: 86400, user: { id: crypto.randomUUID(), email: `cut${i}@load.test`, app_metadata: { provider: 'email' } } } as any); return { token: s.token, csrf: s.csrf }; } },
+    { seed: 9, mix });
+  try {
+    await pop.grow(1, 3);
+    const b = pop.bots[0]; assert.ok(b.ready);
+    (b.ws as any).terminate();   // the TCP line is cut: the bot sees 1006 and no frame
+    await new Promise(r => setTimeout(r, 12_000));
+    assert.equal(pop.t.drops, 1); assert.equal(pop.t.closedServer, 0);
+    assert.equal(pop.t.closed[0].code, 1006); assert.ok(pop.t.closed[0].at && pop.t.closed[0].afterS >= 0);
+    assert.equal(pop.t.dropReconnects, 1); assert.ok(b.ready, 'back in the world');
+  } finally { await pop.stop(); await srv.close(); }
+});

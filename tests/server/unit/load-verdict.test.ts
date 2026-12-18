@@ -153,3 +153,10 @@ test('suspicion: accounts_per_ip is set aside for a hosted target only; anything
   assert.equal(suspicionFlags({ flags: 1, bySignal: { accounts_per_ip: 1 } }, true).flags, 0);
   assert.equal(suspicionFlags({ flags: 1, bySignal: { accounts_per_ip: 1 } }, false).flags, 1);
 });
+test('closes: a line cut with no frame (1006) that the bots recover from does not blame the server; a closed frame does', () => {
+  const s = [mk(0), mk(60000), mk(120000)];
+  const cut = run(s, played(0), { ...played(50), closed: 5, closedServer: 0, drops: 5, dropReconnects: 5 });
+  assert.deepEqual(cut.fails, []); assert.deepEqual(cut.out.drops, { n: 5, cameBack: 5 });
+  has(run(s, played(0), { ...played(50), closed: 5, closedServer: 2, drops: 3, dropReconnects: 3 }).fails, /2 bots were disconnected by the server/);
+  has(run(s, played(0), { ...played(50), closed: 3 }).fails, /3 bots were disconnected by the server/);   // an older tally has no split: every close counts
+});

@@ -277,7 +277,10 @@ export interface Tally {
   ga2: Record<string, number>;
   createMs: number[];           // character creation (POST) times, this run's new characters only
   /* deaths / restores: alive to ghost and back, from the bot's own state; targetsGone: a hunter's target left its view (killed, fled or out of sight) */
-  closed: { role: Role; code: number; reason: string }[];   // closes nobody asked for
+  closed: { role: Role; code: number; reason: string; at: string; afterS: number }[];   // closes nobody asked for (when, and how long the socket had been up)
+  closedServer: number;         // of those, the ones the server ended with a close frame (any code but 1006)
+  drops: number;                // of those, code 1006: no close frame, the line was cut (edge, proxy or runner network), not the server
+  dropReconnects: number;       // bots that came back after a drop on their own
   loginRetries: number;         // churner logins that worked on a later try (not an error: a dropped upgrade or a 'try_later')
   loginFails: string[];         // why each failed try failed (the first 20)
   welcomeMs: number[];          // hello sent to welcome received (every connect, churners included)
@@ -285,7 +288,7 @@ export interface Tally {
 export const newTally = (): Tally => ({ sent: 0, bytesIn: 0, msgsIn: 0, states: 0, welcomes: 0, refused: {}, errors: {}, engages: 0, targetsGone: 0, loots: 0, deaths: 0, restores: 0,
   strokes: 0, ore: 0, buys: 0, sells: 0, deposits: 0, withdrawals: 0, lines: 0, heard: 0, reconnects: 0, saved: 0, unsaved: 0,
   crafts: 0, crafted: 0, casts: 0, meditations: 0, tames: 0, tamed: 0, freed: 0, snoops: 0, steals: 0, stolen: 0, pvpEngages: 0, pvpBlows: 0, renounced: 0, bandages: 0,
-  roles: {}, rateLimited: 0, savedBy: {}, createMs: [], closed: [], loginRetries: 0, loginFails: [], welcomeMs: [],
+  roles: {}, rateLimited: 0, savedBy: {}, createMs: [], closed: [], closedServer: 0, drops: 0, dropReconnects: 0, loginRetries: 0, loginFails: [], welcomeMs: [],
   levels: 0, deepest: -1, dungeonKills: 0, bossFights: 0, deeds: 0, shipsPlaced: 0, voyages: 0, docked: 0, housesPlaced: 0, doors: 0, secured: 0, puts: 0, takes: 0,
   tradesOpened: 0, trades: 0, bodies: 0, boundRestores: 0, seeded: {}, restock: {}, errandsLost: 0, smelts: 0, moved: 0, earning: 0, gains: 0, rests: 0, huntKills: 0, ga2: {} });
 /* the messages that are not a role's work (walking, logging in, taking war mode) */
@@ -303,7 +306,7 @@ type Job = (k: number) => boolean;
 export class Bot {
   ws: WebSocket | null = null; ready = false; leaving = false; x = 0; y = 0; ghost = false; dir: number;
   seen = new Map<number, Seen>(); pack: { id: string; itemDef: string; qty: number }[] = []; bank: { id: string; itemDef: string }[] = [];
-  failed = ''; keeper = 0; moveOn = false; faces: Face[] = []; seq = 0; req = 0; target = 0; war = false; mining = false; nextAct = 0; nextChurn = 0; helloAt = 0; avoid = new Map<number, number>();
+  failed = ''; dropped = false; redoAt = 0; redoing = false; keeper = 0; moveOn = false; faces: Face[] = []; seq = 0; req = 0; target = 0; war = false; mining = false; nextAct = 0; nextChurn = 0; helloAt = 0; avoid = new Map<number, number>();
   /* launch roles: own nid, hp and mana from state.you; Greenhand minutes left; work under way; the spell to release; who is on the other side */
   nid = 0; hp = 0; hpMax = 0; mana = 0; gh = false; renouncing = false; busy = false; busyUntil = 0; release: { at: number; spell: string; nid: number } | null = null;
   foes: Set<string> | null = null; taming = 0; shrine: XY | null = null; marks: Set<string> | null = null; nextHeal = 0;
@@ -344,7 +347,10 @@ export class Bot {
     ws.on('message', (d: Buffer) => { this.t.bytesIn += d.length; this.t.msgsIn++; let m: any; try { m = JSON.parse(String(d)); } catch { return; } this.on(m); });
     ws.on('close', (code: number, reason: Buffer) => {
       if (this.ws !== ws) return; this.ws = null; this.ready = false;
-      if (!this.leaving) this.t.closed.push({ role: this.role, code, reason: String(reason) });
+      if (!this.leaving) {
+        this.t.closed.push({ role: this.role, code, reason: String(reason), at: new Date().toISOString(), afterS: Math.round((Date.now() - this.helloAt) / 1000) });
+        if (code === 1006) { this.t.drops++; this.dropped = true; this.redoAt = Date.now() + 3000 + this.r.int(0, 4000); } else this.t.closedServer++;
+      }
     });
     ws.on('error', () => {});
     this.helloAt = Date.now();
@@ -1592,8 +1598,22 @@ export class Population {
         b.beat(T, now);
         if (TRACE.has(b.role) && now - b.tracedAt > 30_000) { b.tracedAt = now; console.log(`[trace ${b.role} ${b.i}] ${b.trace()}`); }
         if (b.role === 'churner' && b.ready && now >= b.nextChurn) this.churn(b);
+        if (b.dropped && !b.redoing && now >= b.redoAt && !this.stopped) this.redo(b);
       }
     }, 100);
+  }
+  /* a line cut without a close frame (code 1006) is the network's, not the server's: the bot logs in again, as a player's page does, and
+     tries until it is back (a pause between tries that grows to half a minute). The drop itself stays in the report with its time. */
+  private redo(b: Bot) {
+    b.redoing = true;
+    void (async () => {
+      for (let k = 0; !this.stopped && b.dropped; k++) {
+        if (await b.connect()) { b.dropped = false; this.t.dropReconnects++; break; }
+        if (this.t.loginFails.length < 20) this.t.loginFails.push(`${b.role} ${b.i} drop retry ${k + 1}: ${b.failed}`);
+        await sleep(Math.min(30_000, 2000 * (k + 1)));
+      }
+      b.redoing = false;
+    })();
   }
   private churn(b: Bot) {
     const [lo, hi] = this.o.churnSeconds || [60, 120];

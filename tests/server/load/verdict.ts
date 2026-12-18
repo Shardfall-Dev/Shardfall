@@ -97,6 +97,7 @@ export function judge(name: string, s0: Sample, s1: Sample, samples: Sample[], b
   const acts = ACTS.reduce((a, k) => a + (fin(d[k]) && d[k] > 0 ? d[k] : 0), 0);
   const unhealthy = all.filter(s => s.health.ok === false || s.health.fenced);
   const out: any = {
+    drops: { n: d.drops || 0, cameBack: d.dropReconnects || 0 },
     name, bots: s1.bots, connectedAtEnd: s1.connected, steadyAtEnd: s1.steady || null, seconds: +secs.toFixed(1), ticks, ticksPerSecond: secs > 0 ? +(ticks / secs).toFixed(2) : null,
     tick: { avgMs: tickAvg, p95Ms: s1.m.tick.window.p95, p99Ms: s1.m.tick.window.p99, maxMs: s1.m.tick.window.max, worstSampleP99Ms: p99s.length ? Math.max(...p99s) : s1.m.tick.window.p99,
       worstSampleAvgMs: avgs.length ? Math.max(...avgs) : tickAvg, overruns: over, overrunShare: +(ticks > 0 ? over / ticks : 0).toFixed(4), lateness: s1.m.tick.lateness },
@@ -131,7 +132,9 @@ export function judge(name: string, s0: Sample, s1: Sample, samples: Sample[], b
   const g = tallyDelta(grown || before || {}, after || {});
   const lost = Object.entries(g.errors || {}).filter(([k, n]) => /no_welcome/.test(k) && (n as number) > 0);
   if (lost.length) f(`bots never welcomed since this stage began growing: ${JSON.stringify(Object.fromEntries(lost))}`);
-  if (d.closed) f(`${d.closed} bots were disconnected by the server`);
+  /* a close with a frame (any code but 1006) is the server's; 1006 is a line cut with no frame (edge, proxy, runner network): reported, and failing only if the bots do not come back (the steady check above). Old tallies without the split count every close. */
+  const srvClosed = typeof d.closedServer === 'number' ? d.closedServer : d.closed;
+  if (srvClosed) f(`${srvClosed} bots were disconnected by the server`);
   if (failed) f(`${failed} save jobs failed`);
   if (dbErrs > L.dbErrors) f(`${dbErrs} database errors (> ${L.dbErrors})`);
   if (slow) f(`${slow} connections closed as slow consumers`);
