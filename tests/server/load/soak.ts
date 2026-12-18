@@ -26,7 +26,8 @@
      npm run test:soak -- --mode soak --bots 100 --hours 2 --report reports/soak-2h.json
    Ceilings (flags or env, defaults in LIMITS below): --max-avg-ms, --max-p99-ms, --max-overrun-share, --max-cmd-p99-ms,
    --max-rss-growth-mb-per-hour. A failing run still writes its report and exits 1.
-   PL-03-06: any suspicious-activity flag (/api/metrics suspicion) fails the run: ordinary bots must never be flagged. */
+   PL-03-06: any suspicious-activity flag (/api/metrics suspicion) fails the run: ordinary bots must never be flagged. A hosted target
+   (staging) sets aside accounts_per_ip only: every bot there connects from this runner's one address (verdict.ts suspicionFlags). */
 import fs = require('node:fs');
 import path = require('node:path');
 import crypto = require('node:crypto');
@@ -163,21 +164,35 @@ async function sample(tg: Target, pop: Population): Promise<Sample> {
 }
 const tallyCopy = (t: Tally) => JSON.parse(JSON.stringify({ ...t, welcomeMs: undefined, createMs: undefined, closed: t.closed.length })) as any;
 /* the verdict on a window (and its negative controls): tests/server/load/verdict.ts */
-const judge = (name: string, s0: Sample, s1: Sample, samples: Sample[], before: any, after: any, welcome: number[], fails: string[], grown?: any) => judgeWindow(name, s0, s1, samples, before, after, welcome, fails, LIMITS, grown);
+let hostedTarget = false;   // set once the target is known: a hosted realm's bots all come from this runner's one address
+const judge = (name: string, s0: Sample, s1: Sample, samples: Sample[], before: any, after: any, welcome: number[], fails: string[], grown?: any) => judgeWindow(name, s0, s1, samples, before, after, welcome, fails, { ...LIMITS, hosted: hostedTarget }, grown);
 
 /* ---------- the run ---------- */
 (async () => {
   const url = process.env.SERVER_URL, local = !!url && ['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname);
-  const kind = !url ? 'in-process' : local ? 'external' : 'hosted';
+  const kind = !url ? 'in-process' : local ? 'external' : 'hosted'; hostedTarget = kind === 'hosted';
   places();   // LV11: the bots' places and walking fields (seconds of work) are laid out before an in-process server starts, never on its event loop
   const tg: Target & { close(): Promise<void>; info?: any } = kind === 'hosted' ? await hosted() : kind === 'external' ? await external() : await inProcess();
   log(`target ${tg.base} (${kind}); mode ${O.mode}; seed ${O.seed}; mix ${O.mix || 'default'}${tg.release ? '; release ' + (tg.release.build || '?') + ' rules ' + tg.release.rules.slice(0, 12) : ''}`);
   const fly0 = await flyNow(); if (fly0) log(`fly before: ${JSON.stringify(fly0)}`);
   const pop = new Population(tg, { seed: O.seed, mix });
   const fails: string[] = []; const windows: any[] = []; const series: any[] = [];
-  const keep = (s: Sample) => series.push({ t: Math.round((s.at - t0) / 1000), bots: s.bots, connected: s.connected, tickAvg: s.m.tick.window.avg, tickP99: s.m.tick.window.p99, overruns: s.m.tick.overruns,
+  /* per sample (#655 soak drift): each system's ms a tick since the previous sample and its worst single call in the last minute or two,
+     and the size of everything the world holds (GET /api/metrics `world`), so a soak shows which system slows and what grows with it */
+  let sysPrev: Record<string, any> | null = null, ticksPrev = 0;
+  const sysOf = (s: Sample) => {
+    const sys = s.m.tick.systems || {}, dt = Math.max(1, s.m.tick.ticks - ticksPrev), per: Record<string, number> = {}, max: Record<string, number> = {};
+    for (const [k, v] of Object.entries<any>(sys)) {
+      const ms = (v.totalMs - (sysPrev && sysPrev[k] ? sysPrev[k].totalMs : 0)) / dt; if (ms >= .02) per[k] = +ms.toFixed(3);
+      if ((v.recentMaxMs ?? 0) >= 2) max[k] = v.recentMaxMs;
+    }
+    sysPrev = sys; ticksPrev = s.m.tick.ticks; return { per, max };
+  };
+  const top = (o: Record<string, number>, n: number) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${k} ${v}`).join(', ');
+  const keep = (s: Sample) => { const sy = sysOf(s); s.sys = sy; series.push({ t: Math.round((s.at - t0) / 1000), bots: s.bots, connected: s.connected, tickAvg: s.m.tick.window.avg, tickP99: s.m.tick.window.p99, overruns: s.m.tick.overruns,
     ticks: s.m.tick.ticks, uptimeS: s.m.uptimeS, healthOk: s.health.ok !== false && !s.health.fenced, saveAgeMs: s.m.saveQueue.oldestAgeMs, steadyOn: s.steady ? s.steady.on : null, steadyOf: s.steady ? s.steady.of : null, work: s.work ? Object.fromEntries(Object.entries(s.work).map(([r, v]) => [r, [v.tries, v.done, v.refused]])) : null, rssMB: s.m.memory.rssMB, heapMB: s.m.memory.heapUsedMB, saveDepth: s.m.saveQueue.depth, cmdP99: s.m.commands.window.p99, dbP99: s.m.db.latency.p99, errors: s.health.errors,
-    ...(s.fly ? { flyBusy: s.fly.busy, flyBalance: s.fly.balance, flyThrottle: s.fly.throttle, flyMemAvailMB: s.fly.memAvailMB } : {}) });
+    sysMsPerTick: sy.per, sysRecentMaxMs: sy.max, world: s.m.world || null, gcMajor: s.m.gc ? s.m.gc.major : null, gcMs: s.m.gc ? s.m.gc.totalMs : null,
+    ...(s.fly ? { flyBusy: s.fly.busy, flyBalance: s.fly.balance, flyThrottle: s.fly.throttle, flyMemAvailMB: s.fly.memAvailMB } : {}) }); };
   let storm: any = null;
   let integrity0: any = null; let save0 = { failed: 0, dbErrors: 0, worldErrors: 0 };
   let audit0: AuditStart | null = null, dbAudit: any = null;
@@ -205,7 +220,11 @@ const judge = (name: string, s0: Sample, s1: Sample, samples: Sample[], before: 
       while (Date.now() < end) {
         await sleep(Math.min(every * 1000, Math.max(0, end - Date.now())));
         const s = await sample(tg, pop); samples.push(s); keep(s);
-        if (O.mode === 'soak') log(`${s.connected}/${s.bots} on; tick avg ${s.m.tick.window.avg} p99 ${s.m.tick.window.p99} ms; rss ${s.m.memory.rssMB} MB; save depth ${s.m.saveQueue.depth}; errors ${s.health.errors}`);
+        if (O.mode === 'soak') {
+          log(`${s.connected}/${s.bots} on; tick avg ${s.m.tick.window.avg} p99 ${s.m.tick.window.p99} ms; rss ${s.m.memory.rssMB} MB; save depth ${s.m.saveQueue.depth}; errors ${s.health.errors}`);
+          const w = s.m.world || {}, k = ['creatures*', 'creaturesActive*', 'gridDead*', 'remains', 'groundItems*', 'roadEncounters*', 'roadBodies*', 'lawRecords*', 'actors'];
+          log(`  systems ms/tick: ${top(s.sys!.per, 5)} | worst call: ${top(s.sys!.max, 4) || '-'} | world: ${k.filter(x => x in w).map(x => `${x.replace('*', '')} ${w[x]}`).join(', ')}`);
+        }
       }
       const s1 = samples[samples.length - 1];
       const f0 = fails.length;

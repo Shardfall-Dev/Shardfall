@@ -11,7 +11,11 @@
 const fs = require('fs'), path = require('path'), zlib = require('zlib'), crypto = require('crypto');
 const [src, out] = process.argv.slice(2);
 if (!src || !out) { console.error('usage: PLAY_PASSWORD=… node tools/site/lock_game.js <game.html> <out-dir>'); process.exit(2); }
-const pw = process.env.PLAY_PASSWORD || '';
+// Surrounding spaces and line breaks are dropped and the text NFC-normalised, here and on the page, so a password pasted into
+// the secret box with a trailing newline still matches what a tester types (owner, 2026-12-17: "That password is not right.").
+const raw = process.env.PLAY_PASSWORD || '';
+const pw = raw.trim().normalize('NFC');
+if (raw && raw !== pw) console.log('PLAY_PASSWORD had surrounding spaces or line breaks (or a non-NFC form); they were dropped');
 const ITER = 600000;
 fs.mkdirSync(out, { recursive: true });
 
@@ -21,8 +25,10 @@ if (pw) {
   const key = crypto.pbkdf2Sync(pw, salt, ITER, 32, 'sha256');
   const c = crypto.createCipheriv('aes-256-gcm', key, iv);
   const body = Buffer.concat([c.update(zlib.gzipSync(fs.readFileSync(src), { level: 9 })), c.final(), c.getAuthTag()]);
-  fs.writeFileSync(path.join(out, 'game.bin'), body);
-  params = { salt: salt.toString('base64'), iv: iv.toString('base64'), iter: ITER, bytes: body.length };
+  // the file name carries the salt, so a cached page from an earlier publish never pairs with a newer game file (or the reverse)
+  const file = 'game.' + salt.toString('hex').slice(0, 12) + '.bin';
+  fs.writeFileSync(path.join(out, file), body);
+  params = { salt: salt.toString('base64'), iv: iv.toString('base64'), iter: ITER, bytes: body.length, file };
 }
 
 const page = `<!DOCTYPE html>
@@ -56,17 +62,18 @@ ${params ? `<script>
   var msg = document.getElementById('msg'), go = document.getElementById('go'), form = document.getElementById('f');
   function say(t) { msg.textContent = t; }
   function derive(pw) {
-    return crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']).then(function (k) {
+    return crypto.subtle.importKey('raw', new TextEncoder().encode(pw.trim().normalize('NFC')), 'PBKDF2', false, ['deriveBits']).then(function (k) {
       return crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: b64(P.salt), iterations: P.iter }, k, 256);
     });
   }
   var data = null;
-  function bin() { return data || (data = fetch('game.bin', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('missing'); return r.arrayBuffer(); })); }
+  function bin() { return data || (data = fetch(P.file, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('download'); return r.arrayBuffer(); }, function () { throw new Error('download'); })); }
   function open(raw) {
     say('Opening…');
     return crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']).then(function (key) {
-      return bin().then(function (buf) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(P.iv) }, key, buf); });
+      return bin().then(function (buf) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(P.iv) }, key, buf).catch(function () { throw new Error('password'); }); });
     }).then(function (gz) {
+      if (typeof DecompressionStream === 'undefined') throw new Error('browser');
       return new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
     }).then(function (html) {
       try { localStorage.setItem(KEY, P.salt + ':' + btoa(String.fromCharCode.apply(null, new Uint8Array(raw)))); } catch (e) {}
@@ -79,11 +86,16 @@ ${params ? `<script>
   } catch (e) {}
   form.addEventListener('submit', function (e) {
     e.preventDefault(); go.disabled = true; say('Checking…');
-    derive(document.getElementById('pw').value).then(open).catch(function () { go.disabled = false; say('That password is not right.'); });
+    if (!window.crypto || !crypto.subtle) { go.disabled = false; say('This browser cannot open the test build here. Try a current Chrome, Edge, Firefox or Safari.'); return; }
+    derive(document.getElementById('pw').value).then(open).catch(function (err) {
+      go.disabled = false; var why = err && err.message;
+      say(why === 'password' ? 'That password is not right.' : why === 'download' ? 'The game file could not be downloaded. Reload the page (Ctrl+F5) and try again.'
+        : why === 'browser' ? 'This browser is too old to open the test build. Try a current Chrome, Edge, Firefox or Safari.' : 'The game could not be opened (' + (why || 'error') + '). Reload the page and try again.');
+    });
   });
 })();
 </script>` : ''}
 </body></html>
 `;
 fs.writeFileSync(path.join(out, 'index.html'), page);
-console.log(params ? `locked ${path.basename(src)} -> ${out}/game.bin (${(params.bytes / 1048576).toFixed(1)} MB)` : 'PLAY_PASSWORD not set: published a closed page and no game');
+console.log(params ? `locked ${path.basename(src)} -> ${out}/${params.file} (${(params.bytes / 1048576).toFixed(1)} MB)` : 'PLAY_PASSWORD not set: published a closed page and no game');

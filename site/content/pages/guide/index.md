@@ -25,6 +25,8 @@ This is the player handbook. It explains how to begin and what to expect, in the
 2. [No classes: skills, stats and caps](classless.html): how a character grows, and what stops it.
 3. [Greenhand: your first five hours](greenhand.html): the protection every new character has, and when it ends.
 4. [Ten lives](lives/index.html): ten ways to spend your days, with where each begins and what each risks.
+5. [Your own ship](ships.html): buying, sailing, loading and losing a ship.
+6. [Hired vendors](vendors.html): a shop in your house that sells while you are away.
 
 ## What kind of game this is
 

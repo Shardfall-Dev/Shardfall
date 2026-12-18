@@ -5,7 +5,7 @@ voice: Sergeant-at-arms Roderic Hale for the first lines, then plain guide text
 status: [playable-offline, online-verified, in-testing]
 rows: [C1, C2, C3, C4, C5, C6, C7, C8, B6, G2]
 sources: [docs/design/WEAPON_SYSTEM_V1_1.md, docs/STANDING_DECISIONS.md, src/procs.js, src/magery.js, server/src/world/combat.ts, server/src/world/magic.ts]
-checked: v0.309
+checked: v0.320
 wiki: [combat, weapons, magery, armour]
 og_image: shots/combat-war-mode
 ---
@@ -30,8 +30,10 @@ There are **49 weapons**, and each one carries **one effect that happens automat
 a second strike. You do not press anything for it. You choose the weapon that suits how you fight, and the effect comes with
 the choice. Weapons have reach and a swing timer; archers spend arrows; wear takes a toll on blades and armour alike.
 
-> **Box. Numbers.** Effect chances, damage and timings are in the player wiki and are still being tuned before launch, so this
-> page gives none.
+> **Box. Balance.** Every weapon is the best pick in at least one situation and none is the best everywhere. Armour always lets part
+> of a blow through, so daggers, knives and the fast swords stay useful against plate while maces and hammers still break it.
+> Exceptional quality, metals and woods add a modest percentage, not a doubling, because full loot means a lost sword must never
+> cost you half your strength. Every number is in the player wiki.
 
 ## Armour
 
@@ -52,6 +54,13 @@ you.
 Bandages, potions and food heal, and cures treat venom. A bandage takes a few heartbeats and a blow will spoil it. Hale will
 tell you that a bandage is the cheapest healer there is.
 
+## Fighting other players
+
+Players fight players only from war mode, and only where the law allows it. A blow on another player is halved after armour.
+A **Greenhand**, a new player in their first five hours, can neither harm nor be harmed by other players, keeps their belongings
+at death and cannot steal; after that the full-loot rules apply to everyone. The law page has the rest: grey and red names,
+murder counts, guards and what the dead lose ([the law](index.html)).
+
 ## Pets
 
 Tamed creatures follow, stay and attack on command. Feed them, keep them loyal, and bond them so that they come back.
@@ -62,7 +71,7 @@ An unbonded pet that dies is gone.
 | | Single-player | Online |
 | --- | --- | --- |
 | War mode, melee and archery | **Playable** | **Online · verified** |
-| 49 weapons with automatic effects | **Playable** | **Online · verified** (numbers may change) |
+| 49 weapons with automatic effects | **Playable** | **Online · verified** |
 | Armour and paper doll | **Playable** | **Online · verified** |
 | Healing | **Playable** | **Online · verified** |
 | 64 spells, precasting, crowd control | **Playable** | **Online · verified** |

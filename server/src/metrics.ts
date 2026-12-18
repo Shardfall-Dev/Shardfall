@@ -32,9 +32,12 @@ const r3 = (v: number) => Math.round(v * 1000) / 1000;
 const LOOP_RES_MS = 10;   // the loop-delay histogram samples a 10 ms timer and reports interval lengths, so an idle loop reads about 10 ms; the delay is what is above that
 const ms = (ns: number) => r3(Math.max(0, ns / 1e6 - LOOP_RES_MS));
 
-interface Acc { n: number; total: number; max: number }
-const bump = (m: Map<string, Acc>, k: string, v: number) => { let e = m.get(k); if (!e) m.set(k, e = { n: 0, total: 0, max: 0 }); e.n++; e.total += v; if (v > e.max) e.max = v; };
-const accOut = (m: Map<string, Acc>, perTick = 0) => { const o: Record<string, { calls: number; totalMs: number; avgMs: number; maxMs: number; msPerTick?: number }> = {}; for (const [k, e] of m) o[k] = { calls: e.n, totalMs: r3(e.total), avgMs: r3(e.total / e.n), maxMs: r3(e.max), ...(perTick ? { msPerTick: r3(e.total / perTick) } : {}) }; return o; };
+/* max: since the start; cur/prev: the largest single call in this minute of ticks and the one before (recentMaxMs = the larger of the two),
+   so a soak sees when a system's worst call grows instead of one all-time number */
+interface Acc { n: number; total: number; max: number; cur: number; prev: number }
+const bump = (m: Map<string, Acc>, k: string, v: number) => { let e = m.get(k); if (!e) m.set(k, e = { n: 0, total: 0, max: 0, cur: 0, prev: 0 }); e.n++; e.total += v; if (v > e.max) e.max = v; if (v > e.cur) e.cur = v; };
+const accOut = (m: Map<string, Acc>, perTick = 0) => { const o: Record<string, { calls: number; totalMs: number; avgMs: number; maxMs: number; recentMaxMs: number; msPerTick?: number }> = {}; for (const [k, e] of m) o[k] = { calls: e.n, totalMs: r3(e.total), avgMs: r3(e.total / e.n), maxMs: r3(e.max), recentMaxMs: r3(Math.max(e.cur, e.prev)), ...(perTick ? { msPerTick: r3(e.total / perTick) } : {}) }; return o; };
+const RECENT_TICKS = 1200;   // one minute of 50 ms ticks: the recent-max buckets turn over this often
 
 export class Metrics {
   readonly startedAt = Date.now();
@@ -73,7 +76,7 @@ export class Metrics {
   stop() { if (this.loop) { this.loop.disable(); this.loop = null; } if (this.gcObs) { this.gcObs.disconnect(); this.gcObs = null; } }
 
   /* world loop: called once per tick with the step's duration and how late the tick started against its schedule */
-  tick(dt: number, late: number) { this.ticks++; this.tickMs.add(dt); this.lateMs.add(late); if (dt > this.maxTickMs) this.maxTickMs = dt; if (dt > this.tickBudgetMs) this.overruns++; }
+  tick(dt: number, late: number) { if (this.ticks % RECENT_TICKS === 0) for (const m of [this.systems, this.commands]) for (const e of m.values()) { e.prev = e.cur; e.cur = 0; } this.ticks++; this.tickMs.add(dt); this.lateMs.add(late); if (dt > this.maxTickMs) this.maxTickMs = dt; if (dt > this.tickBudgetMs) this.overruns++; }
   system(where: string, dt: number) { bump(this.systems, where, dt); }
   /* a message from a client was handled (receipt to the handler returning; hello includes its database reads) */
   command(type: string, dt: number) { this.cmdMs.add(dt); bump(this.commands, type, dt); }
