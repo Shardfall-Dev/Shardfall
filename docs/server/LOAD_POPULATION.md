@@ -86,6 +86,37 @@ under it as a player would by pausing: each working role has a budget of 20 gain
 more than 290); with none left it leaves war mode and rests near its post until one is back (`tally.gains`, `tally.rests`). Trade
 pairs wait 65–80 s after each completed trade (about 50 an hour) for the same reason (`trade_churn`, 60 an hour).
 
+### GA2 roles (`--mix ga2`)
+
+Gameplay audit II (PR #637) item 5 asked for its campaigns (PR #641, `tests/qa/2026-12-17-ga2-*.test.ts`, report
+`docs/qa/2026-12-17-ga2-campaigns.md`) to run on staging with real connections and database persistence. The `ga2` mix plays them
+as seven roles over the real gateway; their places and walking fields are in `gameplay.ts ga2Places` (laid out before a run). In
+200 bots: 30 duelists, 30 raiders, 24 pet fighters, 30 gatherers, 20 estate players, 30 deck crew and 36 artisans. Pairs and groups
+are filled in order of arrival (a bot's place among its role's bots), so a smaller run has fewer whole groups, not thinner ones.
+The audit is on with this mix, as with `gameplay`.
+
+| Role | Group | What it does | What it exercises |
+| --- | --- | --- | --- |
+| duelist | pairs | at a duel spot in the field east of the Quay (no watch); the pair takes turns to strike first, the other answers once struck (lawful); the strongest attack the mana allows (Magery circles 6, 4, 3, 2, 1), Greater Mend under 40 %, meditation when empty; a ghost reports its murderer 40 % of the time; the winner loots the body and, the pair being sparring partners, hands the loser's spellbook, spare reagents and the gold it took back at its feet once it stands beside it again (the loser picks the pile up; with no book it waits); a breath of 60-90 s between duels; reagents bought again from Sorrel (a murderer is refused there) | spells between players, reagents, mana, the PvP law (aggression, murder reports), full loot, deaths and restores |
+| raider | fives | a party (the first invites the others as they come into sight, each accepts and switches party loot on) of veterans in plate delves Hollowdeep, Gilt Maw or Sorrowstone (tiers 3-5) from the surface stair level by level, fights what stands in its way, bandages itself, loots its kills and fallen members, and fights the boss at the bottom; a ghost is restored at the bound shrine (the nearest one it can walk back from) and walks back | parties, party loot, stairs and dungeon levels, tier 3-5 creatures and bosses, deaths far from a shrine |
+| petfighter | pairs | on a wild ground of beasts near a shrine: tames a bear, wolf, boar or the like, sets it on the creatures about and loots the kills, feeds it every five minutes; the pair's first sets its pet on its partner's pet every four minutes (a crime) and the partner answers with its own; a bonded pet that falls is called back from its spirit with a bandage (bonding needs two hours of play with the pet: on staging, characters played again keep their pets); a beast too angry to tame is left for three minutes, and a ground with none left sends the pair's bot on to another of the grounds | taming, pet orders, pets against creatures and against pets, the law of a pet's attack, bonding, spirits and revival |
+| gatherer | | four minutes each of mining, lumberjacking and fishing at the faces, trees and water nearest the Quay; an emptied node sends it on to another (they refill), and when every node near is emptied it moves on to the next kind; sells what it gathered to a Quay keeper, or drops some when too heavy; a worn-out tool is bought again from Gus | gathering of all three kinds, node depletion and refill, contention |
+| estate | pairs | the owner places a cottage from a deed (or finds its own), opens it, walks to the middle of the room (round to the door again if it is shut out), secures a lockbox, locks a stool down, lists its visitor as a friend and opens the box to friends, puts a dagger in; the visitor follows it in, takes the dagger and leaves it on the floor for the owner to pick up. Even pairs hire a vendor (contract) the owner stocks with a dagger at 20 gold, the visitor buys and the owner collects; odd pairs give the house to each other every few rounds (transfer, accept) | housing storage and access lists, lock downs, vendors (stock, buy, collect), house transfer |
+| deckhand | fives | captain, two crew, two raiders at a shore by the shipwright. The captain buys a sloop deed, places her, boards (her key opens the locked plank) and holds a muster at anchor for 150 s; the raiders (refused at the locked plank before her) and the crew board, the raiders attack the crew on the deck, the crew answers, the living loot bodies on the deck, the crew and raiders go ashore after 100 s; a ghost on a deck is restored at the bound shrine. Then the captain sails out, fishes from the deck for 30 s, sails back, goes ashore and dry-docks her. No ship cannons exist, so none are played | ships (place, board, orders aloud, leave, dock), deck combat, loot at sea, fishing from a deck |
+| artisan | | one character's round: mines at the faces by the Quay forge, smelts, forges daggers at the anvil (straps from Pell), sells them to Harl, fights for gold at the nearest hunting ground, banks its gold at Odile and takes 80 back | mixed professions: gathering, smelting, crafting, selling, fighting and banking by one character |
+
+These are veterans, as in PR #641's campaigns (test setup, said here): before the first login the population sets the character's
+skills and stats (`VET` in `population.ts`; locked, so a run gains nothing on them and the skill-gain review limit is not touched by
+them), packs a veteran's gear (plate, a broadsword and a heater shield for raiders; a broadsword for deck crews), which the bot puts on
+at login with the page's own `item { op: 'equip' }`, writes the duellists' six spells into their spellbooks, and binds raiders, pet
+fighters and deck crews to the shrine nearest their work. Stakes (`TOOLS`): reagents and 4,000 gold for duellists (reagents for about an hour of duels: a sparring pair has no income); 7,600 gold and a rod
+for a deck captain (the sloop deed is bought from Bram Keelson); a cottage deed for an estate pair's owner and a vendor contract for
+even pairs; meat and travel loaves for pet fighters; three daggers, a lockbox and a stool for estate players. Gold is journaled as
+`loadbot.seed`, as for every role.
+
+`load-staging.yml`: `mix: ga2`; `fail_idle_roles: true` fails a window in which a working role (the GA2 roles included) confirmed
+nothing in its last quarter. A ramp `stages: 25,100` with `stage_seconds: 900` stays under 100 bots (no `large` needed).
+
 New characters are Greenhands (no stealing, no PvP), so thieves, PvP fighters and resurrect bots say the renouncing line twice on
 their first login, as a player would. `LOAD_DEBUG_ROLE=<role>` prints what that role's bots are told (not states or views).
 
@@ -250,3 +281,30 @@ No disconnects, no world errors, no protocol errors, no failed saves, no items q
   these short stages). A capacity claim needs a longer run and a performance CPU, or a larger shared one; that is the owner's call
   (cost).
 
+
+### GA2 mix, local, 2026-12-17 (gameplay audit II item 5)
+
+In-process, a 4-core cloud container (Intel Xeon 2.1 GHz), local PostgreSQL 16, `--mode ramp --stages 100 --stage-seconds 1800
+--mix ga2 --fail-idle-roles` (audit on with this mix). Three 30-minute runs; the first two found roles that ran out of work and were
+fixed before the next. Raw reports in the project files (`qa-launch-2026-12-17/load/ga2/`).
+
+| Run | Seed | Tick avg | p99 | max | Overruns | Out | RSS | Audit | Verdict |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 7 | 9.1 ms | 15.3 ms | 18.0 ms | 0 / 35 962 | 860 kB/s | 463 MB | ok: drift 0, reload 100/100 | fail: duelist, estate, petfighter idle in the last quarter |
+| 2 | 11 | 7.0 ms | 10.8 ms | 17.8 ms | 0 / 35 990 | 958 kB/s | 481 MB | ok: drift 0, reload 100/100 | fail: petfighter idle in the last quarter |
+| 3 | 21 | 5.8 ms | 9.8 ms | 12.6 ms | 0 / 35 989 | 928 kB/s | 482 MB | ok: drift 0 (supply 40 232), 6 471 journal rows, 1 232 items, reload 100/100 | **all pass** |
+
+Run 3: login p95 55 ms; no world errors, disconnects, reconnects or unsaved values (3 521 value commands saved). Confirmed work over
+the 30 minutes (done / last quarter over first): artisan 1 631 (1.00), deckhand 3 884 (0.09), duelist 1 028 (0.32), estate 1 604
+(0.66), gatherer 994 (0.03), petfighter 248 (0.73), raider 485 (0.17). Of the GA2 scenarios: 117 duels won, 903 duel casts, 22 murders
+reported (27 ghosts chose not to), 29 kits handed back; 14 parties formed, 93 dungeon levels descended, 12 parties at the bottom,
+296 kills and 801 boss engagements; 76 beasts tamed, 117 kills by pets, 65 pets lost, 4 pet-on-pet fights; 226 puts and 225 takes
+in secure boxes, 96 vendor stockings and 90 vendor sales, 19 house transfers; 7 ship boardings by captains, 92 deck fights, 39 kills
+on decks; 79 full artisan rounds (mine, smelt, forge, sell, fight, bank).
+
+What the runs found and fixed in the bots (not the server): full loot strips the losing duellist of its spellbook (the winner now
+hands it back with the reagents and gold), pet fighters left their grounds along paths no field covered (they now go back along a
+laid-out field and bandage themselves), gatherers waited at emptied nodes (they now change kind), and estate owners stood in the
+doorway (they now walk to the middle of the room). Not reached in 30 minutes: a bonded pet's death and revival (bonding needs two
+hours of play with the pet). Gatherers and deck crews slow down late in the window (nodes near the Quay emptied; ships at anchor
+waiting on the muster) without going idle.

@@ -6,7 +6,7 @@ rows: [B3, E2, E10, B4]
 sources: [docs/website/FEATURE_STATUS.md, src/creation.js, src/rules.js]
 checked: v0.309
 wiki: [getting-started, skills]
-description: Pickaxe, pack animal and a way home.
+description: The miner in Anniabreen Online: how to dig ore with a pickaxe and a pack animal, and how to get your haul home safely.
 ---
 
 # The miner

@@ -92,4 +92,4 @@ no standard. Enemies are lawful targets for each other. The rules, ranks and war
 | Guilds, which may swear together and war on one another | — | **Online · verified** |
 | Notoriety, which both sides remain subject to | **Playable** | **Online · verified** |
 
-*"Online · verified" means the server code and its tests are finished. A public realm opens in December 2026.*
+*"Online · verified" means the server code and its tests are finished. The public realm is coming soon™.*

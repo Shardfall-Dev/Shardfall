@@ -119,6 +119,10 @@ with sync_playwright() as p:
         pg.keyboard.press('Escape'); pg.wait_for_timeout(150)
         ok(pg.evaluate("() => [...document.querySelectorAll('.pdwin')].map(e => e.id)") == ['pdwin', 'pdwin2'], '%s: Escape closes the newest paper doll first' % body)
         pg.keyboard.press('Escape'); pg.wait_for_timeout(150)
+        # every person's doll is their world figure: one source (n3Figure) feeds both, so no clothing, armour, weapon or dye may differ
+        au = pg.evaluate("""() => { const es = __SF.ents.filter(e => n3Figure(e)).slice(0, 400); let n = 0; const bad = [];
+          for (const e of es) { const r = __PD.match(e); if (!r) continue; n++; if (r.diff.length) bad.push(r.name + ': ' + r.diff.join('; ')); } return { n, bad: bad.slice(0, 4), nb: bad.length }; }""")
+        ok(au['n'] > 100 and au['nb'] == 0, '%s: every townsperson\'s doll matches their world figure (%d checked, %d differ %s)' % (body, au['n'], au['nb'], au['bad']))
         pg.keyboard.press('Escape'); pg.wait_for_timeout(200); ok(not pg.is_visible('#pdwin'), '%s: Escape closes their paper doll' % body)
         # every window moves (Asmax 2026-12-18): the game menu card too, and Reset layout puts it back beside its button
         pg.evaluate("() => openMenu()"); pg.wait_for_timeout(150)

@@ -147,9 +147,9 @@ spirit"). If Asmax answers the card differently, his answer wins.
 ## The official website (owner brief, 2026-12-14)
 Asmax's "official website master project" brief (project thread "Build the official Anniabreen Online website"; plan in
 `docs/website/`). Rules it sets for every website and wiki change:
-- Public release message: **Coming December 2026**. No exact day is invented, and the version never becomes 1.0 for it.
+- Public release message: **Coming soon™** (owner, 2026-12-18: "Maybe comming soon (tm)", replacing *Coming December 2026*; launch moved past December to build the community first). No exact date is invented, and the version never becomes 1.0 for it.
 - **No working public Play button** before the owner explicitly approves launch. A Play button, if shown, is visibly disabled and
-  reads "Coming December 2026". The development and QA entry points (the Pages game build, `Shardfall_vX.Y.html`, `?dev` flags,
+  reads "Coming soon™". The development and QA entry points (the Pages game build, `Shardfall_vX.Y.html`, `?dev` flags,
   the local server, the test suites) keep working. The release gate defaults to closed.
 - Never advertise unfinished features as playable: mark each claim playable (offline), online and verified, in testing, or coming
   soon. No fake player counts, reviews, awards, screenshots, server-status indicators, links or dates; no invented pricing,
@@ -180,7 +180,7 @@ Asmax's "official website master project" brief (project thread "Build the offic
 ## Marketing (owner brief, 2026-12-16)
 Asmax's "Anniabreen Online — Marketing Masterplan" brief (project thread "Build the pre-launch marketing machine"; plans in
 `marketing/`). Rules it sets for every video, post, press text and outreach message:
-- Central message: **"Remember when MMORPGs were worlds, not theme parks?"** Release message stays *Coming December 2026*.
+- Central message: **"Remember when MMORPGs were worlds, not theme parks?"** Release message stays *Coming soon™*.
 - Verify every advertised feature against the repository and mark it implemented, experimental or planned
   (`marketing/FEATURE_TRUTH.md`).
 - No fake gameplay; no AI-generated cinematic footage presented as gameplay; no invented player populations; no footage of
@@ -205,6 +205,15 @@ Asmax answered, word for word: "Yes make town trades t?profitable".
   (D-03); recurring gold sinks stay inside 25–40 % of new gold. Offline and online identical.
 - Proof on every change to the numbers: `node --import tsx tools/economy/trade_routes.ts` (exit 0) and the 30-day
   `npm run test:economy -- --sandbox`. Raising what a town pays, the shelf, or the recovery beyond these targets needs the owner.
+
+## Online only from launch, and easy sign-up (owner, 2026-12-16)
+
+- 2026-12-16 22:25 UTC: "Ok, can we implement google login etc? for easy account making. And from now on, once public server is
+  up - no more singeplayer." **From launch the public realm is the only way to play.** The production realm runs with
+  `ONLINE_ONLY=true` (`server/deploy/fly.production.toml`), so the page it serves offers Play Online only; the launch-day site
+  change sends every Play link to the realm and stops publishing the offline game on GitHub Pages. The offline build stays in
+  the repository for tests, CI and trailer capture. Sign-up: email, Google and Discord (Apple needs a paid developer account;
+  off unless the owner asks).
 
 ## Hosting and repository (owner, 2026-12-14 and 2026-12-15)
 
@@ -260,3 +269,25 @@ Owner, on the creator's painted paperdoll: "paperdoll here is perfect but we don
 ## Dry-docking after a deck fight (owner, 2026-12-17)
 
 Asked whether an emptied body on a ship's deck should stop blocking dry-docking (gameplay audit II, #641: 0 of 36 ships could dock after deck fights), the owner chose "Empty bodies don't block": an emptied, looted body on deck no longer blocks dry-docking and is set down on the shore by the plank; a body or pile that still holds items keeps blocking, so nothing on deck vanishes with the ship (`World.shipDock`).
+
+## Public launch: proof before opening (owner, 2026-12-16 and 2026-12-17)
+
+Public Launch Masterplan V1.0 (owner brief, 2026-12-16): the objective is a stable, secure, professionally operated realm, not
+more features. `docs/launch/` holds the plan, tracker, release gates, risks and go/no-go. No gate passes without evidence;
+emulation never certifies hardware; an in-process run never certifies hosted capacity; launch never happens without the owner's
+explicit go; never sacrifice player data integrity to meet a date. Optional content (continents, cities, dungeons, castles,
+professions, big art overhauls) waits until after launch unless a defect makes it release-critical.
+
+Launch capacity (owner, 2026-12-17): "server needs to be ready for at least 100 players. maybe more". The capacity gate is 100
+concurrent players with measured headroom to about 200, on the production machine size.
+
+Private server repository (owner, 2026-12-17): not before launch. The history is already public; instead a second attacker-style
+audit runs on the release candidate and the server logs suspicious activity with thresholds held in secret configuration.
+
+Cloudflare Access (owner, 2026-12-17, "yes"): `anniabreen.com/play` (the offline test build) sits behind Cloudflare Access with
+an email one-time PIN and an allow-list he chooses, after the site records go orange cloud (`docs/launch/OWNER_STEPS.md` 4b).
+
+Production machine size (owner, 2026-12-17, "OKOK!" to the priced proposal): production runs on Fly **performance-1x, 2 GB**
+(a dedicated core, about $33–38 a month) instead of shared-cpu-1x, because the shared CPU's 6.25 % baseline runs out under 25–100
+players (`docs/launch/RISK_REGISTER.md` LR-01). `server/deploy/fly.production.toml` changes at the production setup step with
+him. Staging stays small and is resized to performance-1x only for load tests (billed per second).

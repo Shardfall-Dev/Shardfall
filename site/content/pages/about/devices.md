@@ -69,5 +69,5 @@ Until someone has played it on real hardware, call it **In testing**.
 
 :::aside
 **Status.** Computer and touch play are **Playable**. Controller and Steam Deck are **In testing**.
-Online play needs a public realm, and none is open yet; the public release is **Coming December 2026**.
+Online play needs a public realm, and none is open yet; the public release is **Coming soon™**.
 :::

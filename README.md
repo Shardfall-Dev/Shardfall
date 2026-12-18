@@ -176,6 +176,45 @@ Stage C6 of the controls overhaul (`docs/design/CONTROLS_PROGRAMME.md`).
 - The Character window's name and title wrap instead of ending in "…", and the weapon caption under Damage wraps.
 - Test: `tests/layout-smoke/run.py` (real C, B, L presses and a drag at 1920 × 1080, 1440 × 900, 1280 × 800, Handheld 1.3 and 844 × 390: no overlaps, close buttons on screen, no ellipsis, off-screen saved place clamped).
 - Test: `tests/paperdoll-smoke/run.py` opens three paper dolls, drags one, closes them with Escape, and drags and resets the menu.
+## v0.322 — Running costs little, every paper doll is the world figure, a bigger minimap that names shops, painted shop signs in every town, the drawbridge has real chains
+
+- Running: 0.4 stamina a second (was 5), the same rule offline and online (`SF.SPRINT_DRAIN`, shared/movement.js). A full bar now runs about 330 m for a 25-Dex swordsman (was 26 m) and 130 m for a 10-Dex mage (was 10 m). Weight is the limit: a Burdened pack costs 4× (was 1.5×), Overloaded still can't run (`EQ.ENCUMBRANCE`).
+- Every person's paper doll is their world figure, from one source (`n3Figure` in src/npc3d.js): the world now draws townsfolk, guards and adventurers through the player's own per-piece renderer (`drawFigure3D`), and the doll (`pdCharOf`, `pdDyes`) reads the same look, equipment and cloth dyes, so they can't drift apart. Audit of 500 people near the start (`__PD.match`): 471 differed before (shirt colour 317, sleeves 263, legs 164, trousers colour 135, weapon 15), 0 now; paperdoll-smoke checks it for 400 people. Robes and cloaks have no painting on the doll yet: it shows them as clothes of the same colour. Finished figure frames are cached per clip, so a crowd draws faster than before (0.05 ms per person, was 0.24).
+- The painted doll takes trouser and shirt dyes from the world figure (`ccTrousMask`, exact hex), and pale skin no longer burns white.
+- Arms trainers (Sergeant-at-arms Roderic Hale and every `trainer`) wear the mercenary kit from docs/art/NPC_LOOK_ASSIGNMENTS.md §15: mail tunic and leggings, ringmail sleeves, open helm, sash. The world figure (chain sheet + helm) and the painted doll now both show mail; before, the doll showed armour and the world a brown leather figure that read as a villager.
+- Minimap on a computer: 190 px across (was 64), drawn at 2× so it stays sharp; badges a quarter bigger; hovering a badge names it (Bank, Smith, Alchemist, a dungeon…; `shopMiniAt`). Phones keep 64 px and tap opens the world map as before.
+- Shop signs: a painted hanging sign per shop kind (24 Ludo paintings, 13 credits, `assets/art/ludo/shopsigns/v1/ledger.tsv`), the same in every town, on an iron bracket beside the door of all 86 shops (Quay, Vespar, Brackenwold and Moonglen had none). Twice the old board's size. Pointing at one with the mouse or tapping it names the shop. `genShopSigns` (src/shopicons.js), art `src/shopsign-art.js` from `tools/art-pipeline/build_shopsigns.py`; the old Mynoc and Abeerdoom boards are replaced. Test: `tests/world-smoke/shopsigns.py`.
+- Abeerdoom drawbridge: the two lifting chains are drawn as forged links (eye bolt on the deck, hole in the gatehouse wall) instead of two thin lines (`abChain`).
+## v0.323 — Online: poison on food is learned by tasting, not from the item list
+
+- The server no longer tells a player that a piece of food is poisoned until they have tasted it (Taste Identification) or are the one who coated it. Before, the coating came to the holder with the item, so a modified page could see it. Applies to the backpack, bank, remains and chests, house storage, pet packs, vendors' stalls, a trade window, snooping and the welcome (`server/src/world/items.ts` `shownProps` / `shownItem`; the saved record is unchanged).
+- Coating food records who did it (`coatBy`, never sent to anyone) and a freshly coated piece forgets an earlier taste. A successful taste online now updates the page's copy at once.
+- Offline play is unchanged. Test: `tests/server/unit/food-poison-hidden.test.ts`.
+
+## v0.323 — Navigation figures in /api/metrics and the soak report (AI audit)
+
+- `/api/metrics` `nav` now also reports, summed over the realms, the route plans, plans that found no way and stalled windows of creatures (walks home, pets, trips; and how many were put back home unseen), guards (pursuits and posts) and the walk-round walkers (escorts, Hale, adventurers, with the nodes their budget spent), beside the townsfolk's queue figures.
+- The soak runner keeps `nav` in every sample of its report and logs a `nav:` line per sample, so a staging run shows the navigation figures. world.ts `nav` gauge; tests/server/load/soak.ts; check in `tests/server/unit/ai-nav-walkround.test.ts`.
+## v0.324 — Online: Mynoc's keepers keep their own routines at their posts (MP-04-02h)
+
+Brega, the veteran and the fiddler now do online what they do offline, without ever leaving their counters (`docs/server/TOWNSFOLK.md` "The keepers' routines").
+
+- Brega the forgemistress works her round in the forge hours while anyone watches: the hearth, the anvil (the hammer rings) and back. When someone steps up to her counter she stops and serves where she stands.
+- Veteran Gorm Ashby swings with the recruits in the drill hours and calls "Guard up!" or "Again!" to anyone within earshot.
+- Lark the fiddler rehearses in the afternoon and plays his sets at night: a tune when the town sits about for the evening, "…to an empty hall" when nobody does.
+- Like an old-school vendor, every keeper's counter stays open all day online: they never walk off for a meal or to bed.
+- `tools/export-world.py` now writes the keepers' routines into `server/data/townsfolk.json` (`keepers`); the fiddler's lines moved into the game's `LIFE_LINES` so the server says the same ones.
+
+## v0.324 — Sign in with Discord, and a realm that is online only
+
+Owner, 2026-12-16: easy sign-up, and no single-player once the public realm is up (`docs/STANDING_DECISIONS.md`).
+
+- **Discord sign-in** beside Google (and Apple): `OAUTH_DISCORD_ENABLED` plus the Discord provider in Supabase Auth; the button shows only when both are on. Linking, unlinking and re-authentication work as for Google. Setup in `docs/server/DEPLOYMENT.md` §2b.
+- **Online only**: a realm with `ONLINE_ONLY=true` serves the page with `Server-Timing: sf-online-only` (and says so in `/api/config`), and the title then offers Play Online only (no offline game, no offline note). Production sets it in `fly.production.toml`, so it starts with the public launch; staging, GitHub Pages and local runs keep both modes. Test `tests/server/unit/online-only.test.ts`.
+## v0.325 — Furniture shows its wood: natural timber shades and grain
+
+- **Real wood shades.** The seven woods are honey, golden oak, pale ash, orange yew, walnut, mahogany and pale birch, with a painted grain that reads at game size (six Ludo textures, 3 credits, plus the existing oak).
+- **Wood art.** Chairs, tables, beds, chests and the other plain wooden pieces are drawn in the wood they are made of. Where the town painting is richer (the park bench, the high-backed seat, stalls, bookcases, racks and so on) the painting stays. Backpack icons are unchanged.
 
 ## v0.321 — Camp trips and adventurers walk round fences (AI audit stage 6)
 
@@ -193,6 +232,7 @@ Stage C6 of the controls overhaul (`docs/design/CONTROLS_PROGRAMME.md`).
 - Soak reports: every sample now carries each system's ms a tick and its worst call of the last minute or two
   (`recentMaxMs`), and the size of everything the world holds (`GET /api/metrics` `world`, incl. `gridDead*`, which must stay 0);
   the soak log prints the top ones each sample.
+
 ## v0.319 — Pets, escorted travellers and Hale walk round fences instead of jumping (AI audit stage 5)
 
 - Online, a pet or summon following its owner (or sent at a creature) that is held by a fence now walks round it: judged by ground gained over 1 s (along its path once it has one), with a tile route from the walks-home search budget (sliced, not raised). The Mynoc cemetery case: before, it stayed pressed 3.95 m from its owner until they were 24 m off; now it is beside them in about 13 s. The 24 m catch-up (stairs, a recall) is unchanged.
@@ -210,10 +250,12 @@ Stage C6 of the controls overhaul (`docs/design/CONTROLS_PROGRAMME.md`).
 - Veil of Invisibility aimed at a standard bearer (another one, or yourself while carrying) is now refused before the spell is spent: it stays held, the hands do not start to recover and no "released" is sent, so the same Veil goes to a valid target next. Before, the refusal came after the spell had been let go, so the Veil, its reagents and mana were lost and the page dropped its held spell. Book, scroll and a worn veil charm's charge alike; the bearer still can never be hidden.
 - `server/src/world/world.ts` (`release`: the bearer check moved into the preflight with the other target checks). Tests: `tests/server/unit/veil.test.ts` (new case: book, scroll, self, worn charm, out of range), and the audit's probes `tests/qa/2026-12-17-audit3-magic.test.ts` / `-pets.test.ts` (report `docs/qa/2026-12-17-gameplay-audit-iii.md`).
 - Owner, 2026-12-17: a Greenhand cannot help a criminal's or murderer's pet either. Heal, cure, boon, ward, Night Sight and veil at such a pet are refused with the revoke prompt and stay held, and Circle of Cure / Circle of Protection pass over those pets (`World.ghAidPet`). Test: `tests/server/unit/pvp-rules-pl05.test.ts`. Wiki Greenhand page and `docs/STANDING_DECISIONS.md` updated.
+
 ## v0.319 — Town guards go round fences and stalls to reach a criminal, and walk back to their posts (AI audit stage 2)
 
 - Online, a guard after a grey, a red or a creature walks straight while that gains ground; a second gaining less than 0.3 m routes him on a tile path (the townsfolk's ground, the game's own search, at most 4,000 tiles), kept inside his town's jurisdiction plus the 12 m he may follow past it and over what stands there now (a house is never walked through). He opens an ordinary shut door in his way and closes it behind him, as on his rounds; the path is planned again when his foe has moved 2 m (once a second at most), and he goes straight again once the line is clear and in sight. He still strikes only what he sees, within his glaive's reach. His searches run in slices from a small budget of the realm's (500 nodes and 0.4 ms a tick, two new searches a tick at most, 4,000 nodes each), so a route over ground nobody has crossed yet takes a few ticks rather than one long one. The same walk takes him back to his post, and an Abeerdoom shift guard back to his round after a fight. He is put at his post only where nobody can see him or the post, as before. Audit AI-03: the Mynoc warden that slid against a fence 7.5 m from a criminal for 60 s now reaches and strikes him.
 - `GNAV`, `navTo`, `plan`, `freeLine` and stats `routes`, `noRoute`, `deferred`, `stalls` in server/src/world/watch.ts; the host's `route` in server/src/world/world.ts (`guardRoute`). Tests: `tests/server/unit/ai-nav-guards.test.ts` (fence pursuit, back to the post walking in sight, an innocent left alone, bounded budget); the shift suites (`watch-shifts.test.ts`) pass with the fight-to-round walk routed; the audit's probe `tests/qa/2026-12-17-ai-guard.test.ts` (PR #646) passes once its reach check allows the glaive's reach (the guard swings at 2.2 m, the probe asked for 2 m).
+
 ## v0.319 — Townsfolk no longer stand for 40 s waiting for a path when the hour changes (AI audit stage 3)
 
 - Online, townsfolk who set out at once (a schedule change seen by many players) now share the tick's search budget fairly, on the same budget as before (1,500 nodes or 1.5 ms a tick; not raised). Every walker waiting on a path joins the realm's queue; each tick 80 % of the budget goes round the queue from where the last tick stopped (the budget over the number waiting, 12 to 64 nodes each, and at least a sixteenth of the queue every tick, so everyone is served within 0.8 s), and the rest goes to the shortest walk waiting, so most walkers, whose trips are short, set out at once. Before, the first walker in the list took the whole budget and later ones got nothing. Audit AI-04 workload (200 observers, 78 scheduled townsfolk, six schedule changes, a fresh server): 58 walkers waited up to 41 to 50 s with no work at all; now no waiting walker goes more than 1.1 s without work (1.75 s at worst with four copies running on four cores), half set out within 0.4 s, and the longest wait for a found path is 22 s, on ground no search had crossed yet (the budget is time-bound there).
@@ -244,12 +286,14 @@ Two more defects from the 2026-12-17 gameplay audit (PR #631), fixed on the serv
 
 - **GP-02: a purchase is weighed after paying** (`server/src/world/economy.ts` `buy`). The server checked the new good against the pack before the coins left it, so a pack full of coins could not buy a light good it would carry after paying (a 0.05 kg scroll refused at 79 kg of gold, 78.94 kg after). It now pays first and checks the pack as it will be, as the game's own `ACT.buy` always did. A refusal puts the coins, the pack's order, the shelf and the purse back exactly. Tests: `tests/server/unit/buy-weight.test.ts`.
 - **GP-03: a Greenhand leaves a party when another member turns grey or red** (`World.partyLaw`, `greenhandsToDrop` in `server/src/world/party.ts`). Before, a veteran who turned criminal inside a Greenhand's party stayed in it, party looting included. Now party looting between a Greenhand and a grey or red is refused at once, and within 2 s the Greenhand leaves the party, told why. The Greenhand standing is never revoked by this; veterans keep the party. Tests: `tests/server/unit/party-greenhand-law.test.ts` (a real attack turns the veteran grey; reds, two Greenhands, a party of two, a pending invitation, a party of veterans).
+
 ## v0.317 — Stealing weighs the real item (gameplay audit II, GA2-01)
 
 Stealing judged a crafted piece by its plain iron or leather weight. A golden ringmail tunic (13 stones) could be stolen past the 10-stone limit, and a mithril plate chest (6.3 stones) was refused as "too heavy". Now the 10-stone limit, the difficulty and the weight in the snoop window all use the item's real weight (its material, a keg's potions), online and offline. Nothing else about stealing changes: it stays open to everyone.
 
 - `SF.unitWt(item)` (`src/equipment.js`): the weight of one, from the item's own data. Used by `server/src/world/theft.ts` (`stealPick`, `packView`) and the offline game (`TASKS.steal`, snoop panel).
 - Tests: `tests/server/unit/theft-material.test.ts` (every recipe output in every legal material, secondary and quality, 3,752 pieces; all wearable gear in every material and quality; the 10-stone boundary; stacks; kegs; the World path: snoop weight, a refusal changes nothing, a theft moves the piece once and is journaled once). 6 of its 9 tests fail on the old code. Offline: `tests/magery-smoke/theft.js`.
+
 ## v0.317 — Cheaper creature deaths in big fights (gameplay audit II, tick spikes)
 
 The gameplay audit's 200-actor PvE run showed tick spikes when many creatures died in the same tick. Each death walked the whole realm's creatures (about 3,300) to clear the pack and trip leaders that pointed at it, and all 1,700 spawners to see whether it died in a town cemetery. Now only a creature that has ever led others is looked for, and the cemetery spawners are kept per species. Nothing players see changes.
@@ -258,6 +302,7 @@ The gameplay audit's 200-actor PvE run showed tick spikes when many creatures di
 - Measured (native runner, this container): 200 deaths in one tick on a full realm cost 0.053–0.070 ms each before, 0.023–0.029 ms after. In the audit's PvE campaign (200 warriors, 200 rats) the tick where all the rats die spent 32.6–34.8 ms in fights before (3 runs) and 19.8 ms or less after; that campaign's p99 tick went from 15.3–24.8 ms to 11.2–18.3 ms (6 runs each).
 - Not changed: the campaigns' largest tick (40–60 ms at tick 20) is their own set-up, which empties the realm and lets every spawner refill in one pulse. On a live server that happens once, at start; the respawn at dusk (94 creatures) costs about 3 ms.
 - Tests: `tests/server/unit/creature-death-refs.test.ts` (no living creature or trip points at a dead leader after a realm-wide massacre with trips under way, after a save restore, and a cemetery's dead still carry its loot).
+
 ## v0.317 — Murders stay reportable in busy realms (gameplay audit II, GA2-W1)
 
 The online law kept only 96 fight records for the whole realm, a limit sized for one offline player. With more than about 96 fights going on at once, the oldest live records were dropped. A defender's answer then counted as giving its attacker the right to fight back, so killing the defender was no longer a murder and could not be reported. In the 200-mage campaign 8 of 21 defenders who died could not report their killer.
@@ -266,6 +311,7 @@ The online law kept only 96 fight records for the whole realm, a limit sized for
 - `shared/law.js`: a law over its limit now drops expired records before any live one (offline too).
 - Measured: the 200-mage campaign (`tests/qa/2026-12-17-ga2-magic-pvp.test.ts`, PR #641) goes from 8 of 21 defenders unreportable to 0 of 21 (21 reported). The audit's probe `tests/qa/2026-12-17-ga2-findings.test.ts` fails before and passes after.
 - Tests: `tests/server/unit/law-capacity.test.ts` (1,000 fights at once stay murders; the old limit loses them; expired records go first; 3,000 deaths are remembered).
+
 ## v0.317 — Emptied bodies no longer stop a ship from dry-docking (owner, 2026-12-17)
 
 After a fight on deck, a looted body kept a ship from being turned back into her deed until it decayed (the gameplay audit's ship campaign: 0 of 36 ships could dock). The owner chose: an emptied body or pile on deck no longer blocks dry-docking and is set down on the shore beside the plank; one still holding items keeps blocking, so loot never vanishes with her. Online only (offline ships have no deck bodies from other players).
@@ -554,6 +600,13 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/cargo-smoke/run.py` — QA v0.311 P1 in Chrome at 1280×800 and 844×390 touch: a merged load too heavy to lift comes out of a pack horse, a pack mule and an offline sloop's hold in parts (Take field defaulting to what fits), nonsense and stale amounts move nothing, units conserved and ids distinct after every trip, also after save and reload; then stable and dry-dock; the hold in wt; the helm bar hidden over the open hold on a phone: `python3 tests/cargo-smoke/run.py Shardfall_v0.311.html`
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 
+## v0.323 — Pets learn from their fights
+
+- A tamed pet slowly gets better by fighting worthy wild creatures, as in the classic era: fighting, defence, tactics and toughness, each at most once a minute and more slowly near its limit. At most +20 % over its kind; half that until it bonds, so bonded pets keep improving. Characters, other pets, summons, practice creatures and easy prey teach nothing. Offline and online alike (`src/skills.js` `SK.PET_GROW`, design `docs/design/PET_TRAINING.md`).
+- Animal Lore shows what a pet has learned; the owner hears "Your boar grows more skilled at fighting." It stays with the pet through saves, restarts, stables, riding, a bonded spirit and a trade. No save migration: one more optional key (`gr`) on the existing pet rows.
+- Tests: `tests/server/unit/pet-training.test.ts`, `tests/server/pet-training.test.ts` (gateway, PostgreSQL, restart), pets that grow in `tests/pet-smoke/run.py`. Wiki: Taming → Pets that learn.
+
+
 ## v0.316 — Bank journal rows match what was saved (QA v0.311 P2)
 
 - Online, the economy journal row of a bank move now records the units that actually moved, under the source stack's id, with `into` naming the saved stack that holds them (the same id, the stack it merged into, or a part's new id). Before, a part withdrawn was journaled as the remainder left behind, and a stack merged away (the last unit out, one unit back onto a bank stack) was not journaled at all: 6 of the playtest's 16 operations. Items and gold themselves were always right; net gold of a bank move stays zero.
@@ -626,6 +679,7 @@ The horse is re-rendered in Blender at real proportions (2.1 m to the ears besid
 Spells land with pixel-art flipbooks over the existing effects: rolling fire bursts (Fireball, Explosion, Flamestrike, meteor), a forked bolt from the sky (Lightning, Chain Lightning), rising healing light, sharp impact stars (Magic Arrow, Harm, Energy Bolt) and a churning orb for spells in flight. The sheets are made by `tools/art-pipeline/make_vfx.py` (no Ludo) and recoloured with each spell's palette. Presentation only; hits and timers are unchanged.
 
 ## v0.314 — Painted paper doll in game; the creator preview follows hair and skin
+
 ## v0.313 — Painted paper doll in game; the creator preview follows hair and skin
 
 - **Creator preview:** the small world figure in character creation now follows your hair colour, a bald head and your skin tone (it used to draw one fixed figure with only the shirt tinted). Your own figure in the world gets the same hair, bald and skin look. The 3D sheets have one hairstyle and no beards, so other hairstyles and beards are not in the world figures yet (the creator says so); they need hair and beard renders in Blender on the owner's PC.
@@ -783,6 +837,7 @@ Owner yes (2026-12-14): the #492 final review found that carrying goods from one
 - Plain shop goods keep the SBX-5 rule: no shop-to-shop route pays.
 - The sweep (`node --import tsx tools/economy/trade_routes.ts`): 23 routes pay; the best run one trader keeps up (a load out, another back) about 2,100 gold an hour, one-way runs about 600; 30 bots that teleport and carry anything take about 4,400 an hour for the whole realm, under the rules' bound. A hunter makes about 3,300 an hour.
 - Tests: `tests/server/unit/towntrade.test.ts` (rules, counter, save, sweep, bot farm), `tests/world-smoke/trade_goods.py` (offline in Chrome). The sandbox economy sim's traders now run these routes. The wiki's Trade page lists the goods.
+
 ## v0.311 — Walkers step round each other in crowds, and pilgrims go to a town they can walk to (NPC pathfinding part 3)
 
 Stacked on the NPC pathfinding PR above (owner, 2026-12-14: "can we work on better AI for NPC").
@@ -798,6 +853,7 @@ Owner's report (2026-12-14): a dock rat and pilgrims pinned against Abeerdoom's 
 
 - A creature's chase (offline `monChaseStep` in `src/game.js`, online `chaseTo` in `server/src/world/creatures.ts`): still straight at its quarry, but once that gets it nowhere for half a second (a fence, a wall, a building, the edge of a town) it follows a short local path round (planned again as the quarry moves, straight again once the line is clear). While it goes round, its sight leash stretches by half and a corner may hide the quarry for 3 s. A quarry it cannot reach (inside a town it may not enter, across water, or the path ends short) is given up after 4 s and it goes home, instead of pressing against the fence for as long as it can see you. Open ground costs no extra line test or search.
 - Tests: `tests/world-smoke/chasepath.py` (on v0.307 a skeleton in Mynoc Cemetery stood 23.5 s against the fence and never gave up a quarry inside the town) and a new case in `tests/server/unit/creatures.test.ts` (the cemetery chase online; fails on the straight chase).
+
 ## v0.311 — Weapons sit in the hand again
 
 Asmax saw the NPC Aldric's sword floating beside his body. The cause was in the art, not the code: about a quarter of all weapon frames (8,888 of 34,251 for the male body, 8,590 of 34,259 for the female) sat more than 1.5 px from the hand, in most clips and directions. The longsword was rendered right; scimitar, northern sword, maul, pike, tetsubo, sai, scepter and most others were off their hand bone by a few pixels that change with the arm pose. Re-rendering needs Blender on the owner's PC, so the game now shifts the weapon overlay instead: `tools/art-pipeline/fit_weapon_grip.py` fits, for every weapon sheet, clip, direction and frame, the shift that puts the nearest part of the weapon in the hand (never more than 16 px; a weapon already in the hand is not moved), and writes `src/weapon-grip.js` (`WGRIP`); `matOver` in `src/mattint.js` adds it for players and NPCs alike. After the fit 377 male and 212 female frames remain off the hand (hand hidden behind the body). Re-run the fit whenever weapon sheets are re-rendered, then delete or regenerate the table. Before/after lineups of all 49 weapons, both bodies, eight directions: `/mnt/project-files/weapon-grip/`. No save, rule or Ludo change.
@@ -828,6 +884,7 @@ item id change.
   QA III's matrix now finds no dominant and no inferior weapon; server parity unchanged (no |z| over 3.5).
 - Arms lore, the GM inspector, the equipment card and the wiki show damage bonuses as percentages; the wiki explains the balance.
 - Tests: `tests/procs.test.js` (a reduced scorecard), `tests/combat.test.js`, `tests/combat-smoke/parity.js`, `tests/server/unit/innate.test.ts`.
+
 ## v0.310 — Formal gardens: a stone gazebo, hedges and a sundial
 
 Asmax: the middle of Abeerdoom looked like placeholders. The Lyre Garden's bandstand and the Gazebo Garden's pavilion were flat canvas shapes (a blue pyramid on white sticks), with plain discs of flowers scattered on empty grass.
@@ -836,6 +893,7 @@ Asmax: the middle of Abeerdoom looked like placeholders. The Lyre Garden's bands
 - Both gardens are re-laid as formal gardens around it: low box hedges in four corner nooks, each with a flower bed, two stone benches and a shrub, double lanterns on the four axes, and a sundial (`td_sundial`) closing the Lyre Garden's south end. Hedges are walk-through, so townsfolk routes do not change.
 - New kit props (Ludo, 4.5 credits, ledger in `assets/art/envkit/town-v1/ludo/LEDGER.tsv`): `td_gazebo`, `td_sundial`, `td_hedge_x` / `td_hedge_y`, `td_bench_stone_y` (the bench facing the other way).
 - Only Abeerdoom's two garden zones change; every other town's decoration is untouched.
+
 ## v0.310 — Pilgrims find their way round fences and walls (NPC pathfinding, part 1)
 
 Owner's report (2026-12-14): pilgrims pinned against the outside of Abeerdoom's cemetery fence, "very bad pathfinding".
@@ -846,6 +904,7 @@ Owner's report (2026-12-14): pilgrims pinned against the outside of Abeerdoom's 
 - Tests: `tests/world-smoke/roadwalkers.py` (fails on v0.307: 4 of 6 cemetery cases, Mynoc 3 of 10, Abeerdoom 0 of 6), a new case in `tests/server/unit/roadlife.test.ts`.
 
 ## v0.310 — A town's standard is carried on foot (QA-020)
+
 ## v0.310 — Disguise kits (SBX-6)
 
 Every tailor sells a **disguise kit** (240 gold, five uses), offline and online; anyone may use one (no thieves' guild: owner, 2026-12-13). Rules and every choice made: `docs/design/DISGUISE_KITS.md`.
@@ -857,6 +916,7 @@ Every tailor sells a **disguise kit** (240 gold, five uses), offline and online;
 - Offline, townsfolk who saw a crime know you again only by the face they saw (`src/law.js` `lawFace`).
 - Online: `item { op: 'disguise', item }` / `item { op: 'undisguise' }`; everyone in view sees `look { name, look }`; the name comes from `crypto`, not the combat stream. Your own overhead name and body show the disguise too (also for Veiled Identity).
 - Tests: `tests/server/unit/disguise.test.ts` (8), `tests/magery-smoke/disguise.js` (offline, in the magery smoke job). Security review: no critical; the findings are fixed in this PR.
+
 ## v0.311 — Darker nights, and rain puts out campfires (SBX-13)
 
 Sandbox audit row SBX-13 (`docs/design/SANDBOX_AUDIT_2.md`), design notes in `docs/design/WEATHER_AND_DEEP_SEA.md`.
@@ -891,6 +951,7 @@ Issue #506 QA-020. The banner war's rule (docs/design/BANNER_WAR.md §7.2) is th
 - A standard is no longer taken up, or stolen, from a saddle or a ship's deck ("Dismount first" / "Step ashore first"); a steal begun on foot slips if the thief mounts or boards during the wind-up.
 - Stairs and dungeon levels stay open to a bearer: they are walked. The banner war is online only, so the offline game is unchanged.
 - Regression tests: `tests/server/unit/standard-transport.test.ts` (each way across the world with a bearer beside a traveller who is not one; every ferry and boat route).
+
 ## v0.309 — Binds online follow the control rules (QA III #506)
 
 Found by the crowd-control campaign of issue #506 (QA-021, QA-022, QA-023, campaign 1), checked against the Magery brief and the offline game.
@@ -900,6 +961,7 @@ Found by the crowd-control campaign of issue #506 (QA-021, QA-022, QA-023, campa
 - No refresh while bound (docs/STANDING_DECISIONS.md, 2026-12-14): a Paralyzing Bind or Wall of Paralysis on someone already bound does nothing ("already bound"), offline and online, so the immunity follows the first bind. Chains of several casters used to hold an unharmed target 15–58 s; now at most 2 s (3 s with a Paralyzing Blow), measured by `tools/combat/control_chain.ts`.
 - Unchanged, by design: Blink Step works while rooted and while overweight (the brief calls it a tactical action, outside the travel rules that refuse Recall and Gate).
 - Tests: `tests/server/unit/crowd-control.test.ts` (online), `tests/magery-smoke/control.js` (offline).
+
 ## v0.309 — Treasure maps always point where you can dig (QA III, issue #506)
 
 The treasure-hunt campaign of the combat, dungeons and travel QA sprint (issue #506: QA-025, QA-026 and campaign 4). Stacked on #516 (QA-024, the dig and its chest saved together) and contains it.
@@ -908,6 +970,7 @@ The treasure-hunt campaign of the combat, dungeons and travel QA sprint (issue #
 - Houses and changed ground (QA-026). A house can no longer be placed over a dug treasure chest. A map whose spot your house now covers points at the nearest open spot when you dig (and pins it). A dug chest restored where it can no longer stand (water, a wall, a stair, a doorway) moves to the nearest good spot with its level and trap instead of standing in the sea; nothing is deleted.
 - Online digging is now a Mining check by the map's level, as it always was offline (0-50 at level 1 up to 60-110 at level 5); a failed dig keeps the map ("Keep digging").
 - Tools and tests: `tools/qa/treasure_sweep.ts` and `tools/qa/treasure_sweep_offline.py` (the sweep), `tests/server/unit/treasure-spots.test.ts` (QA-025, QA-026, the Mining check; all failed before the fix), `tests/server/unit/treasure-campaign.test.ts` (every level: decode, dig, guardians, trap, lock, loot rolled 10,000 times a level, someone else taking, a full pack, a restart) and `tests/world-smoke/treasure_spots.py` (the same rules in the built game).
+
 ## v0.309 — A ghost can climb a dungeon stair offline
 
 Found by the QA III dungeon journeys (issue #506, section H): all six dungeons walked down and back with the real mouse and joystick controls, boss fights, loot, death and body recovery.
@@ -933,6 +996,7 @@ Asmax's playtest videos showed spells that were a single dot and arrows that wer
 - Bows and crossbows keep the body's own Bow clip. Arrows and bolts fly on a ballistic arc with a shadow and a streak, a flash and dust at the bow on release, a thud on a hit, and they stick in the ground on a miss. (A code-drawn archer pose was tried and dropped: its arms doubled the sprite's own.)
 - Offline and online share it: `spellSnd` (offline `magic.js`, online `owMagicEvent`) calls `VFX.land`, the online `shot` event calls `VFX.shot` and `VFX.track`. The spell ids were added to the records in `magic.js` and `online.js` so each draws its own look.
 - No Ludo art, no Blender: nothing generated, 0 credits.
+
 ## v0.311 — Blood altars in the wilds (SBX-10)
 
 Four ruined altars in the wild land (sandbox audit 2, row SBX-10; an idea from after the era, under our own names: owner's call 2026-12-13). Design: `docs/design/BLOOD_ALTARS.md`.
@@ -950,6 +1014,7 @@ Found while playing the public-house rune library campaign for issue #492 (campa
 
 - The 64 spell scrolls are item kinds named `scroll.01` to `scroll.64`. The online database only accepted item kinds of letters, digits and underscores, so a character who held a scroll could not be saved at all (the server logged "saving items failed" and retried for ever, and whatever else changed in that write stayed unsaved), and a scroll could not be locked down in a house. The protocol also refused to buy or sell any scroll at a shop counter. A migration (`20261214080000_scroll_item_kinds.sql`) now lets an item kind contain a full stop in `game.items` and `game.house_items`, and the protocol's item-kind and contract-item checks accept it. No item is renamed, so old saves and shop stock are unchanged.
 - Regression tests: `tests/server/scroll-persistence.test.ts` (every registered kind passes both database checks and the protocol, and a character holding a scroll is written to `game.items`), `tests/server/library-campaign.test.ts` (public houses and rune libraries: the permission matrix, stale and blocked runes, changes under a visitor mid-cast, containers, ownership, demolition, gates) and `tests/server/library-online.test.ts` (the same on the real server with a restart and a crash).
+
 ## v0.305 — Economy journal: a sale a short shop purse cuts short records what was sold
 
 Found by the 30-game-day sandbox economy simulation (QA #492 Stage 4).
@@ -1001,6 +1066,7 @@ heavier than the backpack could carry (three ore deliveries from contracts and w
   ids), the conservation harness now withdraws parts too, `tests/abeerdoom-smoke/run.py` step 6b. No save or version change.
 
 ## v0.302 — Public houses and rune libraries: open your house to everyone, and let visitors travel from your rune tomes
+
 ## v0.298 — Pet depth and Discordance: control slots, bonded pets that come back, a fourth bard song
 
 Audit 2 rows SBX-14 and SBX-15 (`docs/design/SANDBOX_AUDIT_2.md`), after the era, under our own names (owner, 2026-12-13: later
@@ -1019,6 +1085,7 @@ ideas are welcome when they keep the UO spirit). Offline and online, no save mig
   (Peacemaking), Entice, Provoke and Discord (Discordance), the last on bosses too.
 - Tests: `tests/server/unit/pet-depth.test.ts`, a Discordance test in `tests/server/unit/bard.test.ts`, and a pet depth block in
   `tests/pet-smoke/run.py`.
+
 ## v0.297 — Sandbox batch: work orders, town price gaps, contracts and bounties, herald adverts, GM event tools
 
 ### Work orders: smiths, tailors and carpenters hand out crafting work
@@ -1263,6 +1330,7 @@ Report and screenshots: `/mnt/project-files/playtest-online-2026-12-13/` (projec
 ## v0.289 — Greenhand guides (UOR-9c)
 
 The classic companion programme, online, under our own name. A Game Master appoints trusted, experienced players as **guides** (GM tools → *Greenhand guides*: **Make guide** beside a player online; never a Greenhand or the GM's own account). A guide's name carries the tag **(guide)**. A Greenhand who wants a hand opens **Help** and presses **Call a guide**, with a few words if they like; every guide in the realm hears it in their journal and sees it in their own Help window, one **answers**, and the Greenhand is told who is coming. The guide may **step to the Greenhand's side** once per call (out of combat, innocent, never into a dungeon level, an upper floor, a deck or someone else's house; at most four steps an hour) and **step back** within ten minutes, so it is help and not free travel; every step is recorded for the Game Masters. A call ends when the guide finishes it, the Greenhand withdraws it or leaves, or after 15 minutes; a guide who leaves hands the call back. Server: `server/src/world/guides.ts`, `server/src/gm/guides.ts`, migration `20261213030000_account_guides.sql` (`game.accounts.guide_since`), protocol `guide { op }`. Design and decisions: `docs/server/GUIDES.md`. Tests: `tests/server/unit/guides.test.ts`, `tests/server/guides.test.ts`. Wiki: Greenhand → Guides.
+
 ## v0.288 — Player houses in the single-player game (MP-08h-08)
 
 The offline game now has houses, on the same rules and plans as the online realm (`shared/housing.js`). Oswin Marl at Beam & Measure in Mynoc sells the deeds (timber, fieldstone and whitewashed cottages, timber and granite halls, the corner house) and the surveyor's rod, from your pack then your bank, and buys an unused deed back for 70 %. Unroll a deed in the wilds and the survey ghost is judged in the game: the same housing mask the server uses (made once, about two seconds, the first time you unroll one), other houses and anyone standing there. Place builds the house from the town kit; you, your pets and your companion step out to its door.
@@ -1275,6 +1343,7 @@ The offline game now has houses, on the same rules and plans as the online realm
 - Tests: `tests/housing-smoke/offline.py` (run by the housing CI job through `tests/housing-smoke/run.py`): buying, the survey, placing, the door, lock downs, the save and reload, a format-10 save's migration and backup, upkeep paid, the fall into ruins, taking it down, one house per save.
 
 ## v0.284 — House upkeep and the fall (MP-08h-05)
+
 ## v0.287 — Houses change hands: back into a deed, given away, sold furnished through the trade window, deeds bought back (MP-08h-06)
 
 Player houses can now change hands (online). At the house sign the owner can **turn the house back into its deed**: standing inside, a minute out of combat, with nothing locked down or secured, no hired vendors and no upkeep owed; the running week's upkeep so far is settled, the house comes down and the deed (and whatever gold is left in the upkeep purse) goes into the backpack, or the bank if the pack is full. The owner can also **give the house** to someone standing within 3 m: they get an Accept / Decline window for 30 seconds; on accepting the house is theirs, its friend, co-owner and ban lists are cleared, the locks are changed and the new owner gets two new keys (old keys open nothing). An account that already owns a house cannot take a second. Mynoc's architect now **buys deeds back** at 70 % of the price (a timber cottage's 30,000-gold deed fetches 21,000), so a house can be sold for gold by folding it into its deed and trading the deed in the ordinary trade window, or by selling the deed back. The demolished house's row is deleted in the same database write that gives the owner the deed; a gift is written with the new owner's keys and, if the database finds their account owns a house in another realm, everything goes back. **A house also sells as it stands, through the trade window:** the owner presses **Offer title deed** in an open trade; the buyer sees the house's name, place, contents count and upkeep purse and offers gold or items; when both accept, the house passes **furnished** (lock downs, secure containers and their contents, the purse), with the lists cleared, new locks and two keys for the buyer, in the same one database write as the gold and items, so nothing is duplicated or lost. The buyer's account must own no house (read again from the database when the deed is offered); if the database still refuses it, the whole trade goes back. Not in this step: houses in the single-player game (#460). Design `docs/design/HOUSING.md` section 8; server `docs/server/HOUSING.md` "Demolish, transfer, buy-back", `docs/server/TRADE.md` "Houses". Security-reviewed. Tests: `tests/server/unit/housing.test.ts`, `tests/server/housing.test.ts` (PostgreSQL).
@@ -1323,9 +1392,11 @@ Nothing is deployed or bought: these are the files the owner's launch needs, che
 ## v0.280 — Server: road encounters no longer slow the tick over an hour (QA-434 soak)
 
 The 2-hour 200-bot soak's tick doubled (8 → 17 ms) over its first hour. Cause: the Living World's road encounters (pilgrims, pedlars, herds, packs, brigands) stay while anyone can see them, so beside idle characters they build up to their cap (3 for every 4 characters online), and every one of them listed all characters and asked who could see each member on every tick: a cost of encounters × characters that grew all hour (0.9 → 3.3 ms a tick by 21 minutes in a local soak, still climbing). Two fixes: (1) the characters are listed once a tick for all encounters, each member's nearest character is found once, and an encounter past its time checks whether it may leave twice a second (`ROAD.leaveEvery`); (2) as in the offline game (at most 3 encounters about the player), nobody gets a new encounter while `ROAD.cap` (3) are already within `ROAD.aroundR` (60 m) of them, so a character who stands still no longer gathers them slot after slot. Encounters still come in out of sight and leave once nobody can see them. Regression tests in `tests/server/unit/roadlife.test.ts`.
+
 ## v0.279 — Five more starter quests: the bench, the fire, notes, the stable and worn gear
 
 Abeerdoom's keepers teach five more systems, offline and online (`GQD` CR1, CK1, NT1, ST1, RP1; modest rewards, original names): Edwin Hartwood's **A Shepherd's Crook** (crafting at a bench, after Timber for the Hearth), Dunstan Reel's **Fish on the Fire** (cooking, after A Line in the Water), Aldous Penwright's **A Note for the Road** (write and cash a bank note, after A Safe Place for Gold), Rolf Tanager's **A Stall for a Friend** (board and collect a pet, after A Gentle Hand) and Tobias Ironhand's **Mend What Wears** (mend the worn practice dagger he hands over, with kits). New quest events `stable` and `repair`, and `trade` now carries `note` and `cash`; the server counts the same acts (`server/src/world/quests.ts`). Tests: `tests/server/unit/quests.test.ts`, `tests/abeerdoom-smoke` block 10f. Still without a lesson: ferries, notice boards and escorts, parties and guilds, housing deeds, hired vendors, the Help menu (`docs/design/ABEERDOOM_TUTORIAL_QUEUE.md`).
+
 ## v0.278 — QA #434: notice boards load with unique notice ids (QA-005)
 
 - A saved board whose notices repeat an id (a malformed or migrated row) loads with a new id for each repeat, in pinning order, so the same repair happens on every load, nothing is lost, and every author can take their own notice down (before, the second author was told "That is not your notice to take down"). Past the realm's bound the newest notices are kept, not the first in the row. `src/boards.js` `SF.BOARD.load`, game and server. Test: `tests/server/unit/boards-qa434.test.ts`.
@@ -1345,6 +1416,7 @@ Every backpack item now has a painted tile. QA #434 found 49 items still drawing
 - On a landscape phone a window starts right of the player frame (HP, stamina, mana) and narrows to stay left of the action buttons.
 - On a tablet held upright the online bar sits under the player frame instead of over it.
 - QA-434 W4 checked the online vendor windows and the helm bar end to end against the local stack; the rest worked. Findings are on issue #434.
+
 ## v0.281 — Merge train: gold sinks, monster spread, Steam Deck, QA journeys, item matrix, ship art, soak bots
 
 One build for #448, #449, #450, #440, #442, #439 and #372 (#446 left out). Each part below.
@@ -1363,6 +1435,7 @@ Controllers work in the browser (`src/gamepad.js`, Gamepad API): left stick walk
 ## v0.275 — Phone UI: windows clear of the action buttons, 40 px targets, compact Backpack chips Online (stacked on this): the online bar's buttons are 40 px on touch screens; the Character window keeps its title clear of the bar; the hotbar, bar page, Interact and Cancel buttons are back online once the server holds items; the house placement bar sits low on a landscape phone instead of over the online bar; tablet buttons are 40 px; the turn-sideways gate is for phones only and stays away once dismissed.
 
 QA-434 W3. On a phone, windows open to the left of the action buttons and minimap (Spellbook, Skills, Journal, Options), every button is at least 40 px (helm bar included), the Backpack's two chip rows become one row that scrolls sideways, and the Say bar stops short of Sprint and Peace. Findings: issue #434.
+
 ## v0.274 — QA #434: ships carry everyone exactly, and nobody is left in the open sea
 
 - QA-001 / QA-006: a ship's step reports where she ended minus where she began, the snap to a tile middle after a "one" order included, so characters, pets, bodies and piles keep the same spot of her deck (they drifted by up to half a tile, and a pet or a pile could end over the water). `shared/ships.js` `S.step`, used by the game and the server.
@@ -1419,6 +1492,7 @@ Follow-ups from the v0.266 playtest (choices taken by the recommended route; the
   (bare: an empty socket and a hanging chain). Procedural, no new sprites.
 - **Banner stone:** a Greenhand sees Swear greyed out, with "Greenhands cannot join the war" and how the standing ends, instead of a
   button the server refuses.
+
 ## v0.268 — Playtest fixes: ship, vendor, book and Say buttons online
 
 A pre-launch playtest of v0.266 (offline on desktop and phone, online against a local server; findings in the project's
@@ -1434,6 +1508,7 @@ A pre-launch playtest of v0.266 (offline on desktop and phone, online against a 
   offline-only, so the next online feature cannot ship with dead buttons.
 - Phone, landscape: the message log stopped running down under the Say button; it keeps its newest lines above it.
 - Reading a bottled letter online no longer depends on the offline-only map pins.
+
 ## v0.267 — The banner war: side traps, spells on hired guards (BW-08b)
 
 - **Side traps** (online only, `docs/design/BANNER_WAR.md` §9 and §14): a sworn tinker (Tinkering 90) sets a saw, spike, gas or explosion trap where they stand, near a standard their side holds or in their own stronghold, for war marks, iron ingots and (gas, explosion) a greater poison or a cinder flask; 15 a side. Traps harm only the side's sworn enemies; their own side always sees them, enemies only with Detecting Hidden, and Remove Trap 80 disarms one (a slip sets it off). The setter or the commander takes one up. Setting is atomic like sworn gear (held until the setter's item write carries the banner row); the row is now version 4 (older rows load). New banner commands `trap { kind }` and `disarm { trap }`; the page has a Side traps window and draws the traps it is told of.
@@ -1449,6 +1524,7 @@ The boat captains, the ferry crew and the public moongates now work online, as t
 - The public moongates open the same picker; Travel steps you out beside the gate you chose. Pets that follow you catch up by themselves.
 - New client message `voyage { at }` / `voyage { to }` (no protocol version change); `server/data` re-exported with the captains (`economy.json`, kind `boat`) and the routes and moongates (`resources.json` `voyages`).
 - Test: `node --import tsx --test tests/server/unit/voyages.test.ts`.
+
 ## v0.265 — The royal packet lands at Vespar; Skara Bryn becomes Brackenwold
 
 - The royal packet from Abeerdoom now lands on Vespar's pier, beside the other boats, instead of in open water about 325 tiles west of the town. Mate Corwin Tidewell waits there and sails it back to the Royal Docks. Offline and online agree (`server/data` re-exported).
@@ -1489,6 +1565,7 @@ Ships on the server (`docs/server/SHIPS.md`). Everything from step 1 now works i
   hauled ashore by fishing near it (the treasure map system's chest), and from Fishing 50 a serpent that takes the line. Online the
   server decides every cast (`gather.ts deepCatch`, `world.ts deepAfter`), journalled. Sea steaks from any deep fish.
 - Design: `docs/design/WEATHER_AND_DEEP_SEA.md`. Tests: `tests/world-smoke/weather_sea.py`, `tests/server/unit/deepsea.test.ts`.
+
 ## v0.260 — Pre-launch playtest fixes: online players visible, trade, houses, Abeerdoom start
 
 A full playtest of v0.259, offline and online (findings: `/mnt/project-files/playtest-2026-12-11/FINDINGS.md`, a project file, not in the repo). Fixed:
@@ -1521,6 +1598,7 @@ The owner saw too many townsfolk standing still. Measured in the built game (pla
 ## v0.263 — Notice boards and escort journeys (UOR-9b, UOR-1d)
 
 Every town bank keeps a notice board: read it, pin a short notice (title and a few lines, kept 7 days, three per board) and take your own down; GMs can remove any notice online. Townsfolk at the Abeerdoom, Mynoc and Vespar banks ask to be escorted to another of those towns: the traveller follows you on foot, loses nerve when hostile creatures come near (the fee shrinks) and pays at the destination bank. One at a time, with a rest afterwards. Offline and online (server decides every notice and fee; fees are an `escort` gold source in the journal). Design: docs/design/BOARDS_AND_ESCORTS.md.
+
 ## v0.261 — Living world part 2: road encounters, travelling bards and town criers
 
 The roads and the wilds have more going on, offline and online alike (design `docs/design/LIVING_WORLD_2.md`).
@@ -1573,6 +1651,7 @@ Guilds the old-school way, online (`docs/server/GUILDS.md`).
 - A guildmaster may declare war on another guild or offer an alliance; the other guildmaster must accept, and either side can end it. Members of guilds at war may fight and loot each other anywhere, guarded towns too, with no crime, no murder count and no guards. Attacking anyone else is judged as always.
 - Guildmates and allies are drawn green, enemies orange; criminals and murderers keep grey and red. No guild chat.
 - Server: `guild` client message, counter op `charter`, `server/src/world/guilds.ts`, the realm's `guilds` row (the founding gold and the guild saved together), journal category `guild_found`; the law's new `atWar` hook in `shared/law.js`. Tests `tests/server/unit/guilds.test.ts`.
+
 ## v0.254 — Dye tubs and writable books (UOR-1c, UOR-9b)
 
 Two small Renaissance-era pleasures, offline and online (`docs/design/DYE_TUBS_AND_BOOKS.md`).
@@ -1581,6 +1660,7 @@ Two small Renaissance-era pleasures, offline and online (`docs/design/DYE_TUBS_A
 - **Books**: a blank book (tailors, mage shops, apothecaries) holds 12 pages, a title and, once signed, your name. Write in it, set the title, then sign it: a signed book can never be changed. The text is an item property, saved with the book and carried with it (trade, theft, loot). Online the server cleans and cuts every text. No chat window is added.
 - Left for later: notice boards (the other half of UOR-9b).
 - Online: item ops `dyepour`, `dye`, `undye`, `bookwrite`, `booktitle`, `booksign` (`shared/protocol.js`). New files `src/dyebooks.js` (rules, also run by the server) and `src/dyebooks-ui.js` (panels). Tests: `tests/server/unit/dye-books.test.ts`, `tests/magery-smoke/dyebooks.js`.
+
 ## v0.266 — The banner war, step 4: offices, the quartermaster and the healer (BW-07, BW-08, BW-10)
 
 Online only (`server/src/world/banner.ts`, rules `shared/banner.js`; design `docs/design/BANNER_WAR.md` §8, §9, step 4 notes).
@@ -1670,6 +1750,7 @@ The online realm's data can now be backed up and brought back, and there are wri
 - `npm run db:restore` restores only into an empty database, all or nothing, refuses a damaged file or a backup from a newer server, and checks the restored data against the fingerprint before anything else runs. `npm run db:drill` does both against a scratch database; `npm run db:status` shows each realm's owner, last save and economy audit.
 - Runbooks for a database outage, a dupe, a leaked secret and two servers on one realm.
 - Tests: `tests/server/backup.test.ts` (a backup taken while a writer commits comes back identical, the server boots on it and the gold audit balances; damaged, unfinished, newer and non-empty cases refused), `tests/server/unit/backup.test.ts`.
+
 ## v0.252 — Online: parties (MP-08b)
 
 Players online can now band together the old-school way (`docs/server/SOCIAL.md` "Parties").
@@ -1696,6 +1777,7 @@ Four more short Abeerdoom errands (`docs/design/ABEERDOOM_TUTORIAL_QUEUE.md` Sta
 
 - **A First Spell** (Magister Vell Arrant; Magery 1.1): reagents for the first book, cast any spell. **A Gentle Hand** (Rolf Tanager): tame a hare or a rat. **Stand and Stand Down** (Sergeant Hale): enter war mode, then return to peace. **The King's Peace** (Hale): the law (blue, grey, red, murder counts, full loot, the Greenhand standing and how to renounce it), then speak to Brother Cael.
 - Four small quest events, `cast`, `tame`, `war` and `talk`, offline (`src/magic.js`, `src/game.js`) and online (`World.castOp`, `tameStep`, `setWar`, counter `open`; `STEP_RULES`). Tests: `quests.test.ts` and abeerdoom smoke 10d.
+
 ## v0.247 — Online: the help menu, player reports and the Game Master help queue (MP-08d)
 
 The classic help menu, online (`docs/server/HELP.md`). Nothing changes offline.
@@ -1717,6 +1799,7 @@ The 200-player crowd (`BOTS=200 SCENARIO=crowd npm run test:load`, 200 bots and 
 - What is sent does not change: a new test plays a busy scene (walkers, teleports, hiding, a second realm, creatures, piles, joins and leaves) and checks tick by tick that every character gets the same enters in the same order, the same move rows in the same order and the same leavers as the plain scan sent (`tests/server/unit/crowd.test.ts`).
 - Measured on one machine with #367's runner: main 16.8–20.5 ms a tick, now 11.6–11.7 ms; all 200 connected and seeing each other.
 - A tick budget test (`tests/server/unit/tick-budget.test.ts`, in CI) plays the same crowd in process and fails when the step, the interest scan or any system goes over its ceiling, measured against a yardstick taken on the same machine (`docs/server/METRICS.md`).
+
 ## v0.250 — Online: Tracking, lockboxes and keys (UOR-1e)
 
 Two more offline skills now run on the server, and locks get keys.
@@ -1742,6 +1825,7 @@ The last of the offline adventurer life now runs on the server too (`docs/server
 - They answer to the PvP law as a character does: an attack on an innocent or robbing an innocent's body turns them grey, a killing counts a murder and five make them red. Their victims may fight back lawfully, guards go for them in town, and their names show grey or red.
 - Now and then two adventurers of Mynoc or Vespar go down the Sunken Bell together, hunt its levels and come home with what they found (Moonglen is an island, so its two stay).
 - `tools/export-world.py` now writes the outlaws and the way to the Sunken Bell into `server/data/townsfolk.json`.
+
 ## v0.245 — Server: a save whose answer was lost is read back, not retried blind (MP-02-06 follow-up)
 
 When the connection to the database drops in the middle of a COMMIT, the server could not tell whether the save went in. It treated it as failed, and until the retry another save could put a picked-up item back on the ground (or leave a dropped one off it); a crash in that window duplicated or lost the item.
@@ -1749,6 +1833,7 @@ When the connection to the database drops in the middle of a COMMIT, the server 
 - The server now notes each save's transaction id when it begins, and when a COMMIT fails it asks the database what became of that transaction (`pg_xact_status`). Committed: the save is confirmed at once and nothing stays in transit. Aborted or unknown: it is retried as before.
 - Applies to item, trade, position and world saves. `/api/metrics` counts lost, recovered, aborted and unknown COMMITs (`db.commits`).
 - Docs: `docs/server/CONSERVATION.md` "Lost COMMIT answers". Tests: `tests/server/lost-commit.test.ts`.
+
 ## v0.245 — Starter lessons: the bank, a fair price, binding wounds and a paid lesson (offline and online)
 
 Four short Abeerdoom errands that teach how the town's services work (`docs/design/ABEERDOOM_TUTORIAL_QUEUE.md` Stage 4, batch 1; `docs/server/QUESTS.md`).
@@ -1761,6 +1846,7 @@ Four short Abeerdoom errands that teach how the town's services work (`docs/desi
 
 - **Timber for the Hearth** (Edwin Hartwood, joiner): fell 3 logs (a hatchet is lent if you have none). **A Line in the Water** (Dunstan Reel, Fish Hall): land 2 fish (a rod is lent). **A Fire in the Wild** (Wendel Crane, outfitter): light a campfire, then make camp by it (kindling and a bedroll handed over; it explains the logout rule). **Out of Sight** (Nell Cutter, dock fixer): hide successfully.
 - Two small new quest events, `camp` (`lit`, `made`) and `hide`, plus fishing now reports a `harvest`; offline (`src/game.js`) and online (`World.lightKindling`, `campUse`, `hideStep`). Steps are independent counters, as in the earlier batches. Tests: `tests/server/unit/quests.test.ts`, `tests/abeerdoom-smoke/run.py` (10e).
+
 ## v0.253 — Player housing, step 1: the rules and where a house may stand (MP-08h-01)
 
 The first build step of player housing (`docs/design/HOUSING.md`). Nothing changes in play yet: this is the groundwork the next steps build on.
@@ -1808,6 +1894,7 @@ The game's six adventurers now live online too: Aldric, Brenna, Corvin, Dara, El
 - They answer Tobin's cry for help, and Mynoc's and Vespar's adventurers sometimes watch the cart road by Brigand's Rest while he is on it.
 - They are innocent: striking one is a crime, killing one a murder count; they fight back in self-defence. One that dies leaves a body with its kit and purse and is back home ten minutes later.
 - Saved through restarts (living system `adventurers`). Not yet: their loot, the market and bank, repairs, skill gains, moving town, the ghost's walk, the Ashfen outlaws and expeditions.
+
 ## v0.238 — Online: a crash never forgets a kill or a looting (MP-07-01)
 
 Crimes and murder counts are saved the moment they happen, with the character's items, instead of with the next 30-second save (`docs/server/KILL_LOOT.md`).
@@ -1959,6 +2046,7 @@ Anniabreen is full loot, except for a new player's first 5 hours of play: the **
 - Online a Greenhand leaves the world at once when its player leaves, from anywhere, with no five-minute linger (`docs/server/LOGOUT.md`).
 - It ends after 5 hours of play, or when the player says "I renounce my Greenhand standing" twice within 30 seconds. The Skills page shows the time left.
 - Rules `shared/greenhand.js`; game `src/greenhand.js`; server: the account columns `greenhand_s` / `greenhand_end` (migration `20261206190000_account_greenhand.sql`), `World` "the Greenhand standing" and `creatures.ts` `held`. Tests `node tests/greenhand.test.js`, `python3 tests/greenhand-smoke/run.py Shardfall_vX.html`, `tests/server/unit/greenhand.test.ts`.
+
 ## v0.224 — Online: leaving the world as in the old days (D-05)
 
 The owner's logout rule, as on the old shards (`docs/server/LOGOUT.md`, with the sources):
@@ -2171,6 +2259,7 @@ Online, the optional quests of Abeerdoom are the server's, on the offline game's
 - Hale's yard rats and the restless skeleton at the cemetery gate rise for you alone when you are on that step, hit softly, leave empty bodies and are never saved.
 - Each reward is paid once: the quest and its reward are saved together. Online there is nothing to collect later: if the reward does not fit, make room and claim again.
 - The Quay's guild quests and the beacon quest are not online yet.
+
 ## v0.199 — Online: the summon spells (MP-05-06b summons)
 
 The summon spells now work online. **Call Creature**, **Call Air / Earth / Fire / Water Elemental** and **Call Abyssal Daemon**
@@ -2413,11 +2502,13 @@ Online, the six dungeons are no longer empty (MP-05-09). The stairs have led int
 - Tests: `tests/server/unit/dungeons.test.ts` (every boss exported and spawned in its lair, a boss goes for a character who comes in, the slam strikes two characters once each, a bolt hits a character who stays and is dodged by one who steps aside, the boss ward share and re-forming, rare drops with magic).
 
 ## v0.174 — Online: doors open and close for everyone
+
 ## v0.174 — Online: phones and bad networks (MP-03-04)
 
 A phone that changes network (Wi-Fi to mobile data) or comes back from the background could keep a connection the browser still called open while nothing reached either end: the online bar said **Connected**, the server had already let the character go, and the page never tried again. The page now pings every 5 seconds and treats 6 seconds without any answer as a dead connection: it drops it and reconnects, and the server resumes the character (or takes over its old socket). Coming back online or to the front skips the reconnect back-off and checks the connection at once. Paused timers (a frozen or background page) are not read as a dead line; the page asks again instead. Nothing is ever sent twice: a command that went into a dead connection is simply not applied.
 
 New browser suite `tests/e2e/network_flow.py` (CI's Server job, WebKit with the iPhone 13 profile for the phone): a TCP proxy puts only the phone behind 100, 200 and 400 ms round trips, a silent network switch, offline then online, and a short and a long background (scripts paused past the server's heartbeat and grace). Each case checks the server's position, walking acknowledged with no corrections, each player seen exactly once by the other, and gold: a drop in flight during the switch is applied once, one sent into the dead socket not at all. Before the fix the switch left the phone stuck for good. `tests/e2e/online_flow.py` can now be imported for its helpers. Offline play is unchanged.
+
 ## v0.173 — Online: doors open and close for everyone
 
 Online, doors work again (MP-05-01b). Before, every door stood open on the server and on every page. Now a character beside a door opens or closes it (the interact key, E by default, or a tap on the door, as offline), and everyone in the realm sees it at once: a closed door blocks walking for every character and creature, on the server and in each page's prediction.
@@ -2430,6 +2521,7 @@ Online, doors work again (MP-05-01b). Before, every door stood open on the serve
 ## v0.172 — Online: what lies in a body is seen only by whoever opens it
 
 Online, the server used to send every item of every body, creature corpse and pile to everyone in sight, so a modified page could read what anyone was carrying when they died. Now remains are announced with only whether anything lies in them (the glint), and the contents go to a player who opens them from beside them, with the same right as taking (your own body, creature loot, piles), and keep updating while that player stays within reach. Everyone else hears only when remains become empty. Tapping remains asks the server to open them, and the loot window opens when the answer arrives. Nothing changes offline. Backlog MP-03-03, risk R-19; protocol notes in `shared/protocol.js`; tests in `tests/server/unit/items.test.ts` and `tests/server/items.test.ts`.
+
 ## v0.171 — Online: take the stairs into dungeons and upstairs
 
 Online characters can now take every stair the offline game has (MP-05-01): the dungeon stairs down to the Sunken Bell, Hollowdeep, Liar's Keep, Gilt Maw, Sorrowstone and Wyrmhold levels (the sealed `LEVELS` pockets) and back up, and the house stairs to the upper floors of two-storey buildings (`src/storeys.js`). Before, the server had no stairs at all: walking onto one did nothing online.
@@ -2443,9 +2535,11 @@ Online characters can now take every stair the offline game has (MP-05-01): the 
 ## v0.170 — Online: dropped and taken items survive every crash; a database hiccup no longer stops the server
 
 A new conservation harness (MP-02-06, `npm run test:conservation`) plays many bots buying, selling, dropping, picking up, depositing and withdrawing against the real server while it is killed with `kill -9`, cut off from the database and made to fail its writes, and after every crash checks that every item is in exactly one place, that the gold that exists equals the starting gold plus recorded sources minus recorded sinks, that every confirmed action was saved and none was applied twice. It found two faults, both fixed: an item picked up from the ground could vanish if the server crashed before the pick-up was saved while someone else's drop or a world save had already written the ground (now the ground keeps it until the pick-up is saved), and a dropped database connection in the middle of a save stopped the whole server (now that save fails and is retried). Server-only; docs `docs/server/CONSERVATION.md`; tests `tests/server/conservation.test.ts`.
+
 ## v0.168 — Online: damaged stored items are set aside, not played
 
 Online, a stored item that no longer fit the rules (a stack of three daggers, a sword worn on the neck, an item id the game does not know) was loaded and saved again as if nothing were wrong, and an item id met twice was quietly reissued (MP-02-05, risk R-13). Now, when a character enters play, each such row is moved with its reason into `game.item_quarantine` (additive migration `20261204200000_item_quarantine.sql`) and is never sent, played or saved again; gold set aside is a `quarantine` sink in the economy journal. A reissued duplicate id is counted and logged. Counts are in `GET /api/metrics` (`integrity`); a GM lists the rows at `GET /api/gm/quarantine`. Details: `docs/server/ITEM_INTEGRITY.md`. Tests: `tests/server/integrity.test.ts`, unit `adapter.test.ts` and `items.test.ts`. No client or save change.
+
 ## v0.167 — Online: limits on game connections (MP-01-03)
 
 The online server now caps game connections (risk R-09): at most 3 open at once for one account (a fourth window is told "This account is already connected in too many windows" and stops retrying), 30 from one network address (refused before the server even reads the session), and 2000 on the server (past that the page hears "The realm is full" and keeps retrying with its usual back-off). A connection that has not picked a character within 10 seconds is closed. All four are settings (`WS_MAX_PER_ACCOUNT`, `WS_MAX_PER_IP`, `WS_MAX_CONNECTIONS`, `WS_HELLO_SECONDS`); the address is the one Fastify reports, so behind a proxy `TRUST_PROXY` must be set (docs/server/DEPLOYMENT.md). New close code 4009 (`TOO_MANY`) in `shared/protocol.js`; refusals are counted in the gateway's counters. Tests: `tests/server/admission.test.ts`. Offline play is unchanged.
@@ -2453,6 +2547,7 @@ The online server now caps game connections (risk R-09): at most 3 open at once 
 ## v0.166 — Online: a page from another release is refused (MP-01-02)
 
 One generated release manifest (`server/data/release.json`: build id, protocol version, a hash of the rules sources, world and content hashes, newest migration) now says what a build is. `build.sh` writes the page's `SF_RELEASE` (build, protocol, rules hash) into the build; the browser sends it in `hello`; the server compares it with the rules it runs and refuses a different or missing one (`release_mismatch`, close 4005) before the character joins, so an out-of-date page can send no gameplay command and is told to reload. The `welcome` carries the server's release for the page's own check. The build number is for people only: any build with the same protocol and rules hash may play. `node tools/release-manifest.js` writes the manifest, `--check` (run by `tests/check-build.py`) fails when it is stale, and the merge queue regenerates it at renumber time. A production server will not start if its manifest or database migration does not match.
+
 ## v0.165 — Online: a server error in the middle of an item or gold action changes nothing
 
 Online, a bug that threw half-way through a buy, a sale, a drop, a pick-up or any other item or counter command could leave a stack half moved in the server's memory, and that state was then played and saved (MP-01-04, risk R-10). Now each such command runs on a copy of everything it can touch (the character's pack, bank, worn items and skills, the remains within a few metres, what is in transit, the drop record): if it throws, all of it is put back, the player is told "Something went wrong on the server. Nothing was changed.", a write it had already asked for writes the state from before, and no economy journal row is kept for it. If even the putting back fails, the process stops serving and saving at once (as when another process takes the realm) and exits, so the database keeps the state from before the command. Slot names such as `__proto__` are refused. Server-only; tests `tests/server/command-undo.test.ts` (over PostgreSQL) and `tests/server/unit/command-undo.test.ts`.
@@ -2492,9 +2587,11 @@ The inns are lit from above and the upper floors are lived in (owner's choice, 2
 - **The King's Rest's lodgers.** A pilgrim, a wool merchant and a minstrel (Rosamund, Gideon and Briony) lodge at the King's Rest, one in each guest room: breakfast in the common room, the day in the city, the evening back at the inn's tables, the night upstairs in their own room. They are made after every other actor, so no older actor moves; an old save simply has no record of them. Offline only, like the rest of Abeerdoom's townsfolk.
 - **Cost.** Nothing new runs per tick: the walks are ordinary navigator trips through the stair link. An accelerated night (19:30 to 01:00, then 04:30 to 08:45) costs about 3.6 ms per world update.
 - **Test.** `tests/storeys-smoke/upstairs_life.py` (run by `tests/storeys-smoke/run.py`): every common room has its lights, each lit and blocking nobody; a lodger in each guest room; by 01:00 everyone with a bed upstairs is beside it, nobody shares one; by 08:45 they have come down; the tick stays under 8 ms.
+
 ## v0.156 — Playtest fix: merchants pay for weapon quality
 
 A coverage playtest of v0.154 (`docs/qa/playtest-2026-12-04.md`) found that merchant buy-back ignored material, quality and wear for weapons. Crafted weapons now follow the same modest rule as armour (owner, 2026-12-03): a premium for better material and quality, capped at x2, halved by wear. The item card shows what a merchant would pay for a weapon too. Tools and everything that is not gear are unchanged.
+
 ## v0.155 — Online reconnects that keep working (multiplayer beta, stage 1)
 
 Three reconnect bugs from the extreme-beta register are fixed (`docs/qa/EXTREME_BETA_REGISTER_2026-12-02.md`). They hit a phone that drops its connection, a laptop that wakes from sleep, or a page reloaded mid-game.
@@ -2522,12 +2619,15 @@ The last sealed frontier mouth opens: Wyrmhold, the Greyspine cave in the far ea
 ## v0.152 — Seated inn patrons
 
 Townsfolk now use the inn chairs. Every chair `annInnFurnish` places is also a seat (`ANN.seatMap`: where he sits, the table he faces). A resident whose routine is a meal or an evening at the hall, once near an inn, takes a free chair about seven times in ten, walks there as a plain nav journey, sits facing the table for about an hour of game time and then gets up (`lifeSit` in `src/townlife.js`). A chair that cannot be reached is skipped by everyone for ten minutes and never stalls the routine; the rest stay empty. The sitting pose is drawn from the existing Idle frame (`N3_SIT` in `src/npc3d.js`: body dropped to the chair, legs folded, an occasional mug lift), so no new art. Seats are not saved. `tests/world-smoke/inn_seats.py` runs an accelerated evening (seats, no shared chairs, everyone stands up again, tick under 8 ms).
+
 ## v0.151 — two-storey buildings (Building shapes Stage 4, first slice)
 
 Buildings can have an upper floor. The King's Rest has guest rooms upstairs (a passage behind the stair, four rooms with beds, chests and stools), and five Abeerdoom houses (`ab_home1`, `3`, `4`, `13`, `22`) have a bedroom over the ground floor. `src/storeys.js` (design in `docs/design/BUILDING_SHAPES.md`): an upper floor is a sealed pocket of the one map in the empty north-east sea (`STOREY_SEA`, x 2100–2600, y 12–120), like a dungeon level, so collision, line of sight, navigation, saves and the server export work on it unchanged; laid last in `genWorld` on fixed data, so nothing else moves. The building carries the look: its own wall pieces cloned a storey up (doorways become windows), the roof lifted a storey (L-shape valleys included), the floor, furniture and railing drawn a storey up. Outside you see both storeys; on the ground floor the floor above and the roof are hidden; upstairs the camera looks down from a storey up over the building and the town, with the ground floor's inside hidden under you. A wooden stair (drawn in code until a Blender piece exists) takes you up with no fade; the opening by the railing takes you down. Townsfolk can walk up and down with `navTo`. Server world data re-exported. Test: `python3 tests/storeys-smoke/run.py Shardfall_vX.html`.
+
 ## v0.150 — buildings that run the other way (Building shapes Stage 2c)
 
 The turned buildings now really run along the other diagonal, SW to NE on screen ("/"). Before, `turn` only swapped the roof ridges: the footprints stayed wider than deep (8 × 6 homes, 10 × 8 shops), so a "turned" building was a row of short "/" ridges on a block whose long walls still ran NW to SE, and it read as the old angle. Every turned building is now deeper than wide, at least 1.6 : 1 (6 × 10 homes, 6 × 12 and 8 × 10 shops, 4 × 8 cottages), with its door on the same tile or the same lane wall, so paths, lanes and keepers stay where they were. Abeerdoom: 44 buildings reshaped (41 of 94 now run "/"), lane houses pair by overlapping rows, the Mortar & Moon still moves to the west side, and 84 authored decoration slots moved clear of the new walls. Mynoc: the cottages, the foreman's house, the Quiet Ward and Petition House reshaped (Sister Ewe stands inside the narrower ward), the butcher unturned (no room to deepen it) and Cog & Pin given a gable door on its east end. Vespar: four more houses turned, Moonglen: the college bank and the Magister's house, each beside an unturned neighbour so both diagonals stand side by side. Doors now sit on all four sides across both orientations. No new art. Town fingerprints re-pinned (Mynoc, Vespar, Moonglen tiles and decoration), server colliders re-exported. Plan: `docs/design/BUILDING_SHAPES.md` (Stage 2c).
+
 ## v0.149 — Sorrowstone, the tier-5 dungeon
 
 The fourth sealed frontier mouth opens: Sorrowstone, the old crypt in Mirefen, a crypt city of shame and grief (`src/sorrowstone.js`, plan in `docs/design/DUNGEONS.md`). Four levels in new sealed pockets of the one map (x 2330–2610, y 1220–1405, the empty eastern sea north of Gilt Maw), generated after Gilt Maw from their own seeded stream, so nothing else in the world moves: the mourning court (mummies, ghouls, skeletal knights), the ossuary (pale wraiths), the bone cloisters (grave knights, liches) and the weeping throne (grave knights, elder liches). The Lich of Sorrowstone, a pale boss Lich Lord (1150 hp, above the Gilded Wyrm's 900) with circle 7 bolts and a cold wave, raises two grave knights from the sarcophagi at two thirds and again at one third of its life. Shame: every chest is trapped; tombs hold grave goods but may wake their dead, and the third tomb robbed on a level draws a mourning pale wraith. Grief: lighting a candle at a mourning shrine heals, cures and forgives the level's shame. New colour variants of existing sheets only (pale wraith, grave knight, elder lich). Rock faces roll from `SF.DUNGEON_ORE` sr1–sr4 (above Gilt Maw, under Hollowdeep's deepest, valorite at most 6%). Real art: the Blender crypt kit `crypt-v1` (18 props, `docs/art/ENVKIT_CRYPT_V1.md`), rendered on the owner's PC; 0 Ludo credits; no save format change. Test: `python3 tests/sorrowstone-smoke/run.py Shardfall_vX.html [chrome] [--shots DIR]`; ore tables in `tests/rules.test.js`; world data re-exported.
@@ -2552,11 +2652,13 @@ The third sealed frontier mouth opens: Gilt Maw, the old cave in the north-east 
 - The counter refuses a purchase of more than one non-stacking item before it reaches `ACT.buy` (the normal UI only offers one; a console or scripted order took the gold and stock for several and delivered one).
 - `server/data/*.json` build numbers match the client again. `tools/export-world.py --check` now also compares the build number when `EXPORT_CHECK_BUILD=1`, which the merge queue sets, so a renumbering at merge time re-exports.
 - Counters only: `MKT.stats.extGold` totals gold the open-market fallback pays adventurers from outside the town (the fallback itself is unchanged), and `tests/qa/economy-soak.py` runs a seeded multi-day economy soak. Regression tests: `node --test tests/qa/adversarial-v0144.test.cjs`.
+
 ## v0.148 — playtest fixes: shrine crowd, citizen looks, phone bag
 
 - Abeerdoom's morning stroll (07:30–10:00) is now spread by person (`L.var.p0`: Exchange Square, East market, Lyre Garden or Gazebo Garden, nearest to home) instead of all fourteen citizens standing on the square where a new character starts at 09:00 (QA-0312-01).
 - Citizens, porters, dockers, gardeners and the rest of the Abeerdoom crews now have wardrobe roles (`W.PROF_ALIAS`, `W.ACTOR_ROLE`); before, every one hit the "unknown role / prof citizen → villager fallback" and looked alike (QA-0312-02). The watchman was fine in a GPU-less test render; the crowd was the real bug.
 - On a phone in landscape the Backpack opens clear of the action buttons as well as the minimap (QA-0312-03).
+
 ## v0.148 — Lived-in inns
 
 Inn common rooms (the King's Rest, Lute & Laurel, Drawbridge, Gull & Anchor, Lantern Gate, the Copper Kettle) are furnished by `annInnFurnish` in `src/mynoc.js`: a bar with bottle shelves, a keg and stools along the north wall, a stone hearth with candelabra, rows of round tables with a proper chair on every side facing the table (four facings from two Ludo paintings, the second pair mirrored), long laden tables, settles, rugs, barrels, and guest beds in the King's Rest wing. New town-v1 kit sprites `td_chair_*`, `td_inn_*` (6 Ludo credits, ledger in `assets/art/envkit/town-v1/ludo/LEDGER.tsv`). Furniture has no colliders, so patrons walk through. Screenshots: project files `inns/`.
@@ -2584,6 +2686,7 @@ Doors no longer all face one way. In Abeerdoom 28 of the 45 homes are paired acr
 ## v0.142 — turned buildings in Mynoc and Abeerdoom (Building shapes Stage 2)
 
 Buildings in both orientations in the two big towns. `kitBuilding` gains `o.turn` (a ridge-along-Y "/" building whose door stays on the short north or south gable wall, so every street, door path, sign and NPC route is unchanged) and `o.gable` (an east or west door on the short wall of the "\\" building). Ten Mynoc buildings (`turn: 1` in `MYNOC_PLAN`: butcher, supply, ward, petition, tinker, foreman, four cottages) and about half of Abeerdoom's homes plus eight shops (`turn` in `AB_PLAN`, homes alternate) are turned. World export re-run; no save change. Tests: mynoc, abeerdoom, anniabreen smoke.
+
 ## v0.144 — Abeerdoom: acceptance pass and the walk between the gardens
 
 The navigator could not find the way from the Lyre Garden to the Gazebo Garden: the route goes south round the river by the Exchange Bridge, outside the 40-tile search box a walk normally gets. Town life now gives Abeerdoom walkers a wider box (`pad` 130 in `lifeGo`, read by `navRequest`); other towns and creatures keep 40. Citizens may pick any two gardens for their afternoon walks again (Stage 5 kept them off that pair). Ten more citizens (the `local` routine in `src/abeerdoom-life.js`) keep to one quarter all day: the East Market (2), the castle court (3), Crown Road (3) and the east streets (2); Abeerdoom now has 44 citizens. Measured at 12:00 within 14 tiles: East Market 9 (was 0 to 2), castle court 3, Crown Road 2. The final scored city acceptance pass is written up at the end of `docs/design/abeerdoom-urban-masterplan/STAGE6_REPORT.md`, with 96 desktop and phone screenshots by day and night in the project files. No save change, no art.
@@ -2594,13 +2697,17 @@ The shoe, boot and cloth-glove sheets for the looping clips (Idle, Walk, Run, Wa
 
 
 ## v0.142 — held weapons stay in hand while casting, hit and dying (GM equipment Stage 6b, S6B-1)
+
 ## v0.141 — held weapons stay in hand while casting, hit and dying (GM equipment Stage 6b, S6B-1)
 
 - All 49 weapon sheets (both bodies, 8 directions) now carry Cast1h, Hit and Death: 294 new sheets, 15,680 frames, rendered by `tools/art-pipeline/build_hero3d.py` (weapon jobs now include those three clips; use `--clips Cast1h,Hit,Death` to render only them). The game picks them up from `HERO3D.have` with no code change. Cells stay 128 px, so Death and Hit keep the known edge clipping (S6B-2). The `tests/gm-smoke/clips.py` sweep from the Stage 6b PR should be re-run against this build.
+
 ## v0.139 — gear graphics beyond idle: attack, cast, hit and death sweep (Batch 03 Stage 6)
 - **Test only, no gameplay change.** `tests/gm-smoke/clips.py` draws the real player renderer frame by frame in every clip (all 49 weapons in their attack families, locomotion, cast, hit and death; every armour set; male and female; 8 directions) and checks the sheets, weapon attachment, cell clipping and feet anchor. `drawPlayer3D` takes an optional `e.clipAt = [clip, frame]` for it.
 - Findings in `docs/qa/GM_EQUIPMENT_STAGE6B_2026-12-03.md`: weapons vanish in cast, hit and death (weapon sheets lack those clips, needs a render), death and hit frames are cut by the 128 px cell; no code-side defect.
+
 ## v0.142 — tutorial integrity: practice-only credit, own dagger, exact rollback, no practice loot (QA Batch 03 Stage 1)
+
 ## v0.141 — tutorial integrity: practice-only credit, own dagger, exact rollback, no practice loot (QA Batch 03 Stage 1)
 - **B03-001/002 (confirmed).** A Blade for the Watch and The Cemetery Gate counted any rat or skeleton killed with your own blade, not only the practice creatures Hale's drill raises. Only `practice === 'yard'` / `'grave'` kills count now, matching the quest text (go to the yard, go to the cemetery gate).
 - **B03-003/004 (confirmed).** An Edge for Hammer & Mail ignored where the dagger was forged and took any non-starter iron dagger. The committed craft event now carries the station and its town (`stn`, `town`) and the item uid. ED1 only counts an anvil in Abeerdoom and records the uid it saw you forge (`quest.own`); Tobias takes only that dagger, so selling it and buying a replacement does not work. A save made before this fix has no recorded uid and keeps the old rule. FI1/M1 smelting still accepts any forge: their text says "the forge" and they have no station rule to enforce (left as intended).
@@ -2609,13 +2716,17 @@ The shoe, boot and cloth-glove sheets for the looping clips (Idle, Walk, Run, Wa
 - **B03-008 (confirmed).** Practice creatures respawn until a qualifying kill and gave full loot (gold, rare drops, maps) for kills that give no credit (ranged, spell). They now leave an empty body. A kill that does not count still does not progress the quest; practice stays repeatable but not profitable.
 - B03-007 (arrow credit with a swapped weapon) is Stage 2 (combat attribution), not changed here.
 - Tests: `tests/abeerdoom-smoke/run.py` gains six checks; all six fail against the v0.131 build and pass on this one. No save-format change (one additive `own` list on the ED1 quest record).
+
 ## v0.142 — buildings fade when you are hidden behind them
 
 A building's roof and far walls now turn see-through, only around the player, when the player stands behind it (not only inside it), so a door on the north (back) side and the walk up to it stay visible; the rest of the building and other buildings stay solid (`roofTileHides` / `wallHides` in `src/game.js`).
+
 ## v0.142 — buildings in both orientations: turned houses with east and west doors
+
 ## v0.141 — buildings fade when you are hidden behind them
 
 A building's roof and far walls now turn see-through, only around the player, when the player stands behind it (not only inside it), so a door on the north (back) side and the walk up to it stay visible; the rest of the building and other buildings stay solid (`roofTileHides` / `wallHides` in `src/game.js`).
+
 ## v0.141 — buildings in both orientations: turned houses with east and west doors
 
 - Buildings no longer all face one way. Besides the classic building (ridge along "\\" on screen, door on the north or south wall), the kit now builds the same building turned a quarter: ridge along "/", door on the east or west wall (`kitBuilding(x, y, w, d, 'E' | 'W', …)` → `kitBuildingZ`, `src/game.js`). Walls and doors use the kit's own Z-wall art; the roof and gables are the X pieces mirrored (`kitMirror`, drawn from a mirrored atlas copy), which is exactly the X building with the world axes swapped. Doors on east and west walls open, close, collide, light up and let NPCs through like the others (`doorMid`, door `axis`).
@@ -2627,6 +2738,7 @@ A building's roof and far walls now turn see-through, only around the player, wh
 - With the backpack open, Tab still toggles war and peace, Space and the 1-3 keys still act on the hotbar and the spellbook, and the menu no longer swallows them. Checked by `tests/controls-smoke/run.py`.
 
 ## v0.142 — Abeerdoom: West Gate, King's Mine and a watch that covers the city (masterplan Stage 6)
+
 ## v0.141 — Abeerdoom: West Gate, King's Mine and a watch that covers the city (masterplan Stage 6)
 
 This section also carries Stage 5 (urban life, below), because it builds on that branch.
@@ -2646,6 +2758,7 @@ Abeerdoom had 62 named service NPCs standing at fixed posts and nobody else. It 
 - **Guards** hold shift change at the castle gate, Crown Bridge, the East Gate and Exchange Square: the relief leaves the barracks (the Watch House for the East Gate) a little early, the old watch waits at the post, hands over ("All quiet at the East Gate.") and walks back. The existing 17 named guards keep their posts.
 - Client-side offline town life only; the server does not simulate these people yet, so online they are absent (no fake actors). `?ablife=off` leaves them out. No save-format change.
 - Code: `src/abeerdoom-life.js` (new), small hooks in `src/townlife.js`. Report: `docs/design/abeerdoom-urban-masterplan/STAGE5_REPORT.md`. Checks: `tests/abeerdoom-smoke/run.py` (section 5d).
+
 ## v0.136 — tamers, bards and rogues start with a weapon
 
 The three templates with no fighting skill started unarmed (a tamer died to a hound in under 30 s). Character creation now gives a tamer a shepherd's crook and a bard or rogue a dagger, when Strength allows. Existing items only; no change to saves.
@@ -2703,6 +2816,7 @@ Stage 6 found that cloth gloves, boots and shoes changed nothing on the figure: 
 - **Crafting panel titles.** The Inscription and Cartography panels were titled "undefined" (no name for their station). Fixed.
 - Stage 5 browser campaign (no GM, real Make button and real dice): `docs/qa/SINGLEPLAYER_CAMPAIGN_STAGE5_BATCH03_2026-12-03.md`.
 - Tests: `tests/abeerdoom-smoke/run.py` (the still is in place and brews lesser poison; every crafting panel has a title).
+
 ## v0.135 — Abeerdoom teaches Carpentry, Lumberjacking, Hiding, Lockpicking and Stealing (SF-QA-034)
 - **Joiner's Lessons tab.** Edwin Hartwood at Oakheart Joinery now teaches Carpentry and Lumberjacking from a Lessons tab beside Buy and Sell (`SK.TRAINERS.carpenter`), with the usual trainer rules: you choose how far the lesson goes, the price is shown first, the cap is 33.0.
 - **Nell Cutter, dock fixer.** A shady but friendly teacher on the Royal Docks quay (new role `rogue`, a normal NPC, not a hostile outlaw) teaches Hiding, Lockpicking and Stealing. Stealth still needs Hiding 80 and the trainer cap still applies.
@@ -3078,6 +3192,7 @@ The intended rules were settled from the repo before changing anything: the ripo
 ## v0.108 — GM spawn list shows the chosen material and quality
 
 - **GM menu rows follow the Material and Quality pickers.** The spawn list always read "Iron plate chest" whatever was chosen, although the item that landed in the pack was right. Rows and the "Added …" line now name what a click makes (for example "Exceptional Valorite plate chest"); with Default material the row has no metal prefix.
+
 ## v0.107 — horses and deer at UO size
 
 Horses (sheet art ×1.3), cows (×1.15), red deer (×1.35) and brown bears (×1.2) were drawn about human size or smaller; they now stand at UO-like proportions beside the player, and their overhead-name heights follow. Sprite scale only: no new art, stats unchanged.
@@ -3364,6 +3479,7 @@ A fix release from the v0.46 audit (main at f327470). No new mechanics, balance,
 - **The art plan** (`docs/bestiary/ART_MANIFEST.md`): 47 new Ludo models in four batches, about 290 credits for about 100 creatures with free colour variants. The owner approved about 300 credits; the art lead starts with batch 1.
 - Saves: no format change. New creatures are saved and restored like the others; an old save loads unchanged.
 - Tests: `node tests/bestiary2.test.js` (catalogue shape, reference numbers match the catalogue), `python3 tests/bestiary2-smoke/run.py` (each new creature in the running game: definition, art, spawner, fight, spells, corpse), and `python3 tools/bestiary/build_catalogue.py --check` in CI.
+
 ## v0.61 — Classic combat: Weapon System V1.1 and war mode
 
 Two combat changes ship together because they touch the same code: every weapon gets an automatic proc and a passive trait (nothing to press), and attacks happen only from war mode, as in the classic game.
@@ -3500,6 +3616,7 @@ Numbered v0.55 because the numbers below it were taken or reserved when it was c
 - `tests/gm-smoke/run.py` — Game Master in Chrome, desktop and phone: a wrong password refused, a test hash accepted, the shipped hash is a hash; every creature, role and item in the menu, armor by family; spawning mobs and NPCs and removing them; a whole valorite platemail set; 100 bandages by search; all skills to 100 and one to any value; stats within the cap; god mode, unseen, heal, gold, teleport; the save holds no GM flags and reloads: `python3 tests/gm-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 - `tests/server/gm.test.ts`, `tests/server/unit/gm.test.ts` — Game Master on the server: hashing and config, sign-in needs a session and the password (CSRF, audit, never logged), the allow-list, rate limit, elevation ending with the session, GM tools and a player refused.
 - `tests/market-accounting.test.js` — the market's restock draws on the town's stores by what it makes, at any cadence (SF-QA-001), and an NPC's order changes the shelf and purse by exactly what it sold (SF-QA-002): `node tests/market-accounting.test.js Shardfall_v0.108.html`
+
 ## v0.53 — Camp patrols on the roads (Living World phase 7, step 2)
 
 Built on v0.46 (merchant ambushes, #66). Numbered v0.53 because the open server PRs hold v0.47–v0.52 and v0.54 is claimed by the orc art pilot. Details: `docs/WORLD_SIMULATION_PROGRESS.md`.
@@ -3584,6 +3701,7 @@ Owner decision (2026-11-28): Ludo creatures replace the bestiary v1 art. This bu
 - **Interest management:** you receive the players within 40 tiles. **Positions persist** across reconnects, sign-outs and server restarts.
 - Still not online: creatures, NPCs, combat, gathering, crafting, items and trading. Offline play and saves are unchanged (the online world never writes the offline save).
 - Server, tests and load test: `docs/server/MOVEMENT.md`. No gameplay, balance, skill, stat or art changes offline.
+
 ## v0.46 — Merchant ambushes (Living World phase 7, step 1)
 
 The first emergent encounter (master spec §22 "caravan attack"). Numbered v0.46 because the open server PRs have taken v0.40–v0.44 (#57, #58, #60, #62). Details: `docs/WORLD_SIMULATION_PROGRESS.md`.

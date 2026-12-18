@@ -161,7 +161,7 @@ function annMynoc(H) {
   P2('sign', 574.5, 304.6, { col: .12 }); ANN.signs.push({ x: 574.5 + AO, y: 304.6, lines: ['↗ Weigh House · Mynoc Mine', '← Redbell Forge', '↓ Rivet Row · Quiet Ward · Vespar road'] });
   // 7. interiors and pictorial trade signs
   for (const b of M.buildings) annMynocFurnish(b, lm);
-  for (const b of M.buildings) if (b.no) { const dx = b.x + (b.w >> 1); lm('shopsign', dx + 1.15, b.door === 'S' ? b.y + b.d + .14 : b.y - .1, { d: dx + 1 + b.y + b.d + 1.1, extra: { icon: b.id, h: 1.7 } }); }
+  // shop signs: genShopSigns (src/shopicons.js) hangs the painted sign on every shop in every town (owner, 2026-12-18)
   // 8. hearth and window light where people gather at night
   for (const [x, y, r] of [[562.5, 295.5, 6], [543, 281, 6], [517, 303, 5], [545.5, 298, 3.5], [561, 281, 4], [575, 283, 3.5], [581, 308, 3.5]]) LIGHTS.push({ x: x + AO, y, r });
   // 9. zones, protection, people and names

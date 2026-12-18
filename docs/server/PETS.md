@@ -138,3 +138,11 @@ After the era, under our own names (owner, 2026-12-13: later ideas are welcome w
 | Saving | No migration: `bond`, `bd` and `gh` are new optional fields of the rows in `game.characters.pets`; old rows read as unbonded. |
 
 Counters on `/api/ready`: `petsBonded`, `petsGhosted`, `petsRevived`. Tests: `tests/server/unit/pet-depth.test.ts`.
+
+## Pets that grow (pet training)
+
+A pet slowly gets better at fighting by fighting worthy wild creatures (`src/skills.js` `SK.PET_GROW`, design
+`docs/design/PET_TRAINING.md`): fighting, defence, tactics and toughness, at most +20 % over its species (half until it bonds), at
+most once a minute per line. The world applies it in `dv` (attack, defence, blows) and `Population.petAt` (health); the row keeps it as
+`gr`. The owner hears `combat { k: 'pet', ph: 'grew', t, line, msg }`; Animal Lore's report carries `grow`. No gains from characters,
+pets, summons or practice creatures.

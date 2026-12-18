@@ -1,5 +1,6 @@
 ---
 title: Blue, grey and red
+description: Blue, grey and red names in Anniabreen Online: how criminals and murderers are marked, and what the town guards do about them.
 slug: law/notoriety
 voice: Sergeant-at-arms Roderic Hale, then plain rules boxes
 status: [playable-offline, online-verified]

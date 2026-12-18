@@ -76,7 +76,7 @@ function pdMean(cv) { const d = cv.getContext ? cv.getContext('2d').getImageData
 function pdLayerOnCanvas(L) { if (L.im.getContext) return L.im; const c = document.createElement('canvas'); c.width = L.w; c.height = L.h; c.getContext('2d').drawImage(L.im, 0, 0); return c; }
 /* a fist (or other layer with skin and cloth flags) for this item and character: tinted in the item's material, skin pixels in the skin tone (or a given glove colour), cloth in the shirt colour (or a given arm colour) */
 function pdWeaponPainted(L, k, it, look, glove, arm) {
-  const key = k + '|' + (it ? (it.id + (it.mat || '') + (it.sec || '')) : '') + '|' + look.skinTone + '|' + look.clothingColor + '|' + (glove || '') + '|' + (arm || ''); let c = PDA.tint.get(key); if (c) return c;
+  const key = k + '|' + (it ? (it.id + (it.mat || '') + (it.sec || '')) : '') + '|' + look.skinTone + '|' + look.clothingColor + (look.pdShirtHex || '') + '|' + (glove || '') + '|' + (arm || ''); let c = PDA.tint.get(key); if (c) return c;
   const B = typeof CCA !== 'undefined' && CCA.B && CCA.B[look.body === 'female' ? 'f' : 'm'];
   c = document.createElement('canvas'); c.width = L.w; c.height = L.h; const g = c.getContext('2d'); g.drawImage(L.im, 0, 0);
   try {
@@ -86,7 +86,7 @@ function pdWeaponPainted(L, k, it, look, glove, arm) {
     // a worn piece's colour goes on with the painted shading kept around the piece's own mean (so a dark gauntlet stays dark); a skin
     // tone or shirt colour keeps the painting's own brightness (measured against the painting's mean skin or linen)
     const recol = (mask, col, ref) => { if (!mask || !col) return; const lr = Math.max(1, ref); for (let i = 0; i < a.length; i += 4) { if (!mask[i]) continue; const l = pdLum([orig[i], orig[i + 1], orig[i + 2]]) / lr; for (let q = 0; q < 3; q++) a[i + q] = Math.min(255, col[q] * l); } };
-    const sk = ccHex((CR.SKIN_ID[look.skinTone] || CR.SKIN[1]).hex), cl = ccHex((CR.CLOTH_ID[look.clothingColor] || CR.CLOTHING[0]).hex);
+    const sk = ccHex((CR.SKIN_ID[look.skinTone] || CR.SKIN[1]).hex), cl = ccHex(look.pdShirtHex || (CR.CLOTH_ID[look.clothingColor] || CR.CLOTHING[0]).hex);   // an NPC's shirt: the wardrobe dye itself (pdCharOf)
     if (L.skin) recol(L.skin, glove || sk, glove ? own(L.skin) : B ? pdLum(B.skinMean) : 150);
     if (L.cloth) recol(L.cloth, arm || cl, arm ? own(L.cloth) : B ? pdLum(B.clothMean) : 170);
     g.putImageData(d, 0, 0);
@@ -136,10 +136,22 @@ function pdJewels(g, b, q) {
   if (q.ring && !q.hands) { const [x, y] = J.finger; bead(x, y, 1.6); }
   g.restore();
 }
+/* the cloth colours the world figure wears (drawPlayer3D: h3ClothTint, h3Whole), for anyone: the shirt in its dye (else the look's
+   shirt colour), the trousers in theirs, and a robe or hooded cloak colours both, as the world figure shows it */
+function pdDyes(ch) {   // asked of the world renderer itself (h3Whole, h3ClothTint with the character standing in for P), so the two cannot differ
+  const o = {}, hx = h => typeof h === 'string' && /^#[0-9a-f]{6}$/i.test(h) ? h.toLowerCase() : null, P0 = P;
+  if (typeof h3Whole !== 'function' || typeof HERO3D === 'undefined') return o;
+  try { P = Object.assign({ equip: {}, ghost: false }, { look: ch.look || {}, equip: ch.equip || {} });
+    const wh = h3Whole(), tn = h3ClothTint();
+    if (wh && wh.mode === 'robe') o.pdShirtHex = o.pdTrousHex = hx(wh.shirt) || undefined;   // a robe or a hooded cloak: the world figure is that cloth from the shoulders down
+    else { const s0 = tn && hx(tn.s), t0 = tn && hx(tn.t); if (s0) o.pdShirtHex = s0; if (t0) o.pdTrousHex = t0; }
+  } finally { P = P0; }
+  return o;
+}
 /* ch = { look, equip, ghost } → { canvas (300 × 420), missing: [names] } or null while the art decodes */
 function pdCompose(ch, onReady) {
   if (!pdArtLoad(onReady) || typeof ccPaperCanvas !== 'function') return null;
-  const look = SF.CREATION.normalizeLook(ch.look || {}), b = look.body === 'female' ? 'f' : 'm', hm = ch.equip && ch.equip.head && typeof HERO3D !== 'undefined' && HERO3D.helmets && HERO3D.helmets[ch.equip.head.id];
+  const look = Object.assign(SF.CREATION.normalizeLook(ch.look || {}), pdDyes(ch)), b = look.body === 'female' ? 'f' : 'm', hm = ch.equip && ch.equip.head && typeof HERO3D !== 'undefined' && HERO3D.helmets && HERO3D.helmets[ch.equip.head.id];
   const base = ccPaperCanvas(hm ? Object.assign({}, look, { hairStyle: 'bald' }) : look, onReady); if (!base) return null;   // under a helmet the painted hair is left off, so long hair never shows through the metal (the beard stays)
   const A = SF.PAPERDOLL_ART, T = PDA.L[b] || {}, plan = pdPlan(ch.equip, ch.royal);
   const c = document.createElement('canvas'); c.width = A.w; c.height = A.h; const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
@@ -194,16 +206,10 @@ const pdSlotOf = (equip, it) => Object.keys(equip || {}).find(s => equip[s] === 
 const PDW = { list: [], max: 4 };   // open windows, oldest first: { e, sig, el, slot }
 const pdIsPerson = e => !!e && e !== P && (e.kind === 'remote' || e.kind === 'ally' || e.adv || e.advOn || (e.kind === 'npc' && !!e.actorId) || (e.kind === 'mon' && !!e.actorId && SF.WARDROBE && !!SF.WARDROBE.resolve(e, wdCtx(e))));
 /* what another character looks like and wears (the same sources the world figure uses) */
-function pdCharOf(e) {
-  if (e.kind === 'remote') return { look: e.look, equip: e.equip, ghost: !!e.ghost, name: e.name, title: e.title || '' };
-  if (e.equip && (e.kind === 'ally' || e.adv || e.advOn)) {
-    const id = e.actorId || e.aid || e.name || 'ally', idt = SF.WARDROBE ? SF.WARDROBE.identityFor(id, {}) : null;
-    const look = idt ? wdLook(Object.assign({ palette: null }, idt, { body: e.kind === 'ally' ? 'female' : idt.body })) : SF.CREATION.defaultLook(e.kind === 'ally' ? 'female' : 'male');
-    return { look, equip: e.equip, ghost: !!e.ghost, name: e.name, title: e.title || (e.adv || e.advOn ? 'Adventurer' : '') };
-  }
-  const D = SF.WARDROBE && SF.WARDROBE.resolve(e, wdCtx(e)); if (!D) return null;
-  const look = wdLook(D); if (D.palette && D.palette.p) look.clothingColor = pdNearestCloth(D.palette.p);
-  return { look, equip: wdEquip(D), royal: e.role === 'king', ghost: false, name: e.name, title: e.title || pdRoleName(D.role, D.rank) };
+function pdCharOf(e) {   // the world figure's own source (n3Figure in src/npc3d.js): one object feeds both
+  const F = n3Figure(e); if (!F) return null;
+  const D = F.D, title = e.title || (e.adv || e.advOn ? 'Adventurer' : D ? pdRoleName(D.role, D.rank) : '');
+  return { look: F.look, equip: F.equip, royal: !!F.royal, ghost: !!e.ghost && e.kind !== 'npc', name: e.name, title };
 }
 const pdRoleName = (r, rank) => { const s = String(rank || r || '').replace(/[_-]+/g, ' ').trim(); return s ? s[0].toUpperCase() + s.slice(1) : ''; };
 function pdNearestCloth(hex) {   // the wardrobe's palette colour → the closest creator shirt colour (the painting's tunic recolour takes creator ids)
@@ -242,6 +248,33 @@ function renderPdWin(w) {
   const paint = () => { const cv = el.querySelector('canvas'); if (!cv || !PDW.list.includes(w)) return; if (pdPaint(cv, ch, paint)) { const m = el.querySelector('.pdmiss'); if (m) m.textContent = cv.dataset.missing ? 'Not painted yet: ' + cv.dataset.missing : ''; } };
   paint();
 }
+/* the audit (tests/paperdoll-smoke/npc_match.py): what the world figure draws against what the doll paints, slot by slot, for one
+   person; both come from n3Figure, so a difference here is a renderer gap, listed by kind. art: worn pieces with no painting yet. */
+const PD_CANON = s => s === 'ring' ? 'chain' : s === 'studded' ? 'leather' : s;
+function pdWorldMatch(e) {
+  const F = n3Figure(e); if (!F || F.royal) return null; const ch = pdCharOf(e); if (!ch) return null;
+  const P0 = P; let W;
+  try { P = Object.assign({ equip: {}, ghost: false }, { look: F.look, equip: F.equip });
+    const pcs = h3Pieces() || [], wh = h3Whole(), tn = h3ClothTint(), q = P.equip || {}, sets = {};
+    for (const j of pcs) { const m = /^piece_([a-z]+)_([a-z]+)$/.exec(j); if (m && !/^(common|work|cloth|boots|shoes)$/.test(m[1])) sets[m[2]] = m[1]; }
+    W = { sets, whole: wh ? wh.job : null, helm: n3HelmJob(q.head && q.head.id), shield: q.weapon && EQ.twoHanded(q.weapon) ? null : n3ShieldJob(q.shield && q.shield.id), weapon: !!h3Weapon(),
+      shirt: wh && wh.mode === 'robe' ? wh.shirt : tn && tn.s, trous: wh && wh.mode === 'robe' ? wh.shirt : tn && tn.t };
+  } finally { P = P0; }
+  const plan = pdPlan(ch.equip, ch.royal), dy = pdDyes(ch), sets = {}; let helm = null, shield = null;
+  for (const L of plan.layers) { let m = /^helm_(.+)$/.exec(L.k); if (m) { helm = 'helm_' + m[1]; continue; } m = /^shield_(.+)$/.exec(L.k); if (m) { shield = 'shield_' + m[1]; continue; } m = /^([a-z]+)_(chest|legs|arms|hands)$/.exec(L.k); if (m) sets[m[2]] = PD_CANON(m[1]); }
+  const wf = ch.equip.weapon && PD_WOF[ch.equip.weapon.id], Dl = { sets, helm, shield, weapon: !!(wf && SF.PAPERDOLL_ART && SF.PAPERDOLL_ART.held && SF.PAPERDOLL_ART.held[wf]),
+    shirt: dy.pdShirtHex || ((SF.CREATION.CLOTH_ID[ch.look.clothingColor] || {}).hex || '').toLowerCase(), trous: dy.pdTrousHex || null };
+  const diff = [], lc = h => h ? String(h).toLowerCase() : null;
+  for (const sl of ['chest', 'legs', 'arms', 'hands']) if (PD_CANON(W.sets[sl] || null) !== (Dl.sets[sl] || null)) diff.push(sl + ': world ' + (W.sets[sl] || 'cloth') + ', doll ' + (Dl.sets[sl] || 'cloth'));
+  if (W.helm !== Dl.helm) diff.push('head: world ' + W.helm + ', doll ' + Dl.helm);
+  if (W.shield !== Dl.shield) diff.push('shield: world ' + W.shield + ', doll ' + Dl.shield);
+  if (W.weapon !== Dl.weapon) diff.push('weapon: world ' + W.weapon + ', doll ' + Dl.weapon);
+  if (lc(W.shirt) && lc(W.shirt) !== lc(Dl.shirt)) diff.push('shirt colour: world ' + W.shirt + ', doll ' + Dl.shirt);
+  if (lc(W.trous) !== lc(Dl.trous)) diff.push('trousers colour: world ' + W.trous + ', doll ' + Dl.trous);
+  const art = W.whole && W.whole !== 'outfit_robe' ? [W.whole.replace('outfit_', '') + ' (world draws it, the doll has no painting yet)'] : [];
+  return { name: e.name, diff, art, missing: plan.missing };
+}
+globalThis.__PD = Object.assign(globalThis.__PD || {}, { match: pdWorldMatch, charOf: pdCharOf });
 /* where a paper doll window sits: where you left that one (src/ui-shell.js winFree), else down and left of the newest one open,
    else the stylesheet's place at the top right */
 const pdKey = el => el.id;
