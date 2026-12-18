@@ -1484,6 +1484,7 @@ function genWorld() {
   genWyrmhold();   // Wyrmhold's four levels and its open cave (src/wyrmhold.js; own seeded stream, after Sorrowstone, nothing else moves)
   genCemeteries();   // a cemetery outside every town (src/cemeteries.js; fixed plots, no dice), before the decoration fills the towns
   townDecor();   // the town decoration kit: street furniture, greenery, yards and shop displays (src/towndecor.js)
+  genShopSigns();   // a painted hanging sign beside every shop's door, the same in every town (src/shopicons.js; props only, no dice)
   if (KIT_PROOF) kitProof();   // developer flag ?kit=proof: the mining-kit street corner (src/envkit.js)
   wgInit();   // world terrain kit: materials and blended transitions (src/envkit-world.js)
   ecoGenerate();   // Living World phase 3: habitat regions, wildlife spawners, camps (own seeded stream: the map is unchanged)
@@ -4892,6 +4893,7 @@ function tapWorld(sx, sy) {
     if (again && P.war && !P.armed && (hits[0].kind === 'mon' && alive(hits[0]) && !isAlly(hits[0]) || hits[0].kind === 'npc' && npcUp(hits[0]))) armOn(hits[0]);   // war mode: the second tap attacks (the classic double-click); in peace a tap only selects
     return; }
   if (typeof shipTap === 'function' && shipTap(w)) return;   // a tap on a ship's deck (src/ships.js)
+  if (signTap(w)) return;   // a tap on a shop sign names the shop (src/shopicons.js)
   const dr = doorAtScreen(w.wx, w.wy); if (dr) { if (doorDist(dr) <= 2.2) return useDoor(dr); return log('Walk up to the door.'); }
   const tl = tallAt(w.wx, w.wy); const tx = tl ? tl.x : Math.floor(w.x), ty = tl ? tl.y : Math.floor(w.y);
   const n = nodeAt(tx, ty); if (n) { P.sel = n; return; }

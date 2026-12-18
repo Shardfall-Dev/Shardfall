@@ -4,13 +4,14 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
-## vNEXT — Running costs little, every paper doll is the world figure, a bigger minimap that names shops, the drawbridge has real chains
+## vNEXT — Running costs little, every paper doll is the world figure, a bigger minimap that names shops, painted shop signs in every town, the drawbridge has real chains
 
 - Running: 0.4 stamina a second (was 5), the same rule offline and online (`SF.SPRINT_DRAIN`, shared/movement.js). A full bar now runs about 330 m for a 25-Dex swordsman (was 26 m) and 130 m for a 10-Dex mage (was 10 m). Weight is the limit: a Burdened pack costs 4× (was 1.5×), Overloaded still can't run (`EQ.ENCUMBRANCE`).
 - Every person's paper doll is their world figure, from one source (`n3Figure` in src/npc3d.js): the world now draws townsfolk, guards and adventurers through the player's own per-piece renderer (`drawFigure3D`), and the doll (`pdCharOf`, `pdDyes`) reads the same look, equipment and cloth dyes, so they can't drift apart. Audit of 500 people near the start (`__PD.match`): 471 differed before (shirt colour 317, sleeves 263, legs 164, trousers colour 135, weapon 15), 0 now; paperdoll-smoke checks it for 400 people. Robes and cloaks have no painting on the doll yet: it shows them as clothes of the same colour. Finished figure frames are cached per clip, so a crowd draws faster than before (0.05 ms per person, was 0.24).
 - The painted doll takes trouser and shirt dyes from the world figure (`ccTrousMask`, exact hex), and pale skin no longer burns white.
 - Arms trainers (Sergeant-at-arms Roderic Hale and every `trainer`) wear the mercenary kit from docs/art/NPC_LOOK_ASSIGNMENTS.md §15: mail tunic and leggings, ringmail sleeves, open helm, sash. The world figure (chain sheet + helm) and the painted doll now both show mail; before, the doll showed armour and the world a brown leather figure that read as a villager.
 - Minimap on a computer: 190 px across (was 64), drawn at 2× so it stays sharp; badges a quarter bigger; hovering a badge names it (Bank, Smith, Alchemist, a dungeon…; `shopMiniAt`). Phones keep 64 px and tap opens the world map as before.
+- Shop signs: a painted hanging sign per shop kind (24 Ludo paintings, 13 credits, `assets/art/ludo/shopsigns/v1/ledger.tsv`), the same in every town, on an iron bracket beside the door of all 86 shops (Quay, Vespar, Brackenwold and Moonglen had none). Twice the old board's size. Pointing at one with the mouse or tapping it names the shop. `genShopSigns` (src/shopicons.js), art `src/shopsign-art.js` from `tools/art-pipeline/build_shopsigns.py`; the old Mynoc and Abeerdoom boards are replaced. Test: `tests/world-smoke/shopsigns.py`.
 - Abeerdoom drawbridge: the two lifting chains are drawn as forged links (eye bolt on the deck, hole in the gatehouse wall) instead of two thin lines (`abChain`).
 
 ## v0.321 — Camp trips and adventurers walk round fences (AI audit stage 6)

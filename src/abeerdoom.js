@@ -333,7 +333,7 @@ function genAbeerdoom(carve, disc) {
   // interiors: reuse the Mynoc furniture rules by building kind; the throne hall, barracks and the rest have their own
   for (const b of M.buildings) abFurnish(b, lm);
   for (const h of AB.homes) annMynocFurnish({ x: h.x, y: h.y, w: h.w, d: h.d, kind: 'home', home: 2, id: h.id }, lm);
-  for (const b of M.buildings) if (b.svc) { const dx = b.x + (b.w >> 1); lm('shopsign', dx + 1.15, b.door === 'S' ? b.y + b.d + .14 : b.y - .1, { d: dx + 1 + b.y + b.d + 1.1, extra: { icon: AB_ICON[b.svc] || b.svc, h: 1.7 } }); }
+  // shop signs: genShopSigns (src/shopicons.js) hangs the painted sign on every shop in every town (owner, 2026-12-18)
   // signs along the routes
   const sign = (x, y, lines) => { lm('sign', x, y, { col: .12 }); ANN.signs.push({ x, y, lines }); };
   sign(636.5, 984.5, ['Abeerdoom · East Gate', '← East Bank · Exchange Bridge · West Bank', '→ the East Road to Brackenwold and the mainland']);

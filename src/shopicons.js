@@ -113,6 +113,51 @@ document.addEventListener('pointermove', ev => {
   if (!tip) { tip = document.createElement('div'); tip.id = 'minitip'; document.body.appendChild(tip); }
   tip.textContent = n; tip.hidden = false; tip.style.left = Math.max(4, ev.clientX - 12 - tip.offsetWidth) + 'px'; tip.style.top = (ev.clientY + 14) + 'px';
 }, { passive: true });
+/* ---------------- Hanging shop signs (owner, 2026-12-18: "proper signs for each shop same for all cities", "signs should be bigger
+   and when u mouse over/click on screen etc it should say what kind of shop is that") ----------------
+   Every shop building (a KBUILD role with a shopKind) gets one painted sign (SHOPSIGN_ART, src/shopsign-art.js) on an iron bracket
+   beside its door, in every town, so a smith looks the same in Mynoc and Moonglen. Placed after the towns are built and decorated;
+   props only (no tiles, no collision, no dice), so nothing else moves. Hovering a sign with a mouse or tapping it names the shop. */
+const SIGN = { W: 64, H: 108, ARM: 40, list: [], img: {} };   // board drawn 64 world px wide (a person is about 80 tall), its bracket 108 px up the wall
+function signImg(k) { let im = SIGN.img[k]; if (!im && typeof SHOPSIGN_ART !== 'undefined' && SHOPSIGN_ART[k]) { im = SIGN.img[k] = new Image(); im.src = SHOPSIGN_ART[k][0]; } return im && im.complete && im.naturalWidth ? im : null; }
+function genShopSigns() {
+  SIGN.list.length = 0;
+  for (const B of KBUILD) {
+    const k = shopKind(B.role), dr = B.door; if (!k || !dr || typeof SHOPSIGN_ART === 'undefined' || !SHOPSIGN_ART[k]) continue;
+    const s = dr.side, ns = s === 'S' || s === 'N';   // beside the door: along the wall it is in, on the side away from the door leaf
+    const x = ns ? dr.x + 1.45 : s === 'E' ? B.x + B.w + .14 : B.x - .1, y = ns ? (s === 'S' ? B.y + B.h + .14 : B.y - .1) : dr.y + 1.45;
+    const front = s === 'S' || s === 'E', p = place('__lm', x, y, { d: front ? x + y + 1.1 : x + y - .2 });
+    const [, aw, ah] = SHOPSIGN_ART[k], bw = SIGN.W, bh = Math.round(bw * ah / aw), dir = ns ? -1 : 1;   // the bracket sticks out of the wall: down-left on a south or north wall, down-right on an east or west one
+    const X = SX(x, y), Y = SY(x, y) - SIGN.H, ax = X + dir * SIGN.ARM, ay = Y + SIGN.ARM / 2, cx = (X + ax) / 2;
+    const S = { k, name: SHOP_KIND_NAME[k], B, x, y, X, Y, ax, ay, bx: Math.round(cx - bw / 2), by: Math.round((Y + ay) / 2 + 1), bw, bh };
+    p.draw = drawShopSign; p.lm = 'shopsign'; p.sign = S; SIGN.list.push(S);
+  }
+}
+function drawShopSign(g, p) {
+  const S = p.sign; g.strokeStyle = '#2a2622'; g.lineWidth = 3; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(S.X, S.Y); g.lineTo(S.ax, S.ay); g.stroke();   // the iron arm
+  g.lineWidth = 2; g.beginPath(); g.moveTo(S.X, S.Y + 12); g.lineTo(S.X + (S.ax - S.X) * .45, S.Y + (S.ay - S.Y) * .45); g.stroke();   // its strut
+  g.fillStyle = '#2a2622'; g.fillRect(S.X - 2, S.Y - 3, 4, 17);   // wall plate
+  const im = signImg(S.k);
+  if (im) { const sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = true; g.drawImage(im, S.bx, S.by, S.bw, S.bh); g.imageSmoothingEnabled = sm; }
+  else { g.fillStyle = '#5a3c22'; g.fillRect(S.bx + 4, S.by + 8, S.bw - 8, S.bh - 12); }   // the painting still decoding
+}
+/* the sign under a world-pixel point (screenToWorld's wx, wy), nearest the viewer first */
+function signAtScreen(wx, wy) { let best = null; for (const S of SIGN.list) if (wx >= S.bx && wx <= S.bx + S.bw && wy >= S.by + 4 && wy <= S.by + S.bh && (!best || S.x + S.y > best.x + best.y)) best = S; return best; }
+function signTip(S, cx, cy, ms) {
+  let tip = document.getElementById('minitip'); if (!tip) { tip = document.createElement('div'); tip.id = 'minitip'; document.body.appendChild(tip); }
+  clearTimeout(SIGN.t); if (!S) { tip.hidden = true; return; }
+  tip.textContent = S.name; tip.hidden = false; tip.style.left = Math.max(4, Math.min(innerWidth - tip.offsetWidth - 4, cx - tip.offsetWidth / 2)) + 'px'; tip.style.top = Math.max(4, cy) + 'px';
+  if (ms) SIGN.t = setTimeout(() => { tip.hidden = true; }, ms);
+}
+/* a tap on a sign names the shop for a few seconds (game.js tapWorld, online.js owTap); true = the tap was used */
+function signTap(w) { const S = signAtScreen(w.wx, w.wy); if (!S) return false; signTip(S, (S.bx + S.bw / 2 - CAM.x) / CAM.f, (S.by + S.bh - CAM.y) / CAM.f + 6, 2500); log('The sign: ' + S.name + '.'); return true; }
+globalThis.__SIGNS = { SIGN, cam: () => CAM, art: typeof SHOPSIGN_ART !== 'undefined' ? SHOPSIGN_ART : {}, names: SHOP_KIND_NAME };   // tests
+document.addEventListener('pointermove', ev => {
+  if (ev.pointerType !== 'mouse' || ev.buttons || typeof CAM === 'undefined' || !ev.target || ev.target.id === 'mini') return;
+  const onWorld = ev.target.tagName === 'CANVAS' && ev.target.id !== 'mini', S = onWorld && SIGN.list.length ? signAtScreen(ev.clientX * CAM.f + CAM.x, ev.clientY * CAM.f + CAM.y) : null;
+  if (S) { SIGN.hover = S; signTip(S, ev.clientX, ev.clientY + 18); } else if (SIGN.hover) { SIGN.hover = null; signTip(null); }
+}, { passive: true });
 /* Dungeon mouths (FRONT.sites with k 'dungeon', from src/frontier.js): a stone disc with a dark cave arch and the dungeon's
    name, at every zoom on the world map and inside 41 tiles on the minimap. A mouth with no `open` flag is sealed and greyed;
    a dungeon that opens (its site gets open: true) lights up on its own. */
