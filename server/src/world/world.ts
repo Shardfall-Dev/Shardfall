@@ -365,6 +365,9 @@ interface CellView { g: Set<Body>; key: number; ver: number; mv: number[]; nmv: 
    it belongs to (anything else, or a moves array changed since, is written row by row as before). */
 export const MOVES_TEXT: { moves: unknown; n: number; text: string } = { moves: null, n: 0, text: '' };
 
+/* a viewer cell's square of grid cells (World.hood) and the versions of the regions it lies over when it was found */
+interface Hood { cells: CellView[]; rk: number[]; ver: number[] }
+const REGION_SHIFT = 3;   // regions of 8 × 8 grid cells (128 tiles): a square of 7 × 7 cells lies over at most 2 × 2 of them
 /* the character's own view of itself in a state (World.selfPayload); the optional fields are there only when they apply */
 export interface SelfView { nid: number; x: number; y: number; sect: number; stam: number; stamMax: number; ack: number; t: number; ld: number; sc: number; sl?: number;
   hp: number; hpMax: number; ghost: boolean; armed: number; war: boolean; gh?: number; gd?: number; noto?: string; cl?: number; mana: number; manaMax: number;
@@ -514,9 +517,12 @@ export class World {
   private cellViews = new Map<number, CellView>();   // the interest scan's snapshot of each grid cell (CellView), remade once a tick
   /* tick cost (200 players, 2026-12-18): the grid cells around one viewer's cell (the scan's square, in the scan's order, cells with
      nobody in the grid left out), by the viewer's cell. Each viewer looked up the same 49 cells in two maps every tick; now a square
-     is found once and kept until a cell in it is made or emptied (gridCell), and shared by every viewer standing in that cell */
-  private hoods = new Map<number, CellView[]>();
+     is found once and kept until a cell in it is made or emptied, and shared by every viewer standing in that cell. Whether one is
+     still good is told by region versions (regions of REGION × REGION cells, gridCell counts every cell made or emptied in each):
+     a square overlaps at most four regions, so a creature crossing into an empty cell costs one count, not a search of the squares */
+  private hoods = new Map<number, Hood>();
   private hoodSpan = 0;
+  private regionVer = new Map<number, number>();
   private viewVer = 0;   // CellView.ver's counter
   /* MP-05-01b: each realm walks on its own view of the terrain (COL.view): the ground is shared, the doors are the realm's */
   private realmWorlds = new Map<string, COL.World>();
@@ -663,10 +669,11 @@ export class World {
 
   /* a body came into or left a grid cell: the cell's snapshot takes a new version (Known.settled) */
   private cellChanged(key: number) { const cv = this.cellViews.get(key); if (cv) cv.ver = ++this.viewVer; }
-  /* a grid cell was made or emptied: the viewers' squares (hoods) that hold it are found again at their next look */
+  /* a grid cell was made or emptied: its region's version moves on, so the viewers' squares (hoods) over that region are found again
+     at their next look. A cell key is gy * 4096 + gx (cellOf), gx well inside ±2048 */
   private gridCell(key: number) {
-    const hs = this.hoods; if (!hs.size) return; const sp = this.hoodSpan;
-    for (let dy = -sp; dy <= sp; dy++) for (let dx = -sp; dx <= sp; dx++) hs.delete(key + dy * 4096 + dx);
+    const gy = Math.floor((key + 2048) / 4096), gx = key - gy * 4096, rk = (gy >> REGION_SHIFT) * 4096 + (gx >> REGION_SHIFT);
+    this.regionVer.set(rk, (this.regionVer.get(rk) || 0) + 1);
   }
   private cellOf(x: number, y: number) { return Math.floor(y / CELL) * 4096 + Math.floor(x / CELL); }
   private place(a: Body) {
@@ -987,12 +994,19 @@ export class World {
      or emptied (gridCell), and shared by every viewer standing in that cell */
   private hood(cx: number, cy: number, span: number): CellView[] {
     if (span !== this.hoodSpan) { this.hoods.clear(); this.hoodSpan = span; }
-    const hk = cy * 4096 + cx; let hood = this.hoods.get(hk); if (hood !== undefined) return hood;
-    hood = [];
-    for (let gy = cy - span; gy <= cy + span; gy++) for (let gx = cx - span; gx <= cx + span; gx++) {
-      const key = gy * 4096 + gx, g = this.grid.get(key); if (g) hood.push(this.cellView(key, g));
+    const hk = cy * 4096 + cx, rv = this.regionVer; let h = this.hoods.get(hk);
+    if (h !== undefined) {
+      const rk = h.rk, ver = h.ver; let ok = true;
+      for (let i = 0; i < rk.length; i++) if ((rv.get(rk[i]) || 0) !== ver[i]) { ok = false; break; }
+      if (ok) return h.cells;
     }
-    this.hoods.set(hk, hood); return hood;
+    const cells: CellView[] = [];
+    for (let gy = cy - span; gy <= cy + span; gy++) for (let gx = cx - span; gx <= cx + span; gx++) {
+      const key = gy * 4096 + gx, g = this.grid.get(key); if (g) cells.push(this.cellView(key, g));
+    }
+    const rk: number[] = [], ver: number[] = [];
+    for (let ry = (cy - span) >> REGION_SHIFT; ry <= (cy + span) >> REGION_SHIFT; ry++) for (let rx = (cx - span) >> REGION_SHIFT; rx <= (cx + span) >> REGION_SHIFT; rx++) { const k = ry * 4096 + rx; rk.push(k); ver.push(rv.get(k) || 0); }
+    this.hoods.set(hk, { cells, rk, ver }); return cells;
   }
   /* the interest scan's snapshot of one grid cell (CellView), kept while the cell is in the grid; fillView remakes it at its first look in a tick, then it is shared */
   private cellView(key: number, g: Set<Body>): CellView {
