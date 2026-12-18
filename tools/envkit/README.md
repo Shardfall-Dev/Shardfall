@@ -55,6 +55,10 @@ Same commands with `--kit inn-v1` (a few seconds); the hanging chandeliers and l
 The embed is `src/envkit-art-inn.js`. Pieces of kind `hang` are outlined like props but cast no ground shadow (they hang from the ceiling;
 the anchor is the floor point under them).
 
+## Storey kit (storey-v1)
+
+Same commands with `--kit storey-v1` (a few seconds): the Blender stair and the floor joist band of the two-storey buildings, pieces and use: `docs/art/ENVKIT_STOREY_V1.md`. The embed is `src/envkit-art-storey.js`.
+
 ## Furniture kit (furniture-v1)
 
 `--kit furniture-v1` (about 1 min at 32 samples): 13 wooden housing-goods paintings in all seven woods, ids `fw_<painting>_<wood>` (CRAFT-07, `docs/design/FURNITURE.md`).

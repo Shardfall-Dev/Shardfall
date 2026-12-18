@@ -4,6 +4,16 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Blender stair and floor joists for two-storey buildings (storey-v1 kit)
+
+The stair of every two-storey building was nine boxes drawn in code; it is now a Blender piece, and the floor between storeys has a visible beam.
+
+- **Stair.** `st_stair_x` (rises west) and `st_stair_y` (rises north): nine oak steps with stringers, risers and a rail on the open side, 3 tiles long and one storey (2.35 m) high, anchored at the stair's top corner. `drawStoreyStair` (`src/storeys.js`) draws the piece and keeps the old boxes as the fallback when the kit is not loaded. Seen from upstairs it is still clipped to the stairwell opening.
+- **Joist band.** `st_joist_x`, `st_joist_z`, their `_b` texture twins and `st_joist_c` (corner block): the rim joist and the beam ends of the upper floor, a little proud of the wall, placed under every outer upper wall and corner piece by `storeyWalls`. The inn's partition walls upstairs stand on the floor and have none.
+- **Kit.** `storey-v1` in `tools/envkit/kit_blender.py` (original, no Ludo, 7 sprites), packed to `assets/art/envkit/storey-v1/` and `src/envkit-art-storey.js` (in `build.sh` after the inn embed). Notes: `docs/art/ENVKIT_STOREY_V1.md`.
+- Tests: `tests/storeys-smoke/run.py` checks the kit is loaded, every stair has its piece for its direction and every outer upper wall has a joist band.
+- Docs: the stale "5 armour sets clip on attack frames" line in `docs/audits/CRAFTING_ASSET_GAPS.md` is gone: measured on the current sheets, attack clips never touch the cell edge; only Death and Hit do (QA S6B-2, wider cell is a later task).
+
 ## v0.321 — Camp trips and adventurers walk round fences (AI audit stage 6)
 
 - Online, a camp trip's leader walking a leg in sight now goes round a fence (the pets' walk, `followTo`, from the walks-home search budget, not raised) instead of sliding along it until the leg's 90 s run out; a packmate fallen more than 5 m behind its leader finds its way the same way, and on a trip the others keep up with their walking leader. An adventurer walking in sight goes round what is in its way (walkround.ts, the realm's small walk-round budget) instead of sliding until it gives its target up. Out of sight both still hop as before.
