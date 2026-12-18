@@ -54,7 +54,9 @@ def pack_body(b, src, paint, table):
     T = table.setdefault(b, {'body': b64(os.path.join(out, 'body.webp')), 'layers': {}})
     for f in sorted(os.listdir(src)):
         if not f.endswith('.png') or any(f.endswith('_' + k + '.png') for k in MASKS): continue
-        key = f[:-4]; im = Image.open(os.path.join(src, f)).convert('RGBA')
+        key = f[:-4]
+        if key == 'body': continue   # the bare 3D body: the painted one (source/<b>-body-painted.webp) is the base
+        im = Image.open(os.path.join(src, f)).convert('RGBA')
         if im.size != FRAME: print(f'skip {f}: {im.size}'); continue
         a = np.array(im)
         if a[..., 3].max() < 16: print(f'skip {f}: empty'); continue

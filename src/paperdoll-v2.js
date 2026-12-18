@@ -11,7 +11,7 @@ const PD2 = { st: 0, L: {}, tint: new Map() };
 const PD2_ORDER = ['cloak_back', 'trousers', 'feet', 'shirt', 'legs', 'arms', 'chest', 'tunic', 'hands', 'robe', 'belt', 'neck', 'head', 'cloak', 'shield', 'weapon'];
 /* armour shapes: studded is drawn on the leather shape and ringmail on the chain shape, as the classic doll shared one picture
    between pieces of one cut; the material tint tells them apart */
-const PD2_SHAPE = id => /^plate/.test(id) ? 'plate' : /^(chain|ringmail)/.test(id) ? 'chain' : /^(studded|leather)/.test(id) ? 'leather' : /^bone/.test(id) ? 'bone' : /^dragon/.test(id) ? 'dragon' : /^cloth/.test(id) ? 'cloth' : null;
+const PD2_SHAPE = id => /^plate/.test(id) ? 'plate' : /^(chain|ringmail)/.test(id) ? 'chain' : /^(studded|leather)/.test(id) ? 'leather' : /^bone/.test(id) ? 'bone' : /^dragon/.test(id) ? 'dragon' : /^cloth/.test(id) ? 'common' : null;
 const pd2Ready = b => !!(SF.PAPERDOLL_V2 && SF.PAPERDOLL_V2.bodies && SF.PAPERDOLL_V2.bodies[b] && Object.keys(SF.PAPERDOLL_V2.bodies[b].layers).length);
 function pd2Load(b, done) {
   const S = PD2.L[b] || (PD2.L[b] = { st: 0, wait: [] }); if (S.st === 2) return true;
@@ -44,7 +44,10 @@ function pd2Plan(equip, T) {
   if (q.head) put('head', H.helmets && H.helmets[q.head.id] ? 'helm_' + H.helmets[q.head.id] : null, q.head);
   const two = q.weapon && EQ.twoHanded(q.weapon);
   if (q.shield && !two) put('shield', H.shields && H.shields[q.shield.id] ? 'shield_' + H.shields[q.shield.id] : null, q.shield);
-  if (q.weapon) put('weapon', H.weapons && H.weapons[q.weapon.id] ? 'weapon_' + H.weapons[q.weapon.id][0] : null, q.weapon);
+  if (q.weapon) {   // a bow is held in the left fist, upright, the classic way (its _lefthand render), every other weapon in the right
+    const wk = H.weapons && H.weapons[q.weapon.id] ? 'weapon_' + H.weapons[q.weapon.id][0] : null;
+    put('weapon', wk && T[wk + '_lefthand'] ? wk + '_lefthand' : wk, q.weapon);
+  }
   const layers = [], seen = new Set();
   for (const s of PD2_ORDER) for (const o of at[s] || []) {
     if (o.k && T[o.k]) layers.push(o); else if (!seen.has(o.it)) { seen.add(o.it); missing.push(SF.itemName ? SF.itemName(o.it) : o.it.id); }
