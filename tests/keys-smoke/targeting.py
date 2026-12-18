@@ -70,7 +70,7 @@ with sync_playwright() as p:
     ev("() => { __SF.TG.last = { e: __A, scope: __SF.TG.last.scope }; __SF.P.sel = __B; }")
     ev("() => { __A.x = __SF.P.x + 30; }"); ev(f"() => __hold('{HARM}')"); rclear(); key('g')
     check(ev("() => __SF.TG.asked.every(a => !a.ok)") and ev("() => !!__SF.P.held") and nm('__SF.P.sel') == 'B', 'Last Target out of range: not released, still held, B still selected', [rel(), ev("() => __SF.LOG.slice(-1)[0].t")])
-    ev("() => { __A.x = __SF.P.x + 2; __A.hidden = true; }"); rclear(); key('g')
+    ev("() => { __A.x = __SF.P.x + 3; __A.hidden = true; }"); rclear(); key('g')   # beyond 2.4 m: a hidden creature closer than that springs its ambush (game.js aiMon) and races the checks below
     check(rel() == [] and ev("() => !!__SF.P.held"), 'Last Target hidden: nothing released, still held', ev("() => [__SF.LOG.slice(-3).map(l => l.t), __SF.INPUT.trace.slice(-3), !!__SF.P.held, __SF.PANEL, __SF.SCREEN, __SF.CHAT.open]"))
     check(any('cannot see your last target' in t for t in ev("() => __SF.LOG.slice(-3).map(l => l.t)")), 'a hidden last target only says it cannot be seen', ev("() => __SF.LOG.slice(-3).map(l => l.t)"))
     ev("() => { __A.hidden = false; __SF.tgtCandidates('hostile'); }")
