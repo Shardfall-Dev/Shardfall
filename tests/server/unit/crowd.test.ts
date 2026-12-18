@@ -62,6 +62,20 @@ test('interest: a body moved far away in one go (a teleport) leaves the view, an
   assert.deepEqual(of(out, v, 'actor.enter').map(q => q.nid), [c.nid], 'resync announces what is in view again');
 });
 
+/* tick cost (2026-12-18): a viewer keeps the cells it knew every body of (Known.sVer) while their bodies stay put. A body the viewer
+   forgot (it walked off and the body left its view) must be shown again when it comes back, even though nothing in the body's cell
+   changed: forgetting it unsettles that cell */
+test('interest: a viewer that walks off and comes back is shown the bodies of an unchanged cell again', () => {
+  const { w, out } = world(); const p = openStrip(12);
+  const v = add(w, 'v', p.x, p.y), b = add(w, 'b', p.x + 3, p.y); w.step(); w.step(); out.length = 0;
+  v.s.x = p.x + 18; (w as any).place(v); w.step();   // 15 away: beyond the leave radius (14), its cell still in the square scanned
+  assert.deepEqual(of(out, v, 'actor.leave').map(q => q.nid), [b.nid]);
+  out.length = 0; v.s.x = p.x; (w as any).place(v); w.step();
+  assert.deepEqual(of(out, v, 'actor.enter').map(q => q.nid), [b.nid], 'shown again');
+  w.step(); out.length = 0; v.s.x = p.x + 18; w.step(); v.s.x = p.x + 1; w.step();   // settled again, then off and back without being placed (its cell stays)
+  assert.deepEqual(of(out, v, 'actor.leave').map(q => q.nid), [b.nid]); assert.deepEqual(of(out, v, 'actor.enter').map(q => q.nid), [b.nid]);
+});
+
 /* tick cost (crowd tick): the interest scan reads each grid cell from a snapshot made once a tick (CellView) and finds the leavers
    while it scans. This plays a busy random scene (walkers, teleports, hiding, a second realm, piles on the ground, joins and
    leaves) and checks, tick by tick and viewer by viewer, that what is sent is what the plain scan it replaced sends: the same
@@ -71,7 +85,14 @@ test('interest: the cell snapshots send exactly what the plain per-body scan sen
    such a cell is read without a realm or radius test per body (a cell shared with the second realm, or reaching past the radius,
    still takes the full test): the same scene there */
 test('interest: at the real view radius, cells wholly in view send exactly what the plain scan sent', () => snapshotsMatchPlain(P.VIEW_RADIUS, { leaves: 30 }));
-function snapshotsMatchPlain(RAD: number, min: { leaves: number }) {
+/* tick cost (200 players, 2026-12-18): a cell's snapshot reuses its list of bodies until one comes or goes, and a viewer keeps its
+   settled cells by their place in the square it is scanned over, carried over by cell when it walks into another square or a cell of
+   the square is made or emptied. A crowd spread wide (viewers crossing cells all the time, cells made and emptied, teleports far
+   off) with creatures hiding and showing in their cells: still exactly what the plain scan sends */
+test('interest: viewers crossing cells, cells made and emptied, creatures hiding: exactly what the plain scan sent', () => snapshotsMatchPlain(P.VIEW_RADIUS, { leaves: 30, spread: 140, hideCreatures: true }));
+test('interest: the same wide scene at a short view radius (most cells only partly in view)', () => snapshotsMatchPlain(12, { leaves: 100, spread: 140, hideCreatures: true }));
+function snapshotsMatchPlain(RAD: number, min: { leaves: number; spread?: number; hideCreatures?: boolean }) {
+  const SPREAD = min.spread || 40;
   const CELL = 16, LEAVE_MARGIN = 4, ENTER = 40;
   const w = new World(T, { viewRadius: RAD, creatures: { data: loadPopulation(ROOT, T), sim: adapter.loadSim(), clock: worldClock(adapter.loadSim(), () => CLOCK_EPOCH_MS), seed: 5 }, combat: { SF, seed: 9 } });
   /* tick cost (2026-12-18): the scan hands each state its move rows already joined as text (MOVES_TEXT); the gateway's text of every
@@ -81,10 +102,10 @@ function snapshotsMatchPlain(RAD: number, min: { leaves: number }) {
   w.openRealm('anniabreen'); const p = openStrip(12);
   let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
   const grid: Map<number, Set<any>> = (w as any).grid;
-  for (let i = 0; i < 70; i++) (w as any).addRemains('anniabreen', { name: 'dropped items', items: [{ id: 'gold', qty: 1 }], x: p.x + rnd() * 40, y: p.y + rnd() * 6 - 3, sect: 0, life: 3600, pile: true });
+  for (let i = 0; i < 70; i++) (w as any).addRemains('anniabreen', { name: 'dropped items', items: [{ id: 'gold', qty: 1 }], x: p.x + rnd() * SPREAD, y: p.y + rnd() * 6 - 3, sect: 0, life: 3600, pile: true });
   const people: Actor[] = []; let made = 0;
   const join = () => { const id = 'p' + made++, realm = made % 7 === 0 ? 'elsewhere' : 'anniabreen';
-    people.push(w.add({ characterId: id, accountId: 'acc-' + id, realmId: realm, info: info(id), position: { x: p.x + rnd() * 40, y: p.y + rnd() * 2 }, stam: 50, ctx }).actor); };
+    people.push(w.add({ characterId: id, accountId: 'acc-' + id, realmId: realm, info: info(id), position: { x: p.x + rnd() * SPREAD, y: p.y + rnd() * 2 }, stam: 50, ctx }).actor); };
   for (let i = 0; i < 60; i++) join();
   const ref = new Map<Actor, Map<number, any>>();   // the plain scan's own known bodies, per viewer
   const R2 = RAD * RAD, L2 = (RAD + LEAVE_MARGIN) ** 2, span = Math.ceil((RAD + LEAVE_MARGIN) / CELL);
@@ -105,7 +126,7 @@ function snapshotsMatchPlain(RAD: number, min: { leaves: number }) {
     for (const [, o] of fresh) known.set(o.nid, o);
     return { enters: fresh.map(([, o]) => o.nid), moves, leaves: leaves.sort((a, b) => a - b) };
   };
-  let checked = 0, enters = 0, leaves = 0, moves = 0, quiet = 0;
+  let checked = 0, enters = 0, leaves = 0, moves = 0, quiet = 0; let hides = 0;
   /* whether a state is sent: as the text signature decided it before 2026-12-18 (World selfChanged keeps the values instead) */
   const lastSig = new Map<Actor, string>();
   const sigOf = (self: any) => `${self.x},${self.y},${self.sect},${Math.round(self.stam * 10)},${self.ack},${self.hp},${self.ghost},${self.armed},${self.war},${self.mana},${self.manaMax},${self.hid ? self.qs : -1},${self.gh ?? 0},${self.noto ?? ''}${self.cl ?? ''},${self.sh ?? 0}`;
@@ -114,6 +135,10 @@ function snapshotsMatchPlain(RAD: number, min: { leaves: number }) {
       w.input(a.characterId, [{ s: t, x: Math.cos(d), y: Math.sin(d), w: 1, r: rnd() < .3 }] as any); }
     if (rnd() < .3) { const a = people[Math.floor(rnd() * people.length)]; a.hidden = !a.hidden; }   // hiding and showing
     if (rnd() < .1) { const a = people[Math.floor(rnd() * people.length)]; a.s.x += rnd() < .5 ? 30 : -30; (w as any).place(a); }   // a teleport
+    if (min.hideCreatures && rnd() < .3) {   // a creature in view hides or shows (MP-04-04c), staying in its cell
+      const cs: any[] = []; for (const g of grid.values()) for (const o of g) if (o.kind === 'creature' && Math.abs(o.s.x - p.x - SPREAD / 2) < SPREAD / 2 + RAD && Math.abs(o.s.y - p.y) < RAD) cs.push(o);
+      if (cs.length) { const c = cs[Math.floor(rnd() * cs.length)]; c.hidden = !c.hidden; hides++; }
+    }
     if (rnd() < .05) { const a = people.splice(Math.floor(rnd() * people.length), 1)[0]; w.remove(a.characterId); for (const k of ref.values()) k.delete(a.nid); ref.delete(a); }   // leaves the world (told at once)
     if (rnd() < .05) join();
     out.length = 0; w.step();
@@ -126,6 +151,7 @@ function snapshotsMatchPlain(RAD: number, min: { leaves: number }) {
     }
   }
   assert.ok(texts > 7000 && quiet > (RAD > 20 ? -1 : 30), `${texts} states written, ${quiet} views with nothing to send`);   // at the real radius everyone sees a mover
+  if (min.hideCreatures) assert.ok(hides > 20, `${hides} creatures near the crowd hid or showed`);
   assert.ok(checked > 8000 && enters > 500 && leaves > min.leaves && moves > 5000, `a busy scene (${checked} views, ${enters} enters, ${leaves} leaves, ${moves} rows)`);
 }
 
