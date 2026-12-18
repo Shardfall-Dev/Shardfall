@@ -26,10 +26,12 @@ import type { Inn } from './logout';
 import type { WatchData } from './watch';
 import type { VoyageData } from './voyages';
 import DS = require('../../../shared/deepsea');   // UOR-6d deep-sea fishing (docs/design/WEATHER_AND_DEEP_SEA.md)
+import { Crowd } from './regrowth';   // busy ground regrows faster (docs/server/GATHERING.md "Busy ground")
 
 export const GATHER = { reach: 2, fishReach: 8, slack: .35, again: .15, still: .5, surveyTime: 2 };
 export const NODES = { keep: 30_000, forageRefill: 300 };
 export const KIND = ['', 'mining', 'lumberjacking', 'forage'] as const;
+export const EXHAUSTED = 'This is exhausted for now.';
 export type Skill = 'mining' | 'lumberjacking' | 'forage' | 'fishing';
 const TOOL: Record<string, string> = { lumberjacking: 'hatchet', mining: 'pickaxe', fishing: 'rod' };
 
@@ -82,9 +84,12 @@ export interface NodeState { gen: number; n: number; max: number; t: number; spe
 export class Nodes {
   readonly map = new Map<number, NodeState>();
   genSeq = 0;
-  constructor(private R: ResourceData, private SF: any) {}
+  readonly crowd: Crowd;   // who gathers where: a node on busy ground refills sooner (regrowth.ts)
+  constructor(private R: ResourceData, private SF: any) { this.crowd = new Crowd(R, SF); }
   private zoneAt(x: number, y: number) { for (const L of this.R.levels) if (x >= L[0] && x < L[0] + L[2] && y >= L[1] && y < L[1] + L[2]) return L[3]; return null; }
   refillOf(s: Spot) { return s.skill === 'forage' ? NODES.forageRefill : this.SF.REGIONS[s.tier].refill; }
+  /* the refill time of a node that runs dry now: its region's, hastened when many gatherers work the ground around it (regrowth.ts) */
+  refillNow(s: Spot, now: number) { return this.crowd.refill(s, this.refillOf(s), now); }
   /* game.js newNode */
   private fresh(s: Spot, rng: () => number): NodeState {
     const SF = this.SF, gen = ++this.genSeq;
@@ -109,6 +114,7 @@ export class Nodes {
   refilled(now: number): [number, number][] {
     const out: [number, number][] = [];
     for (const [k, v] of this.map) if (v.n <= 0 && now > v.t) { this.map.delete(k); out.push([k % this.R.W, Math.floor(k / this.R.W)]); }
+    this.crowd.prune(now);
     return out;
   }
   pack(now: number) { const nodes: (number | string)[][] = []; for (const [k, v] of this.map) nodes.push([k, v.gen, v.spec || 0, v.n, v.max, v.n > 0 ? 0 : Math.max(0, Math.round((v.t - now) * 10) / 10)]); return { gen: this.genSeq, nodes }; }
@@ -168,7 +174,7 @@ export function refuseStart(SF: any, ch: any, s: Spot, st: NodeState | null, loa
   const tid = toolFor(s.skill); if (tid && !findTool(SF, ch, tid) && !(loan && s.skill === 'mining')) return 'You need a ' + lower(SF, tid) + '.';
   if (s.skill !== 'fishing') {
     if (s.skill !== 'forage' && SF.SK.value(ch, s.skill) < SF.NODE_TIER_MIN[s.tier]) return `This is grade ${s.tier + 1}; it needs ${SF.SKILL[s.skill].n} ${SF.NODE_TIER_MIN[s.tier]}.`;
-    if (st && st.n <= 0) return 'This is exhausted for now.';
+    if (st && st.n <= 0) return EXHAUSTED;
   }
   if (SF.EQ.encumbrance(ch).ratio > 1 + 1e-9) return 'You are carrying too much.';
   return null;

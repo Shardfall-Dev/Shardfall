@@ -78,7 +78,7 @@ the run; a vendor's wage clock runs on world time; a command's records are writt
   (`Population.hurt`, `World.creatureRemains`: the loot table, the gold, the `loot` row). A kill takes the time
   `shop_purses.py` estimates (health ÷ 3.6 or 6 damage a second, plus 30 s of searching). The hunter takes the gold and every
   item a shop will buy; the rest rots with the body.
-- Mining adds 25 ore every 34 s (the `shop_purses.py` rate) with the journal row the server's gather writes.
+- Mining adds 25 ore every 34 s (the `shop_purses.py` rate) with the journal row the server's gather writes. That is the most one miner can draw; busy-ground regrowth (`docs/server/GATHERING.md`) never lets a miner beat it.
 - A bandage is used every third kill, with the row the server's `use` writes.
 - A new character's purse gets the `starter` row the database's creation transaction writes.
 - Nobody dies, crafts or trades with another player. In `--simple` play nobody buys reagents, potions or arrows or pays for repairs; in

@@ -47,7 +47,7 @@ import { Market } from './market';   // MP-04-01
 import { buy, buyDeed, isDeedBuy, sell, sellPrice, deposit, depositGold, depositWorn, withdraw, writeNote, cashNote, stockOf, offersFor, lessonsFor, train, repairAt, type EconomyData, type Post, type Keeper, type Result } from './economy';
 import { GROUND, goldOf, goldIn, itemMoves, type Ledger, type ItemMove, type Category } from './ledger';
 import { COAT, refuseCoat, coat, bladeVenom, type CoatTask } from './venom';
-import { GATHER, Nodes, spotAt, reachOf, refuseStart, refuseSurvey, resolve, survey, type ResourceData, type Spot, type Outcome, type SeaCtx, type DeepNews } from './gather';
+import { GATHER, EXHAUSTED, Nodes, spotAt, reachOf, refuseStart, refuseSurvey, resolve, survey, type ResourceData, type Spot, type Outcome, type SeaCtx, type DeepNews } from './gather';
 import DS = require('../../../shared/deepsea');   // UOR-6d deep-sea fishing
 import WXR = require('../../../shared/weather');   // UOR-9a: a storm over the angler (the realm's weather from the wall clock)
 import { CRAFT, planFor, stationFor, refuseCraft, attempt, refuseRepair, repairOne, type CraftCmd, type Attempt, type Repaired, type Plan } from './craft';
@@ -5488,8 +5488,9 @@ export class World {
     const s = this.spot(cmd.x, cmd.y); if (!s) return 'There is nothing to gather there.';
     if (cmd.op === 'survey' && s.skill !== 'mining' && s.skill !== 'lumberjacking') return 'There is nothing to survey there.';
     if (Math.hypot(s.x + .5 - a.s.x, s.y + .5 - a.s.y) > reachOf(s) + GATHER.slack) return `Move within ${reachOf(s)} m.`;
-    const st = s.skill === 'fishing' ? null : this.nodesOf(a.realmId)!.stock(s, this.now, this.rng);
+    const nodes = this.nodesOf(a.realmId)!, st = s.skill === 'fishing' ? null : nodes.stock(s, this.now, this.rng);
     const why = cmd.op === 'survey' ? refuseSurvey(this.SF, a.ch, s, st!) : refuseStart(this.SF, a.ch, s, st, this.pickLent(a, s));
+    if (cmd.op !== 'survey' && st && (!why || (st.n <= 0 && why === EXHAUSTED))) nodes.crowd.worked(a.characterId, s, this.now);   // busy ground (regrowth.ts): one at a spent node still counts
     if (why) { if (a.task) this.endTask(a, null); return why; }
     if (a.craft) this.endCraft(a, null);   // MP-05-05: one task at a time (game.js P.task): a stroke replaces a batch
     if (a.coat) this.endCoat(a, null);   // MP-05-02c: so does applying poison
@@ -5536,7 +5537,8 @@ export class World {
   private stroke(a: Actor, s: Spot): Outcome {
     const nodes = this.nodesOf(a.realmId)!, st = s.skill === 'fishing' ? null : nodes.stock(s, this.now, this.rng);
     const sea = s.skill === 'fishing' && s.tier === DS.TIER ? this.seaOf(a) : null;   // UOR-6d
-    const o = resolve(this.SF, a.ch, s, st, st ? nodes.refillOf(s) : 0, this.res!, this.rng, this.now, this.pickLent(a, s), sea);
+    if (st) nodes.crowd.worked(a.characterId, s, this.now);
+    const o = resolve(this.SF, a.ch, s, st, st ? nodes.refillNow(s, this.now) : 0, this.res!, this.rng, this.now, this.pickLent(a, s), sea);
     if (!o.ok) return o;
     if (o.learned.length) this.learned(a, o.learned);
     if (o.added.length || o.broke || o.removed) {
@@ -7660,7 +7662,7 @@ export class World {
     if (!best) return false;
     if (!this.folkRng) this.folkRng = this.creatureOpts ? this.creatureOpts.sim.stream((this.creatureOpts.seed ?? 2026) + 17, 'folk-nodes') : () => .5;
     const st = nodes.stock(best, this.now, this.folkRng); if (st.n <= 0) return false;
-    st.n--; if (st.n <= 0) { st.t = this.now + nodes.refillOf(best); this.event(realmId, best.x + .5, best.y + .5, { k: 'node', x: best.x, y: best.y, empty: true }); }
+    st.n--; if (st.n <= 0) { st.t = this.now + nodes.refillNow(best, this.now); this.event(realmId, best.x + .5, best.y + .5, { k: 'node', x: best.x, y: best.y, empty: true }); }
     return true;
   }
   /* a townsperson opens a shut door in its way, or closes one it opened behind it (game.js navStep / navCloseDoors): the same

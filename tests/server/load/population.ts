@@ -94,6 +94,7 @@ const SHOPS = [SHOP, HARL, PELL, SORREL];
    20 + 270 = 290. With none left it rests (out of war, near its post) until the budget refills: a player gaining that fast is one a GM
    is asked to look at, and the bots are ordinary players. */
 const GAIN_CAP = 20, GAIN_PER_MIN = 4.5;
+const FACES_MOST = 120, FACES_HOME = 40;   // rock faces laid out near the Quay; the nearest FACES_HOME are homes
 const HUNT_R = 60, HUNT_FAR = 240, ERRAND_R = 120, FAR_R = 440, FACE_R = 60;   // the distance fields to the keepers and the forge (the Quay and its fields; far out), to each rock face
 /* what the restock loops sell of what a kill leaves (never reagents, bandages, gold or tools) */
 /* goods bought by the stack (one-off purchases, tools, are bought one at a time: economy.ts buy) */
@@ -209,10 +210,12 @@ export function places(): Places {
   const hunts: Places['hunts'] = [];
   for (const s of weak) { if (hunts.every(h => Math.hypot(h.x - s.x, h.y - s.y) >= 60)) hunts.push({ x: s.x, y: s.y, key: s.key }); if (hunts.length >= 24) break; }
   if (!hunts.length) throw new Error('no hunting grounds found in population.json');
-  /* rock faces of the lowest grade nearest the Quay, each with a place to stand within reach */
+  /* rock faces of the lowest grade nearest the Quay, each with a place to stand within reach. Homes are among the first FACES_HOME
+     (nearest); moving on, a miner takes any of them within reach, as a player spreads over the ground (busy-ground regrowth counts
+     every face there: docs/server/GATHERING.md) */
   const faces: Places['faces'] = [];
   const R0 = 140;
-  for (let r = 0; r < R0 && faces.length < 40; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+  for (let r = 0; r < R0 && faces.length < FACES_MOST; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
     if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
     const tx = Math.floor(quay.x) + dx, ty = Math.floor(quay.y) + dy; if (tx < 0 || ty < 0 || tx >= RES.W || ty >= RES.H) continue;
     const b = RES.layer[ty * RES.W + tx]; if ((b & 3) !== 1 || ((b >> 2) & 3) > 1) continue;   // a rock face of grade 1 or 2 (Mining 0 or 30: gather.ts spotAt, SF.NODE_TIER_MIN)
@@ -1312,7 +1315,7 @@ export class Bot {
     const key = (f: Face) => f.tx + ',' + f.ty;
     if (!this.face || this.moveOn) {
       if (this.face && this.moveOn) this.t.moved++;
-      if (!this.face) this.face = faces[this.i % faces.length];
+      if (!this.face) this.face = faces[this.i % Math.min(FACES_HOME, faces.length)];
       else {   // one of the three nearest other faces within 45 m (else the nearest), so the walk stays short and on a laid-out field
         const here = this.face, near = faces.filter(f => key(f) !== key(here) && !this.badFaces.has(key(f))).map(f => ({ f, d: Math.hypot(f.x - this.x, f.y - this.y) })).sort((a, b) => a.d - b.d);
         const close = near.filter(n => n.d < 45).slice(0, 3);
@@ -1451,7 +1454,7 @@ export class Population {
     if (role === 'duelist') { if (!G2.duels.length) throw new Error('no duel spot in the field east of the Quay'); const d = G2.duels[g % G2.duels.length]; home = near({ x: d.x + (slot ? 1.5 : -1.5), y: d.y }, 0); }
     else if (role === 'raider') { if (!G2.raids.length) throw new Error('no tier 3-5 dungeon to raid'); raid = G2.raids[g % G2.raids.length]; home = near(raid.route.stand, 2); bound = raid.bound; shrineAt = raid.boundAt; }
     else if (role === 'petfighter') { if (!G2.petGrounds.length) throw new Error('no wild ground of beasts near a shrine'); ground = G2.petGrounds[g % G2.petGrounds.length]; home = near(ground, 4); bound = ground.bound; shrineAt = ground.shrine; }
-    else if (role === 'gatherer') { const f = P.faces[i % Math.max(1, P.faces.length)] || P.quay; home = { x: f.x, y: f.y }; }
+    else if (role === 'gatherer') { const f = P.faces[i % Math.max(1, Math.min(FACES_HOME, P.faces.length))] || P.quay; home = { x: f.x, y: f.y }; }
     else if (role === 'artisan') home = near(P.forge || P.quay, 3);
     else if (role === 'deckhand') { const sp = P.gp.sails[g % Math.max(1, P.gp.sails.length)]; if (!sp) throw new Error('no shore for a sloop near the shipwright'); deckSpot = g; home = near({ x: sp.lx, y: sp.ly }, 2); bound = G2.deckBound; shrineAt = G2.deckShrine;
       if (!slot) extra.push(['gold', 7600], ['rod', 1]); }   // the captain: a sloop deed is 7,500 at the shipwright
@@ -1466,7 +1469,7 @@ export class Population {
       else if (pairSite) home = { x: pairSite.st.x + (slot ? 1 : 0), y: pairSite.st.y + (slot ? .5 : 0) };
     }
     if (role === 'hunter' || role === 'mage') { huntK = (i + (role === 'mage' ? 3 : 0)) % P.hunts.length; const h = P.hunts[huntK]; const st = COL.nearestStand(P.T.world, h.x + r.int(-14, 14), h.y + r.int(-14, 14), 10) || COL.nearestStand(P.T.world, h.x, h.y, 24)!; home = { x: st.x, y: st.y }; }
-    else if (role === 'miner') { if (!P.faces.length) throw new Error('no rock face near the Quay'); const f = P.faces[i % P.faces.length]; home = { x: f.x, y: f.y, face: { tx: f.tx, ty: f.ty } }; }
+    else if (role === 'miner') { if (!P.faces.length) throw new Error('no rock face near the Quay'); const f = P.faces[i % Math.min(FACES_HOME, P.faces.length)]; home = { x: f.x, y: f.y, face: { tx: f.tx, ty: f.ty } }; }
     else if (role === 'trader') home = { x: P.shop.x + r.int(-1, 1) * .4, y: P.shop.y };
     else if (role === 'banker') home = { x: P.bank.x + r.int(-1, 1) * .4, y: P.bank.y };
     else if (role === 'crafter') { if (!P.benches.length) throw new Error('no bench near the Quay'); home = P.benches[i % P.benches.length]; }

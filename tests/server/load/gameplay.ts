@@ -179,13 +179,14 @@ export function ga2Places(T: Terrain, RES: any, pop: any, quay: XY, arena: XY, s
     flowTo(T, st.x, st.y, 60); flowTo(T, sh.z.at.x, sh.z.at.y, 240);
     petGrounds.push({ x: st.x, y: st.y, type: s.type, bound: sh.z.id, shrine: sh.z.at });
   }
-  /* gathering: trees (grade 1 or 2) and fishing water near the Quay, each with a place to stand within reach */
+  /* gathering: trees (grade 1 or 2) and fishing water near the Quay, each with a place to stand within reach (90 trees: a crowd
+     spreads over the wood, as players do, and busy-ground regrowth counts every tree there, docs/server/GATHERING.md) */
   const trees: Spot[] = [], waters: Spot[] = [];
-  for (let r = 0; r < 140 && (trees.length < 30 || waters.length < 30); r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+  for (let r = 0; r < 140 && (trees.length < 90 || waters.length < 30); r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
     if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
     const tx = Math.floor(quay.x) + dx, ty = Math.floor(quay.y) + dy; if (tx < 0 || ty < 0 || tx >= RES.W || ty >= RES.H) continue;
     const b = RES.layer[ty * RES.W + tx];
-    if (trees.length < 30 && (b & 3) === 2 && ((b >> 2) & 3) <= 1 && !trees.some(f => Math.hypot(f.tx - tx, f.ty - ty) < 3)) {
+    if (trees.length < 90 && (b & 3) === 2 && ((b >> 2) & 3) <= 1 && !trees.some(f => Math.hypot(f.tx - tx, f.ty - ty) < 3)) {
       const st = COL.nearestStand(W, tx + .5, ty + .5, 1.6); if (st && Math.hypot(st.x - tx - .5, st.y - ty - .5) <= 1.7) trees.push({ x: st.x, y: st.y, tx, ty, tier: (b >> 2) & 3 });
     }
     if (waters.length < 30 && COL.canStand(W, tx + .5, ty + .5) && !COL.stairAt(W, tx + .5, ty + .5) && !inPocket(tx, ty) && !waters.some(f => Math.hypot(f.x - tx, f.y - ty) < 6)) {
