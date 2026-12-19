@@ -358,3 +358,10 @@ farming, so some items are super rare, some ultra rare, some only rare; differen
 different drops. So rares carry no stat or power, are never made or sold by a keeper, and come in three tiers (rare, very rare,
 ultra rare) from per-family, per-region, per-NPC and per-dungeon-depth tables. Plan and the calls taken while the owner was away:
 `docs/design/RARE_DROPS_PLAN.md`.
+
+## Busy-realm send pacing (owner, 2026-12-19)
+
+Decision card "Send movement updates 10 times a second instead of 20 when the realm is busy?", answered **"Yes, only above 100
+players"**. With 100 or more connections, movement-only updates go out every second tick (`SEND_PACE.busyAt` in
+`server/src/realtime/gateway.ts`); fights, speech, enters and leaves, and replies still go at once; below 100 players every tick is
+sent as before. Do not lower the threshold or pace other messages without the owner.
