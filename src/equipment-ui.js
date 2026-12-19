@@ -320,7 +320,7 @@ document.addEventListener('click', e => {
 function itemDouble(key) {
   const [k, v] = key.split(':');
   if (k === 'pack') { const it = findU(P.pack, v); if (it && SF.ITEMS[it.id].slot) { equipUid(it.uid); bagUid = null; renderPanel(); }
-    else if (it && itemUsable(it)) { const d = { id: it.id, u: it.uid }; bagUid = null; if (typeof ONW !== 'undefined' && ONW) owUse(d.id, d.u); else ACT.useitem(d); renderPanel(); } }   // owner 2026-12-19: double-click an item uses it (eat, drink, bandage), as its Use / Eat button
+    else if (it && itemUsable(it)) { const d = { id: it.id, u: it.uid }; bagUid = null; if (typeof ONW !== 'undefined' && ONW) owUse(d.id, d.u); else ACT.useitem(d); if (typeof closeItemPop === 'function') closeItemPop(); renderPanel(); } }   // owner 2026-12-19: double-click an item uses it (eat, drink, bandage), as its Use / Eat button
   else if (k === 'eq') { unequipTo(v); EQW.sel = null; renderEqWin(true); }
   refreshHud();
 }
