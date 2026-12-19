@@ -19,7 +19,9 @@ import { duplicateId } from './integrity';
 import type { ShipState } from './ships';
 import HS = require('../../../shared/housing');   // QA-1812: a fallen house's ruins are named HS.RUINS_PREFIX + its name
 
-export const ITEMS = { reach: 2.2, openReach: 3, corpseLife: 240, bossCorpseLife: 600, pileLife: 600, pileJoin: 1, maxStack: 1_000_000_000,
+export const ITEMS = { reach: 2.2, openReach: 3, corpseLife: 240, bossCorpseLife: 600,
+  pileLife: 3600,       // a thing put down lies an hour, as in the old game (src/rules.js SF.GROUND.life; was 600 before ground items)
+  pileJoin: 1, maxStack: 1_000_000_000,
   maxPileItems: 4000,   // dropped stacks a realm's ground holds at most (a bound on the saved row, not a game rule)
   pileCap: 200,         // stacks in one pile; a further drop on that spot starts a new pile (MP-02-02: every pile restores whole)
   dropsPerLife: 400 };  // drops one character may make within a pile's life (MP-02-03): no single player can hold maxPileItems
@@ -28,8 +30,8 @@ export const ITEMS = { reach: 2.2, openReach: 3, corpseLife: 240, bossCorpseLife
    rights: a fallen house's ruins (an hour), Tobin's abandoned cargo (he takes back only his own goods), a raider's stolen goods,
    a pack animal's pack, a GM event chest, a fixture's overflow. 'other': a pile of no known kind (never joined). Saved with the
    ground row (pk); an older row without it is classified by its name (pileKindOf). */
-export type PileKind = 'drop' | 'ruins' | 'cargo' | 'stolen' | 'pack' | 'gm' | 'fixture' | 'other';
-export const PILE_KINDS: readonly PileKind[] = ['drop', 'ruins', 'cargo', 'stolen', 'pack', 'gm', 'fixture', 'other'];
+export type PileKind = 'drop' | 'ruins' | 'cargo' | 'stolen' | 'pack' | 'gm' | 'fixture' | 'rare' | 'other';
+export const PILE_KINDS: readonly PileKind[] = ['drop', 'ruins', 'cargo', 'stolen', 'pack', 'gm', 'fixture', 'rare', 'other'];   // rare: a rare spot's find (rarespots.ts)
 /* QA-1812: the kind of a pile that was not given one (a ground row saved before kinds were, or a caller that names none), from
    the name it was given (world.ts addRemains callers) */
 export function pileKindOf(name: string): PileKind {
@@ -39,6 +41,7 @@ export function pileKindOf(name: string): PileKind {
   if (name === 'stolen goods') return 'stolen';
   if (name === 'pile') return 'fixture';
   if (name.endsWith('’s pack')) return 'pack';
+  if (name === 'rare find') return 'rare';
   return 'other';   // a GM event chest's name is the GM's own: an old one is never joined, and lies at most a pile's life
 }
 
@@ -57,6 +60,8 @@ export interface Remains {
      (full); the items go to the characters in watch, who opened it (item op 'open') or took from it within openReach.
      Never saved: after a restart a looter opens it again. fullSent: the last 'full' everyone in view was told. */
   watch: Set<string>; fullSent: boolean;
+  /* ground items: the lone thing everyone in view was last told this pile holds ('id:qty', '' for none; world.ts groundOne) */
+  oneSent?: string;
   /* MP-05-04b: a creature's remains already carved (game.js c.skinned): saved with the ground (row sk) */
   carved?: boolean;
   /* the Greenhand loot rules (shared/greenhand.js lootRefusal): the character whose kill it is (kc), whether they were a Greenhand

@@ -822,6 +822,24 @@ SF.bankDry = (skill, mins) => ({
   lumberjacking: 'The trees around here are cut out for now',
   fishing: 'The fish have moved off from these waters for now',
 }[skill] + (mins > 0 ? `: try ${SF.BANK.size} or more paces off, or come back in about ${mins} min.` : `: try ${SF.BANK.size} or more paces off.`));
+/* things on the ground (owner, 2026-12-19, "w UO mozna bylo wszystko wszedzie klasc i zostawalo"; docs/design/GROUND_ITEMS.md): as in the
+   old game, whatever you put down lies on the ground by itself, as the thing it is, drawn with its backpack picture, until someone picks it
+   up or it decays. Each drop is its own ground item (never folded into a heap with the drops beside it), set down round your feet in a
+   small spiral so several drops lie side by side; a click beside it picks it up. It lies SF.GROUND.life seconds (the old game's hour,
+   RunUO Item.DecayTime), wherever it is: in a house too, unless it is locked down there (house storage keeps it for good). Pure. */
+SF.GROUND = {
+  life: 3600,
+  ring: .9,   // the farthest from the dropper's feet a drop is set down (m)
+  /* where the n-th thing already lying at your feet puts the next one: [dx, dy] on a golden-angle spiral, n 0 at your feet */
+  spot: n => { if (!(n > 0)) return [0, 0]; const r = Math.min(SF.GROUND.ring, .32 * Math.sqrt(n)), a = n * 2.39996; return [Math.round(Math.cos(a) * r * 1000) / 1000, Math.round(Math.sin(a) * r * 1000) / 1000]; },
+  /* where a drop goes: the n-th spiral spot round (x, y) that stand(x, y) says is open ground, trying the next few when one is in a wall;
+     at the feet when none is */
+  place: (x, y, n, stand) => { for (let k = n; k < n + 12; k++) { const [dx, dy] = SF.GROUND.spot(k); if (k > 0 && stand(x + dx, y + dy)) return [x + dx, y + dy]; if (k === 0) return [x, y]; } return [x, y]; },
+  /* the one thing a ground pile holds, or null (a heap of several is drawn as a heap) */
+  one: items => (Array.isArray(items) && items.length === 1 && items[0] && SF.ITEMS[items[0].id] ? items[0] : null),
+  /* what a single thing on the ground is called: "a Fruit basket", "12 Arrows" */
+  name: it => { const d = SF.ITEMS[it.id]; if (!d) return 'something'; const q = it.qty | 0; return q > 1 ? q.toLocaleString('en-GB') + ' ' + d.n : d.n; },
+};
 /* dungeon ore (v0.83): a dungeon level can roll its rock faces from its own table instead of its grade's region table. Hollowdeep, the
    mining dungeon, sits above the surface tiers and gets better the deeper you go: level 1 is richer than G2, level 2 matches G3 (the Bell's
    seams), level 3 is the best ore in Anniabreen. Valorite stays rare: it is one specialty roll in five even at the bottom, a stroke gives it

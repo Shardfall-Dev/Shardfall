@@ -505,6 +505,7 @@ function advDies(e, src) {
   lawDowned(e, src);   // an innocent killed by someone with no right over them reports a murder (src/law.js)
   const look = gearSnapOf(e);   // taken before the items move
   e.hp = 0; e.ghost = true; e.foe = null; e.nav = null; e.poison = null; e.speed = 0; A.ghostAt = GT; A.tend = null; A.prep = null; A.lootQ = null; A.healer = null; e.mg = null;
+  A.worn = Object.values(e.equip).filter(Boolean).map(it => it.uid);   // what it wore goes back on first when it reclaims the body
   const body = SF.deathTransaction(e, GT, { x: e.x, y: e.y }); body.owner = e.actorId;
   addEnt({ kind: 'corpse', advBody: e.actorId, name: advFirst(e) + "'s body", x: e.x, y: e.y, cont: body, expires: body.expires, gear: look, t0: GT, sect: e.sect || 0 });
   for (const o of ents) if (o.target === e) { o.target = null; if (o.kind === 'mon' && o.state !== 'flee') o.state = 'return'; if (o.mind) o.mind.act = null; }
@@ -545,7 +546,8 @@ function advReclaim(e, dt) {
     if (!e.nav || ((e.nav.state === 'failed' || e.nav.state === 'done') && GT > (A.retryAt || 0))) { A.retryAt = GT + 4; navTo(e, body.x, body.y, Object.assign({}, ADV_NAV, { speed: SF.WALK * .6, name: 'my body' })); }
     if (e.nav && e.nav.state === 'moving') navStep(e, dt); return; }
   e.nav = null; e.speed = 0; let n = 0;
-  for (const it of body.cont.items.slice()) { const s = SF.ITEMS[it.id].slot;
+  const worn = new Set(A.worn || []), items = body.cont.items.slice().sort((x, y) => (worn.has(y.uid) ? 1 : 0) - (worn.has(x.uid) ? 1 : 0)); A.worn = null;   // its own gear first, not a looted axe over its sword
+  for (const it of items) { const s = SF.ITEMS[it.id].slot;
     if (s && e.equip[s] !== undefined && (!e.equip[s] || e.equip[s].id === 'garment')) { if (e.equip[s] && e.equip[s].id === 'garment') e.pack.items.push(e.equip[s]); e.equip[s] = it; }
     else { const ex = SF.ITEMS[it.id].stack && e.pack.items.find(o => o.id === it.id); if (ex) ex.qty += it.qty; else e.pack.items.push(it); }
     n++; }

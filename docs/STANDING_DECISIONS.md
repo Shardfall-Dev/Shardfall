@@ -318,6 +318,18 @@ The owner, on macroing and the old game's "8x8": "Well uo never banned for mafro
 
 So: macroing stays allowed. A skill over 10.0 gains at most 3 times in one 8 m square in 5 minutes, then that skill learns nothing more in that square until the oldest gain is 5 minutes old; walking or sailing to another square teaches again (a ship's deck carries its people through the squares). Weapon skills, Tactics, Parrying and the crafts are never limited, nor anyone the game cannot place. Each character's first hour of play each day (the keen hour; offline the local day, online the realm's UTC day) triples the chance of a gain, never its size. Neither is saved: the save format is unchanged. Rules `SF.SK.MACRO` and `SF.SK.POWER` in `src/skills.js`; design `docs/design/GAIN_SQUARES.md`.
 
+## Every item can lie on the ground; rare finds (owner, 2026-12-19)
+
+Owner, 2026-12-19 01:16 UTC, word for word: "Ok jeszcze jedna rzecz, w UO mozna bylo wszystko wszedzie klasc i zostawalo. Musimy
+zrobic tak samo, kazdy item powinien moc lezec na ziemi. W takiej formie jak jest w backpack. Czaisz? I tam byly super rare spawny
+roznych rzeczy jak kosz z owocami itp. Wyedukuj sie i tez to chce xD"
+
+So: every dropped item lies on the ground by itself, drawn as its backpack icon, for one hour (inside a house too unless locked
+down), and anyone may pick it up; heaps such as bodies and ruins keep their bag. Decoration rares (a fruit basket and five more)
+turn up on their own at fixed spots in towns and dungeons, one at a time, with waits of days. Rules `SF.GROUND` (src/rules.js) and
+`SF.RARES.FINDS` / `SPOTS` / `SPAWN` (src/furniture.js); design `docs/design/GROUND_ITEMS.md`. The owner was asleep: the calls taken
+are listed there.
+
 ## Rare drops are prestige, never power (owner, 2026-12-19)
 
 Owner, 2026-12-19 01:30 UTC (Polish, in short): plan a big set of rare drops; "not drops that conquer the world" but many house
