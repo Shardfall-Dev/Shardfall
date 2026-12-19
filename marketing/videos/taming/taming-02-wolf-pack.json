@@ -1,0 +1,154 @@
+{
+ "slug": "taming-02-wolf-pack",
+ "series": "taming",
+ "pillar": "Taming will be huge",
+ "phase": "a",
+ "title": "Wolf pack vs bandits — Anniabreen Online",
+ "hook": "Tame the pack. Send it in.",
+ "fps": 30,
+ "seed": 9,
+ "landView": {
+  "w": 1280,
+  "h": 720,
+  "dsf": 1.5
+ },
+ "vertView": {
+  "w": 720,
+  "h": 1280,
+  "dsf": 1.5
+ },
+ "truth": [
+  "B6"
+ ],
+ "music": {
+  "cue": "s2-road",
+  "start": 0,
+  "gain": 0.5
+ },
+ "voice": {
+  "name": "am_michael",
+  "speed": 0.95
+ },
+ "lines": [
+  {
+   "at": 0.5,
+   "text": "A grey wolf, and a steady hand."
+  },
+  {
+   "at": 5.0,
+   "text": "Tame it, and it follows you for life."
+  },
+  {
+   "at": 10.5,
+   "text": "Three wolves. One tamer. Three bandits on the road."
+  },
+  {
+   "at": 14.2,
+   "text": "One key. Pets attack."
+  }
+ ],
+ "shots": [
+  {
+   "id": "pack",
+   "from": "figure-tamer",
+   "loadout": "tamer-green",
+   "at": [
+    700,
+    830
+   ],
+   "hour": 14,
+   "zoom": 1.0,
+   "vzoom": 1.0,
+   "hud": true,
+   "staged": "Skill raised; wolves and bandits placed in a test build (two wolves adopted as pets for the shot).",
+   "settle": 40,
+   "pre": [
+    "(()=>{const S=__SF,P=S.P,k=P.sk||P.skills,SKD=S.SKD,MON=S.MON;k.animaltaming.v=1000;if(k.animallore)k.animallore.v=1000;if(k.archery)k.archery.v=800;P.hotbar=[{k:'act',id:'tame'},null,null,null,null,null,null,null,null,null,null,null];S.abRefresh();S.kbAssign('slot:1','z');S.kbAssign('act:pet_attack','v')})()"
+   ],
+   "spawn": [
+    {
+     "type": "grey_wolf",
+     "dx": 2.3,
+     "dy": 0.7,
+     "hostile": false
+    },
+    {
+     "type": "grey_wolf",
+     "dx": -1.5,
+     "dy": 1.8,
+     "hostile": false
+    },
+    {
+     "type": "timber_wolf",
+     "dx": 1.0,
+     "dy": 2.2,
+     "hostile": false
+    },
+    {
+     "type": "bandit",
+     "dx": -5,
+     "dy": -7,
+     "hostile": false
+    },
+    {
+     "type": "bandit",
+     "dx": -3,
+     "dy": -8.5,
+     "hostile": false
+    },
+    {
+     "type": "footpad",
+     "dx": -6.5,
+     "dy": -9,
+     "hostile": false
+    }
+   ],
+   "post": [
+    "(()=>{const S=__SF,P=S.P,SKD=S.SKD,MON=S.MON;const adopt=m=>{m.kind='pet';m.leader=null;m.order='follow';m.slots=1;m.loyal=SKD.LOYALTY.max;m.fedAt=S.GT;m.bondAt=S.GT;m.bonded=false;m.name='your '+MON[m.type].n;m.hp=m.max=m.max||m.hp;m.state='';m.target=null;S.simAdopt(m)};const w=S.ents.filter(e=>e.id===window.__sp[0]||e.id===window.__sp[1]||e.id===window.__sp[2]);for(const e of S.ents.slice())if(e.kind==='mon'&&!window.__sp.includes(e.id)&&Math.hypot(e.x-P.x,e.y-P.y)<24)S.rmEnt(e);adopt(w[1]);adopt(w[2]);const t=w[0];const fx=t.x,fy=t.y;window.__pin=setInterval(()=>{if(t.kind!=='pet'){t.x=fx;t.y=fy;t.state='';t.target=null}},50);for(const i of [3,4,5]){const b=S.ents.find(e=>e.id===window.__sp[i]);b.state='';b.target=null;b.hostile=false;const bx=b.x,by=b.y;b.__p=setInterval(()=>{if(!b.__go){b.x=bx;b.y=by;b.state='';b.target=null}},50)}})()"
+   ],
+   "seconds": 30,
+   "beats": [
+    {
+     "at": 1.0,
+     "js": "(()=>{const S=__SF;S.P.sel=S.ents.find(e=>e.id===window.__sp[0])})()"
+    },
+    {
+     "at": 3.0,
+     "press": "z"
+    },
+    {
+     "at": 12.0,
+     "js": "(()=>{const S=__SF;for(const i of [3,4,5]){const b=S.ents.find(e=>e.id===window.__sp[i]);b.__go=true;clearInterval(b.__p)}S.setWar&&S.setWar(true);S.P.sel=S.ents.find(e=>e.id===window.__sp[3])})()"
+    },
+    {
+     "at": 14.0,
+     "press": "v"
+    }
+   ]
+  }
+ ],
+ "thumb": {
+  "shot": "pack",
+  "t": 16.0,
+  "text": "Tame the pack"
+ },
+ "end": {
+  "line": "Coming soon™",
+  "sub": "Visit anniabreen.com",
+  "seconds": 3
+ },
+ "copy": {
+  "youtube_title": "Tame a wolf pack and send it at the bandits | Anniabreen Online",
+  "short_title": "Tame the pack. Send it in. #AnniabreenOnline",
+  "description": "Taming in Anniabreen Online: tame a wolf, keep your pack and send it at the bandits with one key. Filmed in the game (staged scene: creatures placed and two wolves adopted as pets in a test build). Narration is a synthetic voice. Coming soon™. Visit anniabreen.com.",
+  "caption": "Tame a wolf, keep the pack, send it after the bandits. Taming in Anniabreen Online, a classic isometric sandbox MMORPG in your browser. Coming soon™.",
+  "post": "A wolf pack against bandits. Filmed in the game.",
+  "hashtags": [
+   "#AnniabreenOnline",
+   "#MMORPG",
+   "#sandbox",
+   "#taming",
+   "#pets"
+  ]
+ }
+}

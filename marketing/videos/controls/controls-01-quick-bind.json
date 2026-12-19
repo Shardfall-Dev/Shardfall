@@ -6,7 +6,11 @@
  "title": "Quick Bind: bind keys by hovering — Anniabreen Online",
  "hook": "Hover. Press. Bound.",
  "fps": 30,
- "landView": {"w": 1280, "h": 720, "dsf": 1.5},
+ "landView": {
+  "w": 1280,
+  "h": 720,
+  "dsf": 1.5
+ },
  "vertView": {
   "w": 720,
   "h": 1280,
@@ -109,10 +113,6 @@
     {
      "press": "z",
      "at": 14.4
-    },
-    {
-     "press": "Space",
-     "at": 15.2
     },
     {
      "js": "(()=>{const S=__SF,m=S.ents.find(e=>e.id===window.__sp[1]);S.P.sel=m})()",

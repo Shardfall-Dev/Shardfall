@@ -1,0 +1,119 @@
+{
+ "slug": "endgame-01-legend-and-boss",
+ "series": "taming",
+ "pillar": "Taming will be huge",
+ "phase": "a",
+ "title": "Endgame taming: a Legendary dire wolf against the Bellkeeper — Anniabreen Online",
+ "hook": "This is what taming looks like at the top.",
+ "fps": 30,
+ "seed": 13,
+ "landView": {
+  "w": 1280,
+  "h": 720,
+  "dsf": 1.5
+ },
+ "vertView": {
+  "w": 720,
+  "h": 1280,
+  "dsf": 1.5
+ },
+ "truth": [
+  "B6",
+  "B4"
+ ],
+ "music": {
+  "cue": "s2-road",
+  "start": 0,
+  "gain": 0.5
+ },
+ "voice": {
+  "name": "am_michael",
+  "speed": 0.95
+ },
+ "lines": [
+  {
+   "at": 0.5,
+   "text": "The Bellkeeper, lord of the Sunken Bell."
+  },
+  {
+   "at": 4.5,
+   "text": "A Legendary dire wolf at her side. Mithril on her back. A bow in her hands."
+  },
+  {
+   "at": 10.5,
+   "text": "One key sends the wolf in. The arrows do the rest."
+  }
+ ],
+ "shots": [
+  {
+   "id": "boss",
+   "from": "boss-bellkeeper",
+   "loadout": "tamer-archer-mithril",
+   "hour": 12,
+   "zoom": 1.0,
+   "vzoom": 1.0,
+   "hud": true,
+   "settle": 40,
+   "staged": "Skills, a Legendary-grade pet, boss health and arrows set in a test build.",
+   "spawn": [
+    {
+     "type": "dire_wolf",
+     "dx": -2,
+     "dy": 1.5,
+     "hostile": false
+    },
+    {
+     "type": "bellkeeper",
+     "dx": -6,
+     "dy": -4,
+     "hostile": false
+    }
+   ],
+   "pre": [
+    "(()=>{const S=__SF,P=S.P,k=P.sk||P.skills;k.archery.v=1000;k.animaltaming.v=1000;if(k.animallore)k.animallore.v=1000;const ar=S.SF.EQ.make('arrow',{origin:'npc'});ar.qty=200;S.SF.addItem(P.pack,ar);P.hp=P.maxHp=9999;S.kbAssign('act:pet_attack','v')})()"
+   ],
+   "post": [
+    "(()=>{const S=__SF,P=S.P,SKD=S.SKD,MON=S.MON;const boss=S.ents.find(e=>e.id===window.__sp[1]);boss.hp=boss.max=boss.maxHp=1800;const m=S.ents.find(e=>e.id===window.__sp[0]);m.kind='pet';m.leader=null;m.order='follow';m.slots=1;m.loyal=SKD.LOYALTY.max;m.fedAt=S.GT;m.bondAt=S.GT;m.bonded=true;m.name='your dire wolf';m.q=S.SF.SK.PET_QUALITY.names.length-1;m.hp=m.max=m.maxHp=1500;m.scale=1.3;m.state='';m.target=null;S.simAdopt(m);boss.state='';boss.target=null;const bx=boss.x,by=boss.y;window.__pin=setInterval(()=>{if(!window.__go){boss.x=bx;boss.y=by;boss.state='';boss.target=null}},50)})()"
+   ],
+   "seconds": 26,
+   "beats": [
+    {
+     "at": 8.0,
+     "js": "(()=>{const S=__SF;window.__go=true;S.P.sel=S.ents.find(e=>e.id===window.__sp[1]);S.setWar&&S.setWar(true)})()"
+    },
+    {
+     "at": 9.0,
+     "press": "v"
+    },
+    {
+     "at": 10.0,
+     "js": "(()=>{const S=__SF;S.toggleArm&&S.toggleArm()})()"
+    }
+   ]
+  }
+ ],
+ "thumb": {
+  "shot": "boss",
+  "t": 14.0,
+  "text": "Legendary"
+ },
+ "end": {
+  "line": "Coming soon™",
+  "sub": "Visit anniabreen.com",
+  "seconds": 3
+ },
+ "copy": {
+  "youtube_title": "Endgame taming: a Legendary dire wolf and a bow against the Bellkeeper | Anniabreen Online",
+  "short_title": "Endgame taming. #AnniabreenOnline",
+  "description": "A Legendary-grade dire wolf and an archer in mithril take on the Bellkeeper, boss of the Sunken Bell. Filmed in the game (staged scene: skills, pet grade, boss health and arrows set in a test build). Narration is a synthetic voice. Coming soon™. Visit anniabreen.com.",
+  "caption": "A Legendary dire wolf, mithril armour and a bow against the Bellkeeper. Anniabreen Online, a classic isometric sandbox MMORPG in your browser. Coming soon™.",
+  "post": "A Legendary dire wolf and a bow against the Bellkeeper. Filmed in the game.",
+  "hashtags": [
+   "#AnniabreenOnline",
+   "#MMORPG",
+   "#sandbox",
+   "#taming",
+   "#boss"
+  ]
+ }
+}
