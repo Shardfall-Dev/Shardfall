@@ -115,7 +115,7 @@ def endcard_png(asp, path):
   ln = ep.get('end', {}).get('line', 'Coming soon™')
   outlined(d, (W / 2, y), ln, font(CINZEL, {'land': 54, 'vert': 64, 'square': 54}[asp]), GOLDT, anchor='mt')
   d.line([(W / 2 - 160, y - 22), (W / 2 + 160, y - 22)], fill=GOLD, width=2)
-  sub = ep.get('end', {}).get('sub', '')   # optional second line under the release line, e.g. "Join the Discord"
+  sub = ep.get('end', {}).get('sub', '')   # optional second line under the release line, e.g. "Visit anniabreen.com"
   if sub: outlined(d, (W / 2, y + 90), sub, font(GARA, {'land': 44, 'vert': 52, 'square': 44}[asp]), PARCH, anchor='mt')
   if SITE: outlined(d, (W / 2, y + (165 if sub else 100)), SITE.replace('https://', ''), font(GARA, 40), PARCH, anchor='mt')
   im.save(path)

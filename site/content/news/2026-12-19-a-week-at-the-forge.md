@@ -7,7 +7,7 @@ standfirst: Tailors and fletchers, a royal suit of armour, a new paper doll, eve
 status: [playable-offline, online-verified, coming-soon]
 rows: [B4, B6, C4, A2, G9, G2, E10, F8, B3, B1, D1, G8, G3]
 sources: ["README.md", "docs/design/GROUND_ITEMS.md", "docs/design/GROUND_BANKS.md", "docs/design/GAIN_SQUARES.md", "docs/design/PVP_LAW.md"]
-prs: [584, 585, 591, 593, 607, 612, 616, 617, 618, 701, 745, 747, 749, 750, 754, 758, 760]
+prs: [584, 585, 591, 593, 607, 612, 616, 617, 618, 701, 745, 747, 749, 750, 754, 756, 758, 760, 769]
 checked: v0.328
 og_image: shots/craft-taming
 ---
@@ -36,7 +36,7 @@ crafted good's price now follows what it costs to make, so a smith's work is wor
 - Your **hairstyle and beard** show on your traveller in the world, and stay under robes and cloaks.
 - **Riders sit on full-size horses** that walk and gallop. Staves, crooks and spears are carried upright.
 - **Spells have painted effects.** Weapons sit in the hand, and the bow has a real draw and release.
-- The cloak you choose when you make a character is **worn from the first step**, in the colour you picked.
+- The cloak colour you choose when you make a character is **worn from the first step**.
 
 ## Your controls, your way
 
@@ -64,6 +64,26 @@ crafted good's price now follows what it costs to make, so a smith's work is wor
   standing in one spot runs it dry and moving on finds fresh ground.
 - **Gain squares and the keen hour.** Once a skill is past 10.0, it learns at most three times in one square in five minutes, so
   walk on and it teaches again. Your first hour of play each day is your **keen hour**: skills rise three times as readily.
+
+## Just landed: rare coats and pet grades
+
+- When a tameable animal comes back to the wild, **one in a thousand returns in a rare coat**: pale ghostly, sickly green,
+  ember red, frost blue, shadow black, gilded or dusk violet. Coats come in three grades: rare, very rare and **ultra rare**.
+  The ultra-rare spectral coat is drawn half see-through. A tamed animal keeps its coat for life. Coats are for looks only.
+- **Every animal is born with a quality**, from Weak through Ordinary to Legendary. It changes a tamed pet's starting numbers a
+  little, and Animal Lore tells you which you have.
+- **Pet deeds.** A stablemaster turns a stabled pet into a deed you can trade, bank or sell, and any stable brings it back out.
+- **Up to four action bars**, horizontal or vertical, placed anywhere on screen. **Space** uses the action waiting for a
+  target, and **double-click** attacks a creature, talks to a person or opens remains.
+
+## Also landed today: bodies, capes and saddles
+
+- **The fallen lie as themselves.** A dead person's body is now their own figure, in their own clothes and armour, lying in a pool
+  of blood (dark water with Reduced gore on).
+- **A back cape**, in the old style: it hangs from the shoulders over clothes and armour, takes any dye, and is now what the
+  cloak picked in the creator gives you. The hooded cloak stays its own item.
+- **Riders keep their weapon and shield** in the saddle.
+- **Thirteen more carpentry pieces** now show the wood they were made from, in seven woods.
 
 ## Fair play online
 

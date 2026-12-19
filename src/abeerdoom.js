@@ -321,7 +321,7 @@ function genAbeerdoom(carve, disc) {
   { const A = M.anchors; lm('noticeboard', A.noticeboard[0], A.noticeboard[1], { col: .2 }); lm('wagon', A.cart[0], A.cart[1], { col: .9 }); lm('hitch', A.packhorse[0] + 1.6, A.packhorse[1] - .2); lm('ab_packhorse', A.packhorse[0], A.packhorse[1], { col: .45 });
     /* the square's stalls, well and benches are authored decoration now (TD_AUTHORED in src/towndecor.js, masterplan Stage 1) */ }
   for (const x of [351, 393, 433, 521, 557]) { for (let y = 1123; y <= 1140; y++) { const k = Gt(x, y); if (k === T.WA || k === T.SH) { S(x, y, T.BR); S(x + 1, y, T.BR); S(x + 2, y, T.BR); } }
-    for (const [px, py] of [[x, 1140], [x + 3, 1140], [x, 1132], [x + 3, 1132]]) place('dock_piling', px + .1, py + .5); lm('boat', x + 5.5, 1135, { extra: { big: 1, o: 'z' } }); }
+    for (const [px, py] of [[x, 1140], [x + 3, 1140], [x, 1132], [x + 3, 1132]]) place('dock_piling', px + .1, py + .5); lm('boat', x + 8, 1135, { extra: { big: 1, o: 'z', ship: 'caravel' } }); }
   for (const [x, y] of [[360, 1118], [378, 1117], [410, 1118], [446, 1118], [510, 1118], [530, 1117], [566, 1118]]) { place('crate_shipping', x + .5, y + .5, { col: true }); place('barrel_dock', x + 1.6, y + .3, { col: true }); }
   for (const [x, y] of [[396, 1122], [436, 1122], [524, 1122], [560, 1122]]) place('bollards_rope', x + .5, y + .4, { col: true });
   lm('ab_watchtower', 468.5, 1119.5, { col: 1 }); abCemeteryDress(lm);

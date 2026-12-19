@@ -1,0 +1,31 @@
+{
+ "id": "mage-robes-unarmed",
+ "name": "Isolde",
+ "template": "mage",
+ "look": {
+  "body": "female"
+ },
+ "items": [
+  {
+   "id": "robe",
+   "dye": "#6a3f6a"
+  },
+  {
+   "id": "cloak",
+   "dye": "#2f3f7a"
+  },
+  {
+   "id": "cloth_gloves"
+  },
+  {
+   "id": "belt"
+  },
+  {
+   "id": "necklace"
+  }
+ ],
+ "stats": {
+  "str": 90
+ },
+ "note": "mage-robes without the staff: the staff Idle/War art floats away from the hand (see marketing 12-19 evidence); remove this loadout when the staff art is fixed"
+}

@@ -7,7 +7,7 @@
      loadout (tools/site/capture/loadouts or tools/trailer/loadouts), hero {name,template,look}, at [x,y], hour, zoom (land) / vzoom (vert),
      pre [js], spawn [{type,dx,dy,scale,hostile,name}], war, arm (index into spawn: the hero attacks it, as a player double-click does),
      post [js] (window.__sp[i] = spawned ids), after (virtual frames after post), post2 [js], settle (virtual frames before filming), seconds, route [[x,y]..] + run, dolly [[x,y]..],
-     beats [{at: seconds, js}] (staging during the take), hud (true: page with interface), staged ("how it was staged" or false), note.
+     beats [{at: seconds, js, hover: 'css@nth' | [x,y], press: 'Key'}] (staging and real mouse/keys during the take), hud (true: page with interface), staged ("how it was staged" or false), note.
    Output: WORK/<aspect>/<shot id>/frame_#####.jpg, WORK/<aspect>/<shot id>.audio.json, WORK/shots.json (what was filmed, with build + commit). */
 const fs = require('fs'), path = require('path');
 const { Cap, PRESETS, ROOT } = require('../trailer/lib/capture');
@@ -16,6 +16,8 @@ PRESETS.vert = { w: 450, h: 800, dsf: 2.4, out: '1080x1920' };
 const a = process.argv.slice(2), arg = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : (a[i + 1] && !a[i + 1].startsWith('--') ? a[i + 1] : true); };
 const epFile = a.find(x => x.endsWith('.json')); if (!epFile) { console.error('usage: shoot.js episode.json [--work DIR]'); process.exit(2); }
 const ep = JSON.parse(fs.readFileSync(epFile, 'utf8'));
+if (ep.landView) PRESETS.land = Object.assign({ out: '1920x1080' }, ep.landView);   // e.g. {w:1280,h:720,dsf:1.5}: a computer window, not the 800x450 phone-sized one
+if (ep.vertView) PRESETS.vert = Object.assign({ out: '1080x1920' }, ep.vertView);   // e.g. {w:720,h:1280,dsf:1.5}: a tall window wide enough for the computer interface (the default 450x800 is the phone layout)
 const work = arg('work', path.join(ROOT, 'work', 'marketing', ep.slug)), aspects = String(arg('aspects', 'land,vert')).split(','), only = arg('only', '') ? String(arg('only')).split(',') : null;
 const SITE = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/site/capture/shots.json'), 'utf8'));
 function loadout(name) {
@@ -24,6 +26,16 @@ function loadout(name) {
 }
 function recipe(s) { const base = s.from ? SITE.find(x => x.id === s.from) : null; if (s.from && !base) throw new Error('no shots.json recipe ' + s.from); return Object.assign({}, base || {}, s); }
 
+// real input during a take (Quick Bind and other hover-and-press features): hover "css selector@nth" or [x,y], press "Key", click "css@nth"
+async function realInput(c, b) {
+  const pg = c.page;
+  if (b.hover) {
+    let x, y; if (Array.isArray(b.hover)) [x, y] = b.hover; else { const [sel, n] = String(b.hover).split('@'); const bb = await pg.locator(sel).nth(+n || 0).boundingBox(); if (!bb) throw new Error('hover target not found: ' + b.hover); x = bb.x + bb.width / 2; y = bb.y + bb.height / 2; }
+    await pg.mouse.move(x - 1, y - 1); await pg.mouse.move(x, y);
+  }
+  if (b.press) await pg.keyboard.press(b.press);
+  if (b.click) { const [sel, n] = String(b.click).split('@'); const bb = await pg.locator(sel).nth(+n || 0).boundingBox(); if (!bb) throw new Error('click target not found: ' + b.click); await pg.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2); }   // real mouse, no actionability wait (the page's rAF is virtual)
+}
 async function take(s, aspect) {
   const c = await Cap.open({ preset: aspect, fps: ep.fps || 30 });
   try {
@@ -50,7 +62,7 @@ async function take(s, aspect) {
     await c.eval('__TR.audio.length = 0; __TR.t0 = __TR.vt');
     const dir = path.join(work, aspect, s.id); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
     const beats = (s.beats || []).slice().sort((x, y) => x.at - y.at), fps = c.fps, n = Math.round((s.seconds || 5) * fps);
-    const beat = async (cc, i) => { while (beats.length && beats[0].at * fps <= i) { const b = beats.shift(); await cc.eval(b.js); } };
+    const beat = async (cc, i) => { while (beats.length && beats[0].at * fps <= i) { const b = beats.shift(); if (b.js) await cc.eval(b.js); await realInput(cc, b); } };
     let frames;
     if (s.route) {   // the hero walks the waypoints like a player on the stick (real walk animation, the camera follows; the stick sits off screen); filming stops at `seconds`
       let wp = 0; frames = 0;
