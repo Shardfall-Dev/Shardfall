@@ -119,7 +119,7 @@ function decTap(sx, sy) {
   for (const o of H.list) { const X = SX(o.x, o.y), Y = SY(o.x, o.y) - F.height(o.it) * HPX - 12, d = Math.hypot(w.wx - X, w.wy - Y); if (d < bd) { bd = d; best = o; } }
   if (!best) return false; decChoose(best, H); return true;
 }
-{ const tw = tapWorld; tapWorld = function (sx, sy) { if (decTap(sx, sy)) return; return tw.apply(this, arguments); }; if (window.__SF) window.__SF.tapWorld = tapWorld; }
+{ const tw = tapWorld; tapWorld = function (sx, sy) { if (decTap(sx, sy)) return; return tw.apply(this, arguments); }; if (window.__SF && window.__SF.tapWorld) { const st = window.__SF.tapWorld; window.__SF.tapWorld = function (sx, sy) { if (decTap(sx, sy)) return; return st.apply(this, arguments); }; } }   // tests keep the tap they had (main's double-click wrapper stays out of __SF.tapWorld), with the decorator's choice in front
 /* online: the server's answers (a refusal is shown on the bar; a new lock down is chosen once the storage view holds it) */
 if (typeof hsRefused === 'function') { const hr = hsRefused; hsRefused = function (reason) { if (DEC.on) { DEC.msg = String(reason || ''); DEC.q.length = 0; decRender(); } return hr.apply(this, arguments); }; }
 function decTick() {
