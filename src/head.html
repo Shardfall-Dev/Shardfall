@@ -230,6 +230,19 @@ body.online #panel{top:calc(50% + 26px);max-height:min(88vh,calc(100vh - 76px))}
 #hsbar .hsh,#hsbar .hsb{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center}
 #hsbar .hss{color:#c9b48a;font-size:12px}
 #hsbar .hsm{font-size:12px;color:#e8d8b0;text-align:center;max-width:360px}#hsbar .hsm.ok{color:#9fe08a}#hsbar .hsm.no{color:#ffb070}
+/* SBX-1c: the house decorator (src/decorate-ui.js): the Decorate button above the sign, and the carved-wood bar that replaces both while open */
+#hdopen{position:fixed;left:50%;bottom:max(140px,calc(env(safe-area-inset-bottom) + 140px));transform:translateX(-50%);z-index:40;min-height:36px}
+#hdbar{position:fixed;left:50%;bottom:max(96px,calc(env(safe-area-inset-bottom) + 96px));transform:translateX(-50%);z-index:41;display:flex;flex-direction:column;align-items:center;gap:5px;padding:7px 10px;border:1px solid var(--brass);border-radius:8px;
+  background:linear-gradient(rgba(58,40,24,.95),rgba(23,13,7,.95));color:#f3e6c8;font:13px var(--px);box-shadow:0 4px 14px rgba(0,0,0,.5);max-width:calc(100vw - 20px)}
+#hdbar .hdh,#hdbar .hdb,#hdbar .hdp{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center}
+#hdbar .hdw{display:flex;flex-direction:column;align-items:center;min-width:150px;max-width:240px;text-align:center;line-height:1.2}#hdbar .hdw b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+#hdbar .hds{color:#c9b48a;font-size:12px}#hdbar .hdm{font-size:12px;color:#ffb070;text-align:center;max-width:380px}
+#hdbar .hdp{max-height:120px;overflow:auto;max-width:440px;padding-top:2px;border-top:1px solid rgba(201,180,138,.3)}#hdbar .hdi{display:inline-flex;align-items:center;gap:4px;max-width:150px}#hdbar .hdi span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#hdbar button:disabled{opacity:.45}
+#hdbar[hidden],#hdopen[hidden]{display:none}
+body:has(#hdbar:not([hidden])) #hssign,body:has(#hdbar:not([hidden])) #hosign,body:has(#panel:not([hidden])) #hdopen,body:has(#panel:not([hidden])) #hdbar{display:none}   /* one carved bar at a time; a window wins */
+@media (pointer:coarse){#hdbar button,#hdopen{min-height:40px;min-width:40px}}
+@media (max-height:520px){#hdopen{bottom:max(56px,env(safe-area-inset-bottom))}#hdbar{bottom:max(8px,env(safe-area-inset-bottom));left:calc(env(safe-area-inset-left) + 70px);right:calc(env(safe-area-inset-right) + 214px);transform:none;flex-direction:row;flex-wrap:wrap;justify-content:center;gap:2px 6px;padding:4px 8px}#hdbar .hdw{min-width:110px}#hdbar .hdp{max-height:70px}}   /* phones held sideways: one low row, as the house plans' bar */
 /* MP-08h-03: the House sign button by a house's door (carved wood, above the bottom bar, never over the HUD's middle) */
 #hssign,#hosign{position:fixed;left:50%;bottom:max(96px,calc(env(safe-area-inset-bottom) + 96px));transform:translateX(-50%);z-index:40;min-height:36px;max-width:min(320px,calc(100vw - 24px));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 body:has(#panel:not([hidden])) #hssign,body:has(#panel:not([hidden])) #hosign{display:none}   /* QA-434 W4: the House sign button sat over an open window (the vendor's Collect button) */

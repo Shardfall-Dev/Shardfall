@@ -25,7 +25,7 @@ async function bot(token, method, p, body) {
 
 // the webhook URL of `name` in the channel called `channel` (made if missing), found with the bot token
 async function webhookFor(token, guild, channel = 'dev-log', name = 'Royal Dispatches') {
-  const ch = (await bot(token, 'GET', `/guilds/${guild}/channels`)).find(c => c.name === channel);
+  const ch = (await bot(token, 'GET', `/guilds/${guild}/channels`)).find(c => c.name === channel || String(c.name).replace(/^.*│/, '').replace(/^[^\p{L}\p{N}]+/u, '') === channel);
   if (!ch) throw new Error('no #' + channel + ' channel');
   const hooks = await bot(token, 'GET', `/channels/${ch.id}/webhooks`);
   const h = hooks.find(w => w.name === name && w.token) || await bot(token, 'POST', `/channels/${ch.id}/webhooks`, { name });

@@ -139,6 +139,12 @@ Design section 6. Rules in `shared/housing.js` (`H.STORE`, `storeItemRefusal`, `
   the floor's x or y axis, refused when the new spot is closer than `SF.FURN.WALL` to the floor's edge (the row's x, y). Both are value
   commands with the same busy rule as release (another character's unsaved change to it refuses), journaled `house.turn` and
   `house.nudge` with no item moves. The `things` view carries `r`, a piece's facing, when it is not 0. Furniture never blocks walking.
+- **The decorator (SBX-1c)**: every lock down and secure container, not only furniture, is arranged the same way (`SF.FURN.arrangeRefusal`).
+  `nudge` takes `fine: 1` (`SF.FURN.FINE`, 0.05); `house { op: 'lift', id, item, dir: 'up' | 'down', fine?: 1 }` raises or lowers it
+  `SF.FURN.Z.STEP` (0.1, fine 0.02) between the floor and `SF.FURN.Z.MAX` (2.4), stored as the item's prop `fz` (row props, no schema
+  change), journaled `house.lift`. Turning a thing that is not furniture mirrors it (two facings). A nudged secure container's contents
+  follow its spot. `things` carries `r` for any turned lock down and `z` for a raised one. Released (or left in a ruin) an item loses
+  `fz`, and `fr` unless it is furniture.
 - **Home crafting stations (SBX-1b, `SF.FURN.stationOf`)**: a locked-down small forge, anvil, workbench, alchemy table or stone
   hearth is a forge, anvil, bench, still or fire for crafting and repairs (`World.stationsOf(realm, actor)`, `homeStations`), only for
   the house's owner, co-owners and friends (`SF.FURN.stationUser`) standing inside that house. Anyone else in reach of one is refused

@@ -158,28 +158,50 @@ F.woodArt = (id, mat, fr) => {
 };
 
 F.is = it => !!(it && F.BY[it.id]);
+/* SBX-1c (the house decorator, docs/design/FURNITURE.md): every lock down can be arranged, not only furniture. A piece of furniture turns
+   through its own facings; anything else (a rare, a candle, a book) has two, as itself and mirrored (its backpack picture drawn the
+   other way round). The facing is the item's prop fr, its height above the floor its prop fz (absent = on the floor). */
+F.facingsOf = it => { const p = it && F.BY[it.id]; return p ? p.facings.length : it && it.id ? 2 : 1; };
 /* a piece's facing: its prop fr, a whole number below its facings' count, else 0 */
-F.facing = it => { const p = it && F.BY[it.id]; if (!p) return 0; const r = it.fr; return Number.isSafeInteger(r) && r >= 0 && r < p.facings.length ? r : 0; };
+F.facing = it => { if (!it) return 0; const n = F.facingsOf(it), r = it.fr; return Number.isSafeInteger(r) && r >= 0 && r < n ? r : 0; };
 /* the facing one turn on (the same when the piece has only one) */
-F.turned = it => { const p = it && F.BY[it.id]; return p ? (F.facing(it) + 1) % p.facings.length : 0; };
+F.turned = it => it ? (F.facing(it) + 1) % F.facingsOf(it) : 0;
 /* the painting of a facing: [art id, mirrored (0 or 1)] */
 F.art = (id, fr) => { const p = F.BY[id]; if (!p) return null; const f = p.facings[Number.isSafeInteger(fr) && fr >= 0 && fr < p.facings.length ? fr : 0]; return [f[0], f[1] ? 1 : 0]; };
-/* nudging: dir is one of F.DIRS (along the floor's x or y axis, a quarter pace); the spot must keep WALL from every edge of the
-   floor (insideTile(tx, ty): that whole tile is the house's floor). The new spot, rounded to hundredths, or null. */
+/* nudging: dir is one of F.DIRS (along the floor's x or y axis; a quarter pace, or F.FINE when fine); the spot must keep WALL from every
+   edge of the floor (insideTile(tx, ty): that whole tile is the house's floor). The new spot, rounded to hundredths, or null. */
 F.DIRS = { xm: [-1, 0], xp: [1, 0], ym: [0, -1], yp: [0, 1] };
+F.FINE = .05;
 F.spotOk = (insideTile, x, y) => {
   if (!Number.isFinite(x) || !Number.isFinite(y)) return false; const g = F.WALL;
   for (const [dx, dy] of [[0, 0], [-g, -g], [g, -g], [-g, g], [g, g]]) if (!insideTile(Math.floor(x + dx), Math.floor(y + dy))) return false;
   return true;
 };
-F.nudged = (insideTile, x, y, dir) => {
-  const d = Object.prototype.hasOwnProperty.call(F.DIRS, dir) ? F.DIRS[dir] : null; if (!d) return null;
-  const nx = Math.round((x + d[0] * F.STEP) * 100) / 100, ny = Math.round((y + d[1] * F.STEP) * 100) / 100;
+F.nudged = (insideTile, x, y, dir, fine) => {
+  const d = Object.prototype.hasOwnProperty.call(F.DIRS, dir) ? F.DIRS[dir] : null; if (!d) return null; const st = fine ? F.FINE : F.STEP;
+  const nx = Math.round((x + d[0] * st) * 100) / 100, ny = Math.round((y + d[1] * st) * 100) / 100;
   return F.spotOk(insideTile, nx, ny) ? { x: nx, y: ny } : null;
 };
-/* the refusal for turning or nudging a lock down (o: { role, inside, near, it }), or null */
+/* SBX-1c: height. Raising or lowering moves a lock down Z.STEP (Z.FINE when fine) up or down, from the floor (0) to Z.MAX: about the top
+   of a tall shelf, under the ceiling (a house's walls stand about 2.6 high: src/housing-ui.js). Stacking is by eye, as in the old game:
+   a plate raised to a table's top stands on it. The height of a lock down: its prop fz, rounded to hundredths, within 0..Z.MAX, else 0. */
+F.Z = { STEP: .1, FINE: .02, MAX: 2.4 };
+F.height = it => { const z = it && it.fz; return typeof z === 'number' && Number.isFinite(z) && z > 0 ? Math.min(F.Z.MAX, Math.round(z * 100) / 100) : 0; };
+F.LIFTS = ['up', 'down'];
+/* the new height one step up or down, or null when it will go no further that way */
+F.lifted = (z, dir, fine) => {
+  if (!F.LIFTS.includes(dir)) return null; const st = fine ? F.Z.FINE : F.Z.STEP, h = Number.isFinite(z) && z > 0 ? z : 0;
+  if (dir === 'up' ? h >= F.Z.MAX - 1e-9 : h <= 1e-9) return null;
+  const n = Math.round(Math.max(0, Math.min(F.Z.MAX, h + (dir === 'up' ? st : -st))) * 100) / 100; return n;
+};
+/* sets an item's height (0 takes the prop away) */
+F.setHeight = (it, z) => { if (z > 0) it.fz = z; else delete it.fz; };
+/* what a lock down keeps of its arranging when it goes back to a pack: furniture keeps its facing (it is still that piece turned), nothing
+   keeps a height, and anything else forgets its mirroring (so it stacks again with its like) */
+F.unplace = it => { if (!it) return it; delete it.fz; if (!F.is(it)) delete it.fr; return it; };
+/* the refusal for arranging a lock down (o: { role, inside, near, it }), or null */
 F.arrangeRefusal = o => {
-  if (!o || !F.is(o.it)) return 'Only furniture can be turned or moved.';
+  if (!o || !o.it || !o.it.id) return 'That is not locked down here.';
   if (o.role !== 'owner' && o.role !== 'coowner') return 'Only the owner or a co-owner may arrange the house.';
   if (!o.inside || !o.near) return 'Walk up to it.';
   return null;
