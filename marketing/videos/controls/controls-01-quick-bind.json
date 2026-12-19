@@ -21,7 +21,7 @@
   {
    "id": "bind",
    "from": "device-desktop-ui",
-   "loadout": "mage-robes",
+   "loadout": "mage-robes-unarmed",
    "at": [
     428,
     1040
