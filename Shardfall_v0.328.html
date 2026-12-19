@@ -3915,7 +3915,7 @@ CR.progression = (v, seed) => {
   return { str: v.str, dex: v.dex, int: v.int, skills, statLocks: SF.STATS.newLocks() };
 };
 /* kit(v) → the starter kit manifest for a validated creation (data only; applyKit makes the items).
-   Common: plain clothes, journal, food, 100 gold, 10 bandages. Then one weapon or tool for each positive skill that uses one.
+   Common: plain clothes (and the cloak picked in the creator, unless 'No cloak'), journal, food, 100 gold, 10 bandages. Then one weapon or tool for each positive skill that uses one.
    No grants for zero skills, no expensive materials, no weapon the character cannot use, a shield only beside a one-handed weapon. */
 CR.STARTER = { gold: 100, bandages: 10, food: 3, arrows: 50, reagents: 10, lockpicks: 5, vials: 4 };
 // weapon per fighting skill, best first; the first whose Strength requirement is met is worn
@@ -3925,6 +3925,7 @@ CR.TOOL_FOR = [['mining', 'pickaxe'], ['lumberjacking', 'hatchet'], ['blacksmith
 CR.kit = v => {
   const k = v.skills, pos = s => (k[s] || 0) > 0, notes = [];
   const m = { wear: { shirt: 'shirt', trousers: 'trousers', feet: 'shoes' }, pack: [['journal', 1], ['gold', CR.STARTER.gold], ['bandage', CR.STARTER.bandages], ['cookedmeat', CR.STARTER.food]], spells: [], hotbar: [], notes };
+  if (v.look && v.look.cloak && v.look.cloak !== 'none') m.wear.cloak = 'cloak';   // the cloak picked in the creator is worn from the start, in its colour (GEAR.cloakHex, h3Whole)
   const fight = ['swordsmanship', 'macefighting', 'fencing', 'archery'].filter(pos).sort((a, b) => k[b] - k[a]);
   if (fight.length) {
     const s = fight[0], w = CR.WEAPON_PREF[s].find(id => SF.EQ.strReq({ id }) <= v.str);
@@ -22568,7 +22569,7 @@ function h3Whole() {
   const same = o => sets.every(s => s === o), hex = it => { const d = it && typeof it.dye === 'string' && /^#[0-9a-f]{6}$/i.test(it.dye) ? it.dye : null; return d || (SF.GEAR && SF.GEAR.clothHex ? SF.GEAR.clothHex(P.look) : null); };
   if (q.robe && !q.chest && have.outfit_robe && sets.length === 0) return { job: 'outfit_robe', mode: 'robe', shirt: hex(q.robe) };
   if (q.tunic && q.tunic.id === 'tabard' && have.outfit_tabard && (ch === 'chain' ? same('chain') : (ch === 'work' || ch === 'common') && sets.length === 0)) return { job: 'outfit_tabard', mode: 'light', shirt: hex(q.tunic) };   // QA 2026-12-18: a tabard over plain clothes drew the work apron (its icon and the doll are a tabard)
-  if (q.cloak && !q.robe && (ch === 'leather' || ch === 'common') && have.outfit_cloak && (ch === 'leather' ? same('leather') : sets.length === 0)) { const dy = q.cloak && typeof q.cloak.dye === 'string' && /^#[0-9a-f]{6}$/i.test(q.cloak.dye) ? q.cloak.dye : null; return { job: 'outfit_cloak', mode: dy ? 'robe' : null, shirt: dy }; }   // a dyed cloak takes its dye
+  if (q.cloak && !q.robe && (ch === 'leather' || ch === 'common') && have.outfit_cloak && (ch === 'leather' ? same('leather') : sets.length === 0)) { const dy = q.cloak && typeof q.cloak.dye === 'string' && /^#[0-9a-f]{6}$/i.test(q.cloak.dye) ? q.cloak.dye : P.look && !P.look.cloakHex && SF.GEAR ? SF.GEAR.cloakHex(P.look) : null; return { job: 'outfit_cloak', mode: dy ? 'cloak' : null, shirt: dy }; }   // a dyed cloak takes its dye; a player's undyed one the cloak colour picked in the creator (GEAR.cloakHex, sea teal by default), as the paper doll and icon say. Only the cape is tinted (n3Tint 'cloak'): the clothes under it keep theirs
   return null;
 }
 /* the colours the worn cloth takes (v0.117): the creator's clothing colour for the shirt, a dyed pair of trousers for the legs; null when nothing tints */
@@ -22655,7 +22656,7 @@ function drawPlayer3D(g, e, x, y, still) {
     const pm = /^piece_(leather|chain|plate|boots|shoes)_(legs|feet|chest|arms|hands)$/.exec(j), mit = pm && (P.equip || {})[/^(boots|shoes)$/.test(pm[1]) ? 'feet' : pm[2] === 'feet' ? 'legs' : pm[2]];   // GM-003: armour pieces in their material (feet follow the leggings; worn boots and shoes take their own hide)
     if (pm) { const st = mit ? matStrip(body + '/' + j + '/' + clip, im, e.sect || 0, matTintSpec(mit), true) : null; return st ? { tint: st } : im; }
     if (!tn || !/^piece_(common|work)_/.test(j)) return im; const st = n3Strip({ key: 'pl' + body + j + tn.s + tn.t, body, shirt: tn.s, trous: tn.t, force: true }, clip, e.sect || 0, im); return st ? { tint: st } : im; })(j, h3Sheet(body, j, clip, false)); return r && j !== hairJ && hairIm ? h3Unhair(r, hairIm, clip, e.sect || 0) : r; });
-  if (whim) { const st = wh.shirt && !N3.noTint ? n3Strip({ key: 'pl' + body + wh.job + wh.shirt, body, shirt: wh.shirt, trous: null, mode: wh.mode }, clip, e.sect || 0, whim) : null; if (st) g.drawImage(st, fr * C, 0, C, B.h, X, Y, C, B.h); else g.drawImage(whim, fr * C, row, C, B.h, X, Y, C, B.h);   // robe, tabard or cloak outfit
+  if (whim) { const st = wh.shirt && !N3.noTint ? n3Strip({ key: 'pl' + body + wh.job + wh.shirt, body, shirt: wh.shirt, trous: null, mode: wh.mode, force: true }, clip, e.sect || 0, whim) : null; if (st) g.drawImage(st, fr * C, 0, C, B.h, X, Y, C, B.h); else g.drawImage(whim, fr * C, row, C, B.h, X, Y, C, B.h);   // robe, tabard or cloak outfit
     /* QA 2026-12-18: the whole-outfit sheets are rendered bald, so a player in the default hairstyle lost their hair (and its colour) under
        a robe or a cloak. Their own head piece goes back on top (face only under an open helm, nothing under a closed one); another
        hairstyle is drawn as its overlay below, as before. */
@@ -28629,6 +28630,9 @@ function n3Tint(a, shirt, trous, w, hem, mode, dy) {   // dy: how far this clip'
     if (!a[i + 3]) continue; const y = w ? ((i >> 2) / w | 0) - (dy || 0) : 60;
     if (y < N3_TOP) continue;
     const r = a[i], g = a[i + 1], b = a[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b), sat = (mx - mn) / (mx + 1), l = r * .299 + g * .587 + b * .114;
+    if (mode === 'cloak') {   // the hooded-cloak sheet's cape is olive brown (hue 22-55 degrees, mean luminance about 44); the clothes under it and the skin are redder, so they keep their own colours
+      if (S && sat > .3 && mx > mn) { const hue = (r === mx ? ((g - b) / (mx - mn) + 6) % 6 : g === mx ? (b - r) / (mx - mn) + 2 : (r - g) / (mx - mn) + 4) * 60; if (hue >= 22 && hue <= 55) put(i, S, l / (H === N3_HEM.female ? 50 : 42)); }
+      continue; }
     if (l < 28) continue;
     const neutral = sat < .2 && r - b <= 10 && b - r <= 12;
     if (mode === 'robe') { if (S && sat < .3 && l >= 40) put(i, S, l / 200); continue; }
@@ -33971,7 +33975,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.328","protocol":8,"rules":"7ef859ca3fcf8a136148d17077002cc0196eeecaf72406ed6ad282d0f8bd12ff"};
+const SF_RELEASE = {"build":"0.328","protocol":8,"rules":"b61542d25d36e98a5dda6c356b8733974cac65795553e9a20d73370af487de46"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -38786,12 +38790,14 @@ function drawDoll(cv, look) {
 /* the world preview: the creator's look drawn by the world's own renderer (drawFigure3D → drawPlayer3D, src/game.js), so hair
    colour, bald and skin tone show here exactly as they will in the world; the figure is cropped from its 128 px cell */
 const CCS = { cv: null };
+// the cloak the starter kit gives (CR.kit): worn in the preview too, so the colour picked shows on the traveller ('No cloak': none)
+const ccCloakEquip = look => { if (!look || !look.cloak || look.cloak === 'none') return {}; if (!CCS.cloak) CCS.cloak = SF.EQ.make('cloak', { origin: 'npc' }); return { cloak: CCS.cloak }; };
 function ccSpriteFrame(cv, t) {
   const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); g.imageSmoothingEnabled = false;
   if (H3.off || typeof HERO3D === 'undefined') return;
   const n = (HERO3D.clips.Walk || { n: 8 }).n, f = Math.floor(t * 9) % n, C = HERO3D.cell[0];
   const o = CCS.cv || (CCS.cv = document.createElement('canvas')); o.width = o.height = C; const og = o.getContext('2d'); og.clearRect(0, 0, C, C);
-  if (!drawFigure3D(og, { look: CCD.look }, 'Walk', f, CCD.facing, HERO3D.anchor[0], HERO3D.anchor[1])) return;   // still loading: empty, the next frame tries again
+  if (!drawFigure3D(og, { look: CCD.look, equip: ccCloakEquip(CCD.look) }, 'Walk', f, CCD.facing, HERO3D.anchor[0], HERO3D.anchor[1])) return;   // still loading: empty, the next frame tries again
   g.drawImage(o, 24, 14, 80, 104, 0, 0, cv.width, cv.height);
 }
 let CC_RAF = 0;
@@ -38858,8 +38864,9 @@ function ccPaper(cv, look) {
   const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
   g.drawImage(o, 0, 0, cv.width, cv.height); return true;
 }
+const ccPreviewLater = () => { if (!$('#cc').hidden && CCD.screen === 'wiz') ccPreview(); };   // the paper doll's art finished decoding
 function ccPreview() {
-  const d = $('#ccdoll'); if (d && !ccPaper(d, CCD.look)) drawDoll(d, CCD.look);
+  const d = $('#ccdoll'); if (d && !(CCD.look.cloak !== 'none' && typeof pdPaint === 'function' && pdPaint(d, { look: CCD.look, equip: ccCloakEquip(CCD.look) }, ccPreviewLater)) && !ccPaper(d, CCD.look)) drawDoll(d, CCD.look);   // with a cloak the game's own paper doll paints it (the cape layer of paperdoll v2); until its art is in, the plain portrait
   const n = $('#ccpname'); if (n) n.textContent = CR.cleanName(CCD.name) || 'Unnamed';
   const t = $('#ccptpl'); if (t) t.textContent = ccTplName() + ' · ' + (CCD.look.body === 'female' ? 'Female' : 'Male');
   const p = CR.preview(CCD.stats), dv = $('#ccderived'); if (dv) dv.innerHTML = `<span>Health</span><b>${p.hp}</b><span>Stamina</span><b>${p.stam}</b><span>Mana</span><b>${p.mana}</b><span>Carry</span><b>${Math.round(p.carry)}</b>`;
