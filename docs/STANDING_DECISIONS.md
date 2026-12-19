@@ -323,3 +323,12 @@ So: macroing stays allowed. A skill over 10.0 gains at most 3 times in one 8 m s
 The owner: "we need more action bars", "Like in Wow, u can choose one two three, horizontal or vertical", "In bar settings u can choose which one and what pacing and what size", "then move around"; "Space is current skills chosen on bar, not only attack."; "And double click to attack must work, double click to loot, double click to talk etc."
 
 So: besides the main bar there are up to three more bars of twelve (bars 2 to 4), each shown or hidden, horizontal or vertical, with its own size and spacing, and every bar can be moved anywhere (Move bars). Their slots are kept with the character like the main bar's; their keys start unbound. Space uses the bar action that is waiting for its target on the current selection, and is Attack otherwise. A double-click on the world attacks a creature, talks to a person beside you (further away: their paper doll), attacks a person in war mode (the law asks first for an innocent) and opens remains; in the backpack it uses food, potions and bandages. A single click is unchanged.
+
+## Rare drops are prestige, never power (owner, 2026-12-19)
+
+Owner, 2026-12-19 01:30 UTC (Polish, in short): plan a big set of rare drops; "not drops that conquer the world" but many house
+decorations, clothes the tailor cannot make, and splendid cloaks; cloaks were an important part of the old game; people must keep
+farming, so some items are super rare, some ultra rare, some only rare; different spawns, different monsters, different NPCs,
+different drops. So rares carry no stat or power, are never made or sold by a keeper, and come in three tiers (rare, very rare,
+ultra rare) from per-family, per-region, per-NPC and per-dungeon-depth tables. Plan and the calls taken while the owner was away:
+`docs/design/RARE_DROPS_PLAN.md`.
