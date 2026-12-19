@@ -6,25 +6,77 @@
  "title": "Quick Bind: bind keys by hovering — Anniabreen Online",
  "hook": "Hover. Press. Bound.",
  "fps": 30,
- "vertView": {"w": 720, "h": 1280, "dsf": 1.5},
+ "vertView": {
+  "w": 720,
+  "h": 1280,
+  "dsf": 1.5
+ },
  "seed": 11,
  "shots": [
   {
    "id": "bind",
    "from": "device-desktop-ui",
    "loadout": "mage-robes",
-   "at": [428, 1040], "hour": 17.5, "zoom": 1, "vzoom": 1,
-   "hud": true, "staged": "Skills and spellbook granted in a test build; the keys are pressed in real time on the virtual clock.",
-   "pre": ["(()=>{const S=__SF,P=S.P,k=P.sk||P.skills;k.magery.v=1000;k.animaltaming.v=1000;P.mana=P.maxMana=200;let bk=P.pack.items.find(i=>i.id==='spellbook');if(!bk){bk=S.SF.EQ.make('spellbook',{origin:'npc'});S.SF.addItem(P.pack,bk)}bk.spells=S.SF.SPELLS.map(s=>s.id);P.hotbar=[{k:'act',id:'tame'},{k:'spell',id:'magery.04'},{k:'spell',id:'magery.18'},{k:'spell',id:'magery.22'},null,null,null,null,null,null,null,null];S.abRefresh()})()"],
+   "at": [
+    428,
+    1040
+   ],
+   "hour": 17.5,
+   "zoom": 1,
+   "vzoom": 1,
+   "hud": true,
+   "staged": "Skills and spellbook granted in a test build; the keys are pressed in real time on the virtual clock.",
+   "pre": [
+    "(()=>{const S=__SF,P=S.P,k=P.sk||P.skills;k.magery.v=1000;k.animaltaming.v=1000;P.mana=P.maxMana=200;let bk=P.pack.items.find(i=>i.id==='spellbook');if(!bk){bk=S.SF.EQ.make('spellbook',{origin:'npc'});S.SF.addItem(P.pack,bk)}bk.spells=S.SF.SPELLS.map(s=>s.id);P.hotbar=[{k:'act',id:'tame'},{k:'spell',id:'magery.04'},{k:'spell',id:'magery.18'},{k:'spell',id:'magery.22'},null,null,null,null,null,null,null,null];S.abRefresh()})()"
+   ],
    "seconds": 14,
    "beats": [
-    {"at": 1.0, "click": "#abar .qbtab"},
-    {"at": 2.5, "hover": "#abar .abs@0"}, {"at": 3.0, "press": "t"},
-    {"at": 4.5, "hover": "#abar .abs@1"}, {"at": 5.0, "press": "F"},
-    {"at": 6.5, "hover": "#abar .abs@2"}, {"at": 7.0, "press": "Shift+G"},
-    {"at": 8.5, "hover": "#abar .abs@3"}, {"at": 9.0, "press": "Shift+B"},
-    {"at": 11.0, "click": "#qb [data-qb=save]"}
+    {
+     "at": 1.0,
+     "click": "#abar .qbtab"
+    },
+    {
+     "at": 2.5,
+     "hover": "#abar .abs@0"
+    },
+    {
+     "at": 3.0,
+     "press": "t"
+    },
+    {
+     "at": 4.5,
+     "hover": "#abar .abs@1"
+    },
+    {
+     "at": 5.0,
+     "press": "F"
+    },
+    {
+     "at": 6.5,
+     "hover": "#abar .abs@2"
+    },
+    {
+     "at": 7.0,
+     "press": "Shift+G"
+    },
+    {
+     "at": 8.5,
+     "hover": "#abar .abs@3"
+    },
+    {
+     "at": 9.0,
+     "press": "Shift+B"
+    },
+    {
+     "at": 11.0,
+     "click": "#qb [data-qb=save]"
+    }
    ]
   }
- ]
+ ],
+ "end": {
+  "line": "Coming soon™",
+  "sub": "Visit anniabreen.com",
+  "seconds": 3
+ }
 }
