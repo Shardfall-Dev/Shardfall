@@ -312,17 +312,19 @@ function performDrop(src, dst, at) {
 }
 /* double-click (or double-tap): tracked by the item key, because a single click re-renders the cell under the pointer */
 const DBL = { key: null, t: 0 };
+const itemUsable = it => { const d = it && SF.ITEMS[it.id]; return !!d && (it.id === 'bandage' || d.use === 'consume' || d.use === 'eat'); };   // what the backpack's Use / Eat button takes
 document.addEventListener('click', e => {
   if (!P || performance.now() < DRAG.kill) return; const t = e.target.closest('[data-drag]'), now = performance.now();
   // the first click may open a card that shifts the grid, so the second click counts by place and time, not by element
   const again = DBL.key && now - DBL.t < 420 && Math.hypot(e.clientX - DBL.x, e.clientY - DBL.y) < 12 && (!t || t.dataset.drag === DBL.key || !e.target.closest('[data-a]') || e.target.closest('.bagcard,.eqcard'));
   if (again) { const key = DBL.key; DBL.key = null; e.stopPropagation(); e.preventDefault(); itemDouble(key); return; }
-  const it = t && dragItemOf(t.dataset.drag);   // only worn pieces and wearable items answer a double-click; a second click on anything else closes its card as before
-  if (!t || !it || (t.dataset.drag.startsWith('pack:') && !SF.ITEMS[it.id].slot)) { DBL.key = null; return; } DBL.key = t.dataset.drag; DBL.t = now; DBL.x = e.clientX; DBL.y = e.clientY;
+  const it = t && dragItemOf(t.dataset.drag);   // worn pieces, wearable items and things to use (food, potions, bandages) answer a double-click; a second click on anything else closes its card as before
+  if (!t || !it || (t.dataset.drag.startsWith('pack:') && !SF.ITEMS[it.id].slot && !itemUsable(it))) { DBL.key = null; return; } DBL.key = t.dataset.drag; DBL.t = now; DBL.x = e.clientX; DBL.y = e.clientY;
 }, true);
 function itemDouble(key) {
   const [k, v] = key.split(':');
-  if (k === 'pack') { const it = findU(P.pack, v); if (it && SF.ITEMS[it.id].slot) { equipUid(it.uid); bagUid = null; renderPanel(); } }
+  if (k === 'pack') { const it = findU(P.pack, v); if (it && SF.ITEMS[it.id].slot) { equipUid(it.uid); bagUid = null; renderPanel(); }
+    else if (it && itemUsable(it)) { const d = { id: it.id, u: it.uid }; bagUid = null; if (typeof ONW !== 'undefined' && ONW) owUse(d.id, d.u); else ACT.useitem(d); if (typeof closeItemPop === 'function') closeItemPop(); renderPanel(); } }   // owner 2026-12-19: double-click an item uses it (eat, drink, bandage), as its Use / Eat button
   else if (k === 'eq') { unequipTo(v); EQW.sel = null; renderEqWin(true); }
   refreshHud();
 }

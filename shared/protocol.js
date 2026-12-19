@@ -513,7 +513,7 @@
   P.HELP_TEXT_MAX = 400;              // MP-08d: characters in a page's text
   P.HELP_STUCK_WAIT = 30;             // MP-08d: seconds standing still before the self-help journey to a town
   P.HELP_STUCK_HOURS = 6;             // MP-08d: one self-help journey per account this often
-  P.HOTBAR_SLOTS = 12;   // MP-05-03b: the page keeps 9 (three pages of three); a little room
+  P.HOTBAR_SLOTS = 48;   // controls: the main bar's 12 and three more bars of 12 (owner, 2026-12-19, "like in WoW")   // MP-05-03b first kept 12
   P.CAST_OPS = ['prep', 'release', 'cancel', 'meditate'];   // MP-05-06: prepare a spell, release the held one at a target (nid: yourself, a character or a creature; MP-05-06b: rune, or x and y, for the travel spells), let it go
   P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train', 'quest', 'note', 'cash', 'charter', 'escort', 'stable', 'claim', 'beast', 'repair', 'order', 'herald', 'petdeed', 'petclaim'];   // petdeed / petclaim (owner 12-19): a stabled pet into a deed (row), the animal out of a deed in the backpack (item)   // order: crafting work orders (SBX-3)   // repair: a paid repair at a crafting keeper (gold sinks, 2026-12-12)   // stable / claim (UOR-5a): leave a pet with a stablemaster, take one back; beast (UOR-5b): buy a pack animal   // note / cash (UOR-1a): write a bank note for qty gold out of the bank; cash the note item (backpack or bank) into the bank; charter: found a guild at a bank (MP-08c)
   P.CONTRACT_OPS = ['post', 'cancel', 'take', 'drop', 'claim', 'deliver', 'collect'];   // SBX-4: contracts and bounties on a town's board (docs/server/CONTRACTS.md)

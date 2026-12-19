@@ -65,7 +65,8 @@ function pfCapture(name) {
   kbLoad(); for (const [src, dst] of [[KB.cache || {}, keys.b], [KB.s || {}, keys.s]]) for (const [id, v] of Object.entries(src)) { const k = keyId(id); if (k) dst[k] = v; }
   const move = { sprintToggle: !!SETTINGS.sprintToggle, stickSprint: !!SETTINGS.stickSprint };
   hotbarFill(P);
-  const slots = P.hotbar.slice(0, HOTBAR_SLOTS).map(s => { if (!s) return null; if (s.k === 'eq') { const k = item(s.id, s.ref); return k ? { k: 'eq', item: +k.slice(3) } : null; } return PF_BARID.test(s.id || '') ? { k: s.k, id: s.id } : null; });
+  const slots = P.hotbar.slice(0, HOTBAR_ALL).map(s => { if (!s) return null; if (s.k === 'eq') { const k = item(s.id, s.ref); return k ? { k: 'eq', item: +k.slice(3) } : null; } return PF_BARID.test(s.id || '') ? { k: s.k, id: s.id } : null; });
+  while (slots.length > HOTBAR_SLOTS && !slots[slots.length - 1]) slots.pop();   // the extra bars only as far as they are used
   const ab = abPref(), layout = { scale: ab.scale, dx: ab.dx, dy: ab.dy, lock: !!ab.lock, hideEmpty: !!ab.hideEmpty, compact: !!ab.compact };
   const c = pfClone(plLoad()), pid = v => v && v.startsWith('eq:') ? item(null, v.slice(3)) : v;
   for (const s of c.sets) for (const L of PL_LAYERS) if (s[L]) for (const b of Object.keys(s[L])) s[L][b] = pid(s[L][b]);
@@ -109,12 +110,13 @@ function pfRead(o) {
       if (okId && okV) d.keys[w][id] = v; else skipped++; } } }
   if (obj(o.move)) { d.move = {}; for (const k of ['sprintToggle', 'stickSprint']) if (typeof o.move[k] === 'boolean') d.move[k] = o.move[k]; }
   if (obj(o.bar)) { d.bar = {};
-    if (Array.isArray(o.bar.slots)) { d.bar.slots = []; for (let i = 0; i < HOTBAR_SLOTS; i++) { const s = o.bar.slots[i];
+    if (Array.isArray(o.bar.slots)) { d.bar.slots = []; for (let i = 0; i < Math.min(HOTBAR_ALL, Math.max(HOTBAR_SLOTS, o.bar.slots.length)); i++) { const s = o.bar.slots[i];
       if (s === null || s === undefined) { d.bar.slots.push(null); continue; }
       const good = obj(s) && (s.k === 'eq' ? Number.isInteger(s.item) && !!d.items[s.item - 1]
         : typeof s.id === 'string' && PF_BARID.test(s.id) && (s.k === 'act' || (s.k === 'spell' && Object.prototype.hasOwnProperty.call(SF.SPELL, s.id)) || (s.k === 'item' && Object.prototype.hasOwnProperty.call(SF.ITEMS, s.id))));
       if (good) d.bar.slots.push(s.k === 'eq' ? { k: 'eq', item: s.item } : { k: s.k, id: s.id }); else { d.bar.slots.push(null); skipped++; } }
-      if (o.bar.slots.length > HOTBAR_SLOTS) skipped += o.bar.slots.length - HOTBAR_SLOTS; }
+      while (d.bar.slots.length > HOTBAR_SLOTS && d.bar.slots[d.bar.slots.length - 1] === null) d.bar.slots.pop();
+      if (o.bar.slots.length > HOTBAR_ALL) skipped += o.bar.slots.length - HOTBAR_ALL; }
     const L = o.bar.layout; if (obj(L)) { d.bar.layout = {}; if (AB_SCALES.includes(L.scale)) d.bar.layout.scale = L.scale;
       for (const k of ['dx', 'dy']) if (Number.isFinite(L[k])) d.bar.layout[k] = Math.max(-4000, Math.min(4000, Math.round(L[k])));
       for (const k of ['lock', 'hideEmpty', 'compact']) if (typeof L[k] === 'boolean') d.bar.layout[k] = L[k]; } }

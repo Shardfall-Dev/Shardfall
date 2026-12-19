@@ -332,6 +332,12 @@ The owner: "A potem sprzedaz, rozmowa dwoch graczy i przekazanie deed na horse..
 
 So: a stablemaster writes a tradeable pet deed for a stabled pet, and any stable gives the animal back to whoever holds it. Every tameable animal is born to one of eight grades (Weak to Legendary) that set a tamed pet's starting numbers, and training adds up to 20 % on top. Animal Lore and the deed show the grade and the numbers. The numbers and the calls taken while the owner slept are in `docs/design/PET_QUALITY.md` and `docs/design/PET_DEEDS.md`.
 
+## Action bars, Space and double-click (owner, 2026-12-19)
+
+The owner: "we need more action bars", "Like in Wow, u can choose one two three, horizontal or vertical", "In bar settings u can choose which one and what pacing and what size", "then move around"; "Space is current skills chosen on bar, not only attack."; "And double click to attack must work, double click to loot, double click to talk etc."
+
+So: besides the main bar there are up to three more bars of twelve (bars 2 to 4), each shown or hidden, horizontal or vertical, with its own size and spacing, and every bar can be moved anywhere (Move bars). Their slots are kept with the character like the main bar's; their keys start unbound. Space uses the bar action that is waiting for its target on the current selection, and is Attack otherwise. A double-click on the world attacks a creature, talks to a person beside you (further away: their paper doll), attacks a person in war mode (the law asks first for an innocent) and opens remains; in the backpack it uses food, potions and bandages. A single click is unchanged.
+
 ## Rare drops are prestige, never power (owner, 2026-12-19)
 
 Owner, 2026-12-19 01:30 UTC (Polish, in short): plan a big set of rare drops; "not drops that conquer the world" but many house

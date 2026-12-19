@@ -35,9 +35,9 @@ function qbOf(el) {
   const q = el.closest('[data-qbid]'); if (q) return qbHit(q.dataset.qbid, q);
   const slot = el.closest('.abs[data-i]');
   if (slot) {
-    const i = +slot.dataset.i; if (QB.mode === 'pos') return qbHit('slot:' + (i + 1), slot, 'Bar slot ' + (i + 1) + ' (position)');
+    const i = +slot.dataset.i; if (QB.mode === 'pos') return qbHit('slot:' + (i + 1), slot, abSlotName(i) + ' (position)');
     const s = P.hotbar && P.hotbar[i], a = s ? (s.k === 'item' && s.id === 'bandage' ? actionOf('act:firstaid') : actionOfBar(s)) : null;
-    return a ? qbHit(a.id, slot) : { id: null, el: slot, name: 'Bar slot ' + (i + 1), note: s ? 'This shortcut has no action of its own to bind.' : 'Empty. Switch Slots to Position to bind the slot itself.' };
+    return a ? qbHit(a.id, slot) : { id: null, el: slot, name: abSlotName(i), note: s ? 'This shortcut has no action of its own to bind.' : 'Empty. Switch Slots to Position to bind the slot itself.' };
   }
   const pe = el.closest('[data-a=petcmd][data-c]'); if (pe) return qbHit('act:pet_' + pe.dataset.c, pe);
   const ab = el.closest('[data-a=abil][data-id]'); if (ab) return qbHit('act:' + ab.dataset.id, ab);

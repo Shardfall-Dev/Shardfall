@@ -175,7 +175,7 @@ ${table(['Input', 'Action'], [
   ['Click a person, creature or object', 'Select, talk or use it; in war mode, click a selected creature again to attack it. A selected target has a ring at its feet; the one you are attacking is outlined in red'],
   ['<kbd>E</kbd>', 'Interact with what is next to you (talk, open, loot)'],
   ['<kbd>Tab</kbd>', 'War mode / peace mode: you only attack in war mode, with your weapon raised'],
-  ['<kbd>Space</kbd>', 'Attack your target (takes war mode first); again to stop'],
+  ['<kbd>Space</kbd>', 'Attack your target (takes war mode first); again to stop. While an action from your bar waits for its target (a held spell, or a skill such as Animal Taming), Space uses it on what you have selected instead'],
   ['<kbd>Q</kbd> / <kbd>Shift</kbd>+<kbd>Q</kbd>', 'Next / previous hostile target in sight (it only selects: never attacks, casts or changes your last target)'],
   ['<kbd>Shift</kbd>+<kbd>E</kbd>', 'Next person in sight: townsfolk, guards, merchants, adventurers, your hireling and other players (it only selects)'],
   ['<kbd>T</kbd>', 'Target current: release a held spell (or a skill waiting for its target) on what you have selected'],
@@ -185,7 +185,10 @@ ${table(['Input', 'Action'], [
   ['<kbd>1</kbd> … <kbd>0</kbd> <kbd>-</kbd> <kbd>=</kbd>', 'The twelve slots of the action bar at the bottom of the screen'],
   ['<kbd>Shift</kbd>+<kbd>P</kbd>', 'The Pets window (orders for all your pets or one)'],
   ['<kbd>C</kbd> <kbd>B</kbd>', 'Character (paper doll) / backpack'],
-  ['Double-click a person', 'In peace mode, open their paper doll: what they are wearing'],
+  ['Double-click a creature', 'Attack it (takes war mode first)'],
+  ['Double-click a person', 'In peace mode: talk when you stand beside them, otherwise open their paper doll (what they are wearing). In war mode: attack (an innocent asks first)'],
+  ['Double-click remains', 'Open them to loot'],
+  ['Double-click food, a potion or a bandage in the backpack', 'Use it (eat, drink, bandage yourself); double-click gear to wear or take it off'],
   ['<kbd>L</kbd> <kbd>P</kbd> <kbd>K</kbd> <kbd>M</kbd> <kbd>O</kbd>', 'Journal, spellbook, skills, world map, options'],
   ['<kbd>Enter</kbd>', 'Say something (the words appear over your head)'],
   ['<kbd>Esc</kbd>', 'Cancel, clear target, close a window. A held spell or a waiting target goes first, even with windows open; the next press closes the window'],
@@ -194,7 +197,7 @@ ${table(['Input', 'Action'], [
 ${table(['Input', 'Action'], [
   ['Drag on the ground', 'A virtual joystick: walk in that direction'],
   ['Tap a person, creature or object', 'Select, talk or use it; in war mode, tap a selected creature again to attack it'],
-  ['Double-tap a person', 'In peace mode, open their paper doll'],
+  ['Double-tap a creature, person or remains', 'As a double-click: attack a creature; talk to a person beside you (further away, their paper doll); open remains'],
   ['<b>Peace / War</b> button', 'Switch between peace mode and war mode (also on the paper doll)'],
   ['<b>Attack</b> button', 'Attack your target (takes war mode first)'],
   ['Tap the bones of a fallen creature', 'Loot it'],
@@ -207,6 +210,7 @@ ${table(['Input', 'Action'], [
 <p>Every window and action key can be changed in Options &gt; Controls (a first and a second key for every action, walking and running included), including the Targeting group: nearest hostile, next and previous friendly, next creature, party member, pet, set last target, last hostile, last friendly, previous selection, attack last hostile, cancel target and clear selection (no key until you give them one).</p>
 <h2>Action bar</h2>
 <p>Twelve slots sit at the bottom of the screen, on <kbd>1</kbd> to <kbd>0</kbd>, <kbd>-</kbd> and <kbd>=</kbd>. Drag a spell from the spellbook, a skill, an item from the backpack, a pet order or anything from the Actions list onto a slot, or click an empty slot (right-click or long press a full one) to choose from a searchable list. Dragging only makes a shortcut: nothing is used, dropped or taken off. Drag slots onto each other to swap them, or off the bar to clear one; lock the bar so nothing moves by accident. Its size and place are in the bar's settings (the cog at its right end); an empty slot stays visible.</p>
+<p><b>More bars.</b> The gear button at the right end of the bar opens <b>Action bars</b> (also Options &gt; Interface &gt; Action bars): choose Bar 1 to Bar 4, show bars 2, 3 and 4 (twelve slots each), make each one horizontal or vertical, bigger or smaller, and set the spacing between its buttons. <b>Move bars</b> puts a handle over every bar: drag them anywhere on the screen, then <b>Done</b> (or <kbd>Esc</kbd>). The extra bars start with no keys: give their slots keys with Quick Bind (any key, with Shift, Ctrl or Alt) or in Options &gt; Controls. What is in the slots follows your character online; the layout is kept on this device. A phone held sideways shows only the main bar.</p>
 <p>A slot's key belongs to the <i>position</i>: put Animal Taming where Heal was and that key now tames. A key given to an action itself (in Options &gt; Controls or by Quick Bind) stays with the action wherever it sits on the bar.</p>
 <p><b>Weapons and gear by the exact item.</b> Drag a weapon, shield or any piece you wear onto a slot (or bind a key to it under Options &gt; Controls &gt; Equipment) and the key equips <i>that very item</i>. Two swords of a different metal, quality or maker are two shortcuts. If the item is broken, banked, sold or lost the slot greys out and says why; it never picks another one of the same kind. Online the server checks the item is yours.</p>
 <h2>Quick Bind</h2>
