@@ -10,6 +10,7 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const md = require('./markdown');
+const ANALYTICS = require('./analytics');
 const { esc } = md;
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -282,12 +283,12 @@ function render(page) {
     { '@context': 'https://schema.org', '@type': 'VideoGame', name: 'Anniabreen Online', alternateName: 'Anniabreen', genre: ['MMORPG', 'Sandbox', 'Role-playing'], gamePlatform: 'Web browser', playMode: 'MultiPlayer', applicationCategory: 'Game', inLanguage: 'en', description: desc, url: SITE_URL, image: SITE_URL + 'assets/img/og-card.jpg', screenshot: ['abeerdoom-exchange-bridge', 'royal-docks', 'craft-smithing'].map(shot).filter(Boolean).map(s => SITE_URL + 'assets/media/' + s.file), publisher: { '@id': SITE_URL + '#org' } },
   ] : page.news ? crumbLd.concat([{ '@context': 'https://schema.org', '@type': 'NewsArticle', headline: page.fm.title, datePublished: page.date, description: desc, url: canonical, image: og, author: { '@type': 'Organization', name: 'Anniabreen Online' }, publisher: { '@type': 'Organization', name: 'Anniabreen Online', logo: { '@type': 'ImageObject', url: SITE_URL + 'assets/img/logo-mark-180.png' } } }]) : crumbLd;
   const jsonld = ld.map(o => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>\n`).join('');
-  const vars = { prefix: pre, version: VERSION, message: esc(release.message) };
+  const vars = { prefix: pre, version: VERSION, message: esc(release.message), analytics_note: ANALYTICS.footNote(SITE_CFG) };
   const rail = fill(RAIL, Object.assign({}, vars, { play: playButton(pre), featured: featuredHtml(pre), dispatches: dispatchesRail(pre) }));
   const stubOrDead = page.stub || page.notFound || page.newsIndex && !newsList.length;
   return fill(LAYOUT, {
     prefix: pre, title: esc(title), description: esc(desc), canonical, og_type: page.news ? 'article' : 'website', og_image_meta, og_title: esc(page.home ? 'Anniabreen Online' : page.fm.title),
-    og_image: og, robots: stubOrDead ? '<meta name="robots" content="noindex">\n' : '<meta name="robots" content="index,follow,max-image-preview:large">\n', og_alt: esc(ogAlt), jsonld, bodyclass: page.home ? 'home' : 'inner',
+    og_image: og, robots: stubOrDead ? '<meta name="robots" content="noindex">\n' : '<meta name="robots" content="index,follow,max-image-preview:large">\n', og_alt: esc(ogAlt), jsonld, head_extra: ANALYTICS.headExtra(SITE_CFG), bodyclass: page.home ? 'home' : 'inner',
     strip: stripHtml(pre), masthead: masthead(rel, pre, page), nav: navHtml(rel, pre),
     main: `<div class="page">${crumbs(rel, page.fm.title, pre)}${main}</div>`, rail, footer: fill(FOOT, vars),
   });
