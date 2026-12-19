@@ -53,7 +53,7 @@ function matStrip(sheetKey, im, dir, spec, force) {
   if (!spec || !im || MT.broken) return null; const k = sheetKey + '/' + dir + '/' + spec.key; let s = MT.strips.get(k);
   if (s) { MT.strips.delete(k); MT.strips.set(k, s); return s; }
   if (!force) { const fr = typeof NPM !== 'undefined' ? NPM.frame : 0; if (MT.frame !== fr) { MT.frame = fr; MT.built = 0; } if (MT.built >= MT.PER_FRAME) return null; MT.built++; }
-  const C = h3SheetCell(im), w = im.width; s = document.createElement('canvas'); s.width = w; s.height = C; const g = s.getContext('2d');
+  const C = h3Box(sheetKey.split('/')[2]).h, w = im.width; s = document.createElement('canvas'); s.width = w; s.height = C; const g = s.getContext('2d');
   g.drawImage(im, 0, dir * C, w, C, 0, 0, w, C);
   if (!spec.plain) try { const d = g.getImageData(0, 0, w, C); matTintPixels(d.data, spec); g.putImageData(d, 0, 0); } catch (_) { MT.broken = true; return null; }   // a tainted canvas (file://): plain art from now on
   MT.strips.set(k, s); MT.px += w * C;
@@ -66,8 +66,8 @@ function matStrip(sheetKey, im, dir, spec, force) {
 const MT_PLAIN = { key: 'plain', plain: true };
 function matOver(g, body, job, clip, f, dir, it, X, Y, force) {
   const s = job && h3Sheet(body, job, clip, false); if (!s) return;
-  const C = h3Cell(clip), st = matStrip(body + '/' + job + '/' + clip, s, dir, matTintSpec(it) || (MT.off ? null : MT_PLAIN), force);
-  if (st) g.drawImage(st, f * C, 0, C, C, X, Y, C, C); else g.drawImage(s, f * C, dir * C, C, C, X, Y, C, C);
+  const B = h3Box(clip), C = B.w, H = B.h, st = matStrip(body + '/' + job + '/' + clip, s, dir, matTintSpec(it) || (MT.off ? null : MT_PLAIN), force);
+  if (st) g.drawImage(st, f * C, 0, C, H, X, Y, C, H); else g.drawImage(s, f * C, dir * H, C, H, X, Y, C, H);
 }
 /* backpack and paper-doll icons: the painted tile recoloured; null until the atlas is decoded (the caller keeps the plain tile) */
 function matIconUrl(r, spec) {

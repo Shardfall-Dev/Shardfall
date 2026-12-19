@@ -105,22 +105,21 @@ def set_engine(scene, want):
     scene.render.engine = items[0]; return items[0]
 
 
-def frame_camera(c, cell, anchor):
-    """size the render and aim the camera for one cell size: the same pixels per metre whatever the cell, the feet on the anchor.
-    A clip with its own "cell" and "anchor" (Death and Hit, whose body is wider than the normal cell) is framed again before it renders."""
-    sc = bpy.context.scene; r = sc.render; k = c['supersample']; cd = sc.camera.data; e = math.radians(c['elevation_deg'])
-    r.resolution_x, r.resolution_y = cell[0] * k, cell[1] * k
-    px_per_m = c['figure_px'] / (c['figure_height_m'] * math.cos(e))
-    cd.ortho_scale = cell[0] / px_per_m; cd.sensor_fit = 'HORIZONTAL'
-    cd.shift_x = (anchor[0] - cell[0] / 2) / cell[0] * -1.0
-    cd.shift_y = (anchor[1] - cell[1] / 2) / cell[0]
+def frame_box(sc, c, box=None):
+    """the frame for one action: the config's cell and anchor, or the action's "box" [width, height, anchor x, anchor y] for a
+    clip that does not fit them (a fall, a rider). The scale in pixels per metre stays the same."""
+    w, h, ax, ay = box or (*c['cell'], *c['anchor']); k = c['supersample']
+    sc.render.resolution_x, sc.render.resolution_y = w * k, h * k
+    cd = sc.camera.data; e = math.radians(c['elevation_deg'])
+    cd.ortho_scale = w / (c['figure_px'] / (c['figure_height_m'] * math.cos(e))); cd.sensor_fit = 'HORIZONTAL'
+    cd.shift_x = (ax - w / 2) / w * -1.0
+    cd.shift_y = (ay - h / 2) / w
 
 
 def setup_scene(c):
     sc = bpy.context.scene
     eng = set_engine(sc, c['engine'])
-    r = sc.render; k = c['supersample']
-    r.resolution_x, r.resolution_y = c['cell'][0] * k, c['cell'][1] * k; r.resolution_percentage = 100
+    r = sc.render; r.resolution_percentage = 100
     r.film_transparent = True; r.image_settings.file_format = 'PNG'; r.image_settings.color_mode = 'RGBA'; r.image_settings.color_depth = '8'
     r.filter_size = 0.75; r.dither_intensity = 0.0     # no dither noise: masks must stay pure R/G/B, depth must stay exact
     try: sc.view_settings.view_transform = 'Standard'; sc.view_settings.look = 'None'
@@ -137,7 +136,8 @@ def setup_scene(c):
     cam.location = (0.0, -d * math.cos(e), d * math.sin(e)); cam.rotation_euler = (math.radians(90) - e, 0.0, 0.0)
     cd = cam.data; cd.type = 'ORTHO'; cd.clip_start = 0.1; cd.clip_end = 100
     # a standing figure of figure_height_m projects to height*cos(e) on screen; scale so it is figure_px tall in the cell
-    sc.camera = cam; frame_camera(c, c['cell'], c['anchor'])
+    px_per_m = c['figure_px'] / (c['figure_height_m'] * math.cos(e))
+    sc.camera = cam; frame_box(sc, c)
     # light: a sun from the screen's top left (fixed to the camera, so every direction is lit the same way), plus a soft fill
     sun = bpy.data.objects.get('SF_Sun')
     if not sun:
@@ -392,7 +392,7 @@ def main():
         for L in layers:
             show_only(sc, c, L); objs = layer_objects_any(sc, c, L); warm = True
             for A in actions:
-                frame_camera(c, A.get('cell') or c['cell'], A.get('anchor') or c['anchor'])
+                frame_box(sc, c, A.get('box'))
                 rest = A.get('pose') == 'rest'
                 arm.data.pose_position = 'REST' if rest else 'POSE'
                 if rest: times = [sc.frame_current]

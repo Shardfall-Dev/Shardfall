@@ -57,6 +57,27 @@ with sync_playwright() as p:
   check(r['far'] == 0, 'and not out in the wilds', r)
   r = pg.evaluate("""() => { const S = window.__SF; S.ACT.optsnow(); const off = S.SETTINGS.snow; S.ACT.optsnow(); return { off, on: S.SETTINGS.snow } }""")
   check(r['off'] is False and r['on'] is True, 'Options: Winter snow turns off and on again', r)
+  # 2b. UX-04 (player-experience QA 2026-12-18): the streets stay readable under the snow. On the ground cache (ground only, no
+  # actors) at the West Bank: cobbles on a lane's inner tiles show through (little snow-white), the lawn beside it stays white,
+  # the two differ clearly, and no snow lies on the bank's floor or anywhere inside a building's footprint.
+  r = pg.evaluate("""() => { const S = window.__SF, P = S.P, T = S.T, W = S.MAPW, C = __HW.cover(), G = S.GCACHE;
+    const lane = t => t === T.RD || t === T.DI; let laneHeavy = 0, lanes = 0, inBuild = 0;
+    for (const b of S.KBUILD) for (let y = Math.floor(b.y); y < b.y + b.h; y++) for (let x = Math.floor(b.x); x < b.x + b.w; x++) if (C[y * W + x] >= 0) inBuild++;
+    for (let y = 840; y < 1140; y++) for (let x = 280; x < 660; x++) { const v = C[y * W + x]; if (lane(S.tAt(x, y)) && v >= 0) { lanes++; if ((v & 3) >= 2) laneHeavy++; } }
+    S.SETTINGS.snow = true; P.x = 400.5; P.y = 1040.5; S.JOY.on = false; S.update(.01); S.render();
+    const g = G.c.getContext('2d'), SXY = (x, y) => [(x - y) * 32 - G.x, (x + y) * 16 - G.y];   // ground layer pixels round a tile's centre
+    const white = (x, y) => { const [cx, cy] = SXY(x + .5, y + .5), d = g.getImageData(Math.round(cx) - 12, Math.round(cy) - 5, 24, 10).data; let w = 0, L = 0;
+      for (let i = 0; i < d.length; i += 4) { const a = d[i], b = d[i + 1], c = d[i + 2]; L += (a + b + c) / 3; if (a > 195 && b > 195 && c > 195 && Math.max(a, b, c) - Math.min(a, b, c) < 32) w++; } return [w / 240, L / 240]; };
+    const near = (ok) => { const out = []; for (let r = 0; r < 14 && out.length < 6; r++) for (let y = 1040 - r; y <= 1040 + r; y++) for (let x = 400 - r; x <= 400 + r; x++) { if (Math.max(Math.abs(x - 400), Math.abs(y - 1040)) !== r) continue; if (ok(x, y) && out.length < 6) out.push([x, y]); } return out; };
+    const inner = near((x, y) => S.tAt(x, y) === T.RD && [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].every(([dx, dy]) => S.tAt(x + dx, y + dy) === T.RD) && !S.insideBuild(x + .5, y + .5));
+    const lawn = near((x, y) => S.tAt(x, y) === T.G && (C[y * W + x] & 3) === 3 && C[y * W + x] >= 0);
+    const b = S.AB.b.westbank || S.insideBuild(400.5, 1026.5), floor = []; if (b) for (let y = Math.ceil(b.y) + 1; y < b.y + b.h - 1 && floor.length < 6; y += 2) for (let x = Math.ceil(b.x) + 1; x < b.x + b.w - 1 && floor.length < 6; x += 3) floor.push([x, y]);
+    const avg = (ts) => { const v = ts.map(([x, y]) => white(x, y)); return [v.reduce((s, a) => s + a[0], 0) / Math.max(1, v.length), v.reduce((s, a) => s + a[1], 0) / Math.max(1, v.length)]; };
+    return { lanes, laneHeavy, inBuild, inner: inner.length, lawn: lawn.length, floor: floor.length, road: avg(inner), grass: avg(lawn), indoor: avg(floor) } }""")
+  check(r['lanes'] > 500 and r['laneHeavy'] == 0 and r['inBuild'] == 0, 'roads, plazas and paths keep only light trodden snow; none inside a building (%d lane tiles)' % r['lanes'], r)
+  check(r['inner'] >= 3 and r['lawn'] >= 3 and r['road'][0] < .45 and r['grass'][0] > .7 and r['grass'][1] - r['road'][1] > 40,
+    'the cobbles show through the snow and read against the white lawn (road %.0f%% white, lawn %.0f%%)' % (r['road'][0] * 100, r['grass'][0] * 100), r)
+  check(r['floor'] >= 3 and r['indoor'][0] < .03, 'no snow on the West Bank floor', r)
   if shots:
     os.makedirs(shots, exist_ok=True)
     def shot(page, name, x, y, hour):

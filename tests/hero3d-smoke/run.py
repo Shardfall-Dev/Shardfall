@@ -9,8 +9,7 @@ CHROME = os.environ.get('CHROME') or (sys.argv[2] if len(sys.argv) > 2 else '/us
 SHOTS = os.environ.get('HERO3D_SHOTS', '/tmp/hero3d-shots'); os.makedirs(SHOTS, exist_ok=True)
 H = lambda *a, **k: http.server.SimpleHTTPRequestHandler(*a, directory=ROOT, **k)
 H.log_message = lambda *a: None
-socketserver.ThreadingTCPServer.daemon_threads = True; socketserver.ThreadingTCPServer.request_queue_size = 128   # the page asks for hundreds of sheets at once: a one-thread server on Windows drops some
-srv = socketserver.ThreadingTCPServer(('127.0.0.1', 0), lambda *a, **k: http.server.SimpleHTTPRequestHandler(*a, directory=ROOT, **k)); srv.RequestHandlerClass.log_message = lambda *a: None
+srv = socketserver.TCPServer(('127.0.0.1', 0), lambda *a, **k: http.server.SimpleHTTPRequestHandler(*a, directory=ROOT, **k)); srv.RequestHandlerClass.log_message = lambda *a: None
 threading.Thread(target=srv.serve_forever, daemon=True).start(); URL = 'http://127.0.0.1:%d/%s' % (srv.server_address[1], BUILD)
 fails = []
 def ok(c, m): print(('ok   ' if c else 'FAIL ') + m); c or fails.append(m)

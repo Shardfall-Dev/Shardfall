@@ -37,12 +37,23 @@ def layout_checks(pg, tag, pad=False):
     ev = pg.evaluate; ev("() => { __SF.P.hotbar[0] = { k: 'item', id: 'bandage' }; __SF.abRefresh(); }"); pg.wait_for_timeout(300)
     w, h = ev("() => [innerWidth, innerHeight]"); R = ev(RECTS)
     sl = ev("() => [...document.querySelectorAll('#abar .abs')].map(e => { const r = e.getBoundingClientRect(); return [r.width, r.height, r.left, r.top, r.right, r.bottom, getComputedStyle(e).display]; })")
-    check(len(sl) == 12 and all(s[6] != 'none' for s in sl), f'{tag}: twelve slots are shown', len(sl))
+    fold = ev("() => document.getElementById('abar').classList.contains('fold')")
+    if fold:   # a landscape phone with room for one row: six slots, the target strip beside them, a button for the other six (QA 2026-12-18 gap 1)
+        check(len([s for s in sl if s[6] != 'none']) == 6, f'{tag}: the folded bar shows six slots', [s[6] for s in sl])
+        ev("() => document.querySelector('#abar .flip').click()"); pg.wait_for_timeout(150)
+        other = ev("() => [...document.querySelectorAll('#abar .abs')].map((e, i) => getComputedStyle(e).display !== 'none' ? i : -1).filter(i => i >= 0)")
+        check(other == list(range(6, 12)), f'{tag}: its 7-12 button shows slots 7 to 12', other)
+        ev("() => document.querySelector('#abar .flip').click()"); pg.wait_for_timeout(150)
+        check(R['bar'][1] - 22 > h / 2 + 90, f'{tag}: the folded bar, its tabs and the target strip keep clear of the ground just south of the player', [R['bar'], h])
+        sl = [s for s in sl if s[6] != 'none']
+    else: check(len(sl) == 12 and all(s[6] != 'none' for s in sl), f'{tag}: twelve slots are shown', len(sl))
     small = w < 600   # a 568 px wide phone cannot hold two rows of 44 px slots between the Say button and the Attack cluster: slots shrink to about 38 px there (documented limitation)
     check(all(s[0] >= (36 if small else 43.5) and s[1] >= (36 if small else 43.5) for s in sl), f'{tag}: every slot is at least {"36" if small else "44"} px', [round(s[0]) for s in sl][:3])
     check(R['bar'][0] >= 0 and R['bar'][2] <= w and R['bar'][3] <= h and R['bar'][1] >= 0, f'{tag}: the bar is on the screen', R['bar'])
     rows = len({round(s[3]) for s in sl})
-    if w < 900: check(rows == 2, f'{tag}: a phone shows two rows of six', rows)
+    if w < 900: check(rows == (1 if fold else 2), f'{tag}: a phone shows {"one row" if fold else "two rows"} of six', rows)
+    if pad and R.get('say'):
+        for k in ('dl', 'dr', 'ptl', 'ptr', 'pset'): check(not hit(R['say'], R.get(k)), f'{tag}: the Say button is clear of {k} (QA 2026-12-18 gap 3)', [R['say'], R.get(k)])
     for k in ['atk', 'run', 'war', 'int', 'cancel', 'me', 'mini', 'log', 'say', 'tgt', 'menu', 'dl', 'dr', 'ptl', 'ptr', 'pset']:
         if R.get(k): check(not hit(R['bar'], R[k]), f'{tag}: the bar does not cover {k}', [R['bar'], R[k]])
         if R.get(k) and R['strip']: check(not hit(R['strip'], R[k]), f'{tag}: the target strip does not cover {k}', [R['strip'], R[k]])
@@ -164,6 +175,25 @@ with sync_playwright() as p:
         if R['log'] and R['ptl']: check(not hit(R['log'], R['ptl']), 'the log stays clear of the trigger badge', [R['log'], R['ptl']])
         if R['log'] and R['pset']: check(not hit(R['log'], R['pset']), 'the log stays clear of the set name', [R['log'], R['pset']])
     else: check(False, 'the controller HUD turned on', ev("() => [__SF.GP.on, __SF.GP.mode]"))
-    ctx.close(); b.close()
+    ctx.close()
+    ctx, pg = boot(b, 844, 390, pad=True); ev = pg.evaluate
+    ev("() => { window.__pad.buttons[0].pressed = true; }"); pg.wait_for_timeout(200); ev("() => { window.__pad.buttons[0].pressed = false; }"); pg.wait_for_timeout(400)
+    if ev("() => document.body.classList.contains('padon')"):
+        R = layout_checks(pg, 'phone with controller 844x390', pad=True); shot(pg, 'pad-844')
+        if R['log'] and R['say']: check(not hit(R['log'], R['say']), 'the log stays clear of the moved Say button', [R['log'], R['say']])
+    else: check(False, 'the controller HUD turned on (844)', ev("() => [__SF.GP.on, __SF.GP.mode]"))
+    ctx.close()
+    # ---------- the Pets window on a phone keeps clear of the bar (QA 2026-12-18 gap 2) ----------
+    ctx, pg = boot(b, 844, 390); ev = pg.evaluate
+    n = ev("""() => { const S = __SF, P = S.P, out = []; for (const [dx, dy] of [[1.2, .3], [-1.2, .3], [.3, 1.2], [.3, -1.2], [1.6, 1.6], [-1.6, -1.6], [2, 0], [0, 2]]) { if (out.length >= 2) break;
+        const m = S.spawnMon('hound', P.x + dx, P.y + dy); if (!m) continue; m.x = P.x + dx; m.y = P.y + dy; m.sect = P.sect; if (!S.los(P, m)) { m.gone = true; S.ents.splice(S.ents.indexOf(m), 1); continue; }
+        m.kind = 'pet'; m.order = 'follow'; m.loyal = 10; m.owner = P.charId || null; m.name = 'your hound ' + (out.length ? 'Brack' : 'Mira'); m.target = null; out.push(m); } return out.length; }""")
+    pg.wait_for_timeout(300); ev("() => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'P', code: 'KeyP', shiftKey: true, bubbles: true }))"); pg.wait_for_timeout(400)
+    pw = ev("() => { const e = document.getElementById('petwin'); if (!e || e.hidden) return null; const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }"); R = ev(RECTS)
+    check(n == 2 and pw is not None, 'phone 844x390: two pets and the Pets window open', [n, pw])
+    if pw:
+        for k in ('bar', 'strip', 'tab', 'atk', 'mini'): check(not hit(pw, R.get(k)), f'phone 844x390: the Pets window first opens clear of {k}', [pw, R.get(k)])
+        check(pw[3] <= 390 and pw[1] >= 0, 'phone 844x390: the Pets window fits on the screen', pw)
+    shot(pg, 'pets-844'); ctx.close(); b.close()
 check(not errs, 'no page errors', errs[:3])
 print('FAILED: ' + str(len(fails)) if fails else 'all mobile checks passed'); sys.exit(1 if fails else 0)

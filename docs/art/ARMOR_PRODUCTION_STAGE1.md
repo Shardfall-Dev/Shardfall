@@ -195,7 +195,7 @@ Known, not armour problems:
   - These checks need per-action limits in `sf_pack.py`.
   - The Idle foot offset needs a look when the clip is imported.
 - **Ready clip.** The combat-ready pose holds the sword through the helmet. The sword fit is made for walking. Combat clips need a grip pose, or a second fit per clip.
-- **Death clip.** (Fixed: Death and Hit now have their own 192 px cell, see README vNEXT.) The corpse slides out of the 128 px cell. The orc pilot fixed the same thing with a back-drift and a larger cell.
+- **Death clip.** The corpse slides out of the 128 px cell. The orc pilot fixed the same thing with a back-drift and a larger cell.
 - **Female fit.** It runs, but it is a straight cut of her mesh: no narrower shoulders and no shaped breastplate yet. Her hair bun is still part of the body mesh (bible §3.5).
 
 Size: 31 MB of PNG for the published results. Mass production should keep only the per-piece sheets and move to WebP (limit 9).

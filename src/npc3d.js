@@ -100,13 +100,13 @@ function n3Clip(e, L) {
 const N3_TOP = 44, N3_HEM = { male: 74, female: 77 };   // the female body is 1.72 m and her shirt runs a little longer
 /* modes (v1.1 outfits): 'robe' = all undyed cloth from the shoulders down takes the robe colour; 'light' = only the light linen
    (the tabard over grey mail) takes it, so the mail keeps its iron grey */
-function n3Tint(a, shirt, trous, w, hem, mode) {
+function n3Tint(a, shirt, trous, w, hem, mode, dy) {   // dy: how far this clip's feet sit from the usual row (h3Box)
   const H = hem || N3_HEM.male;
   const S = shirt && [parseInt(shirt.slice(1, 3), 16), parseInt(shirt.slice(3, 5), 16), parseInt(shirt.slice(5, 7), 16)];
   const T = trous && [parseInt(trous.slice(1, 3), 16), parseInt(trous.slice(3, 5), 16), parseInt(trous.slice(5, 7), 16)];
   const put = (i, C, k) => { for (let j = 0; j < 3; j++) { const v = k > 1 ? C[j] + (255 - C[j]) * Math.min(1, (k - 1) * .5) : C[j] * k; a[i + j] = v > 255 ? 255 : v; } };
   for (let i = 0; i < a.length; i += 4) {
-    if (!a[i + 3]) continue; const y = w ? ((i >> 2) / w | 0) % 128 : 60;
+    if (!a[i + 3]) continue; const y = w ? ((i >> 2) / w | 0) - (dy || 0) : 60;
     if (y < N3_TOP) continue;
     const r = a[i], g = a[i + 1], b = a[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b), sat = (mx - mn) / (mx + 1), l = r * .299 + g * .587 + b * .114;
     if (l < 28) continue;
@@ -121,9 +121,9 @@ function n3Strip(L, clip, dir, im) {
   const k = L.key + '/' + clip + '/' + dir; let s = N3.strips.get(k);
   if (s) { N3.strips.delete(k); N3.strips.set(k, s); return s; }   // least recently used goes first
   if (!L.force) { if (N3.frame !== NPM.frame) { N3.frame = NPM.frame; N3.built = 0; } if (N3.built >= N3.PER_FRAME) return null; N3.built++; }   // L.force: the player's own strips are never skipped
-  const C = h3SheetCell(im), w = im.width; s = document.createElement('canvas'); s.width = w; s.height = C; const g = s.getContext('2d');
+  const B = h3Box(clip), C = B.h, w = im.width; s = document.createElement('canvas'); s.width = w; s.height = C; const g = s.getContext('2d');
   g.drawImage(im, 0, dir * C, w, C, 0, 0, w, C);
-  try { const d = g.getImageData(0, 0, w, C); n3Tint(d.data, L.shirt, L.trous, w, N3_HEM[L.body], L.mode); g.putImageData(d, 0, 0); } catch (_) { N3.noTint = true; return null; }
+  try { const d = g.getImageData(0, 0, w, C); n3Tint(d.data, L.shirt, L.trous, w, N3_HEM[L.body], L.mode, B.y - HERO3D.anchor[1]); g.putImageData(d, 0, 0); } catch (_) { N3.noTint = true; return null; }
   N3.strips.set(k, s); N3.px += w * C;
   while (N3.px > N3.MAXPX && N3.strips.size > 1) { const [k0, s0] = N3.strips.entries().next().value; N3.strips.delete(k0); N3.px -= s0.width * s0.height; }
   return s;
@@ -189,7 +189,7 @@ function drawNpc3D(g, e, x, y) {
   const [clip, fr] = n3Clip(e, L), job = h3Sheet(L.body, L.job, clip, false) || !L.job0 ? L.job : L.job0;   // the helmed sheet still loading: the plain outfit meanwhile
   const im = h3Sheet(L.body, job, clip, false) || h3Sheet(L.body, job, 'Idle', false); if (!im) return false;
   const useClip = im === h3Sheet(L.body, job, clip, false) ? clip : 'Idle', f = useClip === clip ? fr : 0;
-  const C = h3Cell(useClip), A = h3Anchor(useClip), dir = e.sect || 0, X = Math.round(x - A[0]), Y = Math.round(y - A[1]);
+  const B = h3Box(useClip), C = B.w, H = B.h, dir = e.sect || 0, X = Math.round(x - B.x), Y = Math.round(y - B.y);
   if (e.ghost) g.globalAlpha = .75;
   const F = !N3.wholeOnly && L.outfit !== 'royal' ? n3Figure(e) : null, cell = F && n3FigureFrame(e, F, clip, fr, dir);
   if (cell) {   // the one-source figure (n3Figure): exactly what the paper doll paints
@@ -207,7 +207,7 @@ function drawNpc3D(g, e, x, y) {
     const src = st || im, sy = st ? 0 : dir * C, sip = (GT * .35 + e.id * 1.9) % 6 < .45 ? -2 : 0, T0 = N3_SIT.top, HP = N3_SIT.hip;
     g.drawImage(src, f * C, sy + HP, C, 106 - HP + 2, X, Y + HP + SD, C, N3_SIT.legs);
     g.drawImage(src, f * C, sy + T0, C, HP - T0, X, Y + T0 + SD + sip, C, HP - T0);
-  } else if (st) g.drawImage(st, f * C, 0, C, C, X, Y, C, C); else g.drawImage(im, f * C, dir * C, C, C, X, Y, C, C);
+  } else if (st) g.drawImage(st, f * C, 0, C, H, X, Y, C, H); else g.drawImage(im, f * C, dir * H, C, H, X, Y, C, H);
   const T = L.mat || {}, over = (j, it) => matOver(g, L.body, j, useClip, f, dir, it, X, Y + SD, false);   // overlays in their item's material (src/mattint.js)
   over(L.nj, T.neck); over(L.bj, T.belt); if (!sit) over(L.sj, T.shield); if (!e.downed && !sit) over(L.wj, T.weapon); over(L.hj, T.head);
   return true;

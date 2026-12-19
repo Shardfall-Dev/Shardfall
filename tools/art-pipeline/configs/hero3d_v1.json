@@ -47,17 +47,17 @@
  },
  "special": {"about": "one-off outfits made from a fitted one, rendered like any outfit. royal: Lord Scottish (blender/make_royal.py).", "royal": {"base": "plate", "script": "make_royal.py", "bodies": ["male"]}},
  "helmed": {"about": "NPCs under a helmet (src/npc3d.js): each set again with the hair taken off and the face kept (blender/strip_hair.py on the merged outfit), as outfit_<set>_helmed, so no hair shows round any helmet; enclosed helms cover the face too. Players stack per-piece sheets instead (src/game.js h3HairMode).", "sets": ["common", "work", "leather", "chain", "plate", "tabard", "cloak"]},
- "clips_about": "animation overhaul (2026-12-02): looping Ludo library clips (hero-*-clips/v1.2.0); a loop is rendered over exactly one cycle (range_s picks one clean cycle of a longer take), 12 frames for walking and running. stride = tiles one full cycle covers in game (gaitFrame in src/game.js). Measured on the male master (1 tile is about 0.98 m): walk 1.34, run 2.5, war walk 1.0, war run 1.2 tiles per cycle. The game moves faster than real walking (4.1 tiles/s walk), so the walk strides are set longer than measured to keep the cadence near two cycles a second; the feet slip a little instead of the legs blurring.",
+ "clips_about": "box = [width, height, anchor x, anchor y] of a clip that does not fit the usual 128 px cell with the feet at 64,106 (falls, knockback, the saddle, the polearm lunge): sf_render renders it in that frame and the game draws it from there (h3Box in src/game.js). animation overhaul (2026-12-02): looping Ludo library clips (hero-*-clips/v1.2.0); a loop is rendered over exactly one cycle (range_s picks one clean cycle of a longer take), 12 frames for walking and running. stride = tiles one full cycle covers in game (gaitFrame in src/game.js). Measured on the male master (1 tile is about 0.98 m): walk 1.34, run 2.5, war walk 1.0, war run 1.2 tiles per cycle. The game moves faster than real walking (4.1 tiles/s walk), so the walk strides are set longer than measured to keep the cadence near two cycles a second; the feet slip a little instead of the legs blurring.",
  "hold_pose": {"about": "UO war mode keeps the weapon raised (owner): the right arm from R_Collar down holds the raised war mace pose (WarMace, imported but not rendered) while the body breathes, walks or runs.", "WarIdle": ["WarMace", "R_Collar"], "WarWalk": ["WarMace", "R_Collar"], "WarRun": ["WarMace", "R_Collar"]},
  "clips": {
   "Idle": {"n": 10, "fps": 4}, "Walk": {"n": 12, "fps": 9, "stride": 2.0}, "Run": {"n": 12, "fps": 13, "stride": 2.6},
   "WarIdle": {"n": 10, "fps": 4}, "WarWalk": {"n": 12, "fps": 9, "stride": 1.8, "range_s": [2.6, 3.9333]}, "WarRun": {"n": 12, "fps": 13, "stride": 2.2, "range_s": [1.5, 2.1333]},
   "Bash1h": {"n": 8, "fps": 12, "loop": false}, "Slash1h": {"n": 8, "fps": 12, "loop": false}, "Thrust1h": {"n": 8, "fps": 12, "loop": false},
-  "Polearm": {"n": 8, "fps": 12, "loop": false}, "Bow": {"n": 8, "fps": 10, "loop": false, "turn_deg": -80},
+  "Polearm": {"n": 8, "fps": 12, "loop": false, "box": [192, 152, 96, 124]}, "Bow": {"n": 8, "fps": 10, "loop": false, "turn_deg": -80},
   "Crossbow": {"n": 8, "fps": 10, "loop": false, "turn_deg": 70}, "Cast1h": {"n": 8, "fps": 10, "loop": false},
-  "Hit": {"n": 4, "fps": 10, "loop": false, "cell": [192, 192]}, "Death": {"n": 8, "fps": 10, "loop": false, "cell": [192, 192]},
-  "Ride": {"n": 8, "fps": 12, "loop": true},
-  "RideRun": {"n": 8, "fps": 12, "loop": true}
+  "Hit": {"n": 4, "fps": 10, "loop": false, "box": [192, 160, 96, 122]}, "Death": {"n": 8, "fps": 10, "loop": false, "box": [192, 144, 96, 90]},
+  "Ride": {"n": 8, "fps": 12, "loop": true, "box": [128, 128, 64, 124]},
+  "RideRun": {"n": 8, "fps": 12, "loop": true, "box": [128, 128, 64, 124]}
  },
  "families": {
   "about": "game weapon family (src/rules.js fam) -> the attack clip; Ready and Walk use WarIdle and WarWalk",

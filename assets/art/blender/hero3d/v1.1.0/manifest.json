@@ -62,7 +62,13 @@
   "Polearm": {
    "n": 8,
    "fps": 12,
-   "loop": false
+   "loop": false,
+   "box": [
+    192,
+    152,
+    96,
+    124
+   ]
   },
   "Bow": {
    "n": 8,
@@ -83,37 +89,45 @@
    "n": 4,
    "fps": 10,
    "loop": false,
-   "cell": [
+   "box": [
     192,
-    192
-   ],
-   "anchor": [
+    160,
     96,
-    138
+    122
    ]
   },
   "Death": {
    "n": 8,
    "fps": 10,
    "loop": false,
-   "cell": [
+   "box": [
     192,
-    192
-   ],
-   "anchor": [
+    144,
     96,
-    138
+    90
    ]
   },
   "Ride": {
    "n": 8,
    "fps": 12,
-   "loop": true
+   "loop": true,
+   "box": [
+    128,
+    128,
+    64,
+    124
+   ]
   },
   "RideRun": {
    "n": 8,
    "fps": 12,
-   "loop": true
+   "loop": true,
+   "box": [
+    128,
+    128,
+    64,
+    124
+   ]
   }
  },
  "families": {

@@ -59,6 +59,11 @@ items, house items, the ground, contract parcels), no empty stacks, no duplicate
 start plus what was seeded; and every bot's character logs in again and receives its inventory. A write still landing gets two more
 looks 10 s apart. The report carries it as `dbAudit`; a failure fails the run. What the population puts in packs before the first
 login is recorded: gold as an economy-journal source (`op 'loadbot.seed'`, category `loadbot`), everything in `tally.seeded`.
+On a hosted realm the bots' characters are played again, and the run before's may still be in the world, lingering after its
+closing reload (D-05, 5 minutes). The server rewrites a character it holds from memory, so a stake written under it never enters
+the game (the 24 h soak of 2026-12-18, segment 3: three "missing" spyglasses). So nothing is written before the realm holds no
+character in the world (`/api/metrics` `realtime.inWorld`), or at most `LOAD_LINGER_SECONDS` (330) after the runner started
+(`Population.settle`). A staked bot welcomed into a body the server still held is counted (`stake_in_live_body`) and fails the audit.
 
 Restock loops (LV11): a role whose work runs out does what a player does, at the Quay's keepers (every shop buys any trade good,
 paid from its D-03 purse; nothing is put in a pack after the first login, no database top-ups mid-run):

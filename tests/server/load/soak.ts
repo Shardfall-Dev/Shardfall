@@ -133,7 +133,12 @@ async function hosted(): Promise<Target & { close(): Promise<void>; info: any }>
   let release: { build?: string; rules: string } | undefined;
   try { const html = await (await fetch(base + '/', { headers })).text(); const m = /const SF_RELEASE = (\{[^;]*\});/.exec(html); if (m) { const x = JSON.parse(m[1]); release = { build: x.build, rules: x.rules }; } } catch { /* the checkout's own */ }
   const info = { host: new URL(base).hostname, origin, release: release || null, playerCharacters: q.rows[0].n };
-  return { base, origin, db, headers, cookie, reuse: true, release, info, close: () => db.end(),
+  /* the bot characters of the run before may still linger in the world (D-05): the population writes no stake before they have gone
+     (Population.settle; the 12-18 soak's segment 3 began 3 min 40 s after segment 2's closing reload and lost its stake that way) */
+  const mh = process.env.METRICS_TOKEN ? { ...headers, authorization: 'Bearer ' + process.env.METRICS_TOKEN } : headers;
+  const inWorld = async () => { const r = await fetch(base + '/api/metrics', { headers: mh }); if (r.status !== 200) return -1; const m: any = await r.json(); const n = m && m.net && m.net.realtime ? m.net.realtime.inWorld : m && m.realtime ? m.realtime.inWorld : undefined; return typeof n === 'number' ? n : -1; };
+  const lingerSeconds = +(process.env.LOAD_LINGER_SECONDS || 330);   // the realm's LOGOUT_LINGER_SECONDS (300 on staging) and a margin
+  return { base, origin, db, headers, cookie, reuse: true, release, info, inWorld, lingerSeconds, close: () => db.end(),
     async newSession(i: number, role: Role) { const s = await make(`loadbot:${role}:${i}`); return { token: s.token, csrf: s.csrf, accountId: s.accountId }; } };
 }
 
@@ -203,6 +208,7 @@ const judge = (name: string, s0: Sample, s1: Sample, samples: Sample[], before: 
     const stages = O.mode === 'soak' ? [O.bots] : O.mode === 'storm' ? [O.bots] : O.stages;
     const holdS = O.mode === 'soak' ? O.hours * 3600 : O.stageSeconds;
     const every = O.mode === 'soak' ? O.sampleSeconds : Math.min(10, O.stageSeconds);
+    if (tg.reuse) { await pop.settle(); log(`the run before's characters have left the world (waited ${pop.settledS} s): stakes are written now`); }
     for (const n of stages) {
       const w0 = pop.t.welcomeMs.length; const g0 = Date.now(); const grown = tallyCopy(pop.t);
       if (O.mode === 'storm') {
@@ -283,6 +289,8 @@ const judge = (name: string, s0: Sample, s1: Sample, samples: Sample[], before: 
       dbAudit = { ...a, looks: looks + (a.ok ? 1 : 0), reload };
       log(`audit: ${a.ok ? 'ok' : 'FAILED'}; gold drift ${a.gold.driftStart} → ${a.gold.driftEnd}, journal rows ${a.gold.journalRows}; items ${a.items.start} → ${a.items.end}; goods ${JSON.stringify(a.goods)} (expected ${JSON.stringify(a.goodsExpected)}); reload ${reload.ok}/${reload.of}`);
       for (const f of a.fails) fails.push('audit: ' + f);
+      const live = pop.t.errors['stake_in_live_body'] || 0;   // the audit counted a stake the server never took (see Population.settle)
+      if (live) fails.push(`audit: ${live} bots were staked in the database while the server still held their characters (the seeded counts are not to be trusted)`);
       if (reload.failed) fails.push(`reload: ${reload.failed} of ${reload.of} characters did not load again (${JSON.stringify(reload.bad)})`);
     } catch (e: any) { dbAudit = { error: String(e && e.stack || e) }; fails.push('audit: ' + dbAudit.error.slice(0, 300)); }
   }

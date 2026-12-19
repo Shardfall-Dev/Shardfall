@@ -30,7 +30,9 @@ with sync_playwright() as p:
     ev = pg.evaluate; ev("o => __CC.quick(o)", {'name': 'Matrix', 'template': 'mage'}); pg.wait_for_timeout(1500)
     ver = ev("() => document.title")
     acts = ev("""() => __SF.actionList().map(a => ({ id: a.id, n: a.n, cat: a.cat, kind: a.kind, tgt: a.tgt, bar: a.bar.k + ':' + a.bar.id,
-      icon: a.icon.spell ? 'spell sign' : a.icon.item ? 'item icon (' + a.icon.item + ')' : 'none (lettered disc)', own: !!a.own }))""")
+      icon: a.icon.spell ? 'spell sign' : a.icon.item ? 'item icon (' + a.icon.item + ')' : (() => { const c = __SF.actIcon ? __SF.actIcon(a.id) : null;
+        if (!c) return 'none (lettered disc)'; if (c.item) return 'item icon (' + c.item + ')'; const k = Object.keys(__SF.ACTION_ICON_ART).find(x => __SF.ACTION_ICON_ART[x] === c.url);
+        return c.badge ? 'reticle ' + k.replace('tgt_', '') + ' + ' + c.badge : 'painting (' + k + ')'; })(), own: !!a.own }))""")
     cov = ev("() => __SF.actSkillCover()")
     off = ev(RUN, {})
     ev("""() => { const S = __SF; window.__sent = []; const ws = { readyState: 1, send: m => window.__sent.push(JSON.parse(m)) };
@@ -67,6 +69,6 @@ L += ['', '## Spells', '', f'{len(spells)} spells, every one bindable (`spell:<i
       '| Spell | Id | Target | Offline | Online |', '|---|---|---|---|---|']
 for a in spells: L.append(f"| {cell(a['n'])} | `{a['id']}` | {cell(a['tgt'])} | {cell(off.get(a['id'], ''))} | {cell(on.get(a['id'], ''))} |")
 need = [a for a in acts if a['icon'].startswith('none')]
-L += ['', '## Actions without their own art', '', f'{len(need)} actions show a lettered disc until art exists (a later priced Ludo batch; no credits spent in C6):', '',
-      ', '.join(a['n'] for a in need), '']
+L += ['', '## Actions without their own art', '']
+L += [f'{len(need)} actions still show a lettered disc:', '', ', '.join(a['n'] for a in need), ''] if need else ['None: every action has a painting (src/action-icons-art.js, Ludo 2026-12-18), an item icon or a spell sign.', '']
 open(out, 'w').write('\n'.join(L) + '\n'); print('wrote', out, len(acts), 'actions')

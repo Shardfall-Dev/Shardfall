@@ -22,18 +22,7 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 - The slot sheet marks each slot "replace", "already here" or "empty". Replacing a slot says what it replaced and offers Undo.
 - Closing the backpack clears its search. A narrowed backpack says how many stacks it shows, with **Show everything**.
 - New `tests/keys-smoke/qa690.py` (in `run.py`): keys, mouse, touch and a stand-in gamepad. Results: `docs/qa/2026-12-18-player-experience-ii-results.md`.
-
-## vNEXT — Phone overlaps in the new controls (controls QA gaps 1 to 3)
-
-- The Pets window opens above the phone action bar and its Last / Target / Self strip, left of the minimap; its list scrolls inside the room left. A window you moved keeps your place.
-- With a controller on a phone, the Say button moves to the right of the left diamond (it was under it).
-- New bar option **Fold to one row** (bar settings, phones and tablets): one row of twelve slots frees the ground the second row covered, so creatures there can be tapped. Two rows stay the default. A screen too narrow for tappable slots (about 740 px wide or less) keeps two rows and the button says so.
-- New `tests/keys-smoke/phonefix.py` (in `run.py`): 844×390, 740×360, 667×375 and portrait phones.
-
-## vNEXT — Pictures for the 78 lettered bar actions
-
-- The skills, targeting commands, pet orders, window toggles, draw, scribe and forage actions on the action bar (and the pad layers) now show original emblems instead of letters. Blender relief renders on the spell signs' pane and frame, muted earthy colours; letters stay as the fallback. `docs/art/ACTION_ICONS_V1.md`.
-- `tests/keys-smoke/integration.py` now fails if any catalogue bar action is left with letters.
+- The new Next person, Previous person and Next anyone actions take the shared targeting reticles on the bar (friend reticle with ☺▶ / ☺◀, neutral reticle with »), like the other targeting actions.
 
 ## vNEXT — Paper doll v2: the classic doll pose
 
@@ -48,13 +37,6 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 ## vNEXT — staves, crooks and spears carried upright
 
 Staves, crooks, spears and polearms (the 20 Glaive-family weapons) now stay vertical in the hand while standing, walking and running, as in UO, instead of pointing along the forearm. `tools/sprites3d/sf_render.py` swings a layer's rigid weapon about the grip each frame (layer option `upright`, set for Glaive weapons by `tools/art-pipeline/build_hero3d.py`); Idle, Walk and Run sheets were re-rendered for both bodies. Combat clips (WarIdle, WarWalk, WarRun, attacks, Cast, Hit, Death) are unchanged.
-
-## vNEXT — Death and Hit sprites no longer cut off at the cell edge
-
-- The Death and Hit clips of the 3D player figures were cut off by the 128 px cell (every outfit: a body lying on the ground is wider than a standing one; 587 of 1984 Death cells and 304 of 992 Hit cells touched the edge). Those two clips now have their own 192 px cell with the feet anchor moved to (96, 138); the figure keeps its exact size (same pixels per metre). Every other clip is unchanged at 128 px.
-- Re-rendered Death and Hit for every outfit, piece, helmet, shield, weapon, neck, belt, hair and beard sheet on both bodies (`tools/art-pipeline/build_hero3d.py --steps render,pack --clips Death,Hit`).
-- Pipeline: a clip in `configs/hero3d_v1.json` may carry `"cell"`; `sf_render.py` frames the camera per clip, `build_hero3d.py` packs and embeds it (`HERO3D.clips.Death.cell` and `.anchor`). Game: `h3Cell(clip)` / `h3Anchor(clip)` in `src/game.js`, strips and overlays take the cell from the sheet, so players, NPCs, materials, hair, beards and the creator preview all draw Death and Hit in the larger cell, offline and online (one client).
-- `tests/gm-smoke/clips.py` knows per-clip cells.
 
 ## vNEXT — Fleeing animals no longer freeze against shores, rivers or walls
 
@@ -87,6 +69,33 @@ The stair of every two-storey building was nine boxes drawn in code; it is now a
 - Server only, nothing a player sees changes. Metrics time the socket flush as `send`, and per-character systems are timed once a pass (`World.guardEach`) instead of once per character (#700).
 - Creatures share one object shape, and idle creatures in sight walk every other tick: about half the idle-creature cost at 200 players (#702).
 - Interest: cell snapshots reuse their body list, settled cells are kept by place in the scanned square, and move rows live only in the cell snapshot (no per-tick map): about 16–20 % cheaper at 200 players (#706).
+## vNEXT — Every action has a picture, and the phone bar keeps clear of the ground below you
+
+- **Action icons:** the 80 actions that showed letters on the action bar and the controller diamonds now have pictures: 46 hand-painted icons (Ludo, 23 credits, owner-approved; sources and ledger in `assets/art/ludo/actionicons/v1/`, built into `src/action-icons-art.js` by `tools/art-pipeline/build_actionicons.py`), the game's own item icons where the action is about an item (a lute for Musicianship, a lockpick for Lockpicking), and three reticles (hostile, friendly, anyone) with a small mark for the targeting actions. Mapping in `src/action-icons.js`. `docs/controls/ACTION_COVERAGE.md` now lists none lettered.
+- **Phone bar:** on a phone held sideways with room (844×390 and wider) the bar folds to one row of six with the Last / Target / Self strip beside it and a **7–12** button; it now starts about 100 px below the player instead of just under their feet. Narrow phones keep two rows.
+- **Pets window** first opens clear of the bar, shorter if needed; **Say** moves off a controller's left diamond on a phone.
+- Tests: new `tests/keys-smoke/icons.py` (every catalogue action on the real bar, no lettered disc), `tests/keys-smoke/mobile.py` (folded bar, Pets window, Say). Emulated only; no real phone.
+## vNEXT — Hair stays under robes and cloaks; a tabard looks like a tabard in the world
+
+- Look (player-experience QA 2026-12-18): a character in a robe or a cloak keeps its own hair and hair colour in the world. The
+  whole-outfit sheets are rendered bald, so a man in the default hairstyle went bald under them. `drawPlayer3D` now draws the
+  player's own head piece over the outfit unless a helm covers it.
+- Look: a tabard over plain clothes is drawn as the tabard outfit in the world, as its icon and the paper doll show (it drew the
+  blacksmith's work apron).
+- Test: `tests/equipment-smoke/look.py` (run by `tests/equipment-smoke/run.py`), both bodies, items put on from the backpack.
+
+## vNEXT — Falls, hits, riding and polearm lunges are no longer cut off; Character window header fits on handhelds
+
+- Art: Death, Hit, Ride, RideRun and Polearm sheets get their own frame box (`clips.<name>.box` = width, height, anchor x, anchor y in
+  `tools/art-pipeline/configs/hero3d_v1.json`) and were re-rendered for every layer, both bodies, on the owner's PC (0 Ludo credits).
+  The other clips keep the 128 px cell. `h3Box` in `src/game.js` draws them.
+- UI: at Handheld size the Character window shows the name and title on two lines instead of cutting both off.
+- Art: the shepherd's crook has its own hooked backpack icon and paper doll painting (it borrowed the spear and the quarterstaff).
+## vNEXT — Winter snow no longer stalls walking outdoors
+
+- Hearthwake switched itself on at 00:00 UTC on 18 December. Walking outdoors while it ran was very slow. The cause was the snow on the ground: each time the ground cache scrolled, it repainted the snow on every tile of the cached layer (about 2,000 clipped draws a scroll at 1080p) instead of only on the strips that had just come into view. The snow now follows the same rule as the ground tiles (`hwGround(…, hit)` from `gcPaint`), so it stays pixel-identical while walking (`tests/perf/fps-smoke.py` compares the result with a full redraw).
+- Walking in Abeerdoom at 1080p, Chrome in the cloud (software canvas): the snow went from ~90 to ~20 extra image draws a frame. A frame that scrolls now costs about the same as with Winter snow off.
+- Streets stay readable under the snow (player-experience QA UX-04). Roads, plazas and dirt paths are trodden lanes now: only scattered patches of snow lie on them, a few more along their edges, so the cobbles and paths show through. The lawn beside a lane is partly covered, so the edge follows the snow's own ragged rim instead of the tile diamonds, and a slow noise breaks up the drift bands round town. No snow lies inside a building's footprint or under the gazebo, bandstand or market awnings. The cover is worked out once per map (`hwCover` in `src/hearthwake.js`), so drawing costs the same. `tests/hearthwake-smoke` checks it on the ground layer's pixels at the West Bank.
 
 ## v0.326 — Ground banks: every 8 m square of land holds a shared store of ore, wood and fish
 ## v0.327 — 8x8 gain squares and the daily keen hour (owner, 2026-12-18)

@@ -142,6 +142,8 @@ They were made with the throwaway script described in the rerun section.
 
 ## 5. Gaps (none blocks a merge)
 
+_Update 2026-12-18 (owner: "do ludo"): gaps 1–3 and the lettered actions (C5, 78 then 80) are closed in the follow-up PR: a folded one-row phone bar, the Pets window's first place, Say beside the diamond, and 46 Ludo paintings plus item icons for every action (`tests/keys-smoke/icons.py`, `mobile.py`)._
+
 1. **The phone bar covers part of the world** (C12, layout call for the owner). On an 844×390 screen, the two-row bar, its `Bind keys`
    / `Profile:` tabs and the Last / Target / Self strip take the lower middle of the screen. A creature 3–6 steps south-east of you
    is under them and cannot be tapped. Two suites had to tap elsewhere. Options:
