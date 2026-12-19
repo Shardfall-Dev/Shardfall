@@ -42,11 +42,12 @@ own copy also has `msg`, `why` and `own`. `playerPayload` and `selfPayload` carr
 horse waits beside it). Ships refuse a rider at the plank. Tests: `tests/server/unit/mounts.test.ts`, the mounts part of
 `tests/pet-smoke/run.py`.
 
-## Art (stand-in)
+## Art
 
-Until the riding renders land (UOR-5d, the owner's PC), a rider is drawn as the horse's own bestiary sheet with the rider's upper
-body in the saddle (`rideSeat`: the person is lifted to the saddle and clipped below the hips; `RIDE_ART` holds the three numbers).
-No new art, no Ludo.
+The riding renders are in (UOR-5d, #619 and 2026-12-19): a real-size Blender horse (`assets/bestiary/v1.3.0/horse.png` and the `horse_over` sheet for the far
+leg), and the rider drawn from the hero3d `Ride` and `RideRun` sheets in a proper riding seat (`rideSeat` in `src/mounts.js`). Every outfit, helmet, neck, belt,
+hair and piece layer has the two clips; since 2026-12-19 so do every weapon and shield (both bodies), so a rider keeps the sword in hand and the shield on the arm.
+Render: `build_hero3d.py --clips Ride,RideRun --weapons ... --shields ...` (weapon and shield jobs now include the two clips). `RIDE_ART` only matters for a horse type with no rider sheets.
 
 ## Later
 

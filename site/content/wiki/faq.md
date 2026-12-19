@@ -35,7 +35,19 @@ Each character's first hour of play every day is its keen hour: skills are three
 
 ## Can I change the keys?
 
-On a computer, yes: windows and spells have keyboard shortcuts, with your own bindings. Phones use touch controls.
+Yes. Every key, mouse button and controller button can be rebound in the Controls panel, keyboard shortcuts for windows and spells included: walking, running, targeting and every action. Any action can go on the action bar, and a setup can be saved as a profile and loaded again. Phones use touch controls, with the bar folded to one row when the phone is held sideways. See [Controls](controls.html).
+
+## I dropped something. How long does it stay?
+
+A dropped item lies on the ground as itself, with its own picture, and stays for an hour. Anyone can tap it to see what it is and pick it up. Bodies, ruins and cargo heaps keep their bag.
+
+## Where do rare decorations come from?
+
+Some turn up at fixed spots: kitchens, inns, libraries, chapels and the deepest level of every dungeon (each dungeon has its own). Only one lies at a spot at a time; after it is taken, another comes a day or a few days later.
+
+## How do I get on my horse?
+
+Tap or click your own horse twice, quickly, while you stand next to it. The Ride key works too.
 
 ## I attacked someone and became grey. Why?
 

@@ -1868,7 +1868,7 @@
     "costOverList": 0.68,
     "buybackMargin": -4.33
    },
-   "tested": false
+   "tested": true
   },
   {
    "id": "clasps",
@@ -8944,7 +8944,7 @@
     "costOverList": 0.56,
     "buybackMargin": -3.16
    },
-   "tested": false
+   "tested": true
   },
   {
    "id": "feast",
@@ -12105,6 +12105,72 @@
     "buybackOfOutput": 8,
     "costOverList": 0.64,
     "buybackMargin": -6.08
+   },
+   "tested": true
+  },
+  {
+   "id": "cape",
+   "out": "cape",
+   "name": "Cape",
+   "item": "Cape",
+   "skill": "tailoring",
+   "cat": "Armor",
+   "itemCat": "clothing",
+   "min": 12,
+   "diff": 27,
+   "station": "bench",
+   "tool": "sewkit",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "cloth",
+     "qty": 6,
+     "failLoss": 2,
+     "price": 2
+    }
+   ],
+   "prim": null,
+   "defMat": null,
+   "fixedMat": "cloth",
+   "sec": null,
+   "defSec": null,
+   "materials": [],
+   "secondary": [],
+   "chanceAtMin": 0.39,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.45,
+   "failLossShare": 0.25,
+   "seconds": 2,
+   "toolWear": 1,
+   "kg": 0.8,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5,
+    "omaxNormal": 25,
+    "omaxExceptional": 28
+   },
+   "makersMark": true,
+   "creatorRecorded": true,
+   "stack": false,
+   "npcSoldBy": [],
+   "npcPrice": 24,
+   "npcBuyback": 8,
+   "trade": true,
+   "nosell": false,
+   "basePrice": 24,
+   "buybackCap": 8,
+   "insc": null,
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 12,
+    "expectedPerSuccessGM": 12.08,
+    "listValueOfOutput": 24,
+    "buybackOfOutput": 8,
+    "costOverList": 0.5,
+    "buybackMargin": -4.08
    },
    "tested": true
   },
@@ -23509,7 +23575,7 @@
     "costOverList": 0.34,
     "buybackMargin": null
    },
-   "tested": false
+   "tested": true
   },
   {
    "id": "fn_stall_produce",
@@ -30704,7 +30770,7 @@
     "costOverList": 0.13,
     "buybackMargin": -4.29
    },
-   "tested": false
+   "tested": true
   },
   {
    "id": "insc_magery_34",

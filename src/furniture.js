@@ -143,6 +143,9 @@ F.WOODART = { fn_stool: 'stool', fn_crates: 'crates', fn_bench: 'plain_bench', f
   fn_table_long: 'long_table', fn_bottle_rack: 'bottle_rack', fn_settle: 'settle', fn_desk: 'desk', fn_bed: 'bed', fn_workbench: 'workbench',
   fn_table_trestle: 'trestle', fn_wardrobe: 'wardrobe', fn_armchair: 'armchair', fn_dresser: 'dresser', fn_strongbox: 'strongbox', fn_shield_display: 'shield_display',
   fn_trough: 'trough', fn_cart_wheel: 'cart_wheel', fn_dummy: 'dummy', fn_spinwheel: 'spinwheel', fn_loom: 'loom',
+  fn_table_round: 'round_table', fn_bench_garden: 'bench_garden', fn_bookcase: 'bookcase', fn_weapon_rack: 'weapon_rack', fn_bow_rack: 'bow_rack',
+  fn_notice_board: 'notice_board', fn_planter: 'planter', fn_hitching_rail: 'hitching_rail', fn_signpost: 'signpost', fn_herb_rack: 'herb_rack',
+  fn_hide_frame: 'hide_frame', fn_linen_press: 'linen_press', fn_cask_rack: 'cask_rack',   // 2026-12-19: the housing goods that kept a town painting in every wood
   fn_chair: ['chair_se', 'chair_sw', 'chair_nw', 'chair_ne'] };   // a painting per facing
 /* housing goods whose borrowed painting was not of the thing itself: one with no recorded wood is drawn in pine */
 F.PINEDEF = new Set(['fn_wardrobe', 'fn_dresser', 'fn_table_trestle', 'fn_armchair', 'fn_strongbox', 'fn_shield_display', 'fn_cart_wheel', 'fn_spinwheel', 'fn_loom']);
@@ -248,6 +251,51 @@ RARE.kill = (type, d, rng, winter) => {
 RARE.chest = (tier, rng) => (tier >= 2 && rng() < RARE.CH.chest ? make(pickOf(RARE.DUNGEON, rng)) : null);
 /* a dug treasure chest, by its map's level (1-5) */
 RARE.treasure = (lvl, rng) => { const c = RARE.CH.tmap[lvl] || 0; return c > 0 && rng() < c ? make(pickOf(RARE.DUNGEON, rng)) : null; };
+/* rare spawns (owner, 2026-12-19: "tam byly super rare spawny roznych rzeczy jak kosz z owocami"; docs/design/GROUND_ITEMS.md). As the old
+   game's daily rares: a few fixed spots in the towns' kitchens, inns, libraries, chapels and temples, and one deep in every dungeon, now and
+   then have a rare lying on the floor, free to whoever finds it first. A spot holds one at a time; once it is taken (or has lain
+   SPAWN.life unclaimed and crumbled) the spot waits SPAWN.again seconds before the next, and on a fresh start (a new world, a server
+   restart, a new offline game) each spot first waits a random part of SPAWN.first, so they never all appear at once. Town spots have
+   their own small finds (RARE.FINDS: drawn as their backpack picture wherever they lie, house floors included, so they need no furniture
+   art and lock down like any other item); a dungeon's spot has one of that dungeon's own rares. Offline the spots run on the wall clock
+   (game.js rsTick, saved), online on the server's (server/src/world/rarespots.ts, not saved: a restart rolls them afresh, as the old
+   game's rares came with its daily restart).
+   FINDS rows: [id, name, kg, flavour]; their 64 px icons are painted by tools/rares/paint_finds.py (assets/backpack-icons/v1.0.13). */
+RARE.FINDS = [
+  ['rare_fruit_basket', 'Fruit basket', 3, 'Apples, pears and a bunch of grapes, heaped in a wicker basket somebody forgot. They never seem to go soft.'],
+  ['rare_dusty_wine', 'Dusty wine bottles', 4, 'Three bottles from the back of a cellar. The labels have faded past reading.'],
+  ['rare_book_stack', 'Stack of old books', 6, 'Nobody has opened them in years. The top one is held shut by a candle stub.'],
+  ['rare_forgotten_pan', 'Forgotten frying pan', 3, 'Two eggs, fried hard long ago, still in the pan.'],
+  ['rare_skull_candle', 'Skull candle', 2, 'A yellowed skull with a candle melted onto its crown. It still lights.'],
+  ['rare_dried_flowers', 'Vase of dried flowers', 3, 'Flowers left at a shrine and dried where they stood.']];
+RARE.FIND_BY = {};
+for (const [id, n, kg, flavor] of RARE.FINDS) {
+  RARE.FIND_BY[id] = { id, n };
+  SF.ITEMS[id] = { id, n, kg, cat: 'furniture', trade: true, nosell: true, rare: true, find: true, flavor: flavor + ' (A rare: found, never made, never sold by a keeper.)' };
+  SF.PRICES[id] = 0;
+}
+RARE.isFind = it => !!(it && RARE.FIND_BY[typeof it === 'string' ? it : it.id]);
+/* the spots: [id, x, y, pool]. pool: a find's id, or 'dg:' + a dungeon's rare source (RARE.POOL). Every spot stands on open floor inside
+   its building or on its dungeon's deepest level (tests/server/unit/rarespots.test.ts walks the world's collision for each). */
+RARE.SPOTS = [
+  ['ab_kitchens', 269.5, 1023.5, 'rare_fruit_basket'], ['ab_provisions', 437.5, 1020.5, 'rare_fruit_basket'], ['ab_stores', 291.5, 1023.5, 'rare_fruit_basket'],
+  ['mynoc_supply', 1414.5, 372.5, 'rare_fruit_basket'], ['vespar_supply', 1882.5, 734.5, 'rare_fruit_basket'], ['quay_provisioner', 97.5, 325.5, 'rare_fruit_basket'],
+  ['ab_lute_inn', 421.5, 875.5, 'rare_dusty_wine'], ['ab_kingsrest_inn', 392.5, 1068.5, 'rare_dusty_wine'], ['ab_gull_inn', 423.5, 1097.5, 'rare_dusty_wine'],
+  ['ab_lantern_inn', 557.5, 873.5, 'rare_dusty_wine'], ['mynoc_inn', 1380.5, 369.5, 'rare_dusty_wine'], ['skara_inn', 843.5, 849.5, 'rare_dusty_wine'], ['moon_inn', 2356.5, 908.5, 'rare_dusty_wine'],
+  ['moon_library', 2320.5, 742.5, 'rare_book_stack'], ['ab_scribe', 573.5, 1037.5, 'rare_book_stack'], ['moon_mage', 2370.5, 834.5, 'rare_book_stack'],
+  ['ab_office', 391.5, 949.5, 'rare_book_stack'], ['ab_council', 267.5, 951.5, 'rare_book_stack'], ['moon_observatory', 2342.5, 648.5, 'rare_book_stack'],
+  ['ab_drawbridge_inn', 447.5, 975.5, 'rare_forgotten_pan'], ['mynoc_bunkhouse', 1387.5, 359.5, 'rare_forgotten_pan'], ['ab_barracks', 339.5, 949.5, 'rare_forgotten_pan'], ['vespar_fishhall', 1909.5, 774.5, 'rare_forgotten_pan'],
+  ['ab_mausoleum', 301.5, 816.5, 'rare_skull_candle'], ['ab_chapel', 301.5, 848.5, 'rare_skull_candle'], ['ab_mortar', 522.5, 995.5, 'rare_skull_candle'],
+  ['ab_temple', 557.5, 967.5, 'rare_dried_flowers'], ['ab_healer_w', 423.5, 917.5, 'rare_dried_flowers'], ['ab_mercy', 533.5, 995.5, 'rare_dried_flowers'],
+  ['moon_reagents', 2334.5, 918.5, 'rare_dried_flowers'], ['quay_apothecary', 80.5, 325.5, 'rare_dried_flowers'],
+  ['dg_bell', 36.5, 541.5, 'dg:bell'], ['dg_deep', 234.5, 1451.5, 'dg:deep'], ['dg_keep', 545.5, 1455.5, 'dg:keep'],
+  ['dg_maw', 2545.5, 1450.5, 'dg:maw'], ['dg_crypt', 2548.5, 1253.5, 'dg:crypt'], ['dg_wyrm', 2462.5, 1157.5, 'dg:wyrm']];
+RARE.SPOT_BY = {}; for (const s of RARE.SPOTS) RARE.SPOT_BY[s[0]] = s;
+/* seconds: the first wait after a fresh start, the wait after one is taken or crumbles, how long one lies unclaimed */
+RARE.SPAWN = { first: [300, 86400], again: [86400, 259200], life: 86400, every: 10, name: 'rare find' };
+RARE.spotWait = (first, rng) => { const w = first ? RARE.SPAWN.first : RARE.SPAWN.again; return Math.round(w[0] + rng() * (w[1] - w[0])); };
+/* the item a spot puts down now */
+RARE.spotItem = (spot, rng) => { const p = spot[3]; return make(p.startsWith('dg:') ? pickOf(RARE.POOL[p.slice(3)] || RARE.DUNGEON, rng) : p); };
 SF.RARES = RARE;
 SF.FURN = F;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

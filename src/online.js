@@ -309,7 +309,7 @@ function onGmEventsHtml(G) {
     ${e.groups.map(g => `<div class="ccnote">${onEsc(g.id)}: ${g.alive}/${g.spawned} ${onEsc(g.name || g.type)}${g.loot ? ' (with loot)' : ''} at ${Math.round(g.x)}, ${Math.round(g.y)} ${ev && g.alive ? ccBtn('on-evdespawn', 'Despawn', { ev: e.id, g: g.id }, 'sm') : ''}</div>`).join('')}
     ${e.heralds.map(h => `<div class="ccnote">${onEsc(h.id)}: ${onEsc(h.name)}: “${onEsc(h.line)}”${h.every ? ' every ' + h.every + ' s' : ''} ${ev ? ccBtn('on-evhgone', 'Remove', { ev: e.id, h: h.id }, 'sm') : ''}</div>`).join('')}
     ${e.decor.map(d => `<span class="ccnote">${onEsc(d.kind.replace(/^td_/, '').replace(/_/g, ' '))} ${ev ? ccBtn('on-evdgone', '×', { ev: e.id, d: d.id }, 'sm') : ''}</span>`).join(' ')}
-    ${ev ? `<form class="onform" data-f="evspawn" data-ev="${e.id}">${onField('on-evtype-' + e.id, 'Creature (species id, e.g. orc, skeleton)', 'text', 'maxlength="64" autocomplete="off"')}${onField('on-evn-' + e.id, 'How many (1-20)', 'number', 'min="1" max="20" value="1"')}${onField('on-evname-' + e.id, 'Name shown (optional)', 'text', 'maxlength="48" autocomplete="off"')}${at('on-evat-' + e.id)}${admin ? onField('on-evloot-' + e.id, 'With loot: the reason (admin; blank: no loot)', 'text', 'maxlength="500" autocomplete="off"') : ''}<button class="ccb sm" type="submit">Spawn group</button></form>
+    ${ev ? `<form class="onform" data-f="evspawn" data-ev="${e.id}">${onField('on-evtype-' + e.id, 'Creature (species id, e.g. orc, skeleton)', 'text', 'maxlength="64" autocomplete="off"')}${onField('on-evn-' + e.id, 'How many (1-20)', 'number', 'min="1" max="20" value="1"')}${onField('on-evname-' + e.id, 'Name shown (optional)', 'text', 'maxlength="48" autocomplete="off"')}${onField('on-evhue-' + e.id, 'Rare coat (optional, a tameable animal: ' + Object.keys(SF_RAREHUES.HUES).join(', ') + '); a player may tame it', 'text', 'maxlength="16" autocomplete="off"')}${at('on-evat-' + e.id)}${admin ? onField('on-evloot-' + e.id, 'With loot: the reason (admin; blank: no loot)', 'text', 'maxlength="500" autocomplete="off"') : ''}<button class="ccb sm" type="submit">Spawn group</button></form>
     <form class="onform" data-f="evherald" data-ev="${e.id}"><div class="ccfield"><label class="cclab" for="on-evh-${e.id}">Herald</label><select id="on-evh-${e.id}"><option value="">A new herald</option>${e.heralds.map(h => `<option value="${onEsc(h.id)}">${onEsc(h.id + ' ' + h.name)}</option>`).join('')}</select></div>${onField('on-evhname-' + e.id, 'New herald\'s name', 'text', 'maxlength="48" autocomplete="off"')}${onField('on-evline-' + e.id, 'Line', 'text', 'maxlength="160" autocomplete="off"')}${onField('on-evevery-' + e.id, 'Again every (s; 0 once)', 'number', 'min="0" max="900" value="0"')}${at('on-evhat-' + e.id)}<button class="ccb sm" type="submit">Cry</button></form>
     <form class="onform" data-f="evdecor" data-ev="${e.id}"><div class="ccfield"><label class="cclab" for="on-evkind-${e.id}">Prop</label><select id="on-evkind-${e.id}">${ON_GM_DECOR.map(k => `<option value="${k}">${k.replace(/^td_/, '').replace(/_/g, ' ')}</option>`).join('')}</select></div>${at('on-evdat-' + e.id)}<button class="ccb sm" type="submit">Set out</button></form>` : ''}
     ${admin ? `<form class="onform" data-f="evchest" data-ev="${e.id}">${onField('on-evitems-' + e.id, 'Chest items (e.g. gold 500, katana 1)', 'text', 'maxlength="400" autocomplete="off"')}${onField('on-evcname-' + e.id, 'Chest name (optional)', 'text', 'maxlength="48" autocomplete="off"')}${onField('on-evwhy-' + e.id, 'Reason (in the journal)', 'text', 'maxlength="500" autocomplete="off"')}${at('on-evcat-' + e.id)}<button class="ccb sm" type="submit">Set out chest</button></form>` : ''}</div>`;
@@ -457,6 +457,7 @@ async function onSubmit(form) {
     if (f === 'evstart') { const n = v('on-evnew').trim(); if (n.length < 3) throw { message: 'Name the event.' }; await onApi('POST', '/api/gm/events', { name: n }); ON.msg = 'Event started.'; return onLoadGm(); }   // SBX-8
     if (f === 'evspawn') { const ev = form.dataset.ev, why = v('on-evloot-' + ev).trim(), b = Object.assign({ eventId: ev, type: v('on-evtype-' + ev).trim(), count: Math.max(1, Math.min(20, +v('on-evn-' + ev) || 1)) }, onGmAt(v('on-evat-' + ev)));
       if (v('on-evname-' + ev).trim()) b.name = v('on-evname-' + ev).trim(); if (why) { b.loot = 'normal'; b.reason = why; }
+      { const hue = v('on-evhue-' + ev).trim().toLowerCase(); if (hue) { if (!SF_RAREHUES.ok(b.type, hue)) throw { message: `A ${b.type || 'creature'} can wear: ${SF_RAREHUES.eligible(SF, b.type) ? SF_RAREHUES.list(b.type).join(', ') : 'no rare coat'}.` }; b.hue = hue; } }   // owner 12-19: a rare coat for an event (shared/rarehues.js)
       const r = await onApi('POST', '/api/gm/events/spawn', b); ON.msg = `Group ${r.group}: ${r.spawned} raised.`; return onLoadGm(); }
     if (f === 'evherald') { const ev = form.dataset.ev, h = v('on-evh-' + ev), b = { eventId: ev, line: v('on-evline-' + ev).trim(), every: Math.max(0, +v('on-evevery-' + ev) || 0) };
       if (!b.line) throw { message: 'Write the line.' }; if (h) b.herald = h; else { Object.assign(b, onGmAt(v('on-evhat-' + ev))); if (v('on-evhname-' + ev).trim()) b.name = v('on-evhname-' + ev).trim(); }
@@ -1233,7 +1234,7 @@ const OW_ACTIONS = new Set(['sprint', 'map', 'mapfit', 'mapall', 'scrclose', 'ro
    the lesson length) or already speaks to the server itself when online (ships: src/ships.js shipOn*; vendors: src/vendors-ui.js vnSend).
    The click filter below holds every action it does not know, so these never ran online: no ship could be placed, no vendor hired or
    bought from, no book or dye tub opened, and a phone could not speak. A new online-aware button goes here (or into its own set). */
-const OW_PAGE_ACTS = new Set(['padl', 'pf', 'speak', 'ctkind', 'trto', 'skview', 'skgrp', 'bagstyle', 'chardetails', 'csub', 'jtab', 'ipclose', 'ipcmp', 'ipmore', 'kbset', 'kbclear', 'kbreplace', 'qbstart', 'kbcancel', 'kbcat', 'kbsprint', 'kbresetcat', 'kbreset', 'dsread',
+const OW_PAGE_ACTS = new Set(['padl', 'abbars', 'pf', 'speak', 'ctkind', 'trto', 'skview', 'skgrp', 'bagstyle', 'chardetails', 'csub', 'jtab', 'ipclose', 'ipcmp', 'ipmore', 'kbset', 'kbclear', 'kbreplace', 'qbstart', 'kbcancel', 'kbcat', 'kbsprint', 'kbresetcat', 'kbreset', 'dsread',
   'dtub', 'bopen', 'bgo', 'dgwear', 'dgoff', 'kopen',   // CRAFT-09: opening a potion keg (the pours and draws are OW_KEG_ACTS)
     // SBX-6: disguise kits (src/disguise-ui.js sends item { op: 'disguise' | 'undisguise' } itself)
     // UOR-1c / UOR-9b: opening a dye tub or a book, turning its pages (the writes are OW_DYEBOOK_ACTS)
@@ -1246,7 +1247,7 @@ const OW_OPTIONS = new Set(['optgore', 'names', 'zoom', 'mute', 'music', 'mirror
 /* online item UI (Server Items v1): panels and views that only draw are allowed; item changes are sent to the server */
 const OW_UI = new Set(['tfmore', 'bag', 'gear', 'eqwin', 'eqclose', 'eqsel', 'bagfilter', 'bagsort', 'bagclear', 'baginspect', 'close', 'tab', 'gearart', 'page', 'assign', 'setslot', 'gqtrack', 'gqrechide']);   // gqtrack / gqrechide: tracking a quest is this page's own (MP-05-10)   // page, assign, setslot: the hotbar (MP-05-03), kept by the server since MP-05-03b (owHotbarSync)
 const OW_ITEM_ACTS = new Set(['equip', 'uneq', 'drop', 'take', 'takeall', 'split', 'mergekind', 'bagmerge', 'useitem', 'bandother', 'slot']);   // useitem / bandother / slot: bandages, potions and food (MP-05-03)
-const OW_COUNTER_ACTS = new Set(['depgold', 'dep', 'depeq', 'wd', 'buy', 'sell', 'train', 'gqacc', 'gqclaim', 'gqmore', 'qaccept', 'qwick', 'qturn', 'notewrite', 'notecash', 'stablein', 'stableout', 'packbuy', 'nrepair', 'wotake', 'wofill']);   // wotake / wofill: crafting work orders (SBX-3)   // nrepair: a paid repair at a crafting keeper (gold sinks, SF.NPC_REPAIR)   // packbuy: a pack animal (UOR-5b)   // stablein / stableout: the stable (UOR-5a)   // notewrite / notecash: bank notes (UOR-1a)   // gq*: the quest buttons (MP-05-10)   // the game's bank, shop and lesson buttons (Server Economy v1, Server Trainers v1)
+const OW_COUNTER_ACTS = new Set(['depgold', 'dep', 'depeq', 'wd', 'buy', 'sell', 'train', 'gqacc', 'gqclaim', 'gqmore', 'qaccept', 'qwick', 'qturn', 'notewrite', 'notecash', 'stablein', 'stableout', 'stabledeed', 'stabledeedout', 'packbuy', 'nrepair', 'wotake', 'wofill']);   // wotake / wofill: crafting work orders (SBX-3)   // nrepair: a paid repair at a crafting keeper (gold sinks, SF.NPC_REPAIR)   // packbuy: a pack animal (UOR-5b)   // stablein / stableout: the stable (UOR-5a)   // notewrite / notecash: bank notes (UOR-1a)   // gq*: the quest buttons (MP-05-10)   // the game's bank, shop and lesson buttons (Server Economy v1, Server Trainers v1)
 const OW_COUNTER_REACH = 4;   // game.js atCounter; the server allows half a tile more for latency   // Space arms on a creature (or stands down); Escape clears the selection
 function owEnter(L, w) {
   if (P) { L.note = 'An offline game is open in this tab. Reload the page to play online.'; return false; }
@@ -1270,10 +1271,10 @@ function owEnter(L, w) {
   ecoSpecies();   // the wildlife species the server may send (deer, hare, bear) have their art data
   ents.unshift(P); P.sw = SF.newSwing(); P.movedAt = -99; P.drawn = false;
   P.hp = you.hp ?? P.hp; P.ghost = !!you.ghost; P.armed = false; owGhSelf(you);
-  P.mount = typeof you.rd === 'string' && MON[you.rd] ? { type: you.rd } : null; if (typeof rideHud === 'function') rideHud();   // UOR-5c: in the saddle since the last session
+  P.mount = typeof you.rd === 'string' && MON[you.rd] ? { type: you.rd, ...(SF_RAREHUES.ok(you.rd, you.rh) ? { hue: you.rh } : {}) } : null; if (typeof rideHud === 'function') rideHud();   // UOR-5c: in the saddle since the last session
   ONW = { L, ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), lore: !!(w.authoritative && w.authoritative.lore), track: !!(w.authoritative && w.authoritative.track), locks: !!(w.authoritative && w.authoritative.locks), bard: !!(w.authoritative && w.authoritative.bard), theft: !!(w.authoritative && w.authoritative.theft), trading: !!(w.authoritative && w.authoritative.trade), voyages: !!(w.authoritative && w.authoritative.voyages), partyOn: !!(w.authoritative && w.authoritative.party), guildOn: !!(w.authoritative && w.authoritative.guild), bannerOn: !!(w.authoritative && w.authoritative.banner), boardOn: !!(w.authoritative && w.authoritative.board), guild: null, ginv: null, gdir: null, party: null, pinv: null, pstat: new Map(), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0, sl: you.sl || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
     remotes: new Map(), hbTick: 0, hbSent: '', corrections: 0, lastErr: 0, acked: you.ack, notice: w.notice, viewRadius: w.world.viewRadius };
-  ONW.hbSent = JSON.stringify(P.hotbar.slice(0, ONP.HOTBAR_SLOTS || 12).map(owSlotNorm));   // MP-05-03b: what the server holds now
+  ONW.hbSent = JSON.stringify(owHotbarSlots());   // MP-05-03b: what the server holds now
   hsSetAll(w.houses);   // MP-08h-02: the realm's houses, built from the town kit (src/housing-ui.js)
   $('#cc').hidden = true; document.body.classList.add('online'); owBar(); STEPPER.reset(); try { SFXA.inWorld(); } catch (e) { }
   log(w.authoritative && w.authoritative.economy ? 'Welcome to Anniabreen, online. The server decides where everyone walks, what the wildlife does, every blow, every item and every coin. ' + (w.authoritative.crafting ? 'Trading between players is not online yet.' : 'Trading between players and crafting are not online yet.') : w.authoritative && w.authoritative.items ? 'Welcome to Anniabreen, online. The server decides where everyone walks, what the wildlife does, every blow and every item. Banks, shops and trading are not online yet.' : w.authoritative && w.authoritative.combat ? 'Welcome to Anniabreen, online. The server decides where everyone walks, what the wildlife does and every blow. Items, loot and trading are not online yet.' : w.authoritative && w.authoritative.creatures ? 'Welcome to Anniabreen, online. The server decides where everyone walks and what the wildlife does. Combat, items and trading are not online yet: creatures may stalk you, but cannot attack.' : 'Welcome to Anniabreen, online. Walking is decided by the server; creatures, combat, items and trading are not online yet.', '#ffe08a');
@@ -1419,12 +1420,12 @@ function owMessage(m) {
       if (p.summon && p.owner) { owSummonEnter(p, now); return; }   // MP-05-06b: a summon (yours, or someone else's)
       if (!MON[p.type]) return;
       if (p.owner) { owPetEnter(p, now); return; }   // MP-05-07: a tamed pet (yours, or someone else's)
-      const e = { kind: 'mon', online: true, id: 1e6 + p.nid, nid: p.nid, type: p.type, name: p.name || MON[p.type].n, x: p.x, y: p.y, sect: p.sect, speed: p.speed, hp: p.hp, max: p.max, state: 'idle', buf: [[now, p.x, p.y, p.sect, p.speed]] };
+      const e = { kind: 'mon', online: true, id: 1e6 + p.nid, nid: p.nid, type: p.type, ...(SF_RAREHUES.ok(p.type, p.hue) ? { hue: p.hue } : {}), name: p.name || MON[p.type].n, x: p.x, y: p.y, sect: p.sect, speed: p.speed, hp: p.hp, max: p.max, state: 'idle', buf: [[now, p.x, p.y, p.sect, p.speed]] };
       W.remotes.set(p.nid, e); ents.push(e); W.creatures = (W.creatures || 0) + 1; owBar();
       if (typeof p.say === 'string' && p.say) { e.state = 'tele'; e.st = GT; e.atkSt = GT; e.atkRow = e.sect || 0; e.mode = 'melee'; e.recUntil = GT + ((MON[p.type] && MON[p.type].tele) || .6) + 2; try { say(e, p.say); monSound(e, 'idle'); } catch (er) { } }   // MP-04-04c: out of hiding with a shout ('Ambush!'), its blow already winding up (game.js aiMon)
       return;
     }
-    const e = { kind: 'remote', id: 'r' + p.nid, nid: p.nid, characterId: p.characterId, name: p.name, form: OW_FORM(p.form), title: p.title, look: CR.normalizeLook(p.appearance || {}), equip: Object.assign(emptyEquip(), p.equip || {}), ghost: !!p.ghost, gh: !!p.gh, gd: !!p.gd, mount: typeof p.rd === 'string' && MON[p.rd] ? p.rd : null, g: Number.isSafeInteger(p.g) ? p.g : 0, ga: typeof p.ga === 'string' ? p.ga.slice(0, 4) : '', bs: OW_BS[p.bs] || '', sc: OW_STD_TOWN[p.sc] ? p.sc : '', noto: SF_LAW.LONG[p.noto] || 'innocent',   // MP-08c: guild and abbreviation   // the PvP law: grey or red (docs/design/PVP_LAW.md)
+    const e = { kind: 'remote', id: 'r' + p.nid, nid: p.nid, characterId: p.characterId, name: p.name, form: OW_FORM(p.form), title: p.title, look: CR.normalizeLook(p.appearance || {}), equip: Object.assign(emptyEquip(), p.equip || {}), ghost: !!p.ghost, gh: !!p.gh, gd: !!p.gd, mount: typeof p.rd === 'string' && MON[p.rd] ? p.rd : null, mountHue: typeof p.rd === 'string' && SF_RAREHUES.ok(p.rd, p.rh) ? p.rh : undefined, g: Number.isSafeInteger(p.g) ? p.g : 0, ga: typeof p.ga === 'string' ? p.ga.slice(0, 4) : '', bs: OW_BS[p.bs] || '', sc: OW_STD_TOWN[p.sc] ? p.sc : '', noto: SF_LAW.LONG[p.noto] || 'innocent',   // MP-08c: guild and abbreviation   // the PvP law: grey or red (docs/design/PVP_LAW.md)
       x: p.x, y: p.y, sect: p.sect, speed: p.speed, hp: 1, max: 1, buf: [[now, p.x, p.y, p.sect, p.speed]] };
     W.remotes.set(p.nid, e); ents.push(e); owBar();
   } else if (m.type === 'combat') owCombat(p);
@@ -2046,8 +2047,12 @@ function owRemainsEnter(p, now) {
   if (p.chest) return owChestEnter(p);   // MP-05-09b: an open chest's loot: the chest itself is drawn, not remains
   if (p.ship) return shipOnEnter(p, now);   // UOR-6 step 2: a player ship (src/ships.js); her hold is these remains' contents
   const W = ONW, cont = SF.newContainer(p.pile ? 'pile' : 'corpse'); cont.items = [];   // MP-03-03: the contents come only when opened
-  const e = { kind: 'corpse', online: true, full: !!p.full, opened: false, nid: p.nid, id: 2e6 + p.nid, x: p.x, y: p.y, sect: p.sect || 0, name: p.ownerName ? p.ownerName + "'s body" : p.name, mon: p.mon || null, pile: !!p.pile,
-    mine: !!(p.owner && p.owner === W.charId), owner: p.owner || null, cont, expires: GT + (p.left || 600), t0: GT - 1, skinned: !!p.carved || !p.mon, speed: 0, buf: [[now, p.x, p.y, p.sect || 0, 0]] };
+  /* a person's body lies as them (src/corpses.js): the figure the server kept (fig: body, appearance, worn items), or for a townsperson the look their id gives */
+  let gear = null; if (!p.mon && !p.pile) { try {
+    if (p.fig) gear = SF.GEAR.snapshot({ equip: Object.assign(emptyEquip(), p.fig.eq || {}), look: CR.normalizeLook(p.fig.ap || { body: p.fig.b === 'female' ? 'female' : 'male' }) });
+    else if (p.owner && SF.GEAR.npcLook) gear = SF.GEAR.snapshot({ equip: emptyEquip(), look: SF.GEAR.npcLook(p.owner, null) }); } catch (x) { gear = null; } }
+  const e = { kind: 'corpse', online: true, full: !!p.full, gear, opened: false, nid: p.nid, id: 2e6 + p.nid, x: p.x, y: p.y, sect: p.sect || 0, name: p.ownerName ? p.ownerName + "'s body" : p.name, mon: p.mon || null, pile: !!p.pile,
+    mine: !!(p.owner && p.owner === W.charId), owner: p.owner || null, cont, one: Array.isArray(p.one) ? p.one : null, expires: GT + (p.left || 600), t0: GT - 1, skinned: !!p.carved || !p.mon, speed: 0, buf: [[now, p.x, p.y, p.sect || 0, 0]] };
   W.remotes.set(p.nid, e); ents.unshift(e);
 }
 /* MP-03-03: everyone in view hears only whether something lies there (full: the glint); what lies there comes to those who opened
@@ -2057,6 +2062,7 @@ function owRemainsItems(p) {
   if (e && e.kind === 'ship') return shipOnHold(e, p);   // UOR-6: a ship's hold
   if (!e || e.kind !== 'corpse') return;
   if (p.full !== undefined) e.full = !!p.full;
+  if (p.full !== undefined || p.one !== undefined) e.one = Array.isArray(p.one) ? p.one : null;   // ground items: the lone thing lying there (game.js groundOne)
   if (Array.isArray(p.items)) { e.cont.items = p.items.map(owItem); e.opened = true; } else if (!e.full) e.cont.items = [];
   e.cont.ver = (e.cont.ver || 0) + 1;
   if (p.open && (W.opening === p.nid || p.chest)) { W.opening = 0; if (P.ghost || dist(e, P) > 3) return; P.lootOpen = e; openPanel('loot'); try { sndAt('loot.rummage', e); } catch (x) { } return; }
@@ -2261,7 +2267,7 @@ function owTrapPanel() {
 }
 PANELS.bwtraps = owTrapPanel;
 Object.assign(window.__SF, { owTrapPanel, owTrapNews, owTrapNear });
-Object.assign(window.__SF, { owStdPanel, owStdNews, owStdCarrier, owStdOnw: o => { ONW = o; } });   // for the browser suites (a page only fools itself: the server decides)
+Object.assign(window.__SF, { owStdPanel, owStdNews, owStdCarrier, owStdOnw: o => { ONW = o; }, owHotbarSync, ONP });   // for the browser suites (a page only fools itself: the server decides)
 function owStdOpen(at) { const W = ONW; if (!W || !W.bannerOn) return log('The banner war is not open on this server.', '#ffb070'); W.stdAt = at; openPanel('bwstd'); }
 function owBannerOpen(stone) {
   const W = ONW; if (!W || !W.bannerOn) return log('The banner war is not open on this server.', '#ffb070');
@@ -2624,8 +2630,11 @@ function owSlotNorm(s) {
   if (s && s.k === 'eq') return typeof s.id === 'string' && /^[a-z0-9_.]{1,40}$/.test(s.id) && typeof s.ref === 'string' && EQ_UUID.test(s.ref) ? { k: 'eq', id: s.id, ref: s.ref } : null;   // controls C7: one item, by the server's id
   return s && (s.k === 'item' || s.k === 'spell' || s.k === 'act') && typeof s.id === 'string' && /^[a-z0-9_.]{1,40}$/.test(s.id) ? { k: s.k, id: s.id } : null;
 }
+function owHotbarSlots() {   // the main bar's twelve always; the extra bars' slots (13-48) only up to the last one in use
+  const slots = (P.hotbar || []).slice(0, ONP.HOTBAR_SLOTS || 12).map(owSlotNorm); while (slots.length > 12 && !slots[slots.length - 1]) slots.pop(); return slots;
+}
 function owHotbarSync() {
-  const slots = (P.hotbar || []).slice(0, ONP.HOTBAR_SLOTS || 12).map(owSlotNorm), j = JSON.stringify(slots);
+  const slots = owHotbarSlots(), j = JSON.stringify(slots);
   if (j === ONW.hbSent) return;
   if (owSend('hotbar', { slots })) ONW.hbSent = j;
 }
@@ -2666,6 +2675,15 @@ function owUseNews(p, a, t) {
   if (p.msg) log(p.msg, /fail|wasted|needs|gone|no longer|died|slip|strange|before you/.test(p.msg) ? '#ffb070' : '#9fe0a8');
   refreshHud();
 }
+/* ground items (src/rules.js SF.GROUND): a lone thing on the ground is picked up whole; the server checks reach and rights as for any take */
+function owPickUp(e) {
+  if (P.ghost) return log('Ghosts cannot handle items.', '#ffb070');
+  if (dist(e, P) > 2.2) return log('Walk next to it to pick it up.');
+  owItemCmd('takeall', { from: e.nid }); try { snd('loot.rummage'); } catch (x) { }
+}
+/* a player's tap, click or Interact on remains: one thing lying alone is picked up at once (ground items, owner 2026-12-19), anything else opens;
+   owOpenRemains stays the plain open (the loot window), for one-thing piles too */
+function owTouchRemains(e) { return typeof groundOne === 'function' && groundOne(e) ? owPickUp(e) : owOpenRemains(e); }
 /* tapping remains beside you opens them (the server checks the distance and ownership when you look inside, and again when you take) */
 function owOpenRemains(e) {
   if (P.ghost) return log('Ghosts cannot handle items.', '#ffb070');
@@ -2844,8 +2862,8 @@ function owTheftNews(p, me) {
    commanded as the game's own pet (kind 'pet': the blue ring, the Follow / Stay / Dismiss panel, "Pets attack" on a creature),
    someone else's as a creature with its owner's name. Taming, every order and every blow are the server's. */
 function owPetEnter(p, now) {
-  const W = ONW, mine = p.owner === W.charId, n = MON[p.type].n;
-  const e = { kind: mine ? 'pet' : 'mon', online: true, id: 1e6 + p.nid, nid: p.nid, type: p.type, name: mine ? 'your ' + n : (p.ownerName || 'someone') + "'s " + n, ownedBy: p.owner,
+  const W = ONW, mine = p.owner === W.charId, hue = SF_RAREHUES.clean(p.type, p.hue), n = SF_RAREHUES.name(hue, MON[p.type].n);   // owner 12-19: a rare coat
+  const e = { kind: mine ? 'pet' : 'mon', online: true, id: 1e6 + p.nid, nid: p.nid, type: p.type, ...(hue ? { hue } : {}), name: mine ? 'your ' + n : (p.ownerName || 'someone') + "'s " + n, ownedBy: p.owner,
     order: p.order || 'follow', loyal: p.loyal, x: p.x, y: p.y, sect: p.sect, speed: p.speed, hp: p.hp, max: p.max, state: 'idle', buf: [[now, p.x, p.y, p.sect, p.speed]] };
   W.remotes.set(p.nid, e); ents.push(e); if (mine && W.tamedNid === p.nid) { W.tamedNid = 0; P.sel = e; } owBar();
 }
@@ -2909,7 +2927,9 @@ function owPetNews(p, t) {
   if (p.ph === 'treated') { P.task = null; if (p.cured && t) floater(t.x, t.y, 'cured', '#7ee08a'); if (p.msg) log(p.msg, p.amt || p.cured ? '#7ee08a' : undefined); return; }
   if (p.ph === 'lore') { if (!p.ok) return log('You can\'t think of anything you know offhand.', '#a8a8a8');
     const r = v => p.exact ? v : v + '±5', diet = { meat: 'eats meat', fish: 'eats fish', veg: 'grazes on plants', any: 'eats anything' }[p.diet] || 'cannot be fed';
-    log(`${cap1(p.name || nm)}: health ${p.hp}/${p.max}, STR ${r(p.str)}, DEX ${r(p.dex)}, armor ${p.armor}; ${diet}; ${p.min === null || p.min === undefined ? 'cannot be tamed' : 'tamable from ' + Number(p.min).toFixed(1)}${p.loyal !== undefined ? '; seems ' + loyaltyWord({ loyal: p.loyal }) : ''}${typeof p.grow === 'string' ? '; ' + p.grow : ''}.`, '#e8d8b0'); return; }
+    log(`${cap1(p.name || nm)}: health ${p.hp}/${p.max}, STR ${r(p.str)}, DEX ${r(p.dex)}, armor ${p.armor}; ${diet}; ${p.min === null || p.min === undefined ? 'cannot be tamed' : 'tamable from ' + Number(p.min).toFixed(1)}${p.loyal !== undefined ? '; seems ' + loyaltyWord({ loyal: p.loyal }) : ''}${typeof p.grow === 'string' ? '; ' + p.grow : ''}.`, '#e8d8b0');
+    if (typeof p.grade === 'string' && p.base) log(`Its build: ${p.grade}; it starts with health ${p.base.hp}, fighting ${p.base.atk}, defence ${p.base.def}, blows ${(p.base.dmg || []).join('-')}.`, '#e8d8b0');   // owner 12-19: its quality grade (SK.PET_QUALITY)
+    { const hl = t && SF_RAREHUES.lore(SF_RAREHUES.clean(t.type, t.hue)); if (hl) log(hl, '#ffe08a'); } return; }
   if (p.ph === 'herd') { if (!p.ok) return log('You don\'t seem to be able to persuade that to move.', '#a8a8a8'); if (t) floater(t.x, t.y, 'herded', '#c8e0ff'); log(`The ${MON[p.type] ? MON[p.type].n : 'animal'} is herded toward the spot.`, '#c8e0ff'); }
 }
 /* MP-05-07b: Treat, Feed, Animal Lore and Herding on the selected creature (the offline abilities pick by tap; online the selection
@@ -3130,6 +3150,8 @@ function owCounterAct(a, d) {
   if (a === 'notewrite') { const el = document.getElementById('notegold'), n = el ? Math.floor(+el.value) : 0; if (!(n >= SF.NOTE.MIN && n <= SF.NOTE.MAX)) return log(`A note is written for ${SF.goldText(SF.NOTE.MIN)} to ${SF.goldText(SF.NOTE.MAX)} gold.`, '#ffb070'); NOTE_UI.v = n; send({ op: 'note', qty: n }); try { snd('ui.page'); } catch (x) { } return; }   // UOR-1a: the server writes it from the bank
   if (a === 'stablein') { const nid = +d.p; if (Number.isSafeInteger(nid) && nid > 0) send({ op: 'stable', pet: nid }); return; }   // UOR-5a: the server checks the pet, the slots and the fee
   if (a === 'stableout') { if (typeof d.id === 'string' && d.id) send({ op: 'claim', row: d.id }); return; }
+  if (a === 'stabledeed') { if (typeof d.id === 'string' && d.id) send({ op: 'petdeed', row: d.id }); return; }   // owner 12-19: pet deeds
+  if (a === 'stabledeedout') { const sid = owSidOf(d.u); if (sid) send({ op: 'petclaim', item: sid }); return; }
   if (a === 'packbuy') { if (SF.SK.beastForSale(d.t)) send({ op: 'beast', itemDef: d.t }); return; }   // UOR-5c: the riding horse too   // UOR-5b: the server checks the gold and the follower place
   if (a === 'wotake') { send({ op: 'order', act: 'take' }); return; }   // SBX-3: the server works out the hour's offer and checks the hour
   if (a === 'wofill') { const sid = owSidOf(d.u); if (sid) send({ op: 'order', act: 'fill', item: sid }); return; }   // SBX-3: the server takes what fits, pays from the purse
@@ -3334,7 +3356,7 @@ function owTargetAction() {
     if (counter) return owOpenCounter(t);
     if (P.ghost) return; return log(`${nm} has nothing for you.`);
   }
-  if (t.kind === 'corpse') { if (!t.online) return log('The remains are gone.', '#ffb070'); return owOpenRemains(t); }
+  if (t.kind === 'corpse') { if (!t.online) return log('The remains are gone.', '#ffb070'); return owTouchRemains(t); }
   if (t.kind === 'node') {
     if (P.ghost) return; if (!ONW.gather) return log('Gathering is not online on this server.', '#ffb070');
     if (owNodeDist(t) > owNodeReach(t)) return log('Move closer to the ' + (t.skill === 'mining' || t.skill === 'lumberjacking' ? nodeLabel(t) : t.name) + '.', '#ffb070');
@@ -3346,7 +3368,7 @@ function owInteract(survey) {
   if (ONW && P.ghost && !survey && typeof bwNearStone === 'function') { const bs = bwNearStone(2.5); if (bs) return owBannerOpen(bs); }   // BW-08: a ghost at its side's stone asks the healer
   if (!ONW || P.ghost) return;
   const sel = P.sel;
-  if (!survey && sel && sel.kind === 'corpse' && sel.online) return owOpenRemains(sel);
+  if (!survey && sel && sel.kind === 'corpse' && sel.online) return owTouchRemains(sel);
   if (!survey && !(sel && (sel.kind === 'corpse' || sel.kind === 'npc') && dist(sel, P) <= 2.5) && shipInteract()) return;   // UOR-6: board, the hold, go ashore (src/ships.js)
   if (!survey && sel && sel.kind === 'npc' && (sel.keeper || (sel.stall && sel.life && sel.life.goal && sel.life.goal.act !== 'travel'))) return owOpenCounter(sel);   // MP-04-01d: the merchant's stall too
   if (!survey && typeof bwNearStone === 'function') { const bs = bwNearStone(2.5); if (bs) return owBannerOpen(bs); }   // BW-02: a banner stone beside you
@@ -3474,7 +3496,7 @@ function owCraft(p) {
   if (PANEL === 'craft') renderPanel();
 }
 const owNearShrine = () => SHRINES.some(z => Math.hypot(z.x + .5 - P.x, z.y + .5 - P.y) <= 2.5);   // the server's reach (world.ts COMBAT.shrineReach)
-function owTap(sx, sy) { if (HSU.on && hsTap(sx, sy)) return true;   /* MP-08h-02: surveying, a tap moves the house's ghost */ if (AIM && (AIM.kind === 'flask' || AIM.kind === 'blink' || AIM.kind === 'herd' || AIM.kind === 'ship')) { const w = screenToWorld(sx, sy); if (Math.hypot(w.x - P.x, w.y - P.y) > AIM.range) { log('Out of range.', '#ffb070'); return true; } AIM.fn({ x: w.x, y: w.y }); return true; }   /* MP-05-03b: a flask takes the tap */ const w = screenToWorld(sx, sy), hits = hitEnts(w.wx, w.wy).filter(e => e.kind === 'mon' || e.kind === 'pet' || e.kind === 'remote' || (e.kind === 'corpse' && e.online) || (e.kind === 'npc' && (e.keeper || e.folk || e.guard))); if (P.held && ONW.magic) return owHeldTap(hits, w); /* MP-05-06: a held spell takes the tap */ if (!hits.length) { if (signTap(w)) return true; if (shipTap(w)) return true; /* UOR-6: a tap on a ship */ const hd = hsDoorAtScreen(w.wx, w.wy); if (hd) return hsUseDoor(hd);   /* MP-08h-03: a house's door */ const dr = doorAtScreen(w.wx, w.wy); if (dr) { if (doorDist(dr) <= 2.2) return owUseDoor(dr); log('Walk up to the door.'); return true; } return ONW.gather ? owTapNode(w) : false; } { const again = P.sel === hits[0] && performance.now() - (P._selAt || 0) < 700; P.sel = hits[0]; P._selAt = performance.now(); if (again && ONW.pets && typeof rideDbl === 'function' && rideDbl(hits[0])) return true; }   /* 2026-12-19: double-click your own horse to mount it (src/mounts.js rideDbl) */ P.sel = hits[0]; if (hits[0].kind === 'corpse') { if (ONW.items) owOpenRemains(hits[0]); return true; } if (hits[0].kind === 'npc') { P.sel.nameUntil = GT + 3; if (hits[0].guard) owGuardTalk(hits[0]); else if (hits[0].folk) owFolkTalk(hits[0]); else owOpenCounter(hits[0]); return true; } P.sel.nameUntil = GT + 3; return true; }
+function owTap(sx, sy) { if (HSU.on && hsTap(sx, sy)) return true;   /* MP-08h-02: surveying, a tap moves the house's ghost */ if (AIM && (AIM.kind === 'flask' || AIM.kind === 'blink' || AIM.kind === 'herd' || AIM.kind === 'ship')) { const w = screenToWorld(sx, sy); if (Math.hypot(w.x - P.x, w.y - P.y) > AIM.range) { log('Out of range.', '#ffb070'); return true; } AIM.fn({ x: w.x, y: w.y }); return true; }   /* MP-05-03b: a flask takes the tap */ const w = screenToWorld(sx, sy), hits = hitEnts(w.wx, w.wy).filter(e => e.kind === 'mon' || e.kind === 'pet' || e.kind === 'remote' || (e.kind === 'corpse' && e.online) || (e.kind === 'npc' && (e.keeper || e.folk || e.guard))); if (P.held && ONW.magic) return owHeldTap(hits, w); /* MP-05-06: a held spell takes the tap */ if (!hits.length) { if (signTap(w)) return true; if (shipTap(w)) return true; /* UOR-6: a tap on a ship */ const hd = hsDoorAtScreen(w.wx, w.wy); if (hd) return hsUseDoor(hd);   /* MP-08h-03: a house's door */ const dr = doorAtScreen(w.wx, w.wy); if (dr) { if (doorDist(dr) <= 2.2) return owUseDoor(dr); log('Walk up to the door.'); return true; } return ONW.gather ? owTapNode(w) : false; } { const again = P.sel === hits[0] && performance.now() - (P._selAt || 0) < 700; P.sel = hits[0]; P._selAt = performance.now(); if (again && ONW.pets && typeof rideDbl === 'function' && rideDbl(hits[0])) return true; }   /* 2026-12-19: double-click your own horse to mount it (src/mounts.js rideDbl) */ P.sel = hits[0]; if (hits[0].kind === 'corpse') { if (ONW.items) owTouchRemains(hits[0]); return true; } if (hits[0].kind === 'npc') { P.sel.nameUntil = GT + 3; if (hits[0].guard) owGuardTalk(hits[0]); else if (hits[0].folk) owFolkTalk(hits[0]); else owOpenCounter(hits[0]); return true; } P.sel.nameUntil = GT + 3; return true; }
 /* the online bar: where you are, who is near, the connection, and the way out */
 function owBar() {
   if (!ONW) return; let el = $('#owbar');
@@ -3548,6 +3570,6 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (b && !OW_ACTIONS.has(b.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); if (GT - (ONW.heldMsg || -99) > 3) { ONW.heldMsg = GT; log(ONW.economy ? 'Not available online yet: walking, fighting, items, banks, shops and lessons are live on the server.' : ONW.combat ? 'Not available online yet: walking and fighting are live on the server.' : 'Not available online yet: only walking is live on the server.', '#ffb070'); } }
 }, true);
 
-const ONLINE = { only: () => ON_ONLY, probeMode: onProbeMode, worldSource: onWorldSource, fixtures: { list: owFxList, set: owFixtures, msg: owFixtureMsg, seen: owFixtureSeen }, tap: owTap, useDoor: owUseDoor, interact: owInteract, gather: owGather, craft: owCraft, craftAct: owCraftAct, arm: owToggleArm, itemAct: owItemAct, openRemains: owOpenRemains, openCounter: owOpenCounter, counterAct: owCounterAct, open: onOpen, html: onHtml, click: onClick, submit: onSubmit, bootFromUrl: onBootFromUrl, create: onCreateFromWizard, leaveWizard: onLeaveWizard, paintLobby: onLobbyPaint, drawPortraits: onDrawPortraits,
+const ONLINE = { only: () => ON_ONLY, probeMode: onProbeMode, worldSource: onWorldSource, fixtures: { list: owFxList, set: owFixtures, msg: owFixtureMsg, seen: owFixtureSeen }, tap: owTap, useDoor: owUseDoor, interact: owInteract, gather: owGather, craft: owCraft, craftAct: owCraftAct, arm: owToggleArm, itemAct: owItemAct, openRemains: owOpenRemains, touchRemains: owTouchRemains, openCounter: owOpenCounter, counterAct: owCounterAct, open: onOpen, html: onHtml, click: onClick, submit: onSubmit, bootFromUrl: onBootFromUrl, create: onCreateFromWizard, leaveWizard: onLeaveWizard, paintLobby: onLobbyPaint, drawPortraits: onDrawPortraits,
   realm: id => { ON.realm = id; onLoadRoster(); }, get state() { return ON; }, get world() { return ONW; }, get player() { return ONW ? P : null; } };
 window.__ONLINE = ONLINE;   // test hook (the browser flow suite); not a security boundary — the server checks everything

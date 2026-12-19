@@ -348,7 +348,7 @@ function plPickHtml() {
   h += `<div class="kbtools"><input type="search" data-plq="1" value="${esc(k.q || '')}" placeholder="Search an action" aria-label="Search an action" maxlength="40" autocomplete="off"></div><div class="plpick">`;
   h += P_('set', 'Empty (clear this position)', { id: '' });
   const q = (k.q || '').toLowerCase();
-  if (k.cat === 'Action bar' && !q) { for (let i = 1; i <= 12; i++) h += P_('set', esc(plName('slot:' + i)) + ' <span class="note">(follows the desktop bar)</span>', { id: 'slot:' + i }); }
+  if (k.cat === 'Action bar' && !q) { for (let i = 1; i <= HOTBAR_ALL; i++) h += P_('set', esc(plName('slot:' + i)) + ' <span class="note">(follows ' + (i <= HOTBAR_SLOTS ? 'the main bar' : 'bar ' + Math.ceil(i / HOTBAR_SLOTS)) + ')</span>', { id: 'slot:' + i }); }
   else if (k.cat === 'Equipment' && !q && typeof eqDefs === 'function') { for (const d of eqDefs()) h += P_('set', esc(d[1]), { id: d[0] }); }
   else { const list = (typeof actionList === 'function' ? actionList() : []).filter(a => q ? (a.n + ' ' + a.cat).toLowerCase().includes(q) : a.cat === k.cat);
     let known = null; try { known = knownSpells(); } catch (_) { }

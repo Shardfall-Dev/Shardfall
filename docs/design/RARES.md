@@ -53,6 +53,11 @@ locked-down rare is shown by the server's house things like any furniture; no pr
 `tests/housing-smoke/rares.py` (art and icons, a boss's body, winter only in season, no sale, seven rares in a cottage; run by
 `tests/housing-smoke/run.py`).
 
+## Rare finds (2026-12-19)
+
+Six more rares turn up on their own at 37 fixed spots in towns and dungeons, like the old game's daily rares. See
+`docs/design/GROUND_ITEMS.md`.
+
 ## Later
 
 - The big rare drops plan (tiers rare / very rare / ultra rare, family, region, NPC and depth tables, rare cloth hues, cloaks):

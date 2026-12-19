@@ -60,17 +60,18 @@ export function registerEventRoutes(app: FastifyInstance, db: Db, gateway: Gatew
 
   /* a named group of one existing species; with loot only for an admin with a fresh sign-in, and with a reason */
   const spawnPre = async (req: any) => { if ((req.body as any)?.loot === 'normal') { await need('compensate')(req); await fresh(req); } };
-  app.post<{ Body: { eventId: string; type: string; count: number; name?: string; x?: number; y?: number; loot?: 'none' | 'normal'; reason?: string } }>('/api/gm/events/spawn',
+  app.post<{ Body: { eventId: string; type: string; count: number; name?: string; x?: number; y?: number; loot?: 'none' | 'normal'; reason?: string; hue?: string } }>('/api/gm/events/spawn',
     { preHandler: [...pre('event'), spawnPre], schema: { body: SPAWN_SCHEMA } }, async req => {
       const b = req.body, e = await eventOf(req, 'spawn', b.eventId), loot = b.loot === 'normal';
       if (!gateway.gmKnownSpecies(b.type)) throw await refuse(req, 'spawn', 404, 'not_found', 'No creature is called that.', { eventId: e.id, type: b.type });
+      if (b.hue && !gateway.gmHueFits(b.type, b.hue)) throw await refuse(req, 'spawn', 400, 'bad_request', 'That creature cannot wear that rare coat.', { eventId: e.id, type: b.type, hue: b.hue });   // owner 12-19
       const reason = loot ? cleanReason(b.reason || '') : '';
       if (loot && reason.length < 8) throw await refuse(req, 'spawn', 400, 'bad_request', 'Give the reason the group carries its loot, in a sentence.', { eventId: e.id });
       const p = await pointOf(req, 'spawn', e.realm, b);
       if (loot) await done(req, 'spawn_requested', { eventId: e.id, realm: e.realm, type: b.type, count: b.count, loot, reason, x: p.x, y: p.y });   // security review M4: written before any value exists
-      const r = gateway.gmEvents.spawn(e, { type: b.type, count: b.count, name: b.name || '', x: p.x, y: p.y, loot, gm: acct(req) });
+      const r = gateway.gmEvents.spawn(e, { type: b.type, count: b.count, name: b.name || '', x: p.x, y: p.y, loot, gm: acct(req), ...(b.hue ? { hue: b.hue } : {}) });
       if (!r.ok) throw await refuse(req, 'spawn', statusOf(r.code || ''), r.code || 'refused', r.why, { eventId: e.id, type: b.type, count: b.count });
-      await done(req, 'spawn', Object.assign({ eventId: e.id, realm: e.realm, group: r.v.id, type: b.type, asked: b.count, spawned: r.v.members.length, name: r.v.name || null, loot, x: r.v.x, y: r.v.y }, loot ? { reason } : {}));
+      await done(req, 'spawn', Object.assign({ eventId: e.id, realm: e.realm, group: r.v.id, type: b.type, asked: b.count, spawned: r.v.members.length, name: r.v.name || null, loot, x: r.v.x, y: r.v.y }, b.hue ? { hue: b.hue } : {}, loot ? { reason } : {}));
       return { group: r.v.id, spawned: r.v.members.length, nids: r.v.members.map(c => c.nid) };
     });
   app.post<{ Body: { eventId: string; group: string } }>('/api/gm/events/despawn', { preHandler: pre('event'), schema: { body: DESPAWN_SCHEMA } }, async req => {

@@ -1,12 +1,12 @@
 {
  "note": "Generated.",
  "summary": {
-  "recipes": 326,
-  "baseRecipes": 321,
-  "items": 454,
+  "recipes": 327,
+  "baseRecipes": 322,
+  "items": 462,
   "bySkill": {
    "blacksmithy": 74,
-   "tailoring": 42,
+   "tailoring": 43,
    "bowcraft": 9,
    "carpentry": 71,
    "alchemy": 20,
@@ -16,11 +16,11 @@
    "cartography": 4,
    "inscription": 65
   },
-  "combos": 1876,
-  "qualityRecipes": 326,
+  "combos": 1877,
+  "qualityRecipes": 327,
   "costOverList": 2,
   "positiveBuyback": 3,
-  "untested": 126,
+  "untested": 122,
   "noRouteItems": [
    "journal",
    "garment",
@@ -35,6 +35,7 @@
    "tg_herbs",
    "tg_linen",
    "bank_note",
+   "pet_deed",
    "travelloaf",
    "softcheese",
    "wand",
@@ -63,6 +64,12 @@
    "rare_cult_obelisk",
    "rare_hw_fir",
    "rare_hw_lantern",
+   "rare_fruit_basket",
+   "rare_dusty_wine",
+   "rare_book_stack",
+   "rare_forgotten_pan",
+   "rare_skull_candle",
+   "rare_dried_flowers",
    "vendor_contract",
    "shipdeed_sloop",
    "shipdeed_caravel"

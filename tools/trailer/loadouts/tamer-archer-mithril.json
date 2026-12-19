@@ -1,0 +1,50 @@
+{
+ "id": "tamer-archer-mithril",
+ "name": "Maren",
+ "template": "archer",
+ "look": {
+  "body": "female",
+  "hairStyle": "long"
+ },
+ "items": [
+  {
+   "id": "shirt",
+   "dye": "#2f5a45"
+  },
+  {
+   "id": "plate_chest",
+   "material": "mithril"
+  },
+  {
+   "id": "plate_arms",
+   "material": "mithril"
+  },
+  {
+   "id": "plate_gauntlets",
+   "material": "mithril"
+  },
+  {
+   "id": "plate_leggings",
+   "material": "mithril"
+  },
+  {
+   "id": "plate_gorget",
+   "material": "mithril"
+  },
+  {
+   "id": "closed_helm",
+   "material": "mithril"
+  },
+  {
+   "id": "cloak",
+   "dye": "#2f5a45"
+  },
+  {
+   "id": "compositebow"
+  }
+ ],
+ "stats": {
+  "str": 90
+ },
+ "note": "endgame tamer archer for the 12-19 marketing video"
+}

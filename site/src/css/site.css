@@ -222,3 +222,10 @@ dialog.lightbox button{float:right;font:600 15px/1 var(--display);padding:9px 14
 @media (max-width:759px){.home-strip{grid-template-columns:repeat(2,1fr)}}
 .btn.offline{margin-top:10px;font-size:13px;background:#2a241e}
 .offline-note{margin:.4em 0 0}
+
+.panel.discord{padding:0;border-width:2px;box-shadow:inset 0 0 0 1px #6b5a3a}
+.discord-btn{display:flex;align-items:center;gap:12px;padding:12px 14px;background:linear-gradient(#4c5bb8,#3a4690);color:#fff!important;text-decoration:none}
+.discord-btn:hover{background:linear-gradient(#5865f2,#4753c4)}
+.discord-btn strong{display:block;font:700 14px/1.2 var(--display);letter-spacing:.12em;text-transform:uppercase}
+.discord-btn small{display:block;font-size:13.5px;line-height:1.3;opacity:.92;margin-top:2px}
+.discord-btn svg{flex:none}

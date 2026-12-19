@@ -69,12 +69,16 @@ function drawDoll(cv, look) {
 /* the world preview: the creator's look drawn by the world's own renderer (drawFigure3D → drawPlayer3D, src/game.js), so hair
    colour, bald and skin tone show here exactly as they will in the world; the figure is cropped from its 128 px cell */
 const CCS = { cv: null };
+// the cloak the starter kit gives (CR.kit): worn in the preview too, so the colour picked shows on the traveller ('No cloak': none)
+// the paper doll paints worn items on a bare body: the starter clothes the kit gives (CR.kit) and the cloak
+const ccKitEquip = look => { if (!CCS.kit) CCS.kit = { shirt: SF.EQ.make('shirt', { origin: 'npc' }), trousers: SF.EQ.make('trousers', { origin: 'npc' }), feet: SF.EQ.make('shoes', { origin: 'npc' }) }; return Object.assign({}, CCS.kit, ccCloakEquip(look)); };
+const ccCloakEquip = look => { if (!look || !look.cloak || look.cloak === 'none') return {}; if (!CCS.cloak) CCS.cloak = SF.EQ.make('cape', { origin: 'npc' }); return { cloak: CCS.cloak }; };
 function ccSpriteFrame(cv, t) {
   const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); g.imageSmoothingEnabled = false;
   if (H3.off || typeof HERO3D === 'undefined') return;
   const n = (HERO3D.clips.Walk || { n: 8 }).n, f = Math.floor(t * 9) % n, C = HERO3D.cell[0];
   const o = CCS.cv || (CCS.cv = document.createElement('canvas')); o.width = o.height = C; const og = o.getContext('2d'); og.clearRect(0, 0, C, C);
-  if (!drawFigure3D(og, { look: CCD.look }, 'Walk', f, CCD.facing, HERO3D.anchor[0], HERO3D.anchor[1])) return;   // still loading: empty, the next frame tries again
+  if (!drawFigure3D(og, { look: CCD.look, equip: ccCloakEquip(CCD.look) }, 'Walk', f, CCD.facing, HERO3D.anchor[0], HERO3D.anchor[1])) return;   // still loading: empty, the next frame tries again
   g.drawImage(o, 24, 14, 80, 104, 0, 0, cv.width, cv.height);
 }
 let CC_RAF = 0;
@@ -141,8 +145,9 @@ function ccPaper(cv, look) {
   const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
   g.drawImage(o, 0, 0, cv.width, cv.height); return true;
 }
+const ccPreviewLater = () => { if (!$('#cc').hidden && CCD.screen === 'wiz') ccPreview(); };   // the paper doll's art finished decoding
 function ccPreview() {
-  const d = $('#ccdoll'); if (d && !ccPaper(d, CCD.look)) drawDoll(d, CCD.look);
+  const d = $('#ccdoll'); if (d && !(typeof pdPaint === 'function' && pdPaint(d, { look: CCD.look, equip: ccKitEquip(CCD.look) }, ccPreviewLater)) && !ccPaper(d, CCD.look)) drawDoll(d, CCD.look);   // the game's own paper doll in the starter clothes and cloak (paperdoll v2 paints the cape); until its art is in, the plain portrait
   const n = $('#ccpname'); if (n) n.textContent = CR.cleanName(CCD.name) || 'Unnamed';
   const t = $('#ccptpl'); if (t) t.textContent = ccTplName() + ' · ' + (CCD.look.body === 'female' ? 'Female' : 'Male');
   const p = CR.preview(CCD.stats), dv = $('#ccderived'); if (dv) dv.innerHTML = `<span>Health</span><b>${p.hp}</b><span>Stamina</span><b>${p.stam}</b><span>Mana</span><b>${p.mana}</b><span>Carry</span><b>${Math.round(p.carry)}</b>`;

@@ -4,6 +4,45 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — The boats moored at the piers are drawn from the real ship art
+
+The tillerman is no longer a code-drawn figure: `shipCrew` (`src/ships.js`) makes him a pseudo-NPC with the wardrobe's `sailor` look and draws him through `drawNpc3D` like townsfolk, at the helm and facing the way the bow points, in all four facings, offline and online (same draw).
+
+The royal packet at the Abeerdoom pier and the Vespar and Moonglen boats were still the old plank-and-stick stand-in (`boat` in `src/anniabreen.js`), so a harbour showed a tiny sail next to a player's Ludo caravel. They now draw the same hull and rig as the player ships (`shipDrawMoored` in `src/ships.js`): the caravel at Abeerdoom, the sloop elsewhere. Ship images are now decoded at game load, and a ship whose art is still decoding is skipped for a frame instead of drawn as the plank stand-in (the hull polygons remain only for builds without `SHIP_ART`). Player ships (offline and online) already used the art on `main`; checked with a caravel placed at the Abeerdoom quay.
+
+## vNEXT — Rare-coloured animals, pet deeds and pet quality grades
+
+- **Rare coats** (owner request 12-19, "rare spawn, not pokemon"): when a spawner brings a tameable animal back after a kill or a taming, one time in a thousand it comes in one of its kind's 2-4 rare coats (pale ghostly, sickly green, ember red, frost blue, shadow black, gilded, dusk violet), named for it ("a pale ghostly horse") and drawn in it. Tamed, it keeps the coat for life: pet save, stables, riding, bonding and revival, and the secure trade window, offline and online. Cosmetic only. Rules in `shared/rarehues.js` (new, shared with the server), design `docs/design/RARE_HUES.md`, wiki Taming page.
+- **Grades** (owner 12-19, "Make grade of rare horses. Make horse half transparent ultra rare"): rare 80 %, very rare 18 %, ultra rare 2 % of rare respawns. The ultra-rare **spectral** coat (about 1 respawn in 50,000, any tameable kind) is drawn half see-through; Animal Lore and the taming line name the grade; the GM coat list shows it.
+- **Pet deeds** (owner 12-19, "mamy deed na horse?"): **Deed** at any stablemaster turns a stabled pet into a `pet_deed` item to trade, bank, vend or give. **Claim from deed** at any stable brings the animal out (coat, grade and training kept; it bonds again). The tooltip shows its grade and numbers. Online counter `petdeed` / `petclaim`. `docs/design/PET_DEEDS.md`.
+- **Pet quality** (owner 12-19): every tameable animal is born Weak, Poor, Ordinary, Fine, Strong, Superior, Exceptional or Legendary (−12 % to +15 % on a tamed pet's starting numbers; Legendary 1 in 2,000), and training adds its 20 % on top. Animal Lore shows the grade on wild animals and pets. A wild animal fights as its kind. `docs/design/PET_QUALITY.md`.
+- Tests: `tests/server/unit/petdeeds.test.ts`, `tests/server/unit/petquality.test.ts`, and more checks in `tests/pet-smoke/rarehues.py`.
+- **Game Masters** can raise an animal in a rare coat: the offline GM panel's Rare coat choice, and online the event spawn's `hue`; that event animal is the one a player may tame (the prize) and then stays theirs when the event stops.
+- Offline stables now keep a stabled pet's bond and what it learned (`stableRows` dropped them whenever it read the stable list).
+- Tests: new `tests/pet-smoke/rarehues.py` (offline, 31 checks) and `tests/server/unit/rarehues.test.ts` (6 tests).
+
+## vNEXT — Every item lies on the ground as itself; rare finds turn up in towns and dungeons
+
+- **Ground items (owner, 2026-12-19):** a dropped item lies by itself, drawn with its backpack icon, and anyone can tap it to see it and **Pick up** the whole stack. Drops fan out a step apart (`SF.GROUND`), on standable ground only. Everything dropped lasts an hour (was 10 minutes online); each drop decays on its own clock. Bodies, ruins, cargo and overflow heaps keep their bag. Online a one-thing pile tells everyone what it is (`one` in the remains payload).
+- **Rare finds:** six new decoration rares (fruit basket, dusty wine bottles, stack of old books, forgotten frying pan, skull candle, vase of dried flowers; icons painted in code, pack v1.0.13, 0 Ludo credits) appear at 37 fixed spots in kitchens, inns, libraries, chapels and every dungeon's deepest level (a dungeon spot gives that dungeon's rares). One at a time per spot; 1–3 days after it is taken; lies a day. Server `server/src/world/rarespots.ts` (guarded tick), offline timers in the save.
+- Design and the calls taken: `docs/design/GROUND_ITEMS.md`. Tests: `tests/server/unit/rarespots.test.ts`, `tests/world-smoke/ground_items.py`, updated drop tests.
+
+## vNEXT — The cloak picked in the creator is worn, in its colour
+
+- Owner report 2026-12-19: the creator let you pick a cloak colour, but the character had no cloak, in the preview or in the game. A new character now starts wearing a cloak in the colour picked ("No cloak" gives none), offline and online alike: both use the one starter kit, `SF.CREATION.kit` (src/creation.js), through `shared/game-rules-adapter.js` on the server.
+- The world figure never coloured the hooded-cloak sheet at all, not even for a dyed cloak: its cape is olive brown, which the robe tint skips. A new tint mode, `cloak` (`n3Tint`, src/npc3d.js), recolours only the cape and leaves the clothes and skin under it alone. An undyed cloak takes the creator's colour (`GEAR.cloakHex`, sea teal by default), as the icon and paper doll already said. A dye still wins. NPC looks are unchanged.
+- The creator's previews wear it too. The traveller sprite shows the cloak. The painted portrait is now the game's own paper doll (v2), showing the starter shirt, trousers, shoes and cape. The v2 doll now paints a player's undyed cloak and shirt in the colours picked in the creator, as the world figure does. Dyes still win, and NPC looks keep their own colours.
+- Characters made before this keep what they have. A cloak costs little at any provisioner.
+- Tests: `tests/creation.test.js` (kit), `tests/server/unit/adapter.test.ts` (online starter item in the cloak slot), `tests/creation-smoke/run.py` (preview drawn crimson, world figure in crimson after Begin). Before/after: docs/qa/img/2026-12-19-creator-cloak.jpg.
+
+## vNEXT — A UO-style back cape, worn over everything
+
+- Owner 2026-12-19: the hooded cloak covers the whole body, so a shirt or armour could not show under it. The new **cape** (item `cape`, Tailoring 12) hangs from the shoulders down the back, over normal clothes and armour; the hooded `cloak` stays its own item.
+- Art, no Ludo: modelled in Blender from the body (`make_gear_piece.py cape`, draped over the mesh, skinned to the spine and pelvis) and rendered for both bodies in every world clip (Idle, Walk, Run, the war and attack clips, Cast, Hit, Death for corpses, Ride and RideRun), 8 directions, as one neutral grey sheet (`cape_cape`). The paper doll v2 has its own `cape_cape` layer behind the body.
+- Dye: `src/cape.js` tints the grey sheet to the item's dye, else to the cloak colour picked in the creator, keeping the folds. Dye books dye a cape like any cloth cloak.
+- The creator's cloak pick now gives a cape (offline and online starter item); characters made before keep their hooded cloak.
+- Tests: `tests/cape-smoke/run.py` (new CI line), `tests/creation.test.js`, `tests/server/unit/adapter.test.ts`, `tests/creation-smoke/run.py`; `tests/hero3d-smoke/run.py` now serves with threads (sheets dropped on Windows).
+
 ## vNEXT — Player experience QA III fixes (PR #708: QA-19 to QA-22)
 
 - **The target card's button acts on that target only.** Talk, Trade, Bank, Loot, Mine, Chop, Fish and Gather on the card used to run the contextual Interact: with the person out of reach it could bind the shrine, open a door or gather something else beside you. Now out of reach or out of sight it says "Walk up to … first" (or "Move closer") and does nothing else, offline and online. E keeps its contextual meaning.
@@ -69,6 +108,14 @@ The stair of every two-storey building was nine boxes drawn in code; it is now a
 - Server only, nothing a player sees changes. Metrics time the socket flush as `send`, and per-character systems are timed once a pass (`World.guardEach`) instead of once per character (#700).
 - Creatures share one object shape, and idle creatures in sight walk every other tick: about half the idle-creature cost at 200 players (#702).
 - Interest: cell snapshots reuse their body list, settled cells are kept by place in the scanned square, and move rows live only in the cell snapshot (no per-tick map): about 16–20 % cheaper at 200 players (#706).
+
+## vNEXT — Up to four action bars, horizontal or vertical, anywhere on the screen; Space uses the waiting bar action; classic double-click
+
+- **More bars** (owner: "like in WoW, you can choose one, two, three, horizontal or vertical"): bars 2, 3 and 4, twelve slots each, shown from the bar's gear button (**Action bars**, also Options > Interface). Per bar: shown or hidden, horizontal or vertical, size, spacing; **Move bars** puts a handle on every bar (the main one too) to drag it anywhere, Done or Esc. Slots are `P.hotbar[12..47]`, kept by the server (`HOTBAR_SLOTS` 48; the page sends only up to the last slot used); keys `slot:13` … `slot:48` start unbound and take any key or Shift / Ctrl / Alt chord through Quick Bind or Options > Controls; controller positions and control profiles reach them too. Layout per device and character (`shardfall.abars.v1.<char>`). A phone held sideways shows only the main bar.
+- **Space** (owner: "Space is the skill chosen on the bar, not only attack"): while a bar action waits for its target (a held spell, or a skill's cursor such as Animal Taming), Space uses it on your selection; otherwise Attack as before. The Controls hint and Keys list say so.
+- **Double-click** (owner: "double click to attack must work, double click to loot, double click to talk"), offline and online (`src/dblclick.js`): a creature is attacked (war mode first); a person beside you is talked to, further away their paper doll opens (as before); in war mode a person is attacked (an innocent asks first); remains open; another player: paper doll in peace, attack in war. In the backpack, double-click food, a potion or a bandage to use it. Mounting your own horse stays with the pets change (`rideDbl`). A single click does what it did.
+- Tests: new `tests/keys-smoke/bars.py` and `tests/keys-smoke/dblclick.py` (real mouse double-clicks); `input.py` expects 48 positions. Browser automation only; no real device.
+
 ## vNEXT — Pets go round fences to fight, keep their own spot behind you; double-click your horse to ride
 
 - **Pets round fences (offline):** a pet or summon sent at a creature (Kill, Guard) or following you no longer presses on a fence: it walks straight while that gains ground, then round on the navigator and in by the gate (`petWalk`, src/game.js; one local search through the shared queue, never a jump). A creature it cannot reach: after 4 s it gives up, says "cannot find a way", and an attack order turns back to follow. Online already did this (server `followTo`, stage 5).
