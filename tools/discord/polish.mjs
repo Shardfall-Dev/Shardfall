@@ -57,6 +57,37 @@ const soft = async (what, fn) => { try { return await fn(); } catch (e) { consol
     log(`#${name}:`, Object.keys(body).join(' and ')); if (c) await soft('#' + name, () => api('PATCH', `/channels/${c.id}`, body));
   }
 
+  // ---- Discord's own starter channels (#ogólny / #general, voice Ogólny / General, their categories) go; every channel sits in its category ----
+  const PLAN = JSON.parse(fs.readFileSync(new URL('./server.json', import.meta.url), 'utf8'));
+  const ours = new Map(); for (const cat of PLAN.categories) for (const ch of cat.channels) ours.set(ch.name, cat.name);
+  const cats = chans.filter(c => c.type === 4);
+  const catOf = c => cats.find(x => x.id === c.parent_id);
+  const STARTER = CFG.cleanup || {};
+  if (APPLY) console.log('channel map:', chans.filter(c => c.type !== 4).map(c => `${(catOf(c) || { name: '-' }).name}/${c.name}(${c.type})`).join(', '));
+  const guild = APPLY ? await api('GET', `/guilds/${GUILD}`) : {};
+  const pinned = new Set([guild.system_channel_id, guild.rules_channel_id, guild.public_updates_channel_id, guild.safety_alerts_channel_id].filter(Boolean));
+  for (const c of chans.filter(c => c.type !== 4)) {
+    const starter = (STARTER.channels || []).includes(c.name) && !(catOf(c) && ours.get(plain(c.name)) && plain(catOf(c).name) === ours.get(plain(c.name)));
+    if (!starter) continue;
+    if (pinned.has(c.id)) { console.warn('WARN', c.name, 'is a server system channel, not deleted'); continue; }
+    if (c.type === 0) {
+      const msgs = await soft('read #' + c.name, () => api('GET', `/channels/${c.id}/messages?limit=50`)) || [];
+      const people = msgs.filter(m => !m.author.bot && m.type === 0);
+      if (people.length) { console.warn('WARN', `#${c.name} has ${people.length} message(s) from people, not deleted`); continue; }
+    }
+    log(`delete Discord's starter channel ${c.name}`); await soft('delete ' + c.name, () => api('DELETE', `/channels/${c.id}`));
+    chans.splice(chans.indexOf(c), 1);
+  }
+  for (const k of cats.filter(k => (STARTER.categories || []).includes(k.name))) {
+    if (chans.some(c => c.parent_id === k.id)) { console.warn('WARN category', k.name, 'still has channels, kept'); continue; }
+    log(`delete empty starter category ${k.name}`); await soft('delete ' + k.name, () => api('DELETE', `/channels/${k.id}`));
+  }
+  for (const c of chans.filter(c => c.type !== 4)) {
+    const want = ours.get(plain(c.name)); if (!want) continue;
+    const k = cats.find(x => plain(x.name) === want); if (!k || c.parent_id === k.id) continue;
+    log(`move #${plain(c.name)} into ${want}`); await soft('move ' + c.name, () => api('PATCH', `/channels/${c.id}`, { parent_id: k.id, lock_permissions: true }));
+  }
+
   // ---- closed until the server has people: @everyone loses View Channel, staff keep it ----
   const staff = (CFG.closed.staff || []).map(n => (roles.find(r => r.name === n) || {}).id).filter(Boolean);
   for (const name of CFG.closed.channels) {
