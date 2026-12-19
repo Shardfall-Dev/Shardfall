@@ -15,6 +15,13 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 - Offline stables now keep a stabled pet's bond and what it learned (`stableRows` dropped them whenever it read the stable list).
 - Tests: new `tests/pet-smoke/rarehues.py` (offline, 31 checks) and `tests/server/unit/rarehues.test.ts` (6 tests).
 
+## vNEXT — The cloak picked in the creator is worn, in its colour
+
+- Owner report 2026-12-19: the creator let you pick a cloak colour, but the character had no cloak, in the preview or in the game. A new character now starts wearing a cloak in the colour picked ("No cloak" gives none), offline and online alike: both use the one starter kit, `SF.CREATION.kit` (src/creation.js), through `shared/game-rules-adapter.js` on the server.
+- The world figure never coloured the hooded-cloak sheet at all, not even for a dyed cloak: its cape is olive brown, which the robe tint skips. A new tint mode, `cloak` (`n3Tint`, src/npc3d.js), recolours only the cape and leaves the clothes and skin under it alone. An undyed cloak takes the creator's colour (`GEAR.cloakHex`, sea teal by default), as the icon and paper doll already said. A dye still wins. NPC looks are unchanged.
+- The creator's previews wear it too. The traveller sprite shows the cloak. The painted portrait is now the game's own paper doll (v2), showing the starter shirt, trousers, shoes and cape. The v2 doll now paints a player's undyed cloak and shirt in the colours picked in the creator, as the world figure does. Dyes still win, and NPC looks keep their own colours.
+- Characters made before this keep what they have. A cloak costs little at any provisioner.
+- Tests: `tests/creation.test.js` (kit), `tests/server/unit/adapter.test.ts` (online starter item in the cloak slot), `tests/creation-smoke/run.py` (preview drawn crimson, world figure in crimson after Begin). Before/after: docs/qa/img/2026-12-19-creator-cloak.jpg.
 
 ## vNEXT — Player experience QA III fixes (PR #708: QA-19 to QA-22)
 
