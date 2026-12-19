@@ -317,3 +317,12 @@ busy-ground speed-up (PR #707) applies to the banks too. Forage and the townsfol
 The owner, on macroing and the old game's "8x8": "Well uo never banned for mafroing", "8x8 uo read about this.", "8x8 was something else skill gain on boat?", "Not only this that wasn't reason", "Deep research it was guaranteed gain once u have one gain and follow 8x8". Shown the research (the old anti-macro rule of limited gains per small square of land, and the daily hour of faster gains that made "gain, move 8 tiles, gain again" the classic way to train, easiest on a boat), the owner chose "Yes, power hour too".
 
 So: macroing stays allowed. A skill over 10.0 gains at most 3 times in one 8 m square in 5 minutes, then that skill learns nothing more in that square until the oldest gain is 5 minutes old; walking or sailing to another square teaches again (a ship's deck carries its people through the squares). Weapon skills, Tactics, Parrying and the crafts are never limited, nor anyone the game cannot place. Each character's first hour of play each day (the keen hour; offline the local day, online the realm's UTC day) triples the chance of a gain, never its size. Neither is saved: the save format is unchanged. Rules `SF.SK.MACRO` and `SF.SK.POWER` in `src/skills.js`; design `docs/design/GAIN_SQUARES.md`.
+
+## Rare drops are prestige, never power (owner, 2026-12-19)
+
+Owner, 2026-12-19 01:30 UTC (Polish, in short): plan a big set of rare drops; "not drops that conquer the world" but many house
+decorations, clothes the tailor cannot make, and splendid cloaks; cloaks were an important part of the old game; people must keep
+farming, so some items are super rare, some ultra rare, some only rare; different spawns, different monsters, different NPCs,
+different drops. So rares carry no stat or power, are never made or sold by a keeper, and come in three tiers (rare, very rare,
+ultra rare) from per-family, per-region, per-NPC and per-dungeon-depth tables. Plan and the calls taken while the owner was away:
+`docs/design/RARE_DROPS_PLAN.md`.

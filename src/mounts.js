@@ -29,6 +29,13 @@ function rideTarget() {
   return best;
 }
 function rideToggle() { if (P.mount) return rideDismount(); const t = rideTarget(); if (!t) return log('You have no horse here. Every stablemaster sells a riding horse.', '#ffb070'); rideMount(t); }
+/* 2026-12-19 (owner: "we need dbl click to mount like in UO"): a double-click (two taps within 0.7 s) on your own horse mounts it, by
+   the Ride key's rules (rideMount: yours, in reach, not aboard a ship, alive); true when the double-click was taken. Anything else
+   (someone else's horse, a creature, a person) keeps its double-click: a paper doll, an attack in war mode. */
+function rideDbl(e) {
+  if (!isRideable(e) || e.gone || e.foreign || e.summon || P.mount || (e.owner && P.charId && e.owner !== P.charId)) return false;
+  rideMount(e); return true;
+}
 function rideMount(e) {
   e = e || rideTarget();
   const why = SF.SK.rideRefusal({ ghost: !!P.ghost, mounted: !!P.mount, pet: !!e && e.kind === 'pet' && !e.foreign, type: e && e.type, dead: !!e && (e.dead || e.hp <= 0), ship: !!P.ship, far: !!e && dist(e, P) > SF.SK.RIDE.reach });
@@ -102,4 +109,4 @@ function rideBuy(n, t) {
   save(); renderPanel();
 }
 Object.assign(ACT, { ride: () => rideToggle(), dismount: () => rideDismount() });
-Object.assign(window.__SF, { RIDE_ART, petCount, rideTypeOf, rideMount, rideDismount, rideToggle, rideDown, rideHit, rideDied, rideLoad, rideBuy, owRideNews });
+Object.assign(window.__SF, { RIDE_ART, petCount, rideTypeOf, rideDbl, rideMount, rideDismount, rideToggle, rideDown, rideHit, rideDied, rideLoad, rideBuy, owRideNews });
