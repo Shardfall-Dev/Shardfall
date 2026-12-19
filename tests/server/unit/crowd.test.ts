@@ -91,7 +91,12 @@ test('interest: at the real view radius, cells wholly in view send exactly what 
    off) with creatures hiding and showing in their cells: still exactly what the plain scan sends */
 test('interest: viewers crossing cells, cells made and emptied, creatures hiding: exactly what the plain scan sent', () => snapshotsMatchPlain(P.VIEW_RADIUS, { leaves: 30, spread: 140, hideCreatures: true }));
 test('interest: the same wide scene at a short view radius (most cells only partly in view)', () => snapshotsMatchPlain(12, { leaves: 100, spread: 140, hideCreatures: true }));
-function snapshotsMatchPlain(RAD: number, min: { leaves: number; spread?: number; hideCreatures?: boolean }) {
+/* tick cost (2026-12-19, ground piles last an hour): piles that never move are scanned from each cell's static list, kept until one
+   is dropped or taken away, and a viewer skips them while it has not walked far enough to change what it sees of them. Piles dropped
+   and taken away all the time, at both radii: still exactly what the plain scan sends */
+test('interest: piles dropped and taken away, real radius: exactly what the plain scan sent', () => snapshotsMatchPlain(P.VIEW_RADIUS, { leaves: 30, spread: 140, hideCreatures: true, piles: true }));
+test('interest: piles dropped and taken away, short radius: exactly what the plain scan sent', () => snapshotsMatchPlain(12, { leaves: 100, spread: 140, piles: true }));
+function snapshotsMatchPlain(RAD: number, min: { leaves: number; spread?: number; hideCreatures?: boolean; piles?: boolean }) {
   const SPREAD = min.spread || 40;
   const CELL = 16, LEAVE_MARGIN = 4, ENTER = 40;
   const w = new World(T, { viewRadius: RAD, creatures: { data: loadPopulation(ROOT, T), sim: adapter.loadSim(), clock: worldClock(adapter.loadSim(), () => CLOCK_EPOCH_MS), seed: 5 }, combat: { SF, seed: 9 } });
@@ -108,7 +113,7 @@ function snapshotsMatchPlain(RAD: number, min: { leaves: number; spread?: number
     people.push(w.add({ characterId: id, accountId: 'acc-' + id, realmId: realm, info: info(id), position: { x: p.x + rnd() * SPREAD, y: p.y + rnd() * 2 }, stam: 50, ctx }).actor); };
   for (let i = 0; i < 60; i++) join();
   const ref = new Map<Actor, Map<number, any>>();   // the plain scan's own known bodies, per viewer
-  const R2 = RAD * RAD, L2 = (RAD + LEAVE_MARGIN) ** 2, span = Math.ceil((RAD + LEAVE_MARGIN) / CELL);
+  const R2 = RAD * RAD, L2 = (RAD + LEAVE_MARGIN) ** 2, span = Math.ceil((RAD + LEAVE_MARGIN) / CELL), LS2 = Math.min(RAD + 8, span * CELL) ** 2;   // piles and corpses leave 8 past the view (STILL_MARGIN), inside the scanned square
   const plain = (v: Actor) => {
     let known = ref.get(v); if (!known) ref.set(v, known = new Map());
     const vx = v.s.x, vy = v.s.y, cx = Math.floor(vx / CELL), cy = Math.floor(vy / CELL); const moves: number[] = []; const fresh: [number, any][] = []; let kept = 0;
@@ -116,17 +121,17 @@ function snapshotsMatchPlain(RAD: number, min: { leaves: number; spread?: number
       const g = grid.get(gy * 4096 + gx); if (!g) continue;
       for (const o of g) {
         if (o === v || o.realmId !== v.realmId || ((o.kind === 'player' || o.kind === 'creature') && o.hidden)) continue;
-        const d2 = (o.s.x - vx) ** 2 + (o.s.y - vy) ** 2; if (d2 > L2) continue;
+        const still = o.kind === 'remains' && !o.ship, d2 = (o.s.x - vx) ** 2 + (o.s.y - vy) ** 2; if (d2 > (still ? LS2 : L2)) continue;
         if (known.has(o.nid)) { kept++; if (o.changed) moves.push(o.nid); } else if (d2 <= R2) fresh.push([d2, o]);
       }
     }
     const leaves: number[] = [];
-    if (kept < known.size) for (const o of known.values()) if (o.realmId !== v.realmId || o.cell < 0 || ((o.kind === 'player' || o.kind === 'creature') && o.hidden) || (o.s.x - vx) ** 2 + (o.s.y - vy) ** 2 > L2) { known.delete(o.nid); leaves.push(o.nid); }
+    if (kept < known.size) for (const o of known.values()) if (o.realmId !== v.realmId || o.cell < 0 || ((o.kind === 'player' || o.kind === 'creature') && o.hidden) || (o.s.x - vx) ** 2 + (o.s.y - vy) ** 2 > (o.kind === 'remains' && !o.ship ? LS2 : L2)) { known.delete(o.nid); leaves.push(o.nid); }
     if (fresh.length > ENTER) { fresh.sort((a, b) => a[0] - b[0]); fresh.length = ENTER; }
     for (const [, o] of fresh) known.set(o.nid, o);
     return { enters: fresh.map(([, o]) => o.nid), moves, leaves: leaves.sort((a, b) => a - b) };
   };
-  let checked = 0, enters = 0, leaves = 0, moves = 0, quiet = 0; let hides = 0;
+  let checked = 0, enters = 0, leaves = 0, moves = 0, quiet = 0; let hides = 0, pilesMade = 0, pilesGone = 0;
   /* whether a state is sent: as the text signature decided it before 2026-12-18 (World selfChanged keeps the values instead) */
   const lastSig = new Map<Actor, string>();
   const sigOf = (self: any) => `${self.x},${self.y},${self.sect},${Math.round(self.stam * 10)},${self.ack},${self.hp},${self.ghost},${self.armed},${self.war},${self.mana},${self.manaMax},${self.hid ? self.qs : -1},${self.gh ?? 0},${self.noto ?? ''}${self.cl ?? ''},${self.sh ?? 0}`;
@@ -138,6 +143,11 @@ function snapshotsMatchPlain(RAD: number, min: { leaves: number; spread?: number
     if (min.hideCreatures && rnd() < .3) {   // a creature in view hides or shows (MP-04-04c), staying in its cell
       const cs: any[] = []; for (const g of grid.values()) for (const o of g) if (o.kind === 'creature' && Math.abs(o.s.x - p.x - SPREAD / 2) < SPREAD / 2 + RAD && Math.abs(o.s.y - p.y) < RAD) cs.push(o);
       if (cs.length) { const c = cs[Math.floor(rnd() * cs.length)]; c.hidden = !c.hidden; hides++; }
+    }
+    if (min.piles && rnd() < .4) {   // a pile is dropped or taken away (ground piles are scanned from a per-cell static list, 2026-12-19)
+      const rs: any[] = [...(w as any).remains.values()].filter((r: any) => r.pile);
+      if (rnd() < .5 && rs.length) { const r = rs[Math.floor(rnd() * rs.length)]; (w as any).removeRemains(r); for (const k of ref.values()) k.delete(r.nid); pilesGone++; }
+      else { (w as any).addRemains('anniabreen', { name: 'dropped items', items: [{ id: 'gold', qty: 1 }], x: p.x + rnd() * SPREAD, y: p.y + rnd() * 6 - 3, sect: 0, life: 3600, pile: true }); pilesMade++; }
     }
     if (rnd() < .05) { const a = people.splice(Math.floor(rnd() * people.length), 1)[0]; w.remove(a.characterId); for (const k of ref.values()) k.delete(a.nid); ref.delete(a); }   // leaves the world (told at once)
     if (rnd() < .05) join();
@@ -151,6 +161,7 @@ function snapshotsMatchPlain(RAD: number, min: { leaves: number; spread?: number
     }
   }
   assert.ok(texts > 7000 && quiet > (RAD > 20 ? -1 : 30), `${texts} states written, ${quiet} views with nothing to send`);   // at the real radius everyone sees a mover
+  if (min.piles) assert.ok(pilesMade > 20 && pilesGone > 20, `${pilesMade} piles dropped, ${pilesGone} taken away`);
   if (min.hideCreatures) assert.ok(hides > 20, `${hides} creatures near the crowd hid or showed`);
   assert.ok(checked > 8000 && enters > 500 && leaves > min.leaves && moves > 5000, `a busy scene (${checked} views, ${enters} enters, ${leaves} leaves, ${moves} rows)`);
 }

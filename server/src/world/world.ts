@@ -248,6 +248,10 @@ interface CommandSnapshot {
 }
 export interface CreatureOpts { data: PopulationData; sim: SimApi; clock: Clock; seed?: number }
 
+/* STILL_MARGIN (ground piles, 2026-12-19): a body that never moves (a pile, a corpse; not a ship) leaves a viewer only this far past
+   the view radius, not LEAVE_MARGIN: a walker going to and fro at the edge of a square of piles was told each of them again and again.
+   Never past the square the viewer is scanned over (span cells), whose edge is at least span × CELL away */
+const STILL_MARGIN = 8;
 const CELL = 16, MARK_PAD = 16, LEAVE_MARGIN = 4, MAX_CREDIT = 3, SELF_KEEPALIVE_TICKS = 20;
 /* MP-05-01b: a door is used from within DOOR_REACH tiles of its middle (game.js: 1.6 by the interact key, 2.2 by a tap; a little more
    for the lag between what the client shows and where the server has you), and once per DOOR_CD seconds (game.js useDoor) */
@@ -323,6 +327,14 @@ export function rowText(row: number[]): string {
    hash lookup per pair was most of the tick, so membership is also kept in an array indexed by the body's grid slot (a small
    number the world gives a body while it is in the grid and reuses after), holding the nid of the body known there. A reused
    slot holds a different nid, so it never reads as known. */
+/* the scan reports a cell's newcomers and leavers in the grid set's order (the plain per-body scan's): still bodies are settled
+   first (World.scanStatic), so a cell that had both puts its part of fresh (from f0) and of gone (from g0) back in that order */
+function inCellOrder(fresh: [number, Body, number][], f0: number, gone: Body[], goneRank: number[], g0: number) {
+  if (fresh.length - f0 > 1) { const seg = fresh.slice(f0).sort((p, q) => p[2] - q[2]); for (let i = 0; i < seg.length; i++) fresh[f0 + i] = seg[i]; }
+  if (gone.length - g0 > 1) { const ix = goneRank.slice(g0).map((r, i) => [r, i]).sort((p, q) => p[0] - q[0]); const gs = gone.slice(g0), rs = goneRank.slice(g0); for (let i = 0; i < ix.length; i++) { gone[g0 + i] = gs[ix[i][1]]; goneRank[g0 + i] = rs[ix[i][1]]; } }
+}
+/* a body that never moves while it is in the grid: remains (piles, loot, bodies), except a ship's, which sails */
+const stillBody = (o: Body) => o.kind === 'remains' && !(o as Remains).ship;
 export class Known {
   readonly bodies = new Map<number, Body>();
   private at = new Int32Array(0);
@@ -334,12 +346,15 @@ export class Known {
     this.bodies.set(o.nid, o); const s = o.slot; if (s < 0) return;
     if (s >= this.at.length) { const a = new Int32Array(Math.max(256, s + 1, this.at.length * 2)); a.set(this.at); this.at = a; }
     this.at[s] = o.nid;
+    if (this.sKeys.length && o.kind === 'remains') this.unsettleStatic(o.cell);   // a pile made known outside the scan: its cell's static record is stale
   }
+  private unsettleStatic(k: number) { if (k < 0) this.qVer.fill(-1); else { const i = this.sKeys.indexOf(k); if (i >= 0) this.qVer[i] = -1; } }
   delete(o: Body) {
     if (!this.bodies.delete(o.nid)) return false;
     const s = o.slot; if (s >= 0 && s < this.at.length && this.at[s] === o.nid) this.at[s] = 0;
     if (this.sKeys.length) {   // its cell is no longer wholly known
       const k = o.cell; if (k < 0) this.sVer.fill(-1); else { const i = this.sKeys.indexOf(k); if (i >= 0) this.sVer[i] = -1; }
+      if (o.kind === 'remains') this.unsettleStatic(k);
     }
     return true;
   }
@@ -349,15 +364,24 @@ export class Known {
      and the viewer has forgotten none of them (delete), they are all still known, and the interest scan reads only the cell's movers.
      Kept by place in the square, not by cell in a map: two array reads a cell instead of a hash lookup and a division. */
   sHood: object | null = null; sKeys: number[] = []; sVer: number[] = []; sCnt: number[] = [];
+  /* ground piles at 200 players (2026-12-19, World.scanStatic): per cell of the same square, what this viewer last decided about the
+     cell's still bodies (piles and bodies on the ground, CellView.ns): at the cell's still-body version (qVer, -1: none), in realm qr,
+     from where it stood (qx, qy): qCnt of them known and in view, none to show or drop, and nothing would change before it moves
+     sqrt(qs2) metres from there (the nearest of them to its enter or leave edge) */
+  qVer: number[] = []; qCnt: number[] = []; qx: number[] = []; qy: number[] = []; qs2: number[] = []; qr: (string | null)[] = [];
   /* the viewer is scanned over another square (hood, keys in ascending order as hood lists them): the records of the cells in both
      are kept, by key */
   rehood(hood: object, keys: number[]) {
     const ok = this.sKeys, ov = this.sVer, oc = this.sCnt, n = keys.length, ver = new Array<number>(n), cnt = new Array<number>(n);
+    const oq = this.qVer, oqc = this.qCnt, oqx = this.qx, oqy = this.qy, oqs = this.qs2, oqr = this.qr;
+    const qv = new Array<number>(n), qc = new Array<number>(n), qx = new Array<number>(n), qy = new Array<number>(n), qs = new Array<number>(n), qr = new Array<string | null>(n);
     for (let i = 0, j = 0; i < n; i++) {
       const k = keys[i]; while (j < ok.length && ok[j] < k) j++;
-      if (j < ok.length && ok[j] === k) { ver[i] = ov[j]; cnt[i] = oc[j]; } else { ver[i] = -1; cnt[i] = 0; }
+      if (j < ok.length && ok[j] === k) { ver[i] = ov[j]; cnt[i] = oc[j]; qv[i] = oq[j]; qc[i] = oqc[j]; qx[i] = oqx[j]; qy[i] = oqy[j]; qs[i] = oqs[j]; qr[i] = oqr[j]; }
+      else { ver[i] = -1; cnt[i] = 0; qv[i] = -1; qc[i] = 0; qx[i] = 0; qy[i] = 0; qs[i] = 0; qr[i] = null; }
     }
     this.sHood = hood; this.sKeys = keys; this.sVer = ver; this.sCnt = cnt;
+    this.qVer = qv; this.qCnt = qc; this.qx = qx; this.qy = qy; this.qs2 = qs; this.qr = qr;
   }
 }
 
@@ -376,7 +400,11 @@ interface CellView { g: Set<Body>; key: number; ver: number; mv: number[]; nmv: 
   mem: Body[]; memNid: number[]; memSlot: number[]; memHk: boolean[]; memOk: boolean;
   /* ver: a number new whenever the cell's bodies in view change (one comes, goes, hides or shows: place, unplace, fillView), unique
      across cells; mv[0..nmv): the indexes of the bodies that moved this tick, in order (Known.sVer) */
-  x0: number; x1: number; y0: number; y1: number; realm1: string | null }   // realm1: the realm of every body of the cell, null when they differ (or none)
+  x0: number; x1: number; y0: number; y1: number; realm1: string | null;
+  /* ground piles at 200 players (2026-12-19): the cell's still bodies (remains that are not ships: piles, creature loot, bodies) come
+     first, at 0..ns, written when the cell's bodies change and not again each tick (they never move); sver: new whenever that set
+     changes (unique across cells, from viewVer); snid/sslot: their nids and slots then; s*: their box and realm (srealm1, smixed) */
+  ns: number; sver: number; snid: number[]; sslot: number[]; rank: number[]; memRank: number[]; sx0: number; sx1: number; sy0: number; sy1: number; srealm1: string | null; smixed: boolean }   // realm1: the realm of every body of the cell, null when they differ (or none)
 /* tick cost (200 players, 2026-12-18): a viewer's state is written as text by the gateway (encodeState), and in a crowd most of that
    text is its move rows. The interest scan joins each viewer's rows as text while it collects them (every row is turned into text
    once a tick, with the row) and leaves the joined text here for the state it is about to hand to the sink, so encodeState writes
@@ -959,7 +987,7 @@ export class World {
       if (this.houseDoorsOpen && this.tick % 10 === 4) this.guard('housedoors', () => this.houseDoorStep());   // MP-08h-03: opened house doors swing shut   // the PvP law: notoriety changes are told, records pruned
       if (this.living && this.tick % PULSE_TICKS === 0) { const l = this.living; this.guard('pulse', () => l.pulse(PULSE_TICKS * MV.STEP)); }
       // 2. interest management and state
-      const R = this.viewRadius, R2 = R * R, L2 = (R + LEAVE_MARGIN) ** 2, span = Math.ceil((R + LEAVE_MARGIN) / CELL);
+      const R = this.viewRadius, R2 = R * R, L2 = (R + LEAVE_MARGIN) ** 2, span = Math.ceil((R + LEAVE_MARGIN) / CELL), LS2 = Math.min(R + STILL_MARGIN, span * CELL) ** 2;
       this.guardEach('interest', v => {
         if (!v.viewing) return;
         /* SF-QA-021 (tick cost): one array read per body in range (Known.has) and no per-viewer set. The scan counts the known
@@ -968,8 +996,8 @@ export class World {
            dropped at once (unplace). */
         const vx = v.s.x, vy = v.s.y, realm = v.realmId, known = v.known;
         const cx = Math.floor(vx / CELL), cy = Math.floor(vy / CELL); const moves: number[][] = []; let kept = 0;
-        const fresh: [number, Body][] = [];   // in view but not yet announced to this viewer
-        const vslot = v.slot, at = known.slots, atN = at.length; const gone: Body[] = [];   // known bodies the scan found beyond the leave radius or in another realm
+        const fresh: [number, Body, number][] = [];   // in view but not yet announced to this viewer (distance², body, its place in its cell)
+        const vslot = v.slot, at = known.slots, atN = at.length; const gone: Body[] = [], goneRank: number[] = [];   // known bodies the scan found beyond the leave radius or in another realm
         let mt = '';   // the move rows as text, joined (MOVES_TEXT)
         const hd = this.hood(cx, cy, span), hood = hd.cells;
         if (known.sHood !== hd) known.rehood(hd, hd.keys);
@@ -978,7 +1006,7 @@ export class World {
           const cv = hood[h]; if (cv.tick !== this.tick) this.fillView(cv);
           const n = cv.n; if (!n) continue;
           const ex = cv.x0 > vx ? cv.x0 - vx : vx > cv.x1 ? vx - cv.x1 : 0, ey = cv.y0 > vy ? cv.y0 - vy : vy > cv.y1 ? vy - cv.y1 : 0;
-          if (ex * ex + ey * ey > L2) continue;   // every body of the cell is beyond the leave radius
+          if (ex * ex + ey * ey > (cv.ns ? LS2 : L2)) continue;   // every body of the cell is beyond the leave radius (a still one's, STILL_MARGIN)
           const xs = cv.x, ys = cv.y, slots = cv.slot, nids = cv.nid, realms = cv.realm;
           /* tick cost (200 players): a cell whose bodies are all in the viewer's realm and whose box lies wholly within the view radius
              needs no realm or radius test per body (each body's distance is at most the box's farthest corner's): only known or new */
@@ -991,30 +1019,32 @@ export class World {
               for (let j = 0, m = cv.nmv; j < m; j++) { const i = mv[j]; if (slots[i] === vslot) continue; let row = cv.row[i]; if (row === undefined) { row = cv.row[i] = this.moveRow(cv.body[i]); cv.text[i] = rowText(row); } moves.push(row); mt = mt.length ? mt + ',' + cv.text[i] : cv.text[i]; }
               continue;
             }
-            let ck = 0, cf = 0;
-            for (let i = 0; i < n; i++) {
+            const f0 = fresh.length; let ck = cv.ns ? this.scanStatic(known, cv, h, vx, vy, realm, R2, LS2, fresh, gone, goneRank) : 0, cf = fresh.length - f0;
+            for (let i = cv.ns; i < n; i++) {
               const sl = slots[i]; if (sl === vslot) continue;
               if (sl < atN && at[sl] === nids[i]) { ck++; if (cv.moved[i]) { let row = cv.row[i]; if (row === undefined) { row = cv.row[i] = this.moveRow(cv.body[i]); cv.text[i] = rowText(row); } moves.push(row); mt = mt.length ? mt + ',' + cv.text[i] : cv.text[i]; } }
-              else { const dx = xs[i] - vx, dy = ys[i] - vy; fresh.push([dx * dx + dy * dy, cv.body[i]]); cf++; }
+              else { const dx = xs[i] - vx, dy = ys[i] - vy; fresh.push([dx * dx + dy * dy, cv.body[i], cv.rank[i]]); cf++; }
             }
-            kept += ck;
+            kept += ck; if (cf > 1 && cv.ns) inCellOrder(fresh, f0, gone, goneRank, gone.length);
             if (!cf) { sVer[h] = cv.ver; sCnt[h] = ck; }
             continue;
           }
-          for (let i = 0; i < n; i++) {
+          const f0 = fresh.length, g0 = gone.length; if (cv.ns) kept += this.scanStatic(known, cv, h, vx, vy, realm, R2, LS2, fresh, gone, goneRank);
+          for (let i = cv.ns; i < n; i++) {
             const sl = slots[i]; if (sl === vslot) continue;   // the viewer itself (a slot is one body's while it is in the grid, never below 0, so known is at[sl] === nid); hidden bodies are not in the view (MP-05-08a, MP-04-04c)
-            if (realms[i] !== realm) { if (sl < atN && at[sl] === nids[i]) gone.push(cv.body[i]); continue; }
+            if (realms[i] !== realm) { if (sl < atN && at[sl] === nids[i]) { gone.push(cv.body[i]); goneRank.push(cv.rank[i]); } continue; }
             const dx = xs[i] - vx, dy = ys[i] - vy, d2 = dx * dx + dy * dy;
-            if (d2 > L2) { if (sl < atN && at[sl] === nids[i]) gone.push(cv.body[i]); continue; }   // beyond the leave radius: neither stays nor enters (a known one leaves)
+            if (d2 > L2) { if (sl < atN && at[sl] === nids[i]) { gone.push(cv.body[i]); goneRank.push(cv.rank[i]); } continue; }   // beyond the leave radius: neither stays nor enters (a known one leaves)
             if (sl < atN && at[sl] === nids[i]) { kept++; if (cv.moved[i]) { let row = cv.row[i]; if (row === undefined) { row = cv.row[i] = this.moveRow(cv.body[i]); cv.text[i] = rowText(row); } moves.push(row); mt = mt.length ? mt + ',' + cv.text[i] : cv.text[i]; } }
-            else if (d2 <= R2) fresh.push([d2, cv.body[i]]);
+            else if (d2 <= R2) fresh.push([d2, cv.body[i], cv.rank[i]]);
           }
+          if (cv.ns) inCellOrder(fresh, f0, gone, goneRank, g0);
         }
         /* tick cost: when the bodies kept and the known ones the scan saw go are every known body, those are exactly the ones that
            leave (a known body is in the grid: unplace forgets it everywhere); otherwise (one hidden since, one in a skipped cell or
            beyond the scanned square) the known bodies are walked as before */
         if (kept < known.size && kept + gone.length === known.size) for (const o of gone) { known.delete(o); this.sink(v, 'actor.leave', { nid: o.nid }); }
-        else if (kept < known.size) for (const o of known.bodies.values()) if (o.realmId !== realm || o.cell < 0 || ((o.kind === 'player' || o.kind === 'creature') && o.hidden) || (o.s.x - vx) ** 2 + (o.s.y - vy) ** 2 > L2) { known.delete(o); this.sink(v, 'actor.leave', { nid: o.nid }); }
+        else if (kept < known.size) for (const o of known.bodies.values()) if (o.realmId !== realm || o.cell < 0 || ((o.kind === 'player' || o.kind === 'creature') && o.hidden) || (o.s.x - vx) ** 2 + (o.s.y - vy) ** 2 > (stillBody(o) ? LS2 : L2)) { known.delete(o); this.sink(v, 'actor.leave', { nid: o.nid }); }
         // SF-QA-021: newcomers are announced nearest first, ENTER_PER_TICK at a time; the others wait for the next tick
         if (fresh.length > ENTER_PER_TICK) { fresh.sort((p, q) => p[0] - q[0]); fresh.length = ENTER_PER_TICK; this.stats.entersDeferred++; }
         for (const [, o] of fresh) { known.add(o); this.sink(v, 'actor.enter', this.enterPayload(o)); }
@@ -1053,24 +1083,46 @@ export class World {
   /* the interest scan's snapshot of one grid cell (CellView), kept while the cell is in the grid; fillView remakes it at its first look in a tick, then it is shared */
   private cellView(key: number, g: Set<Body>): CellView {
     let cv = this.cellViews.get(key);
-    if (!cv) this.cellViews.set(key, cv = { g, key, ver: ++this.viewVer, mv: [], nmv: 0, tick: -1, n: 0, body: [], slot: [], nid: [], x: [], y: [], realm: [], moved: [], row: [], text: [], mem: [], memNid: [], memSlot: [], memHk: [], memOk: false, x0: 0, x1: 0, y0: 0, y1: 0, realm1: null });
+    if (!cv) this.cellViews.set(key, cv = { g, key, ver: ++this.viewVer, mv: [], nmv: 0, tick: -1, n: 0, body: [], slot: [], nid: [], x: [], y: [], realm: [], moved: [], row: [], text: [], mem: [], memNid: [], memSlot: [], memHk: [], memOk: false, x0: 0, x1: 0, y0: 0, y1: 0, realm1: null,
+      ns: 0, sver: ++this.viewVer, snid: [], sslot: [], rank: [], memRank: [], sx0: Infinity, sx1: -Infinity, sy0: Infinity, sy1: -Infinity, srealm1: null, smixed: false });
     return cv;
   }
   private fillView(cv: CellView) {
-    const g = cv.g; cv.tick = this.tick; let n = 0, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, realm1: string | null = null, mixed = false;
+    const g = cv.g; cv.tick = this.tick;
     let same = true, nmv = 0; const mv = cv.mv, nids = cv.nid, slots = cv.slot;   // same: the same bodies in view, in the same grid slots, as the last snapshot
     const mem = cv.mem, memNid = cv.memNid, memSlot = cv.memSlot, memHk = cv.memHk;
     if (!cv.memOk) {
-      let m = 0; for (const o of g) { mem[m] = o; memNid[m] = o.nid; memSlot[m] = o.slot; memHk[m] = o.kind === 'player' || o.kind === 'creature'; m++; }
-      mem.length = memNid.length = memSlot.length = memHk.length = m; cv.memOk = true;
+      /* still bodies first (ground piles at 200 players, 2026-12-19): they are written into the snapshot here, once, and the scan
+         settles them per viewer by distance (scanStatic) */
+      let m = 0, j = 0; const memRank = cv.memRank;   // memRank: the body's place in the grid set, the order the scan reports in (scanCell)
+      for (const o of g) { if (stillBody(o)) { mem[m] = o; memNid[m] = o.nid; memSlot[m] = o.slot; memHk[m] = false; memRank[m] = j; m++; } j++; }
+      const ns = m; j = 0;
+      for (const o of g) { if (!stillBody(o)) { mem[m] = o; memNid[m] = o.nid; memSlot[m] = o.slot; memHk[m] = o.kind === 'player' || o.kind === 'creature'; memRank[m] = j; m++; } j++; }
+      mem.length = memNid.length = memSlot.length = memHk.length = memRank.length = m; cv.memOk = true;
+      let sameS = ns === cv.ns; for (let k = 0; sameS && k < ns; k++) if (cv.snid[k] !== memNid[k] || cv.sslot[k] !== memSlot[k]) sameS = false;
+      if (!sameS) {
+        same = false; cv.sver = ++this.viewVer; cv.ns = ns; cv.snid.length = cv.sslot.length = ns;
+        let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, realm1: string | null = null, mixed = false;
+        for (let k = 0; k < ns; k++) {
+          const o = mem[k], x = o.s.x, y = o.s.y, rl = o.realmId;
+          cv.snid[k] = memNid[k]; cv.sslot[k] = memSlot[k]; cv.rank[k] = cv.memRank[k];
+          cv.body[k] = o; slots[k] = memSlot[k]; nids[k] = memNid[k]; cv.x[k] = x; cv.y[k] = y; cv.realm[k] = rl; cv.moved[k] = false; cv.row[k] = undefined;
+          if (realm1 === null && !mixed) realm1 = rl; else if (realm1 !== rl) { realm1 = null; mixed = true; }
+          if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+          if (x !== x || y !== y) { x0 = y0 = -Infinity; x1 = y1 = Infinity; }
+        }
+        cv.sx0 = x0; cv.sx1 = x1; cv.sy0 = y0; cv.sy1 = y1; cv.srealm1 = realm1; cv.smixed = mixed;
+      } else for (let k = 0; k < ns; k++) cv.rank[k] = cv.memRank[k];   // the same still bodies, maybe at other places among the rest
+
     }
-    for (let k = 0, m = mem.length; k < m; k++) {
+    const ns = cv.ns; let n = ns, x0 = cv.sx0, x1 = cv.sx1, y0 = cv.sy0, y1 = cv.sy1, realm1 = cv.srealm1, mixed = cv.smixed;
+    for (let k = ns, m = mem.length; k < m; k++) {
       const o = mem[k];
       if (memHk[k] && (o as Actor | Creature).hidden) continue;   // MP-05-08a: a hidden character is shown to nobody else; MP-04-04c: nor a hidden creature
       const os = o.s, x = os.x, y = os.y, moved = !!o.changed, nid = memNid[k], sl = memSlot[k], rl = o.realmId;
       if (same && (n >= cv.n || nids[n] !== nid || slots[n] !== sl)) same = false;
       if (moved) mv[nmv++] = n;
-      cv.body[n] = o; slots[n] = sl; nids[n] = nid; cv.x[n] = x; cv.y[n] = y; cv.realm[n] = rl; cv.moved[n] = moved; cv.row[n] = undefined; n++;
+      cv.body[n] = o; slots[n] = sl; nids[n] = nid; cv.x[n] = x; cv.y[n] = y; cv.realm[n] = rl; cv.moved[n] = moved; cv.row[n] = undefined; cv.rank[n] = cv.memRank[k]; n++;
       if (realm1 === null && !mixed) realm1 = rl; else if (realm1 !== rl) { realm1 = null; mixed = true; }
       if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
       if (x !== x || y !== y) { x0 = y0 = -Infinity; x1 = y1 = Infinity; }   // a position that is not a number: never skip its cell (each viewer decides as before)
@@ -1078,6 +1130,30 @@ export class World {
     if (!same || n !== cv.n) cv.ver = ++this.viewVer;
     cv.n = n; cv.nmv = nmv; cv.x0 = x0; cv.x1 = x1; cv.y0 = y0; cv.y1 = y1; cv.realm1 = realm1;
     if (cv.body.length > n) { cv.body.length = n; cv.row.length = n; cv.text.length = n; }   // no hold on bodies that left the cell
+  }
+  /* ground piles at 200 players (2026-12-19): a cell's still bodies for one viewer. Since #758 a pile lies an hour, so a busy square
+     holds hundreds; every viewer near them read each one every tick (a cell's version moves whenever anyone walks in or out of it).
+     Their place never changes, so what was decided for them stands until the set changes (sver) or the viewer has moved as far as
+     the nearest of them was from its edge (a known one from the leave radius, an unknown one from the view radius): the same
+     enters and leaves, the same tick, as reading them all. A record is kept only when none of them was to show or drop. Returns how
+     many are known and stay; fresh and gone get the rest, as the scan's own loop would. */
+  private scanStatic(known: Known, cv: CellView, h: number, vx: number, vy: number, realm: string, R2: number, L2: number, fresh: [number, Body, number][], gone: Body[], goneRank: number[]): number {
+    const qv = known.qVer;
+    if (qv[h] === cv.sver && known.qr[h] === realm) { const dx = vx - known.qx[h], dy = vy - known.qy[h]; if (dx * dx + dy * dy < known.qs2[h]) return known.qCnt[h]; }
+    const at = known.slots, atN = at.length, xs = cv.x, ys = cv.y, slots = cv.slot, nids = cv.nid, realms = cv.realm, ns = cv.ns;
+    const R = Math.sqrt(R2), L = Math.sqrt(L2), f0 = fresh.length, g0 = gone.length; let kept = 0, slack = Infinity;
+    for (let i = 0; i < ns; i++) {
+      const sl = slots[i], kn = sl < atN && at[sl] === nids[i];
+      if (realms[i] !== realm) { if (kn) { gone.push(cv.body[i]); goneRank.push(cv.rank[i]); } continue; }
+      const dx = xs[i] - vx, dy = ys[i] - vy, d2 = dx * dx + dy * dy;
+      if (kn) { if (d2 > L2) { gone.push(cv.body[i]); goneRank.push(cv.rank[i]); } else { kept++; const m = L - Math.sqrt(d2); if (m < slack) slack = m; } }
+      else if (d2 <= R2) fresh.push([d2, cv.body[i], cv.rank[i]]);
+      else { const m = Math.sqrt(d2) - R; if (m < slack) slack = m; }
+      if (d2 !== d2) slack = 0;   // a position that is not a number: decided afresh every tick
+    }
+    if (fresh.length === f0 && gone.length === g0) { qv[h] = cv.sver; known.qr[h] = realm; known.qx[h] = vx; known.qy[h] = vy; known.qs2[h] = slack * slack; known.qCnt[h] = kept; }
+    else qv[h] = -1;
+    return kept;
   }
   /* SF-QA-021 (tick cost): the [nid, x, y, sect, speed] row of a body that moved this tick. A crowd puts the same body in every
      nearby viewer's state, so the row is made once a tick and the same array is shared; the gateway writes each shared row as
