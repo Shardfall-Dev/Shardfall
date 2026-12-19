@@ -33,7 +33,7 @@ function stableRows() {
   const out = [], seen = new Set();
   for (const r of Array.isArray(P.stabled) ? P.stabled : []) {
     if (!r || typeof r !== 'object' || typeof r.id !== 'string' || seen.has(r.id) || !MON[r.type] || tameMin(r.type) === null) continue;
-    seen.add(r.id); out.push({ id: r.id, type: r.type, name: typeof r.name === 'string' ? r.name.slice(0, 60) : 'your ' + MON[r.type].n, hp: Math.max(1, Math.min(MON[r.type].hp, Math.ceil(+r.hp || MON[r.type].hp))), since: Number.isFinite(r.since) ? r.since : Date.now(), slots: r.slots || 1 });
+    seen.add(r.id); out.push({ id: r.id, type: r.type, name: typeof r.name === 'string' ? r.name.slice(0, 60) : 'your ' + MON[r.type].n, hp: Math.max(1, Math.min(SF.SK.petMaxHp(MON[r.type], r.q, r.gr), Math.ceil(+r.hp || MON[r.type].hp))), since: Number.isFinite(r.since) ? r.since : Date.now(), slots: r.slots || 1, ...rareHue(r), ...(r.bd === 1 ? { bd: 1 } : +r.bond > 0 ? { bond: +r.bond } : {}), ...(r.gr ? { gr: r.gr } : {}) });   // owner 12-19: its rare coat; SBX-14 bond and what it learned were dropped here before
     if (out.length >= SF.SK.STABLE.cap) break;
   }
   return (P.stabled = out);
@@ -49,7 +49,10 @@ function stableBlock(n) {
   let h = `<div class="sec">Stables <span class="note">${rows.length} of ${max} kept</span></div><p class="note">${S.fee} gold keeps a pet for a real week; after that ${S.dayFee} gold a day (at most ${S.maxDue}) when you claim it. Fees come from your bank, then your backpack. Any stable gives your pets back.</p>`;
   for (const p of live) h += `<div class="row"><span class="nm">${esc(cap1(p.name))}${p.far ? ' <span class="note">too far</span>' : p.loaded ? ' <span class="note">unload it first</span>' : ''}</span>${btn('stablein', 'Stable · ' + S.fee + ' g', { p: p.p }, p.far || p.loaded || rows.length >= max ? '' : 'ac')}</div>`;
   if (!live.length) h += '<p class="note">You have no tamed pets with you.</p>';
-  for (const r of rows) h += `<div class="row"><span class="nm">${esc(cap1(r.name))} <span class="note">${r.days} day${r.days === 1 ? '' : 's'}${r.due ? ' · owes ' + r.due + ' g' : ''}</span></span>${btn('stableout', r.due ? 'Claim · ' + r.due + ' g' : 'Claim', { id: r.id }, 'ac')}</div>`;
+  for (const r of rows) h += `<div class="row"><span class="nm">${esc(cap1(r.name))} <span class="note">${r.days} day${r.days === 1 ? '' : 's'}${r.due ? ' · owes ' + r.due + ' g' : ''}</span></span>${btn('stableout', r.due ? 'Claim · ' + r.due + ' g' : 'Claim', { id: r.id }, 'ac')}${btn('stabledeed', 'Deed', { id: r.id })}</div>`;
+  { const deeds = P.pack.items.filter(it => it.id === 'pet_deed');   // owner 12-19: pet deeds (src/skills.js SK.PET_DEED_LINES)
+    if (rows.length || deeds.length) h += '<p class="note">A <b>Deed</b> turns a stabled pet into a pet deed you can trade, sell or give; whoever brings the deed to any stable claims the animal (it bonds again with its new owner).</p>';
+    for (const it of deeds) h += `<div class="row">${typeof rowIcon === 'function' ? rowIcon(it) : ''}<span class="nm">${esc(SF.itemName(it))}</span>${btn('stabledeedout', 'Claim from deed', { u: it.uid }, 'ac')}</div>`; }
   return h + (typeof packBuyBlock === 'function' ? packBuyBlock(n) : '');   // UOR-5b: the animals for sale
 }
 function stableHere() {
@@ -62,7 +65,7 @@ function stableIn(d) {
   const why = SF.SK.stableRefusal({ pet: !!p, summon: !!(p && p.summon), dead: !!(p && (p.dead || p.hp <= 0)), far: !!p && dist(p, P) > S.reach, loaded: !!(p && p.cont && p.cont.items.length), stabled: rows.length, max: SF.SK.stableMaxOf(P), funds: SF.SK.stableFunds(P) });
   if (why) { say(n, why); log(why, '#ffb070'); return renderPanel(); }
   SF.SK.stablePay(P, S.fee);
-  rows.push({ id: aidOf(p), type: p.type, name: p.name, hp: Math.max(1, Math.ceil(p.hp)), since: Date.now(), slots: p.slots || 1, ...(p.bonded ? { bd: 1 } : { bond: Math.min(SF.SK.BOND.secs, Math.max(0, Math.round(GT - (p.bondAt ?? GT)))) }), ...(p.gr ? { gr: p.gr } : {}) });   // SBX-14: the bond goes with it (and SK.PET_GROW, what it has learned)
+  rows.push({ id: aidOf(p), type: p.type, ...rareHue(p), name: p.name, hp: Math.max(1, Math.ceil(p.hp)), since: Date.now(), slots: p.slots || 1, ...(p.bonded ? { bd: 1 } : { bond: Math.min(SF.SK.BOND.secs, Math.max(0, Math.round(GT - (p.bondAt ?? GT)))) }), ...(p.gr ? { gr: p.gr } : {}) });   // SBX-14: the bond goes with it (and SK.PET_GROW, what it has learned)
   questEvent({ type: 'stable', op: 'in' });   // Stage 7: A Stall for a Friend
   if (P.sel === p) P.sel = null; rmEnt(p); if (WS && p.actorId) WS.ids.release(p.actorId);   // free its id so it comes back under it (ids are never handed out twice: seq only climbs)
   const line = SF.SK.STABLE_LINES.inn(p.name.replace(/^your /, '')); say(n, line); log(line, '#e8d8b0');
@@ -78,12 +81,36 @@ function stableOut(d) {
   if (!SF.SK.stablePay(P, due).ok) { const l = SF.SK.STABLE_LINES.owe(due); say(n, l); log(l, '#ffb070'); return; }
   const at = petFreeSpot(P.x + .8, P.y + .8, r.type) || { x: P.x, y: P.y };
   rows.splice(i, 1); questEvent({ type: 'stable', op: 'out' });
-  const gr = SF.SK.growClean(r.gr, md), mx = md.hp + ((gr && gr.h) || 0);   // what it has learned (SK.PET_GROW)
-  const pet = addEnt({ kind: 'pet', type: r.type, name: r.name, x: at.x, y: at.y, hp: Math.min(r.hp, mx), max: mx, ...(gr ? { gr } : {}), state: '', home: { x: at.x, y: at.y }, sect: 0, ward: 0, order: 'follow', slots: r.slots || 1, target: null, loyal: SF.SK.LOYALTY.max, fedAt: GT, bondAt: GT - (+r.bond > 0 ? Math.min(+r.bond, SF.SK.BOND.secs) : 0), bonded: r.bd === 1, savedAid: r.id, owner: P.charId || null });
+  const gr = SF.SK.growClean(r.gr, SF.SK.petBase(md, r.q)), mx = SF.SK.petMaxHp(md, r.q, gr);   // what it has learned (SK.PET_GROW), on its grade (SK.PET_QUALITY)
+  const pet = addEnt({ kind: 'pet', type: r.type, ...rareHue(r), name: r.name, x: at.x, y: at.y, hp: Math.min(r.hp, mx), max: mx, ...(gr ? { gr } : {}), state: '', home: { x: at.x, y: at.y }, sect: 0, ward: 0, order: 'follow', slots: r.slots || 1, target: null, loyal: SF.SK.LOYALTY.max, fedAt: GT, bondAt: GT - (+r.bond > 0 ? Math.min(+r.bond, SF.SK.BOND.secs) : 0), bonded: r.bd === 1, savedAid: r.id, owner: P.charId || null });
   if (typeof stableBeastOut === 'function') stableBeastOut(pet, r);   // a pack animal's pack (src/packbeasts.js)
   const line = SF.SK.STABLE_LINES.out(r.name.replace(/^your /, '')); say(n, line); log(line + (due ? ` (${due} gold for its keep)` : ''), '#e8d8b0');
   try { snd(due ? 'loot.coin' : 'ui.open'); } catch (x) { } simEmit('PetClaimed', { actor: aidOf(P), pet: r.id, type: r.type, fee: due, at: aidOf(n) });
   save(); renderPanel();
 }
-Object.assign(ACT, { stablein: stableIn, stableout: stableOut });
-Object.assign(window.__SF, { STABLE_NEW, stableRows, stableIn, stableOut, stableBlock, stableDev: { addEnt, aidOf, ACT, MON, openPanel, tamedPets } });
+/* owner 12-19: a pet deed (src/skills.js SK.petDeedItem; online World.stableCounter 'petdeed' / 'petclaim') */
+function stableDeed(d) {
+  const n = stableHere(); if (!n) return; const rows = stableRows(), i = rows.findIndex(r => r.id === d.id), DL = SF.SK.PET_DEED_LINES;
+  if (i < 0) { say(n, DL.none); return renderPanel(); }
+  const r = rows[i], due = SF.SK.stableDue(r.since, Date.now()), it = SF.SK.petDeedItem(r, SF_RAREHUES.name(SF_RAREHUES.clean(r.type, r.hue), MON[r.type].n)), cap = SF.EQ.capFor(P);
+  if (P.pack.items.length >= cap.slots || SF.containerKg(P.pack) + SF.itemKg(it) > cap.kg + 1e-9) { say(n, DL.room); log(DL.room, '#ffb070'); return; }
+  if (!SF.SK.stablePay(P, due).ok) { const l = SF.SK.STABLE_LINES.owe(due); say(n, l); log(l, '#ffb070'); return; }
+  SF.addItem(P.pack, it, cap); rows.splice(i, 1);
+  const line = DL.made(it.pet.n); say(n, line); log(line + (due ? ` (${due} gold for its keep)` : ''), '#e8d8b0');
+  try { snd('ui.open'); } catch (x) { } simEmit('PetDeeded', { actor: aidOf(P), pet: r.id, type: r.type, fee: due, at: aidOf(n) });
+  save(); renderPanel();
+}
+function stableDeedOut(d) {
+  const n = stableHere(); if (!n) return; const DL = SF.SK.PET_DEED_LINES, it = P.pack.items.find(o => o.uid === d.u && o.id === 'pet_deed');
+  const r = it ? SF.SK.petDeedPet(it, t => !!MON[t] && tameMin(t) !== null) : null; if (!r) { say(n, DL.bad); log(DL.bad, '#ffb070'); return; }
+  if (SF.SK.slotRefusal(petCount(), r.type)) { say(n, SF.SK.STABLE_LINES.full); log(SF.SK.STABLE_LINES.full, '#ffb070'); return; }
+  const md = MON[r.type], gr = SF.SK.growClean(r.gr, SF.SK.petBase(md, r.q)), mx = SF.SK.petMaxHp(md, r.q, gr), at = petFreeSpot(P.x + .8, P.y + .8, r.type) || { x: P.x, y: P.y };
+  P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++;
+  const pet = addEnt({ kind: 'pet', type: r.type, ...rareHue(r), name: petNameOf(r.type, r.hue), x: at.x, y: at.y, hp: Math.min(r.hp, mx), max: mx, ...(gr ? { gr } : {}), state: '', home: { x: at.x, y: at.y }, sect: 0, ward: 0, order: 'follow', slots: SF.SK.petSlots ? SF.SK.petSlots(r.type) : 1, target: null, loyal: SF.SK.LOYALTY.max, fedAt: GT, bondAt: GT, bonded: false, owner: P.charId || null });
+  if (typeof stableBeastOut === 'function') stableBeastOut(pet, r);
+  const line = DL.out(r.n); say(n, line); log(line, '#e8d8b0');
+  try { snd('ui.open'); } catch (x) { } simEmit('PetClaimed', { actor: aidOf(P), pet: aidOf(pet), type: r.type, fee: 0, at: aidOf(n), deed: 1 });
+  save(); renderPanel();
+}
+Object.assign(ACT, { stablein: stableIn, stableout: stableOut, stabledeed: stableDeed, stabledeedout: stableDeedOut });
+Object.assign(window.__SF, { STABLE_NEW, stableRows, stableIn, stableOut, stableDeed, stableDeedOut, stableBlock, stableDev: { addEnt, aidOf, ACT, MON, openPanel, tamedPets } });

@@ -1868,7 +1868,7 @@
     "costOverList": 0.68,
     "buybackMargin": -4.33
    },
-   "tested": false
+   "tested": true
   },
   {
    "id": "clasps",
@@ -30704,7 +30704,7 @@
     "costOverList": 0.13,
     "buybackMargin": -4.29
    },
-   "tested": false
+   "tested": true
   },
   {
    "id": "insc_magery_34",

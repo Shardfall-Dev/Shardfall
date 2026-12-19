@@ -2360,6 +2360,33 @@ function cap1s(t) { return t ? t.charAt(0).toUpperCase() + t.slice(1) : t; }
 SK.PET_GROW = { cap: .2, unbonded: .5, cd: 60, chance: .25, floor: .04, worthy: .5, hpChance: .35, step: { a: 1, d: 1, t: 2, h: 1 },
   names: { a: 'fighting', d: 'defence', t: 'tactics', h: 'toughness' } };
 SK.GROW_LINES = ['a', 'd', 't', 'h'];
+/* Pet quality (owner 12-19: "Ordinary, weak, etc, z 8 roznych … rzadki legendary"; "te weak do legendary to oczywiscie skille wyjsciowe
+   ktore mozna potem podniesc o 20%"; docs/design/PET_QUALITY.md). Every tameable animal the world raises (the boot fill and every
+   respawn, offline and online) is born to one of eight grades, from Weak to Legendary, the higher ones much rarer. The grade sets the
+   pet's STARTING fighting, defence, blows and health (mult, on its species' numbers); training (SK.PET_GROW) then raises those
+   starting numbers by up to its 20 %. Animal Lore names the grade and shows the numbers, so a tamer can hunt for a strong one; a
+   pet deed (SK.PET_DEED_LINES) shows them too. The grade stays with the animal for life (tamed, stabled, deeded, traded). A wild
+   animal fights as its species (the grade matters once it is tamed), so no hunting ground and no boss changes. A pet from before
+   grades, a bought pack or riding animal and a summon are Ordinary. Legendary + fully trained = species × 1.15 × 1.2 ≈ 1.38. */
+SK.PET_QUALITY = {
+  names: ['Weak', 'Poor', 'Ordinary', 'Fine', 'Strong', 'Superior', 'Exceptional', 'Legendary'],
+  mult: [-.12, -.06, 0, .03, .06, .09, .12, .15],
+  odds: [.15, .25, .35, .15, .07, .025, .0045, .0005],   // sums to 1: Legendary one animal in 2,000, Exceptional one in about 220
+  ordinary: 2,
+};
+SK.qualOk = q => Number.isSafeInteger(q) && q >= 0 && q < SK.PET_QUALITY.names.length;
+SK.qualRoll = rng => { const o = SK.PET_QUALITY.odds; let r = rng(); for (let i = 0; i < o.length; i++) { if (r < o[i]) return i; r -= o[i]; } return SK.PET_QUALITY.ordinary; };
+/* the species as this grade's animal starts: attack, defence, blows and health scaled (d unchanged for Ordinary or no grade) */
+SK.petBase = (d, q) => {
+  if (!d || !SK.qualOk(q) || q === SK.PET_QUALITY.ordinary) return d; const m = 1 + SK.PET_QUALITY.mult[q], dmg = d.dmg || [4, 7];
+  return Object.assign({}, d, { atk: Math.round((d.atk || 40) * m * 10) / 10, def: Math.round((d.def || 30) * m * 10) / 10, dmg: [Math.max(1, Math.round(dmg[0] * m)), Math.max(1, Math.round(dmg[1] * m))], hp: Math.max(1, Math.round((d.hp || 30) * m)) });
+};
+/* a pet's most health: its grade's, plus the toughness it has learned */
+SK.petMaxHp = (d, q, gr) => (SK.petBase(d, q) || {}).hp + ((gr && gr.h) || 0);
+/* what Animal Lore says of the grade: "Superior (+9 % on its starting numbers)" */
+SK.qualWords = q => { if (!SK.qualOk(q)) q = SK.PET_QUALITY.ordinary; const m = SK.PET_QUALITY.mult[q]; return SK.PET_QUALITY.names[q] + (m ? ' (' + (m > 0 ? '+' : '') + Math.round(m * 100) + ' % on its starting numbers)' : ''); };
+/* may this kind be born to a grade: a tameable kind that is not a pack animal, a riding animal for sale or a boss */
+SK.qualEligible = (type, d) => typeof SK.TAME_MIN[type] === 'number' && !(SK.PACK_BEASTS && SK.PACK_BEASTS[type]) && !(d && (d.boss || d.scout));
 /* the most a species can gain on each line (bonded: the full limit, else half) */
 SK.growCaps = (d, bonded) => { const G = SK.PET_GROW, k = G.cap * (bonded ? 1 : G.unbonded); d = d || {};
   return { a: Math.floor((d.atk || 40) * k * 10), d: Math.floor((d.def || 30) * k * 10), t: Math.floor(k * 1000), h: Math.floor((d.hp || 30) * k) }; };
@@ -2463,6 +2490,38 @@ SK.STABLE_LINES = {
   full: 'You have too many followers to claim that pet.',
   owe: g => 'Thou owest ' + g + ' gold for the keep of that pet, and hast not got it.',
   sold: n => 'Here is thy ' + n + '. Treat it well; it will carry what thou canst not.',
+};
+/* Pet deeds (owner 12-19, "mamy deed na horse?"; docs/design/PET_DEEDS.md): the era's way to sell a pet as an item. A stablemaster
+   writes a deed for a pet you keep in his stable (its keep paid up to the day); the pet leaves the stable and lives in the deed: a
+   plain item you may carry, bank, trade, put on a player vendor or give away. Whoever brings the deed to any stablemaster takes the
+   animal out of it, as if claiming it from the stable (a free follower place; it comes out fed and following). What travels in the
+   deed: its kind, health, rare coat, quality grade and what it has learned (SK.PET_GROW). Its bond never does: a pet that changes hands
+   bonds again (as the trade window). No merchant buys a deed (nosell); it weighs as a house deed. */
+SF.ITEMS.pet_deed = { id: 'pet_deed', n: 'Pet deed', kg: .1, cat: 'deed', icon: 'vendor_contract', trade: true, nosell: true };
+SK.PET_DEED_LINES = {
+  made: n => 'Here is the deed for thy ' + n + '. Whoever brings it to any stable in the realm may claim the animal.',
+  out: n => 'Here is the ' + n + ' this deed names. It is well fed and rested.',
+  bad: 'This deed names no animal I can find.',
+  room: 'Thy pack has no room for the deed.',
+  none: SK.STABLE_LINES.none,
+};
+/* the pet a deed holds, read back and checked: { type, hp, n, hue?, q?, gr? } or null (known: a kind the stables keep) */
+SK.petDeedPet = (it, known) => {
+  const p = it && it.id === 'pet_deed' && it.pet; if (!p || typeof p !== 'object' || typeof p.type !== 'string' || !/^[a-z_]{1,32}$/.test(p.type) || typeof SK.TAME_MIN[p.type] !== 'number' || (known && !known(p.type))) return null;
+  const hp = Math.floor(Number(p.hp)); if (!(hp >= 1 && hp <= 100000)) return null;
+  const n = typeof p.n === 'string' && /^[A-Za-z' -]{1,48}$/.test(p.n) ? p.n : null; if (!n) return null;
+  return { type: p.type, hp, n, ...(typeof p.hue === 'string' ? { hue: p.hue } : {}), ...(Number.isSafeInteger(p.q) ? { q: p.q } : {}), ...(p.gr && typeof p.gr === 'object' ? { gr: p.gr } : {}) };
+};
+/* a new deed for a stabled row (n: what it is called, "gilded horse"): the row's kind, health, coat, grade and training, never its bond */
+SK.petDeedItem = (r, n) => SF.newItem('pet_deed', 1, { pet: { type: r.type, hp: Math.max(1, Math.floor(r.hp)), n: String(n).replace(/[^A-Za-z' -]/g, '').slice(0, 48) || 'animal', ...(r.hue ? { hue: r.hue } : {}), ...(Number.isSafeInteger(r.q) ? { q: r.q } : {}), ...(r.gr ? { gr: Object.assign({}, r.gr) } : {}) } });
+{ const base = SF.itemName; SF.itemName = it => { if (!it || it.id !== 'pet_deed') return base(it); const p = SK.petDeedPet(it); return 'Pet deed · ' + (p ? p.n + (SK.qualOk(p.q) ? ' (' + SK.PET_QUALITY.names[p.q] + ')' : '') : 'spoilt'); }; }
+/* what a pet deed tells whoever reads it (owner 12-19: "jak sprawdzisz deed … powinien powiedziec jakie ma staty i skille"): its grade,
+   its numbers as it would come out (grade and training) and what it has learned. d: its species. [label, value] pairs. */
+SK.petDeedLines = (it, d) => {
+  const p = SK.petDeedPet(it); if (!p || !d) return [['Pet deed', 'spoilt']];
+  const q = SK.qualOk(p.q) ? p.q : SK.PET_QUALITY.ordinary, b = SK.petBase(d, q), gr = SK.growClean(p.gr, b), g = SK.petGrown(b, gr), dmg = g.dmg || [4, 7];
+  return [['Animal', p.n], ['Grade', SK.qualWords(q)], ['Health', Math.min(p.hp, SK.petMaxHp(d, q, gr)) + ' / ' + SK.petMaxHp(d, q, gr)], ['Fighting', String(Math.round((g.atk || 40) * 10) / 10)], ['Defence', String(Math.round((g.def || 30) * 10) / 10)],
+    ['Blows', dmg[0] + '–' + dmg[1]], ['Armour', String(d.armor || 0)], ['Trained', SK.growWords(gr, b, true, true).replace(/ \(.*$/, '')], ['Bond', 'none: it bonds with its new owner']];
 };
 /* Mounts (UOR-5c, docs/design/MOUNTS.md): riding a horse, the era's way, under Shardfall's own names. A tamed horse of yours within
    RIDE.reach: tap it and press Ride (or R). While you ride, the horse is out of the world and goes where you go (stairs, recall,
@@ -6293,7 +6352,7 @@ SIM.newRegistry = newRegistry;
    without bound. Movement is transient: it is never kept. */
 SIM.EVENT_TYPES = ['ActorSpawned', 'ActorRemoved', 'ActorMoved', 'ActorDamaged', 'ActorHealed', 'ActorKilled', 'CombatStarted', 'CombatEnded',
   'ItemTransferred', 'ItemCrafted', 'CrimeCommitted', 'CrimeWitnessed', 'ResourceGathered', 'MerchantArrived', 'CampCleared', 'PopulationReplenished', 'AppearanceChanged',
-  'StatChanged', 'CharacterCreated', 'AggressionRecorded', 'MurderReported', 'NotorietyChanged', 'SpellCast', 'ActorResurrected', 'CorpseLooted', 'ActorReturned', 'ShiftChanged', 'ExpeditionStarted', 'ExpeditionEnded', 'PetStabled', 'PetClaimed'];   // Pet*: UOR-5a stables (src/stables.js)   // Expedition*: v0.92 NPC dungeon expeditions (phase 7)   // ShiftChanged: Mynoc's mine crews hand over (src/mynoc-people.js)   // ActorReturned: v0.39 a dead townsperson back home (phase 5 step 4);   // SpellCast, ActorResurrected, CorpseLooted: v0.36 NPC adventurers (phase 5 step 3); AggressionRecorded … NotorietyChanged: v0.34 law (phase 5 step 2); AppearanceChanged: v0.25 equipment, for the future layered sprites; StatChanged, CharacterCreated: v0.30 natural attributes and creation
+  'StatChanged', 'CharacterCreated', 'AggressionRecorded', 'MurderReported', 'NotorietyChanged', 'SpellCast', 'ActorResurrected', 'CorpseLooted', 'ActorReturned', 'ShiftChanged', 'ExpeditionStarted', 'ExpeditionEnded', 'PetStabled', 'PetClaimed', 'PetDeeded'];   // Pet*: UOR-5a stables (src/stables.js)   // Expedition*: v0.92 NPC dungeon expeditions (phase 7)   // ShiftChanged: Mynoc's mine crews hand over (src/mynoc-people.js)   // ActorReturned: v0.39 a dead townsperson back home (phase 5 step 4);   // SpellCast, ActorResurrected, CorpseLooted: v0.36 NPC adventurers (phase 5 step 3); AggressionRecorded … NotorietyChanged: v0.34 law (phase 5 step 2); AppearanceChanged: v0.25 equipment, for the future layered sprites; StatChanged, CharacterCreated: v0.30 natural attributes and creation
 SIM.TRANSIENT = { ActorMoved: 1 };
 function newBus(opt) {
   opt = opt || {}; const cap = opt.cap || 256, clock = opt.clock || (() => 0), known = new Set(SIM.EVENT_TYPES);
@@ -6700,7 +6759,9 @@ SIM.tierDue = (tier, stepN, id, every) => tier === 'A' ? true : tier === 'B' ? (
 
 /* Population persistence. Spawned creatures are saved one by one (§26: regional populations, actor identity), as compact
    rows, so a region the player thinned out stays thin after a reload and every creature keeps its id:
-     [actorId, type, spawnerKey, x, y, hp, homeX, homeY, packId, flags, purse, fedAgo, bag?]   flags: 1 pack leader · 2 hidden
+     [actorId, type, spawnerKey, x, y, hp, homeX, homeY, packId, flags, purse, fedAgo, bag?, hue?, q?]   flags: 1 pack leader · 2 hidden
+   hue (owner 12-19, shared/rarehues.js): a rare coat; a row with a hue and no rolled pack holds null for the bag. Older builds ignore it.
+   q (owner 12-19, SK.PET_QUALITY): a tameable animal's quality grade 0-7, at index 14 (null fills the bag and hue before it).
    bag (SF-QA-024): the creature's own pack once it has been rolled (snooped or robbed), as items with their uids. A row without
    it means the pack was never rolled (its loot is rolled when needed); an empty bag means it was robbed bare and stays bare.
    Older builds read the first twelve fields and ignore the bag; older saves have no bag, so nothing changes for them.
@@ -6709,14 +6770,14 @@ SIM.tierDue = (tier, stepN, id, every) => tier === 'A' ? true : tier === 'B' ? (
    repeated items are dropped (o.validItem); a bag that is not a list comes back empty, never refilled. */
 SIM.POP_VERSION = 1;
 const r1 = v => Math.round(v * 10) / 10;
-SIM.packCreatures = list => list.map(c => { const r = [c.id, c.type, c.sp, r1(c.x), r1(c.y), Math.max(1, Math.round(c.hp)), r1(c.hx), r1(c.hy), c.pack | 0, (c.lead ? 1 : 0) | (c.hidden ? 2 : 0), c.purse | 0, Math.max(0, Math.round(c.fedAgo || 0))]; if (Array.isArray(c.bag)) r.push(c.bag); return r; });
+SIM.packCreatures = list => list.map(c => { const r = [c.id, c.type, c.sp, r1(c.x), r1(c.y), Math.max(1, Math.round(c.hp)), r1(c.hx), r1(c.hy), c.pack | 0, (c.lead ? 1 : 0) | (c.hidden ? 2 : 0), c.purse | 0, Math.max(0, Math.round(c.fedAgo || 0))]; if (Array.isArray(c.bag)) r.push(c.bag); if (c.hue) { if (r.length < 13) r.push(null); r.push(c.hue); } if (Number.isSafeInteger(c.q)) { while (r.length < 14) r.push(null); r.push(c.q); } return r; });
 SIM.unpackCreatures = (rows, o) => {
   const out = [], seen = new Set(), per = new Map(), uids = new Set(); let dropped = 0; const why = {};
   const drop = k => { dropped++; why[k] = (why[k] || 0) + 1; };
   const fin = v => typeof v === 'number' && Number.isFinite(v);
   for (const r of Array.isArray(rows) ? rows : []) {
     if (!Array.isArray(r) || r.length < 8) { drop('shape'); continue; }
-    const [id, type, sp, x, y, hp, hx, hy, pack, flags, purse, fedAgo, bag] = r;
+    const [id, type, sp, x, y, hp, hx, hy, pack, flags, purse, fedAgo, bag, hue, q] = r;
     if (typeof id !== 'string' || !id) { drop('id'); continue; }
     if (seen.has(id)) { drop('duplicate'); continue; }
     if (!o.validType(type)) { drop('species'); continue; }
@@ -6730,6 +6791,8 @@ SIM.unpackCreatures = (rows, o) => {
       if (!Array.isArray(bag)) { drop('bag'); c.bag = []; }
       else c.bag = bag.filter(it => { const ok = it && typeof it === 'object' && (o.validItem ? o.validItem(it) : true) && Number.isFinite(it.uid) && !uids.has(it.uid); if (!ok) { drop('bag item'); return false; } uids.add(it.uid); return true; });
     }
+    if (typeof hue === 'string' && (!o.validHue || o.validHue(type, hue))) c.hue = hue;
+    if (Number.isSafeInteger(q) && (!o.validQ || o.validQ(type, q))) c.q = q;   // owner 12-19: its quality grade (src/skills.js SK.PET_QUALITY)   // owner 12-19: a rare coat (shared/rarehues.js); an unknown one is read as none
     out.push(c);
   }
   return { list: out, dropped, why };
@@ -10300,6 +10363,94 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
     guardFresh: (at, now) => Number.isFinite(at) && now - at <= PO.GUARD.memory,
   };
   return PO;
+});
+/* Rare-coloured animals (SF_RAREHUES, owner Asmax 2026-12-19: "some rare colours of animal, very small chance to spawn after kill …
+   could be good for trade"; "No its not pokemon, rare spawn"; design docs/design/RARE_HUES.md).
+   When a spawner brings a tameable animal back into the world after one was killed or tamed (a respawn, never the boot fill or a
+   save being read back), there is a CHANCE in a thousand that it comes in a rare coat: one of its species' few rare hues. It is
+   named for its coat ("a pale ghostly horse"), drawn in it, and keeps it for ever: tamed, stabled, ridden, bonded, revived, traded
+   or sold. The coat is cosmetic only: no stat, skill, loot, taming minimum or price changes. A Game Master may raise one for an
+   event (the offline GM panel; online the event spawn's `hue`, which is the one kind of event creature a player may tame).
+   One table for the game (src/ecology.js, src/game.js, src/stables.js, src/mounts.js, src/online.js) and the server
+   (server/src/world/creatures.ts, pets.ts, world.ts, gmevents.ts). Pure: no DOM, no network, no clock or dice of its own. */
+(function (root, factory) {
+  const R = factory();
+  if (typeof module !== 'undefined' && module.exports) module.exports = R; else root.SF_RAREHUES = R;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+  /* the coats: what a coat is called (before the species' name) and the colour its body is painted in (the bestiary sheet's colour
+     mask, luminance kept, as the ordinary coat variants are; procedural art is drawn in it) */
+  /* g: the grade (owner 12-19 "Make grade of rare horses. Make horse half transparent ultra rare"): 1 rare, 2 very rare, 3 ultra
+     rare. a: how opaque it is drawn (only the ultra-rare spectral coat is see-through). */
+  const HUES = {
+    sickly:   { n: 'sickly green', c: '#8aa83a', g: 1 },
+    ember:    { n: 'ember red',    c: '#a3301c', g: 1 },
+    frost:    { n: 'frost blue',   c: '#7fb2e6', g: 1 },
+    shadow:   { n: 'shadow black', c: '#232b50', g: 1 },
+    dusk:     { n: 'dusk violet',  c: '#6b4aa0', g: 1 },
+    ghostly:  { n: 'pale ghostly', c: '#b8e6ee', g: 2 },
+    gilded:   { n: 'gilded',       c: '#d0a23a', g: 2 },
+    spectral: { n: 'spectral',     c: '#a8bcff', g: 3, a: 0.5 }
+  };
+  const GRADES = ['', 'rare', 'very rare', 'ultra rare'];
+  /* once a respawn is rare (CHANCE), how often each grade comes: ultra 2 %, very rare 18 %, rare 80 %. So about 1 respawn in
+     1,250 is rare, 1 in 5,500 very rare and 1 in 50,000 ultra rare (a few a week on a busy realm, most out of a tamer's reach). */
+  const GRADE_SHARE = { 3: 0.02, 2: 0.18 };
+  /* each tameable species' rare and very rare coats (2-4, none that its ordinary coats already wear); any other tameable kind
+     takes DEFAULT. Every eligible kind may also come spectral (ultra rare). */
+  const DEFAULT = ['ghostly', 'sickly', 'ember'];
+  const BY = {
+    horse: ['ghostly', 'sickly', 'shadow', 'gilded'],
+    dire_wolf: ['frost', 'shadow', 'ember', 'ghostly'], grey_wolf: ['frost', 'shadow', 'ember'], timber_wolf: ['frost', 'shadow', 'ghostly'], hound: ['frost', 'shadow', 'ghostly'],
+    bear: ['ember', 'dusk', 'gilded'], black_bear: ['ember', 'frost', 'gilded'], grizzly_bear: ['ember', 'dusk', 'frost'],
+    deer: ['ghostly', 'gilded', 'frost'], hare: ['gilded', 'frost', 'dusk'], rat: ['sickly', 'ember', 'ghostly'], boar: ['ember', 'shadow', 'sickly'],
+    spider: ['ember', 'frost', 'gilded'], giant_spider: ['ember', 'frost', 'gilded'], snapper: ['gilded', 'frost', 'ember'], wreckcrab: ['frost', 'gilded', 'ghostly'],
+    cougar: ['shadow', 'frost', 'gilded'], cow: ['ember', 'frost', 'dusk'], sheep: ['sickly', 'frost', 'dusk'], goat: ['ember', 'frost', 'gilded'],
+    alligator: ['ghostly', 'gilded', 'ember'], great_hart: ['ghostly', 'gilded', 'frost'], dread_spider: ['ember', 'frost', 'ghostly']
+  };
+  /* one respawn in a thousand. A realm holds about 1,900 tameable animals; a hunter who kills 60-100 an hour meets a rare coat about
+     once a day of play, and a realm of a few hundred players sees a handful an hour, spread over the whole map, most of them out of
+     the taming reach of whoever finds them: rare enough to be worth trading, common enough that every tamer will meet one. */
+  const CHANCE = 0.001;   // the coats are tuned away from the ordinary ones: ghostly is a cold spectral white-blue (not the white horse), shadow a blue-black (not the black horse)
+  const RH = {
+    HUES, BY, DEFAULT, CHANCE, GRADES, GRADE_SHARE,
+    /* a kind that may come in a rare coat: one with a taming minimum (SF.SK.TAME_MIN), never a pack animal or a boss */
+    eligible(SF, type, d) {
+      if (!SF || !SF.SK || typeof type !== 'string') return false;
+      if (typeof SF.SK.TAME_MIN[type] !== 'number') return false;
+      if (SF.SK.PACK_BEASTS && SF.SK.PACK_BEASTS[type]) return false;
+      return !(d && (d.boss || d.scout));
+    },
+    /* the rare coats a kind can wear */
+    list: type => (Object.prototype.hasOwnProperty.call(BY, type) ? BY[type] : DEFAULT).concat('spectral'),
+    /* is this a coat this kind can wear? (a save or a client that names anything else is read as no coat) */
+    ok: (type, hue) => typeof hue === 'string' && Object.prototype.hasOwnProperty.call(HUES, hue) && RH.list(type).indexOf(hue) >= 0,
+    /* a hue read back from a save: the coat, or undefined */
+    clean: (type, hue) => (RH.ok(type, hue) ? hue : undefined),
+    /* a respawn's roll: rng() < chance; a second draw picks the grade (GRADE_SHARE), a third the coat among the kind's coats of
+       that grade (a kind with none of that grade takes one a grade lower). null: an ordinary coat. */
+    roll(SF, type, d, rng, chance) {
+      if (!RH.eligible(SF, type, d)) return null;
+      const ch = typeof chance === 'number' ? chance : RH.CHANCE;
+      if (!(rng() < ch)) return null;
+      const r = rng(); let g = r < RH.GRADE_SHARE[3] ? 3 : r < RH.GRADE_SHARE[3] + RH.GRADE_SHARE[2] ? 2 : 1;
+      const all = RH.list(type);
+      for (; g >= 1; g--) { const l = all.filter(h => HUES[h].g === g); if (l.length) return l[Math.min(l.length - 1, Math.floor(rng() * l.length))]; }
+      return all[0];
+    },
+    /* a coat's grade: 1 rare, 2 very rare, 3 ultra rare (0: none), and its word */
+    grade: hue => (hue && HUES[hue] ? HUES[hue].g : 0),
+    gradeName: hue => GRADES[hue && HUES[hue] ? HUES[hue].g : 0] || '',
+    /* how opaque the coat is drawn (1, or 0.5 for the spectral coat) */
+    alpha: hue => (hue && HUES[hue] && typeof HUES[hue].a === 'number' ? HUES[hue].a : 1),
+    /* the creature's name in its coat: "pale ghostly horse" (n: the species' own name) */
+    name: (hue, n) => (hue && HUES[hue] ? HUES[hue].n + ' ' + n : n),
+    /* the colour a coat paints, '#rrggbb' */
+    colour: hue => (hue && HUES[hue] ? HUES[hue].c : null),
+    /* what Animal Lore says of it */
+    lore: hue => (hue && HUES[hue] ? 'Its coat is ' + (HUES[hue].g === 3 ? 'an ' : 'a ') + GRADES[HUES[hue].g] + ' ' + HUES[hue].n + '.' : null)
+  };
+  return RH;
 });
 /* GENERATED by tools/envkit/kit_pack.py from assets/art/envkit/mining-v1 (do not edit by hand). Environment kit "mining-v1":
    200 sprites merged into the Saltmarsh kit tables (ENV_ATLAS / ENV_SPR / ENV_COL) before the atlas loader runs. */
@@ -15388,6 +15539,8 @@ function spawnTick(boot) {
       const d = MON[s.type], px = x + i * .8, py = y + i * .5, ok = canStand({ kind: 'mon' }, px, py);
       const m = addEnt({ kind: 'mon', type: s.type, name: d.n, x: ok ? px : x, y: ok ? py : y, hp: d.hp, max: d.hp, state: 'idle', home: { x, y }, sp: s, sect: rnd(0, 7), ward: d.ward && !d.wardEvery ? d.ward : 0, hidden: d.hideChance && R() < d.hideChance, purse: d.purse ? rnd(d.purse[0], d.purse[1]) : 0 });
       m.fedAt = GT - R() * (ecoP(s.type).sated || 300); s.n++; grp.push(m); ECOS.grid.add(m);
+      if (SF.SK.qualEligible(s.type, d)) m.q = SF.SK.qualRoll(Math.random);   // owner 12-19: born to a quality grade (SK.PET_QUALITY; its own dice)
+      if (!boot) { const hue = SF_RAREHUES.roll(SF, s.type, d, Math.random); if (hue) { m.hue = hue; m.name = SF_RAREHUES.name(hue, d.n); } }   // owner 12-19: a respawn may come in a rare coat (shared/rarehues.js; its own dice, so no other roll moves)
       if (s.camp) { const ev = s.camp.spawned(GT); if (ev) { ECOS.replenished++; simEmit('PopulationReplenished', { camp: s.camp.id, species: s.type, x, y, detail: { alive: s.camp.alive, cap: s.camp.cap, state: ev } }); } }
     }
     if (pk) { ECOS.packs.set(pk, grp); for (const m of grp) { m.packId = pk; m.leader = grp[0]; m.ownLeader = grp[0]; } }
@@ -15475,7 +15628,7 @@ const ecoBag = e => e.pack2 && !(e.carryN > 0) ? e.pack2.items : null;   // the 
 function ecoScanItems(scan) { for (const e of ents) if (ecoSaveable(e)) { const b = ecoBag(e); if (b) b.forEach(scan); } }
 function ecoSave() {
   const camps = {}; for (const [k, c] of ECOS.camps) camps[k] = c.save(); ecoSpawnKeys();
-  const list = []; for (const e of ents) if (ecoSaveable(e)) list.push({ id: e.actorId, type: e.type, sp: e.sp.key, x: e.x, y: e.y, hp: e.hp, hx: e.home ? e.home.x : e.x, hy: e.home ? e.home.y : e.y, pack: e.packId || 0, lead: e.packId && e.leader === e, hidden: e.hidden, purse: e.purse, fedAgo: GT - (e.fedAt ?? GT), bag: ecoBag(e) });
+  const list = []; for (const e of ents) if (ecoSaveable(e)) list.push({ id: e.actorId, type: e.type, sp: e.sp.key, x: e.x, y: e.y, hp: e.hp, hx: e.home ? e.home.x : e.x, hy: e.home ? e.home.y : e.y, pack: e.packId || 0, lead: e.packId && e.leader === e, hidden: e.hidden, purse: e.purse, fedAgo: GT - (e.fedAt ?? GT), bag: ecoBag(e), hue: e.hue, q: e.q });
   return { v: 2, camps, pop: { v: SIM.POP_VERSION, mons: SIM.packCreatures(list) } };
 }
 function ecoLoad(saved) {
@@ -15488,13 +15641,13 @@ function ecoRestore() {
   const rows = ECO_POP.pending; ECO_POP.pending = null; if (!rows) return false;
   ecoSpawnKeys(); const byKey = new Map(SPAWNS.map(s => [s.key, s]));
   const capOf = k => { const s = byKey.get(k); return s ? Math.max(s.max, s.nightMax || 0) : 0; };
-  const r = SIM.unpackCreatures(rows, { validType: t => !!MON[t], capOf, maxHp: t => MON[t].hp, validItem: it => !!SF.ITEMS[it.id] && Number.isFinite(it.qty) && it.qty > 0 && Number.isFinite(it.uid) && it.uid > 0 });
+  const r = SIM.unpackCreatures(rows, { validType: t => !!MON[t], capOf, validHue: SF_RAREHUES.ok, validQ: (t, q) => SF.SK.qualOk(q) && SF.SK.qualEligible(t, MON[t]), maxHp: t => MON[t].hp, validItem: it => !!SF.ITEMS[it.id] && Number.isFinite(it.qty) && it.qty > 0 && Number.isFinite(it.uid) && it.uid > 0 });
   ECO_POP.dropped = r.dropped; ECO_POP.why = r.why; if (r.dropped) console.warn('creatures dropped on load', r.why);
   const packs = new Map();
   for (const c of r.list) {
     const s = byKey.get(c.sp), d = MON[c.type]; let x = c.x, y = c.y;
     if (!canStand({ kind: 'mon' }, x, y)) { const at = ecoSpot(s, true); if (!at) { ECO_POP.dropped++; continue; } [x, y] = at; }   // the ground changed under it: back to its spawner
-    const m = addEnt({ kind: 'mon', type: c.type, name: d.n, x, y, hp: c.hp, max: d.hp, state: 'idle', home: { x: c.hx, y: c.hy }, sp: s, sect: rnd(0, 7), ward: d.ward && !d.wardEvery ? d.ward : 0, hidden: c.hidden, purse: c.purse, restoreId: c.id });
+    const m = addEnt({ kind: 'mon', type: c.type, name: d.n, x, y, hp: c.hp, max: d.hp, state: 'idle', home: { x: c.hx, y: c.hy }, sp: s, sect: rnd(0, 7), ward: d.ward && !d.wardEvery ? d.ward : 0, hidden: c.hidden, purse: c.purse, restoreId: c.id, ...(c.hue ? { hue: c.hue, name: SF_RAREHUES.name(c.hue, d.n) } : {}), ...(c.q !== undefined ? { q: c.q } : {}) });
     delete m.restoreId; m.fedAt = GT - c.fedAgo; if (c.bag) { m.pack2 = SF.newContainer('pack', m.actorId); m.pack2.items = c.bag; m.purse = 0; }   /* SF-QA-024: its pack as it was left */ s.n++; ECOS.grid.add(m); if (Math.hypot(x - c.hx, y - c.hy) > 25) m.state = 'return';   // saved out on a patrol or a hunt (v0.53): the trip is over, it walks home
     if (s.camp) { s.camp.alive++; s.camp.ever = true; }   // counted back in, not a replenishment (the camp's own record came with the save)
     if (c.pack) { let g = packs.get(c.pack); if (!g) packs.set(c.pack, g = []); if (c.lead) g.unshift(m); else g.push(m); }
@@ -20218,7 +20371,7 @@ function fighter(a) {
       diff: Math.max(10, Math.round(skOf(a, w.skill))) };
   }
   if (a.summon) { const s = a.summon; return { a, player: false, w: { id: 'summon', reach: (s.melee && s.melee[3]) || 1.3 }, atk: ACC, def: 30, range: s.melee ? [s.melee[0], s.melee[1]] : [1, 2], scale: 1, armorAR: 0, shieldAR: 0, diff: 40 }; }
-  const d0 = MON[a.type] || { def: 30, atk: 50, armor: 10, dmg: [4, 7], reach: 1.1, diff: 30, hp: 30 }, d = a.kind === 'pet' && a.gr ? SKD.petGrown(d0, a.gr) : d0, x = monT2A(d);   // a pet's own training (SK.PET_GROW)
+  const d0 = MON[a.type] || { def: 30, atk: 50, armor: 10, dmg: [4, 7], reach: 1.1, diff: 30, hp: 30 }, d = a.kind === 'pet' ? SKD.petGrown(SKD.petBase(d0, a.q), a.gr) : d0, x = monT2A(d);   // its grade's starting numbers (SK.PET_QUALITY), then   // a pet's own training (SK.PET_GROW)
   return { a, player: false, w: { id: 'natural', reach: d.reach }, cw: MON_WPN[a.type] ? SF.WEAPONS[MON_WPN[a.type]] : null, atk: (d.atk || 40) + (a.kind === 'mon' ? monAcc(a) : 0), def: d.def || 30, range: d.dmg, scale: 1,
     armorAR: Math.round(x.ar) + magicArmor(a), shieldAR: 0, diff: d.diff || 30, ...(a.discord && a.discord.until > GT ? discordFighter(d, x, a) : {}) };
 }
@@ -20532,7 +20685,7 @@ function killMon(m, src, hx) {
   if (m.sp && m.sp.cem && !drill) cemLoot(cont, m);   // a town cemetery's first loot (src/cemeteries.js)
   if (!drill && (d.boss || d.diff >= 75) && R() < (d.boss ? 1 : .15)) { const m = newTreasureMap(d.boss ? 4 + (R() < .5 ? 1 : 0) : 1 + Math.floor(R() * 3)); if (m) cont.items.push(m); }   // treasure maps from strong foes
   if (m.purse && !drill) cont.items.push(SF.newItem('gold', m.purse));
-  const corpse = addEnt({ kind: 'corpse', mon: m.type, sect: m.sect || 0, t0: GT, killer: src ? (src === P ? P.name : src.name || (MON[src.type] || {}).n || null) : null, killKind: src && src.kind, byP: !!mine, name: d.n + ' remains', x: m.x, y: m.y, cont, expires: GT + (d.boss ? 600 : 240), skinned: !d.skin, gear: d.scout ? gearSnapOf(m) : null, vari: m.vari });
+  const corpse = addEnt({ kind: 'corpse', mon: m.type, ...(m.hue ? { hue: m.hue } : {}), sect: m.sect || 0, t0: GT, killer: src ? (src === P ? P.name : src.name || (MON[src.type] || {}).n || null) : null, killKind: src && src.kind, byP: !!mine, name: d.n + ' remains', x: m.x, y: m.y, cont, expires: GT + (d.boss ? 600 : 240), skinned: !d.skin, gear: d.scout ? gearSnapOf(m) : null, vari: m.vari });
   if (corpse && src && src.adv && !m.pHit) { corpse.advKill = src.actorId; src.adv.rec.kills++; ADV.stats.kills++; }   // its own kill: it may loot it (src/adventurers.js)
   if (corpse && (P.sel === m || src === P) && mine) { P.sel = corpse; if (!P.lootHinted) { P.lootHinted = true; log('Tap the bones (or press Interact) beside them to loot.', '#ffe08a'); } }
   for (const e of ents) if (e.target === m) { e.target = null; if (e.kind === 'mon') e.state = 'return'; }
@@ -20661,7 +20814,7 @@ function petGrowFight(m, t) {
   return SKD.growWorthy(MON[pet.type], MON[foe.type]) ? { pet, mine: pet === m } : null;
 }
 function petGrow(p, line) {
-  const d = MON[p.type], n = SKD.growTry(p, d, line, GT, R); if (!n) return;
+  const d = SKD.petBase(MON[p.type], p.q), n = SKD.growTry(p, d, line, GT, R); if (!n) return;   // 20 % on its grade's numbers (SK.PET_QUALITY)
   if (line === 'h') { p.max = d.hp + p.gr.h; p.hp = Math.min(p.max, p.hp + n); }
   floater(p.x, p.y, 'learned', '#c8e0ff'); log(SKD.GROW_LINE(p.name || 'your ' + d.n, line), '#c8e0ff');
 }
@@ -20897,7 +21050,8 @@ function meditate() {
 /* the hotbar: 12 positions (the server's HOTBAR_SLOTS), four pages of three on the round bar (controls stage 1; saves from before
    kept 9, the rest arrive empty). Filling is idempotent and never moves or drops a slot. */
 const HOTBAR_SLOTS = 12, HOTBAR_PAGES = HOTBAR_SLOTS / 3;
-function hotbarFill(c) { if (!Array.isArray(c.hotbar)) c.hotbar = []; while (c.hotbar.length < HOTBAR_SLOTS) c.hotbar.push(null); return c.hotbar; }
+const HOTBAR_BARS = 4, HOTBAR_ALL = HOTBAR_SLOTS * HOTBAR_BARS;   // the main bar (P.hotbar[0..11]) and up to three more bars of twelve (src/actionbar.js; [12..47]), all kept by the server
+function hotbarFill(c) { if (!Array.isArray(c.hotbar)) c.hotbar = []; while (c.hotbar.length < HOTBAR_ALL) c.hotbar.push(null); return c.hotbar; }
 function useSlot(i) { const s = P.hotbar[i]; if (!s) { openPanel('bag'); return; } return useEntry(s); }
 function useEntry(s) {   // one hotbar-style entry {k, id}: also what a bound key runs (src/keys.js)
   if (s.k === 'eq') return eqRunEntry(s);   // controls C7: this very item (src/equipslots.js)
@@ -21730,6 +21884,10 @@ const TRAPS = [];
 /* ================= skills in the world: every active skill's real action (rules: src/skills.js SF.SK; status: docs/skills/STATUS.md) =================
    One usage delay per skill (P.cdA), checks through skillCheck/skillUse, targets by selection or by a tap after a prompt (pickTarget). */
 const SKD = SF.SK;
+/* owner 12-19 (shared/rarehues.js): a rare coat travels with its animal: { hue } to spread into a pet, a save row, a ghost or a stable row, or nothing */
+const rareHue = e => { const h = e && SF_RAREHUES.clean(e.type, e.hue); return Object.assign(h ? { hue: h } : {}, e && SF.SK.qualOk(e.q) ? { q: e.q } : {}); };   // owner 12-19: its rare coat and (SK.PET_QUALITY) its quality grade travel together
+const rareAlpha = e => (e && e.hue && SF_RAREHUES.ok(e.type || e.mon, e.hue) ? SF_RAREHUES.alpha(e.hue) : 1);   // the spectral coat (ultra rare) is half see-through
+const petNameOf = (type, hue) => 'your ' + SF_RAREHUES.name(SF_RAREHUES.clean(type, hue), MON[type].n);
 const ITEM_SKILL = {};   // item-target skills (Arms Lore, Taste Identification, treasure maps) register here; itemSkill() dispatches
 const cdLeft = id => Math.max(0, ((P.cdA || {})[id] || 0) - GT);
 function skillDelay(id, s) { P.cdA = P.cdA || {}; P.cdA[id] = GT + s; }
@@ -21807,10 +21965,12 @@ function tameStart(m) {
 function loreUse(m) {
   if (!cdReady('lore', 1) || !inReach(m, 8)) return; const d = MON[m.type], ok = skillCheck('animallore', 0, 110);
   if (!ok) return log('You can\'t think of anything you know offhand.', '#a8a8a8');
-  const x = monT2A(d), exact = SKD.readExact(sv('animallore')), r = v => exact ? Math.round(v) : Math.round(v / 10) * 10 + '±5';
+  const x = monT2A(SKD.petBase(d, m.q)), exact = SKD.readExact(sv('animallore')), r = v => exact ? Math.round(v) : Math.round(v / 10) * 10 + '±5';
   const diet = { meat: 'eats meat', fish: 'eats fish', veg: 'grazes on plants', any: 'eats anything' }[SKD.DIET[m.type]] || 'cannot be fed';
   const min = tameMin(m.type);
-  log(`${cap1(m.name || d.n)}: health ${Math.round(m.hp)}/${m.max || d.hp}, STR ${r(x.str)}, DEX ${r(x.dex)}, armor ${d.armor}; ${diet}; ${min === null ? 'cannot be tamed' : 'tamable from ' + min.toFixed(1)}${m.kind === 'pet' ? '; seems ' + loyaltyWord(m) : ''}${m.kind === 'pet' && !m.summon ? '; ' + SKD.growWords(m.gr, d, !!m.bonded, exact) : ''}.`, '#e8d8b0');   // SK.PET_GROW: what it has learned
+  log(`${cap1(m.name || d.n)}: health ${Math.round(m.hp)}/${m.max || d.hp}, STR ${r(x.str)}, DEX ${r(x.dex)}, armor ${d.armor}; ${diet}; ${min === null ? 'cannot be tamed' : 'tamable from ' + min.toFixed(1)}${m.kind === 'pet' ? '; seems ' + loyaltyWord(m) : ''}${m.kind === 'pet' && !m.summon ? '; ' + SKD.growWords(m.gr, SKD.petBase(d, m.q), !!m.bonded, exact) : ''}.`, '#e8d8b0');
+  if (SKD.qualEligible(m.type, d) && !m.summon) { const b = SKD.petBase(d, m.q); log(`Its build: ${SKD.qualWords(m.q)}; it starts with health ${b.hp}, fighting ${b.atk || 40}, defence ${b.def || 30}, blows ${(b.dmg || [4, 7]).join('-')}.`, '#e8d8b0'); }   // owner 12-19: the quality grade (SK.PET_QUALITY)   // SK.PET_GROW: what it has learned
+  { const hl = SF_RAREHUES.lore(SF_RAREHUES.clean(m.type, m.hue)); if (hl) log(hl, '#ffe08a'); }   // owner 12-19: a rare coat (cosmetic)
 }
 /* ---- Veterinary: bandage a pet ---- */
 function vetStart(p) {
@@ -21826,7 +21986,7 @@ function feedPet(p) {
 }
 /* ---- SBX-14: a bonded pet's spirit (src/skills.js SK.BOND): kept on you (P.petGhosts, saved with the character), filling its
    control slots, until you call it back with a bandage (80 real Veterinary and Animal Lore, 10 s standing still) or let it go ---- */
-function petGhostOf(m) { return { type: m.type, name: m.name, aid: aidOf(m), owner: m.owner || P.charId || null, loyal: m.loyal, fedAgo: Math.max(0, GT - (m.fedAt || GT)), ...(m.gr ? { gr: m.gr } : {}) }; }
+function petGhostOf(m) { return { type: m.type, ...rareHue(m), name: m.name, aid: aidOf(m), owner: m.owner || P.charId || null, loyal: m.loyal, fedAgo: Math.max(0, GT - (m.fedAt || GT)), ...(m.gr ? { gr: m.gr } : {}) }; }
 function reviveStart() {
   const g = (P.petGhosts || [])[0]; if (!g) return log(SKD.BOND_LINES.none, '#ffb070'); if (P.ghost) return;
   const why = SKD.reviveRefusal(svReal('veterinary'), svReal('animallore'), SF.count(P.pack, 'bandage')); if (why) return log(why, '#ffb070');
@@ -21988,7 +22148,7 @@ const TASKS = {
     log(found ? `You uncover ${found} hidden thing${found > 1 ? 's' : ''}.` : ok ? 'You can see nothing hidden there.' : 'You fail to see anything hidden.', found ? '#ffe08a' : undefined); FX.push({ k: 'ring', x: P.x, y: P.y, c: '#ffe08a', t0: GT, dur: .8, r }); },
   tame: t => { const m = t.m, d = MON[m.type], min = tameMin(m.type); if (!alive(m) || dist(m, P) > SF.TAME.range + .5) return log('You are too far away to continue taming.');
     if (m.target === P && m.state === 'chase') return log('The animal is too angry to continue taming.', '#ffb070');
-    if (skillCheck('animaltaming', ...SKD.tameWindow(min))) { m.kind = 'pet'; if (m.sp) { m.sp.n--; if (m.sp.camp) m.sp.camp.removed(); m.sp = null; } if (m.sortie) ecoSortieEnd(m); m.leader = null; m.order = 'follow'; m.slots = 1; m.loyal = SKD.LOYALTY.max; m.fedAt = GT; m.bondAt = GT; m.bonded = false; m.name = 'your ' + d.n; m.state = ''; m.target = null; m.hidden = false; m.lured = null; for (const e of ents) if (e.target === m) { e.target = null; e.state = 'return'; } P.sel = m; simAdopt(m); log(`It seems to accept you as master.`, '#7ee08a'); questEvent({ type: 'tame', mon: m.type }); }
+    if (skillCheck('animaltaming', ...SKD.tameWindow(min))) { m.kind = 'pet'; if (m.sp) { m.sp.n--; if (m.sp.camp) m.sp.camp.removed(); m.sp = null; } if (m.sortie) ecoSortieEnd(m); m.leader = null; m.order = 'follow'; m.slots = 1; m.loyal = SKD.LOYALTY.max; m.fedAt = GT; m.bondAt = GT; m.bonded = false; m.name = petNameOf(m.type, m.hue); { const b = SKD.petMaxHp(MON[m.type], m.q, m.gr); m.hp = Math.min(b, Math.round(m.hp * b / Math.max(1, m.max || b))); m.max = b; } m.state = ''; m.target = null; m.hidden = false; m.lured = null; for (const e of ents) if (e.target === m) { e.target = null; e.state = 'return'; } P.sel = m; simAdopt(m); log(`It seems to accept you as master.`, '#7ee08a'); if (m.hue) log(`Its ${SF_RAREHUES.gradeName(m.hue)} ${SF_RAREHUES.HUES[m.hue].n} coat is yours now; it keeps it for life.`, '#ffe08a'); questEvent({ type: 'tame', mon: m.type }); }
     else { log('You fail to tame the creature.'); if (R() < d.bite) { m.target = P; m.state = 'chase'; log('You seem to anger the beast!', '#ff8a6a'); } } },
   revive: t => { const g = t.g, i = (P.petGhosts || []).indexOf(g); if (i < 0) return;   // SBX-14: the spirit comes back beside you
     if (!SF.count(P.pack, 'bandage')) return log('You have no bandage left.', '#ffb070'); SF.removeQty(P.pack, 'bandage', 1);
@@ -21996,8 +22156,8 @@ const TASKS = {
     if (!a1 || !a2 || R() >= SKD.vetChance(sv('veterinary'))) return log(SKD.BOND_LINES.fail, '#a8a8a8');
     const d = MON[g.type]; if (!d) return; const at = petFreeSpot(P.x + .8, P.y + .8, g.type) || { x: P.x, y: P.y }, hp = Math.max(1, Math.round(d.hp * SKD.BOND.hp));
     P.petGhosts.splice(i, 1);
-    const gr = SKD.growClean(g.gr, d);   // it keeps what it learned (SK.PET_GROW)
-    const e = addEnt({ kind: 'pet', type: g.type, name: g.name, x: at.x, y: at.y, hp, max: d.hp + ((gr && gr.h) || 0), ...(gr ? { gr } : {}), state: '', home: { x: at.x, y: at.y }, sect: P.sect || 0, ward: 0, order: 'follow', slots: 1, target: null, loyal: g.loyal === undefined ? SKD.LOYALTY.max : g.loyal, fedAt: GT - (g.fedAgo || 0), bondAt: GT, bonded: true, savedAid: typeof g.aid === 'string' ? g.aid : null, owner: g.owner || P.charId || null, ...(d.pack ? { cont: SF.newContainer('beast', null) } : {}) });
+    const gr = SKD.growClean(g.gr, SKD.petBase(d, g.q));   // it keeps what it learned (SK.PET_GROW)
+    const e = addEnt({ kind: 'pet', type: g.type, ...rareHue(g), name: g.name, x: at.x, y: at.y, hp, max: SKD.petMaxHp(d, g.q, gr), ...(gr ? { gr } : {}), state: '', home: { x: at.x, y: at.y }, sect: P.sect || 0, ward: 0, order: 'follow', slots: 1, target: null, loyal: g.loyal === undefined ? SKD.LOYALTY.max : g.loyal, fedAt: GT - (g.fedAgo || 0), bondAt: GT, bonded: true, savedAid: typeof g.aid === 'string' ? g.aid : null, owner: g.owner || P.charId || null, ...(d.pack ? { cont: SF.newContainer('beast', null) } : {}) });
     floater(e.x, e.y, 'revived', '#ffe08a'); log(SKD.BOND_LINES.back(g.name), '#ffe08a'); save(); },
   vet: t => { const p = t.p;   // B02-012: the patient must still be a living pet of yours when the treatment lands (bandage returned, no roll)
     if (p.gone || p.dead || p.kind !== 'pet' || !(p.hp > 0)) { give('bandage', 1); return log(p.gone || p.dead || !(p.hp > 0) ? 'Your patient is beyond help.' : 'That creature is no longer your pet.', '#ffb070'); }
@@ -23042,10 +23202,11 @@ function wildArt(g, type, fr, atk, col) {
 }
 function beastSprite(e) {
   const mv = e.speed > .3, fr = mv ? Math.floor(GT * 9) % 4 : 0, atk = e.state === 'strike' ? 1 : 0, face = (SECT_ANG[e.sect || 0] > 90 && SECT_ANG[e.sect || 0] < 270) ? -1 : 1;
-  const k = e.type + fr + atk + face; let s = SPR.get(k); if (s) return s;
+  const hc = e.hue && SF_RAREHUES.ok(e.type, e.hue) ? SF_RAREHUES.colour(e.hue) : null;   // owner 12-19: a rare coat paints procedural art too
+  const k = e.type + fr + atk + face + (hc || ''); let s = SPR.get(k); if (s) return s;
   const md = MON[e.type], at = md.art || e.type, sc = (md.art ? md.artScale || 1 : 1) * ({ deer: 1.35, bear: 1.2 }[at] || 1);   // Bestiary 2.0 variants (src/bestiary2.js) draw their base's shape in their own colour and size
   const dm = ({ bellkeeper: [180, 150, 90, 140], sentinel: [100, 100, 50, 92], bear: [100, 84, 46, 72], deer: [80, 84, 40, 76] }[at] || [72, 60, 36, 54]).map(v => Math.round(v * sc));
-  const c = document.createElement('canvas'); c.width = dm[0]; c.height = dm[1]; const g = c.getContext('2d'); g.translate(dm[2], dm[3]); g.scale(face * 1.25 * sc, 1.25 * sc); if (at === 'deer' || at === 'hare' || at === 'bear') wildArt(g, at, fr, atk, md.col); else beastArt(g, at, fr, atk, md.col);
+  const c = document.createElement('canvas'); c.width = dm[0]; c.height = dm[1]; const g = c.getContext('2d'); g.translate(dm[2], dm[3]); g.scale(face * 1.25 * sc, 1.25 * sc); if (at === 'deer' || at === 'hare' || at === 'bear') wildArt(g, at, fr, atk, hc || md.col); else beastArt(g, at, fr, atk, hc || md.col);
   s = outlined(pixelize(c)); s.ox = dm[2] + 1; s.oy = dm[3] + 1; SPR.set(k, s); return s;
 }
 const ADV_COL = { navy: '#2a3a6a', wine: '#6a2a32', forest: '#2f5a32', plum: '#5a2a6a', oatmeal: '#8a7a5a', charcoal: '#2e2e30', ochre: '#7a5a22' };   // charcoal, ochre: the outlaws (v0.39)
@@ -23089,11 +23250,14 @@ const BA = BESTIARY.animations, BWALK = BA.walk.durationMs.reduce((a, b) => a + 
 function warOf(e) { if (!e) return false; if (e === P) return !!P.war; if (e.kind === 'mon') return !!(e.target && e.state !== 'return' && e.state !== 'idle' && alive(e)); return !!e.foe; }
 const bsLayout = t => (BMOB[t] && BMOB[t].layout) || null;
 const bsTone = (c, t) => t > 1 ? c + (255 - c) * Math.min(1, (t - 1) * .55) : c * t;
-function bsVariantOf(e) { const md = MON[e.type || e.mon]; if (md && md.bsVari != null) return md.bsVari; const vs = BMOB[e.type || e.mon] && BMOB[e.type || e.mon].variants; if (!vs || vs.length < 2) return 0; if (e.vari == null) e.vari = ((e.id || 0) * 2654435761 >>> 0) % vs.length; return e.vari; }
+function bsVariantOf(e) { const hue = e.hue && SF_RAREHUES.ok(e.type || e.mon, e.hue) ? e.hue : null; if (hue) return 'h:' + hue;   // owner 12-19: a rare coat is a variant of its own, never one of the ordinary coats
+  const md = MON[e.type || e.mon]; if (md && md.bsVari != null) return md.bsVari; const vs = BMOB[e.type || e.mon] && BMOB[e.type || e.mon].variants; if (!vs || vs.length < 2) return 0; if (e.vari == null) e.vari = ((e.id || 0) * 2654435761 >>> 0) % vs.length; return e.vari; }
 /* Colour variants recolour the R-masked pixels one 160 px cell at a time, the first time that cell is drawn (a small LRU of cells), so a variant
    costs a few cells of memory rather than a second copy of a 28 MB sheet. The mean luminance of the masked pixels is measured once per species,
    at embed time (BESTIARY.maskRef); a sheet embedded without it is measured here the first time. */
 const BSC = new Map(), BSREF = {};
+/* a variant's record: one of the species' ordinary coats (an index), or a rare coat ('h:<hue>', shared/rarehues.js), painted in its colour */
+const bsVr = (type, v) => typeof v === 'string' ? (v.startsWith('h:') && SF_RAREHUES.colour(v.slice(2)) ? { id: v, primary: SF_RAREHUES.colour(v.slice(2)), rare: 1, a: SF_RAREHUES.alpha(v.slice(2)) } : null) : v && BMOB[type] && BMOB[type].variants ? BMOB[type].variants[v] : null;
 function bsRef(type) {
   type = BALIAS[type] || type;
   if (BSREF[type] != null) return BSREF[type];
@@ -23105,18 +23269,21 @@ function bsRef(type) {
 }
 function bsCell(type, v, row, col) {
   const key = type + '#' + v + '#' + row + '#' + col; let c = BSC.get(key); if (c) { BSC.delete(key); BSC.set(key, c); return c; }
-  const F = BESTIARY.frame, W = F.width, H = F.height, vr = BMOB[type].variants[v], ref = bsRef(type), Pc = [1, 3, 5].map(j => parseInt(vr.primary.slice(j, j + 2), 16));
+  const F = BESTIARY.frame, W = F.width, H = F.height, vr = bsVr(type, v), mk = BSM[type], ref = mk ? bsRef(type) : 0, Pc = [1, 3, 5].map(j => parseInt(vr.primary.slice(j, j + 2), 16));
   c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true });
-  g.drawImage(BSM[type], col * W, row * H, W, H, 0, 0, W, H); const M = g.getImageData(0, 0, W, H).data; g.clearRect(0, 0, W, H);
+  let M = null; if (mk) { g.drawImage(mk, col * W, row * H, W, H, 0, 0, W, H); M = g.getImageData(0, 0, W, H).data; g.clearRect(0, 0, W, H); }
   g.drawImage(BSR[type][row], col * W, 0, W, H, 0, 0, W, H); const d = g.getImageData(0, 0, W, H), A = d.data;
-  for (let i = 0; i < A.length; i += 4) { if (!A[i + 3] || !M[i]) continue; const wp = M[i] / 255, t = (.299 * A[i] + .587 * A[i + 1] + .114 * A[i + 2]) / ref;
+  let rf = ref; if (!M) { let ls = 0, n = 0; for (let i = 0; i < A.length; i += 4) if (A[i + 3] > 128) { ls += .299 * A[i] + .587 * A[i + 1] + .114 * A[i + 2]; n++; } rf = n ? ls / n : 128; }   // a sheet with no colour mask (a rare coat only): the whole body, by this cell's own mean
+  for (let i = 0; i < A.length; i += 4) { if (!A[i + 3] || (M && !M[i])) continue; const wp = M ? M[i] / 255 : .72, t = (.299 * A[i] + .587 * A[i + 1] + .114 * A[i + 2]) / rf;
     for (let j = 0; j < 3; j++) A[i + j] = A[i + j] * (1 - wp) + bsTone(Pc[j], t) * wp; }
   g.putImageData(d, 0, 0); BSC.set(key, c); if (BSC.size > 500) BSC.delete(BSC.keys().next().value); return c;
 }
 function bsBlit(g, type, v, row, col, dx, dy, dw, dh) {   // one cell of a species' sheet, recoloured by the variant when it has one
-  const F = BESTIARY.frame, vr = v && BMOB[type].variants && BMOB[type].variants[v];
-  if (vr && vr.primary && BSM[type] && BSI[type]) g.drawImage(bsCell(type, v, row, col), 0, 0, F.width, F.height, dx, dy, dw, dh);
+  const F = BESTIARY.frame, vr = bsVr(type, v);
+  const a0 = g.globalAlpha; if (vr && vr.a < 1) g.globalAlpha = a0 * vr.a;   // owner 12-19: the ultra-rare spectral coat is half see-through
+  if (vr && vr.primary && (BSM[type] || vr.rare) && BSI[type]) g.drawImage(bsCell(type, v, row, col), 0, 0, F.width, F.height, dx, dy, dw, dh);
   else g.drawImage(BSR[type][row], col * F.width, 0, F.width, F.height, dx, dy, dw, dh);
+  g.globalAlpha = a0;
 }
 function bsTimed(an, ms, hold) { let f = 0; for (; f < an.frames.length - 1; f++) { if (ms < an.durationMs[f]) break; ms -= an.durationMs[f]; } return hold || ms < an.durationMs[f] ? an.frames[f] : null; }
 function bsLayoutPose(e, L) {
@@ -23208,8 +23375,8 @@ function drawEnt0(e) {
   // creature art, best first: a decoded bestiary sheet, a legacy MON_SHEETS sheet, the scout tint, then procedural art.
   // A sheet that is still decoding (or failed to load) falls through, so a creature is never drawn invisible.
   else if ((e.kind === 'mon' || (e.kind === 'pet' && e.type)) && (BSL[e.type] || bsLoad(e.type), BSI[e.type]) && drawBestiary(g, e, x, y)) { }
-  else if ((e.kind === 'mon' || (e.kind === 'pet' && e.type)) && MSI[e.type]) { drawSheet(g, e.type, e.sect, sheetFrame(e), x, y); }
-  else if (e.kind === 'mon' || (e.kind === 'pet' && e.type)) { const s = beastSprite(e); g.imageSmoothingEnabled = false; g.drawImage(s, Math.round(x - s.ox), Math.round(y - s.oy)); if (e.rooted > GT) { g.fillStyle = 'rgba(120,90,50,.6)'; g.fillRect(x - 12, y - 4, 24, 4); } }
+  else if ((e.kind === 'mon' || (e.kind === 'pet' && e.type)) && MSI[e.type]) { const a0 = g.globalAlpha; g.globalAlpha = a0 * rareAlpha(e); drawSheet(g, e.type, e.sect, sheetFrame(e), x, y); g.globalAlpha = a0; }
+  else if (e.kind === 'mon' || (e.kind === 'pet' && e.type)) { const s = beastSprite(e), a0 = g.globalAlpha; g.imageSmoothingEnabled = false; g.globalAlpha = a0 * rareAlpha(e); g.drawImage(s, Math.round(x - s.ox), Math.round(y - s.oy)); g.globalAlpha = a0; if (e.rooted > GT) { g.fillStyle = 'rgba(120,90,50,.6)'; g.fillRect(x - 12, y - 4, 24, 4); } }
   else if (e.summon) drawSummon(g, e, x, y);
   else if (e.kind === 'pet') { g.globalAlpha = .85; g.fillStyle = '#7ab060'; g.beginPath(); g.ellipse(x, y - 14, 8, 12, 0, 0, 7); g.fill(); g.fillStyle = '#c8e890'; g.fillRect(x - 4, y - 20, 2, 2); g.fillRect(x + 2, y - 20, 2, 2); g.strokeStyle = '#5a8a40'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 6, y - 24); g.lineTo(x - 10, y - 36); g.moveTo(x + 5, y - 24); g.lineTo(x + 9, y - 38); g.stroke(); }
   if (rs) rideSeatEnd(g, e, rs);
@@ -23754,6 +23921,7 @@ function optionsPanel() {
   let h = '<div class="sec">Interface</div>';
   h += row('Backpack style', seg('optbag', SETTINGS.bagStyle === 'grid' ? 'grid' : 'classic', [['classic', 'Classic'], ['grid', 'Grid']]), 'Classic: a leather bag where items lie where you put them, as in the old game. Grid: tidy tiles with names. Switching never changes what you carry.');
   h += row('Window size', seg('optscale', uiScale(), [[.85, 'Small'], [1, 'Normal'], [1.15, 'Large'], [1.3, 'Handheld']]), 'Handheld: bigger windows, health bars, log and buttons for a small sharp screen such as a Steam Deck.');
+  h += row('Action bars', btn('abbars', 'Bars, size, spacing'), 'Show up to three more bars of twelve, horizontal or vertical; choose size and spacing, then Move bars to put them anywhere.');
   h += row('Movable windows', onoff('optmove', SETTINGS.winMove !== false), 'Drag a window by its title bar.');
   h += row('Remember window positions', onoff('optremember', SETTINGS.winRemember !== false));
   h += row('Window layout', btn('optreset', 'Reset layout'), 'Puts every window back in its first place. Classic bag arrangements are kept.');
@@ -24972,7 +25140,7 @@ function saveData() {
     const piles = ents.filter(e => e.kind === 'corpse' && e.pile && !e.gone && e.cont.items.length && e.expires > GT).map(e => ({ x: e.x, y: e.y, items: e.cont.items, left: Math.round((e.expires - GT) * 10) / 10, ...(e.cargo ? { cargo: e.cargo, name: e.name } : {}), ...(e.name === SF.RARES.SPAWN.name ? { rk: 1 } : {}) }));   // rk: a rare spot's find (src/furniture-ui.js rsTick)   // cargo: v0.61.3, the merchant's abandoned goods keep their link to him
     const chests = []; for (const [k, ch] of CHESTS) if (ch.open && ch.refill > GT) chests.push([k, Math.round((ch.refill - GT) * 10) / 10, ch.cont ? ch.cont.items : []]);
     let maxUid = 0; const scan = it => { if (it && it.uid > maxUid) maxUid = it.uid; if (it && Array.isArray(it.items)) it.items.forEach(scan); }; P.pack.items.forEach(scan); P.bank.items.forEach(scan); Object.values(P.equip).forEach(scan); corpses.forEach(c2 => c2.items.forEach(scan)); ents.forEach(e2 => { if (e2.kind === 'pet' && e2.cont) e2.cont.items.forEach(scan); }); piles.forEach(c2 => c2.items.forEach(scan)); chests.forEach(c2 => c2[2].forEach(scan));
-    const pets = ents.filter(e => e.kind === 'pet' && e.type && !e.summon && !e.gone && e.hp > 0).map(e => ({ type: e.type, hp: e.hp, order: SF_PETORDERS.saved(e.order), slots: e.slots, name: e.name, dx: e.x - P.x, dy: e.y - P.y, x: e.x, y: e.y, aid: e.actorId || null, owner: e.owner || P.charId || null, loyal: e.loyal, fedAgo: GT - (e.fedAt || GT), ...(e.bonded ? { bd: 1 } : { bond: Math.min(SKD.BOND.secs, Math.max(0, Math.round(GT - (e.bondAt ?? GT)))) }), ...(e.cont ? { pack: e.cont.items } : {}), ...(e.gr ? { gr: e.gr } : {}) }));   // gr: what it has learned (SK.PET_GROW)   // SBX-14: bond, bd   // pack: UOR-5b, a pack animal's own pack   // v0.33.1: x/y (where a staying pet waits), aid (its actor id) and owner; dx/dy stay for older builds
+    const pets = ents.filter(e => e.kind === 'pet' && e.type && !e.summon && !e.gone && e.hp > 0).map(e => ({ type: e.type, ...rareHue(e), hp: e.hp, order: SF_PETORDERS.saved(e.order), slots: e.slots, name: e.name, dx: e.x - P.x, dy: e.y - P.y, x: e.x, y: e.y, aid: e.actorId || null, owner: e.owner || P.charId || null, loyal: e.loyal, fedAgo: GT - (e.fedAt || GT), ...(e.bonded ? { bd: 1 } : { bond: Math.min(SKD.BOND.secs, Math.max(0, Math.round(GT - (e.bondAt ?? GT)))) }), ...(e.cont ? { pack: e.cont.items } : {}), ...(e.gr ? { gr: e.gr } : {}) }));   // gr: what it has learned (SK.PET_GROW)   // SBX-14: bond, bd   // pack: UOR-5b, a pack animal's own pack   // v0.33.1: x/y (where a staying pet waits), aid (its actor id) and owner; dx/dy stay for older builds
     const nodes = []; for (const [k, o] of RES) nodes.push([k, o.gen || 1, o.spec || 0, o.n, o.max || 0, Math.round(o.t * 10) / 10]);
     const ally = allySave(); if (ally) { Object.values(ally.equip || {}).forEach(scan); ally.pack.forEach(scan); if (ally.body) ally.body.items.forEach(scan); }
     npcdScanItems(scan); remainsScan(scan); if (typeof hoScan === 'function') hoScan(scan);   /* MP-08h-08: what is locked down in the house */ if (typeof shipsScan === 'function') shipsScan(scan); lifeScanItems(scan); ecoScanItems(scan); npcPacksScan(scan);   // townsfolk bodies (v0.39), creature remains and the merchant's cargo (v0.43), rolled creature (SF-QA-024) and townsfolk packs: real uids
@@ -25126,8 +25294,8 @@ function boot(saved, fresh) {
   { const al = makeAlly(saved && saved.ally); const bd = saved && saved.ally && saved.ally.body; if (bd && bd.left > 0) { const cont = SF.newContainer('corpse', al.aid); cont.items = bd.items; cont.diedAt = GT - (bd.diedAgo ?? 999); cont.expires = GT + bd.left; addEnt({ kind: 'corpse', allyBody: al.aid, name: al.name + "'s body", x: bd.x, y: bd.y, cont, expires: GT + bd.left }); } }
   P.bandage = null; if (saved) bandageLoad(saved.char.bandage); P.prep = null; P.held = null; if (saved) statusLoad(saved.char);          // an application in flight resumes once, never twice
   if (saved) for (const pt of saved.pets || []) { if (!pt) continue; const d = MON[pt.type]; if (!d) continue; const at = petLoadPos(pt, saved.char);
-    const gr = SKD.growClean(pt.gr, d), mx = d.hp + ((gr && gr.h) || 0);   // what it has learned (SK.PET_GROW)
-    addEnt({ kind: 'pet', type: pt.type, name: pt.name || 'your ' + d.n, x: at.x, y: at.y, hp: Math.min(pt.hp, mx), max: mx, ...(gr ? { gr } : {}), state: '', home: { x: at.x, y: at.y }, sect: 0, ward: 0, order: SF_PETORDERS.saved(pt.order), slots: pt.slots || 1, target: null, loyal: pt.loyal === undefined ? SF.SK.LOYALTY.max : pt.loyal, fedAt: GT - (pt.fedAgo || 0), bondAt: GT - (+pt.bond > 0 ? Math.min(+pt.bond, SKD.BOND.secs) : 0), bonded: pt.bd === 1, savedAid: typeof pt.aid === 'string' ? pt.aid : null, owner: pt.owner || P.charId || null, ...(d.pack ? { cont: Object.assign(SF.newContainer('beast', null), { items: Array.isArray(pt.pack) ? pt.pack.filter(SF.itemShapeOk) : [] }) } : {}) }); }   // UOR-5b: a pack animal's pack   // SBX-14: bond, bd
+    const gr = SKD.growClean(pt.gr, SKD.petBase(d, pt.q)), mx = SKD.petMaxHp(d, pt.q, gr);   // what it has learned (SK.PET_GROW) on its grade (SK.PET_QUALITY)
+    addEnt({ kind: 'pet', type: pt.type, ...rareHue(pt), name: pt.name || petNameOf(pt.type, pt.hue), x: at.x, y: at.y, hp: Math.min(pt.hp, mx), max: mx, ...(gr ? { gr } : {}), state: '', home: { x: at.x, y: at.y }, sect: 0, ward: 0, order: SF_PETORDERS.saved(pt.order), slots: pt.slots || 1, target: null, loyal: pt.loyal === undefined ? SF.SK.LOYALTY.max : pt.loyal, fedAt: GT - (pt.fedAgo || 0), bondAt: GT - (+pt.bond > 0 ? Math.min(+pt.bond, SKD.BOND.secs) : 0), bonded: pt.bd === 1, savedAid: typeof pt.aid === 'string' ? pt.aid : null, owner: pt.owner || P.charId || null, ...(d.pack ? { cont: Object.assign(SF.newContainer('beast', null), { items: Array.isArray(pt.pack) ? pt.pack.filter(SF.itemShapeOk) : [] }) } : {}) }); }   // UOR-5b: a pack animal's pack   // SBX-14: bond, bd
   P.petGhosts = (saved && Array.isArray(saved.char.petGhosts) ? saved.char.petGhosts : []).filter(g => g && MON[g.type] && tameMin(g.type) !== null && typeof g.name === 'string').slice(0, SKD.BOND.ghosts);   // SBX-14
   if (typeof rideLoad === 'function') { if (!saved) P.mount = null; rideLoad(); rideHud(); }   // UOR-5c: the horse you ride (char.mount, src/mounts.js)
   mageryBoot(saved);
@@ -26607,7 +26775,7 @@ function stableRows() {
   const out = [], seen = new Set();
   for (const r of Array.isArray(P.stabled) ? P.stabled : []) {
     if (!r || typeof r !== 'object' || typeof r.id !== 'string' || seen.has(r.id) || !MON[r.type] || tameMin(r.type) === null) continue;
-    seen.add(r.id); out.push({ id: r.id, type: r.type, name: typeof r.name === 'string' ? r.name.slice(0, 60) : 'your ' + MON[r.type].n, hp: Math.max(1, Math.min(MON[r.type].hp, Math.ceil(+r.hp || MON[r.type].hp))), since: Number.isFinite(r.since) ? r.since : Date.now(), slots: r.slots || 1 });
+    seen.add(r.id); out.push({ id: r.id, type: r.type, name: typeof r.name === 'string' ? r.name.slice(0, 60) : 'your ' + MON[r.type].n, hp: Math.max(1, Math.min(SF.SK.petMaxHp(MON[r.type], r.q, r.gr), Math.ceil(+r.hp || MON[r.type].hp))), since: Number.isFinite(r.since) ? r.since : Date.now(), slots: r.slots || 1, ...rareHue(r), ...(r.bd === 1 ? { bd: 1 } : +r.bond > 0 ? { bond: +r.bond } : {}), ...(r.gr ? { gr: r.gr } : {}) });   // owner 12-19: its rare coat; SBX-14 bond and what it learned were dropped here before
     if (out.length >= SF.SK.STABLE.cap) break;
   }
   return (P.stabled = out);
@@ -26623,7 +26791,10 @@ function stableBlock(n) {
   let h = `<div class="sec">Stables <span class="note">${rows.length} of ${max} kept</span></div><p class="note">${S.fee} gold keeps a pet for a real week; after that ${S.dayFee} gold a day (at most ${S.maxDue}) when you claim it. Fees come from your bank, then your backpack. Any stable gives your pets back.</p>`;
   for (const p of live) h += `<div class="row"><span class="nm">${esc(cap1(p.name))}${p.far ? ' <span class="note">too far</span>' : p.loaded ? ' <span class="note">unload it first</span>' : ''}</span>${btn('stablein', 'Stable · ' + S.fee + ' g', { p: p.p }, p.far || p.loaded || rows.length >= max ? '' : 'ac')}</div>`;
   if (!live.length) h += '<p class="note">You have no tamed pets with you.</p>';
-  for (const r of rows) h += `<div class="row"><span class="nm">${esc(cap1(r.name))} <span class="note">${r.days} day${r.days === 1 ? '' : 's'}${r.due ? ' · owes ' + r.due + ' g' : ''}</span></span>${btn('stableout', r.due ? 'Claim · ' + r.due + ' g' : 'Claim', { id: r.id }, 'ac')}</div>`;
+  for (const r of rows) h += `<div class="row"><span class="nm">${esc(cap1(r.name))} <span class="note">${r.days} day${r.days === 1 ? '' : 's'}${r.due ? ' · owes ' + r.due + ' g' : ''}</span></span>${btn('stableout', r.due ? 'Claim · ' + r.due + ' g' : 'Claim', { id: r.id }, 'ac')}${btn('stabledeed', 'Deed', { id: r.id })}</div>`;
+  { const deeds = P.pack.items.filter(it => it.id === 'pet_deed');   // owner 12-19: pet deeds (src/skills.js SK.PET_DEED_LINES)
+    if (rows.length || deeds.length) h += '<p class="note">A <b>Deed</b> turns a stabled pet into a pet deed you can trade, sell or give; whoever brings the deed to any stable claims the animal (it bonds again with its new owner).</p>';
+    for (const it of deeds) h += `<div class="row">${typeof rowIcon === 'function' ? rowIcon(it) : ''}<span class="nm">${esc(SF.itemName(it))}</span>${btn('stabledeedout', 'Claim from deed', { u: it.uid }, 'ac')}</div>`; }
   return h + (typeof packBuyBlock === 'function' ? packBuyBlock(n) : '');   // UOR-5b: the animals for sale
 }
 function stableHere() {
@@ -26636,7 +26807,7 @@ function stableIn(d) {
   const why = SF.SK.stableRefusal({ pet: !!p, summon: !!(p && p.summon), dead: !!(p && (p.dead || p.hp <= 0)), far: !!p && dist(p, P) > S.reach, loaded: !!(p && p.cont && p.cont.items.length), stabled: rows.length, max: SF.SK.stableMaxOf(P), funds: SF.SK.stableFunds(P) });
   if (why) { say(n, why); log(why, '#ffb070'); return renderPanel(); }
   SF.SK.stablePay(P, S.fee);
-  rows.push({ id: aidOf(p), type: p.type, name: p.name, hp: Math.max(1, Math.ceil(p.hp)), since: Date.now(), slots: p.slots || 1, ...(p.bonded ? { bd: 1 } : { bond: Math.min(SF.SK.BOND.secs, Math.max(0, Math.round(GT - (p.bondAt ?? GT)))) }), ...(p.gr ? { gr: p.gr } : {}) });   // SBX-14: the bond goes with it (and SK.PET_GROW, what it has learned)
+  rows.push({ id: aidOf(p), type: p.type, ...rareHue(p), name: p.name, hp: Math.max(1, Math.ceil(p.hp)), since: Date.now(), slots: p.slots || 1, ...(p.bonded ? { bd: 1 } : { bond: Math.min(SF.SK.BOND.secs, Math.max(0, Math.round(GT - (p.bondAt ?? GT)))) }), ...(p.gr ? { gr: p.gr } : {}) });   // SBX-14: the bond goes with it (and SK.PET_GROW, what it has learned)
   questEvent({ type: 'stable', op: 'in' });   // Stage 7: A Stall for a Friend
   if (P.sel === p) P.sel = null; rmEnt(p); if (WS && p.actorId) WS.ids.release(p.actorId);   // free its id so it comes back under it (ids are never handed out twice: seq only climbs)
   const line = SF.SK.STABLE_LINES.inn(p.name.replace(/^your /, '')); say(n, line); log(line, '#e8d8b0');
@@ -26652,15 +26823,39 @@ function stableOut(d) {
   if (!SF.SK.stablePay(P, due).ok) { const l = SF.SK.STABLE_LINES.owe(due); say(n, l); log(l, '#ffb070'); return; }
   const at = petFreeSpot(P.x + .8, P.y + .8, r.type) || { x: P.x, y: P.y };
   rows.splice(i, 1); questEvent({ type: 'stable', op: 'out' });
-  const gr = SF.SK.growClean(r.gr, md), mx = md.hp + ((gr && gr.h) || 0);   // what it has learned (SK.PET_GROW)
-  const pet = addEnt({ kind: 'pet', type: r.type, name: r.name, x: at.x, y: at.y, hp: Math.min(r.hp, mx), max: mx, ...(gr ? { gr } : {}), state: '', home: { x: at.x, y: at.y }, sect: 0, ward: 0, order: 'follow', slots: r.slots || 1, target: null, loyal: SF.SK.LOYALTY.max, fedAt: GT, bondAt: GT - (+r.bond > 0 ? Math.min(+r.bond, SF.SK.BOND.secs) : 0), bonded: r.bd === 1, savedAid: r.id, owner: P.charId || null });
+  const gr = SF.SK.growClean(r.gr, SF.SK.petBase(md, r.q)), mx = SF.SK.petMaxHp(md, r.q, gr);   // what it has learned (SK.PET_GROW), on its grade (SK.PET_QUALITY)
+  const pet = addEnt({ kind: 'pet', type: r.type, ...rareHue(r), name: r.name, x: at.x, y: at.y, hp: Math.min(r.hp, mx), max: mx, ...(gr ? { gr } : {}), state: '', home: { x: at.x, y: at.y }, sect: 0, ward: 0, order: 'follow', slots: r.slots || 1, target: null, loyal: SF.SK.LOYALTY.max, fedAt: GT, bondAt: GT - (+r.bond > 0 ? Math.min(+r.bond, SF.SK.BOND.secs) : 0), bonded: r.bd === 1, savedAid: r.id, owner: P.charId || null });
   if (typeof stableBeastOut === 'function') stableBeastOut(pet, r);   // a pack animal's pack (src/packbeasts.js)
   const line = SF.SK.STABLE_LINES.out(r.name.replace(/^your /, '')); say(n, line); log(line + (due ? ` (${due} gold for its keep)` : ''), '#e8d8b0');
   try { snd(due ? 'loot.coin' : 'ui.open'); } catch (x) { } simEmit('PetClaimed', { actor: aidOf(P), pet: r.id, type: r.type, fee: due, at: aidOf(n) });
   save(); renderPanel();
 }
-Object.assign(ACT, { stablein: stableIn, stableout: stableOut });
-Object.assign(window.__SF, { STABLE_NEW, stableRows, stableIn, stableOut, stableBlock, stableDev: { addEnt, aidOf, ACT, MON, openPanel, tamedPets } });
+/* owner 12-19: a pet deed (src/skills.js SK.petDeedItem; online World.stableCounter 'petdeed' / 'petclaim') */
+function stableDeed(d) {
+  const n = stableHere(); if (!n) return; const rows = stableRows(), i = rows.findIndex(r => r.id === d.id), DL = SF.SK.PET_DEED_LINES;
+  if (i < 0) { say(n, DL.none); return renderPanel(); }
+  const r = rows[i], due = SF.SK.stableDue(r.since, Date.now()), it = SF.SK.petDeedItem(r, SF_RAREHUES.name(SF_RAREHUES.clean(r.type, r.hue), MON[r.type].n)), cap = SF.EQ.capFor(P);
+  if (P.pack.items.length >= cap.slots || SF.containerKg(P.pack) + SF.itemKg(it) > cap.kg + 1e-9) { say(n, DL.room); log(DL.room, '#ffb070'); return; }
+  if (!SF.SK.stablePay(P, due).ok) { const l = SF.SK.STABLE_LINES.owe(due); say(n, l); log(l, '#ffb070'); return; }
+  SF.addItem(P.pack, it, cap); rows.splice(i, 1);
+  const line = DL.made(it.pet.n); say(n, line); log(line + (due ? ` (${due} gold for its keep)` : ''), '#e8d8b0');
+  try { snd('ui.open'); } catch (x) { } simEmit('PetDeeded', { actor: aidOf(P), pet: r.id, type: r.type, fee: due, at: aidOf(n) });
+  save(); renderPanel();
+}
+function stableDeedOut(d) {
+  const n = stableHere(); if (!n) return; const DL = SF.SK.PET_DEED_LINES, it = P.pack.items.find(o => o.uid === d.u && o.id === 'pet_deed');
+  const r = it ? SF.SK.petDeedPet(it, t => !!MON[t] && tameMin(t) !== null) : null; if (!r) { say(n, DL.bad); log(DL.bad, '#ffb070'); return; }
+  if (SF.SK.slotRefusal(petCount(), r.type)) { say(n, SF.SK.STABLE_LINES.full); log(SF.SK.STABLE_LINES.full, '#ffb070'); return; }
+  const md = MON[r.type], gr = SF.SK.growClean(r.gr, SF.SK.petBase(md, r.q)), mx = SF.SK.petMaxHp(md, r.q, gr), at = petFreeSpot(P.x + .8, P.y + .8, r.type) || { x: P.x, y: P.y };
+  P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++;
+  const pet = addEnt({ kind: 'pet', type: r.type, ...rareHue(r), name: petNameOf(r.type, r.hue), x: at.x, y: at.y, hp: Math.min(r.hp, mx), max: mx, ...(gr ? { gr } : {}), state: '', home: { x: at.x, y: at.y }, sect: 0, ward: 0, order: 'follow', slots: SF.SK.petSlots ? SF.SK.petSlots(r.type) : 1, target: null, loyal: SF.SK.LOYALTY.max, fedAt: GT, bondAt: GT, bonded: false, owner: P.charId || null });
+  if (typeof stableBeastOut === 'function') stableBeastOut(pet, r);
+  const line = DL.out(r.n); say(n, line); log(line, '#e8d8b0');
+  try { snd('ui.open'); } catch (x) { } simEmit('PetClaimed', { actor: aidOf(P), pet: aidOf(pet), type: r.type, fee: 0, at: aidOf(n), deed: 1 });
+  save(); renderPanel();
+}
+Object.assign(ACT, { stablein: stableIn, stableout: stableOut, stabledeed: stableDeed, stabledeedout: stableDeedOut });
+Object.assign(window.__SF, { STABLE_NEW, stableRows, stableIn, stableOut, stableDeed, stableDeedOut, stableBlock, stableDev: { addEnt, aidOf, ACT, MON, openPanel, tamedPets } });
 /* Pack animals (UOR-5b, docs/design/STABLES.md), offline. The rules are src/skills.js SK.PACK_BEASTS (shared with the server):
      · any stablemaster sells a pack horse and a pack mule (gold from the backpack), tame and following, if you have a follower place;
      · tap your pack animal, Pack: its own pack opens; load from your backpack and take back within SK.PACK_REACH. It carries
@@ -26780,7 +26975,7 @@ const isRideable = e => !!(e && e.kind === 'pet' && e.type && SF.SK.rideable(e.t
 function rideLoad() {
   const m = P.mount; if (!m) { P.mount = null; return; }
   if (typeof m !== 'object' || !MON[m.type] || !SF.SK.rideable(m.type)) { P.mount = null; return; }
-  const d = MON[m.type], gr = SF.SK.growClean(m.gr, d); P.mount = { id: typeof m.id === 'string' ? m.id : null, type: m.type, name: typeof m.name === 'string' ? m.name.slice(0, 60) : 'your ' + d.n, hp: Math.max(1, Math.min(d.hp + ((gr && gr.h) || 0), Math.ceil(+m.hp || d.hp))), loyal: Number.isFinite(m.loyal) ? m.loyal : SF.SK.LOYALTY.max, fedAgo: Number.isFinite(m.fedAgo) ? Math.max(0, m.fedAgo) : 0, slots: m.slots || 1, ...(m.bd === 1 ? { bd: 1 } : +m.bond > 0 ? { bond: Math.min(+m.bond, SF.SK.BOND.secs) } : {}), ...(Number.isSafeInteger(m.vari) && m.vari >= 0 ? { vari: m.vari } : {}), ...(gr ? { gr } : {}) };   // gr: what it has learned (SK.PET_GROW)
+  const d = MON[m.type], gr = SF.SK.growClean(m.gr, SF.SK.petBase(d, m.q)); P.mount = { id: typeof m.id === 'string' ? m.id : null, type: m.type, name: typeof m.name === 'string' ? m.name.slice(0, 60) : 'your ' + d.n, hp: Math.max(1, Math.min(SF.SK.petMaxHp(d, m.q, gr), Math.ceil(+m.hp || d.hp))), loyal: Number.isFinite(m.loyal) ? m.loyal : SF.SK.LOYALTY.max, fedAgo: Number.isFinite(m.fedAgo) ? Math.max(0, m.fedAgo) : 0, ...rareHue(m), slots: m.slots || 1, ...(m.bd === 1 ? { bd: 1 } : +m.bond > 0 ? { bond: Math.min(+m.bond, SF.SK.BOND.secs) } : {}), ...(Number.isSafeInteger(m.vari) && m.vari >= 0 ? { vari: m.vari } : {}), ...(gr ? { gr } : {}) };   // gr: what it has learned (SK.PET_GROW)
   if (P.ghost) rideDown('quiet', { stay: true });   // a ghost saved in the saddle (older builds never did this): the horse waits beside it
 }
 /* the horse for a Ride press: the one you tapped, else the nearest of yours in reach */
@@ -26802,7 +26997,7 @@ function rideMount(e) {
   const why = SF.SK.rideRefusal({ ghost: !!P.ghost, mounted: !!P.mount, pet: !!e && e.kind === 'pet' && !e.foreign, type: e && e.type, dead: !!e && (e.dead || e.hp <= 0), ship: !!P.ship, far: !!e && dist(e, P) > SF.SK.RIDE.reach });
   if (why) return log(why, '#ffb070');
   if (typeof ONW !== 'undefined' && ONW) { if (!ONW.pets) return log('Riding is not open on this server.', '#ffb070'); owSend('pet', { op: 'ride', nid: e.nid }); return; }
-  P.mount = { id: aidOf(e), type: e.type, name: e.name, hp: Math.max(1, Math.ceil(e.hp)), loyal: e.loyal, fedAgo: Math.max(0, GT - (e.fedAt || GT)), slots: e.slots || 1, vari: bsVariantOf(e), ...(e.bonded ? { bd: 1 } : { bond: Math.min(SF.SK.BOND.secs, Math.max(0, Math.round(GT - (e.bondAt ?? GT)))) }), ...(e.gr ? { gr: e.gr } : {}) };   // SBX-14: the bond rides along (and SK.PET_GROW, what it has learned)   // vari: its coat, drawn the same under you
+  P.mount = { id: aidOf(e), type: e.type, name: e.name, hp: Math.max(1, Math.ceil(e.hp)), loyal: e.loyal, fedAgo: Math.max(0, GT - (e.fedAt || GT)), slots: e.slots || 1, vari: bsVariantOf(e), ...rareHue(e), ...(e.bonded ? { bd: 1 } : { bond: Math.min(SF.SK.BOND.secs, Math.max(0, Math.round(GT - (e.bondAt ?? GT)))) }), ...(e.gr ? { gr: e.gr } : {}) };   // SBX-14: the bond rides along (and SK.PET_GROW, what it has learned)   // vari: its coat, drawn the same under you
   if (P.sel === e) P.sel = null; rmEnt(e); if (WS && e.actorId) WS.ids.release(e.actorId);   // its id comes back with it (src/stables.js does the same)
   const line = SF.SK.RIDE_LINES.up(MON[e.type].n); log(line, '#e8d8b0'); try { snd('ui.open'); } catch (x) { }
   simEmit('PetRidden', { actor: aidOf(P), pet: P.mount.id, type: e.type }); questEvent({ type: 'ride', op: 'up' });   // batch 6: Saddle Up
@@ -26813,7 +27008,7 @@ function rideDismount() { if (!P.mount) return; if (typeof ONW !== 'undefined' &
 function rideDown(line, o) {
   const m = P.mount; if (!m) return null; o = o || {}; P.mount = null;
   const d = MON[m.type], at = petFreeSpot(P.x + .8, P.y + .8, m.type) || { x: P.x, y: P.y };
-  const e = d ? addEnt({ kind: 'pet', type: m.type, name: m.name, x: at.x, y: at.y, hp: Math.min(m.hp, d.hp + ((m.gr && m.gr.h) || 0)), max: d.hp + ((m.gr && m.gr.h) || 0), ...(m.gr ? { gr: m.gr } : {}), state: '', home: { x: at.x, y: at.y }, sect: P.sect || 0, ward: 0, order: o.stay ? 'stay' : 'follow', slots: m.slots || 1, target: null, loyal: m.loyal, fedAt: GT - (m.fedAgo || 0), bondAt: GT - (m.bond || 0), bonded: m.bd === 1, savedAid: m.id, owner: P.charId || null, ...(m.vari !== undefined ? { vari: m.vari } : {}) }) : null;
+  const e = d ? addEnt({ kind: 'pet', type: m.type, ...rareHue(m), name: m.name, x: at.x, y: at.y, hp: Math.min(m.hp, SF.SK.petMaxHp(d, m.q, m.gr)), max: SF.SK.petMaxHp(d, m.q, m.gr), ...(m.gr ? { gr: m.gr } : {}), state: '', home: { x: at.x, y: at.y }, sect: P.sect || 0, ward: 0, order: o.stay ? 'stay' : 'follow', slots: m.slots || 1, target: null, loyal: m.loyal, fedAt: GT - (m.fedAgo || 0), bondAt: GT - (m.bond || 0), bonded: m.bd === 1, savedAid: m.id, owner: P.charId || null, ...(m.vari !== undefined ? { vari: m.vari } : {}) }) : null;
   if (line && line !== 'quiet') log(line, o.stay ? '#ffb070' : '#e8d8b0');
   simEmit('PetDismounted', { actor: aidOf(P), pet: m.id, why: o.why || 'down' }); rideHud(); save();
   return e;
@@ -26826,16 +27021,17 @@ function rideDied() { if (P.mount) rideDown(SF.SK.RIDE_LINES.died, { stay: true,
 function rideHud() { const b = typeof $ === 'function' && $('#b-ride'); if (b) b.hidden = !(P && P.mount && !P.ghost); }
 /* online: the server's answer (combat { k: 'ride' }): rd is the kind you ride, or none */
 function owRideNews(p, t) {
-  if (t === P || p.t === (ONW && ONW.nid)) { const was = !!P.mount; P.mount = p.rd && MON[p.rd] ? { type: p.rd } : null; ONW.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: P.ghost });
+  if (t === P || p.t === (ONW && ONW.nid)) { const was = !!P.mount; P.mount = p.rd && MON[p.rd] ? { type: p.rd, ...(SF_RAREHUES.ok(p.rd, p.rh) ? { hue: p.rh } : {}) } : null; ONW.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: P.ghost });
     if (p.own && p.msg) { log(p.msg, p.why === 'thrown' || p.why === 'died' ? '#ffb070' : '#e8d8b0'); if (was !== !!P.mount) try { snd('ui.open'); } catch (x) { } }   // the rider's own answer carries the line; the view's copy only the state
     rideHud(); return; }
-  if (t && t.kind === 'remote') t.mount = p.rd && MON[p.rd] ? p.rd : null;
+  if (t && t.kind === 'remote') { t.mount = p.rd && MON[p.rd] ? p.rd : null; t.mountHue = t.mount && SF_RAREHUES.ok(t.mount, p.rh) ? p.rh : undefined; }
 }
 /* ---- drawing (game.js drawEnt0): the horse under the rider, then the rider's upper body in the saddle ---- */
 function rideSeat(g, e, type, x, y) {
   const h = e._rideH || (e._rideH = { type, id: (e.id || 0) + 7, x: 0, y: 0, sect: 0, speed: 0 });
   if (h.type !== type) { h.type = type; delete h.vari; }
   const mv = e === P && P.mount && P.mount.vari; if (Number.isSafeInteger(mv)) h.vari = mv;   // offline: the coat of the horse you mounted
+  h.hue = (e === P ? P.mount && P.mount.hue : e.mountHue) || undefined;   // owner 12-19: a rare coat (online: the rider's rh)
   h.x = e.x; h.y = e.y; h.sect = e.sect || 0; h.speed = Math.max(e.speed || 0, e === P && P.sprinting ? 2 : 0);
   h.run = e === P ? !!P.sprinting : (e.speed || 0) > 4.5;   // the gallop sheets (horse and rider) when the rider runs
   if (!(BSL[type] || bsLoad(type), BSI[type])) return null;
@@ -27681,6 +27877,7 @@ const typeText = w => Object.entries(w.types).filter(([, v]) => v > 0).sort((a, 
 const youDelay = w => typeof swingDelayOf === 'function' && P ? swingDelayOf(P, w) : SF.swingDelay(100, w, 100, 100);
 function tipLines(it) {
   const d = SF.ITEMS[it.id]; if (!d) return [['', '']]; const L = [];
+  if (it.id === 'pet_deed') return SF.SK.petDeedLines(it, it.pet && MON[it.pet.type]);   // owner 12-19: a pet deed shows its animal's grade and numbers
   const w = SF.weaponOf(it), m = SF.matOf(it);
   if (d.fam && d.slot) {
     if (d.cat === 'armor' || d.cat === 'clothing') L.push(['Armor family', EQ.FAMILIES[d.fam].n]);
@@ -27945,17 +28142,19 @@ function performDrop(src, dst, at) {
 }
 /* double-click (or double-tap): tracked by the item key, because a single click re-renders the cell under the pointer */
 const DBL = { key: null, t: 0 };
+const itemUsable = it => { const d = it && SF.ITEMS[it.id]; return !!d && (it.id === 'bandage' || d.use === 'consume' || d.use === 'eat'); };   // what the backpack's Use / Eat button takes
 document.addEventListener('click', e => {
   if (!P || performance.now() < DRAG.kill) return; const t = e.target.closest('[data-drag]'), now = performance.now();
   // the first click may open a card that shifts the grid, so the second click counts by place and time, not by element
   const again = DBL.key && now - DBL.t < 420 && Math.hypot(e.clientX - DBL.x, e.clientY - DBL.y) < 12 && (!t || t.dataset.drag === DBL.key || !e.target.closest('[data-a]') || e.target.closest('.bagcard,.eqcard'));
   if (again) { const key = DBL.key; DBL.key = null; e.stopPropagation(); e.preventDefault(); itemDouble(key); return; }
-  const it = t && dragItemOf(t.dataset.drag);   // only worn pieces and wearable items answer a double-click; a second click on anything else closes its card as before
-  if (!t || !it || (t.dataset.drag.startsWith('pack:') && !SF.ITEMS[it.id].slot)) { DBL.key = null; return; } DBL.key = t.dataset.drag; DBL.t = now; DBL.x = e.clientX; DBL.y = e.clientY;
+  const it = t && dragItemOf(t.dataset.drag);   // worn pieces, wearable items and things to use (food, potions, bandages) answer a double-click; a second click on anything else closes its card as before
+  if (!t || !it || (t.dataset.drag.startsWith('pack:') && !SF.ITEMS[it.id].slot && !itemUsable(it))) { DBL.key = null; return; } DBL.key = t.dataset.drag; DBL.t = now; DBL.x = e.clientX; DBL.y = e.clientY;
 }, true);
 function itemDouble(key) {
   const [k, v] = key.split(':');
-  if (k === 'pack') { const it = findU(P.pack, v); if (it && SF.ITEMS[it.id].slot) { equipUid(it.uid); bagUid = null; renderPanel(); } }
+  if (k === 'pack') { const it = findU(P.pack, v); if (it && SF.ITEMS[it.id].slot) { equipUid(it.uid); bagUid = null; renderPanel(); }
+    else if (it && itemUsable(it)) { const d = { id: it.id, u: it.uid }; bagUid = null; if (typeof ONW !== 'undefined' && ONW) owUse(d.id, d.u); else ACT.useitem(d); if (typeof closeItemPop === 'function') closeItemPop(); renderPanel(); } }   // owner 2026-12-19: double-click an item uses it (eat, drink, bandage), as its Use / Eat button
   else if (k === 'eq') { unequipTo(v); EQW.sel = null; renderEqWin(true); }
   refreshHud();
 }
@@ -29389,7 +29588,7 @@ const KB_RESERVED = new Set([' ', 'tab']);   // fixed keys (bare); their Ctrl / 
 const KB_BROWSER = new Set(['ctrl+w', 'ctrl+t', 'ctrl+n', 'ctrl+q', 'ctrl+r', 'ctrl+l', 'ctrl+tab', 'ctrl+shift+w', 'ctrl+shift+t', 'ctrl+shift+n', 'ctrl+shift+q', 'ctrl+shift+i', 'ctrl+shift+j', 'ctrl+shift+c', 'ctrl+shift+r', 'alt+f4', 'f5', 'f11', 'f12', 'shift+f5', 'ctrl+f5', 'ctrl+shift+tab']);   // the browser or the system keeps these (Shift+F5 is the GM menu)
 const KB_WIN = [['ui:character', 'Character (paper doll)', 'c'], ['ui:bag', 'Backpack', 'b'], ['ui:journal', 'Journal and quests', 'l'], ['ui:spells', 'Spellbook', 'p'], ['ui:skills', 'Skills', 'k'], ['ui:map', 'World map', 'm'], ['ui:menu', 'Options', 'o'], ['ui:log', 'Event log', null]];
 const KB_ACT = [['act:cycle', 'Next hostile target', 'q'], ['act:interact', 'Interact (talk, gather, loot)', 'e'], ['act:firstaid', 'Bandage yourself', 'f'], ['act:ride', 'Mount or dismount your horse', 'r']];
-const KB_FIXED = [['act:arm', 'Attack (arm your swings)', ' '], ['act:war', 'War / Peace', 'tab']];
+const KB_FIXED = [['act:arm', 'Attack, or use the waiting bar action on your target', ' '], ['act:war', 'War / Peace', 'tab']];
 const KB_SLOT_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='];   // the bottom action bar's twelve slots (src/actionbar.js); a slot key is a position binding, rebindable like any other
 const KB_UIOPEN = { 'ui:bag': 'bag', 'ui:journal': 'journal', 'ui:spells': 'spells', 'ui:skills': 'skills', 'ui:menu': 'menu', 'ui:log': 'log' };
 const KB_CODE = { Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\', Backquote: '`', Space: ' ', Tab: 'tab', NumpadAdd: 'num+', NumpadSubtract: 'num-', NumpadMultiply: 'num*', NumpadDivide: 'num/', NumpadDecimal: 'num.' };
@@ -29467,7 +29666,7 @@ function kbDefs() {   // every bindable action: [id, name, defaultKey, category,
   for (const [d, n, k1] of KB_DIRS) out.push(['mv:' + d, 'Walk ' + n, k1, 'Movement', false, KB_DEF2['mv:' + d]]);
   out.push(['mv:sprint', 'Run (hold, or toggle in the options below)', 'shift', 'Movement', false, null]);
   for (const a of [...KB_WIN, ...KB_ACT, ...KB_FIXED]) out.push([a[0], a[1], a[2], kbCatOf(a[0]), KB_FIXED.includes(a), null]);
-  for (let i = 1; i <= HOTBAR_SLOTS; i++) out.push(['slot:' + i, 'Action bar slot ' + i, KB_SLOT_KEYS[i - 1] || null, 'Action bars', false, null]);
+  for (let i = 1; i <= HOTBAR_ALL; i++) out.push(['slot:' + i, i <= HOTBAR_SLOTS ? 'Action bar slot ' + i : 'Bar ' + Math.ceil(i / HOTBAR_SLOTS) + ' slot ' + ((i - 1) % HOTBAR_SLOTS + 1), KB_SLOT_KEYS[i - 1] || null, 'Action bars', false, null]);   // bars 2-4 start unbound (Quick Bind or Options, Keys)
   try { for (const sp of MG.SPELLS) if (knownSpells().has(sp.id)) out.push(['spell:' + sp.id, sp.n, null, 'Magery', false, null]); } catch (_) { }
   if (typeof tgtDefs === 'function') for (const d of tgtDefs()) out.push([d[0], d[1], d[2], 'Targeting', false, null]);   // controls C8 + C9 (src/targeting.js)
   if (typeof eqDefs === 'function') for (const d of eqDefs()) out.push(d);   // controls C7: each owned item by itself (src/equipslots.js)
@@ -29560,13 +29759,19 @@ function inputUi(id, what) {   // windows only draw: the same offline and online
   if (SCREEN) return;
   const pk = KB_UIOPEN[id]; if (!pk) return; if (PANEL === pk && !$('#panel').hidden) { closePanel(); snd('ui.close'); } else { closeMenu(true); uiOpen(pk); }
 }
+/* Space (owner, 2026-12-19: "Space is the skill chosen on the bar, not only attack"): while a bar action waits for its target (a held
+   spell, or a skill's targeting cursor such as Animal Taming), Space uses it on what you have selected; otherwise it is Attack, as before */
+function inputSpace() {
+  if (typeof tgtPending !== 'function' || !tgtPending()) return false; const s = P.sel;
+  if (!s || s.kind === 'node') return false; tgtRun('current'); return true;
+}
 const inputVis = n => n - 1 + (P.hbPage || 0) * 3;   // vis:1 .. vis:3: the slot shown in that place on the round hotbar now
 function inputOffline(id) {
   const i = id.indexOf(':'), kind = id.slice(0, i), what = id.slice(i + 1);
   if (kind === 'ui') return inputUi(id, what);
   if (id === 'act:war') return toggleWar();
   if (SCREEN) return;
-  if (id === 'act:arm') return toggleArm();
+  if (id === 'act:arm') return inputSpace() || toggleArm();
   if (kind === 'vis') return useSlot(inputVis(+what));
   if (kind === 'slot') return useSlot(+what - 1);
   if (id === 'act:cycle') return tgtRun('nexthostile');
@@ -29585,7 +29790,7 @@ function inputOnline(id) {
   if (kind === 'ui') return inputUi(id, what);
   if (id === 'act:war') return ONW.combat ? owToggleWar() : inputNo('War mode');
   if (SCREEN) return;
-  if (id === 'act:arm') return ONW.combat ? owToggleArm() : inputNo('Attack');
+  if (id === 'act:arm') return inputSpace() || (ONW.combat ? owToggleArm() : inputNo('Attack'));
   if (kind === 'vis' || kind === 'slot') { if (!ONW.items) return inputNo('The hotbar'); return owUseSlot(kind === 'vis' ? inputVis(+what) : +what - 1); }
   if (id === 'act:cycle') return tgtRun('nexthostile');   // the selection is this page's own; acting on it asks the server
   if (kind === 'tgt') return tgtRun(what);   // src/targeting.js: releases go through owRelease, attacks through owToggleArm
@@ -29741,7 +29946,7 @@ const ACT_ABIL = {
   draw: ['Crafting', 'none', 'window', 'Draw maps (Cartography) where you stand.'], scribe: ['Crafting', 'none', 'window', 'Write scrolls (Inscription) where you stand.'],
 };
 const ACT_FIXED = [   // the actions keys.js already runs: described here, their code stays there
-  ['act:arm', 'Attack (arm your swings)', 'Combat', 'the selected creature or person', 'direct', 'Arm your swings at what you have selected (from the combat stance).'],
+  ['act:arm', 'Attack (arm your swings)', 'Combat', 'the selected creature or person', 'direct', 'Arm your swings at what you have selected (from the combat stance). Space: while a bar action (a held spell, a skill such as Animal Taming) waits for its target, Space uses it on your selection instead.'],
   ['act:war', 'War / Peace', 'Combat', 'none', 'direct', 'Switch between the peace and the combat stance.'],
   ['act:cycle', 'Next hostile', 'Targeting', 'none', 'direct', 'Select the next hostile near you: creatures, and anyone attacking you or a criminal. Townsfolk and other players are under Next person. Never attacks or releases a spell.'],
   ['act:interact', 'Interact (talk, gather, loot, doors, stations)', 'Interaction', 'what is beside you', 'contextual', 'Do the obvious thing with what is beside you.'],
@@ -30169,16 +30374,61 @@ function tgtIndicator() {
 }
 setInterval(() => { try { tgtIndicator(); } catch (_) { } }, 200);
 if (window.__SF) Object.assign(window.__SF, { TG, tgtRun, tgtCandidates, tgtClass, tgtCommit, tgtIsLast, tgtDefs, tgtRemotes: () => tgtOnline() ? ONW.remotes : null });
+/* The classic double-click on the world (owner, 2026-12-19: "double click to attack must work, double click to loot, double click to talk"),
+   offline and online. A single click keeps doing exactly what it did; the second click on the same thing within half a second does:
+     a hostile creature: Attack (takes the combat stance first), through the same path as Attack Last Hostile (src/targeting.js tgtAttack);
+     remains: open them (a single click already does, so the second click does it again or says to walk closer);
+     a person (townsfolk, a keeper, a trainer, a quest giver) in peace: talk when in reach, otherwise their paper doll, as before;
+     in war mode a person you double-click is attacked (an innocent asks twice, as Attack always does);
+     another player: in peace their paper doll, in war Attack (the PvP law asks first for an innocent);
+     a pet (your own horse included) is left to the single-click path, whose second tap mounts your own horse (src/mounts.js rideDbl).
+   Nothing here decides a rule: each case calls the very function a key or button calls, and online that is the server's command. */
+const DC = { e: null, t: 0, x: 0, y: 0, last: '' };
+const DC_MS = 500, DC_PX = 30;
+function dcWhat(e) {   // what a double-click on e does now: 'attack', 'talk', 'doll', 'loot' or '' (left to the single-click path)
+  if (!e || !P) return '';
+  const on = typeof ONW !== 'undefined' && !!ONW;
+  if (e.kind === 'corpse') return 'loot';
+  if (e.kind === 'pet') return on && typeof owTheirPet === 'function' && owTheirPet(e) && P.war ? 'attack' : '';   // your own horse: rideDbl in the base tap (src/mounts.js); one mount handler only
+  if (e.kind === 'mon') { if (on) return e.ownedBy ? (P.war ? 'attack' : '') : (e.hp > 0 ? 'attack' : ''); if (typeof isAlly === 'function' && isAlly(e)) return ''; return alive(e) ? 'attack' : ''; }
+  if (e.kind === 'remote') return P.war ? 'attack' : 'doll';
+  if (e.kind === 'npc') { if (P.war) return 'attack'; return dist(e, P) <= 2.5 ? 'talk' : 'doll'; }
+  return '';
+}
+function dcRun(e) {
+  const what = dcWhat(e), on = typeof ONW !== 'undefined' && !!ONW; DC.last = what;
+  if (what === 'attack') { if (P.armed && (P.armT || P.sel) === e) return true; tgtAttack(e); return true; }
+  if (what === 'doll') return typeof openPaperdoll === 'function' && openPaperdoll(e);
+  if (what === 'talk') { P.sel = e; if (on) { if (e.guard) owGuardTalk(e); else if (e.folk) owFolkTalk(e); else owOpenCounter(e); } else talk(e); return true; }
+  if (what === 'loot') { P.sel = e; if (on) { if (ONW.items) owOpenRemains(e); return true; } if (dist(e, P) <= 2.2) { openCorpse(e); return true; } log('Walk next to the remains to loot them.'); return true; }
+  return false;
+}
+{ const base = tapWorld; tapWorld = function (sx, sy) {
+  const on = typeof ONW !== 'undefined' && !!ONW;
+  const busy = !P || P.ghost || (typeof CHAT !== 'undefined' && CHAT.open) || AIM || P.held || (typeof PICKT !== 'undefined' && PICKT) || (on && typeof HSU !== 'undefined' && HSU.on);
+  if (busy) { DC.e = null; return base(sx, sy); }
+  const w = screenToWorld(sx, sy), h = hitEnts(w.wx, w.wy), e = h.length ? h[0] : null, now = performance.now();
+  if (e && DC.e === e && now - DC.t < DC_MS && Math.hypot(sx - DC.x, sy - DC.y) < DC_PX) { DC.e = null; if (dcRun(e)) { try { refreshHud(); } catch (_) { } return; } return base(sx, sy); }
+  DC.e = e; DC.t = now; DC.x = sx; DC.y = sy; return base(sx, sy);
+}; }
+if (window.__SF) Object.assign(window.__SF, { DC, dcWhat, dcRun });   // tests/keys-smoke/dblclick.py
 /* The bottom action bar (controls programme stage C5, docs/design/CONTROLS_PROGRAMME.md): twelve slots, bottom centre, keys 1 2 3 4 5 6 7 8 9 0 - =.
    A slot is a shortcut to something the character has or can do ({ k: 'spell' | 'item' | 'act', id }, the same entries the server's hotbar holds,
    P.hotbar[0..11]). Dragging a backpack item onto a slot only writes that reference: the item itself never moves, is never used up, dropped or
    traded. Pressing a slot (mouse, touch or key) runs inputRun('slot:N') in src/keys.js, the one resolver every input uses, offline and online.
    Layout choices (scale, position, lock, hiding empty slots, compact) belong to this device and character (localStorage), not to the save.
    The round three-slot bar stays in the page (hidden) because older code and the gamepad still address it; the page buttons are not shown. */
-const ABX = { pref: null, key: null, sig: [], pend: -1, tipEl: null, pickEl: null, pickSlot: -1, drag: -1, last: 0, page: 0 };   // page: which six slots a folded phone bar shows (0: 1-6, 1: 7-12)
+const ABX = { pref: null, key: null, sig: [], pend: -1, bars: [], bpref: null, bkey: null, setBar: 0, move: false, tipEl: null, pickEl: null, pickSlot: -1, drag: -1, last: 0, page: 0 };   // page: which six slots a folded phone bar shows (0: 1-6, 1: 7-12)
 const AB_ACT_ITEM = { bandother: 'bandage', firstaid: 'bandage' };   // abilities drawn with an item's own icon until they have art of their own
-const AB_DEF = { scale: 1, dx: 0, dy: 0, lock: false, hideEmpty: false, compact: false };
+const AB_DEF = { scale: 1, dx: 0, dy: 0, lock: false, hideEmpty: false, compact: false, gap: 3 };
 const AB_SCALES = [.7, .85, 1, 1.15, 1.3, 1.5];
+/* the extra bars (owner, 2026-12-19: "like in WoW, you can choose one, two, three, horizontal or vertical"; "in bar settings you choose which one,
+   what spacing and what size"; "then move around"): bars 2, 3 and 4, twelve slots each, P.hotbar[12..47] (kept by the server like the main
+   bar's twelve). Each is shown or not, horizontal or vertical, has its own size and spacing and goes anywhere on the screen (Move bars).
+   Their keys are slot:13 .. slot:48, unbound until the player binds them (Quick Bind, or Options, Keys). Layout: this device and character. */
+const AB_GAPS = [0, 1, 2, 3, 4, 6, 8, 10, 12];
+const AB_XDEF = [{ on: false, o: 'h', scale: 1, gap: 3, x: null, y: null }, { on: false, o: 'v', scale: 1, gap: 3, x: null, y: null }, { on: false, o: 'v', scale: 1, gap: 3, x: null, y: null }];
+const abSlotName = i => i < HOTBAR_SLOTS ? 'Slot ' + (i + 1) : 'Bar ' + (Math.floor(i / HOTBAR_SLOTS) + 1) + ' slot ' + (i % HOTBAR_SLOTS + 1);
 const AB_FALLBACK = { hide: 'Hide', track: 'Track', meditate: 'Meditate', brace: 'Brace' };
 const AB_DESC = { bandage: 'Bandage yourself. Needs a bandage in your backpack.', bandother: 'Bandage an ally or a pet.', hide: 'Try to hide from sight.', track: 'Look for creatures nearby.', meditate: 'Sit and recover mana.', tame: 'Pick a creature to tame.', lore: 'Pick a creature to study.' };
 
@@ -30186,10 +30436,19 @@ function abKey() { return P ? 'shardfall.abar.v1.' + String(P.charId || P.name |
 function abPref() {
   const k = abKey(); if (!k) return Object.assign({}, AB_DEF); if (ABX.pref && ABX.key === k) return ABX.pref;
   ABX.key = k; ABX.pref = Object.assign({}, AB_DEF);
-  try { const o = JSON.parse(localStorage.getItem(k) || 'null'); if (o && o.v === 1 && o.p && typeof o.p === 'object') { const p = o.p; if (AB_SCALES.includes(p.scale)) ABX.pref.scale = p.scale; if (Number.isFinite(p.dx)) ABX.pref.dx = Math.round(p.dx); if (Number.isFinite(p.dy)) ABX.pref.dy = Math.round(p.dy); for (const f of ['lock', 'hideEmpty', 'compact']) ABX.pref[f] = p[f] === true; } } catch (_) { }
+  try { const o = JSON.parse(localStorage.getItem(k) || 'null'); if (o && o.v === 1 && o.p && typeof o.p === 'object') { const p = o.p; if (AB_SCALES.includes(p.scale)) ABX.pref.scale = p.scale; if (Number.isFinite(p.dx)) ABX.pref.dx = Math.round(p.dx); if (Number.isFinite(p.dy)) ABX.pref.dy = Math.round(p.dy); for (const f of ['lock', 'hideEmpty', 'compact']) ABX.pref[f] = p[f] === true; if (AB_GAPS.includes(p.gap)) ABX.pref.gap = p.gap; } } catch (_) { }
   return ABX.pref;
 }
 function abSavePref() { const k = abKey(); if (!k || !ABX.pref) return; try { localStorage.setItem(k, JSON.stringify({ v: 1, p: ABX.pref })); } catch (_) { log('This browser would not save the action bar layout (storage full or blocked). It works until you reload.', '#ffb070'); } }
+function abXPref() {   // the extra bars' layout: [bar 2, bar 3, bar 4]
+  const k = abKey() ? abKey().replace('.abar.v1.', '.abars.v1.') : null; if (!k) return AB_XDEF.map(d => Object.assign({}, d)); if (ABX.bpref && ABX.bkey === k) return ABX.bpref;
+  ABX.bkey = k; ABX.bpref = AB_XDEF.map(d => Object.assign({}, d));
+  try { const o = JSON.parse(localStorage.getItem(k) || 'null'); if (o && o.v === 1 && Array.isArray(o.bars)) o.bars.slice(0, 3).forEach((b, n) => { if (!b || typeof b !== 'object') return; const q = ABX.bpref[n];
+    q.on = b.on === true; if (b.o === 'h' || b.o === 'v') q.o = b.o; if (AB_SCALES.includes(b.scale)) q.scale = b.scale; if (AB_GAPS.includes(b.gap)) q.gap = b.gap;
+    for (const f of ['x', 'y']) if (Number.isFinite(b[f])) q[f] = Math.max(0, Math.min(8000, Math.round(b[f]))); }); } catch (_) { }
+  return ABX.bpref;
+}
+function abXSave() { const k = abKey() ? abKey().replace('.abar.v1.', '.abars.v1.') : null; if (!k || !ABX.bpref) return; try { localStorage.setItem(k, JSON.stringify({ v: 1, bars: ABX.bpref })); } catch (_) { log('This browser would not save the action bar layout (storage full or blocked). It works until you reload.', '#ffb070'); } }
 const abPhone = () => VW < 900 && VH < 520;   // a phone held sideways: smaller slots so the bar fits between the stick and the buttons
 
 /* what a slot shows and says: one description per entry, shared by the picture, the tooltip and the state classes */
@@ -30227,7 +30486,7 @@ function abInfo(s) {
   }
   o.name = '?'; o.flags.push('missing'); return o;
 }
-const abKeyLabel = i => { const v = kbKeyOf('slot:' + (i + 1), KB_SLOT_KEYS[i]); return v ? kbLabel(v) : ''; };
+const abKeyLabel = i => { const v = kbKeyOf('slot:' + (i + 1), KB_SLOT_KEYS[i] || null); return v ? kbLabel(v) : ''; };
 
 /* ---------- building and drawing ---------- */
 function abBuild() {
@@ -30236,7 +30495,7 @@ function abBuild() {
   css.textContent = `#abar{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 8px);z-index:9;display:flex;align-items:flex-end;gap:5px;transform-origin:50% 100%;transform:translate(calc(-50% + var(--abx,0px)),var(--aby,0px)) scale(var(--abs,1));pointer-events:none;padding:4px 6px;border-radius:7px;background:linear-gradient(rgba(30,18,8,.55),rgba(12,7,3,.75));border:1px solid #120b05;box-shadow:0 0 0 1px #8c6b33,0 0 0 3px #1e1209,0 3px 10px rgba(0,0,0,.65)}
 #abar>*{pointer-events:auto}#abar[hidden]{display:none}
 body.online:not(.online-items) #abar{display:none}
-.abrow{display:flex;gap:3px}
+.abrow{display:flex;gap:var(--abgap,3px)}
 .abs{position:relative;width:44px;height:44px;padding:0;overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;-webkit-touch-callout:none;user-select:none;font:600 10px/1.05 var(--px)}
 .abs.empty{opacity:.55;background-blend-mode:multiply}
 .abs.hide{display:none}
@@ -30282,16 +30541,32 @@ body.online:not(.online-items) #abar{display:none}
 #abar.fold{align-items:center}#abar.fold .abs.pgoff{display:none}
 #abar.fold .abtg{display:flex;position:static;order:-1;margin-right:3px}#abar.fold .abtool{flex-direction:row;width:auto;min-height:0;gap:3px}
 #abar.fold .abtool button{width:40px;height:44px;font-size:15px}#abar.fold .abtool .grip{display:none}#abar.fold .abtool .flip{display:block;font:700 11px/1.05 var(--px)}
-.slot,#b-page{display:none!important}`;
+.slot,#b-page{display:none!important}
+.abx{position:fixed;left:0;top:0;z-index:9;display:flex;padding:4px;border-radius:7px;transform-origin:0 0;transform:scale(var(--abs,1));pointer-events:none;background:linear-gradient(rgba(30,18,8,.55),rgba(12,7,3,.75));border:1px solid #120b05;box-shadow:0 0 0 1px #8c6b33,0 0 0 3px #1e1209,0 3px 10px rgba(0,0,0,.65)}
+.abx>*{pointer-events:auto}.abx[hidden]{display:none}body.online:not(.online-items) .abx{display:none}
+.abx.v .abrow{flex-direction:column}.abx.abhl,#abar.abhl{box-shadow:0 0 0 2px #ffd060,0 0 0 4px #1e1209,0 0 16px rgba(255,208,96,.6)}
+.abmv{display:none;position:absolute;inset:-3px;z-index:3;border:2px dashed #ffd060;border-radius:8px;background:rgba(60,40,10,.6);color:#fff3c8;font:700 13px var(--px);align-items:center;justify-content:center;cursor:move;touch-action:none;text-shadow:0 1px 2px #000;pointer-events:auto}
+body.abmove .abmv{display:flex}.abx.v .abmv{writing-mode:vertical-rl}
+#abmovebar{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);z-index:62;display:flex;gap:8px;align-items:center;padding:8px 10px;border-radius:7px;background:linear-gradient(rgba(30,18,8,.96),rgba(12,7,3,.98));border:1px solid #120b05;box-shadow:0 0 0 1px #8c6b33,0 6px 16px rgba(0,0,0,.7);color:#efe3c3;font:13px var(--wsans,system-ui)}
+#abmovebar button{min-height:34px;padding:0 12px;border-radius:4px;border:1px solid #6b5230;background:#2c1d10;color:#f2dfa8;font:12px var(--px);cursor:pointer}
+#abmenu .abset button[aria-selected=true],#abmenu .abset button[aria-pressed=true]{background:#5a4a1a;box-shadow:0 0 0 1px #ffd060;color:#fff3c8}
+#abmenu .abset.abbars button{flex:1 1 0;min-width:0}#abmenu .abv{margin:6px 0 0;font:700 10px var(--px);letter-spacing:.06em;text-transform:uppercase;color:#a8977a}`;
   document.head.appendChild(css);
   const el = document.createElement('div'); el.id = 'abar'; el.setAttribute('role', 'toolbar'); el.setAttribute('aria-label', 'Action bar, keys 1 to 0, minus and equals'); el.hidden = true;
   let h = '<div class="abrow">'; for (let i = 0; i < HOTBAR_SLOTS; i++) h += `<button type="button" class="abs empty" data-i="${i}" data-drop="abar:${i}" draggable="true"><span class="abi"></span><span class="abk"></span><span class="abq"></span><span class="abc" hidden></span><span class="abt"></span></button>`;
   h += '</div><div class="abtool"><button type="button" class="grip" aria-label="Move the action bar (drag)" title="Drag to move the bar">⠿</button><button type="button" class="flip" aria-label="Show slots 7 to 12" title="Other six slots">7–12</button><button type="button" class="cfg" aria-label="Action bar settings" title="Settings" aria-haspopup="dialog">⚙</button></div>';
+  h += '<div class="abmv" aria-hidden="true">Bar 1</div>';   // Move bars: drag the bar by this cover
   h += '<div class="abtg" role="group" aria-label="Targets (touch)"><button type="button" data-tg="tgt:last" aria-label="Last target">Last</button><button type="button" data-tg="tgt:current" aria-label="Target current selection">Target</button><button type="button" data-tg="tgt:self" aria-label="Target yourself">Self</button></div>';
   el.innerHTML = h; document.body.appendChild(el); ABX.el = el;
-  ABX.slots = [...el.querySelectorAll('.abs')]; ABX.sig = new Array(HOTBAR_SLOTS).fill(null);
+  const btn = i => `<button type="button" class="abs empty" data-i="${i}" data-drop="abar:${i}" draggable="true"><span class="abi"></span><span class="abk"></span><span class="abq"></span><span class="abc" hidden></span><span class="abt"></span></button>`;
+  for (let b = 1; b < HOTBAR_BARS; b++) {   // bars 2, 3 and 4: the same slots, P.hotbar[12 b .. 12 b + 11]
+    const x = document.createElement('div'); x.id = 'abar' + (b + 1); x.className = 'abx'; x.dataset.bar = String(b); x.setAttribute('role', 'toolbar'); x.setAttribute('aria-label', 'Action bar ' + (b + 1)); x.hidden = true;
+    let hx = '<div class="abrow">'; for (let k = 0; k < HOTBAR_SLOTS; k++) hx += btn(b * HOTBAR_SLOTS + k); x.innerHTML = hx + `</div><div class="abmv" aria-hidden="true">Bar ${b + 1}</div>`;
+    document.body.appendChild(x); ABX.bars.push(x);
+  }
+  ABX.slots = [...el.querySelectorAll('.abs'), ...ABX.bars.flatMap(x => [...x.querySelectorAll('.abs')])]; ABX.sig = new Array(ABX.slots.length).fill(null);
   const tip = document.createElement('div'); tip.id = 'abtip'; tip.hidden = true; document.body.appendChild(tip); ABX.tipEl = tip;
-  abWire(el); return el;
+  abWire(el); ABX.bars.forEach(x => abWire(x)); return el;
 }
 
 /* A phone or tablet (touch, or a screen the single row would not fit): two rows of six, slots of at least 44 px, kept clear of the Attack cluster,
@@ -30337,17 +30612,42 @@ function abApplyLayout() {
     }
     ABX.nat = w; document.documentElement.style.setProperty('--abh', Math.round(h * s) + 'px');
   }
-  ABX.slots.forEach((b, i) => { const empty = !P.hotbar[i]; b.classList.toggle('hide', p.hideEmpty && empty && ABX.pend !== i && ABX.pickSlot !== i && !ABX.addOpen); });
+  ABX.slots.forEach((b, i) => { const empty = !P.hotbar[i]; b.classList.toggle('hide', p.hideEmpty && empty && ABX.pend !== i && ABX.pickSlot !== i && !ABX.addOpen && !ABX.move); });
   abPageShow();
   el.querySelector('.grip').hidden = p.lock; el.querySelector('.grip').disabled = p.lock;
+  el.style.setProperty('--abgap', p.gap + 'px');
+  abLayoutX();
+}
+/* the extra bars: each where the player put it (kept on the screen), or, the first time, a horizontal bar above the main bar and the vertical
+   ones down the right side, below the minimap. A phone held sideways shows the main bar only (there is no room). */
+function abLayoutX() {
+  if (!ABX.bars.length) return; const xp = abXPref(), vw = VW || innerWidth, vh = VH || innerHeight, main = ABX.el, off = main.hidden || abPhone();
+  const mr = off ? null : main.getBoundingClientRect(), tr = abVisRect('#topr'), act = abVisRect('#act'), top = tr ? tr.bottom + 8 : 60; let hy = mr ? mr.top - 26 : vh - 90, vx = vw - 8, low = false;
+  ABX.bars.forEach((x, n) => { const q = xp[n], show = q.on && !off; if (x.hidden === show) x.hidden = !show; if (!show) return;
+    x.classList.toggle('v', q.o === 'v'); x.classList.toggle('abhl', ABX.pickSlot === -2 && ABX.setBar === n + 1); x.style.setProperty('--abgap', q.gap + 'px'); x.style.setProperty('--abs', String(q.scale));
+    const w = x.offsetWidth * q.scale, h = x.offsetHeight * q.scale; let X = q.x, Y = q.y;
+    if (X === null || Y === null) { if (q.o === 'h') { hy -= h + 6; X = (mr ? mr.left + mr.width / 2 : vw / 2) - w / 2; Y = hy; } else {   // down the right edge between the minimap and the Attack buttons; where a column does not fit there, the columns stand just left of those buttons, down to the bottom
+        if (act && !low && top + h > act.top - 6) { low = true; vx = Math.min(vx, act.left - 6); }
+        vx -= w; X = vx; vx -= 6; Y = low ? Math.max(top, vh - 8 - h) : Math.max(top, Math.min((vh - h) / 2, act ? act.top - 6 - h : vh)); } }
+    X = Math.max(0, Math.min(vw - w, X)); Y = Math.max(0, Math.min(vh - h, Y)); x.style.left = Math.round(X) + 'px'; x.style.top = Math.round(Y) + 'px';
+  });
+  main.classList.toggle('abhl', ABX.pickSlot === -2 && ABX.setBar === 0 && ABX.bars.some(x => !x.hidden));
+}
+/* Move bars (ElvUI's unlock): every bar shows a cover with its name; drag a cover to put the bar anywhere; Done (or Escape) keeps the places */
+function abMove(on) {
+  ABX.move = !!on; document.body.classList.toggle('abmove', ABX.move); let b = document.getElementById('abmovebar');
+  if (ABX.move && !b) { b = document.createElement('div'); b.id = 'abmovebar'; b.setAttribute('role', 'dialog'); b.setAttribute('aria-label', 'Move bars');
+    b.innerHTML = '<span>Drag a bar to move it.</span><button type="button" data-x="reset">Reset places</button><button type="button" data-x="done">Done</button>'; document.body.appendChild(b);
+    b.addEventListener('click', e => { const t = e.target.closest('button'); if (!t) return; if (t.dataset.x === 'done') abMove(false); else { const p = abPref(); p.dx = 0; p.dy = 0; abSavePref(); abXPref().forEach(q => { q.x = q.y = null; }); abXSave(); abApplyLayout(); } }); }
+  if (!ABX.move && b) b.remove(); ABX.sig.fill(null); abRefresh();
 }
 
 function abRefresh() {
   if (!P || typeof P.hotbar === 'undefined') return; const el = abBuild(); const show = !SCREEN && !P.ghost;
-  if (el.hidden === show) el.hidden = !show; if (!show) { abTipHide(); return; }
+  if (el.hidden === show) el.hidden = !show; if (!show) { abTipHide(); ABX.bars.forEach(x => { x.hidden = true; }); return; }
   hotbarFill(P);
   if (ABX.pend >= 0 && !AIM && !P.held && !P.prep && !P.task) ABX.pend = -1;
-  for (let i = 0; i < HOTBAR_SLOTS; i++) {
+  for (let i = 0; i < ABX.slots.length; i++) {
     const s = P.hotbar[i], b = ABX.slots[i], inf = abInfo(s), kl = abKeyLabel(i);
     const sig = JSON.stringify([s, kl, inf && [inf.name, inf.qty, Math.ceil(inf.cd), inf.flags.join()], ABX.pend === i, abPref().lock]);
     if (ABX.sig[i] === sig) continue; ABX.sig[i] = sig;
@@ -30356,7 +30656,7 @@ function abRefresh() {
     for (const f of ['nomana', 'missing', 'active', 'prep', 'held', 'equipped']) b.classList.toggle(f, !!(inf && inf.flags.includes(f)));
     b.classList.toggle('pend', ABX.pend === i); b.disabled = false;
     b.querySelector('.abk').textContent = kl;
-    if (!inf) { ic.innerHTML = ''; ic.style.backgroundImage = ''; q.textContent = ''; c.hidden = true; t.textContent = ''; b.setAttribute('aria-label', 'Slot ' + (i + 1) + ', empty' + (kl ? ', key ' + kl : '')); b.draggable = false; continue; }
+    if (!inf) { ic.innerHTML = ''; ic.style.backgroundImage = ''; q.textContent = ''; c.hidden = true; t.textContent = ''; b.setAttribute('aria-label', abSlotName(i) + ', empty' + (kl ? ', key ' + kl : '')); b.draggable = false; continue; }
     b.draggable = !abPref().lock;
     if (inf.url) { ic.innerHTML = inf.badge ? `<span class="abbd">${esc(inf.badge)}</span>` : ''; ic.style.backgroundImage = `linear-gradient(rgba(8,12,24,.05),rgba(8,12,24,.35)),url(${inf.url})`; }   // badge: which of the shared targeting reticles (src/action-icons.js)
     else if (s.k === 'item' && SF.ITEMS[s.id]) { ic.style.backgroundImage = ''; ic.innerHTML = bagIcon({ id: s.id }, 34); }
@@ -30364,7 +30664,7 @@ function abRefresh() {
     else if (inf.iconItem && SF.ITEMS[inf.iconItem]) { ic.style.backgroundImage = ''; ic.innerHTML = bagIcon({ id: inf.iconItem }, 34); }   // a catalogue action with an item picture (crafting, smelting, Bandage other)
     else { ic.style.backgroundImage = ''; ic.innerHTML = `<span class="abg">${esc(inf.icon || '?')}</span>`; }
     q.textContent = inf.qty; c.hidden = !inf.cd; if (inf.cd) c.style.transform = 'scaleY(' + Math.min(1, inf.cd / (inf.cdMax || inf.cd)) + ')'; t.textContent = inf.cd ? Math.ceil(inf.cd) : '';
-    b.setAttribute('aria-label', 'Slot ' + (i + 1) + ': ' + inf.name + (inf.qty ? ', ' + inf.qty + ' left' : '') + (kl ? ', key ' + kl : '') + (inf.flags.includes('equipped') ? ', equipped' : '') + (inf.flags.includes('missing') ? ', unavailable' : '') + (inf.flags.includes('nomana') ? ', not enough mana' : ''));
+    b.setAttribute('aria-label', abSlotName(i) + ': ' + inf.name + (inf.qty ? ', ' + inf.qty + ' left' : '') + (kl ? ', key ' + kl : '') + (inf.flags.includes('equipped') ? ', equipped' : '') + (inf.flags.includes('missing') ? ', unavailable' : '') + (inf.flags.includes('nomana') ? ', not enough mana' : ''));
   }
   abApplyLayout();
 }
@@ -30372,7 +30672,7 @@ function abRefresh() {
 /* ---------- tooltip ---------- */
 function abTip(i) {
   const inf = abInfo(P.hotbar[i]), kl = abKeyLabel(i), t = ABX.tipEl; if (!t) return;
-  let h; if (!inf) h = `<b>Slot ${i + 1}</b>Empty. Right-click or hold to choose an action, or drag a spell, ability or item here.${kl ? ` <kbd>${esc(kl)}</kbd>` : ''}`;
+  let h; if (!inf) h = `<b>${abSlotName(i)}</b>Empty. Right-click or hold to choose an action, or drag a spell, ability or item here.${kl ? ` <kbd>${esc(kl)}</kbd>` : ''}`;
   else { h = `<b>${esc(inf.name)}</b>${esc(inf.desc)}`; if (inf.sub) h += `<br>${esc(inf.sub)}`; if (inf.cd) h += `<br>Ready in ${Math.ceil(inf.cd)} s`;
     if (inf.flags.includes('nomana')) h += '<br><span class="w">Not enough mana.</span>'; if (inf.flags.includes('missing')) h += '<br><span class="w">' + esc(inf.why || (P.hotbar[i].k === 'item' ? 'None in your backpack.' : 'Not available.')) + '</span>';
     if (inf.flags.includes('equipped')) h += '<br>Equipped now.';
@@ -30394,12 +30694,12 @@ function abDropItem(src, i) {   // a backpack item onto a slot: a shortcut to it
   const it = k === 'eq' ? P.equip[v] : findU(P.pack, v); if (!it) return;
   if (SF.ITEMS[it.id] && SF.ITEMS[it.id].slot) {   // controls C7: gear makes a shortcut to this very item, never to its kind
     const e = eqEntryFor(it); if (!e) { log(SF.itemName(it) + ' cannot be put on the bar yet (the server has not named it).', '#ffb070'); return; }
-    abSet(i, e); log(SF.itemName(it) + ' is on slot ' + (i + 1) + ': that key equips this very item. It stays where it is.'); return;
+    abSet(i, e); log(SF.itemName(it) + ' is on ' + abSlotName(i).toLowerCase() + ': that key equips this very item. It stays where it is.'); return;
   }
   if (!abUsable(it.id)) { log(SF.itemName(it) + ' has no use to put on the bar.', '#ffb070'); return; }
-  abSet(i, { k: 'item', id: it.id }); log(SF.ITEMS[it.id].n + ' is on slot ' + (i + 1) + '. The item stays in your backpack.');
+  abSet(i, { k: 'item', id: it.id }); log(SF.ITEMS[it.id].n + ' is on ' + abSlotName(i).toLowerCase() + '. The item stays in your backpack.');
 }
-{ const base = performDrop; performDrop = function (src, dst, at) { if (dst && /^abar:\d+$/.test(dst)) { const i = +dst.slice(5); if (i >= 0 && i < HOTBAR_SLOTS) abDropItem(src, i); renderPanel(); return; } return base(src, dst, at); }; }
+{ const base = performDrop; performDrop = function (src, dst, at) { if (dst && /^abar:\d+$/.test(dst)) { const i = +dst.slice(5); if (i >= 0 && i < HOTBAR_ALL) abDropItem(src, i); renderPanel(); return; } return base(src, dst, at); }; }
 
 /* ---------- the picker: search every spell, ability and consumable the character can put on a slot ---------- */
 function abChoices() {
@@ -30411,11 +30711,11 @@ function abChoices() {
   for (const [it, w] of [...Object.values(P.equip || {}).filter(Boolean).map(x => [x, 'worn']), ...P.pack.items.map(x => [x, ''])]) { const e = eqEntryFor(it); if (e) out.push({ g: 'Equipment', k: 'eq', id: it.id, ref: e.ref, n: (SF.EQ.fullName ? SF.EQ.fullName(it) : SF.itemName(it)), s: w || (it.cond !== undefined && it.cond <= 0 ? 'broken' : '') }); }   // controls C7: each owned piece by itself
   return out;
 }
-function abPickClose() { if (ABX.pickEl) { ABX.pickEl.remove(); ABX.pickEl = null; } const was = ABX.pickSlot; ABX.pickSlot = -1; if (was >= 0) { const f = ABX.slots && ABX.slots[was]; if (f) f.focus(); } }
+function abPickClose() { if (ABX.pickEl) { ABX.pickEl.remove(); ABX.pickEl = null; } const was = ABX.pickSlot; ABX.pickSlot = -1; if (was >= 0) { const f = ABX.slots && ABX.slots[was]; if (f) f.focus(); } if (was === -2 && ABX.el) abLayoutX(); }
 function abPick(i) {
-  abPickClose(); abTipHide(); ABX.pickSlot = i; const m = document.createElement('div'); m.id = 'abmenu'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Choose an action for slot ' + (i + 1));
+  abPickClose(); abTipHide(); ABX.pickSlot = i; const m = document.createElement('div'); m.id = 'abmenu'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Choose an action for ' + abSlotName(i).toLowerCase());
   const all = abChoices();
-  m.innerHTML = `<h4>Slot ${i + 1}${abKeyLabel(i) ? ' · ' + esc(abKeyLabel(i)) : ''}</h4><input type="search" placeholder="Search spells, abilities, items…" aria-label="Search" autocomplete="off"><div class="abl"></div><div class="abset"><button type="button" data-x="clear">Clear slot</button><button type="button" data-x="close">Close</button></div>`;
+  m.innerHTML = `<h4>${abSlotName(i)}${abKeyLabel(i) ? ' · ' + esc(abKeyLabel(i)) : ''}</h4><input type="search" placeholder="Search spells, abilities, items…" aria-label="Search" autocomplete="off"><div class="abl"></div><div class="abset"><button type="button" data-x="clear">Clear slot</button><button type="button" data-x="close">Close</button></div>`;
   document.body.appendChild(m); ABX.pickEl = m; const list = m.querySelector('.abl'), inp = m.querySelector('input');
   const draw = () => { const q = inp.value.trim().toLowerCase(); let g = '', h = ''; for (const c of all) { if (q && !(c.n.toLowerCase().includes(q) || c.g.toLowerCase().includes(q))) continue; if (c.g !== g) { g = c.g; h += `<div class="gh">${g}</div>`; } h += `<button type="button" data-k="${c.k}" data-id="${esc(c.id)}"${c.ref ? ` data-ref="${esc(c.ref)}"` : ''}>${esc(c.n)}<small>${esc(c.s)}</small></button>`; } list.innerHTML = h || '<div class="gh">Nothing matches</div>'; };
   draw(); inp.addEventListener('input', draw);
@@ -30425,31 +30725,44 @@ function abPick(i) {
   inp.focus(); abApplyLayout();
 }
 function abSettings() {
-  abPickClose(); abTipHide(); const p = abPref(); ABX.pickSlot = -2; const m = document.createElement('div'); m.id = 'abmenu'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Action bar settings');
-  const si = AB_SCALES.indexOf(p.scale);
-  m.innerHTML = `<h4>Action bar</h4><div class="abset"><button type="button" data-x="smaller">Smaller</button><button type="button" data-x="bigger">Bigger · ${Math.round(p.scale * 100)}%</button></div><div class="abset"><button type="button" data-x="lock" aria-pressed="${p.lock}">${p.lock ? 'Unlock layout' : 'Lock layout'}</button><button type="button" data-x="hide" aria-pressed="${p.hideEmpty}">${p.hideEmpty ? 'Show empty slots' : 'Hide empty slots'}</button></div><div class="abset"><button type="button" data-x="compact" aria-pressed="${p.compact}">${p.compact ? 'Normal size slots' : 'Compact slots'}</button><button type="button" data-x="reset">Reset position</button></div><p class="note" style="font-size:11px;margin:8px 0 0;color:#a8977a">Saved on this device for this character. Slots follow your character online. Keys can be changed in Options, Keys.</p><div class="abset"><button type="button" data-x="close">Close</button></div>`;
-  document.body.appendChild(m); ABX.pickEl = m; void si;
+  abPickClose(); abTipHide(); const p = abPref(), xp = abXPref(), n = ABX.setBar; ABX.pickSlot = -2; const m = document.createElement('div'); m.id = 'abmenu'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Action bar settings');
+  const B = (x, label, extra) => `<button type="button" data-x="${x}"${extra || ''}>${label}</button>`, pct = v => Math.round(v * 100) + '%';
+  let h = '<h4>Action bars</h4><div class="abset abbars" role="tablist" aria-label="Which bar">';
+  for (let b = 0; b < HOTBAR_BARS; b++) h += `<button type="button" role="tab" data-x="bar" data-b="${b}" aria-selected="${b === n}">Bar ${b + 1}${b && xp[b - 1].on ? ' ✓' : ''}</button>`;
+  h += '</div>';
+  if (!n) h += `<p class="abv">Bar 1 · the main bar · keys 1 to =</p><div class="abset">${B('smaller', 'Smaller')}${B('bigger', 'Bigger · ' + pct(p.scale))}</div><div class="abset">${B('gap-', 'Less spacing')}${B('gap+', 'More spacing · ' + p.gap + ' px')}</div><div class="abset">${B('lock', p.lock ? 'Unlock layout' : 'Lock layout', ` aria-pressed="${p.lock}"`)}${B('hide', p.hideEmpty ? 'Show empty slots' : 'Hide empty slots', ` aria-pressed="${p.hideEmpty}"`)}</div><div class="abset">${B('compact', p.compact ? 'Normal size slots' : 'Compact slots', ` aria-pressed="${p.compact}"`)}${B('reset', 'Reset position')}</div>`;
+  else { const q = xp[n - 1];
+    h += `<p class="abv">Bar ${n + 1} · slots ${n * HOTBAR_SLOTS + 1} to ${(n + 1) * HOTBAR_SLOTS} · no keys until you bind them</p><div class="abset">${B('on', q.on ? 'Shown' : 'Hidden', ` aria-pressed="${q.on}"`)}${B('reset', 'Reset position')}</div>`;
+    h += `<div class="abset">${B('oh', 'Horizontal', ` aria-pressed="${q.o === 'h'}"`)}${B('ov', 'Vertical', ` aria-pressed="${q.o === 'v'}"`)}</div><div class="abset">${B('smaller', 'Smaller')}${B('bigger', 'Bigger · ' + pct(q.scale))}</div><div class="abset">${B('gap-', 'Less spacing')}${B('gap+', 'More spacing · ' + q.gap + ' px')}</div>`;
+    if (abPhone()) h += '<p class="note" style="font-size:11px;margin:6px 0 0;color:#ffb070">A phone held sideways shows only the main bar; the other bars come back on a bigger screen.</p>'; }
+  h += `<div class="abset">${B('move', ABX.move ? 'Done moving' : 'Move bars', ` aria-pressed="${ABX.move}"`)}${B('close', 'Close')}</div><p class="note" style="font-size:11px;margin:8px 0 0;color:#a8977a">Layout is saved on this device for this character. What is in the slots follows your character online. Bind keys with Quick Bind or in Options, Keys.</p>`;
+  m.innerHTML = h; document.body.appendChild(m); ABX.pickEl = m;
   m.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const x = b.dataset.x;
     if (x === 'close') return abPickClose();
-    if (x === 'smaller') p.scale = AB_SCALES[Math.max(0, AB_SCALES.indexOf(p.scale) - 1)]; else if (x === 'bigger') p.scale = AB_SCALES[Math.min(AB_SCALES.length - 1, AB_SCALES.indexOf(p.scale) + 1)];
-    else if (x === 'lock') p.lock = !p.lock; else if (x === 'hide') p.hideEmpty = !p.hideEmpty; else if (x === 'compact') p.compact = !p.compact; else if (x === 'reset') { p.dx = 0; p.dy = 0; p.scale = 1; }
-    abSavePref(); ABX.sig.fill(null); abRefresh(); abSettings(); });
+    if (x === 'bar') { ABX.setBar = +b.dataset.b; abSettings(); abLayoutX(); return; }
+    if (x === 'move') { abPickClose(); abMove(!ABX.move); return; }
+    const t = n ? xp[n - 1] : p, step = (list, v, d) => list[Math.max(0, Math.min(list.length - 1, list.indexOf(v) + d))];
+    if (x === 'smaller' || x === 'bigger') t.scale = step(AB_SCALES, t.scale, x === 'bigger' ? 1 : -1);
+    else if (x === 'gap-' || x === 'gap+') t.gap = step(AB_GAPS, t.gap, x === 'gap+' ? 1 : -1);
+    else if (x === 'reset') { if (n) { t.x = t.y = null; } else { p.dx = 0; p.dy = 0; p.scale = 1; } }
+    else if (!n && x === 'lock') p.lock = !p.lock; else if (!n && x === 'hide') p.hideEmpty = !p.hideEmpty; else if (!n && x === 'compact') p.compact = !p.compact;
+    else if (n && x === 'on') t.on = !t.on; else if (n && (x === 'oh' || x === 'ov')) { const o = x === 'oh' ? 'h' : 'v'; if (t.o !== o) { t.o = o; t.x = t.y = null; } }
+    if (n) abXSave(); else abSavePref(); ABX.sig.fill(null); abRefresh(); abSettings(); });
   m.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); abPickClose(); } });
   const r = ABX.el.querySelector('.cfg').getBoundingClientRect(), w = Math.min(300, (VW || innerWidth) * .92); m.style.left = Math.max(4, Math.min((VW || innerWidth) - w - 4, r.right - w)) + 'px'; m.style.bottom = Math.max(4, (VH || innerHeight) - r.top + 8) + 'px';
-  m.querySelector('button').focus();
+  const f = m.querySelector('[aria-selected=true]') || m.querySelector('button'); f.focus(); abLayoutX();
 }
-
 /* the folded phone bar shows six slots at a time: the page with a slot that is waiting (pending, being picked) comes forward */
 function abPageShow() {
   const el = ABX.el; if (!el) return; const want = ABX.pend >= 0 ? ABX.pend : ABX.pickSlot >= 0 ? ABX.pickSlot : -1;
   if (want >= 0) ABX.page = want >= 6 ? 1 : 0;
-  ABX.slots.forEach((b, i) => b.classList.toggle('pgoff', (i >= 6 ? 1 : 0) !== ABX.page));
+  ABX.slots.forEach((b, i) => b.classList.toggle('pgoff', i < HOTBAR_SLOTS && (i >= 6 ? 1 : 0) !== ABX.page));   // the folded phone bar: the main bar's two pages
   const f = el.querySelector('.flip'); if (f) { const t = ABX.page ? '1–6' : '7–12'; if (f.textContent !== t) { f.textContent = t; f.setAttribute('aria-label', 'Show slots ' + (ABX.page ? '1 to 6' : '7 to 12')); } }
 }
 /* ---------- input ---------- */
 function abWire(el) {
   el.addEventListener('click', e => {
-    if (performance.now() < ABX.kill) { e.preventDefault(); return; }
+    if (performance.now() < ABX.kill || e.target.closest('.abmv')) { e.preventDefault(); return; }
     if (e.target.closest('.cfg')) return abSettings();
     if (e.target.closest('.flip')) { ABX.page = ABX.page ? 0 : 1; abPageShow(); return; }
     const b = e.target.closest('.abs'); if (!b) return; const i = +b.dataset.i;
@@ -30462,7 +30775,7 @@ function abWire(el) {
   el.addEventListener('focusin', e => { const b = e.target.closest('.abs'); if (b) abTip(+b.dataset.i); }); el.addEventListener('focusout', abTipHide);
   /* touch: a long press opens the picker (the tap that follows is swallowed); a drag of more than a few pixels moves the shortcut (swap with
      another slot, or drop it outside the bar to clear it) and never also fires the slot. Pointer events, because touch never starts a mouse drag. */
-  let lp = null, tp = null; const ghostDrop = e => { const g = document.elementFromPoint(e.clientX, e.clientY); return g && g.closest && g.closest('#abar .abs'); };
+  let lp = null, tp = null; const ghostDrop = e => { const g = document.elementFromPoint(e.clientX, e.clientY); return g && g.closest && g.closest('#abar .abs, .abx .abs'); };
   const tpEnd = () => { clearTimeout(lp); lp = null; if (tp && tp.ghost) tp.ghost.remove(); if (tp) { ABX.slots.forEach(x => x.classList.remove('drop', 'srcdrag')); } ABX.drag = -1; tp = null; };
   el.addEventListener('pointerdown', e => { const b = e.target.closest('.abs'); if (!b || e.pointerType === 'mouse') return; tpEnd(); tp = { id: e.pointerId, i: +b.dataset.i, x: e.clientX, y: e.clientY, drag: false, ghost: null }; lp = setTimeout(() => { lp = null; if (tp && !tp.drag) { ABX.kill = performance.now() + 500; const i = tp.i; tp = null; abPick(i); } }, 450); });
   el.addEventListener('pointermove', e => {
@@ -30477,30 +30790,44 @@ function abWire(el) {
   const tpUp = e => { if (e.pointerType === 'mouse' || !tp || e.pointerId !== tp.id) return;
     if (tp.drag) { ABX.kill = performance.now() + 500; const from = tp.i, over = e.type === 'pointerup' ? ghostDrop(e) : null, r = el.getBoundingClientRect();
       tpEnd(); if (over && +over.dataset.i !== from) abSwap(from, +over.dataset.i);
-      else if (!over && e.type === 'pointerup' && (e.clientX < r.left - 14 || e.clientX > r.right + 14 || e.clientY < r.top - 14 || e.clientY > r.bottom + 14)) { abSet(from, null); log('Slot ' + (from + 1) + ' cleared.'); } }
+      else if (!over && e.type === 'pointerup' && (e.clientX < r.left - 14 || e.clientX > r.right + 14 || e.clientY < r.top - 14 || e.clientY > r.bottom + 14)) { abSet(from, null); log(abSlotName(from) + ' cleared.'); } }
     else tpEnd(); };
   el.addEventListener('pointerup', tpUp); el.addEventListener('pointercancel', tpUp);
   el.addEventListener('click', e => { const t = e.target.closest('.abtg button'); if (!t) return; e.preventDefault(); inputRun(t.dataset.tg, 'touch'); refreshHud(); });
   /* drag: slot to slot swaps; out of the bar clears; a spell sign from the spellbook or an item from the backpack sets (never moves) */
   el.addEventListener('dragstart', e => { const b = e.target.closest('.abs'); if (!b || abPref().lock || !P.hotbar[+b.dataset.i]) { e.preventDefault(); return; } ABX.drag = +b.dataset.i; abTipHide(); e.dataTransfer.setData('text/x-shardfall-slot', String(ABX.drag)); e.dataTransfer.effectAllowed = 'move'; b.classList.add('srcdrag'); });
-  el.addEventListener('dragend', e => { const b = e.target.closest('.abs'); if (b) b.classList.remove('srcdrag'); const from = ABX.drag; ABX.drag = -1; if (from >= 0 && e.dataTransfer.dropEffect === 'none' && !abPref().lock) { const r = el.getBoundingClientRect(); if (e.clientX < r.left - 6 || e.clientX > r.right + 6 || e.clientY < r.top - 6 || e.clientY > r.bottom + 6) { abSet(from, null); log('Slot ' + (from + 1) + ' cleared.'); } } });
+  el.addEventListener('dragend', e => { const b = e.target.closest('.abs'); if (b) b.classList.remove('srcdrag'); const from = ABX.drag; ABX.drag = -1; if (from >= 0 && e.dataTransfer.dropEffect === 'none' && !abPref().lock) { const r = el.getBoundingClientRect(); if (e.clientX < r.left - 6 || e.clientX > r.right + 6 || e.clientY < r.top - 6 || e.clientY > r.bottom + 6) { abSet(from, null); log(abSlotName(from) + ' cleared.'); } } });
   el.addEventListener('dragover', e => { const b = e.target.closest('.abs'); if (!b) return; const t = [...e.dataTransfer.types]; if (t.includes('text/x-shardfall-slot') ? !abPref().lock : t.includes('text/x-shardfall-spell')) { e.preventDefault(); b.classList.add('drop'); } });
   el.addEventListener('dragleave', e => { const b = e.target.closest('.abs'); if (b) b.classList.remove('drop'); });
   el.addEventListener('drop', e => { const b = e.target.closest('.abs'); if (!b) return; b.classList.remove('drop'); const i = +b.dataset.i, dt = e.dataTransfer;
     const from = dt.getData('text/x-shardfall-slot'), sp = dt.getData('text/x-shardfall-spell');
     if (from !== '' && !abPref().lock) { e.preventDefault(); abSwap(+from, i); }
-    else if (sp && MG.SPELL[sp]) { e.preventDefault(); abSet(i, { k: 'spell', id: sp }); log(MG.SPELL[sp].n + ' is on slot ' + (i + 1) + '.'); } });
+    else if (sp && MG.SPELL[sp]) { e.preventDefault(); abSet(i, { k: 'spell', id: sp }); log(MG.SPELL[sp].n + ' is on ' + abSlotName(i).toLowerCase() + '.'); } });
   /* moving the bar by its grip (unless the layout is locked) */
   const grip = el.querySelector('.grip'); let mv = null;
+  if (grip) {
   grip.addEventListener('pointerdown', e => { if (abPref().lock) return; e.preventDefault(); grip.setPointerCapture(e.pointerId); const p = abPref(); mv = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: p.dx, dy: p.dy }; });
   grip.addEventListener('pointermove', e => { if (!mv || e.pointerId !== mv.id) return; const p = abPref(); p.dx = mv.dx + e.clientX - mv.x; p.dy = mv.dy + e.clientY - mv.y; abApplyLayout(); });
   const end = e => { if (!mv || e.pointerId !== mv.id) return; mv = null; abSavePref(); }; grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', end);
-  document.addEventListener('pointerdown', e => { if (ABX.pickEl && !e.target.closest('#abmenu') && !e.target.closest('#abar')) abPickClose(); }, true);
+  }
+  /* Move bars: the cover over a bar drags the whole bar (the main bar keeps its centre offset, the others their top-left corner) */
+  const cov = el.querySelector('.abmv'); let cm = null;
+  cov.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { cov.setPointerCapture(e.pointerId); } catch (_) { } const r = el.getBoundingClientRect(), p = abPref();
+    cm = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: p.dx, dy: p.dy, l: r.left, t: r.top }; });
+  cov.addEventListener('pointermove', e => { if (!cm || e.pointerId !== cm.id) return; const ddx = e.clientX - cm.x, ddy = e.clientY - cm.y;
+    if (el === ABX.el) { const p = abPref(); p.dx = cm.dx + ddx; p.dy = cm.dy + ddy; } else { const q = abXPref()[+el.dataset.bar - 1]; q.x = cm.l + ddx; q.y = cm.t + ddy; }
+    abApplyLayout(); });
+  const cend = e => { if (!cm || e.pointerId !== cm.id) return; cm = null; if (el === ABX.el) abSavePref(); else { const q = abXPref()[+el.dataset.bar - 1], r = el.getBoundingClientRect(); q.x = Math.round(r.left); q.y = Math.round(r.top); abXSave(); } };
+  cov.addEventListener('pointerup', cend); cov.addEventListener('pointercancel', cend);
+  if (el !== ABX.el) return;   // what follows is once for the page
+  document.addEventListener('pointerdown', e => { if (ABX.pickEl && !e.target.closest('#abmenu') && !e.target.closest('#abar, .abx')) abPickClose(); }, true);
+  document.addEventListener('keydown', e => { if (ABX.move && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); abMove(false); } }, true);
   addEventListener('resize', () => { if (P) { ABX.sig.fill(null); abApplyLayout(); } });
 }
 ABX.kill = 0;
 { const base = refreshHud; refreshHud = function () { base(); try { abRefresh(); } catch (e) { console.error(e); } }; }
-if (window.__SF) Object.assign(window.__SF, { ABX, abInfo, abSet, abPref, abRefresh });   // tests/keys-smoke/actionbar.py
+if (window.__SF) Object.assign(window.__SF, { ABX, abInfo, abSet, abPref, abRefresh, abXPref, abXSave, abMove, abSettings, abApplyLayout });   // tests/keys-smoke/actionbar.py
+Object.assign(ACT, { abbars: () => { closePanel(); ABX.setBar = 1; abRefresh(); abSettings(); } });   // Options, Interface: Action bars
 /* Weapon and item switching by exact item (controls programme stage C7, owner brief §8, docs/design/CONTROLS_PROGRAMME.md).
    An equipment shortcut names ONE item, never its kind: { k: 'eq', id: <item definition>, ref: <that item> } on the action bar
    (P.hotbar), and the action id 'eq:<ref>' for a key bound straight to the item (Options > Controls, category Equipment).
@@ -30655,9 +30982,9 @@ function qbOf(el) {
   const q = el.closest('[data-qbid]'); if (q) return qbHit(q.dataset.qbid, q);
   const slot = el.closest('.abs[data-i]');
   if (slot) {
-    const i = +slot.dataset.i; if (QB.mode === 'pos') return qbHit('slot:' + (i + 1), slot, 'Bar slot ' + (i + 1) + ' (position)');
+    const i = +slot.dataset.i; if (QB.mode === 'pos') return qbHit('slot:' + (i + 1), slot, abSlotName(i) + ' (position)');
     const s = P.hotbar && P.hotbar[i], a = s ? (s.k === 'item' && s.id === 'bandage' ? actionOf('act:firstaid') : actionOfBar(s)) : null;
-    return a ? qbHit(a.id, slot) : { id: null, el: slot, name: 'Bar slot ' + (i + 1), note: s ? 'This shortcut has no action of its own to bind.' : 'Empty. Switch Slots to Position to bind the slot itself.' };
+    return a ? qbHit(a.id, slot) : { id: null, el: slot, name: abSlotName(i), note: s ? 'This shortcut has no action of its own to bind.' : 'Empty. Switch Slots to Position to bind the slot itself.' };
   }
   const pe = el.closest('[data-a=petcmd][data-c]'); if (pe) return qbHit('act:pet_' + pe.dataset.c, pe);
   const ab = el.closest('[data-a=abil][data-id]'); if (ab) return qbHit('act:' + ab.dataset.id, ab);
@@ -31041,7 +31368,7 @@ function gpHintRows(pad) {   // [[glyph, what]]
   if (open && !GP_NOAUTO.has(open)) return pad ? [['A', 'Press'], ['R-stick', 'Choose'], ['B', 'Close'], ['L-stick', 'Walk']] : [['Click', 'Press'], ['Esc', 'Close'], ['W A S D', 'Walk']];
   if (open) return pad ? [['R-stick', 'Choose'], ['A', 'Press'], ['B', 'Close'], ['L-stick', 'Walk']] : [['Esc', 'Close'], ['W A S D', 'Walk']];
   return pad ? [['L-stick', 'Walk'], ['LT', 'Run'], ['A', 'Interact'], ['X', 'Attack'], ['Y', 'War / Peace'], ['RT', 'Next hostile'], ['LB', 'Backpack'], ['RB', 'Character'], ['Menu', 'Options']]
-    : [['W A S D', 'Walk'], ['Right mouse', 'Walk to'], ['Shift', 'Run'], [k('act:interact', 'e'), 'Interact'], ['Space', 'Attack'], ['Tab', 'War / Peace'], [k('act:cycle', 'q'), 'Next hostile'], [k('tgt:nextperson', 'shift+e'), 'Next person'], [k('ui:bag', 'b'), 'Backpack'], [k('ui:character', 'c'), 'Character'], [k('ui:menu', 'o'), 'Options']];
+    : [['W A S D', 'Walk'], ['Right mouse', 'Walk to'], ['Shift', 'Run'], [k('act:interact', 'e'), 'Interact'], ['Space', 'Attack / use bar action'], ['Tab', 'War / Peace'], [k('act:cycle', 'q'), 'Next hostile'], [k('tgt:nextperson', 'shift+e'), 'Next person'], [k('ui:bag', 'b'), 'Backpack'], [k('ui:character', 'c'), 'Character'], [k('ui:menu', 'o'), 'Options']];
 }
 const GP_COL = { A: '#4fb04f', B: '#d4503c', X: '#3f7fd8', Y: '#e0b030' };
 function gpHint() {
@@ -31409,7 +31736,7 @@ function plPickHtml() {
   h += `<div class="kbtools"><input type="search" data-plq="1" value="${esc(k.q || '')}" placeholder="Search an action" aria-label="Search an action" maxlength="40" autocomplete="off"></div><div class="plpick">`;
   h += P_('set', 'Empty (clear this position)', { id: '' });
   const q = (k.q || '').toLowerCase();
-  if (k.cat === 'Action bar' && !q) { for (let i = 1; i <= 12; i++) h += P_('set', esc(plName('slot:' + i)) + ' <span class="note">(follows the desktop bar)</span>', { id: 'slot:' + i }); }
+  if (k.cat === 'Action bar' && !q) { for (let i = 1; i <= HOTBAR_ALL; i++) h += P_('set', esc(plName('slot:' + i)) + ' <span class="note">(follows ' + (i <= HOTBAR_SLOTS ? 'the main bar' : 'bar ' + Math.ceil(i / HOTBAR_SLOTS)) + ')</span>', { id: 'slot:' + i }); }
   else if (k.cat === 'Equipment' && !q && typeof eqDefs === 'function') { for (const d of eqDefs()) h += P_('set', esc(d[1]), { id: d[0] }); }
   else { const list = (typeof actionList === 'function' ? actionList() : []).filter(a => q ? (a.n + ' ' + a.cat).toLowerCase().includes(q) : a.cat === k.cat);
     let known = null; try { known = knownSpells(); } catch (_) { }
@@ -31523,7 +31850,8 @@ function pfCapture(name) {
   kbLoad(); for (const [src, dst] of [[KB.cache || {}, keys.b], [KB.s || {}, keys.s]]) for (const [id, v] of Object.entries(src)) { const k = keyId(id); if (k) dst[k] = v; }
   const move = { sprintToggle: !!SETTINGS.sprintToggle, stickSprint: !!SETTINGS.stickSprint };
   hotbarFill(P);
-  const slots = P.hotbar.slice(0, HOTBAR_SLOTS).map(s => { if (!s) return null; if (s.k === 'eq') { const k = item(s.id, s.ref); return k ? { k: 'eq', item: +k.slice(3) } : null; } return PF_BARID.test(s.id || '') ? { k: s.k, id: s.id } : null; });
+  const slots = P.hotbar.slice(0, HOTBAR_ALL).map(s => { if (!s) return null; if (s.k === 'eq') { const k = item(s.id, s.ref); return k ? { k: 'eq', item: +k.slice(3) } : null; } return PF_BARID.test(s.id || '') ? { k: s.k, id: s.id } : null; });
+  while (slots.length > HOTBAR_SLOTS && !slots[slots.length - 1]) slots.pop();   // the extra bars only as far as they are used
   const ab = abPref(), layout = { scale: ab.scale, dx: ab.dx, dy: ab.dy, lock: !!ab.lock, hideEmpty: !!ab.hideEmpty, compact: !!ab.compact };
   const c = pfClone(plLoad()), pid = v => v && v.startsWith('eq:') ? item(null, v.slice(3)) : v;
   for (const s of c.sets) for (const L of PL_LAYERS) if (s[L]) for (const b of Object.keys(s[L])) s[L][b] = pid(s[L][b]);
@@ -31567,12 +31895,13 @@ function pfRead(o) {
       if (okId && okV) d.keys[w][id] = v; else skipped++; } } }
   if (obj(o.move)) { d.move = {}; for (const k of ['sprintToggle', 'stickSprint']) if (typeof o.move[k] === 'boolean') d.move[k] = o.move[k]; }
   if (obj(o.bar)) { d.bar = {};
-    if (Array.isArray(o.bar.slots)) { d.bar.slots = []; for (let i = 0; i < HOTBAR_SLOTS; i++) { const s = o.bar.slots[i];
+    if (Array.isArray(o.bar.slots)) { d.bar.slots = []; for (let i = 0; i < Math.min(HOTBAR_ALL, Math.max(HOTBAR_SLOTS, o.bar.slots.length)); i++) { const s = o.bar.slots[i];
       if (s === null || s === undefined) { d.bar.slots.push(null); continue; }
       const good = obj(s) && (s.k === 'eq' ? Number.isInteger(s.item) && !!d.items[s.item - 1]
         : typeof s.id === 'string' && PF_BARID.test(s.id) && (s.k === 'act' || (s.k === 'spell' && Object.prototype.hasOwnProperty.call(SF.SPELL, s.id)) || (s.k === 'item' && Object.prototype.hasOwnProperty.call(SF.ITEMS, s.id))));
       if (good) d.bar.slots.push(s.k === 'eq' ? { k: 'eq', item: s.item } : { k: s.k, id: s.id }); else { d.bar.slots.push(null); skipped++; } }
-      if (o.bar.slots.length > HOTBAR_SLOTS) skipped += o.bar.slots.length - HOTBAR_SLOTS; }
+      while (d.bar.slots.length > HOTBAR_SLOTS && d.bar.slots[d.bar.slots.length - 1] === null) d.bar.slots.pop();
+      if (o.bar.slots.length > HOTBAR_ALL) skipped += o.bar.slots.length - HOTBAR_ALL; }
     const L = o.bar.layout; if (obj(L)) { d.bar.layout = {}; if (AB_SCALES.includes(L.scale)) d.bar.layout.scale = L.scale;
       for (const k of ['dx', 'dy']) if (Number.isFinite(L[k])) d.bar.layout[k] = Math.max(-4000, Math.min(4000, Math.round(L[k])));
       for (const k of ['lock', 'hideEmpty', 'compact']) if (typeof L[k] === 'boolean') d.bar.layout[k] = L[k]; } }
@@ -32414,7 +32743,7 @@ if (window.__SF) { Object.assign(window.__SF, { guildJournal, PROT, SETTINGS, MA
    resurrect, gold, teleport). GM rights are kept for this tab (or this device when remembered), never in the saved game; what a
    GM spawns or changes is ordinary game state and saves as usual. The save format is unchanged. */
 var GM_OFFLINE_HASH = 'pbkdf2-sha256$600000$4p0wGmpnSOFaDfCQZ1zfeQ==$ULJKOgDqYyjbEWyqC0GqkM/fLZjYvHNtZiABBEhxGS0=';   // make a new one: npm run gm:hash -- --offline
-var GM = { on: false, god: false, invis: false, open: false, tab: 'spawn', cat: 'mobs', sub: null, q: '', qty: 1, mat: '', sec: '', quality: 'normal', count: 1, busy: false, err: '', msg: '', remember: false };
+var GM = { on: false, god: false, invis: false, open: false, tab: 'spawn', cat: 'mobs', sub: null, q: '', qty: 1, mat: '', sec: '', quality: 'normal', count: 1, hue: '', busy: false, err: '', msg: '', remember: false };
 const GM_KEY = 'shardfall.gm.v1';
 const gmGod = () => GM.on && GM.god;
 const gmUnseen = () => GM.on && GM.invis;
@@ -32565,8 +32894,9 @@ function gmSpawnHtml() {
       <span style="margin-left:8px">Material</span><select data-gm="mat" aria-label="Material"><option value="">Default</option><optgroup label="Metals">${gmMats('metal').map(m => `<option value="${m}"${GM.mat === m ? ' selected' : ''}>${gmEsc(gmMatName(m))}</option>`).join('')}</optgroup><optgroup label="Leathers and hides">${gmMats('hide').map(m => `<option value="${m}"${GM.mat === m ? ' selected' : ''}>${gmEsc(gmMatName(m))}</option>`).join('')}</optgroup>${gmMats('wood').length ? `<optgroup label="Woods">${gmMats('wood').map(m => `<option value="${m}"${GM.mat === m ? ' selected' : ''}>${gmEsc(gmMatName(m))}</option>`).join('')}</optgroup>` : ''}</select>
       <span style="margin-left:8px">Studs</span><select data-gm="sec" aria-label="Stud metal"><option value="">Iron</option>${gmMats('metal').filter(m => m !== 'iron').map(m => `<option value="${m}"${GM.sec === m ? ' selected' : ''}>${gmEsc(gmMatName(m))}</option>`).join('')}</select></div>
       <p class="gmnote">Items go into your backpack (or at your feet when it is full). Material applies to pieces made of it: metals for metal armor and weapons, leathers for leather armor, woods for bows, crossbows, staves, clubs and the wooden shield. Studs are the rivet metal of studded leather. Tools, the buckler, bone, dragon and cloth have a fixed material; a row says so when your choice does not apply.</p>`
-    : `<div class="gmrow"><span>How many</span>${[1, 3, 5].map(n => `<button type="button" class="gmb${GM.count === n ? ' on' : ''}" data-gm="count" data-v="${n}">${n}</button>`).join('')}<button type="button" class="gmb warn" data-gm="clearspawn">Remove what I spawned</button></div>
-      <p class="gmnote">They appear a few steps from you.${GM.god ? '' : ' Turn on god mode in Player &amp; world if you want to watch them safely.'}</p>`;
+    : `<div class="gmrow"><span>How many</span>${[1, 3, 5].map(n => `<button type="button" class="gmb${GM.count === n ? ' on' : ''}" data-gm="count" data-v="${n}">${n}</button>`).join('')}<button type="button" class="gmb warn" data-gm="clearspawn">Remove what I spawned</button>
+      <span style="margin-left:8px">Rare coat</span><select data-gm="hue" aria-label="Rare coat"><option value="">Ordinary</option>${Object.keys(SF_RAREHUES.HUES).map(h => `<option value="${h}"${GM.hue === h ? ' selected' : ''}>${gmEsc(SF_RAREHUES.HUES[h].n + ' (' + SF_RAREHUES.gradeName(h) + ')')}</option>`).join('')}</select></div>
+      <p class="gmnote">They appear a few steps from you. A rare coat goes only on a tameable animal that can wear it (an event prize; cosmetic).${GM.god ? '' : ' Turn on god mode in Player &amp; world if you want to watch them safely.'}</p>`;
   const gmLabel = x => x.kind === 'item' ? gmLabelOf(x.id) : x.n;   // the row shows what a click will make: chosen material, studs and quality
   const gmNote = x => x.kind === 'item' ? gmFit(x.id).notes.join(' · ') : '';
   const groups = shown.map(s => {
@@ -32656,8 +32986,9 @@ function gmGive(id, set) {
 }
 function gmSpawn(kind, id) {
   if (kind === 'mon') {
-    let n = 0; for (let i = 0; i < GM.count; i++) { const a = i / GM.count * Math.PI * 2; const e = spawnMon(id, 3 * Math.cos(a), 3 * Math.sin(a)); if (e) { e.gmSpawned = true; n++; } }
-    return gmSay(`Spawned ${n} ${MON[id] ? MON[id].n : id}.`);
+    const hue = GM.hue && SF_RAREHUES.eligible(SF, id, MON[id]) && SF_RAREHUES.ok(id, GM.hue) ? GM.hue : null;   // owner 12-19: a rare coat for an event (shared/rarehues.js)
+    let n = 0; for (let i = 0; i < GM.count; i++) { const a = i / GM.count * Math.PI * 2; const e = spawnMon(id, 3 * Math.cos(a), 3 * Math.sin(a)); if (e) { e.gmSpawned = true; n++; if (hue) { e.hue = hue; e.name = SF_RAREHUES.name(hue, MON[id].n); } } }
+    return gmSay(`Spawned ${n} ${MON[id] ? SF_RAREHUES.name(hue, MON[id].n) : id}.` + (GM.hue && !hue ? ` That ${MON[id] ? MON[id].n : id} cannot wear that coat (it can: ${SF_RAREHUES.eligible(SF, id, MON[id]) ? SF_RAREHUES.list(id).join(', ') : 'none'}).` : ''));
   }
   if (kind === 'npc') {
     let n = 0; for (let i = 0; i < GM.count; i++) { const a = i / GM.count * Math.PI * 2; const p = gmStandNear(P.x + 2.5 * Math.cos(a), P.y + 2.5 * Math.sin(a)); if (!p) continue;
@@ -32726,6 +33057,7 @@ function gmChange(e) {
   if (a === 'god') { GM.god = t.checked; gmPersist(); gmSay(GM.god ? 'God mode on.' : 'God mode off.'); }
   else if (a === 'invis') { GM.invis = t.checked; gmPersist(); gmSay(GM.invis ? 'Creatures no longer notice you.' : 'Creatures can see you again.'); }
   else if (a === 'quality') GM.quality = t.value;
+  else if (a === 'hue') GM.hue = t.value;
   else if (a === 'mat') GM.mat = t.value;
   else if (a === 'sec') GM.sec = t.value;
   else if (a === 'skill') { gmSetSkill(t.dataset.k, t.value); save(); gmSay(`${gmSkillName(t.dataset.k)} set to ${(P.skills[t.dataset.k].v / 10).toFixed(1)}.`); }
@@ -33109,6 +33441,9 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    Since build vNEXT (MP-05-07, taming and pets; no version change; the welcome's authoritative.pets says the server does it):
    pet { op: 'tame', nid } starts Animal Taming on a creature (pet { op: 'stop' } or moving ends it); pet { op: 'follow' | 'stay',
    nid? } and pet { op: 'attack', nid?, at } command one of your pets (nid) or all of them (at: the creature to attack);
+   Rare coats (owner 12-19, shared/rarehues.js; no version change): a creature's actor.enter may carry hue (its rare coat; its name already
+   says it), the pets' rows and stable/trade views carry it, a rider's player payload and combat { k: 'ride' } carry rh (the ridden horse's
+   coat), combat { k: 'pet', ph: 'tamed' } carries hue; an older client ignores them and draws the ordinary coat.
    pet { op: 'guard' | 'halt', nid? } (controls C14, shared/petorders.js; no version change): guard, follow you and go for whoever
    attacks you; halt (the window's Stop), drop the target and stand passive until the next order. pet { op: 'release', nid } lets one go. The owner hears combat { k: 'pet', ph: 'taming' | 'stop' | 'failed' | 'tamed' | 'order'
    | 'unseen' | 'balked' | 'released' | 'died', t?, dur?, type?, order?, at?, angry?, msg? }. A pet is a creature (actor.enter kind
@@ -33479,9 +33814,9 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.HELP_TEXT_MAX = 400;              // MP-08d: characters in a page's text
   P.HELP_STUCK_WAIT = 30;             // MP-08d: seconds standing still before the self-help journey to a town
   P.HELP_STUCK_HOURS = 6;             // MP-08d: one self-help journey per account this often
-  P.HOTBAR_SLOTS = 12;   // MP-05-03b: the page keeps 9 (three pages of three); a little room
+  P.HOTBAR_SLOTS = 48;   // controls: the main bar's 12 and three more bars of 12 (owner, 2026-12-19, "like in WoW")   // MP-05-03b first kept 12
   P.CAST_OPS = ['prep', 'release', 'cancel', 'meditate'];   // MP-05-06: prepare a spell, release the held one at a target (nid: yourself, a character or a creature; MP-05-06b: rune, or x and y, for the travel spells), let it go
-  P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train', 'quest', 'note', 'cash', 'charter', 'escort', 'stable', 'claim', 'beast', 'repair', 'order', 'herald'];   // order: crafting work orders (SBX-3)   // repair: a paid repair at a crafting keeper (gold sinks, 2026-12-12)   // stable / claim (UOR-5a): leave a pet with a stablemaster, take one back; beast (UOR-5b): buy a pack animal   // note / cash (UOR-1a): write a bank note for qty gold out of the bank; cash the note item (backpack or bank) into the bank; charter: found a guild at a bank (MP-08c)
+  P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train', 'quest', 'note', 'cash', 'charter', 'escort', 'stable', 'claim', 'beast', 'repair', 'order', 'herald', 'petdeed', 'petclaim'];   // petdeed / petclaim (owner 12-19): a stabled pet into a deed (row), the animal out of a deed in the backpack (item)   // order: crafting work orders (SBX-3)   // repair: a paid repair at a crafting keeper (gold sinks, 2026-12-12)   // stable / claim (UOR-5a): leave a pet with a stablemaster, take one back; beast (UOR-5b): buy a pack animal   // note / cash (UOR-1a): write a bank note for qty gold out of the bank; cash the note item (backpack or bank) into the bank; charter: found a guild at a bank (MP-08c)
   P.CONTRACT_OPS = ['post', 'cancel', 'take', 'drop', 'claim', 'deliver', 'collect'];   // SBX-4: contracts and bounties on a town's board (docs/server/CONTRACTS.md)
   P.BOARD_OPS = ['read', 'post', 'remove'];   // UOR-9b: the notice board at a town's bank (docs/design/BOARDS_AND_ESCORTS.md)
   P.BOARD_TITLE_MAX = 200; P.BOARD_TEXT_MAX = 1000;   // characters sent; the rules then cut a title to 40 and a notice to 240
@@ -33580,8 +33915,8 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
       if (has(p, 'offer')) return 'offer is for escort';
       if (p.op === 'quest' ? !(typeof p.quest === 'string' && /^[A-Z][A-Z0-9]{1,7}$/.test(p.quest) && P.QUEST_ACTS.includes(p.act)) : has(p, 'quest') || has(p, 'act')) return p.op === 'quest' ? 'quest needs quest (an id) and act (' + P.QUEST_ACTS.join(', ') + ')' : 'quest and act are for quest';
       if (has(p, 'pet') && !(p.op === 'stable' && Number.isSafeInteger(p.pet) && p.pet > 0)) return 'pet must be a creature id, for stable';
-      if (has(p, 'row') && !(p.op === 'claim' && typeof p.row === 'string' && /^[A-Za-z0-9:_.-]{1,64}$/.test(p.row))) return 'row must be a stabled pet id, for claim';
-      const need = { open: [], buy: ['itemDef'], sell: ['item'], deposit: ['item'], depositgold: [], depositworn: ['slot'], withdraw: ['item'], train: ['skill'], quest: ['quest', 'act'], note: ['qty'], cash: ['item'], charter: ['name', 'abbr'], stable: ['pet'], claim: ['row'], beast: ['itemDef'], repair: ['item'] }[p.op];
+      if (has(p, 'row') && !((p.op === 'claim' || p.op === 'petdeed') && typeof p.row === 'string' && /^[A-Za-z0-9:_.-]{1,64}$/.test(p.row))) return 'row must be a stabled pet id, for claim';
+      const need = { open: [], buy: ['itemDef'], sell: ['item'], deposit: ['item'], depositgold: [], depositworn: ['slot'], withdraw: ['item'], train: ['skill'], quest: ['quest', 'act'], note: ['qty'], cash: ['item'], charter: ['name', 'abbr'], stable: ['pet'], claim: ['row'], beast: ['itemDef'], repair: ['item'], petdeed: ['row'], petclaim: ['item'] }[p.op];
       for (const k of need) if (!has(p, k)) return p.op + ' needs ' + k;
       return null;
     },
@@ -34336,7 +34671,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.328","protocol":8,"rules":"b4e4381a7a9ad76c88503a11abc1b82e756c4192c3d8cc1da4bd30887c433dba"};
+const SF_RELEASE = {"build":"0.328","protocol":8,"rules":"7198070544c586329b7fdd329bea42a0a9285d3e7bcc8c4f93699a2b1ccd91fc"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -34648,7 +34983,7 @@ function onGmEventsHtml(G) {
     ${e.groups.map(g => `<div class="ccnote">${onEsc(g.id)}: ${g.alive}/${g.spawned} ${onEsc(g.name || g.type)}${g.loot ? ' (with loot)' : ''} at ${Math.round(g.x)}, ${Math.round(g.y)} ${ev && g.alive ? ccBtn('on-evdespawn', 'Despawn', { ev: e.id, g: g.id }, 'sm') : ''}</div>`).join('')}
     ${e.heralds.map(h => `<div class="ccnote">${onEsc(h.id)}: ${onEsc(h.name)}: “${onEsc(h.line)}”${h.every ? ' every ' + h.every + ' s' : ''} ${ev ? ccBtn('on-evhgone', 'Remove', { ev: e.id, h: h.id }, 'sm') : ''}</div>`).join('')}
     ${e.decor.map(d => `<span class="ccnote">${onEsc(d.kind.replace(/^td_/, '').replace(/_/g, ' '))} ${ev ? ccBtn('on-evdgone', '×', { ev: e.id, d: d.id }, 'sm') : ''}</span>`).join(' ')}
-    ${ev ? `<form class="onform" data-f="evspawn" data-ev="${e.id}">${onField('on-evtype-' + e.id, 'Creature (species id, e.g. orc, skeleton)', 'text', 'maxlength="64" autocomplete="off"')}${onField('on-evn-' + e.id, 'How many (1-20)', 'number', 'min="1" max="20" value="1"')}${onField('on-evname-' + e.id, 'Name shown (optional)', 'text', 'maxlength="48" autocomplete="off"')}${at('on-evat-' + e.id)}${admin ? onField('on-evloot-' + e.id, 'With loot: the reason (admin; blank: no loot)', 'text', 'maxlength="500" autocomplete="off"') : ''}<button class="ccb sm" type="submit">Spawn group</button></form>
+    ${ev ? `<form class="onform" data-f="evspawn" data-ev="${e.id}">${onField('on-evtype-' + e.id, 'Creature (species id, e.g. orc, skeleton)', 'text', 'maxlength="64" autocomplete="off"')}${onField('on-evn-' + e.id, 'How many (1-20)', 'number', 'min="1" max="20" value="1"')}${onField('on-evname-' + e.id, 'Name shown (optional)', 'text', 'maxlength="48" autocomplete="off"')}${onField('on-evhue-' + e.id, 'Rare coat (optional, a tameable animal: ' + Object.keys(SF_RAREHUES.HUES).join(', ') + '); a player may tame it', 'text', 'maxlength="16" autocomplete="off"')}${at('on-evat-' + e.id)}${admin ? onField('on-evloot-' + e.id, 'With loot: the reason (admin; blank: no loot)', 'text', 'maxlength="500" autocomplete="off"') : ''}<button class="ccb sm" type="submit">Spawn group</button></form>
     <form class="onform" data-f="evherald" data-ev="${e.id}"><div class="ccfield"><label class="cclab" for="on-evh-${e.id}">Herald</label><select id="on-evh-${e.id}"><option value="">A new herald</option>${e.heralds.map(h => `<option value="${onEsc(h.id)}">${onEsc(h.id + ' ' + h.name)}</option>`).join('')}</select></div>${onField('on-evhname-' + e.id, 'New herald\'s name', 'text', 'maxlength="48" autocomplete="off"')}${onField('on-evline-' + e.id, 'Line', 'text', 'maxlength="160" autocomplete="off"')}${onField('on-evevery-' + e.id, 'Again every (s; 0 once)', 'number', 'min="0" max="900" value="0"')}${at('on-evhat-' + e.id)}<button class="ccb sm" type="submit">Cry</button></form>
     <form class="onform" data-f="evdecor" data-ev="${e.id}"><div class="ccfield"><label class="cclab" for="on-evkind-${e.id}">Prop</label><select id="on-evkind-${e.id}">${ON_GM_DECOR.map(k => `<option value="${k}">${k.replace(/^td_/, '').replace(/_/g, ' ')}</option>`).join('')}</select></div>${at('on-evdat-' + e.id)}<button class="ccb sm" type="submit">Set out</button></form>` : ''}
     ${admin ? `<form class="onform" data-f="evchest" data-ev="${e.id}">${onField('on-evitems-' + e.id, 'Chest items (e.g. gold 500, katana 1)', 'text', 'maxlength="400" autocomplete="off"')}${onField('on-evcname-' + e.id, 'Chest name (optional)', 'text', 'maxlength="48" autocomplete="off"')}${onField('on-evwhy-' + e.id, 'Reason (in the journal)', 'text', 'maxlength="500" autocomplete="off"')}${at('on-evcat-' + e.id)}<button class="ccb sm" type="submit">Set out chest</button></form>` : ''}</div>`;
@@ -34796,6 +35131,7 @@ async function onSubmit(form) {
     if (f === 'evstart') { const n = v('on-evnew').trim(); if (n.length < 3) throw { message: 'Name the event.' }; await onApi('POST', '/api/gm/events', { name: n }); ON.msg = 'Event started.'; return onLoadGm(); }   // SBX-8
     if (f === 'evspawn') { const ev = form.dataset.ev, why = v('on-evloot-' + ev).trim(), b = Object.assign({ eventId: ev, type: v('on-evtype-' + ev).trim(), count: Math.max(1, Math.min(20, +v('on-evn-' + ev) || 1)) }, onGmAt(v('on-evat-' + ev)));
       if (v('on-evname-' + ev).trim()) b.name = v('on-evname-' + ev).trim(); if (why) { b.loot = 'normal'; b.reason = why; }
+      { const hue = v('on-evhue-' + ev).trim().toLowerCase(); if (hue) { if (!SF_RAREHUES.ok(b.type, hue)) throw { message: `A ${b.type || 'creature'} can wear: ${SF_RAREHUES.eligible(SF, b.type) ? SF_RAREHUES.list(b.type).join(', ') : 'no rare coat'}.` }; b.hue = hue; } }   // owner 12-19: a rare coat for an event (shared/rarehues.js)
       const r = await onApi('POST', '/api/gm/events/spawn', b); ON.msg = `Group ${r.group}: ${r.spawned} raised.`; return onLoadGm(); }
     if (f === 'evherald') { const ev = form.dataset.ev, h = v('on-evh-' + ev), b = { eventId: ev, line: v('on-evline-' + ev).trim(), every: Math.max(0, +v('on-evevery-' + ev) || 0) };
       if (!b.line) throw { message: 'Write the line.' }; if (h) b.herald = h; else { Object.assign(b, onGmAt(v('on-evhat-' + ev))); if (v('on-evhname-' + ev).trim()) b.name = v('on-evhname-' + ev).trim(); }
@@ -35572,7 +35908,7 @@ const OW_ACTIONS = new Set(['sprint', 'map', 'mapfit', 'mapall', 'scrclose', 'ro
    the lesson length) or already speaks to the server itself when online (ships: src/ships.js shipOn*; vendors: src/vendors-ui.js vnSend).
    The click filter below holds every action it does not know, so these never ran online: no ship could be placed, no vendor hired or
    bought from, no book or dye tub opened, and a phone could not speak. A new online-aware button goes here (or into its own set). */
-const OW_PAGE_ACTS = new Set(['padl', 'pf', 'speak', 'ctkind', 'trto', 'skview', 'skgrp', 'bagstyle', 'chardetails', 'csub', 'jtab', 'ipclose', 'ipcmp', 'ipmore', 'kbset', 'kbclear', 'kbreplace', 'qbstart', 'kbcancel', 'kbcat', 'kbsprint', 'kbresetcat', 'kbreset', 'dsread',
+const OW_PAGE_ACTS = new Set(['padl', 'abbars', 'pf', 'speak', 'ctkind', 'trto', 'skview', 'skgrp', 'bagstyle', 'chardetails', 'csub', 'jtab', 'ipclose', 'ipcmp', 'ipmore', 'kbset', 'kbclear', 'kbreplace', 'qbstart', 'kbcancel', 'kbcat', 'kbsprint', 'kbresetcat', 'kbreset', 'dsread',
   'dtub', 'bopen', 'bgo', 'dgwear', 'dgoff', 'kopen',   // CRAFT-09: opening a potion keg (the pours and draws are OW_KEG_ACTS)
     // SBX-6: disguise kits (src/disguise-ui.js sends item { op: 'disguise' | 'undisguise' } itself)
     // UOR-1c / UOR-9b: opening a dye tub or a book, turning its pages (the writes are OW_DYEBOOK_ACTS)
@@ -35585,7 +35921,7 @@ const OW_OPTIONS = new Set(['optgore', 'names', 'zoom', 'mute', 'music', 'mirror
 /* online item UI (Server Items v1): panels and views that only draw are allowed; item changes are sent to the server */
 const OW_UI = new Set(['tfmore', 'bag', 'gear', 'eqwin', 'eqclose', 'eqsel', 'bagfilter', 'bagsort', 'bagclear', 'baginspect', 'close', 'tab', 'gearart', 'page', 'assign', 'setslot', 'gqtrack', 'gqrechide']);   // gqtrack / gqrechide: tracking a quest is this page's own (MP-05-10)   // page, assign, setslot: the hotbar (MP-05-03), kept by the server since MP-05-03b (owHotbarSync)
 const OW_ITEM_ACTS = new Set(['equip', 'uneq', 'drop', 'take', 'takeall', 'split', 'mergekind', 'bagmerge', 'useitem', 'bandother', 'slot']);   // useitem / bandother / slot: bandages, potions and food (MP-05-03)
-const OW_COUNTER_ACTS = new Set(['depgold', 'dep', 'depeq', 'wd', 'buy', 'sell', 'train', 'gqacc', 'gqclaim', 'gqmore', 'qaccept', 'qwick', 'qturn', 'notewrite', 'notecash', 'stablein', 'stableout', 'packbuy', 'nrepair', 'wotake', 'wofill']);   // wotake / wofill: crafting work orders (SBX-3)   // nrepair: a paid repair at a crafting keeper (gold sinks, SF.NPC_REPAIR)   // packbuy: a pack animal (UOR-5b)   // stablein / stableout: the stable (UOR-5a)   // notewrite / notecash: bank notes (UOR-1a)   // gq*: the quest buttons (MP-05-10)   // the game's bank, shop and lesson buttons (Server Economy v1, Server Trainers v1)
+const OW_COUNTER_ACTS = new Set(['depgold', 'dep', 'depeq', 'wd', 'buy', 'sell', 'train', 'gqacc', 'gqclaim', 'gqmore', 'qaccept', 'qwick', 'qturn', 'notewrite', 'notecash', 'stablein', 'stableout', 'stabledeed', 'stabledeedout', 'packbuy', 'nrepair', 'wotake', 'wofill']);   // wotake / wofill: crafting work orders (SBX-3)   // nrepair: a paid repair at a crafting keeper (gold sinks, SF.NPC_REPAIR)   // packbuy: a pack animal (UOR-5b)   // stablein / stableout: the stable (UOR-5a)   // notewrite / notecash: bank notes (UOR-1a)   // gq*: the quest buttons (MP-05-10)   // the game's bank, shop and lesson buttons (Server Economy v1, Server Trainers v1)
 const OW_COUNTER_REACH = 4;   // game.js atCounter; the server allows half a tile more for latency   // Space arms on a creature (or stands down); Escape clears the selection
 function owEnter(L, w) {
   if (P) { L.note = 'An offline game is open in this tab. Reload the page to play online.'; return false; }
@@ -35609,10 +35945,10 @@ function owEnter(L, w) {
   ecoSpecies();   // the wildlife species the server may send (deer, hare, bear) have their art data
   ents.unshift(P); P.sw = SF.newSwing(); P.movedAt = -99; P.drawn = false;
   P.hp = you.hp ?? P.hp; P.ghost = !!you.ghost; P.armed = false; owGhSelf(you);
-  P.mount = typeof you.rd === 'string' && MON[you.rd] ? { type: you.rd } : null; if (typeof rideHud === 'function') rideHud();   // UOR-5c: in the saddle since the last session
+  P.mount = typeof you.rd === 'string' && MON[you.rd] ? { type: you.rd, ...(SF_RAREHUES.ok(you.rd, you.rh) ? { hue: you.rh } : {}) } : null; if (typeof rideHud === 'function') rideHud();   // UOR-5c: in the saddle since the last session
   ONW = { L, ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), lore: !!(w.authoritative && w.authoritative.lore), track: !!(w.authoritative && w.authoritative.track), locks: !!(w.authoritative && w.authoritative.locks), bard: !!(w.authoritative && w.authoritative.bard), theft: !!(w.authoritative && w.authoritative.theft), trading: !!(w.authoritative && w.authoritative.trade), voyages: !!(w.authoritative && w.authoritative.voyages), partyOn: !!(w.authoritative && w.authoritative.party), guildOn: !!(w.authoritative && w.authoritative.guild), bannerOn: !!(w.authoritative && w.authoritative.banner), boardOn: !!(w.authoritative && w.authoritative.board), guild: null, ginv: null, gdir: null, party: null, pinv: null, pstat: new Map(), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0, sl: you.sl || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
     remotes: new Map(), hbTick: 0, hbSent: '', corrections: 0, lastErr: 0, acked: you.ack, notice: w.notice, viewRadius: w.world.viewRadius };
-  ONW.hbSent = JSON.stringify(P.hotbar.slice(0, ONP.HOTBAR_SLOTS || 12).map(owSlotNorm));   // MP-05-03b: what the server holds now
+  ONW.hbSent = JSON.stringify(owHotbarSlots());   // MP-05-03b: what the server holds now
   hsSetAll(w.houses);   // MP-08h-02: the realm's houses, built from the town kit (src/housing-ui.js)
   $('#cc').hidden = true; document.body.classList.add('online'); owBar(); STEPPER.reset(); try { SFXA.inWorld(); } catch (e) { }
   log(w.authoritative && w.authoritative.economy ? 'Welcome to Anniabreen, online. The server decides where everyone walks, what the wildlife does, every blow, every item and every coin. ' + (w.authoritative.crafting ? 'Trading between players is not online yet.' : 'Trading between players and crafting are not online yet.') : w.authoritative && w.authoritative.items ? 'Welcome to Anniabreen, online. The server decides where everyone walks, what the wildlife does, every blow and every item. Banks, shops and trading are not online yet.' : w.authoritative && w.authoritative.combat ? 'Welcome to Anniabreen, online. The server decides where everyone walks, what the wildlife does and every blow. Items, loot and trading are not online yet.' : w.authoritative && w.authoritative.creatures ? 'Welcome to Anniabreen, online. The server decides where everyone walks and what the wildlife does. Combat, items and trading are not online yet: creatures may stalk you, but cannot attack.' : 'Welcome to Anniabreen, online. Walking is decided by the server; creatures, combat, items and trading are not online yet.', '#ffe08a');
@@ -35758,12 +36094,12 @@ function owMessage(m) {
       if (p.summon && p.owner) { owSummonEnter(p, now); return; }   // MP-05-06b: a summon (yours, or someone else's)
       if (!MON[p.type]) return;
       if (p.owner) { owPetEnter(p, now); return; }   // MP-05-07: a tamed pet (yours, or someone else's)
-      const e = { kind: 'mon', online: true, id: 1e6 + p.nid, nid: p.nid, type: p.type, name: p.name || MON[p.type].n, x: p.x, y: p.y, sect: p.sect, speed: p.speed, hp: p.hp, max: p.max, state: 'idle', buf: [[now, p.x, p.y, p.sect, p.speed]] };
+      const e = { kind: 'mon', online: true, id: 1e6 + p.nid, nid: p.nid, type: p.type, ...(SF_RAREHUES.ok(p.type, p.hue) ? { hue: p.hue } : {}), name: p.name || MON[p.type].n, x: p.x, y: p.y, sect: p.sect, speed: p.speed, hp: p.hp, max: p.max, state: 'idle', buf: [[now, p.x, p.y, p.sect, p.speed]] };
       W.remotes.set(p.nid, e); ents.push(e); W.creatures = (W.creatures || 0) + 1; owBar();
       if (typeof p.say === 'string' && p.say) { e.state = 'tele'; e.st = GT; e.atkSt = GT; e.atkRow = e.sect || 0; e.mode = 'melee'; e.recUntil = GT + ((MON[p.type] && MON[p.type].tele) || .6) + 2; try { say(e, p.say); monSound(e, 'idle'); } catch (er) { } }   // MP-04-04c: out of hiding with a shout ('Ambush!'), its blow already winding up (game.js aiMon)
       return;
     }
-    const e = { kind: 'remote', id: 'r' + p.nid, nid: p.nid, characterId: p.characterId, name: p.name, form: OW_FORM(p.form), title: p.title, look: CR.normalizeLook(p.appearance || {}), equip: Object.assign(emptyEquip(), p.equip || {}), ghost: !!p.ghost, gh: !!p.gh, gd: !!p.gd, mount: typeof p.rd === 'string' && MON[p.rd] ? p.rd : null, g: Number.isSafeInteger(p.g) ? p.g : 0, ga: typeof p.ga === 'string' ? p.ga.slice(0, 4) : '', bs: OW_BS[p.bs] || '', sc: OW_STD_TOWN[p.sc] ? p.sc : '', noto: SF_LAW.LONG[p.noto] || 'innocent',   // MP-08c: guild and abbreviation   // the PvP law: grey or red (docs/design/PVP_LAW.md)
+    const e = { kind: 'remote', id: 'r' + p.nid, nid: p.nid, characterId: p.characterId, name: p.name, form: OW_FORM(p.form), title: p.title, look: CR.normalizeLook(p.appearance || {}), equip: Object.assign(emptyEquip(), p.equip || {}), ghost: !!p.ghost, gh: !!p.gh, gd: !!p.gd, mount: typeof p.rd === 'string' && MON[p.rd] ? p.rd : null, mountHue: typeof p.rd === 'string' && SF_RAREHUES.ok(p.rd, p.rh) ? p.rh : undefined, g: Number.isSafeInteger(p.g) ? p.g : 0, ga: typeof p.ga === 'string' ? p.ga.slice(0, 4) : '', bs: OW_BS[p.bs] || '', sc: OW_STD_TOWN[p.sc] ? p.sc : '', noto: SF_LAW.LONG[p.noto] || 'innocent',   // MP-08c: guild and abbreviation   // the PvP law: grey or red (docs/design/PVP_LAW.md)
       x: p.x, y: p.y, sect: p.sect, speed: p.speed, hp: 1, max: 1, buf: [[now, p.x, p.y, p.sect, p.speed]] };
     W.remotes.set(p.nid, e); ents.push(e); owBar();
   } else if (m.type === 'combat') owCombat(p);
@@ -36601,7 +36937,7 @@ function owTrapPanel() {
 }
 PANELS.bwtraps = owTrapPanel;
 Object.assign(window.__SF, { owTrapPanel, owTrapNews, owTrapNear });
-Object.assign(window.__SF, { owStdPanel, owStdNews, owStdCarrier, owStdOnw: o => { ONW = o; } });   // for the browser suites (a page only fools itself: the server decides)
+Object.assign(window.__SF, { owStdPanel, owStdNews, owStdCarrier, owStdOnw: o => { ONW = o; }, owHotbarSync, ONP });   // for the browser suites (a page only fools itself: the server decides)
 function owStdOpen(at) { const W = ONW; if (!W || !W.bannerOn) return log('The banner war is not open on this server.', '#ffb070'); W.stdAt = at; openPanel('bwstd'); }
 function owBannerOpen(stone) {
   const W = ONW; if (!W || !W.bannerOn) return log('The banner war is not open on this server.', '#ffb070');
@@ -36964,8 +37300,11 @@ function owSlotNorm(s) {
   if (s && s.k === 'eq') return typeof s.id === 'string' && /^[a-z0-9_.]{1,40}$/.test(s.id) && typeof s.ref === 'string' && EQ_UUID.test(s.ref) ? { k: 'eq', id: s.id, ref: s.ref } : null;   // controls C7: one item, by the server's id
   return s && (s.k === 'item' || s.k === 'spell' || s.k === 'act') && typeof s.id === 'string' && /^[a-z0-9_.]{1,40}$/.test(s.id) ? { k: s.k, id: s.id } : null;
 }
+function owHotbarSlots() {   // the main bar's twelve always; the extra bars' slots (13-48) only up to the last one in use
+  const slots = (P.hotbar || []).slice(0, ONP.HOTBAR_SLOTS || 12).map(owSlotNorm); while (slots.length > 12 && !slots[slots.length - 1]) slots.pop(); return slots;
+}
 function owHotbarSync() {
-  const slots = (P.hotbar || []).slice(0, ONP.HOTBAR_SLOTS || 12).map(owSlotNorm), j = JSON.stringify(slots);
+  const slots = owHotbarSlots(), j = JSON.stringify(slots);
   if (j === ONW.hbSent) return;
   if (owSend('hotbar', { slots })) ONW.hbSent = j;
 }
@@ -37193,8 +37532,8 @@ function owTheftNews(p, me) {
    commanded as the game's own pet (kind 'pet': the blue ring, the Follow / Stay / Dismiss panel, "Pets attack" on a creature),
    someone else's as a creature with its owner's name. Taming, every order and every blow are the server's. */
 function owPetEnter(p, now) {
-  const W = ONW, mine = p.owner === W.charId, n = MON[p.type].n;
-  const e = { kind: mine ? 'pet' : 'mon', online: true, id: 1e6 + p.nid, nid: p.nid, type: p.type, name: mine ? 'your ' + n : (p.ownerName || 'someone') + "'s " + n, ownedBy: p.owner,
+  const W = ONW, mine = p.owner === W.charId, hue = SF_RAREHUES.clean(p.type, p.hue), n = SF_RAREHUES.name(hue, MON[p.type].n);   // owner 12-19: a rare coat
+  const e = { kind: mine ? 'pet' : 'mon', online: true, id: 1e6 + p.nid, nid: p.nid, type: p.type, ...(hue ? { hue } : {}), name: mine ? 'your ' + n : (p.ownerName || 'someone') + "'s " + n, ownedBy: p.owner,
     order: p.order || 'follow', loyal: p.loyal, x: p.x, y: p.y, sect: p.sect, speed: p.speed, hp: p.hp, max: p.max, state: 'idle', buf: [[now, p.x, p.y, p.sect, p.speed]] };
   W.remotes.set(p.nid, e); ents.push(e); if (mine && W.tamedNid === p.nid) { W.tamedNid = 0; P.sel = e; } owBar();
 }
@@ -37258,7 +37597,9 @@ function owPetNews(p, t) {
   if (p.ph === 'treated') { P.task = null; if (p.cured && t) floater(t.x, t.y, 'cured', '#7ee08a'); if (p.msg) log(p.msg, p.amt || p.cured ? '#7ee08a' : undefined); return; }
   if (p.ph === 'lore') { if (!p.ok) return log('You can\'t think of anything you know offhand.', '#a8a8a8');
     const r = v => p.exact ? v : v + '±5', diet = { meat: 'eats meat', fish: 'eats fish', veg: 'grazes on plants', any: 'eats anything' }[p.diet] || 'cannot be fed';
-    log(`${cap1(p.name || nm)}: health ${p.hp}/${p.max}, STR ${r(p.str)}, DEX ${r(p.dex)}, armor ${p.armor}; ${diet}; ${p.min === null || p.min === undefined ? 'cannot be tamed' : 'tamable from ' + Number(p.min).toFixed(1)}${p.loyal !== undefined ? '; seems ' + loyaltyWord({ loyal: p.loyal }) : ''}${typeof p.grow === 'string' ? '; ' + p.grow : ''}.`, '#e8d8b0'); return; }
+    log(`${cap1(p.name || nm)}: health ${p.hp}/${p.max}, STR ${r(p.str)}, DEX ${r(p.dex)}, armor ${p.armor}; ${diet}; ${p.min === null || p.min === undefined ? 'cannot be tamed' : 'tamable from ' + Number(p.min).toFixed(1)}${p.loyal !== undefined ? '; seems ' + loyaltyWord({ loyal: p.loyal }) : ''}${typeof p.grow === 'string' ? '; ' + p.grow : ''}.`, '#e8d8b0');
+    if (typeof p.grade === 'string' && p.base) log(`Its build: ${p.grade}; it starts with health ${p.base.hp}, fighting ${p.base.atk}, defence ${p.base.def}, blows ${(p.base.dmg || []).join('-')}.`, '#e8d8b0');   // owner 12-19: its quality grade (SK.PET_QUALITY)
+    { const hl = t && SF_RAREHUES.lore(SF_RAREHUES.clean(t.type, t.hue)); if (hl) log(hl, '#ffe08a'); } return; }
   if (p.ph === 'herd') { if (!p.ok) return log('You don\'t seem to be able to persuade that to move.', '#a8a8a8'); if (t) floater(t.x, t.y, 'herded', '#c8e0ff'); log(`The ${MON[p.type] ? MON[p.type].n : 'animal'} is herded toward the spot.`, '#c8e0ff'); }
 }
 /* MP-05-07b: Treat, Feed, Animal Lore and Herding on the selected creature (the offline abilities pick by tap; online the selection
@@ -37479,6 +37820,8 @@ function owCounterAct(a, d) {
   if (a === 'notewrite') { const el = document.getElementById('notegold'), n = el ? Math.floor(+el.value) : 0; if (!(n >= SF.NOTE.MIN && n <= SF.NOTE.MAX)) return log(`A note is written for ${SF.goldText(SF.NOTE.MIN)} to ${SF.goldText(SF.NOTE.MAX)} gold.`, '#ffb070'); NOTE_UI.v = n; send({ op: 'note', qty: n }); try { snd('ui.page'); } catch (x) { } return; }   // UOR-1a: the server writes it from the bank
   if (a === 'stablein') { const nid = +d.p; if (Number.isSafeInteger(nid) && nid > 0) send({ op: 'stable', pet: nid }); return; }   // UOR-5a: the server checks the pet, the slots and the fee
   if (a === 'stableout') { if (typeof d.id === 'string' && d.id) send({ op: 'claim', row: d.id }); return; }
+  if (a === 'stabledeed') { if (typeof d.id === 'string' && d.id) send({ op: 'petdeed', row: d.id }); return; }   // owner 12-19: pet deeds
+  if (a === 'stabledeedout') { const sid = owSidOf(d.u); if (sid) send({ op: 'petclaim', item: sid }); return; }
   if (a === 'packbuy') { if (SF.SK.beastForSale(d.t)) send({ op: 'beast', itemDef: d.t }); return; }   // UOR-5c: the riding horse too   // UOR-5b: the server checks the gold and the follower place
   if (a === 'wotake') { send({ op: 'order', act: 'take' }); return; }   // SBX-3: the server works out the hour's offer and checks the hour
   if (a === 'wofill') { const sid = owSidOf(d.u); if (sid) send({ op: 'order', act: 'fill', item: sid }); return; }   // SBX-3: the server takes what fits, pays from the purse
