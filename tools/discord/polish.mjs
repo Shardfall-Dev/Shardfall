@@ -72,7 +72,8 @@ const soft = async (what, fn) => { try { return await fn(); } catch (e) { consol
     if (pinned.has(c.id)) { console.warn('WARN', c.name, 'is a server system channel, not deleted'); continue; }
     if (c.type === 0) {
       const msgs = await soft('read #' + c.name, () => api('GET', `/channels/${c.id}/messages?limit=50`)) || [];
-      const people = msgs.filter(m => !m.author.bot && m.type === 0);
+      const people = msgs.filter(m => !m.author.bot && m.type === 0 && m.author.id !== guild.owner_id);
+      if (msgs.length) console.log(`#${c.name} holds ${msgs.length} message(s):`, msgs.map(m => `${m.author.username}${m.author.id === guild.owner_id ? ' (owner)' : ''} ${m.timestamp.slice(0, 16)}`).join(', '));
       if (people.length) { console.warn('WARN', `#${c.name} has ${people.length} message(s) from people, not deleted`); continue; }
     }
     log(`delete Discord's starter channel ${c.name}`); await soft('delete ' + c.name, () => api('DELETE', `/channels/${c.id}`));
