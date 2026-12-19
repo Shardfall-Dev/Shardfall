@@ -122,6 +122,15 @@ with sync_playwright() as p:
   r = J("""() => { const S = __SF, P = S.P, st = S.storeyOf(P.x, P.y); return { st: st && st.id, can: S.canStand(P, P.x, P.y) }; }""")
   check(r['st'] == 'kingsrest' and r['can'], 'a save made upstairs loads upstairs, standing', r)
 
+  # 9. the storey-v1 kit art: the stair is the Blender piece for its direction, and every upper wall piece carries a joist band
+  r = J("""() => { const S = __SF, E = S.ENV_SPR, out = { kit: ['st_stair_x', 'st_stair_y', 'st_joist_x', 'st_joist_z', 'st_joist_x_b', 'st_joist_z_b', 'st_joist_c'].filter(k => !E[k]).length, dirs: [], bands: [] };
+    for (const st of S.STOREYS) { const d = st.stair && st.stair.dir; out.dirs.push([st.id, d, !!E['st_stair_' + d]]);
+      const walls = st.up.filter(q => /^(wall_|corner_)/.test(q.id)).length, joists = st.up.filter(q => /^st_joist_/.test(q.id)).length; out.bands.push([st.id, walls, joists]); }
+    return out; }""")
+  check(r['kit'] == 0, 'the storey-v1 kit is loaded (stair in both directions, joist bands, corner block)', r)
+  check(r['dirs'] and all(d[2] for d in r['dirs']), 'every stair has its Blender piece for its direction', r['dirs'])
+  check(r['bands'] and all(b[2] > 0 and b[2] <= b[1] for b in r['bands']) and all(b[2] == b[1] for b in r['bands'] if b[0] != 'kingsrest'), 'every outer upper wall and corner piece has a joist band under it (the inn\'s partition walls stand on the floor and have none)', r['bands'])
+
   if shots:
     os.makedirs(shots, exist_ok=True)
     for name, js in [('kingsrest_outside', "() => { const S = __SF, B = S.STOREYS.find(o => o.id === 'kingsrest').host; S.P.x = B.x + B.w / 2 + 2; S.P.y = B.y + B.h + 5; }"),

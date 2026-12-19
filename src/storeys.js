@@ -68,6 +68,9 @@ function storeyWalls(st) {
     let id = p.id; if (/_doorframe_/.test(id)) { const wi = id.replace('_doorframe_', '_window_'); id = ENV_SPR[wi] ? wi : id.replace('_doorframe', ''); if (!ENV_SPR[id]) id = id.replace(/_b$/, ''); }
     const q = place(id, p.x, p.y, { h: STOREY_H, d: p.d + .001, grp: p.grp, near: p.near }); q.up = 1; st.up.push(q);
     addSprCol(id.replace(/_b$/, ''), p.x + st.dx, p.y + st.dy);
+    // the floor-edge joist band (storey-v1 kit): the beam that carries the upper floor, at the foot of each upper wall piece, a little proud of it
+    const jm = /^wall_.*_(x|z)(_b)?$/.exec(p.id), jid = jm ? 'st_joist_' + jm[1] + (jm[2] || '') : /^corner_/.test(p.id) ? 'st_joist_c' : null;
+    if (jid && ENV_SPR[jid]) { const j = place(jid, p.x, p.y, { h: STOREY_H, d: p.d + .0015, grp: p.grp, near: p.near }); j.up = 1; st.up.push(j); }
   }
 }
 /* free ground-floor tile for the stair (no furniture, collider, station or door approach) */
@@ -203,11 +206,13 @@ function storeyLodgers(npc) {
       STOREY_LODGERS.push(e); npcArm(e); lifeResume(e); }
     break; }   // the King's Rest only, for now (one inn with guest rooms)
 }
-/* the wooden stair, drawn as stepped boxes (no art yet: a Blender stair piece can replace it, docs/design/BUILDING_SHAPES.md) */
+/* the wooden stair: the Blender piece st_stair_x / st_stair_y of the storey-v1 kit, or stepped boxes when the kit is not loaded */
 function drawStoreyStair(g, p) {
   const st = p.stair, s = st.stair; if (!s) return; const [s0, , s2] = s.t, n = 9, X = s.dir === 'x';
   const well = VIEW === st;   // upstairs: seen down the opening, clipped to it, out of the dark
   if (well) { g.save(); g.beginPath(); for (const k of st.hole) { const x = k % W, y = (k - x) / W, L = STOREY_PX; g.moveTo(SX(x, y), SY(x, y) - L); g.lineTo(SX(x + 1, y), SY(x + 1, y) - L); g.lineTo(SX(x + 1, y + 1), SY(x + 1, y + 1) - L); g.lineTo(SX(x, y + 1), SY(x, y + 1) - L); g.closePath(); } g.clip(); g.fillStyle = '#140d07'; g.fillRect(SX(s0[0], s2[1] + 2) - 64, SY(s0[0], s0[1]) - STOREY_PX - 40, 300, 200); }
+  const art = 'st_stair_' + s.dir;   // the Blender stair (storey-v1 kit), anchored at the top corner s0; the boxes below are the fallback
+  if (ENV_SPR[art]) { envDraw(g, art, s0[0], s0[1]); if (well) g.restore(); return; }
   const pt = (x, y, h) => [SX(x, y), SY(x, y) - h * HPX], poly = (pts, col) => { g.fillStyle = col; g.beginPath(); pts.forEach(([x, y, h], i) => { const [a, b] = pt(x, y, h); if (i) g.lineTo(a, b); else g.moveTo(a, b); }); g.closePath(); g.fill(); g.strokeStyle = 'rgba(30,18,8,.55)'; g.lineWidth = 1; g.stroke(); };
   for (let i = n - 1; i >= 0; i--) {   // the top step (furthest back) first
     const h = STOREY_H * (i + 1) / n;

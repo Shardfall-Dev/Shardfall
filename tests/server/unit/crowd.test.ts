@@ -7,9 +7,12 @@ import MV = require('../../../shared/movement');
 import P = require('../../../shared/protocol');
 import adapter = require('../../../shared/game-rules-adapter');
 import { loadTerrain } from '../../../server/src/world/terrain';
-import { World, type Actor } from '../../../server/src/world/world';
+import { World, numText, rowText, type Actor } from '../../../server/src/world/world';
 import { loadPopulation, worldClock, CLOCK_EPOCH_MS } from '../../../server/src/world/creatures';
 import { encodeState } from '../../../server/src/realtime/gateway';
+import { notoShort } from '../../../server/src/world/law';
+import { veilLeft } from '../../../server/src/world/veil';
+import GH = require('../../../shared/greenhand');
 import path = require('node:path');
 
 const ROOT = path.join(__dirname, '..', '..', '..'); const T = loadTerrain(ROOT); const W = T.world;
@@ -59,6 +62,20 @@ test('interest: a body moved far away in one go (a teleport) leaves the view, an
   assert.deepEqual(of(out, v, 'actor.enter').map(q => q.nid), [c.nid], 'resync announces what is in view again');
 });
 
+/* tick cost (2026-12-18): a viewer keeps the cells it knew every body of (Known.sVer) while their bodies stay put. A body the viewer
+   forgot (it walked off and the body left its view) must be shown again when it comes back, even though nothing in the body's cell
+   changed: forgetting it unsettles that cell */
+test('interest: a viewer that walks off and comes back is shown the bodies of an unchanged cell again', () => {
+  const { w, out } = world(); const p = openStrip(12);
+  const v = add(w, 'v', p.x, p.y), b = add(w, 'b', p.x + 3, p.y); w.step(); w.step(); out.length = 0;
+  v.s.x = p.x + 18; (w as any).place(v); w.step();   // 15 away: beyond the leave radius (14), its cell still in the square scanned
+  assert.deepEqual(of(out, v, 'actor.leave').map(q => q.nid), [b.nid]);
+  out.length = 0; v.s.x = p.x; (w as any).place(v); w.step();
+  assert.deepEqual(of(out, v, 'actor.enter').map(q => q.nid), [b.nid], 'shown again');
+  w.step(); out.length = 0; v.s.x = p.x + 18; w.step(); v.s.x = p.x + 1; w.step();   // settled again, then off and back without being placed (its cell stays)
+  assert.deepEqual(of(out, v, 'actor.leave').map(q => q.nid), [b.nid]); assert.deepEqual(of(out, v, 'actor.enter').map(q => q.nid), [b.nid]);
+});
+
 /* tick cost (crowd tick): the interest scan reads each grid cell from a snapshot made once a tick (CellView) and finds the leavers
    while it scans. This plays a busy random scene (walkers, teleports, hiding, a second realm, piles on the ground, joins and
    leaves) and checks, tick by tick and viewer by viewer, that what is sent is what the plain scan it replaced sends: the same
@@ -68,16 +85,27 @@ test('interest: the cell snapshots send exactly what the plain per-body scan sen
    such a cell is read without a realm or radius test per body (a cell shared with the second realm, or reaching past the radius,
    still takes the full test): the same scene there */
 test('interest: at the real view radius, cells wholly in view send exactly what the plain scan sent', () => snapshotsMatchPlain(P.VIEW_RADIUS, { leaves: 30 }));
-function snapshotsMatchPlain(RAD: number, min: { leaves: number }) {
+/* tick cost (200 players, 2026-12-18): a cell's snapshot reuses its list of bodies until one comes or goes, and a viewer keeps its
+   settled cells by their place in the square it is scanned over, carried over by cell when it walks into another square or a cell of
+   the square is made or emptied. A crowd spread wide (viewers crossing cells all the time, cells made and emptied, teleports far
+   off) with creatures hiding and showing in their cells: still exactly what the plain scan sends */
+test('interest: viewers crossing cells, cells made and emptied, creatures hiding: exactly what the plain scan sent', () => snapshotsMatchPlain(P.VIEW_RADIUS, { leaves: 30, spread: 140, hideCreatures: true }));
+test('interest: the same wide scene at a short view radius (most cells only partly in view)', () => snapshotsMatchPlain(12, { leaves: 100, spread: 140, hideCreatures: true }));
+function snapshotsMatchPlain(RAD: number, min: { leaves: number; spread?: number; hideCreatures?: boolean }) {
+  const SPREAD = min.spread || 40;
   const CELL = 16, LEAVE_MARGIN = 4, ENTER = 40;
   const w = new World(T, { viewRadius: RAD, creatures: { data: loadPopulation(ROOT, T), sim: adapter.loadSim(), clock: worldClock(adapter.loadSim(), () => CLOCK_EPOCH_MS), seed: 5 }, combat: { SF, seed: 9 } });
-  const out: [Actor, string, any][] = []; w.setSink((a, t, q) => out.push([a, t, q])); w.openRealm('anniabreen'); const p = openStrip(12);
+  /* tick cost (2026-12-18): the scan hands each state its move rows already joined as text (MOVES_TEXT); the gateway's text of every
+     state must still be exactly P.encode's, and every 'you' exactly what the spread-built selfPayload made */
+  let texts = 0; const out: [Actor, string, any][] = [];
+  w.setSink((a, t, q: any) => { out.push([a, t, q]); if (t === 'state') { assert.equal(encodeState(q, { seq: 5 }), P.encode('state', q, { seq: 5 })); assert.equal(JSON.stringify(q.you), JSON.stringify(spreadSelf(w, a))); texts++; } });
+  w.openRealm('anniabreen'); const p = openStrip(12);
   let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
   const grid: Map<number, Set<any>> = (w as any).grid;
-  for (let i = 0; i < 70; i++) (w as any).addRemains('anniabreen', { name: 'dropped items', items: [{ id: 'gold', qty: 1 }], x: p.x + rnd() * 40, y: p.y + rnd() * 6 - 3, sect: 0, life: 3600, pile: true });
+  for (let i = 0; i < 70; i++) (w as any).addRemains('anniabreen', { name: 'dropped items', items: [{ id: 'gold', qty: 1 }], x: p.x + rnd() * SPREAD, y: p.y + rnd() * 6 - 3, sect: 0, life: 3600, pile: true });
   const people: Actor[] = []; let made = 0;
   const join = () => { const id = 'p' + made++, realm = made % 7 === 0 ? 'elsewhere' : 'anniabreen';
-    people.push(w.add({ characterId: id, accountId: 'acc-' + id, realmId: realm, info: info(id), position: { x: p.x + rnd() * 40, y: p.y + rnd() * 2 }, stam: 50, ctx }).actor); };
+    people.push(w.add({ characterId: id, accountId: 'acc-' + id, realmId: realm, info: info(id), position: { x: p.x + rnd() * SPREAD, y: p.y + rnd() * 2 }, stam: 50, ctx }).actor); };
   for (let i = 0; i < 60; i++) join();
   const ref = new Map<Actor, Map<number, any>>();   // the plain scan's own known bodies, per viewer
   const R2 = RAD * RAD, L2 = (RAD + LEAVE_MARGIN) ** 2, span = Math.ceil((RAD + LEAVE_MARGIN) / CELL);
@@ -98,21 +126,73 @@ function snapshotsMatchPlain(RAD: number, min: { leaves: number }) {
     for (const [, o] of fresh) known.set(o.nid, o);
     return { enters: fresh.map(([, o]) => o.nid), moves, leaves: leaves.sort((a, b) => a - b) };
   };
-  let checked = 0, enters = 0, leaves = 0, moves = 0;
+  let checked = 0, enters = 0, leaves = 0, moves = 0, quiet = 0; let hides = 0;
+  /* whether a state is sent: as the text signature decided it before 2026-12-18 (World selfChanged keeps the values instead) */
+  const lastSig = new Map<Actor, string>();
+  const sigOf = (self: any) => `${self.x},${self.y},${self.sect},${Math.round(self.stam * 10)},${self.ack},${self.hp},${self.ghost},${self.armed},${self.war},${self.mana},${self.manaMax},${self.hid ? self.qs : -1},${self.gh ?? 0},${self.noto ?? ''}${self.cl ?? ''},${self.sh ?? 0}`;
   for (let t = 0; t < 160; t++) {
-    for (const a of people) if (rnd() < .8) { const d = rnd() * 6.283; w.input(a.characterId, [{ s: t, x: Math.cos(d), y: Math.sin(d), w: 1, r: rnd() < .3 }] as any); }
+    for (const a of people) if (rnd() < (a.nid % 6 === 0 ? .02 : .8)) { const d = rnd() * 6.283;   // a few mostly stand: a view with nothing new sends nothing
+      w.input(a.characterId, [{ s: t, x: Math.cos(d), y: Math.sin(d), w: 1, r: rnd() < .3 }] as any); }
     if (rnd() < .3) { const a = people[Math.floor(rnd() * people.length)]; a.hidden = !a.hidden; }   // hiding and showing
     if (rnd() < .1) { const a = people[Math.floor(rnd() * people.length)]; a.s.x += rnd() < .5 ? 30 : -30; (w as any).place(a); }   // a teleport
+    if (min.hideCreatures && rnd() < .3) {   // a creature in view hides or shows (MP-04-04c), staying in its cell
+      const cs: any[] = []; for (const g of grid.values()) for (const o of g) if (o.kind === 'creature' && Math.abs(o.s.x - p.x - SPREAD / 2) < SPREAD / 2 + RAD && Math.abs(o.s.y - p.y) < RAD) cs.push(o);
+      if (cs.length) { const c = cs[Math.floor(rnd() * cs.length)]; c.hidden = !c.hidden; hides++; }
+    }
     if (rnd() < .05) { const a = people.splice(Math.floor(rnd() * people.length), 1)[0]; w.remove(a.characterId); for (const k of ref.values()) k.delete(a.nid); ref.delete(a); }   // leaves the world (told at once)
     if (rnd() < .05) join();
     out.length = 0; w.step();
     for (const v of people) {
       const want = plain(v), got = { enters: of(out, v, 'actor.enter').map(q => q.nid), moves: (of(out, v, 'state').pop()?.moves || []).map((r: number[]) => r[0]), leaves: of(out, v, 'actor.leave').map(q => q.nid).sort((a, b) => a - b) };
-      assert.deepEqual(got, want, `tick ${t}, viewer ${v.characterId}`); checked++; enters += want.enters.length; leaves += want.leaves.length; moves += want.moves.length;
+      assert.deepEqual(got, want, `tick ${t}, viewer ${v.characterId}`); checked++;
+      const sent = of(out, v, 'state').pop(), sig = sigOf(sent ? sent.you : w.selfPayload(v));
+      const due = want.moves.length > 0 || sig !== lastSig.get(v) || w.tick % 20 === 0;
+      assert.equal(!!sent, due, `tick ${t}, viewer ${v.characterId}: a state is sent exactly when it was before`); if (sent) lastSig.set(v, sig); else quiet++; enters += want.enters.length; leaves += want.leaves.length; moves += want.moves.length;
     }
   }
+  assert.ok(texts > 7000 && quiet > (RAD > 20 ? -1 : 30), `${texts} states written, ${quiet} views with nothing to send`);   // at the real radius everyone sees a mover
+  if (min.hideCreatures) assert.ok(hides > 20, `${hides} creatures near the crowd hid or showed`);
   assert.ok(checked > 8000 && enters > 500 && leaves > min.leaves && moves > 5000, `a busy scene (${checked} views, ${enters} enters, ${leaves} leaves, ${moves} rows)`);
 }
+
+test('move rows: numText and rowText write exactly what JSON.stringify writes', () => {
+  let seed = 9; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648; let n = 0;
+  const r3 = (v: number) => Math.round(v * 1000) / 1000;
+  const fixed = [0, -0, 1, -1, 0.5, -0.5, 0.05, 0.005, 0.001, -0.001, 0.999, 0.1 + 0.2, 1 / 3, 2620.999, 1519.5, 1e9, -1e9, 1e9 + 0.5, 123456789.123, 9007199254740993, 1e15, 1e21, 1e-7, NaN, Infinity, -Infinity, Number.MAX_VALUE, Number.MIN_VALUE];
+  for (const v of fixed) { assert.equal(numText(v), JSON.stringify(v), String(v)); n++; }
+  for (let i = 0; i < 300000; i++) {
+    const scale = [1, 10, 100, 3000, 1e6, 1e9][i % 6], raw = (rnd() * 2 - 1) * scale, v = i % 5 === 4 ? raw : r3(raw);
+    assert.equal(numText(v), JSON.stringify(v), String(v)); n++;
+  }
+  for (let m = -3000; m <= 3000; m++) { const v = m / 1000; assert.equal(numText(v), JSON.stringify(v)); n++; }
+  for (const row of [[7, 1.5, -2.25, 3, 0.125], [8, 0, -0, 0, 0], [1, NaN, 2, undefined as any, 3], [12, 2619.999, 1519.001, 7, 6.5]]) assert.equal(rowText(row), JSON.stringify(row));
+  assert.ok(n > 300000);
+});
+
+/* World.selfPayload as it was written before 2026-12-18 (from spread pieces): the reference for the field-by-field one */
+function spreadSelf(w: World, a: Actor) { const W = w as any, SFx = W.SF; return { nid: a.nid, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, stam: a.s.stam, stamMax: a.ctx.stamMax, ack: a.acked, t: a.s.t, ld: a.s.lastDrain, sc: a.s.sc ?? 0, ...(a.s.sl && a.s.sl > (a.s.t || 0) ? { sl: a.s.sl } : {}),
+  hp: Math.ceil(a.hp), hpMax: a.ch ? SFx.maxHp(a.ch) : 0, ghost: a.ghost, armed: a.armed, war: a.war, ...(GH.active(a.gh) ? { gh: Math.ceil(GH.left(a.gh) / 60) } : {}), ...(a.guide ? { gd: 1 } : {}),
+  ...(a.noto && a.noto !== 'innocent' ? { noto: notoShort(a.noto), ...(a.noto === 'criminal' ? { cl: Math.ceil(W.lawOf(a.realmId).flagLeft(a.characterId, w.now)) } : {}) } : {}),
+  mana: Math.floor(a.mana), manaMax: a.ch ? SFx.maxMana(a.ch) : 0, ...(a.ship ? { sh: a.ship } : {}), ...(a.ch && a.ch.mount ? { rd: a.ch.mount } : {}), ...(a.hidden ? { hid: true, qs: a.quiet ? Math.max(0, a.quiet.left) : 0, ...(a.veil ? { iv: veilLeft(a.veil, w.now) } : {}) } : {}) }; }
+
+test('selfPayload: built field by field, the same fields in the same order as the spread-built one, in every state a character can be in', () => {
+  const w = new World(T, { viewRadius: 10, combat: { SF, seed: 9 } }); const p = openStrip(12);
+  const a = w.add({ characterId: 'me', accountId: 'acc-me', realmId: 'anniabreen', info: info('me'), position: { x: p.x, y: p.y }, stam: 50, ctx, ch: ch(), greenhand: { s: 600 } } as any).actor as any;
+  const b = add(w, 'bare', p.x + 2, p.y) as any;
+  let seed = 5; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648; let n = 0;
+  for (let i = 0; i < 400; i++) {
+    for (const x of [a, b]) {
+      x.s.sl = rnd() < .3 ? (x.s.t || 0) + rnd() * 4 - 1 : undefined; x.guide = rnd() < .2; x.noto = ['innocent', 'criminal', 'murderer', undefined][Math.floor(rnd() * 4)];
+      x.ship = rnd() < .2 ? 40 + i : undefined; if (x.ch) x.ch.mount = rnd() < .3 ? 'horse' : undefined;
+      x.hidden = rnd() < .3; x.quiet = rnd() < .5 ? { left: Math.floor(rnd() * 20) - 2 } : null; x.veil = x.hidden && rnd() < .5 ? { until: w.now + rnd() * 30 } : null;
+      x.ghost = rnd() < .1; x.war = rnd() < .5; x.armed = Math.floor(rnd() * 3); x.hp = rnd() * 60; x.mana = rnd() * 40;
+      const got = w.selfPayload(x), want = spreadSelf(w, x);
+      assert.deepEqual(Object.keys(got), Object.keys(want)); assert.equal(JSON.stringify(got), JSON.stringify(want)); n++;
+    }
+    w.step();
+  }
+  assert.ok(n === 800);
+});
 
 /* tick cost (200 players, 2026-12-17): the creatures that step each tick (activeCreatures) are found once per grid cell the characters
    stand in, with a mark per cell instead of a set; they must be the same creatures in the same order as the plain walk (the order

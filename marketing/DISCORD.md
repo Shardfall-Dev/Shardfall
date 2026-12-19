@@ -8,6 +8,17 @@ server, the bot or any account. The channel list in
 
 ---
 
+## Status (2026-12-19)
+
+The server exists (id `1583650437079375986`, owner Asmax) and is built: roles, channels, Community, AutoMod, onboarding with four
+questions, rules screening (8 rules), slow mode, raid and DM-spam alerts to `#mod-log`, server description and join messages in
+`#general`. Permanent invite: **https://discord.gg/g5gNRxPzNM**. The bot is named "Anniabreen" and **stays in the server**: it also posts
+every website news dispatch into `#dev-log` through a webhook it makes itself ("Royal Dispatches"; `tools/site/news_discord.js`,
+workflow `news-discord.yml`), so B8 below no longer applies. The look pass (A13) runs with the workflow's **polish** box
+(`tools/discord/polish.mjs` + `polish.json`). What still needs the owner is listed in B7.
+
+---
+
 ## Part A: the plan
 
 ### A1. What the server is for
@@ -197,9 +208,8 @@ the website, and the website points to Discord.
 
 ### A11. Links with the website and the game
 
-- **Website**: the Community page (`site/content/pages/community.md`) gets the permanent invite once the server exists, replacing
-  "A public community chat or forum: planned, not created". The site's footer gets a Discord icon link. Until then no link is shown
-  (website rule: no links that are not real).
+- **Website**: the Community page and the FAQ carry the permanent invite https://discord.gg/g5gNRxPzNM, and the footer links to it.
+  Videos and captions still say "Visit anniabreen.com" (owner, 2026-12-18): the site is the one address we advertise.
 - **Discord sign-in for game accounts** ([PR #588](https://github.com/Shardfall-Dev/Shardfall/pull/588), open): players can sign in
   to their game account with Discord. That is a Discord *application* (OAuth) and is separate from the *server*: signing in does not
   join the server and does not read it. Keep them separate at launch. Later options (owner call, not built): offer a "join our
@@ -213,6 +223,25 @@ the website, and the website points to Discord.
 
 Joins per day and from which invite (Server Insights), members still there after 7 days, messages per active member, bug reports
 that became fixes, playtest sign-ups. Into the weekly report ([ANALYTICS.md](ANALYTICS.md)).
+
+### A13. Look and closed channels (`tools/discord/polish.json`)
+
+- **Look.** Categories and channels carry an emblem (`📜│rules`, `💬│general`, `🍺 Tavern`) and a topic in the game's voice. `#welcome`,
+  `#rules` and `#faq` hold embed posts in the gold game colour (`#c9a24a`) under painted header banners (`marketing/discord/header-*.jpg`,
+  cut from the Instagram triptych painting), one field per rule or question, pinned. Re-running replaces only the bot's own posts.
+  Every later bot post (news, patch notes) uses the same colour. The scripts find channels by their plain name, so emblems may change.
+- **Closed until people come.** A server of empty rooms looks dead, so these are hidden from `@everyone` (Developer and Moderator still
+  see them, nothing is deleted). Open one by removing the `@everyone` "View channel" deny in its permissions, and take it out of
+  `closed.channels` in `polish.json`:
+
+| Channel | Open when |
+|---|---|
+| `#pvp-and-the-law`, `#crafting-and-trade`, `#lore-and-tales` | about 50 members, or when `#general` gets several threads on one of them a day |
+| `#guild-recruitment`, `#events`, voice `Guild Hall 1/2`, stage `Town Square` | about 150 members, or when the first guilds form / the first event is planned |
+| `#playtests`, `#playtest-feedback` | the day the first closed playtest is announced |
+| `#support` | once Ticket Tool (B9 step 24) has its panel in it |
+
+Open at launch day at the latest: everything but the staff category.
 
 ---
 
@@ -254,10 +283,10 @@ onboarding, AutoMod, first posts); you do what only the owner can: create the se
 ### B7. Finish by hand (10 minutes)
 - [ ] 15. Server Settings → **Safety Setup**: turn on **Require 2FA for moderator actions**, **raid protection** and **DM spam** alerts; alerts
   channel `#mod-log`. (Discord allows these only to the owner.)
-- [ ] 16. Server Settings → **Safety Setup → Rules Screening** (members accept the rules before speaking): paste the rules from `#rules`.
+- [x] 16. (done by the script, 2026-12-19) Server Settings → **Safety Setup → Rules Screening** (members accept the rules before speaking): paste the rules from `#rules`.
 - [ ] 17. Server Settings → **Onboarding**: check the four questions and the Server Guide; add the welcome sign "Welcome to Anniabreen. Read the
   rules, pick what you enjoy, and say hello in #general." and the to-dos (read #rules, say hello in #general, read #faq). Turn it on if it is not.
-- [ ] 18. `#welcome` → **Invite People** → **Edit invite link** → Expire **Never**, Max uses **No limit** → **Generate** → copy. Send this link to
+- [x] 18. (done by the script: https://discord.gg/g5gNRxPzNM) `#welcome` → **Invite People** → **Edit invite link** → Expire **Never**, Max uses **No limit** → **Generate** → copy. Send this link to
   Claude in the project: it goes on the website Community page, video descriptions and bios.
 - [ ] 19. Right-click your own name in the member list → **Roles** → give yourself **Developer**. Invite one trusted person as **Moderator**
   (ask them to turn on 2FA).
