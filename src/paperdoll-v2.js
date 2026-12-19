@@ -40,7 +40,7 @@ function pd2Plan(equip, T) {
   if (q.belt) put('belt', 'belt_belt', q.belt);
   if (q.robe) put('robe', 'outfit_robe', q.robe);
   if (q.tunic) put('tunic', 'outfit_tabard', q.tunic);
-  if (q.cloak) put('cloak_back', 'outfit_cloak', q.cloak);   // a draped cape rendered with the body held out: it hangs behind the figure, drawn under the base
+  if (q.cloak) put('cloak_back', q.cloak.id === 'cape' ? 'cape_cape' : 'outfit_cloak', q.cloak);   // the back cape has its own render (HERO3D.capes); the hooded cloak keeps the old draped one, rendered with the body held out: it hangs behind the figure, drawn under the base
   if (q.neck) put('neck', H.necks && H.necks[q.neck.id] ? 'neck_' + H.necks[q.neck.id] : null, q.neck);
   if (q.head) put('head', H.helmets && H.helmets[q.head.id] ? 'helm_' + H.helmets[q.head.id] : null, q.head);
   const two = q.weapon && EQ.twoHanded(q.weapon);
@@ -118,7 +118,7 @@ function pd2Compose(ch, onReady) {
   const base = S.body ? pd2Base(b, look, helm, onReady) : null; if (S.body && !base) return null;
   const L0 = ch.look, own = h => !(typeof h === 'string' && /^#[0-9a-f]{6}$/i.test(h));
   const cl = o => !o.it || !L0 || !SF.GEAR || !own(o.it.dye) ? o.it   // a player's undyed cloak and shirt in the creator's colours, as the world figure draws them (h3Whole, h3ClothTint); NPC looks carry their own hexes and keep theirs
-    : o.it.id === 'cloak' && !L0.cloakHex ? Object.assign({}, o.it, { dye: SF.GEAR.cloakHex(L0) }) : o.it.id === 'shirt' && !L0.clothHex ? Object.assign({}, o.it, { dye: SF.GEAR.clothHex(L0) }) : o.it;
+    : (o.it.id === 'cloak' || o.it.id === 'cape') && !L0.cloakHex ? Object.assign({}, o.it, { dye: SF.GEAR.cloakHex(L0) }) : o.it.id === 'shirt' && !L0.clothHex ? Object.assign({}, o.it, { dye: SF.GEAR.clothHex(L0) }) : o.it;
   const hits = [], draw = o => { const L = S.T[o.k], lc = pd2LayerCanvas(L, o.k, cl(o)); g.drawImage(lc, L.x, L.y); if (o.it) hits.push({ it: o.it, cv: lc, x: L.x, y: L.y }); };
   for (const o of plan.layers) if (o.under) draw(o);   // behind the body (a cloak)
   if (base) g.drawImage(base, 0, 0);

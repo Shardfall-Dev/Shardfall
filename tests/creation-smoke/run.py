@@ -257,13 +257,13 @@ with sync_playwright() as p:
     RED = "(() => { const c = document.querySelector('#ccsprite'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let r = 0; for (let i = 0; i < d.length; i += 4) if (d[i+3] > 100 && d[i] > d[i+1] + 40 && d[i] > d[i+2] + 30) r++; return r; })()"
     pg.click('[data-c=look][data-k=cloak][data-v=none]'); pg.wait_for_timeout(1500); r0 = pg.evaluate(RED)
     pg.click('[data-c=look][data-k=cloak][data-v=crimson]')
-    try: pg.wait_for_function(RED + " > 400", timeout=15000); r1 = pg.evaluate(RED)
+    try: pg.wait_for_function(RED + " > 150", timeout=15000); r1 = pg.evaluate(RED)
     except Exception: r1 = pg.evaluate(RED)
-    check(r1 > 400 and r1 > 5 * max(1, r0), 'creator preview: the crimson cloak is worn and drawn crimson (No cloak: none)', [r0, r1])
+    check(r1 > 150 and r1 > 3 * max(1, r0), 'creator preview: the crimson cape is worn and drawn crimson (No cloak: none)', [r0, r1])
     for s in range(3): pg.click('[data-c=next]'); pg.wait_for_timeout(150)
     pg.click('[data-c=go]'); pg.wait_for_function('window.__SF && __SF.P'); pg.wait_for_timeout(500)
     w = pg.evaluate("(() => { const S = __SF, q = S.P.equip.cloak, w = S.h3Whole(); return { cloak: q && q.id, look: S.P.look.cloak, job: w && w.job, mode: w && w.mode, hex: w && w.shirt }; })()")
-    check(w == {'cloak': 'cloak', 'look': 'crimson', 'job': 'outfit_cloak', 'mode': 'cloak', 'hex': '#8a2a2a'}, 'created: the cloak is worn and the world figure draws it in crimson', w)
+    check(w == {'cloak': 'cape', 'look': 'crimson', 'job': None, 'mode': None, 'hex': None}, 'created: the cape is worn (not the hooded whole-outfit sheet; src/cape.js draws it in crimson)', w)
     b.close()
 
 print('ALL PASS' if not fails else f'{len(fails)} FAILED'); sys.exit(1 if fails else 0)

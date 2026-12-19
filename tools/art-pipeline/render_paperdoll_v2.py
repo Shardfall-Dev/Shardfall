@@ -43,6 +43,7 @@ def main():
             for p in sorted({os.path.basename(f)[len(sex) + 1:-6] for d in dirs for f in glob.glob(os.path.join(d, sex + '_helm_*.blend'))}):
                 job(p, p, [{'name': p, 'show': ['head'], 'hold': ['body']}])
             for p in ('leather_gorget', 'plate_gorget', 'studded_gorget'): job('neck_' + p, 'neck_' + p, [{'name': 'neck_' + p, 'show': ['neck'], 'hold': ['body']}])
+            job('cape_cape', 'cape_cape', [{'name': 'cape_cape', 'show': ['cloak'], 'hold': ['body']}])   # the back cape (make_gear_piece.py cape), neutral grey: the game dyes it
             job('belt_belt', 'belt_belt', [{'name': 'belt_belt', 'show': ['belt'], 'hold': ['body']}])
             for s in SETS + ['common', 'work']:
                 job('piece_' + s, 'piece_' + s, [{'name': 'piece_%s_%s' % (s, sl), 'show': [sl], 'hold': [] if sl in ('legs', 'hands') else ['core'], 'drop': [] if (s == 'chain' and sl == 'hands') else ['cuffs']}
@@ -123,7 +124,7 @@ def masks(out):
         if name.startswith('jewel_'): metal = a & (s < .3)   # the band and chain take the metal tint; the gem keeps its colour
         elif name.startswith('weapon_'): metal = a & (s < .22)
         elif name.startswith('shield_'): metal = a & (s < .25)
-        elif any(t in name for t in ('common', 'work', 'robe', 'cloak', 'tabard', 'cloth_')): cloth = rest if not name.endswith('_feet') else a & False
+        elif any(t in name for t in ('common', 'work', 'robe', 'cloak', 'cape_', 'tabard', 'cloth_')): cloth = rest if not name.endswith('_feet') else a & False
         elif name not in ('body', 'belt_belt') and not name.startswith(('piece_boots', 'piece_shoes')): metal = rest
         for suffix, m in (('_metal', metal), ('_cloth', cloth), ('_skin', skin)): Image.fromarray((m * 255).astype('uint8')).save(os.path.join(out, name + suffix + '.png'))
         n += 1

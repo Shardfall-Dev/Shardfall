@@ -72,7 +72,7 @@ const CCS = { cv: null };
 // the cloak the starter kit gives (CR.kit): worn in the preview too, so the colour picked shows on the traveller ('No cloak': none)
 // the paper doll paints worn items on a bare body: the starter clothes the kit gives (CR.kit) and the cloak
 const ccKitEquip = look => { if (!CCS.kit) CCS.kit = { shirt: SF.EQ.make('shirt', { origin: 'npc' }), trousers: SF.EQ.make('trousers', { origin: 'npc' }), feet: SF.EQ.make('shoes', { origin: 'npc' }) }; return Object.assign({}, CCS.kit, ccCloakEquip(look)); };
-const ccCloakEquip = look => { if (!look || !look.cloak || look.cloak === 'none') return {}; if (!CCS.cloak) CCS.cloak = SF.EQ.make('cloak', { origin: 'npc' }); return { cloak: CCS.cloak }; };
+const ccCloakEquip = look => { if (!look || !look.cloak || look.cloak === 'none') return {}; if (!CCS.cloak) CCS.cloak = SF.EQ.make('cape', { origin: 'npc' }); return { cloak: CCS.cloak }; };
 function ccSpriteFrame(cv, t) {
   const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); g.imageSmoothingEnabled = false;
   if (H3.off || typeof HERO3D === 'undefined') return;
