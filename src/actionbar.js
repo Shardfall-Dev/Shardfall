@@ -4,10 +4,17 @@
    traded. Pressing a slot (mouse, touch or key) runs inputRun('slot:N') in src/keys.js, the one resolver every input uses, offline and online.
    Layout choices (scale, position, lock, hiding empty slots, compact) belong to this device and character (localStorage), not to the save.
    The round three-slot bar stays in the page (hidden) because older code and the gamepad still address it; the page buttons are not shown. */
-const ABX = { pref: null, key: null, sig: [], pend: -1, tipEl: null, pickEl: null, pickSlot: -1, drag: -1, last: 0, page: 0 };   // page: which six slots a folded phone bar shows (0: 1-6, 1: 7-12)
+const ABX = { pref: null, key: null, sig: [], pend: -1, bars: [], bpref: null, bkey: null, setBar: 0, move: false, tipEl: null, pickEl: null, pickSlot: -1, drag: -1, last: 0, page: 0 };   // page: which six slots a folded phone bar shows (0: 1-6, 1: 7-12)
 const AB_ACT_ITEM = { bandother: 'bandage', firstaid: 'bandage' };   // abilities drawn with an item's own icon until they have art of their own
-const AB_DEF = { scale: 1, dx: 0, dy: 0, lock: false, hideEmpty: false, compact: false };
+const AB_DEF = { scale: 1, dx: 0, dy: 0, lock: false, hideEmpty: false, compact: false, gap: 3 };
 const AB_SCALES = [.7, .85, 1, 1.15, 1.3, 1.5];
+/* the extra bars (owner, 2026-12-19: "like in WoW, you can choose one, two, three, horizontal or vertical"; "in bar settings you choose which one,
+   what spacing and what size"; "then move around"): bars 2, 3 and 4, twelve slots each, P.hotbar[12..47] (kept by the server like the main
+   bar's twelve). Each is shown or not, horizontal or vertical, has its own size and spacing and goes anywhere on the screen (Move bars).
+   Their keys are slot:13 .. slot:48, unbound until the player binds them (Quick Bind, or Options, Keys). Layout: this device and character. */
+const AB_GAPS = [0, 1, 2, 3, 4, 6, 8, 10, 12];
+const AB_XDEF = [{ on: false, o: 'h', scale: 1, gap: 3, x: null, y: null }, { on: false, o: 'v', scale: 1, gap: 3, x: null, y: null }, { on: false, o: 'v', scale: 1, gap: 3, x: null, y: null }];
+const abSlotName = i => i < HOTBAR_SLOTS ? 'Slot ' + (i + 1) : 'Bar ' + (Math.floor(i / HOTBAR_SLOTS) + 1) + ' slot ' + (i % HOTBAR_SLOTS + 1);
 const AB_FALLBACK = { hide: 'Hide', track: 'Track', meditate: 'Meditate', brace: 'Brace' };
 const AB_DESC = { bandage: 'Bandage yourself. Needs a bandage in your backpack.', bandother: 'Bandage an ally or a pet.', hide: 'Try to hide from sight.', track: 'Look for creatures nearby.', meditate: 'Sit and recover mana.', tame: 'Pick a creature to tame.', lore: 'Pick a creature to study.' };
 
@@ -15,10 +22,19 @@ function abKey() { return P ? 'shardfall.abar.v1.' + String(P.charId || P.name |
 function abPref() {
   const k = abKey(); if (!k) return Object.assign({}, AB_DEF); if (ABX.pref && ABX.key === k) return ABX.pref;
   ABX.key = k; ABX.pref = Object.assign({}, AB_DEF);
-  try { const o = JSON.parse(localStorage.getItem(k) || 'null'); if (o && o.v === 1 && o.p && typeof o.p === 'object') { const p = o.p; if (AB_SCALES.includes(p.scale)) ABX.pref.scale = p.scale; if (Number.isFinite(p.dx)) ABX.pref.dx = Math.round(p.dx); if (Number.isFinite(p.dy)) ABX.pref.dy = Math.round(p.dy); for (const f of ['lock', 'hideEmpty', 'compact']) ABX.pref[f] = p[f] === true; } } catch (_) { }
+  try { const o = JSON.parse(localStorage.getItem(k) || 'null'); if (o && o.v === 1 && o.p && typeof o.p === 'object') { const p = o.p; if (AB_SCALES.includes(p.scale)) ABX.pref.scale = p.scale; if (Number.isFinite(p.dx)) ABX.pref.dx = Math.round(p.dx); if (Number.isFinite(p.dy)) ABX.pref.dy = Math.round(p.dy); for (const f of ['lock', 'hideEmpty', 'compact']) ABX.pref[f] = p[f] === true; if (AB_GAPS.includes(p.gap)) ABX.pref.gap = p.gap; } } catch (_) { }
   return ABX.pref;
 }
 function abSavePref() { const k = abKey(); if (!k || !ABX.pref) return; try { localStorage.setItem(k, JSON.stringify({ v: 1, p: ABX.pref })); } catch (_) { log('This browser would not save the action bar layout (storage full or blocked). It works until you reload.', '#ffb070'); } }
+function abXPref() {   // the extra bars' layout: [bar 2, bar 3, bar 4]
+  const k = abKey() ? abKey().replace('.abar.v1.', '.abars.v1.') : null; if (!k) return AB_XDEF.map(d => Object.assign({}, d)); if (ABX.bpref && ABX.bkey === k) return ABX.bpref;
+  ABX.bkey = k; ABX.bpref = AB_XDEF.map(d => Object.assign({}, d));
+  try { const o = JSON.parse(localStorage.getItem(k) || 'null'); if (o && o.v === 1 && Array.isArray(o.bars)) o.bars.slice(0, 3).forEach((b, n) => { if (!b || typeof b !== 'object') return; const q = ABX.bpref[n];
+    q.on = b.on === true; if (b.o === 'h' || b.o === 'v') q.o = b.o; if (AB_SCALES.includes(b.scale)) q.scale = b.scale; if (AB_GAPS.includes(b.gap)) q.gap = b.gap;
+    for (const f of ['x', 'y']) if (Number.isFinite(b[f])) q[f] = Math.max(0, Math.min(8000, Math.round(b[f]))); }); } catch (_) { }
+  return ABX.bpref;
+}
+function abXSave() { const k = abKey() ? abKey().replace('.abar.v1.', '.abars.v1.') : null; if (!k || !ABX.bpref) return; try { localStorage.setItem(k, JSON.stringify({ v: 1, bars: ABX.bpref })); } catch (_) { log('This browser would not save the action bar layout (storage full or blocked). It works until you reload.', '#ffb070'); } }
 const abPhone = () => VW < 900 && VH < 520;   // a phone held sideways: smaller slots so the bar fits between the stick and the buttons
 
 /* what a slot shows and says: one description per entry, shared by the picture, the tooltip and the state classes */
@@ -56,7 +72,7 @@ function abInfo(s) {
   }
   o.name = '?'; o.flags.push('missing'); return o;
 }
-const abKeyLabel = i => { const v = kbKeyOf('slot:' + (i + 1), KB_SLOT_KEYS[i]); return v ? kbLabel(v) : ''; };
+const abKeyLabel = i => { const v = kbKeyOf('slot:' + (i + 1), KB_SLOT_KEYS[i] || null); return v ? kbLabel(v) : ''; };
 
 /* ---------- building and drawing ---------- */
 function abBuild() {
@@ -65,7 +81,7 @@ function abBuild() {
   css.textContent = `#abar{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 8px);z-index:9;display:flex;align-items:flex-end;gap:5px;transform-origin:50% 100%;transform:translate(calc(-50% + var(--abx,0px)),var(--aby,0px)) scale(var(--abs,1));pointer-events:none;padding:4px 6px;border-radius:7px;background:linear-gradient(rgba(30,18,8,.55),rgba(12,7,3,.75));border:1px solid #120b05;box-shadow:0 0 0 1px #8c6b33,0 0 0 3px #1e1209,0 3px 10px rgba(0,0,0,.65)}
 #abar>*{pointer-events:auto}#abar[hidden]{display:none}
 body.online:not(.online-items) #abar{display:none}
-.abrow{display:flex;gap:3px}
+.abrow{display:flex;gap:var(--abgap,3px)}
 .abs{position:relative;width:44px;height:44px;padding:0;overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;-webkit-touch-callout:none;user-select:none;font:600 10px/1.05 var(--px)}
 .abs.empty{opacity:.55;background-blend-mode:multiply}
 .abs.hide{display:none}
@@ -111,16 +127,32 @@ body.online:not(.online-items) #abar{display:none}
 #abar.fold{align-items:center}#abar.fold .abs.pgoff{display:none}
 #abar.fold .abtg{display:flex;position:static;order:-1;margin-right:3px}#abar.fold .abtool{flex-direction:row;width:auto;min-height:0;gap:3px}
 #abar.fold .abtool button{width:40px;height:44px;font-size:15px}#abar.fold .abtool .grip{display:none}#abar.fold .abtool .flip{display:block;font:700 11px/1.05 var(--px)}
-.slot,#b-page{display:none!important}`;
+.slot,#b-page{display:none!important}
+.abx{position:fixed;left:0;top:0;z-index:9;display:flex;padding:4px;border-radius:7px;transform-origin:0 0;transform:scale(var(--abs,1));pointer-events:none;background:linear-gradient(rgba(30,18,8,.55),rgba(12,7,3,.75));border:1px solid #120b05;box-shadow:0 0 0 1px #8c6b33,0 0 0 3px #1e1209,0 3px 10px rgba(0,0,0,.65)}
+.abx>*{pointer-events:auto}.abx[hidden]{display:none}body.online:not(.online-items) .abx{display:none}
+.abx.v .abrow{flex-direction:column}.abx.abhl,#abar.abhl{box-shadow:0 0 0 2px #ffd060,0 0 0 4px #1e1209,0 0 16px rgba(255,208,96,.6)}
+.abmv{display:none;position:absolute;inset:-3px;z-index:3;border:2px dashed #ffd060;border-radius:8px;background:rgba(60,40,10,.6);color:#fff3c8;font:700 13px var(--px);align-items:center;justify-content:center;cursor:move;touch-action:none;text-shadow:0 1px 2px #000;pointer-events:auto}
+body.abmove .abmv{display:flex}.abx.v .abmv{writing-mode:vertical-rl}
+#abmovebar{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);z-index:62;display:flex;gap:8px;align-items:center;padding:8px 10px;border-radius:7px;background:linear-gradient(rgba(30,18,8,.96),rgba(12,7,3,.98));border:1px solid #120b05;box-shadow:0 0 0 1px #8c6b33,0 6px 16px rgba(0,0,0,.7);color:#efe3c3;font:13px var(--wsans,system-ui)}
+#abmovebar button{min-height:34px;padding:0 12px;border-radius:4px;border:1px solid #6b5230;background:#2c1d10;color:#f2dfa8;font:12px var(--px);cursor:pointer}
+#abmenu .abset button[aria-selected=true],#abmenu .abset button[aria-pressed=true]{background:#5a4a1a;box-shadow:0 0 0 1px #ffd060;color:#fff3c8}
+#abmenu .abset.abbars button{flex:1 1 0;min-width:0}#abmenu .abv{margin:6px 0 0;font:700 10px var(--px);letter-spacing:.06em;text-transform:uppercase;color:#a8977a}`;
   document.head.appendChild(css);
   const el = document.createElement('div'); el.id = 'abar'; el.setAttribute('role', 'toolbar'); el.setAttribute('aria-label', 'Action bar, keys 1 to 0, minus and equals'); el.hidden = true;
   let h = '<div class="abrow">'; for (let i = 0; i < HOTBAR_SLOTS; i++) h += `<button type="button" class="abs empty" data-i="${i}" data-drop="abar:${i}" draggable="true"><span class="abi"></span><span class="abk"></span><span class="abq"></span><span class="abc" hidden></span><span class="abt"></span></button>`;
   h += '</div><div class="abtool"><button type="button" class="grip" aria-label="Move the action bar (drag)" title="Drag to move the bar">⠿</button><button type="button" class="flip" aria-label="Show slots 7 to 12" title="Other six slots">7–12</button><button type="button" class="cfg" aria-label="Action bar settings" title="Settings" aria-haspopup="dialog">⚙</button></div>';
+  h += '<div class="abmv" aria-hidden="true">Bar 1</div>';   // Move bars: drag the bar by this cover
   h += '<div class="abtg" role="group" aria-label="Targets (touch)"><button type="button" data-tg="tgt:last" aria-label="Last target">Last</button><button type="button" data-tg="tgt:current" aria-label="Target current selection">Target</button><button type="button" data-tg="tgt:self" aria-label="Target yourself">Self</button></div>';
   el.innerHTML = h; document.body.appendChild(el); ABX.el = el;
-  ABX.slots = [...el.querySelectorAll('.abs')]; ABX.sig = new Array(HOTBAR_SLOTS).fill(null);
+  const btn = i => `<button type="button" class="abs empty" data-i="${i}" data-drop="abar:${i}" draggable="true"><span class="abi"></span><span class="abk"></span><span class="abq"></span><span class="abc" hidden></span><span class="abt"></span></button>`;
+  for (let b = 1; b < HOTBAR_BARS; b++) {   // bars 2, 3 and 4: the same slots, P.hotbar[12 b .. 12 b + 11]
+    const x = document.createElement('div'); x.id = 'abar' + (b + 1); x.className = 'abx'; x.dataset.bar = String(b); x.setAttribute('role', 'toolbar'); x.setAttribute('aria-label', 'Action bar ' + (b + 1)); x.hidden = true;
+    let hx = '<div class="abrow">'; for (let k = 0; k < HOTBAR_SLOTS; k++) hx += btn(b * HOTBAR_SLOTS + k); x.innerHTML = hx + `</div><div class="abmv" aria-hidden="true">Bar ${b + 1}</div>`;
+    document.body.appendChild(x); ABX.bars.push(x);
+  }
+  ABX.slots = [...el.querySelectorAll('.abs'), ...ABX.bars.flatMap(x => [...x.querySelectorAll('.abs')])]; ABX.sig = new Array(ABX.slots.length).fill(null);
   const tip = document.createElement('div'); tip.id = 'abtip'; tip.hidden = true; document.body.appendChild(tip); ABX.tipEl = tip;
-  abWire(el); return el;
+  abWire(el); ABX.bars.forEach(x => abWire(x)); return el;
 }
 
 /* A phone or tablet (touch, or a screen the single row would not fit): two rows of six, slots of at least 44 px, kept clear of the Attack cluster,
@@ -166,17 +198,42 @@ function abApplyLayout() {
     }
     ABX.nat = w; document.documentElement.style.setProperty('--abh', Math.round(h * s) + 'px');
   }
-  ABX.slots.forEach((b, i) => { const empty = !P.hotbar[i]; b.classList.toggle('hide', p.hideEmpty && empty && ABX.pend !== i && ABX.pickSlot !== i && !ABX.addOpen); });
+  ABX.slots.forEach((b, i) => { const empty = !P.hotbar[i]; b.classList.toggle('hide', p.hideEmpty && empty && ABX.pend !== i && ABX.pickSlot !== i && !ABX.addOpen && !ABX.move); });
   abPageShow();
   el.querySelector('.grip').hidden = p.lock; el.querySelector('.grip').disabled = p.lock;
+  el.style.setProperty('--abgap', p.gap + 'px');
+  abLayoutX();
+}
+/* the extra bars: each where the player put it (kept on the screen), or, the first time, a horizontal bar above the main bar and the vertical
+   ones down the right side, below the minimap. A phone held sideways shows the main bar only (there is no room). */
+function abLayoutX() {
+  if (!ABX.bars.length) return; const xp = abXPref(), vw = VW || innerWidth, vh = VH || innerHeight, main = ABX.el, off = main.hidden || abPhone();
+  const mr = off ? null : main.getBoundingClientRect(), tr = abVisRect('#topr'), act = abVisRect('#act'), top = tr ? tr.bottom + 8 : 60; let hy = mr ? mr.top - 26 : vh - 90, vx = vw - 8, low = false;
+  ABX.bars.forEach((x, n) => { const q = xp[n], show = q.on && !off; if (x.hidden === show) x.hidden = !show; if (!show) return;
+    x.classList.toggle('v', q.o === 'v'); x.classList.toggle('abhl', ABX.pickSlot === -2 && ABX.setBar === n + 1); x.style.setProperty('--abgap', q.gap + 'px'); x.style.setProperty('--abs', String(q.scale));
+    const w = x.offsetWidth * q.scale, h = x.offsetHeight * q.scale; let X = q.x, Y = q.y;
+    if (X === null || Y === null) { if (q.o === 'h') { hy -= h + 6; X = (mr ? mr.left + mr.width / 2 : vw / 2) - w / 2; Y = hy; } else {   // down the right edge between the minimap and the Attack buttons; where a column does not fit there, the columns stand just left of those buttons, down to the bottom
+        if (act && !low && top + h > act.top - 6) { low = true; vx = Math.min(vx, act.left - 6); }
+        vx -= w; X = vx; vx -= 6; Y = low ? Math.max(top, vh - 8 - h) : Math.max(top, Math.min((vh - h) / 2, act ? act.top - 6 - h : vh)); } }
+    X = Math.max(0, Math.min(vw - w, X)); Y = Math.max(0, Math.min(vh - h, Y)); x.style.left = Math.round(X) + 'px'; x.style.top = Math.round(Y) + 'px';
+  });
+  main.classList.toggle('abhl', ABX.pickSlot === -2 && ABX.setBar === 0 && ABX.bars.some(x => !x.hidden));
+}
+/* Move bars (ElvUI's unlock): every bar shows a cover with its name; drag a cover to put the bar anywhere; Done (or Escape) keeps the places */
+function abMove(on) {
+  ABX.move = !!on; document.body.classList.toggle('abmove', ABX.move); let b = document.getElementById('abmovebar');
+  if (ABX.move && !b) { b = document.createElement('div'); b.id = 'abmovebar'; b.setAttribute('role', 'dialog'); b.setAttribute('aria-label', 'Move bars');
+    b.innerHTML = '<span>Drag a bar to move it.</span><button type="button" data-x="reset">Reset places</button><button type="button" data-x="done">Done</button>'; document.body.appendChild(b);
+    b.addEventListener('click', e => { const t = e.target.closest('button'); if (!t) return; if (t.dataset.x === 'done') abMove(false); else { const p = abPref(); p.dx = 0; p.dy = 0; abSavePref(); abXPref().forEach(q => { q.x = q.y = null; }); abXSave(); abApplyLayout(); } }); }
+  if (!ABX.move && b) b.remove(); ABX.sig.fill(null); abRefresh();
 }
 
 function abRefresh() {
   if (!P || typeof P.hotbar === 'undefined') return; const el = abBuild(); const show = !SCREEN && !P.ghost;
-  if (el.hidden === show) el.hidden = !show; if (!show) { abTipHide(); return; }
+  if (el.hidden === show) el.hidden = !show; if (!show) { abTipHide(); ABX.bars.forEach(x => { x.hidden = true; }); return; }
   hotbarFill(P);
   if (ABX.pend >= 0 && !AIM && !P.held && !P.prep && !P.task) ABX.pend = -1;
-  for (let i = 0; i < HOTBAR_SLOTS; i++) {
+  for (let i = 0; i < ABX.slots.length; i++) {
     const s = P.hotbar[i], b = ABX.slots[i], inf = abInfo(s), kl = abKeyLabel(i);
     const sig = JSON.stringify([s, kl, inf && [inf.name, inf.qty, Math.ceil(inf.cd), inf.flags.join()], ABX.pend === i, abPref().lock]);
     if (ABX.sig[i] === sig) continue; ABX.sig[i] = sig;
@@ -185,7 +242,7 @@ function abRefresh() {
     for (const f of ['nomana', 'missing', 'active', 'prep', 'held', 'equipped']) b.classList.toggle(f, !!(inf && inf.flags.includes(f)));
     b.classList.toggle('pend', ABX.pend === i); b.disabled = false;
     b.querySelector('.abk').textContent = kl;
-    if (!inf) { ic.innerHTML = ''; ic.style.backgroundImage = ''; q.textContent = ''; c.hidden = true; t.textContent = ''; b.setAttribute('aria-label', 'Slot ' + (i + 1) + ', empty' + (kl ? ', key ' + kl : '')); b.draggable = false; continue; }
+    if (!inf) { ic.innerHTML = ''; ic.style.backgroundImage = ''; q.textContent = ''; c.hidden = true; t.textContent = ''; b.setAttribute('aria-label', abSlotName(i) + ', empty' + (kl ? ', key ' + kl : '')); b.draggable = false; continue; }
     b.draggable = !abPref().lock;
     if (inf.url) { ic.innerHTML = inf.badge ? `<span class="abbd">${esc(inf.badge)}</span>` : ''; ic.style.backgroundImage = `linear-gradient(rgba(8,12,24,.05),rgba(8,12,24,.35)),url(${inf.url})`; }   // badge: which of the shared targeting reticles (src/action-icons.js)
     else if (s.k === 'item' && SF.ITEMS[s.id]) { ic.style.backgroundImage = ''; ic.innerHTML = bagIcon({ id: s.id }, 34); }
@@ -193,7 +250,7 @@ function abRefresh() {
     else if (inf.iconItem && SF.ITEMS[inf.iconItem]) { ic.style.backgroundImage = ''; ic.innerHTML = bagIcon({ id: inf.iconItem }, 34); }   // a catalogue action with an item picture (crafting, smelting, Bandage other)
     else { ic.style.backgroundImage = ''; ic.innerHTML = `<span class="abg">${esc(inf.icon || '?')}</span>`; }
     q.textContent = inf.qty; c.hidden = !inf.cd; if (inf.cd) c.style.transform = 'scaleY(' + Math.min(1, inf.cd / (inf.cdMax || inf.cd)) + ')'; t.textContent = inf.cd ? Math.ceil(inf.cd) : '';
-    b.setAttribute('aria-label', 'Slot ' + (i + 1) + ': ' + inf.name + (inf.qty ? ', ' + inf.qty + ' left' : '') + (kl ? ', key ' + kl : '') + (inf.flags.includes('equipped') ? ', equipped' : '') + (inf.flags.includes('missing') ? ', unavailable' : '') + (inf.flags.includes('nomana') ? ', not enough mana' : ''));
+    b.setAttribute('aria-label', abSlotName(i) + ': ' + inf.name + (inf.qty ? ', ' + inf.qty + ' left' : '') + (kl ? ', key ' + kl : '') + (inf.flags.includes('equipped') ? ', equipped' : '') + (inf.flags.includes('missing') ? ', unavailable' : '') + (inf.flags.includes('nomana') ? ', not enough mana' : ''));
   }
   abApplyLayout();
 }
@@ -201,7 +258,7 @@ function abRefresh() {
 /* ---------- tooltip ---------- */
 function abTip(i) {
   const inf = abInfo(P.hotbar[i]), kl = abKeyLabel(i), t = ABX.tipEl; if (!t) return;
-  let h; if (!inf) h = `<b>Slot ${i + 1}</b>Empty. Right-click or hold to choose an action, or drag a spell, ability or item here.${kl ? ` <kbd>${esc(kl)}</kbd>` : ''}`;
+  let h; if (!inf) h = `<b>${abSlotName(i)}</b>Empty. Right-click or hold to choose an action, or drag a spell, ability or item here.${kl ? ` <kbd>${esc(kl)}</kbd>` : ''}`;
   else { h = `<b>${esc(inf.name)}</b>${esc(inf.desc)}`; if (inf.sub) h += `<br>${esc(inf.sub)}`; if (inf.cd) h += `<br>Ready in ${Math.ceil(inf.cd)} s`;
     if (inf.flags.includes('nomana')) h += '<br><span class="w">Not enough mana.</span>'; if (inf.flags.includes('missing')) h += '<br><span class="w">' + esc(inf.why || (P.hotbar[i].k === 'item' ? 'None in your backpack.' : 'Not available.')) + '</span>';
     if (inf.flags.includes('equipped')) h += '<br>Equipped now.';
@@ -223,12 +280,12 @@ function abDropItem(src, i) {   // a backpack item onto a slot: a shortcut to it
   const it = k === 'eq' ? P.equip[v] : findU(P.pack, v); if (!it) return;
   if (SF.ITEMS[it.id] && SF.ITEMS[it.id].slot) {   // controls C7: gear makes a shortcut to this very item, never to its kind
     const e = eqEntryFor(it); if (!e) { log(SF.itemName(it) + ' cannot be put on the bar yet (the server has not named it).', '#ffb070'); return; }
-    abSet(i, e); log(SF.itemName(it) + ' is on slot ' + (i + 1) + ': that key equips this very item. It stays where it is.'); return;
+    abSet(i, e); log(SF.itemName(it) + ' is on ' + abSlotName(i).toLowerCase() + ': that key equips this very item. It stays where it is.'); return;
   }
   if (!abUsable(it.id)) { log(SF.itemName(it) + ' has no use to put on the bar.', '#ffb070'); return; }
-  abSet(i, { k: 'item', id: it.id }); log(SF.ITEMS[it.id].n + ' is on slot ' + (i + 1) + '. The item stays in your backpack.');
+  abSet(i, { k: 'item', id: it.id }); log(SF.ITEMS[it.id].n + ' is on ' + abSlotName(i).toLowerCase() + '. The item stays in your backpack.');
 }
-{ const base = performDrop; performDrop = function (src, dst, at) { if (dst && /^abar:\d+$/.test(dst)) { const i = +dst.slice(5); if (i >= 0 && i < HOTBAR_SLOTS) abDropItem(src, i); renderPanel(); return; } return base(src, dst, at); }; }
+{ const base = performDrop; performDrop = function (src, dst, at) { if (dst && /^abar:\d+$/.test(dst)) { const i = +dst.slice(5); if (i >= 0 && i < HOTBAR_ALL) abDropItem(src, i); renderPanel(); return; } return base(src, dst, at); }; }
 
 /* ---------- the picker: search every spell, ability and consumable the character can put on a slot ---------- */
 function abChoices() {
@@ -240,11 +297,11 @@ function abChoices() {
   for (const [it, w] of [...Object.values(P.equip || {}).filter(Boolean).map(x => [x, 'worn']), ...P.pack.items.map(x => [x, ''])]) { const e = eqEntryFor(it); if (e) out.push({ g: 'Equipment', k: 'eq', id: it.id, ref: e.ref, n: (SF.EQ.fullName ? SF.EQ.fullName(it) : SF.itemName(it)), s: w || (it.cond !== undefined && it.cond <= 0 ? 'broken' : '') }); }   // controls C7: each owned piece by itself
   return out;
 }
-function abPickClose() { if (ABX.pickEl) { ABX.pickEl.remove(); ABX.pickEl = null; } const was = ABX.pickSlot; ABX.pickSlot = -1; if (was >= 0) { const f = ABX.slots && ABX.slots[was]; if (f) f.focus(); } }
+function abPickClose() { if (ABX.pickEl) { ABX.pickEl.remove(); ABX.pickEl = null; } const was = ABX.pickSlot; ABX.pickSlot = -1; if (was >= 0) { const f = ABX.slots && ABX.slots[was]; if (f) f.focus(); } if (was === -2 && ABX.el) abLayoutX(); }
 function abPick(i) {
-  abPickClose(); abTipHide(); ABX.pickSlot = i; const m = document.createElement('div'); m.id = 'abmenu'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Choose an action for slot ' + (i + 1));
+  abPickClose(); abTipHide(); ABX.pickSlot = i; const m = document.createElement('div'); m.id = 'abmenu'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Choose an action for ' + abSlotName(i).toLowerCase());
   const all = abChoices();
-  m.innerHTML = `<h4>Slot ${i + 1}${abKeyLabel(i) ? ' · ' + esc(abKeyLabel(i)) : ''}</h4><input type="search" placeholder="Search spells, abilities, items…" aria-label="Search" autocomplete="off"><div class="abl"></div><div class="abset"><button type="button" data-x="clear">Clear slot</button><button type="button" data-x="close">Close</button></div>`;
+  m.innerHTML = `<h4>${abSlotName(i)}${abKeyLabel(i) ? ' · ' + esc(abKeyLabel(i)) : ''}</h4><input type="search" placeholder="Search spells, abilities, items…" aria-label="Search" autocomplete="off"><div class="abl"></div><div class="abset"><button type="button" data-x="clear">Clear slot</button><button type="button" data-x="close">Close</button></div>`;
   document.body.appendChild(m); ABX.pickEl = m; const list = m.querySelector('.abl'), inp = m.querySelector('input');
   const draw = () => { const q = inp.value.trim().toLowerCase(); let g = '', h = ''; for (const c of all) { if (q && !(c.n.toLowerCase().includes(q) || c.g.toLowerCase().includes(q))) continue; if (c.g !== g) { g = c.g; h += `<div class="gh">${g}</div>`; } h += `<button type="button" data-k="${c.k}" data-id="${esc(c.id)}"${c.ref ? ` data-ref="${esc(c.ref)}"` : ''}>${esc(c.n)}<small>${esc(c.s)}</small></button>`; } list.innerHTML = h || '<div class="gh">Nothing matches</div>'; };
   draw(); inp.addEventListener('input', draw);
@@ -254,31 +311,44 @@ function abPick(i) {
   inp.focus(); abApplyLayout();
 }
 function abSettings() {
-  abPickClose(); abTipHide(); const p = abPref(); ABX.pickSlot = -2; const m = document.createElement('div'); m.id = 'abmenu'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Action bar settings');
-  const si = AB_SCALES.indexOf(p.scale);
-  m.innerHTML = `<h4>Action bar</h4><div class="abset"><button type="button" data-x="smaller">Smaller</button><button type="button" data-x="bigger">Bigger · ${Math.round(p.scale * 100)}%</button></div><div class="abset"><button type="button" data-x="lock" aria-pressed="${p.lock}">${p.lock ? 'Unlock layout' : 'Lock layout'}</button><button type="button" data-x="hide" aria-pressed="${p.hideEmpty}">${p.hideEmpty ? 'Show empty slots' : 'Hide empty slots'}</button></div><div class="abset"><button type="button" data-x="compact" aria-pressed="${p.compact}">${p.compact ? 'Normal size slots' : 'Compact slots'}</button><button type="button" data-x="reset">Reset position</button></div><p class="note" style="font-size:11px;margin:8px 0 0;color:#a8977a">Saved on this device for this character. Slots follow your character online. Keys can be changed in Options, Keys.</p><div class="abset"><button type="button" data-x="close">Close</button></div>`;
-  document.body.appendChild(m); ABX.pickEl = m; void si;
+  abPickClose(); abTipHide(); const p = abPref(), xp = abXPref(), n = ABX.setBar; ABX.pickSlot = -2; const m = document.createElement('div'); m.id = 'abmenu'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Action bar settings');
+  const B = (x, label, extra) => `<button type="button" data-x="${x}"${extra || ''}>${label}</button>`, pct = v => Math.round(v * 100) + '%';
+  let h = '<h4>Action bars</h4><div class="abset abbars" role="tablist" aria-label="Which bar">';
+  for (let b = 0; b < HOTBAR_BARS; b++) h += `<button type="button" role="tab" data-x="bar" data-b="${b}" aria-selected="${b === n}">Bar ${b + 1}${b && xp[b - 1].on ? ' ✓' : ''}</button>`;
+  h += '</div>';
+  if (!n) h += `<p class="abv">Bar 1 · the main bar · keys 1 to =</p><div class="abset">${B('smaller', 'Smaller')}${B('bigger', 'Bigger · ' + pct(p.scale))}</div><div class="abset">${B('gap-', 'Less spacing')}${B('gap+', 'More spacing · ' + p.gap + ' px')}</div><div class="abset">${B('lock', p.lock ? 'Unlock layout' : 'Lock layout', ` aria-pressed="${p.lock}"`)}${B('hide', p.hideEmpty ? 'Show empty slots' : 'Hide empty slots', ` aria-pressed="${p.hideEmpty}"`)}</div><div class="abset">${B('compact', p.compact ? 'Normal size slots' : 'Compact slots', ` aria-pressed="${p.compact}"`)}${B('reset', 'Reset position')}</div>`;
+  else { const q = xp[n - 1];
+    h += `<p class="abv">Bar ${n + 1} · slots ${n * HOTBAR_SLOTS + 1} to ${(n + 1) * HOTBAR_SLOTS} · no keys until you bind them</p><div class="abset">${B('on', q.on ? 'Shown' : 'Hidden', ` aria-pressed="${q.on}"`)}${B('reset', 'Reset position')}</div>`;
+    h += `<div class="abset">${B('oh', 'Horizontal', ` aria-pressed="${q.o === 'h'}"`)}${B('ov', 'Vertical', ` aria-pressed="${q.o === 'v'}"`)}</div><div class="abset">${B('smaller', 'Smaller')}${B('bigger', 'Bigger · ' + pct(q.scale))}</div><div class="abset">${B('gap-', 'Less spacing')}${B('gap+', 'More spacing · ' + q.gap + ' px')}</div>`;
+    if (abPhone()) h += '<p class="note" style="font-size:11px;margin:6px 0 0;color:#ffb070">A phone held sideways shows only the main bar; the other bars come back on a bigger screen.</p>'; }
+  h += `<div class="abset">${B('move', ABX.move ? 'Done moving' : 'Move bars', ` aria-pressed="${ABX.move}"`)}${B('close', 'Close')}</div><p class="note" style="font-size:11px;margin:8px 0 0;color:#a8977a">Layout is saved on this device for this character. What is in the slots follows your character online. Bind keys with Quick Bind or in Options, Keys.</p>`;
+  m.innerHTML = h; document.body.appendChild(m); ABX.pickEl = m;
   m.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const x = b.dataset.x;
     if (x === 'close') return abPickClose();
-    if (x === 'smaller') p.scale = AB_SCALES[Math.max(0, AB_SCALES.indexOf(p.scale) - 1)]; else if (x === 'bigger') p.scale = AB_SCALES[Math.min(AB_SCALES.length - 1, AB_SCALES.indexOf(p.scale) + 1)];
-    else if (x === 'lock') p.lock = !p.lock; else if (x === 'hide') p.hideEmpty = !p.hideEmpty; else if (x === 'compact') p.compact = !p.compact; else if (x === 'reset') { p.dx = 0; p.dy = 0; p.scale = 1; }
-    abSavePref(); ABX.sig.fill(null); abRefresh(); abSettings(); });
+    if (x === 'bar') { ABX.setBar = +b.dataset.b; abSettings(); abLayoutX(); return; }
+    if (x === 'move') { abPickClose(); abMove(!ABX.move); return; }
+    const t = n ? xp[n - 1] : p, step = (list, v, d) => list[Math.max(0, Math.min(list.length - 1, list.indexOf(v) + d))];
+    if (x === 'smaller' || x === 'bigger') t.scale = step(AB_SCALES, t.scale, x === 'bigger' ? 1 : -1);
+    else if (x === 'gap-' || x === 'gap+') t.gap = step(AB_GAPS, t.gap, x === 'gap+' ? 1 : -1);
+    else if (x === 'reset') { if (n) { t.x = t.y = null; } else { p.dx = 0; p.dy = 0; p.scale = 1; } }
+    else if (!n && x === 'lock') p.lock = !p.lock; else if (!n && x === 'hide') p.hideEmpty = !p.hideEmpty; else if (!n && x === 'compact') p.compact = !p.compact;
+    else if (n && x === 'on') t.on = !t.on; else if (n && (x === 'oh' || x === 'ov')) { const o = x === 'oh' ? 'h' : 'v'; if (t.o !== o) { t.o = o; t.x = t.y = null; } }
+    if (n) abXSave(); else abSavePref(); ABX.sig.fill(null); abRefresh(); abSettings(); });
   m.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); abPickClose(); } });
   const r = ABX.el.querySelector('.cfg').getBoundingClientRect(), w = Math.min(300, (VW || innerWidth) * .92); m.style.left = Math.max(4, Math.min((VW || innerWidth) - w - 4, r.right - w)) + 'px'; m.style.bottom = Math.max(4, (VH || innerHeight) - r.top + 8) + 'px';
-  m.querySelector('button').focus();
+  const f = m.querySelector('[aria-selected=true]') || m.querySelector('button'); f.focus(); abLayoutX();
 }
-
 /* the folded phone bar shows six slots at a time: the page with a slot that is waiting (pending, being picked) comes forward */
 function abPageShow() {
   const el = ABX.el; if (!el) return; const want = ABX.pend >= 0 ? ABX.pend : ABX.pickSlot >= 0 ? ABX.pickSlot : -1;
   if (want >= 0) ABX.page = want >= 6 ? 1 : 0;
-  ABX.slots.forEach((b, i) => b.classList.toggle('pgoff', (i >= 6 ? 1 : 0) !== ABX.page));
+  ABX.slots.forEach((b, i) => b.classList.toggle('pgoff', i < HOTBAR_SLOTS && (i >= 6 ? 1 : 0) !== ABX.page));   // the folded phone bar: the main bar's two pages
   const f = el.querySelector('.flip'); if (f) { const t = ABX.page ? '1–6' : '7–12'; if (f.textContent !== t) { f.textContent = t; f.setAttribute('aria-label', 'Show slots ' + (ABX.page ? '1 to 6' : '7 to 12')); } }
 }
 /* ---------- input ---------- */
 function abWire(el) {
   el.addEventListener('click', e => {
-    if (performance.now() < ABX.kill) { e.preventDefault(); return; }
+    if (performance.now() < ABX.kill || e.target.closest('.abmv')) { e.preventDefault(); return; }
     if (e.target.closest('.cfg')) return abSettings();
     if (e.target.closest('.flip')) { ABX.page = ABX.page ? 0 : 1; abPageShow(); return; }
     const b = e.target.closest('.abs'); if (!b) return; const i = +b.dataset.i;
@@ -291,7 +361,7 @@ function abWire(el) {
   el.addEventListener('focusin', e => { const b = e.target.closest('.abs'); if (b) abTip(+b.dataset.i); }); el.addEventListener('focusout', abTipHide);
   /* touch: a long press opens the picker (the tap that follows is swallowed); a drag of more than a few pixels moves the shortcut (swap with
      another slot, or drop it outside the bar to clear it) and never also fires the slot. Pointer events, because touch never starts a mouse drag. */
-  let lp = null, tp = null; const ghostDrop = e => { const g = document.elementFromPoint(e.clientX, e.clientY); return g && g.closest && g.closest('#abar .abs'); };
+  let lp = null, tp = null; const ghostDrop = e => { const g = document.elementFromPoint(e.clientX, e.clientY); return g && g.closest && g.closest('#abar .abs, .abx .abs'); };
   const tpEnd = () => { clearTimeout(lp); lp = null; if (tp && tp.ghost) tp.ghost.remove(); if (tp) { ABX.slots.forEach(x => x.classList.remove('drop', 'srcdrag')); } ABX.drag = -1; tp = null; };
   el.addEventListener('pointerdown', e => { const b = e.target.closest('.abs'); if (!b || e.pointerType === 'mouse') return; tpEnd(); tp = { id: e.pointerId, i: +b.dataset.i, x: e.clientX, y: e.clientY, drag: false, ghost: null }; lp = setTimeout(() => { lp = null; if (tp && !tp.drag) { ABX.kill = performance.now() + 500; const i = tp.i; tp = null; abPick(i); } }, 450); });
   el.addEventListener('pointermove', e => {
@@ -306,27 +376,41 @@ function abWire(el) {
   const tpUp = e => { if (e.pointerType === 'mouse' || !tp || e.pointerId !== tp.id) return;
     if (tp.drag) { ABX.kill = performance.now() + 500; const from = tp.i, over = e.type === 'pointerup' ? ghostDrop(e) : null, r = el.getBoundingClientRect();
       tpEnd(); if (over && +over.dataset.i !== from) abSwap(from, +over.dataset.i);
-      else if (!over && e.type === 'pointerup' && (e.clientX < r.left - 14 || e.clientX > r.right + 14 || e.clientY < r.top - 14 || e.clientY > r.bottom + 14)) { abSet(from, null); log('Slot ' + (from + 1) + ' cleared.'); } }
+      else if (!over && e.type === 'pointerup' && (e.clientX < r.left - 14 || e.clientX > r.right + 14 || e.clientY < r.top - 14 || e.clientY > r.bottom + 14)) { abSet(from, null); log(abSlotName(from) + ' cleared.'); } }
     else tpEnd(); };
   el.addEventListener('pointerup', tpUp); el.addEventListener('pointercancel', tpUp);
   el.addEventListener('click', e => { const t = e.target.closest('.abtg button'); if (!t) return; e.preventDefault(); inputRun(t.dataset.tg, 'touch'); refreshHud(); });
   /* drag: slot to slot swaps; out of the bar clears; a spell sign from the spellbook or an item from the backpack sets (never moves) */
   el.addEventListener('dragstart', e => { const b = e.target.closest('.abs'); if (!b || abPref().lock || !P.hotbar[+b.dataset.i]) { e.preventDefault(); return; } ABX.drag = +b.dataset.i; abTipHide(); e.dataTransfer.setData('text/x-shardfall-slot', String(ABX.drag)); e.dataTransfer.effectAllowed = 'move'; b.classList.add('srcdrag'); });
-  el.addEventListener('dragend', e => { const b = e.target.closest('.abs'); if (b) b.classList.remove('srcdrag'); const from = ABX.drag; ABX.drag = -1; if (from >= 0 && e.dataTransfer.dropEffect === 'none' && !abPref().lock) { const r = el.getBoundingClientRect(); if (e.clientX < r.left - 6 || e.clientX > r.right + 6 || e.clientY < r.top - 6 || e.clientY > r.bottom + 6) { abSet(from, null); log('Slot ' + (from + 1) + ' cleared.'); } } });
+  el.addEventListener('dragend', e => { const b = e.target.closest('.abs'); if (b) b.classList.remove('srcdrag'); const from = ABX.drag; ABX.drag = -1; if (from >= 0 && e.dataTransfer.dropEffect === 'none' && !abPref().lock) { const r = el.getBoundingClientRect(); if (e.clientX < r.left - 6 || e.clientX > r.right + 6 || e.clientY < r.top - 6 || e.clientY > r.bottom + 6) { abSet(from, null); log(abSlotName(from) + ' cleared.'); } } });
   el.addEventListener('dragover', e => { const b = e.target.closest('.abs'); if (!b) return; const t = [...e.dataTransfer.types]; if (t.includes('text/x-shardfall-slot') ? !abPref().lock : t.includes('text/x-shardfall-spell')) { e.preventDefault(); b.classList.add('drop'); } });
   el.addEventListener('dragleave', e => { const b = e.target.closest('.abs'); if (b) b.classList.remove('drop'); });
   el.addEventListener('drop', e => { const b = e.target.closest('.abs'); if (!b) return; b.classList.remove('drop'); const i = +b.dataset.i, dt = e.dataTransfer;
     const from = dt.getData('text/x-shardfall-slot'), sp = dt.getData('text/x-shardfall-spell');
     if (from !== '' && !abPref().lock) { e.preventDefault(); abSwap(+from, i); }
-    else if (sp && MG.SPELL[sp]) { e.preventDefault(); abSet(i, { k: 'spell', id: sp }); log(MG.SPELL[sp].n + ' is on slot ' + (i + 1) + '.'); } });
+    else if (sp && MG.SPELL[sp]) { e.preventDefault(); abSet(i, { k: 'spell', id: sp }); log(MG.SPELL[sp].n + ' is on ' + abSlotName(i).toLowerCase() + '.'); } });
   /* moving the bar by its grip (unless the layout is locked) */
   const grip = el.querySelector('.grip'); let mv = null;
+  if (grip) {
   grip.addEventListener('pointerdown', e => { if (abPref().lock) return; e.preventDefault(); grip.setPointerCapture(e.pointerId); const p = abPref(); mv = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: p.dx, dy: p.dy }; });
   grip.addEventListener('pointermove', e => { if (!mv || e.pointerId !== mv.id) return; const p = abPref(); p.dx = mv.dx + e.clientX - mv.x; p.dy = mv.dy + e.clientY - mv.y; abApplyLayout(); });
   const end = e => { if (!mv || e.pointerId !== mv.id) return; mv = null; abSavePref(); }; grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', end);
-  document.addEventListener('pointerdown', e => { if (ABX.pickEl && !e.target.closest('#abmenu') && !e.target.closest('#abar')) abPickClose(); }, true);
+  }
+  /* Move bars: the cover over a bar drags the whole bar (the main bar keeps its centre offset, the others their top-left corner) */
+  const cov = el.querySelector('.abmv'); let cm = null;
+  cov.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { cov.setPointerCapture(e.pointerId); } catch (_) { } const r = el.getBoundingClientRect(), p = abPref();
+    cm = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: p.dx, dy: p.dy, l: r.left, t: r.top }; });
+  cov.addEventListener('pointermove', e => { if (!cm || e.pointerId !== cm.id) return; const ddx = e.clientX - cm.x, ddy = e.clientY - cm.y;
+    if (el === ABX.el) { const p = abPref(); p.dx = cm.dx + ddx; p.dy = cm.dy + ddy; } else { const q = abXPref()[+el.dataset.bar - 1]; q.x = cm.l + ddx; q.y = cm.t + ddy; }
+    abApplyLayout(); });
+  const cend = e => { if (!cm || e.pointerId !== cm.id) return; cm = null; if (el === ABX.el) abSavePref(); else { const q = abXPref()[+el.dataset.bar - 1], r = el.getBoundingClientRect(); q.x = Math.round(r.left); q.y = Math.round(r.top); abXSave(); } };
+  cov.addEventListener('pointerup', cend); cov.addEventListener('pointercancel', cend);
+  if (el !== ABX.el) return;   // what follows is once for the page
+  document.addEventListener('pointerdown', e => { if (ABX.pickEl && !e.target.closest('#abmenu') && !e.target.closest('#abar, .abx')) abPickClose(); }, true);
+  document.addEventListener('keydown', e => { if (ABX.move && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); abMove(false); } }, true);
   addEventListener('resize', () => { if (P) { ABX.sig.fill(null); abApplyLayout(); } });
 }
 ABX.kill = 0;
 { const base = refreshHud; refreshHud = function () { base(); try { abRefresh(); } catch (e) { console.error(e); } }; }
-if (window.__SF) Object.assign(window.__SF, { ABX, abInfo, abSet, abPref, abRefresh });   // tests/keys-smoke/actionbar.py
+if (window.__SF) Object.assign(window.__SF, { ABX, abInfo, abSet, abPref, abRefresh, abXPref, abXSave, abMove, abSettings, abApplyLayout });   // tests/keys-smoke/actionbar.py
+Object.assign(ACT, { abbars: () => { closePanel(); ABX.setBar = 1; abRefresh(); abSettings(); } });   // Options, Interface: Action bars

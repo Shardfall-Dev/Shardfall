@@ -1148,7 +1148,8 @@ function meditate() {
 /* the hotbar: 12 positions (the server's HOTBAR_SLOTS), four pages of three on the round bar (controls stage 1; saves from before
    kept 9, the rest arrive empty). Filling is idempotent and never moves or drops a slot. */
 const HOTBAR_SLOTS = 12, HOTBAR_PAGES = HOTBAR_SLOTS / 3;
-function hotbarFill(c) { if (!Array.isArray(c.hotbar)) c.hotbar = []; while (c.hotbar.length < HOTBAR_SLOTS) c.hotbar.push(null); return c.hotbar; }
+const HOTBAR_BARS = 4, HOTBAR_ALL = HOTBAR_SLOTS * HOTBAR_BARS;   // the main bar (P.hotbar[0..11]) and up to three more bars of twelve (src/actionbar.js; [12..47]), all kept by the server
+function hotbarFill(c) { if (!Array.isArray(c.hotbar)) c.hotbar = []; while (c.hotbar.length < HOTBAR_ALL) c.hotbar.push(null); return c.hotbar; }
 function useSlot(i) { const s = P.hotbar[i]; if (!s) { openPanel('bag'); return; } return useEntry(s); }
 function useEntry(s) {   // one hotbar-style entry {k, id}: also what a bound key runs (src/keys.js)
   if (s.k === 'eq') return eqRunEntry(s);   // controls C7: this very item (src/equipslots.js)
@@ -3887,6 +3888,7 @@ function optionsPanel() {
   let h = '<div class="sec">Interface</div>';
   h += row('Backpack style', seg('optbag', SETTINGS.bagStyle === 'grid' ? 'grid' : 'classic', [['classic', 'Classic'], ['grid', 'Grid']]), 'Classic: a leather bag where items lie where you put them, as in the old game. Grid: tidy tiles with names. Switching never changes what you carry.');
   h += row('Window size', seg('optscale', uiScale(), [[.85, 'Small'], [1, 'Normal'], [1.15, 'Large'], [1.3, 'Handheld']]), 'Handheld: bigger windows, health bars, log and buttons for a small sharp screen such as a Steam Deck.');
+  h += row('Action bars', btn('abbars', 'Bars, size, spacing'), 'Show up to three more bars of twelve, horizontal or vertical; choose size and spacing, then Move bars to put them anywhere.');
   h += row('Movable windows', onoff('optmove', SETTINGS.winMove !== false), 'Drag a window by its title bar.');
   h += row('Remember window positions', onoff('optremember', SETTINGS.winRemember !== false));
   h += row('Window layout', btn('optreset', 'Reset layout'), 'Puts every window back in its first place. Classic bag arrangements are kept.');

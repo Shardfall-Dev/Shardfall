@@ -4,6 +4,13 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Up to four action bars, horizontal or vertical, anywhere on the screen; Space uses the waiting bar action; classic double-click
+
+- **More bars** (owner: "like in WoW, you can choose one, two, three, horizontal or vertical"): bars 2, 3 and 4, twelve slots each, shown from the bar's gear button (**Action bars**, also Options > Interface). Per bar: shown or hidden, horizontal or vertical, size, spacing; **Move bars** puts a handle on every bar (the main one too) to drag it anywhere, Done or Esc. Slots are `P.hotbar[12..47]`, kept by the server (`HOTBAR_SLOTS` 48; the page sends only up to the last slot used); keys `slot:13` … `slot:48` start unbound and take any key or Shift / Ctrl / Alt chord through Quick Bind or Options > Controls; controller positions and control profiles reach them too. Layout per device and character (`shardfall.abars.v1.<char>`). A phone held sideways shows only the main bar.
+- **Space** (owner: "Space is the skill chosen on the bar, not only attack"): while a bar action waits for its target (a held spell, or a skill's cursor such as Animal Taming), Space uses it on your selection; otherwise Attack as before. The Controls hint and Keys list say so.
+- **Double-click** (owner: "double click to attack must work, double click to loot, double click to talk"), offline and online (`src/dblclick.js`): a creature is attacked (war mode first); a person beside you is talked to, further away their paper doll opens (as before); in war mode a person is attacked (an innocent asks first); remains open; another player: paper doll in peace, attack in war. In the backpack, double-click food, a potion or a bandage to use it. Mounting your own horse stays with the pets change (`rideDbl`). A single click does what it did.
+- Tests: new `tests/keys-smoke/bars.py` and `tests/keys-smoke/dblclick.py` (real mouse double-clicks); `input.py` expects 48 positions. Browser automation only; no real device.
+
 ## vNEXT — Every action has a picture, and the phone bar keeps clear of the ground below you
 
 - **Action icons:** the 80 actions that showed letters on the action bar and the controller diamonds now have pictures: 46 hand-painted icons (Ludo, 23 credits, owner-approved; sources and ledger in `assets/art/ludo/actionicons/v1/`, built into `src/action-icons-art.js` by `tools/art-pipeline/build_actionicons.py`), the game's own item icons where the action is about an item (a lute for Musicianship, a lockpick for Lockpicking), and three reticles (hostile, friendly, anyone) with a small mark for the targeting actions. Mapping in `src/action-icons.js`. `docs/controls/ACTION_COVERAGE.md` now lists none lettered.
