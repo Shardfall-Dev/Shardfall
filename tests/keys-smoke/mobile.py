@@ -47,7 +47,7 @@ def layout_checks(pg, tag, pad=False):
         if R.get(k): check(not hit(R['bar'], R[k]), f'{tag}: the bar does not cover {k}', [R['bar'], R[k]])
         if R.get(k) and R['strip']: check(not hit(R['strip'], R[k]), f'{tag}: the target strip does not cover {k}', [R['strip'], R[k]])
         if R.get(k) and R['tab']: check(not hit(R['tab'], R[k]), f'{tag}: the Bind keys tab does not cover {k}', [R['tab'], R[k]])
-    if R['strip'] and not small: check(all(x >= (40 if pad else 44) for x in ev("() => [...document.querySelectorAll('#abar .abtg button')].flatMap(b => { const r = b.getBoundingClientRect(); return [r.width, r.height]; })")), f'{tag}: strip buttons are at least ' + ('40 px (a controller\'s diamond and the Say button beside it take width)' if pad else '44 px'))
+    if R['strip'] and not small: check(all(x >= 44 for x in ev("() => [...document.querySelectorAll('#abar .abtg button')].flatMap(b => { const r = b.getBoundingClientRect(); return [r.width, r.height]; })")), f'{tag}: strip buttons are at least 44 px')
     return R
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=chrome, args=['--no-sandbox'])
