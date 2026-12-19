@@ -519,6 +519,7 @@ const LMD = {
     annPoly(g, '#9a6a3c', [[X - 30, Y - 20 + b], [X + 34, Y + 10 + b], [X + 26, Y + 4 + b], [X - 36, Y - 26 + b]]); g.fillStyle = '#4e2e14'; for (let k = 0; k < 6; k++) g.fillRect(X - 26 + k * 10, Y - 18 + k * 5 + b, 2, 6);
     g.fillStyle = '#3a2614'; g.fillRect(X + 22, Y - 22 + b, 3, 26); },
   boat(g, p) { const X = SX(p.x, p.y), Y = SY(p.x, p.y), b = Math.sin(GT * 1.6 + p.x) * 2, z = p.o === 'z' ? -1 : 1;
+    if (typeof shipDrawMoored === 'function' && shipDrawMoored(g, p.ship || 'sloop', p.o === 'z' ? 2 : 1, X, Y + b)) return;   // the Ludo ship art (src/ships.js); the plank boat below is only the fallback before it loads
     annPoly(g, '#4a2e16', [[X - 46 * z, Y - 22 + b], [X + 46 * z, Y + 22 + b], [X + 36 * z, Y + 32 + b], [X - 52 * z, Y - 10 + b]]); annPoly(g, '#7a4e2a', [[X - 46 * z, Y - 22 + b], [X + 46 * z, Y + 22 + b], [X + 40 * z, Y + 16 + b], [X - 50 * z, Y - 28 + b]]);
     g.fillStyle = '#3a2412'; g.fillRect(X - 2, Y - 92 + b, 4, 92);
     annPoly(g, '#e8e0cc', [[X + 3, Y - 88 + b], [X + 3 + 30 * z, Y - 50 + b], [X + 3, Y - 30 + b]]); annPoly(g, '#d0c6ae', [[X - 3, Y - 82 + b], [X - 3 - 24 * z, Y - 44 + b], [X - 3, Y - 34 + b]]);
