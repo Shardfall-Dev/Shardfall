@@ -177,3 +177,38 @@ test('moving on: from Vespar along the road to Mynoc, a newcomer\'s home beside 
   /* a newcomer's home that is not one of the town's is not trusted */
   const bad = JSON.parse(JSON.stringify(s2)); bad.list.find((r: any) => r.id === a.d.id).home = [1, 1]; o2.A.unpack(bad, 0); assert.equal(b2.town, 'vespar');
 });
+
+test('adventurer looting skips an item waiting for its save and takes it only once when it fits', () => {
+  const { w, A, L } = world(10);
+  const a = named(A, 'Brenna');
+  const dagger = SF.EQ.make('dagger', { origin: 'loot' });
+  const body = (w as any).addRemains('realm', {
+    name: 'Test remains', items: [dagger], x: a.f.s.x, y: a.f.s.y, sect: 0, life: 600, owner: 'Wren'
+  });
+  assert.ok(dagger.sid);
+  const kg = SF.itemKg(dagger);
+  assert.ok(kg > 0);
+  const take = (limit: number) => (w as any).advLoot('realm', a, body.id, () => true, limit);
+  const untouched = () => {
+    assert.deepEqual(body.cont.items.map((it: any) => it.sid), [dagger.sid]);
+    assert.deepEqual(L.takeGround('realm'), []);
+  };
+
+  w.settling.set(dagger.sid, { by: 'Wren', at: w.now });
+  assert.deepEqual(take(kg), []);
+  untouched();
+
+  w.settling.delete(dagger.sid);
+  assert.deepEqual(take(0), []);
+  untouched();
+
+  const taken = take(kg);
+  assert.equal(taken.length, 1);
+  assert.equal(taken[0].sid, dagger.sid);
+  assert.deepEqual(body.cont.items, []);
+  assert.deepEqual(take(kg) ?? [], []);
+  const rows = L.takeGround('realm');
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].op, 'scavenge');
+  assert.deepEqual(rows[0].items?.map(line => line.sid), [dagger.sid]);
+});
