@@ -230,6 +230,10 @@ that became fixes, playtest sign-ups. Into the weekly report ([ANALYTICS.md](ANA
   `#rules` and `#faq` hold embed posts in the gold game colour (`#c9a24a`) under painted header banners (`marketing/discord/header-*.jpg`,
   cut from the Instagram triptych painting), one field per rule or question, pinned. Re-running replaces only the bot's own posts.
   Every later bot post (news, patch notes) uses the same colour. The scripts find channels by their plain name, so emblems may change.
+- **Announcements.** Each `#announcements` post is a file in `tools/discord/announcements/` (gold embed, painted header made by
+  `python3 tools/discord/header.py <painting> marketing/discord/header-<name>.jpg "Title" "Subtitle"`). It is posted by the
+  workflow's **announce** input (`tools/discord/announce.mjs`), once only, after the owner has approved that post and the site
+  dispatch it links to is live. Videos and posts point to anniabreen.com; the public realm is "Coming soon™".
 - **Closed until people come.** A server of empty rooms looks dead, so these are hidden from `@everyone` (Developer and Moderator still
   see them, nothing is deleted). Open one by removing the `@everyone` "View channel" deny in its permissions, and take it out of
   `closed.channels` in `polish.json`:
