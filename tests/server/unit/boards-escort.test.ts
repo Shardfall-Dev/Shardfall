@@ -119,8 +119,8 @@ test('online boards: read, pin, per-account limit, take down only your own, a st
   a.ghost = true; assert.match(w.board('Ann', { op: 'read', at: k.nid })!, /cannot see you/); a.ghost = false;
   assert.equal(w.board('Ann', { op: 'remove', at: k.nid, id: v.posts[0].id }), null); assert.equal(last(out, 'Ann', 'board').posts.length, 2); void b;
   /* the board is a living system: saved, restored, and a lapsed notice is swept at restore */
-  const sys = boardsSystem(() => w.rules, () => w.boardsOf('realm')); const snap = JSON.parse(JSON.stringify(sys.snapshot()));
-  const w2 = world().w; const sys2 = boardsSystem(() => w2.rules, () => w2.boardsOf('realm')); sys2.restore({ version: 1, data: snap }, 0);
+  const sys = boardsSystem(() => w.rules, () => w.boardsOf('realm'), undefined, () => w.wall()); const snap = JSON.parse(JSON.stringify(sys.snapshot()));
+  const w2 = world().w; w2.wall = w.wall; const sys2 = boardsSystem(() => w2.rules, () => w2.boardsOf('realm'), undefined, () => w2.wall()); sys2.restore({ version: 1, data: snap }, 0);
   assert.equal(w2.boardsOf('realm').posts.length, 2); assert.ok(!JSON.stringify(snap).includes('"acc-bob"'));
   assert.equal(w2.gmNotices('realm').length, 2); assert.equal(w2.gmNotices('realm')[0].account, 'acc-ann');
   const gone = w.gmNoticeRemove('realm', w.gmNotices('realm')[0].id); assert.ok(gone); assert.equal(w.gmNotices('realm').length, 1); assert.equal(w.gmNoticeRemove('realm', 99999), null);
