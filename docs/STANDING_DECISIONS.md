@@ -330,3 +330,11 @@ turn up on their own at fixed spots in towns and dungeons, one at a time, with w
 `SF.RARES.FINDS` / `SPOTS` / `SPAWN` (src/furniture.js); design `docs/design/GROUND_ITEMS.md`. The owner was asleep: the calls taken
 are listed there.
 
+## Rare drops are prestige, never power (owner, 2026-12-19)
+
+Owner, 2026-12-19 01:30 UTC (Polish, in short): plan a big set of rare drops; "not drops that conquer the world" but many house
+decorations, clothes the tailor cannot make, and splendid cloaks; cloaks were an important part of the old game; people must keep
+farming, so some items are super rare, some ultra rare, some only rare; different spawns, different monsters, different NPCs,
+different drops. So rares carry no stat or power, are never made or sold by a keeper, and come in three tiers (rare, very rare,
+ultra rare) from per-family, per-region, per-NPC and per-dungeon-depth tables. Plan and the calls taken while the owner was away:
+`docs/design/RARE_DROPS_PLAN.md`.

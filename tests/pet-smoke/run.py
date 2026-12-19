@@ -114,7 +114,10 @@ RIDE = """() => { const S = __SF, P = S.P, out = {}, SK = S.SF.SK, D = S.stableD
   const sd = S.saveData(); out.saved = sd.char.mount && sd.char.mount.type === 'horse' && !sd.pets.some(p => p.type === 'horse');
   ACT.dismount(); const back = S.ents.find(e => e.kind === 'pet' && !e.gone && e.type === 'horse');
   out.dismounted = !P.mount && !!back && back.order === 'follow' && back.actorId === aid && document.getElementById('b-ride').hidden;
-  S.setRng(() => 0); P.sel = back; S.rideMount(back); const mx = S.SF.maxHp(P);
+  /* 2026-12-19: a double-click (two taps within 0.7 s) on your own horse mounts it; one tap only selects it */
+  back.x = P.x + .8; back.y = P.y; P.sel = null; P._selAt = 0; const sp = S.screenOf(back); S.tapWorld(sp.x, sp.y); out.oneTapSelects = P.sel === back && !P.mount;
+  S.tapWorld(sp.x, sp.y); out.dblMounts = !!P.mount && P.mount.type === 'horse' && back.gone; ACT.dismount(); const back2 = S.ents.find(e => e.kind === 'pet' && !e.gone && e.type === 'horse');
+  S.setRng(() => 0); P.sel = back2; S.rideMount(back2); const mx = S.SF.maxHp(P);
   S.damagePlayer(Math.max(1, Math.floor(mx * SK.RIDE.heavy) - 1), null, 'phys'); out.lightStays = !!P.mount;
   P.hp = mx; S.damagePlayer(Math.ceil(mx * SK.RIDE.heavy), null, 'phys'); const t = S.ents.find(e => e.kind === 'pet' && !e.gone && e.type === 'horse');
   out.thrown = !P.mount && !!t && t.order === 'stay';
@@ -237,7 +240,7 @@ with sync_playwright() as p:
   for k in ['merged', 'tooHeavyWhole', 'dropped', 'halfTakesMostThatFits', 'backOnPile', 'takeTakesMostThatFits', 'zeroFit', 'stale', 'oreFirst', 'takeAllGetsValuable', 'takeAllTakesOre', 'underLimit', 'conserved', 'noCrime', 'emptiedInTrips', 'saved', 'expired']:
     ok = out.get(k) is True; fails += not ok; print(('ok   ' if ok else 'FAIL ') + 'pack pile: ' + k + ('' if ok else ' ' + str(out)))
   out = pg.evaluate(RIDE)
-  for k in ['forSale', 'bought', 'packNotRidden', 'far', 'mounted', 'button', 'pace', 'follower', 'saved', 'dismounted', 'lightStays', 'thrown', 'death', 'ghostRefused']:
+  for k in ['forSale', 'bought', 'packNotRidden', 'far', 'mounted', 'button', 'pace', 'follower', 'saved', 'dismounted', 'oneTapSelects', 'dblMounts', 'lightStays', 'thrown', 'death', 'ghostRefused']:
     ok = out.get(k) is True; fails += not ok; print(('ok   ' if ok else 'FAIL ') + 'mounts: ' + k)
   out = pg.evaluate(DEPTH)
   for k in ['slots', 'slotRefused', 'tooSoon', 'bondSaved', 'bonded', 'ghost', 'ghostSaved', 'reviveNeedsSkill', 'reviveNeedsBandage', 'reviving', 'revived', 'freed', 'unbondedGone', 'discorded', 'once', 'wearsOff', 'buttons']:

@@ -60,6 +60,9 @@ Six more rares turn up on their own at 37 fixed spots in towns and dungeons, lik
 
 ## Later
 
+- The big rare drops plan (tiers rare / very rare / ultra rare, family, region, NPC and depth tables, rare cloth hues, cloaks):
+  `docs/design/RARE_DROPS_PLAN.md` (draft 1, 2026-12-19).
+
 - GM live events (SBX-8) can hand out rares as event prizes once that lands: they are ordinary items.
 - Work-order rewards (SBX-3) could include a rare.
 - More rares as new dungeon or seasonal art lands.

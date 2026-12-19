@@ -14,3 +14,6 @@ export declare function saved(o: unknown): SavedOrder;
 export declare function guardPick<T extends Spot & { id: string | number }>(owner: Spot, list: T[]): T | null;
 export declare function guardKeeps(owner: Spot, t: Spot | null | undefined): boolean;
 export declare function guardFresh(at: number, now: number): boolean;
+/* follow: each of an owner's followers has its own spot behind them (k: its place among them, 0 the first) */
+export declare const SPOT: { near: number; gap: number; at: [number, number][] };
+export declare function followSpot(x: number, y: number, k: number): Spot;

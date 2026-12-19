@@ -10202,7 +10202,7 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
    What each order a tamer gives means, in one place for the game (src/game.js petTick, src/magic.js summonTick, src/petwin.js) and
    the server (server/src/world/creatures.ts petAct / summonAct, world.ts petCommand), so an order does the same thing offline and
    online. Pure: no DOM, no network, no clock or dice of its own.
-     · follow: a step behind the owner;
+     · follow: a step behind the owner, each pet on its own spot (followSpot);
      · stay:   stand where it was told (and wait there through a save);
      · attack: go for the one creature or character named ("All Kill"), then back to follow when it is gone;
      · guard:  follow the owner, and go for whoever attacks the owner (a creature hunting the owner, or a character who harmed the
@@ -10243,6 +10243,14 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
     },
     /* guard: is the one being fought still close enough to the owner to chase */
     guardKeeps: (owner, t) => !!t && Math.hypot(t.x - owner.x, t.y - owner.y) <= PO.GUARD.leash,
+    /* follow (owner, 2026-12-19: "two horses follow me, one is on top of the other"): every pet following one owner has its own spot
+       behind them, at least SPOT.gap m from every other, so two horses never stand in each other. k: the pet's place among the
+       owner's followers this step (0 the first); past the eight spots a further ring further back. near: close enough to its spot. */
+    SPOT: { near: .45, gap: .9, at: [[-.8, .8], [-1.7, .3], [-.3, 1.7], [-1.8, 1.4], [-1, 2.3], [-2.6, .9], [-2.5, 2.1], [.1, 2.6]] },
+    followSpot(x, y, k) {
+      const A = PO.SPOT.at, n = A.length, i = (k | 0) % n, r = Math.floor((k | 0) / n), o = A[i < 0 ? 0 : i];
+      return { x: x + o[0] - 2.4 * r, y: y + o[1] + 2.4 * r };
+    },
     /* guard: did this character's harm (world time) come recently enough to count as an attack on the owner */
     guardFresh: (at, now) => Number.isFinite(at) && now - at <= PO.GUARD.memory,
   };
@@ -11027,8 +11035,10 @@ function summonTick(p, dt) {
   else { if (p.order === 'guard' && typeof petGuardLook === 'function') petGuardLook(p);   // controls C14: a controlled summon guards as a pet does
     t = SF_PETORDERS.fights(p.order) && isLiving(p.tgt) && p.tgt.kind === 'mon' ? p.tgt : null; if (p.order === 'attack' && !t) p.order = 'follow'; if (p.order === 'guard' && !t) p.tgt = null; }
   const reach = 1.1, rng = s.ranged ? s.ranged[3] : 0, dd = t ? dist(p, t) : 0;
-  const goal = t ? (dd <= reach || (rng && dd <= rng && los(p, t)) ? null : t) : (s.wild || SF_PETORDERS.holds(p.order) ? null : { x: P.x - .8, y: P.y + .8 });
-  if (goal && !(p.rooted > GT)) { const gd = Math.hypot(goal.x - p.x, goal.y - p.y); if (gd > (t ? reach * .9 : .8)) { const st = Math.min(gd, 4.6 * MOVE_SCALE * dt); moveBy(p, (goal.x - p.x) / gd * st, (goal.y - p.y) / gd * st); p.speed = st / dt; updateFacing(p, goal.x - p.x, goal.y - p.y); } else p.speed = 0; } else p.speed = 0;
+  const goal = t ? (dd <= reach || (rng && dd <= rng && los(p, t)) ? null : t) : (s.wild || SF_PETORDERS.holds(p.order) ? null : petSpot(p));   // 2026-12-19: its own spot behind you (src/game.js petSpot)
+  if (goal && !(p.rooted > GT)) { const gd = Math.hypot(goal.x - p.x, goal.y - p.y);
+    if (gd > (t ? reach * .9 : SF_PETORDERS.SPOT.near)) { if (petWalk(p, goal.x, goal.y, 4.6, dt, t) && t) { if (s.wild) { p.tgt = null; p.retarget = GT + PET_NAV.rest; } else petNoWay(p, t); } }   // 2026-12-19: round a fence, in by the gate (src/game.js petWalk)
+    else { p.speed = 0; p.petNav = null; if (p.nav && p.nav.goal.name === 'pet') p.nav = null; } } else p.speed = 0;
   if (!t || GT < (p.ready || 0)) return;
   if (dd <= reach + .2) { p.ready = GT + s.melee[2]; p.state = 'strike'; at(.15, () => p.state = ''); summonMelee(p, t); }
   else if (s.ranged && dd <= rng && los(p, t)) { p.ready = GT + s.ranged[2]; const from = { x: p.x, y: p.y }; EFX.push({ k: 'proj', x: from.x, y: from.y, tx: t.x, ty: t.y, t0: GT, t1: GT + .3, col: s.col || '#c8e0ff', big: 1, at: GT + .3, fn: () => summonRanged(p, t) }); }
@@ -21048,18 +21058,63 @@ function monsterTick(e, dt) {
   const pace = monPace(e); if (pace) { e._paceLeft = e._paceLeft === undefined ? e.id % pace : pace - 1; e._paceSt = e.state; e._paceTg = e.target; e._paceLst = e.leader && e.leader.state; e._paceLtg = e.leader && e.leader.target; e._paceDt = 0; } else e._paceLeft = 0;
 }
 const CONTROL = { CivilianAI: (e, dt) => lifeTick(e, dt), MerchantAI: (e, dt) => lifeTick(e, dt), GuardAI: (e, dt) => lifeTick(e, dt), MonsterAI: monsterTick, AnimalAI: monsterTick, CriminalAI: monsterTick, PetAI: (e, dt) => petTick(e, dt), SummonAI: (e, dt) => petTick(e, dt), HirelingAI: (e, dt) => allyTick(e, dt), AdventurerAI: (e, dt) => advTick(e, dt) };   // AdventurerAI: v0.36 (src/adventurers.js)
+/* a pet's or a summon's walk to a goal that moves: the creature it was sent at, or the spot beside you (2026-12-19, owner: "sent my
+   animal to fight, got stuck on fence"; server creatures.ts followTo). Straight while that gains ground or the line is open (a quarry
+   or an owner walking off is not a fence); once a second gains less than PET_NAV.gain m with a fence or a wall on the line, it walks
+   round on the navigator (one local search through the shared search queue, src/living.js navTo; aimed again once the goal has moved
+   PET_NAV.moved m) until the line is clear again, so it goes in by a gate instead of pressing on the railings. Never a jump. A goal it
+   cannot reach (no way within the search box, as near as the way goes and still held) for PET_NAV.giveUp s: true, and the caller gives
+   up on it. The walk's record (p.petNav, p.nav) is never saved. */
+const PET_NAV = { window: 1, gain: .3, recheck: .25, replan: 1, moved: 2, pad: 24, nodes: 12000, giveUp: 4, rest: 10 };
+function petWalk(p, gx, gy, spd, dt, skip) {
+  const F = p.petNav || (p.petNav = { prog: null, route: false, clearAt: 0, at: 0, failT: 0 });
+  if (F.prog && GT - F.prog.t > PET_NAV.window * 3) { F.prog = null; F.route = false; F.failT = 0; p.nav = null; }   // a walk begun afresh (it stood beside its goal, or stayed)
+  const straight = () => { const dx = gx - p.x, dy = gy - p.y, l = Math.hypot(dx, dy); if (l < .05) { p.speed = 0; return; } const s = Math.min(l, spd * MOVE_SCALE * dt);
+    let mv = moveSplit(p, dx / l * s, dy / l * s); if (mv < s * .3) mv += moveSplit(p, -dy / l * s, dx / l * s); p.speed = mv / dt; updateFacing(p, dx, dy); };   // the creature's step: sidestep when blocked (aiMon step)
+  if (F.route && GT >= F.clearAt) { F.clearAt = GT + PET_NAV.recheck; if (segFree(p.x, p.y, gx, gy, false) && canStand(p, gx, gy)) { F.route = false; F.failT = 0; F.prog = null; p.nav = null; } }   // round the corner with the goal in the open: straight again
+  if (!F.route) {
+    const d = Math.hypot(gx - p.x, gy - p.y);
+    if (!F.prog) F.prog = { t: GT, d };
+    else if (GT - F.prog.t >= PET_NAV.window) { if (!(d < F.prog.d - PET_NAV.gain) && !segFree(p.x, p.y, gx, gy, false)) { F.route = true; F.clearAt = GT + PET_NAV.recheck; F.at = 0; PETNAV.stalls++; } F.prog = { t: GT, d }; }   // held by something in the way
+    if (!F.route) { straight(); return false; }
+  }
+  F.prog = { t: GT, d: Math.hypot(gx - p.x, gy - p.y) };
+  let n = p.nav && p.nav.goal.name === 'pet' ? p.nav : null;
+  if (GT >= F.at && (!n || n.state !== 'moving' || Math.hypot(n.goal.x - gx, n.goal.y - gy) > PET_NAV.moved)) {
+    F.at = GT + PET_NAV.replan; n = navTo(p, gx, gy, { direct: true, doors: false, noWiden: true, speed: spd, name: 'pet', skip, pad: PET_NAV.pad, maxNodes: PET_NAV.nodes }); PETNAV.plans++; }
+  if (n && n.state === 'moving') { n.o.speed = spd; navStep(p, dt); if (n.state !== 'failed') { if (n.wp) F.failT = 0; return false; } }   // only a path found clears the give-up clock
+  if (!F.failT) F.failT = GT; if (GT - F.failT > PET_NAV.giveUp) { F.failT = 0; F.route = false; F.prog = null; p.nav = null; PETNAV.gaveUp++; return true; }
+  straight(); return false;   // no path (yet), or as near as the path goes: straight on until it gives up
+}
+const PETNAV = { plans: 0, stalls: 0, gaveUp: 0 };
+/* no way to the creature it was sent at: an attack order ends and it comes back to you; a guarding pet lets that one be and keeps
+   guarding, looking again only after PET_NAV.rest s (else it would pick the same one at once) */
+function petNoWay(p, t) {
+  const who = p.name || 'your ' + ((MON[p.type] || {}).n || 'pet'), what = (MON[t.type] || {}).n || 'creature';
+  log(`${cap1(who)} cannot find a way to the ${what}.`, '#ffb070'); p.tgt = null;
+  if (p.order === 'attack') p.order = 'follow'; else p.look = GT + PET_NAV.rest;
+}   // counts for the tests (tests/world-smoke/petfence.py)
+/* the spot a following pet makes for (2026-12-19, owner: "two horses follow me, one is on top of the other"): each of your followers
+   its own spot behind you (shared/petorders.js followSpot), by its place among them this step (pets are stepped in one order); a spot
+   in a wall or water gives way to the first one */
+const PETSPOT = { t: -1, n: 0 };
+function petSpot(p) {
+  if (PETSPOT.t !== GT) { PETSPOT.t = GT; PETSPOT.n = 0; }
+  const s = SF_PETORDERS.followSpot(P.x, P.y, PETSPOT.n++); return canStand(p, s.x, s.y) ? s : SF_PETORDERS.followSpot(P.x, P.y, 0);
+}
 function petTick(p, dt) {
   if (p.summon) return summonTick(p, dt);
   if (p.until && GT > p.until) { rmEnt(p); log('The Reedling sinks back into the reeds.'); return; }
   const d = MON[p.type] || { speed: 5, reach: 1.1, rec: 1.4, atk: 50, dmg: [4, 7] };
   if (p.order === 'guard') petGuardLook(p);   // controls C14: whoever attacks you (shared/petorders.js)
   const t = SF_PETORDERS.fights(p.order) && alive(p.tgt) && p.tgt.kind === 'mon' ? p.tgt : null; if (p.order === 'attack' && !t) p.order = 'follow'; if (p.order === 'guard' && !t) p.tgt = null;
-  const goal = t || (SF_PETORDERS.holds(p.order) ? null : { x: P.x - .8, y: P.y + .8 });
+  const goal = t || (SF_PETORDERS.holds(p.order) ? null : petSpot(p));
   if (goal) { const dd = Math.hypot(goal.x - p.x, goal.y - p.y); const far = Math.hypot(P.x - p.x, P.y - p.y);
     const rooted = p.rooted > GT, slowed = p.slowUntil > GT;   // v0.68.1: root holds a pet in place, slow cuts its pace (as for creatures), on every movement path
-    if (!t && far > 24 && !rooted && !slowed) { p.x = P.x - .8; p.y = P.y + .8; }
+    if (!t && far > 24 && !rooted && !slowed) { p.x = goal.x; p.y = goal.y; }
     if (rooted) p.speed = 0;
-    else if (dd > (t ? d.reach * .9 : .8)) { const s = Math.min(dd, d.speed * MOVE_SCALE * (slowed ? 1 - SF.TRAP.slow : 1) * dt); moveBy(p, (goal.x - p.x) / dd * s, (goal.y - p.y) / dd * s); p.speed = s / dt; updateFacing(p, goal.x - p.x, goal.y - p.y); } else p.speed = 0; }
+    else if (dd > (t ? d.reach * .9 : SF_PETORDERS.SPOT.near)) { if (petWalk(p, goal.x, goal.y, d.speed * (slowed ? 1 - SF.TRAP.slow : 1), dt, t) && t) petNoWay(p, t); }   // 2026-12-19: round a fence and in by the gate (petWalk)
+    else { p.speed = 0; p.petNav = null; if (p.nav && p.nav.goal.name === 'pet') p.nav = null; } }
   else p.speed = 0;
   if (t && dist(p, t) <= d.reach + .2 && los(p, t) && GT > (p.ready || 0)) { p.ready = GT + d.rec + .4; p.state = 'strike'; p.atkRow = p.sect || 0; p.impactT = GT; at(.15, () => p.state = ''); strikeOne(p, t); }   // atkRow / impactT only drive the bestiary impact → recover pose
   if (p.poison && GT >= p.poison.next) { p.poison.next = GT + SF.POISON_GAP; petPoisonHurt(p, SF.POISON[p.poison.tier]); if (p.poison && --p.poison.ticks <= 0) p.poison = null; }   // v0.68.1: pets take poison on the normal schedule
@@ -24687,6 +24742,7 @@ function tapWorld(sx, sy) {
   if (hits.length > 1 && hits[0].kind !== hits[1].kind && Math.abs(dist(hits[0], hits[1])) < .8) { PICK = hits.slice(0, 5); return openPanel('picker'); }
   if (hits.length) { if (hits[0].kind === 'corpse') { P.sel = hits[0]; if (dist(hits[0], P) <= 2.2) return interact(); return log('Walk next to the remains to loot them.'); }
     const again = P.sel === hits[0], quick = performance.now() - (P._selAt || 0) < 700; P.sel = hits[0]; P._selAt = performance.now(); if (P.sel.kind === 'mon') P.sel.nameUntil = GT + 3;
+    if (again && quick && typeof rideDbl === 'function' && rideDbl(hits[0])) return;   // 2026-12-19 (owner: "dbl click to mount like in UO"): double-click your own horse and you mount it (src/mounts.js)
     if (again && quick && !P.war && typeof openPaperdoll === 'function' && openPaperdoll(hits[0])) return;   // in peace, the classic double-click on a person opens their paper doll (src/paperdoll.js)
     if (again && P.war && !(P.armed && (P.armT || P.sel) === hits[0]) && (hits[0].kind === 'mon' && alive(hits[0]) && !isAlly(hits[0]) || hits[0].kind === 'npc' && npcUp(hits[0]))) armOn(hits[0]);   // war mode: the second tap attacks (the classic double-click); in peace a tap only selects
     return; }
@@ -25017,7 +25073,7 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
   return addEnt({ kind: 'mon', type, name: d.n, x, y, hp: d.hp, max: d.hp, state: 'idle', home: { x, y }, sect: 0, ward: 0 }); }
 /* __SF is a development and test hook (the browser suites drive the game through it). It is not a security boundary: anything
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
-window.__SF = { GCACHE, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, mktShopIds, mktDemandSave, mktDemandLoad, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, BANKS, bankOf, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; }, KEEN, keenTick, keenOn, skillUse, npName, disguiseEnd, disguiseWear, disguiseShownName, disguiseShownLook, lawFace };   // SBX-6: disguise kits (tests/magery-smoke/disguise.js)
+window.__SF = { GCACHE, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, mktShopIds, mktDemandSave, mktDemandLoad, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, BANKS, bankOf, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, petSpot, PETNAV, PET_NAV, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; }, KEEN, keenTick, keenOn, skillUse, npName, disguiseEnd, disguiseWear, disguiseShownName, disguiseShownLook, lawFace };   // SBX-6: disguise kits (tests/magery-smoke/disguise.js)
 window.__SF.mktPurse = mktPurse;   // tests: the keeper's market purse (SBX-3 work orders smoke)
 window.__SF.petGrowDev = { petGrow, petGrowFight, loreUse };   // tests: pets that grow (SK.PET_GROW, tests/pet-smoke)
 Object.assign(window.__SF, { RL, RLG, rlDev, rlTick, rlGrid, rlPlan, rlNews, rlBardPos, rlEncStart, rlTownName, rlNearestTown });   // Living World part 2 (src/roadlife.js)
@@ -26629,6 +26685,13 @@ function rideTarget() {
   return best;
 }
 function rideToggle() { if (P.mount) return rideDismount(); const t = rideTarget(); if (!t) return log('You have no horse here. Every stablemaster sells a riding horse.', '#ffb070'); rideMount(t); }
+/* 2026-12-19 (owner: "we need dbl click to mount like in UO"): a double-click (two taps within 0.7 s) on your own horse mounts it, by
+   the Ride key's rules (rideMount: yours, in reach, not aboard a ship, alive); true when the double-click was taken. Anything else
+   (someone else's horse, a creature, a person) keeps its double-click: a paper doll, an attack in war mode. */
+function rideDbl(e) {
+  if (!isRideable(e) || e.gone || e.foreign || e.summon || P.mount || (e.owner && P.charId && e.owner !== P.charId)) return false;
+  rideMount(e); return true;
+}
 function rideMount(e) {
   e = e || rideTarget();
   const why = SF.SK.rideRefusal({ ghost: !!P.ghost, mounted: !!P.mount, pet: !!e && e.kind === 'pet' && !e.foreign, type: e && e.type, dead: !!e && (e.dead || e.hp <= 0), ship: !!P.ship, far: !!e && dist(e, P) > SF.SK.RIDE.reach });
@@ -26702,7 +26765,7 @@ function rideBuy(n, t) {
   save(); renderPanel();
 }
 Object.assign(ACT, { ride: () => rideToggle(), dismount: () => rideDismount() });
-Object.assign(window.__SF, { RIDE_ART, petCount, rideTypeOf, rideMount, rideDismount, rideToggle, rideDown, rideHit, rideDied, rideLoad, rideBuy, owRideNews });
+Object.assign(window.__SF, { RIDE_ART, petCount, rideTypeOf, rideDbl, rideMount, rideDismount, rideToggle, rideDown, rideHit, rideDied, rideLoad, rideBuy, owRideNews });
 /* ================= THE BANNER WAR in the world (BW-02): strongholds, banner stones and town standards ================= /
    docs/design/BANNER_WAR.md §6. The war itself is fought online (server/src/world/banner.ts, the rules in shared/banner.js, SF_BANNER);
    this file puts its places into the one world map, the same offline and online, so the export (tools/export-world.py) carries them:
@@ -37535,7 +37598,7 @@ function owCraft(p) {
   if (PANEL === 'craft') renderPanel();
 }
 const owNearShrine = () => SHRINES.some(z => Math.hypot(z.x + .5 - P.x, z.y + .5 - P.y) <= 2.5);   // the server's reach (world.ts COMBAT.shrineReach)
-function owTap(sx, sy) { if (HSU.on && hsTap(sx, sy)) return true;   /* MP-08h-02: surveying, a tap moves the house's ghost */ if (AIM && (AIM.kind === 'flask' || AIM.kind === 'blink' || AIM.kind === 'herd' || AIM.kind === 'ship')) { const w = screenToWorld(sx, sy); if (Math.hypot(w.x - P.x, w.y - P.y) > AIM.range) { log('Out of range.', '#ffb070'); return true; } AIM.fn({ x: w.x, y: w.y }); return true; }   /* MP-05-03b: a flask takes the tap */ const w = screenToWorld(sx, sy), hits = hitEnts(w.wx, w.wy).filter(e => e.kind === 'mon' || e.kind === 'pet' || e.kind === 'remote' || (e.kind === 'corpse' && e.online) || (e.kind === 'npc' && (e.keeper || e.folk || e.guard))); if (P.held && ONW.magic) return owHeldTap(hits, w); /* MP-05-06: a held spell takes the tap */ if (!hits.length) { if (signTap(w)) return true; if (shipTap(w)) return true; /* UOR-6: a tap on a ship */ const hd = hsDoorAtScreen(w.wx, w.wy); if (hd) return hsUseDoor(hd);   /* MP-08h-03: a house's door */ const dr = doorAtScreen(w.wx, w.wy); if (dr) { if (doorDist(dr) <= 2.2) return owUseDoor(dr); log('Walk up to the door.'); return true; } return ONW.gather ? owTapNode(w) : false; } P.sel = hits[0]; if (hits[0].kind === 'corpse') { if (ONW.items) owOpenRemains(hits[0]); return true; } if (hits[0].kind === 'npc') { P.sel.nameUntil = GT + 3; if (hits[0].guard) owGuardTalk(hits[0]); else if (hits[0].folk) owFolkTalk(hits[0]); else owOpenCounter(hits[0]); return true; } P.sel.nameUntil = GT + 3; return true; }
+function owTap(sx, sy) { if (HSU.on && hsTap(sx, sy)) return true;   /* MP-08h-02: surveying, a tap moves the house's ghost */ if (AIM && (AIM.kind === 'flask' || AIM.kind === 'blink' || AIM.kind === 'herd' || AIM.kind === 'ship')) { const w = screenToWorld(sx, sy); if (Math.hypot(w.x - P.x, w.y - P.y) > AIM.range) { log('Out of range.', '#ffb070'); return true; } AIM.fn({ x: w.x, y: w.y }); return true; }   /* MP-05-03b: a flask takes the tap */ const w = screenToWorld(sx, sy), hits = hitEnts(w.wx, w.wy).filter(e => e.kind === 'mon' || e.kind === 'pet' || e.kind === 'remote' || (e.kind === 'corpse' && e.online) || (e.kind === 'npc' && (e.keeper || e.folk || e.guard))); if (P.held && ONW.magic) return owHeldTap(hits, w); /* MP-05-06: a held spell takes the tap */ if (!hits.length) { if (signTap(w)) return true; if (shipTap(w)) return true; /* UOR-6: a tap on a ship */ const hd = hsDoorAtScreen(w.wx, w.wy); if (hd) return hsUseDoor(hd);   /* MP-08h-03: a house's door */ const dr = doorAtScreen(w.wx, w.wy); if (dr) { if (doorDist(dr) <= 2.2) return owUseDoor(dr); log('Walk up to the door.'); return true; } return ONW.gather ? owTapNode(w) : false; } { const again = P.sel === hits[0] && performance.now() - (P._selAt || 0) < 700; P.sel = hits[0]; P._selAt = performance.now(); if (again && ONW.pets && typeof rideDbl === 'function' && rideDbl(hits[0])) return true; }   /* 2026-12-19: double-click your own horse to mount it (src/mounts.js rideDbl) */ P.sel = hits[0]; if (hits[0].kind === 'corpse') { if (ONW.items) owOpenRemains(hits[0]); return true; } if (hits[0].kind === 'npc') { P.sel.nameUntil = GT + 3; if (hits[0].guard) owGuardTalk(hits[0]); else if (hits[0].folk) owFolkTalk(hits[0]); else owOpenCounter(hits[0]); return true; } P.sel.nameUntil = GT + 3; return true; }
 /* the online bar: where you are, who is near, the connection, and the way out */
 function owBar() {
   if (!ONW) return; let el = $('#owbar');

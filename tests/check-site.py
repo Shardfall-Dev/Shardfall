@@ -210,4 +210,16 @@ check(all(f'<link rel="canonical" href="' in h and 'name="twitter:image:alt"' in
 lm = re.findall(r'<lastmod>([^<]+)</lastmod>', sm)
 check(lm and all(re.fullmatch(r'\d{4}-\d\d-\d\d', x) for x in lm), f'the sitemap gives each dispatch its date as lastmod ({len(lm)})')
 check(not any('/play/' in u or '/admin/' in u or u.endswith('404.html') for u in locs), 'the sitemap lists neither /play/, /admin/ nor the 404 page')
+# Visitor counting + search verification (owner 2026-12-19, tools/site/analytics.js): off while site.json is empty, exact tags when filled, bad values refused.
+sj = json.load(open(os.path.join(root, 'site/content/site.json')))
+on = bool((sj.get('analytics') or {}).get('cloudflareToken'))
+check(all(('cloudflareinsights.com' in h) == on for h in pages.values()), 'the Cloudflare beacon is on every page when a token is set, and on none when not')
+check(all('foot-legal">We count visits' in h for h in pages.values()) if on else all('We count visits' not in h for h in pages.values()), 'the footer says visits are counted (no cookies) exactly while the beacon is on')
+nj = lambda c: subprocess.run(['node', '-e', "const a=require(process.argv[1]);process.stdout.write(a.headExtra(JSON.parse(process.argv[2])))", os.path.join(root, 'tools/site/analytics.js'), json.dumps(c)], capture_output=True, text=True)
+t = 'ab12' * 8
+x = nj({'analytics': {'cloudflareToken': t}, 'verification': {'google': 'G-abc_12345', 'bing': 'ABCDEF0123'}})
+check(x.returncode == 0 and f'data-cf-beacon=\'{{"token":"{t}"}}\'' in x.stdout and 'google-site-verification' in x.stdout and 'msvalidate.01' in x.stdout, 'analytics.js writes the beacon and both verification tags')
+check(nj({}).stdout == '' and nj({'analytics': {'cloudflareToken': 'nope'}}).returncode != 0, 'analytics.js writes nothing when empty and refuses a malformed token')
+gfile = (sj.get('verification') or {}).get('googleFile')
+check(not gfile or open(os.path.join(out, gfile)).read() == f'google-site-verification: {gfile}\n', 'the Search Console verification file is written at the site root')
 sys.exit(1 if fails else 0)
