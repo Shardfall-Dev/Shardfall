@@ -1,0 +1,192 @@
+{
+ "slug": "controls-01-quick-bind",
+ "series": "controls",
+ "pillar": "Play it your way",
+ "phase": "a",
+ "title": "Quick Bind: bind keys by hovering — Anniabreen Online",
+ "hook": "Hover. Press. Bound.",
+ "fps": 30,
+ "landView": {
+  "w": 1280,
+  "h": 720,
+  "dsf": 1.5
+ },
+ "vertView": {
+  "w": 720,
+  "h": 1280,
+  "dsf": 1.5
+ },
+ "seed": 11,
+ "shots": [
+  {
+   "id": "bind",
+   "from": "device-desktop-ui",
+   "loadout": "mage-robes-unarmed",
+   "at": [
+    428,
+    1040
+   ],
+   "hour": 17.5,
+   "zoom": 1.3,
+   "vzoom": 1.3,
+   "hud": true,
+   "staged": "Skills, spellbook and creatures placed in a test build; keys pressed on the virtual clock.",
+   "spawn": [
+    {
+     "type": "horse",
+     "dx": 2.0,
+     "dy": 0.8,
+     "hostile": false
+    },
+    {
+     "type": "zombie",
+     "dx": -4,
+     "dy": 3,
+     "hostile": false
+    }
+   ],
+   "pre": [
+    "(()=>{const S=__SF,P=S.P,k=P.sk||P.skills;k.magery.v=1000;k.animaltaming.v=1000;P.mana=P.maxMana=200;let bk=P.pack.items.find(i=>i.id==='spellbook');if(!bk){bk=S.SF.EQ.make('spellbook',{origin:'npc'});S.SF.addItem(P.pack,bk)}bk.spells=S.SF.SPELLS.map(s=>s.id);S.SF.addItem(P.pack,S.SF.newItem('bandage',20));for(const r of Object.keys(S.SF.ITEMS).filter(k=>S.SF.ITEMS[k].cat==='reagent')){try{const m=S.SF.EQ.make(r,{origin:'npc'});m.qty=20;S.SF.addItem(P.pack,m)}catch(e){}}P.hotbar=[{k:'act',id:'tame'},{k:'spell',id:'magery.04'},{k:'act',id:'lore'},{k:'item',id:'bandage'},null,null,null,null,null,null,null,null,{k:'spell',id:'magery.18'},{k:'spell',id:'magery.22'},{k:'spell',id:'magery.05'},{k:'spell',id:'magery.07'},null,null,null,null,null,null,null,null,{k:'act',id:'meditate'},{k:'act',id:'hide'},null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null];S.abXPref().forEach(q=>{q.on=true;q.o='v'});S.abXSave();S.ABX.sig.fill(null);S.abRefresh()})()"
+   ],
+   "seconds": 29,
+   "beats": [
+    {
+     "click": "#abar .qbtab",
+     "at": 1.2
+    },
+    {
+     "hover": "#abar .abs@0",
+     "at": 2.6
+    },
+    {
+     "press": "z",
+     "at": 3.1
+    },
+    {
+     "hover": "#abar .abs@1",
+     "at": 4.2
+    },
+    {
+     "press": "x",
+     "at": 4.7
+    },
+    {
+     "hover": "#abar .abs@3",
+     "at": 5.8
+    },
+    {
+     "press": "Shift+V",
+     "at": 6.3
+    },
+    {
+     "hover": "#abar2 .abs@0",
+     "at": 7.6
+    },
+    {
+     "press": "Shift+1",
+     "at": 8.1
+    },
+    {
+     "hover": "#abar2 .abs@1",
+     "at": 9.2
+    },
+    {
+     "press": "Shift+2",
+     "at": 9.7
+    },
+    {
+     "hover": "#abar2 .abs@2",
+     "at": 10.8
+    },
+    {
+     "press": "Shift+3",
+     "at": 11.3
+    },
+    {
+     "click": "#qb [data-qb=save]",
+     "at": 12.5
+    },
+    {
+     "js": "(()=>{const S=__SF,m=S.ents.find(e=>e.id===window.__sp[0]);S.P.sel=m})()",
+     "at": 14.0
+    },
+    {
+     "press": "z",
+     "at": 14.4
+    },
+    {
+     "js": "(()=>{const S=__SF,m=S.ents.find(e=>e.id===window.__sp[1]);S.P.sel=m})()",
+     "at": 21.0
+    },
+    {
+     "press": "Shift+1",
+     "at": 21.4
+    },
+    {
+     "press": "Space",
+     "at": 24.2
+    }
+   ]
+  }
+ ],
+ "end": {
+  "line": "Coming soon™",
+  "sub": "Visit anniabreen.com",
+  "seconds": 3
+ },
+ "truth": [
+  "B6",
+  "C6",
+  "G9"
+ ],
+ "music": {
+  "cue": "s2-road",
+  "start": 0,
+  "gain": 0.45
+ },
+ "voice": {
+  "name": "am_michael",
+  "speed": 0.95
+ },
+ "lines": [
+  {
+   "at": 0.4,
+   "text": "Binding keys used to mean menus."
+  },
+  {
+   "at": 2.9,
+   "text": "Now you hover over anything, and press a key."
+  },
+  {
+   "at": 7.4,
+   "text": "Taming. Spells. Shift combos. Across four action bars."
+  },
+  {
+   "at": 12.6,
+   "text": "Save it, and it is yours."
+  },
+  {
+   "at": 15.4,
+   "text": "One key to tame the horse. One key to cast."
+  }
+ ],
+ "thumb": {
+  "shot": "bind",
+  "t": 9.0,
+  "text": "Hover. Press. Bound."
+ },
+ "copy": {
+  "youtube_title": "Bind any key by hovering: Quick Bind in Anniabreen Online",
+  "short_title": "Hover. Press. Bound. #AnniabreenOnline",
+  "description": "Quick Bind in Anniabreen Online: hover over a spell, skill or bar slot and press the key you want. Four action bars, Shift combos, taming and spells bound in seconds. Filmed in the game (staged scene: skills, creatures and spellbook set up in a test build). Narration is a synthetic voice. Coming soon™. Visit anniabreen.com.",
+  "caption": "Hover. Press. Bound. Quick Bind lets you set up four action bars in seconds: taming, spells, Shift combos. Anniabreen Online, a classic isometric sandbox MMORPG in your browser. Coming soon™.",
+  "post": "Quick Bind: hover an action, press a key. Filmed in the game.",
+  "hashtags": [
+   "#AnniabreenOnline",
+   "#MMORPG",
+   "#sandbox",
+   "#indiegame",
+   "#keybinds"
+  ]
+ }
+}

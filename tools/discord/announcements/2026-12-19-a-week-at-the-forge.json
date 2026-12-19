@@ -5,17 +5,44 @@
   {
    "title": "📯  A Week at the Forge",
    "url": "{site}news/2026-12-19-a-week-at-the-forge.html",
-   "description": "*Royal Dispatch · 19 December 2026*\n\nThe workshops of Anniabreen have hardly slept. Here is everything that reached the game this week.\n\u200b",
+   "description": "*Royal Dispatch · 19 December 2026*\n\nThe workshops of Anniabreen have hardly slept. Here is everything that reached the game this week.\n​",
    "fields": [
-    { "name": "🧵  The crafts", "value": "• **Tailors** shear wool, pull flax, spin and weave at the loom\n• **Fletchers** cut shaft bundles and make arrows and bolts\n• Shop gear is plain **Poor** work. Plate and great weapons are **player-made only**\n\u200b" },
-    { "name": "👑  How the realm looks", "value": "• **Lord Scottish** wears his own black-and-gold royal plate\n• A new **paper doll** in the classic pose, with every armour piece and all 49 weapons painted\n• Your **hair and beard** on your traveller in the world\n• **Riders on full-size horses** that walk and gallop\n• **Painted spell effects**, a real bow draw, staves carried upright\n• The cloak you pick at creation is **worn from the first step**\n\u200b" },
-    { "name": "🎮  Your controls, your way", "value": "• **Rebind every key and button**, and save your setup as a profile\n• Put **any action on the bar**, each with its own picture\n• Classic **Last Target** targeting and precasting\n• **Controllers**: two layers, 84 places for actions\n• A **Pets window** with Guard and Stop\n\u200b" },
-    { "name": "🌲  In the world", "value": "• Every new character starts in **Abeerdoom**, the royal capital\n• **Dropped items lie on the ground as themselves** for an hour\n• **Rare decorations** turn up at 37 fixed spots in kitchens, inns, libraries, chapels and the deepest dungeon levels\n• **Pets walk round fences** and keep their own spot behind you. Tap your horse twice to ride\n• Frightened animals no longer freeze at rivers and shores\n\u200b" },
-    { "name": "⛏️  Gathering and learning", "value": "• **Ground banks**: every 8-pace square shares one store of ore, wood and fish. Move on and you find fresh ground\n• **Gain squares**: a skill past 10.0 learns at most three times per square in five minutes, so walk on\n• **The keen hour**: your first hour of play each day, skills rise three times as readily\n\u200b" },
-    { "name": "⚖️  Fair play online", "value": "• Moongates stay open in a fight as an escape route\n• **Greenhands can't heal or aid outlaws**\n• Town walls block sight, arrows and spells\n• Game Masters can ban, suspend and mute, and sign in with two-factor codes\n• Saves keep up with **100+ players**, and the server got faster in big crowds\n\u200b" },
-    { "name": "🏰  When can I play?", "value": "The public realm is **Coming soon™**. Follow {#dev-log} for every dispatch, share your thoughts in {#suggestions}, and **visit [anniabreen.com]({site})**." }
+    {
+     "name": "🧵  The crafts",
+     "value": "• **Tailors** shear wool, pull flax, spin and weave at the loom\n• **Fletchers** cut shaft bundles and make arrows and bolts\n• Shop gear is plain **Poor** work. Plate and great weapons are **player-made only**\n​"
+    },
+    {
+     "name": "👑  How the realm looks",
+     "value": "• **Lord Scottish** wears his own black-and-gold royal plate\n• A new **paper doll** in the classic pose, with every armour piece and all 49 weapons painted\n• Your **hair and beard** on your traveller in the world\n• **Riders on full-size horses** that walk and gallop\n• **Painted spell effects**, a real bow draw, staves carried upright\n• The cloak you pick at creation is **worn from the first step**\n​"
+    },
+    {
+     "name": "🎮  Your controls, your way",
+     "value": "• **Rebind every key and button**, and save your setup as a profile\n• Put **any action on the bar**, each with its own picture\n• Classic **Last Target** targeting and precasting\n• **Controllers**: two layers, 84 places for actions\n• A **Pets window** with Guard and Stop\n​"
+    },
+    {
+     "name": "🌲  In the world",
+     "value": "• Every new character starts in **Abeerdoom**, the royal capital\n• **Dropped items lie on the ground as themselves** for an hour\n• **Rare decorations** turn up at 37 fixed spots in kitchens, inns, libraries, chapels and the deepest dungeon levels\n• **Pets walk round fences** and keep their own spot behind you. Tap your horse twice to ride\n• Frightened animals no longer freeze at rivers and shores\n​"
+    },
+    {
+     "name": "⛏️  Gathering and learning",
+     "value": "• **Ground banks**: every 8-pace square shares one store of ore, wood and fish. Move on and you find fresh ground\n• **Gain squares**: a skill past 10.0 learns at most three times per square in five minutes, so walk on\n• **The keen hour**: your first hour of play each day, skills rise three times as readily\n​"
+    },
+    {
+     "name": "🐎  Just landed: rare coats and pet grades",
+     "value": "• One tameable animal in a thousand comes back in a **rare coat**: pale ghostly, ember red, frost blue, shadow black, gilded… Grades go rare, very rare and **ultra rare**, and the spectral coat is half see-through\n• Every animal is born with a **quality**, Weak to Legendary, and Animal Lore shows it\n• **Pet deeds**: a stablemaster turns a stabled pet into a deed to trade, bank or sell\n• Up to **four action bars**, horizontal or vertical, anywhere on screen. **Double-click** attacks, talks or loots\n​"
+    },
+    {
+     "name": "⚖️  Fair play online",
+     "value": "• Moongates stay open in a fight as an escape route\n• **Greenhands can't heal or aid outlaws**\n• Town walls block sight, arrows and spells\n• Game Masters can ban, suspend and mute, and sign in with two-factor codes\n• Saves keep up with **100+ players**, and the server got faster in big crowds\n​"
+    },
+    {
+     "name": "🏰  When can I play?",
+     "value": "The public realm is **Coming soon™**. Follow {#dev-log} for every dispatch, share your thoughts in {#suggestions}, and **visit [anniabreen.com]({site})**."
+    }
    ],
-   "footer": { "text": "Anniabreen Online · Royal Dispatches" }
+   "footer": {
+    "text": "Anniabreen Online · Royal Dispatches"
+   }
   }
  ]
 }

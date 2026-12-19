@@ -20,7 +20,7 @@
   { "id": "night-lamps", "from": "abeerdoom-night-lamps", "hour": 22, "seconds": 5.5, "route": [[412, 1004], [420, 1008]], "dissolve": true }
  ],
  "thumb": { "shot": "exchange-morning", "t": 3.0, "text": "A world, not a theme park" },
- "end": { "line": "Coming soon™", "sub": "Join the Discord", "seconds": 3 },
+ "end": { "line": "Coming soon™", "sub": "Visit anniabreen.com", "seconds": 3 },
  "copy": {
   "youtube_title": "A Town That Wakes Without You | Anniabreen Online",
   "short_title": "Remember when MMORPGs were worlds? #AnniabreenOnline",

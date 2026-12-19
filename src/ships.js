@@ -289,6 +289,15 @@ function shipImg(kind, f, layer) {
   const key = kind + f + layer; let im = SHIP_IMG[key]; if (!im) { im = SHIP_IMG[key] = new Image(); im.src = v[0]; }
   return im.complete && im.naturalWidth ? { im, dx: v[1], dy: v[2], w: v[3], h: v[4] } : null;
 }
+/* a moored ship as scenery (the royal packet at the Abeerdoom pier, the Vespar and Moonglen boats; src/anniabreen.js `boat`): the same Ludo
+   hull and rig as a player's ship, drawn at (X, Y). f 1 lies along world x, f 2 along world y. False until both images have loaded. */
+function shipDrawMoored(g, kind, f, X, Y) {
+  const h = shipImg(kind, f, 'hull'), r = h && shipImg(kind, f, 'rig'); if (!r) return false;
+  g.drawImage(h.im, X + h.dx, Y + h.dy, h.w, h.h); g.drawImage(r.im, X + r.dx, Y + r.dy, r.w, r.h); return true;
+}
+/* start decoding every ship image as the game loads (about 1 MB of PNG), so a ship bought or met later is drawn whole on its first frame: a
+   capture that steps the clock by hand, or a slow phone, no longer catches the plank stand-in while the art is still decoding. */
+if (typeof SHIP_ART !== 'undefined' && typeof Image !== 'undefined') for (const k in SHIP_ART) for (const f in SHIP_ART[k]) for (const l of ['hull', 'rig']) shipImg(k, +f, l);
 function shipsDraw(g, vis, camX, camY, vw, vh) {
   if (!SHIPV.list.length) return;
   for (const s of SHIPV.list) {
@@ -296,6 +305,7 @@ function shipsDraw(g, vis, camX, camY, vw, vh) {
     const k = SHX.kind(s.kind), h = k.L / 2, bb = k.B / 2, pt = (a, b, lift) => { const w = SHX.toWorld(s, a, b); return [SX(w[0], w[1]), SY(w[0], w[1]) - (lift || 0)]; };
     const poly = (pts, fill, dy) => { g.fillStyle = fill; g.beginPath(); pts.forEach(([a, b], i) => { const [x, y] = pt(a, b); i ? g.lineTo(x, y + (dy || 0)) : g.moveTo(x, y + (dy || 0)); }); g.closePath(); g.fill(); };
     const hullImg = shipImg(s.kind, s.f, 'hull'), rigImg = hullImg && shipImg(s.kind, s.f, 'rig'), P2 = SHX.parts(k);
+    if (!(hullImg && rigImg) && typeof SHIP_ART !== 'undefined' && SHIP_ART[s.kind]) continue;   // art present but still decoding: draw nothing for a frame rather than the plank stand-in
     if (hullImg) {
       g.drawImage(hullImg.im, X + hullImg.dx, Y + hullImg.dy, hullImg.w, hullImg.h);
       poly([[P2.hold[0], P2.hold[1]], [P2.hold[2], P2.hold[1]], [P2.hold[2], P2.hold[3]], [P2.hold[0], P2.hold[3]]], 'rgba(40,24,10,.55)'); // the hatch, so the deck shows where the hold opens
@@ -323,12 +333,18 @@ function shipMast(g, s, k, pt) {
   g.strokeStyle = '#5a3a1e'; g.lineWidth = 2; g.beginPath(); g.moveTo(yA[0], yA[1]); g.lineTo(yB[0], yB[1]); g.stroke(); g.lineWidth = 1;
   g.fillStyle = '#2f5a8a'; g.fillRect(X + 2, Y - up - 8, 11, 6);
 }
+/* the tillerman is a real sailor: an NPC figure drawn by the townsfolk renderer (src/npc3d.js, the wardrobe's 'sailor' look: shirt, vest, headscarf,
+   boots), standing at the helm and facing the way the ship's bow points. One pseudo-actor per ship, never in `ents`. */
+function shipCrew(s, ta) {
+  let e = s._crew; if (!e) e = s._crew = { kind: 'npc', role: 'sailor', actorId: 'tiller:' + s.id, name: 'Tillerman', id: 6e6 + (s.nid || 0) + Math.floor(R() * 1e5), x: 0, y: 0, speed: 0, sect: 0, life: null, tillerman: true };
+  e.x = ta[0]; e.y = ta[1]; e.home = { x: ta[0], y: ta[1] };
+  const d = SHX.bow(s.f); e.sect = undefined; updateFacing(e, d[0] * 2, d[1] * 2); if (e.sect === undefined) e.sect = 0; return e;
+}
 function shipTiller(g, s, ta) {
   const X = SX(ta[0], ta[1]), Y = SY(ta[0], ta[1]);
   g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(X, Y, 9, 4, 0, 0, 7); g.fill();
-  g.fillStyle = '#3a4a6a'; g.fillRect(X - 6, Y - 30, 12, 22); g.fillStyle = '#2a2a30'; g.fillRect(X - 5, Y - 9, 4, 9); g.fillRect(X + 1, Y - 9, 4, 9);
-  g.fillStyle = '#d8b090'; g.beginPath(); g.arc(X, Y - 36, 6, 0, 7); g.fill(); g.fillStyle = '#4a2e18'; g.fillRect(X - 6, Y - 43, 12, 4);
-  if (s.say && s.say.until > GT) { g.save(); g.font = '600 11px sans-serif'; g.textAlign = 'center'; const w = g.measureText(s.say.t).width + 10; g.fillStyle = 'rgba(16,20,30,.78)'; g.fillRect(X - w / 2, Y - 64, w, 16); g.fillStyle = '#e8f0ff'; g.fillText(s.say.t, X, Y - 52); g.restore(); }
+  if (typeof drawNpc3D === 'function') drawNpc3D(g, shipCrew(s, ta), X, Y);   // no sprite yet (still loading): nobody drawn, never a code-drawn figure
+  if (s.say && s.say.until > GT) { g.save(); g.font = '600 11px sans-serif'; g.textAlign = 'center'; const w = g.measureText(s.say.t).width + 10; g.fillStyle = 'rgba(16,20,30,.78)'; g.fillRect(X - w / 2, Y - 100, w, 16); g.fillStyle = '#e8f0ff'; g.fillText(s.say.t, X, Y - 88); g.restore(); }
 }
 
 /* ---- the save: P.cx.ships, beside the dug treasure chests (no save format change: an older build ignores the key) ---- */
