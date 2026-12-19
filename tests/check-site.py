@@ -220,4 +220,6 @@ t = 'ab12' * 8
 x = nj({'analytics': {'cloudflareToken': t}, 'verification': {'google': 'G-abc_12345', 'bing': 'ABCDEF0123'}})
 check(x.returncode == 0 and f'data-cf-beacon=\'{{"token":"{t}"}}\'' in x.stdout and 'google-site-verification' in x.stdout and 'msvalidate.01' in x.stdout, 'analytics.js writes the beacon and both verification tags')
 check(nj({}).stdout == '' and nj({'analytics': {'cloudflareToken': 'nope'}}).returncode != 0, 'analytics.js writes nothing when empty and refuses a malformed token')
+gfile = (sj.get('verification') or {}).get('googleFile')
+check(not gfile or open(os.path.join(out, gfile)).read() == f'google-site-verification: {gfile}\n', 'the Search Console verification file is written at the site root')
 sys.exit(1 if fails else 0)
