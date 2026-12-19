@@ -6,7 +6,7 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 
 ## vNEXT — The boats moored at the piers are drawn from the real ship art
 
-The royal packet at the Abeerdoom pier and the Vespar and Moonglen boats were still the old plank-and-stick stand-in (`boat` in `src/anniabreen.js`), so a harbour showed a tiny sail next to a player's Ludo caravel. They now draw the same hull and rig as the player ships (`shipDrawMoored` in `src/ships.js`): the caravel at Abeerdoom, the sloop elsewhere. The plank boat stays only as the frame-one fallback before the images decode. Player ships (offline and online) already used the art on `main`; checked with a caravel placed at the Abeerdoom quay.
+The royal packet at the Abeerdoom pier and the Vespar and Moonglen boats were still the old plank-and-stick stand-in (`boat` in `src/anniabreen.js`), so a harbour showed a tiny sail next to a player's Ludo caravel. They now draw the same hull and rig as the player ships (`shipDrawMoored` in `src/ships.js`): the caravel at Abeerdoom, the sloop elsewhere. Ship images are now decoded at game load, and a ship whose art is still decoding is skipped for a frame instead of drawn as the plank stand-in (the hull polygons remain only for builds without `SHIP_ART`). Player ships (offline and online) already used the art on `main`; checked with a caravel placed at the Abeerdoom quay.
 
 ## vNEXT — Every item lies on the ground as itself; rare finds turn up in towns and dungeons
 

@@ -295,6 +295,9 @@ function shipDrawMoored(g, kind, f, X, Y) {
   const h = shipImg(kind, f, 'hull'), r = h && shipImg(kind, f, 'rig'); if (!r) return false;
   g.drawImage(h.im, X + h.dx, Y + h.dy, h.w, h.h); g.drawImage(r.im, X + r.dx, Y + r.dy, r.w, r.h); return true;
 }
+/* start decoding every ship image as the game loads (about 1 MB of PNG), so a ship bought or met later is drawn whole on its first frame: a
+   capture that steps the clock by hand, or a slow phone, no longer catches the plank stand-in while the art is still decoding. */
+if (typeof SHIP_ART !== 'undefined' && typeof Image !== 'undefined') for (const k in SHIP_ART) for (const f in SHIP_ART[k]) for (const l of ['hull', 'rig']) shipImg(k, +f, l);
 function shipsDraw(g, vis, camX, camY, vw, vh) {
   if (!SHIPV.list.length) return;
   for (const s of SHIPV.list) {
@@ -302,6 +305,7 @@ function shipsDraw(g, vis, camX, camY, vw, vh) {
     const k = SHX.kind(s.kind), h = k.L / 2, bb = k.B / 2, pt = (a, b, lift) => { const w = SHX.toWorld(s, a, b); return [SX(w[0], w[1]), SY(w[0], w[1]) - (lift || 0)]; };
     const poly = (pts, fill, dy) => { g.fillStyle = fill; g.beginPath(); pts.forEach(([a, b], i) => { const [x, y] = pt(a, b); i ? g.lineTo(x, y + (dy || 0)) : g.moveTo(x, y + (dy || 0)); }); g.closePath(); g.fill(); };
     const hullImg = shipImg(s.kind, s.f, 'hull'), rigImg = hullImg && shipImg(s.kind, s.f, 'rig'), P2 = SHX.parts(k);
+    if (!(hullImg && rigImg) && typeof SHIP_ART !== 'undefined' && SHIP_ART[s.kind]) continue;   // art present but still decoding: draw nothing for a frame rather than the plank stand-in
     if (hullImg) {
       g.drawImage(hullImg.im, X + hullImg.dx, Y + hullImg.dy, hullImg.w, hullImg.h);
       poly([[P2.hold[0], P2.hold[1]], [P2.hold[2], P2.hold[1]], [P2.hold[2], P2.hold[3]], [P2.hold[0], P2.hold[3]]], 'rgba(40,24,10,.55)'); // the hatch, so the deck shows where the hold opens
