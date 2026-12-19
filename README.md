@@ -4,6 +4,11 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — A building atlas that fails to load is loaded again
+
+- Discord report 2026-12-19 (Android Brave): the West Bank in Abeerdoom showed its roof but no walls. The wall pieces were all there; the small `abgrey` art atlas they draw from was not usable on that phone, and `envDraw` skips a sprite whose atlas is missing without a word. The reproduction (not the cause) is in `/mnt/project-files/bug-missing-wall/`: the bank's wall pieces removed by hand give the player's screenshot exactly.
+- Every environment atlas (`ENV_ATLAS`, `src/game.js`) is now decoded before it counts as loaded, and one that fails is loaded again up to three times. If it still fails the game goes on and says so once in the console (`ENVI_FAIL`). The cause on that phone is not proven; this is the self-heal, not a confirmed fix.
+
 ## vNEXT — The house decorator: a toolbar to place, raise, stack and turn everything you lock down
 
 - **Owner, 2026-12-19:** the old game's interior decorator, as a small house toolbar instead of commands. In your own house a **Decorate** button opens a carved-wood bar: choose a lock down with ◀ ▶ or by clicking it, nudge it with four arrows, **Raise** / **Lower** it (onto a table, onto a shelf), **Turn** it, tick **Fine** for small steps (0.05 across, 0.02 up), **Lock down…** from your backpack, **Release**. It shows "Locked down X / Y" (cottage 40/50, hall 90/110, corner house 160). Phone and controller ready; W A S D keep walking.

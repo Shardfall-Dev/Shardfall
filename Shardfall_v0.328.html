@@ -21641,8 +21641,16 @@ function lpath(x0, y0, x1, y1) { const out = []; let x = x0, y = y0; while (x !=
 
 /* ================= ENVIRONMENT KIT: Saltmarsh art, modular buildings, edge colliders ================= */
 // ENV_ATLAS {cat: dataURI}; ENV_SPR {id: [cat, ax, ay, w, h, px, py]} come from build.py (environment_manifest.json)
-const ENVI = {}; let ENVOK = false;
-{ let n = 0; const cats = Object.keys(ENV_ATLAS); for (const c of cats) { const im = new Image(); im.onload = () => { ENVI[c] = im; if (++n === cats.length) ENVOK = true; }; im.src = ENV_ATLAS[c]; } }
+const ENVI = {}; let ENVOK = false, ENVI_FAIL;
+/* Each atlas is decoded before it counts as loaded, and one that fails (a phone short of memory, an interrupted decode) is loaded again up to
+   three times; envDraw skips a sprite whose atlas is missing, so a lost atlas used to show as a building with no walls (Discord report,
+   2026-12-19: Abeerdoom's West Bank on an Android phone). After the last try the game goes on and says so once in the console. */
+ENVI_FAIL = [];
+{ let n = 0; const cats = Object.keys(ENV_ATLAS), done = () => { if (++n === cats.length) ENVOK = true; };
+  const load = (c, tries) => { const im = new Image(); im.src = ENV_ATLAS[c];
+    const ok = () => { ENVI[c] = im; done(); }, bad = () => { if (tries > 0) setTimeout(() => load(c, tries - 1), 250); else { ENVI_FAIL.push(c); console.warn('environment art "' + c + '" did not load'); done(); } };
+    if (im.decode) im.decode().then(ok, bad); else { im.onload = ok; im.onerror = bad; } };
+  for (const c of cats) load(c, 3); }
 const HPX = 39.19;   // screen px per world unit of height
 function envDraw(g, id, wx, wy, h, alpha) {
   const s = ENV_SPR[id]; if (!s) return; const im = ENVI[s[0]]; if (!im) return;
