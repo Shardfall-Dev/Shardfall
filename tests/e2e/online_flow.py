@@ -245,15 +245,27 @@ async def main():
             seen_b = await pb.evaluate(f"(() => {{ const e = __ONLINE.world.remotes.get({nid}); return {{ full: e.full, n: e.cont.items.length }}; }})()")
             check(seen_b == {'full': True, 'n': 0}, f'B sees the pile glint but is not sent what lies in it ({seen_b})')
             check(await pa.evaluate(f"{PILE}.cont.items.length") == 0, 'A too, until A opens it')
-            # ground items (owner 2026-12-19): one thing lying alone shows what it is to everyone (drawn as its icon), and tapping it picks it up
+            # ground items (owner 2026-12-19): one thing lying alone shows what it is to everyone (drawn as its icon)
             one_b = await pb.evaluate(f"__ONLINE.world.remotes.get({nid}).one")
             check(one_b == ['gold', 1], f'B sees what lies alone on the ground: one coin ({one_b})')
-            GOLD = "__ONLINE.player.pack.items.filter(i => i.id === 'gold').reduce((n, i) => n + i.qty, 0)"
-            g0 = await pa.evaluate(GOLD)
             await pa.wait_for_timeout(700); await pa.evaluate(f"__ONLINE.openRemains({PILE})")
-            await pa.wait_for_function(f"!__ONLINE.world.remotes.has({nid}) && {GOLD} === {g0 + 1}", timeout=8000)
+            await pa.wait_for_function(f"__SF.P.lootOpen === {PILE} && __SF.P.lootOpen.cont.items.some(i => i.id === 'gold' && i.qty === 1)", timeout=8000)
+            check(True, 'A opens the pile beside it: the loot window shows the coin')
+            await pa.evaluate("__ONLINE.itemAct('takeall', {})")
+            await pa.wait_for_function(f"!__ONLINE.world.remotes.has({nid})", timeout=8000)
             await pb.wait_for_function(f"!__ONLINE.world.remotes.has({nid})", timeout=8000)
-            check(True, 'A taps the coin beside it and picks it up; the emptied pile goes for both')
+            check(True, 'A takes the coin back; the emptied pile goes for both')
+            # and a tap on one thing lying alone picks it up at once, once
+            GOLD = "__ONLINE.player.pack.items.filter(i => i.id === 'gold').reduce((n, i) => n + i.qty, 0)"
+            await pa.wait_for_timeout(1200)   # item actions are paced ("You are doing that too quickly")
+            g0 = await pa.evaluate(GOLD); gold_uid = await pa.evaluate("(__ONLINE.player.pack.items.find(i => i.id === 'gold') || {}).uid")
+            await pa.evaluate(f"__ONLINE.itemAct('drop', {{ u: {gold_uid}, q: 1 }})")
+            await pa.wait_for_function(f"!!{PILE} && {GOLD} === {g0 - 1}", timeout=8000)
+            nid = await pa.evaluate(f"{PILE}.nid")
+            await pa.wait_for_timeout(700); await pa.evaluate(f"__ONLINE.touchRemains({PILE})")
+            await pa.wait_for_function(f"!__ONLINE.world.remotes.has({nid}) && {GOLD} === {g0}", timeout=8000)
+            await pa.wait_for_timeout(500)
+            check(await pa.evaluate(GOLD) == g0, 'A taps a coin lying alone and picks it up at once: the same gold as before, no more')
             # MP-05-03: A eats a piece of the starter food from the backpack; the server spends it and A is fed
             MEAT = "__ONLINE.player.pack.items.filter(i => i.id === 'cookedmeat').reduce((n, i) => n + i.qty, 0)"
             m0 = await pa.evaluate(MEAT); meat_uid = await pa.evaluate("(__ONLINE.player.pack.items.find(i => i.id === 'cookedmeat') || {}).uid")
