@@ -5,4 +5,4 @@ useDefault = true
 
 [allowlist]
 description = "public dummy keys of the local dev / trailer stack"
-regexes = ['''MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=''', '''abcdefghijklmnopqrstuvwxyz012345''']   # 2nd: the alphabet, an old origin-lock test value (PR #563)
+regexes = ['''MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=''', '''abcdefghijklmnopqrstuvwxyz012345''', '''^1234567890-=$''']   # 2nd: the alphabet, an old origin-lock test value (PR #563); 3rd: the keyboard's number row, the twelve bar keys 1..= in tests/keys-smoke/qa708.py (PR #718)
