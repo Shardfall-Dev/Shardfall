@@ -12,7 +12,31 @@
   ],
   "description": "Official community of Anniabreen Online, a classic isometric sandbox MMORPG. News, playtests, guilds. anniabreen.com",
   "system_channel": "general",
-  "invite_channel": "welcome"
+  "invite_channel": "welcome",
+  "safety_alerts_channel": "mod-log",
+  "slowmode": {
+   "general": 10,
+   "new-players": 10,
+   "screenshots-and-videos": 30
+  },
+  "screening": {
+   "description": "Welcome to Anniabreen Online. Read and accept the rules to start talking.",
+   "rules": [
+    "Be decent. In the game you may be a murderer; here you are a neighbour. No harassment, hate, threats or personal attacks.",
+    "In-game conflict stays in-game. No call-outs of real identities, no doxxing.",
+    "No real-money trading, account selling or account sharing.",
+    "No advertising other games, servers or your own channels outside #screenshots-and-videos (your own Anniabreen content is welcome).",
+    "Bugs go to #bug-reports. Anything that could be abused goes to a Developer by direct message, never in public.",
+    "Spoilers for new content go behind spoiler tags for the first week.",
+    "English in public channels unless a language channel exists.",
+    "Moderators' decisions can be appealed to a Developer by direct message, calmly."
+   ]
+  },
+  "devlog": {
+   "channel": "dev-log",
+   "webhook_name": "Royal Dispatches",
+   "backfill": true
+  }
  },
  "roles": [
   {
@@ -426,7 +450,10 @@
     "options": [
      {
       "title": "Yes, I'm a veteran",
-      "roles": []
+      "roles": [],
+      "channels": [
+       "general"
+      ]
      },
      {
       "title": "No, I'm new",
@@ -455,7 +482,10 @@
      },
      {
       "title": "Not now",
-      "roles": []
+      "roles": [],
+      "channels": [
+       "general"
+      ]
      }
     ]
    }
