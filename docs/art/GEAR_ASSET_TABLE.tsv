@@ -16,6 +16,7 @@ bracelet	bracelet	own	painted tile	none	none	jewellery is not drawn
 broadsword	weapon	own	painted tile	own	own	weapon_broadsword
 buckler	shield	own	painted tile	own	own	shield_wooden_shield
 butcherknife	weapon	own	painted tile	own	own	weapon_butcher_knife
+cape	cloak	alias	painted tile of cloak	own	own	outfit_cloak
 chain_coif	head	own	painted tile	own	own	helm_chain_coif
 chain_leggings	legs	own	painted tile	own	own	piece_chain_legs
 chain_tunic	chest	own	painted tile	own	own	piece_chain_chest

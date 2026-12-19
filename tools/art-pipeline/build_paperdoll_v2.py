@@ -118,6 +118,8 @@ def pack_body(b, src, paint, table):
 
 def main(argv):
     paint = '--no-paint' not in argv; embed = '--embed' in argv; table = {}
+    if '--merge' in argv:   # add or replace only the layers in the given folder, keeping every other embedded layer
+        js = open(os.path.join(ROOT, 'src/paperdoll-v2-art.js')).read(); table = json.loads(js[js.index('=') + 1:].strip().rstrip(';'))['bodies']
     i = 0
     while i < len(argv):
         if argv[i] == '--body': pack_body(argv[i + 1], argv[i + 2], paint, table); i += 3
