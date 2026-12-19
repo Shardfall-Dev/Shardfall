@@ -253,13 +253,12 @@ export class Characters {
       await this.writeProgress(c, characterId, progress);
       await insertEntries(c, journal);   // MP-02-04: the economy rows of what this write holds, committed with it or not at all
       if (record) await record(c);
-      await this.writeItems(c, characterId, rows);
+      await this.replaceInventories(c, [{ id: characterId, rows }]);
     });
   }
   /* MP-06-02: a completed trade (and, until it commits, every later write of either trader): both characters' items, progress
-     and the journal rows of both in ONE transaction, so the database never holds one side of a trade without the other. An
-     item that changed hands moves to its new holder by its id (the first character's rows are written first, then the
-     second's: an id the second gave away is already the first's and is not deleted with the second's old rows). */
+     and the journal rows of both in ONE transaction, so the database never holds one side of a trade without the other. Both
+     old inventories must be removed before either replacement is inserted, regardless of trade direction. */
   async saveTrade(sides: { id: string; rows: ItemRow[]; progress: Progress | undefined }[], fence: Fence | null, also?: (c: Tx) => Promise<void>, journal: Entry[] = []) {
     if (sides.length !== 2 || sides[0].id === sides[1].id) throw new Error('a trade write is two different characters');
     await writeTx(this.db, async c => {
@@ -268,7 +267,7 @@ export class Characters {
       if (also) { if (!fence) throw new Error('a ground write needs the realm epoch'); await also(c); }
       for (const x of sides) await this.writeProgress(c, x.id, x.progress);
       await insertEntries(c, journal);
-      for (const x of sides) await this.writeItems(c, x.id, x.rows);
+      await this.replaceInventories(c, sides);
     });
   }
   /* PL-05-02: a murder count reported while the killer is out of the world: one count, zero seconds old, added to its law row
@@ -304,14 +303,17 @@ export class Characters {
     if (progress && progress.wo && typeof progress.wo === 'object' && !Array.isArray(progress.wo)) await c.query('update game.characters set work_orders = $2::jsonb where id = $1 and deleted_at is null', [characterId, JSON.stringify(progress.wo)]);   // QA-013: the hour an order was taken, with the order
     if (progress && progress.law && typeof progress.law === 'object') await c.query('update game.characters set law = $2::jsonb where id = $1 and deleted_at is null', [characterId, JSON.stringify(progress.law)]);   // MP-07-01: a crime or a murder count with the death, the take or the theft that brought it
   }
-  private async writeItems(c: Tx, characterId: string, rows: ItemRow[]) {
-    await c.query('delete from game.items where character_id = $1', [characterId]);
+  /* liveRows already locked these characters. Only their UUIDs may change hands. A UUID still held
+     elsewhere or repeated in the new snapshots must abort the whole write, including its journal. */
+  private async replaceInventories(c: Tx, sides: { id: string; rows: ItemRow[] }[]) {
+    await c.query('delete from game.items where character_id = any($1::uuid[])', [sides.map(x => x.id)]);
+    for (const x of sides) await this.insertItems(c, x.id, x.rows);
+  }
+  private async insertItems(c: Tx, characterId: string, rows: ItemRow[]) {
     if (!rows.length) return;
     await c.query(`insert into game.items (id, character_id, container, slot, position, item_def, qty, props)
       select v.id, $1, v.container, v.slot, v.position, v.item_def, v.qty, v.props from unnest($2::uuid[], $3::text[], $4::text[], $5::smallint[], $6::text[], $7::int[], $8::jsonb[])
-        as v(id, container, slot, position, item_def, qty, props)
-      on conflict (id) do update set character_id = excluded.character_id, container = excluded.container, slot = excluded.slot, position = excluded.position,
-        item_def = excluded.item_def, qty = excluded.qty, props = excluded.props, state_version = game.items.state_version + 1, updated_at = now()`,
+        as v(id, container, slot, position, item_def, qty, props)`,
       [characterId, rows.map(r => r.id), rows.map(r => r.container), rows.map(r => r.slot), rows.map(r => Math.min(32767, r.position)), rows.map(r => r.item_def), rows.map(r => r.qty), rows.map(r => JSON.stringify(r.props))]);
   }
   /* MP-09-02: a character that is not in play, read for a GM compensation (any account's; the GM routes check the role).
