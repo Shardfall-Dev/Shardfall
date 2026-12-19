@@ -27513,12 +27513,18 @@ function shipMast(g, s, k, pt) {
   g.strokeStyle = '#5a3a1e'; g.lineWidth = 2; g.beginPath(); g.moveTo(yA[0], yA[1]); g.lineTo(yB[0], yB[1]); g.stroke(); g.lineWidth = 1;
   g.fillStyle = '#2f5a8a'; g.fillRect(X + 2, Y - up - 8, 11, 6);
 }
+/* the tillerman is a real sailor: an NPC figure drawn by the townsfolk renderer (src/npc3d.js, the wardrobe's 'sailor' look: shirt, vest, headscarf,
+   boots), standing at the helm and facing the way the ship's bow points. One pseudo-actor per ship, never in `ents`. */
+function shipCrew(s, ta) {
+  let e = s._crew; if (!e) e = s._crew = { kind: 'npc', role: 'sailor', actorId: 'tiller:' + s.id, name: 'Tillerman', id: 6e6 + (s.nid || 0) + Math.floor(R() * 1e5), x: 0, y: 0, speed: 0, sect: 0, life: null, tillerman: true };
+  e.x = ta[0]; e.y = ta[1]; e.home = { x: ta[0], y: ta[1] };
+  const d = SHX.bow(s.f); e.sect = undefined; updateFacing(e, d[0] * 2, d[1] * 2); if (e.sect === undefined) e.sect = 0; return e;
+}
 function shipTiller(g, s, ta) {
   const X = SX(ta[0], ta[1]), Y = SY(ta[0], ta[1]);
   g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(X, Y, 9, 4, 0, 0, 7); g.fill();
-  g.fillStyle = '#3a4a6a'; g.fillRect(X - 6, Y - 30, 12, 22); g.fillStyle = '#2a2a30'; g.fillRect(X - 5, Y - 9, 4, 9); g.fillRect(X + 1, Y - 9, 4, 9);
-  g.fillStyle = '#d8b090'; g.beginPath(); g.arc(X, Y - 36, 6, 0, 7); g.fill(); g.fillStyle = '#4a2e18'; g.fillRect(X - 6, Y - 43, 12, 4);
-  if (s.say && s.say.until > GT) { g.save(); g.font = '600 11px sans-serif'; g.textAlign = 'center'; const w = g.measureText(s.say.t).width + 10; g.fillStyle = 'rgba(16,20,30,.78)'; g.fillRect(X - w / 2, Y - 64, w, 16); g.fillStyle = '#e8f0ff'; g.fillText(s.say.t, X, Y - 52); g.restore(); }
+  if (typeof drawNpc3D === 'function') drawNpc3D(g, shipCrew(s, ta), X, Y);   // no sprite yet (still loading): nobody drawn, never a code-drawn figure
+  if (s.say && s.say.until > GT) { g.save(); g.font = '600 11px sans-serif'; g.textAlign = 'center'; const w = g.measureText(s.say.t).width + 10; g.fillStyle = 'rgba(16,20,30,.78)'; g.fillRect(X - w / 2, Y - 100, w, 16); g.fillStyle = '#e8f0ff'; g.fillText(s.say.t, X, Y - 88); g.restore(); }
 }
 
 /* ---- the save: P.cx.ships, beside the dug treasure chests (no save format change: an older build ignores the key) ---- */
