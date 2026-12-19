@@ -49,7 +49,8 @@ with sync_playwright() as p:
         ok(len(set(keys.values())) == 4, '%s: four gear sets give four different dolls' % body)
         pk = {k: v['key'] for k, v in paint.items() if v and k != 'robe'}   # robes are not painted yet: that doll shows the plain body
         ok(len(set(pk.values())) == 3, '%s: plain, valorite and mixed gear give three different painted dolls' % body)
-        pv = paint.get('valorite'); ok(pv and pv['b'] > (paint['plain'] or {}).get('b', 999) and pv['b'] > pv['r'], '%s: valorite plate is blue on the painted doll (r %.0f b %.0f)' % (body, pv and pv['r'] or 0, pv and pv['b'] or 0))
+        pv = paint.get('valorite'); pp = paint.get('plain') or {}   # the v2 doll keeps a wooden shield face, a gilt haft and bare feet, so compare against the bare doll
+        ok(pv and (pv['b'] - pv['r']) > (pp.get('b', 0) - pp.get('r', 0)) + 40, '%s: valorite plate is blue on the painted doll (r %.0f b %.0f; bare r %.0f b %.0f)' % (body, pv and pv['r'] or 0, pv and pv['b'] or 0, pp.get('r', 0), pp.get('b', 0)))
         v = res['valorite']; ok(v and v['b'] > v['r'] * 1.15, '%s: valorite plate leans blue (r %.0f g %.0f b %.0f)' % (body, v['r'], v['g'], v['b']))
         # the doll is the world's figure: the same call the world makes
         same = pg.evaluate("""() => { const c = document.querySelector('#eqpd'), d = document.createElement('canvas'); d.width = c.width; d.height = c.height; __SF.paintPlayerDoll(d);
@@ -81,7 +82,7 @@ with sync_playwright() as p:
         PT = """([slot, sel]) => { const cv = document.querySelector(sel || '#pdwin canvas'), eq = cv._pdEquip || {}, it = eq[slot]; const h = it && (cv._pdHits || []).find(x => x.it === it); if (!h) return null;
           const A = __SF.SF.PAPERDOLL_ART, r = cv.getBoundingClientRect(); let c = h.cv; if (!c.getContext) { c = document.createElement('canvas'); c.width = h.cv.width; c.height = h.cv.height; c.getContext('2d').drawImage(h.cv, 0, 0); }
           const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, hs = cv._pdHits, top = hs.indexOf(h);
-          for (let y = 0; y < c.height; y += 3) for (let x = 0; x < c.width; x += 3) if (d[(y * c.width + x) * 4 + 3] > 200) { const cx = r.left + (x + h.x + .5) * r.width / A.w, cy = r.top + (y + h.y + .5) * r.height / A.h; if (pdHitAt(cv, cx, cy) === it) return [cx, cy, __SF.SF.itemName(it)]; }
+          for (let y = 0; y < c.height; y += 3) for (let x = 0; x < c.width; x += 3) if (d[(y * c.width + x) * 4 + 3] > 200) { const cx = r.left + (x + h.x + .5) * r.width / (cv._pdFrame ? cv._pdFrame[0] : A.w), cy = r.top + (y + h.y + .5) * r.height / (cv._pdFrame ? cv._pdFrame[1] : A.h); if (pdHitAt(cv, cx, cy) === it) return [cx, cy, __SF.SF.itemName(it)]; }
           return null; }"""
         armed = pg.evaluate("""() => { closePaperdoll(); const S = __SF, P = S.P; const c = S.ents.filter(e => e.kind === 'npc' && e.actorId && (() => { try { const ch = pdCharOf(e); return ch && ch.equip && ch.equip.weapon && (ch.equip.chest || ch.equip.head); } catch (_) { return false; } })()).sort((a, b) => S.dist(a, P) - S.dist(b, P));
           return c.length && openPaperdoll(c[0]) ? c[0].name : null; }""")

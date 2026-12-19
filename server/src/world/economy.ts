@@ -66,7 +66,7 @@ export function stockOf(SF: any, eco: EconomyData, post: Post, market?: Market |
 /* tf (SBX-5, shared/towntrade.js): the keeper's town's factor for this good, in the rate itself before SF.sellPrice rounds (as the
    offline src/market.js mktSellPrice), so cheap raw goods still show the gap */
 export function sellPrice(SF: any, eco: EconomyData, it: any, mul = 1, tf = 1): number | null {
-  const d = SF.ITEMS[it.id]; if (!d || !d.trade || d.nosell || d.deed || it.id === 'gold' || it.starter || !SF.npcBuys(it.id)) return null;   // CRAFT-16a: a good worth under a coin to make is not bought   // nosell: a bank note (UOR-1a) is cashed at a bank, never sold; MP-08h-02: no shop buys a house deed (the architect's buy-back is MP-08h-06)
+  const d = SF.ITEMS[it.id]; if (SF.npcSellRefusal(it)) return null;   // QA-20: the one rule (src/pricing.js) the Sell tab and the offline sale read   // CRAFT-16a: a good worth under a coin to make is not bought   // nosell: a bank note (UOR-1a) is cashed at a bank, never sold; MP-08h-02: no shop buys a house deed (the architect's buy-back is MP-08h-06)
   /* MP-06-01: SF.sellPrice is the game's own buy-back: 40 % of the price (a work tool by its uses left), and for gear the owner's
      modest premium for material and quality (SF.GEAR_SELL, at most ×2) reduced by wear (src/equipment.js). The server's price
      list is the build's (tested), so the rule reads SF.PRICES. */

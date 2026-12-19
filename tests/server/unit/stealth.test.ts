@@ -140,7 +140,7 @@ test('walkQuiet: one step per stepLen; past the last step the reveal line names 
 });
 
 test('creatures: a hound on the character loses it when it hides and does not take it up again; one within 2 m forbids hiding', () => {
-  const { w, out, a, o } = scene(); w.remove('Bo');
+  const { w, out, a, o } = scene(); w.remove('Bo'); pop(w).clear(); for (const s of pop(w).spawners) s.next = Infinity;   // the hound alone: no bandit spawned nearby for it to pick a fight with
   const hound = pop(w).spawnAt(keyOf('hound'), o.x + 6.5, o.y + .5)!; assert.ok(hound);
   hound.state = 'stalk'; hound.target = a.nid;
   hideNow(w, a);
