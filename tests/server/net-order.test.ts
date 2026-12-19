@@ -10,7 +10,7 @@ import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto = require('node:crypto');
 import { startServer, signUp, creation, WsClient, Client, sleep, type TestServer } from './helpers';
-import { RESYNC_GAP_MS, GHOST_MOANS } from '../../server/src/realtime/gateway';
+import { RESYNC_GAP_MS, GHOST_MOANS, SEND_PACE } from '../../server/src/realtime/gateway';
 
 let srv: TestServer;
 before(async () => { srv = await startServer({}); });
@@ -145,4 +145,36 @@ test('anticheat audit O-07: a ghost\'s words reach the living as moans; ghosts a
   A.w.send('say', { t: 'now you hear me' });
   assert.equal((await B.w.wait(m => m.type === 'say' && m.p.t === 'now you hear me')).p.characterId, a.ch.id);
   A.w.close(); B.w.close(); C.w.close();
+});
+
+/* tick cost at 200 players (2026-12-19, SEND_PACE): on a busy server a connection with only states queued is written every second tick
+   (two states in one write), on its own half of the ticks; anything else queued goes out that tick. Nothing is lost or reordered. */
+test('busy server: state-only queues are written every second tick, other messages at once, every state arrives in order', async () => {
+  const keep = SEND_PACE.busyAt; SEND_PACE.busyAt = 1;
+  try {
+    const a = await player('Pace'); const { w } = await join(a);
+    await w.wait(m => m.type === 'inv'); await sleep(200);
+    const W = srv.app.world as any, c = connOf(a.ch.id); const held0 = gw().paceHeld;
+    // its own tick: a state alone waits one tick; a notice beside it sends both at once
+    const t0 = W.tick; W.tick = t0 + (((c.id & 1) === (t0 & 1)) ? 0 : 1);
+    try {
+      gw().flush(); gw().send(c, 'state', { tick: W.tick, you: {}, moves: [] }); gw().flush();
+      assert.equal(c.outbox.length, 1, 'a lone state waits for the next tick'); assert.equal(gw().paceHeld, held0 + 1);
+      gw().send(c, 'notice', { from: 'gm', text: 'not held' }); gw().flush();
+      assert.equal(c.outbox.length, 0, 'a notice goes out at once, with the state before it');
+      gw().send(c, 'state', { tick: W.tick, you: {}, moves: [] }); W.tick++; gw().flush();
+      assert.equal(c.outbox.length, 0, 'held at most one tick: the other half of the ticks writes it');
+    } finally { W.tick = Math.max(W.tick, t0); }
+    // walking: one state a tick still reaches the client, every tick, in order
+    await w.wait(m => m.type === 'notice' && m.p.text === 'not held'); await sleep(150);
+    let s = 0; const from = w.msgs.length;
+    for (let k = 0; k < 20; k++) { w.send('move', { inputs: [{ s: s++, x: 1, y: 0, w: 1, r: false }] }); await sleep(50); }
+    await sleep(300);
+    const ticks = w.msgs.slice(from).filter(m => m.type === 'state' && m.p.moves).map(m => m.p.tick);
+    assert.ok(ticks.length > 10, 'states while walking: ' + ticks.length);
+    for (let i = 1; i < ticks.length; i++) assert.ok(ticks[i] > ticks[i - 1], 'state ticks only go forward: ' + JSON.stringify(ticks));
+    assert.ok(gw().paceHeld > held0 + 1, 'the walking states were paced');
+    assertOrdered(w, 'paced session');
+    w.close();
+  } finally { SEND_PACE.busyAt = keep; }
 });
