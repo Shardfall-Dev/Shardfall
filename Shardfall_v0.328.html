@@ -1465,7 +1465,7 @@ SF.removeMat = (c, id, mat, qty) => {
 };
 SF.canStack = (a, b) => SF.ITEMS[a.id].stack && a.id === b.id && (a.q || 0) === (b.q || 0) && (a.maker || null) === (b.maker || null) && (a.material || null) === (b.material || null) && (a.poison || 0) === (b.poison || 0)
   && (a.quality || 'normal') === (b.quality || 'normal');   // CRAFT-03: normal and exceptional never merge; marked stacks merge only with the same maker   // poisoned food stays apart (Poisoning)
-SF.itemKg = it => SF.ITEMS[it.id].kg * (it.kgMul || 1) * it.qty;
+SF.itemKg = it => SF.ITEMS[it.id].kg * (it.kgMul || 1) * (it.qty === undefined ? 1 : it.qty);
 
 /* ---------------- condition and repair (crafting guide §4.6, §5) ---------------- */
 SF.condFactor = (c, mx) => c === undefined ? 1 : c <= 0 ? 0 : c < .2 * (mx || 100) ? .85 : 1;
@@ -34105,7 +34105,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.328","protocol":8,"rules":"0efe011de30e7d3d255156cf924982190990b9d2321553bfa07e90fc1ea1dd69"};
+const SF_RELEASE = {"build":"0.328","protocol":8,"rules":"1f21ec29e7c485f0044c39bcb74e1137a1a91951ebc24e7b5b044850e3c909fa"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save

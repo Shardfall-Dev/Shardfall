@@ -11,6 +11,10 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 - **Double-click** (owner: "double click to attack must work, double click to loot, double click to talk"), offline and online (`src/dblclick.js`): a creature is attacked (war mode first); a person beside you is talked to, further away their paper doll opens (as before); in war mode a person is attacked (an innocent asks first); remains open; another player: paper doll in peace, attack in war. In the backpack, double-click food, a potion or a bandage to use it. Mounting your own horse stays with the pets change (`rideDbl`). A single click does what it did.
 - Tests: new `tests/keys-smoke/bars.py` and `tests/keys-smoke/dblclick.py` (real mouse double-clicks); `input.py` expects 48 positions. Browser automation only; no real device.
 
+## vNEXT — Worn gear on NPC and other players' dolls shows its real weight
+
+- **Weight NaN fixed:** pieces worn by NPCs and other players arrive without a stack count, so `SF.itemKg` multiplied by `undefined` and the tooltip showed "Weight NaN" and "weight ±NaN". A missing count now means 1. `tests/equipment.test.js` checks every wearable weighs a finite amount without a count.
+
 ## vNEXT — Every action has a picture, and the phone bar keeps clear of the ground below you
 
 - **Action icons:** the 80 actions that showed letters on the action bar and the controller diamonds now have pictures: 46 hand-painted icons (Ludo, 23 credits, owner-approved; sources and ledger in `assets/art/ludo/actionicons/v1/`, built into `src/action-icons-art.js` by `tools/art-pipeline/build_actionicons.py`), the game's own item icons where the action is about an item (a lute for Musicianship, a lockpick for Lockpicking), and three reticles (hostile, friendly, anyone) with a small mark for the targeting actions. Mapping in `src/action-icons.js`. `docs/controls/ACTION_COVERAGE.md` now lists none lettered.
