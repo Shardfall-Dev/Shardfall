@@ -122,6 +122,7 @@ p('shirt', 'cloth', 'shirt', 'shirt', 1, 0, 0, 10, { prim: 'fixed', mat: 'cloth'
 p('trousers', 'cloth', 'trousers', 'trousers', 1, 0, 0, 10, { prim: 'fixed', mat: 'cloth', cat: 'clothing' });
 p('robe', 'cloth', 'robe', 'robe', 2, 0, 0, 24, { prim: 'fixed', mat: 'cloth', cat: 'clothing' });
 p('cloak', 'cloth', 'cloak', 'cloak', 2, 0, 0, 22, { prim: 'fixed', mat: 'cloth', cat: 'clothing' });
+p('cape', 'cloth', 'cloak', 'cape', 2, 0, 0, 24, { prim: 'fixed', mat: 'cloth', cat: 'clothing', icon: 'cloak' });   // the UO-style back cape (src/cape.js): worn over any clothes or armour
 p('cloth_gloves', 'cloth', 'hands', 'cloth gloves', .5, 0, 0, 8, { prim: 'fixed', mat: 'cloth', cat: 'armor' });
 p('tabard', 'cloth', 'tunic', 'tabard', 1, 0, 0, 16, { prim: 'fixed', mat: 'cloth', cat: 'clothing' });
 // Leather (Tailoring, any hide): low weight, no meditation or Dexterity penalty
@@ -531,7 +532,7 @@ const rec = (sub, out, skill, min, station, tool, lines, x) => R.push(Object.ass
 const tailorCloth = (out, min, n) => rec('Cloth', out, 'tailoring', min, 'bench', 'sewkit', [{ item: 'cloth', qty: n }], { fixedMat: 'cloth' });
 const tailorHide = (sub, out, min, n, extra) => rec(sub, out, 'tailoring', min, 'bench', 'sewkit', [{ form: 'hide', qty: n }].concat(extra || []), { prim: 'hide', defMat: 'regular' });
 const smith = (sub, out, min, n, extra) => rec(sub, out, 'blacksmithy', min, 'anvil', 'tongs', [{ form: 'ingot', qty: n }].concat(extra || []), { prim: 'metal', defMat: 'iron' });
-tailorCloth('cloth_cap', 0, 2); tailorCloth('shirt', 0, 4); tailorCloth('trousers', 0, 4); tailorCloth('cloth_gloves', 5, 2); tailorCloth('tabard', 10, 5); tailorCloth('cloak', 15, 7); tailorCloth('robe', 20, 8);
+tailorCloth('cloth_cap', 0, 2); tailorCloth('shirt', 0, 4); tailorCloth('trousers', 0, 4); tailorCloth('cloth_gloves', 5, 2); tailorCloth('tabard', 10, 5); tailorCloth('cloak', 15, 7); tailorCloth('cape', 12, 6); tailorCloth('robe', 20, 8);
 tailorHide('Leather', 'leather_cap', 10, 2); tailorHide('Leather', 'leather_gloves', 15, 3); tailorHide('Leather', 'leather_gorget', 20, 4); tailorHide('Leather', 'leather_sleeves', 25, 8);
 tailorHide('Leather', 'leather_leggings', 30, 10); tailorHide('Leather', 'leather_tunic', 35, 12); tailorHide('Leather', 'shoes', 5, 2); tailorHide('Leather', 'boots', 15, 4); tailorHide('Leather', 'belt', 5, 2);
 for (const [out, min, h, n] of [['studded_gorget', 40, 6, 2], ['studded_gloves', 42, 8, 2], ['studded_sleeves', 48, 10, 4], ['studded_leggings', 52, 12, 4], ['studded_tunic', 55, 14, 6]])
