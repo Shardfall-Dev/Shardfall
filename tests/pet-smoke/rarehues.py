@@ -85,13 +85,20 @@ STABLE = """() => { const S = __SF, P = S.P, out = {}, D = S.stableDev, { ACT, a
   const aid = aidOf(m); ACT.stablein({ p: aid }); out.inStable = m.gone && P.stabled.length === 1 && P.stabled[0].hue === hue;
   out.rowsKeep = S.stableRows()[0].hue === hue && (S.saveData().char.stabled || [])[0].hue === hue;
   ACT.stableout({ id: aid }); const back = S.ents.find(e => e.kind === 'pet' && !e.gone && e.actorId === aid);
-  out.claimed = !!back && back.hue === hue && /ghostly|sickly|shadow|gilded/.test(back.name);
+  out.claimed = !!back && back.hue === hue && back.name.includes(SF_RAREHUES.HUES[hue].n);
   window.__rare = back;
   // riding keeps it, and dismounting gives it back in its coat
   back.x = P.x + .8; back.y = P.y; P.sel = back; S.rideMount(back);
   out.ridden = !!P.mount && P.mount.hue === hue && S.saveData().char.mount.hue === hue;
   const h = S.rideDown('quiet'); out.dismounted = !!h && h.hue === hue && h.type === 'horse';
   window.__rare = h; P.sel = h;
+  // owner 12-19: a pet deed (src/stables.js stableDeed / stableDeedOut): stabled, deeded, the deed in the pack, claimed back in its coat
+  h.x = P.x + .6; h.y = P.y + .6; h.gr = { a: 4 }; const aid2 = aidOf(h); ACT.stablein({ p: aid2 });
+  ACT.stabledeed({ id: aid2 }); const deed = P.pack.items.find(i => i.id === 'pet_deed');
+  out.deeded = !!deed && P.stabled.length === 0 && deed.pet.hue === hue && deed.pet.gr.a === 4 && /^Pet deed · /.test(S.SF.itemName(deed));
+  ACT.stabledeedout({ u: deed.uid }); const d2 = S.ents.find(e => e.kind === 'pet' && !e.gone && e.type === 'horse' && e.hue === hue);
+  out.deedClaimed = !!d2 && !P.pack.items.includes(deed) && d2.gr && d2.gr.a === 4 && d2.bonded === false;
+  window.__rare = d2; P.sel = d2;
   return out; }"""
 
 GM = """() => { const S = __SF, P = S.P, out = {};
@@ -128,7 +135,7 @@ with sync_playwright() as p:
     tm = pg.evaluate(TAME)
     for k in ['tamed', 'lore', 'petRow', 'ghost']: check(tm.get(k) is True, 'tame: ' + k, tm)
     st = pg.evaluate(STABLE)
-    for k in ['inStable', 'rowsKeep', 'claimed', 'ridden', 'dismounted']: check(st.get(k) is True, 'stable/ride: ' + k, st)
+    for k in ['inStable', 'rowsKeep', 'claimed', 'ridden', 'dismounted', 'deeded', 'deedClaimed']: check(st.get(k) is True, 'stable/ride: ' + k, st)
     hue = pg.evaluate("() => window.__rare.hue")
     gm = pg.evaluate(GM)
     for k in ['wolf', 'refused', 'orcPlain']: check(gm.get(k) is True, 'gm: ' + k, gm)

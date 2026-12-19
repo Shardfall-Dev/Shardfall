@@ -481,7 +481,8 @@ export class World {
   private petLive = new Map<number, Creature>();
   /* UOR-5a: the real clock the stables charge by (a week in the stable is a real week), and UOR-6d: the weather a deep-sea angler fishes in; tests set it */
   wallNow: () => number = () => Date.now();
-  private stableNote: { pet: string; type: string } | null = null;   // what the last stable command moved, for its journal row
+  private stableNote: { pet: string; type: string } | null = null;
+  private deedMoves: ItemMove[] | null = null;   // owner 12-19: the pet deed a stable command wrote or took   // what the last stable command moved, for its journal row
   private tames = new Map<string, { nid: number; realm: string; t1: number; x0: number; y0: number }>();
   private tameCd = new Map<string, number>();
   /* MP-05-06b: the summons of characters in the world (each also a live pet) */
@@ -7819,14 +7820,14 @@ export class World {
     if (!why && this.invSeq !== seq) {
       const d = goldOf(SF, a.ch) - g0, dp = SF.count(a.ch.pack, 'gold') - p0;
       let category: Category | null = cmd.op === 'buy' ? (k && isDeedBuy(k.post, cmd.itemDef) ? 'housing' : 'shop_buy') : cmd.op === 'sell' ? 'shop_sell' : cmd.op === 'train' ? 'training' : cmd.op === 'repair' ? 'repair' : cmd.op === 'quest' ? 'quest'
-        : cmd.op === 'note' ? 'note_write' : cmd.op === 'cash' ? 'note_cash' : cmd.op === 'charter' ? 'guild_found' : cmd.op === 'herald' ? 'herald' : cmd.op === 'escort' && cmd.act === 'claim' ? 'escort' : cmd.op === 'stable' || cmd.op === 'claim' || cmd.op === 'beast' ? 'stable' : cmd.op === 'order' ? 'work_order' : null;   // UOR-5a/5b: stable fees and pack animals   // UOR-1d: an escort's fee is a source   // MP-08c: founding a guild is a sink; MP-05-10: a quest's purse is a source; UOR-1a: writing a bank note takes its gold out of the supply, cashing puts it back; MP-08h-02: a house deed from an architect is a sink
+        : cmd.op === 'note' ? 'note_write' : cmd.op === 'cash' ? 'note_cash' : cmd.op === 'charter' ? 'guild_found' : cmd.op === 'herald' ? 'herald' : cmd.op === 'escort' && cmd.act === 'claim' ? 'escort' : cmd.op === 'stable' || cmd.op === 'claim' || cmd.op === 'beast' || cmd.op === 'petdeed' || cmd.op === 'petclaim' ? 'stable' : cmd.op === 'order' ? 'work_order' : null;   // UOR-5a/5b: stable fees and pack animals   // UOR-1d: an escort's fee is a source   // MP-08c: founding a guild is a sink; MP-05-10: a quest's purse is a source; UOR-1a: writing a bank note takes its gold out of the supply, cashing puts it back; MP-08h-02: a house deed from an architect is a sink
       if (k && (k.post.kind as string) === 'ship' && category) category = cmd.op === 'buy' ? 'ship_buy' : 'ship_sell';   // UOR-6: a deed bought from the shipwright (a sink), one sold back (a source)
       const items: ItemMove[] = cmd.op === 'buy' ? [{ def: String(cmd.itemDef), qty: cmd.qty ?? 1, to: characterId }]
         : cmd.op === 'sell' && soldDef ? [{ sid: cmd.item, def: soldDef, qty: a.ch.pack.items.includes(sold) ? soldQ0 - sold.qty : soldQ0, from: characterId }]   // QA #492: what was sold (a short purse buys part of a stack: economy.ts sell), not what was asked
-        : bank0 ? this.bankMoved(a.ch, bank0) : cmd.op === 'quest' ? this.questMoves
+        : bank0 ? this.bankMoved(a.ch, bank0) : cmd.op === 'quest' ? this.questMoves : (cmd.op === 'petdeed' || cmd.op === 'petclaim') && this.deedMoves ? this.deedMoves
         : cmd.op === 'repair' && cmd.item ? [] : cmd.op === 'order' ? this.orderMoves : cmd.op === 'note' ? [{ def: 'bank_note', qty: 1, to: characterId }] : cmd.op === 'cash' && cashed ? [{ sid: cmd.item, def: 'bank_note', qty: 1, from: characterId }] : [];
       this.ledger.character(characterId, { realm: a.realmId, op: 'counter.' + cmd.op, category: category && d ? category : null, gold: category ? d : 0, moves: { [characterId]: d }, items,
-        detail: Object.assign({ keeper: k ? k.post.key : null }, cmd.op === 'charter' ? { guild: this.lastCharter } : {}, dp !== d ? { pack: dp, bank: d - dp } : {}, cmd.op === 'train' && cmd.skill ? { skill: cmd.skill } : {}, cmd.op === 'quest' ? { quest: cmd.quest, act: cmd.act } : {}, cmd.op === 'depositworn' && cmd.slot ? { slot: cmd.slot } : {}, cmd.op === 'repair' ? { item: cmd.item } : {}, cmd.op === 'note' || cmd.op === 'cash' ? { note: cmd.op === 'note' ? -d : noteVal } : {}, (cmd.op === 'stable' || cmd.op === 'claim' || cmd.op === 'beast') && this.stableNote ? this.stableNote : {}) });
+        detail: Object.assign({ keeper: k ? k.post.key : null }, cmd.op === 'charter' ? { guild: this.lastCharter } : {}, dp !== d ? { pack: dp, bank: d - dp } : {}, cmd.op === 'train' && cmd.skill ? { skill: cmd.skill } : {}, cmd.op === 'quest' ? { quest: cmd.quest, act: cmd.act } : {}, cmd.op === 'depositworn' && cmd.slot ? { slot: cmd.slot } : {}, cmd.op === 'repair' ? { item: cmd.item } : {}, cmd.op === 'note' || cmd.op === 'cash' ? { note: cmd.op === 'note' ? -d : noteVal } : {}, (cmd.op === 'stable' || cmd.op === 'claim' || cmd.op === 'beast' || cmd.op === 'petdeed' || cmd.op === 'petclaim') && this.stableNote ? this.stableNote : {}) });
     }
     return why;
   }
@@ -7879,7 +7880,7 @@ export class World {
     if (cmd.op === 'escort') return this.escortCounter(a, k, cmd);   // UOR-1d: a traveller's request at a bank
     if ((post.kind === 'shop' || post.kind === 'trainer') && this.notoOf(a) === 'murderer') return LAWC.LINES.vendor;   // the PvP law: shopkeepers and trainers will not deal with a murderer (src/law.js lawRefuses); the bank still serves
     if (cmd.op === 'order') return this.orderCounter(a, k, cmd);   // SBX-3: crafting work orders (after the murderer check: a keeper gives a red no work)
-    if (cmd.op === 'stable' || cmd.op === 'claim' || cmd.op === 'beast') return this.stableCounter(a, k, cmd);   // UOR-5a
+    if (cmd.op === 'stable' || cmd.op === 'claim' || cmd.op === 'beast' || cmd.op === 'petdeed' || cmd.op === 'petclaim') return this.stableCounter(a, k, cmd);   // UOR-5a; pet deeds (owner 12-19)
     const bankOnly = ['deposit', 'depositgold', 'depositworn', 'withdraw', 'note', 'cash'], shopOnly = ['buy', 'sell'];
     if (bankOnly.includes(cmd.op) && post.kind !== 'bank') return 'This keeper keeps no bank.';
     if (shopOnly.includes(cmd.op) && post.kind !== 'shop') return 'This keeper does not trade.';
@@ -7966,7 +7967,7 @@ export class World {
     const SF = this.SF, S = SF.SK.STABLE, L = SF.SK.STABLE_LINES, ch = a.ch; this.stableNote = null;
     if (k.post.role !== 'stable') return 'This keeper keeps no stable.';
     const p = this.populations.get(a.realmId); if (!this.petsOn || !a.pets || !p) return 'Pets are not online on this server.';
-    const st = a.stabled || (a.stabled = []), sp = this.creatureOpts!.data.species; let line: string;
+    const st = a.stabled || (a.stabled = []), sp = this.creatureOpts!.data.species; let line: string; this.deedMoves = null;
     if (cmd.op === 'stable') {
       const c = typeof cmd.pet === 'number' ? this.petLive.get(cmd.pet) : undefined, mine = !!c && c.pet!.owner === a.characterId && !c.summon;
       const why = SF.SK.stableRefusal({ pet: !!c && c.pet!.owner === a.characterId, summon: !!(c && c.summon), dead: !!c && (c.dead || c.hp <= 0), far: mine && (c!.realmId !== a.realmId || Math.hypot(c!.s.x - a.s.x, c!.s.y - a.s.y) > S.reach),
@@ -7990,6 +7991,29 @@ export class World {
       row.id = c.id; c.pet!.row = c.id; this.petLive.set(c.nid, c); row.x = rnd2(c.s.x); row.y = rnd2(c.s.y); a.pets.push(row);
       this.stableNote = { pet: row.id, type: t }; this.stats.petsBought++;
       line = pk ? L.sold(B.n) : SF.SK.RIDE_LINES.sold;
+    } else if (cmd.op === 'petdeed') {   // owner 12-19: a stabled pet into a deed (its keep paid to the day; the bond stays behind)
+      const DL = SF.SK.PET_DEED_LINES, i = st.findIndex(r => r.id === cmd.row); if (i < 0) return DL.none;
+      const r = st[i], due = SF.SK.stableDue(r.st, this.wallNow());
+      const it = SF.SK.petDeedItem(r, RH.name(r.hue, (sp[r.type] && sp[r.type].n) || r.type));
+      { const cap = SF.EQ.capFor(ch); if (ch.pack.items.length >= cap.slots || SF.containerKg(ch.pack) + SF.itemKg(it) > cap.kg + 1e-9) return DL.room; }
+      if (!SF.SK.stablePay(ch, due).ok) return L.owe(due);
+      SF.addItem(ch.pack, it, SF.EQ.capFor(ch)); st.splice(i, 1);
+      this.stableNote = { pet: r.id, type: r.type }; this.deedMoves = [{ def: 'pet_deed', qty: 1, to: a.characterId }];
+      line = DL.made(RH.name(r.hue, (sp[r.type] && sp[r.type].n) || r.type));
+    } else if (cmd.op === 'petclaim') {   // owner 12-19: the animal out of a deed in the backpack, at any stable
+      const DL = SF.SK.PET_DEED_LINES, it = cmd.item ? findSid(ch.pack.items, cmd.item) : null;
+      const r = it ? SF.SK.petDeedPet(it, (t: string) => !!sp[t]) : null; if (!r) return it ? DL.bad : 'That deed is not in your backpack.';
+      if (SF.SK.slotRefusal(followerSlots(SF, a.pets), r.type)) return L.full;
+      const d = sp[r.type], gr = SF.SK.growClean(r.gr, d) as Grow | null, hue = RH.clean(r.type, r.hue);
+      const taken = (x: number, y: number) => { for (const o of this.petLive.values()) if (o.realmId === a.realmId && Math.hypot(o.s.x - x, o.s.y - y) < .45) return true; return false; };
+      const row: PetRow = { id: '', type: r.type, hp: Math.min(r.hp, d.hp + ((gr && gr.h) || 0)), order: 'follow', x: -1, y: -1, loyal: SF.SK.LOYALTY.max, fedAgo: 0, ...(gr ? { gr } : {}), ...(hue ? { hue } : {}) };
+      const at = petSpot(row, a.s.x, a.s.y, (x, y) => p.petStand(x, y), taken);
+      const c = p.petAt(r.type, at.x, at.y, row.hp, { owner: a.characterId, ownerName: a.info.name, row: '', order: 'follow', tgt: 0, ready: 0, loyal: SF.SK.LOYALTY.max, fedAt: this.now, ...this.bondState(row), ...(isPackBeast(SF, r.type) ? { pack: [] } : {}) });
+      if (!c) return 'There is no room here for the animal.';
+      ch.pack.items.splice(ch.pack.items.indexOf(it), 1); ch.pack.ver++;
+      row.id = c.id; c.pet!.row = c.id; this.petLive.set(c.nid, c); row.x = rnd2(c.s.x); row.y = rnd2(c.s.y); a.pets.push(row);
+      this.stableNote = { pet: row.id, type: r.type }; this.deedMoves = [{ sid: cmd.item, def: 'pet_deed', qty: 1, from: a.characterId }]; this.stats.petsClaimed++;
+      line = DL.out(r.n);
     } else {
       const i = st.findIndex(r => r.id === cmd.row); if (i < 0) return L.none;
       const r = st[i]; if (SF.SK.slotRefusal(followerSlots(SF, a.pets), r.type)) return L.full;   // SBX-14: control slots

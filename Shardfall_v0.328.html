@@ -2433,6 +2433,30 @@ SK.STABLE_LINES = {
   owe: g => 'Thou owest ' + g + ' gold for the keep of that pet, and hast not got it.',
   sold: n => 'Here is thy ' + n + '. Treat it well; it will carry what thou canst not.',
 };
+/* Pet deeds (owner 12-19, "mamy deed na horse?"; docs/design/PET_DEEDS.md): the era's way to sell a pet as an item. A stablemaster
+   writes a deed for a pet you keep in his stable (its keep paid up to the day); the pet leaves the stable and lives in the deed: a
+   plain item you may carry, bank, trade, put on a player vendor or give away. Whoever brings the deed to any stablemaster takes the
+   animal out of it, as if claiming it from the stable (a free follower place; it comes out fed and following). What travels in the
+   deed: its kind, health, rare coat, quality grade and what it has learned (SK.PET_GROW). Its bond never does: a pet that changes hands
+   bonds again (as the trade window). No merchant buys a deed (nosell); it weighs as a house deed. */
+SF.ITEMS.pet_deed = { id: 'pet_deed', n: 'Pet deed', kg: .1, cat: 'deed', icon: 'vendor_contract', trade: true, nosell: true };
+SK.PET_DEED_LINES = {
+  made: n => 'Here is the deed for thy ' + n + '. Whoever brings it to any stable in the realm may claim the animal.',
+  out: n => 'Here is the ' + n + ' this deed names. It is well fed and rested.',
+  bad: 'This deed names no animal I can find.',
+  room: 'Thy pack has no room for the deed.',
+  none: SK.STABLE_LINES.none,
+};
+/* the pet a deed holds, read back and checked: { type, hp, n, hue?, q?, gr? } or null (known: a kind the stables keep) */
+SK.petDeedPet = (it, known) => {
+  const p = it && it.id === 'pet_deed' && it.pet; if (!p || typeof p !== 'object' || typeof p.type !== 'string' || !/^[a-z_]{1,32}$/.test(p.type) || typeof SK.TAME_MIN[p.type] !== 'number' || (known && !known(p.type))) return null;
+  const hp = Math.floor(Number(p.hp)); if (!(hp >= 1 && hp <= 100000)) return null;
+  const n = typeof p.n === 'string' && /^[A-Za-z' -]{1,48}$/.test(p.n) ? p.n : null; if (!n) return null;
+  return { type: p.type, hp, n, ...(typeof p.hue === 'string' ? { hue: p.hue } : {}), ...(Number.isSafeInteger(p.q) ? { q: p.q } : {}), ...(p.gr && typeof p.gr === 'object' ? { gr: p.gr } : {}) };
+};
+/* a new deed for a stabled row (n: what it is called, "gilded horse"): the row's kind, health, coat, grade and training, never its bond */
+SK.petDeedItem = (r, n) => SF.newItem('pet_deed', 1, { pet: { type: r.type, hp: Math.max(1, Math.floor(r.hp)), n: String(n).replace(/[^A-Za-z' -]/g, '').slice(0, 48) || 'animal', ...(r.hue ? { hue: r.hue } : {}), ...(Number.isSafeInteger(r.q) ? { q: r.q } : {}), ...(r.gr ? { gr: Object.assign({}, r.gr) } : {}) } });
+{ const base = SF.itemName; SF.itemName = it => it && it.id === 'pet_deed' ? 'Pet deed · ' + (SK.petDeedPet(it) ? SK.petDeedPet(it).n : 'spoilt') : base(it); }
 /* Mounts (UOR-5c, docs/design/MOUNTS.md): riding a horse, the era's way, under Shardfall's own names. A tamed horse of yours within
    RIDE.reach: tap it and press Ride (or R). While you ride, the horse is out of the world and goes where you go (stairs, recall,
    gates); it still counts as a follower. A mounted walk is a foot run (RIDE.walk = SF.SPRINT / SF.WALK), a gallop is RIDE.sprint
@@ -6185,7 +6209,7 @@ SIM.newRegistry = newRegistry;
    without bound. Movement is transient: it is never kept. */
 SIM.EVENT_TYPES = ['ActorSpawned', 'ActorRemoved', 'ActorMoved', 'ActorDamaged', 'ActorHealed', 'ActorKilled', 'CombatStarted', 'CombatEnded',
   'ItemTransferred', 'ItemCrafted', 'CrimeCommitted', 'CrimeWitnessed', 'ResourceGathered', 'MerchantArrived', 'CampCleared', 'PopulationReplenished', 'AppearanceChanged',
-  'StatChanged', 'CharacterCreated', 'AggressionRecorded', 'MurderReported', 'NotorietyChanged', 'SpellCast', 'ActorResurrected', 'CorpseLooted', 'ActorReturned', 'ShiftChanged', 'ExpeditionStarted', 'ExpeditionEnded', 'PetStabled', 'PetClaimed'];   // Pet*: UOR-5a stables (src/stables.js)   // Expedition*: v0.92 NPC dungeon expeditions (phase 7)   // ShiftChanged: Mynoc's mine crews hand over (src/mynoc-people.js)   // ActorReturned: v0.39 a dead townsperson back home (phase 5 step 4);   // SpellCast, ActorResurrected, CorpseLooted: v0.36 NPC adventurers (phase 5 step 3); AggressionRecorded … NotorietyChanged: v0.34 law (phase 5 step 2); AppearanceChanged: v0.25 equipment, for the future layered sprites; StatChanged, CharacterCreated: v0.30 natural attributes and creation
+  'StatChanged', 'CharacterCreated', 'AggressionRecorded', 'MurderReported', 'NotorietyChanged', 'SpellCast', 'ActorResurrected', 'CorpseLooted', 'ActorReturned', 'ShiftChanged', 'ExpeditionStarted', 'ExpeditionEnded', 'PetStabled', 'PetClaimed', 'PetDeeded'];   // Pet*: UOR-5a stables (src/stables.js)   // Expedition*: v0.92 NPC dungeon expeditions (phase 7)   // ShiftChanged: Mynoc's mine crews hand over (src/mynoc-people.js)   // ActorReturned: v0.39 a dead townsperson back home (phase 5 step 4);   // SpellCast, ActorResurrected, CorpseLooted: v0.36 NPC adventurers (phase 5 step 3); AggressionRecorded … NotorietyChanged: v0.34 law (phase 5 step 2); AppearanceChanged: v0.25 equipment, for the future layered sprites; StatChanged, CharacterCreated: v0.30 natural attributes and creation
 SIM.TRANSIENT = { ActorMoved: 1 };
 function newBus(opt) {
   opt = opt || {}; const cap = opt.cap || 256, clock = opt.clock || (() => 0), known = new Set(SIM.EVENT_TYPES);
@@ -26468,7 +26492,10 @@ function stableBlock(n) {
   let h = `<div class="sec">Stables <span class="note">${rows.length} of ${max} kept</span></div><p class="note">${S.fee} gold keeps a pet for a real week; after that ${S.dayFee} gold a day (at most ${S.maxDue}) when you claim it. Fees come from your bank, then your backpack. Any stable gives your pets back.</p>`;
   for (const p of live) h += `<div class="row"><span class="nm">${esc(cap1(p.name))}${p.far ? ' <span class="note">too far</span>' : p.loaded ? ' <span class="note">unload it first</span>' : ''}</span>${btn('stablein', 'Stable · ' + S.fee + ' g', { p: p.p }, p.far || p.loaded || rows.length >= max ? '' : 'ac')}</div>`;
   if (!live.length) h += '<p class="note">You have no tamed pets with you.</p>';
-  for (const r of rows) h += `<div class="row"><span class="nm">${esc(cap1(r.name))} <span class="note">${r.days} day${r.days === 1 ? '' : 's'}${r.due ? ' · owes ' + r.due + ' g' : ''}</span></span>${btn('stableout', r.due ? 'Claim · ' + r.due + ' g' : 'Claim', { id: r.id }, 'ac')}</div>`;
+  for (const r of rows) h += `<div class="row"><span class="nm">${esc(cap1(r.name))} <span class="note">${r.days} day${r.days === 1 ? '' : 's'}${r.due ? ' · owes ' + r.due + ' g' : ''}</span></span>${btn('stableout', r.due ? 'Claim · ' + r.due + ' g' : 'Claim', { id: r.id }, 'ac')}${btn('stabledeed', 'Deed', { id: r.id })}</div>`;
+  { const deeds = P.pack.items.filter(it => it.id === 'pet_deed');   // owner 12-19: pet deeds (src/skills.js SK.PET_DEED_LINES)
+    if (rows.length || deeds.length) h += '<p class="note">A <b>Deed</b> turns a stabled pet into a pet deed you can trade, sell or give; whoever brings the deed to any stable claims the animal (it bonds again with its new owner).</p>';
+    for (const it of deeds) h += `<div class="row">${typeof rowIcon === 'function' ? rowIcon(it) : ''}<span class="nm">${esc(SF.itemName(it))}</span>${btn('stabledeedout', 'Claim from deed', { u: it.uid }, 'ac')}</div>`; }
   return h + (typeof packBuyBlock === 'function' ? packBuyBlock(n) : '');   // UOR-5b: the animals for sale
 }
 function stableHere() {
@@ -26504,8 +26531,32 @@ function stableOut(d) {
   try { snd(due ? 'loot.coin' : 'ui.open'); } catch (x) { } simEmit('PetClaimed', { actor: aidOf(P), pet: r.id, type: r.type, fee: due, at: aidOf(n) });
   save(); renderPanel();
 }
-Object.assign(ACT, { stablein: stableIn, stableout: stableOut });
-Object.assign(window.__SF, { STABLE_NEW, stableRows, stableIn, stableOut, stableBlock, stableDev: { addEnt, aidOf, ACT, MON, openPanel, tamedPets } });
+/* owner 12-19: a pet deed (src/skills.js SK.petDeedItem; online World.stableCounter 'petdeed' / 'petclaim') */
+function stableDeed(d) {
+  const n = stableHere(); if (!n) return; const rows = stableRows(), i = rows.findIndex(r => r.id === d.id), DL = SF.SK.PET_DEED_LINES;
+  if (i < 0) { say(n, DL.none); return renderPanel(); }
+  const r = rows[i], due = SF.SK.stableDue(r.since, Date.now()), it = SF.SK.petDeedItem(r, SF_RAREHUES.name(SF_RAREHUES.clean(r.type, r.hue), MON[r.type].n)), cap = SF.EQ.capFor(P);
+  if (P.pack.items.length >= cap.slots || SF.containerKg(P.pack) + SF.itemKg(it) > cap.kg + 1e-9) { say(n, DL.room); log(DL.room, '#ffb070'); return; }
+  if (!SF.SK.stablePay(P, due).ok) { const l = SF.SK.STABLE_LINES.owe(due); say(n, l); log(l, '#ffb070'); return; }
+  SF.addItem(P.pack, it, cap); rows.splice(i, 1);
+  const line = DL.made(it.pet.n); say(n, line); log(line + (due ? ` (${due} gold for its keep)` : ''), '#e8d8b0');
+  try { snd('ui.open'); } catch (x) { } simEmit('PetDeeded', { actor: aidOf(P), pet: r.id, type: r.type, fee: due, at: aidOf(n) });
+  save(); renderPanel();
+}
+function stableDeedOut(d) {
+  const n = stableHere(); if (!n) return; const DL = SF.SK.PET_DEED_LINES, it = P.pack.items.find(o => o.uid === d.u && o.id === 'pet_deed');
+  const r = it ? SF.SK.petDeedPet(it, t => !!MON[t] && tameMin(t) !== null) : null; if (!r) { say(n, DL.bad); log(DL.bad, '#ffb070'); return; }
+  if (SF.SK.slotRefusal(petCount(), r.type)) { say(n, SF.SK.STABLE_LINES.full); log(SF.SK.STABLE_LINES.full, '#ffb070'); return; }
+  const md = MON[r.type], gr = SF.SK.growClean(r.gr, md), mx = md.hp + ((gr && gr.h) || 0), at = petFreeSpot(P.x + .8, P.y + .8, r.type) || { x: P.x, y: P.y };
+  P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++;
+  const pet = addEnt({ kind: 'pet', type: r.type, ...rareHue(r), name: petNameOf(r.type, r.hue), x: at.x, y: at.y, hp: Math.min(r.hp, mx), max: mx, ...(gr ? { gr } : {}), state: '', home: { x: at.x, y: at.y }, sect: 0, ward: 0, order: 'follow', slots: SF.SK.petSlots ? SF.SK.petSlots(r.type) : 1, target: null, loyal: SF.SK.LOYALTY.max, fedAt: GT, bondAt: GT, bonded: false, owner: P.charId || null });
+  if (typeof stableBeastOut === 'function') stableBeastOut(pet, r);
+  const line = DL.out(r.n); say(n, line); log(line, '#e8d8b0');
+  try { snd('ui.open'); } catch (x) { } simEmit('PetClaimed', { actor: aidOf(P), pet: aidOf(pet), type: r.type, fee: 0, at: aidOf(n), deed: 1 });
+  save(); renderPanel();
+}
+Object.assign(ACT, { stablein: stableIn, stableout: stableOut, stabledeed: stableDeed, stabledeedout: stableDeedOut });
+Object.assign(window.__SF, { STABLE_NEW, stableRows, stableIn, stableOut, stableDeed, stableDeedOut, stableBlock, stableDev: { addEnt, aidOf, ACT, MON, openPanel, tamedPets } });
 /* Pack animals (UOR-5b, docs/design/STABLES.md), offline. The rules are src/skills.js SK.PACK_BEASTS (shared with the server):
      · any stablemaster sells a pack horse and a pack mule (gold from the backpack), tame and following, if you have a follower place;
      · tap your pack animal, Pack: its own pack opens; load from your backpack and take back within SK.PACK_REACH. It carries
@@ -33265,7 +33316,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.HELP_STUCK_HOURS = 6;             // MP-08d: one self-help journey per account this often
   P.HOTBAR_SLOTS = 12;   // MP-05-03b: the page keeps 9 (three pages of three); a little room
   P.CAST_OPS = ['prep', 'release', 'cancel', 'meditate'];   // MP-05-06: prepare a spell, release the held one at a target (nid: yourself, a character or a creature; MP-05-06b: rune, or x and y, for the travel spells), let it go
-  P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train', 'quest', 'note', 'cash', 'charter', 'escort', 'stable', 'claim', 'beast', 'repair', 'order', 'herald'];   // order: crafting work orders (SBX-3)   // repair: a paid repair at a crafting keeper (gold sinks, 2026-12-12)   // stable / claim (UOR-5a): leave a pet with a stablemaster, take one back; beast (UOR-5b): buy a pack animal   // note / cash (UOR-1a): write a bank note for qty gold out of the bank; cash the note item (backpack or bank) into the bank; charter: found a guild at a bank (MP-08c)
+  P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train', 'quest', 'note', 'cash', 'charter', 'escort', 'stable', 'claim', 'beast', 'repair', 'order', 'herald', 'petdeed', 'petclaim'];   // petdeed / petclaim (owner 12-19): a stabled pet into a deed (row), the animal out of a deed in the backpack (item)   // order: crafting work orders (SBX-3)   // repair: a paid repair at a crafting keeper (gold sinks, 2026-12-12)   // stable / claim (UOR-5a): leave a pet with a stablemaster, take one back; beast (UOR-5b): buy a pack animal   // note / cash (UOR-1a): write a bank note for qty gold out of the bank; cash the note item (backpack or bank) into the bank; charter: found a guild at a bank (MP-08c)
   P.CONTRACT_OPS = ['post', 'cancel', 'take', 'drop', 'claim', 'deliver', 'collect'];   // SBX-4: contracts and bounties on a town's board (docs/server/CONTRACTS.md)
   P.BOARD_OPS = ['read', 'post', 'remove'];   // UOR-9b: the notice board at a town's bank (docs/design/BOARDS_AND_ESCORTS.md)
   P.BOARD_TITLE_MAX = 200; P.BOARD_TEXT_MAX = 1000;   // characters sent; the rules then cut a title to 40 and a notice to 240
@@ -33364,8 +33415,8 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
       if (has(p, 'offer')) return 'offer is for escort';
       if (p.op === 'quest' ? !(typeof p.quest === 'string' && /^[A-Z][A-Z0-9]{1,7}$/.test(p.quest) && P.QUEST_ACTS.includes(p.act)) : has(p, 'quest') || has(p, 'act')) return p.op === 'quest' ? 'quest needs quest (an id) and act (' + P.QUEST_ACTS.join(', ') + ')' : 'quest and act are for quest';
       if (has(p, 'pet') && !(p.op === 'stable' && Number.isSafeInteger(p.pet) && p.pet > 0)) return 'pet must be a creature id, for stable';
-      if (has(p, 'row') && !(p.op === 'claim' && typeof p.row === 'string' && /^[A-Za-z0-9:_.-]{1,64}$/.test(p.row))) return 'row must be a stabled pet id, for claim';
-      const need = { open: [], buy: ['itemDef'], sell: ['item'], deposit: ['item'], depositgold: [], depositworn: ['slot'], withdraw: ['item'], train: ['skill'], quest: ['quest', 'act'], note: ['qty'], cash: ['item'], charter: ['name', 'abbr'], stable: ['pet'], claim: ['row'], beast: ['itemDef'], repair: ['item'] }[p.op];
+      if (has(p, 'row') && !((p.op === 'claim' || p.op === 'petdeed') && typeof p.row === 'string' && /^[A-Za-z0-9:_.-]{1,64}$/.test(p.row))) return 'row must be a stabled pet id, for claim';
+      const need = { open: [], buy: ['itemDef'], sell: ['item'], deposit: ['item'], depositgold: [], depositworn: ['slot'], withdraw: ['item'], train: ['skill'], quest: ['quest', 'act'], note: ['qty'], cash: ['item'], charter: ['name', 'abbr'], stable: ['pet'], claim: ['row'], beast: ['itemDef'], repair: ['item'], petdeed: ['row'], petclaim: ['item'] }[p.op];
       for (const k of need) if (!has(p, k)) return p.op + ' needs ' + k;
       return null;
     },
@@ -34081,7 +34132,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.328","protocol":8,"rules":"6ffe5a3873cdaac746214bf822d856ae431929710860474fffcb59d1e878e583"};
+const SF_RELEASE = {"build":"0.328","protocol":8,"rules":"533bef23b36aa4a17b998680c8f84b5a3d0ccdb5f9797417bbfb729ed07a2a06"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -35331,7 +35382,7 @@ const OW_OPTIONS = new Set(['optgore', 'names', 'zoom', 'mute', 'music', 'mirror
 /* online item UI (Server Items v1): panels and views that only draw are allowed; item changes are sent to the server */
 const OW_UI = new Set(['tfmore', 'bag', 'gear', 'eqwin', 'eqclose', 'eqsel', 'bagfilter', 'bagsort', 'baginspect', 'close', 'tab', 'gearart', 'page', 'assign', 'setslot', 'gqtrack', 'gqrechide']);   // gqtrack / gqrechide: tracking a quest is this page's own (MP-05-10)   // page, assign, setslot: the hotbar (MP-05-03), kept by the server since MP-05-03b (owHotbarSync)
 const OW_ITEM_ACTS = new Set(['equip', 'uneq', 'drop', 'take', 'takeall', 'split', 'mergekind', 'bagmerge', 'useitem', 'bandother', 'slot']);   // useitem / bandother / slot: bandages, potions and food (MP-05-03)
-const OW_COUNTER_ACTS = new Set(['depgold', 'dep', 'depeq', 'wd', 'buy', 'sell', 'train', 'gqacc', 'gqclaim', 'gqmore', 'qaccept', 'qwick', 'qturn', 'notewrite', 'notecash', 'stablein', 'stableout', 'packbuy', 'nrepair', 'wotake', 'wofill']);   // wotake / wofill: crafting work orders (SBX-3)   // nrepair: a paid repair at a crafting keeper (gold sinks, SF.NPC_REPAIR)   // packbuy: a pack animal (UOR-5b)   // stablein / stableout: the stable (UOR-5a)   // notewrite / notecash: bank notes (UOR-1a)   // gq*: the quest buttons (MP-05-10)   // the game's bank, shop and lesson buttons (Server Economy v1, Server Trainers v1)
+const OW_COUNTER_ACTS = new Set(['depgold', 'dep', 'depeq', 'wd', 'buy', 'sell', 'train', 'gqacc', 'gqclaim', 'gqmore', 'qaccept', 'qwick', 'qturn', 'notewrite', 'notecash', 'stablein', 'stableout', 'stabledeed', 'stabledeedout', 'packbuy', 'nrepair', 'wotake', 'wofill']);   // wotake / wofill: crafting work orders (SBX-3)   // nrepair: a paid repair at a crafting keeper (gold sinks, SF.NPC_REPAIR)   // packbuy: a pack animal (UOR-5b)   // stablein / stableout: the stable (UOR-5a)   // notewrite / notecash: bank notes (UOR-1a)   // gq*: the quest buttons (MP-05-10)   // the game's bank, shop and lesson buttons (Server Economy v1, Server Trainers v1)
 const OW_COUNTER_REACH = 4;   // game.js atCounter; the server allows half a tile more for latency   // Space arms on a creature (or stands down); Escape clears the selection
 function owEnter(L, w) {
   if (P) { L.note = 'An offline game is open in this tab. Reload the page to play online.'; return false; }
@@ -37215,6 +37266,8 @@ function owCounterAct(a, d) {
   if (a === 'notewrite') { const el = document.getElementById('notegold'), n = el ? Math.floor(+el.value) : 0; if (!(n >= SF.NOTE.MIN && n <= SF.NOTE.MAX)) return log(`A note is written for ${SF.goldText(SF.NOTE.MIN)} to ${SF.goldText(SF.NOTE.MAX)} gold.`, '#ffb070'); NOTE_UI.v = n; send({ op: 'note', qty: n }); try { snd('ui.page'); } catch (x) { } return; }   // UOR-1a: the server writes it from the bank
   if (a === 'stablein') { const nid = +d.p; if (Number.isSafeInteger(nid) && nid > 0) send({ op: 'stable', pet: nid }); return; }   // UOR-5a: the server checks the pet, the slots and the fee
   if (a === 'stableout') { if (typeof d.id === 'string' && d.id) send({ op: 'claim', row: d.id }); return; }
+  if (a === 'stabledeed') { if (typeof d.id === 'string' && d.id) send({ op: 'petdeed', row: d.id }); return; }   // owner 12-19: pet deeds
+  if (a === 'stabledeedout') { const sid = owSidOf(d.u); if (sid) send({ op: 'petclaim', item: sid }); return; }
   if (a === 'packbuy') { if (SF.SK.beastForSale(d.t)) send({ op: 'beast', itemDef: d.t }); return; }   // UOR-5c: the riding horse too   // UOR-5b: the server checks the gold and the follower place
   if (a === 'wotake') { send({ op: 'order', act: 'take' }); return; }   // SBX-3: the server works out the hour's offer and checks the hour
   if (a === 'wofill') { const sid = owSidOf(d.u); if (sid) send({ op: 'order', act: 'fill', item: sid }); return; }   // SBX-3: the server takes what fits, pays from the purse

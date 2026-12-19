@@ -454,6 +454,30 @@ SK.STABLE_LINES = {
   owe: g => 'Thou owest ' + g + ' gold for the keep of that pet, and hast not got it.',
   sold: n => 'Here is thy ' + n + '. Treat it well; it will carry what thou canst not.',
 };
+/* Pet deeds (owner 12-19, "mamy deed na horse?"; docs/design/PET_DEEDS.md): the era's way to sell a pet as an item. A stablemaster
+   writes a deed for a pet you keep in his stable (its keep paid up to the day); the pet leaves the stable and lives in the deed: a
+   plain item you may carry, bank, trade, put on a player vendor or give away. Whoever brings the deed to any stablemaster takes the
+   animal out of it, as if claiming it from the stable (a free follower place; it comes out fed and following). What travels in the
+   deed: its kind, health, rare coat, quality grade and what it has learned (SK.PET_GROW). Its bond never does: a pet that changes hands
+   bonds again (as the trade window). No merchant buys a deed (nosell); it weighs as a house deed. */
+SF.ITEMS.pet_deed = { id: 'pet_deed', n: 'Pet deed', kg: .1, cat: 'deed', icon: 'vendor_contract', trade: true, nosell: true };
+SK.PET_DEED_LINES = {
+  made: n => 'Here is the deed for thy ' + n + '. Whoever brings it to any stable in the realm may claim the animal.',
+  out: n => 'Here is the ' + n + ' this deed names. It is well fed and rested.',
+  bad: 'This deed names no animal I can find.',
+  room: 'Thy pack has no room for the deed.',
+  none: SK.STABLE_LINES.none,
+};
+/* the pet a deed holds, read back and checked: { type, hp, n, hue?, q?, gr? } or null (known: a kind the stables keep) */
+SK.petDeedPet = (it, known) => {
+  const p = it && it.id === 'pet_deed' && it.pet; if (!p || typeof p !== 'object' || typeof p.type !== 'string' || !/^[a-z_]{1,32}$/.test(p.type) || typeof SK.TAME_MIN[p.type] !== 'number' || (known && !known(p.type))) return null;
+  const hp = Math.floor(Number(p.hp)); if (!(hp >= 1 && hp <= 100000)) return null;
+  const n = typeof p.n === 'string' && /^[A-Za-z' -]{1,48}$/.test(p.n) ? p.n : null; if (!n) return null;
+  return { type: p.type, hp, n, ...(typeof p.hue === 'string' ? { hue: p.hue } : {}), ...(Number.isSafeInteger(p.q) ? { q: p.q } : {}), ...(p.gr && typeof p.gr === 'object' ? { gr: p.gr } : {}) };
+};
+/* a new deed for a stabled row (n: what it is called, "gilded horse"): the row's kind, health, coat, grade and training, never its bond */
+SK.petDeedItem = (r, n) => SF.newItem('pet_deed', 1, { pet: { type: r.type, hp: Math.max(1, Math.floor(r.hp)), n: String(n).replace(/[^A-Za-z' -]/g, '').slice(0, 48) || 'animal', ...(r.hue ? { hue: r.hue } : {}), ...(Number.isSafeInteger(r.q) ? { q: r.q } : {}), ...(r.gr ? { gr: Object.assign({}, r.gr) } : {}) } });
+{ const base = SF.itemName; SF.itemName = it => it && it.id === 'pet_deed' ? 'Pet deed · ' + (SK.petDeedPet(it) ? SK.petDeedPet(it).n : 'spoilt') : base(it); }
 /* Mounts (UOR-5c, docs/design/MOUNTS.md): riding a horse, the era's way, under Shardfall's own names. A tamed horse of yours within
    RIDE.reach: tap it and press Ride (or R). While you ride, the horse is out of the world and goes where you go (stairs, recall,
    gates); it still counts as a follower. A mounted walk is a foot run (RIDE.walk = SF.SPRINT / SF.WALK), a gallop is RIDE.sprint
