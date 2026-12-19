@@ -112,6 +112,59 @@ test('Mott robs an innocent\'s body inside its loot rights: a crime (grey), the 
   assert.ok(mott.robbed.includes(r.id), 'he remembers whom he robbed');
 });
 
+test('trace a marked dagger through Mott’s looting, save, and death paths', t => {
+  const { w, A, L } = world(10);
+  quiet(A, []);
+  const smith = join(w, 80.5, 273.8, 'Owl');
+  smith.ch.skills.blacksmithy = { v: 1000, lock: 'up' };
+  smith.ch.pack.items = [SF.newItem('tongs', 1), SF.newItem('ironbar', 10), SF.newItem('strap', 4)];
+  (w as any).crng = () => .001;
+  assert.equal(w.craft(smith.characterId, { op: 'make', rid: 'dagger', n: 1, mat: 'iron', mark: true }), null);
+  for (let k = 0; k < 400 && smith.craft; k++) w.step();
+  const dagger = smith.ch.pack.items.find((it: any) => it.id === 'dagger');
+  assert.ok(dagger?.sid && dagger.quality === 'exceptional' && dagger.maker === 'Owl');
+  const original = { ...dagger };
+  smith.ch.pack.items = smith.ch.pack.items.filter((it: any) => it !== dagger);
+
+  const mott = named(A, 'Mott');
+  hunting(w, mott, mott.d.home[0] - 8, mott.d.home[1] + 6);
+  const body = (w as any).addRemains('realm', { name: "Owl's body", items: [dagger],
+    x: mott.f.s.x + 6, y: mott.f.s.y + 1, sect: 0, life: 600, owner: 'Owl', ownerName: 'Owl', killer: 'a wolf' });
+  body.at = w.now;
+  for (let k = 0; k < 800 && !A.stats.robberies; k++) w.step();
+  assert.equal(A.stats.robberies, 1);
+  assert.equal(body.cont.items.length, 0);
+  assert.ok(L.takeGround('realm').some(row => row.op === 'scavenge' && row.items?.some(line => line.sid === original.sid)));
+  assert.equal(mott.pack.filter(it => it.id === 'dagger').length, 1);
+
+  const saved = JSON.parse(JSON.stringify(adventurersSystem(() => A).snapshot()));
+  const restarted = world(10);
+  adventurersSystem(() => restarted.A).restore({ version: ADVENT.version, data: saved }, 0);
+  const restored = named(restarted.A, 'Mott');
+  const packed = mott.pack.find(it => it.id === 'dagger');
+  const reloaded = restored.pack.find(it => it.id === 'dagger');
+  assert.equal(packed.maker, original.maker);
+  assert.equal(packed.quality, original.quality);
+
+  // Isolate cargo from Mott's own equipped dagger in the death test.
+  const equip = mott.fr.ch!.equip;
+  for (const slot of Object.keys(equip)) if (equip[slot]?.id === 'dagger') equip[slot] = null;
+  // The live branch can reach the death path even if restore rejected the pack record.
+  assert.equal(A.hurt(mott.fr, mott.fr.hp, null), true);
+  const corpse = [...w.remains.values()].find(r => r.id === mott.body);
+  const dropped = corpse?.cont.items.filter((it: any) => it.id === 'dagger');
+  assert.equal(dropped?.length, 1);
+  assert.equal(mott.pack.length, 0);
+  // Report the custody gap without freezing current losses into expected behavior.
+  for (const [phase, item] of [['pack', packed], ['restored pack', reloaded], ['corpse', dropped![0]]] as const) {
+    t.diagnostic(phase + ': ' + JSON.stringify(item ? {
+      sameId: item.sid === original.sid, sameMaker: item.maker === original.maker, sameQuality: item.quality === original.quality,
+      sameMaterial: item.material === original.material, sameDurability: item.cond === original.cond && item.maxc === original.maxc,
+      objectFields: Object.keys(item).filter(k => item[k] !== null && typeof item[k] === 'object')
+    } : { present: false }));
+  }
+});
+
 test('the watch goes for a grey outlaw in its town and strikes him; a red outlaw\'s body is anyone\'s', () => {
   const { w, A, out } = world(10);
   const vesk = named(A, 'Vesk'); quiet(A, []); const W = w.watches.get('realm')!, g0 = W.list[0];
