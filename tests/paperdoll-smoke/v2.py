@@ -34,8 +34,8 @@ with sync_playwright() as p:
     br = p.chromium.launch(**({'executable_path': CHROME} if CHROME else {}), args=['--no-sandbox', '--mute-audio'])
     pg = br.new_page(viewport={'width': 1280, 'height': 800}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto(URL); pg.wait_for_timeout(300); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_selector('[data-c=new]')
+    pg.evaluate("f => { __SF.SF.PAPERDOLL_V2 = f; }", FIX)   # before creating: the creator's portrait is the v2 doll, which loads its art once
     pg.evaluate("o => __CC.quick(o)", {'name': 'Tess', 'template': 'swordsman', 'look': {'body': 'male'}}); pg.wait_for_function('window.__SF && __SF.P'); pg.wait_for_timeout(1000)
-    pg.evaluate("f => { __SF.SF.PAPERDOLL_V2 = f; }", FIX)
     def show(eq):
         pg.evaluate("e => { __SF.P.equip = e; }", eq)
         if not pg.is_visible('#eqwin'): pg.keyboard.press('c')
@@ -61,8 +61,8 @@ with sync_playwright() as p:
     br = p.chromium.launch(**({'executable_path': CHROME} if CHROME else {}), args=['--no-sandbox', '--mute-audio'])
     pg = br.new_page(viewport={'width': 1280, 'height': 800}); pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto(URL); pg.wait_for_timeout(300); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_selector('[data-c=new]')
+    pg.evaluate("f => { __SF.SF.PAPERDOLL_V2 = f; }", FIX)   # male layers only (set before creating, as above)
     pg.evaluate("o => __CC.quick(o)", {'name': 'Tess', 'template': 'swordsman', 'look': {'body': 'female'}}); pg.wait_for_function('window.__SF && __SF.P'); pg.wait_for_timeout(1000)
-    pg.evaluate("f => { __SF.SF.PAPERDOLL_V2 = f; }", FIX)   # male layers only
     pg.keyboard.press('c'); pg.wait_for_timeout(2000)
     if not pg.is_visible('#eqwin'): pg.keyboard.press('c'); pg.wait_for_timeout(1500)
     v1 = pg.evaluate("() => { const c = document.querySelector('#eqpaint'); return !!c && !c._pdFrame && (c.dataset.missing !== undefined); }")
