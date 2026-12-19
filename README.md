@@ -4,6 +4,12 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Every item lies on the ground as itself; rare finds turn up in towns and dungeons
+
+- **Ground items (owner, 2026-12-19):** a dropped item lies by itself, drawn with its backpack icon, and anyone can tap it to see it and **Pick up** the whole stack. Drops fan out a step apart (`SF.GROUND`), on standable ground only. Everything dropped lasts an hour (was 10 minutes online); each drop decays on its own clock. Bodies, ruins, cargo and overflow heaps keep their bag. Online a one-thing pile tells everyone what it is (`one` in the remains payload).
+- **Rare finds:** six new decoration rares (fruit basket, dusty wine bottles, stack of old books, forgotten frying pan, skull candle, vase of dried flowers; icons painted in code, pack v1.0.13, 0 Ludo credits) appear at 37 fixed spots in kitchens, inns, libraries, chapels and every dungeon's deepest level (a dungeon spot gives that dungeon's rares). One at a time per spot; 1–3 days after it is taken; lies a day. Server `server/src/world/rarespots.ts` (guarded tick), offline timers in the save.
+- Design and the calls taken: `docs/design/GROUND_ITEMS.md`. Tests: `tests/server/unit/rarespots.test.ts`, `tests/world-smoke/ground_items.py`, updated drop tests.
+
 ## vNEXT — Worn gear on NPC and other players' dolls shows its real weight
 
 - **Weight NaN fixed:** pieces worn by NPCs and other players arrive without a stack count, so `SF.itemKg` multiplied by `undefined` and the tooltip showed "Weight NaN" and "weight ±NaN". A missing count now means 1. `tests/equipment.test.js` checks every wearable weighs a finite amount without a count.

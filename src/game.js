@@ -326,7 +326,10 @@ const inCombat = () => GT - (P.lastCombat || -99) < 6;
 function give(id, q, extra) { const r = SF.addItem(P.pack, SF.newItem(id, q, extra), cap()); if (!r.ok) { log('Your pack is full: ' + r.reason + '. ' + SF.ITEMS[id].n + ' left on the ground.', '#ffb070'); dropPile(SF.newItem(id, q, extra)); } return r.ok; }
 /* Batch 02 B02-001/011: items you drop join only an unexpired heap of your own dropped items (never a merchant's cargo pile or raiders' goods),
    and joining renews the heap's lifetime to a full 600 s, so a fresh drop never vanishes with the old pile's last seconds. */
-function dropPile(it) { let c = ents.find(e => e.kind === 'corpse' && e.pile && !e.cargo && !e.gone && e.name === 'dropped items' && e.expires > GT && Math.hypot(e.x - P.x, e.y - P.y) < 1); if (!c) { const cont = SF.newContainer('pile'); c = addEnt({ kind: 'corpse', pile: true, name: 'dropped items', x: P.x, y: P.y, cont, expires: GT + 600 }); } else c.expires = Math.max(c.expires, GT + 600); c.cont.items.push(it); }
+/* ground items (owner 2026-12-19, src/rules.js SF.GROUND): every drop lies by itself as the thing it is (never folded into a heap), set down
+   on a small spiral round your feet, on standing ground, for SF.GROUND.life seconds (the old game's hour) */
+function dropPile(it) { const n = ents.filter(e => e.kind === 'corpse' && e.pile && !e.cargo && !e.gone && e.name === 'dropped items' && Math.hypot(e.x - P.x, e.y - P.y) < 1).length, [x, y] = SF.GROUND.place(P.x, P.y, n, (x2, y2) => canStand(P, x2, y2));
+  const cont = SF.newContainer('pile'); cont.items.push(it); return addEnt({ kind: 'corpse', pile: true, name: 'dropped items', x, y, cont, expires: GT + SF.GROUND.life }); }
 
 /* ---------- movement ---------- */
 /* trees, rock faces and shrubs block only at the trunk or boulder (v0.20), so a walker can thread a wood or a rock field */
@@ -1244,7 +1247,16 @@ function finishSkin(c) {
   const d = MON[c.mon]; c.skinned = true; sndAt('skin.cut', c);
   for (const k in d.skin) { const q = rnd(d.skin[k][0], d.skin[k][1]); if (q) give(k, q); } log('You carve the ' + d.n + '.'); renderPanel();
 }
+/* ground items: one thing lying there is picked up at once (the whole stack, into the pack), as the old game's drag from the ground */
+function pickUpGround(c) {
+  if (c.online) { if (typeof owPickUp === 'function') owPickUp(c); return; }
+  if (!lootGuard(c, 2)) return; const one = groundOne(c); if (!one) return;
+  const nm = SF.GROUND.name(one), res = SF.EQ.takeAll(P, c.cont);
+  if (res.why) { log(cap1(res.why) + '.', '#ffb070'); return; }
+  if (res.took.length) { snd(one.id === 'gold' ? 'loot.coin' : 'loot.rummage'); log('You pick up ' + nm + '.'); if (SF.ITEMS[one.id] && SF.ITEMS[one.id].rare) log('A rare find!', '#ffe08a'); npcdLooted(c, P); eqChanged(); save(); }
+}
 function openCorpse(c) {
+  if (groundOne(c)) return pickUpGround(c);
   if (!lootGuard(c, 2)) return;
   const tok = P.opening = GT + .35; at(.35, () => { if (P.opening !== tok) return; P.opening = 0; if (lootGuard(c, 3, true)) { P.lootOpen = c; openPanel('loot'); sndAt('loot.rummage', c); } });
 }
@@ -1305,13 +1317,13 @@ function update(dt) {
     if (!inCombat() && !P.poison) P.hp = Math.min(SF.maxHp(P), P.hp + (P.fed > GT ? 1 : .1) * dt);
     if (P.poison && GT >= P.poison.next) { P.poison.next = GT + SF.POISON_GAP; damagePlayer(SF.POISON[P.poison.tier], null, 'poison'); if (P.poison && --P.poison.ticks <= 0) P.poison = null; }
   } else stairStep();   // a ghost still takes stairs (QA #506)
-  procTick(); lawTick(); advWorldTick(); npcdTick(); ambTick(); rlTick(dt); altTick(); navTick(); ecoTick(); bdTick(dt);   /* UOR-1d: an escorted traveller walks your trail (src/boards-ui.js) */ const aiT0 = DEV.on ? performance.now() : 0;
+  procTick(); lawTick(); advWorldTick(); npcdTick(); ambTick(); rlTick(dt); altTick(); if (typeof rsTick === 'function') rsTick(); navTick(); ecoTick(); bdTick(dt);   /* UOR-1d: an escorted traveller walks your trail (src/boards-ui.js) */ const aiT0 = DEV.on ? performance.now() : 0;
   const dzEp = tierBegin();   // dozing tier C actors are skipped with a few compares (src/tiers.js)
   for (const e of ents.slice()) {                                    // every actor is driven by its controller; corpses are objects that decay
     if (e._dz === dzEp && tierDozes(e)) continue;
     if (e.gone || e === P || e.escort) continue;   // an escorted traveller is driven by bdTick, not by a routine
     if (e._paceLeft > 0 && monPaceSkip(e, dt)) continue;   // a creature off screen on its slower pace (MON_PACE)
-    if (e.kind === 'corpse') { if (GT > e.expires) { if (e.mine) log('Your body has crumbled to dust, and everything on it is gone.', '#ff6a5a'); rmEnt(e); if (P.task && P.task.corpse === e) { P.task = null; log('The remains crumble away before you finish carving.', '#ffb070'); } if (P.lootOpen === e) { closePanel(); P.lootOpen = null; } } continue; }
+    if (e.kind === 'corpse') { if (e.pile && !e.online && !e.cargo && e.cont && !e.cont.items.length && P.lootOpen !== e) { rmEnt(e); continue; }   /* ground items: a pile picked clean is gone */ if (GT > e.expires) { if (e.mine) log('Your body has crumbled to dust, and everything on it is gone.', '#ff6a5a'); rmEnt(e); if (P.task && P.task.corpse === e) { P.task = null; log('The remains crumble away before you finish carving.', '#ffb070'); } if (P.lootOpen === e) { closePanel(); P.lootOpen = null; } } continue; }
     const tick = CONTROL[WS ? simAdopt(e) : SIM.controllerFor(archetypeOf(e))]; if (tick) { const td = tierStep(e, dt); if (td) tick(e, td); }   // simulation tiers A/B/C (src/tiers.js)
   }
   if (DEV.on) DEV.aiMs = DEV.aiMs * .95 + (performance.now() - aiT0) * .05;
@@ -3405,7 +3417,27 @@ function drawCorpse(e) {
   g.save(); g.translate(x, y - 3); g.scale(1, .5); g.rotate(-1.4); g.fillStyle = '#2a4a48'; g.fillRect(-7, -12, 14, 20); g.fillStyle = '#d8a880'; g.beginPath(); g.arc(0, -16, 6, 0, 7); g.fill(); g.fillStyle = '#6a4a2a'; g.fillRect(-6, 8, 5, 10); g.fillRect(1, 8, 5, 10); g.restore();
   if (e.mine) { g.fillStyle = '#f0c94a'; g.fillRect(x - 2, y - 30 + Math.sin(GT * 4) * 3, 4, 10); g.beginPath(); g.moveTo(x - 6, y - 20 + Math.sin(GT * 4) * 3); g.lineTo(x + 6, y - 20 + Math.sin(GT * 4) * 3); g.lineTo(x, y - 13 + Math.sin(GT * 4) * 3); g.fill(); }
 }
+/* ground items (src/rules.js SF.GROUND): the one thing a pile holds, { id, qty } or null. Offline from its contents; online the server
+   says (remains one: [id, qty]) since nobody but a looker is told what lies inside */
+function groundOne(e) {
+  if (!e || !e.pile || e.ship) return null;
+  if (e.online) return e.one && SF.ITEMS[e.one[0]] ? { id: e.one[0], qty: e.one[1] | 0 } : null;
+  return SF.GROUND.one(e.cont && e.cont.items);
+}
+const groundName = e => { const o = groundOne(e); return o ? SF.GROUND.name(o) : e.name; };
+let groundIcons = null;
+/* a thing on the ground, drawn as its backpack picture (BAG_ICONS), with a soft shadow and the faint glint of something to pick up */
+function drawGroundItem(g, e, x, y, it) {
+  if (typeof BAG_ICONS === 'undefined') return false; const d = SF.ITEMS[it.id], r = BAG_ICONS.rect[it.id] || (d && d.icon && BAG_ICONS.rect[d.icon]); if (!r) return false;
+  if (!groundIcons) { groundIcons = new Image(); groundIcons.src = BAG_ICONS.src; } if (!groundIcons.complete || !groundIcons.naturalWidth) return false;
+  const z = d && (d.rare || d.furn) ? 32 : 26;   // a rare or a piece of furniture a little larger than a dagger
+  g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(x, y + 1, z * .42, z * .16, 0, 0, 7); g.fill();
+  g.drawImage(groundIcons, r[0], r[1], r[2], r[3], Math.round(x - z / 2), Math.round(y - z * .82), z, z);
+  if (d && d.rare) { const tw = (Math.sin(GT * 3 + e.x * 7) + 1) / 2; g.fillStyle = `rgba(255,236,150,${.25 + .55 * tw})`; g.fillRect(Math.round(x + z * .32), Math.round(y - z * .78), 2, 2); }
+  return true;
+}
 function drawPile(g, e, x, y) {   // a ground pile (kind corpse, pile): a small crate and a sack with a glint while it holds anything
+  { const one = groundOne(e); if (one && drawGroundItem(g, e, x, y, one)) return; }   // one thing lies there: drawn as itself
   const px = (a, b, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x + a), Math.round(y + b), w, h); };
   g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(x, y + 1, 14, 5, 0, 0, 7); g.fill();
   px(-11, -10, 12, 10, '#7a5430'); px(-11, -12, 12, 2, '#9a6c3c'); px(-11, -6, 12, 1, '#4e341c'); px(-6, -12, 2, 12, '#4e341c');
@@ -3657,6 +3689,7 @@ function renderTarget() {
     const d2 = MON[t.type]; if (ents.some(e => e.kind === 'pet' && !e.gone)) btns += btn('petcmd', 'Pets attack', { c: 'attack' }, 'on'); if (tameMin(t.type) !== null && !d2.boss) btns += btn('abil', 'Tame', { id: 'tame' }) + btn('abil', 'Lore', { id: 'lore' }); if (isAnimal(t) && (SF.count(P.pack, 'crook') || (P.equip.weapon && P.equip.weapon.id === 'crook'))) btns += btn('abil', 'Herd', { id: 'herd' }); if (SF.count(P.pack, 'lute') && !d2.boss) btns += btn('abil', 'Entice', { id: 'entice' }) + btn('abil', 'Provoke', { id: 'provoke' }); if (SF.count(P.pack, 'lute')) btns += btn('abil', 'Discord', { id: 'discordance' }); if (packOwner(t) && t.target !== P) btns += btn('abil', 'Snoop', { id: 'snoop' }) + btn('abil', 'Steal', { id: 'steal' }); btns += btn('abil', 'Anatomy', { id: 'anatomy' }); if (t.ward > 0) body += ` <span class="note">ward ${t.ward}</span>`; }
   else if (t.kind === 'pet') { const f = cl(t.hp / t.max, 0, 1); body = `<span class="badge neu">●</span><b>${esc(t.name)}</b> <span class="note">${SF_PETORDERS.LABEL[t.order] || t.order}${t.type ? ' · ' + loyaltyWord(t) : ''}</span><div class="bar sm"><i style="width:${f * 100}%;background:#5fd068"></i></div>`; btns = btn('petcmd', 'Follow', { c: 'follow' }) + btn('petcmd', 'Stay', { c: 'stay' }) + (t.type ? btn('abil', 'Treat', { id: 'vet' }) + btn('abil', 'Feed', { id: 'feed' }) : '') + (t.type && MON[t.type] && MON[t.type].pack ? btn('beastopen', 'Pack', {}, 'ac') : '') + (t.type && SF.SK.rideable(t.type) ? btn('ride', 'Ride', {}, 'ac') : '') + btn('petcmd', 'Dismiss', { c: 'dismiss' }); }   // Pack: UOR-5b
   else if (t.kind === 'npc') { body = `<span class="badge neu" title="neutral">●</span><b>${esc(t.name)}</b>`; btns = `<button class="btn sm ac" data-a="interact">Talk</button>` + (packOwner(t) ? btn('abil', 'Beg', { id: 'beg' }) + btn('abil', 'Snoop', { id: 'snoop' }) + btn('abil', 'Steal', { id: 'steal' }) : ''); }
+  else if (t.kind === 'corpse' && groundOne(t)) { const o = groundOne(t), d = SF.ITEMS[o.id]; body = `<b>${esc(groundName(t))}</b> <span class="note">${d && d.rare ? 'a rare · ' : ''}on the ground · ${dist(t, P).toFixed(1)} m</span>`; btns = `<button class="btn sm ac" data-a="interact">Pick up</button>`; }   // ground items
   else if (t.kind === 'corpse') { const ls = t.cont && Number.isFinite(t.cont.diedAt) ? SF.lootStatus(t.cont, P.id, GT) : { label: '' }; body = `<b>${esc(t.name)}</b> <span class="note">${t.mine ? ls.label + ' · ' : ''}${t.cont && !(t.online && !t.opened) ? t.cont.items.length + ' stacks' : t.full ? 'something inside' : ''} · ${dist(t, P).toFixed(1)} m</span>`; btns = `<button class="btn sm ac" data-a="interact">Open</button>${t.mon && !t.skinned ? '<button class="btn sm" data-a="skin">Carve</button>' : ''}${btn('abil', 'Examine', { id: 'forensic' })}`; }
   else if (t.kind === 'node') { const tier = t.skill === 'fishing' ? 0 : nodeTier(t.x, t.y), rw = t.skill === 'mining' || t.skill === 'lumberjacking'; const st = t.skill === 'fishing' ? '' : ' · ' + (rw ? nodeNote(t) : `${nodeStock(t.x, t.y).n} left`) + (isQuayNode(t.x, t.y) ? ' · training' : ''); body = `<b>${esc(cap1(rw ? nodeLabel(t) : t.name))}</b> <span class="note">${t.skill === 'forage' ? 'reagents · grade ' + (tier + 1) : SF.SKILL[t.skill].n + ' · grade ' + (tier + 1) + ' (needs ' + SF.NODE_TIER_MIN[tier] + ')'}${st} · ${Math.hypot(t.x + .5 - P.x, t.y + .5 - P.y).toFixed(1)} m</span>`; btns = `<button class="btn sm ac" data-a="interact">Gather</button>` + (rw ? `<button class="btn sm" data-a="survey">${t.skill === 'mining' ? 'Survey' : 'Read grain'}</button>` : ''); }
   const html = `<div class="trow">${body}<button class="x" data-a="desel" aria-label="Clear target">×</button></div>${btns ? '<div class="acts">' + btns + '</div>' : ''}`; if (el._h !== html) { el.innerHTML = html; el._h = html; }
@@ -5101,7 +5134,7 @@ function saveData() {
     c.magery = { mig: (P.mg && P.mg.mig) || 0 };
     c.petGhosts = (P.petGhosts || []).slice(0, SKD.BOND.ghosts);   // SBX-14: bonded pets' spirits
     const corpses = ents.filter(e => e.mine && !e.gone).map(e => ({ x: e.x, y: e.y, items: e.cont.items, left: e.expires - GT, diedAgo: GT - e.cont.diedAt, ...(e.gear ? { gear: e.gear, sect: e.sect || 0 } : {}) }));
-    const piles = ents.filter(e => e.kind === 'corpse' && e.pile && !e.gone && e.cont.items.length && e.expires > GT).map(e => ({ x: e.x, y: e.y, items: e.cont.items, left: Math.round((e.expires - GT) * 10) / 10, ...(e.cargo ? { cargo: e.cargo, name: e.name } : {}) }));   // cargo: v0.61.3, the merchant's abandoned goods keep their link to him
+    const piles = ents.filter(e => e.kind === 'corpse' && e.pile && !e.gone && e.cont.items.length && e.expires > GT).map(e => ({ x: e.x, y: e.y, items: e.cont.items, left: Math.round((e.expires - GT) * 10) / 10, ...(e.cargo ? { cargo: e.cargo, name: e.name } : {}), ...(e.name === SF.RARES.SPAWN.name ? { rk: 1 } : {}) }));   // rk: a rare spot's find (src/furniture-ui.js rsTick)   // cargo: v0.61.3, the merchant's abandoned goods keep their link to him
     const chests = []; for (const [k, ch] of CHESTS) if (ch.open && ch.refill > GT) chests.push([k, Math.round((ch.refill - GT) * 10) / 10, ch.cont ? ch.cont.items : []]);
     let maxUid = 0; const scan = it => { if (it && it.uid > maxUid) maxUid = it.uid; if (it && Array.isArray(it.items)) it.items.forEach(scan); }; P.pack.items.forEach(scan); P.bank.items.forEach(scan); Object.values(P.equip).forEach(scan); corpses.forEach(c2 => c2.items.forEach(scan)); ents.forEach(e2 => { if (e2.kind === 'pet' && e2.cont) e2.cont.items.forEach(scan); }); piles.forEach(c2 => c2.items.forEach(scan)); chests.forEach(c2 => c2[2].forEach(scan));
     const pets = ents.filter(e => e.kind === 'pet' && e.type && !e.summon && !e.gone && e.hp > 0).map(e => ({ type: e.type, hp: e.hp, order: SF_PETORDERS.saved(e.order), slots: e.slots, name: e.name, dx: e.x - P.x, dy: e.y - P.y, x: e.x, y: e.y, aid: e.actorId || null, owner: e.owner || P.charId || null, loyal: e.loyal, fedAgo: GT - (e.fedAt || GT), ...(e.bonded ? { bd: 1 } : { bond: Math.min(SKD.BOND.secs, Math.max(0, Math.round(GT - (e.bondAt ?? GT)))) }), ...(e.cont ? { pack: e.cont.items } : {}), ...(e.gr ? { gr: e.gr } : {}) }));   // gr: what it has learned (SK.PET_GROW)   // SBX-14: bond, bd   // pack: UOR-5b, a pack animal's own pack   // v0.33.1: x/y (where a staying pet waits), aid (its actor id) and owner; dx/dy stay for older builds
@@ -5109,7 +5142,7 @@ function saveData() {
     const ally = allySave(); if (ally) { Object.values(ally.equip || {}).forEach(scan); ally.pack.forEach(scan); if (ally.body) ally.body.items.forEach(scan); }
     npcdScanItems(scan); remainsScan(scan); if (typeof hoScan === 'function') hoScan(scan);   /* MP-08h-08: what is locked down in the house */ if (typeof shipsScan === 'function') shipsScan(scan); lifeScanItems(scan); ecoScanItems(scan); npcPacksScan(scan);   // townsfolk bodies (v0.39), creature remains and the merchant's cargo (v0.43), rolled creature (SF-QA-024) and townsfolk packs: real uids
     const adv = advSave(); advScanItems(adv, scan);   // NPC adventurers (v0.36): their items carry real uids
-    return { v: SAVE_VERSION, char: c, corpses, piles, chests, pets, nodes, ally, sim: WS ? WS.save() : null, eco: ecoSave(), life: lifeSave(), adv, npcPacks: npcPacksSave(), remains: remainsSave(), houses: typeof hoSave === 'function' ? hoSave() : [], uid: maxUid + 1, gt: GT, savedAt: Date.now(), tab: TAB_ID };
+    return { v: SAVE_VERSION, char: c, corpses, piles, chests, pets, nodes, ally, sim: WS ? WS.save() : null, eco: ecoSave(), life: lifeSave(), adv, npcPacks: npcPacksSave(), remains: remainsSave(), houses: typeof hoSave === 'function' ? hoSave() : [], rareSpots: typeof rsSave === 'function' ? rsSave() : null, uid: maxUid + 1, gt: GT, savedAt: Date.now(), tab: TAB_ID };
   }
 }
 /* another tab of the same game wrote the save: stop saving here so the two never overwrite each other's progress */
@@ -5145,7 +5178,8 @@ function exportSave(raw, name) { try { const a = document.createElement('a'); a.
 function worldItemsLoad(saved) {
   for (const pl of saved.piles || []) { if (!pl || !Array.isArray(pl.items) || !pl.items.length || !(pl.left > 0) || !Number.isFinite(pl.x) || !Number.isFinite(pl.y)) continue;
     const cont = SF.newContainer('pile'); cont.items = pl.items; const cargo = typeof pl.cargo === 'string' && pl.cargo ? pl.cargo : null; if (cargo) cont.owner = cargo;
-    addEnt(Object.assign({ kind: 'corpse', pile: true, name: cargo ? String(pl.name || 'cargo').slice(0, 40) : 'dropped items', x: pl.x, y: pl.y, cont, expires: GT + pl.left }, cargo ? { cargo } : {})); }
+    addEnt(Object.assign({ kind: 'corpse', pile: true, name: cargo ? String(pl.name || 'cargo').slice(0, 40) : pl.rk === 1 ? SF.RARES.SPAWN.name : 'dropped items', x: pl.x, y: pl.y, cont, expires: GT + pl.left }, cargo ? { cargo } : {})); }
+  if (typeof rsLoad === 'function') rsLoad(saved.rareSpots);   // rare spots' waits (src/furniture-ui.js)
   for (const row of saved.chests || []) { if (!Array.isArray(row)) continue; const [k, left, items] = row; const ch = CHESTS.get(+k); if (!ch || !(left > 0)) continue;
     ch.open = true; ch.refill = GT + left; ch.cont = SF.newContainer('chest'); ch.cont.items = Array.isArray(items) ? items : []; }
 }

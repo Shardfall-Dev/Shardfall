@@ -2047,7 +2047,7 @@ function owRemainsEnter(p, now) {
   if (p.ship) return shipOnEnter(p, now);   // UOR-6 step 2: a player ship (src/ships.js); her hold is these remains' contents
   const W = ONW, cont = SF.newContainer(p.pile ? 'pile' : 'corpse'); cont.items = [];   // MP-03-03: the contents come only when opened
   const e = { kind: 'corpse', online: true, full: !!p.full, opened: false, nid: p.nid, id: 2e6 + p.nid, x: p.x, y: p.y, sect: p.sect || 0, name: p.ownerName ? p.ownerName + "'s body" : p.name, mon: p.mon || null, pile: !!p.pile,
-    mine: !!(p.owner && p.owner === W.charId), owner: p.owner || null, cont, expires: GT + (p.left || 600), t0: GT - 1, skinned: !!p.carved || !p.mon, speed: 0, buf: [[now, p.x, p.y, p.sect || 0, 0]] };
+    mine: !!(p.owner && p.owner === W.charId), owner: p.owner || null, cont, one: Array.isArray(p.one) ? p.one : null, expires: GT + (p.left || 600), t0: GT - 1, skinned: !!p.carved || !p.mon, speed: 0, buf: [[now, p.x, p.y, p.sect || 0, 0]] };
   W.remotes.set(p.nid, e); ents.unshift(e);
 }
 /* MP-03-03: everyone in view hears only whether something lies there (full: the glint); what lies there comes to those who opened
@@ -2057,6 +2057,7 @@ function owRemainsItems(p) {
   if (e && e.kind === 'ship') return shipOnHold(e, p);   // UOR-6: a ship's hold
   if (!e || e.kind !== 'corpse') return;
   if (p.full !== undefined) e.full = !!p.full;
+  if (p.full !== undefined || p.one !== undefined) e.one = Array.isArray(p.one) ? p.one : null;   // ground items: the lone thing lying there (game.js groundOne)
   if (Array.isArray(p.items)) { e.cont.items = p.items.map(owItem); e.opened = true; } else if (!e.full) e.cont.items = [];
   e.cont.ver = (e.cont.ver || 0) + 1;
   if (p.open && (W.opening === p.nid || p.chest)) { W.opening = 0; if (P.ghost || dist(e, P) > 3) return; P.lootOpen = e; openPanel('loot'); try { sndAt('loot.rummage', e); } catch (x) { } return; }
@@ -2666,9 +2667,16 @@ function owUseNews(p, a, t) {
   if (p.msg) log(p.msg, /fail|wasted|needs|gone|no longer|died|slip|strange|before you/.test(p.msg) ? '#ffb070' : '#9fe0a8');
   refreshHud();
 }
+/* ground items (src/rules.js SF.GROUND): a lone thing on the ground is picked up whole; the server checks reach and rights as for any take */
+function owPickUp(e) {
+  if (P.ghost) return log('Ghosts cannot handle items.', '#ffb070');
+  if (dist(e, P) > 2.2) return log('Walk next to it to pick it up.');
+  owItemCmd('takeall', { from: e.nid }); try { snd('loot.rummage'); } catch (x) { }
+}
 /* tapping remains beside you opens them (the server checks the distance and ownership when you look inside, and again when you take) */
 function owOpenRemains(e) {
   if (P.ghost) return log('Ghosts cannot handle items.', '#ffb070');
+  if (typeof groundOne === 'function' && groundOne(e)) return owPickUp(e);   // ground items: one thing lying there is picked up at once
   if (dist(e, P) > 2.2) return log('Walk next to the remains to loot them.');
   // full loot (the PvP law): anyone may open another character's body; the server says if taking from it is a crime
   ONW.opening = e.nid; owItemCmd('open', { from: e.nid });   // MP-03-03: the server shows what lies inside (owRemainsItems opens the window)
