@@ -2,7 +2,7 @@
    The Gamepad API in the UO spirit: the left stick walks (the same intent as the touch stick, so online play sends the same
    moves), and every button runs the same action as the key the game already has for it (src/keys.js inputRun: one adapter,
    offline and online), wherever that key has been rebound.
-   No pressed combat abilities: X arms your swings (Space), Y switches War / Peace (Tab), RT is Next target (Q).
+   No pressed combat abilities: X arms your swings (Space), Y switches War / Peace (Tab), RT is Next hostile (Q).
      A  interact (talk, gather, loot, open) or press the highlighted window button     B  Escape (close, cancel, clear target)
      X  attack (arm swings, Space)     Y  War / Peace (Tab)     LB  Backpack     RB  Character (paper doll)
      LT hold to run     RT  next target     View  World map     Menu  Options     L3  Say (speech line)     R3  Journal
@@ -24,11 +24,11 @@ const GP_MAP = {
   0: { act: 'act:interact', n: 'Interact' }, 1: { key: () => 'Escape', n: 'Back / cancel' },
   2: { act: 'act:arm', n: 'Attack (arm swings)' }, 3: { act: 'act:war', n: 'War / Peace' },
   4: { act: 'ui:bag', n: 'Backpack' }, 5: { act: 'ui:character', n: 'Character' },
-  7: { act: 'act:cycle', n: 'Next target' }, 8: { act: 'ui:map', n: 'World map' },
+  7: { act: 'act:cycle', n: 'Next hostile' }, 8: { act: 'ui:map', n: 'World map' },
   9: { act: 'ui:menu', n: 'Options' }, 10: { n: 'Say' }, 11: { act: 'ui:journal', n: 'Journal' },
   12: { act: 'vis:2', n: 'Hotbar 2' }, 13: { act: 'act:firstaid', n: 'Bandage yourself' }, 14: { act: 'vis:1', n: 'Hotbar 1' }, 15: { act: 'vis:3', n: 'Hotbar 3' },
 };
-const GP_HELP = [['Left stick', 'Walk (hold LT to run)'], ['A', 'Interact, or press the highlighted button'], ['B', 'Back: close a window, cancel, clear the target'], ['X', 'Attack: arm your swings on the target'], ['Y', 'War / Peace'], ['RT', 'Next target'], ['LB / RB', 'Backpack / Character'], ['D-pad', 'Hotbar 1 2 3 (left, up, right), bandage yourself (down)'], ['Right stick', 'Move between the buttons of the open window'], ['View / Menu', 'World map / Options'], ['L3 / R3', 'Say / Journal']];
+const GP_HELP = [['Left stick', 'Walk (hold LT to run)'], ['A', 'Interact, or press the highlighted button'], ['B', 'Back: close a window, cancel, clear the target'], ['X', 'Attack: arm your swings on the target'], ['Y', 'War / Peace'], ['RT', 'Next hostile'], ['LB / RB', 'Backpack / Character'], ['D-pad', 'Hotbar 1 2 3 (left, up, right), bandage yourself (down)'], ['Right stick', 'Move between the buttons of the open window'], ['View / Menu', 'World map / Options'], ['L3 / R3', 'Say / Journal']];
 function gpSend(key, type) {   // a key through the page's own listeners (body target: a focused window button never swallows Space)
   if (!key) return; const code = key === ' ' ? 'Space' : key.length === 1 && /[a-z]/i.test(key) ? 'Key' + key.toUpperCase() : key.length === 1 && /\d/.test(key) ? 'Digit' + key : key;
   try { document.body.dispatchEvent(new KeyboardEvent(type, { key, code, bubbles: true, cancelable: true })); } catch (e) { console.error(e); }
@@ -147,15 +147,15 @@ function gpHintRows(pad) {   // [[glyph, what]]
     const kind = typeof PANEL !== 'undefined' ? PANEL : null, open = document.getElementById('panel') && !document.getElementById('panel').hidden && kind;
     if (open === 'loot') return [['A', 'Take'], ['X', 'Take all'], ['R-stick', 'Choose'], ['B', 'Close']];
     if (open) return [['A', 'Press'], ['X', 'Bind the highlighted action'], ['R-stick', 'Choose'], ['B', 'Close'], ['L-stick', 'Walk']];
-    return [['L-stick', 'Walk (L3 runs)'], ['LT / RT', 'More actions'], ['RB / LB', 'Next hostile / friend'], ['LB + RB', 'Sets and windows'], ['Start', 'Options']];
+    return [['L-stick', 'Walk (L3 runs)'], ['LT / RT', 'More actions'], ['RB / LB', 'Next hostile / friend'], ['LB + R-stick', 'Person that way'], ['LB + RB', 'Sets and windows'], ['Start', 'Options']];
   }
   const k = (id, def) => gpKeyName(gpKey(id, def)) || '–', kind = typeof PANEL !== 'undefined' ? PANEL : null;
   const open = document.getElementById('panel') && !document.getElementById('panel').hidden && kind;
   if (open === 'loot') return pad ? [['A', 'Take'], ['X', 'Take all'], ['R-stick', 'Choose'], ['B', 'Close']] : [['Click', 'Take'], ['Esc', 'Close'], ['W A S D', 'Walk away']];
   if (open && !GP_NOAUTO.has(open)) return pad ? [['A', 'Press'], ['R-stick', 'Choose'], ['B', 'Close'], ['L-stick', 'Walk']] : [['Click', 'Press'], ['Esc', 'Close'], ['W A S D', 'Walk']];
   if (open) return pad ? [['R-stick', 'Choose'], ['A', 'Press'], ['B', 'Close'], ['L-stick', 'Walk']] : [['Esc', 'Close'], ['W A S D', 'Walk']];
-  return pad ? [['L-stick', 'Walk'], ['LT', 'Run'], ['A', 'Interact'], ['X', 'Attack'], ['Y', 'War / Peace'], ['RT', 'Next target'], ['LB', 'Backpack'], ['RB', 'Character'], ['Menu', 'Options']]
-    : [['W A S D', 'Walk'], ['Right mouse', 'Walk to'], ['Shift', 'Run'], [k('act:interact', 'e'), 'Interact'], ['Space', 'Attack'], ['Tab', 'War / Peace'], [k('act:cycle', 'q'), 'Next target'], [k('ui:bag', 'b'), 'Backpack'], [k('ui:character', 'c'), 'Character'], [k('ui:menu', 'o'), 'Options']];
+  return pad ? [['L-stick', 'Walk'], ['LT', 'Run'], ['A', 'Interact'], ['X', 'Attack'], ['Y', 'War / Peace'], ['RT', 'Next hostile'], ['LB', 'Backpack'], ['RB', 'Character'], ['Menu', 'Options']]
+    : [['W A S D', 'Walk'], ['Right mouse', 'Walk to'], ['Shift', 'Run'], [k('act:interact', 'e'), 'Interact'], ['Space', 'Attack / use bar action'], ['Tab', 'War / Peace'], [k('act:cycle', 'q'), 'Next hostile'], [k('tgt:nextperson', 'shift+e'), 'Next person'], [k('ui:bag', 'b'), 'Backpack'], [k('ui:character', 'c'), 'Character'], [k('ui:menu', 'o'), 'Options']];
 }
 const GP_COL = { A: '#4fb04f', B: '#d4503c', X: '#3f7fd8', Y: '#e0b030' };
 function gpHint() {

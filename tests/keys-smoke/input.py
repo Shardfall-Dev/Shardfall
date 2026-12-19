@@ -64,7 +64,7 @@ with sync_playwright() as p:
     check(ev("() => __SF.kbAssign('ui:log', 'shift+w')") != '', 'Shift+W (running north) cannot be bound')
     check(ev("() => __SF.kbLabel('ctrl+shift+num4')") == 'Ctrl+Shift+Num 4', 'labels read as keys', ev("() => __SF.kbLabel('ctrl+shift+num4')"))
     # --- 8. twelve hotbar positions ---
-    check(ev("() => __SF.P.hotbar.length") == 12, 'the hotbar has 12 positions', ev("() => __SF.P.hotbar.length"))
+    check(ev("() => __SF.P.hotbar.length") == 48, 'the hotbar has 48 positions (the main bar and bars 2-4)', ev("() => __SF.P.hotbar.length"))
     ev("() => { __SF.P.hotbar[11] = { k: 'act', id: 'meditate' }; __SF.kbAssign('slot:12', '='); }"); clear(); k.press('='); pg.wait_for_timeout(100)
     check(trace() == ['slot:12/key'], 'a key bound to slot 12 runs slot 12', trace())
     # --- 9. the controller sends no pretend key presses ---

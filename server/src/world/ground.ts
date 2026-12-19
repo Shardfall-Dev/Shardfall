@@ -51,6 +51,7 @@ const NO_PROP = new Set(['uid', 'sid', 'id', 'qty', '__proto__', 'constructor', 
 export function pileLifeMost(pk: PileKind): number {
   if (pk === 'ruins') return Math.max(ITEMS.pileLife, HS.RUINS_LIFE_S);   // owner call 2026-12-13: ruins lie an hour
   if (pk === 'gm') return Math.max(ITEMS.pileLife, GM_EVENT.chestLife);
+  if (pk === 'rare') return Math.max(ITEMS.pileLife, adapter.load().SF.RARES.SPAWN.life);   // a rare spot's find lies a day (src/furniture.js RARE.SPAWN)
   return ITEMS.pileLife;
 }
 const packItem = (it: any): GroundItem => { const p = publicItem(it); return Object.keys(p.props).length ? [p.id, p.itemDef, p.qty, p.props] : [p.id, p.itemDef, p.qty]; };

@@ -21,11 +21,11 @@ const ACT_ICON_ITEM = {
   'act:trap': 'trapkit', 'act:camp': 'bedroll', 'act:draw': 'blankmap', 'act:scribe': 'scribepen', 'act:gather_forage': 'ginseng',
   'act:firstaid': 'bandage', 'act:bandother': 'bandage',
 };
-/* [reticle, mark]: ▶ next, ◀ previous, • nearest, ↺ the last one, ! attack it, + party, P pet, T the selection, L last target, S yourself */
+/* [reticle, mark]: ▶ next, ◀ previous, ☺ people (townsfolk and players, QA #690), » anyone, • nearest, ↺ the last one, ! attack it, + party, P pet, T the selection, L last target, S yourself */
 const ACT_ICON_TGT = {
   'act:cycle': ['tgt_hostile', '▶'], 'tgt:prevhostile': ['tgt_hostile', '◀'], 'tgt:nearesthostile': ['tgt_hostile', '•'], 'tgt:lasthostile': ['tgt_hostile', '↺'],
   'tgt:attacklast': ['tgt_hostile', '!'], 'tgt:nextfriend': ['tgt_friend', '▶'], 'tgt:prevfriend': ['tgt_friend', '◀'], 'tgt:lastfriend': ['tgt_friend', '↺'],
-  'tgt:party': ['tgt_friend', '+'], 'tgt:pet': ['tgt_friend', 'P'], 'tgt:nextcreature': ['tgt_neutral', '▶'], 'tgt:current': ['tgt_neutral', 'T'],
+  'tgt:party': ['tgt_friend', '+'], 'tgt:pet': ['tgt_friend', 'P'], 'tgt:nextcreature': ['tgt_neutral', '▶'], 'tgt:nextperson': ['tgt_friend', '☺▶'], 'tgt:prevperson': ['tgt_friend', '☺◀'], 'tgt:nextany': ['tgt_neutral', '»'], 'tgt:current': ['tgt_neutral', 'T'],
   'tgt:last': ['tgt_neutral', 'L'], 'tgt:self': ['tgt_neutral', 'S'], 'tgt:setlast': ['tgt_neutral', '=L'], 'tgt:prevsel': ['tgt_neutral', '⇄'],
   'tgt:cancel': ['tgt_neutral', '✕'], 'tgt:clear': ['tgt_neutral', '∅'],
 };

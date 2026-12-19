@@ -2,7 +2,7 @@
    What each order a tamer gives means, in one place for the game (src/game.js petTick, src/magic.js summonTick, src/petwin.js) and
    the server (server/src/world/creatures.ts petAct / summonAct, world.ts petCommand), so an order does the same thing offline and
    online. Pure: no DOM, no network, no clock or dice of its own.
-     · follow: a step behind the owner;
+     · follow: a step behind the owner, each pet on its own spot (followSpot);
      · stay:   stand where it was told (and wait there through a save);
      · attack: go for the one creature or character named ("All Kill"), then back to follow when it is gone;
      · guard:  follow the owner, and go for whoever attacks the owner (a creature hunting the owner, or a character who harmed the
@@ -43,6 +43,14 @@
     },
     /* guard: is the one being fought still close enough to the owner to chase */
     guardKeeps: (owner, t) => !!t && Math.hypot(t.x - owner.x, t.y - owner.y) <= PO.GUARD.leash,
+    /* follow (owner, 2026-12-19: "two horses follow me, one is on top of the other"): every pet following one owner has its own spot
+       behind them, at least SPOT.gap m from every other, so two horses never stand in each other. k: the pet's place among the
+       owner's followers this step (0 the first); past the eight spots a further ring further back. near: close enough to its spot. */
+    SPOT: { near: .45, gap: .9, at: [[-.8, .8], [-1.7, .3], [-.3, 1.7], [-1.8, 1.4], [-1, 2.3], [-2.6, .9], [-2.5, 2.1], [.1, 2.6]] },
+    followSpot(x, y, k) {
+      const A = PO.SPOT.at, n = A.length, i = (k | 0) % n, r = Math.floor((k | 0) / n), o = A[i < 0 ? 0 : i];
+      return { x: x + o[0] - 2.4 * r, y: y + o[1] + 2.4 * r };
+    },
     /* guard: did this character's harm (world time) come recently enough to count as an attack on the owner */
     guardFresh: (at, now) => Number.isFinite(at) && now - at <= PO.GUARD.memory,
   };

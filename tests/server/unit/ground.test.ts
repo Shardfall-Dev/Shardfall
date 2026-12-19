@@ -141,14 +141,14 @@ test('a drop, a take and a death ask for the ground in the character\'s own writ
   assert.equal(A.living.capture(REALM, ['ground']), null, 'a fenced process hands out nothing more');
 });
 
-test('a pile holds at most ITEMS.pileCap stacks (a further drop starts a new pile), and every pile comes back whole', async () => {
+test('every drop lies by itself (ground items, SF.GROUND), and every one comes back whole', async () => {
   const store = new MemoryWorldStore(), clock = { ms: NOON }; const A = await server(store, clock);
-  const a = join(A.w, 'Tess'); const keep = ITEMS.pileCap; (ITEMS as any).pileCap = 3;
-  try { for (let i = 0; i < 5; i++) assert.equal(A.w.item('Tess', { op: 'drop', item: goldOf(a).sid, qty: 1 }), null); } finally { (ITEMS as any).pileCap = keep; }
-  const piles = [...A.w.remains.values()].filter(r => r.pile).map(r => r.cont.items.length).sort(); assert.deepEqual(piles, [2, 3]);
+  const a = join(A.w, 'Tess');
+  for (let i = 0; i < 5; i++) assert.equal(A.w.item('Tess', { op: 'drop', item: goldOf(a).sid, qty: 1 }), null);
+  const piles = [...A.w.remains.values()].filter(r => r.pile).map(r => r.cont.items.length); assert.deepEqual(piles, [1, 1, 1, 1, 1]);
   assert.ok(GROUND.maxItems > ITEMS.pileCap, 'restore reads more than a pile can hold');
   await A.living.save(); const B = await server(store, clock);
-  assert.deepEqual([...B.w.remains.values()].filter(r => r.pile).map(r => r.cont.items.length).sort(), [2, 3]);
+  assert.deepEqual([...B.w.remains.values()].filter(r => r.pile).map(r => r.cont.items.length), [1, 1, 1, 1, 1]);
 });
 
 test('while a character\'s ground write waits to be retried, the world save keeps the last committed ground', async () => {

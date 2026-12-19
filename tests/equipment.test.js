@@ -255,4 +255,9 @@ eq(EQ.DEFS.filter(d => d.rare).every(d => d.fam === 'dragon'), true, 'only drago
   EQ.pickupMost(a1, pile, { uid: u }); EQ.pickupMost(a2, pile, { uid: u });
   eq([SF.count(a1.pack, 'ore'), SF.count(a2.pack, 'ore'), units(a1.pack, a2.pack, pile)], [room, room, 300], 'two looters: each takes what fits, units conserved');
 }
+// remote/NPC paperdoll items carry no qty: weight must still be a real number (never NaN)
+{ const bare = { uid: 0, id: 'chain_leggings', origin: 'npc' }; const ids = Object.keys(SF.ITEMS).filter(k => SF.ITEMS[k].fam && SF.ITEMS[k].slot);
+  const bad = ids.filter(k => { const it = Object.assign({ uid: 0, id: k }, EQ.fields(k, { origin: 'npc' })); delete it.qty; return !Number.isFinite(SF.itemWt(it)) || SF.itemWt(it) <= 0; });
+  eq(bad, [], 'every wearable without qty weighs a finite positive amount (' + ids.length + ' checked)');
+  const wi = Object.assign({}, EQ.make('plate_chest')); delete wi.qty; near(SF.itemWt(wi), SF.itemWt(EQ.make('plate_chest')), 'missing qty weighs the same as qty 1'); }
 console.log(fails ? fails + ' FAILED' : 'ALL PASS'); process.exit(fails ? 1 : 0);

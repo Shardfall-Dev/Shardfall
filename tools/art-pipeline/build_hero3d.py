@@ -94,6 +94,8 @@ def render_config(C, o, body, job, layer, clips):
                     [{'id': 'body'}, {'id': 'shield', 'slot': 'shield', 'z': 14, 'holdout': ['body']}] if layer == 'shield' else \
                     [{'id': 'body'}, {'id': layer, 'slot': layer, 'z': 15, 'holdout': ['body']}] if layer in ('neck', 'belt') else \
                     [{'id': 'body'}, {'id': 'weapon', 'slot': 'weapon', 'z': 16, 'holdout': ['body']}]
+    if layer == 'weapon' and any(v[0] == job[len('weapon_'):] and v[1] == 'Glaive' for k, v in C['weapons'].items() if k != 'about'):   # staves, crooks, spears, polearms: carried upright at rest, walking and running
+        cfg['layers'][-1]['upright'] = ['Idle', 'Walk', 'Run']
     if job[len(layer) + 1:] in (C.get('gear') or {}) and layer in ('helm', 'neck', 'belt'): cfg.update((C.get('pieces') or {}).get('render') or {})   # gear pieces take the pieces' engine (Cycles: no GPU or software Vulkan needed)
     cfg['actions'] = []
     for c in clips:

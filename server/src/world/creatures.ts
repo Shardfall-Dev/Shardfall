@@ -32,8 +32,9 @@ import MV = require('../../../shared/movement');
 import type { SimApi, SimClock, SimFactions, SimRng, SimCamp } from '../../../shared/game-rules-adapter';
 import type { Terrain } from './terrain';
 import { groundOf, smooth, crowdDir, type NearFn } from './townsfolk';
-import { PET, type PetState } from './pets';
-import PO = require('../../../shared/petorders');   // controls C14: guard and halt
+import { PET, type PetState, type Grow } from './pets';
+import PO = require('../../../shared/petorders');
+import RH = require('../../../shared/rarehues');   // owner 12-19: rare coats   // controls C14: guard and halt
 import { bindBreak } from './magic';
 import { CONJURE, type SummonState } from './conjure';
 
@@ -94,6 +95,14 @@ export function loadPopulation(repoRoot: string, terrain: Terrain): PopulationDa
 export interface PlayerView { nid: number; s: { x: number; y: number }; speed: number; ghost: boolean; hidden?: boolean }   // hidden (MP-05-08a): unseen, as a ghost is unhunted
 export interface CreatureHost {
   nextNid(): number;
+  /* owner 12-19 (shared/rarehues.js): a respawn's rare coat, drawn from the population's own 'hues' stream; null: an ordinary coat */
+  rareHue?(type: string, d: Species, rng: () => number): string | null;
+  /* owner 12-19 (src/skills.js SK.PET_QUALITY): a tameable animal's quality grade, from the population's own 'quality' stream; null: none */
+  quality?(type: string, d: Species, rng: () => number): number | null;
+  /* is q a grade this kind may have (a saved one read back) */
+  qualityOk?(type: string, q: number): boolean;
+  /* a pet's most health: its grade's, plus what it has learned */
+  petMaxHp?(type: string, q: number | undefined, gr: Grow | undefined): number;
   /* MP-04-04a: a camp's last member died (ecology.js ecoCampCleared): those near hear it fall silent */
   campCleared?(realmId: string, camp: CampDef & { clears: number }): void;
   /* stable actor ids (SIM.newIds, the realm's saved counter): a new one, or one read back from a save (false: already taken) */
@@ -155,7 +164,7 @@ export interface Creature {
   kind: 'creature'; nid: number; id: string; realmId: string; type: string; sp: Spawner; d: Species;
   s: { x: number; y: number; sect: number }; home: { x: number; y: number };
   hp: number; max: number; speed: number; changed: boolean; cell: number; slot: number;
-  state: CreatureState; act: string; target: number; threat: number; fleeUntil: number; fleeT0: number; preyTired: number;
+  state: CreatureState; act: string; target: number; threat: number; fleeUntil: number; fleeT0: number; preyTired: number; fleeSide?: number; fleeSideT?: number; fleeProg?: { t: number; x: number; y: number } | null; cornerUntil?: number;
   crowd?: MV.CrowdState;   // crowd steering (townsfolk.ts crowdDir), never saved
   retNav?: RetNav;   // 2026-12-17: walking home round a fence (never saved)
   petNav?: RetNav;   // 2026-12-17 (stage 5): a pet or summon walking to its owner or its quarry round a fence; stage 6: a trip's leader on its leg, a packmate fallen behind its leader (never saved)
@@ -179,6 +188,10 @@ export interface Creature {
   /* MP-05-07 (server/src/world/pets.ts): a tamed creature's master and orders (a pet never thinks like the wild: petAct), and until
      when a creature being tamed holds still (game.js m.taming). Pets are saved with their owner, never with the population. */
   pet?: PetState; held?: number;
+  /* owner 12-19 (shared/rarehues.js): a rare coat, rolled at a respawn or given by a Game Master; saved with the population and on the pet row */
+  hue?: string;
+  /* owner 12-19 (SK.PET_QUALITY): a tameable animal's quality grade 0-7, born with it; saved with the population and on the pet row */
+  q?: number;
   /* MP-05-06b (server/src/world/conjure.ts): a summon is a pet that carries its spell's numbers; never saved */
   summon?: SummonState;
   /* MP-05-07b: Herding (game.js m.lured): walking to a spot on the population's clock, until it is hurt or the time is up. Not saved. */
@@ -233,6 +246,7 @@ export const RETURN = { window: 1.5, gain: .3, leg: 50, retry: 6, putBack: 8, pe
    has moved `moved` m or after `replan` s on a path; searches and budget are RETURN's (the walks-home budget, not raised) */
 const FOLLOW = { window: 1, moved: 2, replan: 3 };
 interface RetNav { path: number[][] | null; wi: number; planAt: number; route: boolean; prog: { t: number; d: number } | null; stuck: number; gx: number; gy: number; search?: any; tx?: number; ty?: number; rest?: number[] }
+export const IDLE_EVERY = 2;              // 2026-12-18: an idle creature in sight steps every IDLE_EVERY ticks (Population.idleLazy); the client draws 120 ms behind, so never more than 2
 const THINK_TICKS = 9;                    // ~0.45 s between looks (ecoThink)
 const SPAWN_EVERY = 20;                   // spawners are checked once a second
 const PLAYER_FACTION = 'adventurers';
@@ -284,21 +298,30 @@ export class Population {
     hid: 0, unhid: 0, ambushes: 0,
     /* 2026-12-17 (AI-01/AI-02): walking home: route plans made, plans that found no way, windows with no ground gained (held
        creatures not counted), and ones put back home out of everyone's sight after RETURN.putBack such windows (game.js stuckHomes) */
-    retPlans: 0, retNoPath: 0, retStalls: 0, stuckHomes: 0,
+    retPlans: 0, retNoPath: 0, retStalls: 0, stuckHomes: 0, cornered: 0,
     /* 2026-12-17 (stage 5): a pet or summon walking round something in the way (followTo): plans, plans with no way, held windows */
-    petPlans: 0, petNoPath: 0, petStalls: 0 };
+    petPlans: 0, petNoPath: 0, petStalls: 0,
+    /* owner 12-19: respawns that came in a rare coat (shared/rarehues.js) */
+    rareHues: 0,
+
+    /* 2026-12-18: idle creatures in sight stepped at half rate (steps taken, each covering IDLE_EVERY ticks) */
+    lazy: 0 };
   /* MP-04-04b: each camp's trip under way and when it may send the next; trips and settled fights draw from their own stream
      (src/patrols.js: SIM.stream 'patrols'), so they shift no other dice */
   readonly trips = new Map<string, Trip>();
   private sortieAt = new Map<string, number>();
   private grounds = new Map<string, { x: number; y: number; n: number; key: string }[]>();
   private prng: SimRng;
+  private hues: SimRng;
+  private quals: SimRng;   // owner 12-19: quality grades draw from their own stream ('quality'), so no other dice move   // owner 12-19: a respawn's rare coat draws from its own stream ('hues'), so no other dice move
   private hrng: SimRng;   // MP-04-04c: whether one hides draws from its own stream ('hiding'), so no other dice move
   private chasePlans = 0;   // chase searches this tick (CHASE.perTick)
   private retPlansTick = 0;   // 2026-12-17: walks home planned this tick (RETURN.perTick)
   private retLeft = 0; private retUntil = 0;   // and what is left of this tick's search budget for them (RETURN.nodes, RETURN.ms)
   private mul = 1;   // MP-04-04b: steps taken at once by the creature being stepped (2 out of everyone's sight, every other tick)
   get now() { return this.t; }
+  /* 2026-12-18: an idle creature that may walk at half rate (IDLE_EVERY) while in sight: nothing about it needs a look every tick */
+  static idleLazy(c: Creature) { return !c.pet && !c.practice && !c.lured && !c.held && !c.hidden && !c.trip && !c.raid && !c.feed; }
 
   constructor(readonly realmId: string, private terrain: Terrain, private data: PopulationData, private SIM: SimApi, private clock: Clock, private host: CreatureHost, seed = 1999) {
     this.rng = SIM.stream(seed, 'creatures:' + realmId);
@@ -308,6 +331,8 @@ export class Population {
     for (const s of this.spawners) if (s.camp) s.cp = this.camps.get(s.camp);
     this.prng = SIM.stream(seed, 'patrols:' + realmId);
     this.hrng = SIM.stream(seed, 'hiding:' + realmId);
+    this.hues = SIM.stream(seed, 'hues:' + realmId);
+    this.quals = SIM.stream(seed, 'quality:' + realmId);
     for (const id of this.camps.keys()) this.sortieAt.set(id, 60 + this.prng() * 120);   // ecology.js ecoGenerate: the first trip a minute or three in
   }
   private newCamp(d: CampDef, saved?: Parameters<SimApi['newCamp']>[1]): Camp { return Object.assign(this.SIM.newCamp({ id: d.id, cap: d.cap, recover: d.recover, trickle: d.trickle }, saved), { def: d }); }
@@ -513,7 +538,12 @@ export class Population {
       s: { x, y, sect }, home: { x: hx, y: hy }, hp: d.hp, max: d.hp, speed: 0, changed: true, cell: -1, slot: -1,
       state: 'idle', act: 'idle', target: 0, threat: 0, fleeUntil: 0, fleeT0: 0, preyTired: 0, wx: hx, wy: hy, wt: 0, wStuck: 0, thinkAt: 0, leader, seenAt: -99, why: '',
       st: 0, lastHurt: -99, ward: d.ward || 0, fleeDone: false, dead: false, mode: 'melee', aim: { x, y }, wardAt: 0, r2At: 0, liveTick: -1, lone: 0,
-      fedAt: this.t - this.prng() * (d.sated || 300), wildThinks: 0, inView: this.ticks, trip: undefined, anchor: null, feed: undefined, settledAt: undefined, hidden: false, shout: undefined, raid: undefined };   // ecology.js spawnTick: some come into the world hungry; a newcomer counts as in sight until the next look round
+      fedAt: this.t - this.prng() * (d.sated || 300), wildThinks: 0, inView: this.ticks, trip: undefined, anchor: null, feed: undefined, settledAt: undefined, hidden: false, shout: undefined, raid: undefined,
+      /* 2026-12-18 (tick cost at 200 players): every field set later on some creatures is here from birth, so all creatures share one
+         object shape; added one by one in any order they made ~75 shapes, and every look at a creature in the step went the slow way */
+      ghStruck: undefined, discord: undefined, crowd: undefined, retNav: undefined, petNav: undefined, chaseNav: undefined, led: undefined, wfx: undefined, ccr: undefined,
+      rootUntil: undefined, pinUntil: undefined, slowUntil: undefined, pcd: undefined, movedAt: undefined, poison: undefined, mg: undefined, pet: undefined, held: undefined,
+      summon: undefined, lured: undefined, practice: undefined, passing: undefined, gm: undefined, pacified: undefined, provoked: undefined, bag: undefined, lure: undefined };   // ecology.js spawnTick: some come into the world hungry; a newcomer counts as in sight until the next look round
     if (leader) leader.led = true;
     this.creatures.add(c); this.byNid.set(c.nid, c); this.host.place(c); s.n++; return c;
   }
@@ -525,6 +555,8 @@ export class Population {
       const px = x + i * .8, py = y + i * .5, ok = this.stand(px, py);
       const c = this.born(s, ok ? px : x, ok ? py : y, Math.floor(this.rng() * 8), x, y, leader);
       if (c.d.hideChance && this.hrng() < c.d.hideChance) c.hidden = true;   // MP-04-04c (ecology.js spawnTick): some lie hidden from the start
+      if (this.host.quality) { const q = this.host.quality(c.type, c.d, this.quals); if (q !== null) c.q = q; }   // owner 12-19: born to a quality grade (boot fill and respawns)
+      if (!boot && this.host.rareHue) { const h = this.host.rareHue(c.type, c.d, this.hues); if (h) { c.hue = h; this.stats.rareHues++; } }   // owner 12-19: a respawn (never the boot fill) may come in a rare coat
       if (!leader && n > 1) leader = c;
       this.stats.spawned++; this.campJoined(s);
     }
@@ -550,13 +582,13 @@ export class Population {
   /* SBX-8 (gmevents.ts): a Game Master event's creature of any species, at a point it can stand on (town ground too, never in a house),
      with its own copy of the species (its name, its event, whether it drops loot). Its spawner (gm:<type>) never fills by itself
      (max 0) and the creature is never saved (pack). */
-  gmAt(type: string, x: number, y: number, o: { ev: string; name: string; loot: boolean; gm: string }): Creature | null {
+  gmAt(type: string, x: number, y: number, o: { ev: string; name: string; loot: boolean; gm: string; hue?: string }): Creature | null {
     const base = Object.prototype.hasOwnProperty.call(this.data.species, type) ? this.data.species[type] : null; if (!base || !this.petStand(x, y)) return null;
     const key = 'gm:' + type; let s = this.spawners.find(v => v.key === key);
     if (!s) { s = { key, type, x, y, r: 0, max: 0, n: 0, next: 0 }; this.spawners.push(s); }
     const d: Species = Object.assign({}, base, { n: o.name || base.n, gmEv: o.ev, gmBy: o.gm, gmLoot: o.loot });
     const c = this.born(s, x, y, Math.floor(this.rng() * 8), x, y, null, undefined, d);
-    c.gm = o.ev; this.stats.spawned++; return c;
+    c.gm = o.ev; if (o.hue && RH.ok(type, o.hue)) c.hue = o.hue; this.stats.spawned++; return c;   // owner 12-19: an event's rare coat
   }
   /* MP-05-10 (game.js tutSpawn): a practice creature of drill `key` for one character, at a point it can stand on (town ground
      too), with the drill's life, name and soft blows. Its spawner never fills by itself (max 0); it is never saved (pack). */
@@ -618,17 +650,29 @@ export class Population {
       const far = !this.seen(c) && !c.pet && !c.practice && !c.lured && !c.held && c.state !== 'tele' && c.state !== 'rec';
       if (far && c.state === 'idle' && !c.feed) { c.speed = 0; c.changed = false; return; }
       if (far && (this.ticks + c.nid) % 2) return;
-      this.mul = far ? 2 : 1;
+      /* 2026-12-18 (tick cost at 200 players): one in sight but idle, with nobody to go for (grazing, roaming about home, following its
+         leader, asleep), walks every other tick, twice as far: the same pace and path, shown at 10 moves a second, which the client's
+         120 ms interpolation draws as smoothly as 20. It still looks round on its own beat (thinkAt), so it notices a character, a
+         predator or prey exactly as before, and from that look on it steps every tick. A pet, a practice drill, a herded, held or
+         hidden one (an ambush is checked every tick), one on a trip or a raid always steps every tick (IDLE_EVERY). */
+      let lazy = !far && c.state === 'idle' && Population.idleLazy(c), thought = false;
+      if (lazy && this.t >= c.thinkAt) {   // its look comes first, so a creature that sees something steps this very tick at the full rate
+        c.thinkAt = this.t + THINK_TICKS * STEP + (c.nid % 10) * .01; this.think(c, period, dark); this.stats.thinks++; thought = true;
+        if (c.state !== 'idle') lazy = false;
+      }
+      if (lazy && (this.ticks + c.nid) % IDLE_EVERY) { c.changed = false; return; }   // nothing to do about anyone: it walks on next tick
+      this.mul = far || lazy ? IDLE_EVERY : 1;
+      if (lazy) this.stats.lazy++;
       const x0 = c.s.x, y0 = c.s.y, sp0 = c.speed, sect0 = c.s.sect; c.speed = 0;
       if (c.pet) this.petAct(c);   // MP-05-07: a pet does as its owner says
       else if (c.held && c.held > this.t && c.state !== 'tele' && c.state !== 'rec') c.act = 'held';   // game.js aiMon: a creature being tamed holds still
       else if (c.lured && this.lureAct(c)) { /* MP-05-07b: herded, it walks where it was sent */ }
       else {
         if (c.hidden && !this.calm(c) && this.ambush(c)) { /* MP-04-04c: it sprang out of hiding and winds its blow up at once */ }
-        else if (this.t >= c.thinkAt) { c.thinkAt = this.t + THINK_TICKS * STEP + (c.nid % 10) * .01; this.think(c, period, dark); this.stats.thinks++; }
+        else if (!thought && this.t >= c.thinkAt) { c.thinkAt = this.t + THINK_TICKS * STEP + (c.nid % 10) * .01; this.think(c, period, dark); this.stats.thinks++; }
         this.act(c, period);
       }
-      const still = c.s.x === x0 && c.s.y === y0; if (!still || (this.ticks + c.nid) % 4 === 0) this.separate(c, still ? 4 : 1);   // MP-04-04b: one standing still is pushed apart every fourth tick, four times as far (the same pace, a quarter of the looking)
+      const still = c.s.x === x0 && c.s.y === y0; if (!still || (this.ticks + c.nid) % 4 === 0) this.separate(c, still ? (lazy ? 4 / IDLE_EVERY : 4) : 1);   // lazy: as often, and as far, as every tick (mul doubles the push)   // MP-04-04b: one standing still is pushed apart every fourth tick, four times as far (the same pace, a quarter of the looking)
       c.changed = c.s.x !== x0 || c.s.y !== y0 || c.s.sect !== sect0 || (c.speed === 0) !== (sp0 === 0);
       if (c.dead) return;   // it died in its own turn (a blow it drew): already off the grid
       if (c.s.x !== x0 || c.s.y !== y0) { c.movedAt = this.t; this.host.place(c); }
@@ -672,6 +716,7 @@ export class Population {
       if (d.temper === 'timid' && dd < (d.flight || 6) && dd < fleeD) { fleeFrom = p; fleeD = dd; }
       if (enemy && !this.prot(p.s.x, p.s.y) && !(d.temper === 'territorial' && dd > d.aggro * (act === 'sleep' ? .5 : 1)) && dd < chaseD && !this.held(c, p)) { chase = p; chaseD = dd; }
     });
+    if (fleeFrom && (c.cornerUntil || 0) > this.t) fleeFrom = null;   // 2026-12-18: just out of a corner it ran into ('flee', fleeStuck), it walks out before it bolts again (game.js ecoApply)
     if (fleeFrom) { const p = fleeFrom as PlayerView; if (c.state !== 'flee') { c.fleeT0 = this.t; c.fleeUntil = this.t + 5 + this.rng() * 3; } c.state = 'flee'; c.threat = p.nid; c.target = 0; c.why = 'startled by a player'; this.callPack(c, null); return; }
     if (chase && (c.raid || (c.lure && c.lure > this.t)) && c.state === 'stalk' && this.host.folkView && this.host.folkView(this.realmId, c.target)) chase = null;   // MP-04-01c (ambThinkOpts): striking, a raider keeps to the merchant
     if (chase && (c.state === 'idle' || c.state === 'return' || c.state === 'stalk')) { const p = chase as PlayerView; if (c.state !== 'stalk' && c.trip) c.anchor = { x: c.s.x, y: c.s.y }; c.state = 'stalk'; c.target = p.nid; c.why = d.temper === 'territorial' ? 'defends its ground' : 'enemy in sight'; this.callPack(c, p); return; }
@@ -739,6 +784,7 @@ export class Population {
     const pick = best as { o: Creature; kind: 'flee' | 'attack' | 'hunt'; score: number } | null;
     if (!pick || pick.score <= .2) return;   // carrying on scores .2
     const o = pick.o;
+    if (pick.kind === 'flee' && (c.cornerUntil || 0) > this.t) return;   // 2026-12-18 (game.js ecoApply): out of a corner, it walks out before it bolts again
     if (pick.kind === 'flee') { c.fleeT0 = this.t; c.fleeUntil = this.t + 5 + this.prng() * 3; c.state = 'flee'; c.threat = o.nid; c.target = 0; c.why = (this.preys(o.d, c) ? 'hunted by ' : 'startled by ') + o.d.n; this.callPack(c, null); return; }
     if (on) return;   // already after a creature: it keeps to it (ecoThink commits to a choice for a while)
     if (c.state !== 'stalk' && c.trip) c.anchor = { x: c.s.x, y: c.s.y };   // out on a trip, it fights from where it stands (v0.53)
@@ -752,7 +798,7 @@ export class Population {
     this.host.creaturesNear(this.realmId, L.s.x, L.s.y, PACK_REACH, o => {   // a pack keeps together: its members are near their leader
       if (o === c || (o.leader !== L && o !== L)) return;
       if (p && o.state !== 'flee' && o.state !== 'tele' && o.state !== 'rec') { o.state = 'stalk'; o.target = p.nid; o.why = 'with its pack'; }
-      else if (!p && c.state === 'flee' && o.state === 'idle') { o.state = 'flee'; o.threat = c.threat; o.fleeT0 = this.t; o.fleeUntil = this.t + 5 + this.rng() * 3; o.why = 'its herd bolted'; }
+      else if (!p && c.state === 'flee' && o.state === 'idle' && !((o.cornerUntil || 0) > this.t)) { o.state = 'flee'; o.threat = c.threat; o.fleeT0 = this.t; o.fleeUntil = this.t + 5 + this.rng() * 3; o.why = 'its herd bolted'; }
     });
   }
 
@@ -790,6 +836,7 @@ export class Population {
       }
       case 'tele': {
         const p = this.quarry(c.target); if (p && c.mode !== 'aoe') this.face(c, p.s.x, p.s.y);
+        if (p && c.mode === 'melee' && this.wild(c.target) && Math.hypot(p.s.x - c.s.x, p.s.y - c.s.y) > (d.reach || 1.2) * .6) { this.stepTo(c, p.s.x, p.s.y, d.speed * 1.25); this.face(c, p.s.x, p.s.y); }   // 2026-12-17 (game.js aiMon 'tele'): a pounce, a creature keeps after fleeing creature prey through its wind-up (prey that turns along a river no longer waits pinned for the blow)
         if (c.mode === 'r2' && d.ranged2) {   // the bolt flies to where it was aimed; it lands later (bolts) and hits only a target still there
           if (this.t - c.st < d.ranged2.tele) break;
           c.state = 'rec'; c.st = this.t; c.act = 'striking'; c.mode = 'melee'; c.r2At = this.t + BOLT_EVERY; this.stats.bolts++;
@@ -832,8 +879,14 @@ export class Population {
           const since = this.t - c.fleeT0, fresh = !(c.preyTired > this.t); if (!fresh || since >= MV.PREY.burstT) c.preyTired = this.t + MV.PREY.rest;
           fs = MV.preyFlee(d.speed, since, fresh, c.hp < c.max * .5);
         }
-        this.stepTo(c, p.s.x, p.s.y, fs, true);
+        const ax = c.s.x - p.s.x, ay = c.s.y - p.s.y, al = Math.hypot(ax, ay);   // 2026-12-17 (game.js aiMon 'flee'): at a river or a wall it turns along it, or darts past out of a corner (shared/movement.js fleeWay)
+        const w = al > .05 ? MV.fleeWay(ax / al, ay / al, (ox, oy) => this.foot(c, c.s.x + ox, c.s.y + oy), (c.fleeSideT || 0) > this.t ? c.fleeSide || 0 : 0) : null;
+        if (w && w[2]) { c.fleeSide = w[2]; c.fleeSideT = this.t + MV.FLEE.hold; }
+        if (w) this.stepTo(c, c.s.x - w[0] * 10, c.s.y - w[1] * 10, fs, true); else this.stepTo(c, p.s.x, p.s.y, fs, true);
         if (Math.hypot(c.s.x - x0, c.s.y - y0) < .01) this.stepTo(c, c.home.x, c.home.y, Math.min(d.speed, fs * 1.1));     // cornered: break for home
+        if (!this.immobile(c) && MV.fleeStuck(c, c.s.x, c.s.y, this.t)) {   // 2026-12-18 (game.js aiMon 'flee'): a flight that has got nowhere in 1.5 s (a cove, a dead end) is given up; it walks home on a routed path and ignores that fright a few seconds
+          c.state = 'return'; c.threat = 0; c.fleeProg = null; c.cornerUntil = this.t + MV.FLEE.calm; c.why = 'cornered: making its way out'; this.stats.cornered++;
+          c.retNav = { path: null, wi: 1, planAt: 0, route: true, prog: null, stuck: 0, gx: base.x, gy: base.y }; break; }
         c.act = 'fleeing'; break;
       }
       case 'return': {   // home, or (MP-04-04b) back to where it left its trip or its meal
@@ -1175,8 +1228,10 @@ export class Population {
     if (!this.data.species[type] || !this.petStand(x, y)) return null;
     const keep = !!id && this.host.claimId(this.realmId, id);
     const c = this.born(petSpawner(type), x, y, 0, x, y, null, keep ? id : this.host.actorId(this.realmId, 'mon:' + type));
-    if (pet.gr && pet.gr.h) c.max += pet.gr.h;   // toughness it has learned (src/skills.js SK.PET_GROW)
-    c.hp = Math.max(1, Math.min(c.max, hp)); c.pet = pet; c.act = 'following'; return c;
+    if (this.host.petMaxHp) c.max = this.host.petMaxHp(type, pet.q, pet.gr);   // its grade's health (SK.PET_QUALITY) and the toughness it has learned (SK.PET_GROW)
+    else if (pet.gr && pet.gr.h) c.max += pet.gr.h;
+    if (pet.q !== undefined && (!this.host.qualityOk || this.host.qualityOk(type, pet.q))) c.q = pet.q;
+    c.hp = Math.max(1, Math.min(c.max, hp)); c.pet = pet; c.act = 'following'; if (pet.hue && RH.ok(type, pet.hue)) c.hue = pet.hue; return c;   // owner 12-19: its rare coat
   }
   /* MP-05-06b: a summon called into the world (conjure.ts): its own species (the spell's numbers), its caster as owner */
   conjure(type: string, d: Species, x: number, y: number, pet: PetState, summon: SummonState): Creature | null {
@@ -1234,6 +1289,15 @@ export class Population {
     else { if (!l.arrived) { l.arrived = true; l.until = Math.min(l.until, this.t + 5); } c.act = 'idle'; }
     return true;
   }
+  /* 2026-12-19 (owner: "two horses follow me, one is on top of the other"; game.js petSpot): each of an owner's followers makes for
+     its own spot behind them (shared/petorders.js followSpot), by its place among them this tick (the population is stepped in one
+     order); a spot it may not stand on gives way to the first one */
+  private spotT = -1; private spotN = new Map<number, number>();
+  private petSpot(c: Creature, o: PlayerView) {
+    if (this.spotT !== this.t) { this.spotT = this.t; this.spotN.clear(); }
+    const k = this.spotN.get(o.nid) || 0; this.spotN.set(o.nid, k + 1);
+    const s = PO.followSpot(o.s.x, o.s.y, k); return this.petStand(s.x, s.y) ? s : PO.followSpot(o.s.x, o.s.y, 0);
+  }
   /* petTick: follow a step behind the owner (catching up at once from far away), stay, or go for the creature named and strike it
      at the species' pace. Root and slow hold it as any creature (stepTo). Heals slowly once it has not been hurt for a while. */
   private petAct(c: Creature) {
@@ -1247,12 +1311,12 @@ export class Population {
     if (pt.order === 'attack' && !t && !foe) { pt.order = 'follow'; pt.tgt = 0; }
     if (pt.order === 'guard' && pt.tgt && !t && !foe) pt.tgt = 0;   // guard: that one is gone, keep guarding
     const ts = t ? t.s : foe;
-    const goal = ts ? ts : PO.holds(pt.order) || !o ? null : { x: o.s.x + PET.follow.dx, y: o.s.y + PET.follow.dy };
+    const goal = ts ? ts : PO.holds(pt.order) || !o ? null : this.petSpot(c, o);
     if (goal) {
       const dd = Math.hypot(goal.x - c.s.x, goal.y - c.s.y), held = !!(c.rootUntil && c.rootUntil > this.t);
       if (!ts && o && Math.hypot(o.s.x - c.s.x, o.s.y - c.s.y) > PET.follow.catchUp && !held) {   // stairs, a recall: it is beside you again
         const at = this.petStand(goal.x, goal.y) ? goal : o.s; c.s.x = at.x; c.s.y = at.y; c.act = 'following';
-      } else if (dd > (ts ? (d.reach || 1.2) * .9 : PET.follow.near)) { this.followTo(c, goal.x, goal.y, d.speed); c.act = ts ? 'attacking' : 'following'; }   // stage 5: round a fence, not pressed on it
+      } else if (dd > (ts ? (d.reach || 1.2) * .9 : PO.SPOT.near)) { this.followTo(c, goal.x, goal.y, d.speed); c.act = ts ? 'attacking' : 'following'; }   // stage 5: round a fence, not pressed on it
       else { if (ts) this.face(c, ts.x, ts.y); c.act = ts ? 'attacking' : 'following'; }
     } else c.act = PO.holds(pt.order) ? 'staying' : 'waiting';
     c.state = ts ? 'stalk' : 'idle'; c.target = 0;
@@ -1295,11 +1359,11 @@ export class Population {
     }
     const reach = c.d.reach || CONJURE.reach, rng = sm.ranged ? sm.ranged[3] : 0, dd = tp ? Math.hypot(tp.x - c.s.x, tp.y - c.s.y) : 0;
     const sees = !!tp && this.los(c.s.x, c.s.y, tp.x, tp.y);
-    const goal = tp ? (dd <= reach || (rng && dd <= rng && sees) ? null : tp) : sm.wild || PO.holds(pt.order) || !o ? null : { x: o.s.x + PET.follow.dx, y: o.s.y + PET.follow.dy };
+    const goal = tp ? (dd <= reach || (rng && dd <= rng && sees) ? null : tp) : sm.wild || PO.holds(pt.order) || !o ? null : this.petSpot(c, o);
     if (goal) {
       const gd = Math.hypot(goal.x - c.s.x, goal.y - c.s.y), held = !!(c.rootUntil && c.rootUntil > this.t);
       if (!tp && o && Math.hypot(o.s.x - c.s.x, o.s.y - c.s.y) > PET.follow.catchUp && !held) { const at = this.petStand(goal.x, goal.y) ? goal : o.s; c.s.x = at.x; c.s.y = at.y; }
-      else if (gd > (tp ? reach * .9 : PET.follow.near)) this.followTo(c, goal.x, goal.y, c.d.speed);   // stage 5
+      else if (gd > (tp ? reach * .9 : PO.SPOT.near)) this.followTo(c, goal.x, goal.y, c.d.speed);   // stage 5
     } else if (tp) this.face(c, tp.x, tp.y);
     c.act = tp ? 'attacking' : sm.wild ? 'waiting' : PO.holds(pt.order) ? 'staying' : 'following';
     c.state = tp ? 'stalk' : 'idle'; c.target = 0;
@@ -1315,7 +1379,7 @@ export class Population {
     const lead = (c: Creature) => { const l = c.trip ? c.trip.was.get(c) || null : c.leader; return l && this.creatures.has(l) ? l : null; };   // MP-04-04b: out on a trip, its own pack
     for (const c of this.creatures) { const l = lead(c); if (!c.pet && !c.practice && !c.passing && !c.gm && l && !packNo.has(l)) packNo.set(l, ++n); }
     const list = [...this.creatures].filter(c => !c.pet && !c.practice && !c.passing && !c.gm).map(c => ({ id: c.id, type: c.type, sp: c.sp.key, x: c.s.x, y: c.s.y, hp: c.hp, hx: c.home.x, hy: c.home.y,
-      pack: packNo.get(lead(c) || c) || 0, lead: packNo.has(c), hidden: c.hidden, bag: c.bag ? c.bag.items : undefined }));   // MP-04-04c: the save keeps who lies hidden (the game's flag); MP-05-08b: and a rolled pack (SF-QA-024's bag)
+      pack: packNo.get(lead(c) || c) || 0, lead: packNo.has(c), hidden: c.hidden, bag: c.bag ? c.bag.items : undefined, hue: c.hue, q: c.q }));   // owner 12-19: and a rare coat   // MP-04-04c: the save keeps who lies hidden (the game's flag); MP-05-08b: and a rolled pack (SF-QA-024's bag)
     const timers: Record<string, number> = {};
     for (const s of this.spawners) { const left = Math.ceil(s.next - this.t); if (left > 0) timers[s.key] = left; }
     const camps: Record<string, CampSave> = {};
@@ -1337,7 +1401,7 @@ export class Population {
     if (this.creatures.size) throw new Error('population row: the population is not empty');
     const byKey = new Map(this.spawners.map(s => [s.key, s] as [string, Spawner])), species = this.data.species;
     const res = this.SIM.unpackCreatures(saved.rows, { validType: t => typeof t === 'string' && !!species[t],
-      capOf: k => { const s = typeof k === 'string' ? byKey.get(k) : undefined; return s ? Math.max(s.max, s.nightMax || 0) : 0; }, maxHp: t => species[t].hp });
+      capOf: k => { const s = typeof k === 'string' ? byKey.get(k) : undefined; return s ? Math.max(s.max, s.nightMax || 0) : 0; }, maxHp: t => species[t].hp, validHue: RH.ok, validQ: (t, q) => !!this.host.qualityOk && this.host.qualityOk(t, q) });
     const out: Restored = { restored: 0, dropped: res.dropped, why: res.why, owed: 0 };
     away = Number.isFinite(away) && away > 0 ? away : 0;
     /* MP-04-04a: each camp's record, its times moved on by the time away (a row from before camps were saved: fresh records) */
@@ -1360,6 +1424,8 @@ export class Population {
       let h = 0; for (let i = 0; i < r.id.length; i++) h = (h * 31 + r.id.charCodeAt(i)) >>> 0;
       const c = this.born(s, x, y, h % 8, r.hx, r.hy, null, r.id);
       c.hidden = !!r.hidden;   // MP-04-04c
+      if (r.q !== undefined) c.q = r.q;   // owner 12-19: its quality grade (validQ kept only a known one)
+      if (r.hue) c.hue = r.hue;   // owner 12-19: a rare coat (SIM.unpackCreatures kept only one its kind can wear)
       if (Array.isArray(r.bag)) c.bag = { items: r.bag.filter((it: any) => it && typeof it.id === 'string' && typeof it.sid === 'string'), ver: 0 };   // MP-05-08b: what is left in a rolled pack, never refilled
       c.hp = Math.min(c.max, r.hp); if (c.hp < c.max || Math.hypot(x - r.hx, y - r.hy) > FAR_FROM_HOME) c.state = 'return';   // a hurt creature walks home and heals there, as after any fight; one saved out on a trip walks home (ecoRestore)
       if (s.cp) { s.cp.alive++; s.cp.ever = true; }   // counted back in, not a replenishment (ecology.js ecoRestore)

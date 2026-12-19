@@ -14,8 +14,7 @@ Measured 2026-12-16 in the built game `Shardfall_v0.311.html` (Chromium), by cal
 
 ## Known gaps (from earlier programmes, not re-measured here)
 
-- World sprites: 17 weapons draw a stand-in model (GM equipment programme); 5 armour sets clip the sprite box on attack frames
-  (QA-434 W1, needs a re-render on the owner's PC).
+- World sprites: 17 weapons draw a stand-in model (GM equipment programme). The old "5 armour sets clip on attack frames" note (QA-434 W1) no longer holds: on the current sheets attack clips never touch the cell edge; only Death and Hit do, for every outfit (QA S6B-2, needs a wider cell).
 - World sprites per material: not measured here (the resolver needs a live character). CRAFT-15 runs the inspector in a session.
 
 ## Gaps the plan creates (art needed later; nothing to make now)

@@ -5,4 +5,4 @@ useDefault = true
 
 [allowlist]
 description = "public dummy keys of the local dev / trailer stack"
-regexes = ['''MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=''', '''abcdefghijklmnopqrstuvwxyz012345''']   # 2nd: the alphabet, an old origin-lock test value (PR #563)
+regexes = ['''1a0560e1cc5b40bdbf3de5ed3b7a3921''', '''MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=''', '''abcdefghijklmnopqrstuvwxyz012345''', '''^1234567890-=$''']   # 1st: the Cloudflare Web Analytics site id, public by design (it is in every page's source, site/content/site.json, PR #751); 3rd: the alphabet, an old origin-lock test value (PR #563); 4th: the keyboard's number row, the twelve bar keys 1..= in tests/keys-smoke/qa708.py (PR #718)

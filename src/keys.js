@@ -20,7 +20,7 @@ const KB_RESERVED = new Set([' ', 'tab']);   // fixed keys (bare); their Ctrl / 
 const KB_BROWSER = new Set(['ctrl+w', 'ctrl+t', 'ctrl+n', 'ctrl+q', 'ctrl+r', 'ctrl+l', 'ctrl+tab', 'ctrl+shift+w', 'ctrl+shift+t', 'ctrl+shift+n', 'ctrl+shift+q', 'ctrl+shift+i', 'ctrl+shift+j', 'ctrl+shift+c', 'ctrl+shift+r', 'alt+f4', 'f5', 'f11', 'f12', 'shift+f5', 'ctrl+f5', 'ctrl+shift+tab']);   // the browser or the system keeps these (Shift+F5 is the GM menu)
 const KB_WIN = [['ui:character', 'Character (paper doll)', 'c'], ['ui:bag', 'Backpack', 'b'], ['ui:journal', 'Journal and quests', 'l'], ['ui:spells', 'Spellbook', 'p'], ['ui:skills', 'Skills', 'k'], ['ui:map', 'World map', 'm'], ['ui:menu', 'Options', 'o'], ['ui:log', 'Event log', null]];
 const KB_ACT = [['act:cycle', 'Next hostile target', 'q'], ['act:interact', 'Interact (talk, gather, loot)', 'e'], ['act:firstaid', 'Bandage yourself', 'f'], ['act:ride', 'Mount or dismount your horse', 'r']];
-const KB_FIXED = [['act:arm', 'Attack (arm your swings)', ' '], ['act:war', 'War / Peace', 'tab']];
+const KB_FIXED = [['act:arm', 'Attack, or use the waiting bar action on your target', ' '], ['act:war', 'War / Peace', 'tab']];
 const KB_SLOT_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='];   // the bottom action bar's twelve slots (src/actionbar.js); a slot key is a position binding, rebindable like any other
 const KB_UIOPEN = { 'ui:bag': 'bag', 'ui:journal': 'journal', 'ui:spells': 'spells', 'ui:skills': 'skills', 'ui:menu': 'menu', 'ui:log': 'log' };
 const KB_CODE = { Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\', Backquote: '`', Space: ' ', Tab: 'tab', NumpadAdd: 'num+', NumpadSubtract: 'num-', NumpadMultiply: 'num*', NumpadDivide: 'num/', NumpadDecimal: 'num.' };
@@ -98,7 +98,7 @@ function kbDefs() {   // every bindable action: [id, name, defaultKey, category,
   for (const [d, n, k1] of KB_DIRS) out.push(['mv:' + d, 'Walk ' + n, k1, 'Movement', false, KB_DEF2['mv:' + d]]);
   out.push(['mv:sprint', 'Run (hold, or toggle in the options below)', 'shift', 'Movement', false, null]);
   for (const a of [...KB_WIN, ...KB_ACT, ...KB_FIXED]) out.push([a[0], a[1], a[2], kbCatOf(a[0]), KB_FIXED.includes(a), null]);
-  for (let i = 1; i <= HOTBAR_SLOTS; i++) out.push(['slot:' + i, 'Action bar slot ' + i, KB_SLOT_KEYS[i - 1] || null, 'Action bars', false, null]);
+  for (let i = 1; i <= HOTBAR_ALL; i++) out.push(['slot:' + i, i <= HOTBAR_SLOTS ? 'Action bar slot ' + i : 'Bar ' + Math.ceil(i / HOTBAR_SLOTS) + ' slot ' + ((i - 1) % HOTBAR_SLOTS + 1), KB_SLOT_KEYS[i - 1] || null, 'Action bars', false, null]);   // bars 2-4 start unbound (Quick Bind or Options, Keys)
   try { for (const sp of MG.SPELLS) if (knownSpells().has(sp.id)) out.push(['spell:' + sp.id, sp.n, null, 'Magery', false, null]); } catch (_) { }
   if (typeof tgtDefs === 'function') for (const d of tgtDefs()) out.push([d[0], d[1], d[2], 'Targeting', false, null]);   // controls C8 + C9 (src/targeting.js)
   if (typeof eqDefs === 'function') for (const d of eqDefs()) out.push(d);   // controls C7: each owned item by itself (src/equipslots.js)
@@ -191,13 +191,19 @@ function inputUi(id, what) {   // windows only draw: the same offline and online
   if (SCREEN) return;
   const pk = KB_UIOPEN[id]; if (!pk) return; if (PANEL === pk && !$('#panel').hidden) { closePanel(); snd('ui.close'); } else { closeMenu(true); uiOpen(pk); }
 }
+/* Space (owner, 2026-12-19: "Space is the skill chosen on the bar, not only attack"): while a bar action waits for its target (a held
+   spell, or a skill's targeting cursor such as Animal Taming), Space uses it on what you have selected; otherwise it is Attack, as before */
+function inputSpace() {
+  if (typeof tgtPending !== 'function' || !tgtPending()) return false; const s = P.sel;
+  if (!s || s.kind === 'node') return false; tgtRun('current'); return true;
+}
 const inputVis = n => n - 1 + (P.hbPage || 0) * 3;   // vis:1 .. vis:3: the slot shown in that place on the round hotbar now
 function inputOffline(id) {
   const i = id.indexOf(':'), kind = id.slice(0, i), what = id.slice(i + 1);
   if (kind === 'ui') return inputUi(id, what);
   if (id === 'act:war') return toggleWar();
   if (SCREEN) return;
-  if (id === 'act:arm') return toggleArm();
+  if (id === 'act:arm') return inputSpace() || toggleArm();
   if (kind === 'vis') return useSlot(inputVis(+what));
   if (kind === 'slot') return useSlot(+what - 1);
   if (id === 'act:cycle') return tgtRun('nexthostile');
@@ -216,7 +222,7 @@ function inputOnline(id) {
   if (kind === 'ui') return inputUi(id, what);
   if (id === 'act:war') return ONW.combat ? owToggleWar() : inputNo('War mode');
   if (SCREEN) return;
-  if (id === 'act:arm') return ONW.combat ? owToggleArm() : inputNo('Attack');
+  if (id === 'act:arm') return inputSpace() || (ONW.combat ? owToggleArm() : inputNo('Attack'));
   if (kind === 'vis' || kind === 'slot') { if (!ONW.items) return inputNo('The hotbar'); return owUseSlot(kind === 'vis' ? inputVis(+what) : +what - 1); }
   if (id === 'act:cycle') return tgtRun('nexthostile');   // the selection is this page's own; acting on it asks the server
   if (kind === 'tgt') return tgtRun(what);   // src/targeting.js: releases go through owRelease, attacks through owToggleArm

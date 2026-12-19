@@ -109,6 +109,9 @@ function n3Tint(a, shirt, trous, w, hem, mode, dy) {   // dy: how far this clip'
     if (!a[i + 3]) continue; const y = w ? ((i >> 2) / w | 0) - (dy || 0) : 60;
     if (y < N3_TOP) continue;
     const r = a[i], g = a[i + 1], b = a[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b), sat = (mx - mn) / (mx + 1), l = r * .299 + g * .587 + b * .114;
+    if (mode === 'cloak') {   // the hooded-cloak sheet's cape is olive brown (hue 22-55 degrees, mean luminance about 44); the clothes under it and the skin are redder, so they keep their own colours
+      if (S && sat > .3 && mx > mn) { const hue = (r === mx ? ((g - b) / (mx - mn) + 6) % 6 : g === mx ? (b - r) / (mx - mn) + 2 : (r - g) / (mx - mn) + 4) * 60; if (hue >= 22 && hue <= 55) put(i, S, l / (H === N3_HEM.female ? 50 : 42)); }
+      continue; }
     if (l < 28) continue;
     const neutral = sat < .2 && r - b <= 10 && b - r <= 12;
     if (mode === 'robe') { if (S && sat < .3 && l >= 40) put(i, S, l / 200); continue; }

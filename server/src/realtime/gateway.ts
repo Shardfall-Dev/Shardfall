@@ -56,7 +56,7 @@ import GH = require('../../../shared/greenhand');   // the Greenhand standing (d
 import { originAllowed, requestOrigin } from '../auth/guard';
 import { sanctionText, type Sessions, type Sanction } from '../auth/sessions';
 import type { Characters } from '../characters/service';
-import { COMMAND_UNDONE, UndoFailed, cleanWorkOrders, type World, type Actor, type SnapCtx, type HouseFall } from '../world/world';
+import { COMMAND_UNDONE, UndoFailed, cleanWorkOrders, MOVES_TEXT, type World, type Actor, type SnapCtx, type HouseFall } from '../world/world';
 import { rowsOf, ITEMS, stamp, allItems, shownProps } from '../world/items';
 import { applyCmd, journalOf, type GmCmd } from '../gm/commands';
 import type { Tx } from '../db/pool';
@@ -112,7 +112,8 @@ const rowText = new WeakMap<object, string>();
 export function encodeState(payload: { moves?: unknown[] } & Record<string, unknown>, opts: { id?: string; seq?: number }): string {
   const { moves, ...rest } = payload; if (!Array.isArray(moves)) return P.encode('state', payload, opts);
   let rows = '';
-  for (let i = 0; i < moves.length; i++) { const r = moves[i] as object; let t = rowText.get(r); if (t === undefined) { t = JSON.stringify(r); rowText.set(r, t); } rows += (i ? ',' : '') + t; }
+  if (moves === MOVES_TEXT.moves && moves.length === MOVES_TEXT.n) rows = MOVES_TEXT.text;   // the interest scan joined them already (World, MOVES_TEXT)
+  else for (let i = 0; i < moves.length; i++) { const r = moves[i] as object; let t = rowText.get(r); if (t === undefined) { t = JSON.stringify(r); rowText.set(r, t); } rows += (i ? ',' : '') + t; }
   const head = JSON.stringify(rest);   // moves goes last, where the world puts it: { tick, you, moves }
   let text = '{"v":' + P.PROTOCOL_VERSION + ',"type":"state","p":' + head.slice(0, -1) + (head.length > 2 ? ',' : '') + '"moves":[' + rows + ']}';
   if (opts.id !== undefined) text += ',"id":' + JSON.stringify(opts.id); if (opts.seq !== undefined) text += ',"seq":' + opts.seq;
@@ -1388,6 +1389,7 @@ export class Gateway implements PageWorld, GuideWorld {
   }
   get gmEvents() { return this.world.gmEvents; }   // SBX-8: the live events (gm/eventroutes.ts)
   gmKnownSpecies(type: string) { return this.world.knownSpecies(type); }
+  gmHueFits(type: string, hue: string) { return this.world.hueFits(type, hue); }   // owner 12-19: a rare coat for an event
   gmChest(...a: Parameters<World['gmChest']>) { return this.world.gmChest(...a); }
   gmHide(accountId: string, on: boolean): string | null { const me = this.gmSelf(accountId); return me ? this.world.gmHide(me.characterId, on) : 'Enter the world with one of your characters first.'; }
   helpUnstick(characterId: string): { town: string } | { why: string } {

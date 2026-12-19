@@ -170,7 +170,7 @@ with sync_playwright() as p:
         ctx = br.new_context(viewport=vp, device_scale_factor=3, is_mobile=True, has_touch=True); pg = ctx.new_page(); errs = []; start(pg, errs)
         pg.evaluate("() => { const b = document.querySelector('#rot:not([hidden]) [data-a=rotok]'); if (b) b.click(); }"); pg.wait_for_timeout(300)
         ls = pg.evaluate(LABELS)
-        check(len([l for l in ls if l['t']]) >= 3 and pg.evaluate("() => __SF.NPM.pool.every(l => !l.text || l.h - (l.bar ? 6 : 0) - (l.tele ? 18 : 0) === 14)"), name + ': names drawn at the 12 px phone size', [l['t'] for l in ls])
+        check(len([l for l in ls if l['t']]) >= 3 and pg.evaluate("() => __SF.NPM.pool.every(l => !l.text || l.h - (l.bar ? 6 : 0) - (l.tele ? 18 : 0) - (l.say ? l.sh + 1 : 0) === 14)"), name + ': names drawn at the 12 px phone size', [l['t'] for l in ls])
         pg.screenshot(path=os.path.join(shots, name + '_quay.png'))
         pg.evaluate(CLEAR)
         pg.evaluate("() => { const S = __SF; S.spawnMon('rat', 2, -1); S.spawnMon('troll', -2, 1); S.spawnMon('orc', 1, 2); const pet = S.spawnMon('hound', 2, 2); pet.kind = 'pet'; pet.name = 'Biscuit'; pet.order = 'stay'; }")

@@ -22,6 +22,7 @@ const TGT_RANGE = 16, TGT_BURST = 2000;   // metres a target may be listed at (t
 const TGT_DEFS = [
   ['tgt:prevhostile', 'Previous hostile', 'shift+q'], ['tgt:nearesthostile', 'Nearest hostile', null],
   ['tgt:nextfriend', 'Next friendly', null], ['tgt:prevfriend', 'Previous friendly', null], ['tgt:nextcreature', 'Next creature (any)', null],
+  ['tgt:nextperson', 'Next person (townsfolk and players)', 'shift+e'], ['tgt:prevperson', 'Previous person', null], ['tgt:nextany', 'Next anyone (people and creatures)', null],
   ['tgt:party', 'Next party member or companion', null], ['tgt:pet', 'Next pet of yours', null],
   ['tgt:current', 'Target current (release on the selection)', 't'], ['tgt:last', 'Last target (release on it, or select it)', 'g'],
   ['tgt:self', 'Target self (release on yourself, or select yourself)', 'shift+g'], ['tgt:setlast', 'Set last target to the selection', null],
@@ -81,6 +82,10 @@ const TGT_FILTER = {
   creature: e => e.kind === 'mon' || e.kind === 'pet',
   party: e => tgtOnline() ? e.kind === 'remote' && !!(ONW.party && ONW.party.members && ONW.party.members.some(m => m.nid === e.nid)) : e.kind === 'ally',
   pet: e => e.kind === 'pet' && !e.foreign,
+  /* QA-16 (PR #690): Q is Next hostile, so a town's people were never reachable by cycling. People: townsfolk, guards, merchants,
+     adventurers, your hireling and (online) other players; anyone: every one of those and every creature */
+  person: e => e.kind === 'npc' || e.kind === 'ally' || e.kind === 'remote' || !!(e.adv || e.advOn),
+  any: e => tgtClass(e) !== null,
 };
 const tgtKey = e => tgtOnline() ? 'n' + e.nid : 'o' + e.id;
 function tgtCandidates(kind) {   // nearest first, ties by identity: a stable order
@@ -103,9 +108,11 @@ function tgtSelect(e) {
   if (P.sel && (P.sel === P || P.sel.kind && P.sel.kind !== 'node')) TG.prev = tgtRec(P.sel);
   P.sel = e; if (e !== P) e.nameUntil = GT + 3;
 }
-const TGT_NONE = { hostile: 'No hostile in sight.', friend: 'No friend in sight.', creature: 'No creature in sight.', party: 'No party member or companion in sight.', pet: 'No pet of yours in sight.' };
+const TGT_NONE = { person: 'No one in sight.', any: 'No one and nothing in sight.', hostile: 'No hostile in sight.', friend: 'No friend in sight.', creature: 'No creature in sight.', party: 'No party member or companion in sight.', pet: 'No pet of yours in sight.' };
 function tgtCycle(kind, step) {
-  const L = tgtList(kind); if (!L.length) return log(TGT_NONE[kind], '#b6a68a');
+  const L = tgtList(kind);
+  if (!L.length) { const k = kind === 'hostile' && typeof kbKeyOf === 'function' && kbKeyOf('tgt:nextperson', 'shift+e'), people = k && tgtCandidates('person').length;   // QA-16: say where the people are
+    return log(TGT_NONE[kind] + (people ? ' ' + (typeof kbLabel === 'function' ? kbLabel(k) : k) + ' picks the people near you.' : ''), '#b6a68a'); }
   const i = L.indexOf(P.sel); tgtSelect(step === 0 ? L[0] : i < 0 ? (step > 0 ? L[0] : L[L.length - 1]) : L[(i + step + L.length) % L.length]);
 }
 /* the history: written only by an accepted deliberate action on someone else (never yourself) or Set Last Target */
@@ -182,6 +189,9 @@ function tgtRun(what) {
     case 'nextfriend': return tgtCycle('friend', 1);
     case 'prevfriend': return tgtCycle('friend', -1);
     case 'nextcreature': return tgtCycle('creature', 1);
+    case 'nextperson': return tgtCycle('person', 1);
+    case 'prevperson': return tgtCycle('person', -1);
+    case 'nextany': return tgtCycle('any', 1);
     case 'party': return tgtCycle('party', 1);
     case 'pet': return tgtCycle('pet', 1);
     case 'current': {

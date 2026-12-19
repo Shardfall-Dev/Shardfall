@@ -4,6 +4,115 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Rare-coloured animals, pet deeds and pet quality grades
+
+- **Rare coats** (owner request 12-19, "rare spawn, not pokemon"): when a spawner brings a tameable animal back after a kill or a taming, one time in a thousand it comes in one of its kind's 2-4 rare coats (pale ghostly, sickly green, ember red, frost blue, shadow black, gilded, dusk violet), named for it ("a pale ghostly horse") and drawn in it. Tamed, it keeps the coat for life: pet save, stables, riding, bonding and revival, and the secure trade window, offline and online. Cosmetic only. Rules in `shared/rarehues.js` (new, shared with the server), design `docs/design/RARE_HUES.md`, wiki Taming page.
+- **Grades** (owner 12-19, "Make grade of rare horses. Make horse half transparent ultra rare"): rare 80 %, very rare 18 %, ultra rare 2 % of rare respawns. The ultra-rare **spectral** coat (about 1 respawn in 50,000, any tameable kind) is drawn half see-through; Animal Lore and the taming line name the grade; the GM coat list shows it.
+- **Pet deeds** (owner 12-19, "mamy deed na horse?"): **Deed** at any stablemaster turns a stabled pet into a `pet_deed` item to trade, bank, vend or give. **Claim from deed** at any stable brings the animal out (coat, grade and training kept; it bonds again). The tooltip shows its grade and numbers. Online counter `petdeed` / `petclaim`. `docs/design/PET_DEEDS.md`.
+- **Pet quality** (owner 12-19): every tameable animal is born Weak, Poor, Ordinary, Fine, Strong, Superior, Exceptional or Legendary (−12 % to +15 % on a tamed pet's starting numbers; Legendary 1 in 2,000), and training adds its 20 % on top. Animal Lore shows the grade on wild animals and pets. A wild animal fights as its kind. `docs/design/PET_QUALITY.md`.
+- Tests: `tests/server/unit/petdeeds.test.ts`, `tests/server/unit/petquality.test.ts`, and more checks in `tests/pet-smoke/rarehues.py`.
+- **Game Masters** can raise an animal in a rare coat: the offline GM panel's Rare coat choice, and online the event spawn's `hue`; that event animal is the one a player may tame (the prize) and then stays theirs when the event stops.
+- Offline stables now keep a stabled pet's bond and what it learned (`stableRows` dropped them whenever it read the stable list).
+- Tests: new `tests/pet-smoke/rarehues.py` (offline, 31 checks) and `tests/server/unit/rarehues.test.ts` (6 tests).
+
+## vNEXT — Every item lies on the ground as itself; rare finds turn up in towns and dungeons
+
+- **Ground items (owner, 2026-12-19):** a dropped item lies by itself, drawn with its backpack icon, and anyone can tap it to see it and **Pick up** the whole stack. Drops fan out a step apart (`SF.GROUND`), on standable ground only. Everything dropped lasts an hour (was 10 minutes online); each drop decays on its own clock. Bodies, ruins, cargo and overflow heaps keep their bag. Online a one-thing pile tells everyone what it is (`one` in the remains payload).
+- **Rare finds:** six new decoration rares (fruit basket, dusty wine bottles, stack of old books, forgotten frying pan, skull candle, vase of dried flowers; icons painted in code, pack v1.0.13, 0 Ludo credits) appear at 37 fixed spots in kitchens, inns, libraries, chapels and every dungeon's deepest level (a dungeon spot gives that dungeon's rares). One at a time per spot; 1–3 days after it is taken; lies a day. Server `server/src/world/rarespots.ts` (guarded tick), offline timers in the save.
+- Design and the calls taken: `docs/design/GROUND_ITEMS.md`. Tests: `tests/server/unit/rarespots.test.ts`, `tests/world-smoke/ground_items.py`, updated drop tests.
+
+## vNEXT — The cloak picked in the creator is worn, in its colour
+
+- Owner report 2026-12-19: the creator let you pick a cloak colour, but the character had no cloak, in the preview or in the game. A new character now starts wearing a cloak in the colour picked ("No cloak" gives none), offline and online alike: both use the one starter kit, `SF.CREATION.kit` (src/creation.js), through `shared/game-rules-adapter.js` on the server.
+- The world figure never coloured the hooded-cloak sheet at all, not even for a dyed cloak: its cape is olive brown, which the robe tint skips. A new tint mode, `cloak` (`n3Tint`, src/npc3d.js), recolours only the cape and leaves the clothes and skin under it alone. An undyed cloak takes the creator's colour (`GEAR.cloakHex`, sea teal by default), as the icon and paper doll already said. A dye still wins. NPC looks are unchanged.
+- The creator's previews wear it too. The traveller sprite shows the cloak. The painted portrait is now the game's own paper doll (v2), showing the starter shirt, trousers, shoes and cape. The v2 doll now paints a player's undyed cloak and shirt in the colours picked in the creator, as the world figure does. Dyes still win, and NPC looks keep their own colours.
+- Characters made before this keep what they have. A cloak costs little at any provisioner.
+- Tests: `tests/creation.test.js` (kit), `tests/server/unit/adapter.test.ts` (online starter item in the cloak slot), `tests/creation-smoke/run.py` (preview drawn crimson, world figure in crimson after Begin). Before/after: docs/qa/img/2026-12-19-creator-cloak.jpg.
+
+## vNEXT — Player experience QA III fixes (PR #708: QA-19 to QA-22)
+
+- **The target card's button acts on that target only.** Talk, Trade, Bank, Loot, Mine, Chop, Fish and Gather on the card used to run the contextual Interact: with the person out of reach it could bind the shrine, open a door or gather something else beside you. Now out of reach or out of sight it says "Walk up to … first" (or "Move closer") and does nothing else, offline and online. E keeps its contextual meaning.
+- **Sell tab:** starter gear is no longer offered and then refused; the tab says it is never bought back and names it. The Sell tab, the offline sale and the server read one rule, `SF.npcSellRefusal` (`src/pricing.js`).
+- **How to play** gives the real spell hold (30 s, `SF.MAGERY.HOLD`), the twelve-slot action bar and the keys you have bound now; First Aid, body and skill numbers come from the rules.
+- **First hints:** a character whose chosen skills are already past what teachers offer (a Blacksmith: Blacksmithy and Mining 50) is told they rise by work, with Greta Delve and Tobias Ironhand first, and the arms teacher only as optional.
+- New `tests/keys-smoke/qa708.py` (in `run.py`).
+
+## vNEXT — Player experience QA II fixes (PR #690: QA-11 to QA-18)
+
+- **Escape** lets go of a held spell, a spell being prepared, or a skill waiting for its target first, as in the classic client, even with the backpack, spellbook, a popup or any window open. The next press closes the window. The controller's B does the same. A text field keeps Escape for itself.
+- **Next person** (Shift+E; also Previous person and Next anyone, unbound): townsfolk, guards, merchants, adventurers, your hireling and other players. Q is labelled **Next hostile** everywhere. With no hostile near, Q points to Shift+E. Controller: hold LB and push the right stick to pick the person that way.
+- Speech bubbles are part of the overhead label layout, so bubbles and names no longer overlap.
+- Someone's paper doll opens below the minimap, not over it, and names and titles a townsperson as the target card does ("Pilgrim", not the clothing family "Villager").
+- A stack's weight "each" is the item's own (bandages: 0.05 for 1, 19 or 100), not the rounded stack total divided back.
+- The slot sheet marks each slot "replace", "already here" or "empty". Replacing a slot says what it replaced and offers Undo.
+- Closing the backpack clears its search. A narrowed backpack says how many stacks it shows, with **Show everything**.
+- New `tests/keys-smoke/qa690.py` (in `run.py`): keys, mouse, touch and a stand-in gamepad. Results: `docs/qa/2026-12-18-player-experience-ii-results.md`.
+- The new Next person, Previous person and Next anyone actions take the shared targeting reticles on the bar (friend reticle with ☺▶ / ☺◀, neutral reticle with »), like the other targeting actions.
+
+## vNEXT — Paper doll v2: the classic doll pose
+
+- The paper doll is rebuilt in the classic pose: arms angled out from the body, forearms bent, a weapon held in the right fist and a shield or bow in the left. Asmax's call (2026-12-18): hands hanging straight down made every weapon look wrong.
+- Each body is one painted base figure (rendered on the owner's PC, painted with Ludo: 8 credits, ledger in `assets/art/paperdoll-v2/README.md`) with one layer per item on top, drawn in a fixed order (cloak back, trousers, feet, shirt, legs, arms, chest, tunic, hands, robe, belt, neck, head, cloak, shield, weapon). Metal and cloth are coloured at draw time from masks, so every ore and dye shows.
+- 111 layers for the male body and 110 for the female: every armour family and piece, 11 helms, 3 gorgets, 5 shields and all 49 weapons. They are built by `tools/art-pipeline/build_paperdoll_v2.py` (with a light painterly pass) and checked by `tools/art-pipeline/check_doll_proportions.py`. The layers themselves are rendered on the owner's PC by `tools/art-pipeline/render_paperdoll_v2.py` with `tools/art-pipeline/blender/doll_pose.py` (DollPose, masks, proportion check step).
+- The base figure is bare and wears the character's own looks: the body takes their skin tone, and the head is their painted creator head (face, hair and beard) scaled onto the doll. Under a helmet the hair is left off, as before. Shirt, trousers, belt and footwear are separate pieces, and taking boots off shows bare feet.
+- A ring sits under the glove and a bracelet over it, and a necklace goes over the clothes and under a gorget. The band or chain takes the item's metal and the gem keeps its colour. A cloak is a draped cape that hangs behind the figure. Items with no v2 layer are listed, not drawn. Royal outfits and bodies with no v2 layers keep the v1 doll.
+- Pointing at an item on the figure still names it.
+- Test: `tests/paperdoll-smoke/v2.py` (in CI).
+
+## vNEXT — staves, crooks and spears carried upright
+
+Staves, crooks, spears and polearms (the 20 Glaive-family weapons) now stay vertical in the hand while standing, walking and running, as in UO, instead of pointing along the forearm. `tools/sprites3d/sf_render.py` swings a layer's rigid weapon about the grip each frame (layer option `upright`, set for Glaive weapons by `tools/art-pipeline/build_hero3d.py`); Idle, Walk and Run sheets were re-rendered for both bodies. Combat clips (WarIdle, WarWalk, WarRun, attacks, Cast, Hit, Death) are unchanged.
+
+## vNEXT — Fleeing animals no longer freeze against shores, rivers or walls
+
+The owner saw a red deer standing stuck on the sea shore of the Abeerdoom east road (2026-12-18; earlier, 12-17: "animals running away get stuck on river"). A fleeing creature ran straight away from its fright and only sidestepped, always to its own left, once that step got nowhere; pressed against water, a cliff or a wall it shuffled on the spot for as long as the fright stayed in sight, which for a sated wolf lying nearby is for ever. The river fix (PR #606) never reached `main`; it is carried here and extended.
+
+- `shared/movement.js` `fleeWay` (`SF_MOVEMENT.FLEE`, from #606): the creature looks 0.6 and 1.4 m ahead on its line of flight; if that ground is water, a wall or a cliff it takes the nearest open heading, turning in 30° steps either side up to 150°, so it runs along the bank or the beach, round the bend, or darts past out of a corner. A side once taken is held 2 s. Open ground: straight on, as before.
+- `shared/movement.js` `fleeStuck` (new): a flight that has not moved 0.8 m in 1.5 s (a cove, a dead-end gully) is given up: the creature walks home by its routed walk, round whatever hemmed it in, and ignores that fright for 4 s so it does not bolt straight back into the same corner. A rooted or bound creature is never judged stuck. Being struck still makes it flee at once.
+- Game (`src/game.js` aiMon `flee`, `src/ecology.js`) and server (`server/src/world/creatures.ts` `flee`, stat `cornered`) use the same rules. Server parity from #606: a creature hunting a creature keeps after it through its wind-up (the game's pounce).
+- Map-wide survey (579 sampled shore, cliff and wall edges, a deer with a resting wolf or you 4 m inland): pinned more than 2 s 41 times by a wolf and 89 times by you on v0.321; now 0 and 0. Tests: `tests/world-smoke/riverflee.py` (river banks, the Abeerdoom shore spot, shores/cliffs/walls map-wide with a wolf and with you; in `world-smoke/run.py`), new `tests/server/unit/flee-shore.test.ts` (the rule, the Abeerdoom spot, 40 map edges online); `pets.test.ts` puts a startled hare back before taming it.
+
+## vNEXT — Blender stair and floor joists for two-storey buildings (storey-v1 kit)
+
+The stair of every two-storey building was nine boxes drawn in code; it is now a Blender piece, and the floor between storeys has a visible beam.
+
+- **Stair.** `st_stair_x` (rises west) and `st_stair_y` (rises north): nine oak steps with stringers, risers and a rail on the open side, 3 tiles long and one storey (2.35 m) high, anchored at the stair's top corner. `drawStoreyStair` (`src/storeys.js`) draws the piece and keeps the old boxes as the fallback when the kit is not loaded. Seen from upstairs it is still clipped to the stairwell opening.
+- **Joist band.** `st_joist_x`, `st_joist_z`, their `_b` texture twins and `st_joist_c` (corner block): the rim joist and the beam ends of the upper floor, a little proud of the wall, placed under every outer upper wall and corner piece by `storeyWalls`. The inn's partition walls upstairs stand on the floor and have none.
+- **Kit.** `storey-v1` in `tools/envkit/kit_blender.py` (original, no Ludo, 7 sprites), packed to `assets/art/envkit/storey-v1/` and `src/envkit-art-storey.js` (in `build.sh` after the inn embed). Notes: `docs/art/ENVKIT_STOREY_V1.md`.
+- Tests: `tests/storeys-smoke/run.py` checks the kit is loaded, every stair has its piece for its direction and every outer upper wall has a joist band.
+- Docs: the stale "5 armour sets clip on attack frames" line in `docs/audits/CRAFTING_ASSET_GAPS.md` is gone: measured on the current sheets, attack clips never touch the cell edge; only Death and Hit do (QA S6B-2, wider cell is a later task).
+
+## vNEXT — Faster interest management for 200 players (server tick)
+
+- Server only, nothing a player sees changes: the interest step (who each character is sent each tick) does less work per viewer. Each viewer's square of grid cells is found once and kept until a cell in it is made or emptied, and shared by everyone standing in the same cell; a cell whose every body a viewer already knew (and nothing came, went, hid or showed since) is read for its movers only; the move rows are written as text once each, with a fast writer for their three-decimal numbers, and joined per viewer while they are collected, so the gateway writes a state's rows in one piece; the "you" part of every state is built field by field, and whether an unchanged character is sent again is decided from the values instead of a text signature built every tick.
+- Same messages, same order, same text: `tests/server/unit/crowd.test.ts` checks every state's text against `P.encode`, every "you" against the old spread-built one (keys and order), when a state is sent against the old signature, and the move-row number writer against `JSON.stringify` (300,000+ numbers); the existing scene compares enters, rows and leavers with the plain per-body scan, tick by tick.
+- Measured (local, 4 cores): in-process bench (200 characters: 90 at the Quay, 40 in towns, 70 in the wilds; 3,340 creatures) interest 3.41 → 2.52 ms a tick, whole step 10.75 → 9.48 ms, step CPU 12.2 → 10.5 ms. Live 200-bot gameplay mix (`npm run test:soak -- --stages 200 --mix gameplay`): see the PR.
+- `world.ts` (`hood`, `fillView`, `Known.settled`, `MOVES_TEXT`, `numText`/`rowText`, `selfChanged`, `selfPayload`), `gateway.ts` `encodeState`.
+
+## vNEXT — Server tick: socket send timed, idle creatures and interest cache cheaper (#700, #702, #706)
+
+- Server only, nothing a player sees changes. Metrics time the socket flush as `send`, and per-character systems are timed once a pass (`World.guardEach`) instead of once per character (#700).
+- Creatures share one object shape, and idle creatures in sight walk every other tick: about half the idle-creature cost at 200 players (#702).
+- Interest: cell snapshots reuse their body list, settled cells are kept by place in the scanned square, and move rows live only in the cell snapshot (no per-tick map): about 16–20 % cheaper at 200 players (#706).
+
+## vNEXT — Up to four action bars, horizontal or vertical, anywhere on the screen; Space uses the waiting bar action; classic double-click
+
+- **More bars** (owner: "like in WoW, you can choose one, two, three, horizontal or vertical"): bars 2, 3 and 4, twelve slots each, shown from the bar's gear button (**Action bars**, also Options > Interface). Per bar: shown or hidden, horizontal or vertical, size, spacing; **Move bars** puts a handle on every bar (the main one too) to drag it anywhere, Done or Esc. Slots are `P.hotbar[12..47]`, kept by the server (`HOTBAR_SLOTS` 48; the page sends only up to the last slot used); keys `slot:13` … `slot:48` start unbound and take any key or Shift / Ctrl / Alt chord through Quick Bind or Options > Controls; controller positions and control profiles reach them too. Layout per device and character (`shardfall.abars.v1.<char>`). A phone held sideways shows only the main bar.
+- **Space** (owner: "Space is the skill chosen on the bar, not only attack"): while a bar action waits for its target (a held spell, or a skill's cursor such as Animal Taming), Space uses it on your selection; otherwise Attack as before. The Controls hint and Keys list say so.
+- **Double-click** (owner: "double click to attack must work, double click to loot, double click to talk"), offline and online (`src/dblclick.js`): a creature is attacked (war mode first); a person beside you is talked to, further away their paper doll opens (as before); in war mode a person is attacked (an innocent asks first); remains open; another player: paper doll in peace, attack in war. In the backpack, double-click food, a potion or a bandage to use it. Mounting your own horse stays with the pets change (`rideDbl`). A single click does what it did.
+- Tests: new `tests/keys-smoke/bars.py` and `tests/keys-smoke/dblclick.py` (real mouse double-clicks); `input.py` expects 48 positions. Browser automation only; no real device.
+
+## vNEXT — Pets go round fences to fight, keep their own spot behind you; double-click your horse to ride
+
+- **Pets round fences (offline):** a pet or summon sent at a creature (Kill, Guard) or following you no longer presses on a fence: it walks straight while that gains ground, then round on the navigator and in by the gate (`petWalk`, src/game.js; one local search through the shared queue, never a jump). A creature it cannot reach: after 4 s it gives up, says "cannot find a way", and an attack order turns back to follow. Online already did this (server `followTo`, stage 5).
+- **Followers spread out (offline and online):** each pet following you has its own spot behind you, at least 0.9 m from the next (`SF_PETORDERS.followSpot`, shared/petorders.js; game `petSpot`, server `Population.petSpot`), so two horses no longer stand in one another.
+- **Double-click to mount:** two taps within 0.7 s on your own horse mount it (the Ride key's rules: yours, in reach, not aboard a ship), offline and online (`rideDbl`, src/mounts.js). Anything else keeps its double-click.
+- Tests: new `tests/world-smoke/petfence.py` (Abeerdoom Cemetery east fence: 4 starts outside, a ghoul inside; following round the fence; unreachable gives up; followers apart; fails 5 checks on main), `tests/pet-smoke/run.py` (one tap selects, double tap mounts), `tests/server/unit/ai-nav-pets.test.ts` (followers apart online).
+
+## vNEXT — Worn gear on NPC and other players' dolls shows its real weight
+
+- **Weight NaN fixed:** pieces worn by NPCs and other players arrive without a stack count, so `SF.itemKg` multiplied by `undefined` and the tooltip showed "Weight NaN" and "weight ±NaN". A missing count now means 1. `tests/equipment.test.js` checks every wearable weighs a finite amount without a count.
+
 ## vNEXT — Every action has a picture, and the phone bar keeps clear of the ground below you
 
 - **Action icons:** the 80 actions that showed letters on the action bar and the controller diamonds now have pictures: 46 hand-painted icons (Ludo, 23 credits, owner-approved; sources and ledger in `assets/art/ludo/actionicons/v1/`, built into `src/action-icons-art.js` by `tools/art-pipeline/build_actionicons.py`), the game's own item icons where the action is about an item (a lute for Musicianship, a lockpick for Lockpicking), and three reticles (hostile, friendly, anyone) with a small mark for the targeting actions. Mapping in `src/action-icons.js`. `docs/controls/ACTION_COVERAGE.md` now lists none lettered.

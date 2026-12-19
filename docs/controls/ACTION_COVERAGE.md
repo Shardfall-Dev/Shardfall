@@ -71,12 +71,15 @@ server's verdict. Spells are listed once, by circle, at the end (they all take o
 
 | Action | Id | Bar entry | Kind | Target | Icon | Offline (no setup) | Online (stand-in) |
 |---|---|---|---|---|---|---|---|
-| Next target | `act:cycle` | `act:cycle` | direct | none | reticle hostile + ▶ | says "No hostile in sight." | says "No hostile in sight." |
-| Previous hostile | `tgt:prevhostile` | `act:tgt_prevhostile` | direct | selection and history | reticle hostile + ◀ | says "No hostile in sight." | says "No hostile in sight." |
-| Nearest hostile | `tgt:nearesthostile` | `act:tgt_nearesthostile` | direct | selection and history | reticle hostile + • | says "No hostile in sight." | says "No hostile in sight." |
+| Next hostile | `act:cycle` | `act:cycle` | direct | none | reticle hostile + ▶ | says "No hostile in sight. Shift+E picks the people near you." | says "No hostile in sight." |
+| Previous hostile | `tgt:prevhostile` | `act:tgt_prevhostile` | direct | selection and history | reticle hostile + ◀ | says "No hostile in sight. Shift+E picks the people near you." | says "No hostile in sight." |
+| Nearest hostile | `tgt:nearesthostile` | `act:tgt_nearesthostile` | direct | selection and history | reticle hostile + • | says "No hostile in sight. Shift+E picks the people near you." | says "No hostile in sight." |
 | Next friendly | `tgt:nextfriend` | `act:tgt_nextfriend` | direct | selection and history | reticle friend + ▶ | nothing visible | says "No friend in sight." |
 | Previous friendly | `tgt:prevfriend` | `act:tgt_prevfriend` | direct | selection and history | reticle friend + ◀ | nothing visible | says "No friend in sight." |
 | Next creature (any) | `tgt:nextcreature` | `act:tgt_nextcreature` | direct | selection and history | reticle neutral + ▶ | says "No creature in sight." | says "No creature in sight." |
+| Next person (townsfolk and players) | `tgt:nextperson` | `act:tgt_nextperson` | direct | selection and history | reticle friend + ☺▶ | nothing visible | says "No one in sight." |
+| Previous person | `tgt:prevperson` | `act:tgt_prevperson` | direct | selection and history | reticle friend + ☺◀ | nothing visible | says "No one in sight." |
+| Next anyone (people and creatures) | `tgt:nextany` | `act:tgt_nextany` | direct | selection and history | reticle neutral + » | nothing visible | says "No one and nothing in sight." |
 | Next party member or companion | `tgt:party` | `act:tgt_party` | direct | selection and history | reticle friend + + | nothing visible | says "No party member or companion in sight." |
 | Next pet of yours | `tgt:pet` | `act:tgt_pet` | direct | selection and history | reticle friend + P | says "No pet of yours in sight." | says "No pet of yours in sight." |
 | Target current (release on the selection) | `tgt:current` | `act:tgt_current` | direct | selection and history | reticle neutral + T | says "Nothing is selected." | says "Nothing is selected." |

@@ -1,6 +1,6 @@
 # Builds the official Discord server from tools/discord/server.json (marketing/DISCORD.md). Run by hand only:
 # Actions → "Discord server setup" → Run workflow → server id, and "apply" ticked to really change the server (unticked = dry run).
-# Needs the repository secret DISCORD_SETUP_TOKEN (the setup bot's token). Remove the bot from the server afterwards.
+# Needs the repository secret DISCORD_SETUP_TOKEN (the setup bot's token). Keep the bot in the server: it also posts the website news into #dev-log (news-discord.yml).
 name: Discord server setup
 on:
   workflow_dispatch:
@@ -14,6 +14,16 @@ on:
         required: false
         type: boolean
         default: false
+      polish:
+        description: "Also run the look pass (tools/discord/polish.mjs: emblem names, topics, closed channels, embed posts)"
+        required: false
+        type: boolean
+        default: false
+      announce:
+        description: "Post one prepared announcement (path under tools/discord/announcements/, empty = none). Posted once only."
+        required: false
+        type: string
+        default: ""
 permissions:
   contents: read
 jobs:
@@ -32,3 +42,21 @@ jobs:
           APPLY: ${{ inputs.apply }}
         run: |
           if [ "$APPLY" = "true" ]; then node tools/discord/setup.mjs --guild "$GUILD_ID" --apply; else node tools/discord/setup.mjs --guild "$GUILD_ID"; fi
+      - name: Polish the server
+        if: ${{ inputs.polish }}
+        env:
+          DISCORD_SETUP_TOKEN: ${{ secrets.DISCORD_SETUP_TOKEN }}
+          GUILD_ID: ${{ inputs.guild_id }}
+          APPLY: ${{ inputs.apply }}
+        run: |
+          if [ "$APPLY" = "true" ]; then node tools/discord/polish.mjs --guild "$GUILD_ID" --apply; else node tools/discord/polish.mjs --guild "$GUILD_ID"; fi
+      - name: Post an announcement
+        if: ${{ inputs.announce != '' }}
+        env:
+          DISCORD_SETUP_TOKEN: ${{ secrets.DISCORD_SETUP_TOKEN }}
+          GUILD_ID: ${{ inputs.guild_id }}
+          APPLY: ${{ inputs.apply }}
+          ANNOUNCE: ${{ inputs.announce }}
+        run: |
+          case "$ANNOUNCE" in tools/discord/announcements/*.json) ;; *) echo "announce must be a file in tools/discord/announcements/"; exit 1;; esac
+          if [ "$APPLY" = "true" ]; then node tools/discord/announce.mjs --guild "$GUILD_ID" --file "$ANNOUNCE" --apply; else node tools/discord/announce.mjs --guild "$GUILD_ID" --file "$ANNOUNCE"; fi

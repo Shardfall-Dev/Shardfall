@@ -36,6 +36,9 @@ bagIcon = function (it, size) {
 
 /* ---------- item tooltips: one builder for the backpack, paper doll, crafting, vendor and loot windows ---------- */
 const f1w = v => (Math.round(v * 10) / 10).toFixed(1);
+/* QA-14 (PR #690): one item's weight, from the item itself (never the rounded stack total divided back), with enough places to be
+   the same for 1, 19, 20 or 100 of them: 0.05 stays 0.05 */
+const fUnitW = v => !(v > 0) ? '0.0' : v >= .1 ? f1w(v) : v >= .01 ? String(+v.toFixed(2)) : v >= .001 ? String(+v.toFixed(3)) : '<0.001';
 const sgn = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + f1w(Math.abs(v)).replace(/\.0$/, '');
 const dmgRange = (w, sc) => { const lo = w.dmg[0], hi = w.dmg[1]; return sc ? [Math.floor(lo * sc), Math.floor(hi * sc)] : [lo, hi]; };
 /* the compact V1.1 weapon lines: skill and hands, damage and its types, speed, reach, the innate property and the automatic proc.
@@ -44,6 +47,7 @@ const typeText = w => Object.entries(w.types).filter(([, v]) => v > 0).sort((a, 
 const youDelay = w => typeof swingDelayOf === 'function' && P ? swingDelayOf(P, w) : SF.swingDelay(100, w, 100, 100);
 function tipLines(it) {
   const d = SF.ITEMS[it.id]; if (!d) return [['', '']]; const L = [];
+  if (it.id === 'pet_deed') return SF.SK.petDeedLines(it, it.pet && MON[it.pet.type]);   // owner 12-19: a pet deed shows its animal's grade and numbers
   const w = SF.weaponOf(it), m = SF.matOf(it);
   if (d.fam && d.slot) {
     if (d.cat === 'armor' || d.cat === 'clothing') L.push(['Armor family', EQ.FAMILIES[d.fam].n]);
@@ -64,7 +68,7 @@ function tipLines(it) {
     if (w.proc) L.push(['Automatic', SF.PROC.describe(w)]); if (w.poison) L.push(['Venom', 'can carry poison']); }
   else if (d.legacy) L.push(['Old suit', 'Converted to pieces when your save loads']);
   else L.push(['Type', cap1(d.cat || 'item') + (it.qty > 1 ? ' · ' + it.qty : '')]);
-  L.push(['Weight', f1w(SF.itemWt(it)) + (it.qty > 1 ? ' (' + f1w(SF.itemWt(it) / it.qty) + ' each)' : '')]);
+  L.push(['Weight', f1w(SF.itemWt(it)) + (it.qty > 1 ? ' (' + fUnitW(SF.unitWt(Object.assign({}, it, { items: null }))) + ' each)' : '')]);
   const req = EQ.strReq(it); if (req) L.push(['Required Strength', String(req), P && P.str < req ? 'bad' : '']);
   if (d.dex) L.push(['Dexterity modifier', String(d.dex)]);
   if (d.med) L.push(['Meditation', '−' + Math.round(d.med * 100) + '% mana regeneration']);
@@ -308,17 +312,19 @@ function performDrop(src, dst, at) {
 }
 /* double-click (or double-tap): tracked by the item key, because a single click re-renders the cell under the pointer */
 const DBL = { key: null, t: 0 };
+const itemUsable = it => { const d = it && SF.ITEMS[it.id]; return !!d && (it.id === 'bandage' || d.use === 'consume' || d.use === 'eat'); };   // what the backpack's Use / Eat button takes
 document.addEventListener('click', e => {
   if (!P || performance.now() < DRAG.kill) return; const t = e.target.closest('[data-drag]'), now = performance.now();
   // the first click may open a card that shifts the grid, so the second click counts by place and time, not by element
   const again = DBL.key && now - DBL.t < 420 && Math.hypot(e.clientX - DBL.x, e.clientY - DBL.y) < 12 && (!t || t.dataset.drag === DBL.key || !e.target.closest('[data-a]') || e.target.closest('.bagcard,.eqcard'));
   if (again) { const key = DBL.key; DBL.key = null; e.stopPropagation(); e.preventDefault(); itemDouble(key); return; }
-  const it = t && dragItemOf(t.dataset.drag);   // only worn pieces and wearable items answer a double-click; a second click on anything else closes its card as before
-  if (!t || !it || (t.dataset.drag.startsWith('pack:') && !SF.ITEMS[it.id].slot)) { DBL.key = null; return; } DBL.key = t.dataset.drag; DBL.t = now; DBL.x = e.clientX; DBL.y = e.clientY;
+  const it = t && dragItemOf(t.dataset.drag);   // worn pieces, wearable items and things to use (food, potions, bandages) answer a double-click; a second click on anything else closes its card as before
+  if (!t || !it || (t.dataset.drag.startsWith('pack:') && !SF.ITEMS[it.id].slot && !itemUsable(it))) { DBL.key = null; return; } DBL.key = t.dataset.drag; DBL.t = now; DBL.x = e.clientX; DBL.y = e.clientY;
 }, true);
 function itemDouble(key) {
   const [k, v] = key.split(':');
-  if (k === 'pack') { const it = findU(P.pack, v); if (it && SF.ITEMS[it.id].slot) { equipUid(it.uid); bagUid = null; renderPanel(); } }
+  if (k === 'pack') { const it = findU(P.pack, v); if (it && SF.ITEMS[it.id].slot) { equipUid(it.uid); bagUid = null; renderPanel(); }
+    else if (it && itemUsable(it)) { const d = { id: it.id, u: it.uid }; bagUid = null; if (typeof ONW !== 'undefined' && ONW) owUse(d.id, d.u); else ACT.useitem(d); if (typeof closeItemPop === 'function') closeItemPop(); renderPanel(); } }   // owner 2026-12-19: double-click an item uses it (eat, drink, bandage), as its Use / Eat button
   else if (k === 'eq') { unequipTo(v); EQW.sel = null; renderEqWin(true); }
   refreshHud();
 }
@@ -457,7 +463,9 @@ function bagPanel2() {
       out += `<div class="bagrow" style="grid-template-columns:repeat(${BAG.cols},minmax(0,1fr))">${r.items.map(it => it.head ? `<b class="baggroup" data-n="${it.n}">${esc(cap1(it.head))}</b>` : bagCell(it, selected, tags.get(it))).join('')}</div>`; }
     h += `<div class="bagv" data-drop="pack" style="height:${total}px"><div class="bagwin" style="top:${top || 0}px">${out}</div></div>`;
   }
-  if (!items.length) h += `<p class="note">${all.length ? 'Nothing matches.' : 'Your backpack is empty.'}</p>`;
+  const narrowed = !!BAG.q.trim() || BAG.filter !== 'All';   // QA-18 (PR #690): a search or a filter never reads as an empty backpack
+  if (!items.length) h += `<p class="note bagnone">${all.length ? (BAG.q.trim() ? 'Nothing matches “' + esc(BAG.q.trim()) + '”' : 'Nothing under ' + esc(BAG.filter)) + ': ' + all.length + ' stack' + (all.length === 1 ? ' is' : 's are') + ' hidden by the ' + (BAG.q.trim() ? 'search' : 'filter') + '. ' + btn('bagclear', 'Show everything') : 'Your backpack is empty.'}</p>`;
+  else if (narrowed && items.length < all.length) h += `<p class="note bagnone">Showing ${items.length} of ${all.length} stacks. ${btn('bagclear', 'Show everything')}</p>`;
   const vt = (k, t) => `<button class="vt${style === k ? ' on' : ''}" data-a="bagstyle" data-s="${k}" aria-pressed="${style === k}" title="${t}" aria-label="${t}">${BAG_SVG[k]}</button>`;
   return ['Backpack', h, `<span class="phx" role="group" aria-label="Backpack view">${vt('classic', 'Classic view')}${vt('grid', 'Grid view')}</span><button class="vt" data-a="eqwin" title="Character (C)" aria-label="Character">${BAG_SVG.doll}</button>`];
 }
@@ -467,6 +475,10 @@ function bagActions2(it) {
   return a;
 }
 PANELS.bag = bagPanel2;
+/* QA-18 (PR #690): the search words are for this look in the backpack: closing it clears them, so it never reopens looking empty
+   (the Show filter chip stays, as it is always lit) */
+{ const base = closePanel; closePanel = function () { if (PANEL === 'bag') BAG.q = ''; return base.apply(this, arguments); }; }
+{ const base = openPanel; openPanel = function (k) { if (PANEL === 'bag' && k !== 'bag') BAG.q = ''; return base.apply(this, arguments); }; }
 /* only the rows near the scroll position are in the page: re-render when the visible window moves */
 function bagMeasure() {
   if (PANEL !== 'bag') return false; const pb = $('#panel .pb'), g = pb && pb.querySelector('.bagv'); if (!g) return false;
@@ -568,6 +580,7 @@ Object.assign(ACT, {
   eqsel: d => { if (EQW.sel === d.s && IPOP.key === 'slot:' + d.s) { closeItemPop(); return; } EQW.sel = d.s; renderEqWin(true); openItemPop('slot:' + d.s); },
   chardetails: () => { SETTINGS.charDetails = !SETTINGS.charDetails; saveSettings(); renderEqWin(true); snd('ui.page'); },
   bagfilter: d => { BAG.filter = d.f; BAG.rows = [0, 18]; renderPanel(); },
+  bagclear: () => { BAG.q = ''; BAG.filter = 'All'; BAG.rows = [0, 18]; renderPanel(); const q = document.getElementById('bagq'); if (q) q.value = ''; },
   bagsort: d => { bagSort = d.s; BAG.rows = [0, 18]; renderPanel(); },
   bagstyle: d => { const k = d.s === 'grid' ? 'grid' : 'classic'; if (bagStyle() === k) return; SETTINGS.bagStyle = k; saveSettings(); BAG.rows = [0, 18]; if (typeof closeItemPop === 'function') closeItemPop(); renderPanel(true); snd('ui.page'); },
   bagtidy: () => { if (performance.now() < BAGL.tidyArm) { BAGL.tidyArm = 0; bagTidy(); snd('ui.page'); } else { BAGL.tidyArm = performance.now() + 3000; setTimeout(() => { if (PANEL === 'bag') renderPanel(); }, 3050); } renderPanel(); },
