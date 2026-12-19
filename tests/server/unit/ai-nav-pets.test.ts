@@ -69,3 +69,18 @@ test('stage 5: on open ground a pet follows straight and costs no search; an own
   assert.ok(Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y) < 3, 'kept up');
   assert.equal(p.stats.petPlans - st0.petPlans, 0, 'no search on open ground');
 });
+
+test('2026-12-19: pets following one owner each take their own spot, never on top of each other (shared/petorders.js followSpot)', () => {
+  const stand = (x: number, y: number) => COL.canStand(T.world, x, y);
+  let o: { x: number; y: number } | null = null;
+  for (let y = 400; y < 1400 && !o; y += 7) for (let x = 700; x < 2500 && !o; x += 9) { let ok = true; for (let dy = -6; dy <= 6 && ok; dy += 1) for (let dx = -6; dx <= 6 && ok; dx += 1) ok = stand(x + dx + .5, y + dy + .5); if (ok) o = { x: x + .5, y: y + .5 }; }
+  assert.ok(o, 'an open stretch');
+  const w = world(12), a = join(w, 'Owner', o!.x, o!.y), p = pop(w); p.clear();
+  const pets = [adopt(w, a, 'horse', o!.x + 3, o!.y), adopt(w, a, 'horse', o!.x + 3.1, o!.y + .1), adopt(w, a, 'rat', o!.x + 3, o!.y - .1)];
+  for (let i = 0; i < 200; i++) w.step();
+  let gap = Infinity; for (let i = 0; i < pets.length; i++) for (let j = i + 1; j < pets.length; j++) gap = Math.min(gap, Math.hypot(pets[i].s.x - pets[j].s.x, pets[i].s.y - pets[j].s.y));
+  const far = Math.max(...pets.map(c => Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y)));
+  console.log('follow spots:', JSON.stringify({ gap: +gap.toFixed(2), far: +far.toFixed(2) }));
+  assert.ok(gap >= .45, 'each on its own spot: nearest two ' + gap.toFixed(2) + ' m apart');
+  assert.ok(far < 3.5, 'all close behind their owner: furthest ' + far.toFixed(2) + ' m');
+});
