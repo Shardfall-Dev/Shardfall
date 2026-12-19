@@ -205,5 +205,5 @@ if (typeof abChoices === 'function') { const base = abChoices; abChoices = funct
   add.sort((x, y) => ACT_CATS.indexOf(x.g) - ACT_CATS.indexOf(y.g));
   return out.concat(add);
 }; }
-if (window.__SF) Object.assign(window.__SF, { ACTC, actIconId: typeof actIconId === 'function' ? actIconId : () => '', actionList, actionOf, actionOfBar, actionAvail, actBuild, ACT_PASSIVE, kbDefs, actSkillCover, actBarChoices: () => typeof abChoices === 'function' ? abChoices() : null,
+if (window.__SF) Object.assign(window.__SF, { ACTC, actionList, actionOf, actionOfBar, actionAvail, actBuild, ACT_PASSIVE, kbDefs, actSkillCover, actBarChoices: () => typeof abChoices === 'function' ? abChoices() : null,
   actReset: () => { PICKT = null; AIM = null; }, actState: () => ({ panel: $('#panel') && !$('#panel').hidden ? PANEL : null, cui: CUI && PANEL === 'craft' ? { st: CUI.st, cat: CUI.cat } : null, task: P && P.task ? P.task.kind : null, pick: !!PICKT, prep: P && P.prep ? P.prep.sp.id : null, held: P && P.held ? P.held.sp.id : null }) });
