@@ -215,3 +215,14 @@ test('one character cannot keep the realm\'s drop limit full by itself', async (
   } finally { (ITEMS as any).dropsPerLife = keep; }
   assert.ok(ITEMS.dropsPerLife * 5 <= ITEMS.maxPileItems, 'it takes several characters to fill the realm\'s ground');
 });
+
+test('a body keeps how its owner looked (fig) through a restart and in what the clients are sent; an oversized fig is dropped', async () => {
+  const store = new MemoryWorldStore(), clock = { ms: NOON }; const A = await server(store, clock);
+  const fig = { b: 'female', ap: { body: 'female', hairStyle: 'long' }, eq: { chest: { id: 'plate', material: 'iron' } } };
+  const body = (A.w as any).addRemains(REALM, { name: "Mira's body", items: [], x: spot.x + 4, y: spot.y, sect: 3, life: 600, owner: crypto.randomUUID(), ownerName: 'Mira', fig });
+  const big = (A.w as any).addRemains(REALM, { name: "Big's body", items: [], x: spot.x + 6, y: spot.y, sect: 1, life: 600, owner: crypto.randomUUID(), ownerName: 'Big', fig: { eq: 'x'.repeat(5000) } });
+  assert.deepEqual((A.w as any).remainsPayload(body).fig, fig); assert.equal((A.w as any).remainsPayload(big).fig, undefined);
+  await A.living.save(); clock.ms += 60_000;
+  const B = await server(store, clock); const again = [...B.w.remains.values()].find(r => r.id === body.id);
+  assert.ok(again, 'the body is back'); assert.deepEqual(again!.fig, fig); assert.deepEqual((B.w as any).remainsPayload(again).fig, fig);
+});

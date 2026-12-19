@@ -42,10 +42,16 @@ export function pileKindOf(name: string): PileKind {
   return 'other';   // a GM event chest's name is the GM's own: an old one is never joined, and lies at most a pile's life
 }
 
+export interface Fig { b?: string; ap?: unknown; eq?: unknown }
+export const FIG_MAX = 3000;   // a stored figure is a plain object of at most this many JSON characters
+export function cleanFig(f: any): Fig | undefined { if (!f || typeof f !== 'object' || Array.isArray(f)) return undefined; let s = ''; try { s = JSON.stringify(f); } catch { return undefined; } if (s.length > FIG_MAX) return undefined; return JSON.parse(s); }
+
 export interface Remains {
   kind: 'remains'; nid: number; realmId: string; s: { x: number; y: number; sect: number }; speed: number; changed: boolean; cell: number; slot: number;
   cont: { cid: string; kind: string; items: any[]; ver: number }; name: string; mon: string | null; owner: string | null; ownerName: string | null;
   expires: number; pile: boolean; killer: string | null;
+  /* a person's body: how they looked when they fell (body, appearance, worn items: the public face the live player sends), so the body is drawn as them */
+  fig?: Fig;
   /* QA-1812: a pile's kind (PileKind), absent on anything that is not a pile */
   pk?: PileKind;
   /* MP-02-02: the stable id ('corpse:12', 'pile:40', LIVING_WORLD rule 8), and the world-clock second it decays at, worked
