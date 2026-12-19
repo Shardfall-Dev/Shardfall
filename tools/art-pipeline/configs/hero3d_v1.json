@@ -95,12 +95,13 @@
   "male": ["hair_long", "hair_pageboy", "hair_ponytail", "hair_receding", "hair_mohawk", "beard_mustache", "beard_goatee", "beard_vandyke", "beard_short", "beard_long"],
   "female": ["hair_long", "hair_pageboy", "hair_ponytail", "hair_buns", "hair_pigtails"]},
  "shields": {"about": "game item id -> ludo_items key: an overlay sheet on the left arm, rendered with the body as holdout (v0.88). Shields go with one-handed weapons, so two-handed attack clips are skipped.",
-  "clips": ["Idle", "Walk", "Run", "WarIdle", "WarWalk", "WarRun", "Bash1h", "Slash1h", "Thrust1h", "Cast1h", "Hit", "Death"],
+  "clips": ["Idle", "Walk", "Run", "WarIdle", "WarWalk", "WarRun", "Bash1h", "Slash1h", "Thrust1h", "Cast1h", "Hit", "Death", "Ride", "RideRun"],
   "metal_shield": "metal_shield", "heater_shield": "heater_shield", "kite_shield": "kite_shield", "wooden_shield": "wooden_shield", "buckler": "wooden_shield"},
  "gear": {"about": "gear pieces modelled in Blender from the body (tools/art-pipeline/blender/make_gear_piece.py), no Ludo; the key is the piece name and the value its slot",
-  "plate_gorget": "neck", "leather_gorget": "neck", "studded_gorget": "neck", "chain_coif": "head", "leather_cap": "head", "cloth_cap": "head", "belt": "belt",
+  "plate_gorget": "neck", "leather_gorget": "neck", "studded_gorget": "neck", "chain_coif": "head", "leather_cap": "head", "cloth_cap": "head", "belt": "belt", "cape": "cloak",
   "open_helm": "head", "norse_helm": "head", "bascinet": "head", "closed_helm": "head", "plate_helm": "head", "bone_helm": "head", "dragon_helm": "head"},
  "necks": {"about": "game item id -> gear piece: an overlay sheet at the neck, drawn over the chest piece. Every clip.",
   "plate_gorget": "plate_gorget", "leather_gorget": "leather_gorget", "studded_gorget": "studded_gorget"},
- "belts": {"about": "game item id -> gear piece: an overlay sheet at the waist, drawn over the chest piece. Every clip.", "belt": "belt"}
+ "belts": {"about": "game item id -> gear piece: an overlay sheet at the waist, drawn over the chest piece. Every clip.", "belt": "belt"},
+ "capes": {"about": "game item id -> gear piece: the UO-style back cape (make_gear_piece.py cape): a neutral grey sheet drawn over the figure and under the neck, belt, hair, shield, weapon and helmet overlays; the game dyes it (src/cape.js). The hooded cloak stays outfit_cloak.", "cape": "cape"}
 }

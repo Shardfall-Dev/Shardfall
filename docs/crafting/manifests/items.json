@@ -6999,6 +6999,30 @@
    ]
   },
   {
+   "id": "cape",
+   "n": "Cape",
+   "cat": "clothing",
+   "stack": false,
+   "kg": 0.8,
+   "trade": true,
+   "nosell": false,
+   "price": 24,
+   "recipes": [
+    "cape"
+   ],
+   "routes": [
+    "craftable",
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": false,
+   "note": null,
+   "acquisition": [
+    "craftable"
+   ]
+  },
+  {
    "id": "cloth_gloves",
    "n": "Cloth gloves",
    "cat": "armor",
@@ -11265,6 +11289,132 @@
    "cat": "furniture",
    "stack": false,
    "kg": 6,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_fruit_basket",
+   "n": "Fruit basket",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 3,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_dusty_wine",
+   "n": "Dusty wine bottles",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 4,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_book_stack",
+   "n": "Stack of old books",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 6,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_forgotten_pan",
+   "n": "Forgotten frying pan",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 3,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_skull_candle",
+   "n": "Skull candle",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 2,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_dried_flowers",
+   "n": "Vase of dried flowers",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 3,
    "trade": true,
    "nosell": true,
    "price": 0,

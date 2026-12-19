@@ -359,6 +359,10 @@ different drops. So rares carry no stat or power, are never made or sold by a ke
 ultra rare) from per-family, per-region, per-NPC and per-dungeon-depth tables. Plan and the calls taken while the owner was away:
 `docs/design/RARE_DROPS_PLAN.md`.
 
+## Corpses lie down with blood (owner, 2026-12-19)
+
+Asmax: "Corpses should be bloody sprite on the ground, with blood" and "EVERY SINGLE DEAD STUFF MUST BE LYING DOWN". Every corpse is the body itself on the ground: a person (player, NPC, adventurer, human enemy) is the last frame of their own Death clip on the hero3d sheets in the look and gear they died in, a creature is the last frame of its own Death sheet, and every body lies in a pool of blood (six Blender pools, `src/blood-art.js`, `tools/art-pipeline/blender/blood_decals.py` and `pack_blood.py`). The Reduced gore option draws the same pools as dark water. Never a standing sprite or a drawn-in-code figure for a corpse. Loot, the 90 s rights and decay are unchanged. `src/corpses.js`, `tests/corpse-smoke/run.py`. Open follow-up: online person bodies carry no look in the ground row, so they lie in a plain outfit until the server sends one.
+
 ## Busy-realm send pacing (owner, 2026-12-19)
 
 Decision card "Send movement updates 10 times a second instead of 20 when the realm is busy?", answered **"Yes, only above 100

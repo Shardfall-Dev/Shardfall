@@ -101,7 +101,7 @@ test('CRAFT-07: a carpenter picks the wood of a piece of furniture; it is kept, 
   assert.equal(R.checkStoredItem(row({ material: 'iron' })), 'bad material'); assert.equal(R.checkStoredItem(row({ material: 7 })), 'bad material');
   // the wood a piece is drawn in: its painting is fw_<painting>_<wood>; no wood, or a piece with no painting, draws the stand-in
   assert.equal(F.woodArt('fn_wardrobe', 'oak', 0).join(), 'fw_wardrobe_oak,0'); assert.equal(F.woodArt('fn_wardrobe', 'oak', 1).join(), 'fw_wardrobe_oak,1');
-  assert.equal(F.woodArt('fn_wardrobe', null, 0), null); assert.equal(F.woodArt('fn_wardrobe', 'iron', 0), null); assert.equal(F.woodArt('fn_bed', 'oak', 0).join(), 'fw_bed_oak,0'); assert.equal(F.woodArt('fn_bookcase', 'oak', 0), null);
+  assert.equal(F.woodArt('fn_wardrobe', null, 0), null); assert.equal(F.woodArt('fn_wardrobe', 'iron', 0), null); assert.equal(F.woodArt('fn_bed', 'oak', 0).join(), 'fw_bed_oak,0'); assert.equal(F.woodArt('fn_bookcase', 'oak', 0).join(), 'fw_bookcase_oak,0'); assert.equal(F.woodArt('fn_stall_bread', 'oak', 0), null);
   assert.equal(F.woodOf({ id: 'fn_wardrobe', material: 'yew' }), 'yew'); assert.equal(F.woodOf({ id: 'fn_wardrobe', material: 'iron' }), null);
   // metal and cloth pieces take no wood
   assert.equal(SF.RECIPE.fn_brazier.prim, undefined); assert.equal(SF.RECIPE.fn_curtain.prim, undefined);
