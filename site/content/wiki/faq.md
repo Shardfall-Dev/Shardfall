@@ -45,6 +45,14 @@ A dropped item lies on the ground as itself, with its own picture, and stays for
 
 Some turn up at fixed spots: kitchens, inns, libraries, chapels and the deepest level of every dungeon (each dungeon has its own). Only one lies at a spot at a time; after it is taken, another comes a day or a few days later.
 
+## What are rare coats?
+
+Now and then a tameable animal comes back to the wild in a rare coat, such as pale ghostly, ember red or gilded, in three grades: rare, very rare and ultra rare (the spectral coat, half see-through). A tamed one keeps its coat for life. Coats are for looks only.
+
+## How do I trade a pet?
+
+Stable it, then ask the stablemaster for a **Deed**: the pet becomes a deed you can trade, bank or sell. Any stable's **Claim from deed** brings it out again, with its coat, grade and training. Every animal is also born with a quality, from Weak to Legendary; Animal Lore shows it.
+
 ## How do I get on my horse?
 
 Tap or click your own horse twice, quickly, while you stand next to it. The Ride key works too.

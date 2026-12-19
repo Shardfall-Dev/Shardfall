@@ -141,8 +141,11 @@ with sync_playwright() as p:
   ev("() => { __SF.P.x = __A.x - 2; __SF.P.y = __A.y; __SF.TG.asked.length = 0; }")
   tap(3); rel = ev("() => __SF.TG.asked.map(a => __nm(a.e) + ':' + a.ok)")
   check(rel == ['A:true'] and nm('__SF.P.sel') == 'B', 'Y (Last target) releases once at A; B stays selected', [rel, nm('__SF.P.sel')])
-  ev("() => { __SF.P.spellReadyAt = 0; __SF.P.mana = 100; __SF.TG.asked.length = 0; }"); at('rt', 'a'); pg.wait_for_timeout(2500); tap(0)
-  rel = ev("() => __SF.TG.asked.map(a => __nm(a.e) + ':' + a.ok)"); check(rel == ['B:true'], 'A (Target current) releases at B instead', rel)
+  ev("() => { __SF.P.spellReadyAt = 0; __SF.P.mana = 100; __SF.TG.asked.length = 0; }"); at('rt', 'a')
+  try: pg.wait_for_function("() => !!__SF.P.held && __SF.P.held.sp.id === 'magery.05'", timeout=10000)   # the second precast: wait until it is held (a slow runner took longer than a fixed 2.5 s and A then interacted instead)
+  except Exception: pass
+  frames(2); tap(0)
+  rel = ev("() => __SF.TG.asked.map(a => __nm(a.e) + ':' + a.ok)"); check(rel == ['B:true'], 'A (Target current) releases at B instead', [rel, nm('__SF.P.sel'), ev("() => [__SF.P.prep && __SF.P.prep.sp.id, __SF.P.held && __SF.P.held.sp.id, __SF.LOG.slice(-4).map(l => l.t)]")])
   # ---------- controller Quick Bind: spellbook (with Replace), paper doll (exact item), Cancel ----------
   ev("async () => { __b(4, 1); __b(5, 1); await __frames(3); await __tap(2); __b(4, 0); __b(5, 0); await __frames(3); }")
   check(panel() == 'spells', 'LB + RB + X opens the spellbook', panel())

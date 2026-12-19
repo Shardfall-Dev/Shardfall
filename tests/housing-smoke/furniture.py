@@ -112,8 +112,8 @@ with sync_playwright() as p:
     check(r['made'] == 1 and r['at'] == 'anvil', 'a smith makes an anvil at an anvil', r)
     # online: the server's things draw the same way, and a house that goes away takes them with it
     r = pg.evaluate("""() => { const S = __SF, P = S.P; const n = S.fnShow('on:test', [{ d: 'fn_bed', x: P.x, y: P.y, r: 1 }, { d: 'dagger', x: P.x, y: P.y }]); const sh = S.FN_SHOWN.get('on:test');
-      const id = sh && sh[0][1].id; S.fnClear('on:test'); return { n, id, gone: !S.FN_SHOWN.has('on:test') }; }""")
-    check(r['n'] == 1 and r['id'] == 'fn~int_bed~m' and r['gone'], "an online house's furniture (r: facing) draws as the pieces; other lock downs stay icons", r)
+      const id = sh && sh.map(e => e[1]).find(p => p.furn).id, icon = sh && sh.some(e => e[1].icon && e[1].item === 'dagger'); S.fnClear('on:test'); return { n, id, icon, gone: !S.FN_SHOWN.has('on:test') }; }""")
+    check(r['n'] == 2 and r['id'] == 'fn~int_bed~m' and r['icon'] and r['gone'], "an online house's furniture (r: facing) draws as the pieces; other lock downs stand as their pictures (SBX-1c)", r)
     check(not errs, 'no page errors', errs[:3])
     br.close()
 print('ALL PASS' if not fails else f'{len(fails)} FAILED'); sys.exit(1 if fails else 0)

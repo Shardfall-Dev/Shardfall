@@ -24,6 +24,11 @@ on:
         required: false
         type: string
         default: ""
+      dispatch:
+        description: "Post one website dispatch into #dev-log again (path under site/content/news/, empty = none)"
+        required: false
+        type: string
+        default: ""
 permissions:
   contents: read
 jobs:
@@ -60,3 +65,12 @@ jobs:
         run: |
           case "$ANNOUNCE" in tools/discord/announcements/*.json) ;; *) echo "announce must be a file in tools/discord/announcements/"; exit 1;; esac
           if [ "$APPLY" = "true" ]; then node tools/discord/announce.mjs --guild "$GUILD_ID" --file "$ANNOUNCE" --apply; else node tools/discord/announce.mjs --guild "$GUILD_ID" --file "$ANNOUNCE"; fi
+      - name: Post a website dispatch to #dev-log
+        if: ${{ inputs.dispatch != '' && inputs.apply }}
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_SETUP_TOKEN }}
+          DISCORD_GUILD_ID: ${{ inputs.guild_id }}
+          FILE: ${{ inputs.dispatch }}
+        run: |
+          case "$FILE" in site/content/news/*.md) ;; *) echo "dispatch must be a file in site/content/news/"; exit 1;; esac
+          node tools/site/news_discord.js "$FILE"

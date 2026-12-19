@@ -230,6 +230,19 @@ body.online #panel{top:calc(50% + 26px);max-height:min(88vh,calc(100vh - 76px))}
 #hsbar .hsh,#hsbar .hsb{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center}
 #hsbar .hss{color:#c9b48a;font-size:12px}
 #hsbar .hsm{font-size:12px;color:#e8d8b0;text-align:center;max-width:360px}#hsbar .hsm.ok{color:#9fe08a}#hsbar .hsm.no{color:#ffb070}
+/* SBX-1c: the house decorator (src/decorate-ui.js): the Decorate button above the sign, and the carved-wood bar that replaces both while open */
+#hdopen{position:fixed;left:50%;bottom:max(140px,calc(env(safe-area-inset-bottom) + 140px));transform:translateX(-50%);z-index:40;min-height:36px}
+#hdbar{position:fixed;left:50%;bottom:max(96px,calc(env(safe-area-inset-bottom) + 96px));transform:translateX(-50%);z-index:41;display:flex;flex-direction:column;align-items:center;gap:5px;padding:7px 10px;border:1px solid var(--brass);border-radius:8px;
+  background:linear-gradient(rgba(58,40,24,.95),rgba(23,13,7,.95));color:#f3e6c8;font:13px var(--px);box-shadow:0 4px 14px rgba(0,0,0,.5);max-width:calc(100vw - 20px)}
+#hdbar .hdh,#hdbar .hdb,#hdbar .hdp{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center}
+#hdbar .hdw{display:flex;flex-direction:column;align-items:center;min-width:150px;max-width:240px;text-align:center;line-height:1.2}#hdbar .hdw b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+#hdbar .hds{color:#c9b48a;font-size:12px}#hdbar .hdm{font-size:12px;color:#ffb070;text-align:center;max-width:380px}
+#hdbar .hdp{max-height:120px;overflow:auto;max-width:440px;padding-top:2px;border-top:1px solid rgba(201,180,138,.3)}#hdbar .hdi{display:inline-flex;align-items:center;gap:4px;max-width:150px}#hdbar .hdi span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#hdbar button:disabled{opacity:.45}
+#hdbar[hidden],#hdopen[hidden]{display:none}
+body:has(#hdbar:not([hidden])) #hssign,body:has(#hdbar:not([hidden])) #hosign,body:has(#panel:not([hidden])) #hdopen,body:has(#panel:not([hidden])) #hdbar{display:none}   /* one carved bar at a time; a window wins */
+@media (pointer:coarse){#hdbar button,#hdopen{min-height:40px;min-width:40px}}
+@media (max-height:520px){#hdopen{bottom:max(56px,env(safe-area-inset-bottom))}#hdbar{bottom:max(8px,env(safe-area-inset-bottom));left:calc(env(safe-area-inset-left) + 70px);right:calc(env(safe-area-inset-right) + 214px);transform:none;flex-direction:row;flex-wrap:wrap;justify-content:center;gap:2px 6px;padding:4px 8px}#hdbar .hdw{min-width:110px}#hdbar .hdp{max-height:70px}}   /* phones held sideways: one low row, as the house plans' bar */
 /* MP-08h-03: the House sign button by a house's door (carved wood, above the bottom bar, never over the HUD's middle) */
 #hssign,#hosign{position:fixed;left:50%;bottom:max(96px,calc(env(safe-area-inset-bottom) + 96px));transform:translateX(-50%);z-index:40;min-height:36px;max-width:min(320px,calc(100vw - 24px));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 body:has(#panel:not([hidden])) #hssign,body:has(#panel:not([hidden])) #hosign{display:none}   /* QA-434 W4: the House sign button sat over an open window (the vendor's Collect button) */
@@ -4888,28 +4901,50 @@ F.woodArt = (id, mat, fr) => {
 };
 
 F.is = it => !!(it && F.BY[it.id]);
+/* SBX-1c (the house decorator, docs/design/FURNITURE.md): every lock down can be arranged, not only furniture. A piece of furniture turns
+   through its own facings; anything else (a rare, a candle, a book) has two, as itself and mirrored (its backpack picture drawn the
+   other way round). The facing is the item's prop fr, its height above the floor its prop fz (absent = on the floor). */
+F.facingsOf = it => { const p = it && F.BY[it.id]; return p ? p.facings.length : it && it.id ? 2 : 1; };
 /* a piece's facing: its prop fr, a whole number below its facings' count, else 0 */
-F.facing = it => { const p = it && F.BY[it.id]; if (!p) return 0; const r = it.fr; return Number.isSafeInteger(r) && r >= 0 && r < p.facings.length ? r : 0; };
+F.facing = it => { if (!it) return 0; const n = F.facingsOf(it), r = it.fr; return Number.isSafeInteger(r) && r >= 0 && r < n ? r : 0; };
 /* the facing one turn on (the same when the piece has only one) */
-F.turned = it => { const p = it && F.BY[it.id]; return p ? (F.facing(it) + 1) % p.facings.length : 0; };
+F.turned = it => it ? (F.facing(it) + 1) % F.facingsOf(it) : 0;
 /* the painting of a facing: [art id, mirrored (0 or 1)] */
 F.art = (id, fr) => { const p = F.BY[id]; if (!p) return null; const f = p.facings[Number.isSafeInteger(fr) && fr >= 0 && fr < p.facings.length ? fr : 0]; return [f[0], f[1] ? 1 : 0]; };
-/* nudging: dir is one of F.DIRS (along the floor's x or y axis, a quarter pace); the spot must keep WALL from every edge of the
-   floor (insideTile(tx, ty): that whole tile is the house's floor). The new spot, rounded to hundredths, or null. */
+/* nudging: dir is one of F.DIRS (along the floor's x or y axis; a quarter pace, or F.FINE when fine); the spot must keep WALL from every
+   edge of the floor (insideTile(tx, ty): that whole tile is the house's floor). The new spot, rounded to hundredths, or null. */
 F.DIRS = { xm: [-1, 0], xp: [1, 0], ym: [0, -1], yp: [0, 1] };
+F.FINE = .05;
 F.spotOk = (insideTile, x, y) => {
   if (!Number.isFinite(x) || !Number.isFinite(y)) return false; const g = F.WALL;
   for (const [dx, dy] of [[0, 0], [-g, -g], [g, -g], [-g, g], [g, g]]) if (!insideTile(Math.floor(x + dx), Math.floor(y + dy))) return false;
   return true;
 };
-F.nudged = (insideTile, x, y, dir) => {
-  const d = Object.prototype.hasOwnProperty.call(F.DIRS, dir) ? F.DIRS[dir] : null; if (!d) return null;
-  const nx = Math.round((x + d[0] * F.STEP) * 100) / 100, ny = Math.round((y + d[1] * F.STEP) * 100) / 100;
+F.nudged = (insideTile, x, y, dir, fine) => {
+  const d = Object.prototype.hasOwnProperty.call(F.DIRS, dir) ? F.DIRS[dir] : null; if (!d) return null; const st = fine ? F.FINE : F.STEP;
+  const nx = Math.round((x + d[0] * st) * 100) / 100, ny = Math.round((y + d[1] * st) * 100) / 100;
   return F.spotOk(insideTile, nx, ny) ? { x: nx, y: ny } : null;
 };
-/* the refusal for turning or nudging a lock down (o: { role, inside, near, it }), or null */
+/* SBX-1c: height. Raising or lowering moves a lock down Z.STEP (Z.FINE when fine) up or down, from the floor (0) to Z.MAX: about the top
+   of a tall shelf, under the ceiling (a house's walls stand about 2.6 high: src/housing-ui.js). Stacking is by eye, as in the old game:
+   a plate raised to a table's top stands on it. The height of a lock down: its prop fz, rounded to hundredths, within 0..Z.MAX, else 0. */
+F.Z = { STEP: .1, FINE: .02, MAX: 2.4 };
+F.height = it => { const z = it && it.fz; return typeof z === 'number' && Number.isFinite(z) && z > 0 ? Math.min(F.Z.MAX, Math.round(z * 100) / 100) : 0; };
+F.LIFTS = ['up', 'down'];
+/* the new height one step up or down, or null when it will go no further that way */
+F.lifted = (z, dir, fine) => {
+  if (!F.LIFTS.includes(dir)) return null; const st = fine ? F.Z.FINE : F.Z.STEP, h = Number.isFinite(z) && z > 0 ? z : 0;
+  if (dir === 'up' ? h >= F.Z.MAX - 1e-9 : h <= 1e-9) return null;
+  const n = Math.round(Math.max(0, Math.min(F.Z.MAX, h + (dir === 'up' ? st : -st))) * 100) / 100; return n;
+};
+/* sets an item's height (0 takes the prop away) */
+F.setHeight = (it, z) => { if (z > 0) it.fz = z; else delete it.fz; };
+/* what a lock down keeps of its arranging when it goes back to a pack: furniture keeps its facing (it is still that piece turned), nothing
+   keeps a height, and anything else forgets its mirroring (so it stacks again with its like) */
+F.unplace = it => { if (!it) return it; delete it.fz; if (!F.is(it)) delete it.fr; return it; };
+/* the refusal for arranging a lock down (o: { role, inside, near, it }), or null */
 F.arrangeRefusal = o => {
-  if (!o || !F.is(o.it)) return 'Only furniture can be turned or moved.';
+  if (!o || !o.it || !o.it.id) return 'That is not locked down here.';
   if (o.role !== 'owner' && o.role !== 'coowner') return 'Only the owner or a co-owner may arrange the house.';
   if (!o.inside || !o.near) return 'Walk up to it.';
   return null;
@@ -13850,6 +13885,7 @@ const LMD = {
     annPoly(g, '#9a6a3c', [[X - 30, Y - 20 + b], [X + 34, Y + 10 + b], [X + 26, Y + 4 + b], [X - 36, Y - 26 + b]]); g.fillStyle = '#4e2e14'; for (let k = 0; k < 6; k++) g.fillRect(X - 26 + k * 10, Y - 18 + k * 5 + b, 2, 6);
     g.fillStyle = '#3a2614'; g.fillRect(X + 22, Y - 22 + b, 3, 26); },
   boat(g, p) { const X = SX(p.x, p.y), Y = SY(p.x, p.y), b = Math.sin(GT * 1.6 + p.x) * 2, z = p.o === 'z' ? -1 : 1;
+    if (typeof shipDrawMoored === 'function' && shipDrawMoored(g, p.ship || 'sloop', p.o === 'z' ? 2 : 1, X, Y + b)) return;   // the Ludo ship art (src/ships.js); the plank boat below is only the fallback before it loads
     annPoly(g, '#4a2e16', [[X - 46 * z, Y - 22 + b], [X + 46 * z, Y + 22 + b], [X + 36 * z, Y + 32 + b], [X - 52 * z, Y - 10 + b]]); annPoly(g, '#7a4e2a', [[X - 46 * z, Y - 22 + b], [X + 46 * z, Y + 22 + b], [X + 40 * z, Y + 16 + b], [X - 50 * z, Y - 28 + b]]);
     g.fillStyle = '#3a2412'; g.fillRect(X - 2, Y - 92 + b, 4, 92);
     annPoly(g, '#e8e0cc', [[X + 3, Y - 88 + b], [X + 3 + 30 * z, Y - 50 + b], [X + 3, Y - 30 + b]]); annPoly(g, '#d0c6ae', [[X - 3, Y - 82 + b], [X - 3 - 24 * z, Y - 44 + b], [X - 3, Y - 34 + b]]);
@@ -14341,7 +14377,7 @@ function genAbeerdoom(carve, disc) {
   { const A = M.anchors; lm('noticeboard', A.noticeboard[0], A.noticeboard[1], { col: .2 }); lm('wagon', A.cart[0], A.cart[1], { col: .9 }); lm('hitch', A.packhorse[0] + 1.6, A.packhorse[1] - .2); lm('ab_packhorse', A.packhorse[0], A.packhorse[1], { col: .45 });
     /* the square's stalls, well and benches are authored decoration now (TD_AUTHORED in src/towndecor.js, masterplan Stage 1) */ }
   for (const x of [351, 393, 433, 521, 557]) { for (let y = 1123; y <= 1140; y++) { const k = Gt(x, y); if (k === T.WA || k === T.SH) { S(x, y, T.BR); S(x + 1, y, T.BR); S(x + 2, y, T.BR); } }
-    for (const [px, py] of [[x, 1140], [x + 3, 1140], [x, 1132], [x + 3, 1132]]) place('dock_piling', px + .1, py + .5); lm('boat', x + 5.5, 1135, { extra: { big: 1, o: 'z' } }); }
+    for (const [px, py] of [[x, 1140], [x + 3, 1140], [x, 1132], [x + 3, 1132]]) place('dock_piling', px + .1, py + .5); lm('boat', x + 8, 1135, { extra: { big: 1, o: 'z', ship: 'caravel' } }); }
   for (const [x, y] of [[360, 1118], [378, 1117], [410, 1118], [446, 1118], [510, 1118], [530, 1117], [566, 1118]]) { place('crate_shipping', x + .5, y + .5, { col: true }); place('barrel_dock', x + 1.6, y + .3, { col: true }); }
   for (const [x, y] of [[396, 1122], [436, 1122], [524, 1122], [560, 1122]]) place('bollards_rope', x + .5, y + .4, { col: true });
   lm('ab_watchtower', 468.5, 1119.5, { col: 1 }); abCemeteryDress(lm);
@@ -27708,6 +27744,15 @@ function shipImg(kind, f, layer) {
   const key = kind + f + layer; let im = SHIP_IMG[key]; if (!im) { im = SHIP_IMG[key] = new Image(); im.src = v[0]; }
   return im.complete && im.naturalWidth ? { im, dx: v[1], dy: v[2], w: v[3], h: v[4] } : null;
 }
+/* a moored ship as scenery (the royal packet at the Abeerdoom pier, the Vespar and Moonglen boats; src/anniabreen.js `boat`): the same Ludo
+   hull and rig as a player's ship, drawn at (X, Y). f 1 lies along world x, f 2 along world y. False until both images have loaded. */
+function shipDrawMoored(g, kind, f, X, Y) {
+  const h = shipImg(kind, f, 'hull'), r = h && shipImg(kind, f, 'rig'); if (!r) return false;
+  g.drawImage(h.im, X + h.dx, Y + h.dy, h.w, h.h); g.drawImage(r.im, X + r.dx, Y + r.dy, r.w, r.h); return true;
+}
+/* start decoding every ship image as the game loads (about 1 MB of PNG), so a ship bought or met later is drawn whole on its first frame: a
+   capture that steps the clock by hand, or a slow phone, no longer catches the plank stand-in while the art is still decoding. */
+if (typeof SHIP_ART !== 'undefined' && typeof Image !== 'undefined') for (const k in SHIP_ART) for (const f in SHIP_ART[k]) for (const l of ['hull', 'rig']) shipImg(k, +f, l);
 function shipsDraw(g, vis, camX, camY, vw, vh) {
   if (!SHIPV.list.length) return;
   for (const s of SHIPV.list) {
@@ -27715,6 +27760,7 @@ function shipsDraw(g, vis, camX, camY, vw, vh) {
     const k = SHX.kind(s.kind), h = k.L / 2, bb = k.B / 2, pt = (a, b, lift) => { const w = SHX.toWorld(s, a, b); return [SX(w[0], w[1]), SY(w[0], w[1]) - (lift || 0)]; };
     const poly = (pts, fill, dy) => { g.fillStyle = fill; g.beginPath(); pts.forEach(([a, b], i) => { const [x, y] = pt(a, b); i ? g.lineTo(x, y + (dy || 0)) : g.moveTo(x, y + (dy || 0)); }); g.closePath(); g.fill(); };
     const hullImg = shipImg(s.kind, s.f, 'hull'), rigImg = hullImg && shipImg(s.kind, s.f, 'rig'), P2 = SHX.parts(k);
+    if (!(hullImg && rigImg) && typeof SHIP_ART !== 'undefined' && SHIP_ART[s.kind]) continue;   // art present but still decoding: draw nothing for a frame rather than the plank stand-in
     if (hullImg) {
       g.drawImage(hullImg.im, X + hullImg.dx, Y + hullImg.dy, hullImg.w, hullImg.h);
       poly([[P2.hold[0], P2.hold[1]], [P2.hold[2], P2.hold[1]], [P2.hold[2], P2.hold[3]], [P2.hold[0], P2.hold[3]]], 'rgba(40,24,10,.55)'); // the hatch, so the deck shows where the hold opens
@@ -27742,12 +27788,18 @@ function shipMast(g, s, k, pt) {
   g.strokeStyle = '#5a3a1e'; g.lineWidth = 2; g.beginPath(); g.moveTo(yA[0], yA[1]); g.lineTo(yB[0], yB[1]); g.stroke(); g.lineWidth = 1;
   g.fillStyle = '#2f5a8a'; g.fillRect(X + 2, Y - up - 8, 11, 6);
 }
+/* the tillerman is a real sailor: an NPC figure drawn by the townsfolk renderer (src/npc3d.js, the wardrobe's 'sailor' look: shirt, vest, headscarf,
+   boots), standing at the helm and facing the way the ship's bow points. One pseudo-actor per ship, never in `ents`. */
+function shipCrew(s, ta) {
+  let e = s._crew; if (!e) e = s._crew = { kind: 'npc', role: 'sailor', actorId: 'tiller:' + s.id, name: 'Tillerman', id: 6e6 + (s.nid || 0) + Math.floor(R() * 1e5), x: 0, y: 0, speed: 0, sect: 0, life: null, tillerman: true };
+  e.x = ta[0]; e.y = ta[1]; e.home = { x: ta[0], y: ta[1] };
+  const d = SHX.bow(s.f); e.sect = undefined; updateFacing(e, d[0] * 2, d[1] * 2); if (e.sect === undefined) e.sect = 0; return e;
+}
 function shipTiller(g, s, ta) {
   const X = SX(ta[0], ta[1]), Y = SY(ta[0], ta[1]);
   g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(X, Y, 9, 4, 0, 0, 7); g.fill();
-  g.fillStyle = '#3a4a6a'; g.fillRect(X - 6, Y - 30, 12, 22); g.fillStyle = '#2a2a30'; g.fillRect(X - 5, Y - 9, 4, 9); g.fillRect(X + 1, Y - 9, 4, 9);
-  g.fillStyle = '#d8b090'; g.beginPath(); g.arc(X, Y - 36, 6, 0, 7); g.fill(); g.fillStyle = '#4a2e18'; g.fillRect(X - 6, Y - 43, 12, 4);
-  if (s.say && s.say.until > GT) { g.save(); g.font = '600 11px sans-serif'; g.textAlign = 'center'; const w = g.measureText(s.say.t).width + 10; g.fillStyle = 'rgba(16,20,30,.78)'; g.fillRect(X - w / 2, Y - 64, w, 16); g.fillStyle = '#e8f0ff'; g.fillText(s.say.t, X, Y - 52); g.restore(); }
+  if (typeof drawNpc3D === 'function') drawNpc3D(g, shipCrew(s, ta), X, Y);   // no sprite yet (still loading): nobody drawn, never a code-drawn figure
+  if (s.say && s.say.until > GT) { g.save(); g.font = '600 11px sans-serif'; g.textAlign = 'center'; const w = g.measureText(s.say.t).width + 10; g.fillStyle = 'rgba(16,20,30,.78)'; g.fillRect(X - w / 2, Y - 100, w, 16); g.fillStyle = '#e8f0ff'; g.fillText(s.say.t, X, Y - 88); g.restore(); }
 }
 
 /* ---- the save: P.cx.ships, beside the dug treasure chests (no save format change: an older build ignores the key) ---- */
@@ -31297,6 +31349,7 @@ function gpScope() {
   for (const id of ['owend', 'ipop', 'ctxm']) { const el = document.getElementById(id); if (vis(el)) return el; }
   const top = typeof winTop === 'function' ? winTop() : null; if (top && vis(document.getElementById(top))) return document.getElementById(top);
   for (const id of ['menuScr', 'panel', 'eqwin']) { const el = document.getElementById(id); if (vis(el)) return el; }
+  { const el = document.getElementById('hdbar'); if (typeof DEC !== 'undefined' && DEC.on && vis(el)) return el; }   // SBX-1c: the house decorator's bar, while it is open (B closes it)
   if (typeof SCREEN !== 'undefined' && SCREEN) { const el = document.querySelector('.scr:not([hidden])'); if (el) return el; }
   const cc = document.getElementById('cc'); if (cc && !cc.hidden) return cc;
   return null;
@@ -33629,6 +33682,11 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    house { op: 'turn', id, item } (one facing on) and { op: 'nudge', id, item, dir } (dir 'xm' | 'xp' | 'ym' | 'yp': a quarter pace
    along the floor's x or y axis, never closer than SF.FURN.WALL to the floor's edge). The actor hears { op: 'done' } and a fresh
    { op: 'storage' }; everyone inside hears the new things.
+   Since build vNEXT (SBX-1c, the house decorator; no version change): every lock down (and secure container) may be turned (furniture
+   through its facings, anything else as itself or mirrored), nudged with fine: 1 (SF.FURN.FINE instead of a quarter pace) and lifted:
+   house { op: 'lift', id, item, dir: 'up' | 'down', fine?: 1 } (SF.FURN.Z: a step of 0.1, fine 0.02, from the floor to Z.MAX). things
+   carries r for any lock down that is turned and z, its height, when it stands above the floor. Released, an item loses its height
+   (and its mirroring, unless it is furniture).
    Since build vNEXT (SBX-1b, home crafting stations; no version change): things carries w: 1 when the hearer may work at the house's
    crafting stations (owner, co-owner or friend). A locked-down station piece (SF.FURN.stationOf: forge, anvil, bench, still, fire) is
    a crafting station for those people while they stand in that house; craft { op: 'make' | 'repair' } accepts it as any other.
@@ -33831,7 +33889,8 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.LORE_OPS = ['anatomy', 'evalint', 'forensic', 'spirit', 'beg'];   // MP-05-08d: the knowledge skills on a body (nid), Spirit Speak, Begging from a townsperson (nid)
   P.HIDE_OPS = ['hide', 'stealth', 'stop'];   // MP-05-08a: Hiding (0.7 s standing still), Stealth (quiet steps while hidden), stop a hiding attempt
   P.VENDOR_OPS = ['open', 'place', 'buy', 'stock', 'price', 'take', 'give', 'collect', 'rename', 'dismiss'];   // UOR-4a: player vendors (docs/server/VENDORS.md)
-  P.HOUSE_OPS = ['survey', 'place', 'sign', 'door', 'name', 'doors', 'list', 'unlist', 'eject', 'rekey', 'storage', 'down', 'release', 'secure', 'access', 'put', 'take', 'turn', 'nudge', 'bind', 'prepay', 'pay', 'demolish', 'transfer', 'accept', 'decline'];   // SBX-2: bind (Recall scrolls into a rune library)   // MP-08h-06: demolish, transfer (offer), accept / decline (the offer's answer); MP-08h-02: survey, place; MP-08h-03: the sign, the door, the lists, eject, rekey; MP-08h-04: the contents; MP-08h-05: the upkeep (prepay, pay); SBX-1a: arranging furniture (turn, nudge)
+  P.HOUSE_OPS = ['survey', 'place', 'sign', 'door', 'name', 'doors', 'list', 'unlist', 'eject', 'rekey', 'storage', 'down', 'release', 'secure', 'access', 'put', 'take', 'turn', 'nudge', 'lift', 'bind', 'prepay', 'pay', 'demolish', 'transfer', 'accept', 'decline'];   // SBX-2: bind (Recall scrolls into a rune library)   // MP-08h-06: demolish, transfer (offer), accept / decline (the offer's answer); MP-08h-02: survey, place; MP-08h-03: the sign, the door, the lists, eject, rekey; MP-08h-04: the contents; MP-08h-05: the upkeep (prepay, pay); SBX-1a: arranging furniture (turn, nudge)
+  P.HOUSE_LIFT = ['up', 'down'];   // SBX-1c: raising and lowering a lock down (src/furniture.js SF.FURN.LIFTS)
   P.HOUSE_NUDGE = ['xm', 'xp', 'ym', 'yp'];   // SBX-1a: the four nudges along the floor's axes (src/furniture.js SF.FURN.DIRS)
   P.HOUSE_LISTS = ['coowners', 'friends', 'bans'];
   P.HOUSE_ACCESS = ['owner', 'coowner', 'friend', 'anyone'];   // MP-08h-04: who opens a secure container (shared/housing.js H.ACCESS)
@@ -34135,7 +34194,9 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
           case 'storage': return onlyKeys(p, ['op', 'id']) ? null : 'storage takes id';
           /* SBX-1a: a locked-down piece of furniture turned one facing on, or nudged a quarter pace (dir: SF.FURN.DIRS) */
           case 'turn': return onlyKeys(p, ['op', 'id', 'item']) && P.isUuid(p.item) ? null : 'turn takes id and item';
-          case 'nudge': return onlyKeys(p, ['op', 'id', 'item', 'dir']) && P.isUuid(p.item) && P.HOUSE_NUDGE.includes(p.dir) ? null : 'nudge takes id, item and dir (' + P.HOUSE_NUDGE.join(', ') + ')';
+          case 'nudge': return onlyKeys(p, ['op', 'id', 'item', 'dir', 'fine']) && P.isUuid(p.item) && P.HOUSE_NUDGE.includes(p.dir) && (p.fine === undefined || p.fine === 1) ? null : 'nudge takes id, item, dir (' + P.HOUSE_NUDGE.join(', ') + ') and fine (1)';
+          /* SBX-1c: a lock down raised or lowered one step (fine: a small one; src/furniture.js SF.FURN.Z) */
+          case 'lift': return onlyKeys(p, ['op', 'id', 'item', 'dir', 'fine']) && P.isUuid(p.item) && P.HOUSE_LIFT.includes(p.dir) && (p.fine === undefined || p.fine === 1) ? null : 'lift takes id, item, dir (' + P.HOUSE_LIFT.join(', ') + ') and fine (1)';
           case 'down': case 'release': case 'take': case 'bind': return onlyKeys(p, ['op', 'id', 'item']) && P.isUuid(p.item) ? null : p.op + ' takes id and item';
           case 'secure': return onlyKeys(p, ['op', 'id', 'item', 'access']) && P.isUuid(p.item) && (p.access === undefined || P.HOUSE_ACCESS.includes(p.access)) ? null : 'secure takes id, item and access (' + P.HOUSE_ACCESS.join(', ') + ')';
           case 'access': return onlyKeys(p, ['op', 'id', 'box', 'access']) && P.isUuid(p.box) && P.HOUSE_ACCESS.includes(p.access) ? null : 'access takes id, box and access (' + P.HOUSE_ACCESS.join(', ') + ')';
@@ -34708,7 +34769,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.328","protocol":8,"rules":"99b5e5b9e54725639cc601ce57f6eb3707e4849a3079c816d78ac4275b9ffd27"};
+const SF_RELEASE = {"build":"0.328","protocol":8,"rules":"a757f3c6339950670c62d7af8db6002a1e34c93aafa5852afacf6c2173f5d0e2"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -38733,7 +38794,6 @@ PANELS.hsign = hsSignPanel;
    downs and secure containers are drawn where they stand while you are inside the house (the house's own fittings come with the art
    batch, MP-08h-10). Every button is one house command; the server checks everything. */
 HSU.store = null; HSU.storeFor = null; HSU.storeErr = ''; HSU.things = new Map();   // things: house id → its lock downs where they stand, as last shown
-let hsIconImg = null;
 const hsStoreCur = () => HSU.store && HSU.store.id === HSU.storeFor ? HSU.store : null;
 function hsOpenStore(id) {
   if (!ONW) return; HSU.storeFor = id; HSU.storeErr = ''; if (!HSU.store || HSU.store.id !== id) HSU.store = null;
@@ -38788,11 +38848,11 @@ function hsStoreHtml(s) {
   }
   if (co) {
     h += `<div class="sec">Locked down <span class="note">${s.down}/${s.downCap}</span></div>`;
-    h += (s.items || []).map(o => { const t = hsStoreItem(o), near = hsReach(o, R); return `<div class="row">${rowIcon(t)}<span class="nm">${esc(iname(t))}</span>${near ? btn('hsrelease', 'Release', { s: o.id }) : '<span class="note">walk up to it</span>'}</div>` + (near && s.inside && SF.FURN && SF.FURN.is(t) && typeof fnArrangeBtns === 'function' ? `<div class="acts">${fnArrangeBtns(t, 'hsarrange', { s: o.id })}</div>` : ''); }).join('') || '<p class="note">Nothing yet.</p>';
+    h += (s.items || []).map(o => { const t = hsStoreItem(o), near = hsReach(o, R); return `<div class="row">${rowIcon(t)}<span class="nm">${esc(iname(t))}</span>${near ? btn('hsrelease', 'Release', { s: o.id }) : '<span class="note">walk up to it</span>'}</div>` + (near && s.inside && SF.FURN && typeof fnArrangeBtns === 'function' ? `<div class="acts">${fnArrangeBtns(t, 'hsarrange', { s: o.id })}</div>` : ''); }).join('') || '<p class="note">Nothing yet.</p>';
     if (s.inside) {
       const used = { down: s.down, secure: s.secure };
       const goods = P.pack.items.filter(i => i && i.sid && !HS.storeItemRefusal(i, SF.ITEMS[i.id]));
-      h += '<div class="sec">From your backpack</div><p class="note">A lock down stays where you stand: nobody picks it up or steals it. Furniture can then be turned and moved a little. A secured lockbox keeps things for the people you choose.</p>';
+      h += '<div class="sec">From your backpack</div><p class="note">A lock down stays where you stand: nobody picks it up or steals it. It can then be moved, raised, lowered and turned (Decorate, inside the house). A secured lockbox keeps things for the people you choose.</p>';
       h += goods.map(i => { const d = SF.ITEMS[i.id], dn = !HS.downRefusal({ role: s.role, inside: true, plan: HSU.houses.get(s.id) ? HSU.houses.get(s.id).v.plan : '', used, it: i, def: d });
         const sc = HS.isBox(i) && !HS.downRefusal({ role: s.role, inside: true, plan: HSU.houses.get(s.id) ? HSU.houses.get(s.id).v.plan : '', used, it: i, def: d, secure: true });
         return dn || sc ? `<div class="row">${rowIcon(i)}<span class="nm">${esc(iname(i))}</span>${dn ? btn('hsdown', 'Lock down', { s: i.sid }) : ''}${sc ? btn('hssecure', 'Secure', { s: i.sid }) : ''}</div>` : ''; }).join('') || '<p class="note">Nothing in your backpack can be locked down.</p>';
@@ -38822,25 +38882,13 @@ ACT.hsprepay = d => { const s = hsCur(); if (!s) return; const n = parseInt(d &&
 ACT.hsdown = d => hsStoreGo({ op: 'down', item: String(d.s) });
 ACT.hssecure = d => hsStoreGo({ op: 'secure', item: String(d.s) });
 ACT.hsrelease = d => hsStoreGo({ op: 'release', item: String(d.s) });
-ACT.hsarrange = d => hsStoreGo(d.k === 'turn' ? { op: 'turn', item: String(d.s) } : { op: 'nudge', item: String(d.s), dir: String(d.k) });   // SBX-1a: turn or nudge a piece of furniture
+ACT.hsarrange = d => hsStoreGo(d.k === 'turn' ? { op: 'turn', item: String(d.s) } : d.k === 'up' || d.k === 'down' ? { op: 'lift', item: String(d.s), dir: d.k } : { op: 'nudge', item: String(d.s), dir: String(d.k) });   // SBX-1a: turn or nudge a piece of furniture (SBX-1c: any lock down, and raise or lower it)
 ACT.hsacc = d => hsStoreGo({ op: 'access', box: String(d.b), access: String(d.x) });
 ACT.hsput = d => hsStoreGo({ op: 'put', box: String(d.b), item: String(d.s) });
 ACT.hstake = d => hsStoreGo({ op: 'take', item: String(d.s) });
-/* each frame (game.js drawOverlay): the lock downs and secure containers of the house you stand in, drawn where they stand */
-function hsDrawThings(g, S) {
-  if (!ONW || !P || typeof BAG_ICONS === 'undefined') return; const fx = Math.floor(P.x), fy = Math.floor(P.y);
-  let rec = null; for (const r of HSU.houses.values()) if (SF_HOUSING.inside(r.rs, fx, fy)) { rec = r; break; }
-  const t = rec && HSU.things.get(rec.v.id); if (!t || !t.length) return;
-  if (!hsIconImg) { hsIconImg = new Image(); hsIconImg.src = BAG_ICONS.src; }
-  if (!hsIconImg.complete) return;
-  for (const o of t) {
-    if (SF.FURN && SF.FURN.BY[o.d]) continue;   // SBX-1a: furniture stands in the world as itself (src/furniture-ui.js)
-    const r = BAG_ICONS.rect[o.d] || (SF.ITEMS[o.d] && SF.ITEMS[o.d].icon && BAG_ICONS.rect[SF.ITEMS[o.d].icon]); if (!r) continue;
-    const [x, y] = S(+o.x, +o.y), z = 30 / CAM.f;
-    g.globalAlpha = .95; g.drawImage(hsIconImg, r[0], r[1], r[2], r[3], x - z / 2, y - z * .85, z, z); g.globalAlpha = 1;
-    if (o.s) { g.strokeStyle = '#f0c94a'; g.lineWidth = 1.5; g.strokeRect(x - z / 2 - 1, y - z * .85 - 1, z + 2, z + 2); }
-  }
-}
+/* SBX-1c: the lock downs and secure containers stand in the world as themselves (src/furniture-ui.js fnShow, from the things view);
+   hsDrawThings is kept for the hook in game.js drawOverlay and draws nothing now */
+function hsDrawThings() { }
 const hsCur = () => HSU.sign && HSU.sign.id === HSU.signFor ? HSU.sign : null;
 const hsGo = p => { HSU.signErr = ''; if (!hsSend('house', p)) { HSU.signErr = 'A moment…'; renderPanel(true); } };
 ACT.hsdoor = () => { const s = hsCur(), r = s && HSU.houses.get(s.id); if (!r) return; if (r.door && Math.hypot(hsDoorMid(r.door)[0] - P.x, hsDoorMid(r.door)[1] - P.y) <= 2.2) hsUseDoor(r); else log('Walk up to the door.'); };
@@ -39035,13 +39083,7 @@ function hoFrame(g, S) {
     if (el.dataset.id !== h.id || el.dataset.n !== h.name) { el.dataset.id = h.id; el.dataset.n = h.name; el.textContent = 'House sign: ' + h.name; el.setAttribute('aria-label', 'Read the sign of ' + h.name); }
     if (el.hidden) el.hidden = false;
   }
-  if (!P || typeof BAG_ICONS === 'undefined') return; const here = HO.list.find(o => hoInside(o, P.x, P.y)); if (!here || !here.things.length) return;
-  if (!HO.icons) { HO.icons = new Image(); HO.icons.src = BAG_ICONS.src; } if (!HO.icons.complete) return;
-  for (const t of here.things) {
-    if (SF.FURN && SF.FURN.is(t.it)) continue;   // SBX-1a: furniture stands in the world as itself (src/furniture-ui.js)
-    const def = SF.ITEMS[t.it.id], r = BAG_ICONS.rect[t.it.id] || (def && def.icon && BAG_ICONS.rect[def.icon]); if (!r) continue;
-    const [x, y] = S(t.x, t.y), z = 30 / CAM.f; g.globalAlpha = .95; g.drawImage(HO.icons, r[0], r[1], r[2], r[3], x - z / 2, y - z * .85, z, z); g.globalAlpha = 1;
-  }
+  /* SBX-1c: every lock down stands in the world as itself, at its height and in the right order (src/furniture-ui.js fnShow) */
 }
 const hoCur = () => { const h = hoById(HO.signFor); return h && (hoInside(h, P.x, P.y) || hoSignNear() === h) ? h : null; };
 const gb = n => Math.floor(n || 0).toLocaleString('en-GB');
@@ -39071,10 +39113,10 @@ function hoStoreRefusal(it) {
 }
 function hoStorePanel() {
   const h = hoCur(); if (!h) return null; const p = HOX.plan(h.plan), inside = hoInside(h, P.x, P.y), c = HOX.condition(h.up, GT);
-  let s = `<p class="note">Lock downs ${h.things.length}/${p.lockdowns}. A lock down stays where you stood when you set it down; furniture can then be turned and moved a little.${c.noNewLockdowns ? ' The house owes three weeks of upkeep: nothing more can be locked down until it is paid.' : ''}</p>`;
+  let s = `<p class="note">Lock downs ${h.things.length}/${p.lockdowns}. A lock down stays where you stood when you set it down; it can then be moved, raised, lowered and turned (or use Decorate in the house).${c.noNewLockdowns ? ' The house owes three weeks of upkeep: nothing more can be locked down until it is paid.' : ''}</p>`;
   if (!inside) s += '<p class="note">Step inside to set things down or take them up.</p>';
   if (inside && typeof libTomes === 'function') for (const t of libTomes()) s += `<div class="sec">Rune library <span class="note">${SF.MAGERY.tomeRunes(t).length} places · ${SF.MAGERY.tomeCharges(t)} charges</span></div><div class="acts">${btn('mtome', 'Open', { u: t.uid }, 'ac')}</div>`;   // SBX-2: a locked-down rune tome within reach
-  s += h.things.map((t, i) => `<div class="row">${rowIcon(t.it)}<span class="nm">${esc(iname(t.it))}</span>${inside ? btn('horelease', 'Release', { i }) : ''}</div>` + (inside && SF.FURN && SF.FURN.is(t.it) && typeof fnArrangeBtns === 'function' ? `<div class="acts">${fnArrangeBtns(t.it, 'hoarrange', { i })}</div>` : '')).join('') || '<p class="note">Nothing is locked down yet.</p>';
+  s += h.things.map((t, i) => `<div class="row">${rowIcon(t.it)}<span class="nm">${esc(iname(t.it))}</span>${inside ? btn('horelease', 'Release', { i }) : ''}</div>` + (inside && SF.FURN && typeof fnArrangeBtns === 'function' ? `<div class="acts">${fnArrangeBtns(t.it, 'hoarrange', { i })}</div>` : '')).join('') || '<p class="note">Nothing is locked down yet.</p>';
   if (inside && !c.noNewLockdowns && h.things.length < p.lockdowns) {
     const goods = P.pack.items.filter(it => it && !hoStoreRefusal(it));
     s += '<div class="sec">From your backpack</div>' + (goods.map(it => `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${btn('hodown', 'Lock down', { u: it.uid })}</div>`).join('') || '<p class="note">Nothing in your backpack can be locked down.</p>');
@@ -39095,16 +39137,24 @@ function hoDown(u) {
 }
 function hoRelease(i) {
   const h = hoCur(); if (!h || !hoInside(h, P.x, P.y)) return; const t = h.things[+i]; if (!t) return;
-  const r = SF.addItem(P.pack, t.it, cap()); if (!r.ok) return log('Your pack is full: ' + r.reason + '.', '#ffb070');
+  const kept = { fr: t.it.fr, fz: t.it.fz }; if (SF.FURN) SF.FURN.unplace(t.it);   // SBX-1c: no height in a pack
+  const r = SF.addItem(P.pack, t.it, cap()); if (!r.ok) { for (const k of ['fr', 'fz']) if (kept[k] !== undefined) t.it[k] = kept[k]; return log('Your pack is full: ' + r.reason + '.', '#ffb070'); }
   h.things.splice(+i, 1); log(`You take up ${iname(t.it)}.`, '#e8d8b0'); hoFurn(h); save(); renderPanel(true);
 }
-/* SBX-1a: turn a locked-down piece one facing on, or nudge it a quarter pace (k: 'turn' or a SF.FURN.DIRS key), the realm's rules */
-function hoArrange(i, k) {
-  const h = hoCur(), F = SF.FURN; if (!h || !F) return; const t = h.things[+i]; if (!t) return;
-  const why = F.arrangeRefusal({ role: 'owner', inside: hoInside(h, P.x, P.y), near: Math.hypot(t.x - P.x, t.y - P.y) <= HOX.STORE.REACH, it: t.it }); if (why) return log(why, '#ffb070');
-  if (k === 'turn') { const fr = F.turned(t.it); if (fr === F.facing(t.it)) return log('It looks the same from every side.', '#ffb070'); if (fr) t.it.fr = fr; else delete t.it.fr; }
-  else { const to = F.nudged((tx, ty) => HOX.inside(hoRects(h), tx, ty), t.x, t.y, k); if (!to) return log('It will not go any further that way.', '#ffb070'); t.x = to.x; t.y = to.y; }
-  hoFurn(h); save(); renderPanel(true);
+/* SBX-1a: turn a locked-down piece one facing on, or nudge it a quarter pace (k: 'turn' or a SF.FURN.DIRS key), the realm's rules.
+   SBX-1c: any lock down; fine: the decorator's small steps; k 'up' / 'down' raises or lowers it (SF.FURN.Z). quiet (the decorator,
+   src/decorate-ui.js): the refusal is returned rather than logged, and the save waits for a pause in the clicking. */
+let hoSaveT = 0;
+function hoArrange(i, k, fine, quiet) {
+  const h = hoCur() || HO.list.find(o => hoInside(o, P.x, P.y)), F = SF.FURN; if (!h || !F) return 'You are not in your house.'; const t = h.things[+i]; if (!t) return 'That is not locked down here.';
+  const no = m => { if (!quiet) log(m, '#ffb070'); return m; };
+  const why = F.arrangeRefusal({ role: 'owner', inside: hoInside(h, P.x, P.y), near: Math.hypot(t.x - P.x, t.y - P.y) <= HOX.STORE.REACH, it: t.it }); if (why) return no(why);
+  if (k === 'turn') { const fr = F.turned(t.it); if (fr === F.facing(t.it)) return no('It looks the same from every side.'); if (fr) t.it.fr = fr; else delete t.it.fr; }
+  else if (k === 'up' || k === 'down') { const z = F.lifted(F.height(t.it), k, fine); if (z === null) return no(k === 'up' ? 'It will go no higher.' : 'It is on the floor.'); F.setHeight(t.it, z); }
+  else { const to = F.nudged((tx, ty) => HOX.inside(hoRects(h), tx, ty), t.x, t.y, k, fine); if (!to) return no('It will not go any further that way.'); t.x = to.x; t.y = to.y; }
+  hoFurn(h);
+  if (quiet) { clearTimeout(hoSaveT); hoSaveT = setTimeout(() => { try { save(); } catch (e) { console.error(e); } }, 1500); } else { save(); renderPanel(true); }
+  return null;
 }
 function hoDemolish() {
   const h = hoCur(); if (!h) return; if (HO.arm !== 'down') { HO.arm = 'down'; return renderPanel(true); } HO.arm = '';
@@ -39215,26 +39265,68 @@ function fnClear(key) {
   const old = FN_SHOWN.get(key); if (!old) return; FN_SHOWN.delete(key);
   for (const [k, pc] of old) { const a = PIECES.get(k); if (!a) continue; const i = a.indexOf(pc); if (i >= 0) a.splice(i, 1); if (!a.length) PIECES.delete(k); }
 }
+/* SBX-1c (the house decorator): every lock down stands in the world, not only furniture. Anything that is not a piece of furniture is drawn as
+   its backpack picture (BAG_ICONS, as a thing on the ground is), mirrored when turned (SF.FURN.facing), and everything stands at its height
+   (SF.FURN.height: things r and z online, the item's fr and fz offline). Draw order: a piece is sorted by its spot (x + y) like any prop;
+   a raised piece rests on what stands under it (anything lower within FN_REST along both axes) and is drawn just after it, so a candle on a
+   table is never hidden by the table's own top, even when it is nudged towards the back edge. FN_SEL: the decorator's chosen lock down
+   (src/decorate-ui.js), marked where it stands. */
+const FN_REST = .7, FN_ICON = 26, FN_ICON_BIG = 32;
+var FN_SEL = null;   // { key, d, x, y } (var: the decorator sets it)
+let fnIcons = null;
+const fnSelIs = (key, d, x, y) => !!FN_SEL && FN_SEL.key === key && FN_SEL.d === d && Math.abs(FN_SEL.x - x) < .006 && Math.abs(FN_SEL.y - y) < .006;
+/* the gold marker under the chosen lock down: a ring on the floor and, when it is raised, a thread up to it */
+function fnMark(g, p) {
+  if (!fnSelIs(p.home, p.item, p.x, p.y)) return; const X = SX(p.x, p.y), Y = SY(p.x, p.y), t = (Math.sin(performance.now() / 180) + 1) / 2;
+  g.save(); g.strokeStyle = `rgba(240,201,74,${.55 + .4 * t})`; g.lineWidth = 1.5; g.beginPath(); g.ellipse(X, Y, 13, 6, 0, 0, 7); g.stroke();
+  if (p.h > 0) { g.setLineDash([2, 3]); g.beginPath(); g.moveTo(X, Y); g.lineTo(X, Y - p.h * HPX); g.stroke(); }
+  g.restore();
+}
+function fnDrawIcon(g, p) {
+  if (typeof BAG_ICONS === 'undefined') return; const d = SF.ITEMS[p.item], r = BAG_ICONS.rect[p.item] || (d && d.icon && BAG_ICONS.rect[d.icon]); if (!r) return;
+  if (!fnIcons) { fnIcons = new Image(); fnIcons.src = BAG_ICONS.src; } if (!fnIcons.complete || !fnIcons.naturalWidth) return;
+  const z = d && (d.rare || d.furn) ? FN_ICON_BIG : FN_ICON, X = Math.round(SX(p.x, p.y)), Y = Math.round(SY(p.x, p.y) - p.h * HPX);
+  if (!p.h) { g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.ellipse(X, Y + 1, z * .4, z * .15, 0, 0, 7); g.fill(); }
+  if (p.flip) { g.save(); g.translate(X, 0); g.scale(-1, 1); g.drawImage(fnIcons, r[0], r[1], r[2], r[3], Math.round(-z / 2), Math.round(Y - z * .82), z, z); g.restore(); }
+  else g.drawImage(fnIcons, r[0], r[1], r[2], r[3], Math.round(X - z / 2), Math.round(Y - z * .82), z, z);
+  if (p.box) { g.strokeStyle = 'rgba(240,201,74,.7)'; g.lineWidth = 1; g.strokeRect(Math.round(X - z / 2) - .5, Math.round(Y - z * .82) - .5, z + 1, z + 1); }   // a secure container
+}
+function fnDrawSprite(g, p) { envDraw(g, p.id, p.x, p.y, p.h); }
+function fnDraw(g, p) { fnMark(g, p); if (p.icon) fnDrawIcon(g, p); else fnDrawSprite(g, p); }
+/* the sort depth of each shown thing: [{ x, y, z, d0 }] in, d set on each (pure, for tests) */
+function fnDepths(list) {
+  const by = list.slice().sort((a, b) => a.z - b.z || a.d0 - b.d0);
+  for (const o of by) { o.d = o.d0 + o.z * .001; if (!(o.z > 0)) continue;
+    for (const u of by) { if (u === o) break; if (u.z < o.z - .005 && Math.abs(u.x - o.x) <= FN_REST && Math.abs(u.y - o.y) <= FN_REST && u.d + .002 > o.d) o.d = u.d + .002; } }
+  return list;
+}
 function fnShow(key, list, w) {
-  fnClear(key); const F = SF.FURN; if (!F || !Array.isArray(list) || !list.length) return 0; const mine = [], st = [];
+  fnClear(key); const F = SF.FURN; if (!F || !Array.isArray(list) || !list.length) return 0; const mine = [], st = [], rows = [];
   for (const o of list) {
-    const id = o && (o.d || (o.it && o.it.id)); if (!id || !F.BY[id]) continue; const x = +o.x, y = +o.y; if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
-    if (F.stationOf(id)) { const s = { k: F.stationOf(id), x: x - .5, y: y - .5, home: key, w: !!w, furn: id }; st.push(s); STATIONS.push(s); }   // SBX-1b
-    const fr = o.it ? F.facing(o.it) : (Number.isSafeInteger(o.r) ? o.r : 0), sid = fnSprite(id, fr, o.it ? F.woodOf(o.it) : (typeof o.m === 'string' ? o.m : null)); if (!sid) continue;
-    const pc = place(sid, x, y, { d: F.BY[id].flat ? x + y - 1.5 : x + y }); pc.furn = id;   // a rug lies under the feet of whatever stands on it
-    mine.push([Math.floor(y) * W + Math.floor(x), pc]);
+    const it = o && o.it, id = o && (o.d || (it && it.id)); if (!id || !SF.ITEMS[id]) continue; const x = +o.x, y = +o.y; if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+    const furn = !!F.BY[id], z = it ? F.height(it) : F.height({ fz: +o.z }), fr = it ? F.facing(it) : (Number.isSafeInteger(o.r) && o.r >= 0 ? o.r : 0);
+    if (furn && F.stationOf(id) && !o.s) { const s = { k: F.stationOf(id), x: x - .5, y: y - .5, home: key, w: !!w, furn: id }; st.push(s); STATIONS.push(s); }   // SBX-1b
+    const sid = furn ? fnSprite(id, fr, it ? F.woodOf(it) : (typeof o.m === 'string' ? o.m : null)) : null;
+    rows.push({ x, y, z, d0: furn && F.BY[id].flat && !z ? x + y - 1.5 : x + y, sid, id, flip: furn ? !!(F.art(id, fr) || [0, 0])[1] : fr % 2 === 1, box: !!o.s || o.st === 'secure' });   // a piece whose painting is not in this build stands as its picture   // a rug lies under the feet of whatever stands on it
+  }
+  fnDepths(rows);
+  for (const r of rows) {
+    const pc = place(r.sid || ('fni~' + r.id), r.x, r.y, { d: r.d, h: r.z }); pc.item = r.id; pc.home = key; pc.draw = fnDraw;
+    if (r.sid) pc.furn = r.id; else { pc.icon = true; pc.flip = r.flip; pc.box = r.box; }
+    mine.push([Math.floor(r.y) * W + Math.floor(r.x), pc]);
   }
   if (st.length) FN_ST.set(key, st);
   if (mine.length) FN_SHOWN.set(key, mine); return mine.length;
 }
-/* the storage window's arrange buttons for one locked-down piece: Turn (when it has more than one facing) and the four nudges.
-   act: the panel action's name; data: what identifies the piece to it. The arrows are named by where the piece goes on screen. */
+/* the storage window's arrange buttons for one lock down: Turn (when it has more than one facing), the four nudges, Raise and Lower
+   (SBX-1c: any lock down; the house toolbar, src/decorate-ui.js, does the same with fine steps). act: the panel action's name; data:
+   what identifies the piece to it. The arrows are named by where the piece goes on screen. */
 function fnArrangeBtns(it, act, data) {
-  const F = SF.FURN, p = F && it && F.BY[it.id]; if (!p) return '';
+  const F = SF.FURN; if (!F || !it || !SF.ITEMS[it.id]) return '';
   const b = (k, lbl, aria) => `<button type="button" class="btn sm" data-a="${act}" data-k="${k}" ${Object.entries(data).map(([n, v]) => `data-${n}="${esc(String(v))}"`).join(' ')} aria-label="${aria}">${lbl}</button>`;
-  return (p.facings.length > 1 ? b('turn', 'Turn', 'Turn it') : '') + b('xm', '↖', 'Move it up and left') + b('ym', '↗', 'Move it up and right') + b('yp', '↙', 'Move it down and left') + b('xp', '↘', 'Move it down and right');
+  return (F.facingsOf(it) > 1 ? b('turn', 'Turn', 'Turn it') : '') + b('xm', '↖', 'Move it up and left') + b('ym', '↗', 'Move it up and right') + b('yp', '↙', 'Move it down and left') + b('xp', '↘', 'Move it down and right') + b('up', 'Raise', 'Raise it') + b('down', 'Lower', 'Lower it');
 }
-if (window.__SF) Object.assign(window.__SF, { FN_SHOWN, FN_ST, fnStationOk, fnStationRefused, nearestStation, craftStation, fnShow, fnClear, fnSprite, fnArrangeBtns, ENV_SPR });
+if (window.__SF) Object.defineProperty(window.__SF, 'FN_SEL', { get: () => FN_SEL, configurable: true }); if (window.__SF) Object.assign(window.__SF, { FN_SHOWN, FN_ST, fnDepths, fnStationOk, fnStationRefused, nearestStation, craftStation, fnShow, fnClear, fnSprite, fnArrangeBtns, ENV_SPR });
 /* ---------------- rare spots offline (owner 2026-12-19; rules src/furniture.js SF.RARES.SPOTS, server server/src/world/rarespots.ts) ----------------
    Each spot puts its find down as a ground item (a pile named SF.RARES.SPAWN.name holding one thing: drawn as its backpack picture,
    picked up with a click, saved with the other piles as rk). The waits run on the wall clock, as the old game's daily rares did, and are
@@ -39263,6 +39355,145 @@ function rsLoad(o) {
   for (const s of SF.RARES.SPOTS) { const v = o[s[0]]; if (!Array.isArray(v) || !Number.isFinite(v[0])) continue; RS.at[s[0]] = v[0]; if (v[1] === 1) RS.lying[s[0]] = 1; }
 }
 if (typeof window !== 'undefined' && window.__SF) Object.assign(window.__SF, { RS, rsTick, groundOne });   // tests: rare spots and ground items (tests/world-smoke/ground_items.py)
+/* ---------------- SBX-1c: the house decorator (owner 2026-12-19, docs/design/FURNITURE.md "The decorator") ----------------
+   The old game's interior decorator, as a small carved-wood toolbar instead of typed commands. While you stand in a house you own (or
+   co-own, online) a Decorate button shows; it opens the bar, which works on the chosen lock down: any lock down, not only furniture
+   (rares, candles, plates, books: everything you have locked down stands in the world as itself, src/furniture-ui.js fnShow).
+     ◀ ▶      choose the lock down before or after (the nearest is chosen when the bar opens); a click or tap on one in the world chooses it
+     ↖ ↗ ↙ ↘  nudge it that way on screen (a quarter pace, or a twentieth with Fine)
+     Raise / Lower  lift it off the floor or set it lower (0.1, Fine 0.02, up to SF.FURN.Z.MAX): a plate raised to a table's top stands on it
+     Turn     the next facing (furniture through its own facings, anything else mirrored)
+     Lock down…  pick something from your backpack: it is locked down where you stand and chosen
+     Release  back into your backpack
+   The rules are the realm's (src/furniture.js SF.FURN, shared/housing.js): offline the house's things change here (src/housing-offline.js
+   hoArrange, hoDown, hoRelease); online every button is one house command the server checks (owner or co-owner, inside, within reach) and
+   answers with a fresh storage view and things. Lock downs count against the plan's limit (SF_HOUSING.PLANS lockdowns), shown on the bar;
+   anything merely dropped in a house decays after its hour like anywhere else (SF.GROUND), a lock down stays until released.
+   The bar is never a window: it takes no keys but Escape (W A S D, the action bar and every other key keep working), its buttons give
+   the keyboard focus back to the game, and with a controller it is the window the highlight lives in while it is open (src/gamepad.js
+   gpScope: right stick or D-pad between its buttons, A presses, B closes it). On phones it folds into one low row. */
+var DEC = { on: false, sel: null, fine: false, pick: false, msg: '', house: null, asked: new Map(), q: [], qT: 0, want: null };
+const DEC_TICK = 250, DEC_ASK_MS = 5000, DEC_HIT = 26;
+const decF = () => SF.FURN;
+/* the house you stand in and may decorate: { on, id, key, plan, cap, used, list: [{ ref, it, x, y, box }] }, or null */
+function decHouse() {
+  if (!P || P.ghost) return null; const fx = Math.floor(P.x), fy = Math.floor(P.y);
+  if (typeof ONW !== 'undefined' && ONW) {
+    if (typeof HSU === 'undefined') return null; let rec = null; for (const r of HSU.houses.values()) if (SF_HOUSING.inside(r.rs, fx, fy)) { rec = r; break; }
+    if (!rec) return null; const id = rec.v.id, s = HSU.store && HSU.store.id === id ? HSU.store : null;
+    if (!s) { decAsk(id); return null; }
+    if (s.role !== 'owner' && s.role !== 'coowner') return null;
+    const one = (o, box) => ({ ref: o.id, it: hsStoreItem(o), x: +o.x || 0, y: +o.y || 0, box });
+    return { on: true, id, key: 'on:' + id, plan: rec.v.plan, cap: s.downCap, used: s.down, secure: s.secure, secureCap: s.secureCap, list: (s.items || []).map(o => one(o, false)).concat((s.boxes || []).map(o => one(o, true))), s };
+  }
+  if (typeof HO === 'undefined') return null; const h = HO.list.find(o => hoInside(o, P.x, P.y)); if (!h) return null; const p = SF_HOUSING.plan(h.plan);
+  return { on: false, id: h.id, key: 'off:' + h.id, plan: h.plan, cap: p ? p.lockdowns : 0, used: h.things.length, list: h.things.map((t, i) => ({ ref: i, it: t.it, x: t.x, y: t.y, box: false })), h };
+}
+/* online: what the house holds, asked for once on coming in (and again after a while), as the storage window does */
+function decAsk(id) { const t = DEC.asked.get(id) || 0, now = Date.now(); if (now - t < DEC_ASK_MS) return; DEC.asked.set(id, now); if (typeof hsSend === 'function') hsSend('house', { op: 'storage', id }); }
+const decCur = H => H && DEC.sel !== null ? H.list.find(o => o.ref === DEC.sel) || null : null;
+const decNear = o => Math.hypot(o.x - P.x, o.y - P.y) <= SF_HOUSING.STORE.REACH;
+function decNearest(H) { let best = null, bd = Infinity; for (const o of H.list) { const d = Math.hypot(o.x - P.x, o.y - P.y); if (d < bd) { bd = d; best = o; } } return best; }
+function decChoose(o, H) { DEC.sel = o ? o.ref : null; DEC.msg = ''; FN_SEL = o ? { key: H.key, d: o.it.id, x: o.x, y: o.y } : null; decRender(); }
+function decStep(n) {
+  const H = decHouse(); if (!H || !H.list.length) return;
+  const l = H.list.slice().sort((a, b) => Math.hypot(a.x - P.x, a.y - P.y) - Math.hypot(b.x - P.x, b.y - P.y));   // nearest first
+  const j = l.findIndex(o => o.ref === DEC.sel); decChoose(j < 0 ? l[0] : l[(j + n + l.length) % l.length], H);
+}
+function decOpen() { const H = decHouse(); if (!H) return; DEC.on = true; DEC.pick = false; DEC.msg = ''; if (decCur(H) === null) decChoose(decNearest(H), H); decRender(); }
+function decClose() { DEC.on = false; DEC.pick = false; DEC.sel = null; FN_SEL = null; decRender(); }
+/* one arranging step on the chosen lock down: k 'turn', a SF.FURN.DIRS key, 'up' or 'down' */
+function decDo(k) {
+  const H = decHouse(), o = decCur(H); if (!H) return decClose(); if (!o) { DEC.msg = H.list.length ? 'Choose something first.' : 'Nothing is locked down here yet.'; return decRender(); }
+  if (!decNear(o)) { DEC.msg = 'Walk up to it.'; return decRender(); }
+  const fine = DEC.fine, lift = k === 'up' || k === 'down';
+  if (!H.on) return decOffline(H, o, k, fine);
+  decSend(k === 'turn' ? { op: 'turn', id: H.id, item: o.ref } : Object.assign({ op: lift ? 'lift' : 'nudge', id: H.id, item: o.ref, dir: k }, fine ? { fine: 1 } : {}));
+}
+function decOffline(H, o, k, fine) {
+  const why = hoArrange(o.ref, k, fine, true); if (why) DEC.msg = why; else DEC.msg = '';
+  const t = H.h.things[o.ref]; if (t) FN_SEL = { key: H.key, d: t.it.id, x: t.x, y: t.y }; decRender();
+}
+/* online: house commands go one at a time at the server's pace (SF_HOUSING.OP_PACE_MS); presses made in between wait their turn, in order */
+function decSend(p) { if (DEC.q.length >= 8) DEC.q.shift(); DEC.q.push(p); decPump(); }
+function decPump() {
+  clearTimeout(DEC.qT); if (!DEC.q.length) return;
+  if (hsSend('house', DEC.q[0])) { DEC.q.shift(); }
+  if (DEC.q.length) DEC.qT = setTimeout(decPump, SF_HOUSING.OP_PACE_MS + 40);
+}
+/* Lock down…: the backpack's goods that may be locked down here */
+function decGoods(H) {
+  if (!H.on) return P.pack.items.filter(it => it && !hoStoreRefusal(it));
+  const HS = SF_HOUSING, used = { down: H.used, secure: H.secure || 0 };
+  return P.pack.items.filter(i => i && i.sid && !HS.storeItemRefusal(i, SF.ITEMS[i.id]) && !HS.downRefusal({ role: H.s.role, inside: true, plan: H.plan, used, it: i, def: SF.ITEMS[i.id] }));
+}
+function decDown(ref) {
+  const H = decHouse(); if (!H) return; DEC.pick = false;
+  if (!H.on) { const it = P.pack.items.find(i => i.uid === +ref); if (!it) return decRender(); const n = H.h.things.length; HO.signFor = H.id; hoDown(it.uid); const H2 = decHouse(); if (H2 && H2.used > n) decChoose(H2.list[H2.list.length - 1], H2); else decRender(); return; }
+  DEC.want = String(ref); decSend({ op: 'down', id: H.id, item: String(ref) }); decRender();
+}
+function decRelease() {
+  const H = decHouse(), o = decCur(H); if (!H || !o) return;
+  if (!decNear(o)) { DEC.msg = 'Walk up to it.'; return decRender(); }
+  if (!H.on) { const n = H.h.things.length; HO.signFor = H.id; hoRelease(o.ref); const H2 = decHouse(); if (H2 && H2.used < n) decChoose(decNearest(H2), H2); else decRender(); return; }
+  if (o.box) { DEC.msg = 'Empty a secure container at the sign before you release it.'; return decRender(); }
+  decSend({ op: 'release', id: H.id, item: o.ref }); DEC.sel = null; FN_SEL = null; decRender();
+}
+/* the bar */
+const decName = it => (typeof iname === 'function' ? iname(it) : SF.itemName(it));
+const decB = (k, label, aria, cls, dis) => `<button type="button" class="ccb sm${cls ? ' ' + cls : ''}" data-dec="${k}" aria-label="${aria}"${dis ? ' disabled' : ''}>${label}</button>`;
+function decRender() {
+  const H = DEC.on || (P && !P.ghost) ? decHouse() : null; let open = $('#hdopen'), bar = $('#hdbar');
+  if (DEC.on && !H) { DEC.on = false; DEC.pick = false; DEC.sel = null; FN_SEL = null; }
+  const showOpen = !!H && !DEC.on && !(typeof HSU !== 'undefined' && HSU.on);
+  if (showOpen && !open) { open = document.createElement('button'); open.id = 'hdopen'; open.type = 'button'; open.className = 'ccb sm'; open.textContent = 'Decorate'; open.setAttribute('aria-label', 'Decorate the house: arrange what is locked down'); document.body.appendChild(open); open.addEventListener('click', e => { e.preventDefault(); open.blur(); decOpen(); }); }
+  if (open) open.hidden = !showOpen;
+  if (!DEC.on) { if (bar) bar.hidden = true; return; }
+  if (!bar) {
+    bar = document.createElement('div'); bar.id = 'hdbar'; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Decorate the house'); document.body.appendChild(bar);
+    bar.addEventListener('click', e => { const b = e.target.closest('[data-dec]'); if (!b || b.disabled) return; e.preventDefault(); if (e.detail) b.blur();   // a mouse click hands the keys back to the game (a pad's A keeps its highlight)
+      const k = b.dataset.dec;
+      if (k === 'prev') decStep(-1); else if (k === 'next') decStep(1); else if (k === 'fine') { DEC.fine = !DEC.fine; decRender(); }
+      else if (k === 'pick') { DEC.pick = !DEC.pick; decRender(); } else if (k === 'release') decRelease(); else if (k === 'done') decClose();
+      else if (k.startsWith('down:')) decDown(k.slice(5)); else decDo(k); });
+  }
+  const o = decCur(H), F = decF(), z = o ? F.height(o.it) : 0, many = o && F.facingsOf(o.it) > 1, far = o && !decNear(o);
+  const count = `Locked down ${H.used}/${H.cap}` + (H.on && H.secureCap ? ` · secure ${H.secure}/${H.secureCap}` : '');
+  const what = o ? `<b>${esc(decName(o.it))}</b><span class="hds">${z ? 'height ' + z.toFixed(2) : 'on the floor'}${far ? ' · walk up to it' : ''}</span>` : `<span class="hds">${H.list.length ? 'Choose something: ◀ ▶ or click it' : 'Nothing locked down yet'}</span>`;
+  let html = `<div class="hdh">${decB('prev', '◀', 'Choose the one before')}<span class="hdw">${what}</span>${decB('next', '▶', 'Choose the next one')}</div>`
+    + `<div class="hdb" role="group" aria-label="Move it">${decB('xm', '↖', 'Move it up and left', '', !o)}${decB('ym', '↗', 'Move it up and right', '', !o)}${decB('yp', '↙', 'Move it down and left', '', !o)}${decB('xp', '↘', 'Move it down and right', '', !o)}`
+    + `${decB('up', 'Raise', 'Raise it', '', !o || z >= F.Z.MAX - 1e-9)}${decB('down', 'Lower', 'Lower it', '', !o || !z)}${decB('turn', 'Turn', 'Turn it', '', !many)}${decB('fine', DEC.fine ? 'Fine ✓' : 'Fine', 'Fine steps ' + (DEC.fine ? 'on' : 'off'), DEC.fine ? 'ac' : '')}</div>`
+    + `<div class="hdb">${decB('pick', 'Lock down…', 'Lock down something from your backpack', DEC.pick ? 'ac' : '', H.used >= H.cap)}${decB('release', 'Release', 'Release it into your backpack', '', !o)}${decB('done', 'Done (Esc)', 'Close the decorator')}<span class="hds">${count}</span></div>`;
+  if (DEC.pick) { const g = decGoods(H).slice(0, 24); html += `<div class="hdp" role="group" aria-label="Lock down from your backpack">${g.map(it => `<button type="button" class="ccb sm hdi" data-dec="down:${H.on ? esc(String(it.sid)) : it.uid}" aria-label="Lock down ${esc(decName(it))}" title="${esc(decName(it))}">${typeof rowIcon === 'function' ? rowIcon(it) : ''}<span>${esc(decName(it))}</span></button>`).join('') || '<span class="hds">Nothing in your backpack can be locked down here.</span>'}</div>`; }
+  if (DEC.msg) html += `<div class="hdm" role="status">${esc(DEC.msg)}</div>`;
+  if (bar.dataset.h !== html) { bar.innerHTML = html; bar.dataset.h = html; }
+  bar.hidden = false;
+}
+/* a click or tap in the world on a lock down of this house chooses it (game.js tapWorld, online too): its picture, at its height */
+function decTap(sx, sy) {
+  if (!DEC.on || typeof screenToWorld !== 'function') return false; const H = decHouse(); if (!H || !H.list.length) return false;
+  const w = screenToWorld(sx, sy), F = decF(); let best = null, bd = DEC_HIT;
+  for (const o of H.list) { const X = SX(o.x, o.y), Y = SY(o.x, o.y) - F.height(o.it) * HPX - 12, d = Math.hypot(w.wx - X, w.wy - Y); if (d < bd) { bd = d; best = o; } }
+  if (!best) return false; decChoose(best, H); return true;
+}
+{ const tw = tapWorld; tapWorld = function (sx, sy) { if (decTap(sx, sy)) return; return tw.apply(this, arguments); }; if (window.__SF && window.__SF.tapWorld) { const st = window.__SF.tapWorld; window.__SF.tapWorld = function (sx, sy) { if (decTap(sx, sy)) return; return st.apply(this, arguments); }; } }   // tests keep the tap they had (main's double-click wrapper stays out of __SF.tapWorld), with the decorator's choice in front
+/* online: the server's answers (a refusal is shown on the bar; a new lock down is chosen once the storage view holds it) */
+if (typeof hsRefused === 'function') { const hr = hsRefused; hsRefused = function (reason) { if (DEC.on) { DEC.msg = String(reason || ''); DEC.q.length = 0; decRender(); } return hr.apply(this, arguments); }; }
+function decTick() {
+  try {
+    if (DEC.want && DEC.on) { const H = decHouse(), o = H && H.list.find(x => x.ref === DEC.want); if (o) { DEC.want = null; decChoose(o, H); } }
+    if (DEC.on) { const H = decHouse(), o = decCur(H); if (H && o) FN_SEL = { key: H.key, d: o.it.id, x: o.x, y: o.y }; else if (H && DEC.sel !== null && !o) { DEC.sel = null; FN_SEL = null; } }
+    decRender();
+  } catch (e) { console.error(e); }
+}
+setInterval(decTick, DEC_TICK);
+/* Escape closes the bar when no window is open (a controller's B sends Escape); no other key is taken */
+addEventListener('keydown', e => {
+  if (!DEC.on || e.key !== 'Escape' || (typeof PANEL !== 'undefined' && PANEL) || (typeof HSU !== 'undefined' && HSU.on) || (typeof winTop === 'function' && winTop())) return;
+  if (e.target && e.target.matches && e.target.matches('input,select,textarea')) return;
+  decClose(); e.preventDefault(); e.stopImmediatePropagation();
+}, true);
+if (window.__SF) Object.assign(window.__SF, { DEC, decHouse, decOpen, decClose, decDo, decStep, decDown, decRelease, decRender, decTap, decTick });
 /* ---------- UOR-4a: player vendors on the client (docs/design/VENDORS.md, docs/server/VENDORS.md) ----------
    Online only (houses stand only in the online world). A vendor contract's bag button places a vendor where you stand, inside a
    house you own or co-own. A vendor is a keeper (counter 'vendor'): tap it or press the interact key beside it to open its window,
