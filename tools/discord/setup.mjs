@@ -20,6 +20,7 @@ const bits = names => names.reduce((s, n) => { if (!(n in P)) throw new Error('u
 const TYPE = { text: 0, voice: 2, category: 4, announcement: 5, stage: 13, forum: 15 };
 const COMMUNITY_ONLY = new Set(['announcement', 'stage', 'forum']);
 const hex = h => parseInt(String(h || '#000000').replace('#', ''), 16);
+let SNOW = 0n; const snow = () => String(((BigInt(Date.now()) - 1420070400000n) << 22n) + (SNOW++));
 const log = (...x) => console.log(APPLY ? '' : '[dry run]', ...x);
 
 async function api(method, path, body) {
@@ -91,8 +92,9 @@ const soft = async (what, fn) => { try { return await fn(); } catch (e) { consol
   const ob = CFG.onboarding;
   log('onboarding: default channels', ob.default_channels.join(', '), '·', ob.prompts.length, 'questions');
   await soft('onboarding', () => api('PUT', `/guilds/${GUILD}/onboarding`, { enabled: true, mode: 0, default_channel_ids: ob.default_channels.map(chanId),
-    prompts: ob.prompts.map(q => ({ type: 0, title: q.title, single_select: !!q.single, required: false, in_onboarding: true,
-      options: q.options.map(o => ({ title: o.title, role_ids: (o.roles || []).map(roleId), channel_ids: (o.channels || []).map(chanId) })) })) }));
+    // Discord wants an id on every new prompt and option: any unused snowflake-shaped number (made from the clock, as its own client does)
+    prompts: ob.prompts.map(q => ({ id: snow(), type: 0, title: q.title, single_select: !!q.single, required: false, in_onboarding: true,
+      options: q.options.map(o => ({ id: snow(), title: o.title, role_ids: (o.roles || []).map(roleId), channel_ids: (o.channels || []).map(chanId) })) })) }));
 
   // ---- AutoMod ----
   const am = CFG.automod, alert = { type: 2, metadata: { channel_id: chanId(am.alert_channel) } }, exempt = am.exempt_roles.map(roleId);
@@ -112,6 +114,19 @@ const soft = async (what, fn) => { try { return await fn(); } catch (e) { consol
     if (APPLY) { const msgs = await soft('read #' + ch, () => api('GET', `/channels/${id}/messages?limit=5`)); if (!msgs || msgs.length) { log(`#${ch} already has messages, not posting`); continue; } }
     log(`post in #${ch} (${text.length} characters)`);
     for (let i = 0; i < text.length; i += 1900) await soft('post #' + ch, () => api('POST', `/channels/${id}/messages`, { content: text.slice(i, i + 1900), allowed_mentions: { parse: [] } }));
+  }
+  // ---- server profile and the one permanent invite (marketing/DISCORD.md A2) ----
+  const sv = CFG.server;
+  if (sv.description || sv.system_channel) {
+    log('server profile: description' + (sv.system_channel ? ', join messages in #' + sv.system_channel : ''));
+    await soft('server profile', () => api('PATCH', `/guilds/${GUILD}`, Object.assign({}, sv.description ? { description: sv.description } : {},
+      sv.system_channel ? { system_channel_id: chanId(sv.system_channel), system_channel_flags: 0b0110 } : {})));   // join messages on; boost notices and setup tips off
+  }
+  if (sv.invite_channel) {
+    const id = chanId(sv.invite_channel);
+    const have = APPLY ? ((await soft('read invites', () => api('GET', `/channels/${id}/invites`))) || []).find(i => !i.max_age && !i.max_uses && !i.temporary) : null;
+    const inv = have || (APPLY ? await soft('permanent invite', () => api('POST', `/channels/${id}/invites`, { max_age: 0, max_uses: 0, temporary: false, unique: false })) : null);
+    log(inv ? `permanent invite: https://discord.gg/${inv.code}` : `create a permanent invite to #${sv.invite_channel} (never expires, no use limit)`);
   }
   console.log(APPLY ? 'done. Now do the manual steps in marketing/DISCORD.md Part B (rules screening, invite link, bots), then remove the setup bot.' : 'dry run finished.');
 })().catch(e => { console.error('FAILED:', e.message); process.exit(1); });

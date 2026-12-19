@@ -9,7 +9,10 @@
   "everyone_deny": [
    "MENTION_EVERYONE",
    "CREATE_INSTANT_INVITE"
-  ]
+  ],
+  "description": "Official community of Anniabreen Online, a classic isometric sandbox MMORPG. News, playtests, guilds. anniabreen.com",
+  "system_channel": "general",
+  "invite_channel": "welcome"
  },
  "roles": [
   {
