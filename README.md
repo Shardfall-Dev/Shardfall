@@ -4,6 +4,13 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Rare-coloured animals: one respawn in a thousand comes in a rare coat
+
+- **Rare coats** (owner request 12-19, "rare spawn, not pokemon"): when a spawner brings a tameable animal back after a kill or a taming, one time in a thousand it comes in one of its kind's 2-4 rare coats (pale ghostly, sickly green, ember red, frost blue, shadow black, gilded, dusk violet), named for it ("a pale ghostly horse") and drawn in it. Tamed, it keeps the coat for life: pet save, stables, riding, bonding and revival, and the secure trade window, offline and online. Cosmetic only. Rules in `shared/rarehues.js` (new, shared with the server), design `docs/design/RARE_HUES.md`, wiki Taming page.
+- **Game Masters** can raise an animal in a rare coat: the offline GM panel's Rare coat choice, and online the event spawn's `hue`; that event animal is the one a player may tame (the prize) and then stays theirs when the event stops.
+- Offline stables now keep a stabled pet's bond and what it learned (`stableRows` dropped them whenever it read the stable list).
+- Tests: new `tests/pet-smoke/rarehues.py` (offline, 31 checks) and `tests/server/unit/rarehues.test.ts` (6 tests).
+
 ## vNEXT — Every action has a picture, and the phone bar keeps clear of the ground below you
 
 - **Action icons:** the 80 actions that showed letters on the action bar and the controller diamonds now have pictures: 46 hand-painted icons (Ludo, 23 credits, owner-approved; sources and ledger in `assets/art/ludo/actionicons/v1/`, built into `src/action-icons-art.js` by `tools/art-pipeline/build_actionicons.py`), the game's own item icons where the action is about an item (a lute for Musicianship, a lockpick for Lockpicking), and three reticles (hostile, friendly, anyone) with a small mark for the targeting actions. Mapping in `src/action-icons.js`. `docs/controls/ACTION_COVERAGE.md` now lists none lettered.

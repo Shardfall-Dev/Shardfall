@@ -146,3 +146,7 @@ A pet slowly gets better at fighting by fighting worthy wild creatures (`src/ski
 most once a minute per line. The world applies it in `dv` (attack, defence, blows) and `Population.petAt` (health); the row keeps it as
 `gr`. The owner hears `combat { k: 'pet', ph: 'grew', t, line, msg }`; Animal Lore's report carries `grow`. No gains from characters,
 pets, summons or practice creatures.
+
+## Rare coats (owner 2026-12-19)
+
+A respawned tameable animal may come in a rare coat (`shared/rarehues.js`, one in a thousand, from the population's own `hues` stream; never the boot fill). `Creature.hue` is sent on `actor.enter` as `hue` with the coat in the name, saved in the population rows, copied onto the pet row (`PetRow.hue`, `StabledRow.hue`, read back by `cleanRows` / `cleanStabled` only when the kind can wear it) and back onto the creature by `petAt`; a rider's payload and ride news carry `rh`. Cosmetic only. A Game Master's event animal in a rare coat may be tamed (`tameRefusal`'s `gm:` exception) and leaves its group when it is. Design: `docs/design/RARE_HUES.md`.

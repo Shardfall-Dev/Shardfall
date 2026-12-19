@@ -1388,6 +1388,7 @@ export class Gateway implements PageWorld, GuideWorld {
   }
   get gmEvents() { return this.world.gmEvents; }   // SBX-8: the live events (gm/eventroutes.ts)
   gmKnownSpecies(type: string) { return this.world.knownSpecies(type); }
+  gmHueFits(type: string, hue: string) { return this.world.hueFits(type, hue); }   // owner 12-19: a rare coat for an event
   gmChest(...a: Parameters<World['gmChest']>) { return this.world.gmChest(...a); }
   gmHide(accountId: string, on: boolean): string | null { const me = this.gmSelf(accountId); return me ? this.world.gmHide(me.characterId, on) : 'Enter the world with one of your characters first.'; }
   helpUnstick(characterId: string): { town: string } | { why: string } {

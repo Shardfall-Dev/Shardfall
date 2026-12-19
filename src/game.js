@@ -788,7 +788,7 @@ function killMon(m, src, hx) {
   if (m.sp && m.sp.cem && !drill) cemLoot(cont, m);   // a town cemetery's first loot (src/cemeteries.js)
   if (!drill && (d.boss || d.diff >= 75) && R() < (d.boss ? 1 : .15)) { const m = newTreasureMap(d.boss ? 4 + (R() < .5 ? 1 : 0) : 1 + Math.floor(R() * 3)); if (m) cont.items.push(m); }   // treasure maps from strong foes
   if (m.purse && !drill) cont.items.push(SF.newItem('gold', m.purse));
-  const corpse = addEnt({ kind: 'corpse', mon: m.type, sect: m.sect || 0, t0: GT, killer: src ? (src === P ? P.name : src.name || (MON[src.type] || {}).n || null) : null, killKind: src && src.kind, byP: !!mine, name: d.n + ' remains', x: m.x, y: m.y, cont, expires: GT + (d.boss ? 600 : 240), skinned: !d.skin, gear: d.scout ? gearSnapOf(m) : null, vari: m.vari });
+  const corpse = addEnt({ kind: 'corpse', mon: m.type, ...(m.hue ? { hue: m.hue } : {}), sect: m.sect || 0, t0: GT, killer: src ? (src === P ? P.name : src.name || (MON[src.type] || {}).n || null) : null, killKind: src && src.kind, byP: !!mine, name: d.n + ' remains', x: m.x, y: m.y, cont, expires: GT + (d.boss ? 600 : 240), skinned: !d.skin, gear: d.scout ? gearSnapOf(m) : null, vari: m.vari });
   if (corpse && src && src.adv && !m.pHit) { corpse.advKill = src.actorId; src.adv.rec.kills++; ADV.stats.kills++; }   // its own kill: it may loot it (src/adventurers.js)
   if (corpse && (P.sel === m || src === P) && mine) { P.sel = corpse; if (!P.lootHinted) { P.lootHinted = true; log('Tap the bones (or press Interact) beside them to loot.', '#ffe08a'); } }
   for (const e of ents) if (e.target === m) { e.target = null; if (e.kind === 'mon') e.state = 'return'; }
@@ -1900,6 +1900,9 @@ const TRAPS = [];
 /* ================= skills in the world: every active skill's real action (rules: src/skills.js SF.SK; status: docs/skills/STATUS.md) =================
    One usage delay per skill (P.cdA), checks through skillCheck/skillUse, targets by selection or by a tap after a prompt (pickTarget). */
 const SKD = SF.SK;
+/* owner 12-19 (shared/rarehues.js): a rare coat travels with its animal: { hue } to spread into a pet, a save row, a ghost or a stable row, or nothing */
+const rareHue = e => { const h = e && SF_RAREHUES.clean(e.type, e.hue); return h ? { hue: h } : {}; };
+const petNameOf = (type, hue) => 'your ' + SF_RAREHUES.name(SF_RAREHUES.clean(type, hue), MON[type].n);
 const ITEM_SKILL = {};   // item-target skills (Arms Lore, Taste Identification, treasure maps) register here; itemSkill() dispatches
 const cdLeft = id => Math.max(0, ((P.cdA || {})[id] || 0) - GT);
 function skillDelay(id, s) { P.cdA = P.cdA || {}; P.cdA[id] = GT + s; }
@@ -1981,6 +1984,7 @@ function loreUse(m) {
   const diet = { meat: 'eats meat', fish: 'eats fish', veg: 'grazes on plants', any: 'eats anything' }[SKD.DIET[m.type]] || 'cannot be fed';
   const min = tameMin(m.type);
   log(`${cap1(m.name || d.n)}: health ${Math.round(m.hp)}/${m.max || d.hp}, STR ${r(x.str)}, DEX ${r(x.dex)}, armor ${d.armor}; ${diet}; ${min === null ? 'cannot be tamed' : 'tamable from ' + min.toFixed(1)}${m.kind === 'pet' ? '; seems ' + loyaltyWord(m) : ''}${m.kind === 'pet' && !m.summon ? '; ' + SKD.growWords(m.gr, d, !!m.bonded, exact) : ''}.`, '#e8d8b0');   // SK.PET_GROW: what it has learned
+  { const hl = SF_RAREHUES.lore(SF_RAREHUES.clean(m.type, m.hue)); if (hl) log(hl, '#ffe08a'); }   // owner 12-19: a rare coat (cosmetic)
 }
 /* ---- Veterinary: bandage a pet ---- */
 function vetStart(p) {
@@ -1996,7 +2000,7 @@ function feedPet(p) {
 }
 /* ---- SBX-14: a bonded pet's spirit (src/skills.js SK.BOND): kept on you (P.petGhosts, saved with the character), filling its
    control slots, until you call it back with a bandage (80 real Veterinary and Animal Lore, 10 s standing still) or let it go ---- */
-function petGhostOf(m) { return { type: m.type, name: m.name, aid: aidOf(m), owner: m.owner || P.charId || null, loyal: m.loyal, fedAgo: Math.max(0, GT - (m.fedAt || GT)), ...(m.gr ? { gr: m.gr } : {}) }; }
+function petGhostOf(m) { return { type: m.type, ...rareHue(m), name: m.name, aid: aidOf(m), owner: m.owner || P.charId || null, loyal: m.loyal, fedAgo: Math.max(0, GT - (m.fedAt || GT)), ...(m.gr ? { gr: m.gr } : {}) }; }
 function reviveStart() {
   const g = (P.petGhosts || [])[0]; if (!g) return log(SKD.BOND_LINES.none, '#ffb070'); if (P.ghost) return;
   const why = SKD.reviveRefusal(svReal('veterinary'), svReal('animallore'), SF.count(P.pack, 'bandage')); if (why) return log(why, '#ffb070');
@@ -2158,7 +2162,7 @@ const TASKS = {
     log(found ? `You uncover ${found} hidden thing${found > 1 ? 's' : ''}.` : ok ? 'You can see nothing hidden there.' : 'You fail to see anything hidden.', found ? '#ffe08a' : undefined); FX.push({ k: 'ring', x: P.x, y: P.y, c: '#ffe08a', t0: GT, dur: .8, r }); },
   tame: t => { const m = t.m, d = MON[m.type], min = tameMin(m.type); if (!alive(m) || dist(m, P) > SF.TAME.range + .5) return log('You are too far away to continue taming.');
     if (m.target === P && m.state === 'chase') return log('The animal is too angry to continue taming.', '#ffb070');
-    if (skillCheck('animaltaming', ...SKD.tameWindow(min))) { m.kind = 'pet'; if (m.sp) { m.sp.n--; if (m.sp.camp) m.sp.camp.removed(); m.sp = null; } if (m.sortie) ecoSortieEnd(m); m.leader = null; m.order = 'follow'; m.slots = 1; m.loyal = SKD.LOYALTY.max; m.fedAt = GT; m.bondAt = GT; m.bonded = false; m.name = 'your ' + d.n; m.state = ''; m.target = null; m.hidden = false; m.lured = null; for (const e of ents) if (e.target === m) { e.target = null; e.state = 'return'; } P.sel = m; simAdopt(m); log(`It seems to accept you as master.`, '#7ee08a'); questEvent({ type: 'tame', mon: m.type }); }
+    if (skillCheck('animaltaming', ...SKD.tameWindow(min))) { m.kind = 'pet'; if (m.sp) { m.sp.n--; if (m.sp.camp) m.sp.camp.removed(); m.sp = null; } if (m.sortie) ecoSortieEnd(m); m.leader = null; m.order = 'follow'; m.slots = 1; m.loyal = SKD.LOYALTY.max; m.fedAt = GT; m.bondAt = GT; m.bonded = false; m.name = petNameOf(m.type, m.hue); m.state = ''; m.target = null; m.hidden = false; m.lured = null; for (const e of ents) if (e.target === m) { e.target = null; e.state = 'return'; } P.sel = m; simAdopt(m); log(`It seems to accept you as master.`, '#7ee08a'); if (m.hue) log(`Its rare ${SF_RAREHUES.HUES[m.hue].n} coat is yours now; it keeps it for life.`, '#ffe08a'); questEvent({ type: 'tame', mon: m.type }); }
     else { log('You fail to tame the creature.'); if (R() < d.bite) { m.target = P; m.state = 'chase'; log('You seem to anger the beast!', '#ff8a6a'); } } },
   revive: t => { const g = t.g, i = (P.petGhosts || []).indexOf(g); if (i < 0) return;   // SBX-14: the spirit comes back beside you
     if (!SF.count(P.pack, 'bandage')) return log('You have no bandage left.', '#ffb070'); SF.removeQty(P.pack, 'bandage', 1);
@@ -2167,7 +2171,7 @@ const TASKS = {
     const d = MON[g.type]; if (!d) return; const at = petFreeSpot(P.x + .8, P.y + .8, g.type) || { x: P.x, y: P.y }, hp = Math.max(1, Math.round(d.hp * SKD.BOND.hp));
     P.petGhosts.splice(i, 1);
     const gr = SKD.growClean(g.gr, d);   // it keeps what it learned (SK.PET_GROW)
-    const e = addEnt({ kind: 'pet', type: g.type, name: g.name, x: at.x, y: at.y, hp, max: d.hp + ((gr && gr.h) || 0), ...(gr ? { gr } : {}), state: '', home: { x: at.x, y: at.y }, sect: P.sect || 0, ward: 0, order: 'follow', slots: 1, target: null, loyal: g.loyal === undefined ? SKD.LOYALTY.max : g.loyal, fedAt: GT - (g.fedAgo || 0), bondAt: GT, bonded: true, savedAid: typeof g.aid === 'string' ? g.aid : null, owner: g.owner || P.charId || null, ...(d.pack ? { cont: SF.newContainer('beast', null) } : {}) });
+    const e = addEnt({ kind: 'pet', type: g.type, ...rareHue(g), name: g.name, x: at.x, y: at.y, hp, max: d.hp + ((gr && gr.h) || 0), ...(gr ? { gr } : {}), state: '', home: { x: at.x, y: at.y }, sect: P.sect || 0, ward: 0, order: 'follow', slots: 1, target: null, loyal: g.loyal === undefined ? SKD.LOYALTY.max : g.loyal, fedAt: GT - (g.fedAgo || 0), bondAt: GT, bonded: true, savedAid: typeof g.aid === 'string' ? g.aid : null, owner: g.owner || P.charId || null, ...(d.pack ? { cont: SF.newContainer('beast', null) } : {}) });
     floater(e.x, e.y, 'revived', '#ffe08a'); log(SKD.BOND_LINES.back(g.name), '#ffe08a'); save(); },
   vet: t => { const p = t.p;   // B02-012: the patient must still be a living pet of yours when the treatment lands (bandage returned, no roll)
     if (p.gone || p.dead || p.kind !== 'pet' || !(p.hp > 0)) { give('bandage', 1); return log(p.gone || p.dead || !(p.hp > 0) ? 'Your patient is beyond help.' : 'That creature is no longer your pet.', '#ffb070'); }
@@ -3212,10 +3216,11 @@ function wildArt(g, type, fr, atk, col) {
 }
 function beastSprite(e) {
   const mv = e.speed > .3, fr = mv ? Math.floor(GT * 9) % 4 : 0, atk = e.state === 'strike' ? 1 : 0, face = (SECT_ANG[e.sect || 0] > 90 && SECT_ANG[e.sect || 0] < 270) ? -1 : 1;
-  const k = e.type + fr + atk + face; let s = SPR.get(k); if (s) return s;
+  const hc = e.hue && SF_RAREHUES.ok(e.type, e.hue) ? SF_RAREHUES.colour(e.hue) : null;   // owner 12-19: a rare coat paints procedural art too
+  const k = e.type + fr + atk + face + (hc || ''); let s = SPR.get(k); if (s) return s;
   const md = MON[e.type], at = md.art || e.type, sc = (md.art ? md.artScale || 1 : 1) * ({ deer: 1.35, bear: 1.2 }[at] || 1);   // Bestiary 2.0 variants (src/bestiary2.js) draw their base's shape in their own colour and size
   const dm = ({ bellkeeper: [180, 150, 90, 140], sentinel: [100, 100, 50, 92], bear: [100, 84, 46, 72], deer: [80, 84, 40, 76] }[at] || [72, 60, 36, 54]).map(v => Math.round(v * sc));
-  const c = document.createElement('canvas'); c.width = dm[0]; c.height = dm[1]; const g = c.getContext('2d'); g.translate(dm[2], dm[3]); g.scale(face * 1.25 * sc, 1.25 * sc); if (at === 'deer' || at === 'hare' || at === 'bear') wildArt(g, at, fr, atk, md.col); else beastArt(g, at, fr, atk, md.col);
+  const c = document.createElement('canvas'); c.width = dm[0]; c.height = dm[1]; const g = c.getContext('2d'); g.translate(dm[2], dm[3]); g.scale(face * 1.25 * sc, 1.25 * sc); if (at === 'deer' || at === 'hare' || at === 'bear') wildArt(g, at, fr, atk, hc || md.col); else beastArt(g, at, fr, atk, hc || md.col);
   s = outlined(pixelize(c)); s.ox = dm[2] + 1; s.oy = dm[3] + 1; SPR.set(k, s); return s;
 }
 const ADV_COL = { navy: '#2a3a6a', wine: '#6a2a32', forest: '#2f5a32', plum: '#5a2a6a', oatmeal: '#8a7a5a', charcoal: '#2e2e30', ochre: '#7a5a22' };   // charcoal, ochre: the outlaws (v0.39)
@@ -3259,11 +3264,14 @@ const BA = BESTIARY.animations, BWALK = BA.walk.durationMs.reduce((a, b) => a + 
 function warOf(e) { if (!e) return false; if (e === P) return !!P.war; if (e.kind === 'mon') return !!(e.target && e.state !== 'return' && e.state !== 'idle' && alive(e)); return !!e.foe; }
 const bsLayout = t => (BMOB[t] && BMOB[t].layout) || null;
 const bsTone = (c, t) => t > 1 ? c + (255 - c) * Math.min(1, (t - 1) * .55) : c * t;
-function bsVariantOf(e) { const md = MON[e.type || e.mon]; if (md && md.bsVari != null) return md.bsVari; const vs = BMOB[e.type || e.mon] && BMOB[e.type || e.mon].variants; if (!vs || vs.length < 2) return 0; if (e.vari == null) e.vari = ((e.id || 0) * 2654435761 >>> 0) % vs.length; return e.vari; }
+function bsVariantOf(e) { const hue = e.hue && SF_RAREHUES.ok(e.type || e.mon, e.hue) ? e.hue : null; if (hue) return 'h:' + hue;   // owner 12-19: a rare coat is a variant of its own, never one of the ordinary coats
+  const md = MON[e.type || e.mon]; if (md && md.bsVari != null) return md.bsVari; const vs = BMOB[e.type || e.mon] && BMOB[e.type || e.mon].variants; if (!vs || vs.length < 2) return 0; if (e.vari == null) e.vari = ((e.id || 0) * 2654435761 >>> 0) % vs.length; return e.vari; }
 /* Colour variants recolour the R-masked pixels one 160 px cell at a time, the first time that cell is drawn (a small LRU of cells), so a variant
    costs a few cells of memory rather than a second copy of a 28 MB sheet. The mean luminance of the masked pixels is measured once per species,
    at embed time (BESTIARY.maskRef); a sheet embedded without it is measured here the first time. */
 const BSC = new Map(), BSREF = {};
+/* a variant's record: one of the species' ordinary coats (an index), or a rare coat ('h:<hue>', shared/rarehues.js), painted in its colour */
+const bsVr = (type, v) => typeof v === 'string' ? (v.startsWith('h:') && SF_RAREHUES.colour(v.slice(2)) ? { id: v, primary: SF_RAREHUES.colour(v.slice(2)), rare: 1 } : null) : v && BMOB[type] && BMOB[type].variants ? BMOB[type].variants[v] : null;
 function bsRef(type) {
   type = BALIAS[type] || type;
   if (BSREF[type] != null) return BSREF[type];
@@ -3275,17 +3283,18 @@ function bsRef(type) {
 }
 function bsCell(type, v, row, col) {
   const key = type + '#' + v + '#' + row + '#' + col; let c = BSC.get(key); if (c) { BSC.delete(key); BSC.set(key, c); return c; }
-  const F = BESTIARY.frame, W = F.width, H = F.height, vr = BMOB[type].variants[v], ref = bsRef(type), Pc = [1, 3, 5].map(j => parseInt(vr.primary.slice(j, j + 2), 16));
+  const F = BESTIARY.frame, W = F.width, H = F.height, vr = bsVr(type, v), mk = BSM[type], ref = mk ? bsRef(type) : 0, Pc = [1, 3, 5].map(j => parseInt(vr.primary.slice(j, j + 2), 16));
   c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true });
-  g.drawImage(BSM[type], col * W, row * H, W, H, 0, 0, W, H); const M = g.getImageData(0, 0, W, H).data; g.clearRect(0, 0, W, H);
+  let M = null; if (mk) { g.drawImage(mk, col * W, row * H, W, H, 0, 0, W, H); M = g.getImageData(0, 0, W, H).data; g.clearRect(0, 0, W, H); }
   g.drawImage(BSR[type][row], col * W, 0, W, H, 0, 0, W, H); const d = g.getImageData(0, 0, W, H), A = d.data;
-  for (let i = 0; i < A.length; i += 4) { if (!A[i + 3] || !M[i]) continue; const wp = M[i] / 255, t = (.299 * A[i] + .587 * A[i + 1] + .114 * A[i + 2]) / ref;
+  let rf = ref; if (!M) { let ls = 0, n = 0; for (let i = 0; i < A.length; i += 4) if (A[i + 3] > 128) { ls += .299 * A[i] + .587 * A[i + 1] + .114 * A[i + 2]; n++; } rf = n ? ls / n : 128; }   // a sheet with no colour mask (a rare coat only): the whole body, by this cell's own mean
+  for (let i = 0; i < A.length; i += 4) { if (!A[i + 3] || (M && !M[i])) continue; const wp = M ? M[i] / 255 : .72, t = (.299 * A[i] + .587 * A[i + 1] + .114 * A[i + 2]) / rf;
     for (let j = 0; j < 3; j++) A[i + j] = A[i + j] * (1 - wp) + bsTone(Pc[j], t) * wp; }
   g.putImageData(d, 0, 0); BSC.set(key, c); if (BSC.size > 500) BSC.delete(BSC.keys().next().value); return c;
 }
 function bsBlit(g, type, v, row, col, dx, dy, dw, dh) {   // one cell of a species' sheet, recoloured by the variant when it has one
-  const F = BESTIARY.frame, vr = v && BMOB[type].variants && BMOB[type].variants[v];
-  if (vr && vr.primary && BSM[type] && BSI[type]) g.drawImage(bsCell(type, v, row, col), 0, 0, F.width, F.height, dx, dy, dw, dh);
+  const F = BESTIARY.frame, vr = bsVr(type, v);
+  if (vr && vr.primary && (BSM[type] || vr.rare) && BSI[type]) g.drawImage(bsCell(type, v, row, col), 0, 0, F.width, F.height, dx, dy, dw, dh);
   else g.drawImage(BSR[type][row], col * F.width, 0, F.width, F.height, dx, dy, dw, dh);
 }
 function bsTimed(an, ms, hold) { let f = 0; for (; f < an.frames.length - 1; f++) { if (ms < an.durationMs[f]) break; ms -= an.durationMs[f]; } return hold || ms < an.durationMs[f] ? an.frames[f] : null; }
@@ -5104,7 +5113,7 @@ function saveData() {
     const piles = ents.filter(e => e.kind === 'corpse' && e.pile && !e.gone && e.cont.items.length && e.expires > GT).map(e => ({ x: e.x, y: e.y, items: e.cont.items, left: Math.round((e.expires - GT) * 10) / 10, ...(e.cargo ? { cargo: e.cargo, name: e.name } : {}) }));   // cargo: v0.61.3, the merchant's abandoned goods keep their link to him
     const chests = []; for (const [k, ch] of CHESTS) if (ch.open && ch.refill > GT) chests.push([k, Math.round((ch.refill - GT) * 10) / 10, ch.cont ? ch.cont.items : []]);
     let maxUid = 0; const scan = it => { if (it && it.uid > maxUid) maxUid = it.uid; if (it && Array.isArray(it.items)) it.items.forEach(scan); }; P.pack.items.forEach(scan); P.bank.items.forEach(scan); Object.values(P.equip).forEach(scan); corpses.forEach(c2 => c2.items.forEach(scan)); ents.forEach(e2 => { if (e2.kind === 'pet' && e2.cont) e2.cont.items.forEach(scan); }); piles.forEach(c2 => c2.items.forEach(scan)); chests.forEach(c2 => c2[2].forEach(scan));
-    const pets = ents.filter(e => e.kind === 'pet' && e.type && !e.summon && !e.gone && e.hp > 0).map(e => ({ type: e.type, hp: e.hp, order: SF_PETORDERS.saved(e.order), slots: e.slots, name: e.name, dx: e.x - P.x, dy: e.y - P.y, x: e.x, y: e.y, aid: e.actorId || null, owner: e.owner || P.charId || null, loyal: e.loyal, fedAgo: GT - (e.fedAt || GT), ...(e.bonded ? { bd: 1 } : { bond: Math.min(SKD.BOND.secs, Math.max(0, Math.round(GT - (e.bondAt ?? GT)))) }), ...(e.cont ? { pack: e.cont.items } : {}), ...(e.gr ? { gr: e.gr } : {}) }));   // gr: what it has learned (SK.PET_GROW)   // SBX-14: bond, bd   // pack: UOR-5b, a pack animal's own pack   // v0.33.1: x/y (where a staying pet waits), aid (its actor id) and owner; dx/dy stay for older builds
+    const pets = ents.filter(e => e.kind === 'pet' && e.type && !e.summon && !e.gone && e.hp > 0).map(e => ({ type: e.type, ...rareHue(e), hp: e.hp, order: SF_PETORDERS.saved(e.order), slots: e.slots, name: e.name, dx: e.x - P.x, dy: e.y - P.y, x: e.x, y: e.y, aid: e.actorId || null, owner: e.owner || P.charId || null, loyal: e.loyal, fedAgo: GT - (e.fedAt || GT), ...(e.bonded ? { bd: 1 } : { bond: Math.min(SKD.BOND.secs, Math.max(0, Math.round(GT - (e.bondAt ?? GT)))) }), ...(e.cont ? { pack: e.cont.items } : {}), ...(e.gr ? { gr: e.gr } : {}) }));   // gr: what it has learned (SK.PET_GROW)   // SBX-14: bond, bd   // pack: UOR-5b, a pack animal's own pack   // v0.33.1: x/y (where a staying pet waits), aid (its actor id) and owner; dx/dy stay for older builds
     const nodes = []; for (const [k, o] of RES) nodes.push([k, o.gen || 1, o.spec || 0, o.n, o.max || 0, Math.round(o.t * 10) / 10]);
     const ally = allySave(); if (ally) { Object.values(ally.equip || {}).forEach(scan); ally.pack.forEach(scan); if (ally.body) ally.body.items.forEach(scan); }
     npcdScanItems(scan); remainsScan(scan); if (typeof hoScan === 'function') hoScan(scan);   /* MP-08h-08: what is locked down in the house */ if (typeof shipsScan === 'function') shipsScan(scan); lifeScanItems(scan); ecoScanItems(scan); npcPacksScan(scan);   // townsfolk bodies (v0.39), creature remains and the merchant's cargo (v0.43), rolled creature (SF-QA-024) and townsfolk packs: real uids
@@ -5258,7 +5267,7 @@ function boot(saved, fresh) {
   P.bandage = null; if (saved) bandageLoad(saved.char.bandage); P.prep = null; P.held = null; if (saved) statusLoad(saved.char);          // an application in flight resumes once, never twice
   if (saved) for (const pt of saved.pets || []) { if (!pt) continue; const d = MON[pt.type]; if (!d) continue; const at = petLoadPos(pt, saved.char);
     const gr = SKD.growClean(pt.gr, d), mx = d.hp + ((gr && gr.h) || 0);   // what it has learned (SK.PET_GROW)
-    addEnt({ kind: 'pet', type: pt.type, name: pt.name || 'your ' + d.n, x: at.x, y: at.y, hp: Math.min(pt.hp, mx), max: mx, ...(gr ? { gr } : {}), state: '', home: { x: at.x, y: at.y }, sect: 0, ward: 0, order: SF_PETORDERS.saved(pt.order), slots: pt.slots || 1, target: null, loyal: pt.loyal === undefined ? SF.SK.LOYALTY.max : pt.loyal, fedAt: GT - (pt.fedAgo || 0), bondAt: GT - (+pt.bond > 0 ? Math.min(+pt.bond, SKD.BOND.secs) : 0), bonded: pt.bd === 1, savedAid: typeof pt.aid === 'string' ? pt.aid : null, owner: pt.owner || P.charId || null, ...(d.pack ? { cont: Object.assign(SF.newContainer('beast', null), { items: Array.isArray(pt.pack) ? pt.pack.filter(SF.itemShapeOk) : [] }) } : {}) }); }   // UOR-5b: a pack animal's pack   // SBX-14: bond, bd
+    addEnt({ kind: 'pet', type: pt.type, ...rareHue(pt), name: pt.name || petNameOf(pt.type, pt.hue), x: at.x, y: at.y, hp: Math.min(pt.hp, mx), max: mx, ...(gr ? { gr } : {}), state: '', home: { x: at.x, y: at.y }, sect: 0, ward: 0, order: SF_PETORDERS.saved(pt.order), slots: pt.slots || 1, target: null, loyal: pt.loyal === undefined ? SF.SK.LOYALTY.max : pt.loyal, fedAt: GT - (pt.fedAgo || 0), bondAt: GT - (+pt.bond > 0 ? Math.min(+pt.bond, SKD.BOND.secs) : 0), bonded: pt.bd === 1, savedAid: typeof pt.aid === 'string' ? pt.aid : null, owner: pt.owner || P.charId || null, ...(d.pack ? { cont: Object.assign(SF.newContainer('beast', null), { items: Array.isArray(pt.pack) ? pt.pack.filter(SF.itemShapeOk) : [] }) } : {}) }); }   // UOR-5b: a pack animal's pack   // SBX-14: bond, bd
   P.petGhosts = (saved && Array.isArray(saved.char.petGhosts) ? saved.char.petGhosts : []).filter(g => g && MON[g.type] && tameMin(g.type) !== null && typeof g.name === 'string').slice(0, SKD.BOND.ghosts);   // SBX-14
   if (typeof rideLoad === 'function') { if (!saved) P.mount = null; rideLoad(); rideHud(); }   // UOR-5c: the horse you ride (char.mount, src/mounts.js)
   mageryBoot(saved);

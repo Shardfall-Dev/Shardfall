@@ -10,7 +10,7 @@
    resurrect, gold, teleport). GM rights are kept for this tab (or this device when remembered), never in the saved game; what a
    GM spawns or changes is ordinary game state and saves as usual. The save format is unchanged. */
 var GM_OFFLINE_HASH = 'pbkdf2-sha256$600000$4p0wGmpnSOFaDfCQZ1zfeQ==$ULJKOgDqYyjbEWyqC0GqkM/fLZjYvHNtZiABBEhxGS0=';   // make a new one: npm run gm:hash -- --offline
-var GM = { on: false, god: false, invis: false, open: false, tab: 'spawn', cat: 'mobs', sub: null, q: '', qty: 1, mat: '', sec: '', quality: 'normal', count: 1, busy: false, err: '', msg: '', remember: false };
+var GM = { on: false, god: false, invis: false, open: false, tab: 'spawn', cat: 'mobs', sub: null, q: '', qty: 1, mat: '', sec: '', quality: 'normal', count: 1, hue: '', busy: false, err: '', msg: '', remember: false };
 const GM_KEY = 'shardfall.gm.v1';
 const gmGod = () => GM.on && GM.god;
 const gmUnseen = () => GM.on && GM.invis;
@@ -161,8 +161,9 @@ function gmSpawnHtml() {
       <span style="margin-left:8px">Material</span><select data-gm="mat" aria-label="Material"><option value="">Default</option><optgroup label="Metals">${gmMats('metal').map(m => `<option value="${m}"${GM.mat === m ? ' selected' : ''}>${gmEsc(gmMatName(m))}</option>`).join('')}</optgroup><optgroup label="Leathers and hides">${gmMats('hide').map(m => `<option value="${m}"${GM.mat === m ? ' selected' : ''}>${gmEsc(gmMatName(m))}</option>`).join('')}</optgroup>${gmMats('wood').length ? `<optgroup label="Woods">${gmMats('wood').map(m => `<option value="${m}"${GM.mat === m ? ' selected' : ''}>${gmEsc(gmMatName(m))}</option>`).join('')}</optgroup>` : ''}</select>
       <span style="margin-left:8px">Studs</span><select data-gm="sec" aria-label="Stud metal"><option value="">Iron</option>${gmMats('metal').filter(m => m !== 'iron').map(m => `<option value="${m}"${GM.sec === m ? ' selected' : ''}>${gmEsc(gmMatName(m))}</option>`).join('')}</select></div>
       <p class="gmnote">Items go into your backpack (or at your feet when it is full). Material applies to pieces made of it: metals for metal armor and weapons, leathers for leather armor, woods for bows, crossbows, staves, clubs and the wooden shield. Studs are the rivet metal of studded leather. Tools, the buckler, bone, dragon and cloth have a fixed material; a row says so when your choice does not apply.</p>`
-    : `<div class="gmrow"><span>How many</span>${[1, 3, 5].map(n => `<button type="button" class="gmb${GM.count === n ? ' on' : ''}" data-gm="count" data-v="${n}">${n}</button>`).join('')}<button type="button" class="gmb warn" data-gm="clearspawn">Remove what I spawned</button></div>
-      <p class="gmnote">They appear a few steps from you.${GM.god ? '' : ' Turn on god mode in Player &amp; world if you want to watch them safely.'}</p>`;
+    : `<div class="gmrow"><span>How many</span>${[1, 3, 5].map(n => `<button type="button" class="gmb${GM.count === n ? ' on' : ''}" data-gm="count" data-v="${n}">${n}</button>`).join('')}<button type="button" class="gmb warn" data-gm="clearspawn">Remove what I spawned</button>
+      <span style="margin-left:8px">Rare coat</span><select data-gm="hue" aria-label="Rare coat"><option value="">Ordinary</option>${Object.keys(SF_RAREHUES.HUES).map(h => `<option value="${h}"${GM.hue === h ? ' selected' : ''}>${gmEsc(SF_RAREHUES.HUES[h].n)}</option>`).join('')}</select></div>
+      <p class="gmnote">They appear a few steps from you. A rare coat goes only on a tameable animal that can wear it (an event prize; cosmetic).${GM.god ? '' : ' Turn on god mode in Player &amp; world if you want to watch them safely.'}</p>`;
   const gmLabel = x => x.kind === 'item' ? gmLabelOf(x.id) : x.n;   // the row shows what a click will make: chosen material, studs and quality
   const gmNote = x => x.kind === 'item' ? gmFit(x.id).notes.join(' · ') : '';
   const groups = shown.map(s => {
@@ -252,8 +253,9 @@ function gmGive(id, set) {
 }
 function gmSpawn(kind, id) {
   if (kind === 'mon') {
-    let n = 0; for (let i = 0; i < GM.count; i++) { const a = i / GM.count * Math.PI * 2; const e = spawnMon(id, 3 * Math.cos(a), 3 * Math.sin(a)); if (e) { e.gmSpawned = true; n++; } }
-    return gmSay(`Spawned ${n} ${MON[id] ? MON[id].n : id}.`);
+    const hue = GM.hue && SF_RAREHUES.eligible(SF, id, MON[id]) && SF_RAREHUES.ok(id, GM.hue) ? GM.hue : null;   // owner 12-19: a rare coat for an event (shared/rarehues.js)
+    let n = 0; for (let i = 0; i < GM.count; i++) { const a = i / GM.count * Math.PI * 2; const e = spawnMon(id, 3 * Math.cos(a), 3 * Math.sin(a)); if (e) { e.gmSpawned = true; n++; if (hue) { e.hue = hue; e.name = SF_RAREHUES.name(hue, MON[id].n); } } }
+    return gmSay(`Spawned ${n} ${MON[id] ? SF_RAREHUES.name(hue, MON[id].n) : id}.` + (GM.hue && !hue ? ` That ${MON[id] ? MON[id].n : id} cannot wear that coat (it can: ${SF_RAREHUES.eligible(SF, id, MON[id]) ? SF_RAREHUES.list(id).join(', ') : 'none'}).` : ''));
   }
   if (kind === 'npc') {
     let n = 0; for (let i = 0; i < GM.count; i++) { const a = i / GM.count * Math.PI * 2; const p = gmStandNear(P.x + 2.5 * Math.cos(a), P.y + 2.5 * Math.sin(a)); if (!p) continue;
@@ -322,6 +324,7 @@ function gmChange(e) {
   if (a === 'god') { GM.god = t.checked; gmPersist(); gmSay(GM.god ? 'God mode on.' : 'God mode off.'); }
   else if (a === 'invis') { GM.invis = t.checked; gmPersist(); gmSay(GM.invis ? 'Creatures no longer notice you.' : 'Creatures can see you again.'); }
   else if (a === 'quality') GM.quality = t.value;
+  else if (a === 'hue') GM.hue = t.value;
   else if (a === 'mat') GM.mat = t.value;
   else if (a === 'sec') GM.sec = t.value;
   else if (a === 'skill') { gmSetSkill(t.dataset.k, t.value); save(); gmSay(`${gmSkillName(t.dataset.k)} set to ${(P.skills[t.dataset.k].v / 10).toFixed(1)}.`); }

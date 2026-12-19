@@ -33,7 +33,8 @@ import type { SimApi, SimClock, SimFactions, SimRng, SimCamp } from '../../../sh
 import type { Terrain } from './terrain';
 import { groundOf, smooth, crowdDir, type NearFn } from './townsfolk';
 import { PET, type PetState } from './pets';
-import PO = require('../../../shared/petorders');   // controls C14: guard and halt
+import PO = require('../../../shared/petorders');
+import RH = require('../../../shared/rarehues');   // owner 12-19: rare coats   // controls C14: guard and halt
 import { bindBreak } from './magic';
 import { CONJURE, type SummonState } from './conjure';
 
@@ -94,6 +95,8 @@ export function loadPopulation(repoRoot: string, terrain: Terrain): PopulationDa
 export interface PlayerView { nid: number; s: { x: number; y: number }; speed: number; ghost: boolean; hidden?: boolean }   // hidden (MP-05-08a): unseen, as a ghost is unhunted
 export interface CreatureHost {
   nextNid(): number;
+  /* owner 12-19 (shared/rarehues.js): a respawn's rare coat, drawn from the population's own 'hues' stream; null: an ordinary coat */
+  rareHue?(type: string, d: Species, rng: () => number): string | null;
   /* MP-04-04a: a camp's last member died (ecology.js ecoCampCleared): those near hear it fall silent */
   campCleared?(realmId: string, camp: CampDef & { clears: number }): void;
   /* stable actor ids (SIM.newIds, the realm's saved counter): a new one, or one read back from a save (false: already taken) */
@@ -179,6 +182,8 @@ export interface Creature {
   /* MP-05-07 (server/src/world/pets.ts): a tamed creature's master and orders (a pet never thinks like the wild: petAct), and until
      when a creature being tamed holds still (game.js m.taming). Pets are saved with their owner, never with the population. */
   pet?: PetState; held?: number;
+  /* owner 12-19 (shared/rarehues.js): a rare coat, rolled at a respawn or given by a Game Master; saved with the population and on the pet row */
+  hue?: string;
   /* MP-05-06b (server/src/world/conjure.ts): a summon is a pet that carries its spell's numbers; never saved */
   summon?: SummonState;
   /* MP-05-07b: Herding (game.js m.lured): walking to a spot on the population's clock, until it is hurt or the time is up. Not saved. */
@@ -286,13 +291,16 @@ export class Population {
        creatures not counted), and ones put back home out of everyone's sight after RETURN.putBack such windows (game.js stuckHomes) */
     retPlans: 0, retNoPath: 0, retStalls: 0, stuckHomes: 0,
     /* 2026-12-17 (stage 5): a pet or summon walking round something in the way (followTo): plans, plans with no way, held windows */
-    petPlans: 0, petNoPath: 0, petStalls: 0 };
+    petPlans: 0, petNoPath: 0, petStalls: 0,
+    /* owner 12-19: respawns that came in a rare coat (shared/rarehues.js) */
+    rareHues: 0 };
   /* MP-04-04b: each camp's trip under way and when it may send the next; trips and settled fights draw from their own stream
      (src/patrols.js: SIM.stream 'patrols'), so they shift no other dice */
   readonly trips = new Map<string, Trip>();
   private sortieAt = new Map<string, number>();
   private grounds = new Map<string, { x: number; y: number; n: number; key: string }[]>();
   private prng: SimRng;
+  private hues: SimRng;   // owner 12-19: a respawn's rare coat draws from its own stream ('hues'), so no other dice move
   private hrng: SimRng;   // MP-04-04c: whether one hides draws from its own stream ('hiding'), so no other dice move
   private chasePlans = 0;   // chase searches this tick (CHASE.perTick)
   private retPlansTick = 0;   // 2026-12-17: walks home planned this tick (RETURN.perTick)
@@ -308,6 +316,7 @@ export class Population {
     for (const s of this.spawners) if (s.camp) s.cp = this.camps.get(s.camp);
     this.prng = SIM.stream(seed, 'patrols:' + realmId);
     this.hrng = SIM.stream(seed, 'hiding:' + realmId);
+    this.hues = SIM.stream(seed, 'hues:' + realmId);
     for (const id of this.camps.keys()) this.sortieAt.set(id, 60 + this.prng() * 120);   // ecology.js ecoGenerate: the first trip a minute or three in
   }
   private newCamp(d: CampDef, saved?: Parameters<SimApi['newCamp']>[1]): Camp { return Object.assign(this.SIM.newCamp({ id: d.id, cap: d.cap, recover: d.recover, trickle: d.trickle }, saved), { def: d }); }
@@ -525,6 +534,7 @@ export class Population {
       const px = x + i * .8, py = y + i * .5, ok = this.stand(px, py);
       const c = this.born(s, ok ? px : x, ok ? py : y, Math.floor(this.rng() * 8), x, y, leader);
       if (c.d.hideChance && this.hrng() < c.d.hideChance) c.hidden = true;   // MP-04-04c (ecology.js spawnTick): some lie hidden from the start
+      if (!boot && this.host.rareHue) { const h = this.host.rareHue(c.type, c.d, this.hues); if (h) { c.hue = h; this.stats.rareHues++; } }   // owner 12-19: a respawn (never the boot fill) may come in a rare coat
       if (!leader && n > 1) leader = c;
       this.stats.spawned++; this.campJoined(s);
     }
@@ -550,13 +560,13 @@ export class Population {
   /* SBX-8 (gmevents.ts): a Game Master event's creature of any species, at a point it can stand on (town ground too, never in a house),
      with its own copy of the species (its name, its event, whether it drops loot). Its spawner (gm:<type>) never fills by itself
      (max 0) and the creature is never saved (pack). */
-  gmAt(type: string, x: number, y: number, o: { ev: string; name: string; loot: boolean; gm: string }): Creature | null {
+  gmAt(type: string, x: number, y: number, o: { ev: string; name: string; loot: boolean; gm: string; hue?: string }): Creature | null {
     const base = Object.prototype.hasOwnProperty.call(this.data.species, type) ? this.data.species[type] : null; if (!base || !this.petStand(x, y)) return null;
     const key = 'gm:' + type; let s = this.spawners.find(v => v.key === key);
     if (!s) { s = { key, type, x, y, r: 0, max: 0, n: 0, next: 0 }; this.spawners.push(s); }
     const d: Species = Object.assign({}, base, { n: o.name || base.n, gmEv: o.ev, gmBy: o.gm, gmLoot: o.loot });
     const c = this.born(s, x, y, Math.floor(this.rng() * 8), x, y, null, undefined, d);
-    c.gm = o.ev; this.stats.spawned++; return c;
+    c.gm = o.ev; if (o.hue && RH.ok(type, o.hue)) c.hue = o.hue; this.stats.spawned++; return c;   // owner 12-19: an event's rare coat
   }
   /* MP-05-10 (game.js tutSpawn): a practice creature of drill `key` for one character, at a point it can stand on (town ground
      too), with the drill's life, name and soft blows. Its spawner never fills by itself (max 0); it is never saved (pack). */
@@ -1176,7 +1186,7 @@ export class Population {
     const keep = !!id && this.host.claimId(this.realmId, id);
     const c = this.born(petSpawner(type), x, y, 0, x, y, null, keep ? id : this.host.actorId(this.realmId, 'mon:' + type));
     if (pet.gr && pet.gr.h) c.max += pet.gr.h;   // toughness it has learned (src/skills.js SK.PET_GROW)
-    c.hp = Math.max(1, Math.min(c.max, hp)); c.pet = pet; c.act = 'following'; return c;
+    c.hp = Math.max(1, Math.min(c.max, hp)); c.pet = pet; c.act = 'following'; if (pet.hue && RH.ok(type, pet.hue)) c.hue = pet.hue; return c;   // owner 12-19: its rare coat
   }
   /* MP-05-06b: a summon called into the world (conjure.ts): its own species (the spell's numbers), its caster as owner */
   conjure(type: string, d: Species, x: number, y: number, pet: PetState, summon: SummonState): Creature | null {
@@ -1315,7 +1325,7 @@ export class Population {
     const lead = (c: Creature) => { const l = c.trip ? c.trip.was.get(c) || null : c.leader; return l && this.creatures.has(l) ? l : null; };   // MP-04-04b: out on a trip, its own pack
     for (const c of this.creatures) { const l = lead(c); if (!c.pet && !c.practice && !c.passing && !c.gm && l && !packNo.has(l)) packNo.set(l, ++n); }
     const list = [...this.creatures].filter(c => !c.pet && !c.practice && !c.passing && !c.gm).map(c => ({ id: c.id, type: c.type, sp: c.sp.key, x: c.s.x, y: c.s.y, hp: c.hp, hx: c.home.x, hy: c.home.y,
-      pack: packNo.get(lead(c) || c) || 0, lead: packNo.has(c), hidden: c.hidden, bag: c.bag ? c.bag.items : undefined }));   // MP-04-04c: the save keeps who lies hidden (the game's flag); MP-05-08b: and a rolled pack (SF-QA-024's bag)
+      pack: packNo.get(lead(c) || c) || 0, lead: packNo.has(c), hidden: c.hidden, bag: c.bag ? c.bag.items : undefined, hue: c.hue }));   // owner 12-19: and a rare coat   // MP-04-04c: the save keeps who lies hidden (the game's flag); MP-05-08b: and a rolled pack (SF-QA-024's bag)
     const timers: Record<string, number> = {};
     for (const s of this.spawners) { const left = Math.ceil(s.next - this.t); if (left > 0) timers[s.key] = left; }
     const camps: Record<string, CampSave> = {};
@@ -1337,7 +1347,7 @@ export class Population {
     if (this.creatures.size) throw new Error('population row: the population is not empty');
     const byKey = new Map(this.spawners.map(s => [s.key, s] as [string, Spawner])), species = this.data.species;
     const res = this.SIM.unpackCreatures(saved.rows, { validType: t => typeof t === 'string' && !!species[t],
-      capOf: k => { const s = typeof k === 'string' ? byKey.get(k) : undefined; return s ? Math.max(s.max, s.nightMax || 0) : 0; }, maxHp: t => species[t].hp });
+      capOf: k => { const s = typeof k === 'string' ? byKey.get(k) : undefined; return s ? Math.max(s.max, s.nightMax || 0) : 0; }, maxHp: t => species[t].hp, validHue: RH.ok });
     const out: Restored = { restored: 0, dropped: res.dropped, why: res.why, owed: 0 };
     away = Number.isFinite(away) && away > 0 ? away : 0;
     /* MP-04-04a: each camp's record, its times moved on by the time away (a row from before camps were saved: fresh records) */
@@ -1360,6 +1370,7 @@ export class Population {
       let h = 0; for (let i = 0; i < r.id.length; i++) h = (h * 31 + r.id.charCodeAt(i)) >>> 0;
       const c = this.born(s, x, y, h % 8, r.hx, r.hy, null, r.id);
       c.hidden = !!r.hidden;   // MP-04-04c
+      if (r.hue) c.hue = r.hue;   // owner 12-19: a rare coat (SIM.unpackCreatures kept only one its kind can wear)
       if (Array.isArray(r.bag)) c.bag = { items: r.bag.filter((it: any) => it && typeof it.id === 'string' && typeof it.sid === 'string'), ver: 0 };   // MP-05-08b: what is left in a rolled pack, never refilled
       c.hp = Math.min(c.max, r.hp); if (c.hp < c.max || Math.hypot(x - r.hx, y - r.hy) > FAR_FROM_HOME) c.state = 'return';   // a hurt creature walks home and heals there, as after any fight; one saved out on a trip walks home (ecoRestore)
       if (s.cp) { s.cp.alive++; s.cp.ever = true; }   // counted back in, not a replenishment (ecology.js ecoRestore)

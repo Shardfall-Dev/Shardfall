@@ -328,6 +328,7 @@ function spawnTick(boot) {
       const d = MON[s.type], px = x + i * .8, py = y + i * .5, ok = canStand({ kind: 'mon' }, px, py);
       const m = addEnt({ kind: 'mon', type: s.type, name: d.n, x: ok ? px : x, y: ok ? py : y, hp: d.hp, max: d.hp, state: 'idle', home: { x, y }, sp: s, sect: rnd(0, 7), ward: d.ward && !d.wardEvery ? d.ward : 0, hidden: d.hideChance && R() < d.hideChance, purse: d.purse ? rnd(d.purse[0], d.purse[1]) : 0 });
       m.fedAt = GT - R() * (ecoP(s.type).sated || 300); s.n++; grp.push(m); ECOS.grid.add(m);
+      if (!boot) { const hue = SF_RAREHUES.roll(SF, s.type, d, Math.random); if (hue) { m.hue = hue; m.name = SF_RAREHUES.name(hue, d.n); } }   // owner 12-19: a respawn may come in a rare coat (shared/rarehues.js; its own dice, so no other roll moves)
       if (s.camp) { const ev = s.camp.spawned(GT); if (ev) { ECOS.replenished++; simEmit('PopulationReplenished', { camp: s.camp.id, species: s.type, x, y, detail: { alive: s.camp.alive, cap: s.camp.cap, state: ev } }); } }
     }
     if (pk) { ECOS.packs.set(pk, grp); for (const m of grp) { m.packId = pk; m.leader = grp[0]; m.ownLeader = grp[0]; } }
@@ -415,7 +416,7 @@ const ecoBag = e => e.pack2 && !(e.carryN > 0) ? e.pack2.items : null;   // the 
 function ecoScanItems(scan) { for (const e of ents) if (ecoSaveable(e)) { const b = ecoBag(e); if (b) b.forEach(scan); } }
 function ecoSave() {
   const camps = {}; for (const [k, c] of ECOS.camps) camps[k] = c.save(); ecoSpawnKeys();
-  const list = []; for (const e of ents) if (ecoSaveable(e)) list.push({ id: e.actorId, type: e.type, sp: e.sp.key, x: e.x, y: e.y, hp: e.hp, hx: e.home ? e.home.x : e.x, hy: e.home ? e.home.y : e.y, pack: e.packId || 0, lead: e.packId && e.leader === e, hidden: e.hidden, purse: e.purse, fedAgo: GT - (e.fedAt ?? GT), bag: ecoBag(e) });
+  const list = []; for (const e of ents) if (ecoSaveable(e)) list.push({ id: e.actorId, type: e.type, sp: e.sp.key, x: e.x, y: e.y, hp: e.hp, hx: e.home ? e.home.x : e.x, hy: e.home ? e.home.y : e.y, pack: e.packId || 0, lead: e.packId && e.leader === e, hidden: e.hidden, purse: e.purse, fedAgo: GT - (e.fedAt ?? GT), bag: ecoBag(e), hue: e.hue });
   return { v: 2, camps, pop: { v: SIM.POP_VERSION, mons: SIM.packCreatures(list) } };
 }
 function ecoLoad(saved) {
@@ -428,13 +429,13 @@ function ecoRestore() {
   const rows = ECO_POP.pending; ECO_POP.pending = null; if (!rows) return false;
   ecoSpawnKeys(); const byKey = new Map(SPAWNS.map(s => [s.key, s]));
   const capOf = k => { const s = byKey.get(k); return s ? Math.max(s.max, s.nightMax || 0) : 0; };
-  const r = SIM.unpackCreatures(rows, { validType: t => !!MON[t], capOf, maxHp: t => MON[t].hp, validItem: it => !!SF.ITEMS[it.id] && Number.isFinite(it.qty) && it.qty > 0 && Number.isFinite(it.uid) && it.uid > 0 });
+  const r = SIM.unpackCreatures(rows, { validType: t => !!MON[t], capOf, validHue: SF_RAREHUES.ok, maxHp: t => MON[t].hp, validItem: it => !!SF.ITEMS[it.id] && Number.isFinite(it.qty) && it.qty > 0 && Number.isFinite(it.uid) && it.uid > 0 });
   ECO_POP.dropped = r.dropped; ECO_POP.why = r.why; if (r.dropped) console.warn('creatures dropped on load', r.why);
   const packs = new Map();
   for (const c of r.list) {
     const s = byKey.get(c.sp), d = MON[c.type]; let x = c.x, y = c.y;
     if (!canStand({ kind: 'mon' }, x, y)) { const at = ecoSpot(s, true); if (!at) { ECO_POP.dropped++; continue; } [x, y] = at; }   // the ground changed under it: back to its spawner
-    const m = addEnt({ kind: 'mon', type: c.type, name: d.n, x, y, hp: c.hp, max: d.hp, state: 'idle', home: { x: c.hx, y: c.hy }, sp: s, sect: rnd(0, 7), ward: d.ward && !d.wardEvery ? d.ward : 0, hidden: c.hidden, purse: c.purse, restoreId: c.id });
+    const m = addEnt({ kind: 'mon', type: c.type, name: d.n, x, y, hp: c.hp, max: d.hp, state: 'idle', home: { x: c.hx, y: c.hy }, sp: s, sect: rnd(0, 7), ward: d.ward && !d.wardEvery ? d.ward : 0, hidden: c.hidden, purse: c.purse, restoreId: c.id, ...(c.hue ? { hue: c.hue, name: SF_RAREHUES.name(c.hue, d.n) } : {}) });
     delete m.restoreId; m.fedAt = GT - c.fedAgo; if (c.bag) { m.pack2 = SF.newContainer('pack', m.actorId); m.pack2.items = c.bag; m.purse = 0; }   /* SF-QA-024: its pack as it was left */ s.n++; ECOS.grid.add(m); if (Math.hypot(x - c.hx, y - c.hy) > 25) m.state = 'return';   // saved out on a patrol or a hunt (v0.53): the trip is over, it walks home
     if (s.camp) { s.camp.alive++; s.camp.ever = true; }   // counted back in, not a replenishment (the camp's own record came with the save)
     if (c.pack) { let g = packs.get(c.pack); if (!g) packs.set(c.pack, g = []); if (c.lead) g.unshift(m); else g.push(m); }

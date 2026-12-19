@@ -146,6 +146,9 @@
    Since build vNEXT (MP-05-07, taming and pets; no version change; the welcome's authoritative.pets says the server does it):
    pet { op: 'tame', nid } starts Animal Taming on a creature (pet { op: 'stop' } or moving ends it); pet { op: 'follow' | 'stay',
    nid? } and pet { op: 'attack', nid?, at } command one of your pets (nid) or all of them (at: the creature to attack);
+   Rare coats (owner 12-19, shared/rarehues.js; no version change): a creature's actor.enter may carry hue (its rare coat; its name already
+   says it), the pets' rows and stable/trade views carry it, a rider's player payload and combat { k: 'ride' } carry rh (the ridden horse's
+   coat), combat { k: 'pet', ph: 'tamed' } carries hue; an older client ignores them and draws the ordinary coat.
    pet { op: 'guard' | 'halt', nid? } (controls C14, shared/petorders.js; no version change): guard, follow you and go for whoever
    attacks you; halt (the window's Stop), drop the target and stand passive until the next order. pet { op: 'release', nid } lets one go. The owner hears combat { k: 'pet', ph: 'taming' | 'stop' | 'failed' | 'tamed' | 'order'
    | 'unseen' | 'balked' | 'released' | 'died', t?, dur?, type?, order?, at?, angry?, msg? }. A pet is a creature (actor.enter kind

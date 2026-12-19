@@ -15,6 +15,7 @@
 import type { Species } from './creatures';
 import { monT2A } from './combat';
 import PO = require('../../../shared/petorders');   // controls C14: what follow / stay / attack / guard / halt mean, shared with the game
+import RH = require('../../../shared/rarehues');   // owner 12-19: rare coats
 
 export const PET = {
   follow: { dx: -.8, dy: .8, near: .8, catchUp: 24 },   // petTick: the spot behind the owner, close enough, the jump to catch up
@@ -27,9 +28,9 @@ export type PetOrder = PO.Order;   // controls C14: + guard (go for whoever atta
 /* pets that grow (src/skills.js SK.PET_GROW, docs/design/PET_TRAINING.md): fighting, defence (tenths of a point), tactics (tenths of a
    percent), toughness (health) */
 export interface Grow { a?: number; d?: number; t?: number; h?: number }
-export interface PetState { owner: string; ownerName: string; row: string; order: PetOrder; tgt: number; ready: number; loyal: number; look?: number; fedAt?: number; pack?: any[]; bondAt?: number; bonded?: boolean; gr?: Grow; grAt?: Record<string, number> }   // gr / grAt: what it has learned and when each line last learned (SK.PET_GROW)   // SBX-14: bondAt, the world time its bond began (now − the row's bond); bonded   // UOR-5b: pack, a pack animal's own items   // MP-05-07b: fedAt, world time of its last meal (unset: now)
+export interface PetState { owner: string; ownerName: string; row: string; order: PetOrder; tgt: number; ready: number; loyal: number; look?: number; fedAt?: number; pack?: any[]; bondAt?: number; bonded?: boolean; gr?: Grow; grAt?: Record<string, number>; hue?: string }   // gr / grAt: what it has learned and when each line last learned (SK.PET_GROW)   // SBX-14: bondAt, the world time its bond began (now − the row's bond); bonded   // UOR-5b: pack, a pack animal's own items   // MP-05-07b: fedAt, world time of its last meal (unset: now)
 /* the saved row (the offline save's pets[] entry, by actor id): kept on the character, at most PET.max */
-export interface PetRow { id: string; type: string; hp: number; order: PO.SavedOrder; x: number; y: number; loyal: number; fedAgo?: number; pack?: any[]; rd?: 1; bond?: number; bd?: 1; gh?: 1; gr?: Grow }   // gr: what it has learned (src/skills.js SK.PET_GROW)   // SBX-14: bond, seconds in the world with its owner; bd, bonded; gh, its spirit (dead, out of the world, still a follower)   // UOR-5c: rd, the horse its owner rides (out of the world, still a follower)   // UOR-5b: pack, a pack animal's items (saved here, in the same write as the character's items)   // MP-05-07b: fedAgo, seconds in the world since its last meal (the offline save's fedAgo)
+export interface PetRow { id: string; type: string; hp: number; order: PO.SavedOrder; x: number; y: number; loyal: number; fedAgo?: number; pack?: any[]; rd?: 1; bond?: number; bd?: 1; gh?: 1; gr?: Grow; hue?: string }   // hue: a rare coat (owner 12-19, shared/rarehues.js), kept for life   // gr: what it has learned (src/skills.js SK.PET_GROW)   // SBX-14: bond, seconds in the world with its owner; bd, bonded; gh, its spirit (dead, out of the world, still a follower)   // UOR-5c: rd, the horse its owner rides (out of the world, still a follower)   // UOR-5b: pack, a pack animal's items (saved here, in the same write as the character's items)   // MP-05-07b: fedAgo, seconds in the world since its last meal (the offline save's fedAgo)
 
 /* the chance a failed attempt angers the beast (MON.bite: src/game.js for the rat, boar, hound, snapper and spider, src/ecology.js for
    the bear; the others never turn on a tamer). Not in the exported species, so kept here. */
@@ -80,7 +81,7 @@ export function cleanRows(SF: any, species: Record<string, Species>, rows: unkno
       fedAgo: Number.isFinite(ago) && ago > 0 ? Math.min(Math.round(ago), SF.SK.LOYALTY.max * SF.SK.LOYALTY.step) : 0,
       ...(isPackBeast(SF, r.type) ? { pack: cleanPack(SF, r.pack) } : {}),
       ...(r.rd === 1 && r.gh !== 1 && SF.SK.rideable && SF.SK.rideable(r.type) && !out.some(o => o.rd) ? { rd: 1 as const } : {}),   // UOR-5c: one ridden horse at most
-      ...bondOf(SF, bond, r.bd, r.gh), ...(gr ? { gr } : {}) });
+      ...bondOf(SF, bond, r.bd, r.gh), ...(gr ? { gr } : {}), ...(RH.ok(r.type, r.hue) ? { hue: r.hue } : {}) });   // owner 12-19: a rare coat (an unknown one is read as none)
     if (out.length >= petLimit(SF)) break;
   }
   return out;
@@ -164,7 +165,7 @@ export const hasCrook = (ch: any) => !!((ch.equip && ch.equip.weapon && ch.equip
 /* ---------- UOR-5a: stables (docs/design/STABLES.md; the rules are src/skills.js SK.STABLE, the offline game's src/stables.js) ----------
    A stabled pet is a row of the same column (game.characters.pets) with st: the real time (ms) it went in. It is not in the world
    and not a follower; any stablemaster (a keeper whose role is 'stable') gives it back. */
-export interface StabledRow { id: string; type: string; hp: number; st: number; name?: string; bond?: number; bd?: 1; gr?: Grow }   // SBX-14: a stabled pet keeps its bond (and what it has learned)
+export interface StabledRow { id: string; type: string; hp: number; st: number; name?: string; bond?: number; bd?: 1; gr?: Grow; hue?: string }   // SBX-14: a stabled pet keeps its bond (and what it has learned)
 export function cleanStabled(SF: any, species: Record<string, Species>, rows: unknown, live: { id: string }[] = []): StabledRow[] {
   const out: StabledRow[] = []; if (!Array.isArray(rows)) return out; const seen = new Set<string>(live.map(r => r.id));
   for (const r of rows as any[]) {
@@ -172,7 +173,7 @@ export function cleanStabled(SF: any, species: Record<string, Species>, rows: un
     const d = species[r.type]; if (!d || tameMin(SF, r.type) === null) continue;
     const hp = Number(r.hp), st = Number(r.st); if (!(hp > 0) || !Number.isFinite(st) || st < 0) continue;
     seen.add(r.id); const b = bondOf(SF, Number(r.bond), r.bd, undefined), gr = SF.SK.growClean(r.gr, d) as Grow | null;
-    out.push({ id: r.id, type: r.type, hp: Math.min(d.hp + ((gr && gr.h) || 0), Math.ceil(hp)), st: Math.round(st), ...(b.bond ? { bond: b.bond } : {}), ...(b.bd ? { bd: 1 as const } : {}), ...(gr ? { gr } : {}) });
+    out.push({ id: r.id, type: r.type, hp: Math.min(d.hp + ((gr && gr.h) || 0), Math.ceil(hp)), st: Math.round(st), ...(b.bond ? { bond: b.bond } : {}), ...(b.bd ? { bd: 1 as const } : {}), ...(gr ? { gr } : {}), ...(RH.ok(r.type, r.hue) ? { hue: r.hue } : {}) });
     if (out.length >= SF.SK.STABLE.cap) break;
   }
   return out;
