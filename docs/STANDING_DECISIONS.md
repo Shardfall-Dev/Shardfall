@@ -318,6 +318,26 @@ The owner, on macroing and the old game's "8x8": "Well uo never banned for mafro
 
 So: macroing stays allowed. A skill over 10.0 gains at most 3 times in one 8 m square in 5 minutes, then that skill learns nothing more in that square until the oldest gain is 5 minutes old; walking or sailing to another square teaches again (a ship's deck carries its people through the squares). Weapon skills, Tactics, Parrying and the crafts are never limited, nor anyone the game cannot place. Each character's first hour of play each day (the keen hour; offline the local day, online the realm's UTC day) triples the chance of a gain, never its size. Neither is saved: the save format is unchanged. Rules `SF.SK.MACRO` and `SF.SK.POWER` in `src/skills.js`; design `docs/design/GAIN_SQUARES.md`.
 
+## Rare-coloured animals (owner, 2026-12-19)
+
+The owner, testing a tamer: "we should add some rare colours of animal, very small chance to spawn after kill. Like sick colored horse or other animal, could be good for trade", and "No its not pokemon, rare spawn".
+
+So: a respawn of a tameable animal comes in a rare coat one time in a thousand (`SF_RAREHUES.CHANCE`, `shared/rarehues.js`), from a few original coats per kind; it is named for its coat and keeps it for life (taming, stables, riding, bonding, trade). It is cosmetic only: never a stat, loot or price change, and never a catalogue or collection mechanic. Game Masters may raise one as an event prize. Design `docs/design/RARE_HUES.md`.
+
+The owner, same night: "Make grade of rare horses. Make horse half transparent ultra rare etc." So rare coats come in three grades (rare 80 %, very rare 18 %, ultra rare 2 % of rare respawns, about 1 in 50,000 respawns); the ultra-rare coat is **spectral**, drawn half see-through, open to every tameable kind. Still cosmetic only.
+
+## Pet deeds and pet quality (owner, 2026-12-19)
+
+The owner: "A potem sprzedaz, rozmowa dwoch graczy i przekazanie deed na horse... Wlasnie, mamy deed na horse?"; "a jak sprawdzisz deed na konia czy kazde inne zwierze powinien powiedziec jakie ma staty i skille. Skoro staty rosna tylko o 20% max, powinne byc mozliwosc szukania zwierzaka z wyzszymi statami przez animal lore. Ordinary, weak, etc, z 8 roznych. a b rzadki legendary."; "Tak ale te weak do legendary to oczywiscie skille wyjsciowe ktore mozna potem podniesc o 20%".
+
+So: a stablemaster writes a tradeable pet deed for a stabled pet, and any stable gives the animal back to whoever holds it. Every tameable animal is born to one of eight grades (Weak to Legendary) that set a tamed pet's starting numbers, and training adds up to 20 % on top. Animal Lore and the deed show the grade and the numbers. The numbers and the calls taken while the owner slept are in `docs/design/PET_QUALITY.md` and `docs/design/PET_DEEDS.md`.
+
+## Action bars, Space and double-click (owner, 2026-12-19)
+
+The owner: "we need more action bars", "Like in Wow, u can choose one two three, horizontal or vertical", "In bar settings u can choose which one and what pacing and what size", "then move around"; "Space is current skills chosen on bar, not only attack."; "And double click to attack must work, double click to loot, double click to talk etc."
+
+So: besides the main bar there are up to three more bars of twelve (bars 2 to 4), each shown or hidden, horizontal or vertical, with its own size and spacing, and every bar can be moved anywhere (Move bars). Their slots are kept with the character like the main bar's; their keys start unbound. Space uses the bar action that is waiting for its target on the current selection, and is Attack otherwise. A double-click on the world attacks a creature, talks to a person beside you (further away: their paper doll), attacks a person in war mode (the law asks first for an innocent) and opens remains; in the backpack it uses food, potions and bandages. A single click is unchanged.
+
 ## Every item can lie on the ground; rare finds (owner, 2026-12-19)
 
 Owner, 2026-12-19 01:16 UTC, word for word: "Ok jeszcze jedna rzecz, w UO mozna bylo wszystko wszedzie klasc i zostawalo. Musimy

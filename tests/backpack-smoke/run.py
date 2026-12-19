@@ -92,8 +92,10 @@ with sync_playwright() as p:
     pg.evaluate("() => __SF.tuSheetClose()"); pg.evaluate("__SF.ACT.bag()"); pg.wait_for_timeout(100)
     pg.click(cell('Iron chainmail tunic')); pg.click(cardbtn('Identify')); pg.wait_for_timeout(100)
     check(not errs, 'Identify (Item Identification) runs without errors', errs)
-    pg.evaluate("__SF.ACT.bag()"); pg.click(cell('Roast meat')); pg.click(cell('Roast meat')); pg.wait_for_timeout(100)
-    check(pg.evaluate(CARD) is None, 'clicking the selected tile again closes the card')
+    pg.evaluate("__SF.ACT.bag()"); pg.click(cell('Roast meat')); pg.wait_for_timeout(500); pg.click(cell('Roast meat')); pg.wait_for_timeout(100)
+    check(pg.evaluate(CARD) is None, 'clicking the selected tile again (a second, slower click) closes the card')
+    pg.wait_for_timeout(500); meat = pg.evaluate("__SF.SF.count(__SF.P.pack, 'cookedmeat')"); pg.dblclick(cell('Roast meat')); pg.wait_for_timeout(150)   # owner 2026-12-19: a double-click uses food, potions and bandages
+    check(pg.evaluate("__SF.SF.count(__SF.P.pack, 'cookedmeat')") == meat - 1 and pg.evaluate(CARD) is None, 'a double-click on food eats one and leaves no card open', [meat, pg.evaluate("__SF.SF.count(__SF.P.pack, 'cookedmeat')"), pg.evaluate(CARD)])
     pg.evaluate("__SF.save()"); SAVE['raw'] = pg.evaluate("localStorage.getItem('shardfall.save.v1')")
     check(not errs, 'no page errors on desktop', errs); ctx.close()
 

@@ -1,6 +1,6 @@
 # QA PR #708 (docs/qa/2026-12-18-player-experience-iii.md), QA-19 to QA-22, played in the real built page with the player's own
 # mouse and keys. Page state is read to check what happened; the only state set is where a character stands for the shop check
-# (QA-20) and holding one townsman still so the click lands on him.
+# (QA-20), holding one townsman still so the click lands on him, and keeping other walkers out of reach of that spot.
 #   QA-19 the target card's own button (Talk / Trade / Mine …) acts on the selected target only: out of reach it says so and never
 #         binds the shrine, opens a door or gathers something else; in reach it talks; E keeps its contextual meaning.
 #   QA-20 the Sell tab never offers starter gear (it says why), sells what it offers, and the sale and the list read one rule.
@@ -35,6 +35,10 @@ with sync_playwright() as p:
     def hold(pg, rx):   # keep one townsman where he is, so the mouse can find him (his schedule would walk him off)
         return pg.evaluate("""rx => { const e = __SF.ents.find(e => e.kind === 'npc' && !e.gone && new RegExp(rx).test(e.name || '')); if (!e) return null;
           const x = e.x, y = e.y; e.speed = 0; clearInterval(window.__qh); window.__qh = setInterval(() => { e.x = x; e.y = y; e.path = null; e.dest = null; e.speed = 0; }, 20); window.__qe = e; return e.name; }""", rx)
+    def clear_walkers(pg):   # keep other townsfolk out of reach of the QA spot: one passing by made E and Talk pick her (CI, 2026-12-19)
+        pg.evaluate("""() => { clearInterval(window.__qc); window.__qc = setInterval(() => { const S = __SF, P = S.P;
+          for (const e of S.ents) { if (e === __qe || e.kind !== 'npc' || e.gone) continue; const dx = e.x - P.x, dy = e.y - P.y, d = Math.hypot(dx, dy);
+            if (d < 6) { const k = 6.5 / (d || 1); e.x = P.x + (d ? dx : 1) * k; e.y = P.y + (d ? dy : 0) * k; e.path = null; e.dest = null; } } }, 20); }""")
     def click_ent(pg):
         s = pg.evaluate("() => { const s = __SF.screenOf(__qe); return [s.x, s.y - 26]; }"); pg.mouse.click(s[0], s[1]); pg.wait_for_timeout(250)
     sel = lambda pg: pg.evaluate("() => __SF.P.sel && __SF.P.sel.name")
@@ -48,7 +52,7 @@ with sync_playwright() as p:
 
     # ---------- QA-19: Talk on a guard out of reach beside the shrine ----------
     pg = start('tamer', 'Tam')
-    nm = hold(pg, 'Perrin'); click_ent(pg)
+    nm = hold(pg, 'Perrin'); clear_walkers(pg); click_ent(pg)
     card = pg.evaluate("() => { const t = document.getElementById('tgt'); return t && !t.hidden ? [t.querySelector('.tf-n').textContent, (t.querySelector('[data-a=tact]') || {}).textContent] : null; }")
     check(sel(pg) == nm and card and card[1] == 'Talk', 'a click selects ' + str(nm) + '; the card offers Talk', [sel(pg), card])
     d0, near = dist(pg), pg.evaluate("() => { const P = __SF.P; return Math.min(...__SF.SHRINES.map(s => Math.hypot(s.x + .5 - P.x, s.y + .5 - P.y))); }")
