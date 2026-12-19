@@ -1016,7 +1016,7 @@ test('SBX-1c rules: heights step and stop at the floor and the top; fine steps; 
   const it = { id: 'dagger', fr: 1, fz: .8 }; F.unplace(it); assert.deepEqual(it, { id: 'dagger' }, 'released: no height, no mirroring');
   const ch = { id: 'fn_chair', fr: 2, fz: .3 }; F.unplace(ch); assert.deepEqual(ch, { id: 'fn_chair', fr: 2 }, 'furniture keeps its facing');
 });
-test('SBX-1c: the owner raises a lock down to a table's height and nudges it finely; those inside see its height; saved; a friend may not; released it has no height', async () => {
+test('SBX-1c: the owner raises a lock down to table height and nudges it finely; those inside see its height; saved; a friend may not; released it has no height', async () => {
   const env = await stored(60); const { w, a, h, s, store, out } = env; inside(w, a, s);
   const f = hjoin(w, 'Pal', s.st.x, s.st.y); h.lists.friends.push('Pal'); inside(w, f, s);
   const table = giveItem(a, 'fn_table'), dagger = giveItem(a, 'dagger');
