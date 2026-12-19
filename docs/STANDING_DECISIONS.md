@@ -331,3 +331,12 @@ The owner, same night: "Make grade of rare horses. Make horse half transparent u
 The owner: "A potem sprzedaz, rozmowa dwoch graczy i przekazanie deed na horse... Wlasnie, mamy deed na horse?"; "a jak sprawdzisz deed na konia czy kazde inne zwierze powinien powiedziec jakie ma staty i skille. Skoro staty rosna tylko o 20% max, powinne byc mozliwosc szukania zwierzaka z wyzszymi statami przez animal lore. Ordinary, weak, etc, z 8 roznych. a b rzadki legendary."; "Tak ale te weak do legendary to oczywiscie skille wyjsciowe ktore mozna potem podniesc o 20%".
 
 So: a stablemaster writes a tradeable pet deed for a stabled pet, and any stable gives the animal back to whoever holds it. Every tameable animal is born to one of eight grades (Weak to Legendary) that set a tamed pet's starting numbers, and training adds up to 20 % on top. Animal Lore and the deed show the grade and the numbers. The numbers and the calls taken while the owner slept are in `docs/design/PET_QUALITY.md` and `docs/design/PET_DEEDS.md`.
+
+## Rare drops are prestige, never power (owner, 2026-12-19)
+
+Owner, 2026-12-19 01:30 UTC (Polish, in short): plan a big set of rare drops; "not drops that conquer the world" but many house
+decorations, clothes the tailor cannot make, and splendid cloaks; cloaks were an important part of the old game; people must keep
+farming, so some items are super rare, some ultra rare, some only rare; different spawns, different monsters, different NPCs,
+different drops. So rares carry no stat or power, are never made or sold by a keeper, and come in three tiers (rare, very rare,
+ultra rare) from per-family, per-region, per-NPC and per-dungeon-depth tables. Plan and the calls taken while the owner was away:
+`docs/design/RARE_DROPS_PLAN.md`.

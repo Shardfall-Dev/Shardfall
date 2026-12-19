@@ -95,7 +95,7 @@ test('tamed it keeps its coat: the row, the payload, the stables and a new sessi
     if (!p.stand(x, y) || !COL.canStand(T.world, x + 1.5, y) || !p.los(x, y, x + 1.5, y)) continue;
     c = p.spawnAt(s.key, x, y); a = join(w, 'Dorna', x + 1.5, y);
   }
-  assert.ok(c && a); c!.hue = 'ghostly'; setSkill(a!, 'animaltaming', 120); setSkill(a!, 'animallore', 120); (w as any).crng = () => 0; (w as any).rng = () => 0;
+  assert.ok(c && a); c!.hue = 'ghostly'; setSkill(a!, 'animaltaming', 120); setSkill(a!, 'animallore', 120); (w as any).crng = () => 0;
   assert.equal(w.creaturePayload(c!).name, 'pale ghostly horse'); assert.equal((w.creaturePayload(c!) as any).hue, 'ghostly');
   assert.equal(w.pet(a!.characterId, { op: 'tame', nid: c!.nid }), null); ticks(w, SF.TAME.time + .3);
   assert.ok(c!.pet, 'tamed'); assert.equal(c!.pet!.hue, 'ghostly'); assert.equal(a!.pets![0].hue, 'ghostly');
@@ -146,7 +146,7 @@ test('a Game Master\'s event animal in a rare coat may be tamed, and then leaves
   const g = w.gmEvents.spawn((e as any).v, { type: 'horse', count: 1, name: '', x: at!.x, y: at!.y, loot: false, gm: 'gm-acc', hue: 'gilded' }); assert.ok(g.ok);
   const c = (g as any).v.members[0] as Creature; assert.equal(c.hue, 'gilded');
   const plain = w.gmEvents.spawn((e as any).v, { type: 'horse', count: 1, name: '', x: at!.x, y: at!.y, loot: false, gm: 'gm-acc' }); assert.ok(plain.ok);
-  const a = join(w, 'Dorna', c.s.x + 1.5, c.s.y); setSkill(a, 'animaltaming', 120); setSkill(a, 'animallore', 120); (w as any).crng = () => 0; (w as any).rng = () => 0;
+  const a = join(w, 'Dorna', c.s.x + 1.5, c.s.y); setSkill(a, 'animaltaming', 120); setSkill(a, 'animallore', 120); (w as any).crng = () => 0;
   assert.match(String(w.pet('Dorna', { op: 'tame', nid: (plain as any).v.members[0].nid })), /cannot be tamed/, 'an ordinary event creature is never a pet');
   assert.equal(w.pet('Dorna', { op: 'tame', nid: c.nid }), null); ticks(w, SF.TAME.time + .3);
   assert.ok(c.pet); assert.equal(a.pets![0].hue, 'gilded');

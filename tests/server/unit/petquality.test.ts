@@ -80,7 +80,7 @@ test('tamed: its grade sets its health and numbers, Animal Lore names it, and it
     if (!p.stand(x, y) || !COL.canStand(T.world, x + 1.5, y) || !p.los(x, y, x + 1.5, y)) continue;
     c = p.spawnAt(s.key, x, y); a = join(w, 'Dorna', x + 1.5, y);
   }
-  assert.ok(c && a); c!.q = 6; setSkill(a!, 'animaltaming', 120); setSkill(a!, 'animallore', 120); (w as any).crng = () => 0; (w as any).rng = () => 0;
+  assert.ok(c && a); c!.q = 6; setSkill(a!, 'animaltaming', 120); setSkill(a!, 'animallore', 120); (w as any).crng = () => 0;
   assert.equal(w.pet(a!.characterId, { op: 'lore', nid: c!.nid }), null);
   const lore = [...out].reverse().find(m => m[0] === a && m[1] === 'combat' && m[2].ph === 'lore')![2];
   assert.match(lore.grade, /^Exceptional \(\+12 %/); assert.equal(lore.base.hp, Math.round(DATA.species.horse.hp * 1.12));

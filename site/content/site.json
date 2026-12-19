@@ -4,5 +4,7 @@
   "launch": "",
   "wiki": "wiki/",
   "play": "play/",
-  "old_site": "launch/"
+  "old_site": "launch/",
+  "analytics": { "cloudflareToken": "1a0560e1cc5b40bdbf3de5ed3b7a3921" },
+  "verification": { "google": "", "googleFile": "google27a793190939e4e1.html", "bing": "" }
 }
