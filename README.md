@@ -29,6 +29,14 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 - Characters made before this keep what they have. A cloak costs little at any provisioner.
 - Tests: `tests/creation.test.js` (kit), `tests/server/unit/adapter.test.ts` (online starter item in the cloak slot), `tests/creation-smoke/run.py` (preview drawn crimson, world figure in crimson after Begin). Before/after: docs/qa/img/2026-12-19-creator-cloak.jpg.
 
+## vNEXT — A UO-style back cape, worn over everything
+
+- Owner 2026-12-19: the hooded cloak covers the whole body, so a shirt or armour could not show under it. The new **cape** (item `cape`, Tailoring 12) hangs from the shoulders down the back, over normal clothes and armour; the hooded `cloak` stays its own item.
+- Art, no Ludo: modelled in Blender from the body (`make_gear_piece.py cape`, draped over the mesh, skinned to the spine and pelvis) and rendered for both bodies in every world clip (Idle, Walk, Run, the war and attack clips, Cast, Hit, Death for corpses, Ride and RideRun), 8 directions, as one neutral grey sheet (`cape_cape`). The paper doll v2 has its own `cape_cape` layer behind the body.
+- Dye: `src/cape.js` tints the grey sheet to the item's dye, else to the cloak colour picked in the creator, keeping the folds. Dye books dye a cape like any cloth cloak.
+- The creator's cloak pick now gives a cape (offline and online starter item); characters made before keep their hooded cloak.
+- Tests: `tests/cape-smoke/run.py` (new CI line), `tests/creation.test.js`, `tests/server/unit/adapter.test.ts`, `tests/creation-smoke/run.py`; `tests/hero3d-smoke/run.py` now serves with threads (sheets dropped on Windows).
+
 ## vNEXT — Player experience QA III fixes (PR #708: QA-19 to QA-22)
 
 - **The target card's button acts on that target only.** Talk, Trade, Bank, Loot, Mine, Chop, Fish and Gather on the card used to run the contextual Interact: with the person out of reach it could bind the shrine, open a door or gather something else beside you. Now out of reach or out of sight it says "Walk up to … first" (or "Move closer") and does nothing else, offline and online. E keeps its contextual meaning.

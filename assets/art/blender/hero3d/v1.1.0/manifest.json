@@ -357,6 +357,9 @@
  "belts": {
   "belt": "belt"
  },
+ "capes": {
+  "cape": "cape"
+ },
  "shields": {
   "metal_shield": "metal_shield",
   "heater_shield": "heater_shield",
@@ -493,6 +496,25 @@
     "WarWalk"
    ],
    "belt_belt": [
+    "Bash1h",
+    "Bow",
+    "Cast1h",
+    "Crossbow",
+    "Death",
+    "Hit",
+    "Idle",
+    "Polearm",
+    "Ride",
+    "RideRun",
+    "Run",
+    "Slash1h",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarRun",
+    "WarWalk"
+   ],
+   "cape_cape": [
     "Bash1h",
     "Bow",
     "Cast1h",
@@ -2651,6 +2673,25 @@
   },
   "female": {
    "belt_belt": [
+    "Bash1h",
+    "Bow",
+    "Cast1h",
+    "Crossbow",
+    "Death",
+    "Hit",
+    "Idle",
+    "Polearm",
+    "Ride",
+    "RideRun",
+    "Run",
+    "Slash1h",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarRun",
+    "WarWalk"
+   ],
+   "cape_cape": [
     "Bash1h",
     "Bow",
     "Cast1h",
