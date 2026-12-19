@@ -1,0 +1,120 @@
+{
+ "slug": "taming-01-the-spectral-horse",
+ "series": "taming",
+ "pillar": "Taming will be huge",
+ "phase": "a",
+ "title": "The Spectral Horse: ultra rare taming — Anniabreen Online",
+ "hook": "One in a thousand.",
+ "fps": 30,
+ "seed": 5,
+ "landView": {
+  "w": 1280,
+  "h": 720,
+  "dsf": 1.5
+ },
+ "vertView": {
+  "w": 720,
+  "h": 1280,
+  "dsf": 1.5
+ },
+ "truth": [
+  "B6"
+ ],
+ "music": {
+  "cue": "s2-wilds-night",
+  "start": 0,
+  "gain": 0.5
+ },
+ "voice": {
+  "name": "am_michael",
+  "speed": 0.93
+ },
+ "lines": [
+  {
+   "at": 0.5,
+   "text": "One respawn in a thousand comes in a rare coat."
+  },
+  {
+   "at": 4.5,
+   "text": "Sickly green. Ember red. Frost blue. And the rarest of all, the spectral horse."
+  },
+  {
+   "at": 11.0,
+   "text": "Check it with Animal Lore. Ultra rare."
+  },
+  {
+   "at": 15.5,
+   "text": "Then tame it. It keeps its coat for life."
+  }
+ ],
+ "shots": [
+  {
+   "id": "hunt",
+   "from": "figure-tamer",
+   "loadout": "tamer-green",
+   "at": [
+    700,
+    830
+   ],
+   "hour": 18.4,
+   "zoom": 1.3,
+   "vzoom": 1.3,
+   "hud": true,
+   "staged": "Skill raised and the rare horse placed with the GM spawn in a test build.",
+   "settle": 40,
+   "pre": [
+    "(()=>{const S=__SF,P=S.P,k=P.sk||P.skills;k.animaltaming.v=1000;if(k.animallore)k.animallore.v=1000;P.hotbar=[{k:'act',id:'tame'},{k:'act',id:'lore'},null,null,null,null,null,null,null,null,null,null];S.abRefresh();S.kbAssign('slot:1','z');S.kbAssign('slot:2','x')})()"
+   ],
+   "spawn": [
+    {
+     "type": "horse",
+     "dx": 2.3,
+     "dy": 0.7,
+     "hostile": false
+    }
+   ],
+   "post": [
+    "(()=>{const S=__SF,P=S.P,m=S.ents.find(e=>e.id===window.__sp[0]);m.hue='spectral';m.name='spectral horse';for(const e of S.ents.slice())if(e.kind==='mon'&&e!==m&&Math.hypot(e.x-P.x,e.y-P.y)<22)S.rmEnt?S.rmEnt(e):(e.x=-999);const fx=m.x,fy=m.y;window.__pin=setInterval(()=>{if(m.kind!=='pet'){m.x=fx;m.y=fy;m.state='';m.target=null;m.vx=0;m.vy=0}},50)})()"
+   ],
+   "seconds": 24,
+   "beats": [
+    {
+     "at": 8.5,
+     "js": "(()=>{const S=__SF,m=S.ents.find(e=>e.id===window.__sp[0]);S.P.sel=m})()"
+    },
+    {
+     "at": 9.5,
+     "press": "x"
+    },
+    {
+     "at": 15.0,
+     "press": "z"
+    }
+   ]
+  }
+ ],
+ "thumb": {
+  "shot": "hunt",
+  "t": 9.0,
+  "text": "1 in 1000"
+ },
+ "end": {
+  "line": "Coming soon™",
+  "sub": "Visit anniabreen.com",
+  "seconds": 3
+ },
+ "copy": {
+  "youtube_title": "The Spectral Horse: taming an ultra rare coat | Anniabreen Online",
+  "short_title": "One in a thousand. #AnniabreenOnline",
+  "description": "In Anniabreen Online one respawn in a thousand comes in a rare coat. Check the grade with Animal Lore, then tame it. It keeps its coat for life. Filmed in the game (staged scene: the rare horse was placed with the GM spawn in a test build). Narration is a synthetic voice. Coming soon™. Visit anniabreen.com.",
+  "caption": "One respawn in a thousand comes in a rare coat. A spectral horse: ultra rare. Tame it and it keeps its coat for life. Anniabreen Online, a classic isometric sandbox MMORPG in your browser. Coming soon™.",
+  "post": "A spectral horse, the rarest coat. Filmed in the game.",
+  "hashtags": [
+   "#AnniabreenOnline",
+   "#MMORPG",
+   "#sandbox",
+   "#taming",
+   "#rare"
+  ]
+ }
+}
