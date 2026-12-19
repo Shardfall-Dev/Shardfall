@@ -4,6 +4,13 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Cheaper socket sends on a busy server
+
+- **Busy-realm send pacing** (`SEND_PACE` in `server/src/realtime/gateway.ts`): a CPU profile of a 200-bot run shows the tick's send is ~88 % the kernel's one socket write per player per tick, so only fewer writes make it cheaper. With 100 or more connections, a connection whose queue holds nothing but `state` (movement, its own place) is written every second tick (half the players on even ticks, half on odd), both states in one write; anything else (a hit, a word, an enter or leave) goes out that tick, and replies still go at once. Nothing is dropped or reordered. Local 200 bots, same run with pacing switched on and off: 192 → 113 writes a tick, send 2.05 → 1.71 ms. Below 100 players nothing changes. `/api/metrics` realtime `paceHeld` counts the held writes.
+- The online client places other bodies' moves by the server tick they were made in (`owStamp` in `src/online.js`), so two states arriving together still play back 50 ms apart.
+- Load reports: a window's `systemsMsPerTick` is now measured over the window. It was the average since the server started (the login ramp included), which made a steady 200-player tick look ~20 % larger than its systems ("time outside the systems").
+- Tests: `tests/server/net-order.test.ts` (pacing keeps order, holds at most a tick, never holds other messages), `tests/server/unit/load-verdict.test.ts`.
+
 ## vNEXT — Rare-coloured animals, pet deeds and pet quality grades
 
 - **Rare coats** (owner request 12-19, "rare spawn, not pokemon"): when a spawner brings a tameable animal back after a kill or a taming, one time in a thousand it comes in one of its kind's 2-4 rare coats (pale ghostly, sickly green, ember red, frost blue, shadow black, gilded, dusk violet), named for it ("a pale ghostly horse") and drawn in it. Tamed, it keeps the coat for life: pet save, stables, riding, bonding and revival, and the secure trade window, offline and online. Cosmetic only. Rules in `shared/rarehues.js` (new, shared with the server), design `docs/design/RARE_HUES.md`, wiki Taming page.

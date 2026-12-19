@@ -84,7 +84,7 @@ import { addrPrefix } from '../ops/addr';   // IPv6 by its /64 (anticheat audit 
 
 interface Conn {
   id: number; socket: WebSocket; sessionId: string; sessionToken: string; accountId: string; characterId: string | null; realmId: string | null; joining: string | null;
-  seq: number; alive: boolean; tokens: number; lastRefill: number; violations: number; outbox: string[]; outboxBytes: number; closed: boolean; noGrace: boolean; leaving?: boolean; log: any; resyncAt?: number; resyncWait?: ReturnType<typeof setTimeout> | null;
+  seq: number; alive: boolean; tokens: number; lastRefill: number; violations: number; outbox: string[]; outboxBytes: number; urgent: boolean; closed: boolean; noGrace: boolean; leaving?: boolean; log: any; resyncAt?: number; resyncWait?: ReturnType<typeof setTimeout> | null;
   openedAt: number; bytesIn: number; bytesOut: number; msgsOut: number;   // traffic of this connection, for the health metrics
   ip: string; helloTimer: NodeJS.Timeout | null;                            // admission (MP-01-03)
 }
@@ -125,6 +125,14 @@ export const HOUSE_PASS = { everyMs: 3_600_000, firstMs: 60_000 };   // MP-08h-0
 export const VALUE = { maxWaiting: 8, rememberIds: 64, rememberMs: 10 * 60_000, retryMs: 1000, retryMaxMs: 15_000,
   retryKeyMin: 16 };   // a request id this long (a UUID, a random token) is a retry key, remembered across reconnects; shorter ids are per-connection labels
 const SAVING = 'The server is still saving your last change. Try again in a moment.';
+/* tick cost at 200 players (2026-12-19): nearly all of the send is the kernel's one socket write per connection per tick (CPU profile:
+   writev ~88 %, ws framing and encoding a few %), so only fewer writes make it cheaper. With busyAt or more connections open, a
+   connection whose queue holds nothing but 'state' (bodies moving, its own place) is written every second tick, half of them on even
+   ticks and half on odd (by connection id), its two states going out together in one write; anything else queued (a hit, a word, an
+   enter or leave, a reply) is written that same tick, and messages sent at once (replies, welcome, kicks) go at once as before. Every
+   state still leaves and in order (seq), at most one tick late; the client places moves by their server tick (src/online.js
+   owStamp), so movement drawn 120 ms behind stays as smooth. Below busyAt every connection is written every tick, as before. */
+export const SEND_PACE = { busyAt: 100 };
 type Outcome = 'queued' | 'pending' | 'saved' | 'unsaved';
 interface Link { a: Actor; b: Actor; refused?: boolean }   // refused: MP-08h-06, the database refused a house in it and the world put the trade back   // MP-06-02: the two traders of a completed trade, until it is in the database
 interface ValueState { busy: boolean; waiting: Array<() => void>; failed: boolean; awaiting: { id?: string; what: string }[]; seen: Map<string, { o: Outcome; what: string; at: number }> }
@@ -134,6 +142,7 @@ export class Gateway implements PageWorld, GuideWorld {
   private conns = new Set<Conn>();
   private presence = new Map<string, Entry>();
   private nextId = 1;
+  private paceHeld = 0;   // SEND_PACE: connection writes put off to the next tick
   private heartbeat: NodeJS.Timeout | null = null;
   private sessionCheck: NodeJS.Timeout | null = null;
   private saver: NodeJS.Timeout | null = null;
@@ -758,7 +767,7 @@ export class Gateway implements PageWorld, GuideWorld {
   private open(socket: WebSocket, req: FastifyRequest) {
     if (this.fenced) { try { socket.close(P.CLOSE.TRY_LATER, 'server moving'); } catch { /* closing */ } return; }
     const c: Conn = { id: this.nextId++, socket, sessionId: req.sess!.id, sessionToken: req.sessToken!, accountId: req.sess!.account_id, characterId: null, realmId: null, joining: null,
-      seq: 0, alive: true, tokens: BUCKET, lastRefill: Date.now(), violations: 0, outbox: [], outboxBytes: 0, closed: false, noGrace: false, log: this.log.child({ conn: 0 }), openedAt: Date.now(), bytesIn: 0, bytesOut: 0, msgsOut: 0,
+      seq: 0, alive: true, tokens: BUCKET, lastRefill: Date.now(), violations: 0, outbox: [], outboxBytes: 0, urgent: false, closed: false, noGrace: false, log: this.log.child({ conn: 0 }), openedAt: Date.now(), bytesIn: 0, bytesOut: 0, msgsOut: 0,
       ip: req.ip, helloTimer: null };
     c.log = this.log.child({ conn: c.id, account: c.accountId });
     /* MP-01-03: counted here, where adding the connection cannot interleave with another open (the upgrade check above can) */
@@ -1449,14 +1458,17 @@ export class Gateway implements PageWorld, GuideWorld {
     const text = type === 'state' ? encodeState(payload as any, { id, seq: ++c.seq }) : P.encode(type, payload, { id, seq: ++c.seq });
     if (now) { this.flushOne(c); return this.write(c, text); }
     if (c.outboxBytes + text.length > MAX_OUTBOX_BYTES) { c.log.warn({ queued: c.outbox.length, bytes: c.outboxBytes }, 'send queue full'); this.world.metrics.slowConsumers++; return this.close(c, P.CLOSE.TRY_LATER, 'slow consumer', false); }
-    c.outbox.push(text); c.outboxBytes += text.length;
+    c.outbox.push(text); c.outboxBytes += text.length; if (type !== 'state') c.urgent = true;
   }
   private write(c: Conn, text: string) {
     if (c.closed || c.socket.readyState !== 1) return;
     if (c.socket.bufferedAmount > MAX_BUFFERED) { c.log.warn('socket buffer full'); this.world.metrics.slowConsumers++; return this.close(c, P.CLOSE.TRY_LATER, 'slow consumer', false); }
     c.socket.send(text); const b = Buffer.byteLength(text); c.bytesOut += b; c.msgsOut++; this.world.metrics.out(b);
   }
-  private flush() { for (const c of this.conns) if (c.outbox.length) this.flushOne(c); }
+  private flush() {
+    const paced = this.conns.size >= SEND_PACE.busyAt, odd = this.world.tick & 1;
+    for (const c of this.conns) if (c.outbox.length) { if (paced && !c.urgent && (c.id & 1) === odd) { this.paceHeld++; continue; } this.flushOne(c); }
+  }
   private error(c: Conn, code: string, message: string, id?: string) { this.world.metrics.reject(code); this.send(c, 'error', { code, message }, id, true); }
   private kick(c: Conn, reason: string) { this.send(c, 'kicked', { reason }, undefined, true); this.close(c, P.CLOSE.TAKEN_OVER, reason, false); }
   private close(c: Conn, code: number, reason: string, noGrace: boolean) {
@@ -1468,7 +1480,7 @@ export class Gateway implements PageWorld, GuideWorld {
      without the outer cork every message was its own system call; nested corks are counted, so the frames go out together at
      the uncork, in order. */
   private flushOne(c: Conn) {
-    const q = c.outbox; c.outbox = []; c.outboxBytes = 0; if (!q.length) return;
+    const q = c.outbox; c.outbox = []; c.outboxBytes = 0; c.urgent = false; if (!q.length) return;
     const raw = q.length > 1 ? (c.socket as any)._socket : null; if (raw) raw.cork();
     try { for (const t of q) this.write(c, t); } finally { if (raw) raw.uncork(); }
   }
@@ -1601,7 +1613,7 @@ export class Gateway implements PageWorld, GuideWorld {
     }
     let intents = 0, intentsMax = 0; for (const a of this.world.actors.values()) { const n = a.inputs.length; intents += n; if (n > intentsMax) intentsMax = n; }
     rates.sort((x, y) => y - x); const sum = rates.reduce((x, y) => x + y, 0), n = rates.length;
-    return { connections: this.conns.size, present: this.presence.size, inWorld: this.world.actors.size, saveLanes: { lanes: this.saves.lanes, running: this.saves.busy, peak: this.saves.peakRunning, requeued: this.saves.requeued }, outbox, outboxKB: Math.round(outboxBytes / 1024), outboxMaxKB: Math.round(outboxBytesMax / 1024), outboxLimitKB: MAX_OUTBOX_BYTES >> 10, socketBufferedBytes: buffered, socketBufferedMax: bufferedMax,
+    return { connections: this.conns.size, present: this.presence.size, inWorld: this.world.actors.size, saveLanes: { lanes: this.saves.lanes, running: this.saves.busy, peak: this.saves.peakRunning, requeued: this.saves.requeued }, outbox, paceHeld: this.paceHeld, outboxKB: Math.round(outboxBytes / 1024), outboxMaxKB: Math.round(outboxBytesMax / 1024), outboxLimitKB: MAX_OUTBOX_BYTES >> 10, socketBufferedBytes: buffered, socketBufferedMax: bufferedMax,
       intentsQueued: intents, intentsQueuedMax: intentsMax, bytesOutPerConnectionPerS: { avg: n ? Math.round(sum / n) : 0, p95: n ? Math.round(rates[Math.floor(n * .05)]) : 0, max: n ? Math.round(rates[0]) : 0 }, counters: { ...this.counters } };
   }
   stats() { return { connections: this.conns.size, present: this.presence.size, inWorld: this.world.actors.size, tick: this.world.tick, ...this.counters }; }
