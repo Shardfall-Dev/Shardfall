@@ -34,7 +34,12 @@ with sync_playwright() as p:
     since = lambda pg, m: pg.evaluate("m => __SF.LOG.slice(m).map(l => l.t)", m)
     def hold(pg, rx):   # keep one townsman where he is, so the mouse can find him (his schedule would walk him off)
         return pg.evaluate("""rx => { const e = __SF.ents.find(e => e.kind === 'npc' && !e.gone && new RegExp(rx).test(e.name || '')); if (!e) return null;
-          const x = e.x, y = e.y; e.speed = 0; clearInterval(window.__qh); window.__qh = setInterval(() => { e.x = x; e.y = y; e.path = null; e.dest = null; e.speed = 0; }, 20); window.__qe = e; return e.name; }""", rx)
+          const P = __SF.P, away = window.__qaway = window.__qaway || [];
+          // townsfolk schedules can walk someone else into E's reach of the QA spot: move bystanders off and keep them there
+          for (const o of __SF.ents) if (o !== e && o.kind === 'npc' && !o.gone && !away.some(a => a.o === o) && Math.hypot(o.x - P.x, o.y - P.y) < 9) away.push({ o, x: o.x + 30, y: o.y + 30 });
+          for (let i = away.length - 1; i >= 0; i--) if (away[i].o === e) away.splice(i, 1);
+          const x = e.x, y = e.y; e.speed = 0; clearInterval(window.__qh); window.__qh = setInterval(() => { e.x = x; e.y = y; e.path = null; e.dest = null; e.speed = 0;
+            for (const a of away) { a.o.x = a.x; a.o.y = a.y; a.o.path = null; a.o.dest = null; a.o.speed = 0; } }, 20); window.__qe = e; return e.name; }""", rx)
     def click_ent(pg):
         s = pg.evaluate("() => { const s = __SF.screenOf(__qe); return [s.x, s.y - 26]; }"); pg.mouse.click(s[0], s[1]); pg.wait_for_timeout(250)
     sel = lambda pg: pg.evaluate("() => __SF.P.sel && __SF.P.sel.name")
