@@ -4,6 +4,13 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Pets go round fences to fight, keep their own spot behind you; double-click your horse to ride
+
+- **Pets round fences (offline):** a pet or summon sent at a creature (Kill, Guard) or following you no longer presses on a fence: it walks straight while that gains ground, then round on the navigator and in by the gate (`petWalk`, src/game.js; one local search through the shared queue, never a jump). A creature it cannot reach: after 4 s it gives up, says "cannot find a way", and an attack order turns back to follow. Online already did this (server `followTo`, stage 5).
+- **Followers spread out (offline and online):** each pet following you has its own spot behind you, at least 0.9 m from the next (`SF_PETORDERS.followSpot`, shared/petorders.js; game `petSpot`, server `Population.petSpot`), so two horses no longer stand in one another.
+- **Double-click to mount:** two taps within 0.7 s on your own horse mount it (the Ride key's rules: yours, in reach, not aboard a ship), offline and online (`rideDbl`, src/mounts.js). Anything else keeps its double-click.
+- Tests: new `tests/world-smoke/petfence.py` (Abeerdoom Cemetery east fence: 4 starts outside, a ghoul inside; following round the fence; unreachable gives up; followers apart; fails 5 checks on main), `tests/pet-smoke/run.py` (one tap selects, double tap mounts), `tests/server/unit/ai-nav-pets.test.ts` (followers apart online).
+
 ## vNEXT — Every action has a picture, and the phone bar keeps clear of the ground below you
 
 - **Action icons:** the 80 actions that showed letters on the action bar and the controller diamonds now have pictures: 46 hand-painted icons (Ludo, 23 credits, owner-approved; sources and ledger in `assets/art/ludo/actionicons/v1/`, built into `src/action-icons-art.js` by `tools/art-pipeline/build_actionicons.py`), the game's own item icons where the action is about an item (a lute for Musicianship, a lockpick for Lockpicking), and three reticles (hostile, friendly, anyone) with a small mark for the targeting actions. Mapping in `src/action-icons.js`. `docs/controls/ACTION_COVERAGE.md` now lists none lettered.

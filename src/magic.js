@@ -489,8 +489,10 @@ function summonTick(p, dt) {
   else { if (p.order === 'guard' && typeof petGuardLook === 'function') petGuardLook(p);   // controls C14: a controlled summon guards as a pet does
     t = SF_PETORDERS.fights(p.order) && isLiving(p.tgt) && p.tgt.kind === 'mon' ? p.tgt : null; if (p.order === 'attack' && !t) p.order = 'follow'; if (p.order === 'guard' && !t) p.tgt = null; }
   const reach = 1.1, rng = s.ranged ? s.ranged[3] : 0, dd = t ? dist(p, t) : 0;
-  const goal = t ? (dd <= reach || (rng && dd <= rng && los(p, t)) ? null : t) : (s.wild || SF_PETORDERS.holds(p.order) ? null : { x: P.x - .8, y: P.y + .8 });
-  if (goal && !(p.rooted > GT)) { const gd = Math.hypot(goal.x - p.x, goal.y - p.y); if (gd > (t ? reach * .9 : .8)) { const st = Math.min(gd, 4.6 * MOVE_SCALE * dt); moveBy(p, (goal.x - p.x) / gd * st, (goal.y - p.y) / gd * st); p.speed = st / dt; updateFacing(p, goal.x - p.x, goal.y - p.y); } else p.speed = 0; } else p.speed = 0;
+  const goal = t ? (dd <= reach || (rng && dd <= rng && los(p, t)) ? null : t) : (s.wild || SF_PETORDERS.holds(p.order) ? null : petSpot(p));   // 2026-12-19: its own spot behind you (src/game.js petSpot)
+  if (goal && !(p.rooted > GT)) { const gd = Math.hypot(goal.x - p.x, goal.y - p.y);
+    if (gd > (t ? reach * .9 : SF_PETORDERS.SPOT.near)) { if (petWalk(p, goal.x, goal.y, 4.6, dt, t) && t) { if (s.wild) { p.tgt = null; p.retarget = GT + PET_NAV.rest; } else petNoWay(p, t); } }   // 2026-12-19: round a fence, in by the gate (src/game.js petWalk)
+    else { p.speed = 0; p.petNav = null; if (p.nav && p.nav.goal.name === 'pet') p.nav = null; } } else p.speed = 0;
   if (!t || GT < (p.ready || 0)) return;
   if (dd <= reach + .2) { p.ready = GT + s.melee[2]; p.state = 'strike'; at(.15, () => p.state = ''); summonMelee(p, t); }
   else if (s.ranged && dd <= rng && los(p, t)) { p.ready = GT + s.ranged[2]; const from = { x: p.x, y: p.y }; EFX.push({ k: 'proj', x: from.x, y: from.y, tx: t.x, ty: t.y, t0: GT, t1: GT + .3, col: s.col || '#c8e0ff', big: 1, at: GT + .3, fn: () => summonRanged(p, t) }); }
