@@ -6978,6 +6978,30 @@
    ]
   },
   {
+   "id": "cape",
+   "n": "Cape",
+   "cat": "clothing",
+   "stack": false,
+   "kg": 0.8,
+   "trade": true,
+   "nosell": false,
+   "price": 24,
+   "recipes": [
+    "cape"
+   ],
+   "routes": [
+    "craftable",
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": false,
+   "note": null,
+   "acquisition": [
+    "craftable"
+   ]
+  },
+  {
    "id": "cloth_gloves",
    "n": "Cloth gloves",
    "cat": "armor",

@@ -32,7 +32,7 @@ DIRS = ['S', 'SW', 'W', 'NW', 'N', 'NE', 'E', 'SE']
 
 def args():
     a = sys.argv[1:]; o = {'blender': os.environ.get('BLENDER', 'blender'), 'work': 'work/hero3d', 'bodies': None, 'outfits': None,
-                          'weapons': None, 'helmets': None, 'shields': None, 'necks': None, 'belts': None, 'hair': None, 'pieces': None, 'steps': 'master,fit,weapons,render,pack,embed', 'jobs': '1', 'dirs': None, 'clips': None,
+                          'weapons': None, 'helmets': None, 'shields': None, 'necks': None, 'belts': None, 'capes': None, 'hair': None, 'pieces': None, 'steps': 'master,fit,weapons,render,pack,embed', 'jobs': '1', 'dirs': None, 'clips': None,
                           'preview': False, 'force': False, 'config': 'tools/art-pipeline/configs/hero3d_v1.json', 'embed_to': 'src/hero3d-art.js'}
     i = 0
     while i < len(a):
@@ -71,10 +71,10 @@ def jobs_for(C, o, body):
     for n, S in (C.get('special') or {}).items():   # one-off outfits repainted from a fitted one (the king's royal plate)
         if n != 'about' and body in S['bodies'] and (not o['outfits'] or n in o['outfits'].split(',')): J.append(('outfit_' + n, 'outfit', list(C['clips'])))
     J += [('weapon_' + k, 'weapon', ['Idle', 'Walk', 'Run', 'WarIdle', 'WarWalk', 'WarRun', C['families'][fam[k]], 'Cast1h', 'Hit', 'Death', 'Ride', 'RideRun']) for k in keys]   # UO shows the weapon in hand at peace too
-    for kind, pre in (('helmets', 'helm'), ('shields', 'shield'), ('necks', 'neck'), ('belts', 'belt')):   # v0.88: overlay sheets for the head and the off hand; gorgets and belts (gear pieces)
+    for kind, pre in (('helmets', 'helm'), ('shields', 'shield'), ('necks', 'neck'), ('belts', 'belt'), ('capes', 'cape')):   # v0.88: overlay sheets for the head and the off hand; gorgets and belts (gear pieces)
         T = C.get(kind) or {}; ks = sorted({v for k, v in T.items() if k not in ('about', 'clips')})
         if o[kind] is not None: ks = [k for k in o[kind].split(',') if k in ks]
-        cl = list(C['clips']) if pre in ('helm', 'neck', 'belt') else [c for c in T.get('clips', []) if c in C['clips']]
+        cl = list(C['clips']) if pre in ('helm', 'neck', 'belt', 'cape') else [c for c in T.get('clips', []) if c in C['clips']]
         J += [(pre + '_' + k, pre, cl) for k in ks]
     for k in (C.get('hair') or {}).get(body, []):   # creator hairstyles and beards: grey overlay sheets (make_hair.py), every clip
         if o['hair'] is None or k in o['hair'].split(','): J.append((k, 'hair', list(C['clips'])))
@@ -93,10 +93,11 @@ def render_config(C, o, body, job, layer, clips):
                     [{'id': 'body'}, {'id': 'head', 'slot': 'head', 'z': 18, 'holdout': ['body']}] if layer in ('helm', 'hair') else \
                     [{'id': 'body'}, {'id': 'shield', 'slot': 'shield', 'z': 14, 'holdout': ['body']}] if layer == 'shield' else \
                     [{'id': 'body'}, {'id': layer, 'slot': layer, 'z': 15, 'holdout': ['body']}] if layer in ('neck', 'belt') else \
+                    [{'id': 'body'}, {'id': 'cloak', 'slot': 'cloak', 'z': 15, 'holdout': ['body']}] if layer == 'cape' else \
                     [{'id': 'body'}, {'id': 'weapon', 'slot': 'weapon', 'z': 16, 'holdout': ['body']}]
     if layer == 'weapon' and any(v[0] == job[len('weapon_'):] and v[1] == 'Glaive' for k, v in C['weapons'].items() if k != 'about'):   # staves, crooks, spears, polearms: carried upright at rest, walking and running
         cfg['layers'][-1]['upright'] = ['Idle', 'Walk', 'Run']
-    if job[len(layer) + 1:] in (C.get('gear') or {}) and layer in ('helm', 'neck', 'belt'): cfg.update((C.get('pieces') or {}).get('render') or {})   # gear pieces take the pieces' engine (Cycles: no GPU or software Vulkan needed)
+    if job[len(layer) + 1:] in (C.get('gear') or {}) and layer in ('helm', 'neck', 'belt', 'cape'): cfg.update((C.get('pieces') or {}).get('render') or {})   # gear pieces take the pieces' engine (Cycles: no GPU or software Vulkan needed)
     cfg['actions'] = []
     for c in clips:
         A = C['clips'][c]; a = {'name': c, 'action': c, 'frames': A['n'], 'fps': A.get('fps', 10), 'loop': A.get('loop', True)}
@@ -175,12 +176,12 @@ def main():
                 kind, style = job.split('_', 1)
                 blender(o, master, 'make_hair.py', ['--style', 'longbeard' if job == 'beard_long' else style, '--out', os.path.abspath(os.path.join(ROOT, blend))], os.path.join(ROOT, W, 'logs', '%s_%s.log' % (body, job)))
             gear = C.get('gear') or {}; gk = job[len(layer) + 1:]
-            if layer in ('helm', 'neck', 'belt') and gk in gear and 'weapons' in steps and stale(blend, o):   # gear pieces: modelled from the body, no Ludo item
+            if layer in ('helm', 'neck', 'belt', 'cape') and gk in gear and 'weapons' in steps and stale(blend, o):   # gear pieces: modelled from the body, no Ludo item
                 blender(o, master, 'make_gear_piece.py', ['--piece', gk, '--out', blend], os.path.join(ROOT, W, 'logs', '%s_%s.log' % (body, job)))
-            elif layer in ('weapon', 'helm', 'shield', 'neck', 'belt') and 'weapons' in steps and stale(blend, o):
+            elif layer in ('weapon', 'helm', 'shield', 'neck', 'belt', 'cape') and 'weapons' in steps and stale(blend, o):
                 blender(o, master, 'make_armor_set.py', ['--sets', 'tools/art-pipeline/configs/armor_sets_v1.json', '--outfit', 'ludo.' + job[len(layer) + 1:], '--out', blend],
                         os.path.join(ROOT, W, 'logs', '%s_%s.log' % (body, job)))
-            rl = 'head' if layer in ('helm', 'hair') else layer   # helmets sit in the master's "head" collection (make_armor_set links by slot)
+            rl = 'head' if layer in ('helm', 'hair') else 'cloak' if layer == 'cape' else layer   # helmets sit in the master's "head" collection (make_armor_set links by slot)
             if layer == 'piece':
                 if 'render' in steps:
                     cfgp, cfg = render_config(C, o, body, job, layer, clips); sl = piece_slots(C, job)
@@ -257,7 +258,7 @@ def embed(C, o):
          'clips': {k: dict({'n': v['n'], 'fps': v.get('fps', 10), 'loop': v.get('loop', True)}, **{f: v[f] for f in ('stride', 'box') if v.get(f)}) for k, v in C['clips'].items()},
          'families': {k: v for k, v in C['families'].items() if k != 'about'}, 'weapons': {k: v for k, v in C['weapons'].items() if k != 'about'},
          'helmets': {k: v for k, v in (C.get('helmets') or {}).items() if k != 'about'},
-         'necks': {k: v for k, v in (C.get('necks') or {}).items() if k != 'about'}, 'belts': {k: v for k, v in (C.get('belts') or {}).items() if k != 'about'}, 'shields': {k: v for k, v in (C.get('shields') or {}).items() if k not in ('about', 'clips')},
+         'necks': {k: v for k, v in (C.get('necks') or {}).items() if k != 'about'}, 'belts': {k: v for k, v in (C.get('belts') or {}).items() if k != 'about'}, 'capes': {k: v for k, v in (C.get('capes') or {}).items() if k != 'about'}, 'shields': {k: v for k, v in (C.get('shields') or {}).items() if k not in ('about', 'clips')},
          'pieces': {k: v for k, v in (C.get('pieces') or {}).items() if k in ('sets', 'slots', 'head_slot', 'head_from', 'order')}, 'have': have}
     js = ('/* generated by tools/art-pipeline/build_hero3d.py from configs/hero3d_v1.json: the 3D player sprites. Sheets live beside the build '
           'at base + body/job/Clip.png (rows S SW W NW N NE E SE, 128 px cells, feet at 64,106; a clip with box:[w,h,x,y] has its own cell and anchor); jobs are outfit_<set>, weapon_<model>, helm_<model> and shield_<model>. */\n'
