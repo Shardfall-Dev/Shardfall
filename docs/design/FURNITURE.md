@@ -101,3 +101,34 @@ Crafting Master Plan V2.0 stage CRAFT-07 (docs/design/CRAFTING_TRACKER.md). Buil
   `python3 tools/envkit/kit_pack.py --kit furniture-v1 --raw work/envkit/furniture-v1/raw`, then `./build.sh <current>`.
 - **Not in this stage.** Doors, instruments, tools and the lumberjacking yield changes (CRAFT-04/07 follow-ups); the wardrobe does not
   hold clothes (a lock-down container is a separate system); no price change for rare woods (players price them).
+
+## SBX-1c: the decorator (house toolbar)
+
+Owner, 2026-12-19 (Polish): "Trzeba też system dekorowania z uo. Coś w lewo w górę wyżej. Ale zamiast komend mały toolbar do domu."
+(we need the UO decorating system: something left, up, higher; but instead of commands a small house toolbar), "Dekorowanie domu to
+ma być coś idealnego jak w UO lądzie z rare" (house decorating must be perfect, as in UO, with rares), "przez godzinę wszędzie ale w
+domu jak zrobisz lock forever" (an hour everywhere, but in a house a lock down is forever), "domy w zależności od rozmiaru muszą mieć
+jakiś limit itemów" (houses need an item limit by size).
+
+- **Everything can be decorated.** Every lock down stands in the house as itself: furniture as its painting, anything else (a rare,
+  a candle, a book, a plate, a weapon on show) as its backpack picture, not as an icon over the screen. Draw order is the world's:
+  each is a placed piece sorted by its spot, so walls, trees and people in front cover it.
+- **Height.** Raise and Lower move a lock down `SF.FURN.Z.STEP` (0.1) or, with Fine, `Z.FINE` (0.02), from the floor to `Z.MAX`
+  (2.4, about the top of a tall shelf, under the ceiling). The height is the item's prop `fz`. A raised piece rests on whatever stands
+  lower within 0.7 along both axes and is drawn just after it (`fnDepths`), so a basket on a table stays on top of it when nudged
+  to the back edge. Stacking is by eye, as in the old game: a table top is about 0.78.
+- **Fine nudges.** `SF.FURN.FINE` (0.05) instead of a quarter pace; the wall margin (`SF.FURN.WALL`, 0.3) still holds.
+- **Turning.** Furniture steps through its facings; anything else has two (as itself and mirrored).
+- **Released** into a pack an item loses its height, and its mirroring unless it is furniture (`SF.FURN.unplace`), so it stacks with
+  its like again.
+- **The bar** (`src/decorate-ui.js`): a Decorate button in your own house (owner or co-owner online) opens it. ◀ ▶ (nearest first)
+  or a click in the world chooses a lock down; four arrows named by where it moves on screen; Raise, Lower, Turn, Fine; Lock down…
+  (from the backpack, where you stand, then chosen); Release; Done (Escape). It shows "Locked down X / Y". It is not a window: no key
+  but Escape is taken, a mouse click hands the keys back; with a controller it is the highlight's window while open (B closes it).
+  On a phone held sideways it sits low between the Say button and the action buttons. Online, presses queue at the server's pace.
+- **Limits** (unchanged, `SF_HOUSING.PLANS` lockdowns, by size): timber cottage 40, stone or whitewashed cottage 50, timber hall 90,
+  granite hall 110, corner house 160 (later plans: tower 220, small keep 450, castle 900). Secure containers count separately.
+- **Decay** (unchanged, `docs/design/GROUND_ITEMS.md`): anything dropped decays after an hour, in a house too; a lock down stays
+  until released.
+
+Tests: `tests/housing-smoke/decorate.py` (in `run.py`), SBX-1c tests in `tests/server/unit/housing.test.ts`.

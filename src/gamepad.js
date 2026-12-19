@@ -39,6 +39,7 @@ function gpScope() {
   for (const id of ['owend', 'ipop', 'ctxm']) { const el = document.getElementById(id); if (vis(el)) return el; }
   const top = typeof winTop === 'function' ? winTop() : null; if (top && vis(document.getElementById(top))) return document.getElementById(top);
   for (const id of ['menuScr', 'panel', 'eqwin']) { const el = document.getElementById(id); if (vis(el)) return el; }
+  { const el = document.getElementById('hdbar'); if (typeof DEC !== 'undefined' && DEC.on && vis(el)) return el; }   // SBX-1c: the house decorator's bar, while it is open (B closes it)
   if (typeof SCREEN !== 'undefined' && SCREEN) { const el = document.querySelector('.scr:not([hidden])'); if (el) return el; }
   const cc = document.getElementById('cc'); if (cc && !cc.hidden) return cc;
   return null;

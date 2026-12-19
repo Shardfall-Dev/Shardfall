@@ -966,7 +966,7 @@ test('SBX-1a: furniture is crafted by Carpentry (and Tailoring, Tinkering), is t
   assert.equal(JSON.stringify(F.nudged(floor, 12.5, 22.5, 'xp')), '{"x":12.75,"y":22.5}'); assert.equal(JSON.stringify(F.nudged(floor, 12.5, 22.5, 'ym')), '{"x":12.5,"y":22.25}');
   assert.equal(F.nudged(floor, 10.3, 22.5, 'xm'), null, 'not into the wall'); assert.equal(F.nudged(floor, 12.5, 22.5, 'up'), null);
   assert.match(F.arrangeRefusal({ role: 'friend', inside: true, near: true, it: chair })!, /owner or a co-owner/);
-  assert.match(F.arrangeRefusal({ role: 'owner', inside: true, near: true, it: { id: 'dagger', qty: 1 } })!, /furniture/);
+  assert.equal(F.arrangeRefusal({ role: 'owner', inside: true, near: true, it: { id: 'dagger', qty: 1 } }), null, 'SBX-1c: any lock down is arranged');
 });
 
 test('SBX-1a: the owner turns and nudges a locked-down piece; those inside see its facing; it is saved and comes back after a restart', async () => {
@@ -975,7 +975,7 @@ test('SBX-1a: the owner turns and nudges a locked-down piece; those inside see i
   const chair = giveItem(a, 'fn_chair'), dagger = giveItem(a, 'dagger');
   assert.equal(w.house('Lord', { op: 'down', id: h.id, item: chair.sid }), null); assert.equal(w.house('Lord', { op: 'down', id: h.id, item: dagger.sid }), null);
   await commit(env, 'Lord');
-  assert.match(w.house('Lord', { op: 'turn', id: h.id, item: dagger.sid })!, /furniture/);
+  assert.equal(w.house('Lord', { op: 'turn', id: h.id, item: dagger.sid }), null, 'SBX-1c: a dagger turns too (mirrored)'); await commit(env, 'Lord');
   assert.match(w.house('Pal', { op: 'turn', id: h.id, item: chair.sid })!, /owner or a co-owner/);
   assert.equal(w.house('Lord', { op: 'turn', id: h.id, item: chair.sid }), null);
   assert.equal(h.store.get(chair.sid)!.it.fr, 1);
@@ -995,6 +995,48 @@ test('SBX-1a: the owner turns and nudges a locked-down piece; those inside see i
   for (const r of store.rows) { r.owner_id = uid(); r.account_id = uid(); }
   const { w: w2 } = hworld(store); await w2.loadHouses('realm');
   const t2 = w2.housesOf('realm').get(h.id)!.store.get(chair.sid)!; assert.equal(t2.it.fr, 1); assert.equal(t2.x, t.x);
+});
+
+/* ---------- SBX-1c: the house decorator (every lock down nudged finely, raised, lowered and turned) ---------- */
+test('SBX-1c protocol: lift and fine nudges are validated', () => {
+  const ok = (p: any) => P.parseClient(JSON.stringify({ v: P.PROTOCOL_VERSION, type: 'house', p })).ok;
+  const id = '11111111-1111-4111-8111-111111111111', item = '22222222-2222-4222-8222-222222222222';
+  for (const p of [{ op: 'lift', id, item, dir: 'up' }, { op: 'lift', id, item, dir: 'down', fine: 1 }, { op: 'nudge', id, item, dir: 'xp', fine: 1 }]) assert.ok(ok(p), JSON.stringify(p));
+  for (const p of [{ op: 'lift', id, item, dir: 'sideways' }, { op: 'lift', id, item, dir: 'up', fine: 2 }, { op: 'nudge', id, item, dir: 'xp', fine: true }, { op: 'lift', id, item, dir: 'up', z: 9 }, { op: 'lift', id, item: 'x', dir: 'up' }])
+    assert.equal(ok(p), false, JSON.stringify(p));
+});
+test('SBX-1c rules: heights step and stop at the floor and the top; fine steps; any item has two facings', () => {
+  const F = SF.FURN; assert.equal(F.lifted(0, 'up', false), .1); assert.equal(F.lifted(0, 'up', true), .02); assert.equal(F.lifted(.1, 'down', false), 0);
+  assert.equal(F.lifted(0, 'down', false), null, 'not through the floor'); assert.equal(F.lifted(F.Z.MAX, 'up', true), null, 'not through the ceiling');
+  assert.equal(F.lifted(F.Z.MAX - .05, 'up', false), F.Z.MAX); assert.equal(F.lifted(1, 'sideways', false), null);
+  assert.equal(F.height({ id: 'dagger', fz: 99 }), F.Z.MAX); assert.equal(F.height({ id: 'dagger', fz: 'x' }), 0); assert.equal(F.height({ id: 'dagger', fz: -1 }), 0);
+  const floor = (x: number, y: number) => x >= 10 && x < 15 && y >= 20 && y < 26;
+  assert.equal(JSON.stringify(F.nudged(floor, 12.5, 22.5, 'xp', true)), '{"x":12.55,"y":22.5}');
+  assert.equal(F.facingsOf({ id: 'dagger' }), 2); assert.equal(F.turned({ id: 'dagger' }), 1); assert.equal(F.turned({ id: 'dagger', fr: 1 }), 0);
+  const it = { id: 'dagger', fr: 1, fz: .8 }; F.unplace(it); assert.deepEqual(it, { id: 'dagger' }, 'released: no height, no mirroring');
+  const ch = { id: 'fn_chair', fr: 2, fz: .3 }; F.unplace(ch); assert.deepEqual(ch, { id: 'fn_chair', fr: 2 }, 'furniture keeps its facing');
+});
+test('SBX-1c: the owner raises a lock down to a table's height and nudges it finely; those inside see its height; saved; a friend may not; released it has no height', async () => {
+  const env = await stored(60); const { w, a, h, s, store, out } = env; inside(w, a, s);
+  const f = hjoin(w, 'Pal', s.st.x, s.st.y); h.lists.friends.push('Pal'); inside(w, f, s);
+  const table = giveItem(a, 'fn_table'), dagger = giveItem(a, 'dagger');
+  assert.equal(w.house('Lord', { op: 'down', id: h.id, item: table.sid }), null); assert.equal(w.house('Lord', { op: 'down', id: h.id, item: dagger.sid }), null);
+  await commit(env, 'Lord');
+  assert.match(w.house('Pal', { op: 'lift', id: h.id, item: dagger.sid, dir: 'up' })!, /owner or a co-owner/);
+  assert.match(w.house('Lord', { op: 'lift', id: h.id, item: dagger.sid, dir: 'down' })!, /on the floor/);
+  for (let i = 0; i < 8; i++) { assert.equal(w.house('Lord', { op: 'lift', id: h.id, item: dagger.sid, dir: 'up' }), null); await commit(env, 'Lord'); }
+  assert.equal(w.house('Lord', { op: 'lift', id: h.id, item: dagger.sid, dir: 'down', fine: 1 }), null);
+  assert.equal(h.store.get(dagger.sid)!.it.fz, .78);
+  const th = lastHouse(out, a, 'things'); assert.ok(th.t.some((o: any) => o.d === 'dagger' && o.z === .78), 'those inside see the height');
+  const x0 = h.store.get(dagger.sid)!.x; const l0 = await commit(env, 'Lord'); assert.equal((l0[0].row!.props as any).fz, .78, 'the height rides the item row');
+  assert.equal(w.house('Lord', { op: 'nudge', id: h.id, item: dagger.sid, dir: 'xp', fine: 1 }), null); assert.equal(h.store.get(dagger.sid)!.x, Math.round((x0 + .05) * 100) / 100);
+  await commit(env, 'Lord');
+  const rows = env.L.takeCharacter('Lord'); assert.ok(rows.some(r => r.op === 'house.lift'), 'journaled');
+  for (const r of store.rows) { r.owner_id = uid(); r.account_id = uid(); }
+  const { w: w2 } = hworld(store); await w2.loadHouses('realm');
+  assert.equal(w2.housesOf('realm').get(h.id)!.store.get(dagger.sid)!.it.fz, .78, 'after a restart');
+  assert.equal(w.house('Lord', { op: 'release', id: h.id, item: dagger.sid }), null);
+  const back = a.ch.pack.items.find((i: any) => i.sid === dagger.sid); assert.ok(back && back.fz === undefined, 'no height in the backpack');
 });
 
 /* ---------- SBX-1b: home crafting stations (src/furniture.js SF.FURN.stationOf) ---------- */

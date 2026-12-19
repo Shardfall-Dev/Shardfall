@@ -254,13 +254,13 @@ const DOOR_REACH = 2.6, DOOR_CD = .45;
 /* MP-08h-03: the house commands that change a standing house from its sign (value commands), and what every house command carries */
 const HOUSE_EDITS = new Set(['name', 'doors', 'list', 'unlist', 'eject', 'rekey', 'prepay', 'pay']);   // MP-08h-05: prepay, pay (the upkeep)
 const hr2 = (n: number) => Math.round(n * 100) / 100;   // MP-08h-04: a place on a house floor, to the centimetre
-const HOUSE_STORE = new Set(['down', 'release', 'secure', 'access', 'put', 'take', 'turn', 'nudge', 'bind']);   // SBX-2: bind, Recall scrolls into a rune library   // MP-08h-04: the house's contents; SBX-1a: arranging furniture
+const HOUSE_STORE = new Set(['down', 'release', 'secure', 'access', 'put', 'take', 'turn', 'nudge', 'lift', 'bind']);   // SBX-1c: lift, a lock down raised or lowered   // SBX-2: bind, Recall scrolls into a rune library   // MP-08h-04: the house's contents; SBX-1a: arranging furniture
 /* MP-08h-05 (review M3): stacks kept on all house floors of a realm together, well under ITEMS.maxPileItems (4000), so kept floors never
    stop drops elsewhere and the ground row stays bounded */
 export const HOUSE_FLOOR_KEEP = 1000;
 /* MP-08h-05: a house that fell and the write that removes it (its ruin piles are in transit by key until that write commits) */
 export interface HouseFall { id: string; realmId: string; key: string; piles: string[]; why: 'unpaid' | 'visit' }
-export interface HouseCmd { op: string; gold?: number; id?: string; deed?: string; x?: number; y?: number; side?: string; name?: string; open?: boolean; list?: string; nid?: number; ref?: string; item?: string; box?: string; access?: string; dir?: string }
+export interface HouseCmd { op: string; gold?: number; id?: string; deed?: string; x?: number; y?: number; side?: string; name?: string; open?: boolean; list?: string; nid?: number; ref?: string; item?: string; box?: string; access?: string; dir?: string; fine?: number }
 /* QA III #506 campaign 6: the banner war's spots (stones, plinths, pedestals, side traps, a fallen standard) all stand on the ground
    floor: an upper storey or a dungeon level is its own x, y (STOREY_SEA, the pockets). A character's s.sect is its 8-way facing
    (shared/movement.js facing), never a floor, so the banner war compares every spot with this one floor and never with a facing. */
@@ -2520,7 +2520,7 @@ export class World {
      fall write commits (by 'house:<id>'). The deed is lost; the account may place a new house at once. */
   private houseFall(h: House, why: 'unpaid' | 'visit', out: HouseFall[]) {
     const SF = this.SF, realmId = h.realmId, key = 'house:' + h.id, items: any[] = [];
-    for (const t of h.store.values()) items.push(t.it);   // a secure container and what it held lie side by side
+    for (const t of h.store.values()) items.push(SF.FURN ? SF.FURN.unplace(t.it) : t.it);   // a secure container and what it held lie side by side (SBX-1c: no height, no mirroring in a ruin)
     const purse = Math.max(0, Math.floor(h.up.purse || 0)); if (purse > 0) items.push(SF.newItem('gold', purse, null));
     this.housesOf(realmId).delete(h.id); this.rehouse(realmId); this.stats.houses = Math.max(0, this.stats.houses - 1); this.stats.housesFallen++; this.upWritten.delete(h.id);
     if (h.doorOpen) this.houseDoorsOpen = Math.max(0, this.houseDoorsOpen - 1);
@@ -2792,10 +2792,11 @@ export class World {
   /* what everyone in the realm sees of a house's lock downs and secure containers: the item kind and where it stands, never an id */
   /* the things event for one character: SBX-1b w: 1 when it may work at the house's crafting stations (the client's craft window) */
   private houseThingsEv(h: House, a: Actor, t = this.houseThingsView(h)) { const F = this.SF && this.SF.FURN, ev: any = { k: 'house', op: 'things', id: h.id, t }; if (F && F.stationUser && F.stationUser(this.roleIn(h, a))) ev.w = 1; return ev; }
-  private houseThingsView(h: House) { const out: { d: string; x: number; y: number; s?: 1; r?: number; m?: string }[] = []; const F = this.SF.FURN; for (const t of h.store.values()) if (t.st !== 'in') {
-    if (t.st === 'secure') { out.push({ d: t.it.id, x: hr2(t.x), y: hr2(t.y), s: 1 }); continue; }
-    const o: { d: string; x: number; y: number; r?: number; m?: string } = { d: t.it.id, x: hr2(t.x), y: hr2(t.y) };
-    if (F && F.is(t.it)) { if (F.facing(t.it)) o.r = F.facing(t.it); const m = F.woodOf(t.it); if (m && F.WOODART[t.it.id]) o.m = m; }   // SBX-1a: r, a piece of furniture's facing; CRAFT-07: m, the wood it is drawn in
+  private houseThingsView(h: House) { const out: { d: string; x: number; y: number; s?: 1; r?: number; m?: string; z?: number }[] = []; const F = this.SF.FURN; for (const t of h.store.values()) if (t.st !== 'in') {
+    if (t.st === 'secure') { const o: { d: string; x: number; y: number; s: 1; r?: number; z?: number } = { d: t.it.id, x: hr2(t.x), y: hr2(t.y), s: 1 }; if (F && F.facing(t.it)) o.r = F.facing(t.it); if (F && F.height(t.it)) o.z = F.height(t.it); out.push(o); continue; }
+    const o: { d: string; x: number; y: number; r?: number; m?: string; z?: number } = { d: t.it.id, x: hr2(t.x), y: hr2(t.y) };
+    if (F) { if (F.facing(t.it)) o.r = F.facing(t.it); if (F.is(t.it)) { const m = F.woodOf(t.it); if (m && F.WOODART[t.it.id]) o.m = m; } }   // SBX-1a: r, a piece of furniture's facing (SBX-1c: any lock down's, mirrored); CRAFT-07: m, the wood it is drawn in
+    if (F && F.height(t.it)) o.z = F.height(t.it);   // SBX-1c: z, how high above the floor it stands
     out.push(o);
   } return out; }
   /* the house items this character changed that the database does not hold yet: every write of the character carries them */
@@ -2865,6 +2866,7 @@ export class World {
           for (const u of h.unsaved.values()) if (u.box === sid && u.by !== a.characterId) return 'Someone else\'s change to what was in it is still being saved. Try again in a moment.'; }   // review L1: never a row left pointing at a container that is gone
         if (!packFits(t.it)) return 'Your backpack has no room for that.';
         h.store.delete(sid); this.houseTouch(h, sid, a);
+        if (SF.FURN) SF.FURN.unplace(t.it);   // SBX-1c: no height in a pack; a mirrored candle stacks with its like again
         const r = SF.addItem(ch.pack, t.it, cap); if (!r.ok) throw new Error('house release: the item did not fit after all');
         journal('release', [{ sid, def: t.it.id, qty: t.it.qty, from: H, to: me } as ItemMove], {});
         return done('You release the ' + this.itemName(t.it) + ' into your backpack.');
@@ -2881,18 +2883,26 @@ export class World {
         journal('access', [], { box: sid, access: t.acc });
         return done('It now opens for ' + HS.ACCESS_N[t.acc] + '.');
       }
-      case 'turn': case 'nudge': {   // SBX-1a: a piece of furniture turned one facing on, or nudged a quarter pace (src/furniture.js SF.FURN)
-        const F = SF.FURN, sid = String(cmd.item || ''), t = h.store.get(sid); if (!t || t.st !== 'down') return 'That is not locked down here.';
+      case 'turn': case 'nudge': case 'lift': {   // SBX-1a: a lock down turned one facing on, or nudged a quarter pace (SBX-1c: or a fine step, or raised or lowered; any lock down, src/furniture.js SF.FURN)
+        const F = SF.FURN, sid = String(cmd.item || ''), t = h.store.get(sid); if (!t || (t.st !== 'down' && t.st !== 'secure')) return 'That is not locked down here.';
         const why = F.arrangeRefusal({ role, inside, near: near(t), it: t.it }); if (why) return why;
         if (this.houseBusy(h, sid, a)) return 'Someone else\'s change to that is still being saved. Try again in a moment.';
+        const fine = cmd.fine === 1;
         if (cmd.op === 'turn') {
           const fr = F.turned(t.it); if (fr === F.facing(t.it)) return 'It looks the same from every side.';
           if (fr) t.it.fr = fr; else delete t.it.fr; this.houseTouch(h, sid, a);
           journal('turn', [], { item: sid, fr });
           return done('You turn the ' + this.itemName(t.it) + '.');
         }
-        const to = F.nudged((tx: number, ty: number) => HS.inside(rs, tx, ty), t.x, t.y, String(cmd.dir || '')); if (!to) return 'It will not go any further that way.';
+        if (cmd.op === 'lift') {
+          const z = F.lifted(F.height(t.it), String(cmd.dir || ''), fine); if (z === null) return cmd.dir === 'up' ? 'It will go no higher.' : 'It is on the floor.';
+          F.setHeight(t.it, z); this.houseTouch(h, sid, a);
+          journal('lift', [], { item: sid, z });
+          return done(z ? 'You raise the ' + this.itemName(t.it) + ' (' + z.toFixed(2) + ').' : 'You set the ' + this.itemName(t.it) + ' on the floor.');
+        }
+        const to = F.nudged((tx: number, ty: number) => HS.inside(rs, tx, ty), t.x, t.y, String(cmd.dir || ''), fine); if (!to) return 'It will not go any further that way.';
         t.x = to.x; t.y = to.y; this.houseTouch(h, sid, a);
+        if (t.st === 'secure') for (const x of h.store.values()) if (x.st === 'in' && x.box === sid) { x.x = to.x; x.y = to.y; }   // its contents stand where it stands (as on loading)
         journal('nudge', [], { item: sid, x: to.x, y: to.y });
         return done('You move the ' + this.itemName(t.it) + '.');
       }
