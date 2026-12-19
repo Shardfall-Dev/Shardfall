@@ -51,7 +51,7 @@ export const START_SCHEMA = { type: 'object', additionalProperties: false, requi
 export const STOP_SCHEMA = { type: 'object', additionalProperties: false, required: ['eventId'], properties: { eventId: evId } } as const;
 export const SPAWN_SCHEMA = { type: 'object', additionalProperties: false, required: ['eventId', 'type', 'count'], ...both,
   properties: { eventId: evId, type: { type: 'string', pattern: '^[a-z][a-z0-9_]{0,63}$' }, count: { type: 'integer', minimum: 1, maximum: GM_EVENT.groupMax }, name, ...point,
-    loot: { type: 'string', enum: ['none', 'normal'] }, reason } } as const;
+    loot: { type: 'string', enum: ['none', 'normal'] }, reason, hue: { type: 'string', pattern: '^[a-z]{1,16}$' } } } as const;   // hue: owner 12-19, a rare coat (shared/rarehues.js)
 export const DESPAWN_SCHEMA = { type: 'object', additionalProperties: false, required: ['eventId', 'group'], properties: { eventId: evId, group: { type: 'string', pattern: '^g[0-9]{1,3}$' } } } as const;
 export const HERALD_SCHEMA = { type: 'object', additionalProperties: false, required: ['eventId', 'line'], ...both,
   properties: { eventId: evId, herald: { type: 'string', pattern: '^h[0-9]{1,3}$' }, name, line: { type: 'string', minLength: 1, maxLength: GM_EVENT.lineMax },

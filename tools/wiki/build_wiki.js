@@ -85,6 +85,7 @@ function layout(id, title, body, desc) {
 }
 /* SBX-5: the town trade table, from the game's own shared/towntrade.js */
 const TT = require('../../shared/towntrade.js');
+const RAREHUES = require('../../shared/rarehues.js');   // owner 12-19: rare coats (docs/design/RARE_HUES.md)
 function tradeTable() {
   const names = { abeerdoom: 'Abeerdoom', vespar: 'Vespar', mynoc: 'Mynoc', skara: 'Brackenwold', moonglen: 'Moonglen' };
   const word = f => f <= .85 ? 'plenty (cheap)' : f < 1 ? 'some (a little cheaper)' : f >= 1.15 ? 'wanted (dear, pays well)' : 'a little short';
@@ -174,7 +175,7 @@ ${table(['Input', 'Action'], [
   ['Click a person, creature or object', 'Select, talk or use it; in war mode, click a selected creature again to attack it. A selected target has a ring at its feet; the one you are attacking is outlined in red'],
   ['<kbd>E</kbd>', 'Interact with what is next to you (talk, open, loot)'],
   ['<kbd>Tab</kbd>', 'War mode / peace mode: you only attack in war mode, with your weapon raised'],
-  ['<kbd>Space</kbd>', 'Attack your target (takes war mode first); again to stop'],
+  ['<kbd>Space</kbd>', 'Attack your target (takes war mode first); again to stop. While an action from your bar waits for its target (a held spell, or a skill such as Animal Taming), Space uses it on what you have selected instead'],
   ['<kbd>Q</kbd> / <kbd>Shift</kbd>+<kbd>Q</kbd>', 'Next / previous hostile target in sight (it only selects: never attacks, casts or changes your last target)'],
   ['<kbd>Shift</kbd>+<kbd>E</kbd>', 'Next person in sight: townsfolk, guards, merchants, adventurers, your hireling and other players (it only selects)'],
   ['<kbd>T</kbd>', 'Target current: release a held spell (or a skill waiting for its target) on what you have selected'],
@@ -184,7 +185,10 @@ ${table(['Input', 'Action'], [
   ['<kbd>1</kbd> … <kbd>0</kbd> <kbd>-</kbd> <kbd>=</kbd>', 'The twelve slots of the action bar at the bottom of the screen'],
   ['<kbd>Shift</kbd>+<kbd>P</kbd>', 'The Pets window (orders for all your pets or one)'],
   ['<kbd>C</kbd> <kbd>B</kbd>', 'Character (paper doll) / backpack'],
-  ['Double-click a person', 'In peace mode, open their paper doll: what they are wearing'],
+  ['Double-click a creature', 'Attack it (takes war mode first)'],
+  ['Double-click a person', 'In peace mode: talk when you stand beside them, otherwise open their paper doll (what they are wearing). In war mode: attack (an innocent asks first)'],
+  ['Double-click remains', 'Open them to loot'],
+  ['Double-click food, a potion or a bandage in the backpack', 'Use it (eat, drink, bandage yourself); double-click gear to wear or take it off'],
   ['<kbd>L</kbd> <kbd>P</kbd> <kbd>K</kbd> <kbd>M</kbd> <kbd>O</kbd>', 'Journal, spellbook, skills, world map, options'],
   ['<kbd>Enter</kbd>', 'Say something (the words appear over your head)'],
   ['<kbd>Esc</kbd>', 'Cancel, clear target, close a window. A held spell or a waiting target goes first, even with windows open; the next press closes the window'],
@@ -193,7 +197,7 @@ ${table(['Input', 'Action'], [
 ${table(['Input', 'Action'], [
   ['Drag on the ground', 'A virtual joystick: walk in that direction'],
   ['Tap a person, creature or object', 'Select, talk or use it; in war mode, tap a selected creature again to attack it'],
-  ['Double-tap a person', 'In peace mode, open their paper doll'],
+  ['Double-tap a creature, person or remains', 'As a double-click: attack a creature; talk to a person beside you (further away, their paper doll); open remains'],
   ['<b>Peace / War</b> button', 'Switch between peace mode and war mode (also on the paper doll)'],
   ['<b>Attack</b> button', 'Attack your target (takes war mode first)'],
   ['Tap the bones of a fallen creature', 'Loot it'],
@@ -206,6 +210,7 @@ ${table(['Input', 'Action'], [
 <p>Every window and action key can be changed in Options &gt; Controls (a first and a second key for every action, walking and running included), including the Targeting group: nearest hostile, next and previous friendly, next creature, party member, pet, set last target, last hostile, last friendly, previous selection, attack last hostile, cancel target and clear selection (no key until you give them one).</p>
 <h2>Action bar</h2>
 <p>Twelve slots sit at the bottom of the screen, on <kbd>1</kbd> to <kbd>0</kbd>, <kbd>-</kbd> and <kbd>=</kbd>. Drag a spell from the spellbook, a skill, an item from the backpack, a pet order or anything from the Actions list onto a slot, or click an empty slot (right-click or long press a full one) to choose from a searchable list. Dragging only makes a shortcut: nothing is used, dropped or taken off. Drag slots onto each other to swap them, or off the bar to clear one; lock the bar so nothing moves by accident. Its size and place are in the bar's settings (the cog at its right end); an empty slot stays visible.</p>
+<p><b>More bars.</b> The gear button at the right end of the bar opens <b>Action bars</b> (also Options &gt; Interface &gt; Action bars): choose Bar 1 to Bar 4, show bars 2, 3 and 4 (twelve slots each), make each one horizontal or vertical, bigger or smaller, and set the spacing between its buttons. <b>Move bars</b> puts a handle over every bar: drag them anywhere on the screen, then <b>Done</b> (or <kbd>Esc</kbd>). The extra bars start with no keys: give their slots keys with Quick Bind (any key, with Shift, Ctrl or Alt) or in Options &gt; Controls. What is in the slots follows your character online; the layout is kept on this device. A phone held sideways shows only the main bar.</p>
 <p>A slot's key belongs to the <i>position</i>: put Animal Taming where Heal was and that key now tames. A key given to an action itself (in Options &gt; Controls or by Quick Bind) stays with the action wherever it sits on the bar.</p>
 <p><b>Weapons and gear by the exact item.</b> Drag a weapon, shield or any piece you wear onto a slot (or bind a key to it under Options &gt; Controls &gt; Equipment) and the key equips <i>that very item</i>. Two swords of a different metal, quality or maker are two shortcuts. If the item is broken, banked, sold or lost the slot greys out and says why; it never picks another one of the same kind. Online the server checks the item is yours.</p>
 <h2>Quick Bind</h2>
@@ -400,6 +405,16 @@ ${table(['Creature', 'Minimum Taming', 'Control slots', 'Eats', 'Health', 'Damag
 <p>The <b>Pets window</b> (the Pets button under the minimap while you have pets, <b>Shift+P</b>, or the game menu) lists every pet with its health, loyalty and order. The top row gives an order to all of them, each pet's row to that pet alone, and Release lets one go after you press it twice. The window moves by its title bar and keeps its place. Every order can have its own key, action bar slot or controller position: use <b>Bind keys</b> and hover a window button, or Options &gt; Controls, category Pets. On a controller the window's buttons are picked with the highlight like any window.</p>
 <h2>Pets that learn</h2>
 <p>A pet gets better by fighting. Each time it trades blows with a wild creature at least half as tough as itself, it may learn a little: <b>fighting</b> (it hits more often), <b>defence</b> (it is missed more often), <b>tactics</b> (its blows land harder) and <b>toughness</b> (more health). Each of the four learns at most once a minute and more slowly as it nears its limit, so a well-trained pet is hours of real fighting. A pet can grow at most ${Math.round(SK.PET_GROW.cap * 100)}% above its kind; until it has bonded with you it stops at half of that. Sparring with other pets, people or practice dummies teaches nothing, and easy prey (a rat for a boar) teaches nothing either. What a pet has learned stays with it in the stable, in the saddle, as a spirit and when it changes hands. <a href="skills.html#animallore">Animal Lore</a> shows how far it has come.</p>
+<h2>Rare coats</h2>
+<p>Now and then a wild animal comes back into the world in a rare coat: when a spawner brings a tameable animal back after one was killed or tamed, about <b>one in ${Math.round(1 / RAREHUES.CHANCE)}</b> comes in one of its kind's few rare colours, and its name says so (“a pale ghostly horse”). Tame it and it keeps that coat for life: through the stables, riding, bonding, death and revival, and when you sell or give it to another player through the trade window. A rare coat is for looks only: the animal has exactly the numbers, taming minimum and loot of its kind. A Game Master may also bring one to an event as a prize for whoever tames it.</p>
+<p>Rare coats come in three grades: most are <b>rare</b>, about one in five is <b>very rare</b>, and one in fifty is <b>ultra rare</b>: the <b>spectral</b> coat, half see-through, which any of these animals may wear (about one respawn in 50,000). Animal Lore tells you the grade.</p>
+${table(['Creature', 'Rare', 'Very rare'], tamable.filter(k => RAREHUES.eligible(SF, k, MON[k])).map(k => [`<b>${esc(cap(MON[k].n))}</b>`, esc(RAREHUES.list(k).filter(h => RAREHUES.grade(h) === 1).map(h => RAREHUES.HUES[h].n).join(', ') || '–'), esc(RAREHUES.list(k).filter(h => RAREHUES.grade(h) === 2).map(h => RAREHUES.HUES[h].n).join(', ') || '–')]))}
+<h2>Quality grades</h2>
+<p>Every tameable animal is born to one of eight grades, which set a tamed pet's <b>starting</b> fighting, defence, blows and health. Training then adds up to a fifth on top of those. Animal Lore tells you the grade of a wild animal before you tame it, so it pays to look for a strong one.</p>
+${table(['Grade', 'Starting numbers', 'How often'], SK.PET_QUALITY.names.map((n, i) => [`<b>${esc(n)}</b>`, (SK.PET_QUALITY.mult[i] > 0 ? '+' : SK.PET_QUALITY.mult[i] < 0 ? '−' : '±') + Math.round(Math.abs(SK.PET_QUALITY.mult[i]) * 100) + ' %', SK.PET_QUALITY.odds[i] >= .01 ? Math.round(SK.PET_QUALITY.odds[i] * 1000) / 10 + ' %' : 'one in ' + Math.round(1 / SK.PET_QUALITY.odds[i]).toLocaleString('en')]))}
+<p>A wild animal fights as its kind; the grade counts once it is tamed. The grade stays with the animal for life, and a rare coat can come on top of any grade.</p>
+<h2>Pet deeds</h2>
+<p>A stablemaster will write a <b>deed</b> for any pet you keep in his stable (its keep paid up to the day). The deed is an item: carry it, bank it, trade it, put it on your vendor or give it away. Whoever brings it to <b>any</b> stable can claim the animal, with its coat, grade and training. Its old bond stays behind, and it bonds with its new owner in time. Hover over a deed to see the animal's grade and numbers.</p>
 <h2>Bonded pets</h2>
 <p>A pet that has spent ${SK.BOND.secs / 3600} hours of play in the world with you bonds with you the next time you feed it (“Your pet has bonded with you!”). When a bonded pet dies it is not lost: its spirit stays with you, out of sight, still filling its control slots, and is saved with your character. With ${SK.BOND.vet} Veterinary, ${SK.BOND.lore} Animal Lore and a bandage, use <b>Call back a pet's spirit</b> (Abilities) and stand still for ${SK.BOND.time} seconds: Veterinary and Animal Lore are checked, and it comes back beside you with a tenth of its health, still bonded. <b>Let a pet's spirit go</b> frees its slots for good. A pet that changes hands through a trade starts its bond again; a stabled pet keeps what it had. An unbonded pet that dies is gone, as before.</p>
 <h2>Bard songs and Discordance</h2>

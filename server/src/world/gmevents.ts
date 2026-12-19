@@ -12,7 +12,7 @@ export interface GmEventsHost {
   nextNid(): number;
   stand(realmId: string, x: number, y: number): boolean;            // a creature may stand there (town ground too, never in a house)
   standFolk(realmId: string, x: number, y: number): boolean;        // a person or a prop may stand there
-  spawn(realmId: string, type: string, x: number, y: number, o: { ev: string; name: string; loot: boolean; gm: string }): Creature | null;
+  spawn(realmId: string, type: string, x: number, y: number, o: { ev: string; name: string; loot: boolean; gm: string; hue?: string }): Creature | null;
   banish(realmId: string, c: Creature): void;
   alive(realmId: string, c: Creature): boolean;
   place(f: Folk): void; unplace(f: Folk): void;
@@ -56,11 +56,11 @@ export class GmEvents {
     return { ok: true, v: out };
   }
   stopAll(realmId?: string) { for (const e of [...this.events.values()]) if (!realmId || e.realm === realmId) this.stop(e.id); }
-  private live(e: GmEvent, g: GmGroup) { g.members = g.members.filter(c => this.host.alive(e.realm, c)); return g.members; }
+  private live(e: GmEvent, g: GmGroup) { g.members = g.members.filter(c => !c.pet && this.host.alive(e.realm, c)); return g.members; }   // owner 12-19: a rare-coated prize someone tamed is theirs, no longer the event's
   private clearGroup(e: GmEvent, g: GmGroup) { const m = this.live(e, g); for (const c of m) this.host.banish(e.realm, c); g.members = []; this.stats.despawned += m.length; return m.length; }
   aliveCount(e: GmEvent) { let n = 0; for (const g of e.groups.values()) n += this.live(e, g).length; return n; }
 
-  spawn(e: GmEvent, o: { type: string; count: number; name: string; x: number; y: number; loot: boolean; gm: string }): R<GmGroup> {   // gm: the account raising it (named on its loot rows)
+  spawn(e: GmEvent, o: { type: string; count: number; name: string; x: number; y: number; loot: boolean; gm: string; hue?: string }): R<GmGroup> {   // gm: the account raising it (named on its loot rows)
     if (e.groups.size >= GM_EVENT.groupsMax) return no(`An event spawns at most ${GM_EVENT.groupsMax} groups.`, 'too_many');
     const room = GM_EVENT.creaturesMax - this.aliveCount(e);
     if (o.count > room) return no(`An event has at most ${GM_EVENT.creaturesMax} creatures alive at once (${Math.max(0, room)} more now).`, 'too_many');
@@ -69,7 +69,7 @@ export class GmEvents {
     if (!spots.length) return no('No creature can stand there.', 'no_room');
     const id = 'g' + (++e.seq.g), g: GmGroup = { id, type: o.type, name: nm, loot: o.loot, x: r2(o.x), y: r2(o.y), at: Date.now(), members: [], spawned: 0 };
     for (let i = 0; i < o.count; i++) {
-      const p = spots[i % spots.length], c = this.host.spawn(e.realm, o.type, p[0], p[1], { ev: e.id, name: nm, loot: o.loot, gm: o.gm });
+      const p = spots[i % spots.length], c = this.host.spawn(e.realm, o.type, p[0], p[1], { ev: e.id, name: nm, loot: o.loot, gm: o.gm, ...(o.hue ? { hue: o.hue } : {}) });
       if (c) { g.members.push(c); g.spawned++; }
     }
     if (!g.members.length) { e.seq.g--; return no('No creature of that kind could be raised there.', 'no_room'); }

@@ -120,6 +120,7 @@ jobs:
           run greenhand   python3 tests/greenhand-smoke/run.py "$G"
           run chest       python3 tests/chest-smoke/run.py "$G"
           run pets        python3 tests/pet-smoke/run.py "$G"
+          run rarehues    python3 tests/pet-smoke/rarehues.py "$G"
           run npc-avail   python3 tests/npc-avail-smoke/run.py "$G"
           run sfx         python3 tests/sfx-smoke/run.py "$G"
           run ambience    python3 tests/ambience-smoke/run.py "$G"

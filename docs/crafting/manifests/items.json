@@ -3614,6 +3614,27 @@
    ]
   },
   {
+   "id": "pet_deed",
+   "n": "Pet deed",
+   "cat": "deed",
+   "stack": false,
+   "kg": 0.1,
+   "trade": true,
+   "nosell": true,
+   "price": null,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
    "id": "poison_lesser",
    "n": "Lesser poison potion",
    "cat": "potion",
