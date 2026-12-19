@@ -143,6 +143,9 @@ F.WOODART = { fn_stool: 'stool', fn_crates: 'crates', fn_bench: 'plain_bench', f
   fn_table_long: 'long_table', fn_bottle_rack: 'bottle_rack', fn_settle: 'settle', fn_desk: 'desk', fn_bed: 'bed', fn_workbench: 'workbench',
   fn_table_trestle: 'trestle', fn_wardrobe: 'wardrobe', fn_armchair: 'armchair', fn_dresser: 'dresser', fn_strongbox: 'strongbox', fn_shield_display: 'shield_display',
   fn_trough: 'trough', fn_cart_wheel: 'cart_wheel', fn_dummy: 'dummy', fn_spinwheel: 'spinwheel', fn_loom: 'loom',
+  fn_table_round: 'round_table', fn_bench_garden: 'bench_garden', fn_bookcase: 'bookcase', fn_weapon_rack: 'weapon_rack', fn_bow_rack: 'bow_rack',
+  fn_notice_board: 'notice_board', fn_planter: 'planter', fn_hitching_rail: 'hitching_rail', fn_signpost: 'signpost', fn_herb_rack: 'herb_rack',
+  fn_hide_frame: 'hide_frame', fn_linen_press: 'linen_press', fn_cask_rack: 'cask_rack',   // 2026-12-19: the housing goods that kept a town painting in every wood
   fn_chair: ['chair_se', 'chair_sw', 'chair_nw', 'chair_ne'] };   // a painting per facing
 /* housing goods whose borrowed painting was not of the thing itself: one with no recorded wood is drawn in pine */
 F.PINEDEF = new Set(['fn_wardrobe', 'fn_dresser', 'fn_table_trestle', 'fn_armchair', 'fn_strongbox', 'fn_shield_display', 'fn_cart_wheel', 'fn_spinwheel', 'fn_loom']);

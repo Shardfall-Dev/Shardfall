@@ -211,7 +211,7 @@ CR.TOOL_FOR = [['mining', 'pickaxe'], ['lumberjacking', 'hatchet'], ['blacksmith
 CR.kit = v => {
   const k = v.skills, pos = s => (k[s] || 0) > 0, notes = [];
   const m = { wear: { shirt: 'shirt', trousers: 'trousers', feet: 'shoes' }, pack: [['journal', 1], ['gold', CR.STARTER.gold], ['bandage', CR.STARTER.bandages], ['cookedmeat', CR.STARTER.food]], spells: [], hotbar: [], notes };
-  if (v.look && v.look.cloak && v.look.cloak !== 'none') m.wear.cloak = 'cloak';   // the cloak picked in the creator is worn from the start, in its colour (GEAR.cloakHex, h3Whole)
+  if (v.look && v.look.cloak && v.look.cloak !== 'none') m.wear.cloak = 'cape';   // the cloak picked in the creator is worn from the start, in its colour (GEAR.cloakHex, h3Whole)
   const fight = ['swordsmanship', 'macefighting', 'fencing', 'archery'].filter(pos).sort((a, b) => k[b] - k[a]);
   if (fight.length) {
     const s = fight[0], w = CR.WEAPON_PREF[s].find(id => SF.EQ.strReq({ id }) <= v.str);

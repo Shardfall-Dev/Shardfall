@@ -91,7 +91,7 @@ for (const t of CR.TEMPLATES.filter(t => !t.advanced)) {
 // owner 2026-12-19: the cloak picked in the creator is worn from the start (it was a colour with no cloak); 'No cloak' gives none
 { const a = CR.template('swordsman'), cl = id => { const o = base({ str: a.stats[0], dex: a.stats[1], int: a.stats[2], skills: a.skills }); o.look = Object.assign({}, o.look, { cloak: id }); const v = CR.validate(o).value; const c = mkCh(v); CR.applyKit(c, CR.kit(v)); return c; };
   const red = cl('crimson'), teal = cl('teal'), none = cl('none');
-  eq([red.equip.cloak && red.equip.cloak.id, !!(red.equip.cloak && red.equip.cloak.starter), teal.equip.cloak && teal.equip.cloak.id, none.equip.cloak], ['cloak', true, 'cloak', null], 'creator cloak: worn (a starter piece) unless No cloak');
+  eq([red.equip.cloak && red.equip.cloak.id, !!(red.equip.cloak && red.equip.cloak.starter), teal.equip.cloak && teal.equip.cloak.id, none.equip.cloak], ['cape', true, 'cape', null], 'creator cloak: worn (a starter piece) unless No cloak');
   eq([CR.cloakHex({ cloak: 'crimson' }), CR.cloakHex({ cloak: 'teal' })], ['#8a2a2a', null], 'creator cloak: crimson tints the worn cloak, sea teal is the sheet\'s own'); }
 { const kit = id => { const a = CR.template(id); const v = V({ str: a.stats[0], dex: a.stats[1], int: a.stats[2], skills: a.skills }).value; const c = mkCh(v); CR.applyKit(c, CR.kit(v)); return c; };
   const sw = kit('swordsman'); eq([sw.equip.weapon && sw.equip.weapon.id, SF.count(sw.pack, 'gold'), SF.count(sw.pack, 'bandage')], ['sword', 100, 10], 'Swordsman: sword, 100 gold, 10 bandages');

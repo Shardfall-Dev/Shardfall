@@ -102,6 +102,13 @@ Crafting Master Plan V2.0 stage CRAFT-07 (docs/design/CRAFTING_TRACKER.md). Buil
 - **Not in this stage.** Doors, instruments, tools and the lumberjacking yield changes (CRAFT-04/07 follow-ups); the wardrobe does not
   hold clothes (a lock-down container is a separate system); no price change for rare woods (players price them).
 
+### Wood models for 13 more pieces (2026-12-19)
+
+The housing goods below used to keep one fixed town painting whatever wood the carpenter chose. They now have a model in each of the seven woods
+(`fw_<painting>_<wood>`, 91 more sprites, same grain textures, 0 Ludo credits) and `SF.FURN.WOODART` names them: round tavern table, garden bench,
+bookcase, weapon rack, bow rack, notice board, planter box, hitching rail, signpost, herb drying rack, hide stretching frame, linen press, cask rack.
+Old pieces with no recorded wood still draw their town painting (`PINEDEF` is unchanged). Render: the `furniture-v1` command above (the kit now has 26 paintings).
+
 ## SBX-1c: the decorator (house toolbar)
 
 Owner, 2026-12-19 (Polish): "Trzeba też system dekorowania z uo. Coś w lewo w górę wyżej. Ale zamiast komend mały toolbar do domu."
