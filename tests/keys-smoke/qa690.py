@@ -186,9 +186,10 @@ with sync_playwright() as p:
             if abs(a['x'] - c['x']) * 2 < a['w'] + c['w'] and a['b'] - a['h'] < c['b'] and c['b'] - c['h'] < a['b']: overl.append([a['n'], c['n']])
     check(any(l['s'] for l in lab) and not overl, 'names and speech bubbles at the plaza never overlap (bubbles are part of each label)', [sum(l['s'] for l in lab), overl[:4]])
     shot(pg, 'qa12-plaza')
-    # QA-13 + QA-15: select a townsperson with the mouse, then double-click them
-    e = pg.evaluate("""() => { const P = __SF.P; let best = null; for (const e of __SF.ents) if (e.kind === 'npc' && e.actorId && !e.gone && /, /.test(e.name || '') && e.role !== 'king') { const d = Math.hypot(e.x - P.x, e.y - P.y); if (d < 9 && (!best || d < best.d)) best = { e, d }; }
-        if (!best) for (const e of __SF.ents) if (e.kind === 'npc' && e.actorId && !e.gone) { const d = Math.hypot(e.x - P.x, e.y - P.y); if (d < 9 && (!best || d < best.d)) best = { e, d }; }
+    # QA-13 + QA-15: select a townsperson with the mouse, then double-click them. Out of talking reach (over 2.5 m): since the classic
+    # double-click (src/dblclick.js, owner 2026-12-19) a person in reach is talked to and one further off opens their paper doll
+    e = pg.evaluate("""() => { const P = __SF.P; let best = null; for (const e of __SF.ents) if (e.kind === 'npc' && e.actorId && !e.gone && /, /.test(e.name || '') && e.role !== 'king') { const d = Math.hypot(e.x - P.x, e.y - P.y); if (d > 3 && d < 9 && (!best || d < best.d)) best = { e, d }; }
+        if (!best) for (const e of __SF.ents) if (e.kind === 'npc' && e.actorId && !e.gone) { const d = Math.hypot(e.x - P.x, e.y - P.y); if (d > 3 && d < 9 && (!best || d < best.d)) best = { e, d }; }
         if (!best) return null; best.e.speed = 0; best.e._qaHold = setInterval(() => { best.e.path = null; best.e.dest = null; }, 30); window.__qe = best.e; return best.e.name; }""")
     def click_person(n=1):
         p0 = pg.evaluate("() => { const s = __SF.screenOf(__qe); return [s.x, s.y - 30]; }")
