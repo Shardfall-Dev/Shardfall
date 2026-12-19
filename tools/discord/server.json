@@ -352,14 +352,15 @@
  "onboarding": {
   "default_channels": [
    "welcome",
+   "rules",
+   "faq",
    "announcements",
    "dev-log",
    "general",
    "new-players",
-   "pvp-and-the-law",
-   "crafting-and-trade",
    "screenshots-and-videos",
-   "lore-and-tales"
+   "bug-reports",
+   "suggestions"
   ],
   "prompts": [
    {
@@ -369,25 +370,29 @@
       "title": "PC",
       "roles": [
        "PC"
-      ]
+      ],
+      "emoji": "🖥️"
      },
      {
       "title": "Mac",
       "roles": [
        "Mac"
-      ]
+      ],
+      "emoji": "💻"
      },
      {
       "title": "Phone",
       "roles": [
        "Phone"
-      ]
+      ],
+      "emoji": "📱"
      },
      {
       "title": "Steam Deck",
       "roles": [
        "Steam Deck"
-      ]
+      ],
+      "emoji": "🎮"
      }
     ]
    },
@@ -399,48 +404,42 @@
       "roles": [
        "PvP"
       ],
-      "channels": [
-       "pvp-and-the-law"
-      ]
+      "emoji": "⚔️"
      },
      {
       "title": "Crafting",
       "roles": [
        "Crafter"
       ],
-      "channels": [
-       "crafting-and-trade"
-      ]
+      "emoji": "⚒️"
      },
      {
       "title": "Trading",
       "roles": [
        "Trader"
       ],
-      "channels": [
-       "crafting-and-trade"
-      ]
+      "emoji": "💰"
      },
      {
       "title": "Exploring and dungeons",
       "roles": [
        "Explorer"
-      ]
+      ],
+      "emoji": "🗺️"
      },
      {
       "title": "Taming",
       "roles": [
        "Tamer"
-      ]
+      ],
+      "emoji": "🐺"
      },
      {
       "title": "Roleplay and lore",
       "roles": [
        "Roleplayer"
       ],
-      "channels": [
-       "lore-and-tales"
-      ]
+      "emoji": "📖"
      }
     ]
    },
@@ -453,7 +452,8 @@
       "roles": [],
       "channels": [
        "general"
-      ]
+      ],
+      "emoji": "🛡️"
      },
      {
       "title": "No, I'm new",
@@ -462,7 +462,8 @@
       ],
       "channels": [
        "new-players"
-      ]
+      ],
+      "emoji": "🌱"
      }
     ]
    },
@@ -475,17 +476,15 @@
       "roles": [
        "Playtester"
       ],
-      "channels": [
-       "playtest-feedback",
-       "playtests"
-      ]
+      "emoji": "🧪"
      },
      {
       "title": "Not now",
       "roles": [],
       "channels": [
        "general"
-      ]
+      ],
+      "emoji": "⏳"
      }
     ]
    }

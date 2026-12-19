@@ -1,0 +1,116 @@
+{
+ "_doc": "The look of the official server (marketing/DISCORD.md A10): channel names with emblems, topics, the channels kept closed until the server has people, the welcome screen and the pinned embeds in #welcome, #rules and #faq. Applied by tools/discord/polish.mjs (workflow 'Discord server setup', polish ticked). Channels are found by their plain name, so a label can change any time. {#name} becomes a channel link, {invite} the permanent invite, {site} the website.",
+ "color": "#c9a24a",
+ "categories": {
+  "START HERE": "📜 START HERE",
+  "NEWS": "📯 NEWS",
+  "THE REALM": "🏰 THE REALM",
+  "FEEDBACK": "🛠️ FEEDBACK",
+  "VOICE": "🔊 VOICE",
+  "STAFF": "🔒 STAFF"
+ },
+ "channels": {
+  "welcome": { "label": "👋│welcome", "topic": "Start here: what Anniabreen Online is, what is true today, and how this server works." },
+  "rules": { "label": "📜│rules", "topic": "The laws of this server. Short, and the same for everyone." },
+  "faq": { "label": "❓│faq", "topic": "Short answers to what travellers ask most." },
+  "support": { "label": "🎫│support", "topic": "Private help with the staff: press a button to open a ticket." },
+  "announcements": { "label": "📯│announcements", "topic": "News from the developers. Press Follow to get it in your own server." },
+  "dev-log": { "label": "🛠│dev-log", "topic": "The Royal Dispatches from anniabreen.com, Developer Diaries and patch notes." },
+  "playtests": { "label": "🧪│playtests", "topic": "Playtest windows and what to test." },
+  "events": { "label": "🎉│events", "topic": "Q&As, contests, launch night and in-game events." },
+  "general": { "label": "💬│general", "topic": "Everything Anniabreen. Be kind, stay curious." },
+  "new-players": { "label": "🌱│new-players", "topic": "New to classic sandboxes? Ask anything here. Veterans and Greenhand Helpers answer, and nobody gatekeeps." },
+  "pvp-and-the-law": { "label": "⚔│pvp-and-the-law", "topic": "Fights, name colours, murder counts and the Banner War." },
+  "crafting-and-trade": { "label": "⚒│crafting-and-trade", "topic": "Crafting, price checks and in-game trades. No real-money trading." },
+  "guild-recruitment": { "label": "🛡│guild-recruitment", "topic": "One post per guild. Say whether you take new players. Bump at most once a week." },
+  "screenshots-and-videos": { "label": "📸│screenshots-and-videos", "topic": "Your own captures from the game. Staff pick a screenshot of the week, with your permission." },
+  "lore-and-tales": { "label": "📖│lore-and-tales", "topic": "Lore, stories and roleplay from Anniabreen." },
+  "bug-reports": { "label": "🐞│bug-reports" },
+  "suggestions": { "label": "💡│suggestions" },
+  "playtest-feedback": { "label": "📝│playtest-feedback" },
+  "Tavern": { "label": "🍺 Tavern" },
+  "Guild Hall 1": { "label": "🏰 Guild Hall 1" },
+  "Guild Hall 2": { "label": "🏰 Guild Hall 2" },
+  "Town Square": { "label": "🎙 Town Square" }
+ },
+ "closed": {
+  "_doc": "Hidden from @everyone until the server has people (owner, 2026-12-19: 'many channels closed until we have people'). Developer and Moderator still see them. Open one by removing its @everyone 'View Channel' deny; when to open each: marketing/DISCORD.md A11.",
+  "channels": ["support", "playtests", "events", "pvp-and-the-law", "crafting-and-trade", "guild-recruitment", "lore-and-tales", "playtest-feedback", "Guild Hall 1", "Guild Hall 2", "Town Square"],
+  "staff": ["Developer", "Moderator"]
+ },
+ "welcome_screen": {
+  "description": "A classic isometric sandbox MMORPG. Full loot, no classes, a living world. Coming soon™.",
+  "channels": [
+   { "channel": "rules", "emoji": "📜", "description": "Read the laws of the realm" },
+   { "channel": "general", "emoji": "💬", "description": "Say hello to everyone" },
+   { "channel": "dev-log", "emoji": "🛠️", "description": "What we've been building" },
+   { "channel": "screenshots-and-videos", "emoji": "📸", "description": "See the world" },
+   { "channel": "new-players", "emoji": "🌱", "description": "Ask anything, no question too small" }
+  ]
+ },
+ "posts": {
+  "welcome": [
+   { "image": "marketing/discord/header-welcome.jpg",
+     "embeds": [{
+      "title": "⚜️  Welcome to Anniabreen Online",
+      "url": "{site}",
+      "description": "An old-school **sandbox MMORPG** in isometric view, played in your browser and on your phone.\n\nNo classes and no levels. Your character is what you practise: **49 skills grow by use**. When you die, what you carried stays on your body, and anyone may take it. Murderers' names turn **red**, crafters make the best gear, and the world goes on living when you log out.\n\u200b",
+      "fields": [
+       { "name": "🏰  What is true today", "value": "The world is playable in the browser, and the online realm is built and tested on our servers. It opens when it is ready: **Coming soon™**.\n\u200b" },
+       { "name": "🗺️  Start here", "value": "**1.** Read {#rules}\n**2.** Skim the {#faq}\n**3.** Say hello in {#general}\n**4.** New to sandboxes? Ask in {#new-players}\n\u200b" },
+       { "name": "📯  Stay in the loop", "value": "{#announcements} for big news\n{#dev-log} for the Royal Dispatches and patch notes\n\u200b", "inline": true },
+       { "name": "🌐  Links", "value": "[Website]({site})\n[Player wiki]({site}wiki/)\n\u200b", "inline": true },
+       { "name": "🤝  Bring a friend", "value": "Share this invite: **{invite}**" }
+      ],
+      "footer": { "text": "Anniabreen Online · anniabreen.com" } }] },
+   { "image": "marketing/discord/header-guide.jpg",
+     "embeds": [{
+      "title": "🧭  How this server works",
+      "description": "Channels open as the community grows. For now you'll find:\n\u200b",
+      "fields": [
+       { "name": "📯  News", "value": "{#announcements}: launch and big news\n{#dev-log}: every Royal Dispatch from the website, posted here automatically\n\u200b" },
+       { "name": "🏰  The realm", "value": "{#general}: everything Anniabreen\n{#new-players}: questions from newcomers\n{#screenshots-and-videos}: show us your world\n\u200b" },
+       { "name": "🛠️  Feedback", "value": "{#bug-reports}: one bug per post\n{#suggestions}: one idea per post\n\u200b" },
+       { "name": "🎭  Roles", "value": "Pick your platform and what you enjoy in **Channels & Roles** at the top of the channel list. You can change them any time.\n\u200b" },
+       { "name": "🛡️  Staff", "value": "**Developer** (gold) builds the game. **Moderator** (crimson) keeps the peace. Problems with another member? Message a Moderator." }
+      ],
+      "footer": { "text": "More channels (PvP, crafting and trade, guilds, lore, playtests, events) open as we grow." } }] }
+  ],
+  "rules": [
+   { "image": "marketing/discord/header-rules.jpg",
+     "embeds": [{
+      "title": "📜  The Laws of the Realm",
+      "description": "In the game you may be a murderer. Here you are a neighbour.\nThese laws are short and the same for everyone.\n\u200b",
+      "fields": [
+       { "name": "⚖️  1 · Be decent", "value": "No harassment, hate, threats or personal attacks.\n\u200b" },
+       { "name": "🗡️  2 · In-game conflict stays in the game", "value": "No call-outs of real identities and no doxxing.\n\u200b" },
+       { "name": "💰  3 · No real-money trading", "value": "No selling gold, items or accounts, and no account sharing.\n\u200b" },
+       { "name": "📣  4 · No advertising", "value": "No other games, servers or channels. Your own Anniabreen content is welcome in {#screenshots-and-videos}.\n\u200b" },
+       { "name": "🐞  5 · Report bugs, never spread exploits", "value": "Bugs go to {#bug-reports}. Anything that could be **abused** goes to a Developer by direct message, never in public.\n\u200b" },
+       { "name": "🙈  6 · Spoilers", "value": "Hide spoilers for new content behind ||spoiler tags|| for the first week.\n\u200b" },
+       { "name": "🗣️  7 · English in public channels", "value": "Until a language channel exists.\n\u200b" },
+       { "name": "🛡️  8 · Appeals", "value": "Moderators' decisions can be appealed to a Developer by direct message, calmly.\n\u200b" },
+       { "name": "⛓️  How we enforce them", "value": "A warning, then a timeout, then a ban.\n**Spam bots and raids are banned straight away.**" }
+      ],
+      "footer": { "text": "By talking here you accept these laws. · Anniabreen Online" } }] }
+  ],
+  "faq": [
+   { "image": "marketing/discord/header-faq.jpg",
+     "embeds": [{
+      "title": "❓  Questions & Answers",
+      "description": "Short answers to what travellers ask most. Not here? Ask in {#general}.\n\u200b",
+      "fields": [
+       { "name": "📅  When does it launch?", "value": "**Coming soon™.** We announce the day in {#announcements} when the realm is ready, not before.\n\u200b" },
+       { "name": "💰  What does it cost?", "value": "Not announced yet.\n\u200b" },
+       { "name": "💻  Where can I play?", "value": "In a web browser on PC and Mac, and on phones. Controller support and a Steam Deck layout are in testing.\n\u200b" },
+       { "name": "☠️  Is it full loot?", "value": "Yes. When you die, what you carry stays on your body and anyone may take it. A new player's **first five hours** are protected: the **Greenhand** standing.\n\u200b" },
+       { "name": "🎓  Classes or levels?", "value": "Neither. **49 skills** grow by use. Your character is what you practise.\n\u200b" },
+       { "name": "⚔️  Is there PvP?", "value": "Yes, open PvP online. Attacking innocents turns you **grey**, murder turns you **red**, and town guards hunt reds.\n\u200b" },
+       { "name": "⚒️  Can I craft my own gear?", "value": "Yes. Every crafted item can be **Exceptional** and carries its maker's name.\n\u200b" },
+       { "name": "🎬  \"Staged in-game scene\"?", "value": "In some videos we set the scene with developer tools (placing a monster, picking the hour). Everything you see is the real game, and staged scenes are never shown as real player encounters.\n\u200b" },
+       { "name": "🐞  Found a bug?", "value": "{#bug-reports}, one bug per post. Exploits go to a Developer by direct message." }
+      ],
+      "footer": { "text": "Anniabreen Online · anniabreen.com" } }] }
+  ]
+ }
+}

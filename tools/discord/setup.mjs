@@ -59,7 +59,9 @@ const soft = async (what, fn) => { try { return await fn(); } catch (e) { consol
 
   // ---- channels: categories, then plain channels; Community-only types after Community is on ----
   const chans = APPLY ? await api('GET', `/guilds/${GUILD}/channels`) : [];
-  const chanId = n => (chans.find(c => c.name === n) || {}).id || `chan:${n}`;
+  // channels and categories are matched by their plain name: polish.mjs may give them an emblem label ("📜│rules", "🍺 Tavern")
+  const plain = n => String(n).replace(/^.*│/, '').replace(/^[^\p{L}\p{N}]+/u, '');
+  const chanId = n => (chans.find(c => plain(c.name) === n) || {}).id || `chan:${n}`;
   const ro = CFG.readonly, view = 1n << BigInt(P.VIEW_CHANNEL);
   const overwrites = (cat, ch) => {
     const o = [];
@@ -69,7 +71,7 @@ const soft = async (what, fn) => { try { return await fn(); } catch (e) { consol
     return o;
   };
   async function makeChannel(cat, ch, parent) {
-    if (chans.find(c => c.name === ch.name.toLowerCase().replace(/ /g, '-') || c.name === ch.name)) { log('channel exists:', ch.name); return; }
+    if (chans.find(c => plain(c.name) === ch.name.toLowerCase().replace(/ /g, '-') || plain(c.name) === ch.name)) { log('channel exists:', ch.name); return; }
     log(`create ${ch.type} #${ch.name} in ${cat.name}`);
     const body = { name: ch.name, type: TYPE[ch.type], parent_id: parent, position: cat.channels.indexOf(ch), permission_overwrites: overwrites(cat, ch) };
     if (ch.topic && ch.type !== 'voice') body.topic = ch.topic;
@@ -77,7 +79,7 @@ const soft = async (what, fn) => { try { return await fn(); } catch (e) { consol
     const made = await soft('create #' + ch.name, () => api('POST', `/guilds/${GUILD}/channels`, body)); if (made) chans.push(made);
   }
   for (const cat of CFG.categories) {
-    let c = chans.find(x => x.type === 4 && x.name === cat.name);
+    let c = chans.find(x => x.type === 4 && plain(x.name) === cat.name);
     if (!c) { log('create category', cat.name); c = await api('POST', `/guilds/${GUILD}/channels`, { name: cat.name, type: 4, permission_overwrites: cat.private ? overwrites(cat, {}) : [] }); if (c) chans.push(c); }
     for (const ch of cat.channels) if (!COMMUNITY_ONLY.has(ch.type)) await makeChannel(cat, ch, c && c.id);
   }
@@ -89,7 +91,7 @@ const soft = async (what, fn) => { try { return await fn(); } catch (e) { consol
       explicit_content_filter: s.explicit_content_filter, default_message_notifications: s.default_message_notifications,
       rules_channel_id: chanId(s.rules_channel), public_updates_channel_id: chanId(s.updates_channel) }));
   } else log('Community already on');
-  for (const cat of CFG.categories) { const c = chans.find(x => x.type === 4 && x.name === cat.name); for (const ch of cat.channels) if (COMMUNITY_ONLY.has(ch.type)) await makeChannel(cat, ch, c && c.id); }
+  for (const cat of CFG.categories) { const c = chans.find(x => x.type === 4 && plain(x.name) === cat.name); for (const ch of cat.channels) if (COMMUNITY_ONLY.has(ch.type)) await makeChannel(cat, ch, c && c.id); }
 
   // ---- onboarding ----
   const ob = CFG.onboarding;
@@ -97,7 +99,7 @@ const soft = async (what, fn) => { try { return await fn(); } catch (e) { consol
   await soft('onboarding', () => api('PUT', `/guilds/${GUILD}/onboarding`, { enabled: true, mode: 0, default_channel_ids: ob.default_channels.map(chanId),
     // Discord wants an id on every new prompt and option: any unused snowflake-shaped number (made from the clock, as its own client does)
     prompts: ob.prompts.map(q => ({ id: snow(), type: 0, title: q.title, single_select: !!q.single, required: false, in_onboarding: true,
-      options: q.options.map(o => ({ id: snow(), title: o.title, role_ids: (o.roles || []).map(roleId), channel_ids: (o.channels || []).map(chanId) })) })) }));
+      options: q.options.map(o => ({ id: snow(), title: o.title, ...(o.emoji ? { emoji_name: o.emoji } : {}), role_ids: (o.roles || []).map(roleId), channel_ids: (o.channels || []).map(chanId) })) })) }));
 
   // ---- AutoMod ----
   const am = CFG.automod, alert = { type: 2, metadata: { channel_id: chanId(am.alert_channel) } }, exempt = am.exempt_roles.map(roleId);
