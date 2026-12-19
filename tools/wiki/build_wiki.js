@@ -26,6 +26,7 @@ const filterBox = id => `<input class="filter" data-for="${id}" type="search" pl
 // Prose pages written in Markdown (S5-3): site/content/wiki/*.md, rendered with the site's own renderer. Front matter: title,
 // nav (short label), description, rows (FEATURE_STATUS ids the page covers; read by the coverage report).
 const mdr = require('../site/markdown.js');
+const ANALYTICS = require('../site/analytics.js');
 const MDDIR = path.join(ROOT, 'site', 'content', 'wiki');
 const MDPAGES = fs.existsSync(MDDIR) ? fs.readdirSync(MDDIR).filter(f => f.endsWith('.md')).map(f => {
   const { fm, body } = mdr.parseFrontMatter(fs.readFileSync(path.join(MDDIR, f), 'utf8'));
@@ -63,7 +64,7 @@ function layout(id, title, body, desc) {
   const crumb = id === 'index' ? '' : `<nav class="crumbs" aria-label="Breadcrumb"><a href="${SITE}index.html">Home</a> › <a href="./">Wiki</a> › <span aria-current="page">${esc(title)}</span></nav>`;
   const off = RELEASE.offline && RELEASE.offline.href ? `<a class="btn offline" href="${SITE}${esc(RELEASE.offline.href)}">${esc(RELEASE.offline.label || 'Single-player test build')}</a><p class="small offline-note">${esc(RELEASE.offline.note || '')}</p>` : '';
   const playBtn = (RELEASE.gate === 'closed' ? `<span class="btn off" role="link" aria-disabled="true">Play online: ${esc(RELEASE.message)}</span>` : `<a class="btn" href="${esc(RELEASE.playUrl)}">Play now</a>`) + off;
-  const vars = { prefix: SITE, version: 'v' + G.version, message: esc(RELEASE.message) };
+  const vars = { prefix: SITE, version: 'v' + G.version, message: esc(RELEASE.message), analytics_note: ANALYTICS.footNote(SITE_CFG) };
   const rail = fill(readP('rail'), Object.assign({}, vars, { play: playBtn, featured: '', dispatches: '' }));
   // SEO (2026-12-18): a page without a description of its own gets its first real paragraph, not a line that changes every build.
   const para = [...body.matchAll(/<p(?:\s[^>]*)?>(.*?)<\/p>/gs)].map(x => x[1].replace(/<[^>]+>/g, ' ').replace(/&[a-z]+;/g, ' ').replace(/\s+/g, ' ').trim()).find(t => t.length >= 70);
@@ -75,7 +76,7 @@ function layout(id, title, body, desc) {
   const main = `<div class="page wiki">${crumb}<h1>${esc(title)}</h1><nav class="wikinav" aria-label="Wiki pages">${wikiNav}</nav>\n${body}\n<p class="checked">Generated from game build v${esc(G.version)}. <a href="coming-soon.html">What is still in the works</a>.</p></div>`;
   const html = fill(readP('layout'), {
     prefix: SITE, title: esc(/Anniabreen Online Wiki/.test(title) ? title : title + ' · Anniabreen Online Wiki'), description: esc(description), canonical: WIKI_URL + (id === 'index' ? '' : id + '.html'),
-    og_title: esc(title), og_type: 'website', og_image: LAUNCH_URL + 'assets/img/og-card.jpg', og_image_meta: '<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<meta property="og:image:alt" content="Anniabreen Online">\n', og_alt: 'Anniabreen Online', robots: '<meta name="robots" content="index,follow,max-image-preview:large">\n', jsonld, bodyclass: 'inner wikibody',
+    og_title: esc(title), og_type: 'website', og_image: LAUNCH_URL + 'assets/img/og-card.jpg', og_image_meta: '<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<meta property="og:image:alt" content="Anniabreen Online">\n', og_alt: 'Anniabreen Online', robots: '<meta name="robots" content="index,follow,max-image-preview:large">\n', jsonld, head_extra: ANALYTICS.headExtra(SITE_CFG), bodyclass: 'inner wikibody',
     strip: stripLinks, nav: NAV.map(navItem).join(''), rail, footer: fill(readP('footer'), vars),
     masthead: `<div class="masthead slim" role="region" aria-label="Anniabreen Online"><a href="${SITE}index.html" class="mast-logo"><img src="${SITE}assets/img/logo-horizontal.svg" alt="Anniabreen Online" width="300" height="121"></a></div>`,
     main,
