@@ -75,8 +75,10 @@ TAME = """() => { const S = __SF, P = S.P, H = SF_RAREHUES, m = window.__rare, o
   for (let i = 0; i < 40 && m.kind !== 'pet'; i++) S.TASKS.tame({ m });
   out.gradeHp = m.max === Math.round(S.MON.horse.hp * 1.12);
   out.tamed = m.kind === 'pet' && m.name === 'your ' + H.name(m.hue, 'horse');
-  out.lore = (() => { const n = S.LOG.length; S.loreUse(m); return S.LOG.slice(n).some(l => /rare/.test(l.t) && l.t.includes(H.HUES[m.hue].n)); })();
-  out.loreGrade = (() => { const n = S.LOG.length; S.CD && (S.CD.lore = 0); S.loreUse(m); return S.LOG.slice(n).some(l => /build: Exceptional/.test(l.t)); })() || S.LOG.slice(-6).some(l => /build: Exceptional/.test(l.t));
+  /* Animal Lore can fail its skill check (about 1 in 11 at 100.0) and has a 1 s cooldown (P.cdA.lore): retry until it reads */
+  const loreLines = (() => { for (let i = 0; i < 20; i++) { const n = S.LOG.length; P.cdA && (P.cdA.lore = 0); S.loreUse(m); const got = S.LOG.slice(n).map(l => l.t); if (got.some(t => /build:/.test(t))) return got; } return []; })();
+  out.lore = loreLines.some(t => /rare/.test(t) && t.includes(H.HUES[m.hue].n));
+  out.loreGrade = loreLines.some(t => /build: Exceptional/.test(t));
   const sd = S.saveData(), pr = sd.pets.find(p => p.aid === m.actorId || p.type === 'horse');
   out.petRow = !!pr && pr.hue === m.hue && pr.q === 6;
   out.ghost = petGhostOf(m).hue === m.hue;
