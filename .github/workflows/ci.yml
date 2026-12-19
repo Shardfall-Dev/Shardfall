@@ -117,6 +117,7 @@ jobs:
           run delayed     python3 tests/delayed-smoke/run.py "$G"
           run loot        python3 tests/loot-smoke/run.py "$G"
           run death       python3 tests/death-smoke/run.py "$G"
+          run corpses     python3 tests/corpse-smoke/run.py "$G"
           run greenhand   python3 tests/greenhand-smoke/run.py "$G"
           run chest       python3 tests/chest-smoke/run.py "$G"
           run pets        python3 tests/pet-smoke/run.py "$G"
