@@ -289,6 +289,12 @@ function shipImg(kind, f, layer) {
   const key = kind + f + layer; let im = SHIP_IMG[key]; if (!im) { im = SHIP_IMG[key] = new Image(); im.src = v[0]; }
   return im.complete && im.naturalWidth ? { im, dx: v[1], dy: v[2], w: v[3], h: v[4] } : null;
 }
+/* a moored ship as scenery (the royal packet at the Abeerdoom pier, the Vespar and Moonglen boats; src/anniabreen.js `boat`): the same Ludo
+   hull and rig as a player's ship, drawn at (X, Y). f 1 lies along world x, f 2 along world y. False until both images have loaded. */
+function shipDrawMoored(g, kind, f, X, Y) {
+  const h = shipImg(kind, f, 'hull'), r = h && shipImg(kind, f, 'rig'); if (!r) return false;
+  g.drawImage(h.im, X + h.dx, Y + h.dy, h.w, h.h); g.drawImage(r.im, X + r.dx, Y + r.dy, r.w, r.h); return true;
+}
 function shipsDraw(g, vis, camX, camY, vw, vh) {
   if (!SHIPV.list.length) return;
   for (const s of SHIPV.list) {

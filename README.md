@@ -4,6 +4,10 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — The boats moored at the piers are drawn from the real ship art
+
+The royal packet at the Abeerdoom pier and the Vespar and Moonglen boats were still the old plank-and-stick stand-in (`boat` in `src/anniabreen.js`), so a harbour showed a tiny sail next to a player's Ludo caravel. They now draw the same hull and rig as the player ships (`shipDrawMoored` in `src/ships.js`): the caravel at Abeerdoom, the sloop elsewhere. The plank boat stays only as the frame-one fallback before the images decode. Player ships (offline and online) already used the art on `main`; checked with a caravel placed at the Abeerdoom quay.
+
 ## vNEXT — Every item lies on the ground as itself; rare finds turn up in towns and dungeons
 
 - **Ground items (owner, 2026-12-19):** a dropped item lies by itself, drawn with its backpack icon, and anyone can tap it to see it and **Pick up** the whole stack. Drops fan out a step apart (`SF.GROUND`), on standable ground only. Everything dropped lasts an hour (was 10 minutes online); each drop decays on its own clock. Bodies, ruins, cargo and overflow heaps keep their bag. Online a one-thing pile tells everyone what it is (`one` in the remains payload).
