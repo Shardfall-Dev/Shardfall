@@ -338,6 +338,18 @@ The owner: "we need more action bars", "Like in Wow, u can choose one two three,
 
 So: besides the main bar there are up to three more bars of twelve (bars 2 to 4), each shown or hidden, horizontal or vertical, with its own size and spacing, and every bar can be moved anywhere (Move bars). Their slots are kept with the character like the main bar's; their keys start unbound. Space uses the bar action that is waiting for its target on the current selection, and is Attack otherwise. A double-click on the world attacks a creature, talks to a person beside you (further away: their paper doll), attacks a person in war mode (the law asks first for an innocent) and opens remains; in the backpack it uses food, potions and bandages. A single click is unchanged.
 
+## Every item can lie on the ground; rare finds (owner, 2026-12-19)
+
+Owner, 2026-12-19 01:16 UTC, word for word: "Ok jeszcze jedna rzecz, w UO mozna bylo wszystko wszedzie klasc i zostawalo. Musimy
+zrobic tak samo, kazdy item powinien moc lezec na ziemi. W takiej formie jak jest w backpack. Czaisz? I tam byly super rare spawny
+roznych rzeczy jak kosz z owocami itp. Wyedukuj sie i tez to chce xD"
+
+So: every dropped item lies on the ground by itself, drawn as its backpack icon, for one hour (inside a house too unless locked
+down), and anyone may pick it up; heaps such as bodies and ruins keep their bag. Decoration rares (a fruit basket and five more)
+turn up on their own at fixed spots in towns and dungeons, one at a time, with waits of days. Rules `SF.GROUND` (src/rules.js) and
+`SF.RARES.FINDS` / `SPOTS` / `SPAWN` (src/furniture.js); design `docs/design/GROUND_ITEMS.md`. The owner was asleep: the calls taken
+are listed there.
+
 ## Rare drops are prestige, never power (owner, 2026-12-19)
 
 Owner, 2026-12-19 01:30 UTC (Polish, in short): plan a big set of rare drops; "not drops that conquer the world" but many house

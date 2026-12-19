@@ -19,12 +19,13 @@ with sync_playwright() as p:
   pg.goto('file://' + f); pg.wait_for_timeout(400); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_timeout(400)
   pg.evaluate("o => __CC.quick(o)", {'name': 'Tess', 'template': 'warrior'}); pg.wait_for_timeout(1500)
   ev = lambda body: pg.evaluate('() => { const S = __SF, P = S.P, SF = S.SF, out = {}; ' + body + '; return out; }')
-  # B02-001: an old pile about to expire, then a new drop on the same tile
+  # B02-001: an old pile about to expire, then a new drop on the same tile. Since ground items (owner 2026-12-19, SF.GROUND) the new drop
+  # lies by itself with its own full hour; the old one keeps its own expiry and goes, never taking the new one with it
   r = ev("""const piles = () => S.ents.filter(e => e.kind === 'corpse' && e.pile && e.name === 'dropped items' && !e.gone);
-    S.dropPile(SF.newItem('ironbar', 1)); const old = piles()[0]; old.expires = S.GT + 1; S.dropPile(SF.newItem('goldbar', 1));
-    out.n = piles().length; out.life = old.expires - S.GT; out.items = old.cont.items.length;
-    for (let i = 0; i < 40; i++) S.update(.05); out.stillThere = !old.gone && S.ents.includes(old) && old.cont.items.length === 2""")
-  check(r['n'] == 1 and r['life'] > 590 and r['stillThere'], 'a drop beside an old pile gets a full lifetime, not the old expiry', r)
+    S.dropPile(SF.newItem('ironbar', 1)); const old = piles()[0]; old.expires = S.GT + 1; const nw = S.dropPile(SF.newItem('goldbar', 1));
+    out.n = piles().length; out.life = nw.expires - S.GT; out.items = old.cont.items.length;
+    for (let i = 0; i < 40; i++) S.update(.05); out.oldGone = old.gone || !S.ents.includes(old); out.stillThere = !nw.gone && S.ents.includes(nw) && nw.cont.items.length === 1 && nw.cont.items[0].id === 'goldbar'""")
+  check(r['n'] == 2 and r['items'] == 1 and r['life'] > 3590 and r['oldGone'] and r['stillThere'], 'a drop beside an old pile lies by itself for its own full hour; the old one decays alone', r)
   # an already-expired pile (not yet swept) is never joined
   r = ev("""S.dropPile(SF.newItem('ironbar', 1)); const ex = S.ents.find(e => e.pile && e.name === 'dropped items' && !e.gone); ex.expires = S.GT - 1; const before = ex.cont.items.length; S.dropPile(SF.newItem('ironbar', 1));
     out.joined = ex.cont.items.length !== before; out.fresh = S.ents.filter(e => e.pile && e.name === 'dropped items' && e.expires > S.GT).length""")

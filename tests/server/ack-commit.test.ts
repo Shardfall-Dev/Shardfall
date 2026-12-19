@@ -264,8 +264,12 @@ test('a takeall that stops part-way is told so and still confirmed after its wri
   const d = wb.send('item', { op: 'drop', item: bg.id, qty: 10 }); await answer(wb, d, 'saved');
   await failWrites(srv.db, B.ch.id); await sleep(150);   // drops are paced (one per 100 ms)
   const bgold2 = (srv.app.world.actors.get(B.ch.id)!.ch.pack.items.find((i: any) => i.id === 'gold')).sid;
-  const d2 = wb.send('item', { op: 'drop', item: bgold2, qty: 5 }); assert.equal((await answer(wb, d2)).p.k, 'unsaved');   // in transit on the same pile
-  const pile = [...srv.app.world.remains.values()].find(r => r.pile && r.cont.items.some((i: any) => i.qty === 5 && srv.app.world.settling.has(i.sid)))!;
+  const d2 = wb.send('item', { op: 'drop', item: bgold2, qty: 5 }); assert.equal((await answer(wb, d2)).p.k, 'unsaved');   // in transit
+  /* ground items (SF.GROUND): each drop lies by itself, so the unsettled 5 are moved onto the settled 10 to make one heap holding both
+     (as a heap of what did not fit in a pack can): the take must stop at the unsettled one */
+  const W = srv.app.world as any, rs = [...W.remains.values()].filter((r: any) => r.pile && r.cont.items.some((i: any) => i.id === 'gold' && (i.qty === 5 || i.qty === 10)));
+  const unsettled = rs.find((r: any) => r.cont.items.some((i: any) => i.qty === 5 && W.settling.has(i.sid))), pile = rs.find((r: any) => r !== unsettled && r.cont.items.some((i: any) => i.qty === 10))!;
+  assert.ok(unsettled && pile, 'both drops on the ground'); pile.cont.items.push(...unsettled.cont.items.splice(0)); W.remainsChanged(unsettled); W.remainsChanged(pile);
   assert.equal(pile.cont.items.length, 2);
   const t = wa.send('item', { op: 'takeall', from: pile.nid });
   const first = await answer(wa, t); assert.equal(first.p.k, 'refused'); assert.equal(first.p.partial, true); assert.match(first.p.reason, /only just put down/);

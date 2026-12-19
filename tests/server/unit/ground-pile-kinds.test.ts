@@ -3,7 +3,9 @@
    abandoned cargo, a raider's stolen goods, a pack animal's pack, a GM event chest or a fixture's overflow. Each special pile
    keeps its own items, lifetime and rights, also through a restart; an older saved row (no pk) is classified by its name.
    The probes that found it are tests/qa/2026-12-18-audit-ground-trade.test.ts; these add decay, settlement, restart and
-   several-player cases on the in-memory world store (as ground.test.ts). */
+   several-player cases on the in-memory world store (as ground.test.ts).
+   Ground items (owner 2026-12-19, src/rules.js SF.GROUND): every drop now lies by itself (never joined to another), an hour, as the
+   old game's; a special pile is still never touched by a drop. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto = require('node:crypto');
@@ -72,34 +74,29 @@ test('a drop beside every kind of special pile makes its own ordinary pile; the 
   assert.equal(ordinary.length, 1); assert.deepEqual(contents(ordinary[0]), ['bandage:1']); assert.equal(ordinary[0].name, 'dropped items');
 });
 
-test('ruins at 601 s still hold their items although a passerby dropped beside them; they crumble at the hour', () => {
+test('ruins at 601 s still hold their items although a passerby dropped beside them; both lie their hour, then crumble', () => {
   const w = new World(T, { creatures: { data: noSpawn, sim: SIM, clock: worldClock(SIM, () => NOON) }, combat: { SF }, economy: ECO }); w.openRealm(REALM, false);
   const { ruins } = specials(w); const items = sids(ruins);
   const a = join(w, 'Tess'); giveItem(a, 'bandage', 3); assert.equal(drop(w, a, 'bandage'), null);
   run(w, 601);
   assert.ok(w.remains.has(ruins.nid), 'ruins still lie at 601 s'); assert.deepEqual(sids(ruins), items, 'with every original item');
-  assert.equal(piles(w).filter(r => r.pk === 'drop').length, 0, 'the ordinary pile decayed at its own 10 minutes');
+  assert.equal(piles(w).filter(r => r.pk === 'drop').length, 1, 'the dropped bandage still lies (a ground item lies an hour)');
   run(w, HS.RUINS_LIFE_S - 601 + 2);
   assert.ok(!w.remains.has(ruins.nid), 'and the ruins crumble after their hour');
+  assert.equal(piles(w).filter(r => r.pk === 'drop').length, 0, 'as does the bandage');
 });
 
-test('several players: drops on one spot share one ordinary pile; an expired or full ordinary pile is not joined; overlapping specials stay apart', () => {
+test('several players: every drop on one spot lies by itself, round the dropper\'s feet; overlapping specials stay apart', () => {
   const w = new World(T, { creatures: { data: noSpawn, sim: SIM, clock: worldClock(SIM, () => NOON) }, combat: { SF }, economy: ECO }); w.openRealm(REALM, false);
   const sp = specials(w);
   const a = join(w, 'Tess'), b = join(w, 'Ugo'), c = join(w, 'Vix');
   for (const p of [a, b, c]) giveItem(p, 'bandage', 5);
   assert.equal(drop(w, a, 'bandage'), null); assert.equal(drop(w, b, 'bandage', 2), null); assert.equal(drop(w, c, 'bandage', 3), null);
-  let ord = piles(w).filter(r => r.pk === 'drop');
-  assert.equal(ord.length, 1, 'one ordinary pile for all three'); assert.equal(ord[0].cont.items.reduce((s: number, i: any) => s + i.qty, 0), 6);
-  assert.equal(ord[0].expires, w.now + ITEMS.pileLife, 'a drop renews the ordinary pile');
+  const ord = piles(w).filter(r => r.pk === 'drop');
+  assert.equal(ord.length, 3, 'three ground items'); assert.deepEqual(ord.map(r => contents(r)!.join()).sort(), ['bandage:1', 'bandage:2', 'bandage:3']);
+  assert.equal(new Set(ord.map(r => r.s.x.toFixed(2) + ',' + r.s.y.toFixed(2))).size, 3, 'set down side by side, not on one point');
+  for (const r of ord) { assert.ok(Math.hypot(r.s.x - spot.x, r.s.y - spot.y) <= SF.GROUND.ring + 1e-3, 'within reach of the feet'); assert.equal(r.expires, w.now + ITEMS.pileLife); }
   for (const r of Object.values(sp)) assert.ok(!r.cont.items.some((i: any) => i.id === 'bandage'), r.name + ' holds no bandage');
-  // expired (lying out its last tick): a new drop starts a new pile
-  ord[0].expires = w.now; assert.equal(drop(w, a, 'bandage'), null);
-  ord = piles(w).filter(r => r.pk === 'drop'); assert.equal(ord.length, 2, 'an expired ordinary pile is not joined');
-  // full: a further drop starts another
-  const fresh = ord.find(r => r.expires > w.now)!; const keep = ITEMS.pileCap; (ITEMS as any).pileCap = fresh.cont.items.length;
-  try { assert.equal(drop(w, b, 'bandage'), null); } finally { (ITEMS as any).pileCap = keep; }
-  assert.equal(piles(w).filter(r => r.pk === 'drop').length, 3, 'a full ordinary pile is not joined');
 });
 
 test('a drop the command undoes leaves the special pile beside it as it was', () => {
@@ -144,10 +141,10 @@ test('a GM event chest stays apart from drops and keeps its own hour through a r
   run(A.w, 30); clock.ms += 30_000; await A.living.save();
   const B = await server(store, clock);
   const c2 = byId(B.w, chest.id)!; assert.ok(c2, 'back after a restart'); assert.equal(c2.pk, 'gm');
-  assert.ok(c2.expires - B.w.now > ITEMS.pileLife, 'an event chest keeps its own life, not a pile\'s 10 minutes');
+  assert.ok(c2.expires - B.w.now > GM_EVENT.chestLife - 60, 'an event chest keeps its own life through the restart');
 });
 
-test('after a restart every pile keeps its kind, items and expiry, and a new drop still joins only the ordinary pile', async () => {
+test('after a restart every pile keeps its kind, items and expiry, and a new drop lies by itself', async () => {
   const store = new MemoryWorldStore(), clock = { ms: NOON }; const A = await server(store, clock);
   const sp = specials(A.w); const a = join(A.w, 'Tess'); giveItem(a, 'bandage', 3); assert.equal(drop(A.w, a, 'bandage'), null);
   const ord = piles(A.w).find(r => r.pk === 'drop')!;
@@ -159,7 +156,8 @@ test('after a restart every pile keeps its kind, items and expiry, and a new dro
     assert.deepEqual({ pk: r.pk, items: sids(r), left: Math.round(r.expires - B.w.now) }, v, id + ' as it was');
   }
   const b = join(B.w, 'Ugo'); giveItem(b, 'bandage', 2); assert.equal(drop(B.w, b, 'bandage'), null);
-  assert.deepEqual(contents(byId(B.w, ord.id)), ['bandage:1', 'bandage:1'], 'the new drop joined the old ordinary pile (original and new drop in it)');
+  assert.deepEqual(contents(byId(B.w, ord.id)), ['bandage:1'], 'the old ground item is as it was');
+  assert.equal(piles(B.w).filter(r => r.pk === 'drop').length, 2, 'and the new drop lies beside it by itself');
   for (const r of Object.values(sp)) assert.deepEqual(sids(byId(B.w, r.id)!), want.get(r.id)!.items, r.name + ' unchanged after the restart');
 });
 
@@ -170,8 +168,8 @@ test('an older saved row without a pile kind is classified by its name (ruins ke
   for (const r of row.rows) delete r.pk;   // as saved before QA-1812
   const B = await server(store, clock);
   for (const [k, r] of Object.entries(sp)) assert.equal(byId(B.w, r.id)!.pk, k, r.name);
-  assert.ok(byId(B.w, sp.ruins.id)!.expires - B.w.now > ITEMS.pileLife, 'old ruins keep their hour');
+  assert.ok(byId(B.w, sp.ruins.id)!.expires - B.w.now > HS.RUINS_LIFE_S - 60, 'old ruins keep their hour');
   const b = join(B.w, 'Ugo'); giveItem(b, 'bandage', 2); assert.equal(drop(B.w, b, 'bandage'), null);
   for (const r of Object.values(sp)) assert.ok(!byId(B.w, r.id)!.cont.items.some((i: any) => i.id === 'bandage'), r.name);
-  assert.deepEqual(['dropped items', 'ruins of x', "Tobin's cargo", 'stolen goods', 'pile', 'a llama’s pack', 'Harvest fair chest'].map(pileKindOf), ['drop', 'ruins', 'cargo', 'stolen', 'fixture', 'pack', 'other']);
+  assert.deepEqual(['dropped items', 'ruins of x', "Tobin's cargo", 'stolen goods', 'pile', 'a llama’s pack', 'rare find', 'Harvest fair chest'].map(pileKindOf), ['drop', 'ruins', 'cargo', 'stolen', 'fixture', 'pack', 'rare', 'other']);
 });

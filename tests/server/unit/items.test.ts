@@ -3,13 +3,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path = require('node:path');
+import crypto = require('node:crypto');
 import COL = require('../../../shared/collision');
 import MV = require('../../../shared/movement');
 import P = require('../../../shared/protocol');
 import adapter = require('../../../shared/game-rules-adapter');
 import { loadTerrain } from '../../../server/src/world/terrain';
 import { loadPopulation, worldClock, CLOCK_EPOCH_MS } from '../../../server/src/world/creatures';
-import { rollLoot, rowsOf, allItems, ITEMS, wear, wornOf, stamp } from '../../../server/src/world/items';
+import { rollLoot, rowsOf, allItems, ITEMS, wear, wornOf, stamp, type Remains } from '../../../server/src/world/items';
 import { INTEGRITY, setIntegrityLog } from '../../../server/src/world/integrity';
 import { World, type Actor } from '../../../server/src/world/world';
 
@@ -74,7 +75,7 @@ test('equip and unequip go through SF.EQ: the server answers with the inventory,
   const none = a.ch.pack.items.find((i: any) => !SF.ITEMS[i.id].slot); if (none) assert.ok(w.item('Dress', { op: 'equip', item: none.sid }), 'a non-wearable item cannot be equipped');
 });
 
-test('drop makes a pile at your feet (one pile per spot), others see it, and taking it back conserves every unit', () => {
+test('drop lays the thing at your feet by itself, others see what it is, and taking it back conserves every unit', () => {
   const { w, out } = world(); const o = openPatch(8); const a = join(w, 'Drop', o.x, o.y); const b = join(w, 'Seer', o.x + 3, o.y); pop(w).clear();
   const before = units(allItems(a.ch));
   const stack = a.ch.pack.items.find((i: any) => SF.ITEMS[i.id].stack && i.qty >= 2 && SF.ITEMS[i.id].trade); assert.ok(stack, 'a tradeable stack in the starter kit');
@@ -82,12 +83,13 @@ test('drop makes a pile at your feet (one pile per spot), others see it, and tak
   assert.equal(stack.qty, q - 1); assert.equal(w.remains.size, 1); const pile = [...w.remains.values()][0];
   assert.equal(pile.pile, true); assert.equal(pile.cont.items[0].qty, 1); assert.notEqual(pile.cont.items[0].sid, stack.sid, 'the split-off unit has its own id');
   w.step(); assert.ok(out.some(m => m[0] === b && m[1] === 'actor.enter' && m[2].kind === 'remains' && m[2].nid === pile.nid && m[2].full === true && !('items' in m[2])), 'announced without its contents (MP-03-03)');
+  assert.ok(out.some(m => m[0] === b && m[1] === 'actor.enter' && m[2].nid === pile.nid && JSON.stringify(m[2].one) === JSON.stringify([stack.id, 1])), 'a lone thing on the ground: everyone in view sees what it is (ground items)');
   const other = a.ch.pack.items.find((i: any) => SF.ITEMS[i.id].trade && i !== stack); assert.equal(w.item('Drop', { op: 'drop', item: other.sid }), null);
-  assert.equal(w.remains.size, 1, 'the second drop joins the same pile'); assert.equal(pile.cont.items.length, 2);
-  assert.ok(!out.some(m => m[0] === b && m[1] === 'remains' && m[2].nid === pile.nid && m[2].items), 'a viewer who has not opened it is not told what was added');
+  assert.equal(w.remains.size, 2, 'the second drop lies by itself (ground items, SF.GROUND)'); assert.equal(pile.cont.items.length, 1);
+  const pile2 = [...w.remains.values()].find(r => r !== pile)!; assert.ok(Math.hypot(pile2.s.x - pile.s.x, pile2.s.y - pile.s.y) > .1, 'beside the first, not on it');
   assert.ok(!out.some(m => m[1] === 'remains' && m[2].nid === pile.nid && m[2].items), 'nobody has opened it, so nobody is sent its contents');
   assert.match(w.item('Seer', { op: 'take', from: pile.nid, item: pile.cont.items[0].sid })!, /within/, 'from 3 tiles away: too far');
-  assert.equal(w.item('Drop', { op: 'takeall', from: pile.nid }), null);
+  assert.equal(w.item('Drop', { op: 'takeall', from: pile.nid }), null); assert.equal(w.item('Drop', { op: 'takeall', from: pile2.nid }), null);
   assert.deepEqual(units(allItems(a.ch)), before, 'every unit is back'); assert.equal(w.remains.size, 0, 'an emptied pile goes');
   assert.match(w.item('Drop', { op: 'takeall', from: pile.nid })!, /gone/);
   const notrade = allItems(a.ch).find((i: any) => !SF.ITEMS[i.id].trade); if (notrade) assert.ok(w.item('Drop', { op: 'drop', item: notrade.sid }), 'untradeable items cannot be dropped');
@@ -160,20 +162,23 @@ test('MP-03-03: remains contents go only to those who open them beside them; oth
   const parse = (p: any) => P.parseClient(JSON.stringify({ v: P.PROTOCOL_VERSION, type: 'item', p }));
   assert.ok(parse({ op: 'open', from: 3 }).ok); assert.equal(parse({ op: 'open' }).ok, false, 'open needs the remains id');
   w.step(); out.length = 0;
-  const thing = a.ch.pack.items.find((i: any) => SF.ITEMS[i.id].trade); assert.equal(w.item('Dropper', { op: 'drop', item: thing.sid }), null);
-  const pile = [...w.remains.values()][0]; w.step();
-  for (const v of [a, b, c]) { const e = out.find(m => m[0] === v && m[1] === 'actor.enter' && m[2].nid === pile.nid); assert.ok(e, v.characterId + ' sees the pile'); assert.equal(e![2].full, true); assert.equal('items' in e![2], false, 'never the items'); }
+  /* a heap of several things (what did not fit in a pack, a pack animal's load): its contents only to those who open it. A lone
+     thing on the ground is shown to all (ground items, tested in the drop test above). */
+  const pk2 = a.ch.pack.items.filter((i: any) => SF.ITEMS[i.id].trade).slice(0, 3); assert.equal(pk2.length, 3, 'three tradeable things');
+  const heapItems = pk2.map((i: any) => { const c = JSON.parse(JSON.stringify(i)); delete c.sid; return c; });
+  const pile = (w as any).addRemains('realm', { name: 'dropped items', items: heapItems.slice(0, 2), x: o.x + .5, y: o.y, sect: 0, life: ITEMS.pileLife, pile: true, pk: 'drop' }) as Remains; w.step();
+  for (const v of [a, b, c]) { const e = out.find(m => m[0] === v && m[1] === 'actor.enter' && m[2].nid === pile.nid); assert.ok(e, v.characterId + ' sees the pile'); assert.equal(e![2].full, true); assert.equal('items' in e![2], false, 'never the items'); assert.equal('one' in e![2], false, 'a heap is not one thing'); }
   assert.ok(!out.some(m => m[1] === 'remains' && m[2].items), 'no contents to anyone yet');
   assert.match(w.openRemains('Far', pile.nid)!, /closer/, 'too far to look inside');
   out.length = 0; assert.equal(w.openRemains('Looker', pile.nid), null);
-  const seen = last(out, b, 'remains'); assert.ok(seen.open && seen.items.length === 1 && seen.items[0].id === thing.sid, 'the looker sees what lies there');
+  const seen = last(out, b, 'remains'); assert.ok(seen.open && seen.items.length === 2 && seen.items.some((i: any) => i.id === pile.cont.items[0].sid), 'the looker sees what lies there');
   assert.ok(!out.some(m => m[0] !== b), 'nobody else is told');
-  out.length = 0; const more = a.ch.pack.items.find((i: any) => SF.ITEMS[i.id].trade && i !== thing); assert.equal(w.item('Dropper', { op: 'drop', item: more.sid }), null);
-  assert.equal(last(out, b, 'remains').items.length, 2, 'the looker hears each change while beside it');
+  out.length = 0; pile.cont.items.push(Object.assign(heapItems[2], { sid: crypto.randomUUID() })); (w as any).remainsChanged(pile);
+  assert.equal(last(out, b, 'remains').items.length, 3, 'the looker hears each change while beside it');
   assert.ok(!out.some(m => m[1] === 'remains' && m[0] !== b), 'still full: the others hear nothing');
   b.s.x = o.x + 6; out.length = 0;   // the looker walks off (still in view)
-  const third = a.ch.pack.items.find((i: any) => SF.ITEMS[i.id].trade); assert.equal(w.item('Dropper', { op: 'drop', item: third.sid }), null);
-  assert.ok(!out.some(m => m[0] === b && m[1] === 'remains'), 'gone out of reach: no more contents');
+  assert.equal(w.item('Dropper', { op: 'take', from: pile.nid, item: pile.cont.items[0].sid }), null);
+  assert.ok(!out.some(m => m[0] === b && m[1] === 'remains' && m[2].items), 'gone out of reach: no more contents');
   assert.equal(pile.watch.has('Looker'), false, 'and no longer watching');
   assert.equal(w.item('Dropper', { op: 'takeall', from: pile.nid }), null); assert.equal(w.remains.has(pile.nid), false);
   // creature remains: emptied, everyone in view hears only that they are empty now

@@ -74,6 +74,10 @@
    3 tiles, with the same right as taking (its own body, loot, piles); the answer is remains { nid, full, items, open: true },
    and while it stays within reach (and after any take) it gets remains { nid, full, items } on every change. Opening changes
    nothing and is never confirmed with 'saved'; a refusal is combat { k: 'refused', what: 'item', reason }.
+   Since build vNEXT (ground items, owner 2026-12-19, src/rules.js SF.GROUND; no version change): every drop is a pile of its own, and
+   a pile holding exactly one thing carries one: [item id, qty] in actor.enter and in remains { nid, full, one } whenever that thing or
+   its count changes, so every client draws it as its backpack picture; a client picks it up with item { op: 'takeall', from }.
+   A rare spot's find (pile kind 'rare', server/src/world/rarespots.ts) is such a pile.
    MP-05-04 (gathering online; the welcome's authoritative.gathering says the server does it): a client names a tile with
    gather { op: 'start' | 'survey', x, y } (a tree, a rock face, a forage ground, or water to fish in) or ends what it is doing with
    gather { op: 'stop' }. The server answers gather { k: 'start', op, skill, x, y, tier, wait, dur, node? } when the task begins,

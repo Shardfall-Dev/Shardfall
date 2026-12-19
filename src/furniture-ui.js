@@ -64,3 +64,31 @@ function fnArrangeBtns(it, act, data) {
   return (p.facings.length > 1 ? b('turn', 'Turn', 'Turn it') : '') + b('xm', '↖', 'Move it up and left') + b('ym', '↗', 'Move it up and right') + b('yp', '↙', 'Move it down and left') + b('xp', '↘', 'Move it down and right');
 }
 if (window.__SF) Object.assign(window.__SF, { FN_SHOWN, FN_ST, fnStationOk, fnStationRefused, nearestStation, craftStation, fnShow, fnClear, fnSprite, fnArrangeBtns, ENV_SPR });
+/* ---------------- rare spots offline (owner 2026-12-19; rules src/furniture.js SF.RARES.SPOTS, server server/src/world/rarespots.ts) ----------------
+   Each spot puts its find down as a ground item (a pile named SF.RARES.SPAWN.name holding one thing: drawn as its backpack picture,
+   picked up with a click, saved with the other piles as rk). The waits run on the wall clock, as the old game's daily rares did, and are
+   saved (rareSpots: { spot id: [second it is due, 1 while its find lies there] }); a new game gives every spot a first wait. Online the
+   server runs them (this stays idle). */
+const RS = { at: {}, lying: {}, next: 0 };
+const rsNow = () => Math.floor(Date.now() / 1000);
+const rsRng = () => (typeof R === 'function' ? R() : Math.random());
+const rsFind = s => ents.find(e => e.kind === 'corpse' && e.pile && !e.gone && e.name === SF.RARES.SPAWN.name && e.cont && e.cont.items.length && e.expires > GT && Math.abs(e.x - s[1]) < .01 && Math.abs(e.y - s[2]) < .01) || null;
+function rsTick() {
+  if ((typeof ONW !== 'undefined' && ONW) || !P || GT < RS.next) return; RS.next = GT + SF.RARES.SPAWN.every;
+  const RA = SF.RARES, now = rsNow();
+  for (const s of RA.SPOTS) {
+    const id = s[0];
+    if (rsFind(s)) { RS.lying[id] = 1; continue; }
+    if (RS.lying[id]) { RS.lying[id] = 0; RS.at[id] = now + RA.spotWait(false, rsRng); continue; }   // taken, or crumbled: the next one is days off
+    if (!Number.isFinite(RS.at[id])) { RS.at[id] = now + RA.spotWait(true, rsRng); continue; }
+    if (now < RS.at[id]) continue;
+    const cont = SF.newContainer('pile'); cont.items.push(RA.spotItem(s, rsRng));
+    addEnt({ kind: 'corpse', pile: true, name: RA.SPAWN.name, x: s[1], y: s[2], cont, expires: GT + RA.SPAWN.life }); RS.lying[id] = 1;
+  }
+}
+function rsSave() { const o = {}; for (const s of SF.RARES.SPOTS) if (Number.isFinite(RS.at[s[0]]) || RS.lying[s[0]]) o[s[0]] = [RS.at[s[0]] || 0, RS.lying[s[0]] ? 1 : 0]; return o; }
+function rsLoad(o) {
+  RS.at = {}; RS.lying = {}; RS.next = 0; if (!o || typeof o !== 'object' || Array.isArray(o)) return;
+  for (const s of SF.RARES.SPOTS) { const v = o[s[0]]; if (!Array.isArray(v) || !Number.isFinite(v[0])) continue; RS.at[s[0]] = v[0]; if (v[1] === 1) RS.lying[s[0]] = 1; }
+}
+if (typeof window !== 'undefined' && window.__SF) Object.assign(window.__SF, { RS, rsTick, groundOne });   // tests: rare spots and ground items (tests/world-smoke/ground_items.py)
