@@ -19,6 +19,11 @@ on:
         required: false
         type: boolean
         default: false
+      announce:
+        description: "Post one prepared announcement (path under tools/discord/announcements/, empty = none). Posted once only."
+        required: false
+        type: string
+        default: ""
 permissions:
   contents: read
 jobs:
@@ -45,3 +50,13 @@ jobs:
           APPLY: ${{ inputs.apply }}
         run: |
           if [ "$APPLY" = "true" ]; then node tools/discord/polish.mjs --guild "$GUILD_ID" --apply; else node tools/discord/polish.mjs --guild "$GUILD_ID"; fi
+      - name: Post an announcement
+        if: ${{ inputs.announce != '' }}
+        env:
+          DISCORD_SETUP_TOKEN: ${{ secrets.DISCORD_SETUP_TOKEN }}
+          GUILD_ID: ${{ inputs.guild_id }}
+          APPLY: ${{ inputs.apply }}
+          ANNOUNCE: ${{ inputs.announce }}
+        run: |
+          case "$ANNOUNCE" in tools/discord/announcements/*.json) ;; *) echo "announce must be a file in tools/discord/announcements/"; exit 1;; esac
+          if [ "$APPLY" = "true" ]; then node tools/discord/announce.mjs --guild "$GUILD_ID" --file "$ANNOUNCE" --apply; else node tools/discord/announce.mjs --guild "$GUILD_ID" --file "$ANNOUNCE"; fi
