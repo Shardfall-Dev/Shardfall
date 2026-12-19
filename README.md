@@ -4,10 +4,13 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
-## vNEXT — Rare-coloured animals: one respawn in a thousand comes in a rare coat
+## vNEXT — Rare-coloured animals, pet deeds and pet quality grades
 
 - **Rare coats** (owner request 12-19, "rare spawn, not pokemon"): when a spawner brings a tameable animal back after a kill or a taming, one time in a thousand it comes in one of its kind's 2-4 rare coats (pale ghostly, sickly green, ember red, frost blue, shadow black, gilded, dusk violet), named for it ("a pale ghostly horse") and drawn in it. Tamed, it keeps the coat for life: pet save, stables, riding, bonding and revival, and the secure trade window, offline and online. Cosmetic only. Rules in `shared/rarehues.js` (new, shared with the server), design `docs/design/RARE_HUES.md`, wiki Taming page.
 - **Grades** (owner 12-19, "Make grade of rare horses. Make horse half transparent ultra rare"): rare 80 %, very rare 18 %, ultra rare 2 % of rare respawns. The ultra-rare **spectral** coat (about 1 respawn in 50,000, any tameable kind) is drawn half see-through; Animal Lore and the taming line name the grade; the GM coat list shows it.
+- **Pet deeds** (owner 12-19, "mamy deed na horse?"): **Deed** at any stablemaster turns a stabled pet into a `pet_deed` item to trade, bank, vend or give. **Claim from deed** at any stable brings the animal out (coat, grade and training kept; it bonds again). The tooltip shows its grade and numbers. Online counter `petdeed` / `petclaim`. `docs/design/PET_DEEDS.md`.
+- **Pet quality** (owner 12-19): every tameable animal is born Weak, Poor, Ordinary, Fine, Strong, Superior, Exceptional or Legendary (−12 % to +15 % on a tamed pet's starting numbers; Legendary 1 in 2,000), and training adds its 20 % on top. Animal Lore shows the grade on wild animals and pets. A wild animal fights as its kind. `docs/design/PET_QUALITY.md`.
+- Tests: `tests/server/unit/petdeeds.test.ts`, `tests/server/unit/petquality.test.ts`, and more checks in `tests/pet-smoke/rarehues.py`.
 - **Game Masters** can raise an animal in a rare coat: the offline GM panel's Rare coat choice, and online the event spawn's `hue`; that event animal is the one a player may tame (the prize) and then stays theirs when the event stops.
 - Offline stables now keep a stabled pet's bond and what it learned (`stableRows` dropped them whenever it read the stable list).
 - Tests: new `tests/pet-smoke/rarehues.py` (offline, 31 checks) and `tests/server/unit/rarehues.test.ts` (6 tests).

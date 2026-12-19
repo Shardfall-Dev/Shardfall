@@ -44,6 +44,7 @@ const typeText = w => Object.entries(w.types).filter(([, v]) => v > 0).sort((a, 
 const youDelay = w => typeof swingDelayOf === 'function' && P ? swingDelayOf(P, w) : SF.swingDelay(100, w, 100, 100);
 function tipLines(it) {
   const d = SF.ITEMS[it.id]; if (!d) return [['', '']]; const L = [];
+  if (it.id === 'pet_deed') return SF.SK.petDeedLines(it, it.pet && MON[it.pet.type]);   // owner 12-19: a pet deed shows its animal's grade and numbers
   const w = SF.weaponOf(it), m = SF.matOf(it);
   if (d.fam && d.slot) {
     if (d.cat === 'armor' || d.cat === 'clothing') L.push(['Armor family', EQ.FAMILIES[d.fam].n]);

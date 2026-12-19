@@ -325,3 +325,9 @@ The owner, testing a tamer: "we should add some rare colours of animal, very sma
 So: a respawn of a tameable animal comes in a rare coat one time in a thousand (`SF_RAREHUES.CHANCE`, `shared/rarehues.js`), from a few original coats per kind; it is named for its coat and keeps it for life (taming, stables, riding, bonding, trade). It is cosmetic only: never a stat, loot or price change, and never a catalogue or collection mechanic. Game Masters may raise one as an event prize. Design `docs/design/RARE_HUES.md`.
 
 The owner, same night: "Make grade of rare horses. Make horse half transparent ultra rare etc." So rare coats come in three grades (rare 80 %, very rare 18 %, ultra rare 2 % of rare respawns, about 1 in 50,000 respawns); the ultra-rare coat is **spectral**, drawn half see-through, open to every tameable kind. Still cosmetic only.
+
+## Pet deeds and pet quality (owner, 2026-12-19)
+
+The owner: "A potem sprzedaz, rozmowa dwoch graczy i przekazanie deed na horse... Wlasnie, mamy deed na horse?"; "a jak sprawdzisz deed na konia czy kazde inne zwierze powinien powiedziec jakie ma staty i skille. Skoro staty rosna tylko o 20% max, powinne byc mozliwosc szukania zwierzaka z wyzszymi statami przez animal lore. Ordinary, weak, etc, z 8 roznych. a b rzadki legendary."; "Tak ale te weak do legendary to oczywiscie skille wyjsciowe ktore mozna potem podniesc o 20%".
+
+So: a stablemaster writes a tradeable pet deed for a stabled pet, and any stable gives the animal back to whoever holds it. Every tameable animal is born to one of eight grades (Weak to Legendary) that set a tamed pet's starting numbers, and training adds up to 20 % on top. Animal Lore and the deed show the grade and the numbers. The numbers and the calls taken while the owner slept are in `docs/design/PET_QUALITY.md` and `docs/design/PET_DEEDS.md`.

@@ -2910,7 +2910,9 @@ function owPetNews(p, t) {
   if (p.ph === 'treated') { P.task = null; if (p.cured && t) floater(t.x, t.y, 'cured', '#7ee08a'); if (p.msg) log(p.msg, p.amt || p.cured ? '#7ee08a' : undefined); return; }
   if (p.ph === 'lore') { if (!p.ok) return log('You can\'t think of anything you know offhand.', '#a8a8a8');
     const r = v => p.exact ? v : v + '±5', diet = { meat: 'eats meat', fish: 'eats fish', veg: 'grazes on plants', any: 'eats anything' }[p.diet] || 'cannot be fed';
-    log(`${cap1(p.name || nm)}: health ${p.hp}/${p.max}, STR ${r(p.str)}, DEX ${r(p.dex)}, armor ${p.armor}; ${diet}; ${p.min === null || p.min === undefined ? 'cannot be tamed' : 'tamable from ' + Number(p.min).toFixed(1)}${p.loyal !== undefined ? '; seems ' + loyaltyWord({ loyal: p.loyal }) : ''}${typeof p.grow === 'string' ? '; ' + p.grow : ''}.`, '#e8d8b0'); return; }
+    log(`${cap1(p.name || nm)}: health ${p.hp}/${p.max}, STR ${r(p.str)}, DEX ${r(p.dex)}, armor ${p.armor}; ${diet}; ${p.min === null || p.min === undefined ? 'cannot be tamed' : 'tamable from ' + Number(p.min).toFixed(1)}${p.loyal !== undefined ? '; seems ' + loyaltyWord({ loyal: p.loyal }) : ''}${typeof p.grow === 'string' ? '; ' + p.grow : ''}.`, '#e8d8b0');
+    if (typeof p.grade === 'string' && p.base) log(`Its build: ${p.grade}; it starts with health ${p.base.hp}, fighting ${p.base.atk}, defence ${p.base.def}, blows ${(p.base.dmg || []).join('-')}.`, '#e8d8b0');   // owner 12-19: its quality grade (SK.PET_QUALITY)
+    { const hl = t && SF_RAREHUES.lore(SF_RAREHUES.clean(t.type, t.hue)); if (hl) log(hl, '#ffe08a'); } return; }
   if (p.ph === 'herd') { if (!p.ok) return log('You don\'t seem to be able to persuade that to move.', '#a8a8a8'); if (t) floater(t.x, t.y, 'herded', '#c8e0ff'); log(`The ${MON[p.type] ? MON[p.type].n : 'animal'} is herded toward the spot.`, '#c8e0ff'); }
 }
 /* MP-05-07b: Treat, Feed, Animal Lore and Herding on the selected creature (the offline abilities pick by tap; online the selection

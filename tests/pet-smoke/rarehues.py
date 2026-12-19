@@ -51,7 +51,7 @@ SPAWN = """() => { const S = __SF, P = S.P, H = SF_RAREHUES, out = {};
   out.sameNumbers = !!m && S.MON.horse.hp === m.max && !('hue' in S.MON.horse);
   // the creature save keeps the coat; an unknown one is read as none
   const rows = S.saveData().eco.pop.mons, row = rows.find(r => r[0] === m.actorId);
-  out.rowHue = !!row && row[13] === m.hue && row.length === 14 && row[12] === null;
+  out.rowHue = !!row && row[13] === m.hue && row.length === 15 && row[12] === null && row[14] === m.q;   // 14: its quality grade (SK.PET_QUALITY)
   const back = S.SIM.unpackCreatures([row, Object.assign(row.slice(), { 0: 'mon:test:1', 13: 'ember' })], { validType: t => !!S.MON[t], capOf: () => 99, maxHp: t => S.MON[t].hp, validHue: H.ok });
   out.rowBack = back.list.length === 2 && back.list[0].hue === m.hue && back.list[1].hue === undefined;
   return out; }"""
@@ -70,11 +70,15 @@ TAME = """() => { const S = __SF, P = S.P, H = SF_RAREHUES, m = window.__rare, o
   P.skills.animaltaming.v = 1000; P.skills.animallore.v = 1000; P.skills.veterinary.v = 1000;
   for (const e of S.ents.slice()) if (e.kind === 'pet') S.rmEnt(e);
   P.x = m.x + 1; P.y = m.y; m.state = 'idle'; m.target = null;
+  out.gradedWild = S.SF.SK.qualOk(m.q) && m.max === S.MON.horse.hp;   // owner 12-19: born to a grade (SK.PET_QUALITY); wild it is its kind
+  m.q = 6;
   for (let i = 0; i < 40 && m.kind !== 'pet'; i++) S.TASKS.tame({ m });
+  out.gradeHp = m.max === Math.round(S.MON.horse.hp * 1.12);
   out.tamed = m.kind === 'pet' && m.name === 'your ' + H.name(m.hue, 'horse');
   out.lore = (() => { const n = S.LOG.length; S.loreUse(m); return S.LOG.slice(n).some(l => /rare/.test(l.t) && l.t.includes(H.HUES[m.hue].n)); })();
+  out.loreGrade = (() => { const n = S.LOG.length; S.CD && (S.CD.lore = 0); S.loreUse(m); return S.LOG.slice(n).some(l => /build: Exceptional/.test(l.t)); })() || S.LOG.slice(-6).some(l => /build: Exceptional/.test(l.t));
   const sd = S.saveData(), pr = sd.pets.find(p => p.aid === m.actorId || p.type === 'horse');
-  out.petRow = !!pr && pr.hue === m.hue;
+  out.petRow = !!pr && pr.hue === m.hue && pr.q === 6;
   out.ghost = petGhostOf(m).hue === m.hue;
   return out; }"""
 
@@ -97,7 +101,8 @@ STABLE = """() => { const S = __SF, P = S.P, out = {}, D = S.stableDev, { ACT, a
   ACT.stabledeed({ id: aid2 }); const deed = P.pack.items.find(i => i.id === 'pet_deed');
   out.deeded = !!deed && P.stabled.length === 0 && deed.pet.hue === hue && deed.pet.gr.a === 4 && /^Pet deed · /.test(S.SF.itemName(deed));
   ACT.stabledeedout({ u: deed.uid }); const d2 = S.ents.find(e => e.kind === 'pet' && !e.gone && e.type === 'horse' && e.hue === hue);
-  out.deedClaimed = !!d2 && !P.pack.items.includes(deed) && d2.gr && d2.gr.a === 4 && d2.bonded === false;
+  out.deedClaimed = !!d2 && !P.pack.items.includes(deed) && d2.gr && d2.gr.a === 4 && d2.bonded === false && d2.q === 6 && /[(]Exceptional[)]$/.test(S.SF.itemName(deed));
+  out.deedTip = S.SF.SK.petDeedLines(deed, S.MON.horse).some(l => l[0] === 'Grade' && /^Exceptional/.test(l[1]));
   window.__rare = d2; P.sel = d2;
   return out; }"""
 
@@ -133,9 +138,9 @@ with sync_playwright() as p:
     sp, so = d.get('spectral'), d.get('solidPlain')
     check(bool(sp and so) and sp[0] == 0 and sp[1] > so[0] * 0.5 and so[0] > 500, 'draw: the ultra-rare spectral coat is half see-through', d)
     tm = pg.evaluate(TAME)
-    for k in ['tamed', 'lore', 'petRow', 'ghost']: check(tm.get(k) is True, 'tame: ' + k, tm)
+    for k in ['gradedWild', 'gradeHp', 'tamed', 'lore', 'loreGrade', 'petRow', 'ghost']: check(tm.get(k) is True, 'tame: ' + k, tm)
     st = pg.evaluate(STABLE)
-    for k in ['inStable', 'rowsKeep', 'claimed', 'ridden', 'dismounted', 'deeded', 'deedClaimed']: check(st.get(k) is True, 'stable/ride: ' + k, st)
+    for k in ['inStable', 'rowsKeep', 'claimed', 'ridden', 'dismounted', 'deeded', 'deedClaimed', 'deedTip']: check(st.get(k) is True, 'stable/ride: ' + k, st)
     hue = pg.evaluate("() => window.__rare.hue")
     gm = pg.evaluate(GM)
     for k in ['wolf', 'refused', 'orcPlain']: check(gm.get(k) is True, 'gm: ' + k, gm)
@@ -154,6 +159,8 @@ with sync_playwright() as p:
     pg.wait_for_timeout(1800)
     back = pg.evaluate("() => __SF.ents.filter(e => e.kind === 'pet' && e.type === 'horse' && !e.gone).map(e => [e.hue, e.name])")
     check(any(h == hue and n.startswith('your ') and 'horse' in n and n != 'your horse' for h, n in back), 'reload: the tamed horse comes back in its coat', back)
+    qb = pg.evaluate("() => __SF.ents.filter(e => e.kind === 'pet' && e.type === 'horse' && !e.gone).map(e => [e.q, e.max])")
+    check(any(q == 6 for q, mx in qb), 'reload: and with its grade', qb)
     check(not errs, 'no page errors', errs[:5])
     b.close()
 print(('FAILED: ' + str(len(fails))) if fails else 'all rare-hue checks pass')

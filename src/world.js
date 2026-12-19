@@ -476,8 +476,9 @@ SIM.tierDue = (tier, stepN, id, every) => tier === 'A' ? true : tier === 'B' ? (
 
 /* Population persistence. Spawned creatures are saved one by one (§26: regional populations, actor identity), as compact
    rows, so a region the player thinned out stays thin after a reload and every creature keeps its id:
-     [actorId, type, spawnerKey, x, y, hp, homeX, homeY, packId, flags, purse, fedAgo, bag?, hue?]   flags: 1 pack leader · 2 hidden
+     [actorId, type, spawnerKey, x, y, hp, homeX, homeY, packId, flags, purse, fedAgo, bag?, hue?, q?]   flags: 1 pack leader · 2 hidden
    hue (owner 12-19, shared/rarehues.js): a rare coat; a row with a hue and no rolled pack holds null for the bag. Older builds ignore it.
+   q (owner 12-19, SK.PET_QUALITY): a tameable animal's quality grade 0-7, at index 14 (null fills the bag and hue before it).
    bag (SF-QA-024): the creature's own pack once it has been rolled (snooped or robbed), as items with their uids. A row without
    it means the pack was never rolled (its loot is rolled when needed); an empty bag means it was robbed bare and stays bare.
    Older builds read the first twelve fields and ignore the bag; older saves have no bag, so nothing changes for them.
@@ -486,14 +487,14 @@ SIM.tierDue = (tier, stepN, id, every) => tier === 'A' ? true : tier === 'B' ? (
    repeated items are dropped (o.validItem); a bag that is not a list comes back empty, never refilled. */
 SIM.POP_VERSION = 1;
 const r1 = v => Math.round(v * 10) / 10;
-SIM.packCreatures = list => list.map(c => { const r = [c.id, c.type, c.sp, r1(c.x), r1(c.y), Math.max(1, Math.round(c.hp)), r1(c.hx), r1(c.hy), c.pack | 0, (c.lead ? 1 : 0) | (c.hidden ? 2 : 0), c.purse | 0, Math.max(0, Math.round(c.fedAgo || 0))]; if (Array.isArray(c.bag)) r.push(c.bag); if (c.hue) { if (r.length < 13) r.push(null); r.push(c.hue); } return r; });
+SIM.packCreatures = list => list.map(c => { const r = [c.id, c.type, c.sp, r1(c.x), r1(c.y), Math.max(1, Math.round(c.hp)), r1(c.hx), r1(c.hy), c.pack | 0, (c.lead ? 1 : 0) | (c.hidden ? 2 : 0), c.purse | 0, Math.max(0, Math.round(c.fedAgo || 0))]; if (Array.isArray(c.bag)) r.push(c.bag); if (c.hue) { if (r.length < 13) r.push(null); r.push(c.hue); } if (Number.isSafeInteger(c.q)) { while (r.length < 14) r.push(null); r.push(c.q); } return r; });
 SIM.unpackCreatures = (rows, o) => {
   const out = [], seen = new Set(), per = new Map(), uids = new Set(); let dropped = 0; const why = {};
   const drop = k => { dropped++; why[k] = (why[k] || 0) + 1; };
   const fin = v => typeof v === 'number' && Number.isFinite(v);
   for (const r of Array.isArray(rows) ? rows : []) {
     if (!Array.isArray(r) || r.length < 8) { drop('shape'); continue; }
-    const [id, type, sp, x, y, hp, hx, hy, pack, flags, purse, fedAgo, bag, hue] = r;
+    const [id, type, sp, x, y, hp, hx, hy, pack, flags, purse, fedAgo, bag, hue, q] = r;
     if (typeof id !== 'string' || !id) { drop('id'); continue; }
     if (seen.has(id)) { drop('duplicate'); continue; }
     if (!o.validType(type)) { drop('species'); continue; }
@@ -507,7 +508,8 @@ SIM.unpackCreatures = (rows, o) => {
       if (!Array.isArray(bag)) { drop('bag'); c.bag = []; }
       else c.bag = bag.filter(it => { const ok = it && typeof it === 'object' && (o.validItem ? o.validItem(it) : true) && Number.isFinite(it.uid) && !uids.has(it.uid); if (!ok) { drop('bag item'); return false; } uids.add(it.uid); return true; });
     }
-    if (typeof hue === 'string' && (!o.validHue || o.validHue(type, hue))) c.hue = hue;   // owner 12-19: a rare coat (shared/rarehues.js); an unknown one is read as none
+    if (typeof hue === 'string' && (!o.validHue || o.validHue(type, hue))) c.hue = hue;
+    if (Number.isSafeInteger(q) && (!o.validQ || o.validQ(type, q))) c.q = q;   // owner 12-19: its quality grade (src/skills.js SK.PET_QUALITY)   // owner 12-19: a rare coat (shared/rarehues.js); an unknown one is read as none
     out.push(c);
   }
   return { list: out, dropped, why };

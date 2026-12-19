@@ -63,7 +63,7 @@ export interface SimApi {
   /* Server Living World: stable actor ids and the offline save's creature rows (src/world.js) */
   newIds(saved?: { next: number }): SimIds;
   packCreatures(list: SimCreatureRow[]): unknown[][];
-  unpackCreatures(rows: unknown, o: { validType(t: unknown): boolean; capOf(spawnerKey: unknown): number; maxHp(t: string): number; validHue?(type: string, hue: unknown): boolean }): { list: SimCreatureRow[]; dropped: number; why: Record<string, number> };
+  unpackCreatures(rows: unknown, o: { validType(t: unknown): boolean; capOf(spawnerKey: unknown): number; maxHp(t: string): number; validHue?(type: string, hue: unknown): boolean; validQ?(type: string, q: number): boolean }): { list: SimCreatureRow[]; dropped: number; why: Record<string, number> };
   /* MP-04-04a: a camp's clearance record (src/world.js SIM.newCamp), times in the caller's seconds */
   newCamp(def: { id: string; cap: number; recover?: number; trickle?: number }, saved?: SimCampSave): SimCamp;
   /* MP-04-04b: camp trips and distant fights (src/world.js, Living World phase 7 step 2) */
@@ -88,5 +88,5 @@ export interface SimSearchOpts { sx: number; sy: number; gx: number; gy: number;
 export interface SimSearch { status: 'running' | 'found' | 'failed'; path: number[][] | null; expanded: number; reason: string | null; step(budget: number): 'running' | 'found' | 'failed' }
 export interface SimRng { (): number; state(): number; setState(s: number): void }
 export interface SimIds { named(prefix: string, name: string): string; seq(prefix: string): string; claim(id: string): boolean; release(id: string): void; has(id: string): boolean; save(): { next: number }; readonly size: number }
-export interface SimCreatureRow { id: string; type: string; sp: string; x: number; y: number; hp: number; hx: number; hy: number; pack?: number; lead?: boolean; hidden?: boolean; purse?: number; fedAgo?: number; bag?: any[]; hue?: string }   // bag: a rolled pack (SF-QA-024; online MP-05-08b); hue: a rare coat (shared/rarehues.js)
+export interface SimCreatureRow { id: string; type: string; sp: string; x: number; y: number; hp: number; hx: number; hy: number; pack?: number; lead?: boolean; hidden?: boolean; purse?: number; fedAgo?: number; bag?: any[]; hue?: string; q?: number }   // bag: a rolled pack (SF-QA-024; online MP-05-08b); hue: a rare coat (shared/rarehues.js)
 export declare function loadSim(srcDir?: string): SimApi;

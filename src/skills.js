@@ -350,6 +350,33 @@ function cap1s(t) { return t ? t.charAt(0).toUpperCase() + t.slice(1) : t; }
 SK.PET_GROW = { cap: .2, unbonded: .5, cd: 60, chance: .25, floor: .04, worthy: .5, hpChance: .35, step: { a: 1, d: 1, t: 2, h: 1 },
   names: { a: 'fighting', d: 'defence', t: 'tactics', h: 'toughness' } };
 SK.GROW_LINES = ['a', 'd', 't', 'h'];
+/* Pet quality (owner 12-19: "Ordinary, weak, etc, z 8 roznych … rzadki legendary"; "te weak do legendary to oczywiscie skille wyjsciowe
+   ktore mozna potem podniesc o 20%"; docs/design/PET_QUALITY.md). Every tameable animal the world raises (the boot fill and every
+   respawn, offline and online) is born to one of eight grades, from Weak to Legendary, the higher ones much rarer. The grade sets the
+   pet's STARTING fighting, defence, blows and health (mult, on its species' numbers); training (SK.PET_GROW) then raises those
+   starting numbers by up to its 20 %. Animal Lore names the grade and shows the numbers, so a tamer can hunt for a strong one; a
+   pet deed (SK.PET_DEED_LINES) shows them too. The grade stays with the animal for life (tamed, stabled, deeded, traded). A wild
+   animal fights as its species (the grade matters once it is tamed), so no hunting ground and no boss changes. A pet from before
+   grades, a bought pack or riding animal and a summon are Ordinary. Legendary + fully trained = species × 1.15 × 1.2 ≈ 1.38. */
+SK.PET_QUALITY = {
+  names: ['Weak', 'Poor', 'Ordinary', 'Fine', 'Strong', 'Superior', 'Exceptional', 'Legendary'],
+  mult: [-.12, -.06, 0, .03, .06, .09, .12, .15],
+  odds: [.15, .25, .35, .15, .07, .025, .0045, .0005],   // sums to 1: Legendary one animal in 2,000, Exceptional one in about 220
+  ordinary: 2,
+};
+SK.qualOk = q => Number.isSafeInteger(q) && q >= 0 && q < SK.PET_QUALITY.names.length;
+SK.qualRoll = rng => { const o = SK.PET_QUALITY.odds; let r = rng(); for (let i = 0; i < o.length; i++) { if (r < o[i]) return i; r -= o[i]; } return SK.PET_QUALITY.ordinary; };
+/* the species as this grade's animal starts: attack, defence, blows and health scaled (d unchanged for Ordinary or no grade) */
+SK.petBase = (d, q) => {
+  if (!d || !SK.qualOk(q) || q === SK.PET_QUALITY.ordinary) return d; const m = 1 + SK.PET_QUALITY.mult[q], dmg = d.dmg || [4, 7];
+  return Object.assign({}, d, { atk: Math.round((d.atk || 40) * m * 10) / 10, def: Math.round((d.def || 30) * m * 10) / 10, dmg: [Math.max(1, Math.round(dmg[0] * m)), Math.max(1, Math.round(dmg[1] * m))], hp: Math.max(1, Math.round((d.hp || 30) * m)) });
+};
+/* a pet's most health: its grade's, plus the toughness it has learned */
+SK.petMaxHp = (d, q, gr) => (SK.petBase(d, q) || {}).hp + ((gr && gr.h) || 0);
+/* what Animal Lore says of the grade: "Superior (+9 % on its starting numbers)" */
+SK.qualWords = q => { if (!SK.qualOk(q)) q = SK.PET_QUALITY.ordinary; const m = SK.PET_QUALITY.mult[q]; return SK.PET_QUALITY.names[q] + (m ? ' (' + (m > 0 ? '+' : '') + Math.round(m * 100) + ' % on its starting numbers)' : ''); };
+/* may this kind be born to a grade: a tameable kind that is not a pack animal, a riding animal for sale or a boss */
+SK.qualEligible = (type, d) => typeof SK.TAME_MIN[type] === 'number' && !(SK.PACK_BEASTS && SK.PACK_BEASTS[type]) && !(d && (d.boss || d.scout));
 /* the most a species can gain on each line (bonded: the full limit, else half) */
 SK.growCaps = (d, bonded) => { const G = SK.PET_GROW, k = G.cap * (bonded ? 1 : G.unbonded); d = d || {};
   return { a: Math.floor((d.atk || 40) * k * 10), d: Math.floor((d.def || 30) * k * 10), t: Math.floor(k * 1000), h: Math.floor((d.hp || 30) * k) }; };
@@ -477,7 +504,15 @@ SK.petDeedPet = (it, known) => {
 };
 /* a new deed for a stabled row (n: what it is called, "gilded horse"): the row's kind, health, coat, grade and training, never its bond */
 SK.petDeedItem = (r, n) => SF.newItem('pet_deed', 1, { pet: { type: r.type, hp: Math.max(1, Math.floor(r.hp)), n: String(n).replace(/[^A-Za-z' -]/g, '').slice(0, 48) || 'animal', ...(r.hue ? { hue: r.hue } : {}), ...(Number.isSafeInteger(r.q) ? { q: r.q } : {}), ...(r.gr ? { gr: Object.assign({}, r.gr) } : {}) } });
-{ const base = SF.itemName; SF.itemName = it => it && it.id === 'pet_deed' ? 'Pet deed · ' + (SK.petDeedPet(it) ? SK.petDeedPet(it).n : 'spoilt') : base(it); }
+{ const base = SF.itemName; SF.itemName = it => { if (!it || it.id !== 'pet_deed') return base(it); const p = SK.petDeedPet(it); return 'Pet deed · ' + (p ? p.n + (SK.qualOk(p.q) ? ' (' + SK.PET_QUALITY.names[p.q] + ')' : '') : 'spoilt'); }; }
+/* what a pet deed tells whoever reads it (owner 12-19: "jak sprawdzisz deed … powinien powiedziec jakie ma staty i skille"): its grade,
+   its numbers as it would come out (grade and training) and what it has learned. d: its species. [label, value] pairs. */
+SK.petDeedLines = (it, d) => {
+  const p = SK.petDeedPet(it); if (!p || !d) return [['Pet deed', 'spoilt']];
+  const q = SK.qualOk(p.q) ? p.q : SK.PET_QUALITY.ordinary, b = SK.petBase(d, q), gr = SK.growClean(p.gr, b), g = SK.petGrown(b, gr), dmg = g.dmg || [4, 7];
+  return [['Animal', p.n], ['Grade', SK.qualWords(q)], ['Health', Math.min(p.hp, SK.petMaxHp(d, q, gr)) + ' / ' + SK.petMaxHp(d, q, gr)], ['Fighting', String(Math.round((g.atk || 40) * 10) / 10)], ['Defence', String(Math.round((g.def || 30) * 10) / 10)],
+    ['Blows', dmg[0] + '–' + dmg[1]], ['Armour', String(d.armor || 0)], ['Trained', SK.growWords(gr, b, true, true).replace(/ \(.*$/, '')], ['Bond', 'none: it bonds with its new owner']];
+};
 /* Mounts (UOR-5c, docs/design/MOUNTS.md): riding a horse, the era's way, under Shardfall's own names. A tamed horse of yours within
    RIDE.reach: tap it and press Ride (or R). While you ride, the horse is out of the world and goes where you go (stairs, recall,
    gates); it still counts as a follower. A mounted walk is a foot run (RIDE.walk = SF.SPRINT / SF.WALK), a gallop is RIDE.sprint

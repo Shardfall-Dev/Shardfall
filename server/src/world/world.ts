@@ -528,6 +528,9 @@ export class World {
     this.host = {
       nextNid: () => this.nextNid++,
       rareHue: (type, d, rng) => RH.roll(this.SF, type, d, rng),   // owner 12-19: a respawn's rare coat
+      quality: (type, d, rng) => (this.SF && this.SF.SK.qualEligible(type, d) ? this.SF.SK.qualRoll(rng) : null),   // owner 12-19: SK.PET_QUALITY (a world without the game's rules raises ungraded animals)
+      qualityOk: (type, q) => !!this.SF && this.SF.SK.qualOk(q) && this.SF.SK.qualEligible(type, this.creatureOpts!.data.species[type]),
+      petMaxHp: (type, q, gr) => this.SF ? this.SF.SK.petMaxHp(this.creatureOpts!.data.species[type], q, gr) : this.creatureOpts!.data.species[type].hp + ((gr && gr.h) || 0),
       place: c => this.place(c),
       unplace: c => this.unplace(c),
       playersNear: (realm, x, y, r, fn) => each(realm, x, y, r, b => { if (b.kind === 'player') fn(b); }),
@@ -1688,7 +1691,7 @@ export class World {
   private creatureMg(c: Creature) { return c.mg || (c.mg = {}); }
   /* SBX-15: a creature's species as its blows read it: under Discordance its attack, defence, armour and damage are lower (bard.ts) */
   private dv(c: Creature): Species {
-    const d = c.pet && c.pet.gr && !c.summon ? this.SF.SK.petGrown(c.d, c.pet.gr) as Species : c.d;   // a pet's own training (SK.PET_GROW)
+    const d = c.pet && !c.summon ? this.SF.SK.petGrown(this.SF.SK.petBase(c.d, c.q), c.pet.gr) as Species : c.d;   // a pet's grade (SK.PET_QUALITY, owner 12-19) and its own training (SK.PET_GROW); a wild one fights as its kind
     const g = c.discord; if (!g) return d;
     const p = this.populations.get(c.realmId); if (!p || p.now >= g.until) { c.discord = undefined; return d; }
     return discordSpecies(this.SF, d, g.pct);
@@ -1701,8 +1704,8 @@ export class World {
     return !!pc.pet && !pc.summon && !pc.dead && !foe.pet && !foe.summon && !foe.practice && this.SF.SK.growWorthy(pc.d, foe.d);
   }
   private petGrow(pc: Creature, line: 'a' | 'd' | 't' | 'h') {
-    const SF = this.SF, pt = pc.pet!, n = SF.SK.growTry(pt, pc.d, line, this.now, this.crng); if (!n) return;
-    if (line === 'h') { pc.max = pc.d.hp + (pt.gr!.h || 0); pc.hp = Math.min(pc.max, pc.hp + n); }
+    const SF = this.SF, pt = pc.pet!, b = SF.SK.petBase(pc.d, pc.q) as Species, n = SF.SK.growTry(pt, b, line, this.now, this.crng); if (!n) return;   // 20 % on its grade's numbers
+    if (line === 'h') { pc.max = b.hp + (pt.gr!.h || 0); pc.hp = Math.min(pc.max, pc.hp + n); }
     this.stats.petsGrew++;
     const a = this.actors.get(pt.owner); if (!a) return; a.dirty = true;
     this.sink(a, 'combat', { k: 'pet', ph: 'grew', t: pc.nid, line, msg: SF.SK.GROW_LINE('your ' + pc.d.n.toLowerCase(), line) });
@@ -4081,7 +4084,7 @@ export class World {
     if (pt.bonded) { r.bd = 1; delete r.bond; return; }
     const secs = Math.max(0, Math.round(this.now - (pt.bondAt ?? this.now))); if (secs > 0) r.bond = Math.min(secs, this.SF.SK.BOND.secs);
   }
-  private bondState(r: { bond?: number; bd?: 1; gr?: Grow; hue?: string }) { return { bondAt: this.now - (r.bond || 0), bonded: r.bd === 1, ...(r.gr ? { gr: r.gr } : {}), ...(r.hue ? { hue: r.hue } : {}) }; }   // gr: SK.PET_GROW; hue: its rare coat (owner 12-19)
+  private bondState(r: { bond?: number; bd?: 1; gr?: Grow; hue?: string; q?: number }) { return { bondAt: this.now - (r.bond || 0), bonded: r.bd === 1, ...(r.gr ? { gr: r.gr } : {}), ...(r.hue ? { hue: r.hue } : {}), ...(r.q !== undefined ? { q: r.q } : {}) }; }   // q: its quality grade (owner 12-19)   // gr: SK.PET_GROW; hue: its rare coat (owner 12-19)
   /* owner 12-19: the rare coat of the horse a character rides ({ rh } on its payload and ride news), or nothing */
   private rideHue(a: Actor): { rh?: string } { const r = this.rideRow(a); return r && r.hue ? { rh: r.hue } : {}; }
   /* what the character's pets column holds: the live rows (petRows) and, UOR-5a, the stabled ones (pets.ts StabledRow) */
@@ -4152,8 +4155,9 @@ export class World {
       const bit = this.crng() < (BITE[c.type] || 0); if (bit) { c.state = 'stalk'; c.target = a.nid; c.why = 'angered by a tamer'; }
       this.sink(a, 'combat', { k: 'pet', ph: 'failed', t: c.nid, angry: bit || undefined }); return;
     }
-    const row: PetRow = { id: c.id, type: c.type, hp: Math.ceil(c.hp), order: 'follow', x: rnd2(c.s.x), y: rnd2(c.s.y), loyal: SF.SK.LOYALTY.max, fedAgo: 0, ...(c.hue ? { hue: c.hue } : {}) };   // owner 12-19: its rare coat goes on the row
-    p.adopt(c, { owner: a.characterId, ownerName: a.info.name, row: c.id, order: 'follow', tgt: 0, ready: 0, loyal: row.loyal, fedAt: this.now, bondAt: this.now, bonded: false, ...(c.hue ? { hue: c.hue } : {}) });
+    const row: PetRow = { id: c.id, type: c.type, hp: Math.ceil(c.hp), order: 'follow', x: rnd2(c.s.x), y: rnd2(c.s.y), loyal: SF.SK.LOYALTY.max, fedAgo: 0, ...(c.hue ? { hue: c.hue } : {}), ...(c.q !== undefined ? { q: c.q } : {}) };   // owner 12-19: its rare coat and its quality grade go on the row
+    p.adopt(c, { owner: a.characterId, ownerName: a.info.name, row: c.id, order: 'follow', tgt: 0, ready: 0, loyal: row.loyal, fedAt: this.now, bondAt: this.now, bonded: false, ...(c.hue ? { hue: c.hue } : {}), ...(c.q !== undefined ? { q: c.q } : {}) });
+    { const mx = SF.SK.petMaxHp(c.d, c.q, undefined); if (mx !== c.max) { c.hp = Math.max(1, Math.min(mx, Math.round(c.hp * mx / Math.max(1, c.max)))); c.max = mx; } }   // owner 12-19: a tame animal's health is its grade's (SK.PET_QUALITY)
     (a.pets || (a.pets = [])).push(row); this.petLive.set(c.nid, c); a.dirty = true; this.stats.tamed++;
     this.questHappened(a, { type: 'tame', mon: c.type });   // Stage 5 (game.js tame): A Gentle Hand
     this.sink(a, 'combat', { k: 'pet', ph: 'tamed', t: c.nid, type: c.type, ...(c.hue ? { hue: c.hue } : {}) });
@@ -4439,7 +4443,7 @@ export class World {
     if (!r[0]) { this.sink(a, 'combat', { k: 'pet', ph: 'lore', t: nid, ok: false }); return null; }
     const pt = c.pet, mine = !!pt && pt.owner === a.characterId;
     const name = pt ? (mine ? 'your ' : (pt.ownerName || 'someone') + "'s ") + c.d.n.toLowerCase() : c.d.n;
-    this.sink(a, 'combat', Object.assign({ k: 'pet', ph: 'lore', t: nid, ok: true, type: c.type, name }, loreReport(this.SF, c.type, c.d, c.hp, c.max, this.SF.SK.value(a.ch, 'animallore'), pt ? pt.loyal : null, pt && !c.summon ? pt : undefined)));
+    this.sink(a, 'combat', Object.assign({ k: 'pet', ph: 'lore', t: nid, ok: true, type: c.type, name }, loreReport(this.SF, c.type, c.d, c.hp, c.max, this.SF.SK.value(a.ch, 'animallore'), pt ? pt.loyal : null, pt && !c.summon ? pt : undefined, c.summon ? undefined : c.q)));
     return null;
   }
   /* herdPick / herdUse: a crook, a wild animal within 8 m, a spot within 12 m of you; Herding on its window */
@@ -7975,7 +7979,7 @@ export class World {
       if (why) return why;
       this.petRows(a); const row = c!.pet!.row;
       if (!SF.SK.stablePay(ch, S.fee).ok) return L.owe(S.fee);
-      { const lr = a.pets.find(r => r.id === row); st.push({ id: row, type: c!.type, ...(c!.hue ? { hue: c!.hue } : {}), hp: Math.max(1, Math.ceil(c!.hp)), st: this.wallNow(), ...(lr && lr.bd ? { bd: 1 as const } : lr && lr.bond ? { bond: lr.bond } : {}), ...(c!.pet!.gr ? { gr: c!.pet!.gr } : {}) }); }   // SBX-14: the bond goes with it (and SK.PET_GROW, what it has learned)
+      { const lr = a.pets.find(r => r.id === row); st.push({ id: row, type: c!.type, ...(c!.hue ? { hue: c!.hue } : {}), ...(c!.q !== undefined ? { q: c!.q } : {}), hp: Math.max(1, Math.ceil(c!.hp)), st: this.wallNow(), ...(lr && lr.bd ? { bd: 1 as const } : lr && lr.bond ? { bond: lr.bond } : {}), ...(c!.pet!.gr ? { gr: c!.pet!.gr } : {}) }); }   // SBX-14: the bond goes with it (and SK.PET_GROW, what it has learned)
       a.pets = a.pets.filter(r => r.id !== row); this.petLive.delete(c!.nid); const cp = this.populations.get(c!.realmId); if (cp) cp.banish(c!);
       this.tames.delete(a.characterId); this.stableNote = { pet: row, type: c!.type }; this.stats.petsStabled++;
       line = L.inn(((sp[c!.type] && sp[c!.type].n) || c!.type));
@@ -8004,9 +8008,9 @@ export class World {
       const DL = SF.SK.PET_DEED_LINES, it = cmd.item ? findSid(ch.pack.items, cmd.item) : null;
       const r = it ? SF.SK.petDeedPet(it, (t: string) => !!sp[t]) : null; if (!r) return it ? DL.bad : 'That deed is not in your backpack.';
       if (SF.SK.slotRefusal(followerSlots(SF, a.pets), r.type)) return L.full;
-      const d = sp[r.type], gr = SF.SK.growClean(r.gr, d) as Grow | null, hue = RH.clean(r.type, r.hue);
+      const d = sp[r.type], q = SF.SK.qualOk(r.q) && SF.SK.qualEligible(r.type, d) ? r.q as number : undefined, gr = SF.SK.growClean(r.gr, SF.SK.petBase(d, q)) as Grow | null, hue = RH.clean(r.type, r.hue);
       const taken = (x: number, y: number) => { for (const o of this.petLive.values()) if (o.realmId === a.realmId && Math.hypot(o.s.x - x, o.s.y - y) < .45) return true; return false; };
-      const row: PetRow = { id: '', type: r.type, hp: Math.min(r.hp, d.hp + ((gr && gr.h) || 0)), order: 'follow', x: -1, y: -1, loyal: SF.SK.LOYALTY.max, fedAgo: 0, ...(gr ? { gr } : {}), ...(hue ? { hue } : {}) };
+      const row: PetRow = { id: '', type: r.type, hp: Math.min(r.hp, SF.SK.petMaxHp(d, q, gr)), order: 'follow', x: -1, y: -1, loyal: SF.SK.LOYALTY.max, fedAgo: 0, ...(gr ? { gr } : {}), ...(hue ? { hue } : {}), ...(q !== undefined ? { q } : {}) };
       const at = petSpot(row, a.s.x, a.s.y, (x, y) => p.petStand(x, y), taken);
       const c = p.petAt(r.type, at.x, at.y, row.hp, { owner: a.characterId, ownerName: a.info.name, row: '', order: 'follow', tgt: 0, ready: 0, loyal: SF.SK.LOYALTY.max, fedAt: this.now, ...this.bondState(row), ...(isPackBeast(SF, r.type) ? { pack: [] } : {}) });
       if (!c) return 'There is no room here for the animal.';
@@ -8019,7 +8023,7 @@ export class World {
       const r = st[i]; if (SF.SK.slotRefusal(followerSlots(SF, a.pets), r.type)) return L.full;   // SBX-14: control slots
       const due = SF.SK.stableDue(r.st, this.wallNow()); if (!SF.SK.stablePay(ch, due).ok) return L.owe(due);
       const taken = (x: number, y: number) => { for (const o of this.petLive.values()) if (o.realmId === a.realmId && Math.hypot(o.s.x - x, o.s.y - y) < .45) return true; return false; };
-      const row: PetRow = { id: r.id, type: r.type, hp: r.hp, order: 'follow', x: -1, y: -1, loyal: SF.SK.LOYALTY.max, fedAgo: 0, ...(r.bd ? { bd: 1 as const } : r.bond ? { bond: r.bond } : {}), ...(r.gr ? { gr: r.gr } : {}), ...(r.hue ? { hue: r.hue } : {}) };
+      const row: PetRow = { id: r.id, type: r.type, hp: r.hp, order: 'follow', x: -1, y: -1, loyal: SF.SK.LOYALTY.max, fedAgo: 0, ...(r.bd ? { bd: 1 as const } : r.bond ? { bond: r.bond } : {}), ...(r.gr ? { gr: r.gr } : {}), ...(r.hue ? { hue: r.hue } : {}), ...(r.q !== undefined ? { q: r.q } : {}) };
       const at = petSpot(row, a.s.x, a.s.y, (x, y) => p.petStand(x, y), taken);
       const c = p.petAt(r.type, at.x, at.y, r.hp, { owner: a.characterId, ownerName: a.info.name, row: r.id, order: 'follow', tgt: 0, ready: 0, loyal: SF.SK.LOYALTY.max, fedAt: this.now, ...this.bondState(row), ...(isPackBeast(SF, r.type) ? { pack: [] } : {}) }, r.id);
       if (c) { row.id = c.id; c.pet!.row = c.id; this.petLive.set(c.nid, c); row.x = rnd2(c.s.x); row.y = rnd2(c.s.y); }
