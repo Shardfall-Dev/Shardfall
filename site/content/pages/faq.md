@@ -106,7 +106,8 @@ Every claim is checked against a register built from the game's code and tests. 
 page that says more than the register, tell us.
 
 ### Is there a community server, or a forum?
-Not yet. See [Community](community.html).
+Yes: the official [Anniabreen Online Discord](https://discord.gg/g5gNRxPzNM). News, screenshots, bug reports and the first word
+on playtests go there. There is no forum. See [Community](community.html).
 
 ### Where is the wiki?
 The player encyclopedia is at [the wiki](../wiki/index.html). It is generated from the game's own data.

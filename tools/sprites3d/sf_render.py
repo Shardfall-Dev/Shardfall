@@ -317,6 +317,31 @@ def attach_rigid(arm):
     if n: print('sf_render: attached %d rigid piece(s) to bones' % n)
 
 
+_UPRIGHT = {}
+
+
+def carry_upright(objs, active):
+    """Layer option "upright": [clips]. In those clips a rigid weapon (staff, crook, spear, polearm) is swung about the grip so its
+    long axis stays world-vertical, head up, as UO carries them at rest; the grip point still follows the hand bone. Other clips
+    keep the hand's own rotation. Called after every frame_set; the posed matrix is rebuilt from the original basis each time.
+    The mesh is modelled in rest-pose world coordinates (origin at 0), so the grip is the wrist bone's rest head."""
+    for o in objs:
+        if o.type != 'MESH' or not o.get('sf_bone'): continue
+        if o.name not in _UPRIGHT:
+            cs = [Vector(v.co) for v in o.data.vertices]; lo = [min(c[i] for c in cs) for i in range(3)]; hi = [max(c[i] for c in cs) for i in range(3)]
+            i = max(range(3), key=lambda k: hi[k] - lo[k]); grip = Vector(o.parent.data.bones[o.parent_bone].head_local)
+            span = lambda sel: (lambda q: (max(c[k] for c in q for k in range(3) if k != i) - min(c[k] for c in q for k in range(3) if k != i)) if q else 0)([c for c in cs if sel(c)])
+            L = hi[i] - lo[i]; top = span(lambda c: c[i] > hi[i] - .15 * L); bot = span(lambda c: c[i] < lo[i] + .15 * L)
+            sign = 1.0 if top >= bot else -1.0
+            ax = Vector((0, 0, 0)); ax[i] = sign; _UPRIGHT[o.name] = (ax, grip, o.matrix_basis.copy())
+        ax, grip, basis = _UPRIGHT[o.name]; o.matrix_basis = basis; bpy.context.view_layer.update()
+        if not active: continue
+        mw = o.matrix_world.copy(); cur = (mw.to_3x3() @ ax).normalized(); g = mw @ grip
+        q = cur.rotation_difference(Vector((0, 0, 1))).to_matrix().to_4x4()
+        o.matrix_world = Matrix.Translation(g) @ q @ Matrix.Translation(-g) @ mw
+        bpy.context.view_layer.update()
+
+
 def ground_centre(objs):
     """Middle of the posed meshes' footprint on the ground (x, y), for "recentre"."""
     deps = bpy.context.evaluated_depsgraph_get(); xs, ys = [], []
@@ -380,6 +405,7 @@ def main():
                     table.rotation_euler = (0.0, 0.0, math.radians(DIR_DEG[d] + c['facing_offset_deg'] + A.get('turn_deg', 0.0)))
                     for fi, t in enumerate(times):
                         sc.frame_set(int(math.floor(t)), subframe=t - math.floor(t))
+                        if L.get('upright'): carry_upright(objs, A['name'] in L['upright'])
                         # "drift_back_m": a falling body slides away from the camera (up the cell) as it goes down, full by
                         # half way: a 3 m corpse lying towards the camera had only the 23 px below the pivot (orc run 6)
                         u = min(1.0, fi / max(1, (len(times) - 1) * 0.5)); u = u * u * (3 - 2 * u)

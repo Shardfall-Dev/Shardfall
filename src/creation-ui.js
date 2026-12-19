@@ -70,6 +70,8 @@ function drawDoll(cv, look) {
    colour, bald and skin tone show here exactly as they will in the world; the figure is cropped from its 128 px cell */
 const CCS = { cv: null };
 // the cloak the starter kit gives (CR.kit): worn in the preview too, so the colour picked shows on the traveller ('No cloak': none)
+// the paper doll paints worn items on a bare body: the starter clothes the kit gives (CR.kit) and the cloak
+const ccKitEquip = look => { if (!CCS.kit) CCS.kit = { shirt: SF.EQ.make('shirt', { origin: 'npc' }), trousers: SF.EQ.make('trousers', { origin: 'npc' }), feet: SF.EQ.make('shoes', { origin: 'npc' }) }; return Object.assign({}, CCS.kit, ccCloakEquip(look)); };
 const ccCloakEquip = look => { if (!look || !look.cloak || look.cloak === 'none') return {}; if (!CCS.cloak) CCS.cloak = SF.EQ.make('cloak', { origin: 'npc' }); return { cloak: CCS.cloak }; };
 function ccSpriteFrame(cv, t) {
   const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); g.imageSmoothingEnabled = false;
@@ -145,7 +147,7 @@ function ccPaper(cv, look) {
 }
 const ccPreviewLater = () => { if (!$('#cc').hidden && CCD.screen === 'wiz') ccPreview(); };   // the paper doll's art finished decoding
 function ccPreview() {
-  const d = $('#ccdoll'); if (d && !(CCD.look.cloak !== 'none' && typeof pdPaint === 'function' && pdPaint(d, { look: CCD.look, equip: ccCloakEquip(CCD.look) }, ccPreviewLater)) && !ccPaper(d, CCD.look)) drawDoll(d, CCD.look);   // with a cloak the game's own paper doll paints it (the cape layer of paperdoll v2); until its art is in, the plain portrait
+  const d = $('#ccdoll'); if (d && !(typeof pdPaint === 'function' && pdPaint(d, { look: CCD.look, equip: ccKitEquip(CCD.look) }, ccPreviewLater)) && !ccPaper(d, CCD.look)) drawDoll(d, CCD.look);   // the game's own paper doll in the starter clothes and cloak (paperdoll v2 paints the cape); until its art is in, the plain portrait
   const n = $('#ccpname'); if (n) n.textContent = CR.cleanName(CCD.name) || 'Unnamed';
   const t = $('#ccptpl'); if (t) t.textContent = ccTplName() + ' · ' + (CCD.look.body === 'female' ? 'Female' : 'Male');
   const p = CR.preview(CCD.stats), dv = $('#ccderived'); if (dv) dv.innerHTML = `<span>Health</span><b>${p.hp}</b><span>Stamina</span><b>${p.stam}</b><span>Mana</span><b>${p.mana}</b><span>Carry</span><b>${Math.round(p.carry)}</b>`;
