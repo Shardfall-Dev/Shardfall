@@ -116,7 +116,10 @@ function pd2Compose(ch, onReady) {
   const c = document.createElement('canvas'); c.width = F[0]; c.height = F[1]; const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
   const helm = !!(ch.equip && ch.equip.head && typeof HERO3D !== 'undefined' && HERO3D.helmets && HERO3D.helmets[ch.equip.head.id]);
   const base = S.body ? pd2Base(b, look, helm, onReady) : null; if (S.body && !base) return null;
-  const hits = [], draw = o => { const L = S.T[o.k], lc = pd2LayerCanvas(L, o.k, o.it); g.drawImage(lc, L.x, L.y); if (o.it) hits.push({ it: o.it, cv: lc, x: L.x, y: L.y }); };
+  const L0 = ch.look, own = h => !(typeof h === 'string' && /^#[0-9a-f]{6}$/i.test(h));
+  const cl = o => !o.it || !L0 || !SF.GEAR || !own(o.it.dye) ? o.it   // a player's undyed cloak and shirt in the creator's colours, as the world figure draws them (h3Whole, h3ClothTint); NPC looks carry their own hexes and keep theirs
+    : o.it.id === 'cloak' && !L0.cloakHex ? Object.assign({}, o.it, { dye: SF.GEAR.cloakHex(L0) }) : o.it.id === 'shirt' && !L0.clothHex ? Object.assign({}, o.it, { dye: SF.GEAR.clothHex(L0) }) : o.it;
+  const hits = [], draw = o => { const L = S.T[o.k], lc = pd2LayerCanvas(L, o.k, cl(o)); g.drawImage(lc, L.x, L.y); if (o.it) hits.push({ it: o.it, cv: lc, x: L.x, y: L.y }); };
   for (const o of plan.layers) if (o.under) draw(o);   // behind the body (a cloak)
   if (base) g.drawImage(base, 0, 0);
   for (const o of plan.layers) if (!o.under) draw(o);

@@ -36,6 +36,13 @@ test('forged extras are never read: gold, items, skill values, stat totals beyon
   assert.equal(c.items.find(i => i.item_def === 'gold')!.qty, 100);
 });
 
+test('the cloak picked in the creator is a worn starter cloak online too (owner 2026-12-19); No cloak gives none', () => {
+  const mk = (cloak: string) => R.buildCharacter(R.validateCreation(base({ look: Object.assign(CR.defaultLook('male'), { cloak }) })).value);
+  const red = mk('crimson'), none = mk('none'), cl = red.items.filter((i: any) => i.item_def === 'cloak');
+  assert.equal(cl.length, 1); assert.equal(cl[0].container, 'equip'); assert.equal(cl[0].slot, 'cloak'); assert.equal(R.checkStoredItem(cl[0]), null);
+  assert.equal(none.items.some((i: any) => i.item_def === 'cloak'), false);
+});
+
 test('names are unique by a canonical key', () => {
   assert.equal(R.nameKey('  Ser   TESS '), 'ser tess'); assert.equal(R.nameKey('Łucja'), R.nameKey('łucja'));
 });
