@@ -43,7 +43,7 @@ const ACT_ABIL = {
 const ACT_FIXED = [   // the actions keys.js already runs: described here, their code stays there
   ['act:arm', 'Attack (arm your swings)', 'Combat', 'the selected creature or person', 'direct', 'Arm your swings at what you have selected (from the combat stance). Space: while a bar action (a held spell, a skill such as Animal Taming) waits for its target, Space uses it on your selection instead.'],
   ['act:war', 'War / Peace', 'Combat', 'none', 'direct', 'Switch between the peace and the combat stance.'],
-  ['act:cycle', 'Next target', 'Targeting', 'none', 'direct', 'Select the next creature or person near you. Never attacks or releases a spell.'],
+  ['act:cycle', 'Next hostile', 'Targeting', 'none', 'direct', 'Select the next hostile near you: creatures, and anyone attacking you or a criminal. Townsfolk and other players are under Next person. Never attacks or releases a spell.'],
   ['act:interact', 'Interact (talk, gather, loot, doors, stations)', 'Interaction', 'what is beside you', 'contextual', 'Do the obvious thing with what is beside you.'],
   ['act:firstaid', 'Bandage yourself', 'Consumables', 'yourself', 'direct', 'Bandage yourself. Needs a bandage.'],
   ['act:ride', 'Mount or dismount', 'Mounts', 'your horse', 'direct', 'Mount your horse, or get down.'],
