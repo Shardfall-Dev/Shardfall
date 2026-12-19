@@ -235,10 +235,17 @@ with sync_playwright() as p:
         pg.locator(s).first.tap(); pg.wait_for_timeout(200)
     pg.evaluate("() => { const s = document.querySelector('.slot[data-i=\"1\"], #abar .abs[data-i=\"1\"]'); return !!s; }")
     sl = pg.locator('#abar .abs').nth(1)
-    sl.tap(); ok = False
-    for _ in range(40):
-        if (held(pg) or '').startswith('magery'): ok = True; break
-        pg.wait_for_timeout(150)
+    ok = False
+    for _ in range(4):   # as hold_by_key: a preparation can fizzle (about 1 in 100 for a new mage's Lesser Mend), so tap again, as a player would
+        sl.tap(); seen = False
+        for _ in range(40):
+            h = held(pg) or ''
+            if h.startswith('magery'): ok = True; break
+            if h: seen = True
+            elif seen: break   # prepared, then nothing: it fizzled
+            pg.wait_for_timeout(150)
+        if ok: break
+        pg.wait_for_timeout(900)   # spell recovery after a fizzle
     check(ok, 'tapping hotbar slot 2 holds Lesser Mend on a phone', held(pg))
     tap_sel('#b-bag') if pg.locator('#b-bag').count() else pg.evaluate("() => __SF.openPanel && __SF.openPanel('bag')")
     pg.wait_for_timeout(200)
