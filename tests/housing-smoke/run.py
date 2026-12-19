@@ -107,6 +107,8 @@ import subprocess
 if subprocess.call([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'offline.py'), os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.242.html'), sys.argv[2] if len(sys.argv) > 2 else os.environ.get('CHROME', '/usr/bin/google-chrome')]): fails.append('offline houses (offline.py)')
 # SBX-1a: furniture in houses runs in the same job (tests/housing-smoke/furniture.py)
 if subprocess.call([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'furniture.py'), os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.242.html'), sys.argv[2] if len(sys.argv) > 2 else os.environ.get('CHROME', '/usr/bin/google-chrome')]): fails.append('furniture (furniture.py)')
+# SBX-1c: the house decorator (tests/housing-smoke/decorate.py)
+if subprocess.call([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'decorate.py'), os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.242.html'), sys.argv[2] if len(sys.argv) > 2 else os.environ.get('CHROME', '/usr/bin/google-chrome')]): fails.append('furniture (decorate.py)')
 # SBX-2: rune libraries in houses run in the same job (tests/housing-smoke/library.py)
 if subprocess.call([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'library.py'), os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.242.html'), sys.argv[2] if len(sys.argv) > 2 else os.environ.get('CHROME', '/usr/bin/google-chrome')]): fails.append('rune libraries (library.py)')
 # SBX-9: rares run in the same job (tests/housing-smoke/rares.py)
