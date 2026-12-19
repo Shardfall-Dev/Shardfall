@@ -69,6 +69,19 @@ The stair of every two-storey building was nine boxes drawn in code; it is now a
 - Server only, nothing a player sees changes. Metrics time the socket flush as `send`, and per-character systems are timed once a pass (`World.guardEach`) instead of once per character (#700).
 - Creatures share one object shape, and idle creatures in sight walk every other tick: about half the idle-creature cost at 200 players (#702).
 - Interest: cell snapshots reuse their body list, settled cells are kept by place in the scanned square, and move rows live only in the cell snapshot (no per-tick map): about 16–20 % cheaper at 200 players (#706).
+
+## vNEXT — The cloak picked in the creator is worn, in its colour
+
+- Owner report 2026-12-19: the creator let you pick a cloak colour, but the character had no cloak, in the preview or in the game. A new character now starts wearing a cloak in the colour picked ("No cloak" gives none), offline and online alike: both use the one starter kit, `SF.CREATION.kit` (src/creation.js), through `shared/game-rules-adapter.js` on the server.
+- The world figure never coloured the hooded-cloak sheet at all, not even for a dyed cloak: its cape is olive brown, which the robe tint skips. A new tint mode, `cloak` (`n3Tint`, src/npc3d.js), recolours only the cape and leaves the clothes and skin under it alone. An undyed cloak takes the creator's colour (`GEAR.cloakHex`, sea teal by default), as the icon and paper doll already said. A dye still wins. NPC looks are unchanged.
+- The creator's traveller preview wears the cloak too. The painted portrait goes through the game's paper doll when a cloak is picked, so it will show the cape once the paper doll v2 cape layer lands. The v1 doll paints no cloaks.
+- Characters made before this keep what they have. A cloak costs little at any provisioner.
+- Tests: `tests/creation.test.js` (kit), `tests/server/unit/adapter.test.ts` (online starter item in the cloak slot), `tests/creation-smoke/run.py` (preview drawn crimson, world figure in crimson after Begin). Before/after: docs/qa/img/2026-12-19-creator-cloak.jpg.
+
+## vNEXT — Worn gear on NPC and other players' dolls shows its real weight
+
+- **Weight NaN fixed:** pieces worn by NPCs and other players arrive without a stack count, so `SF.itemKg` multiplied by `undefined` and the tooltip showed "Weight NaN" and "weight ±NaN". A missing count now means 1. `tests/equipment.test.js` checks every wearable weighs a finite amount without a count.
+
 ## vNEXT — Every action has a picture, and the phone bar keeps clear of the ground below you
 
 - **Action icons:** the 80 actions that showed letters on the action bar and the controller diamonds now have pictures: 46 hand-painted icons (Ludo, 23 credits, owner-approved; sources and ledger in `assets/art/ludo/actionicons/v1/`, built into `src/action-icons-art.js` by `tools/art-pipeline/build_actionicons.py`), the game's own item icons where the action is about an item (a lute for Musicianship, a lockpick for Lockpicking), and three reticles (hostile, friendly, anyone) with a small mark for the targeting actions. Mapping in `src/action-icons.js`. `docs/controls/ACTION_COVERAGE.md` now lists none lettered.

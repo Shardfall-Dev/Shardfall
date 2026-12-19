@@ -21,3 +21,6 @@ Search Console and Bing Webmaster Tools need the owner's Google/Microsoft sign-i
 5. GitHub, repository Settings, Pages: tick **Enforce HTTPS** (http://anniabreen.com currently answers 200 instead of redirecting). Keep www redirecting to the bare domain (it does today).
 6. Later, once there is a Discord invite and social accounts, link them from the site; ask to add `sameAs` to the Organization data.
 Rankings take weeks; the brand name "Anniabreen" is unique, so it should rank first soon after indexing.
+
+## Visitor counting and verification tags (owner, 2026-12-19)
+`site/content/site.json` holds `analytics.cloudflareToken` (Cloudflare Web Analytics, cookieless), `verification.google` (Search Console HTML-tag `content` value) and `verification.bing` (Bing `msvalidate.01` value). `tools/site/analytics.js` writes them into every site and wiki page head; all empty means no change. While a token is set the footer says visits are counted without cookies. A malformed value fails the build. Checked by `tests/check-site.py`. The Search Console HTML file (`verification.googleFile`) is written at the root by `tools/site/root_files.js`; never remove it. Domain-level TXT verification (steps above) still works without any code.

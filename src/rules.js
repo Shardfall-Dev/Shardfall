@@ -730,7 +730,7 @@ SF.removeMat = (c, id, mat, qty) => {
 };
 SF.canStack = (a, b) => SF.ITEMS[a.id].stack && a.id === b.id && (a.q || 0) === (b.q || 0) && (a.maker || null) === (b.maker || null) && (a.material || null) === (b.material || null) && (a.poison || 0) === (b.poison || 0)
   && (a.quality || 'normal') === (b.quality || 'normal');   // CRAFT-03: normal and exceptional never merge; marked stacks merge only with the same maker   // poisoned food stays apart (Poisoning)
-SF.itemKg = it => SF.ITEMS[it.id].kg * (it.kgMul || 1) * it.qty;
+SF.itemKg = it => SF.ITEMS[it.id].kg * (it.kgMul || 1) * (it.qty === undefined ? 1 : it.qty);
 
 /* ---------------- condition and repair (crafting guide §4.6, §5) ---------------- */
 SF.condFactor = (c, mx) => c === undefined ? 1 : c <= 0 ? 0 : c < .2 * (mx || 100) ? .85 : 1;

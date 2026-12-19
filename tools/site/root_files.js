@@ -4,6 +4,7 @@
 //   robots.txt                  both sitemaps; admin/ and play/ are not for search engines
 //   launch/<page>.html          one redirect per website page, from where the site lived until 2026-12-17 (old links keep working)
 //   Shardfall_v<current>.html   a redirect to play/ (the old root game link)
+//   google<id>.html             Search Console file verification, named in site.json verification.googleFile (keep it: removing it drops ownership)
 //   404.html                    the site's own 404 page, which also sends any other old /launch/… or /Shardfall_v….html address on
 //   node tools/site/root_files.js <siteRoot> [--origin=https://preview.test/]
 'use strict';
@@ -16,6 +17,8 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replac
 const walk = d => fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)).map(x => e.name + '/' + x) : [e.name]) : [];
 fs.mkdirSync(OUT, { recursive: true });
 
+const gf = (cfg.verification || {}).googleFile || '';
+if (gf) { if (!/^google[0-9a-f]{16}\.html$/.test(gf)) throw new Error('site.json: verification.googleFile must look like google0123456789abcdef.html'); fs.writeFileSync(path.join(OUT, gf), `google-site-verification: ${gf}\n`); }
 fs.writeFileSync(path.join(OUT, 'robots.txt'), `User-agent: *\nDisallow: /admin/\nDisallow: /${PLAY}\nSitemap: ${SITE}sitemap.xml\nSitemap: ${origin}${cfg.wiki}sitemap.xml\n`);
 
 const redirect = (to, title) => `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title>\n<meta name="robots" content="noindex">\n<link rel="canonical" href="${esc(to)}">\n<meta http-equiv="refresh" content="0; url=${esc(to)}">\n<script>location.replace(${JSON.stringify(to)} + location.search + location.hash)</script>\n</head><body><p>This page has moved: <a href="${esc(to)}">${esc(to)}</a>.</p></body></html>\n`;
