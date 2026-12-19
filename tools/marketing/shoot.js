@@ -16,6 +16,7 @@ PRESETS.vert = { w: 450, h: 800, dsf: 2.4, out: '1080x1920' };
 const a = process.argv.slice(2), arg = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : (a[i + 1] && !a[i + 1].startsWith('--') ? a[i + 1] : true); };
 const epFile = a.find(x => x.endsWith('.json')); if (!epFile) { console.error('usage: shoot.js episode.json [--work DIR]'); process.exit(2); }
 const ep = JSON.parse(fs.readFileSync(epFile, 'utf8'));
+if (ep.landView) PRESETS.land = Object.assign({ out: '1920x1080' }, ep.landView);   // e.g. {w:1280,h:720,dsf:1.5}: a computer window, not the 800x450 phone-sized one
 if (ep.vertView) PRESETS.vert = Object.assign({ out: '1080x1920' }, ep.vertView);   // e.g. {w:720,h:1280,dsf:1.5}: a tall window wide enough for the computer interface (the default 450x800 is the phone layout)
 const work = arg('work', path.join(ROOT, 'work', 'marketing', ep.slug)), aspects = String(arg('aspects', 'land,vert')).split(','), only = arg('only', '') ? String(arg('only')).split(',') : null;
 const SITE = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/site/capture/shots.json'), 'utf8'));
