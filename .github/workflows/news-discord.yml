@@ -1,7 +1,8 @@
-# Announces a NEW Royal Dispatch on Discord (owner, 2026-12-16: news from the panel at /admin). Runs when a push to main adds a
-# file under site/content/news/. Does nothing until the repository secret DISCORD_NEWS_WEBHOOK holds an announcements-channel
-# webhook URL (Discord: channel → Edit → Integrations → Webhooks → New Webhook → Copy URL). Optional repository variable
-# SITE_URL (default https://anniabreen.com/). Edits and deletions are not announced.
+# Announces a NEW Royal Dispatch on Discord (owner, 2026-12-16: news from the panel at /admin; 2026-12-19: #dev-log carries what the
+# website carries). Runs when a push to main adds a file under site/content/news/. Posts through the webhook in the secret
+# DISCORD_NEWS_WEBHOOK if set, or else through the server's bot (secret DISCORD_SETUP_TOKEN) as the "Royal Dispatches" webhook of
+# #dev-log in the server DISCORD_GUILD_ID (repository variable; default the official server). Does nothing when neither is set.
+# Optional repository variable SITE_URL (default https://anniabreen.com/). Edits and deletions are not announced.
 name: News to Discord
 
 on:
@@ -23,11 +24,13 @@ jobs:
       - name: Post new dispatches
         env:
           WEBHOOK: ${{ secrets.DISCORD_NEWS_WEBHOOK }}
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_SETUP_TOKEN }}
+          DISCORD_GUILD_ID: ${{ vars.DISCORD_GUILD_ID || '1583650437079375986' }}
           SITE_URL: ${{ vars.SITE_URL || 'https://anniabreen.com/' }}
           BEFORE: ${{ github.event.before }}
           AFTER: ${{ github.sha }}
         run: |
-          if [ -z "$WEBHOOK" ]; then echo "DISCORD_NEWS_WEBHOOK is not set: nothing to announce"; exit 0; fi
+          if [ -z "$WEBHOOK" ] && [ -z "$DISCORD_BOT_TOKEN" ]; then echo "no DISCORD_NEWS_WEBHOOK and no bot token: nothing to announce"; exit 0; fi
           if [ -z "$BEFORE" ] || [ "$BEFORE" = 0000000000000000000000000000000000000000 ]; then echo "no previous commit"; exit 0; fi
           git diff --name-only --diff-filter=A "$BEFORE" "$AFTER" -- 'site/content/news/*.md' | grep -v '/index\.md$' > /tmp/new.txt || true
           if [ ! -s /tmp/new.txt ]; then echo "no new dispatch"; exit 0; fi

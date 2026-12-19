@@ -15,6 +15,72 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 - Offline stables now keep a stabled pet's bond and what it learned (`stableRows` dropped them whenever it read the stable list).
 - Tests: new `tests/pet-smoke/rarehues.py` (offline, 31 checks) and `tests/server/unit/rarehues.test.ts` (6 tests).
 
+
+## vNEXT — Player experience QA III fixes (PR #708: QA-19 to QA-22)
+
+- **The target card's button acts on that target only.** Talk, Trade, Bank, Loot, Mine, Chop, Fish and Gather on the card used to run the contextual Interact: with the person out of reach it could bind the shrine, open a door or gather something else beside you. Now out of reach or out of sight it says "Walk up to … first" (or "Move closer") and does nothing else, offline and online. E keeps its contextual meaning.
+- **Sell tab:** starter gear is no longer offered and then refused; the tab says it is never bought back and names it. The Sell tab, the offline sale and the server read one rule, `SF.npcSellRefusal` (`src/pricing.js`).
+- **How to play** gives the real spell hold (30 s, `SF.MAGERY.HOLD`), the twelve-slot action bar and the keys you have bound now; First Aid, body and skill numbers come from the rules.
+- **First hints:** a character whose chosen skills are already past what teachers offer (a Blacksmith: Blacksmithy and Mining 50) is told they rise by work, with Greta Delve and Tobias Ironhand first, and the arms teacher only as optional.
+- New `tests/keys-smoke/qa708.py` (in `run.py`).
+
+## vNEXT — Player experience QA II fixes (PR #690: QA-11 to QA-18)
+
+- **Escape** lets go of a held spell, a spell being prepared, or a skill waiting for its target first, as in the classic client, even with the backpack, spellbook, a popup or any window open. The next press closes the window. The controller's B does the same. A text field keeps Escape for itself.
+- **Next person** (Shift+E; also Previous person and Next anyone, unbound): townsfolk, guards, merchants, adventurers, your hireling and other players. Q is labelled **Next hostile** everywhere. With no hostile near, Q points to Shift+E. Controller: hold LB and push the right stick to pick the person that way.
+- Speech bubbles are part of the overhead label layout, so bubbles and names no longer overlap.
+- Someone's paper doll opens below the minimap, not over it, and names and titles a townsperson as the target card does ("Pilgrim", not the clothing family "Villager").
+- A stack's weight "each" is the item's own (bandages: 0.05 for 1, 19 or 100), not the rounded stack total divided back.
+- The slot sheet marks each slot "replace", "already here" or "empty". Replacing a slot says what it replaced and offers Undo.
+- Closing the backpack clears its search. A narrowed backpack says how many stacks it shows, with **Show everything**.
+- New `tests/keys-smoke/qa690.py` (in `run.py`): keys, mouse, touch and a stand-in gamepad. Results: `docs/qa/2026-12-18-player-experience-ii-results.md`.
+- The new Next person, Previous person and Next anyone actions take the shared targeting reticles on the bar (friend reticle with ☺▶ / ☺◀, neutral reticle with »), like the other targeting actions.
+
+## vNEXT — Paper doll v2: the classic doll pose
+
+- The paper doll is rebuilt in the classic pose: arms angled out from the body, forearms bent, a weapon held in the right fist and a shield or bow in the left. Asmax's call (2026-12-18): hands hanging straight down made every weapon look wrong.
+- Each body is one painted base figure (rendered on the owner's PC, painted with Ludo: 8 credits, ledger in `assets/art/paperdoll-v2/README.md`) with one layer per item on top, drawn in a fixed order (cloak back, trousers, feet, shirt, legs, arms, chest, tunic, hands, robe, belt, neck, head, cloak, shield, weapon). Metal and cloth are coloured at draw time from masks, so every ore and dye shows.
+- 111 layers for the male body and 110 for the female: every armour family and piece, 11 helms, 3 gorgets, 5 shields and all 49 weapons. They are built by `tools/art-pipeline/build_paperdoll_v2.py` (with a light painterly pass) and checked by `tools/art-pipeline/check_doll_proportions.py`. The layers themselves are rendered on the owner's PC by `tools/art-pipeline/render_paperdoll_v2.py` with `tools/art-pipeline/blender/doll_pose.py` (DollPose, masks, proportion check step).
+- The base figure is bare and wears the character's own looks: the body takes their skin tone, and the head is their painted creator head (face, hair and beard) scaled onto the doll. Under a helmet the hair is left off, as before. Shirt, trousers, belt and footwear are separate pieces, and taking boots off shows bare feet.
+- A ring sits under the glove and a bracelet over it, and a necklace goes over the clothes and under a gorget. The band or chain takes the item's metal and the gem keeps its colour. A cloak is a draped cape that hangs behind the figure. Items with no v2 layer are listed, not drawn. Royal outfits and bodies with no v2 layers keep the v1 doll.
+- Pointing at an item on the figure still names it.
+- Test: `tests/paperdoll-smoke/v2.py` (in CI).
+
+## vNEXT — staves, crooks and spears carried upright
+
+Staves, crooks, spears and polearms (the 20 Glaive-family weapons) now stay vertical in the hand while standing, walking and running, as in UO, instead of pointing along the forearm. `tools/sprites3d/sf_render.py` swings a layer's rigid weapon about the grip each frame (layer option `upright`, set for Glaive weapons by `tools/art-pipeline/build_hero3d.py`); Idle, Walk and Run sheets were re-rendered for both bodies. Combat clips (WarIdle, WarWalk, WarRun, attacks, Cast, Hit, Death) are unchanged.
+
+## vNEXT — Fleeing animals no longer freeze against shores, rivers or walls
+
+The owner saw a red deer standing stuck on the sea shore of the Abeerdoom east road (2026-12-18; earlier, 12-17: "animals running away get stuck on river"). A fleeing creature ran straight away from its fright and only sidestepped, always to its own left, once that step got nowhere; pressed against water, a cliff or a wall it shuffled on the spot for as long as the fright stayed in sight, which for a sated wolf lying nearby is for ever. The river fix (PR #606) never reached `main`; it is carried here and extended.
+
+- `shared/movement.js` `fleeWay` (`SF_MOVEMENT.FLEE`, from #606): the creature looks 0.6 and 1.4 m ahead on its line of flight; if that ground is water, a wall or a cliff it takes the nearest open heading, turning in 30° steps either side up to 150°, so it runs along the bank or the beach, round the bend, or darts past out of a corner. A side once taken is held 2 s. Open ground: straight on, as before.
+- `shared/movement.js` `fleeStuck` (new): a flight that has not moved 0.8 m in 1.5 s (a cove, a dead-end gully) is given up: the creature walks home by its routed walk, round whatever hemmed it in, and ignores that fright for 4 s so it does not bolt straight back into the same corner. A rooted or bound creature is never judged stuck. Being struck still makes it flee at once.
+- Game (`src/game.js` aiMon `flee`, `src/ecology.js`) and server (`server/src/world/creatures.ts` `flee`, stat `cornered`) use the same rules. Server parity from #606: a creature hunting a creature keeps after it through its wind-up (the game's pounce).
+- Map-wide survey (579 sampled shore, cliff and wall edges, a deer with a resting wolf or you 4 m inland): pinned more than 2 s 41 times by a wolf and 89 times by you on v0.321; now 0 and 0. Tests: `tests/world-smoke/riverflee.py` (river banks, the Abeerdoom shore spot, shores/cliffs/walls map-wide with a wolf and with you; in `world-smoke/run.py`), new `tests/server/unit/flee-shore.test.ts` (the rule, the Abeerdoom spot, 40 map edges online); `pets.test.ts` puts a startled hare back before taming it.
+
+## vNEXT — Blender stair and floor joists for two-storey buildings (storey-v1 kit)
+
+The stair of every two-storey building was nine boxes drawn in code; it is now a Blender piece, and the floor between storeys has a visible beam.
+
+- **Stair.** `st_stair_x` (rises west) and `st_stair_y` (rises north): nine oak steps with stringers, risers and a rail on the open side, 3 tiles long and one storey (2.35 m) high, anchored at the stair's top corner. `drawStoreyStair` (`src/storeys.js`) draws the piece and keeps the old boxes as the fallback when the kit is not loaded. Seen from upstairs it is still clipped to the stairwell opening.
+- **Joist band.** `st_joist_x`, `st_joist_z`, their `_b` texture twins and `st_joist_c` (corner block): the rim joist and the beam ends of the upper floor, a little proud of the wall, placed under every outer upper wall and corner piece by `storeyWalls`. The inn's partition walls upstairs stand on the floor and have none.
+- **Kit.** `storey-v1` in `tools/envkit/kit_blender.py` (original, no Ludo, 7 sprites), packed to `assets/art/envkit/storey-v1/` and `src/envkit-art-storey.js` (in `build.sh` after the inn embed). Notes: `docs/art/ENVKIT_STOREY_V1.md`.
+- Tests: `tests/storeys-smoke/run.py` checks the kit is loaded, every stair has its piece for its direction and every outer upper wall has a joist band.
+- Docs: the stale "5 armour sets clip on attack frames" line in `docs/audits/CRAFTING_ASSET_GAPS.md` is gone: measured on the current sheets, attack clips never touch the cell edge; only Death and Hit do (QA S6B-2, wider cell is a later task).
+
+## vNEXT — Faster interest management for 200 players (server tick)
+
+- Server only, nothing a player sees changes: the interest step (who each character is sent each tick) does less work per viewer. Each viewer's square of grid cells is found once and kept until a cell in it is made or emptied, and shared by everyone standing in the same cell; a cell whose every body a viewer already knew (and nothing came, went, hid or showed since) is read for its movers only; the move rows are written as text once each, with a fast writer for their three-decimal numbers, and joined per viewer while they are collected, so the gateway writes a state's rows in one piece; the "you" part of every state is built field by field, and whether an unchanged character is sent again is decided from the values instead of a text signature built every tick.
+- Same messages, same order, same text: `tests/server/unit/crowd.test.ts` checks every state's text against `P.encode`, every "you" against the old spread-built one (keys and order), when a state is sent against the old signature, and the move-row number writer against `JSON.stringify` (300,000+ numbers); the existing scene compares enters, rows and leavers with the plain per-body scan, tick by tick.
+- Measured (local, 4 cores): in-process bench (200 characters: 90 at the Quay, 40 in towns, 70 in the wilds; 3,340 creatures) interest 3.41 → 2.52 ms a tick, whole step 10.75 → 9.48 ms, step CPU 12.2 → 10.5 ms. Live 200-bot gameplay mix (`npm run test:soak -- --stages 200 --mix gameplay`): see the PR.
+- `world.ts` (`hood`, `fillView`, `Known.settled`, `MOVES_TEXT`, `numText`/`rowText`, `selfChanged`, `selfPayload`), `gateway.ts` `encodeState`.
+
+## vNEXT — Server tick: socket send timed, idle creatures and interest cache cheaper (#700, #702, #706)
+
+- Server only, nothing a player sees changes. Metrics time the socket flush as `send`, and per-character systems are timed once a pass (`World.guardEach`) instead of once per character (#700).
+- Creatures share one object shape, and idle creatures in sight walk every other tick: about half the idle-creature cost at 200 players (#702).
+- Interest: cell snapshots reuse their body list, settled cells are kept by place in the scanned square, and move rows live only in the cell snapshot (no per-tick map): about 16–20 % cheaper at 200 players (#706).
 ## vNEXT — Pets go round fences to fight, keep their own spot behind you; double-click your horse to ride
 
 - **Pets round fences (offline):** a pet or summon sent at a creature (Kill, Guard) or following you no longer presses on a fence: it walks straight while that gains ground, then round on the navigator and in by the gate (`petWalk`, src/game.js; one local search through the shared queue, never a jump). A creature it cannot reach: after 4 s it gives up, says "cannot find a way", and an attack order turns back to follow. Online already did this (server `followTo`, stage 5).

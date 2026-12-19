@@ -129,6 +129,7 @@ function plStep(pad, now, val) {
   // RB held + the right stick: the hostile that way on the screen (selection only)
   const rx = pad.axes[2] || 0, ry = pad.axes[3] || 0, rm = Math.hypot(rx, ry);
   if (PL.rb.down && !plWindow() && P) { if (rm > gpRs()) { PL.rb.used = true; if (!PL.rsLatch) { PL.rsLatch = true; plAimSelect(rx, ry); } } else if (rm < gpRs() * .6) PL.rsLatch = false; }
+  else if (PL.lb.down && !plWindow() && P) { if (rm > gpRs()) { PL.lb.used = true; if (!PL.rsLatch) { PL.rsLatch = true; plAimSelect(rx, ry, 'person'); } } else if (rm < gpRs() * .6) PL.rsLatch = false; }   // QA-16 (PR #690): LB held + the right stick: the person that way (townsfolk, players, your hireling)
   else if (typeof AIM !== 'undefined' && AIM && P && !plWindow()) plAimMove(rx, ry, rm);
   else PL.rsLatch = false;
 }
@@ -172,12 +173,13 @@ function plAimConfirm() {
   return AIM.fn(pt);
 }
 /* ---------- RB + right stick: the hostile in that direction on the screen ---------- */
-function plAimSelect(rx, ry) {
-  if (typeof tgtCandidates !== 'function') return; const L = tgtCandidates('hostile'); if (!L.length) return log('No hostile in sight.', '#b6a68a');
+function plAimSelect(rx, ry, kind) {
+  kind = kind || 'hostile'; const what = kind === 'person' ? 'person' : 'hostile';
+  if (typeof tgtCandidates !== 'function') return; const L = tgtCandidates(kind); if (!L.length) return log(kind === 'person' ? 'No one in sight.' : 'No hostile in sight.', '#b6a68a');
   const me = { x: SX(P.x, P.y), y: SY(P.x, P.y) }, a0 = Math.atan2(ry, rx); let best = null, bs = Infinity;
   for (const e of L) { const dx = SX(e.x, e.y) - me.x, dy = SY(e.x, e.y) - me.y; let da = Math.abs(Math.atan2(dy, dx) - a0); if (da > Math.PI) da = 2 * Math.PI - da; if (da > Math.PI / 3) continue; const s = da * 3 + Math.hypot(dx, dy) / 400; if (s < bs) { bs = s; best = e; } }
-  if (!best) return log('No hostile that way.', '#b6a68a');
-  PL.last = { id: 'tgt:direction', how: 'rb+stick', t: Math.round(performance.now()) }; tgtSelect(best);
+  if (!best) return log('No ' + what + ' that way.', '#b6a68a');
+  PL.last = { id: 'tgt:direction', how: kind === 'person' ? 'lb+stick' : 'rb+stick', t: Math.round(performance.now()) }; tgtSelect(best);
 }
 /* ---------- controller Quick Bind (§14): highlight an action in a window, X, then the position ---------- */
 function plBindable(el) {

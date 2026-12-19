@@ -159,7 +159,8 @@ test('pets leave with their owner and come back beside them; one told to stay wa
   const { w, c, a, p } = scene('rat'); tame(w, a, c); fixRng(w, .5);
   const s = spawner('hare'); let h: Creature | null = null;
   for (let k = 0; k < 30 && !h; k++) { const x = a.s.x - 1 - (k % 5) * .4, y = a.s.y + Math.floor(k / 5) * .4; if (p.stand(x, y)) h = p.spawnAt(s.key, x, y); }
-  ticks(w, PET.tameCd); tame(w, a, h!); assert.equal(w.livePets(a).length, 2);
+  const h0 = { x: h!.s.x, y: h!.s.y }; ticks(w, PET.tameCd); h!.s.x = h0.x; h!.s.y = h0.y; h!.state = 'idle'; h!.threat = 0;   // startled by the character beside it, the hare bolts (it turns along walls since 2026-12-17, so it gets well away): set it back beside them to tame
+  tame(w, a, h!); assert.equal(w.livePets(a).length, 2);
   w.pet(a.characterId, { op: 'stay', nid: h!.nid }); const hx = h!.s.x, hy = h!.s.y;
   const gone = w.remove(a.characterId)!; const rows = JSON.parse(JSON.stringify(gone.pets));
   assert.equal(rows.length, 2); assert.ok(!p.creatures.has(c) && !p.creatures.has(h!), 'out of the world with their owner');

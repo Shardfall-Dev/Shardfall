@@ -145,7 +145,7 @@ function ecoThink(m) {
 }
 function ecoApply(m, pick) {
   const c = pick.c;
-  if (pick.kind === 'flee') { if (m.state === 'tele' || m.state === 'strike') return; if (m.state !== 'flee') ECOS.flees++; m.state = 'flee'; m.threat = c; m.fleeUntil = GT + 5 + R() * 3; m.target = null; if (pick.force) m.fleeDone = true; ecoCall(m, c, true); return; }
+  if (pick.kind === 'flee') { if (m.state === 'tele' || m.state === 'strike' || (m.cornerUntil > GT && !pick.force)) return;   /* 2026-12-18: just out of a corner it ran into (aiMon 'flee', fleeStuck), it walks out before it bolts again */ if (m.state !== 'flee') ECOS.flees++; m.state = 'flee'; m.threat = c; m.fleeUntil = GT + 5 + R() * 3; m.target = null; if (pick.force) m.fleeDone = true; ecoCall(m, c, true); return; }
   if (m.target === c && m.state !== 'idle' && m.state !== 'return') return;
   if (m.state === 'return') {   // v0.43.1: a creature walking home after a long chase does not turn back the moment it sees you (that flipped it between chase and home every half second); attacked within 10 s, it fights from where it stands
     const a = m.anchor || m.home; if (GT - (m.aggroT ?? -99) < 10) m.anchor = { x: m.x, y: m.y }; else if (Math.hypot(m.x - a.x, m.y - a.y) > (ecoP(m.type).pur || MON[m.type].leash) * .9) return; }
@@ -162,7 +162,7 @@ function ecoCall(m, c, flee, kind) {
     if (o === m || o.kind !== 'mon' || o.gone || o.dead || o.pacified > GT) return; if (!(o.type === m.type || (o.sp && m.sp && o.sp.camp && o.sp.camp === m.sp.camp))) return;
     if (o.state !== 'idle' && o.state !== 'return') return;
     if (o.raid && (o.raid.phase === 'out' || o.raid.phase === 'wait')) return;   // a raider on the way or lying in wait keeps to the plan (v0.46, src/ambush.js)
-    if (flee) { if (ecoP(o.type).temper === 'timid') { o.state = 'flee'; o.threat = c; o.fleeUntil = GT + 5 + R() * 3; } return; }
+    if (flee) { if (ecoP(o.type).temper === 'timid' && !(o.cornerUntil > GT)) { o.state = 'flee'; o.threat = c; o.fleeUntil = GT + 5 + R() * 3; } return; }
     if (!ecoTargetable(o, c)) return; o.target = c; o.state = 'chase'; o.alertUntil = GT + 10; o.nav = null; o.mind = o.mind || {}; kind = kind || 'attack'; o.mind.act = kind + ':' + aidOf(c); o.mind.at = GT; o.mind.kind = kind; o.chaseKind = kind; o.mind.why = 'answered ' + (m.name || 'a call');
   });
 }
