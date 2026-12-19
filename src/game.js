@@ -1902,6 +1902,7 @@ const TRAPS = [];
 const SKD = SF.SK;
 /* owner 12-19 (shared/rarehues.js): a rare coat travels with its animal: { hue } to spread into a pet, a save row, a ghost or a stable row, or nothing */
 const rareHue = e => { const h = e && SF_RAREHUES.clean(e.type, e.hue); return h ? { hue: h } : {}; };
+const rareAlpha = e => (e && e.hue && SF_RAREHUES.ok(e.type || e.mon, e.hue) ? SF_RAREHUES.alpha(e.hue) : 1);   // the spectral coat (ultra rare) is half see-through
 const petNameOf = (type, hue) => 'your ' + SF_RAREHUES.name(SF_RAREHUES.clean(type, hue), MON[type].n);
 const ITEM_SKILL = {};   // item-target skills (Arms Lore, Taste Identification, treasure maps) register here; itemSkill() dispatches
 const cdLeft = id => Math.max(0, ((P.cdA || {})[id] || 0) - GT);
@@ -2162,7 +2163,7 @@ const TASKS = {
     log(found ? `You uncover ${found} hidden thing${found > 1 ? 's' : ''}.` : ok ? 'You can see nothing hidden there.' : 'You fail to see anything hidden.', found ? '#ffe08a' : undefined); FX.push({ k: 'ring', x: P.x, y: P.y, c: '#ffe08a', t0: GT, dur: .8, r }); },
   tame: t => { const m = t.m, d = MON[m.type], min = tameMin(m.type); if (!alive(m) || dist(m, P) > SF.TAME.range + .5) return log('You are too far away to continue taming.');
     if (m.target === P && m.state === 'chase') return log('The animal is too angry to continue taming.', '#ffb070');
-    if (skillCheck('animaltaming', ...SKD.tameWindow(min))) { m.kind = 'pet'; if (m.sp) { m.sp.n--; if (m.sp.camp) m.sp.camp.removed(); m.sp = null; } if (m.sortie) ecoSortieEnd(m); m.leader = null; m.order = 'follow'; m.slots = 1; m.loyal = SKD.LOYALTY.max; m.fedAt = GT; m.bondAt = GT; m.bonded = false; m.name = petNameOf(m.type, m.hue); m.state = ''; m.target = null; m.hidden = false; m.lured = null; for (const e of ents) if (e.target === m) { e.target = null; e.state = 'return'; } P.sel = m; simAdopt(m); log(`It seems to accept you as master.`, '#7ee08a'); if (m.hue) log(`Its rare ${SF_RAREHUES.HUES[m.hue].n} coat is yours now; it keeps it for life.`, '#ffe08a'); questEvent({ type: 'tame', mon: m.type }); }
+    if (skillCheck('animaltaming', ...SKD.tameWindow(min))) { m.kind = 'pet'; if (m.sp) { m.sp.n--; if (m.sp.camp) m.sp.camp.removed(); m.sp = null; } if (m.sortie) ecoSortieEnd(m); m.leader = null; m.order = 'follow'; m.slots = 1; m.loyal = SKD.LOYALTY.max; m.fedAt = GT; m.bondAt = GT; m.bonded = false; m.name = petNameOf(m.type, m.hue); m.state = ''; m.target = null; m.hidden = false; m.lured = null; for (const e of ents) if (e.target === m) { e.target = null; e.state = 'return'; } P.sel = m; simAdopt(m); log(`It seems to accept you as master.`, '#7ee08a'); if (m.hue) log(`Its ${SF_RAREHUES.gradeName(m.hue)} ${SF_RAREHUES.HUES[m.hue].n} coat is yours now; it keeps it for life.`, '#ffe08a'); questEvent({ type: 'tame', mon: m.type }); }
     else { log('You fail to tame the creature.'); if (R() < d.bite) { m.target = P; m.state = 'chase'; log('You seem to anger the beast!', '#ff8a6a'); } } },
   revive: t => { const g = t.g, i = (P.petGhosts || []).indexOf(g); if (i < 0) return;   // SBX-14: the spirit comes back beside you
     if (!SF.count(P.pack, 'bandage')) return log('You have no bandage left.', '#ffb070'); SF.removeQty(P.pack, 'bandage', 1);
@@ -3271,7 +3272,7 @@ function bsVariantOf(e) { const hue = e.hue && SF_RAREHUES.ok(e.type || e.mon, e
    at embed time (BESTIARY.maskRef); a sheet embedded without it is measured here the first time. */
 const BSC = new Map(), BSREF = {};
 /* a variant's record: one of the species' ordinary coats (an index), or a rare coat ('h:<hue>', shared/rarehues.js), painted in its colour */
-const bsVr = (type, v) => typeof v === 'string' ? (v.startsWith('h:') && SF_RAREHUES.colour(v.slice(2)) ? { id: v, primary: SF_RAREHUES.colour(v.slice(2)), rare: 1 } : null) : v && BMOB[type] && BMOB[type].variants ? BMOB[type].variants[v] : null;
+const bsVr = (type, v) => typeof v === 'string' ? (v.startsWith('h:') && SF_RAREHUES.colour(v.slice(2)) ? { id: v, primary: SF_RAREHUES.colour(v.slice(2)), rare: 1, a: SF_RAREHUES.alpha(v.slice(2)) } : null) : v && BMOB[type] && BMOB[type].variants ? BMOB[type].variants[v] : null;
 function bsRef(type) {
   type = BALIAS[type] || type;
   if (BSREF[type] != null) return BSREF[type];
@@ -3294,8 +3295,10 @@ function bsCell(type, v, row, col) {
 }
 function bsBlit(g, type, v, row, col, dx, dy, dw, dh) {   // one cell of a species' sheet, recoloured by the variant when it has one
   const F = BESTIARY.frame, vr = bsVr(type, v);
+  const a0 = g.globalAlpha; if (vr && vr.a < 1) g.globalAlpha = a0 * vr.a;   // owner 12-19: the ultra-rare spectral coat is half see-through
   if (vr && vr.primary && (BSM[type] || vr.rare) && BSI[type]) g.drawImage(bsCell(type, v, row, col), 0, 0, F.width, F.height, dx, dy, dw, dh);
   else g.drawImage(BSR[type][row], col * F.width, 0, F.width, F.height, dx, dy, dw, dh);
+  g.globalAlpha = a0;
 }
 function bsTimed(an, ms, hold) { let f = 0; for (; f < an.frames.length - 1; f++) { if (ms < an.durationMs[f]) break; ms -= an.durationMs[f]; } return hold || ms < an.durationMs[f] ? an.frames[f] : null; }
 function bsLayoutPose(e, L) {
@@ -3387,8 +3390,8 @@ function drawEnt0(e) {
   // creature art, best first: a decoded bestiary sheet, a legacy MON_SHEETS sheet, the scout tint, then procedural art.
   // A sheet that is still decoding (or failed to load) falls through, so a creature is never drawn invisible.
   else if ((e.kind === 'mon' || (e.kind === 'pet' && e.type)) && (BSL[e.type] || bsLoad(e.type), BSI[e.type]) && drawBestiary(g, e, x, y)) { }
-  else if ((e.kind === 'mon' || (e.kind === 'pet' && e.type)) && MSI[e.type]) { drawSheet(g, e.type, e.sect, sheetFrame(e), x, y); }
-  else if (e.kind === 'mon' || (e.kind === 'pet' && e.type)) { const s = beastSprite(e); g.imageSmoothingEnabled = false; g.drawImage(s, Math.round(x - s.ox), Math.round(y - s.oy)); if (e.rooted > GT) { g.fillStyle = 'rgba(120,90,50,.6)'; g.fillRect(x - 12, y - 4, 24, 4); } }
+  else if ((e.kind === 'mon' || (e.kind === 'pet' && e.type)) && MSI[e.type]) { const a0 = g.globalAlpha; g.globalAlpha = a0 * rareAlpha(e); drawSheet(g, e.type, e.sect, sheetFrame(e), x, y); g.globalAlpha = a0; }
+  else if (e.kind === 'mon' || (e.kind === 'pet' && e.type)) { const s = beastSprite(e), a0 = g.globalAlpha; g.imageSmoothingEnabled = false; g.globalAlpha = a0 * rareAlpha(e); g.drawImage(s, Math.round(x - s.ox), Math.round(y - s.oy)); g.globalAlpha = a0; if (e.rooted > GT) { g.fillStyle = 'rgba(120,90,50,.6)'; g.fillRect(x - 12, y - 4, 24, 4); } }
   else if (e.summon) drawSummon(g, e, x, y);
   else if (e.kind === 'pet') { g.globalAlpha = .85; g.fillStyle = '#7ab060'; g.beginPath(); g.ellipse(x, y - 14, 8, 12, 0, 0, 7); g.fill(); g.fillStyle = '#c8e890'; g.fillRect(x - 4, y - 20, 2, 2); g.fillRect(x + 2, y - 20, 2, 2); g.strokeStyle = '#5a8a40'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 6, y - 24); g.lineTo(x - 10, y - 36); g.moveTo(x + 5, y - 24); g.lineTo(x + 9, y - 38); g.stroke(); }
   if (rs) rideSeatEnd(g, e, rs);

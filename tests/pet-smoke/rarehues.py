@@ -21,7 +21,7 @@ def check(ok, msg, got=None):
 TABLE = """() => { const H = SF_RAREHUES, SK = __SF.SF.SK, out = {};
   const kinds = Object.keys(SK.TAME_MIN).filter(t => __SF.MON[t] && !SK.PACK_BEASTS[t]);   // a pack animal is bought, never spawned
   out.kinds = kinds.length;
-  out.lists = kinds.every(t => { const l = H.list(t); return l.length >= 2 && l.length <= 4 && l.every(h => H.HUES[h] && /^#[0-9a-f]{6}$/.test(H.HUES[h].c)); });
+  out.lists = kinds.every(t => { const l = H.list(t); return l.length >= 3 && l.length <= 5 && l[l.length - 1] === 'spectral' && l.every(h => H.HUES[h] && /^#[0-9a-f]{6}$/.test(H.HUES[h].c)); });
   out.eligible = kinds.every(t => H.eligible(__SF.SF, t, __SF.MON[t]));
   out.notPack = !H.eligible(__SF.SF, 'pack_horse') && !H.eligible(__SF.SF, 'orc', __SF.MON.orc) && !H.eligible(__SF.SF, 'skeleton');
   out.okRefuses = H.ok('horse', 'ghostly') && !H.ok('horse', 'ember') && !H.ok('horse', 'nonsense') && !H.ok('horse', 'toString') && H.clean('horse', 42) === undefined;
@@ -29,6 +29,7 @@ TABLE = """() => { const H = SF_RAREHUES, SK = __SF.SF.SK, out = {};
   out.chance = H.CHANCE === 0.001;
   let n = 0; for (let i = 0; i < 200000; i++) if (H.roll(__SF.SF, 'horse', __SF.MON.horse, Math.random)) n++; out.sample = n;
   out.sampleOk = n > 120 && n < 290;   // 200 expected; 6 standard deviations either side
+  out.grades = H.alpha('spectral') === 0.5 && H.grade('spectral') === 3 && H.grade('gilded') === 2 && H.grade('sickly') === 1 && /ultra rare spectral/.test(H.lore('spectral'));
   out.noPackRoll = !H.roll(__SF.SF, 'pack_horse', null, () => 0, 1) && !H.roll(__SF.SF, 'orc', __SF.MON.orc, () => 0, 1);
   return out; }"""
 
@@ -60,7 +61,10 @@ DRAW = """() => { const S = __SF, m = window.__rare; S.bsLoad('horse');
     const e = { kind: 'mon', type: 'horse', sect: 0, speed: 0, state: '', id: 5, x: 0, y: 0, hue }; S.drawBestiary(g, e, 100, 170);
     const d = g.getImageData(0, 0, 200, 200).data; let r = 0, gg = 0, b = 0, n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; n++; }
     return n ? [Math.round(r / n), Math.round(gg / n), Math.round(b / n), n] : null; };
-  return { variant: S.bsVariantOf(m), plain: paint(undefined), coat: paint('gilded'), bad: S.bsVariantOf({ type: 'horse', hue: 'ember', id: 5 }) }; }"""
+  const semi = hue => { const c = document.createElement('canvas'); c.width = 200; c.height = 200; const g = c.getContext('2d');
+    S.drawBestiary(g, { kind: 'mon', type: 'horse', sect: 0, speed: 0, state: '', id: 5, x: 0, y: 0, hue }, 100, 170);
+    const d = g.getImageData(0, 0, 200, 200).data; let solid = 0, half = 0; for (let i = 3; i < d.length; i += 4) { if (d[i] > 200) solid++; else if (d[i] > 90 && d[i] < 160) half++; } return [solid, half]; };
+  return { variant: S.bsVariantOf(m), plain: paint(undefined), coat: paint('gilded'), spectral: semi('spectral'), solidPlain: semi(undefined), bad: S.bsVariantOf({ type: 'horse', hue: 'ember', id: 5 }) }; }"""
 
 TAME = """() => { const S = __SF, P = S.P, H = SF_RAREHUES, m = window.__rare, out = {};
   P.skills.animaltaming.v = 1000; P.skills.animallore.v = 1000; P.skills.veterinary.v = 1000;
@@ -109,7 +113,7 @@ with sync_playwright() as p:
     pg.evaluate("o => __CC.quick(o)", {'name': 'Hueward', 'template': 'tamer'}); pg.wait_for_timeout(1500)
     pg.evaluate("() => { __SF.closePanel(); const P = __SF.P; P.hp = P.max = 5000; }")
     t = pg.evaluate(TABLE)
-    for k in ['lists', 'eligible', 'notPack', 'okRefuses', 'name', 'chance', 'sampleOk', 'noPackRoll']: check(t.get(k) is True, 'table: ' + k, t)
+    for k in ['lists', 'eligible', 'notPack', 'okRefuses', 'name', 'chance', 'sampleOk', 'noPackRoll', 'grades']: check(t.get(k) is True, 'table: ' + k, t)
     check(t['kinds'] >= 12, 'table: every tameable kind is covered', t['kinds'])
     s = pg.evaluate(SPAWN)
     for k in ['bootPlain', 'coated', 'sameNumbers', 'rowHue', 'rowBack']: check(s.get(k) is True, 'spawn: ' + k, s)
@@ -119,6 +123,8 @@ with sync_playwright() as p:
     check(d['bad'] != 'h:ember', 'draw: a coat its kind cannot wear is not drawn', d)
     pc, cc = d.get('plain'), d.get('coat')
     check(bool(pc and cc) and sum(abs(pc[i] - cc[i]) for i in range(3)) > 30, 'draw: the coat changes the horse\'s colour', d)
+    sp, so = d.get('spectral'), d.get('solidPlain')
+    check(bool(sp and so) and sp[0] == 0 and sp[1] > so[0] * 0.5 and so[0] > 500, 'draw: the ultra-rare spectral coat is half see-through', d)
     tm = pg.evaluate(TAME)
     for k in ['tamed', 'lore', 'petRow', 'ghost']: check(tm.get(k) is True, 'tame: ' + k, tm)
     st = pg.evaluate(STABLE)
@@ -130,7 +136,7 @@ with sync_playwright() as p:
         os.makedirs(shots, exist_ok=True)
         pg.evaluate("""() => { const S = __SF, P = S.P, H = SF_RAREHUES, h = window.__rare; P.x += 13; P.y -= 8; h.order = 'stay'; h.x = P.x + 2.6; h.y = P.y - .6; h.sect = 2;
           const put = (type, hue, dx, dy) => { const e = S.spawnMon(type, dx, dy); if (!e) return; e.x = P.x + dx; e.y = P.y + dy; e.state = 'idle'; e.target = null; e.sect = 2; e.home = { x: e.x, y: e.y }; if (hue) { e.hue = hue; e.name = H.name(hue, S.MON[type].n); } e.gmSpawned = true; e.calm = 1e9; };
-          const cs = H.list('horse').filter(x => x !== h.hue); put('horse', null, -2.6, .4); put('horse', cs[0], -.4, 3); put('horse', cs[1], 2.6, 3.2); put('horse', cs[2], -3.2, 3.4);
+          const cs = H.list('horse').filter(x => x !== h.hue && x !== 'spectral'); put('horse', null, -2.6, .4); put('horse', cs[0], -.4, 3); put('horse', cs[1], 2.6, 3.2); put('horse', cs[2], -3.2, 3.4); put('horse', 'spectral', 0.4, -1.4);
           S.closePanel(); }""")
         pg.wait_for_timeout(2500); pg.screenshot(path=os.path.join(shots, 'rare-horses.png'), clip={'x': 330, 'y': 170, 'width': 620, 'height': 440})
     # a page reload: the pet comes back in its coat

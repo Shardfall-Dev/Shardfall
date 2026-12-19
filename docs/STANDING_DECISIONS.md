@@ -323,3 +323,5 @@ So: macroing stays allowed. A skill over 10.0 gains at most 3 times in one 8 m s
 The owner, testing a tamer: "we should add some rare colours of animal, very small chance to spawn after kill. Like sick colored horse or other animal, could be good for trade", and "No its not pokemon, rare spawn".
 
 So: a respawn of a tameable animal comes in a rare coat one time in a thousand (`SF_RAREHUES.CHANCE`, `shared/rarehues.js`), from a few original coats per kind; it is named for its coat and keeps it for life (taming, stables, riding, bonding, trade). It is cosmetic only: never a stat, loot or price change, and never a catalogue or collection mechanic. Game Masters may raise one as an event prize. Design `docs/design/RARE_HUES.md`.
+
+The owner, same night: "Make grade of rare horses. Make horse half transparent ultra rare etc." So rare coats come in three grades (rare 80 %, very rare 18 %, ultra rare 2 % of rare respawns, about 1 in 50,000 respawns); the ultra-rare coat is **spectral**, drawn half see-through, open to every tameable kind. Still cosmetic only.

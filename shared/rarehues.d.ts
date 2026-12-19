@@ -1,6 +1,9 @@
 /* SF_RAREHUES (shared/rarehues.js): rare-coloured animals, the same table offline and on the server */
-export type Hue = 'ghostly' | 'sickly' | 'ember' | 'frost' | 'shadow' | 'gilded' | 'dusk';
-export declare const HUES: Record<Hue, { n: string; c: string }>;
+export type Hue = 'ghostly' | 'sickly' | 'ember' | 'frost' | 'shadow' | 'gilded' | 'dusk' | 'spectral';
+export type Grade = 0 | 1 | 2 | 3;
+export declare const HUES: Record<Hue, { n: string; c: string; g: 1 | 2 | 3; a?: number }>;
+export declare const GRADES: string[];
+export declare const GRADE_SHARE: { 3: number; 2: number };
 export declare const BY: Record<string, Hue[]>;
 export declare const DEFAULT: Hue[];
 export declare let CHANCE: number;
@@ -12,3 +15,6 @@ export declare function roll(SF: any, type: string, d: { boss?: unknown; scout?:
 export declare function name(hue: string | null | undefined, n: string): string;
 export declare function colour(hue: string | null | undefined): string | null;
 export declare function lore(hue: string | null | undefined): string | null;
+export declare function grade(hue: string | null | undefined): Grade;
+export declare function gradeName(hue: string | null | undefined): string;
+export declare function alpha(hue: string | null | undefined): number;

@@ -10203,16 +10203,24 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   'use strict';
   /* the coats: what a coat is called (before the species' name) and the colour its body is painted in (the bestiary sheet's colour
      mask, luminance kept, as the ordinary coat variants are; procedural art is drawn in it) */
+  /* g: the grade (owner 12-19 "Make grade of rare horses. Make horse half transparent ultra rare"): 1 rare, 2 very rare, 3 ultra
+     rare. a: how opaque it is drawn (only the ultra-rare spectral coat is see-through). */
   const HUES = {
-    ghostly: { n: 'pale ghostly', c: '#b8e6ee' },
-    sickly:  { n: 'sickly green', c: '#8aa83a' },
-    ember:   { n: 'ember red',    c: '#a3301c' },
-    frost:   { n: 'frost blue',   c: '#7fb2e6' },
-    shadow:  { n: 'shadow black', c: '#232b50' },
-    gilded:  { n: 'gilded',       c: '#d0a23a' },
-    dusk:    { n: 'dusk violet',  c: '#6b4aa0' }
+    sickly:   { n: 'sickly green', c: '#8aa83a', g: 1 },
+    ember:    { n: 'ember red',    c: '#a3301c', g: 1 },
+    frost:    { n: 'frost blue',   c: '#7fb2e6', g: 1 },
+    shadow:   { n: 'shadow black', c: '#232b50', g: 1 },
+    dusk:     { n: 'dusk violet',  c: '#6b4aa0', g: 1 },
+    ghostly:  { n: 'pale ghostly', c: '#b8e6ee', g: 2 },
+    gilded:   { n: 'gilded',       c: '#d0a23a', g: 2 },
+    spectral: { n: 'spectral',     c: '#a8bcff', g: 3, a: 0.5 }
   };
-  /* each tameable species' rare coats (2-4, none that its ordinary coats already wear); any other tameable kind takes DEFAULT */
+  const GRADES = ['', 'rare', 'very rare', 'ultra rare'];
+  /* once a respawn is rare (CHANCE), how often each grade comes: ultra 2 %, very rare 18 %, rare 80 %. So about 1 respawn in
+     1,250 is rare, 1 in 5,500 very rare and 1 in 50,000 ultra rare (a few a week on a busy realm, most out of a tamer's reach). */
+  const GRADE_SHARE = { 3: 0.02, 2: 0.18 };
+  /* each tameable species' rare and very rare coats (2-4, none that its ordinary coats already wear); any other tameable kind
+     takes DEFAULT. Every eligible kind may also come spectral (ultra rare). */
   const DEFAULT = ['ghostly', 'sickly', 'ember'];
   const BY = {
     horse: ['ghostly', 'sickly', 'shadow', 'gilded'],
@@ -10228,7 +10236,7 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
      the taming reach of whoever finds them: rare enough to be worth trading, common enough that every tamer will meet one. */
   const CHANCE = 0.001;   // the coats are tuned away from the ordinary ones: ghostly is a cold spectral white-blue (not the white horse), shadow a blue-black (not the black horse)
   const RH = {
-    HUES, BY, DEFAULT, CHANCE,
+    HUES, BY, DEFAULT, CHANCE, GRADES, GRADE_SHARE,
     /* a kind that may come in a rare coat: one with a taming minimum (SF.SK.TAME_MIN), never a pack animal or a boss */
     eligible(SF, type, d) {
       if (!SF || !SF.SK || typeof type !== 'string') return false;
@@ -10237,24 +10245,33 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
       return !(d && (d.boss || d.scout));
     },
     /* the rare coats a kind can wear */
-    list: type => (Object.prototype.hasOwnProperty.call(BY, type) ? BY[type] : DEFAULT).slice(),
+    list: type => (Object.prototype.hasOwnProperty.call(BY, type) ? BY[type] : DEFAULT).concat('spectral'),
     /* is this a coat this kind can wear? (a save or a client that names anything else is read as no coat) */
     ok: (type, hue) => typeof hue === 'string' && Object.prototype.hasOwnProperty.call(HUES, hue) && RH.list(type).indexOf(hue) >= 0,
     /* a hue read back from a save: the coat, or undefined */
     clean: (type, hue) => (RH.ok(type, hue) ? hue : undefined),
-    /* a respawn's roll: rng() < chance, then a second draw picks the coat. null: an ordinary coat. */
+    /* a respawn's roll: rng() < chance; a second draw picks the grade (GRADE_SHARE), a third the coat among the kind's coats of
+       that grade (a kind with none of that grade takes one a grade lower). null: an ordinary coat. */
     roll(SF, type, d, rng, chance) {
       if (!RH.eligible(SF, type, d)) return null;
       const ch = typeof chance === 'number' ? chance : RH.CHANCE;
       if (!(rng() < ch)) return null;
-      const l = RH.list(type); return l[Math.min(l.length - 1, Math.floor(rng() * l.length))];
+      const r = rng(); let g = r < RH.GRADE_SHARE[3] ? 3 : r < RH.GRADE_SHARE[3] + RH.GRADE_SHARE[2] ? 2 : 1;
+      const all = RH.list(type);
+      for (; g >= 1; g--) { const l = all.filter(h => HUES[h].g === g); if (l.length) return l[Math.min(l.length - 1, Math.floor(rng() * l.length))]; }
+      return all[0];
     },
+    /* a coat's grade: 1 rare, 2 very rare, 3 ultra rare (0: none), and its word */
+    grade: hue => (hue && HUES[hue] ? HUES[hue].g : 0),
+    gradeName: hue => GRADES[hue && HUES[hue] ? HUES[hue].g : 0] || '',
+    /* how opaque the coat is drawn (1, or 0.5 for the spectral coat) */
+    alpha: hue => (hue && HUES[hue] && typeof HUES[hue].a === 'number' ? HUES[hue].a : 1),
     /* the creature's name in its coat: "pale ghostly horse" (n: the species' own name) */
     name: (hue, n) => (hue && HUES[hue] ? HUES[hue].n + ' ' + n : n),
     /* the colour a coat paints, '#rrggbb' */
     colour: hue => (hue && HUES[hue] ? HUES[hue].c : null),
     /* what Animal Lore says of it */
-    lore: hue => (hue && HUES[hue] ? 'Its coat is a rare ' + HUES[hue].n + '.' : null)
+    lore: hue => (hue && HUES[hue] ? 'Its coat is ' + (HUES[hue].g === 3 ? 'an ' : 'a ') + GRADES[HUES[hue].g] + ' ' + HUES[hue].n + '.' : null)
   };
   return RH;
 });
@@ -21592,6 +21609,7 @@ const TRAPS = [];
 const SKD = SF.SK;
 /* owner 12-19 (shared/rarehues.js): a rare coat travels with its animal: { hue } to spread into a pet, a save row, a ghost or a stable row, or nothing */
 const rareHue = e => { const h = e && SF_RAREHUES.clean(e.type, e.hue); return h ? { hue: h } : {}; };
+const rareAlpha = e => (e && e.hue && SF_RAREHUES.ok(e.type || e.mon, e.hue) ? SF_RAREHUES.alpha(e.hue) : 1);   // the spectral coat (ultra rare) is half see-through
 const petNameOf = (type, hue) => 'your ' + SF_RAREHUES.name(SF_RAREHUES.clean(type, hue), MON[type].n);
 const ITEM_SKILL = {};   // item-target skills (Arms Lore, Taste Identification, treasure maps) register here; itemSkill() dispatches
 const cdLeft = id => Math.max(0, ((P.cdA || {})[id] || 0) - GT);
@@ -21852,7 +21870,7 @@ const TASKS = {
     log(found ? `You uncover ${found} hidden thing${found > 1 ? 's' : ''}.` : ok ? 'You can see nothing hidden there.' : 'You fail to see anything hidden.', found ? '#ffe08a' : undefined); FX.push({ k: 'ring', x: P.x, y: P.y, c: '#ffe08a', t0: GT, dur: .8, r }); },
   tame: t => { const m = t.m, d = MON[m.type], min = tameMin(m.type); if (!alive(m) || dist(m, P) > SF.TAME.range + .5) return log('You are too far away to continue taming.');
     if (m.target === P && m.state === 'chase') return log('The animal is too angry to continue taming.', '#ffb070');
-    if (skillCheck('animaltaming', ...SKD.tameWindow(min))) { m.kind = 'pet'; if (m.sp) { m.sp.n--; if (m.sp.camp) m.sp.camp.removed(); m.sp = null; } if (m.sortie) ecoSortieEnd(m); m.leader = null; m.order = 'follow'; m.slots = 1; m.loyal = SKD.LOYALTY.max; m.fedAt = GT; m.bondAt = GT; m.bonded = false; m.name = petNameOf(m.type, m.hue); m.state = ''; m.target = null; m.hidden = false; m.lured = null; for (const e of ents) if (e.target === m) { e.target = null; e.state = 'return'; } P.sel = m; simAdopt(m); log(`It seems to accept you as master.`, '#7ee08a'); if (m.hue) log(`Its rare ${SF_RAREHUES.HUES[m.hue].n} coat is yours now; it keeps it for life.`, '#ffe08a'); questEvent({ type: 'tame', mon: m.type }); }
+    if (skillCheck('animaltaming', ...SKD.tameWindow(min))) { m.kind = 'pet'; if (m.sp) { m.sp.n--; if (m.sp.camp) m.sp.camp.removed(); m.sp = null; } if (m.sortie) ecoSortieEnd(m); m.leader = null; m.order = 'follow'; m.slots = 1; m.loyal = SKD.LOYALTY.max; m.fedAt = GT; m.bondAt = GT; m.bonded = false; m.name = petNameOf(m.type, m.hue); m.state = ''; m.target = null; m.hidden = false; m.lured = null; for (const e of ents) if (e.target === m) { e.target = null; e.state = 'return'; } P.sel = m; simAdopt(m); log(`It seems to accept you as master.`, '#7ee08a'); if (m.hue) log(`Its ${SF_RAREHUES.gradeName(m.hue)} ${SF_RAREHUES.HUES[m.hue].n} coat is yours now; it keeps it for life.`, '#ffe08a'); questEvent({ type: 'tame', mon: m.type }); }
     else { log('You fail to tame the creature.'); if (R() < d.bite) { m.target = P; m.state = 'chase'; log('You seem to anger the beast!', '#ff8a6a'); } } },
   revive: t => { const g = t.g, i = (P.petGhosts || []).indexOf(g); if (i < 0) return;   // SBX-14: the spirit comes back beside you
     if (!SF.count(P.pack, 'bandage')) return log('You have no bandage left.', '#ffb070'); SF.removeQty(P.pack, 'bandage', 1);
@@ -22961,7 +22979,7 @@ function bsVariantOf(e) { const hue = e.hue && SF_RAREHUES.ok(e.type || e.mon, e
    at embed time (BESTIARY.maskRef); a sheet embedded without it is measured here the first time. */
 const BSC = new Map(), BSREF = {};
 /* a variant's record: one of the species' ordinary coats (an index), or a rare coat ('h:<hue>', shared/rarehues.js), painted in its colour */
-const bsVr = (type, v) => typeof v === 'string' ? (v.startsWith('h:') && SF_RAREHUES.colour(v.slice(2)) ? { id: v, primary: SF_RAREHUES.colour(v.slice(2)), rare: 1 } : null) : v && BMOB[type] && BMOB[type].variants ? BMOB[type].variants[v] : null;
+const bsVr = (type, v) => typeof v === 'string' ? (v.startsWith('h:') && SF_RAREHUES.colour(v.slice(2)) ? { id: v, primary: SF_RAREHUES.colour(v.slice(2)), rare: 1, a: SF_RAREHUES.alpha(v.slice(2)) } : null) : v && BMOB[type] && BMOB[type].variants ? BMOB[type].variants[v] : null;
 function bsRef(type) {
   type = BALIAS[type] || type;
   if (BSREF[type] != null) return BSREF[type];
@@ -22984,8 +23002,10 @@ function bsCell(type, v, row, col) {
 }
 function bsBlit(g, type, v, row, col, dx, dy, dw, dh) {   // one cell of a species' sheet, recoloured by the variant when it has one
   const F = BESTIARY.frame, vr = bsVr(type, v);
+  const a0 = g.globalAlpha; if (vr && vr.a < 1) g.globalAlpha = a0 * vr.a;   // owner 12-19: the ultra-rare spectral coat is half see-through
   if (vr && vr.primary && (BSM[type] || vr.rare) && BSI[type]) g.drawImage(bsCell(type, v, row, col), 0, 0, F.width, F.height, dx, dy, dw, dh);
   else g.drawImage(BSR[type][row], col * F.width, 0, F.width, F.height, dx, dy, dw, dh);
+  g.globalAlpha = a0;
 }
 function bsTimed(an, ms, hold) { let f = 0; for (; f < an.frames.length - 1; f++) { if (ms < an.durationMs[f]) break; ms -= an.durationMs[f]; } return hold || ms < an.durationMs[f] ? an.frames[f] : null; }
 function bsLayoutPose(e, L) {
@@ -23077,8 +23097,8 @@ function drawEnt0(e) {
   // creature art, best first: a decoded bestiary sheet, a legacy MON_SHEETS sheet, the scout tint, then procedural art.
   // A sheet that is still decoding (or failed to load) falls through, so a creature is never drawn invisible.
   else if ((e.kind === 'mon' || (e.kind === 'pet' && e.type)) && (BSL[e.type] || bsLoad(e.type), BSI[e.type]) && drawBestiary(g, e, x, y)) { }
-  else if ((e.kind === 'mon' || (e.kind === 'pet' && e.type)) && MSI[e.type]) { drawSheet(g, e.type, e.sect, sheetFrame(e), x, y); }
-  else if (e.kind === 'mon' || (e.kind === 'pet' && e.type)) { const s = beastSprite(e); g.imageSmoothingEnabled = false; g.drawImage(s, Math.round(x - s.ox), Math.round(y - s.oy)); if (e.rooted > GT) { g.fillStyle = 'rgba(120,90,50,.6)'; g.fillRect(x - 12, y - 4, 24, 4); } }
+  else if ((e.kind === 'mon' || (e.kind === 'pet' && e.type)) && MSI[e.type]) { const a0 = g.globalAlpha; g.globalAlpha = a0 * rareAlpha(e); drawSheet(g, e.type, e.sect, sheetFrame(e), x, y); g.globalAlpha = a0; }
+  else if (e.kind === 'mon' || (e.kind === 'pet' && e.type)) { const s = beastSprite(e), a0 = g.globalAlpha; g.imageSmoothingEnabled = false; g.globalAlpha = a0 * rareAlpha(e); g.drawImage(s, Math.round(x - s.ox), Math.round(y - s.oy)); g.globalAlpha = a0; if (e.rooted > GT) { g.fillStyle = 'rgba(120,90,50,.6)'; g.fillRect(x - 12, y - 4, 24, 4); } }
   else if (e.summon) drawSummon(g, e, x, y);
   else if (e.kind === 'pet') { g.globalAlpha = .85; g.fillStyle = '#7ab060'; g.beginPath(); g.ellipse(x, y - 14, 8, 12, 0, 0, 7); g.fill(); g.fillStyle = '#c8e890'; g.fillRect(x - 4, y - 20, 2, 2); g.fillRect(x + 2, y - 20, 2, 2); g.strokeStyle = '#5a8a40'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 6, y - 24); g.lineTo(x - 10, y - 36); g.moveTo(x + 5, y - 24); g.lineTo(x + 9, y - 38); g.stroke(); }
   if (rs) rideSeatEnd(g, e, rs);
@@ -32334,7 +32354,7 @@ function gmSpawnHtml() {
       <span style="margin-left:8px">Studs</span><select data-gm="sec" aria-label="Stud metal"><option value="">Iron</option>${gmMats('metal').filter(m => m !== 'iron').map(m => `<option value="${m}"${GM.sec === m ? ' selected' : ''}>${gmEsc(gmMatName(m))}</option>`).join('')}</select></div>
       <p class="gmnote">Items go into your backpack (or at your feet when it is full). Material applies to pieces made of it: metals for metal armor and weapons, leathers for leather armor, woods for bows, crossbows, staves, clubs and the wooden shield. Studs are the rivet metal of studded leather. Tools, the buckler, bone, dragon and cloth have a fixed material; a row says so when your choice does not apply.</p>`
     : `<div class="gmrow"><span>How many</span>${[1, 3, 5].map(n => `<button type="button" class="gmb${GM.count === n ? ' on' : ''}" data-gm="count" data-v="${n}">${n}</button>`).join('')}<button type="button" class="gmb warn" data-gm="clearspawn">Remove what I spawned</button>
-      <span style="margin-left:8px">Rare coat</span><select data-gm="hue" aria-label="Rare coat"><option value="">Ordinary</option>${Object.keys(SF_RAREHUES.HUES).map(h => `<option value="${h}"${GM.hue === h ? ' selected' : ''}>${gmEsc(SF_RAREHUES.HUES[h].n)}</option>`).join('')}</select></div>
+      <span style="margin-left:8px">Rare coat</span><select data-gm="hue" aria-label="Rare coat"><option value="">Ordinary</option>${Object.keys(SF_RAREHUES.HUES).map(h => `<option value="${h}"${GM.hue === h ? ' selected' : ''}>${gmEsc(SF_RAREHUES.HUES[h].n + ' (' + SF_RAREHUES.gradeName(h) + ')')}</option>`).join('')}</select></div>
       <p class="gmnote">They appear a few steps from you. A rare coat goes only on a tameable animal that can wear it (an event prize; cosmetic).${GM.god ? '' : ' Turn on god mode in Player &amp; world if you want to watch them safely.'}</p>`;
   const gmLabel = x => x.kind === 'item' ? gmLabelOf(x.id) : x.n;   // the row shows what a click will make: chosen material, studs and quality
   const gmNote = x => x.kind === 'item' ? gmFit(x.id).notes.join(' · ') : '';

@@ -48,7 +48,7 @@ function spot() { for (let y = 500; y < 1400; y += 7) for (let x = 800; x < 2400
 test('the table: every tameable kind has 2-4 coats, nothing else has one; one respawn in a thousand', () => {
   const kinds = Object.keys(SF.SK.TAME_MIN).filter(t => !SF.SK.PACK_BEASTS[t]);
   assert.ok(kinds.length >= 12);
-  for (const t of kinds) { assert.ok(RH.eligible(SF, t), t); const l = RH.list(t); assert.ok(l.length >= 2 && l.length <= 4, t); for (const h of l) assert.match(RH.HUES[h].c, /^#[0-9a-f]{6}$/); }
+  for (const t of kinds) { assert.ok(RH.eligible(SF, t), t); const l = RH.list(t); assert.ok(l.length >= 3 && l.length <= 5 && l[l.length - 1] === 'spectral', t); for (const h of l) assert.match(RH.HUES[h].c, /^#[0-9a-f]{6}$/); }
   for (const t of ['pack_horse', 'pack_mule', 'orc', 'skeleton', 'lich_lord']) assert.equal(RH.eligible(SF, t, DATA.species[t]), false, t);
   assert.equal(RH.eligible(SF, 'horse', { boss: true }), false, 'never a boss');
   assert.equal(RH.CHANCE, 0.001);
@@ -56,6 +56,13 @@ test('the table: every tameable kind has 2-4 coats, nothing else has one; one re
   assert.equal(RH.name('ghostly', 'horse'), 'pale ghostly horse'); assert.equal(RH.name(undefined, 'horse'), 'horse');
   const rng = SIM.stream(11, 'test'); let k = 0; for (let i = 0; i < 200_000; i++) if (RH.roll(SF, 'horse', DATA.species.horse, rng)) k++;
   assert.ok(k > 120 && k < 290, 'about 200 in 200,000, got ' + k);
+  // grades (owner 12-19 "Make grade of rare horses. Make horse half transparent ultra rare"): 80 % rare, 18 % very rare, 2 % ultra rare (spectral, half see-through)
+  const g = [0, 0, 0, 0]; const r2 = SIM.stream(12, 'grades'); for (let i = 0; i < 50_000; i++) g[RH.grade(RH.roll(SF, 'horse', DATA.species.horse, r2, 1))]++;
+  assert.equal(g[0], 0); assert.ok(g[3] > 700 && g[3] < 1300, 'ultra rare about 2 %, got ' + g[3]); assert.ok(g[2] > 8_300 && g[2] < 9_700, 'very rare about 18 %, got ' + g[2]); assert.ok(g[1] > 39_000 && g[1] < 41_000, 'rare about 80 %, got ' + g[1]);
+  assert.equal(RH.alpha('spectral'), 0.5); assert.equal(RH.alpha('ghostly'), 1); assert.equal(RH.gradeName('spectral'), 'ultra rare'); assert.equal(RH.gradeName('gilded'), 'very rare'); assert.equal(RH.gradeName('sickly'), 'rare');
+  assert.equal(RH.ok('wreckcrab', 'spectral'), true, 'every eligible kind may come spectral');
+  // a kind with no very-rare coat of its own takes a rare one
+  assert.equal(RH.grade(RH.roll(SF, 'cow', DATA.species.cow, (() => { const q = [0, 0.1, 0]; return () => q.shift() ?? 0; })(), 1)), 1);
   assert.equal(RH.roll(SF, 'horse', DATA.species.horse, () => .5, 0), null);
 });
 
