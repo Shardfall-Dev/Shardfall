@@ -1265,6 +1265,15 @@ export class Population {
     else { if (!l.arrived) { l.arrived = true; l.until = Math.min(l.until, this.t + 5); } c.act = 'idle'; }
     return true;
   }
+  /* 2026-12-19 (owner: "two horses follow me, one is on top of the other"; game.js petSpot): each of an owner's followers makes for
+     its own spot behind them (shared/petorders.js followSpot), by its place among them this tick (the population is stepped in one
+     order); a spot it may not stand on gives way to the first one */
+  private spotT = -1; private spotN = new Map<number, number>();
+  private petSpot(c: Creature, o: PlayerView) {
+    if (this.spotT !== this.t) { this.spotT = this.t; this.spotN.clear(); }
+    const k = this.spotN.get(o.nid) || 0; this.spotN.set(o.nid, k + 1);
+    const s = PO.followSpot(o.s.x, o.s.y, k); return this.petStand(s.x, s.y) ? s : PO.followSpot(o.s.x, o.s.y, 0);
+  }
   /* petTick: follow a step behind the owner (catching up at once from far away), stay, or go for the creature named and strike it
      at the species' pace. Root and slow hold it as any creature (stepTo). Heals slowly once it has not been hurt for a while. */
   private petAct(c: Creature) {
@@ -1278,12 +1287,12 @@ export class Population {
     if (pt.order === 'attack' && !t && !foe) { pt.order = 'follow'; pt.tgt = 0; }
     if (pt.order === 'guard' && pt.tgt && !t && !foe) pt.tgt = 0;   // guard: that one is gone, keep guarding
     const ts = t ? t.s : foe;
-    const goal = ts ? ts : PO.holds(pt.order) || !o ? null : { x: o.s.x + PET.follow.dx, y: o.s.y + PET.follow.dy };
+    const goal = ts ? ts : PO.holds(pt.order) || !o ? null : this.petSpot(c, o);
     if (goal) {
       const dd = Math.hypot(goal.x - c.s.x, goal.y - c.s.y), held = !!(c.rootUntil && c.rootUntil > this.t);
       if (!ts && o && Math.hypot(o.s.x - c.s.x, o.s.y - c.s.y) > PET.follow.catchUp && !held) {   // stairs, a recall: it is beside you again
         const at = this.petStand(goal.x, goal.y) ? goal : o.s; c.s.x = at.x; c.s.y = at.y; c.act = 'following';
-      } else if (dd > (ts ? (d.reach || 1.2) * .9 : PET.follow.near)) { this.followTo(c, goal.x, goal.y, d.speed); c.act = ts ? 'attacking' : 'following'; }   // stage 5: round a fence, not pressed on it
+      } else if (dd > (ts ? (d.reach || 1.2) * .9 : PO.SPOT.near)) { this.followTo(c, goal.x, goal.y, d.speed); c.act = ts ? 'attacking' : 'following'; }   // stage 5: round a fence, not pressed on it
       else { if (ts) this.face(c, ts.x, ts.y); c.act = ts ? 'attacking' : 'following'; }
     } else c.act = PO.holds(pt.order) ? 'staying' : 'waiting';
     c.state = ts ? 'stalk' : 'idle'; c.target = 0;
@@ -1326,11 +1335,11 @@ export class Population {
     }
     const reach = c.d.reach || CONJURE.reach, rng = sm.ranged ? sm.ranged[3] : 0, dd = tp ? Math.hypot(tp.x - c.s.x, tp.y - c.s.y) : 0;
     const sees = !!tp && this.los(c.s.x, c.s.y, tp.x, tp.y);
-    const goal = tp ? (dd <= reach || (rng && dd <= rng && sees) ? null : tp) : sm.wild || PO.holds(pt.order) || !o ? null : { x: o.s.x + PET.follow.dx, y: o.s.y + PET.follow.dy };
+    const goal = tp ? (dd <= reach || (rng && dd <= rng && sees) ? null : tp) : sm.wild || PO.holds(pt.order) || !o ? null : this.petSpot(c, o);
     if (goal) {
       const gd = Math.hypot(goal.x - c.s.x, goal.y - c.s.y), held = !!(c.rootUntil && c.rootUntil > this.t);
       if (!tp && o && Math.hypot(o.s.x - c.s.x, o.s.y - c.s.y) > PET.follow.catchUp && !held) { const at = this.petStand(goal.x, goal.y) ? goal : o.s; c.s.x = at.x; c.s.y = at.y; }
-      else if (gd > (tp ? reach * .9 : PET.follow.near)) this.followTo(c, goal.x, goal.y, c.d.speed);   // stage 5
+      else if (gd > (tp ? reach * .9 : PO.SPOT.near)) this.followTo(c, goal.x, goal.y, c.d.speed);   // stage 5
     } else if (tp) this.face(c, tp.x, tp.y);
     c.act = tp ? 'attacking' : sm.wild ? 'waiting' : PO.holds(pt.order) ? 'staying' : 'following';
     c.state = tp ? 'stalk' : 'idle'; c.target = 0;

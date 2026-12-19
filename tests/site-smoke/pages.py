@@ -31,7 +31,7 @@ for src, dst in (('assets/audio/web', 'assets/audio/web'), ('assets/audio/sfx', 
                  ('assets/music/v1.0.0/MP3', 'assets/music/v1.0.0/MP3'), ('assets/art/blender/hero3d', 'assets/art/blender/hero3d')):
     os.symlink(os.path.join(repo, src), os.path.join(play, dst))
 subprocess.run(['node', 'tools/site/root_files.js', root], cwd=repo, check=True, stdout=subprocess.DEVNULL)
-pages = sorted(os.path.relpath(os.path.join(d, f), root).replace(os.sep, '/') for d, _, fs in os.walk(root) for f in fs if f.endswith('.html') and not os.path.relpath(d, root).replace(os.sep, '/').split('/')[0] in ('play', 'launch') and not f.startswith('Shardfall_v'))
+pages = sorted(os.path.relpath(os.path.join(d, f), root).replace(os.sep, '/') for d, _, fs in os.walk(root) for f in fs if f.endswith('.html') and not os.path.relpath(d, root).replace(os.sep, '/').split('/')[0] in ('play', 'launch') and not f.startswith('Shardfall_v') and not re.fullmatch(r'google[0-9a-f]{16}\.html', f))   # the Search Console file is plain text, not a page
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -48,6 +48,7 @@ def check(c, m):
     if not c: fails.append(m)
 
 def watch(page, errs):
+    page.route(re.compile(r'https://[^/]*cloudflareinsights\.com/'), lambda r: r.fulfill(status=204, headers={'access-control-allow-origin': '*', 'access-control-allow-headers': '*'}))   # the visitor counter is never called from tests (offline CI)
     page.on('pageerror', lambda e: errs.append('pageerror: ' + str(e)[:160]))
     page.on('console', lambda m: errs.append('console: ' + m.text[:160]) if m.type == 'error' else None)
     page.on('requestfailed', lambda r: errs.append('failed: ' + r.url.replace(base, '/')) if '/trailer' not in r.url else None)
