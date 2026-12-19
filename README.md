@@ -26,6 +26,11 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
   The other clips keep the 128 px cell. `h3Box` in `src/game.js` draws them.
 - UI: at Handheld size the Character window shows the name and title on two lines instead of cutting both off.
 - Art: the shepherd's crook has its own hooked backpack icon and paper doll painting (it borrowed the spear and the quarterstaff).
+## vNEXT — Winter snow no longer stalls walking outdoors
+
+- Hearthwake switched itself on at 00:00 UTC on 18 December. Walking outdoors while it ran was very slow. The cause was the snow on the ground: each time the ground cache scrolled, it repainted the snow on every tile of the cached layer (about 2,000 clipped draws a scroll at 1080p) instead of only on the strips that had just come into view. The snow now follows the same rule as the ground tiles (`hwGround(…, hit)` from `gcPaint`), so it stays pixel-identical while walking (`tests/perf/fps-smoke.py` compares the result with a full redraw).
+- Walking in Abeerdoom at 1080p, Chrome in the cloud (software canvas): the snow went from ~90 to ~20 extra image draws a frame. A frame that scrolls now costs about the same as with Winter snow off.
+- Streets stay readable under the snow (player-experience QA UX-04). Roads, plazas and dirt paths are trodden lanes now: only scattered patches of snow lie on them, a few more along their edges, so the cobbles and paths show through. The lawn beside a lane is partly covered, so the edge follows the snow's own ragged rim instead of the tile diamonds, and a slow noise breaks up the drift bands round town. No snow lies inside a building's footprint or under the gazebo, bandstand or market awnings. The cover is worked out once per map (`hwCover` in `src/hearthwake.js`), so drawing costs the same. `tests/hearthwake-smoke` checks it on the ground layer's pixels at the West Bank.
 
 ## v0.326 — Ground banks: every 8 m square of land holds a shared store of ore, wood and fish
 ## v0.327 — 8x8 gain squares and the daily keen hour (owner, 2026-12-18)
