@@ -293,6 +293,11 @@
    house { op: 'turn', id, item } (one facing on) and { op: 'nudge', id, item, dir } (dir 'xm' | 'xp' | 'ym' | 'yp': a quarter pace
    along the floor's x or y axis, never closer than SF.FURN.WALL to the floor's edge). The actor hears { op: 'done' } and a fresh
    { op: 'storage' }; everyone inside hears the new things.
+   Since build vNEXT (SBX-1c, the house decorator; no version change): every lock down (and secure container) may be turned (furniture
+   through its facings, anything else as itself or mirrored), nudged with fine: 1 (SF.FURN.FINE instead of a quarter pace) and lifted:
+   house { op: 'lift', id, item, dir: 'up' | 'down', fine?: 1 } (SF.FURN.Z: a step of 0.1, fine 0.02, from the floor to Z.MAX). things
+   carries r for any lock down that is turned and z, its height, when it stands above the floor. Released, an item loses its height
+   (and its mirroring, unless it is furniture).
    Since build vNEXT (SBX-1b, home crafting stations; no version change): things carries w: 1 when the hearer may work at the house's
    crafting stations (owner, co-owner or friend). A locked-down station piece (SF.FURN.stationOf: forge, anvil, bench, still, fire) is
    a crafting station for those people while they stand in that house; craft { op: 'make' | 'repair' } accepts it as any other.
@@ -495,7 +500,8 @@
   P.LORE_OPS = ['anatomy', 'evalint', 'forensic', 'spirit', 'beg'];   // MP-05-08d: the knowledge skills on a body (nid), Spirit Speak, Begging from a townsperson (nid)
   P.HIDE_OPS = ['hide', 'stealth', 'stop'];   // MP-05-08a: Hiding (0.7 s standing still), Stealth (quiet steps while hidden), stop a hiding attempt
   P.VENDOR_OPS = ['open', 'place', 'buy', 'stock', 'price', 'take', 'give', 'collect', 'rename', 'dismiss'];   // UOR-4a: player vendors (docs/server/VENDORS.md)
-  P.HOUSE_OPS = ['survey', 'place', 'sign', 'door', 'name', 'doors', 'list', 'unlist', 'eject', 'rekey', 'storage', 'down', 'release', 'secure', 'access', 'put', 'take', 'turn', 'nudge', 'bind', 'prepay', 'pay', 'demolish', 'transfer', 'accept', 'decline'];   // SBX-2: bind (Recall scrolls into a rune library)   // MP-08h-06: demolish, transfer (offer), accept / decline (the offer's answer); MP-08h-02: survey, place; MP-08h-03: the sign, the door, the lists, eject, rekey; MP-08h-04: the contents; MP-08h-05: the upkeep (prepay, pay); SBX-1a: arranging furniture (turn, nudge)
+  P.HOUSE_OPS = ['survey', 'place', 'sign', 'door', 'name', 'doors', 'list', 'unlist', 'eject', 'rekey', 'storage', 'down', 'release', 'secure', 'access', 'put', 'take', 'turn', 'nudge', 'lift', 'bind', 'prepay', 'pay', 'demolish', 'transfer', 'accept', 'decline'];   // SBX-2: bind (Recall scrolls into a rune library)   // MP-08h-06: demolish, transfer (offer), accept / decline (the offer's answer); MP-08h-02: survey, place; MP-08h-03: the sign, the door, the lists, eject, rekey; MP-08h-04: the contents; MP-08h-05: the upkeep (prepay, pay); SBX-1a: arranging furniture (turn, nudge)
+  P.HOUSE_LIFT = ['up', 'down'];   // SBX-1c: raising and lowering a lock down (src/furniture.js SF.FURN.LIFTS)
   P.HOUSE_NUDGE = ['xm', 'xp', 'ym', 'yp'];   // SBX-1a: the four nudges along the floor's axes (src/furniture.js SF.FURN.DIRS)
   P.HOUSE_LISTS = ['coowners', 'friends', 'bans'];
   P.HOUSE_ACCESS = ['owner', 'coowner', 'friend', 'anyone'];   // MP-08h-04: who opens a secure container (shared/housing.js H.ACCESS)
@@ -799,7 +805,9 @@
           case 'storage': return onlyKeys(p, ['op', 'id']) ? null : 'storage takes id';
           /* SBX-1a: a locked-down piece of furniture turned one facing on, or nudged a quarter pace (dir: SF.FURN.DIRS) */
           case 'turn': return onlyKeys(p, ['op', 'id', 'item']) && P.isUuid(p.item) ? null : 'turn takes id and item';
-          case 'nudge': return onlyKeys(p, ['op', 'id', 'item', 'dir']) && P.isUuid(p.item) && P.HOUSE_NUDGE.includes(p.dir) ? null : 'nudge takes id, item and dir (' + P.HOUSE_NUDGE.join(', ') + ')';
+          case 'nudge': return onlyKeys(p, ['op', 'id', 'item', 'dir', 'fine']) && P.isUuid(p.item) && P.HOUSE_NUDGE.includes(p.dir) && (p.fine === undefined || p.fine === 1) ? null : 'nudge takes id, item, dir (' + P.HOUSE_NUDGE.join(', ') + ') and fine (1)';
+          /* SBX-1c: a lock down raised or lowered one step (fine: a small one; src/furniture.js SF.FURN.Z) */
+          case 'lift': return onlyKeys(p, ['op', 'id', 'item', 'dir', 'fine']) && P.isUuid(p.item) && P.HOUSE_LIFT.includes(p.dir) && (p.fine === undefined || p.fine === 1) ? null : 'lift takes id, item, dir (' + P.HOUSE_LIFT.join(', ') + ') and fine (1)';
           case 'down': case 'release': case 'take': case 'bind': return onlyKeys(p, ['op', 'id', 'item']) && P.isUuid(p.item) ? null : p.op + ' takes id and item';
           case 'secure': return onlyKeys(p, ['op', 'id', 'item', 'access']) && P.isUuid(p.item) && (p.access === undefined || P.HOUSE_ACCESS.includes(p.access)) ? null : 'secure takes id, item and access (' + P.HOUSE_ACCESS.join(', ') + ')';
           case 'access': return onlyKeys(p, ['op', 'id', 'box', 'access']) && P.isUuid(p.box) && P.HOUSE_ACCESS.includes(p.access) ? null : 'access takes id, box and access (' + P.HOUSE_ACCESS.join(', ') + ')';

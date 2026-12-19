@@ -44,26 +44,68 @@ function fnClear(key) {
   const old = FN_SHOWN.get(key); if (!old) return; FN_SHOWN.delete(key);
   for (const [k, pc] of old) { const a = PIECES.get(k); if (!a) continue; const i = a.indexOf(pc); if (i >= 0) a.splice(i, 1); if (!a.length) PIECES.delete(k); }
 }
+/* SBX-1c (the house decorator): every lock down stands in the world, not only furniture. Anything that is not a piece of furniture is drawn as
+   its backpack picture (BAG_ICONS, as a thing on the ground is), mirrored when turned (SF.FURN.facing), and everything stands at its height
+   (SF.FURN.height: things r and z online, the item's fr and fz offline). Draw order: a piece is sorted by its spot (x + y) like any prop;
+   a raised piece rests on what stands under it (anything lower within FN_REST along both axes) and is drawn just after it, so a candle on a
+   table is never hidden by the table's own top, even when it is nudged towards the back edge. FN_SEL: the decorator's chosen lock down
+   (src/decorate-ui.js), marked where it stands. */
+const FN_REST = .7, FN_ICON = 26, FN_ICON_BIG = 32;
+var FN_SEL = null;   // { key, d, x, y } (var: the decorator sets it)
+let fnIcons = null;
+const fnSelIs = (key, d, x, y) => !!FN_SEL && FN_SEL.key === key && FN_SEL.d === d && Math.abs(FN_SEL.x - x) < .006 && Math.abs(FN_SEL.y - y) < .006;
+/* the gold marker under the chosen lock down: a ring on the floor and, when it is raised, a thread up to it */
+function fnMark(g, p) {
+  if (!fnSelIs(p.home, p.item, p.x, p.y)) return; const X = SX(p.x, p.y), Y = SY(p.x, p.y), t = (Math.sin(performance.now() / 180) + 1) / 2;
+  g.save(); g.strokeStyle = `rgba(240,201,74,${.55 + .4 * t})`; g.lineWidth = 1.5; g.beginPath(); g.ellipse(X, Y, 13, 6, 0, 0, 7); g.stroke();
+  if (p.h > 0) { g.setLineDash([2, 3]); g.beginPath(); g.moveTo(X, Y); g.lineTo(X, Y - p.h * HPX); g.stroke(); }
+  g.restore();
+}
+function fnDrawIcon(g, p) {
+  if (typeof BAG_ICONS === 'undefined') return; const d = SF.ITEMS[p.item], r = BAG_ICONS.rect[p.item] || (d && d.icon && BAG_ICONS.rect[d.icon]); if (!r) return;
+  if (!fnIcons) { fnIcons = new Image(); fnIcons.src = BAG_ICONS.src; } if (!fnIcons.complete || !fnIcons.naturalWidth) return;
+  const z = d && (d.rare || d.furn) ? FN_ICON_BIG : FN_ICON, X = Math.round(SX(p.x, p.y)), Y = Math.round(SY(p.x, p.y) - p.h * HPX);
+  if (!p.h) { g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.ellipse(X, Y + 1, z * .4, z * .15, 0, 0, 7); g.fill(); }
+  if (p.flip) { g.save(); g.translate(X, 0); g.scale(-1, 1); g.drawImage(fnIcons, r[0], r[1], r[2], r[3], Math.round(-z / 2), Math.round(Y - z * .82), z, z); g.restore(); }
+  else g.drawImage(fnIcons, r[0], r[1], r[2], r[3], Math.round(X - z / 2), Math.round(Y - z * .82), z, z);
+  if (p.box) { g.strokeStyle = 'rgba(240,201,74,.7)'; g.lineWidth = 1; g.strokeRect(Math.round(X - z / 2) - .5, Math.round(Y - z * .82) - .5, z + 1, z + 1); }   // a secure container
+}
+function fnDrawSprite(g, p) { envDraw(g, p.id, p.x, p.y, p.h); }
+function fnDraw(g, p) { fnMark(g, p); if (p.icon) fnDrawIcon(g, p); else fnDrawSprite(g, p); }
+/* the sort depth of each shown thing: [{ x, y, z, d0 }] in, d set on each (pure, for tests) */
+function fnDepths(list) {
+  const by = list.slice().sort((a, b) => a.z - b.z || a.d0 - b.d0);
+  for (const o of by) { o.d = o.d0 + o.z * .001; if (!(o.z > 0)) continue;
+    for (const u of by) { if (u === o) break; if (u.z < o.z - .005 && Math.abs(u.x - o.x) <= FN_REST && Math.abs(u.y - o.y) <= FN_REST && u.d + .002 > o.d) o.d = u.d + .002; } }
+  return list;
+}
 function fnShow(key, list, w) {
-  fnClear(key); const F = SF.FURN; if (!F || !Array.isArray(list) || !list.length) return 0; const mine = [], st = [];
+  fnClear(key); const F = SF.FURN; if (!F || !Array.isArray(list) || !list.length) return 0; const mine = [], st = [], rows = [];
   for (const o of list) {
-    const id = o && (o.d || (o.it && o.it.id)); if (!id || !F.BY[id]) continue; const x = +o.x, y = +o.y; if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
-    if (F.stationOf(id)) { const s = { k: F.stationOf(id), x: x - .5, y: y - .5, home: key, w: !!w, furn: id }; st.push(s); STATIONS.push(s); }   // SBX-1b
-    const fr = o.it ? F.facing(o.it) : (Number.isSafeInteger(o.r) ? o.r : 0), sid = fnSprite(id, fr, o.it ? F.woodOf(o.it) : (typeof o.m === 'string' ? o.m : null)); if (!sid) continue;
-    const pc = place(sid, x, y, { d: F.BY[id].flat ? x + y - 1.5 : x + y }); pc.furn = id;   // a rug lies under the feet of whatever stands on it
-    mine.push([Math.floor(y) * W + Math.floor(x), pc]);
+    const it = o && o.it, id = o && (o.d || (it && it.id)); if (!id || !SF.ITEMS[id]) continue; const x = +o.x, y = +o.y; if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+    const furn = !!F.BY[id], z = it ? F.height(it) : F.height({ fz: +o.z }), fr = it ? F.facing(it) : (Number.isSafeInteger(o.r) && o.r >= 0 ? o.r : 0);
+    if (furn && F.stationOf(id) && !o.s) { const s = { k: F.stationOf(id), x: x - .5, y: y - .5, home: key, w: !!w, furn: id }; st.push(s); STATIONS.push(s); }   // SBX-1b
+    const sid = furn ? fnSprite(id, fr, it ? F.woodOf(it) : (typeof o.m === 'string' ? o.m : null)) : null;
+    rows.push({ x, y, z, d0: furn && F.BY[id].flat && !z ? x + y - 1.5 : x + y, sid, id, flip: furn ? !!(F.art(id, fr) || [0, 0])[1] : fr % 2 === 1, box: !!o.s || o.st === 'secure' });   // a piece whose painting is not in this build stands as its picture   // a rug lies under the feet of whatever stands on it
+  }
+  fnDepths(rows);
+  for (const r of rows) {
+    const pc = place(r.sid || ('fni~' + r.id), r.x, r.y, { d: r.d, h: r.z }); pc.item = r.id; pc.home = key; pc.draw = fnDraw;
+    if (r.sid) pc.furn = r.id; else { pc.icon = true; pc.flip = r.flip; pc.box = r.box; }
+    mine.push([Math.floor(r.y) * W + Math.floor(r.x), pc]);
   }
   if (st.length) FN_ST.set(key, st);
   if (mine.length) FN_SHOWN.set(key, mine); return mine.length;
 }
-/* the storage window's arrange buttons for one locked-down piece: Turn (when it has more than one facing) and the four nudges.
-   act: the panel action's name; data: what identifies the piece to it. The arrows are named by where the piece goes on screen. */
+/* the storage window's arrange buttons for one lock down: Turn (when it has more than one facing), the four nudges, Raise and Lower
+   (SBX-1c: any lock down; the house toolbar, src/decorate-ui.js, does the same with fine steps). act: the panel action's name; data:
+   what identifies the piece to it. The arrows are named by where the piece goes on screen. */
 function fnArrangeBtns(it, act, data) {
-  const F = SF.FURN, p = F && it && F.BY[it.id]; if (!p) return '';
+  const F = SF.FURN; if (!F || !it || !SF.ITEMS[it.id]) return '';
   const b = (k, lbl, aria) => `<button type="button" class="btn sm" data-a="${act}" data-k="${k}" ${Object.entries(data).map(([n, v]) => `data-${n}="${esc(String(v))}"`).join(' ')} aria-label="${aria}">${lbl}</button>`;
-  return (p.facings.length > 1 ? b('turn', 'Turn', 'Turn it') : '') + b('xm', '↖', 'Move it up and left') + b('ym', '↗', 'Move it up and right') + b('yp', '↙', 'Move it down and left') + b('xp', '↘', 'Move it down and right');
+  return (F.facingsOf(it) > 1 ? b('turn', 'Turn', 'Turn it') : '') + b('xm', '↖', 'Move it up and left') + b('ym', '↗', 'Move it up and right') + b('yp', '↙', 'Move it down and left') + b('xp', '↘', 'Move it down and right') + b('up', 'Raise', 'Raise it') + b('down', 'Lower', 'Lower it');
 }
-if (window.__SF) Object.assign(window.__SF, { FN_SHOWN, FN_ST, fnStationOk, fnStationRefused, nearestStation, craftStation, fnShow, fnClear, fnSprite, fnArrangeBtns, ENV_SPR });
+if (window.__SF) Object.defineProperty(window.__SF, 'FN_SEL', { get: () => FN_SEL, configurable: true }); if (window.__SF) Object.assign(window.__SF, { FN_SHOWN, FN_ST, fnDepths, fnStationOk, fnStationRefused, nearestStation, craftStation, fnShow, fnClear, fnSprite, fnArrangeBtns, ENV_SPR });
 /* ---------------- rare spots offline (owner 2026-12-19; rules src/furniture.js SF.RARES.SPOTS, server server/src/world/rarespots.ts) ----------------
    Each spot puts its find down as a ground item (a pile named SF.RARES.SPAWN.name holding one thing: drawn as its backpack picture,
    picked up with a click, saved with the other piles as rk). The waits run on the wall clock, as the old game's daily rares did, and are

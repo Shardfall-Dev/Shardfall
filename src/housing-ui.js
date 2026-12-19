@@ -257,7 +257,6 @@ PANELS.hsign = hsSignPanel;
    downs and secure containers are drawn where they stand while you are inside the house (the house's own fittings come with the art
    batch, MP-08h-10). Every button is one house command; the server checks everything. */
 HSU.store = null; HSU.storeFor = null; HSU.storeErr = ''; HSU.things = new Map();   // things: house id → its lock downs where they stand, as last shown
-let hsIconImg = null;
 const hsStoreCur = () => HSU.store && HSU.store.id === HSU.storeFor ? HSU.store : null;
 function hsOpenStore(id) {
   if (!ONW) return; HSU.storeFor = id; HSU.storeErr = ''; if (!HSU.store || HSU.store.id !== id) HSU.store = null;
@@ -312,11 +311,11 @@ function hsStoreHtml(s) {
   }
   if (co) {
     h += `<div class="sec">Locked down <span class="note">${s.down}/${s.downCap}</span></div>`;
-    h += (s.items || []).map(o => { const t = hsStoreItem(o), near = hsReach(o, R); return `<div class="row">${rowIcon(t)}<span class="nm">${esc(iname(t))}</span>${near ? btn('hsrelease', 'Release', { s: o.id }) : '<span class="note">walk up to it</span>'}</div>` + (near && s.inside && SF.FURN && SF.FURN.is(t) && typeof fnArrangeBtns === 'function' ? `<div class="acts">${fnArrangeBtns(t, 'hsarrange', { s: o.id })}</div>` : ''); }).join('') || '<p class="note">Nothing yet.</p>';
+    h += (s.items || []).map(o => { const t = hsStoreItem(o), near = hsReach(o, R); return `<div class="row">${rowIcon(t)}<span class="nm">${esc(iname(t))}</span>${near ? btn('hsrelease', 'Release', { s: o.id }) : '<span class="note">walk up to it</span>'}</div>` + (near && s.inside && SF.FURN && typeof fnArrangeBtns === 'function' ? `<div class="acts">${fnArrangeBtns(t, 'hsarrange', { s: o.id })}</div>` : ''); }).join('') || '<p class="note">Nothing yet.</p>';
     if (s.inside) {
       const used = { down: s.down, secure: s.secure };
       const goods = P.pack.items.filter(i => i && i.sid && !HS.storeItemRefusal(i, SF.ITEMS[i.id]));
-      h += '<div class="sec">From your backpack</div><p class="note">A lock down stays where you stand: nobody picks it up or steals it. Furniture can then be turned and moved a little. A secured lockbox keeps things for the people you choose.</p>';
+      h += '<div class="sec">From your backpack</div><p class="note">A lock down stays where you stand: nobody picks it up or steals it. It can then be moved, raised, lowered and turned (Decorate, inside the house). A secured lockbox keeps things for the people you choose.</p>';
       h += goods.map(i => { const d = SF.ITEMS[i.id], dn = !HS.downRefusal({ role: s.role, inside: true, plan: HSU.houses.get(s.id) ? HSU.houses.get(s.id).v.plan : '', used, it: i, def: d });
         const sc = HS.isBox(i) && !HS.downRefusal({ role: s.role, inside: true, plan: HSU.houses.get(s.id) ? HSU.houses.get(s.id).v.plan : '', used, it: i, def: d, secure: true });
         return dn || sc ? `<div class="row">${rowIcon(i)}<span class="nm">${esc(iname(i))}</span>${dn ? btn('hsdown', 'Lock down', { s: i.sid }) : ''}${sc ? btn('hssecure', 'Secure', { s: i.sid }) : ''}</div>` : ''; }).join('') || '<p class="note">Nothing in your backpack can be locked down.</p>';
@@ -346,25 +345,13 @@ ACT.hsprepay = d => { const s = hsCur(); if (!s) return; const n = parseInt(d &&
 ACT.hsdown = d => hsStoreGo({ op: 'down', item: String(d.s) });
 ACT.hssecure = d => hsStoreGo({ op: 'secure', item: String(d.s) });
 ACT.hsrelease = d => hsStoreGo({ op: 'release', item: String(d.s) });
-ACT.hsarrange = d => hsStoreGo(d.k === 'turn' ? { op: 'turn', item: String(d.s) } : { op: 'nudge', item: String(d.s), dir: String(d.k) });   // SBX-1a: turn or nudge a piece of furniture
+ACT.hsarrange = d => hsStoreGo(d.k === 'turn' ? { op: 'turn', item: String(d.s) } : d.k === 'up' || d.k === 'down' ? { op: 'lift', item: String(d.s), dir: d.k } : { op: 'nudge', item: String(d.s), dir: String(d.k) });   // SBX-1a: turn or nudge a piece of furniture (SBX-1c: any lock down, and raise or lower it)
 ACT.hsacc = d => hsStoreGo({ op: 'access', box: String(d.b), access: String(d.x) });
 ACT.hsput = d => hsStoreGo({ op: 'put', box: String(d.b), item: String(d.s) });
 ACT.hstake = d => hsStoreGo({ op: 'take', item: String(d.s) });
-/* each frame (game.js drawOverlay): the lock downs and secure containers of the house you stand in, drawn where they stand */
-function hsDrawThings(g, S) {
-  if (!ONW || !P || typeof BAG_ICONS === 'undefined') return; const fx = Math.floor(P.x), fy = Math.floor(P.y);
-  let rec = null; for (const r of HSU.houses.values()) if (SF_HOUSING.inside(r.rs, fx, fy)) { rec = r; break; }
-  const t = rec && HSU.things.get(rec.v.id); if (!t || !t.length) return;
-  if (!hsIconImg) { hsIconImg = new Image(); hsIconImg.src = BAG_ICONS.src; }
-  if (!hsIconImg.complete) return;
-  for (const o of t) {
-    if (SF.FURN && SF.FURN.BY[o.d]) continue;   // SBX-1a: furniture stands in the world as itself (src/furniture-ui.js)
-    const r = BAG_ICONS.rect[o.d] || (SF.ITEMS[o.d] && SF.ITEMS[o.d].icon && BAG_ICONS.rect[SF.ITEMS[o.d].icon]); if (!r) continue;
-    const [x, y] = S(+o.x, +o.y), z = 30 / CAM.f;
-    g.globalAlpha = .95; g.drawImage(hsIconImg, r[0], r[1], r[2], r[3], x - z / 2, y - z * .85, z, z); g.globalAlpha = 1;
-    if (o.s) { g.strokeStyle = '#f0c94a'; g.lineWidth = 1.5; g.strokeRect(x - z / 2 - 1, y - z * .85 - 1, z + 2, z + 2); }
-  }
-}
+/* SBX-1c: the lock downs and secure containers stand in the world as themselves (src/furniture-ui.js fnShow, from the things view);
+   hsDrawThings is kept for the hook in game.js drawOverlay and draws nothing now */
+function hsDrawThings() { }
 const hsCur = () => HSU.sign && HSU.sign.id === HSU.signFor ? HSU.sign : null;
 const hsGo = p => { HSU.signErr = ''; if (!hsSend('house', p)) { HSU.signErr = 'A moment…'; renderPanel(true); } };
 ACT.hsdoor = () => { const s = hsCur(), r = s && HSU.houses.get(s.id); if (!r) return; if (r.door && Math.hypot(hsDoorMid(r.door)[0] - P.x, hsDoorMid(r.door)[1] - P.y) <= 2.2) hsUseDoor(r); else log('Walk up to the door.'); };
