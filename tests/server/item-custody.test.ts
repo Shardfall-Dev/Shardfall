@@ -28,7 +28,7 @@ test('item custody: only a joint write moves a held UUID, with one destination a
   const receipts = async () => (await s.db.query('select 1 from game.econ_journal where tx_id = $1', [entry.tx])).rowCount;
   const side = (id: string, rows: ItemRow[]) => ({ id, rows, progress: undefined });
   const received = side(b, [...right, piece]), sent = side(a, left.filter(i => i.id !== piece.id));
-  const collision = { code: '23505', constraint: 'items_pkey' };
+  const collision = { code: '23505', constraint: 'items_pkey', message: new RegExp(`^item custody conflict: .*${piece.id}`) };
 
   await assert.rejects(chars.saveInventory(b, received.rows, undefined, fence, undefined, [entry]), collision);
   await assert.rejects(chars.saveTrade([received, side(c, other)], fence, undefined, [entry]), collision);

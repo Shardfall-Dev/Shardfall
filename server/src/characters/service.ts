@@ -307,7 +307,11 @@ export class Characters {
      elsewhere or repeated in the new snapshots must abort the whole write, including its journal. */
   private async replaceInventories(c: Tx, sides: { id: string; rows: ItemRow[] }[]) {
     await c.query('delete from game.items where character_id = any($1::uuid[])', [sides.map(x => x.id)]);
-    for (const x of sides) await this.insertItems(c, x.id, x.rows);
+    try { for (const x of sides) await this.insertItems(c, x.id, x.rows); }
+    catch (e) {   // the gateway logs the message on every retry: a name to alert on (docs/server/RUNBOOKS.md §2)
+      if (isUniqueViolation(e, 'items_pkey')) (e as Error).message = `item custody conflict: the save of ${sides.map(x => x.id).join(', ')} is refused, an item in it is held elsewhere or listed twice (${(e as { detail?: string }).detail || 'no detail'})`;
+      throw e;
+    }
   }
   private async insertItems(c: Tx, characterId: string, rows: ItemRow[]) {
     if (!rows.length) return;

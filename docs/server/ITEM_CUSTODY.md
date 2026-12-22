@@ -8,7 +8,7 @@ Previously an incoming UUID conflict reassigned the row even if it belonged to a
 
 The service now removes both old inventories together in a joint write, then inserts both replacements inside the same PostgreSQL transaction. This permits the receiver to be written first. The game.items primary key rejects any UUID held by an outsider or repeated across the replacements. The failure rolls back the replacements, progress, associated writes and journal entries together. Replaying a committed snapshot with the same journal transaction ID still records it once.
 
-An unexpected items_pkey violation warrants investigation. Preserve the affected data, compare the persisted holders and pending saves, and inspect the transaction IDs. Never fix a collision by stamping a new UUID, deleting the other holder's record or confirming a failed write. A genuinely inconsistent snapshot can keep failing in the existing retry queue. Do not retry an old snapshot as a new transfer.
+An unexpected items_pkey violation is logged as `item custody conflict` with the item and the characters, on every retry, and warrants investigation: that character's progress is not saved until it is resolved. Preserve the affected data, compare the persisted holders and pending saves, and inspect the transaction IDs. Never fix a collision by stamping a new UUID, deleting the other holder's record or confirming a failed write. A genuinely inconsistent snapshot can keep failing in the existing retry queue. Do not retry an old snapshot as a new transfer.
 
 ## Scope and evidence
 
