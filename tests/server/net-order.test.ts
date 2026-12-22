@@ -148,30 +148,42 @@ test('anticheat audit O-07: a ghost\'s words reach the living as moans; ghosts a
 });
 
 /* tick cost at 200 players (2026-12-19, SEND_PACE): on a busy server a connection with only states queued is written every second tick
-   (two states in one write), on its own half of the ticks; anything else queued goes out that tick. Nothing is lost or reordered. */
-test('busy server: state-only queues are written every second tick, other messages at once, every state arrives in order', async () => {
+   (the held state and the next become one: the newer self and tick, the newer row of each body), on its own half of the ticks;
+   anything else queued goes out that tick. No body's last place is lost, nothing is reordered, seq has no gap. */
+test('busy server: state-only queues are written every second tick as one state, other messages at once, in order', async () => {
   const keep = SEND_PACE.busyAt; SEND_PACE.busyAt = 1;
   try {
     const a = await player('Pace'); const { w } = await join(a);
     await w.wait(m => m.type === 'inv'); await sleep(200);
     const W = srv.app.world as any, c = connOf(a.ch.id); const held0 = gw().paceHeld;
     // its own tick: a state alone waits one tick; a notice beside it sends both at once
-    const t0 = W.tick; W.tick = t0 + (((c.id & 1) === (t0 & 1)) ? 0 : 1);
+    let tA = 0; const t0 = W.tick; W.tick = t0 + (((c.id & 1) === (t0 & 1)) ? 0 : 1);
     try {
-      gw().flush(); gw().send(c, 'state', { tick: W.tick, you: {}, moves: [] }); gw().flush();
-      assert.equal(c.outbox.length, 1, 'a lone state waits for the next tick'); assert.equal(gw().paceHeld, held0 + 1);
+      gw().flushOne(c); const h0 = gw().paceHeld;   // whatever the live tick queued goes first
+      gw().send(c, 'state', { tick: W.tick, you: {}, moves: [] }); gw().flush();
+      assert.equal(c.outbox.length, 1, 'a lone state waits for the next tick'); assert.equal(gw().paceHeld, h0 + 1);
       gw().send(c, 'notice', { from: 'gm', text: 'not held' }); gw().flush();
       assert.equal(c.outbox.length, 0, 'a notice goes out at once, with the state before it');
       gw().send(c, 'state', { tick: W.tick, you: {}, moves: [] }); W.tick++; gw().flush();
       assert.equal(c.outbox.length, 0, 'held at most one tick: the other half of the ticks writes it');
+      // two ticks of moves for a held connection go as one state: tick and self of the newer, every body's newest row
+      W.tick++; gw().flushOne(c); const m0 = gw().paceMerged; tA = W.tick;
+      gw().send(c, 'state', { tick: tA, you: { mark: 'A' }, moves: [[90001, 1, 1, 0, 2], [90002, 2, 2, 0, 2]] }); gw().flush();
+      assert.equal(c.outbox.length, 1, 'held');
+      W.tick++; gw().send(c, 'state', { tick: tA + 1, you: { mark: 'B' }, moves: [[90002, 3, 3, 0, 2], [90003, 4, 4, 0, 0]] });
+      assert.equal(c.outbox.length, 1, 'the newer state took the held one\'s place'); assert.equal(gw().paceMerged, m0 + 1);
+      gw().flush(); assert.equal(c.outbox.length, 0);
     } finally { W.tick = Math.max(W.tick, t0); }
+    const one = await w.wait(m => m.type === 'state' && m.p.you && m.p.you.mark === 'B');
+    assert.equal(one.p.tick, tA + 1, 'the newer tick'); assert.deepEqual(one.p.moves, [[90002, 3, 3, 0, 2], [90003, 4, 4, 0, 0], [90001, 1, 1, 0, 2]]);
+    assert.ok(!w.msgs.some(m => m.type === 'state' && m.p.you && m.p.you.mark === 'A'), 'the held state is not sent as well');
     // walking: one state a tick still reaches the client, every tick, in order
     await w.wait(m => m.type === 'notice' && m.p.text === 'not held'); await sleep(150);
     let s = 0; const from = w.msgs.length;
     for (let k = 0; k < 20; k++) { w.send('move', { inputs: [{ s: s++, x: 1, y: 0, w: 1, r: false }] }); await sleep(50); }
     await sleep(300);
     const ticks = w.msgs.slice(from).filter(m => m.type === 'state' && m.p.moves).map(m => m.p.tick);
-    assert.ok(ticks.length > 10, 'states while walking: ' + ticks.length);
+    assert.ok(ticks.length > 6, 'states while walking: ' + ticks.length);
     for (let i = 1; i < ticks.length; i++) assert.ok(ticks[i] > ticks[i - 1], 'state ticks only go forward: ' + JSON.stringify(ticks));
     assert.ok(gw().paceHeld > held0 + 1, 'the walking states were paced');
     assertOrdered(w, 'paced session');
