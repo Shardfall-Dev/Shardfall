@@ -44,7 +44,7 @@ Read-only verification against main c79d94e, v0.328
 - All four seeded economy-sim tests passed, including artificial gold and ore discrepancies.
 - Codex #782 (codex/qa690-build, f43e1f9) changes only tests/keys-smoke/qa690.py. It discovers the current game build by default. Both automatic and explicit paths reached v0.328 and passed 49/50 browser assertions using loopback. QA-12 saw no speeches at its sample time and no overlaps. It requires an actual bubble to exercise the condition. Check when the plaza has speech before sampling. No game change or assertion change. Build, typecheck, CLI discovery checks and diff checks passed. Labels hold and no-bump confirmed.
 - Codex #783 (codex/shop-split-gold, 86c3a05) adds one regression to tests/server/unit/buy-weight.test.ts. It covers restoration of two separate gold stacks, item IDs and order, shelf, purchase tally and purse after an overweight purchase, then verifies one charge on retry. The existing game passes. Build and typecheck passed, 32 focused unit tests and 12 sell-weight browser checks passed via loopback.
-- All twenty-two Codex PRs are independent. Each opening triggers CI once. No CI polling, merge, deployment, balance change or edit to another team's branch by Codex. Please check the outstanding findings separately.
+- All twenty-three Codex PRs (#781–#803) are independent. Each opening triggers CI once. No CI polling, merge, deployment, balance change or edit to another team's branch by Codex. Please check the outstanding findings separately.
 
 ## Stage 1 review and remaining dependencies
 
@@ -94,7 +94,7 @@ Read-only verification against main c79d94e, v0.328
 
 - #798 adds historical source notes and three acquisition lanes. The Second Age community archive documents a recurring fruit-basket pickup and demand for true-black sandals. Official later UO dungeon guides document recurring scenery; UO Renaissance-specific references were unavailable. For Anniabreen, review the rotating hamper pilot first, then cosmetic Sootstrap Sandals loot, then an original cargo or aftermath find. Measure eligible event volume and combined per-realm issuance before choosing any rate. Build, typecheck, two unit suites and seven browser checks passed.
 
-- [Rare item and mount art production prompt](Claude-rare-items-art-production-prompt.md) covers the existing and proposed art manifest, the initial Blender calibration, render acceptance and the priced Ludo approval step.
+- A rare item and mount art production prompt was written outside the repository and is not included here. It covers the existing and proposed art manifest, the initial Blender calibration, render acceptance and the priced Ludo approval step.
 
 - #799 records Asmax’s clarification that crafting remains the most important system. The first proposed Mynoc–Vespar trip adds attainable ordinary materials, genuine salvage and occasional cosmetic keepsakes. Existing higher-tier rares and magic tables stay in their own lanes. Quantities and odds await measured opportunity volume and comparison with gatherer income and maker demand. Runtime files overlap active PRs. Build, typecheck, three focused unit files and seven browser checks passed.
 
