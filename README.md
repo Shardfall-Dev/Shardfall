@@ -4,6 +4,10 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — A robbed item can stay itself in an NPC's hands (server groundwork, off)
+
+Nothing changes in play. `server/src/world/custody.ts` can move one item from a body to an NPC, and from the NPC onto its own body when it dies, each in one database transaction that keeps the item's id, maker, quality, metal, wear and salvage. It is off by default and nothing calls it yet; what must come first is in `docs/server/NPC_CUSTODY.md`. Tests: `tests/server/npc-custody.test.ts`.
+
 ## vNEXT — The house decorator: a toolbar to place, raise, stack and turn everything you lock down
 
 - **Owner, 2026-12-19:** the old game's interior decorator, as a small house toolbar instead of commands. In your own house a **Decorate** button opens a carved-wood bar: choose a lock down with ◀ ▶ or by clicking it, nudge it with four arrows, **Raise** / **Lower** it (onto a table, onto a shelf), **Turn** it, tick **Fine** for small steps (0.05 across, 0.02 up), **Lock down…** from your backpack, **Release**. It shows "Locked down X / Y" (cottage 40/50, hall 90/110, corner house 160). Phone and controller ready; W A S D keep walking.
