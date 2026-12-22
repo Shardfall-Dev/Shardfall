@@ -116,6 +116,7 @@ jobs:
           run cemetery    python3 tests/cemetery-smoke/run.py "$G"
           run delayed     python3 tests/delayed-smoke/run.py "$G"
           run loot        python3 tests/loot-smoke/run.py "$G"
+          run detour      python3 tests/loot-smoke/detour_discovery.py "$G"
           run death       python3 tests/death-smoke/run.py "$G"
           run corpses     python3 tests/corpse-smoke/run.py "$G"
           run cape        python3 tests/cape-smoke/run.py "$G"
