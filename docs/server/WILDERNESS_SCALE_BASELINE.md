@@ -40,6 +40,6 @@ The simulator uses 24 in-game clock hours per game day. One game day corresponds
 
 The one-game-day run recorded 400,194 gold sources, including 334,100 in starting funds, and 29,520 in sinks. The reconciled supply was 370,674 gold. Five audits reported zero violations and zero world errors. The sandbox counted 89 crafted units, and Tobin made seven arrivals delivering 96 units. The run took 131.9 seconds and produced digest `e28eb9a4a0a4f35b`.
 
-At the time of this report, the seven-day run is underway and the 30-day run is queued. Neither has a verified result.
+The seven-day and 30-day runs have since finished with zero audit violations. Their results are in the pilot acceptance record, [PR #796](https://github.com/Shardfall-Dev/Shardfall/pull/796).
 
 Follow the same command with `--days 7` and `--days 30` for the longer horizons. Record supply sources and sinks, audited quantities, exact horizon, seed, digest and simulation runtime. Keep those runs distinct from the 200-client load measurement. A candidate comparison needs the same build conditions, seed and role mix, plus evidence from the new holders, encounter admission, cave recovery and route outcomes. Stage 8 acceptance remains open until the candidate and the fault scenarios for those systems can be run.
