@@ -14,7 +14,25 @@ Weapon skill, Tactics and Anatomy 100. Damage per second:
 | Player, plate | 3.1 | 4.7 (1.6x) | 2.9 (0.9x) |
 
 Before: five alligators (mixed with a dread spider against plate). Now: a dread spider and a cougar; against players the dread
-spider alone, since only one pet strikes a player at a time. Legendary grade (one animal in 2,000) adds more: 1.65 to 1.85x in
+spider's damage, since a pack at one player shares the damage of its hardest hitter. Legendary grade (one animal in 2,000) adds more: 1.65 to 1.85x in
 hunting, 1.2 to 1.4x against players.
 
 Not covered: a character who is both a warrior and a tamer adds both (seven skills fit under the 700 cap).
+
+## Played on a local realm (server rules, 15 to 20 fights each)
+
+Pets fully trained and bonded; the warrior GM in full plate with an exceptional valorite large battle axe. Seconds to kill:
+
+| Pack | Ogre | Troll |
+|---|---:|---:|
+| GM warrior | 16.5 | 16.5 |
+| Bear and black bear | 15.5 | 15.5 |
+| Grizzly and black bear | 11.5 | 11.5 |
+| Dread spider | 10 | 10 |
+
+The dread spider is about 1.65x the warrior here, above the table's figure: real monsters wear armour rating 8 to 10, not the 20 the
+calculation used, which helps natural blows more than weapons. Venom made no difference.
+
+Against a plate warrior who goes straight for an unarmoured tamer who only commands (20 fights each): the warrior wins all of them
+in about 8 s. The pets hurt the warrior 0.5 a second (bear pack), 0.9 (grizzly pack) and 4.2 (dread spider), because natural
+blows get no gap through armour. Only the dread spider matches what a warrior does to plate.

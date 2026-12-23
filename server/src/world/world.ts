@@ -39,7 +39,7 @@ import type { SimApi, SimIds, SimRng } from '../../../shared/game-rules-adapter'
 import adapter = require('../../../shared/game-rules-adapter');
 import { characterSwing, type PvpResult } from './combat';   // PvP (docs/design/PVP_LAW.md)
 import { newRealmLaw, cleanLaw, notoShort, harmers, LAW as LAWRULE, LAWC, type Noto, type Report, type LawState } from './law';   // the PvP law (shared/law.js)
-import { playerSwing, creatureBlow, weaponOf, swingDelay, dexOf, secondaryOnCreature, secondaryOnCharacter, riposteRoll, monT2A, note, BOSS_WARD_SHARE, type Learned, type SwingResult, type BlowResult } from './combat';
+import { playerSwing, creatureBlow, playerFighter, weaponOf, swingDelay, dexOf, secondaryOnCreature, secondaryOnCharacter, riposteRoll, monT2A, note, BOSS_WARD_SHARE, type Learned, type SwingResult, type BlowResult } from './combat';
 import { cemeteryLoot } from './cemetery';
 import { ITEMS, stamp, allItems, findSid, inventoryOf, publicItem, shownItem, rollLoot, wornOf, wear, type Remains, type Fig, cleanFig, type PileKind, pileKindOf } from './items';
 import { Purses, PURSES } from './purses';   // D-03
@@ -1573,7 +1573,7 @@ export class World {
      cooldown it armed is given back */
   private unproc(a: Actor, r: SwingResult | PvpResult | null) { if (!r) return; if (!r.proc) return; const cd = this.procCd(a); if (r.procPrev === undefined) delete cd[r.proc]; else cd[r.proc] = r.procPrev; r.proc = null; }
   /* a creature's blow lands (or misses) on a character */
-  private creatureHits(c: Creature, nid: number, dmg?: number[], magic?: number, from?: Actor | null) {   // from: the owner who answers for a pet's or summon's blow (the PvP law, part 3c)
+  private creatureHits(c: Creature, nid: number, dmg?: number[], magic?: number, from?: Actor | null, share = 1) {   // from: the owner who answers for a pet's or summon's blow (the PvP law, part 3c); share: a pack's cut (petShare)
     const a = this.byNid.get(nid); if (!a || a.kind !== 'player' || !a.ch || a.ghost) return;
     /* MP-05-06 (game.js magicStrike): a creature's spell (a lich's or a boss's magic bolt, the ash wisp's fire) always lands; it is
        half the roll, halved again if the character's Resisting Spells resists it */
@@ -1590,17 +1590,19 @@ export class World {
     const soft = !dmg && c.practice ? c.practice.soft : null;   // MP-05-10: a practice creature hits for less (game.js monStrike m.soft)
     const r = creatureBlow(SF, dmg || soft ? Object.assign({}, this.dv(c), { dmg: dmg || soft }) : this.dv(c), a.ch, this.crng, this.now, 'c' + c.nid, cw, { cd: c.pcd || (c.pcd = SF.PROC.newCd()), fx: a, mana: a.mana }, mx);   // a boss's bolt: its own damage range (MP-05-09)
     a.lastCombat = this.now;
-    const hpAfter = Math.max(0, Math.ceil(a.hp - r.dmg)), rb = r.rebound;
+    const rb = r.rebound;
+    if (share < 1) { const x = r.dmg * share; r.dmg = Math.floor(x) + (this.crng() < x % 1 ? 1 : 0); if (rb) rb.recoil = Math.round(rb.recoil * share); }
+    const hpAfter = Math.max(0, Math.ceil(a.hp - r.dmg));
     this.event(a.realmId, a.s.x, a.s.y, { k: !r.hit ? 'miss' : r.parried ? 'parry' : 'hit', a: c.nid, t: a.nid, dmg: r.dmg, hp: hpAfter, region: r.region || undefined, proc: r.proc || undefined, absorbed: rb ? rb.absorbed : undefined });
     if (rb) this.rebound(a, c, rb);
     if (r.hit && r.dmg > 0) this.damagePlayer(a, r.dmg, c.d.n, from);
     /* MP-05-03b (game.js applyBlow): a venomous creature's own blow that wounds poisons by its chance (MON[type].poison =
        [tier, chance]); a bolt never does. The cure's second of immunity holds it off (poisonOn) */
-    const vn = c.d.poison; if (!dmg && r.hit && r.dmg > 0 && vn && !a.ghost && this.crng() < vn[1]) this.poisonOn(a, vn[0]);
+    const vn = c.d.poison; if (!dmg && r.hit && r.dmg > 0 && vn && !a.ghost && this.crng() < vn[1] * share) this.poisonOn(a, vn[0]);
     /* game.js applyBlow: a creature whose own blows open wounds (bleed: [total, chance, seconds]); procStepPc ticks it */
-    const bl = c.d.bleed; if (!dmg && r.hit && r.dmg > 0 && bl && !a.ghost && this.crng() < bl[1]) { SF.PROC.addBleed(a, c.nid, bl[0], bl[2] || 6, this.now); this.bleedingPc.add(a); }
+    const bl = c.d.bleed; if (!dmg && r.hit && r.dmg > 0 && bl && !a.ghost && this.crng() < bl[1] * share) { SF.PROC.addBleed(a, c.nid, bl[0], bl[2] || 6, this.now); this.bleedingPc.add(a); }
     this.learned(a, r.learned); this.wornOut(a, r.worn, r.broke);
-    if (r.proc && !a.ghost) this.procOnCharacter(c, a, r);
+    if (r.proc && !a.ghost && (share >= 1 || this.crng() < share)) this.procOnCharacter(c, a, r);
     /* Riposte (game.js applyBlow, SF-QA-031): the character's weapon answers a parried blow once it has resolved, only from a
        character still standing, at a creature still standing and within the weapon's reach */
     if (r.parried && !a.ghost && !c.dead) {
@@ -4935,16 +4937,18 @@ export class World {
     if (v && v.kind === 'player') { this.petAtCharacter(c, v); return; }
     const t = this.petLive.get(nid); if (t && !t.dead && t.realmId === c.realmId) this.petHits(c, t);
   }
-  /* PL-08-01: of one owner's tamed pets only one strikes a given character at a time, the one that fills the most control slots
-     (a smaller one waits while a bigger one keeps at it), so a pack in a player fight hits like its best animal. Summons and
-     blows at creatures are not held back. */
-  private petFront = new WeakMap<Actor, Map<string, { nid: number; slots: number; until: number }>>();
-  private petMayStrike(c: Creature, v: Actor): boolean {
-    let m = this.petFront.get(v); if (!m) this.petFront.set(v, m = new Map());
-    const owner = c.pet!.owner, slots = this.SF.SK.petSlots(c.type), h = m.get(owner);
-    if (h && h.nid !== c.nid && this.now < h.until && h.slots >= slots && this.petLive.get(h.nid)?.dead === false) return false;
-    m.set(owner, { nid: c.nid, slots, until: this.now + (c.d.rec || 1.2) + 1.4 });
-    return true;
+  /* PL-08-01: when several of one owner's tamed pets fight the same character they all strike, but share the damage, so the pack
+     does about what its hardest hitter would do alone. The share of a blow is that pet's best expected damage over the sum of the
+     pets now at it; it cuts the wound, and the chance of venom, bleeding and a proc with it. Summons and blows at creatures are whole. */
+  private petPack = new WeakMap<Actor, Map<string, Map<number, { dps: number; until: number }>>>();
+  private petShare(c: Creature, v: Actor): number {
+    let by = this.petPack.get(v); if (!by) this.petPack.set(v, by = new Map());
+    let pack = by.get(c.pet!.owner); if (!pack) by.set(c.pet!.owner, pack = new Map());
+    const d = this.dv(c) as Species, dmg = d.dmg || [4, 7], every = (c.d.rec || 1.2) + .4;
+    pack.set(c.nid, { dps: (dmg[0] + dmg[1]) / 2 * this.SF.hitChance(d.atk || 40, playerFighter(this.SF, v.ch).def) / every, until: this.now + every + 1 });
+    let top = 0, sum = 0;
+    for (const [nid, h] of pack) { if (this.now >= h.until || this.petLive.get(nid)?.dead !== false) { pack.delete(nid); continue; } top = Math.max(top, h.dps); sum += h.dps; }
+    return sum > 0 ? top / sum : 1;
   }
   /* a pet's or a summon's blow or bolt at a character who is not its owner: the owner's attack under the law (the aggression record,
      a crime against an innocent, the harm counted for a murder report), then the creature's own blow as any creature's. A Greenhand
@@ -4953,10 +4957,9 @@ export class World {
     if (!v.ch || v.ghost || v.realmId !== c.realmId) return;
     const o = this.actors.get(c.pet!.owner), by = o && o.realmId === c.realmId && o !== v ? o : null;
     if (GH.harmRefusal(by ? GH.active(by.gh) : false, GH.active(v.gh))) return;
-    if (!c.summon && !this.petMayStrike(c, v)) return;
     if (by) this.lawTouch(by, v, c);
     this.stats.petPvp++;
-    this.creatureHits(c, v.nid, dmg, magic, by);
+    this.creatureHits(c, v.nid, dmg, magic, by, c.summon ? 1 : this.petShare(c, v));
   }
   /* MP-04-04b: a wild creature's blow at another (game.js strikeOne between creatures): the species against the species, as a pet's
      blow; the struck one turns on it (or bolts); one that falls leaves remains and its killer, if it hunts that kind, feeds */

@@ -377,5 +377,5 @@ sent as before. Do not lower the threshold or pace other messages without the ow
 
 Owner's words: "Pets has to be balanced but good too. Balance yourself." Working aim: a tamer's best pack is one of the strongest
 ways to hunt, about 20 to 40 % ahead of a well-armed grandmaster warrior, and on par in player fights; change control slots before
-any pet's strength; nobody loses a pet they have. Slots are `SK.PET_SLOTS` (`src/skills.js`); against a character only one of an
-owner's tamed pets strikes at a time (`petMayStrike`, server). Numbers and method: `docs/combat/PET_BALANCE.md`.
+any pet's strength; nobody loses a pet they have. Slots are `SK.PET_SLOTS` (`src/skills.js`); against a character every pet sent
+strikes and the pack shares the damage of its hardest hitter (`petShare`, server). Numbers and method: `docs/combat/PET_BALANCE.md`.
