@@ -49,10 +49,12 @@ with sync_playwright() as p:
   b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox', '--enable-precise-memory-info', '--js-flags=--expose-gc'])
   ctx = b.new_context(viewport={'width': 1280, 'height': 720}); pg = ctx.new_page()
   errs, failed = [], []
-  pg.on('pageerror', lambda e: errs.append('pageerror: ' + str(e)))
-  pg.on('console', lambda m: errs.append('console.error: ' + m.text) if m.type == 'error' else None)
-  pg.on('requestfailed', lambda r: failed.append(r.url + ' ' + str(r.failure)))
-  pg.on('response', lambda r: failed.append(r.url + ' HTTP %d' % r.status) if r.status >= 400 else None)
+  def watch(pg):
+    pg.on('pageerror', lambda e: errs.append('pageerror: ' + str(e)))
+    pg.on('console', lambda m: errs.append('console.error: ' + m.text) if m.type == 'error' else None)
+    pg.on('requestfailed', lambda r: failed.append(r.url + ' ' + str(r.failure)))
+    pg.on('response', lambda r: failed.append(r.url + ' HTTP %d' % r.status) if r.status >= 400 else None)
+  watch(pg)
   pg.goto(URL); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_selector('[data-c=new]'); pg.evaluate("o => __CC.quick(o)", {'name': 'Soak', 'template': 'advanced', 'stats': [45, 10, 25], 'skills': [['swordsmanship', 50], ['magery', 30], ['tactics', 20]]}); pg.wait_for_function('window.__SF && __SF.P')
   pg.mouse.click(640, 360)   # a first gesture so the audio unlocks and starts loading like a real session
   pg.wait_for_timeout(1500)
@@ -67,12 +69,17 @@ with sync_playwright() as p:
       pg.evaluate("(pl) => { const S = __SF, P = S.P; for (let r = 0; r < 8; r++) for (let a = 0; a < 8; a++) { const x = pl.x + Math.cos(a) * r, y = pl.y + Math.sin(a) * r; if (S.canStand(P, x, y)) { P.x = x; P.y = y; return; } } }", pl)
     pg.evaluate("() => { const P = __SF.P; if (P.ghost || P.hp < 30) { P.ghost = false; P.hp = __SF.SF.maxHp(P); } }")   # keep the observer alive: this is a world soak, not a combat test
     st = pg.evaluate(RUN, [per_hour, 400])
-    if h % 6 == 0: pg.evaluate(gc)
+    pg.evaluate(gc)   # 2026-12-19: every hour's heap is read after a full collection (it was every 6th hour, so the quarter averages
+    #   swung by 100 MB of garbage from one hour to the next and a borderline run failed the growth check on noise)
     s = pg.evaluate(SAMPLE); dr = pg.evaluate(DRAW) if h % 4 == 0 else None
     w = pg.evaluate(WORLD); samples.append({'h': h, 'step': st, 'draw': dr, 's': s, 'w': w})
     print('h%-3d gt=%7.0f ents=%4d mons=%4d npcs=%3d corpses=%3d nav=%d/%s log=%d heap=%.1fMB step mean=%.3f p95=%.3f max=%.1f ms%s' % (h, s['gt'], s['ents'], s['mons'], s['npcs'], s['corpses'], s['navJobs'], s['navCache'], s['log'], (s['heap'] or 0) / 1048576, st['mean'], st['p95'], st['max'], ' draw p95=%.2f' % dr['p95'] if dr else ''), flush=True)
     if h == hours // 2:   # save and reload half way: the world resumes from the save
       size = pg.evaluate("() => { __SF.save(); return localStorage.getItem('shardfall.save.v1').length; }"); before_reload = pg.evaluate(WORLD)
+      # the reload opens the game in a new tab and closes the old one: a navigation in the same tab let Chrome keep the old document
+      # (back-forward cache) in the same JS heap, ~100 MB more for the whole second half on some runs (CI, 2026-12-19: 219 MB at
+      # hour 12 after a collection, 325 MB at hour 18), which read as growth. The save is in localStorage, shared by the context.
+      old = pg; pg = ctx.new_page(); watch(pg); old.close()
       pg.goto(URL); pg.wait_for_selector('[data-c=cont]'); pg.click('[data-c=cont]'); pg.wait_for_function('window.__SF && __SF.P'); pg.wait_for_timeout(800)
       after_reload = pg.evaluate(WORLD); samples.append({'h': h, 'reload': True, 'saveBytes': size, 's': pg.evaluate(SAMPLE), 'wBefore': before_reload, 'wAfter': after_reload}); print('  reloaded; save %d KB; remains %d -> %d' % (size // 1024, before_reload['remains'], after_reload['remains']))
   # background and foreground: the world waits while hidden, and held input is released

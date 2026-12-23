@@ -4,9 +4,11 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
-## vNEXT — A robbed item can stay itself in an NPC's hands (server groundwork, off)
+## vNEXT — Ground piles cost the server little at 200 players
 
-Nothing changes in play. `server/src/world/custody.ts` can move one item from a body to an NPC, and from the NPC onto its own body when it dies, each in one database transaction that keeps the item's id, maker, quality, metal, wear and salvage. It is off by default and nothing calls it yet; what must come first is in `docs/server/NPC_CUSTODY.md`. Tests: `tests/server/npc-custody.test.ts`.
+- **Tick cost, 2026-12-19:** since piles lie an hour (#758) a busy square holds hundreds, and staging's 200-player tick grew (interest 3.9 → 6.6 ms, send 4.2 → 5.5 ms). Every viewer read every pile near it every tick, and a walker at the edge of a square of piles was told each of them again and again.
+- Each cell's still bodies (piles and corpses, not ships) are kept in its snapshot until one is dropped or taken away; a viewer re-reads them only when that set changes or it has walked far enough to change what it sees of them. The enters and leaves are exactly the ones the plain scan made (new cases in `tests/server/unit/crowd.test.ts`).
+- A pile or corpse now leaves your view 8 m past the view radius instead of 4 (`STILL_MARGIN`, never past the scanned square). In the 1800-pile bench: pile enter/leave messages 35 → 10 a tick, interest about 2.6 → 2.3 ms (local box).
 
 ## vNEXT — The house decorator: a toolbar to place, raise, stack and turn everything you lock down
 
@@ -31,6 +33,10 @@ The royal packet at the Abeerdoom pier and the Vespar and Moonglen boats were st
 - **Game Masters** can raise an animal in a rare coat: the offline GM panel's Rare coat choice, and online the event spawn's `hue`; that event animal is the one a player may tame (the prize) and then stays theirs when the event stops.
 - Offline stables now keep a stabled pet's bond and what it learned (`stableRows` dropped them whenever it read the stable list).
 - Tests: new `tests/pet-smoke/rarehues.py` (offline, 31 checks) and `tests/server/unit/rarehues.test.ts` (6 tests).
+
+## vNEXT — A robbed item can stay itself in an NPC's hands (server groundwork, off)
+
+Nothing changes in play. `server/src/world/custody.ts` can move one item from a body to an NPC, and from the NPC onto its own body when it dies, each in one database transaction that keeps the item's id, maker, quality, metal, wear and salvage. It is off by default and nothing calls it yet; what must come first is in `docs/server/NPC_CUSTODY.md`. Tests: `tests/server/npc-custody.test.ts`.
 
 ## vNEXT — Every item lies on the ground as itself; rare finds turn up in towns and dungeons
 

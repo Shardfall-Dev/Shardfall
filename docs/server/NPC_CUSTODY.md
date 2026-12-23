@@ -39,7 +39,7 @@ written after it). One that a character also holds is reported and left alone.
 
 ## Before it can be turned on
 
-These need `world.ts` (open PR #779) and `gateway.ts` (open PR #772), so they are the next slice:
+These need `world.ts` and `gateway.ts` (which open PR #772 is changing), so they are the next slice:
 
 1. **World.** `advLoot` and `outlawRobs` ask for a take; the item leaves the body in memory at once and is noted in
    `World.taken` under `npc:<id>`, so every other snapshot of the ground still shows it until the take commits. `folkDied` drops
