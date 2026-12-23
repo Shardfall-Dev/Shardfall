@@ -4,11 +4,6 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
-## vNEXT — No more standing still at a doorpost
-
-Walking to a spot just past a doorpost (right mouse, or following the road into the Mynoc forge) could leave you stepping to and fro in front of it: the doorway help stepped you away from the side you leaned to and the next step slid you back. It now steps to the side you lean to, or to the nearer one when you walk straight at the post.
-Code: `ease` in `shared/movement.js` (game and server alike), test in `tests/server/unit/movement.test.ts`.
-
 ## vNEXT — Furnished shops, workshops, temples and castle rooms
 
 The furniture of the homes and inns goes on into every other room (owner, 2026-12-23: "Furniture amazing. Keep smashing new graphics."). Each room is furnished for its trade: banks have coin chests and coins on the counter, smiths workbenches and shields, healers and mages shelves of bottles, scribes and libraries books and lecterns, kitchens crocks, casks and crates. The Hall of Lanterns gets an altar, long pews and a carpet up the aisle; the throne hall a red carpet from the door to the throne, banners and laid tables; barracks new beds and weapon stands. The shops of Saltmarsh, Vespar, Brackenwold and Moonglen that stood empty are furnished too. Candle stands and hanging lights light the rooms at night. Pictures only, as before.
