@@ -7,7 +7,7 @@ order: 90
 ---
 ## Can I play online yet?
 
-As a closed beta, yes. It is for players 16 or older, the number of places is limited, and the beta code and address are posted in our [Discord](https://discord.gg/g5gNRxPzNM). All characters and everything they own are wiped before launch. On a phone, use Wi-Fi: the first evening downloads about 120 MB and the first start can take up to a minute. At most five new accounts a day can be made from one home or office connection. No public online realm is open yet. See [Coming soon](coming-soon.html).
+As a closed beta, yes. It is for players 16 or older, the number of places is limited, and the beta code and address are posted in our [Discord](https://discord.gg/g5gNRxPzNM). All characters and everything they own are wiped before launch. On a phone, use Wi-Fi: the first evening downloads about 120 MB and the first start can take up to a minute. At most five new accounts a day can be made from one home or office connection. If the page reloads by itself on an iPhone, press **Play Online** again; you come back to the same spot. No public online realm is open yet. See [Coming soon](coming-soon.html).
 
 ## How do I sign in?
 

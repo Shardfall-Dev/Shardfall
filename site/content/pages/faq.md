@@ -36,7 +36,7 @@ gone no new accounts can be made. It is a test: the server may restart or go dow
 are wiped before launch**.
 
 On a phone, use Wi-Fi: the first evening downloads about 120 MB and the first start can take up to a minute. At most five new
-accounts a day can be made from one home or office connection.
+accounts a day can be made from one home or office connection. If the page reloads by itself on an iPhone, press **Play Online** again; you come back to the same spot.
 
 There are two different things:
 
