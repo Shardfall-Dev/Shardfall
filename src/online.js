@@ -1980,7 +1980,7 @@ function owMagicEvent(p, a, t) {   // what everyone in view sees: the chant, a f
   }
   if (p.k === 'spell' && p.cure) {
     if (!t) return;
-    if (p.cure === 'ok') { if (t === P) { P.poison = null; refreshHud(); } else t.poison = null; floater(t.x, t.y, 'cured', '#7ee08a'); try { sndAt('magic.heal', t); } catch (e) { } }
+    if (p.cure === 'ok') { if (t === P) { P.poison = null; refreshHud(); } else t.poison = null; floater(t.x, t.y, 'cured', '#7ee08a'); try { VFX.drink(t, '#6fc070'); } catch (e) { } try { sndAt('magic.heal', t); } catch (e) { } }
     else if (p.cure === 'fail') { floater(t.x, t.y, 'cure fails', '#c8c8c8'); if (a === P || t === P) log('The poison holds.', '#ffb070'); }
     else if (a === P) log(t === P ? 'You are not poisoned.' : 'Nothing to cure.');
     return;
@@ -2719,7 +2719,7 @@ function owRunEntry(s) {
 /* what the server says about a use: the line to show, numbers over heads, a potion's cooldown, being fed or poisoned */
 function owUseNews(p, a, t) {
   if (p.ph === 'begin') { try { snd(p.id === 'bandage' ? 'item.bandage' : 'item.drink', { key: 'P' }); } catch (e) { } }
-  if (p.ph === 'done' && p.id !== 'bandage' && p.id !== 'poison') { const c = SF.CONSUMABLES[p.id]; if (c) { P.cd = P.cd || {}; P.cd[c.fam] = GT + (p.cd || c.cd); P.consumeGap = GT + SF.CONSUME_GAP; } try { snd(SF.ITEMS[p.id] && SF.ITEMS[p.id].use === 'eat' ? 'item.eat' : 'item.drink', { key: 'P' }); } catch (e) { } }
+  if (p.ph === 'done' && p.id !== 'bandage' && p.id !== 'poison') { const c = SF.CONSUMABLES[p.id]; if (c) { try { VFX.drink(P, SF_DRINK(c)); } catch (e) { } P.cd = P.cd || {}; P.cd[c.fam] = GT + (p.cd || c.cd); P.consumeGap = GT + SF.CONSUME_GAP; } try { snd(SF.ITEMS[p.id] && SF.ITEMS[p.id].use === 'eat' ? 'item.eat' : 'item.drink', { key: 'P' }); } catch (e) { } }
   if (p.fed) P.fed = GT + p.fed;
   if (p.ph === 'poisoned') P.poison = { tier: p.tier || 1 };
   if (p.ph === 'poisonfades') P.poison = null;
@@ -2887,7 +2887,7 @@ function owHideNews(p) {
   if (p.ph === 'begin') { P.task = { kind: 'owhide', online: true, label: 'Hiding', t0: GT, t1: GT + (p.dur || .7), still: true, x0: P.x, y0: P.y }; return; }
   const had = !!(P.task && P.task.kind === 'owhide'); if (had) P.task = null;
   if (p.ph === 'stop' && !had) return;   // the page already said why (moving ends it here too)
-  if (p.ph === 'hidden') { P.hidden = true; P.stepBudget = 0; }
+  if (p.ph === 'hidden') { P.hidden = true; P.stepBudget = 0; try { VFX.hide(P); } catch (e) { } }
   else if (p.ph === 'quiet') P.stepBudget = p.steps || 0;
   else if (p.ph === 'revealed') { P.hidden = false; P.stepBudget = 0; }
   if (p.msg) log(p.msg, p.ph === 'hidden' || p.ph === 'quiet' ? '#9fd0ff' : p.ph === 'revealed' ? '#ffb070' : p.ph === 'fail' ? '#a8a8a8' : undefined);

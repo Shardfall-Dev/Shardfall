@@ -89,8 +89,18 @@ const VFX = (() => {
   }
   const pxWant = {};
   const pxHas = k => { if (pxOff) return false; if (PXI[k]) return true; if (PXS[k] && PXS[k].lazy && !pxWant[k]) { pxWant[k] = 1; pxQ.unshift(k); } return false; };   // a lazy sheet starts to decode the first time it is asked for
-  function pxFrame(g, k, f, X, Y, sc, flip, rot, a) {   // frame f of sheet k with its own origin at (X, Y)
-    const A = PXS[k], im = PXI[k]; if (!im) return; f = Math.max(0, Math.min(A.n - 1, f)); const sx_ = (f % A.cols) * A.w, sy_ = Math.floor(f / A.cols) * A.h;
+  /* the spell parts are painted once in greys; this gives them a spell's four colours (light to dark), the last PXTN kept */
+  const PXT = new Map(), PXTN = 16;
+  function tint(k, pal) {
+    const key = k + pal.join(''); let c = PXT.get(key); if (c) { PXT.delete(key); PXT.set(key, c); return c; }
+    const im = PXI[k], T = [pal[3], pal[2], pal[1], pal[0]].map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))); T.unshift(T[0].map(v => v * .55));
+    c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height), a = d.data; for (let i = 0; i < a.length; i += 4) { if (!a[i + 3]) continue; const q = Math.max(0, Math.min(3.999, (a[i] - 48) / 207 * 4)), j = q | 0, u = q - j; for (let n = 0; n < 3; n++) a[i + n] = T[j][n] + (T[j + 1][n] - T[j][n]) * u; }
+    g.putImageData(d, 0, 0); PXT.set(key, c); if (PXT.size > PXTN) PXT.delete(PXT.keys().next().value); return c;
+  }
+  const ramps = new Map(), rampOf = c => { let q = ramps.get(c); if (!q) { const h = [1, 3, 5].map(i => parseInt(String(c).slice(i, i + 2), 16) || 0), m = (t, k) => '#' + h.map(v => Math.round(v + (t - v) * k).toString(16).padStart(2, '0')).join(''); ramps.set(c, q = [m(255, .6), c, m(20, .4), m(12, .75)]); } return q; };   // four tones from one colour
+  function pxFrame(g, k, f, X, Y, sc, flip, rot, a, pal) {   // frame f of sheet k with its own origin at (X, Y)
+    const A = PXS[k], im = PXI[k] && pal && A.tint ? tint(k, pal) : PXI[k]; if (!im) return; f = Math.max(0, Math.min(A.n - 1, f)); const sx_ = (f % A.cols) * A.w, sy_ = Math.floor(f / A.cols) * A.h;
     g.globalAlpha = a === undefined ? 1 : a; g.imageSmoothingEnabled = false;
     if (!flip && !rot) g.drawImage(im, sx_, sy_, A.w, A.h, Math.round(X - A.ox * sc), Math.round(Y - A.oy * sc), A.w * sc, A.h * sc);
     else { g.save(); g.translate(Math.round(X), Math.round(Y)); if (rot) g.rotate(rot); if (flip) g.scale(-1, 1); g.drawImage(im, sx_, sy_, A.w, A.h, -A.ox * sc, -A.oy * sc, A.w * sc, A.h * sc); g.restore(); }
@@ -107,7 +117,8 @@ const VFX = (() => {
     if (PXL.length >= PXMAX * slow) { let j = -1; for (let i = 0; i < PXL.length; i++) if (PXL[i].pri < pri && (j < 0 || PXL[i].pri < PXL[j].pri)) j = i; if (j < 0) return null; PXL.splice(j, 1); }   // full: the least important one makes room
     const A = PXS[k], L = Object.assign({ k, x, y, z: 0, sc: PXSC, flip: false, rot: 0, t0: GT, dur: A.n / A.fps, pri }, o); PXL.push(L); return L;
   }
-  function drawPx(g) { for (const L of PXL) { if (GT < L.t0) continue; pxFrame(g, L.k, PXS[L.k].loop ? Math.floor((GT - L.t0) * PXS[L.k].fps) % PXS[L.k].n : Math.floor((GT - L.t0) * PXS[L.k].fps), sx(L.x, L.y), sy(L.x, L.y, L.z), L.sc, L.flip, L.rot); } }
+  function drawPx(g, gnd) { for (const L of PXL) { if (GT < L.t0 || !!L.gnd !== !!gnd) continue;   // gnd: it lies on the ground, under everybody's feet
+     pxFrame(g, L.k, PXS[L.k].loop ? Math.floor((GT - L.t0) * PXS[L.k].fps) % PXS[L.k].n : Math.floor((GT - L.t0) * PXS[L.k].fps), sx(L.x, L.y), sy(L.x, L.y, L.z), L.sc, L.flip, L.rot, 1, L.pal); } }
   const pxNear = (kind, x, y, s) => PXL.some(L => L.kind === kind && GT - L.t0 < s && Math.hypot(L.x - x, L.y - y) < 1.2);
   /* what a creature sheds when it is wounded: blood, bone, ichor or nothing (spirits, stone, water) */
   function shed(e) {
@@ -143,7 +154,7 @@ const VFX = (() => {
   /* a weapon's special blow went off (procFeedback, offline and online): its own mark beside the word overhead */
   function proc(id, a, t, dur) {
     if (pxOff || !t || t.x === undefined) return; const crowd = a !== P && t !== P, z = ctrZ(t), flip = a && a.x !== undefined ? (t.x - a.x) - (t.y - a.y) < 0 : false, S = shedSheet(t, !less());
-    if (/crushing|concussion|stagger|staminadrain/.test(id)) { px('thud', t.x, t.y, { z: z - 22 * 1.3, sc: 1.3, flip, crowd, kind: 'hit' }); px('fall', t.x, t.y, { sc: 2.2, crowd }); }
+    if (/crushing|concussion|stagger|staminadrain/.test(id)) { px('thud', t.x, t.y, { z: z - 22 * 1.3, sc: 1.3, flip, crowd, kind: 'hit' }); px('dust', t.x, t.y, { pal: PAL.earth, sc: .6, crowd }); }
     else if (id === 'paralyzing') px('snare', t.x, t.y, { sc: 1.3, crowd, kind: 'snare' });
     else if (/armour|shield/.test(id)) { px('spark_a', t.x, t.y, { z: z - 30, sc: 1.6, flip, crowd }); px('spark_b', t.x, t.y, { z: z - 30, sc: 1.6, flip: !flip, crowd }); }
     else if (/bleeding|deepwound|hamstring|precision/.test(id)) { if (S) px(S, t.x, t.y, { z: id === 'hamstring' ? -14 : z - 48, flip, crowd, kind: 'blood' }); }
@@ -151,9 +162,8 @@ const VFX = (() => {
   }
   /* a creature's slam: the ground jumps over the whole circle it strikes */
   function slam(e, r) {
-    if (pxOff || !pxHas('fall')) return false; r = r || 2; const n = less() ? 4 : Math.min(9, 4 + Math.round(r * 1.5));
-    px('fall', e.x, e.y, { sc: Math.min(4, 1.4 + r * .7), pri: 4 }); for (let i = 0; i < n; i++) { const a = i / n * TAU + rn() * .4; px('fall', e.x + Math.cos(a) * r * .7, e.y + Math.sin(a) * r * .7, { sc: 1.3, t0: GT + .04 + rn() * .1, pri: i < 4 ? 3 : 1 }); }
-    live({ t: 'shock', x: e.x, y: e.y, dur: .45, r, c: PAL.earth[1], c2: PAL.earth[0] }); live({ t: 'scorch', x: e.x, y: e.y, dur: 1.2, r: r * .5 }); return true;
+    if (pxOff || !pxHas('dust')) return false; r = r || 2; px('dust', e.x, e.y, { pal: PAL.earth, sc: Math.max(.9, Math.min(2.6, r * .72)), pri: 4 });
+    burst(e.x, e.y, 4, 10 + r * 4, PAL.earth, { sp: 1.2 + r * .7, up0: 40, up1: 130, g: 240, c0: 1, c1: 3, sz: 3, life: .8 }); live({ t: 'cracks', x: e.x, y: e.y, dur: 1.1, r: r * .35 }); return true;
   }
   /* breath from a mouth towards a place: 'fire' | 'frost' | 'venom', for as long as sec; size 1 reaches about 4 m */
   function breath(kind, from, to, sec, size, mouth) {
@@ -161,9 +171,9 @@ const VFX = (() => {
     return !!px(k, from.x, from.y, { z, sc: 1.4 * (size || 1), rot: Math.atan2(Y1 - Y0, X1 - X0), dur: sec || 1.2, pri: 4, lt: kind === 'fire' ? 'fire' : 'magic' });
   }
   /* something is called into the world: a dark gate opens on the ground (summons, altars, raiders) */
-  const arrive = (x, y, sc) => !!px('gatein', x, y, { sc: sc || .85, pri: 2, lt: 'magic', kind: 'gate' });
+  const arrive = (x, y, sc) => !!px('gatein', x, y, { gnd: 1, sc: sc || .85, pri: 2, lt: 'magic', kind: 'gate' });
   /* painted fire props whose flame moves: [the picture without its flame, sheet, x, y (px from the prop's foot), scale] */
-  const FIRES = { cp_fire: ['cp_fire_cold', 'campfire', 0, 0, .9], td_brazier: [0, 'flame', 0, -10, .9], td_torch_post: [0, 'flame', 0, -87, .55], gm_brazier: [0, 'flame', 0, -33, 1], wh_brazier: [0, 'flame', 0, -33, 1], td_inn_fireplace: [0, 'flame', 5, -10, .7] };
+  const FIRES = { cp_fire: ['cp_fire_cold', 'campfire', 0, 0, .9], td_brazier: [0, 'flame', 0, -10, .9], td_torch_post: [0, 'flame', 0, -87, .55], gm_brazier: [0, 'flame', 0, -33, 1], wh_brazier: [0, 'flame', 0, -33, 1], sr_brazier: [0, 'flame_pale', 0, -40, .9], td_inn_fireplace: [0, 'flame', 5, -10, .7], forge_hearth: [0, 'flame', -1, -24, .7] };
   const fireCold = id => { const F = FIRES[id]; return F && F[0] && pxHas(F[1]) ? F[0] : id; };
   function fireOver(g, id, X, Y) { const F = FIRES[id]; if (F) pxLoop(g, F[1], X + F[2], Y + F[3], F[4], (X + Y) % 97); }
   /* somebody or something falls: dust off the ground, and a person's soul leaves the body */
@@ -246,6 +256,42 @@ const VFX = (() => {
     wallcast(a, P_) { flash(a.x, a.y, 14, 34, .5, P_[1]); ring(a.x, a.y, .2, 1, .6, P_[1]); burst(a.x, a.y, 4, 10, P_, { sp: 1.4, up0: 20, up1: 80, g: 60 }); },
   };
 
+  /* the same moments from the painted parts, in the spell's colours; whatever has no line here keeps its recipe above */
+  const own = a => a.e === P, sp1 = (k, a, P_, o) => px(k, a.x, a.y, Object.assign({ pal: P_, sc: 1.4, pri: !a.e || own(a) ? 4 : 2, lt: 'magic', kind: 'magic' }, o || {}));
+  const spark = (a, P_, o) => sp1('glint', a, P_, Object.assign({ z: ctrZ(a.e), sc: 1.5 }, o || {})), mark = (a, P_, r_) => sp1('seal', a, P_, { gnd: 1, sc: Math.max(.6, Math.min(2.2, (r_ || 1.2) * .8)) });
+  const RP = {
+    mend2(a, P_) { R.heal(a, P_); sp1('rise', a, P_); },
+    cure(a, P_) { sp1('rise', a, P_); }, boon(a, P_) { sp1('rise', a, P_); }, sight(a, P_) { spark(a, P_, { z: ctrZ(a.e) * 1.8, sc: 1.1 }); sp1('rise', a, P_, { sc: 1.1 }); },
+    circle(a, P_, sp) { mark(a, P_, sp && sp.radius || 3); sp1('rise', a, P_, { sc: 1.6 }); },
+    hex(a, P_) { sp1('sink', a, P_); }, circlehex(a, P_, sp) { mark(a, P_, sp && sp.radius || 3); sp1('sink', a, P_, { sc: 1.6 }); },
+    mind(a, P_) { spark(a, P_, { z: ctrZ(a.e) * 1.8, sc: 1.8 }); sp1('sink', a, P_, { sc: 1.2 }); },
+    ward(a, P_) { sp1('shell', a, P_, { sc: 1.3 }); }, mirror(a, P_) { sp1('shell', a, P_, { sc: 1.35 }); spark(a, P_, { t0: GT + .3 }); },
+    veil(a, P_) { sp1('smoke', a, P_, { lt: '' }); }, shape(a, P_) { sp1('smoke', a, P_, { sc: 1.6, lt: '' }); spark(a, P_); }, blink(a, P_) { sp1('smoke', a, P_, { sc: 1.2 }); spark(a, P_); },
+    unveil(a, P_, sp) { mark(a, P_, sp && sp.radius || 3); spark(a, P_, { sc: 2 }); }, conjure(a, P_) { spark(a, P_); },
+    harm(a, P_) { spark(a, P_, { sc: 1.7 }); const s_ = a.e && shedSheet(a.e); if (s_) px(s_, a.x, a.y, { z: ctrZ(a.e) - 48, kind: 'blood' }); }, arrow(a, P_) { spark(a, P_, { sc: 1.7 }); },
+    aether(a, P_) { spark(a, P_, { sc: 2.2 }); flash(a.x, a.y, ctrZ(a.e), 40, .3, P_[1]); }, poison(a, P_) { px('venom', a.x, a.y, { sc: 1.7, pri: 3, kind: 'venom' }); sp1('smoke', a, P_, { sc: .9, lt: '' }); },
+    recall(a, P_) { sp1('shaft', a, P_, { sc: 1.2 }); mark(a, P_, 1); }, raise(a, P_) { sp1('shaft', a, P_, { sc: 1.5 }); mark(a, P_, 1.6); sp1('rise', a, P_, { sc: 1.5, t0: GT + .4 }); },
+    markrune(a, P_) { mark(a, P_, 1); }, wallcast(a, P_) { mark(a, P_, .9); spark(a, P_, { sc: 1.2 }); },
+    lock(a, P_) { spark(a, P_, { sc: 1 }); live({ t: 'glyph', x: a.x, y: a.y, z: 26, dur: .9, c: P_[0], kind: 'lock' }); }, unlock(a, P_) { spark(a, P_, { sc: 1.3 }); live({ t: 'glyph', x: a.x, y: a.y, z: 26, dur: .9, c: P_[0], kind: 'open' }); },
+    trap(a, P_) { mark(a, P_, .75); }, disarm(a, P_) { spark(a, P_, { sc: 1.2 }); }, farhand(a, P_) { spark(a, P_, { sc: 1.1 }); live({ t: 'glyph', x: a.x, y: a.y, z: 28, dur: .9, c: P_[0], kind: 'hand' }); },
+    drain(a, P_, sp, src) { const s_ = src || P; live({ t: 'stream', x: a.x, y: a.y, z: ctrZ(a.e), e0: a.e, e1: s_, dur: .9, c: P_[1], c2: P_[0] }); sp1('sink', a, P_, { sc: 1.2 }); },
+    bind(a, P_) { px('snare', a.x, a.y, { sc: 1.4, pri: 3, kind: 'snare' }); mark(a, P_, .8); },
+    dispel(a, P_) { spark(a, P_, { sc: 2 }); sp1('smoke', a, P_, { sc: 1 }); }, banish(a, P_, sp) { if (sp && sp.radius) mark(a, P_, sp.radius); RP.dispel(a, P_); },
+    summon(a, P_) { mark(a, P_, 1.3); if (!pxNear('gate', a.x, a.y, .5)) arrive(a.x, a.y); },
+    quake(a, P_, sp) { slam(a, sp && sp.radius || 4); },
+  };
+  const recipe = n => pxHas('seal') && pxHas('rise') && pxHas('glint') && RP[n] || R[n];
+  /* a drink, a bandage that took, a cure: a little light in the draught's colour */
+  function drink(e, c) { if (pxOff || !e) return; sp1('rise', at(e), rampOf(c), { sc: 1.1, pri: e === P ? 3 : 1 }); }
+  /* somebody slips out of sight */
+  function hide(e) { if (!pxOff && e) sp1('smoke', at(e), PAL.grey, { pri: 3, lt: '' }); }
+  /* a standing ward and roots that hold, drawn with the body for as long as the state lasts */
+  function state(g, e, X, Y, big) {
+    if (e.ward > 0 && pxHas('shell')) pxFrame(g, 'shell', 6 + Math.round(2.5 + 2.5 * Math.sin(GT * 3)), X, Y, 1.3 * big, false, 0, .5, PAL.gold);
+    if (e.rooted > GT && pxHas('snare') && !pxNear('snare', e.x, e.y, 1.6)) pxFrame(g, 'snare', 14, X, Y, 1.3 * big);
+  }
+  const stateReady = e => e.ward > 0 ? pxHas('shell') : pxHas('snare');
+
   /* what spellSnd tells us: a spell has landed at `where` (an actor or {x, y}); `src` = the caster when known */
   function land(sp, where, src) {
     if (!sp || !where || where.x === undefined) return;
@@ -253,7 +299,7 @@ const VFX = (() => {
     let P_, name;
     if (look && /^magery\./.test(id)) { P_ = PAL[look[0]] || PAL.arcane; name = look[1]; }
     else { const e = sp.effect || ''; P_ = /fire|burn|ember/.test(id + e) ? PAL.fire : /heal|mend|cure/.test(id + e) ? PAL.heal : /hex|curse/.test(id + e) ? PAL.hex : /venom|poison/.test(id + e) ? PAL.venom : PAL.arcane; name = /heal|mend/.test(id + e) ? 'none' : /hex/.test(id + e) ? 'hex' : /fire|burn|ember/.test(id + e) ? 'fire' : /venom|poison/.test(id + e) ? 'poison' : 'wallcast'; }
-    const f = R[name]; if (f) f(at(where), P_, sp, src);
+    const f = recipe(name); if (f) f(at(where), P_, sp, src);
   }
 
   /* ================= update + draw ================= */
@@ -342,6 +388,8 @@ const VFX = (() => {
   }
 
   /* ================= travel: the missiles ================= */
+  /* the painted missile in a spell's or a creature's colours, nose along (dx, dy) on the screen */
+  const flyer = (g, X, Y, dx, dy, t, sc, pal) => pxFrame(g, 'missile', Math.floor(t * PXS.missile.fps) % PXS.missile.n, X, Y, sc, false, Math.atan2(dy, dx), 1, pal);
   function mproj(g, f) {   // a spell in flight toward an actor f.e, from f.from (or P)
     const src = f.from || P, p = Math.max(0, Math.min(1, (GT - f.t0) / Math.max(.05, f.t1 - f.t0))), tgt = f.e; if (!tgt) return;
     const id = String(f.id || ''), key = id.slice(-2), P_ = f.id ? palOf(id) : PAL.arcane, tz = ctrZ(tgt);
@@ -355,6 +403,7 @@ const VFX = (() => {
       pxFrame(g, 'fireball', Math.floor((GT - f.t0) * A.fps) % A.n, X, Y, 1.25, false, Math.atan2(sy(bx, by, bz) - sy(ax, ay, az), sx(bx, by) - sx(ax, ay)));
       for (let i = em(24); i > 0; i--) part(x, y, z, rr(-.2, .2), rr(-.2, .2), rr(5, 30), rr(.3, .6), 2, base[ri(1, 2)], { g: 40 }); return;
     }
+    if (kind !== 'spark' && pxHas('missile')) { flyer(g, X, Y, sx(tgt.x, tgt.y) - sx(ex, ey), sy(tgt.x, tgt.y, tz) - sy(ex, ey, 40), GT - f.t0, 1, base); for (let i = em(20); i > 0; i--) part(x, y, z, rr(-.2, .2), rr(-.2, .2), rr(-5, 20), rr(.3, .5), 2, base[ri(0, 2)], { k: 4 }); return; }
     g.globalCompositeOperation = 'screen';
     if (kind === 'fire') { blob(g, X, Y, 30 + Math.sin(GT * 30) * 3, base[3], .55); blob(g, X, Y, 20, base[2], .8); blob(g, X, Y, 12, base[1], .95); blob(g, X, Y, 6, base[0], 1); for (let i = 0; i < 3; i++) { const a = GT * 18 + i * 2.1; blob(g, X + Math.cos(a) * 9, Y + Math.sin(a) * 6 - 4, 6, base[1], .8); } }
     else if (kind === 'aether') { blob(g, X, Y, 24, base[3], .5); blob(g, X, Y, 17, base[2], .75); blob(g, X, Y, 9, base[1], .95); blob(g, X, Y, 4, base[0], 1); for (let i = 0; i < 3; i++) { const a = GT * 14 + i * TAU / 3; blob(g, X + Math.cos(a) * 11, Y + Math.sin(a) * 6, 4, base[0], 1); } }
@@ -472,6 +521,11 @@ const VFX = (() => {
   function fx(g, f, X, Y) {   // → true when drawn here
     const p = (GT - f.t0) / f.dur, k = f.k;
     if (k === 'slash') return pxNear('hit', f.x, f.y, .25) || pxNear('swing', f.x, f.y, .3);   // the blow's own sparks say it; a miss keeps the thin arc
+    if (k === 'ring' && f._px === undefined) { const C = /^#[0-9a-f]{6}$/i.test(f.c || '') ? rampOf(f.c) : PAL.arcane;   // the old plain ring: nothing if the spell itself is already showing, else a seal or a glint in its colour
+      f._px = pxHas('seal') && pxHas('glint') ? (pxNear('magic', f.x, f.y, .4) || pxNear('gate', f.x, f.y, .4) ? 1 : f.c === '#fff2b0' ? (RP.raise({ x: f.x, y: f.y, e: null }, PAL.holy), 1) : (f.r || f.dur > .7 ? sp1('seal', f, C, { gnd: 1, sc: Math.min(2.2, (f.r || 1) * .8), pri: 2 }) : sp1('glint', f, C, { z: 30, pri: 2 }), 1)) : 0; }
+    if (k === 'ring' && f._px) return true;
+    if (k === 'puff' && f._px === undefined) f._px = pxHas('smoke') ? (pxNear('magic', f.x, f.y, .3) ? 1 : (sp1('smoke', f, PAL.grey, { sc: 1, pri: 2, lt: '' }), 1)) : 0;
+    if (k === 'puff' && f._px) return true;
     if (k === 'ring') { if (!f._v) { f._v = 1; const C = f.c || '#e0e0ff'; for (let i = 0; i < N(6); i++) { const t = rn() * TAU; part(f.x, f.y, 0, Math.cos(t) * .9, Math.sin(t) * .9, rr(5, 30), .55, 2, C, { k: 4, d: 1.4 }); } }
       const C = f.c || '#e0e0ff', r = (f.r ? f.r * .35 : .22) + p * (f.r || 1.15), [rx, ry] = gr(r * .55); ell(g, X, Y, rx, ry, C, null, 4, (1 - p) * .25); ell(g, X, Y, rx, ry, C, null, 2, (1 - p) * .95); ell(g, X, Y, rx * .85, ry * .85, '#ffffff', null, 1, (1 - p) * .5); return true; }
     if (k === 'boom') { if (!f._v) { f._v = 1; const rr_ = f.r || 1.5; const P_ = PAL.fire, z = 8; flash(f.x, f.y, z, 30 + rr_ * 22, .45, P_[1]); live({ t: 'shock', x: f.x, y: f.y, dur: .55, r: rr_ * .9, c: P_[1], c2: P_[0] }); burst(f.x, f.y, z, 10 + rr_ * 6, P_, { sp: 1.6 + rr_ * .8, up0: 20, up1: 100, g: 180, life: .8 }); for (let i = 0; i < N(3 + rr_ * 2); i++) part(f.x + rr(-.4, .4) * rr_, f.y + rr(-.4, .4) * rr_, 8, rr(-.3, .3), rr(-.3, .3), rr(15, 40), rr(.6, 1), 7, '#34281f', { k: 2, grow: 10, g: -8, a: .55 }); }
@@ -501,10 +555,11 @@ const VFX = (() => {
   }
   function mprojLike(g, f) {   // a creature's or unknown missile: a glowing coloured orb with a trail, moving from (x, y) to (tx, ty)
     const p = Math.max(0, Math.min(1, (GT - f.t0) / Math.max(.05, f.t1 - f.t0))), x = f.x + (f.tx - f.x) * p, y = f.y + (f.ty - f.y) * p, z = 30 + Math.sin(p * Math.PI) * (f.arc || 6), X = sx(x, y), Y = sy(x, y, z), fire = /^#ff[89a-f]/.test(f.col || ''), pal = fire ? PAL.fire : PAL.arcane, big = f.big ? 1.4 : 1;
-    g.globalCompositeOperation = 'screen'; blob(g, X, Y, 12 * big, fire ? pal[2] : f.col, .65); blob(g, X, Y, 6 * big, pal[1], .95); blob(g, X, Y, 3 * big, '#ffffff', 1); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+    if (pxHas('missile') && /^#[0-9a-f]{6}$/i.test(f.col || '')) flyer(g, X, Y, sx(f.tx, f.ty) - sx(f.x, f.y), sy(f.tx, f.ty) - sy(f.x, f.y), GT - f.t0, .9 * big, fire ? PAL.fire : rampOf(f.col));
+    else { g.globalCompositeOperation = 'screen'; blob(g, X, Y, 12 * big, fire ? pal[2] : f.col, .65); blob(g, X, Y, 6 * big, pal[1], .95); blob(g, X, Y, 3 * big, '#ffffff', 1); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; }
     for (let i = em(110); i > 0; i--) part(x + rr(-.06, .06), y + rr(-.06, .06), z + rr(-3, 3), 0, 0, rr(-8, 12), .4, 2, fire ? pal[ri(1, 3)] : f.col, { k: 4 });
-    if (GT >= f.t1 - .03 && !f._end) { f._end = 1; if (!f.noImpact) { flash(f.tx, f.ty, 24, 30, .25, fire ? pal[1] : f.col); burst(f.tx, f.ty, 24, 7, fire ? pal : PAL.arcane, { sp: 1.4, up0: 0, up1: 40, g: 80, c0: 0, c1: 1, k: 4 }); } }
+    if (GT >= f.t1 - .03 && !f._end) { f._end = 1; if (!f.noImpact) { flash(f.tx, f.ty, 24, 30, .25, fire ? pal[1] : f.col); if (/^#[0-9a-f]{6}$/i.test(f.col || '')) px('glint', f.tx, f.ty, { z: 24, sc: 1.4, pal: fire ? PAL.fire : rampOf(f.col), pri: 2 }); burst(f.tx, f.ty, 24, 7, fire ? pal : PAL.arcane, { sp: 1.4, up0: 0, up1: 40, g: 80, c0: 0, c1: 1, k: 4 }); } }
   }
   function lights() { const out = []; for (const L of PXL) { const p = (GT - L.t0) / L.dur; if (L.lt && p >= 0 && p < .7) out.push([L.x, L.y, (L.lt === 'magic' ? 1.8 : 3.2) * (1 - p) + .4, L.lt]); } for (const L of LV) { const p = (GT - L.t0 - (L.delay || 0)) / L.dur; if (p < 0 || p > 1) continue; if (L.t === 'flash' || L.t === 'pillar' || L.t === 'bolt') out.push([L.x !== undefined ? L.x : L.x1, L.y !== undefined ? L.y : L.y1, 2.6 * (1 - p) + .4, (L.t === 'bolt' || (L.c && /^#(cf|ff|e8)/.test(String(L.c)))) ? 'bolt' : (L.t === 'pillar' || (L.c && /^#ff[89a-f]/.test(String(L.c))) ? 'fire' : 'magic')]); } return out.slice(0, 8); }
-  return { hit, fell, swing, proc, slam, breath, arrive, FIRES, fireCold, fireOver, px, pxLoop, pxHas, shed, get pxReady() { return pxOff || Object.keys(PXS).every(k => PXS[k].lazy || PXI[k]); }, get pxCount() { return PXL.length; }, land, begin, draw, cast, held, mproj, fx, efx, field, gate, shot, track, drawStuck, lights, PAL, palOf, live, flash, burst, part, ring, N, get dens() { return dens; }, get count() { return PA.length + LV.length + PXL.length; }, get drawn() { return drawn; }, ctrZ };
+  return { hit, fell, swing, proc, slam, breath, arrive, drink, hide, state, stateReady, recipes: { R, RP }, FIRES, fireCold, fireOver, px, pxLoop, pxHas, shed, get pxReady() { return pxOff || Object.keys(PXS).every(k => PXS[k].lazy || PXI[k]); }, get pxCount() { return PXL.length; }, land, begin, draw, drawGround: g => { if (PXL.length) drawPx(g, 1); }, cast, held, mproj, fx, efx, field, gate, shot, track, drawStuck, lights, PAL, palOf, live, flash, burst, part, ring, N, get dens() { return dens; }, get count() { return PA.length + LV.length + PXL.length; }, get drawn() { return drawn; }, ctrZ };
 })();
