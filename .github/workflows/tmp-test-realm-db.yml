@@ -1,0 +1,67 @@
+# TEMPORARY (launch lead, closed beta 23 Dec): look at, back up and wipe the TEST realm's database (staging environment only).
+# Runs on push to this branch when tmp-test-realm-db.txt changes; its first word is the mode: inspect | wipe. Never merged.
+# Prints table names and row counts only, never rows.
+name: tmp test realm db
+on:
+  push:
+    branches: [claude/project-thread-f9skyd-cert]
+    paths: [tmp-test-realm-db.txt]
+permissions:
+  contents: read
+concurrency: { group: tmp-test-realm-db, cancel-in-progress: false }
+jobs:
+  db:
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 20
+    env:
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      APP: anniabreen-test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - name: psql
+        run: |
+          sudo apt-get install -y -q postgresql-client >/dev/null 2>&1 || true
+          psql --version
+          case "$DATABASE_URL" in *sslmode=*) echo "PGURL=$DATABASE_URL" ;; *\?*) echo "PGURL=$DATABASE_URL&sslmode=require" ;; *) echo "PGURL=$DATABASE_URL?sslmode=require" ;; esac >> "$GITHUB_ENV"
+      - name: inspect
+        run: |
+          set -euo pipefail
+          psql "$PGURL" -v ON_ERROR_STOP=1 -At -F ' ' <<'SQL'
+          select 'schemas:', string_agg(nspname, ',') from pg_namespace where nspname not like 'pg_%' and nspname <> 'information_schema';
+          select 'migrations-like tables:', string_agg(table_schema||'.'||table_name, ',') from information_schema.tables where table_name ilike '%migration%';
+          select 'game tables:', count(*) from information_schema.tables where table_schema='game' and table_type='BASE TABLE';
+          select 'accounts total / loadbot / other:', count(*), count(*) filter (where auth_subject like 'loadbot:%'), count(*) filter (where auth_subject not like 'loadbot:%') from game.accounts;
+          select 'characters total / of other accounts:', count(*), count(*) filter (where a.auth_subject not like 'loadbot:%') from game.characters c join game.accounts a on a.id=c.account_id;
+          select 'other accounts made (date, count):', created_at::date, count(*) from game.accounts where auth_subject not like 'loadbot:%' group by 1 order by 1;
+          select 'auth.users count:', count(*) from auth.users;
+          select 'backup schemas:', string_agg(nspname, ',') from pg_namespace where nspname like 'backup_%';
+          select 'database size MB:', pg_database_size(current_database())/1048576;
+          SQL
+          psql "$PGURL" -At -F ' ' -c "select relname, n_live_tup from pg_stat_user_tables where schemaname='game' order by n_live_tup desc" | head -60
+      - name: wipe (machine stopped, game schema copied to backup_20261223, then emptied, machine started)
+        if: startsWith(hashFiles('tmp-test-realm-db.txt'), '') && contains(github.event.head_commit.message, '[wipe]')
+        run: |
+          set -euo pipefail
+          head -1 tmp-test-realm-db.txt | grep -qx 'wipe' || { echo "mode is not wipe"; exit 1; }
+          m=$(flyctl machine list -a "$APP" --json | jq -r '.[0].id'); echo "machine $m"
+          flyctl machine stop "$m" -a "$APP"; sleep 5
+          psql "$PGURL" -v ON_ERROR_STOP=1 <<'SQL'
+          begin;
+          create schema backup_20261223;
+          do $$ declare t record; begin
+            for t in select table_name from information_schema.tables where table_schema='game' and table_type='BASE TABLE' loop
+              execute format('create table backup_20261223.%I as table game.%I', t.table_name, t.table_name);
+            end loop; end $$;
+          do $$ declare l text; begin
+            select string_agg(format('game.%I', table_name), ', ') into l from information_schema.tables where table_schema='game' and table_type='BASE TABLE' and table_name not ilike '%migration%';
+            execute 'truncate ' || l || ' restart identity cascade';
+          end $$;
+          commit;
+          SQL
+          psql "$PGURL" -At -F ' ' -c "select 'backup tables:', count(*) from information_schema.tables where table_schema='backup_20261223'" -c "select 'backup accounts / characters:', (select count(*) from backup_20261223.accounts), (select count(*) from backup_20261223.characters)" -c "select 'game accounts / characters now:', (select count(*) from game.accounts), (select count(*) from game.characters)"
+          flyctl machine start "$m" -a "$APP"
+          for i in $(seq 1 30); do sleep 5; c=$(curl -s -o /dev/null -w '%{http_code}' https://anniabreen-test.fly.dev/api/health); echo "health $c"; [ "$c" = 200 ] && break; done
+          curl -s https://anniabreen-test.fly.dev/api/health; echo
