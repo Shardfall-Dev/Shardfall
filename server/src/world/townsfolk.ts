@@ -380,7 +380,8 @@ export class Townsfolk {
     if (this.merchant) this.merchant.step(dt);   // MP-04-01b
     if (this.adventurers) this.adventurers.step(dt);   // MP-04-04d
     if (this.roadlife) this.roadlife.step(dt);   // Living World part 2 (its own once-a-second think)
-    if (this.tick % FOLK.thinkTicks === 0) { this.telemetry(); this.think(); if (this.merchant) this.merchant.think(); if (this.adventurers) { this.adventurers.think(); this.adventurers.settleAll(); } }
+    if (this.tick % FOLK.thinkTicks === 0) { this.telemetry(); this.think(); if (this.merchant) this.merchant.think(); }
+    if (this.adventurers && this.tick % FOLK.thinkTicks === 14) { this.adventurers.think(); this.adventurers.settleAll(); }   // tick cost (2026-12-23): a tick of their own, not the townsfolk's
   }
   /* 2026-12-17 (AI-04): the tick's search budget, shared round-robin over the walkers waiting on a search, FOLK.quantum nodes each,
      from where the last tick stopped. A walker whose search is gone (a new goal, a jump, a fright) leaves the queue when it comes up. */

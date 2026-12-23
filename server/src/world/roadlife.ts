@@ -133,7 +133,7 @@ export class Roadlife {
       const cs = this.host.chars(this.realmId).filter(c => !c.ghost);
       for (let i = this.enc.length - 1; i >= 0; i--) if (!this.encStep(this.enc[i], dt, cs)) this.enc.splice(i, 1);
     }
-    if (this.tick % 20 === 0) this.think(h);
+    if (this.tick % 20 === 16) this.think(h);   // a tick of its own, not the townsfolk's (tick cost, 2026-12-23)
   }
   think(h = this.absH()) {
     const now = this.host.now();
