@@ -86,3 +86,13 @@ test('an idle creature notices a character as soon as before: at its next look, 
     assert.ok(run >= 4 || boar.state !== 'stalk', 'on the hunt it steps every tick: ' + run);
   }
 });
+
+test('creatures that come into sight together do not go on looking round on one tick; no look comes later than before (tick cost, 2026-12-23)', () => {
+  const w = world(12); const o = openPatch(14); join(w, 'Far', 330, 300); const p = quiet(w); const list = Array.from({ length: 45 }, (_, i) => p.spawnAt(keyOf('sheep'), o.x + (i % 7) - 3, o.y + Math.floor(i / 7) - 3)!).filter(Boolean); assert.ok(list.length > 30);
+  for (let i = 0; i < 60; i++) w.step();   // nobody near: none of them looks
+  const looks: number[] = [], last = new Map<number, number>(); const think = (p as any).think; let gap = 0, n = 0;
+  (p as any).think = function (c: Creature, ...a: any[]) { n++; if (last.has(c.nid)) gap = Math.max(gap, w.tick - last.get(c.nid)!); last.set(c.nid, w.tick); return think.call(this, c, ...a); };
+  join(w, 'Watcher', o.x, o.y + 9); for (let i = 0; i < 100; i++) { n = 0; w.step(); looks.push(n); }
+  assert.equal(last.size, list.length, 'everyone looked'); assert.ok(gap <= 11, 'at most 0.55 s between two looks: ' + gap);
+  assert.ok(Math.max(...looks.slice(50)) <= list.length * .4, 'spread over the ticks: ' + looks.slice(50).join(' '));
+});

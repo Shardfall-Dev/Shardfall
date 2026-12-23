@@ -157,3 +157,11 @@ test('a pack at one character: every pet strikes, and together they do about wha
   assert.equal(alone.rat, 0, 'only the bear was sent'); assert.ok(pack.rat > 100 && pack.bear > 100, 'both strike');
   assert.ok(pack.lost > alone.lost * .75 && pack.lost < alone.lost * 1.25, `pack ${pack.lost} against ${alone.lost}`);
 });
+
+test('a pack breaks a preparation as one attacker: only its hardest hitter’s blows do; a tamed bear finds the joints of plate', () => {
+  const { w, a, b, c } = scene(); a.hp = 1e6;
+  const tried = (lead: boolean) => { let broke = 0; for (let i = 0; i < 60; i++) { a.mg.prep = { id: 'magery.12', scroll: false, t0: 0, t1: 1e12, x0: a.s.x, y0: a.s.y, mp: 4 } as any; (w as any).creatureHits(c, a.nid, undefined, 0, b, { share: 1, lead }); if (!a.mg.prep) broke++; } a.mg.prep = null; return broke; };
+  assert.equal(tried(false), 0); assert.ok(tried(true) > 5);
+  const gaps = (World as any).PET_GAP; assert.deepEqual(Object.keys(gaps).sort(), ['alligator', 'bear', 'black_bear', 'grizzly_bear']);
+  assert.ok(SF.mitigate(30, { armorAR: 40, gap: gaps.bear, player: true }, () => .99).final >= Math.round(30 * gaps.bear / 2), 'armour takes at most the rest of the blow');
+});

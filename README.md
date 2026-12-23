@@ -4,13 +4,17 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Ten creatures leave a body instead of a skull
+
+The marsh hound, mud snapper, mire spider, bog slime, gargoyle and earth elemental keep their old art alive and gain a death strip made from that art (`tools/art-pipeline/death_strips.py`): onto their backs, into a puddle, toppled, or a heap of rocks. The stone gargoyle and the Hollow Mother tint the same strips. The wreck crab, ash wisp, bell sentinel and mimic get new Blender sheets for everything, built from code (`tools/art-pipeline/blender/creature_code.py`). The magenta fringe on the old slime, gargoyle and earth elemental sheets is cleaned off (`tools/art-pipeline/defringe.py`). 0 Ludo credits, `assets/bestiary/v1.4.0`.
 ## vNEXT — The server's slowest ticks at 200 players
 
-Nothing about the game changes; players are sent the same messages.
+Nothing about the game's rules changes. The first two points send players the same messages; the third moves some of them by less than a second.
 
 - **Road parties** (travellers, bards, packs): with 200 players their path searches never ran dry and used their whole 1 ms of every tick. They now use the townsfolk's cheaper search and share line tests between both directions of a step, so half a millisecond gets as far; every path is the one found before.
 - **Memory:** Node gave new objects 8 MB on the 2 GB machine and collected them several times a second. The image's entrypoint now asks for 64 MB (32 MB with 1 GB of memory, `NODE_NEW_SPACE_MB`), and on one processor Node's background threads get the lowest priority, so they no longer hold up a tick (`server/src/background.ts`, `docs/server/DEPLOYMENT.md`).
-- Side by side on one core each with 1,500 ground piles: average 15.7 → 13.3 ms, p99 36 → 22, slowest tick 130 → 36; about 75 MB more memory.
+- **Once-a-second jobs no longer share a tick.** Half of all creatures in sight looked round on one and the same tick (about 500, the ticks beside it 30), and the townsfolk's, adventurers', road parties' and camps' checks fell on another. Each has its own tick now, and a creature that comes into sight takes its second look early, so none notices you later than before. The busiest tick of the second: 17.5 → 14.7 ms.
+- All three, side by side with the version before on one core each with 1,500 ground piles: average 17.3 → 14.9 ms, p99 47 → 27, slowest tick 119 → 38; about 90 MB more memory.
 
 ## vNEXT — Doors, hired vendors and one-time rewards online
 
@@ -67,6 +71,11 @@ Nothing about the game changes; players are sent the same messages.
 - One source gives one find at most. A place such as a camp can fix and save what it holds before anyone sees it (`offer`, `take`).
 - `node tools/economy/rares_supply.js` counts the realm's supply from the world export, fails on a tier outside its band or a find that is not cosmetic, and lists what stands in the way of switching on. What it found and what the owner decides: §11 of the plan.
 - Tests: `tests/server/unit/raredrops.test.ts`, `tests/housing-smoke/rares.py`.
+## vNEXT — Tighter connection limits on the public realm
+
+- Production allows 2 game connections per account (was 3) and 10 per address (was 30), so a handful of accounts can no longer fill the realm's 120 places. Staging and local servers keep the old defaults.
+- A player turned away by the per-address limit now reads that a shared mobile, school or office network can cause it, and the server logs each such refusal (once a minute per address) so a too-low limit shows up in the first days.
+
 ## vNEXT — Buttons that did nothing online: crafting, moongates, attribute locks; and bodies, maps and quests
 
 Second round of playing new characters on a local online realm (PL-09-01): the other ten starter quests, dying and being restored, the first jobs of a smith and a mage, the phone and the controller.
@@ -93,10 +102,10 @@ Third round (an hour of crafting, banking, trading, moongates and the Sunken Bel
 - **Stalled-tick watchdog** (launch PL-03-02, `server/src/ops/watchdog.ts`): Fly's health check only takes a machine out of routing while `/api/health` is 503; it never restarts it. Now a world tick stalled for `TICK_STALL_EXIT_SECONDS` (default 60, 0 = off, off in tests) runs the normal shutdown (everyone saved, exit 1), and a worker thread kills the process if the event loop itself is blocked that long. Both Fly configs restart a failed machine (`[[restart]] on-failure`). Nothing fires before the first tick.
 - **Admission cap** (PL-04-07): `fly.production.toml` sets `WS_MAX_CONNECTIONS = 120`, the proposed certified capacity of one performance-1x; the owner confirms the number before launch. Over it a login gets "The realm is full. Trying again…". Staging keeps the default so load tests can go to 200.
 - Tests: `tests/server/unit/watchdog.test.ts` (no stall at boot or while ticking, one shutdown on a stall, a blocked loop is killed).
-## vNEXT — Random camps in the wilds (off by default)
+## vNEXT — Random camps in the wilds
 
-- With `WILD_CAMPS=on` the server puts up to four temporary camps in the mid and far wilds: brigands, orcs, lizardmen, ratmen, ogres, or friendly travellers who tell of a camp they saw. They stay 45 to 90 minutes, can be cleared, and leave cold ashes and a fallen tent.
-- Members are creatures the wilds already hold, so there is no extra creature, loot or gold. Camps survive a restart (`wild_camps` row). Design and numbers: `docs/design/RANDOM_CAMPS.md`.
+- The online server puts up to four temporary camps in the mid and far wilds: brigands, orcs, lizardmen, ratmen, ogres, or friendly travellers who tell of a camp they saw. They stay 45 to 90 minutes, can be cleared, and leave cold ashes and a fallen tent.
+- Members are creatures the wilds already hold, so there is no extra creature, loot or gold. Camps survive a restart (`wild_camps` row). On by default (Asmax, 2026-12-23); `WILD_CAMPS=off` takes them down. Design and numbers: `docs/design/RANDOM_CAMPS.md`.
 - Fixed: human foes online (road bandits, footpads, smugglers) were drawn as a name and a shadow only; they are now dressed as in the offline game.
 ## vNEXT — Creatures with no way to you stand still instead of shaking
 

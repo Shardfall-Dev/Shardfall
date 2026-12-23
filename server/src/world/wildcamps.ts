@@ -1,4 +1,4 @@
-/* Random camps in the wilds (docs/design/RANDOM_CAMPS.md). OFF unless the server is started with WILD_CAMPS=on.
+/* Random camps in the wilds (docs/design/RANDOM_CAMPS.md). On by default (Asmax, 2026-12-23); WILD_CAMPS=off turns them off.
    A few temporary camps per realm stand in the mid and far wilds, each at a checked free site, for a while, and leave a trace:
      · nothing is spawned. A hostile camp is made of creatures the wilds already hold: idle ones of one kind, on the same land,
        that nobody is near, get a post at the camp as their home and walk there (Population.rehome); with nobody watching they are

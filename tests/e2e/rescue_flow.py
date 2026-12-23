@@ -38,6 +38,7 @@ async def main():
         for pg, n in ((a, 'Alder'), (c, 'Briar')):
             name = n + secrets.token_hex(3).translate(str.maketrans('0123456789', 'abcdefghij')); names.append(name)
             await F.register_and_create(pg, f'{n.lower()}.{secrets.token_hex(4)}@shardfall.test', name, n); ids.append(await pg.evaluate('__ONLINE.player.charId'))
+        for pg in (a, c): await pg.goto('about:blank')   # no page signs itself back in before enter(): the scene waits for both to be there to stay
         stop(s)
         for i, cid in enumerate(ids):
             sql("update game.characters set position = $1::jsonb, skills = jsonb_set(skills, '{healing}', '{\"v\": 1000, \"lock\": \"up\"}') where id = $2 returning id", json.dumps({'x': SPOT[0] + i * 1.5, 'y': SPOT[1], 'sect': 0}), cid)
@@ -51,11 +52,13 @@ async def main():
         F.check(await a.evaluate("!" + DOWN + ".fights"), 'they are nobody to attack')
         have = await c.evaluate("__SF.SF.count(__ONLINE.player.pack, 'bandage')")
         # the phone player walks up, taps the pilgrim and presses Bandage
-        d = None
-        for _ in range(60):   # the way on the screen: right is x - y, down is x + y
+        d, was, stuck = None, None, 0
+        for _ in range(90):   # the way on the screen: right is x - y, down is x + y
             d = await c.evaluate("(() => { const e = " + DOWN + ", P = __ONLINE.player; return e ? [e.x - P.x, e.y - P.y] : null; })()")
             if not d or (d[0] ** 2 + d[1] ** 2) ** .5 < 1.5: break
-            sx, sy = d[0] - d[1], d[0] + d[1]; k = ('d' if sx > 0 else 'a') if abs(sx) >= abs(sy) else ('s' if sy > 0 else 'w')
+            stuck = stuck + 1 if was and abs(was[0] - d[0]) + abs(was[1] - d[1]) < .15 else 0; was = d
+            sx, sy = d[0] - d[1], d[0] + d[1]; along = (abs(sx) >= abs(sy)) != (stuck % 4 in (2, 3))   # something in the way: a few steps along the other axis
+            k = ('d' if sx > 0 else 'a') if along else ('s' if sy > 0 else 'w')
             await c.keyboard.down(k); await c.wait_for_timeout(200); await c.keyboard.up(k); await c.wait_for_timeout(120)
         F.check(d and (d[0] ** 2 + d[1] ** 2) ** .5 < 2, f'the phone player walked up to them {d}')
         await c.evaluate("__ONLINE.player.sel = " + DOWN); await c.wait_for_timeout(400)
