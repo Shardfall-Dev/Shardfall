@@ -18,7 +18,7 @@ export interface Config {
   authUrl: string;                      // Supabase Auth base, e.g. https://<ref>.supabase.co/auth/v1 (local: http://127.0.0.1:54321/auth/v1)
   authSecretKey: string | null;   // sb_secret_ key: lets the server forward the player's address (Sb-Forwarded-For)
   authAnonKey: string;                  // Supabase publishable / anon key (public by design; sent as the apikey header)
-  authServiceKey: string | null;        // Supabase secret / service_role key — account deletion only; server side only
+  authServiceKey: string | null;        // Supabase secret / service_role key — account deletion and unfinished sign-ups (auth/signup.ts); server side only
   sessionKey: Buffer;                   // 32 bytes: AES-256-GCM key for provider tokens and PKCE verifiers at rest
   cookieSecure: boolean; cookiePrefix: string;
   sessionTtlMs: number; sessionIdleMs: number; recoveryTtlMs: number; reauthWindowMs: number; providerRecheckMs: number; providerGraceMs: number;

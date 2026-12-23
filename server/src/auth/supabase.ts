@@ -3,7 +3,7 @@
    through Supabase Auth's OAuth/OIDC flow with PKCE. Tokens it issues stay on the server (encrypted in game.sessions).
    Endpoints used (Supabase Auth REST API, same for supabase.co projects, the Supabase CLI and the self-hosted image):
      POST /signup, POST /token?grant_type=password|refresh_token|pkce, POST /recover, POST /logout, GET|PUT /user,
-     GET /authorize, GET /user/identities/authorize, DELETE /user/identities/:id, DELETE /admin/users/:id, GET /settings, GET /health
+     GET /authorize, GET /user/identities/authorize, DELETE /user/identities/:id, GET /admin/users, PUT|DELETE /admin/users/:id, GET /settings, GET /health
 
    The player's address (2026-12-16): every call leaves from this server's one address, so Supabase's per-address limits
    (sign-ins 30 per 5 min, token 150 per 5 min) would count the whole realm as one visitor. With SUPABASE_SECRET_KEY set (a new
@@ -17,7 +17,7 @@
 
 export interface AuthUser {
   id: string; email?: string | null; email_confirmed_at?: string | null; created_at?: string;
-  app_metadata?: { provider?: string; providers?: string[] }; user_metadata?: Record<string, unknown>;
+  app_metadata?: { provider?: string; providers?: string[]; signup_held?: boolean }; user_metadata?: Record<string, unknown>;
   identities?: { identity_id?: string; id: string; provider: string; identity_data?: Record<string, unknown> }[];
   factors?: { id: string; factor_type?: string; status?: string; friendly_name?: string }[];   // PL-11-02: MFA factors
 }
@@ -62,8 +62,8 @@ export class SupabaseAuth {
     return data as T;
   }
 
-  signUp(email: string, password: string, redirectTo: string, challenge: string, displayName?: string) {
-    return this.call<any>('/signup', { method: 'POST', query: { redirect_to: redirectTo }, body: { email, password, data: displayName ? { display_name: displayName } : {}, code_challenge: challenge, code_challenge_method: 's256' } });
+  signUp(email: string, password: string, redirectTo: string, challenge: string, data: Record<string, unknown> = {}) {
+    return this.call<any>('/signup', { method: 'POST', query: { redirect_to: redirectTo }, body: { email, password, data, code_challenge: challenge, code_challenge_method: 's256' } });
   }
   signInWithPassword(email: string, password: string) { return this.call<AuthSession>('/token', { method: 'POST', query: { grant_type: 'password' }, body: { email, password } }); }
   refresh(refreshToken: string) { return this.call<AuthSession>('/token', { method: 'POST', query: { grant_type: 'refresh_token' }, body: { refresh_token: refreshToken } }); }
@@ -71,7 +71,7 @@ export class SupabaseAuth {
   recover(email: string, redirectTo: string, challenge: string) { return this.call<unknown>('/recover', { method: 'POST', query: { redirect_to: redirectTo }, body: { email, code_challenge: challenge, code_challenge_method: 's256' } }); }
   logout(accessToken: string, scope: 'local' | 'global' | 'others' = 'local') { return this.call<unknown>('/logout', { method: 'POST', bearer: accessToken, query: { scope } }); }
   getUser(accessToken: string) { return this.call<AuthUser>('/user', { bearer: accessToken }); }
-  updateUser(accessToken: string, attrs: { password?: string; email?: string }, redirectTo?: string) { return this.call<AuthUser>('/user', { method: 'PUT', bearer: accessToken, body: attrs, query: { redirect_to: redirectTo } }); }
+  updateUser(accessToken: string, attrs: { password?: string; email?: string; data?: Record<string, unknown> }, redirectTo?: string) { return this.call<AuthUser>('/user', { method: 'PUT', bearer: accessToken, body: attrs, query: { redirect_to: redirectTo } }); }
   /* the provider sign-in URL the browser is sent to (Supabase Auth then redirects to Google / Apple) */
   authorizeUrl(provider: string, redirectTo: string, challenge: string) { return this.url('/authorize', { provider, redirect_to: redirectTo, code_challenge: challenge, code_challenge_method: 's256' }); }
   linkIdentityUrl(accessToken: string, provider: string, redirectTo: string, challenge: string) {
@@ -79,6 +79,13 @@ export class SupabaseAuth {
   }
   unlinkIdentity(accessToken: string, identityId: string) { return this.call<unknown>('/user/identities/' + encodeURIComponent(identityId), { method: 'DELETE', bearer: accessToken }); }
   adminDeleteUser(userId: string) { return this.call<unknown>('/admin/users/' + encodeURIComponent(userId), { method: 'DELETE', service: true }); }
+  get hasServiceKey() { return !!this.serviceKey; }
+  adminUpdateUser(userId: string, attrs: { password?: string; user_metadata?: Record<string, unknown>; app_metadata?: Record<string, unknown> }) { return this.call<AuthUser>('/admin/users/' + encodeURIComponent(userId), { method: 'PUT', service: true, body: attrs }); }
+  /* the filter is a "contains" search, newest first: the exact address is picked out here */
+  async adminFindByEmail(email: string): Promise<AuthUser | null> {
+    const want = email.toLowerCase(), r = await this.call<{ users?: AuthUser[] }>('/admin/users', { service: true, query: { filter: want, page: '1', per_page: '50' } });
+    return (r?.users || []).find(u => (u.email || '').toLowerCase() === want) || null;
+  }
   /* PL-11-02: multi-factor (TOTP). A session reaches assurance level aal2 by verifying a code of a verified factor; refreshing an
      aal2 session keeps aal2. The factors are listed on GET /user (factors, status 'verified' | 'unverified'). */
   mfaEnroll(accessToken: string, friendlyName: string) {

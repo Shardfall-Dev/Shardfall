@@ -4,6 +4,13 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Sign-up: the person who opens the e-mail chooses the password
+
+- An address that was signed up more than once before it was confirmed now ends on **Choose a new password**: the e-mail is opened, the password is chosen there, and only that one works. Signing up once, or again with the same password, is as it was.
+- The sign-in page says what to do when a confirmation e-mail was opened on another device and the password is not accepted.
+- Uses the `SUPABASE_SERVICE_ROLE_KEY` the realms already have; no new setting, no database change.
+- Tests: `tests/server/signup-password.test.ts`.
+
 ## vNEXT — A phone can open the journal and the skills online
 
 - **Fixed:** online on a phone, tapping the errand line at the top left only said "Not available online yet", and after the first errand nothing opened the journal at all. The line opens the journal now, and stays there (it says Journal) when nothing is tracked. The bar at the bottom has a **Skills** button; all seven buttons fit phones from 360 points wide.

@@ -47,8 +47,8 @@ test('round the game server: a Supabase user made directly gets no account by pa
   await direct(email);
   const r = await login(c, email); assert.equal(r.status, 403); assert.equal(r.json.error.code, 'beta_code_required'); assert.equal(c.cookies.has('sf_session'), false);
   assert.equal((await c.get('/api/realms')).status, 401);
-  await c.post('/api/auth/recover', { email });
-  assert.match((await c.follow((await waitForEmail(email)).link)).url, /auth_error=beta_code_required/); assert.equal((await c.session()).authenticated, false);
+  const reset = uniqueEmail('direct'); await direct(reset); await c.post('/api/auth/recover', { email: reset });   // its own user: a reset link opened soon after the address was confirmed ends the old password (auth/signup.ts)
+  assert.match((await c.follow((await waitForEmail(reset)).link)).url, /auth_error=beta_code_required/); assert.equal((await c.session()).authenticated, false);
   // a provider sign-in: the real start and callback, with Google's answer played by that user's own Supabase session
   const auth = s.app.sessions.auth, real = auth.exchangeCode.bind(auth);
   auth.exchangeCode = async () => auth.signInWithPassword(email, PASSWORD);
