@@ -31,6 +31,7 @@ import type { Db, Tx } from '../db/pool';
 import { tx } from '../db/pool';
 import { assertOwner, type Fence } from './store';
 import { dbJson } from '../db/json';
+import { packItems } from './ledgeritems';
 
 export const GROUND = 'ground';
 export const LEDGER = { requestMin: 16, requestMax: 64, maxItems: 200, recentMs: 10 * 60_000 };
@@ -117,7 +118,7 @@ export const itemMoves = (items: any[], from?: string, to?: string): ItemMove[] 
 
 /* ---------- database ---------- */
 /* the rows, in the caller's transaction. A tx id already in the journal is skipped (a write retried after a commit whose
-   answer was lost), so writing the same entries again is harmless. */
+   answer was lost), so writing the same entries again is harmless. Items are stored short (ledgeritems.ts; read them from game.econ_log). */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /* a name as the op and category columns take it: lower case, digits, _ and . (trapGone → trap_gone), at most max characters */
 export const journalName = (s: string, max: number) => s.replace(/[A-Z]/g, c => '_' + c.toLowerCase()).replace(/[^a-z0-9_.]/g, '_').replace(/^[^a-z]+/, '').slice(0, max) || 'other';
@@ -133,7 +134,7 @@ export async function insertEntries(c: Tx | { query(q: string, v: unknown[]): Pr
         as v(tx, realm, at, op, actor, req, cat, gold, moves, items, detail)
     on conflict (tx_id) do nothing`,
   [list.map(e => e.tx), list.map(e => e.realm), list.map(e => e.at), list.map(e => e.op), list.map(e => e.actor), list.map(e => e.req), list.map(e => e.category),
-    list.map(e => e.gold), list.map(e => dbJson(e.moves)), list.map(e => dbJson(e.items)), list.map(e => dbJson(e.detail))]);
+    list.map(e => e.gold), list.map(e => dbJson(e.moves)), list.map(e => dbJson(packItems(e.items, e.actor))), list.map(e => dbJson(e.detail))]);
 }
 
 /* gold by holder in the database: every character of the realm (deleted ones too, until purged) and the saved ground row */

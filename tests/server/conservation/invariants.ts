@@ -40,7 +40,7 @@ async function places(db: Q, realm: string) {
    pile or a body (or in transit). A creature's corpse is left out, as it is left out of what is held. */
 async function journalGoods(db: Q, realm: string, defs: string[]): Promise<Record<string, number>> {
   const r = (await db.query(`select it->>'def' as def, sum(case when j.op in ('counter.buy', 'loot') then (it->>'qty')::bigint else -(it->>'qty')::bigint end)::bigint as n
-    from game.econ_journal j, jsonb_array_elements(j.items) it
+    from game.econ_log j, jsonb_array_elements(j.items) it
     where j.realm_id = $1 and it->>'def' = any($2::text[])
       and (j.op in ('counter.buy', 'counter.sell') or (j.op = 'loot' and j.detail ? 'npc') or (j.op = 'decay' and (j.detail->>'kind' in ('pile', 'body') or j.detail ? 'inTransit')))
     group by 1`, [realm, defs])).rows;

@@ -273,7 +273,7 @@ export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sess
     schema: { querystring: { type: 'object', additionalProperties: false, properties: { characterId: { type: 'string', format: 'uuid' }, limit: { type: 'string', pattern: '^[1-9][0-9]{0,2}$' } } } } },
   async req => {
     const lim = Math.min(500, Number(req.query.limit) || 100), who = req.query.characterId ? req.query.characterId.toLowerCase() : null;
-    const r = await db.query(`select tx_id, realm_id, at, op, actor, category, gold, items, detail from game.econ_journal
+    const r = await db.query(`select tx_id, realm_id, at, op, actor, category, gold, items, detail from game.econ_log
       where op like 'gm.%' and ($1::uuid is null or actor = $1) order by seq desc limit $2`, [who, lim]);
     await audit(db, req.sess!.account_id, 'gm.commands_read', { rows: r.rowCount });
     return { commands: r.rows.map((x: any) => ({ tx: x.tx_id, realm: x.realm_id, at: x.at, op: x.op, characterId: x.actor, category: x.category, gold: Number(x.gold), items: x.items,
