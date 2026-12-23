@@ -1320,7 +1320,7 @@ const OW_ACTIONS = new Set(['sprint', 'map', 'mapfit', 'mapall', 'scrclose', 'ro
    The click filter below holds every action it does not know, so these never ran online: no ship could be placed, no vendor hired or
    bought from, no book or dye tub opened, and a phone could not speak. A new online-aware button goes here (or into its own set). */
 const OW_PAGE_ACTS = new Set(['padl', 'abbars', 'pf', 'speak', 'ctkind', 'trto', 'skview', 'skgrp', 'bagstyle', 'chardetails', 'csub', 'jtab', 'ipclose', 'ipcmp', 'ipmore', 'kbset', 'kbclear', 'kbreplace', 'qbstart', 'kbcancel', 'kbcat', 'kbsprint', 'kbresetcat', 'kbreset', 'dsread',
-  'dtub', 'bopen', 'bgo', 'dgwear', 'dgoff', 'kopen',   // CRAFT-09: opening a potion keg (the pours and draws are OW_KEG_ACTS)
+  'blessopen', 'dtub', 'bopen', 'bgo', 'dgwear', 'dgoff', 'kopen',   // CRAFT-09: opening a potion keg (the pours and draws are OW_KEG_ACTS)
     // SBX-6: disguise kits (src/disguise-ui.js sends item { op: 'disguise' | 'undisguise' } itself)
     // UOR-1c / UOR-9b: opening a dye tub or a book, turning its pages (the writes are OW_DYEBOOK_ACTS)
   'ship', 'shipbuy', 'shipsell', 'shiptake', 'shipstow',   // UOR-6 step 2
@@ -1755,6 +1755,7 @@ function owCombat(p) {
   if (p.k === 'ignore') { ONW.ignores = owIgnoreList(p.list); if (p.msg) log(p.msg, '#9fd0ff'); if (PANEL === 'menu') renderPanel(true); return; }   // MP-08a
   if (p.k === 'meditate' || p.k === 'learned') return owMedNews(p);   // MP-05-06b: your trance, a scroll learned
   if (p.k === 'disguise') { log(String(p.msg || ''), p.ph === 'on' || p.ph === 'off' || p.ph === 'time' ? '#c8e0ff' : '#ffb070'); if (p.ph === 'on' && P) FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .6 }); try { if (PANEL) renderPanel(); } catch (e) { } return; }   // SBX-6: a disguise put on or lost (the status carries the face)
+  if (p.k === 'bless') { log(String(p.msg || ''), '#c79bff'); try { snd('ui.page'); if (PANEL === 'bless') closePanel(); else if (PANEL) renderPanel(); } catch (e) { } return; }   // the clothing bless deed (SF.BLESS)
   if (p.k === 'dye' || p.k === 'book' || p.k === 'keg') { log(String(p.msg || ''), '#ffe08a'); try { snd('ui.page'); if (PANEL) renderPanel(); } catch (e) { } return; }   // UOR-1c / UOR-9b: a dye tub or a book changed
   if (p.k === 'tome') { log(String(p.msg || ''), '#ffe08a'); try { snd('ui.page'); if (PANEL) renderPanel(); } catch (e) { } return; }   // UOR-1b: a rune tome changed
   if (p.k === 'venom' && t) { t.poison = { tier: p.tier }; floater(t.x, t.y, 'poisoned', '#5bd65b'); return; }
@@ -1936,10 +1937,11 @@ function owKegAct(a, d) {
   if (a === 'kfill') { const it = owSidOf(d.p); return void (it ? owItemCmd('kegfill', { item: it, into: keg }) : log('That is not in your pack.', '#ffb070')); }
   owItemCmd('kegdraw', { item: keg, qty: Math.max(1, Math.min(100, +d.q || 1)) });
 }
-const OW_DYEBOOK_ACTS = new Set(['dpour', 'ddye', 'dwash', 'bsave', 'btitle', 'bsign']);
+const OW_DYEBOOK_ACTS = new Set(['dpour', 'ddye', 'dwash', 'bsave', 'btitle', 'bsign', 'blessdo']);
 function owDyeBookAct(a, d) {
   const val = id => { const el = document.getElementById(id); return el ? String(el.value).slice(0, 2000) : ''; };
   if (a === 'dpour' || a === 'ddye') { const tub = owSidOf(d.u), it = owSidOf(a === 'dpour' ? d.p : d.t); if (!tub || !it) return log('That is not in your pack.', '#ffb070'); return void owItemCmd(a === 'dpour' ? 'dyepour' : 'dye', { item: it, into: tub }); }
+  if (a === 'blessdo') { if (!blessSure(d)) return; const deed = owSidOf(d.u), it = owSidOf(d.t); if (!deed || !it) return log('That is not in your pack.', '#ffb070'); return void owItemCmd('bless', { item: deed, into: it }); }
   if (a === 'dwash') { const it = owSidOf(d.t); return void (it && owItemCmd('undye', { item: it })); }
   const b = P.pack.items.find(i => i.uid === BK.uid && i.id === 'book'), sid = b && b.sid; if (!sid) return log('Your book is not in your pack.', '#ffb070');
   if (a === 'btitle') return void owItemCmd('booktitle', { item: sid, text: val('booktitle') });

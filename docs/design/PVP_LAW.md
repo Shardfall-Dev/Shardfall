@@ -22,7 +22,7 @@ page (`SIM.newLaw` in `src/world.js` is it) and by the server (`server/src/world
 | Counts | each count is short-term for 8 hours and long-term for 40 hours **of play** (they decay only while the character is in the world) | `shortDecay`, `longDecay` |
 | Red | 5 or more long-term counts | `DEFAULTS.red` 5 |
 | Murderer's penalty | dying with 5 or more short-term counts costs 10 % of every skill and stat when restored to life, 2.5 % more per count above five, at most 20 %; no stat below 10 | `statLoss`, `applyStatLoss` |
-| Full loot | anyone may open and take from another character's body | server `bodyRefusal` |
+| Full loot | anyone may open and take from another character's body; blessed clothing never lies on it (`docs/design/BLESS_DEED.md`) | server `bodyRefusal` |
 | Loot rights | taking from an innocent's body in its first 90 seconds (not your own) is a crime; after that it is open to all (the game's loot-rights window, `SF.LOOT_RIGHTS`) | `SF.lootStatus` |
 | Greenhand | harms no player and is harmed by none; may not loot where it would be a crime | `shared/greenhand.js` |
 | Lingering after logout | the 5-minute linger (`docs/server/LOGOUT.md`) leaves the character in the world: attackable by players under exactly these rules (an innocent who lingers is still an innocent) | the world treats it as any character |

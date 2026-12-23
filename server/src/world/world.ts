@@ -1658,7 +1658,7 @@ export class World {
     if (!kept) {
       const BBd = this.bannerBooks.get(a.realmId), bs = BBd?.sideOf(a.characterId) ?? null, nowMs = BBd ? BBd.now() : Date.now();   // BW-08: one's own sworn pieces stay with a member of their side
       const corpse = this.SF.deathTransaction(a.ch, this.now, { x: a.s.x, y: a.s.y }, bs ? (it: any) => BN.swornKept(it, a.characterId, bs, nowMs) : undefined);
-      const body = this.addRemains(a.realmId, { name: a.info.name + "'s body", items: corpse.items, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, life: this.SF.CORPSE_LIFE, owner: a.characterId, ownerName: a.info.name, killer: killerOf(by), fig: { b: a.info.body, ap: a.info.appearance, eq: a.info.equip } });   // MP-05-08d: Forensic Evaluation names who did it
+      const body = this.addRemains(a.realmId, { name: a.info.name + "'s body", items: corpse.items, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, life: this.SF.CORPSE_LIFE, owner: a.characterId, ownerName: a.info.name, killer: killerOf(by), fig: { b: a.info.body, ap: a.info.appearance, eq: Object.fromEntries(Object.entries(a.info.equip || {}).filter(([s]) => !(a.ch.equip[s] && a.ch.equip[s].blessed))) } });   // blessed clothes are not on the body   // MP-05-08d: Forensic Evaluation names who did it
       if (corpse.worn) { body.worn = {}; for (const s in corpse.worn) { const it = body.cont.items.find((i: any) => i.uid === corpse.worn[s]); if (it) body.worn[s] = it.sid; } }   // its owner puts these back on ('take')
       body.at = this.now; body.noto = a.noto || 'innocent';   // PvP: an innocent's body is criminal to loot for SF.LOOT_RIGHTS s (SF.lootStatus, as offline)
       this.inTransit(a.characterId, body.cont.items);   // MP-02-03: the character's until its death is written
@@ -2232,6 +2232,18 @@ export class World {
     this.useUp(a, it); r.book.spells = (r.book.spells || []).concat(r.sp.id).sort();
     this.inventoryChanged(a, true);
     this.sink(a, 'combat', { k: 'learned', id: r.sp.id, msg: `${r.sp.n} is written into your spellbook.` });
+    return null;
+  }
+  /* the clothing bless deed (src/furniture.js SF.BLESS; docs/design/BLESS_DEED.md): the deed is used up and the piece (carried or worn)
+     blessed in one command, so World.command undoes both and the character's one write saves both with the journal row (item.bless,
+     detail.blessed: the piece). The page hears combat { k: 'bless', msg } and the inventory. */
+  private blessOp(a: Actor, sid?: string, into?: string): string | null {
+    const SF = this.SF, ch = a.ch, deed = sid ? ch.pack.items.find((i: any) => i.sid === sid) : null;
+    const worn = into ? Object.values(ch.equip).find((i: any) => i && i.sid === into) : null, it: any = worn || (into ? ch.pack.items.find((i: any) => i.sid === into) : null);
+    const name = it && SF.itemName(it), r = SF.BLESS.apply(ch.pack, deed, it); if (!r.ok) return r.reason;
+    this.moved.push({ sid: deed.sid, def: deed.id, qty: 1, from: a.characterId });
+    this.inventoryChanged(a, true, !!worn);
+    this.sink(a, 'combat', { k: 'bless', msg: `The deed crumbles. Blessed: ${name}.` });
     return null;
   }
   /* UOR-1c, dye tubs (src/dyebooks.js SF.DYE): a pot of dye poured into a tub is used up (journaled like a potion used, no gold),
@@ -5718,8 +5730,8 @@ export class World {
     const why = this.itemOp(characterId, cmd);
     /* only what crosses the character's edge (a drop, a take) is journaled: equip, split and merge move nothing economic */
     const ground = cmd.op === 'drop' || cmd.op === 'take' || cmd.op === 'takeall' || cmd.op === 'stow';   // UOR-6: into a ship's hold
-    if ((cmd.op === 'use' || cmd.op === 'learn' || cmd.op.startsWith('tome') || cmd.op === 'dyepour' || cmd.op === 'disguise') && this.invSeq !== seq && this.moved.length) {   // MP-05-03: what was used up leaves the economy (no gold); MP-05-06b: a scroll learned; UOR-1b: a rune into or out of a tome, scrolls bound in as charges
-      this.ledger.character(characterId, { realm: a.realmId, op: 'item.' + cmd.op, moves: {}, items: this.moved, detail: cmd.on !== undefined ? { on: cmd.on } : {} });
+    if ((cmd.op === 'use' || cmd.op === 'learn' || cmd.op.startsWith('tome') || cmd.op === 'dyepour' || cmd.op === 'bless' || cmd.op === 'disguise') && this.invSeq !== seq && this.moved.length) {   // MP-05-03: what was used up leaves the economy (no gold); MP-05-06b: a scroll learned; UOR-1b: a rune into or out of a tome, scrolls bound in as charges
+      this.ledger.character(characterId, { realm: a.realmId, op: 'item.' + cmd.op, moves: {}, items: this.moved, detail: cmd.on !== undefined ? { on: cmd.on } : cmd.op === 'bless' ? { blessed: cmd.into } : {} });
     } else if (ground && this.invSeq !== seq) {
       const d = goldOf(this.SF, a.ch) - g0;
       const r = cmd.op !== 'drop' && cmd.from !== undefined ? this.remains.get(cmd.from) : undefined;
@@ -5749,6 +5761,7 @@ export class World {
       case 'dig': return this.beginDig(a, cmd.item);       // MP-05-09f: digging at a decoded map's spot
       case 'carve': return this.beginCarve(a, cmd.from);   // MP-05-04b: carving a creature's remains
       case 'learn': return this.learnScroll(a, cmd.item);  // MP-05-06b: a spell scroll into the spellbook
+      case 'bless': return this.blessOp(a, cmd.item, cmd.into);   // the clothing bless deed
       case 'dyepour': case 'dye': case 'undye': return this.dyeOp(a, cmd.op, cmd.item, cmd.into);   // UOR-1c: dye tubs
       case 'kegfill': case 'kegdraw': return this.kegOp(a, cmd.op, cmd.item, cmd.into, cmd.qty);   // CRAFT-09: potion kegs
       case 'disguise': case 'undisguise': return this.disguiseOp(a, cmd.op, cmd.item);   // SBX-6: disguise kits

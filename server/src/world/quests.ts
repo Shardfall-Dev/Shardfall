@@ -200,7 +200,7 @@ export const questsAt = (B: QuestBook, post: { role: string; town: string | null
 
 /* game.js dlvOk / dlvCount: the pieces that count for a delivery */
 function dlvOk(SF: any, v: Deliver, q: QState, it: any) {
-  return it.id === v.id && (!v.mat || SF.matOf(it) === v.mat) && !(v.fresh && it.starter) && !(v.own && (q.own || []).length && !q.own!.includes(it.sid));
+  return it.id === v.id && !it.blessed && (!v.mat || SF.matOf(it) === v.mat) && !(v.fresh && it.starter) && !(v.own && (q.own || []).length && !q.own!.includes(it.sid));
 }
 const dlvCount = (SF: any, ch: any, v: Deliver, q: QState) => ch.pack.items.reduce((a: number, it: any) => a + (dlvOk(SF, v, q, it) ? it.qty : 0), 0);
 

@@ -4,6 +4,14 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — The clothing bless deed
+
+- **A new very rare find:** a deed that blesses one piece of clothing. The deed is used up, and the piece stays with you when you die, worn or in your backpack. No thief can take it, and it stays blessed when you trade it.
+- Clothing only: cloth clothes (rare colours and named cloaks too), shoes, boots and belts. Never armour, weapons, jewellery or clothes that hold a spell. The deed can be traded, and until it is used it can be looted and stolen.
+- It drops from strong creatures, chests and hoards, bandits and footpads, and the Crimson Tithe: about 47 a month over a full realm.
+- Online the deed and the piece change in one saved step, so a crash or a dropped line can neither double nor lose either. Old saves load as before.
+- Backpack icons v1.0.15. Design: `docs/design/BLESS_DEED.md`. Tests: `tests/server/unit/bless-deed.test.ts`, `tests/server/bless-deed.test.ts`, `tests/death-smoke/run.py`.
+
 ## vNEXT — Rare finds and robbed carts are on
 
 - **Rare finds:** creatures, deep chests and dug treasure can now hold a rare, very rare or ultra rare find: house decorations, clothes in colours no dyer has, and named cloaks. They are for show only, with no stats, and no merchant buys them. About one rare in 3 hours of fighting, one very rare in 35 and one ultra in 700 (`SF.RARES.DROPS`, `docs/design/RARE_DROPS_PLAN.md` §11). They replace the old rare rolls, online and offline; rares already owned stay as they are.

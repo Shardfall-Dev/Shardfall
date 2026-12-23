@@ -104,6 +104,7 @@ function itemTip(it, o) {
   for (const [k, v, c] of tipLines(it)) h += `<span>${esc(k)}</span><span class="${c || ''}">${esc(v)}</span>`;
   h += '</div>'; if (d && d.flavor) h += `<div class="note" style="margin-top:4px;font-style:italic">${esc(d.flavor)}</div>`;   // a keepsake's line (Hearthwake)
   if (it.rhue) h += '<div class="note" style="margin-top:4px;font-style:italic">A colour no dyer can make. It never wears out. (A rare: never made, never sold by a keeper.)</div>';
+  if (it.blessed === true) h += `<div class="note blessed" style="margin-top:4px">${esc(SF.BLESS.LINE)}</div>`;
   { const f = SF.RARES.DROPS.foundLine(it); if (f) h += `<div class="note foundby" style="margin-top:4px">${esc(f)}</div>`; }
   if (o.compare !== false) h += compareLines(it);
   return h;
@@ -337,6 +338,7 @@ function openCtx(src, x, y) {
   if (k === 'pack') { if (d.slot) b += btn('equip', 'Equip', { u: it.uid }); if (d.use === 'consume' || d.use === 'eat') b += btn('useitem', d.use === 'eat' ? 'Eat' : 'Use', d.use === 'eat' ? { id: it.id, u: it.uid } : { id: it.id });
     if ((d.deed || d.survey) && typeof hsBagBtn === 'function') b += hsBagBtn(it);   // MP-08h-02
     if (d.vendor && typeof vnBagBtn === 'function') b += vnBagBtn(it);   // UOR-4a
+    if (it.id === SF.BLESS.DEED) b += dyebooksItemActions(it);
     if (d.stack && it.qty > 1) b += btn('split', 'Split half', { u: it.uid, q: Math.floor(it.qty / 2) }) + btn('split', 'Split off 1', { u: it.uid, q: 1 });
     if (d.stack && P.pack.items.some(o => o !== it && SF.canStack(o, it))) b += btn('mergekind', 'Merge stacks', { u: it.uid }); }
   else b += btn('uneq', 'Remove', { s: v });

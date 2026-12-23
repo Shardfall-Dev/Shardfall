@@ -580,7 +580,7 @@ EQ.ARMOR_SUBS = ['Cloth', 'Leather', 'Studded leather', 'Bone', 'Ringmail', 'Cha
 SF.deathTransaction = (ch, now, pos, kept) => {
   const corpse = SF.newContainer('corpse', ch.id); corpse.pos = pos; corpse.diedAt = now; corpse.expires = now + SF.CORPSE_LIFE; corpse.name = ch.name;
   const keep = [], stays = it => !SF.ITEMS[it.id].trade || it.blessed || (typeof kept === 'function' && kept(it));
-  for (const it of ch.pack.items) (stays(it) ? keep : corpse.items).push(it);      // future: blessed items stay
+  for (const it of ch.pack.items) (stays(it) ? keep : corpse.items).push(it);      // blessed clothes stay (src/furniture.js SF.BLESS)
   for (const s of Object.keys(ch.equip)) { const it = ch.equip[s]; if (!it) continue; if (!stays(it)) { corpse.items.push(it); (corpse.worn || (corpse.worn = {}))[s] = it.uid; ch.equip[s] = null; } }
   ch.pack.items = keep; ch.pack.ver++;
   if (!keep.some(i => i.id === 'garment') && !(ch.equip.tunic && ch.equip.tunic.id === 'garment')) { if (!ch.equip.tunic) ch.equip.tunic = SF.newItem('garment', 1); else keep.push(SF.newItem('garment', 1)); }

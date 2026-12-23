@@ -341,6 +341,7 @@ set false, every kill, chest and hoard rolls `SF.RARES.CH` again, with the same 
   and the icon it stands still. A find is `cape~id`, kept by the same rules as the coloured cloths. Every ultra has one source, but the emberlit
   cloak (Wyrmhold and daemons) and the four of chests, hoards and strong creatures. Each region has an old watch cloak. Hoods and robes are
   not made: their sheets hold the whole body, so a hem or see-through cloth would take the wearer with it.
+- **The clothing bless deed.** One very rare that is used, not shown (`SF.BLESS`, `docs/design/BLESS_DEED.md`), in three pools: `ANY`, criminals and the Tithe.
 - **Changing it.** `BANDS`, `BOSS`, `DEPTH`, `REGION`, `CHEST`, `TMAP` and `CAMP` hold the chances; a row of `MORE` holds a find's tier and
   place. Then run `node tools/economy/rares_supply.js`.
 

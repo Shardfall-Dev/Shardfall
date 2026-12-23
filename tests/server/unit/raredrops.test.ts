@@ -118,7 +118,7 @@ test('stage 3\'s finds: furniture with art and one place each, and nothing hands
     assert.ok(pool.includes(id) && D.grade(id) === g, id); assert.ok(!seen.has(n), n + ' is one thing'); seen.add(n);
     assert.ok(!DEN.includes(id) && !Object.values(RA.POOL).some((l: any) => l.includes(id)), id + ' is in no live pool');
   }
-  assert.deepEqual([ANY.filter(id => !id.includes('~')).length, D.grade('rare_wyrm_eggs'), ANY.includes('rare_wyrm_eggs')], [DEN.length + RA.MORE.filter((r: any) => r[4].startsWith('den:') && r[3] < 3).length, 3, false]);
+  assert.deepEqual([ANY.filter(id => !id.includes('~') && id !== SF.BLESS.DEED).length, D.grade('rare_wyrm_eggs'), ANY.includes('rare_wyrm_eggs')], [DEN.length + RA.MORE.filter((r: any) => r[4].startsWith('den:') && r[3] < 3).length, 3, false]);
   assert.deepEqual(Object.keys(D.FAMILY).filter(f => !Object.values(pop.species).some((s: any) => s.f === f)), [], 'every family is one the world has');
 });
 
