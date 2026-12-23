@@ -365,17 +365,30 @@ or anything with a stat, recipe or price. Its other limits are listed as blocker
 The realm's size, kills and chest counts are guesses (`REALM` in the tool). The limits of 400 and 60 a month for rare and very rare are
 twice §3.3's estimates; only the ultra's 5 comes from the plan.
 
+### What a find does as it drops
+
+Built 2026-12-23, all of it idle while `ON` is false (`server/src/world/rarefinds.ts`; offline `rareFound` in `src/game.js`).
+
+- **Dry spawners.** After a very rare or ultra find the creature's spawner gives neither for 2 hours, and half the rares for 30 minutes. This is
+  kept in memory only: a restart, or reloading the offline game, makes every spawner fresh.
+- **Found by.** A very rare or ultra item carries `found` { by, at, on, no }, written once at the drop: "Found by Mira in Wyrmhold, 23 December
+  2026. The 3rd ever found." The place is the dungeon, or the wilds near the closest town. `no` is an ultra's number on the realm, online only.
+  No command writes it, and a character's stored item with a made-up line is refused.
+- **Journal.** Each find is a row `rare.drop`: find, tier, source, spawner, creature, place, finder. The realm numbers are counted back from
+  these rows at boot, so a find lost in a crash does not use up its number. Ultras per week: count the rows with `tier` 3.
+- **Colours.** Orange, violet and a softly shimmering gold on the item's name, with the tier in words under it. The rares that are live today
+  show "Rare" too.
+- **Wiki.** `rare-finds.html` is written from these tables and marks itself "coming soon" until `ON` is true.
+
 ### Before it can be switched on
 
 1. Nothing in the tables: the gate has no blockers since stage 5.
-2. The spawner's dry time in the callers (`DROPS.dried`, `DROPS.dryOf`). Until then no spawner dries.
-3. The tier's colour in the tooltip, the "found by" line, the `rare.drop` journal row, the wiki page.
-4. A camp's chance and pool, budgeted in the gate.
-5. A cap on the walking figure is drawn undyed, whatever its colour (the paper doll shows it right). Any dyed cap has this today.
+2. A camp's chance and pool, budgeted in the gate. Not needed for the rest: a camp gives nothing until it has one.
+3. A cap on the walking figure is drawn undyed, whatever its colour (the paper doll shows it right). Any dyed cap has this today.
 
 ### Asmax decides
 
-- **When it goes on.** Recommended: once 2 and 3 above are built.
+- **When it goes on.** What the callers needed is built (below).
 - **Boss ultras** at 0.1 %, taken for now.
 - **Hearthwake's 0.8 %.** It is live and generous beside everything here. Left as it is this winter; recommended lower for the next.
 - **Camps.** What chance a wild camp's find gets. It is 0 until then.

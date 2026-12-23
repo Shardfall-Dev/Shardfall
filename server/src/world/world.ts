@@ -46,6 +46,7 @@ import { Purses, PURSES } from './purses';   // D-03
 import { Market } from './market';   // MP-04-01
 import { buy, buyDeed, isDeedBuy, sell, sellPrice, deposit, depositGold, depositWorn, withdraw, writeNote, cashNote, stockOf, offersFor, lessonsFor, train, repairAt, type EconomyData, type Post, type Keeper, type Result } from './economy';
 import { GROUND, goldOf, goldIn, itemMoves, type Ledger, type ItemMove, type Category } from './ledger';
+import { RareFinds } from './rarefinds';
 import { COAT, refuseCoat, coat, bladeVenom, type CoatTask } from './venom';
 import { GATHER, EXHAUSTED, isBankDry, Nodes, spotAt, reachOf, refuseStart, refuseSurvey, resolve, survey, type ResourceData, type Spot, type Outcome, type SeaCtx, type DeepNews } from './gather';
 import DS = require('../../../shared/deepsea');   // UOR-6d deep-sea fishing
@@ -533,6 +534,8 @@ export class World {
   onGroundSink: (s: GroundSink) => void = () => {};
   /* MP-02-04: the economy journal (server/src/world/ledger.ts). Set by the app when a living world runs; null: nothing is recorded */
   ledger: Ledger | null = null;
+  get raresOn(): boolean { return !!(this.SF && this.SF.RARES.DROPS.ON); }
+  readonly rares = new RareFinds();   // rarefinds.ts: dry spawners, found-by lines, the rare.drop rows (SF.RARES.DROPS, off)
   watch: SuspicionWatch | null = null;   // PL-03-06: the suspicious-activity log (gm/watch.ts): skill gains and movement intents
   private invSeq = 0;                 // counts inventoryChanged calls: did a command change anything
   private moved: ItemMove[] = [];     // the items the command being applied moved (filled by drop and take)
@@ -1314,7 +1317,7 @@ export class World {
     const x = c.s.x, y = c.s.y, sect = c.s.sect, d = c.d, type = c.type;
     const drill = c.practice;
     const killed = p.hurt(c, r.hit ? r.dmg : 0, a);
-    if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name, !!drill, a, c.bag); }
+    if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name, !!drill, a, c.bag, c.sp); }
     /* MP-05-10 (game.js killMon): your own weapon's killing blow on your own practice creature counts for its drill; a pet's, a
        spell's or a bleed's kill, or one on someone else's drill, teaches nothing here. Hearthwake: any other creature your own
        weapon puts down is a kill too (practice null), as offline, for Rest for the Restless */
@@ -1438,7 +1441,7 @@ export class World {
     if (hpAfter <= 0) this.event(c.realmId, c.s.x, c.s.y, { k: 'death', t: c.nid, by: a ? a.nid : undefined, name: c.d.n });
     const x = c.s.x, y = c.s.y, sect = c.s.sect, d = c.d, type = c.type;
     const killed = p.hurt(c, v, a || { nid: 0, s: c.s, speed: 0, ghost: true });
-    if (killed) { if (a && a.armed === c.nid) a.armed = 0; this.creatureRemains(c.realmId, type, d, x, y, sect, a ? a.info.name : 'bleeding', !!c.practice, a || undefined, c.bag); }
+    if (killed) { if (a && a.armed === c.nid) a.armed = 0; this.creatureRemains(c.realmId, type, d, x, y, sect, a ? a.info.name : 'bleeding', !!c.practice, a || undefined, c.bag, c.sp); }
   }
   /* bleed ticks (SF.PROC.bleedDue): whole points every SF.PROC.BLEED_TICK s, from the character who opened the wound */
   private procStep() {
@@ -1844,7 +1847,7 @@ export class World {
     if (hpAfter <= 0) this.event(a.realmId, c.s.x, c.s.y, { k: 'death', t: c.nid, by: a.nid, name: c.d.n });
     const x = c.s.x, y = c.s.y, sect = c.s.sect, d = c.d, type = c.type;
     const killed = p.hurt(c, v, a);   // even 0 provokes it, as a blow does
-    if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name, !!c.practice, a, c.bag); }
+    if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name, !!c.practice, a, c.bag, c.sp); }
     const dr = c.practice; if (killed && dr && dr.owner === a.characterId) this.questHappened(a, { type: 'kill', mon: type, practice: dr.key, wskill: '', ranged: true });   // MP-05-10c: a spell counts for the beacon's crab (no melee drill takes it)
   }
   /* ---------- MP-05-06b: poison and cures ----------
@@ -4850,7 +4853,7 @@ export class World {
     this.event(t.realmId, t.s.x, t.s.y, { k: r.hit ? 'hit' : 'miss', a: pc.nid, t: t.nid, dmg: v, ward: ward || undefined, hp: hpAfter, max: t.max, spell: r.spell || undefined, resisted: r.resisted || undefined });
     if (r.hit && hpAfter <= 0) this.event(t.realmId, t.s.x, t.s.y, { k: 'death', t: t.nid, by: pc.nid, name: t.d.n });
     const x = t.s.x, y = t.s.y, sect = t.s.sect, d = t.d, type = t.type;
-    if (p.hurt(t, r.hit ? v : 0, pc as unknown as PlayerView)) { const o = this.actors.get(pc.pet!.owner); if (o && o.armed === t.nid) o.armed = 0; this.creatureRemains(t.realmId, type, d, x, y, sect, pc.pet!.ownerName, !!t.practice, o, t.bag); }
+    if (p.hurt(t, r.hit ? v : 0, pc as unknown as PlayerView)) { const o = this.actors.get(pc.pet!.owner); if (o && o.armed === t.nid) o.armed = 0; this.creatureRemains(t.realmId, type, d, x, y, sect, pc.pet!.ownerName, !!t.practice, o, t.bag, t.sp); }
     return r.hit ? v : 0;
   }
   /* ---------- MP-05-06b: the summons (conjure.ts; magic.js summonAt, summonTarget, summonTick, summonMelee, summonRanged, banish) ----------
@@ -5356,12 +5359,14 @@ export class World {
     this.remains.set(r.nid, r); this.place(r); return r;
   }
   private rareWho(a: Actor) { return GH.active(a.gh) ? 'greenhand' as const : 'player' as const; }   // who a rare find would go to (SF.RARES.DROPS, off)
-  private creatureRemains(realmId: string, type: string, d: any, x: number, y: number, sect: number, killer: string, drill = false, by?: Actor, bag?: Bag): Remains {
+  private creatureRemains(realmId: string, type: string, d: any, x: number, y: number, sect: number, killer: string, drill = false, by?: Actor, bag?: Bag, sp?: { key: string }): Remains {
     if (d.gmEv && !d.gmLoot) drill = true;   // SBX-8: an event's creature drops nothing unless an admin raised it with its loot
-    const items = drill ? [] : rollLoot(this.SF, d, this.crng, bag ? bag.items : undefined, { type, winter: this.hearthwakeOn(), who: by ? this.rareWho(by) : '', x, y });   // MP-05-08b: a pack that was snooped or robbed is what the body holds (game.js killMon m.pack2): nothing stolen comes back   // MP-05-10: a practice creature leaves an empty body (game.js killMon: kills that give no credit must not farm loot)
+    const roll: Parameters<typeof rollLoot>[4] & object = { type, winter: this.hearthwakeOn(), who: by ? this.rareWho(by) : '', x, y, dry: this.rares.dry(this.SF, sp, this.now) };
+    const items = drill ? [] : rollLoot(this.SF, d, this.crng, bag ? bag.items : undefined, roll);   // MP-05-08b: a pack that was snooped or robbed is what the body holds (game.js killMon m.pack2): nothing stolen comes back   // MP-05-10: a practice creature leaves an empty body (game.js killMon: kills that give no credit must not farm loot)
     if (!drill) { if (this.cemeterySpawners(realmId, type).some(s => Math.hypot(s.x - x, s.y - y) <= s.r + 8)) items.push(...cemeteryLoot(this.SF, type, this.crng as () => number)); }   // a town cemetery's first loot (game.js cemLoot): a creature of a cemetery spawner, near it, as offline's m.sp.cem
     const lvl = !drill && this.res && this.terrain ? creatureMap(d, this.crng) : 0; if (lvl) { const m = this.mapMaker(realmId, this.crng)(lvl); if (m) { items.push(m); this.stats.mapsDropped++; } }   // MP-05-09f: game.js killMon's treasure maps
     const r = this.addRemains(realmId, { name: d.n + ' remains', items, x, y, sect, life: d.boss ? ITEMS.bossCorpseLife : ITEMS.corpseLife, mon: type, killer });
+    if (roll.find && by) this.rares.found(this.SF, realmId, roll.find, { by: { characterId: by.characterId, name: by.info.name }, source: 'kill', remains: r.id, x, y, mon: type, spawner: sp }, this.now, this.ledger);
     if (d.gmEv && !d.gmLoot) r.carved = true;   // SBX-8: nor hides or meat from an event creature raised without its loot
     if (by) { r.kc = by.characterId; r.kg = GH.active(by.gh); r.at = this.now; }   // the Greenhand loot rules (lootRefusal): whose kill, and when
     if (this.ledger && items.length) { const g = goldIn(items), ev = d.gmEv ? { event: d.gmEv, gm: d.gmBy } : {}; this.ledger.ground(realmId, { op: 'loot', category: d.gmEv ? 'gm_event' : 'loot', gold: g, moves: { [GROUND]: g }, items: itemMoves(items, undefined, r.id), detail: Object.assign({ remains: r.id, mon: type, killer }, ev) }); }   // SBX-8: an event creature's loot is the event's (gm_event)   // a source, written with the ground row that first holds it
@@ -6323,6 +6328,7 @@ export class World {
     const items = c.treasure ? treasureLoot(this.SF, c.treasure, this.rng, map, this.rareWho(a)) : chestLoot(this.SF, c.tier, this.rng, map, this.rareWho(a));   // MP-05-09f: game.js treasureLoot, and the maps chests hold
     const r = this.addRemains(a.realmId, { name: c.treasure ? 'treasure chest' : 'chest', items, x: c.x + .5, y: c.y + .5, sect: 0, life: CHEST.life, chest: chestKey(c.x, c.y) });
     if (!r.chest) { this.removeRemains(r); return; }   // never: the chest was checked shut a moment ago
+    this.rares.found(this.SF, a.realmId, items.find((i: any) => this.SF.RARES.is(i)), { by: { characterId: a.characterId, name: a.info.name }, source: c.treasure ? 'treasure' : 'chest', remains: r.id, x: c.x, y: c.y }, this.now, this.ledger);
     this.stats.chestsOpened++; this.stats.mapsDropped += items.filter((i: any) => i.id === 'tmap').length;
     if (this.ledger && items.length) { const g = goldIn(items); this.ledger.ground(a.realmId, { op: 'loot', category: 'loot', gold: g, moves: { [GROUND]: g }, items: itemMoves(items, undefined, r.id), detail: Object.assign({ remains: r.id, chest: r.chest, tier: c.tier }, c.treasure ? { treasure: c.treasure } : {}) }); }   // a source, written with the ground row that first holds it
     c.unsealed = 0;

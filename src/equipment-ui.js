@@ -98,11 +98,13 @@ function compareLines(it) {
 }
 function itemTip(it, o) {
   o = o || {}; const d = SF.ITEMS[it.id]; const title = (it.qty > 1 ? it.qty + ' × ' : '') + (d && (d.fam || it.quality === 'exceptional') ? EQ.fullName(it) : SF.itemName(it));
-  const cls = it.quality === 'exceptional' ? 'q-exc' : it.rhue || (d && d.rare) ? 'q-rare' : '';
-  let h = `<div class="baghead">${bagIcon(it, o.icon || 48)}<span class="tiptitle ${cls}">${esc(title)}</span></div><div class="tipkv">`;
+  const rg = SF.RARES.DROPS.grade(it);   // a rare's tier: its name's colour, and in words under it
+  const cls = rg ? ['', 'q-rare', 'q-vrare', 'q-urare'][rg] : it.quality === 'exceptional' ? 'q-exc' : d && d.rare ? 'q-rare' : '';
+  let h = `<div class="baghead">${bagIcon(it, o.icon || 48)}<span class="tiptitle ${cls}">${esc(title)}</span></div>${rg ? `<div class="note tier">${esc(SF.RARES.DROPS.gradeName(it))}</div>` : ''}<div class="tipkv">`;
   for (const [k, v, c] of tipLines(it)) h += `<span>${esc(k)}</span><span class="${c || ''}">${esc(v)}</span>`;
   h += '</div>'; if (d && d.flavor) h += `<div class="note" style="margin-top:4px;font-style:italic">${esc(d.flavor)}</div>`;   // a keepsake's line (Hearthwake)
   if (it.rhue) h += '<div class="note" style="margin-top:4px;font-style:italic">A colour no dyer can make. It never wears out. (A rare: never made, never sold by a keeper.)</div>';
+  { const f = SF.RARES.DROPS.foundLine(it); if (f) h += `<div class="note foundby" style="margin-top:4px">${esc(f)}</div>`; }
   if (o.compare !== false) h += compareLines(it);
   return h;
 }

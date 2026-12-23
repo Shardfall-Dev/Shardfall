@@ -576,6 +576,34 @@ D.roll = (src, ctx, rng) => D.take(D.offer(src, ctx, rng));
 /* a spawner after giving a find of tier g at `now` (seconds): what to keep for it, and how that reads later (ctx.dry) */
 D.dried = (g, now) => (g >= 2 ? { high: now + D.DRY.high, half: now + D.DRY.half } : null);
 D.dryOf = (rec, now) => ({ high: !!rec && now < rec.high, half: !!rec && now < rec.half });
+/* a find's own id, as the tables write it: a coloured piece of cloth is piece~hue */
+D.idOf = it => (it && it.rhue ? it.id + '~' + it.rhue : it ? it.id : null);
+/* where a find was made, as its line says it: a dungeon by name, else the wilds of the nearest town */
+D.PLACES = { bell: 'the Sunken Bell', deep: 'Hollowdeep', keep: "Liar's Keep", maw: 'the Gilt Maw', crypt: 'Sorrowstone', wyrm: 'Wyrmhold',
+  quay: 'Saltmarsh Quay', camp: 'Ashfen', mynoc: 'Mynoc', vespar: 'Vespar', skara: 'Brackenwold', moonglen: 'Moonglen', southwatch: 'Southwatch', abeerdoom: 'Abeerdoom' };
+D.placeName = (x, y) => { const p = D.place(x, y); return p.dungeon ? D.PLACES[p.dungeon] : p.region ? 'the wilds near ' + D.PLACES[p.region] : 'Anniabreen'; };
+/* who found it (§5.2): a very rare or ultra rare item carries `found` { by, at, on: 'YYYY-MM-DD', no? }, written once as it drops and never
+   again; no is how many of that ultra the realm has ever given, this one counted (online only). A plain rare carries nothing. */
+D.sign = (it, by, x, y, day, no) => {
+  const g = D.grade(it); if (g < 2 || it.found || typeof by !== 'string' || !by) return it;
+  it.found = { by: by.slice(0, 40), at: D.placeName(x, y), on: day }; if (g === 3 && Number.isSafeInteger(no) && no > 0) it.found.no = no; return it;
+};
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const nth = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+/* why a stored `found` cannot be, or null (shared/game-rules-adapter.js checkStoredItem) */
+D.foundFault = it => {
+  const f = it.found; if (f === undefined) return null; const bad = 'bad found line';
+  if (!f || typeof f !== 'object' || Array.isArray(f) || Object.keys(f).some(k => !['by', 'at', 'on', 'no'].includes(k))) return bad;
+  const g = D.grade(it), m = typeof f.on === 'string' ? /^\d{4}-(\d\d)-(\d\d)$/.exec(f.on) : null;
+  if (g < 2 || typeof f.by !== 'string' || !f.by || f.by.length > 40 || typeof f.at !== 'string' || !f.at || f.at.length > 60) return bad;
+  if (!m || +m[1] < 1 || +m[1] > 12 || +m[2] < 1 || +m[2] > 31) return bad;
+  return f.no === undefined || (g === 3 && Number.isSafeInteger(f.no) && f.no > 0) ? null : bad;
+};
+/* the line itself, plain text ('' for an item without one) */
+D.foundLine = it => {
+  if (!it || !it.found || D.foundFault(it)) return ''; const f = it.found, [y, m, d] = f.on.split('-');
+  return `Found by ${f.by} in ${f.at}, ${+d} ${MONTHS[m - 1]} ${y}.` + (f.no ? f.no === 1 ? ' The first ever found.' : ` The ${nth(f.no)} ever found.` : '');
+};
 RARE.DROPS = D;
 SF.RARES = RARE;
 SF.FURN = F;

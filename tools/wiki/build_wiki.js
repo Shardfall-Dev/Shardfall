@@ -36,7 +36,7 @@ const mdNav = id => (MDPAGES.find(p => p.id === id) || { fm: {} }).fm.nav;
 const PAGES = [
   ['index', 'Home'], ['getting-started', 'Getting started'], ['controls', 'Controls'], ['combat', 'Combat'], ['law', mdNav('law')],
   ['factions', mdNav('factions')], ['skills', 'Skills'], ['magery', 'Magery'], ['weapons', 'Weapons'], ['armor', 'Armour & materials'],
-  ['gathering', mdNav('gathering')], ['crafting', 'Crafting'], ['crafting-guide', mdNav('crafting-guide')], ['dyes-books', mdNav('dyes-books')], ['economy', mdNav('economy')], ['housing', 'Housing'], ['bestiary', 'Bestiary'],
+  ['gathering', mdNav('gathering')], ['crafting', 'Crafting'], ['crafting-guide', mdNav('crafting-guide')], ['dyes-books', mdNav('dyes-books')], ['economy', mdNav('economy')], ['housing', 'Housing'], ['rare-finds', 'Rare finds'], ['bestiary', 'Bestiary'],
   ['taming', 'Taming'], ['world', 'Anniabreen'], ['faq', mdNav('faq')], ['coming-soon', 'Coming soon'],
 ].filter(([id, t]) => t);
 
@@ -485,12 +485,48 @@ add('housing', 'Housing', `
 <h2>Hired vendors (online)</h2><p>buy a contract of hire from the master builder and place a vendor in your house. Hand it goods with a price and a short description; visitors buy with their own or their bank's gold. It draws a daily wage from what it takes and quits if it cannot be paid.</p>
 <p>Keeps, towers and castles are not available yet: ${soon('planned')}</p>`);
 
+/* ---------------- rare finds (docs/design/RARE_DROPS_PLAN.md) ----------------
+   Written from the game's own tables (SF.RARES.DROPS). While its switch is off nothing here drops, and the page says so by itself. */
+{
+  const D = SF.RARES.DROPS, S = D.ON ? '' : ' ' + soon();
+  const FAM = { undead: 'The undead', tithe: 'The Crimson Tithe', daemons: 'Daemons', vermin: 'Vermin', predators: 'Beasts of prey', criminals: 'Bandits and footpads', constructs: 'Constructs',
+    harpies: 'Harpies', orcs: 'Orcs', arachnids: 'Spiders', lizardfolk: 'Lizardfolk' };
+  const nameOf = id => { const c = D.cloth(id); return c ? SF.itemName({ id: c.base, rhue: c.hue.id }) : SF.ITEMS[id].n; };
+  const cells = pool => [1, 2, 3].map(g => esc([...new Set(pool.filter(id => D.grade(id) === g).map(nameOf))].join(', ')) || '–');
+  const rows = (pools, label) => Object.keys(pools).map(k => [`<b>${esc(label(k))}</b>`, ...cells(pools[k])]);
+  const head = ['Where', 'Rare', 'Very rare', 'Ultra rare'], first = s => s[0].toUpperCase() + s.slice(1), hours = s => s / 3600;
+  add('rare-finds', 'Rare finds', `
+<p class="lead">Now and then a creature, a deep chest or a dug treasure holds something nobody can make: a decoration for your house, a piece of clothing in a colour no dyer has, or a named cloak.</p>
+${D.ON ? '' : `<p>${soon()} The finds on this page are built but not in play yet, so nothing drops them today and the details may change. The rares you can find now are on <a href="housing.html#rares">Housing</a>.</p>`}
+<h2>The three tiers${S}</h2>
+<p>A find is <b>rare</b>, <b>very rare</b> or <b>ultra rare</b>. Point at it, or tap it, and its name is orange, violet or gold, with the tier written under it. Tougher creatures give better odds, and a dungeon's boss the best of all; an ultra rare never comes from the weakest creatures.</p>
+<p>Every find is for show. It gives no strength, no gold and no better armour: a rare cloak protects exactly as the plain one does. No keeper buys finds, so their price is whatever another player will pay, and they can be looted from your body like anything else you carry.</p>
+<h2>Who can find one${S}</h2>
+<ul><li>The kill must be yours or your pet's. Creatures that fall to guards or to each other hold no finds.</li>
+<li>While you are a <b>Greenhand</b> you find plain rares only.</li>
+<li><b>Move on after a big find.</b> Once a spot's creatures have given a very rare or ultra rare find, that spot gives neither for ${hours(D.DRY.high)} hours, and only half as many rares for ${D.DRY.half / 60} minutes.</li></ul>
+<h2>Found by${S}</h2>
+<p>A very rare or ultra rare find carries a line saying who found it, where and on what day. In the online realm an ultra rare also says how many of its kind had been found by then (“The 3rd ever found.”). The line is written once, as the find drops, and stays with it whoever owns it later.</p>
+<h2>In the dungeons${S}</h2>
+<p>A dungeon's finds come from its boss and its creatures, better the deeper you go. The rare and very rare ones also turn up in chests, dug treasures and on strong creatures elsewhere.</p>
+${table(head, rows(D.DENS, k => first(D.PLACES[k])))}
+<h2>From creatures${S}</h2>
+${table(head, rows(D.FAMILY, k => FAM[k] || first(k)))}
+<h2>In the wilds of each region${S}</h2>
+<p>These come from the creatures of the open country around each town.</p>
+${table(head, rows(D.REGIONS, k => 'Around ' + D.PLACES[k]))}
+<h2>Clothes in rare colours${S}</h2>
+<p>${D.HUES.length} colours that no dye tub holds, from ${esc(D.HUES[0][1])} to ${esc(D.HUES[D.HUES.length - 1][1])}. The cloth never wears out, and it can be neither dyed over nor washed.</p>
+<h2>Named cloaks${S}</h2>
+<p>${D.CLOAKS.length} back capes with a name, a colour and a hem of their own. The ${D.CLOAKS.filter(c => c[4] === 3).length} ultra rare ones also smoulder at the hem, sparkle, or are half see-through.</p>`);
+}
+
 /* ---------------- coming soon ---------------- */
 add('coming-soon', 'Coming soon', `
 <p>This wiki documents only what is in the current game (version ${esc(G.version)}). These things are planned and are <b>not</b> in it yet; they may change or arrive in a different form.</p>
 <ul>
 <li><b>A public online realm.</b> The server, accounts, saves and rules are built and tested. Where and when a public realm opens is not decided.</li>
-<li><b>Keeps, towers and castles</b> as player buildings, and <b>player settlements.</b></li>
+${SF.RARES.DROPS.ON ? '' : '<li><b><a href="rare-finds.html">Rare finds in three tiers</a>:</b> more decorations, clothes in colours no dyer has, and named cloaks.</li>\n'}<li><b>Keeps, towers and castles</b> as player buildings, and <b>player settlements.</b></li>
 <li><b>Real-hardware checks of Steam Deck play.</b> Controller support is in the game and passes its tests; it has not yet been tried on real handheld hardware.</li>
 </ul>
 <p>Public launch is planned for later. The game is not open to the public yet.</p>`);

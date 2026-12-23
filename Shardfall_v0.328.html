@@ -310,7 +310,7 @@ body.portrait #ghost{left:8px;top:calc(env(safe-area-inset-top) + 112px);width:c
 .eqhint{font-size:11px;margin:6px 0 0}
 #itip{position:fixed;z-index:40;background:linear-gradient(#162139,#0a1122);width:max-content;max-width:min(300px,90vw);padding:8px 10px;pointer-events:none;font-size:13px}
 .tipkv,.bagcard .tipkv{display:grid;grid-template-columns:auto 1fr;gap:1px 10px;font:12px/1.35 var(--px);margin-top:4px}.tipkv span:nth-child(odd){color:var(--dim)}
-.tiptitle{font-variant-caps:all-small-caps;letter-spacing:.03em}.baghead .tiptitle{font:700 13px/1.2 var(--px);color:#f2dfa8}.baghead .tiptitle.q-exc{color:#ffe08a}.baghead .tiptitle.q-rare{color:#ff9a6a}
+.tiptitle{font-variant-caps:all-small-caps;letter-spacing:.03em}.baghead .tiptitle{font:700 13px/1.2 var(--px);color:#f2dfa8}.baghead .tiptitle.q-exc{color:#ffe08a}.baghead .tiptitle.q-rare{color:#ff9a6a}.baghead .tiptitle.q-vrare{color:#c79bff}.baghead .tiptitle.q-urare{color:#ffcf3a;animation:urare 3s ease-in-out infinite}@keyframes urare{50%{color:#fff3c0;text-shadow:0 0 6px #ffb62e}}@media (prefers-reduced-motion:reduce){.baghead .tiptitle.q-urare{animation:none}}
 .cmp,.bagcard .cmp{display:flex;flex-wrap:wrap;gap:2px 8px;margin-top:5px;font:12px var(--px)}.cmp .up{color:#7ee08a}.cmp .dn{color:#ff7a6a}.bagcard .cmp span,.bagtip .cmp span{display:inline}
 #ctxm{position:fixed;z-index:41;background:linear-gradient(#162139,#0a1122);display:flex;flex-direction:column;gap:3px;padding:6px;min-width:150px}
 .ctxh{font:700 12px var(--px);color:#f2dfa8;padding:0 2px 3px;border-bottom:1px solid var(--edge)}
@@ -5319,6 +5319,34 @@ D.roll = (src, ctx, rng) => D.take(D.offer(src, ctx, rng));
 /* a spawner after giving a find of tier g at `now` (seconds): what to keep for it, and how that reads later (ctx.dry) */
 D.dried = (g, now) => (g >= 2 ? { high: now + D.DRY.high, half: now + D.DRY.half } : null);
 D.dryOf = (rec, now) => ({ high: !!rec && now < rec.high, half: !!rec && now < rec.half });
+/* a find's own id, as the tables write it: a coloured piece of cloth is piece~hue */
+D.idOf = it => (it && it.rhue ? it.id + '~' + it.rhue : it ? it.id : null);
+/* where a find was made, as its line says it: a dungeon by name, else the wilds of the nearest town */
+D.PLACES = { bell: 'the Sunken Bell', deep: 'Hollowdeep', keep: "Liar's Keep", maw: 'the Gilt Maw', crypt: 'Sorrowstone', wyrm: 'Wyrmhold',
+  quay: 'Saltmarsh Quay', camp: 'Ashfen', mynoc: 'Mynoc', vespar: 'Vespar', skara: 'Brackenwold', moonglen: 'Moonglen', southwatch: 'Southwatch', abeerdoom: 'Abeerdoom' };
+D.placeName = (x, y) => { const p = D.place(x, y); return p.dungeon ? D.PLACES[p.dungeon] : p.region ? 'the wilds near ' + D.PLACES[p.region] : 'Anniabreen'; };
+/* who found it (§5.2): a very rare or ultra rare item carries `found` { by, at, on: 'YYYY-MM-DD', no? }, written once as it drops and never
+   again; no is how many of that ultra the realm has ever given, this one counted (online only). A plain rare carries nothing. */
+D.sign = (it, by, x, y, day, no) => {
+  const g = D.grade(it); if (g < 2 || it.found || typeof by !== 'string' || !by) return it;
+  it.found = { by: by.slice(0, 40), at: D.placeName(x, y), on: day }; if (g === 3 && Number.isSafeInteger(no) && no > 0) it.found.no = no; return it;
+};
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const nth = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+/* why a stored `found` cannot be, or null (shared/game-rules-adapter.js checkStoredItem) */
+D.foundFault = it => {
+  const f = it.found; if (f === undefined) return null; const bad = 'bad found line';
+  if (!f || typeof f !== 'object' || Array.isArray(f) || Object.keys(f).some(k => !['by', 'at', 'on', 'no'].includes(k))) return bad;
+  const g = D.grade(it), m = typeof f.on === 'string' ? /^\d{4}-(\d\d)-(\d\d)$/.exec(f.on) : null;
+  if (g < 2 || typeof f.by !== 'string' || !f.by || f.by.length > 40 || typeof f.at !== 'string' || !f.at || f.at.length > 60) return bad;
+  if (!m || +m[1] < 1 || +m[1] > 12 || +m[2] < 1 || +m[2] > 31) return bad;
+  return f.no === undefined || (g === 3 && Number.isSafeInteger(f.no) && f.no > 0) ? null : bad;
+};
+/* the line itself, plain text ('' for an item without one) */
+D.foundLine = it => {
+  if (!it || !it.found || D.foundFault(it)) return ''; const f = it.found, [y, m, d] = f.on.split('-');
+  return `Found by ${f.by} in ${f.at}, ${+d} ${MONTHS[m - 1]} ${y}.` + (f.no ? f.no === 1 ? ' The first ever found.' : ` The ${nth(f.no)} ever found.` : '');
+};
 RARE.DROPS = D;
 SF.RARES = RARE;
 SF.FURN = F;
@@ -20967,6 +20995,8 @@ function damageMon(m, amt, kind, src, hx) {
 }
 
 const rareWho = () => (ghActive() ? 'greenhand' : 'player');   // who a rare find would go to (SF.RARES.DROPS)
+/* a find as it drops (DROPS on): its found-by line, and its spawner runs dry for a while after a very rare or ultra rare one (the server: rarefinds.ts) */
+function rareFound(it, x, y, sp) { const D = SF.RARES.DROPS; if (!it || !D.ON) return; D.sign(it, P.name, x, y, new Date().toISOString().slice(0, 10)); const dry = D.dried(D.grade(it), GT); if (dry && sp) sp.rareDry = dry; }
 function killMon(m, src, hx) {
   if (m._killed) return; m._killed = true;                                                       // death resolves exactly once: one corpse, one loot roll
   simEmit('ActorKilled', { actor: aidOf(m), killer: aidOf(src), species: m.type || null, x: m.x, y: m.y });
@@ -20983,7 +21013,7 @@ function killMon(m, src, hx) {
   for (const [id, ch] of drill ? [] : d.rare || []) if (R() < ch) cont.items.push(magicLoot(lootItem(id, 1, rnd(60, 100)), d.boss ? 5 : 3, d.boss ? 1 : .35));
   if (!drill) { const k = SF.STARTER_KIT.roll(d, R); if (k) cont.items.push(lootItem(k.id, 1, k.pct)); }   // a footpad's worn leather (SF.STARTER_KIT, src/wilds.js wildsBand)
   if (!drill && m.kind === 'mon') { const xi = SF.MAGIC_LOOT.tierDrop(d, R); if (xi) cont.items.push(xi); }   // UOR-7: one more magic item now and then, by the creature's tier
-  if (!drill && m.kind === 'mon' && SF.RARES) { const ri = SF.RARES.kill(m.type, d, R, typeof hwOn === 'function' && hwOn(), { who: mine ? rareWho() : '', family: ecoP(m.type).f, x: m.x, y: m.y }); if (ri) cont.items.push(ri); }   // SBX-9: now and then a rare decoration (src/furniture.js SF.RARES)
+  if (!drill && m.kind === 'mon' && SF.RARES) { const ri = SF.RARES.kill(m.type, d, R, typeof hwOn === 'function' && hwOn(), { who: mine ? rareWho() : '', family: ecoP(m.type).f, x: m.x, y: m.y, dry: SF.RARES.DROPS.dryOf(m.sp && m.sp.rareDry, GT) }); if (ri) { rareFound(ri, m.x, m.y, m.sp); cont.items.push(ri); } }   // SBX-9: now and then a rare decoration (src/furniture.js SF.RARES)
   if (m.sp && m.sp.cem && !drill) cemLoot(cont, m);   // a town cemetery's first loot (src/cemeteries.js)
   if (!drill && (d.boss || d.diff >= 75) && R() < (d.boss ? 1 : .15)) { const m = newTreasureMap(d.boss ? 4 + (R() < .5 ? 1 : 0) : 1 + Math.floor(R() * 3)); if (m) cont.items.push(m); }   // treasure maps from strong foes
   if (m.purse && !drill) cont.items.push(SF.newItem('gold', m.purse));
@@ -21482,7 +21512,7 @@ function pickUpGround(c) {
   if (!lootGuard(c, 2)) return; const one = groundOne(c); if (!one) return;
   const nm = SF.GROUND.name(one), res = SF.EQ.takeAll(P, c.cont);
   if (res.why) { log(cap1(res.why) + '.', '#ffb070'); return; }
-  if (res.took.length) { snd(one.id === 'gold' ? 'loot.coin' : 'loot.rummage'); log('You pick up ' + nm + '.'); if (SF.RARES.is(one)) log('A rare find!', '#ffe08a'); npcdLooted(c, P); eqChanged(); save(); }
+  if (res.took.length) { snd(one.id === 'gold' ? 'loot.coin' : 'loot.rummage'); log('You pick up ' + nm + '.'); if (SF.RARES.is(one)) log(['', 'A rare find!', 'A very rare find!', 'An ultra rare find!'][SF.RARES.DROPS.grade(one) || 1], ['', '#ffe08a', '#c79bff', '#ffcf3a'][SF.RARES.DROPS.grade(one) || 1]); npcdLooted(c, P); eqChanged(); save(); }
 }
 function openCorpse(c) {
   if (groundOne(c)) return pickUpGround(c);
@@ -22699,7 +22729,7 @@ function treasureUp(it) {
 function treasureLoot(c) { const cont = chestLoot(c.tier), g = SKD.TMAP_GOLD[c.treasure]; cont.items.push(SF.newItem('gold', rnd(g[0], g[1]))); for (let i = 0; i < c.treasure; i++) { const id = pick(['kryss', 'battleaxe', 'spear', 'mace', 'waraxe', 'chain_tunic', 'plate_arms', 'kite_shield', 'closed_helm'].concat(SF.WEAPON_NEW)); const it = lootItem(id, 1, rnd(70, 100)); magicLoot(it, c.treasure, .8); cont.items.push(it); }
   { const xi = SF.MAGIC_LOOT.treasureExtra(c.treasure, R); if (xi) cont.items.push(xi); }   // UOR-7
   if (R() < .3) { const m = newTreasureMap(Math.min(5, c.treasure + 1)); if (m) cont.items.push(m); }
-  if (SF.RARES) { const ri = SF.RARES.treasure(c.treasure, R, rareWho(), cont.items.some(SF.RARES.is)); if (ri) cont.items.push(ri); }   // SBX-9: a rare decoration in the hoard, now and then
+  if (SF.RARES) { const ri = SF.RARES.treasure(c.treasure, R, rareWho(), cont.items.some(SF.RARES.is)); if (ri) { rareFound(ri, P.x, P.y); cont.items.push(ri); } }   // SBX-9: a rare decoration in the hoard, now and then
   return cont; }
 /* ---- Forensic Evaluation ---- */
 function forensicUse() {
@@ -22756,7 +22786,7 @@ function chestLoot(tier) { const c = SF.newContainer('chest'); const add = (id, 
   if (tier === 1) { add('gold', 40, 90); add('draught', 0, 1); add('ironbar', 1, 2); add('lockpick', 1, 3); add(pick(Object.values(SF.REAGENT)), 3, 6); }
   if (tier === 2) { add('gold', 100, 200); add('bellshard', 1, 2); add('draught', 1, 2); if (R() < .35) add(pick(['chain_tunic', 'glaive', 'crossbow', 'studded_tunic', 'kryss', 'battleaxe', 'spear', 'norse_helm', 'kite_shield', 'ringmail_leggings']), 1, 1); for (const it of c.items) magicLoot(it, 3, .5); if (R() < .2) { const m = newTreasureMap(1 + Math.floor(R() * 2)); if (m) c.items.push(m); } }
   if (tier >= 1) { const xi = SF.MAGIC_LOOT.chestExtra(tier, R); if (xi) c.items.push(xi); }   // UOR-7: now and then a wand, a charged ring or a magic piece
-  if (SF.RARES) { const ri = SF.RARES.chest(tier, R, rareWho()); if (ri) c.items.push(ri); }   // SBX-9: a deep chest's rare decoration, now and then
+  if (SF.RARES) { const ri = SF.RARES.chest(tier, R, rareWho()); if (ri) { rareFound(ri, P.x, P.y); c.items.push(ri); } }   // SBX-9: a deep chest's rare decoration, now and then
   return c; }
 /* v0.61.3: dug treasure chests through a reload. Each chest still in the world is kept by its tile: level, tier, the ground under it,
    its trap and whether the trap was found. An opened chest's contents (their real uids) and relock time travel in the save's
@@ -28257,11 +28287,13 @@ function compareLines(it) {
 }
 function itemTip(it, o) {
   o = o || {}; const d = SF.ITEMS[it.id]; const title = (it.qty > 1 ? it.qty + ' × ' : '') + (d && (d.fam || it.quality === 'exceptional') ? EQ.fullName(it) : SF.itemName(it));
-  const cls = it.quality === 'exceptional' ? 'q-exc' : it.rhue || (d && d.rare) ? 'q-rare' : '';
-  let h = `<div class="baghead">${bagIcon(it, o.icon || 48)}<span class="tiptitle ${cls}">${esc(title)}</span></div><div class="tipkv">`;
+  const rg = SF.RARES.DROPS.grade(it);   // a rare's tier: its name's colour, and in words under it
+  const cls = rg ? ['', 'q-rare', 'q-vrare', 'q-urare'][rg] : it.quality === 'exceptional' ? 'q-exc' : d && d.rare ? 'q-rare' : '';
+  let h = `<div class="baghead">${bagIcon(it, o.icon || 48)}<span class="tiptitle ${cls}">${esc(title)}</span></div>${rg ? `<div class="note tier">${esc(SF.RARES.DROPS.gradeName(it))}</div>` : ''}<div class="tipkv">`;
   for (const [k, v, c] of tipLines(it)) h += `<span>${esc(k)}</span><span class="${c || ''}">${esc(v)}</span>`;
   h += '</div>'; if (d && d.flavor) h += `<div class="note" style="margin-top:4px;font-style:italic">${esc(d.flavor)}</div>`;   // a keepsake's line (Hearthwake)
   if (it.rhue) h += '<div class="note" style="margin-top:4px;font-style:italic">A colour no dyer can make. It never wears out. (A rare: never made, never sold by a keeper.)</div>';
+  { const f = SF.RARES.DROPS.foundLine(it); if (f) h += `<div class="note foundby" style="margin-top:4px">${esc(f)}</div>`; }
   if (o.compare !== false) h += compareLines(it);
   return h;
 }
@@ -35074,7 +35106,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.328","protocol":8,"rules":"7eeede0c1d4a9e3132adfbe46160f184793e191871826b4d0b467e845e06b972"};
+const SF_RELEASE = {"build":"0.328","protocol":8,"rules":"ec1b2f35fc85ad77877639d1056ddf9d9bd1a0e670ad56f0491ecccdffa73434"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save

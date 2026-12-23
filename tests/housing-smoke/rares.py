@@ -42,6 +42,14 @@ with sync_playwright() as p:
     yours, theirs, wolf = pg.evaluate(KILL, 'bellkeeper'), pg.evaluate(KILL.replace('S.killMon(m, P, null)', 'S.killMon(m, null, null)'), 'bellkeeper'), pg.evaluate(KILL, 'boar')
     pg.evaluate("() => { __SF.SF.RARES.DROPS.ON = false; }")
     check(off is False and yours in (['cape~deepbell'], ['cape~drowned']) and theirs == [] and wolf == ['cape~watchquay'], 'the tiered roll ships off; on, your kill can hold a find of its dungeon or its region, another\'s never', [off, yours, theirs, wolf])
+    # what a find does as it drops: its line, its spawner dry for a while, and the tooltip's tier, colour and line (also with a name made of markup)
+    r = pg.evaluate("""() => { const S = __SF, P = S.P, SF = S.SF, D = SF.RARES.DROPS, sp = { n: 9 }, was = P.name; D.ON = true;
+      const kill = () => { const m = S.spawnMon('bellkeeper', 2, 0); m.sp = sp; S.setRng(() => 0); S.killMon(m, P, null); S.setRng(null); return S.ents.filter(e => e.kind === 'corpse' && e.mon === 'bellkeeper').pop().cont.items.find(i => SF.RARES.is(i)); };
+      P.name = '<i>Mag</i>'; const one = kill(), two = kill(); P.name = was; D.ON = false;
+      const look = it => { const el = document.createElement('div'); el.innerHTML = itemTip(it); const t = el.querySelector('.tiptitle'), f = el.querySelector('.foundby'); return [t.className.replace('tiptitle ', ''), el.querySelector('.tier') && el.querySelector('.tier').textContent, f && f.textContent, !!(f && f.querySelector('i'))]; };
+      return { g: [D.grade(one), D.grade(two)], one: look(one), two: look(two), vr: look(D.take({ v: 1, id: 'cape~watchmynoc' }))[0], plain: look(SF.newItem('dagger', 1)).slice(0, 3) }; }""")
+    check(r['g'] == [3, 1] and r['one'][:2] == ['q-urare', 'Ultra rare'] and r['one'][2].startswith('Found by <i>Mag</i> in ') and not r['one'][3] and r['two'][:3] == ['q-rare', 'Rare', None] and r['vr'] == 'q-vrare' and r['plain'] == ['', None, None],
+          'on: an ultra names its finder and dries its spawner; the tooltip shows the tier in colour and words', r)
     # a cottage (as tests/housing-smoke/furniture.py) dressed with rares
     spot = pg.evaluate("""() => { const S = __SF, HS = SF_HOUSING, m = S.hoMask(), P = S.P, W = S.GW, H = S.GH, n = S.ents.find(e => e.kind === 'npc' && e.role === 'architect'); if (n) { P.x = n.x + 1; P.y = n.y; }
       const out = []; const w = { W, H, mask: m, houses: [] }; const cx = Math.round(P.x), cy = Math.round(P.y);
