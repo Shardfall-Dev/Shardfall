@@ -52,7 +52,7 @@ const RESERVED = new Set(['GM', 'GMS', 'ADM', 'ADMN', 'MOD', 'MODS', 'DEV', 'DEV
 /* at most two combining marks on one letter (no towers of accents in titles and charters) */
 const marks = (s: string) => s.replace(/(\p{M}{2})\p{M}+/gu, '$1');
 // eslint-disable-next-line no-control-regex
-const BAD = /[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿]/g;
+const BAD = /[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿\ud800-\udfff]/gu;
 const len = (s: string) => Array.from(s).length;
 const key = (a: number, b: number) => a < b ? a + '|' + b : b + '|' + a;
 const fold = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[\s'-]+/g, '');

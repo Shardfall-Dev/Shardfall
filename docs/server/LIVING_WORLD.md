@@ -44,6 +44,9 @@ These ten rules are the part that is expensive to change later. Every later pull
 6. **World state is rows.** Table `game.world_state (realm_id, key, version, data jsonb, saved_at)`, one row per system per
    realm. Saved every 60 s and at shutdown, only the rows that changed, all rows of a realm in one transaction so systems
    never disagree with each other. A row is capped at 2 MB.
+   - If the database refuses that write for what a row holds, it is written again in parts: the id counter, then creatures,
+     goods and gold together, then each stand-alone row by itself (`OWN_ROW` in `living.ts`). A part that is refused is logged
+     and tried again at the next save. A new system is written with the goods unless it is added to `OWN_ROW`.
    - A row carries its `version`. A system reads every version it has shipped, or knowingly starts fresh.
    - If a row cannot be restored (bad data, a thrown error), the row is copied to `<key>.rejected`, the system starts fresh,
      and the error is counted. One bad row never blocks the boot.

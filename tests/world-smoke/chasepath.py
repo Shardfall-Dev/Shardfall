@@ -57,6 +57,13 @@ with sync_playwright() as p:
     let gaveUp = null; const n0 = S.GT; for (let i = 0; i < 300 && gaveUp === null; i++) { S.P.hp = 9999; S.update(.05); if (m.state !== 'chase' && m.state !== 'tele') gaveUp = S.GT - n0; }
     const r = { gaveUp, state: m.state, at: [m.x, m.y], spot }; S.rmEnt(m); return r; }""")
   check(r.get('gaveUp') is not None and r['gaveUp'] < 10, 'a quarry inside the town it may not enter: it gives up and goes home (after %s s)' % r.get('gaveUp'), r)
+  # 4. held at a cliff below you, alone and in a pack: it stands, it does not shake to and fro on the spot (2026-12-23, owner: "why npcs
+  #    shaking and jumping instead of walking"). Steps that undo the one before: over 150 of 400 for one creature before the fix.
+  r = J(pg, """() => { const S = __SF, T = __T; T.clear(); T.place(1949.14, 410.55); const out = {};
+    for (const n of [1, 3]) { const L = []; for (let i = 0; i < n; i++) { const m = T.put('bandit', 1945.5 + i * .4, 412.5 + i * .3, { state: 'chase' }); m.target = S.P; m.aggroT = S.GT; L.push({ m, x: m.x, y: m.y, dx: 0, dy: 0, back: 0 }); }
+      for (let i = 0; i < 400; i++) { S.P.hp = 9999; S.update(.05); for (const q of L) { const dx = q.m.x - q.x, dy = q.m.y - q.y; q.x = q.m.x; q.y = q.m.y; if (Math.hypot(dx, dy) < .005) continue; if (dx * q.dx + dy * q.dy < 0) q.back++; q.dx = dx; q.dy = dy; } }
+      out[n] = L.map(q => q.back); for (const q of L) S.rmEnt(q.m); } return out; }""")
+  check(max(r['1']) <= 30 and max(r['3']) <= 50, 'held below a cliff they stand instead of shaking (steps back and forth in 20 s: alone %s, three together %s)' % (r['1'], r['3']), r)
   check(not errs, 'no page errors', errs[:3])
   b.close()
 print('chasepath smoke: %s' % ('ALL OK' if not fails else '%d FAILED' % fails)); sys.exit(1 if fails else 0)

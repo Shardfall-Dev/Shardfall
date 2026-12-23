@@ -4,6 +4,39 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Random camps in the wilds (off by default)
+
+- With `WILD_CAMPS=on` the server puts up to four temporary camps in the mid and far wilds: brigands, orcs, lizardmen, ratmen, ogres, or friendly travellers who tell of a camp they saw. They stay 45 to 90 minutes, can be cleared, and leave cold ashes and a fallen tent.
+- Members are creatures the wilds already hold, so there is no extra creature, loot or gold. Camps survive a restart (`wild_camps` row). Design and numbers: `docs/design/RANDOM_CAMPS.md`.
+- Fixed: human foes online (road bandits, footpads, smugglers) were drawn as a name and a shadow only; they are now dressed as in the offline game.
+## vNEXT — Creatures with no way to you stand still instead of shaking
+
+- **Owner, 2026-12-23:** "why npcs shaking and jumping instead of walking?" A bandit or smuggler kept from you by a cliff, a wall or water stepped to its side and slid back many times a second, its pose flickering between walking and standing. Now it notices that its steps undo each other and stands facing you until there is a way on, you move, or its packmates push it well aside (`SIDE`, `sideOk` / `sideNote` / `sideStay` in `shared/movement.js`). Walking round a post, a corner or along a wall is unchanged.
+- The same rule for creatures online (`stepTo`, `server/src/world/creatures.ts`), and offline for pets and Wren. A creature that does slide along a wall is drawn walking, not gliding in its standing pose.
+- Tests: `tests/world-smoke/chasepath.py` (4), `tests/server/unit/ai-nav-creatures.test.ts`.
+## vNEXT — Bugs a new player meets online: bodies, the king, starter quests, upright phones
+
+Found by playing eight new characters on a local online realm (PL-09-01), fixed and played again:
+
+- **Shopkeepers, bankers, trainers and guards have their bodies back online.** Since #689 they were a name and a shadow: the server never said who they were, and the old sprites were gone.
+- **Lord Scottish and the six court and crown officers stand at their posts online** (a counter of kind `talk`: words, no trade), so "Present yourself at court" can be finished. Which audience you have had is kept with your quests.
+- **The quest arrow and the names in quest windows no longer go blank** when the giver is out of view: the welcome lists every giver's place (`givers`).
+- **Dead bandits, footpads and smugglers lie down as people**, not as a skull marker (`src/corpses.js`), offline too.
+- **Timber for the Hearth can be done:** every tree near the capital wanted Lumberjacking 30. In the starter ring (230 m) they are common pine, one in 41 stays rare (`abGroveTier`).
+- **An Edge for Hammer & Mail** takes the finished dagger online (the page compared the wrong id).
+- **A phone held upright:** the online bar lay over the hotbar, and the hotbar ran off the left edge. The bar is a strip along the bottom, the hotbar spans the width, Attack and Say stand above.
+- Small: old "trading is not online yet" text, a blank name in the kill line, "You let The spell go.", a friendly spell tapped on your own body, repair wording, the creator's kit list.
+- New tests: `tests/server/item-lifecycle.test.ts` (one item through 17 moves, the server killed in the middle of each and after it: never lost or doubled), `tests/hostile-text-smoke/run.py` (markup in names, books and marks is shown, never run).
+## vNEXT — A restart no longer cuts off a busy realm's last saves
+
+- On SIGTERM the server saves every character, then the world, then exits. It used to force-exit after 10 s, but a 200-player save drain has taken 17 s, so a restart under load could stop before every save finished. It now waits up to `SHUTDOWN_GRACE_SECONDS` (default 25 s, under Fly's 30 s `kill_timeout`) and logs a fatal line if it ever has to give up.
+## vNEXT — Stricter checks on saved text, and a realm save that can go in by parts
+
+- Text players write (books, notices, adverts, speech, guild titles and charters, proclamations, help pages) is always made of whole characters: checked when a message arrives, in each cleaner, and when it is stored (`shared/protocol.js` `goodText` / `cleanJson`, `server/src/db/json.ts`). Long text is cut between characters, so an emoji at the end of a line is kept or dropped whole. Nothing already saved changes.
+- If the database refuses one row of a realm's save, the other rows still go in; creatures, goods and gold are always written together (`server/src/world/living.ts` `OWN_ROW`, `docs/server/LIVING_WORLD.md`).
+- Economy journal rows of the banner war use names the table takes (`banner.trap_gone`, `trap_disarmed`, `trap_sprung`, `guard_slain`), and any name is put in that form before it is written (`journalName`, `server/src/world/ledger.ts`).
+- Tests: `tests/server/unit/text.test.ts`, `tests/server/text.test.ts`, `tests/server/banner.test.ts`.
+
 ## vNEXT — A struck person stays on their shadow
 
 - **Fixed, 2026-12-23:** the human `Hit` clip was rendered with the whole figure carried away from its feet (up to 28 px up or 55 px sideways by the last frame, depending on facing), so a hit player, townsperson or hireling jumped off their shadow for 0.3 s. The drawing now moves every layer (body, armour, weapon, cape, hair) back so the feet stay where they were (`H3_HIT`, `h3HitShift` in `src/game.js`, used by `drawPlayer3D` and `drawNpc3D`); the flinch itself is unchanged.
@@ -18,6 +51,12 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 
 - Discord report 2026-12-19 (Android Brave): the West Bank in Abeerdoom showed its roof but no walls. The wall pieces were all there; the small `abgrey` art atlas they draw from was not usable on that phone, and `envDraw` skips a sprite whose atlas is missing without a word. The reproduction (not the cause) is in `/mnt/project-files/bug-missing-wall/`: the bank's wall pieces removed by hand give the player's screenshot exactly.
 - Every environment atlas (`ENV_ATLAS`, `src/game.js`) is now decoded before it counts as loaded, and one that fails is loaded again up to three times. If it still fails the game goes on and says so once in the console (`ENVI_FAIL`). The cause on that phone is not proven; this is the self-heal, not a confirmed fix.
+## vNEXT — Cheaper socket sends on a busy server
+
+- **Busy-realm send pacing** (`SEND_PACE` in `server/src/realtime/gateway.ts`, owner 2026-12-19: movement 10 times a second when 100+ are on): with 100 or more connections, a connection whose queue holds nothing but `state` (movement, its own place) is written every second tick (half the players on even ticks, half on odd), and its two states go as **one**: the newer tick and self, and the newest row of every body that moved in either tick. Anything else (a hit, a word, an enter or leave) goes out that tick with the state before it, and replies still go at once. No body's last place is lost, nothing is reordered, seq has no gap. Staging showed that only writing two states in one socket write cut writes by 44 % and saved nothing (the bytes are the cost), hence the merge. Local 200 bots, gameplay, 180 s runs off/on: send 2.55 / 2.51 → 1.55 / 1.74 ms, out 2.6 → 2.2 MB/s, states −33 %. Below 100 players nothing changes. `/api/metrics` realtime `paceHeld` / `paceMerged` count the held writes and merged states.
+- The online client places other bodies' moves by the server tick they were made in (`owStamp` in `src/online.js`), so two states arriving together still play back 50 ms apart.
+- Load reports: a window's `systemsMsPerTick` is now measured over the window. It was the average since the server started (the login ramp included), which made a steady 200-player tick look ~20 % larger than its systems ("time outside the systems").
+- Tests: `tests/server/net-order.test.ts` (pacing keeps order, holds at most a tick, never holds other messages), `tests/server/unit/load-verdict.test.ts`.
 
 ## vNEXT — The house decorator: a toolbar to place, raise, stack and turn everything you lock down
 

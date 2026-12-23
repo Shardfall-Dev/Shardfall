@@ -368,7 +368,7 @@ test('BW-07 hired guards can be slain by the side\'s enemies only: one fewer at 
   assert.ok(!guards().includes(g), 'he falls'); assert.equal(guards().length, 1, 'the other still stands');
   assert.equal(BB.towns.get('mynoc')!.guards, 1, 'the town has one fewer: the next is a new hire from the treasury');
   assert.equal(BB.members.get(pa.characterId)!.kp, kp0); assert.equal(BB.members.get(pa.characterId)!.marks, marks0, 'no points, no marks');
-  assert.equal(journal(w, 'banner.guardSlain').length, 1);
+  assert.equal(journal(w, 'banner.guard_slain').length, 1);
   assert.ok(of(out, k, 'banner').some(x => /A guard of your side fell at the standard of Mynoc/.test(x.msg || '')));
   assert.equal(pa.armed, 0);
   (w as any).bannerGuardsSync('realm'); assert.equal(guards().length, 1, 'no rebuild brings him back');

@@ -34,7 +34,8 @@
    counter { op: 'open' | 'buy' | 'sell' | 'deposit' | 'depositgold' | 'depositworn' | 'withdraw', at, itemDef?, item?, slot?, qty? }
    (withdraw with qty takes that many of a stacking item out of the bank: 1 to the stack, split and moved in one step, #492)
    (at: the keeper's nid; itemDef: what to buy, from that shop's stock; item: a server id from your backpack, or your bank to
-   withdraw). Never a price or an amount of gold. The server answers counter { nid, kind, name, role, stock?, offers?, bank?,
+   withdraw). Never a price or an amount of gold. A keeper of kind 'talk' (the court) answers open with words only, aud: which
+   audience of the king this is; the welcome's givers list the quest givers' names and places. The server answers counter { nid, kind, name, role, stock?, offers?, bank?,
    gold } (a shop's stock with prices and what it pays for each backpack item by id, or your bank; MP-04-01: each stock row also { have, left? }, the shelf and its label) and inv; refusals come back as
    combat { k: 'refused', what: 'counter', reason } with the request id.
    v7 (Server Trainers v1): teachers keep their posts too (actor.enter kind 'npc' with counter 'trainer'), and any keeper whose
@@ -912,6 +913,24 @@
     },
     say: p => !onlyKeys(p, ['t']) ? 'unexpected field' : typeof p.t !== 'string' ? 't must be text' : p.t.length > 400 ? 't is too long' : null };
 
+  /* Text is made of whole characters (no half of a two-part character).
+       goodText(v)   every string in v, keys included, at any depth, is whole
+       cleanJson(s)  JSON.stringify's output with any half, and any NUL, taken out: the page sends and the server stores through it, so
+                     text cut in the middle of an emoji loses that emoji and nothing else. (JSON.stringify writes a whole pair as
+                     it is and only a half as an escape.) A NUL in a message is not refused: the cleaners make it a space, as always. */
+  const HALF = /[\ud800-\udfff]/u, HALF_ESC = /\\ud[89a-f][0-9a-f]{2}/i, ODD_ESC = /\\u(?:d[89a-f][0-9a-f]{2}|0000)/i;
+  P.goodText = v => {
+    const todo = [v];
+    while (todo.length) {
+      const x = todo.pop();
+      if (typeof x === 'string') { if (HALF.test(x)) return false; }
+      else if (Array.isArray(x)) for (const y of x) todo.push(y);
+      else if (x && typeof x === 'object') for (const k of Object.keys(x)) { if (HALF.test(k)) return false; todo.push(x[k]); }
+    }
+    return true;
+  };
+  P.cleanJson = s => ODD_ESC.test(s) ? s.replace(/\\(?:u(?:d[89a-f][0-9a-f]{2}|0000)|[^])/gi, e => e.length > 2 ? '' : e) : s;
+
   /* parseClient(text) → { ok: true, msg } or { ok: false, code, message, id? }. Never throws. */
   P.parseClient = text => {
     if (typeof text !== 'string') return { ok: false, code: 'bad_frame', message: 'text frames only' };
@@ -927,6 +946,7 @@
     if (!P.CLIENT.includes(m.type)) return { ok: false, code: 'unknown_type', message: 'unknown message type', id };
     const p = has(m, 'p') ? m.p : {};
     if (!isObj(p)) return { ok: false, code: 'bad_payload', message: 'payload must be an object', id };
+    if ((HALF_ESC.test(text) || HALF.test(text)) && !P.goodText(m)) return { ok: false, code: 'bad_payload', message: 'text must be whole characters', id: P.goodText(id) ? id : undefined };
     const why = V[m.type](p); if (why) return { ok: false, code: 'bad_payload', message: why, id };
     return { ok: true, msg: { type: m.type, id, p } };
   };

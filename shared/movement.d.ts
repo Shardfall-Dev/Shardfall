@@ -17,6 +17,11 @@ export declare function preyFlee(speed: number, since: number, fresh: boolean, h
 export declare const FLEE: { look: number[]; turns: number[]; hold: number; window: number; gain: number; calm: number };
 export declare function fleeStuck(o: { fleeProg?: { t: number; x: number; y: number } | null }, x: number, y: number, t: number): boolean;
 export declare function fleeWay(ux: number, uy: number, open: (dx: number, dy: number) => boolean, side?: number): [number, number, number] | null;
+export interface SideRec { held?: boolean; still?: boolean; t?: number; x?: number; y?: number; ax?: number; ay?: number; path?: number; tx?: number; ty?: number }
+export declare const SIDE: { window: number; path: number; net: number; goal: number; away: number; go: number; stop: number; drift: number };
+export declare function sideOk(J: SideRec, x: number, y: number, tx: number, ty: number): boolean;
+export declare function sideStay(J: SideRec, s: number, x0: number, y0: number, x: number, y: number): boolean;
+export declare function sideNote(J: SideRec, now: number, side: boolean, x0: number, y0: number, x: number, y: number, tx: number, ty: number): void;
 export declare const CROWD: { look: number; lookT: number; lookMax: number; pass: number; body: number; turn: number; hold: number; ease: number; push: number; centre: number; quiet: number; free: number; atGoal: number };
 export interface CrowdState { side?: number; until?: number; off?: number; quiet?: number }
 export declare function crowdSteer(st: CrowdState, x: number, y: number, dx: number, dy: number, buf: ArrayLike<number>, n: number, now: number, dt: number, reach?: number, spd?: number): [number, number];

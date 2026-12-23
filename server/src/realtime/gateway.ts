@@ -84,7 +84,7 @@ import { addrPrefix } from '../ops/addr';   // IPv6 by its /64 (anticheat audit 
 
 interface Conn {
   id: number; socket: WebSocket; sessionId: string; sessionToken: string; accountId: string; characterId: string | null; realmId: string | null; joining: string | null;
-  seq: number; alive: boolean; tokens: number; lastRefill: number; violations: number; outbox: string[]; outboxBytes: number; closed: boolean; noGrace: boolean; leaving?: boolean; log: any; resyncAt?: number; resyncWait?: ReturnType<typeof setTimeout> | null;
+  seq: number; alive: boolean; tokens: number; lastRefill: number; violations: number; outbox: string[]; outboxBytes: number; urgent: boolean; ps: { p: { tick: number; you: unknown; moves: unknown[] }; seq: number; id?: string } | null; closed: boolean; noGrace: boolean; leaving?: boolean; log: any; resyncAt?: number; resyncWait?: ReturnType<typeof setTimeout> | null;
   openedAt: number; bytesIn: number; bytesOut: number; msgsOut: number;   // traffic of this connection, for the health metrics
   ip: string; helloTimer: NodeJS.Timeout | null;                            // admission (MP-01-03)
 }
@@ -125,6 +125,16 @@ export const HOUSE_PASS = { everyMs: 3_600_000, firstMs: 60_000 };   // MP-08h-0
 export const VALUE = { maxWaiting: 8, rememberIds: 64, rememberMs: 10 * 60_000, retryMs: 1000, retryMaxMs: 15_000,
   retryKeyMin: 16 };   // a request id this long (a UUID, a random token) is a retry key, remembered across reconnects; shorter ids are per-connection labels
 const SAVING = 'The server is still saving your last change. Try again in a moment.';
+/* tick cost at 200 players (2026-12-19): nearly all of the send is the kernel's one socket write per connection per tick (CPU profile:
+   writev ~88 %, ws framing and encoding a few %), so only fewer writes make it cheaper. With busyAt or more connections open, a
+   connection whose queue holds nothing but 'state' (bodies moving, its own place) is written every second tick, half of them on even
+   ticks and half on odd (by connection id), its two states going out as one (Gateway.send: the newer self and tick, the newer row of
+   every body that moved in either; staging 2026-12-19 showed two states in one write saved nothing, the bytes are the cost); anything
+   else queued (a hit, a word, an enter or leave, a reply) is written that same tick with the states before it, and messages sent at
+   once (replies, welcome, kicks) go at once as before. Seq stays one per message sent, in order; a body's last place is never lost,
+   at most one tick late; the client places moves by their server tick (src/online.js owStamp), so movement drawn 120 ms behind
+   stays smooth. Below busyAt every connection is written every tick, as before. */
+export const SEND_PACE = { busyAt: 100 };
 type Outcome = 'queued' | 'pending' | 'saved' | 'unsaved';
 interface Link { a: Actor; b: Actor; refused?: boolean }   // refused: MP-08h-06, the database refused a house in it and the world put the trade back   // MP-06-02: the two traders of a completed trade, until it is in the database
 interface ValueState { busy: boolean; waiting: Array<() => void>; failed: boolean; awaiting: { id?: string; what: string }[]; seen: Map<string, { o: Outcome; what: string; at: number }> }
@@ -134,6 +144,8 @@ export class Gateway implements PageWorld, GuideWorld {
   private conns = new Set<Conn>();
   private presence = new Map<string, Entry>();
   private nextId = 1;
+  private paceHeld = 0;   // SEND_PACE: connection writes put off to the next tick
+  private paceMerged = 0;   // SEND_PACE: states that took the place of the one held back
   private heartbeat: NodeJS.Timeout | null = null;
   private sessionCheck: NodeJS.Timeout | null = null;
   private saver: NodeJS.Timeout | null = null;
@@ -758,7 +770,7 @@ export class Gateway implements PageWorld, GuideWorld {
   private open(socket: WebSocket, req: FastifyRequest) {
     if (this.fenced) { try { socket.close(P.CLOSE.TRY_LATER, 'server moving'); } catch { /* closing */ } return; }
     const c: Conn = { id: this.nextId++, socket, sessionId: req.sess!.id, sessionToken: req.sessToken!, accountId: req.sess!.account_id, characterId: null, realmId: null, joining: null,
-      seq: 0, alive: true, tokens: BUCKET, lastRefill: Date.now(), violations: 0, outbox: [], outboxBytes: 0, closed: false, noGrace: false, log: this.log.child({ conn: 0 }), openedAt: Date.now(), bytesIn: 0, bytesOut: 0, msgsOut: 0,
+      seq: 0, alive: true, tokens: BUCKET, lastRefill: Date.now(), violations: 0, outbox: [], outboxBytes: 0, urgent: false, ps: null, closed: false, noGrace: false, log: this.log.child({ conn: 0 }), openedAt: Date.now(), bytesIn: 0, bytesOut: 0, msgsOut: 0,
       ip: req.ip, helloTimer: null };
     c.log = this.log.child({ conn: c.id, account: c.accountId });
     /* MP-01-03: counted here, where adding the connection cannot interleave with another open (the upgrade check above can) */
@@ -1113,7 +1125,7 @@ export class Gateway implements PageWorld, GuideWorld {
     if (actor.ch) ch.quests = actor.ch.quests || {};   // MP-05-10: the live quest state (back in the world before its last write: memory's)
     if (inWorld && actor.pets) ch.pets = this.world.petRows(actor);   // MP-05-07: the live pets, not the last written rows   // MP-05-03b: back in the world before its last hotbar was written: the live one
     this.send(c, 'welcome', { protocol: P.PROTOCOL_VERSION, tick: this.world.tick, tickMs: P.TICK_MS, serverAuthoritative: false, release: { build: this.release.build, protocol: this.release.protocol, rules: this.release.rules, world: this.release.world, commit: this.release.commit }, authoritative: { movement: true, creatures: !!this.world.clockInfo(), combat: this.world.combatOn, items: this.world.combatOn, economy: this.world.economyOn, magic: this.world.magicOn, gathering: this.world.gatherOn, crafting: this.world.craftOn, chests: this.world.chestsOn, pets: this.world.petsOn, stealth: this.world.stealthOn, lore: this.world.loreOn, track: this.world.trackOn, locks: this.world.locksOn, bard: this.world.bardOn, theft: this.world.theftOn, ships: this.world.shipsOn, voyages: this.world.voyagesOn, trade: this.world.tradeOn, pvp: this.world.combatOn, party: true, guild: true, banner: true, board: this.world.boardsOn }, clock: this.world.clockInfo(), hearthwake: { on: this.world.hearthwakeOn(), mode: this.world.hearthwakeMode }, gmdecor: this.world.gmDecorOf(actor.realmId), weather: { now: Date.now(), v: WX.VERSION },
-      notice: NOTICE, resumed: resumed || inWorld, character: Array.isArray((ch as any).items) ? Object.assign({}, ch, { items: (ch as any).items.map((i: any) => Object.assign({}, i, { props: shownProps(this.chars.SF, i.itemDef, i.props, characterId) })) }) : ch, presence: this.others(c),
+      notice: NOTICE, givers: this.world.givers(), resumed: resumed || inWorld, character: Array.isArray((ch as any).items) ? Object.assign({}, ch, { items: (ch as any).items.map((i: any) => Object.assign({}, i, { props: shownProps(this.chars.SF, i.itemDef, i.props, characterId) })) }) : ch, presence: this.others(c),
       world: { hash: t.hash, W: t.world.W, H: t.world.H, step: MV.STEP, viewRadius: this.world.viewRadius, wades: this.world.wades }, you: this.world.selfPayload(actor), doors: this.world.doorsShut(ch.realmId), tiles: this.world.tilesOf(ch.realmId), fixtures: this.world.fixturesUsed(ch.realmId), gates: this.world.gatesOpen(ch.realmId), fields: this.world.fieldsStanding(ch.realmId), houses: this.world.housesStanding(ch.realmId) }, reqId, true);
     this.world.sendInventory(characterId);   // after the welcome: the live items (Server Items v1)
     this.world.sendGuild(characterId);   // MP-08c: your guild (or none)
@@ -1446,17 +1458,30 @@ export class Gateway implements PageWorld, GuideWorld {
      socket's byte limit (MAX_BUFFERED) still closes a slow consumer in write(). */
   private send(c: Conn, type: string, payload: object, id?: string, now = false) {
     if (c.closed) return;
-    const text = type === 'state' ? encodeState(payload as any, { id, seq: ++c.seq }) : P.encode(type, payload, { id, seq: ++c.seq });
+    /* SEND_PACE: a state for a connection whose queue holds only the state it was held back with last tick takes that one's place,
+       one state carrying both ticks: the newer self and tick, and the newer row of every body that moved in either (owner, 2026-12-19:
+       movement 10 times a second when busy). Staging showed that two states in one write saved nothing: the bytes are the cost */
+    if (type === 'state' && !now && c.ps && !c.urgent && c.outbox.length === 1 && this.conns.size >= SEND_PACE.busyAt && id === c.ps.id) {
+      const q = payload as { tick: number; you: unknown; moves: unknown[] }, old = c.ps.p.moves, nw = q.moves || [];
+      let moves = nw;
+      if (old && old.length) { const seen = new Set<number>(); for (const r of nw) seen.add((r as number[])[0]); moves = nw.slice(); for (const r of old) if (!seen.has((r as number[])[0])) moves.push(r); }
+      const p = { tick: q.tick, you: q.you, moves }, text = encodeState(p, { id, seq: c.ps.seq });
+      c.outboxBytes += text.length - c.outbox[0].length; c.outbox[0] = text; c.ps.p = p; this.paceMerged++; return;
+    }
+    const seq = ++c.seq, text = type === 'state' ? encodeState(payload as any, { id, seq }) : P.encode(type, payload, { id, seq });
     if (now) { this.flushOne(c); return this.write(c, text); }
     if (c.outboxBytes + text.length > MAX_OUTBOX_BYTES) { c.log.warn({ queued: c.outbox.length, bytes: c.outboxBytes }, 'send queue full'); this.world.metrics.slowConsumers++; return this.close(c, P.CLOSE.TRY_LATER, 'slow consumer', false); }
-    c.outbox.push(text); c.outboxBytes += text.length;
+    c.outbox.push(text); c.outboxBytes += text.length; if (type !== 'state') c.urgent = true; else if (c.outbox.length === 1 && this.conns.size >= SEND_PACE.busyAt) c.ps = { p: payload as any, seq, id };
   }
   private write(c: Conn, text: string) {
     if (c.closed || c.socket.readyState !== 1) return;
     if (c.socket.bufferedAmount > MAX_BUFFERED) { c.log.warn('socket buffer full'); this.world.metrics.slowConsumers++; return this.close(c, P.CLOSE.TRY_LATER, 'slow consumer', false); }
     c.socket.send(text); const b = Buffer.byteLength(text); c.bytesOut += b; c.msgsOut++; this.world.metrics.out(b);
   }
-  private flush() { for (const c of this.conns) if (c.outbox.length) this.flushOne(c); }
+  private flush() {
+    const paced = this.conns.size >= SEND_PACE.busyAt, odd = this.world.tick & 1;
+    for (const c of this.conns) if (c.outbox.length) { if (paced && !c.urgent && (c.id & 1) === odd) { this.paceHeld++; continue; } this.flushOne(c); }
+  }
   private error(c: Conn, code: string, message: string, id?: string) { this.world.metrics.reject(code); this.send(c, 'error', { code, message }, id, true); }
   private kick(c: Conn, reason: string) { this.send(c, 'kicked', { reason }, undefined, true); this.close(c, P.CLOSE.TAKEN_OVER, reason, false); }
   private close(c: Conn, code: number, reason: string, noGrace: boolean) {
@@ -1468,7 +1493,7 @@ export class Gateway implements PageWorld, GuideWorld {
      without the outer cork every message was its own system call; nested corks are counted, so the frames go out together at
      the uncork, in order. */
   private flushOne(c: Conn) {
-    const q = c.outbox; c.outbox = []; c.outboxBytes = 0; if (!q.length) return;
+    const q = c.outbox; c.outbox = []; c.outboxBytes = 0; c.urgent = false; c.ps = null; if (!q.length) return;
     const raw = q.length > 1 ? (c.socket as any)._socket : null; if (raw) raw.cork();
     try { for (const t of q) this.write(c, t); } finally { if (raw) raw.uncork(); }
   }
@@ -1601,7 +1626,7 @@ export class Gateway implements PageWorld, GuideWorld {
     }
     let intents = 0, intentsMax = 0; for (const a of this.world.actors.values()) { const n = a.inputs.length; intents += n; if (n > intentsMax) intentsMax = n; }
     rates.sort((x, y) => y - x); const sum = rates.reduce((x, y) => x + y, 0), n = rates.length;
-    return { connections: this.conns.size, present: this.presence.size, inWorld: this.world.actors.size, saveLanes: { lanes: this.saves.lanes, running: this.saves.busy, peak: this.saves.peakRunning, requeued: this.saves.requeued }, outbox, outboxKB: Math.round(outboxBytes / 1024), outboxMaxKB: Math.round(outboxBytesMax / 1024), outboxLimitKB: MAX_OUTBOX_BYTES >> 10, socketBufferedBytes: buffered, socketBufferedMax: bufferedMax,
+    return { connections: this.conns.size, present: this.presence.size, inWorld: this.world.actors.size, saveLanes: { lanes: this.saves.lanes, running: this.saves.busy, peak: this.saves.peakRunning, requeued: this.saves.requeued }, outbox, paceHeld: this.paceHeld, paceMerged: this.paceMerged, outboxKB: Math.round(outboxBytes / 1024), outboxMaxKB: Math.round(outboxBytesMax / 1024), outboxLimitKB: MAX_OUTBOX_BYTES >> 10, socketBufferedBytes: buffered, socketBufferedMax: bufferedMax,
       intentsQueued: intents, intentsQueuedMax: intentsMax, bytesOutPerConnectionPerS: { avg: n ? Math.round(sum / n) : 0, p95: n ? Math.round(rates[Math.floor(n * .05)]) : 0, max: n ? Math.round(rates[0]) : 0 }, counters: { ...this.counters } };
   }
   stats() { return { connections: this.conns.size, present: this.presence.size, inWorld: this.world.actors.size, tick: this.world.tick, ...this.counters }; }
