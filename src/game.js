@@ -3344,6 +3344,10 @@ function drawSheet(g, type, row, col, x, y) { const im = MSI[type], m = MON_SHEE
    Poses follow the simulation: 'tele' shows wind-up, the strike event (impactT) starts the impact → recover timing, movement plays the walk cycle.
    Facing is latched for the whole attack. Drawn unprocessed (no outline, tint or alpha threshold) so baked rims and glints survive. ---- */
 const BSI = {}, BSM = {}, BMOB = {}; for (const m of BESTIARY.mobs) BMOB[m.id] = m;
+/* a creature that keeps older standing art can carry a death strip of its own (BESTIARY.death, tools/art-pipeline/death_strips.py):
+   it is registered as the sheet "<id>~dead", a layout with nothing but its death, and decoded the first time such a body is on screen */
+for (const id in BESTIARY.death || {}) { const d = BESTIARY.death[id], k = id + '~dead', frames = d.durationMs.map((v, i) => i);
+  BESTIARY.src[k] = d.src; BMOB[k] = { id: k, layout: { columns: frames, animations: { death: { frames, durationMs: d.durationMs, loop: false } } } }; }
 const BALIAS = {};   // variant creature id → the sheet it draws (src/bestiary2.js): a Bestiary 2.0 variant uses its base's sheet, layout and mask in its own colour
 /* Sheets of the first three packs are small and decode at start. A creature with its own layout (v1.2.0 on: 30-odd columns, 20+ MB once decoded)
    is decoded the first time it is on screen, so the phone holds only the species it is looking at; until then the older art is drawn. */
@@ -3439,11 +3443,20 @@ function drawBestiary(g, e, x, y) {
   return true;
 }
 /* a layout creature's remains: its death animation from the moment it fell, then the settled last frame (the corpse) */
+/* the sheet a body is drawn from: the creature's own, or the death strip of the art it wears (a recoloured variant tints a copy) */
+function bsDeadKey(id) {
+  if (bsLayout(id)) return id;
+  const md = MON[id], base = BMOB[id + '~dead'] ? id : md && (md.deathOf || md.art), k = base + '~dead'; if (!BMOB[k]) return id;
+  if (base === id || !md.tint) { bsLoad(k); return k; }
+  const own = id + '~dead'; if (BSI[own]) return own;
+  bsLoad(k); if (!BSI[k]) return k;
+  BSI[own] = b2TintSheet(BSI[k], md.tint); BSR[own] = bsRows(BSI[own]); BMOB[own] = BMOB[k]; BSL[own] = 1; return own;
+}
 function drawBestiaryCorpse(g, e, x, y) {
-  bsLoad(e.mon);
-  const L = bsLayout(e.mon), D = L && L.animations.death; if (!D || !BSR[e.mon]) return false; const F = BESTIARY.frame, s = MON[e.mon].artScale || 1;
+  const key = bsDeadKey(e.mon); bsLoad(key);
+  const L = bsLayout(key), D = L && L.animations.death; if (!D || !BSR[key]) return false; const F = BESTIARY.frame, s = MON[e.mon].artScale || 1;
   const col = bsTimed(D, (GT - (e.t0 || 0)) * 1000, true); g.imageSmoothingEnabled = false;
-  bsBlit(g, e.mon, bsVariantOf(e), e.sect || 0, col, Math.round(x - F.pivot[0] * s), Math.round(y - F.pivot[1] * s), Math.round(F.width * s), Math.round(F.height * s));
+  bsBlit(g, key, bsVariantOf(e), e.sect || 0, col, Math.round(x - F.pivot[0] * s), Math.round(y - F.pivot[1] * s), Math.round(F.width * s), Math.round(F.height * s));
   if (e.cont && (e.cont.items.length || e.full)) { const tw = (Math.sin(GT * 5 + e.x) + 1) / 2; g.fillStyle = `rgba(255,224,120,${.4 + .6 * tw})`; g.fillRect(Math.round(x + 9), Math.round(y - 12), 2, 2); }
   return true;
 }

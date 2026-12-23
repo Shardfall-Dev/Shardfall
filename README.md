@@ -6,7 +6,7 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 
 ## vNEXT — Ten creatures leave a body instead of a skull
 
-The marsh hound, mud snapper, mire spider, bog slime, wreck crab, gargoyle, earth elemental, ash wisp, bell sentinel and mimic had no lying-down art. Each now has a Blender-rendered sheet with idle, walk, attack, hit and death, and the last death frame stays as the body; the stone gargoyle and the Hollow Mother are painted from the gargoyle and earth elemental sheets (0 Ludo credits, `assets/bestiary/v1.4.0`). The hound and spider reuse the wolf and giant spider models, resized and recoloured (`look.tint` in `tools/art-pipeline/configs/`); the other eight are built from code (`tools/art-pipeline/blender/creature_code.py`).
+The marsh hound, mud snapper, mire spider, bog slime, gargoyle and earth elemental keep their old art alive and gain a death strip made from that art (`tools/art-pipeline/death_strips.py`): onto their backs, into a puddle, toppled, or a heap of rocks. The stone gargoyle and the Hollow Mother tint the same strips. The wreck crab, ash wisp, bell sentinel and mimic get new Blender sheets for everything, built from code (`tools/art-pipeline/blender/creature_code.py`). 0 Ludo credits, `assets/bestiary/v1.4.0`.
 
 ## vNEXT — A struck person stays on their shadow
 

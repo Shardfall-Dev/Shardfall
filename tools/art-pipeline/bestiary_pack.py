@@ -66,7 +66,6 @@ def main():
             p = os.path.join(o.render_dir, o.layer, act, d, '%02d.png' % f); tag = f'{an}/{d}/{act}{f:02d}'
             if not os.path.exists(p): problems.append(f'{tag}: missing {p}'); continue
             im = sf_pack.downscale(Image.open(p).convert('RGBA'), cell, 'color')
-            if B.get('alpha_floor'): im.putalpha(im.getchannel('A').point(lambda v: 0 if v < B['alpha_floor'] else v))   # drop near-invisible haze (jelly bodies)
             if oc: im = sf_pack.outline(im, sf_pack.hexrgb(oc))
             sheet.alpha_composite(im, (ci * cell[0], r * cell[1])); bb = sf_pack.bbox_alpha(im, 8)
             if not bb: problems.append(f'{tag}: empty'); continue

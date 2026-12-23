@@ -1,8 +1,7 @@
-"""Creatures built from code (no model, no Ludo): mud snapper, bog slime, wreck crab, gargoyle, earth elemental, ash wisp,
-bell sentinel and mimic.
+"""Creatures built from code (no model, no Ludo): the wreck crab, ash wisp, bell sentinel and mimic.
 
-    blender -b --factory-startup -P tools/art-pipeline/blender/creature_code.py -- --id snapper --out <abs>/work/render_out/snapper
-    python tools/art-pipeline/bestiary_pack.py work/render_out/snapper --out assets/bestiary/v1.4.0
+    blender -b --factory-startup -P tools/art-pipeline/blender/creature_code.py -- --id wisp --out <abs>/work/render_out/wisp
+    python tools/art-pipeline/bestiary_pack.py work/render_out/wisp --out assets/bestiary/v1.4.0
 
 Every frame is rebuilt from a pose and rendered in the eight directions with the creature camera of
 tools/sprites3d/sf_render.py (160 px cell, feet at 80,137, 40 px per metre, 30 degrees, sun from the top left). The
@@ -24,10 +23,9 @@ def lin(h):
     return [((v + 0.055) / 1.055) ** 2.4 if v > 0.04045 else v / 12.92 for v in c]
 
 
-def mat(col, col2=None, scale=9.0, rough=0.85, spec=0.2, emit=0.0, alpha=1.0, glass=None):
-    """a flat colour, or two colours mottled by noise in object space; glass = (rim colour, top colour) gives jelly: darker
-    at the foot, lighter at the top, with a bright edge where the surface turns away"""
-    key = (col, col2, scale, rough, spec, emit, alpha, glass)
+def mat(col, col2=None, scale=9.0, rough=0.85, spec=0.2, emit=0.0, alpha=1.0):
+    """a flat colour, or two colours mottled by noise in object space"""
+    key = (col, col2, scale, rough, spec, emit, alpha)
     if key in MATS: return MATS[key]
     m = bpy.data.materials.new('m'); m.use_nodes = True; N, L = m.node_tree.nodes, m.node_tree.links
     b = N['Principled BSDF']; b.inputs['Roughness'].default_value = rough; b.inputs['Specular IOR Level'].default_value = spec
@@ -37,13 +35,6 @@ def mat(col, col2=None, scale=9.0, rough=0.85, spec=0.2, emit=0.0, alpha=1.0, gl
         rm = N.new('ShaderNodeMapRange'); rm.inputs['From Min'].default_value = 0.42; rm.inputs['From Max'].default_value = 0.58
         mx = N.new('ShaderNodeMix'); mx.data_type = 'RGBA'; mx.inputs[6].default_value = (*lin(col), 1); mx.inputs[7].default_value = (*lin(col2), 1)
         L.new(tc.outputs['Object'], nz.inputs['Vector']); L.new(nz.outputs['Fac'], rm.inputs['Value']); L.new(rm.outputs['Result'], mx.inputs['Factor']); L.new(mx.outputs[2], b.inputs['Base Color'])
-    if glass:
-        tc = N.new('ShaderNodeTexCoord'); sp = N.new('ShaderNodeSeparateXYZ'); L.new(tc.outputs['Object'], sp.inputs['Vector'])
-        hr = N.new('ShaderNodeMapRange'); hr.inputs['From Max'].default_value = 0.55; L.new(sp.outputs['Z'], hr.inputs['Value'])
-        g = N.new('ShaderNodeMix'); g.data_type = 'RGBA'; g.inputs[6].default_value = (*lin(col), 1); g.inputs[7].default_value = (*lin(glass[1]), 1); L.new(hr.outputs['Result'], g.inputs['Factor'])
-        lw = N.new('ShaderNodeLayerWeight'); lw.inputs['Blend'].default_value = 0.35
-        rim = N.new('ShaderNodeMix'); rim.data_type = 'RGBA'; rim.inputs[7].default_value = (*lin(glass[0]), 1); L.new(lw.outputs['Facing'], rim.inputs['Factor']); L.new(g.outputs[2], rim.inputs[6])
-        L.new(rim.outputs[2], b.inputs['Base Color']); L.new(rim.outputs[2], b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = 0.16
     if emit:
         b.inputs['Emission Color'].default_value = (*lin(col), 1); b.inputs['Emission Strength'].default_value = emit
     if alpha < 1:
@@ -104,174 +95,6 @@ def keys(t, pts):
     for (t0, v0), (t1, v1) in zip(pts, pts[1:]):
         if t <= t1: return v0 + (v1 - v0) * ease(max(0.0, min(1.0, (t - t0) / ((t1 - t0) or 1))))
     return pts[-1][1]
-
-
-# ------------------------------------------------------------------ mud snapper
-def snapper(B, act, i, n):
-    t = i / max(1, n - 1); ph = i / n * math.tau
-    skin = mat('#6f6b45', '#4a4a30', 14); skin_d = mat('#545034', '#3a3826', 18); belly = mat('#a39468', '#857650', 10)
-    shell = mat('#4c4a2c', '#2f3020', 8, rough=0.7); plate = mat('#6a6434', '#48492a', 16, rough=0.65); moss = mat('#5f7a34', '#44602a', 30)
-    claw = mat('#d8ceac'); eye = mat('#f0b93a', emit=0.7); black = mat('#120e0a'); mouth = mat('#8a3b33', '#6a2a26', 20); beak = mat('#b4a472', '#8d7c50', 25)
-    lift, reach, gape, sink, flip = 0.20, 0.0, 0.12, 0.0, 0.0
-    if act == 'Idle': lift += math.sin(ph) * 0.012; gape = 0.08 + 0.08 * max(0, math.sin(ph))
-    if act == 'Walk': lift += abs(math.sin(ph)) * 0.02
-    if act == 'Attack':
-        reach = keys(t, [(0, 0), (0.28, -0.14), (0.5, 0.34), (0.7, 0.28), (1, 0)]); gape = keys(t, [(0, .1), (.28, .8), (.45, .9), (.55, .06), (1, .1)])
-        lift += keys(t, [(0, 0), (.28, .05), (.5, .0), (1, 0)])
-    if act == 'Hit': reach = keys(t, [(0, -0.05), (.4, -0.17), (1, -0.02)]); lift += keys(t, [(0, 0), (.4, -.05), (1, 0)]); gape = 0.35
-    if act == 'Death':
-        flip = keys(t, [(0, 0), (.25, 8), (.55, 26), (1, 24)]); lift = keys(t, [(0, .2), (.2, .23), (.6, .09), (1, .075)])
-        sink = keys(t, [(0, 0), (.3, .2), (1, 1)]); gape = keys(t, [(0, .2), (.3, .8), (1, .4)]); reach = keys(t, [(0, 0), (.4, .08), (1, .12)])
-    roll = Matrix.Rotation(math.radians(flip), 3, 'Y')
-
-    def R(p): q = roll @ (Vector(p) - Vector((0, 0, lift))) + Vector((0, 0, lift)); q.z = max(q.z, 0.015); return q
-    # plastron, carapace, plates and the ridged back
-    B.ball(R((0, 0.02, lift - 0.02)), 0.30, belly, (0.95, 1.2, 0.38), roll, floor=0.01)
-    B.ball(R((0, 0.04, lift + 0.07)), 0.36, shell, (1.0, 1.22, 0.62), roll, sub=4, lumpy=0.04, floor=0.015)
-    for row, (x, zz) in enumerate(((0.0, 0.29), (0.17, 0.235), (-0.17, 0.235))):
-        for k, y in enumerate((-0.22, -0.03, 0.16, 0.31)):
-            if row and k == 3: y = 0.27
-            h = 1.0 - abs(y - 0.04) * 0.9
-            B.ball(R((x, y + 0.02, lift + zz * h + 0.03)), 0.095, plate, (0.95, 1.0, 0.55), roll, sub=2, smooth=False, lumpy=0.08, seed=k + row * 7)
-            if row == 0: B.limb(R((x, y + 0.02, lift + zz * h + 0.05)), R((x, y + 0.09, lift + zz * h + 0.125)), 0.045, 0.004, plate, 5)
-    for k in range(14):
-        a = math.tau * k / 14 + 0.2
-        p = (math.cos(a) * 0.345, 0.04 + math.sin(a) * 0.42, lift + 0.055)
-        B.limb(R(p), R((p[0] * 1.15, 0.04 + (p[1] - 0.04) * 1.13, lift + 0.035)), 0.045, 0.004, shell, 5)
-    for k, (x, y, z) in enumerate(((-0.12, 0.2, 0.27), (0.2, -0.08, 0.22), (-0.22, -0.1, 0.19), (0.08, 0.34, 0.2))):
-        B.ball(R((x, y, lift + z + 0.02)), 0.06, moss, (1.2, 1.4, 0.45), roll, sub=3, lumpy=0.45, seed=20 + k)
-    # neck and head
-    hy = -0.52 - reach; hz = lift + 0.05 - sink * 0.12
-    B.limb(R((0, -0.34, lift + 0.01)), R((0, hy + 0.07, hz)), 0.115, 0.085, skin)
-    B.ball(R((0, hy, hz + 0.02)), 0.12, skin, (0.95, 1.12, 0.78), roll, lumpy=0.05, floor=0.02)
-    B.limb(R((0, hy - 0.06, hz + 0.03)), R((0, hy - 0.19, hz - 0.005)), 0.082, 0.028, beak, 7)
-    B.limb(R((0, hy - 0.18, hz)), R((0, hy - 0.195, hz - 0.055)), 0.026, 0.004, beak, 6)
-    B.ball(R((0, hy - 0.04, hz - 0.035 - gape * 0.025)), 0.075, mouth, (0.85, 1.25, 0.18 + gape * 0.35), roll, floor=0.012)
-    jaw = Matrix.Rotation(math.radians(gape * 34), 3, 'X')
-    hinge = Vector((0, hy + 0.03, hz - 0.045))
-    B.limb(R(hinge), R(hinge + jaw @ Vector((0, -0.19, -0.012))), 0.07, 0.022, beak, 7)
-    for s in (-1, 1):
-        B.ball(R((s * 0.085, hy - 0.045, hz + 0.075)), 0.04, skin_d, sub=2)
-        closed = act == 'Death' and t > 0.45
-        B.ball(R((s * 0.102, hy - 0.072, hz + 0.082)), 0.022, black if closed else eye, sub=2)
-        if not closed: B.ball(R((s * 0.113, hy - 0.088, hz + 0.084)), 0.009, black, sub=1)
-    for k in range(5): B.ball(R((random.Random(k).uniform(-.08, .08), hy + 0.12 + k * 0.035, lift + 0.1)), 0.022, skin_d, sub=1)
-    # legs: thick, scaly, three claws; a dead one's sprawl
-    for s in (-1, 1):
-        for front in (True, False):
-            y = -0.24 if front else 0.33
-            hip = R((s * 0.25, y, lift - 0.02))
-            off = 0.0 if (s > 0) == front else math.pi
-            dy, up = 0.0, 0.0
-            if act == 'Walk': dy = math.cos(ph + off) * 0.11; up = max(0, math.sin(ph + off)) * 0.09
-            if act == 'Attack' and front: dy = -reach * 0.25
-            fx, fy = s * (0.40 + 0.11 * sink), y + (-0.09 if front else 0.09) + dy + (-0.04 * sink if front else 0.08 * sink)
-            foot = Vector((fx, fy, 0.04 + up))
-            k = knee(hip, foot, 0.19, 0.18, (s * 0.8, -0.2 if front else 0.4, 0.9 - sink * 0.6))
-            B.limb(hip, k, 0.095, 0.072, skin); B.ball(k, 0.072, skin, sub=2, lumpy=0.12, seed=3)
-            B.limb(k, foot, 0.074, 0.06, skin_d); B.ball(foot, 0.07, skin_d, (1.05, 1.2, 0.6), sub=2, floor=0.008)
-            for c in (-1, 0, 1):
-                toe = foot + Vector((c * 0.04 + s * 0.015, -0.085 if front else -0.05, -0.012))
-                toe.z = max(toe.z, 0.012)
-                B.limb(toe + Vector((0, 0.03, 0.01)), toe + Vector((c * 0.012, -0.04, -0.01)), 0.018, 0.003, claw, 5)
-    # tail with its saw of spikes
-    wag = math.sin(ph) * 0.05 if act in ('Idle', 'Walk') else 0
-    pts = [R((0, 0.42, lift + 0.0)), R((wag * .5, 0.6, lift - 0.07)), R((wag, 0.75, 0.055)), R((wag * 1.8, 0.88, 0.025))]
-    rad = [0.085, 0.056, 0.032, 0.006]
-    for k in range(3):
-        B.limb(pts[k], pts[k + 1], rad[k], rad[k + 1], skin)
-        m = (pts[k] + pts[k + 1]) / 2
-        B.limb(m + Vector((0, 0, rad[k] * 0.6)), m + Vector((0, 0.04, rad[k] + 0.055)), 0.028, 0.003, plate, 5)
-
-
-# ------------------------------------------------------------------ bog slime
-def jelly(deep, mid, light, rim, key):
-    """glassy goo: its shading is computed from the normal against a fixed sun and camera (emission), so the wet highlights
-    stay on the upper left in every direction; noise gives the folds inside"""
-    if key in MATS: return MATS[key]
-    m = bpy.data.materials.new(key); m.use_nodes = True; N, L = m.node_tree.nodes, m.node_tree.links
-    N.remove(N['Principled BSDF']); out = N['Material Output']
-    geo = N.new('ShaderNodeNewGeometry')
-    def dot(vec, src):
-        d = N.new('ShaderNodeVectorMath'); d.operation = 'DOT_PRODUCT'; L.new(src, d.inputs[0]); d.inputs[1].default_value = vec; return d.outputs['Value']
-    def step(src, lo, hi):
-        r = N.new('ShaderNodeMapRange'); r.inputs['From Min'].default_value = lo; r.inputs['From Max'].default_value = hi; L.new(src, r.inputs['Value']); return r.outputs['Result']
-    def mix(f, a, col):
-        x = N.new('ShaderNodeMix'); x.data_type = 'RGBA'; L.new(f, x.inputs['Factor']); L.new(a, x.inputs[6]); x.inputs[7].default_value = (*lin(col), 1); return x.outputs[2]
-    sun = Vector((-1.0, -0.6, 1.2)).normalized(); cam = Vector((0, -math.cos(math.radians(30)), math.sin(math.radians(30))))
-    tc = N.new('ShaderNodeTexCoord'); nz = N.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 3.6; nz.inputs['Detail'].default_value = 2; nz.inputs['Distortion'].default_value = 1.4
-    L.new(tc.outputs['Object'], nz.inputs['Vector'])
-    base = N.new('ShaderNodeRGB'); base.outputs[0].default_value = (*lin(deep), 1)
-    c = mix(step(dot(sun, geo.outputs['Normal']), -0.1, 0.75), base.outputs[0], mid)
-    c = mix(step(nz.outputs['Fac'], 0.56, 0.62), c, deep)
-    c = mix(step(nz.outputs['Fac'], 0.40, 0.34), c, light)
-    facing = dot(cam, geo.outputs['Normal'])
-    c = mix(step(facing, 0.45, 0.15), c, rim)
-    c = mix(step(dot((sun + cam).normalized(), geo.outputs['Normal']), 0.975, 0.998), c, '#e4ffc4')
-    em = N.new('ShaderNodeEmission'); L.new(c, em.inputs['Color']); L.new(em.outputs[0], out.inputs['Surface'])
-    MATS[key] = m; return m
-
-
-def slime(B, act, i, n):
-    t = i / max(1, n - 1); ph = i / n * math.tau
-    goo = jelly('#1d4a17', '#4f9a2c', '#8ccf48', '#a8e86a', 'goo'); drop = jelly('#2c6a1f', '#6fbb3a', '#a8e060', '#c6f584', 'drop')
-    eye = mat('#e8ff70', emit=1.0); black = mat('#081204'); bone = mat('#d9d4b4', '#b0ab8c', 20); rust = mat('#8a5a2e', '#5f3a20', 30)
-    sx = sz = 1.0; lean = 0.0; hop = 0.0; melt = 0.0; arm = 0.0
-    if act == 'Idle': sz = 1 + 0.07 * math.sin(ph); sx = 1 - 0.04 * math.sin(ph)
-    if act == 'Walk':
-        sz = 1 + 0.2 * math.sin(ph); sx = 1 - 0.1 * math.sin(ph); lean = 0.1 * math.cos(ph); hop = max(0, math.sin(ph)) * 0.05
-    if act == 'Attack':
-        sz = keys(t, [(0, 1), (.3, .68), (.52, 1.3), (.72, 1.05), (1, 1)]); sx = keys(t, [(0, 1), (.3, 1.22), (.52, .88), (.72, 1.04), (1, 1)])
-        lean = keys(t, [(0, 0), (.3, -.08), (.52, .28), (.72, .16), (1, 0)]); arm = keys(t, [(0, 0), (.3, .05), (.55, 1), (.75, .65), (1, 0)])
-    if act == 'Hit': sz = keys(t, [(0, .9), (.4, .7), (1, .97)]); sx = keys(t, [(0, 1.06), (.4, 1.22), (1, 1.02)]); lean = keys(t, [(0, -.02), (.4, -.14), (1, 0)])
-    if act == 'Death':
-        melt = ease(t); sz = keys(t, [(0, 1), (.2, 1.18), (.55, .4), (1, .14)]); sx = keys(t, [(0, 1), (.2, .92), (.55, 1.15), (1, 1.24)])
-    ws = Vector((sx, sx, sz))
-
-    def at(x, y, z): return (x * sx, y * sx - lean * (z / 0.55), max(0.006, z * sz + hop))
-    rings, seg = 26, 64; bm = bmesh.new(); vs = []
-    for r in range(rings + 1):
-        v = r / rings; z = 0.6 * v
-        rad = 0.35 * (1 - v ** 2.2) ** 0.5 + 0.015 + 0.035 * math.exp(-((v - .62) / .16) ** 2)
-        row = []
-        for k in range(seg):
-            a = math.tau * k / seg
-            fold = (abs(math.sin(a * 4 + v * 2.2 + 0.7)) ** 0.6 - 0.6) * 0.075 * (1 - v) ** 0.7     # ridges running down into the skirt
-            flare = max(0, 1 - v * 3.5) ** 1.5 * (0.06 + 0.17 * max(0, math.sin(a * 5 + 1.3)) ** 3 + 0.1 * max(0, math.sin(a * 3 - .6)) ** 2)
-            wob = noise.noise(Vector((math.cos(a) * 2.1, math.sin(a) * 2.1, v * 3 + (i * 0.35 if act in ('Idle', 'Walk') else 0)))) * 0.055 * (1 - v * .4)
-            rr = rad + fold + flare * (1 + melt * 0.15) + wob
-            row.append(bm.verts.new(at(math.cos(a) * rr, math.sin(a) * rr, z + wob * .6)))
-        vs.append(row)
-    for r in range(rings):
-        for k in range(seg): bm.faces.new((vs[r][k], vs[r][(k + 1) % seg], vs[r + 1][(k + 1) % seg], vs[r + 1][k]))
-    bm.faces.new(vs[rings]); B.add(bm, goo)
-    # what it has swallowed pokes out of its back
-    B.limb(at(0.14, 0.16, 0.34), at(0.34, 0.24, 0.6), 0.02, 0.018, rust, 6); B.limb(at(0.27, 0.17, 0.55), at(0.33, 0.33, 0.49), 0.016, 0.016, rust, 6)
-    B.limb(at(-0.2, 0.14, 0.36), at(-0.36, 0.2, 0.52), 0.026, 0.026, bone, 6); B.ball(at(-0.36, 0.2, 0.52), 0.042, bone, sub=2)
-    if arm > 0.02:                      # the striking pseudopod with its heavy drop
-        a, c = at(0.1, -0.22, 0.3), (0.06, -0.3 - 0.45 * arm, 0.34 + 0.1 * arm)
-        mid = ((a[0] + c[0]) / 2, (a[1] + c[1]) / 2, max(a[2], c[2]) + 0.1)
-        B.limb(a, mid, 0.11, 0.065, goo); B.limb(mid, c, 0.065, 0.055, goo); B.ball(mid, 0.066, goo); B.ball(c, 0.11 * min(1, arm + .3), drop)
-        for k in range(3): B.ball((c[0] + (k - 1) * .09, c[1] - .07 - k % 2 * .06, c[2] - .1 - k * .05), 0.03 * arm, drop, sub=2, floor=0.008)
-    rnd = random.Random(9)
-    for k in range(10):                 # drips sliding down, droplets around the skirt
-        a = rnd.uniform(0, math.tau); v = rnd.uniform(0.15, 0.7); rr = 0.36 * (1 - v ** 2.2) ** 0.5
-        d = (i / n + rnd.random()) % 1.0 if act in ('Idle', 'Walk') else 0.5
-        B.ball(at(math.cos(a) * rr, math.sin(a) * rr, 0.6 * v * (1 - d * 0.25)), rnd.uniform(.028, .05), drop, (1, 1, 1.6), sub=2, floor=0.008)
-        if k < 6: B.ball(at(math.cos(a) * (.5 + .05 * (k % 3)), math.sin(a) * (.5 + .05 * (k % 3)), 0.0), rnd.uniform(.022, .04), drop, (1, 1, .5), sub=2, floor=0.008)
-    for q in (-1, 1):
-        if act == 'Death' and t > 0.55: B.ball(at(q * 0.13, -0.32, 0.34), 0.045, black, (1, .8, .4), sub=2)
-        else:
-            squint = 0.55 if act in ('Hit', 'Attack') else 1.0
-            B.ball(at(q * 0.125, -0.305, 0.35), 0.078, black, (1.05, .7, squint), sub=2)
-            B.ball(at(q * 0.12, -0.36, 0.352), 0.045, eye, (.75, .6, squint), sub=2)
-    if not (act == 'Death' and t > 0.55):
-        gape = 1.0 if act == 'Attack' and 0.25 < t < 0.85 else 0.35
-        B.ball(at(0, -0.375, 0.2), 0.08, black, (1.35, .45, .25 + 0.6 * gape), sub=2)
-    if melt > 0:
-        for k in range(9):
-            a = rnd.uniform(0, math.tau); d = 0.36 + rnd.uniform(0, 0.14) * melt
-            B.ball((math.cos(a) * d, math.sin(a) * d, 0.012), rnd.uniform(.03, .07) * melt + .005, drop, (1.2, 1.2, .28), sub=2)
 
 
 # ------------------------------------------------------------------ wreck crab
@@ -345,11 +168,7 @@ def wreckcrab(B, act, i, n):
             B.limb(hip, j, 0.042, 0.033, shell); B.ball(j, 0.035, dark, sub=2); B.limb(j, foot, 0.033, 0.006, dark, 7)
 
 
-# ------------------------------------------------------------------ helpers of the second group
-def masked(m):
-    m['mask'] = 1; return m
-
-
+# ------------------------------------------------------------------ helpers of the last three
 def quad(B, pts, m, smooth=False):
     bm = bmesh.new(); vs = [bm.verts.new(Vector(p)) for p in pts]; bm.faces.new(vs)
     return B.add(bm, m, smooth)
@@ -371,163 +190,6 @@ def rock(B, c, r, m, scale=(1, 1, 1), rot=None, seed=0):
 
 def rx(deg): return Matrix.Rotation(math.radians(deg), 3, 'X')
 def ry(deg): return Matrix.Rotation(math.radians(deg), 3, 'Y')
-
-
-# ------------------------------------------------------------------ gargoyle
-def gargoyle(B, act, i, n):
-    t = i / max(1, n - 1); ph = i / n * math.tau
-    skin = masked(mat('#8a5cb0', '#6e4592', 12)); skin_d = masked(mat('#5f3c80', '#4c2f68', 16)); memb = masked(mat('#714698', '#5a357c', 6, rough=0.7))
-    horn = mat('#d8cdb4', '#a89a80', 22); eye = mat('#ffd23c', emit=1.3); black = mat('#140c14')
-    crouch, lean, flap, fall, step, armf, armu, jaw, drift = 0.0, 14.0, 0.0, 0.0, 0.0, [0.0, 0.0], [0.0, 0.0], 0.1, 0.0
-    if act == 'Idle': crouch = 0.02 * math.sin(ph); flap = 7 * math.sin(ph)
-    if act == 'Walk': step = 1.0; crouch = 0.035 * abs(math.cos(ph)); flap = 10 * math.sin(ph); armf = [0.14 * math.cos(ph), -0.14 * math.cos(ph)]
-    if act == 'Attack':
-        armu = [keys(t, [(0, 0), (.3, .55), (.55, .05), (1, 0)]), keys(t, [(0, 0), (.35, .42), (.6, 0), (1, 0)])]
-        armf = [keys(t, [(0, 0), (.3, -.1), (.55, .42), (.75, .25), (1, 0)])] * 2
-        lean = keys(t, [(0, 14), (.3, 0), (.55, 36), (.75, 28), (1, 14)]); flap = keys(t, [(0, 0), (.3, 24), (.55, -18), (1, 0)])
-        jaw = keys(t, [(0, .1), (.3, 1), (.55, 1), (.8, .4), (1, .1)])
-    if act == 'Hit': lean = keys(t, [(0, 2), (.4, -14), (1, 12)]); crouch = keys(t, [(0, 0), (.4, .09), (1, 0)]); flap = 16; jaw = 0.8
-    if act == 'Death':
-        crouch = keys(t, [(0, 0), (.3, .24), (1, .3)]); fall = keys(t, [(0, 0), (.25, 10), (.7, 92), (.85, 84), (1, 88)]); flap = keys(t, [(0, 0), (.3, 30), (1, -52)])
-        drift = keys(t, [(0, 0), (1, .62)]); jaw = 0.7; lean = keys(t, [(0, 14), (1, 6)])
-    F = rx(fall); dead = act == 'Death' and t > 0.5
-
-    def W(p, up=True):
-        """body space to world: the upper body leans at the hips, then the whole thing topples forward"""
-        p = Vector(p)
-        if up and p.z > 0.72: p = rx(lean - 14) @ (p - Vector((0, 0, 0.75))) + Vector((0, 0, 0.75))
-        p.z -= crouch * min(1.0, max(0.0, p.z / 0.75))
-        q = F @ p; q.y += drift; q.z = max(q.z * (1 - (0.3 * ease(t) if act == 'Death' else 0)), 0.02); return q
-
-    def ball(c, r, m, scale=(1, 1, 1), **kw): kw.setdefault('floor', 0.012); B.ball(W(c), r, m, scale, F, **kw)
-    def limb(a, b, r0, r1, m, seg=8): B.limb(W(a), W(b), r0, r1, m, seg)
-    ball((0, 0.02, 0.8), 0.17, skin_d, (1.15, 0.9, 0.95))
-    ball((0, -0.03, 1.0), 0.17, skin, (1.0, 0.85, 1.1), lumpy=0.05)
-    ball((0, -0.09, 1.21), 0.27, skin, (1.22, 0.86, 0.92), lumpy=0.05, sub=4)
-    for q in (-1, 1): ball((q * 0.12, -0.27, 1.22), 0.13, skin, (1.05, 0.6, 0.8))
-    for k in range(3): ball((0, -0.2, 1.08 - k * 0.085), 0.055, skin_d, (1.7, 0.6, 0.6), sub=2)
-    # head: brow, muzzle, fangs, swept horns, long ears
-    h = Vector((0, -0.27, 1.47))
-    limb((0, -0.1, 1.32), h, 0.11, 0.09, skin)
-    ball(h, 0.135, skin, (1.0, 1.0, 0.95))
-    ball(h + Vector((0, -0.1, -0.035)), 0.085, skin, (1.05, 1.0, 0.65))
-    ball(h + Vector((0, -0.1, -0.085 - 0.05 * jaw)), 0.066, skin_d, (1.0, 1.05, 0.45))
-    ball(h + Vector((0, -0.14, -0.062 - 0.02 * jaw)), 0.045, black, (1.3, 0.6, 0.2 + 0.7 * jaw), sub=2)
-    ball(h + Vector((0, -0.11, 0.045)), 0.04, skin_d, (2.5, 0.8, 0.7), sub=2)
-    for q in (-1, 1):
-        ball(h + Vector((q * 0.052, -0.135, 0.012)), 0.024, black if dead else eye, sub=2)
-        limb(h + Vector((q * 0.04, -0.165, -0.05)), h + Vector((q * 0.042, -0.175, -0.1)), 0.012, 0.002, horn, 5)
-        a, b, c = h + Vector((q * 0.085, -0.01, 0.08)), h + Vector((q * 0.19, 0.04, 0.19)), h + Vector((q * 0.2, 0.15, 0.27))
-        limb(a, b, 0.044, 0.028, horn, 7); limb(b, c, 0.028, 0.003, horn, 7)
-        limb(h + Vector((q * 0.11, 0.01, 0.0)), h + Vector((q * 0.27, 0.07, 0.05)), 0.04, 0.003, skin, 5)
-    for j, q in enumerate((-1, 1)):
-        # arms
-        sh = Vector((q * 0.33, -0.07, 1.3))
-        hand = Vector((q * (0.47 - armf[j] * 0.25), -0.16 - armf[j], 0.68 + armu[j]))
-        el = knee(sh, hand, 0.37, 0.37, (q, 0.6, -0.1))
-        ball(sh, 0.13, skin, lumpy=0.06); limb(sh, el, 0.1, 0.066, skin); ball(el, 0.07, skin_d, sub=2); limb(el, hand, 0.072, 0.05, skin)
-        ball(hand, 0.075, skin_d, (1.0, 1.0, 0.85), sub=2)
-        for k in (-1, 0, 1):
-            f = hand + Vector((k * 0.045, -0.08, -0.04))
-            limb(hand, f, 0.026, 0.018, skin_d, 5); limb(f, f + Vector((k * 0.015, -0.035, -0.065)), 0.018, 0.002, horn, 5)
-        # legs: thigh forward, shin back, long clawed foot
-        sw = math.cos(ph + (0 if q > 0 else math.pi)) * step; lf = max(0, math.sin(ph + (0 if q > 0 else math.pi))) * step
-        hip = Vector((q * 0.14, 0.03, 0.78)); ankle = Vector((q * 0.23, 0.1 - sw * 0.2, 0.2 + lf * 0.14))
-        kn = knee(W(hip, False), W(ankle, False), 0.37, 0.38, (q * 0.3, -1, 0.1))
-        B.limb(W(hip, False), kn, 0.135, 0.075, skin); B.ball(kn, 0.078, skin_d, sub=2); B.limb(kn, W(ankle, False), 0.075, 0.047, skin)
-        foot = Vector((q * 0.25, ankle.y - 0.13, 0.05 + lf * 0.12))
-        B.limb(W(ankle, False), W(foot, False), 0.055, 0.05, skin_d)
-        for k in (-1, 0, 1):
-            toe = foot + Vector((k * 0.055, -0.1, -0.015))
-            B.limb(W(foot, False), W(toe, False), 0.032, 0.022, skin_d, 5); B.limb(W(toe, False), W(toe + Vector((k * 0.012, -0.055, -0.03)), False), 0.02, 0.002, horn, 5)
-        # wings: an arm up to the wrist, three fingers, scalloped membrane between
-        root = Vector((q * 0.12, 0.1, 1.3))
-        rot = ry(-q * flap)
-        def w(x, y, z): return root + rot @ Vector((q * x, y, z))
-        elbow, wrist = w(0.28, 0.12, 0.36), w(0.6, 0.14, 0.7)
-        tips = [w(0.95, 0.2, 0.27), w(0.84, 0.23, -0.26), w(0.53, 0.2, -0.5)]
-        inner = w(0.06, 0.08, -0.42)
-        limb(root, elbow, 0.05, 0.035, skin_d, 6); limb(elbow, wrist, 0.035, 0.025, skin_d, 6); ball(elbow, 0.036, skin_d, sub=1)
-        limb(wrist, wrist + rot @ Vector((q * 0.04, -0.02, 0.13)), 0.025, 0.002, horn, 5)
-        for a_tip in tips: limb(wrist, a_tip, 0.022, 0.006, skin_d, 5)
-        edge = [tips[0], tips[1], tips[2], inner]
-        for a, b in zip(edge, edge[1:]):
-            mid = (a + b) / 2; mid = mid + (wrist - mid) * 0.2
-            quad(B, [W(wrist), W(a), W(mid), W(b)], memb)
-        quad(B, [W(wrist), W(elbow), W(root), W(inner)], memb)
-    pts = [(0, 0.14, 0.76), (0.06, 0.34, 0.45), (0.2, 0.46, 0.2), (0.36, 0.42, 0.1)]
-    for k in range(3):
-        B.limb(W(pts[k], False), W(pts[k + 1], False), 0.062 - k * 0.017, 0.045 - k * 0.014, skin)
-    B.limb(W(pts[3], False), W((0.47, 0.34, 0.09), False), 0.055, 0.003, horn, 4)
-
-
-# ------------------------------------------------------------------ earth elemental
-def earth_elemental(B, act, i, n):
-    t = i / max(1, n - 1); ph = i / n * math.tau
-    stone = masked(mat('#8a6450', '#6a4a3a', 7, rough=0.95)); stone_d = masked(mat('#65473a', '#4c352c', 9, rough=0.95)); pale = masked(mat('#a37a5e', '#86604a', 12))
-    fist = mat('#c9853c', '#9a5f2c', 8, rough=0.8); moss = mat('#70862c', '#4e661e', 25); eye = mat('#ffb627', emit=2.0); crack = mat('#ff9020', emit=1.2); black = mat('#1a100c')
-    bob, lean, step, hands, crumble = 0.0, 6.0, 0.0, None, 0.0
-    hands = [Vector((-0.77, -0.16, 0.62)), Vector((0.77, -0.16, 0.62))]
-    if act == 'Idle': bob = 0.02 * math.sin(ph); hands = [h + Vector((0, 0, 0.025 * math.sin(ph + 0.8))) for h in hands]
-    if act == 'Walk':
-        step = 1.0; bob = 0.06 * abs(math.cos(ph)) - 0.03; lean = 9
-        hands = [hands[0] + Vector((0, 0.2 * math.cos(ph), 0)), hands[1] + Vector((0, -0.2 * math.cos(ph), 0))]
-    if act == 'Attack':
-        y = keys(t, [(0, -.16), (.3, -.05), (.55, -.58), (.75, -.54), (1, -.16)]); z = keys(t, [(0, .62), (.3, 1.95), (.55, .5), (.75, .5), (1, .62)]); x = keys(t, [(0, .77), (.3, .6), (.55, .34), (.75, .36), (1, .77)])
-        hands = [Vector((-x, y, z)), Vector((x, y, z))]; lean = keys(t, [(0, 6), (.3, -12), (.55, 30), (.75, 26), (1, 6)]); bob = keys(t, [(0, 0), (.3, .05), (.55, -.16), (.75, -.12), (1, 0)])
-    if act == 'Hit': lean = keys(t, [(0, -4), (.4, -18), (1, 4)]); bob = keys(t, [(0, 0), (.4, -.08), (1, 0)])
-    if act == 'Death': crumble = t
-    rnd = random.Random(5); idx = [0]
-
-    def piece(c, r, m, scale=(1, 1, 1), up=True):
-        """one boulder; in death each falls on its own beat into a heap"""
-        idx[0] += 1; k = idx[0]; c = Vector(c)
-        if up and c.z > 0.85: c = rx(lean) @ (c - Vector((0, 0, 0.85))) + Vector((0, 0, 0.85))
-        c.z += bob if up else 0
-        rr = random.Random(k * 37)
-        rot = None
-        if crumble:
-            u = max(0.0, min(1.0, (crumble - 0.05 - 0.25 * (1 - min(1.0, c.z / 2.0))) / 0.55)); g = u * u
-            rest = Vector((c.x * 0.6 + rr.uniform(-.2, .2), c.y * 0.6 + rr.uniform(-.34, .34), r * min(scale[2], 0.8) * 0.75))
-            if abs(c.x) < 0.3 and c.z > 1.0: rest.z += r * 0.7
-            c = Vector((c.x + (rest.x - c.x) * ease(u), c.y + (rest.y - c.y) * ease(u), c.z + (rest.z - c.z) * g))
-            rot = rx(rr.uniform(-80, 80) * u) @ ry(rr.uniform(-80, 80) * u)
-        rock(B, c, r, m, scale, rot, seed=k)
-        return c
-
-    # legs and hips
-    for q in (-1, 1):
-        sw = math.cos(ph + (0 if q > 0 else math.pi)) * step; lf = max(0, math.sin(ph + (0 if q > 0 else math.pi))) * step
-        piece((q * 0.3, -sw * 0.24, 0.15 + lf * 0.14), 0.23, stone_d, (1.05, 1.25, 0.68), up=False)
-        piece((q * 0.29, -sw * 0.14, 0.45 + lf * 0.1), 0.19, stone, (1, 1, 1.2), up=False)
-        piece((q * 0.22, -sw * 0.05, 0.75), 0.21, stone_d, (1, 1, 1.05), up=False)
-    piece((0, 0.02, 0.9), 0.25, stone_d, (1.3, 0.95, 0.8))
-    piece((0, -0.02, 1.15), 0.23, stone, (1.15, 0.95, 0.9))
-    chest = piece((0, -0.05, 1.45), 0.4, stone, (1.3, 0.9, 0.95))
-    for q in (-1, 1):
-        piece((q * 0.19, -0.34, 1.47), 0.2, pale, (1.1, 0.62, 0.85))
-        piece((q * 0.56, 0.02, 1.68), 0.28, stone, (1.1, 1.0, 0.95))
-        piece((q * 0.62, 0.06, 1.92), 0.13, stone_d, (0.8, 0.8, 1.4))
-        piece((q * 0.45, 0.0, 1.92), 0.13, moss, (1.4, 1.4, 0.45))
-    piece((0.1, 0.22, 1.78), 0.19, stone_d, (1.3, 1.0, 1.0))
-    head = piece((0, -0.34, 1.8), 0.19, pale, (0.95, 0.95, 1.05))
-    piece((0, -0.3, 1.99), 0.1, stone, (0.75, 0.85, 1.55))
-    out = crumble > 0.45
-    for q in (-1, 1):
-        B.ball(head + Vector((q * 0.075, -0.19, 0.0)), 0.038, black if out else eye, (1.15, .7, .7), sub=2, floor=0.02)
-    if not crumble:
-        B.ball(head + Vector((0, -0.17, -0.09)), 0.035, black, (2.0, .6, .5), sub=1)
-        for k, (x, z) in enumerate(((0.0, 1.34), (0.035, 1.27), (-0.012, 1.2))):
-            c = rx(lean) @ (Vector((x, -0.34, z)) - Vector((0, 0, .85))) + Vector((0, 0, .85 + bob))
-            B.ball(c, 0.03, crack, (0.8, 0.6, 1.5), sub=1)
-    for j, q in enumerate((-1, 1)):
-        sh = Vector((q * 0.62, 0.0, 1.6)); hand = hands[j]
-        el = knee(sh, hand, 0.55, 0.55, (q, 0.45, 0.0))
-        piece(sh.lerp(el, 0.55), 0.17, stone_d, (0.95, 0.95, 1.25))
-        piece(el, 0.15, stone)
-        piece(el.lerp(hand, 0.5), 0.19, stone, (1, 1, 1.1))
-        h = piece(hand, 0.27, fist, (1.0, 1.05, 0.95))
-        for k in (-1, 0, 1): piece(hand + Vector((k * 0.13, -0.2, -0.06)), 0.085, fist, (0.9, 1.0, 1.1))
 
 
 # ------------------------------------------------------------------ ash wisp
@@ -723,17 +385,12 @@ def mimic(B, act, i, n):
 
 
 CREATURES = {
-    'snapper': (snapper, 'Mud snapper', '1.1.0-draft01', 0.6),
-    'slime': (slime, 'Bog slime', '1.0.0', 0.75),
     'wreckcrab': (wreckcrab, 'Wreck crab', None, 0.55),
-    'gargoyle': (gargoyle, 'Gargoyle', '1.0.0', 0.9),
-    'earth_elemental': (earth_elemental, 'Earth elemental', '1.0.0', 1.0),
     'wisp': (wisp, 'Ash wisp', None, 0.6),
     'sentinel': (sentinel, 'Bell sentinel', None, 0.8),
     'mimic': (mimic, 'Mimic', None, 0.6),
 }
-SIZE = {'slime': 1.15, 'wisp': 1.2}   # drawn a little larger than modelled, to read at game size
-MASKED = ('gargoyle', 'earth_elemental')   # a colour mask, so the game can paint the stone gargoyle and the Hollow Mother
+SIZE = {'wisp': 1.2}   # drawn a little larger than modelled, to read at game size
 
 
 def config(cid):
@@ -746,28 +403,9 @@ def config(cid):
         'death': {'action': 'Death', 'pick': 'all', 'durationMs': 100, 'loop': False}}
     B = {'id': cid, 'name': name, 'pack_version': '1.4.0', 'animations': anims, 'weapon_drop_px': 14}
     if replaces: B['replaces'] = replaces
-    if cid == 'slime': B['alpha_floor'] = 8
     return {'pack_name': 'Shardfall_%sCode' % cid.title().replace('_', ''), 'version': '0.1.0', 'cell': [160, 160], 'anchor': [80, 137], 'supersample': 2, 'elevation_deg': 30,
             'figure_height_m': 1.0, 'figure_px': 40 * math.cos(math.radians(30)) / math.cos(math.radians(30)), 'outline': '#1c140e', 'alpha_cut': 0, 'engine': 'eevee',
             'foot_lift_px': 6, 'layers': [{'id': 'body'}], 'actions': [{'name': a, 'frames': f} for a, f in FRAMES.items()], 'bestiary': B}
-
-
-def render_mask(sc, body):
-    """the same frame again with the paintable parts pure red and the rest blue (fixed)"""
-    def flat(name, col):
-        m = bpy.data.materials.get(name)
-        if not m:
-            m = bpy.data.materials.new(name); m.use_nodes = True; N, L = m.node_tree.nodes, m.node_tree.links
-            e = N.new('ShaderNodeEmission'); e.inputs['Color'].default_value = (*col, 1); L.new(e.outputs[0], N['Material Output'].inputs['Surface'])
-        return m
-    red, black = flat('mask_r', (1, 0, 0)), flat('mask_b', (0, 0, 1))   # R paintable, B fixed
-    keep = [(o, o.data.materials[0]) for o in body.objs]
-    for o, m in keep: o.data.materials[0] = red if m.get('mask') else black
-    path, vt = sc.render.filepath, sc.view_settings.view_transform
-    sc.view_settings.view_transform = 'Standard'; sc.render.filepath = path[:-4] + '.mask.png'
-    bpy.ops.render.render(write_still=True)
-    sc.view_settings.view_transform, sc.render.filepath = vt, path
-    for o, m in keep: o.data.materials[0] = m
 
 
 def main():
@@ -794,7 +432,6 @@ def main():
                 table.rotation_euler = (0, 0, math.radians(sf_render.DIR_DEG[d]))
                 sc.render.filepath = os.path.join(o.out, 'body', act, d, '%02d.png' % i)
                 bpy.ops.render.render(write_still=True)
-                if o.id in MASKED: render_mask(sc, body)
     cfg['figure_px'] = c['figure_px']
     os.makedirs(o.out, exist_ok=True)
     json.dump({'config': cfg, 'pipeline': 'creature_code'}, open(os.path.join(o.out, 'render.json'), 'w'), indent=1)

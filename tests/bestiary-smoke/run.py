@@ -35,6 +35,13 @@ def sheet_bytes(pack, atlas):
     with zipfile.ZipFile(os.path.join(root, 'assets/bestiary/Shardfall_Bestiary_v1.0.0.zip')) as z: return z.read('assets/bestiary/v1/' + atlas)
   return open(os.path.join(root, 'assets/bestiary/v1.1.0', atlas), 'rb').read()
 FW, FH = man['frame']['width'], man['frame']['height']; PX, PY = man['frame']['pivot']
+# death strips: creatures that keep their older standing art fall and lie in a strip of their own (8 frames x 8 facings)
+for q, mm in zip(PACKS, mans):
+  for d in mm.get('deaths', []):
+    im = Image.open(os.path.join(root, os.path.dirname(q), d['atlas'])).convert('RGBA'); n = len(d['durationMs'])
+    bbs = [[im.crop((c * FW, r * FH, c * FW + FW, r * FH + FH)).getchannel('A').point(lambda v: 255 if v > 8 else 0).getbbox() for c in range(n)] for r in range(8)]
+    ok8 = im.size == (FW * n, FH * 8) and all(b and b[0] > 0 and b[1] > 0 and b[2] < FW and b[3] < FH for row in bbs for b in row)
+    print(('ok   ' if ok8 else 'FAIL ') + f"{d['id']}: death strip has every cell, none touching its border"); ok8 or fails.append(d["id"])
 for k, mm in enumerate(mans):
   for k2 in ('frame', 'rows') + (() if all(m.get('layout') for m in mm['mobs']) else ('columns', 'animations')):
     check(f'pack {mm["version"]}: {k2} matches v1.0.0', mm[k2] == man[k2])
