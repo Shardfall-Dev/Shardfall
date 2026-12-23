@@ -25,6 +25,24 @@ From Codex's gameplay QA of v0.328 (2026-12-23), offline and online alike.
 - **Rules:** `SF.deathTransaction` notes what was worn (`corpse.worn`), `EQ.rewear` puts it back through `EQ.equipItem`, for the game and the server alike. Online it happens inside the take, so it is one write with it; the body's list is saved with the ground (row `wr`, optional) and told to nobody. Offline it is an optional field of the saved body. Old saves load as before.
 - Tests: `tests/equipment.test.js`, `tests/server/unit/ground.test.ts`, `tests/death-smoke/run.py`.
 
+## vNEXT — Effects for every fight and every spell
+
+The second set of effects, after an audit of the whole game (`docs/art/EFFECTS_AUDIT.md`). Drawing only: no rule, timing or server message changes.
+
+- **Fights:** a steel arc or a thrust for the weapon swung (offline and online), claw marks instead of steel sparks from beasts, a mark for each of the 15 weapon specials, bubbles at every poison tick, roots on whoever is held, and dust rolling out of a creature's slam.
+- **Magic:** all 64 spells drawn from one set of painted parts in the spell's own colours: seals burnt into the ground under people's feet, light climbing for blessings, smoke sinking for curses, wards that close, shafts of light, gates for summons, painted missiles for spells and creatures. The fireball's blast, the lightning and the healing light stay as approved.
+- **Also:** a short light in the draught's colour when you drink or are cured, smoke when you hide, breath of fire, frost and venom ready for the dragons (`VFX.breath`), and moving flames over the painted campfires, braziers, torches, hearths and forges.
+- **When too much happens** the least important goes first: decoration, then other people's blows, then their spells; danger and your own fight last. Sheets that are rare decode only when first needed. `src/pixelfx-art.js` is 675 KB, 27.6 MB decoded with everything loaded, plus at most 16 coloured copies.
+
+## vNEXT — Blood, sparks and fire you can see
+
+Blows, wounds and deaths get their own effects, offline and online. Drawing only: no rule, timing or server message changes.
+
+- **New:** sparks and blood when a weapon or an arrow lands (bone chips from skeletons, ichor from spiders and slimes, nothing from spirits and stone), dust from blunt weapons, sparks alone on a parry, dust when a body goes down, and a pale soul leaving a dead person.
+- **Replaced:** the fireball in flight, the lightning bolt, campfires, public moongates and Rune Gates. The fireball's blast and the healing light stay as they were: the new ones did not look better.
+- **Options > Reduced effects:** half the sparks, no bursts of light and no souls. **Reduced gore** now turns all blood into dark water.
+- The pictures are baked at build time from [pixelfx](https://github.com/patch-gg/pixelfx) (MIT) in our own palette (`tools/pixelfx/`, `src/pixelfx-art.js`, 344 KB); none of its code runs in the game. They decode in the background and the older effect draws until they are ready; `?fx=old` shows the old look. At most 40 play at once, 14 for other people's fights, and half that when frames run long.
+
 ## vNEXT — Ten creatures leave a body instead of a skull
 
 The marsh hound, mud snapper, mire spider, bog slime, gargoyle and earth elemental keep their old art alive and gain a death strip made from that art (`tools/art-pipeline/death_strips.py`): onto their backs, into a puddle, toppled, or a heap of rocks. The stone gargoyle and the Hollow Mother tint the same strips. The wreck crab, ash wisp, bell sentinel and mimic get new Blender sheets for everything, built from code (`tools/art-pipeline/blender/creature_code.py`). The magenta fringe on the old slime, gargoyle and earth elemental sheets is cleaned off (`tools/art-pipeline/defringe.py`). 0 Ludo credits, `assets/bestiary/v1.4.0`.
