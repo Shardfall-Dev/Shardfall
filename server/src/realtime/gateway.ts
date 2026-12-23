@@ -1259,6 +1259,9 @@ export class Gateway implements PageWorld, GuideWorld {
       world: { hash: t.hash, W: t.world.W, H: t.world.H, step: MV.STEP, viewRadius: this.world.viewRadius, wades: this.world.wades }, you: this.world.selfPayload(actor), doors: this.world.doorsShut(ch.realmId), tiles: this.world.tilesOf(ch.realmId), fixtures: this.world.fixturesUsed(ch.realmId), gates: this.world.gatesOpen(ch.realmId), fields: this.world.fieldsStanding(ch.realmId), houses: this.world.housesStanding(ch.realmId) }, reqId, true);
     this.world.sendInventory(characterId);   // after the welcome: the live items (Server Items v1)
     this.world.sendGuild(characterId);   // MP-08c: your guild (or none)
+    this.world.sendParty(characterId);   // back within the grace, or a reloaded page: the party it is still in (or none)
+    this.world.sendBodies(characterId);   // where its own body lies, if one does
+    this.world.sendHouseThings(characterId);   // and the furniture of the house it stands in
     this.world.welcomeBanner(characterId);   // BW-03: your standing in the banner war (and what changed while you were away)
     this.world.welcomeStandards(characterId);   // BW-06: where the four town standards are
     if (this.houseStore && actor.houseAway === undefined) {   // MP-08h-02: the account's houses in other realms (one per account, H-2); placing waits for this
