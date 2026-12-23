@@ -215,11 +215,13 @@ function stepSound(m) {
 const CRAFT_SND = { tailoring: 'craft.stitch', carpentry: 'craft.saw', bowcraft: 'craft.fletch', alchemy: 'craft.alchemy', cooking: 'craft.cook', tinkering: 'craft.tinker', inscription: 'craft.stitch', cartography: 'craft.stitch' };
 function craftSound(r, ok) { if (!sndOnce('craft', .5)) return; snd(!ok ? 'craft.fail' : recipeCat(r) === 'Smelt' ? 'craft.smelt' : CRAFT_SND[r.skill] || (r.station === 'anvil' ? 'craft.smith' : 'craft.saw')); }
 /* spell effects sound at the target or ground point: by spell where it has a clear voice, else by effect, else magic.release */
-const SPELL_SND = { mend: 'magic.heal', gmend: 'magic.heal', cleanse: 'magic.heal', stoneveil: 'magic.ward', step: 'magic.blink', lantern: 'magic.blink', siltbind: 'magic.root', venom: 'magic.poison', hex: 'magic.hex', unweave: 'magic.dispel', reedling: 'magic.summon', ember: 'magic.fire', cinderseal: 'magic.fire', bellfire: 'magic.fire', saltstorm: 'magic.storm', tidelance: 'magic.frost',
-  'magery.18': 'magic.fire', 'magery.28': 'magic.fire', 'magery.51': 'magic.fire', 'magery.30': 'magic.storm', 'magery.49': 'magic.storm', 'magery.55': 'magic.storm', 'magery.43': 'combat.blast', 'magery.37': 'magic.hex', 'magery.23': 'door.unlock', 'magery.14': 'magic.dispel', 'magery.24': 'magic.ward', 'magery.50': 'magic.ward' };
+const SPELL_SND = { mend: 'magic.heal', gmend: 'magic.heal.great', cleanse: 'magic.heal', stoneveil: 'magic.ward', step: 'magic.blink', lantern: 'magic.blink', siltbind: 'magic.root', venom: 'magic.poison', hex: 'magic.hex', unweave: 'magic.dispel', reedling: 'magic.summon', ember: 'magic.fire', cinderseal: 'magic.fire', bellfire: 'magic.fire', saltstorm: 'magic.storm', tidelance: 'magic.frost',
+  'magery.29': 'magic.heal.great', 'magery.18': 'magic.fireball', 'magery.28': 'magic.fire', 'magery.51': 'magic.fire', 'magery.30': 'magic.storm', 'magery.49': 'magic.storm', 'magery.55': 'magic.storm', 'magery.43': 'combat.blast', 'magery.37': 'magic.hex', 'magery.23': 'door.unlock', 'magery.14': 'magic.dispel', 'magery.24': 'magic.ward', 'magery.50': 'magic.ward' };
 const EFFECT_SND = { heal: 'magic.heal', armor_boon: 'magic.ward', area_armor_boon: 'magic.ward', melee_ward: 'magic.ward', spell_ward: 'magic.ward', movement: 'magic.blink', travel: 'magic.blink', control: 'magic.root', control_field: 'magic.root', poison: 'magic.poison', poison_field: 'magic.poison', stat_penalty: 'magic.hex', stat_penalty_area: 'magic.hex', dispel: 'magic.dispel', area_dispel: 'magic.dispel', field_removal: 'magic.dispel', summon: 'magic.summon' };
 const DELIVERED = { direct: 1, delayed_hit: 1, conditional_hit: 1, poison: 1, shared_damage: 1, area_percent_hit: 1, cleanse: 1, area_cleanse: 1 };   // these sound where and when they land
 const spellSnd = (sp, at) => { sndAt(SPELL_SND[sp.id] || EFFECT_SND[sp.effect] || 'magic.release', at, { key: 'spell' }); try { VFX.land(sp, at); } catch (e) { } };   // the sound, and the spell's own look where it lands (src/spellfx.js)
+/* a spell that travels sounds as it leaves the hand: the ball of fire roars off, everything else keeps the soft release */
+const launchSnd = sp => sp && sp.id === 'magery.18' ? 'magic.fireball.fly' : 'magic.release';
 /* soundtrack by area (assets/music/v1.0.0): the town, the shore, the open road, the marsh, the ruins.
    A new area's track starts after a few seconds there, so walking along a border does not flip it back and forth. */
 const ZONE_MUSIC = { quay: '01-saltmarsh-home', homes: '01-saltmarsh-home', beacon: '02-lanterns-on-the-quay', safe: '05-beyond-the-tidegate', roads: '05-beyond-the-tidegate', cross: '05-beyond-the-tidegate', pine: '05-beyond-the-tidegate',
@@ -282,13 +284,17 @@ function sndTick() {
   SFXA.tick(); if (!P) return;
   const x = Math.floor(P.x), y = Math.floor(P.y), z = zoneAt(x, y);
   musicTick(z);
+  if (GT >= (SND.fireAt || 0)) {   // every fire near you crackles for as long as you stand by it (the three nearest); a forge keeps its own sparse cue below
+    SND.fireAt = GT + .25; if (!levelAt(x, y)) STATIONS.filter(s => s.k === 'fire' && Math.abs(s.x - P.x) < 12 && Math.abs(s.y - P.y) < 12).map(s => [Math.hypot(s.x + .5 - P.x, s.y + .5 - P.y), s]).sort((a, b) => a[0] - b[0]).slice(0, 3)
+      .forEach(([, s], i) => SFXA.bed('fire' + s.x + ',' + s.y, 'world.fire', { pos: { x: s.x + .5, y: s.y + .5 }, range: 11, gain: 1 / (1 + i) }));
+  }
   if (z !== SND.zone) { if (SND.zone !== null) SFXA.cancelPending(); SND.zone = z; SND.ambNext = GT + 2; }
   if (GT < SND.ambNext || !AC) return; const r = SFXA.rand; SND.ambNext = GT + 4 + r() * 6;
   const near = (test, rad) => { for (let k = 0; k < 28; k++) { const a = r() * 6.283, d = 3 + r() * rad, tx = Math.floor(P.x + Math.cos(a) * d), ty = Math.floor(P.y + Math.sin(a) * d); if (test(tAt(tx, ty), tx, ty)) return { x: tx + .5, y: ty + .5 }; } return null; };
   const still = SND.ambPos && Math.hypot(P.x - SND.ambPos.x, P.y - SND.ambPos.y) < 4, opts = [], lv = levelAt(x, y);
   if (lv) { const p = near(t => t === T.CF, 12); if (p) opts.push(['world.drip', p, 3]); }
   else {
-    const fire = STATIONS.find(s => (s.k === 'fire' || s.k === 'forge') && Math.hypot(s.x + .5 - P.x, s.y + .5 - P.y) < 7); if (fire) opts.push(['world.hearth', { x: fire.x + .5, y: fire.y + .5 }, 4]);
+    const fire = STATIONS.find(s => s.k === 'forge' && Math.hypot(s.x + .5 - P.x, s.y + .5 - P.y) < 7); if (fire) opts.push(['world.hearth', { x: fire.x + .5, y: fire.y + .5 }, 4]);
     const wa = near(t => t === T.WA, 13); if (wa) { opts.push(['world.surf', wa, 2]); if (z === 'quay' || z === 'beacon' || z === 'wreck') opts.push(['world.gull', { x: wa.x + (r() - .5) * 6, y: wa.y + (r() - .5) * 6 }, 1]); }
     if (z === 'ashfen' || z === 'silt' || z === 'ford' || z === 'camp') { const m = near(t => t === T.SH || t === T.RB || t === T.MR, 10); if (m) opts.push(['world.marsh', m, 2]); }
     if (z === 'beacon' || z === 'pine') opts.push(['world.wind', { x: P.x + (r() - .5) * 8, y: P.y + (r() - .5) * 8 }, 1]);
