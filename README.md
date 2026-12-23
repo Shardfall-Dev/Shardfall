@@ -4,6 +4,12 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Staying signed in when the sign-in service is busy
+
+- When the sign-in service limits how often the server may ask, a player's regular check is tried again later. Before, it ended the session and signed the player out.
+- A completed trade writes both traders' items from one view of the ground.
+- Server only. Tests: `tests/server/auth.test.ts`, `tests/server/pair-ground.test.ts`.
+
 ## vNEXT — Ships and harbours
 
 Ships are painted (a red strake, striped sails, pennants) and no longer have their hulls cut off flat; they sit on the water with a shadow and foam, throw a bow wave and leave a wake, and show a stern lantern at night. Piers have lantern posts, rope coils, crab pots, nets, tied-up rowing boats and gulls. Pictures only: sailing, boarding and walking are the same.
