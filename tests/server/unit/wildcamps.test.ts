@@ -89,6 +89,13 @@ test('founding: at most CFG.max, apart, of idle creatures of one kind from the s
   for (let i = 0; i < 32; i++) P.settle(1); const k = hostile(W); for (const m of k.members) assert.ok(Math.hypot(m.c.s.x - m.post[0], m.c.s.y - m.post[1]) < .01 && m.c.state === 'idle');
 });
 
+test('a brand-new realm founds its first camp by the world\'s own steps, with nothing saved or restored before', () => {
+  const w = new World(T, { creatures: { data: DATA, sim: SIM, clock: worldClock(SIM, () => CLOCK_EPOCH_MS), seed: 5 }, combat: { SF, seed: 9 }, townsfolk: FD }); w.wildCampsOn = true; w.housingMask = MASK; w.openRealm('realm');
+  const rl = w.folk.get('realm')!.roadlife! as any; for (let i = 0; i < 20000 && !rl.landOf(500, 1100); i++) rl.lands()?.step(200000);
+  for (let i = 0; i < 20 * (CFG.first[1] + 60); i++) w.step();   // no call to wildCampsOf until the end: that would make the camps itself
+  assert.equal(w.stats.errors, 0); assert.ok(w.wildCampsOf('realm').stats.founded >= 1, JSON.stringify(w.wildCampsOf('realm').stats));
+});
+
 test('no camp is founded near a character; what stands near is told once, again on a new connection, and forgotten', () => {
   const { w, W, out } = world(true), k = untilHostile(w, W), a = join(w, k.x + 20, k.y), s0 = SITES[60], told = () => out.filter(([v, t, p]) => v === a && t === 'combat' && p.k === 'wildcamp').map(o => o[2]);
   const b = join(w, s0.x + CFG.clear - 5, s0.y, 'Bram'), far = { ...s0 }; W.camps.length = 0; assert.ok(!(W as any).free(far)); b.s.x += 10; assert.ok((W as any).free(far)); W.camps.push(k);
