@@ -295,7 +295,8 @@ function shipImg(kind, f, layer) {
    hull and rig as a player's ship, drawn at (X, Y). f 1 lies along world x, f 2 along world y. False until both images have loaded. */
 function shipDrawMoored(g, kind, f, X, Y) {
   const h = shipImg(kind, f, 'hull'), r = h && shipImg(kind, f, 'rig'); if (!r) return false;
-  g.drawImage(h.im, X + h.dx, Y + h.dy, h.w, h.h); g.drawImage(r.im, X + r.dx, Y + r.dy, r.w, r.h); return true;
+  const art = SHIP_ART[kind][((f % 4) + 4) % 4];
+  hbrShadow(g, art, X, Y); g.drawImage(h.im, X + h.dx, Y + h.dy, h.w, h.h); hbrFoam(g, art, X, Y, 0); g.drawImage(r.im, X + r.dx, Y + r.dy, r.w, r.h); hbrPennant(g, art, X, Y, '#a8322a'); return true;
 }
 /* start decoding every ship image as the game loads (about 1 MB of PNG), so a ship bought or met later is drawn whole on its first frame: a
    capture that steps the clock by hand, or a slow phone, no longer catches the plank stand-in while the art is still decoding. */
@@ -308,8 +309,11 @@ function shipsDraw(g, vis, camX, camY, vw, vh) {
     const poly = (pts, fill, dy) => { g.fillStyle = fill; g.beginPath(); pts.forEach(([a, b], i) => { const [x, y] = pt(a, b); i ? g.lineTo(x, y + (dy || 0)) : g.moveTo(x, y + (dy || 0)); }); g.closePath(); g.fill(); };
     const hullImg = shipImg(s.kind, s.f, 'hull'), rigImg = hullImg && shipImg(s.kind, s.f, 'rig'), P2 = SHX.parts(k);
     if (!(hullImg && rigImg) && typeof SHIP_ART !== 'undefined' && SHIP_ART[s.kind]) continue;   // art present but still decoding: draw nothing for a frame rather than the plank stand-in
+    const art = hullImg && SHIP_ART[s.kind][((s.f % 4) + 4) % 4], way = art ? hbrWake(g, s, art) : 0;
     if (hullImg) {
+      hbrShadow(g, art, X, Y);
       g.drawImage(hullImg.im, X + hullImg.dx, Y + hullImg.dy, hullImg.w, hullImg.h);
+      hbrFoam(g, art, X, Y, way); hbrBowCurls(g, s, art, X, Y, way);
       poly([[P2.hold[0], P2.hold[1]], [P2.hold[2], P2.hold[1]], [P2.hold[2], P2.hold[3]], [P2.hold[0], P2.hold[3]]], 'rgba(40,24,10,.55)'); // the hatch, so the deck shows where the hold opens
     } else {
       const hull = [[-h, -bb], [h - 1.4, -bb], [h + .55, 0], [h - 1.4, bb], [-h, bb]];
@@ -321,7 +325,7 @@ function shipsDraw(g, vis, camX, camY, vw, vh) {
     }
     P2.planks.forEach(([a, b], i) => { const sg = Math.sign(b); if (s.planks[i]) poly([[a - .45, b], [a + .45, b], [a + .45, b + sg * 1.15], [a - .45, b + sg * 1.15]], '#7c5630', -1);
       else if (!hullImg) poly([[a - .45, b - sg * .08], [a + .45, b - sg * .08], [a + .45, b + sg * .12], [a - .45, b + sg * .12]], s.locked ? '#2a1a0c' : '#6e4a26', 0); });
-    if (rigImg) vis.push({ d: s.x + s.y + .05, p: { draw: () => { const aboard = P && P.ship === s.id; if (aboard) g.globalAlpha = .55; g.drawImage(rigImg.im, X + rigImg.dx, Y + rigImg.dy, rigImg.w, rigImg.h); g.globalAlpha = 1; } } });   // sail see-through while you stand under it
+    if (rigImg) vis.push({ d: s.x + s.y + .05, p: { draw: () => { const aboard = P && P.ship === s.id; if (aboard) g.globalAlpha = .55; g.drawImage(rigImg.im, X + rigImg.dx, Y + rigImg.dy, rigImg.w, rigImg.h); hbrSternLamp(g, art, X, Y); hbrPennant(g, art, X, Y, '#a8322a'); g.globalAlpha = 1; } } });   // sail see-through while you stand under it
     else vis.push({ d: s.x + s.y + .05, p: { draw: () => shipMast(g, s, k, pt) } });
     const ta = SHX.tillerAt(s); vis.push({ d: ta[0] + ta[1], p: { draw: () => shipTiller(g, s, ta) } });
   }

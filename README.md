@@ -4,6 +4,11 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Ships and harbours
+
+Ships are painted (a red strake, striped sails, pennants) and no longer have their hulls cut off flat; they sit on the water with a shadow and foam, throw a bow wave and leave a wake, and show a stern lantern at night. Piers have lantern posts, rope coils, crab pots, nets, tied-up rowing boats and gulls. Pictures only: sailing, boarding and walking are the same.
+Code `src/harbour.js`, art `tools/ships/` and `tools/harbour/` (modelled here, no Ludo), notes `docs/art/SHIPS_V1.md`, test `tests/world-smoke/harbour.py`.
+
 ## vNEXT — Lord Scottish's castle looks like a royal seat
 
 The castle of Abeerdoom now wears the crown's arms, a gold stag on royal blue. It has round towers with blue roofs, a gatehouse with a raised portcullis and banners, a paved way through the court with the royal seal, standards, braziers and stone stags, turrets and a porch on the Great Hall, and a throne room with a marble floor, a dais, the throne under its canopy, stained glass and banners. Pictures only: walking, doors and guards are as before. No Ludo credits.

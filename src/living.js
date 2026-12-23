@@ -33,6 +33,7 @@ function frameLights(dark, inDun, moving) {   // moving: only what moves or pass
   for (const e of ents) if (!e.gone && e.type === 'wisp') out.push([e.x, e.y, 3, 'wisp']);
   for (const f of EFX) if (f.k === 'proj' && f.col && GT >= f.t0) { const k = Math.min(1, (GT - f.t0) / Math.max(.01, f.t1 - f.t0)); out.push([f.x + (f.tx - f.x) * k, f.y + (f.ty - f.y) * k, 2.2, f.col === '#e8dcc0' ? null : /^#ff[89a-f]/.test(f.col) ? 'fire' : 'magic']); }
   for (const f of FX) if (f.k === 'boom') out.push([f.x, f.y, 3, 'fire']);
+  if (!inDun && typeof HBR !== 'undefined') for (const l of HBR.lit) out.push(l);   // pier and stern lanterns (src/harbour.js)
   for (const l of VFX.lights()) out.push(l);   // spells in the air and where they land (src/spellfx.js)
   return out.filter(l => l[3]);
 }

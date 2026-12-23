@@ -196,11 +196,6 @@ const WFX = (() => {
       const age = SF_WEATHER.lightning(wxNowMs(), P.x, P.y); if (age >= 0 && age < 220) { const at_ = Math.round((wxNowMs() - age) / 50); if (Math.abs(at_ - strike) > 2) { strike = at_; const a = (hs(at_, 5) - .5) * 2.2 + Math.PI * 1.25, r = 9 + hs(at_, 6) * 3; VFX.px('bolt', P.x + Math.cos(a) * r, P.y + Math.sin(a) * r, { sc: 1, pri: 0, lt: 'bolt', flip: hs(at_, 7) < .5 }); } }
     }
   }
-  function ships() {   // spray at the bow of a ship under way
-    if (typeof SHIPV === 'undefined' || !SHIPV.list) return;
-    for (const s of SHIPV.list) { const o = s._wf || (s._wf = { x: s.x, y: s.y, t: GT, next: 0 }), dt = GT - o.t; if (dt < .25) continue; const v = Math.hypot(s.x - o.x, s.y - o.y) / dt, dx = s.x - o.x, dy = s.y - o.y; o.x = s.x; o.y = s.y; o.t = GT;
-      if (v < .4 || v > 30 || !near(s.x, s.y, 22) || GT < o.next) continue; o.next = GT + .38; const h = SHX.kind(s.kind).L / 2 + .8, l = Math.hypot(dx, dy) || 1, x = s.x + dx / l * h, y = s.y + dy / l * h; for (const q of [-.8, .8]) play('w_splash', x - dy / l * q, y + dx / l * q, { z: -36, sc: 1.2, flip: q > 0, d: x + y - 1, delay: q > 0 ? .1 : 0 }); play('w_ripple', s.x - dx / l * h, s.y - dy / l * h, { z: -30, sc: 1.8, d: s.x + s.y - h - 2 }); }   // the painted waterline lies below the deck's own height; rings spread in her wake
-  }
   function things() {   // wreckage still smoking, a rare thing on the ground catching the light
     if (GT < rareT) return; rareT = GT + 2.6;
     if (typeof ROADS !== 'undefined') for (const c of ROADS.by.values()) if (near(c.x, c.y) && c.pieces[0] && !c.pieces[0][1].faint) play('w_soot', c.x, c.y, { sc: 1.2, z: 8, d: c.x + c.y + 1 });
@@ -215,7 +210,7 @@ const WFX = (() => {
   function frame(g, vis, v) {
     if (!P) return; try {
       if (warm.length && GT > 4 && VFX.pxHas(warm[0])) warm.shift();
-      moved(); task(); folk(); others(); ships(); things(); if (!v.dun && !v.st && !quiet()) { survey(); ground(g, vis, v); }
+      moved(); task(); folk(); others(); things(); if (!v.dun && !v.st && !quiet()) { survey(); ground(g, vis, v); }
       for (let i = L.length - 1; i >= 0; i--) { const e = L[i], s = due(e); if (s < 0) { L.splice(i, 1); continue; } if (!s) continue;
         if (e.d < e.x + e.y - .4 && !v.st) drawOne(g, e); else vis.push({ d: v.st ? 1e9 : e.d, p: { draw: () => { if (v.st) g.setTransform(1, 0, 0, 1, -CAM.x, -CAM.y); drawOne(g, e); if (v.st) g.setTransform(1, 0, 0, 1, -v.x, -v.y); } } }); }   // upstairs: in the storey's own frame
     } catch (e) { WFX.err = String(e && e.stack || e); }

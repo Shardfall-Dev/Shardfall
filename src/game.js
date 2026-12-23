@@ -3752,6 +3752,7 @@ function render() {
   if (!inDun && !ST) royalTall(vis, camX, camY, vw, vh);   // castle towers whose foot is just out of view (src/royalcastle.js)
   if (ENVOK && inDun) dunfVis(vis, inDun, camX, camY, vw, vh);
   DAYL.ground(ctx, { x: camX, y: camY, w: vw, h: vh, st: !!ST });   // buildings' shadows (src/daylight.js)
+  if (!inDun && !ST) harbourDraw(ctx, vis, camX, camY, vw, vh);   // pier dressing, rowing boats and gulls (src/harbour.js)
   if (SHIPV && SHIPV.list.length && !inDun && !ST) shipsDraw(ctx, vis, camX, camY, vw, vh);
   WFX.frame(ctx, vis, { x: camX, y: camY, w: vw, h: vh, dun: !!inDun, st: !!ST });   // work, water and weather on the ground (src/worldfx.js)   // player ships (src/ships.js): hull and deck on the water, mast and tillerman among the actors
   if (ST) for (const k of ST.foot) if (!ST.hole || !ST.hole.has(k)) { const x = k % W, y = (k - x) / W; vis.push({ d: x + y - 2, fl: [x, y] }); }   // the upper floor, under everything on it
