@@ -24,6 +24,41 @@ Fourteen new quests for players past their first hours, with today's quest rules
 - **The dungeons:** The Bell Under the Boats (Salt Hanna), Mind the Mirrors (Archivist Venn), The Lantern That Came Back (Sister Ewe), Count What You Take (Quill), Names in the Keeper's Book (Sister Ilse), Those Who Asked for Bread (Sister Moira).
 - Tests: `tests/server/road-quests.test.ts` (each one from the giver to the payment on a real server), `tests/abeerdoom-smoke/run.py` block 10i.
 
+## vNEXT — The online game on a phone: top bar, stuck tips, keyboard words
+
+- **Small phones held sideways:** the online bar no longer prints its words over each other or cuts off its buttons (667×375), no longer lies over the action bar (568×320), and a ghost's **Be restored** fits.
+- **Touch:** tapping an action slot no longer leaves its tip on the screen; a held spell shows no key names and says **Cancel** lets it go, not Esc; upright, its strip stands above the action bar.
+- A long name with its standing fits the status panel; the paper doll's title stays inside its frame.
+- The action bar is laid out again only when something it reads has changed.
+- Findings and drawing speed: `docs/qa/2026-12-23-phone-test.md`.
+## vNEXT — A phone can open the journal and the skills online
+
+- **Fixed:** online on a phone, tapping the errand line at the top left only said "Not available online yet", and after the first errand nothing opened the journal at all. The line opens the journal now, and stays there (it says Journal) when nothing is tracked. The bar at the bottom has a **Skills** button; all seven buttons fit phones from 360 points wide.
+- Casting on a phone no longer covers the action bar with two hint boxes: Last, Target and Self are buttons there.
+- Lord Scottish finishes his welcome. A click talks at once, and pressing E after it made him say "The court has risen" over it.
+- A new mage is told who has work for them (Magister Vell Arrant, A First Spell), as a fighter, a miner and a smith already were.
+- Tests: `tests/online-buttons.test.js`, `tests/e2e/online_flow.py` (a phone taps both).
+## vNEXT — Every player counted by their own address behind Cloudflare
+
+- Behind Cloudflare the game server took Cloudflare's address for the player's, so sign-up, wrong-code, request and connection limits counted many players as one. It now uses the address Cloudflare states for each visitor, and only on a request that proves with the origin secret that it came through Cloudflare. Everything else works as before.
+- The same address is used everywhere: pages, the game connection, the limits and the server log. Nothing to set: it is on wherever `CF_ORIGIN_SECRET` is.
+- A game connection the server refuses is now always closed by it at once, so a stop or restart does not wait for one.
+- Tests: `tests/server/unit/player-address.test.ts`, `tests/server/player-address.test.ts`.
+
+## vNEXT — One beta code for everyone
+
+- Closed beta: a new player types one shared code once on **Create an account**, and accepts there that they are 16 or older and that characters are wiped before launch. Accounts that exist sign in as before.
+- The game server keeps the rule where a game account is made, so a sign-up sent straight to Supabase, Google or Discord gets nothing without the code. Wrong codes, accounts per address and accounts in all are limited.
+- `BETA_CODE` (secret) and `BETA_MAX_ACCOUNTS`; neither set, sign-up is as it was. The "Deploy server" workflow has `settings_only` to change them without a build. How to: `docs/server/BETA_CODE.md`.
+- Tests: `tests/server/beta-code.test.ts`, `tests/server/unit/beta-code.test.ts`.
+
+## vNEXT — Game Master tools for the evening
+
+- The authenticator QR code shows again when a Game Master sets up two-step sign-in (it was a broken picture), with a link that opens the authenticator app on the same phone.
+- A new **Give back a lost item** form for admin Game Masters: character name, item by its name in the game, how many, backpack or bank, and the reason. Event chests take item names too.
+- A Game Master's notice stays on screen for a minute instead of 12 seconds, so a restart warning is not missed.
+- The panel shows your GM role, asks for the password again when a change needs a fresh sign-in, and keeps what you typed when a form is refused.
+- Tests: `tests/server/gm-commands.test.ts`.
 ## vNEXT — Practice creatures give nothing, and the bank lesson wants real gold
 
 From Codex's gameplay QA of v0.328 (2026-12-23), offline and online alike.
@@ -34,16 +69,81 @@ From Codex's gameplay QA of v0.328 (2026-12-23), offline and online alike.
 - Its words name the buttons the bank shows: Take, Take all or Withdraw.
 - Server tests wait for the server's own answer to an item, counter or trade command instead of sleeping (`answered`, `offerSettled` in `tests/server/helpers.ts`).
 - Tests: `tests/server/unit/quests.test.ts`, `tests/abeerdoom-smoke/starter_integrity.py`.
+
 ## vNEXT — A waiting line when the realm is full
 
 - When the realm is full you now wait in line instead of being turned away. The page shows your place, how the line moves and about how long it will take, and takes you in by itself when it is your turn. It works on a phone too, where the screen stays on while you wait.
 - If the page drops or you reload it, your place is kept for 3 minutes. One place per account; nobody can get in ahead of the line. Players who lost their connection while in the world, and Game Masters, still come back on the places kept for them.
 - For the server: no socket and no database read while people wait; settings and counters in `docs/server/WAITING_LINE.md`.
+
 ## vNEXT — Your gear goes back on after death
 
 - **Take your things from your own body and what you were wearing goes back on**, offline and online, with **Take all** or one piece at a time. Stolen pieces are skipped, nothing you have put on since is replaced, and a piece you are too weak for stays in the backpack with the reason. Worn pieces are taken before the rest, so a heavy load never keeps them on the body. A body from before this update works the old way.
 - **Rules:** `SF.deathTransaction` notes what was worn (`corpse.worn`), `EQ.rewear` puts it back through `EQ.equipItem`, for the game and the server alike. Online it happens inside the take, so it is one write with it; the body's list is saved with the ground (row `wr`, optional) and told to nobody. Offline it is an optional field of the saved body. Old saves load as before.
 - Tests: `tests/equipment.test.js`, `tests/server/unit/ground.test.ts`, `tests/death-smoke/run.py`.
+
+## vNEXT — Effects for work, places, weather and events
+
+The other half of the effects audit (`docs/art/EFFECTS_AUDIT.md`, lane B). Drawing only: no rule, timing or server message changes.
+
+- **Work:** stone chips and dust from a rock face, wood chips and a few leaves from a tree, clods when you dig, splash and rings round a fishing line, hammer sparks, forge embers, sawdust, steam, coloured brews, thread. Your own work strikes while it goes on, offline and online; townsfolk at their stations do the same.
+- **Things:** dust from doors and stairs, a glint from chests and locks, steel teeth, green gas or a burst of fire from traps, dust along the walls of a new house, soot where a camp is broken, flying earth and a quiet light when treasure comes up, a gleam on a rare find and a finished quest.
+- **Water and weather:** falling water in town fountains, foam along the shore, spray at a ship's bow, raindrops on ground and water, a far bolt when a storm flashes, falling leaves, fireflies at night, feast rockets over the towns during Hearthwake.
+- **How:** `src/worldfx.js` (`WFX`) listens to the same calls that play the sounds, so sound and picture never part, also with the sound off. 30 sheets baked by `tools/pixelfx` (`--set world`, `src/pixelfx-art-world.js`, 10 MB decoded at most, each only when first needed). At most 26 at once; none but the traps with Options > Reduced effects or when frames run slow; Reduced gore keeps blood as water.
+- Cost at phone size with a 4 × slower processor (cloud machine, no graphics card): nothing measurable in town, on the shore and in the woods; about 4 ms a frame with 26 effects at once. Not yet measured on a real phone.
+- Tests: `tests/corpse-smoke/worldfx.py` (run by `tests/corpse-smoke/run.py`).
+
+## vNEXT — Effects for every fight and every spell
+
+The second set of effects, after an audit of the whole game (`docs/art/EFFECTS_AUDIT.md`). Drawing only: no rule, timing or server message changes.
+
+- **Fights:** a steel arc or a thrust for the weapon swung (offline and online), claw marks instead of steel sparks from beasts, a mark for each of the 15 weapon specials, bubbles at every poison tick, roots on whoever is held, and dust rolling out of a creature's slam.
+- **Magic:** all 64 spells drawn from one set of painted parts in the spell's own colours: seals burnt into the ground under people's feet, light climbing for blessings, smoke sinking for curses, wards that close, shafts of light, gates for summons, painted missiles for spells and creatures. The fireball's blast, the lightning and the healing light stay as approved.
+- **Also:** a short light in the draught's colour when you drink or are cured, smoke when you hide, breath of fire, frost and venom ready for the dragons (`VFX.breath`), and moving flames over the painted campfires, braziers, torches, hearths and forges.
+- **When too much happens** the least important goes first: decoration, then other people's blows, then their spells; danger and your own fight last. Sheets that are rare decode only when first needed. `src/pixelfx-art.js` is 675 KB, 27.6 MB decoded with everything loaded, plus at most 16 coloured copies.
+
+## vNEXT — Blood, sparks and fire you can see
+
+Blows, wounds and deaths get their own effects, offline and online. Drawing only: no rule, timing or server message changes.
+
+- **New:** sparks and blood when a weapon or an arrow lands (bone chips from skeletons, ichor from spiders and slimes, nothing from spirits and stone), dust from blunt weapons, sparks alone on a parry, dust when a body goes down, and a pale soul leaving a dead person.
+- **Replaced:** the fireball in flight, the lightning bolt, campfires, public moongates and Rune Gates. The fireball's blast and the healing light stay as they were: the new ones did not look better.
+- **Options > Reduced effects:** half the sparks, no bursts of light and no souls. **Reduced gore** now turns all blood into dark water.
+- The pictures are baked at build time from [pixelfx](https://github.com/patch-gg/pixelfx) (MIT) in our own palette (`tools/pixelfx/`, `src/pixelfx-art.js`, 344 KB); none of its code runs in the game. They decode in the background and the older effect draws until they are ready; `?fx=old` shows the old look. At most 40 play at once, 14 for other people's fights, and half that when frames run long.
+
+## vNEXT — Eighteen new trees in every forest
+
+- **New trees beside the old ones.** Spruces, thick-trunked oaks and ashes, pale aspens, drooping swamp trees and bare dead ones now stand among today's trees in the forests, on the ridge, in the swamps, in and around the towns and in the outlaws' camp. Each region mixes its own kinds, so a forest no longer repeats the same few shapes.
+- **Nothing else moves.** Every tree stands where it stood, blocks and is chopped as before, offline and online; saves and the server's world are unchanged. About 0.46 MB more to download.
+- **Kit.** `trees-v1`: shapes from ez-tree (MIT, notice in `tools/envkit/eztree/`), our own bark and leaves, 0 Ludo credits (`docs/art/ENVKIT_TREES_V1.md`). Check: `tests/world-smoke/trees.py`.
+
+## vNEXT — Wind, crowds and dungeons in the same style
+
+- The sounds still made in code are takes now: wind, storm wind, the crowd in an inn and down the street, the hum and falling stone of a dungeon, a far smith. The code stays as the fallback. Sound pack v1.4.0.
+
+## vNEXT — The last old sounds, redone in the same style
+
+- Magic, skeletons, bells, bard songs, quest and skill chimes, windows, surf, wind and the rest now match pack v1.2.0. Quest and skill chimes are a harp, bard songs a lute. Sound pack v1.3.0; sources in `docs/audio/SOURCES.md`.
+
+## vNEXT — New sounds for weapons, steps, creatures, work and places
+
+- **Every creature has a voice** (`src/worldsound.js`): it calls, strikes and dies as its own kind, bigger ones deeper; wolves howl at night, cattle, sheep, horses and deer call. Most kinds shared one warning cue and died in silence.
+- **Online blows are heard:** a blow that lands, a parry, other players' swings and spells leaving the hand, a creature's death. Only your own swing used to sound.
+- New takes for weapon swings, blows, bows, footsteps (and snow under the Hearthwake cover), gathering, crafting, doors, chests and coins; an arrow lands and a spent tree falls. Repeated sounds vary a little in pitch.
+- 23 spells that shared one soft release have a sound that fits them. Rain, thunder, crickets, birds, shore, owls and frogs come from recorded material instead of being made in code.
+- Fixed: ship planks, the Wyrmhold cage and two buttons asked for sounds that did not exist. `tests/sfx-smoke/run.py` now fails on such a name and on a creature without a voice.
+- Sound pack v1.2.0. Sources and licences: `docs/audio/SOURCES.md`; every sound: `docs/audio/SOUND_LIST.md`.
+
+## vNEXT — New sounds for healing, the Cinderball and every fire
+
+Asmax's picks from a today-against-new clip (2026-12-23). Healing is a harp run and Greater Mend a longer fall of wand chimes; the Cinderball roars away from the hand and lands as a real burst; every campfire, hearth and brazier-pit near you now crackles for as long as you stand by it (the three nearest, `SFXA.bed`), where a short crackle used to play now and then. Sound pack v1.1.0: five new files, 111 KB to download, made with code by la-sfx-skill (MIT) and cut by `tools/audio/make_pack.py`. Sources and licences: `docs/audio/SOURCES.md`.
+
+## vNEXT — Dragons, built and switched off
+
+- **Nothing changes for players yet.** Wild dragons stay off until their real art is in: `DRAGONS=on` on the server, `?dragons=on` offline for testing.
+- Three breeds in eleven lairs of the far wilds: the moor drake (one strong warrior's fight), the cinder dragon (fire) and the rime dragon (frost), which want a party. The grown ones circle over their lairs and breathe a cone that is shown for a second first.
+- They can be tamed (84.3, 93.9 and 96.3), with softer numbers inside the pet balance, and stabled at three times the fee. Grown ones give the scales for dragon scale armour; shops do not buy scales.
+- Old saves load as before. Design and played fights: `docs/design/DRAGONS.md`. Tests: `tests/server/unit/dragons.test.ts`, `tests/world-smoke/dragons.py`.
 
 ## vNEXT — Ten creatures leave a body instead of a skull
 
@@ -55,11 +155,30 @@ The marsh hound, mud snapper, mire spider, bog slime, gargoyle and earth element
 - When nothing can be saved for half a minute, everyone in the realm is told, and told again when it works. The page also tries again by itself when the server answers "try again in a moment".
 - Rehearsal with load bots, results and how to run it: `docs/launch/CRASH_REHEARSAL.md`; what to do when the server is down: `docs/launch/SERVER_DOWN.md`.
 - Tests: `tests/server/db-away.test.ts`, `tests/online-buttons.test.js`, `npm run test:rehearsal`.
+
 ## vNEXT — Controls and text no longer cover each other
 
 - **Touch:** on the smallest phones held sideways (568×320, 667×375) the target buttons (Last, Target, Self) stood on the player's figure; they now move along the action bar to stay off it.
 - **Welcome messages:** on a 1280×720 or 1366×768 screen the first messages ran under the Controls panel. The message log is now fitted to the free space (newest lines kept), the Controls panel stands in two columns on shorter windows, and on a phone where the left column is full the log sits beside the player panel (`src/hudfit.js`).
 - Test: `tests/layout-smoke/hud.py` (hit tests at nine sizes and between them, game and fallback fonts, resize, rotation, reload).
+
+## vNEXT — Ruin walls, shop counters, the Shore Beacon and the workshop yards in textured stone and wood
+
+Wild ruin walls, the Shore Beacon tower (cold; its flame is still added when lit), shop counters, set snares, coal, bellows, vat, drafting table, timber stack, spoil heap, gears, roof truss and cut stone are now `realm-v1` sprites made with prop-forge and CC0 textures. Art only.
+
+## vNEXT — Shrines, monuments and town things modelled with photo stone and wood
+
+The shrine, town monument, boundary stone, ore bin, mugs, scales, wall map, tally board, rope coil, meat hooks and packs were flat code shapes. They are now sprites modelled with prop-forge and CC0 Poly Haven textures (`tools/envkit/realm/`, kit `realm-v1`). Art only; footprints and collisions are unchanged.
+
+## vNEXT — Forges, anvils, tents and the throne stop being flat blocks
+
+Forges, anvils, workbenches, stills, cooking fires, mine and wild camps, hearths, Abeerdoom's throne and hall pillars are drawn with Blender kit sprites the game already had (`src/propswap.js`). Art only; footprints and collisions are unchanged. The ranked list of what is left: `docs/art/PLACEHOLDERS.md`.
+
+## vNEXT — A busy realm gathers movement only when it is sent
+
+- With 100 or more players on, a player's movement goes out every second tick (`SEND_PACE`), but the server gathered it every tick and made two states into one. It now gathers both ticks' moves at once, in the tick it sends (`World.setPace`). Who comes and who goes is still told at once, and every player sees the same picture after every send (`tests/server/unit/pace.test.ts`).
+- Side by side on one core each: about 5 % off the tick at 200 and at 400 players, 5 % fewer bytes.
+- With the Supabase secret key set (staging and production), the first request switched on node's tracking of every asynchronous step, for the whole server. The player's address now travels with the call instead (`auth.from(ip)`, `sessions.from(ip)`). Switched on locally, the tracking cost about 9 % more processor time at 200 players.
 
 ## vNEXT — The server's slowest ticks at 200 players
 

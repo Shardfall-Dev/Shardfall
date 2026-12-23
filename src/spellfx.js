@@ -75,6 +75,114 @@ const VFX = (() => {
   }
   function anim(name, x, y, z, pal, sc, o) { const A = ART[name]; return A && live(Object.assign({ t: 'anim', name, x, y, z, pal, sc, dur: A.n / A.fps }, o || {})); }
 
+  /* ----- pixelfx flipbooks (src/pixelfx-art.js, baked by tools/pixelfx/bake.mjs from github.com/patch-gg/pixelfx, MIT): hits, blood, fire,
+     lightning, campfires, moongates and deaths. Pictures only: nothing is simulated here. Each sheet is decoded in the background,
+     and until it is ready (or with ?fx=old) the older code effect draws instead, so nothing is ever missing. At most PXMAX play at once;
+     other people's blows stop at PXCROWD, so a crowded fight stays readable; both are halved when frames run long. Options > Reduced effects keeps blood and sparks small,
+     and leaves out the bursts of light, the rising souls and half of the particles. ----- */
+  const PXS = typeof PXART !== 'undefined' ? PXART : {}, PXI = {}, PXL = [], PXMAX = 40, PXCROWD = 14, PXSC = 2;
+  let pxOff = /[?&]fx=old\b/.test(typeof location !== 'undefined' ? location.search : ''), pxQ = Object.keys(PXS).filter(k => !PXS[k].lazy), pxTick = 0;
+  const less = () => typeof SETTINGS !== 'undefined' && SETTINGS.fx === 'reduced';
+  function pxLoad() {   // one sheet every few frames, decoded off the main thread
+    if (pxOff || !pxQ.length || pxTick++ % 6) return; const k = pxQ.shift(), im = new Image(); im.src = PXS[k].src;
+    const ok = () => { PXI[k] = im; }; if (im.decode) im.decode().then(ok, () => { im.onload = ok; if (im.complete && im.naturalWidth) ok(); }); else im.onload = ok;
+  }
+  const pxWant = {};
+  const pxHas = k => { if (pxOff) return false; if (PXI[k]) return true; if (PXS[k] && PXS[k].lazy && !pxWant[k]) { pxWant[k] = 1; pxQ.unshift(k); } return false; };   // a lazy sheet starts to decode the first time it is asked for
+  /* the spell parts are painted once in greys; this gives them a spell's four colours (light to dark), the last PXTN kept */
+  const PXT = new Map(), PXTN = 16;
+  function tint(k, pal) {
+    const key = k + pal.join(''); let c = PXT.get(key); if (c) { PXT.delete(key); PXT.set(key, c); return c; }
+    const im = PXI[k], T = [pal[3], pal[2], pal[1], pal[0]].map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))); T.unshift(T[0].map(v => v * .55));
+    c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height), a = d.data; for (let i = 0; i < a.length; i += 4) { if (!a[i + 3]) continue; const q = Math.max(0, Math.min(3.999, (a[i] - 48) / 207 * 4)), j = q | 0, u = q - j; for (let n = 0; n < 3; n++) a[i + n] = T[j][n] + (T[j + 1][n] - T[j][n]) * u; }
+    g.putImageData(d, 0, 0); PXT.set(key, c); if (PXT.size > PXTN) PXT.delete(PXT.keys().next().value); return c;
+  }
+  const ramps = new Map(), rampOf = c => { let q = ramps.get(c); if (!q) { const h = [1, 3, 5].map(i => parseInt(String(c).slice(i, i + 2), 16) || 0), m = (t, k) => '#' + h.map(v => Math.round(v + (t - v) * k).toString(16).padStart(2, '0')).join(''); ramps.set(c, q = [m(255, .6), c, m(20, .4), m(12, .75)]); } return q; };   // four tones from one colour
+  function pxFrame(g, k, f, X, Y, sc, flip, rot, a, pal) {   // frame f of sheet k with its own origin at (X, Y)
+    const A = PXS[k], im = PXI[k] && pal && A.tint ? tint(k, pal) : PXI[k]; if (!im) return; f = Math.max(0, Math.min(A.n - 1, f)); const sx_ = (f % A.cols) * A.w, sy_ = Math.floor(f / A.cols) * A.h;
+    g.globalAlpha = a === undefined ? 1 : a; g.imageSmoothingEnabled = false;
+    if (!flip && !rot) g.drawImage(im, sx_, sy_, A.w, A.h, Math.round(X - A.ox * sc), Math.round(Y - A.oy * sc), A.w * sc, A.h * sc);
+    else { g.save(); g.translate(Math.round(X), Math.round(Y)); if (rot) g.rotate(rot); if (flip) g.scale(-1, 1); g.drawImage(im, sx_, sy_, A.w, A.h, -A.ox * sc, -A.oy * sc, A.w * sc, A.h * sc); g.restore(); }
+    g.globalAlpha = 1;
+  }
+  function pxLoop(g, k, X, Y, sc, seed) { if (!pxHas(k)) return false; const A = PXS[k]; pxFrame(g, k, Math.floor(GT * A.fps + (seed || 0)) % A.n, X, Y, sc || PXSC); return true; }
+  /* play sheet k once at a place in the world; o: z (px above the ground), sc, flip, rot, lt (its light: 'fire' | 'bolt' | 'magic'), kind,
+     hold (seconds: a looping sheet keeps going that long), pri: what survives when too much happens at once (docs/art/EFFECTS_AUDIT.md):
+     0 decoration and crafts, 1 other people's blows (crowd), 2 other people's spells, 3 your own blows and those on you, 4 danger */
+  function px(k, x, y, o) {
+    if (!pxHas(k)) return null; o = o || {}; const slow = frMs > 30 ? .5 : 1, pri = o.pri !== undefined ? o.pri : o.crowd ? 1 : 3;
+    if (pri < 1 && slow < 1) return null;                                        // decoration goes first
+    if (pri < 2 && PXL.length >= PXCROWD * slow) return null;                    // then other people's blows
+    if (PXL.length >= PXMAX * slow) { let j = -1; for (let i = 0; i < PXL.length; i++) if (PXL[i].pri < pri && (j < 0 || PXL[i].pri < PXL[j].pri)) j = i; if (j < 0) return null; PXL.splice(j, 1); }   // full: the least important one makes room
+    const A = PXS[k], L = Object.assign({ k, x, y, z: 0, sc: PXSC, flip: false, rot: 0, t0: GT, dur: A.n / A.fps, pri }, o); PXL.push(L); return L;
+  }
+  function drawPx(g, gnd) { for (const L of PXL) { if (GT < L.t0 || !!L.gnd !== !!gnd) continue;   // gnd: it lies on the ground, under everybody's feet
+     pxFrame(g, L.k, PXS[L.k].loop ? Math.floor((GT - L.t0) * PXS[L.k].fps) % PXS[L.k].n : Math.floor((GT - L.t0) * PXS[L.k].fps), sx(L.x, L.y), sy(L.x, L.y, L.z), L.sc, L.flip, L.rot, 1, L.pal); } }
+  const pxNear = (kind, x, y, s) => PXL.some(L => L.kind === kind && GT - L.t0 < s && Math.hypot(L.x - x, L.y - y) < 1.2);
+  /* what a creature sheds when it is wounded: blood, bone, ichor or nothing (spirits, stone, water) */
+  function shed(e) {
+    const t = e && (e.kind === 'corpse' ? e.mon : e.kind === 'mon' || e.kind === 'pet' ? e.type : null); if (!t) return 'blood';
+    const f = typeof ecoP === 'function' ? ecoP(t).f : '', art = (typeof MON !== 'undefined' && MON[t] && MON[t].art) || t;
+    if (f === 'undead') return /wraith|spectre|ghost|shade/.test(t + art) ? '' : /skele|bone|lich|knight/.test(t + art) ? 'bone' : 'ichor';
+    if (f === 'elementals' || f === 'constructs' || f === 'spirits') return ''; if (f === 'oozes' || f === 'arachnids') return 'ichor'; return 'blood';
+  }
+  const shedSheet = (e, big) => { const s = shed(e), dark = typeof SETTINGS !== 'undefined' && SETTINGS.gore === 'reduced'; return s === 'blood' ? (dark ? 'water_a' : big ? 'blood_c' : rn() < .5 ? 'blood_a' : 'blood_b') : s ? s + '_a' : ''; };
+  /* a blow lands on t (called beside every impact sound offline, and from the server's hit events online) */
+  function hit(t, src, kind, hx, lethal) {
+    if (pxOff || !t || t.x === undefined || kind === 'spell') return; hx = hx || {};
+    if (kind === 'poison') { if (!pxNear('venom', t.x, t.y, .8)) px('venom', t.x, t.y, { sc: 1.5, crowd: t !== P, kind: 'venom' }); return; }
+    const mine = t === P || src === P, crowd = !mine, z = ctrZ(t), from = src && src.x !== undefined && src !== t ? src : null, dx = from ? (t.x - from.x) - (t.y - from.y) : 1, flip = dx < 0;
+    const fam = hx.w && hx.w.fam || '', at_ = h => z - h * PXSC;
+    if (kind !== 'bleed' && !hx.area) {
+      if (hx.blocked) { px('spark_a', t.x, t.y, { z: at_(20), flip: !flip, crowd, kind: 'hit' }); return; }   // steel on a shield: sparks fly back at the striker, no wound
+      if (beast(src)) { if (!less()) px('claw', t.x, t.y, { z: z - 26 * 1.2, sc: 1.2, flip, crowd, kind: 'hit' }); }   // teeth and claws strike no sparks
+      else if (hx.ranged) px('spark_b', t.x, t.y, { z: z - 20 * 1.3, sc: 1.3, flip, crowd, kind: 'hit' });
+      else if (/Hammer|Mace|Unarmed|Staff/.test(fam)) px('thud', t.x, t.y, { z: z - 22 * 1.3, sc: 1.3, flip, crowd, kind: 'hit' });
+      else px(rn() < .5 ? 'spark_a' : 'spark_b', t.x, t.y, { z: z - 20 * 1.3, sc: 1.3, flip, crowd, kind: 'hit' });
+    }
+    const s = shedSheet(t, lethal && !less()); if (s) px(s, t.x, t.y, { z: at_(24), flip, crowd, kind: 'blood' });
+  }
+  /* a creature that fights with its own body, not with a weapon */
+  const beast = e => { if (!e || (e.kind !== 'mon' && e.kind !== 'pet') || !e.type || !MON[e.type] || MON[e.type].scout) return false; const f = typeof ecoP === 'function' ? ecoP(e.type).f : ''; return !/orcs|criminals|undead|giants|constructs|elementals|lizardfolk|oozes/.test(f); };
+  /* the weapon's path through the air: an edge cuts an arc, a point thrusts, blunt weapons and claws have only their impact */
+  function swing(a, t, fam) {
+    if (pxOff || !a || !t || a.x === undefined || t.x === undefined) return; const k = /Dagger/.test(fam) ? 'thrust' : /Sword|Glaive|Polearm|Axe/.test(fam) ? 'slash' : ''; if (!k || beast(a)) return;
+    const dx = sx(t.x, t.y) - sx(a.x, a.y), dy = sy(t.x, t.y) - sy(a.x, a.y), flip = dx < 0, q = k === 'slash' ? .3 : .45, ang = Math.atan2(dy, Math.abs(dx) + .01);
+    px(k, a.x + (t.x - a.x) * q, a.y + (t.y - a.y) * q, { z: k === 'slash' ? 6 : -26, sc: k === 'slash' ? .95 : .7, flip, rot: (flip ? -1 : 1) * ang * (k === 'slash' ? .5 : 1), crowd: a !== P && t !== P, kind: 'swing' });
+  }
+  /* a weapon's special blow went off (procFeedback, offline and online): its own mark beside the word overhead */
+  function proc(id, a, t, dur) {
+    if (pxOff || !t || t.x === undefined) return; const crowd = a !== P && t !== P, z = ctrZ(t), flip = a && a.x !== undefined ? (t.x - a.x) - (t.y - a.y) < 0 : false, S = shedSheet(t, !less());
+    if (/crushing|concussion|stagger|staminadrain/.test(id)) { px('thud', t.x, t.y, { z: z - 22 * 1.3, sc: 1.3, flip, crowd, kind: 'hit' }); px('dust', t.x, t.y, { pal: PAL.earth, sc: .6, crowd }); }
+    else if (id === 'paralyzing') px('snare', t.x, t.y, { sc: 1.3, crowd, kind: 'snare' });
+    else if (/armour|shield/.test(id)) { px('spark_a', t.x, t.y, { z: z - 30, sc: 1.6, flip, crowd }); px('spark_b', t.x, t.y, { z: z - 30, sc: 1.6, flip: !flip, crowd }); }
+    else if (/bleeding|deepwound|hamstring|precision/.test(id)) { if (S) px(S, t.x, t.y, { z: id === 'hamstring' ? -14 : z - 48, flip, crowd, kind: 'blood' }); }
+    else if (/doublestrike|cleave|riposte/.test(id)) px('slash', t.x, t.y, { z: 0, sc: id === 'cleave' ? 1.5 : 1.15, flip: !flip, crowd, kind: 'swing', t0: GT + .08 });
+  }
+  /* a creature's slam: the ground jumps over the whole circle it strikes */
+  function slam(e, r) {
+    if (pxOff || !pxHas('dust')) return false; r = r || 2; px('dust', e.x, e.y, { pal: PAL.earth, sc: Math.max(.9, Math.min(2.6, r * .72)), pri: 4 });
+    burst(e.x, e.y, 4, 10 + r * 4, PAL.earth, { sp: 1.2 + r * .7, up0: 40, up1: 130, g: 240, c0: 1, c1: 3, sz: 3, life: .8 }); live({ t: 'cracks', x: e.x, y: e.y, dur: 1.1, r: r * .35 }); return true;
+  }
+  /* breath from a mouth towards a place: 'fire' | 'frost' | 'venom', for as long as sec; size 1 reaches about 4 m */
+  function breath(kind, from, to, sec, size, mouth) {
+    const k = 'breath_' + kind; if (!PXS[k]) return false; const z = mouth || 44, X0 = sx(from.x, from.y), Y0 = sy(from.x, from.y, z), X1 = sx(to.x, to.y), Y1 = sy(to.x, to.y, 12);
+    return !!px(k, from.x, from.y, { z, sc: 1.4 * (size || 1), rot: Math.atan2(Y1 - Y0, X1 - X0), dur: sec || 1.2, pri: 4, lt: kind === 'fire' ? 'fire' : 'magic' });
+  }
+  /* something is called into the world: a dark gate opens on the ground (summons, altars, raiders) */
+  const arrive = (x, y, sc) => !!px('gatein', x, y, { gnd: 1, sc: sc || .85, pri: 2, lt: 'magic', kind: 'gate' });
+  /* painted fire props whose flame moves: [the picture without its flame, sheet, x, y (px from the prop's foot), scale] */
+  const FIRES = { cp_fire: ['cp_fire_cold', 'campfire', 0, 0, .9], td_brazier: [0, 'flame', 0, -10, .9], td_torch_post: [0, 'flame', 0, -87, .55], gm_brazier: [0, 'flame', 0, -33, 1], wh_brazier: [0, 'flame', 0, -33, 1], sr_brazier: [0, 'flame_pale', 0, -40, .9], td_inn_fireplace: [0, 'flame', 5, -10, .7], forge_hearth: [0, 'flame', -1, -24, .7] };
+  const fireCold = id => { const F = FIRES[id]; return F && F[0] && pxHas(F[1]) ? F[0] : id; };
+  function fireOver(g, id, X, Y) { const F = FIRES[id]; if (F) pxLoop(g, F[1], X + F[2], Y + F[3], F[4], (X + Y) % 97); }
+  /* somebody or something falls: dust off the ground, and a person's soul leaves the body */
+  function fell(e, person) {
+    if (pxOff || !e || e._pxFell) return; e._pxFell = true; const mine = e.mine || e === P, d = e.mon || e.type ? MON[e.mon || e.type] : null, size = d ? Math.max(.6, Math.min(1.6, d.size || 1)) : 1;
+    px('fall', e.x, e.y, { sc: PXSC * size, crowd: !mine, t0: GT + .25 });
+    if (person && !less()) px('soul', e.x, e.y, { crowd: !mine, t0: GT + .7, lt: 'magic' });
+  }
+
   /* ----- particles ----- */
   function part(x, y, z, vx, vy, vz, life, sz, c, o) {
     if (PA.length >= MAXP) return; if (dens < 1 && rn() > dens) return;
@@ -97,6 +205,11 @@ const VFX = (() => {
   function bolt(x0, y0, z0, x1, y1, z1, dur, c, o) { return live(Object.assign({ t: 'bolt', x0, y0, z0, x1, y1, z1, dur, c, seedT: -1 }, o || {})); }
   function cross(x, y, z, s, c, a) { return { x, y, z, s, c, a }; }
 
+  function pxBolt(a) {   // one strike from the sky; the spell and its 'bolt' record both ask for it, so the second one is answered by the first
+    if (pxNear('bolt', a.x, a.y, .3)) return true; if (!px('bolt', a.x, a.y, { sc: 1.15, flip: rn() < .5, lt: 'bolt', kind: 'bolt' })) return false;
+    if (!less()) flash(a.x, a.y, 14, 34, .25, PAL.bolt[1]); live({ t: 'scorch', x: a.x, y: a.y, dur: 1.8, r: .55 }); return true;
+  }
+
   /* ================= recipes: what a spell does where it lands (at = {x, y, e}) ================= */
   const R = {
     none() { },
@@ -117,7 +230,7 @@ const VFX = (() => {
     fire(a, P_) { anim('boom', a.x, a.y, ctrZ(a.e), P_, 1.6); const z = ctrZ(a.e); flash(a.x, a.y, z, 90, .45, P_[1]); flash(a.x, a.y, z, 50, .3, P_[0]); flames(a.x, a.y, 38, 60, 1, P_); live({ t: 'shock', x: a.x, y: a.y, dur: .55, r: 1.7, c: P_[1], c2: P_[0] }); ring(a.x, a.y, .1, 1.8, .6, P_[2], { w: 3 }); live({ t: 'scorch', x: a.x, y: a.y, dur: 2, r: .9 }); burst(a.x, a.y, z, 34, P_, { sp: 3.2, up0: 30, up1: 150, g: 200, c0: 0, c1: 2, life: 1.1, sz: 3 }); for (let i = 0; i < N(6); i++) part(a.x + rr(-.3, .3), a.y + rr(-.3, .3), z * .6, rr(-.3, .3), rr(-.3, .3), rr(20, 50), rr(.7, 1.2), 7, '#3a2a24', { k: 2, grow: 10, g: -10, a: .55 }); },
     blast(a, P_) { anim('boom', a.x, a.y, ctrZ(a.e), P_, 2.8); const z = ctrZ(a.e); flash(a.x, a.y, z, 130, .6, P_[1]); flash(a.x, a.y, z, 70, .4, P_[0]); flames(a.x, a.y, 66, 96, 1.2, P_); live({ t: 'scorch', x: a.x, y: a.y, dur: 2.5, r: 1.4 }); live({ t: 'shock', x: a.x, y: a.y, dur: .7, r: 3.4, c: P_[0], c2: P_[2] }); ring(a.x, a.y, .2, 3.4, .8, P_[1], { w: 4 }); burst(a.x, a.y, z, 36, P_, { sp: 3.6, up0: 30, up1: 140, g: 200, life: 1 }); for (let i = 0; i < N(9); i++) part(a.x + rr(-.5, .5), a.y + rr(-.5, .5), z * .5, rr(-.6, .6), rr(-.6, .6), rr(15, 45), rr(.8, 1.4), 8, '#34281f', { k: 2, grow: 12, g: -8, a: .6 }); },
     pillar(a, P_) { anim('boom', a.x, a.y, 12, P_, 1.4); flames(a.x, a.y, 46, 150, 1.4, P_); flames(a.x, a.y, 24, 190, 1.4, P_); ring(a.x, a.y, .2, 1.6, .9, P_[1], { w: 3 }); live({ t: 'scorch', x: a.x, y: a.y, dur: 2.5, r: .9 }); flash(a.x, a.y, 30, 70, .9, P_[1]); burst(a.x, a.y, 6, 20, P_, { sp: 1.6, up0: 90, up1: 220, g: -30, life: 1.3 }); },
-    storm(a, P_) { anim('strike', a.x, a.y, 0, P_, 1.6); anim('spark', a.x, a.y, ctrZ(a.e), P_, 1.2); const z = ctrZ(a.e); flash(a.x, a.y, z, 48, .3, P_[0]); ring(a.x, a.y, .1, 1.2, .45, P_[1], { w: 2 }); burst(a.x, a.y, 4, 14, P_, { sp: 3, up0: 0, up1: 60, g: 100, c0: 0, c1: 1, life: .5, k: 3 }); live({ t: 'scorch', x: a.x, y: a.y, dur: 1.4, r: .6 }); },
+    storm(a, P_) { if (pxBolt(a)) return; anim('strike', a.x, a.y, 0, P_, 1.6); anim('spark', a.x, a.y, ctrZ(a.e), P_, 1.2); const z = ctrZ(a.e); flash(a.x, a.y, z, 48, .3, P_[0]); ring(a.x, a.y, .1, 1.2, .45, P_[1], { w: 2 }); burst(a.x, a.y, 4, 14, P_, { sp: 3, up0: 0, up1: 60, g: 100, c0: 0, c1: 1, life: .5, k: 3 }); live({ t: 'scorch', x: a.x, y: a.y, dur: 1.4, r: .6 }); },
     chain(a, P_) { anim('strike', a.x, a.y, 0, P_, 2); flash(a.x, a.y, 10, 50, .35, P_[0]); ring(a.x, a.y, .2, 2.2, .6, P_[1], { w: 2 }); for (let i = 0; i < N(6); i++) { const t = rn() * TAU; bolt(a.x, a.y, 4, a.x + Math.cos(t) * rr(1.5, 3), a.y + Math.sin(t) * rr(1.5, 3), 4, .35, P_[1], { arcs: 1 }); } },
     mind(a, P_) { const z = ctrZ(a.e) * 1.9; for (let i = 0; i < 4; i++) ring(a.x, a.y, .15, .7 + i * .12, .6 + i * .12, P_[i % 2 + 1], { z: z + i * 4, w: 2, delay: i * .07 }); flash(a.x, a.y, z, 24, .5, P_[0]); for (let i = 0; i < N(8); i++) { const t = rn() * TAU; part(a.x + Math.cos(t) * .4, a.y + Math.sin(t) * .4, z + rr(-8, 8), -Math.sin(t) * 1.2, Math.cos(t) * 1.2, rr(-10, 40), .7, 2, P_[i % 3], { k: 4, d: 1.5 }); } },
     aether(a, P_) { anim('spark', a.x, a.y, ctrZ(a.e), P_, 1.7); const z = ctrZ(a.e); flash(a.x, a.y, z, 40, .4, P_[1]); ring(a.x, a.y, .1, 1.2, .5, P_[1], { w: 3 }); burst(a.x, a.y, z, 14, P_, { sp: 2.4, up0: -10, up1: 70, g: 80, c0: 0, c1: 1, k: 3, life: .6 }); live({ t: 'star', x: a.x, y: a.y, z, dur: .4, c: P_[0], c2: P_[1], r: 22 }); },
@@ -143,6 +256,42 @@ const VFX = (() => {
     wallcast(a, P_) { flash(a.x, a.y, 14, 34, .5, P_[1]); ring(a.x, a.y, .2, 1, .6, P_[1]); burst(a.x, a.y, 4, 10, P_, { sp: 1.4, up0: 20, up1: 80, g: 60 }); },
   };
 
+  /* the same moments from the painted parts, in the spell's colours; whatever has no line here keeps its recipe above */
+  const own = a => a.e === P, sp1 = (k, a, P_, o) => px(k, a.x, a.y, Object.assign({ pal: P_, sc: 1.4, pri: !a.e || own(a) ? 4 : 2, lt: 'magic', kind: 'magic' }, o || {}));
+  const spark = (a, P_, o) => sp1('glint', a, P_, Object.assign({ z: ctrZ(a.e), sc: 1.5 }, o || {})), mark = (a, P_, r_) => sp1('seal', a, P_, { gnd: 1, sc: Math.max(.6, Math.min(2.2, (r_ || 1.2) * .8)) });
+  const RP = {
+    mend2(a, P_) { R.heal(a, P_); sp1('rise', a, P_); },
+    cure(a, P_) { sp1('rise', a, P_); }, boon(a, P_) { sp1('rise', a, P_); }, sight(a, P_) { spark(a, P_, { z: ctrZ(a.e) * 1.8, sc: 1.1 }); sp1('rise', a, P_, { sc: 1.1 }); },
+    circle(a, P_, sp) { mark(a, P_, sp && sp.radius || 3); sp1('rise', a, P_, { sc: 1.6 }); },
+    hex(a, P_) { sp1('sink', a, P_); }, circlehex(a, P_, sp) { mark(a, P_, sp && sp.radius || 3); sp1('sink', a, P_, { sc: 1.6 }); },
+    mind(a, P_) { spark(a, P_, { z: ctrZ(a.e) * 1.8, sc: 1.8 }); sp1('sink', a, P_, { sc: 1.2 }); },
+    ward(a, P_) { sp1('shell', a, P_, { sc: 1.3 }); }, mirror(a, P_) { sp1('shell', a, P_, { sc: 1.35 }); spark(a, P_, { t0: GT + .3 }); },
+    veil(a, P_) { sp1('smoke', a, P_, { lt: '' }); }, shape(a, P_) { sp1('smoke', a, P_, { sc: 1.6, lt: '' }); spark(a, P_); }, blink(a, P_) { sp1('smoke', a, P_, { sc: 1.2 }); spark(a, P_); },
+    unveil(a, P_, sp) { mark(a, P_, sp && sp.radius || 3); spark(a, P_, { sc: 2 }); }, conjure(a, P_) { spark(a, P_); },
+    harm(a, P_) { spark(a, P_, { sc: 1.7 }); const s_ = a.e && shedSheet(a.e); if (s_) px(s_, a.x, a.y, { z: ctrZ(a.e) - 48, kind: 'blood' }); }, arrow(a, P_) { spark(a, P_, { sc: 1.7 }); },
+    aether(a, P_) { spark(a, P_, { sc: 2.2 }); flash(a.x, a.y, ctrZ(a.e), 40, .3, P_[1]); }, poison(a, P_) { px('venom', a.x, a.y, { sc: 1.7, pri: 3, kind: 'venom' }); sp1('smoke', a, P_, { sc: .9, lt: '' }); },
+    recall(a, P_) { sp1('shaft', a, P_, { sc: 1.2 }); mark(a, P_, 1); }, raise(a, P_) { sp1('shaft', a, P_, { sc: 1.5 }); mark(a, P_, 1.6); sp1('rise', a, P_, { sc: 1.5, t0: GT + .4 }); },
+    markrune(a, P_) { mark(a, P_, 1); }, wallcast(a, P_) { mark(a, P_, .9); spark(a, P_, { sc: 1.2 }); },
+    lock(a, P_) { spark(a, P_, { sc: 1 }); live({ t: 'glyph', x: a.x, y: a.y, z: 26, dur: .9, c: P_[0], kind: 'lock' }); }, unlock(a, P_) { spark(a, P_, { sc: 1.3 }); live({ t: 'glyph', x: a.x, y: a.y, z: 26, dur: .9, c: P_[0], kind: 'open' }); },
+    trap(a, P_) { mark(a, P_, .75); }, disarm(a, P_) { spark(a, P_, { sc: 1.2 }); }, farhand(a, P_) { spark(a, P_, { sc: 1.1 }); live({ t: 'glyph', x: a.x, y: a.y, z: 28, dur: .9, c: P_[0], kind: 'hand' }); },
+    drain(a, P_, sp, src) { const s_ = src || P; live({ t: 'stream', x: a.x, y: a.y, z: ctrZ(a.e), e0: a.e, e1: s_, dur: .9, c: P_[1], c2: P_[0] }); sp1('sink', a, P_, { sc: 1.2 }); },
+    bind(a, P_) { px('snare', a.x, a.y, { sc: 1.4, pri: 3, kind: 'snare' }); mark(a, P_, .8); },
+    dispel(a, P_) { spark(a, P_, { sc: 2 }); sp1('smoke', a, P_, { sc: 1 }); }, banish(a, P_, sp) { if (sp && sp.radius) mark(a, P_, sp.radius); RP.dispel(a, P_); },
+    summon(a, P_) { mark(a, P_, 1.3); if (!pxNear('gate', a.x, a.y, .5)) arrive(a.x, a.y); },
+    quake(a, P_, sp) { slam(a, sp && sp.radius || 4); },
+  };
+  const recipe = n => pxHas('seal') && pxHas('rise') && pxHas('glint') && RP[n] || R[n];
+  /* a drink, a bandage that took, a cure: a little light in the draught's colour */
+  function drink(e, c) { if (pxOff || !e) return; sp1('rise', at(e), rampOf(c), { sc: 1.1, pri: e === P ? 3 : 1 }); }
+  /* somebody slips out of sight */
+  function hide(e) { if (!pxOff && e) sp1('smoke', at(e), PAL.grey, { pri: 3, lt: '' }); }
+  /* a standing ward and roots that hold, drawn with the body for as long as the state lasts */
+  function state(g, e, X, Y, big) {
+    if (e.ward > 0 && pxHas('shell')) pxFrame(g, 'shell', 6 + Math.round(2.5 + 2.5 * Math.sin(GT * 3)), X, Y, 1.3 * big, false, 0, .5, PAL.gold);
+    if (e.rooted > GT && pxHas('snare') && !pxNear('snare', e.x, e.y, 1.6)) pxFrame(g, 'snare', 14, X, Y, 1.3 * big);
+  }
+  const stateReady = e => e.ward > 0 ? pxHas('shell') : pxHas('snare');
+
   /* what spellSnd tells us: a spell has landed at `where` (an actor or {x, y}); `src` = the caster when known */
   function land(sp, where, src) {
     if (!sp || !where || where.x === undefined) return;
@@ -150,14 +299,14 @@ const VFX = (() => {
     let P_, name;
     if (look && /^magery\./.test(id)) { P_ = PAL[look[0]] || PAL.arcane; name = look[1]; }
     else { const e = sp.effect || ''; P_ = /fire|burn|ember/.test(id + e) ? PAL.fire : /heal|mend|cure/.test(id + e) ? PAL.heal : /hex|curse/.test(id + e) ? PAL.hex : /venom|poison/.test(id + e) ? PAL.venom : PAL.arcane; name = /heal|mend/.test(id + e) ? 'none' : /hex/.test(id + e) ? 'hex' : /fire|burn|ember/.test(id + e) ? 'fire' : /venom|poison/.test(id + e) ? 'poison' : 'wallcast'; }
-    const f = R[name]; if (f) f(at(where), P_, sp, src);
+    const f = recipe(name); if (f) f(at(where), P_, sp, src);
   }
 
   /* ================= update + draw ================= */
   function begin() {
     const now = typeof performance !== 'undefined' ? performance.now() : 0;
     if (lastNow) { const m = now - lastNow; if (m > 0 && m < 250) frMs += (m - frMs) * .08; }   // a smoothed frame time: when it runs long, VFX thins out
-    lastNow = now; dens = frMs > 30 ? .5 : frMs > 24 ? .75 : 1;
+    lastNow = now; dens = (frMs > 30 ? .5 : frMs > 24 ? .75 : 1) * (less() ? .5 : 1); pxLoad();
     dt = GT - lastGT; lastGT = GT; if (dt < 0 || dt > .25) dt = 0;
     for (let i = PA.length - 1; i >= 0; i--) {
       const p = PA[i]; if (dt) { p.age += dt; if (p.age >= p.life) { PA[i] = PA[PA.length - 1]; PA.pop(); continue; }
@@ -165,6 +314,7 @@ const VFX = (() => {
         p.vz -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.z < 0 && p.g > 0) { p.z = 0; p.vz *= -.3; p.vx *= .6; p.vy *= .6; } }
     }
     for (let i = FL.length - 1; i >= 0; i--) if (GT >= FL[i].t1 || GT < FL[i].t0 - 1) { if (GT >= FL[i].t1) arrowEnd(FL[i]); FL.splice(i, 1); }
+    for (let i = PXL.length - 1; i >= 0; i--) if (GT - PXL[i].t0 > PXL[i].dur || GT < PXL[i].t0 - 2) PXL.splice(i, 1);
     for (let i = LV.length - 1; i >= 0; i--) if (GT - LV[i].t0 > LV[i].dur + (LV[i].delay || 0) + .05) { LV[i] = LV[LV.length - 1]; LV.pop(); }
   }
   const sx = (x, y) => Math.round(wx(x, y)), sy = (x, y, z) => Math.round(wy(x, y) - (z || 0));
@@ -217,7 +367,7 @@ const VFX = (() => {
       else { g.globalAlpha = (1 - q) * (q < .1 ? q * 10 : 1); g.fillStyle = p.c; const s = p.sz; g.fillRect(X - 1, Y - s, 2, s * 2 + 1); g.fillRect(X - s, Y - 1, s * 2 + 1, 2); } }   // k 5: a plus sign
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
   }
-  function draw(g) { drawn = PA.length + LV.length; for (const L of LV) drawLive(g, L); if (PA.length) drawParts(g); }
+  function draw(g) { drawn = PA.length + LV.length; for (const L of LV) drawLive(g, L); if (PXL.length) drawPx(g); if (PA.length) drawParts(g); }
 
   /* ================= casting and holding ================= */
   function cast(g, f) {   // f: the 'msign' record { e, id, t0, dur }
@@ -238,6 +388,8 @@ const VFX = (() => {
   }
 
   /* ================= travel: the missiles ================= */
+  /* the painted missile in a spell's or a creature's colours, nose along (dx, dy) on the screen */
+  const flyer = (g, X, Y, dx, dy, t, sc, pal) => pxFrame(g, 'missile', Math.floor(t * PXS.missile.fps) % PXS.missile.n, X, Y, sc, false, Math.atan2(dy, dx), 1, pal);
   function mproj(g, f) {   // a spell in flight toward an actor f.e, from f.from (or P)
     const src = f.from || P, p = Math.max(0, Math.min(1, (GT - f.t0) / Math.max(.05, f.t1 - f.t0))), tgt = f.e; if (!tgt) return;
     const id = String(f.id || ''), key = id.slice(-2), P_ = f.id ? palOf(id) : PAL.arcane, tz = ctrZ(tgt);
@@ -245,6 +397,13 @@ const VFX = (() => {
     const z = 40 + (tz - 40) * p + Math.sin(p * Math.PI) * Math.min(18, dist * 2.4) * (key === '18' ? 1 : .4), X = sx(x, y), Y = sy(x, y, z);
     const kind = key === '18' ? 'fire' : key === '05' ? 'arrow' : key === '42' ? 'aether' : key === '37' ? 'mind' : key === '30' ? 'spark' : (!f.id && /^#ff[89a-f]/.test(f.col || '')) ? 'fire' : 'orb';
     const base = P_; const col = f.col || base[1];
+    if (kind === 'fire' && base === PAL.fire && pxHas('fireball')) {   // the painted fireball, nose along its flight
+      const q = Math.max(0, p - .05), bx = ex + (tgt.x - ex) * (q + .1), by = ey + (tgt.y - ey) * (q + .1), bz = 40 + (tz - 40) * (q + .1) + Math.sin((q + .1) * Math.PI) * Math.min(18, dist * 2.4);
+      const ax = ex + (tgt.x - ex) * q, ay = ey + (tgt.y - ey) * q, az = 40 + (tz - 40) * q + Math.sin(q * Math.PI) * Math.min(18, dist * 2.4), A = PXS.fireball;
+      pxFrame(g, 'fireball', Math.floor((GT - f.t0) * A.fps) % A.n, X, Y, 1.25, false, Math.atan2(sy(bx, by, bz) - sy(ax, ay, az), sx(bx, by) - sx(ax, ay)));
+      for (let i = em(24); i > 0; i--) part(x, y, z, rr(-.2, .2), rr(-.2, .2), rr(5, 30), rr(.3, .6), 2, base[ri(1, 2)], { g: 40 }); return;
+    }
+    if (kind !== 'spark' && pxHas('missile')) { flyer(g, X, Y, sx(tgt.x, tgt.y) - sx(ex, ey), sy(tgt.x, tgt.y, tz) - sy(ex, ey, 40), GT - f.t0, 1, base); for (let i = em(20); i > 0; i--) part(x, y, z, rr(-.2, .2), rr(-.2, .2), rr(-5, 20), rr(.3, .5), 2, base[ri(0, 2)], { k: 4 }); return; }
     g.globalCompositeOperation = 'screen';
     if (kind === 'fire') { blob(g, X, Y, 30 + Math.sin(GT * 30) * 3, base[3], .55); blob(g, X, Y, 20, base[2], .8); blob(g, X, Y, 12, base[1], .95); blob(g, X, Y, 6, base[0], 1); for (let i = 0; i < 3; i++) { const a = GT * 18 + i * 2.1; blob(g, X + Math.cos(a) * 9, Y + Math.sin(a) * 6 - 4, 6, base[1], .8); } }
     else if (kind === 'aether') { blob(g, X, Y, 24, base[3], .5); blob(g, X, Y, 17, base[2], .75); blob(g, X, Y, 9, base[1], .95); blob(g, X, Y, 4, base[0], 1); for (let i = 0; i < 3; i++) { const a = GT * 14 + i * TAU / 3; blob(g, X + Math.cos(a) * 11, Y + Math.sin(a) * 6, 4, base[0], 1); } }
@@ -295,7 +454,7 @@ const VFX = (() => {
     if (f._end) return; f._end = 1; const miss = f.hit === false, x = f.tx + (miss ? (f.tx - f.x) * .12 : 0), y = f.ty + (miss ? (f.ty - f.y) * .12 : 0), z = miss ? 0 : (f.tz !== undefined ? f.tz : 30);
     if (f.vang === undefined) f.vang = Math.atan2(sy(f.tx, f.ty, z) - sy(f.x, f.y, f.z0 || 52), sx(f.tx, f.ty) - sx(f.x, f.y));
     if (f.hit === false) { stuck.push({ x, y, ang: f.vang || .4, t0: GT, dur: 1.6, bolt: f.arrow === 'bolt' }); for (let i = 0; i < N(5); i++) part(x, y, 2, rr(-.5, .5), rr(-.5, .5), rr(20, 50), .4, 2, '#8a7a50', { g: 220, d: 1 }); return; }
-    flash(x, y, z, 14, .22, '#fff4d0'); for (let i = 0; i < N(7); i++) part(x, y, z, rr(-1.2, 1.2), rr(-1.2, 1.2), rr(10, 60), rr(.25, .5), rn() < .5 ? 2 : 1, i % 3 ? '#c8a878' : '#f4e8d0', { g: 260, d: .8 });
+    if (!pxNear('hit', x, y, .3)) flash(x, y, z, 14, .22, '#fff4d0'); for (let i = 0; i < N(7); i++) part(x, y, z, rr(-1.2, 1.2), rr(-1.2, 1.2), rr(10, 60), rr(.25, .5), rn() < .5 ? 2 : 1, i % 3 ? '#c8a878' : '#f4e8d0', { g: 260, d: .8 });
     live({ t: 'star', x, y, z, dur: .18, c: '#ffffff', c2: '#ffe8b0', r: 9 });
   }
   function drawStuck(g) {
@@ -351,6 +510,7 @@ const VFX = (() => {
   function gate(g, m, closed) {   // a Rune Gate mouth: a swirling oval portal with a lit rim
     const X = sx(m.x, m.y), Y = sy(m.x, m.y, 0), P_ = PAL.arcane, t = GT;
     if (closed) { ell(g, X, Y - 26, 14, 26, 'rgba(140,140,160,.6)', null, 3, 1); return; }
+    if (pxLoop(g, 'moongate', X, Y, 1, m.x * 3)) return;
     g.globalAlpha = 1; ell(g, X, Y - 26, 14, 26, null, '#0a1230', 0, .7); g.globalCompositeOperation = 'screen';
     for (let i = 0; i < 4; i++) { const a = t * (2 + i * .4) + i * 1.6, rx = 3 + i * 3, ry = 5 + i * 6; ell(g, X + Math.cos(a) * 2, Y - 26 + Math.sin(a) * 3, rx, ry, P_[i % 2 + 1], null, 2, .8 - i * .15); }
     ell(g, X, Y - 26, 14, 26, P_[0], null, 2, .9); ell(g, X, Y - 26, 17, 29, P_[2], null, 3, .3); blob(g, X, Y - 26, 30, P_[2], .28); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
@@ -360,13 +520,19 @@ const VFX = (() => {
   /* ================= the generic records, upgraded (FX: ring, boom, puff, heal, bolt; EFX: groundwarn, cloud, root, mark, mring, flask) ================= */
   function fx(g, f, X, Y) {   // → true when drawn here
     const p = (GT - f.t0) / f.dur, k = f.k;
+    if (k === 'slash') return pxNear('hit', f.x, f.y, .25) || pxNear('swing', f.x, f.y, .3);   // the blow's own sparks say it; a miss keeps the thin arc
+    if (k === 'ring' && f._px === undefined) { const C = /^#[0-9a-f]{6}$/i.test(f.c || '') ? rampOf(f.c) : PAL.arcane;   // the old plain ring: nothing if the spell itself is already showing, else a seal or a glint in its colour
+      f._px = pxHas('seal') && pxHas('glint') ? (pxNear('magic', f.x, f.y, .4) || pxNear('gate', f.x, f.y, .4) ? 1 : f.c === '#fff2b0' ? (RP.raise({ x: f.x, y: f.y, e: null }, PAL.holy), 1) : (f.r || f.dur > .7 ? sp1('seal', f, C, { gnd: 1, sc: Math.min(2.2, (f.r || 1) * .8), pri: 2 }) : sp1('glint', f, C, { z: 30, pri: 2 }), 1)) : 0; }
+    if (k === 'ring' && f._px) return true;
+    if (k === 'puff' && f._px === undefined) f._px = pxHas('smoke') ? (pxNear('magic', f.x, f.y, .3) ? 1 : (sp1('smoke', f, PAL.grey, { sc: 1, pri: 2, lt: '' }), 1)) : 0;
+    if (k === 'puff' && f._px) return true;
     if (k === 'ring') { if (!f._v) { f._v = 1; const C = f.c || '#e0e0ff'; for (let i = 0; i < N(6); i++) { const t = rn() * TAU; part(f.x, f.y, 0, Math.cos(t) * .9, Math.sin(t) * .9, rr(5, 30), .55, 2, C, { k: 4, d: 1.4 }); } }
       const C = f.c || '#e0e0ff', r = (f.r ? f.r * .35 : .22) + p * (f.r || 1.15), [rx, ry] = gr(r * .55); ell(g, X, Y, rx, ry, C, null, 4, (1 - p) * .25); ell(g, X, Y, rx, ry, C, null, 2, (1 - p) * .95); ell(g, X, Y, rx * .85, ry * .85, '#ffffff', null, 1, (1 - p) * .5); return true; }
     if (k === 'boom') { if (!f._v) { f._v = 1; const rr_ = f.r || 1.5; const P_ = PAL.fire, z = 8; flash(f.x, f.y, z, 30 + rr_ * 22, .45, P_[1]); live({ t: 'shock', x: f.x, y: f.y, dur: .55, r: rr_ * .9, c: P_[1], c2: P_[0] }); burst(f.x, f.y, z, 10 + rr_ * 6, P_, { sp: 1.6 + rr_ * .8, up0: 20, up1: 100, g: 180, life: .8 }); for (let i = 0; i < N(3 + rr_ * 2); i++) part(f.x + rr(-.4, .4) * rr_, f.y + rr(-.4, .4) * rr_, 8, rr(-.3, .3), rr(-.3, .3), rr(15, 40), rr(.6, 1), 7, '#34281f', { k: 2, grow: 10, g: -8, a: .55 }); }
       return true; }
     if (k === 'puff') { if (!f._v) { f._v = 1; for (let i = 0; i < N(7); i++) part(f.x + rr(-.25, .25), f.y + rr(-.25, .25), rr(14, 34), rr(-.3, .3), rr(-.3, .3), rr(10, 30), rr(.5, .9), rr(4, 6), '#d8d8e6', { k: 2, grow: 8, a: .55, g: -10 }); for (let i = 0; i < N(4); i++) part(f.x, f.y, rr(14, 30), rr(-.5, .5), rr(-.5, .5), rr(10, 40), .5, 2, '#ffffff', { k: 4 }); } return true; }
     if (k === 'heal') { if (!f._v) { f._v = 1; R.heal({ x: f.x, y: f.y, e: null }, PAL.heal); } return true; }
-    if (k === 'bolt') { if (!f._v) { f._v = 1; const P_ = PAL.bolt; bolt(f.x + rr(-.5, .5), f.y - rr(.5, 1.2), 150, f.x, f.y, 8, f.dur + .15, P_[1]); live({ t: 'scorch', x: f.x, y: f.y, dur: 1.4, r: .5 }); flash(f.x, f.y, 10, 44, .3, P_[0]); flash(f.x, f.y, 90, 40, .12, P_[1]); burst(f.x, f.y, 4, 10, P_, { sp: 2.2, up0: 0, up1: 50, g: 100, c0: 0, c1: 1, k: 3, life: .45 }); } return true; }
+    if (k === 'bolt') { if (!f._v) { f._v = 1; if (pxBolt(f)) return true; const P_ = PAL.bolt; bolt(f.x + rr(-.5, .5), f.y - rr(.5, 1.2), 150, f.x, f.y, 8, f.dur + .15, P_[1]); live({ t: 'scorch', x: f.x, y: f.y, dur: 1.4, r: .5 }); flash(f.x, f.y, 10, 44, .3, P_[0]); flash(f.x, f.y, 90, 40, .12, P_[1]); burst(f.x, f.y, 4, 10, P_, { sp: 2.2, up0: 0, up1: 50, g: 100, c0: 0, c1: 1, k: 3, life: .45 }); } return true; }
     return false;
   }
   function efx(g, f, X, Y) {
@@ -389,10 +555,11 @@ const VFX = (() => {
   }
   function mprojLike(g, f) {   // a creature's or unknown missile: a glowing coloured orb with a trail, moving from (x, y) to (tx, ty)
     const p = Math.max(0, Math.min(1, (GT - f.t0) / Math.max(.05, f.t1 - f.t0))), x = f.x + (f.tx - f.x) * p, y = f.y + (f.ty - f.y) * p, z = 30 + Math.sin(p * Math.PI) * (f.arc || 6), X = sx(x, y), Y = sy(x, y, z), fire = /^#ff[89a-f]/.test(f.col || ''), pal = fire ? PAL.fire : PAL.arcane, big = f.big ? 1.4 : 1;
-    g.globalCompositeOperation = 'screen'; blob(g, X, Y, 12 * big, fire ? pal[2] : f.col, .65); blob(g, X, Y, 6 * big, pal[1], .95); blob(g, X, Y, 3 * big, '#ffffff', 1); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+    if (pxHas('missile') && /^#[0-9a-f]{6}$/i.test(f.col || '')) flyer(g, X, Y, sx(f.tx, f.ty) - sx(f.x, f.y), sy(f.tx, f.ty) - sy(f.x, f.y), GT - f.t0, .9 * big, fire ? PAL.fire : rampOf(f.col));
+    else { g.globalCompositeOperation = 'screen'; blob(g, X, Y, 12 * big, fire ? pal[2] : f.col, .65); blob(g, X, Y, 6 * big, pal[1], .95); blob(g, X, Y, 3 * big, '#ffffff', 1); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; }
     for (let i = em(110); i > 0; i--) part(x + rr(-.06, .06), y + rr(-.06, .06), z + rr(-3, 3), 0, 0, rr(-8, 12), .4, 2, fire ? pal[ri(1, 3)] : f.col, { k: 4 });
-    if (GT >= f.t1 - .03 && !f._end) { f._end = 1; if (!f.noImpact) { flash(f.tx, f.ty, 24, 30, .25, fire ? pal[1] : f.col); burst(f.tx, f.ty, 24, 7, fire ? pal : PAL.arcane, { sp: 1.4, up0: 0, up1: 40, g: 80, c0: 0, c1: 1, k: 4 }); } }
+    if (GT >= f.t1 - .03 && !f._end) { f._end = 1; if (!f.noImpact) { flash(f.tx, f.ty, 24, 30, .25, fire ? pal[1] : f.col); if (/^#[0-9a-f]{6}$/i.test(f.col || '')) px('glint', f.tx, f.ty, { z: 24, sc: 1.4, pal: fire ? PAL.fire : rampOf(f.col), pri: 2 }); burst(f.tx, f.ty, 24, 7, fire ? pal : PAL.arcane, { sp: 1.4, up0: 0, up1: 40, g: 80, c0: 0, c1: 1, k: 4 }); } }
   }
-  function lights() { const out = []; for (const L of LV) { const p = (GT - L.t0 - (L.delay || 0)) / L.dur; if (p < 0 || p > 1) continue; if (L.t === 'flash' || L.t === 'pillar' || L.t === 'bolt') out.push([L.x !== undefined ? L.x : L.x1, L.y !== undefined ? L.y : L.y1, 2.6 * (1 - p) + .4, (L.t === 'bolt' || (L.c && /^#(cf|ff|e8)/.test(String(L.c)))) ? 'bolt' : (L.t === 'pillar' || (L.c && /^#ff[89a-f]/.test(String(L.c))) ? 'fire' : 'magic')]); } return out.slice(0, 8); }
-  return { land, begin, draw, cast, held, mproj, fx, efx, field, gate, shot, track, drawStuck, lights, PAL, palOf, live, flash, burst, part, ring, N, get dens() { return dens; }, get count() { return PA.length + LV.length; }, get drawn() { return drawn; }, ctrZ };
+  function lights() { const out = []; for (const L of PXL) { const p = (GT - L.t0) / L.dur; if (L.lt && p >= 0 && p < .7) out.push([L.x, L.y, (L.lt === 'magic' ? 1.8 : 3.2) * (1 - p) + .4, L.lt]); } for (const L of LV) { const p = (GT - L.t0 - (L.delay || 0)) / L.dur; if (p < 0 || p > 1) continue; if (L.t === 'flash' || L.t === 'pillar' || L.t === 'bolt') out.push([L.x !== undefined ? L.x : L.x1, L.y !== undefined ? L.y : L.y1, 2.6 * (1 - p) + .4, (L.t === 'bolt' || (L.c && /^#(cf|ff|e8)/.test(String(L.c)))) ? 'bolt' : (L.t === 'pillar' || (L.c && /^#ff[89a-f]/.test(String(L.c))) ? 'fire' : 'magic')]); } return out.slice(0, 8); }
+  return { hit, fell, swing, proc, slam, breath, arrive, drink, hide, state, stateReady, recipes: { R, RP }, FIRES, fireCold, fireOver, px, pxLoop, pxHas, shed, get pxReady() { return pxOff || Object.keys(PXS).every(k => PXS[k].lazy || PXI[k]); }, get pxCount() { return PXL.length; }, land, begin, draw, drawGround: g => { if (PXL.length) drawPx(g, 1); }, cast, held, mproj, fx, efx, field, gate, shot, track, drawStuck, lights, PAL, palOf, live, flash, burst, part, ring, N, get dens() { return dens; }, get count() { return PA.length + LV.length + PXL.length; }, get drawn() { return drawn; }, ctrZ };
 })();

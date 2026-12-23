@@ -29,6 +29,11 @@ on:
         required: false
         type: string
         default: ""
+      edit:
+        description: "Edit the earlier posts of that announcement / dispatch in place instead of posting (no new ping)"
+        required: false
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -37,6 +42,9 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # a dispatch's date is the day it landed on main (tools/site/news_date.js)
+          filter: blob:none
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -62,15 +70,18 @@ jobs:
           GUILD_ID: ${{ inputs.guild_id }}
           APPLY: ${{ inputs.apply }}
           ANNOUNCE: ${{ inputs.announce }}
+          EDIT: ${{ inputs.edit }}
         run: |
           case "$ANNOUNCE" in tools/discord/announcements/*.json) ;; *) echo "announce must be a file in tools/discord/announcements/"; exit 1;; esac
-          if [ "$APPLY" = "true" ]; then node tools/discord/announce.mjs --guild "$GUILD_ID" --file "$ANNOUNCE" --apply; else node tools/discord/announce.mjs --guild "$GUILD_ID" --file "$ANNOUNCE"; fi
+          EDIT_FLAG=""; if [ "$EDIT" = "true" ]; then EDIT_FLAG="--edit"; fi
+          if [ "$APPLY" = "true" ]; then node tools/discord/announce.mjs --guild "$GUILD_ID" --file "$ANNOUNCE" --apply $EDIT_FLAG; else node tools/discord/announce.mjs --guild "$GUILD_ID" --file "$ANNOUNCE" $EDIT_FLAG; fi
       - name: Post a website dispatch to #dev-log
         if: ${{ inputs.dispatch != '' && inputs.apply }}
         env:
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_SETUP_TOKEN }}
           DISCORD_GUILD_ID: ${{ inputs.guild_id }}
           FILE: ${{ inputs.dispatch }}
+          EDIT: ${{ inputs.edit }}
         run: |
           case "$FILE" in site/content/news/*.md) ;; *) echo "dispatch must be a file in site/content/news/"; exit 1;; esac
-          node tools/site/news_discord.js "$FILE"
+          if [ "$EDIT" = "true" ]; then node tools/site/news_discord.js --edit "$FILE"; else node tools/site/news_discord.js "$FILE"; fi

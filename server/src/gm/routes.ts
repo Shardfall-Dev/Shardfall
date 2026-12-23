@@ -41,20 +41,20 @@ export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sess
   const requireGm = async (req: any) => {
     if (!enabled()) throw off();
     if (!req.sess || !sessions.isGm(req.sess)) throw fail(403, 'gm_required', 'Game Master sign-in required.');
-    if (cfg.gm.requireMfa && (await sessions.aal(req.sess.id)) !== 'aal2') {   // PL-11-02: fail closed
+    if (cfg.gm.requireMfa && (await sessions.from(req.ip).aal(req.sess.id)) !== 'aal2') {   // PL-11-02: fail closed
       await audit(db, req.sess.account_id, 'gm.mfa_refused', { url: String(req.url).slice(0, 120) });
       throw fail(403, 'gm_mfa_required', 'Enter the code from your authenticator app to use Game Master tools.');
     }
   };
   /* PL-11-02: step this session up to aal2 with a TOTP code of the account's verified factor; returns a refusal code or null */
-  const stepUp = async (s: any, code: string): Promise<string | null> => {
+  const stepUp = async (req: { ip: string }, s: any, code: string): Promise<string | null> => {
     try {
-      const tok = await sessions.accessToken(s.id);
-      const u = await sessions.auth.getUser(tok);
+      const tok = await sessions.from(req.ip).accessToken(s.id);
+      const u = await sessions.from(req.ip).auth.getUser(tok);
       const f = (u.factors || []).find(x => x.status === 'verified' && (x.factor_type || 'totp') === 'totp');
       if (!f) return 'gm_mfa_setup';
-      const ch = await sessions.auth.mfaChallenge(tok, f.id);
-      const out = await sessions.auth.mfaVerify(tok, f.id, ch.id, code);
+      const ch = await sessions.from(req.ip).auth.mfaChallenge(tok, f.id);
+      const out = await sessions.from(req.ip).auth.mfaVerify(tok, f.id, ch.id, code);
       if (!out.user || out.user.id !== s.auth_subject) return 'gm_mfa_denied';
       await sessions.replaceTokens(s.id, out);
       return null;
@@ -80,7 +80,7 @@ export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sess
     if (!enabled()) throw off();
     const s = req.sess!; const on = sessions.isGm(s);
     const r = on ? roleOf(cfg.gm, s.account_id) : null;
-    const aal = cfg.gm.requireMfa ? await sessions.aal(s.id) : null;
+    const aal = cfg.gm.requireMfa ? await sessions.from(req.ip).aal(s.id) : null;
     const mfaOk = !cfg.gm.requireMfa || aal === 'aal2';
     return { gm: on && mfaOk, until: on && mfaOk ? new Date(new Date(s.gm_at!).getTime() + cfg.gm.sessionMs).toISOString() : null, role: on && mfaOk ? r : null, can: on && mfaOk ? permissionsOf(r) : [],
       mfa: { required: cfg.gm.requireMfa, aal } };   // PL-11-02
@@ -104,9 +104,9 @@ export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sess
     hashing = true;
     let ok: boolean; try { ok = await verifyGmPassword(req.body.password, cfg.gm.hash); } finally { hashing = false; }
     if (!ok) { watchFail({}); await audit(db, s.account_id, 'gm.login_failed', { allowed }); throw fail(403, 'gm_denied', 'That Game Master password is not right.'); }
-    if (cfg.gm.requireMfa && (await sessions.aal(s.id)) !== 'aal2') {   // PL-11-02: the password is right; now the authenticator code
-      const why = req.body.code ? await stepUp(s, req.body.code) : 'gm_mfa_required';
-      const still = why || (await sessions.aal(s.id)) !== 'aal2' ? (why || 'gm_mfa_denied') : null;
+    if (cfg.gm.requireMfa && (await sessions.from(req.ip).aal(s.id)) !== 'aal2') {   // PL-11-02: the password is right; now the authenticator code
+      const why = req.body.code ? await stepUp(req, s, req.body.code) : 'gm_mfa_required';
+      const still = why || (await sessions.from(req.ip).aal(s.id)) !== 'aal2' ? (why || 'gm_mfa_denied') : null;
       if (still) { if (still === 'gm_mfa_denied') watchFail({ mfa: still });   // a wrong code (not a missing one or an authenticator not set up yet)
         await audit(db, s.account_id, 'gm.login_failed', { allowed, mfa: still }); const [st, msg] = MFA_WHY[still]; throw fail(st, still, msg); }
       await audit(db, s.account_id, 'gm.mfa_verified', {});
@@ -133,9 +133,9 @@ export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sess
   app.post('/api/gm/mfa/enroll', { preHandler: [guards.requireSession(), allowedGm, guards.requireRecentAuth] }, async req => {
     const s = req.sess!;
     try {
-      const tok = await sessions.accessToken(s.id), u = await sessions.auth.getUser(tok);
-      for (const f of u.factors || []) if (f.status !== 'verified') await sessions.auth.mfaUnenroll(tok, f.id).catch(() => undefined);
-      const f = await sessions.auth.mfaEnroll(tok, 'Anniabreen GM ' + new Date().toISOString().slice(0, 16));
+      const tok = await sessions.from(req.ip).accessToken(s.id), u = await sessions.from(req.ip).auth.getUser(tok);
+      for (const f of u.factors || []) if (f.status !== 'verified') await sessions.from(req.ip).auth.mfaUnenroll(tok, f.id).catch(() => undefined);
+      const f = await sessions.from(req.ip).auth.mfaEnroll(tok, 'Anniabreen GM ' + new Date().toISOString().slice(0, 16));
       await audit(db, s.account_id, 'gm.mfa_enroll_started', { factor: f.id });
       return { factorId: f.id, secret: f.totp?.secret, uri: f.totp?.uri, qr: f.totp?.qr_code };
     } catch (e) {
@@ -151,9 +151,9 @@ export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sess
   }, async req => {
     const s = req.sess!;
     try {
-      const tok = await sessions.accessToken(s.id);
-      const ch = await sessions.auth.mfaChallenge(tok, req.body.factorId);
-      const out = await sessions.auth.mfaVerify(tok, req.body.factorId, ch.id, req.body.code);
+      const tok = await sessions.from(req.ip).accessToken(s.id);
+      const ch = await sessions.from(req.ip).auth.mfaChallenge(tok, req.body.factorId);
+      const out = await sessions.from(req.ip).auth.mfaVerify(tok, req.body.factorId, ch.id, req.body.code);
       if (!out.user || out.user.id !== s.auth_subject) throw new AuthError(403, 'mismatch', 'user mismatch');
       await sessions.replaceTokens(s.id, out);
     } catch (e) {
@@ -161,7 +161,7 @@ export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sess
       await audit(db, s.account_id, 'gm.mfa_enroll_failed', { factor: req.body.factorId }); throw fail(403, 'gm_mfa_denied', MFA_WHY.gm_mfa_denied[1]);
     }
     await audit(db, s.account_id, 'gm.mfa_enrolled', { factor: req.body.factorId });
-    return { ok: true, aal: await sessions.aal(s.id) };
+    return { ok: true, aal: await sessions.from(req.ip).aal(s.id) };
   });
 
   registerSanctionRoutes(app, cfg, db, sessions, gateway, pre);   // PL-11-01
@@ -218,6 +218,14 @@ export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sess
   });
 
   /* ---------- MP-09-02: a character's items, compensations and their log ---------- */
+  /* the character a Game Master names (the panel's "give back a lost item"): the exact name, any case */
+  app.get<{ Querystring: { name: string } }>('/api/gm/characters', { preHandler: pre('read'),
+    schema: { querystring: { type: 'object', additionalProperties: false, required: ['name'], properties: { name: { type: 'string', minLength: 1, maxLength: 40 } } } } },
+  async req => {
+    const r = await db.query('select id, name from game.characters where lower(name) = lower($1) and deleted_at is null order by created_at limit 2', [req.query.name]);
+    if (r.rowCount !== 1) throw fail(404, 'not_found', r.rowCount ? 'More than one character has that name.' : 'No character has that name.');
+    return { characterId: r.rows[0].id as string, name: r.rows[0].name as string };
+  });
   app.get<{ Params: { id: string } }>('/api/gm/characters/:id/items', { preHandler: pre('read'),
     schema: { params: { type: 'object', additionalProperties: false, required: ['id'], properties: { id: { type: 'string', format: 'uuid' } } } } },
   async req => {

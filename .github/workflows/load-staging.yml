@@ -43,6 +43,9 @@ on:
         description: 'fail a window in which a working role confirmed nothing in its last quarter (QA audit LV11)'
         type: boolean
         default: false
+      profile_after:
+        description: 'seconds after the start of the run at which to take a 60 s processor profile on the Machine (0: none)'
+        default: '0'
   workflow_call:   # one segment of soak-staging.yml (24 h soak = segments of at most 5 h on one realm that keeps running)
     inputs:
       mode: { type: string, default: soak }
@@ -156,13 +159,18 @@ jobs:
           SOAK_MODE: ${{ env.MODE }}
           SAMPLE_SECONDS: '60'
           FAIL_IDLE_ROLES: ${{ inputs.fail_idle_roles && '1' || '' }}
+          PROFILE_AFTER: ${{ inputs.profile_after || '0' }}
         run: |
           mkdir -p reports
+          if [ "${PROFILE_AFTER:-0}" -gt 0 ]; then   # tests/server/load/profile-remote.js: function names and shares only
+            ( sleep "$PROFILE_AFTER"; flyctl ssh console -a "$FLY_APP" -C "node -e 'eval(Buffer.from(\"$(base64 -w0 tests/server/load/profile-remote.js)\",\"base64\").toString())'" > reports/profile.txt 2>&1 || true ) &
+          fi
           npm run -s test:soak -- --mode "$MODE" --stages "$STAGES" --stage-seconds "$STAGE_SECONDS" --bots "$BOTS" --hours "$HOURS" --mix "$MIX" --seed "$SEED" --stop-on-fail --report "reports/load-staging-$MODE.json"
       - name: Report (aggregates only; the whole file, as artifacts cannot be read from every sandbox)
         id: report
         if: always()
         run: |
+          if [ -f reports/profile.txt ]; then tr -d '\r' < reports/profile.txt | sed -n '/^PROFILE/,$p'; fi
           f="reports/load-staging-$MODE.json"; [ -f "$f" ] || exit 0
           echo "ok=$(jq -r .ok "$f")" >> "$GITHUB_OUTPUT"
           jq -c 'del(.series)' "$f"

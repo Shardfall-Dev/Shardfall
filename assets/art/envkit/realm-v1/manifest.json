@@ -1,0 +1,262 @@
+{
+ "atlases": {
+  "realm": "assets/art/envkit/realm-v1/atlas_realm.png"
+ },
+ "colliders": {},
+ "contract": "ENV_SPR [atlas, sx, sy, w, h, pivotX, pivotY]; pivot = the game point (tile corner or prop foot) in sprite pixels",
+ "kinds": {
+  "rm_beacon": "prop",
+  "rm_bellows": "prop",
+  "rm_boundary": "prop",
+  "rm_coal": "prop",
+  "rm_counter": "prop",
+  "rm_drafting": "prop",
+  "rm_gears": "prop",
+  "rm_hooks": "prop",
+  "rm_map": "prop",
+  "rm_monument": "prop",
+  "rm_mugs": "prop",
+  "rm_ore_bin": "prop",
+  "rm_packs": "prop",
+  "rm_rope": "prop",
+  "rm_scales": "prop",
+  "rm_shrine": "prop",
+  "rm_snare": "prop",
+  "rm_spoil": "prop",
+  "rm_stonework": "prop",
+  "rm_tally": "prop",
+  "rm_timber": "prop",
+  "rm_truss": "prop",
+  "rm_vat": "prop",
+  "rm_wall_a": "wall",
+  "rm_wall_b": "wall"
+ },
+ "kit": "realm-v1",
+ "sprites": {
+  "rm_beacon": [
+   "realm",
+   244,
+   2,
+   72,
+   83,
+   27,
+   70
+  ],
+  "rm_bellows": [
+   "realm",
+   154,
+   136,
+   71,
+   39,
+   26,
+   31
+  ],
+  "rm_boundary": [
+   "realm",
+   2,
+   136,
+   44,
+   43,
+   14,
+   36
+  ],
+  "rm_coal": [
+   "realm",
+   522,
+   136,
+   40,
+   23,
+   19,
+   13
+  ],
+  "rm_counter": [
+   "realm",
+   910,
+   2,
+   71,
+   46,
+   26,
+   34
+  ],
+  "rm_drafting": [
+   "realm",
+   694,
+   2,
+   64,
+   56,
+   24,
+   45
+  ],
+  "rm_gears": [
+   "realm",
+   48,
+   136,
+   48,
+   41,
+   13,
+   35
+  ],
+  "rm_hooks": [
+   "realm",
+   318,
+   2,
+   80,
+   77,
+   25,
+   64
+  ],
+  "rm_map": [
+   "realm",
+   586,
+   2,
+   52,
+   61,
+   12,
+   55
+  ],
+  "rm_monument": [
+   "realm",
+   2,
+   2,
+   130,
+   132,
+   45,
+   109
+  ],
+  "rm_mugs": [
+   "realm",
+   356,
+   136,
+   38,
+   35,
+   8,
+   33
+  ],
+  "rm_ore_bin": [
+   "realm",
+   227,
+   136,
+   62,
+   39,
+   24,
+   27
+  ],
+  "rm_packs": [
+   "realm",
+   443,
+   136,
+   41,
+   33,
+   13,
+   26
+  ],
+  "rm_rope": [
+   "realm",
+   486,
+   136,
+   34,
+   30,
+   13,
+   16
+  ],
+  "rm_scales": [
+   "realm",
+   528,
+   2,
+   56,
+   63,
+   21,
+   62
+  ],
+  "rm_shrine": [
+   "realm",
+   134,
+   2,
+   108,
+   105,
+   38,
+   86
+  ],
+  "rm_snare": [
+   "realm",
+   564,
+   136,
+   31,
+   21,
+   12,
+   11
+  ],
+  "rm_spoil": [
+   "realm",
+   291,
+   136,
+   63,
+   39,
+   24,
+   26
+  ],
+  "rm_stonework": [
+   "realm",
+   396,
+   136,
+   45,
+   35,
+   20,
+   25
+  ],
+  "rm_tally": [
+   "realm",
+   640,
+   2,
+   52,
+   57,
+   12,
+   52
+  ],
+  "rm_timber": [
+   "realm",
+   760,
+   2,
+   80,
+   47,
+   34,
+   32
+  ],
+  "rm_truss": [
+   "realm",
+   842,
+   2,
+   66,
+   47,
+   28,
+   34
+  ],
+  "rm_vat": [
+   "realm",
+   98,
+   136,
+   54,
+   41,
+   19,
+   31
+  ],
+  "rm_wall_a": [
+   "realm",
+   464,
+   2,
+   62,
+   65,
+   31,
+   50
+  ],
+  "rm_wall_b": [
+   "realm",
+   400,
+   2,
+   62,
+   66,
+   31,
+   51
+  ]
+ }
+}

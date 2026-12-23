@@ -40,7 +40,8 @@
     deer: ['ghostly', 'gilded', 'frost'], hare: ['gilded', 'frost', 'dusk'], rat: ['sickly', 'ember', 'ghostly'], boar: ['ember', 'shadow', 'sickly'],
     spider: ['ember', 'frost', 'gilded'], giant_spider: ['ember', 'frost', 'gilded'], snapper: ['gilded', 'frost', 'ember'], wreckcrab: ['frost', 'gilded', 'ghostly'],
     cougar: ['shadow', 'frost', 'gilded'], cow: ['ember', 'frost', 'dusk'], sheep: ['sickly', 'frost', 'dusk'], goat: ['ember', 'frost', 'gilded'],
-    alligator: ['ghostly', 'gilded', 'ember'], great_hart: ['ghostly', 'gilded', 'frost'], dread_spider: ['ember', 'frost', 'ghostly']
+    alligator: ['ghostly', 'gilded', 'ember'], great_hart: ['ghostly', 'gilded', 'frost'], dread_spider: ['ember', 'frost', 'ghostly'],
+    moor_drake: ['dusk', 'gilded', 'ghostly'], cinder_dragon: ['shadow', 'gilded', 'ghostly'], rime_dragon: ['dusk', 'gilded', 'ghostly']
   };
   /* one respawn in a thousand. A realm holds about 1,900 tameable animals; a hunter who kills 60-100 an hour meets a rare coat about
      once a day of play, and a realm of a few hundred players sees a handful an hour, spread over the whole map, most of them out of
