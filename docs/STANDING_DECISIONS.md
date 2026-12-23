@@ -403,3 +403,5 @@ in. Rules, numbers and what is left: `docs/design/DRAGONS.md`.
 After the samples of the moving water and two pieces of music written with a free tool, the owner wrote: "everything is amaazing accept
 and work like this!! and redo". The water replaces the painted shore foam (`src/water.js`, `docs/art/WATER_V1.md`); the soundtrack is
 redone in the style of the two pieces, all original; furniture may use the free (CC0) Fantasy Props MegaKit, rendered in our own camera and light.
+Later the same day, after a picture of one furnished room: "Furniture amazing. Keep smashing new graphics." The homes and inns are
+furnished with it (`src/homefurnish.js`, `docs/art/HOME_KIT_V1.md`), and the same style goes on into shops, workshops, temples and the castle.

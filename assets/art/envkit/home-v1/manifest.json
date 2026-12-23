@@ -1,0 +1,382 @@
+{
+ "atlases": {
+  "home": "assets/art/envkit/home-v1/atlas_home.png"
+ },
+ "colliders": {},
+ "contract": "ENV_SPR [atlas, sx, sy, w, h, pivotX, pivotY]; pivot = the game point (tile corner or prop foot) in sprite pixels",
+ "kinds": {
+  "hk_apples": "prop",
+  "hk_barrel": "prop",
+  "hk_bed_blue_n": "prop",
+  "hk_bed_blue_w": "prop",
+  "hk_bed_green_n": "prop",
+  "hk_bed_green_w": "prop",
+  "hk_bench_x": "prop",
+  "hk_bench_y": "prop",
+  "hk_bookcase_n": "prop",
+  "hk_bookcase_w": "prop",
+  "hk_bucket": "prop",
+  "hk_cabinet_n": "prop",
+  "hk_cabinet_w": "prop",
+  "hk_candles": "prop",
+  "hk_cauldron": "prop",
+  "hk_chair_e": "prop",
+  "hk_chair_n": "prop",
+  "hk_chair_s": "prop",
+  "hk_chair_w": "prop",
+  "hk_chest_n": "prop",
+  "hk_chest_w": "prop",
+  "hk_cot_n": "prop",
+  "hk_cot_w": "prop",
+  "hk_crate_apple": "prop",
+  "hk_crate_carrot": "prop",
+  "hk_keg_n": "prop",
+  "hk_keg_w": "prop",
+  "hk_night_n": "prop",
+  "hk_night_w": "prop",
+  "hk_stool": "prop",
+  "hk_table_bare_x": "prop",
+  "hk_table_bare_y": "prop",
+  "hk_table_books_x": "prop",
+  "hk_table_books_y": "prop",
+  "hk_table_set_x": "prop",
+  "hk_table_set_y": "prop",
+  "hk_vase": "prop"
+ },
+ "kit": "home-v1",
+ "sprites": {
+  "hk_apples": [
+   "home",
+   642,
+   181,
+   58,
+   43,
+   15,
+   37
+  ],
+  "hk_barrel": [
+   "home",
+   702,
+   181,
+   58,
+   43,
+   15,
+   37
+  ],
+  "hk_bed_blue_n": [
+   "home",
+   266,
+   2,
+   129,
+   78,
+   55,
+   50
+  ],
+  "hk_bed_blue_w": [
+   "home",
+   397,
+   2,
+   127,
+   78,
+   55,
+   50
+  ],
+  "hk_bed_green_n": [
+   "home",
+   526,
+   2,
+   129,
+   78,
+   55,
+   50
+  ],
+  "hk_bed_green_w": [
+   "home",
+   657,
+   2,
+   127,
+   78,
+   55,
+   50
+  ],
+  "hk_bench_x": [
+   "home",
+   284,
+   181,
+   84,
+   48,
+   36,
+   32
+  ],
+  "hk_bench_y": [
+   "home",
+   370,
+   181,
+   84,
+   47,
+   36,
+   31
+  ],
+  "hk_bookcase_n": [
+   "home",
+   2,
+   2,
+   130,
+   105,
+   25,
+   92
+  ],
+  "hk_bookcase_w": [
+   "home",
+   134,
+   2,
+   130,
+   105,
+   25,
+   92
+  ],
+  "hk_bucket": [
+   "home",
+   63,
+   241,
+   24,
+   17,
+   8,
+   13
+  ],
+  "hk_cabinet_n": [
+   "home",
+   2,
+   109,
+   90,
+   70,
+   27,
+   56
+  ],
+  "hk_cabinet_w": [
+   "home",
+   559,
+   109,
+   90,
+   67,
+   27,
+   53
+  ],
+  "hk_candles": [
+   "home",
+   651,
+   109,
+   89,
+   66,
+   18,
+   61
+  ],
+  "hk_cauldron": [
+   "home",
+   891,
+   181,
+   54,
+   37,
+   16,
+   31
+  ],
+  "hk_chair_e": [
+   "home",
+   99,
+   181,
+   56,
+   54,
+   16,
+   46
+  ],
+  "hk_chair_n": [
+   "home",
+   456,
+   181,
+   56,
+   47,
+   16,
+   39
+  ],
+  "hk_chair_s": [
+   "home",
+   157,
+   181,
+   69,
+   54,
+   16,
+   46
+  ],
+  "hk_chair_w": [
+   "home",
+   514,
+   181,
+   70,
+   47,
+   16,
+   39
+  ],
+  "hk_chest_n": [
+   "home",
+   762,
+   181,
+   63,
+   42,
+   29,
+   27
+  ],
+  "hk_chest_w": [
+   "home",
+   827,
+   181,
+   62,
+   42,
+   19,
+   27
+  ],
+  "hk_cot_n": [
+   "home",
+   917,
+   109,
+   97,
+   58,
+   41,
+   37
+  ],
+  "hk_cot_w": [
+   "home",
+   2,
+   181,
+   95,
+   58,
+   41,
+   37
+  ],
+  "hk_crate_apple": [
+   "home",
+   30,
+   241,
+   31,
+   19,
+   13,
+   13
+  ],
+  "hk_crate_carrot": [
+   "home",
+   988,
+   181,
+   34,
+   22,
+   14,
+   15
+  ],
+  "hk_keg_n": [
+   "home",
+   742,
+   109,
+   86,
+   63,
+   25,
+   50
+  ],
+  "hk_keg_w": [
+   "home",
+   830,
+   109,
+   85,
+   63,
+   26,
+   50
+  ],
+  "hk_night_n": [
+   "home",
+   228,
+   181,
+   54,
+   49,
+   12,
+   43
+  ],
+  "hk_night_w": [
+   "home",
+   586,
+   181,
+   54,
+   45,
+   12,
+   39
+  ],
+  "hk_stool": [
+   "home",
+   947,
+   181,
+   39,
+   30,
+   10,
+   25
+  ],
+  "hk_table_bare_x": [
+   "home",
+   94,
+   109,
+   114,
+   68,
+   46,
+   46
+  ],
+  "hk_table_bare_y": [
+   "home",
+   210,
+   109,
+   115,
+   68,
+   46,
+   46
+  ],
+  "hk_table_books_x": [
+   "home",
+   327,
+   109,
+   114,
+   68,
+   46,
+   46
+  ],
+  "hk_table_books_y": [
+   "home",
+   786,
+   2,
+   115,
+   73,
+   46,
+   51
+  ],
+  "hk_table_set_x": [
+   "home",
+   443,
+   109,
+   114,
+   68,
+   46,
+   46
+  ],
+  "hk_table_set_y": [
+   "home",
+   903,
+   2,
+   115,
+   71,
+   46,
+   49
+  ],
+  "hk_vase": [
+   "home",
+   2,
+   241,
+   26,
+   21,
+   7,
+   18
+  ]
+ }
+}
