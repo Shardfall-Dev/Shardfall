@@ -4,6 +4,11 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Camp art: tents, fires, lookouts and huts for camps in the wilds
+
+- A new environment kit, `camp-v1` (19 sprites, Blender, 0 Ludo): ridge tents, lean-tos, bedrolls and stakes in both orientations, a lit and a cold fire ring, a cookpot, a lookout post, an orc hide tent and skull totem, a reed hut, a drying rack, a log seat, a fallen tent and a broken crate. Ids are `cp_*` in `ENV_SPR` / `ENV_COL`.
+- Art only: nothing places these pieces yet. The random camps feature looks them up by id.
+
 ## vNEXT — Ground piles cost the server little at 200 players
 
 - **Tick cost, 2026-12-19:** since piles lie an hour (#758) a busy square holds hundreds, and staging's 200-player tick grew (interest 3.9 → 6.6 ms, send 4.2 → 5.5 ms). Every viewer read every pile near it every tick, and a walker at the edge of a square of piles was told each of them again and again.

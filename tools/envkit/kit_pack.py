@@ -71,7 +71,12 @@ SB_COL = {'en_bell': [[-2.5, -2.7, 2.5, 2.7]], 'sb_pillar': [[-0.3, -0.3, 0.3, 0
           'sb_barrel': [[-0.45, -0.35, 0.45, 0.45]], 'sb_barrel_tipped': [[-0.45, -0.4, 0.8, 0.3]], 'sb_anchor': [[-0.55, -0.4, 0.55, 0.4]],
           'sb_lantern': [[-0.14, -0.14, 0.14, 0.14]], 'sb_ribs': [[-0.8, -0.5, 0.8, 0.5]], 'sb_pew': [[-0.78, -0.25, 0.78, 0.2]],
           'sb_pew_broken': [[-0.78, -0.25, 0.78, 0.2]], 'sb_bell': [[-0.9, -0.5, 0.5, 0.5]], 'sb_altar': [[-0.75, -0.5, 0.75, 0.5]]}
-KEEP_PREFIX = ('hd_', 'kp_', 'gm_', 'sr_', 'wh_', 'sb_')
+# Camp kit (camp-v1: the camps in the wilds), same convention; bedrolls, the cold ring and the fallen tent are walked over
+CP_COL = {'cp_tent_x': [[-1.2, -0.9, 1.2, 0.9]], 'cp_tent_y': [[-0.9, -1.2, 0.9, 1.2]], 'cp_leanto_x': [[-0.8, -1.1, 0.1, 1.1]], 'cp_leanto_y': [[-1.1, -0.8, 1.1, 0.1]],
+          'cp_fire': [[-0.45, -0.45, 0.45, 0.45]], 'cp_cookpot': [[-0.3, -0.3, 0.3, 0.3]], 'cp_lookout': [[-0.65, -0.65, 0.65, 0.65]], 'cp_tent_hide': [[-0.95, -0.95, 0.95, 0.95]],
+          'cp_hut_reed': [[-0.85, -0.85, 0.85, 0.85]], 'cp_totem': [[-0.2, -0.2, 0.2, 0.2]], 'cp_stakes_x': [[-1.0, -0.1, 1.0, 0.25]], 'cp_stakes_y': [[-0.1, -1.0, 0.25, 1.0]],
+          'cp_dryrack': [[-1.05, -0.25, 1.05, 0.25]], 'cp_logseat': [[-0.75, -0.2, 0.75, 0.2]], 'cp_crate_broken': [[-0.36, -0.36, 0.36, 0.36]]}
+KEEP_PREFIX = ('hd_', 'kp_', 'gm_', 'sr_', 'wh_', 'sb_', 'cp_')
 
 def keep_connected(body, shadow):
     """drop shadow pixels that do not touch the object (stray shadow-catcher specks at canvas corners)"""
@@ -205,7 +210,7 @@ def main():
         for k, (pg, x, y) in pos.items():
             if pg == p: spr[k] = [cat, x, y, sprites[k].width, sprites[k].height, anchors[k][0], anchors[k][1]]
     for k in spr:
-        c = colliders(k) or HD_COL.get(k) or KP_COL.get(k) or SR_COL.get(k) or WH_COL.get(k) or SB_COL.get(k)
+        c = colliders(k) or HD_COL.get(k) or KP_COL.get(k) or SR_COL.get(k) or WH_COL.get(k) or SB_COL.get(k) or CP_COL.get(k)
         if c: col[k] = c
     mask_uri = {}
     if masks:   # R recolour masks: one PNG per piece, same size and pivot as its sprite

@@ -74,3 +74,12 @@ Building modules follow the Saltmarsh contract so `kitBuilding` takes them by ma
 (x walls from (0,0) to (1,0), z walls from (0,0) to (0,1)), 2.35 m high and 0.15 m thick; door openings span 0.16–0.84
 (the Saltmarsh door leaves fit); roofs come in far/near pairs over two tiles with the ridge at 3.25 m; gables sit on the
 end walls. Props are anchored at their foot, trees at the trunk.
+
+## Camp kit (camp-v1)
+
+Props for the random camps in the wilds, built by `camp_kit.py` (no textures, no Ludo). `_x` pieces open or run toward +x (south-east on screen), `_y` toward +y.
+
+```sh
+blender -b -P tools/envkit/kit_blender.py -- --kit camp-v1 --out <absolute path>/work/envkit/camp-v1/raw --samples 32
+python3 tools/envkit/kit_pack.py --kit camp-v1 --raw work/envkit/camp-v1/raw
+```
