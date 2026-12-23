@@ -86,9 +86,8 @@
    gather { k: 'stroke', skill, x, y, hit, item, qty, mat, rare, q, shards, shardsLost, broke, full, node, exhausted } when a
    stroke resolves (the next one starts by itself while you stand still), gather { k: 'survey', x, y, gen, id, n, max } and
    gather { k: 'stop', reason? } when it ends; refusals are combat { k: 'refused', what: 'gather', reason }. Everyone in view is told
-   when a node is emptied or comes back: combat { k: 'node', x, y, empty }.
-   Others in view of a worker hear combat { k: 'work', t: nid, w: 'mine'|'chop'|'fish'|'anvil', x, y, wait, dur } as each stroke or piece
-   starts, and { k: 'work', t: nid, w: null } when it ends (never for a hidden worker): for drawing only. Never an item, an amount or a skill value from the client.
+   when a node is emptied or comes back: combat { k: 'node', x, y, empty }; and when somebody near begins, changes or ends work, crafting too: combat { k: 'toil',
+   l: [[nid, skill, x, y] | [nid, craft] | [nid]] } (and wk in a player's actor.enter). Never an item, an amount or a skill value from the client.
    MP-05-04b / MP-05-05b (carving and campfires, docs/server/CAMPING.md): item { op: 'carve', from } carves a creature's remains
    beside you; gather { op: 'camp' } makes camp, lights kindling or cuts it (game.js campUse). The worker hears gather { k: 'start',
    op: 'carve' | 'kindling', x, y, dur, from? }, then gather { k: 'carved', from, mon, items, left } or { k: 'kindling', qty, left },

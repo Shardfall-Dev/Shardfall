@@ -1420,7 +1420,7 @@ function owResync(w) {   // a resync on the same connection (SF-QA-022): the ser
   const y = w.you; W.acked = y.ack; W.pending = W.pending.filter(i => i.s > y.ack);   // intents the server has not applied yet are replayed on its position
   const ps = { x: y.x, y: y.y, stam: y.stam, sect: y.sect || 0, t: y.t || 0, lastDrain: y.ld ?? -99, sc: y.sc || 0 };
   for (const i of W.pending) SF_MOVEMENT.step(W.world, ps, { x: i.x, y: i.y, want: i.w, sprint: i.r }, W.ctx, SF_COLLISION);
-  W.ps = ps; P.x = ps.x; P.y = ps.y; P.sect = ps.sect; P.stam = ps.stam;
+  W.ps = ps; P.x = ps.x; P.y = ps.y; P.sect = ps.sect; owTurnKeep(); P.stam = ps.stam;
   shipOnSelf(y.sh); owVitals(y); owBar(); refreshHud();
 }
 /* every message sent is also a probe (MP-03-04): the server answers anything within a second (its state keepalive), so a socket
@@ -1449,7 +1449,7 @@ function onlineStep(dt) {
   if (moving && P.task && P.task.online && Math.hypot(W.ps.x - P.task.x0, W.ps.y - P.task.y0) > .5) { log(P.task.label + ' interrupted by movement.'); P.task = null; }   // the server ends it the same way
   if (W.batch.length >= 2 || (W.batch.length && !moving)) { owSend('move', { inputs: W.batch }); W.batch = []; }
   if (r.stair) owStair(r.stair);
-  P.x = W.ps.x; P.y = W.ps.y; P.sect = W.ps.sect; P.stam = W.ps.stam; P.speed = r.speed;
+  P.x = W.ps.x; P.y = W.ps.y; P.sect = W.ps.sect; P.stam = W.ps.stam; P.speed = r.speed; owTurnKeep();
   if (r.moved > 0) { P.movedAt = GT; try { stepSound(r.moved); } catch (e) { } }
   const rt = performance.now() - OW_INTERP_MS; for (const e of W.remotes.values()) { owInterp(e, rt); if ((e.folk || e.guard) && e.lunge) { e.lunge += dt / .2; if (e.lunge >= 1) e.lunge = 0; }   /* MP-04-02f: a townsperson's swing (as npcfight.js) */ if (e.recUntil && GT > e.recUntil) { e.state = 'idle'; e.recUntil = 0; e.impactT = null; } }
   if (P.armed || P.sw) try { SF.swingTick(P.sw, GT, P.stam, wDef(), dexOf(P), maxStamOf(P)); } catch (e) { }   // the server's V1.1 timer (MP-05-02b)
@@ -1488,6 +1488,10 @@ function owStair(st) {
   P.stairT = GT; P.armed = false; P.sel = null; FX.push({ k: 'puff', x: st[2], y: st[3], t0: GT, dur: .5 });
   log((ZONE_NAME[zoneAt(Math.floor(st[2]), Math.floor(st[3]))] || 'You climb out') + '.', '#ffe08a');
 }
+/* turned to your work: the walk's own facing (W.ps.sect) does not know of it and is written back every step, so the turn is kept here
+   until you walk, are turned by a step, or take the combat stance. owTurn is called after faceToward(P, …) */
+function owTurn() { if (ONW && ONW.ps) P.turn = [P.sect, ONW.ps.sect]; }
+function owTurnKeep() { if (!P.turn) return; if (P.speed > .3 || P.war || ONW.ps.sect !== P.turn[1]) P.turn = null; else P.sect = P.turn[0]; }
 function owInterp(e, rt) {
   if (e.kind === 'ship') return shipOnSync(e);   // UOR-6: a ship is where the server last put her
   const b = e.buf; while (b.length > 2 && b[1][0] <= rt) b.shift();
@@ -1496,6 +1500,7 @@ function owInterp(e, rt) {
   if (k > 0 && k < 1 && Math.hypot(c[1] - a[1], c[2] - a[2]) > 8) k = 1;   // a stair taken (MP-04-02e: townsfolk going to bed upstairs): there, not slid across the map
   e.x = a[1] + (c[1] - a[1]) * k; e.y = a[2] + (c[2] - a[2]) * k; e.sect = c[3]; e.speed = rt - b[b.length - 1][0] > 150 ? 0 : c[4];
   if (SHIPV.list.length) { const l = b[b.length - 1]; if (shipOnDeck(l[1], l[2])) { e.x = l[1]; e.y = l[2]; e.sect = l[3]; } }   // UOR-6: on a deck, with her (not drawn in the past while she is not)
+  if (e.turn) { if (e.speed > .3 || e.turn[1] !== b[b.length - 1][3]) e.turn = null; else e.sect = e.turn[0]; }   // turned to its work (src/npc3d.js toilAt) until it walks or the server turns it
 }
 /* tick cost at 200 players (2026-12-19, server SEND_PACE): a busy server may write two ticks' states in one go, so a move is placed by
    the server tick it was made in, not by when it arrived. The clock offset is the quickest arrival seen (arrival less tick × 50 ms):
@@ -1544,7 +1549,7 @@ function owMessage(m) {
       if (typeof p.say === 'string' && p.say) { e.state = 'tele'; e.st = GT; e.atkSt = GT; e.atkRow = e.sect || 0; e.mode = 'melee'; e.recUntil = GT + ((MON[p.type] && MON[p.type].tele) || .6) + 2; try { say(e, p.say); monSound(e, 'idle'); } catch (er) { } }   // MP-04-04c: out of hiding with a shout ('Ambush!'), its blow already winding up (game.js aiMon)
       return;
     }
-    const e = { kind: 'remote', id: 'r' + p.nid, nid: p.nid, characterId: p.characterId, name: p.name, form: OW_FORM(p.form), title: p.title, look: CR.normalizeLook(p.appearance || {}), equip: Object.assign(emptyEquip(), p.equip || {}), ghost: !!p.ghost, gh: !!p.gh, gd: !!p.gd, mount: typeof p.rd === 'string' && MON[p.rd] ? p.rd : null, mountHue: typeof p.rd === 'string' && SF_RAREHUES.ok(p.rd, p.rh) ? p.rh : undefined, g: Number.isSafeInteger(p.g) ? p.g : 0, ga: typeof p.ga === 'string' ? p.ga.slice(0, 4) : '', bs: OW_BS[p.bs] || '', sc: OW_STD_TOWN[p.sc] ? p.sc : '', noto: SF_LAW.LONG[p.noto] || 'innocent',   // MP-08c: guild and abbreviation   // the PvP law: grey or red (docs/design/PVP_LAW.md)
+    const e = { kind: 'remote', id: 'r' + p.nid, nid: p.nid, characterId: p.characterId, name: p.name, form: OW_FORM(p.form), title: p.title, look: CR.normalizeLook(p.appearance || {}), equip: Object.assign(emptyEquip(), p.equip || {}), ghost: !!p.ghost, gh: !!p.gh, gd: !!p.gd, toil: WFX.toil(p.wk), mount: typeof p.rd === 'string' && MON[p.rd] ? p.rd : null, mountHue: typeof p.rd === 'string' && SF_RAREHUES.ok(p.rd, p.rh) ? p.rh : undefined, g: Number.isSafeInteger(p.g) ? p.g : 0, ga: typeof p.ga === 'string' ? p.ga.slice(0, 4) : '', bs: OW_BS[p.bs] || '', sc: OW_STD_TOWN[p.sc] ? p.sc : '', noto: SF_LAW.LONG[p.noto] || 'innocent',   // MP-08c: guild and abbreviation   // the PvP law: grey or red (docs/design/PVP_LAW.md)
       x: p.x, y: p.y, sect: p.sect, speed: p.speed, hp: 1, max: 1, buf: [[now, p.x, p.y, p.sect, p.speed]] };
     W.remotes.set(p.nid, e); ents.push(e); owBar();
   } else if (m.type === 'combat') owCombat(p);
@@ -1676,7 +1681,6 @@ function owGreenhand(p, t, me) {
 function owCombat(p) {
   const W = ONW, a = owEnt(p.a), t = owEnt(p.t), me = t === P, mine = a === P;
   if (p.k === 'hide') { owHideNews(p); return; }   // MP-05-08a
-  if (p.k === 'work') { const e = W.remotes.get(p.t); if (e) { e.work = p.w ? { kind: p.w, t0: GT + (p.wait || 0), t1: GT + (p.wait || 0) + p.dur } : null; if (p.w) { const s = p.w === 'anvil' && STATIONS.find(s => s.k === 'anvil' && Math.hypot(s.x + .5 - e.x, s.y + .5 - e.y) < 3); faceToward(e, s ? s.x + .5 : p.x, s ? s.y + .5 : p.y); } } return; }   // another player at a node or the anvil (src/npc3d.js n3Clip)
   if (p.k === 'lore') { owLoreNews(p); return; }   // MP-05-08d
   if (p.k === 'track') { owTrackNews(p); return; }   // UOR-1e
   if (p.k === 'lock') { owLockNews(p); return; }   // UOR-1e
@@ -1706,6 +1710,7 @@ function owCombat(p) {
   if (p.k === 'road') { roadEvent(p); return; }   // what a robbery left on the cart road (src/roadscene.js)
   if (p.k === 'raid') { if (p.ph === 'strike' && P && Math.hypot(p.x - P.x, p.y - P.y) < 40) log('Bandits burst from cover on the cart road and fall on Tobin!', '#ff8a6a'); return; }   // MP-04-01c (ambStrike)   // MP-04-03: a guard's challenge, a townsperson's cry for the guards
   if (p.k === 'field' || p.k === 'unfield' || p.k === 'gateshut' || p.k === 'fieldhit') { owFieldEvent(p, a, t, me); return; }   // MP-05-06b: the walls and Dispel Field
+  if (p.k === 'toil') { if (Array.isArray(p.l)) for (const r of p.l) { const e = Array.isArray(r) && owEnt(r[0]); if (e && e !== P) e.toil = WFX.toil(r.slice(1)); } return; }   // others at work: what they began or ended; WFX draws the strokes
   if (p.k === 'node') { owNode(p.x, p.y, p.empty ? { n: 0 } : null); return; }
   if (p.k === 'wildcamp') { wildCampEvent(p); return; }   // random camps: what stands near (src/wildcamps.js)
   if (p.k === 'camp') { if (p.ph === 'cleared') log((p.name || 'The camp') + ' falls silent. Nothing will stir here for a good while.', '#ffe08a'); return; }   // MP-04-04a (ecology.js ecoCampCleared)
@@ -3616,9 +3621,9 @@ function owGather(p) {
   const rw = p.skill === 'mining' || p.skill === 'lumberjacking', nm = () => rw ? nodeLabel(n) : n.name;
   if (p.k === 'start') {
     if (p.node) owNode(p.x, p.y, p.node);
-    if (p.op === 'carve' || p.op === 'kindling') { P.task = { kind: 'ow' + p.op, online: true, label: p.op === 'carve' ? 'Carving' : 'Cutting kindling', t0: GT, t1: GT + p.dur, still: true, x0: P.x, y0: P.y }; faceToward(P, p.x + .5, p.y + .5); return; }   // MP-05-04b / MP-05-05b
+    if (p.op === 'carve' || p.op === 'kindling') { P.task = { kind: 'ow' + p.op, online: true, label: p.op === 'carve' ? 'Carving' : 'Cutting kindling', t0: GT, t1: GT + p.dur, still: true, x0: P.x, y0: P.y }; faceToward(P, p.x + .5, p.y + .5); owTurn(); return; }   // MP-05-04b / MP-05-05b
     const label = p.op === 'survey' ? (p.skill === 'mining' ? 'Surveying' : 'Reading the grain') : p.skill === 'forage' ? 'Foraging' : p.skill === 'fishing' && p.tier === SF_DEEPSEA.TIER ? 'Deep-sea fishing' : SF.SKILL[p.skill].n;
-    P.task = { kind: p.op === 'survey' ? 'survey' : 'gather', online: true, node: n, label, t0: GT + (p.wait || 0), t1: GT + (p.wait || 0) + p.dur, still: true, x0: P.x, y0: P.y }; faceToward(P, p.x + .5, p.y + .5);
+    P.task = { kind: p.op === 'survey' ? 'survey' : 'gather', online: true, node: n, label, t0: GT + (p.wait || 0), t1: GT + (p.wait || 0) + p.dur, still: true, x0: P.x, y0: P.y }; faceToward(P, p.x + .5, p.y + .5); owTurn();
     if (p.skill === 'fishing' && p.op !== 'survey') try { snd('fish.cast', { key: 'P' }); } catch (e) { }
     return;
   }

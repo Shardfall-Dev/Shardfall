@@ -13,7 +13,7 @@
    the light over a won standard or a finished quest 2. At most MAX at once. ?fx=old draws none of it. */
 const WFX = (() => {
   const L = [], MAX = 26, FAR = 17, A = typeof PXART !== 'undefined' ? PXART : {};
-  let seed = 0x51f15e, S = null, P0 = null, sv = { t: -9, x: 0, y: 0, shore: [], trees: [], fount: [], wrecks: [] }, workT = 0, taskT = null, strike = -1, stairAt, rareT = 0, cast = null;
+  let seed = 0x51f15e, S = null, P0 = null, sv = { t: -9, x: 0, y: 0, shore: [], trees: [], fount: [], wrecks: [] }, workT = 0, taskT = null, strike = -1, stairAt, rareT = 0, cast = null, toilT = 0;
   const rn = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296), pick1 = a => a[Math.floor(rn() * a.length)];
   const hs = (a, b, c) => { let h = (a * 374761393 + b * 668265263 + (c || 0) * 2147483647) >>> 0; h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
   const less = () => SETTINGS.fx === 'reduced', slow = () => VFX.dens < (less() ? .3 : .6), quiet = () => less() || slow();   // quiet: nothing of rank 0
@@ -82,7 +82,7 @@ const WFX = (() => {
     else if (t.kind === 'skin' || t.kind === 'owcarve') step([.5], () => { const c = t.corpse || P.lootOpen || P.sel; if (c && c.kind === 'corpse') beat('carve', c.x, c.y, rn() < .5, c); });
     else if (t.kind === 'owkindling' || t.kind === 'kindling') step([.3, .7], () => beat('chop', P.x + h[0] * .7, P.y + h[1] * .7));
     else if (/^(lock|owlock|owpick|disarm)$/.test(t.kind)) step([.35, .75], () => play('w_sparks', P.x + h[0] * .6, P.y + h[1] * .6, { z: 14, sc: .7 }));
-    else if ((t.kind === 'craft' || t.kind === 'repair') && GT >= taskT.next && t.t1 - GT > .2) { taskT.next = GT + .55 * (1 + (taskT.n = (taskT.n || 0) + 1) % 2 * .1); const k = t.kind === 'repair' ? (benchOf(P, 'smith').hands ? 'saw' : 'smith') : kindOf(SF.RECIPE[t.r]); if ((k !== 'cook' && k !== 'brew' && k !== 'smelt') || taskT.n % 2) craftBeat(P, k); if (k === 'smith') { t.beat = GT; t.beatNext = taskT.next; const b = benchOf(P, k); if (!b.hands) faceToward(P, b.x, b.y); } }
+    else if ((t.kind === 'craft' || t.kind === 'repair') && GT >= taskT.next && t.t1 - GT > .2) { taskT.next = GT + .55 * (1 + (taskT.n = (taskT.n || 0) + 1) % 2 * .1); const k = t.kind === 'repair' ? (benchOf(P, 'smith').hands ? 'saw' : 'smith') : kindOf(SF.RECIPE[t.r]); if ((k !== 'cook' && k !== 'brew' && k !== 'smelt') || taskT.n % 2) craftBeat(P, k); if (k === 'smith') { t.beat = GT; t.beatNext = taskT.next; const b = benchOf(P, k); if (!b.hands) { faceToward(P, b.x, b.y); if (t.online) owTurn(); } } }
   }
   const strokeAt = (n, f) => { const x = n.x + .5, y = n.y + .5, wood = n.skill === 'lumberjacking', q = n.skill === 'forage' ? 0 : .3, l = Math.hypot(P.x - x, P.y - y) || 1; beat(wood ? 'chop' : n.skill === 'forage' ? 'pick' : 'mine', x + (P.x - x) / l * q, y + (P.y - y) / l * q, f); };
 
@@ -145,6 +145,33 @@ const WFX = (() => {
     }
   }
 
+  /* ----- other players at work (online) -----
+     The server says when somebody's work begins or ends (combat 'toil', the enter payload's wk), not each stroke: the page keeps the
+     time itself, with the rhythm of your own work. e.toil: { w, x, y } at a node, { w } at a bench. */
+  const GATHERS = { mining: 1, lumberjacking: 1, forage: 1, fishing: 1 };
+  function toil(r) {   // the server's row, checked
+    if (!Array.isArray(r) || typeof r[0] !== 'string') return null; const w = r[0];
+    if (Object.hasOwn(GATHERS, w)) return Number.isFinite(r[1]) && Number.isFinite(r[2]) ? { w, x: r[1], y: r[2] } : null;
+    return w === 'repair' || w === 'smelt' || Object.hasOwn(SKILL, w) ? { w } : null;
+  }
+  function others() {
+    if (GT < toilT) return; toilT = GT + .03; if (quiet()) return; let n = 0;
+    for (const e of ents) {
+      const t = e.toil; if (!t || e.kind !== 'remote' || e.gone || !near(e.x, e.y, 14)) continue;
+      const k = toilAt(e); if (!k) { t.b = undefined; continue; }   // src/npc3d.js: the clock the swing is drawn by
+      const q = GT - k.t0, d = k.t1 - k.t0; let b;   // which beat of the work this is: one drawn at each new beat
+      if (t.x === undefined) b = q < .3 ? -1 : Math.floor((q - .3) / 1.155) * 2 + ((q - .3) % 1.155 >= .605 ? 1 : 0);
+      else if (t.w === 'fishing') b = k.i * 3 + Math.min(2, Math.floor((q + .55) / .9));
+      else b = k.i * 2 + (PART[t.w] || []).filter(p => q >= p * d).length - 1;
+      if (b === t.b) continue; const first = t.b === undefined; t.b = b; if (first || b < 0 || !seen(e.x, e.y) || ++n > 6) continue;   // a crowd of smiths takes turns
+      if (t.x !== undefined) {
+        const x = t.x + .5, y = t.y + .5, l = Math.hypot(e.x - x, e.y - y) || 1, r = t.w === 'forage' ? 0 : .3, f = e.x - e.y > x - y;
+        if (t.w === 'fishing') { if (b % 3 === 1) play('w_splash', x, y, { sc: .6 }); else beat('float', x, y); }
+        else beat(t.w === 'mining' ? 'mine' : t.w === 'forage' ? 'pick' : 'chop', x + (e.x - x) / l * r, y + (e.y - y) / l * r, f);
+      } else { const c = t.w === 'repair' ? (benchOf(e, 'smith').hands ? 'saw' : 'smith') : t.w === 'smelt' ? 'smelt' : SKILL[t.w]; if ((c !== 'cook' && c !== 'brew' && c !== 'smelt') || b % 2) craftBeat(e, c); }
+    }
+  }
+
   /* ----- the ground round you, looked over once a second: shores, trees, fountains ----- */
   const wet = t => t === T.WA || t === T.SH, land = (x, y) => { const t = tAt(x, y); return !wet(t) && t !== T.BR && t !== T.RK; }, EX = [.5, .64, .5, .34], EY = [.64, .5, .34, .5];   // the painted bank reaches over the water's edge
   function survey() {
@@ -192,7 +219,7 @@ const WFX = (() => {
   function frame(g, vis, v) {
     if (!P) return; try {
       if (warm.length && GT > 4 && VFX.pxHas(warm[0])) warm.shift();
-      moved(); task(); folk(); ships(); things(); if (!v.dun && !v.st && !quiet()) { survey(); ground(g, vis, v); }
+      moved(); task(); folk(); others(); ships(); things(); if (!v.dun && !v.st && !quiet()) { survey(); ground(g, vis, v); }
       for (let i = L.length - 1; i >= 0; i--) { const e = L[i], s = due(e); if (s < 0) { L.splice(i, 1); continue; } if (!s) continue;
         if (e.d < e.x + e.y - .4 && !v.st) drawOne(g, e); else vis.push({ d: v.st ? 1e9 : e.d, p: { draw: () => { if (v.st) g.setTransform(1, 0, 0, 1, -CAM.x, -CAM.y); drawOne(g, e); if (v.st) g.setTransform(1, 0, 0, 1, -v.x, -v.y); } } }); }   // upstairs: in the storey's own frame
     } catch (e) { WFX.err = String(e && e.stack || e); }
@@ -213,5 +240,5 @@ const WFX = (() => {
       g.restore(); g.globalAlpha = 1;
     } catch (e) { WFX.err = String(e && e.stack || e); }
   }
-  return { heard, beat, play, trap, built, camp, gleam, standards, frame, after, kindOf, get count() { return L.length; }, get list() { return L; }, err: '' };
+  return { heard, toil, beat, play, trap, built, camp, gleam, standards, frame, after, kindOf, get count() { return L.length; }, get list() { return L; }, err: '' };
 })();

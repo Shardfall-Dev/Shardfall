@@ -12649,7 +12649,7 @@ const VFX = (() => {
    the light over a won standard or a finished quest 2. At most MAX at once. ?fx=old draws none of it. */
 const WFX = (() => {
   const L = [], MAX = 26, FAR = 17, A = typeof PXART !== 'undefined' ? PXART : {};
-  let seed = 0x51f15e, S = null, P0 = null, sv = { t: -9, x: 0, y: 0, shore: [], trees: [], fount: [], wrecks: [] }, workT = 0, taskT = null, strike = -1, stairAt, rareT = 0, cast = null;
+  let seed = 0x51f15e, S = null, P0 = null, sv = { t: -9, x: 0, y: 0, shore: [], trees: [], fount: [], wrecks: [] }, workT = 0, taskT = null, strike = -1, stairAt, rareT = 0, cast = null, toilT = 0;
   const rn = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296), pick1 = a => a[Math.floor(rn() * a.length)];
   const hs = (a, b, c) => { let h = (a * 374761393 + b * 668265263 + (c || 0) * 2147483647) >>> 0; h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
   const less = () => SETTINGS.fx === 'reduced', slow = () => VFX.dens < (less() ? .3 : .6), quiet = () => less() || slow();   // quiet: nothing of rank 0
@@ -12718,7 +12718,7 @@ const WFX = (() => {
     else if (t.kind === 'skin' || t.kind === 'owcarve') step([.5], () => { const c = t.corpse || P.lootOpen || P.sel; if (c && c.kind === 'corpse') beat('carve', c.x, c.y, rn() < .5, c); });
     else if (t.kind === 'owkindling' || t.kind === 'kindling') step([.3, .7], () => beat('chop', P.x + h[0] * .7, P.y + h[1] * .7));
     else if (/^(lock|owlock|owpick|disarm)$/.test(t.kind)) step([.35, .75], () => play('w_sparks', P.x + h[0] * .6, P.y + h[1] * .6, { z: 14, sc: .7 }));
-    else if ((t.kind === 'craft' || t.kind === 'repair') && GT >= taskT.next && t.t1 - GT > .2) { taskT.next = GT + .55 * (1 + (taskT.n = (taskT.n || 0) + 1) % 2 * .1); const k = t.kind === 'repair' ? (benchOf(P, 'smith').hands ? 'saw' : 'smith') : kindOf(SF.RECIPE[t.r]); if ((k !== 'cook' && k !== 'brew' && k !== 'smelt') || taskT.n % 2) craftBeat(P, k); if (k === 'smith') { t.beat = GT; t.beatNext = taskT.next; const b = benchOf(P, k); if (!b.hands) faceToward(P, b.x, b.y); } }
+    else if ((t.kind === 'craft' || t.kind === 'repair') && GT >= taskT.next && t.t1 - GT > .2) { taskT.next = GT + .55 * (1 + (taskT.n = (taskT.n || 0) + 1) % 2 * .1); const k = t.kind === 'repair' ? (benchOf(P, 'smith').hands ? 'saw' : 'smith') : kindOf(SF.RECIPE[t.r]); if ((k !== 'cook' && k !== 'brew' && k !== 'smelt') || taskT.n % 2) craftBeat(P, k); if (k === 'smith') { t.beat = GT; t.beatNext = taskT.next; const b = benchOf(P, k); if (!b.hands) { faceToward(P, b.x, b.y); if (t.online) owTurn(); } } }
   }
   const strokeAt = (n, f) => { const x = n.x + .5, y = n.y + .5, wood = n.skill === 'lumberjacking', q = n.skill === 'forage' ? 0 : .3, l = Math.hypot(P.x - x, P.y - y) || 1; beat(wood ? 'chop' : n.skill === 'forage' ? 'pick' : 'mine', x + (P.x - x) / l * q, y + (P.y - y) / l * q, f); };
 
@@ -12781,6 +12781,33 @@ const WFX = (() => {
     }
   }
 
+  /* ----- other players at work (online) -----
+     The server says when somebody's work begins or ends (combat 'toil', the enter payload's wk), not each stroke: the page keeps the
+     time itself, with the rhythm of your own work. e.toil: { w, x, y } at a node, { w } at a bench. */
+  const GATHERS = { mining: 1, lumberjacking: 1, forage: 1, fishing: 1 };
+  function toil(r) {   // the server's row, checked
+    if (!Array.isArray(r) || typeof r[0] !== 'string') return null; const w = r[0];
+    if (Object.hasOwn(GATHERS, w)) return Number.isFinite(r[1]) && Number.isFinite(r[2]) ? { w, x: r[1], y: r[2] } : null;
+    return w === 'repair' || w === 'smelt' || Object.hasOwn(SKILL, w) ? { w } : null;
+  }
+  function others() {
+    if (GT < toilT) return; toilT = GT + .03; if (quiet()) return; let n = 0;
+    for (const e of ents) {
+      const t = e.toil; if (!t || e.kind !== 'remote' || e.gone || !near(e.x, e.y, 14)) continue;
+      const k = toilAt(e); if (!k) { t.b = undefined; continue; }   // src/npc3d.js: the clock the swing is drawn by
+      const q = GT - k.t0, d = k.t1 - k.t0; let b;   // which beat of the work this is: one drawn at each new beat
+      if (t.x === undefined) b = q < .3 ? -1 : Math.floor((q - .3) / 1.155) * 2 + ((q - .3) % 1.155 >= .605 ? 1 : 0);
+      else if (t.w === 'fishing') b = k.i * 3 + Math.min(2, Math.floor((q + .55) / .9));
+      else b = k.i * 2 + (PART[t.w] || []).filter(p => q >= p * d).length - 1;
+      if (b === t.b) continue; const first = t.b === undefined; t.b = b; if (first || b < 0 || !seen(e.x, e.y) || ++n > 6) continue;   // a crowd of smiths takes turns
+      if (t.x !== undefined) {
+        const x = t.x + .5, y = t.y + .5, l = Math.hypot(e.x - x, e.y - y) || 1, r = t.w === 'forage' ? 0 : .3, f = e.x - e.y > x - y;
+        if (t.w === 'fishing') { if (b % 3 === 1) play('w_splash', x, y, { sc: .6 }); else beat('float', x, y); }
+        else beat(t.w === 'mining' ? 'mine' : t.w === 'forage' ? 'pick' : 'chop', x + (e.x - x) / l * r, y + (e.y - y) / l * r, f);
+      } else { const c = t.w === 'repair' ? (benchOf(e, 'smith').hands ? 'saw' : 'smith') : t.w === 'smelt' ? 'smelt' : SKILL[t.w]; if ((c !== 'cook' && c !== 'brew' && c !== 'smelt') || b % 2) craftBeat(e, c); }
+    }
+  }
+
   /* ----- the ground round you, looked over once a second: shores, trees, fountains ----- */
   const wet = t => t === T.WA || t === T.SH, land = (x, y) => { const t = tAt(x, y); return !wet(t) && t !== T.BR && t !== T.RK; }, EX = [.5, .64, .5, .34], EY = [.64, .5, .34, .5];   // the painted bank reaches over the water's edge
   function survey() {
@@ -12828,7 +12855,7 @@ const WFX = (() => {
   function frame(g, vis, v) {
     if (!P) return; try {
       if (warm.length && GT > 4 && VFX.pxHas(warm[0])) warm.shift();
-      moved(); task(); folk(); ships(); things(); if (!v.dun && !v.st && !quiet()) { survey(); ground(g, vis, v); }
+      moved(); task(); folk(); others(); ships(); things(); if (!v.dun && !v.st && !quiet()) { survey(); ground(g, vis, v); }
       for (let i = L.length - 1; i >= 0; i--) { const e = L[i], s = due(e); if (s < 0) { L.splice(i, 1); continue; } if (!s) continue;
         if (e.d < e.x + e.y - .4 && !v.st) drawOne(g, e); else vis.push({ d: v.st ? 1e9 : e.d, p: { draw: () => { if (v.st) g.setTransform(1, 0, 0, 1, -CAM.x, -CAM.y); drawOne(g, e); if (v.st) g.setTransform(1, 0, 0, 1, -v.x, -v.y); } } }); }   // upstairs: in the storey's own frame
     } catch (e) { WFX.err = String(e && e.stack || e); }
@@ -12849,7 +12876,7 @@ const WFX = (() => {
       g.restore(); g.globalAlpha = 1;
     } catch (e) { WFX.err = String(e && e.stack || e); }
   }
-  return { heard, beat, play, trap, built, camp, gleam, standards, frame, after, kindOf, get count() { return L.length; }, get list() { return L; }, err: '' };
+  return { heard, toil, beat, play, trap, built, camp, gleam, standards, frame, after, kindOf, get count() { return L.length; }, get list() { return L; }, err: '' };
 })();
 /* Shardfall dye tub and book panels (UOR-1c, UOR-9b; docs/design/DYE_TUBS_AND_BOOKS.md). The rules are src/dyebooks.js (SF.DYE, SF.BOOK).
    Offline these actions change the character; online src/online.js intercepts the same buttons (owDyeBookAct) and sends item ops
@@ -30399,7 +30426,24 @@ function n3Look(e) {
   return e._n3 = L;
 }
 /* the simulation's state → the 3D clip and frame (visual only) */
+/* another player at work (online): e.toil { w, x, y } is what the server said (combat 'toil', the enter payload's wk); no strokes come,
+   so the page keeps the time, in the rhythm of your own work. The swing here and the chips in src/worldfx.js both read this clock.
+   Walking stops it at once, a little ahead of the server's word. { kind (h3WorkAt's, or null), t0, t1, i } of the stroke now, or null */
+const TOIL_MOVE = { mining: 'mine', lumberjacking: 'chop', fishing: 'fish', blacksmithy: 'anvil' };
+function toilAt(e) {
+  const t = e.toil; if (!t || e.ghost || e.downed) return null;
+  if (e.speed > .3) { t.t0 = GT + .7; return null; }
+  if (t.t0 === undefined) t.t0 = GT + .1; if (GT < t.t0) return null;
+  if (t.turned !== t.t0) {   // face the work
+    t.turned = t.t0; const s = t.w === 'blacksmithy' && STATIONS.find(s => s.k === 'anvil' && Math.hypot(s.x + .5 - e.x, s.y + .5 - e.y) < 3);
+    if (s) faceToward(e, s.x + .5, s.y + .5); else if (t.x !== undefined) faceToward(e, t.x + .5, t.y + .5);
+    if (e.buf) e.turn = [e.sect, e.buf[e.buf.length - 1][3]];   // the server does not know of the turn: src/online.js owInterp keeps it
+  }
+  const kind = TOIL_MOVE[t.w] || null, d = SF.GATHER_TIME[t.w]; if (!d || t.x === undefined) return { kind, t0: t.t0, t1: Infinity, i: 0 };
+  const i = Math.floor((GT - t.t0) / (d + .15)), t0 = t.t0 + i * (d + .15); return { kind, t0, t1: t0 + d, i };   // .15: the server's pause between two strokes (gather.ts GATHER.again)
+}
 function n3Clip(e, L) {
+  e._tool = null;
   const n = c => (HERO3D.clips[c] || { n: 1 }).n, atk = HERO3D.families[L.fam] || 'Bash1h';
   if (e._rideOn && HERO3D.clips.Ride) return e._rideOn;   // in the saddle (src/mounts.js rideSeat)
   if (e.downed) return ['Death', n('Death') - 1];
@@ -30407,11 +30451,7 @@ function n3Clip(e, L) {
   if (e.lunge) return [atk, Math.min(n(atk) - 1, Math.floor(e.lunge * n(atk)))];
   if (e.hitT && GT - e.hitT < .3) return ['Hit', Math.min(n('Hit') - 1, Math.floor((GT - e.hitT) / .3 * n('Hit')))];
   const foe = !!(e.foe || (e.kind === 'mon' && e.target));
-  e._tool = null;
-  if (e.work) {   // another player at a node or the anvil (server's combat 'work' news, src/online.js); walking off ends it
-    const w = e.speed > .3 ? null : h3WorkAt(e.work.kind, e.work.t0, e.work.t1); if (w) { e._tool = w[2]; return [w[0], w[1]]; }
-    if (e.speed > .3 || GT > e.work.t1) e.work = null;
-  }
+  const k = toilAt(e), w = k && h3WorkAt(k.kind, k.t0, k.t1); if (w) { e._tool = w[2]; return [w[0], w[1]]; }   // another player at a node or the anvil
   if (e.speed > .3) { const run = gaitRun(e), c = foe ? (run && HERO3D.clips.WarRun ? 'WarRun' : 'WarWalk') : run ? 'Run' : 'Walk'; return [c, gaitFrame(e, c)]; }   // the cycle follows the ground covered (src/game.js gaitFrame)
   gaitOf(e);   // standing: keep the gait's position current so the first step does not jump
   return foe ? ['WarIdle', h3Loop('WarIdle', e)] : ['Idle', h3Loop('Idle', e)];
@@ -34905,9 +34945,8 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    gather { k: 'stroke', skill, x, y, hit, item, qty, mat, rare, q, shards, shardsLost, broke, full, node, exhausted } when a
    stroke resolves (the next one starts by itself while you stand still), gather { k: 'survey', x, y, gen, id, n, max } and
    gather { k: 'stop', reason? } when it ends; refusals are combat { k: 'refused', what: 'gather', reason }. Everyone in view is told
-   when a node is emptied or comes back: combat { k: 'node', x, y, empty }.
-   Others in view of a worker hear combat { k: 'work', t: nid, w: 'mine'|'chop'|'fish'|'anvil', x, y, wait, dur } as each stroke or piece
-   starts, and { k: 'work', t: nid, w: null } when it ends (never for a hidden worker): for drawing only. Never an item, an amount or a skill value from the client.
+   when a node is emptied or comes back: combat { k: 'node', x, y, empty }; and when somebody near begins, changes or ends work, crafting too: combat { k: 'toil',
+   l: [[nid, skill, x, y] | [nid, craft] | [nid]] } (and wk in a player's actor.enter). Never an item, an amount or a skill value from the client.
    MP-05-04b / MP-05-05b (carving and campfires, docs/server/CAMPING.md): item { op: 'carve', from } carves a creature's remains
    beside you; gather { op: 'camp' } makes camp, lights kindling or cuts it (game.js campUse). The worker hears gather { k: 'start',
    op: 'carve' | 'kindling', x, y, dur, from? }, then gather { k: 'carved', from, mon, items, left } or { k: 'kindling', qty, left },
@@ -36305,7 +36344,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.329","protocol":8,"rules":"78f87aabb5332a041b24e6f609d82b374697ae4b58c7f2d9aaab915a5f609268"};
+const SF_RELEASE = {"build":"0.329","protocol":8,"rules":"58047c0d16839000a79337a863f5429fd1d80ab85a71aa4a7410340d6c334689"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -37728,7 +37767,7 @@ function owResync(w) {   // a resync on the same connection (SF-QA-022): the ser
   const y = w.you; W.acked = y.ack; W.pending = W.pending.filter(i => i.s > y.ack);   // intents the server has not applied yet are replayed on its position
   const ps = { x: y.x, y: y.y, stam: y.stam, sect: y.sect || 0, t: y.t || 0, lastDrain: y.ld ?? -99, sc: y.sc || 0 };
   for (const i of W.pending) SF_MOVEMENT.step(W.world, ps, { x: i.x, y: i.y, want: i.w, sprint: i.r }, W.ctx, SF_COLLISION);
-  W.ps = ps; P.x = ps.x; P.y = ps.y; P.sect = ps.sect; P.stam = ps.stam;
+  W.ps = ps; P.x = ps.x; P.y = ps.y; P.sect = ps.sect; owTurnKeep(); P.stam = ps.stam;
   shipOnSelf(y.sh); owVitals(y); owBar(); refreshHud();
 }
 /* every message sent is also a probe (MP-03-04): the server answers anything within a second (its state keepalive), so a socket
@@ -37757,7 +37796,7 @@ function onlineStep(dt) {
   if (moving && P.task && P.task.online && Math.hypot(W.ps.x - P.task.x0, W.ps.y - P.task.y0) > .5) { log(P.task.label + ' interrupted by movement.'); P.task = null; }   // the server ends it the same way
   if (W.batch.length >= 2 || (W.batch.length && !moving)) { owSend('move', { inputs: W.batch }); W.batch = []; }
   if (r.stair) owStair(r.stair);
-  P.x = W.ps.x; P.y = W.ps.y; P.sect = W.ps.sect; P.stam = W.ps.stam; P.speed = r.speed;
+  P.x = W.ps.x; P.y = W.ps.y; P.sect = W.ps.sect; P.stam = W.ps.stam; P.speed = r.speed; owTurnKeep();
   if (r.moved > 0) { P.movedAt = GT; try { stepSound(r.moved); } catch (e) { } }
   const rt = performance.now() - OW_INTERP_MS; for (const e of W.remotes.values()) { owInterp(e, rt); if ((e.folk || e.guard) && e.lunge) { e.lunge += dt / .2; if (e.lunge >= 1) e.lunge = 0; }   /* MP-04-02f: a townsperson's swing (as npcfight.js) */ if (e.recUntil && GT > e.recUntil) { e.state = 'idle'; e.recUntil = 0; e.impactT = null; } }
   if (P.armed || P.sw) try { SF.swingTick(P.sw, GT, P.stam, wDef(), dexOf(P), maxStamOf(P)); } catch (e) { }   // the server's V1.1 timer (MP-05-02b)
@@ -37796,6 +37835,10 @@ function owStair(st) {
   P.stairT = GT; P.armed = false; P.sel = null; FX.push({ k: 'puff', x: st[2], y: st[3], t0: GT, dur: .5 });
   log((ZONE_NAME[zoneAt(Math.floor(st[2]), Math.floor(st[3]))] || 'You climb out') + '.', '#ffe08a');
 }
+/* turned to your work: the walk's own facing (W.ps.sect) does not know of it and is written back every step, so the turn is kept here
+   until you walk, are turned by a step, or take the combat stance. owTurn is called after faceToward(P, …) */
+function owTurn() { if (ONW && ONW.ps) P.turn = [P.sect, ONW.ps.sect]; }
+function owTurnKeep() { if (!P.turn) return; if (P.speed > .3 || P.war || ONW.ps.sect !== P.turn[1]) P.turn = null; else P.sect = P.turn[0]; }
 function owInterp(e, rt) {
   if (e.kind === 'ship') return shipOnSync(e);   // UOR-6: a ship is where the server last put her
   const b = e.buf; while (b.length > 2 && b[1][0] <= rt) b.shift();
@@ -37804,6 +37847,7 @@ function owInterp(e, rt) {
   if (k > 0 && k < 1 && Math.hypot(c[1] - a[1], c[2] - a[2]) > 8) k = 1;   // a stair taken (MP-04-02e: townsfolk going to bed upstairs): there, not slid across the map
   e.x = a[1] + (c[1] - a[1]) * k; e.y = a[2] + (c[2] - a[2]) * k; e.sect = c[3]; e.speed = rt - b[b.length - 1][0] > 150 ? 0 : c[4];
   if (SHIPV.list.length) { const l = b[b.length - 1]; if (shipOnDeck(l[1], l[2])) { e.x = l[1]; e.y = l[2]; e.sect = l[3]; } }   // UOR-6: on a deck, with her (not drawn in the past while she is not)
+  if (e.turn) { if (e.speed > .3 || e.turn[1] !== b[b.length - 1][3]) e.turn = null; else e.sect = e.turn[0]; }   // turned to its work (src/npc3d.js toilAt) until it walks or the server turns it
 }
 /* tick cost at 200 players (2026-12-19, server SEND_PACE): a busy server may write two ticks' states in one go, so a move is placed by
    the server tick it was made in, not by when it arrived. The clock offset is the quickest arrival seen (arrival less tick × 50 ms):
@@ -37852,7 +37896,7 @@ function owMessage(m) {
       if (typeof p.say === 'string' && p.say) { e.state = 'tele'; e.st = GT; e.atkSt = GT; e.atkRow = e.sect || 0; e.mode = 'melee'; e.recUntil = GT + ((MON[p.type] && MON[p.type].tele) || .6) + 2; try { say(e, p.say); monSound(e, 'idle'); } catch (er) { } }   // MP-04-04c: out of hiding with a shout ('Ambush!'), its blow already winding up (game.js aiMon)
       return;
     }
-    const e = { kind: 'remote', id: 'r' + p.nid, nid: p.nid, characterId: p.characterId, name: p.name, form: OW_FORM(p.form), title: p.title, look: CR.normalizeLook(p.appearance || {}), equip: Object.assign(emptyEquip(), p.equip || {}), ghost: !!p.ghost, gh: !!p.gh, gd: !!p.gd, mount: typeof p.rd === 'string' && MON[p.rd] ? p.rd : null, mountHue: typeof p.rd === 'string' && SF_RAREHUES.ok(p.rd, p.rh) ? p.rh : undefined, g: Number.isSafeInteger(p.g) ? p.g : 0, ga: typeof p.ga === 'string' ? p.ga.slice(0, 4) : '', bs: OW_BS[p.bs] || '', sc: OW_STD_TOWN[p.sc] ? p.sc : '', noto: SF_LAW.LONG[p.noto] || 'innocent',   // MP-08c: guild and abbreviation   // the PvP law: grey or red (docs/design/PVP_LAW.md)
+    const e = { kind: 'remote', id: 'r' + p.nid, nid: p.nid, characterId: p.characterId, name: p.name, form: OW_FORM(p.form), title: p.title, look: CR.normalizeLook(p.appearance || {}), equip: Object.assign(emptyEquip(), p.equip || {}), ghost: !!p.ghost, gh: !!p.gh, gd: !!p.gd, toil: WFX.toil(p.wk), mount: typeof p.rd === 'string' && MON[p.rd] ? p.rd : null, mountHue: typeof p.rd === 'string' && SF_RAREHUES.ok(p.rd, p.rh) ? p.rh : undefined, g: Number.isSafeInteger(p.g) ? p.g : 0, ga: typeof p.ga === 'string' ? p.ga.slice(0, 4) : '', bs: OW_BS[p.bs] || '', sc: OW_STD_TOWN[p.sc] ? p.sc : '', noto: SF_LAW.LONG[p.noto] || 'innocent',   // MP-08c: guild and abbreviation   // the PvP law: grey or red (docs/design/PVP_LAW.md)
       x: p.x, y: p.y, sect: p.sect, speed: p.speed, hp: 1, max: 1, buf: [[now, p.x, p.y, p.sect, p.speed]] };
     W.remotes.set(p.nid, e); ents.push(e); owBar();
   } else if (m.type === 'combat') owCombat(p);
@@ -37984,7 +38028,6 @@ function owGreenhand(p, t, me) {
 function owCombat(p) {
   const W = ONW, a = owEnt(p.a), t = owEnt(p.t), me = t === P, mine = a === P;
   if (p.k === 'hide') { owHideNews(p); return; }   // MP-05-08a
-  if (p.k === 'work') { const e = W.remotes.get(p.t); if (e) { e.work = p.w ? { kind: p.w, t0: GT + (p.wait || 0), t1: GT + (p.wait || 0) + p.dur } : null; if (p.w) { const s = p.w === 'anvil' && STATIONS.find(s => s.k === 'anvil' && Math.hypot(s.x + .5 - e.x, s.y + .5 - e.y) < 3); faceToward(e, s ? s.x + .5 : p.x, s ? s.y + .5 : p.y); } } return; }   // another player at a node or the anvil (src/npc3d.js n3Clip)
   if (p.k === 'lore') { owLoreNews(p); return; }   // MP-05-08d
   if (p.k === 'track') { owTrackNews(p); return; }   // UOR-1e
   if (p.k === 'lock') { owLockNews(p); return; }   // UOR-1e
@@ -38014,6 +38057,7 @@ function owCombat(p) {
   if (p.k === 'road') { roadEvent(p); return; }   // what a robbery left on the cart road (src/roadscene.js)
   if (p.k === 'raid') { if (p.ph === 'strike' && P && Math.hypot(p.x - P.x, p.y - P.y) < 40) log('Bandits burst from cover on the cart road and fall on Tobin!', '#ff8a6a'); return; }   // MP-04-01c (ambStrike)   // MP-04-03: a guard's challenge, a townsperson's cry for the guards
   if (p.k === 'field' || p.k === 'unfield' || p.k === 'gateshut' || p.k === 'fieldhit') { owFieldEvent(p, a, t, me); return; }   // MP-05-06b: the walls and Dispel Field
+  if (p.k === 'toil') { if (Array.isArray(p.l)) for (const r of p.l) { const e = Array.isArray(r) && owEnt(r[0]); if (e && e !== P) e.toil = WFX.toil(r.slice(1)); } return; }   // others at work: what they began or ended; WFX draws the strokes
   if (p.k === 'node') { owNode(p.x, p.y, p.empty ? { n: 0 } : null); return; }
   if (p.k === 'wildcamp') { wildCampEvent(p); return; }   // random camps: what stands near (src/wildcamps.js)
   if (p.k === 'camp') { if (p.ph === 'cleared') log((p.name || 'The camp') + ' falls silent. Nothing will stir here for a good while.', '#ffe08a'); return; }   // MP-04-04a (ecology.js ecoCampCleared)
@@ -39924,9 +39968,9 @@ function owGather(p) {
   const rw = p.skill === 'mining' || p.skill === 'lumberjacking', nm = () => rw ? nodeLabel(n) : n.name;
   if (p.k === 'start') {
     if (p.node) owNode(p.x, p.y, p.node);
-    if (p.op === 'carve' || p.op === 'kindling') { P.task = { kind: 'ow' + p.op, online: true, label: p.op === 'carve' ? 'Carving' : 'Cutting kindling', t0: GT, t1: GT + p.dur, still: true, x0: P.x, y0: P.y }; faceToward(P, p.x + .5, p.y + .5); return; }   // MP-05-04b / MP-05-05b
+    if (p.op === 'carve' || p.op === 'kindling') { P.task = { kind: 'ow' + p.op, online: true, label: p.op === 'carve' ? 'Carving' : 'Cutting kindling', t0: GT, t1: GT + p.dur, still: true, x0: P.x, y0: P.y }; faceToward(P, p.x + .5, p.y + .5); owTurn(); return; }   // MP-05-04b / MP-05-05b
     const label = p.op === 'survey' ? (p.skill === 'mining' ? 'Surveying' : 'Reading the grain') : p.skill === 'forage' ? 'Foraging' : p.skill === 'fishing' && p.tier === SF_DEEPSEA.TIER ? 'Deep-sea fishing' : SF.SKILL[p.skill].n;
-    P.task = { kind: p.op === 'survey' ? 'survey' : 'gather', online: true, node: n, label, t0: GT + (p.wait || 0), t1: GT + (p.wait || 0) + p.dur, still: true, x0: P.x, y0: P.y }; faceToward(P, p.x + .5, p.y + .5);
+    P.task = { kind: p.op === 'survey' ? 'survey' : 'gather', online: true, node: n, label, t0: GT + (p.wait || 0), t1: GT + (p.wait || 0) + p.dur, still: true, x0: P.x, y0: P.y }; faceToward(P, p.x + .5, p.y + .5); owTurn();
     if (p.skill === 'fishing' && p.op !== 'survey') try { snd('fish.cast', { key: 'P' }); } catch (e) { }
     return;
   }

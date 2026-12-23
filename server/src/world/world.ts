@@ -50,6 +50,7 @@ import { UUID } from './ground';
 import { GROUND, goldOf, goldIn, itemMoves, type Ledger, type ItemMove, type Category } from './ledger';
 import { RareFinds } from './rarefinds';
 import { COAT, refuseCoat, coat, bladeVenom, type CoatTask } from './venom';
+import { TOIL_TICKS, toilOf, type Toil } from './toil';
 import { GATHER, EXHAUSTED, isBankDry, Nodes, spotAt, reachOf, refuseStart, refuseSurvey, resolve, survey, type ResourceData, type Spot, type Outcome, type SeaCtx, type DeepNews } from './gather';
 import DS = require('../../../shared/deepsea');   // UOR-6d deep-sea fishing
 import WXR = require('../../../shared/weather');   // UOR-9a: a storm over the angler (the realm's weather from the wall clock)
@@ -170,6 +171,7 @@ export interface Actor {
   movedAt: number; invDirty: boolean;
   /* MP-05-04: a gathering stroke or a survey under way (game.js P.task, still: moving ends it) */
   task?: GatherTask | null;
+  toil: Toil | null;   // the work those in view were last told of (toil.ts)
   /* MP-05-02c: poison being applied to the weapon in hand or to food (game.js P.task 'poison'; still: moving or a blow ends it) */
   coat?: CoatTask | null;
   /* MP-05-06: the spell being prepared or held, and when the hands are ready again (server/src/world/magic.ts) */
@@ -179,7 +181,6 @@ export interface Actor {
   wfx?: any; ccr?: any; rootUntil?: number; pinUntil?: number; wRef?: any;   // pinUntil: a Paralyzing Blow's hold, which a wound does not break (QA III #506)
   /* MP-05-05: a crafting batch or a repair under way (game.js P.batch / the 'repair' task; still: moving or a blow ends it) */
   craft?: CraftBatch | null;
-  shownWork?: boolean;   // others were told this actor is at work (World.showWork)
   /* MP-05-09b: a chest's lock being picked (game.js P.task 'lock', still: moving ends it) */
   pick?: PickTask | null;
   /* MP-05-03b: the hotbar the page last sent (hotbar { slots }); written with the position save, given back in the welcome */
@@ -879,12 +880,12 @@ export class World {
     const a: Actor = { kind: 'player', nid: this.nextNid++, characterId: o.characterId, accountId: o.accountId, realmId: o.realmId, info: o.info,
       s: { x: p.x, y: p.y, sect: p.sect, stam: Math.min(o.stam, o.ctx.stamMax), lastDrain: -99, t: 0, sc: undefined, sl: undefined }, ctx: o.ctx, speed: 0, changed: true,
       inputs: [], lastSeq: -1, credit: 0, acked: -1, viewing: true, known: new Known(), cell: -1, slot: -1, dirty: false, lastSentSelf: null, heldAt: -9,
-      gh: GH.clean(o.greenhand), ghArmed: null, guide: !!o.guide, ch: this.SF && o.ch ? o.ch : null, hp: 0, mana: o.mana ?? 0, ghost: !!o.ghost, ghostAt: this.now, bound: o.bound ?? null, sw: { t: -1e9, ready: true }, armed: 0, war: false, lastCombat: -99, movedAt: -99, invDirty: false, mg: newCasting(),
+      gh: GH.clean(o.greenhand), ghArmed: null, guide: !!o.guide, toil: null, ch: this.SF && o.ch ? o.ch : null, hp: 0, mana: o.mana ?? 0, ghost: !!o.ghost, ghostAt: this.now, bound: o.bound ?? null, sw: { t: -1e9, ready: true }, armed: 0, war: false, lastCombat: -99, movedAt: -99, invDirty: false, mg: newCasting(),
       /* 2026-12-23 (tick cost at 200 players): every field set later on some characters is here from the start, undefined as before, so
          that all characters share one object shape (as creatures do: Population.born): added one by one, in whatever order each
          player's hour went, they gave characters many shapes, and every system read them the slow way. A new
          optional field of Actor goes here too (tests/server/unit/tick-shapes.test.ts) */
-      hidden: undefined, gmHidden: undefined, veil: undefined, noto: undefined, ship: undefined, rootUntil: undefined, pinUntil: undefined, keen: undefined, task: undefined, craft: undefined, pick: undefined, coat: undefined, hiding: undefined, stealing: undefined, shownWork: undefined,
+      hidden: undefined, gmHidden: undefined, veil: undefined, noto: undefined, ship: undefined, rootUntil: undefined, pinUntil: undefined, keen: undefined, task: undefined, craft: undefined, pick: undefined, coat: undefined, hiding: undefined, stealing: undefined,
       wfx: undefined, ccr: undefined, wRef: undefined, quiet: undefined, houseIn: undefined, ghNoted: undefined, hotbar: undefined, locks: undefined, peaceAt: undefined, houseAway: undefined, houseAwayAt: undefined, ignores: undefined, pets: undefined, stabled: undefined,
       spiritUntil: undefined, snooped: undefined, law: undefined, harm: undefined, report: undefined, bwLog: undefined, bwAddr: undefined, doorsLate: undefined, doorsAt: undefined };
     if (a.ch) { stamp(this.SF, allItems(a.ch)); CH_AT.set(a.ch, { a, w: this }); }
@@ -949,7 +950,7 @@ export class World {
      game's items lay in plain sight); a heap of several stays a heap whose contents only those who open it see (MP-03-03) */
   groundOne(r: Remains): [string, number] | null { if (!r.pile || r.ship) return null; const it = this.SF.GROUND.one(r.cont.items); return it ? [it.id, it.qty | 0] : null; }
   creaturePayload(c: Creature) { const pt = c.pet, sm = c.summon; return { kind: 'creature', nid: c.nid, type: c.type, name: c.practice ? c.practice.name : RH.name(c.hue, c.d.n), ...(c.hue ? { hue: c.hue } : {}), ...(c.aloft ? { aloft: true } : {}), x: r3(c.s.x), y: r3(c.s.y), sect: c.s.sect, speed: r3(c.speed), hp: c.hp, max: c.max, ...(pt ? { owner: pt.owner, ownerName: pt.ownerName, order: pt.order, loyal: pt.loyal } : {}), ...(sm ? { summon: sm.sid, wild: sm.wild || undefined, ttl: Math.max(0, Math.round(sm.until - this.now)) } : {}), ...(c.shout ? { say: this.populations.get(c.realmId)?.shoutOf(c) } : {}) }; }   // MP-05-07: a pet says whose; MP-05-06b: a summon which spell; MP-04-04c: an ambusher's shout as it comes out
-  playerPayload(a: Actor) { return { kind: 'player', nid: a.nid, characterId: a.characterId, name: shownName(a.mg as Guise, a.info.name), form: (a.mg as Guise).form ? (a.mg as Guise).form!.type : undefined, body: a.info.body, appearance: shownLook(a.mg as Guise, a.info.appearance), title: a.info.title, town: a.info.town, equip: a.info.equip, x: r3(a.s.x), y: r3(a.s.y), sect: a.s.sect ?? 0, speed: r3(a.speed), ghost: a.ghost, ...(GH.active(a.gh) ? { gh: true } : {}), ...(notoShort(a.noto || 'innocent') ? { noto: notoShort(a.noto || 'innocent') } : {}), ...(a.ch && a.ch.mount ? { rd: a.ch.mount, ...this.rideHue(a) } : {}), ...this.guildTag(a) }; }   // UOR-5c: rd, the kind it rides   // MP-08c: g, ga   // gh: a Greenhand's green name; noto: 'c' grey or 'm' red (absent: blue)
+  playerPayload(a: Actor) { return { kind: 'player', nid: a.nid, characterId: a.characterId, name: shownName(a.mg as Guise, a.info.name), form: (a.mg as Guise).form ? (a.mg as Guise).form!.type : undefined, body: a.info.body, appearance: shownLook(a.mg as Guise, a.info.appearance), title: a.info.title, town: a.info.town, equip: a.info.equip, x: r3(a.s.x), y: r3(a.s.y), sect: a.s.sect ?? 0, speed: r3(a.speed), ghost: a.ghost, ...(GH.active(a.gh) ? { gh: true } : {}), ...(notoShort(a.noto || 'innocent') ? { noto: notoShort(a.noto || 'innocent') } : {}), ...(a.ch && a.ch.mount ? { rd: a.ch.mount, ...this.rideHue(a) } : {}), ...(a.toil ? { wk: a.toil } : {}), ...this.guildTag(a) }; }   // UOR-5c: rd, the kind it rides   // MP-08c: g, ga   // gh: a Greenhand's green name; noto: 'c' grey or 'm' red (absent: blue)
   /* what a character is told of itself in every state. tick cost (200 players, 2026-12-18): built field by field (it is built for every
      viewer every tick) instead of from spread pieces; the same fields in the same order, so the same object and the same text
      (tests/server/unit/crowd.test.ts) */
@@ -999,6 +1000,8 @@ export class World {
       if (this.res && this.SF) { for (const a of this.actors.values()) if (a.task) this.guard('gather', () => this.gatherStep(a), () => { a.task = null; }); if (this.tick % PULSE_TICKS === 0) this.guard('nodes', () => this.refillStep()); if (this.fires.size && this.tick % 4 === 0) this.guard('camps', () => this.campStep()); }
       // 1a''. crafting attempts and repairs finish (MP-05-05)
       if (this.craftOn) for (const a of this.actors.values()) if (a.craft) this.guard('craft', () => this.craftStep(a), () => { a.craft = null; });
+      // 1a''. who began, changed or ended their work: told to those in view (toil.ts)
+      if (this.SF && this.tick % TOIL_TICKS === 6) this.guard('toil', () => this.toilStep());
       // 1a'''. chest locks picked, woken mimics' chests come back (MP-05-09b)
       if (this.chestsOn) { for (const a of this.actors.values()) if (a.pick) this.guard('chests', () => this.pickStep(a), () => { a.pick = null; }); if (this.mimics.size && this.tick % 20 === 0) this.guard('mimics', () => this.mimicStep()); if (this.spentTreasure && this.tick % 20 === 0) this.guard('treasure', () => this.treasureStep()); }
       // 1a'''. used dungeon fixtures come back out of sight, a bowl's daemon is pulled back (MP-05-09d)
@@ -6179,16 +6182,26 @@ export class World {
     a.task = { op, spot: s, realm: a.realmId, t1: this.now + wait + dur, x0: a.s.x, y0: a.s.y };
     const st = s.skill === 'fishing' ? null : this.nodesOf(a.realmId)!.peek(s.x, s.y);
     this.sink(a, 'gather', Object.assign({ k: 'start', op, skill: s.skill, x: s.x, y: s.y, tier: s.tier, wait, dur }, st ? { node: { gen: st.gen, n: st.n, max: st.max } } : {}));
-    this.showWork(a, op !== 'gather' ? null : s.skill === 'mining' ? 'mine' : s.skill === 'lumberjacking' ? 'chop' : s.skill === 'fishing' ? 'fish' : null, s.x + .5, s.y + .5, wait, dur);
   }
-  /* what others see of somebody's work (the client draws the swing and the tool, src/npc3d.js n3Clip): only while the worker can be seen */
-  private showWork(a: Actor, w: 'mine' | 'chop' | 'fish' | 'anvil' | null, x: number, y: number, wait: number, dur: number) {
-    if (w && (a.hidden || a.gmHidden)) w = null;
-    if (!w && !a.shownWork) return;
-    a.shownWork = !!w;
-    this.event(a.realmId, a.s.x, a.s.y, w ? { k: 'work', t: a.nid, w, x, y, wait, dur } : { k: 'work', t: a.nid, w: null });
+  /* Everyone in view learns when somebody's work begins, changes or ends: combat { k: 'toil', l: [[nid, skill, x, y] | [nid, craft] |
+     [nid]] }, one message a viewer. Whoever comes into view later is told by the enter payload (wk). A hidden worker is known to nobody. */
+  private toilNews: Actor[] = [];
+  private toilStep() {
+    const news = this.toilNews; news.length = 0;
+    for (const a of this.actors.values()) {
+      const t = toilOf(a, this.SF, a.toil); if (t === a.toil) continue;
+      a.toil = t; if (!a.hidden) news.push(a);
+    }
+    if (!news.length) return;
+    const rows = news.map(a => a.toil ? [a.nid, ...a.toil] : [a.nid]);
+    for (const v of this.actors.values()) {
+      if (!v.viewing) continue; let l: (string | number)[][] | null = null;
+      for (let i = 0; i < news.length; i++) if (news[i] !== v && v.known.has(news[i])) (l || (l = [])).push(rows[i]);
+      if (l) this.sink(v, 'combat', { k: 'toil', l });
+    }
+    news.length = 0;
   }
-  private endTask(a: Actor, why: string | null) { a.task = null; this.showWork(a, null, 0, 0, 0, 0); this.sink(a, 'gather', why ? { k: 'stop', reason: why } : { k: 'stop' }); }
+  private endTask(a: Actor, why: string | null) { a.task = null; this.sink(a, 'gather', why ? { k: 'stop', reason: why } : { k: 'stop' }); }
   private gatherStep(a: Actor) {
     const t = a.task!; if (a.ghost || !a.ch || a.realmId !== t.realm) return this.endTask(a, null);
     if (Math.hypot(a.s.x - t.x0, a.s.y - t.y0) > GATHER.still) return this.endTask(a, null);   // still: walking half a tile away ends it (game.js task.still)
@@ -6497,10 +6510,9 @@ export class World {
     if (a.task) this.endTask(a, null);   // one task at a time: a batch replaces a stroke (game.js startCraft)
     const prev = a.craft;
     a.craft = Object.assign({}, b, { realm: a.realmId, t0: prev && wait ? prev.t0 : this.now, t1: this.now + wait + dur, x0: prev && wait ? prev.x0 : a.s.x, y0: prev && wait ? prev.y0 : a.s.y });
-    this.showWork(a, b.op === 'make' && this.SF.RECIPE[b.rid]?.station === 'anvil' ? 'anvil' : null, a.s.x, a.s.y, wait, dur);
     this.sink(a, 'craft', Object.assign({ k: 'start', op: b.op, left: b.left, made: b.made, wait, dur }, b.op === 'make' ? { rid: b.rid, mat: b.mat, sec: b.sec } : { item: b.item }));
   }
-  private endCraft(a: Actor, why: string | null) { a.craft = null; this.showWork(a, null, 0, 0, 0, 0); this.sink(a, 'craft', why ? { k: 'stop', reason: why } : { k: 'stop' }); }
+  private endCraft(a: Actor, why: string | null) { a.craft = null; this.sink(a, 'craft', why ? { k: 'stop', reason: why } : { k: 'stop' }); }
   private craftStep(a: Actor) {
     const b = a.craft!; if (a.ghost || !a.ch || a.realmId !== b.realm) return this.endCraft(a, null);
     if (Math.hypot(a.s.x - b.x0, a.s.y - b.y0) > CRAFT.still) return this.endCraft(a, 'You moved, so the work stops.');

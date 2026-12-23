@@ -8,6 +8,13 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 
 Working at a node or an anvil now moves the body, and others see it online. Mining and fishing use new motions (Kimodo), chopping uses Quaternius `TreeChopping_Loop` (CC0), and the anvil uses the war hammer swing the game already had. The tool takes the weapon's place while you work, the shield is put away, every armour layer is drawn, and the blow lands as the chips fly. There is a new fishing rod model. Sources, licences and how to re-render: `assets/art/motion/work-moves/README.md`, `tools/art-pipeline/build_work_moves.py`.
 
+## vNEXT — You see other players at work
+
+Online, another player's mining, chopping, foraging, fishing and crafting moves the body and throws the same chips, splashes and
+sparks as your own, both on one clock (`src/npc3d.js` `toilAt`). The server sends no strokes: twice a second it tells those in view who began, changed or ended their work
+(`server/src/world/toil.ts`, `docs/server/GATHERING.md` "Seen at work"), never the recipe or the result, and nobody hears of a hidden
+worker. With 200 bots, 120 of them working, the tick was 7.3 ms on average without it and 7.1 to 7.2 ms with it (one-minute windows).
+
 ## vNEXT — Practice creatures give nothing, and the bank lesson wants real gold
 
 From Codex's gameplay QA of v0.328 (2026-12-23), offline and online alike.

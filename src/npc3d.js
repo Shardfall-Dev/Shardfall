@@ -81,7 +81,24 @@ function n3Look(e) {
   return e._n3 = L;
 }
 /* the simulation's state → the 3D clip and frame (visual only) */
+/* another player at work (online): e.toil { w, x, y } is what the server said (combat 'toil', the enter payload's wk); no strokes come,
+   so the page keeps the time, in the rhythm of your own work. The swing here and the chips in src/worldfx.js both read this clock.
+   Walking stops it at once, a little ahead of the server's word. { kind (h3WorkAt's, or null), t0, t1, i } of the stroke now, or null */
+const TOIL_MOVE = { mining: 'mine', lumberjacking: 'chop', fishing: 'fish', blacksmithy: 'anvil' };
+function toilAt(e) {
+  const t = e.toil; if (!t || e.ghost || e.downed) return null;
+  if (e.speed > .3) { t.t0 = GT + .7; return null; }
+  if (t.t0 === undefined) t.t0 = GT + .1; if (GT < t.t0) return null;
+  if (t.turned !== t.t0) {   // face the work
+    t.turned = t.t0; const s = t.w === 'blacksmithy' && STATIONS.find(s => s.k === 'anvil' && Math.hypot(s.x + .5 - e.x, s.y + .5 - e.y) < 3);
+    if (s) faceToward(e, s.x + .5, s.y + .5); else if (t.x !== undefined) faceToward(e, t.x + .5, t.y + .5);
+    if (e.buf) e.turn = [e.sect, e.buf[e.buf.length - 1][3]];   // the server does not know of the turn: src/online.js owInterp keeps it
+  }
+  const kind = TOIL_MOVE[t.w] || null, d = SF.GATHER_TIME[t.w]; if (!d || t.x === undefined) return { kind, t0: t.t0, t1: Infinity, i: 0 };
+  const i = Math.floor((GT - t.t0) / (d + .15)), t0 = t.t0 + i * (d + .15); return { kind, t0, t1: t0 + d, i };   // .15: the server's pause between two strokes (gather.ts GATHER.again)
+}
 function n3Clip(e, L) {
+  e._tool = null;
   const n = c => (HERO3D.clips[c] || { n: 1 }).n, atk = HERO3D.families[L.fam] || 'Bash1h';
   if (e._rideOn && HERO3D.clips.Ride) return e._rideOn;   // in the saddle (src/mounts.js rideSeat)
   if (e.downed) return ['Death', n('Death') - 1];
@@ -89,11 +106,7 @@ function n3Clip(e, L) {
   if (e.lunge) return [atk, Math.min(n(atk) - 1, Math.floor(e.lunge * n(atk)))];
   if (e.hitT && GT - e.hitT < .3) return ['Hit', Math.min(n('Hit') - 1, Math.floor((GT - e.hitT) / .3 * n('Hit')))];
   const foe = !!(e.foe || (e.kind === 'mon' && e.target));
-  e._tool = null;
-  if (e.work) {   // another player at a node or the anvil (server's combat 'work' news, src/online.js); walking off ends it
-    const w = e.speed > .3 ? null : h3WorkAt(e.work.kind, e.work.t0, e.work.t1); if (w) { e._tool = w[2]; return [w[0], w[1]]; }
-    if (e.speed > .3 || GT > e.work.t1) e.work = null;
-  }
+  const k = toilAt(e), w = k && h3WorkAt(k.kind, k.t0, k.t1); if (w) { e._tool = w[2]; return [w[0], w[1]]; }   // another player at a node or the anvil
   if (e.speed > .3) { const run = gaitRun(e), c = foe ? (run && HERO3D.clips.WarRun ? 'WarRun' : 'WarWalk') : run ? 'Run' : 'Walk'; return [c, gaitFrame(e, c)]; }   // the cycle follows the ground covered (src/game.js gaitFrame)
   gaitOf(e);   // standing: keep the gait's position current so the first step does not jump
   return foe ? ['WarIdle', h3Loop('WarIdle', e)] : ['Idle', h3Loop('Idle', e)];
