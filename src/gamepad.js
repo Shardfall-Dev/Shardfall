@@ -36,7 +36,7 @@ function gpSend(key, type) {   // a key through the page's own listeners (body t
 /* the window the highlight lives in: the topmost open one, or the title / character screens before you are in the world */
 function gpScope() {
   const vis = el => el && !el.hidden && el.getClientRects().length > 0;   // fixed windows have no offsetParent
-  for (const id of ['owend', 'ipop', 'ctxm']) { const el = document.getElementById(id); if (vis(el)) return el; }
+  for (const id of ['owend', 'owline', 'ipop', 'ctxm']) { const el = document.getElementById(id); if (vis(el)) return el; }
   const top = typeof winTop === 'function' ? winTop() : null; if (top && vis(document.getElementById(top))) return document.getElementById(top);
   for (const id of ['menuScr', 'panel', 'eqwin']) { const el = document.getElementById(id); if (vis(el)) return el; }
   { const el = document.getElementById('hdbar'); if (typeof DEC !== 'undefined' && DEC.on && vis(el)) return el; }   // SBX-1c: the house decorator's bar, while it is open (B closes it)
@@ -60,7 +60,7 @@ function gpRefind(scope) {
 /* windows that take the pad on their own when they open (a pad cannot point): everything with buttons to press, except the pure readers */
 const GP_NOAUTO = new Set(['bag', 'skills', 'log', 'help', 'helppage', 'spells', 'keys', 'journal', 'abilities', 'names', 'skview']);
 function gpAuto(scope) {
-  if (scope.id === 'owend') return scope.querySelector('button');   // Disconnected: one button, and A presses it
+  if (scope.id === 'owend' || scope.id === 'owline') return scope.querySelector('button');   // Disconnected: one button, and A presses it
   if (scope.id !== 'panel' || GP_NOAUTO.has(scope.dataset.kind) || performance.now() - GP.lastIn > 10000) return null;
   const list = gpTargets(scope).filter(el => el.dataset.a !== 'close'); if (!list.length) return null;
   const ac = list.filter(el => el.classList.contains('ac') && !el.closest('.seg,.tabs')); const pool = ac.length && scope.dataset.kind === 'loot' ? ac : list;   // a loot window opens on Take all, the rest on their first button

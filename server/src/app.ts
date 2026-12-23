@@ -26,6 +26,7 @@ import { loadResources } from './world/gather';
 import { loadTownsfolk } from './world/townsfolk';
 import { loadPopulation, worldClock } from './world/creatures';
 import { Gateway } from './realtime/gateway';
+import { registerLineRoutes } from './realtime/line';
 import { Living } from './world/living';
 import { PgWorldStore } from './world/store';
 import { PgHouseStore, loadHousingMask } from './world/housing';   // MP-08h-02
@@ -182,6 +183,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   const guides = new GuideBook(db); gateway.attachGuides(guides);   // UOR-9c: Greenhand guides
   registerGmRoutes(app, cfg, db, sessions, guards, gateway, () => living ? [...living.realms.keys()] : [], pages, guides);
   gateway.register(app);
+  registerLineRoutes(app, cfg, guards, gateway);   // the waiting line of a full realm
 
   /* liveness (v0.81): also false when the world tick has stalled for 5 s, so a host's health check restarts a frozen world.
      Before the world starts (tests that never start it) lastTickAt is 0 and only the process is reported. */
