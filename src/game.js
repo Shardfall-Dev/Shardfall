@@ -3614,10 +3614,13 @@ function drawGroundItem(g, e, x, y, it) {
 }
 function drawPile(g, e, x, y) {   // a ground pile (kind corpse, pile): a small crate and a sack with a glint while it holds anything
   { const one = groundOne(e); if (one && drawGroundItem(g, e, x, y, one)) return; }   // one thing lies there: drawn as itself
-  const px = (a, b, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x + a), Math.round(y + b), w, h); };
-  g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(x, y + 1, 14, 5, 0, 0, 7); g.fill();
-  px(-11, -10, 12, 10, '#7a5430'); px(-11, -12, 12, 2, '#9a6c3c'); px(-11, -6, 12, 1, '#4e341c'); px(-6, -12, 2, 12, '#4e341c');
-  g.fillStyle = '#b89a68'; g.beginPath(); g.ellipse(x + 5, y - 5, 7, 6, 0, 0, 7); g.fill(); px(3, -13, 4, 3, '#8a7048'); px(2, -11, 6, 1, '#5a4428');
+  if (ENV_SPR.rm_heap) envDraw(g, 'rm_heap', e.x, e.y);
+  else {
+    const px = (a, b, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x + a), Math.round(y + b), w, h); };
+    g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(x, y + 1, 14, 5, 0, 0, 7); g.fill();
+    px(-11, -10, 12, 10, '#7a5430'); px(-11, -12, 12, 2, '#9a6c3c'); px(-11, -6, 12, 1, '#4e341c'); px(-6, -12, 2, 12, '#4e341c');
+    g.fillStyle = '#b89a68'; g.beginPath(); g.ellipse(x + 5, y - 5, 7, 6, 0, 0, 7); g.fill(); px(3, -13, 4, 3, '#8a7048'); px(2, -11, 6, 1, '#5a4428');
+  }
   const full = (e.cont && e.cont.items && e.cont.items.length) || e.full;
   if (full) { const tw = (Math.sin(GT * 5 + e.x) + 1) / 2; g.fillStyle = `rgba(255,224,120,${.4 + .6 * tw})`; g.fillRect(Math.round(x - 3), Math.round(y - 15), 2, 2); }
 }
