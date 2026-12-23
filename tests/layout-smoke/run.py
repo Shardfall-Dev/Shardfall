@@ -28,12 +28,9 @@ STATE = """() => {
 def meets(a, b): return a['l'] < b['r'] and b['l'] < a['r'] and a['t'] < b['b'] and b['t'] < a['b']
 def judge(pg, tag):
   s = pg.evaluate(STATE); w = s['wins']; names = list(w)
-  side = s['vh'] < 520 and s['vw'] > s['vh']   # a sideways phone (owner, 2026-12-23): a window leaves the left, where the walking thumb is, even over the minimap or Attack
-  if side and len(names) == 1: check(w[names[0]]['l'] >= s['vw'] * .4, f'{tag}: {names[0]} leaves the walking side free', w[names[0]])
   for i, a in enumerate(names):
-    if side: pass
-    elif len(names) == 1 or (s['vh'] >= 520 and s['hh'] == 1): check(not meets(w[a], s['player']), f'{tag}: {a} is clear of the player', w[a])   # a landscape phone with both gear windows open keeps them side by side and may cover the player
-    for k in () if side else ('topr', 'act'): check(k not in s or not meets(w[a], s[k]), f'{tag}: {a} is clear of {k}', [w[a], s.get(k)])
+    if len(names) == 1 or (s['vh'] >= 520 and s['hh'] == 1): check(not meets(w[a], s['player']), f'{tag}: {a} is clear of the player', w[a])   # a landscape phone with both gear windows open keeps them side by side and may cover the player
+    for k in ('topr', 'act'): check(k not in s or not meets(w[a], s[k]), f'{tag}: {a} is clear of {k}', [w[a], s.get(k)])
     check(w[a]['l'] >= -1 and w[a]['t'] >= -1 and w[a]['r'] <= s['vw'] + 1 and w[a]['b'] <= s['vh'] + 1, f'{tag}: {a} is on the screen', w[a])
     for b in names[i + 1:]: check(not meets(w[a], w[b]), f'{tag}: {a} and {b} do not overlap', [w[a], w[b]])
   check(not s['closeOut'], f'{tag}: every close button is on the screen', s['closeOut'])

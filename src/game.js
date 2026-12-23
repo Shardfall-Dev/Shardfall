@@ -5684,13 +5684,22 @@ function tapWorld(sx, sy) {
 let PT = null;
 cv.addEventListener('pointerdown', e => {
   if (e.pointerType === 'mouse' && e.button === 2) { e.preventDefault(); if (!P || CHAT.open) return; RMB.on = true; RMB.x = e.clientX; RMB.y = e.clientY; try { cv.setPointerCapture(e.pointerId); } catch (_) { } return; }   // right button: UO mouse walking, never a tap
-  if (!P || PT) return; const leftZone = SETTINGS.mirror ? e.clientX > VW * .55 : e.clientX < VW * .45;
+  if (!P || PT) return; const leftZone = (SETTINGS.mirror ? e.clientX > VW * .55 : e.clientX < VW * .45) || (e.pointerType !== 'mouse' && phoneUI() && !!(PANEL || SETTINGS.eqOpen));   // a phone with a window open: a drag on any free ground walks, whichever side
   PT = { id: e.pointerId, x: e.clientX, y: e.clientY, joy: leftZone, moved: false }; if (leftZone) { JOY.x0 = e.clientX; JOY.y0 = e.clientY; JOY.x = e.clientX; JOY.y = e.clientY; }
   try { cv.setPointerCapture(e.pointerId); } catch (_) { } e.preventDefault();
 });
 cv.addEventListener('pointermove', e => { if (!PT || e.pointerId !== PT.id) return; if (PT.joy) { JOY.x = e.clientX; JOY.y = e.clientY; if (!PT.moved && Math.hypot(e.clientX - PT.x, e.clientY - PT.y) > 10) { PT.moved = true; JOY.on = true; } } else if (AIM) { const w = screenToWorld(e.clientX, e.clientY); AIM.pt = { x: w.x, y: w.y }; } });
 const pend = e => { if (!PT || e.pointerId !== PT.id) return; if (!PT.moved) tapWorld(PT.x, PT.y); PT = null; JOY.on = false; JOY.sprint = false; refreshHud(); };
 cv.addEventListener('pointerup', pend); cv.addEventListener('pointercancel', () => { PT = null; JOY.on = false; });
+/* a phone: the paper doll lies where the walking thumb is, so a drag that starts on its figure or bare parts is the stick too (its
+   slots, buttons and title bar keep their own touches) */
+document.addEventListener('pointerdown', e => {
+  if (!P || PT || e.pointerType === 'mouse' || !phoneUI() || !e.target.closest('#eqwin') || e.target.closest('button,[data-a],.eqs,.eqh,input,summary,.eqdet')) return;
+  PT = { id: e.pointerId, x: e.clientX, y: e.clientY, joy: true, moved: false, doll: true }; JOY.x0 = JOY.x = e.clientX; JOY.y0 = JOY.y = e.clientY;
+  e.preventDefault();
+});
+document.addEventListener('pointermove', e => { if (!PT || !PT.doll || e.pointerId !== PT.id) return; JOY.x = e.clientX; JOY.y = e.clientY; if (!PT.moved && Math.hypot(e.clientX - PT.x, e.clientY - PT.y) > 10) { PT.moved = true; JOY.on = true; } });
+for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, e => { if (PT && PT.doll && e.pointerId === PT.id) { PT = null; JOY.on = false; JOY.sprint = false; } });
 /* the right button walks for as long as it is held, wherever the pointer goes; any release (or losing the window) stops; the browser menu never opens over the world */
 addEventListener('pointermove', e => { if (!RMB.on || e.pointerType !== 'mouse') return; RMB.x = e.clientX; RMB.y = e.clientY; if (!(e.buttons & 2)) RMB.on = false; }, true);
 addEventListener('pointerup', e => { if (e.pointerType === 'mouse' && (e.button === 2 || !(e.buttons & 2))) RMB.on = false; }, true);
