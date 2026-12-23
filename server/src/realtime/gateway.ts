@@ -122,7 +122,7 @@ export function encodeState(payload: { moves?: unknown[] } & Record<string, unkn
 /* MP-02-03: value commands waiting behind an unconfirmed one (per character); request ids remembered per character, and for
    how long; how soon a failed item write is tried again (doubling up to the cap) */
 export const HOUSE_PASS = { everyMs: 3_600_000, firstMs: 60_000 };   // MP-08h-05: the houses' upkeep pass, hourly (design 7.1)
-export const VALUE = { maxWaiting: 8, rememberIds: 64, rememberMs: 10 * 60_000, retryMs: 1000, retryMaxMs: 15_000,
+export const VALUE = { maxWaiting: 8, rememberIds: 64, rememberMs: 10 * 60_000, retryMs: 1000, retryMaxMs: 15_000, behindMs: 120_000,   // behindMs (PL-05-06): a character unsaved this long is told to the realm watch
   retryKeyMin: 16 };   // a request id this long (a UUID, a random token) is a retry key, remembered across reconnects; shorter ids are per-connection labels
 const SAVING = 'The server is still saving your last change. Try again in a moment.';
 type Outcome = 'queued' | 'pending' | 'saved' | 'unsaved';
@@ -206,7 +206,7 @@ export class Gateway implements PageWorld, GuideWorld {
     this.fenced = true;
     if (this.saver) clearInterval(this.saver); this.saver = null; this.stopHousePass();
     if (this.retryTimer) { clearTimeout(this.retryTimer); this.retryTimer = null; }
-    this.unsaved.clear();
+    this.unsaved.clear(); this.failingSince.clear();
     this.log.fatal({ connections: this.conns.size, present: this.presence.size }, why || 'realm taken over by another server process: closing every connection and saving nothing more');
     for (const c of [...this.conns]) this.refuseFenced(c);
   }
@@ -350,6 +350,9 @@ export class Gateway implements PageWorld, GuideWorld {
     if (this.living) this.living.holdGround(a.realmId, a.characterId, on);
   }
   private gone(a: Actor) { return this.world.actors.get(a.characterId) !== a; }
+  /* PL-05-06: since when each character's items, or its position, have been failing to save (gone once a write of it commits) */
+  private failingSince = new Map<string, number>();
+  private failing(id: string, what: 'items' | 'pos', bad: boolean) { const k = what + ' ' + id; if (!bad) this.failingSince.delete(k); else if (!this.failingSince.has(k)) this.failingSince.set(k, Date.now()); }
   private mark(a: Actor, what: 'items' | 'pos', bad: boolean) {
     let u = this.unsaved.get(a.characterId);
     if (bad) { if (!u || u.a !== a) this.unsaved.set(a.characterId, u = { a, items: false, pos: false }); u[what] = true; return; }
@@ -430,7 +433,7 @@ export class Gateway implements PageWorld, GuideWorld {
           this.world.houseRefused(e.houseId, a); this.log.warn({ character: id, house: e.houseId }, 'a house was refused: the account already owns one');
           if (!this.gone(a)) { void this.saveItems(a); return; }
         }
-        for (const x of b ? [a, b] : [a]) { if (this.gone(x)) this.mark(x, 'items', true); else x.invDirty = true; }
+        for (const x of b ? [a, b] : [a]) { this.failing(x.characterId, 'items', true); if (this.gone(x)) this.mark(x, 'items', true); else x.invDirty = true; }
         this.itemWriteFailed(); this.log.error({ err: e.message, character: id, with: b ? b.characterId : undefined }, b ? 'saving a trade failed' : 'saving items failed');
       },
       () => {
@@ -673,7 +676,7 @@ export class Gateway implements PageWorld, GuideWorld {
   private lastCommit = new Map<string, number>();
   private committedAfter(id: string, seq: number) { return (this.lastCommit.get(id) ?? 0) > seq; }
   private itemsCommitted(id: string, stamp: number) {
-    this.lastCommit.set(id, Math.max(stamp, this.lastCommit.get(id) ?? 0));
+    this.failing(id, 'items', false); this.lastCommit.set(id, Math.max(stamp, this.lastCommit.get(id) ?? 0));
     this.retryDelay = VALUE.retryMs;   // the database answers again
     const v = this.values.get(id); if (!v || !v.failed) return;
     v.failed = false;
@@ -683,7 +686,11 @@ export class Gateway implements PageWorld, GuideWorld {
   /* MP-02-03 degraded mode: characters whose item write failed and is not in yet (their item and counter commands wait) */
   degraded() {
     let waiting = 0; for (const v of this.values.values()) if (v.failed) waiting++;
-    return { characters: waiting, unsavedGone: this.unsaved.size, retrying: !!this.retryTimer, inTransit: this.world.settling.size, degraded: waiting > 0 || this.unsaved.size > 0 };
+    let first = Infinity; for (const t of this.failingSince.values()) if (t < first) first = t;
+    const oldestMs = first === Infinity ? 0 : Math.max(0, Date.now() - first), world = this.living ? this.living.behind() : null;
+    return { characters: waiting, unsavedGone: this.unsaved.size, retrying: !!this.retryTimer, inTransit: this.world.settling.size,
+      oldestMs, world, behind: oldestMs > VALUE.behindMs || !!world?.behind,   // PL-05-06: behind is what the realm watch raises an alert on
+      degraded: waiting > 0 || this.unsaved.size > 0 || !!world?.behind };
   }
   /* forget remembered request ids after a while (the periodic save) */
   private sweepValues() {
@@ -715,8 +722,8 @@ export class Gateway implements PageWorld, GuideWorld {
     const itemsBehind = (a: Actor) => this.links.has(a.characterId) || (this.itemJobs.get(a.characterId) || 0) > 0 ||   /* UOR-3g: a trader whose pair write is still owed: its pet rows go only with that write */ (this.gone(a) ? !!this.unsaved.get(a.characterId)?.items && this.unsaved.get(a.characterId)!.a === a : a.invDirty);
     return this.queue(list.map(a => a.characterId), () => this.fenced ? Promise.reject(new Error('this process stopped saving')) : this.chars.savePositions(JSON.parse(JSON.stringify(list.map(a => ({ id: a.characterId, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, town: a.info.town, stam: a.s.stam, hotbar: a.hotbar, ignores: a.ignores, law: a.ch ? this.world.lawRow(a) : undefined, pets: a.ch && itemsBehind(a) ? undefined : this.world.savedPets(a), greenhand: a.gh,   // UOR-5a: while an item write is pending, the pet rows go with it
       combat: a.ch && !itemsBehind(a) ? this.progressOf(a) : undefined })))), fence),
-      e => { if (this.refusedWrite(e, realmId)) return; for (const a of list) { if (this.gone(a)) this.mark(a, 'pos', true); else a.dirty = true; } this.log.error({ err: e.message }, 'saving positions failed'); },
-      () => { for (const a of list) this.mark(a, 'pos', false); });
+      e => { if (this.refusedWrite(e, realmId)) return; for (const a of list) { this.failing(a.characterId, 'pos', true); if (this.gone(a)) this.mark(a, 'pos', true); else a.dirty = true; } this.log.error({ err: e.message }, 'saving positions failed'); },
+      () => { for (const a of list) { this.failing(a.characterId, 'pos', false); this.mark(a, 'pos', false); } });
   }
   /* retry the writes that failed for characters no longer in the world */
   private retryUnsaved(only?: string) {

@@ -32,6 +32,10 @@ for entry in "${realms[@]}"; do
   if [ "$hcode" != 200 ]; then problems+=("/api/health answered $hcode: $(echo "$health" | head -c 200)"); fi
   get "$url/api/ready"; ready="$body"; rcode=$code
   if [ "$rcode" != 200 ]; then problems+=("/api/ready answered $rcode: $(echo "$ready" | jq -c '{db,auth,saving}' 2>/dev/null | head -c 200)"); fi
+  # PL-05-06: saving that has fallen behind (Gateway.degraded, Living.behind); an older server has no such field
+  if [ "$(echo "$ready" | jq -r '.saving.behind // false' 2>/dev/null)" = true ]; then
+    problems+=("saving is behind: $(echo "$ready" | jq -r '"world \((.saving.world.sinceWholeMs // 0) / 1000 | floor) s since a whole save, oldest character \((.saving.oldestMs // 0) / 1000 | floor) s"' 2>/dev/null). See docs/server/RUNBOOKS.md section 5.")
+  fi
   errs=$(echo "$health" | jq -r '.errors // 0' 2>/dev/null || echo 0)
   players=$(echo "$ready" | jq -r '.realtime.inWorld // "?"' 2>/dev/null || echo '?')
   line="$name: health $hcode, ready $rcode, world errors $errs, in world $players"

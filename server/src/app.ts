@@ -202,7 +202,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   app.get('/api/ready', { config: { rateLimit: false } }, async (req, reply) => {
     const out: Record<string, unknown> = Object.assign({}, await probeNow(req.log));
     out.realtime = gateway.stats(); out.world = world.stats; out.living = living ? living.info() : null;
-    out.saving = gateway.degraded();
+    out.saving = gateway.degraded();   // PL-05-06: .behind is what the realm watch raises an alert on (RUNBOOKS.md section 5)
     out.ledger = ledger ? ledger.info() : null;   // MP-02-04: journal rows recorded, written, waiting   // MP-02-03: characters whose item write failed and is being retried (their item and counter commands wait)
     return reply.code(out.db && out.auth ? 200 : 503).send(out);
   });

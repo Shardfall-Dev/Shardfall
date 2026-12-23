@@ -114,7 +114,7 @@ the server tells connected clients it is restarting (`kicked: server_restart`) a
   `.github/workflows/backup.yml` runs it daily, encrypted with age, to Cloudflare R2, and drills a restore of the newest
   copy monthly (`server/deploy/backup-offsite.sh`; switched on in LAUNCH.md step 6). Supabase Pro's own daily
   backups (7 days) are a second copy; Supabase Auth users are backed up with the project, not by this tool.
-  Incidents (database down, dupe, leaked secret, split brain): [RUNBOOKS.md](RUNBOOKS.md).
+  Incidents (database down, dupe, leaked secret, split brain, saving behind): [RUNBOOKS.md](RUNBOOKS.md).
 - **Metrics**: `/api/ready` reports database / Auth reachability, open connections, present characters, takeovers,
   reconnects, refused messages, world ticks and tick overruns. Fly's dashboard shows request rates and memory; logs are JSON
   (pino) with request ids and no secrets.
