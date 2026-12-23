@@ -9,7 +9,7 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 - **Every creature has a voice** (`src/worldsound.js`): it calls, strikes and dies as its own kind, bigger ones deeper; wolves howl at night, cattle, sheep, horses and deer call. Most kinds shared one warning cue and died in silence.
 - **Online blows are heard:** a blow that lands, a parry, other players' swings and spells leaving the hand, a creature's death. Only your own swing used to sound.
 - New takes for weapon swings, blows, bows, footsteps (and snow under the Hearthwake cover), gathering, crafting, doors, chests and coins; an arrow lands and a spent tree falls. Repeated sounds vary a little in pitch.
-- Nineteen spells that shared one soft release have a sound that fits them. Rain, thunder, crickets, birds, shore, owls and frogs come from recorded material instead of being made in code.
+- 23 spells that shared one soft release have a sound that fits them. Rain, thunder, crickets, birds, shore, owls and frogs come from recorded material instead of being made in code.
 - Fixed: ship planks, the Wyrmhold cage and two buttons asked for sounds that did not exist. `tests/sfx-smoke/run.py` now fails on such a name and on a creature without a voice.
 - Sound pack v1.2.0. Sources and licences: `docs/audio/SOURCES.md`; every sound: `docs/audio/SOUND_LIST.md`.
 
