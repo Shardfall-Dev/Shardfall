@@ -17,7 +17,7 @@ function hold() {
   h.on = true; return { h, moving, lost };
 }
 const taker = { npc: 'outlaw', name: 'Outlaw', outlaw: true, x: 10, y: 10, reach: 3 };
-const no = { ok: false, why: 'refused' } as Receipt, yes = { ok: true } as Receipt;
+const no = { ok: false, why: 'refused' } as Receipt, laid = (...sids: string[]) => ({ ok: true, items: sids.map(s => [s, 'dagger', 1, {}]) } as unknown as Receipt);
 const where = (sid: string, bodies: any[], h: NpcHold) => bodies.filter(b => b.cont.items.some((i: any) => i.sid === sid)).map(b => b.id).concat(h.list('realm', 'outlaw').some(i => i.sid === sid) ? ['outlaw'] : []);
 
 for (const other of [true, false]) for (const together of [true, false])
@@ -26,9 +26,17 @@ for (const other of [true, false]) for (const together of [true, false])
     if (other) h.load('realm', { holds: { outlaw: [['X', 'dagger', 1, {}]] } } as any);
     h.take(first, taker, [first.cont.items[0]], () => {}); assert.deepEqual(where('Y', [first, end], h), ['outlaw']);
     h.died('outlaw', end); const line = h.waiting('realm').slice() as Pending[]; assert.deepEqual(line.map(p => p.k), ['take', 'drop']);
-    const dropped = other ? yes : no;   // the database had nothing to lay down when the take was all there was
+    const dropped = other ? laid('X') : no;   // the database had nothing to lay down when the take was all there was
     if (together) h.answered('realm', line, [no, dropped]); else { h.answered('realm', line.slice(0, 1), [no]); h.answered('realm', line.slice(1), [dropped]); }
     assert.deepEqual(where('Y', [first, end], h), ['first']); assert.deepEqual(where('X', [first, end], h), other ? ['end'] : []);
     assert.deepEqual(end.kept, other ? ['X'] : []); assert.equal(h.stats.dropped, other ? 1 : 0);
     assert.equal(moving.size, 0); assert.equal(h.waiting('realm').length, 0); assert.deepEqual(lost, []); assert.equal(h.any('realm'), false, 'nothing is left in its hands');
   });
+
+test('a death that could not lay down everything: the rest lies on the body, what was kept back is in its hands for the next one', () => {
+  const { h, moving } = hold(), end = body('end', 'outlaw', []), next = body('next', 'outlaw', []);
+  h.load('realm', { holds: { outlaw: [['X', 'dagger', 1, {}], ['TWICE', 'dagger', 1, {}]] } } as any);
+  h.died('outlaw', end); h.answered('realm', h.waiting('realm').slice() as Pending[], [laid('X')]);
+  assert.deepEqual(where('X', [end], h), ['end']); assert.deepEqual(where('TWICE', [end], h), ['outlaw']); assert.deepEqual(end.kept, ['X']); assert.equal(h.stats.dropped, 1); assert.equal(moving.size, 0);
+  h.died('outlaw', next); h.answered('realm', h.waiting('realm').slice() as Pending[], [no]); assert.deepEqual(where('TWICE', [end, next], h), ['outlaw']);
+});

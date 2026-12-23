@@ -39,6 +39,7 @@ export interface Config {
      world, attackable, unless it rested safely (an inn out of combat, its own secure camp). 0 turns the rule off (only the short
      reconnect grace; sign-outs leave at once; another character of the account takes over): the server test suites use that */
   logoutLingerMs: number;
+  shutdownGraceMs: number;
   startTown: string | null;   // every new character's town (owner, 2026-12-17: Abeerdoom); null only for the test suites, whose fixtures start where they say
   creatures: boolean;
   npcCustody: boolean;   // NPC_CUSTODY: NPCs keep people's things as themselves (docs/server/NPC_CUSTODY.md); off by default
@@ -134,6 +135,7 @@ export function loadConfig(e: NodeJS.ProcessEnv = process.env): Config {
     admission: { perAccount: num(e.WS_MAX_PER_ACCOUNT, 3, 1, 100, 'WS_MAX_PER_ACCOUNT'), perIp: num(e.WS_MAX_PER_IP, 30, 1, 100000, 'WS_MAX_PER_IP'),
       total: num(e.WS_MAX_CONNECTIONS, 2000, 1, 1000000, 'WS_MAX_CONNECTIONS'), helloMs: num(e.WS_HELLO_SECONDS, 10, 1, 300, 'WS_HELLO_SECONDS') * 1000 },
     logoutLingerMs: num(e.LOGOUT_LINGER_SECONDS, 300, 0, 3600, 'LOGOUT_LINGER_SECONDS') * 1000,
+    shutdownGraceMs: num(e.SHUTDOWN_GRACE_SECONDS, 25, 1, 3600, 'SHUTDOWN_GRACE_SECONDS') * 1000,   // keep under the host's kill_timeout (30 s on Fly)
     startTown: (() => { const v = (e.START_TOWN || 'abeerdoom').toLowerCase(); if (v === 'chosen') { if (env !== 'test') throw new Error('START_TOWN=chosen is for the test suites only'); return null; } if (v !== 'abeerdoom') throw new Error('START_TOWN must be abeerdoom'); return v; })(),
     hearthwake: (() => { const v = (e.HEARTHWAKE || 'auto').toLowerCase(); if (v !== 'auto' && v !== 'on' && v !== 'off') throw new Error('HEARTHWAKE must be auto, on or off'); return v as 'auto' | 'on' | 'off'; })(),
     npcCustody: bool(e.NPC_CUSTODY, false),

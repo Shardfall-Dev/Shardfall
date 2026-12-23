@@ -28,6 +28,7 @@ checks; both rows written; the receipt. The record moves whole: id, kind, quanti
 - `take`: one item off a body (a character's, an NPC's or a creature's; never a pile, ship or chest; never gold). `seen` is
   `revisionOf(body)` when the NPC decided; a body that has changed since is refused. `permit` is asked inside the transaction.
 - `drop`: all the NPC holds onto its own body. It works with the feature off, so turning it off strands nothing.
+  An item that is also somewhere else stays held, for a person to decide; the others are laid down without it.
 
 The receipt is the journal row whose `tx_id` is the operation's id (`npc_take`, `npc_drop`): no gold, no category, one holder to
 another. A retry with the same id gets the first answer back; the same id with another intent is refused.

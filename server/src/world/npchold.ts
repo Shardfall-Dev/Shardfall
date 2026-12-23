@@ -88,7 +88,7 @@ export class NpcHold {
       const a = got[i], key = 'npc:' + p.move.op;
       this.host.settled(key);
       if (a.ok) {
-        if (p.k === 'drop') { this.stats.dropped += p.items.length; return; }
+        if (p.k === 'drop') { this.setAside(p, a.items); this.stats.dropped += p.items.length; return; }
         this.stats.taken++; if (a.crime && !p.search.told) { p.search.told = true; p.search.robbed(); }
         return;
       }
@@ -106,9 +106,17 @@ export class NpcHold {
     if (why === 'the item is held twice') return;
     if (this.host.lying(p.r)) { p.r.cont.items.push(p.it); this.host.changed(p.r); } else this.host.lost(p.r, p.it);
   }
+  /* the drop laid down only these: what the database kept back (held twice) is off the body again and in the NPC's hands */
+  private setAside(p: Pending & { k: 'drop' }, laid: readonly GroundItem[]) {
+    const back = p.items.filter(x => !laid.some(g => g[0] === x.sid)); if (!back.length) return;
+    this.host.log('an NPC keeps what is held twice', { realm: p.realmId, npc: p.move.npc, body: p.r.id, items: back.map(x => x.sid) }); this.takeUp(p, back);
+  }
   /* the drop did not happen: the NPC still holds it all, and its next death tries again */
   private undoDrop(p: Pending & { k: 'drop' }) {
-    const m = this.of(p.realmId), items = p.items.slice(); this.offBody(p, items);
+    this.takeUp(p, p.items.slice());
+  }
+  private takeUp(p: Pending & { k: 'drop' }, items: any[]) {
+    const m = this.of(p.realmId); this.offBody(p, items);
     if (items.length) m.set(p.move.npc, (m.get(p.move.npc) || []).concat(items));
   }
   private offBody(p: Pending & { k: 'drop' }, items: any[]) {

@@ -13,6 +13,7 @@
 import crypto = require('node:crypto');
 import type { Db, Tx } from '../db/pool';
 import { writeTx } from '../db/pool';
+import { dbJson } from '../db/json';
 import GH = require('../../../shared/greenhand');
 import adapter = require('../../../shared/game-rules-adapter');
 import { assertOwner, type Fence } from './store';
@@ -71,7 +72,8 @@ export class NpcCustody {
   constructor(private db: Db, opts: { enabled?: boolean } = {}) { this.enabled = opts.enabled === true; }
 
   take(f: Fence, i: TakeIntent, permit: Permit): Promise<Receipt> { return this.move(f, [{ k: 'take', permit, ...i }]).then(r => r[0]); }
-  /* the NPC died: all it holds onto its body, which is in the ground row already or is put there. Works when takes are off, so
+  /* the NPC died: all it holds onto its body, which is in the ground row already or is put there (the receipt's items: one
+     that is held twice is not among them and stays held). Works when takes are off, so
      turning the feature off never leaves an item where no player can reach it */
   drop(f: Fence, i: DropIntent): Promise<Receipt> { return this.move(f, [{ k: 'drop', ...i }]).then(r => r[0]); }
 
@@ -136,7 +138,7 @@ async function takeIn(c: Tx, f: Fence, { ground, held }: Rows, i: TakeIntent & {
   if (i.seen !== null && revisionOf(body) !== i.seen) return { ok: false, why: 'the body has changed' };
   const item = body.it[n], bad = badItem(item); if (bad) return { ok: false, why: bad };
   /* already somewhere else as well: which one is the property is not for a take to decide */
-  if (count(ground, i.sid) > 1 || holderOf(held, i.sid) || await withCharacter(c, [i.sid])) return { ok: false, why: 'the item is held twice' };
+  if (count(ground, i.sid) > 1 || holderOf(held, i.sid) || (await withCharacter(c, [i.sid])).size) return { ok: false, why: 'the item is held twice' };
   const mine = held.holds[i.npc] || []; if (mine.length >= CUSTODY.perNpc) return { ok: false, why: 'it can carry no more' };
   const right = i.permit(body, item); if (!right.ok) return right;
   body.it.splice(n, 1); held.holds[i.npc] = mine.concat([item]);
@@ -144,13 +146,14 @@ async function takeIn(c: Tx, f: Fence, { ground, held }: Rows, i: TakeIntent & {
 }
 async function dropIn(c: Tx, f: Fence, { ground, held }: Rows, i: DropIntent & { k: 'drop' }): Promise<Receipt> {
   const b = i.body, intent = intentOf(f, i), had = await receipt(c, i.op, intent); if (had) return had;
-  const items = held.holds[i.npc] || []; if (!items.length) return { ok: false, why: 'it holds nothing' };
-  const sids = items.map(g => g[0]);
-  if (sids.some(s => count(ground, s)) || b.it.some(g => sids.includes(g[0])) || await withCharacter(c, sids)) return { ok: false, why: 'the item is held twice' };
+  const all = held.holds[i.npc] || []; if (!all.length) return { ok: false, why: 'it holds nothing' };
+  /* one that is somewhere else as well stays in its hands, for a person to decide; the others are not held back by it */
+  const owned = await withCharacter(c, all.map(g => g[0])), aside = all.filter(g => count(ground, g[0]) || b.it.some(o => o[0] === g[0]) || owned.has(g[0]));
+  const items = all.filter(g => !aside.includes(g)), sids = items.map(g => g[0]); if (!items.length) return { ok: false, why: 'the item is held twice' };
   let body = ground.rows.find(r => r.id === b.id);
   if (body && (body.k !== 'b' || body.o !== i.npc)) return { ok: false, why: 'not its body' };
   if (!body) ground.rows.push(body = { ...b, it: b.it.slice() });
-  body.it.push(...items); body.kp = (body.kp || []).concat(sids); delete held.holds[i.npc];
+  body.it.push(...items); body.kp = (body.kp || []).concat(sids); if (aside.length) held.holds[i.npc] = aside; else delete held.holds[i.npc];
   return journal(c, f, 'npc_drop', i.op, intent, items, holder(i.npc), b.id, false, { npc: i.npc, remains: b.id });
 }
 
@@ -183,13 +186,14 @@ function readHeld(row: { version: number; data: any } | undefined): CustodySave 
   return row.data;
 }
 const create = (c: Tx, f: Fence, key: string, version: number, data: unknown) =>
-  c.query('insert into game.world_state (realm_id, key, version, data) values ($1, $2, $3, $4::jsonb) on conflict (realm_id, key) do nothing', [f.realmId, key, version, JSON.stringify(data)]);
+  c.query('insert into game.world_state (realm_id, key, version, data) values ($1, $2, $3, $4::jsonb) on conflict (realm_id, key) do nothing', [f.realmId, key, version, dbJson(data)]);
 const put = (c: Tx, f: Fence, key: string, version: number, data: unknown) =>
-  c.query('update game.world_state set version = $3, data = $4::jsonb, saved_at = now() where realm_id = $1 and key = $2', [f.realmId, key, version, JSON.stringify(data)]);
+  c.query('update game.world_state set version = $3, data = $4::jsonb, saved_at = now() where realm_id = $1 and key = $2', [f.realmId, key, version, dbJson(data)]);
 
 const count = (g: GroundSave, sid: string) => g.rows.reduce((n, r) => n + r.it.filter(x => x[0] === sid).length, 0);
 const holderOf = (h: CustodySave, sid: string) => Object.keys(h.holds).find(n => h.holds[n].some(g => g[0] === sid));
-async function withCharacter(c: Tx, sids: string[]) { return !!(await c.query('select 1 from game.items where id = any($1::uuid[]) limit 1', [sids])).rowCount; }
+/* which of these a character has */
+async function withCharacter(c: Tx, sids: string[]) { return new Set((await c.query('select id::text as id from game.items where id = any($1::uuid[])', [sids])).rows.map(r => r.id as string)); }
 /* gold has its own books (the purse, the supply): it is not a single thing with an id to keep */
 function badItem(g: GroundItem): string | null {
   if (g[1] === 'gold') return 'gold is not held in custody';

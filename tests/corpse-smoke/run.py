@@ -22,12 +22,16 @@ with sync_playwright() as p:
     const snap = G.snapshot({ equip: {}, look: Object.assign({}, P.look) });
     const body = { kind: 'corpse', npcBody: 'x', gear: snap, t0: S.GT - 5, sect: 3, x: P.x + 2, y: P.y, nid: 0, expires: S.GT + 500, cont: SF.newContainer('corpse') };
     if (mode === 'person') { out.person = px(g => out.ok = S.drawHeroCorpse(g, body, 150, 140)); out.isPerson = !!S.corpseIsPerson(body);
-      const online = { kind: 'corpse', online: true, t0: S.GT - 5, sect: 0, x: 1, y: 1, expires: S.GT + 500 }; out.online = px(g => out.onlineOk = S.drawHeroCorpse(g, online, 150, 140)); out.onlineIsPerson = !!S.corpseIsPerson(online); }
+      const online = { kind: 'corpse', online: true, t0: S.GT - 5, sect: 0, x: 1, y: 1, expires: S.GT + 500 }; out.online = px(g => out.onlineOk = S.drawHeroCorpse(g, online, 150, 140)); out.onlineIsPerson = !!S.corpseIsPerson(online);
+      out.foes = {}; for (const m of ['bandit', 'footpad', 'smuggler']) { const f = { kind: 'corpse', online: true, mon: m, fell: 'mon:' + m + ':7', t0: S.GT - 5, sect: 0, x: P.x, y: P.y, nid: 9, expires: S.GT + 500 }; const q = {}; q.px = px(g => q.ok = S.drawHeroCorpse(g, f, 150, 140)); q.person = !!S.corpseIsPerson(f); out.foes[m] = q; }
+      out.orc = !!S.corpseIsPerson({ kind: 'corpse', mon: 'orc' }); }
     else { S.SETTINGS.gore = mode; out.pool = px(g => S.drawBlood(g, body, 150, 120)); }
     return out; }"""
   r = pg.evaluate(JS, 'person'); pg.wait_for_timeout(1500); r = pg.evaluate(JS, 'person')
   check(r['isPerson'] and r['ok'] and r['person']['n'] > 400, 'a person\'s body draws as their fallen figure', r)
   check(r['onlineIsPerson'] and r['onlineOk'] and r['online']['n'] > 400, 'an online body with no recorded look still lies down', r)
+  for m, q in r['foes'].items(): check(q['person'] and q['ok'] and q['px']['n'] > 400, 'a dead ' + m + ' lies down as a person, never a skull marker', q)
+  check(not r['orc'], 'a creature keeps its own Death sheet')
   pg.evaluate(JS, 'full'); pg.wait_for_timeout(800); a = pg.evaluate(JS, 'full'); bq = pg.evaluate(JS, 'reduced')
   check(a['pool']['n'] > 800 and a['pool']['r'] > a['pool']['b'] + 30, 'the pool under a body is blood red', a)
   check(bq['pool']['n'] > 800 and bq['pool']['b'] >= bq['pool']['r'], 'Reduced gore draws the same pool as dark water', bq)

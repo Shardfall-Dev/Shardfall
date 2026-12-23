@@ -172,6 +172,17 @@ test('refused, with nothing changed: a reused operation id, a body that has chan
   const copy = body([g]); await lay(copy); await no(intent(copy, g[0]), /held twice/);
 });
 
+test('a death with one item held twice: the others lie on the body, that one stays held, and the next death says so', async () => {
+  const f = await claim(), C = on(), good = dagger(), bad = dagger(), b = body([good, bad]); await lay(b);
+  for (const g of [good, bad]) assert.ok((await C.take(f, { op: id(), npc: 'adv_t', body: b.id, sid: g[0], seen: null }, yes)).ok);
+  const copy = body([bad]), end = body([], { o: 'adv_t' }), op = id(); await lay(copy);
+  const r = await C.drop(f, { op, npc: 'adv_t', body: end }); assert.ok(r.ok); assert.deepEqual(r.items, [good]);
+  const row = (await stored('ground')).data.rows.find((x: any) => x.id === end.id); assert.deepEqual(row.it, [good]); assert.deepEqual(row.kp, [good[0]]);
+  assert.deepEqual((await C.held(f.realmId)).holds.adv_t, [bad]);
+  const again = await C.drop(f, { op, npc: 'adv_t', body: end }); assert.ok(again.ok && again.replayed); assert.deepEqual(again.items, [good]);
+  const next = await C.drop(f, { op: id(), npc: 'adv_t', body: body([], { o: 'adv_t' }) }); assert.ok(!next.ok); assert.match(next.why, /held twice/);
+});
+
 test('the body\'s protections, asked at the commit; a crime only for the outlaw whose take went through', async () => {
   const b = body([dagger()]), at = (o: Partial<RightsAt> = {}, npc: Partial<RightsAt['npc']> = {}): RightsAt => ({ now: 100, diedAt: 90, reach: 1.6, guarded: false, ...o, npc: { id: MOTT, outlaw: true, x: b.x + 1, y: b.y, ...npc } });
   const R = (o?: Partial<RightsAt>, npc?: Partial<RightsAt['npc']>, row = b) => npcRights(SF, row, at(o, npc)), why = (r: ReturnType<typeof npcRights>) => r.ok ? '' : r.why;

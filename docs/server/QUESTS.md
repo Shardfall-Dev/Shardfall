@@ -63,6 +63,9 @@ is `deposit`) and `{ type: 'bandage', kind }` from `finishBandage` (game.js `fin
 safe on death, shops buy low and sell high from a purse, you choose how far a lesson goes (the cap is 33), and a dead character walks
 as a ghost to a healer to be restored.
 
+The welcome carries `givers`: every quest giver's name and place, so the arrow and the quest windows can name one who is out of view.
+The king's audiences are kept with the quests under `COURT`, a key no quest has: `p[0]` counts them.
+
 Dena and Mara give work and nothing else: they keep a post of kind `quest` (`server/data/economy.json`, exported from
 `src/online.js` `onGiver`), and their counter view is the game's guild panel (`kind: 'quest'`, the character's `quests`, the
 purse). The supply ledger is a page of who sells what, drawn by the page once Holdfast is done (`P.cx.ledger`); nothing to save.

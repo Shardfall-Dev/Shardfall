@@ -60,6 +60,17 @@ with sync_playwright() as p:
     pg.evaluate("() => { __SF.SETTINGS.eqPos = { x: 5000, y: 5000 }; }"); pg.set_viewport_size({'width': 844, 'height': 390}); pg.wait_for_timeout(500)
     r = pg.evaluate(STATE)['wins'].get('eqwin'); check(r and r['r'] <= 845 and r['b'] <= 391, f'{tag}: a saved place far off screen is clamped back on at 844x390', r)
     ctx.close()
+  # a phone held upright (2026-12-23): the action bar is on the screen, Attack above it, and online the online bar below both
+  ctx = b.new_context(viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True); pg = ctx.new_page(); pg.goto('file://' + f); pg.wait_for_timeout(500)
+  pg.evaluate("o => __CC.quick(o)", {'name': 'Tess', 'template': 'warrior', 'town': 'abeerdoom'}); pg.wait_for_timeout(1500)
+  for online in (False, True):
+    r = pg.evaluate("""on => { document.body.classList.toggle('online', on); document.body.classList.toggle('online-items', on); let o = document.getElementById('owbar');
+      if (on && !o) { o = document.createElement('div'); o.id = 'owbar'; o.innerHTML = '<span class="ondot"></span><b>Online</b><span>3 nearby</span>' + ['Bag', 'Gear', 'Spells', 'Help', 'Options', 'Leave world'].map(t => `<button class="ccb sm">${t}</button>`).join(''); document.body.appendChild(o); }
+      dispatchEvent(new Event('resize')); const q = s => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom }; }; return { bar: q('#abar'), atk: q('#act'), ow: q('#owbar') }; }""", online)
+    pg.wait_for_timeout(200); tag = 'upright phone' + (' online' if online else '')
+    check(r['bar']['l'] >= 0 and r['bar']['r'] <= 390 and r['bar']['b'] <= 844, f'{tag}: the whole action bar is on the screen', r)
+    check(r['atk']['b'] <= r['bar']['t'], f'{tag}: Attack stands above it', r)
+    if online: check(r['ow']['l'] >= 0 and r['ow']['r'] <= 390 and r['ow']['t'] >= r['bar']['b'], f'{tag}: the online bar lies below it', r)
   b.close()
 check(not errs, 'no page errors', errs[:3])
 print('FAILED' if fails else 'PASS'); sys.exit(1 if fails else 0)
