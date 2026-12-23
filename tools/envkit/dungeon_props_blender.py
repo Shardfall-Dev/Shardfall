@@ -848,6 +848,90 @@ def bell_great(rnd):
     for sg in (-1, 1): KB.wh_chain((sg * .9, .8, 2.66), (sg * .62, .82, 1.45), rnd, 16)
 
 
+# ---- the way down: one piece by each dungeon's stairs down, on every level, that says what waits below ----
+def bell_carillon(rnd):
+    """the ringers' bells: three drowned bells on a rotten frame by the stairs, their ropes cut, a sea-light under each lip"""
+    wd, br, st = KB.kp_wood(), mat_color('dp_bell_bronze', rough=.42, noise=.55), KB.sb_stone()
+    bx(rnd, st, '#454b4e', -1.25, .04, 0, 1.25, .95, .14, bevel=.03)
+    for sg in (-1, 1): hd_beam((sg * 1.1, .5, .14), (sg * 1.06, .5, 2.5), .2, .2, C('#2e241a', .04, rnd), wd); hd_beam((sg * 1.08, .5, 1.9), (sg * .62, .5, 2.44), .12, .12, C('#33281c', .04, rnd), wd)
+    hd_beam((-1.3, .5, 2.52), (1.3, .5, 2.44), .24, .24, C('#33281c'), wd)
+    for x, sc, drop in ((-.62, .62, .5), (.08, .82, .72), (.72, .5, .42)):
+        top = 2.36 - drop; hd_cone((x, .5, 2.4), (x, .5, top), .03, .03, C('#3a3a34'), KB.kp_metal(), 5)
+        prof = [(0, .12), (.1, .3), (.3, .44), (.6, .53), (.9, .6), (1.2, .68), (1.42, .76), (1.6, .9), (1.72, .93), (1.8, .9)]   # (drop from the crown, radius)
+        for (d0, r0), (d1, r1) in zip(prof, prof[1:]): cyl(x, .5, top - d1 * sc * .55, top - d0 * sc * .55, r1 * sc * .55, C('#46705f', .04, rnd), mat=br, seg=14, r1=r0 * sc * .55)
+        lip = top - 1.8 * sc * .55; cyl(x, .5, lip - .012, lip, .8 * sc * .55, hexcol('#3cffc0'), mat=M('sealight', .3, 0, 2.4), seg=14)
+        hd_cone((x, .5, lip + .3 * sc), (x + .05, .52, lip - .22 * sc), .02, .028, C('#3a3a34'), KB.kp_metal(), 5); blob(x + .05, .52, lip - .24 * sc, .07 * sc, C('#4a5a4c'), mat=br, rnd=rnd, sub=1, jitter=.06)
+        q = [(x + .16 * sc, .62, lip - .2 * sc), (x + .2 * sc, .66, lip - .7), (x + .12, .7, max(.2, lip - 1.3))]; [hd_cone(a, b, .018, .016, C('#6a5c40', .05, rnd), wd, 4) for a, b in zip(q, q[1:])]   # what is left of its rope
+    barn(rnd, 1.1, .2, .9, .16, 26); weeds(rnd, 1.1, .85, 9, .6); weeds(rnd, 1.15, .5, 6, 2.5)
+
+
+def keep_masks(rnd):
+    """the Court: a wall of pale masks by the stairs, laughing and weeping by turns, and a light behind the eyes of every one"""
+    wd, gl, void = KB.kp_wood(), KB.kp_gilt(), M('void', 1, 0); eye = mat_color('dp_keep_eye', rough=.4, emit=3.2)
+    bx(rnd, KB.kp_stone(), '#4d4945', -1.3, .04, 0, 1.3, .6, .16, bevel=.03); bx(rnd, wd, '#2a1c20', -1.2, .02, .16, 1.2, .16, 2.6, bevel=.02)
+    for x0, z0, x1, z1 in ((-1.24, .16, -1.14, 2.66), (1.14, .16, 1.24, 2.66), (-1.24, 2.58, 1.24, 2.68), (-1.24, .16, 1.24, .26)): bx(rnd, gl, '#b8922f', x0, .02, z0, x1, .2, z1, bevel=.015)
+    for k, (x, z, sc) in enumerate(((-.78, 2.1, .8), (0, 2.22, 1.0), (.78, 2.1, .8), (-.82, 1.38, .8), (-.02, 1.42, .9), (.8, 1.36, .8), (-.42, .72, .7), (.44, .72, .7))):
+        y = .18; hd_hull([(x + dx * sc, y + dy, z + dz * sc) for dx, dz in ((-.24, .22), (.24, .22), (-.27, -.02), (.27, -.02), (-.17, -.3), (.17, -.3), (0, -.38), (-.14, .32), (.14, .32)) for dy in (0, .1)], C(rnd.choice(('#e8e2d6', '#ddd6c8', '#efe9de')), .03, rnd), M('mask', .4, .1))
+        for sg in (-1, 1):
+            tilt = .05 * sc * (1 if k % 2 else -1); hd_beam((x + sg * .05 * sc, y + .105, z + .08 * sc - tilt), (x + sg * .19 * sc, y + .105, z + .08 * sc + tilt), .055 * sc, .02, hexcol('#c8a0ff'), eye)
+            hd_beam((x + sg * .02 * sc, y + .105, z - .16 * sc), (x + sg * .12 * sc, y + .105, z - .16 * sc + (.07 if k % 2 == 0 else -.07) * sc), .028 * sc, .014, hexcol('#0e0b18'), void)   # a smile or its opposite
+    hd_hull([(x, y, .17 + (.08 if abs(x) < .1 else 0)) for x, y in ((.55, .75), (.95, .68), (.6, 1.1), (.98, 1.02), (.78, .9))] + [(.55, .75, .16), (.98, 1.02, .16)], C('#ddd6c8'), M('mask', .4, .1))   # one has fallen
+    for sg in (-1, 1):
+        for x, y, h in ((sg * 1.05, .42, .34), (sg * .85, .5, .22)): candle(rnd, x, y, .16, h, '#ffb060')
+
+
+def gilt_gilded(rnd):
+    """the one who stayed: a robber turned to gold where the hoard closed over him, one arm still reaching for the stairs"""
+    g, s = KB.kp_goldmat(), KB.kp_stone(); G = lambda j=.05: C(rnd.choice(('#c9a23c', '#d4ae48', '#b8922f')), j, rnd)
+    for k in range(9): a = k / 8 * math.pi; x, z = math.cos(a) * 1.05, .2 + math.sin(a) * 1.9; bx(rnd, s, rnd.choice((SAND, SANDL)), x - .2, 0, z - .16, x + .2, rnd.uniform(.12, .22), z + .16, bevel=.03)
+    tri_prism_y([(math.cos(k / 12 * math.pi) * .92, .16 + math.sin(k / 12 * math.pi) * 1.78) for k in range(13)], .02, .05, hexcol('#0d0a06'), M('void', 1, 0))
+    for x, y, r, sq in ((0, .55, .95, .5), (-.6, .5, .6, .45), (.65, .45, .55, .5), (.1, 1.0, .6, .3)): blob(x, y, 0, r, G(), mat=g, rnd=rnd, sub=2, squash=sq, jitter=.08)   # the drift that took him
+    coins(rnd, 70, 0, .75, 1.15, .7, .02); coins(rnd, 30, 0, .55, .7, .4, .42)
+    hd_cone((.05, .62, .34), (.1, .82, 1.3), .3, .2, G(), g, 9)   # his body, leaning out of it
+    blob(.12, .9, 1.52, .17, G(), mat=g, rnd=rnd, sub=2, squash=1.1, jitter=.03)   # the head, thrown back
+    hd_beam((.02, 1.05, 1.44), (.22, 1.05, 1.44), .12, .05, hexcol('#1a1206'), M('void', 1, 0))   # the mouth, open
+    q = [(.3, .84, 1.26), (.62, 1.12, 1.52), (.78, 1.42, 1.9)]; [hd_cone(a, b, .085, .065, G(), g, 6) for a, b in zip(q, q[1:])]   # the arm that reaches
+    for f in range(4): fa = (f - 1.5) * .3; hd_cone((.78, 1.42, 1.9), (.78 + math.sin(fa) * .16, 1.5, 1.9 + math.cos(fa) * .16), .022, .014, G(), g, 4)
+    q = [(-.2, .84, 1.24), (-.5, 1.0, .9), (-.42, 1.12, .52)]; [hd_cone(a, b, .085, .065, G(), g, 6) for a, b in zip(q, q[1:])]   # the other, sunk to the wrist
+    for x, y, z in ((-.7, 1.1, .12), (.5, 1.25, .1), (.9, .8, .2)): gem(rnd, x, y, z, .05)
+
+
+def sorrow_ossuary(rnd):
+    """the Counted: an arch walled up with the skulls of the ones the Sorrow took, and one cold lamp hung before them"""
+    st = KB.sr_stone(); i = niche(rnd, 1.25, 1.75, 2.7, st, KB.SPAL['stone'], '#080b12', y1=.34)
+    bx(rnd, st, '#7c7f83', -1.2, .05, 0, 1.2, .8, .2, bevel=.03)
+    z, row = .22, 0
+    while z < 2.4:   # the skulls, course on course to the point of the arch
+        hw = max(0, min(.98, (2.56 - z) * .72 if z > 1.7 else .98)); n = int(hw * 2 / .19)
+        for k in range(n): KB.sr_skull(-hw + (k + .5 + (row % 2) * .3) * hw * 2 / max(1, n), .2 + rnd.uniform(0, .05), z, rnd, 90 + rnd.uniform(-18, 18), 1.05)
+        z += .17; row += 1
+    for sg in (-1, 1): KB.sr_bone((sg * .2, .36, .24), (sg * .95, .42, .3), rnd, .03); KB.sr_bone((sg * 1.0, .3, .2), (sg * 1.05, .34, 1.1), rnd, .028)
+    hd_beam((0, .1, 2.5), (0, .78, 2.38), .05, .05, C('#3a3c42'), KB.sr_iron()); hd_cone((0, .76, 2.38), (0, .76, 1.86), .012, .012, C('#3a3c42'), KB.sr_iron(), 4)   # the lamp on its arm
+    cyl(0, .76, 1.6, 1.86, .11, C('#3a3c42'), mat=KB.sr_iron(), seg=6, r1=.05); blob(0, .76, 1.66, .1, hexcol('#9cc8ff'), mat=KB.sr_ghost(), rnd=rnd, sub=1, squash=1.2, jitter=0)
+    for x, y, h in ((-1.05, .62, .3), (-.85, .7, .2), (1.02, .64, .24), (.84, .7, .32), (-.4, .72, .16), (.45, .72, .22)): KB.sr_candle(x, y, .2, h, rnd)
+
+
+def wyrm_oathstone(rnd):
+    """the Oath: a standing stone black as a burnt hearth, chained to the rock, split from point to foot, and the fire of what is kept below showing in the split"""
+    stn, ir, gl = KB.wh_stone(), KB.wh_iron(), KB.wh_glow(); B = lambda j=.04: C(rnd.choice(('#1c1819', '#221d1e', '#181415')), j, rnd)
+    bx(rnd, stn, '#55504e', -1.15, .05, 0, 1.15, 1.25, .2, bevel=.04); bx(rnd, stn, '#5e5654', -.85, .15, .2, .85, 1.1, .36, bevel=.04)
+    w0, w1, zt = .52, .3, 2.7; yc = .62
+    hd_hull([(sx * w0, yc + sy * .3, .36) for sx in (-1, 1) for sy in (-1, 1)] + [(sx * w1 + .06, yc + sy * .2, zt) for sx in (-1, 1) for sy in (-1, 1)] + [(.08, yc, zt + .42)], B(), stn)
+    p = (.08, zt + .3)   # the split
+    for k in range(13):
+        q = (max(-.3, min(.3, p[0] + rnd.uniform(-.13, .13))), p[1] - rnd.uniform(.17, .25)); f = lambda z: yc + .2 + (.1 * (zt - min(zt, z)) / (zt - .36)) + .012
+        hd_beam((p[0], f(p[1]), p[1]), (q[0], f(q[1]), q[1]), .075 - k * .003, .03, hexcol('#ff5a14'), gl)
+        if k % 3 == 1: e = (q[0] + rnd.choice((-1, 1)) * rnd.uniform(.12, .2), q[1] - rnd.uniform(.05, .16)); e = (max(-.4, min(.4, e[0])), e[1]); hd_beam((q[0], f(q[1]), q[1]), (e[0], f(e[1]), e[1]), .03, .02, hexcol('#ff7a20'), gl)
+        p = q
+        if p[1] < .5: break
+    for z in (1.0, 1.9):   # iron bands and the chains that hold it
+        t = (zt - z) / (zt - .36); hw, hd = w1 + (w0 - w1) * t + .03, .2 + .1 * t + .03; cx = .06 * (1 - t)
+        for a, b in (((-hw, -hd), (hw, -hd)), ((hw, -hd), (hw, hd)), ((hw, hd), (-hw, hd)), ((-hw, hd), (-hw, -hd))): hd_beam((cx + a[0], yc + a[1], z), (cx + b[0], yc + b[1], z), .07, .1, hexcol('#2e2a2c'), ir)
+        for sg in (-1, 1): KB.wh_chain((cx + sg * hw, yc, z), (sg * 1.2, .05, z + .55), rnd)
+    for k in range(9): a = rnd.uniform(0, TAU); blob(math.cos(a) * rnd.uniform(.5, .8), yc + math.sin(a) * rnd.uniform(.35, .5), .38, rnd.uniform(.04, .07), hexcol(rnd.choice(('#ff7a20', '#ffa030', '#c8361a'))), mat=gl, rnd=rnd, sub=1, jitter=.2)   # embers at its foot
+    for x, y, h in ((-1.0, 1.05, .26), (-.8, 1.12, .18), (1.02, 1.0, .2), (.82, 1.12, .3)): KB.wh_candle(x, y, .2, h, rnd)
+
+
 WALL, FLOOR = {}, {}
 def wall(pid, fn, w=170, h=170, ax=85, ay=128): WALL[pid] = (fn, w, h, ax, ay)
 def floor(pid, fn, w=130, h=76, turn=0): FLOOR[pid] = (fn, w, h, turn)
@@ -856,7 +940,8 @@ def floor(pid, fn, w=130, h=76, turn=0): FLOOR[pid] = (fn, w, h, turn)
 # every <dungeon>_<name> above is a wall piece, every <dungeon>_f_<name> a floor piece; the sizes of the big ones
 SIZES = {'bell_organ': (190, 200, 95, 146), 'bell_boat': (210, 170, 105, 100), 'keep_hearth': (200, 200, 100, 146), 'keep_clock': (150, 190, 75, 146), 'keep_harpsi': (200, 180, 100, 120), 'hollow_bunk': (190, 180, 95, 120), 'gilt_relief': (180, 170, 90, 128),
          'sorrow_upright': (190, 180, 95, 132), 'wyrm_skull': (210, 200, 105, 124), 'wyrm_spine': (220, 180, 110, 120), 'wyrm_nest': (190, 170, 95, 100), 'wyrm_wing': (200, 180, 100, 134), 'wyrm_reliquary': (170, 190, 85, 146),
-         'gilt_maw': (228, 256, 136, 182), 'sorrow_weeper': (228, 256, 136, 182), 'wyrm_furnace': (228, 256, 136, 182), 'keep_glass': (236, 270, 142, 196), 'bell_great': (228, 256, 136, 182)}
+         'gilt_maw': (228, 256, 136, 182), 'sorrow_weeper': (228, 256, 136, 182), 'wyrm_furnace': (228, 256, 136, 182), 'keep_glass': (236, 270, 142, 196), 'bell_great': (228, 256, 136, 182),
+         'bell_carillon': (200, 216, 116, 160), 'keep_masks': (190, 216, 108, 164), 'gilt_gilded': (200, 200, 116, 142), 'sorrow_ossuary': (196, 216, 112, 162), 'wyrm_oathstone': (200, 236, 116, 178)}
 SEALS = ('bell_f_mosaic', 'keep_f_mask', 'hollow_f_crack', 'gilt_f_serpent', 'sorrow_f_eye', 'wyrm_f_circle')   # 6 m across, in the middle of the boss's hall
 for name, fn in [(k, v) for k, v in list(globals().items()) if k.split('_')[0] in ('bell', 'keep', 'hollow', 'gilt', 'sorrow', 'wyrm') and callable(v)]:
     if '_f_' not in name: wall('dp_' + name, fn, *SIZES.get(name, ()))
