@@ -515,8 +515,8 @@ body.hh #me,body.hh #obj,body.hh #log,body.hh #act,body.hh #topr,body.hh #tgt,bo
 #eqwin .cstat span{font:11px/1.2 var(--wsans);color:#b9a783;white-space:normal;overflow-wrap:anywhere;text-align:center;max-width:100%}   /* UX-08: the weapon name wraps, it is never cut to "Shepherd's c…" */
 #panel.narrow .ph{gap:2px;padding-left:8px}#panel.narrow .ph b{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}   /* too narrow for a title beside the tabs: the active tab shows the page, the title stays for screen readers */
 #panel.narrow .ph{position:relative}#panel.narrow .ph [data-a]{min-width:34px;padding-left:4px;padding-right:4px}   /* UX-09: a window narrowed to sit beside the Character window keeps its whole title */
-/* UX-08: name and title wrap instead of ending in … ; the title takes its own line under the name */
-#eqwin .eqh{flex-wrap:wrap;padding-bottom:3px}#eqwin .eqh b{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;flex:1 1 auto;margin-right:0}#eqwin .eqh .note{order:9;flex:1 0 100%;white-space:normal;overflow:visible;text-overflow:clip;margin:-8px 0 2px}
+/* UX-08: name and title wrap instead of ending in … ; the title sits under the name (.eqname, equipment-ui.js) and the buttons stay beside them on one row */
+#eqwin .eqh{flex-wrap:nowrap;padding-bottom:3px}#eqwin .eqh b,#eqwin .eqh .note{flex:none;max-width:100%;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;margin:0}#eqwin .eqh>button{flex:none}
 #eqwin .cstat.warn b{color:#f0b060}#eqwin .cstat.bad b{color:#ff7a6a}
 #eqwin .eqdetb{display:block;width:100%;margin-top:8px;min-height:34px;text-align:left;background:none;border:0;border-top:1px solid rgba(176,141,74,.3);color:#e3cf9f;font:600 13px var(--wserif);letter-spacing:.04em;padding:6px 2px;cursor:pointer}
 #eqwin .eqdet .eqstat{font:13px/1.4 var(--wsans);margin-top:2px}#eqwin .eqlocks{font-size:12px;margin:6px 0 0}
@@ -1727,7 +1727,7 @@ SF.craft = (ch, r, rng, cap, mat, sec) => { const p = SF.craftPlan(ch, ch.pack, 
 /* recipe registry: shape the existing smith rows, add fittings and coloured smelting, then rebuild the index */
 Object.assign(SF.RECIPE.ironbar, { cat: 'Smelt', name: 'Smelt iron bar' });
 Object.assign(SF.RECIPE.ironshard, { cat: 'Fittings', name: 'Cut iron shards', fixedMat: 'iron' });
-for (const [id, n, nm] of [['dagger', 1, 'Dagger'], ['sword', 3, 'longsword']]) { const r = SF.RECIPE[id]; Object.assign(r, { name: nm, prim: 'metal', defMat: 'iron', cat: 'Weapons', lines: [{ form: 'ingot', qty: n }, { item: 'strap', qty: 1 }] }); delete r.inputs; }
+for (const [id, n, nm] of [['dagger', 1, 'Dagger'], ['sword', 3, 'Longsword']]) { const r = SF.RECIPE[id]; Object.assign(r, { name: nm, prim: 'metal', defMat: 'iron', cat: 'Weapons', lines: [{ form: 'ingot', qty: n }, { item: 'strap', qty: 1 }] }); delete r.inputs; }
 SF.RECIPES.push(
   { id: 'rivets', name: 'Mooring rivets', out: 'rivet', qty: 8, skill: 'blacksmithy', min: 0, station: 'anvil', tool: 'tongs', prim: 'metal', defMat: 'iron', cat: 'Fittings', lines: [{ form: 'ingot', qty: 1 }] },
   { id: 'nails', name: 'Nail strip', out: 'nail', qty: 12, skill: 'blacksmithy', min: 0, station: 'anvil', tool: 'tongs', prim: 'metal', defMat: 'iron', cat: 'Fittings', lines: [{ form: 'ingot', qty: 1 }] },
@@ -34815,7 +34815,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.328","protocol":8,"rules":"173d7c82fcc83ef614af996c849f5514499e63240ea3b3c42925b0d405e70eae"};
+const SF_RELEASE = {"build":"0.328","protocol":8,"rules":"eebe055dd4ad9d84b2e37677679270635e6e5d77a4b3a628c8c58e8a94e1eb1b"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save

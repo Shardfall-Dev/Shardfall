@@ -50,3 +50,9 @@ test('the server tick is the game simulation step', () => {
   const world = require('fs').readFileSync(require('path').join(__dirname, '../../../src/world.js'), 'utf8');
   assert.match(world, /50/); assert.equal(P.TICK_MS, 50);
 });
+
+test('the hotbar may carry the attribute locks, each raise, hold or lower, and nothing else', () => {
+  const ok = (p: object) => P.parseClient(env({ type: 'hotbar', id: 'h1', p })).ok;
+  assert.equal(ok({ slots: [] }), true); assert.equal(ok({ slots: [], locks: { str: 'raise', dex: 'hold', int: 'lower' } }), true);
+  for (const locks of [null, 'hold', [], { str: 'raise', dex: 'hold' }, { str: 'raise', dex: 'hold', int: 'up' }, { str: 'raise', dex: 'hold', int: 'lower', gold: 'raise' }]) assert.equal(ok({ slots: [], locks }), false, JSON.stringify(locks));
+});

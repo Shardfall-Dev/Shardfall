@@ -199,6 +199,11 @@ test('lighting fails at no skill (the kindling is spent) and never inside a dung
   assert.equal(w.gather('Delver', { op: 'camp' }), 'You cannot light a fire here.'); assert.equal(SF.count(d.ch.pack, 'kindling'), 1);
 });
 
+test('Wendel\u2019s errand (CF1): until his fire is lit, the kindling catches even at no skill; without the errand it still fails', () => {
+  const { w, out } = world(); const o = openGround(); const a = join(w, 'Wren', o.x, o.y); a.ch.skills.camping.v = 0;
+  a.ch.quests = { CF1: { s: 'active', p: {} } }; give(w, a, 'kindling'); assert.equal(w.gather('Wren', { op: 'camp' }), null);
+  assert.ok(!msgs(out, a, 'gather').some(m => m.ph === 'fail')); assert.equal((w.fires.get('realm') || []).length, 1, 'the beginner’s fire burns');
+});
 test('SBX-13: rain puts a campfire out after DOUSE_S seconds, and kindling will not catch in the rain (none spent)', () => {
   const { w, out } = world(); const o = openGround(); const a = join(w, 'Wren', o.x, o.y); a.ch.skills.camping.v = 1000;
   assert.ok(!WX.wet(WX.at(DRY, o.x, o.y)) && WX.wet(WX.at(WET, o.x, o.y)), 'the chosen times are dry and wet here');
