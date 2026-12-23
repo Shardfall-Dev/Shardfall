@@ -488,7 +488,7 @@ export class World {
   readonly altars: Altars = new Altars(this.altarHost());   // SBX-10: blood altars (nothing of a rite is saved)
   readonly rareSpots: RareSpots = new RareSpots(this.rareSpotHost());   // rare spawns (rarespots.ts; the waits are not saved)
   rareSpotsOn = process.env.RARE_SPOTS !== 'off';   // RARE_SPOTS=off leaves them out (a test that counts the ground)
-  wildCampsOn = process.env.WILD_CAMPS === 'on';   // random camps in the wilds (wildcamps.ts): off unless asked for
+  wildCampsOn = process.env.WILD_CAMPS !== 'off';   // random camps in the wilds (wildcamps.ts): on (Asmax, 2026-12-23); WILD_CAMPS=off takes them down
   private wildCamps = new Map<string, WildCamps>();
   private campGround: CampSite[] | null = null;
   private rrng: () => number = Math.random;

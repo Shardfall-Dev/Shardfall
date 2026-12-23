@@ -372,3 +372,9 @@ Decision card "Send movement updates 10 times a second instead of 20 when the re
 players"**. With 100 or more connections, movement-only updates go out every second tick (`SEND_PACE.busyAt` in
 `server/src/realtime/gateway.ts`); fights, speech, enters and leaves, and replies still go at once; below 100 players every tick is
 sent as before. Do not lower the threshold or pace other messages without the owner.
+
+## Random camps are on (owner, 2026-12-23)
+
+Asked whether to turn on the random camps, robbed carts and random loot, Asmax answered **"Yes do camps."** The online server founds
+random camps by default (`WILD_CAMPS`, `docs/design/RANDOM_CAMPS.md`); `WILD_CAMPS=off` takes them down. The answer names the camps
+only: the cart scene (`ROAD_AFTERMATH`), hurt travellers (`ROAD_RESCUE`), NPC custody (`NPC_CUSTODY`) and random loot stay off.
