@@ -372,3 +372,10 @@ Decision card "Send movement updates 10 times a second instead of 20 when the re
 players"**. With 100 or more connections, movement-only updates go out every second tick (`SEND_PACE.busyAt` in
 `server/src/realtime/gateway.ts`); fights, speech, enters and leaves, and replies still go at once; below 100 players every tick is
 sent as before. Do not lower the threshold or pace other messages without the owner.
+
+## Pet balance for launch (owner, 2026-12-23)
+
+Owner's words: "Pets has to be balanced but good too. Balance yourself." Working aim: a tamer's best pack is one of the strongest
+ways to hunt, about 20 to 40 % ahead of a well-armed grandmaster warrior, and on par in player fights; change control slots before
+any pet's strength; nobody loses a pet they have. Slots are `SK.PET_SLOTS` (`src/skills.js`); against a character only one of an
+owner's tamed pets strikes at a time (`petMayStrike`, server). Numbers and method: `docs/combat/PET_BALANCE.md`.

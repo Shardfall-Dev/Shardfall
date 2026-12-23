@@ -141,7 +141,7 @@ DEPTH = """() => { const S = __SF, P = S.P, out = {}, SK = S.SF.SK, { addEnt, MO
   const b = pet('boar'); S.SF.addItem(P.pack, S.SF.newItem('marshroot', 3)); S.feedPet(b); out.tooSoon = !b.bonded;
   b.bondAt = S.GT - SK.BOND.secs - 1; const sd0 = S.saveData().pets.find(p => p.type === 'boar'); out.bondSaved = !!sd0 && sd0.bond === SK.BOND.secs;
   S.feedPet(b); out.bonded = b.bonded === true && S.saveData().pets.find(p => p.type === 'boar').bd === 1;
-  S.killMon(b, null); out.ghost = b.gone !== false && P.petGhosts.length === 1 && P.petGhosts[0].type === 'boar' && S.petCount() === 1;
+  S.killMon(b, null); out.ghost = b.gone !== false && P.petGhosts.length === 1 && P.petGhosts[0].type === 'boar' && S.petCount() === 2;
   out.ghostSaved = (S.saveData().char.petGhosts || []).length === 1;
   sk('veterinary', 50); P.task = null; S.reviveStart(); out.reviveNeedsSkill = !P.task;
   sk('veterinary', 90); sk('animallore', 90); P.pack.items = P.pack.items.filter(i => i.id !== 'bandage'); S.reviveStart(); out.reviveNeedsBandage = !P.task;

@@ -4935,6 +4935,17 @@ export class World {
     if (v && v.kind === 'player') { this.petAtCharacter(c, v); return; }
     const t = this.petLive.get(nid); if (t && !t.dead && t.realmId === c.realmId) this.petHits(c, t);
   }
+  /* PL-08-01: of one owner's tamed pets only one strikes a given character at a time, the one that fills the most control slots
+     (a smaller one waits while a bigger one keeps at it), so a pack in a player fight hits like its best animal. Summons and
+     blows at creatures are not held back. */
+  private petFront = new WeakMap<Actor, Map<string, { nid: number; slots: number; until: number }>>();
+  private petMayStrike(c: Creature, v: Actor): boolean {
+    let m = this.petFront.get(v); if (!m) this.petFront.set(v, m = new Map());
+    const owner = c.pet!.owner, slots = this.SF.SK.petSlots(c.type), h = m.get(owner);
+    if (h && h.nid !== c.nid && this.now < h.until && h.slots >= slots && this.petLive.get(h.nid)?.dead === false) return false;
+    m.set(owner, { nid: c.nid, slots, until: this.now + (c.d.rec || 1.2) + 1.4 });
+    return true;
+  }
   /* a pet's or a summon's blow or bolt at a character who is not its owner: the owner's attack under the law (the aggression record,
      a crime against an innocent, the harm counted for a murder report), then the creature's own blow as any creature's. A Greenhand
      is never struck by another's pet or summon, and a Greenhand's strikes no one. An owner who left blames no one. */
@@ -4942,6 +4953,7 @@ export class World {
     if (!v.ch || v.ghost || v.realmId !== c.realmId) return;
     const o = this.actors.get(c.pet!.owner), by = o && o.realmId === c.realmId && o !== v ? o : null;
     if (GH.harmRefusal(by ? GH.active(by.gh) : false, GH.active(v.gh))) return;
+    if (!c.summon && !this.petMayStrike(c, v)) return;
     if (by) this.lawTouch(by, v, c);
     this.stats.petPvp++;
     this.creatureHits(c, v.nid, dmg, magic, by);

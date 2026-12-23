@@ -140,3 +140,17 @@ test('another’s summon may be banished (an attack on its caster); a Greenhand 
   const m = (g.w as any).conjuredMay.bind(g.w), fake = { pet: { owner: 'Brann' }, realmId: 'realm', kind: 'creature', nid: 1 } as any;
   assert.equal(m(fake, g.a), false, 'a Greenhand is never picked by another’s summon'); assert.equal(m(fake, g.b), true, 'its own caster is');
 });
+
+test('against a character only one of an owner’s pets strikes at a time: the one filling the most control slots', () => {
+  const { w, out, p, a, b, c } = scene();
+  ticks(w, 10.5);
+  const rat = p.spawnAt(spawner('rat').key, b.s.x + .5, b.s.y + .5)!; assert.ok(rat);
+  checks(true, () => { assert.equal(w.pet('Brann', { op: 'tame', nid: rat.nid }), null); ticks(w, SF.TAME.time + .2); }); assert.ok(rat.pet);
+  w.pet('Brann', { op: 'follow', nid: c.nid }); w.pet('Brann', { op: 'follow', nid: rat.nid }); ticks(w, .5);
+  assert.equal(w.pet('Brann', { op: 'attack', at: a.nid }), null); a.hp = 100000;
+  ticks(w, 3); out.length = 0; ticks(w, 8);
+  const by = (nid: number) => out.filter(m => m[0] === a && m[1] === 'combat' && m[2].a === nid && m[2].t === a.nid && ['hit', 'miss', 'parry'].includes(m[2].k)).length;
+  assert.ok(by(c.nid) >= 2, 'the bear strikes'); assert.equal(by(rat.nid), 0, 'the rat waits its turn');
+  /* the bear gone, the rat fights */
+  (w as any).petHurt(c, 1e6, null); out.length = 0; ticks(w, 6); assert.ok(by(rat.nid) >= 1, 'then the rat strikes');
+});
