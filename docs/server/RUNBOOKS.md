@@ -90,8 +90,9 @@ restart by hand.
 **What you do:**
 
 1. **Size it.** In `GET /api/gm/economy`, `holdersOff` lists who holds more or less than the journal explains. The journal
-   has every movement: `select * from game.econ_journal where actor = '<character>' order by at desc limit 200`. Item
-   movements carry the item's id (`items[].sid`). Look for the same `sid` arriving twice, and for the same retry key
+   has every movement: `select * from game.econ_log where actor = '<character>' order by at desc limit 200`. Item
+   movements carry the item's id (`items[].sid`): `select * from game.econ_trace('<item id>')` lists every row that names one
+   item, in order. Look for the same `sid` arriving twice, and for the same retry key
    (`request_id`), which is refused by design.
 2. **Stop the spread** if it is still happening: `POST /api/gm/kick` the characters involved. If it is not contained (an
    exploit anyone can repeat), stop the server. Nothing is lost by stopping: the server saves on shutdown.

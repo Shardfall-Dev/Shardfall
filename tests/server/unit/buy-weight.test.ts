@@ -45,6 +45,34 @@ test('GP-02: a good still too heavy after paying is refused and nothing moves (c
   assert.deepEqual(market.view(shop).find((r: any) => r.itemDef === id), before, 'the shelf kept its goods');
 });
 
+test('GP-02: a refused purchase restores split gold in order and a lighter retry charges once', () => {
+  const ch = carrier(45), shop = post('provisioner'), id = 'cloth', n = 20;
+  const market = new Market(SF, SIM, ECO, () => 0, () => 300), purse = { g: 500, t: 0 };
+  const quote = market.buy(shop, id, n, Number.MAX_SAFE_INTEGER);
+  assert.ok(quote.ok);
+  const price = quote.cost; quote.undo();
+  assert.ok(price > 2);
+  // Neither stack covers the price. Paying removes one and partially spends the other.
+  const first = SF.newItem('gold', price - 1), last = SF.newItem('gold', 2);
+  const room = SF.EQ.capFor(ch).kg - (price + 1) * goldKg();
+  const ore = SF.newItem('ore', Math.floor(room / SF.ITEMS.ore.kg));
+  ch.pack.items.push(first, ore, last);
+  const before = snap(ch), shelf = market.view(shop).find(r => r.itemDef === id);
+  const refused = buy(SF, ECO, ch, shop, id, n, purse, market);
+  assert.ok(!refused.ok && /heavy/i.test(refused.reason));
+  assert.equal(snap(ch), before);
+  assert.equal(purse.g, 500);
+  assert.equal(market.stats.bought, 0);
+  assert.deepEqual(market.view(shop).find(r => r.itemDef === id), shelf);
+
+  assert.ok(SF.removeQty(ch.pack, 'ore', ore.qty));
+  assert.deepEqual(buy(SF, ECO, ch, shop, id, n, purse, market), { ok: true, gold: -price });
+  assert.equal(SF.count(ch.pack, 'gold'), 1);
+  assert.equal(SF.count(ch.pack, id), n);
+  assert.equal(purse.g, 500 + price);
+  assert.equal(market.stats.bought, n);
+});
+
 test('GP-02: the other refusals still change nothing: not enough gold, a full set of stacks', () => {
   const ch = carrier(100), shop = post('provisioner');
   SF.addItem(ch.pack, SF.newItem('gold', 1)); const s0 = snap(ch);

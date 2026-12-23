@@ -45,7 +45,7 @@ const answer = (w: WsClient, id: string, k?: string) => w.wait(m => m.id === id 
 const sendAs = (w: WsClient, type: string, p: object, id: string) => { w.send(type, p, JSON.stringify({ v: P.PROTOCOL_VERSION, type, id, p })); return id; };
 const settle = (s: TestServer) => (s.app.gateway as any).itemQueue as Promise<void>;
 const units = async (db: pg.Pool, id: string, def: string) => Number((await db.query(`select coalesce(sum(qty), 0) as n from game.items where character_id = $1 and item_def = $2`, [id, def])).rows[0].n);
-const rows = async (db: pg.Pool, actor: string) => (await db.query(`select * from game.econ_journal where actor = $1 order by seq`, [actor])).rows;
+const rows = async (db: pg.Pool, actor: string) => (await db.query(`select * from game.econ_log where actor = $1 order by seq`, [actor])).rows;
 const keeperOf = (w: WsClient, name: string) => w.wait(m => m.type === 'actor.enter' && m.p.kind === 'npc' && m.p.name === name, 5000);
 /* the audit after everything in memory is saved (the characters' writes and a world save) */
 async function audited(s: TestServer) { await settle(s); await s.app.living!.save(); await settle(s); return auditSupply(s.app.db, REALM); }
