@@ -359,7 +359,7 @@ function abWire(el) {
   el.addEventListener('contextmenu', e => { const b = e.target.closest('.abs'); e.preventDefault(); if (b) abPick(+b.dataset.i); });
   el.addEventListener('pointerover', e => { const b = e.target.closest('.abs'); if (b && e.pointerType === 'mouse') abTip(+b.dataset.i); });
   el.addEventListener('pointerout', e => { if (e.target.closest('.abs')) abTipHide(); });
-  el.addEventListener('focusin', e => { const b = e.target.closest('.abs'); if (b) abTip(+b.dataset.i); }); el.addEventListener('focusout', abTipHide);
+  el.addEventListener('focusin', e => { const b = e.target.closest('.abs'); if (b) abTip(+b.dataset.i); }); el.addEventListener('focusout', () => { if (!el.querySelector('.abs:hover')) abTipHide(); });   // a click gives the focus back to the game; the slot under the pointer keeps its tip
   /* touch: a long press opens the picker (the tap that follows is swallowed); a drag of more than a few pixels moves the shortcut (swap with
      another slot, or drop it outside the bar to clear it) and never also fires the slot. Pointer events, because touch never starts a mouse drag. */
   let lp = null, tp = null; const ghostDrop = e => { const g = document.elementFromPoint(e.clientX, e.clientY); return g && g.closest && g.closest('#abar .abs, .abx .abs'); };
