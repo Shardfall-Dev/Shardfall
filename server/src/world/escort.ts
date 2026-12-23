@@ -18,7 +18,7 @@ import type { Fighter } from './merchant';
 import type { WorldSystem } from './living';
 import { roundNav, roundStep, freeLine, type RoundNav, type RoundCtx } from './walkround';
 
-export interface Journey { st: any; f: Folk; fr: Fighter; cid: string; trail: number[][]; last: [number, number]; stuck: number; far: number; sentSpeed: number; nav?: RoundNav }
+export interface Journey { st: any; f: Folk; fr: Fighter; cid: string; trail: number[][]; last: [number, number]; stuck: number; far: number; sentSpeed: number; carried?: boolean; nav?: RoundNav }
 /* a journey set down when its character left the world (a lost signal, a restart): it comes back at their next entry within E.GRACE_MS */
 export interface Parked { st: any; at: number; realm: string }
 export const ESC = { gap: .8, keep: 64, behind: 2, catchUp: 6, boost: 1.35, snap: 40 /* ticks wedged before it walks round (stage 5; it used to be set down on the trail) */ };
@@ -41,7 +41,7 @@ export class Escorts {
   /* the journey is over: out of both maps */
   forget(characterId: string): Journey | null { const j = this.journeys.get(characterId); if (!j) return null; this.journeys.delete(characterId); this.byNid.delete(j.f.nid); return j; }
   /* carried over water with the character (the ferry, the boat): beside them, the old trail forgotten (it ran down the other shore) */
-  carry(j: Journey, w: COL.World, x: number, y: number) { const p = freeBeside(w, x, y); j.f.s.x = p[0]; j.f.s.y = p[1]; j.f.speed = 0; j.f.changed = true; j.trail.length = 0; j.last = [x, y]; j.stuck = 0; j.far = 0; j.nav = undefined; }
+  carry(j: Journey, w: COL.World, x: number, y: number) { const p = freeBeside(w, x, y); j.f.s.x = p[0]; j.f.s.y = p[1]; j.f.speed = 0; j.f.changed = true; j.carried = true; j.trail.length = 0; j.last = [x, y]; j.stuck = 0; j.far = 0; j.nav = undefined; }
   /* one tick of the walk: the character's place is the trail's end. Returns true when the traveller moved or changed pace (the
      caller places it and the interest grid sends the new position) */
   walk(j: Journey, ox: number, oy: number, w: COL.World, dt: number, pace: number, round?: RoundCtx): boolean {
@@ -49,7 +49,7 @@ export class Escorts {
     if (Math.hypot(ox - j.last[0], oy - j.last[1]) >= ESC.gap) { j.trail.push([ox, oy]); j.last = [ox, oy]; if (j.trail.length > ESC.keep) j.trail.splice(0, j.trail.length - ESC.keep); }
     const away = Math.hypot(ox - f.s.x, oy - f.s.y);
     if (j.nav && round) return this.round(j, ox, oy, w, dt, pace, away, round, sp0, x0, y0);
-    if (away <= ESC.behind && j.trail.length < 3) { f.speed = 0; f.changed = f.speed !== sp0; return f.changed; }
+    if (away <= ESC.behind && j.trail.length < 3) { f.speed = 0; f.changed = f.speed !== sp0 || !!j.carried; j.carried = false; return f.changed; }   // carried: just off a ferry or a boat, the page still shows them on the far bank
     let step = pace * dt * (away > ESC.catchUp ? ESC.boost : 1), moved = 0;
     while (step > 1e-6) {
       const t = j.trail.length ? j.trail[0] : [ox, oy], dx = t[0] - f.s.x, dy = t[1] - f.s.y, l = Math.hypot(dx, dy);
@@ -87,8 +87,9 @@ function freeBeside(w: COL.World, x: number, y: number): [number, number] {
 }
 
 /* the realm's parked journeys as a living-system row (game.world_state, key 'escorts'): a journey that is on now is written as parked
-   (quantised to the minute, so an unchanged journey does not rewrite the row every pulse). Rest times are not kept. */
-export function escortsSystem(SF: () => any, E: () => Escorts, journeysOf: () => { cid: string; st: any }[], realmId: string, wall: () => number, note: (what: string, extra: Record<string, unknown>) => void = () => {}): WorldSystem {
+   (quantised to the minute, so an unchanged journey does not rewrite the row every pulse). Rest times are not kept. held: journeys whose fee is paid and not yet
+   in the database: still written as they were, except in the write that carries the fee (claims.ts). */
+export function escortsSystem(SF: () => any, E: () => Escorts, journeysOf: () => { cid: string; st: any }[], realmId: string, wall: () => number, note: (what: string, extra: Record<string, unknown>) => void = () => {}, held: (writer?: string) => { c: string; st: any; at: number }[] = () => []): WorldSystem {
   return { key: 'escorts', version: 1,
     restore(saved) {
       if (!saved) return; if (saved.version !== 1) throw new Error('escorts row: unknown version ' + saved.version);
@@ -97,8 +98,9 @@ export function escortsSystem(SF: () => any, E: () => Escorts, journeysOf: () =>
       note('escorts restored', { realm: realmId, kept, dropped });
     },
     pulse() { const now = wall(), R = SF().ESCORT; for (const [c, p] of E().parked) if (p.realm === realmId && now - p.at > R.GRACE_MS) E().parked.delete(c); },
-    snapshot: () => { const E_ = E(), q = Math.floor(wall() / 60000) * 60000, rows: any[] = [];
+    snapshot: ctx => { const E_ = E(), q = Math.floor(wall() / 60000) * 60000, rows: any[] = [];
       for (const [c, p] of E_.parked) if (p.realm === realmId) rows.push({ c, st: p.st, at: p.at });
       for (const j of journeysOf()) rows.push({ c: j.cid, st: j.st, at: q });
+      for (const h of held(ctx && ctx.writer)) if (!rows.some(r => r.c === h.c)) rows.push(h);
       rows.sort((a, b) => (a.c < b.c ? -1 : 1)); return { rows }; } };
 }

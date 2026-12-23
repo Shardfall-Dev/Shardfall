@@ -19,9 +19,11 @@
 import COL = require('../../../shared/collision');
 import MV = require('../../../shared/movement');
 import RL = require('../../../shared/roadlife');
+import { newSearch } from './gridsearch';   // SIM.newSearch node for node, cheaper (2026-12-23: the townsfolk had it, the passers-by did not)
 import { newFolk, smooth, crowdDir, type Folk, type FolkData, type Spot, type Ground, type NearFn } from './townsfolk';
 import type { SimApi, SimSearch } from '../../../shared/game-rules-adapter';
 import type { Creature } from './creatures';
+import type { Rescue } from './rescue';
 
 export interface RoadTown { n: string; market: Spot; shrine: Spot; crier: Spot | null }
 export interface RoadlifeData { version: string; venues: Record<string, Spot | null>; roads: Record<string, Spot[]>; towns: Record<string, RoadTown>; wild: [string, number, number][]; grid: { w: number; h: number; cell: number; codes: number[] } }
@@ -41,7 +43,7 @@ export interface RoadHost {
   names?(): Record<string, string>;   // species' names (the news of a pack)
   near?: NearFn;                      // 2026-12-14: bodies near a point (crowd steering, townsfolk.ts crowdDir)
 }
-export const ROAD = { budget: 1500, budgetMs: 1, slice: 48, retryS: 8, tries: 3, arrive: .35, there: 1.2, stuckS: 1.5, maxNodes: 120000, bigNodes: 400000, pad: 40, bigPad: 130,   // the passers-by's walk (RoadNav)
+export const ROAD = { budget: 1500, budgetMs: .5, slice: 48, retryS: 8, tries: 3, arrive: .35, there: 1.2, stuckS: 1.5, maxNodes: 120000, bigNodes: 400000, pad: 40, bigPad: 130,   // the passers-by's walk (RoadNav)
   walk: .45, seenR: 30, farR: 90, cap: 3, bardHear: 16, leaveEvery: 10, aroundR: 60 };   // leaveEvery: ticks between an old encounter's leave tests; aroundR: an encounter this near a character is one of its ROAD.cap
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -74,6 +76,7 @@ export class Roadlife {
   readonly enc: Encounter[] = [];
   readonly news: RL.News[] = [];
   advert: ((town: string, k: number, now: number) => string | null) | null = null;   // SBX-7: a paid advert in place of a flavour call (herald.ts callFor), set by the world
+  rescue: Rescue | null = null;   // ROAD_RESCUE (rescue.ts): the passers-by can be hurt and helped, set by the world
   readonly byNid = new Map<number, Folk>();
   private rolled = new Map<string, number>();
   private tick = 0;
@@ -100,7 +103,7 @@ export class Roadlife {
     const f = newFolk(this.host.nextNid(), this.realmId, d); f.act = f.doing = act; f.sent = act + '|' + act;
     this.byNid.set(f.nid, f); this.host.place(f); return f;
   }
-  private drop(f: Folk) { if (!this.byNid.delete(f.nid)) return; this.host.unplace(f); }
+  private drop(f: Folk) { if (!this.byNid.delete(f.nid)) return; if (this.rescue) this.rescue.forget(f); this.host.unplace(f); }
   /* a bard follows the clock: at the venue, or f of the way along the road */
   private bardPos(b: Bard['b'], h: number) {
     const at = RL.bardAt(b, h);
@@ -130,7 +133,7 @@ export class Roadlife {
       const cs = this.host.chars(this.realmId).filter(c => !c.ghost);
       for (let i = this.enc.length - 1; i >= 0; i--) if (!this.encStep(this.enc[i], dt, cs)) this.enc.splice(i, 1);
     }
-    if (this.tick % 20 === 0) this.think(h);
+    if (this.tick % 20 === 16) this.think(h);   // a tick of its own, not the townsfolk's (tick cost, 2026-12-23)
   }
   think(h = this.absH()) {
     const now = this.host.now();
@@ -169,6 +172,7 @@ export class Roadlife {
      townsfolk's ground, a slice a tick, shared by the realms on one ground); 2026-12-14: pilgrims on the mainland north of Brackenwold
      were sent across the strait to its island shrine */
   private nearestWild(x: number, y: number) { return RL.nearestOnLand(this.data.wild, x, y, this.lands()); }
+  landOf(x: number, y: number) { const L = this.lands(); return L && L.done ? L.of(x, y) : 0; }   // which land a point is on; 0 until they are known (wildcamps.ts)
   private lands(): RL.Lands | null {
     if (!this.nav) return null; const G = this.nav.G; let L = LANDS.get(G);
     if (!L) LANDS.set(G, L = RL.lands(G.w.W, G.w.H, G.passable, this.data.wild.map(t => [t[0], t[1] + .5, t[2] + 2.5] as [string, number, number])));
@@ -216,12 +220,15 @@ export class Roadlife {
       this.stats.gone++; return false;
     }
     if (E.kind === 'bandits' && !E.shout && E.members[0].c && dist(E.members[0]) < 12) { E.shout = true; if (this.host.shout) this.host.shout(this.realmId, E.members[0].c, RL.pickOf(RL.BANDIT_LINES, E.seed)); }
-    const w = this.host.world(this.realmId), news = this.news[this.news.length - 1];
+    const w = this.host.world(this.realmId), news = this.news[this.news.length - 1], R = this.rescue;
+    const people = R && E.members[0].f ? E.members.map(m => m.f!) : null; if (R && people && this.tick % 20 === 7) R.think(people);
+    const halt = !!R && !!people && people.some(f => R.down(f) || R.held(f));   // one lies wounded or is set upon: nobody walks on without them
     for (const m of E.members) {
       const f = m.f; if (!f) continue; const d = dist(m), sp = f.speed;
+      if (halt) { f.speed = 0; if (sp) f.changed = true; continue; }
       if (E.kind === 'lost' && !E.walk && d < 6) { E.walk = true; const T = E.town && this.data.towns[E.town]; if (T) E.goal = T.market; }
       const k = Math.floor(now / RL.ENC.every) + m.i * 3;
-      if (d < RL.ENC.hear && k !== m.said && (m.i === 0 || k % 2)) { m.said = k;
+      if (d < RL.ENC.hear && k !== m.said && !(R && R.quiet(f)) && (m.i === 0 || k % 2)) { m.said = k;
         this.say(f, RL.personLine(f.d.role === 'pilgrim' ? 'pilgrim' : f.d.role === 'pedlar' ? 'pedlar' : 'traveller', Math.floor(now / RL.ENC.every), E.seed + m.i, { town: this.townName(E.town || ''), rumour: news ? RL.newsLine(news, this.townName)!.replace(/^Hear ye! /, '') : 'Wolves are thick this year, they say.' })); }
       if (E.walk && E.goal) this.walkTo(m, E.goal[0] + (m.i % 2 ? .9 : -.9) * m.i, E.goal[1] + .7 * m.i, dt, w);
       else f.speed = 0;
@@ -249,7 +256,9 @@ export class Roadlife {
       let st = W.search.status;
       /* tick cost (200 players, 2026-12-17): as the townsfolk's searches (FOLK.budgetMs), at most ROAD.budgetMs a tick as well as
          ROAD.budget nodes: on ground no search has crossed yet every step's line test is new and a node costs many times more (a
-         realm with players spread over the wilds spent 20 ms a tick here). The path found is the same, a few ticks later. */
+         realm with players spread over the wilds spent 20 ms a tick here). The path found is the same, a few ticks later.
+         2026-12-23: half a millisecond, was one: the searches never run dry with 200 players, and the cheaper search
+         (gridsearch.ts) and line tests (Ground.canStep) get as far in it as the old ones did in one. */
       while (st === 'running' && this.left > 0 && performance.now() < this.until) { const b = W.search.expanded; st = W.search.step(Math.min(ROAD.slice, this.left)); this.left -= Math.max(1, W.search.expanded - b); }
       if (st === 'running') return;
       if (st === 'found') { const p = smooth(W.search.path!, this.nav.G.clear).map(([x, y]) => [x + .5, y + .5]); p.unshift([f.s.x, f.s.y]); p.push([gx, gy]); W.path = p; W.wi = 1; W.search = null; W.prog = { t: now, d: Infinity }; }
@@ -279,7 +288,7 @@ export class Roadlife {
     W.path = null; W.search = null; W.wi = 1; W.prog = { t: this.host.now(), d: Infinity };
     if (G.free(f.s.x, f.s.y, W.gx, W.gy)) { W.path = [[f.s.x, f.s.y], [W.gx, W.gy]]; return; }
     const pad = W.big ? ROAD.bigPad : ROAD.pad, Wd = G.w.W, Hd = G.w.H; this.stats.searches++;
-    W.search = this.nav!.SIM.newSearch({ sx, sy, gx, gy, passable: G.passable, canStep: G.canStep, minCost: 1, maxNodes: W.big ? ROAD.bigNodes : ROAD.maxNodes, goalR: 1.5,
+    W.search = newSearch({ sx, sy, gx, gy, passable: G.passable, canStep: G.canStep, minCost: 1, maxNodes: W.big ? ROAD.bigNodes : ROAD.maxNodes, goalR: 1.5,
       bounds: [Math.max(0, Math.min(sx, gx) - pad), Math.max(0, Math.min(sy, gy) - pad), Math.min(Wd - 1, Math.max(sx, gx) + pad), Math.min(Hd - 1, Math.max(sy, gy) + pad)] });
   }
   private walkFails(W: Walk, now: number) { this.stats.navFailed++; W.tries++; W.retryAt = now + ROAD.retryS; W.path = null; W.search = null; W.big = false; W.stuck = 0; W.replans = 0; W.replanD = Infinity; }

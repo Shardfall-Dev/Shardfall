@@ -118,6 +118,8 @@ function makeApi(SF) {
     if (row.container === 'equip' && d.slot !== row.slot) return 'wrong slot';
     const p = row.props && typeof row.props === 'object' ? row.props : null;   // CRAFT-03: the shape of quality, mark and uses
     if (p) {
+      { const h = SF.RARES.DROPS.hueFault({ id: row.item_def, rhue: p.rhue, dye: p.dye, nodye: p.nodye }); if (h) return h; }   // a rare colour: a known one, on cloth, with its own dye
+      { const h = SF.RARES.DROPS.foundFault({ id: row.item_def, rhue: p.rhue, found: p.found }); if (h) return h; }   // who found it: only on a very rare or ultra rare item, in its own shape
       if (p.quality !== undefined && !Object.prototype.hasOwnProperty.call(SF.QUALITY_SET, p.quality)) return 'bad quality';
       if (p.material !== undefined && d.furn && !(typeof p.material === 'string' && Object.prototype.hasOwnProperty.call(SF.WOOD, p.material))) return 'bad material';   // CRAFT-07: furniture is made of a wood
       if (p.maker !== undefined && (typeof p.maker !== 'string' || !p.maker || p.maker.length > 40)) return 'bad maker';

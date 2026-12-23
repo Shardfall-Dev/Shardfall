@@ -30,7 +30,7 @@ import HS = require('../../../shared/housing');   // MP-08h-02: the deeds' plans
 import { SHIPWRIGHT } from './ships';   // UOR-6 step 2: Bram Keelson's counter (kind 'ship'), the server's own post
 
 /* kind 'quest' (MP-05-10b): a guild officer who only gives work (the Quay's Dena and Mara, server/src/world/quests.ts) */
-export interface Post { key: string; role: string; kind: 'bank' | 'shop' | 'trainer' | 'quest' | 'ship' | 'boat' | 'vendor'; name: string; x: number; y: number; town: string | null; route?: string }   // UOR-1e: 'boat', a captain or ferry crew on route (voyages.ts)
+export interface Post { key: string; role: string; kind: 'bank' | 'shop' | 'trainer' | 'quest' | 'ship' | 'boat' | 'vendor' | 'talk'; name: string; x: number; y: number; town: string | null; route?: string }   // PL-09-01: 'talk', someone of Abeerdoom's court or crown offices who only talks   // UOR-1e: 'boat', a captain or ferry crew on route (voyages.ts)
 export interface EconomyData { world: string; posts: Post[]; shops: Record<string, string[]>; prices: Record<string, number>; trainers: Record<string, string[]>; reach: number }
 export interface Keeper { kind: 'npc'; nid: number; realmId: string; s: { x: number; y: number; sect: number }; speed: number; changed: boolean; cell: number; slot: number; post: Post }
 
@@ -86,7 +86,8 @@ export function deedBack(SF: any, post: Post, it: any): number | null {
   return HS.buyBack(pid);
 }
 
-export type Result = { ok: true; note?: string; gold?: number; tax?: number; skill?: string; from?: number; to?: number; full?: boolean } | { ok: false; reason: string };
+/* coins: the gold a deposit put into the bank box (BK1 counts a deposit of gold only) */
+export type Result = { ok: true; note?: string; gold?: number; tax?: number; skill?: string; from?: number; to?: number; full?: boolean; coins?: number } | { ok: false; reason: string };
 
 /* what a keeper teaches: the skills of its role (SK.TRAINERS, the rules module's own table), or none */
 export function teaches(SF: any, post: Post): string[] { return (SF.SK.TRAINERS[post.role] || []).slice(); }
@@ -229,11 +230,11 @@ function payNote(SF: any, paid: { pack: number; bank: number }, note?: string): 
 /* the bank (game.js ACT.dep / depgold / depeq / wd) */
 export function deposit(SF: any, ch: any, it: any): Result {
   if (!it || !ch.pack.items.includes(it)) return { ok: false, reason: 'That item is not in your backpack.' };
-  const r = SF.transfer(ch.pack, ch.bank, it.uid, it.qty); return r.ok ? { ok: true } : { ok: false, reason: cap1(r) };
+  const q = it.qty, r = SF.transfer(ch.pack, ch.bank, it.uid, q); return r.ok ? { ok: true, ...(it.id === 'gold' ? { coins: q } : {}) } : { ok: false, reason: cap1(r) };
 }
 export function depositGold(SF: any, ch: any): Result {
   let g = 0, n = 0; for (const it of ch.pack.items.filter((i: any) => i.id === 'gold')) { const q = it.qty; if (SF.transfer(ch.pack, ch.bank, it.uid, it.qty).ok) { g += q; n++; } }
-  return n ? { ok: true, gold: g } : { ok: false, reason: 'You carry no gold.' };
+  return n ? { ok: true, gold: g, coins: g } : { ok: false, reason: 'You carry no gold.' };
 }
 export function depositWorn(SF: any, ch: any, slot: string): Result {
   if (!Object.hasOwn(SF.EQ.SLOT, slot)) return { ok: false, reason: 'No such slot.' };

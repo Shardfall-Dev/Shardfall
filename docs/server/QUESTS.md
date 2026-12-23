@@ -19,7 +19,7 @@ gateway and PostgreSQL).
 | M1 A Vein by the Water | Dena, assaymaster (Saltmarsh Quay) | Mining 0 | 3 iron ore from a marked Quay face; smelt 1 iron bar; show a bar (you keep it) | 12 gold |
 | S1 Holdfast | Mara, quay smith (Saltmarsh Quay) | Blacksmithy 0 | an iron bar in the pack; forge 8 iron rivets; give Mara 4 iron rivets | 15 gold and the supply ledger |
 | LQ1 A Light for the Quay | Quaywarden Brann (Saltmarsh Quay) | nothing | the wreck crab at the Shore Beacon (your own, by any blow or spell of yours); the beacon lit with the dry wick he gives | 40 gold and 5 bandages |
-| BK1 A Safe Place for Gold | Aldous Penwright, West Bank banker | none | deposit gold in the bank box; withdraw something | 10 gold (20 gold handed over on Accept to deposit) |
+| BK1 A Safe Place for Gold | Aldous Penwright, West Bank banker | none | deposit gold in the bank box (coins only: goods, worn pieces and bank notes do not count); take something out | 10 gold (20 gold handed over on Accept to deposit) |
 | FP1 A Fair Price | Hal Brightwater, provisioner | none | buy anything at his counter; sell something back | 10 gold (20 gold on Accept) |
 | BD1 Binding Wounds | Brother Cael, healer | none | carry 2 bandage treatments through (a cure or a raising does not count) | 10 gold and 5 bandages (3 bandages on Accept) |
 | LS1 A Lesson Paid For | Sister Ilse, healer | none | buy one lesson from any teacher | 10 gold (20 gold on Accept) |
@@ -30,7 +30,7 @@ gateway and PostgreSQL).
 
 | TJ1 Timber for the Hearth | Edwin Hartwood, joiner | none | fell 3 logs (a hatchet on Accept if you hold none) | 12 gold |
 | FS1 A Line in the Water | Dunstan Reel, fishmonger | none | land 2 fish (a rod on Accept if you hold none) | 12 gold |
-| CF1 A Fire in the Wild | Wendel Crane, outfitter | none | light a campfire; make camp by it (4 kindling, a bedroll if none) | 15 gold |
+| CF1 A Fire in the Wild | Wendel Crane, outfitter | none | light a campfire; make camp by it (4 kindling, a bedroll if none); until the fire is lit the kindling always catches | 15 gold |
 | HD1 Out of Sight | Nell Cutter, dock fixer | none | hide successfully | 10 gold |
 | CR1 A Shepherd's Crook | Edwin Hartwood, joiner | after TJ1 | make a shepherd's crook at a bench (3 logs, a knife if none) | 12 gold |
 | CK1 Fish on the Fire | Dunstan Reel, fishmonger | after FS1 | cook a fish at a fire (2 fish, 2 kindling) | 10 gold |
@@ -59,9 +59,12 @@ gateway and PostgreSQL).
 
 The four starter lessons (Stage 4 of the tutorial queue) count what the server did at a counter or at a bandage: `QEvent`
 `{ type: 'trade', op: 'buy' | 'sell' | 'deposit' | 'withdraw' | 'train' }` from `World.counter` (a deposit of gold, an item or a worn piece
-is `deposit`) and `{ type: 'bandage', kind }` from `finishBandage` (game.js `finishFirstAid`). Their text teaches the rest: the bank is
+is `deposit`; its `gold` says how many coins went into the bank box, 0 for anything else, and BK1 counts only those) and `{ type: 'bandage', kind }` from `finishBandage` (game.js `finishFirstAid`). Their text teaches the rest: the bank is
 safe on death, shops buy low and sell high from a purse, you choose how far a lesson goes (the cap is 33), and a dead character walks
 as a ghost to a healer to be restored.
+
+The welcome carries `givers`: every quest giver's name and place, so the arrow and the quest windows can name one who is out of view.
+The king's audiences are kept with the quests under `COURT`, a key no quest has: `p[0]` counts them.
 
 Dena and Mara give work and nothing else: they keep a post of kind `quest` (`server/data/economy.json`, exported from
 `src/online.js` `onGiver`), and their counter view is the game's guild panel (`kind: 'quest'`, the character's `quests`, the

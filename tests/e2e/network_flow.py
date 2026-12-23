@@ -29,7 +29,7 @@ class Line:
 
 class BadNet:
     def __init__(self, target_port):
-        self.target, self.rtt, self.refuse, self.lines = target_port, 0, False, []
+        self.target, self.rtt, self.refuse, self.hold, self.held, self.lines = target_port, 0, False, False, [], []
     async def start(self): self.server = await asyncio.start_server(self.accept, '127.0.0.1', PROXY_PORT)
     def oneway(self, line): return self.rtt / 2000 if line.phone else 0
     def switch(self):
@@ -51,11 +51,16 @@ class BadNet:
         try: first = await cr.read(65536)
         except Exception: cw.close(); return
         phone = b'iPhone' in first
+        if phone and self.refuse and self.hold: self.held.append(cw); return   # an attempt that hangs until release()
         if phone and self.refuse: cw.transport.abort(); return
         try: sr, sw = await asyncio.open_connection('127.0.0.1', self.target)
         except Exception: cw.close(); return
         line = Line(phone, b'websocket' in first.lower()); line.writers = [cw, sw]; self.lines.append(line)
         asyncio.ensure_future(self.pump(line, cr, sw, first)); asyncio.ensure_future(self.pump(line, sr, cw, b''))
+    def release(self):
+        self.refuse = self.hold = False
+        for w in self.held: w.transport.abort()
+        self.held = []
     async def pump(self, line, r, w, first):
         q = asyncio.Queue()
         async def writer():
@@ -142,6 +147,39 @@ async def walk_clean(pb, key, tag, ms=800):
     check(ok and moved > 1 and s1['corrections'] == s0['corrections'], f'{tag}: B walks {moved:.1f} m, every step acknowledged, no corrections ({s0["corrections"]} -> {s1["corrections"]})')
     return s1
 
+# the page's shown ping beside two references taken in the same page, for the same ping: the time between that ping leaving and
+# its answer arriving on this script's own reading of the clock, and a plain request sent through the same proxy at that moment
+WATCH_PINGS = """(() => { const L = __ONLINE.state.lobby, ws = L.ws, sent = new Map(), got = []; window.__pings = got; window.__unwatchPings = () => {};
+  if (!ws) return;   // no connection: no answers, and the check says so
+  L.rtt = null;
+  const hear = ev => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; }   // runs after the page's own handler, so L.rtt is this answer's
+    if (m.type !== 'pong' || !sent.has(m.p.t)) return; const s = sent.get(m.p.t); sent.delete(m.p.t);
+    const g = { page: L.rtt, own: Math.round(performance.now() - s.at), plain: null }; s.plain.then(v => { g.plain = v; got.push(g); }); };
+  ws.send = data => { let m = {}; try { m = JSON.parse(data); } catch (e) { }
+    if (m.type === 'ping') { const at = performance.now();
+      sent.set(m.p.t, { at, plain: fetch('/api/health', { cache: 'no-store' }).then(r => r.text()).then(() => Math.round(performance.now() - at), () => null) }); }
+    return WebSocket.prototype.send.call(ws, data); };
+  ws.addEventListener('message', hear); window.__unwatchPings = () => { delete ws.send; ws.removeEventListener('message', hear); }; })()"""
+
+async def measures_round_trip(pb, rtt, tries=4):
+    """the ping the page shows is the real round trip. A busy machine answers late, and the page is right to show that, so the
+    figure is held against the references above and not against a fixed limit: never under the delay the proxy adds, within
+    50 ms of this script's own reading, and the quickest ping at most 400 ms over the quickest plain request. One ping can still
+    meet a pause that its references miss, so up to `tries` pings (one every 5 s) are looked at; a page that measures wrongly is
+    wrong on them all."""
+    await wait_js(pb, "__ONLINE.state.lobby.ws && __ONLINE.state.lobby.ws.readyState === 1", 8000)
+    await pb.evaluate(WATCH_PINGS); seen = []; ok = False
+    for i in range(tries):
+        if not await wait_js(pb, f"window.__pings.length > {i}", 12000): break
+        seen.append(await pb.evaluate(f"window.__pings[{i}]"))
+        if seen[-1]['page'] is None: break   # the page heard the answer and shows no figure
+        true = any(g['page'] >= rtt * .9 and abs(g['page'] - g['own']) <= 50 for g in seen)
+        plain = [g['plain'] for g in seen if g['plain'] is not None]
+        ok = true and bool(plain) and min(g['page'] for g in seen) <= min(plain) + 400
+        if ok: break
+    await pb.evaluate("window.__unwatchPings()")
+    check(ok, f'{rtt} ms: the page measures the round trip ({"; ".join(f"{g['page']} ms, own clock {g['own']}, plain request {g['plain']}" for g in seen) or "no answer"})')
+
 async def reconnected(pb, welcomes, timeout):
     t0 = time.monotonic()
     ok = await wait_js(pb, f"__ONLINE.state.lobby && __ONLINE.state.lobby.status === 'connected' && (__ONLINE.state.lobby.welcomes || 0) > {welcomes} && __ONLINE.world && __ONLINE.world.pending.length === 0", timeout)
@@ -199,10 +237,7 @@ async def main():
             for rtt in (100, 200, 400):
                 net.rtt = rtt; phase['now'] = f'latency {rtt} ms'
                 await walk_clean(pb, 'd' if rtt != 200 else 'a', f'{rtt} ms')
-                await pb.evaluate("__ONLINE.state.lobby.rtt = null")
-                got = await wait_js(pb, "__ONLINE.state.lobby.rtt !== null", 8000)
-                r = await pb.evaluate("__ONLINE.state.lobby.rtt")
-                check(got and r is not None and rtt * .9 <= r <= rtt + 400, f'{rtt} ms: the page measures the round trip ({r} ms)')
+                await measures_round_trip(pb, rtt)
                 await agree(pa, pb, na, nb, f'{rtt} ms')
             s = await pb.evaluate(STATE)
             check(s['welcomes'] == 1 and s['dead'] == 0 and s['resyncs'] == 0, f'latency alone never drops or resyncs the connection ({s})')
@@ -262,6 +297,17 @@ async def main():
             check(ok and dt < 6, f'online: back in {dt:.1f} s, without waiting out the back-off')
             await agree(pa, pb, na, nb, 'offline/online')
             await walk_clean(pb, 'd', 'offline/online'); cut(False)
+
+            # 3b. the network returns while an attempt made without it is still hanging: that attempt is dropped and a new one goes now
+            phase['now'] = 'online mid-attempt'
+            s0 = await pb.evaluate(STATE); cut(True); net.refuse = net.hold = True; net.switch()
+            hung = await wait_js(pb, "(L => L && L.status === 'reconnecting' && L.ws && L.ws.readyState === 0)(__ONLINE.state.lobby)", 20000)
+            check(hung, 'online mid-attempt: an attempt hangs on the lost network')
+            await pb.evaluate("__ONLINE.state.lobby.tries = 5")   # after a long loss: the back-off is at its longest
+            net.refuse = net.hold = False; await pb.evaluate("window.dispatchEvent(new Event('online'))"); net.release()
+            ok, dt = await reconnected(pb, s0['welcomes'], 25000)
+            check(ok and dt < 6, f'online mid-attempt: back in {dt:.1f} s, without waiting out the back-off')
+            await agree(pa, pb, na, nb, 'online mid-attempt'); cut(False)
 
             # 4. hidden briefly, then visible: nothing to repair, nothing repeated
             phase['now'] = 'short background'

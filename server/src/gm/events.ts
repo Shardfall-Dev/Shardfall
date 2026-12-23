@@ -71,7 +71,7 @@ export interface ChestCmd { eventId: string; requestId: string; reason: string; 
 export const newEventId = () => 'ev' + crypto.randomBytes(4).toString('hex');
 /* a name or a line as it is kept and shown: control characters out, spaces collapsed, cut to its limit */
 export function cleanLine(s: unknown, max: number): string {
-  return typeof s === 'string' ? s.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '';
+  return typeof s === 'string' ? Array.from(s.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff\ud800-\udfff]/gu, ' ').replace(/\s+/g, ' ').trim()).slice(0, max).join('').trimEnd() : '';
 }
 /* a name (an event, a group, a herald, a chest): letters, digits, spaces and ' - . , ! only (security review: no brackets, quotes or
    symbols to dress it up as a player's or a keeper's name) */

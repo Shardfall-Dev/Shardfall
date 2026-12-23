@@ -265,7 +265,12 @@ export class Ground {
   }
   canStep = (x: number, y: number, nx: number, ny: number) => {
     const t = (ny - y + 1) * 3 + nx - x + 1, k = y * this.w.W + x, bit = 1 << (t > 4 ? t - 1 : t);   // eight directions, eight bits
-    if (!(this.edge[k] & bit)) { this.edge[k] |= bit; if (this.free(x + .5, y + .5, nx + .5, ny + .5)) this.edgeOk[k] |= bit; }
+    if (!(this.edge[k] & bit)) {
+      const ok = this.free(x + .5, y + .5, nx + .5, ny + .5); this.edge[k] |= bit; if (ok) this.edgeOk[k] |= bit;
+      /* tick cost (2026-12-23): the step back crosses the same points, so between two standable tiles it has the same answer: half the
+         line tests of a search over new ground (tests/server/unit/gridsearch.test.ts checks it on the world) */
+      const kb = ny * this.w.W + nx; if (this.pass[k] === 1 && this.pass[kb] === 1) { const back = 1 << (t > 4 ? 8 - t : 7 - t); this.edge[kb] |= back; if (ok) this.edgeOk[kb] |= back; }
+    }
     return !!(this.edgeOk[k] & bit);
   };
   clear = (ax: number, ay: number, bx: number, by: number) => this.free(ax + .5, ay + .5, bx + .5, by + .5);
@@ -375,7 +380,8 @@ export class Townsfolk {
     if (this.merchant) this.merchant.step(dt);   // MP-04-01b
     if (this.adventurers) this.adventurers.step(dt);   // MP-04-04d
     if (this.roadlife) this.roadlife.step(dt);   // Living World part 2 (its own once-a-second think)
-    if (this.tick % FOLK.thinkTicks === 0) { this.telemetry(); this.think(); if (this.merchant) this.merchant.think(); if (this.adventurers) { this.adventurers.think(); this.adventurers.settleAll(); } }
+    if (this.tick % FOLK.thinkTicks === 0) { this.telemetry(); this.think(); if (this.merchant) this.merchant.think(); }
+    if (this.adventurers && this.tick % FOLK.thinkTicks === 14) { this.adventurers.think(); this.adventurers.settleAll(); }   // tick cost (2026-12-23): a tick of their own, not the townsfolk's
   }
   /* 2026-12-17 (AI-04): the tick's search budget, shared round-robin over the walkers waiting on a search, FOLK.quantum nodes each,
      from where the last tick stopped. A walker whose search is gone (a new goal, a jump, a fright) leaves the queue when it comes up. */
@@ -733,7 +739,8 @@ export class Townsfolk {
     return { kind: 'folk', nid: f.nid, x: r2(f.s.x), y: r2(f.s.y), sect: f.s.sect, speed: r2(f.speed), id: d.id, name: d.name, role: d.role, prof: d.prof, town: d.town, hx: d.home[0], hy: d.home[1], act: f.act, doing: f.doing, ...(f.seated ? { sit: 1 } : {}), ...(d.prof === 'carter' ? { cart: f.carry } : {}), ...(d.prof === 'trader' && this.merchant && this.merchant.st.dest ? { dest: this.merchant.st.dest } : {}), ...this.fightPayload(f), ...this.advPayload(f) };
   }
   /* MP-04-01c: Tobin's and Hale's health, so a page can show it (and strike them) */
-  private fightPayload(f: Folk) { const fr = (this.merchant && this.merchant.combatant(f.nid)) || (this.adventurers && this.adventurers.combatant(f.nid)); return fr ? { hp: Math.ceil(fr.hp), max: fr.max } : {}; }
+  private fightPayload(f: Folk) { const fr = (this.merchant && this.merchant.combatant(f.nid)) || (this.adventurers && this.adventurers.combatant(f.nid)); if (fr) return { hp: Math.ceil(fr.hp), max: fr.max };
+    const rl = this.roadlife; return rl && rl.rescue && f.d.id.startsWith('road:') ? rl.rescue.health(f) : {}; }   // road: a passer-by who can be bandaged, never attacked
   /* MP-04-04d: an adventurer's look (the wardrobe dresses it by body and cloth, as advMake) and archetype */
   private advPayload(f: Folk) { const a = this.adventurers && this.adventurers.of(f.nid); return a ? { look: { body: a.d.body, cloth: a.d.cloth }, style: a.d.style, ...(a.town !== a.d.town ? { lives: a.town } : {}), ...(a.noto !== 'innocent' ? { noto: a.noto === 'murderer' ? 'm' : 'c' } : {}) } : {}; }   // noto: an outlaw grey or red (MP-04-04e part 3)
 }

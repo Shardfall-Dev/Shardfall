@@ -14,7 +14,7 @@ import adapter = require('../../shared/game-rules-adapter');
 import { loadTerrain } from '../../server/src/world/terrain';
 import { loadEconomy } from '../../server/src/world/economy';
 import { auditSupply } from '../../server/src/world/ledger';
-import { startServer, creation, WsClient, Client, sleep, type TestServer } from './helpers';
+import { startServer, creation, WsClient, Client, sleep, type TestServer, offerSettled } from './helpers';
 
 const ROOT = path.join(__dirname, '..', '..'); const T = loadTerrain(ROOT); const ECO = loadEconomy(ROOT, T.hash); const SF = adapter.load().SF;
 const REALM = 'anniabreen', RT = '/api/realms/anniabreen/characters', GUS = 'Gus, provisioner';
@@ -55,10 +55,10 @@ async function trade(a: Awaited<ReturnType<typeof player>>, b: Awaited<ReturnTyp
   const id = (await tradeMsg(a.w, 'open', m0)).p.id; await tradeMsg(b.w, 'open');
   const band = live(a.ch.id).ch.pack.items.find((i: any) => i.id === 'bandage');
   a.w.send('trade', { op: 'gold', id, gold: ga }); if (bandA) a.w.send('trade', { op: 'add', id, item: band.sid, qty: bandA }); b.w.send('trade', { op: 'gold', id, gold: gb });
-  await sleep(1800);   // an acceptance counts only 1.5 s after the last change (TRADE.settle)
-  const rev = lastTrade(a.w).rev; assert.equal(lastTrade(b.w).rev, rev);
+  /* an acceptance counts only 1.5 s after the last change (TRADE.settle), by the server's clock: every change is in, then that much of it has passed */
+  const rev = await offerSettled(srv, a.w, b.w, id, t => t.a.gold === ga && t.b.gold === gb && t.a.items.length === (bandA ? 1 : 0)); assert.equal(lastTrade(a.w).rev, rev); assert.equal(lastTrade(b.w).rev, rev);
   const ma = a.w.msgs.length, mb = b.w.msgs.length;
-  a.w.send('trade', { op: 'accept', id, rev }); await sleep(100); b.w.send('trade', { op: 'accept', id, rev });
+  a.w.send('trade', { op: 'accept', id, rev }); await b.w.wait(m => m.type === 'trade' && m.p.k === 'state' && m.p.theirs.ok === true && b.w.msgs.indexOf(m) >= mb, 8000); b.w.send('trade', { op: 'accept', id, rev });
   await tradeMsg(a.w, 'done', ma); await tradeMsg(b.w, 'done', mb);
   return { ma, mb };
 }
@@ -71,7 +71,7 @@ test('a completed trade is one transaction: both characters, one journal row, co
   await combat(a.w, 'saved', 'trade', ma); await combat(b.w, 'saved', 'trade', mb);
   assert.equal(await units(a.ch.id, 'gold'), ga0 - 20 + 5); assert.equal(await units(b.ch.id, 'gold'), gb0 + 20 - 5);
   assert.equal(await units(a.ch.id, 'bandage'), ba0 - 2); assert.equal(await units(b.ch.id, 'bandage'), bb0 + 2);
-  const j = (await srv.db.query(`select op, actor, gold, moves, items from game.econ_journal where op = 'trade' and actor = $1`, [a.ch.id])).rows;
+  const j = (await srv.db.query(`select op, actor, gold, moves, items from game.econ_log where op = 'trade' and actor = $1`, [a.ch.id])).rows;
   assert.equal(j.length, 1); assert.equal(Number(j[0].gold), 0); assert.deepEqual(j[0].moves, { [a.ch.id]: -15, [b.ch.id]: 15 });
   assert.ok(j[0].items.some((m: any) => m.def === 'bandage' && m.qty === 2 && m.from === a.ch.id && m.to === b.ch.id));
   /* no id in two places */

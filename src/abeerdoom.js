@@ -411,6 +411,15 @@ function abMineNode(x, y, t) {
 }
 /* ore grade in the mine: the outer faces and the front of the cave are iron (tier 0, for beginners); the back of the cave is
    richer (tier 1), with the odd better seam (tier 2). -1 = not the mine */
+/* PL-09-01: the trees of the starter grounds (WILDS_STARTER.safe round the gates) are common pine a new character can fell. Every tree on
+   the mainland was grade 2 or better (Lumberjacking 30), so Timber for the Hearth, the crook and Maud's pine logs could not be done and
+   nobody who began in the capital could learn the axe. The odd rich tree (one in 41, as everywhere) stays; past the ring nothing changes */
+function abGroveTier(x, y) {
+  if (tAt(x, y) !== T.TR || typeof wildsStarterGates !== 'function') return -1;
+  let G = abGroveTier.gates; if (!G) { G = wildsStarterGates(); if (G.length) abGroveTier.gates = G; }
+  const R = WILDS_STARTER.safe; if (!G.some(g => Math.hypot(x - g[0], y - g[1]) < R)) return -1;
+  return hash(x, y) % 41 === 0 ? 3 : 0;
+}
 function abMineTier(x, y) {
   const m = abMineAt(x, y); if (!m) return -1; const h = hash(x, y);
   if (m === 1) return h % 19 === 0 ? 1 : 0;
@@ -524,19 +533,32 @@ const abCourtOpen = () => { const h = typeof hourOfDay === 'function' ? hourOfDa
 function abObjective() {
   if (!P || !P.created || P.created.town !== 'abeerdoom' || Q().beacon) return undefined;
   if (((P.cx || {}).abAud || {}).n) return null;
-  return { t: 'Present yourself at court: speak to Lord Scottish', at: ents.find(e => e.kind === 'npc' && e.role === 'king' && e.town === 'abeerdoom') || { x: 313, y: 948 } };
+  return { t: 'Present yourself at court: speak to Lord Scottish', lead: true, way: abCourtWay(P.x, P.y), at: ents.find(e => e.kind === 'npc' && e.role === 'king' && e.town === 'abeerdoom') || { x: 313, y: 948 } };
 }
-function abAudience(n) {
+/* the way to the king, for the arrow: to the green before the drawbridge, over it through the gate, then to the Great Hall's door; null
+   inside the hall, where he is in plain sight */
+function abCourtWay(x, y) {
+  const A = AB_PLAN.anchors, [x0, y0, x1, y1] = AB_PLAN.castle.wall, H = AB_PLAN.buildings.find(b => b.id === 'hall'), to = (a, n) => ({ x: a[0], y: a[1], n });
+  if (x >= H.x && x < H.x + H.w && y >= H.y && y < H.y + H.d) return null;
+  if (x > x0 && x < x1 - 4 && y > y0 && y < y1) return to(A.hall_door, 'The Great Hall');
+  if (x >= x1 - 4 && x < A.green[0] + 6 && Math.abs(y - A.gatehouse[1]) < 5) return to([x1 - 8, A.gatehouse[1]], 'Castle gate');
+  return to(A.green, 'Castle gate');
+}
+/* aud: online, which audience this is by the server's count (0: the court has risen); offline the page counts and keeps the hours */
+function abAudience(n, aud) {
   if (P.ghost) return say(n, 'Even the departed find the throne’s mercy. Seek a healer, and return to us whole.');
-  if (!abCourtOpen()) return say(n, 'The court has risen. Return at nine bells, traveller, and you shall have our ear.');
-  const st = P.cx.abAud || (P.cx.abAud = { n: 0 }); st.n++;
+  const st = P.cx.abAud || (P.cx.abAud = { n: 0 }), late = !abCourtOpen();   // a newcomer's first audience is given at any hour: the arrow sends them here, and the court is shut for more than half the day
+  if (aud === undefined ? late && st.n : !aud) return say(n, 'The court has risen. Return at nine bells, traveller, and you shall have our ear.');
+  st.n = aud || st.n + 1;
   const kills = (P.kills || 0), towns = ['mynoc', 'vespar', 'skara', 'moonglen'].filter(t => (P.cx.seen || {})[t]).length;
-  const lines = st.n === 1 ? ['Welcome to Abeerdoom, traveller. We are Lord Scottish, and this city is the heart of Anniabreen.', 'Our banks on both sides of the river keep faith with every honest purse. Our docks reach Vespar. Our gates open east and west.', 'Walk our streets in peace. The guard keeps it. Beyond the walls, the realm is wild, and it is yours to make.']
+  const lines = st.n === 1 ? [(late ? 'The court has risen, but a newcomer is always heard. ' : '') + 'Welcome to Abeerdoom, traveller. We are Lord Scottish, and this city is the heart of Anniabreen.', 'Our banks on both sides of the river keep faith with every honest purse. Our docks reach Vespar. Our gates open east and west.', 'Walk our streets in peace. The guard keeps it. Beyond the walls, the realm is wild, and it is yours to make.']
     : st.n === 2 ? ['The crown remembers those who return. Tell us, where have your travels taken you?', towns ? 'You have seen ' + towns + ' of our towns. Mynoc’s forges, Vespar’s quays… the realm is wider than our walls.' : 'Mynoc for ore, Vespar for trade, Moonglen for learning, Brackenwold for the bow. See them, and come tell us.']
     : [pick(['The cemetery north of the city troubles us. The dead do not rest there. Put them down, and the city sleeps easier.', 'Our smiths on Guild Street work Mynoc iron. Bring them ore, and they will make you a blade fit for the guard.',
       'A crown is a promise kept every day. We keep ours. Keep yours.', kills > 50 ? 'They speak of your deeds in the Drawbridge tavern. The crown is pleased.' : 'Every great name in Anniabreen began as a stranger at our gate.'])];
   lines.forEach((t, i) => at(i * 3.2, () => say(n, t)));
-  if (st.n === 1) log('You have been received at court by Lord Scottish, King of Anniabreen.', '#ffe08a');
+  if (st.n === 1) { log('You have been received at court by Lord Scottish, King of Anniabreen.', '#ffe08a');
+    const r = (P.cx.recs || [])[0], g = r && gqNpc(GQD[r.q]);   // the errand line goes away here, so say where to look next
+    log(g ? `What next is yours to choose. ${g.name.split(',')[0]} has work for you: open the journal (L) and press Track to be led there.` : 'What next is yours to choose. The journal (L) lists who has work in the city.', '#b6a68a'); }
 }
 function abTalk(n) {
   if (n.town !== 'abeerdoom') return false;

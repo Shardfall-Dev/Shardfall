@@ -9,6 +9,7 @@ import P = require('../../../shared/protocol');
 import adapter = require('../../../shared/game-rules-adapter');
 import { loadTerrain } from '../../../server/src/world/terrain';
 import { loadPopulation, worldClock, CLOCK_EPOCH_MS, type Creature } from '../../../server/src/world/creatures';
+import { note } from '../../../server/src/world/combat';
 import { World, COMMAND_UNDONE, type Actor } from '../../../server/src/world/world';
 import { flaskDamage } from '../../../server/src/world/use';
 
@@ -114,6 +115,15 @@ test('the thrower standing in the burst takes half; an undone throw puts the fla
   assert.ok(events(out, a).some(e => e.k === 'hit' && e.t === a.nid && e.why === 'flask' && e.dmg === own)); assert.equal(Math.round(hp0 - a.hp), own);
 });
 
+test('skill locks set on the Skills window are kept; a held skill learns nothing and a lowered one pays at the cap, and is told so', () => {
+  const { w } = world() as any, SF = w.SF; const o = openPatch(3), a = join(w, 'Locks', o.x, o.y), sk = a.ch.skills; a.dirty = false;
+  assert.equal(w.setHotbar('Locks', [], undefined, { mining: 'hold', magery: 'lower', constructor: 'hold', nosuchskill: 'hold' }), null);
+  assert.equal(sk.mining.lock, 'hold'); assert.equal(sk.magery.lock, 'lower'); assert.ok(!Object.hasOwn(sk, 'nosuchskill')); assert.ok(a.dirty, 'written with the next save');
+  for (const k in sk) sk[k].v = 0; sk.mining.v = 100; sk.magery.v = SF.SKILL_CAP - 200; sk.lumberjacking.v = 100;
+  assert.equal(SF.SK.learn(a.ch, 'mining', .5, true, { rng: () => 0 }).gained, false);
+  const out: any[] = [], b = { str: a.ch.str, dex: a.ch.dex, int: a.ch.int }, r = SF.SK.learn(a.ch, 'lumberjacking', .5, true, { rng: () => 0 }); note(SF, a.ch, b, 'lumberjacking', r, out);
+  assert.ok(r.gained && r.lowered === 'magery'); assert.deepEqual(out.slice(0, 2).map(l => l.skill), ['lumberjacking', 'magery']); assert.equal(out[1].value, sk.magery.v); assert.equal(SF.totalSkill(a.ch), SF.SKILL_CAP);
+});
 test('the hotbar is kept on the actor for the next save; unknown items and spells become empty slots', () => {
   const { w } = world(); const o = openPatch(3); const a = join(w, 'Bar', o.x, o.y); a.dirty = false;
   assert.equal(w.setHotbar('Nobody', []), 'Not in the world.');

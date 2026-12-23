@@ -9,6 +9,7 @@ import { loadConfig } from '../../server/src/config';
 import { buildApp, type App } from '../../server/src/app';
 import { migrate } from '../../server/src/db/migrate';
 import { devJwt } from '../../server/dev/keys';
+import { TRADE } from '../../server/src/world/trade';
 import P = require('../../shared/protocol');
 import R = require('../../shared/release');
 import { findRepoRoot } from '../../server/src/config';
@@ -41,6 +42,7 @@ export async function startServer(env: Record<string, string> = {}, reuse: { dbU
     SESSION_ENCRYPTION_KEY: crypto.randomBytes(32).toString('base64'), OAUTH_GOOGLE_ENABLED: 'true', OAUTH_APPLE_ENABLED: 'true', OAUTH_DISCORD_ENABLED: 'true',
     AUTH_RATE_LIMIT_PER_MINUTE: '1000', RATE_LIMIT_PER_MINUTE: '100000',
     LOGOUT_LINGER_SECONDS: '0',
+    ...(process.env.NPC_CUSTODY ? { NPC_CUSTODY: process.env.NPC_CUSTODY } : {}),   // any suite with NPC custody on (docs/server/NPC_CUSTODY.md)
     START_TOWN: 'chosen',   // the fixtures start at the Quay; tests/server/start-town.test.ts checks the real rule (Abeerdoom for everyone)   // D-05 off (only the reconnect grace): tests/server/logout.test.ts sets the real rule
     WS_MAX_PER_ACCOUNT: '100', WS_MAX_PER_IP: '100000',   // every test socket comes from 127.0.0.1; admission.test.ts sets the real caps LOG_LEVEL: process.env.TEST_LOG_LEVEL || 'error',
   }, env) as any);
@@ -158,6 +160,38 @@ export class WsClient {
 }
 
 export const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+/* a value command (item, counter) and the server's own answer to it, by request id (docs/server: combat 'refused' | 'saved' |
+   'unsaved'): the reason it was refused, or null once the change is COMMITTED. Codex QA 2026-12-23: these suites used to sleep
+   150-250 ms and take silence for success, so on a loaded machine (a save of 1.4 s) the next command met "That was only just put
+   down". An opened counter changes nothing and is answered by its view. A change that could not be written, a bad message and no
+   answer in ms are failures, never null. */
+export async function answered(w: WsClient, type: 'item' | 'counter', p: any, ms = 20_000): Promise<string | null> {
+  const end = Date.now() + ms;
+  for (;;) {   // answers now come faster than a hand may act (GROUND_OP_MS): nothing was done, so ask again a moment later, as a player would
+    const why = await answer1(w, type, p, end - Date.now()); if (why !== 'You are doing that too quickly.' || Date.now() + 300 > end) return why;
+    await sleep(300);
+  }
+}
+async function answer1(w: WsClient, type: 'item' | 'counter', p: any, ms: number): Promise<string | null> {
+  const from = w.msgs.length, id = w.send(type, p), mine = (m: any) => m.id === id && (m.type === 'error' || m.type === 'combat' && ['refused', 'saved', 'unsaved'].includes(m.p.k));
+  const m = await w.wait(x => mine(x) || type === 'counter' && p.op === 'open' && x.type === 'counter' && w.msgs.indexOf(x) >= from, ms);
+  if (m.type === 'error') return 'error: ' + m.p.code;
+  if (m.type === 'counter' || m.p.k === 'saved') return null;
+  if (m.p.k === 'unsaved') return 'unsaved: ' + m.p.reason;
+  if (m.p.partial) await w.wait(x => x.id === id && x.type === 'combat' && (x.p.k === 'saved' || x.p.k === 'unsaved'), ms);   // part of it was done: that part is confirmed on its own
+  return m.p.reason;
+}
+/* a trade both have finished changing: waits until the server's own clock has run the 1.5 s TRADE.settle since the last change it
+   processed and both pages show that revision, then returns it. The rule itself is the server's and is not touched. */
+export async function offerSettled(srv: TestServer, a: WsClient, b: WsClient, id: number, shown: (t: any) => boolean, ms = 20_000): Promise<number> {
+  const W = srv.app.world, end = Date.now() + ms, last = (w: WsClient) => [...w.msgs].reverse().find(m => m.type === 'trade' && m.p.id === id)?.p;
+  for (;;) {
+    const t = W.trades.get(id); if (!t) throw new Error('the trade is over: ' + JSON.stringify(last(a)));
+    if (shown(t) && W.now - t.at >= TRADE.settle && last(a)?.rev === t.rev && last(b)?.rev === t.rev) return t.rev;
+    if (Date.now() > end) throw new Error('the offer never settled: ' + JSON.stringify([W.now - t.at, t.rev, last(a), last(b)]));
+    await sleep(25);
+  }
+}
 /* PL-05-02: a character is deleted only once it has left the world and its writes have committed (the reconnect grace, D-05's
    linger): wait for that */
 export async function untilDeletable(srv: TestServer, id: string, ms = 20_000) {

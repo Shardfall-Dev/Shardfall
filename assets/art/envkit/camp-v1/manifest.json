@@ -1,0 +1,409 @@
+{
+ "atlases": {
+  "camp": "assets/art/envkit/camp-v1/atlas_camp.png"
+ },
+ "colliders": {
+  "cp_cookpot": [
+   [
+    -0.3,
+    -0.3,
+    0.3,
+    0.3
+   ]
+  ],
+  "cp_crate_broken": [
+   [
+    -0.36,
+    -0.36,
+    0.36,
+    0.36
+   ]
+  ],
+  "cp_dryrack": [
+   [
+    -1.05,
+    -0.25,
+    1.05,
+    0.25
+   ]
+  ],
+  "cp_fire": [
+   [
+    -0.45,
+    -0.45,
+    0.45,
+    0.45
+   ]
+  ],
+  "cp_hut_reed": [
+   [
+    -0.85,
+    -0.85,
+    0.85,
+    0.85
+   ]
+  ],
+  "cp_leanto_x": [
+   [
+    -0.8,
+    -1.1,
+    0.1,
+    1.1
+   ]
+  ],
+  "cp_leanto_y": [
+   [
+    -1.1,
+    -0.8,
+    1.1,
+    0.1
+   ]
+  ],
+  "cp_logseat": [
+   [
+    -0.75,
+    -0.2,
+    0.75,
+    0.2
+   ]
+  ],
+  "cp_lookout": [
+   [
+    -0.65,
+    -0.65,
+    0.65,
+    0.65
+   ]
+  ],
+  "cp_stakes_x": [
+   [
+    -1.0,
+    -0.1,
+    1.0,
+    0.25
+   ]
+  ],
+  "cp_stakes_y": [
+   [
+    -0.1,
+    -1.0,
+    0.25,
+    1.0
+   ]
+  ],
+  "cp_tent_hide": [
+   [
+    -0.95,
+    -0.95,
+    0.95,
+    0.95
+   ]
+  ],
+  "cp_tent_x": [
+   [
+    -1.2,
+    -0.9,
+    1.2,
+    0.9
+   ]
+  ],
+  "cp_tent_y": [
+   [
+    -0.9,
+    -1.2,
+    0.9,
+    1.2
+   ]
+  ],
+  "cp_totem": [
+   [
+    -0.2,
+    -0.2,
+    0.2,
+    0.2
+   ]
+  ],
+  "cr_cart_wreck_x": [
+   [
+    -0.9,
+    -0.65,
+    0.9,
+    0.65
+   ]
+  ],
+  "cr_cart_wreck_y": [
+   [
+    -0.65,
+    -0.9,
+    0.65,
+    0.9
+   ]
+  ]
+ },
+ "contract": "ENV_SPR [atlas, sx, sy, w, h, pivotX, pivotY]; pivot = the game point (tile corner or prop foot) in sprite pixels",
+ "kinds": {
+  "cp_bedroll_x": "prop",
+  "cp_bedroll_y": "prop",
+  "cp_cookpot": "prop",
+  "cp_crate_broken": "prop",
+  "cp_dryrack": "prop",
+  "cp_fire": "prop",
+  "cp_fire_cold": "prop",
+  "cp_hut_reed": "prop",
+  "cp_leanto_x": "prop",
+  "cp_leanto_y": "prop",
+  "cp_logseat": "prop",
+  "cp_lookout": "prop",
+  "cp_stakes_x": "prop",
+  "cp_stakes_y": "prop",
+  "cp_tent_fallen": "prop",
+  "cp_tent_hide": "prop",
+  "cp_tent_x": "prop",
+  "cp_tent_y": "prop",
+  "cp_totem": "prop",
+  "cr_bootprints_x": "decal",
+  "cr_bootprints_y": "decal",
+  "cr_cart_wreck_x": "prop",
+  "cr_cart_wreck_y": "prop",
+  "cr_ruts_x": "decal",
+  "cr_ruts_y": "decal",
+  "cr_wheel_flat": "prop"
+ },
+ "kit": "camp-v1",
+ "sprites": {
+  "cp_bedroll_x": [
+   "camp",
+   452,
+   279,
+   86,
+   42,
+   36,
+   21
+  ],
+  "cp_bedroll_y": [
+   "camp",
+   540,
+   279,
+   80,
+   42,
+   43,
+   21
+  ],
+  "cp_cookpot": [
+   "camp",
+   875,
+   176,
+   70,
+   68,
+   25,
+   56
+  ],
+  "cp_crate_broken": [
+   "camp",
+   112,
+   279,
+   66,
+   59,
+   30,
+   39
+  ],
+  "cp_dryrack": [
+   "camp",
+   687,
+   2,
+   121,
+   104,
+   46,
+   81
+  ],
+  "cp_fire": [
+   "camp",
+   393,
+   279,
+   57,
+   43,
+   27,
+   30
+  ],
+  "cp_fire_cold": [
+   "camp",
+   749,
+   279,
+   56,
+   30,
+   26,
+   17
+  ],
+  "cp_hut_reed": [
+   "camp",
+   173,
+   176,
+   124,
+   96,
+   53,
+   68
+  ],
+  "cp_leanto_x": [
+   "camp",
+   2,
+   176,
+   169,
+   101,
+   69,
+   74
+  ],
+  "cp_leanto_y": [
+   "camp",
+   810,
+   2,
+   156,
+   102,
+   58,
+   75
+  ],
+  "cp_logseat": [
+   "camp",
+   622,
+   279,
+   74,
+   42,
+   30,
+   28
+  ],
+  "cp_lookout": [
+   "camp",
+   2,
+   2,
+   122,
+   172,
+   47,
+   148
+  ],
+  "cp_stakes_x": [
+   "camp",
+   621,
+   176,
+   108,
+   73,
+   40,
+   57
+  ],
+  "cp_stakes_y": [
+   "camp",
+   2,
+   279,
+   108,
+   68,
+   36,
+   49
+  ],
+  "cp_tent_fallen": [
+   "camp",
+   731,
+   176,
+   142,
+   70,
+   70,
+   36
+  ],
+  "cp_tent_hide": [
+   "camp",
+   542,
+   2,
+   143,
+   105,
+   59,
+   75
+  ],
+  "cp_tent_x": [
+   "camp",
+   126,
+   2,
+   207,
+   134,
+   99,
+   85
+  ],
+  "cp_tent_y": [
+   "camp",
+   335,
+   2,
+   205,
+   134,
+   98,
+   85
+  ],
+  "cp_totem": [
+   "camp",
+   299,
+   176,
+   72,
+   92,
+   27,
+   83
+  ],
+  "cr_bootprints_x": [
+   "camp",
+   807,
+   279,
+   67,
+   26,
+   34,
+   13
+  ],
+  "cr_bootprints_y": [
+   "camp",
+   876,
+   279,
+   67,
+   26,
+   33,
+   13
+  ],
+  "cr_cart_wreck_x": [
+   "camp",
+   373,
+   176,
+   125,
+   86,
+   51,
+   55
+  ],
+  "cr_cart_wreck_y": [
+   "camp",
+   500,
+   176,
+   119,
+   86,
+   63,
+   55
+  ],
+  "cr_ruts_x": [
+   "camp",
+   180,
+   279,
+   104,
+   52,
+   51,
+   26
+  ],
+  "cr_ruts_y": [
+   "camp",
+   286,
+   279,
+   105,
+   52,
+   53,
+   26
+  ],
+  "cr_wheel_flat": [
+   "camp",
+   698,
+   279,
+   49,
+   31,
+   23,
+   15
+  ]
+ }
+}

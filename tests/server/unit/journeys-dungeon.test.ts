@@ -253,7 +253,7 @@ test('journey: a party delves Liar’s Keep to the False King, loots him, climbs
     /* full loot: his belongings lie on his body in the dungeon (or, as a Greenhand, stayed with him); either way nothing has been counted twice */
     const onBody = body ? sorted(unitsOn(body.cont.items)) : {};
     const total = sorted(sum(kept, onBody));
-    assert.equal(w.resurrect(bo.characterId, 'shrine'), 'Walk to a shrine to be restored.', 'no shrine in the dungeon'); assert.ok(bo.ghost);
+    assert.equal(w.resurrect(bo.characterId, 'shrine'), 'Walk to a shrine or a healer to be restored.', 'no shrine in the dungeon'); assert.ok(bo.ghost);
     assert.equal(w.resurrect(bo.characterId, 'bound'), null, 'the ghost returns to the shrine its soul is bound to'); assert.ok(!bo.ghost, 'alive again'); assert.ok(bo.hp > 0);
     assert.equal(where(bo), 'surface', 'a shrine stands above ground'); assert.ok(canWalk(w, bo));
     const nowOnBody = body && w.remains.get(body.nid) ? sorted(unitsOn(body.cont.items)) : {};

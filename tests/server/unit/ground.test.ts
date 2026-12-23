@@ -15,7 +15,7 @@ import { World, type GroundSink } from '../../../server/src/world/world';
 import { Living } from '../../../server/src/world/living';
 import { MemoryWorldStore, isFenced } from '../../../server/src/world/store';
 import { loadEconomy } from '../../../server/src/world/economy';
-import { GROUND, worldSecond } from '../../../server/src/world/ground';
+import { GROUND, packGround, worldSecond } from '../../../server/src/world/ground';
 import { ITEMS } from '../../../server/src/world/items';
 import HS = require('../../../shared/housing');
 
@@ -112,6 +112,26 @@ test('bad rows and bad items are dropped and counted; an item id seen twice is k
   const C = await server(store, clock); assert.deepEqual(C.living.info().realm[0].rejected, ['ground']); assert.ok(store.rows.get(REALM)!.has('ground.rejected') || C.living.realms.get(REALM)!.pending.some(r => r.key === 'ground.rejected'));
 });
 
+test('a rejected pile cannot claim a later pile’s dagger or release an earlier pile’s gold', async () => {
+  const store = new MemoryWorldStore(), clock = { ms: NOON };
+  await (await server(store, clock)).living.save();
+  const gold = crypto.randomUUID(), dagger = crypto.randomUUID();
+  const pile = (id: string, it: unknown[]) => ({ id, k: 'p', x: spot.x, y: spot.y, s: 0, u: worldSecond(clock.ms) + 100, n: 'dropped items', it });
+  store.rows.get(REALM)!.set('ground', { key: 'ground', version: 1, data: { v: 1, rows: [
+    pile('pile:1', [[gold, 'gold', 7]]),
+    pile('pile:1', [[gold, 'gold', 8], [dagger, 'dagger', 1, { maker: 'Rejected' }]]),
+    pile('pile:2', [[gold, 'gold', 9], [dagger, 'dagger', 1, { maker: 'Tess', quality: 'exceptional' }], [dagger, 'dagger', 1]])
+  ] } });
+  const check = (w: World) => {
+    const held = [...w.remains.values()].flatMap(r => r.cont.items.map((it: any) => [r.id, it.sid, it.qty, it.maker, it.quality]));
+    assert.deepEqual(held, [['pile:1', gold, 7, undefined, undefined], ['pile:2', dagger, 1, 'Tess', 'exceptional']]);
+  };
+  const restored = await server(store, clock);
+  check(restored.w);
+  await restored.living.save();
+  check((await server(store, clock)).w);
+});
+
 test('decay with items in it is a recorded sink; an emptied pile goes quietly', async () => {
   const store = new MemoryWorldStore(), clock = { ms: NOON }; const A = await server(store, clock);
   const sinks: GroundSink[] = []; A.w.onGroundSink = s => sinks.push(s);
@@ -204,6 +224,36 @@ test('items in transit are written only in their owner\'s own write, and nobody 
   assert.deepEqual(groundRow(store).rows.filter((r: any) => r.o === 'Tess').flatMap((r: any) => r.it), [], 'the saved body is empty until the death is written');
 });
 
+/* PL-05-06: what a snapshot by anyone else shows of an item one character both took and let go of, each not yet written. The rule is
+   where the database has it: on the saved ground until the take is written, with the character until the drop is written. */
+test('an item taken and then left on a body, neither written yet, stays where the database has it', async () => {
+  const store = new MemoryWorldStore(), clock = { ms: NOON }; const A = await server(store, clock), w = A.w as any; A.w.setTransitTracking(true);
+  const saved = (who?: string) => (packGround(A.w, REALM, 0, who ? { writer: who } : {}).rows as any[]).flatMap(r => r.it.map((i: any) => [r.k, i[0]])).filter(([, id]) => id === sid).map(([k]) => k);
+  const settle = () => A.w.settledUpTo('Tess', A.w.mark()); let sid = '';
+  const find = () => [...A.w.remains.values()].find(r => r.cont.items.some((i: any) => i.sid === sid))!;
+  const die = (a: any) => { w.die(a, 'a wolf'); assert.ok(find() && find().owner === 'Tess', 'it lies on the body'); a.ghost = false; a.ch.dead = false; a.hp = 50; };
+  const a = join(A.w, 'Tess'); a.gh = { s: 0, end: 'veteran' } as any;
+  const dagger = () => { const it = SF.EQ.make('dagger', { quality: 'exceptional', origin: 'crafted' }); it.sid = sid = crypto.randomUUID(); return it; };
+  /* taken off the saved ground, then death: still on the saved ground for everyone else, on the body in Tess's own write, once */
+  let r = w.addRemains(REALM, { name: 'pile', items: [dagger()], x: a.s.x, y: a.s.y, sect: 0, life: 600, pile: true });
+  assert.deepEqual(saved(), ['p']);
+  assert.equal(A.w.item('Tess', { op: 'take', from: r.nid, item: sid }), null); assert.deepEqual(saved(), ['p']); die(a);
+  assert.deepEqual(saved(), ['p'], 'the take is not written: the ground still has it'); assert.deepEqual(saved('Tess'), ['b'], 'her own write has it on the body');
+  /* taken back from that body, still nothing written: unchanged */
+  assert.equal(A.w.item('Tess', { op: 'take', from: find().nid, item: sid }), null); assert.deepEqual(saved(), ['p']); assert.deepEqual(saved('Tess'), []);
+  settle(); assert.deepEqual(saved(), [], 'written: with her');
+  /* put down, taken back, then death: the database has had it with her all along */
+  assert.equal(A.w.item('Tess', { op: 'drop', item: sid }), null); assert.deepEqual(saved(), []);
+  assert.equal(A.w.item('Tess', { op: 'take', from: find().nid, item: sid }), null); assert.deepEqual(saved(), []); die(a);
+  assert.deepEqual(saved(), [], 'never on the saved ground and with her at once'); assert.deepEqual(saved('Tess'), ['b']);
+  settle(); assert.deepEqual(saved(), ['b']);
+  /* put down, taken back while the drop is being written: once that is in, the ground has it until the take is written too */
+  assert.equal(A.w.item('Tess', { op: 'take', from: find().nid, item: sid }), null); settle();
+  assert.equal(A.w.item('Tess', { op: 'drop', item: sid }), null); const m = A.w.mark();
+  assert.equal(A.w.item('Tess', { op: 'take', from: find().nid, item: sid }), null); A.w.settledUpTo('Tess', m);
+  assert.deepEqual(saved(), ['p']); die(a); assert.deepEqual(saved(), ['p']); settle(); assert.deepEqual(saved(), ['b']);
+});
+
 test('one character cannot keep the realm\'s drop limit full by itself', async () => {
   const store = new MemoryWorldStore(), clock = { ms: NOON }; const A = await server(store, clock);
   const a = join(A.w, 'Tess'); const keep = ITEMS.dropsPerLife; (ITEMS as any).dropsPerLife = 3;
@@ -225,4 +275,52 @@ test('a body keeps how its owner looked (fig) through a restart and in what the 
   await A.living.save(); clock.ms += 60_000;
   const B = await server(store, clock); const again = [...B.w.remains.values()].find(r => r.id === body.id);
   assert.ok(again, 'the body is back'); assert.deepEqual(again!.fig, fig); assert.deepEqual((B.w as any).remainsPayload(again).fig, fig);
+});
+
+/* gear back on after death: the body remembers what was worn (row wr); taking it from one's own body wears it in the same command */
+const kill = (w: World, a: any) => { (w as any).die(a, 'a wolf'); const b = [...w.remains.values()].find(r => r.owner === a.characterId)!; w.settledUpTo(a.characterId, w.mark()); return b; };
+const rise = (a: any) => { a.ghost = false; a.ch.dead = false; a.hp = 50; };
+const wearing = (a: any) => Object.fromEntries(Object.entries(a.ch.equip).filter(([, i]: any) => i && i.id !== 'garment').map(([s, i]: any) => [s, i.sid]));   // the respawn tunic aside
+const everything = (w: World, a: any) => [...a.ch.pack.items, ...a.ch.bank.items, ...Object.values(a.ch.equip).filter(Boolean), ...[...w.remains.values()].flatMap(r => r.cont.items)].map((i: any) => i.sid);
+
+test('gear back on after death: what was worn goes back on from the owner\'s own body, also after a restart, in the write of the take', async () => {
+  const store = new MemoryWorldStore(), clock = { ms: NOON }; const A = await server(store, clock); const a = join(A.w, 'Tess'); const wore = wearing(a); assert.ok(Object.keys(wore).length >= 3);
+  const body = kill(A.w, a); assert.deepEqual(body.worn, wore); await A.living.save();
+  const row = groundRow(store).rows.find((r: any) => r.o === 'Tess'); assert.deepEqual(row.wr, wore, 'saved with the body');
+  assert.equal(JSON.stringify((A.w as any).remainsPayload(body)).includes('worn'), false, 'nobody is told');
+  const B = await server(store, clock); const b = join(B.w, 'Tess'); b.ch.pack.items = []; for (const s of Object.keys(b.ch.equip)) b.ch.equip[s] = null;   // as the database has her: the belongings are on the body
+  const back = [...B.w.remains.values()].find(r => r.owner === 'Tess')!; assert.deepEqual(back.worn, wore, 'and back with it');
+  const said: any[] = [], writes: [boolean, any][] = []; B.w.setSink((_a, t, p: any) => { if (t === 'combat' && p.k === 'rewear') said.push(p); }); B.w.onInventory = (x: any, g?: boolean) => writes.push([!!g, wearing(x)]);
+  const before = everything(B.w, b).sort();
+  assert.equal(B.w.item('Tess', { op: 'takeall', from: back.nid }), null);
+  assert.deepEqual(wearing(b), wore); assert.deepEqual(writes, [[true, wore]], 'one write, with the ground, already dressed');
+  assert.deepEqual(everything(B.w, b).sort(), before, 'every item once'); assert.equal(said.length, 1); assert.equal(said[0].n, Object.keys(wore).length);
+});
+
+test('gear back on after death: one piece at a time, never over what was put on since, never a stolen piece, never for someone else', async () => {
+  const store = new MemoryWorldStore(), clock = { ms: NOON }; const { w } = await server(store, clock); const a = join(w, 'Tess'), u = join(w, 'Ugo'); const wore = wearing(a), body = kill(w, a), before = everything(w, a).sort();
+  const slots = Object.keys(wore).filter(s => s !== 'weapon'), [one, stolen] = slots; const uw = wearing(u);
+  const thief = body.cont.items.find((i: any) => i.sid === wore[stolen]);
+  assert.equal(w.item('Ugo', { op: 'take', from: body.nid, item: wore[stolen] }), null); assert.deepEqual(wearing(u), uw, 'a looter does not wear it'); assert.ok(u.ch.pack.items.includes(thief)); w.settledUpTo('Ugo', w.mark());
+  rise(a); assert.equal(w.item('Tess', { op: 'take', from: body.nid, item: wore[one] }), null); assert.equal(wearing(a)[one], wore[one], 'one piece: straight back on');
+  const sub = SF.newItem('dagger', 1); a.ch.pack.items.push(sub); (w as any).inventoryChanged(a, true); assert.equal(w.item('Tess', { op: 'equip', item: sub.sid }), null);
+  assert.equal(w.item('Tess', { op: 'takeall', from: body.nid }), null);
+  const now = wearing(a); assert.equal(now.weapon, sub.sid, 'the weapon drawn since stays in hand'); assert.ok(a.ch.pack.items.some((i: any) => i.sid === wore.weapon), 'the old one is in the pack');
+  assert.notEqual(now[stolen], wore[stolen]); for (const s of slots) if (s !== stolen) assert.equal(now[s], wore[s], s);
+  assert.deepEqual(everything(w, a).filter((s: string) => s !== sub.sid).concat(wore[stolen]).sort(), before, 'nothing lost, nothing doubled');
+});
+
+test('gear back on after death: a fault while dressing puts the whole take back on the body', async () => {
+  const store = new MemoryWorldStore(), clock = { ms: NOON }; const { w } = await server(store, clock); const a = join(w, 'Tess'); const wore = wearing(a), body = kill(w, a), before = everything(w, a).sort(); rise(a);
+  const real = (w as any).swornEquipRefusal; let n = 0; (w as any).swornEquipRefusal = () => { if (++n === 2) throw new Error('a fault'); return null; };
+  assert.match(String(w.command('Tess', () => w.item('Tess', { op: 'takeall', from: body.nid }))), /./); (w as any).swornEquipRefusal = real;
+  assert.deepEqual(everything(w, a).sort(), before); for (const s in wore) assert.ok(body.cont.items.some((i: any) => i.sid === wore[s]), s + ' is on the body again');
+  assert.equal(w.item('Tess', { op: 'takeall', from: body.nid }), null); assert.deepEqual(wearing(a), wore, 'and the next try works');
+});
+
+test('gear back on after death: a saved worn list is checked against the body, and an older row without one still loads', async () => {
+  const store = new MemoryWorldStore(), clock = { ms: NOON }; const A = await server(store, clock); const a = join(A.w, 'Tess'); const wore = wearing(a); kill(A.w, a); await A.living.save();
+  const row = groundRow(store).rows.find((r: any) => r.o === 'Tess'); row.wr = { weapon: wore.weapon, nosuch: wore.weapon, head: crypto.randomUUID(), feet: 7 };
+  const B = await server(store, clock); assert.deepEqual([...B.w.remains.values()].find(r => r.owner === 'Tess')!.worn, { weapon: wore.weapon });
+  delete groundRow(store).rows.find((r: any) => r.o === 'Tess').wr; const C = await server(store, clock); assert.equal([...C.w.remains.values()].find(r => r.owner === 'Tess')!.worn, undefined);
 });

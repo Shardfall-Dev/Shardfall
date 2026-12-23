@@ -56,13 +56,13 @@ D.apply = (pack, tub, it) => {
   if (!tub || tub.id !== 'dye_tub' || !pack.items.includes(tub)) return { ok: false, reason: 'Your dye tub is not in your pack.' };
   const h = D.tubHue(tub); if (!h || !D.tubUses(tub)) return { ok: false, reason: 'The tub is empty. Pour a pot of dye into it.' };
   if (!it) return { ok: false, reason: 'That piece is gone.' };
-  if (!D.canDye(it)) return { ok: false, reason: it && it.nodye ? 'That piece is issued cloth and takes no dye.' : 'Only cloth takes dye (shirts, trousers, robes, cloaks, tabards, caps and gloves).' };
+  if (!D.canDye(it)) return { ok: false, reason: it && it.rhue ? 'No dye takes on a rare colour.' : it && it.nodye ? 'That piece is issued cloth and takes no dye.' : 'Only cloth takes dye (shirts, trousers, robes, cloaks, tabards, caps and gloves).' };
   if (D.dyeOf(it) === h.hex) return { ok: false, reason: 'It is that colour already.' };
   it.dye = h.hex; tub.uses = D.tubUses(tub) - 1; if (tub.uses <= 0) { delete tub.uses; delete tub.col; } pack.ver++; return { ok: true, hue: h, left: tub.uses || 0 };
 };
 /* take the dye off a piece (free) */
 D.wash = (pack, it) => {
-  if (!it || !D.canDye(it)) return { ok: false, reason: 'That piece takes no dye.' };
+  if (!it || !D.canDye(it)) return { ok: false, reason: it && it.rhue ? 'A rare colour does not wash out.' : 'That piece takes no dye.' };
   if (!D.dyeOf(it)) return { ok: false, reason: 'It is not dyed.' };
   delete it.dye; pack.ver++; return { ok: true };
 };
@@ -73,7 +73,7 @@ const B = { PAGES: 12, PAGE_CHARS: 400, PAGE_LINES: 14, TITLE: 40, AUTHOR: 30 };
 SF.ITEMS.book = { id: 'book', n: 'Book', kg: .5, cat: 'magic', trade: true, icon: 'journal' };   // icon: the strapped book tile (no new art)
 SF.PRICES.book = 35;
 // eslint-disable-next-line no-control-regex
-const BAD = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿]/g;
+const BAD = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿\ud800-\udfff]/gu;
 /* the one text cleaner: control and bidirectional characters out, no more than PAGE_LINES lines, no more than PAGE_CHARS characters,
    lines trimmed, blank lines in a row folded into one; a title is one line (max chars) */
 B.clean = (s, max, lines) => {

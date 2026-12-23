@@ -16,16 +16,35 @@ and never a saved change without its row.
 | `tx_id` | the transaction id (primary key; writing the same row again is a no-op, so a retried write is harmless) |
 | `seq` | the order rows were committed in |
 | `realm_id`, `at`, `written_at` | the realm; when it happened in the world; when it was committed |
-| `op` | what happened: `counter.buy`, `counter.sell`, `counter.train`, `counter.deposit`, `counter.depositgold`, `counter.depositworn`, `counter.withdraw`, `item.drop`, `item.take`, `item.takeall`, `trade` (MP-06-02: a move between two characters, gold 0, written with both), `death`, `loot`, `decay`, `starter`, `purge`, `opening`, `reconcile` |
+| `op` | what happened: `counter.buy`, `counter.sell`, `counter.train`, `counter.deposit`, `counter.depositgold`, `counter.depositworn`, `counter.withdraw`, `item.drop`, `item.take`, `item.takeall`, `trade` (MP-06-02: a move between two characters, gold 0, written with both), `death`, `loot`, `decay`, `starter`, `purge`, `opening`, `reconcile`, `rare.drop` (a rare find as it drops: tier, source and spawner in `detail`, no items and no gold because the `loot` row beside it has them; `rarefinds.ts`, only while `SF.RARES.DROPS.ON`) |
 | `actor` | the character that did it (no foreign key: the journal outlives a purge) |
 | `request_id` | the command's retry key (a request id of 16-64 printable ASCII characters; any other id is not kept), or null |
 | `category` | the source or sink, when the money supply changed (below), else null |
 | `gold` | the change to the realm's money supply: + a source, − a sink, 0 a move between holders |
 | `moves` | gold gained or lost per holder: a character id, or `ground` |
-| `items` | the items that moved: server id, item id, quantity, from, to |
+| `items` | the items that moved: server id, item id, quantity, from, to; stored short (below), read them from `game.econ_log` |
 | `detail` | the keeper, the remains, the skill, pack/bank split and so on |
 
 The database refuses any `UPDATE`, `DELETE` or `TRUNCATE` on the table (trigger `econ_journal_append_only`).
+
+## Short items (PL-07-01)
+
+An item is stored as one text, `def|qty|sid|from|to|into`, instead of an object: `lockbox|1|~UtKq2IrWQwGbrGeZ9VTTBg|@` is one
+lockbox that left the row's own character. `@` is the row's `actor`, `~` and 22 characters is a UUID (also after a holder's prefix,
+`house:~…`), an empty place is a field the item does not have. Code: `server/src/world/ledgeritems.ts`. Nothing is left out: an item
+is only written short when reading it back gives exactly the same item, and any other keeps the object. Rows written before stay as
+they are; both forms are read the same way:
+
+- **`game.econ_log`** (a view): every column of the journal, the items always in the long form. Read items from here.
+- **`select * from game.econ_trace('<item id>')`**: every row that names one item, in order, whichever form it is in; a second
+  argument is the time to start from. A duplicated item shows two holders at once and the row that made the second; a lost one
+  shows who had it last. It reads the whole journal once.
+- `game.econ_short('<uuid>')`: an id's short form, to search the raw table for.
+
+Measured with the real indexes (one of them is now a small range index, the rest of the saving is the items) over 200,000 rows each: 564 bytes a row became 394 (30 % less) (the mix of the economy simulation), 588 became
+378
+(36 % less) (the mix of 100 load bots). An older server still runs on a database with short rows; only its list of Game Master
+compensations shows the short texts.
 
 ## Sources and sinks
 
@@ -84,8 +103,10 @@ MP-02-02), and remains that were already due, or a bad saved item, are dropped o
 set to the ground restored in memory with one `reconcile` row. Characters are never reconciled: their gold and their rows are
 written together, so a difference there is a defect and the audit reports it.
 
-The boot sum and the audit read the whole realm's journal (statement timeout 120 s for those two). A per-holder checkpoint
-row, so only later rows are summed, is the follow-up once the journal grows large.
+Every boot leaves a row that says what the ground held (`reconcile`, or `checkpoint` with gold 0 when nothing differed; `detail.restored`),
+and the next boot sums only the ground moves after it (`groundBalance`), so a boot does not slow down as the journal grows (PL-07-01).
+A realm's first boot, the Game Master's audit and the backup status still read the whole journal (statement timeout 120 s for the first
+two); retention (below) is what bounds those.
 
 Known, bounded cases where `drift` is not 0 until the next boot's reconcile: creature remains left out of a ground row that is
 over its size budget (`world.stats.groundUnsaved` counts them), and remains in transit that decay after their owner's write snapshotted them

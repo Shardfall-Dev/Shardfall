@@ -1,7 +1,7 @@
 /* Shardfall movement step — what one 50 ms step of a walking player does, as a pure function shared by the game server
    (authoritative) and the online client (prediction). It is src/game.js playerMove for the online subset: walk and sprint
    speeds from the rules (SF.WALK, SF.SPRINT × the game's MOVE_SCALE), the slower pace below a quarter stick, armour speed
-   and encumbrance (SF.EQ), shallows slowing to 80 %, Wyrmhold's blood channels slowing by a quarter, the axis-separated slide on shared/collision.js, sprint stamina drain and
+   and encumbrance (SF.EQ), shallows slowing to 80 %, Wyrmhold's blood channels slowing by a quarter, the slide of M.walk on shared/collision.js, sprint stamina drain and
    regeneration, and the game's 8-way facing with its hysteresis. UMD: CommonJS in node, SF_MOVEMENT in the browser.
    What the client may send is only an intent — a direction, how far the stick is pushed, sprint on or off. Where the character
    ends up, how fast it went and what it cost is computed here, on the server, from the server's own state. */
@@ -36,6 +36,41 @@
     return ((Math.round((ang - 90) / 45) % 8) + 8) % 8;
   };
 
+  /* walk(can, pos, dx, dy): a player's own step over the ground, shared by the offline game and the online step. It is the plain
+     axis-separated slide (collision.js moveBy) wherever nothing is in the way. Where one axis is blocked it helps the way a person
+     would, and only ever onto ground can() allows:
+     - a lip: door frames and corner posts stand 2 to 3 cm proud of their wall, which stopped a body sliding along it dead;
+     - an opening passed in mid-step: the gap in a doorway is narrower than a running step, so a slide could jump clean over it;
+     - an opening just beside a nearly straight push (EASE.reach), on the side it leans to: you step sideways into the doorway instead
+       of standing at its jamb. */
+  M.EASE = { lip: .06, reach: .5, ahead: .3, straight: .35 };
+  M.walk = function (can, pos, dx, dy) {
+    const x0 = pos.x, y0 = pos.y, len = Math.hypot(dx, dy); if (!len) return 0;
+    const xOk = !dx || can(x0 + dx, y0), x1 = xOk ? x0 + dx : x0, yOk = !dy || can(x1, y0 + dy);
+    if (!xOk || !yOk) { if (!yOk && Math.abs(dy) >= len * .05 && ease(can, pos, dx, dy, len, false)) return Math.abs(pos.x - x0) + Math.abs(pos.y - y0);
+      if (!xOk && Math.abs(dx) >= len * .05 && ease(can, pos, dx, dy, len, true)) return Math.abs(pos.x - x0) + Math.abs(pos.y - y0); }
+    pos.x = x1; if (yOk) pos.y = y0 + dy;
+    return Math.abs(pos.x - x0) + Math.abs(pos.y - y0);
+  };
+  /* the blocked axis is "fore" (x when alongX), the other is "side" */
+  function ease(can, pos, dx, dy, len, alongX) {
+    const f = alongX ? dx : dy, d = alongX ? dy : dx, far = f + Math.sign(f) * M.EASE.ahead;
+    const at = (side, fore) => alongX ? can(pos.x + fore, pos.y + side) : can(pos.x + side, pos.y + fore);
+    const go = (side, fore) => { if (alongX) { pos.x += fore; pos.y += side; } else { pos.x += side; pos.y += fore; } return true; };
+    for (let i = 1; i < 4 && d; i++) { const s = d * i / 4; if (!at(s, 0)) break; if (at(s, f) && at(s, far)) return go(s, f); }
+    /* against the way the push leans only for a lip, and only when that way is a wall (a slide along it): the next steps would undo it,
+       and whoever walks to a point rocked beside a post for good (Rivet Row at Mynoc's forge). A push that leans to neither side
+       (the keys) may take either */
+    const away = d ? -Math.sign(d) : 1, lean = Math.abs(d) > len * .02;
+    for (const g of !lean || !at(d, 0) ? [away, -away] : [-away]) for (let s = .02; s <= M.EASE.lip + 1e-9; s += .02) { if (!at(g * s, 0)) break; if (at(g * s, f) && at(g * s, far)) return go(g * s, f); }
+    if (Math.abs(d) >= len * M.EASE.straight) return false;
+    for (const g of lean ? [-away] : [away, -away]) for (let s = M.EASE.lip + .06; s <= M.EASE.reach + 1e-9; s += .06) {
+      if (!at(g * s, 0)) break;
+      if (at(g * s, f) && at(g * s, far)) return go(g * Math.min(s, len), 0);
+    }
+    return false;
+  }
+
   /* stairs (MP-05-01, game.js worldTick): standing on a stair tile takes you to its other end, then the stair rests for a moment
      (STAIR_CD by the stair's kind: 1.5 s for a dungeon stair, 0.8 s for a house stair) so you do not bounce straight back. Part of
      the step, so the server, the client's prediction and its replay all take the same stair on the same step. */
@@ -53,7 +88,7 @@
     if (COL.wadeAt && COL.wadeAt(world, s.x, s.y)) sp *= 1 - M.WADE;   // MP-05-09g: a blood channel slows the wader while it stands in one
     if (s.sl && s.t <= s.sl) sp *= 1 - M.SLOW;   // the PvP law, part 3b: a Hamstring slows the struck character's steps until s.sl on its movement clock
     const dx = i.x * sp * dt, dy = i.y * sp * dt;
-    const moved = (dx || dy) ? COL.moveBy(world, s, dx, dy) : 0;
+    const moved = (dx || dy) ? M.walk((x, y) => COL.canStand(world, x, y), s, dx, dy) : 0;
     s.sect = M.facing(s.sect, i.x * i.want, i.y * i.want);
     if (sprint && moved > 0) { s.stam = Math.max(0, s.stam - ctx.drain * ctx.enc.stam * dt); s.lastDrain = s.t; }
     else if (s.t - (s.lastDrain ?? -99) > ctx.delay) s.stam = Math.min(ctx.stamMax, s.stam + ctx.regen * dt);
@@ -154,6 +189,32 @@
     if (!st.off && !px && !py) return [dx, dy];
     const ox = dx + -dy * st.off + px * C.push, oy = dy + dx * st.off + py * C.push, L = Math.hypot(ox, oy);
     return L > 1e-6 ? [ox / L, oy / L] : [dx, dy];
+  };
+
+  /* the sidestep of a blocked actor (2026-12-23, owner: "why npcs shaking and jumping instead of walking"). Walking straight at a goal
+     with something in the way, an actor steps to its side; where the next straight step slides it back, it went to and fro on the spot
+     many times a second. J is the actor's own record (never saved).
+     sideNote, after a step while not held: measures SIDE.window s of walking from a sidestep on. Ground covered but mostly undone means
+       there is no way on: the actor is held. Following a wall is not to and fro, so the way round a post or a corner stays.
+     sideOk: may it sidestep? Not while held, unless its goal is SIDE.goal m from the one it was held from; SIDE.away m off, it is over.
+     sideStay, held, after the straight step alone: true when it should stand instead (the caller puts it back). It stands until the way
+       is open (SIDE.go of a step) or its packmates have pushed it SIDE.drift m (more than they keep between them, .7, so they settle); then it walks straight till it is stopped again. */
+  M.SIDE = { window: .3, path: .12, net: .4, goal: 1, away: 2, go: .8, stop: .3, drift: .8 };
+  M.sideOk = function (J, x, y, tx, ty) {
+    if (!J.held) return true;
+    if (Math.hypot(x - J.ax, y - J.ay) > M.SIDE.away) { J.held = false; J.t = undefined; return true; }
+    return Math.hypot(tx - J.tx, ty - J.ty) > M.SIDE.goal;   // another goal (a step toward home between two chases): free for that one, the record stays
+  };
+  M.sideNote = function (J, now, side, x0, y0, x, y, tx, ty) {
+    if (J.t === undefined || now - J.t > M.SIDE.window * 2) { if (!side) return; J.t = now; J.x = x0; J.y = y0; J.path = 0; }   // a window opens with a sidestep
+    J.path += Math.hypot(x - x0, y - y0); if (now - J.t < M.SIDE.window) return;
+    if (J.path > M.SIDE.path && Math.hypot(x - J.x, y - J.y) < J.path * M.SIDE.net) { J.held = J.still = true; J.x = J.ax = x; J.y = J.ay = y; J.tx = tx; J.ty = ty; }
+    J.t = undefined;
+  };
+  M.sideStay = function (J, s, x0, y0, x, y) {
+    const d = Math.hypot(x - x0, y - y0);
+    if (J.still && d < s * M.SIDE.go && Math.hypot(x0 - J.x, y0 - J.y) <= M.SIDE.drift) return true;
+    J.still = d < s * M.SIDE.stop; if (J.still) { J.x = x0; J.y = y0; } return J.still;
   };
 
   /* ctxFor(SF, ch) — the movement context for a character from the shared rules (src/rules.js, src/equipment.js) */

@@ -1,11 +1,11 @@
 {
  "channel": "announcements",
- "image": "marketing/discord/header-more-from-the-forge-2026-12-19.jpg",
+ "image": "marketing/discord/header-more-from-the-forge.jpg",
  "embeds": [
   {
    "title": "🔨  More from the Forge",
    "url": "{site}news/2026-12-19-more-from-the-forge.html",
-   "description": "*Royal Dispatch · 19 December 2026*\n\nThe ink on this morning's dispatch was hardly dry when the carpenters, shipwrights and tailors sent word of more.\n​",
+   "description": "*Royal Dispatch · {date}*\n\nHard on the heels of **A Week at the Forge**, the carpenters, shipwrights and tailors sent word of more.\n​",
    "fields": [
     {
      "name": "🏠  Decorate your house",

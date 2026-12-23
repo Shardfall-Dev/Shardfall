@@ -54,7 +54,7 @@ function site() {
   throw new Error('no open land');
 }
 const tomeRow = async (db: pg.Pool) => (await db.query(`select id, state, props from game.house_items where item_def = 'rune_tome'`)).rows;
-const journal = async (db: pg.Pool, op: string) => (await db.query('select op, detail, items from game.econ_journal where op = $1 order by seq', [op])).rows;
+const journal = async (db: pg.Pool, op: string) => (await db.query('select op, detail, items from game.econ_log where op = $1 order by seq', [op])).rows;
 const waitSaved = async (srv: TestServer) => { for (let i = 0; i < 40; i++) { await (srv.app.gateway as any).itemQueue; await sleep(100); } };
 
 test('D online: a visitor uses a public house\'s rune library over the socket; charges and binds are saved and journaled; a restart keeps them; private, banned and non-library refuse', async () => {

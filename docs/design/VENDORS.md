@@ -38,7 +38,8 @@ Rename: the owner may rename the vendor (24 characters; the title stays).
   character's transaction (no offline owner's bank is ever written).
 - **Quitting keeps the goods** instead of dropping them or letting them decay: nothing a player owns vanishes, no ground-row
   dupe risk, and the owner reclaims everything by dismissing.
-- **Only the hirer manages** its vendor (co-owners may hire their own). The house owner cannot empty a co-owner's vendor.
+- **Only the hirer manages** its vendor (co-owners may hire their own). The house owner cannot empty a co-owner's vendor,
+  but may send it away: its goods and gold go to the hirer's bank (PL-05-06).
 - **No bank notes as goods or as payment** in this step: notes keep their own count in the supply audit. A buyer cashes a note at
   a bank first; the bank's gold then pays.
 - **Buyers must be inside the house.** Locked doors (housing step 3, MP-08h-03) then keep a shop shut without more rules.

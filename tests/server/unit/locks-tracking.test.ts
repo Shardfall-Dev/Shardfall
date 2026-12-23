@@ -189,3 +189,39 @@ test('Tracking: follow one of the last list; once a second the trail; it goes co
   const c = tracks(out, a).pop(); assert.deepEqual([c.ph, c.msg], ['cold', 'The trail goes cold.']);
   w.track('Ilse', { op: 'stop' });
 });
+
+test('Tracking skill extends discovery range and hiding ends an active private trail', () => {
+  const { w, a, o, out } = scene();
+  const novice = join(w, 'Novice', a.s.x, a.s.y);
+  const targetAt = COL.nearestStand(T.world, o.x + 36.5, o.y + .5, 4);
+  assert.ok(targetAt);
+  const target = join(w, 'Traveler', targetAt.x, targetAt.y);
+  w.step();
+  sure(w);
+  setSkill(a, 'tracking', 100);
+  setSkill(novice, 'tracking', 0);
+  const distance = Math.hypot(target.s.x - a.s.x, target.s.y - a.s.y);
+  assert.ok(distance > SF.SK.trackRange(0) && distance < SF.SK.trackRange(100));
+
+  assert.equal(w.track(novice.characterId, { op: 'look', kind: 'people' }), null);
+  const noviceList = tracks(out, novice).pop();
+  assert.equal(noviceList.ok, true, 'the novice succeeds at the skill roll');
+  assert.ok(!noviceList.list.some((entry: any) => entry.nid === target.nid));
+  assert.equal(w.track(a.characterId, { op: 'look', kind: 'people' }), null);
+  assert.ok(tracks(out, a).pop().list.some((entry: any) => entry.nid === target.nid));
+
+  const start = out.length;
+  assert.equal(w.track(a.characterId, { op: 'follow', nid: target.nid }), null);
+  assert.equal(tracks(out, a).pop().ph, 'trail');
+  assert.match(w.track(novice.characterId, { op: 'follow', nid: target.nid })!, /^Look for tracks first/);
+  assert.deepEqual(tracks(out.slice(start), novice), []);
+  assert.deepEqual(tracks(out.slice(start), target), []);
+
+  target.hidden = true;
+  const hiddenAt = out.length;
+  ticks(w, 2.2);
+  assert.deepEqual(tracks(out.slice(hiddenAt), a), [
+    { k: 'track', ph: 'cold', nid: target.nid, msg: 'The trail goes cold.' }
+  ]);
+  assert.equal(w.track(a.characterId, { op: 'follow', nid: target.nid }), 'That trail is no longer there to follow.');
+});

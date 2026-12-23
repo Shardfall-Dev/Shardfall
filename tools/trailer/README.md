@@ -44,3 +44,10 @@ tools/trailer/online/srv.sh down     # stop and wipe
 Verified in a cloud container (12-14): Docker daemon starts (`dockerd`), the three images pull from Docker Hub (it answers HTTP 429 for a while: retry; other registries are not reachable), both clients enter the world and see each other.
 Canvas capture runs at about 29-33 frames/s for one client at 1920x1080 (two clients filmed at once will be slower; film one client per take with the other as a scripted second actor, or lower the preset).
 New accounts are Greenhand (green names, no PvP, no stealing): for PvP and war takes set the account's Greenhand off in the database (as the 12-13 playtest harness did) or play past it, and never label a take that was not online as online.
+
+## Moving people by script
+
+The game steps 20 times a second, its AI resets a creature's `speed` every step, and the renderer blends each actor from `_px, _py` to `x, y`. A script
+that only writes `x, y` each video frame therefore films people who shake: the pose flips between Walk and Idle and the steps are uneven (owner,
+2026-12-23). For a staged walker, own `x, y, _px, _py, speed` and `sect` with property getters that return the script's values and setters that ignore
+writes, move the same distance every frame, and use every filmed frame once in the edit. Townspeople walking by themselves need none of this.

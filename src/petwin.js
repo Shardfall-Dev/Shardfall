@@ -171,7 +171,9 @@ function pwTick() {
   if (!P) { if (PW.btn) PW.btn.hidden = true; pwMenu(false); if (PW.el && !PW.el.hidden) pwClose(); return; }
   const n = pwPets().length, b = pwHudBtn(); pwMenu(n > 0); const hide = !n || (typeof SCREEN !== 'undefined' && !!SCREEN);
   if (b.hidden !== hide) b.hidden = hide;
-  if (!hide) { const tr = document.getElementById('topr'), r = tr && tr.getBoundingClientRect(); const top = (r && r.height ? r.bottom + 8 : 200) + 'px', right = (r && r.width ? Math.max(4, VW - r.right) : 8) + 'px'; if (b.style.top !== top) b.style.top = top; if (b.style.right !== right) b.style.right = right; }
+  if (!hide) { const tr = document.getElementById('topr'), r = tr && tr.getBoundingClientRect(); const right = (r && r.width ? Math.max(4, VW - r.right) : 8) + 'px'; let y = r && r.height ? r.bottom + 8 : 200;
+    const tf = document.getElementById('tgt'), q = tf && !tf.hidden && tf.getBoundingClientRect(); if (q && q.height && q.right > VW - 54 && q.top < y + 46 && q.bottom > y) y = q.bottom + 6;   // on a phone the target frame sits right there: the button covered its ×
+    const top = Math.round(y) + 'px'; if (b.style.top !== top) b.style.top = top; if (b.style.right !== right) b.style.right = right; }
   if (PW.el && !PW.el.hidden) pwRender();
 }
 setInterval(() => { try { pwTick(); } catch (x) { console.error(x); } }, 250);

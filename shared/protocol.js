@@ -34,7 +34,8 @@
    counter { op: 'open' | 'buy' | 'sell' | 'deposit' | 'depositgold' | 'depositworn' | 'withdraw', at, itemDef?, item?, slot?, qty? }
    (withdraw with qty takes that many of a stacking item out of the bank: 1 to the stack, split and moved in one step, #492)
    (at: the keeper's nid; itemDef: what to buy, from that shop's stock; item: a server id from your backpack, or your bank to
-   withdraw). Never a price or an amount of gold. The server answers counter { nid, kind, name, role, stock?, offers?, bank?,
+   withdraw). Never a price or an amount of gold. A keeper of kind 'talk' (the court) answers open with words only, aud: which
+   audience of the king this is; the welcome's givers list the quest givers' names and places. The server answers counter { nid, kind, name, role, stock?, offers?, bank?,
    gold } (a shop's stock with prices and what it pays for each backpack item by id, or your bank; MP-04-01: each stock row also { have, left? }, the shelf and its label) and inv; refusals come back as
    combat { k: 'refused', what: 'counter', reason } with the request id.
    v7 (Server Trainers v1): teachers keep their posts too (actor.enter kind 'npc' with counter 'trainer'), and any keeper whose
@@ -64,7 +65,8 @@
 
    Since build vNEXT (MP-05-01b, doors; no version change: client and server always share a build, MP-01-02): doors are the
    realm's. The world (shared/collision.js) carries every doorway by index; a client asks door { i, open } (open: the state it
-   wants) and the server answers everyone in the realm with door { i, open, by } (by: the nid of who used it). A refusal comes
+   wants) and the server answers everyone near with door { i, open, by? } (by: the nid of who used it, unless hidden) and anyone
+   farther, when they come near, with door { i, open, late: true } (PL-05-06). A refusal comes
    back as combat { k: 'refused', what: 'door', reason }. welcome and a live resync snapshot carry doors: the indices of the
    doors that stand closed. Closed doors block walking on the server and in the client's prediction alike.
 
@@ -112,7 +114,9 @@
    reaches the bitten character as combat { k: 'use', id: 'poison', ph: 'poisoned', tier, msg }. The hotbar is kept by the server:
    hotbar { slots } (at most P.HOTBAR_SLOTS entries, each null, { k: 'item' | 'spell' | 'act', id } or, controls C7, { k: 'eq', id, ref }:
    a shortcut to one item of this character's, ref its item id; the server only keeps it, every use is an ordinary item equip) replaces it; it is saved
-   with the character and comes back as character.hotbar in the welcome. Refusals: combat { k: 'refused', what: 'hotbar', reason }.
+   with the character and comes back as character.hotbar in the welcome. Since build vNEXT it may carry locks { str, dex, int }
+   (each 'raise' | 'hold' | 'lower'), the attribute locks, sent when the player changes one and given back as character.statLocks,
+   and skills { <skill>: 'raise' | 'hold' | 'lower' }, the skill locks changed on the Skills window (kept in character.skills). Refusals: combat { k: 'refused', what: 'hotbar', reason }.
    Since build vNEXT (MP-05-09b, dungeon chests, traps, mimics and levers; no version change; the welcome's
    authoritative.chests says the server does it): the world's chests (server/data/resources.json chests) are the realm's. A
    client beside one sends chest { op: 'open', x, y } (the chest's tile): a locked chest needs a lockpick and starts the pick
@@ -268,7 +272,7 @@
    Since build vNEXT (MP-08h-03, doors, keys and the sign; no version change): the house view gains door (1 while its door stands
    open). house { op: 'door', id, open } opens or shuts a house's door (within H.DOOR_REACH; opening needs H.doorRefusal: standing
    inside, doors open to all, owner / co-owner / friend, or a key of that house in the backpack; it swings shut by itself after
-   H.DOOR_OPEN_S); everyone in the realm hears combat { k: 'house', op: 'door', id, open, by? } and the client's prediction walls
+   H.DOOR_OPEN_S); everyone near hears combat { k: 'house', op: 'door', id, open, by? } (farther: late, as door) and the client's prediction walls
    the doorway (H.walls shut). house { op: 'sign', id } reads the sign (within H.SIGN_REACH of it or inside): combat { k: 'house',
    op: 'sign', s: { id, name, owner, plan, cond, role, doors: 'open' | 'locked', door, pending, key, caps, fee, lists? } } (lists,
    for the owner and co-owners: { coowners, friends, bans } of { ref, name, you }: ref is opaque, never a character id). Value
@@ -328,16 +332,24 @@
    with combat { k: 'vendor', op: 'view', nid, id, name, owner, mine, quit, goods: [{ ...item, price, desc }], purse, and for the
    hirer gold, wage, days, left, slots }; buy { at, item, price } (price: the one you were shown; a changed price is refused), and
    for the hirer stock { at, item, price, desc? }, price { at, item, price, desc? }, take { at, item }, give { at, qty }, collect
-   { at, qty? }, rename { at, name }, dismiss { at }. All but open are value commands confirmed after commit (combat { k: 'saved' |
+   { at, qty? }, rename { at, name }, dismiss { at } (also the owner of the house, for another's vendor: the view says away: true, and it
+   leaves with its goods and gold, which go to its hirer's bank). All but open are value commands confirmed after commit (combat { k: 'saved' |
    'unsaved' | 'refused', what: 'vendor' }). The hirer hears { k: 'vendor', op: 'sold' | 'quit' | 'gone', id, msg }; everyone in
    view hears { k: 'vendor', t, quit? | name? } when one quits or is renamed. A vendor is a keeper (actor.enter kind npc, counter
    'vendor', quit?).
+   Since build vNEXT (hurt passers-by; no version change; only from a realm with ROAD_RESCUE on): the actor.enter of a road
+   encounter's person carries road: 1, hp and max, and act 'wounded' while they lie on the ground; folk messages about them carry hp;
+   item { op: 'use' } of a bandage takes their nid as `on` (docs/server/ROAD_RESCUE.md).
    Since build vNEXT (UOR-1e, Tracking; no version change; the welcome's authoritative.track says the server does it): track { op:
    'look', kind: 'animals' | 'monsters' | 'people' } checks Tracking (once in 10 s) and lists the nearest of that kind in range;
    track { op: 'follow', nid } follows one of the last list; track { op: 'stop' } forgets the trail. The tracker hears combat
    { k: 'track', ph: 'list', kind, ok, list: [{ nid, name, x, y, d }], msg? }, then once a second { ph: 'trail', nid, name, x, y, d,
    msg? } while the trail holds, and { ph: 'cold', nid, msg } or { ph: 'stop' } when it ends (docs/server/TRACKING.md). Refusals:
    combat { k: 'refused', what: 'track', reason }.
+   Since build vNEXT (what a robbery leaves on the cart road; no version change; only from a realm with ROAD_AFTERMATH on): combat
+   { k: 'road', id, ph: 'fresh' | 'old', x, y, dir, ruts, say, p: [[prop, x, y], …], m: [[x, y, sixteenth], …] } to those near a
+   scene (say: what examining it tells; m: the boot prints this character can make out), again when it changes, { id, ph: 'gone' }
+   when it is over or far away, and { ph: 'read', say } to a tracker who reads the prints (docs/server/ROAD_AFTERMATH.md).
    Since build vNEXT (UOR-1e, lockboxes and keys; no version change; authoritative.locks): lock { op: 'lock' | 'unlock' | 'pick' |
    'arm' | 'untrap' | 'stop', item } on a tinker's lockbox or a trapped practice box in the backpack (unlock: its key in the pack;
    pick / untrap: a short wait standing still). The character hears combat { k: 'lock', op, ok, msg, item, ph?, dur?, sprung? }
@@ -506,7 +518,7 @@
   P.HOUSE_LISTS = ['coowners', 'friends', 'bans'];
   P.HOUSE_ACCESS = ['owner', 'coowner', 'friend', 'anyone'];   // MP-08h-04: who opens a secure container (shared/housing.js H.ACCESS)
   P.THIEF_OPS = ['snoop', 'steal', 'stop'];   // MP-05-08b: look into someone's pack, steal from it (an item seen, or one at random), stop a steal under way
-  P.CHEST_OPS = ['open', 'stop', 'search', 'untrap'];   // MP-05-09b: a chest beside you (open it, reopen it, or pick its lock), or stop picking; MP-05-09c: search (Detecting Hidden, no tile), untrap (Remove Trap on a chest's tile)
+  P.CHEST_OPS = ['open', 'stop', 'search', 'untrap', 'snare', 'unsnare'];   // snare (a snare kit, where you stand, no tile), unsnare { id } (Remove Trap on a snare you have found); MP-05-09b: a chest beside you (open it, reopen it, or pick its lock), or stop picking; MP-05-09c: search (Detecting Hidden, no tile), untrap (Remove Trap on a chest's tile)
   P.IGNORE_OPS = ['add', 'remove'];   // MP-08a: ignore another character's speech, or stop ignoring it
   P.IGNORE_MAX = 100;                 // MP-08a: names on one character's ignore list
   P.PARTY_OPS = ['invite', 'accept', 'decline', 'leave', 'remove', 'loot'];   // MP-08b: parties (docs/server/SOCIAL.md)
@@ -648,8 +660,10 @@
       return null;
     },
     chest: p => {
-      if (!onlyKeys(p, ['op', 'x', 'y']) || !P.CHEST_OPS.includes(p.op)) return 'op must be one of ' + P.CHEST_OPS.join(', ');
-      if (p.op === 'stop' || p.op === 'search') return has(p, 'x') || has(p, 'y') ? p.op + ' takes no tile' : null;
+      if (!onlyKeys(p, ['op', 'x', 'y', 'id']) || !P.CHEST_OPS.includes(p.op)) return 'op must be one of ' + P.CHEST_OPS.join(', ');
+      if (has(p, 'id') !== (p.op === 'unsnare')) return 'only unsnare takes an id';
+      if (p.op === 'unsnare') return has(p, 'x') || has(p, 'y') ? 'unsnare takes no tile' : Number.isSafeInteger(p.id) && p.id > 0 ? null : 'id must be a snare';
+      if (p.op === 'stop' || p.op === 'search' || p.op === 'snare') return has(p, 'x') || has(p, 'y') ? p.op + ' takes no tile' : null;
       for (const k of ['x', 'y']) if (!(Number.isSafeInteger(p[k]) && p[k] >= 0 && p[k] < 65536)) return k + ' must be a tile';
       return null;
     },
@@ -857,8 +871,10 @@
     fixture: p => !onlyKeys(p, ['i']) || !(Number.isSafeInteger(p.i) && p.i >= 0 && p.i < 10000) ? 'i must be a fixture index' : null,   // MP-05-09d
     lever: p => !onlyKeys(p, ['i']) || !(Number.isSafeInteger(p.i) && p.i >= 0 && p.i < 10000) ? 'i must be a lever index' : null,
     hotbar: p => {   // MP-05-03b: the whole hotbar, saved with the character
-      if (!onlyKeys(p, ['slots']) || !Array.isArray(p.slots) || p.slots.length > P.HOTBAR_SLOTS) return 'slots must be a list of at most ' + P.HOTBAR_SLOTS;
+      if (!onlyKeys(p, ['slots', 'locks', 'skills']) || !Array.isArray(p.slots) || p.slots.length > P.HOTBAR_SLOTS) return 'slots must be a list of at most ' + P.HOTBAR_SLOTS;
       for (const s of p.slots) if (s !== null && !(isObj(s) && typeof s.id === 'string' && /^[a-z0-9_.]{1,40}$/.test(s.id) && (s.k === 'eq' ? onlyKeys(s, ['k', 'id', 'ref']) && P.isUuid(s.ref) : onlyKeys(s, ['k', 'id']) && ['item', 'spell', 'act'].includes(s.k)))) return "each slot is null, { k: 'item' | 'spell' | 'act', id } or { k: 'eq', id, ref }";   // controls C7: eq names one item by its id (ref)
+      if (has(p, 'locks') && !(isObj(p.locks) && onlyKeys(p.locks, ['str', 'dex', 'int']) && ['str', 'dex', 'int'].every(k => ['raise', 'hold', 'lower'].includes(p.locks[k])))) return 'locks must name raise, hold or lower for str, dex and int';   // the attribute locks, saved with the character
+      if (has(p, 'skills') && !(isObj(p.skills) && Object.keys(p.skills).length <= 80 && Object.keys(p.skills).every(k => /^[a-z]{1,40}$/.test(k) && ['raise', 'hold', 'lower'].includes(p.skills[k])))) return 'skills must name raise, hold or lower for each skill';   // the skill locks the player changed
       return null;
     },
     war: p => !onlyKeys(p, ['on']) || typeof p.on !== 'boolean' ? 'on must be true or false' : null,
@@ -912,6 +928,24 @@
     },
     say: p => !onlyKeys(p, ['t']) ? 'unexpected field' : typeof p.t !== 'string' ? 't must be text' : p.t.length > 400 ? 't is too long' : null };
 
+  /* Text is made of whole characters (no half of a two-part character).
+       goodText(v)   every string in v, keys included, at any depth, is whole
+       cleanJson(s)  JSON.stringify's output with any half, and any NUL, taken out: the page sends and the server stores through it, so
+                     text cut in the middle of an emoji loses that emoji and nothing else. (JSON.stringify writes a whole pair as
+                     it is and only a half as an escape.) A NUL in a message is not refused: the cleaners make it a space, as always. */
+  const HALF = /[\ud800-\udfff]/u, HALF_ESC = /\\ud[89a-f][0-9a-f]{2}/i, ODD_ESC = /\\u(?:d[89a-f][0-9a-f]{2}|0000)/i;
+  P.goodText = v => {
+    const todo = [v];
+    while (todo.length) {
+      const x = todo.pop();
+      if (typeof x === 'string') { if (HALF.test(x)) return false; }
+      else if (Array.isArray(x)) for (const y of x) todo.push(y);
+      else if (x && typeof x === 'object') for (const k of Object.keys(x)) { if (HALF.test(k)) return false; todo.push(x[k]); }
+    }
+    return true;
+  };
+  P.cleanJson = s => ODD_ESC.test(s) ? s.replace(/\\(?:u(?:d[89a-f][0-9a-f]{2}|0000)|[^])/gi, e => e.length > 2 ? '' : e) : s;
+
   /* parseClient(text) → { ok: true, msg } or { ok: false, code, message, id? }. Never throws. */
   P.parseClient = text => {
     if (typeof text !== 'string') return { ok: false, code: 'bad_frame', message: 'text frames only' };
@@ -927,6 +961,7 @@
     if (!P.CLIENT.includes(m.type)) return { ok: false, code: 'unknown_type', message: 'unknown message type', id };
     const p = has(m, 'p') ? m.p : {};
     if (!isObj(p)) return { ok: false, code: 'bad_payload', message: 'payload must be an object', id };
+    if ((HALF_ESC.test(text) || HALF.test(text)) && !P.goodText(m)) return { ok: false, code: 'bad_payload', message: 'text must be whole characters', id: P.goodText(id) ? id : undefined };
     const why = V[m.type](p); if (why) return { ok: false, code: 'bad_payload', message: why, id };
     return { ok: true, msg: { type: m.type, id, p } };
   };

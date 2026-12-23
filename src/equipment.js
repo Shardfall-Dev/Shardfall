@@ -453,6 +453,23 @@ EQ.equipItem = (ch, a) => EQ.tx(ch, () => {
   ch.equip[slot] = it;
   return { ok: true, slot, displaced };
 });
+/* rewear: what a character took back from its own body goes back on (plan of missing features, wave 0). worn: { slot: uid } as the
+   body remembers it (SF.deathTransaction); only pieces now in the backpack are looked at. A slot filled since is left alone (the
+   respawn tunic is not a choice, so it makes way), and so are a two-handed weapon and a shield that would push each other off. Every
+   piece goes through equipItem, with the checks of dressing by hand; may(it, slot) returns a further refusal or null (the server's
+   sworn gear). A refused piece stays in the backpack. Returns { on: [{ slot, item }], why }, why: the first refusal. Game and server. */
+EQ.rewear = (ch, worn, may) => {
+  const on = []; let why = '';
+  for (const s of worn ? EQ.SLOT_IDS : []) {
+    const it = worn[s] && ch.pack.items.find(i => i.uid === worn[s]); if (!it) continue;
+    if (ch.equip[s] && ch.equip[s].id !== 'garment') continue;
+    if ((s === 'weapon' && twoHanded(it) && ch.equip.shield) || (s === 'shield' && twoHanded(ch.equip.weapon))) continue;
+    const no = may ? may(it, s) : null, r = no ? { ok: false, reason: no } : EQ.equipItem(ch, { uid: it.uid, slot: s });
+    if (r.ok) on.push({ slot: s, item: it }); else if (!why) why = r.reason;
+  }
+  return { on, why };
+};
+EQ.rewearLine = (n, id) => n === 1 && SF.ITEMS[id] ? 'You put your ' + SF.ITEMS[id].n.toLowerCase() + ' back on.' : 'You put ' + n + ' pieces of your gear back on.';
 EQ.unequipItem = (ch, a) => EQ.tx(ch, () => { const it = ch.equip[a.slot]; if (!it) return { ok: false, reason: 'nothing is worn there' }; ch.equip[a.slot] = null; ch.pack.items.push(it); return { ok: true, uid: it.uid, slot: a.slot }; });
 /* moveItem / pickupItem: container to container through the conserving transfer, with the carrying-capacity check when cap is given */
 EQ.moveItem = (from, to, a) => SF.transfer(from, to, +a.uid, a.qty, { cap: a.cap, fromVer: a.fromVer });
@@ -460,10 +477,12 @@ EQ.pickupItem = (ch, from, a) => { if (a.qty !== undefined && !(a.qty > 0)) retu
 /* takeAll (launch QA 12-17): Take all from a pile or body. A refusal no longer stops it: every stack that fits whole comes first, in
    order (so a light valuable behind a heavy stack is not left), then the most of each stack still there that fits. Returns
    { took: [{ uid, id, qty, item }], why } (why: the first refusal, '' when everything came). item: the stack as it was (whole) or the
-   part's source (partial), for the server's ledger. Game and server. */
-EQ.takeAll = (ch, from, mayTake) => {
+   part's source (partial), for the server's ledger. first: { slot: uid }, what one's own body wore, taken before the rest so a heavy
+   load never keeps it out. Game and server. */
+EQ.wornFirst = (items, worn) => { const u = new Set(Object.values(worn || {})); return u.size ? items.filter(i => u.has(i.uid)).concat(items.filter(i => !u.has(i.uid))) : items.slice(); };
+EQ.takeAll = (ch, from, mayTake, first) => {
   const took = [], refused = []; let why = '';
-  for (const it of from.items.slice()) { if (mayTake && !mayTake(it)) continue; const q = it.qty, r = EQ.pickupItem(ch, from, { uid: it.uid }); if (r.ok) took.push({ uid: it.uid, id: it.id, qty: q, item: it }); else { refused.push(it); if (!why) why = r.reason; } }
+  for (const it of EQ.wornFirst(from.items, first)) { if (mayTake && !mayTake(it)) continue; const q = it.qty, r = EQ.pickupItem(ch, from, { uid: it.uid }); if (r.ok) took.push({ uid: it.uid, id: it.id, qty: q, item: it }); else { refused.push(it); if (!why) why = r.reason; } }
   for (const it of refused) { if (!from.items.includes(it)) continue; const r = EQ.pickupMost(ch, from, { uid: it.uid }); if (r.ok) took.push({ uid: it.uid, id: it.id, qty: r.qty, item: it, partial: !!r.partial }); }
   if (refused.every(it => !from.items.includes(it))) why = '';
   return { took, why };
@@ -556,12 +575,13 @@ SF.RECIPES.push(...R); SF.reindexRecipes();
 EQ.ARMOR_SUBS = ['Cloth', 'Leather', 'Studded leather', 'Bone', 'Ringmail', 'Chainmail', 'Platemail', 'Helmets', 'Shields', 'Dragon scale', 'Accessories'];
 
 /* ---------------- death: the respawn tunic goes in the tunic slot ---------------- */
+/* corpse.worn: { slot: uid } of the pieces that were worn, so they go back on when their owner takes them (EQ.rewear) */
 /* kept(it): an item that stays with the character although it trades (BW-08, online: one's own sworn gear while sworn to its side) */
 SF.deathTransaction = (ch, now, pos, kept) => {
   const corpse = SF.newContainer('corpse', ch.id); corpse.pos = pos; corpse.diedAt = now; corpse.expires = now + SF.CORPSE_LIFE; corpse.name = ch.name;
   const keep = [], stays = it => !SF.ITEMS[it.id].trade || it.blessed || (typeof kept === 'function' && kept(it));
   for (const it of ch.pack.items) (stays(it) ? keep : corpse.items).push(it);      // future: blessed items stay
-  for (const s of Object.keys(ch.equip)) { const it = ch.equip[s]; if (!it) continue; if (!stays(it)) { corpse.items.push(it); ch.equip[s] = null; } }
+  for (const s of Object.keys(ch.equip)) { const it = ch.equip[s]; if (!it) continue; if (!stays(it)) { corpse.items.push(it); (corpse.worn || (corpse.worn = {}))[s] = it.uid; ch.equip[s] = null; } }
   ch.pack.items = keep; ch.pack.ver++;
   if (!keep.some(i => i.id === 'garment') && !(ch.equip.tunic && ch.equip.tunic.id === 'garment')) { if (!ch.equip.tunic) ch.equip.tunic = SF.newItem('garment', 1); else keep.push(SF.newItem('garment', 1)); }
   if (!keep.some(i => i.id === 'journal')) keep.push(SF.newItem('journal', 1));

@@ -15,7 +15,7 @@ offline and online follow the same numbers. The panels are `src/dyebooks-ui.js`.
   gets the item property `dye` (`#rrggbb`), which the paper doll and the 3D body already paint (`SF.GEAR.piece`, `h3ClothTint`); other
   players see a worn dyed piece through the worn look. Nothing else changes: no stat, no price, no durability.
 - **Hue limits** (as in the old tubs): only the palette's colours exist (nothing black or white, nothing brighter than a plain cloth
-  dye); leather, metal, wood and the protected respawn garment never take dye; a piece with `nodye` (issued uniforms) never does.
+  dye); leather, metal, wood and the protected respawn garment never take dye; a piece with `nodye` (issued uniforms, clothes found in a rare colour) never does.
 - **Wash out**: takes the dye off a piece, free.
 - **Online**: item ops `dyepour { item: pot, into: tub }` (journaled `item.dyepour` like any item used up, no gold),
   `dye { item: piece, into: tub }`, `undye { item }`. The page hears `combat { k: 'dye', op, msg }` and the inventory; a worn piece

@@ -138,6 +138,7 @@ const TAMABLE = new Set(['hare', 'rat', 'deer', 'boar', 'hound', 'wreckcrab', 'b
    veteran tamer takes, the gear the population packs for a veteran to put on, the gatherer's tools and goods, the artisan's round,
    the captain's voyage, the price a vendor asks for a dagger */
 const DUEL_REGS = ['black_pearl', 'blood_moss', 'garlic', 'ginseng', 'mandrake_root', 'nightshade', 'spider_silk', 'sulfurous_ash'];
+const MAGE_BOOK = ['magery.04', 'magery.05'];   // Lesser Mend, Arcane Arrow: MG.STARTER, what the creator writes into a new mage's book
 const DUEL_BOOK = ['magery.05', 'magery.12', 'magery.18', 'magery.29', 'magery.30', 'magery.42'];
 const DUEL_ATTACK: [string, number][] = [['magery.42', 20], ['magery.30', 11], ['magery.18', 9], ['magery.12', 6], ['magery.05', 4]];
 const BEASTS = new Set(['bear', 'black_bear', 'grizzly_bear', 'timber_wolf', 'grey_wolf', 'boar', 'cougar', 'hound', 'great_hart']);
@@ -310,6 +311,7 @@ type Job = (k: number) => boolean;
 
 /* ---------- one bot ---------- */
 export class Bot {
+  pageRetry = false; helloId = ''; helloError = '';   // PopulationOptions.pageRetry; the hello in flight and why it was refused
   staked = false; welcomed = false;   // the population wrote a stake for this character before it logged in; its first welcome came
   ws: WebSocket | null = null; ready = false; leaving = false; x = 0; y = 0; ghost = false; dir: number;
   seen = new Map<number, Seen>(); pack: { id: string; itemDef: string; qty: number }[] = []; bank: { id: string; itemDef: string }[] = [];
@@ -357,13 +359,14 @@ export class Bot {
       if (!this.leaving) {
         this.t.closed.push({ role: this.role, code, reason: String(reason), at: new Date().toISOString(), afterS: Math.round((Date.now() - this.helloAt) / 1000) });
         if (code === 1006) { this.t.drops++; this.dropped = true; this.redoAt = Date.now() + 3000 + this.r.int(0, 4000); } else this.t.closedServer++;
+        if (this.pageRetry) { this.dropped = true; this.redoAt = Date.now() + 1000 + this.r.int(0, 300); }
       }
     });
     ws.on('error', () => {});
-    this.helloAt = Date.now();
-    this.send('hello', { characterId: this.characterId, release: this.rel || { build: R.buildId(ROOT) || undefined, rules: R.rulesHash(ROOT) } });
-    const t0 = Date.now(); while (!this.ready && this.ws && Date.now() - t0 < 30_000) await sleep(50);
-    if (!this.ready) { this.failed = this.failed || (this.ws ? 'no welcome in 30 s' : 'socket closed before the welcome'); try { if (this.ws === ws) { this.leaving = true; ws.close(); } } catch { /* */ } }
+    this.helloAt = Date.now(); this.helloError = ''; this.helloId = `b${this.i}-hello-${++this.req}`;
+    this.send('hello', { characterId: this.characterId, release: this.rel || { build: R.buildId(ROOT) || undefined, rules: R.rulesHash(ROOT) } }, this.helloId);
+    const t0 = Date.now(); while (!this.ready && this.ws && !(this.pageRetry && this.helloError) && Date.now() - t0 < 30_000) await sleep(50);
+    if (!this.ready) { this.failed = this.failed || (this.helloError ? 'hello refused: ' + this.helloError : this.ws ? 'no welcome in 30 s' : 'socket closed before the welcome'); try { if (this.ws === ws) { this.leaving = true; ws.close(); } } catch { /* */ } }
     return this.ready;
   }
   leave() { this.leaving = true; try { this.ws?.close(); } catch { /* */ } }
@@ -429,7 +432,7 @@ export class Bot {
           if (p.ph === 'placed') { this.t.shipsPlaced++; this.sailPhase = 'out'; this.tries = 0; } else if (p.ph === 'docked') { this.t.docked++; this.ship = 0; this.sailPhase = 'out'; this.tries = 0; this.nextAct = Date.now() + 8000; } }
         else if (p.k === 'house') this.onHouse(p);
         break;
-      case 'error': if (p.code === 'rate_limited') this.t.rateLimited++; else this.t.errors[p.code] = (this.t.errors[p.code] || 0) + 1; break;
+      case 'error': if (m.id && m.id === this.helloId) this.helloError = String(p.code); if (p.code === 'rate_limited') this.t.rateLimited++; else this.t.errors[p.code] = (this.t.errors[p.code] || 0) + 1; break;
     }
   }
 
@@ -1374,6 +1377,7 @@ export class Bot {
 
 /* ---------- the population ---------- */
 export interface PopulationOptions { seed: number; mix?: Record<Role, number>; churnSeconds?: [number, number]; log?: (s: string) => void;
+  pageRetry?: boolean;   // the server is expected to go away (tests/server/rehearsal): a bot whose connection ends comes back as the page does (src/online.js onRetry: 1 s, doubling to 15 s), whatever the close code
   tools?: Partial<Record<Role, [string, number][]>>;   // a role's stake in place of TOOLS (tests: a crafter with no inputs left must restock)
 }
 /* each role's three starting skills (creation spends 100 points) and stats */
@@ -1516,10 +1520,12 @@ export class Population {
       await tg.db.query(`update game.characters set skills = skills || $2::jsonb, str = $3, dex = $4, int = $5, stat_locks = '{"str":"lock","dex":"lock","int":"lock"}'::jsonb, bound_shrine = coalesce($6, bound_shrine) where id = $1`,
         [id, JSON.stringify(sk), vs, vd, vi, bound]);
     } else if (bound) await tg.db.query(`update game.characters set bound_shrine = $2 where id = $1`, [id, bound]);
-    if (role === 'duelist') {   // its spellbook holds the duel's six spells
+    const book = role === 'duelist' ? DUEL_BOOK : role === 'mage' ? MAGE_BOOK : null;
+    if (book) {   /* a duelist's spellbook holds the duel's six spells; a mage's the two it casts (the creator's starter book). A character
+                     reused from an earlier run may have lost its book with its body (full loot), and then it cast nothing all run */
       const bk = (await tg.db.query(`select id from game.items where character_id = $1 and item_def = 'spellbook' order by container, position limit 1`, [id])).rows[0];
-      if (bk) await tg.db.query(`update game.items set props = jsonb_set(props, '{spells}', $2::jsonb) where id = $1`, [bk.id, JSON.stringify(DUEL_BOOK)]);
-      else await tg.db.query(`insert into game.items (character_id, container, slot, position, item_def, qty, props) values ($1, 'pack', null, 79, 'spellbook', 1, $2::jsonb)`, [id, JSON.stringify({ spells: DUEL_BOOK })]);
+      if (bk) await tg.db.query(`update game.items set props = jsonb_set(props, '{spells}', $2::jsonb) where id = $1`, [bk.id, JSON.stringify(book)]);
+      else await tg.db.query(`insert into game.items (character_id, container, slot, position, item_def, qty, props) values ($1, 'pack', null, 79, 'spellbook', 1, $2::jsonb)`, [id, JSON.stringify({ spells: book })]);
     }
     /* one stack per tool: an existing pack stack (the starter kit's, or what an earlier run left) is topped up to the stake, else a new
        stack goes in at its own position */
@@ -1543,7 +1549,7 @@ export class Population {
       /* gold put in a pack is a source in the economy journal (MP-02-04), so the run's gold audit stays exact holder by holder */
       if (def === 'gold') await tg.db.query(`insert into game.econ_journal (tx_id, realm_id, at, op, actor, category, gold, moves) values (gen_random_uuid(), $1, now(), 'loadbot.seed', $2::uuid, 'loadbot', $3::bigint, jsonb_build_object($4::text, $3::bigint))`, [REALM, id, added, id]);
     }
-    const b = new Bot(i, role, id!, cookie, tg.base, r, this.t, home); b.staked = staked; b.headers = H; b.origin = tg.origin || ''; b.rel = tg.release || null; b.shrine = (P.T.shrines || []).map((x: any) => ({ x: x.x + .5, y: x.y + .5 })).sort((p, q) => Math.hypot(p.x - home.x, p.y - home.y) - Math.hypot(q.x - home.x, q.y - home.y))[0] || P.quay;
+    const b = new Bot(i, role, id!, cookie, tg.base, r, this.t, home); b.staked = staked; b.pageRetry = !!this.o.pageRetry; b.headers = H; b.origin = tg.origin || ''; b.rel = tg.release || null; b.shrine = (P.T.shrines || []).map((x: any) => ({ x: x.x + .5, y: x.y + .5 })).sort((p, q) => Math.hypot(p.x - home.x, p.y - home.y) - Math.hypot(q.x - home.x, q.y - home.y))[0] || P.quay;
     b.pl = P; b.post = home; if (huntK >= 0) { b.huntSpot = P.huntAt[huntK]; b.spots = P.huntAt; } else if (tameK >= 0) { b.huntSpot = P.tameAt[tameK]; b.spots = P.tameAt; }
     if (role === 'miner') b.faces = P.faces;
     if (role === 'crafter') b.faces = P.forgeFaces;
@@ -1640,7 +1646,7 @@ export class Population {
       for (let k = 0; !this.stopped && b.dropped; k++) {
         if (await b.connect()) { b.dropped = false; this.t.dropReconnects++; break; }
         if (this.t.loginFails.length < 20) this.t.loginFails.push(`${b.role} ${b.i} drop retry ${k + 1}: ${b.failed}`);
-        await sleep(Math.min(30_000, 2000 * (k + 1)));
+        await sleep(this.o.pageRetry ? Math.min(15_000, 500 * 2 ** Math.min(5, k + 2)) + b.r.int(0, 300) : Math.min(30_000, 2000 * (k + 1)));
       }
       b.redoing = false;
     })();
@@ -1656,6 +1662,7 @@ export class Population {
       this.later.delete(t); if (this.stopped) return;
       for (let k = 0; k < 3 && !this.stopped; k++) {
         if (await b.connect()) { if (k) this.t.loginRetries++; return; }
+        if (this.o.pageRetry) { b.dropped = true; b.redoAt = Date.now() + 1000 + b.r.int(0, 300); return; }
         if (!this.stopped) { if (this.t.loginFails.length < 20) this.t.loginFails.push(`churner ${b.i} try ${k + 1}: ${b.failed}`); await sleep(2000 * (k + 1)); }
       }
       if (!this.stopped) this.t.errors['churn_no_welcome'] = (this.t.errors['churn_no_welcome'] || 0) + 1;

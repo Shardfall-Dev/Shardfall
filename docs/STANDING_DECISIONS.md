@@ -366,6 +366,39 @@ ultra rare) from per-family, per-region, per-NPC and per-dungeon-depth tables. P
 
 Asmax: "Corpses should be bloody sprite on the ground, with blood" and "EVERY SINGLE DEAD STUFF MUST BE LYING DOWN". Every corpse is the body itself on the ground: a person (player, NPC, adventurer, human enemy) is the last frame of their own Death clip on the hero3d sheets in the look and gear they died in, a creature is the last frame of its own Death sheet, and every body lies in a pool of blood (six Blender pools, `src/blood-art.js`, `tools/art-pipeline/blender/blood_decals.py` and `pack_blood.py`). The Reduced gore option draws the same pools as dark water. Never a standing sprite or a drawn-in-code figure for a corpse. Loot, the 90 s rights and decay are unchanged. `src/corpses.js`, `tests/corpse-smoke/run.py`. Open follow-up: online person bodies carry no look in the ground row, so they lie in a plain outfit until the server sends one.
 
+## Busy-realm send pacing (owner, 2026-12-19)
+
+Decision card "Send movement updates 10 times a second instead of 20 when the realm is busy?", answered **"Yes, only above 100
+players"**. With 100 or more connections, movement-only updates go out every second tick (`SEND_PACE.busyAt` in
+`server/src/realtime/gateway.ts`); fights, speech, enters and leaves, and replies still go at once; below 100 players every tick is
+sent as before. Do not lower the threshold or pace other messages without the owner.
+
+## Pet balance for launch (owner, 2026-12-23)
+
+Owner's words: "Pets has to be balanced but good too. Balance yourself." Working aim: a tamer's best pack is one of the strongest
+ways to hunt, about 20 to 40 % ahead of a well-armed grandmaster warrior, and on par in player fights; change control slots before
+any pet's strength; nobody loses a pet they have. Slots are `SK.PET_SLOTS` (`src/skills.js`); against a character every pet sent
+strikes and the pack shares the damage of its hardest hitter (`petShare`, server). Numbers and method: `docs/combat/PET_BALANCE.md`.
+
+## Random camps are on (owner, 2026-12-23)
+
+Asked whether to turn on the random camps, robbed carts and random loot, Asmax answered **"Yes do camps."** The online server founds
+random camps by default (`WILD_CAMPS`, `docs/design/RANDOM_CAMPS.md`); `WILD_CAMPS=off` takes them down. The answer names the camps
+only: the cart scene (`ROAD_AFTERMATH`), hurt travellers (`ROAD_RESCUE`), NPC custody (`NPC_CUSTODY`) and random loot stay off.
+
+## Outlaws never sell what they stole (owner, 2026-12-23)
+
+Asked whether an outlaw may ever sell an item it took from a player, the owner answered: "No outlaws not selling items". The outlaw
+carries it until it dies, and then it lies on its body (`docs/server/NPC_CUSTODY.md`, behind `NPC_CUSTODY`, off by default).
+
+## A dispatch is dated the day it goes live (owner, 2026-12-23)
+
+"More from the Forge" was written on 19 December and went live on 23 December, but the website and the Discord post said the 19th.
+The owner: "Royal dispatch is great but date is wrong". From now on a Royal Dispatch and its Discord posts carry the day they went
+live, never the day they were drafted: the website and `#dev-log` date a dispatch by the day its file landed on `main`
+(`tools/site/news_date.js`), announcements fill `{date}` when they are posted, and header art carries no date
+(`site/admin/README.md`, `marketing/DISCORD.md`).
+
 ## Support address and closed-beta age (owner, 2026-12-23)
 
 The public contact address in the rules, privacy policy, terms and support page is **support@anniabreen.com** (Cloudflare Email

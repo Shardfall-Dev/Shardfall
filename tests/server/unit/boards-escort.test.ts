@@ -192,7 +192,7 @@ test('online escort: a hostile creature goes for the traveller, their health run
   assert.equal(j.st.hp, E.HP[o.kind]); assert.equal(w.escorts.byNid.get(j.f.nid), j);
   const patch = openPatch(30); a.s.x = patch.x; a.s.y = patch.y; (w as any).place(a); j.f.s.x = a.s.x + 1.2; j.f.s.y = a.s.y; (w as any).place(j.f); j.trail.length = 0; j.last = [a.s.x, a.s.y];
   /* a boat or a ferry: the traveller is set down beside the character, far from where they were */
-  a.s.x += 300; (w as any).escortCarry(a); assert.ok(Math.hypot(j.f.s.x - a.s.x, j.f.s.y - a.s.y) < 3, 'sailed along'); assert.equal(j.trail.length, 0); a.s.x -= 300; a.s.x = patch.x; (w as any).escortCarry(a);
+  a.s.x += 300; (w as any).escortCarry(a); assert.ok(Math.hypot(j.f.s.x - a.s.x, j.f.s.y - a.s.y) < 3, 'sailed along'); assert.equal(j.trail.length, 0); assert.equal(j.carried, true, 'the page is told even though the traveller now stands still'); a.s.x -= 300; a.s.x = patch.x; (w as any).escortCarry(a);
   const wolf = [...w.population('realm')!.creatures].find(c => !c.dead && c.d.temper === 'hostile' && !c.d.ranged && (c.d.dmg || [0, 0])[1] >= 4)!; assert.ok(wolf);
   wolf.s.x = j.f.s.x + 2.2; wolf.s.y = j.f.s.y; (w as any).place(wolf); wolf.state = 'idle'; wolf.target = 0; wolf.home = { x: wolf.s.x, y: wolf.s.y }; wolf.anchor = undefined as any;   // it is on its own ground
   let hurt = false; for (let i = 0; i < 20 * 90 && w.escorts.journeys.size; i++) { steps(w, 1); if (j.st.hp < E.HP[o.kind]) hurt = true; }

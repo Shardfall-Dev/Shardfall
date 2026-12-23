@@ -24,7 +24,7 @@ bagIcon = function (it, size) {
   const d = SF.ITEMS[it.id]; if (!d) return baseBagIcon(it, size);
   const r = BAG_ICONS.rect[it.id] || (d.icon && BAG_ICONS.rect[d.icon]);
   // GM-003 / GM-006: the painted tile itself takes the material's colour (src/mattint.js), for armour and weapons alike; no badge needed
-  const tu = r && typeof matIconUrl === 'function' ? matIconUrl(r, matTintSpec(it)) : null;
+  const tu = r && typeof matIconUrl === 'function' ? it.rhue ? rareIconUrl(r, it) : matIconUrl(r, matTintSpec(it)) : null;
   if (tu) return `<i class="bagico gearico" aria-hidden="true" data-icon="${esc(it.id)}" data-mat="${esc(SF.matOf(it) || '')}" style="width:${size}px;height:${size}px;background-image:url(${tu});background-size:contain;background-position:center"></i>`;
   if (!d.fam) return baseBagIcon(it, size);
   const m = SF.matOf(it), col = EQ.matColor(d.fixedMat || m), chip = '';   // no corner badge (Asmax 2026-12-02): the art or the silhouette itself is in the material's colour
@@ -98,10 +98,13 @@ function compareLines(it) {
 }
 function itemTip(it, o) {
   o = o || {}; const d = SF.ITEMS[it.id]; const title = (it.qty > 1 ? it.qty + ' × ' : '') + (d && (d.fam || it.quality === 'exceptional') ? EQ.fullName(it) : SF.itemName(it));
-  const cls = it.quality === 'exceptional' ? 'q-exc' : d && d.rare ? 'q-rare' : '';
-  let h = `<div class="baghead">${bagIcon(it, o.icon || 48)}<span class="tiptitle ${cls}">${esc(title)}</span></div><div class="tipkv">`;
+  const rg = SF.RARES.DROPS.grade(it);   // a rare's tier: its name's colour, and in words under it
+  const cls = rg ? ['', 'q-rare', 'q-vrare', 'q-urare'][rg] : it.quality === 'exceptional' ? 'q-exc' : d && d.rare ? 'q-rare' : '';
+  let h = `<div class="baghead">${bagIcon(it, o.icon || 48)}<span class="tiptitle ${cls}">${esc(title)}</span></div>${rg ? `<div class="note tier">${esc(SF.RARES.DROPS.gradeName(it))}</div>` : ''}<div class="tipkv">`;
   for (const [k, v, c] of tipLines(it)) h += `<span>${esc(k)}</span><span class="${c || ''}">${esc(v)}</span>`;
   h += '</div>'; if (d && d.flavor) h += `<div class="note" style="margin-top:4px;font-style:italic">${esc(d.flavor)}</div>`;   // a keepsake's line (Hearthwake)
+  if (it.rhue) h += '<div class="note" style="margin-top:4px;font-style:italic">A colour no dyer can make. It never wears out. (A rare: never made, never sold by a keeper.)</div>';
+  { const f = SF.RARES.DROPS.foundLine(it); if (f) h += `<div class="note foundby" style="margin-top:4px">${esc(f)}</div>`; }
   if (o.compare !== false) h += compareLines(it);
   return h;
 }
@@ -518,7 +521,7 @@ rowStatus = function (r) {
   const p = SF.craftPlan(P, P.pack, r, matFor(r), secFor(r));
   if (p.sk < p.effMin) return ['needs ' + SF.SKILL[r.skill].n + ' ' + p.effMin, 'na'];
   if (p.missing.length) return ['missing inputs', 'miss'];
-  const stn = craftStation(r); if (!stn.st) return [r.station === 'anvil' ? 'at the anvil' : 'at the ' + r.station, 'miss'];
+  const stn = craftStation(r); if (!stn.st) return [stn.short || 'at the ' + r.station, 'miss'];
   if (!toolState(r, stn.st).ok) return ['need ' + SF.ITEMS[r.tool].n.toLowerCase(), 'miss'];
   return [Math.round(p.chance * 100) + '%', 'ok'];
 };

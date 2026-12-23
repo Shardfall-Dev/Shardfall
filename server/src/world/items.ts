@@ -70,6 +70,11 @@ export interface Remains {
   oneSent?: string;
   /* MP-05-04b: a creature's remains already carved (game.js c.skinned): saved with the ground (row sk) */
   carved?: boolean;
+  /* the ids on an NPC's body that it held for others and never owned (npchold.ts): saved with the ground (row kp) */
+  kept?: string[];
+  /* what a character's body wore when it fell, slot to item id (sid): its owner puts it back on as it takes it (world.ts 'take').
+     Never changed after the death; saved with the ground (row wr) */
+  worn?: Record<string, string>;
   /* the Greenhand loot rules (shared/greenhand.js lootRefusal): the character whose kill it is (kc), whether they were a Greenhand
      then (kg), and the world second it fell (at). Not saved: after a restart the kill is anyone's, as the wild's */
   kc?: string; kg?: boolean; at?: number;
@@ -139,8 +144,11 @@ export function lootItem(SF: any, id: string, q: number, pct: number) {
 }
 /* pack (MP-05-08b, theft.ts): a creature whose pack was rolled (snooped or robbed) leaves what is left in it instead of its loot table
    and purse (game.js killMon: m.pack2); its rare drops are rolled as ever */
-/* o (SBX-9): the creature's id and whether Hearthwake runs, for the rare decorations (src/furniture.js SF.RARES.kill) */
-export function rollLoot(SF: any, d: { loot?: Record<string, number[]>; purse?: number[]; boss?: boolean; diff?: number; rare?: [string, number][]; kit?: number }, rng: () => number, pack?: any[], o?: { type?: string; winter?: boolean }) {
+/* who a rare find would go to (src/furniture.js SF.RARES.DROPS): '' for a guard's, an outlaw's or a beast's kill */
+export type RareWho = 'player' | 'greenhand' | '';
+/* o (SBX-9): the creature's id and whether Hearthwake runs, for the rare decorations (src/furniture.js SF.RARES.kill); find comes back as
+   the rare this kill gave, if it gave one (a robbed pack's own rares are not it) */
+export function rollLoot(SF: any, d: { loot?: Record<string, number[]>; purse?: number[]; boss?: boolean; diff?: number; rare?: [string, number][]; kit?: number }, rng: () => number, pack?: any[], o?: { type?: string; winter?: boolean; who?: RareWho; x?: number; y?: number; dry?: { high: boolean; half: boolean }; find?: any }) {
   const items: any[] = pack ? pack.slice() : [], rnd = (a: number, b: number) => a + Math.floor(rng() * (b - a + 1));
   const lootItem_ = (id: string, q: number, pct: number) => lootItem(SF, id, q, pct);
   if (!pack) for (const k of Object.keys(d.loot || {})) { if (!SF.ITEMS[k]) continue; const [a, b] = d.loot![k]; const q = rnd(a, b); if (q > 0) items.push(lootItem_(k, q, 100)); }
@@ -153,14 +161,14 @@ export function rollLoot(SF: any, d: { loot?: Record<string, number[]>; purse?: 
   }
   { const k = SF.STARTER_KIT.roll(d, rng); if (k) items.push(lootItem_(k.id, 1, k.pct)); }   // a footpad's worn leather (game.js killMon, SF.STARTER_KIT in src/equipment.js)
   { const xi = SF.MAGIC_LOOT.tierDrop(d, rng); if (xi) items.push(xi); }   // UOR-7 (game.js killMon): one more magic item now and then, by the creature's tier
-  if (o && SF.RARES) { const ri = SF.RARES.kill(o.type || '', d, rng, !!o.winter); if (ri) items.push(ri); }   // SBX-9 (game.js killMon): now and then a rare decoration
+  if (o && SF.RARES) { const ri = SF.RARES.kill(o.type || '', d, rng, !!o.winter, { who: o.who || '', x: o.x, y: o.y, dry: o.dry }); if (ri) { o.find = ri; items.push(ri); } }   // SBX-9 (game.js killMon): now and then a rare decoration
   if (d.purse && !pack) { const q = rnd(d.purse[0], d.purse[1]); if (q > 0) items.push(SF.newItem('gold', q)); }
   return items;
 }
 
 /* wear (game.js wear): a wearable item loses condition; at 0 it is broken (a broken weapon fights as fists, broken armour protects nothing) */
 export function wear(SF: any, it: any, amt: number): { worn: boolean; broke: boolean } {
-  if (!it || !SF.WEARABLE(it.id) || !(amt > 0)) return { worn: false, broke: false };
+  if (!it || !SF.WEARABLE(it.id) || it.rhue || !(amt > 0)) return { worn: false, broke: false };
   if (it.cond === undefined) { it.cond = 100; it.maxc = 100; }
   const before = it.cond; it.cond = Math.max(0, it.cond - amt);
   return { worn: it.cond !== before, broke: before > 0 && it.cond <= 0 };

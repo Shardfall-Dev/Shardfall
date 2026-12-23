@@ -1,7 +1,7 @@
 ---
 title: More from the Forge
 slug: more-from-the-forge
-date: 2026-12-19
+date: 2026-12-23
 voice: Clerk of the Royal Dispatches
 standfirst: A decorator for every house, the real ships at the piers with a sailor at the helm, bodies that lie where they fall and a cape for your back.
 status: [playable-offline, online-verified, coming-soon]
@@ -14,10 +14,10 @@ og_image: shots/craft-taming
 
 # More from the Forge
 
-*Set down by the Clerk of the Royal Dispatches, 19 December 2026.*
+*Set down by the Clerk of the Royal Dispatches, {date}.*
 
 {.dropcap}
-The ink on this morning's dispatch was hardly dry when the carpenters, shipwrights and tailors sent word of more. Here it is.
+Hard on the heels of the last dispatch, the carpenters, shipwrights and tailors sent word of more. Here it is.
 
 ## Decorate your house
 

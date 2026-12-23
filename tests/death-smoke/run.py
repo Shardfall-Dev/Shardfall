@@ -59,6 +59,23 @@ with sync_playwright() as p:
   # the body crumbled before the wake-up
   r = ev(HELP + """const body = window.__body; body.cont.items.push(S.SF.newItem('gold', 5)); body.expires = S.GT - 1; P.ghost = true; P.ghostAt = S.GT - 20; S.resurrect(); out.msg = last();""")
   check('crumbled' in r['msg'] and 'still holds' not in r['msg'], 'a crumbled body: the message says whatever it held is gone', r)
+  # gear back on after death: the real Take and Take all buttons on your own body, through a save and a reload
+  r = ev(HELP + """S.ents.filter(e => e.mine && e.kind === 'corpse').forEach(e => S.rmEnt(e)); const at = [P.x, P.y]; P.ghost = false; P.hp = 50; P.str = 60;
+    for (const id of ['chain_tunic', 'leather_cap', 'metal_shield', 'sword']) { const it = S.SF.newItem(id, 1); P.pack.items.push(it); S.SF.EQ.equipItem(P, { uid: it.uid }); }
+    window.__wore = Object.fromEntries(Object.entries(P.equip).filter(([s, i]) => i && S.SF.ITEMS[i.id].trade).map(([s, i]) => [s, i.uid])); out.n = Object.keys(window.__wore).length;
+    S.playerDies(null); out.naked = Object.keys(window.__wore).filter(s => P.equip[s] && P.equip[s].uid === window.__wore[s]).length; out.worn = !!(S.ents.find(e => e.mine).cont.worn);
+    P.ghostAt = S.GT - 20; S.resurrect(); S.save();""")
+  check(r['n'] >= 4 and r['naked'] == 0 and r['worn'], 'death strips the worn gear and the body remembers it', r)
+  NOW = """const on = Object.fromEntries(Object.entries(P.equip).filter(([s, i]) => i).map(([s, i]) => [s, i.uid])); out.back = Object.keys(window.__wore).filter(s => on[s] === window.__wore[s]).length; out.head = on.head === window.__wore.head; out.msg = last(); out.audit = S.SF.EQ.audit(P, S.ents.filter(e => e.mine).map(e => e.cont)).ok;"""
+  wore = pg.evaluate('window.__wore'); pg.reload(); pg.wait_for_timeout(700)
+  pg.click('[data-c=cont]')
+  pg.wait_for_timeout(1200); pg.evaluate('w => { window.__wore = w; }', wore)
+  r = ev(HELP + """const b = S.ents.find(e => e.mine && e.kind === 'corpse'); out.body = !!b; out.worn = b && b.cont.worn; if (b) { P.x = b.x; P.y = b.y; P.hp = 50; P.lootOpen = b; S.openPanel('loot'); }""")
+  check(r['body'] and r['worn'] == wore, 'the body still remembers it after a reload', r)
+  r = ev(HELP + "document.querySelector('[data-a=take][data-u=\"' + window.__wore.head + '\"]').click(); " + NOW)
+  check(r['head'] and r['back'] == 1 and 'back on' in r['msg'], 'Take on one worn piece puts it straight back on', r)
+  r = ev(HELP + "document.querySelector('[data-a=takeall]').click(); " + NOW)
+  check(r['back'] == len(wore) and 'back on' in r['msg'] and r['audit'], 'Take all puts the rest back on; nothing is doubled', r)
   # the flag survives a save while a ghost
   r = ev(HELP + """const s = S.SHRINES.find(z => z.id === 'abeerdoom'); die(s, 0, 3); S.save(); out.saved = JSON.parse(localStorage.getItem('shardfall.save.v1')).char.deathSafe""")
   check(r['saved'] is True, 'the protected-death flag is saved while a ghost', r)

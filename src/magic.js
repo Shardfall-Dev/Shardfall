@@ -146,7 +146,7 @@ function releaseSelected() {
 // a tap on the world while a spell is held. Returns true when the tap was used.
 function heldTap(hits, w) {
   if (!P.held) return false; const sp = P.held.sp;
-  const nearSelf = Math.hypot(w.x - P.x, w.y - P.y) < .7;
+  const nearSelf = tapOnSelf(w);
   if (sp.tgt === 'living' || sp.tgt === 'friend' || sp.tgt === 'summon' || sp.tgt === 'ghost') {
     const t = hits.find(e => sp.tgt === 'summon' ? e.summon : sp.tgt === 'ghost' ? isPlayerGhost(e) : isLiving(e)) || (sp.tgt === 'friend' && nearSelf ? P : null);   // QA 2026-12-18: only a "living target or self" spell takes a tap at your feet as you; a harmful one ("living target") never does (a mage loosed Arcane Arrow into herself by double-clicking a body at her feet)
     if (t) { releaseHeld(t); return true; }

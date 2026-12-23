@@ -113,6 +113,12 @@ async def mining(pa):
     check(out.stdout.strip() == '2', f'A placed beside the face with a pickaxe{" " + out.stderr[-300:] if out.returncode else ""}')
     await pa.click('[data-c=on-play]'); await pa.wait_for_selector('#owbar .ondot.connected', timeout=20000)
     check(await pa.evaluate("__ONLINE.world.gather === true"), 'the server says gathering is its own (authoritative.gathering)')
+    # PL-09-01: a shopkeeper in view is a person with an id the figure is drawn from (they were a name and a shadow), and the quest givers' places are known
+    try: await pa.wait_for_function("__SF.ents.some(e => e.kind === 'npc' && e.keeper)", timeout=15000)
+    except Exception: pass
+    k = await pa.evaluate("__SF.ents.filter(e => e.kind === 'npc' && e.keeper).map(e => [e.name, e.actorId || null])")
+    check(len(k) > 0 and all(i for _, i in k), f'every keeper in view has the id its figure is drawn from: {k[:4]}')
+    check(await pa.evaluate("__ONLINE.world.givers.length > 20"), 'the welcome names the quest givers and their places')
     ore0 = await pa.evaluate("__SF.SF.count(__ONLINE.player.pack, 'ore')")
     await pa.keyboard.press('e')
     await pa.wait_for_function("!!(__ONLINE.player.task && __ONLINE.player.task.online && __ONLINE.player.task.label === 'Mining')", timeout=8000)

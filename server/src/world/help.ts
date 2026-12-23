@@ -23,7 +23,7 @@ export const HELP = {
 export const CAT_NAMES: Record<string, string> = { stuck: 'Stuck', harass: 'Report a player', bug: 'Bug', other: 'Other' };
 
 /* text as it is kept: control characters out, spaces collapsed, at most max characters */
-export const cleanText = (s: unknown, max: number) => typeof s === 'string' ? s.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '';
+export const cleanText = (s: unknown, max: number) => typeof s === 'string' ? Array.from(s.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\ud800-\udfff]/gu, ' ').replace(/\s+/g, ' ').trim()).slice(0, max).join('').trimEnd() : '';
 
 /* a page as asked for: the reason it is refused, or null. `recent` is the account's pages in the last 24 hours (newest first). */
 export function pageRefusal(p: { cat: string; text: string; about?: string | null; self: string; aboutKnown: boolean }, open: boolean, recent: { at: number }[], now: number): string | null {

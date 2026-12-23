@@ -73,6 +73,7 @@ export const dmgBonus = (SF: any, it: any) => SF.gearPct(it);   // v2: a share o
 
 export function note(SF: any, ch: any, before: { str: number; dex: number; int: number }, key: string, r: any, out: Learned[]) {
   if (r && r.gained) out.push({ skill: key, value: ch.skills[key].v });
+  if (r && r.lowered) out.push({ skill: r.lowered, value: ch.skills[r.lowered].v });   // at the 700 cap: a skill set to Lower paid for it
   for (const s of ['str', 'dex', 'int'] as const) if (ch[s] !== before[s] && !out.some(l => l.stat === s)) out.push({ skill: key, value: ch.skills[key] ? ch.skills[key].v : 0, stat: s });
 }
 
@@ -105,7 +106,7 @@ export function playerSwing(SF: any, ch: any, d: Species, ward: number, rng: () 
 /* mx (MP-05-06b, magic.js monAcc / monRaw / magicArmor): the creature's aim and blows under a dexterity or strength boon or hex, and
    the character's Ward of Protection; ward: the character's Rebounding Armor, which soaks a landed melee blow before the armour and the
    parry (game.js applyBlow meleeWard; a blow it soaks whole stops there, its proc unapplied) */
-export function creatureBlow(SF: any, d: Species, ch: any, rng: () => number, now: number, target: string, cw?: any, pc?: ProcCtx, mx?: { acc?: number; mul?: number; ar?: number; ward?: (v: number) => BlowResult['rebound'] | null }): BlowResult {
+export function creatureBlow(SF: any, d: Species, ch: any, rng: () => number, now: number, target: string, cw?: any, pc?: ProcCtx, mx?: { acc?: number; mul?: number; ar?: number; gap?: number; ward?: (v: number) => BlowResult['rebound'] | null }): BlowResult {
   const D = playerFighter(SF, ch), learned: Learned[] = [], ti = (D.w && D.w.inn) || {}, ci = (cw && cw.inn) || {}, X = mx || {};
   const chance = SF.hitChance((d.atk || 40) + (X.acc || 0), D.def), hit = rng() < chance;
   if (!hit) return { hit, chance, dmg: 0, parried: false, parryChance: 0, region: null, learned, worn: false, broke: [], proc: null, pv: 0, cw: cw || null };
@@ -119,7 +120,7 @@ export function creatureBlow(SF: any, d: Species, ch: any, rng: () => number, no
   const v = v0 * pre.dmgMul;
   const rg = SF.EQ.regionArmor(ch, SF.EQ.pickRegion(rng));
   const m = SF.mitigate(v, { parry: D.parry, braced: false, shieldAR: D.shieldAR, wParry: D.shieldAR > 0 ? 0 : ti.wParry || 0, parryBonus: (D.shieldAR > 0 ? ti.parryShield || 0 : 0) - (ci.shieldPress || 0),
-    shieldMul: fx ? SF.PROC.shieldMul(fx, fnow) : 1, armorAR: rg.ar + (X.ar || 0), arMul: SF.PROC.arMul({}, { procPen: pre.arPen, dent: fx ? SF.PROC.armorMul(fx, fnow) : 1 }), player: true, mace: !!(cw && cw.mace) }, rng);
+    shieldMul: fx ? SF.PROC.shieldMul(fx, fnow) : 1, armorAR: rg.ar + (X.ar || 0), arMul: SF.PROC.arMul({}, { procPen: pre.arPen, dent: fx ? SF.PROC.armorMul(fx, fnow) : 1 }), gap: X.gap || 0, player: true, mace: !!(cw && cw.mace) }, rng);
   if (m.parried && fx && fx.wfx && fx.wfx.shield) fx.wfx.shield.until = 0;   // Shield Disruption spends itself on the next block
   if (m.parryChance !== undefined) { const b = { str: ch.str, dex: ch.dex, int: ch.int }; note(SF, ch, b, 'parrying', SF.SK.use(ch, 'parrying', m.parryChance, m.parried, { rng, now, target, locks: ch.statLocks }), learned); }
   let worn = false; const broke: any[] = [];

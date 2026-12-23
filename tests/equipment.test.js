@@ -130,6 +130,30 @@ const corpse = SF.deathTransaction(c, 0, { x: 0, y: 0 });
 eq([corpse.items.includes(d1), d1.material, d1.quality, d1.creatorName, d1.cond, c.equip.chest, c.equip.tunic && c.equip.tunic.id], [true, 'valorite', 'exceptional', 'Aldric', 40, null, 'garment'], 'corpse holds the same valorite chest (material, quality, crafter, durability); respawn tunic worn');
 eq(EQ.audit(c, [corpse]).ok, true, 'no duplicates between body and corpse');
 
+// gear back on after death: the body remembers what was worn (EQ.rewear)
+{ const W = (c, id, o) => { const it = give(c, id, o); eq(EQ.equipItem(c, { uid: it.uid }).ok, true, 'wears ' + id); return it; };
+  const die = c => SF.deathTransaction(c, 0, { x: 0, y: 0 }), all = (c, b) => EQ.takeAll(c, b, null, b.worn), n = (c, b) => EQ.audit(c, [b]).ok;
+  let c = mk({ str: 100 }); const helm = W(c, 'plate_helm'), chest = W(c, 'plate_chest'), tab = W(c, 'tabard'), sw = W(c, 'sword'), sh = W(c, 'metal_shield'), spare = give(c, 'leather_cap');
+  let b = die(c); eq(b.worn, { head: helm.uid, chest: chest.uid, weapon: sw.uid, shield: sh.uid, tunic: tab.uid }, 'the body remembers what was worn, and only that');
+  all(c, b); let r = EQ.rewear(c, b.worn);
+  eq([r.on.length, r.why, c.equip.head, c.equip.chest, c.equip.tunic, c.equip.weapon, c.equip.shield].map(x => x && x.uid || x), [5, '', helm.uid, chest.uid, tab.uid, sw.uid, sh.uid], 'every worn piece goes back on, the respawn tunic makes way');
+  eq([c.pack.items.includes(spare), c.pack.items.some(i => i.id === 'garment'), n(c, b)], [true, true, true], 'the spare cap stays in the pack, nothing is doubled');
+  eq(EQ.rewear(c, b.worn).on.length, 0, 'a second time does nothing');
+  // stolen, and replaced since
+  b = die(c); b.items.splice(b.items.indexOf(helm), 1); const cap = W(c, 'cloth_cap'); all(c, b); r = EQ.rewear(c, b.worn);
+  eq([c.equip.head, r.on.map(o => o.slot).includes('head'), c.equip.chest === chest], [cap, false, true], 'a stolen piece is skipped, what was put on since stays');
+  // a two-handed weapon put on since keeps both hands
+  b = die(c); const hal = W(c, 'glaive'); all(c, b); EQ.rewear(c, b.worn); eq([c.equip.weapon === hal, c.equip.shield, c.pack.items.includes(sh)], [true, null, true], 'a two-handed weapon put on since: the old shield waits in the pack');
+  c.equip.weapon = null; c.pack.items.push(hal);
+  // too weak now: it stays in the pack with the reason; a further refusal (the server's sworn gear) too
+  c = mk({ str: 100 }); const pc = W(c, 'plate_chest'); b = die(c); c.str = 10; all(c, b); let k = c.pack.items.includes(pc); r = EQ.rewear(c, b.worn);
+  if (k) eq([r.on.length, /strong enough/.test(r.why), c.pack.items.includes(pc)], [0, true, true], 'too weak: it stays in the pack');
+  c = mk({ str: 100 }); const p2 = W(c, 'plate_chest'); b = die(c); all(c, b); r = EQ.rewear(c, b.worn, () => 'no'); eq([r.on.length, r.why, c.pack.items.includes(p2)], [0, 'no', true], 'a further refusal keeps it in the pack');
+  // a heavy load on the body never keeps the worn pieces out
+  c = mk({ str: 60 }); const rt = W(c, 'chain_tunic'); b = die(c); b.items.unshift(SF.newItem('ironbar', 5000)); all(c, b); EQ.rewear(c, b.worn);
+  eq([c.equip.chest === rt, SF.containerKg(c.pack) <= EQ.capFor(c).kg + 1e-9, SF.count(c.pack, 'ironbar') + b.items.reduce((s, i) => s + i.qty, 0)], [true, true, 5000], 'worn pieces come first, the load after, nothing lost');
+  eq(EQ.rewear(mk(), undefined).on.length, 0, 'a body from before this remembers nothing'); }
+
 // save migration: v0.24 suits → pieces
 const old = { str: 60, dex: 50, equip: { weapon: { uid: 5, id: 'sword', qty: 1 }, shield: null, armor: { uid: 6, id: 'plate', qty: 1, cond: 50, maxc: 100, quality: 'exceptional' } }, pack: { items: [{ uid: 7, id: 'chain', qty: 1, cond: 100, maxc: 100 }, { uid: 8, id: 'clothvest', qty: 1 }] }, bank: { items: [{ uid: 9, id: 'leather', qty: 1 }] } };
 SF.setUidBase(100); let mg = EQ.migrateActor(old);

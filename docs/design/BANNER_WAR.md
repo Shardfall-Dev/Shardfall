@@ -306,7 +306,7 @@ this contract was loose or a review asked (each one constant in `SF_BANNER.CFG`)
   12 m of it (let go about 24 m out), not one fresh into the world, and nothing else; the town watch is unchanged. A capture sends the
   old holder's guards home and clears the town's offices. As the classic sides' guards, they can be slain, but only by the side's
   sworn enemies (250 hit points, healing 1 a second when not fighting): a slain guard leaves no body and gives no kill points and no
-  marks; the town has one fewer, and the next is a new hire from the treasury (journal `banner.guardSlain`; the side is told).
+  marks; the town has one fewer, and the next is a new hire from the treasury (journal `banner.guard_slain`; the side is told).
 - **Tax** (steward or commander, every 12 h): the buyer pays the shop's price plus the tax, rounded down; a positive tax goes into the
   side's treasury as marks (the gold leaves the economy), a discount comes out of the treasury and is not given when it cannot pay. The
   shop's purse takes only what the buyer paid of the shop's own price. Journal `banner.tax`.

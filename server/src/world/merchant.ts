@@ -178,6 +178,8 @@ export class Merchant {
     }
     this.settle();
   }
+  /* which way his cart is going on the road, in radians (aftermath.ts) */
+  get heading() { const r = this.road(); if (!r) return 0; const p = r.at(this.st.d); return Math.atan2(p.dy, p.dx); }
   /* ---------- MP-04-01c: blows ---------- */
   get fights() { return !!this.host.maxHp; }
   fighterOf(f: Folk | null) { return f ? this.fighters.get(f.nid) || null : null; }

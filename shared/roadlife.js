@@ -82,7 +82,8 @@
   RL.bardLine = (b, at, sec, townName) => {
     const k = Math.floor(sec / RL.BARD_EVERY), song = pickOf(b.songs, b.id + ':' + Math.floor(sec / 240));
     const o = { song, town: townName(RL.townOfVenue(at.venue)), next: at.next ? townName(RL.townOfVenue(at.next)) : '' };
-    return fill(pickOf(at.phase === 'play' ? RL.BARD_LINES : RL.BARD_ROAD, b.id + ':' + k), o);
+    const near = at.phase === 'road' && (at.f > .8 || RL.townOfVenue(at.next) === RL.townOfVenue(at.venue));   // coming in (or only crossing the town): not "On to Abeerdoom" in Abeerdoom's square
+    return fill(pickOf(at.phase === 'play' ? RL.BARD_LINES : near ? RL.BARD_ROAD.slice(1) : RL.BARD_ROAD, b.id + ':' + k), o);
   };
 
   /* ---------------- town criers ---------------- */

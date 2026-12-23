@@ -122,7 +122,8 @@ with sync_playwright() as p:
     clear(); press('Shift+g'); check(trace() == ['tgt:self/key'], 'online: Shift+G is Target self, not G', trace())
     ev("() => { __SF.P.hotbar[0] = { k: 'act', id: 'meditate' }; }"); sclear(); clear()
     ev("() => { const o = { key: '1', code: 'Digit1', bubbles: true, cancelable: true }; document.body.dispatchEvent(new KeyboardEvent('keydown', o)); for (let i = 0; i < 4; i++) document.body.dispatchEvent(new KeyboardEvent('keydown', Object.assign({ repeat: true }, o))); document.body.dispatchEvent(new KeyboardEvent('keyup', o)); }")
-    check(trace() == ['slot:1/key'] and len(sent()) <= 1, 'online: key 1 held with four repeats: one intent, at most one command', [trace(), sent()])
+    did = [m for m in sent() if not m.startswith('hotbar:')]   # the slot set above is saved by the page's own once-a-second sync (owHotbarSync), which may fall in here
+    check(trace() == ['slot:1/key'] and len(did) <= 1, 'online: key 1 held with four repeats: one intent, at most one command', [trace(), sent()])
     sclear(); clear()
     ev("() => { const o = { key: ' ', code: 'Space', bubbles: true, cancelable: true }; document.body.dispatchEvent(new KeyboardEvent('keydown', o)); for (let i = 0; i < 3; i++) document.body.dispatchEvent(new KeyboardEvent('keydown', Object.assign({ repeat: true }, o))); document.body.dispatchEvent(new KeyboardEvent('keyup', o)); }")
     check(trace() == ['act:arm/key'] and len(sent()) <= 1, 'online: Space held with repeats: one arm intent, at most one command', [trace(), sent()])

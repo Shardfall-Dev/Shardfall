@@ -172,7 +172,7 @@ function ccStepHtml() {
   if (step === 1) return `<h2>Starting profession</h2><p class="ccnote">A template only fills in the numbers on the next page. There are no classes: you can change everything, and your title comes from the skills you actually raise.</p>
     ${CCD.pending ? `<div class="ccwarn" role="alertdialog" aria-labelledby="ccpendt"><b id="ccpendt">Replace your edited numbers with ${esc(CR.TEMPLATE[CCD.pending].n)}?</b> Your name and appearance stay.<div class="ccrow">${ccBtn('tplok', 'Replace', { t: CCD.pending }, 'pri')}${ccBtn('tplno', 'Keep mine')}</div></div>` : ''}
     <div class="cctpls" role="radiogroup" aria-label="Templates">${CR.TEMPLATES.map(t => { const on = !CCD.edited && CCD.tpl === t.id, iss = CR.templateIssues(t.id);
-      return `<button type="button" role="radio" aria-checked="${on}" class="cctpl ${on ? 'on' : ''}" data-c="tpl" data-t="${t.id}"${iss.length ? ' disabled' : ''}><b>${esc(t.n)}</b><span class="ccts">${t.s.join(' / ')}</span><span class="cctk">${t.advanced ? 'Pick your own skills' : t.k.map(([n, v]) => esc(n) + ' ' + v).join(' · ')}</span><span class="ccnote">${esc(t.d)}${iss.length ? ' — ' + esc(iss.join(', ')) : ''}</span></button>`; }).join('')}</div>
+      return `<button type="button" role="radio" aria-checked="${on}" class="cctpl ${on ? 'on' : ''}" data-c="tpl" data-t="${t.id}"${iss.length ? ' disabled' : ''}><b>${esc(t.n)}</b><span class="ccts">${['STR', 'DEX', 'INT'].map((n, i) => n + ' ' + t.s[i]).join(' · ')}</span><span class="cctk">${t.advanced ? 'Pick your own skills' : t.k.map(([n, v]) => esc(n) + ' ' + v).join(' · ')}</span><span class="ccnote">${esc(t.d)}${iss.length ? ' — ' + esc(iss.join(', ')) : ''}</span></button>`; }).join('')}</div>
     ${CCD.edited ? '<p class="ccnote">Current numbers: <b>Custom</b>.</p>' : ''}`;
   if (step === 2) {
     const left = SF.CREATE_STATS - ccSum(CCD.stats), sl = SF.CREATE_SKILLS - ccSkillTotal();
@@ -204,7 +204,8 @@ function ccStepHtml() {
 }
 function ccKitText(k) {
   const L = Object.values(k.wear).map(id => SF.ITEMS[id] ? SF.itemName({ id }) : id);
-  for (const [id, q] of k.pack) L.push((SF.ITEMS[id].stack && q > 1 ? q + ' ' : '') + SF.itemName({ id, qty: q }) + (id === 'spellbook' ? ` (${k.spells.length} spells)` : ''));
+  const pack = new Map(); for (const [id, q] of k.pack) pack.set(id, (pack.get(id) || 0) + q);   // one line a thing: a healer who also tends animals has two lots of bandages
+  for (const [id, q] of pack) L.push((q > 1 ? q + ' ' : '') + SF.itemName({ id, qty: q, spells: id === 'spellbook' ? k.spells : undefined }));
   return L.map(esc).join(', ');
 }
 function ccGuideHtml() {
