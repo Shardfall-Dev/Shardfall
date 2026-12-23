@@ -86,6 +86,11 @@ play is unchanged. Drawn in code (`src/weather-fx.js`), no new art files. Option
 - **Options > Detail** (Auto, Full, Low). Auto: when a phone cannot keep up, it draws names a little softer, then drops the mist, then the long shadows. You see just as much of the world. Computers and the Steam Deck keep full sharpness.
 - `src/detail.js`; numbers and method: `docs/qa/PHONE_PERF_PASS.md`. Test: `tests/perf/fps-smoke.py`. Not measured on a real phone.
 
+## vNEXT — Faces no longer hidden by the cloak
+
+The cloak's collar poked through the head in specks that covered part of the face, on every figure wearing a cape. They are gone
+(`capeSpecks`, `src/cape.js`), and the figures on the online character list stand turned a little, so the face shows.
+
 ## vNEXT — Fuller town streets and markets
 
 Market goods beside the stalls, carts, barrels, fish racks and nets, washing lines, gardens, flower boxes, banners and a few street lamps. Each town has its own: cloth and banners in Abeerdoom, ore and tools in Mynoc, fish and rope in Vespar, hides and targets in Brackenwold, herbs in Moonglen. Pictures only: nothing blocks, and `?streets=old` shows the old streets. See `docs/art/STREET_KIT_V1.md`.

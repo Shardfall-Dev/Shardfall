@@ -81,12 +81,13 @@ function ccSpriteFrame(cv, t) {
   if (!drawFigure3D(og, { look: CCD.look, equip: ccCloakEquip(CCD.look) }, 'Walk', f, CCD.facing, HERO3D.anchor[0], HERO3D.anchor[1])) return;   // still loading: empty, the next frame tries again
   g.drawImage(o, 24, 14, 80, 104, 0, 0, cv.width, cv.height);
 }
-/* a character of the online list or lobby, standing as the world draws them; false until the 3D sheets are in (or on file: pages) */
+/* a character of the online list or lobby, standing as the world draws them; false until the 3D sheets are in (or on file: pages).
+   Turned a little: they look down as they stand, and from straight ahead the face is in shadow */
 function ccFigure(cv, look, t) {
   if (H3.off || typeof HERO3D === 'undefined') return false;
   const C = HERO3D.cell[0], n = (HERO3D.clips.Idle || { n: 10 }).n, o = CCS.cv || (CCS.cv = document.createElement('canvas'));
   o.width = o.height = C; const og = o.getContext('2d');
-  if (!drawFigure3D(og, { look, equip: ccCloakEquip(look) }, 'Idle', Math.floor(t * 4) % n, 0, HERO3D.anchor[0], HERO3D.anchor[1])) return false;
+  if (!drawFigure3D(og, { look, equip: ccCloakEquip(look) }, 'Idle', Math.floor(t * 4) % n, 1, HERO3D.anchor[0], HERO3D.anchor[1])) return false;
   if (cv.width !== 80 || cv.height !== 104) { cv.width = 80; cv.height = 104; }
   const g = cv.getContext('2d'); g.clearRect(0, 0, 80, 104); g.imageSmoothingEnabled = false; g.drawImage(o, 24, 14, 80, 104, 0, 0, 80, 104); return true;
 }
@@ -373,15 +374,17 @@ window.__CC = {
 function ccScene() {
   const bg = $('#ccbg'); if (!bg || typeof TITLE_ART === 'undefined' || !TITLE_ART) return;
   if ((window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || (navigator.connection && navigator.connection.saveData)) return;
+  if (SF_ART.remote && navigator.connection && navigator.connection.downlink < 3) return;   // a slow line keeps the still: the moving picture (0.35 MB) would hold up the town's pictures
   try {
     const src = TITLE_ART.video, v = document.createElement('video');   // in the single file a data: URL; packed (tools/web/pack.js) a file of its own
     v.muted = v.defaultMuted = v.loop = v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.tabIndex = -1;
     v.addEventListener('playing', () => v.classList.add('on'));
     const run = () => { if ($('#cc').hidden || document.hidden) v.pause(); else { const p = v.play(); if (p) p.catch(() => { }); } };   // refused (low power mode): the still stays
-    v.src = /^data:/.test(src) ? URL.createObjectURL(new Blob([Uint8Array.from(atob(src.slice(src.indexOf(',') + 1)), c => c.charCodeAt(0))], { type: 'video/mp4' })) : src; bg.appendChild(v);
+    const show = b => { v.src = URL.createObjectURL(b); bg.appendChild(v); run(); };
+    if (/^data:/.test(src)) show(new Blob([Uint8Array.from(atob(src.slice(src.indexOf(',') + 1)), c => c.charCodeAt(0))], { type: 'video/mp4' }));
+    else fetch(src, { priority: 'low' }).then(r => r.ok ? r.blob() : null).then(b => b && show(b)).catch(() => { });   // after everything else, and kept by the browser (a video element's own request is not)
     new MutationObserver(run).observe($('#cc'), { attributes: true, attributeFilter: ['hidden'] });
     document.addEventListener('visibilitychange', run); document.addEventListener('pointerdown', () => { if (v.paused) run(); }, { passive: true });
-    run();
   } catch (e) { console.warn('title scene', e); }
 }
 ONLINE.probeMode(); ccScene(); if (!ONLINE.bootFromUrl()) ccRender(); resize(); requestAnimationFrame(loop);

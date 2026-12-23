@@ -25350,7 +25350,7 @@ function drawPlayer3D(g, e, x, y, still) {
   const body = h3Body(), [k, f] = P.ghost ? [e.speed > .3 ? 'Walk' : 'Idle', 0] : playerClip(), [clip, fr] = e.clipAt ? e.clipAt : still ? ['Idle', 0] : h3Clip(k, f);   // e.clipAt = [clip, frame]: the graphics sweep (tests/gm-smoke/clips.py) draws any clip frame
   const job = 'outfit_' + h3Outfit(), wj = P.ghost ? null : h3Weapon(), pcs = P.ghost ? null : h3Pieces(), whj = P.ghost ? null : h3Whole(), pk = body + job + wj + pcs + (whj ? whj.job : '');
   const q0 = P.equip || {}, pk2 = pk + (q0.head ? q0.head.id : '') + (q0.shield ? q0.shield.id : '') + (q0.neck ? q0.neck.id : '') + (q0.belt ? q0.belt.id : '') + (q0.cloak ? q0.cloak.id : '');
-  if (H3.pre !== pk2) { H3.pre = pk2; for (const j of [job, wj, whj && whj.job, P.ghost ? null : n3HelmJob(q0.head && q0.head.id), P.ghost ? null : n3ShieldJob(q0.shield && q0.shield.id), P.ghost ? null : n3NeckJob(q0.neck && q0.neck.id), P.ghost ? null : n3BeltJob(q0.belt && q0.belt.id), P.ghost ? null : capeJob(q0.cloak && q0.cloak.id)].concat(pcs || [])) for (const c of (j && HERO3D.have[body][j]) || []) h3Sheet(body, j, c, false); }   // load every clip of this look at once: no Scout flicker on the first swing
+  if (H3.pre !== pk2 && !(SF_ART.remote && e.clipAt)) { H3.pre = pk2; const js = [job, wj, whj && whj.job, P.ghost ? null : n3HelmJob(q0.head && q0.head.id), P.ghost ? null : n3ShieldJob(q0.shield && q0.shield.id), P.ghost ? null : n3NeckJob(q0.neck && q0.neck.id), P.ghost ? null : n3BeltJob(q0.belt && q0.belt.id), P.ghost ? null : capeJob(q0.cloak && q0.cloak.id)].concat(pcs || []), all = () => { for (const j of js) for (const c of (j && HERO3D.have[body][j]) || []) h3Sheet(body, j, c, false); }; if (SF_ART.st.quiet) all(); else SF_ART.whenQuiet(all); }   // load every clip of this look at once: no Scout flicker on the first swing. Packed page: only for your own figure in the world, once the town's pictures are in; a character on the list asks for the one clip it stands in
   const hs = h3HitShift(body, clip, e.sect, fr); if (hs) { x += hs[0]; y += hs[1]; }   // a flinch stays on its shadow
   const B = h3Box(clip), C = B.w, row = (e.sect || 0) * B.h, X = Math.round(x - B.x), Y = Math.round(y - B.y); g.imageSmoothingEnabled = false;
   const wh = P.ghost ? null : h3Whole(), whim = wh && h3Sheet(body, wh.job, clip, false);
@@ -44428,12 +44428,13 @@ function ccSpriteFrame(cv, t) {
   if (!drawFigure3D(og, { look: CCD.look, equip: ccCloakEquip(CCD.look) }, 'Walk', f, CCD.facing, HERO3D.anchor[0], HERO3D.anchor[1])) return;   // still loading: empty, the next frame tries again
   g.drawImage(o, 24, 14, 80, 104, 0, 0, cv.width, cv.height);
 }
-/* a character of the online list or lobby, standing as the world draws them; false until the 3D sheets are in (or on file: pages) */
+/* a character of the online list or lobby, standing as the world draws them; false until the 3D sheets are in (or on file: pages).
+   Turned a little: they look down as they stand, and from straight ahead the face is in shadow */
 function ccFigure(cv, look, t) {
   if (H3.off || typeof HERO3D === 'undefined') return false;
   const C = HERO3D.cell[0], n = (HERO3D.clips.Idle || { n: 10 }).n, o = CCS.cv || (CCS.cv = document.createElement('canvas'));
   o.width = o.height = C; const og = o.getContext('2d');
-  if (!drawFigure3D(og, { look, equip: ccCloakEquip(look) }, 'Idle', Math.floor(t * 4) % n, 0, HERO3D.anchor[0], HERO3D.anchor[1])) return false;
+  if (!drawFigure3D(og, { look, equip: ccCloakEquip(look) }, 'Idle', Math.floor(t * 4) % n, 1, HERO3D.anchor[0], HERO3D.anchor[1])) return false;
   if (cv.width !== 80 || cv.height !== 104) { cv.width = 80; cv.height = 104; }
   const g = cv.getContext('2d'); g.clearRect(0, 0, 80, 104); g.imageSmoothingEnabled = false; g.drawImage(o, 24, 14, 80, 104, 0, 0, 80, 104); return true;
 }
@@ -44720,15 +44721,17 @@ window.__CC = {
 function ccScene() {
   const bg = $('#ccbg'); if (!bg || typeof TITLE_ART === 'undefined' || !TITLE_ART) return;
   if ((window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || (navigator.connection && navigator.connection.saveData)) return;
+  if (SF_ART.remote && navigator.connection && navigator.connection.downlink < 3) return;   // a slow line keeps the still: the moving picture (0.35 MB) would hold up the town's pictures
   try {
     const src = TITLE_ART.video, v = document.createElement('video');   // in the single file a data: URL; packed (tools/web/pack.js) a file of its own
     v.muted = v.defaultMuted = v.loop = v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.tabIndex = -1;
     v.addEventListener('playing', () => v.classList.add('on'));
     const run = () => { if ($('#cc').hidden || document.hidden) v.pause(); else { const p = v.play(); if (p) p.catch(() => { }); } };   // refused (low power mode): the still stays
-    v.src = /^data:/.test(src) ? URL.createObjectURL(new Blob([Uint8Array.from(atob(src.slice(src.indexOf(',') + 1)), c => c.charCodeAt(0))], { type: 'video/mp4' })) : src; bg.appendChild(v);
+    const show = b => { v.src = URL.createObjectURL(b); bg.appendChild(v); run(); };
+    if (/^data:/.test(src)) show(new Blob([Uint8Array.from(atob(src.slice(src.indexOf(',') + 1)), c => c.charCodeAt(0))], { type: 'video/mp4' }));
+    else fetch(src, { priority: 'low' }).then(r => r.ok ? r.blob() : null).then(b => b && show(b)).catch(() => { });   // after everything else, and kept by the browser (a video element's own request is not)
     new MutationObserver(run).observe($('#cc'), { attributes: true, attributeFilter: ['hidden'] });
     document.addEventListener('visibilitychange', run); document.addEventListener('pointerdown', () => { if (v.paused) run(); }, { passive: true });
-    run();
   } catch (e) { console.warn('title scene', e); }
 }
 ONLINE.probeMode(); ccScene(); if (!ONLINE.bootFromUrl()) ccRender(); resize(); requestAnimationFrame(loop);
