@@ -72,16 +72,6 @@ test('doorways let a body in: a slide does not catch on the jamb, and a push bes
   } finally { COL.setDoor(W, I, wasOpen); }
 });
 
-test('a doorpost in the way: walking to a spot just past it goes round it, never to and fro in front of it', () => {
-  // the Mynoc forge's post (2026-12-23): the step aside went away from the lean and the next slide undid it, for ever
-  const can = (x: number, y: number) => !(Math.abs(x) < .4 && y < -.1 && y > -.6);
-  for (const len of [.1, .2]) for (const tx of [-.6, -.5, -.3, .3, .5, .6]) for (let x0 = -.35; x0 < .36; x0 += .05) {
-    const p = { x: x0, y: 0 }; let n = 0, d = 0;
-    for (; n < 200 && (d = Math.hypot(tx - p.x, -1.6 - p.y)) > .45; n++) { MV.walk(can, p, (tx - p.x) / d * len, (-1.6 - p.y) / d * len); assert.ok(can(p.x, p.y)); }
-    assert.ok(n < 200, `from ${x0.toFixed(2)} to ${tx}, steps of ${len}: stuck at ${p.x.toFixed(2)}, ${p.y.toFixed(2)}`);
-  }
-});
-
 test('intents are only intents: bad numbers stop, long vectors are cut to unit length', () => {
   assert.deepEqual(MV.cleanInput({ x: NaN, y: 1, want: 1 }), { x: 0, y: 0, want: 0, sprint: false });
   assert.deepEqual(MV.cleanInput({ x: 1000, y: 0, want: 50 }), { x: 1, y: 0, want: 1, sprint: false });

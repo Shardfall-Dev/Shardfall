@@ -5,7 +5,7 @@
 
 Each material is one seamless texture spread over Q x Q game tiles (ground_w<m>_q<i><j>, 64x33 diamonds anchored at
 the top vertex), so the pattern repeats only every 4 tiles. When assets/art/envkit/world-v1/ludo/tile_<m>.webp exists
-(a Ludo createTile diamond) it is used; otherwise a procedural stand-in with the same mean colour.
+(a Ludo createTile diamond) it is used, and assets/art/envkit/textures-v2/tile_<m>.webp comes before that; otherwise a procedural stand-in with the same mean colour.
 
 Blending masks are shared by every material (src/envkit-world.js composites them at run time, cached per tile):
   wm_fill_<p>_<v>  alpha of a neighbour's material reaching into this tile from side or corner <p>
@@ -23,7 +23,7 @@ rgb, pnoise, speck, lerp = KG.rgb, KG.pnoise, KG.speck, KG.lerp
 
 # mean colours: close to the Saltmarsh ground so towns, kits and the world sit together
 TARGET = {'meadow': (72, 98, 52), 'forest': (58, 70, 44), 'marsh': (66, 72, 50), 'dirt': (104, 82, 60), 'road': (124, 118, 106),
-          'sand': (178, 158, 116), 'shallow': (54, 92, 92), 'deep': (30, 70, 96), 'rock': (104, 98, 90), 'cave': (70, 64, 58)}
+          'sand': (178, 158, 116), 'shallow': (54, 92, 92), 'deep': (30, 70, 96), 'rock': (104, 98, 90), 'cave': (70, 64, 58), 'flag': (108, 103, 94)}   # flag: the stone floor inside buildings (kitFloorId, src/envkit.js)
 MATS = list(TARGET)
 
 def big(seed, scale, n): return pnoise(seed, scale, n)
@@ -65,7 +65,11 @@ def tex(m, n=N * Q):
 
 LUDO_DIR = os.path.join(os.path.dirname(__file__), '..', '..', 'assets', 'art', 'envkit', 'world-v1', 'ludo')
 
+V2_DIR = os.path.join(os.path.dirname(__file__), '..', '..', 'assets', 'art', 'envkit', 'textures-v2')
+
 def material(m):
+    v2 = os.path.join(V2_DIR, f'tile_{m}.webp')   # textures v2 (tools/envkit/textures_v2.py): already in the game's colours
+    if os.path.exists(v2): return np.asarray(Image.open(v2).convert('RGB')).astype(float), 'textures-v2'
     p = os.path.join(LUDO_DIR, f'tile_{m}.webp')
     if m == 'deep' and not os.path.exists(p): p = os.path.join(LUDO_DIR, 'tile_shallow.webp')   # Ludo kept leaving holes in deep-water tiles: the shallow water, darkened
     t = KG.ludo_square(p) if os.path.exists(p) else tex(m)
@@ -117,6 +121,6 @@ if __name__ == '__main__':
     ap = argparse.ArgumentParser(); ap.add_argument('--out', required=True); ap.add_argument('--only', default=''); a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True); mp = os.path.join(a.out, 'raw.json'); meta = json.load(open(mp)) if os.path.exists(mp) else {}
     for m in (a.only.split(',') if a.only else MATS):
-        t, lud = material(m); tiles(m, t, a.out, meta); print(m, 'ludo' if lud else 'procedural')
-    masks(a.out, meta)
+        t, lud = material(m); tiles(m, t, a.out, meta); print(m, lud if isinstance(lud, str) else 'ludo' if lud else 'procedural')
+    if not a.only: masks(a.out, meta)
     json.dump(meta, open(mp, 'w'), indent=1, sort_keys=True); print('pieces:', len(meta))

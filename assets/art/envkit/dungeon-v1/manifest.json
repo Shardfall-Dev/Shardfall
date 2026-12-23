@@ -1,0 +1,2432 @@
+{
+ "atlases": {
+  "dungeon": "assets/art/envkit/dungeon-v1/atlas_dungeon.png"
+ },
+ "colliders": {},
+ "contract": "ENV_SPR [atlas, sx, sy, w, h, pivotX, pivotY]; pivot = the game point (tile corner or prop foot) in sprite pixels",
+ "kinds": {
+  "dun_bank_E0": "ground",
+  "dun_bank_E1": "ground",
+  "dun_bank_N0": "ground",
+  "dun_bank_N1": "ground",
+  "dun_bank_S0": "ground",
+  "dun_bank_S1": "ground",
+  "dun_bank_W0": "ground",
+  "dun_bank_W1": "ground",
+  "dun_bell_dn_x": "ground",
+  "dun_bell_dn_y": "ground",
+  "dun_bell_f00": "ground",
+  "dun_bell_f01": "ground",
+  "dun_bell_f02": "ground",
+  "dun_bell_f03": "ground",
+  "dun_bell_f10": "ground",
+  "dun_bell_f11": "ground",
+  "dun_bell_f12": "ground",
+  "dun_bell_f13": "ground",
+  "dun_bell_f20": "ground",
+  "dun_bell_f21": "ground",
+  "dun_bell_f22": "ground",
+  "dun_bell_f23": "ground",
+  "dun_bell_f30": "ground",
+  "dun_bell_f31": "ground",
+  "dun_bell_f32": "ground",
+  "dun_bell_f33": "ground",
+  "dun_bell_up_x": "ground",
+  "dun_bell_up_y": "ground",
+  "dun_bell_w00_0": "ground",
+  "dun_bell_w00_1": "ground",
+  "dun_bell_w00_2": "ground",
+  "dun_bell_w00_3": "ground",
+  "dun_bell_w01_0": "ground",
+  "dun_bell_w01_1": "ground",
+  "dun_bell_w01_2": "ground",
+  "dun_bell_w01_3": "ground",
+  "dun_bell_w10_0": "ground",
+  "dun_bell_w10_1": "ground",
+  "dun_bell_w10_2": "ground",
+  "dun_bell_w10_3": "ground",
+  "dun_bell_w11_0": "ground",
+  "dun_bell_w11_1": "ground",
+  "dun_bell_w11_2": "ground",
+  "dun_bell_w11_3": "ground",
+  "dun_gilt_dn_x": "ground",
+  "dun_gilt_dn_y": "ground",
+  "dun_gilt_f00": "ground",
+  "dun_gilt_f01": "ground",
+  "dun_gilt_f02": "ground",
+  "dun_gilt_f03": "ground",
+  "dun_gilt_f10": "ground",
+  "dun_gilt_f11": "ground",
+  "dun_gilt_f12": "ground",
+  "dun_gilt_f13": "ground",
+  "dun_gilt_f20": "ground",
+  "dun_gilt_f21": "ground",
+  "dun_gilt_f22": "ground",
+  "dun_gilt_f23": "ground",
+  "dun_gilt_f30": "ground",
+  "dun_gilt_f31": "ground",
+  "dun_gilt_f32": "ground",
+  "dun_gilt_f33": "ground",
+  "dun_gilt_up_x": "ground",
+  "dun_gilt_up_y": "ground",
+  "dun_gilt_w00_0": "ground",
+  "dun_gilt_w00_1": "ground",
+  "dun_gilt_w00_2": "ground",
+  "dun_gilt_w00_3": "ground",
+  "dun_gilt_w01_0": "ground",
+  "dun_gilt_w01_1": "ground",
+  "dun_gilt_w01_2": "ground",
+  "dun_gilt_w01_3": "ground",
+  "dun_gilt_w10_0": "ground",
+  "dun_gilt_w10_1": "ground",
+  "dun_gilt_w10_2": "ground",
+  "dun_gilt_w10_3": "ground",
+  "dun_gilt_w11_0": "ground",
+  "dun_gilt_w11_1": "ground",
+  "dun_gilt_w11_2": "ground",
+  "dun_gilt_w11_3": "ground",
+  "dun_hollow_dn_x": "ground",
+  "dun_hollow_dn_y": "ground",
+  "dun_hollow_f00": "ground",
+  "dun_hollow_f01": "ground",
+  "dun_hollow_f02": "ground",
+  "dun_hollow_f03": "ground",
+  "dun_hollow_f10": "ground",
+  "dun_hollow_f11": "ground",
+  "dun_hollow_f12": "ground",
+  "dun_hollow_f13": "ground",
+  "dun_hollow_f20": "ground",
+  "dun_hollow_f21": "ground",
+  "dun_hollow_f22": "ground",
+  "dun_hollow_f23": "ground",
+  "dun_hollow_f30": "ground",
+  "dun_hollow_f31": "ground",
+  "dun_hollow_f32": "ground",
+  "dun_hollow_f33": "ground",
+  "dun_hollow_up_x": "ground",
+  "dun_hollow_up_y": "ground",
+  "dun_hollow_w00_0": "ground",
+  "dun_hollow_w00_1": "ground",
+  "dun_hollow_w00_2": "ground",
+  "dun_hollow_w00_3": "ground",
+  "dun_hollow_w01_0": "ground",
+  "dun_hollow_w01_1": "ground",
+  "dun_hollow_w01_2": "ground",
+  "dun_hollow_w01_3": "ground",
+  "dun_hollow_w10_0": "ground",
+  "dun_hollow_w10_1": "ground",
+  "dun_hollow_w10_2": "ground",
+  "dun_hollow_w10_3": "ground",
+  "dun_hollow_w11_0": "ground",
+  "dun_hollow_w11_1": "ground",
+  "dun_hollow_w11_2": "ground",
+  "dun_hollow_w11_3": "ground",
+  "dun_keep_dn_x": "ground",
+  "dun_keep_dn_y": "ground",
+  "dun_keep_f00": "ground",
+  "dun_keep_f01": "ground",
+  "dun_keep_f02": "ground",
+  "dun_keep_f03": "ground",
+  "dun_keep_f10": "ground",
+  "dun_keep_f11": "ground",
+  "dun_keep_f12": "ground",
+  "dun_keep_f13": "ground",
+  "dun_keep_f20": "ground",
+  "dun_keep_f21": "ground",
+  "dun_keep_f22": "ground",
+  "dun_keep_f23": "ground",
+  "dun_keep_f30": "ground",
+  "dun_keep_f31": "ground",
+  "dun_keep_f32": "ground",
+  "dun_keep_f33": "ground",
+  "dun_keep_up_x": "ground",
+  "dun_keep_up_y": "ground",
+  "dun_keep_w00_0": "ground",
+  "dun_keep_w00_1": "ground",
+  "dun_keep_w00_2": "ground",
+  "dun_keep_w00_3": "ground",
+  "dun_keep_w01_0": "ground",
+  "dun_keep_w01_1": "ground",
+  "dun_keep_w01_2": "ground",
+  "dun_keep_w01_3": "ground",
+  "dun_keep_w10_0": "ground",
+  "dun_keep_w10_1": "ground",
+  "dun_keep_w10_2": "ground",
+  "dun_keep_w10_3": "ground",
+  "dun_keep_w11_0": "ground",
+  "dun_keep_w11_1": "ground",
+  "dun_keep_w11_2": "ground",
+  "dun_keep_w11_3": "ground",
+  "dun_shade_x": "ground",
+  "dun_shade_y": "ground",
+  "dun_sorrow_dn_x": "ground",
+  "dun_sorrow_dn_y": "ground",
+  "dun_sorrow_f00": "ground",
+  "dun_sorrow_f01": "ground",
+  "dun_sorrow_f02": "ground",
+  "dun_sorrow_f03": "ground",
+  "dun_sorrow_f10": "ground",
+  "dun_sorrow_f11": "ground",
+  "dun_sorrow_f12": "ground",
+  "dun_sorrow_f13": "ground",
+  "dun_sorrow_f20": "ground",
+  "dun_sorrow_f21": "ground",
+  "dun_sorrow_f22": "ground",
+  "dun_sorrow_f23": "ground",
+  "dun_sorrow_f30": "ground",
+  "dun_sorrow_f31": "ground",
+  "dun_sorrow_f32": "ground",
+  "dun_sorrow_f33": "ground",
+  "dun_sorrow_up_x": "ground",
+  "dun_sorrow_up_y": "ground",
+  "dun_sorrow_w00_0": "ground",
+  "dun_sorrow_w00_1": "ground",
+  "dun_sorrow_w00_2": "ground",
+  "dun_sorrow_w00_3": "ground",
+  "dun_sorrow_w01_0": "ground",
+  "dun_sorrow_w01_1": "ground",
+  "dun_sorrow_w01_2": "ground",
+  "dun_sorrow_w01_3": "ground",
+  "dun_sorrow_w10_0": "ground",
+  "dun_sorrow_w10_1": "ground",
+  "dun_sorrow_w10_2": "ground",
+  "dun_sorrow_w10_3": "ground",
+  "dun_sorrow_w11_0": "ground",
+  "dun_sorrow_w11_1": "ground",
+  "dun_sorrow_w11_2": "ground",
+  "dun_sorrow_w11_3": "ground",
+  "dun_water_00": "ground",
+  "dun_water_01": "ground",
+  "dun_water_02": "ground",
+  "dun_water_03": "ground",
+  "dun_water_10": "ground",
+  "dun_water_11": "ground",
+  "dun_water_12": "ground",
+  "dun_water_13": "ground",
+  "dun_water_20": "ground",
+  "dun_water_21": "ground",
+  "dun_water_22": "ground",
+  "dun_water_23": "ground",
+  "dun_water_30": "ground",
+  "dun_water_31": "ground",
+  "dun_water_32": "ground",
+  "dun_water_33": "ground",
+  "dun_wyrm_dn_x": "ground",
+  "dun_wyrm_dn_y": "ground",
+  "dun_wyrm_f00": "ground",
+  "dun_wyrm_f01": "ground",
+  "dun_wyrm_f02": "ground",
+  "dun_wyrm_f03": "ground",
+  "dun_wyrm_f10": "ground",
+  "dun_wyrm_f11": "ground",
+  "dun_wyrm_f12": "ground",
+  "dun_wyrm_f13": "ground",
+  "dun_wyrm_f20": "ground",
+  "dun_wyrm_f21": "ground",
+  "dun_wyrm_f22": "ground",
+  "dun_wyrm_f23": "ground",
+  "dun_wyrm_f30": "ground",
+  "dun_wyrm_f31": "ground",
+  "dun_wyrm_f32": "ground",
+  "dun_wyrm_f33": "ground",
+  "dun_wyrm_up_x": "ground",
+  "dun_wyrm_up_y": "ground",
+  "dun_wyrm_w00_0": "ground",
+  "dun_wyrm_w00_1": "ground",
+  "dun_wyrm_w00_2": "ground",
+  "dun_wyrm_w00_3": "ground",
+  "dun_wyrm_w01_0": "ground",
+  "dun_wyrm_w01_1": "ground",
+  "dun_wyrm_w01_2": "ground",
+  "dun_wyrm_w01_3": "ground",
+  "dun_wyrm_w10_0": "ground",
+  "dun_wyrm_w10_1": "ground",
+  "dun_wyrm_w10_2": "ground",
+  "dun_wyrm_w10_3": "ground",
+  "dun_wyrm_w11_0": "ground",
+  "dun_wyrm_w11_1": "ground",
+  "dun_wyrm_w11_2": "ground",
+  "dun_wyrm_w11_3": "ground"
+ },
+ "kit": "dungeon-v1",
+ "sprites": {
+  "dun_bank_E0": [
+   "dungeon",
+   606,
+   727,
+   38,
+   19,
+   6,
+   -13
+  ],
+  "dun_bank_E1": [
+   "dungeon",
+   646,
+   727,
+   38,
+   19,
+   6,
+   -13
+  ],
+  "dun_bank_N0": [
+   "dungeon",
+   332,
+   727,
+   44,
+   22,
+   12,
+   0
+  ],
+  "dun_bank_N1": [
+   "dungeon",
+   378,
+   727,
+   44,
+   22,
+   12,
+   0
+  ],
+  "dun_bank_S0": [
+   "dungeon",
+   686,
+   727,
+   38,
+   19,
+   32,
+   -13
+  ],
+  "dun_bank_S1": [
+   "dungeon",
+   726,
+   727,
+   38,
+   19,
+   32,
+   -13
+  ],
+  "dun_bank_W0": [
+   "dungeon",
+   424,
+   727,
+   44,
+   22,
+   32,
+   0
+  ],
+  "dun_bank_W1": [
+   "dungeon",
+   470,
+   727,
+   44,
+   22,
+   32,
+   0
+  ],
+  "dun_bell_dn_x": [
+   "dungeon",
+   68,
+   448,
+   62,
+   32,
+   31,
+   1
+  ],
+  "dun_bell_dn_y": [
+   "dungeon",
+   132,
+   448,
+   62,
+   32,
+   31,
+   1
+  ],
+  "dun_bell_f00": [
+   "dungeon",
+   196,
+   448,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_bell_f01": [
+   "dungeon",
+   262,
+   448,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_bell_f02": [
+   "dungeon",
+   328,
+   448,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_bell_f03": [
+   "dungeon",
+   394,
+   448,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_bell_f10": [
+   "dungeon",
+   460,
+   448,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_bell_f11": [
+   "dungeon",
+   526,
+   448,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_bell_f12": [
+   "dungeon",
+   592,
+   448,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_bell_f13": [
+   "dungeon",
+   658,
+   448,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_bell_f20": [
+   "dungeon",
+   724,
+   448,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_bell_f21": [
+   "dungeon",
+   790,
+   448,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_bell_f22": [
+   "dungeon",
+   856,
+   448,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_bell_f23": [
+   "dungeon",
+   922,
+   448,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_bell_f30": [
+   "dungeon",
+   2,
+   489,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_bell_f31": [
+   "dungeon",
+   68,
+   489,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_bell_f32": [
+   "dungeon",
+   134,
+   489,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_bell_f33": [
+   "dungeon",
+   200,
+   489,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_bell_up_x": [
+   "dungeon",
+   783,
+   280,
+   58,
+   55,
+   29,
+   25
+  ],
+  "dun_bell_up_y": [
+   "dungeon",
+   843,
+   280,
+   58,
+   55,
+   29,
+   25
+  ],
+  "dun_bell_w00_0": [
+   "dungeon",
+   482,
+   349,
+   64,
+   41,
+   32,
+   37
+  ],
+  "dun_bell_w00_1": [
+   "dungeon",
+   2,
+   2,
+   64,
+   68,
+   32,
+   37
+  ],
+  "dun_bell_w00_2": [
+   "dungeon",
+   68,
+   2,
+   64,
+   68,
+   32,
+   37
+  ],
+  "dun_bell_w00_3": [
+   "dungeon",
+   134,
+   2,
+   64,
+   68,
+   32,
+   37
+  ],
+  "dun_bell_w01_0": [
+   "dungeon",
+   548,
+   349,
+   64,
+   41,
+   32,
+   37
+  ],
+  "dun_bell_w01_1": [
+   "dungeon",
+   200,
+   2,
+   64,
+   68,
+   32,
+   37
+  ],
+  "dun_bell_w01_2": [
+   "dungeon",
+   266,
+   2,
+   64,
+   68,
+   32,
+   37
+  ],
+  "dun_bell_w01_3": [
+   "dungeon",
+   332,
+   2,
+   64,
+   68,
+   32,
+   37
+  ],
+  "dun_bell_w10_0": [
+   "dungeon",
+   944,
+   349,
+   64,
+   40,
+   32,
+   36
+  ],
+  "dun_bell_w10_1": [
+   "dungeon",
+   398,
+   72,
+   64,
+   67,
+   32,
+   36
+  ],
+  "dun_bell_w10_2": [
+   "dungeon",
+   464,
+   72,
+   64,
+   67,
+   32,
+   36
+  ],
+  "dun_bell_w10_3": [
+   "dungeon",
+   530,
+   72,
+   64,
+   67,
+   32,
+   36
+  ],
+  "dun_bell_w11_0": [
+   "dungeon",
+   2,
+   406,
+   64,
+   40,
+   32,
+   36
+  ],
+  "dun_bell_w11_1": [
+   "dungeon",
+   596,
+   72,
+   64,
+   67,
+   32,
+   36
+  ],
+  "dun_bell_w11_2": [
+   "dungeon",
+   662,
+   72,
+   64,
+   67,
+   32,
+   36
+  ],
+  "dun_bell_w11_3": [
+   "dungeon",
+   728,
+   72,
+   64,
+   67,
+   32,
+   36
+  ],
+  "dun_gilt_dn_x": [
+   "dungeon",
+   266,
+   489,
+   62,
+   32,
+   31,
+   1
+  ],
+  "dun_gilt_dn_y": [
+   "dungeon",
+   330,
+   489,
+   62,
+   32,
+   31,
+   1
+  ],
+  "dun_gilt_f00": [
+   "dungeon",
+   394,
+   489,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_gilt_f01": [
+   "dungeon",
+   460,
+   489,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_gilt_f02": [
+   "dungeon",
+   526,
+   489,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_gilt_f03": [
+   "dungeon",
+   592,
+   489,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_gilt_f10": [
+   "dungeon",
+   658,
+   489,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_gilt_f11": [
+   "dungeon",
+   724,
+   489,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_gilt_f12": [
+   "dungeon",
+   790,
+   489,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_gilt_f13": [
+   "dungeon",
+   856,
+   489,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_gilt_f20": [
+   "dungeon",
+   922,
+   489,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_gilt_f21": [
+   "dungeon",
+   2,
+   523,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_gilt_f22": [
+   "dungeon",
+   68,
+   523,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_gilt_f23": [
+   "dungeon",
+   134,
+   523,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_gilt_f30": [
+   "dungeon",
+   200,
+   523,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_gilt_f31": [
+   "dungeon",
+   266,
+   523,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_gilt_f32": [
+   "dungeon",
+   332,
+   523,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_gilt_f33": [
+   "dungeon",
+   398,
+   523,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_gilt_up_x": [
+   "dungeon",
+   903,
+   280,
+   58,
+   55,
+   29,
+   25
+  ],
+  "dun_gilt_up_y": [
+   "dungeon",
+   963,
+   280,
+   58,
+   55,
+   29,
+   25
+  ],
+  "dun_gilt_w00_0": [
+   "dungeon",
+   68,
+   406,
+   64,
+   40,
+   32,
+   36
+  ],
+  "dun_gilt_w00_1": [
+   "dungeon",
+   794,
+   72,
+   64,
+   67,
+   32,
+   36
+  ],
+  "dun_gilt_w00_2": [
+   "dungeon",
+   860,
+   72,
+   64,
+   67,
+   32,
+   36
+  ],
+  "dun_gilt_w00_3": [
+   "dungeon",
+   200,
+   280,
+   64,
+   66,
+   32,
+   36
+  ],
+  "dun_gilt_w01_0": [
+   "dungeon",
+   614,
+   349,
+   64,
+   41,
+   32,
+   37
+  ],
+  "dun_gilt_w01_1": [
+   "dungeon",
+   398,
+   2,
+   64,
+   68,
+   32,
+   37
+  ],
+  "dun_gilt_w01_2": [
+   "dungeon",
+   464,
+   2,
+   64,
+   68,
+   32,
+   37
+  ],
+  "dun_gilt_w01_3": [
+   "dungeon",
+   530,
+   2,
+   64,
+   68,
+   32,
+   37
+  ],
+  "dun_gilt_w10_0": [
+   "dungeon",
+   134,
+   406,
+   64,
+   40,
+   32,
+   36
+  ],
+  "dun_gilt_w10_1": [
+   "dungeon",
+   926,
+   72,
+   64,
+   67,
+   32,
+   36
+  ],
+  "dun_gilt_w10_2": [
+   "dungeon",
+   2,
+   142,
+   64,
+   67,
+   32,
+   36
+  ],
+  "dun_gilt_w10_3": [
+   "dungeon",
+   68,
+   142,
+   64,
+   67,
+   32,
+   36
+  ],
+  "dun_gilt_w11_0": [
+   "dungeon",
+   680,
+   349,
+   64,
+   41,
+   32,
+   37
+  ],
+  "dun_gilt_w11_1": [
+   "dungeon",
+   596,
+   2,
+   64,
+   68,
+   32,
+   37
+  ],
+  "dun_gilt_w11_2": [
+   "dungeon",
+   662,
+   2,
+   64,
+   68,
+   32,
+   37
+  ],
+  "dun_gilt_w11_3": [
+   "dungeon",
+   728,
+   2,
+   64,
+   68,
+   32,
+   37
+  ],
+  "dun_hollow_dn_x": [
+   "dungeon",
+   464,
+   523,
+   62,
+   32,
+   31,
+   1
+  ],
+  "dun_hollow_dn_y": [
+   "dungeon",
+   528,
+   523,
+   62,
+   32,
+   31,
+   1
+  ],
+  "dun_hollow_f00": [
+   "dungeon",
+   592,
+   523,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_hollow_f01": [
+   "dungeon",
+   658,
+   523,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_hollow_f02": [
+   "dungeon",
+   724,
+   523,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_hollow_f03": [
+   "dungeon",
+   790,
+   523,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_hollow_f10": [
+   "dungeon",
+   856,
+   523,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_hollow_f11": [
+   "dungeon",
+   922,
+   523,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_hollow_f12": [
+   "dungeon",
+   2,
+   557,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_hollow_f13": [
+   "dungeon",
+   68,
+   557,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_hollow_f20": [
+   "dungeon",
+   134,
+   557,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_hollow_f21": [
+   "dungeon",
+   200,
+   557,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_hollow_f22": [
+   "dungeon",
+   266,
+   557,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_hollow_f23": [
+   "dungeon",
+   332,
+   557,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_hollow_f30": [
+   "dungeon",
+   398,
+   557,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_hollow_f31": [
+   "dungeon",
+   464,
+   557,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_hollow_f32": [
+   "dungeon",
+   530,
+   557,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_hollow_f33": [
+   "dungeon",
+   596,
+   557,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_hollow_up_x": [
+   "dungeon",
+   2,
+   349,
+   58,
+   55,
+   29,
+   25
+  ],
+  "dun_hollow_up_y": [
+   "dungeon",
+   62,
+   349,
+   58,
+   55,
+   29,
+   25
+  ],
+  "dun_hollow_w00_0": [
+   "dungeon",
+   926,
+   406,
+   64,
+   39,
+   32,
+   35
+  ],
+  "dun_hollow_w00_1": [
+   "dungeon",
+   266,
+   280,
+   63,
+   66,
+   32,
+   35
+  ],
+  "dun_hollow_w00_2": [
+   "dungeon",
+   331,
+   280,
+   63,
+   66,
+   31,
+   35
+  ],
+  "dun_hollow_w00_3": [
+   "dungeon",
+   396,
+   280,
+   62,
+   66,
+   31,
+   35
+  ],
+  "dun_hollow_w01_0": [
+   "dungeon",
+   2,
+   448,
+   64,
+   39,
+   32,
+   35
+  ],
+  "dun_hollow_w01_1": [
+   "dungeon",
+   654,
+   280,
+   63,
+   65,
+   32,
+   35
+  ],
+  "dun_hollow_w01_2": [
+   "dungeon",
+   460,
+   280,
+   63,
+   66,
+   31,
+   35
+  ],
+  "dun_hollow_w01_3": [
+   "dungeon",
+   719,
+   280,
+   62,
+   65,
+   31,
+   35
+  ],
+  "dun_hollow_w10_0": [
+   "dungeon",
+   200,
+   406,
+   64,
+   40,
+   32,
+   36
+  ],
+  "dun_hollow_w10_1": [
+   "dungeon",
+   134,
+   142,
+   63,
+   67,
+   32,
+   36
+  ],
+  "dun_hollow_w10_2": [
+   "dungeon",
+   199,
+   142,
+   63,
+   67,
+   31,
+   36
+  ],
+  "dun_hollow_w10_3": [
+   "dungeon",
+   264,
+   142,
+   62,
+   67,
+   31,
+   36
+  ],
+  "dun_hollow_w11_0": [
+   "dungeon",
+   266,
+   406,
+   64,
+   40,
+   32,
+   36
+  ],
+  "dun_hollow_w11_1": [
+   "dungeon",
+   525,
+   280,
+   63,
+   66,
+   32,
+   36
+  ],
+  "dun_hollow_w11_2": [
+   "dungeon",
+   328,
+   142,
+   63,
+   67,
+   31,
+   36
+  ],
+  "dun_hollow_w11_3": [
+   "dungeon",
+   590,
+   280,
+   62,
+   66,
+   31,
+   36
+  ],
+  "dun_keep_dn_x": [
+   "dungeon",
+   662,
+   557,
+   62,
+   32,
+   31,
+   1
+  ],
+  "dun_keep_dn_y": [
+   "dungeon",
+   726,
+   557,
+   62,
+   32,
+   31,
+   1
+  ],
+  "dun_keep_f00": [
+   "dungeon",
+   790,
+   557,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_keep_f01": [
+   "dungeon",
+   856,
+   557,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_keep_f02": [
+   "dungeon",
+   922,
+   557,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_keep_f03": [
+   "dungeon",
+   2,
+   591,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_keep_f10": [
+   "dungeon",
+   68,
+   591,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_keep_f11": [
+   "dungeon",
+   134,
+   591,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_keep_f12": [
+   "dungeon",
+   200,
+   591,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_keep_f13": [
+   "dungeon",
+   266,
+   591,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_keep_f20": [
+   "dungeon",
+   332,
+   591,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_keep_f21": [
+   "dungeon",
+   398,
+   591,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_keep_f22": [
+   "dungeon",
+   464,
+   591,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_keep_f23": [
+   "dungeon",
+   530,
+   591,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_keep_f30": [
+   "dungeon",
+   596,
+   591,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_keep_f31": [
+   "dungeon",
+   662,
+   591,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_keep_f32": [
+   "dungeon",
+   728,
+   591,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_keep_f33": [
+   "dungeon",
+   794,
+   591,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_keep_up_x": [
+   "dungeon",
+   122,
+   349,
+   58,
+   55,
+   29,
+   25
+  ],
+  "dun_keep_up_y": [
+   "dungeon",
+   182,
+   349,
+   58,
+   55,
+   29,
+   25
+  ],
+  "dun_keep_w00_0": [
+   "dungeon",
+   332,
+   406,
+   64,
+   40,
+   32,
+   36
+  ],
+  "dun_keep_w00_1": [
+   "dungeon",
+   393,
+   142,
+   63,
+   67,
+   32,
+   36
+  ],
+  "dun_keep_w00_2": [
+   "dungeon",
+   458,
+   142,
+   63,
+   67,
+   31,
+   36
+  ],
+  "dun_keep_w00_3": [
+   "dungeon",
+   523,
+   142,
+   62,
+   67,
+   31,
+   36
+  ],
+  "dun_keep_w01_0": [
+   "dungeon",
+   398,
+   406,
+   64,
+   40,
+   32,
+   36
+  ],
+  "dun_keep_w01_1": [
+   "dungeon",
+   587,
+   142,
+   63,
+   67,
+   32,
+   36
+  ],
+  "dun_keep_w01_2": [
+   "dungeon",
+   652,
+   142,
+   63,
+   67,
+   31,
+   36
+  ],
+  "dun_keep_w01_3": [
+   "dungeon",
+   717,
+   142,
+   62,
+   67,
+   31,
+   36
+  ],
+  "dun_keep_w10_0": [
+   "dungeon",
+   464,
+   406,
+   64,
+   40,
+   32,
+   36
+  ],
+  "dun_keep_w10_1": [
+   "dungeon",
+   781,
+   142,
+   63,
+   67,
+   32,
+   36
+  ],
+  "dun_keep_w10_2": [
+   "dungeon",
+   846,
+   142,
+   63,
+   67,
+   31,
+   36
+  ],
+  "dun_keep_w10_3": [
+   "dungeon",
+   911,
+   142,
+   62,
+   67,
+   31,
+   36
+  ],
+  "dun_keep_w11_0": [
+   "dungeon",
+   530,
+   406,
+   64,
+   40,
+   32,
+   36
+  ],
+  "dun_keep_w11_1": [
+   "dungeon",
+   2,
+   211,
+   63,
+   67,
+   32,
+   36
+  ],
+  "dun_keep_w11_2": [
+   "dungeon",
+   67,
+   211,
+   63,
+   67,
+   31,
+   36
+  ],
+  "dun_keep_w11_3": [
+   "dungeon",
+   132,
+   211,
+   62,
+   67,
+   31,
+   36
+  ],
+  "dun_shade_x": [
+   "dungeon",
+   516,
+   727,
+   43,
+   22,
+   32,
+   0
+  ],
+  "dun_shade_y": [
+   "dungeon",
+   561,
+   727,
+   43,
+   22,
+   11,
+   0
+  ],
+  "dun_sorrow_dn_x": [
+   "dungeon",
+   860,
+   591,
+   62,
+   32,
+   31,
+   1
+  ],
+  "dun_sorrow_dn_y": [
+   "dungeon",
+   924,
+   591,
+   62,
+   32,
+   31,
+   1
+  ],
+  "dun_sorrow_f00": [
+   "dungeon",
+   2,
+   625,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_sorrow_f01": [
+   "dungeon",
+   68,
+   625,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_sorrow_f02": [
+   "dungeon",
+   134,
+   625,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_sorrow_f03": [
+   "dungeon",
+   200,
+   625,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_sorrow_f10": [
+   "dungeon",
+   266,
+   625,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_sorrow_f11": [
+   "dungeon",
+   332,
+   625,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_sorrow_f12": [
+   "dungeon",
+   398,
+   625,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_sorrow_f13": [
+   "dungeon",
+   464,
+   625,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_sorrow_f20": [
+   "dungeon",
+   530,
+   625,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_sorrow_f21": [
+   "dungeon",
+   596,
+   625,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_sorrow_f22": [
+   "dungeon",
+   662,
+   625,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_sorrow_f23": [
+   "dungeon",
+   728,
+   625,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_sorrow_f30": [
+   "dungeon",
+   794,
+   625,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_sorrow_f31": [
+   "dungeon",
+   860,
+   625,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_sorrow_f32": [
+   "dungeon",
+   926,
+   625,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_sorrow_f33": [
+   "dungeon",
+   2,
+   659,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_sorrow_up_x": [
+   "dungeon",
+   242,
+   349,
+   58,
+   55,
+   29,
+   25
+  ],
+  "dun_sorrow_up_y": [
+   "dungeon",
+   302,
+   349,
+   58,
+   55,
+   29,
+   25
+  ],
+  "dun_sorrow_w00_0": [
+   "dungeon",
+   596,
+   406,
+   64,
+   40,
+   32,
+   36
+  ],
+  "dun_sorrow_w00_1": [
+   "dungeon",
+   196,
+   211,
+   64,
+   67,
+   32,
+   36
+  ],
+  "dun_sorrow_w00_2": [
+   "dungeon",
+   262,
+   211,
+   64,
+   67,
+   32,
+   36
+  ],
+  "dun_sorrow_w00_3": [
+   "dungeon",
+   328,
+   211,
+   64,
+   67,
+   32,
+   36
+  ],
+  "dun_sorrow_w01_0": [
+   "dungeon",
+   746,
+   349,
+   64,
+   41,
+   32,
+   37
+  ],
+  "dun_sorrow_w01_1": [
+   "dungeon",
+   794,
+   2,
+   64,
+   68,
+   32,
+   37
+  ],
+  "dun_sorrow_w01_2": [
+   "dungeon",
+   860,
+   2,
+   64,
+   68,
+   32,
+   37
+  ],
+  "dun_sorrow_w01_3": [
+   "dungeon",
+   926,
+   2,
+   64,
+   68,
+   32,
+   37
+  ],
+  "dun_sorrow_w10_0": [
+   "dungeon",
+   662,
+   406,
+   64,
+   40,
+   32,
+   36
+  ],
+  "dun_sorrow_w10_1": [
+   "dungeon",
+   394,
+   211,
+   64,
+   67,
+   32,
+   36
+  ],
+  "dun_sorrow_w10_2": [
+   "dungeon",
+   460,
+   211,
+   64,
+   67,
+   32,
+   36
+  ],
+  "dun_sorrow_w10_3": [
+   "dungeon",
+   526,
+   211,
+   64,
+   67,
+   32,
+   36
+  ],
+  "dun_sorrow_w11_0": [
+   "dungeon",
+   728,
+   406,
+   64,
+   40,
+   32,
+   36
+  ],
+  "dun_sorrow_w11_1": [
+   "dungeon",
+   592,
+   211,
+   64,
+   67,
+   32,
+   36
+  ],
+  "dun_sorrow_w11_2": [
+   "dungeon",
+   658,
+   211,
+   64,
+   67,
+   32,
+   36
+  ],
+  "dun_sorrow_w11_3": [
+   "dungeon",
+   724,
+   211,
+   64,
+   67,
+   32,
+   36
+  ],
+  "dun_water_00": [
+   "dungeon",
+   68,
+   659,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_water_01": [
+   "dungeon",
+   134,
+   659,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_water_02": [
+   "dungeon",
+   200,
+   659,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_water_03": [
+   "dungeon",
+   266,
+   659,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_water_10": [
+   "dungeon",
+   332,
+   659,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_water_11": [
+   "dungeon",
+   398,
+   659,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_water_12": [
+   "dungeon",
+   464,
+   659,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_water_13": [
+   "dungeon",
+   530,
+   659,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_water_20": [
+   "dungeon",
+   596,
+   659,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_water_21": [
+   "dungeon",
+   662,
+   659,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_water_22": [
+   "dungeon",
+   728,
+   659,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_water_23": [
+   "dungeon",
+   794,
+   659,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_water_30": [
+   "dungeon",
+   860,
+   659,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_water_31": [
+   "dungeon",
+   926,
+   659,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_water_32": [
+   "dungeon",
+   2,
+   693,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_water_33": [
+   "dungeon",
+   68,
+   693,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_wyrm_dn_x": [
+   "dungeon",
+   134,
+   693,
+   62,
+   32,
+   31,
+   1
+  ],
+  "dun_wyrm_dn_y": [
+   "dungeon",
+   198,
+   693,
+   62,
+   32,
+   31,
+   1
+  ],
+  "dun_wyrm_f00": [
+   "dungeon",
+   262,
+   693,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_wyrm_f01": [
+   "dungeon",
+   328,
+   693,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_wyrm_f02": [
+   "dungeon",
+   394,
+   693,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_wyrm_f03": [
+   "dungeon",
+   460,
+   693,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_wyrm_f10": [
+   "dungeon",
+   526,
+   693,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_wyrm_f11": [
+   "dungeon",
+   592,
+   693,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_wyrm_f12": [
+   "dungeon",
+   658,
+   693,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_wyrm_f13": [
+   "dungeon",
+   724,
+   693,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_wyrm_f20": [
+   "dungeon",
+   790,
+   693,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_wyrm_f21": [
+   "dungeon",
+   856,
+   693,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_wyrm_f22": [
+   "dungeon",
+   922,
+   693,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_wyrm_f23": [
+   "dungeon",
+   2,
+   727,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_wyrm_f30": [
+   "dungeon",
+   68,
+   727,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_wyrm_f31": [
+   "dungeon",
+   134,
+   727,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_wyrm_f32": [
+   "dungeon",
+   200,
+   727,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_wyrm_f33": [
+   "dungeon",
+   266,
+   727,
+   64,
+   32,
+   32,
+   0
+  ],
+  "dun_wyrm_up_x": [
+   "dungeon",
+   362,
+   349,
+   58,
+   55,
+   29,
+   25
+  ],
+  "dun_wyrm_up_y": [
+   "dungeon",
+   422,
+   349,
+   58,
+   55,
+   29,
+   25
+  ],
+  "dun_wyrm_w00_0": [
+   "dungeon",
+   794,
+   406,
+   64,
+   40,
+   32,
+   36
+  ],
+  "dun_wyrm_w00_1": [
+   "dungeon",
+   790,
+   211,
+   64,
+   67,
+   32,
+   36
+  ],
+  "dun_wyrm_w00_2": [
+   "dungeon",
+   856,
+   211,
+   64,
+   67,
+   32,
+   36
+  ],
+  "dun_wyrm_w00_3": [
+   "dungeon",
+   922,
+   211,
+   64,
+   67,
+   32,
+   36
+  ],
+  "dun_wyrm_w01_0": [
+   "dungeon",
+   812,
+   349,
+   64,
+   41,
+   32,
+   37
+  ],
+  "dun_wyrm_w01_1": [
+   "dungeon",
+   2,
+   72,
+   64,
+   68,
+   32,
+   37
+  ],
+  "dun_wyrm_w01_2": [
+   "dungeon",
+   68,
+   72,
+   64,
+   68,
+   32,
+   37
+  ],
+  "dun_wyrm_w01_3": [
+   "dungeon",
+   134,
+   72,
+   64,
+   68,
+   32,
+   37
+  ],
+  "dun_wyrm_w10_0": [
+   "dungeon",
+   878,
+   349,
+   64,
+   41,
+   32,
+   37
+  ],
+  "dun_wyrm_w10_1": [
+   "dungeon",
+   200,
+   72,
+   64,
+   68,
+   32,
+   37
+  ],
+  "dun_wyrm_w10_2": [
+   "dungeon",
+   266,
+   72,
+   64,
+   68,
+   32,
+   37
+  ],
+  "dun_wyrm_w10_3": [
+   "dungeon",
+   332,
+   72,
+   64,
+   68,
+   32,
+   37
+  ],
+  "dun_wyrm_w11_0": [
+   "dungeon",
+   860,
+   406,
+   64,
+   40,
+   32,
+   36
+  ],
+  "dun_wyrm_w11_1": [
+   "dungeon",
+   2,
+   280,
+   64,
+   67,
+   32,
+   36
+  ],
+  "dun_wyrm_w11_2": [
+   "dungeon",
+   68,
+   280,
+   64,
+   67,
+   32,
+   36
+  ],
+  "dun_wyrm_w11_3": [
+   "dungeon",
+   134,
+   280,
+   64,
+   67,
+   32,
+   36
+  ]
+ }
+}

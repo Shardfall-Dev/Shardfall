@@ -391,6 +391,11 @@ only: the cart scene (`ROAD_AFTERMATH`), hurt travellers (`ROAD_RESCUE`), NPC cu
 Asked whether an outlaw may ever sell an item it took from a player, the owner answered: "No outlaws not selling items". The outlaw
 carries it until it dies, and then it lies on its body (`docs/server/NPC_CUSTODY.md`, behind `NPC_CUSTODY`, off by default).
 
+## New ground and building textures (owner, 2026-12-23)
+
+Shown today's look beside four sources (Poly Haven, ambientCG, Material Maker, tgen), the owner picked the mix: Poly Haven grass, dirt,
+cobbles and slate roofs, ambientCG granite walls, our own Material Maker stone floor (`docs/art/ENVKIT_TEXTURES_V2.md`).
+
 ## Dragons before launch (owner, 2026-12-23)
 
 "Do dragons but we do them prelaunch." Three breeds (moor drake, cinder dragon, rime dragon) are built before launch; the rest of the
@@ -405,3 +410,10 @@ and work like this!! and redo". The water replaces the painted shore foam (`src/
 redone in the style of the two pieces, all original; furniture may use the free (CC0) Fantasy Props MegaKit, rendered in our own camera and light.
 Later the same day, after a picture of one furnished room: "Furniture amazing. Keep smashing new graphics." The homes and inns are
 furnished with it (`src/homefurnish.js`, `docs/art/HOME_KIT_V1.md`), and so are shops, workshops, temples and the castle.
+The same words carried on into the dungeons: each of the six has its own furniture and debris (docs/art/DUNGEON_FURNISHING_V1.md), pictures only,
+nothing that could hide a creature, chest or lever, and nothing that looks usable but is not.
+
+## Dungeon stone (owner, 2026-12-23: "Keep smashing new graphics")
+
+Each dungeon keeps its own floor, wall and stair art (kit `dungeon-v1`, `docs/art/DUNGEON_TEXTURES_V1.md`), made from the same free sources as
+the town textures. Floors stay dark and low in contrast so creatures, levers, chests and loot stand out. No Ludo credits.

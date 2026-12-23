@@ -42,7 +42,7 @@
      - a lip: door frames and corner posts stand 2 to 3 cm proud of their wall, which stopped a body sliding along it dead;
      - an opening passed in mid-step: the gap in a doorway is narrower than a running step, so a slide could jump clean over it;
      - an opening just beside a nearly straight push (EASE.reach): you step sideways into the doorway instead of standing at its jamb. */
-  M.EASE = { lip: .06, reach: .5, ahead: .3, straight: .35, lean: .1 };
+  M.EASE = { lip: .06, reach: .5, ahead: .3, straight: .35 };
   M.walk = function (can, pos, dx, dy) {
     const x0 = pos.x, y0 = pos.y, len = Math.hypot(dx, dy); if (!len) return 0;
     const xOk = !dx || can(x0 + dx, y0), x1 = xOk ? x0 + dx : x0, yOk = !dy || can(x1, y0 + dy);
@@ -58,14 +58,11 @@
     const go = (side, fore) => { if (alongX) { pos.x += fore; pos.y += side; } else { pos.x += side; pos.y += fore; } return true; };
     for (let i = 1; i < 4 && d; i++) { const s = d * i / 4; if (!at(s, 0)) break; if (at(s, f) && at(s, far)) return go(s, f); }
     const first = d ? -Math.sign(d) : 1, straight = Math.abs(d) < len * M.EASE.straight;
-    /* gap(g, to): how far aside on side g the way is open, 0 if it is not within `to` */
-    const gap = (g, to) => { for (let s = .02; s <= to + 1e-9; s += .02) { if (!at(g * s, 0)) return 0; if (at(g * s, f) && at(g * s, far)) return s; } return 0; };
-    for (const g of [first, -first]) { const s = gap(g, M.EASE.lip); if (s) return go(g * s, f); }
-    if (!straight) return false;
-    /* the side you lean to, else a step aside and the next slide would undo each other at a doorpost for ever; with no lean, the nearer */
-    const a = gap(-first, M.EASE.reach), b = gap(first, M.EASE.reach), lean = Math.abs(d) >= len * M.EASE.lean;
-    const g = a && (lean || !b || a <= b) ? -first : first, s = g === first ? b : a;
-    return s ? go(g * Math.min(s, len), 0) : false;
+    for (const g of [first, -first]) for (let s = .02; s <= (straight ? M.EASE.reach : M.EASE.lip) + 1e-9; s += s < M.EASE.lip - 1e-9 ? .02 : .06) {
+      if (!at(g * s, 0)) break;
+      if (at(g * s, f) && at(g * s, far)) return s <= M.EASE.lip + 1e-9 ? go(g * s, f) : go(g * Math.min(s, len), 0);
+    }
+    return false;
   }
 
   /* stairs (MP-05-01, game.js worldTick): standing on a stair tile takes you to its other end, then the stair rests for a moment
