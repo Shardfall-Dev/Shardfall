@@ -180,7 +180,7 @@ if (typeof window !== 'undefined') {
 }
 /* overhead chat (v0.59): when the game is connected to the realm, a spoken line goes to the server, which cleans it, rate limits it and
    sends it back to everyone in range, you included (game.js chatHear shows it). Not connected: false, and game.js shows it locally. */
-if (typeof CHAT !== 'undefined') CHAT.net = t => { if (!ONP) return false; if (typeof ONW !== 'undefined' && ONW) return owSend('say', { t }); const L = ON.lobby; if (!L || !L.ws || L.ws.readyState !== 1 || !L.character) return false; L.ws.send(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type: 'say', p: { t } })); return true; };
+if (typeof CHAT !== 'undefined') CHAT.net = t => { if (!ONP) return false; if (typeof ONW !== 'undefined' && ONW) return owSend('say', { t }); const L = ON.lobby; if (!L || !L.ws || L.ws.readyState !== 1 || !L.character) return false; L.ws.send(ONP.cleanJson(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type: 'say', p: { t } }))); return true; };
 function onRetry() { const L = ON.lobby; if (!L || L.stop) return; L.tries++; L.status = 'reconnecting'; onLobbyPaint(); clearTimeout(L.timer); L.timer = setTimeout(onConnect, Math.min(15000, 500 * 2 ** Math.min(5, L.tries)) + Math.random() * 300); }
 function onLobbyClose(quiet) { const L = ON.lobby; if (!L) return; L.stop = true; clearTimeout(L.timer); clearInterval(L.pingT); try { if (L.ws) L.ws.close(1000, 'leave'); } catch (e) { } ON.lobby = null; if (!quiet) onLoadRoster(); }
 
@@ -1323,7 +1323,7 @@ function owResync(w) {   // a resync on the same connection (SF-QA-022): the ser
 /* every message sent is also a probe (MP-03-04): the server answers anything within a second (its state keepalive), so a socket
    that hears nothing ON_DEAD_MS after a step or a command is dead, found without waiting for the next 5 s ping (which put the
    time to notice anywhere between 6 and 12 s) */
-function owSend(type, p) { const L = ONW && ONW.L; if (L && L.ws && L.ws.readyState === 1) { L.ws.send(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type, p })); if (!L.probeAt || L.heardAt >= L.probeAt) L.probeAt = performance.now(); return true; } return false; }
+function owSend(type, p) { const L = ONW && ONW.L; if (L && L.ws && L.ws.readyState === 1) { L.ws.send(ONP.cleanJson(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type, p }))); if (!L.probeAt || L.heardAt >= L.probeAt) L.probeAt = performance.now(); return true; } return false; }
 /* one 50 ms step of the online world (called by the game's fixed-step loop instead of the offline update) */
 function onlineStep(dt) {
   GT += dt;

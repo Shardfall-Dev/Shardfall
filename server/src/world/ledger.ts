@@ -30,6 +30,7 @@ import crypto = require('node:crypto');
 import type { Db, Tx } from '../db/pool';
 import { tx } from '../db/pool';
 import { assertOwner, type Fence } from './store';
+import { dbJson } from '../db/json';
 
 export const GROUND = 'ground';
 export const LEDGER = { requestMin: 16, requestMax: 64, maxItems: 200, recentMs: 10 * 60_000 };
@@ -125,7 +126,7 @@ export async function insertEntries(c: Tx | { query(q: string, v: unknown[]): Pr
         as v(tx, realm, at, op, actor, req, cat, gold, moves, items, detail)
     on conflict (tx_id) do nothing`,
   [list.map(e => e.tx), list.map(e => e.realm), list.map(e => e.at), list.map(e => e.op), list.map(e => e.actor), list.map(e => e.req), list.map(e => e.category),
-    list.map(e => e.gold), list.map(e => JSON.stringify(e.moves)), list.map(e => JSON.stringify(e.items)), list.map(e => JSON.stringify(e.detail))]);
+    list.map(e => e.gold), list.map(e => dbJson(e.moves)), list.map(e => dbJson(e.items)), list.map(e => dbJson(e.detail))]);
 }
 
 /* gold by holder in the database: every character of the realm (deleted ones too, until purged) and the saved ground row */

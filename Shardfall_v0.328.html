@@ -4157,7 +4157,7 @@ const B = { PAGES: 12, PAGE_CHARS: 400, PAGE_LINES: 14, TITLE: 40, AUTHOR: 30 };
 SF.ITEMS.book = { id: 'book', n: 'Book', kg: .5, cat: 'magic', trade: true, icon: 'journal' };   // icon: the strapped book tile (no new art)
 SF.PRICES.book = 35;
 // eslint-disable-next-line no-control-regex
-const BAD = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿]/g;
+const BAD = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿\ud800-\udfff]/gu;
 /* the one text cleaner: control and bidirectional characters out, no more than PAGE_LINES lines, no more than PAGE_CHARS characters,
    lines trimmed, blank lines in a row folded into one; a title is one line (max chars) */
 B.clean = (s, max, lines) => {
@@ -6233,7 +6233,7 @@ NP.COLORS = {
 NP.TAGS = { enemy: '(enemy)', greenhand: '(Greenhand)', criminal: '(criminal)', murderer: '(murderer)', tame: '(tame)', summoned: '(summoned)', hireling: '(hireling)', hidden: '(hidden)', ghost: '(ghost)', guide: '(guide)' };
 
 // eslint-disable-next-line no-control-regex
-const BAD = /[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿]/g;
+const BAD = /[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿\ud800-\udfff]/gu;
 NP.clean = function (s, max) {
   max = max || NP.MAX; let t = String(s == null ? '' : s).replace(BAD, '').replace(/\s+/g, ' ').trim();
   const cps = Array.from(t); if (cps.length > max) t = cps.slice(0, max - 1).join('').trimEnd() + '…';
@@ -7945,7 +7945,7 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   C.SHOW_MIN = 3; C.SHOW_MAX = 8;
 
   // eslint-disable-next-line no-control-regex
-  const BAD = /[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿]/g;
+  const BAD = /[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿\ud800-\udfff]/gu;
   C.clean = (s, max) => {
     max = max || C.MAX_LEN; if (typeof s !== 'string') return '';
     const t = s.replace(BAD, ' ').replace(/\s+/g, ' ').trim(); const cps = Array.from(t);
@@ -9232,8 +9232,8 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   };
   /* the gold a tax adds to a price (negative: the discount); the shop's own price is unchanged */
   B.taxOn = (price, pct) => { const p = Math.max(0, Math.floor(price || 0)); return pct > 0 ? Math.floor(p * pct / 100) : pct < 0 ? -Math.floor(p * -pct / 100) : 0; };
-  /* a proclamation: one line, cleaned (no control or bidirectional characters), cut to proclaimMax */
-  B.cleanLine = t => String(t == null ? '' : t).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, B.CFG.proclaimMax);
+  /* a proclamation: one line, cleaned (no control or bidirectional characters), cut to proclaimMax whole characters */
+  B.cleanLine = t => Array.from(String(t == null ? '' : t).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff\ud800-\udfff]/gu, ' ').replace(/\s+/g, ' ').trim()).slice(0, B.CFG.proclaimMax).join('').trimEnd();
 
   /* ---- BW-08: sworn gear (§9) ----
      A sworn piece carries it.sworn = { side, by (the character it was sworn for), until (epoch ms) } and the side's colour as its dye.
@@ -34301,6 +34301,24 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
     },
     say: p => !onlyKeys(p, ['t']) ? 'unexpected field' : typeof p.t !== 'string' ? 't must be text' : p.t.length > 400 ? 't is too long' : null };
 
+  /* Text is made of whole characters (no half of a two-part character).
+       goodText(v)   every string in v, keys included, at any depth, is whole
+       cleanJson(s)  JSON.stringify's output with any half, and any NUL, taken out: the page sends and the server stores through it, so
+                     text cut in the middle of an emoji loses that emoji and nothing else. (JSON.stringify writes a whole pair as
+                     it is and only a half as an escape.) A NUL in a message is not refused: the cleaners make it a space, as always. */
+  const HALF = /[\ud800-\udfff]/u, HALF_ESC = /\\ud[89a-f][0-9a-f]{2}/i, ODD_ESC = /\\u(?:d[89a-f][0-9a-f]{2}|0000)/i;
+  P.goodText = v => {
+    const todo = [v];
+    while (todo.length) {
+      const x = todo.pop();
+      if (typeof x === 'string') { if (HALF.test(x)) return false; }
+      else if (Array.isArray(x)) for (const y of x) todo.push(y);
+      else if (x && typeof x === 'object') for (const k of Object.keys(x)) { if (HALF.test(k)) return false; todo.push(x[k]); }
+    }
+    return true;
+  };
+  P.cleanJson = s => ODD_ESC.test(s) ? s.replace(/\\(?:u(?:d[89a-f][0-9a-f]{2}|0000)|[^])/gi, e => e.length > 2 ? '' : e) : s;
+
   /* parseClient(text) → { ok: true, msg } or { ok: false, code, message, id? }. Never throws. */
   P.parseClient = text => {
     if (typeof text !== 'string') return { ok: false, code: 'bad_frame', message: 'text frames only' };
@@ -34316,6 +34334,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
     if (!P.CLIENT.includes(m.type)) return { ok: false, code: 'unknown_type', message: 'unknown message type', id };
     const p = has(m, 'p') ? m.p : {};
     if (!isObj(p)) return { ok: false, code: 'bad_payload', message: 'payload must be an object', id };
+    if ((HALF_ESC.test(text) || HALF.test(text)) && !P.goodText(m)) return { ok: false, code: 'bad_payload', message: 'text must be whole characters', id: P.goodText(id) ? id : undefined };
     const why = V[m.type](p); if (why) return { ok: false, code: 'bad_payload', message: why, id };
     return { ok: true, msg: { type: m.type, id, p } };
   };
@@ -34769,7 +34788,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.328","protocol":8,"rules":"a757f3c6339950670c62d7af8db6002a1e34c93aafa5852afacf6c2173f5d0e2"};
+const SF_RELEASE = {"build":"0.328","protocol":8,"rules":"4a28ea3233a3da8a5b4c28457cc2a5a11620e464109796d74e06780af92fb3b6"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -34952,7 +34971,7 @@ if (typeof window !== 'undefined') {
 }
 /* overhead chat (v0.59): when the game is connected to the realm, a spoken line goes to the server, which cleans it, rate limits it and
    sends it back to everyone in range, you included (game.js chatHear shows it). Not connected: false, and game.js shows it locally. */
-if (typeof CHAT !== 'undefined') CHAT.net = t => { if (!ONP) return false; if (typeof ONW !== 'undefined' && ONW) return owSend('say', { t }); const L = ON.lobby; if (!L || !L.ws || L.ws.readyState !== 1 || !L.character) return false; L.ws.send(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type: 'say', p: { t } })); return true; };
+if (typeof CHAT !== 'undefined') CHAT.net = t => { if (!ONP) return false; if (typeof ONW !== 'undefined' && ONW) return owSend('say', { t }); const L = ON.lobby; if (!L || !L.ws || L.ws.readyState !== 1 || !L.character) return false; L.ws.send(ONP.cleanJson(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type: 'say', p: { t } }))); return true; };
 function onRetry() { const L = ON.lobby; if (!L || L.stop) return; L.tries++; L.status = 'reconnecting'; onLobbyPaint(); clearTimeout(L.timer); L.timer = setTimeout(onConnect, Math.min(15000, 500 * 2 ** Math.min(5, L.tries)) + Math.random() * 300); }
 function onLobbyClose(quiet) { const L = ON.lobby; if (!L) return; L.stop = true; clearTimeout(L.timer); clearInterval(L.pingT); try { if (L.ws) L.ws.close(1000, 'leave'); } catch (e) { } ON.lobby = null; if (!quiet) onLoadRoster(); }
 
@@ -36095,7 +36114,7 @@ function owResync(w) {   // a resync on the same connection (SF-QA-022): the ser
 /* every message sent is also a probe (MP-03-04): the server answers anything within a second (its state keepalive), so a socket
    that hears nothing ON_DEAD_MS after a step or a command is dead, found without waiting for the next 5 s ping (which put the
    time to notice anywhere between 6 and 12 s) */
-function owSend(type, p) { const L = ONW && ONW.L; if (L && L.ws && L.ws.readyState === 1) { L.ws.send(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type, p })); if (!L.probeAt || L.heardAt >= L.probeAt) L.probeAt = performance.now(); return true; } return false; }
+function owSend(type, p) { const L = ONW && ONW.L; if (L && L.ws && L.ws.readyState === 1) { L.ws.send(ONP.cleanJson(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type, p }))); if (!L.probeAt || L.heardAt >= L.probeAt) L.probeAt = performance.now(); return true; } return false; }
 /* one 50 ms step of the online world (called by the game's fixed-step loop instead of the offline update) */
 function onlineStep(dt) {
   GT += dt;

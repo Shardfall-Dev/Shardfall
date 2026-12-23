@@ -270,8 +270,8 @@
   };
   /* the gold a tax adds to a price (negative: the discount); the shop's own price is unchanged */
   B.taxOn = (price, pct) => { const p = Math.max(0, Math.floor(price || 0)); return pct > 0 ? Math.floor(p * pct / 100) : pct < 0 ? -Math.floor(p * -pct / 100) : 0; };
-  /* a proclamation: one line, cleaned (no control or bidirectional characters), cut to proclaimMax */
-  B.cleanLine = t => String(t == null ? '' : t).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, B.CFG.proclaimMax);
+  /* a proclamation: one line, cleaned (no control or bidirectional characters), cut to proclaimMax whole characters */
+  B.cleanLine = t => Array.from(String(t == null ? '' : t).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff\ud800-\udfff]/gu, ' ').replace(/\s+/g, ' ').trim()).slice(0, B.CFG.proclaimMax).join('').trimEnd();
 
   /* ---- BW-08: sworn gear (§9) ----
      A sworn piece carries it.sworn = { side, by (the character it was sworn for), until (epoch ms) } and the side's colour as its dye.

@@ -21,6 +21,7 @@
 import type { World, WorldRows, SnapCtx } from './world';
 import type { WorldStore, SaveRow, Fence } from './store';
 import { isFenced } from './store';
+import { dbJson } from '../db/json';
 import { groundSystem } from './ground';
 import { treasureSystem } from './treasure';
 import { resourcesSystem } from './gather';
@@ -50,6 +51,12 @@ export interface WorldSystem {
   snapshot(ctx?: SnapCtx): unknown;   // plain JSON, bounded (LIVING.maxRowBytes). ctx: whose write it is for (MP-02-03, the ground)
 }
 export const LIVING = { saveMs: 60_000, ownerCheckMs: 5_000, maxRowBytes: 2 * 1024 * 1024 };
+/* Systems whose row stands on its own (words, membership, clocks). When a realm's combined save is refused because of what is in
+   it, each of these is written by itself, so one row can hold back only itself. Everything else, and any system not named here,
+   holds creatures, goods or gold that pass from one system to another in memory: those rows are written together or not at all. */
+export const OWN_ROW = new Set(['boards', 'guilds', 'banner', 'contracts', 'herald', 'escorts', 'vendors', 'houseclock', 'housedebts']);
+/* the database refused what a row holds (SQLSTATE class 22 data, 23 constraint, 54 limits), as opposed to not answering */
+const refusedData = (e: unknown) => /^(22|23|54)/.test(String((e as { code?: unknown })?.code ?? ''));
 type Log = (level: 'info' | 'warn' | 'error' | 'fatal', msg: string, extra?: Record<string, unknown>) => void;
 interface RealmLife { realmId: string; epoch: number; away: number; systems: WorldSystem[]; last: Map<string, string>; pending: SaveRow[]; fresh: string[]; rejected: string[]; held: Set<string> }
 
@@ -119,7 +126,7 @@ export class Living {
           try { s.restore({ version: row.version, data: row.data }, away); continue; }
           catch (e) {
             this.stats.restoreErrors++; life.rejected.push(s.key);
-            life.pending.push({ key: s.key + '.rejected', version: row.version, json: JSON.stringify(row.data) });
+            life.pending.push({ key: s.key + '.rejected', version: row.version, json: dbJson(row.data) });
             this.log('error', 'a world system could not be restored; it starts fresh and its row is kept as ' + s.key + '.rejected', { realm: realmId, system: s.key, err: (e as Error).message });
           }
         }
@@ -150,7 +157,7 @@ export class Living {
   /* one system's snapshot as JSON; null if it failed or is over the row limit (the row in the database stays as it was) */
   private take(life: RealmLife, s: WorldSystem, ctx?: SnapCtx): string | null {
     const out: { json?: string } = {};
-    this.world.guard('snapshot:' + s.key, () => { out.json = JSON.stringify(s.snapshot(ctx)); });
+    this.world.guard('snapshot:' + s.key, () => { out.json = dbJson(s.snapshot(ctx)); });
     if (out.json === undefined) return null;
     if (Buffer.byteLength(out.json) > LIVING.maxRowBytes) { this.stats.skippedRows++; this.log('error', 'a world system snapshot is over the row limit and was not saved', { realm: life.realmId, system: s.key, bytes: Buffer.byteLength(out.json) }); return null; }
     return out.json;
@@ -175,13 +182,38 @@ export class Living {
         const at = this.now();
         let ok: boolean;
         try { ok = await this.store.save(life.realmId, life.epoch, rows, at, journal.concat(vjournal)); }
-        catch (e) { this.stats.saveErrors++; this.forget(life, mine); life.pending.unshift(...pend); if (this.ledger) { this.ledger.putBackGround(life.realmId, journal); this.ledger.putBackSys(life.realmId, 'vendors', vjournal); } this.log('error', 'saving a realm failed; it is tried again at the next save', { realm: life.realmId, err: (e as Error).message }); return; }
+        catch (e) {
+          this.stats.saveErrors++;
+          if (refusedData(e) && rows.length > 1) return this.saveApart(life, rows, new Set(pend), at, journal, vjournal, e as Error);
+          this.forget(life, mine); life.pending.unshift(...pend); if (this.ledger) { this.ledger.putBackGround(life.realmId, journal); this.ledger.putBackSys(life.realmId, 'vendors', vjournal); } this.log('error', 'saving a realm failed; it is tried again at the next save', { realm: life.realmId, err: (e as Error).message }); return; }
         if (!ok) { this.forget(life, mine); this.fence(life.realmId, 'world save refused'); return; }
         if (this.ledger) this.ledger.written(journal.length + vjournal.length);
         this.stats.saves++; this.stats.rowsSaved += rows.length; this.stats.lastSaveAt = at; for (const r of rows) this.stats.bytesSaved += Buffer.byteLength(r.json);
       }));
     }
     await Promise.all(waits);
+  }
+  /* the combined save was refused for what a row holds: the same snapshots again, in parts (OWN_ROW). The id counter goes first,
+     alone: every other row may name ids it has handed out. A part that is refused is logged by name and tried again at the next
+     save, with its journal rows; the others are in. */
+  private async saveApart(life: RealmLife, rows: SaveRow[], pend: Set<SaveRow>, at: number, journal: Entry[], vjournal: Entry[], first: Error) {
+    const core = rows.filter(r => r.key === 'core'), own = rows.filter(r => pend.has(r) || OWN_ROW.has(r.key)), rest = rows.filter(r => !core.includes(r) && !own.includes(r));
+    const parts = [core, rest, ...own.map(r => [r])].filter(p => p.length), late: string[] = []; let stop = false, wroteG = false, wroteV = false;
+    for (const part of parts) {
+      const g = part === rest, v = part[0].key === 'vendors' && !pend.has(part[0]), j = g ? journal : v ? vjournal : [];
+      let ok = false, err: Error | null = null;
+      if (!stop) try { ok = await this.store.save(life.realmId, life.epoch, part, at, j); if (!ok) { stop = true; this.fence(life.realmId, 'world save refused'); } } catch (e) { err = e as Error; if (part === core || !refusedData(e)) stop = true; }
+      if (ok) {
+        if (g) wroteG = true; if (v) wroteV = true;
+        if (this.ledger) this.ledger.written(j.length);
+        this.stats.rowsSaved += part.length; for (const r of part) this.stats.bytesSaved += Buffer.byteLength(r.json);
+        continue;
+      }
+      for (const r of part) { late.push(r.key); if (pend.has(r)) life.pending.push(r); else if (life.last.get(r.key) === r.json) life.last.delete(r.key); }
+      if (err) this.log('error', 'a part of the realm could not be saved; it is tried again at the next save', { realm: life.realmId, systems: part.map(r => r.key), err: err.message });
+    }
+    if (this.ledger) { if (!wroteG) this.ledger.putBackGround(life.realmId, journal); if (!wroteV) this.ledger.putBackSys(life.realmId, 'vendors', vjournal); }
+    this.log('warn', 'a realm was saved in parts', { realm: life.realmId, late, err: first.message });
   }
   /* rule 7 (MP-02-02): the rows of these systems as they are this instant, to be written inside a character's item transaction
      (Characters.saveInventory). write() runs in that transaction under the realm's epoch and throws (FencedError) if this
