@@ -4,6 +4,11 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Ships and harbours
+
+Ships are painted (a red strake, striped sails, pennants) and no longer have their hulls cut off flat; they sit on the water with a shadow and foam, throw a bow wave and leave a wake, and show a stern lantern at night. Piers have lantern posts, rope coils, crab pots, nets, tied-up rowing boats and gulls. Pictures only: sailing, boarding and walking are the same.
+Code `src/harbour.js`, art `tools/ships/` and `tools/harbour/` (modelled here, no Ludo), notes `docs/art/SHIPS_V1.md`, test `tests/world-smoke/harbour.py`.
+
 ## vNEXT — Every dungeon gets its own things
 
 The halls of all six dungeons are furnished to match the place: a drowned chapel in the Sunken Bell, a decayed manor in Liar's Keep, a mine left in a hurry in Hollowdeep, treasure halls in the Gilt Maw, crypts in Sorrowstone, dragon bones and the cult's altars in Wyrmhold. Each boss's hall has its own picture in the floor. Pictures only: walking, sight, spawns, chests, levers and loot are the same.
