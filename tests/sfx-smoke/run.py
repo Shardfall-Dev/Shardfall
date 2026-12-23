@@ -257,7 +257,10 @@ with sync_playwright() as pw:
     # ---------- a campfire keeps crackling while you stand by it ----------
     fire = J(page, "(() => { const s = __SF.STATIONS.find(s => s.k === 'fire'); return s && [s.x + .5, s.y + 1.9]; })()")
     tp(page, fire[0], fire[1]); page.wait_for_function("SFXA.stats.loops > 0", timeout=8000); lit = J(page, "SFXA.stats.loops")
-    J(page, "SFXA.setMuted(true)"); page.wait_for_timeout(400); hush = J(page, "SFXA.stats.loops"); J(page, "SFXA.setMuted(false)"); page.wait_for_timeout(700); again = J(page, "SFXA.stats.loops")
+    J(page, "SFXA.setMuted(true)"); page.wait_for_timeout(400); hush = J(page, "SFXA.stats.loops"); J(page, "SFXA.setMuted(false)")
+    try: page.wait_for_function("SFXA.stats.loops > 0", timeout=8000)   # game time runs slower than the clock on a busy machine
+    except Exception: pass
+    again = J(page, "SFXA.stats.loops")
     tp(page, fire[0] + 60, fire[1]); page.wait_for_timeout(1600)
     check('a fire crackles as one loop beside you, stops on mute and when you walk away', 1 <= lit <= 3 and hush == 0 and again >= 1 and J(page, "SFXA.stats.loops") <= 3, [lit, hush, again, J(page, "SFXA.stats.loops")])
     # ---------- music: one track per area, crossfaded, can be switched off ----------
