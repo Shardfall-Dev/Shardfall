@@ -160,33 +160,45 @@ export async function journalGold(c: { query(q: string, v: unknown[]): Promise<{
   const rows = (await c.query(`select m.key, sum(m.value::bigint)::bigint as g from game.econ_journal j, jsonb_each_text(j.moves) m where j.realm_id = $1 group by m.key`, [realmId])).rows;
   const out: Record<string, number> = {}; for (const r of rows) out[r.key] = Number(r.g); return out;
 }
+/* the journal's ground balance: what the last boot's row says the ground held (detail.restored), and every ground move since. The
+   whole journal is only summed while no such row exists: at launch size (about 300 rows an hour played) that sum outgrows the
+   120 s limit within weeks, and a boot that cannot make it does not start (PL-07-01). Rows older than the last boot's cannot
+   commit after it: the epoch's claim waits for the old process's writes (assertOwner), and refuses later ones. */
+async function groundBalance(c: { query(q: string, v: unknown[]): Promise<{ rows: any[] }> }, realmId: string): Promise<number> {
+  const last = (await c.query(`select seq, (detail->>'restored')::bigint as g from game.econ_journal
+    where realm_id = $1 and category = 'reconcile' and jsonb_typeof(detail->'restored') = 'number' order by seq desc limit 1`, [realmId])).rows[0];
+  const since = (await c.query(`select coalesce(sum((moves->>'${GROUND}')::bigint), 0)::bigint as g from game.econ_journal where realm_id = $1 and seq > $2 and moves ? '${GROUND}'`,
+    [realmId, last ? last.seq : 0])).rows[0];
+  return (last ? Number(last.g) : 0) + Number(since.g);
+}
 
 /* At boot, after the ground is restored and audited and before anyone joins, under the realm's epoch:
    · a realm with no 'opening' row gets one: whatever each holder has that the journal does not explain yet (the gold that
      existed before the journal, once);
-   · otherwise the ground is reconciled: world-owned remains not yet saved when the server stopped are lost by design
+   · otherwise the ground is reconciled (its balance counted from the last boot's checkpoint row on, never the whole journal): world-owned remains not yet saved when the server stopped are lost by design
      (docs/server/MP_BACKLOG.md MP-02-02), and remains that decayed or were dropped on restore leave the ground, so the
      ground restored in memory (groundNow) is what the journal's ground balance is set to. Characters are never reconciled:
      their rows and their journal are written together, so a difference there is a defect that auditSupply reports. */
 export async function openRealm(db: Db, ledger: Ledger, fence: Fence, groundNow: number): Promise<{ opened?: number; reconciled?: number }> {
   return tx(db, async c => {
-    await c.query(`set local statement_timeout = '120s'`);   // a whole-journal sum at boot (a checkpoint table is the later fix, ECONOMY_LEDGER.md)
+    await c.query(`set local statement_timeout = '120s'`);   // a realm's first boot sums the whole journal; later ones only what came since the last (groundBalance)
     await assertOwner(c, fence);
     const realm = fence.realmId;
     const opened = (await c.query(`select 1 from game.econ_journal where realm_id = $1 and op = 'opening' limit 1`, [realm])).rowCount;
-    const book = await journalGold(c, realm);
     if (!opened) {
-      const held = await heldGold(c, realm); held[GROUND] = groundNow;
+      const book = await journalGold(c, realm), held = await heldGold(c, realm); held[GROUND] = groundNow;
       const moves: Record<string, number> = {}; let net = 0;
       for (const k of new Set([...Object.keys(held), ...Object.keys(book)])) { const d = (held[k] || 0) - (book[k] || 0); if (d) { moves[k] = d; net += d; } }
       const e = ledger.entry({ realm, op: 'opening', category: 'opening', gold: net, moves, detail: { holders: Object.keys(moves).length } });
       await insertEntries(c, [e]); ledger.stats.opened++;
       return { opened: net };
     }
-    const d = groundNow - (book[GROUND] || 0);
-    if (!d) return {};
-    const e = ledger.entry({ realm, op: 'reconcile', category: 'reconcile', gold: d, moves: { [GROUND]: d }, detail: { why: 'ground restored', journal: book[GROUND] || 0, restored: groundNow } });
-    await insertEntries(c, [e]); ledger.stats.reconciled++;
+    const was = await groundBalance(c, realm), d = groundNow - was;
+    /* every boot leaves a row saying what the ground held ('checkpoint' when nothing differed: gold 0, no moves), so the next boot
+       starts from it */
+    const e = ledger.entry({ realm, op: d ? 'reconcile' : 'checkpoint', category: 'reconcile', gold: d, moves: d ? { [GROUND]: d } : {}, detail: { why: 'ground restored', journal: was, restored: groundNow } });
+    await insertEntries(c, [e]); if (!d) return {};
+    ledger.stats.reconciled++;
     return { reconciled: d };
   });
 }
@@ -203,7 +215,7 @@ export async function auditSupply(db: Db, realmId: string) {
     const holders: { holder: string; journal: number; held: number }[] = [];
     for (const k of new Set([...Object.keys(book), ...Object.keys(held)])) if ((book[k] || 0) !== (held[k] || 0)) holders.push({ holder: k, journal: book[k] || 0, held: held[k] || 0 });
     const sources: Record<string, number> = {}, sinks: Record<string, number> = {};
-    for (const r of totals) { const g = Number(r.gold); if (r.up) sources[r.category] = g; else sinks[r.category] = -g; }
+    for (const r of totals) { const g = Number(r.gold); if (r.up) sources[r.category] = g; else if (g) sinks[r.category] = -g; }
     const n = (await c.query('select count(*)::int as n from game.econ_journal where realm_id = $1', [realmId])).rows[0].n;
     /* UOR-1a: bank notes. outstanding = written − cashed (the journal's note_write and note_cash); held = the notes that exist on
        characters and the saved ground. held is never above outstanding; below it is notes that left the world uncashed (a body
