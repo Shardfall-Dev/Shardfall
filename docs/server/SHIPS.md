@@ -63,6 +63,18 @@ A character who leaves aboard lingers as anywhere (D-05) and is saved on her dec
 only if the saved place is not standing ground, lies in a ship's hull, and that ship is unlocked or the character carries her
 key; otherwise (she sailed on, sank, was docked, or is locked against them) the nearest land within 40 paces.
 
+**After the server stops without warning** a character's place and the ship's are written at different moments (30 s and 60 s), so
+crew saved under sail could come back in open water beside her. The saved position therefore carries the ship's id (`ship`), and on a
+character's first entry since the server started it goes back on that ship's deck wherever she lies, if she is within
+`SHIPS.crashReach` (300) and not locked against it.
+
+**Nobody is shut in.** From the deck anyone, a ghost too, may step ashore; without the key a locked plank stays locked and closes
+behind them.
+
+**Recall to the deck.** Rune Recall released on a ship's key (`cast { op: 'release', rune: <the key's id> }`) takes its holder to her
+deck wherever she lies. Refused when no ship fits the key, when already aboard, mounted, dead, overloaded or rooted, and while she is
+still being launched. Rune Gate and Mark Rune do not work on a key.
+
 ## Security review (independent, before the PR)
 
 Findings and what was done:

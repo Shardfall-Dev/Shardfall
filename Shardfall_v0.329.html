@@ -272,9 +272,12 @@ body:has(#hdbar:not([hidden])) #hssign,body:has(#hdbar:not([hidden])) #hosign,bo
 body:has(#panel:not([hidden])) #hssign,body:has(#panel:not([hidden])) #hosign{display:none}   /* QA-434 W4: the House sign button sat over an open window (the vendor's Collect button) */
 #shipbar{bottom:calc(98px + env(safe-area-inset-bottom))}   /* above the action bar: it hid most of it for as long as you were at sea */
 body.portrait #shipbar{bottom:auto;top:calc(env(safe-area-inset-top) + 212px);max-width:calc(100vw - 16px)!important;width:calc(100vw - 16px)}   /* a phone held upright: under the target frame, clear of the action bar and the round buttons */
+#shipbar[hidden]{display:none!important}   /* the bar sets display:flex inline, so walking away from the ship left it on screen for good */
 @media (max-height:520px){#shipbar{bottom:auto;top:calc(env(safe-area-inset-top) + 58px);max-width:calc(100vw - 420px)!important}#shipbar .note{display:none}#shipbar .round{height:34px!important;min-width:34px!important}   /* a phone on its side: under the online bar, or at the foot while a target frame is there */
  body:has(#tgt:not([hidden])) #shipbar{top:auto;bottom:calc(10px + env(safe-area-inset-bottom))}}
 @media (max-height:520px){body:has(#panel:not([hidden])) #shipbar{display:none!important}}   /* QA-434 W4: on a landscape phone the helm bar lay over the open hold window; it returns when the window closes. QA v0.311: !important, since the bar sets display:flex inline */
+body.portrait #hssign,body.portrait #hosign{left:64px;transform:none;bottom:calc(env(safe-area-inset-bottom) + 200px);max-width:calc(100vw - 224px)}   /* a phone held upright: between Say and the target buttons; it lay over the action bar's slots for as long as you stood by a house */
+body.portrait #hdopen{left:64px;transform:none;bottom:calc(env(safe-area-inset-bottom) + 242px);max-width:calc(100vw - 224px)}
 #hsbar[hidden]{display:none}   /* the id rule's display:flex would otherwise keep the bar up after Cancel or Place */
 @media (pointer:coarse){#hsbar .hsb button,#hsbar .hsh button{min-height:40px;min-width:40px}}
 @media (max-height:520px){#hsbar{top:auto;bottom:max(8px,env(safe-area-inset-bottom));left:calc(env(safe-area-inset-left) + 70px);right:calc(env(safe-area-inset-right) + 214px);transform:none;flex-direction:row;flex-wrap:wrap;justify-content:center;gap:2px 10px;padding:4px 10px}#hsbar .hsb button{padding:4px 10px;min-height:40px}#hsbar .hsh button{min-height:40px;min-width:40px}#hsbar .hsm{max-width:none;flex:1 1 100%}}   /* phones held sideways (QA-434 W3): the bar was at the top, over the online bar; it now sits low, between the Say button and the action buttons, so the house preview ahead of you stays in sight */
@@ -11740,6 +11743,7 @@ function moveWithFollowers(dest, land) {
   P.armed = false; P.sel = null; FX.push({ k: 'ring', x: P.x, y: P.y, c: '#ffe08a', t0: GT, dur: .8 });
 }
 function runeSpell(sp, uid, M, x) {
+  const sk = shipKeysHeld().find(i => i.uid === +uid); if (sk) { if (sp.id !== MG.TOME.RECALL) { log("Only Rune Recall works on a ship's key.", '#ffb070'); return false; } return shipRecall(sk); }
   const it = P.pack.items.find(i => i.uid === +uid && i.id === 'rune') || tomeOf(uid); if (!it) { log('Choose one of your runes.', '#ffb070'); return false; }   // SBX-2: tomeOf, a tome in the pack or a rune library in reach
   if (sp.effect === 'travel_preparation') {
     if (it.id !== 'rune') { log('Mark a rune, then put it into your tome.', '#ffb070'); return false; }   // UOR-1b
@@ -11921,10 +11925,11 @@ function spellbookPanel() {
   return ['Spellbook · Circle ' + ROMAN[c], h];
 }
 function runePanel() {
-  if (!P.held) return null; const sp = P.held.sp, L = runes();
+  if (!P.held) return null; const sp = P.held.sp, L = runes(), K = sp.id === MG.TOME.RECALL ? shipKeysHeld() : [];   // Recall on a ship's key goes to her deck
   let h = `<p class="note">${esc(sp.n)}: choose a rune (${Math.max(0, P.held.until - GT).toFixed(1)} s left).</p>`;
-  if (!L.length) h += '<p class="warn">You carry no runes. Buy blank runes from the apothecary.</p>';
+  if (!L.length && !K.length) h += '<p class="warn">You carry no runes. Buy blank runes from the apothecary.</p>';
   for (const it of L) h += `<div class="row"><span class="nm">Rune · ${it.mark ? esc(it.mark.name) : '<span class="note">blank</span>'}</span>${btn('mrune', sp.effect === 'travel_preparation' ? (it.mark ? 'Overwrite' : 'Mark') : 'Use', { u: it.uid }, 'ac')}</div>`;
+  for (const it of K) h += `<div class="row"><span class="nm">${esc(SF.itemName(it))} · <span class="note">to her deck</span></span>${btn('mrune', 'Use', { u: it.uid }, 'ac')}</div>`;
   for (const t of tomes()) {   // UOR-1b: the places in each rune tome
     const E = MG.tomeRunes(t); h += `<div class="sec">${isLib(t) ? 'Rune library' : 'Rune tome'} · ${E.length} / ${MG.TOME.RUNES}</div>`;
     if (sp.effect === 'travel_preparation') { h += '<p class="note">A tome is not marked: mark a rune, then put it into the tome.</p>'; continue; }
@@ -28900,12 +28905,26 @@ function shipPut(e, s, at) { e.x = at[0]; e.y = at[1]; if (e._px !== undefined) 
 function shipLeave(s) {
   if (ONW) return shipOnSend('leave', s || shipOf(P));
   s = s || shipOf(P); if (!s || P.ship !== s.id) return; const p = shipNearPlank(s, P.x, P.y); if (p.d > SHX.BOARD_REACH) return log('Walk to a plank to go ashore.', '#ffb070');
-  const why = shipOpenPlank(s, p.i); if (why) return log(why, '#ffb070');
   const land = SHX.landNear(p.x, p.y, SHX.LAND_REACH, shipLand); if (!land) return log('There is no land near enough to step onto.', '#ffb070');
+  shipOpenPlank(s, p.i);   // nobody is shut in: a locked plank lets you off without her key and closes again behind you
   const pets = ents.filter(e => e.kind === 'pet' && !e.gone && e.ship === s.id && !SF_PETORDERS.holds(e.order));
   shipPut(P, null, land); P.task = null;
   pets.forEach((e, n) => { const q = SHX.landNear(land[0], land[1], 2.5, shipLand) || land; shipPut(e, null, n ? q : land); });
   log('You step ashore.', '#9fd0ff'); save();
+}
+/* Rune Recall on a ship's key (the server: World.shipRecall): the keys in your pack that a ship was sold with */
+const shipKeysHeld = () => P.pack.items.filter(it => it.id === SF_LOCKS.KEY && Object.values(SHX.KINDS).some(k => k.n.toLowerCase() === it.lbl));
+function shipRecall(it) {   // offline: true when it took you aboard
+  const s = SHIPV.list.find(o => SF_LOCKS.fits(it, o)); if (!s) { log('That key fits no ship at sea.', '#ffb070'); return false; }
+  if (P.ship === s.id) { log('You are already aboard.', '#ffb070'); return false; }
+  if (P.mount) { log(SF.SK.RIDE_LINES.board, '#ffb070'); return false; }
+  const why = travelCheck(null); if (why) { log(why, '#ffb070'); return false; }
+  const at = SHX.boardSpot(s, s.x, s.y); if (!at) { log('There is no room on deck.', '#ffb070'); return false; }
+  const followers = typeof stairFollowers === 'function' ? stairFollowers() : [], taken = [at];
+  FX.push({ k: 'ring', x: P.x, y: P.y, c: '#ffe08a', t0: GT, dur: .8 }); shipPut(P, s, at);
+  for (const pet of followers) { const q = SHX.boardSpot(s, at[0], at[1], taken); if (!q) break; shipPut(pet, s, q); taken.push(q); }
+  FX.push({ k: 'ring', x: P.x, y: P.y, c: '#ffe08a', t0: GT, dur: .8 }); P.task = null; P.armed = false; P.sel = null; s.used = GT;
+  log(`The key pulls you aboard ${s.name}.`, '#ffe08a'); save(); return true;
 }
 function shipLockToggle(s) {
   if (ONW) return shipOnSend('lock', s);
@@ -29042,11 +29061,11 @@ function shipSink(s) {
    covers the HUD and takes no keys, so WASD and the stick keep working ---- */
 function shipBar(s) {
   if (typeof document === 'undefined') return; let el = document.getElementById('shipbar');
-  const aboard = s && P.ship === s.id, cap = s && shipKey(s), key = !s ? '' : [s.id, aboard ? 1 : 0, cap ? 1 : 0, s.anchor ? 1 : 0, s.locked ? 1 : 0, P.ghost ? 1 : 0, shipCond(s)].join(':');
-  if (key === SHIPV.bar) return; SHIPV.bar = key;
+  const aboard = s && P.ship === s.id, cap = s && shipKey(s), key = !s ? 'none' : [s.id, aboard ? 1 : 0, cap ? 1 : 0, s.anchor ? 1 : 0, s.locked ? 1 : 0, P.ghost ? 1 : 0, shipCond(s)].join(':');
+  if (key === SHIPV.bar) return; SHIPV.bar = key;   // '' asks for a redraw; 'none' is a bar put away (once they were the same, a ship out of sight left her bar up)
   if (!s) { if (el) el.hidden = true; return; }
   if (!el) { el = document.createElement('div'); el.id = 'shipbar'; el.className = 'panel'; el.setAttribute('role', 'toolbar'); el.setAttribute('aria-label', 'Ship');
-    el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);z-index:12;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:5px 7px;max-width:min(470px,calc(100vw - 420px));min-width:220px';
+    el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);z-index:9;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:5px 7px;max-width:min(470px,calc(100vw - 420px));min-width:220px';
     document.body.appendChild(el); }
   const b = (c, l, t) => `<button class="round" data-a="ship" data-c="${c}" title="${t || l}" aria-label="${t || l}" style="width:auto;min-width:40px;height:40px;padding:2px 9px;font-size:12px">${l}</button>`;
   let h = `<span class="note" style="width:100%;text-align:center;font-size:11.5px;color:#e6cf98">${esc(s.name)} · ${esc(shipCond(s))}</span>`;
@@ -31015,7 +31034,13 @@ addEventListener('keydown', e => {
 { const base = renderPanel; renderPanel = function (top) {
     const el = $('#panel'), ae = document.activeElement, keep = ae && el && el.contains(ae) && ae !== el && !ae.id && ae.dataset && ae.dataset.a ? ae.dataset : null;
     const sel = keep ? `[data-a="${keep.a}"]` + ['s', 'k', 'u', 'p', 'v', 'f', 'id'].filter(k => keep[k] !== undefined).map(k => `[data-${k}="${CSS.escape(keep[k])}"]`).join('') : null;
-    base(top); if (sel && !el.contains(document.activeElement)) { const q = el.querySelector(sel); if (q) try { q.focus({ preventScroll: true }); } catch (_) { } } }; }
+    /* what is being typed stays: the box in hand and the ones in its row (a guild's name and its letters, a price and its note). Only while
+       the panel itself offers the same value as before (a new one means the server or the page changed it), and only in the same window */
+    const typing = ae && el && el.contains(ae) && ae.id && ae.matches('input,textarea') ? [ae, ...(ae.closest('.row') || ae).querySelectorAll('input,textarea')].filter(i => i.id && i.type !== 'range' && i.type !== 'checkbox' && i.value !== i.defaultValue).map(i => [i.id, i.defaultValue, i.value]) : [], kind = el && el.dataset.kind;
+    let at = null; if (typing.length) try { at = [ae.selectionStart, ae.selectionEnd]; } catch (_) { }
+    base(top);
+    if (typing.length && el.dataset.kind === kind) for (const [id, d, v] of typing) { const i = document.getElementById(id); if (i && el.contains(i) && i !== ae && i.defaultValue === d && i.value !== v) { i.value = v; if (id === ae.id && at && at[0] !== null) try { i.setSelectionRange(at[0], at[1]); } catch (_) { } } }
+    if (sel && !el.contains(document.activeElement)) { const q = el.querySelector(sel); if (q) try { q.focus({ preventScroll: true }); } catch (_) { } } }; }
 /* the Character window follows item changes made anywhere (its slot popup included) */
 { const base = renderEqWin; renderEqWin = function (force) { base(force); if (IPOP.key && (IPOP.key.startsWith('slot:') || IPOP.key.startsWith('eq:'))) refreshItemPop(); }; }
 
@@ -31032,7 +31057,7 @@ addEventListener('resize', () => placeAll(false));
 addEventListener('orientationchange', () => setTimeout(() => { EQW.auto = null; placeAll(true); }, 250));
 
 /* test hook additions (see tests/ui-shell-smoke) */
-if (window.__SF) Object.assign(window.__SF, { renderPanel: t => renderPanel(t), WIN, MENU, openMenu, closeMenu, toggleMenu, openCharacter, toggleCharacter, placePanel, uiScale, resetLayout, get SETTINGS() { return SETTINGS; } });
+if (window.__SF) Object.assign(window.__SF, { PANELS, renderPanel: t => renderPanel(t), WIN, MENU, openMenu, closeMenu, toggleMenu, openCharacter, toggleCharacter, placePanel, uiScale, resetLayout, get SETTINGS() { return SETTINGS; } });
 /* ---------- the left HUD column: objective, message log, controls panel (QA 2026-12-23) ----------
    The log grows down from under the objective and the controls panel (#gph) grows up from the bottom; on a 1280x720 screen a new
    character's welcome lines ran under the controls. Nothing here is placed by screen size: the log is fitted to the room that is left
@@ -37869,7 +37894,7 @@ function onlineStep(dt) {
   { const q = Q(); if (q.beacon === 3 && !protAt(P.x, P.y) && Math.hypot(P.x - LM.gate.x, P.y - LM.gate.y) < 14) { q.beacon = 4; log('You pass Brine Road Gate. Full-loot wilderness rules apply out here: die and everything you carry stays on your body.', '#ff9a6a'); } }   // MP-05-10c: game.js questTick's notice (this page's only)
   if (W.magic) gateTick();   // MP-05-06b: the realm's Rune Gates (src/magic.js GATES): expiry, and the 'Step through?' prompt in a mouth
   if (FIELDS.length) owFieldsExpire();   // MP-05-06b: walls fall on their own clock (the server drops them at the same moment)
-  if (SHIPV.list.length || SHIPV.bar) shipsTick(dt);   // UOR-6: the helm bar (the server sails them)
+  if (SHIPV.list.length || SHIPV.bar !== 'none') shipsTick(dt);   // UOR-6: the helm bar (the server sails them)
   if (P.ghost && Math.floor(GT * 2) !== Math.floor((GT - dt) * 2)) { const n = owNearShrine(); if (n !== W.nearShrine) { W.nearShrine = n; owBar(); } }
 }
 /* doors (MP-05-01b): the realm's doors are the server's. owDoors sets them all from a list of the closed ones (welcome, reconnect,
@@ -38339,8 +38364,9 @@ function owRuneAct(a, d) {
     const lib = isLib(t) ? LIB.at.get(t) : null;
     return owSend('cast', lib ? { op: 'release', rune: t.sid, entry: +d.e, house: lib.house } : { op: 'release', rune: t.sid, entry: +d.e });
   }
-  const it = P.pack.items.find(i => i.uid === +d.u && i.id === 'rune');
+  const it = P.pack.items.find(i => i.uid === +d.u && i.id === 'rune') || shipKeysHeld().find(i => i.uid === +d.u);
   if (!it || !it.sid) return log('Choose one of your runes.', '#ffb070');
+  if (it.id !== 'rune') return owSend('cast', { op: 'release', rune: it.sid });   // a ship's key: Recall to her deck
   if (sp.effect === 'travel_preparation') {
     if (a === 'mrune' && it.mark) { PANEL_MARK = { uid: it.uid }; openPanel('mmark'); return; }   // the game's 'Overwrite mark?' panel
     return owSend('cast', { op: 'release', rune: it.sid, name: owPlaceName(P.x, P.y) });
@@ -38482,7 +38508,7 @@ function owMagicEvent(p, a, t) {   // what everyone in view sees: the chant, a f
     const e = p.end ? p.to : p.from, blink = sp && sp.effect === 'movement'; if (!e) return;
     FX.push(blink ? { k: 'puff', x: e[0], y: e[1], t0: GT, dur: .4 } : { k: 'ring', x: e[0], y: e[1], c: '#ffe08a', t0: GT, dur: .8 });
     if (a !== P) try { sndAt('magic.blink', { x: e[0], y: e[1] }, { key: 'blink' + (a ? a.id : '') + !!p.end }); } catch (x) { }   // someone else steps away, or arrives
-    if (p.end && a === P) { P.sel = null; P.armed = false; try { if (sp) spellSnd(sp, P); } catch (x) { } if (p.gate) log('You step through the gate.', '#ffe08a'); else if (!blink) log(`The rune pulls you to ${owMarkName(p.to)}.`, '#ffe08a'); refreshHud(); }
+    if (p.end && a === P) { P.sel = null; P.armed = false; try { if (sp) spellSnd(sp, P); } catch (x) { } if (p.gate) log('You step through the gate.', '#ffe08a'); else if (p.ship) log(`The key pulls you aboard ${p.ship}.`, '#ffe08a'); else if (!blink) log(`The rune pulls you to ${owMarkName(p.to)}.`, '#ffe08a'); refreshHud(); }
     return;
   }
   if (p.k === 'spell' && Array.isArray(p.chest)) { owChestSpellSeen(p, a, sp); return; }   // MP-05-06b: a chest spell
@@ -38998,7 +39024,7 @@ function owGuildPanel() {
   if (master) {
     h += `<div class="sec">Other guilds</div>`;
     if (!W.gdir) h += `<div class="acts">${btn('gdir', 'List the guilds', {})}</div>`;
-    else h += (W.gdir.filter(x => x.id !== g.id).map(x => `<div class="row"><span class="nm">${esc(x.name)} [${esc(x.abbr)}] <small>${x.n | 0} members</small></span>${g.wars.some(y => y.id === x.id) || g.allies.some(y => y.id === x.id) ? '' : btn('gdeclare', 'Declare war', { g: x.id, k: 'war' }) + btn('gdeclare', 'Offer alliance', { g: x.id, k: 'ally' })}</div>`).join('') || '<p class="note">No other guild yet.</p>') + `<div class="acts">${btn('gdir', 'Refresh', {})}</div>`;
+    else h += (W.gdir.filter(x => x.id !== g.id).map(x => `<div class="row"><span class="nm">${esc(x.name)} [${esc(x.abbr)}] <small>${x.n | 0} member${x.n === 1 ? '' : 's'}</small></span>${g.wars.some(y => y.id === x.id) || g.allies.some(y => y.id === x.id) ? '' : btn('gdeclare', 'Declare war', { g: x.id, k: 'war' }) + btn('gdeclare', 'Offer alliance', { g: x.id, k: 'ally' })}</div>`).join('') || '<p class="note">No other guild yet.</p>') + `<div class="acts">${btn('gdir', 'Refresh', {})}</div>`;
   }
   h += `<div class="row"><span class="nm">Show [${esc(g.abbr)}] over my head</span>${btn('gshow', g.show ? 'On' : 'Off', { on: g.show ? 0 : 1 }, g.show ? 'on' : '')}</div>`;
   h += `<p class="note">${master || officer ? 'To invite: choose another player, press ⋯ and Invite to guild. ' : ''}There is no guild chat: speak aloud as always.</p>`;
@@ -39011,7 +39037,7 @@ PANELS.guildhall = owGuildPanel;
   const g = owGuild(), cost = (ONP && ONP.GUILD_FOUND_COST) || 5000;
   const add = g ? `<div class="sec">Guild charter</div><p class="note">You belong to ${esc(g.name)} [${esc(g.abbr)}]. ${btn('gopen', 'Guild', {})}</p>`
     : `<div class="sec">Guild charter</div><p class="note">Found a guild: its Charter Stone is kept in the bank's registry. The charter costs ${cost} gold, from your bank first, then your pack.</p><div class="row"><input id="gname" type="text" maxlength="32" placeholder="Guild name" style="flex:1;min-width:0"><input id="gabbr" type="text" maxlength="4" placeholder="ABBR" style="width:4.5em"></div><div class="acts">${btn('gfound', 'Found the guild', {}, 'ac')}</div>`
-    + `<div class="sec">The guild roll</div>` + (ONW.gdir ? (ONW.gdir.map(x => `<div class="row"><span class="nm">${esc(x.name)} [${esc(x.abbr)}] <small>${x.n | 0} members</small></span></div>`).join('') || '<p class="note">No guild is on the roll yet.</p>') : '<p class="note">Every guild\'s Charter Stone is in the registry. Ask a guildmaster or officer to invite you.</p>') + `<div class="acts">${btn('gdir', ONW.gdir ? 'Read it again' : 'Read the guild roll', {})}</div>`;   // batch 5: anyone may read the roll (The Roll of Guilds)
+    + `<div class="sec">The guild roll</div>` + (ONW.gdir ? (ONW.gdir.map(x => `<div class="row"><span class="nm">${esc(x.name)} [${esc(x.abbr)}] <small>${x.n | 0} member${x.n === 1 ? '' : 's'}</small></span></div>`).join('') || '<p class="note">No guild is on the roll yet.</p>') : '<p class="note">Every guild\'s Charter Stone is in the registry. Ask a guildmaster or officer to invite you.</p>') + `<div class="acts">${btn('gdir', ONW.gdir ? 'Read it again' : 'Read the guild roll', {})}</div>`;   // batch 5: anyone may read the roll (The Roll of Guilds)
   return [r[0], r[1] + add, r[2]]; }; }
 function owGuildAct(a, d) {
   const W = ONW, send = p => owSend('guild', p);
@@ -40681,9 +40707,15 @@ function hsTap(sx, sy) {
   if (Math.hypot(w.x - P.x, w.y - P.y) > SF_HOUSING.PLACE_REACH + 4) { log('Too far away to survey.', '#ffb070'); return true; }
   HSU.pin = { x: w.x, y: w.y }; return true;
 }
+/* a house changed hands, or you were put on one of its lists: what you may do there was asked before that and no longer holds (the new
+   owner of a house was still a visitor to the Decorate button until they came back another day), so it is asked again */
+function hsStandingNew(id) {
+  if (HSU.store && HSU.store.id === id) HSU.store = null; if (typeof DEC !== 'undefined') DEC.asked.delete(id);
+  if (typeof PANEL !== 'undefined' && PANEL === 'hstore' && HSU.storeFor === id) hsSend('house', { op: 'storage', id });
+}
 /* combat { k: 'house' } from the server */
 function hsNews(p) {
-  if (p.op === 'add') { const fresh = p.h && !HSU.houses.has(p.h.id); hsAdd(p.h); if (fresh && HSU.houses.has(p.h.id)) WFX.built(SF_HOUSING.rects(p.h.plan, p.h.x, p.h.y, p.h.side)); const th = p.h && HSU.things.get(p.h.id); if (th && th.some(t => t && t.d === SF_HOUSING.LIBRARY.TOME)) hsLibAsk(p.h.id); return; }   // SBX-2: made public or private: who may use its library changed
+  if (p.op === 'add') { const had = p.h && HSU.houses.get(p.h.id); if (had && had.v.owner !== p.h.owner) hsStandingNew(p.h.id); const fresh = p.h && !HSU.houses.has(p.h.id); hsAdd(p.h); if (fresh && HSU.houses.has(p.h.id)) WFX.built(SF_HOUSING.rects(p.h.plan, p.h.x, p.h.y, p.h.side)); const th = p.h && HSU.things.get(p.h.id); if (th && th.some(t => t && t.d === SF_HOUSING.LIBRARY.TOME)) hsLibAsk(p.h.id); return; }   // SBX-2: made public or private: who may use its library changed
   if (p.op === 'remove') { hsRemove(p.id); HSU.things.delete(p.id); if (typeof fnClear === 'function') fnClear('on:' + p.id); if (HSU.offer && HSU.offer.id === p.id) hsOfferHide(); if (HSU.signFor === p.id && typeof PANEL !== 'undefined' && PANEL === 'hsign') closePanel(); return; }
   if (p.op === 'survey') { HSU.ans = { key: hsKey(p.plan, p.x, p.y, p.side), ok: !!p.ok, msg: String(p.msg || ''), tiles: hsTiles(p.tiles) }; hsBarRender(); return; }
   if (p.op === 'blocked') { HSU.placing = false; if (HSU.on) HSU.ans = { key: HSU.key, ok: false, msg: String(p.msg || ''), tiles: hsTiles(p.tiles) }; log(p.msg || 'The house cannot stand there.', '#ffb070'); hsBarRender(); return; }
@@ -40700,6 +40732,7 @@ function hsNews(p) {
   if (p.op === 'storage') { if (!p.s || typeof p.s.id !== 'string') return; HSU.store = p.s; HSU.storeErr = ''; hsLibSet(p.s); if (typeof PANEL !== 'undefined' && PANEL === 'mtome') renderPanel(true); if (typeof PANEL !== 'undefined' && PANEL === 'hstore') renderPanel(true); return; }
   /* MP-08h-05: a week paid, a week that could not be paid, a warning at login, the fall */
   if (p.op === 'upkeep') { if (p.msg) log(String(p.msg), p.warn || /fallen|owes|could not|not seen/.test(String(p.msg)) ? '#ffb070' : '#e8d8b0'); if (typeof PANEL !== 'undefined' && PANEL === 'hsign' && HSU.signFor === p.id) hsSend('house', { op: 'sign', id: p.id }); return; }
+  if (p.op === 'listed') hsStandingNew(p.id);
   if (p.op === 'listed' || p.op === 'ejected') { log(p.msg || '', p.op === 'listed' && p.list !== 'bans' ? '#7ee08a' : '#ffb070'); if (p.op === 'ejected' && typeof PANEL !== 'undefined' && PANEL === 'hsign') closePanel(); return; }
 }
 

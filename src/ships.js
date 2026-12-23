@@ -125,12 +125,26 @@ function shipPut(e, s, at) { e.x = at[0]; e.y = at[1]; if (e._px !== undefined) 
 function shipLeave(s) {
   if (ONW) return shipOnSend('leave', s || shipOf(P));
   s = s || shipOf(P); if (!s || P.ship !== s.id) return; const p = shipNearPlank(s, P.x, P.y); if (p.d > SHX.BOARD_REACH) return log('Walk to a plank to go ashore.', '#ffb070');
-  const why = shipOpenPlank(s, p.i); if (why) return log(why, '#ffb070');
   const land = SHX.landNear(p.x, p.y, SHX.LAND_REACH, shipLand); if (!land) return log('There is no land near enough to step onto.', '#ffb070');
+  shipOpenPlank(s, p.i);   // nobody is shut in: a locked plank lets you off without her key and closes again behind you
   const pets = ents.filter(e => e.kind === 'pet' && !e.gone && e.ship === s.id && !SF_PETORDERS.holds(e.order));
   shipPut(P, null, land); P.task = null;
   pets.forEach((e, n) => { const q = SHX.landNear(land[0], land[1], 2.5, shipLand) || land; shipPut(e, null, n ? q : land); });
   log('You step ashore.', '#9fd0ff'); save();
+}
+/* Rune Recall on a ship's key (the server: World.shipRecall): the keys in your pack that a ship was sold with */
+const shipKeysHeld = () => P.pack.items.filter(it => it.id === SF_LOCKS.KEY && Object.values(SHX.KINDS).some(k => k.n.toLowerCase() === it.lbl));
+function shipRecall(it) {   // offline: true when it took you aboard
+  const s = SHIPV.list.find(o => SF_LOCKS.fits(it, o)); if (!s) { log('That key fits no ship at sea.', '#ffb070'); return false; }
+  if (P.ship === s.id) { log('You are already aboard.', '#ffb070'); return false; }
+  if (P.mount) { log(SF.SK.RIDE_LINES.board, '#ffb070'); return false; }
+  const why = travelCheck(null); if (why) { log(why, '#ffb070'); return false; }
+  const at = SHX.boardSpot(s, s.x, s.y); if (!at) { log('There is no room on deck.', '#ffb070'); return false; }
+  const followers = typeof stairFollowers === 'function' ? stairFollowers() : [], taken = [at];
+  FX.push({ k: 'ring', x: P.x, y: P.y, c: '#ffe08a', t0: GT, dur: .8 }); shipPut(P, s, at);
+  for (const pet of followers) { const q = SHX.boardSpot(s, at[0], at[1], taken); if (!q) break; shipPut(pet, s, q); taken.push(q); }
+  FX.push({ k: 'ring', x: P.x, y: P.y, c: '#ffe08a', t0: GT, dur: .8 }); P.task = null; P.armed = false; P.sel = null; s.used = GT;
+  log(`The key pulls you aboard ${s.name}.`, '#ffe08a'); save(); return true;
 }
 function shipLockToggle(s) {
   if (ONW) return shipOnSend('lock', s);
@@ -267,11 +281,11 @@ function shipSink(s) {
    covers the HUD and takes no keys, so WASD and the stick keep working ---- */
 function shipBar(s) {
   if (typeof document === 'undefined') return; let el = document.getElementById('shipbar');
-  const aboard = s && P.ship === s.id, cap = s && shipKey(s), key = !s ? '' : [s.id, aboard ? 1 : 0, cap ? 1 : 0, s.anchor ? 1 : 0, s.locked ? 1 : 0, P.ghost ? 1 : 0, shipCond(s)].join(':');
-  if (key === SHIPV.bar) return; SHIPV.bar = key;
+  const aboard = s && P.ship === s.id, cap = s && shipKey(s), key = !s ? 'none' : [s.id, aboard ? 1 : 0, cap ? 1 : 0, s.anchor ? 1 : 0, s.locked ? 1 : 0, P.ghost ? 1 : 0, shipCond(s)].join(':');
+  if (key === SHIPV.bar) return; SHIPV.bar = key;   // '' asks for a redraw; 'none' is a bar put away (once they were the same, a ship out of sight left her bar up)
   if (!s) { if (el) el.hidden = true; return; }
   if (!el) { el = document.createElement('div'); el.id = 'shipbar'; el.className = 'panel'; el.setAttribute('role', 'toolbar'); el.setAttribute('aria-label', 'Ship');
-    el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);z-index:12;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:5px 7px;max-width:min(470px,calc(100vw - 420px));min-width:220px';
+    el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);z-index:9;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:5px 7px;max-width:min(470px,calc(100vw - 420px));min-width:220px';
     document.body.appendChild(el); }
   const b = (c, l, t) => `<button class="round" data-a="ship" data-c="${c}" title="${t || l}" aria-label="${t || l}" style="width:auto;min-width:40px;height:40px;padding:2px 9px;font-size:12px">${l}</button>`;
   let h = `<span class="note" style="width:100%;text-align:center;font-size:11.5px;color:#e6cf98">${esc(s.name)} · ${esc(shipCond(s))}</span>`;

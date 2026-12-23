@@ -30,6 +30,18 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 - No loot, dice, new creatures or saved data. Off, nothing changes; offline is unchanged.
 - Design: `docs/server/ROAD_WITNESS.md`. Tests: `tests/server/unit/witness.test.ts`, `tests/e2e/witness_flow.py`.
 
+## vNEXT — Guilds, houses, ships and fights with several players at once
+
+Four players on a local realm, on computers and an upright phone, through the group side of the game with restarts, dropped lines and two people doing the same thing at once. No item or coin was lost or doubled.
+
+- **Where others stand.** Someone moved by anything but walking (boarding, going ashore, sent back to a shrine, put out of a house, a pet that came along) was still drawn at the old place by everyone else until they next walked. Now they are seen where they are.
+- **Ships.** After a sudden stop of the server the crew comes back on deck, not in the water. A passenger or ghost on a locked ship can always go ashore. **Rune Recall on a ship's key takes you to her deck**, offline and online. The helm bar goes away when you leave the ship and no longer lies over open windows.
+- **Guilds.** Deleting a character takes it off its guild's roll, so a guild is not left with a master who is gone. An invitation to someone already considering one says only that.
+- **Typing in a window** (a guild charter, a title, a price, a trade's gold) is no longer wiped when the window redraws because somebody joined or something was sold.
+- **Houses.** The new owner of a house, or a new co-owner, can use Decorate and Storage at once. On an upright phone the House sign and Decorate buttons no longer cover the action bar.
+- **Banner war.** Hired guards defend themselves.
+- Tests: `tests/server/group-play.test.ts`, `tests/server/unit/ships.test.ts`, `guilds.test.ts`, `banner-offices.test.ts`, `tests/ships-smoke/run.py`, `tests/housing-smoke/run.py`, `tests/ui-shell-smoke/run.py`.
+
 ## vNEXT — Two or three players together: dropped lines, bodies, houses and vendors
 
 Sixth round of the bug hunt: three players on a local realm trading, in a party and a guild, with a house, its storage and a hired vendor, then a dungeon trip, a death and the way back, with the line cut in the middle of each.
