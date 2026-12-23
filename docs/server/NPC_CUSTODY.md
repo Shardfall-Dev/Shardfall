@@ -60,7 +60,7 @@ written after it). One that a character also holds is reported and left alone.
 
 ## What still stands before it is turned on
 
-1. The owner decides whether an outlaw may ever fence a player's item. Until then it carries it until it dies, up to 30 things.
+1. Decided (Asmax, 2026-12-23: "No outlaws not selling items"): an outlaw never sells an item it took from a player. It carries it until it dies, up to 30 things.
 2. What NPCs already carry has no id and stays as it is; no id is invented for it.
 3. An NPC taken out of the game's data while it holds something keeps it in the row, out of reach. Empty the row first.
 4. Raiders on the merchant's road (`raiderTakes`) carry goods off as before.

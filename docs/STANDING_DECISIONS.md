@@ -385,3 +385,8 @@ strikes and the pack shares the damage of its hardest hitter (`petShare`, server
 Asked whether to turn on the random camps, robbed carts and random loot, Asmax answered **"Yes do camps."** The online server founds
 random camps by default (`WILD_CAMPS`, `docs/design/RANDOM_CAMPS.md`); `WILD_CAMPS=off` takes them down. The answer names the camps
 only: the cart scene (`ROAD_AFTERMATH`), hurt travellers (`ROAD_RESCUE`), NPC custody (`NPC_CUSTODY`) and random loot stay off.
+
+## Outlaws never sell what they stole (owner, 2026-12-23)
+
+Asked whether an outlaw may ever sell an item it took from a player, the owner answered: "No outlaws not selling items". The outlaw
+carries it until it dies, and then it lies on its body (`docs/server/NPC_CUSTODY.md`, behind `NPC_CUSTODY`, off by default).
