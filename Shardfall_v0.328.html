@@ -2882,6 +2882,11 @@ MG.resolveHit = (o, rng) => {
 };
 const d = (n, s, rng) => { let t = 0; for (let i = 0; i < n; i++) t += 1 + Math.floor(rng() * s); return t; };
 MG.dice = d;
+/* PL-08-01 (2026-12-23): a player's attack spell does this many times its damage to a creature, after resist and focus, so a new
+   mage's kill pays for its reagents. Player against player, townsfolk, guards and anyone's pet or summon take it as before.
+   Earthshaker takes a share of hit points, so it is never multiplied. */
+MG.VS_CREATURE = 2;
+MG.vsCreature = sp => sp && sp.effect === 'area_percent_hit' ? 1 : MG.VS_CREATURE;
 // base rolls (before resistance), mirroring docs/magery/magery-math.mjs
 MG.rollBase = (id, M, rng) => ({
   'magery.04': () => Math.floor(M / 10) + d(1, 6, rng), 'magery.05': () => d(1, 4, rng), 'magery.12': () => d(2, 4, rng), 'magery.13': () => d(2, 4, rng),
@@ -10981,6 +10986,7 @@ function spellHit(sp, a, base, ctx) {
   if (!isLiving(a)) return null;
   const r = MG.resolveHit({ mode: ctx.mode || sp.resist, base, circle: ctx.circle || sp.circle, M: ctx.M, E: ctx.E, R: rOf(a) }, R);
   if (a === P && r.roll !== null && r.chance > 0 && svReal('resistingspells') < SF.SK.resistMaxFor(ctx.circle || sp.circle || 1)) skillCheck('resistingspells', 0, 120);   // any resistible spell that reaches you teaches, up to a ceiling set by its circle (RunUO CheckResisted)
+  if (a.kind === 'mon' && ctx.src === P) r.applied *= MG.vsCreature(sp);   // the player's spell on a wild creature (never a pet or summon: kind 'pet')
   if (r.applied > 0) hurt(a, r.applied, ctx.src, 'spell'); else floater(a.x, a.y, '0', '#c8c8c8');
   if (a !== P) aggro(a, ctx.src);
   log(`${sp.n}${ctx.reflected ? ' (reflected)' : ''} → ${nameOf(a)}: ${r.applied}${r.resisted ? ' (resisted)' : ''}${ctx.note || ''}`, a === P ? '#ff9a8a' : '#c8a0ff', 'combat');
@@ -11168,7 +11174,7 @@ function fieldTick() {
       if (!on) { if (st) st.inside = false; continue; }
       if (!st) { st = { inside: false, lastPulse: -99, enteredAt: GT, retried: false }; occ.set(key, st); }
       const fresh = !st.inside; if (fresh) { st.inside = true; st.enteredAt = GT; st.retried = false; }
-      if (f0.kind === 'fire' && GT - st.lastPulse >= 1) { st.lastPulse = GT; const r = MG.resolveHit({ mode: 'half_only', base: 2, circle: 4, M: f0.M, E: f0.E, R: rOf(a) }, R); hurt(a, r.applied, f0.src, 'spell'); aggro(a, f0.src); }
+      if (f0.kind === 'fire' && GT - st.lastPulse >= 1) { st.lastPulse = GT; const r = MG.resolveHit({ mode: 'half_only', base: 2, circle: 4, M: f0.M, E: f0.E, R: rOf(a) }, R); hurt(a, a.kind === 'mon' && f0.src === P ? r.applied * MG.VS_CREATURE : r.applied, f0.src, 'spell'); aggro(a, f0.src); }
       if (f0.kind === 'venom' && (fresh || (!st.retried && GT - st.enteredAt >= 2 && !a.poison))) { if (!fresh) st.retried = true; const tier = MG.poisonTier(f0.M); const res = R() < MG.resistChance(5, f0.M, rOf(a)); applyPoison(a, res ? MG.poisonOnResist(tier) : tier); aggro(a, f0.src); }
       if (f0.kind === 'bind' && fresh) { const g = mgOf(a); if (!(g.ctlImmune > GT) && !(g.bound && a.rooted > GT) && !(a.kind === 'mon' && MON[a.type].boss)) { a.rooted = GT + MG.ceilTick(MG.bindDuration(a === P, f0.M, rOf(a))); g.bound = true; floater(a.x, a.y, 'bound', '#5fe0d0'); aggro(a, f0.src); } }
     }
@@ -34941,7 +34947,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.328","protocol":8,"rules":"358212930fbf49f8c352e99b5ccf38ddd770f0223aad366adabdcb359a827768"};
+const SF_RELEASE = {"build":"0.328","protocol":8,"rules":"cdf58ed593b7cb6dae14083c2ca59fa724af534e912e3dd3ac553ad7200d0e50"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save

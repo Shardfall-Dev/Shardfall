@@ -1928,7 +1928,7 @@ export class World {
   /* a spell's impact on a creature (magic.js spellHit): its resist and the caster's focus, its ward first (a boss ward at most half) */
   private spellOnCreature(a: Actor, sp: any, p: Population, c: Creature, base: number, M: number, E: number, mode?: string) {
     const r = spellHit(this.SF, sp, base, { M, E, R: creatureResist(c.d), mode }, this.crng, null, this.now);
-    let v = r.applied, ward = 0;
+    let v: number = c.pet || c.summon ? r.applied : r.applied * this.SF.MAGERY.vsCreature(sp), ward = 0;   // double on a wild creature (MG.VS_CREATURE)
     if (c.ward > 0 && v > 0) { ward = Math.min(c.ward, c.d.boss ? Math.ceil(v * BOSS_WARD_SHARE) : v); v -= ward; c.ward -= ward; if (c.ward <= 0 && c.d.wardEvery) c.wardAt = p.now + c.d.wardEvery; }   // game.js damageMon: a spell meets the ward too
     const hpAfter = Math.max(0, c.hp - v);
     this.event(a.realmId, c.s.x, c.s.y, { k: 'spell', a: a.nid, t: c.nid, id: sp.id, dmg: v, ward: ward || undefined, resisted: r.resisted || undefined, hp: hpAfter, max: c.max });
@@ -2523,7 +2523,7 @@ export class World {
           const t = touch(f, key, segAt(f, c.s.x, c.s.y) >= 0, now, !!c.poison); if (!t) continue;
           if ('fire' in t) {
             const res = MG.resolveHit({ mode: 'half_only', base: FIELDS.FIRE_BASE, circle: FIELDS.FIRE_CIRCLE, M: f.M, E: f.E, R: creatureResist(c.d) }, this.crng);
-            if (res.applied > 0) this.woundCreature(src, p!, c, res.applied, 'fire'); else if (src) p!.hurt(c, 0, src);
+            if (res.applied > 0) this.woundCreature(src, p!, c, src && !c.pet && !c.summon ? res.applied * MG.VS_CREATURE : res.applied, 'fire'); else if (src) p!.hurt(c, 0, src);
           } else if ('venom' in t) {
             const resisted = this.crng() < MG.resistChance(FIELDS.VENOM_CIRCLE, f.M, creatureResist(c.d)), tier = resisted ? MG.poisonOnResist(MG.poisonTier(f.M)) : MG.poisonTier(f.M);
             if (tier) { const np = SF.poisonOnto(c.poison, tier, p!.now); if (np) { c.poison = { tier: np.tier, ticks: np.ticks, next: np.next, src: f.by }; this.venomed.add(c); } }

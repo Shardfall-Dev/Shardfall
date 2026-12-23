@@ -73,6 +73,11 @@ MG.resolveHit = (o, rng) => {
 };
 const d = (n, s, rng) => { let t = 0; for (let i = 0; i < n; i++) t += 1 + Math.floor(rng() * s); return t; };
 MG.dice = d;
+/* PL-08-01 (2026-12-23): a player's attack spell does this many times its damage to a creature, after resist and focus, so a new
+   mage's kill pays for its reagents. Player against player, townsfolk, guards and anyone's pet or summon take it as before.
+   Earthshaker takes a share of hit points, so it is never multiplied. */
+MG.VS_CREATURE = 2;
+MG.vsCreature = sp => sp && sp.effect === 'area_percent_hit' ? 1 : MG.VS_CREATURE;
 // base rolls (before resistance), mirroring docs/magery/magery-math.mjs
 MG.rollBase = (id, M, rng) => ({
   'magery.04': () => Math.floor(M / 10) + d(1, 6, rng), 'magery.05': () => d(1, 4, rng), 'magery.12': () => d(2, 4, rng), 'magery.13': () => d(2, 4, rng),

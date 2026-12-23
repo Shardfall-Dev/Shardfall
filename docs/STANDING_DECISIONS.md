@@ -379,3 +379,7 @@ Owner's words: "Pets has to be balanced but good too. Balance yourself." Working
 ways to hunt, about 20 to 40 % ahead of a well-armed grandmaster warrior, and on par in player fights; change control slots before
 any pet's strength; nobody loses a pet they have. Slots are `SK.PET_SLOTS` (`src/skills.js`); against a character every pet sent
 strikes and the pack shares the damage of its hardest hitter (`petShare`, server). Numbers and method: `docs/combat/PET_BALANCE.md`.
+
+## Attack spells against creatures (2026-12-23, the coordinator's choice for the owner to change)
+
+A player's attack spell does double damage to a wild creature (`MG.VS_CREATURE`, src/magery.js), after resist and focus. Players, townsfolk, guards, pets and summons take it as before; Earthshaker is never doubled.
