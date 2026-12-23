@@ -16,7 +16,7 @@ import P = require('../../shared/protocol');
 import adapter = require('../../shared/game-rules-adapter');
 import { loadTerrain } from '../../server/src/world/terrain';
 import { loadEconomy } from '../../server/src/world/economy';
-import { auditSupply, journalGone } from '../../server/src/world/ledger';
+import { auditSupply, insertEntries, journalGold, journalGone, openRealm, Ledger, GROUND } from '../../server/src/world/ledger';
 import { ADMIN_DB, startServer, creation, WsClient, Client, sleep, type TestServer } from './helpers';
 
 const ROOT = path.join(__dirname, '..', '..'); const T = loadTerrain(ROOT); const ECO = loadEconomy(ROOT, T.hash); const SF = adapter.load().SF;
@@ -163,4 +163,23 @@ test('a journal opened on old data counts the gold that already existed, once; a
   const purge = (await srv.db.query(`select * from game.econ_journal where op = 'purge' and actor = $1`, [p.ch.id])).rows;
   assert.equal(purge.length, 1); assert.equal(Number(purge[0].gold), -g); assert.equal(purge[0].category, 'purge');
   a = await audited(srv); assert.equal(a.drift, 0, JSON.stringify(a)); assert.equal(a.holdersOffCount, 0, JSON.stringify(a.holdersOff));
+});
+
+test('a boot counts the ground from the last boot\'s row, not the whole journal, and agrees with the whole journal\'s sum (PL-07-01)', async () => {
+  const db = srv.app.db, L = new Ledger(), fence = srv.app.living!.fenceFor(REALM)!, who = crypto.randomUUID();
+  const moved = (g: number) => insertEntries(db as any, [L.entry({ realm: REALM, op: 'item.drop', actor: who, moves: { [who]: -g, [GROUND]: g } })]);
+  const whole = async () => (await journalGold(db as any, REALM))[GROUND] || 0;
+  const last = async () => (await srv.db.query(`select op, gold::int as gold, detail from game.econ_journal where realm_id = $1 and category = 'reconcile' order by seq desc limit 1`, [REALM])).rows[0];
+  await moved(50); const g1 = await whole();
+  assert.deepEqual(await openRealm(db, L, fence, g1), {}, 'nothing differs');
+  const c1 = await last(); assert.equal(c1.op, 'checkpoint'); assert.equal(c1.gold, 0); assert.equal(c1.detail.restored, g1);
+  await moved(30); await moved(-10);
+  assert.deepEqual(await openRealm(db, L, fence, g1 + 15), { reconciled: -5 }, 'the moves since the checkpoint count, once');
+  assert.equal(await whole(), g1 + 15, 'the whole journal says the same');
+  assert.deepEqual(await openRealm(db, L, fence, g1 + 15), {}, 'a reconcile row is a checkpoint too');
+  /* what lies before the last boot's row is not read again: a boot stays quick however long the journal grows */
+  await srv.db.query('alter table game.econ_journal disable trigger econ_journal_append_only');
+  await srv.db.query(`update game.econ_journal set moves = '{"ground": 999999}' where actor = $1`, [who]);
+  assert.deepEqual(await openRealm(db, L, fence, g1 + 15), {}, 'older rows are not summed');
+  const a = await auditSupply(db, REALM); assert.ok(!Object.values(a.sinks).some(v => Object.is(v, -0) || v === 0), 'a checkpoint is no sink');
 });
