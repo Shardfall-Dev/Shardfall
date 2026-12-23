@@ -1,0 +1,21 @@
+{
+ "channel": "announcements",
+ "images": [
+  "marketing/discord/new-light/01-throne-room.jpg",
+  "marketing/discord/new-light/02-castle-gate.jpg",
+  "marketing/discord/new-light/03-castle-night.jpg",
+  "marketing/discord/new-light/04-wyrmhold.jpg",
+  "marketing/discord/new-light/05-sorrowstone.jpg",
+  "marketing/discord/new-light/06-sunken-bell.jpg",
+  "marketing/discord/new-light/07-hollowdeep.jpg",
+  "marketing/discord/new-light/08-liars-keep.jpg",
+  "marketing/discord/new-light/09-gilt-maw.jpg",
+  "marketing/discord/new-light/10-night-inn.jpg"
+ ],
+ "embeds": [
+  {
+   "title": "🕯️  New light in Anniabreen",
+   "description": "A first look at the coming update. The realm got a lot prettier.\n\n🏰  **A royal castle** for Lord Scottish: blue-roofed towers, a raised portcullis, the gold stag on royal blue, and a throne room with stained glass\n💀  **Six dungeons, six kinds of dark**: sea-green in the Sunken Bell, violet in Liar's Keep, earth-black in Hollowdeep, old gold in the Gilt Maw, cold blue in Sorrowstone, red-black in Wyrmhold\n🏮  **Real nights**: lit windows, pools of lamplight, long evening shadows and morning mist\n\n**Coming soon™** · Screenshots staged in a test build"
+  }
+ ]
+}
