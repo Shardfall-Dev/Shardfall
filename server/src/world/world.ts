@@ -1449,10 +1449,13 @@ export class World {
     const drill = c.practice;
     const killed = p.hurt(c, r.hit ? r.dmg : 0, a);
     if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name, drill, a, c.bag, c.sp); }
-    /* MP-05-10 (game.js killMon): your own weapon's killing blow on your own practice creature counts for its drill; a pet's, a
-       spell's or a bleed's kill, or one on someone else's drill, teaches nothing here. Hearthwake: any other creature your own
-       weapon puts down is a kill too (practice null), as offline, for Rest for the Restless */
-    if (killed && r.w && r.w.skill && (!drill || drill.owner === a.characterId)) this.questHappened(a, { type: 'kill', mon: type, practice: drill ? drill.key : null, wskill: r.w.skill, ranged: !!r.w.ammo });
+    /* MP-05-10 (game.js killMon): your own weapon's killing blow on a practice creature counts for its drill, if you are on that
+       drill's step yourself (quests.ts: the step's rule takes the drill's key); a pet's, a spell's or a bleed's kill teaches
+       nothing here. Closed beta 12-23: whose drill the creature was raised for no longer matters. In a full yard every rat
+       has the same name, and a recruit who put down a neighbour's rat was taught nothing for it; the neighbour's comes back
+       after the drill's wait. Hearthwake: any other creature your own weapon puts down is a kill too (practice null), as
+       offline, for Rest for the Restless */
+    if (killed && r.w && r.w.skill) this.questHappened(a, { type: 'kill', mon: type, practice: drill ? drill.key : null, wskill: r.w.skill, ranged: !!r.w.ammo });
     if (r.hit && r.dmg > 0) this.venomHit(a, p, c, r);   // MP-05-02c: a loaded blade poisons through the wound
     if (r.proc) this.procHit(a, p, c, r);
     /* MP-05-02b, the wide arc (crescent blade, scythe; game.js applyBlow): a melee blow that drew blood also strikes one more foe
@@ -1985,7 +1988,7 @@ export class World {
     const x = c.s.x, y = c.s.y, sect = c.s.sect, d = c.d, type = c.type;
     const killed = p.hurt(c, v, a);   // even 0 provokes it, as a blow does
     if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name, c.practice, a, c.bag, c.sp); }
-    const dr = c.practice; if (killed && dr && dr.owner === a.characterId) this.questHappened(a, { type: 'kill', mon: type, practice: dr.key, wskill: '', ranged: true });   // MP-05-10c: a spell counts for the beacon's crab (no melee drill takes it)
+    const dr = c.practice; if (killed && dr) this.questHappened(a, { type: 'kill', mon: type, practice: dr.key, wskill: '', ranged: true });   // MP-05-10c: a spell counts for the beacon's crab (no melee drill takes it)
   }
   /* ---------- MP-05-06b: poison and cures ----------
      a cure on a character clears the poison the use state holds (MP-05-03) and gives the second of immunity offline's cure gives;
@@ -8878,10 +8881,14 @@ export class World {
         const key = a.characterId + '|' + P0.key;
         if (mine >= P0.n || this.now < (this.drills.get(key) ?? -1e9)) continue;
         this.drills.set(key, this.now + P0.every);   // the whole drill at once; a lost one comes back after `every` seconds
-        for (let i = 0, j = mine; i < 14 && j < P0.n; i++) {   // game.js tutSpawn's places around the spot
+        /* game.js tutSpawn's places around the spot. A busy yard (closed beta, 12-23): with six or more recruits and their drills
+           standing on those fourteen places nobody else's drill ever rose. So when no clear place is left, the second pass lets
+           a drill rise beside other recruits and other drills, rather than not at all; never on a keeper, a guard, a townsman
+           or a wild creature */
+        for (let pass = 0, j = mine; pass < 2 && j < P0.n; pass++) for (let i = 0; i < 14 && j < P0.n; i++) {
           const ang = (i * 2.4) % (Math.PI * 2), r = i ? 1 + (i % 3) : 0, x = P0.x + Math.cos(ang) * r, y = P0.y + Math.sin(ang) * r;
           if (Math.hypot(a.s.x - x, a.s.y - y) < 1.2) continue;
-          let crowd = false; this.near(a.realmId, x, y, .8, b => { if (b.kind === 'creature' || b.kind === 'npc' || b.kind === 'folk' || b.kind === 'guard' || b.kind === 'player') crowd = true; }); if (crowd) continue;
+          let crowd = false; this.near(a.realmId, x, y, .8, b => { if (pass ? b.kind === 'npc' || b.kind === 'folk' || b.kind === 'guard' || (b.kind === 'creature' && !(b as Creature).practice) : b.kind === 'creature' || b.kind === 'npc' || b.kind === 'folk' || b.kind === 'guard' || b.kind === 'player') crowd = true; }); if (crowd) continue;
           const c = p.practiceAt(P0.key, x, y, { owner: a.characterId, hp: P0.hp, soft: P0.soft, name: P0.name });
           if (c) { this.practiceLive.set(c.nid, { c, p }); this.stats.drillsRisen++; j++; }
         }
