@@ -108,7 +108,8 @@ def grade(rgb, kind):
 def pixelate(pid, im, kind):
     if kind in ('ground', 'mask'): return im, 0, 0
     rgb, A, B = reduce2x(im)
-    if not pid.startswith('fw_'): rgb = grade(rgb, kind)   # furniture keeps its true wood shades
+    if pid.startswith('hk_'): rgb = np.clip(rgb * 1.25, 0, 1)   # home-v1: the models' dark wood, lifted to stand out on the timber floors
+    elif not pid.startswith('fw_'): rgb = grade(rgb, kind)   # furniture keeps its true wood shades
     H, W = A.shape; out = np.zeros((H, W, 4), np.uint8)
     body = B >= 0.5
     # palette: adaptive per sprite (props 30 colours, walls 36, trees-v1 64: with fewer the trunk took the leaves' green), dither off for clean clusters

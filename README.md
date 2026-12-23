@@ -4,6 +4,11 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Furnished homes and inns
+
+Asmax saw one room and the plan on 2026-12-23 and said yes. Every home in Abeerdoom, Mynoc and Vespar (67; Vespar's stood empty) and all eight inns are laid out room by room with new wooden furniture: beds with quilts, laid tables with chairs, bookcases, cabinets, cask racks, chests, candle stands and hearths that light the room at night. Rich houses get the most, plain ones a little, and poor cottages keep their old furniture with a few plain things beside it. In the inns the chairs people sit on stay where they were. Pictures only: no collider, path, stair, seat, save or server message changes, and players' own houses are untouched. The models are the free Fantasy Props MegaKit (CC0), rendered with our camera; no Ludo credits.
+Code `src/homefurnish.js`, kit `assets/art/envkit/home-v1`, notes `docs/art/HOME_KIT_V1.md`, test `tests/world-smoke/homes.py`; `?homes=old` shows the rooms as before.
+
 ## vNEXT — The whole soundtrack, written again in one style
 
 - **25 new cues** for every place that had music: the towns by day and night, the five cities, the court, the inns, the roads, the wilds, the sea, the dungeons, Wyrmhold and the fights. Recorders, flutes, harps, fiddles, horns and hand drums, played by recorded instruments. All melodies are original.
