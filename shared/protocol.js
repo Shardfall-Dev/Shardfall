@@ -334,12 +334,19 @@
    'unsaved' | 'refused', what: 'vendor' }). The hirer hears { k: 'vendor', op: 'sold' | 'quit' | 'gone', id, msg }; everyone in
    view hears { k: 'vendor', t, quit? | name? } when one quits or is renamed. A vendor is a keeper (actor.enter kind npc, counter
    'vendor', quit?).
+   Since build vNEXT (hurt passers-by; no version change; only from a realm with ROAD_RESCUE on): the actor.enter of a road
+   encounter's person carries road: 1, hp and max, and act 'wounded' while they lie on the ground; folk messages about them carry hp;
+   item { op: 'use' } of a bandage takes their nid as `on` (docs/server/ROAD_RESCUE.md).
    Since build vNEXT (UOR-1e, Tracking; no version change; the welcome's authoritative.track says the server does it): track { op:
    'look', kind: 'animals' | 'monsters' | 'people' } checks Tracking (once in 10 s) and lists the nearest of that kind in range;
    track { op: 'follow', nid } follows one of the last list; track { op: 'stop' } forgets the trail. The tracker hears combat
    { k: 'track', ph: 'list', kind, ok, list: [{ nid, name, x, y, d }], msg? }, then once a second { ph: 'trail', nid, name, x, y, d,
    msg? } while the trail holds, and { ph: 'cold', nid, msg } or { ph: 'stop' } when it ends (docs/server/TRACKING.md). Refusals:
    combat { k: 'refused', what: 'track', reason }.
+   Since build vNEXT (what a robbery leaves on the cart road; no version change; only from a realm with ROAD_AFTERMATH on): combat
+   { k: 'road', id, ph: 'fresh' | 'old', x, y, dir, ruts, say, p: [[prop, x, y], …], m: [[x, y, sixteenth], …] } to those near a
+   scene (say: what examining it tells; m: the boot prints this character can make out), again when it changes, { id, ph: 'gone' }
+   when it is over or far away, and { ph: 'read', say } to a tracker who reads the prints (docs/server/ROAD_AFTERMATH.md).
    Since build vNEXT (UOR-1e, lockboxes and keys; no version change; authoritative.locks): lock { op: 'lock' | 'unlock' | 'pick' |
    'arm' | 'untrap' | 'stop', item } on a tinker's lockbox or a trapped practice box in the backpack (unlock: its key in the pack;
    pick / untrap: a short wait standing still). The character hears combat { k: 'lock', op, ok, msg, item, ph?, dur?, sprung? }

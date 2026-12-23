@@ -30,6 +30,7 @@ import { Living } from './world/living';
 import { PgWorldStore } from './world/store';
 import { PgHouseStore, loadHousingMask } from './world/housing';   // MP-08h-02
 import { auditGround } from './world/ground';
+import { NpcCustody } from './world/custody';
 import { Ledger, openRealm, goldIn } from './world/ledger';
 import { registerGmRoutes } from './gm/routes';
 import { createWatch, purgeSuspicions } from './gm/suspicions';   // PL-03-06
@@ -73,10 +74,12 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   const guards = makeGuards(cfg, sessions);
   const chars = new Characters(db, rules, cfg.characterPurgeDays, cfg.startTown);
   const terrain = loadTerrain(cfg.repoRoot); const sim = adapter.loadSim();
-  const world = new World(terrain, { viewRadius: cfg.viewRadius, creatures: cfg.creatures ? { data: loadPopulation(cfg.repoRoot, terrain), sim, clock: worldClock(sim) } : null,
+  const world = new World(terrain, { viewRadius: cfg.viewRadius, creatures: cfg.creatures ? { data: loadPopulation(cfg.repoRoot, terrain), sim, clock: worldClock(sim), busyRespawn: cfg.busyRespawn } : null,
     combat: cfg.creatures ? { SF: rules.SF } : null, economy: cfg.creatures ? loadEconomy(cfg.repoRoot, terrain.hash) : null, resources: cfg.creatures ? loadResources(cfg.repoRoot, terrain.hash) : null,
     townsfolk: cfg.creatures ? loadTownsfolk(cfg.repoRoot, terrain.hash) : null });   // MP-04-02
+  world.rescueOn = cfg.roadRescue;   // ROAD_RESCUE (docs/server/ROAD_RESCUE.md)
   world.setHearthwake(cfg.hearthwake);   // the Hearthwake winter event's mode at start (shared/hearthwake.js)
+  world.aftermathOn = cfg.roadAftermath;   // ROAD_AFTERMATH (docs/server/ROAD_AFTERMATH.md)
   world.metrics.watchDb(db);   // MP-03-02: every query, from the boot reads on, is timed
   const gateway = new Gateway(cfg, sessions, chars, world, app.log, release);
   /* PL-03-06: the suspicious-activity log (gm/watch.ts): it only counts and writes flags for moderators; it never acts */
@@ -103,6 +106,14 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
       await living.boot(realms);
       const twice = await auditGround(world, db);   // MP-02-02: nothing lies on the ground that a character also holds
       if (twice) app.log.error({ items: twice }, 'living world: items found both on the ground and with a character; the ground copies were removed');
+      /* what NPCs hold as itself (docs/server/NPC_CUSTODY.md), whether they may take more or not: the ground's copy of it goes */
+      const custody = new NpcCustody(db, { enabled: cfg.npcCustody });
+      for (const realmId of living.realms.keys()) {
+        const held = await custody.held(realmId); if (!Object.keys(held.holds).length) continue;
+        const a = await custody.audit(living.fenceFor(realmId)!); world.forgetGroundItems(new Set(a.ground)); world.npcs.load(realmId, held);
+        if (a.ground.length || a.character.length) app.log.error({ realm: realmId, ...a }, 'items an NPC holds were found elsewhere too: the ground copies were removed; those also with a character were left for a person to decide');
+      }
+      gateway.attachCustody(custody);
       /* MP-02-04: each realm's journal opens once (the gold that existed before it) and its ground is reconciled with what was
          restored, before anyone joins */
       for (const realmId of living.realms.keys()) {

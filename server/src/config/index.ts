@@ -23,6 +23,7 @@ export interface Config {
   sessionTtlMs: number; sessionIdleMs: number; recoveryTtlMs: number; reauthWindowMs: number; providerRecheckMs: number; providerGraceMs: number;
   oauth: { google: boolean; apple: boolean; discord: boolean };
   captcha: CaptchaConfig | null;   // TURNSTILE_SITE_KEY + TURNSTILE_SECRET_KEY: optional Cloudflare Turnstile on email sign-up/sign-in/reset (auth/captcha.ts)
+  roadAftermath: boolean;   // ROAD_AFTERMATH: a robbery on the cart road leaves a scene and tracks (server/src/world/aftermath.ts)
   onlineOnly: boolean;   // ONLINE_ONLY (owner, 2026-12-16): the page this realm serves offers no single-player game
   characterPurgeDays: number;
   serveGame: boolean; repoRoot: string;
@@ -39,9 +40,12 @@ export interface Config {
      world, attackable, unless it rested safely (an inn out of combat, its own secure camp). 0 turns the rule off (only the short
      reconnect grace; sign-outs leave at once; another character of the account takes over): the server test suites use that */
   logoutLingerMs: number;
+  tickStallExitMs: number;   // PL-03-02: stalled-tick watchdog, 0 = off
   shutdownGraceMs: number;
   startTown: string | null;   // every new character's town (owner, 2026-12-17: Abeerdoom); null only for the test suites, whose fixtures start where they say
-  creatures: boolean;
+  creatures: boolean; busyRespawn: boolean;
+  npcCustody: boolean;   // NPC_CUSTODY: NPCs keep people's things as themselves (docs/server/NPC_CUSTODY.md); off by default
+  roadRescue: boolean;   // ROAD_RESCUE: beasts and brigands can beat down the people on the roads, and a bandage helps them up (server/src/world/rescue.ts)
   hearthwake: 'auto' | 'on' | 'off';   // the Hearthwake winter event at start (shared/hearthwake.js): auto follows the calendar; a GM can change it live
   gm: { hash: GmHash | null; accounts: Set<string> | null; roles: Map<string, GmRole>; sessionMs: number; loginPerWindow: number; adminFreshMs: number; requireMfa: boolean };   // Game Master (v0.44): off unless GM_PASSWORD_HASH is set
   /* PL-03-06 (gm/watch.ts): the suspicious-activity limits (SUSPICION_THRESHOLDS, a host secret; secret false = the public
@@ -118,6 +122,7 @@ export function loadConfig(e: NodeJS.ProcessEnv = process.env): Config {
     oauth: { google: bool(e.OAUTH_GOOGLE_ENABLED, false), apple: bool(e.OAUTH_APPLE_ENABLED, false), discord: bool(e.OAUTH_DISCORD_ENABLED, false) },
     captcha: captchaConfig(e),   // anticheat audit 2026-12-18: off unless both Turnstile keys are set
     onlineOnly: bool(e.ONLINE_ONLY, false),
+    roadAftermath: bool(e.ROAD_AFTERMATH, false),
     characterPurgeDays: num(e.CHARACTER_PURGE_DAYS, 7, 0, 90, 'CHARACTER_PURGE_DAYS'),
     serveGame: bool(e.SERVE_GAME, true), repoRoot: findRepoRoot(),
     /* a hop count is the safe setting behind one proxy that appends the client's address (Fly.io): `true` trusts the
@@ -133,10 +138,14 @@ export function loadConfig(e: NodeJS.ProcessEnv = process.env): Config {
     viewRadius: num(e.WORLD_VIEW_RADIUS, 40, 2, 200, 'WORLD_VIEW_RADIUS'),
     admission: { perAccount: num(e.WS_MAX_PER_ACCOUNT, 3, 1, 100, 'WS_MAX_PER_ACCOUNT'), perIp: num(e.WS_MAX_PER_IP, 30, 1, 100000, 'WS_MAX_PER_IP'),
       total: num(e.WS_MAX_CONNECTIONS, 2000, 1, 1000000, 'WS_MAX_CONNECTIONS'), helloMs: num(e.WS_HELLO_SECONDS, 10, 1, 300, 'WS_HELLO_SECONDS') * 1000 },
+    tickStallExitMs: num(e.TICK_STALL_EXIT_SECONDS, env === 'test' ? 0 : 60, 0, 3600, 'TICK_STALL_EXIT_SECONDS') * 1000,   // PL-03-02 watchdog (ops/watchdog.ts); 0 = off
     logoutLingerMs: num(e.LOGOUT_LINGER_SECONDS, 300, 0, 3600, 'LOGOUT_LINGER_SECONDS') * 1000,
     shutdownGraceMs: num(e.SHUTDOWN_GRACE_SECONDS, 25, 1, 3600, 'SHUTDOWN_GRACE_SECONDS') * 1000,   // keep under the host's kill_timeout (30 s on Fly)
     startTown: (() => { const v = (e.START_TOWN || 'abeerdoom').toLowerCase(); if (v === 'chosen') { if (env !== 'test') throw new Error('START_TOWN=chosen is for the test suites only'); return null; } if (v !== 'abeerdoom') throw new Error('START_TOWN must be abeerdoom'); return v; })(),
+    roadRescue: bool(e.ROAD_RESCUE, false),
     hearthwake: (() => { const v = (e.HEARTHWAKE || 'auto').toLowerCase(); if (v !== 'auto' && v !== 'on' && v !== 'off') throw new Error('HEARTHWAKE must be auto, on or off'); return v as 'auto' | 'on' | 'off'; })(),
+    busyRespawn: bool(e.BUSY_RESPAWN, false),   // PL-07-01: creatures come back sooner where many hunt (world/respawn.ts); off until the owner says so
+    npcCustody: bool(e.NPC_CUSTODY, false),
     creatures: bool(e.WORLD_CREATURES, true),   // Server Creatures v1: the world's wildlife and monsters (off only for diagnosis)
     rateLimit: { globalPerMin: num(e.RATE_LIMIT_PER_MINUTE, 300, 10, 100000, 'RATE_LIMIT_PER_MINUTE'), authPerMin: num(e.AUTH_RATE_LIMIT_PER_MINUTE, 10, 1, 10000, 'AUTH_RATE_LIMIT_PER_MINUTE') },
     gm: { hash: gmHash, accounts: gmIds.length ? new Set(gmIds) : null, roles: gmRoles,

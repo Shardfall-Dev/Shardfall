@@ -71,7 +71,7 @@ test('a completed trade is one transaction: both characters, one journal row, co
   await combat(a.w, 'saved', 'trade', ma); await combat(b.w, 'saved', 'trade', mb);
   assert.equal(await units(a.ch.id, 'gold'), ga0 - 20 + 5); assert.equal(await units(b.ch.id, 'gold'), gb0 + 20 - 5);
   assert.equal(await units(a.ch.id, 'bandage'), ba0 - 2); assert.equal(await units(b.ch.id, 'bandage'), bb0 + 2);
-  const j = (await srv.db.query(`select op, actor, gold, moves, items from game.econ_journal where op = 'trade' and actor = $1`, [a.ch.id])).rows;
+  const j = (await srv.db.query(`select op, actor, gold, moves, items from game.econ_log where op = 'trade' and actor = $1`, [a.ch.id])).rows;
   assert.equal(j.length, 1); assert.equal(Number(j[0].gold), 0); assert.deepEqual(j[0].moves, { [a.ch.id]: -15, [b.ch.id]: 15 });
   assert.ok(j[0].items.some((m: any) => m.def === 'bandage' && m.qty === 2 && m.from === a.ch.id && m.to === b.ch.id));
   /* no id in two places */

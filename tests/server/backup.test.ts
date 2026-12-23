@@ -12,7 +12,7 @@ import path = require('node:path');
 import crypto = require('node:crypto');
 import pg = require('pg');
 import { startServer, creation, WsClient, Client, ADMIN_DB, sleep, type TestServer } from './helpers';
-import { backup, verify, restore, status, type Target } from '../../server/src/ops/backup';
+import { backup, verify, restore, status, fingerprint, digestSql, type Target } from '../../server/src/ops/backup';
 import { auditSupply } from '../../server/src/world/ledger';
 
 const RT = '/api/realms/anniabreen/characters', REALM = 'anniabreen';
@@ -138,4 +138,28 @@ test('a newer pg_restore than the server: settings the server does not know are 
     const r = await restore(dir, dst);
     assert.deepEqual(r.diffs, [], 'restored identical through the newer client');
   } finally { if (prev === undefined) delete process.env.PG_RESTORE; else process.env.PG_RESTORE = prev; }
+});
+
+test('PL-07-01: a table\'s digest never holds the whole table as one value, names any change, and backups of format 1 still restore', async () => {
+  const c = new pg.Client({ connectionString: srv.dbUrl }); await c.connect();
+  try {
+    /* the digest: the same rows in any order give the same one; a changed, a missing and a doubled row each give another */
+    await c.query(`create temp table t1 as select i as id, 'row ' || i as v from generate_series(1, 9000) i`);
+    await c.query(`create temp table t2 as select * from t1 order by md5(id::text)`);
+    const of = async (t: string) => (await c.query(digestSql(t, 'shardfall-backup/2'))).rows[0], a = await of('t1');
+    assert.equal(Number(a.n), 9000); assert.deepEqual(await of('t2'), a, 'the order rows are stored in does not matter');
+    await c.query(`update t2 set v = 'row x' where id = 77`); const changed = await of('t2'); assert.equal(changed.n, a.n); assert.notEqual(changed.h, a.h);
+    await c.query(`delete from t2 where id = 77`); assert.notEqual((await of('t2')).h, a.h);
+    await c.query(`insert into t2 values (77, 'row 77'), (78, 'row 78')`); assert.notEqual((await of('t2')).h, a.h, 'a doubled row');
+    await c.query('truncate t2'); assert.equal(Number((await of('t2')).n), 0, 'an empty table has a digest too');
+  } finally { await c.end(); }
+  /* a backup written before this: its manifest holds the old digests (taken here from the restored data), and it restores the same */
+  const first = await emptyDb(); assert.deepEqual((await restore(dir, first)).diffs, []);
+  const old = path.join(tmp, 'format1'); fs.cpSync(dir, old, { recursive: true });
+  const m = JSON.parse(fs.readFileSync(path.join(old, 'manifest.json'), 'utf8')), r = new pg.Client({ connectionString: first.url }); await r.connect();
+  try { await r.query(`set timezone = 'UTC'`); const was = await fingerprint(r, 'shardfall-backup/1'); for (const k of Object.keys(m.fingerprint.tables)) if (m.fingerprint.tables[k].md5 !== null) { if (was.tables[k].rows) assert.notEqual(m.fingerprint.tables[k].md5, was.tables[k].md5); m.fingerprint.tables[k] = was.tables[k]; } } finally { await r.end(); }
+  m.format = 'shardfall-backup/1'; fs.writeFileSync(path.join(old, 'manifest.json'), JSON.stringify(m));
+  assert.deepEqual((await restore(old, await emptyDb())).diffs, [], 'compared the way it was written');
+  m.format = 'shardfall-backup/9'; fs.writeFileSync(path.join(old, 'manifest.json'), JSON.stringify(m));
+  await assert.rejects(verify(old), /format shardfall-backup\/9/);
 });

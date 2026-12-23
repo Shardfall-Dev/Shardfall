@@ -142,7 +142,8 @@ export class Raids {
       const g = home ? (m.i > 0 ? { x: path[Math.min(m.i, path.length) - 1][0], y: path[Math.min(m.i, path.length) - 1][1] } : m.home) : (m.i < path.length ? { x: path[m.i][0], y: path[m.i][1] } : m.post);
       const dd = Math.hypot(g.x - c.s.x, g.y - c.s.y); if (m.walk < dd) return;
       m.walk -= dd; if (!p.setDown(c, g.x, g.y)) { m.walk = 0; }
-      if (home) { if (m.i > 0) m.i--; else return; } else { if (m.i < path.length) m.i++; else return; }
+      if (home ? m.i > 0 : m.i < path.length) { m.i += home ? -1 : 1; continue; }
+      m.walk = 0; return;   // there: the time it lies in wait is no head start for the way home (it used to be home again at once)
     }
   }
   private takeShare(m: Member) {

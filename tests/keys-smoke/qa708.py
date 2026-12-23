@@ -7,13 +7,23 @@
 #   QA-21 How to play gives the real spell hold (SF.MAGERY.HOLD) and the player's own keys; a held spell outlasts 3 s.
 #   QA-22 a fresh Blacksmith is told their skills rise by work (Greta Delve, Tobias Ironhand), the arms teacher only as optional;
 #         a Mage and a Swordsman keep their teacher hints.
-# usage: python3 tests/keys-smoke/qa708.py Shardfall_vX.html [/path/to/chrome] [--shots DIR]
-import sys, os, json
+# usage: python3 tests/keys-smoke/qa708.py [Shardfall_vX.html [/path/to/chrome]] [--shots DIR]
+import sys, os, json, re
+from pathlib import Path
 from playwright.sync_api import sync_playwright
 args = [a for a in sys.argv[1:] if not a.startswith('--')]
 shots = sys.argv[sys.argv.index('--shots') + 1] if '--shots' in sys.argv else None
 if shots and shots in args: args.remove(shots)
-f = os.path.abspath(args[0] if args else 'Shardfall_v0.321.html'); chrome = args[1] if len(args) > 1 else os.environ.get('CHROME', '/usr/bin/google-chrome')
+if args:
+    f = os.path.abspath(args[0])
+else:
+    # Match check-build.py's numeric version order, even when run outside the repo root.
+    root = Path(__file__).resolve().parents[2]
+    builds = [p for p in root.glob('Shardfall_v*.html') if re.fullmatch(r'Shardfall_v\d+(?:\.\d+)+\.html', p.name)]
+    if not builds:
+        sys.exit('No Shardfall build found. Pass the game HTML path explicitly.')
+    f = str(max(builds, key=lambda p: tuple(map(int, re.findall(r'\d+', p.name)))))
+chrome = args[1] if len(args) > 1 else os.environ.get('CHROME', '/usr/bin/google-chrome')
 fails, errs = [], []
 def check(ok, msg, got=None):
     print(('ok   ' if ok else 'FAIL ') + msg + ('' if ok or got is None else '  (got ' + json.dumps(got, default=str)[:400] + ')'))

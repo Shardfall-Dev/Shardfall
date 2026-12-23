@@ -66,8 +66,9 @@ with sync_playwright() as p:
   check(r and r['deep'] and r['shore'] and r['shallow'] is False, 'a wreck lies in deep water with ground an angler can stand on within reach', r)
   spot, shore = r['spot'], r['shore']
   r = J("""([spot, shore]) => { const S = __SF, P = S.P; P.x = shore.x + .5; P.y = shore.y + .5; P.skills.fishing.v = 1000; P.pack.items.push(S.SF.newItem('rod', 1));
-    const n = { kind: 'node', x: spot.x, y: spot.y, t: S.T.WA, skill: 'fishing', name: 'fishing water' }; P.sel = n; S.startGather(n); const label = P.task && P.task.label;
-    for (let i = 0; i < 300; i++) S.update(.05); const ids = new Set(P.pack.items.map(i => i.id));
+    const n = { kind: 'node', x: spot.x, y: spot.y, t: S.T.WA, skill: 'fishing', name: 'fishing water' }; P.sel = n; const DS = SF_DEEPSEA.SERPENT, was = DS.chance; DS.chance = 0;   // a serpent on the first bite (2 %) ends the fishing before any fish: it has its own checks below
+    S.startGather(n); const label = P.task && P.task.label;
+    for (let i = 0; i < 300; i++) S.update(.05); DS.chance = was; const ids = new Set(P.pack.items.map(i => i.id));
     return { label, deepFish: ['seacod', 'silverjack', 'blackeel', 'crownscale', 'sosnote'].filter(id => ids.has(id)), perch: ids.has('fish') }; }""", [spot, shore])
   check(r['label'] == 'Deep-sea fishing' and r['deepFish'] and not r['perch'], 'a cast into deep water is Deep-sea fishing and lands deep-sea fish, not brine perch', r)
   r = J("""([spot, shore]) => { const S = __SF, D = __DS, P = S.P, ids = ['seacod', 'silverjack', 'blackeel', 'crownscale', 'sosnote'], cnt = () => Object.fromEntries(ids.map(id => [id, P.pack.items.filter(i => i.id === id).reduce((a, i) => a + (i.qty || 1), 0)]));

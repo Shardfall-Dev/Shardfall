@@ -70,6 +70,8 @@ export interface Remains {
   oneSent?: string;
   /* MP-05-04b: a creature's remains already carved (game.js c.skinned): saved with the ground (row sk) */
   carved?: boolean;
+  /* the ids on an NPC's body that it held for others and never owned (npchold.ts): saved with the ground (row kp) */
+  kept?: string[];
   /* the Greenhand loot rules (shared/greenhand.js lootRefusal): the character whose kill it is (kc), whether they were a Greenhand
      then (kg), and the world second it fell (at). Not saved: after a restart the kill is anyone's, as the wild's */
   kc?: string; kg?: boolean; at?: number;

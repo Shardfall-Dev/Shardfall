@@ -45,6 +45,8 @@ import { ITEMS, stamp, allItems, findSid, inventoryOf, publicItem, shownItem, ro
 import { Purses, PURSES } from './purses';   // D-03
 import { Market } from './market';   // MP-04-01
 import { buy, buyDeed, isDeedBuy, sell, sellPrice, deposit, depositGold, depositWorn, withdraw, writeNote, cashNote, stockOf, offersFor, lessonsFor, train, repairAt, type EconomyData, type Post, type Keeper, type Result } from './economy';
+import { NpcHold } from './npchold';
+import { UUID } from './ground';
 import { GROUND, goldOf, goldIn, itemMoves, type Ledger, type ItemMove, type Category } from './ledger';
 import { COAT, refuseCoat, coat, bladeVenom, type CoatTask } from './venom';
 import { GATHER, EXHAUSTED, isBankDry, Nodes, spotAt, reachOf, refuseStart, refuseSurvey, resolve, survey, type ResourceData, type Spot, type Outcome, type SeaCtx, type DeepNews } from './gather';
@@ -71,6 +73,7 @@ import type { Ignored } from './ignore';   // MP-08a
 import HS = require('../../../shared/housing');   // MP-08h-02, player housing
 import { HOUSING, applyHouses, footDistance, houseFromRow, houseAtPoint, listRef, newHouseKeyId, thingFromRow, type House, type HouseStore, type HousingMask, type HouseThing, type HouseItemWrite } from './housing';
 import { ignores as ignoresOf } from './ignore';   // MP-08b: an ignored player's party invitation is dropped silently
+import { Rescue, RESCUE, type Hurt, type RescueHost } from './rescue';   // ROAD_RESCUE: the passers-by can be hurt and helped
 import { Escorts, escortPayload, type Journey } from './escort';   // UOR-1d: escort travellers
 import { GmEvents, type GmEvent, type GmEventsHost } from './gmevents';   // SBX-8: Game Master live events
 import { Altars, type AltarHost } from './altars';   // SBX-10: blood altars
@@ -127,6 +130,7 @@ import * as HERALD from './herald';   // SBX-7: herald adverts at the town crier
 import type { RoadHost, RoadChar } from './roadlife';   // Living World part 2
 import type { Adv, AdvHost, Adventurers, FoeView, PreyView, BodyView } from './adventurers';   // MP-04-04d; MP-04-04e part 3
 import { Raids, type FightRow } from './raids';   // MP-04-01c
+import { Aftermath, type Watcher as SceneWatcher } from './aftermath';   // what a robbery leaves on the cart road
 import { Watch, WATCH, GUARD_FIGHTER, GUARD_CLOSE, townAt, guardPayload, type Guard, type Offender, type Beast, type WatchHost, type RouteSearch } from './watch';   // MP-04-03, the town watch (the PvP law, part 2)
 import { TRADE, sideOf, otherOf, offerable, fingerprint, offerView, recheck as tradeRecheck, takeOut, putIn, packGold, type Trade as PlayerTrade, type Side as TradeSide, PET_TRADE_LINES, petOfferRefusal, petsAfter, HOUSE_TRADE_LINES, houseFingerprint, type HouseTradeView } from './trade';   // MP-08h-06: a house through the window   // UOR-3g: pets through the window   // MP-06-02
 import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, flaskDamage, type UseState, type Flask } from './use';
@@ -249,7 +253,7 @@ interface CommandSnapshot {
   settling: Map<string, { by: string; at: number }>; taken: Map<number, Taken>; drops: number[]; hadDrops: boolean; ledger: ReturnType<Ledger['mark']> | null;
   docking: Map<string, { by: string; at: number; r: Remains }>;   // UOR-6
 }
-export interface CreatureOpts { data: PopulationData; sim: SimApi; clock: Clock; seed?: number }
+export interface CreatureOpts { data: PopulationData; sim: SimApi; clock: Clock; seed?: number; busyRespawn?: boolean }
 
 /* STILL_MARGIN (ground piles, 2026-12-19): a body that never moves (a pile, a corpse; not a ship) leaves a viewer only this far past
    the view radius, not LEAVE_MARGIN: a walker going to and fro at the edge of a square of piles was told each of them again and again.
@@ -288,6 +292,8 @@ export const ENTER_PER_TICK = 40;
 export const GH_TICKS = 20;   // the Greenhand clock: a second of play, counted while the character is in the world and connected
 export const PULSE_TICKS = 100;   // the world pulse: every 5 s (docs/server/LIVING_WORLD.md, rule 4)
 export const KEEN_TICKS = 20;   // the keen hour's play clock advances every second (SK.POWER)
+/* the creatures and characters of a grid cell nobody stands in (World.kindsOf) */
+const NO_KINDS: { c: Creature[]; p: Actor[] } = { c: [], p: [] };
 /* what a realm keeps besides its systems: the stable actor id counter (SIM.newIds) */
 export interface RealmCore { ids: SimIds }
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
@@ -296,7 +302,10 @@ const r3 = (v: number) => Math.round(v * 1000) / 1000;
    for a number m / 1000 with m whole and small, those digits are m's own with the point put back and the trailing zeros dropped (no
    other string of as few digits reads back as it). Anything else (not finite, larger, more decimals) is left to JSON.stringify.
    tests/server/unit/crowd.test.ts checks it against JSON.stringify. */
+/* 2026-12-23: from 0 to under 4096 (every place on the map, every pace) the two parts are looked up, not written afresh */
+const WHOLE = Array.from({ length: 4096 }, (_, i) => String(i)), PART = Array.from({ length: 1000 }, (_, i) => i ? JSON.stringify(i / 1000).slice(1) : '');
 export function numText(v: number): string {
+  const n = Math.round(v * 1000); if (n >= 0 && n < 4096000 && n / 1000 === v) { const w = Math.floor(n / 1000), p = n - w * 1000; return p === 0 ? WHOLE[w] : WHOLE[w] + PART[p]; }
   if (Number.isInteger(v)) return v > -1e15 && v < 1e15 ? (v === 0 ? '0' : '' + v) : JSON.stringify(v);
   if (!(v > -1e9 && v < 1e9)) return JSON.stringify(v);
   const m = Math.round(v * 1000); if (m / 1000 !== v) return JSON.stringify(v);
@@ -323,6 +332,7 @@ function selfChanged(v: Actor, s: SelfView): boolean {
 const same = (a: unknown, b: unknown) => a === b || (a !== a && b !== b);
 /* a move row [nid, x, y, sect, speed] as JSON.stringify writes it */
 export function rowText(row: number[]): string {
+  if (row.length === 5 && typeof row[3] === 'number') return '[' + numText(row[0]) + ',' + numText(row[1]) + ',' + numText(row[2]) + ',' + numText(row[3]) + ',' + numText(row[4]) + ']';
   let t = '['; for (let i = 0; i < row.length; i++) { const v = row[i]; t += (i ? ',' : '') + (typeof v === 'number' ? numText(v) : JSON.stringify(v) ?? 'null'); }
   return t + ']';
 }
@@ -398,22 +408,24 @@ export class Known {
 interface CellView { g: Set<Body>; key: number; ver: number; mv: number[]; nmv: number; tick: number; n: number; body: Body[]; slot: number[]; nid: number[]; x: number[]; y: number[]; realm: string[]; moved: boolean[]; row: (number[] | undefined)[];
   text: string[];   // text[i]: row[i] as JSON text, made with the row (tick cost, 2026-12-18: MOVES_TEXT)
   /* tick cost (200 players, 2026-12-18, fillView): every body of the cell (hidden ones too) in the grid set's order, with what cannot
-     change while it stays in the cell (its nid, its grid slot, whether its kind can hide), read again from the set only when a body
+     change while it stays in the cell (its nid, its grid slot, its kind: HK), read again from the set only when a body
      came or went (memOk false: cellChanged). A cell's bodies are of many shapes, and each field read from them is a slow lookup */
-  mem: Body[]; memNid: number[]; memSlot: number[]; memHk: boolean[]; memOk: boolean;
+  mem: Body[]; memNid: number[]; memSlot: number[]; memHk: number[]; memOk: boolean;
   /* ver: a number new whenever the cell's bodies in view change (one comes, goes, hides or shows: place, unplace, fillView), unique
      across cells; mv[0..nmv): the indexes of the bodies that moved this tick, in order (Known.sVer) */
   x0: number; x1: number; y0: number; y1: number; realm1: string | null;
   /* ground piles at 200 players (2026-12-19): the cell's still bodies (remains that are not ships: piles, creature loot, bodies) come
      first, at 0..ns, written when the cell's bodies change and not again each tick (they never move); sver: new whenever that set
-     changes (unique across cells, from viewVer); snid/sslot: their nids and slots then; s*: their box and realm (srealm1, smixed) */
-  ns: number; sver: number; snid: number[]; sslot: number[]; rank: number[]; memRank: number[]; sx0: number; sx1: number; sy0: number; sy1: number; srealm1: string | null; smixed: boolean }   // realm1: the realm of every body of the cell, null when they differ (or none)
+     changes (unique across cells, from viewVer); laid: the snapshot holds every body of mem at its own place (none was hidden), so while
+     nobody comes or goes only places and movers are new (fillView); snid/sslot: their nids and slots then; s*: their box and realm (srealm1, smixed) */
+  ns: number; sver: number; snid: number[]; sslot: number[]; rank: number[]; memRank: number[]; laid: boolean; sx0: number; sx1: number; sy0: number; sy1: number; srealm1: string | null; smixed: boolean }   // realm1: the realm of every body of the cell, null when they differ (or none)
 /* tick cost (200 players, 2026-12-18): a viewer's state is written as text by the gateway (encodeState), and in a crowd most of that
-   text is its move rows. The interest scan joins each viewer's rows as text while it collects them (every row is turned into text
-   once a tick, with the row) and leaves the joined text here for the state it is about to hand to the sink, so encodeState writes
-   it in one piece instead of looking up every row's text again. A single slot: the sink is called at once, and moves is the array
-   it belongs to (anything else, or a moves array changed since, is written row by row as before). */
-export const MOVES_TEXT: { moves: unknown; n: number; text: string } = { moves: null, n: 0, text: '' };
+   text is its move rows. The interest scan collects each viewer's rows as text beside the rows (every row is turned into text once a
+   tick, with the row) and leaves the texts here for the state it is about to hand to the sink, so the gateway joins them instead of
+   looking up every row's text again; it may keep them with a state it holds back (2026-12-23, Gateway.send). A single slot: the sink
+   is called at once, and moves is the array the texts belong to, one each (anything else, or a moves array changed since, is written
+   row by row). */
+export const MOVES_TEXT: { moves: unknown; text: string[] | null } = { moves: null, text: null };
 
 /* a viewer cell's square of grid cells (World.hood) and the versions of the regions it lies over when it was found */
 interface Hood { cells: CellView[]; keys: number[]; rk: number[]; ver: number[]; gen: number }   // keys: the cells' keys (ascending); gen: World.gridGen when last found good
@@ -437,12 +449,25 @@ export class World {
   private bleedingPc = new Set<Actor>();   // the PvP law, part 3b: characters with a weapon proc's bleed running or a Concussion's mana cap
   private venomed = new Set<Creature>();   // MP-05-06b: creatures under Inflict Poison, ticked by venomStep
   private grid = new Map<number, Set<Body>>();
+  /* tick cost (200 players, 2026-12-23): the creatures and the characters of a grid cell, each in the grid set's order, gathered at the
+     first look and dropped when a body comes into or leaves the cell (cellChanged). Most looks are for one kind among a cell full of
+     townsfolk, piles and the rest (a creature's push apart, its look for characters, the list of creatures to step). A list is never
+     changed once made, only replaced: a walk over one leaves out a body taken off the cell on the way, as a walk of the set does */
+  private kinds: ({ c: Creature[]; p: Actor[] } | undefined)[] = [];   // by the cell's place on the map (cellAt); a cell off the map is gathered at every look
+  private cellAt(gx: number, gy: number) { const m = this.marks || this.cellMarks(), ix = gx + MARK_PAD, iy = gy + MARK_PAD; return ix >= 0 && iy >= 0 && ix < m.cols && iy < m.rows ? iy * m.cols + ix : -1; }
+  private kindsOf(gx: number, gy: number, i: number) {
+    if (i >= 0) { const k = this.kinds[i]; if (k !== undefined) return k; }
+    const g = this.grid.get(gy * 4096 + gx); let k = NO_KINDS;
+    if (g !== undefined) { k = { c: [], p: [] }; for (const o of g) if (o.kind === 'creature') k.c.push(o as Creature); else if (o.kind === 'player') k.p.push(o as Actor); }
+    if (i >= 0) this.kinds[i] = k;
+    return k;
+  }
   /* tick cost (200 players): activeCreatures' marks, one per grid cell of the map and a margin (MARK_PAD cells), so that a cell is
      taken once without a set lookup; gen is the call's number (a cell marked with it is taken) */
   private marks: { at: Int32Array; gen: number; cols: number; rows: number } | null = null;
   private cellMarks() {
     let m = this.marks; const w = this.terrain ? this.terrain.world : null;
-    if (!m) { const cols = Math.ceil((w ? w.W : 0) / CELL) + 2 * MARK_PAD, rows = Math.ceil((w ? w.H : 0) / CELL) + 2 * MARK_PAD; m = this.marks = { at: new Int32Array(cols * rows), gen: 0, cols, rows }; }
+    if (!m) { const cols = Math.ceil((w ? w.W : 0) / CELL) + 2 * MARK_PAD, rows = Math.ceil((w ? w.H : 0) / CELL) + 2 * MARK_PAD; m = this.marks = { at: new Int32Array(cols * rows), gen: 0, cols, rows }; this.kinds = new Array(cols * rows).fill(undefined); }
     if (++m.gen >= 0x3fffffff) { m.at.fill(0); m.gen = 1; }
     return m;
   }
@@ -564,6 +589,15 @@ export class World {
      taker's write lost it: neither with the taker nor on the ground. Cleared by settledUpTo like settling. */
   readonly taken = new Map<number, Taken>();
   private takenSeq = 0;
+  /* what NPCs hold of people's things (npchold.ts, docs/server/NPC_CUSTODY.md) */
+  readonly npcs = new NpcHold({ SF: () => this.SF, person: o => !!o && UUID.test(o), changed: r => this.remainsChanged(r), lying: r => this.remains.get(r.nid) === r,
+    rights: r => { const o = r.owner ? this.actors.get(r.owner) : undefined; return { now: this.now, guarded: this.outlawGuarded(r.realmId, r.s.x, r.s.y), diedAt: r.at ?? -1e9, noto: r.noto, ownerGreenhand: !!o && GH.active(o.gh), killer: r.kc ?? null, killerGreenhand: !!r.kg }; },
+    taking: (key, r, it) => this.tookInTransit(key, r, it, it.qty), settling: (key, items) => this.inTransit(key, items), settled: key => this.settledUpTo(key, Infinity),
+    lost: (r, it) => { if (this.ledger) this.ledger.ground(r.realmId, { op: 'decay', category: 'decay', gold: 0, moves: {}, items: itemMoves([it], r.id), detail: { remains: r.id, kind: r.owner ? 'body' : 'corpse' } }); },
+    log: (msg, extra) => this.onNpcRefused(msg, extra) });
+  onNpcRefused: (msg: string, extra: Record<string, unknown>) => void = () => {};
+  /* the ids this character has off the ground and not written yet (saveItems: none of them may be an NPC's) */
+  takenSids(characterId: string) { const out: string[] = []; for (const t of this.taken.values()) if (t.by === characterId) out.push(t.item.sid); return out; }
   private trackTransit = false;
   private markSeq = 0;
   dropsBy = new Map<string, number[]>();   // MP-02-03 follow-up of MP-02-02: when each character's recent drops were made
@@ -648,6 +682,13 @@ export class World {
         for (const o of g) if (o.realmId === realmId && (o.s.x - x) ** 2 + (o.s.y - y) ** 2 <= r2) fn(o);
       }
     };
+    const eachOf = (creatures: boolean, realmId: string, x: number, y: number, r: number, fn: (b: any) => void) => {   // each, for one kind of body (kindsOf)
+      const r2 = r * r, x0 = Math.floor((x - r) / CELL), x1 = Math.floor((x + r) / CELL), y0 = Math.floor((y - r) / CELL), y1 = Math.floor((y + r) / CELL);
+      for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) {
+        const key = gy * 4096 + gx, k = this.kindsOf(gx, gy, this.cellAt(gx, gy)), l: (Creature | Actor)[] = creatures ? k.c : k.p;
+        for (let i = 0; i < l.length; i++) { const o = l[i], s = o.s, dx = s.x - x, dy = s.y - y; if (dx * dx + dy * dy <= r2 && o.realmId === realmId && o.cell === key) fn(o); }
+      }
+    };
     this.host = {
       nextNid: () => this.nextNid++,
       rareHue: (type, d, rng) => RH.roll(this.SF, type, d, rng),   // owner 12-19: a respawn's rare coat
@@ -656,22 +697,21 @@ export class World {
       petMaxHp: (type, q, gr) => this.SF ? this.SF.SK.petMaxHp(this.creatureOpts!.data.species[type], q, gr) : this.creatureOpts!.data.species[type].hp + ((gr && gr.h) || 0),
       place: c => this.place(c),
       unplace: c => this.unplace(c),
-      playersNear: (realm, x, y, r, fn) => each(realm, x, y, r, b => { if (b.kind === 'player') fn(b); }),
+      playersNear: (realm, x, y, r, fn) => eachOf(false, realm, x, y, r, fn),
       greenhand: p => this.isGreenhand(p), greenhandNote: (c, p) => this.greenhandNote(c, p),   // the Greenhand standing (shared/greenhand.js)
       playerByNid: nid => { const a = this.byNid.get(nid); if (a && a.kind === 'player') return a; const pc = this.petLive.get(nid); return pc && !pc.dead ? pc as unknown as PlayerView : null; },   // MP-05-07: a creature a pet struck goes for the pet
-      creaturesNear: (realm, x, y, r, fn) => each(realm, x, y, r, b => { if (b.kind === 'creature') fn(b); }),
+      creaturesNear: (realm, x, y, r, fn) => eachOf(true, realm, x, y, r, fn),
       bodiesNear: (realm, x, y, r, fn) => each(realm, x, y, r, fn as (b: Body) => void),   // 2026-12-14: crowd steering (townsfolk.ts crowdDir)
       activeCreatures: (realm, r, fn) => {   // every creature in a grid cell within r of one of the realm's characters, once
         /* tick cost (200 players): characters standing in the same grid cell add the same square of cells, so a cell already
            walked from is skipped (the same cells in the same order: the creatures step in the same order as before) */
-        const span = Math.ceil(r / CELL), cells: number[] = [], from = new Set<number>(), mark = this.cellMarks(), M = mark.at, gen = mark.gen, cols = mark.cols, rows = mark.rows, extra = new Set<number>();
+        const span = Math.ceil(r / CELL), list: Creature[] = [], from = new Set<number>(), mark = this.cellMarks(), M = mark.at, gen = mark.gen, cols = mark.cols, rows = mark.rows, extra = new Set<number>();
         for (const a of this.actors.values()) { if (a.realmId !== realm) continue; const cx = Math.floor(a.s.x / CELL), cy = Math.floor(a.s.y / CELL), ck = cy * 4096 + cx; if (from.has(ck)) continue; from.add(ck);
           for (let gy = cy - span; gy <= cy + span; gy++) for (let gx = cx - span; gx <= cx + span; gx++) {   // each cell once, in the order first reached (a mark per cell of the map; a cell off the map in a set)
             const k = gy * 4096 + gx, ix = gx + MARK_PAD, iy = gy + MARK_PAD;
-            if (ix >= 0 && iy >= 0 && ix < cols && iy < rows) { const i = iy * cols + ix; if (M[i] !== gen) { M[i] = gen; cells.push(k); } }
-            else if (!extra.has(k)) { extra.add(k); cells.push(k); }
+            if (ix >= 0 && iy >= 0 && ix < cols && iy < rows) { const i = iy * cols + ix; if (M[i] !== gen) { M[i] = gen; const l = this.kindsOf(gx, gy, i).c; for (let j = 0; j < l.length; j++) if (l[j].realmId === realm) list.push(l[j]); } }
+            else if (!extra.has(k)) { extra.add(k); for (const c of this.kindsOf(gx, gy, -1).c) if (c.realmId === realm) list.push(c); }
           } }
-        const list: Creature[] = []; for (const k of cells) { const g = this.grid.get(k); if (g) for (const o of g) if (o.kind === 'creature' && o.realmId === realm) list.push(o); }
         for (const c of list) fn(c);
       },
       actorId: (realm, prefix) => this.coreOf(realm).ids.seq(prefix),
@@ -737,7 +777,7 @@ export class World {
   submit(_cmd: { kind: string; characterId: string; payload: Record<string, unknown> }): boolean { return false; }
 
   /* a body came into or left a grid cell: the cell's snapshot takes a new version (Known.sVer) */
-  private cellChanged(key: number) { const cv = this.cellViews.get(key); if (cv) { cv.ver = ++this.viewVer; cv.memOk = false; cv.mem.length = 0; } }
+  private cellChanged(key: number) { const gy = Math.floor((key + 2048) / 4096), i = this.cellAt(key - gy * 4096, gy); if (i >= 0) this.kinds[i] = undefined; const cv = this.cellViews.get(key); if (cv) { cv.ver = ++this.viewVer; cv.memOk = false; cv.mem.length = 0; } }
   /* a grid cell was made or emptied: its region's version moves on, so the viewers' squares (hoods) over that region are found again
      at their next look. A cell key is gy * 4096 + gx (cellOf), gx well inside ±2048. gridGen: any cell made or emptied anywhere (a hood
      found good since none was needs no region check) */
@@ -765,7 +805,7 @@ export class World {
   population(realmId: string, fill = true): Population | null {
     if (!this.creatureOpts || !this.terrain) return null;
     let p = this.populations.get(realmId);
-    if (!p) { const o = this.creatureOpts; p = new Population(realmId, Object.assign({}, this.terrain, { world: this.worldOf(realmId) }), o.data, o.sim, o.clock, this.host, o.seed); this.populations.set(realmId, p); if (fill) p.fill(); this.stats.creatures = this.creatureCount(); }
+    if (!p) { const o = this.creatureOpts; p = new Population(realmId, Object.assign({}, this.terrain, { world: this.worldOf(realmId) }), o.data, o.sim, o.clock, this.host, o.seed, o.busyRespawn); this.populations.set(realmId, p); if (fill) p.fill(); this.stats.creatures = this.creatureCount(); }
     return p;
   }
   /* Server Living World: a realm is made when the server boots, not by its first character. fill false leaves the population
@@ -817,9 +857,16 @@ export class World {
     const ab = this.shipAt(o.realmId, o.position, o.ch);   // UOR-6: saved on a deck: back aboard her, or on the nearest land if she is gone
     const p = ab ? ab.at : this.resolvePosition(this.landedPosition(o.realmId, o.position), o.info.town, o.realmId);
     const a: Actor = { kind: 'player', nid: this.nextNid++, characterId: o.characterId, accountId: o.accountId, realmId: o.realmId, info: o.info,
-      s: { x: p.x, y: p.y, sect: p.sect, stam: Math.min(o.stam, o.ctx.stamMax), lastDrain: -99, t: 0 }, ctx: o.ctx, speed: 0, changed: true,
+      s: { x: p.x, y: p.y, sect: p.sect, stam: Math.min(o.stam, o.ctx.stamMax), lastDrain: -99, t: 0, sc: undefined, sl: undefined }, ctx: o.ctx, speed: 0, changed: true,
       inputs: [], lastSeq: -1, credit: 0, acked: -1, viewing: true, known: new Known(), cell: -1, slot: -1, dirty: false, lastSentSelf: null,
-      gh: GH.clean(o.greenhand), ghArmed: null, guide: !!o.guide, ch: this.SF && o.ch ? o.ch : null, hp: 0, mana: o.mana ?? 0, ghost: !!o.ghost, ghostAt: this.now, bound: o.bound ?? null, sw: { t: -1e9, ready: true }, armed: 0, war: false, lastCombat: -99, movedAt: -99, invDirty: false, mg: newCasting() };
+      gh: GH.clean(o.greenhand), ghArmed: null, guide: !!o.guide, ch: this.SF && o.ch ? o.ch : null, hp: 0, mana: o.mana ?? 0, ghost: !!o.ghost, ghostAt: this.now, bound: o.bound ?? null, sw: { t: -1e9, ready: true }, armed: 0, war: false, lastCombat: -99, movedAt: -99, invDirty: false, mg: newCasting(),
+      /* 2026-12-23 (tick cost at 200 players): every field set later on some characters is here from the start, undefined as before, so
+         that all characters share one object shape (as creatures do: Population.born): added one by one, in whatever order each
+         player's hour went, they gave characters many shapes, and every system read them the slow way. A new
+         optional field of Actor goes here too (tests/server/unit/tick-shapes.test.ts) */
+      hidden: undefined, gmHidden: undefined, veil: undefined, noto: undefined, ship: undefined, rootUntil: undefined, pinUntil: undefined, keen: undefined, task: undefined, craft: undefined, pick: undefined, coat: undefined, hiding: undefined, stealing: undefined,
+      wfx: undefined, ccr: undefined, wRef: undefined, quiet: undefined, houseIn: undefined, ghNoted: undefined, hotbar: undefined, locks: undefined, peaceAt: undefined, houseAway: undefined, houseAwayAt: undefined, ignores: undefined, pets: undefined, stabled: undefined,
+      spiritUntil: undefined, snooped: undefined, law: undefined, harm: undefined, report: undefined, bwLog: undefined, bwAddr: undefined };
     if (a.ch) { stamp(this.SF, allItems(a.ch)); CH_AT.set(a.ch, { a, w: this }); }
     if (a.ch) { const mx = this.SF.maxHp(a.ch); a.hp = Math.min(mx, Math.max(a.ghost ? 0 : 1, o.hp ?? mx)); if (a.ghost) { a.hp = 0; a.ctx = Object.assign({}, a.ctx, { ghost: true }); } a.mana = Math.max(0, Math.min(this.SF.maxMana(a.ch), Number.isFinite(a.mana) ? a.mana : 0)); }
     if (ab) a.ship = ab.r.nid;
@@ -965,7 +1012,7 @@ export class World {
       if (this.gmEvents.events.size && this.tick % 20 === 13) this.guard('gmevents', () => this.gmEvents.step());
       if (this.populations.size && this.tick % 20 === 17) this.guard('altars', () => this.altars.step());   // SBX-10: the blood altars' rites, once a second
       if (this.rareSpotsOn && this.SF && this.terrain && this.populations.size && this.tick % (20 * 10) === 151) this.guard('rarespots', () => this.rareSpots.step());   // rare spawns, every SF.RARES.SPAWN.every s
-      if (this.wildCampsOn && this.wildCamps.size && this.tick % 20 === 9) for (const w of this.wildCamps.values()) this.guard('wildcamps', () => w.step());   // random camps, once a second
+      if (this.wildCampsOn && this.populations.size && this.tick % 20 === 9) for (const r of this.populations.keys()) this.guard('wildcamps', () => this.wildCampsOf(r).step());   // random camps, once a second; every realm, a brand-new one too (its first save is not waited for)
       // 1a'''. escort travellers follow their characters; once a second the journeys are looked at (UOR-1d)
       if (this.escorts.journeys.size) this.guard('escort', () => this.escortStep());
       // 1a'''. taming attempts finish (MP-05-07)
@@ -982,6 +1029,7 @@ export class World {
       if (this.keeperRoutines.size) for (const r of this.keeperRoutines.values()) this.guard('keepers', () => r.step(MV.STEP));
       // 1b'. MP-04-01c: raids on the merchant (once a second inside)
       if (this.raids.size) for (const R of this.raids.values()) this.guard('raids', () => R.tick());
+      if (this.aftermathOn && this.tick % 20 === 13) for (const A of this.aftermaths.values()) this.guard('aftermath', () => A.step());   // what a robbery left on the road, once a second
       // 1b''. the town watch goes for greys and reds in its towns (MP-04-03)
       if (this.watches.size && this.SF) for (const w of this.watches.values()) this.guard('watch', () => w.step(MV.STEP));
       if (this.bannerBooks.size && this.SF && this.tick % 2 === 0) this.guard('banner-traps', () => this.trapsStep());   // BW-08b: the sides' traps
@@ -1005,7 +1053,7 @@ export class World {
         const cx = Math.floor(vx / CELL), cy = Math.floor(vy / CELL); const moves: number[][] = []; let kept = 0;
         const fresh: [number, Body, number][] = [];   // in view but not yet announced to this viewer (distance², body, its place in its cell)
         const vslot = v.slot, at = known.slots, atN = at.length; const gone: Body[] = [], goneRank: number[] = [];   // known bodies the scan found beyond the leave radius or in another realm
-        let mt = '';   // the move rows as text, joined (MOVES_TEXT)
+        const mt: string[] = [];   // the move rows as text (MOVES_TEXT)
         const hd = this.hood(cx, cy, span), hood = hd.cells;
         if (known.sHood !== hd) known.rehood(hd, hd.keys);
         const sVer = known.sVer, sCnt = known.sCnt;
@@ -1018,34 +1066,37 @@ export class World {
           /* tick cost (200 players): a cell whose bodies are all in the viewer's realm and whose box lies wholly within the view radius
              needs no realm or radius test per body (each body's distance is at most the box's farthest corner's): only known or new */
           const fx = vx - cv.x0 > cv.x1 - vx ? vx - cv.x0 : cv.x1 - vx, fy = vy - cv.y0 > cv.y1 - vy ? vy - cv.y0 : cv.y1 - vy;
-          if (cv.realm1 === realm && fx * fx + fy * fy <= R2) {
-            /* tick cost (2026-12-18): a cell whose every body this viewer already knew at the cell's present version (Known.sVer):
-               they are all still known and in view, so only its movers are read, in the cell's order, as the loop below would */
-            if (sVer[h] === cv.ver) {
-              kept += sCnt[h]; const mv = cv.mv;
-              for (let j = 0, m = cv.nmv; j < m; j++) { const i = mv[j]; if (slots[i] === vslot) continue; let row = cv.row[i]; if (row === undefined) { row = cv.row[i] = this.moveRow(cv.body[i]); cv.text[i] = rowText(row); } moves.push(row); mt = mt.length ? mt + ',' + cv.text[i] : cv.text[i]; }
-              continue;
-            }
+          const far2 = fx * fx + fy * fy;
+          /* tick cost (2026-12-18): a cell whose every body this viewer already knew at the cell's present version (Known.sVer): they are
+             all still known and in view, so only its movers are read, in the cell's order, as the loops below would. A known body
+             stays until it is past the leave radius, so (2026-12-23) that is the radius the cell's box has to lie in, not the view's */
+          if (sVer[h] === cv.ver && cv.realm1 === realm && far2 <= L2) {
+            kept += sCnt[h]; const mv = cv.mv;
+            for (let j = 0, m = cv.nmv; j < m; j++) { const i = mv[j]; if (slots[i] === vslot) continue; let row = cv.row[i]; if (row === undefined) { row = cv.row[i] = this.moveRow(cv, i); cv.text[i] = rowText(row); } moves.push(row); mt.push(cv.text[i]); }
+            continue;
+          }
+          if (cv.realm1 === realm && far2 <= R2) {
             const f0 = fresh.length; let ck = cv.ns ? this.scanStatic(known, cv, h, vx, vy, realm, R2, LS2, fresh, gone, goneRank) : 0, cf = fresh.length - f0;
             for (let i = cv.ns; i < n; i++) {
               const sl = slots[i]; if (sl === vslot) continue;
-              if (sl < atN && at[sl] === nids[i]) { ck++; if (cv.moved[i]) { let row = cv.row[i]; if (row === undefined) { row = cv.row[i] = this.moveRow(cv.body[i]); cv.text[i] = rowText(row); } moves.push(row); mt = mt.length ? mt + ',' + cv.text[i] : cv.text[i]; } }
+              if (sl < atN && at[sl] === nids[i]) { ck++; if (cv.moved[i]) { let row = cv.row[i]; if (row === undefined) { row = cv.row[i] = this.moveRow(cv, i); cv.text[i] = rowText(row); } moves.push(row); mt.push(cv.text[i]); } }
               else { const dx = xs[i] - vx, dy = ys[i] - vy; fresh.push([dx * dx + dy * dy, cv.body[i], cv.rank[i]]); cf++; }
             }
             kept += ck; if (cf > 1 && cv.ns) inCellOrder(fresh, f0, gone, goneRank, gone.length);
             if (!cf) { sVer[h] = cv.ver; sCnt[h] = ck; }
             continue;
           }
-          const f0 = fresh.length, g0 = gone.length; if (cv.ns) kept += this.scanStatic(known, cv, h, vx, vy, realm, R2, LS2, fresh, gone, goneRank);
+          const f0 = fresh.length, g0 = gone.length, k0 = kept; let self1 = 0; if (cv.ns) kept += this.scanStatic(known, cv, h, vx, vy, realm, R2, LS2, fresh, gone, goneRank);
           for (let i = cv.ns; i < n; i++) {
-            const sl = slots[i]; if (sl === vslot) continue;   // the viewer itself (a slot is one body's while it is in the grid, never below 0, so known is at[sl] === nid); hidden bodies are not in the view (MP-05-08a, MP-04-04c)
+            const sl = slots[i]; if (sl === vslot) { self1 = 1; continue; }   // the viewer itself (a slot is one body's while it is in the grid, never below 0, so known is at[sl] === nid); hidden bodies are not in the view (MP-05-08a, MP-04-04c)
             if (realms[i] !== realm) { if (sl < atN && at[sl] === nids[i]) { gone.push(cv.body[i]); goneRank.push(cv.rank[i]); } continue; }
             const dx = xs[i] - vx, dy = ys[i] - vy, d2 = dx * dx + dy * dy;
             if (d2 > L2) { if (sl < atN && at[sl] === nids[i]) { gone.push(cv.body[i]); goneRank.push(cv.rank[i]); } continue; }   // beyond the leave radius: neither stays nor enters (a known one leaves)
-            if (sl < atN && at[sl] === nids[i]) { kept++; if (cv.moved[i]) { let row = cv.row[i]; if (row === undefined) { row = cv.row[i] = this.moveRow(cv.body[i]); cv.text[i] = rowText(row); } moves.push(row); mt = mt.length ? mt + ',' + cv.text[i] : cv.text[i]; } }
+            if (sl < atN && at[sl] === nids[i]) { kept++; if (cv.moved[i]) { let row = cv.row[i]; if (row === undefined) { row = cv.row[i] = this.moveRow(cv, i); cv.text[i] = rowText(row); } moves.push(row); mt.push(cv.text[i]); } }
             else if (d2 <= R2) fresh.push([d2, cv.body[i], cv.rank[i]]);
           }
           if (cv.ns) inCellOrder(fresh, f0, gone, goneRank, g0);
+          if (kept - k0 === n - self1) { sVer[h] = cv.ver; sCnt[h] = kept - k0; }   // every body of the cell is known (and stays)
         }
         /* tick cost: when the bodies kept and the known ones the scan saw go are every known body, those are exactly the ones that
            leave (a known body is in the grid: unplace forgets it everywhere); otherwise (one hidden since, one in a skipped cell or
@@ -1057,7 +1108,7 @@ export class World {
         for (const [, o] of fresh) { known.add(o); this.sink(v, 'actor.enter', this.enterPayload(o)); }
         const self = this.selfPayload(v);
         const changed = selfChanged(v, self);   // always: it records what is sent
-        if (moves.length || changed || this.tick % SELF_KEEPALIVE_TICKS === 0) { MOVES_TEXT.moves = moves; MOVES_TEXT.n = moves.length; MOVES_TEXT.text = mt; try { this.sink(v, 'state', { tick: this.tick, you: self, moves }); } finally { MOVES_TEXT.moves = null; MOVES_TEXT.text = ''; } }
+        if (moves.length || changed || this.tick % SELF_KEEPALIVE_TICKS === 0) { MOVES_TEXT.moves = moves; MOVES_TEXT.text = mt; try { this.sink(v, 'state', { tick: this.tick, you: self, moves }); } finally { MOVES_TEXT.moves = null; MOVES_TEXT.text = null; } }
       });
     }
     // 3. send (timed as 'send': each connection's messages of the tick in one socket write; at 200 players this is a large share of
@@ -1091,20 +1142,38 @@ export class World {
   private cellView(key: number, g: Set<Body>): CellView {
     let cv = this.cellViews.get(key);
     if (!cv) this.cellViews.set(key, cv = { g, key, ver: ++this.viewVer, mv: [], nmv: 0, tick: -1, n: 0, body: [], slot: [], nid: [], x: [], y: [], realm: [], moved: [], row: [], text: [], mem: [], memNid: [], memSlot: [], memHk: [], memOk: false, x0: 0, x1: 0, y0: 0, y1: 0, realm1: null,
-      ns: 0, sver: ++this.viewVer, snid: [], sslot: [], rank: [], memRank: [], sx0: Infinity, sx1: -Infinity, sy0: Infinity, sy1: -Infinity, srealm1: null, smixed: false });
+      ns: 0, sver: ++this.viewVer, snid: [], sslot: [], rank: [], memRank: [], laid: false, sx0: Infinity, sx1: -Infinity, sy0: Infinity, sy1: -Infinity, srealm1: null, smixed: false });
     return cv;
   }
   private fillView(cv: CellView) {
     const g = cv.g; cv.tick = this.tick;
     let same = true, nmv = 0; const mv = cv.mv, nids = cv.nid, slots = cv.slot;   // same: the same bodies in view, in the same grid slots, as the last snapshot
     const mem = cv.mem, memNid = cv.memNid, memSlot = cv.memSlot, memHk = cv.memHk;
+    /* tick cost (2026-12-23): the same bodies at the same places as at the last fill (most cells, most ticks): only where they stand
+       and who moved is read and written; one found hidden, and the whole snapshot is made again below. A row is only ever made for a
+       mover, so the last movers' rows are the ones to clear */
+    if (cv.laid && cv.memOk) {
+      const xs = cv.x, ys = cv.y, mvd = cv.moved, row = cv.row; let x0 = cv.sx0, x1 = cv.sx1, y0 = cv.sy0, y1 = cv.sy1, k = cv.ns; const m = mem.length;
+      for (let j = 0; j < cv.nmv; j++) row[mv[j]] = undefined;
+      for (; k < m; k++) {
+        const o = mem[k], hk = memHk[k]; let x: number, y: number, moved: boolean;
+        if (hk === 1) { const c = o as Creature; if (c.hidden) break; const p = c.s; x = p.x; y = p.y; moved = !!c.changed; }
+        else if (hk === 2) { const c = o as Actor; if (c.hidden) break; const p = c.s; x = p.x; y = p.y; moved = !!c.changed; }
+        else { const p = o.s; x = p.x; y = p.y; moved = !!o.changed; }
+        xs[k] = x; ys[k] = y; mvd[k] = moved; if (moved) mv[nmv++] = k;
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        if (x !== x || y !== y) { x0 = y0 = -Infinity; x1 = y1 = Infinity; }
+      }
+      if (k === m) { cv.nmv = nmv; cv.x0 = x0; cv.x1 = x1; cv.y0 = y0; cv.y1 = y1; return; }
+      nmv = 0;
+    }
     if (!cv.memOk) {
       /* still bodies first (ground piles at 200 players, 2026-12-19): they are written into the snapshot here, once, and the scan
          settles them per viewer by distance (scanStatic) */
       let m = 0, j = 0; const memRank = cv.memRank;   // memRank: the body's place in the grid set, the order the scan reports in (scanCell)
-      for (const o of g) { if (stillBody(o)) { mem[m] = o; memNid[m] = o.nid; memSlot[m] = o.slot; memHk[m] = false; memRank[m] = j; m++; } j++; }
+      for (const o of g) { if (stillBody(o)) { mem[m] = o; memNid[m] = o.nid; memSlot[m] = o.slot; memHk[m] = 0; memRank[m] = j; m++; } j++; }
       const ns = m; j = 0;
-      for (const o of g) { if (!stillBody(o)) { mem[m] = o; memNid[m] = o.nid; memSlot[m] = o.slot; memHk[m] = o.kind === 'player' || o.kind === 'creature'; memRank[m] = j; m++; } j++; }
+      for (const o of g) { if (!stillBody(o)) { mem[m] = o; memNid[m] = o.nid; memSlot[m] = o.slot; memHk[m] = o.kind === 'creature' ? 1 : o.kind === 'player' ? 2 : 0; memRank[m] = j; m++; } j++; }
       mem.length = memNid.length = memSlot.length = memHk.length = memRank.length = m; cv.memOk = true;
       let sameS = ns === cv.ns; for (let k = 0; sameS && k < ns; k++) if (cv.snid[k] !== memNid[k] || cv.sslot[k] !== memSlot[k]) sameS = false;
       if (!sameS) {
@@ -1124,9 +1193,13 @@ export class World {
     }
     const ns = cv.ns; let n = ns, x0 = cv.sx0, x1 = cv.sx1, y0 = cv.sy0, y1 = cv.sy1, realm1 = cv.srealm1, mixed = cv.smixed;
     for (let k = ns, m = mem.length; k < m; k++) {
-      const o = mem[k];
-      if (memHk[k] && (o as Actor | Creature).hidden) continue;   // MP-05-08a: a hidden character is shown to nobody else; MP-04-04c: nor a hidden creature
-      const os = o.s, x = os.x, y = os.y, moved = !!o.changed, nid = memNid[k], sl = memSlot[k], rl = o.realmId;
+      /* tick cost (2026-12-23): creatures and characters are each read at a place of their own in the code: at one place for every kind
+         of body the engine looks each field up the slow way */
+      const o = mem[k], hk = memHk[k]; let x: number, y: number, moved: boolean, rl: string;
+      if (hk === 1) { const c = o as Creature; if (c.hidden) continue; const p = c.s; x = p.x; y = p.y; moved = !!c.changed; rl = c.realmId; }   // MP-04-04c: a hidden creature is shown to nobody
+      else if (hk === 2) { const c = o as Actor; if (c.hidden) continue; const p = c.s; x = p.x; y = p.y; moved = !!c.changed; rl = c.realmId; }   // MP-05-08a: nor a hidden character
+      else { const p = o.s; x = p.x; y = p.y; moved = !!o.changed; rl = o.realmId; }
+      const nid = memNid[k], sl = memSlot[k];
       if (same && (n >= cv.n || nids[n] !== nid || slots[n] !== sl)) same = false;
       if (moved) mv[nmv++] = n;
       cv.body[n] = o; slots[n] = sl; nids[n] = nid; cv.x[n] = x; cv.y[n] = y; cv.realm[n] = rl; cv.moved[n] = moved; cv.row[n] = undefined; cv.rank[n] = cv.memRank[k]; n++;
@@ -1135,7 +1208,7 @@ export class World {
       if (x !== x || y !== y) { x0 = y0 = -Infinity; x1 = y1 = Infinity; }   // a position that is not a number: never skip its cell (each viewer decides as before)
     }
     if (!same || n !== cv.n) cv.ver = ++this.viewVer;
-    cv.n = n; cv.nmv = nmv; cv.x0 = x0; cv.x1 = x1; cv.y0 = y0; cv.y1 = y1; cv.realm1 = realm1;
+    cv.laid = n === mem.length; cv.n = n; cv.nmv = nmv; cv.x0 = x0; cv.x1 = x1; cv.y0 = y0; cv.y1 = y1; cv.realm1 = realm1;
     if (cv.body.length > n) { cv.body.length = n; cv.row.length = n; cv.text.length = n; }   // no hold on bodies that left the cell
   }
   /* ground piles at 200 players (2026-12-19): a cell's still bodies for one viewer. Since #758 a pile lies an hour, so a busy square
@@ -1167,7 +1240,11 @@ export class World {
      text once (gateway.ts, encodeState), not once per viewer. Rows are never changed after they are made. A body is in one grid cell,
      whose snapshot keeps its row for the tick (CellView.row: the scan asks for it only there), so no other store is needed (tick cost,
      2026-12-18: a map of this tick's rows was a second, slower copy of the same) */
-  private moveRow(o: Body): number[] { const s = o.s; return [o.nid, r3(s.x), r3(s.y), s.sect ?? 0, r3(o.speed)]; }
+  private moveRow(cv: CellView, i: number): number[] {
+    const o = cv.body[i]; let sect: number, sp: number;
+    if (o.kind === 'creature') { sect = o.s.sect ?? 0; sp = o.speed; } else { sect = o.s.sect ?? 0; sp = o.speed; }   // creatures, most of the movers, are read at a place of their own (fillView)
+    return [cv.nid[i], r3(cv.x[i]), r3(cv.y[i]), sect, r3(sp)];
+  }
   /* soak diagnostics (GET /api/metrics `world`): the size of every collection the world holds, and the counts that live a level down
      (creatures, ground items, the road's passers-by, aggression records), so a long run shows whatever keeps growing. Read once a
      sample, never in the tick; an object that is not a Map, Set or array is skipped */
@@ -5452,6 +5529,7 @@ export class World {
     const now = this.now;
     for (const r of [...this.remains.values()]) {
       if (!(now >= r.expires || (r.pile && !r.cont.items.length))) continue;
+      if (this.npcs.owes(r)) { r.expires = now + 5; continue; }
       if (r.cont.items.length && this.housesLoaded.size && this.groundKeeps(r)) { r.expires = now + ITEMS.pileLife; continue; }   // MP-08h-05: kept on a standing house's floor (or ruins still being written)
       if (r.cont.items.length) {   // a recorded sink: what decays with the remains leaves the world
         const itemDefs: Record<string, number> = {}; let gold = 0;
@@ -5687,7 +5765,9 @@ export class World {
     const keep = { hp: a.hp, mana: a.mana, stam: a.s.stam, u: structuredClone(u), flasks: this.flasks.length };   // MP-01-04: the command undo restores the items; this, the rest
     if (at && !(kind === 'potion' && SF.CONSUMABLES[it.id] && SF.CONSUMABLES[it.id].blast)) { if (!had) this.uses.delete(a.characterId); return 'Only a flask is thrown.'; }
     try {
-      if (kind === 'bandage') {
+      if (kind === 'bandage' && on !== undefined && this.rescueOf(a.realmId)?.patient(on)) {   // ROAD_RESCUE: a hurt passer-by
+        const no = this.tendRoad(a, it, u, this.rescueOf(a.realmId)!.patient(on)!); if (no) { if (!had) this.uses.delete(a.characterId); return no; }
+      } else if (kind === 'bandage') {
         let t: Actor = a;
         if (on !== undefined && on !== a.nid) { const o = this.byNid.get(on); if (!o || o.kind !== 'player' || o.realmId !== a.realmId || !o.ch || o.hidden) return 'Bandages treat you or another character. Choose one first.'; t = o; }
         const self = t === a, d = self ? 0 : Math.max(0, Math.hypot(t.s.x - a.s.x, t.s.y - a.s.y) - USE.reachLag);
@@ -5799,12 +5879,38 @@ export class World {
     if (u.band && now >= u.band.t1) this.finishBandage(a, u);
     if (idle(u, now)) this.uses.delete(a.characterId);
   }
+  /* ROAD_RESCUE (rescue.ts): the same treatment for a hurt passer-by: the bandage, its time, the slips, the chance, what it heals and
+     what it teaches are the ones for another character */
+  private roadState(h: Hurt) { return { ghost: false, poisoned: false, hp: Math.ceil(h.fr.hp), max: h.fr.max, isPlayer: false }; }
+  private roadReach(a: Actor, h: Hurt) { const p = this.populations.get(a.realmId); return !p || p.los(a.s.x, a.s.y, h.f.s.x, h.f.s.y); }
+  private tendRoad(a: Actor, it: any, u: UseState, h: Hurt): string | null {
+    const SF = this.SF, d = Math.max(0, Math.hypot(h.f.s.x - a.s.x, h.f.s.y - a.s.y) - USE.reachLag), who = Rescue.nameOf(h.f);
+    const c = SF.firstAidCheck(this.roadState(h), { self: false, dist: d, bandages: SF.count(a.ch.pack, 'bandage'), busy: !!(u.band && u.band.healer === a.nid) });
+    if (!c.ok) return c.reason; if (!this.roadReach(a, h)) return 'You cannot reach your patient from here.';
+    this.useUp(a, it);
+    u.band = { id: (u.band ? u.band.id : 0) + 1, healer: a.nid, on: h.f.nid, self: false, kind: c.kind, t0: this.now, t1: this.now + c.time, slips: 0 }; u.hp = a.hp;
+    this.sink(a, 'combat', { k: 'use', id: 'bandage', ph: 'begin', kind: c.kind, dur: c.time, t: h.f.nid, msg: `You begin applying a bandage to ${who} (${c.time} s).` });
+    return null;
+  }
+  private finishRoad(a: Actor, b: NonNullable<UseState['band']>, h: Hurt, tell: (msg: string, x?: object) => void) {
+    const SF = this.SF, K = SF.SK, ch = a.ch, who = Rescue.nameOf(h.f), t = h.f.nid;
+    if (Math.hypot(h.f.s.x - a.s.x, h.f.s.y - a.s.y) > SF.FIRST_AID.range + USE.reachLag || !this.roadReach(a, h)) return tell(`${who} moved out of reach; the bandage is wasted.`);
+    if (h.fr.hp >= h.fr.max) return tell(`${who} no longer needs treatment.`);   // somebody else was quicker
+    this.questHappened(a, { type: 'bandage', kind: b.kind });
+    const r = SF.firstAidResolve({ kind: 'heal', heal: K.value(ch, 'healing'), ana: K.value(ch, 'anatomy'), slips: b.slips, missing: h.fr.max - h.fr.hp }, this.crng);
+    const learned: Learned[] = [], ctx = { rng: this.crng, now: this.now, target: 'f' + t, locks: ch.statLocks };
+    if (r.chance > 0) { for (const k of ['healing', 'anatomy']) { const bf = { str: ch.str, dex: ch.dex, int: ch.int }; note(SF, ch, bf, k, K.check(ch, k, USE.learnWindow[0], USE.learnWindow[1], ctx).learn, learned); } this.learned(a, learned); }
+    const sl = slipNote(b.slips); if (!r.success) return tell(`You fail to stop the bleeding${sl}.`, { t });
+    const amt = this.rescueOf(a.realmId)!.heal(h, r.amount, shownName(a.mg as Guise, a.info.name));
+    this.event(h.f.realmId, h.f.s.x, h.f.s.y, { k: 'heal', a: a.nid, t, amt, hp: Math.ceil(h.fr.hp) });
+    return tell(`You heal ${who} for ${amt} HP${sl}.`, { t, amt });
+  }
   /* game.js finishFirstAid: the patient is checked again, then the treatment is resolved and teaches */
   private finishBandage(a: Actor, u: UseState) {
     const SF = this.SF, b = u.band!; u.band = null;
     const o = b.self ? a : this.byNid.get(b.on), t = o && o.kind === 'player' && o.ch && o.realmId === a.realmId ? o : null;
     const tell = (msg: string, x: object = {}) => this.sink(a, 'combat', Object.assign({ k: 'use', id: 'bandage', ph: 'done', kind: b.kind, msg }, x));
-    if (!t) return tell('Your patient is gone; the bandage is wasted.');
+    if (!t) { const h = b.self ? null : this.rescueOf(a.realmId)?.patient(b.on); return h ? this.finishRoad(a, b, h, tell) : tell('Your patient is gone; the bandage is wasted.'); }
     const who = b.self ? 'yourself' : t.info.name, Who = capFirst(who);
     if (!b.self && this.ghAid(a, t)) return tell(GH.LINES.aid);   // the patient turned grey or red while being tended: the bandage is wasted
     if (!b.self && (Math.hypot(t.s.x - a.s.x, t.s.y - a.s.y) > SF.FIRST_AID.range + USE.reachLag || !this.sightOf(a, t))) return tell(`${Who} moved out of reach; the ${FA_WORD[b.kind]} is wasted.`);
@@ -6679,7 +6785,9 @@ export class World {
     this.stats.tracks++;
     const kind = cmd.kind as TrackKind, list = r ? this.trackList(a, kind, this.SF.SK.trackRange(this.SF.SK.value(a.ch, 'tracking'))) : [];
     t.kind = kind; t.list = list.map(o => o.nid); t.listUntil = this.now + TRACK.listFor;
-    if (!list.length) { this.trackSay(a, 'list', { kind, ok: !!r, list: [], msg: TRACK_LINES.none }); return null; }
+    const prints = r && kind === 'people' && this.aftermathOn ? this.aftermathOf(a.realmId).read(this.sceneWatcher(a), this.SF.SK.value(a.ch, 'tracking')) : null;   // a robbery's trail close by (aftermath.ts)
+    if (!list.length) { this.trackSay(a, 'list', { kind, ok: !!r, list: [], msg: prints || TRACK_LINES.none }); return null; }
+    if (prints) this.sink(a, 'combat', { k: 'road', ph: 'read', say: prints });
     this.trackSay(a, 'list', { kind, ok: true, list: list.map(o => ({ nid: o.nid, name: o.name, x: r3(o.x), y: r3(o.y), d: Math.round(o.d) })) });
     return null;
   }
@@ -7524,16 +7632,40 @@ export class World {
      at a creature is playerSwing and at a character characterSwing (as a guard's, guardStrike). A death leaves a body with what he
      wore and carried (npcDies: the clothes, the weapon, Tobin's cargo and purse; loot rights as an innocent's body). */
   readonly raids = new Map<string, Raids>();
+  aftermathOn = false;   // ROAD_AFTERMATH (aftermath.ts): set before the realms open
+  readonly aftermaths = new Map<string, Aftermath>();
+  rescueOn = false;   // ROAD_RESCUE (rescue.ts): set before the realms open
+  private rescueOf(realmId: string): Rescue | null { const rl = this.rescueOn ? this.folk.get(realmId)?.roadlife : null; return rl ? rl.rescue : null; }
+  private rescueHost(): RescueHost {
+    return {
+      now: () => this.now, threaten: h => this.roadThreat(h),
+      tell: (f, hp, say) => { const m: Record<string, unknown> = { nid: f.nid, act: f.act, doing: f.doing, hp: Math.ceil(hp) }; if (say) m.say = say; for (const v of this.actors.values()) if (v.viewing && v.realmId === f.realmId && v.known.has(f)) this.sink(v, 'folk', m); },
+      foe: (realmId, nid) => { const c = this.populations.get(realmId)?.byNid.get(nid); return c && !c.hidden ? { x: c.s.x, y: c.s.y, dead: c.dead } : null; },
+      hears: (r, x, y, rad) => { let n = false; this.near(r, x, y, rad, b => { if (b.kind === 'player' && !(b as Actor).ghost) n = true; }); return n; } };
+  }
+  /* the creatures about a passer-by: one that sees them, with no character nearer to it, goes for them (as for an escorted traveller, escortStep) */
+  private roadThreat(h: Hurt): boolean {
+    const f = h.f, pop = this.populations.get(f.realmId); if (!pop || pop.prot(f.s.x, f.s.y)) return false; let upon = false;
+    const chars: Actor[] = []; this.near(f.realmId, f.s.x, f.s.y, RESCUE.nerveR * 2, b => { if (b.kind === 'player' && !(b as Actor).ghost && !(b as Actor).hidden) chars.push(b as Actor); });
+    this.near(f.realmId, f.s.x, f.s.y, RESCUE.nerveR, b => {
+      if (b.kind !== 'creature') return; const c = b as Creature; if (c.dead || c.pet || c.summon || c.practice || (c.d.temper !== 'hostile' && c.d.temper !== 'territorial')) return;
+      const d = Math.hypot(c.s.x - f.s.x, c.s.y - f.s.y); if (d > Math.max(2, c.d.aggro || 4)) return;
+      if (c.target !== f.nid && chars.some(a => Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y) <= d)) return;
+      if (pop.los(c.s.x, c.s.y, f.s.x, f.s.y)) { pop.lureFolk(c, f.nid, 3, c.d.f === 'criminals'); if (c.target === f.nid && d < RESCUE.upon) upon = true; }   // brigands rob whom they meet
+    });
+    return upon;
+  }
   private merchantOf(realmId: string): Merchant | null { const t = this.folk.get(realmId); return t ? t.merchant : null; }
   private folkFighter(realmId: string, nid: number): { m: { hurt(fr: Fighter, dmg: number, by: Blow | null): boolean }; fr: Fighter } | null {
     const m = this.merchantOf(realmId), fr = m && m.combatant(nid); if (fr) return { m: m!, fr };
     const A = this.advsOf(realmId), af = A && A.combatant(nid); return af ? { m: A!, fr: af } : null;   // MP-04-04d: an adventurer
   }
-  /* who a creature may go after or strike besides a character: Tobin, Hale, an adventurer (folkFighter), or an escorted traveller (UOR-1d).
+  /* who a creature may go after or strike besides a character: Tobin, Hale, an adventurer (folkFighter), an escorted traveller (UOR-1d), or a passer-by (rescue.ts).
      Characters' swings never read the travellers (folkFighter alone): only creatures can hurt one. */
   private creatureFolk(realmId: string, nid: number): { m: { hurt(fr: Fighter, dmg: number, by: Blow | null): boolean }; fr: Fighter } | null {
     const ff = this.folkFighter(realmId, nid); if (ff) return ff;
-    const j = this.escorts.byNid.get(nid); return j && j.f.realmId === realmId ? { m: { hurt: (fr, dmg, by) => this.escortHurt(j, dmg, by) }, fr: j.fr } : null;
+    const j = this.escorts.byNid.get(nid); if (j) return j.f.realmId === realmId ? { m: { hurt: (fr, dmg, by) => this.escortHurt(j, dmg, by) }, fr: j.fr } : null;
+    const R = this.rescueOf(realmId), h = R && R.target(nid); return h ? { m: { hurt: (_fr, dmg, by) => R!.hurt(h, dmg, by) }, fr: h.fr } : null;   // ROAD_RESCUE: a passer-by
   }
   advsOf(realmId: string): Adventurers | null { const t = this.folk.get(realmId); return t ? t.adventurers : null; }
   /* the NPC's fighting profile: NPC_FIGHT for Tobin and Hale, SIM.ADV_STYLES for an adventurer (advMake) */
@@ -7666,6 +7798,7 @@ export class World {
     const first = f.d.name.split(',')[0];
     const r = this.addRemains(realmId, { name: first + "'s body", items, x: f.s.x, y: f.s.y, sect: f.s.sect, life: ITEMS.corpseLife, owner: f.d.id, ownerName: first, killer: by ? by.name : null });
     r.at = this.now;   // an innocent's body: loot rights (lawLooted)
+    this.npcs.died(f.d.id, r);
     if (fr.prof === 'adventurer') { const n = this.lawOf(realmId).notoriety(f.d.id, this.now) as Noto; if (n !== 'innocent') r.noto = n; }   // MP-04-04e part 3: an outlaw's body, grey or red, is anyone's
     if (this.ledger && items.length) { const g = goldIn(items); this.ledger.ground(realmId, { op: 'loot', category: 'loot', gold: g, moves: { [GROUND]: g }, items: itemMoves(items, undefined, r.id), detail: { remains: r.id, npc: f.d.id, killer: by ? by.name : null } }); }
     this.event(realmId, f.s.x, f.s.y, { k: 'death', t: f.nid, name: first });
@@ -7723,8 +7856,8 @@ export class World {
     return {
       maxHp: (prof: 'trader' | 'guard') => this.npcMaxHp(prof),
       unplace: (f: Folk) => this.unplace(f),
-      died: (fr: Fighter, by: Blow | null, cargo: { id: string; qty: number }[], gold: number) => this.folkDied(realmId, fr, by, cargo, gold),
-      dropCargo: (r: string, x: number, y: number, cargo: { id: string; qty: number }[]) => this.dropCargo(r, x, y, cargo),
+      died: (fr: Fighter, by: Blow | null, cargo: { id: string; qty: number }[], gold: number) => { this.folkDied(realmId, fr, by, cargo, gold); if (fr.prof === 'trader') this.roadScene(realmId, fr.f.s.x, fr.f.s.y, 'body'); },
+      dropCargo: (r: string, x: number, y: number, cargo: { id: string; qty: number }[]) => { const id = this.dropCargo(r, x, y, cargo); if (id) this.roadScene(r, x, y, 'cart'); return id; },
       pileAt: (r: string, id: string) => { const p = this.remainsById(r, id); return p ? { x: p.s.x, y: p.s.y, n: p.cont.items.length } : null; },
       takeBack: (r: string, id: string) => this.takeBackCargo(r, id),
       escortFoe: (r: string, t: Folk, h: Folk, rad: number) => this.escortFoe(r, t, h, rad),
@@ -7797,8 +7930,11 @@ export class World {
   private outlawRobs(realmId: string, a: Adv, id: string) {
     const r = this.remainsById(realmId, id); if (!r || !r.owner || r.owner === a.d.id || (r.noto || 'innocent') !== 'innocent') return;
     if (this.SF.lootStatus({ diedAt: r.at ?? -1e9, owner: r.owner }, a.d.id, this.now).lawful) return;
+    this.outlawCrime(realmId, a, r.owner);
+  }
+  private outlawCrime(realmId: string, a: Adv, owner: string) {
     this.lawOf(realmId).crime(a.d.id, this.now, 'looting');
-    const o = this.actors.get(r.owner); if (o && o.realmId === realmId) this.sink(o, 'combat', { k: 'law', ph: 'looted', msg: `${a.d.name.split(',')[0]} is looting your body!` });
+    const o = this.actors.get(owner); if (o && o.realmId === realmId) this.sink(o, 'combat', { k: 'law', ph: 'looted', msg: `${a.d.name.split(',')[0]} is looting your body!` });
     this.outlawWitnessed(realmId, a);
   }
   /* expPrey: the nearest creature on the party's level (its box), alive, not a boss, within the weaker one's means, not near a character */
@@ -7846,7 +7982,8 @@ export class World {
       /* MP-04-04e part 3: the Ashfen outlaws (src/npcdeath.js crimPreyFor, crimBodyFor, npcdLooted) on the realm's law, the outlaw's id its actor */
       prey: (a, rad) => this.outlawPrey(realmId, a, rad),
       bodies: (a, rad, want) => this.outlawBodies(realmId, a, rad, want),
-      robbing: (a, id) => this.outlawRobs(realmId, a, id),
+      robbing: (a, id) => { if (!this.npcs.on) this.outlawRobs(realmId, a, id); },   // with custody on the crime follows what was taken (advLoot)
+      heldKg: a => this.npcs.kg(realmId, a.d.id),
       noto: a => this.lawOf(realmId).notoriety(a.d.id, this.now) as Noto,
       notoTold: a => this.event(realmId, a.f.s.x, a.f.s.y, { k: 'noto', t: a.f.nid, n: LAWC.SHORT[this.lawOf(realmId).notoriety(a.d.id, this.now) as Noto] }),
       lawState: a => this.lawOf(realmId).actorState(a.d.id, this.now),
@@ -7868,9 +8005,19 @@ export class World {
       const w = it.id === 'gold' ? 0 : SF.itemKg(it); if (w > left) break; left -= w; got.push(it);
     }
     if (!got.length) return got;
+    if (this.npcs.on) {   // people's things stay themselves (npchold.ts); the crime comes with what is taken, once it is
+      const { rest, search } = this.npcs.take(r, this.npcTaker(realmId, a, r), got, () => { if (r.owner) this.outlawCrime(realmId, a, r.owner); });
+      if (rest.length) { search.told = true; this.outlawRobs(realmId, a, id); }
+      if (!rest.length) return rest; got.splice(0, got.length, ...rest);
+    }
     r.cont.items = r.cont.items.filter((it: any) => !got.includes(it));
     if (this.ledger) { const g = goldIn(got); this.ledger.ground(realmId, { op: 'scavenge', category: 'scavenge', gold: -g, moves: { [GROUND]: -g }, items: itemMoves(got, r.id), detail: { remains: r.id, adventurer: a.d.id } }); }
     this.remainsChanged(r); return got;
+  }
+  /* where it takes from: with nobody near its walk to the body is not played out (lootStep), so it stands at the body */
+  private npcTaker(realmId: string, a: Adv, r: Remains) {
+    const A = this.advsOf(realmId), at = A && A.seen(a) ? a.f.s : r.s;
+    return { npc: a.d.id, name: a.d.name, outlaw: !!a.d.crim, x: at.x, y: at.y, reach: ITEMS.openReach };
   }
   /* the shop counters of its town (economy.json posts), with the living market and D-03's purses; the town it lives in now (it may
      have moved on, MP-04-04e part 2) */
@@ -7887,7 +8034,9 @@ export class World {
   /* advReclaim: everything left on its own body, off the ground (its gold a 'scavenge' sink again, as when it looted it); null: gone */
   private advReclaim(realmId: string, a: Adv, id: string): any[] | null {
     const r = this.remainsById(realmId, id); if (!r) return null;
-    const got = r.cont.items.filter((it: any) => !this.settling.has(it.sid)); if (!got.length) return got;
+    let got = r.cont.items.filter((it: any) => !this.settling.has(it.sid)); if (!got.length) return got;
+    if (this.npcs.on) { got = this.npcs.take(r, this.npcTaker(realmId, a, r), got, () => {}).rest; if (!got.length) return got; }
+    else if (r.kept) got = got.filter((it: any) => !r.kept!.includes(it.sid));   // turned off: what it held for others stays on the body, for its owner
     r.cont.items = r.cont.items.filter((it: any) => !got.includes(it));
     if (this.ledger) { const g = goldIn(got); this.ledger.ground(realmId, { op: 'scavenge', category: 'scavenge', gold: -g, moves: { [GROUND]: -g }, items: itemMoves(got, r.id), detail: { remains: r.id, adventurer: a.d.id, own: true } }); }
     this.remainsChanged(r); return got;
@@ -8004,6 +8153,22 @@ export class World {
     const armour = SF.EQ.SLOT_IDS.filter((sl: string) => sl !== 'weapon' && ch.equip[sl] && SF.WEARABLE(ch.equip[sl].id));
     for (let k = 0; k < Math.min(taken, 40) && armour.length; k++) wear(SF, ch.equip[armour[Math.floor(this.crng() * armour.length)]], .2);
   }
+  /* ---------- what a robbery leaves on the cart road (aftermath.ts, ROAD_AFTERMATH) ---------- */
+  aftermathOf(realmId: string): Aftermath {
+    let a = this.aftermaths.get(realmId); if (a) return a;
+    a = new Aftermath(realmId, {
+      wall: () => this.wall(), stand: (x, y) => COL.canStand(this.worldOf(realmId), x, y),
+      raid: () => this.raids.get(realmId)?.raid || null, way: () => this.raids.get(realmId)?.data.path || [],
+      watchers: () => { const out: SceneWatcher[] = []; for (const v of this.actors.values()) if (v.viewing && v.realmId === realmId) out.push(this.sceneWatcher(v)); return out; },
+    });
+    this.aftermaths.set(realmId, a); return a;
+  }
+  private sceneWatcher(v: Actor): SceneWatcher { return { key: v.known, x: v.s.x, y: v.s.y, send: p => this.sink(v, 'combat', p) }; }
+  /* only on the open road: not at his market, nor on guarded ground, where the town clears up */
+  private roadScene(realmId: string, x: number, y: number, what: 'cart' | 'body') {
+    if (!this.aftermathOn) return; const m = this.merchantOf(realmId), pop = this.populations.get(realmId); if (!m || m.st.phase !== 'travel' || (pop && pop.prot(x, y))) return;
+    this.aftermathOf(realmId).incident(x, y, what, m.heading);
+  }
   /* the realm's raids (made once its creatures and the merchant are there and the merchant has a raiding camp) */
   raidsOf(realmId: string): Raids | null {
     const have = this.raids.get(realmId); if (have) return have;
@@ -8052,6 +8217,7 @@ export class World {
         prices: () => this.eco!.prices, validItem: (id: string) => !!this.SF.ITEMS[id], rng: this.creatureOpts.sim.stream((this.creatureOpts.seed ?? 2026) + 23, 'merchant:' + realmId), fight: this.merchantFightHost(realmId) } : {}),
       ...(this.SF ? { adv: this.advHost(realmId), road: this.roadHost(realmId) } : {}) }, walk);   // MP-04-04d: the wandering adventurers; Living World part 2: bards, criers, encounters
     if (t.roadlife) t.roadlife.advert = (town, k, now) => HERALD.callFor(this.heraldOf(realmId), town, k, now);   // SBX-7: a paid advert in place of a crier's flavour call
+    if (t.roadlife && this.rescueOn) t.roadlife.rescue = new Rescue(realmId, this.rescueHost());   // ROAD_RESCUE
     this.folk.set(realmId, t); this.stats.townsfolk = [...this.folk.values()].reduce((n, x) => n + x.list.length, 0);
   }
   /* MP-04-02h: the realm's keepers who keep a routine of their own (Brega's forge, the veteran's drill, the fiddler's sets), made
