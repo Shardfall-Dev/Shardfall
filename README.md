@@ -47,9 +47,9 @@ The royal packet at the Abeerdoom pier and the Vespar and Moonglen boats were st
 - Offline stables now keep a stabled pet's bond and what it learned (`stableRows` dropped them whenever it read the stable list).
 - Tests: new `tests/pet-smoke/rarehues.py` (offline, 31 checks) and `tests/server/unit/rarehues.test.ts` (6 tests).
 
-## vNEXT — A robbed item can stay itself in an NPC's hands (server groundwork, off)
+## vNEXT — A robbed item can stay itself in an NPC's hands (server, off)
 
-Nothing changes in play. `server/src/world/custody.ts` can move one item from a body to an NPC, and from the NPC onto its own body when it dies, each in one database transaction that keeps the item's id, maker, quality, metal, wear and salvage. It is off by default and nothing calls it yet; what must come first is in `docs/server/NPC_CUSTODY.md`. Tests: `tests/server/npc-custody.test.ts`.
+Nothing changes in play until `NPC_CUSTODY=on` is set. With it on, an outlaw who robs a body holds the very item: its id, maker, quality, metal, wear and salvage. It falls with him when he dies, and its owner can take the same item back, also after crashes and failed writes. He never sells it. `docs/server/NPC_CUSTODY.md` has the design and what is left to decide. Tests: `tests/server/npc-custody.test.ts`, `tests/server/npc-custody-live.test.ts`, `npm run test:conservation -- --outlaws`.
 
 ## vNEXT — Every item lies on the ground as itself; rare finds turn up in towns and dungeons
 

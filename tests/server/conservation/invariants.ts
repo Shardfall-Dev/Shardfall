@@ -2,6 +2,7 @@
    Called when no server process writes (after a kill -9, before the restart; or after a clean stop), so each check is exact:
      1. place   every item id is in exactly one place: one game.items row, or one stack in the saved ground row, never both,
                 never twice on the ground;
+     1b. kept   an item an NPC took or dropped as itself (npc_take, npc_drop) still exists somewhere;
      2. gold    the money supply by the journal (start + recorded sources − recorded sinks) equals the gold that exists, in
                 total and per holder (auditSupply, MP-02-04);
      3. acked   every command the server confirmed as saved ({k:'saved'}) and that changes items or gold has its journal row
@@ -32,17 +33,23 @@ async function places(db: Q, realm: string) {
   const parcels = (await db.query(`select it->>'s' as sid, it->>'d' as def, (it->>'n')::bigint as qty from game.world_state w, jsonb_array_elements(w.data->'r') r, jsonb_array_elements(case when r->>'k' = 'o' then r->'it' else '[]'::jsonb end) it
     where w.realm_id = $1 and w.key = 'contracts'`, [realm])).rows;
   for (const x of parcels) items.push({ sid: x.sid, def: x.def, qty: x.qty, owner: 'contracts' });
+  /* what NPCs hold of people's things (docs/server/NPC_CUSTODY.md): a place of its own */
+  const custody = (await db.query(`select it->>0 as sid, it->>1 as def, (it->>2)::bigint as qty, 'npc:' || h.key as owner from game.world_state w, jsonb_each(w.data->'holds') h, jsonb_array_elements(h.value) it
+    where w.realm_id = $1 and w.key = 'npc_custody'`, [realm])).rows;
+  for (const x of custody) items.push(x);
   return { items, ground };
 }
 
 /* what the journal says about the tracked kinds: + bought, + an NPC's body (MP-04-04d adventurers: its loot row is written with
-   the ground row that first holds the body, so a body lost unsaved at a crash takes its row with it), − sold, − decayed from a
+   the ground row that first holds the body, so a body lost unsaved at a crash takes its row with it), − sold, − taken off such a body by
+   an adventurer (scavenge: its supplies), − decayed from a
    pile or a body (or in transit). A creature's corpse is left out, as it is left out of what is held. */
 async function journalGoods(db: Q, realm: string, defs: string[]): Promise<Record<string, number>> {
   const r = (await db.query(`select it->>'def' as def, sum(case when j.op in ('counter.buy', 'loot') then (it->>'qty')::bigint else -(it->>'qty')::bigint end)::bigint as n
     from game.econ_journal j, jsonb_array_elements(j.items) it
     where j.realm_id = $1 and it->>'def' = any($2::text[])
-      and (j.op in ('counter.buy', 'counter.sell') or (j.op = 'loot' and j.detail ? 'npc') or (j.op = 'decay' and (j.detail->>'kind' in ('pile', 'body') or j.detail ? 'inTransit')))
+      and (j.op in ('counter.buy', 'counter.sell') or (j.op = 'loot' and j.detail ? 'npc') or
+        (j.op = 'scavenge' and j.detail->>'remains' in (select l.detail->>'remains' from game.econ_journal l where l.realm_id = $1 and l.op = 'loot' and l.detail ? 'npc')) or (j.op = 'decay' and (j.detail->>'kind' in ('pile', 'body') or j.detail ? 'inTransit')))
     group by 1`, [realm, defs])).rows;
   const o: Record<string, number> = {}; for (const d of defs) o[d] = 0; for (const x of r) o[x.def] = Number(x.n); return o;
 }
@@ -70,6 +77,10 @@ export async function check(db: Q, realm: string, o: { defs: string[]; goodsAtSt
     const was = seen.get(g.sid); if (was) v.push({ check: 'place', detail: { sid: g.sid, def: g.def, twiceOnGround: [was, g.rid] } }); else seen.set(g.sid, g.rid);
   }
   for (const x of [...items, ...ground]) if (!(Number(x.qty) > 0)) v.push({ check: 'place', detail: { sid: x.sid, def: x.def, qty: Number(x.qty) } });
+  /* 1b. kept: what an NPC ever took or dropped as itself still exists, unless it decayed (goods the bots do not trade in) */
+  const moved = (await db.query(`select distinct it->>'sid' as sid from game.econ_journal j, jsonb_array_elements(j.items) it where j.realm_id = $1 and j.op in ('npc_take', 'npc_drop')
+    except select it->>'sid' from game.econ_journal j, jsonb_array_elements(j.items) it where j.realm_id = $1 and j.op = 'decay'`, [realm])).rows;
+  const lostNpc = moved.filter(x => !inItems.has(x.sid) && !seen.has(x.sid)); if (lostNpc.length) v.push({ check: 'place', detail: { nowhere: lostNpc.length, of: moved.length, sample: lostNpc.slice(0, 10) } });
   /* 2. gold */
   const a = await auditSupply(db as any, realm);
   if (a.drift !== 0 || a.holdersOffCount !== 0) v.push({ check: 'gold', detail: { supply: a.supply, exists: a.exists, drift: a.drift, holdersOff: a.holdersOff } });

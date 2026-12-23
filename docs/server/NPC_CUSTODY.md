@@ -1,10 +1,12 @@
 # NPC custody: the same item, from a body to an NPC and back
 
-**Status: off by default, and nothing in the server calls it yet.** Scavenging of crafted goods stays off. This is the database
-half of the repair for the defect PR #788 shows: an NPC that robs a body keeps a copy without the item's id, and its own body
-gets a new item made from the kind and the wear, so a player's marked dagger comes back as a plain one.
+**Status: wired into the running server, off by default (`NPC_CUSTODY`).** It repairs the defect PR #788 shows: an NPC that robs a
+body keeps a copy without the item's id, and its own body gets a new item made from the kind and the wear, so a player's marked
+dagger comes back as a plain one. With it off, that is still what happens.
 
-Code: `server/src/world/custody.ts`. Tests: `tests/server/npc-custody.test.ts` (real server, disposable PostgreSQL).
+Code: `server/src/world/custody.ts` (the database), `server/src/world/npchold.ts` (the world's memory), `Gateway.npcWrite` (the
+queue). Tests: `tests/server/npc-custody.test.ts` (the transaction), `tests/server/npc-custody-live.test.ts` (Mott on the real
+server, on and off), `npm run test:conservation -- --outlaws`.
 
 ## Who holds an item
 
@@ -37,17 +39,27 @@ replay. Today `Adventurers.take` calls `robbing` before `loot`, so an outlaw can
 `audit` is for boot: an item both on the ground and with an NPC stays with the NPC (a ground row captured before the take was
 written after it). One that a character also holds is reported and left alone.
 
-## Before it can be turned on
+## In the running server
 
-These need `world.ts` and `gateway.ts` (which open PR #772 is changing), so they are the next slice:
+- **What is kept as itself** (`NpcHold.keeps`): a single thing off a character's body, one an NPC held before (`kp` on its body's
+  ground row), or one with a maker. Gold, supplies and stacks are counted, not told apart, and go the old way, as does the kit an
+  NPC was made with.
+- **A take.** The item leaves the body in memory at once and waits in `World.taken`, so every other ground snapshot still shows it
+  where it lay. The NPC carries its weight. `sellAll` never sees it.
+- **A death.** What it holds lies on its body in `World.settling`: nobody takes it until the drop has committed. The body does not
+  decay before that. `advReclaim` takes it back the same way.
+- **The write.** `Gateway.npcWrite` runs in the save queue under the realm's key. One transaction writes the ground as it is now and
+  then all the moves that wait, in order. A refused move goes back where it was and is logged.
+- **A failed write** leaves the moves waiting, with the same operation ids, for the next retry. If the answer was lost, the database
+  is asked whether it committed. While it cannot say, no other write may carry the ground.
+- **The crime** comes from the receipt. Goods without an id are taken at once, so their crime comes at once; one search is one crime.
+- **A character's item write** that brings something from the ground calls `assertFree` in its transaction.
+- **Boot.** The audit runs whether it is on or off, and what each NPC holds is read back. An NPC that is a ghost at a crash keeps
+  what it holds until its next death.
 
-1. **World.** `advLoot` and `outlawRobs` ask for a take; the item leaves the body in memory at once and is noted in
-   `World.taken` under `npc:<id>`, so every other snapshot of the ground still shows it until the take commits. `folkDied` drops
-   what is held instead of making new items. `advReclaim` (an NPC back at its own body) takes by the same path.
-2. **Queue.** Both moves run in the gateway's save queue. The world save updates the owner row last, so a move outside the queue
-   could deadlock with it. The body must be in the saved ground row first: a fresh body can be up to a minute ahead of it.
-3. **Characters.** An item write that brings something from the ground calls `assertFree` in its transaction.
-4. **Boot.** `audit` beside `auditGround`, before anyone joins, and what each NPC holds read back into its pack weight.
-5. **Town.** `sellAll` must not see what is held. Whether an outlaw may ever fence a player's item is the owner's call.
-6. **Old packs.** What NPCs already carry has no id and stays as it is; no id is invented for it.
-7. Then the conservation harness with real kills, the 200-client load and the 1, 7 and 30 day economy runs on that candidate.
+## What still stands before it is turned on
+
+1. The owner decides whether an outlaw may ever fence a player's item. Until then it carries it until it dies, up to 30 things.
+2. What NPCs already carry has no id and stays as it is; no id is invented for it.
+3. An NPC taken out of the game's data while it holds something keeps it in the row, out of reach. Empty the row first.
+4. Raiders on the merchant's road (`raiderTakes`) carry goods off as before.
