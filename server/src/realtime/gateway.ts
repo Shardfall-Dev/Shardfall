@@ -41,8 +41,7 @@
      character, the nearby ground and what is in transit back if the command throws (answered COMMAND_UNDONE); if that fails
      too, this process stops serving and saving (the fencing path) and exits;
    - admission (MP-01-03, R-09): at most cfg.admission.perAccount open sockets per account (the next is closed 4009, and the page
-     stops retrying), perIp per client address (refused before the session is even looked up, and closed 4009 if several race
-     past that), total on this process (closed 1013 "server full": the page retries with its back-off), and a socket that has not
+     stops retrying), perIp per client address (closed 4009 too), total on this process (closed 1013 "server full": the page retries with its back-off), and a socket that has not
      said hello within helloMs is closed 1008. Of the total, the last cfg.admission.reserved places are kept for players whose
      character is still in the world (they dropped and are coming back), and the last reservedGm of those for Game Masters
      (Gateway.admit). The address is Fastify's request.ip, so TRUST_PROXY decides whether
@@ -829,8 +828,9 @@ export class Gateway implements PageWorld, GuideWorld {
       preValidation: async (req: FastifyRequest, reply: FastifyReply) => {
         if (this.fenced) { this.counters.rejectedUpgrades++; return reply.code(503).send({ error: { code: 'try_later', message: 'The server is moving. Reconnect in a moment.' } }); }
         if (!originAllowed(this.cfg, requestOrigin(req))) { this.counters.rejectedUpgrades++; return reply.code(403).send({ error: { code: 'bad_origin', message: 'Origin not allowed.' } }); }
-        // MP-01-03: an address already at its cap is refused here, before the session costs a database read (open() checks again)
-        if (this.openFrom(req.ip) >= this.cfg.admission.perIp) { this.counters.rejectedUpgrades++; this.counters.refusedIp++; this.noteIpRefusal(req.ip); return reply.code(429).send({ error: { code: 'too_many_connections', message: 'Too many connections from this address.' } }); }
+        // MP-01-03: an address at its cap is refused in open(): a page is told why only by a close code (a refused upgrade says nothing
+        // to it), and only there is it known whether one of those connections is this player's own dead one. The global limit per
+        // address (RATE_LIMIT_PER_MINUTE) bounds the session reads this costs.
         const s = await this.sessions.lookup(req.cookies[this.cfg.cookiePrefix + 'sf_session']);
         if (!s || s.kind !== 'full' || (await this.sessions.recheck(s)) !== 'ok') { this.counters.rejectedUpgrades++; return reply.code(401).send({ error: { code: 'not_signed_in', message: 'Please sign in.' } }); }
         req.sess = s; req.sessToken = req.cookies[this.cfg.cookiePrefix + 'sf_session'];
@@ -891,7 +891,7 @@ export class Gateway implements PageWorld, GuideWorld {
     const others = () => [...this.conns].filter(o => o !== c && o.socket.readyState === 1);
     const mine = (l: Conn[]) => l.filter(o => o.accountId === c.accountId), near = (l: Conn[]) => l.filter(o => addrPrefix(o.ip) === k);
     let l = others(), limit = gm ? A.total : plain;
-    if (l.length >= plain && this.cameBack(c, mine(l), now)) {
+    if ((l.length >= plain || mine(l).length >= A.perAccount || near(l).length >= A.perIp) && this.cameBack(c, mine(l), now)) {   // also at its account's or address's cap: a page refused for those stops trying
       for (const o of mine(l)) this.giveWay(o);
       l = others(); if (near(l).length >= A.perIp) return 'ip';
       if (l.length >= plain) { const idle = l.find(o => !o.characterId && !o.joining && now - o.openedAt >= HELLO_TIME_MS); if (idle) { this.giveWay(idle); l = others(); } }   // conns is in the order they opened
