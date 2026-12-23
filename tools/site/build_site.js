@@ -11,6 +11,7 @@
 const fs = require('fs'), path = require('path');
 const md = require('./markdown');
 const ANALYTICS = require('./analytics');
+const { liveDate, longDate } = require('./news_date');   // a dispatch is dated the day it went live (owner, 2026-12-23)
 const { esc } = md;
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -60,8 +61,10 @@ for (const f of walk(path.join(C, 'pages'), '.md')) {
   else if (rel === 'home-intro') pages.set('index.html', { rel: 'index.html', fm, body, file: f, home: true });
 }
 const newsList = walk(path.join(C, 'news'), '.md').filter(f => path.basename(f) !== 'index.md').map(f => {   // news/index.md is the archive's introduction, not a dispatch
-  const { fm, body } = md.parseFrontMatter(read(f)); const base = path.basename(f, '.md');
-  return { rel: 'news/' + base + '.html', fm, body, file: f, date: fm.date || base.slice(0, 10), slug: base };
+  const { fm, body: text } = md.parseFrontMatter(read(f)); const base = path.basename(f, '.md'), date = liveDate(f, fm);
+  // the clerk's signature line and any {date} in the text name the live day too
+  const body = text.replace(/\{date\}/g, longDate(date)).replace(/^(\*Set down by [^*\n]*?, )\d{1,2} [A-Z][a-z]+ \d{4}(\.?\*)$/m, (_, a, b) => a + longDate(date) + b);
+  return { rel: 'news/' + base + '.html', fm, body, file: f, date, slug: base };
 }).sort((a, b) => b.date.localeCompare(a.date));
 for (const n of newsList) pages.set(n.rel, Object.assign(n, { news: true }));
 { const f = path.join(C, 'news', 'index.md'); if (fs.existsSync(f)) { const { fm, body } = md.parseFrontMatter(read(f)); pages.set('news/index.html', { rel: 'news/index.html', fm, body, file: f, newsArchive: true }); } }
@@ -111,12 +114,18 @@ function playButton(pre) {
   if (release.gate === 'closed') return `<span class="btn off" role="link" aria-disabled="true">Play online: ${esc(release.message)}</span>` + off;
   return `<a class="btn" href="${esc(release.playUrl)}">Play now</a>` + off;
 }
+// the Discord invite near the top of the home page, seen on a phone without scrolling (owner, 2026-12-23); same link and emblem as the rail
+const MAST_DISCORD = (() => {
+  const rail = read(path.join(S, 'partials', 'rail.html')), href = (/class="discord-btn" href="([^"]+)"/.exec(rail) || [])[1], svg = (/<svg[\s\S]*?<\/svg>/.exec(rail) || [''])[0];
+  return href ? `<p class="mast-discord"><a class="discord-btn" href="${href}" target="_blank" rel="noopener noreferrer">${svg}<span><strong>Join the Discord</strong><small>News, screenshots and playtests, first</small></span></a></p>` : '';
+})();
 function masthead(rel, pre, page) {
   const home = !!page.home;
   if (!home) return `<div class="masthead slim" role="region" aria-label="Anniabreen Online"><a href="${pre}index.html" class="mast-logo"><img src="${pre}assets/img/logo-horizontal.svg" alt="Anniabreen Online" width="300" height="121"></a></div>`;
   return `<div class="masthead" role="region" aria-label="Anniabreen Online"><div class="mast-inner"><h1 class="mast-h1"><img class="mast-logo-big" src="${pre}assets/img/logo.svg" alt="Anniabreen Online" width="360" height="145"></h1>` +
     `<p class="tagline">${esc(page.mast.tagline || 'A world worth living in. A world worth dying for.')}</p><p class="lede">${esc(page.mast.lede || '')}</p>` +
-    `<p class="seal"><img src="${pre}assets/img/seal-1.webp" alt="" width="64" height="64"><span>${esc(page.mast.seal || release.message)}</span></p></div></div>`;
+    `<p class="seal"><img src="${pre}assets/img/seal-1.webp" alt="" width="64" height="64"><span>${esc(page.mast.seal || release.message)}</span></p>` +
+    MAST_DISCORD + `</div></div>`;
 }
 function shot(id) { return SHOTS.find(s => s.id === id); }
 function featuredHtml(pre) {

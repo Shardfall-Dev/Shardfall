@@ -397,3 +397,11 @@ carries it until it dies, and then it lies on its body (`docs/server/NPC_CUSTODY
 plan for missing features still waits for the owner's word. On their look he said "Wait for ludo": the model comes from Ludo from 28
 December, at most 15 credits, and Blender on his PC does the movements. Wild dragons stay switched off (`DRAGONS`) until the real art is
 in. Rules, numbers and what is left: `docs/design/DRAGONS.md`.
+
+## A dispatch is dated the day it goes live (owner, 2026-12-23)
+
+"More from the Forge" was written on 19 December and went live on 23 December, but the website and the Discord post said the 19th.
+The owner: "Royal dispatch is great but date is wrong". From now on a Royal Dispatch and its Discord posts carry the day they went
+live, never the day they were drafted: the website and `#dev-log` date a dispatch by the day its file landed on `main`
+(`tools/site/news_date.js`), announcements fill `{date}` when they are posted, and header art carries no date
+(`site/admin/README.md`, `marketing/DISCORD.md`).
