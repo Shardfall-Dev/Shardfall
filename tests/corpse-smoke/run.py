@@ -62,4 +62,5 @@ with sync_playwright() as p:
     o.breath = ['fire', 'frost', 'venom'].every(k => V.breath(k, P, orc, .5)); o.gate = V.arrive(P.x, P.y); return o; }""")
   check(not y['none'] and y['breath'] and y['gate'], 'every weapon special has its own mark, and breath and gates draw', y)
   check(not errs, 'no page errors', errs[:3]); b.close()
+import subprocess; check(subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'worldfx.py'), f, chrome]).returncode == 0, 'world effects (worldfx.py)')
 print('ALL PASS' if not fails else 'FAILED: %d' % len(fails)); sys.exit(1 if fails else 0)

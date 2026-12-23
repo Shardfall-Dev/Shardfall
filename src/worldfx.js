@@ -118,7 +118,7 @@ const WFX = (() => {
   const gleam = at => play('w_gleam', at.x, at.y, { pri: less() ? 0 : 2, d: at.x + at.y + .4 });
   /* a trap goes off: 'teeth' (a snare or a snapping box), 'gas' (a poison needle), 'fire' (a bursting chest) */
   function trap(kind, x, y) {
-    if (kind === 'fire') { play('w_gush', x, y, { sc: 1.6, pri: 3, d: x + y + 1.5 }); play('w_soot', x, y, { sc: 1.6, z: 20, delay: .45, d: x + y + 1.4 }); }
+    if (kind === 'fire') { play('w_gush', x, y, { sc: 1.3, pri: 3, d: x + y + 1.5 }); play('w_soot', x, y, { sc: 1.6, z: 20, delay: .45, d: x + y + 1.4 }); }
     else if (kind === 'gas') play('w_gas', x, y, { sc: 1.3, pri: 3, d: x + y + 1.5 }); else play('w_teeth', x, y, { pri: 3, d: x + y + .5 });
   }
   /* a house goes up: dust along its walls. rs: [[x0, y0, x1, y1], ...] */
@@ -137,7 +137,7 @@ const WFX = (() => {
     if (GT < workT) return; workT = GT + .25; if (quiet()) return;
     for (const e of ents) {
       if (e.kind !== 'npc' || e.gone || e.ghost || e.downed || e.npcDead || e.hidden || !near(e.x, e.y, 14)) continue; const l = e.life, doing = l && l.doing; if (e._wfT > GT) continue;
-      let k = null; if (doing === 'gather') k = l.prof === 'fisher' ? 'fish' : e.online ? 'node' : null; else if (!doing || doing === 'work' || doing === 'idle') k = ROLE[e.role] || (l && ROLE[l.prof]) || null; if (!k || !((e.speed || 0) < .2) || !seen(e.x, e.y)) continue;
+      let k = null; if (doing === 'gather') k = l.prof === 'fisher' ? 'fish' : e.online ? 'node' : null; else if (!doing || doing === 'work' || doing === 'idle') k = ROLE[e.role] || (l && ROLE[l.prof]) || null; const still = Math.abs(e.x - e._wfX) + Math.abs(e.y - e._wfY) < .02; e._wfX = e.x; e._wfY = e.y; if (!k || !still || !seen(e.x, e.y)) continue;
       const first = !e._wfT; e._wfT = GT + (k === 'node' ? 6 : 3.2 + hs(e.id | 0, Math.floor(GT)) * 3.4); if (first) { e._wfT = GT + hs(e.id | 0, 5) * 4; continue; }
       if (k === 'fish') { const n = nearNode(e, true); if (n) play(rn() < .3 ? 'w_splash' : 'w_ripple', n[0], n[1], { sc: .8, d: n[0] + n[1] - .5 }); }
       else if (k === 'node') { const n = nearNode(e); if (n) stroke(l.prof === 'woodcutter' ? 'chop' : 'mine', e); }

@@ -16,3 +16,5 @@ The game (`src/spellfx.js`, `VFX.px` and `VFX.pxLoop`) only draws the finished p
 row to the table, bake, and draw it with `VFX.px('name', x, y, options)`.
 Give it a `pri`: what goes first when too much happens at once is ranked in `docs/art/EFFECTS_AUDIT.md`. Leave out what an effect lays on the ground (`front: true`): pixelfx
 draws side-on, and our ground is isometric.
+
+The world set is drawn by `src/worldfx.js`: `WFX.play('w_name', x, y, options)`, or one line in its `EV` table to tie a picture to a sound.

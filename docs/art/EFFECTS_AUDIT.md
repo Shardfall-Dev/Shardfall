@@ -56,12 +56,12 @@ Reduced effects drops ranks 0 and extra particles. Reduced gore turns blood to d
 
 | Event | Now | Plan | Lane |
 | --- | --- | --- | --- |
-| Mining, chopping | none | stone chips, wood chips, dust | B |
-| Fishing cast and catch | none | splash, ripples | B |
-| Foraging, skinning | none | leaves; blood | B |
-| Smithing, smelting, sawing | none | hammer sparks, embers, sawdust | B |
-| Cooking, alchemy, tailoring | none | steam, coloured bubbles, thread | B |
-| Townsfolk at the same work | none | the same, rank 0 | B |
+| Mining, chopping | done | stone chips, wood chips, dust | B |
+| Fishing cast and catch | done | splash, ripples | B |
+| Foraging, skinning | done | leaves; blood | B |
+| Smithing, smelting, sawing | done | hammer sparks, embers, sawdust | B |
+| Cooking, alchemy, tailoring | done | steam, coloured bubbles, thread | B |
+| Townsfolk at the same work | done | the same, rank 0 | B |
 
 ## 4. Places
 
@@ -70,30 +70,30 @@ Reduced effects drops ranks 0 and extra particles. Reduced gore turns blood to d
 | Campfires, braziers, torches, hearths | still pictures | a moving flame over the painted prop (`VFX.FIRES`) | A |
 | Forges | glow and smoke | the same flame | A |
 | Candles, lanterns | still | a slow flicker | A |
-| Doors, chests, locks | none | dust, a glint | B |
-| Traps | none: a sound | spikes, gas, fire | B |
-| Fountains, shore, water | still | drops, foam | B |
-| Ships | splash and wake | bow spray, sail tear | B |
-| Stairs, teleports | weak: puff | dust or gate light | B |
-| House placed | none | dust along the walls | B |
+| Doors, chests, locks | done | dust, a glint | B |
+| Traps | done | spikes, gas, fire | B |
+| Fountains, shore, water | done | drops, foam | B |
+| Ships | done | bow spray, rings in the wake (ships take no damage, so no sail tear) | B |
+| Stairs, teleports | done | dust or gate light | B |
+| House placed | done | dust along the walls | B |
 
 ## 5. Weather and season
 
 | Event | Now | Plan | Lane |
 | --- | --- | --- | --- |
-| Rain, snow, fog, storm flash | present | rain splashes, puddle ripples, a far bolt | B |
-| Quiet weather | none | falling leaves, fireflies at night | B |
+| Rain, snow, fog, storm flash | done | rain splashes, puddle ripples, a far bolt; snow and fog keep their own look | B |
+| Quiet weather | done | falling leaves, fireflies at night | B |
 
 ## 6. Events
 
 | Event | Now | Plan | Lane |
 | --- | --- | --- | --- |
 | Altar champions, raids | weak: boom | the dark gate | A |
-| Camps breaking, carts robbed | none | dust | B |
-| Treasure dug up, rare find | none | flying earth, a quiet gleam | B |
-| Quest done | none | a quiet gleam | B |
-| Banner war standards taken | none | light in the side's colour | B |
-| Hearthwake | none | muted fireworks | B |
+| Camps breaking, carts robbed | done | dust | B |
+| Treasure dug up, rare find | done | flying earth, a quiet gleam | B |
+| Quest done | done | a quiet gleam | B |
+| Banner war standards taken | done | light in the side's colour | B |
+| Hearthwake | done | muted fireworks | B |
 
 ## Files
 
@@ -102,3 +102,6 @@ Reduced effects drops ranks 0 and extra particles. Reduced gore turns blood to d
   in `src/game.js` and `src/online.js` beside the gathering, crafting, door, chest, trap, ship and weather code. It calls `VFX.px` and never edits `src/spellfx.js`.
 - Shared rules: ranks above; no pixelfx ground layers (they are drawn side-on); no star, ring, plus sign or confetti looks; world sheets `lazy: true`;
   both lanes together stay under 40 MB decoded (combat uses 23 MB, so world gets 12 MB).
+
+Lane B's **done** rows are drawn by `src/worldfx.js`. Not shown online: the strokes of *other players* at work, because the server does not tell the page about
+them; your own strokes, townsfolk, traps and events show in both games.
