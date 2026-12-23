@@ -15,6 +15,6 @@ jobs:
       FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
     steps:
       - uses: superfly/flyctl-actions/setup-flyctl@master
-      - run: flyctl certs add test.anniabreen.com -a anniabreen-test || true
+      - run: flyctl certs setup test.anniabreen.com -a anniabreen-test || true
       - run: flyctl certs show test.anniabreen.com -a anniabreen-test
       - run: flyctl ips list -a anniabreen-test
