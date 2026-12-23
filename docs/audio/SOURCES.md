@@ -15,7 +15,7 @@ la-sfx-skill: https://github.com/latentastronaut/la-sfx-skill, commit e62c3e9. I
 
 ## Pack v1.2.0
 
-**Not heard by the owner yet (2026-12-23): not to be merged before his yes.** Every take is cut by `tools/audio/make_pack.py` from the recipe
+Heard in four clips and approved by the owner, 2026-12-23 ("All sounds. And others same style cause it's excellent"). Every take is cut by `tools/audio/make_pack.py` from the recipe
 `tools/audio/pack-v1.2.0.json`, which names the source of every layer. Two sources only:
 
 - **earshot** by Leon Lin, https://github.com/Leonxlnx/earshot, MIT (the notice is kept in `LICENSE-EARSHOT.md`), taken from the npm package
