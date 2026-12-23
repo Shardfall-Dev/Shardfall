@@ -24,7 +24,7 @@ jobs:
           for p in /api/health /api/config /; do echo "test.anniabreen.com $p -> $(curl -s -o /dev/null -w '%{http_code}' https://test.anniabreen.com$p)"; done
       - name: client addresses in the server log (counts only, no address printed)
         run: |
-          me=$(curl -s https://api.ipify.org); for i in 1 2 3; do curl -s -o /dev/null "https://test.anniabreen.com/api/config?probe=$i"; done; sleep 5
+          me=$(curl -s https://api.ipify.org); echo "$me" > me; for i in 1 2 3; do curl -s -o /dev/null "https://test.anniabreen.com/api/config?probe=$i"; done; sleep 5
           curl -s https://www.cloudflare.com/ips-v4 > cf4; curl -s https://www.cloudflare.com/ips-v6 > cf6
           flyctl logs -a anniabreen-test --no-tail > log.txt 2>&1 || true
           echo "log lines: $(wc -l < log.txt)"; echo "lines with the runner's own address: $(grep -cF "$me" log.txt)"
@@ -42,3 +42,15 @@ jobs:
           print(f"distinct logged addresses: {len(ips)}, Cloudflare: {cf}, not Cloudflare: {other}, unparsed: {bad}")
           PY
           grep -oE '"(remoteAddress|ip|addr|clientIp|address)":' log.txt | sort | uniq -c || true
+          python3 - <<'PY'
+          import ipaddress,re
+          nets=[ipaddress.ip_network(l.strip()) for f in ('cf4','cf6') for l in open(f) if l.strip()]
+          me=open('me').read().strip()
+          for l in open('log.txt'):
+              m=re.search(r'"remoteAddress":"([^"]+)"',l)
+              if not m: continue
+              a=m.group(1); u=re.search(r'"url":"([^"]+)"',l); h=re.search(r'"host(name)?":"([^"]+)"',l)
+              try: cf=any(ipaddress.ip_address(a) in n for n in nets)
+              except ValueError: cf='?'
+              print('addr', 'RUNNER' if a==me else ('CLOUDFLARE' if cf is True else 'other'), (u.group(1)[:40] if u else '-'), (h.group(2) if h else '-'), l[:24])
+          PY
