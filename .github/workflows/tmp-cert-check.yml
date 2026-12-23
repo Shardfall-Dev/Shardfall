@@ -1,0 +1,20 @@
+# TEMPORARY (launch PL-01-04): show the test.anniabreen.com certificate on the staging app. Runs on push to this branch when
+# tmp-cert-check.txt changes. Never merged.
+name: tmp staging cert check
+on:
+  push:
+    branches: [claude/project-thread-f9skyd-cert]
+    paths: [tmp-cert-check.txt]
+permissions:
+  contents: read
+jobs:
+  cert:
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 5
+    env:
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+    steps:
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - run: flyctl certs check test.anniabreen.com -a anniabreen-test || true
+      - run: flyctl certs show test.anniabreen.com -a anniabreen-test || true

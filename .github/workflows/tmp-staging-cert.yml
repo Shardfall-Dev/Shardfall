@@ -1,21 +1,29 @@
-# TEMPORARY (launch lead): read-only size check of the staging database before a 24 h soak. Runs on push to this branch only.
-# Never merged.
-name: tmp staging db size
+# TEMPORARY (launch lead): set or unset the staging server's Node memory settings for the tick A/B runs (restarts the Machine).
+# Reads tmp-node-settings.txt: lines "set KEY=VALUE" or "unset KEY". Runs on push to this branch only. Never merged.
+name: tmp staging node settings
 on:
   push:
     branches: [claude/project-thread-f9skyd-cert]
+    paths: [tmp-node-settings.txt]
 permissions:
   contents: read
 jobs:
-  size:
+  settings:
     runs-on: ubuntu-latest
     environment: staging
-    timeout-minutes: 5
+    timeout-minutes: 10
     env:
-      PGURL: ${{ secrets.DATABASE_URL }}
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
     steps:
+      - uses: actions/checkout@v4
+      - uses: superfly/flyctl-actions/setup-flyctl@master
       - run: |
-          psql "$PGURL" -v ON_ERROR_STOP=1 -P pager=off -c "select pg_size_pretty(pg_database_size(current_database())) as db_size"
-          psql "$PGURL" -v ON_ERROR_STOP=1 -P pager=off -c "select n.nspname||'.'||c.relname as rel, pg_size_pretty(pg_total_relation_size(c.oid)) as size, c.reltuples::bigint as est_rows from pg_class c join pg_namespace n on n.oid=c.relnamespace where c.relkind='r' and n.nspname not in ('pg_catalog','information_schema') order by pg_total_relation_size(c.oid) desc limit 15"
-          psql "$PGURL" -v ON_ERROR_STOP=1 -P pager=off -c "select count(*) as journal_rows, min(created_at) as first, max(created_at) as last from game.econ_journal" || psql "$PGURL" -P pager=off -c "select count(*) from game.econ_journal"
-          psql "$PGURL" -v ON_ERROR_STOP=1 -P pager=off -c "select count(*) as characters from game.characters"
+          set -euo pipefail
+          while read -r op kv; do
+            case "$op" in
+              set) flyctl secrets set -a anniabreen-test "$kv" ;;
+              unset) flyctl secrets unset -a anniabreen-test "$kv" || true ;;
+            esac
+          done < tmp-node-settings.txt
+          flyctl secrets list -a anniabreen-test | grep -E "NODE_|NAME" || true
+          flyctl machine list -a anniabreen-test
