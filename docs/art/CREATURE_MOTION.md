@@ -12,7 +12,8 @@ All 75 creatures were drawn at game size from the built game (`__SF.drawBestiary
 2. **Creatures drawn at another size than their art** (`artScale`): the bosses at 1.45 to 2.3 (cyclops, ettin, Sorrow Lich, Gilded
    Wyrm, the four altar bosses, Archdaemon, False King, Hollow Mother) were stretched pixel by pixel on every draw, which leaves
    blocks of uneven size; the shrunk ones (timber wolf .86, pack mule .85, wyrm brood .7) lost pixels.
-3. Recoloured bosses that read as one flat colour (False King, King's Reflection). Not changed yet.
+3. **Bosses painted in one colour** over another creature's art (False King, his reflections, Gilded Wyrm, wyrm brood) read as flat
+   cut-outs.
 
 The dragons were left alone: their new model is due on 28 December.
 
@@ -29,6 +30,10 @@ The dragons were left alone: their new model is due on 28 December.
 - `src/game.js` `bsScaled` / `bsSrc`: a cell drawn at another size than its art is resampled once (smooth, inner detail sharpened
   again), kept in a cache bounded by memory (40 MB, 16 MB on a phone; oldest out first). On low detail (`src/detail.js`) the
   sharpening, the only read-back, is skipped. Corpses and ridden horses go through the same blit, so a body matches the creature.
+
+- `CMAT` in `src/creature-motion.js` (used by `bsCell` in `src/game.js`): a painted boss's material. `shade` is the colour its shadows
+  fall to (gold darkens to bronze, not to grey), `gloss` deepens the contrast as metal does, `a` makes it a little see-through (the
+  King's reflections, .86). Only the painted pixels change.
 
 ## Tuning
 

@@ -19,6 +19,15 @@ const CMO = {   // br: share of its height the top rises with a breath · pw: 1 
   stone_gargoyle:  { br: .026, pw: 2,   hz: .22, bob: 1, sway: 1, lean: .5 },
   earth_elemental: { br: .03,  pw: 2,   hz: .2,  bob: 1, sway: 1, lean: .7 },
   hollow_mother:   { br: .03,  pw: 2,   hz: .15, bob: 2, sway: 2, lean: 1.2 } };
+/* A boss painted in one colour over another creature's art read as a flat cut-out. Its material gives the paint depth: `shade` is the
+   colour its shadows fall to (gold darkens to bronze, not to grey), `gloss` deepens the contrast as metal does, `a` makes it a little
+   see-through. Only the painted (masked) pixels change; eyes, leather and metal keep their own colours. */
+const CMAT = {
+  false_king:       { shade: '#6a340c', gloss: 1.3 },            // gold wrappings
+  gilded_wyrm:      { shade: '#7a3a08', gloss: 1.3 },
+  wyrm_brood:       { shade: '#5a3c10', gloss: 1.15 },
+  kings_reflection: { shade: '#4a5c9c', gloss: 1.1, a: .86 } };  // a reflection: glass-pale, blue in its shadows, not quite solid
+function cmMat(id) { return (typeof id === 'string' && CMAT[id]) || null; }
 const cmSeed = e => ((e.id || 0) * 2654435761 >>> 0) / 4294967296;   // each creature its own beat, so a pack never breathes in step
 /* the pose of a creature on a first-pack sheet when it is neither winding up nor striking */
 function cmPose(e, row) {
@@ -61,10 +70,10 @@ function cmDraw(g, e, p, x, y, s) {
   else { const t = (GT * M.hz + cmSeed(e)) * 2 * Math.PI;
     if (M.jelly) { W.rise = M.br * Math.sin(t); W.wide = 1 - W.rise * .6; W.wob = .8; W.wt = t * 1.7; }
     else { const b = .5 - .5 * Math.cos(t); W.rise = Math.max(M.br, 1.6 / H) * b * b * (3 - 2 * b); W.sway = (M.lean || 0) * Math.sin(t * .37) * Math.max(1, s * .8); } }   // a small body still gets its pixel of breath
-  const dx0 = Math.round(x - F.pivot[0] * s), dy0 = Math.round(y - F.pivot[1] * s), a0 = g.globalAlpha; if (vr && vr.a < 1) g.globalAlpha = a0 * vr.a;
+  const dx0 = Math.round(x - F.pivot[0] * s), dy0 = Math.round(y - F.pivot[1] * s), a0 = g.globalAlpha, al = bsAlpha(vr); if (al < 1) g.globalAlpha = a0 * al;
   cmBands(g, src[0], src[1], dw, dh, dx0, dy0, top, bot, foot, Math.round(F.pivot[0] * s), W);
   g.globalAlpha = a0;
   if (NPM.on) npTrack(g, [src[0], src[1], 0, dw, dh, dx0, dy0, dw, dh]);   // its name keeps the height of the body at rest: it does not bob with the breath
   return true;
 }
-Object.assign(window.__SF, { CMO, BSS, BSSM, cmPose, cmDraw });   // tests/bestiary-smoke
+Object.assign(window.__SF, { CMO, CMAT, BSS, BSSM, cmPose, cmDraw });   // tests/bestiary-smoke
