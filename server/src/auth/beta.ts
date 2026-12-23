@@ -31,6 +31,8 @@ export const DEFAULT_MAX = 50;
 const PASS_TTL_MS = 3600_000, PASS_AAD = 'shardfall/beta-pass/v1';
 const WRONG_MAX = 10, WRONG_WINDOW_MS = 15 * 60_000;   // wrong codes per address
 const NEW_MAX = 5, NEW_WINDOW_MS = 24 * 3600_000;   // new accounts per address in a day: one person with the code cannot take every place
+const MAIL_MAX = 10;   // sign-ups (each may send an e-mail) per address in a day
+const WRONG_REALM = 200;   // wrong codes in an hour, realm-wide: a line in the log, never a lock (that would shut honest players out)
 
 /* the settings from the environment. Error texts name the setting, never its value */
 export function betaConfig(e: Record<string, string | undefined>): BetaConfig | null {
@@ -46,6 +48,8 @@ export class Beta {
   private fp: string | null;   // the code in force, as a keyed fingerprint
   private wrong = new Map<string, { n: number; until: number }>();
   private fresh = new Map<string, { n: number; until: number }>();   // accounts made lately, by address
+  private mails = new Map<string, { n: number; until: number }>();   // sign-ups sent to Supabase lately, by address
+  private tries = { n: 0, until: 0 };   // wrong codes this hour, everyone together
   private seen: { at: number; open: boolean } | null = null;   // /api/config is public: its answer is counted at most every 5 s
   constructor(private cfg: Config, private db: Db) { this.fp = cfg.beta?.code ? this.fingerprint(cfg.beta.code) : null; }
   get on() { return !!this.cfg.beta; }
@@ -53,7 +57,13 @@ export class Beta {
   private get cookie() { return this.cfg.cookiePrefix + 'sf_beta'; }
 
   /* what the page needs to know (/api/config): null when off */
-  async public() { if (!this.on) return null; if (!this.seen || Date.now() - this.seen.at > 5000) this.seen = { at: Date.now(), open: await this.hasRoom() }; return { open: this.seen.open }; }
+  async public() {
+    if (!this.on) return null;
+    if (!this.seen || Date.now() - this.seen.at > 5000) {
+      try { this.seen = { at: Date.now(), open: await this.hasRoom() }; } catch { return { open: true }; }   // the database is away: the page still opens, and the door itself checks
+    }
+    return { open: this.seen.open };
+  }
 
   private async made(c: { query: Db['query'] } = this.db) { return Number((await c.query('select count(*)::int as n from game.accounts where beta_code = $1', [this.fp])).rows[0].n); }
   /* deleted accounts count too: their place is not given back, so making and deleting accounts wins nothing */
@@ -67,16 +77,19 @@ export class Beta {
     if (!this.fp || !safeEqual(this.fingerprint(code), this.fp)) {
       if (!w) { if (this.wrong.size >= 20_000) this.sweep(now); this.wrong.set(key, w = { n: 0, until: now + WRONG_WINDOW_MS }); }
       if (++w.n === WRONG_MAX) req.log.warn('beta code: ten wrong codes from one address; it waits 15 minutes');
+      if (this.tries.until <= now) this.tries = { n: 0, until: now + 3600_000 };
+      if (++this.tries.n === WRONG_REALM) req.log.warn({ wrong: this.tries.n }, 'beta code: many wrong codes this hour across the realm; someone may be guessing');
       throw fail(403, 'beta_code_wrong', this.fp ? 'That beta code is not right. Check it and try again.' : 'The beta is not taking new players right now.');
     }
     if (!await this.hasRoom()) throw full();
     const blob = encrypt(this.cfg.sessionKey, JSON.stringify({ c: this.fp, a: now, x: now + PASS_TTL_MS }), PASS_AAD).toString('base64url');
     reply.setCookie(this.cookie, blob, { path: '/', httpOnly: true, secure: this.cfg.cookieSecure, sameSite: 'lax', maxAge: PASS_TTL_MS / 1000 });
   }
-  private count(from: string) {
-    const now = Date.now(), f = this.fresh.get(from); if (f && f.until > now) { f.n++; return; }
-    for (const [k, v] of this.fresh) if (v.until <= now) this.fresh.delete(k);   // never more entries than accounts made in a day
-    this.fresh.set(from, { n: 1, until: now + NEW_WINDOW_MS });
+  private spent(m: Map<string, { n: number; until: number }>, from: string, max: number) { const f = m.get(from); return !!f && f.until > Date.now() && f.n >= max; }
+  private count(m: Map<string, { n: number; until: number }>, from: string) {
+    const now = Date.now(), f = m.get(from); if (f && f.until > now) { f.n++; return; }
+    for (const [k, v] of m) if (v.until <= now) m.delete(k);
+    m.set(from, { n: 1, until: now + NEW_WINDOW_MS });
   }
   private sweep(now: number) { for (const [k, v] of this.wrong) if (v.until <= now) this.wrong.delete(k); if (this.wrong.size >= 20_000) this.wrong.delete(this.wrong.keys().next().value!); }
 
@@ -94,6 +107,9 @@ export class Beta {
     if (!this.on) return null;
     const p = this.passOf(req); if (!p) throw this.fp ? needed() : full();
     if (!await this.hasRoom()) throw full();
+    const from = addrPrefix(req.ip);   // checked and counted in one go, so many at once are counted one by one
+    if (this.spent(this.mails, from, MAIL_MAX)) throw fail(429, 'beta_try_later', 'Too many sign-ups from your connection today. Check your e-mail (and the spam folder), or ask us on Discord.');
+    this.count(this.mails, from);
     return p;
   }
   /* the sign-up went through: remember the pass for that Supabase user until its first sign-in */
@@ -118,10 +134,10 @@ export class Beta {
       const have = await c.query('select id, status from game.accounts where auth_subject = $1', [authSubject]);
       if (have.rowCount) return { ...have.rows[0], created: false };   // a second sign-in of the same user got here first
       if (await this.made(c as any) >= this.cfg.beta!.max) throw full();
-      const f = this.fresh.get(from); if (f && f.until > Date.now() && f.n >= NEW_MAX) throw fail(403, 'beta_address', 'Several beta accounts were already made from your connection today. Try again tomorrow, or ask us on Discord.');
+      if (this.spent(this.fresh, from, NEW_MAX)) throw fail(403, 'beta_address', 'Several beta accounts were already made from your connection today. Try again tomorrow, or ask us on Discord.');
       const r = await c.query('insert into game.accounts (auth_subject, display_name, beta_code, beta_accepted_at) values ($1, $2, $3, $4) returning id, status', [authSubject, displayName, given.code, given.acceptedAt]);
       await c.query('delete from game.beta_passes where auth_subject = $1', [authSubject]);
-      this.count(from);   // still inside the lock, so many at once are counted one by one
+      this.count(this.fresh, from);   // still inside the lock, so many at once are counted one by one
       return { ...r.rows[0], created: true };
     });
     if (made.created) this.seen = null;
