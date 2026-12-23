@@ -56,11 +56,8 @@ function hdProp(kind, x, y, o) { o = o || {};
   let k = HD_KIT[kind]; if (Array.isArray(k)) k = k[hash(Math.floor(x * 3), Math.floor(y * 3)) % k.length];
   if (k && ENV_SPR[k]) { const p = place(k, x, y, { col: !!o.col && !!ENV_COL[k] }); p.dun = 1; return p; }
   const p = place('__lm', x, y, { d: x + y }); p.draw = HDLMD[kind] || MYNOC_LMD[kind] || FLMD[kind] || LMD[kind] || HDLMD.lamp; p.lm = kind; p.dun = 1; Object.assign(p, o.extra || {}); if (o.col) addCol(x - o.col, y - o.col, x + o.col, y + o.col); return p; }
-/* drawing underground: the kit's wet cave floor and standing water, Blender rock faces (tinted to their metal once you have
+/* drawing underground (floors, walls, stairs and water: src/dungeonart.js): Blender rock faces (tinted to their metal once you have
    surveyed and identified them, spent when exhausted), the camp smelter and hanging lanterns. Falls back to the old tiles. */
-const HD_FLOOR = new Set([T.CF, T.RK, T.LP, T.FG, T.AN, T.CH]);
-const hdIn = (x, y) => { const L = levelOf(x, y); return !!L && L.dg === 'hollowdeep'; };
-function dunGroundId(t, x, y) { if (!hdIn(x, y)) return null; const v = 1 + hash(x, y) % 4, id = t === T.SH ? 'ground_hd_floor_wet_' + v : HD_FLOOR.has(t) ? 'ground_hd_floor_' + v : null; return id && ENV_SPR[id] ? id : null; }
 const HD_TINT = new Map(), HD_MASKI = {};
 function hdTinted(id, metal) {
   const key = id + '#' + metal; if (HD_TINT.has(key)) return HD_TINT.get(key);
@@ -75,6 +72,7 @@ function hdTinted(id, metal) {
 /* every dungeon draws its lamps, ore faces and chests with kit art; the lamp is the one its own kit has */
 const DUN_LAMP = { bell: 'sb_lantern', liarskeep: 'kp_candelabra', giltmaw: 'gm_brazier', sorrowstone: 'sr_ghostlamp', wyrmhold: 'wh_brazier' };
 function dunTall(g, t, x, y) {
+  if (dunStone(g, t, x, y)) return true;
   if (t !== T.RK && t !== T.FG && t !== T.LP && t !== T.CH) return false;
   const L = levelOf(x, y); if (!L) return false;
   let id = t === T.FG ? 'hd_forge' : t === T.LP ? DUN_LAMP[L.dg] || 'hd_lantern' : null, metal = null;

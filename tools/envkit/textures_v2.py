@@ -6,6 +6,7 @@
 Writes assets/art/envkit/textures-v2/<name>.webp: seamless 512 px squares, already lit, evened out and in the game's colours.
   tile_*  ground, 4 m across: tools/envkit/world_ground.py cuts them into ground_w<name>_q<i><j>
   tex_*   walls and roofs, 2 m across: kit_blender.py (granite, slate) and tools/abeerdoom/buildings_v1.py (abgrey)
+  dun_*   the six dungeons (floor 4 m, wall 2 m, and the wall's height as dun_<d>_wall_h): tools/envkit/dungeon_kit.py
 Sources, licences and the rebuild commands: docs/art/ENVKIT_TEXTURES_V2.md
 """
 import argparse, hashlib, io, json, os, subprocess, zipfile
@@ -25,6 +26,15 @@ SRC = {
     'tex_granite': ('ambientcg', 'Bricks109A', 1, (128, 127, 122), 27),
     'tex_slate': ('polyhaven', 'grey_roof_tiles_02', 1, (84, 92, 98), 21),
 }
+# dungeons: dark, and low in contrast on the floor so creatures, traps, levers and loot stand out on it
+SRC.update({
+    'dun_bell_floor': ('polyhaven', 'large_grey_tiles', 1, (56, 66, 60), 11), 'dun_bell_wall': ('polyhaven', 'mossy_stone_wall', 1, (90, 100, 88), 19, .85),
+    'dun_keep_floor': ('polyhaven', 'floor_tiles_06', 1, (58, 53, 58), 9), 'dun_keep_wall': ('polyhaven', 'medieval_blocks_03', 1, (108, 100, 106), 24),
+    'dun_hollow_floor': ('polyhaven', 'rock_ground_02', 1, (60, 57, 53), 11), 'dun_hollow_wall': ('polyhaven', 'rock_wall_10', 1, (100, 92, 82), 27),
+    'dun_gilt_floor': ('polyhaven', 'floor_tiles_02', 1, (76, 63, 44), 11), 'dun_gilt_wall': ('polyhaven', 'old_sandstone_02', 1, (132, 104, 64), 24),
+    'dun_sorrow_floor': ('polyhaven', 'large_floor_tiles_02', 1, (64, 70, 80), 11), 'dun_sorrow_wall': ('polyhaven', 'white_sandstone_blocks_02', 1, (118, 124, 134), 24),
+    'dun_wyrm_floor': ('polyhaven', 'slab_tiles', 2, (58, 48, 48), 11, .35), 'dun_wyrm_wall': ('polyhaven', 'medieval_blocks_02', 1, (94, 74, 71), 22, .3),
+})
 
 def get(url):
     return subprocess.run(['curl', '-sSfL', '-m', '90', url], capture_output=True, check=True).stdout
@@ -66,16 +76,21 @@ def even(t):
     return t * (t.mean() / np.maximum(low, 1) * .75 + .25)[..., None]
 
 def make(src, name):
-    site, asset, copies, tone, contrast = SRC[name]; ground = name.startswith('tile_'); tone = np.array(tone, float)
+    site, asset, copies, tone, contrast, *sat = SRC[name]; ground = name.startswith('tile_') or name.endswith('_floor'); tone = np.array(tone, float)
     t = load(src, site, asset, copies, 1. if ground else .6)
     if not ground: m = t.mean((0, 1)); t = np.clip(m + (t - m) * max(1, contrast / (t.mean(-1).std() * 110 / m.mean())), 0, 255)
+    if sat: g = t.mean(-1, keepdims=True); t = g + (t - g) * sat[0]   # keep only this share of the colour differences
     t = even(t); t = t * (tone / t.mean((0, 1)))
     if ground: m = t.mean((0, 1)); t = m + (t - m) * min(1.15, contrast / t.mean(-1).std())
     return Image.fromarray(np.clip(t, 0, 255).astype(np.uint8))
 
 if __name__ == '__main__':
-    ap = argparse.ArgumentParser(); ap.add_argument('--src', required=True); ap.add_argument('--fetch', action='store_true'); a = ap.parse_args()
+    ap = argparse.ArgumentParser(); ap.add_argument('--src', required=True); ap.add_argument('--fetch', action='store_true'); ap.add_argument('--only', default='', help='name prefix, e.g. dun_bell'); a = ap.parse_args()
     if a.fetch: fetch(a.src)
     for name in SRC:
+        if a.only and not name.startswith(a.only): continue
+        if name.endswith('_wall'):   # its height, for the joints and the broken top edge
+            h = np.asarray(Image.open(os.path.join(a.src, SRC[name][1] + '_h.jpg')).convert('L').resize((256, 256), Image.LANCZOS)).astype(float)
+            lo, hi = np.percentile(h, (2, 98)); Image.fromarray((np.clip((h - lo) / max(1, hi - lo), 0, 1) * 255).astype(np.uint8)).save(os.path.join(OUT, name + '_h.webp'), quality=85)
         p = os.path.join(OUT, name + '.webp'); make(a.src, name).save(p, quality=95, method=6)
         print(name, os.path.getsize(p) // 1024, 'KB', hashlib.sha256(open(p, 'rb').read()).hexdigest()[:12])

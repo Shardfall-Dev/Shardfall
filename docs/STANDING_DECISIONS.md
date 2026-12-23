@@ -411,3 +411,8 @@ furnished with it (`src/homefurnish.js`, `docs/art/HOME_KIT_V1.md`), and the sam
 
 Shown today's look beside four sources (Poly Haven, ambientCG, Material Maker, tgen), the owner picked the mix: Poly Haven grass, dirt,
 cobbles and slate roofs, ambientCG granite walls, our own Material Maker stone floor (`docs/art/ENVKIT_TEXTURES_V2.md`).
+
+## Dungeon stone (owner, 2026-12-23: "Keep smashing new graphics")
+
+Each dungeon keeps its own floor, wall and stair art (kit `dungeon-v1`, `docs/art/DUNGEON_TEXTURES_V1.md`), made from the same free sources as
+the town textures. Floors stay dark and low in contrast so creatures, levers, chests and loot stand out. No Ludo credits.
