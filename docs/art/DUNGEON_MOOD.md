@@ -57,6 +57,9 @@ Everything is one table, `K` in `src/dungeonmood.js`: `dark` (what is left of wh
 
 ## Not done
 
-- No new stone, floor or props: this pass is light and air only. Landmark pieces (a great bell hanging in the Sunken Bell, a hall of
-  mirrors in the Keep, a dragon's ribcage arching over a hall in Wyrmhold) need Blender work on the owner's PC.
+- One great piece stands on the far wall of each boss's hall, lit in the dungeon's colour (`land` in `DUNF_KIT`, `src/dungeonfurnish.js`;
+  models in `tools/envkit/dungeon_props_blender.py`, rendered in Blender, 0 Ludo): the Maw's golden serpent head (Gilt Maw), the Weeper
+  (Sorrowstone), the Tithe's furnace idol (Wyrmhold), the Great Glass (Liar's Keep) and the great bell (Sunken Bell). Pictures only, no
+  collider. Hollowdeep has none.
+- No new stone or floors. Smaller pieces for the stairs down of every level are not built.
 - Not looked at on a real phone or with a live server.
