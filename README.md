@@ -4,6 +4,13 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — A real mace, real shoes, shields that face you
+
+- New models, on the paper doll and on the figure: the mace (flanged, as on its icon), maul, scepter and scythe.
+- Shoes and boots are closed footwear with a sole, no longer the shape of the bare foot.
+- Shields on the paper doll show their face, not the grip side; the heater shield is also the right way round in the world.
+- Sources: `tools/art-pipeline/blender/build_simple_weapons.py`, `shoe_last` in `make_armor_set.py`, `face_shield` in `doll_pose.py`; before and after in `assets/art/paperdoll-v2/before-after-mace-shoes.jpg`. 0 Ludo credits.
+
 ## vNEXT — Faces no longer hidden by the cloak
 
 The cloak's collar poked through the head in specks that covered part of the face, on every figure wearing a cape. They are gone
