@@ -374,6 +374,36 @@ function los(a, b) { const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.ceil(d
   return !SF_COLLISION.sightCut(W, SCOL, DOORS_SHUT > 0 ? losShutAt : null, a.x, a.y, b.x, b.y, SMASK); }   // O-01: town walls and shut doors (the server's Population.los asks the same)
 /* the closed doors' leaves on tile k (los), or null */
 function losShutAt(k) { const ds = DOORK.get(k); if (!ds) return null; let o = null; for (const d of ds) if (!d.open) (o || (o = [])).push(d.col); return o; }
+/* phones (a finger, and a short side under 500 CSS px): the slim target bar, walk-then-talk and windows kept off the stick's side */
+const phoneUI = () => Math.min(innerWidth, innerHeight) <= 500 && matchMedia('(pointer: coarse)').matches;
+/* Talk on a phone walks you there first. Only your own walk intent is steered, so online the server moves you as ever; the
+   stick, a key or another target ends it */
+const WALKTO = { t: null };
+function walkToTalk(t, reach, run) {
+  const s0 = navSnap(Math.floor(P.x), Math.floor(P.y)), g0 = navSnap(Math.floor(t.x), Math.floor(t.y)), pad = 30;
+  const r = SIM.findPath({ sx: s0[0], sy: s0[1], gx: g0[0], gy: g0[1], passable: navPass({ doors: false }), canStep: navCanStep({ doors: false }), cost: navCost, minCost: .7, maxNodes: 8000, goalR: 1.5,
+    bounds: [Math.min(P.x, t.x) - pad, Math.min(P.y, t.y) - pad, Math.max(P.x, t.x) + pad, Math.max(P.y, t.y) + pad] });
+  if (r.status !== 'found') return false;
+  Object.assign(WALKTO, { t, reach, run, path: r.path, i: 0, at: GT, x: P.x, y: P.y }); return true;
+}
+function walkToStep() {
+  const w = WALKTO, t = w.t; if (!t) return null;
+  if (P.sel !== t || t.gone || P.dead || P.ghost) { w.t = null; return null; }
+  const d = dist(t, P); if (d <= w.reach - .3 && los(P, t)) { w.t = null; setTimeout(w.run, 0); return null; }
+  if (Math.hypot(P.x - w.x, P.y - w.y) > .4) { w.x = P.x; w.y = P.y; w.at = GT; }
+  else if (GT - w.at > 1.5) { w.t = null; log('Walk closer to ' + String(t.name).split(',')[0] + '.', '#ffb070'); return null; }
+  while (w.i < w.path.length - 1 && Math.hypot(w.path[w.i][0] + .5 - P.x, w.path[w.i][1] + .5 - P.y) < .6) w.i++;
+  const last = w.i >= w.path.length - 1, p = w.path[w.i], tx = (last ? t.x : p[0] + .5) - P.x, ty = (last ? t.y : p[1] + .5) - P.y, m = Math.hypot(tx, ty) || 1;
+  return { vx: tx / m, vy: ty / m };
+}
+/* the target bar's Talk / Trade / Bank. On a phone: walk up first if need be, and put the bar away once the talk starts, so it
+   never lies over what is said */
+function phoneTact(reach, run) {
+  const t = P.sel; if (!phoneUI() || !t || t.kind !== 'npc' || P.ghost) return run();
+  const R = reach(t); if ((dist(t, P) > R || !los(P, t)) && walkToTalk(t, R, () => phoneTact(reach, run))) return;
+  const close = dist(t, P) <= R && los(P, t);
+  run(); if (close && P.sel === t && !P.armed) tgtClear('talk');
+}
 function moveIntent() {
   let vx = 0, vy = 0, want = 0;
   if (SCREEN) return { vx, vy, want, sprint: false };   // QA 2026-12-18 UX-10: nobody walks blind behind the full-screen world map (keys, stick, right mouse); online the world goes on
@@ -383,6 +413,8 @@ function moveIntent() {
     const ps = { x: (SX(P.x, P.y) - CAM.x) / CAM.f, y: (SY(P.x, P.y) - CAM.y) / CAM.f }, jx = RMB.x - ps.x, jy = RMB.y - ps.y, m = Math.hypot(jx, jy);
     if (m > RMB_DEAD) { const tx = jx / HW + jy / HH, ty = jy / HH - jx / HW, tm = Math.hypot(tx, ty); vx = tx / tm; vy = ty / tm; want = 1; JOY.sprint = !!KEYS.sprint || !!P.sprintOn; } }
   else if (KEYS.any) { const sx = (KEYS.r ? 1 : 0) - (KEYS.l ? 1 : 0), sy = (KEYS.d ? 1 : 0) - (KEYS.u ? 1 : 0); if (sx || sy) { const tx = sx + sy, ty = sy - sx, tm = Math.hypot(tx, ty); vx = tx / tm; vy = ty / tm; want = 1; JOY.sprint = !!KEYS.sprint || !!P.sprintOn; } }   // the eight key directions follow the tile grid, as in the classic client: W+D walks straight along a street (it walked the 45° screen diagonal, a third of a step sideways, so doorways caught the jamb; QA 2026-12-18); one key is unchanged
+  if (want > 0) WALKTO.t = null;
+  else { const to = walkToStep(); if (to) return { vx: to.vx, vy: to.vy, want: 1, sprint: false }; }
   return { vx, vy, want, sprint: JOY.sprint && want > 0 && !P.ghost };
 }
 function playerMove(dt) {
@@ -3798,6 +3830,7 @@ function npOverlay(g, S) {
     lb.pri = sel ? 0 : self ? 1 : (tele || (e.kind === 'mon' && e.target === P)) ? 2 : isC ? 4 : 3; lb.d = Math.round(Math.hypot(e.x - P.x, e.y - P.y) * 100); lb.key = String(e.actorId || e.aid || e.id || e.name || ''); lb.oy = 0; lb.crowded = false;
   }
   L.length = n; NPL.layout(L, { gap: 1, maxShift: 10 }); NPM.shown = n;
+  if (L.some(l => l.say) && phoneUI()) speechClear(L);
   g.textAlign = 'center'; g.lineJoin = 'round';
   for (const lb of L) {
     const e = lb.e; let b = lb.y - lb.oy; g.globalAlpha = lb.dim ? .6 : lb.crowded ? .8 : 1;
@@ -3809,6 +3842,18 @@ function npOverlay(g, S) {
       const ls = e.say._l, lh = 16, tw = lb.sw, th = lb.sh, ty = b - 6 - th + 18; g.fillStyle = sp ? 'rgba(20,16,6,.9)' : 'rgba(14,20,36,.88)'; g.fillRect(lb.x - tw / 2, ty - 13, tw, th); g.strokeStyle = sp ? '#ffd060' : '#c8a860'; g.lineWidth = 1; g.strokeRect(lb.x - tw / 2 + .5, ty - 12.5, tw - 1, th - 1); g.fillStyle = sp ? '#fff2b8' : '#f2ecdc'; ls.forEach((l, i) => g.fillText(l, lb.x, ty + i * lh)); }
   }
   g.globalAlpha = 1; g.textBaseline = 'alphabetic';
+}
+/* on a phone nothing covers what is being said: a bubble is moved below (or beside) the top bar, the status panel, the errand
+   line, the minimap and the target bar, and kept on the screen */
+function speechClear(L) {
+  const boxes = []; for (const q of ['#owbar', '#me', '#obj', '#topr', '#tgt']) { const el = $(q); if (!el || el.hidden) continue; const r = el.getBoundingClientRect(); if (r.width && r.height && r.top < VH / 2) boxes.push(r); }
+  for (const lb of L) { if (!lb.say) continue;
+    const hw = lb.sw / 2; lb.x = Math.round(cl(lb.x, hw + 4, VW - hw - 4));
+    let top = lb.y - lb.oy - lb.h; const was = top;
+    for (let k = 0; k < 2; k++) for (const r of boxes) if (lb.x + hw > r.left && lb.x - hw < r.right && top < r.bottom + 2 && top + lb.sh > r.top) top = r.bottom + 2;
+    if (top < 4) top = 4;
+    lb.y += Math.round(top - was);
+  }
 }
 /* crisp text overlay in CSS pixels. Ghosts get no names, health or enemy information (§4). */
 function drawOverlay(camX, camY) {
@@ -4214,7 +4259,7 @@ const ACT = {
   qturn: () => { if (Q().beacon !== 2) return; if (!atBrann()) return; const q = Q(); q.beacon = 3; q.owed = Object.assign({}, BEACON_REWARD);   // done before paying: one reward only; what does not fit waits with Brann
     snd('quest.complete'); log('Quest complete: A Light for the Quay.', '#7ee08a'); payBeacon(true); log('Brine Road runs east to the gate. Past the gate pillars, full-loot wilderness rules begin.', '#ffb070'); save(); renderPanel(true); },
   qpay: () => { if (!atBrann()) return; payBeacon(); save(); renderPanel(true); },
-  atk: () => { if (!armMash()) toggleArm(); }, war: () => toggleWar(), interact, tact: () => targetAction(P.sel), bandother: () => firstAidOther(), allycmd: d => allyCommand(d.c),
+  atk: () => { if (!armMash()) toggleArm(); }, war: () => toggleWar(), interact, tact: () => phoneTact(tgtActReach, () => targetAction(P.sel)), bandother: () => firstAidOther(), allycmd: d => allyCommand(d.c),
   pool: d => { const n = SF.assignPool(P, d.k, 10); if (n) { log(`${SF.SKILL[d.k].n} +${f1(n)} from the skill reform (${f1(P.skillPool)} left).`, '#7fd4ff'); save(); } else log('That skill or your total is at its cap.', '#ffb070'); renderPanel(); }, cancel: () => { if (P.armed) P.calmOn = P.armT || P.sel; P.armed = false; P.armT = null; if (P.prep || P.held) cancelCast(); AIM = null; if (PICKT) { PICKT = null; log("Targeting cancelled."); } P.batch = null; if (P.task) { log(P.task.label + ' cancelled.'); P.task = null; } P.meditating = null; },
   cycle: () => { const L = ents.filter(e => e.kind === 'mon' && alive(e) && dist(e, P) < 16 && los(P, e)).sort((a, b) => dist(a, P) - dist(b, P)); if (!L.length) return log('No creatures in sight.'); const i = L.indexOf(P.sel); P.sel = L[(i + 1) % L.length]; },
   slot: d => useSlot(+d.i + (P.hbPage || 0) * 3), page: () => { P.hbPage = ((P.hbPage || 0) + 1) % HOTBAR_PAGES; },

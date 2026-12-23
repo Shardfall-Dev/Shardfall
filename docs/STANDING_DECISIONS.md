@@ -420,3 +420,9 @@ e-mail address on them.
 "And create account with code", "Like I send one same code to everyone." The closed beta on the test realm takes new accounts only with one
 code, the same for everyone; 16 or older; characters are wiped before launch. The code is a server secret and never goes into the
 repository, an issue or a pull request. `docs/server/BETA_CODE.md`.
+
+## Phone play (owner, 2026-12-23)
+
+"Menu for talking etc is way too big for mobile. No need for that. Should be one bar name talk that's it." On phones the
+target window is one slim bar, and nothing covers what somebody is saying. Walking by touch works while a window is open.
+The paper doll has no "New art" button (the painted doll is the only look) and no weather is drawn inside buildings.

@@ -460,6 +460,12 @@ ol.steps{margin:4px 0 6px;padding-left:22px}ol.steps li{margin:3px 0}ol.steps li
 #tgt .tf-acts{margin-top:5px;gap:4px}
 #tgt .btn,#tgt .tf-acts button{min-height:30px;padding:2px 8px;font-size:11.5px}
 @media(pointer:coarse),(max-height:500px){#tgt{width:208px}#tgt .tf-acts button{min-height:34px}}
+#tgt.slim{width:max-content;min-width:200px;max-width:min(320px,calc(100vw - 16px));padding:2px 2px 3px 9px}
+#tgt.slim .tf-h{min-height:40px;margin:0}
+#tgt.slim .tf-n{-webkit-line-clamp:1}
+#tgt.slim .tf-h .btn{flex:none;min-height:36px;min-width:60px}
+#tgt.slim .tf-x{width:40px;height:40px;min-width:40px;min-height:40px;margin:0}
+#tgt.slim .tf-hp{margin:0 8px 0 0;height:3px}
 body.portrait #tgt{left:auto;right:8px;transform:none;top:calc(env(safe-area-inset-top) + 104px);width:200px}
 body.portrait #tgt.pop-in{animation:popin .12s ease-out}
 
@@ -21344,6 +21350,36 @@ function los(a, b) { const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.ceil(d
   return !SF_COLLISION.sightCut(W, SCOL, DOORS_SHUT > 0 ? losShutAt : null, a.x, a.y, b.x, b.y, SMASK); }   // O-01: town walls and shut doors (the server's Population.los asks the same)
 /* the closed doors' leaves on tile k (los), or null */
 function losShutAt(k) { const ds = DOORK.get(k); if (!ds) return null; let o = null; for (const d of ds) if (!d.open) (o || (o = [])).push(d.col); return o; }
+/* phones (a finger, and a short side under 500 CSS px): the slim target bar, walk-then-talk and windows kept off the stick's side */
+const phoneUI = () => Math.min(innerWidth, innerHeight) <= 500 && matchMedia('(pointer: coarse)').matches;
+/* Talk on a phone walks you there first. Only your own walk intent is steered, so online the server moves you as ever; the
+   stick, a key or another target ends it */
+const WALKTO = { t: null };
+function walkToTalk(t, reach, run) {
+  const s0 = navSnap(Math.floor(P.x), Math.floor(P.y)), g0 = navSnap(Math.floor(t.x), Math.floor(t.y)), pad = 30;
+  const r = SIM.findPath({ sx: s0[0], sy: s0[1], gx: g0[0], gy: g0[1], passable: navPass({ doors: false }), canStep: navCanStep({ doors: false }), cost: navCost, minCost: .7, maxNodes: 8000, goalR: 1.5,
+    bounds: [Math.min(P.x, t.x) - pad, Math.min(P.y, t.y) - pad, Math.max(P.x, t.x) + pad, Math.max(P.y, t.y) + pad] });
+  if (r.status !== 'found') return false;
+  Object.assign(WALKTO, { t, reach, run, path: r.path, i: 0, at: GT, x: P.x, y: P.y }); return true;
+}
+function walkToStep() {
+  const w = WALKTO, t = w.t; if (!t) return null;
+  if (P.sel !== t || t.gone || P.dead || P.ghost) { w.t = null; return null; }
+  const d = dist(t, P); if (d <= w.reach - .3 && los(P, t)) { w.t = null; setTimeout(w.run, 0); return null; }
+  if (Math.hypot(P.x - w.x, P.y - w.y) > .4) { w.x = P.x; w.y = P.y; w.at = GT; }
+  else if (GT - w.at > 1.5) { w.t = null; log('Walk closer to ' + String(t.name).split(',')[0] + '.', '#ffb070'); return null; }
+  while (w.i < w.path.length - 1 && Math.hypot(w.path[w.i][0] + .5 - P.x, w.path[w.i][1] + .5 - P.y) < .6) w.i++;
+  const last = w.i >= w.path.length - 1, p = w.path[w.i], tx = (last ? t.x : p[0] + .5) - P.x, ty = (last ? t.y : p[1] + .5) - P.y, m = Math.hypot(tx, ty) || 1;
+  return { vx: tx / m, vy: ty / m };
+}
+/* the target bar's Talk / Trade / Bank. On a phone: walk up first if need be, and put the bar away once the talk starts, so it
+   never lies over what is said */
+function phoneTact(reach, run) {
+  const t = P.sel; if (!phoneUI() || !t || t.kind !== 'npc' || P.ghost) return run();
+  const R = reach(t); if ((dist(t, P) > R || !los(P, t)) && walkToTalk(t, R, () => phoneTact(reach, run))) return;
+  const close = dist(t, P) <= R && los(P, t);
+  run(); if (close && P.sel === t && !P.armed) tgtClear('talk');
+}
 function moveIntent() {
   let vx = 0, vy = 0, want = 0;
   if (SCREEN) return { vx, vy, want, sprint: false };   // QA 2026-12-18 UX-10: nobody walks blind behind the full-screen world map (keys, stick, right mouse); online the world goes on
@@ -21353,6 +21389,8 @@ function moveIntent() {
     const ps = { x: (SX(P.x, P.y) - CAM.x) / CAM.f, y: (SY(P.x, P.y) - CAM.y) / CAM.f }, jx = RMB.x - ps.x, jy = RMB.y - ps.y, m = Math.hypot(jx, jy);
     if (m > RMB_DEAD) { const tx = jx / HW + jy / HH, ty = jy / HH - jx / HW, tm = Math.hypot(tx, ty); vx = tx / tm; vy = ty / tm; want = 1; JOY.sprint = !!KEYS.sprint || !!P.sprintOn; } }
   else if (KEYS.any) { const sx = (KEYS.r ? 1 : 0) - (KEYS.l ? 1 : 0), sy = (KEYS.d ? 1 : 0) - (KEYS.u ? 1 : 0); if (sx || sy) { const tx = sx + sy, ty = sy - sx, tm = Math.hypot(tx, ty); vx = tx / tm; vy = ty / tm; want = 1; JOY.sprint = !!KEYS.sprint || !!P.sprintOn; } }   // the eight key directions follow the tile grid, as in the classic client: W+D walks straight along a street (it walked the 45° screen diagonal, a third of a step sideways, so doorways caught the jamb; QA 2026-12-18); one key is unchanged
+  if (want > 0) WALKTO.t = null;
+  else { const to = walkToStep(); if (to) return { vx: to.vx, vy: to.vy, want: 1, sprint: false }; }
   return { vx, vy, want, sprint: JOY.sprint && want > 0 && !P.ghost };
 }
 function playerMove(dt) {
@@ -24768,6 +24806,7 @@ function npOverlay(g, S) {
     lb.pri = sel ? 0 : self ? 1 : (tele || (e.kind === 'mon' && e.target === P)) ? 2 : isC ? 4 : 3; lb.d = Math.round(Math.hypot(e.x - P.x, e.y - P.y) * 100); lb.key = String(e.actorId || e.aid || e.id || e.name || ''); lb.oy = 0; lb.crowded = false;
   }
   L.length = n; NPL.layout(L, { gap: 1, maxShift: 10 }); NPM.shown = n;
+  if (L.some(l => l.say) && phoneUI()) speechClear(L);
   g.textAlign = 'center'; g.lineJoin = 'round';
   for (const lb of L) {
     const e = lb.e; let b = lb.y - lb.oy; g.globalAlpha = lb.dim ? .6 : lb.crowded ? .8 : 1;
@@ -24779,6 +24818,18 @@ function npOverlay(g, S) {
       const ls = e.say._l, lh = 16, tw = lb.sw, th = lb.sh, ty = b - 6 - th + 18; g.fillStyle = sp ? 'rgba(20,16,6,.9)' : 'rgba(14,20,36,.88)'; g.fillRect(lb.x - tw / 2, ty - 13, tw, th); g.strokeStyle = sp ? '#ffd060' : '#c8a860'; g.lineWidth = 1; g.strokeRect(lb.x - tw / 2 + .5, ty - 12.5, tw - 1, th - 1); g.fillStyle = sp ? '#fff2b8' : '#f2ecdc'; ls.forEach((l, i) => g.fillText(l, lb.x, ty + i * lh)); }
   }
   g.globalAlpha = 1; g.textBaseline = 'alphabetic';
+}
+/* on a phone nothing covers what is being said: a bubble is moved below (or beside) the top bar, the status panel, the errand
+   line, the minimap and the target bar, and kept on the screen */
+function speechClear(L) {
+  const boxes = []; for (const q of ['#owbar', '#me', '#obj', '#topr', '#tgt']) { const el = $(q); if (!el || el.hidden) continue; const r = el.getBoundingClientRect(); if (r.width && r.height && r.top < VH / 2) boxes.push(r); }
+  for (const lb of L) { if (!lb.say) continue;
+    const hw = lb.sw / 2; lb.x = Math.round(cl(lb.x, hw + 4, VW - hw - 4));
+    let top = lb.y - lb.oy - lb.h; const was = top;
+    for (let k = 0; k < 2; k++) for (const r of boxes) if (lb.x + hw > r.left && lb.x - hw < r.right && top < r.bottom + 2 && top + lb.sh > r.top) top = r.bottom + 2;
+    if (top < 4) top = 4;
+    lb.y += Math.round(top - was);
+  }
 }
 /* crisp text overlay in CSS pixels. Ghosts get no names, health or enemy information (§4). */
 function drawOverlay(camX, camY) {
@@ -25184,7 +25235,7 @@ const ACT = {
   qturn: () => { if (Q().beacon !== 2) return; if (!atBrann()) return; const q = Q(); q.beacon = 3; q.owed = Object.assign({}, BEACON_REWARD);   // done before paying: one reward only; what does not fit waits with Brann
     snd('quest.complete'); log('Quest complete: A Light for the Quay.', '#7ee08a'); payBeacon(true); log('Brine Road runs east to the gate. Past the gate pillars, full-loot wilderness rules begin.', '#ffb070'); save(); renderPanel(true); },
   qpay: () => { if (!atBrann()) return; payBeacon(); save(); renderPanel(true); },
-  atk: () => { if (!armMash()) toggleArm(); }, war: () => toggleWar(), interact, tact: () => targetAction(P.sel), bandother: () => firstAidOther(), allycmd: d => allyCommand(d.c),
+  atk: () => { if (!armMash()) toggleArm(); }, war: () => toggleWar(), interact, tact: () => phoneTact(tgtActReach, () => targetAction(P.sel)), bandother: () => firstAidOther(), allycmd: d => allyCommand(d.c),
   pool: d => { const n = SF.assignPool(P, d.k, 10); if (n) { log(`${SF.SKILL[d.k].n} +${f1(n)} from the skill reform (${f1(P.skillPool)} left).`, '#7fd4ff'); save(); } else log('That skill or your total is at its cap.', '#ffb070'); renderPanel(); }, cancel: () => { if (P.armed) P.calmOn = P.armT || P.sel; P.armed = false; P.armT = null; if (P.prep || P.held) cancelCast(); AIM = null; if (PICKT) { PICKT = null; log("Targeting cancelled."); } P.batch = null; if (P.task) { log(P.task.label + ' cancelled.'); P.task = null; } P.meditating = null; },
   cycle: () => { const L = ents.filter(e => e.kind === 'mon' && alive(e) && dist(e, P) < 16 && los(P, e)).sort((a, b) => dist(a, P) - dist(b, P)); if (!L.length) return log('No creatures in sight.'); const i = L.indexOf(P.sel); P.sel = L[(i + 1) % L.length]; },
   slot: d => useSlot(+d.i + (P.hbPage || 0) * 3), page: () => { P.hbPage = ((P.hbPage || 0) + 1) % HOTBAR_PAGES; },
@@ -29381,7 +29432,7 @@ function renderEqWin(force) {
   const open = !!(P && SETTINGS.eqOpen && !SCREEN); document.body.classList.toggle('eqopen', open);
   if (!open) { EQW.auto = null; if (!el.hidden) { el.hidden = true; EQW.html = ''; if (typeof winClosed === 'function') winClosed('eqwin'); } return; }
   const fine = typeof FINE !== 'undefined' && FINE.matches, det = !!SETTINGS.charDetails;
-  let h = `<div class="eqh sfh" data-eqmove><div class="eqname"><b>${esc(P.name)}</b><span class="note">${esc(SF.CREATION.title(P))}</span></div><button class="gtog war${P.war ? ' on' : ''}" data-a="war" aria-pressed="${!!P.war}" title="War / peace mode (Tab)">${P.war ? 'War' : 'Peace'}</button><button class="gtog${gearOn() ? ' on' : ''}" data-a="gearart" aria-pressed="${gearOn()}" title="Medieval equipment art (preview): layered paper doll and world sprites">New art</button><button class="x" data-a="eqclose" aria-label="Close character">×</button></div><div class="eqb">`;
+  let h = `<div class="eqh sfh" data-eqmove><div class="eqname"><b>${esc(P.name)}</b><span class="note">${esc(SF.CREATION.title(P))}</span></div><button class="gtog war${P.war ? ' on' : ''}" data-a="war" aria-pressed="${!!P.war}" title="War / peace mode (Tab)">${P.war ? 'War' : 'Peace'}</button><button class="x" data-a="eqclose" aria-label="Close character">×</button></div><div class="eqb">`;
   h += `<div class="eqdoll"><div class="eqcol eqcol-l" role="group" aria-label="Armour">${EQ_LEFT.map(eqSlotHtml).join('')}</div><div class="eqfig" data-drop="eq:auto">${(gearOn() && gearDollSrc(P)) ? `<img class="gdoll" src="${gearDollSrc(P)}" alt="${esc(P.name)} in the equipment worn" draggable="false">` : paintedOk() ? `<canvas class="pdpaint" id="eqpaint" width="300" height="420" role="img" aria-label="${esc(P.name)} wearing the equipment shown" data-sig="${esc(dollSig())}"></canvas>${paperdollOk() ? `<canvas class="pdoll pdmini" id="eqpd" width="64" height="96" role="img" aria-label="${esc(P.name)} as seen in the world"></canvas>` : ''}` : paperdollOk() ? `<canvas class="pdoll" id="eqpd" width="64" height="96" role="img" aria-label="${esc(P.name)} wearing the equipment shown" data-sig="${esc(dollSig())}"></canvas>` : `<i class="doll"></i>`}${P.ghost ? '<span class="note">ghost</span>' : ''}</div><div class="eqcol eqcol-r" role="group" aria-label="Clothing and neck">${EQ_RIGHT.map(eqSlotHtml).join('')}</div>`;
   h += `<div class="eqside"><div class="eqrow" role="group" aria-label="Hands and jewellery">${EQ_BOTTOM.map(eqSlotHtml).join('')}</div>${eqKeyStats()}</div></div>`;
   h += `<button class="eqdetb" data-a="chardetails" aria-expanded="${det}">${det ? '▾' : '▸'} Details</button>`;
@@ -29406,7 +29457,8 @@ function placeEqWin() {
   const el = $('#eqwin'); if (!SAFE.ok) readSafe(); const k = uiScale();
   el.style.maxHeight = Math.max(200, (VH - SAFE.t - SAFE.b - 8) / k) + 'px';
   let w = (el.offsetWidth || 300) * k, h = (el.offsetHeight || 300) * k;
-  const p = (SETTINGS.winRemember !== false && SETTINGS.eqPos) || EQW.tmp || eqDefaultPos(w, h);
+  let p = (SETTINGS.winRemember !== false && SETTINGS.eqPos) || EQW.tmp;
+  if (!p) { p = eqDefaultPos(w, h); const pn = $('#panel'); if (phoneUI() && VW > VH && (!pn || pn.hidden)) p = { x: VW, y: p.y }; }   // a sideways phone: the left side stays free for the walking thumb
   /* QA-434 W3: online, the bar sits over the top (wide screens) or bottom (narrow ones): a window under it keeps its title bar clear */
   let top = SAFE.t, bot = SAFE.b; const ob = document.getElementById('owbar'), obr = ob && !ob.hidden ? ob.getBoundingClientRect() : null;
   const px = cl(p.x, SAFE.l + 4, Math.max(SAFE.l + 4, VW - SAFE.r - w - 4));
@@ -29766,7 +29818,7 @@ craftDetail = craftDetail2; PANELS.craft = craftPanel2;
 
 /* ---------- actions ---------- */
 Object.assign(ACT, {
-  eqwin: () => openCharacter(), eqclose: () => toggleEqWin(false), gearart: () => setGearArt(!gearOn()),
+  eqwin: () => openCharacter(), eqclose: () => toggleEqWin(false),
   eqsel: d => { if (EQW.sel === d.s && IPOP.key === 'slot:' + d.s) { closeItemPop(); return; } EQW.sel = d.s; renderEqWin(true); openItemPop('slot:' + d.s); },
   chardetails: () => { SETTINGS.charDetails = !SETTINGS.charDetails; saveSettings(); renderEqWin(true); snd('ui.page'); },
   bagfilter: d => { BAG.filter = d.f; BAG.rows = [0, 18]; renderPanel(); },
@@ -30057,15 +30109,25 @@ function tfModel(t) {
     m.acts = `<button class="btn sm ac" data-a="tact">${t.skill === 'mining' ? 'Mine' : t.skill === 'lumberjacking' ? 'Chop' : fish ? 'Fish' : 'Gather'}</button>` + (rw ? `<button class="btn sm" data-a="survey">${t.skill === 'mining' ? 'Survey' : 'Read grain'}</button>` : ''); }
   return m;
 }
+/* phones: one bar, the name and the one main action; the rest stays behind ⋯ (someone you can talk to has nothing behind it) */
+function tfSlim(t, m) {
+  const [main = '', ...rest] = m.acts.match(/<button[\s\S]*?<\/button>/g) || [], more = rest.join('') + (t.kind === 'npc' ? '' : m.more);
+  const fight = t.kind === 'mon' || (t === P ? P.hp < SF.maxHp(P) : t.max > 0 && t.hp < t.max);
+  return `<div class="tf-h"><i class="tf-dot ${m.dot}" aria-hidden="true"></i><b class="tf-n">${esc(m.name)}</b>${main}${more ? `<button class="tf-more${TGT.more ? ' on' : ''}" data-a="tfmore" aria-expanded="${TGT.more}" aria-label="More actions">⋯</button>` : ''}<button class="x tf-x" data-a="desel" aria-label="Clear target">×</button></div>`
+    + (fight ? m.bar : '') + (TGT.more && more ? `<div class="acts tf-acts">${more}</div>` : '');
+}
 renderTarget = function () {
   const el = $('#tgt');
   if (!P || P.ghost || !P.sel || !tgtTrack()) { if (!el.hidden) { el.hidden = true; el._h = ''; TGT.h = ''; } return; }
   const m = tfModel(P.sel);
   const moreBtn = m.more ? `<button class="tf-more${TGT.more ? ' on' : ''}" data-a="tfmore" aria-expanded="${TGT.more}" aria-label="More actions" title="More actions">⋯</button>` : '';
-  let h = `<div class="tf-h"><i class="tf-dot ${m.dot}" aria-hidden="true"></i><b class="tf-n">${esc(m.name)}</b>${moreBtn}<button class="x tf-x" data-a="desel" aria-label="Clear target" title="Clear target (Esc)">×</button></div>`;
-  h += `<div class="tf-sub">${m.sub.map(esc).join(' · ')}</div>` + m.bar;
-  if (m.chips.length) h += `<div class="tf-chips">${m.chips.map(([c, k]) => `<span class="tf-chip ${k}">${esc(c)}</span>`).join('')}</div>`;
-  if (m.acts || TGT.more) h += `<div class="acts tf-acts">${m.acts}${TGT.more ? m.more : ''}</div>`;
+  const slim = phoneUI(); el.classList.toggle('slim', slim);
+  let h = slim ? tfSlim(P.sel, m) : `<div class="tf-h"><i class="tf-dot ${m.dot}" aria-hidden="true"></i><b class="tf-n">${esc(m.name)}</b>${moreBtn}<button class="x tf-x" data-a="desel" aria-label="Clear target" title="Clear target (Esc)">×</button></div>`;
+  if (!slim) {
+    h += `<div class="tf-sub">${m.sub.map(esc).join(' · ')}</div>` + m.bar;
+    if (m.chips.length) h += `<div class="tf-chips">${m.chips.map(([c, k]) => `<span class="tf-chip ${k}">${esc(c)}</span>`).join('')}</div>`;
+    if (m.acts || TGT.more) h += `<div class="acts tf-acts">${m.acts}${TGT.more ? m.more : ''}</div>`;
+  }
   if (h === TGT.h && !el.hidden) return;
   const appear = el.hidden; TGT.h = h; el.innerHTML = h; el._h = h; el.hidden = false; if (appear) { el.classList.remove('pop-in'); void el.offsetWidth; el.classList.add('pop-in'); }
 };
@@ -30095,8 +30157,8 @@ if (window.__SF) Object.assign(window.__SF, { escTargeting, UIPOP, IPOP, TGT, TA
    button or ?gear=new (and force it off with ?gear=old). */
 const GEARV = { q: null };
 try { const v = new URLSearchParams(location.search).get('gear'); if (v === 'new' || v === 'old') GEARV.q = v; } catch (_) { }
-function gearOn() { return GEARV.q ? GEARV.q === 'new' : !!SETTINGS.gearArt; }
-function setGearArt(on) { GEARV.q = null; SETTINGS.gearArt = !!on; saveSettings(); GR.strips.clear(); GR.px = 0; DOLLG.key = ''; if (typeof renderEqWin === 'function') renderEqWin(true); if (PANEL === 'bag' || PANEL === 'gear') renderPanel(); }
+function gearOn() { return GEARV.q === 'new'; }   // no player switch (owner, 2026-12-23): ?gear=new and the test hook only; an old saved gearArt is ignored
+function setGearArt(on) { GEARV.q = on ? 'new' : null; GR.strips.clear(); GR.px = 0; DOLLG.key = ''; if (typeof renderEqWin === 'function') renderEqWin(true); if (PANEL === 'bag' || PANEL === 'gear') renderPanel(); }
 const GEAR = SF.GEAR, RIG = globalThis.HUMAN_RIG;
 
 /* ---------------- painted pieces: the atlas, its masks and per-channel recolouring ---------------- */
@@ -30872,7 +30934,9 @@ function placePanel(fresh) {
   el.style.maxHeight = Math.max(180, Math.min(PANEL_MAXH[kind] || 1e4, (VH - SAFE.t - SAFE.b - 12) / k)) + 'px';
   let w = el.offsetWidth * k, h = el.offsetHeight * k;
   el.style.maxWidth = '';
-  const p = winSaved(kind) || (fresh || !el._pos ? panelDefault(kind, w, h) : el._pos); el._pos = p;
+  let p = winSaved(kind) || (fresh || !el._pos ? panelDefault(kind, w, h) : el._pos);
+  if (!winSaved(kind) && phoneUI() && VW > VH && !visRect('eqwin')) p = { x: VW, y: p.y };   // a sideways phone: the left side stays free for the walking thumb
+  el._pos = p;
   el.classList.toggle('narrow', !!p.maxW);
   if (p.maxW) { el.style.maxWidth = Math.round(p.maxW) + 'px'; w = el.offsetWidth * k; h = el.offsetHeight * k; }
   /* online, the bar (top on wide screens, bottom on narrow ones) is drawn over windows: a window under it keeps its title clear */
@@ -37750,9 +37814,9 @@ const OW_PAGE_ACTS = new Set(['padl', 'abbars', 'pf', 'speak', 'ctkind', 'trto',
   'ride', 'dismount']);   // UOR-5c: src/mounts.js sends pet { op: 'ride' | 'dismount' } itself
 const OW_HOUSE_ACTS = new Set(['hsuse', 'hsdoor', 'hsname', 'hsdoors', 'hsrekey', 'hslist', 'hsunlist', 'hseject', 'hsstore', 'hsdown', 'hssecure', 'hsrelease', 'hsacc', 'hsput', 'hstake', 'hspay', 'hsprepay', 'hsdemolish', 'hsgive']);   // MP-08h-06: demolish, give away   // MP-08h-05: the upkeep   // MP-08h-04: the storage window   // src/housing-ui.js: online-only, sent by hsGo / hsSend
 /* Options online (MP-05-09): only the settings that stay on this device (Reduced gore among them); saving, the character and keys stay offline */
-const OW_OPTIONS = new Set(['optgore', 'optfx', 'names', 'zoom', 'mute', 'music', 'mirror', 'sprintt', 'optscale', 'opthint', 'close']);
+const OW_OPTIONS = new Set(['optgore', 'optfx', 'names', 'zoom', 'mute', 'music', 'mirror', 'sprintt', 'optscale', 'opthint', 'optbag', 'optmove', 'optremember', 'optsnow', 'close']);
 /* online item UI (Server Items v1): panels and views that only draw are allowed; item changes are sent to the server */
-const OW_UI = new Set(['tfmore', 'bag', 'journal', 'skills', 'gear', 'eqwin', 'eqclose', 'eqsel', 'bagfilter', 'bagsort', 'bagclear', 'baginspect', 'close', 'tab', 'gearart', 'page', 'assign', 'setslot', 'gqtrack', 'gqrechide']);   // gqtrack / gqrechide: tracking a quest is this page's own (MP-05-10)   // page, assign, setslot: the hotbar (MP-05-03), kept by the server since MP-05-03b (owHotbarSync)
+const OW_UI = new Set(['tfmore', 'bag', 'journal', 'skills', 'gear', 'eqwin', 'eqclose', 'eqsel', 'bagfilter', 'bagsort', 'bagclear', 'baginspect', 'close', 'tab', 'page', 'assign', 'setslot', 'gqtrack', 'gqrechide']);   // gqtrack / gqrechide: tracking a quest is this page's own (MP-05-10)   // page, assign, setslot: the hotbar (MP-05-03), kept by the server since MP-05-03b (owHotbarSync)
 const OW_ITEM_ACTS = new Set(['equip', 'uneq', 'drop', 'take', 'takeall', 'split', 'mergekind', 'bagmerge', 'useitem', 'bandother', 'slot']);   // useitem / bandother / slot: bandages, potions and food (MP-05-03)
 const OW_COUNTER_ACTS = new Set(['depgold', 'dep', 'depeq', 'wd', 'buy', 'sell', 'train', 'gqacc', 'gqclaim', 'gqmore', 'qaccept', 'qwick', 'qturn', 'notewrite', 'notecash', 'stablein', 'stableout', 'stabledeed', 'stabledeedout', 'packbuy', 'nrepair', 'wotake', 'wofill']);   // wotake / wofill: crafting work orders (SBX-3)   // nrepair: a paid repair at a crafting keeper (gold sinks, SF.NPC_REPAIR)   // packbuy: a pack animal (UOR-5b)   // stablein / stableout: the stable (UOR-5a)   // notewrite / notecash: bank notes (UOR-1a)   // gq*: the quest buttons (MP-05-10)   // the game's bank, shop and lesson buttons (Server Economy v1, Server Trainers v1)
 const OW_COUNTER_REACH = 4;   // game.js atCounter; the server allows half a tile more for latency   // Space arms on a creature (or stands down); Escape clears the selection
@@ -40177,7 +40241,7 @@ document.addEventListener('click', e => {
   const fb = e.target.closest('[data-a]'); if (fb && fb.dataset.a === 'atk' && ONW.combat) { e.preventDefault(); e.stopImmediatePropagation(); if (!armMash()) owToggleArm(); return; }
   if (fb && fb.dataset.a === 'war' && ONW.combat) { e.preventDefault(); e.stopImmediatePropagation(); owToggleWar(); return; }
   if (fb && ONW.items && OW_ITEM_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owItemAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }
-  if (fb && fb.dataset.a === 'tact') { e.preventDefault(); e.stopImmediatePropagation(); try { owTargetAction(); } catch (x) { console.error(x); } refreshHud(); return; }   // QA-19: the target card's button acts on that target only
+  if (fb && fb.dataset.a === 'tact') { e.preventDefault(); e.stopImmediatePropagation(); try { phoneTact(t => t.keeper || t.stall ? OW_COUNTER_REACH : 2.5, owTargetAction); } catch (x) { console.error(x); } refreshHud(); return; }   // QA-19: the target card's button acts on that target only
   if (fb && (fb.dataset.a === 'interact' || fb.dataset.a === 'survey')) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'survey') owInteract(true); else owInteractNear(); } catch (x) { console.error(x); } return; }   // MP-05-04: the target panel's Gather / Open / Talk and Survey
   if (fb && ONW.craft && (fb.dataset.a === 'cmake' || fb.dataset.a === 'repair' || (fb.dataset.a === 'abil' && (fb.dataset.id === 'draw' || fb.dataset.id === 'scribe')))) { e.preventDefault(); e.stopImmediatePropagation(); try { owCraftAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-05-05
   if (fb && ONW.pets && (fb.dataset.a === 'petcmd' || (fb.dataset.a === 'abil' && fb.dataset.id === 'tame'))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'abil') owTame(); else owPetCmd(fb.dataset.c); } catch (x) { console.error(x); } return; }   // MP-05-07
@@ -40360,7 +40424,8 @@ function wxDraw(g, LW, LH) {
   const mode = wxMode(), w = mode === 'off' ? null : wxHere(); WX.here = w && w.i > .02 ? { kind: w.kind, i: w.i } : null;
   wxNews(w); wxSound(w, mode);
   if (!w || w.i <= .02 || w.kind === 'clear') return;
-  const i = w.i, roof = !!insideBuild(P.x, P.y), t = WX_TINT[w.kind];
+  if (insideBuild(P.x, P.y)) return;   // under a roof nothing of the weather is drawn over the room (its sound carries on, muffled)
+  const i = w.i, t = WX_TINT[w.kind];
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
   if (t) { g.fillStyle = `rgba(${t[0]},${t[1]},${t[2]},${(t[3] * i).toFixed(3)})`; g.fillRect(0, 0, LW, LH); }
   if (w.kind === 'fog') {   // drifting banks: three soft bands, cheap
@@ -40369,19 +40434,19 @@ function wxDraw(g, LW, LH) {
     g.globalAlpha = 1;
   }
   const area = Math.min(2.2, LW * LH / (640 * 360)), light = mode === 'light';
-  if (!roof && (w.kind === 'rain' || w.kind === 'storm')) {
+  if (w.kind === 'rain' || w.kind === 'storm') {
     const n = Math.round((w.kind === 'storm' ? 230 : 150) * i * area * (light ? .45 : 1)), d = wxDrops(n, LW, LH), sl = w.wind * 5, len = w.kind === 'storm' ? 12 : 9;
     g.strokeStyle = w.kind === 'storm' ? 'rgba(205,218,236,.72)' : 'rgba(186,204,228,.66)'; g.lineWidth = 1; g.beginPath();
     for (let k = 0; k < n; k++) { const p = d[k]; p.y += 9 * p.v; p.x += sl * .6 * p.v; if (p.y > LH) { p.y -= LH + len; p.x = Math.random() * LW; } if (p.x < -10) p.x += LW + 20; else if (p.x > LW + 10) p.x -= LW + 20;
       g.moveTo(p.x, p.y); g.lineTo(p.x - sl, p.y - len * p.v); }
     g.stroke();
-  } else if (!roof && w.kind === 'snow') {
+  } else if (w.kind === 'snow') {
     const n = Math.round(150 * i * area * (light ? .5 : 1)), d = wxDrops(n, LW, LH); g.fillStyle = 'rgba(248,250,255,.95)';
     for (let k = 0; k < n; k++) { const p = d[k]; p.y += 1.1 * p.v; p.x += w.wind * .8 + Math.sin(GT * 1.3 + p.p) * .4; if (p.y > LH) { p.y -= LH + 4; p.x = Math.random() * LW; } if (p.x < -4) p.x += LW + 8; else if (p.x > LW + 4) p.x -= LW + 8;
       const r = p.v > 1.1 ? 3 : 2; g.fillRect(p.x, p.y, r, r); }
   }
   if (w.kind === 'storm' && !light && !w.forced) {   // the flash: everyone in this cell sees it at the same moment
-    const age = SF_WEATHER.lightning(wxNowMs(), P.x, P.y); if (age >= 0 && age < 260) { g.fillStyle = `rgba(235,240,255,${((1 - age / 260) * (roof ? .18 : .5)).toFixed(3)})`; g.fillRect(0, 0, LW, LH); }
+    const age = SF_WEATHER.lightning(wxNowMs(), P.x, P.y); if (age >= 0 && age < 260) { g.fillStyle = `rgba(235,240,255,${((1 - age / 260) * .5).toFixed(3)})`; g.fillRect(0, 0, LW, LH); }
   }
   g.restore();
 }

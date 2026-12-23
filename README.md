@@ -9,6 +9,12 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 The cloak's collar poked through the head in specks that covered part of the face, on every figure wearing a cape. They are gone
 (`capeSpecks`, `src/cape.js`).
 
+## vNEXT — Phone fixes from the closed beta
+
+On phones the target window is one slim bar (name and the main action), Talk walks you there and the bar then gets out of the
+way, and speech is kept clear of the top of the screen. Sideways phones open windows on the right so the left thumb can still
+walk. Four Options switches work online again. The paper doll's "New art" button is gone. No weather is drawn indoors.
+
 ## vNEXT — The first ten minutes: where to go, how to get there, the first fight
 
 Found by playing the opening of the beta build as someone who has never seen the game, on a local online realm, on a computer and at phone size.

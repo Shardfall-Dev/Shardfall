@@ -28,7 +28,7 @@ FILL = """n => { const S = __SF, P = S.P, SF = S.SF; P.pack.items.length = 0;
 cell = lambda name: f'#panel .bagcell:has(small:text-is("{name}"))'
 pack = lambda pg: pg.evaluate("() => { const o = {}; for (const i of __SF.P.pack.items) o[i.id] = (o[i.id] || 0) + i.qty; return o; }")
 IPOP = "() => { const e = document.querySelector('#ipop'); return e && !e.hidden ? { t: e.querySelector('.tiptitle')?.textContent, kv: [...e.querySelectorAll('.tipkv span:nth-child(odd)')].map(s => s.textContent), acts: [...e.querySelectorAll('.acts button')].map(b => b.textContent), txt: e.innerText } : null; }"
-TGT = "() => { const e = document.querySelector('#tgt'); if (!e || e.hidden) return null; const r = e.getBoundingClientRect(), x = e.querySelector('.tf-x').getBoundingClientRect(); return { n: e.querySelector('.tf-n').textContent, sub: e.querySelector('.tf-sub').textContent, acts: [...e.querySelectorAll('.tf-acts button')].map(b => b.textContent), chips: [...e.querySelectorAll('.tf-chip')].map(b => b.textContent), w: r.width, h: r.height, cx: r.left + r.width / 2, top: r.top, xw: x.width, xh: x.height, hp: !!e.querySelector('.tf-hp') }; }"
+TGT = "() => { const e = document.querySelector('#tgt'); if (!e || e.hidden) return null; const r = e.getBoundingClientRect(), x = e.querySelector('.tf-x').getBoundingClientRect(); return { n: e.querySelector('.tf-n').textContent, sub: (e.querySelector('.tf-sub') || {}).textContent || '', acts: [...e.querySelectorAll('.tf-acts button')].map(b => b.textContent), chips: [...e.querySelectorAll('.tf-chip')].map(b => b.textContent), w: r.width, h: r.height, cx: r.left + r.width / 2, top: r.top, xw: x.width, xh: x.height, hp: !!e.querySelector('.tf-hp') }; }"
 STEP = "n => { for (let i = 0; i < n; i++) { __SF.update(.05); __SF.refreshHud(); } }"
 HOLD = "([D, n]) => { const S = __SF, m = S.P.sel; for (let i = 0; i < n; i++) { if (S.P.sel === m) { S.P.x = m.x - D; S.P.y = m.y; } S.update(.05); S.refreshHud(); } }"   # keeps the player D tiles from a wandering creature
 PLACE = "([dx, dy]) => { const P = __SF.P; P.x += dx; P.y += dy; }"
@@ -379,7 +379,7 @@ with sync_playwright() as p:
         sc = pg.evaluate("() => __SF.screenOf(window.__r)")   # the rat stands 3 tiles north (up-right on screen), clear of the phone action bar (controls C12)
         pg.touchscreen.tap(sc['x'], sc['y'] - 12); pg.wait_for_timeout(200)
         t = pg.evaluate(TGT)
-        check(t and t['n'] == 'dock rat' and 180 <= t['w'] <= 220 and t['xw'] >= 44, f'phone {vw}x{vh}: tap selects; frame 180–220 px, 44 px close', t)
+        check(t and t['n'] == 'dock rat' and 180 <= t['w'] <= 321 and t['h'] <= 60 and t['xw'] >= 40, f'phone {vw}x{vh}: tap selects; one slim bar with a finger-size close', t)
         meb = pg.evaluate("() => document.querySelector('#me').getBoundingClientRect().right"); tgl = pg.evaluate("() => document.querySelector('#tgt').getBoundingClientRect().left")
         trr = pg.evaluate("() => document.querySelector('#tgt').getBoundingClientRect().right"); topl = pg.evaluate("() => document.querySelector('#topr').getBoundingClientRect().left")
         check(tgl > meb and trr < topl, f'phone {vw}x{vh}: frame sits between the status panel and the minimap', [meb, tgl, trr, topl])

@@ -35,7 +35,8 @@ function wxDraw(g, LW, LH) {
   const mode = wxMode(), w = mode === 'off' ? null : wxHere(); WX.here = w && w.i > .02 ? { kind: w.kind, i: w.i } : null;
   wxNews(w); wxSound(w, mode);
   if (!w || w.i <= .02 || w.kind === 'clear') return;
-  const i = w.i, roof = !!insideBuild(P.x, P.y), t = WX_TINT[w.kind];
+  if (insideBuild(P.x, P.y)) return;   // under a roof nothing of the weather is drawn over the room (its sound carries on, muffled)
+  const i = w.i, t = WX_TINT[w.kind];
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
   if (t) { g.fillStyle = `rgba(${t[0]},${t[1]},${t[2]},${(t[3] * i).toFixed(3)})`; g.fillRect(0, 0, LW, LH); }
   if (w.kind === 'fog') {   // drifting banks: three soft bands, cheap
@@ -44,19 +45,19 @@ function wxDraw(g, LW, LH) {
     g.globalAlpha = 1;
   }
   const area = Math.min(2.2, LW * LH / (640 * 360)), light = mode === 'light';
-  if (!roof && (w.kind === 'rain' || w.kind === 'storm')) {
+  if (w.kind === 'rain' || w.kind === 'storm') {
     const n = Math.round((w.kind === 'storm' ? 230 : 150) * i * area * (light ? .45 : 1)), d = wxDrops(n, LW, LH), sl = w.wind * 5, len = w.kind === 'storm' ? 12 : 9;
     g.strokeStyle = w.kind === 'storm' ? 'rgba(205,218,236,.72)' : 'rgba(186,204,228,.66)'; g.lineWidth = 1; g.beginPath();
     for (let k = 0; k < n; k++) { const p = d[k]; p.y += 9 * p.v; p.x += sl * .6 * p.v; if (p.y > LH) { p.y -= LH + len; p.x = Math.random() * LW; } if (p.x < -10) p.x += LW + 20; else if (p.x > LW + 10) p.x -= LW + 20;
       g.moveTo(p.x, p.y); g.lineTo(p.x - sl, p.y - len * p.v); }
     g.stroke();
-  } else if (!roof && w.kind === 'snow') {
+  } else if (w.kind === 'snow') {
     const n = Math.round(150 * i * area * (light ? .5 : 1)), d = wxDrops(n, LW, LH); g.fillStyle = 'rgba(248,250,255,.95)';
     for (let k = 0; k < n; k++) { const p = d[k]; p.y += 1.1 * p.v; p.x += w.wind * .8 + Math.sin(GT * 1.3 + p.p) * .4; if (p.y > LH) { p.y -= LH + 4; p.x = Math.random() * LW; } if (p.x < -4) p.x += LW + 8; else if (p.x > LW + 4) p.x -= LW + 8;
       const r = p.v > 1.1 ? 3 : 2; g.fillRect(p.x, p.y, r, r); }
   }
   if (w.kind === 'storm' && !light && !w.forced) {   // the flash: everyone in this cell sees it at the same moment
-    const age = SF_WEATHER.lightning(wxNowMs(), P.x, P.y); if (age >= 0 && age < 260) { g.fillStyle = `rgba(235,240,255,${((1 - age / 260) * (roof ? .18 : .5)).toFixed(3)})`; g.fillRect(0, 0, LW, LH); }
+    const age = SF_WEATHER.lightning(wxNowMs(), P.x, P.y); if (age >= 0 && age < 260) { g.fillStyle = `rgba(235,240,255,${((1 - age / 260) * .5).toFixed(3)})`; g.fillRect(0, 0, LW, LH); }
   }
   g.restore();
 }
