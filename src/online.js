@@ -1131,7 +1131,7 @@ function onHousingSource() {
 function onQuestSource() {
   const r2 = v => Math.round(v * 100) / 100, ids = Object.keys(GQD).filter(id => GQD[id].town || GUILDS.some(G => G.k === GQD[id].guild && !G.town && !G.later)).sort();
   const quests = ids.map(id => { const d = GQD[id];
-    return { id, n: d.n, npc: d.npc, town: d.town || null, giver: d.giver || null, skill: d.skill, min: d.min, after: d.after || null, season: d.season || null,
+    return { id, n: d.n, npc: d.npc, town: d.town || null, giver: d.giver || null, skill: d.skill, min: d.min, after: d.after || null, season: d.season || null, not: (d.not || []).slice(),
       grant: (d.grant || []).map(g => Object.assign({ id: g.id, qty: g.qty || 1 }, g.starter ? { starter: true } : {}, g.ifNone ? { ifNone: true } : {}, g.worn ? { worn: g.worn } : {})),
       reward: { gold: d.reward.gold || 0, items: (d.reward.items || []).map(i => Object.assign({ id: i.id, qty: i.qty || 1 }, i.starter ? { starter: true } : {})) },
       steps: d.steps.map(s => s.need ? { need: s.need } : s.deliver ? { deliver: Object.assign({}, s.deliver) } : s.have ? { have: true } : { show: true }) }; });
