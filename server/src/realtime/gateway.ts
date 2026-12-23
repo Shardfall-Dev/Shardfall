@@ -1535,7 +1535,7 @@ export class Gateway implements PageWorld, GuideWorld {
 
   /* tick cost (2026-12-23): the same frames as one string in one write. ws makes two buffers and a corked, gathered write of every
      message; nearly every message is plain ASCII, where a character is a byte, so the frames (frameHead and the text) are joined and
-     given to the socket as latin1, which node copies straight into the system call: the same bytes for about half the work. False,
+     given to the socket as latin1, which node copies straight into the system call: the same bytes for a third to a half less work. False,
      and nothing is written, when a message has other characters (a name, speech) or the connection is not a plain one (an extension,
      a fragment or a queue inside ws): ws writes those, as before. The slow consumer's limit is checked before every message. */
   private writePlain(c: Conn, q: string[]): boolean {

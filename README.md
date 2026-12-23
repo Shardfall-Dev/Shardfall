@@ -7,11 +7,11 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 ## vNEXT — A quarter off the server's 200-player tick
 
 - **Tick cost, 2026-12-23** (launch limits: 200 players under 15 ms average, 40 ms p99). Every message to every player is the same as before, byte for byte; nothing about the game changes.
-- **One object shape for each kind of body.** Creatures had eight shapes again (coats, quality and flight fields were added after birth) and every character ended up with nearly a shape of its own; every field is now there from the start (`Population.born`, `World.add`), and all species share one shape. A new optional field goes there too: `tests/server/unit/tick-shapes.test.ts` fails otherwise.
+- **One object shape for each kind of body.** Creatures had eight shapes again (quality and flight fields were added after birth) and characters gained new ones as they played; every field is now there from the start (`Population.born`, `World.add`), and all species share one shape. A new optional field goes there too: `tests/server/unit/tick-shapes.test.ts` fails otherwise.
 - **Interest:** a cell whose bodies stayed put is refreshed in place (only positions and movers), and a cell a player knows completely is skipped up to the leave radius, not only the view radius. Row numbers are looked up instead of written afresh.
 - **Creatures:** each map cell lists its creatures and characters once until someone comes or goes. Open ground is one byte a tile (`server/src/world/openground.ts`), so most `canStand` questions are one read.
 - **Send:** a state held back for a tick (`SEND_PACE`) is written as text once, when it leaves; plain-ASCII messages go to the socket as one string instead of two buffers each.
-- Scratch bench, 200 characters on one CPU (four runs each side): step about 14.5 → 11 ms; interest 4.0 → 2.5, creatures 4.8 → 3.2. The hosted run decides.
+- 200 gameplay bots on a local server, before and after side by side: tick average 10.4 → 8.2 ms, p99 20.8 → 16.7; interest 3.8 → 2.8, creatures 2.5 → 1.6, move 0.94 → 0.71, fight 0.80 → 0.58, send 1.8 → 1.7. The hosted run decides.
 
 ## vNEXT — Ground piles cost the server little at 200 players
 
