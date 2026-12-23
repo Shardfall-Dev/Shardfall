@@ -5,6 +5,7 @@ import path = require('node:path');
 import zlib = require('node:zlib');
 import crypto = require('node:crypto');
 import COL = require('../../../shared/collision');
+import { primeGround } from './openground';
 
 export interface Terrain {
   world: COL.World; hash: string; build: string;
@@ -21,5 +22,6 @@ export function loadTerrain(repoRoot: string): Terrain {
   const world = COL.decode(raw);
   const hash = COL.hash(world);
   if (hash !== manifest.hash) throw new Error(`world hash ${hash} differs from the manifest's ${manifest.hash}`);
+  primeGround(world);   // tick cost: canStand on open ground (openground.ts)
   return { world, hash, build: manifest.build, spawns: manifest.spawns, shrines: manifest.shrines };
 }

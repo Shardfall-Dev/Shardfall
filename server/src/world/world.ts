@@ -292,6 +292,8 @@ export const ENTER_PER_TICK = 40;
 export const GH_TICKS = 20;   // the Greenhand clock: a second of play, counted while the character is in the world and connected
 export const PULSE_TICKS = 100;   // the world pulse: every 5 s (docs/server/LIVING_WORLD.md, rule 4)
 export const KEEN_TICKS = 20;   // the keen hour's play clock advances every second (SK.POWER)
+/* the creatures and characters of a grid cell nobody stands in (World.kindsOf) */
+const NO_KINDS: { c: Creature[]; p: Actor[] } = { c: [], p: [] };
 /* what a realm keeps besides its systems: the stable actor id counter (SIM.newIds) */
 export interface RealmCore { ids: SimIds }
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
@@ -300,7 +302,10 @@ const r3 = (v: number) => Math.round(v * 1000) / 1000;
    for a number m / 1000 with m whole and small, those digits are m's own with the point put back and the trailing zeros dropped (no
    other string of as few digits reads back as it). Anything else (not finite, larger, more decimals) is left to JSON.stringify.
    tests/server/unit/crowd.test.ts checks it against JSON.stringify. */
+/* 2026-12-23: from 0 to under 4096 (every place on the map, every pace) the two parts are looked up, not written afresh */
+const WHOLE = Array.from({ length: 4096 }, (_, i) => String(i)), PART = Array.from({ length: 1000 }, (_, i) => i ? JSON.stringify(i / 1000).slice(1) : '');
 export function numText(v: number): string {
+  const n = Math.round(v * 1000); if (n >= 0 && n < 4096000 && n / 1000 === v) { const w = Math.floor(n / 1000), p = n - w * 1000; return p === 0 ? WHOLE[w] : WHOLE[w] + PART[p]; }
   if (Number.isInteger(v)) return v > -1e15 && v < 1e15 ? (v === 0 ? '0' : '' + v) : JSON.stringify(v);
   if (!(v > -1e9 && v < 1e9)) return JSON.stringify(v);
   const m = Math.round(v * 1000); if (m / 1000 !== v) return JSON.stringify(v);
@@ -327,6 +332,7 @@ function selfChanged(v: Actor, s: SelfView): boolean {
 const same = (a: unknown, b: unknown) => a === b || (a !== a && b !== b);
 /* a move row [nid, x, y, sect, speed] as JSON.stringify writes it */
 export function rowText(row: number[]): string {
+  if (row.length === 5 && typeof row[3] === 'number') return '[' + numText(row[0]) + ',' + numText(row[1]) + ',' + numText(row[2]) + ',' + numText(row[3]) + ',' + numText(row[4]) + ']';
   let t = '['; for (let i = 0; i < row.length; i++) { const v = row[i]; t += (i ? ',' : '') + (typeof v === 'number' ? numText(v) : JSON.stringify(v) ?? 'null'); }
   return t + ']';
 }
@@ -402,22 +408,24 @@ export class Known {
 interface CellView { g: Set<Body>; key: number; ver: number; mv: number[]; nmv: number; tick: number; n: number; body: Body[]; slot: number[]; nid: number[]; x: number[]; y: number[]; realm: string[]; moved: boolean[]; row: (number[] | undefined)[];
   text: string[];   // text[i]: row[i] as JSON text, made with the row (tick cost, 2026-12-18: MOVES_TEXT)
   /* tick cost (200 players, 2026-12-18, fillView): every body of the cell (hidden ones too) in the grid set's order, with what cannot
-     change while it stays in the cell (its nid, its grid slot, whether its kind can hide), read again from the set only when a body
+     change while it stays in the cell (its nid, its grid slot, its kind: HK), read again from the set only when a body
      came or went (memOk false: cellChanged). A cell's bodies are of many shapes, and each field read from them is a slow lookup */
-  mem: Body[]; memNid: number[]; memSlot: number[]; memHk: boolean[]; memOk: boolean;
+  mem: Body[]; memNid: number[]; memSlot: number[]; memHk: number[]; memOk: boolean;
   /* ver: a number new whenever the cell's bodies in view change (one comes, goes, hides or shows: place, unplace, fillView), unique
      across cells; mv[0..nmv): the indexes of the bodies that moved this tick, in order (Known.sVer) */
   x0: number; x1: number; y0: number; y1: number; realm1: string | null;
   /* ground piles at 200 players (2026-12-19): the cell's still bodies (remains that are not ships: piles, creature loot, bodies) come
      first, at 0..ns, written when the cell's bodies change and not again each tick (they never move); sver: new whenever that set
-     changes (unique across cells, from viewVer); snid/sslot: their nids and slots then; s*: their box and realm (srealm1, smixed) */
-  ns: number; sver: number; snid: number[]; sslot: number[]; rank: number[]; memRank: number[]; sx0: number; sx1: number; sy0: number; sy1: number; srealm1: string | null; smixed: boolean }   // realm1: the realm of every body of the cell, null when they differ (or none)
+     changes (unique across cells, from viewVer); laid: the snapshot holds every body of mem at its own place (none was hidden), so while
+     nobody comes or goes only places and movers are new (fillView); snid/sslot: their nids and slots then; s*: their box and realm (srealm1, smixed) */
+  ns: number; sver: number; snid: number[]; sslot: number[]; rank: number[]; memRank: number[]; laid: boolean; sx0: number; sx1: number; sy0: number; sy1: number; srealm1: string | null; smixed: boolean }   // realm1: the realm of every body of the cell, null when they differ (or none)
 /* tick cost (200 players, 2026-12-18): a viewer's state is written as text by the gateway (encodeState), and in a crowd most of that
-   text is its move rows. The interest scan joins each viewer's rows as text while it collects them (every row is turned into text
-   once a tick, with the row) and leaves the joined text here for the state it is about to hand to the sink, so encodeState writes
-   it in one piece instead of looking up every row's text again. A single slot: the sink is called at once, and moves is the array
-   it belongs to (anything else, or a moves array changed since, is written row by row as before). */
-export const MOVES_TEXT: { moves: unknown; n: number; text: string } = { moves: null, n: 0, text: '' };
+   text is its move rows. The interest scan collects each viewer's rows as text beside the rows (every row is turned into text once a
+   tick, with the row) and leaves the texts here for the state it is about to hand to the sink, so the gateway joins them instead of
+   looking up every row's text again; it may keep them with a state it holds back (2026-12-23, Gateway.send). A single slot: the sink
+   is called at once, and moves is the array the texts belong to, one each (anything else, or a moves array changed since, is written
+   row by row). */
+export const MOVES_TEXT: { moves: unknown; text: string[] | null } = { moves: null, text: null };
 
 /* a viewer cell's square of grid cells (World.hood) and the versions of the regions it lies over when it was found */
 interface Hood { cells: CellView[]; keys: number[]; rk: number[]; ver: number[]; gen: number }   // keys: the cells' keys (ascending); gen: World.gridGen when last found good
@@ -441,12 +449,25 @@ export class World {
   private bleedingPc = new Set<Actor>();   // the PvP law, part 3b: characters with a weapon proc's bleed running or a Concussion's mana cap
   private venomed = new Set<Creature>();   // MP-05-06b: creatures under Inflict Poison, ticked by venomStep
   private grid = new Map<number, Set<Body>>();
+  /* tick cost (200 players, 2026-12-23): the creatures and the characters of a grid cell, each in the grid set's order, gathered at the
+     first look and dropped when a body comes into or leaves the cell (cellChanged). Most looks are for one kind among a cell full of
+     townsfolk, piles and the rest (a creature's push apart, its look for characters, the list of creatures to step). A list is never
+     changed once made, only replaced: a walk over one leaves out a body taken off the cell on the way, as a walk of the set does */
+  private kinds: ({ c: Creature[]; p: Actor[] } | undefined)[] = [];   // by the cell's place on the map (cellAt); a cell off the map is gathered at every look
+  private cellAt(gx: number, gy: number) { const m = this.marks || this.cellMarks(), ix = gx + MARK_PAD, iy = gy + MARK_PAD; return ix >= 0 && iy >= 0 && ix < m.cols && iy < m.rows ? iy * m.cols + ix : -1; }
+  private kindsOf(gx: number, gy: number, i: number) {
+    if (i >= 0) { const k = this.kinds[i]; if (k !== undefined) return k; }
+    const g = this.grid.get(gy * 4096 + gx); let k = NO_KINDS;
+    if (g !== undefined) { k = { c: [], p: [] }; for (const o of g) if (o.kind === 'creature') k.c.push(o as Creature); else if (o.kind === 'player') k.p.push(o as Actor); }
+    if (i >= 0) this.kinds[i] = k;
+    return k;
+  }
   /* tick cost (200 players): activeCreatures' marks, one per grid cell of the map and a margin (MARK_PAD cells), so that a cell is
      taken once without a set lookup; gen is the call's number (a cell marked with it is taken) */
   private marks: { at: Int32Array; gen: number; cols: number; rows: number } | null = null;
   private cellMarks() {
     let m = this.marks; const w = this.terrain ? this.terrain.world : null;
-    if (!m) { const cols = Math.ceil((w ? w.W : 0) / CELL) + 2 * MARK_PAD, rows = Math.ceil((w ? w.H : 0) / CELL) + 2 * MARK_PAD; m = this.marks = { at: new Int32Array(cols * rows), gen: 0, cols, rows }; }
+    if (!m) { const cols = Math.ceil((w ? w.W : 0) / CELL) + 2 * MARK_PAD, rows = Math.ceil((w ? w.H : 0) / CELL) + 2 * MARK_PAD; m = this.marks = { at: new Int32Array(cols * rows), gen: 0, cols, rows }; this.kinds = new Array(cols * rows).fill(undefined); }
     if (++m.gen >= 0x3fffffff) { m.at.fill(0); m.gen = 1; }
     return m;
   }
@@ -661,6 +682,13 @@ export class World {
         for (const o of g) if (o.realmId === realmId && (o.s.x - x) ** 2 + (o.s.y - y) ** 2 <= r2) fn(o);
       }
     };
+    const eachOf = (creatures: boolean, realmId: string, x: number, y: number, r: number, fn: (b: any) => void) => {   // each, for one kind of body (kindsOf)
+      const r2 = r * r, x0 = Math.floor((x - r) / CELL), x1 = Math.floor((x + r) / CELL), y0 = Math.floor((y - r) / CELL), y1 = Math.floor((y + r) / CELL);
+      for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) {
+        const key = gy * 4096 + gx, k = this.kindsOf(gx, gy, this.cellAt(gx, gy)), l: (Creature | Actor)[] = creatures ? k.c : k.p;
+        for (let i = 0; i < l.length; i++) { const o = l[i], s = o.s, dx = s.x - x, dy = s.y - y; if (dx * dx + dy * dy <= r2 && o.realmId === realmId && o.cell === key) fn(o); }
+      }
+    };
     this.host = {
       nextNid: () => this.nextNid++,
       rareHue: (type, d, rng) => RH.roll(this.SF, type, d, rng),   // owner 12-19: a respawn's rare coat
@@ -669,22 +697,21 @@ export class World {
       petMaxHp: (type, q, gr) => this.SF ? this.SF.SK.petMaxHp(this.creatureOpts!.data.species[type], q, gr) : this.creatureOpts!.data.species[type].hp + ((gr && gr.h) || 0),
       place: c => this.place(c),
       unplace: c => this.unplace(c),
-      playersNear: (realm, x, y, r, fn) => each(realm, x, y, r, b => { if (b.kind === 'player') fn(b); }),
+      playersNear: (realm, x, y, r, fn) => eachOf(false, realm, x, y, r, fn),
       greenhand: p => this.isGreenhand(p), greenhandNote: (c, p) => this.greenhandNote(c, p),   // the Greenhand standing (shared/greenhand.js)
       playerByNid: nid => { const a = this.byNid.get(nid); if (a && a.kind === 'player') return a; const pc = this.petLive.get(nid); return pc && !pc.dead ? pc as unknown as PlayerView : null; },   // MP-05-07: a creature a pet struck goes for the pet
-      creaturesNear: (realm, x, y, r, fn) => each(realm, x, y, r, b => { if (b.kind === 'creature') fn(b); }),
+      creaturesNear: (realm, x, y, r, fn) => eachOf(true, realm, x, y, r, fn),
       bodiesNear: (realm, x, y, r, fn) => each(realm, x, y, r, fn as (b: Body) => void),   // 2026-12-14: crowd steering (townsfolk.ts crowdDir)
       activeCreatures: (realm, r, fn) => {   // every creature in a grid cell within r of one of the realm's characters, once
         /* tick cost (200 players): characters standing in the same grid cell add the same square of cells, so a cell already
            walked from is skipped (the same cells in the same order: the creatures step in the same order as before) */
-        const span = Math.ceil(r / CELL), cells: number[] = [], from = new Set<number>(), mark = this.cellMarks(), M = mark.at, gen = mark.gen, cols = mark.cols, rows = mark.rows, extra = new Set<number>();
+        const span = Math.ceil(r / CELL), list: Creature[] = [], from = new Set<number>(), mark = this.cellMarks(), M = mark.at, gen = mark.gen, cols = mark.cols, rows = mark.rows, extra = new Set<number>();
         for (const a of this.actors.values()) { if (a.realmId !== realm) continue; const cx = Math.floor(a.s.x / CELL), cy = Math.floor(a.s.y / CELL), ck = cy * 4096 + cx; if (from.has(ck)) continue; from.add(ck);
           for (let gy = cy - span; gy <= cy + span; gy++) for (let gx = cx - span; gx <= cx + span; gx++) {   // each cell once, in the order first reached (a mark per cell of the map; a cell off the map in a set)
             const k = gy * 4096 + gx, ix = gx + MARK_PAD, iy = gy + MARK_PAD;
-            if (ix >= 0 && iy >= 0 && ix < cols && iy < rows) { const i = iy * cols + ix; if (M[i] !== gen) { M[i] = gen; cells.push(k); } }
-            else if (!extra.has(k)) { extra.add(k); cells.push(k); }
+            if (ix >= 0 && iy >= 0 && ix < cols && iy < rows) { const i = iy * cols + ix; if (M[i] !== gen) { M[i] = gen; const l = this.kindsOf(gx, gy, i).c; for (let j = 0; j < l.length; j++) if (l[j].realmId === realm) list.push(l[j]); } }
+            else if (!extra.has(k)) { extra.add(k); for (const c of this.kindsOf(gx, gy, -1).c) if (c.realmId === realm) list.push(c); }
           } }
-        const list: Creature[] = []; for (const k of cells) { const g = this.grid.get(k); if (g) for (const o of g) if (o.kind === 'creature' && o.realmId === realm) list.push(o); }
         for (const c of list) fn(c);
       },
       actorId: (realm, prefix) => this.coreOf(realm).ids.seq(prefix),
@@ -750,7 +777,7 @@ export class World {
   submit(_cmd: { kind: string; characterId: string; payload: Record<string, unknown> }): boolean { return false; }
 
   /* a body came into or left a grid cell: the cell's snapshot takes a new version (Known.sVer) */
-  private cellChanged(key: number) { const cv = this.cellViews.get(key); if (cv) { cv.ver = ++this.viewVer; cv.memOk = false; cv.mem.length = 0; } }
+  private cellChanged(key: number) { const gy = Math.floor((key + 2048) / 4096), i = this.cellAt(key - gy * 4096, gy); if (i >= 0) this.kinds[i] = undefined; const cv = this.cellViews.get(key); if (cv) { cv.ver = ++this.viewVer; cv.memOk = false; cv.mem.length = 0; } }
   /* a grid cell was made or emptied: its region's version moves on, so the viewers' squares (hoods) over that region are found again
      at their next look. A cell key is gy * 4096 + gx (cellOf), gx well inside ±2048. gridGen: any cell made or emptied anywhere (a hood
      found good since none was needs no region check) */
@@ -830,9 +857,16 @@ export class World {
     const ab = this.shipAt(o.realmId, o.position, o.ch);   // UOR-6: saved on a deck: back aboard her, or on the nearest land if she is gone
     const p = ab ? ab.at : this.resolvePosition(this.landedPosition(o.realmId, o.position), o.info.town, o.realmId);
     const a: Actor = { kind: 'player', nid: this.nextNid++, characterId: o.characterId, accountId: o.accountId, realmId: o.realmId, info: o.info,
-      s: { x: p.x, y: p.y, sect: p.sect, stam: Math.min(o.stam, o.ctx.stamMax), lastDrain: -99, t: 0 }, ctx: o.ctx, speed: 0, changed: true,
+      s: { x: p.x, y: p.y, sect: p.sect, stam: Math.min(o.stam, o.ctx.stamMax), lastDrain: -99, t: 0, sc: undefined, sl: undefined }, ctx: o.ctx, speed: 0, changed: true,
       inputs: [], lastSeq: -1, credit: 0, acked: -1, viewing: true, known: new Known(), cell: -1, slot: -1, dirty: false, lastSentSelf: null,
-      gh: GH.clean(o.greenhand), ghArmed: null, guide: !!o.guide, ch: this.SF && o.ch ? o.ch : null, hp: 0, mana: o.mana ?? 0, ghost: !!o.ghost, ghostAt: this.now, bound: o.bound ?? null, sw: { t: -1e9, ready: true }, armed: 0, war: false, lastCombat: -99, movedAt: -99, invDirty: false, mg: newCasting() };
+      gh: GH.clean(o.greenhand), ghArmed: null, guide: !!o.guide, ch: this.SF && o.ch ? o.ch : null, hp: 0, mana: o.mana ?? 0, ghost: !!o.ghost, ghostAt: this.now, bound: o.bound ?? null, sw: { t: -1e9, ready: true }, armed: 0, war: false, lastCombat: -99, movedAt: -99, invDirty: false, mg: newCasting(),
+      /* 2026-12-23 (tick cost at 200 players): every field set later on some characters is here from the start, undefined as before, so
+         that all characters share one object shape (as creatures do: Population.born): added one by one, in whatever order each
+         player's hour went, they gave characters many shapes, and every system read them the slow way. A new
+         optional field of Actor goes here too (tests/server/unit/tick-shapes.test.ts) */
+      hidden: undefined, gmHidden: undefined, veil: undefined, noto: undefined, ship: undefined, rootUntil: undefined, pinUntil: undefined, keen: undefined, task: undefined, craft: undefined, pick: undefined, coat: undefined, hiding: undefined, stealing: undefined,
+      wfx: undefined, ccr: undefined, wRef: undefined, quiet: undefined, houseIn: undefined, ghNoted: undefined, hotbar: undefined, peaceAt: undefined, houseAway: undefined, houseAwayAt: undefined, ignores: undefined, pets: undefined, stabled: undefined,
+      spiritUntil: undefined, snooped: undefined, law: undefined, harm: undefined, report: undefined, bwLog: undefined, bwAddr: undefined };
     if (a.ch) { stamp(this.SF, allItems(a.ch)); CH_AT.set(a.ch, { a, w: this }); }
     if (a.ch) { const mx = this.SF.maxHp(a.ch); a.hp = Math.min(mx, Math.max(a.ghost ? 0 : 1, o.hp ?? mx)); if (a.ghost) { a.hp = 0; a.ctx = Object.assign({}, a.ctx, { ghost: true }); } a.mana = Math.max(0, Math.min(this.SF.maxMana(a.ch), Number.isFinite(a.mana) ? a.mana : 0)); }
     if (ab) a.ship = ab.r.nid;
@@ -1019,7 +1053,7 @@ export class World {
         const cx = Math.floor(vx / CELL), cy = Math.floor(vy / CELL); const moves: number[][] = []; let kept = 0;
         const fresh: [number, Body, number][] = [];   // in view but not yet announced to this viewer (distance², body, its place in its cell)
         const vslot = v.slot, at = known.slots, atN = at.length; const gone: Body[] = [], goneRank: number[] = [];   // known bodies the scan found beyond the leave radius or in another realm
-        let mt = '';   // the move rows as text, joined (MOVES_TEXT)
+        const mt: string[] = [];   // the move rows as text (MOVES_TEXT)
         const hd = this.hood(cx, cy, span), hood = hd.cells;
         if (known.sHood !== hd) known.rehood(hd, hd.keys);
         const sVer = known.sVer, sCnt = known.sCnt;
@@ -1032,34 +1066,37 @@ export class World {
           /* tick cost (200 players): a cell whose bodies are all in the viewer's realm and whose box lies wholly within the view radius
              needs no realm or radius test per body (each body's distance is at most the box's farthest corner's): only known or new */
           const fx = vx - cv.x0 > cv.x1 - vx ? vx - cv.x0 : cv.x1 - vx, fy = vy - cv.y0 > cv.y1 - vy ? vy - cv.y0 : cv.y1 - vy;
-          if (cv.realm1 === realm && fx * fx + fy * fy <= R2) {
-            /* tick cost (2026-12-18): a cell whose every body this viewer already knew at the cell's present version (Known.sVer):
-               they are all still known and in view, so only its movers are read, in the cell's order, as the loop below would */
-            if (sVer[h] === cv.ver) {
-              kept += sCnt[h]; const mv = cv.mv;
-              for (let j = 0, m = cv.nmv; j < m; j++) { const i = mv[j]; if (slots[i] === vslot) continue; let row = cv.row[i]; if (row === undefined) { row = cv.row[i] = this.moveRow(cv.body[i]); cv.text[i] = rowText(row); } moves.push(row); mt = mt.length ? mt + ',' + cv.text[i] : cv.text[i]; }
-              continue;
-            }
+          const far2 = fx * fx + fy * fy;
+          /* tick cost (2026-12-18): a cell whose every body this viewer already knew at the cell's present version (Known.sVer): they are
+             all still known and in view, so only its movers are read, in the cell's order, as the loops below would. A known body
+             stays until it is past the leave radius, so (2026-12-23) that is the radius the cell's box has to lie in, not the view's */
+          if (sVer[h] === cv.ver && cv.realm1 === realm && far2 <= L2) {
+            kept += sCnt[h]; const mv = cv.mv;
+            for (let j = 0, m = cv.nmv; j < m; j++) { const i = mv[j]; if (slots[i] === vslot) continue; let row = cv.row[i]; if (row === undefined) { row = cv.row[i] = this.moveRow(cv, i); cv.text[i] = rowText(row); } moves.push(row); mt.push(cv.text[i]); }
+            continue;
+          }
+          if (cv.realm1 === realm && far2 <= R2) {
             const f0 = fresh.length; let ck = cv.ns ? this.scanStatic(known, cv, h, vx, vy, realm, R2, LS2, fresh, gone, goneRank) : 0, cf = fresh.length - f0;
             for (let i = cv.ns; i < n; i++) {
               const sl = slots[i]; if (sl === vslot) continue;
-              if (sl < atN && at[sl] === nids[i]) { ck++; if (cv.moved[i]) { let row = cv.row[i]; if (row === undefined) { row = cv.row[i] = this.moveRow(cv.body[i]); cv.text[i] = rowText(row); } moves.push(row); mt = mt.length ? mt + ',' + cv.text[i] : cv.text[i]; } }
+              if (sl < atN && at[sl] === nids[i]) { ck++; if (cv.moved[i]) { let row = cv.row[i]; if (row === undefined) { row = cv.row[i] = this.moveRow(cv, i); cv.text[i] = rowText(row); } moves.push(row); mt.push(cv.text[i]); } }
               else { const dx = xs[i] - vx, dy = ys[i] - vy; fresh.push([dx * dx + dy * dy, cv.body[i], cv.rank[i]]); cf++; }
             }
             kept += ck; if (cf > 1 && cv.ns) inCellOrder(fresh, f0, gone, goneRank, gone.length);
             if (!cf) { sVer[h] = cv.ver; sCnt[h] = ck; }
             continue;
           }
-          const f0 = fresh.length, g0 = gone.length; if (cv.ns) kept += this.scanStatic(known, cv, h, vx, vy, realm, R2, LS2, fresh, gone, goneRank);
+          const f0 = fresh.length, g0 = gone.length, k0 = kept; let self1 = 0; if (cv.ns) kept += this.scanStatic(known, cv, h, vx, vy, realm, R2, LS2, fresh, gone, goneRank);
           for (let i = cv.ns; i < n; i++) {
-            const sl = slots[i]; if (sl === vslot) continue;   // the viewer itself (a slot is one body's while it is in the grid, never below 0, so known is at[sl] === nid); hidden bodies are not in the view (MP-05-08a, MP-04-04c)
+            const sl = slots[i]; if (sl === vslot) { self1 = 1; continue; }   // the viewer itself (a slot is one body's while it is in the grid, never below 0, so known is at[sl] === nid); hidden bodies are not in the view (MP-05-08a, MP-04-04c)
             if (realms[i] !== realm) { if (sl < atN && at[sl] === nids[i]) { gone.push(cv.body[i]); goneRank.push(cv.rank[i]); } continue; }
             const dx = xs[i] - vx, dy = ys[i] - vy, d2 = dx * dx + dy * dy;
             if (d2 > L2) { if (sl < atN && at[sl] === nids[i]) { gone.push(cv.body[i]); goneRank.push(cv.rank[i]); } continue; }   // beyond the leave radius: neither stays nor enters (a known one leaves)
-            if (sl < atN && at[sl] === nids[i]) { kept++; if (cv.moved[i]) { let row = cv.row[i]; if (row === undefined) { row = cv.row[i] = this.moveRow(cv.body[i]); cv.text[i] = rowText(row); } moves.push(row); mt = mt.length ? mt + ',' + cv.text[i] : cv.text[i]; } }
+            if (sl < atN && at[sl] === nids[i]) { kept++; if (cv.moved[i]) { let row = cv.row[i]; if (row === undefined) { row = cv.row[i] = this.moveRow(cv, i); cv.text[i] = rowText(row); } moves.push(row); mt.push(cv.text[i]); } }
             else if (d2 <= R2) fresh.push([d2, cv.body[i], cv.rank[i]]);
           }
           if (cv.ns) inCellOrder(fresh, f0, gone, goneRank, g0);
+          if (kept - k0 === n - self1) { sVer[h] = cv.ver; sCnt[h] = kept - k0; }   // every body of the cell is known (and stays)
         }
         /* tick cost: when the bodies kept and the known ones the scan saw go are every known body, those are exactly the ones that
            leave (a known body is in the grid: unplace forgets it everywhere); otherwise (one hidden since, one in a skipped cell or
@@ -1071,7 +1108,7 @@ export class World {
         for (const [, o] of fresh) { known.add(o); this.sink(v, 'actor.enter', this.enterPayload(o)); }
         const self = this.selfPayload(v);
         const changed = selfChanged(v, self);   // always: it records what is sent
-        if (moves.length || changed || this.tick % SELF_KEEPALIVE_TICKS === 0) { MOVES_TEXT.moves = moves; MOVES_TEXT.n = moves.length; MOVES_TEXT.text = mt; try { this.sink(v, 'state', { tick: this.tick, you: self, moves }); } finally { MOVES_TEXT.moves = null; MOVES_TEXT.text = ''; } }
+        if (moves.length || changed || this.tick % SELF_KEEPALIVE_TICKS === 0) { MOVES_TEXT.moves = moves; MOVES_TEXT.text = mt; try { this.sink(v, 'state', { tick: this.tick, you: self, moves }); } finally { MOVES_TEXT.moves = null; MOVES_TEXT.text = null; } }
       });
     }
     // 3. send (timed as 'send': each connection's messages of the tick in one socket write; at 200 players this is a large share of
@@ -1105,20 +1142,38 @@ export class World {
   private cellView(key: number, g: Set<Body>): CellView {
     let cv = this.cellViews.get(key);
     if (!cv) this.cellViews.set(key, cv = { g, key, ver: ++this.viewVer, mv: [], nmv: 0, tick: -1, n: 0, body: [], slot: [], nid: [], x: [], y: [], realm: [], moved: [], row: [], text: [], mem: [], memNid: [], memSlot: [], memHk: [], memOk: false, x0: 0, x1: 0, y0: 0, y1: 0, realm1: null,
-      ns: 0, sver: ++this.viewVer, snid: [], sslot: [], rank: [], memRank: [], sx0: Infinity, sx1: -Infinity, sy0: Infinity, sy1: -Infinity, srealm1: null, smixed: false });
+      ns: 0, sver: ++this.viewVer, snid: [], sslot: [], rank: [], memRank: [], laid: false, sx0: Infinity, sx1: -Infinity, sy0: Infinity, sy1: -Infinity, srealm1: null, smixed: false });
     return cv;
   }
   private fillView(cv: CellView) {
     const g = cv.g; cv.tick = this.tick;
     let same = true, nmv = 0; const mv = cv.mv, nids = cv.nid, slots = cv.slot;   // same: the same bodies in view, in the same grid slots, as the last snapshot
     const mem = cv.mem, memNid = cv.memNid, memSlot = cv.memSlot, memHk = cv.memHk;
+    /* tick cost (2026-12-23): the same bodies at the same places as at the last fill (most cells, most ticks): only where they stand
+       and who moved is read and written; one found hidden, and the whole snapshot is made again below. A row is only ever made for a
+       mover, so the last movers' rows are the ones to clear */
+    if (cv.laid && cv.memOk) {
+      const xs = cv.x, ys = cv.y, mvd = cv.moved, row = cv.row; let x0 = cv.sx0, x1 = cv.sx1, y0 = cv.sy0, y1 = cv.sy1, k = cv.ns; const m = mem.length;
+      for (let j = 0; j < cv.nmv; j++) row[mv[j]] = undefined;
+      for (; k < m; k++) {
+        const o = mem[k], hk = memHk[k]; let x: number, y: number, moved: boolean;
+        if (hk === 1) { const c = o as Creature; if (c.hidden) break; const p = c.s; x = p.x; y = p.y; moved = !!c.changed; }
+        else if (hk === 2) { const c = o as Actor; if (c.hidden) break; const p = c.s; x = p.x; y = p.y; moved = !!c.changed; }
+        else { const p = o.s; x = p.x; y = p.y; moved = !!o.changed; }
+        xs[k] = x; ys[k] = y; mvd[k] = moved; if (moved) mv[nmv++] = k;
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        if (x !== x || y !== y) { x0 = y0 = -Infinity; x1 = y1 = Infinity; }
+      }
+      if (k === m) { cv.nmv = nmv; cv.x0 = x0; cv.x1 = x1; cv.y0 = y0; cv.y1 = y1; return; }
+      nmv = 0;
+    }
     if (!cv.memOk) {
       /* still bodies first (ground piles at 200 players, 2026-12-19): they are written into the snapshot here, once, and the scan
          settles them per viewer by distance (scanStatic) */
       let m = 0, j = 0; const memRank = cv.memRank;   // memRank: the body's place in the grid set, the order the scan reports in (scanCell)
-      for (const o of g) { if (stillBody(o)) { mem[m] = o; memNid[m] = o.nid; memSlot[m] = o.slot; memHk[m] = false; memRank[m] = j; m++; } j++; }
+      for (const o of g) { if (stillBody(o)) { mem[m] = o; memNid[m] = o.nid; memSlot[m] = o.slot; memHk[m] = 0; memRank[m] = j; m++; } j++; }
       const ns = m; j = 0;
-      for (const o of g) { if (!stillBody(o)) { mem[m] = o; memNid[m] = o.nid; memSlot[m] = o.slot; memHk[m] = o.kind === 'player' || o.kind === 'creature'; memRank[m] = j; m++; } j++; }
+      for (const o of g) { if (!stillBody(o)) { mem[m] = o; memNid[m] = o.nid; memSlot[m] = o.slot; memHk[m] = o.kind === 'creature' ? 1 : o.kind === 'player' ? 2 : 0; memRank[m] = j; m++; } j++; }
       mem.length = memNid.length = memSlot.length = memHk.length = memRank.length = m; cv.memOk = true;
       let sameS = ns === cv.ns; for (let k = 0; sameS && k < ns; k++) if (cv.snid[k] !== memNid[k] || cv.sslot[k] !== memSlot[k]) sameS = false;
       if (!sameS) {
@@ -1138,9 +1193,13 @@ export class World {
     }
     const ns = cv.ns; let n = ns, x0 = cv.sx0, x1 = cv.sx1, y0 = cv.sy0, y1 = cv.sy1, realm1 = cv.srealm1, mixed = cv.smixed;
     for (let k = ns, m = mem.length; k < m; k++) {
-      const o = mem[k];
-      if (memHk[k] && (o as Actor | Creature).hidden) continue;   // MP-05-08a: a hidden character is shown to nobody else; MP-04-04c: nor a hidden creature
-      const os = o.s, x = os.x, y = os.y, moved = !!o.changed, nid = memNid[k], sl = memSlot[k], rl = o.realmId;
+      /* tick cost (2026-12-23): creatures and characters are each read at a place of their own in the code: at one place for every kind
+         of body the engine looks each field up the slow way */
+      const o = mem[k], hk = memHk[k]; let x: number, y: number, moved: boolean, rl: string;
+      if (hk === 1) { const c = o as Creature; if (c.hidden) continue; const p = c.s; x = p.x; y = p.y; moved = !!c.changed; rl = c.realmId; }   // MP-04-04c: a hidden creature is shown to nobody
+      else if (hk === 2) { const c = o as Actor; if (c.hidden) continue; const p = c.s; x = p.x; y = p.y; moved = !!c.changed; rl = c.realmId; }   // MP-05-08a: nor a hidden character
+      else { const p = o.s; x = p.x; y = p.y; moved = !!o.changed; rl = o.realmId; }
+      const nid = memNid[k], sl = memSlot[k];
       if (same && (n >= cv.n || nids[n] !== nid || slots[n] !== sl)) same = false;
       if (moved) mv[nmv++] = n;
       cv.body[n] = o; slots[n] = sl; nids[n] = nid; cv.x[n] = x; cv.y[n] = y; cv.realm[n] = rl; cv.moved[n] = moved; cv.row[n] = undefined; cv.rank[n] = cv.memRank[k]; n++;
@@ -1149,7 +1208,7 @@ export class World {
       if (x !== x || y !== y) { x0 = y0 = -Infinity; x1 = y1 = Infinity; }   // a position that is not a number: never skip its cell (each viewer decides as before)
     }
     if (!same || n !== cv.n) cv.ver = ++this.viewVer;
-    cv.n = n; cv.nmv = nmv; cv.x0 = x0; cv.x1 = x1; cv.y0 = y0; cv.y1 = y1; cv.realm1 = realm1;
+    cv.laid = n === mem.length; cv.n = n; cv.nmv = nmv; cv.x0 = x0; cv.x1 = x1; cv.y0 = y0; cv.y1 = y1; cv.realm1 = realm1;
     if (cv.body.length > n) { cv.body.length = n; cv.row.length = n; cv.text.length = n; }   // no hold on bodies that left the cell
   }
   /* ground piles at 200 players (2026-12-19): a cell's still bodies for one viewer. Since #758 a pile lies an hour, so a busy square
@@ -1181,7 +1240,11 @@ export class World {
      text once (gateway.ts, encodeState), not once per viewer. Rows are never changed after they are made. A body is in one grid cell,
      whose snapshot keeps its row for the tick (CellView.row: the scan asks for it only there), so no other store is needed (tick cost,
      2026-12-18: a map of this tick's rows was a second, slower copy of the same) */
-  private moveRow(o: Body): number[] { const s = o.s; return [o.nid, r3(s.x), r3(s.y), s.sect ?? 0, r3(o.speed)]; }
+  private moveRow(cv: CellView, i: number): number[] {
+    const o = cv.body[i]; let sect: number, sp: number;
+    if (o.kind === 'creature') { sect = o.s.sect ?? 0; sp = o.speed; } else { sect = o.s.sect ?? 0; sp = o.speed; }   // creatures, most of the movers, are read at a place of their own (fillView)
+    return [cv.nid[i], r3(cv.x[i]), r3(cv.y[i]), sect, r3(sp)];
+  }
   /* soak diagnostics (GET /api/metrics `world`): the size of every collection the world holds, and the counts that live a level down
      (creatures, ground items, the road's passers-by, aggression records), so a long run shows whatever keeps growing. Read once a
      sample, never in the tick; an object that is not a Map, Set or array is skipped */
