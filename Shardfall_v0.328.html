@@ -223,6 +223,15 @@ body.online #panel{top:calc(50% + 26px);max-height:min(88vh,calc(100vh - 76px))}
 @media (max-height:500px) and (min-width:621px){#owbar{left:calc(50% + 40px);gap:4px;font-size:11px;padding:3px 5px 3px 7px;max-width:calc(100vw - 330px)}#owbar .owalpha{display:none}#owbar .ccb.sm{padding:3px 6px;font-size:11px;min-height:0}}   /* landscape phones: clear the status panel (left) and the minimap (right) - playtest 2026-12-11 */
 @media (min-width:621px) and (max-width:900px) and (orientation:portrait){#owbar{top:max(136px,calc(env(safe-area-inset-top) + 136px))}body.online #tgt,body.online #ghost{top:calc(env(safe-area-inset-top) + 184px)}}   /* QA-434 W4: on a tablet held upright the bar was as wide as the screen and covered the player frame; it sits under it */
 @media (max-width:620px){#owbar{top:auto;bottom:max(14px,env(safe-area-inset-bottom));left:auto;right:10px;transform:none;gap:6px;font-size:12px;padding:4px 6px 4px 8px}#owbar .owalpha{display:none}}
+/* a phone held upright (2026-12-23): the online bar was wider than the screen and lay over the action bar, which itself ran off the left edge.
+   Bottom to top now: the online bar as a strip of buttons, the action bar across the width, then Attack and Say. */
+@media (max-width:620px) and (orientation:portrait){body{--pb:0px}body.online{--pb:50px}
+#owbar{left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 4px);gap:4px;padding:2px 6px;justify-content:space-between;overflow-x:auto}#owbar>b,#owbar>span:not(.ondot):not(.owghost){display:none}#owbar .ondot{flex:none}#owbar .ccb.sm{flex:none;padding:3px 6px;font-size:11px}
+body:not(.padon) #abar.tch{bottom:calc(env(safe-area-inset-bottom) + 8px + var(--pb))}
+body.portrait:not(.padon) #act{bottom:calc(env(safe-area-inset-bottom) + 82px + var(--pb) + var(--abh,99px))}
+body.portrait:not(.padon) #b-say{bottom:calc(env(safe-area-inset-bottom) + 40px + var(--pb) + var(--abh,99px))}
+body.portrait:not(.padon):has(#abar.two) #qb{bottom:calc(env(safe-area-inset-bottom) + 34px + var(--pb) + var(--abh,99px))}
+body.portrait:not(.padon):has(#abar.two) #log{bottom:calc(env(safe-area-inset-bottom) + 100px + var(--pb) + var(--abh,99px));width:calc(100vw - 220px);max-height:190px}}
 @media (pointer:coarse){#owbar .ccb.sm{min-height:40px;min-width:40px}}   /* QA-434 W3: the online bar's buttons were 19 px tall on a landscape phone */
 /* MP-08h-02: placing a house (src/housing-ui.js), carved wood like the online bar */
 #hsbar{position:fixed;left:50%;bottom:max(96px,calc(env(safe-area-inset-bottom) + 96px));transform:translateX(-50%);z-index:41;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--brass);border-radius:8px;
@@ -10897,7 +10906,7 @@ function releaseSelected() {
 // a tap on the world while a spell is held. Returns true when the tap was used.
 function heldTap(hits, w) {
   if (!P.held) return false; const sp = P.held.sp;
-  const nearSelf = Math.hypot(w.x - P.x, w.y - P.y) < .7;
+  const nearSelf = tapOnSelf(w);
   if (sp.tgt === 'living' || sp.tgt === 'friend' || sp.tgt === 'summon' || sp.tgt === 'ghost') {
     const t = hits.find(e => sp.tgt === 'summon' ? e.summon : sp.tgt === 'ghost' ? isPlayerGhost(e) : isLiving(e)) || (sp.tgt === 'friend' && nearSelf ? P : null);   // QA 2026-12-18: only a "living target or self" spell takes a tap at your feet as you; a harmful one ("living target") never does (a mage loosed Arcane Arrow into herself by double-clicking a body at her feet)
     if (t) { releaseHeld(t); return true; }
@@ -11482,14 +11491,19 @@ function drawBlood(g, e, x, y) {
 /* a person's body: the Death clip's last frame (the fall plays out in the first .8 s) on the figure they died as */
 function drawHeroCorpse(g, e, x, y) {
   if (typeof HERO3D === 'undefined' || typeof H3 === 'undefined' || H3.off || !HERO3D.clips || !HERO3D.clips.Death) return false;
+  const n = HERO3D.clips.Death.n, age = GT - (e.t0 || -9), fr = age < 0 ? n - 1 : Math.min(n - 1, Math.floor(age / .8 * n));
+  if (corpseIsScout(e)) {   // a human foe wears the wardrobe, not items: the very figure they fought as (src/npc3d.js n3Figure), by the actor id they had
+    const a = e._was || (e._was = { kind: 'mon', type: e.mon, name: MON[e.mon].n, actorId: e.fell || 'mon:' + e.mon + ':' + (e.nid || e.rkey || e.id || 0), x: e.x, y: e.y, hp: 0, max: 1 }), F = n3Figure(a); if (!F) return false;
+    g.imageSmoothingEnabled = false; return !!drawFigure3D(g, { look: F.look, equip: Object.assign({}, F.equip, { weapon: null }) }, 'Death', fr, e.sect || 0, x, y);
+  }
   const s = e.gear || null, equip = {};
   let look = s && s.look ? s.look : e.mine && P && P.look ? P.look : { body: s && s.body === 'female' ? 'female' : 'male' };
   if (s && s.slots) for (const k in s.slots) { const p = s.slots[k]; if (p && p.id) { const m = p.mats || {}; equip[k] = { id: p.id, material: m.metal || m.hide || m.wood || undefined, uid: p.uid }; } }
-  const n = HERO3D.clips.Death.n, age = GT - (e.t0 || -9), fr = age < 0 ? n - 1 : Math.min(n - 1, Math.floor(age / .8 * n));
   g.imageSmoothingEnabled = false; return !!drawFigure3D(g, { look, equip }, 'Death', fr, e.sect || 0, x, y);
 }
 /* a person's body for drawCorpse: a frozen look (offline), or an online body with no pile and no chest */
-const corpseIsPerson = e => !e.mon && !e.pile && !e.chestKey && (e.gear || e.online || e.mine || e.npcBody || e.advBody || e.allyBody);
+const corpseIsScout = e => !!(e.mon && typeof MON !== 'undefined' && MON[e.mon] && MON[e.mon].scout);   // a human foe: bandits, footpads, smugglers, the Tithe
+const corpseIsPerson = e => corpseIsScout(e) ? !e.pile && !e.chestKey : !e.mon && !e.pile && !e.chestKey && (e.gear || e.online || e.mine || e.npcBody || e.advBody || e.allyBody);
 function corpseGlint(g, e, x, y) { if (e.cont && (e.cont.items.length || e.full) && !e.mine) { const tw = (Math.sin(GT * 5 + e.x) + 1) / 2; g.fillStyle = `rgba(255,224,120,${.4 + .6 * tw})`; g.fillRect(Math.round(x + 9), Math.round(y - 12), 2, 2); } }
 /* ================= SPELL AND ARROW VISUALS (VFX): particles, per-spell looks, fields, arrow flight =================
    Everything here is drawn in code, in the game's pixel style: small hard-edged squares, stepped (not smooth) glows, a few
@@ -14467,6 +14481,15 @@ function abMineNode(x, y, t) {
 }
 /* ore grade in the mine: the outer faces and the front of the cave are iron (tier 0, for beginners); the back of the cave is
    richer (tier 1), with the odd better seam (tier 2). -1 = not the mine */
+/* PL-09-01: the trees of the starter grounds (WILDS_STARTER.safe round the gates) are common pine a new character can fell. Every tree on
+   the mainland was grade 2 or better (Lumberjacking 30), so Timber for the Hearth, the crook and Maud's pine logs could not be done and
+   nobody who began in the capital could learn the axe. The odd rich tree (one in 41, as everywhere) stays; past the ring nothing changes */
+function abGroveTier(x, y) {
+  if (tAt(x, y) !== T.TR || typeof wildsStarterGates !== 'function') return -1;
+  let G = abGroveTier.gates; if (!G) { G = wildsStarterGates(); if (G.length) abGroveTier.gates = G; }
+  const R = WILDS_STARTER.safe; if (!G.some(g => Math.hypot(x - g[0], y - g[1]) < R)) return -1;
+  return hash(x, y) % 41 === 0 ? 3 : 0;
+}
 function abMineTier(x, y) {
   const m = abMineAt(x, y); if (!m) return -1; const h = hash(x, y);
   if (m === 1) return h % 19 === 0 ? 1 : 0;
@@ -14582,10 +14605,11 @@ function abObjective() {
   if (((P.cx || {}).abAud || {}).n) return null;
   return { t: 'Present yourself at court: speak to Lord Scottish', at: ents.find(e => e.kind === 'npc' && e.role === 'king' && e.town === 'abeerdoom') || { x: 313, y: 948 } };
 }
-function abAudience(n) {
+/* aud: online, which audience this is by the server's count (0: the court has risen); offline the page counts and keeps the hours */
+function abAudience(n, aud) {
   if (P.ghost) return say(n, 'Even the departed find the throne’s mercy. Seek a healer, and return to us whole.');
-  if (!abCourtOpen()) return say(n, 'The court has risen. Return at nine bells, traveller, and you shall have our ear.');
-  const st = P.cx.abAud || (P.cx.abAud = { n: 0 }); st.n++;
+  if (aud === undefined ? !abCourtOpen() : !aud) return say(n, 'The court has risen. Return at nine bells, traveller, and you shall have our ear.');
+  const st = P.cx.abAud || (P.cx.abAud = { n: 0 }); st.n = aud || st.n + 1;
   const kills = (P.kills || 0), towns = ['mynoc', 'vespar', 'skara', 'moonglen'].filter(t => (P.cx.seen || {})[t]).length;
   const lines = st.n === 1 ? ['Welcome to Abeerdoom, traveller. We are Lord Scottish, and this city is the heart of Anniabreen.', 'Our banks on both sides of the river keep faith with every honest purse. Our docks reach Vespar. Our gates open east and west.', 'Walk our streets in peace. The guard keeps it. Beyond the walls, the realm is wild, and it is yours to make.']
     : st.n === 2 ? ['The crown remembers those who return. Tell us, where have your travels taken you?', towns ? 'You have seen ' + towns + ' of our towns. Mynoc’s forges, Vespar’s quays… the realm is wider than our walls.' : 'Mynoc for ore, Vespar for trade, Moonglen for learning, Brackenwold for the bow. See them, and come tell us.']
@@ -20277,6 +20301,14 @@ function moveBy(e, dx, dy) { let moved = 0; if (canStand(e, e.x + dx, e.y)) { e.
 /* a long move in short pieces (v0.97): an actor stepped with a long dt (tier B, the creature pace) slides round a fence or wall
    instead of jumping across it; a normal 50 ms step is one piece, exactly moveBy */
 function moveSplit(e, dx, dy) { const l = Math.hypot(dx, dy); if (l <= .3) return moveBy(e, dx, dy); const n = Math.ceil(l / .3); let mv = 0; for (let k = 0; k < n; k++) mv += moveBy(e, dx / n, dy / n); return mv; }
+/* one step straight on, or to the side when blocked; never to and fro on the spot (SF_MOVEMENT.SIDE). Returns the ground covered, the
+   sidestep's too, so a body sliding along a wall is drawn walking */
+function sideStep(e, dx, dy, s, tx, ty) {
+  const J = e._side || (e._side = {}), x0 = e.x, y0 = e.y, ok = SF_MOVEMENT.sideOk(J, x0, y0, tx, ty); let mv = moveSplit(e, dx, dy); const side = ok && mv < s * .3;
+  if (!ok) { if (!SF_MOVEMENT.sideStay(J, s, x0, y0, e.x, e.y)) return mv; e.x = x0; e.y = y0; return 0; }   // held: no way on, so it stands
+  if (side) mv += moveSplit(e, -dy, dx);
+  if (side || J.t !== undefined) SF_MOVEMENT.sideNote(J, GT, side, x0, y0, e.x, e.y, tx, ty); return mv;
+}
 function los(a, b) { const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.ceil(d / .25); for (let i = 1; i < n; i++) { const x = a.x + (b.x - a.x) * i / n, y = a.y + (b.y - a.y) * i / n; if (LOSB[tAt(Math.floor(x), Math.floor(y))]) return false; if (FIELDS.length && fieldBlocksSight(x, y)) return false; for (const f of EFX) if (f.k === 'cloud' && Math.hypot(x - f.x, y - f.y) < f.r && !(Math.hypot(a.x - f.x, a.y - f.y) < f.r && Math.hypot(b.x - f.x, b.y - f.y) < f.r)) return false; }
   return !SF_COLLISION.sightCut(W, SCOL, DOORS_SHUT > 0 ? losShutAt : null, a.x, a.y, b.x, b.y, SMASK); }   // O-01: town walls and shut doors (the server's Population.los asks the same)
 /* the closed doors' leaves on tile k (los), or null */
@@ -20726,7 +20758,7 @@ function killMon(m, src, hx) {
   if (m.sp && m.sp.cem && !drill) cemLoot(cont, m);   // a town cemetery's first loot (src/cemeteries.js)
   if (!drill && (d.boss || d.diff >= 75) && R() < (d.boss ? 1 : .15)) { const m = newTreasureMap(d.boss ? 4 + (R() < .5 ? 1 : 0) : 1 + Math.floor(R() * 3)); if (m) cont.items.push(m); }   // treasure maps from strong foes
   if (m.purse && !drill) cont.items.push(SF.newItem('gold', m.purse));
-  const corpse = addEnt({ kind: 'corpse', mon: m.type, ...(m.hue ? { hue: m.hue } : {}), sect: m.sect || 0, t0: GT, killer: src ? (src === P ? P.name : src.name || (MON[src.type] || {}).n || null) : null, killKind: src && src.kind, byP: !!mine, name: d.n + ' remains', x: m.x, y: m.y, cont, expires: GT + (d.boss ? 600 : 240), skinned: !d.skin, gear: d.scout ? gearSnapOf(m) : null, vari: m.vari });
+  const corpse = addEnt({ kind: 'corpse', mon: m.type, ...(m.hue ? { hue: m.hue } : {}), sect: m.sect || 0, t0: GT, killer: src ? (src === P ? P.name : src.name || (MON[src.type] || {}).n || null) : null, killKind: src && src.kind, byP: !!mine, name: d.n + ' remains', x: m.x, y: m.y, cont, expires: GT + (d.boss ? 600 : 240), skinned: !d.skin, gear: d.scout ? gearSnapOf(m) : null, ...(d.scout ? { fell: m.actorId } : {}), vari: m.vari });
   if (corpse && src && src.adv && !m.pHit) { corpse.advKill = src.actorId; src.adv.rec.kills++; ADV.stats.kills++; }   // its own kill: it may loot it (src/adventurers.js)
   if (corpse && (P.sel === m || src === P) && mine) { P.sel = corpse; if (!P.lootHinted) { P.lootHinted = true; log('Tap the bones (or press Interact) beside them to loot.', '#ffe08a'); } }
   for (const e of ents) if (e.target === m) { e.target = null; if (e.kind === 'mon') e.state = 'return'; }
@@ -20767,8 +20799,8 @@ function aiMon(m, dt) {
   const seeP = () => !(m.pacified > GT) && ecoSeesPlayer(m);   // perception (Living World phase 3): night, sleep and Hiding count; only enemies and territorial creatures
   let anchor, home, hunting, pursuit; const frame = () => { anchor = m.anchor || m.home; home = Math.hypot(m.x - anchor.x, m.y - anchor.y); hunting = m.chaseKind === 'hunt' || !!(m.raid && m.raid.phase === 'strike'); pursuit = (pr.pur || d.leash) * (hunting ? 2 : 1); }; frame();   // a hunt may run further than a territorial chase
   const step = (tx, ty, spd, away) => { if (m.rooted > GT) return; let dx = tx - m.x, dy = ty - m.y; if (away) { dx = -dx; dy = -dy; } const l = Math.hypot(dx, dy); if (l < .05) return; const s = Math.min(l, spd * MOVE_SCALE * (m.slowUntil > GT ? .75 : 1) * dt); let mv = -1;
-    if (!away && m.state !== 'idle') { const [ux, uy] = crowdDir(m, dx / l, dy / l, dt, tx, ty, t, spd * MOVE_SCALE, m.state === 'chase'); if (ux !== dx / l || uy !== dy / l) { const x0 = m.x, y0 = m.y; mv = moveSplit(m, ux * s, uy * s); if (mv < s * SF_MOVEMENT.CROWD.free) { m.x = x0; m.y = y0; mv = -1; } } }   // 2026-12-14: round a packmate or a passer-by in the way, never round its quarry, and on the hunt round its packmates alone (src/living.js crowdDir); not while grazing or wandering about home (ecoSeparate)
-    if (mv < 0) mv = moveSplit(m, dx / l * s, dy / l * s); if (mv < s * .3) moveSplit(m, -dy / l * s, dx / l * s); m.speed = mv / dt; updateFacing(m, dx, dy); };
+    if (!away && m.state !== 'idle' && !(m._side && m._side.held)) { const [ux, uy] = crowdDir(m, dx / l, dy / l, dt, tx, ty, t, spd * MOVE_SCALE, m.state === 'chase'); if (ux !== dx / l || uy !== dy / l) { const x0 = m.x, y0 = m.y; mv = moveSplit(m, ux * s, uy * s); if (mv < s * SF_MOVEMENT.CROWD.free) { m.x = x0; m.y = y0; mv = -1; } } }   // 2026-12-14: round a packmate or a passer-by in the way, never round its quarry, and on the hunt round its packmates alone (src/living.js crowdDir); not while grazing or wandering about home (ecoSeparate)
+    if (mv < 0) mv = sideStep(m, dx / l * s, dy / l * s, s, tx, ty); m.speed = mv / dt; updateFacing(m, dx, dy); };
   if (d.ward && d.wardEvery && !(m.ward > 0) && GT > (m.wardAt || 0) && m.state === 'chase') { m.wardAt = GT + d.wardEvery; m.ward = d.ward; say(m, '*the bell hums: ward*'); }
   if (m.taming > GT && m.target !== P) { m.state = 'idle'; return; }   // a creature being tamed holds still for the attempt (Shardfall: timid wildlife would otherwise bolt)
   if (m.lured) { if (GT > m.lured.until || m.lastHurt > m.lured.t0) m.lured = null; else { m.target = null; m.state = 'idle'; const dl = Math.hypot(m.lured.x - m.x, m.lured.y - m.y); if (dl > 1.6) step(m.lured.x, m.lured.y, d.speed * .7); else if (!m.lured.arrived) m.lured.arrived = m.lured.until = Math.min(m.lured.until, GT + 5); return; } }   // Enticement: drawn to the bard, then lingers
@@ -20902,7 +20934,7 @@ function allyReclaim(a, reach) {
   for (const it of body.cont.items.slice()) { const s = SF.ITEMS[it.id].slot; if (s && (!a.equip[s] || a.equip[s].id === 'garment')) { if (a.equip[s]) a.pack.items.push(a.equip[s]); a.equip[s] = it; } else a.pack.items.push(it); }
   body.cont.items = []; rmEnt(body); if (P.lootOpen === body) { closePanel(); P.lootOpen = null; } say(a, 'Got my gear back.'); return false;
 }
-function allyStep(a, tx, ty, dt) { const dx = tx - a.x, dy = ty - a.y, l = Math.hypot(dx, dy); if (l < .05 || a.rooted > GT) { a.speed = 0; return; } const s = Math.min(l, SF.WALK * MOVE_SCALE * dt * (a.slowUntil > GT ? 1 - SF.TRAP.slow : 1)), mv = moveBy(a, dx / l * s, dy / l * s); if (mv < s * .3) moveBy(a, -dy / l * s, dx / l * s); a.speed = mv / Math.max(dt, 1e-6); if (mv > 0) a.movedAt = GT; updateFacing(a, dx, dy); }
+function allyStep(a, tx, ty, dt) { const dx = tx - a.x, dy = ty - a.y, l = Math.hypot(dx, dy); if (l < .05 || a.rooted > GT) { a.speed = 0; return; } const s = Math.min(l, SF.WALK * MOVE_SCALE * dt * (a.slowUntil > GT ? 1 - SF.TRAP.slow : 1)), mv = sideStep(a, dx / l * s, dy / l * s, s, tx, ty); a.speed = mv / Math.max(dt, 1e-6); if (mv > 0) a.movedAt = GT; updateFacing(a, dx, dy); }
 function allyTick(a, dt) {
   if (a.lunge) { a.lunge += dt / .2; if (a.lunge >= 1) a.lunge = 0; }
   if (a.ghost) { a.speed = 0;
@@ -21349,7 +21381,7 @@ function petWalk(p, gx, gy, spd, dt, skip) {
   const F = p.petNav || (p.petNav = { prog: null, route: false, clearAt: 0, at: 0, failT: 0 });
   if (F.prog && GT - F.prog.t > PET_NAV.window * 3) { F.prog = null; F.route = false; F.failT = 0; p.nav = null; }   // a walk begun afresh (it stood beside its goal, or stayed)
   const straight = () => { const dx = gx - p.x, dy = gy - p.y, l = Math.hypot(dx, dy); if (l < .05) { p.speed = 0; return; } const s = Math.min(l, spd * MOVE_SCALE * dt);
-    let mv = moveSplit(p, dx / l * s, dy / l * s); if (mv < s * .3) mv += moveSplit(p, -dy / l * s, dx / l * s); p.speed = mv / dt; updateFacing(p, dx, dy); };   // the creature's step: sidestep when blocked (aiMon step)
+    const mv = sideStep(p, dx / l * s, dy / l * s, s, gx, gy); p.speed = mv / dt; updateFacing(p, dx, dy); };   // the creature's step: sidestep when blocked (aiMon step)
   if (F.route && GT >= F.clearAt) { F.clearAt = GT + PET_NAV.recheck; if (segFree(p.x, p.y, gx, gy, false) && canStand(p, gx, gy)) { F.route = false; F.failT = 0; F.prog = null; p.nav = null; } }   // round the corner with the goal in the open: straight again
   if (!F.route) {
     const d = Math.hypot(gx - p.x, gy - p.y);
@@ -21464,6 +21496,7 @@ Object.assign(ZONE_NAME, ANN_ZONE_NAME); ZONE_NAME.cem_quay = 'Quayside Cemetery
 function nodeTier(x, y) {
   if (isQuayNode(x, y)) return 0;
   { const ab = abMineTier(x, y); if (ab >= 0) return ab; }
+  { const ab = abGroveTier(x, y); if (ab >= 0) return ab; }
   const dl = levelOf(x, y); if (dl && dl.grade !== undefined) return dl.grade;   // Hollowdeep's faces: their level's grade (src/hollowdeep.js)
   if (x >= SW) return annTier(x, y);
   const h = hash(x, y); if (h % 41 === 0) return 3;
@@ -22784,7 +22817,7 @@ function questMarkers(g, S) {
   const s = Q().beacon, qw = ents.find(e => e.role === 'quaywarden');
   if (qw && (s === 0 || s === 2 || (s === 1 && !hasWick()) || beaconOwed())) mk(qw.x, qw.y, s === 2 || beaconOwed() ? '?' : '!', 80);
   if (s === 1 && hasWick()) mk(LM.beacon.x + .5, LM.beacon.y + .5, '!', 70);
-  for (const G of GUILDS) { if (!G.npc) continue; const n = gqNpc(GQD[G.q[0]]); if (!n || n.gone) continue; let ch = null;
+  for (const G of GUILDS) { if (!G.npc) continue; const n = gqNpc(GQD[G.q[0]]); if (!n || n.gone || n.far) continue; let ch = null;
     for (const id of G.q) { const q = gq(id), d = GQD[id]; if (gqSeasonOff(id)) continue; if (gqReady(id) || (q.s === 'done' && gqOwed(id))) { ch = '?'; break; } if (!ch && q.s === 'none' && sv(d.skill) >= d.min && (!d.after || gq(d.after).s === 'done')) ch = '!'; }
     if (ch) mk(n.x, n.y, ch, 80); }
   if (o && o.id && o.at && !o.at.kind && !P.ghost) { mk(o.at.x + .5, o.at.y + .5, '!', 54);
@@ -24017,7 +24050,7 @@ const ACT = {
   poisonapply: d => poisonApply(+d.u, d.t),
   stealit: d => { const e = SNOOP; if (!e) return; const it = npcPack(e).items.find(i => i.uid === +d.u); if (it) stealStart(e, it); },
   skitem: d => itemSkill(d.k, +d.u), petcmd: d => petCommand(d.c), appraise: d => { const it = findU(P.pack, d.u); if (!it) return; closePanel(); P.task = { kind: 'appraise', item: it, label: 'Appraising', t0: GT, t1: GT + SF.APPRAISE_TIME, still: true, x0: P.x, y0: P.y }; },
-  repair: d => { const it = findU(P.pack, d.u) || Object.values(P.equip).find(e => e && e.uid === +d.u); if (!it) return; const k = SF.repairSkill(it.id); const st = nearestStation(k === 'blacksmithy' ? ['anvil', 'forge'] : ['bench']); if (!st) return log(k === 'blacksmithy' ? 'Repair metal at the smithy anvil.' : 'Repair this at a workbench.', '#ffb070'); if (!SF.count(P.pack, 'repairkit')) return log('You need a repair kit.', '#ffb070'); const rp = SF.repairPlan(it); if (!rp.ok) return log(cap1(rp.reason), '#ffb070'); P.task = { kind: 'repair', item: it, label: 'Repairing', t0: GT, t1: GT + SF.CRAFT_TIME, still: true, x0: P.x, y0: P.y }; }, self: () => { P.sel = P; if (P.held && SF.SPELL[P.held.sp.id].t === 'ally') releaseHeld(P); },
+  repair: d => { const it = findU(P.pack, d.u) || Object.values(P.equip).find(e => e && e.uid === +d.u); if (!it) return; const k = SF.repairSkill(it.id); const st = nearestStation(k === 'blacksmithy' ? ['anvil', 'forge'] : ['bench']); if (!st) return log(k === 'blacksmithy' ? 'Repair metal at an anvil or a forge.' : 'Repair this at a workbench.', '#ffb070'); if (!SF.count(P.pack, 'repairkit')) return log('You need a repair kit.', '#ffb070'); const rp = SF.repairPlan(it); if (!rp.ok) return log(cap1(rp.reason), '#ffb070'); P.task = { kind: 'repair', item: it, label: 'Repairing', t0: GT, t1: GT + SF.CRAFT_TIME, still: true, x0: P.x, y0: P.y }; }, self: () => { P.sel = P; if (P.held && SF.SPELL[P.held.sp.id].t === 'ally') releaseHeld(P); },
   desel: () => { if (P.armed) P.calmOn = P.armT || P.sel; P.sel = null; P.armed = false; P.armT = null; }, report: () => { lawReport(); refreshHud(); }, ghostret: () => { if (GT - P.ghostAt >= 12) { const s = SHRINES.find(z => z.id === P.bound); resurrect({ x: s.x + .5, y: s.y + .5 }); } },
   equip: d => { equipUid(d.u, d.slot); renderPanel(); },
   uneq: d => { unequipTo(d.s); renderPanel(); }, useitem: d => { const def = SF.ITEMS[d.id]; if (!def) return; if (d.id === 'bandage') firstAid(P); else if (def.use === 'eat') eat(d.id, d.u ? +d.u : undefined); else useConsumable(d.id, d.u ? +d.u : undefined); renderPanel(); },   // u: the backpack stack chosen (v0.61.3)
@@ -24647,7 +24680,7 @@ const npcBy = role => ents.find(e => e.kind === 'npc' && e.role === role);
 const markedFace = () => { const [x, y] = QUAY_ROCKS[1]; return { x, y }; };
 /* the giver of a quest: a quest that names a town (Abeerdoom's Greta) finds its NPC there, so Mynoc's miner is never mistaken for her */
 const gqGiver = (d, n) => n.role === d.npc && (!d.town || n.town === d.town) && (!d.giver || (n.name || '').startsWith(d.giver));   // two smiths work in Abeerdoom: the quest names its own
-const gqNpc = d => ents.find(e => e.kind === 'npc' && gqGiver(d, e));
+const gqNpc = d => ents.find(e => e.kind === 'npc' && gqGiver(d, e)) || owGiver(d);   // owGiver: online, their post while they are out of view (src/online.js)
 const stepShort = s => typeof s.short === 'function' ? s.short() : s.short;
 const stepText = s => typeof s.t === 'function' ? s.t() : s.t;
 const abMineFace = () => { const a = (typeof AB !== 'undefined' && AB.anchors && AB.anchors.mine_mouth) || { x: 591.5, y: 846.6 }; return { x: a.x, y: a.y - 1.5 }; };
@@ -24663,7 +24696,7 @@ function stepDone(d, q, i) {
   if (s.deliver) return dlvCount(s.deliver) >= s.deliver.n;
   return false;
 }
-const dlvOk = (v, it) => it.id === v.id && (!v.mat || SF.matOf(it) === v.mat) && !(v.fresh && it.starter) && !(v.own && (gq(v.own).own || []).length && !gq(v.own).own.includes(it.uid));   // own: only the piece this quest saw you make (an older save with none recorded keeps the fresh rule)   // fresh: never the starter kit's own copy
+const dlvOk = (v, it) => it.id === v.id && (!v.mat || SF.matOf(it) === v.mat) && !(v.fresh && it.starter) && !(v.own && (gq(v.own).own || []).length && !gq(v.own).own.includes(it.sid || it.uid));   // online the server keeps its own item ids (sid): comparing the page's uid never matched, and An Edge for Hammer & Mail could not be handed in   // own: only the piece this quest saw you make (an older save with none recorded keeps the fresh rule)   // fresh: never the starter kit's own copy
 const dlvCount = v => P.pack.items.reduce((a, it) => a + (dlvOk(v, it) ? it.qty : 0), 0);
 function dlvTake(v) { if (dlvCount(v) < v.n) return false; let n = v.n; const c = P.pack; for (let i = c.items.length - 1; i >= 0 && n > 0; i--) { const it = c.items[i]; if (!dlvOk(v, it)) continue; const t = Math.min(n, it.qty); it.qty -= t; n -= t; if (it.qty <= 0) c.items.splice(i, 1); } c.ver++; return true; }
 function gqStep(id) { const d = GQD[id], q = gq(id); if (q.s !== 'active') return -1; for (let i = 0; i < d.steps.length; i++) if (!stepDone(d, q, i)) return i; return d.steps.length; }
@@ -25049,6 +25082,8 @@ document.addEventListener('click', ev => { const b = ev.target.closest('[data-a]
 /* ---------- touch / mouse input ---------- */
 function screenToWorld(sx, sy) { const wx = sx * CAM.f + CAM.x, wy = sy * CAM.f + CAM.y; return { x: (wx / HW + wy / HH) / 2, y: (wy / HH - wx / HW) / 2, wx, wy }; }
 function hitEnts(wx, wy) { const out = []; for (const e of ents) { if (e === P || e.gone || e.hidden || storeyHiddenE(e)) continue; const [X, Y] = pxOf(e.x, e.y); const h = e.kind === 'corpse' ? 0 : e.type && MON[e.type] ? MON[e.type].h : 66; const cy = Y - h * .5, r = e.kind === 'corpse' ? 16 : Math.max(18, h * .55); const d = Math.hypot(wx - X, wy - cy); if (d < r) out.push({ e, d: d + (e.kind === 'corpse' ? 12 : 0) }); } return out.sort((a, b) => a.d - b.d).map(o => o.e); }
+/* a tap on yourself: at your feet, or on your own body (hitEnts leaves you out) */
+function tapOnSelf(w) { const [X, Y] = pxOf(P.x, P.y); return Math.hypot(w.x - P.x, w.y - P.y) < .7 || Math.hypot(w.wx - X, w.wy - (Y - 33)) < 36; }
 function tallAt(wx, wy) { const fx = (wx / HW + wy / HH) / 2, fy = (wy / HH - wx / HW) / 2; for (let k = 3; k >= 0; k--) { const x0 = Math.floor(fx) + k, y0 = Math.floor(fy) + k; for (const [ax, ay] of [[x0, y0], [x0 + 1, y0], [x0, y0 + 1]]) { const t = tAt(ax, ay); const hh = { [T.TR]: 80, [T.RK]: 46, [T.RB]: 30 }[t]; if (!hh) continue; const cx = SX(ax + .5, ay + .5), cy = SY(ax + .5, ay + .5); if (Math.abs(wx - cx) < HW * .8 && wy > cy - hh && wy < cy + HH * .7) return { x: ax, y: ay }; } } return null; }
 function tapWorld(sx, sy) {
   if (ONW) { if (P) owTap(sx, sy); return; }   // online: selection only (src/online.js)
@@ -30695,9 +30730,10 @@ function abApplyLayout() {
   } else {
     const sf = abSafe(); let L = sf.l + 8, R = vw - sf.r - 8;
     const sayEl = document.getElementById('b-say'); if (sayEl && sayEl.style.top) Object.assign(sayEl.style, { left: '', right: '', top: '', bottom: '' });   // back to its stylesheet place before measuring
-    const act = padon ? null : abVisRect('#act'), dl = padon ? abVisRect('.pdia.l') : null, dr = padon ? abVisRect('.pdia.r') : null;
+    const upright = !padon && vh > vw && vw <= 620, act = padon || upright ? null : abVisRect('#act'), dl = padon ? abVisRect('.pdia.l') : null, dr = padon ? abVisRect('.pdia.r') : null;
     const meet = (a, b) => a && b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
     let say = abVisRect('#b-say'); const sayOn = say && (meet(say, dl) ? dl : meet(say, dr) ? dr : null); if (sayOn) say = null;   // a controller's diamond sits over Say: Say moves beside it (below)
+    if (upright) say = null;   // a phone held upright: Attack and Say stand above the bar (src/head.html), which takes the whole width
     if (act) R = Math.min(R, act.left - 6); if (say) L = Math.max(L, say.right + 6); if (dl) L = Math.max(L, dl.right + 6); if (dr) R = Math.min(R, dr.left - 6);
     ABX.slots.forEach((b, i) => b.classList.toggle('hide', p.hideEmpty && !P.hotbar[i] && ABX.pend !== i && ABX.pickSlot !== i));
     el.classList.remove('two', 'fold'); el.style.setProperty('--abs', '1'); const w1 = el.offsetWidth || 1;
@@ -30708,7 +30744,7 @@ function abApplyLayout() {
     const w = el.offsetWidth || w1, h = el.offsetHeight || 60, sw = (ABX.slots[0] && ABX.slots[0].offsetWidth) || 44;
     let s = Math.max(p.scale, two || fold ? 44 / sw : 0); if (w * s > R - L) s = Math.max(.8, (R - L) / w);
     const half = w * s / 2; let cx = vw / 2 + p.dx; cx = R - L < 2 * half ? (L + R) / 2 : Math.max(L + half, Math.min(R - half, cx));
-    const top0 = vh - sf.b - 8 - h * s, me = abVisRect('#me'); let dy = Math.min(0, p.dy);
+    const top0 = vh - sf.b - 8 - (upright && document.body.classList.contains('online') ? 50 : 0) - h * s, me = abVisRect('#me'); let dy = Math.min(0, p.dy);
     if (me) dy = Math.max(dy, me.bottom + 6 + (fold ? 20 : 70) - top0);   // the strip and the tabs above the bar stay below the player frame
     el.style.setProperty('--abx', Math.round(cx - vw / 2) + 'px'); el.style.setProperty('--aby', Math.round(dy) + 'px'); el.style.setProperty('--abs', String(s));
     if (sayOn) {   // QA 2026-12-18 gap 3: on a phone with a controller the left diamond covered Say; it stands just inside that diamond, above the bar's tabs
@@ -33431,7 +33467,8 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    counter { op: 'open' | 'buy' | 'sell' | 'deposit' | 'depositgold' | 'depositworn' | 'withdraw', at, itemDef?, item?, slot?, qty? }
    (withdraw with qty takes that many of a stacking item out of the bank: 1 to the stack, split and moved in one step, #492)
    (at: the keeper's nid; itemDef: what to buy, from that shop's stock; item: a server id from your backpack, or your bank to
-   withdraw). Never a price or an amount of gold. The server answers counter { nid, kind, name, role, stock?, offers?, bank?,
+   withdraw). Never a price or an amount of gold. A keeper of kind 'talk' (the court) answers open with words only, aud: which
+   audience of the king this is; the welcome's givers list the quest givers' names and places. The server answers counter { nid, kind, name, role, stock?, offers?, bank?,
    gold } (a shop's stock with prices and what it pays for each backpack item by id, or your bank; MP-04-01: each stock row also { have, left? }, the shelf and its label) and inv; refusals come back as
    combat { k: 'refused', what: 'counter', reason } with the request id.
    v7 (Server Trainers v1): teachers keep their posts too (actor.enter kind 'npc' with counter 'trainer'), and any keeper whose
@@ -34784,6 +34821,32 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
     return L > 1e-6 ? [ox / L, oy / L] : [dx, dy];
   };
 
+  /* the sidestep of a blocked actor (2026-12-23, owner: "why npcs shaking and jumping instead of walking"). Walking straight at a goal
+     with something in the way, an actor steps to its side; where the next straight step slides it back, it went to and fro on the spot
+     many times a second. J is the actor's own record (never saved).
+     sideNote, after a step while not held: measures SIDE.window s of walking from a sidestep on. Ground covered but mostly undone means
+       there is no way on: the actor is held. Following a wall is not to and fro, so the way round a post or a corner stays.
+     sideOk: may it sidestep? Not while held, unless its goal is SIDE.goal m from the one it was held from; SIDE.away m off, it is over.
+     sideStay, held, after the straight step alone: true when it should stand instead (the caller puts it back). It stands until the way
+       is open (SIDE.go of a step) or its packmates have pushed it SIDE.drift m (more than they keep between them, .7, so they settle); then it walks straight till it is stopped again. */
+  M.SIDE = { window: .3, path: .12, net: .4, goal: 1, away: 2, go: .8, stop: .3, drift: .8 };
+  M.sideOk = function (J, x, y, tx, ty) {
+    if (!J.held) return true;
+    if (Math.hypot(x - J.ax, y - J.ay) > M.SIDE.away) { J.held = false; J.t = undefined; return true; }
+    return Math.hypot(tx - J.tx, ty - J.ty) > M.SIDE.goal;   // another goal (a step toward home between two chases): free for that one, the record stays
+  };
+  M.sideNote = function (J, now, side, x0, y0, x, y, tx, ty) {
+    if (J.t === undefined || now - J.t > M.SIDE.window * 2) { if (!side) return; J.t = now; J.x = x0; J.y = y0; J.path = 0; }   // a window opens with a sidestep
+    J.path += Math.hypot(x - x0, y - y0); if (now - J.t < M.SIDE.window) return;
+    if (J.path > M.SIDE.path && Math.hypot(x - J.x, y - J.y) < J.path * M.SIDE.net) { J.held = J.still = true; J.x = J.ax = x; J.y = J.ay = y; J.tx = tx; J.ty = ty; }
+    J.t = undefined;
+  };
+  M.sideStay = function (J, s, x0, y0, x, y) {
+    const d = Math.hypot(x - x0, y - y0);
+    if (J.still && d < s * M.SIDE.go && Math.hypot(x0 - J.x, y0 - J.y) <= M.SIDE.drift) return true;
+    J.still = d < s * M.SIDE.stop; if (J.still) { J.x = x0; J.y = y0; } return J.still;
+  };
+
   /* ctxFor(SF, ch) — the movement context for a character from the shared rules (src/rules.js, src/equipment.js) */
   /* UOR-5c: a rider (ch.mount set: offline the saved horse row, on the server the horse's kind) walks at SK.RIDE.walk and gallops at
      SK.RIDE.sprint × a foot run, for SK.RIDE.drain of the stamina; the one world constant MOVE_SCALE still applies in step */
@@ -34796,7 +34859,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.328","protocol":8,"rules":"4a28ea3233a3da8a5b4c28457cc2a5a11620e464109796d74e06780af92fb3b6"};
+const SF_RELEASE = {"build":"0.328","protocol":8,"rules":"83d7739495b448eec132da706ce809510078e0b69fd2b773923dd5b36787edc8"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -35660,15 +35723,19 @@ const onShop = r => !!(SHOPS[r] || ON_SHOP_ONLINE[r]);
 /* UOR-1e: the boat captains and ferry crews (anniabreen.js annTalk, abeerdoom.js abTalk) keep a 'boat' post: a tap sails (voyage { at })
    on the route their role names (ANN.routes by id), to the end farther from where they stand */
 const ON_BOAT_ROUTE = { ferry: 'ferry', boat: 'moon', packet: 'packet', royalboat: 'royal' };
+/* PL-09-01: the court and crown officers of Abeerdoom (abeerdoom.js AB_SAY, abAudience) who only talk keep a 'talk' post; without
+   it the throne room stood empty online and a new character's first errand (abObjective) could never be done */
+const ON_TALK_ROLES = new Set(['king', 'chamberlain', 'herald', 'customs', 'harbour', 'clerk', 'priest']);
+const onTalker = e => e.town === 'abeerdoom' && ON_TALK_ROLES.has(e.role);
 const onCaptain = r => !!ON_BOAT_ROUTE[r] && !SHOPS[r] && !MERCHANT_ROLES[r] && !SF.SK.TRAINERS[r];
 function onEconomySource() {
   const posts = [], seen = new Set();
   for (const e of ents) {
-    if (e.kind !== 'npc' || !(MERCHANT_ROLES[e.role] || onShop(e.role) || onTeacher(e.role) || onGiver(e.role) || onCaptain(e.role)) || e.role === 'trader' || e.adv || e.dev) continue;
+    if (e.kind !== 'npc' || !(MERCHANT_ROLES[e.role] || onShop(e.role) || onTeacher(e.role) || onGiver(e.role) || onCaptain(e.role) || onTalker(e)) || e.role === 'trader' || e.adv || e.dev) continue;
     const h = (e.life && e.life.work) || e.home || e; const x = Math.round(h.x * 100) / 100, y = Math.round(h.y * 100) / 100;
     if (!(x >= 0 && y >= 0 && x < W && y < H)) continue;
     const key = e.role + '|' + e.name; if (seen.has(key)) continue; seen.add(key);
-    const kind = MERCHANT_ROLES[e.role] ? 'bank' : onShop(e.role) ? 'shop' : onTeacher(e.role) ? 'trainer' : onCaptain(e.role) ? 'boat' : 'quest';
+    const kind = MERCHANT_ROLES[e.role] ? 'bank' : onShop(e.role) ? 'shop' : onTeacher(e.role) ? 'trainer' : onCaptain(e.role) ? 'boat' : onTalker(e) ? 'talk' : 'quest';
     posts.push(Object.assign({ key, role: e.role, kind, name: e.name, x, y, town: e.town || null }, kind === 'boat' ? { route: ON_BOAT_ROUTE[e.role] } : {}));
   }
   posts.sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
@@ -36072,12 +36139,12 @@ function owEnter(L, w) {
   ents.unshift(P); P.sw = SF.newSwing(); P.movedAt = -99; P.drawn = false;
   P.hp = you.hp ?? P.hp; P.ghost = !!you.ghost; P.armed = false; owGhSelf(you);
   P.mount = typeof you.rd === 'string' && MON[you.rd] ? { type: you.rd, ...(SF_RAREHUES.ok(you.rd, you.rh) ? { hue: you.rh } : {}) } : null; if (typeof rideHud === 'function') rideHud();   // UOR-5c: in the saddle since the last session
-  ONW = { L, ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), lore: !!(w.authoritative && w.authoritative.lore), track: !!(w.authoritative && w.authoritative.track), locks: !!(w.authoritative && w.authoritative.locks), bard: !!(w.authoritative && w.authoritative.bard), theft: !!(w.authoritative && w.authoritative.theft), trading: !!(w.authoritative && w.authoritative.trade), voyages: !!(w.authoritative && w.authoritative.voyages), partyOn: !!(w.authoritative && w.authoritative.party), guildOn: !!(w.authoritative && w.authoritative.guild), bannerOn: !!(w.authoritative && w.authoritative.banner), boardOn: !!(w.authoritative && w.authoritative.board), guild: null, ginv: null, gdir: null, party: null, pinv: null, pstat: new Map(), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0, sl: you.sl || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
+  ONW = { L, givers: Array.isArray(w.givers) ? w.givers : [], ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), lore: !!(w.authoritative && w.authoritative.lore), track: !!(w.authoritative && w.authoritative.track), locks: !!(w.authoritative && w.authoritative.locks), bard: !!(w.authoritative && w.authoritative.bard), theft: !!(w.authoritative && w.authoritative.theft), trading: !!(w.authoritative && w.authoritative.trade), voyages: !!(w.authoritative && w.authoritative.voyages), partyOn: !!(w.authoritative && w.authoritative.party), guildOn: !!(w.authoritative && w.authoritative.guild), bannerOn: !!(w.authoritative && w.authoritative.banner), boardOn: !!(w.authoritative && w.authoritative.board), guild: null, ginv: null, gdir: null, party: null, pinv: null, pstat: new Map(), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0, sl: you.sl || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
     remotes: new Map(), hbTick: 0, hbSent: '', corrections: 0, lastErr: 0, acked: you.ack, notice: w.notice, viewRadius: w.world.viewRadius };
   ONW.hbSent = JSON.stringify(owHotbarSlots());   // MP-05-03b: what the server holds now
   hsSetAll(w.houses);   // MP-08h-02: the realm's houses, built from the town kit (src/housing-ui.js)
   $('#cc').hidden = true; document.body.classList.add('online'); owBar(); STEPPER.reset(); try { SFXA.inWorld(); } catch (e) { }
-  log(w.authoritative && w.authoritative.economy ? 'Welcome to Anniabreen, online. The server decides where everyone walks, what the wildlife does, every blow, every item and every coin. ' + (w.authoritative.crafting ? 'Trading between players is not online yet.' : 'Trading between players and crafting are not online yet.') : w.authoritative && w.authoritative.items ? 'Welcome to Anniabreen, online. The server decides where everyone walks, what the wildlife does, every blow and every item. Banks, shops and trading are not online yet.' : w.authoritative && w.authoritative.combat ? 'Welcome to Anniabreen, online. The server decides where everyone walks, what the wildlife does and every blow. Items, loot and trading are not online yet.' : w.authoritative && w.authoritative.creatures ? 'Welcome to Anniabreen, online. The server decides where everyone walks and what the wildlife does. Combat, items and trading are not online yet: creatures may stalk you, but cannot attack.' : 'Welcome to Anniabreen, online. Walking is decided by the server; creatures, combat, items and trading are not online yet.', '#ffe08a');
+  log(w.authoritative && w.authoritative.economy ? 'Welcome to Anniabreen, online. The server decides where everyone walks, what the wildlife does, every blow, every item and every coin. ' + (w.authoritative.crafting ? '' : 'Crafting is not online yet.') : w.authoritative && w.authoritative.items ? 'Welcome to Anniabreen, online. The server decides where everyone walks, what the wildlife does, every blow and every item. Banks, shops and trading are not online yet.' : w.authoritative && w.authoritative.combat ? 'Welcome to Anniabreen, online. The server decides where everyone walks, what the wildlife does and every blow. Items, loot and trading are not online yet.' : w.authoritative && w.authoritative.creatures ? 'Welcome to Anniabreen, online. The server decides where everyone walks and what the wildlife does. Combat, items and trading are not online yet: creatures may stalk you, but cannot attack.' : 'Welcome to Anniabreen, online. Walking is decided by the server; creatures, combat, items and trading are not online yet.', '#ffe08a');
   log(ONW.combat ? 'Left stick or WASD moves; Sprint runs. Tap a creature, then Attack (or Space). Leave from the online bar.' : 'Left stick or WASD moves; Sprint runs. Leave from the online bar.', '#b6a68a');
   if (ONW.combat) document.body.classList.add('online-fight');
   if (ONW.items) document.body.classList.add('online-items');
@@ -36226,7 +36293,7 @@ function owMessage(m) {
     if (p.kind === 'remains') { owRemainsEnter(p, now); return; }
     if (p.kind === 'npc') {   // a banker or shopkeeper at their post (Server Economy v1), drawn like the offline townsfolk
       const e = { kind: 'npc', online: true, keeper: true, id: 3e6 + p.nid, nid: p.nid, role: p.role, name: p.name, counter: p.counter, town: p.town || null, x: p.x, y: p.y, sect: p.sect || 0, speed: 0, hp: 1, max: 1, buf: [[now, p.x, p.y, p.sect || 0, 0]], ...(p.quit ? { quit: true } : {}) };   // UOR-4a: quit, a player vendor that could not be paid
-      W.remotes.set(p.nid, e); ents.push(e); return;
+      e.actorId = owAid(e); W.remotes.set(p.nid, e); ents.push(e); return;
     }
     if (p.kind === 'folk') { owFolkEnter(p, now); return; }   // MP-04-02: a townsperson going about their day
     if (p.kind === 'guard') { owGuardEnter(p, now); return; }   // MP-04-03: a guard of the town watch
@@ -36291,10 +36358,15 @@ function owKeeperDo(e, p) {
 /* MP-04-03: the town watch online (server/src/world/watch.ts). A guard stands at his post, goes for a grey or red character in his
    town and swings his glaive (combat hit/miss with his nid as the attacker); the wardrobe dresses him in his town's uniform as offline
    (src/wardrobe.js, role 'guard'). Nobody can strike a guard online; a tap gets a word. */
+/* PL-09-01: the wardrobe dresses a person by a stable actor id (src/npc3d.js n3Look). Offline the simulation names everyone (game.js
+   simAdopt); here a keeper gets the same id from their name, and a guard, whose name
+   repeats, one with the nid. Without it they had no figure at all since the old sprites went (v0.322): a name and a shadow behind every
+   counter */
+function owAid(e) { return 'npc:' + SIM.slug(e.name) + (e.guard ? ':' + e.nid : ''); }
 function owGuardEnter(p, now) {
   const e = { kind: 'npc', online: true, guard: true, id: 5e6 + p.nid, nid: p.nid, role: 'guard', name: p.name, town: p.town || null, x: p.x, y: p.y, sect: p.sect || 0, speed: p.speed || 0, hp: 1, max: 1, buf: [[now, p.x, p.y, p.sect || 0, p.speed || 0]] };
   if (p.bs === 'o' || p.bs === 'p') { e.bs = OW_BS[p.bs] || ''; e.side = p.bs; e.town = null; if (p.max > 1) { e.hp = p.hp; e.max = p.max; } }   // BW-07: a side's hired guard at a held town's standard (its name says whose; the wardrobe's plain guard)
-  ONW.remotes.set(p.nid, e); ents.push(e);
+  e.actorId = owAid(e); ONW.remotes.set(p.nid, e); ents.push(e);
 }
 function owGuardTalk(e) {
   if (P.ghost) return; if (dist(e, P) > 2.5) { log('Walk up to the ' + String(e.name).split(',')[0] + ' to talk.'); return; }
@@ -36303,7 +36375,8 @@ function owGuardTalk(e) {
 /* MP-04-02b: a tap on a townsperson within reach: a word for you, from the game's own lines (townlife.js lifeTalk) by what they are
    doing; asleep, Zzz; sheltering, the warning. It changes nothing and only your page shows it. */
 function owFolkTalk(e) {
-  if (P.ghost) return; if (/^esc:/.test(e.actorId || '')) { say(e, pick(['Lead on, I will keep close.', 'Mind the road.', 'How far is it?']), 3); return; }   // UOR-1d: an escorted traveller if (dist(e, P) > 2.5) { log('Walk up to ' + String(e.name).split(',')[0] + ' to talk.'); return; }
+  if (P.ghost) return; if (/^esc:/.test(e.actorId || '')) { say(e, pick(['Lead on, I will keep close.', 'Mind the road.', 'How far is it?']), 3); return; }   // UOR-1d: an escorted traveller
+  if (dist(e, P) > 2.5) { log('Walk up to ' + String(e.name).split(',')[0] + ' to talk.'); return; }
   const L = e.life, act = L.goal && L.goal.act, first = (P.name || 'friend').split(' ')[0];
   if (act === 'sleep' && L.doing === 'sleep') { say(e, 'Zzz…'); log(String(e.name).split(',')[0] + ' is asleep.', '#b6a68a'); return; }
   if (act === 'shelter') { say(e, pick(LIFE_LINES.shelter)); return; }
@@ -36466,9 +36539,10 @@ function owCombat(p) {
     return;
   }
   if (p.k === 'death') {
+    if (t && t.kind === 'mon' && t.actorId) W.fell = (W.fell || []).concat({ kind: 'mon', type: t.type, actorId: t.actorId, x: t.x, y: t.y }).slice(-8);   // owFell
     if (me) { P.hp = 0; P.ghost = true; P.poison = null; P.armed = false; P.war = false; P.sel = null; P.ghostAt = GT; W.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: true }); log(`${p.bp ? 'You have been slain by ' + p.by : 'You have died' + (p.by ? ' to a ' + p.by : '')}. ${p.gh ? SF_GREENHAND.LINES.death : p.kept ? 'Your belongings stay with you on this protected ground.' : 'Your tradeable belongings stay on your body' + (p.left ? ' for ' + Math.round(p.left / 60) + ' minutes' : '') + '.'} Walk to a shrine to be restored, or use Return to shrine.`, '#ff6a5a'); try { snd('player.death'); } catch (e) { } owBar(); refreshHud(); }
     else if (t && t.kind === 'pet') t.hp = 0;   // MP-05-07: the owner hears it as combat { k: 'pet', ph: 'died' }
-    else if (t && t.kind === 'mon') { t.hp = 0; if (p.by === W.nid) { log('You have slain the ' + (p.name || t.name) + '.', '#ffe08a'); if (P.sel === t) P.sel = null; P.armed = false; } }
+    else if (t && t.kind === 'mon') { t.hp = 0; if (p.by === W.nid) { log('You have slain the ' + (t.name || p.name) + '.', '#ffe08a'); if (P.sel === t) P.sel = null; P.armed = false; } }
     else if (t) { if (t.kind === 'remote') t.ghost = true; if (P.sel === t) { P.sel = null; P.armed = false; } log(`${p.name || t.name} ${p.bp ? 'has been slain by ' + p.by : 'has died' + (p.by ? ' to a ' + p.by : '')}.`, '#ffb070'); }
     return;
   }
@@ -36679,7 +36753,7 @@ function owHeldTap(hits, w) {
   const t = tg === 'summon' ? hits.find(e => e.summon && e.hp > 0) : hits.find(e => (e.kind === 'mon' && e.hp > 0) || (e.kind === 'remote' && !e.ghost) || (tg === 'anchor' && e.summon && e.hp > 0) || (e.kind === 'pet' && e.online && e.hp > 0 && (OW_PET_TGT.has(tg) || (e.foreign && tg === 'living'))));   // MP-05-06b: the banishings name a summon; part 3c: another's summon takes a harmful spell
   if (t) { owRelease(t); return true; }
   if (tg === 'summon') { log('Only a summoned creature can be banished. The spell is still held.', '#ffb070'); return true; }
-  if (tg !== 'living' && Math.hypot(w.x - P.x, w.y - P.y) < .7) { owRelease(P); return true; }   // QA 2026-12-18: a harmful spell never takes a tap at your feet as you (as offline heldTap)
+  if (tg !== 'living' && tapOnSelf(w)) { owRelease(P); return true; }   // QA 2026-12-18: a harmful spell never takes a tap at your feet as you (as offline heldTap)
   log(`${P.held.sp.n} needs a living target. The spell is still held.`, '#ffb070'); return true;
 }
 function owSpell(p) {   // what the caster hears about its own spell
@@ -36859,6 +36933,12 @@ function owGmDecor(list) {
     const p = place(r[2], r[3], r[4]); p.gmEv = String(r[0]); OW_GMD.pieces.push([Math.floor(r[4]) * W + Math.floor(r[3]), p]);
   }
 }
+/* a dead human foe lies as the figure it fought as: the actor id of the one of its kind who was here (it may leave before its body
+   comes, so the last dead are kept) */
+function owFell(b) {
+  let best = null, bd = 2; for (const e of [...(ONW.fell || []), ...ONW.remotes.values()]) { if (e.kind !== 'mon' || e.type !== b.mon || !e.actorId) continue; const d = Math.hypot(e.x - b.x, e.y - b.y); if (d < bd) { bd = d; best = e; } }
+  return best ? best.actorId : undefined;
+}
 function owRemainsEnter(p, now) {
   if (p.chest) return owChestEnter(p);   // MP-05-09b: an open chest's loot: the chest itself is drawn, not remains
   if (p.ship) return shipOnEnter(p, now);   // UOR-6 step 2: a player ship (src/ships.js); her hold is these remains' contents
@@ -36869,6 +36949,7 @@ function owRemainsEnter(p, now) {
     else if (p.owner && SF.GEAR.npcLook) gear = SF.GEAR.snapshot({ equip: emptyEquip(), look: SF.GEAR.npcLook(p.owner, null) }); } catch (x) { gear = null; } }
   const e = { kind: 'corpse', online: true, full: !!p.full, gear, opened: false, nid: p.nid, id: 2e6 + p.nid, x: p.x, y: p.y, sect: p.sect || 0, name: p.ownerName ? p.ownerName + "'s body" : p.name, mon: p.mon || null, pile: !!p.pile,
     mine: !!(p.owner && p.owner === W.charId), owner: p.owner || null, cont, one: Array.isArray(p.one) ? p.one : null, expires: GT + (p.left || 600), t0: GT - 1, skinned: !!p.carved || !p.mon, speed: 0, buf: [[now, p.x, p.y, p.sect || 0, 0]] };
+  if (e.mon && MON[e.mon] && MON[e.mon].scout) e.fell = owFell(e);
   W.remotes.set(p.nid, e); ents.unshift(e);
 }
 /* MP-03-03: everyone in view hears only whether something lies there (full: the glint); what lies there comes to those who opened
@@ -37919,7 +38000,7 @@ function owOpenCounter(e) {
   if (e && e.counter === 'vendor' && typeof vnOpen === 'function') return vnOpen(e);   // UOR-4a: a player vendor has its own window
   if (!ONW || !ONW.economy) return log('Banks and shops are not online on this server.', '#ffb070');
   if (P.ghost) return log('The keeper cannot see you.', '#ffb070');
-  if (dist(e, P) > OW_COUNTER_REACH) return log(`Walk up to ${e.name.split(',')[0]} to ${e.counter === 'bank' ? 'bank' : e.counter === 'trainer' ? 'learn' : e.counter === 'quest' ? 'ask about work' : 'trade'}.`);
+  if (dist(e, P) > OW_COUNTER_REACH) return log(`Walk up to ${e.name.split(',')[0]} to ${e.counter === 'bank' ? 'bank' : e.counter === 'trainer' ? 'learn' : e.counter === 'quest' ? 'ask about work' : e.counter === 'talk' ? 'talk' : 'trade'}.`);
   P.talkTo = e; PTAB = 'buy'; owSend('counter', { op: 'open', at: e.nid });
 }
 /* UOR-1e (docs/server/VOYAGES.md): boats, ferries and the public moongates are the server's. A tap on a captain within reach sails
@@ -37950,6 +38031,7 @@ function owCounter(p) {
   if (tax && !(W.taxSeen === p.nid)) { W.taxSeen = p.nid; log(`This town is held in the banner war: its tax on what shops sell is ${tax > 0 ? '+' : ''}${tax} % (shown in the prices).`, '#e0c070'); }
   if (typeof p.say === 'string' && p.say) { say(e, p.say); log(p.say, p.stable ? '#e8d8b0' : '#ffb070'); }   // UOR-5a: a stablemaster's line is news, not a refusal   // D-03: a sale cut short by the purse
   if (p.kind === 'bank') { P.bank.items = (p.bank || []).map(owItem); P.bank.ver = (P.bank.ver || 0) + 1; }
+  if (p.kind === 'talk') { W.counter = null; if (e.role === 'king') abAudience(e, p.aud | 0); else abTalk(e); return; }   // PL-09-01: only words, the game's own; the server says which audience this is (0: the court has risen)
   if (p.quests) owQuestState(p.quests);   // MP-05-10: a giver's counter carries the character's quests
   P.talkTo = e; const want = p.kind === 'ship' ? 'shipwright' : p.kind === 'bank' ? 'bank' : p.kind === 'trainer' ? 'trainer' : p.kind === 'quest' ? (e.role === 'quaywarden' ? 'quest' : 'guild') : 'shop';   // MP-05-10c: Brann's own panel (game.js questPanel)   // a teacher's lessons: the game's trainer panel (Server Trainers v1); MP-05-10b: Dena's and Mara's work, the game's guild panel
   if (PANEL !== want) { openPanel(want); try { snd('ui.open'); } catch (x) { } } else renderPanel();
@@ -38062,7 +38144,7 @@ const OW_QUEST_ACTS = { gqacc: 'accept', gqclaim: 'claim', gqmore: 'more' }, OW_
 /* MP-05-10c: the server's LQ1 is the game's beacon errand (Q().beacon 0 not taken, 1 taken (crabDead once the crab is down), 2 lit,
    3 paid, 4 past the gate — that last only on this page, as offline it is a notice) and is kept out of the guild quests */
 function owQuestState(qs) {
-  if (!qs || typeof qs !== 'object') return; const g = JSON.parse(JSON.stringify(qs)), L = g.LQ1, q = Q(); delete g.LQ1; q.guild = g; if (qs.S1 && qs.S1.s === 'done') P.cx.ledger = true;
+  if (!qs || typeof qs !== 'object') return; const g = JSON.parse(JSON.stringify(qs)), L = g.LQ1, q = Q(); delete g.LQ1; delete g.COURT; if (qs.COURT) P.cx.abAud = { n: (qs.COURT.p || [])[0] | 0 }; q.guild = g; if (qs.S1 && qs.S1.s === 'done') P.cx.ledger = true;
   const p = L && L.p || []; q.beacon = !L ? 0 : L.s === 'done' ? Math.max(3, q.beacon || 0) : p[1] >= 1 ? 2 : 1; q.crabDead = !!L && (L.s === 'done' || p[0] >= 1); delete q.owed;
 }
 /* the beacon beside you (game.js useBeacon): with the errand at the lighting step and a wick, the server lights it with that wick */
@@ -38071,6 +38153,9 @@ function owBeacon() {
   if (q.beacon === 1 && q.crabDead && w) { owSend('item', { op: 'use', item: w.sid }); return; }
   useBeacon();   // only words in every other case (cold, crab alive, no wick, already lit)
 }   // MP-05-10b: Holdfast's reward is Mara's supply ledger (game.js gqClaim d.reward.ledger)
+/* PL-09-01: online a quest's giver is on the page only while in view, so the guide arrow and the journal use the post the server
+   named in the welcome (givers: role, name, town, x, y) whenever they are not. Half a tile off: the markers draw a place at its tile's middle */
+function owGiver(d) { const n = ONW && ONW.givers ? ONW.givers.find(g => gqGiver(d, g)) : null; return n ? { role: n.role, name: n.name, town: n.town, x: n.x - .5, y: n.y - .5, far: true } : null; }
 function owQuest(p) {
   owQuestState(p.quests); if (p.id === 'LQ1') return owBeaconQuest(p); const d = GQD[p.id];
   if (p.msg) log(p.msg, p.ph === 'done' ? '#7ee08a' : p.ph === 'more' ? '#b6a68a' : '#ffe08a');
@@ -40035,7 +40120,8 @@ function ccStepHtml() {
 }
 function ccKitText(k) {
   const L = Object.values(k.wear).map(id => SF.ITEMS[id] ? SF.itemName({ id }) : id);
-  for (const [id, q] of k.pack) L.push((SF.ITEMS[id].stack && q > 1 ? q + ' ' : '') + SF.itemName({ id, qty: q }) + (id === 'spellbook' ? ` (${k.spells.length} spells)` : ''));
+  const pack = new Map(); for (const [id, q] of k.pack) pack.set(id, (pack.get(id) || 0) + q);   // one line a thing: a healer who also tends animals has two lots of bandages
+  for (const [id, q] of pack) L.push((q > 1 ? q + ' ' : '') + SF.itemName({ id, qty: q, spells: id === 'spellbook' ? k.spells : undefined }));
   return L.map(esc).join(', ');
 }
 function ccGuideHtml() {
