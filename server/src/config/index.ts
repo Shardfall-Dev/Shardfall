@@ -50,6 +50,7 @@ export interface Config {
   dragons: boolean;   // DRAGONS: the wild dragons' lairs are filled (shared/dragons.js, docs/design/DRAGONS.md); off until their art is in
   npcCustody: boolean;   // NPC_CUSTODY: NPCs keep people's things as themselves (docs/server/NPC_CUSTODY.md); off by default
   roadRescue: boolean;   // ROAD_RESCUE: beasts and brigands can beat down the people on the roads, and a bandage helps them up (server/src/world/rescue.ts)
+  roadWitness: boolean;   // ROAD_WITNESS: the people on the roads tell of what is really about them (server/src/world/witness.ts)
   hearthwake: 'auto' | 'on' | 'off';   // the Hearthwake winter event at start (shared/hearthwake.js): auto follows the calendar; a GM can change it live
   gm: { hash: GmHash | null; accounts: Set<string> | null; roles: Map<string, GmRole>; sessionMs: number; loginPerWindow: number; adminFreshMs: number; requireMfa: boolean };   // Game Master (v0.44): off unless GM_PASSWORD_HASH is set
   /* PL-03-06 (gm/watch.ts): the suspicious-activity limits (SUSPICION_THRESHOLDS, a host secret; secret false = the public
@@ -155,6 +156,7 @@ export function loadConfig(e: NodeJS.ProcessEnv = process.env): Config {
     shutdownGraceMs: num(e.SHUTDOWN_GRACE_SECONDS, 25, 1, 3600, 'SHUTDOWN_GRACE_SECONDS') * 1000,   // keep under the host's kill_timeout (30 s on Fly)
     startTown: (() => { const v = (e.START_TOWN || 'abeerdoom').toLowerCase(); if (v === 'chosen') { if (env !== 'test') throw new Error('START_TOWN=chosen is for the test suites only'); return null; } if (v !== 'abeerdoom') throw new Error('START_TOWN must be abeerdoom'); return v; })(),
     roadRescue: bool(e.ROAD_RESCUE, false),
+    roadWitness: bool(e.ROAD_WITNESS, false),
     hearthwake: (() => { const v = (e.HEARTHWAKE || 'auto').toLowerCase(); if (v !== 'auto' && v !== 'on' && v !== 'off') throw new Error('HEARTHWAKE must be auto, on or off'); return v as 'auto' | 'on' | 'off'; })(),
     busyRespawn: bool(e.BUSY_RESPAWN, false),   // PL-07-01: creatures come back sooner where many hunt (world/respawn.ts); off until the owner says so
     dragons: bool(e.DRAGONS, false),

@@ -1586,7 +1586,8 @@ function owFolk(p) { const e = ONW.remotes.get(p.nid); if (e && e.keeper) return
   if (e.road) { e.downed = p.act === 'wounded'; if (e.downed) e.speed = 0; if (Number.isFinite(p.hp)) e.hp = p.hp; }   // a passer-by hurt or helped (server/src/world/rescue.ts)
   if (e.stall && p.act === 'travel' && P.talkTo === e && ONW.counter) { closePanel(); ONW.counter = null; P.talkTo = null; }   // MP-04-01d: he packs up his stall
   if (p.cart !== undefined) e.life.cart = p.cart; if (p.dest) e.dest = p.dest; if (p.swing) { e.lunge = .001; if ((e.nid + Math.floor(GT)) % 9 === 0 && dist(e, P) < 16) sndAt('swing.hammer', e, { gain: .3 }); }   /* MP-04-02f: the ore cart's load, a recruit's swing at the drill */
-  if (typeof p.say === 'string' && p.say) try { say(e, p.say); } catch (er) { } }   // MP-04-02b: a line overhead (a fright, a word at supper, Zzz); MP-04-02c: sit, at an inn's chair (src/npc3d.js draws the pose)
+  if (p.saw && typeof p.say === 'string') e.saw = { say: p.say, t: GT };   // what a passer-by saw (server/src/world/witness.ts): a tap has them say it again
+  if (typeof p.say === 'string' && p.say) try { say(e, p.say, p.saw ? 6 : 0); } catch (er) { } }   // MP-04-02b: a line overhead (a fright, a word at supper, Zzz); MP-04-02c: sit, at an inn's chair (src/npc3d.js draws the pose)
 /* MP-04-02h: a keeper's routine at the post (server/src/world/keepers.ts; offline src/mynoc-people.js mypDo): Brega's hammer at the
    anvil, the veteran's drill swing, a line overhead (a drill call, the fiddler's set). Where she walks comes in the state moves. */
 function owKeeperDo(e, p) {
@@ -1612,10 +1613,12 @@ function owGuardTalk(e) {
 }
 /* MP-04-02b: a tap on a townsperson within reach: a word for you, from the game's own lines (townlife.js lifeTalk) by what they are
    doing; asleep, Zzz; sheltering, the warning. It changes nothing and only your page shows it. */
+const OW_SAW_S = 45;   // seconds a passer-by will repeat what they saw (docs/server/ROAD_WITNESS.md)
 function owFolkTalk(e) {
   if (P.ghost) return; if (/^esc:/.test(e.actorId || '')) { say(e, pick(['Lead on, I will keep close.', 'Mind the road.', 'How far is it?']), 3); return; }   // UOR-1d: an escorted traveller
   if (dist(e, P) > 2.5) { log('Walk up to ' + String(e.name).split(',')[0] + ' to talk.'); return; }
   if (e.downed) { const nm = String(e.name).split(',')[0]; log(SF.count(P.pack, 'bandage') ? `${nm} lies wounded. Press Bandage to help.` : `${nm} lies wounded. A bandage would help.`, '#ffb070'); return; }
+  if (e.saw && GT - e.saw.t < OW_SAW_S) { say(e, e.saw.say, 6); return; }
   const L = e.life, act = L.goal && L.goal.act, first = (P.name || 'friend').split(' ')[0];
   if (act === 'sleep' && L.doing === 'sleep') { say(e, 'Zzz…'); log(String(e.name).split(',')[0] + ' is asleep.', '#b6a68a'); return; }
   if (act === 'shelter') { say(e, pick(LIFE_LINES.shelter)); return; }
@@ -3552,7 +3555,7 @@ function owTargetAction() {
     if (dist(t, P) > (counter ? OW_COUNTER_REACH : 2.5)) return log(`Walk up to ${nm} first.`, '#ffb070');
     if (!los(P, t)) return log(`You cannot see ${nm} from here.`, '#ffb070');
     if (counter) return owOpenCounter(t);
-    if (t.downed) return owFolkTalk(t);
+    if (t.downed || (t.saw && GT - t.saw.t < OW_SAW_S)) return owFolkTalk(t);
     if (P.ghost) return; if (t.guard) return owGuardTalk(t); if (t.folk) return owFolkTalk(t);   // a guard or a townsperson has a word for you, as a double-click gets
     return log(`${nm} has nothing for you.`);
   }

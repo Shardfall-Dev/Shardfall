@@ -75,6 +75,7 @@ import HS = require('../../../shared/housing');   // MP-08h-02, player housing
 import { HOUSING, applyHouses, footDistance, houseFromRow, houseAtPoint, listRef, newHouseKeyId, thingFromRow, type House, type HouseStore, type HousingMask, type HouseThing, type HouseItemWrite } from './housing';
 import { ignores as ignoresOf } from './ignore';   // MP-08b: an ignored player's party invitation is dropped silently
 import { Claims } from './claims';   // PL-05-06: one-time rewards and the rows that say they were claimed
+import { Witness, WITNESS, type Sight as RoadSight } from './witness';   // ROAD_WITNESS: the passers-by tell what they saw
 import { Rescue, RESCUE, type Hurt, type RescueHost } from './rescue';   // ROAD_RESCUE: the passers-by can be hurt and helped
 import { Escorts, escortPayload, type Journey } from './escort';   // UOR-1d: escort travellers
 import { GmEvents, type GmEvent, type GmEventsHost } from './gmevents';   // SBX-8: Game Master live events
@@ -296,6 +297,7 @@ export interface GroundSink { realmId: string; id: string; kind: 'corpse' | 'bod
 /* SF-QA-021 (crowds): at most this many bodies are announced (actor.enter) to one viewer in one tick, nearest first; the rest
    follow over the next ticks. A first view of a crowd of 600 takes 15 ticks (0.75 s) instead of 600 messages in one flush. */
 export const ENTER_PER_TICK = 40;
+const WITNESS_GAME = new Set(['deer', 'great_hart', 'horse']);   // ROAD_WITNESS: the beasts a traveller stops to look at
 export const GH_TICKS = 20;   // the Greenhand clock: a second of play, counted while the character is in the world and connected
 export const PULSE_TICKS = 100;   // the world pulse: every 5 s (docs/server/LIVING_WORLD.md, rule 4)
 export const KEEN_TICKS = 20;   // the keen hour's play clock advances every second (SK.POWER)
@@ -1350,7 +1352,7 @@ export class World {
     return {
       now: () => this.now, hour: () => clock.hour(), day: () => clock.day ? clock.day() : Math.floor(this.now / (clock.dayMinutes * 60)) + 1,
       world: r => this.worldOf(r), nextNid: () => this.nextNid++, place: f => this.place(f), unplace: f => this.unplace(f),
-      told: (f, say) => { const m: Record<string, unknown> = say ? { nid: f.nid, act: f.act, doing: f.doing, say } : { nid: f.nid, act: f.act, doing: f.doing }; for (const v of this.actors.values()) if (v.viewing && v.realmId === f.realmId && v.known.has(f)) this.sink(v, 'folk', m); },
+      told: (f, say, saw) => { const m: Record<string, unknown> = say ? { nid: f.nid, act: f.act, doing: f.doing, say } : { nid: f.nid, act: f.act, doing: f.doing }; if (saw) m.saw = 1; for (const v of this.actors.values()) if (v.viewing && v.realmId === f.realmId && v.known.has(f)) this.sink(v, 'folk', m); },
       hears: (r, x, y, rad) => { let n = false; this.near(r, x, y, rad, b => { if (b.kind === 'player' && !(b as Actor).ghost) n = true; }); return n; },
       seen: (r, x, y) => { for (const a of this.actors.values()) if (a.realmId === r && (a.s.x - x) ** 2 + (a.s.y - y) ** 2 <= R2) return true; return false; },
       chars: r => { const out: RoadChar[] = []; for (const a of this.actors.values()) if (a.realmId === r) out.push({ nid: a.nid, x: a.s.x, y: a.s.y, ghost: !!a.ghost }); return out; },
@@ -7907,6 +7909,22 @@ export class World {
   aftermathOn = false;   // ROAD_AFTERMATH (aftermath.ts): set before the realms open
   readonly aftermaths = new Map<string, Aftermath>();
   rescueOn = false;   // ROAD_RESCUE (rescue.ts): set before the realms open
+  witnessOn = false;   // ROAD_WITNESS (witness.ts): set before the realms open
+  /* what the people on the road may tell of (witness.ts), asked only when one of them speaks: what anybody standing there could see */
+  private sights(realmId: string, x: number, y: number, r: number, party: object): RoadSight[] {
+    const pop = this.populations.get(realmId), out: RoadSight[] = []; if (!pop) return out;
+    this.near(realmId, x, y, r, b => {
+      if (b.kind !== 'creature') return; const c = b as Creature, d = c.d; if (c.dead || c.hidden || c.pet || c.summon || c.practice || c.gm || pop.prot(c.s.x, c.s.y)) return;
+      if (d.temper === 'hostile' || d.temper === 'territorial') { if ((d.diff || 0) >= WITNESS.diff) out.push({ k: 'foe', x: c.s.x, y: c.s.y, id: c.type, name: d.n, f: d.f, w: d.diff }); }
+      else if (WITNESS_GAME.has(c.type)) out.push({ k: 'game', x: c.s.x, y: c.s.y, id: c.type, name: d.n, f: d.f });
+    });
+    const at = (o: { x: number; y: number }) => Math.hypot(o.x - x, o.y - y) <= r;
+    if (this.wildCampsOn) for (const k of this.wildCampsOf(realmId).camps) if (at(k)) out.push({ k: k.phase === 'cold' ? 'ashes' : k.kind === 'travellers' ? 'fire' : 'camp', x: k.x, y: k.y, id: k.id });
+    if (this.aftermathOn) for (const s of this.aftermathOf(realmId).scenes) if (at(s)) out.push({ k: 'wreck', x: s.x, y: s.y, id: s.id });
+    const rl = this.folk.get(realmId)?.roadlife, R = rl && rl.rescue;
+    if (rl && R) for (const E of rl.enc) if (E !== party) for (const m of E.members) if (m.f && R.down(m.f) && at(m.f.s)) out.push({ k: 'hurt', x: m.f.s.x, y: m.f.s.y, id: String(m.f.nid) });
+    return out;
+  }
   private rescueOf(realmId: string): Rescue | null { const rl = this.rescueOn ? this.folk.get(realmId)?.roadlife : null; return rl ? rl.rescue : null; }
   private rescueHost(): RescueHost {
     return {
@@ -8490,6 +8508,7 @@ export class World {
       ...(this.SF ? { adv: this.advHost(realmId), road: this.roadHost(realmId) } : {}) }, walk);   // MP-04-04d: the wandering adventurers; Living World part 2: bards, criers, encounters
     if (t.roadlife) t.roadlife.advert = (town, k, now) => HERALD.callFor(this.heraldOf(realmId), town, k, now);   // SBX-7: a paid advert in place of a crier's flavour call
     if (t.roadlife && this.rescueOn) t.roadlife.rescue = new Rescue(realmId, this.rescueHost());   // ROAD_RESCUE
+    if (t.roadlife && this.witnessOn) t.roadlife.witness = new Witness((x, y, r, party) => this.sights(realmId, x, y, r, party));   // ROAD_WITNESS
     this.folk.set(realmId, t); this.stats.townsfolk = [...this.folk.values()].reduce((n, x) => n + x.list.length, 0);
   }
   /* MP-04-02h: the realm's keepers who keep a routine of their own (Brega's forge, the veteran's drill, the fiddler's sets), made
