@@ -4,6 +4,11 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Random camps in the wilds (off by default)
+
+- With `WILD_CAMPS=on` the server puts up to four temporary camps in the mid and far wilds: brigands, orcs, lizardmen, ratmen, ogres, or friendly travellers who tell of a camp they saw. They stay 45 to 90 minutes, can be cleared, and leave cold ashes and a fallen tent.
+- Members are creatures the wilds already hold, so there is no extra creature, loot or gold. Camps survive a restart (`wild_camps` row). Design and numbers: `docs/design/RANDOM_CAMPS.md`.
+- Fixed: human foes online (road bandits, footpads, smugglers) were drawn as a name and a shadow only; they are now dressed as in the offline game.
 ## vNEXT — Creatures with no way to you stand still instead of shaking
 
 - **Owner, 2026-12-23:** "why npcs shaking and jumping instead of walking?" A bandit or smuggler kept from you by a cliff, a wall or water stepped to its side and slid back many times a second, its pose flickering between walking and standing. Now it notices that its steps undo each other and stands facing you until there is a way on, you move, or its packmates push it well aside (`SIDE`, `sideOk` / `sideNote` / `sideStay` in `shared/movement.js`). Walking round a post, a corner or along a wall is unchanged.
