@@ -35,6 +35,21 @@ Online, another player's mining, chopping, foraging, fishing and crafting now th
 (`server/src/world/toil.ts`, `docs/server/GATHERING.md` "Seen at work"), never the recipe or the result, and nobody hears of a hidden
 worker. With 200 bots, 120 of them working, the tick was 7.3 ms on average without it and 7.1 to 7.2 ms with it (one-minute windows).
 
+## vNEXT — One beta code for everyone
+
+- Closed beta: a new player types one shared code once on **Create an account**, and accepts there that they are 16 or older and that characters are wiped before launch. Accounts that exist sign in as before.
+- The game server keeps the rule where a game account is made, so a sign-up sent straight to Supabase, Google or Discord gets nothing without the code. Wrong codes, accounts per address and accounts in all are limited.
+- `BETA_CODE` (secret) and `BETA_MAX_ACCOUNTS`; neither set, sign-up is as it was. The "Deploy server" workflow has `settings_only` to change them without a build. How to: `docs/server/BETA_CODE.md`.
+- Tests: `tests/server/beta-code.test.ts`, `tests/server/unit/beta-code.test.ts`.
+
+## vNEXT — Game Master tools for the evening
+
+- The authenticator QR code shows again when a Game Master sets up two-step sign-in (it was a broken picture), with a link that opens the authenticator app on the same phone.
+- A new **Give back a lost item** form for admin Game Masters: character name, item by its name in the game, how many, backpack or bank, and the reason. Event chests take item names too.
+- A Game Master's notice stays on screen for a minute instead of 12 seconds, so a restart warning is not missed.
+- The panel shows your GM role, asks for the password again when a change needs a fresh sign-in, and keeps what you typed when a form is refused.
+- Tests: `tests/server/gm-commands.test.ts`.
+
 ## vNEXT — Practice creatures give nothing, and the bank lesson wants real gold
 
 From Codex's gameplay QA of v0.328 (2026-12-23), offline and online alike.
@@ -169,6 +184,7 @@ Forges, anvils, workbenches, stills, cooking fires, mine and wild camps, hearths
 
 - With 100 or more players on, a player's movement goes out every second tick (`SEND_PACE`), but the server gathered it every tick and made two states into one. It now gathers both ticks' moves at once, in the tick it sends (`World.setPace`). Who comes and who goes is still told at once, and every player sees the same picture after every send (`tests/server/unit/pace.test.ts`).
 - Side by side on one core each: about 5 % off the tick at 200 and at 400 players, 5 % fewer bytes.
+- With the Supabase secret key set (staging and production), the first request switched on node's tracking of every asynchronous step, for the whole server. The player's address now travels with the call instead (`auth.from(ip)`, `sessions.from(ip)`). Switched on locally, the tracking cost about 9 % more processor time at 200 players.
 
 ## vNEXT — The server's slowest ticks at 200 players
 

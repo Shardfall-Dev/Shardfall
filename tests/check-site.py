@@ -126,6 +126,7 @@ check(not rowcells, 'no feature-row id columns in public tables ' + str(rowcells
 check(not leaks, 'no internal references (feature-row ids, PR numbers, task ids, repository paths) in player-facing text ' + str(leaks)[:400])
 dispatches = sorted(f[:-3] for f in os.listdir(os.path.join(root, 'site/content/news')) if f.endswith('.md') and f != 'index.md')
 arch = pages.get('news/index.html', '')
+check(re.search(r'<p class="mast-discord"><a class="discord-btn" href="https://discord\.gg/\w+"', home), 'the home masthead carries the Discord invite button (seen on a phone without scrolling)')
 check(dispatches and all(f'{d}.html"' in arch for d in dispatches), f'the news archive links every dispatch ({len(dispatches)})')
 check('INDEX' not in text(home) and '>index<' not in arch.lower(), 'no "index" pseudo-dispatch on the home page or the archive')
 shots = json.load(open(os.path.join(root, 'site/content/screenshots.json')))

@@ -45,7 +45,7 @@ export function makeGuards(cfg: Config, sessions: Sessions) {
     const token = req.cookies[names.session]; if (!token) return null;
     const s = await sessions.lookup(token);
     if (!s) { clearSessionCookie(cfg, reply); return null; }
-    const st = await sessions.recheck(s);
+    const st = await sessions.from(req.ip).recheck(s);
     if (st === 'revoked') { clearSessionCookie(cfg, reply); return null; }
     if (st === 'unavailable') throw fail(503, 'auth_unavailable', 'The sign-in service is unreachable. Try again shortly.');
     req.sess = s; req.sessToken = token; return s;

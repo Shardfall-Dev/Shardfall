@@ -23,7 +23,7 @@ async function onApi(method, path, body, extra) {
   return j;
 }
 
-const ON_AUTH_MSG = { cancelled: 'Sign-in was cancelled.', link_expired: 'That link has expired or was already used. Ask for a new one.', failed: 'Sign-in did not complete. Try again.',
+const ON_AUTH_MSG = { beta_code_required: 'This is a closed beta. Enter your beta code below, then sign in again.', beta_full: 'The beta is full right now. No new accounts can be made.', beta_address: 'Several beta accounts were already made from your connection today. Try again tomorrow, or ask us on Discord.', cancelled: 'Sign-in was cancelled.', link_expired: 'That link has expired or was already used. Ask for a new one.', failed: 'Sign-in did not complete. Try again.',
   unavailable: 'The sign-in service is unreachable. Try again shortly.', account_unavailable: 'This account cannot sign in.', account_banned: 'This account is banned. Sign in with your email and password to see why.', account_suspended: 'This account is suspended for now. Sign in with your email and password to see until when and why.', different_account: 'That sign-in belongs to a different account; nothing was linked.',
   open_in_same_browser: 'If you were confirming your email, it is confirmed — sign in below. Password reset links must be opened in the browser where you asked for them.', link_invalid: 'That link is not valid any more.' };
 
@@ -57,7 +57,7 @@ function onBootFromUrl() {
   const err = q.get('auth_error'), notice = q.get('auth_notice'), linked = q.get('linked');
   try { const u = new URL(location.href); ['online', 'auth_error', 'auth_notice', 'linked', 'reauth'].forEach(k => u.searchParams.delete(k)); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (e) { }
   const note = err ? '' : notice ? ON_AUTH_MSG[notice] || '' : st === 'verified' ? 'Your email address is confirmed. Welcome to Anniabreen Online.' : linked ? 'Sign-in method linked.' : '';
-  onOpen({ verified: 'roster', roster: 'roster', reset: 'reset', account: 'account', signin: 'signin' }[st] || 'signin', note).then(() => { if (err) { ON.err = ON_AUTH_MSG[err] || ON_AUTH_MSG.failed; ccRender(); } });
+  onOpen({ verified: 'roster', roster: 'roster', reset: 'reset', account: 'account', signin: 'signin' }[st] || 'signin', note).then(() => { if (err) { ON.err = ON_AUTH_MSG[err] || ON_AUTH_MSG.failed; ON.betaAsk = err === 'beta_code_required'; ccRender(); } });
   return true;
 }
 
@@ -123,7 +123,7 @@ function onConnect() {
     else if (m.type === 'state' || m.type === 'actor.enter' || m.type === 'actor.leave' || m.type === 'combat' || m.type === 'gain' || m.type === 'inv' || m.type === 'remains' || m.type === 'counter' || m.type === 'door' || m.type === 'gather' || m.type === 'craft' || m.type === 'chest' || m.type === 'tiles' || m.type === 'fixture' || m.type === 'folk' || m.type === 'trade') { if (ONW) owMessage(m); return; }   // playtest 2026-12-11: fixture, folk and trade were dropped here (owMessage handles them)
     else if (m.type === 'presence.join') L.presence.set(m.p.character.characterId, Object.assign({ connected: true }, m.p.character));
     else if (m.type === 'presence.leave') L.presence.delete(m.p.characterId);
-    else if (m.type === 'notice') { L.notices = (L.notices || []).concat([m.p.text]).slice(-5); if (ONW) log((m.p.from === 'realm' ? '' : 'Game Master: ') + m.p.text, '#ffd27a'); }
+    else if (m.type === 'notice') { L.notices = (L.notices || []).concat([m.p.text]).slice(-5); if (ONW) log((m.p.from === 'realm' ? '' : 'Game Master: ') + m.p.text, '#ffd27a', m.p.from === 'realm' ? '' : 'gm'); }
     else if (m.type === 'say') { if (typeof chatHear === 'function') chatHear(m.p); }
     else if (m.type === 'pong') { if (typeof m.p.t === 'number') L.rtt = Math.round(performance.now() - m.p.t); L.tick = m.p.tick; }
     else if (m.type === 'kicked') { L.stop = true; L.status = 'ended'; L.note = ({ taken_over: 'This character was opened in another window or device.', another_character: 'Another of your characters joined this realm.', session_ended: 'You were signed out.', character_deleted: 'This character was deleted.', account_closed: 'This account was closed.', server_restart: 'The server is restarting. You will be back in a moment.', gm_kick: 'A Game Master removed you from the realm.', banned: m.p.text || 'This account is banned.', suspended: m.p.text || 'This account is suspended.' })[m.p.reason] || 'Disconnected by the server.'; if (m.p.reason === 'server_restart') { L.stop = false; L.status = 'reconnecting'; if (ONW) log(L.note, '#ffd27a'); } }   // a restart is not the end: the close that follows reconnects, so no Disconnected window
@@ -257,12 +257,27 @@ function onLobbyClose(quiet) { const L = ON.lobby; if (!L) return; if (quiet) on
 
 /* ---- markup ---- */
 const onField = (id, label, type, extra) => `<div class="ccfield"><label class="cclab" for="${id}">${label}</label><input id="${id}" name="${id}" type="${type}" ${extra || ''}></div>`;
+/* closed beta (server/src/auth/beta.ts, docs/server/BETA_CODE.md): one shared code, typed once by a new player. Shown on Create an account,
+   and on Sign in only after the server says this sign-in has no game account yet. The server keeps the rule; this only asks. */
+const onBetaOn = () => !!(ON.cfg && ON.cfg.beta), onBetaFull = () => onBetaOn() && !ON.cfg.beta.open;
+function onBetaHtml() {
+  if (!onBetaOn()) return ''; const b = ON.betaVal || {};
+  return `${onField('on-beta', 'Beta code', 'text', `autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="100" required value="${onEsc(b.code || '')}"`)}
+    <label class="ccchk onbeta"><input type="checkbox" id="on-betaok"${b.ok ? ' checked' : ''}> <span>I am <b>16 or older</b>, and I understand this is a test: <b>all characters and everything they own are wiped before launch</b>.</span></label>`;
+}
+async function onBetaSend(may) {   // nothing to do when the code is not asked for on this screen; may: an empty one is fine (someone else, with an account, signs in here)
+  const el = document.getElementById('on-beta'); if (!el || may && !el.value.trim()) return; const ok = document.getElementById('on-betaok');
+  ON.betaVal = { code: el.value.trim(), ok: !!(ok && ok.checked) };
+  if (!ON.betaVal.code) throw { message: 'Enter your beta code.', at: 'on-beta' };
+  if (!ON.betaVal.ok) throw { message: 'Tick the box to go on: you must be 16 or older, and characters are wiped before launch.', at: 'on-betaok' };
+  try { await onApi('POST', '/api/auth/beta', { code: ON.betaVal.code, accept: true }); } catch (e) { if (e.code === 'beta_code_wrong') e.at = 'on-beta'; if (e.code === 'beta_full') { ON.cfg.beta.open = false; ON.betaAsk = false; } throw e; }
+}
 const ON_PROV_NAME = { google: 'Google', apple: 'Apple', discord: 'Discord' };
 function onProvidersHtml() {
   const p = ON.cfg && ON.cfg.providers || {}; const b = [];
-  if (p.google) b.push(`<a class="ccb onprov" href="/api/auth/oauth/google" data-c="on-prov">Continue with Google</a>`);
-  if (p.apple) b.push(`<a class="ccb onprov onapple" href="/api/auth/oauth/apple" data-c="on-prov">Sign in with Apple</a>`);
-  if (p.discord) b.push(`<a class="ccb onprov ondiscord" href="/api/auth/oauth/discord" data-c="on-prov">Continue with Discord</a>`);
+  if (p.google) b.push(`<a class="ccb onprov" href="/api/auth/oauth/google" data-c="on-prov" data-p="google">Continue with Google</a>`);
+  if (p.apple) b.push(`<a class="ccb onprov onapple" href="/api/auth/oauth/apple" data-c="on-prov" data-p="apple">Sign in with Apple</a>`);
+  if (p.discord) b.push(`<a class="ccb onprov ondiscord" href="/api/auth/oauth/discord" data-c="on-prov" data-p="discord">Continue with Discord</a>`);
   return b.length ? `<div class="onor"><span>or</span></div><div class="ccmenu">${b.join('')}</div>` : '';
 }
 const onBanner = () => `${ON.msg ? `<p class="onmsg" role="status">${onEsc(ON.msg)}</p>` : ''}${ON.err ? `<p class="onerr" role="alert">${onEsc(ON.err)}</p>` : ''}`;
@@ -278,14 +293,15 @@ function onHtml() {
   if (v === 'unavailable') return onFrame('Online play is not available here', `<p>${ON.err ? onEsc(ON.err) : 'This copy of the game is not connected to an Anniabreen Online server (for example the GitHub Pages build). Online play needs the server.'}</p>
     <p class="ccnote">Offline play works exactly as before and your saved character is untouched.</p><div class="ccmenu">${ccBtn('on-home', 'Back to the title', {}, 'pri big')}</div>`);
   if (v === 'signin') return onFrame('Sign in', `${onAlpha()}<form class="onform" data-f="signin" novalidate>${onField('on-email', 'Email', 'email', 'autocomplete="username" inputmode="email" required maxlength="254"')}
-    ${onField('on-pw', 'Password', 'password', 'autocomplete="current-password" required maxlength="72"')}${onCaptchaHtml('login')}<div class="ccmenu"><button class="ccb pri big" type="submit"${busy}>Sign in</button></div></form>
+    ${onField('on-pw', 'Password', 'password', 'autocomplete="current-password" required maxlength="72"')}${ON.betaAsk ? onBetaHtml() : ''}${onCaptchaHtml('login')}<div class="ccmenu"><button class="ccb pri big" type="submit"${busy}>Sign in</button></div></form>
     ${onProvidersHtml()}<div class="onlinks">${ccBtn('on-view', 'Create an account', { v: 'register' }, 'sm')}${ccBtn('on-view', 'Forgot your password?', { v: 'forgot' }, 'sm')}</div>
     ${ON_ONLY ? '' : '<p class="ccnote">Your offline character stays in this browser and is never uploaded. Online characters are made new, on the server.</p>'}`);
+  if (v === 'register' && onBetaFull()) return onFrame('The beta is full', `<p>No new accounts can be made right now. If you already have one, sign in as usual.</p><div class="onlinks">${ccBtn('on-view', 'Sign in', { v: 'signin' }, 'sm')}</div>`);
   if (v === 'register') return onFrame('Create an account', `${onAlpha()}<form class="onform" data-f="register" novalidate>${onField('on-name', 'Display name <span class="ccnote">(optional)</span>', 'text', 'autocomplete="nickname" maxlength="32"')}
     ${onField('on-email', 'Email', 'email', 'autocomplete="email" inputmode="email" required maxlength="254"')}${onField('on-pw', 'Password <span class="ccnote">(at least 10 characters)</span>', 'password', 'autocomplete="new-password" required minlength="10" maxlength="72"')}
-    ${onField('on-pw2', 'Repeat the password', 'password', 'autocomplete="new-password" required minlength="10" maxlength="72"')}${onCaptchaHtml('register')}<div class="ccmenu"><button class="ccb pri big" type="submit"${busy}>Create account</button></div></form>
+    ${onField('on-pw2', 'Repeat the password', 'password', 'autocomplete="new-password" required minlength="10" maxlength="72"')}${onBetaHtml()}${onCaptchaHtml('register')}<div class="ccmenu"><button class="ccb pri big" type="submit"${busy}>Create account</button></div></form>
     ${onProvidersHtml()}<div class="onlinks">${ccBtn('on-view', 'I already have an account', { v: 'signin' }, 'sm')}</div>`);
-  if (v === 'sent') return onFrame('Check your email', `<p>We sent a link to ${ON.sentTo ? `<b>${onEsc(ON.sentTo)}</b>` : 'your address'} to confirm it. Open it <b>in this browser</b> to finish; it signs you in.</p><p class="ccnote">No email after a few minutes? Check the spam folder, or try again.</p><div class="onlinks">${ccBtn('on-view', 'Back to sign in', { v: 'signin' }, 'sm')}</div>`);
+  if (v === 'sent') return onFrame('Check your email', `<p>We sent a link to ${ON.sentTo ? `<b>${onEsc(ON.sentTo)}</b>` : 'your address'} to confirm it. Open it <b>in this browser</b> to finish; it signs you in.</p><p class="ccnote">No email after a few minutes? Check the spam folder, or try again.</p><p class="ccnote"><b>Signed up before?</b> No email comes for an address that already has an account. Sign in instead.</p><div class="onlinks">${ccBtn('on-view', 'Back to sign in', { v: 'signin' }, 'sm')}</div>`);
   if (v === 'forgot') return onFrame('Reset your password', `<form class="onform" data-f="forgot" novalidate>${onField('on-email', 'Email', 'email', 'autocomplete="email" inputmode="email" required maxlength="254"')}${onCaptchaHtml('recover')}<div class="ccmenu"><button class="ccb pri big" type="submit"${busy}>Send a reset link</button></div></form><div class="onlinks">${ccBtn('on-view', 'Back to sign in', { v: 'signin' }, 'sm')}</div>`);
   if (v === 'reset') return onFrame('Choose a new password', `<form class="onform" data-f="reset" novalidate>${onField('on-pw', 'New password <span class="ccnote">(at least 10 characters)</span>', 'password', 'autocomplete="new-password" required minlength="10" maxlength="72"')}${onField('on-pw2', 'Repeat it', 'password', 'autocomplete="new-password" required minlength="10" maxlength="72"')}<div class="ccmenu"><button class="ccb pri big" type="submit"${busy}>Save the new password</button></div></form>`);
   if (v === 'roster') return onFrame('Your characters', onRosterHtml(), true);
@@ -312,7 +328,7 @@ const ON_PURGE = 7;
 /* ---- Game Master (v0.44): the server checks the GM password against its own secret hash; see server/src/gm/ ---- */
 async function onLoadGm() {
   ON.view = 'gm'; ON.busy = true; ON.gm = ON.gm || { players: null, off: false }; ccRender();
-  try { const st = await onApi('GET', '/api/gm/status'); ON.session.gm = st.gm; ON.gm.until = st.until; ON.gm.off = false; ON.gm.mfa = st.mfa || null;
+  try { const st = await onApi('GET', '/api/gm/status'); ON.session.gm = st.gm; ON.gm.until = st.until; ON.gm.off = false; ON.gm.mfa = st.mfa || null; ON.gm.role = st.role || null;
     if (st.gm && (st.can || []).includes('sanction')) { try { ON.gm.sanctions = (await onApi('GET', '/api/gm/sanctions?active=1')).sanctions; } catch (e) { ON.gm.sanctions = null; } }   // PL-11-01
     if (st.gm) { try { ON.gm.susp = await onApi('GET', '/api/gm/suspicions' + (ON.gm.suspAll ? '?all=1' : '')); } catch (e) { ON.gm.susp = null; } }   // PL-03-06
     ON.gm.players = st.gm ? (await onApi('GET', '/api/gm/players')).players : null; ON.gm.can = st.can || [];
@@ -320,20 +336,23 @@ async function onLoadGm() {
   catch (e) { if (e.status === 404) ON.gm.off = true; else if (e.status === 403) { ON.session.gm = false; ON.gm.players = null; } else ON.err = e.message; }
   ON.busy = false; ccRender('#on-gmpw');
 }
+/* Supabase Auth answers the QR code as bare SVG text, which is not an address an <img> can load */
+const onQrSrc = q => /^data:/.test(q) ? q : 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(q);
 function onGmHtml() {
   const G = ON.gm || {}; if (ON.busy && !G.players) return '<p class="ccnote">Loading…</p>';
   if (G.off) return '<p>Game Master is not set up on this server.</p><p class="ccnote">The server owner turns it on with the GM_PASSWORD_HASH secret (docs/server/GAME_MASTER.md).</p>';
-  if (!ON.session.gm) { const mf = G.mfa || {}, en = G.enrol;   // PL-11-02: GM tools need the code from an authenticator app (always on the public realm)
-    return `<p class="ccnote">Signed in as your account. Enter the Game Master password${mf.required ? ' and the 6-digit code from your authenticator app' : ''} to unlock GM tools for this session.</p>
+  if (!ON.session.gm || G.reauth) { const mf = G.mfa || {}, en = G.enrol;   // PL-11-02: GM tools need the code from an authenticator app (always on the public realm)
+    return `<p class="ccnote">${G.reauth ? 'This needs a fresh Game Master sign-in.' : 'Signed in as your account.'} Enter the Game Master password${mf.required ? ' and the 6-digit code from your authenticator app' : ''} to unlock GM tools for this session.</p>
     <form class="onform" data-f="gmlogin" novalidate>${onField('on-gmpw', 'Game Master password', 'password', 'autocomplete="current-password" required maxlength="256"')}${mf.required ? onField('on-gmcode', 'Authenticator code', 'text', 'inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6"') : ''}<div class="ccmenu"><button class="ccb pri big" type="submit"${ON.busy ? ' disabled' : ''}>Unlock GM tools</button></div></form>
-    ${mf.required ? (en ? `<div class="ccsec"><div class="cchd"><span>Set up your authenticator</span></div><p class="ccnote">Add this key to an authenticator app (scan the code or type the key), then enter the 6-digit code it shows.</p>${en.qr ? `<img alt="Authenticator QR code" src="${onEsc(en.qr)}" width="180" height="180">` : ''}<p><code>${onEsc(en.secret || '')}</code></p>
+    ${mf.required ? (en ? `<div class="ccsec"><div class="cchd"><span>Set up your authenticator</span></div><p class="ccnote">Add this key to an authenticator app (scan the code or type the key), then enter the 6-digit code it shows.</p>${en.qr ? `<img alt="Authenticator QR code" src="${onEsc(onQrSrc(en.qr))}" width="180" height="180">` : ''}<p><code>${onEsc(en.secret || '')}</code></p>${/^otpauth:/.test(en.uri || '') ? `<p><a class="ccb sm" href="${onEsc(en.uri)}">Open in the authenticator app on this device</a></p>` : ''}
       <form class="onform" data-f="gmmfa">${onField('on-gmmfa', 'Code from the app', 'text', 'inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6"')}<button class="ccb sm" type="submit">Confirm</button></form></div>`
       : `<p class="ccnote">No authenticator yet? ${ccBtn('on-gmenrol', 'Set up authenticator', {}, 'sm')} (you may be asked to sign in again first)</p>`) : ''}`; }
   const ps = (G.players || []).slice().sort((a, b) => a.name.localeCompare(b.name));
-  return `<p class="onmsg">Game Master tools are unlocked${G.until ? ' until ' + onEsc(new Date(G.until).toLocaleTimeString()) : ''}. ${ccBtn('on-gmout', 'Lock GM tools', {}, 'sm')}</p>
+  return `<p class="onmsg">Game Master tools are unlocked${G.role ? ' (' + onEsc(G.role) + ')' : ''}${G.until ? ' until ' + onEsc(new Date(G.until).toLocaleTimeString()) : ''}. ${ccBtn('on-gmout', 'Lock GM tools', {}, 'sm')}</p>
     ${G.hw ? `<div class="ccsec"><div class="cchd"><span>Hearthwake (winter event)</span></div><p class="ccnote">Now ${G.hw.on ? 'running' : 'not running'} (${G.hw.mode === 'auto' ? 'by the calendar, ' + SF_HEARTHWAKE.WINDOW.from[1] + ' December to ' + SF_HEARTHWAKE.WINDOW.to[1] + ' January' : 'forced ' + G.hw.mode}). Everyone online sees the change at once; a restart goes back to the server's setting.</p><div class="ccmenu">${SF_HEARTHWAKE.MODES.map(m => ccBtn('on-gmhw', m === 'auto' ? 'By the calendar' : m === 'on' ? 'Force on' : 'Force off', { m }, 'sm' + (G.hw.mode === m ? ' pri' : ''))).join(' ')}</div></div>` : ''}
     <div class="ccsec"><div class="cchd"><span>Message everyone online</span></div><form class="onform" data-f="gmsay">${onField('on-gmsay', 'Notice', 'text', 'maxlength="240" autocomplete="off"')}<button class="ccb sm" type="submit">Send</button></form></div>
     <div class="ccsec"><div class="cchd"><span>Online now (${ps.length})</span> ${ccBtn('on-gm', 'Refresh', {}, 'sm')}</div>${ps.length ? ps.map(p => `<div class="ccgi"><b>${onEsc(p.name)}</b> <span class="ccnote">${onEsc(p.title || '')}${p.connected ? '' : ' · reconnecting'}</span> ${ccBtn('on-gmkick', 'Remove from realm', { id: p.characterId }, 'sm')}${(G.can || []).includes('help') && G.guides ? ccBtn('on-gmguide', 'Make guide', { id: p.characterId, on: '1' }, 'sm') : ''}</div>`).join('') : '<p class="ccnote">Nobody is online.</p>'}</div>
+    ${onGmGiveHtml(G)}
     ${onGmPagesHtml(G)}
     ${onGmGuidesHtml(G)}
     ${onGmEventsHtml(G)}
@@ -341,6 +360,17 @@ function onGmHtml() {
     ${onGmSanctionsHtml(G)}
     <p class="ccnote">Skills and stats stay in the offline GM menu; online, items go through compensations (grant, revoke) and event chests, which the economy journal records.</p>`;
 }
+/* giving back a lost item (MP-09-02 compensation, admin only): the character by name, the thing by the name the game shows */
+function onGmGiveHtml(G) {
+  if (!(G.can || []).includes('compensate')) return G.role === 'moderator' ? '<p class="ccnote">Giving items and banning need the admin role (GM_ROLES on the server).</p>' : '';
+  return `<div class="ccsec"><div class="cchd"><span>Give back a lost item</span></div>
+    <form class="onform" data-f="gmgive">${onField('on-gvname', 'Character name (exact)', 'text', 'maxlength="40" autocomplete="off"')}${onField('on-gvitem', 'Item (its name in the game, e.g. Kryss, Gold)', 'text', 'maxlength="64" autocomplete="off" list="on-gmitems"')}${onField('on-gvqty', 'How many', 'number', 'min="1" max="1000000" value="1"')}<div class="ccfield"><label class="cclab" for="on-gvbox">Put it in</label><select id="on-gvbox"><option value="pack">backpack</option><option value="bank">bank</option></select></div>${onField('on-gvwhy', 'Reason (kept in the record)', 'text', 'maxlength="500" autocomplete="off"')}<button class="ccb sm" type="submit">Give</button></form>
+    <datalist id="on-gmitems">${Object.values(SF.ITEMS).map(i => `<option value="${onEsc(i.n)}"></option>`).join('')}</datalist></div>`;
+}
+/* what a Game Master typed for a thing: its id or its name in the game */
+function onGmItemId(t) { const s = String(t || '').trim().toLowerCase(); if (!s) throw { message: 'Name the item.' };
+  if (Object.prototype.hasOwnProperty.call(SF.ITEMS, s)) return s;
+  const hit = Object.keys(SF.ITEMS).find(k => String(SF.ITEMS[k].n).toLowerCase() === s); if (!hit) throw { message: 'No item is called “' + t.trim() + '”. Pick a name from the list.' }; return hit; }
 /* PL-11-01 (server/src/gm/sanctions.ts): mute and suspend (moderators) or ban (admins) a player's whole account, always with a
    reason the player is shown; the list shows the sanctions in force, each with Lift. */
 function onGmSanctionsHtml(G) {
@@ -376,22 +406,22 @@ function onGmEventsHtml(G) {
   const can = G.can || [], ev = can.includes('event'), admin = can.includes('compensate'), evs = G.events || [];
   if (!G.events && !ev) return '';
   const at = id => onField(id, 'At (x, y; blank: where you stand)', 'text', 'maxlength="24" autocomplete="off" placeholder="where you stand"');
-  const one = e => `<div class="ccgi"><b>${onEsc(e.name)}</b> <span class="ccnote">${onEsc(e.realm)} · since ${onEsc(new Date(e.at).toLocaleTimeString())} · ${e.groups.reduce((n, g) => n + g.alive, 0)} creatures, ${e.heralds.length} heralds, ${e.decor.length} props, ${e.chests.length} chests</span> ${ev ? ccBtn('on-evstop', 'Stop the event', { ev: e.id }, 'sm') : ''}
+  const one = e => `<div class="ccgi"><b>${onEsc(e.name)}</b> <span class="ccnote">${onEsc(e.realm)} · since ${onEsc(new Date(e.at).toLocaleTimeString())} · ${e.groups.reduce((n, g) => n + g.alive, 0)} creatures, heralds ${e.heralds.length}, props ${e.decor.length}, chests ${e.chests.length}</span> ${ev ? ccBtn('on-evstop', 'Stop the event', { ev: e.id }, 'sm') : ''}
     ${e.groups.map(g => `<div class="ccnote">${onEsc(g.id)}: ${g.alive}/${g.spawned} ${onEsc(g.name || g.type)}${g.loot ? ' (with loot)' : ''} at ${Math.round(g.x)}, ${Math.round(g.y)} ${ev && g.alive ? ccBtn('on-evdespawn', 'Despawn', { ev: e.id, g: g.id }, 'sm') : ''}</div>`).join('')}
     ${e.heralds.map(h => `<div class="ccnote">${onEsc(h.id)}: ${onEsc(h.name)}: “${onEsc(h.line)}”${h.every ? ' every ' + h.every + ' s' : ''} ${ev ? ccBtn('on-evhgone', 'Remove', { ev: e.id, h: h.id }, 'sm') : ''}</div>`).join('')}
     ${e.decor.map(d => `<span class="ccnote">${onEsc(d.kind.replace(/^td_/, '').replace(/_/g, ' '))} ${ev ? ccBtn('on-evdgone', '×', { ev: e.id, d: d.id }, 'sm') : ''}</span>`).join(' ')}
     ${ev ? `<form class="onform" data-f="evspawn" data-ev="${e.id}">${onField('on-evtype-' + e.id, 'Creature (species id, e.g. orc, skeleton)', 'text', 'maxlength="64" autocomplete="off"')}${onField('on-evn-' + e.id, 'How many (1-20)', 'number', 'min="1" max="20" value="1"')}${onField('on-evname-' + e.id, 'Name shown (optional)', 'text', 'maxlength="48" autocomplete="off"')}${onField('on-evhue-' + e.id, 'Rare coat (optional, a tameable animal: ' + Object.keys(SF_RAREHUES.HUES).join(', ') + '); a player may tame it', 'text', 'maxlength="16" autocomplete="off"')}${at('on-evat-' + e.id)}${admin ? onField('on-evloot-' + e.id, 'With loot: the reason (admin; blank: no loot)', 'text', 'maxlength="500" autocomplete="off"') : ''}<button class="ccb sm" type="submit">Spawn group</button></form>
     <form class="onform" data-f="evherald" data-ev="${e.id}"><div class="ccfield"><label class="cclab" for="on-evh-${e.id}">Herald</label><select id="on-evh-${e.id}"><option value="">A new herald</option>${e.heralds.map(h => `<option value="${onEsc(h.id)}">${onEsc(h.id + ' ' + h.name)}</option>`).join('')}</select></div>${onField('on-evhname-' + e.id, 'New herald\'s name', 'text', 'maxlength="48" autocomplete="off"')}${onField('on-evline-' + e.id, 'Line', 'text', 'maxlength="160" autocomplete="off"')}${onField('on-evevery-' + e.id, 'Again every (s; 0 once)', 'number', 'min="0" max="900" value="0"')}${at('on-evhat-' + e.id)}<button class="ccb sm" type="submit">Cry</button></form>
     <form class="onform" data-f="evdecor" data-ev="${e.id}"><div class="ccfield"><label class="cclab" for="on-evkind-${e.id}">Prop</label><select id="on-evkind-${e.id}">${ON_GM_DECOR.map(k => `<option value="${k}">${k.replace(/^td_/, '').replace(/_/g, ' ')}</option>`).join('')}</select></div>${at('on-evdat-' + e.id)}<button class="ccb sm" type="submit">Set out</button></form>` : ''}
-    ${admin ? `<form class="onform" data-f="evchest" data-ev="${e.id}">${onField('on-evitems-' + e.id, 'Chest items (e.g. gold 500, katana 1)', 'text', 'maxlength="400" autocomplete="off"')}${onField('on-evcname-' + e.id, 'Chest name (optional)', 'text', 'maxlength="48" autocomplete="off"')}${onField('on-evwhy-' + e.id, 'Reason (in the journal)', 'text', 'maxlength="500" autocomplete="off"')}${at('on-evcat-' + e.id)}<button class="ccb sm" type="submit">Set out chest</button></form>` : ''}</div>`;
+    ${admin ? `<form class="onform" data-f="evchest" data-ev="${e.id}">${onField('on-evitems-' + e.id, 'Chest items (e.g. gold 500, kryss 1)', 'text', 'maxlength="400" autocomplete="off"')}${onField('on-evcname-' + e.id, 'Chest name (optional)', 'text', 'maxlength="48" autocomplete="off"')}${onField('on-evwhy-' + e.id, 'Reason (in the journal)', 'text', 'maxlength="500" autocomplete="off"')}${at('on-evcat-' + e.id)}<button class="ccb sm" type="submit">Set out chest</button></form>` : ''}</div>`;
   return `<div class="ccsec"><div class="cchd"><span>Live events (${evs.length})</span> ${ccBtn('on-gm', 'Refresh', {}, 'sm')}</div>
     ${ev ? `<div class="ccmenu">${ccBtn('on-gmhide', 'Go unseen', { on: 1 }, 'sm')} ${ccBtn('on-gmhide', 'Show yourself', { on: 0 }, 'sm')}</div><form class="onform" data-f="evstart">${onField('on-evnew', 'New event name', 'text', 'maxlength="48" autocomplete="off"')}<button class="ccb sm" type="submit">Start event</button></form>` : ''}
     ${evs.length ? evs.map(one).join('') : '<p class="ccnote">No event is running.</p>'}</div>`;
 }
 /* "x, y" → { x, y }, blank → {} (the server uses your character's place); anything else is refused here */
 function onGmAt(t) { t = String(t || '').trim(); if (!t) return {}; const m = /^(\d+(?:\.\d+)?)\s*[, ]\s*(\d+(?:\.\d+)?)$/.exec(t); if (!m) throw { message: 'Write the place as x, y (or leave it blank).' }; return { x: +m[1], y: +m[2] }; }
-/* "gold 500, katana 1" → [{ itemDef, qty }] */
-function onGmItems(t) { const out = []; for (const part of String(t || '').split(',').map(x => x.trim()).filter(Boolean)) { const m = /^([a-z][a-z0-9_]*)\s+(\d+)$/.exec(part) || /^([a-z][a-z0-9_]*)$/.exec(part); if (!m) throw { message: 'Write items as: gold 500, katana 1' }; out.push({ itemDef: m[1], qty: m[2] ? +m[2] : 1 }); } if (!out.length) throw { message: 'Name at least one item.' }; return out; }
+/* "gold 500, iron sword 1" → [{ itemDef, qty }] */
+function onGmItems(t) { const out = []; for (const part of String(t || '').split(',').map(x => x.trim()).filter(Boolean)) { const m = /^(.*?)(?:\s+(\d+))?$/.exec(part); out.push({ itemDef: onGmItemId(m[1]), qty: m[2] ? +m[2] : 1 }); } if (!out.length) throw { message: 'Name at least one item.' }; return out; }
 /* MP-08d (server/src/gm/pages.ts): the help queue, oldest first. Claim a page, go to it (your own character in the world, on
    another tab or device, moves there), send a stuck player to the nearest town, close it with a note (only GMs see it) and an
    optional reply the player is shown. The lines the player saw go with each page; they are evidence, not to be passed on. */
@@ -466,9 +496,9 @@ function onDrawPortraits() { onCaptchaMount(); document.querySelectorAll('#ccin 
 
 /* ---- events (delegated from the title screen's listeners in src/creation-ui.js) ---- */
 async function onClick(c, d) {
-  if (c === 'on-prov') return;   // a plain link to the provider start: the browser navigates
+  if (c === 'on-prov') return document.getElementById('on-beta') ? onAct(async () => { await onBetaSend(); location.assign('/api/auth/oauth/' + d.p); }) : undefined;   // a plain link to the provider start: the browser navigates (with the beta code asked for, the code goes first)
   if (c === 'on-home') { onLobbyClose(true); CCD.screen = 'home'; ccRender('[data-c=online]'); return; }
-  if (c === 'on-view') { ON.view = d.v; ON.err = ''; ON.msg = ''; ccRender(onFocusFor()); return; }
+  if (c === 'on-view') { ON.view = d.v; ON.betaAsk = false; ON.err = ''; ON.msg = ''; ccRender(onFocusFor()); return; }
   if (c === 'on-roster') { ON.err = ''; ON.msg = ''; return onLoadRoster(); }
   if (c === 'on-account') { ON.err = ''; ON.msg = ''; return onLoadAccount(); }
   if (c === 'on-gm') { ON.err = ''; ON.msg = ''; return onLoadGm(); }
@@ -502,8 +532,9 @@ async function onClick(c, d) {
 }
 async function onAct(fn) {
   if (ON.busy) return; ON.busy = true; ON.err = ''; const keepMsg = ON.msg;
-  try { await fn(); } catch (e) { ON.msg = ''; ON.err = e.message || 'Something went wrong.'; if (e.status === 401 && ON.view !== 'signin') { ON.session = null; ON.view = 'signin'; } }
-  ON.busy = false; if (ON.msg === keepMsg && ON.err) ON.msg = ''; if (CCD.screen === 'online') { ccRender(); onDrawPortraits(); if (ON.view === 'lobby') onLobbyPaint(); }
+  const typed = ON.view === 'gm' ? [...document.querySelectorAll('#ccin input:not([type=password]), #ccin select')].filter(e => e.id).map(e => [e.id, e.value]) : [];   // a refused Game Master form keeps what was typed
+  try { await fn(); } catch (e) { ON.msg = ''; ON.err = e.message || 'Something went wrong.'; if (e.code === 'gm_reauth' && ON.gm) ON.gm.reauth = true; if (e.status === 401 && ON.view !== 'signin') { ON.session = null; ON.view = 'signin'; } }
+  ON.busy = false; if (ON.msg === keepMsg && ON.err) ON.msg = ''; if (CCD.screen === 'online') { ccRender(); onDrawPortraits(); if (ON.view === 'lobby') onLobbyPaint(); if (ON.err) for (const [id, v] of typed) { const e = document.getElementById(id); if (e) e.value = v; } }
 }
 const onMailOk = m => /^\S+@\S+\.\S+$/.test(m.trim()), ON_MAIL_ERR = { message: 'Enter your email address, such as name@example.com.', at: 'on-email' };
 async function onSubmit(form) {
@@ -513,18 +544,18 @@ async function onSubmit(form) {
   let at = null;
   await onAct(async () => { try {
     ON.msg = '';
-    if (f === 'signin') { if (!v('on-email') || !v('on-pw')) throw { message: 'Enter your email and password.' }; const r = await onApi('POST', '/api/auth/login', onCaptchaBody({ email: v('on-email'), password: v('on-pw') })); await onRefreshSession(); if (r.csrfToken && ON.session) ON.session.csrfToken = r.csrfToken; return onLoadRoster(); }
+    if (f === 'signin') { if (!v('on-email') || !v('on-pw')) throw { message: 'Enter your email and password.' }; await onBetaSend(true); let r; try { r = await onApi('POST', '/api/auth/login', onCaptchaBody({ email: v('on-email'), password: v('on-pw') })); } catch (e) { if (e.code === 'beta_code_required') { ON.betaAsk = true; e.at = 'on-beta'; e.message = ON_AUTH_MSG.beta_code_required; } throw e; } ON.betaAsk = false; ON.betaVal = null; await onRefreshSession(); if (r.csrfToken && ON.session) ON.session.csrfToken = r.csrfToken; return onLoadRoster(); }
     if (f === 'register') {
       if (!onMailOk(v('on-email'))) throw ON_MAIL_ERR; if (v('on-pw').length < 10) throw { message: 'The password needs at least 10 characters.', at: 'on-pw' }; if (v('on-pw') !== v('on-pw2')) throw { message: 'The two passwords differ.', at: 'on-pw2' };
       const body = { email: v('on-email').trim(), password: v('on-pw') }; if (v('on-name').trim()) body.displayName = v('on-name').trim();
-      await onApi('POST', '/api/auth/register', onCaptchaBody(body)); ON.sentTo = body.email; ON.view = 'sent'; return;
+      await onBetaSend(); await onApi('POST', '/api/auth/register', onCaptchaBody(body)); ON.betaVal = null; ON.sentTo = body.email; ON.view = 'sent'; return;
     }
     if (f === 'forgot') { if (!onMailOk(v('on-email'))) throw ON_MAIL_ERR; const r = await onApi('POST', '/api/auth/recover', onCaptchaBody({ email: v('on-email') })); ON.msg = r.message; ON.view = 'signin'; return; }
     if (f === 'reset' || f === 'password') {
       const pw = v(f === 'reset' ? 'on-pw' : 'on-npw'); if (pw.length < 10) throw { message: 'The password needs at least 10 characters.' }; if (f === 'reset' && pw !== v('on-pw2')) throw { message: 'The two passwords differ.' };
       await onApi('POST', '/api/auth/password', { password: pw }); await onRefreshSession(); ON.msg = 'Your password has been changed.'; return f === 'reset' ? onLoadRoster() : onLoadAccount();
     }
-    if (f === 'gmlogin') { if (!v('on-gmpw')) throw { message: 'Enter the Game Master password.' }; const code = v('on-gmcode').replace(/\s/g, ''); await onApi('POST', '/api/gm/login', Object.assign({ password: v('on-gmpw') }, code ? { code } : {})); ON.session.gm = true; ON.msg = 'Welcome, Game Master.'; return onLoadGm(); }
+    if (f === 'gmlogin') { if (!v('on-gmpw')) throw { message: 'Enter the Game Master password.' }; const code = v('on-gmcode').replace(/\s/g, ''); await onApi('POST', '/api/gm/login', Object.assign({ password: v('on-gmpw') }, code ? { code } : {})); ON.session.gm = true; ON.gm.reauth = false; ON.msg = 'Welcome, Game Master.'; return onLoadGm(); }
     if (f === 'gmmfa') { const code = v('on-gmmfa').replace(/\s/g, ''); if (!/^\d{6}$/.test(code)) throw { message: 'Enter the 6-digit code.' }; await onApi('POST', '/api/gm/mfa/confirm', { factorId: ON.gm.enrol.factorId, code }); ON.gm.enrol = null; ON.msg = 'Authenticator set up. Now unlock GM tools with the password.'; return onLoadGm(); }   // PL-11-02
     if (f === 'gmsusp') { const id = +form.dataset.id, note = v('on-susp-' + id).trim(); if (note.length < 3) throw { message: 'Write what you found in a few words.' }; await onApi('POST', `/api/gm/suspicions/${id}/review`, { note }); ON.msg = 'Marked reviewed.'; return onLoadGm(); }   // PL-03-06
     if (f === 'gmlift') { const id = +form.dataset.id, why = v('on-sxlift-' + id).trim(); if (why.length < 8) throw { message: 'Give the reason in a sentence.' }; await onApi('POST', `/api/gm/sanctions/${id}/lift`, { reason: why }); ON.msg = 'Lifted.'; return onLoadGm(); }   // PL-11-01
@@ -544,6 +575,11 @@ async function onSubmit(form) {
     if (f === 'evchest') { const ev = form.dataset.ev, why = v('on-evwhy-' + ev).trim(); if (why.length < 8) throw { message: 'Give the reason in a sentence.' };
       const b = Object.assign({ eventId: ev, requestId: crypto.randomUUID(), reason: why, items: onGmItems(v('on-evitems-' + ev)) }, onGmAt(v('on-evcat-' + ev))); if (v('on-evcname-' + ev).trim()) b.name = v('on-evcname-' + ev).trim();
       const r = await onApi('POST', '/api/gm/events/chest', b); ON.msg = 'Chest set out (journal ' + String(r.tx).slice(0, 8) + ').'; return onLoadGm(); }
+    if (f === 'gmgive') { const name = v('on-gvname').trim(), why = v('on-gvwhy').trim(), itemDef = onGmItemId(v('on-gvitem')), qty = Math.max(1, Math.floor(+v('on-gvqty')) || 1), where = v('on-gvbox');
+      if (!name) throw { message: 'Write the character\'s name.' }; if (why.length < 8) throw { message: 'Give the reason in a sentence.' };
+      const ch = await onApi('GET', '/api/gm/characters?name=' + encodeURIComponent(name));
+      await onApi('POST', '/api/gm/grant', { characterId: ch.characterId, itemDef, qty, container: where, reason: why, requestId: crypto.randomUUID() });
+      ON.msg = `Gave ${qty} × ${SF.ITEMS[itemDef].n} to ${ch.name}, into the ${where === 'bank' ? 'bank' : 'backpack'}.`; return onLoadGm(); }
     if (f === 'gmsay') { const t = v('on-gmsay').trim(); if (!t) throw { message: 'Write a message first.' }; const r = await onApi('POST', '/api/gm/broadcast', { text: t }); ON.msg = `Sent to ${r.sent} online.`; return onLoadGm(); }
     if (f === 'reauth') { await onApi('POST', '/api/auth/reauth', { password: v('on-repw') }); return onLoadAccount(); }
     if (f === 'profile') { const n = v('on-dname').trim(); await onApi('PATCH', '/api/account', { displayName: n || null }); ON.msg = 'Saved.'; return onLoadAccount(); }

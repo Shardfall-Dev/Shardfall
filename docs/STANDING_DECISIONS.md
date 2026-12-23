@@ -416,3 +416,17 @@ cobbles and slate roofs, ambientCG granite walls, our own Material Maker stone f
 
 Each dungeon keeps its own floor, wall and stair art (kit `dungeon-v1`, `docs/art/DUNGEON_TEXTURES_V1.md`), made from the same free sources as
 the town textures. Floors stay dark and low in contrast so creatures, levers, chests and loot stand out. No Ludo credits.
+
+## A dispatch is dated the day it goes live (owner, 2026-12-23)
+
+"More from the Forge" was written on 19 December and went live on 23 December, but the website and the Discord post said the 19th.
+The owner: "Royal dispatch is great but date is wrong". From now on a Royal Dispatch and its Discord posts carry the day they went
+live, never the day they were drafted: the website and `#dev-log` date a dispatch by the day its file landed on `main`
+(`tools/site/news_date.js`), announcements fill `{date}` when they are posted, and header art carries no date
+(`site/admin/README.md`, `marketing/DISCORD.md`).
+
+## Closed beta with one shared code (owner, 2026-12-23)
+
+"And create account with code", "Like I send one same code to everyone." The closed beta on the test realm takes new accounts only with one
+code, the same for everyone; 16 or older; characters are wiped before launch. The code is a server secret and never goes into the
+repository, an issue or a pull request. `docs/server/BETA_CODE.md`.

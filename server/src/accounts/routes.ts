@@ -15,7 +15,8 @@ export function registerAccountRoutes(app: FastifyInstance, cfg: Config, db: Db,
   const notice = 'Online play is an early alpha. Everyone shares one living world on the server: walking, fighting, items, trade and every coin. Things may still break or change.';
 
   /* public: what this server offers (the client decides which buttons to show) */
-  app.get('/api/config', async () => ({ online: true, protocol: P.PROTOCOL_VERSION, providers: await providerStatus(cfg, sessions), serverAuthoritative: false, onlineOnly: cfg.onlineOnly, notice,
+  app.get('/api/config', async req => ({ online: true, protocol: P.PROTOCOL_VERSION, providers: await providerStatus(cfg, sessions.from(req.ip)), serverAuthoritative: false, onlineOnly: cfg.onlineOnly, notice,
+    beta: await sessions.beta.public(),   // closed beta: the sign-up form asks for the code; open: false when no more accounts can be made
     captcha: cfg.captcha ? { provider: 'turnstile', siteKey: cfg.captcha.siteKey } : null }));   // anticheat audit 2026-12-18: the browser draws the Turnstile widget when set
 
   app.get('/api/session', async (req, reply) => {
@@ -27,12 +28,12 @@ export function registerAccountRoutes(app: FastifyInstance, cfg: Config, db: Db,
   app.get('/api/account', { preHandler: guards.requireSession() }, async req => {
     const s = req.sess!;
     let user;
-    try { user = await sessions.auth.getUser(await sessions.accessToken(s.id)); } catch (e) { if ((e as AuthError).unavailable) throw fail(503, 'auth_unavailable', 'The sign-in service is unreachable.'); throw fail(401, 'not_signed_in', 'Please sign in again.'); }
+    try { user = await sessions.from(req.ip).auth.getUser(await sessions.from(req.ip).accessToken(s.id)); } catch (e) { if ((e as AuthError).unavailable) throw fail(503, 'auth_unavailable', 'The sign-in service is unreachable.'); throw fail(401, 'not_signed_in', 'Please sign in again.'); }
     const a = (await db.query('select display_name, character_slots, created_at from game.accounts where id = $1', [s.account_id])).rows[0];
     const ids = (user.identities || []).map(i => ({ provider: i.provider, id: i.identity_id || i.id }));
     return { displayName: a.display_name, email: user.email || null, emailVerified: !!user.email_confirmed_at, emailIsRelay: /@privaterelay\.appleid\.com$/i.test(user.email || ''),
       identities: ids.map(i => ({ provider: i.provider })), canUnlink: ids.length > 1, characterSlots: a.character_slots, createdAt: a.created_at,
-      recentAuth: sessions.recentlyAuthenticated(s), providers: await providerStatus(cfg, sessions), canDelete: !!cfg.authServiceKey };
+      recentAuth: sessions.recentlyAuthenticated(s), providers: await providerStatus(cfg, sessions.from(req.ip)), canDelete: !!cfg.authServiceKey };
   });
 
   app.patch<{ Body: { displayName: string | null } }>('/api/account', { preHandler: guards.requireSession(), schema: { body: { type: 'object', additionalProperties: false, required: ['displayName'], properties: { displayName: { type: ['string', 'null'], maxLength: 32 } } } } },
@@ -47,7 +48,7 @@ export function registerAccountRoutes(app: FastifyInstance, cfg: Config, db: Db,
   /* change the sign-in email: Supabase Auth confirms the new address by email before it takes effect */
   app.post<{ Body: { email: string } }>('/api/account/email', { preHandler: [guards.requireSession(), guards.requireRecentAuth], schema: { body: { type: 'object', additionalProperties: false, required: ['email'], properties: { email: EMAIL } } } },
     async (req) => {
-      try { await sessions.auth.updateUser(await sessions.accessToken(req.sess!.id), { email: req.body.email.trim() }, new URL('/?online=account', cfg.publicUrl).toString()); }
+      try { await sessions.from(req.ip).auth.updateUser(await sessions.from(req.ip).accessToken(req.sess!.id), { email: req.body.email.trim() }, new URL('/?online=account', cfg.publicUrl).toString()); }
       catch (e) { if ((e as AuthError).unavailable) throw fail(503, 'auth_unavailable', 'The sign-in service is unreachable.'); req.log.info({ code: (e as AuthError).code }, 'email change refused'); }
       await audit(db, req.sess!.account_id, 'account.email_change_requested', {});
       return { ok: true, message: 'If the new address can be used, we sent a confirmation link to it. The change happens once you open it.' };
@@ -55,11 +56,11 @@ export function registerAccountRoutes(app: FastifyInstance, cfg: Config, db: Db,
 
   app.post<{ Params: { provider: string } }>('/api/account/unlink/:provider', { preHandler: [guards.requireSession(), guards.requireRecentAuth] }, async (req) => {
     const p = req.params.provider; if (!(PROVIDERS as readonly string[]).includes(p)) throw fail(404, 'not_found', 'Not found.');
-    const token = await sessions.accessToken(req.sess!.id); const user = await sessions.auth.getUser(token);
+    const token = await sessions.from(req.ip).accessToken(req.sess!.id); const user = await sessions.from(req.ip).auth.getUser(token);
     const ids = user.identities || []; const it = ids.find(i => i.provider === p);
     if (!it) throw fail(404, 'not_linked', 'That sign-in method is not linked.');
     if (ids.length < 2) throw fail(409, 'last_identity', 'This is your only way to sign in; link another first.');
-    try { await sessions.auth.unlinkIdentity(token, it.identity_id || it.id); } catch (e) { throw fail(400, 'unlink_failed', 'The sign-in method could not be removed.'); }
+    try { await sessions.from(req.ip).auth.unlinkIdentity(token, it.identity_id || it.id); } catch (e) { throw fail(400, 'unlink_failed', 'The sign-in method could not be removed.'); }
     await audit(db, req.sess!.account_id, 'identity.unlinked', { provider: p });
     return { ok: true };
   });
@@ -67,7 +68,7 @@ export function registerAccountRoutes(app: FastifyInstance, cfg: Config, db: Db,
   /* export: everything the game stores about this account (online data only; offline browser saves are not on the server) */
   app.get('/api/account/export', { preHandler: guards.requireSession() }, async (req, reply) => {
     const id = req.sess!.account_id;
-    const account = (await db.query('select id, display_name, status, character_slots, created_at, updated_at, guide_since from game.accounts where id = $1', [id])).rows[0];
+    const account = (await db.query('select id, display_name, status, character_slots, created_at, updated_at, guide_since, beta_accepted_at from game.accounts where id = $1', [id])).rows[0];
     const characters = (await db.query('select * from game.characters where account_id = $1 order by created_at', [id])).rows;
     const items = (await db.query('select i.* from game.items i join game.characters c on c.id = i.character_id where c.account_id = $1 order by i.character_id, i.container, i.position', [id])).rows;
     const events = (await db.query('select kind, detail, created_at from game.audit_events where account_id = $1 order by created_at desc limit 500', [id])).rows;
@@ -93,7 +94,7 @@ export function registerAccountRoutes(app: FastifyInstance, cfg: Config, db: Db,
       const cs = await db.query(`select 1 from game.world_state ws, jsonb_array_elements(case when jsonb_typeof(ws.data -> 'r') = 'array' then ws.data -> 'r' else '[]'::jsonb end) e where ws.key = 'contracts' and e ->> 'a' = $1::text limit 1`, [s.account_id]);
       if (cs.rowCount) throw fail(409, 'holds_contract', 'A character of this account has a contract on a board, or gold or goods waiting at a bank. Take the contract down or collect first. Nothing was deleted.');
       // the identity goes first: if Supabase Auth refuses, nothing in the game is touched
-      try { await sessions.auth.adminDeleteUser(s.auth_subject); }
+      try { await sessions.from(req.ip).auth.adminDeleteUser(s.auth_subject); }
       catch (e) { if ((e as AuthError).status !== 404) throw fail(502, 'deletion_failed', 'The account could not be deleted. Nothing was changed; try again later.'); }
       const ended = await tx(db, async c => {
         await c.query(`update game.accounts set status = 'deleted', deleted_at = now(), display_name = null, guide_since = null, guide_by = null, auth_subject = 'deleted:' || id::text, updated_at = now() where id = $1`, [s.account_id]);
