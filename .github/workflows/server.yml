@@ -83,6 +83,11 @@ jobs:
         run: |
           docker build -f server/Dockerfile -t shardfall-server .
           docker run --rm shardfall-server node -e "const r=require('./shared/game-rules-adapter').load(); console.log('rules ok', Object.keys(r.RULES_VERSION).join(','))"
+      - name: The packed page in that image looks like the single file (tests/web-pack)
+        run: |
+          pip install pillow
+          id=$(docker create shardfall-server); rm -rf web; docker cp "$id":/app/web ./web; docker rm "$id" > /dev/null
+          python3 tests/web-pack/run.py "$(ls Shardfall_v*.html | grep -v _offline | sort -V | tail -n 1)"
       - name: Screenshots
         if: always()
         uses: actions/upload-artifact@v4

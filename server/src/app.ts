@@ -6,7 +6,6 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
 import { rateKey } from './ops/addr';
-import fastifyStatic from '@fastify/static';
 import { fastifyTrustProxy } from './config/trust-proxy';
 import websocket from '@fastify/websocket';
 import type { Config } from './config';
@@ -41,6 +40,7 @@ import { installOriginLock } from './ops/origin';
 import { HelpPages } from './gm/pages';   // MP-08d
 import { GuideBook } from './gm/guides';   // UOR-9c
 import { loadRelease, checkSchema } from './release';
+import { registerGame } from './webgame';   // the page, packed or single file
 import P = require('../../shared/protocol');
 import adapter = require('../../shared/game-rules-adapter');
 
@@ -224,19 +224,8 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
 
   // the browser game, same origin as the API (cookies stay first-party). Only the build and its public assets are served.
   if (cfg.serveGame) {
-    const build = latestBuild(cfg.repoRoot);
-    if (build) {
-      const html = path.join(cfg.repoRoot, build);
-      const send = async (_: unknown, reply: any) => {
-        if (cfg.onlineOnly) reply.header('server-timing', 'sf-online-only');   // ONLINE_ONLY: the title offers Play Online only (src/online.js onProbeMode)
-        return reply.type('text/html; charset=utf-8').header('cache-control', 'no-cache').send(fs.createReadStream(html));
-      };
-      app.get('/', send); app.get('/' + build, send);
-    }
-    for (const sub of ['audio/web', 'music', 'art/blender/hero3d']) {   // hero3d: the 3D player and NPC sheets the page loads beside it (as on GitHub Pages)
-      const dir = path.join(cfg.repoRoot, 'assets', sub);
-      if (fs.existsSync(dir)) await app.register(fastifyStatic, { root: dir, prefix: '/assets/' + sub + '/', decorateReply: false, dotfiles: 'deny', index: false });
-    }
+    const pack = await registerGame(app, cfg.repoRoot, latestBuild(cfg.repoRoot), cfg.onlineOnly);
+    app.log.info({ packed: !!pack }, 'serving the browser game');
   }
 
   world.onError = (where, e) => app.log.error({ where, err: e && e.message, stack: e && e.stack }, 'world system failed; the tick goes on');

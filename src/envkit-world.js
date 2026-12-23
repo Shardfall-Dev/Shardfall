@@ -49,7 +49,7 @@ function worldGroundId(t, x, y) {
   return 'ground_w' + WG_MATS[m] + '_q' + (x & 3) + (y & 3);
 }
 /* sprite at a canvas origin (the tile's top vertex) */
-function wgBlit(g, id, X, Y) { const s = ENV_SPR[id]; if (!s) return; const im = ENVI[s[0]]; if (im) g.drawImage(im, s[1], s[2], s[3], s[4], X - s[5], Y - s[6], s[3], s[4]); }
+function wgBlit(g, id, X, Y) { const s = ENV_SPR[id]; if (!s) return; const im = envIm(s[0]); if (im) g.drawImage(im, s[1], s[2], s[3], s[4], X - s[5], Y - s[6], s[3], s[4]); }
 const WG_SIDES = [['N', 0, -1], ['E', 1, 0], ['S', 0, 1], ['W', -1, 0]], WG_CORNERS = [['NE', 1, -1, 0, 1], ['SE', 1, 1, 2, 1], ['SW', -1, 1, 2, 3], ['NW', -1, -1, 0, 3]];
 function wgMake(m, q, list, wet) {
   const c = document.createElement('canvas'); c.width = 64; c.height = 34; const g = c.getContext('2d');

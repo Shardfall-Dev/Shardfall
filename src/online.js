@@ -67,7 +67,10 @@ async function onLoadRoster() {
     ON.roster = await onApi('GET', `/api/realms/${encodeURIComponent(ON.realm)}/characters`); }
   catch (e) { if (e.status === 401) { ON.session = null; ON.view = 'signin'; ON.err = 'Your session ended. Please sign in again.'; } else ON.err = e.message; }
   ON.busy = false; ccRender(); onDrawPortraits();
+  if (ON.session && ON.roster && ON.roster.characters && ON.roster.characters.length) onAhead();
 }
+/* the world is built while the player looks at the characters, a step at a time, so Play has less to wait for */
+function onAhead() { return worldAhead(() => !!(ON.lobby && ON.lobby.status === 'art')).catch(e => console.error('world', e)); }
 async function onLoadAccount() {
   ON.view = 'account'; ON.busy = true; ccRender();
   try { ON.account = await onApi('GET', '/api/account'); } catch (e) { if (e.status === 401) { ON.session = null; ON.view = 'signin'; } ON.err = e.message; }
@@ -100,7 +103,11 @@ function onPlay(id) {
   const ch = ON.roster && ON.roster.characters.find(c => c.id === id); if (!ch || !ONP) return;
   onLobbyClose(true);
   ON.lobby = { id, ch, character: null, presence: new Map(), status: 'connecting', note: '', rtt: null, tick: null, seq: 0, tries: 0, ws: null, timer: 0, pingT: 0, stop: false, joinedAt: 0 };
-  ON.view = 'lobby'; ON.msg = ''; ON.err = ''; ccRender(); onConnect();
+  ON.view = 'lobby'; ON.msg = ''; ON.err = ''; ccRender();
+  /* the world is built and the pictures every first screen needs are in before the character is, so nobody stands in the world behind a loading bar */
+  const L = ON.lobby; if (ENVOK && worldStep.done) return onConnect(); L.status = 'art'; onLobbyPaint();
+  const t = setInterval(() => { if (ON.lobby !== L || L.stop || L.status !== 'art') { clearInterval(t); return; } const b = $('#onartbar'), s = SF_ART.st, k = Math.round(100 * (SF_ART.remote ? (s.got + WORLD_AT) / Math.max(1, s.want + WORLD_STEPS) : WORLD_AT / WORLD_STEPS)); if (b) { b.style.width = k + '%'; $('#onartpc').textContent = k + ' %'; } }, 100);
+  Promise.all([SF_ART.remote ? ENV_FIRST : null, onAhead()]).then(() => { if (ON.lobby === L && !L.stop && L.status === 'art') onConnect(); });
 }
 /* release compatibility (MP-01-02): the page says which rules it was built from (SF_RELEASE, written into the build by
    build.sh); the server refuses a different one at hello, and the page checks the welcome too, so neither sends a gameplay command */
@@ -431,6 +438,7 @@ function onLobbyPaint() {
   const el = $('#onlobby'); const L = ON.lobby; if (!el || !L) return;
   const h2 = $('#onpage h2'), line = L.status === 'waiting' || L.line && L.line.go && L.status !== 'ended' && !L.character; if (h2) h2.textContent = line ? 'The realm is full' : 'Test lobby';
   if (line) { onHtmlOnce(el, onLineHtml(L, ccBtn('on-leave', 'Leave the line', {}, 'sm'))); return; }
+  if (L.status === 'art') { if (h2) h2.textContent = 'Loading the world'; el.innerHTML = `<p>${ENVOK ? 'Raising the hills and the towns of Anniabreen.' : "The first visit fetches the game's pictures. Your browser keeps them, so the next one is quick."}</p><div style="height:14px;border:1px solid #6a4a1a;border-radius:7px;overflow:hidden;background:rgba(0,0,0,.18)"><i id="onartbar" style="display:block;height:100%;width:0;background:#8a5a1a;transition:width .2s"></i></div><p class="ccnote" role="status"><span id="onartpc"></span></p>${ccBtn('on-leave', 'Back', {}, 'sm')}`; return; }
   const me = L.character, others = [...L.presence.values()].sort((a, b) => a.name.localeCompare(b.name));
   const st = { connecting: 'Connecting…', reconnecting: 'Reconnecting…', connected: 'Connected', ended: 'Disconnected' }[L.status];
   el.innerHTML = `<p class="onalpha"><b>Alpha.</b> ${onEsc(L.note || 'You can see who else is online.')}</p>
@@ -1367,6 +1375,7 @@ function owEnter(L, w) {
   ONW.skSent = owSkillLocks();
   ONW.hbSent = JSON.stringify(owHotbarSlots());   // MP-05-03b: what the server holds now
   hsSetAll(w.houses);   // MP-08h-02: the realm's houses, built from the town kit (src/housing-ui.js)
+  SF_ART.cover(artMine);
   $('#cc').hidden = true; document.body.classList.add('online'); owBar(); STEPPER.reset(); try { SFXA.inWorld(); } catch (e) { }
   owWelcome(ch);
   if (ONW.combat) document.body.classList.add('online-fight');
@@ -1536,7 +1545,7 @@ function owMessage(m) {
     if (p.kind === 'guard') { owGuardEnter(p, now); return; }   // MP-04-03: a guard of the town watch
     if (p.kind === 'creature') {   // a server creature, drawn by the game's own creature art (bestiary sheet, legacy sheet or procedural)
       if (p.summon && p.owner) { owSummonEnter(p, now); return; }   // MP-05-06b: a summon (yours, or someone else's)
-      if (!MON[p.type]) return;
+      if (!MON[p.type]) return; bsWarm(p.type);
       if (p.owner) { owPetEnter(p, now); return; }   // MP-05-07: a tamed pet (yours, or someone else's)
       const e = { kind: 'mon', online: true, id: 1e6 + p.nid, nid: p.nid, type: p.type, ...(SF_RAREHUES.ok(p.type, p.hue) ? { hue: p.hue } : {}), name: p.name || MON[p.type].n, x: p.x, y: p.y, sect: p.sect, speed: p.speed, hp: p.hp, max: p.max, state: 'idle', buf: [[now, p.x, p.y, p.sect, p.speed]] };
       if (MON[p.type].scout) e.actorId = 'mon:' + p.type + ':' + p.nid;   // a human foe is dressed by its actor id (src/wardrobe.js): without one src/npc3d.js drew nothing but its name and shadow

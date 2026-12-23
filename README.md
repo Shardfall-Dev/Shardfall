@@ -4,6 +4,17 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — The online game loads in seconds instead of minutes
+
+The realm server sent the whole 45 MB game file on every visit. It now sends a small page and fetches pictures as they are needed; the browser keeps them.
+
+- **First visit:** 3.5 MB until you can move instead of 31.7 MB. On a normal phone line (12 Mbit/s) that is 10 seconds instead of 33, on a slow one (1.6 Mbit/s) about 20 instead of 169. **Next visits** download next to nothing until you can move, and a new version fetches only what changed.
+- **Progress:** a bar while the game loads, one before you enter the world, and a short cover until your own figure and the place around you are drawn. A picture lost on a bad line is asked for again.
+- **The world is built while you look at your characters**, so Play has less to wait for, and before you connect, so your character no longer stands in the world while the page is still busy.
+- **The pictures are the same:** PNG becomes lossless WebP, checked pixel by pixel when the pack is made. `Shardfall_vX.Y.html` is still one file and `/play/` works as before.
+- For builders: new art is drawn with `SF_ART.img(...)` or `envIm(...)`, never with a bare `new Image()`; how it works is in `docs/server/WEB_PACK.md`.
+- Tests: `tests/server/unit/webgame.test.ts`, `tests/web-pack/run.py`.
+
 ## vNEXT — Practice creatures give nothing, and the bank lesson wants real gold
 
 From Codex's gameplay QA of v0.328 (2026-12-23), offline and online alike.

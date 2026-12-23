@@ -60,7 +60,7 @@ const VFX = (() => {
 
   /* ----- painted flipbooks (src/vfx-art.js, tools/art-pipeline/make_vfx.py): tones recoloured with the spell's palette, drawn over the code effects ----- */
   const ART = typeof VFXART !== 'undefined' ? VFXART : {}, IMG = {}, TINT = new Map();
-  for (const k in ART) { IMG[k] = new Image(); IMG[k].src = ART[k].src; }
+  SF_ART.whenQuiet(() => { for (const k in ART) IMG[k] = SF_ART.img(ART[k].src, { low: true }); });
   function sheet(name, pal) {
     const im = IMG[name]; if (!im || !im.complete || !im.naturalWidth) return null; const k = name + pal[1]; let c = TINT.get(k); if (c) return c;
     c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0);

@@ -71,7 +71,7 @@ function hwSync() {
 /* ---- drawing: the winter kit's Ludo paintings (src/envkit-art-winter.js, tools/envkit/winter_pack.py), with a few twinkling glints ---- */
 const HW_LIGHTS = ['#ffe28a', '#ff6a52', '#fff4c8', '#ffd24a'];
 function hwDrawTree(g, p) {
-  const id = 'hw_tree_' + (1 + p.seed % 2); envDraw(g, id, p.x, p.y, 0, 1); const s = ENV_SPR[id]; if (!s || !ENVI[s[0]]) return;
+  const id = 'hw_tree_' + (1 + p.seed % 2); envDraw(g, id, p.x, p.y, 0, 1); const s = ENV_SPR[id]; if (!s || !envIm(s[0])) return;
   const X = SX(p.x, p.y), Y = SY(p.x, p.y), hgt = s[6];   // the painting's height above its foot
   for (let i = 0; i < 9; i++) { const t = .12 + .72 * (((p.seed * 7 + i * 41) % 100) / 100), w = (1 - t) * s[3] * .36, x = ((((p.seed + i * 29) % 100) / 100) * 2 - 1) * w;
     const k = Math.sin(GT * 2.2 + i * 1.9 + p.seed); if (k < .35) continue;
@@ -133,7 +133,7 @@ function hwGround(g, x0, x1, y0, y1, camX, camY, vw, vh, hit) {
   for (let y = Math.max(0, y0); y <= Math.min(H - 1, y1); y++) for (let x = Math.max(0, x0); x <= Math.min(W - 1, x1); x++) {
     const v = C[y * W + x]; if (v < 0) continue;
     const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + TH || (hit && !hit(X, Y))) continue;
-    const c = v & 3, s = ENV_SPR['hw_snow_' + (v & 4 ? 'trod' : 'deep') + '_q' + (c === 3 ? (x & 3) + '' + (y & 3) : (x & 7) + '' + (y & 7)) + '_c' + c], im = s && ENVI[s[0]]; if (!im) continue;
+    const c = v & 3, s = ENV_SPR['hw_snow_' + (v & 4 ? 'trod' : 'deep') + '_q' + (c === 3 ? (x & 3) + '' + (y & 3) : (x & 7) + '' + (y & 7)) + '_c' + c], im = s && envIm(s[0]); if (!im) continue;
     g.drawImage(im, s[1], s[2], s[3], s[4], Math.round(X - s[5]), Math.round(Y - s[6]), s[3], s[4]); }
 }
 
