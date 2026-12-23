@@ -135,7 +135,7 @@ function onConnect() {
     if (ON.lobby !== L || L.ws !== ws) return; L.ws = null;
     if (ev.code === ONP.CLOSE.UNAUTHORIZED || ev.code === 1006 && !L.character && L.tries > 2) { L.stop = true; L.status = 'ended'; L.note = L.note || 'Could not connect. Your session may have ended.'; }
     if ([ONP.CLOSE.FORBIDDEN, ONP.CLOSE.TAKEN_OVER, ONP.CLOSE.SESSION_ENDED, ONP.CLOSE.PROTOCOL, ONP.CLOSE.TOO_MANY].includes(ev.code)) L.stop = true;
-    if (ev.code === ONP.CLOSE.TOO_MANY) L.note = /account/.test(ev.reason) ? 'This account is already connected in too many windows. Close one and try again.' : 'Too many connections from your network. Try again later.';
+    if (ev.code === ONP.CLOSE.TOO_MANY) L.note = /account/.test(ev.reason) ? 'This account is already connected in too many windows. Close one and try again.' : 'Too many players are connected from your address right now (a shared mobile, school or office network can do this). Try again in a few minutes.';
     if (ev.code === ONP.CLOSE.TRY_LATER && ev.reason === 'server full') L.note = 'The realm is full. Trying again…';
     if (L.stop) { L.status = 'ended'; if (ONW) owEnded(L.note || 'Disconnected.'); else onLobbyPaint(); return; }
     if (ONW) { ONW.pending = []; ONW.batch = []; owBar(); }
@@ -166,10 +166,15 @@ function onDead(L, ws) {
   L.ws = null; L.probeAt = 0; if (ONW) { ONW.pending = []; ONW.batch = []; owBar(); }
   onRetry();
 }
-/* back on the network, or back in front: a reconnect waiting out its back-off goes now, and a connection that looks open is probed */
+/* back on the network, or back in front: a reconnect waiting out its back-off goes now, and a connection that looks open is probed.
+   An attempt made while the network was away may still be hanging: it is dropped for a new one, or its failure would start the
+   back-off again. The back-off starts from its shortest: what failed before says nothing about the network that is back. */
 function onWake() {
   const L = ON.lobby; if (!L || L.stop) return;
-  if (L.status === 'reconnecting' && !L.ws) { clearTimeout(L.timer); L.tries = Math.max(1, L.tries); onConnect(); return; }
+  if (L.status === 'reconnecting' && (!L.ws || L.ws.readyState === 0)) {
+    const old = L.ws; L.ws = null; if (old) { old.onopen = old.onmessage = old.onclose = null; try { old.close(); } catch (e) { } }
+    clearTimeout(L.timer); L.tries = 1; onConnect(); return;
+  }
   L.tickAt = performance.now(); onProbe(L, true);
 }
 if (typeof window !== 'undefined') {
@@ -1371,7 +1376,7 @@ function onlineStep(dt) {
 /* doors (MP-05-01b): the realm's doors are the server's. owDoors sets them all from a list of the closed ones (welcome, reconnect,
    resync): the game's own leaf and collider (setDoor) and the prediction's world (SF_COLLISION.setDoor) together, so the client
    predicts against the doors the server walks you against. owUseDoor asks for the state the player wants; nothing moves until the
-   server's door message, which every client in the realm hears. */
+   server's door message, which every client near the door hears at once and one farther off when it comes near (late: no sound). */
 function owDoors(world, shut) {
   if (!Array.isArray(shut)) return; const c = new Set(shut);
   DOORS.forEach((d, i) => { const open = !c.has(i); SF_COLLISION.setDoor(world, i, open); if (d.open !== open) setDoor(d, open); });
@@ -1379,7 +1384,7 @@ function owDoors(world, shut) {
 function owDoor(p) {
   const W = ONW, d = DOORS[p.i]; if (!d || typeof p.open !== 'boolean') return;
   SF_COLLISION.setDoor(W.world, p.i, p.open);
-  if (d.open !== p.open) { setDoor(d, p.open); sndAt(p.open ? 'door.' + d.mat + '.open' : 'door.' + d.mat + '.close', { x: d.x + .1, y: d.y }, { key: 'door' + d.key }); }
+  if (d.open !== p.open) { setDoor(d, p.open); if (!p.late) sndAt(p.open ? 'door.' + d.mat + '.open' : 'door.' + d.mat + '.close', { x: d.x + .1, y: d.y }, { key: 'door' + d.key }); }
   /* the prediction replays what the server has not applied yet against the door as it now stands; a door shut in front of you
      moves you back by the next state like any correction */
 }

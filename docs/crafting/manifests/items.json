@@ -11305,6 +11305,1140 @@
    ]
   },
   {
+   "id": "rare_leviathan_rib",
+   "n": "Leviathan rib cage",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 55,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_drowned_chain",
+   "n": "Coil of drowned chain",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 25,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_drowned_altar",
+   "n": "Drowned altar",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 60,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_lying_mirror",
+   "n": "Gilt mirror that lies",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 18,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_fallen_chandelier",
+   "n": "Fallen chandelier",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 30,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_fallen_banner",
+   "n": "Banner of a fallen court",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 6,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_last_cart",
+   "n": "The last shift's cart",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 45,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_star_moss",
+   "n": "Cushion of star moss",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 4,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_old_crusher",
+   "n": "Blue-ore crusher",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 60,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_shed_skin",
+   "n": "Shed wyrm skin",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 5,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_gilt_urn",
+   "n": "Gilded urn",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 12,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_serpent_seat",
+   "n": "Seat of the serpent",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 60,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_wyrm_eggs",
+   "n": "Clutch of wyrm eggs, still warm",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 20,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_ossuary_shelf",
+   "n": "Ossuary shelf",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 55,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_untended_shrine",
+   "n": "Shrine nobody tends",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 50,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_cult_bell",
+   "n": "Summoning bell of the Tithe",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 50,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_candle_tree",
+   "n": "Candle tree of the Tithe",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 25,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_vigil_candles",
+   "n": "Vigil candles",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 3,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_ash_urn",
+   "n": "Ash urn of an unknown lord",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 12,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_grave_wreath",
+   "n": "Wreath that never wilts",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 2,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_cold_brazier",
+   "n": "Cold-flame brazier",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 14,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_empty_coffin",
+   "n": "Coffin, unclaimed",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 30,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_mourner",
+   "n": "Hooded mourner",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 55,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_leaning_stones",
+   "n": "Three leaning gravestones",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 45,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_red_candles",
+   "n": "Red cult candles",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 3,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_tithe_idol",
+   "n": "Horned idol of the Tithe",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 40,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_tithe_cauldron",
+   "n": "Cauldron that is never empty",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 28,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_tithe_banner",
+   "n": "Banner of the Crimson Tithe",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 8,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_daemon_brazier",
+   "n": "Daemon-lit brazier",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 14,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_ratman_hoard",
+   "n": "Ratman's trinket hoard",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 8,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_stone_lion",
+   "n": "Crownlands lion",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 55,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_stone_knight",
+   "n": "Stone knight",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 55,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_sundial",
+   "n": "Old sundial",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 40,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_old_guard",
+   "n": "Armour of the old guard",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 35,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_flower_cart",
+   "n": "Flower cart",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 30,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_washing_line",
+   "n": "Washing line",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 8,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_wild_hives",
+   "n": "Wild beehives",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 15,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_garden_fountain",
+   "n": "Garden fountain",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 60,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_canary_cage",
+   "n": "Canary cage",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 20,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_pick_rack",
+   "n": "Old miners' pick rack",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 18,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_old_winch",
+   "n": "Old winch",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 40,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_singing_stone",
+   "n": "Singing stalagmite",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 45,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_blossom_tree",
+   "n": "Ever-blossom tree",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 40,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_tall_cypress",
+   "n": "Tall cypress",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 35,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_wishing_well",
+   "n": "Wishing well",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 60,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_college_candelabra",
+   "n": "College candelabra",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 8,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_clipped_bay",
+   "n": "Clipped bay tree",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 25,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_founder_statue",
+   "n": "Statue of the founder",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 60,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_drowned_net",
+   "n": "Drowned fisher's net",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 12,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_pearl_shells",
+   "n": "Pearl-shell heap",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 5,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_old_stocks",
+   "n": "The old stocks",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 35,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_watch_obelisk",
+   "n": "Watch obelisk",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 55,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_watch_mail",
+   "n": "Watchman's mail on a stand",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 30,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_captain_plate",
+   "n": "Captain's plate on a stand",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 38,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
    "id": "rare_fruit_basket",
    "n": "Fruit basket",
    "cat": "furniture",

@@ -71,7 +71,7 @@ export function packGround(world: World, realmId: string, wt: number, ctx: SnapC
      left of its stack, or the stack itself, or the whole remains if it is gone from memory (an emptied pile, a decayed body) */
   const back = new Map<string, Taken[]>();
   for (const t of world.takenBack(realmId, writer)) {
-    const s = transit.size ? transit.get(t.item.sid) : undefined; if (s && s.by === t.by) continue;   // taken back from its own drop or body before that was written: the database still has it with the taker
+    if (t.own !== undefined) continue;   // taken back from its own drop or body before that was written: the database still has it with the taker (one taken and then left on a body by a death is put back: the ground had it)
     let l = back.get(t.rid); if (!l) back.set(t.rid, l = []); l.push(t);
   }
   const putBack = (list: any[], taken: Taken[]) => {

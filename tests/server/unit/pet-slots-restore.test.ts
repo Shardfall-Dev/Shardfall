@@ -50,8 +50,8 @@ const column = (w: World, a: Actor) => JSON.parse(JSON.stringify(w.savedPets(a))
 const ids = (rows: { id: string }[] | undefined) => (rows || []).map(r => r.id).sort();
 const types = (rows: { type: string }[] | undefined) => (rows || []).map(r => r.type).sort();
 
-/* five dread spiders kept from before control slots: 15 slots of 5 */
-const LEGACY = [1, 2, 3, 4, 5].map(i => row('mon:dread_spider:5' + i, 'dread_spider'));
+/* five dire wolves kept from before control slots: 15 slots of 5 */
+const LEGACY = [1, 2, 3, 4, 5].map(i => row('mon:dire_wolf:5' + i, 'dire_wolf'));
 
 test('QA-012 legacy owner: five 3-slot pets (15 of 5 slots) all come back, through a leave, a return and a restart', () => {
   assert.equal(SF.SK.slotsOf(LEGACY.map(r => r.type)), 15, 'over the limit by ten slots');
@@ -104,7 +104,7 @@ test('QA-012 legacy owner in the trade window: may give pets away, may not take 
   assert.equal(w.trade('Bo', { op: 'accept', id, rev: tr(b).rev }), PET_TRADE_LINES.full('Bo'));
   assert.equal(w.trade('Ann', { op: 'cancel', id }), null);
   assert.equal(w.livePets(a).length, 1); assert.equal(w.livePets(b).length, 5, 'nothing moved');
-  /* Bo gives a spider to Ann (1 + 3 = 4 slots): allowed, though Bo stays over the limit (12) */
+  /* Bo gives a spider to Ann (2 + 3 = 5 slots): allowed, though Bo stays over the limit (12) */
   w.trade('Bo', { op: 'open', nid: a.nid }); id = tr(b).id;
   const sp = w.livePets(b)[0]; sp.s.x = b.s.x + .5; sp.s.y = b.s.y;
   assert.equal(w.trade('Bo', { op: 'pet', id, pet: sp.nid }), null);
@@ -114,7 +114,7 @@ test('QA-012 legacy owner in the trade window: may give pets away, may not take 
 });
 
 test('QA-012 a ridden horse and a bonded spirit among kept pets: restored with their state, counted, never dropped', () => {
-  const rows = [row('mon:horse:1', 'horse', { rd: 1 }), row('mon:dread_spider:9', 'dread_spider', { bd: 1, gh: 1, hp: 1 }), ...[1, 2, 3].map(i => row('mon:dire_wolf:' + i, 'dire_wolf'))];
+  const rows = [row('mon:horse:1', 'horse', { rd: 1 }), row('mon:dire_wolf:9', 'dire_wolf', { bd: 1, gh: 1, hp: 1 }), ...[1, 2, 3].map(i => row('mon:dire_wolf:' + i, 'dire_wolf'))];
   assert.equal(SF.SK.slotsOf(rows.map(r => r.type)), 1 + 3 + 9);
   const { w } = world(); const { p } = atStable(w);
   const a = join(w, 'Dorna', p.x, p.y, rows);

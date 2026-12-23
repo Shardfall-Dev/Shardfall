@@ -69,3 +69,18 @@ test('a report carries what was heard', async () => {
   const ctx = JSON.stringify((await srv.db.query('select context from game.help_pages where character_id = $1', [r.ch.id])).rows[0].context);
   assert.ok(ctx.includes('you there ' + SMILE), ctx); assert.ok(ctx.includes('cut '), ctx); b.w.close(); r.w.close();
 });
+
+test('/api/ready says when saving is behind, for the world and for a character, and when it is well again; both endpoints stay 200', async () => {
+  const a = await player('Waiter'), living = srv.app.living!, g = srv.app.gateway as any, chars = srv.app.chars as any;
+  const read = async () => { const [r, h] = await Promise.all(['/api/ready', '/api/health'].map(p => fetch(srv.base + p))); assert.equal(r.status, 200); assert.equal(h.status, 200); return (await r.json() as any).saving; };
+  await living.save(); assert.equal((await read()).behind, false);
+  const inv = chars.saveInventory; chars.saveInventory = async () => { throw new Error('refused'); };
+  try {
+    assert.equal(await g.saveItems(act(a.ch.id)), false); let s = await read(); assert.equal(s.behind, false, 'a moment is not an alarm');
+    g.failingSince.set('items ' + a.ch.id, Date.now() - 121_000); s = await read(); assert.equal(s.behind, true); assert.ok(s.oldestMs > 120_000);
+  } finally { chars.saveInventory = inv; }
+  assert.equal(await g.saveItems(act(a.ch.id)), true); let s = await read(); assert.equal(s.behind, false); assert.equal(s.oldestMs, 0);
+  const store = (living as any).store, save = store.save; store.save = async () => { throw new Error('refused'); };
+  try { await living.save(); await living.save(); s = await read(); assert.equal(s.behind, true); assert.equal(s.degraded, true); assert.equal(s.world.notWhole, 2); } finally { store.save = save; }
+  await living.save(); s = await read(); assert.equal(s.behind, false); assert.equal(s.degraded, false); a.w.close();
+});

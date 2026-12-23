@@ -32,7 +32,7 @@ function world() {
   return { w, out, pairs };
 }
 function spot() { for (let y = 500; y < 1400; y += 7) for (let x = 800; x < 2400; x += 9) if ([0, 1, 2, 3].every(d => COL.canStand(T.world, x + d, y) && COL.canStand(T.world, x + d, y + 1))) return { x, y }; throw new Error('no spot'); }
-const boar = (i: number, loyal = 10) => ({ id: 'mon:boar:7' + i, type: 'boar', hp: 9, order: 'follow', x: -1, y: -1, loyal, fedAgo: 0 });
+const boar = (i: number, loyal = 10) => ({ id: 'mon:deer:7' + i, type: 'deer', hp: 9, order: 'follow', x: -1, y: -1, loyal, fedAgo: 0 });
 function join(w: World, name: string, x: number, y: number, pets: unknown[]) {
   const ch = person(name);
   const a = w.add({ characterId: name, accountId: 'acc-' + name, realmId: 'realm', info: { characterId: name, name, body: 'female', appearance: {}, title: null, town: 'quay', equip: {} }, position: { x, y }, stam: SF.maxStam(ch), ctx: MV.ctxFor(SF, ch), ch, bound: 'quay', pets }).actor;
@@ -71,13 +71,13 @@ test('a pet sold for gold: the pet changes master, the gold moves, both in one p
   const { w, out, pairs, a, b, id } = pair([boar(1)]); setGold(b, 500); const g0 = gold(a);
   const c = w.livePets(a)[0]; assert.ok(c, 'Ann has her boar in the world');
   assert.equal(w.trade('Ann', { op: 'pet', id, pet: c.nid }), null);
-  const vb = last(out, b); assert.equal(vb.theirs.pets.length, 1); assert.equal(vb.theirs.pets[0].type, 'boar'); assert.equal(vb.theirs.pets[0].nid, c.nid);
+  const vb = last(out, b); assert.equal(vb.theirs.pets.length, 1); assert.equal(vb.theirs.pets[0].type, 'deer'); assert.equal(vb.theirs.pets[0].nid, c.nid);
   assert.equal(w.trade('Ann', { op: 'pet', id, pet: c.nid }), PET_TRADE_LINES.already);
   assert.equal(w.trade('Bo', { op: 'gold', id, gold: 300 }), null);
   const cy = join(w, 'Cy', a.s.x, a.s.y + 2, []); cy.armed = c.nid;   // someone fighting the pet under its old master
   assert.equal(w.trade('Ann', { op: 'accept', id, rev: last(out, a).rev }), null);
   assert.equal(w.trade('Bo', { op: 'accept', id, rev: last(out, b).rev }), null);
-  assert.equal(last(out, a).k, 'done'); assert.deepEqual(last(out, b).pets, { got: [{ type: 'boar' }], gave: [] });
+  assert.equal(last(out, a).k, 'done'); assert.deepEqual(last(out, b).pets, { got: [{ type: 'deer' }], gave: [] });
   assert.equal(w.livePets(a).length, 0); assert.equal(a.pets!.length, 0);
   assert.equal(w.livePets(b).length, 1); assert.equal(w.livePets(b)[0], c, 'the same creature, its id kept');
   assert.equal(c.pet!.owner, 'Bo'); assert.equal(c.pet!.ownerName, 'Bo'); assert.equal(c.pet!.order, 'follow'); assert.equal(c.pet!.loyal, 10);
@@ -86,7 +86,7 @@ test('a pet sold for gold: the pet changes master, the gold moves, both in one p
   assert.deepEqual(pairs, [['Ann', 'Bo']]);
   assert.equal(w.savedPets(a)!.length, 0); assert.equal(w.savedPets(b)!.length, 1, 'what the pair write carries');
   const row = w.ledger!.takeCharacter('Ann').find(e => e.op === 'trade')!; assert.ok(row);
-  assert.deepEqual((row.detail as any).pets, [{ pet: c.pet!.row, type: 'boar', from: 'Ann', to: 'Bo' }]);
+  assert.deepEqual((row.detail as any).pets, [{ pet: c.pet!.row, type: 'deer', from: 'Ann', to: 'Bo' }]);
   assert.equal(w.stats.petsTraded, 1);
   assert.equal(cy.armed, 0, 'whoever fought it stands down: a blow now would be an attack on Bo');
 });

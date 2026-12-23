@@ -91,10 +91,10 @@ function consistent(s: Scene, legacy = false) {
   assert.equal(cleanStabled(SF, DATA.species, saved, []).length, stabled.length, 'cleanStabled keeps every stabled row');
 }
 
-test('campaign C1: every registered tameable kind: slots 1-3, taming fills exactly its slots, refuses past five, row survives log out and in', () => {
+test('campaign C1: every registered tameable kind: slots 1-4, taming fills exactly its slots, refuses past five, row survives log out and in', () => {
   const report: string[] = [];
   for (const type of KINDS) {
-    const slots = SF.SK.petSlots(type); assert.ok(slots >= 1 && slots <= 3, type + ' slots ' + slots);
+    const slots = SF.SK.petSlots(type); assert.ok(slots >= 1 && slots <= 4, type + ' slots ' + slots);
     for (let used = 0; used <= SF.SK.PET_LIMIT; used++) assert.equal(SF.SK.slotRefusal(used, type) === null, used + slots <= SF.SK.PET_LIMIT, `${type} with ${used} used`);
     const s = scene(); const c = beast(s, type);
     if (!c) { report.push(type + ': no spawner (offline-only or bought)'); continue; }

@@ -1,5 +1,5 @@
 /* Random camps on the real server and PostgreSQL (server/src/world/wildcamps.ts): a restart on the same database brings back the
-   same camps with the same creatures, neither re-rolled nor doubled; started without WILD_CAMPS it sends everyone home and keeps an empty row. */
+   same camps with the same creatures, neither re-rolled nor doubled; started with WILD_CAMPS=off it sends everyone home and keeps an empty row. */
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startServer, type TestServer } from './helpers';
@@ -12,7 +12,7 @@ const face = (s: TestServer) => camps(s).camps.map(k => [k.id, k.kind, k.variant
 const stop = async (s: TestServer) => { open.splice(open.indexOf(s), 1); await s.close(); };
 
 test('camps survive a restart as they stood, and are taken down when the switch is off', async () => {
-  process.env.WILD_CAMPS = 'on';
+  delete process.env.WILD_CAMPS;   // on is the default
   const a = await startServer({}, { keep: true }); open.push(a); const w = a.app.world, W = camps(a), rl = w.folk.get(REALM)!.roadlife! as any;
   for (let i = 0; i < 20000 && !rl.landOf(500, 1100); i++) rl.lands()?.step(200000);
   for (let i = 0; i < 4000 && W.camps.filter(k => k.kind !== TRAVELLERS).length < 2; i++) W.found(); assert.ok(W.camps.length >= 2);
@@ -22,7 +22,7 @@ test('camps survive a restart as they stood, and are taken down when the switch 
   assert.deepEqual(face(b), before); assert.equal(b.app.living!.stats.restoreErrors, 0);
   const now = [...pop(b).creatures].map(c => c.id); assert.equal(new Set(now).size, now.length); for (const id of ids) assert.ok(now.includes(id), id); await stop(b);
 
-  delete process.env.WILD_CAMPS;
+  process.env.WILD_CAMPS = 'off';
   const c = await startServer({}, { dbUrl: a.dbUrl }); open.push(c);
   assert.equal(camps(c).camps.length, 0); let n = 0;
   for (const m of pop(c).creatures) { const at = old.get(m.id); if (at) { n++; assert.ok(Math.hypot(m.home.x - at[0], m.home.y - at[1]) < .1, m.id + ' has its old home again'); } } assert.equal(n, old.size);
