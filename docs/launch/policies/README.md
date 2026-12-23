@@ -17,6 +17,12 @@ commit a home address, a personal e-mail or another personal detail before decid
 The texts describe `main` on 2026-12-23. Check them again against the release candidate, above all the privacy policy after
 any change to what the server stores.
 
+## Closed beta notice
+
+`site/content/pages/privacy.md` is the short version for the closed beta, to be served at `/privacy.html`. **Merging it publishes
+it** (the Pages workflow), so the pull request stays on hold until the owner says yes and gives the name for
+**[OWNER: name]**.
+
 ## Before publishing
 
 1. Fill every **[OWNER: …]** gap.
