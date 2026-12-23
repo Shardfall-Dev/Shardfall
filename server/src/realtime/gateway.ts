@@ -1042,7 +1042,7 @@ export class Gateway implements PageWorld, GuideWorld {
       return;
     }
     if (m.type === 'chest' || m.type === 'lever') {   // MP-05-09b: a pick runs in the world tick (its outcome is a command, saved at once); only a refusal is answered here
-      const why = m.type === 'chest' ? this.world.chest(c.characterId, m.p as { op: string; x?: number; y?: number }) : this.world.lever(c.characterId, m.p.i as number);
+      const why = m.type === 'chest' ? this.world.chest(c.characterId, m.p as { op: string; x?: number; y?: number; id?: number }) : this.world.lever(c.characterId, m.p.i as number);
       if (why) { this.world.metrics.reject('refused:' + m.type); this.send(c, 'combat', { k: 'refused', what: m.type, reason: why }, m.id, true); }
       return;
     }

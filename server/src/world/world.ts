@@ -81,6 +81,7 @@ import { GmEvents, type GmEvent, type GmEventsHost } from './gmevents';   // SBX
 import { Altars, type AltarHost } from './altars';   // SBX-10: blood altars
 import RL = require('../../../shared/roadlife');
 import { WildCamps, campSites, type Site as CampSite, type WildCampHost } from './wildcamps';   // random camps in the wilds
+import { Snares, SNARE, SNARE_LINES, type Snare } from './snares';   // snare kits (Tinkering)
 import { RareSpots, type RareSpotHost } from './rarespots';   // rare spawns (owner 2026-12-19)
 import { GM_EVENT, chestItems, cleanName, type ChestCmd } from '../gm/events';
 import { Guilds, GUILD, LINES as GUILD_LINES, cleanTitle, cleanCharter, isRank, type Guild, type GuildCmd, type RelKind } from './guilds';   // MP-08c
@@ -211,7 +212,7 @@ export interface Actor {
 }
 export interface StealTask { nid: number; std?: string; sid?: string; realm: string; t1: number; x0: number; y0: number; hid: boolean }   // hid: hidden when it began (hiding meanwhile ends it)   // MP-05-08b
 export type Bag = { items: any[]; ver: number };   // MP-05-08b: a creature's rolled pack
-export interface PickTask { key: string; realm: string; t1: number; x0: number; y0: number; job?: 'search' | 'disarm' | 'dig' }   // MP-05-09c: job search (Detecting Hidden) or disarm (Remove Trap); MP-05-09f: dig (key: the map's item id); none: a lock
+export interface PickTask { key: string; realm: string; t1: number; x0: number; y0: number; job?: 'search' | 'disarm' | 'dig' | 'snare' | 'unsnare' }   // MP-05-09c: job search (Detecting Hidden) or disarm (Remove Trap); MP-05-09f: dig (key: the map's item id); none: a lock
 export interface CraftBatch { op: 'make' | 'repair'; rid: string; mat: string | null; sec: string | null; mark: boolean; item?: string; left: number; made: number; realm: string; t0: number; t1: number; x0: number; y0: number }
 export interface GatherTask { op: 'gather' | 'survey' | 'carve' | 'kindling'; spot: Spot; realm: string; t1: number; x0: number; y0: number; from?: number }   // carve / kindling (MP-05-04b, camping.ts): from, the remains being carved
 /* MP-05-06: a spell on its way (magic.js deliver): a missile, a delayed explosion, a Mindburst; it lands at 'at' on a target that
@@ -490,6 +491,7 @@ export class World {
   readonly escorts = new Escorts();   // UOR-1d: the journeys characters are on (nothing of them is saved)
   readonly gmEvents: GmEvents = new GmEvents(this.gmHost());   // SBX-8: Game Master live events (nothing of them is saved)
   readonly altars: Altars = new Altars(this.altarHost());   // SBX-10: blood altars (nothing of a rite is saved)
+  readonly snares = new Snares();   // snare kits (snares.ts; not saved)
   readonly rareSpots: RareSpots = new RareSpots(this.rareSpotHost());   // rare spawns (rarespots.ts; the waits are not saved)
   rareSpotsOn = process.env.RARE_SPOTS !== 'off';   // RARE_SPOTS=off leaves them out (a test that counts the ground)
   wildCampsOn = process.env.WILD_CAMPS !== 'off';   // random camps in the wilds (wildcamps.ts): on (Asmax, 2026-12-23); WILD_CAMPS=off takes them down
@@ -665,7 +667,7 @@ export class World {
   private devCds = new Map<string, { search: number; untrap: number }>();   // MP-05-09c: Detecting Hidden and Remove Trap cooldowns by character (a reconnect keeps them)   // realm + door → world time before which it cannot be used again (game.js d.cd)
   private sink: Sink = () => {};
   readonly viewRadius: number;
-  stats = { disguises: 0, disguiseSlips: 0, contractsPosted: 0, contractsDone: 0, contractsLapsed: 0, bountiesEarned: 0, parcelsCollected: 0, houses: 0, housePasses: 0, housesFallen: 0, houseWeeksPaid: 0, houseUpkeepGold: 0, houseDebtsSettled: 0, housePrepaid: 0, housesPlaced: 0, housesRefused: 0, housesDemolished: 0, housesTransferred: 0, houseDoors: 0, houseEjects: 0, houseEdits: 0, houseStores: 0, houseItemsLoaded: 0, houseItemsSkipped: 0, errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, voyages: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, guards: 0, guardKills: 0, entersDeferred: 0,
+  stats = { snaresSet: 0, snaresSprung: 0, disguises: 0, disguiseSlips: 0, contractsPosted: 0, contractsDone: 0, contractsLapsed: 0, bountiesEarned: 0, parcelsCollected: 0, houses: 0, housePasses: 0, housesFallen: 0, houseWeeksPaid: 0, houseUpkeepGold: 0, houseDebtsSettled: 0, housePrepaid: 0, housesPlaced: 0, housesRefused: 0, housesDemolished: 0, housesTransferred: 0, houseDoors: 0, houseEjects: 0, houseEdits: 0, houseStores: 0, houseItemsLoaded: 0, houseItemsSkipped: 0, errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, voyages: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, guards: 0, guardKills: 0, entersDeferred: 0,
     groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, loreUses: 0, begged: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, wrecks: 0, serpents: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0, tracks: 0, locksTurned: 0, boxesDisarmed: 0, partiesFormed: 0, partyJoins: 0, partyLawDrops: 0, guildsFounded: 0, guildJoins: 0, guildsEnded: 0, guildWars: 0, guildWarsEnded: 0, petsStabled: 0, petsClaimed: 0, petsBought: 0, packMoves: 0, packsDropped: 0, shipsSunk: 0, shipsCarryFail: 0, wearied: 0, wearyEnded: 0, bannerKills: 0, bannerKillsVoid: 0, standardSteals: 0, standardMoves: 0, townsTaken: 0, vendorsPlaced: 0, vendorSales: 0, vendorWages: 0, vendorsQuit: 0, vendorsDismissed: 0, vendorsSentAway: 0, petsTraded: 0, housesTraded: 0, mountsRidden: 0, ridersThrown: 0, petsBonded: 0, petsGhosted: 0, petsRevived: 0, discorded: 0, petsGrew: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null; townsfolk?: TownsfolkData | null } = {}) {
@@ -1017,6 +1019,7 @@ export class World {
       // 1a'''. Game Master events: heralds with a repeating line say it again (SBX-8)
       if (this.gmEvents.events.size && this.tick % 20 === 13) this.guard('gmevents', () => this.gmEvents.step());
       if (this.populations.size && this.tick % 20 === 17) this.guard('altars', () => this.altars.step());   // SBX-10: the blood altars' rites, once a second
+      if (this.snares.list.length || this.tick % SNARE.every === 7) this.guard('snares', () => this.snareStep());   // snare kits: who walked into one, who sees one
       if (this.rareSpotsOn && this.SF && this.terrain && this.populations.size && this.tick % (20 * 10) === 151) this.guard('rarespots', () => this.rareSpots.step());   // rare spawns, every SF.RARES.SPAWN.every s
       if (this.wildCampsOn && this.populations.size && this.tick % 20 === 9) for (const r of this.populations.keys()) this.guard('wildcamps', () => this.wildCampsOf(r).step());   // random camps, once a second; every realm, a brand-new one too (its first save is not waited for)
       // 1a'''. escort travellers follow their characters; once a second the journeys are looked at (UOR-1d)
@@ -6509,12 +6512,14 @@ export class World {
     if (!m) { m = new Map(); if (this.res) this.res.chests.forEach(([x, y, tier, trapMin, mimic], i) => m!.set(chestKey(x, y), { i, x, y, tier, trap: trapRoll(tier, this.rng, trapMin), trapMin, mimic: !!mimic, open: 0, gone: false, back: 0, mon: 0 })); this.chestsBy.set(realmId, m); }
     return m;
   }
-  chest(characterId: string, cmd: { op: string; x?: number; y?: number }): string | null {
+  chest(characterId: string, cmd: { op: string; x?: number; y?: number; id?: number }): string | null {
     const a = this.actors.get(characterId); if (!a || !a.ch || !this.chestsOn) return 'Chests are not online on this server.';
     if (cmd.op === 'stop') { if (a.pick) this.endPick(a, null); return null; }
     if (a.ghost) return 'Ghosts cannot handle items.';
     if (cmd.op === 'search') return this.search(a);   // MP-05-09c
     if (cmd.op === 'untrap') return this.untrap(a, cmd.x as number, cmd.y as number);
+    if (cmd.op === 'snare') return this.setSnare(a);
+    if (cmd.op === 'unsnare') return this.unsnare(a, cmd.id as number);
     const key = chestKey(cmd.x as number, cmd.y as number), c0 = this.chestsOf(a.realmId).get(key), c = c0 && c0.spent && !c0.open ? undefined : c0;   // MP-05-09f: a spent treasure chest is about to go
     const why = chestRefusal(this.SF, a.ch, c, a.s.x, a.s.y, characterId, this.now); if (why) return why;
     if (c!.open && c!.rtrap) { this.springRune(a.realmId, c!, a); if (a.ghost) return null; }   // MP-05-06b: magic.js openChest: a rune trap fires as the chest is looked into
@@ -6537,7 +6542,7 @@ export class World {
     const t = a.pick!; if (a.ghost || !a.ch || a.realmId !== t.realm) return this.endPick(a, null);
     if (Math.hypot(a.s.x - t.x0, a.s.y - t.y0) > CHEST.still) return this.endPick(a, null);   // still: moving ends it
     if (this.now < t.t1) return;
-    try { if (t.job === 'search') return this.searchStep(a); if (t.job === 'disarm') return this.disarmStep(a, t); if (t.job === 'dig') return this.digStep(a, t); }   // MP-05-09c, MP-05-09f
+    try { if (t.job === 'search') return this.searchStep(a); if (t.job === 'disarm') return this.disarmStep(a, t); if (t.job === 'dig') return this.digStep(a, t); if (t.job === 'snare') return this.snareSet(a); if (t.job === 'unsnare') return this.unsnareStep(a, t); }   // MP-05-09c, MP-05-09f
     catch (e) { if (!(e instanceof UndoFailed)) throw e; a.pick = null; this.onUndoFailed(a.characterId, e); return; }
     a.pick = null; const c = this.chestsOf(a.realmId).get(t.key);
     /* SF-QA-013: the pick lands only on the same chest, still locked, still in reach, with a pick still in the pack */
@@ -7228,6 +7233,7 @@ export class World {
     const mons: Creature[] = []; let m = 0;
     if (pop) this.host.creaturesNear(a.realmId, x, y, r, c => { if (c.hidden && !c.dead && Math.hypot(c.s.x - x, c.s.y - y) <= r) mons.push(c); });
     for (const c of mons) if (this.crng() < MG.revealChance(M, det, c.d.diff || 40, 0) && pop!.reveal(c)) { m++; this.stats.creaturesUnveiled++; }
+    this.snaresFound(a, x, y, r, s => this.crng() < MG.revealChance(M, det, s.diff, 0));   // magic.js unveil: hidden snares too
     this.stats.unveiled += n;
     this.event(a.realmId, x, y, Object.assign({ k: 'spell', a: a.nid, id: sp.id, x: r3(x), y: r3(y), r, unveil: n }, m ? { mons: m } : {}));
     return null;
@@ -7315,7 +7321,7 @@ export class World {
   }
   /* MP-05-09c: Detecting Hidden (game.js ABIL detect → TASKS.search) and Remove Trap (game.js untrapUse → TASKS.disarm) on chests */
   private devCd(id: string) { let c = this.devCds.get(id); if (!c) this.devCds.set(id, c = { search: 0, untrap: 0 }); return c; }
-  private startJob(a: Actor, job: 'search' | 'disarm', key: string, dur: number, x: number, y: number) {
+  private startJob(a: Actor, job: 'search' | 'disarm' | 'snare' | 'unsnare', key: string, dur: number, x: number, y: number) {
     if (a.task) this.endTask(a, null); if (a.craft) this.endCraft(a, null);   // one task at a time (game.js P.task)
     a.pick = { key, realm: a.realmId, t1: this.now + dur, x0: a.s.x, y0: a.s.y, job };
     this.sink(a, 'chest', { k: 'pick', job, x, y, dur });
@@ -7345,7 +7351,7 @@ export class World {
   /* game.js TASKS.search: Detecting Hidden checked in 0-100 and learned; on a success every chest trap and mimic within
      SK.detectRadius that the searcher's skill beats is found, for this character only */
   private searchStep(a: Actor) {
-    const SF = this.SF, found: number[][] = [], seen: Actor[] = [], mons: Creature[] = []; let ok = false, people = 0;
+    const SF = this.SF, found: number[][] = []; let snares = 0; const seen: Actor[] = [], mons: Creature[] = []; let ok = false, people = 0;
     const why = this.command(a.characterId, () => {
       const ch = a.ch, before = { str: ch.str, dex: ch.dex, int: ch.int }, learned: Learned[] = [];
       const r = SF.SK.check(ch, 'detectinghidden', 0, 100, { rng: this.rng, now: this.now, target: 'search', locks: ch.statLocks }); note(SF, ch, before, 'detectinghidden', r.learn, learned);
@@ -7357,6 +7363,7 @@ export class World {
         if (!SF.SK.detectBeats(det, pw, this.rng)) continue;
         (c.seen || (c.seen = new Map())).set(a.characterId, 0); found.push(c.mimic ? [c.x, c.y, pw, 1] : [c.x, c.y, pw]); this.stats.trapsFound++;
       }
+      snares = this.snaresFound(a, a.s.x, a.s.y, rad, s => SF.SK.detectBeats(det, s.diff, this.rng));
       /* MP-05-08a: hidden characters within the radius whose Hiding the search beats are revealed (game.js TASKS.search, as for
          hidden creatures) */
       this.near(a.realmId, a.s.x, a.s.y, rad, b => {
@@ -7377,7 +7384,7 @@ export class World {
     const pop = this.populations.get(a.realmId); if (pop) for (const c of mons) if (pop.reveal(c)) this.stats.creaturesFound++;   // MP-04-04c
     a.pick = null;
     const det = SF.SK.value(a.ch, 'detectinghidden');
-    this.sink(a, 'chest', Object.assign({ k: 'found', ok, r: Math.round(SF.SK.detectRadius(det) * 10) / 10, list: found }, people ? { people } : {}, mons.length ? { mons: mons.length } : {}));   // mons: hidden creatures found (MP-04-04c)   // people: hidden characters revealed (MP-05-08a)
+    this.sink(a, 'chest', Object.assign({ k: 'found', ok, r: Math.round(SF.SK.detectRadius(det) * 10) / 10, list: found }, people ? { people } : {}, mons.length ? { mons: mons.length } : {}, snares ? { snares } : {}));   // mons: hidden creatures found (MP-04-04c)   // people: hidden characters revealed (MP-05-08a)
   }
   /* game.js TASKS.disarm: the same chest, still trapped, shut and in reach (SF-QA-027), or nothing happens; Remove Trap checked in
      SK.trapWindow(power) and learned; a success clears the trap, a failure springs it three times in ten */
@@ -7395,6 +7402,108 @@ export class World {
     if (ok) { c.trap = 0; c.seen = undefined; this.stats.trapsDisarmed++; this.sink(a, 'chest', { k: 'disarmed', x: c.x, y: c.y }); return; }
     if (this.rng() < CHEST.springOnFail) { this.sink(a, 'chest', { k: 'stop' }); this.springChest(a, c); return; }
     this.endPick(a, 'You fail to safely remove the trap.');
+  }
+  /* ---------- snare kits (server/src/world/snares.ts, docs/server/DUNGEON_DEVICES.md "Snares") ----------
+     chest { op: 'snare' } sets one where the character stands (SF.TRAP.place standing still; the kit is spent when it is set);
+     chest { op: 'unsnare', id } disarms one it has found (Remove Trap). chest { k: 'snares', list } is what the page draws. */
+  private setSnare(a: Actor): string | null {
+    const T = this.SF.TRAP; if (!this.SF.count(a.ch.pack, SNARE.item)) return SNARE_LINES.none;
+    if (a.ship) return SNARE_LINES.aboard;
+    const no = this.snares.refusal(T, a.realmId, a.characterId, a.s.x, a.s.y); if (no) return no;
+    if (a.pick && a.pick.job === 'snare') return null;
+    this.startJob(a, 'snare', '', T.place, Math.floor(a.s.x), Math.floor(a.s.y)); return null;
+  }
+  private snareSet(a: Actor) {
+    a.pick = null; const SF = this.SF, no = a.ship ? SNARE_LINES.aboard : this.snares.refusal(SF.TRAP, a.realmId, a.characterId, a.s.x, a.s.y); if (no) return this.endPick(a, no);
+    const why = this.command(a.characterId, () => {
+      const it = a.ch.pack.items.find((i: any) => i.id === SNARE.item);
+      if (!it || !SF.removeQty(a.ch.pack, SNARE.item, 1)) return SNARE_LINES.lost;
+      if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'snare.set', moves: {}, items: [{ sid: it.sid, def: SNARE.item, qty: 1, from: a.characterId }], detail: { x: r3(a.s.x), y: r3(a.s.y) } });
+      this.inventoryChanged(a, true); return null;
+    });
+    if (why) return this.endPick(a, why);
+    this.snares.add(SF.TRAP, a.realmId, a.characterId, a.s.x, a.s.y, this.now); this.stats.snaresSet++;
+    this.sink(a, 'chest', { k: 'snared' }); this.snaresTell();
+  }
+  private snareFriend(id: string, by: string) { const p = this.partyOf(by); return !!p && p === this.partyOf(id); }
+  /* Detecting Hidden or Unveil round a point: the snares it finds are the finder's to see from now on */
+  private snaresFound(a: Actor, x: number, y: number, r: number, beats: (s: Snare) => boolean): number {
+    let n = 0;
+    for (const s of this.snares.list) {
+      if (s.realm !== a.realmId || s.seen.has(a.characterId) || this.snareFriend(a.characterId, s.by) || Math.hypot(s.x - x, s.y - y) > r || !beats(s)) continue;
+      s.seen.add(a.characterId); n++; this.stats.trapsFound++;
+    }
+    if (n) this.snaresTell(); return n;
+  }
+  private unsnare(a: Actor, id: number): string | null {
+    const SF = this.SF, ch = a.ch, s = this.snares.get(id, a.realmId); if (!s) return SNARE_LINES.unknown;
+    if (s.by === a.characterId || this.snareFriend(a.characterId, s.by)) return SNARE_LINES.mine;
+    if (!s.seen.has(a.characterId)) return SNARE_LINES.unknown;
+    if (SF.SK.base(ch, 'lockpicking') < CHEST.untrapNeed || SF.SK.base(ch, 'detectinghidden') < CHEST.untrapNeed) return `Remove Trap needs ${CHEST.untrapNeed} real Lockpicking and ${CHEST.untrapNeed} real Detecting Hidden.`;
+    if (Math.hypot(s.x - a.s.x, s.y - a.s.y) > SNARE.reach + SNARE.slack) return SNARE_LINES.far;
+    const key = 's' + s.id; if (a.pick && a.pick.job === 'unsnare' && a.pick.key === key) return null;
+    const cd = this.devCd(a.characterId); if (this.now < cd.untrap) return `Remove Trap is not ready (${Math.ceil(cd.untrap - this.now)} s).`;
+    cd.untrap = this.now + CHEST.untrapCd;
+    this.startJob(a, 'unsnare', key, SF.TRAP.place, Math.floor(s.x), Math.floor(s.y)); return null;
+  }
+  private unsnareStep(a: Actor, t: PickTask) {
+    a.pick = null; const SF = this.SF, s = this.snares.get(+t.key.slice(1), a.realmId);
+    if (!s || Math.hypot(s.x - a.s.x, s.y - a.s.y) > 2.5) return this.endPick(a, SNARE_LINES.gone);
+    let ok = false; const left: any[] = [];
+    const why = this.command(a.characterId, () => {
+      const ch = a.ch, before = { str: ch.str, dex: ch.dex, int: ch.int }, learned: Learned[] = [], [lo, hi] = SF.SK.trapWindow(s.diff);
+      const r = SF.SK.check(ch, 'removetrap', lo, hi, { rng: this.rng, now: this.now, target: 'trap', locks: ch.statLocks }); note(SF, ch, before, 'removetrap', r.learn, learned);
+      if (learned.length) this.learned(a, learned);
+      ok = !!r.success; if (!ok) return null;
+      if (!SF.addItem(ch.pack, SF.newItem(SNARE.salvage, 1), SF.EQ.capFor(ch)).ok) { left.push(SF.newItem(SNARE.salvage, 1)); return null; }
+      if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'snare.disarm', moves: {}, items: [{ def: SNARE.salvage, qty: 1, to: a.characterId } as ItemMove], detail: { by: s.by } });
+      this.inventoryChanged(a, true); return null;
+    });
+    if (why) return this.endPick(a, why);
+    if (ok) { this.snares.drop(s); this.stats.trapsDisarmed++; this.leaveAtFeet(a, left, { snare: s.id }); this.sink(a, 'chest', { k: 'unsnared' }); this.snaresTell(); return; }
+    if (this.rng() < CHEST.springOnFail) { this.sink(a, 'chest', { k: 'stop' }); this.springSnare(s, a, true); this.snaresTell(); return; }
+    this.endPick(a, 'You fail to safely remove the trap.');
+  }
+  /* game.js worldTick: every tick, the first body on an armed snare springs it */
+  private snareStep() {
+    const N = this.snares;
+    if (N.list.length) {
+      N.expire(this.now, (id, realm) => this.actors.get(id)?.realmId === realm);
+      for (const s of N.list.slice()) {
+        if (this.now < s.armedAt) continue; let hit: Actor | Creature | null = null; const setter = this.actors.get(s.by)!;
+        this.near(s.realm, s.x, s.y, SNARE.creatureR, b => {
+          if (hit) return; const d = Math.hypot(b.s.x - s.x, b.s.y - s.y);
+          if (b.kind === 'creature') { const c = b as Creature; if (d < SNARE.creatureR && !c.dead && !c.pet && !c.summon) hit = c; return; }
+          if (b.kind !== 'player' || d >= SNARE.walkerR) return; const v = b as Actor;
+          if (!v.ch || v.ghost || v.gmHidden || v === setter || this.actors.get(v.characterId) !== v || this.snareFriend(v.characterId, s.by)) return;
+          if (GH.harmRefusal(GH.active(setter.gh), GH.active(v.gh))) return;   // neither way with a Greenhand: they step over it
+          hit = v;
+        });
+        if (hit) this.springSnare(s, hit);
+      }
+    }
+    if (this.tick % SNARE.every === 7) this.snaresTell(this.tick % SNARE.again === 7);
+  }
+  /* game.js springOnPlayer and its creature half: SF.TRAP.dmg and SF.TRAP.slowFor of slowed steps. On another character it is the
+     setter's attack under the law (lawTouch), as a rune trap is; a failed disarmer took the risk alone, so nobody is blamed */
+  private springSnare(s: Snare, hit: Actor | Creature, fumbled = false) {
+    if (!this.snares.drop(s)) return; const T = this.SF.TRAP, setter = this.actors.get(s.by) || null; this.stats.snaresSprung++;
+    this.event(s.realm, s.x, s.y, { k: 'trap', how: 'snare', x: s.x, y: s.y, t: hit.nid, dmg: T.dmg, slow: T.slowFor });
+    if (hit.kind === 'creature') {
+      const c = hit as Creature, p = this.populations.get(s.realm); if (!p) return;
+      c.slowUntil = Math.max(c.slowUntil || 0, p.now + T.slowFor); this.woundCreature(setter, p, c, T.dmg, 'snare'); return;
+    }
+    const v = hit as Actor, by = fumbled ? null : setter;
+    if (by && by !== v) this.lawTouch(by, v);
+    v.s.sl = Math.max(v.s.sl || 0, (v.s.t || 0) + T.slowFor); v.changed = true;
+    this.damagePlayer(v, T.dmg, 'snare', by);
+  }
+  private snaresTell(again = false) {
+    for (const v of this.actors.values()) {
+      if (!v.viewing || !v.ch) continue;
+      const list = this.snares.viewFor(v.characterId, v.realmId, v.s.x, v.s.y, by => this.snareFriend(v.characterId, by), again);
+      if (list) this.sink(v, 'chest', { k: 'snares', list });
+    }
   }
   /* src/liarskeep.js lkSpring: the chest is gone and a mimic stands where it stood, on whoever woke it */
   private wakeMimic(a: Actor, c: ChestState): string | null {

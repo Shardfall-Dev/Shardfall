@@ -34331,7 +34331,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.HOUSE_LISTS = ['coowners', 'friends', 'bans'];
   P.HOUSE_ACCESS = ['owner', 'coowner', 'friend', 'anyone'];   // MP-08h-04: who opens a secure container (shared/housing.js H.ACCESS)
   P.THIEF_OPS = ['snoop', 'steal', 'stop'];   // MP-05-08b: look into someone's pack, steal from it (an item seen, or one at random), stop a steal under way
-  P.CHEST_OPS = ['open', 'stop', 'search', 'untrap'];   // MP-05-09b: a chest beside you (open it, reopen it, or pick its lock), or stop picking; MP-05-09c: search (Detecting Hidden, no tile), untrap (Remove Trap on a chest's tile)
+  P.CHEST_OPS = ['open', 'stop', 'search', 'untrap', 'snare', 'unsnare'];   // snare (a snare kit, where you stand, no tile), unsnare { id } (Remove Trap on a snare you have found); MP-05-09b: a chest beside you (open it, reopen it, or pick its lock), or stop picking; MP-05-09c: search (Detecting Hidden, no tile), untrap (Remove Trap on a chest's tile)
   P.IGNORE_OPS = ['add', 'remove'];   // MP-08a: ignore another character's speech, or stop ignoring it
   P.IGNORE_MAX = 100;                 // MP-08a: names on one character's ignore list
   P.PARTY_OPS = ['invite', 'accept', 'decline', 'leave', 'remove', 'loot'];   // MP-08b: parties (docs/server/SOCIAL.md)
@@ -34473,8 +34473,10 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
       return null;
     },
     chest: p => {
-      if (!onlyKeys(p, ['op', 'x', 'y']) || !P.CHEST_OPS.includes(p.op)) return 'op must be one of ' + P.CHEST_OPS.join(', ');
-      if (p.op === 'stop' || p.op === 'search') return has(p, 'x') || has(p, 'y') ? p.op + ' takes no tile' : null;
+      if (!onlyKeys(p, ['op', 'x', 'y', 'id']) || !P.CHEST_OPS.includes(p.op)) return 'op must be one of ' + P.CHEST_OPS.join(', ');
+      if (has(p, 'id') !== (p.op === 'unsnare')) return 'only unsnare takes an id';
+      if (p.op === 'unsnare') return has(p, 'x') || has(p, 'y') ? 'unsnare takes no tile' : Number.isSafeInteger(p.id) && p.id > 0 ? null : 'id must be a snare';
+      if (p.op === 'stop' || p.op === 'search' || p.op === 'snare') return has(p, 'x') || has(p, 'y') ? p.op + ' takes no tile' : null;
       for (const k of ['x', 'y']) if (!(Number.isSafeInteger(p[k]) && p[k] >= 0 && p[k] < 65536)) return k + ' must be a tile';
       return null;
     },
@@ -35266,7 +35268,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.328","protocol":8,"rules":"222e42c3fc7c630ffb16bed4642b44d5c303f93b501d16cf7ebdd38cef90559c"};
+const SF_RELEASE = {"build":"0.328","protocol":8,"rules":"382de7b2efadf81a1f76c53030d4f036832800a5a35f6e977077296dba50043a"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -36893,6 +36895,7 @@ function owCombat(p) {
   if (p.k === 'carved') { const e = ONW.remotes.get(p.t); if (e) e.skinned = true; if (P.sel === e || P.lootOpen === e) refreshHud(); return; }   // MP-05-04b: someone carved those remains
   if (p.k === 'campfire') { if (p.on) try { sndAt('world.hearth', { x: p.x + .5, y: p.y + .5 }, { gain: .6 }); } catch (e) { } return; }   // MP-05-05b: the fire-pit tile itself comes as tiles
   /* MP-05-09b: a chest's trap fires (game.js springChestTrap), a mimic wakes (src/liarskeep.js lkSpring), a lever is thrown */
+  if (p.k === 'trap' && p.how === 'snare') return owSnareSprung(p, t, me);
   if (p.k === 'trap' && p.how === 'rune') { owRuneBurst(p, t, me); return; }   // MP-05-06b: a Rune Trap's spark
   if (p.k === 'trap') { const at = { x: p.x + .5, y: p.y + .5 }, tc = [...CHESTS.values()].find(o => o.x === p.x && o.y === p.y); if (tc) { tc.trap = 0; tc.trapSeen = false; }   // MP-05-09c: a found trap is spent (W is ONW in here, not the map's width)
     try { sndAt('trap.spring', at); } catch (e) { } if (p.how === 'boom') { FX.push({ k: 'boom', x: at.x, y: at.y, r: .8, t0: GT, dur: .5 }); if (t && p.dmg) floater(t.x, t.y, '-' + p.dmg, '#ff8a6a'); }
@@ -38100,10 +38103,12 @@ function owFixtureSeen(p) {
 }
 /* MP-05-09c: Detect Hidden, Remove Trap and Lockpicking from the Abilities page, the Skills page or a hotbar slot (game.js ABIL
    detect / untrap / picklock): the server times the work and rolls the skill; online they work on the world's chests only */
-const OW_DEVICE_ABIL = new Set(['detect', 'untrap', 'picklock']);
+const OW_DEVICE_ABIL = new Set(['detect', 'untrap', 'picklock', 'trap']);
 function owDeviceAbil(id) {
   if (P.ghost) return log('Ghosts cannot do that.', '#ffb070');
   if (id === 'detect') return owSend('chest', { op: 'search' });
+  if (id === 'trap') return owSend('chest', { op: 'snare' });
+  if (id === 'untrap') { const sn = owSnareNear(); if (sn) return owSend('chest', { op: 'unsnare', id: sn.nid }); }
   let c = null, bd = 2; for (const o of CHESTS.values()) { const d = Math.hypot(o.x + .5 - P.x, o.y + .5 - P.y); if (d <= bd) { bd = d; c = o; } }
   const box = k => ONW.locks && P.pack.items.find(i => i && i.sid && (k === 'pick' ? i.id === 'lockbox' && i.locked : i.id === 'trapbox' && i.armed));   // UOR-1e: game.js lockUse / untrapUse fall back to a box in the pack
   if (id === 'untrap') { if (!c || c.open) { const b = box('untrap'); if (b) return owSend('lock', { op: 'untrap', item: b.sid }); return log('There is no known trap here.', '#ffb070'); } return owSend('chest', { op: 'untrap', x: c.x, y: c.y }); }
@@ -38355,12 +38360,27 @@ function owBanishSeen(p, a, t, sp) {
   for (const nid of p.held || []) { const v = owEnt(nid); if (v) { floater(v.x, v.y, 'holds on', '#c8c8c8'); if (a === P) log(`${cap1(v.name)} resists banishment.`); } }
   if (a === P && Number.isFinite(p.r) && !(p.banished || []).length && !(p.held || []).length) log('No summon of yours stands there.', '#c8c8c8');
 }
+/* snare kits (server/src/world/snares.ts): your own and your party's snares, and the ones you have found, drawn by the game's own TRAPS */
+function owSnares(list) {
+  for (let i = TRAPS.length - 1; i >= 0; i--) if (TRAPS[i].nid || TRAPS[i].owner === 'P') TRAPS.splice(i, 1);
+  for (const s of (Array.isArray(list) ? list : []).slice(0, 200)) if (s && Number.isSafeInteger(s.id) && Number.isFinite(s.x) && Number.isFinite(s.y)) TRAPS.push({ nid: s.id, x: s.x, y: s.y, owner: s.mine ? 'P' : 'online', hidden: false });
+}
+/* somebody else's snare that you have found, within reach */
+function owSnareNear() { let best = null, bd = 2; for (const t of TRAPS) { if (!t.nid || t.owner === 'P') continue; const d = Math.hypot(t.x - P.x, t.y - P.y); if (d <= bd) { bd = d; best = t; } } return best; }
+function owSnareSprung(p, t, me) {
+  try { sndAt('trap.spring', p); } catch (e) { }
+  if (t) { floater(t.x, t.y, 'snared', '#e8d090'); if (p.slow > 0) t.slowUntil = GT + p.slow; if (t.kind !== 'mon' && p.dmg) floater(t.x, t.y - .4, '-' + p.dmg, '#ff8a6a'); }
+  if (me) log('A snare bites your leg! Slowed.', '#ff8a6a');
+}
 function owChestMsg(p) {
-  if (p.k === 'pick') { P.task = { kind: 'owpick', online: true, label: p.job === 'search' ? 'Searching' : p.job === 'disarm' ? 'Disarming' : p.job === 'dig' ? 'Digging' : 'Picking lock', t0: GT, t1: GT + (p.dur || SF.LOCK_TIME), still: true, x0: P.x, y0: P.y }; if (!p.job) try { sndAt('lock.pick', { x: p.x + .5, y: p.y + .5 }); } catch (e) { } return; }
+  if (p.k === 'snares') return owSnares(p.list);
+  if (p.k === 'snared' || p.k === 'unsnared') { if (P.task && P.task.kind === 'owpick') P.task = null; if (p.k === 'snared') try { snd('trap.set', { key: 'P' }); } catch (e) { }
+    log(p.k === 'snared' ? 'Snare set. It arms in a second and lasts 3 minutes.' : 'You disarm the snare and salvage a shard.'); return; }
+  if (p.k === 'pick') { P.task = { kind: 'owpick', online: true, label: p.job === 'search' ? 'Searching' : p.job === 'disarm' || p.job === 'unsnare' ? 'Disarming' : p.job === 'snare' ? 'Setting snare' : p.job === 'dig' ? 'Digging' : 'Picking lock', t0: GT, t1: GT + (p.dur || SF.LOCK_TIME), still: true, x0: P.x, y0: P.y }; if (!p.job) try { sndAt('lock.pick', { x: p.x + .5, y: p.y + .5 }); } catch (e) { } return; }
   if (p.k === 'found') {   // MP-05-09c (game.js TASKS.search)
     if (P.task && P.task.kind === 'owpick') P.task = null; const list = Array.isArray(p.list) ? p.list : [];
     for (const f of list) { const c = Array.isArray(f) && CHESTS.get(f[1] * W + f[0]); if (!c) continue; c.trapSeen = true; if (!c.mimic) c.trap = f[2]; floater(c.x + .5, c.y + .5, 'trapped!', '#ffe08a'); }
-    const n = list.length + (p.people || 0) + (p.mons || 0); log(n ? `You uncover ${n} hidden thing${n > 1 ? 's' : ''}.` : p.ok ? 'You can see nothing hidden there.' : 'You fail to see anything hidden.', n ? '#ffe08a' : undefined);
+    const n = list.length + (p.people || 0) + (p.mons || 0) + (p.snares || 0); log(n ? `You uncover ${n} hidden thing${n > 1 ? 's' : ''}.` : p.ok ? 'You can see nothing hidden there.' : 'You fail to see anything hidden.', n ? '#ffe08a' : undefined);
     FX.push({ k: 'ring', x: P.x, y: P.y, c: '#ffe08a', t0: GT, dur: .8, r: +p.r || 4 }); return; }
   if (p.k === 'disarmed') { if (P.task && P.task.kind === 'owpick') P.task = null; const c = CHESTS.get(p.y * W + p.x); if (c) { c.trap = 0; c.trapSeen = false; } log('You successfully render the trap harmless.', '#7ee08a'); return; }
   /* MP-05-09f: a treasure map decoded (game.js ITEM_SKILL.decode pins it) and dug up (game.js treasureUp) */
@@ -38707,7 +38727,8 @@ function owTargetAction() {
     if (!los(P, t)) return log(`You cannot see ${nm} from here.`, '#ffb070');
     if (counter) return owOpenCounter(t);
     if (t.downed) return owFolkTalk(t);
-    if (P.ghost) return; return log(`${nm} has nothing for you.`);
+    if (P.ghost) return; if (t.guard) return owGuardTalk(t); if (t.folk) return owFolkTalk(t);   // a guard or a townsperson has a word for you, as a double-click gets
+    return log(`${nm} has nothing for you.`);
   }
   if (t.kind === 'corpse') { if (!t.online) return log('The remains are gone.', '#ffb070'); return owTouchRemains(t); }
   if (t.kind === 'node') {
@@ -38740,6 +38761,7 @@ function owInteract(survey) {
     const s = annNearSign(2.2); if (s) return log('The sign reads: ' + s.lines.join(' · '), '#e8d8b0');
   }
   if (!survey && nearBeacon()) return owBeacon();   // MP-05-10c: game.js interact → useBeacon
+  if (!survey && ONW.chests && owSnareNear()) return owDeviceAbil('untrap');   // game.js interactExtra: a snare you have found beside you
   if (!survey && ONW.chests && owDevice()) return;   // MP-05-09b: a lever or a chest beside you (game.js interactExtra, src/liarskeep.js lkInteract)
   if (!survey && !(sel && sel.kind === 'node' && owNodeDist(sel) <= owNodeReach(sel))) {   // game.js interact: the nearest body or keeper beside you, before the station, the tree and the rock (your own body in a wood used to give you the tree)
     const k = owNearest(), st = k && k.kind === 'npc' ? nearestStation(['forge', 'anvil', 'bench', 'still', 'fire', 'spin', 'loom']) : null;
