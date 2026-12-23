@@ -38,7 +38,8 @@ with sync_playwright() as p:
     const gold = () => S.SF.count(S.P.pack, 'gold'), hides = () => S.SF.count(S.P.pack, 'hide'); S.SF.addItem(S.P.pack, S.SF.newItem('knife', 1));"""
   # 1. a living player opens a body, the panel shows, Take all moves the gold, Carve gives hides once
   r = ev(MAKE + """const c = mk('boar', 7); window.__c = c; const g0 = gold(); S.openCorpse(c); out.pending = S.P.opening > 0; out.g0 = g0;""")
-  pg.wait_for_timeout(700)
+  try: pg.wait_for_function("() => __SF.P.lootOpen", timeout=6000)   # the first frames after a jump are slow on a busy runner: wait for the window, not for a fixed time
+  except Exception: pass
   r2 = ev("""out.open = S.P.lootOpen && S.P.lootOpen.mon; out.panel = document.querySelector('#panel') && !document.querySelector('#panel').hidden""")
   check(r['pending'] and r2['open'] == 'boar' and r2['panel'], 'a living player opens a fresh body (pending, then the loot window)', [r, r2])
   pg.click('#panel [data-a=takeall]'); pg.wait_for_timeout(200)
