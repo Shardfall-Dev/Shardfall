@@ -106,6 +106,16 @@ Fourth round (several characters online at once: a mage, a tamer, a thief, a swo
 - Trade: gold typed but not Set goes on the table before Accept counts. Founding a guild is told once, and the banker stops offering a second charter.
 - Phone held upright: War, Sprint and Ride sit beside Attack, and the Pets button leaves the target frame's × free. Recipe rows say what is missing instead of "at the any". The Options window hides Save now and Delete character online.
 
+Fifth round (a brand new account online, mouse and keyboard only, following what the game says):
+
+- **Doorways let you in** (`SF_MOVEMENT.walk`, game and server alike). Door frames and corner posts stand 2 cm proud of the wall, and that stopped a body sliding along it dead; the gap itself is narrower than a running step, so a slide could jump over it. A push beside an open door now steps into it.
+- **The errand line and its golden arrow were hidden from every online player.** They show now; the arrow to the king leads over the drawbridge and to the Great Hall's door, not at its back wall; and the quest you follow is still followed after a login or a server restart.
+- A newcomer's first royal audience is given at any hour (the court is shut for more than half the day), and it ends with who has work for you.
+- **Numbers can be read.** The pixel font's 5 and 2 looked like S and 8 on the clock, item counts and distances; its ten figures now come from Jersey 15 (SIL OFL, `assets/fonts/`).
+- The first words in the log tell a new player what to do instead of listing server systems; a refused sign-up form keeps what was typed; "Check your email" names the address.
+- "Step closer to … to talk" and "Walk up to it: you strike by yourself" replace two dead ends. A trainer you were sent to for work opens on Work.
+- **Snare kits work online**: set, hidden from others, found, disarmed or sprung, under the PvP law (`server/src/world/snares.ts`, docs/server/DUNGEON_DEVICES.md). The Talk button gets a word from ordinary townsfolk.
+
 ## vNEXT — The server restarts itself when its world freezes
 
 - **Stalled-tick watchdog** (launch PL-03-02, `server/src/ops/watchdog.ts`): Fly's health check only takes a machine out of routing while `/api/health` is 503; it never restarts it. Now a world tick stalled for `TICK_STALL_EXIT_SECONDS` (default 60, 0 = off, off in tests) runs the normal shutdown (everyone saved, exit 1), and a worker thread kills the process if the event loop itself is blocked that long. Both Fly configs restart a failed machine (`[[restart]] on-failure`). Nothing fires before the first tick.

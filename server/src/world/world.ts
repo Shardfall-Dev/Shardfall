@@ -8588,10 +8588,10 @@ export class World {
     }
     this.counterMade = back.length ? () => { for (const f of back) f(); } : null;
   }
-  /* PL-09-01: a 'talk' post says only words (the page has them); the king's carries which audience this is, 0 when the court has risen */
+  /* PL-09-01: a 'talk' post says only words (the page has them); the king's carries which audience this is, 0 when the court has risen (a newcomer's first is given at any hour) */
   private talkView(a: Actor, k: Keeper) {
     const o = { nid: k.nid, kind: k.post.kind, role: k.post.role, name: k.post.name }; if (k.post.role !== 'king') return o;
-    const h = this.clockInfo()?.hour ?? 12; if (h < COURT.OPEN || h >= COURT.CLOSE) return Object.assign(o, { aud: 0 });
+    const h = this.clockInfo()?.hour ?? 12; if ((h < COURT.OPEN || h >= COURT.CLOSE) && questsOf(a.ch)[COURT.ID]) return Object.assign(o, { aud: 0 });
     const r = audience(a.ch); if (r.moved) a.dirty = true;
     return Object.assign(o, { aud: r.n });
   }

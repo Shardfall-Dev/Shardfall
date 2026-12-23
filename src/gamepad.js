@@ -160,7 +160,7 @@ function gpHintRows(pad) {   // [[glyph, what]]
   if (open && !GP_NOAUTO.has(open)) return pad ? [['A', 'Press'], ['R-stick', 'Choose'], ['B', 'Close'], ['L-stick', 'Walk']] : [['Click', 'Press'], ['Esc', 'Close'], ['W A S D', 'Walk']];
   if (open) return pad ? [['R-stick', 'Choose'], ['A', 'Press'], ['B', 'Close'], ['L-stick', 'Walk']] : [['Esc', 'Close'], ['W A S D', 'Walk']];
   return pad ? [['L-stick', 'Walk'], ['LT', 'Run'], ['A', 'Interact'], ['X', 'Attack'], ['Y', 'War / Peace'], ['RT', 'Next hostile'], ['LB', 'Backpack'], ['RB', 'Character'], ['Menu', 'Options']]
-    : [['W A S D', 'Walk'], ['Right mouse', 'Walk to'], ['Shift', 'Run'], [k('act:interact', 'e'), 'Interact'], ['Space', 'Attack / use bar action'], ['Tab', 'War / Peace'], [k('act:cycle', 'q'), 'Next hostile'], [k('tgt:nextperson', 'shift+e'), 'Next person'], [k('ui:bag', 'b'), 'Backpack'], [k('ui:character', 'c'), 'Character'], [k('ui:menu', 'o'), 'Options']];
+    : [['W A S D', 'Walk'], ['Right mouse', 'Walk to'], ['Shift', 'Run'], [k('act:interact', 'e'), 'Interact'], ['Space', 'Attack / use bar action'], ['Tab', 'War / Peace'], [k('act:cycle', 'q'), 'Next hostile'], [k('tgt:nextperson', 'shift+e'), 'Next person'], [k('ui:bag', 'b'), 'Backpack'], [k('ui:character', 'c'), 'Character'], [k('ui:journal', 'l'), 'Journal'], [k('ui:map', 'm'), 'Map'], [k('ui:menu', 'o'), 'Options']];
 }
 const GP_COL = { A: '#4fb04f', B: '#d4503c', X: '#3f7fd8', Y: '#e0b030' };
 function gpHint() {

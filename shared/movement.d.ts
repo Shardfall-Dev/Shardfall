@@ -10,6 +10,8 @@ export declare const WADE: number;
 export declare const SLOW: number;
 export declare function cleanInput(i: unknown): { x: number; y: number; want: number; sprint: boolean };
 export declare function facing(sect: number | undefined, vx: number, vy: number): number | undefined;
+export declare const EASE: { lip: number; reach: number; ahead: number; straight: number };
+export declare function walk(can: (x: number, y: number) => boolean, pos: { x: number; y: number }, dx: number, dy: number): number;
 export declare function step(world: World, s: MoveState, input: MoveInput, ctx: MoveCtx, COL: any): { moved: number; speed: number; sprinting: boolean; stair: [number, number, number, number, number] | null };
 export declare function ctxFor(SF: any, ch: any): MoveCtx;
 export declare const PREY: { burst: number; burstT: number; run: number; rest: number; limp: number };

@@ -522,8 +522,8 @@ test('Lord Scottish holds court online: the audience is counted and kept, the co
   }
   const { w, out } = world(); const { a, k } = beside(w, 'Wren', 'Lord Scottish'); let hour = 12; (w as any).clockInfo = () => ({ hour, dayMinutes: 48, period: 'day' });
   const open = () => { assert.equal(w.counter('Wren', { op: 'open', at: k.nid }), null); return [...out].reverse().find(m => m[0] === a && m[1] === 'counter')![2]; };
-  hour = 20; assert.equal(open().aud, 0, 'the court has risen'); assert.deepEqual(a.ch.quests, {}, 'no audience was given');
-  hour = 9; a.dirty = false; const v = open(); assert.equal(v.kind, 'talk'); assert.equal(v.aud, 1); assert.equal(v.stock, undefined); assert.equal(a.dirty, true, 'the audience is saved');
+  hour = 20; a.dirty = false; const v = open(); assert.equal(v.kind, 'talk'); assert.equal(v.aud, 1); assert.equal(v.stock, undefined); assert.equal(a.dirty, true, 'the audience is saved');   // a newcomer is heard at any hour
+  assert.equal(open().aud, 0, 'the court has risen for anyone already received'); assert.equal((a.ch.quests as any).COURT.p[0], 1); hour = 9;
   assert.equal(open().aud, 2); assert.equal(open().aud, 3); a.dirty = false; assert.equal(open().aud, 3); assert.equal(a.dirty, false, 'nothing more to save');
   assert.deepEqual(cleanQuests(B, JSON.parse(JSON.stringify(a.ch.quests))), { COURT: { s: 'done', p: [3] } }, 'kept over a login');
   assert.deepEqual(cleanQuests(B, { COURT: { s: 'done', p: [1e9] } }), { COURT: { s: 'done', p: [3] } }); assert.deepEqual(cleanQuests(B, { COURT: { s: 'done', p: ['x'] } }), {}); assert.deepEqual(cleanQuests(B, { COURT: null }), {});

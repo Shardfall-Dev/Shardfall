@@ -1,7 +1,7 @@
 /* Shardfall movement step — what one 50 ms step of a walking player does, as a pure function shared by the game server
    (authoritative) and the online client (prediction). It is src/game.js playerMove for the online subset: walk and sprint
    speeds from the rules (SF.WALK, SF.SPRINT × the game's MOVE_SCALE), the slower pace below a quarter stick, armour speed
-   and encumbrance (SF.EQ), shallows slowing to 80 %, Wyrmhold's blood channels slowing by a quarter, the axis-separated slide on shared/collision.js, sprint stamina drain and
+   and encumbrance (SF.EQ), shallows slowing to 80 %, Wyrmhold's blood channels slowing by a quarter, the slide of M.walk on shared/collision.js, sprint stamina drain and
    regeneration, and the game's 8-way facing with its hysteresis. UMD: CommonJS in node, SF_MOVEMENT in the browser.
    What the client may send is only an intent — a direction, how far the stick is pushed, sprint on or off. Where the character
    ends up, how fast it went and what it cost is computed here, on the server, from the server's own state. */
@@ -36,6 +36,35 @@
     return ((Math.round((ang - 90) / 45) % 8) + 8) % 8;
   };
 
+  /* walk(can, pos, dx, dy): a player's own step over the ground, shared by the offline game and the online step. It is the plain
+     axis-separated slide (collision.js moveBy) wherever nothing is in the way. Where one axis is blocked it helps the way a person
+     would, and only ever onto ground can() allows:
+     - a lip: door frames and corner posts stand 2 to 3 cm proud of their wall, which stopped a body sliding along it dead;
+     - an opening passed in mid-step: the gap in a doorway is narrower than a running step, so a slide could jump clean over it;
+     - an opening just beside a nearly straight push (EASE.reach): you step sideways into the doorway instead of standing at its jamb. */
+  M.EASE = { lip: .06, reach: .5, ahead: .3, straight: .35 };
+  M.walk = function (can, pos, dx, dy) {
+    const x0 = pos.x, y0 = pos.y, len = Math.hypot(dx, dy); if (!len) return 0;
+    const xOk = !dx || can(x0 + dx, y0), x1 = xOk ? x0 + dx : x0, yOk = !dy || can(x1, y0 + dy);
+    if (!xOk || !yOk) { if (!yOk && Math.abs(dy) >= len * .05 && ease(can, pos, dx, dy, len, false)) return Math.abs(pos.x - x0) + Math.abs(pos.y - y0);
+      if (!xOk && Math.abs(dx) >= len * .05 && ease(can, pos, dx, dy, len, true)) return Math.abs(pos.x - x0) + Math.abs(pos.y - y0); }
+    pos.x = x1; if (yOk) pos.y = y0 + dy;
+    return Math.abs(pos.x - x0) + Math.abs(pos.y - y0);
+  };
+  /* the blocked axis is "fore" (x when alongX), the other is "side" */
+  function ease(can, pos, dx, dy, len, alongX) {
+    const f = alongX ? dx : dy, d = alongX ? dy : dx, far = f + Math.sign(f) * M.EASE.ahead;
+    const at = (side, fore) => alongX ? can(pos.x + fore, pos.y + side) : can(pos.x + side, pos.y + fore);
+    const go = (side, fore) => { if (alongX) { pos.x += fore; pos.y += side; } else { pos.x += side; pos.y += fore; } return true; };
+    for (let i = 1; i < 4 && d; i++) { const s = d * i / 4; if (!at(s, 0)) break; if (at(s, f) && at(s, far)) return go(s, f); }
+    const first = d ? -Math.sign(d) : 1, straight = Math.abs(d) < len * M.EASE.straight;
+    for (const g of [first, -first]) for (let s = .02; s <= (straight ? M.EASE.reach : M.EASE.lip) + 1e-9; s += s < M.EASE.lip - 1e-9 ? .02 : .06) {
+      if (!at(g * s, 0)) break;
+      if (at(g * s, f) && at(g * s, far)) return s <= M.EASE.lip + 1e-9 ? go(g * s, f) : go(g * Math.min(s, len), 0);
+    }
+    return false;
+  }
+
   /* stairs (MP-05-01, game.js worldTick): standing on a stair tile takes you to its other end, then the stair rests for a moment
      (STAIR_CD by the stair's kind: 1.5 s for a dungeon stair, 0.8 s for a house stair) so you do not bounce straight back. Part of
      the step, so the server, the client's prediction and its replay all take the same stair on the same step. */
@@ -53,7 +82,7 @@
     if (COL.wadeAt && COL.wadeAt(world, s.x, s.y)) sp *= 1 - M.WADE;   // MP-05-09g: a blood channel slows the wader while it stands in one
     if (s.sl && s.t <= s.sl) sp *= 1 - M.SLOW;   // the PvP law, part 3b: a Hamstring slows the struck character's steps until s.sl on its movement clock
     const dx = i.x * sp * dt, dy = i.y * sp * dt;
-    const moved = (dx || dy) ? COL.moveBy(world, s, dx, dy) : 0;
+    const moved = (dx || dy) ? M.walk((x, y) => COL.canStand(world, x, y), s, dx, dy) : 0;
     s.sect = M.facing(s.sect, i.x * i.want, i.y * i.want);
     if (sprint && moved > 0) { s.stam = Math.max(0, s.stam - ctx.drain * ctx.enc.stam * dt); s.lastDrain = s.t; }
     else if (s.t - (s.lastDrain ?? -99) > ctx.delay) s.stam = Math.min(ctx.stamMax, s.stam + ctx.regen * dt);
