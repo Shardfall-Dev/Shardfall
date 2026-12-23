@@ -4,6 +4,12 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Game windows in parchment, leather and wood
+
+- Lists (skills, spellbook, journal, bank, shop, trainer, loot, trade and help) sit on a parchment page with dark ink; the windows have wood grain and stitched leather title straps; the backpack is grained leather; the character numbers are parchment tags; the action bar is a leather belt.
+- Look only: no size, position or button changed.
+- Textures are CC0 (ambientCG), about 11 KB in all, no Ludo credits (`assets/art/ui/skin-v2/`). Edit `tools/art-pipeline/ui_skin.css`, then run `python3 tools/art-pipeline/build_ui_skin.py` and rebuild.
+
 ## vNEXT — Fuller town streets and markets
 
 Market goods beside the stalls, carts, barrels, fish racks and nets, washing lines, gardens, flower boxes, banners and a few street lamps. Each town has its own: cloth and banners in Abeerdoom, ore and tools in Mynoc, fish and rope in Vespar, hides and targets in Brackenwold, herbs in Moonglen. Pictures only: nothing blocks, and `?streets=old` shows the old streets. See `docs/art/STREET_KIT_V1.md`.
