@@ -12,7 +12,7 @@ WORLD = """() => { const S = __SF, D = S.DUNF_T, o = {}; let t = 0, c = 0; const
   return { tiles: t, blocking: c, spawners: JSON.stringify(S.SPAWNS.map(s => [s.type, s.x, s.y, s.r, s.max])), chests: JSON.stringify([...D.CHESTS.entries()].map(([k, c]) => [k, c.tier])), stairs: JSON.stringify(D.STAIRS), levers: JSON.stringify(D.LK.levers.map(l => [l.x, l.y, l.zone])), props: [...D.PIECES.values()].reduce((a, p) => a + p.length, 0) }; }"""
 PLACED = """() => { const S = __SF, D = S.DUNF_T, T = S.T, bad = [], lv = {};
   for (const L of D.LEVELS) { const F = D.DUNF.lv[L.id]; if (!F) { lv[L.zone] = 0; continue; } lv[L.zone] = F.wall.length + F.floor.length; const K = D.KIT[L.dg];
-    for (const q of F.wall) { const [, w, , dep] = K.wall.find(k => k[0] === q.name); if (!D.ENV_SPR[q.id]) bad.push('no art ' + q.id);
+    for (const q of F.wall) { const [, w, , dep] = K.wall.find(k => k[0] === q.name) || K.land; if (!D.ENV_SPR[q.id]) bad.push('no art ' + q.id);
       for (let s = -w / 2 + .05; s < w / 2; s += .3) { const x = q.n ? q.x + s : q.x, y = q.n ? q.y : q.y + s; if (S.tAt(Math.floor(q.n ? x : x - 1), Math.floor(q.n ? y - 1 : y)) !== T.WL) bad.push(q.id + ' not against rock ' + [x, y]); const t = S.tAt(Math.floor(x + (q.n ? 0 : dep / 2)), Math.floor(y + (q.n ? dep / 2 : 0))); if (t !== T.CF) bad.push(q.id + ' on tile ' + t); }
       for (const f of Object.values(D.LK.falseWalls)) for (const [x, y] of f) if (Math.hypot(x + .5 - q.x, y + .5 - q.y) < w / 2 + 1) bad.push(q.id + ' at a false wall'); }
     for (const [id, x, y] of F.floor) { if (!D.ENV_SPR[id]) bad.push('no art ' + id); if (!/seal|mosaic/.test(id) && S.tAt(Math.floor(x), Math.floor(y)) !== T.CF) bad.push(id + ' on tile ' + S.tAt(Math.floor(x), Math.floor(y))); }
@@ -29,6 +29,8 @@ with sync_playwright() as p:
     for k in r['']: check(r[''][k] == r['?dungeons=old'][k], k + ' are the same with and without the furnishing')
     o = pg.evaluate(PLACED); check(not o['bad'], 'pieces stand where they may %s' % o['bad']); print('     pieces a level:', o['lv'])
     check(all(n >= 25 for n in o['lv'].values()), 'every level of every dungeon is furnished')
+    land = pg.evaluate("() => { const D = __SF.DUNF_T, o = {}; for (const L of D.LEVELS) { const q = D.DUNF.lv[L.id]; if (q && q.land) (o[L.dg] = o[L.dg] || []).push([L.zone, q.land.id]); } return o; }")
+    check(sorted(land) == ['bell', 'giltmaw', 'liarskeep', 'sorrowstone', 'wyrmhold'] and all(len(v) == 1 for v in land.values()), "each dungeon but Hollowdeep has its one great piece, in the boss's hall %s" % land)
     ms = pg.evaluate("""async () => { const S = __SF, D = S.DUNF_T, out = {}; for (const L of D.LEVELS) { const F = D.DUNF.lv[L.id]; if (!F) continue; const q = F.wall[0]; S.P.x = q.x + 1.5; S.P.y = q.y + 1.5; S.P.hp = 999; await new Promise(r => setTimeout(r, 60)); S.render(); const t = performance.now(); for (let i = 0; i < 6; i++) S.render(); out[L.zone] = +((performance.now() - t) / 6).toFixed(1); } return out; }"""); print('     ms a frame:', ms)
     check(not err, 'no page errors %s' % err[:3]); b.close()
 print('ALL PASS' if not fails else '%d FAILED' % len(fails)); sys.exit(bool(fails))

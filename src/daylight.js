@@ -47,14 +47,14 @@ const DAYL = (() => {
   }
 
   /* ---- soft round shapes, drawn once per colour and scaled ---- */
-  const TINT = { lamp: [255, 184, 100], fire: [255, 150, 70], window: [255, 172, 88], bolt: [190, 220, 255], magic: [178, 150, 255], wisp: [255, 150, 74], fungus: [92, 226, 190], eye: [214, 224, 255] };
+  const TINT = { lamp: [255, 184, 100], fire: [255, 150, 70], window: [255, 172, 88], bolt: [190, 220, 255], magic: [178, 150, 255], wisp: [255, 150, 74], fungus: [92, 226, 190], eye: [214, 224, 255] }; Object.assign(TINT, DMOOD.TINT);   // each dungeon's own flame (src/dungeonmood.js)
   const SPR = new Map();
   function spr(kind) {
     let c = SPR.get(kind); if (c) return c; c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d'), gr = g.createRadialGradient(48, 48, 0, 48, 48, 48), t = TINT[kind] || TINT.lamp;
     for (let i = 0; i <= 10; i++) { const r = i / 10, f = Math.pow(1 - r * r, 1.35), w = Math.pow(1 - r, 2) * .3; gr.addColorStop(r, `rgba(${t.map(v => Math.round(v + (255 - v) * w)).join(',')},${f.toFixed(3)})`); }
     g.fillStyle = gr; g.fillRect(0, 0, 96, 96); SPR.set(kind, c); return c;
   }
-  const flick = (kind, ph) => { const a = kind === 'fire' ? .11 : kind === 'lamp' ? .055 : 0; return a && !calm() ? 1 - a + a * (.5 * Math.sin(GT * 8.3 + ph) + .3 * Math.sin(GT * 15.7 + ph * 2.3) + .2 * Math.sin(GT * 2.9 + ph * 1.7)) : 1; };
+  const flick = (kind, ph) => { if (kind[0] === 'd' && kind[2] === '_') return DMOOD.flick(kind, ph); const a = kind === 'fire' ? .11 : kind === 'lamp' ? .055 : 0; return a && !calm() ? 1 - a + a * (.5 * Math.sin(GT * 8.3 + ph) + .3 * Math.sin(GT * 15.7 + ph * 2.3) + .2 * Math.sin(GT * 2.9 + ph * 1.7)) : 1; };
 
   /* ---- fixed lamps: which building each hangs in, and where its flame is drawn (looked up once) ---- */
   /* does a building nearer the camera stand between us and a flame `up` px above (x, y)? A step of one tile towards the camera on both axes is 32 px down the screen */
@@ -67,7 +67,7 @@ const DAYL = (() => {
     const lv = levelOf(Math.floor(l.x), Math.floor(l.y));
     if (tAt(Math.floor(l.x), Math.floor(l.y)) === T.LP) { const id = lv ? DUN_LAMP[lv.dg] || 'hd_lantern' : 'lantern_post', s = ENV_SPR[id]; if (s) l._dlHead = [Math.floor(l.x) + .5, Math.floor(l.y) + .5, s[6] * (id === 'hd_lantern' ? .56 : .82), 0]; }   // underground every dungeon has a lamp of its own (src/hollowdeep.js); the mine's hangs half way up its post
     l._dlHid = l._dlHead ? hidden(l._dlHead[0], l._dlHead[1], l._dlHead[2]) : hidden(x, y, 20);
-    l._dlKind = l.kind || (lv && lv.zone === 'hd3' && l.r === 3 ? 'fungus' : 'lamp');
+    l._dlKind = l.kind || (lv && lv.zone === 'hd3' && l.r === 3 ? 'fungus' : DMOOD.kind(l, lv) || 'lamp');
   }
 
   /* ---- windows: the glass of each window sprite, found once from its own pixels, filled with lamplight ---- */
@@ -169,11 +169,13 @@ const DAYL = (() => {
       return after(LW, LH, camX, camY, md, h, 0, 0);
     }
     const w = Math.ceil(LW / DL_Q), hh = Math.ceil(LH / DL_Q); if (!mc) { mc = document.createElement('canvas'); mg = mc.getContext('2d'); } if (mc.width !== w || mc.height !== hh) { mc.width = w; mc.height = hh; }
-    const tint = inDun ? [.16, .17, .26] : hue(h), lift = nightMode() === 'classic' ? 1 + .22 * dk : 1, amb = tint.map((v, j) => ((1 - dk) + dk * v) * md[j] * lift), rgb = (k, warm) => `rgb(${amb.map((v, j) => Math.round(clamp(v * k * (1 + warm[j]), 0, 1) * 255)).join(',')})`;
+    const dm = inDun ? DMOOD.here() : null, tint = dm ? dm.tint : inDun ? [.16, .17, .26] : hue(h), lift = nightMode() === 'classic' ? 1 + .22 * dk : 1, amb = tint.map((v, j) => ((1 - dk) + dk * v) * md[j] * lift), rgb = (k, warm) => `rgb(${amb.map((v, j) => Math.round(clamp(v * k * (1 + warm[j]), 0, 1) * 255)).join(',')})`;
     const g = mg; g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
     const low = inDun ? 0 : clamp(1 - Math.min(Math.abs(h - 6.5), Math.abs(h - 18)) / 1.5, 0, 1);   // the sun near the horizon: warmer on its side of the view
     if (low > .02) { const gr = g.createLinearGradient(0, 0, w, hh); gr.addColorStop(0, rgb(1 + .22 * low, [.08 * low, .05 * low, -.08 * low])); gr.addColorStop(1, rgb(1 + .06 * low, [-.09 * low, -.02 * low, .16 * low])); g.fillStyle = gr; } else g.fillStyle = rgb(1, [0, 0, 0]);
-    g.fillRect(0, 0, w, hh); g.globalCompositeOperation = 'screen';
+    if (dm) { const q = pxOf(P.x, P.y), cx = (q[0] - camX) / DL_Q, cy = (q[1] - 20 - camY) / DL_Q, R = Math.hypot(w, hh) * .6, b = DMOOD.pulse(dm), gr = g.createRadialGradient(cx, cy, R * .22, cx, cy, R);   // underground the dark closes in from the edges of the view
+      gr.addColorStop(0, rgb(1, [.28 * b, 0, 0])); gr.addColorStop(1, rgb(1 - dm.edge, [.2 * b, 0, 0])); g.fillStyle = gr; }
+    g.fillRect(0, 0, w, hh); if (dm) DMOOD.haze(dm, g, w, hh, camX, camY, DL_Q); g.globalCompositeOperation = 'screen';
     const heads = [], glow = [], here = F.here;
     const pool = (x, y, r, kind, a, flat, up) => { const q = pxOf(x, y), X = q[0] - camX, Y = q[1] - (up || 0) - camY, rx = r * HW * 1.62, ry = rx * (flat || .72); if (X < -rx || Y < -ry || X > LW + rx || Y > LH + ry) return false; g.globalAlpha = clamp(a, 0, 1); g.drawImage(spr(kind), (X - rx) / DL_Q, (Y - ry) / DL_Q, rx * 2 / DL_Q, ry * 2 / DL_Q); return true; };
     const base = clamp(dk * 1.35, 0, 1), eye = nightEye(nightSight()); pool(P.x, P.y, eye.r * .84, 'eye', eye.a * dk * .8, .8, 20);
@@ -184,17 +186,19 @@ const DAYL = (() => {
     }
     for (const s of STATIONS) if (s.camp) { const f = flick('fire', s.x); if (pool(s.x + .5, s.y + .5, 5.5, 'fire', base * f, .72, 8)) { heads.push(s.x + .5, s.y + .5, 14, 'fire', f); glow.push(s.x + .5, s.y + .5, 5.5, 'fire', f); } }
     if (!inDun && L0.dark > .25) for (const d of DOORS) if (d.axis === 'z') pool(d.x + .5, d.y + .5, 2.4, 'window', base * .8, .66, 8); else pool(d.x + .5, d.y + .5, 2.4, 'window', base * .8, .66, 8);
+    if (dm) DMOOD.pools(dm, pool, glow, base);
     for (const l of frameLights(L0.dark, inDun, true)) { if (pool(l[0], l[1], l[2], l[3], base, .8, 20) && l[3] !== 'wisp') heads.push(l[0], l[1], 24, l[3], 1); }
     for (let i = 0; i < panes.length; i += 2) { const p = panes[i], v = panes[i + 1], z = /_z(_b)?$/.test(p.id), up = (p.h || 0) * HPX, wx = p.x + (z ? 0 : .5), wy = p.y + (z ? .5 : 0);
       pool(wx, wy, .8, 'window', base * v, 1.1, 50 + up); if (p.near) pool(wx + (z ? 1.1 : 0), wy + (z ? 0 : 1.1), 1.7, 'window', base * v * (up ? .25 : .55), .62, 0); }
     /* scaled up softly to half size first, then doubled plainly: so soft a map shows no steps, and the big multiply costs half as much */
     if (!hc) { hc = document.createElement('canvas'); hg = hc.getContext('2d', { alpha: false }); } if (hc.width !== w * 2 || hc.height !== hh * 2) { hc.width = w * 2; hc.height = hh * 2; } hg.imageSmoothingEnabled = true; hg.drawImage(mc, 0, 0, w * 2, hh * 2);
+    if (dm) DMOOD.under(dm, ctx, LW, LH, camX, camY);
     ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.imageSmoothingEnabled = false; ctx.drawImage(hc, 0, 0, w * 2, hh * 2, 0, 0, w * DL_Q, hh * DL_Q);
     ctx.restore(); after(LW, LH, camX, camY, md, h, dk, low);
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; const gk = clamp(dk * .62, 0, .5);   // the bloom round each flame: small, so it costs little
     if (dk > .2) for (let i = 0; i < glow.length; i += 5) { const q = pxOf(glow[i], glow[i + 1]), R = glow[i + 2] * HW * .62, X = q[0] - camX, Y = q[1] - 4 - camY; if (X < -R || Y < -R || X > LW + R || Y > LH + R) continue; ctx.globalAlpha = gk * .46 * glow[i + 4]; ctx.drawImage(spr(glow[i + 3]), X - R, Y - R * .6, R * 2, R * 1.2); }   // warm light on the ground itself: grass alone would only turn a brighter green
     for (let i = 0; i < heads.length; i += 5) { const q = pxOf(heads[i], heads[i + 1]), X = q[0] - camX, Y = q[1] - heads[i + 2] - camY, k = heads[i + 3], R = (k === 'fire' ? 46 : k === 'fungus' ? 30 : 34) * heads[i + 4]; if (X < -R || Y < -R || X > LW + R || Y > LH + R) continue; ctx.globalAlpha = gk * heads[i + 4]; ctx.drawImage(spr(k), X - R, Y - R, R * 2, R * 2); }
-    ctx.restore();
+    ctx.restore(); if (dm) DMOOD.over(dm, ctx, LW, LH, camX, camY);
   }
   function after(LW, LH, camX, camY, md, h, dk, low) {
     if (F.dun) return; const wet = typeof WX !== 'undefined' && WX.here && WX.here.kind !== 'cloud';   // rain, fog and snow have their own air (src/weather.js)
