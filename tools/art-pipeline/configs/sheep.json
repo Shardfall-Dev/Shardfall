@@ -115,14 +115,18 @@
    "height_units": 0.668,
    "legs_found": 4,
    "top_joint": "bone_3"
+  },
+  "idle": {
+   "frames": 48,
+   "head": "bone_2"
   }
  },
  "actions": [
   {
    "name": "Idle",
    "action": "Idle",
-   "frames": 6,
-   "fps": 6
+   "frames": 8,
+   "fps": 4
   },
   {
    "name": "Walk",

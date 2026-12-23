@@ -120,14 +120,19 @@
    "roll_deg": 88,
    "tuck_deg": 28,
    "droop_deg": 22
+  },
+  "idle": {
+   "frames": 48,
+   "head": "bone_6",
+   "neck": "bone_5"
   }
  },
  "actions": [
   {
    "name": "Idle",
    "action": "Idle",
-   "frames": 6,
-   "fps": 6
+   "frames": 8,
+   "fps": 4
   },
   {
    "name": "Walk",
