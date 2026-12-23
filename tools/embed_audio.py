@@ -48,7 +48,7 @@ def analyse(path):
 
 def music(root):
     out = {}
-    for ver in ('v1.0.0', 'v1.1.0'):
+    for ver in ('v2.0.0',):   # the whole score again under the same ids; v1.0.0 and v1.1.0 stay as archives (marketing tools read them)
         sdir = os.path.join(root, '..', 'music', ver)
         if not os.path.isfile(os.path.join(sdir, 'soundtrack.json')):
             continue

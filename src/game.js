@@ -228,13 +228,13 @@ const DELIVERED = { direct: 1, delayed_hit: 1, conditional_hit: 1, poison: 1, sh
 const spellSnd = (sp, at) => { sndAt(SPELL_SND[sp.id] || EFFECT_SND[sp.effect] || 'magic.release', at, { key: 'spell' }); try { VFX.land(sp, at); } catch (e) { } };   // the sound, and the spell's own look where it lands (src/spellfx.js)
 /* a spell that travels sounds as it leaves the hand: the ball of fire roars off, everything else keeps the soft release */
 const launchSnd = sp => sp && sp.id === 'magery.18' ? 'magic.fireball.fly' : 'magic.release';
-/* soundtrack by area (assets/music/v1.0.0): the town, the shore, the open road, the marsh, the ruins.
+/* soundtrack by area (assets/music/v2.0.0): the town, the shore, the open road, the marsh, the ruins.
    A new area's track starts after a few seconds there, so walking along a border does not flip it back and forth. */
 const ZONE_MUSIC = { quay: '01-saltmarsh-home', homes: '01-saltmarsh-home', beacon: '02-lanterns-on-the-quay', safe: '05-beyond-the-tidegate', roads: '05-beyond-the-tidegate', cross: '05-beyond-the-tidegate', pine: '05-beyond-the-tidegate',
   ford: '03-mist-on-the-causeway', silt: '03-mist-on-the-causeway', ashfen: '03-mist-on-the-causeway', camp: '03-mist-on-the-causeway', wreck: '03-mist-on-the-causeway',
   bell: '04-the-empty-watch', bell1: '04-the-empty-watch', bell2: '04-the-empty-watch', bell3: '04-the-empty-watch' };
 Object.assign(ZONE_MUSIC, ANN_ZONE_MUSIC); ZONE_MUSIC.cem_quay = '04-the-empty-watch';
-/* the second score (assets/music/v1.1.0, "s2-" ids): an area asks for a short playlist by place and hour; each cue plays through once,
+/* the second score ("s2-" ids): an area asks for a short playlist by place and hour; each cue plays through once,
    then another from the list (never the same one twice running) takes over with the usual crossfade. Missing cues fall back to ZONE_MUSIC. */
 const SCORE_WYRM = ['s2-boss'], SCORE_DUNGEON = ['s2-dungeon', '04-the-empty-watch'];
 const CITY_THEME = { abeerdoom: 's2-city-abeerdoom', mynoc: 's2-city-mynoc', mine: 's2-city-mynoc', vespar: 's2-city-vespar', skara: 's2-city-brackenwold', skaraland: 's2-city-brackenwold', moonglen: 's2-city-moonglen' };

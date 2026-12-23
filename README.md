@@ -4,6 +4,12 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — The whole soundtrack, written again in one style
+
+- **25 new cues** for every place that had music: the towns by day and night, the five cities, the court, the inns, the roads, the wilds, the sea, the dungeons, Wyrmhold and the fights. Recorders, flutes, harps, fiddles, horns and hand drums, played by recorded instruments. All melodies are original.
+- **Same places, same rules:** where and when each cue plays did not change, and a cue is still downloaded only when a place first asks for it (about 1.3 MB). All of them together are 34 MB against 33 MB before.
+- 0 Ludo credits. Scores and render script in `tools/music/`, masters in `assets/music/v2.0.0/` (sources and licences in its README); v1.0.0 and v1.1.0 stay as archives. Tests: `tests/check-build.py`, `tests/ambience-smoke/run.py`, `tests/sfx-smoke/run.py`.
+
 ## vNEXT — Moving water on every coast, river and lake
 
 - **New water:** surf runs up the beaches and leaves the sand wet, breakers roll in behind it, the shallows lighten and the wind draws lines on the open sea. Rivers, moats and ponds only lap. It replaces the shore foam below. Drawing only: no rule, save or server message changes.
