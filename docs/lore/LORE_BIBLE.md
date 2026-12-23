@@ -979,5 +979,8 @@ For S3-2 to S3-5 and every later lore text.
 **[P]** names this file adds: the Old Workings; the Free Age (heralds: the Toll Years); the Crowning; the Long Peace; the Long Winter
 (from the song); the Winter Levy; the Swearing; the Greymantles; the drowned captain; the Ashfen code.
 
+**[P]** names the story *The Winter Ledger* adds (`docs/lore/THE_WINTER_LEDGER.md`): Eustace Hewett, under-clerk of the Exchange;
+Padrig Hewett, his brother; the second weighing.
+
 **Never print**: any classic-UO realm, city, dungeon, faction, lord or virtue name; Brackenwold's former name; the `theme` values
 in `FRONT_SITES`; "Felucca" or "Trammel" (say "there is no second, safe copy of the world").
