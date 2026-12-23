@@ -14,4 +14,5 @@ export NODE_PATH="${NODE_PATH:-$(npm root -g)}"
 [ -n "$SKIP_SHOOT" ] || node "$HERE/shoot.js" "$EP" --work "$WORK"
 python3 -I "$HERE/narrate.py" "$EP" "$WORK"
 python3 -I "$HERE/compose.py" "$EP" "$WORK" "$OUT" ${SITE:+--site "$SITE"}
+[ ! -f "$OUT/$SLUG"_9x16.mp4 ] || python3 -I "$HERE/check_safe.py" "$OUT/$SLUG"_9x16.mp4   # fails the render when anything leaves the platform safe zone
 echo "ready for approval: $OUT"

@@ -94,7 +94,7 @@ RETURN, IN THIS ORDER
 3. One painting prompt and one motion prompt per cinematic shot.
 4. The gameplay shots to film: place, characters, outfits, action, camera distance.
 5. A caption of at most two lines ending in a question people will argue about, plus
-   four hashtags.
+   four hashtags. No web address in the caption: write "Link in bio".
 6. A second version of the first three seconds, for testing.
 
 CHECK BEFORE YOU HAND IT OVER. Rewrite if any answer is no.
@@ -116,7 +116,7 @@ people: film them with our own characters on a test server and label them as sta
 | # | Hook | Opening picture | Gameplay proof | The turn | Caption question |
 |---|---|---|---|---|---|
 | 1 | He killed you on Tuesday. On Wednesday he sold you your own sword. | A scarred trader slides a sword across a stall | Ambush on the road, the body looted, the same sword offered | You pay. Then you follow him out of town. | Buy it back, or take it back? |
-| 2 | You closed the game. Your character is still standing there. | A lone traveller, eyes shut, upright in a black forest. Something breathes behind him. | A character left in the wild for five minutes while a red name walks closer | The one who paid for an inn room wakes up rich. | Where do you log out? |
+| 2 | You closed the game. Your character is still standing there. | A lone traveller, eyes shut, upright in a black forest. Something breathes behind him. | A character left in the wild for five minutes while a red name walks closer | The one who slept at an inn is safe. | Where do you log out? |
 | 3 | One of these people just robbed you. Find him. | A crowded market, straight into gameplay. Your purse is already open. | Eight people in the square, one hand moves | The thief is shown for half a second, then it loops. | Did you see him the first time? |
 | 4 | Everything you own is on the ground. You have twelve minutes. | A ghost looks down at its own body and full pack | The ghost runs for a healer while the clock runs and a stranger finds the body | You arrive. The body is there. The pack is empty. | What would you save first? |
 | 5 | You can kill anyone in this game. Here is the bill. | A knight wipes his blade. Behind him every window in the street goes dark. | A name turns from blue to grey to red, guards turn, a bounty goes up | The hunter who takes the bounty is the victim. | Worth it? |
@@ -125,6 +125,11 @@ people: film them with our own characters on a test server and label them as sta
 | 8 | Your best friend just swore to the other side. | Two hands let go. One wears blue and gold, the other red and black. | The Crown's Oath and the Scarlet Pact meet at a town standard | He hesitates. You don't. | Oath or Pact? |
 | 9 | Everyone down here says the same thing: he does not sleep. | A drowned bell chamber. A huge back, turned to us. A chain moves. | Three levels down the Sunken Bell to the Bellkeeper | He turns round. Cut. | How far down would you go? |
 | 10 | You were fourteen. Someone stole everything you had. You loved it. | A teenager's face lit by an old monitor, the game reflected in their eyes | The same road and the same ambush, today, in a browser | "You've been looking for this ever since." | What did you lose, and who took it? |
+
+## Captions (owner, 2026-12-23)
+
+No web address in any caption or description, on any platform; write "Link in bio". The end card in the video keeps
+"Visit anniabreen.com".
 
 ## Animated paintings (owner, 2026-12-23)
 
