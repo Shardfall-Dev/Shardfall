@@ -4,6 +4,12 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Less drawing work on phones
+
+- The same picture for less work: dungeon floors are kept instead of drawn tile by tile every frame, moving water is made only where water is in view, names and your own character are drawn once and copied, the night light costs less.
+- **Options > Detail** (Auto, Full, Low). Auto: when a phone cannot keep up, it draws names a little softer, then drops the mist, then the long shadows. You see just as much of the world. Computers and the Steam Deck keep full sharpness.
+- `src/detail.js`; numbers and method: `docs/qa/PHONE_PERF_PASS.md`. Test: `tests/perf/fps-smoke.py`. Not measured on a real phone.
+
 ## vNEXT — Fuller town streets and markets
 
 Market goods beside the stalls, carts, barrels, fish racks and nets, washing lines, gardens, flower boxes, banners and a few street lamps. Each town has its own: cloth and banners in Abeerdoom, ore and tools in Mynoc, fish and rope in Vespar, hides and targets in Brackenwold, herbs in Moonglen. Pictures only: nothing blocks, and `?streets=old` shows the old streets. See `docs/art/STREET_KIT_V1.md`.
