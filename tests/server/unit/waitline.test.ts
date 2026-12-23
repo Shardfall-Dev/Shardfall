@@ -1,7 +1,7 @@
 /* The waiting line of a full realm (server/src/realtime/waitline.ts): order, held places, wasted turns, cost. The clock is the test's. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { WaitLine, GRANT_MS, MAX_TRIES, askEvery } from '../../../server/src/realtime/waitline';
+import { WaitLine, GRANT_MS, MAX_TRIES, WASTE_MS, askEvery } from '../../../server/src/realtime/waitline';
 
 const room = () => true;
 function line(max = 100, hold = 180_000) { const k = { t: 1e12 }; const l = new WaitLine(max, hold, () => k.t); return { k, l, add: (id: string, ip = id) => l.join(id, 's-' + id, ip)! }; }
@@ -27,14 +27,26 @@ test('one gone quiet is passed over, keeps its place, and loses it after the hol
   assert.notEqual(add('a'), a); assert.equal(place(l.ask(add('a'), 0, room)), 2, 'at the end now');
 });
 
-test('a turn not used goes on, and after a few the account is at the end', () => {
-  const { k, l, add } = line(); const a = add('a'), b = add('b');
-  for (let i = 0; i < MAX_TRIES; i++) {
-    l.ask(b, 0, room); assert.equal(place(l.ask(a, 1, room)), 'go'); assert.equal(place(l.ask(b, 1, room)), 2);
-    if (i === 1) { l.opened('a'); l.closed('a'); } else k.t += GRANT_MS + 1;   // the page never comes, or its socket never says who it is
+test('a turn not used goes on; from then on no place is kept for the account, and in the end it is last', () => {
+  const { k, l, add } = line(); let a = add('a'); const b = add('b'), c = add('c');
+  l.ask(b, 0, room); l.ask(c, 0, room); assert.equal(place(l.ask(a, 1, room)), 'go'); assert.equal(place(l.ask(b, 1, room)), 2, 'kept for a');
+  k.t += GRANT_MS + 1; l.ask(b, 0, room); assert.equal(place(l.ask(a, 1, room)), 'go', 'a place is free as it asks: it may come');
+  assert.equal(l.may('a', 1), true); assert.equal(place(l.ask(b, 1, room)), 'go', 'but none is kept for it'); assert.equal(l.may('a', 1), false, 'the place is b\'s now'); assert.equal(place(l.ask(a, 1, room)), 1);
+  l.opened('b'); l.entered('b'); l.leave(a); a = add('a'); assert.equal(place(l.ask(c, 1, room)), 'go'); l.snatched('c'); l.ask(c, 0, room); assert.equal(place(l.ask(a, 2, room)), 'go');
+  assert.equal(place(l.ask(c, 1, room)), 'go', 'remembered through leaving and joining'); l.snatched('c');
+  for (let i = 1; i < MAX_TRIES; i++) { l.ask(a, 9, room); l.opened('a'); l.closed('a'); } add('d'); assert.equal(l.ask(a, 0, room) && place(l.ask(a, 0, room)), 2); assert.ok(l.stats().toEnd >= 1);
+  l.opened('a'); l.closed('a'); assert.equal(place(l.ask(a, 0, room)), 3, 'every further one: to the end');
+  for (let i = 0; i <= WASTE_MS / 60_000; i++) { k.t += 60_000; l.ask(a, 0, room); } const e = add('e'); assert.equal(place(l.ask(a, 1, room)), 'go'); assert.equal(place(l.ask(e, 1, room)), 2, 'forgotten after an hour');
+});
+
+test('fifty accounts that take turns and never come do not keep an honest player waiting (review WL-01)', () => {
+  const { k, l, add } = line(); const bad = Array.from({ length: 50 }, (_, i) => 'bad' + i), t = new Map(bad.map(x => [x, add(x)])); const waited: number[] = [];
+  for (let round = 0; round < 2; round++) {
+    const h = add('honest' + round), from = k.t; let inside = false;
+    while (!inside && k.t - from < 3_600_000) { k.t += 4000; for (const x of bad) if (!l.ask(t.get(x)!, 1, room)) t.set(x, add(x)); inside = place(l.ask(h, 1, room)) === 'go'; }
+    waited.push((k.t - from) / 60_000); l.opened('honest' + round); l.entered('honest' + round); for (let i = 0; i < 300; i++) { k.t += 4000; for (const x of bad) l.ask(t.get(x)!, 1, room); }
   }
-  assert.equal(place(l.ask(b, 1, room)), 'go'); assert.equal(place(l.ask(a, 0, room)), 2); assert.equal(l.stats().toEnd, 1);
-  l.snatched('b'); assert.equal(place(l.ask(b, 0, room)), 1, 'a turn a returning player took costs nothing');
+  assert.ok(waited[0] < 12, waited[0] + ' minutes'); assert.ok(waited[1] < 1, waited[1] + ' minutes for one who comes later');
 });
 
 test('an address without room does not hold up the rest; a full line; leaving and signing out', () => {
