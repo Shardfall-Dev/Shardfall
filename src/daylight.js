@@ -123,10 +123,19 @@ const DAYL = (() => {
     g.restore();
   }
   /* somebody's shadow: the small dark patch under the feet, as always, and by sun or moon the long soft one beside it */
+  /* the three soft ellipses are drawn once for each size and hour and copied: everybody in view has them, every frame */
+  const SH = new Map();
   function shadow(g, x, y, big) {
-    g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(x + 1, y, 13 * big, 6 * big, 0, 0, 7); g.fill(); if (G.off > 1 || F.simple || F.dun || F.sh < .05) return;
-    const L = 17 * big * F.len, dx = (F.sx - F.sy) * L, dy = (F.sx + F.sy) * L / 2, a = Math.atan2(dy, dx), n = Math.hypot(dx, dy);
-    g.fillStyle = `rgba(14,18,44,${(.15 * F.sh).toFixed(3)})`; g.beginPath(); g.ellipse(x + dx * .8, y + dy * .8, n * .95 + 6 * big, 5.5 * big, a, 0, 7); g.fill(); g.beginPath(); g.ellipse(x + dx * .7, y + dy * .7, n * .75 + 4 * big, 4 * big, a, 0, 7); g.fill();
+    const long = !(G.off > 1 || F.simple || F.dun || F.sh < .05), L = 17 * big * F.len, dx = long ? Math.round((F.sx - F.sy) * L * 2) / 2 : 0, dy = long ? Math.round((F.sx + F.sy) * L) / 2 : 0, sh = long ? Math.round(F.sh * 50) / 50 : 0;
+    const k = big + '|' + dx + '|' + dy + '|' + sh; let c = SH.get(k);
+    if (!c) { if (SH.size > 80) SH.clear(); const n = Math.hypot(dx, dy) || 1, R = n * .95 + 6 * big, cs = dx / n, sn = dy / n, hx = long ? Math.hypot(R * cs, 5.5 * big * sn) : 0, hy = long ? Math.hypot(R * sn, 5.5 * big * cs) : 0, far = (h, d, m) => Math.ceil(Math.max(m, h + d * .8)) + 2;
+      c = document.createElement('canvas'); c.ox = far(hx, -dx, 13 * big); c.oy = far(hy, -dy, 6 * big); c.width = c.ox + far(hx, dx, 13 * big + 1); c.height = c.oy + far(hy, dy, 6 * big); shadowNew(c.getContext('2d'), c.ox, c.oy, big, long, dx, dy, sh); SH.set(k, c); }
+    npDraw.call(g, c, Math.round(x) - c.ox, Math.round(y) - c.oy);   // npDraw: a shadow is not part of a body's height for its name
+  }
+  function shadowNew(g, x, y, big, long, dx, dy, sh) {
+    g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(x + 1, y, 13 * big, 6 * big, 0, 0, 7); g.fill(); if (!long) return;
+    const a = Math.atan2(dy, dx), n = Math.hypot(dx, dy);
+    g.fillStyle = `rgba(14,18,44,${(.15 * sh).toFixed(3)})`; g.beginPath(); g.ellipse(x + dx * .8, y + dy * .8, n * .95 + 6 * big, 5.5 * big, a, 0, 7); g.fill(); g.beginPath(); g.ellipse(x + dx * .7, y + dy * .7, n * .75 + 4 * big, 4 * big, a, 0, 7); g.fill();
   }
 
   /* ---- morning mist: one soft tile that repeats, laid on the world and drifting with the air ---- */
