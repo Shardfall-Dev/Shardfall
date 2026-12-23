@@ -147,6 +147,33 @@ export const STEP_RULES: Record<string, Rule> = {
   'ML1.0': e => e.type === 'cast' ? 1 : 0,   // The Lamps of Moonglen (Magister Orrin)
   'ML1.1': e => e.type === 'talk' && e.npc.startsWith('Astronomer Iska') ? 1 : 0,
   'FT1.0': e => e.type === 'kill' && e.mon === 'footpad' ? 1 : 0,   // Footpads in the Outer Fields (Roderic Hale)
+  /* Road quests, batch 7 (game.js GQD BN1..DW1) */
+  'BN1.0': e => e.type === 'voyage' && e.kind === 'ferry' ? 1 : 0,   // The Rope Across the Strait (Maeve)
+  'BN1.1': e => e.type === 'talk' && e.npc.startsWith('Dorn') ? 1 : 0,
+  'BN2.0': e => e.type === 'kill' && (e.mon === 'grey_wolf' || e.mon === 'timber_wolf' || e.mon === 'dire_wolf') ? 1 : e.type === 'tame' && (e.mon === 'grey_wolf' || e.mon === 'timber_wolf' || e.mon === 'dire_wolf') ? 3 : 0,   // Wolves Past the Fields: three killed, or one tamed
+  'BN3.0': e => e.type === 'talk' && e.npc.startsWith('Sister Moira') ? 1 : 0,   // Rowan’s Winter Shelf
+  'BN3.1': e => e.type === 'make' && e.out === 'draught_lesser' ? e.qty : 0,
+  'BN4.0': e => e.type === 'talk' && (e.npc.startsWith('Old Cray') || e.npc.startsWith('Adda')) ? 1 : 0,   // The Mule Called Turnip
+  'BN4.1': e => e.type === 'talk' && (e.npc.startsWith('Wat,') || e.npc.startsWith('Bess Kettleby')) ? 1 : 0,
+  'MO1.0': e => e.type === 'make' && e.out === 'map_local' ? 1 : 0,   // The Tide That Keeps Its Own Time
+  'MO1.1': e => e.type === 'camp' && e.op === 'made' ? 1 : 0,
+  'MO1.2': e => e.type === 'talk' && e.npc.startsWith('Archivist Venn') ? 1 : 0,
+  'MO2.0': e => e.type === 'hide' || (e.type === 'kill' && (e.mon === 'harpy' || e.mon === 'stone_harpy')) ? 1 : 0,   // Wings Over the Marsh Path
+  'MO3.0': e => e.type === 'harvest' && e.skill === 'fishing' ? e.qty : 0,   // Fish Night at the College
+  'VS4.0': e => (e.type === 'party' && e.op === 'join') || (e.type === 'board' && e.op === 'pin') ? 1 : 0,   // Nobody Walks Alone
+  'VS4.1': e => e.type === 'escort' && e.op === 'take' ? 1 : 0,
+  'VS4.2': e => e.type === 'escort' && e.op === 'done' ? 1 : 0,
+  'DB1.0': e => e.type === 'kill' ? (e.mon === 'captain' ? 2 : e.mon === 'sentinel' ? 1 : 0) : 0,   // The dungeon stories: DB1 Sunken Bell
+  'DL1.0': e => e.type === 'kill' && e.mon === 'mummy' ? 1 : 0,   // Liar’s Keep
+  'DL1.1': e => e.type === 'talk' && e.npc.startsWith('Astronomer Iska') ? 1 : 0,
+  'DH1.0': e => e.type === 'kill' && e.mon === 'earth_elemental' ? 1 : 0,   // Hollowdeep
+  'DH1.1': e => e.type === 'talk' && e.npc.startsWith('Tollin') ? 1 : 0,
+  'DG1.0': e => e.type === 'kill' ? (e.mon === 'giant_serpent' ? 2 : e.mon === 'alligator' ? 1 : 0) : 0,   // Gilt Maw
+  'DG1.1': e => e.type === 'trade' && e.op === 'deposit' && (e.gold ?? 0) > 0 ? 1 : 0,
+  'DS1.0': e => e.type === 'kill' ? (e.mon === 'grave_knight' ? 2 : e.mon === 'pale_wraith' ? 1 : 0) : 0,   // Sorrowstone
+  'DS1.1': e => e.type === 'talk' && e.npc.startsWith('Brother Cael') ? 1 : 0,
+  'DW1.0': e => e.type === 'kill' && e.mon.startsWith('tithe_') ? 1 : 0,   // Wyrmhold
+  'DW1.1': e => e.type === 'bandage' && e.kind === 'heal' ? 1 : 0,
   /* MP-05-10c: A Light for the Quay (game.js questCrabKilled: the beacon's crab down by any blow or spell of the character's own;
      useBeacon: the beacon lit) */
   'LQ1.0': e => e.type === 'kill' && e.mon === 'wreckcrab' && e.practice === 'crab' ? 1 : 0,

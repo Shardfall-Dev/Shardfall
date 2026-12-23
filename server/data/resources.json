@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.328",
+ "build": "0.329",
  "world": "e856847b",
  "W": 2620,
  "H": 1520,
@@ -1771,6 +1771,133 @@
     ]
    },
    {
+    "id": "BN1",
+    "n": "The Rope Across the Strait",
+    "npc": "innkeeper",
+    "town": "skara",
+    "giver": "Maeve",
+    "skill": "tactics",
+    "min": 0,
+    "after": null,
+    "season": null,
+    "grant": [
+     {
+      "id": "knife",
+      "qty": 1,
+      "ifNone": true
+     }
+    ],
+    "reward": {
+     "gold": 40,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 1
+     },
+     {
+      "need": 1
+     },
+     {
+      "deliver": {
+       "id": "sinew",
+       "n": 4
+      }
+     }
+    ]
+   },
+   {
+    "id": "BN2",
+    "n": "Wolves Past the Fields",
+    "npc": "ranger",
+    "town": "skaraland",
+    "giver": "Ranger-captain Hale",
+    "skill": "tactics",
+    "min": 20,
+    "after": null,
+    "season": null,
+    "grant": [],
+    "reward": {
+     "gold": 40,
+     "items": [
+      {
+       "id": "arrow",
+       "qty": 20
+      }
+     ]
+    },
+    "steps": [
+     {
+      "need": 3
+     }
+    ]
+   },
+   {
+    "id": "BN3",
+    "n": "Rowan\u2019s Winter Shelf",
+    "npc": "healer",
+    "town": "skara",
+    "giver": "Old Rowan",
+    "skill": "alchemy",
+    "min": 0,
+    "after": null,
+    "season": null,
+    "grant": [
+     {
+      "id": "vial",
+      "qty": 2,
+      "ifNone": true
+     }
+    ],
+    "reward": {
+     "gold": 35,
+     "items": [
+      {
+       "id": "bandage",
+       "qty": 5
+      }
+     ]
+    },
+    "steps": [
+     {
+      "need": 1
+     },
+     {
+      "need": 2
+     },
+     {
+      "deliver": {
+       "id": "draught_lesser",
+       "n": 2
+      }
+     }
+    ]
+   },
+   {
+    "id": "BN4",
+    "n": "The Mule Called Turnip",
+    "npc": "stable",
+    "town": "skaraland",
+    "giver": "Dorn",
+    "skill": "tracking",
+    "min": 0,
+    "after": null,
+    "season": null,
+    "grant": [],
+    "reward": {
+     "gold": 30,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 1
+     },
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
     "id": "BR1",
     "n": "Arrows for the Wardens",
     "npc": "fletcher",
@@ -1950,6 +2077,177 @@
     "steps": [
      {
       "need": 1
+     }
+    ]
+   },
+   {
+    "id": "DB1",
+    "n": "The Bell Under the Boats",
+    "npc": "innkeeper",
+    "town": "abeerdoom",
+    "giver": "Salt Hanna",
+    "skill": "tactics",
+    "min": 40,
+    "after": null,
+    "season": null,
+    "grant": [],
+    "reward": {
+     "gold": 40,
+     "items": [
+      {
+       "id": "bandage",
+       "qty": 5
+      }
+     ]
+    },
+    "steps": [
+     {
+      "need": 2
+     }
+    ]
+   },
+   {
+    "id": "DG1",
+    "n": "Count What You Take",
+    "npc": "banker",
+    "town": "vespar",
+    "giver": "Quill",
+    "skill": "tactics",
+    "min": 65,
+    "after": null,
+    "season": null,
+    "grant": [],
+    "reward": {
+     "gold": 45,
+     "items": [
+      {
+       "id": "bandage",
+       "qty": 5
+      }
+     ]
+    },
+    "steps": [
+     {
+      "need": 4
+     },
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
+    "id": "DH1",
+    "n": "The Lantern That Came Back",
+    "npc": "healer",
+    "town": "mynoc",
+    "giver": "Sister Ewe",
+    "skill": "tactics",
+    "min": 55,
+    "after": null,
+    "season": null,
+    "grant": [],
+    "reward": {
+     "gold": 45,
+     "items": [
+      {
+       "id": "bandage",
+       "qty": 5
+      }
+     ]
+    },
+    "steps": [
+     {
+      "need": 2
+     },
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
+    "id": "DL1",
+    "n": "Mind the Mirrors",
+    "npc": "scholar",
+    "town": "moonglen",
+    "giver": "Archivist Venn",
+    "skill": "tactics",
+    "min": 45,
+    "after": null,
+    "season": null,
+    "grant": [],
+    "reward": {
+     "gold": 40,
+     "items": [
+      {
+       "id": "bandage",
+       "qty": 5
+      }
+     ]
+    },
+    "steps": [
+     {
+      "need": 3
+     },
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
+    "id": "DS1",
+    "n": "Names in the Keeper\u2019s Book",
+    "npc": "healer",
+    "town": "abeerdoom",
+    "giver": "Sister Ilse",
+    "skill": "tactics",
+    "min": 70,
+    "after": null,
+    "season": null,
+    "grant": [],
+    "reward": {
+     "gold": 45,
+     "items": [
+      {
+       "id": "bandage",
+       "qty": 10
+      }
+     ]
+    },
+    "steps": [
+     {
+      "need": 3
+     },
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
+    "id": "DW1",
+    "n": "Those Who Asked for Bread",
+    "npc": "healer",
+    "town": "moonglen",
+    "giver": "Sister Moira",
+    "skill": "tactics",
+    "min": 80,
+    "after": null,
+    "season": null,
+    "grant": [],
+    "reward": {
+     "gold": 45,
+     "items": [
+      {
+       "id": "bandage",
+       "qty": 10
+      }
+     ]
+    },
+    "steps": [
+     {
+      "need": 3
+     },
+     {
+      "need": 3
      }
     ]
    },
@@ -2470,6 +2768,109 @@
     ]
    },
    {
+    "id": "MO1",
+    "n": "The Tide That Keeps Its Own Time",
+    "npc": "scholar",
+    "town": "moonglen",
+    "giver": "Astronomer Iska",
+    "skill": "cartography",
+    "min": 0,
+    "after": null,
+    "season": null,
+    "grant": [
+     {
+      "id": "mappen",
+      "qty": 1,
+      "ifNone": true
+     },
+     {
+      "id": "blankmap",
+      "qty": 1,
+      "ifNone": true
+     }
+    ],
+    "reward": {
+     "gold": 35,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 1
+     },
+     {
+      "need": 1
+     },
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
+    "id": "MO2",
+    "n": "Wings Over the Marsh Path",
+    "npc": "reagents",
+    "town": "moonglen",
+    "giver": "Nettle",
+    "skill": "tactics",
+    "min": 0,
+    "after": null,
+    "season": null,
+    "grant": [],
+    "reward": {
+     "gold": 40,
+     "items": [
+      {
+       "id": "bandage",
+       "qty": 5
+      }
+     ]
+    },
+    "steps": [
+     {
+      "need": 3
+     },
+     {
+      "deliver": {
+       "id": "marshroot",
+       "n": 4
+      }
+     }
+    ]
+   },
+   {
+    "id": "MO3",
+    "n": "Fish Night at the College",
+    "npc": "innkeeper",
+    "town": "moonglen",
+    "giver": "Pell",
+    "skill": "fishing",
+    "min": 0,
+    "after": null,
+    "season": null,
+    "grant": [
+     {
+      "id": "rod",
+      "qty": 1,
+      "ifNone": true
+     }
+    ],
+    "reward": {
+     "gold": 35,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 4
+     },
+     {
+      "deliver": {
+       "id": "cookedfish",
+       "n": 4
+      }
+     }
+    ]
+   },
+   {
     "id": "MY1",
     "n": "Ore for the Forge",
     "npc": "smith",
@@ -2905,6 +3306,33 @@
     "steps": [
      {
       "need": 4
+     }
+    ]
+   },
+   {
+    "id": "VS4",
+    "n": "Nobody Walks Alone",
+    "npc": "provisioner",
+    "town": "vespar",
+    "giver": "Adda",
+    "skill": "tactics",
+    "min": 0,
+    "after": null,
+    "season": null,
+    "grant": [],
+    "reward": {
+     "gold": 35,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 1
+     },
+     {
+      "need": 1
+     },
+     {
+      "need": 1
      }
     ]
    },

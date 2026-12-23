@@ -4,6 +4,16 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Road quests: Brackenwold, Moonglen, Vespar and the six dungeons
+
+Fourteen new quests for players past their first hours, with today's quest rules only (offline and online alike). Gold is 30 to 45 and each quest is once per character.
+
+- **Brackenwold:** The Rope Across the Strait (Maeve), Wolves Past the Fields (Ranger-captain Hale: kill three or tame one), Rowan's Winter Shelf (Old Rowan), The Mule Called Turnip (Dorn).
+- **Moonglen:** The Tide That Keeps Its Own Time (Astronomer Iska), Wings Over the Marsh Path (Nettle: harpies, or hiding), Fish Night at the College (Pell).
+- **Vespar:** Nobody Walks Alone (Adda: a party or a notice, then an escort).
+- **The dungeons:** The Bell Under the Boats (Salt Hanna), Mind the Mirrors (Archivist Venn), The Lantern That Came Back (Sister Ewe), Count What You Take (Quill), Names in the Keeper's Book (Sister Ilse), Those Who Asked for Bread (Sister Moira).
+- Tests: `tests/server/road-quests.test.ts` (each one from the giver to the payment on a real server), `tests/abeerdoom-smoke/run.py` block 10i.
+
 ## vNEXT — Practice creatures give nothing, and the bank lesson wants real gold
 
 From Codex's gameplay QA of v0.328 (2026-12-23), offline and online alike.

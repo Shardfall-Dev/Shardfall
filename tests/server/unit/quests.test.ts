@@ -54,11 +54,11 @@ const q = (a: Actor, id: string) => a.ch.quests[id];
 const ask = (w: World, a: Actor, k: any, quest: string, act: string) => w.counter(a.characterId, { op: 'quest', at: k.nid, quest, act });
 
 test('the build’s quests are all known here: every step has its rule, every giver keeps a post, the places are in the world', () => {
-  assert.deepEqual(B.D.quests.map(d => d.id), ['BD1', 'BK1', 'BR1', 'BW1', 'CF1', 'CG1', 'CK1', 'CR1', 'ED1', 'ES1', 'FI1', 'FP1', 'FS1', 'FT1', 'GD1', 'HD1', 'HL1', 'HS1', 'HW1', 'HW2', 'HW3', 'LS1', 'LW1', 'M1', 'MG1', 'ML1', 'MY1', 'MY2', 'MY3', 'NB1', 'NT1', 'PT1', 'RD1', 'RP1', 'S1', 'ST1', 'TJ1', 'TM1', 'TM2', 'VD1', 'VS1', 'VS2', 'VS3', 'VY1', 'WM1', 'LQ1']);
+  assert.deepEqual(B.D.quests.map(d => d.id), ['BD1', 'BK1', 'BN1', 'BN2', 'BN3', 'BN4', 'BR1', 'BW1', 'CF1', 'CG1', 'CK1', 'CR1', 'DB1', 'DG1', 'DH1', 'DL1', 'DS1', 'DW1', 'ED1', 'ES1', 'FI1', 'FP1', 'FS1', 'FT1', 'GD1', 'HD1', 'HL1', 'HS1', 'HW1', 'HW2', 'HW3', 'LS1', 'LW1', 'M1', 'MG1', 'ML1', 'MO1', 'MO2', 'MO3', 'MY1', 'MY2', 'MY3', 'NB1', 'NT1', 'PT1', 'RD1', 'RP1', 'S1', 'ST1', 'TJ1', 'TM1', 'TM2', 'VD1', 'VS1', 'VS2', 'VS3', 'VS4', 'VY1', 'WM1', 'LQ1']);
   assert.deepEqual(unknownSteps(B), [], 'a step the server does not know');
   for (const d of B.D.quests) assert.ok(ECO.posts.some(p => p.role === d.npc && p.town === d.town && (!d.giver || p.name.startsWith(d.giver))), d.id + ': its giver keeps a post online');
   assert.deepEqual(questsAt(B, ECO.posts.find(p => p.name.startsWith('Sergeant-at-arms Roderic Hale'))!), ['BW1', 'CG1', 'FT1', 'LW1', 'PT1', 'WM1']);
-  assert.deepEqual(questsAt(B, ECO.posts.find(p => p.name.startsWith('Ranger-captain Hale'))!), [], 'the ranger-captain is another Hale');
+  assert.deepEqual(questsAt(B, ECO.posts.find(p => p.name.startsWith('Ranger-captain Hale'))!), ['BN2'], 'the ranger-captain is another Hale, with his own work');
   assert.ok(inMine(B, 591, 845) || inMine(B, 592, 816), 'the King\'s Mine'); assert.equal(inMine(B, 100, 100), false);
   assert.ok(isAnvil(B, 567, 853)); assert.equal(isAnvil(B, 28, 1430), false, 'a Quay anvil is not Abeerdoom\'s');
   for (const pr of B.D.practice) assert.ok(DATA.spawners.some(s => s.key === 'tut:' + pr.key && s.max === 0 && s.type === pr.type), pr.key + ': its spawner never fills by itself');

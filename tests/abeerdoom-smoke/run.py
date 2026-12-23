@@ -573,6 +573,35 @@ with sync_playwright() as p:
   check(t['my3'] == 'done' and t['tm2n'] in ([], [0]) and t['tm2'] == 'done', 'Supper for the Shift and A Horse of Your Own: cooked meat, a horse (not a hare)', t)
   check(all(t[k] == 'done' for k in ('rd1', 'vs1', 'vs2', 'vs3', 'br1', 'ml1')), 'Saddle Up, Word for Moonglen, Cloth for the Wounded, The Drowned Dead, Arrows for the Wardens, The Lamps of Moonglen', t)
   check(t['ft1a'] == 'none' and t['ft1n'] in ([], [0]) and t['ft1'] == 'done', 'Footpads in the Outer Fields: after The Cemetery Gate; only footpads count', t)
+  # 10i. Road quests, batch 7: Brackenwold, Moonglen, Vespar, the six dungeons. Taken and paid at the giver by the page's own panel
+  # actions; kills are real blows (damageMon) and talks the game's own talk(); the other steps are fed as their events (the real
+  # server drives every one of them in tests/server/road-quests.test.ts)
+  r = run(pg, """P.pack.items.length = 0; for (const k of ['tactics', 'alchemy', 'fishing', 'cartography', 'tracking']) P.skills[k].v = Math.max(P.skills[k].v, 1000);
+    const near = n => { const e = npcNamed(n); if (!e) { out.missing = (out.missing || []).concat(n); return null; } tp(e.x, e.y + 1.5); for (let i = 0; i < 40; i++) S.update(.05); tp(e.x, e.y + 1.5); P.talkTo = e; return e; };   // the ticks wake a townsperson who was out of view
+    const Q = S.questEvent, give = (id, n) => { for (let i = 0; i < (S.SF.ITEMS[id].stack ? 1 : n); i++) S.SF.addItem(P.pack, S.SF.newItem(id, S.SF.ITEMS[id].stack ? n : 1)); };
+    const kill = mon => { const m = S.addEnt({ kind: 'mon', type: mon, x: P.x + 1, y: P.y, hp: 1, max: 1, state: 'idle', home: { x: P.x + 1, y: P.y }, sect: 0, ward: 0, purse: 0 }); S.damageMon(m, 999, 'phys', P, { w: { skill: 'swordsmanship' } }); };
+    const talk = n => { const e = near(n); if (e) { S.talk(e); S.closePanel(); } };
+    out.t = {};
+    const quest = (q, giver, steps, pay) => { near(giver); S.ACT.gqacc({ q }); const took = S.gq(q).s; steps(); near(giver); const g0 = S.SF.count(P.pack, 'gold'); S.ACT.gqclaim({ q }); out.t[q] = [took, S.gq(q).s, S.SF.count(P.pack, 'gold') - g0 === pay]; };
+    quest('BN1', 'Maeve', () => { Q({ type: 'voyage', kind: 'ferry' }); talk('Dorn'); give('sinew', 4); }, 40);
+    quest('BN2', 'Ranger-captain Hale', () => { kill('grey_wolf'); kill('timber_wolf'); kill('dire_wolf'); }, 40);
+    quest('BN3', 'Old Rowan', () => { talk('Sister Moira'); Q({ type: 'make', out: 'draught_lesser', mat: null, qty: 2 }); give('draught_lesser', 2); }, 35);
+    quest('BN4', 'Dorn', () => { talk('Old Cray'); talk('Wat'); }, 30);
+    for (let i = 0; i < 2000 && !(S.hourOfDay() >= 20); i++) S.skipGT(10);   // Astronomer Iska keeps the stars' hours and sleeps the mornings
+    quest('MO1', 'Astronomer Iska', () => { Q({ type: 'make', out: 'map_local', mat: null, qty: 1 }); Q({ type: 'camp', op: 'made' }); talk('Archivist Venn'); }, 35);
+    quest('MO2', 'Nettle', () => { kill('harpy'); kill('stone_harpy'); Q({ type: 'hide' }); give('marshroot', 4); }, 40);
+    quest('MO3', 'Pell, innkeeper', () => { Q({ type: 'harvest', skill: 'fishing', mat: null, qty: 4 }); give('cookedfish', 4); }, 35);
+    quest('VS4', 'Adda', () => { Q({ type: 'board', op: 'pin' }); Q({ type: 'escort', op: 'take' }); Q({ type: 'escort', op: 'done' }); }, 35);
+    quest('DB1', 'Salt Hanna', () => { kill('captain'); }, 40);
+    quest('DL1', 'Archivist Venn', () => { kill('mummy'); kill('mummy'); kill('mummy'); talk('Astronomer Iska'); }, 40);
+    quest('DH1', 'Sister Ewe', () => { kill('earth_elemental'); kill('earth_elemental'); talk('Tollin'); }, 45);
+    quest('DG1', 'Quill', () => { kill('giant_serpent'); kill('giant_serpent'); Q({ type: 'trade', op: 'deposit', gold: 10 }); }, 45);
+    quest('DS1', 'Sister Ilse', () => { kill('grave_knight'); kill('pale_wraith'); talk('Brother Cael'); }, 45);
+    quest('DW1', 'Sister Moira', () => { kill('tithe_acolyte'); kill('tithe_acolyte'); kill('tithe_acolyte'); for (let i = 0; i < 3; i++) Q({ type: 'bandage', kind: 'heal' }); }, 45);
+    out.tithe = !!S.MON.tithe_acolyte;""")
+  check(not r.get('missing'), 'batch 7: every giver and named person stands where the quests say', r.get('missing'))
+  bad = {q: v for q, v in r['t'].items() if v != ['active', 'done', True]}
+  check(len(r['t']) == 14 and not bad and r['tithe'], 'batch 7: all 14 road quests are taken, finished and paid (Brackenwold, Moonglen, Vespar, the six dungeons)', bad or r)
   # 11. drawing cost: Exchange Square against Mynoc's Charter Square (same viewport)
   r = pg.evaluate("""() => { const S = __SF, t = (x, y) => { S.P.x = x; S.P.y = y; S.update(.05); for (let i = 0; i < 5; i++) S.render(); /* best of five bursts: a shared CI runner stalls now and then, and the fastest burst is the real draw cost */ let best = 1e9; for (let k = 0; k < 5; k++) { const t0 = performance.now(); for (let i = 0; i < 20; i++) S.render(); best = Math.min(best, (performance.now() - t0) / 20); } return best; };
     const [mx, my] = S.annWarp(546.5, 306.5); return { square: t(414.5, 1047.5), castle: t(340.5, 990.5), docks: t(400.5, 1116.5), mynoc: t(mx, my) }; }""")
