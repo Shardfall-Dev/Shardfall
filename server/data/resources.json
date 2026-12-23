@@ -1720,6 +1720,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [
      {
       "id": "bandage",
@@ -1751,6 +1752,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [
      {
       "id": "gold",
@@ -1780,6 +1782,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [
      {
       "id": "knife",
@@ -1816,6 +1819,7 @@
     "min": 20,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 40,
@@ -1842,6 +1846,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [
      {
       "id": "vial",
@@ -1883,6 +1888,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 30,
@@ -1907,6 +1913,7 @@
     "min": 10,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [
      {
       "id": "knife",
@@ -1945,6 +1952,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 15,
@@ -1974,6 +1982,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [
      {
       "id": "kindling",
@@ -2008,6 +2017,7 @@
     "min": 0,
     "after": "BW1",
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 10,
@@ -2029,6 +2039,7 @@
     "min": 0,
     "after": "FS1",
     "season": null,
+    "not": [],
     "grant": [
      {
       "id": "fish",
@@ -2059,6 +2070,7 @@
     "min": 0,
     "after": "TJ1",
     "season": null,
+    "not": [],
     "grant": [
      {
       "id": "pine",
@@ -2090,6 +2102,7 @@
     "min": 40,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 40,
@@ -2116,6 +2129,7 @@
     "min": 65,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 45,
@@ -2145,6 +2159,7 @@
     "min": 55,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 45,
@@ -2174,6 +2189,7 @@
     "min": 45,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 40,
@@ -2203,6 +2219,7 @@
     "min": 70,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 45,
@@ -2232,6 +2249,7 @@
     "min": 80,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 45,
@@ -2261,6 +2279,7 @@
     "min": 10,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [
      {
       "id": "ironbar",
@@ -2312,6 +2331,7 @@
     "min": 0,
     "after": "NB1",
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 20,
@@ -2336,6 +2356,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 20,
@@ -2369,6 +2390,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [
      {
       "id": "gold",
@@ -2398,6 +2420,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [
      {
       "id": "rod",
@@ -2425,6 +2448,7 @@
     "min": 10,
     "after": "CG1",
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 45,
@@ -2451,6 +2475,7 @@
     "min": 0,
     "after": "BK1",
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 10,
@@ -2472,6 +2497,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 10,
@@ -2493,6 +2519,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 10,
@@ -2514,6 +2541,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [
      {
       "id": "survey_rod",
@@ -2544,6 +2572,7 @@
     "min": 0,
     "after": null,
     "season": "hearthwake",
+    "not": [],
     "grant": [
      {
       "id": "hatchet",
@@ -2574,6 +2603,7 @@
     "min": 0,
     "after": "HW1",
     "season": "hearthwake",
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 10,
@@ -2606,6 +2636,7 @@
     "min": 0,
     "after": "HW2",
     "season": "hearthwake",
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 25,
@@ -2632,6 +2663,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [
      {
       "id": "gold",
@@ -2658,6 +2690,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 10,
@@ -2679,6 +2712,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 12,
@@ -2706,6 +2740,7 @@
     "min": 1.1,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [
      {
       "id": "garlic",
@@ -2753,6 +2788,7 @@
     "min": 20,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 45,
@@ -2777,6 +2813,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [
      {
       "id": "mappen",
@@ -2815,6 +2852,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 40,
@@ -2847,6 +2885,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [
      {
       "id": "rod",
@@ -2880,6 +2919,7 @@
     "min": 10,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [
      {
       "id": "pickaxe",
@@ -2916,6 +2956,7 @@
     "min": 10,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 35,
@@ -2942,6 +2983,7 @@
     "min": 10,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 30,
@@ -2969,6 +3011,7 @@
     "min": 0,
     "after": "BK1",
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 10,
@@ -2990,6 +3033,7 @@
     "min": 0,
     "after": "BK1",
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 10,
@@ -3014,6 +3058,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 15,
@@ -3035,6 +3080,7 @@
     "min": 25,
     "after": "TM2",
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 45,
@@ -3059,6 +3105,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [
      {
       "id": "dagger",
@@ -3091,6 +3138,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 15,
@@ -3122,6 +3170,7 @@
     "min": 0,
     "after": "TM1",
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 30,
@@ -3146,6 +3195,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [
      {
       "id": "hatchet",
@@ -3173,6 +3223,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 15,
@@ -3194,6 +3245,7 @@
     "min": 25,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 40,
@@ -3215,6 +3267,7 @@
     "min": 0,
     "after": "FP1",
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 10,
@@ -3236,6 +3289,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 30,
@@ -3260,6 +3314,7 @@
     "min": 10,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [
      {
       "id": "sewkit",
@@ -3293,6 +3348,7 @@
     "min": 15,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 40,
@@ -3319,6 +3375,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 35,
@@ -3346,6 +3403,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 15,
@@ -3354,6 +3412,261 @@
     "steps": [
      {
       "need": 2
+     }
+    ]
+   },
+   {
+    "id": "WL1",
+    "n": "The Winter Ledger: A Clerk\u2019s Last Breath",
+    "npc": "healer",
+    "town": "abeerdoom",
+    "giver": "Sister Ilse",
+    "skill": "tactics",
+    "min": 0,
+    "after": null,
+    "season": null,
+    "not": [],
+    "grant": [],
+    "reward": {
+     "gold": 40,
+     "items": [
+      {
+       "id": "bandage",
+       "qty": 5
+      }
+     ]
+    },
+    "steps": [
+     {
+      "need": 1
+     },
+     {
+      "need": 3
+     }
+    ]
+   },
+   {
+    "id": "WL2",
+    "n": "The Winter Ledger: A Seal Seen in a Glass",
+    "npc": "scholar",
+    "town": "moonglen",
+    "giver": "Archivist Venn",
+    "skill": "tactics",
+    "min": 0,
+    "after": "WL1",
+    "season": null,
+    "not": [],
+    "grant": [],
+    "reward": {
+     "gold": 40,
+     "items": [
+      {
+       "id": "bandage",
+       "qty": 5
+      }
+     ]
+    },
+    "steps": [
+     {
+      "need": 3
+     },
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
+    "id": "WL3",
+    "n": "The Winter Ledger: Twice Weighed",
+    "npc": "miner",
+    "town": "mynoc",
+    "giver": "Tollin",
+    "skill": "tactics",
+    "min": 0,
+    "after": "WL2",
+    "season": null,
+    "not": [],
+    "grant": [],
+    "reward": {
+     "gold": 45,
+     "items": [
+      {
+       "id": "bandage",
+       "qty": 5
+      }
+     ]
+    },
+    "steps": [
+     {
+      "need": 3
+     },
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
+    "id": "WL4",
+    "n": "The Winter Ledger: By the Maw",
+    "npc": "banker",
+    "town": "vespar",
+    "giver": "Quill",
+    "skill": "tactics",
+    "min": 0,
+    "after": "WL3",
+    "season": null,
+    "not": [],
+    "grant": [],
+    "reward": {
+     "gold": 45,
+     "items": [
+      {
+       "id": "bandage",
+       "qty": 5
+      }
+     ]
+    },
+    "steps": [
+     {
+      "need": 3
+     },
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
+    "id": "WL5",
+    "n": "The Winter Ledger: The Name She Wrote",
+    "npc": "healer",
+    "town": "skara",
+    "giver": "Old Rowan",
+    "skill": "tactics",
+    "min": 0,
+    "after": "WL4",
+    "season": null,
+    "not": [],
+    "grant": [],
+    "reward": {
+     "gold": 50,
+     "items": [
+      {
+       "id": "bandage",
+       "qty": 10
+      }
+     ]
+    },
+    "steps": [
+     {
+      "need": 4
+     },
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
+    "id": "WL6C",
+    "n": "The Winter Ledger: A Candle for a Clerk",
+    "npc": "healer",
+    "town": "abeerdoom",
+    "giver": "Sister Ilse",
+    "skill": "healing",
+    "min": 0,
+    "after": "WL5",
+    "season": null,
+    "not": [
+     "WL6K",
+     "WL6T"
+    ],
+    "grant": [],
+    "reward": {
+     "gold": 20,
+     "items": [
+      {
+       "id": "bandage",
+       "qty": 15
+      }
+     ]
+    },
+    "steps": [
+     {
+      "need": 3
+     },
+     {
+      "need": 4
+     }
+    ]
+   },
+   {
+    "id": "WL6K",
+    "n": "The Winter Ledger: The Crown\u2019s Leaf",
+    "npc": "banker",
+    "town": "abeerdoom",
+    "giver": "Aldous Penwright",
+    "skill": "tactics",
+    "min": 0,
+    "after": "WL5",
+    "season": null,
+    "not": [
+     "WL6T",
+     "WL6C"
+    ],
+    "grant": [],
+    "reward": {
+     "gold": 60,
+     "items": [
+      {
+       "id": "bandage",
+       "qty": 10
+      }
+     ]
+    },
+    "steps": [
+     {
+      "need": 1
+     },
+     {
+      "need": 5
+     }
+    ]
+   },
+   {
+    "id": "WL6T",
+    "n": "The Winter Ledger: Read at the Charter Hall",
+    "npc": "miner",
+    "town": "mynoc",
+    "giver": "Tollin",
+    "skill": "tactics",
+    "min": 0,
+    "after": "WL5",
+    "season": null,
+    "not": [
+     "WL6K",
+     "WL6C"
+    ],
+    "grant": [],
+    "reward": {
+     "gold": 45,
+     "items": [
+      {
+       "id": "arrow",
+       "qty": 20
+      }
+     ]
+    },
+    "steps": [
+     {
+      "need": 1
+     },
+     {
+      "need": 1
+     },
+     {
+      "need": 2
+     },
+     {
+      "need": 3
      }
     ]
    },
@@ -3367,6 +3680,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 10,
