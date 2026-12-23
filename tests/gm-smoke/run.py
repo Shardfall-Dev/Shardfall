@@ -37,8 +37,9 @@ with sync_playwright() as p:
     pg.wait_for_selector('#gmb', timeout=5000); pg.click('#gmb'); pg.wait_for_selector('#gmw')
     if shots: os.makedirs(shots, exist_ok=True); pg.screenshot(path=f'{shots}/gm_spawn_{tag}.png')
     # Spawn: categories and sub-groups come from the game's tables
-    cat = pg.evaluate("() => { const c = __GM.catalog(); const by = k => c.filter(x => x.cat === k); return { mobs: by('mobs').length, mon: Object.keys(__SF.MON).length, npcs: by('npcs').length, armorSubs: [...new Set(by('armor').map(x => x.sub))], weapons: by('weapons').length, items: c.filter(x => x.kind === 'item').length, total: Object.keys(__SF.SF.ITEMS).length }; }")
-    check(cat['mobs'] == cat['mon'] and cat['npcs'] > 3 and cat['weapons'] > 10 and {'Platemail', 'Leather', 'Chainmail'} <= set(cat['armorSubs']) and cat['items'] > 200, f'[{tag}] every creature, townsfolk role and item is in the menu, armor by material family', cat)
+    # (the dragons stay out of it while they are switched off, src/dragons.js; tests/world-smoke/dragons.py has the menu with them on)
+    cat = pg.evaluate("() => { const c = __GM.catalog(); const by = k => c.filter(x => x.cat === k); return { mobs: by('mobs').length, mon: Object.keys(__SF.MON).filter(k => !__SF.DRR.is(k)).length, dragons: by('mobs').filter(x => __SF.DRR.is(x.id)).length, npcs: by('npcs').length, armorSubs: [...new Set(by('armor').map(x => x.sub))], weapons: by('weapons').length, items: c.filter(x => x.kind === 'item').length, total: Object.keys(__SF.SF.ITEMS).length }; }")
+    check(cat['mobs'] == cat['mon'] and cat['dragons'] == 0 and cat['npcs'] > 3 and cat['weapons'] > 10 and {'Platemail', 'Leather', 'Chainmail'} <= set(cat['armorSubs']) and cat['items'] > 200, f'[{tag}] every creature, townsfolk role and item is in the menu, armor by material family', cat)
     # a mob, 3 at once, and removing them
     pg.click('[data-gm=cat][data-v=mobs]'); pg.click('[data-gm=count][data-v="3"]'); n0 = pg.evaluate("__SF.ents.filter(e => e.kind === 'mon' && e.type === 'orc' && !e.gone).length")
     pg.click('[data-gm=spawn][data-v=orc]'); n1 = pg.evaluate("__SF.ents.filter(e => e.kind === 'mon' && e.type === 'orc' && !e.gone).length")
