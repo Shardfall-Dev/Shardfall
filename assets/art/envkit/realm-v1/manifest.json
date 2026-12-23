@@ -1,0 +1,122 @@
+{
+ "atlases": {
+  "realm": "assets/art/envkit/realm-v1/atlas_realm.png"
+ },
+ "colliders": {},
+ "contract": "ENV_SPR [atlas, sx, sy, w, h, pivotX, pivotY]; pivot = the game point (tile corner or prop foot) in sprite pixels",
+ "kinds": {
+  "rm_boundary": "prop",
+  "rm_hooks": "prop",
+  "rm_map": "prop",
+  "rm_monument": "prop",
+  "rm_mugs": "prop",
+  "rm_ore_bin": "prop",
+  "rm_packs": "prop",
+  "rm_rope": "prop",
+  "rm_scales": "prop",
+  "rm_shrine": "prop",
+  "rm_tally": "prop"
+ },
+ "kit": "realm-v1",
+ "sprites": {
+  "rm_boundary": [
+   "realm",
+   492,
+   2,
+   44,
+   43,
+   14,
+   36
+  ],
+  "rm_hooks": [
+   "realm",
+   244,
+   2,
+   80,
+   77,
+   25,
+   64
+  ],
+  "rm_map": [
+   "realm",
+   384,
+   2,
+   52,
+   61,
+   12,
+   55
+  ],
+  "rm_monument": [
+   "realm",
+   2,
+   2,
+   130,
+   132,
+   45,
+   109
+  ],
+  "rm_mugs": [
+   "realm",
+   602,
+   2,
+   38,
+   35,
+   8,
+   33
+  ],
+  "rm_ore_bin": [
+   "realm",
+   538,
+   2,
+   62,
+   39,
+   24,
+   27
+  ],
+  "rm_packs": [
+   "realm",
+   642,
+   2,
+   41,
+   33,
+   13,
+   26
+  ],
+  "rm_rope": [
+   "realm",
+   685,
+   2,
+   34,
+   30,
+   13,
+   16
+  ],
+  "rm_scales": [
+   "realm",
+   326,
+   2,
+   56,
+   63,
+   21,
+   62
+  ],
+  "rm_shrine": [
+   "realm",
+   134,
+   2,
+   108,
+   105,
+   38,
+   86
+  ],
+  "rm_tally": [
+   "realm",
+   438,
+   2,
+   52,
+   57,
+   12,
+   52
+  ]
+ }
+}

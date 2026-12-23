@@ -9,6 +9,9 @@ shapes. Ranked by how often players see it. Effects are not in this list (handle
   (`src/propswap.js`, `envTall` in `src/game.js`).
 - Creatures: wisp, bell sentinel, mimic and wreck crab, plus the missing death art (PR 836).
 
+- Shrine, town monument, boundary stone, ore bin, mugs, scales, wall map, tally board, rope coil, meat hooks and packs: modelled
+  with prop-forge and CC0 textures (`tools/envkit/realm/`).
+
 ## To render in Blender, most seen first
 1. Shrine (every town, every death): a grey block with a small obelisk.
 2. Ground heap (a crate and sack) and the items with no icon: hearthstar, clasp, buckle, gear, spring.
