@@ -17,7 +17,7 @@ import { loadTerrain } from '../../../server/src/world/terrain';
 import { World } from '../../../server/src/world/world';
 import { Living, OWN_ROW, type WorldSystem } from '../../../server/src/world/living';
 import { MemoryWorldStore, type SaveRow } from '../../../server/src/world/store';
-import type { Entry } from '../../../server/src/world/ledger';
+import { journalName, type Entry } from '../../../server/src/world/ledger';
 
 const SF = adapter.load().SF, SMILE = '😀', HALVES = [SMILE[0], SMILE[1]];
 const env = (type: string, p: object, o: object = {}) => JSON.stringify(Object.assign({ v: P.PROTOCOL_VERSION, type, p }, o));
@@ -61,32 +61,32 @@ test('every cleaner keeps whole characters, cuts between them, and leaves whole 
 /* a store that refuses any write holding one of these rows, as the database would */
 class Picky extends MemoryWorldStore {
   refuse = new Set<string>(); code = '22P02'; calls: string[][] = []; seen: Entry[][] = [];
-  async save(realmId: string, epoch: number, rows: SaveRow[], at: number, journal: Entry[] = []) {
+  async save(realmId: string, epoch: number, rows: SaveRow[], at: number, journal: Entry[] = [], moment = true) {
     this.calls.push(rows.map(r => r.key)); this.seen.push(journal);
     if (rows.some(r => this.refuse.has(r.key))) throw Object.assign(new Error('refused'), { code: this.code });
-    return super.save(realmId, epoch, rows, at, journal);
+    return super.save(realmId, epoch, rows, at, journal, moment);
   }
 }
 const T = loadTerrain(path.join(__dirname, '..', '..', '..'));
 async function realm() {
-  const store = new Picky(), n: Record<string, number> = {}, w = new World(T, {}), logs: any[] = [];
+  const clock = { ms: 1000 }, store = new Picky(), n: Record<string, number> = {}, w = new World(T, {}), logs: any[] = [];
   const sys = (key: string): WorldSystem => ({ key, version: 1, restore() {}, snapshot: () => ({ n: n[key] ?? 0 }) });
-  const living = new Living(w, store, { now: () => 1000, log: (level, msg, extra) => logs.push([level, msg, extra]) });
+  const living = new Living(w, store, { now: () => clock.ms, log: (level, msg, extra) => logs.push([level, msg, extra]) });
   await living.boot(['r'], () => ['core', 'population', 'ground', 'market', 'boards', 'guilds', 'vendors'].map(sys));
   const saved = () => Object.fromEntries([...(store.rows.get('r') || new Map()).values()].map((r: any) => [r.key, r.data.n]));
   const bump = () => { for (const k of ['core', 'population', 'ground', 'market', 'boards', 'guilds', 'vendors']) n[k] = (n[k] ?? 0) + 1; };
-  return { store, living, saved, bump, logs };
+  return { store, living, saved, bump, logs, clock };
 }
 
 test('a row the database refuses holds back only itself; goods and creatures stay together; it goes in once it can', async () => {
-  const { store, living, saved, bump, logs } = await realm(); bump(); await living.save();
+  const { store, living, saved, bump, logs, clock } = await realm(); bump(); await living.save();
   assert.deepEqual(store.calls, [['core', 'population', 'ground', 'market', 'boards', 'guilds', 'vendors']], 'one write when nothing is wrong');
-  store.refuse.add('boards'); bump(); await living.save();
+  store.refuse.add('boards'); bump(); clock.ms = 2000; await living.save(); assert.equal(store.owners.get('r')!.savedAt, 2000);
   assert.deepEqual(saved(), { core: 2, population: 2, ground: 2, market: 2, boards: 1, guilds: 2, vendors: 2 });
   assert.deepEqual(store.calls[2], ['core'], 'the id counter first'); assert.equal(living.stats.saveErrors, 1); assert.equal(living.stats.saves, 1, 'not a full save');
   assert.ok(logs.some(l => l[0] === 'error' && l[2]?.systems?.join() === 'boards'), 'named in the log');
   store.refuse.clear(); await living.save(); assert.equal(saved().boards, 2, 'the held row went out with the next save');
-  store.refuse.add('market'); bump(); await living.save();
+  store.refuse.add('market'); bump(); clock.ms = 3000; await living.save(); assert.equal(store.owners.get('r')!.savedAt, 2000, 'the creatures still have the time since then to catch up on');
   assert.deepEqual(saved(), { core: 3, population: 2, ground: 2, market: 2, boards: 3, guilds: 3, vendors: 3 }, 'goods never come apart');
   store.refuse.clear(); await living.save(); assert.deepEqual(saved(), { core: 3, population: 3, ground: 3, market: 3, boards: 3, guilds: 3, vendors: 3 });
   store.refuse.add('core'); bump(); await living.save(); assert.equal(saved().population, 3, 'nothing goes in ahead of the id counter'); assert.equal(saved().boards, 3);
@@ -105,4 +105,9 @@ test('the journal rows of a refused part wait with it, and go in with it', async
   store.refuse.add('ground'); bump(); await living.save();
   assert.deepEqual(put.map(x => x[0]), ['ground']); assert.deepEqual(store.journal.map(e => e.tx), ['v1']); assert.equal(written, 1);
   store.refuse.clear(); await living.save(); assert.deepEqual(store.journal.map(e => e.tx), ['v1', 'g1']); assert.equal(written, 2);
+});
+
+test('journal names are the ones the table takes', () => {
+  const op = /^[a-z][a-z0-9_.]{0,39}$/;   // supabase/migrations/20261204190000_econ_journal.sql
+  for (const [a, b] of [['item.drop', 'item.drop'], ['banner.trapGone', 'banner.trap_gone'], ['House Fall!', 'house__fall_'], ['', 'other'], ['x'.repeat(60), 'x'.repeat(40)]]) { assert.equal(journalName(a, 40), b); assert.match(journalName(a, 40), op); }
 });

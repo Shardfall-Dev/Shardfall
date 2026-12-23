@@ -9516,10 +9516,10 @@ export class World {
     const T = BN.TRAPS[t.kind], mine = BB.sideOf(id, true), journal = (op: string, d: Record<string, unknown>) => { if (this.ledger) this.ledger.ground(a.realmId, { op, detail: Object.assign({ by: id, side: t.side, kind: t.kind, trap: t.id }, d) }); };
     if (mine === t.side) {
       if (t.by !== id && !BB.isCommander(id)) return 'Only the one who set it, or the commander, may take it up.';
-      BB.dropTrap(t.id); BB.trapsVersion++; journal('banner.trapGone', {}); this.sendBanner(id, BN.LINES.trapGone(T.n)); this.trapsTell(a.realmId, true); this.bannerSave(); return null;
+      BB.dropTrap(t.id); BB.trapsVersion++; journal('banner.trap_gone', {}); this.sendBanner(id, BN.LINES.trapGone(T.n)); this.trapsTell(a.realmId, true); this.bannerSave(); return null;
     }
     const chance = BN.trapRemoveChance(SF.SK.value(a.ch, 'removetrap')); if (chance <= 0) return `Disarming it needs Remove Trap ${BN.CFG.trapRemoveSkill}.`;
-    if (this.crng() < chance) { BB.dropTrap(t.id); BB.trapsVersion++; journal('banner.trapDisarmed', {}); this.sendBanner(id, BN.LINES.trapDisarmed(T.n)); this.trapsTell(a.realmId, true); this.bannerSave(); return null; }
+    if (this.crng() < chance) { BB.dropTrap(t.id); BB.trapsVersion++; journal('banner.trap_disarmed', {}); this.sendBanner(id, BN.LINES.trapDisarmed(T.n)); this.trapsTell(a.realmId, true); this.bannerSave(); return null; }
     this.trapSpring(a.realmId, BB, t, a); return null;
   }
   /* may this character see that trap? its own side always; an enemy within its Detecting Hidden reach */
@@ -9570,7 +9570,7 @@ export class World {
       this.event(realmId, v.s.x, v.s.y, { k: 'hit', t: v.nid, dmg, hp: Math.max(0, Math.ceil(v.hp - dmg)), why: 'trap' });
       this.damagePlayer(v, dmg, from ? shownName(from.mg as Guise, from.info.name) : 'a ' + T.n, from);
     }
-    if (this.ledger) this.ledger.ground(realmId, { op: 'banner.trapSprung', detail: { side: t.side, kind: t.kind, trap: t.id, by: by.characterId, hit: hit.length } });
+    if (this.ledger) this.ledger.ground(realmId, { op: 'banner.trap_sprung', detail: { side: t.side, kind: t.kind, trap: t.id, by: by.characterId, hit: hit.length } });
     this.sideTell(realmId, t.side, BN.LINES.trapSpent(T.n));
     this.trapsTell(realmId, true); this.bannerSave();
   }
@@ -9666,7 +9666,7 @@ export class World {
     const i = hg.e.w.list.indexOf(g); if (i >= 0) hg.e.w.list.splice(i, 1); this.unplace(g); by.armed = 0;
     const n = BB.guardSlain(hg.town);
     if (n === null || n === 0 || !hg.e.w.list.length) { for (const gd of hg.e.w.list) this.unplace(gd); this.bannerGuards.delete(hg.key); } else hg.e.n = n;   // the rest stay as they are (no fresh hit points from a rebuild)
-    if (this.ledger) this.ledger.ground(realmId, { op: 'banner.guardSlain', detail: { town: hg.town, side: hg.side, by: by.characterId, guards: n ?? 0 } });
+    if (this.ledger) this.ledger.ground(realmId, { op: 'banner.guard_slain', detail: { town: hg.town, side: hg.side, by: by.characterId, guards: n ?? 0 } });
     this.sideTell(realmId, hg.side, BN.LINES.guardSlain(BN.TOWN_NAME[hg.town] || hg.town, n ?? 0));
     this.bannerSave();
   }

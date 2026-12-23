@@ -194,15 +194,16 @@ export class Living {
     await Promise.all(waits);
   }
   /* the combined save was refused for what a row holds: the same snapshots again, in parts (OWN_ROW). The id counter goes first,
-     alone: every other row may name ids it has handed out. A part that is refused is logged by name and tried again at the next
+     alone: every other row may name ids it has handed out. The realm's last-saved moment is the goods and creatures' (they catch
+     up on the time away), so it moves only if they went in. A part that is refused is logged by name and tried again at the next
      save, with its journal rows; the others are in. */
   private async saveApart(life: RealmLife, rows: SaveRow[], pend: Set<SaveRow>, at: number, journal: Entry[], vjournal: Entry[], first: Error) {
     const core = rows.filter(r => r.key === 'core'), own = rows.filter(r => pend.has(r) || OWN_ROW.has(r.key)), rest = rows.filter(r => !core.includes(r) && !own.includes(r));
-    const parts = [core, rest, ...own.map(r => [r])].filter(p => p.length), late: string[] = []; let stop = false, wroteG = false, wroteV = false;
+    const parts = [core, rest, ...own.map(r => [r])].filter(p => p.length), late: string[] = []; let stop = false, wroteG = !rest.length, wroteV = false;
     for (const part of parts) {
       const g = part === rest, v = part[0].key === 'vendors' && !pend.has(part[0]), j = g ? journal : v ? vjournal : [];
       let ok = false, err: Error | null = null;
-      if (!stop) try { ok = await this.store.save(life.realmId, life.epoch, part, at, j); if (!ok) { stop = true; this.fence(life.realmId, 'world save refused'); } } catch (e) { err = e as Error; if (part === core || !refusedData(e)) stop = true; }
+      if (!stop) try { ok = await this.store.save(life.realmId, life.epoch, part, at, j, wroteG || g); if (!ok) { stop = true; this.fence(life.realmId, 'world save refused'); } } catch (e) { err = e as Error; if (part === core || !refusedData(e)) stop = true; }
       if (ok) {
         if (g) wroteG = true; if (v) wroteV = true;
         if (this.ledger) this.ledger.written(j.length);
@@ -212,7 +213,7 @@ export class Living {
       for (const r of part) { late.push(r.key); if (pend.has(r)) life.pending.push(r); else if (life.last.get(r.key) === r.json) life.last.delete(r.key); }
       if (err) this.log('error', 'a part of the realm could not be saved; it is tried again at the next save', { realm: life.realmId, systems: part.map(r => r.key), err: err.message });
     }
-    if (this.ledger) { if (!wroteG) this.ledger.putBackGround(life.realmId, journal); if (!wroteV) this.ledger.putBackSys(life.realmId, 'vendors', vjournal); }
+    if (this.ledger) { if (!wroteG || !rest.length) this.ledger.putBackGround(life.realmId, journal); if (!wroteV) this.ledger.putBackSys(life.realmId, 'vendors', vjournal); }
     this.log('warn', 'a realm was saved in parts', { realm: life.realmId, late, err: first.message });
   }
   /* rule 7 (MP-02-02): the rows of these systems as they are this instant, to be written inside a character's item transaction

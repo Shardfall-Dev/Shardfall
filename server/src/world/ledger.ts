@@ -118,8 +118,15 @@ export const itemMoves = (items: any[], from?: string, to?: string): ItemMove[] 
 /* ---------- database ---------- */
 /* the rows, in the caller's transaction. A tx id already in the journal is skipped (a write retried after a commit whose
    answer was lost), so writing the same entries again is harmless. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/* a name as the op and category columns take it: lower case, digits, _ and . (trapGone → trap_gone), at most max characters */
+export const journalName = (s: string, max: number) => s.replace(/[A-Z]/g, c => '_' + c.toLowerCase()).replace(/[^a-z0-9_.]/g, '_').replace(/^[^a-z]+/, '').slice(0, max) || 'other';
+/* an entry as the table takes it: a row that describes a change never keeps the change itself from being saved */
+const asRow = (e: Entry): Entry => ({ ...e, op: journalName(e.op, 40), category: e.category && journalName(e.category, 32).replace(/\./g, '_') as Category,
+  ...(e.actor && !UUID.test(e.actor) ? { actor: null, detail: { ...e.detail, actor: e.actor } } : {}) });
 export async function insertEntries(c: Tx | { query(q: string, v: unknown[]): Promise<unknown> }, list: Entry[]): Promise<void> {
   if (!list.length) return;
+  list = list.map(asRow);
   await c.query(`insert into game.econ_journal (tx_id, realm_id, at, op, actor, request_id, category, gold, moves, items, detail)
     select v.tx, v.realm, to_timestamp(v.at::double precision / 1000), v.op, v.actor, v.req, v.cat, v.gold, v.moves, v.items, v.detail
       from unnest($1::uuid[], $2::text[], $3::bigint[], $4::text[], $5::uuid[], $6::text[], $7::text[], $8::bigint[], $9::jsonb[], $10::jsonb[], $11::jsonb[])
