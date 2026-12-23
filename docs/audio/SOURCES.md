@@ -159,7 +159,64 @@ Heard in four clips and approved by the owner, 2026-12-23 ("All sounds. And othe
 | `world.shore` | 1 | waves-sand |
 | `world.thunder` | 3 | thunder-crack, thunder-distant, thunder-roll |
 
-### Recordings behind the earshot sounds used
+## Pack v1.3.0
+
+The rest of the old sounds in the same style, asked for by the owner on 2026-12-23 ("And others same style cause it's excellent"). All made from
+earshot; recipe `tools/audio/pack-v1.3.0.json`. **The takes themselves are not heard by the owner yet: not to be merged before his yes.**
+
+| Sound | Takes | Made from |
+|---|---|---|
+| `bard.discord` | 2 | note-nylon_guitar |
+| `bard.lullaby` | 2 | note-nylon_guitar |
+| `bard.provoke` | 2 | frame_drum-deep, note-nylon_guitar |
+| `boss.bell` | 2 | gong-hit, note-church_bell |
+| `combat.blast` | 2 | break-rock, explosion-near |
+| `combat.warn` | 2 | lion-roar, snake-rattle |
+| `crab.attack` | 2 | hit-wood, scissors-snip |
+| `craft.fail` | 2 | break-crate, drop-sack |
+| `craft.smelt` | 2 | fire-whoosh, water-sizzle |
+| `door.knock` | 2 | knock-door |
+| `gate.chain` | 2 | chain-rattle |
+| `lock.pick` | 2 | lock-latch, tick-metal |
+| `magic.blink` | 2 | teleport-in, teleport-out |
+| `magic.dispel` | 2 | note-wind_chime, whoosh_big-reverse |
+| `magic.fire` | 2 | fire-whoosh, water-sizzle |
+| `magic.fizzle` | 2 | blow-puff, power_down-fall |
+| `magic.frost` | 2 | ice-crack, ice-cubes, shine-air |
+| `magic.hex` | 2 | reverse_swell-dark, sigh-person |
+| `magic.poison` | 2 | bubble-rise, snake-rattle |
+| `magic.prepare` | 2 | rise-breath, sparkle-magic |
+| `magic.release` | 2 | magic-cast |
+| `magic.root` | 2 | floor-creak, step-leaves |
+| `magic.storm` | 2 | thunder-crack |
+| `magic.summon` | 2 | rumble-quake, swell-gong |
+| `magic.ward` | 2 | note-singing_bowl, shield-block |
+| `player.death` | 2 | gasp-breath, person-fall |
+| `player.hurt` | 2 | gasp-breath, hurt-thud, punch-body |
+| `player.revive` | 2 | heal-glow, note-singing_bowl, reverse_swell-breath |
+| `quest.accept` | 2 | note-harp, page-turn |
+| `quest.complete` | 2 | note-harp, note-tubular_bell |
+| `rat.attack` | 3 | mouse-squeak |
+| `skeleton.alert` | 3 | dice-roll, dice-throw, twigs-snap |
+| `skeleton.attack` | 3 | dice-throw, swing-heavy, swish-stick, twigs-snap |
+| `skeleton.death` | 2 | dice-throw, drop-sack, hit-wood |
+| `skill.gain` | 2 | note-harp |
+| `spider.attack` | 2 | cat-hiss, teeth-chatter |
+| `swing.unarmed` | 3 | swing-heavy, swish-soft, whoosh_fast-sleeve |
+| `trap.set` | 2 | lock-latch, ratchet-wrench |
+| `ui.close` | 2 | book-close |
+| `ui.open` | 2 | book-open |
+| `wisp.attack` | 2 | fire-whoosh, shine-air |
+| `world.beacon` | 2 | fire-large, fire-whoosh |
+| `world.bell` | 2 | note-church_bell |
+| `world.drip` | 3 | drip-drop, drip-plink, water-drop |
+| `world.gull` | 2 | geese-honk |
+| `world.hearth` | 2 | fire-small |
+| `world.marsh` | 2 | bubble-rise, drip-bloop |
+| `world.surf` | 2 | waves-pebbles, waves-rocks |
+| `world.wind` | 2 | wind-gale, wind-mountain |
+
+## Recordings behind the earshot sounds used
 
 - "Pages that Turn #9" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/pages-that-turn-9-s2216.html>: `next/page`, `back/turn`, `back/leaf`, `flick/paper`, `slide/paper`, `page/turn`
 - "Pages that Turn #5" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/pages-that-turn-5-s2212.html>: `next/page`, `back/turn`, `back/leaf`, `flick/paper`, `slide/paper`, `page/turn`
@@ -167,6 +224,8 @@ Heard in four clips and approved by the owner, 2026-12-23 ("All sounds. And othe
 - "Champagne Cork" by KenRT (CC0 1.0), <https://freesound.org/people/KenRT/sounds/392624>: `receive/cork`, `cork/bottle`
 - "Cork pop 2" by Andre_Desartistes (CC0 1.0), <https://freesound.org/people/Andre_Desartistes/sounds/335358>: `receive/cork`, `cork/bottle`
 - "Wine Stopper #3" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/wine-stopper-3-s1719.html>: `receive/cork`, `cork/bottle`
+- "Apartment door, closing #3" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/apartment-door-closing-3-s2423.html>: `close/door`, `thump/door`, `title/bag`, `title/door`, `impact/car`, `impact/slam`, `logo/door`, `drop/sack`, `door/shut`
+- "Apartment door, closing #4" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/apartment-door-closing-4-s2424.html>: `close/door`, `thump/door`, `title/bag`, `title/door`, `impact/car`, `impact/slam`, `logo/door`, `drop/sack`, `door/shut`
 - "Cutting board, zucchini #1" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/cutting-board-zucchini-1-s2068.html>: `complete/chop`, `error/chop`, `knife/chop`
 - "whoosh_med_low.wav (by DJT4NN3R)" by DJT4NN3R (CC0 1.0), <https://freesound.org/people/DJT4NN3R/sounds/449995>: `whoosh/deep`, `whoosh/long`, `pass/air`, `boom/door`, `hit/drop`, `slam/door`, `whoosh/low`, `whoosh/soft`, `boom/deep`, `boom/short`, `slam/title`, `impact/suck`, `rise/reverse`, `rise/air`, `shine/air`, `sting/reveal`
 - "Deep Whoosh #1 (by Kinoton)" by Kinoton (CC0 1.0), <https://freesound.org/people/Kinoton/sounds/351256>: `whoosh/deep`, `whoosh/long`, `pass/air`, `boom/door`, `hit/drop`, `slam/door`, `whoosh/low`, `whoosh/soft`, `boom/deep`, `boom/short`, `slam/title`, `impact/suck`, `rise/reverse`, `rise/air`, `shine/air`, `sting/reveal`
@@ -177,7 +236,10 @@ Heard in four clips and approved by the owner, 2026-12-23 ("All sounds. And othe
 - "Blow on piece" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/blow-on-piece-s0748.html>: `whoosh/long`, `title/bag`, `title/door`, `logo/door`, `rise/breath`, `swell/air`, `impact/suck`, `rise/reverse`, `rise/air`, `fall/air`, `shine/air`, `sting/reveal`
 - "Blow on hand" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/blow-on-hand-s0747.html>: `whoosh/long`, `title/bag`, `title/door`, `logo/door`, `rise/breath`, `swell/air`, `impact/suck`, `rise/reverse`, `rise/air`, `fall/air`, `shine/air`, `sting/reveal`
 - "Long spray" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/long-spray-s0043.html>: `whoosh/long`, `title/bag`, `title/door`, `logo/door`, `rise/breath`, `swell/air`, `impact/suck`, `rise/reverse`, `rise/air`, `fall/air`, `shine/air`, `sting/reveal`
+- "Small Explosion (by lorenzgillner)" by lorenzgillner (CC0 1.0), <https://freesound.org/people/lorenzgillner/sounds/271979>: `boom/door`, `hit/drop`, `slam/door`, `explosion/huge`, `boom/deep`, `boom/short`, `slam/title`, `impact/suck`, `fall/sub`, `sting/reveal`, `explosion/near`
 - "rpg-audio/dropLeather" by Kenney (kenney.nl) (CC0 1.0), <https://kenney.nl/assets/rpg-audio>: `hit/drop`, `title/bag`, `title/door`, `impact/car`, `impact/slam`, `logo/bag`, `drop/sack`, `boom/deep`, `boom/short`, `slam/title`, `impact/suck`, `sting/reveal`, `cloth/rustle`, `belt/buckle`, `door/creak`, `lock/latch`, `book/place`, `leather/grab`, `bag/drop`, `knife/slice`, `pot/clang`
+- "Bag Drop Soft Surface 2" by BenjaminNelan (CC0 1.0), <https://freesound.org/people/BenjaminNelan/sounds/584441>: `hit/drop`, `title/bag`, `title/door`, `impact/car`, `impact/slam`, `logo/bag`, `drop/sack`, `boom/deep`, `boom/short`, `slam/title`, `impact/suck`, `sting/reveal`, `bag/drop`
+- "Canvas bag on floor" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/canvas-bag-on-floor-s0576.html>: `hit/drop`, `title/bag`, `title/door`, `impact/car`, `impact/slam`, `logo/bag`, `drop/sack`, `boom/deep`, `boom/short`, `slam/title`, `impact/suck`, `sting/reveal`, `bag/drop`
 - "Forest Thunder (by Electroviolence)" by Electroviolence (CC0 1.0), <https://freesound.org/people/Electroviolence/sounds/234536>: `explosion/huge`, `thunder/roll`
 - "Thunder (by Fission9)" by Fission9 (CC0 1.0), <https://freesound.org/people/Fission9/sounds/465314>: `explosion/huge`, `thunder/roll`
 - "Book Close (by xavierrrangel)" by xavierrrangel (CC0 1.0), <https://freesound.org/people/xavierrrangel/sounds/617410>: `thump/book`, `book/shut`
@@ -203,9 +265,18 @@ Heard in four clips and approved by the owner, 2026-12-23 ("All sounds. And othe
 - "impact-sounds/footstep_grass_001" by Kenney (kenney.nl) (CC0 1.0), <https://kenney.nl/assets/impact-sounds>: `step/lawn`
 - "Creaking Door #2" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/creaking-door-2-s3205.html>: `door/creak`
 - "Creaking Door #8" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/creaking-door-8-s3211.html>: `door/creak`
+- "Squeaking parquet #1" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/squeaking-parquet-1-s3051.html>: `floor/creak`
+- "Squeaking parquet #2" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/squeaking-parquet-2-s3052.html>: `floor/creak`
+- "Squeaking parquet #3" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/squeaking-parquet-3-s3053.html>: `floor/creak`
 - "Interior door lock" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/interior-door-lock-s0037.html>: `lock/key`
+- "Soft Cover Book Open 4.wav" by yossirafa100 (CC0 1.0), <https://freesound.org/people/yossirafa100/sounds/638379>: `book/open`
+- "Two dice on wooden table" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/two-dice-on-wooden-table-s0581.html>: `dice/throw`
+- "Quenching, cooling #1" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/quenching-cooling-1-s1694.html>: `water/sizzle`
 - "Tiny Splash (by dslrguide)" by dslrguide (CC0 1.0), <https://freesound.org/people/dslrguide/sounds/321490>: `splash/plunge`
 - "Splash-eau-goudron1.wav (by rombart)" by rombart (CC0 1.0), <https://freesound.org/people/rombart/sounds/186748>: `splash/plunge`
+- "Medium chain #2" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/medium-chain-2-s0361.html>: `chain/rattle`
+- "Medium Chain #1" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/medium-chain-1-s0360.html>: `chain/rattle`
+- "Small chain #3" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/small-chain-3-s0357.html>: `chain/rattle`
 - "Metal barrier: Closure #1" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/grinding-metal-barrier-closure-1-s2358.html>: `gate/metal`
 - "Metal barrier: Opening #3" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/grinding-metal-barrier-opening-3-s2357.html>: `gate/metal`
 - "Falling sheet steel bar #1" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/falling-sheet-steel-bar-1-s1771.html>: `metal/drop`
@@ -220,15 +291,21 @@ Heard in four clips and approved by the owner, 2026-12-23 ("All sounds. And othe
 - "Reptiles - Snake; Timber Rattlesnake, Rattle, Close Perspective" by TheKingOfGeeks360 (CC0 1.0), <https://freesound.org/people/TheKingOfGeeks360/sounds/855914/>: `snake/rattle`
 - "Small ratchet" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/small-ratchet-s0794.html>: `ratchet/wrench`
 - "Large ratchet" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/large-ratchet-s0795.html>: `ratchet/wrench`
+- "teeth chattering" by aisselles (CC0 1.0), <https://freesound.org/people/aisselles/sounds/706219/>: `teeth/chatter`
 - "Macaw Parrot screaming in a park" by felix.blume (CC0 1.0), <https://freesound.org/people/felix.blume/sounds/504988/>: `parrot/squawk`
 - "Trap" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/trap-s1234.html>: `trap/snap`
+- "Blow hard #1" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/blow-hard-1-s1602.html>: `blow/puff`
 - "Mouse screams" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/mouse-screams-s0459.html>: `mouse/squeak`
 - "Crossbow Shot.wav" by spookymodem (CC0 1.0), <https://freesound.org/people/spookymodem/sounds/249810/>: `crossbow/shot`
 - "Bear Angry Growl" by celldroid (CC0 1.0), <https://freesound.org/people/celldroid/sounds/763026/>: `bear/growl`
 - "Chainsaw and falling tree" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/chainsaw-and-falling-tree-s2750.html>: `tree/fall`
+- "Goose Honks - Multiple" by el_boss (CC0 1.0), <https://freesound.org/people/el_boss/sounds/740196/>: `geese/honk`
 - "Whoodle Puppy Whimper" by i_o_i (CC0 1.0), <https://freesound.org/people/i_o_i/sounds/867939/>: `puppy/whimper`
 - "Footsteps, Shoe on Concrete" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/footsteps-shoe-on-concrete-s0514.html>: `step/concrete`
 - "Step, Shoe on Stone Staircase" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/step-shoe-on-stone-staircase-s0606.html>: `step/concrete`
+- "Ice cubes in a glass #2" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/ice-cubes-in-a-glass-2-s2124.html>: `ice/cubes`
+- "Ice cubes in a glass #4" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/ice-cubes-in-a-glass-4-s2126.html>: `ice/cubes`
+- "Ice cubes in a glass #1" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/ice-cubes-in-a-glass-1-s2123.html>: `ice/cubes`
 - "Bottle of beer, shocks #3" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/bottle-of-beer-shocks-3-s1937.html>: `bottle/clink`
 - "Bottle of beer, shocks #2" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/bottle-of-beer-shocks-2-s1936.html>: `bottle/clink`
 - "Bottle of beer, shocks #1" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/bottle-of-beer-shocks-1-s1935.html>: `bottle/clink`
@@ -273,7 +350,10 @@ Heard in four clips and approved by the owner, 2026-12-23 ("All sounds. And othe
 - "Cold water in mug #1" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/cold-water-in-mug-s1156.html>: `drink/pour`
 - "Woman scream.wav" by Vidrik (CC0 1.0), <https://freesound.org/people/Vidrik/sounds/384213/>: `scream/person`
 - "Yawn #1" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/yawn-1-s1406.html>: `yawn/person`
+- "Sea of the beach of Dellec #3" by Joseph Sardin (BigSoundBank.com) (CC0 1.0), <https://bigsoundbank.com/sea-of-the-beach-of-dellec-3-s2566.html>: `waves/pebbles`
+- "Sea of the beach of Dellec #4" by Joseph Sardin (BigSoundBank.com) (CC0 1.0), <https://bigsoundbank.com/sea-of-the-beach-of-dellec-4-s2567.html>: `waves/rocks`
 - "Strong Wind in a Village" by Joseph Sardin (BigSoundBank.com) (CC0 1.0), <https://bigsoundbank.com/strong-wind-in-a-village-s0625.html>: `wind/gale`
+- "Big Branching Fire #1" by Joseph Sardin (BigSoundBank.com) (CC0 1.0), <https://bigsoundbank.com/big-branching-fire-1-s0987.html>: `fire/camp`
 - "Small Waves, Froth and Beach" by Joseph Sardin (BigSoundBank.com) (CC0 1.0), <https://bigsoundbank.com/small-waves-froth-and-beach-s1447.html>: `waves/sand`
 - "Wind in a cornfield" by Joseph Sardin (BigSoundBank.com) (CC0 1.0), <https://bigsoundbank.com/wind-in-a-cornfield-s1097.html>: `wind/trees`
 - "Campaign at Night #4" by Joseph Sardin (BigSoundBank.com) (CC0 1.0), <https://bigsoundbank.com/campaign-at-night-4-s1880.html>: `night/crickets`

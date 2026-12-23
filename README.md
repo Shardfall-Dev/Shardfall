@@ -4,6 +4,10 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — The last old sounds, redone in the same style
+
+- Magic, skeletons, bells, bard songs, quest and skill chimes, windows, surf, wind and the rest now match pack v1.2.0. Quest and skill chimes are a harp, bard songs a lute. Sound pack v1.3.0; sources in `docs/audio/SOURCES.md`.
+
 ## vNEXT — New sounds for weapons, steps, creatures, work and places
 
 - **Every creature has a voice** (`src/worldsound.js`): it calls, strikes and dies as its own kind, bigger ones deeper; wolves howl at night, cattle, sheep, horses and deer call. Most kinds shared one warning cue and died in silence.
