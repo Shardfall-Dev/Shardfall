@@ -13030,10 +13030,11 @@ const VFX = (() => {
                        setting turn the camera and the flash off; the small body moves stay.
    How heavy a blow is comes from the weapon's family and the striker's size, never from the damage rolled. Tune here, not per actor. */
 const FEEL = (() => {
-  const MAX = 9;                                   // the furthest any body is drawn from its feet, px
-  const FAM = { Dagger: .55, Unarmed: .6, Fencing: .7, Staff: .9, Sword: 1, Bow: .8, Crossbow: 1, Mace: 1.25, Axe: 1.3, Glaive: 1.3, Polearm: 1.3, Hammer: 1.45 };
-  const T = { hold: .05, recoil: .42, squash: .2, lunge: .34, miss: .55, block: .38, dodge: .34, flash: .1, kick: .3, cam: .38 };
   const cl = (v, a, b) => v < a ? a : v > b ? b : v;
+  const MAX = 9;                                   // the furthest any body is drawn from its feet, px
+  const FAM = { Dagger: .6, Unarmed: .6, Shortbow: .8, Sword: 1, Crossbow: 1, Glaive: 1.2, Hammer: 1.3 };   // by family when that is all we know (online); offline the weapon's own mass says it (famW)
+  const famW = w => !w ? 1 : w.ammo ? FAM[w.fam] || .8 : w.kg ? cl(.5 + w.kg * .16, .55, 1.5) : FAM[w.fam] || 1;
+  const T = { hold: .05, recoil: .42, squash: .2, lunge: .34, miss: .55, block: .38, dodge: .34, flash: .09, kick: .3, cam: .38 };
   const calmMq = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion:reduce)') : null;
   const calm = () => (typeof SETTINGS !== 'undefined' && SETTINGS.fx === 'reduced') || !!(calmMq && calmMq.matches);
   const S = { off: false, cam: { t0: -9, x: 0, y: 0, a: 0 }, late: [], dead: [], n: { blow: 0, swing: 0, miss: 0, shake: 0, fell: 0 } };
@@ -13042,7 +13043,7 @@ const FEEL = (() => {
   /* the way from a to b on screen, as a unit vector (the ground is drawn 2:1) */
   function way(a, b) { if (!a || !b || a.x === undefined || b.x === undefined) return null; const dx = ((b.x - a.x) - (b.y - a.y)) * 2, dy = (b.x - a.x) + (b.y - a.y), l = Math.hypot(dx, dy); return l > .01 ? [dx / l, dy / l] : null; }
   const st = e => e._fl || (e._fl = { rt: -9, rx: 0, ry: 0, rs: 0, lt: -9, lx: 0, ly: 0, lk: 0, ld: T.lunge, dt: -9, dx: 0, dy: 0, ft: -9, fa: 0, kt: -9, kx: 0, ky: 0 });
-  const weight = (src, hx, lethal) => cl((FAM[hx && hx.w && hx.w.fam] || 1) * cl(sizeOf(src), .7, 2.2) * (lethal ? 1.3 : 1), .45, 2.6);
+  const weight = (src, hx, lethal) => cl(famW(hx && hx.w) * cl(sizeOf(src), .7, 2.2) * (lethal ? 1.3 : 1), .45, 2.6);
   /* the camera: one kick at a time, the stronger one wins */
   function shake(amp, dir, at) {
     if (S.off || calm() || !(amp > .4)) return; if (at && typeof P !== 'undefined' && P) { const d = Math.hypot(at.x - P.x, at.y - P.y); if (d > 11) return; amp *= 1 - d / 14; }
@@ -13064,13 +13065,13 @@ const FEEL = (() => {
       if (me) shake(1.6, v); return;
     }
     const px = cl(4.2 * w / mass, 1.5, person(t) ? 5 : MAX); f.rt = GT; f.rx = v[0] * px; f.ry = v[1] * px; f.rs = person(t) ? 0 : cl(.055 * w / Math.sqrt(mass), .02, .1);
-    if (!calm()) { f.ft = GT; f.fa = lethal ? .75 : kind === 'spell' ? .4 : .55; }
+    if (!calm()) { f.ft = GT; f.fa = lethal ? .6 : kind === 'spell' ? .34 : .42; }
     if (lethal) { S.dead.push({ x: t.x, y: t.y, t: GT, rx: f.rx * 1.3, ry: f.ry * 1.3, fa: f.fa, big: mass }); if (S.dead.length > 24) S.dead.shift(); }
     if (me) shake(lethal ? 6 : 1.8 + 1.7 * w, v); else if (mine && (w >= 1.2 || lethal)) shake(.6 + 1.1 * w, v); else if (lethal && mass >= 1.4) shake(mass, v, t);
   }
   /* a swing starts from a at t (VFX.swing): the step into the blow; blow() or miss() right after it says how it ended */
   function swing(a, t, fam) {
-    if (S.off || !a || !t) return; const v = way(a, t); if (!v) return; const f = st(a), d = cl(3 + 2 * (FAM[fam] || 1), 3, 6);
+    if (S.off || !a || !t) return; const v = way(a, t); if (!v) return; const f = st(a), d = cl(3 + 2 * (FAM[fam] || 1), 4, 6);
     f.lt = GT; f.lx = v[0] * d; f.ly = v[1] * d; f.lk = 0; f.ld = T.lunge; S.n.swing++;
   }
   /* a missed its mark: it over-reaches, the one it missed sways aside (across the weapon's line, the nearer way up the screen) */
