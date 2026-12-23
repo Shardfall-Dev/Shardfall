@@ -1588,7 +1588,21 @@ const SHRINES = [{ id: 'quay', n: 'Quay shrine', x: 92, y: 300 }, { id: 'camp', 
 const BUILD = [], LIGHTS = [], STATIONS = [];
 function mulberry(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function hash(x, y) { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return (h ^ (h >>> 16)) >>> 0; }
-function genWorld() {
+/* The world is always built in the same order from the same seeds. It takes seconds on a phone, so it is written as steps (a yield between two
+   of them): genWorld() does all that is left at once; worldAhead() does it a step at a time while the player is still choosing a character. */
+let WORLD_GEN = null, WORLD_AT = 0;
+const WORLD_STEPS = 20;   // one more than the yields genWorldSteps makes (only the loading bar reads it)
+function worldStep() {
+  if (worldStep.err) throw worldStep.err; if (!WORLD_GEN) WORLD_GEN = genWorldSteps();
+  let d; try { d = WORLD_GEN.next().done; } catch (e) { worldStep.err = e; throw e; }   // a generator that threw calls itself done: a half-built world must never pass for a whole one
+  if (d) { WORLD_AT = WORLD_STEPS; worldStep.done = true; } else WORLD_AT = Math.min(WORLD_AT + 1, WORLD_STEPS - 1);
+}
+function genWorld() { while (!worldStep.done) worldStep(); }
+/* resolves when the world stands. hurry(): true once somebody waits for it (no rests between the steps then) */
+function worldAhead(hurry) {
+  return worldAhead.on || (worldAhead.on = new Promise((res, rej) => { const go = () => { try { if (!worldStep.done) worldStep(); } catch (e) { return rej(e); } if (worldStep.done) return res(); setTimeout(go, hurry && hurry() ? 0 : 120); }; setTimeout(go, 0); }));
+}
+function* genWorldSteps() {
   const r = mulberry(1999);
   const noise = cell => { const gw = Math.ceil(SW / cell) + 2, g = []; for (let i = 0; i < gw * gw; i++) g.push(r()); const s = t => t * t * (3 - 2 * t); return (x, y) => { const fx = x / cell, fy = y / cell, ix = Math.floor(fx), iy = Math.floor(fy), u = s(fx - ix), v = s(fy - iy), a = g[iy * gw + ix], b = g[iy * gw + ix + 1], c = g[(iy + 1) * gw + ix], d = g[(iy + 1) * gw + ix + 1]; return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; }; };
   const nCoast = noise(40), nFor = noise(14), nFor2 = noise(5), nRock = noise(11), nMarsh = noise(9), nMarsh2 = noise(4);
@@ -1638,7 +1652,7 @@ function genWorld() {
   // practice ring marker (M2) — dirt circle
   disc(110, 314, 4, (x, y, d) => { if (tAt(x, y) === T.G) tSet(x, y, d > .8 ? T.FN : T.DI); }); tSet(106, 314, T.DI); tSet(114, 314, T.DI);
   // Brine Roads: quick road and two slower cover trails
-  genBrine(r, carve, disc); dressQuay();
+  yield; genBrine(r, carve, disc); dressQuay(); yield;
   // thin forests: kit trees have wide canopies
   // v0.20: a quarter of the trees and few boulders stay (Pinewatch included); with trunk-only collision, woods and rock fields are walkable
   for (let y = 0; y < SW; y++) for (let x = 0; x < SW; x++) { const t = map[y * W + x]; if ((t !== T.TR && t !== T.RK) || levelAt(x, y)) continue; const h = hash(x, y);
@@ -1655,34 +1669,34 @@ function genWorld() {
      is rubble now and the way down is the new ruin by Abeerdoom (genBellSite). The north Ashfen hatch below still leads to level 1. */
   const b = ZONES.bell; disc(b.cx, b.cy, b.r, (x, y, d) => tSet(x, y, d > .82 ? (r() < .7 ? T.WL : T.DI) : T.DI)); tSet(b.cx, b.cy, T.DI); tSet(b.cx + 1, b.cy - 1, T.BL); for (let k = 0; k < 3; k++) tSet(b.cx - b.r + k, b.cy, T.DI);
   disc(432, 216, 3.5, (x, y) => tSet(x, y, T.DI)); tSet(432, 216, T.SD); carve([[432, 219], [432, 250], [440, 276]], 1, T.DI);
-  genDungeon(r, carve);
+  genDungeon(r, carve); yield;
   for (const [x, y] of [[234, 288], [320, 304], [397, 279]]) placeChest(x, y, 0);
   placeChest(470, 300, 1); placeChest(362, 168, 0);
   // Homestead Belt lease plots (decor)
   for (let px = 240; px < 410; px += 26) for (const py of [88, 108]) for (let i = 0; i < 14; i++) for (let j = 0; j < 12; j++) { if (tAt(px + i, py + j) === T.WA) continue; const e = i === 0 || j === 0 || i === 13 || j === 11; if (e && !(i === 6 || i === 7)) tSet(px + i, py + j, T.FN); else if (!e) tSet(px + i, py + j, T.G); }
   placeQuayNodes();
-  genAnniabreen(carve, disc); genFrontier(carve, disc); genAbeerdoom(carve, disc);   // v0.77: the Crownlands and the royal capital (src/abeerdoom.js)
+  yield* genAnniabreen(carve, disc); yield; genFrontier(carve, disc); yield; genAbeerdoom(carve, disc); yield;   // v0.77: the Crownlands and the royal capital (src/abeerdoom.js)
   genHollowdeep();   // Hollowdeep's three levels and its open mouth (src/hollowdeep.js; own seeded stream, nothing else moves)
   genLiarsKeep();   // Liar's Keep's three levels and its open door (src/liarskeep.js; own seeded stream, after Hollowdeep, nothing else moves)
-  genGiltMaw();   // Gilt Maw's three levels and its open cave (src/giltmaw.js; own seeded stream, after Liar's Keep, nothing else moves)
+  yield; genGiltMaw();   // Gilt Maw's three levels and its open cave (src/giltmaw.js; own seeded stream, after Liar's Keep, nothing else moves)
   genSorrowstone();   // Sorrowstone's four levels and its open crypt (src/sorrowstone.js; own seeded stream, after Gilt Maw, nothing else moves)
   genWyrmhold();   // Wyrmhold's four levels and its open cave (src/wyrmhold.js; own seeded stream, after Sorrowstone, nothing else moves)
-  genCemeteries();   // a cemetery outside every town (src/cemeteries.js; fixed plots, no dice), before the decoration fills the towns
-  townDecor();   // the town decoration kit: street furniture, greenery, yards and shop displays (src/towndecor.js)
+  yield; genCemeteries();   // a cemetery outside every town (src/cemeteries.js; fixed plots, no dice), before the decoration fills the towns
+  townDecor(); yield;   // the town decoration kit: street furniture, greenery, yards and shop displays (src/towndecor.js)
   genShopSigns();   // a painted hanging sign beside every shop's door, the same in every town (src/shopicons.js; props only, no dice)
   if (KIT_PROOF) kitProof();   // developer flag ?kit=proof: the mining-kit street corner (src/envkit.js)
   wtrInit();   // moving water (src/water.js), before the terrain kit paints any shore
-  wgInit();   // world terrain kit: materials and blended transitions (src/envkit-world.js)
-  ecoGenerate();   // Living World phase 3: habitat regions, wildlife spawners, camps (own seeded stream: the map is unchanged)
+  wgInit(); yield;   // world terrain kit: materials and blended transitions (src/envkit-world.js)
+  ecoGenerate(); yield;   // Living World phase 3: habitat regions, wildlife spawners, camps (own seeded stream: the map is unchanged)
   genBellSite();   // the Sunken Bell's entrance by Abeerdoom: after every population, on its own stream, so no spawner moves
   genStoreys();   // two-storey buildings: upper floors in sealed sea pockets, stairs, lifted roofs (src/storeys.js; fixed data, no dice, after everything else)
   genStrongholds();   // BW-02: the banner war's two strongholds and the four town standards (src/banner.js; last of all, nothing else moves)
   genDragons();   // the dragons' lairs, only while they are on (src/dragons.js; spawners only, last of all)
   genAltars();   // SBX-10: the four blood altars' stones (src/altars.js; props only, nothing blocks, no tile changes, after everything else)
-  homeFurnish();   // furnished homes and inns (src/homefurnish.js): pictures only, no colliders, no dice, after the stairs have taken their places
+  yield; homeFurnish();   // furnished homes and inns (src/homefurnish.js): pictures only, no colliders, no dice, after the stairs have taken their places
   streetLife();   // market goods and street furniture, town by town (src/streetlife.js): pictures only, no colliders, no dice
   dungeonFurnish();   // each dungeon's own things (src/dungeonfurnish.js): pictures only, after everything else
-  scolBuild();   // O-01: the sight walls where they finally stand
+  yield; scolBuild();   // O-01: the sight walls where they finally stand
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const t = map[y * W + x]; if (t === T.LP) LIGHTS.push({ x, y, r: 5 }); if (t === T.FG) LIGHTS.push({ x, y, r: 4 }); if (t === T.AK) LIGHTS.push({ x, y, r: 4 }); }
 }
 const RES = new Map();
@@ -1766,14 +1780,23 @@ const ENVI = {}; let ENVOK = false, ENVI_FAIL;
    three times; envDraw skips a sprite whose atlas is missing, so a lost atlas used to show as a building with no walls (Discord report,
    2026-12-19: Abeerdoom's West Bank on an Android phone). After the last try the game goes on and says so once in the console. */
 ENVI_FAIL = [];
-{ let n = 0; const cats = Object.keys(ENV_ATLAS), done = () => { if (++n === cats.length) ENVOK = true; };
-  const load = (c, tries) => { const im = new Image(); im.src = ENV_ATLAS[c];
-    const ok = () => { ENVI[c] = im; done(); }, bad = () => { if (tries > 0) setTimeout(() => load(c, tries - 1), 250); else { ENVI_FAIL.push(c); console.warn('environment art "' + c + '" did not load'); done(); } };
-    if (im.decode) im.decode().then(ok, bad); else { im.onload = ok; im.onerror = bad; } };
-  for (const c of cats) load(c, 3); }
+/* Packed (SF_ART.remote) the atlases are files: the ones every first screen needs come first (ENV_START, only a hint: an atlas that is missing
+   from it is fetched the moment something of it is drawn, and the ground is painted again when it lands), the rest once the world is quiet. */
+const ENV_START = ['ground', 'world', 'world2', 'nature', 'props', 'walkways', 'buildings', 'fences', 'town', 'mining', 'abgrey', 'trees', 'trees2'];
+let ENVN = 0, envStartOk; const ENVQ = {}, ENV_FIRST = new Promise(r => { envStartOk = r; });   // ENVN: atlases that came late (part of the ground cache's key)
+function envWant(c, o) {
+  if (ENVQ[c] || !ENV_ATLAS[c]) return ENVQ[c]; let tries = 3;
+  const load = () => SF_ART.ready(SF_ART.img(ENV_ATLAS[c], o)).then(im => { if (im) { ENVI[c] = im; if (ENVOK) ENVN++; return; }
+    if (tries-- > 0) return new Promise(r => setTimeout(r, 250)).then(load); ENVI_FAIL.push(c); console.warn('environment art "' + c + '" did not load'); });
+  return ENVQ[c] = load();
+}
+const envIm = c => ENVI[c] || (ENVQ[c] || envWant(c, { count: true }), null);   // the atlas, or null while it is on its way
+{ const all = Object.keys(ENV_ATLAS), first = SF_ART.remote ? all.filter(c => ENV_START.includes(c)) : all;
+  Promise.all(first.map(c => envWant(c, { count: true }))).then(() => { ENVOK = true; envStartOk(); });
+  for (const c of all) if (!first.includes(c)) SF_ART.whenQuiet(() => SF_ART.saver() ? null : envWant(c, { low: true })); }
 const HPX = 39.19;   // screen px per world unit of height
 function envDraw(g, id, wx, wy, h, alpha) {
-  const fire = VFX.FIRES[id]; const s = ENV_SPR[fire ? VFX.fireCold(id) : id]; if (!s) return; const im = ENVI[s[0]]; if (!im) return;
+  const fire = VFX.FIRES[id]; const s = ENV_SPR[fire ? VFX.fireCold(id) : id]; if (!s) return; const im = envIm(s[0]); if (!im) return;
   const X = Math.round(SX(wx, wy) - s[5]), Y = Math.round(SY(wx, wy) - (h || 0) * HPX - s[6]);
   if (s[7]) return envDrawFlip(g, im, s, X, Y, alpha);
   if (alpha !== undefined && alpha < 1) { const a = g.globalAlpha; g.globalAlpha = a * alpha; g.drawImage(im, s[1], s[2], s[3], s[4], X, Y, s[3], s[4]); g.globalAlpha = a; }
@@ -3155,9 +3178,15 @@ function h3Box(clip) { const b = (HERO3D.clips[clip] || {}).box, c = HERO3D.cell
    Measured from the sheets (lowest 8 rows of the common outfit), so a re-render needs the table again. */
 const H3_HIT = {"male":[[[0,0],[1,16],[-2,27],[1,28]],[[0,0],[-33,13],[-35,19],[-38,20]],[[0,0],[-44,-2],[-47,3],[-55,1]],[[0,0],[-25,-16],[-36,-13],[-35,-19]],[[0,0],[0,-19],[-11,-28],[-2,-27]],[[0,0],[23,-13],[32,-21],[37,-20]],[[0,0],[31,-3],[56,-2],[55,0]],[[0,0],[25,10],[40,19],[39,20]]],"female":[[[0,0],[1,16],[-1,26],[2,27]],[[0,0],[-31,13],[-34,18],[-30,20]],[[0,0],[-42,-2],[-46,3],[-53,1]],[[0,0],[-25,-15],[-36,-12],[-35,-18]],[[0,0],[-1,-20],[-11,-27],[-2,-27]],[[0,0],[23,-12],[31,-21],[36,-19]],[[0,0],[30,-2],[54,-2],[53,0]],[[0,0],[23,9],[38,17],[38,18]]]};
 function h3HitShift(body, clip, dir, fr) { if (clip !== 'Hit') return null; const t = (H3_HIT[body] || H3_HIT.male)[dir || 0]; return t && t[Math.min(fr | 0, t.length - 1)] || null; }
+/* packed page: your own figure standing, walking and running, asked for before the cover lifts (true once all three are in), and the stance and blow clips when the world is quiet */
+const artOwn = clip => { const c = document.createElement('canvas'); c.width = c.height = 8; H3.miss = 0; drawFigure3D(c.getContext('2d'), P, clip, 0, P.sect || 0, 0, 0); return !H3.miss; };
+function artMine() {
+  if (!artMine.on) { artMine.on = true; SF_ART.whenQuiet(() => { const w = P && P.equip && P.equip.weapon, fam = w && SF.WEAPONS[w.id] && SF.WEAPONS[w.id].fam; for (const c of ['WarIdle', 'WarWalk', 'WarRun', 'Hit', HERO3D.families[fam]]) if (c && HERO3D.clips[c]) artOwn(c); }); }
+  return H3.off || typeof HERO3D === 'undefined' || ['Idle', 'Walk', 'Run'].map(artOwn).every(Boolean);
+}
 function h3Sheet(body, job, clip, ghost) {
   const H = HERO3D.have[body]; if (!H || !H[job] || H[job].indexOf(clip) < 0) return null; const k = body + '/' + job + '/' + clip;
-  let im = H3.img[k]; if (!im) { im = H3.img[k] = new Image(); im.src = HERO3D.base + k + '.png'; }
+  let im = H3.img[k]; if (!im) { im = H3.img[k] = SF_ART.img(SF_ART.sheet(HERO3D.base, k)); }
   if (!im.complete || !im.naturalWidth) { H3.miss++; return null; } if (!ghost) return im;
   let c = H3.ghost[k]; if (c) return c; c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0);
   const d = g.getImageData(0, 0, c.width, c.height), a = d.data; for (let i = 0; i < a.length; i += 4) { if (!a[i + 3]) continue; const l = (a[i] + a[i + 1] + a[i + 2]) / 3; a[i] = l * .7 + 60; a[i + 1] = l * .8 + 80; a[i + 2] = l + 110; a[i + 3] = 150; }
@@ -3413,7 +3442,7 @@ function beastSprite(e) {
 const ADV_COL = { navy: '#2a3a6a', wine: '#6a2a32', forest: '#2f5a32', plum: '#5a2a6a', oatmeal: '#8a7a5a', charcoal: '#2e2e30', ochre: '#7a5a22' };   // charcoal, ochre: the outlaws (v0.39)
 const NPC_COL = { traveller: '#3a6a5a', assay: '#4a6a7a', qsmith: '#7a3a22', banker: '#2a3a8a', smith: '#6a4a2a', trainer: '#8a2a2a', workshop: '#6a6a2a', apothecary: '#5a2a6a', provisioner: '#8a6a2a', guard: '#5a5a62', healer: '#d8d0c0', outlaw: '#3a2a22' };
 /* ---- 8-direction creature sheets: rows S,SW,W,NW,N,NE,E,SE; cols 0-3 walk, 4 wind-up, 5 strike, 6 hit, 7 dead ---- */
-const MSI = {}; for (const k in MON_SHEETS) { const im = new Image(); im.onload = () => { MSI[k] = im; }; im.src = MON_SHEETS[k].src; }
+const MSI = {}; for (const k in MON_SHEETS) { SF_ART.whenQuiet(() => { const im = SF_ART.img(MON_SHEETS[k].src, { low: true }); im.onload = () => { MSI[k] = im; }; if (im.complete && im.naturalWidth) MSI[k] = im; }); }
 function sheetFrame(e) {
   if (e.state === 'tele') return 4; if (e.state === 'strike' || (e.state === 'rec' && GT - (e.st || 0) < .25)) return 5;
   if (e.hitT && GT - e.hitT < .16) return 6; if (e.speed > .3) return Math.floor(GT * 9 + e.id) % 4; return 0;
@@ -3442,10 +3471,13 @@ function bsSync(k) { for (const a in BALIAS) if (BALIAS[a] === k) { if (BSR[k]) 
 function bsLoad(k) {
   if (BALIAS[k]) { bsLoad(BALIAS[k]); bsSync(BALIAS[k]); return; }
   if (BSL[k] || !BESTIARY.src[k]) return; BSL[k] = 1;
-  const im = new Image(); im.onload = () => { BSR[k] = bsRows(im); BSI[k] = im; bsSync(k); }; im.onerror = () => console.warn('bestiary sheet failed to load:', k); im.src = BESTIARY.src[k];
-  if (BESTIARY.mask && BESTIARY.mask[k]) { const mk = new Image(); mk.onload = () => { BSM[k] = mk; bsSync(k); }; mk.onerror = () => console.warn('bestiary mask failed to load:', k); mk.src = BESTIARY.mask[k]; }
+  const im = SF_ART.img(BESTIARY.src[k]); im.onload = () => { BSR[k] = bsRows(im); BSI[k] = im; bsSync(k); }; im.onerror = () => { BSF[k] = 1; console.warn('bestiary sheet failed to load:', k); };
+  if (BESTIARY.mask && BESTIARY.mask[k]) { const mk = SF_ART.img(BESTIARY.mask[k]); mk.onload = () => { BSM[k] = mk; bsSync(k); }; mk.onerror = () => { BSF[k] = 1; console.warn('bestiary mask failed to load:', k); }; }
 }
-for (const k in BESTIARY.src) if (!(BMOB[k] && BMOB[k].layout)) bsLoad(k);
+/* packed page: a creature whose sheet (or colour mask) is still on its way over the network is its shadow for that moment, never older art or the wrong colour; one that is lost for good falls back as before */
+const BSF = {}, bsComing = t => { if (!SF_ART.remote) return false; const k = BALIAS[t] || t; return !!(BESTIARY.src[k] && BSL[k] && !BSF[k] && (!BSI[k] || (BESTIARY.mask && BESTIARY.mask[k] && !BSM[k]))); };
+const bsWarm = t => { if (!SF_ART.remote) return; const k = BALIAS[t] || t; if (BESTIARY.src[k] && !BSL[k]) { SF_ART.warm(BESTIARY.src[k]); if (BESTIARY.mask) SF_ART.warm(BESTIARY.mask[k]); } };   // it came into range: fetch, decode only when it is on the screen
+for (const k in BESTIARY.src) if (!(BMOB[k] && BMOB[k].layout)) SF_ART.whenQuiet(() => bsLoad(k));
 const BA = BESTIARY.animations, BWALK = BA.walk.durationMs.reduce((a, b) => a + b, 0);
 /* creatures from bestiary v1.2.0 on (Ludo model + clips, rendered in Blender) carry their own layout: more frames per animation, a hit
    reaction and a death whose last frame is the corpse. Their walk advances with the distance actually moved (walk.strideTiles = tiles per
@@ -3590,7 +3622,8 @@ function drawEnt0(e) {
   else if (e.kind === 'player') drawPlayer3D(g, e, x, y);                              // the player: the 3D sheets (drawPlayer3D); nothing but the shadow until they load
   // creature art, best first: a decoded bestiary sheet, a legacy MON_SHEETS sheet, the scout tint, then procedural art.
   // A sheet that is still decoding (or failed to load) falls through, so a creature is never drawn invisible.
-  else if ((e.kind === 'mon' || (e.kind === 'pet' && e.type)) && (BSL[e.type] || bsLoad(e.type), BSI[e.type]) && drawBestiary(g, e, x, y)) { }
+  else if ((e.kind === 'mon' || (e.kind === 'pet' && e.type)) && (BSL[e.type] || bsLoad(e.type), BSI[e.type]) && !bsComing(e.type) && drawBestiary(g, e, x, y)) { }
+  else if ((e.kind === 'mon' || (e.kind === 'pet' && e.type)) && bsComing(e.type)) { }
   else if ((e.kind === 'mon' || (e.kind === 'pet' && e.type)) && MSI[e.type]) { const a0 = g.globalAlpha; g.globalAlpha = a0 * rareAlpha(e); drawSheet(g, e.type, e.sect, sheetFrame(e), x, y); g.globalAlpha = a0; }
   else if (e.kind === 'mon' || (e.kind === 'pet' && e.type)) { const s = beastSprite(e), a0 = g.globalAlpha; g.imageSmoothingEnabled = false; g.globalAlpha = a0 * rareAlpha(e); g.drawImage(s, Math.round(x - s.ox), Math.round(y - s.oy)); g.globalAlpha = a0; if (e.rooted > GT) { g.fillStyle = 'rgba(120,90,50,.6)'; g.fillRect(x - 12, y - 4, 24, 4); } }
   else if (e.summon) drawSummon(g, e, x, y);
@@ -3607,7 +3640,7 @@ function drawCorpse(e) {
   if (!e.pile && !e.chestKey) drawBlood(g, e, x, y);                                // a pool under every body (src/corpses.js)
   if (corpseIsPerson(e) && drawHeroCorpse(g, e, x, y)) { corpseGlint(g, e, x, y); return; }   // the person themselves, lying down: their Death clip's last frame
   if (e.gear && drawGearCorpse(e)) return;                                           // the owner's last appearance (src/gear-render.js)
-  if (e.mon && drawBestiaryCorpse(g, e, x, y)) return;
+  if (e.mon && (drawBestiaryCorpse(g, e, x, y) || bsComing(e.mon))) return;
   if (e.mon && MSI[e.mon]) { drawSheet(g, e.mon, e.sect, GT - (e.t0 || 0) < .3 ? 6 : 7, x, y); if (e.cont && (e.cont.items.length || e.full)) { const tw = (Math.sin(GT * 5 + e.x) + 1) / 2; g.fillStyle = `rgba(255,224,120,${.4 + .6 * tw})`; g.fillRect(Math.round(x + 9), Math.round(y - 12), 2, 2); } return; }
   if (e.mon) { const s = Math.max(.8, Math.min(2, MON[e.mon].size || 1)), px = (a, b, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x + a * s), Math.round(y + b * s), Math.ceil(w * s), Math.ceil(h * s)); };
     g.fillStyle = 'rgba(110,10,10,.4)'; g.beginPath(); g.ellipse(x, y, 13 * s, 5 * s, 0, 0, 7); g.fill();
@@ -3634,7 +3667,7 @@ let groundIcons = null;
 /* a thing on the ground, drawn as its backpack picture (BAG_ICONS), with a soft shadow and the faint glint of something to pick up */
 function drawGroundItem(g, e, x, y, it) {
   if (typeof BAG_ICONS === 'undefined') return false; const d = SF.ITEMS[it.id], r = BAG_ICONS.rect[it.id] || (d && d.icon && BAG_ICONS.rect[d.icon]); if (!r) return false;
-  if (!groundIcons) { groundIcons = new Image(); groundIcons.src = BAG_ICONS.src; } if (!groundIcons.complete || !groundIcons.naturalWidth) return false;
+  if (!groundIcons) { groundIcons = SF_ART.img(BAG_ICONS.src); } if (!groundIcons.complete || !groundIcons.naturalWidth) return false;
   const z = d && (d.rare || d.furn) ? 32 : 26;   // a rare or a piece of furniture a little larger than a dagger
   g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(x, y + 1, z * .42, z * .16, 0, 0, 7); g.fill();
   g.drawImage(groundIcons, r[0], r[1], r[2], r[3], Math.round(x - z / 2), Math.round(y - z * .82), z, z);
@@ -3708,7 +3741,7 @@ function gcPaint(g, rs, up) {
 }
 function groundCached(g0, camX, camY, vw, vh, up) {
   const C = GCACHE, M = C.M, w = vw + 2 * M, h = vh + 2 * M, hwOn = typeof HWK !== 'undefined', hw = hwOn ? (HWK.applied ? 1 : 0) + (SETTINGS.snow !== false ? 2 : 0) : 0, mask = hwOn ? HWK.mask : null;
-  const key = MAPV + '|' + KBUILD.length + '|' + (typeof WG !== 'undefined' && WG.on ? 1 : 0) + '|' + hw + '|' + (up ? 1 : 0) + '|' + vw + 'x' + vh;
+  const key = MAPV + '|' + ENVN + '|' + KBUILD.length + '|' + (typeof WG !== 'undefined' && WG.on ? 1 : 0) + '|' + hw + '|' + (up ? 1 : 0) + '|' + vw + 'x' + vh;
   const inside = C.c && camX - M / 4 >= C.x && camY - M / 4 >= C.y && camX + vw + M / 4 <= C.x + C.w && camY + vh + M / 4 <= C.y + C.h;
   if (!C.c || key !== C.key || mask !== C.mask) {   // everything again
     if (!C.c) { C.c = document.createElement('canvas'); C.g = C.c.getContext('2d'); C.c2 = document.createElement('canvas'); C.g2 = C.c2.getContext('2d'); }
@@ -5552,6 +5585,7 @@ function boot(saved, fresh) {
   P.petGhosts = (saved && Array.isArray(saved.char.petGhosts) ? saved.char.petGhosts : []).filter(g => g && MON[g.type] && tameMin(g.type) !== null && typeof g.name === 'string').slice(0, SKD.BOND.ghosts);   // SBX-14
   if (typeof rideLoad === 'function') { if (!saved) P.mount = null; rideLoad(); rideHud(); }   // UOR-5c: the horse you ride (char.mount, src/mounts.js)
   mageryBoot(saved);
+  SF_ART.cover(artMine);
   $('#cc').hidden = true; document.body.classList.toggle('mirror', SETTINGS.mirror); try { SFXA.inWorld(); } catch (e) { }
   const startTown = !saved && P.created && P.created.town !== 'quay' ? SF.CREATION.TOWN[P.created.town].n : null;
   log(saved ? 'Welcome back, ' + P.name + '.' : 'Welcome to ' + (startTown || 'Saltmarsh Quay') + ', ' + P.name + '. Bank what you cannot afford to lose.', '#ffe08a'); if (!saved && ghActive()) log(SF_GREENHAND.LINES.welcome, '#7ee08a');   // a loaded game is never "welcomed" to the Quay (an Abeerdoom or Mynoc character was)
@@ -5595,6 +5629,7 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
 /* __SF is a development and test hook (the browser suites drive the game through it). It is not a security boundary: anything
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
 window.__SF = { get DRG() { return DRG; }, get DRR() { return DRR; }, drgLift, drgNews, GCACHE, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, mktShopIds, mktDemandSave, mktDemandLoad, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, BANKS, bankOf, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, petSpot, PETNAV, PET_NAV, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; }, KEEN, keenTick, keenOn, skillUse, npName, disguiseEnd, disguiseWear, disguiseShownName, disguiseShownLook, lawFace };   // SBX-6: disguise kits (tests/magery-smoke/disguise.js)
+window.__SF.envArt = () => ({ got: Object.keys(ENVI).length, all: Object.keys(ENV_ATLAS).length, fail: ENVI_FAIL.slice() });   // tests/web-pack
 window.__SF.mktPurse = mktPurse;   // tests: the keeper's market purse (SBX-3 work orders smoke)
 Object.assign(window.__SF, { drawBlood, drawHeroCorpse, corpseIsPerson, drawFigure3D });   // tests: corpses (src/corpses.js)
 window.__SF.petGrowDev = { petGrow, petGrowFight, loreUse };   // tests: pets that grow (SK.PET_GROW, tests/pet-smoke)

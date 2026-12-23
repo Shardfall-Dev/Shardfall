@@ -375,7 +375,7 @@ function genAbeerdoom(carve, disc) {
     lm('chimney', fx + .5, fy - .7, { d: fx + fy + .2 }); lm('bellows', fx - .5, fy + .3); lm('slack_tub', fx + 3.6, fy + 1.2, { col: .3 }); lm('rack', fx - 2.4, fy + .4); lm('ore_bin', fx + 6.2, fy + .6, { col: .4 });
     lm('awning', fx + 1.5, fy + 1.4); LIGHTS.push({ x: fx + .5, y: fy + .5, r: 5 });
     sign(588.5, 864.6, ['The King’s Mine', '↑ the mine: mine the mountain and the cave floor (bring a pickaxe)', '← the mine forge · Tobias Ironhand', '→ Hammer & Mail · armour and weapons']); }
-  abArtWarm();
+  SF_ART.whenQuiet(abArtWarm);
   AB.built = true;
 }
 
@@ -430,7 +430,7 @@ function abMineTier(x, y) {
 const AB_IMG = {};
 function abImg(n) {
   if (typeof AB_ART === 'undefined' || !AB_ART[n] || typeof Image === 'undefined') return null;
-  let i = AB_IMG[n]; if (!i) { i = AB_IMG[n] = new Image(); i.src = AB_ART[n]; }
+  let i = AB_IMG[n]; if (!i) { i = AB_IMG[n] = SF_ART.img(AB_ART[n], { count: SF_ART.st.world, low: !SF_ART.st.world }); }
   return i.complete && i.naturalWidth ? i : null;
 }
 /* draw a stone piece whose footprint's north corner is tile corner (x0, y0); false while the image is not ready */

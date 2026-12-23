@@ -108,7 +108,7 @@ function ccArtLoad() {
   if (CCA.st || !SF.CREATION_ART) return; CCA.st = 1;
   const A = SF.CREATION_ART, W = A.w, H = A.h, jobs = [];
   const px = img => { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.drawImage(img, 0, 0, W, H); return g.getImageData(0, 0, W, H).data; };
-  const load = (b64, mime, fn) => jobs.push(new Promise(res => { const im = new Image(); im.onload = () => { try { fn(px(im)); } catch (e) { } res(); }; im.onerror = res; im.src = 'data:' + mime + ';base64,' + b64; }));
+  const load = (b64, mime, fn) => jobs.push(new Promise(res => { const im = SF_ART.img(SF_ART.b64(b64, mime)); im.onload = () => { try { fn(px(im)); } catch (e) { } res(); }; im.onerror = res; }));
   for (const k of Object.keys(A.bodies)) {
     const E = A.bodies[k], B = CCA.B[k] = { skinMean: E.skinMean, clothMean: E.clothMean, hair: {}, beard: {} };
     load(E.fig, 'image/webp', d => B.fig = d); load(E.skin, 'image/png', d => B.skin = d); load(E.cloth, 'image/png', d => B.cloth = d);

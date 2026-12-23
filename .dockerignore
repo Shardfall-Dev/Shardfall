@@ -9,3 +9,5 @@ asset-packs
 tools
 assets/bestiary
 assets/audio/*.json
+!tools/web
+web
