@@ -11,7 +11,7 @@ top = .118
 for i in range(11): L.append(box('rule', (-1.38,1.05-i*.24,top), (1.38,1.058-i*.24,top+.001), line, 0))
 wire = painted('wire', (0.2,0.2,0.21), (0.5,0.5,0.52), 0.3, 1, 3, 0)
 for i in range(17): x = -1.28 + i * .16; L.append(tube('ring', [(x + .02*a/6, 1.46 + .085*math.cos(a), .08 + .085*math.sin(a)) for a in [2*math.pi*j/14 for j in range(15)]], .012, wire, 8))
-for t, z, y, x, m, r in (('Edric', .92, .52, -.98, ink, 3), ('north gate, 8 o\u2019clock', .355, .07, -1.24, ink, 1.5), ('bring bandages!!', .40, -.41, -1.2, ink, 2), ('don\u2019t be late', .42, -.90, -.95, red, 3.5)): L.append(text(t, 'ReenieBeanie.ttf', z, m, (x, y, top + .004), (0, 0, r)))
+for t, z, y, x, m, r in (('Edric', .92, .52, -.98, ink, 3), ('east gate, 8 o\u2019clock', .355, .07, -1.24, ink, 1.5), ('bring bandages!!', .40, -.41, -1.2, ink, 2), ('don\u2019t be late', .42, -.90, -.95, red, 3.5)): L.append(text(t, 'ReenieBeanie.ttf', z, m, (x, y, top + .004), (0, 0, r)))
 L.append(tube('under', [(-1.0+i*.09, .42+.012*math.sin(i*1.7)+i*.0045, top+.006) for i in range(19)], .013, ink, 6))
 for x in L: x.matrix_basis = N @ x.matrix_basis
 tube('pen', [(1.0,-6.05,.20),(1.75,-4.95,.22)], .055, painted('pen', (0.01,0.03,0.10), (0.03,0.07,0.22), 0.25)); tube('nib', [(1.0,-6.05,.20),(.93,-6.15,.17)], [.05,.01], wire)
