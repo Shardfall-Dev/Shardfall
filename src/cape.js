@@ -31,7 +31,23 @@ function capeFxStrip(key, im, dir, hex, H, C, part) { return capeKeep(key + '/' 
   const hem = part === 'hem' ? capeHem(a, w, H, 2) : null, col = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
   for (let i = 0, p = 0; i < a.length; i += 4, p++) { const on = a[i + 3] > 128 && (hem ? hem[p] : capeSpark((p % w) % C, p / w | 0, part)); a[i + 3] = on ? 255 : 0; if (on) for (let q = 0; q < 3; q++) a[i + q] = col[q]; }
 }); }
-function capeStrip(key, im, dir, hex, H, hem) { return capeKeep(key + '/' + dir + '/' + hex + (hem || ''), im, dir, H, (a, w) => capeTintPixels(a, hex, hem, hem && capeHem(a, w, H, 4))); }
+/* the collar behind the neck pokes through the render's head in specks, which lay on the face as bits of coloured cloth (all bodies, most
+   directions). In each frame, cloth of up to CAPE_SPECK pixels that shares no side with the rest and starts above the shoulders is taken out. */
+const CAPE_SPECK = 26;
+function capeSpecks(a, w, H, C) {
+  const seen = new Uint8Array(w * H), on = p => a[p * 4 + 3] > 40;
+  for (let f = 0; f + C <= w; f += C) {
+    const parts = []; let big = null;
+    for (let y = 0; y < H; y++) for (let x = f; x < f + C; x++) {
+      const p0 = y * w + x; if (seen[p0] || !on(p0)) continue; const q = [p0]; let sy = 0; seen[p0] = 1;
+      for (let i = 0; i < q.length; i++) { const px = q[i] % w, py = (q[i] - px) / w; sy += py;
+        for (const n of [px > f ? q[i] - 1 : -1, px < f + C - 1 ? q[i] + 1 : -1, py ? q[i] - w : -1, py < H - 1 ? q[i] + w : -1]) if (n >= 0 && !seen[n] && on(n)) { seen[n] = 1; q.push(n); } }
+      const part = { q, top: y, mid: sy / q.length }; parts.push(part); if (!big || q.length > big.q.length) big = part;
+    }
+    for (const part of parts) if (part !== big && part.q.length <= CAPE_SPECK && part.mid < big.top + 12) for (const p of part.q) a[p * 4 + 3] = 0;
+  }
+}
+function capeStrip(key, im, dir, hex, H, hem, C) { return capeKeep(key + '/' + dir + '/' + hex + (hem || ''), im, dir, H, (a, w) => { capeSpecks(a, w, H, C); capeTintPixels(a, hex, hem, hem && capeHem(a, w, H, 4)); }); }
 /* one direction's row of a sheet, painted once and kept, the longest unused going first */
 function capeKeep(k, im, dir, H, paint) {
   let s = CAPE.strips.get(k); if (s) { CAPE.strips.delete(k); CAPE.strips.set(k, s); return s; }
@@ -45,7 +61,7 @@ function capeKeep(k, im, dir, H, paint) {
 /* one frame of the cape in its colour, drawn at X, Y (the figure's top-left); nothing while its sheet is still loading */
 function capeOver(g, body, job, clip, f, dir, it, look, X, Y, still) {   // still: a figure kept as a picture (other people): its effect does not move
   const s = job && h3Sheet(body, job, clip, false); if (!s) return false;
-  const B = h3Box(clip), C = B.w, H = B.h, R = capeRare(it), fx = R && R.fx, key = body + '/' + job + '/' + clip, st = capeStrip(key, s, dir, capeHex(it, look), H, R && R.hem), a0 = g.globalAlpha;
+  const B = h3Box(clip), C = B.w, H = B.h, R = capeRare(it), fx = R && R.fx, key = body + '/' + job + '/' + clip, st = capeStrip(key, s, dir, capeHex(it, look), H, R && R.hem, C), a0 = g.globalAlpha;
   if (fx && fx[0] === 'see') g.globalAlpha = a0 * fx[1];
   if (st) g.drawImage(st, f * C, 0, C, H, X, Y, C, H); else g.drawImage(s, f * C, dir * H, C, H, X, Y, C, H);
   g.globalAlpha = a0;

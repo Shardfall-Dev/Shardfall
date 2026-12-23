@@ -195,7 +195,7 @@ function renderEqWin(force) {
   const open = !!(P && SETTINGS.eqOpen && !SCREEN); document.body.classList.toggle('eqopen', open);
   if (!open) { EQW.auto = null; if (!el.hidden) { el.hidden = true; EQW.html = ''; if (typeof winClosed === 'function') winClosed('eqwin'); } return; }
   const fine = typeof FINE !== 'undefined' && FINE.matches, det = !!SETTINGS.charDetails;
-  let h = `<div class="eqh sfh" data-eqmove><div class="eqname"><b>${esc(P.name)}</b><span class="note">${esc(SF.CREATION.title(P))}</span></div><button class="gtog war${P.war ? ' on' : ''}" data-a="war" aria-pressed="${!!P.war}" title="War / peace mode (Tab)">${P.war ? 'War' : 'Peace'}</button><button class="gtog${gearOn() ? ' on' : ''}" data-a="gearart" aria-pressed="${gearOn()}" title="Medieval equipment art (preview): layered paper doll and world sprites">New art</button><button class="x" data-a="eqclose" aria-label="Close character">×</button></div><div class="eqb">`;
+  let h = `<div class="eqh sfh" data-eqmove><div class="eqname"><b>${esc(P.name)}</b><span class="note">${esc(SF.CREATION.title(P))}</span></div><button class="gtog war${P.war ? ' on' : ''}" data-a="war" aria-pressed="${!!P.war}" title="War / peace mode (Tab)">${P.war ? 'War' : 'Peace'}</button><button class="x" data-a="eqclose" aria-label="Close character">×</button></div><div class="eqb">`;
   h += `<div class="eqdoll"><div class="eqcol eqcol-l" role="group" aria-label="Armour">${EQ_LEFT.map(eqSlotHtml).join('')}</div><div class="eqfig" data-drop="eq:auto">${(gearOn() && gearDollSrc(P)) ? `<img class="gdoll" src="${gearDollSrc(P)}" alt="${esc(P.name)} in the equipment worn" draggable="false">` : paintedOk() ? `<canvas class="pdpaint" id="eqpaint" width="300" height="420" role="img" aria-label="${esc(P.name)} wearing the equipment shown" data-sig="${esc(dollSig())}"></canvas>${paperdollOk() ? `<canvas class="pdoll pdmini" id="eqpd" width="64" height="96" role="img" aria-label="${esc(P.name)} as seen in the world"></canvas>` : ''}` : paperdollOk() ? `<canvas class="pdoll" id="eqpd" width="64" height="96" role="img" aria-label="${esc(P.name)} wearing the equipment shown" data-sig="${esc(dollSig())}"></canvas>` : `<i class="doll"></i>`}${P.ghost ? '<span class="note">ghost</span>' : ''}</div><div class="eqcol eqcol-r" role="group" aria-label="Clothing and neck">${EQ_RIGHT.map(eqSlotHtml).join('')}</div>`;
   h += `<div class="eqside"><div class="eqrow" role="group" aria-label="Hands and jewellery">${EQ_BOTTOM.map(eqSlotHtml).join('')}</div>${eqKeyStats()}</div></div>`;
   h += `<button class="eqdetb" data-a="chardetails" aria-expanded="${det}">${det ? '▾' : '▸'} Details</button>`;
@@ -220,7 +220,9 @@ function placeEqWin() {
   const el = $('#eqwin'); if (!SAFE.ok) readSafe(); const k = uiScale();
   el.style.maxHeight = Math.max(200, (VH - SAFE.t - SAFE.b - 8) / k) + 'px';
   let w = (el.offsetWidth || 300) * k, h = (el.offsetHeight || 300) * k;
-  const p = (SETTINGS.winRemember !== false && SETTINGS.eqPos) || EQW.tmp || eqDefaultPos(w, h);
+  let p = (SETTINGS.winRemember !== false && SETTINGS.eqPos) || EQW.tmp;
+  if (!p) { p = eqDefaultPos(w, h); const pn = $('#panel'), two = pn && !pn.hidden && (PANEL === 'bag' || PANEL === 'journal');
+    if (phoneUI() && VW > VH) p = { x: two ? 0 : VW, y: p.y }; }   // a sideways phone: alone, the doll sits right so the walking thumb has the left; with the backpack too, left, side by side
   /* QA-434 W3: online, the bar sits over the top (wide screens) or bottom (narrow ones): a window under it keeps its title bar clear */
   let top = SAFE.t, bot = SAFE.b; const ob = document.getElementById('owbar'), obr = ob && !ob.hidden ? ob.getBoundingClientRect() : null;
   const px = cl(p.x, SAFE.l + 4, Math.max(SAFE.l + 4, VW - SAFE.r - w - 4));
@@ -581,7 +583,7 @@ craftDetail = craftDetail2; PANELS.craft = craftPanel2;
 
 /* ---------- actions ---------- */
 Object.assign(ACT, {
-  eqwin: () => openCharacter(), eqclose: () => toggleEqWin(false), gearart: () => setGearArt(!gearOn()),
+  eqwin: () => openCharacter(), eqclose: () => toggleEqWin(false),
   eqsel: d => { if (EQW.sel === d.s && IPOP.key === 'slot:' + d.s) { closeItemPop(); return; } EQW.sel = d.s; renderEqWin(true); openItemPop('slot:' + d.s); },
   chardetails: () => { SETTINGS.charDetails = !SETTINGS.charDetails; saveSettings(); renderEqWin(true); snd('ui.page'); },
   bagfilter: d => { BAG.filter = d.f; BAG.rows = [0, 18]; renderPanel(); },
