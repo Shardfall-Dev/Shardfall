@@ -12,21 +12,20 @@ needs the owner's yes. The repository is public: keep testers' names and e-mail 
 
 ## Decided (owner, 2026-12-23)
 
-- **First wave:** 5 to 10 people the owner knows.
+- **First wave:** 5 to 10 people the owner knows, then anyone from Discord up to the limit.
 - **Age:** testers are 16 or older.
 - **When:** announced evening sessions.
 - **Wipe:** beta characters are wiped before launch.
 - **Server:** the bigger test machine (performance-1x, about $0.05 an hour) while a session is on.
 
-- **One shared code** (10:10 UTC): testers make their own account with a code everyone shares. The test server should be
-  online today.
+- **One shared code** (10:10 UTC, then 11:24): half public, 50 accounts, at most 30 playing at once. The video is out.
 
 ## How a tester gets in: the shared code
 
-**Built, not deployed** (PR #851, held). On **Create an account** a tester types the code, ticks "16 or older" and the wipe
+**Merged** (#851); not open until the realm is ready and the owner says yes. On **Create an account** a tester types the code, ticks "16 or older" and the wipe
 notice, and confirms by e-mail. The code creates only a set number of accounts. It needs Supabase sign-ups **on**; someone
-who signs up with Supabase directly, or through Google or Discord, gets no game account without the code. Settings, limit
-steps and leaks: [DISCORD_WAVES.md](DISCORD_WAVES.md). **Never put the code in this repository.**
+who signs up with Supabase directly, or through Google or Discord, gets no game account without the code. Settings, leaks and
+what is still missing: [DISCORD_WAVES.md](DISCORD_WAVES.md). **Never put the code in this repository.**
 
 Invite message (draft, send privately):
 
