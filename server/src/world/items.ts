@@ -72,6 +72,9 @@ export interface Remains {
   carved?: boolean;
   /* the ids on an NPC's body that it held for others and never owned (npchold.ts): saved with the ground (row kp) */
   kept?: string[];
+  /* what a character's body wore when it fell, slot to item id (sid): its owner puts it back on as it takes it (world.ts 'take').
+     Never changed after the death; saved with the ground (row wr) */
+  worn?: Record<string, string>;
   /* the Greenhand loot rules (shared/greenhand.js lootRefusal): the character whose kill it is (kc), whether they were a Greenhand
      then (kg), and the world second it fell (at). Not saved: after a restart the kill is anyone's, as the wild's */
   kc?: string; kg?: boolean; at?: number;

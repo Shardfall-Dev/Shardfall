@@ -250,7 +250,7 @@ export class UndoFailed extends Error { constructor(public characterId: string, 
 /* MP-02-06 — an item taken off the ground by a character whose write has not committed yet (World.taken): where it lay, as the
    saved ground row has it, and the part taken (a copy, with the ground stack's id and the quantity taken) */
 /* own: the mark of the taker's own unwritten drop or body this item was taken back from; until that is written the database has it with the taker, not on the ground */
-export interface Taken { by: string; at: number; own?: number; realmId: string; rid: string; head: { k: 'c' | 'b' | 'p' | 'h' | 's'; pk?: PileKind; sh?: unknown; ch?: string; x: number; y: number; s: number; n: string; m?: string; o?: string; on?: string; by?: string; fg?: Fig; expires: number }; item: any }
+export interface Taken { by: string; at: number; own?: number; realmId: string; rid: string; head: { k: 'c' | 'b' | 'p' | 'h' | 's'; pk?: PileKind; sh?: unknown; ch?: string; x: number; y: number; s: number; n: string; m?: string; o?: string; on?: string; by?: string; fg?: Fig; wr?: Record<string, string>; expires: number }; item: any }
 interface CommandSnapshot {
   a: Actor; ch: any; info: ActorInfo; ctx: MV.MoveCtx; stam: number; dirty: boolean; invDirty: boolean;
   remains: { r: Remains; items: any[]; expires: number; ver: number }[]; nidMark: number;
@@ -1654,6 +1654,7 @@ export class World {
       const BBd = this.bannerBooks.get(a.realmId), bs = BBd?.sideOf(a.characterId) ?? null, nowMs = BBd ? BBd.now() : Date.now();   // BW-08: one's own sworn pieces stay with a member of their side
       const corpse = this.SF.deathTransaction(a.ch, this.now, { x: a.s.x, y: a.s.y }, bs ? (it: any) => BN.swornKept(it, a.characterId, bs, nowMs) : undefined);
       const body = this.addRemains(a.realmId, { name: a.info.name + "'s body", items: corpse.items, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, life: this.SF.CORPSE_LIFE, owner: a.characterId, ownerName: a.info.name, killer: killerOf(by), fig: { b: a.info.body, ap: a.info.appearance, eq: a.info.equip } });   // MP-05-08d: Forensic Evaluation names who did it
+      if (corpse.worn) { body.worn = {}; for (const s in corpse.worn) { const it = body.cont.items.find((i: any) => i.uid === corpse.worn[s]); if (it) body.worn[s] = it.sid; } }   // its owner puts these back on ('take')
       body.at = this.now; body.noto = a.noto || 'innocent';   // PvP: an innocent's body is criminal to loot for SF.LOOT_RIGHTS s (SF.lootStatus, as offline)
       this.inTransit(a.characterId, body.cont.items);   // MP-02-03: the character's until its death is written
       if (this.ledger) { const g = goldIn(body.cont.items); this.ledger.character(a.characterId, { realm: a.realmId, op: 'death', req: null, moves: { [a.characterId]: -g, [GROUND]: g },
@@ -5553,7 +5554,7 @@ export class World {
     const head: Taken['head'] = { k: r.ship ? 's' : r.pile ? 'p' : r.owner ? 'b' : r.chest ? 'h' : 'c', x: r.s.x, y: r.s.y, s: r.s.sect, n: r.name, expires: r.expires };
     if (r.ship) head.sh = Object.assign({}, r.ship, { planks: r.ship.planks.slice() as [boolean, boolean] });   // UOR-6: her state, should she leave memory before the take is written
     if (r.chest) head.ch = r.chest; if (r.pk) head.pk = r.pk;
-    if (r.mon) head.m = r.mon; if (r.owner) head.o = r.owner; if (r.ownerName) head.on = r.ownerName; if (r.killer) head.by = r.killer; if (r.fig) head.fg = r.fig;
+    if (r.mon) head.m = r.mon; if (r.owner) head.o = r.owner; if (r.ownerName) head.on = r.ownerName; if (r.killer) head.by = r.killer; if (r.fig) head.fg = r.fig; if (r.worn) head.wr = r.worn;
     copy.qty = qty; const put = this.settling.get(copy.sid);
     this.taken.set(++this.takenSeq, { by: characterId, own: put && put.by === characterId ? put.at : undefined, at: ++this.markSeq, realmId: r.realmId, rid: r.id, head, item: copy });
   }
@@ -5790,7 +5791,9 @@ export class World {
       case 'take': case 'takeall': {
         const n = remainsNear(); if (n.err) return n.err; const r = n.r!;
         r.watch.add(a.characterId);   // MP-03-03: one who takes from it sees what is left (it held a UUID it could only have been shown)
-        const all = cmd.op === 'takeall' ? r.cont.items.slice() : [findSid(r.cont.items, cmd.item || '')].filter(Boolean);
+        /* gear back on after death: on one's own body, what was worn there (slot to uid); it is taken before the rest */
+        const wore: Record<string, number> = {}; if (r.worn && r.owner === a.characterId) for (const s in r.worn) { const it = r.cont.items.find((i: any) => i.sid === r.worn![s]); if (it) wore[s] = it.uid; }
+        const all = cmd.op === 'takeall' ? EQ.wornFirst(r.cont.items, wore) : [findSid(r.cont.items, cmd.item || '')].filter(Boolean);
         if (!all.length) return cmd.op === 'takeall' ? 'Nothing left to take.' : 'That item is gone.';
         /* MP-02-03: what someone else has only just put down is theirs until their write commits (a few milliseconds) */
         /* MP-02-06 review: a stack part of which someone else took and has not written yet waits too, so one id is never saved with
@@ -5819,7 +5822,11 @@ export class World {
           for (const it of refused) if (r.cont.items.includes(it)) takeOne(it, undefined, true);
           if (refused.some(it => r.cont.items.includes(it))) why = why || first;
         }
-        if (took) { stamp(this.SF, allItems(ch), new Set(r.cont.items.map((i: any) => i.sid))); this.inventoryChanged(a, true, false, true); this.remainsChanged(r); this.lawLooted(a, r); }   // PvP: looting an innocent's body in its first SF.LOOT_RIGHTS s is a crime   // SF-QA-014: a part taken never shares an id with what stays on the ground
+        /* what came off one's own body and was worn there goes back on in the same command, so in the same write as the take; the checks
+           are those of 'equip'. EQ.rewear looks in the backpack only, so a piece still on the body is not there to wear */
+        const back = took ? EQ.rewear(ch, wore, (it: any, s: string) => this.swornEquipRefusal(a, it, s)) : { on: [], why: '' };
+        if (back.on.length || back.why) this.sink(a, 'combat', { k: 'rewear', n: back.on.length, ...(back.on.length ? { id: back.on[0].item.id } : {}), ...(back.why ? { why: cap1({ reason: back.why.replace(/\.$/, '') }) } : {}) });
+        if (took) { stamp(this.SF, allItems(ch), new Set(r.cont.items.map((i: any) => i.sid))); this.inventoryChanged(a, true, back.on.length > 0, true); this.remainsChanged(r); this.lawLooted(a, r); }   // PvP: looting an innocent's body in its first SF.LOOT_RIGHTS s is a crime   // SF-QA-014: a part taken never shares an id with what stays on the ground
         return took ? (why && cmd.op === 'takeall' ? 'Some is left: ' + why : part || null) : why || 'Not possible.';
       }
       case 'split': {

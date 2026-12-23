@@ -3485,6 +3485,23 @@ EQ.equipItem = (ch, a) => EQ.tx(ch, () => {
   ch.equip[slot] = it;
   return { ok: true, slot, displaced };
 });
+/* rewear: what a character took back from its own body goes back on (plan of missing features, wave 0). worn: { slot: uid } as the
+   body remembers it (SF.deathTransaction); only pieces now in the backpack are looked at. A slot filled since is left alone (the
+   respawn tunic is not a choice, so it makes way), and so are a two-handed weapon and a shield that would push each other off. Every
+   piece goes through equipItem, with the checks of dressing by hand; may(it, slot) returns a further refusal or null (the server's
+   sworn gear). A refused piece stays in the backpack. Returns { on: [{ slot, item }], why }, why: the first refusal. Game and server. */
+EQ.rewear = (ch, worn, may) => {
+  const on = []; let why = '';
+  for (const s of worn ? EQ.SLOT_IDS : []) {
+    const it = worn[s] && ch.pack.items.find(i => i.uid === worn[s]); if (!it) continue;
+    if (ch.equip[s] && ch.equip[s].id !== 'garment') continue;
+    if ((s === 'weapon' && twoHanded(it) && ch.equip.shield) || (s === 'shield' && twoHanded(ch.equip.weapon))) continue;
+    const no = may ? may(it, s) : null, r = no ? { ok: false, reason: no } : EQ.equipItem(ch, { uid: it.uid, slot: s });
+    if (r.ok) on.push({ slot: s, item: it }); else if (!why) why = r.reason;
+  }
+  return { on, why };
+};
+EQ.rewearLine = (n, id) => n === 1 && SF.ITEMS[id] ? 'You put your ' + SF.ITEMS[id].n.toLowerCase() + ' back on.' : 'You put ' + n + ' pieces of your gear back on.';
 EQ.unequipItem = (ch, a) => EQ.tx(ch, () => { const it = ch.equip[a.slot]; if (!it) return { ok: false, reason: 'nothing is worn there' }; ch.equip[a.slot] = null; ch.pack.items.push(it); return { ok: true, uid: it.uid, slot: a.slot }; });
 /* moveItem / pickupItem: container to container through the conserving transfer, with the carrying-capacity check when cap is given */
 EQ.moveItem = (from, to, a) => SF.transfer(from, to, +a.uid, a.qty, { cap: a.cap, fromVer: a.fromVer });
@@ -3492,10 +3509,12 @@ EQ.pickupItem = (ch, from, a) => { if (a.qty !== undefined && !(a.qty > 0)) retu
 /* takeAll (launch QA 12-17): Take all from a pile or body. A refusal no longer stops it: every stack that fits whole comes first, in
    order (so a light valuable behind a heavy stack is not left), then the most of each stack still there that fits. Returns
    { took: [{ uid, id, qty, item }], why } (why: the first refusal, '' when everything came). item: the stack as it was (whole) or the
-   part's source (partial), for the server's ledger. Game and server. */
-EQ.takeAll = (ch, from, mayTake) => {
+   part's source (partial), for the server's ledger. first: { slot: uid }, what one's own body wore, taken before the rest so a heavy
+   load never keeps it out. Game and server. */
+EQ.wornFirst = (items, worn) => { const u = new Set(Object.values(worn || {})); return u.size ? items.filter(i => u.has(i.uid)).concat(items.filter(i => !u.has(i.uid))) : items.slice(); };
+EQ.takeAll = (ch, from, mayTake, first) => {
   const took = [], refused = []; let why = '';
-  for (const it of from.items.slice()) { if (mayTake && !mayTake(it)) continue; const q = it.qty, r = EQ.pickupItem(ch, from, { uid: it.uid }); if (r.ok) took.push({ uid: it.uid, id: it.id, qty: q, item: it }); else { refused.push(it); if (!why) why = r.reason; } }
+  for (const it of EQ.wornFirst(from.items, first)) { if (mayTake && !mayTake(it)) continue; const q = it.qty, r = EQ.pickupItem(ch, from, { uid: it.uid }); if (r.ok) took.push({ uid: it.uid, id: it.id, qty: q, item: it }); else { refused.push(it); if (!why) why = r.reason; } }
   for (const it of refused) { if (!from.items.includes(it)) continue; const r = EQ.pickupMost(ch, from, { uid: it.uid }); if (r.ok) took.push({ uid: it.uid, id: it.id, qty: r.qty, item: it, partial: !!r.partial }); }
   if (refused.every(it => !from.items.includes(it))) why = '';
   return { took, why };
@@ -3588,12 +3607,13 @@ SF.RECIPES.push(...R); SF.reindexRecipes();
 EQ.ARMOR_SUBS = ['Cloth', 'Leather', 'Studded leather', 'Bone', 'Ringmail', 'Chainmail', 'Platemail', 'Helmets', 'Shields', 'Dragon scale', 'Accessories'];
 
 /* ---------------- death: the respawn tunic goes in the tunic slot ---------------- */
+/* corpse.worn: { slot: uid } of the pieces that were worn, so they go back on when their owner takes them (EQ.rewear) */
 /* kept(it): an item that stays with the character although it trades (BW-08, online: one's own sworn gear while sworn to its side) */
 SF.deathTransaction = (ch, now, pos, kept) => {
   const corpse = SF.newContainer('corpse', ch.id); corpse.pos = pos; corpse.diedAt = now; corpse.expires = now + SF.CORPSE_LIFE; corpse.name = ch.name;
   const keep = [], stays = it => !SF.ITEMS[it.id].trade || it.blessed || (typeof kept === 'function' && kept(it));
   for (const it of ch.pack.items) (stays(it) ? keep : corpse.items).push(it);      // future: blessed items stay
-  for (const s of Object.keys(ch.equip)) { const it = ch.equip[s]; if (!it) continue; if (!stays(it)) { corpse.items.push(it); ch.equip[s] = null; } }
+  for (const s of Object.keys(ch.equip)) { const it = ch.equip[s]; if (!it) continue; if (!stays(it)) { corpse.items.push(it); (corpse.worn || (corpse.worn = {}))[s] = it.uid; ch.equip[s] = null; } }
   ch.pack.items = keep; ch.pack.ver++;
   if (!keep.some(i => i.id === 'garment') && !(ch.equip.tunic && ch.equip.tunic.id === 'garment')) { if (!ch.equip.tunic) ch.equip.tunic = SF.newItem('garment', 1); else keep.push(SF.newItem('garment', 1)); }
   if (!keep.some(i => i.id === 'journal')) keep.push(SF.newItem('journal', 1));
@@ -24392,8 +24412,8 @@ const ACT = {
   assign: d => { ASSIGN = { k: d.k, id: d.id }; openPanel('assign'); }, setslot: d => { P.hotbar[+d.i] = ASSIGN; closePanel(); },
   lock: d => { const s = P.skills[d.k]; s.lock = s.lock === 'raise' ? 'hold' : s.lock === 'hold' ? 'lower' : 'raise'; renderPanel(); },
   cast: d => { closePanel(); castSlot(d.s); },
-  take: d => { const c = P.lootOpen; if (!lootGuard(c, 2)) { renderPanel(); return; } const it = findU(c.cont, d.u); if (!it) { log('That item is gone.', '#ffb070'); renderPanel(); return; } const id = it.id, r = SF.EQ.pickupMost(P, c.cont, { uid: it.uid, qty: d.half ? Math.ceil(it.qty / 2) : it.qty }); if (!r.ok) log(cap1(r.reason) + '.', '#ffb070'); else { if (id === 'gold') snd('loot.coin'); if (r.partial) log('You take ' + r.qty + ' of ' + r.asked + ': the rest is too heavy to carry.', '#ffb070'); npcdLooted(c, P); /* a person's body: robbing an innocent inside its loot-rights window is a crime (src/npcdeath.js) */ } renderPanel(); if (c.mine || c.pile || c.kind === 'chest') save(); },   // launch QA 12-17: the most that fits, so a dead pack animal's merged load comes up in trips
-  takeall: () => { const c = P.lootOpen; if (!c) return; if (!lootGuard(c, 2)) { renderPanel(); return; } let n = 0, gold = 0, why = ''; const res = SF.EQ.takeAll(P, c.cont); for (const t of res.took) { n++; if (t.id === 'gold') gold++; } why = res.why; if (why) log((n ? 'Some is left: ' : '') + cap1(why) + '.', '#ffb070'); if (n) { snd(gold ? 'loot.coin' : 'loot.rummage'); npcdLooted(c, P); } /* one cue for the whole transfer; Take all is looting too (v0.39) */ renderPanel(); if (c.mine || c.pile || c.kind === 'chest') save(); },   // launch QA 12-17: past a refusal, whole things first, then the most of the rest
+  take: d => { const c = P.lootOpen; if (!lootGuard(c, 2)) { renderPanel(); return; } const it = findU(c.cont, d.u); if (!it) { log('That item is gone.', '#ffb070'); renderPanel(); return; } const id = it.id, r = SF.EQ.pickupMost(P, c.cont, { uid: it.uid, qty: d.half ? Math.ceil(it.qty / 2) : it.qty }); if (!r.ok) log(cap1(r.reason) + '.', '#ffb070'); else { if (id === 'gold') snd('loot.coin'); rewearFrom(c, [it.uid]); if (r.partial) log('You take ' + r.qty + ' of ' + r.asked + ': the rest is too heavy to carry.', '#ffb070'); npcdLooted(c, P); /* a person's body: robbing an innocent inside its loot-rights window is a crime (src/npcdeath.js) */ } renderPanel(); if (c.mine || c.pile || c.kind === 'chest') save(); },   // launch QA 12-17: the most that fits, so a dead pack animal's merged load comes up in trips
+  takeall: () => { const c = P.lootOpen; if (!c) return; if (!lootGuard(c, 2)) { renderPanel(); return; } let n = 0, gold = 0, why = ''; const res = SF.EQ.takeAll(P, c.cont, null, c.mine ? c.cont.worn : null); for (const t of res.took) { n++; if (t.id === 'gold') gold++; } why = res.why; if (why) log((n ? 'Some is left: ' : '') + cap1(why) + '.', '#ffb070'); if (n) { snd(gold ? 'loot.coin' : 'loot.rummage'); npcdLooted(c, P); rewearFrom(c, res.took.map(t => t.uid)); } /* one cue for the whole transfer; Take all is looting too (v0.39) */ renderPanel(); if (c.mine || c.pile || c.kind === 'chest') save(); },   // launch QA 12-17: past a refusal, whole things first, then the most of the rest
   skin: () => { const c = P.lootOpen || P.sel; if (c && c.mon && !P.ghost && dist(c, P) <= 2) skin(c); else if (P.ghost) lootGuard(c, 2); else log('Stand by the remains.'); },
   depgold: () => { let g = 0; for (const it of P.pack.items.filter(i => i.id === 'gold')) if (SF.transfer(P.pack, P.bank, it.uid, it.qty).ok) g++; if (g) { snd('loot.coin'); questEvent({ type: 'trade', op: 'deposit' }); } save(); renderPanel(); },
   dep: d => { const it = findU(P.pack, d.u); if (it && SF.transfer(P.pack, P.bank, it.uid, it.qty).ok) questEvent({ type: 'trade', op: 'deposit' }); save(); renderPanel(); },
@@ -25411,6 +25431,13 @@ function equipUid(u, slot) {
   if (!r.ok) { log(cap1(r.reason) + '.', '#ffb070'); return false; }
   snd('item.equip'); if (r.slot === 'weapon' || r.displaced.some(x => x.slot === 'weapon')) weaponChanged(); eqChanged(); return true;
 }
+/* the pieces just taken (uids) from your own body that you wore when you fell go back on (EQ.rewear); online the server does it */
+function rewearFrom(c, uids) {
+  if (!c.mine || !c.cont.worn) return; const back = {}; for (const s in c.cont.worn) if (uids.includes(c.cont.worn[s])) back[s] = c.cont.worn[s];
+  const r = SF.EQ.rewear(P, back);
+  if (r.on.length) { snd('item.equip'); if (r.on.some(o => o.slot === 'weapon')) weaponChanged(); eqChanged(); log(SF.EQ.rewearLine(r.on.length, r.on[0].item.id), '#ffe08a'); }
+  if (r.why) log(cap1(r.why) + '.', '#ffb070');
+}
 document.addEventListener('click', ev => { const b = ev.target.closest('[data-a]'); if (!b) return; const f = ACT[b.dataset.a]; if (f && P) { ev.preventDefault(); try { f(b.dataset, b); } catch (e) { console.error(e); } refreshHud(); } });
 
 /* ---------- touch / mouse input ---------- */
@@ -25556,7 +25583,7 @@ function saveData() {
     if (P.base) Object.assign(c, P.base); if (P.base && P.str > P.base.str) c.strBuffed = P.str;   // statuses are not saved: on load the buff is over (SF-QA-030)
     c.magery = { mig: (P.mg && P.mg.mig) || 0 };
     c.petGhosts = (P.petGhosts || []).slice(0, SKD.BOND.ghosts);   // SBX-14: bonded pets' spirits
-    const corpses = ents.filter(e => e.mine && !e.gone).map(e => ({ x: e.x, y: e.y, items: e.cont.items, left: e.expires - GT, diedAgo: GT - e.cont.diedAt, ...(e.gear ? { gear: e.gear, sect: e.sect || 0 } : {}) }));
+    const corpses = ents.filter(e => e.mine && !e.gone).map(e => ({ x: e.x, y: e.y, items: e.cont.items, left: e.expires - GT, diedAgo: GT - e.cont.diedAt, ...(e.cont.worn ? { worn: e.cont.worn } : {}), ...(e.gear ? { gear: e.gear, sect: e.sect || 0 } : {}) }));
     const piles = ents.filter(e => e.kind === 'corpse' && e.pile && !e.gone && e.cont.items.length && e.expires > GT).map(e => ({ x: e.x, y: e.y, items: e.cont.items, left: Math.round((e.expires - GT) * 10) / 10, ...(e.cargo ? { cargo: e.cargo, name: e.name } : {}), ...(e.name === SF.RARES.SPAWN.name ? { rk: 1 } : {}) }));   // rk: a rare spot's find (src/furniture-ui.js rsTick)   // cargo: v0.61.3, the merchant's abandoned goods keep their link to him
     const chests = []; for (const [k, ch] of CHESTS) if (ch.open && ch.refill > GT) chests.push([k, Math.round((ch.refill - GT) * 10) / 10, ch.cont ? ch.cont.items : []]);
     let maxUid = 0; const scan = it => { if (it && it.uid > maxUid) maxUid = it.uid; if (it && Array.isArray(it.items)) it.items.forEach(scan); }; P.pack.items.forEach(scan); P.bank.items.forEach(scan); Object.values(P.equip).forEach(scan); corpses.forEach(c2 => c2.items.forEach(scan)); ents.forEach(e2 => { if (e2.kind === 'pet' && e2.cont) e2.cont.items.forEach(scan); }); piles.forEach(c2 => c2.items.forEach(scan)); chests.forEach(c2 => c2[2].forEach(scan));
@@ -25685,7 +25712,7 @@ function boot(saved, fresh) {
   if (saved) { for (const row of saved.nodes || []) { if (!Array.isArray(row)) continue; const [k, gen, spec, n, max, t] = row; RES.set(k, { gen, spec: spec || undefined, n, max, t }); }
     const c = saved.char; P = newChar({ name: c.name, str: c.str, dex: c.dex, int: c.int, skills: {}, look: c.look }); Object.assign(P, c); ghLoad(c); P.equip = Object.assign(emptyEquip(), P.equip); delete P.equip.armor; SF.setUidBase(saved.uid || 1); GT = saved.gt || 0;
     for (const k of Object.keys(SF.newSkills())) if (!P.skills[k]) P.skills[k] = { v: 0, lock: 'raise' };
-    for (const co of saved.corpses || []) { if (!co || !Array.isArray(co.items)) continue; const cont = SF.newContainer('corpse', 'p1'); cont.items = co.items; cont.diedAt = GT - (co.diedAgo ?? 999); cont.expires = GT + co.left; addEnt({ kind: 'corpse', mine: true, name: 'your body', x: co.x, y: co.y, cont, expires: GT + co.left, gear: SF.GEAR.restore(co.gear), sect: co.sect || 0 }); }
+    for (const co of saved.corpses || []) { if (!co || !Array.isArray(co.items)) continue; const cont = SF.newContainer('corpse', 'p1'); cont.items = co.items; cont.diedAt = GT - (co.diedAgo ?? 999); cont.expires = GT + co.left; if (co.worn && typeof co.worn === 'object') cont.worn = co.worn; addEnt({ kind: 'corpse', mine: true, name: 'your body', x: co.x, y: co.y, cont, expires: GT + co.left, gear: SF.GEAR.restore(co.gear), sect: co.sect || 0 }); }
     if (P.ghost && !Number.isFinite(c.ghostAt)) P.ghostAt = GT - 12;
     treasureLoad(c.cx, saved.chests); worldItemsLoad(saved); sanitizeChar();   // dug treasure chests first, so an opened one takes its saved contents
     { const extra = ents.filter(e => e.kind === 'corpse' && e.cont && (e.mine || e.pile)).map(e => e.cont).concat([...CHESTS.values()].filter(ch => ch.cont).map(ch => ch.cont));
@@ -35261,7 +35288,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.328","protocol":8,"rules":"65143a698f5fa21b75f806e573fc17fedf06d440e1fdfa6274dd2457a3c99a43"};
+const SF_RELEASE = {"build":"0.328","protocol":8,"rules":"a397ab553a141cbd76eb019b3c2bc0efd44553d778853f34faa2d025a68f358d"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -36963,6 +36990,7 @@ function owCombat(p) {
   }
   if (p.k === 'look' && t && t !== P && t.kind === 'remote') { if (p.equip) t.equip = Object.assign(emptyEquip(), p.equip); if (typeof p.name === 'string') t.name = p.name; if (p.form !== undefined) t.form = OW_FORM(p.form); if (p.look && typeof p.look === 'object') t.look = SF.CREATION.normalizeLook(p.look); return; }   // MP-05-06b: a borrowed name or shape (Veiled Identity, Borrowed Form) begins or ends
   if (p.k === 'look') return;   // your own: the status carries it
+  if (p.k === 'rewear') { if (p.n > 0) { log(SF.EQ.rewearLine(p.n, p.id), '#ffe08a'); try { snd('item.equip'); } catch (e) { } } if (typeof p.why === 'string') log(p.why, '#ffb070'); return; }   // gear back on after death: taken from your own body
   if (p.k === 'broke' && me) { log((SF.ITEMS[p.itemDef] ? SF.ITEMS[p.itemDef].n : 'An item') + ' breaks!', '#ff6a5a'); return; }
   if (p.k === 'shot' && a) { if (mine) { try { playOnce('Bow_Attack', 0); P.drawn = true; P.lastCombat = GT; SF.swingSpend(P.sw, GT); snd('bow.release', { key: 'P' }); } catch (e) { } } if (t) { const o = VFX.shot(a, t.x, t.y, p.ammo === 'bolt' || p.w === 'Crossbow') || a; EFX.push(VFX.track({ k: 'proj', x: o.x, y: o.y, tx: t.x, ty: t.y, t0: GT, t1: GT + (p.flight || 1), col: '#e8dcc0', arrow: p.ammo === 'bolt' || p.w === 'Crossbow' ? 'bolt' : 'arrow', z0: 52, tz: VFX.ctrZ(t), at: GT + 99, fn: () => { } })); } return; }
   if ((p.k === 'wide' || p.k === 'blocked') && t) { floater(t.x, t.y, p.k, '#c8c8c8'); return; }

@@ -276,3 +276,51 @@ test('a body keeps how its owner looked (fig) through a restart and in what the 
   const B = await server(store, clock); const again = [...B.w.remains.values()].find(r => r.id === body.id);
   assert.ok(again, 'the body is back'); assert.deepEqual(again!.fig, fig); assert.deepEqual((B.w as any).remainsPayload(again).fig, fig);
 });
+
+/* gear back on after death: the body remembers what was worn (row wr); taking it from one's own body wears it in the same command */
+const kill = (w: World, a: any) => { (w as any).die(a, 'a wolf'); const b = [...w.remains.values()].find(r => r.owner === a.characterId)!; w.settledUpTo(a.characterId, w.mark()); return b; };
+const rise = (a: any) => { a.ghost = false; a.ch.dead = false; a.hp = 50; };
+const wearing = (a: any) => Object.fromEntries(Object.entries(a.ch.equip).filter(([, i]: any) => i && i.id !== 'garment').map(([s, i]: any) => [s, i.sid]));   // the respawn tunic aside
+const everything = (w: World, a: any) => [...a.ch.pack.items, ...a.ch.bank.items, ...Object.values(a.ch.equip).filter(Boolean), ...[...w.remains.values()].flatMap(r => r.cont.items)].map((i: any) => i.sid);
+
+test('gear back on after death: what was worn goes back on from the owner\'s own body, also after a restart, in the write of the take', async () => {
+  const store = new MemoryWorldStore(), clock = { ms: NOON }; const A = await server(store, clock); const a = join(A.w, 'Tess'); const wore = wearing(a); assert.ok(Object.keys(wore).length >= 3);
+  const body = kill(A.w, a); assert.deepEqual(body.worn, wore); await A.living.save();
+  const row = groundRow(store).rows.find((r: any) => r.o === 'Tess'); assert.deepEqual(row.wr, wore, 'saved with the body');
+  assert.equal(JSON.stringify((A.w as any).remainsPayload(body)).includes('worn'), false, 'nobody is told');
+  const B = await server(store, clock); const b = join(B.w, 'Tess'); b.ch.pack.items = []; for (const s of Object.keys(b.ch.equip)) b.ch.equip[s] = null;   // as the database has her: the belongings are on the body
+  const back = [...B.w.remains.values()].find(r => r.owner === 'Tess')!; assert.deepEqual(back.worn, wore, 'and back with it');
+  const said: any[] = [], writes: [boolean, any][] = []; B.w.setSink((_a, t, p: any) => { if (t === 'combat' && p.k === 'rewear') said.push(p); }); B.w.onInventory = (x: any, g?: boolean) => writes.push([!!g, wearing(x)]);
+  const before = everything(B.w, b).sort();
+  assert.equal(B.w.item('Tess', { op: 'takeall', from: back.nid }), null);
+  assert.deepEqual(wearing(b), wore); assert.deepEqual(writes, [[true, wore]], 'one write, with the ground, already dressed');
+  assert.deepEqual(everything(B.w, b).sort(), before, 'every item once'); assert.equal(said.length, 1); assert.equal(said[0].n, Object.keys(wore).length);
+});
+
+test('gear back on after death: one piece at a time, never over what was put on since, never a stolen piece, never for someone else', async () => {
+  const store = new MemoryWorldStore(), clock = { ms: NOON }; const { w } = await server(store, clock); const a = join(w, 'Tess'), u = join(w, 'Ugo'); const wore = wearing(a), body = kill(w, a), before = everything(w, a).sort();
+  const slots = Object.keys(wore).filter(s => s !== 'weapon'), [one, stolen] = slots; const uw = wearing(u);
+  const thief = body.cont.items.find((i: any) => i.sid === wore[stolen]);
+  assert.equal(w.item('Ugo', { op: 'take', from: body.nid, item: wore[stolen] }), null); assert.deepEqual(wearing(u), uw, 'a looter does not wear it'); assert.ok(u.ch.pack.items.includes(thief)); w.settledUpTo('Ugo', w.mark());
+  rise(a); assert.equal(w.item('Tess', { op: 'take', from: body.nid, item: wore[one] }), null); assert.equal(wearing(a)[one], wore[one], 'one piece: straight back on');
+  const sub = SF.newItem('dagger', 1); a.ch.pack.items.push(sub); (w as any).inventoryChanged(a, true); assert.equal(w.item('Tess', { op: 'equip', item: sub.sid }), null);
+  assert.equal(w.item('Tess', { op: 'takeall', from: body.nid }), null);
+  const now = wearing(a); assert.equal(now.weapon, sub.sid, 'the weapon drawn since stays in hand'); assert.ok(a.ch.pack.items.some((i: any) => i.sid === wore.weapon), 'the old one is in the pack');
+  assert.notEqual(now[stolen], wore[stolen]); for (const s of slots) if (s !== stolen) assert.equal(now[s], wore[s], s);
+  assert.deepEqual(everything(w, a).filter((s: string) => s !== sub.sid).concat(wore[stolen]).sort(), before, 'nothing lost, nothing doubled');
+});
+
+test('gear back on after death: a fault while dressing puts the whole take back on the body', async () => {
+  const store = new MemoryWorldStore(), clock = { ms: NOON }; const { w } = await server(store, clock); const a = join(w, 'Tess'); const wore = wearing(a), body = kill(w, a), before = everything(w, a).sort(); rise(a);
+  const real = (w as any).swornEquipRefusal; let n = 0; (w as any).swornEquipRefusal = () => { if (++n === 2) throw new Error('a fault'); return null; };
+  assert.match(String(w.command('Tess', () => w.item('Tess', { op: 'takeall', from: body.nid }))), /./); (w as any).swornEquipRefusal = real;
+  assert.deepEqual(everything(w, a).sort(), before); for (const s in wore) assert.ok(body.cont.items.some((i: any) => i.sid === wore[s]), s + ' is on the body again');
+  assert.equal(w.item('Tess', { op: 'takeall', from: body.nid }), null); assert.deepEqual(wearing(a), wore, 'and the next try works');
+});
+
+test('gear back on after death: a saved worn list is checked against the body, and an older row without one still loads', async () => {
+  const store = new MemoryWorldStore(), clock = { ms: NOON }; const A = await server(store, clock); const a = join(A.w, 'Tess'); const wore = wearing(a); kill(A.w, a); await A.living.save();
+  const row = groundRow(store).rows.find((r: any) => r.o === 'Tess'); row.wr = { weapon: wore.weapon, nosuch: wore.weapon, head: crypto.randomUUID(), feet: 7 };
+  const B = await server(store, clock); assert.deepEqual([...B.w.remains.values()].find(r => r.owner === 'Tess')!.worn, { weapon: wore.weapon });
+  delete groundRow(store).rows.find((r: any) => r.o === 'Tess').wr; const C = await server(store, clock); assert.equal([...C.w.remains.values()].find(r => r.owner === 'Tess')!.worn, undefined);
+});

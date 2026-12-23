@@ -277,7 +277,7 @@ ${table(['Item', 'Effect', 'Repeat delay'], Object.values(SF.CONSUMABLES).map(c 
 <h2>Spells in battle</h2>
 <p>A spell is prepared, held, then released at a target. Taking a hit while preparing can break it. You can prepare a spell ahead of time (<b>precasting</b>) and hold it, so it fires the moment you choose. Right now a prepared spell is held for ${MAGERY.HOLD} seconds.</p>
 <h2>Death</h2>
-<p>When you die you become a ghost and your belongings stay on your body. Walk to a healer or shrine to return, then reclaim your body. Anyone may loot a body (full loot); see the law below for when that is a crime.</p>
+<p>When you die you become a ghost and your belongings stay on your body. Walk to a healer or shrine to return, then reclaim your body: when you take your things from it, what you were wearing goes back on by itself, except pieces that were stolen or that you have replaced since. Anyone may loot a body (full loot); see the law below for when that is a crime.</p>
 <h2>Greenhand: your first hours</h2>
 <p>A new player is a <b>Greenhand</b> for their first 5 hours of play, shown by a green name and the tag (Greenhand). The realm protects a Greenhand:</p>
 <ul><li>Creatures that would attack on sight leave you be, unless you strike them first. Your journal tells you when one holds back, so you learn which ones are dangerous.</li>

@@ -153,3 +153,29 @@ test('a looter whose take could not be written, then kill -9: the item is back o
   await t.db.query('delete from public.sf_fail');
   crash(t);
 });
+
+/* gear back on after death (EQ.rewear): the take from one's own body and the dressing are one write. When it fails, nothing of it
+   is in the database: after kill -9 every piece is on the body, which still knows what was worn; when it commits, the pieces are
+   worn in the database, each once, and gone from the ground. */
+test('gear back on from your own body: a failed write then kill -9 leaves it all on the body; the next take dresses you for good', async () => {
+  const s = await boot(db); const V = await player(s, 'Own', wildSpot(s, near('Gus, provisioner')));
+  const wV = await join(s, V.c, V.ch.id); await wV.wait(m => m.type === 'inv'); const all = (await held(s.db, V.ch.id)).sort();
+  const worn = async (d: pg.Pool) => Object.fromEntries((await d.query(`select slot, id::text from game.items where character_id = $1 and container = 'equip' and item_def <> 'garment'`, [V.ch.id])).rows.map((r: any) => [r.slot, r.id]));
+  const own = (x: TestServer) => bodyOf(x, V.ch.id)!, up = (x: TestServer) => { const a = x.app.world.actors.get(V.ch.id)!; a.ghost = false; a.ch.dead = false; a.hp = 50; return a; };
+  const wore = await worn(s.db); assert.ok(Object.keys(wore).length >= 3, 'dressed');
+  (s.app.world as any).die(s.app.world.actors.get(V.ch.id)!, 'a wolf'); await settle(s); await settle(s);
+  assert.deepEqual(await worn(s.db), {}, 'stripped in the database'); assert.deepEqual(own(s).worn, wore);
+  await s.db.query(`insert into public.sf_fail (tbl, id) values ('items', $1)`, [V.ch.id]); up(s);
+  assert.equal(await cmd(wV, { op: 'takeall', from: own(s).nid }), null); assert.equal(s.app.world.actors.get(V.ch.id)!.ch.equip.weapon.sid, wore.weapon, 'dressed in memory');
+  await settle(s); await s.app.living!.save(); await settle(s); crash(s); wV.close();
+
+  const t = await boot(db); assert.deepEqual(await worn(t.db), {}, 'nothing of it was written'); await oneplace(t.db, 'after the failed take');
+  assert.deepEqual(own(t).worn, wore, 'the body still knows'); for (const id of Object.values(wore)) assert.ok(own(t).cont.items.some((i: any) => i.sid === id), id + ' is on the body');
+  await t.db.query('delete from public.sf_fail');
+  const wT = await join(t, V.c, V.ch.id); await wT.wait(m => m.type === 'inv'); up(t);
+  assert.equal(await cmd(wT, { op: 'takeall', from: own(t).nid }), null); await settle(t); await settle(t); crash(t); wT.close();
+
+  const u = await boot(db); assert.deepEqual(await worn(u.db), wore, 'worn again, in the database'); await oneplace(u.db, 'after the take');
+  const now = await held(u.db, V.ch.id); for (const id of all) assert.ok(now.includes(id), 'every item is back: ' + id); assert.equal(new Set(now).size, now.length);
+  crash(u);
+});
