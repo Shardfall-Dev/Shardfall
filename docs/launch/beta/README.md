@@ -23,25 +23,24 @@ needs the owner's yes. The repository is public: keep testers' names and e-mail 
 
 ## How a tester gets in: the shared code
 
-**Being built, not in the game yet** (thread "Let beta players join with one code"). Planned: the sign-up screen asks for the
-code, shows the 16+ and wipe notices, and the code can create only a set number of accounts. Where the code and the limit are
-set, and which Supabase sign-up switch it needs, come from that change; this page does not guess them. **Never put the code
-in this repository.**
-
-Where the code goes, the limit steps and what to do when it leaks: [DISCORD_WAVES.md](DISCORD_WAVES.md).
+**Built, not deployed** (PR #851, held). On **Create an account** a tester types the code, ticks "16 or older" and the wipe
+notice, and confirms by e-mail. The code creates only a set number of accounts. It needs Supabase sign-ups **on**; someone
+who signs up with Supabase directly, or through Google or Discord, gets no game account without the code. Settings, limit
+steps and leaks: [DISCORD_WAVES.md](DISCORD_WAVES.md). **Never put the code in this repository.**
 
 Invite message (draft, send privately):
 
 > You're in the Anniabreen Online closed test, for people 16 or older.
 > 1. Open https://test.anniabreen.com and press **Play Online**, then **Create an account**.
 > 2. Enter your e-mail, a password (10 characters or more) and the code **<code>**.
-> 3. Open the confirmation link we mail you, in the same browser. Create a character.
+> 3. Open the confirmation link we mail you. Create a character.
 >
 > Read the welcome page: <link>. Test characters will be wiped before launch. Please don't pass the code on.
 
 ## Fallback: hand-made accounts (no code needed)
 
-Use this only if the code is not ready. The game server has no invite list of its own: anyone who can reach the realm and sees
+Use this only if the code is not ready. It cannot run at the same time as the code, which needs sign-ups on: turn them back on
+only once the version with the code is deployed. The game server has no invite list of its own: anyone who can reach the realm and sees
 **Create an account** can register while the test project in Supabase allows sign-ups. The address is named in this public
 repository, so close sign-ups before the first tester.
 

@@ -1,6 +1,7 @@
 # The beta code: Discord, limit steps, leaks and the two checklists
 
-**Draft. Nothing on Discord has been changed, no post is up and nobody is invited.** The code itself is still being built.
+**Draft. Nothing on Discord has been changed, no post is up and nobody is invited.** The code is built (PR #851, held; tested locally only,
+nothing deployed). Settings in full: `docs/server/BETA_CODE.md`, added by that PR.
 Never write the real code in this repository.
 
 One shared code replaces hand-made accounts, the Google Form and the `Closed beta` role: testers make their own account, so
@@ -16,34 +17,51 @@ nobody collects e-mail addresses or hands out places one by one. What limits the
 
 A code pinned on a public server is not a secret. That is accepted: the account limit protects the server, not the code.
 
-## Raising the limit
+## Setting the code and the limit
 
-| Step | Limit (accounts) | When |
-| --- | --- | --- |
-| Tonight | 10 | |
-| Video goes out | 20 | the checklist below is done; **use a new code**, not tonight's |
-| Then | 30, 40, 50 | one step at a time, each after a week (or two evenings) with no P0 open and no bad lag |
+GitHub → Settings → Environments → **staging**: secret `BETA_CODE` (8 or more letters and digits, mixed, random) and variable
+`BETA_MAX_ACCOUNTS`. **Set the variable: left empty it means 50.** `0` stops new accounts.
 
-**Stop at 50** until someone has looked at how the server ran. 50 accounts cannot put more than 50 players on at once, inside
-the 20 to 50 the [release gates](../RELEASE_GATES.md) set. At the limit, say so in `#playtests`: *"This round is full. More
-places soon."* (P0 and the other levels: [BUG_REPORTS.md](BUG_REPORTS.md#reading-the-reports).)
+The first time needs a normal deploy of a version with #851. Later changes: Actions → **Deploy server** → tick
+**settings_only**. That restarts the server, so not during a session. That mode has not been run on the server yet; check the
+machine size afterwards.
+
+**The limit counts only accounts made with the code in force. A new code starts again from nought.** So with a new code,
+set the limit to the number of *new* places you want.
+
+| Step | Code | Limit | Accounts in all, at most |
+| --- | --- | --- | --- |
+| Tonight | first code | 10 | 10 |
+| Video goes out | **new** code | 10 | 20 |
+| Then | same code | 20, 30, 40 | 30, 40, 50 |
+
+Raise one step at a time, each after a week (or two evenings) with no P0 open and no bad lag. **Stop at 50 accounts in all**
+until someone has looked at how the server ran: that is inside the 20 to 50 the [release gates](../RELEASE_GATES.md) set.
+A deleted account keeps its place in the count. When full, say so in `#playtests`: *"This round is full. More places soon."*
+
+One internet connection can make 5 accounts a day and gets 10 wrong codes in 15 minutes, so friends signing up from one
+house or office can hit that. (P0 and the other levels: [BUG_REPORTS.md](BUG_REPORTS.md#reading-the-reports).)
 
 ## When the code leaks
 
 Expect it. Signs: the account count rises when nobody was invited, or strangers appear who are not on Discord.
 
-1. **Change the code.** Accounts already made should keep working (to be confirmed against the finished change).
-2. If the count is still climbing or something is wrong, set the limit to the number of accounts that exist.
-3. Remove troublemakers: ban in the GM panel ([SANCTIONS.md](../../server/SANCTIONS.md)), or delete the user in Supabase.
+1. **Put in a new `BETA_CODE`** and lower `BETA_MAX_ACCOUNTS` to the places still free (50 minus the accounts that exist).
+   Existing accounts keep working. An unfinished sign-up needs the new code.
+2. If something is wrong, set `BETA_MAX_ACCOUNTS` to `0`.
+3. Remove troublemakers: ban in the GM panel ([SANCTIONS.md](../../server/SANCTIONS.md)). Deleting the Supabase user does not
+   free a place.
 4. Give the new code to the people who still need it, privately first.
 
-A leak alone is not an emergency. Lost or doubled property, or a way into someone's account, is: stop sign-ups and pause the
-session.
+A leak alone is not an emergency, so make the change between sessions. Lost or doubled property, or a way into someone's
+account, is: pause the session.
 
 ## Tonight: the first small group
 
 - [ ] The too-short origin secret is replaced with a 40-character one, so the test server can be deployed again.
-- [ ] The code change is merged and deployed, on the current build. **If it is not ready, use the
+- [ ] `BETA_CODE` is set and `BETA_MAX_ACCOUNTS` is `10`.
+- [ ] Test project in Supabase: **Allow new users to sign up** is **on**, own SMTP (Brevo) set, e-mails per hour at least 100.
+- [ ] #851 (it sits on top of #841) is merged and the current build deployed. **If it is not ready, use the
       [fallback](README.md#fallback-hand-made-accounts-no-code-needed).**
 - [ ] No load or speed test is running on the server during the session.
 - [ ] The owner has made a new account with the code from a second address: mail arrives, sign-in works, a character can play.
@@ -56,11 +74,11 @@ For friends, a Game Master login and published rules can wait: a user can be rem
 ## Before the public video
 
 - [ ] Friends have played at least two evenings and no P0 is open.
-- [ ] The account limit was seen to refuse the account over it.
+- [ ] The account limit was seen to refuse the account over it, and a settings_only change has worked once.
 - [ ] A Game Master login with its authenticator code works, and a ban has been tried.
 - [ ] A privacy notice and the community rules are published (drafts: PR #820). Strangers are giving the server e-mail addresses.
 - [ ] support@anniabreen.com receives a test mail and someone reads it.
-- [ ] A new code, limit 20, and the pinned post and `#playtests` are live.
+- [ ] A new code, limit 10, and the pinned post and `#playtests` are live.
 - [ ] "Link in bio" leads to a page where the Discord button is easy to find on a phone.
 - [ ] The video says free beta, limited places and 16+, promises no date, and the owner has approved it and its caption.
 - [ ] The website does not contradict it: the FAQ (checked at v0.309) still says no price has been announced.
