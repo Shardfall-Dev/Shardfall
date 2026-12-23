@@ -112,6 +112,26 @@ test('bad rows and bad items are dropped and counted; an item id seen twice is k
   const C = await server(store, clock); assert.deepEqual(C.living.info().realm[0].rejected, ['ground']); assert.ok(store.rows.get(REALM)!.has('ground.rejected') || C.living.realms.get(REALM)!.pending.some(r => r.key === 'ground.rejected'));
 });
 
+test('a rejected pile cannot claim a later pile’s dagger or release an earlier pile’s gold', async () => {
+  const store = new MemoryWorldStore(), clock = { ms: NOON };
+  await (await server(store, clock)).living.save();
+  const gold = crypto.randomUUID(), dagger = crypto.randomUUID();
+  const pile = (id: string, it: unknown[]) => ({ id, k: 'p', x: spot.x, y: spot.y, s: 0, u: worldSecond(clock.ms) + 100, n: 'dropped items', it });
+  store.rows.get(REALM)!.set('ground', { key: 'ground', version: 1, data: { v: 1, rows: [
+    pile('pile:1', [[gold, 'gold', 7]]),
+    pile('pile:1', [[gold, 'gold', 8], [dagger, 'dagger', 1, { maker: 'Rejected' }]]),
+    pile('pile:2', [[gold, 'gold', 9], [dagger, 'dagger', 1, { maker: 'Tess', quality: 'exceptional' }], [dagger, 'dagger', 1]])
+  ] } });
+  const check = (w: World) => {
+    const held = [...w.remains.values()].flatMap(r => r.cont.items.map((it: any) => [r.id, it.sid, it.qty, it.maker, it.quality]));
+    assert.deepEqual(held, [['pile:1', gold, 7, undefined, undefined], ['pile:2', dagger, 1, 'Tess', 'exceptional']]);
+  };
+  const restored = await server(store, clock);
+  check(restored.w);
+  await restored.living.save();
+  check((await server(store, clock)).w);
+});
+
 test('decay with items in it is a recorded sink; an emptied pile goes quietly', async () => {
   const store = new MemoryWorldStore(), clock = { ms: NOON }; const A = await server(store, clock);
   const sinks: GroundSink[] = []; A.w.onGroundSink = s => sinks.push(s);
