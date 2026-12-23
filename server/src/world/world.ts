@@ -1277,6 +1277,7 @@ export class World {
     a.wRef = wi;
     if (!a.armed) return;
     if (!a.war) { a.armed = 0; return; }   // no swing from peace (CLAUDE.md, war mode)
+    if (a.mg.prep) return;   // game.js attackTick: no swing or shot while a spell is being prepared (a held spell does not stop one); stays armed
     { const v = this.characterOf(a, a.armed); if (v) return this.pvpSwing(a, v, w); }   // PvP: a character's swing at another (docs/design/PVP_LAW.md)
     { const hg = this.bannerGuardOf(a.realmId, a.armed); if (hg) return this.sideGuardSwing(a, hg, w); }   // BW-07: at a hired guard of the enemy side
     { const ff = this.folkFighter(a.realmId, a.armed); if (ff) return this.folkSwing(a, ff.m, ff.fr, w); }   // MP-04-01c: at Tobin or Hale
@@ -1512,6 +1513,8 @@ export class World {
     /* MP-05-03b (game.js applyBlow): a venomous creature's own blow that wounds poisons by its chance (MON[type].poison =
        [tier, chance]); a bolt never does. The cure's second of immunity holds it off (poisonOn) */
     const vn = c.d.poison; if (!dmg && r.hit && r.dmg > 0 && vn && !a.ghost && this.crng() < vn[1]) this.poisonOn(a, vn[0]);
+    /* game.js applyBlow: a creature whose own blows open wounds (bleed: [total, chance, seconds]); procStepPc ticks it */
+    const bl = c.d.bleed; if (!dmg && r.hit && r.dmg > 0 && bl && !a.ghost && this.crng() < bl[1]) { SF.PROC.addBleed(a, c.nid, bl[0], bl[2] || 6, this.now); this.bleedingPc.add(a); }
     this.learned(a, r.learned); this.wornOut(a, r.worn, r.broke);
     if (r.proc && !a.ghost) this.procOnCharacter(c, a, r);
     /* Riposte (game.js applyBlow, SF-QA-031): the character's weapon answers a parried blow once it has resolved, only from a
@@ -4759,6 +4762,7 @@ export class World {
     if (!r.hit || r.dmg <= 0) return;
     if (hpAfter <= 0) this.event(pc.realmId, pc.s.x, pc.s.y, { k: 'death', t: pc.nid, by: c.nid, name: pc.d.n });
     this.petHurt(pc, r.dmg, c as unknown as PlayerView);
+    const bl = c.d.bleed; if (bl && !pc.dead && this.crng() < bl[1]) { this.SF.PROC.addBleed(pc, c.nid, bl[0], bl[2] || 6, p.now); this.bleeding.add(pc); }   // game.js applyBlow: the flayers' wound, on a pet too
     if (grow && pc.hp > 0 && !pc.dead) this.petGrow(pc, 'h');   // and one that lands and leaves it standing, toughness
   }
   /* ---------- the PvP law, part 3c: pets and summons against characters, characters against pets (docs/design/PVP_LAW.md) ----------
