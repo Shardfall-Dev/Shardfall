@@ -919,9 +919,9 @@ export class Population {
           this.host.event(this.realmId, c.s.x, c.s.y, c.mode === 'aoe' ? { k: 'tele', a: c.nid, t: p.nid, dur: d.tele || .6, mode: 'aoe', r: d.aoe } : { k: 'tele', a: c.nid, t: p.nid, dur: d.tele || .6 }); break;
         }
         const L = c.leader;   // 2026-12-23 (shared/movement.js packFlank): a follower of a pack takes its own side of the quarry instead of filing in behind its leader; never against a Greenhand, another creature or the merchant, and only while its leader hunts the same quarry
-        if (L && !wild && !folk && L.target === c.target && !L.dead && !(c.chaseNav && !c.chaseNav.clear) && !(this.host.greenhand && this.host.greenhand(p))) {
+        if (L && !wild && !folk && L.target === c.target && !L.dead && !(c.chaseNav && !c.chaseNav.clear)) {
           const g = MV.packFlank(p.s.x, p.s.y, L.s.x, L.s.y, c.s.x, c.s.y, MV.packSlot(c.nid), reach);
-          if (g && this.foot(c, g[0], g[1])) { const x0 = c.s.x, y0 = c.s.y; this.stepTo(c, g[0], g[1], d.speed);
+          if (g && this.foot(c, g[0], g[1]) && !(this.host.greenhand && this.host.greenhand(p))) { const x0 = c.s.x, y0 = c.s.y; this.stepTo(c, g[0], g[1], d.speed);
             if (Math.hypot(c.s.x - x0, c.s.y - y0) > d.speed * MOVE_SCALE * STEP * this.mul * .5) { this.stats.flanks++; c.act = 'chasing'; break; } }   // the way round is shut (a tree, a fence): straight on, as before
         }
         if (this.chaseTo(c, p.s.x, p.s.y, d.speed, !!wild) < 0) { c.state = 'return'; c.target = 0; c.chaseNav = undefined; c.why = 'no way to its quarry'; break; }

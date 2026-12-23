@@ -895,7 +895,11 @@ function aiMon(m, dt) {
       if (d.ranged && dd < (d.keep || 0) - .5) { step(t.x, t.y, d.speed, true); break; }
       if (far && GT > (m.r2At || 0) && los(m, t)) { m.state = 'tele'; m.st = GT; m.mode = 'r2'; m.aim = { x: t.x, y: t.y }; faceToward(m, t.x, t.y); break; }
       if (dd <= d.reach * .92 && (!d.ranged || los(m, t))) { m.state = 'tele'; m.st = GT; m.mode = d.aoe ? 'aoe' : d.ranged ? 'shot' : 'melee'; m.aim = { x: t.x, y: t.y }; faceToward(m, t.x, t.y); }
-      else if (monChaseStep(m, t, d.speed * (hunting ? 1.25 : 1), step, dt)) { m.state = 'return'; m.target = null; m.nav = null; }   // a hunting predator puts on a burst; no way to its quarry: it gives up
+      else { let round = false; const L = m.leader;   // 2026-12-23 (shared/movement.js packFlank; the server's creatures.ts 'stalk'): a pack surrounds you. Its leader comes straight on, each follower takes its own side; never a Greenhand, and straight on where the way round is shut or the leader has fallen
+        if (L && L !== m && t === P && L.target === P && !L.gone && !L.dead && !(m.chaseNav && m.chaseNav.clear === false) && !ghActive()) {
+          const g = SF_MOVEMENT.packFlank(P.x, P.y, L.x, L.y, m.x, m.y, SF_MOVEMENT.packSlot(m.id), d.reach);
+          if (g && canStand(m, g[0], g[1])) { const x0 = m.x, y0 = m.y; step(g[0], g[1], d.speed); round = Math.hypot(m.x - x0, m.y - y0) > d.speed * MOVE_SCALE * dt * .5; if (round) ECOS.flanks = (ECOS.flanks || 0) + 1; } }
+        if (!round && monChaseStep(m, t, d.speed * (hunting ? 1.25 : 1), step, dt)) { m.state = 'return'; m.target = null; m.nav = null; } }   // a hunting predator puts on a burst; no way to its quarry: it gives up
     } break;
     case 'tele': { const tt = m.mode === 'breath' ? DRR.BREATH.tele : m.mode === 'r2' ? d.ranged2.tele : d.tele; if (t && m.mode !== 'aoe' && m.mode !== 'breath') faceToward(m, t.x, t.y);
       if (hunting && t && (t.kind === 'mon' || (m.raid && t.kind === 'npc')) && m.mode === 'melee' && dist(m, t) > d.reach * .6) { step(t.x, t.y, d.speed * 1.25); faceToward(m, t.x, t.y); }   /* a pounce: a hunter keeps after fleeing prey through its wind-up (creature prey, and a raider's NPC quarry since v0.46; the player can still sidestep a telegraph) */ if (m.atkSt !== m.st) { m.atkSt = m.st; m.atkRow = m.sect || 0; } if (GT - m.st >= tt) { m.state = 'strike'; m.st = GT; m.impactT = GT; monStrike(m, t); } } break;
