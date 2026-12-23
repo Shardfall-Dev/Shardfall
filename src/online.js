@@ -1676,6 +1676,7 @@ function owGreenhand(p, t, me) {
 function owCombat(p) {
   const W = ONW, a = owEnt(p.a), t = owEnt(p.t), me = t === P, mine = a === P;
   if (p.k === 'hide') { owHideNews(p); return; }   // MP-05-08a
+  if (p.k === 'work') { const e = W.remotes.get(p.t); if (e) { e.work = p.w ? { kind: p.w, t0: GT + (p.wait || 0), t1: GT + (p.wait || 0) + p.dur } : null; if (p.w) { const s = p.w === 'anvil' && STATIONS.find(s => s.k === 'anvil' && Math.hypot(s.x + .5 - e.x, s.y + .5 - e.y) < 3); faceToward(e, s ? s.x + .5 : p.x, s ? s.y + .5 : p.y); } } return; }   // another player at a node or the anvil (src/npc3d.js n3Clip)
   if (p.k === 'lore') { owLoreNews(p); return; }   // MP-05-08d
   if (p.k === 'track') { owTrackNews(p); return; }   // UOR-1e
   if (p.k === 'lock') { owLockNews(p); return; }   // UOR-1e

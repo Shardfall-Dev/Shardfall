@@ -179,6 +179,7 @@ export interface Actor {
   wfx?: any; ccr?: any; rootUntil?: number; pinUntil?: number; wRef?: any;   // pinUntil: a Paralyzing Blow's hold, which a wound does not break (QA III #506)
   /* MP-05-05: a crafting batch or a repair under way (game.js P.batch / the 'repair' task; still: moving or a blow ends it) */
   craft?: CraftBatch | null;
+  shownWork?: boolean;   // others were told this actor is at work (World.showWork)
   /* MP-05-09b: a chest's lock being picked (game.js P.task 'lock', still: moving ends it) */
   pick?: PickTask | null;
   /* MP-05-03b: the hotbar the page last sent (hotbar { slots }); written with the position save, given back in the welcome */
@@ -883,7 +884,7 @@ export class World {
          that all characters share one object shape (as creatures do: Population.born): added one by one, in whatever order each
          player's hour went, they gave characters many shapes, and every system read them the slow way. A new
          optional field of Actor goes here too (tests/server/unit/tick-shapes.test.ts) */
-      hidden: undefined, gmHidden: undefined, veil: undefined, noto: undefined, ship: undefined, rootUntil: undefined, pinUntil: undefined, keen: undefined, task: undefined, craft: undefined, pick: undefined, coat: undefined, hiding: undefined, stealing: undefined,
+      hidden: undefined, gmHidden: undefined, veil: undefined, noto: undefined, ship: undefined, rootUntil: undefined, pinUntil: undefined, keen: undefined, task: undefined, craft: undefined, pick: undefined, coat: undefined, hiding: undefined, stealing: undefined, shownWork: undefined,
       wfx: undefined, ccr: undefined, wRef: undefined, quiet: undefined, houseIn: undefined, ghNoted: undefined, hotbar: undefined, locks: undefined, peaceAt: undefined, houseAway: undefined, houseAwayAt: undefined, ignores: undefined, pets: undefined, stabled: undefined,
       spiritUntil: undefined, snooped: undefined, law: undefined, harm: undefined, report: undefined, bwLog: undefined, bwAddr: undefined, doorsLate: undefined, doorsAt: undefined };
     if (a.ch) { stamp(this.SF, allItems(a.ch)); CH_AT.set(a.ch, { a, w: this }); }
@@ -6178,8 +6179,16 @@ export class World {
     a.task = { op, spot: s, realm: a.realmId, t1: this.now + wait + dur, x0: a.s.x, y0: a.s.y };
     const st = s.skill === 'fishing' ? null : this.nodesOf(a.realmId)!.peek(s.x, s.y);
     this.sink(a, 'gather', Object.assign({ k: 'start', op, skill: s.skill, x: s.x, y: s.y, tier: s.tier, wait, dur }, st ? { node: { gen: st.gen, n: st.n, max: st.max } } : {}));
+    this.showWork(a, op !== 'gather' ? null : s.skill === 'mining' ? 'mine' : s.skill === 'lumberjacking' ? 'chop' : s.skill === 'fishing' ? 'fish' : null, s.x + .5, s.y + .5, wait, dur);
   }
-  private endTask(a: Actor, why: string | null) { a.task = null; this.sink(a, 'gather', why ? { k: 'stop', reason: why } : { k: 'stop' }); }
+  /* what others see of somebody's work (the client draws the swing and the tool, src/npc3d.js n3Clip): only while the worker can be seen */
+  private showWork(a: Actor, w: 'mine' | 'chop' | 'fish' | 'anvil' | null, x: number, y: number, wait: number, dur: number) {
+    if (w && (a.hidden || a.gmHidden)) w = null;
+    if (!w && !a.shownWork) return;
+    a.shownWork = !!w;
+    this.event(a.realmId, a.s.x, a.s.y, w ? { k: 'work', t: a.nid, w, x, y, wait, dur } : { k: 'work', t: a.nid, w: null });
+  }
+  private endTask(a: Actor, why: string | null) { a.task = null; this.showWork(a, null, 0, 0, 0, 0); this.sink(a, 'gather', why ? { k: 'stop', reason: why } : { k: 'stop' }); }
   private gatherStep(a: Actor) {
     const t = a.task!; if (a.ghost || !a.ch || a.realmId !== t.realm) return this.endTask(a, null);
     if (Math.hypot(a.s.x - t.x0, a.s.y - t.y0) > GATHER.still) return this.endTask(a, null);   // still: walking half a tile away ends it (game.js task.still)
@@ -6488,9 +6497,10 @@ export class World {
     if (a.task) this.endTask(a, null);   // one task at a time: a batch replaces a stroke (game.js startCraft)
     const prev = a.craft;
     a.craft = Object.assign({}, b, { realm: a.realmId, t0: prev && wait ? prev.t0 : this.now, t1: this.now + wait + dur, x0: prev && wait ? prev.x0 : a.s.x, y0: prev && wait ? prev.y0 : a.s.y });
+    this.showWork(a, b.op === 'make' && this.SF.RECIPE[b.rid]?.station === 'anvil' ? 'anvil' : null, a.s.x, a.s.y, wait, dur);
     this.sink(a, 'craft', Object.assign({ k: 'start', op: b.op, left: b.left, made: b.made, wait, dur }, b.op === 'make' ? { rid: b.rid, mat: b.mat, sec: b.sec } : { item: b.item }));
   }
-  private endCraft(a: Actor, why: string | null) { a.craft = null; this.sink(a, 'craft', why ? { k: 'stop', reason: why } : { k: 'stop' }); }
+  private endCraft(a: Actor, why: string | null) { a.craft = null; this.showWork(a, null, 0, 0, 0, 0); this.sink(a, 'craft', why ? { k: 'stop', reason: why } : { k: 'stop' }); }
   private craftStep(a: Actor) {
     const b = a.craft!; if (a.ghost || !a.ch || a.realmId !== b.realm) return this.endCraft(a, null);
     if (Math.hypot(a.s.x - b.x0, a.s.y - b.y0) > CRAFT.still) return this.endCraft(a, 'You moved, so the work stops.');

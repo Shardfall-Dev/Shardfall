@@ -397,3 +397,9 @@ carries it until it dies, and then it lies on its body (`docs/server/NPC_CUSTODY
 plan for missing features still waits for the owner's word. On their look he said "Wait for ludo": the model comes from Ludo from 28
 December, at most 15 credits, and Blender on his PC does the movements. Wild dragons stay switched off (`DRAGONS`) until the real art is
 in. Rules, numbers and what is left: `docs/design/DRAGONS.md`.
+
+## Work animations (owner, 2026-12-23)
+
+Mining, chopping, fishing and smithing are animated (`tools/art-pipeline/build_work_moves.py`). Of the samples the owner said
+"Hammering anvil komodo is shit. Better the other one." So never use the Kimodo hammering take at the anvil. The game uses the existing
+war hammer swing there (the builder's reading of "the other one"; the Quaternius take was the other candidate).

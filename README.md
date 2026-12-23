@@ -4,6 +4,10 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Mining, chopping, fishing and smithing are animated
+
+Working at a node or an anvil now moves the body, and others see it online. Mining and fishing use new motions (Kimodo), chopping uses Quaternius `TreeChopping_Loop` (CC0), and the anvil uses the war hammer swing the game already had. The tool takes the weapon's place while you work, the shield is put away, every armour layer is drawn, and the blow lands as the chips fly. There is a new fishing rod model. Sources, licences and how to re-render: `assets/art/motion/work-moves/README.md`, `tools/art-pipeline/build_work_moves.py`.
+
 ## vNEXT — Practice creatures give nothing, and the bank lesson wants real gold
 
 From Codex's gameplay QA of v0.328 (2026-12-23), offline and online alike.

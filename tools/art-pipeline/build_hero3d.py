@@ -255,7 +255,7 @@ def embed(C, o):
             cl = sorted(f[:-4] for f in os.listdir(os.path.join(bd, job)) if f.endswith('.png'))
             if cl: have.setdefault(body, {})[job] = cl
     T = {'version': C['version'], 'base': C['out'].rstrip('/') + '/', 'cell': C['render']['cell'], 'anchor': C['render']['anchor'],
-         'clips': {k: dict({'n': v['n'], 'fps': v.get('fps', 10), 'loop': v.get('loop', True)}, **{f: v[f] for f in ('stride', 'box') if v.get(f)}) for k, v in C['clips'].items()},
+         'clips': {k: dict({'n': v['n'], 'fps': v.get('fps', 10), 'loop': v.get('loop', True)}, **{f: v[f] for f in ('stride', 'box') if v.get(f)}) for k, v in dict(C['clips'], **(C.get('work_clips') or {})).items()},
          'families': {k: v for k, v in C['families'].items() if k != 'about'}, 'weapons': {k: v for k, v in C['weapons'].items() if k != 'about'},
          'helmets': {k: v for k, v in (C.get('helmets') or {}).items() if k != 'about'},
          'necks': {k: v for k, v in (C.get('necks') or {}).items() if k != 'about'}, 'belts': {k: v for k, v in (C.get('belts') or {}).items() if k != 'about'}, 'capes': {k: v for k, v in (C.get('capes') or {}).items() if k != 'about'}, 'shields': {k: v for k, v in (C.get('shields') or {}).items() if k not in ('about', 'clips')},

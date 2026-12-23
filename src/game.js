@@ -3190,10 +3190,43 @@ function h3Clip(k, f) {
 }
 /* a looping clip by the clock at its own frame rate, offset per actor (idles breathe out of step) */
 function h3Loop(c, e) { const C = HERO3D.clips[c] || { n: 1, fps: 4 }; return Math.floor(GT * (C.fps || 4) + gaitSeed(e) * C.n) % C.n; }
+/* work at a node or the anvil (tools/art-pipeline/build_work_moves.py): the clip, and the tool that takes the weapon's place while
+   the shield is put away. The blow lands as src/worldfx.js throws the chips: gathering strikes fall every .35 of the task (frame 6 of
+   the loop), hammer blows at the anvil on the beats it records in the task (frame 5 of today's swing, where that swing hits) */
+const H3_WORK = { mine: ['Mine', 'weapon_pickaxe', 5], chop: ['Chop', 'weapon_hatchet', 5], fish: ['Fish', 'weapon_rod', 0], anvil: ['Bash1h', 'weapon_war_hammer', 4] };
+function h3WorkAt(kind, t0, t1, beat, next) {
+  const w = H3_WORK[kind]; if (!w || GT < t0 || GT > t1) return null;
+  const [clip, tool, hit] = w; if (kind === 'fish') return [clip, Math.min(7, Math.floor((GT - t0) * 6)), tool];   // one cast, then the line is held
+  let ph;
+  if (kind === 'anvil') {
+    if (beat !== undefined && beat >= t0 && next > beat) ph = (GT - beat) / (next - beat);
+    else { const m = ((GT - t0 - .3) % 1.155 + 1.155) % 1.155; ph = m < .605 ? m / .605 : (m - .605) / .55; }   // worldfx's beats: from .3 s in, .605 s and .55 s in turn
+  } else ph = (GT - t0) / Math.max(.1, (t1 - t0) * .35);
+  return [clip, (Math.floor(Math.max(0, ph) * 8) + hit) % 8, tool];
+}
+function h3TaskKind(t) {
+  if (!t) return null;
+  if (t.kind === 'gather' && t.node) return { mining: 'mine', lumberjacking: 'chop', fishing: 'fish' }[t.node.skill] || null;
+  if (t.kind === 'craft' || t.kind === 'repair') { const r = SF.RECIPE && SF.RECIPE[t.r]; return r && r.station === 'anvil' ? 'anvil' : null; }
+  return null;
+}
+/* every layer of the figure has its sheet of a work clip: until then (and for a look without one) the figure stands as before */
+function h3WorkReady(body, clip, tool) {
+  const q = P.equip || {}, wh = h3Whole(), pcs = !wh && h3Pieces(), L = P.look || {};
+  const jobs = [...(wh ? [wh.job] : pcs || ['outfit_' + h3Outfit()]), tool, n3HelmJob(q.head && q.head.id), n3NeckJob(q.neck && q.neck.id), n3BeltJob(q.belt && q.belt.id), q.cloak ? capeJob(q.cloak.id) : null,
+    wh && HERO3D.pieces ? 'piece_' + HERO3D.pieces.head_from + '_' + HERO3D.pieces.head_slot : null];
+  for (const [pre, st] of [['hair_', L.hairStyle], ['beard_', L.facialHairStyle]]) if (st && (HERO3D.have[body] || {})[pre + st]) jobs.push(pre + st);
+  return jobs.filter(Boolean).map(j => h3Sheet(body, j, clip, false)).every(Boolean);
+}
 function drawPlayer3D(g, e, x, y, still) {
   if (H3.off || typeof HERO3D === 'undefined') return false;
-  const body = h3Body(), [k, f] = P.ghost ? [e.speed > .3 ? 'Walk' : 'Idle', 0] : playerClip(), [clip, fr] = e.clipAt ? e.clipAt : still ? ['Idle', 0] : h3Clip(k, f);   // e.clipAt = [clip, frame]: the graphics sweep (tests/gm-smoke/clips.py) draws any clip frame
-  const job = 'outfit_' + h3Outfit(), wj = P.ghost ? null : h3Weapon(), pcs = P.ghost ? null : h3Pieces(), whj = P.ghost ? null : h3Whole(), pk = body + job + wj + pcs + (whj ? whj.job : '');
+  const body = h3Body(), [k, f] = P.ghost ? [e.speed > .3 ? 'Walk' : 'Idle', 0] : playerClip();
+  let [clip, fr] = e.clipAt ? e.clipAt : still ? ['Idle', 0] : h3Clip(k, f), tool = P.tool || null;   // e.clipAt = [clip, frame]: the graphics sweeps; P.tool: a figure at work (drawFigure3D)
+  if (!e.clipAt && !still && !P.ghost && !(P.speed > .3) && !P.once && !P.prep && !P.held && clip !== 'Hit') {
+    const t = P.task, w = t && h3WorkAt(h3TaskKind(t), t.t0, t.t1, t.beat, t.beatNext); if (w) [clip, fr, tool] = w;
+  }
+  if (tool && !h3WorkReady(body, clip, tool)) { clip = 'Idle'; fr = 0; tool = null; }   // the sweep: (tests/gm-smoke/clips.py) draws any clip frame
+  const job = 'outfit_' + h3Outfit(), wj = P.ghost ? null : tool || h3Weapon(), pcs = P.ghost ? null : h3Pieces(), whj = P.ghost ? null : h3Whole(), pk = body + job + wj + pcs + (whj ? whj.job : '');
   const q0 = P.equip || {}, pk2 = pk + (q0.head ? q0.head.id : '') + (q0.shield ? q0.shield.id : '') + (q0.neck ? q0.neck.id : '') + (q0.belt ? q0.belt.id : '') + (q0.cloak ? q0.cloak.id : '');
   if (H3.pre !== pk2) { H3.pre = pk2; for (const j of [job, wj, whj && whj.job, P.ghost ? null : n3HelmJob(q0.head && q0.head.id), P.ghost ? null : n3ShieldJob(q0.shield && q0.shield.id), P.ghost ? null : n3NeckJob(q0.neck && q0.neck.id), P.ghost ? null : n3BeltJob(q0.belt && q0.belt.id), P.ghost ? null : capeJob(q0.cloak && q0.cloak.id)].concat(pcs || [])) for (const c of (j && HERO3D.have[body][j]) || []) h3Sheet(body, j, c, false); }   // load every clip of this look at once: no Scout flicker on the first swing
   const hs = h3HitShift(body, clip, e.sect, fr); if (hs) { x += hs[0]; y += hs[1]; }   // a flinch stays on its shadow
@@ -3219,7 +3252,7 @@ function drawPlayer3D(g, e, x, y, still) {
     if (hairJ && hairMode !== 2 && !hairOv) { const him = h3Sheet(body, hairJ, clip, false); if (him) { const hs = LK ? h3HeadStrip(body, clip, him, e.sect || 0, LK, hairMode === 1) : null, fs = !hs && hairMode === 1 ? h3FaceStrip(body + '/' + hairJ + '/' + clip, clip, him, e.sect || 0) : null, t = hs || fs; if (t) g.drawImage(t, fr * C, 0, C, B.h, X, Y, C, B.h); else g.drawImage(him, fr * C, row, C, B.h, X, Y, C, B.h); } } }
   else if (ps && ps.every(Boolean)) g.drawImage(h3Stack(ps, fr * C, row, B), X - 1, Y - 1);   // every piece of this clip loaded: the stacked figure
   else { const im = h3Sheet(body, job, clip, P.ghost); if (!im) return false; const st = tn && /^outfit_(common|work)$/.test(job) ? n3Strip({ key: 'pl' + body + job + tn.s + tn.t, body, shirt: tn.s, trous: tn.t, force: true }, clip, e.sect || 0, im) : null; if (st) g.drawImage(st, fr * C, 0, C, B.h, X, Y, C, B.h); else g.drawImage(im, fr * C, row, C, B.h, X, Y, C, B.h); }   // else the whole outfit (ghosts, sets not split yet)
-  const q = P.equip || {}, hj = P.ghost ? null : n3HelmJob(q.head && q.head.id), nj = P.ghost ? null : n3NeckJob(q.neck && q.neck.id), bj = P.ghost ? null : n3BeltJob(q.belt && q.belt.id), sj = P.ghost || (q.weapon && EQ.twoHanded(q.weapon)) ? null : n3ShieldJob(q.shield && q.shield.id);
+  const q = P.equip || {}, hj = P.ghost ? null : n3HelmJob(q.head && q.head.id), nj = P.ghost ? null : n3NeckJob(q.neck && q.neck.id), bj = P.ghost ? null : n3BeltJob(q.belt && q.belt.id), sj = P.ghost || tool || (q.weapon && EQ.twoHanded(q.weapon)) ? null : n3ShieldJob(q.shield && q.shield.id);
   const over = (j, it) => matOver(g, body, j, clip, fr, e.sect || 0, it, X, Y, true);   // v0.88: shield, weapon, helmet overlays (src/npc3d.js), each in its material (src/mattint.js)
   if (!P.ghost && q.cloak) capeOver(g, body, capeJob(q.cloak.id), clip, fr, e.sect || 0, q.cloak, P.look, X, Y, !!(still || e.clipAt));   // the back cape: over the figure, under the neck, belt, hair, shield, weapon and helmet
   over(nj, q.neck); over(bj, q.belt); h3Hair(g, body, clip, fr, e.sect || 0, beardOv, L0.facialHairColor, X, Y); h3Hair(g, body, clip, fr, e.sect || 0, hairOv, L0.hairColor, X, Y); over(sj, q.shield); over(wj, q.weapon); over(hj, q.head);   // neck and belt first: the helmet, weapon and shield sit over them

@@ -82,7 +82,7 @@ const WFX = (() => {
     else if (t.kind === 'skin' || t.kind === 'owcarve') step([.5], () => { const c = t.corpse || P.lootOpen || P.sel; if (c && c.kind === 'corpse') beat('carve', c.x, c.y, rn() < .5, c); });
     else if (t.kind === 'owkindling' || t.kind === 'kindling') step([.3, .7], () => beat('chop', P.x + h[0] * .7, P.y + h[1] * .7));
     else if (/^(lock|owlock|owpick|disarm)$/.test(t.kind)) step([.35, .75], () => play('w_sparks', P.x + h[0] * .6, P.y + h[1] * .6, { z: 14, sc: .7 }));
-    else if ((t.kind === 'craft' || t.kind === 'repair') && GT >= taskT.next && t.t1 - GT > .2) { taskT.next = GT + .55 * (1 + (taskT.n = (taskT.n || 0) + 1) % 2 * .1); const k = t.kind === 'repair' ? (benchOf(P, 'smith').hands ? 'saw' : 'smith') : kindOf(SF.RECIPE[t.r]); if ((k !== 'cook' && k !== 'brew' && k !== 'smelt') || taskT.n % 2) craftBeat(P, k); }
+    else if ((t.kind === 'craft' || t.kind === 'repair') && GT >= taskT.next && t.t1 - GT > .2) { taskT.next = GT + .55 * (1 + (taskT.n = (taskT.n || 0) + 1) % 2 * .1); const k = t.kind === 'repair' ? (benchOf(P, 'smith').hands ? 'saw' : 'smith') : kindOf(SF.RECIPE[t.r]); if ((k !== 'cook' && k !== 'brew' && k !== 'smelt') || taskT.n % 2) craftBeat(P, k); if (k === 'smith') { t.beat = GT; t.beatNext = taskT.next; const b = benchOf(P, k); if (!b.hands) faceToward(P, b.x, b.y); } }
   }
   const strokeAt = (n, f) => { const x = n.x + .5, y = n.y + .5, wood = n.skill === 'lumberjacking', q = n.skill === 'forage' ? 0 : .3, l = Math.hypot(P.x - x, P.y - y) || 1; beat(wood ? 'chop' : n.skill === 'forage' ? 'pick' : 'mine', x + (P.x - x) / l * q, y + (P.y - y) / l * q, f); };
 
