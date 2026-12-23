@@ -310,6 +310,11 @@ async def main():
             await shot(pb, 'B_06e_help_waiting_phone')
             await pb.click('#panel [data-a=hpcancel]'); await pb.wait_for_function("__ONLINE.world.help.page === null", timeout=8000); await pb.evaluate("__SF.closePanel(); __SF.P.sel = null; refreshHud()")
             check(True, 'B withdraws the page')
+            # a phone has no L or K key: the errand line opens the journal and the bar the skills, and the bar fits the screen
+            await pb.tap('#obj'); await pb.wait_for_function("(() => { const p = document.querySelector('#panel'); return p && !p.hidden && /Tracked:/.test(p.textContent); })()", timeout=8000)
+            await shot(pb, 'B_06f_journal_phone'); await pb.evaluate("__SF.closePanel()")
+            await pb.tap('#owbar [data-a=skills]'); await pb.wait_for_function("(() => { const p = document.querySelector('#panel'); return p && !p.hidden && /Real total/.test(p.textContent); })()", timeout=8000)
+            await pb.evaluate("__SF.closePanel()"); check(await pb.evaluate("(() => { const o = document.querySelector('#owbar'); return o.scrollWidth <= o.clientWidth; })()"), 'on the phone the journal and the skills open by a tap, and the whole online bar is on the screen')
             # B leaves the world: A sees B go
             await leave_world(pb)
             try: await pb.wait_for_selector('.oncard', timeout=45000)
