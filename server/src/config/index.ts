@@ -23,6 +23,7 @@ export interface Config {
   sessionTtlMs: number; sessionIdleMs: number; recoveryTtlMs: number; reauthWindowMs: number; providerRecheckMs: number; providerGraceMs: number;
   oauth: { google: boolean; apple: boolean; discord: boolean };
   captcha: CaptchaConfig | null;   // TURNSTILE_SITE_KEY + TURNSTILE_SECRET_KEY: optional Cloudflare Turnstile on email sign-up/sign-in/reset (auth/captcha.ts)
+  roadAftermath: boolean;   // ROAD_AFTERMATH: a robbery on the cart road leaves a scene and tracks (server/src/world/aftermath.ts)
   onlineOnly: boolean;   // ONLINE_ONLY (owner, 2026-12-16): the page this realm serves offers no single-player game
   characterPurgeDays: number;
   serveGame: boolean; repoRoot: string;
@@ -120,6 +121,7 @@ export function loadConfig(e: NodeJS.ProcessEnv = process.env): Config {
     oauth: { google: bool(e.OAUTH_GOOGLE_ENABLED, false), apple: bool(e.OAUTH_APPLE_ENABLED, false), discord: bool(e.OAUTH_DISCORD_ENABLED, false) },
     captcha: captchaConfig(e),   // anticheat audit 2026-12-18: off unless both Turnstile keys are set
     onlineOnly: bool(e.ONLINE_ONLY, false),
+    roadAftermath: bool(e.ROAD_AFTERMATH, false),
     characterPurgeDays: num(e.CHARACTER_PURGE_DAYS, 7, 0, 90, 'CHARACTER_PURGE_DAYS'),
     serveGame: bool(e.SERVE_GAME, true), repoRoot: findRepoRoot(),
     /* a hop count is the safe setting behind one proxy that appends the client's address (Fly.io): `true` trusts the

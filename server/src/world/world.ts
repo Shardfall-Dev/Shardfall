@@ -129,6 +129,7 @@ import * as HERALD from './herald';   // SBX-7: herald adverts at the town crier
 import type { RoadHost, RoadChar } from './roadlife';   // Living World part 2
 import type { Adv, AdvHost, Adventurers, FoeView, PreyView, BodyView } from './adventurers';   // MP-04-04d; MP-04-04e part 3
 import { Raids, type FightRow } from './raids';   // MP-04-01c
+import { Aftermath, type Watcher as SceneWatcher } from './aftermath';   // what a robbery leaves on the cart road
 import { Watch, WATCH, GUARD_FIGHTER, GUARD_CLOSE, townAt, guardPayload, type Guard, type Offender, type Beast, type WatchHost, type RouteSearch } from './watch';   // MP-04-03, the town watch (the PvP law, part 2)
 import { TRADE, sideOf, otherOf, offerable, fingerprint, offerView, recheck as tradeRecheck, takeOut, putIn, packGold, type Trade as PlayerTrade, type Side as TradeSide, PET_TRADE_LINES, petOfferRefusal, petsAfter, HOUSE_TRADE_LINES, houseFingerprint, type HouseTradeView } from './trade';   // MP-08h-06: a house through the window   // UOR-3g: pets through the window   // MP-06-02
 import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, flaskDamage, type UseState, type Flask } from './use';
@@ -993,6 +994,7 @@ export class World {
       if (this.keeperRoutines.size) for (const r of this.keeperRoutines.values()) this.guard('keepers', () => r.step(MV.STEP));
       // 1b'. MP-04-01c: raids on the merchant (once a second inside)
       if (this.raids.size) for (const R of this.raids.values()) this.guard('raids', () => R.tick());
+      if (this.aftermathOn && this.tick % 20 === 13) for (const A of this.aftermaths.values()) this.guard('aftermath', () => A.step());   // what a robbery left on the road, once a second
       // 1b''. the town watch goes for greys and reds in its towns (MP-04-03)
       if (this.watches.size && this.SF) for (const w of this.watches.values()) this.guard('watch', () => w.step(MV.STEP));
       if (this.bannerBooks.size && this.SF && this.tick % 2 === 0) this.guard('banner-traps', () => this.trapsStep());   // BW-08b: the sides' traps
@@ -6686,7 +6688,9 @@ export class World {
     this.stats.tracks++;
     const kind = cmd.kind as TrackKind, list = r ? this.trackList(a, kind, this.SF.SK.trackRange(this.SF.SK.value(a.ch, 'tracking'))) : [];
     t.kind = kind; t.list = list.map(o => o.nid); t.listUntil = this.now + TRACK.listFor;
-    if (!list.length) { this.trackSay(a, 'list', { kind, ok: !!r, list: [], msg: TRACK_LINES.none }); return null; }
+    const prints = r && kind === 'people' && this.aftermathOn ? this.aftermathOf(a.realmId).read(this.sceneWatcher(a), this.SF.SK.value(a.ch, 'tracking')) : null;   // a robbery's trail close by (aftermath.ts)
+    if (!list.length) { this.trackSay(a, 'list', { kind, ok: !!r, list: [], msg: prints || TRACK_LINES.none }); return null; }
+    if (prints) this.sink(a, 'combat', { k: 'road', ph: 'read', say: prints });
     this.trackSay(a, 'list', { kind, ok: true, list: list.map(o => ({ nid: o.nid, name: o.name, x: r3(o.x), y: r3(o.y), d: Math.round(o.d) })) });
     return null;
   }
@@ -7531,6 +7535,8 @@ export class World {
      at a creature is playerSwing and at a character characterSwing (as a guard's, guardStrike). A death leaves a body with what he
      wore and carried (npcDies: the clothes, the weapon, Tobin's cargo and purse; loot rights as an innocent's body). */
   readonly raids = new Map<string, Raids>();
+  aftermathOn = false;   // ROAD_AFTERMATH (aftermath.ts): set before the realms open
+  readonly aftermaths = new Map<string, Aftermath>();
   private merchantOf(realmId: string): Merchant | null { const t = this.folk.get(realmId); return t ? t.merchant : null; }
   private folkFighter(realmId: string, nid: number): { m: { hurt(fr: Fighter, dmg: number, by: Blow | null): boolean }; fr: Fighter } | null {
     const m = this.merchantOf(realmId), fr = m && m.combatant(nid); if (fr) return { m: m!, fr };
@@ -7731,8 +7737,8 @@ export class World {
     return {
       maxHp: (prof: 'trader' | 'guard') => this.npcMaxHp(prof),
       unplace: (f: Folk) => this.unplace(f),
-      died: (fr: Fighter, by: Blow | null, cargo: { id: string; qty: number }[], gold: number) => this.folkDied(realmId, fr, by, cargo, gold),
-      dropCargo: (r: string, x: number, y: number, cargo: { id: string; qty: number }[]) => this.dropCargo(r, x, y, cargo),
+      died: (fr: Fighter, by: Blow | null, cargo: { id: string; qty: number }[], gold: number) => { this.folkDied(realmId, fr, by, cargo, gold); if (fr.prof === 'trader') this.roadScene(realmId, fr.f.s.x, fr.f.s.y, 'body'); },
+      dropCargo: (r: string, x: number, y: number, cargo: { id: string; qty: number }[]) => { const id = this.dropCargo(r, x, y, cargo); if (id) this.roadScene(r, x, y, 'cart'); return id; },
       pileAt: (r: string, id: string) => { const p = this.remainsById(r, id); return p ? { x: p.s.x, y: p.s.y, n: p.cont.items.length } : null; },
       takeBack: (r: string, id: string) => this.takeBackCargo(r, id),
       escortFoe: (r: string, t: Folk, h: Folk, rad: number) => this.escortFoe(r, t, h, rad),
@@ -8027,6 +8033,22 @@ export class World {
     }
     const armour = SF.EQ.SLOT_IDS.filter((sl: string) => sl !== 'weapon' && ch.equip[sl] && SF.WEARABLE(ch.equip[sl].id));
     for (let k = 0; k < Math.min(taken, 40) && armour.length; k++) wear(SF, ch.equip[armour[Math.floor(this.crng() * armour.length)]], .2);
+  }
+  /* ---------- what a robbery leaves on the cart road (aftermath.ts, ROAD_AFTERMATH) ---------- */
+  aftermathOf(realmId: string): Aftermath {
+    let a = this.aftermaths.get(realmId); if (a) return a;
+    a = new Aftermath(realmId, {
+      wall: () => this.wall(), stand: (x, y) => COL.canStand(this.worldOf(realmId), x, y),
+      raid: () => this.raids.get(realmId)?.raid || null, way: () => this.raids.get(realmId)?.data.path || [],
+      watchers: () => { const out: SceneWatcher[] = []; for (const v of this.actors.values()) if (v.viewing && v.realmId === realmId) out.push(this.sceneWatcher(v)); return out; },
+    });
+    this.aftermaths.set(realmId, a); return a;
+  }
+  private sceneWatcher(v: Actor): SceneWatcher { return { key: v.known, x: v.s.x, y: v.s.y, send: p => this.sink(v, 'combat', p) }; }
+  /* only on the open road: not at his market, nor on guarded ground, where the town clears up */
+  private roadScene(realmId: string, x: number, y: number, what: 'cart' | 'body') {
+    if (!this.aftermathOn) return; const m = this.merchantOf(realmId), pop = this.populations.get(realmId); if (!m || m.st.phase !== 'travel' || (pop && pop.prot(x, y))) return;
+    this.aftermathOf(realmId).incident(x, y, what, m.heading);
   }
   /* the realm's raids (made once its creatures and the merchant are there and the merchant has a raiding camp) */
   raidsOf(realmId: string): Raids | null {
