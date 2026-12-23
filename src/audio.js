@@ -211,8 +211,8 @@ const API = {
     return req;
   },
   /* per frame: a scheduled sound whose action was cancelled before it became audible is dropped */
-  tick() { if (!ctx) return; const t = ctx.currentTime; for (const r of [...pending]) { if (r.at !== undefined && r.at <= t) { pending.delete(r); continue; } if (r.valid && !r.valid()) { r.cancel(); if (r.voice) voices.delete(r.voice); } } },
-  cancelPending, stopCat,
+  tick() { if (!ctx) return; tickLoops(); const t = ctx.currentTime; for (const r of [...pending]) { if (r.at !== undefined && r.at <= t) { pending.delete(r); continue; } if (r.valid && !r.valid()) { r.cancel(); if (r.voice) voices.delete(r.voice); } } },
+  cancelPending, stopCat, bed,
   /* UOR-9a: the context and the ambience bus for sounds made in code (src/weather.js rain, wind, thunder); null until the first gesture */
   audioGraph() { return ctx ? { ctx, bus: ambBus } : null; },
   /* music(id): the track this area wants (a MUSIC id, or null for silence); safe to call every frame */
@@ -224,10 +224,35 @@ const API = {
     if (muted) { master.gain.setTargetAtTime(0, t, .015); cancelPending(); setTimeout(() => { if (muted) stopCat('all'); }, 120); }
     else master.gain.setTargetAtTime(MASTER, t, .02);
   },
-  get stats() { return { voices: voices.size, pending: pending.size, lastTake: lastTake.size, bufs: bufs.size, decoded: [...bufs.values()].filter(b => !b.then).length, state: ctx ? ctx.state : 'none' }; }
+  get stats() { return { voices: voices.size, pending: pending.size, lastTake: lastTake.size, bufs: bufs.size, loops: loops.size, decoded: [...bufs.values()].filter(b => !b.then).length, state: ctx ? ctx.state : 'none' }; }
 };
+/* bed(id, ev, o): a recorded sound that keeps going (a campfire). Call it a few times a second with o.pos and o.range; it starts,
+   follows your distance and side, and stops by itself about a second after the calls end or the place falls silent. The event's
+   "loop" in the manifest is the length that repeats; the file holds a little more, so the seam survives a decoder's padding. */
+const loops = new Map(), LOOP_IN = .1;
+function bed(id, ev, o) {
+  const E = MAN.events[ev]; if (!E || !E.loop || muted || !ctx || ctx.state !== 'running' || document.hidden) return;
+  const w = API.where && API.where(o.pos, o.ent), near = 2, d = w ? w.d : Infinity;
+  const g = d >= o.range ? 0 : E.gain * (o.gain === undefined ? 1 : o.gain) * (d > near ? Math.pow(1 - (d - near) / (o.range - near), 1.6) : 1);
+  let L = loops.get(id);
+  if (!L) {
+    if (g < .004) return;
+    L = { src: null, seen: 0 }; loops.set(id, L);
+    Promise.resolve(load(E.files[0])).then(buf => {   // load() hands back the buffer itself once it is decoded
+      if (loops.get(id) !== L) return;
+      const src = ctx.createBufferSource(), v = ctx.createGain(), p = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+      src.buffer = buf; src.loop = true; src.loopStart = LOOP_IN; src.loopEnd = LOOP_IN + E.loop; v.gain.value = 0;
+      src.connect(v); if (p) { v.connect(p); p.connect(ambBus); } else v.connect(ambBus);
+      src.start(0, LOOP_IN + rand() * E.loop); Object.assign(L, { src, v, p });
+    }, () => loops.delete(id));
+  }
+  L.seen = performance.now(); L.quiet = g < .004;
+  if (L.src) { const t = ctx.currentTime; L.v.gain.setTargetAtTime(g, t, .25); if (L.p && w) L.p.pan.setTargetAtTime(Math.max(-1, Math.min(1, w.pan || 0)), t, .25); }
+}
+function endLoop(id, L) { loops.delete(id); if (!L.src) return; const t = ctx.currentTime; L.v.gain.setTargetAtTime(0, t, .2); try { L.src.stop(t + 1.2); } catch (e) { } }
+function tickLoops() { const now = performance.now(); for (const [id, L] of loops) if (L.quiet || now - L.seen > 900) endLoop(id, L); }
 function cancelPending() { for (const r of [...pending]) { r.cancel(); if (r.voice) voices.delete(r.voice); } pending.clear(); }
-function stopCat(cat) { for (const v of [...voices]) if (cat === 'all' || (cat === 'amb') === v.amb) { try { v.src.stop(); } catch (e) { } voices.delete(v); } }
+function stopCat(cat) { for (const v of [...voices]) if (cat === 'all' || (cat === 'amb') === v.amb) { try { v.src.stop(); } catch (e) { } voices.delete(v); } for (const [id, L] of loops) endLoop(id, L); }
 window.SFXA = API;
 })();
 </script>

@@ -176,7 +176,7 @@ with sync_playwright() as pw:
     held = J(page, "!!__SF.P.held"); pl1 = [e for e in played(page) if e.startswith('magic.')]
     J(page, "__SF.castSlot('magery.18')"); page.wait_for_timeout(1500); pl = [e for e in played(page) if e.startswith('magic.') or e.startswith('hit.')]
     check('cast (Cinderball): quiet while preparing, magic.prepare on reaching held', held and pl1 == ['magic.prepare'], pl1)
-    check('release launches (magic.release) and the fire lands on the target', 'magic.release' in pl and 'magic.fire' in pl and pl.index('magic.release') < pl.index('magic.fire') and 'hit.flesh' not in pl[len(pl1):], pl)
+    check('release launches (magic.fireball.fly) and the fire lands on the target', 'magic.fireball.fly' in pl and 'magic.fireball' in pl and pl.index('magic.fireball.fly') < pl.index('magic.fireball') and 'hit.flesh' not in pl[len(pl1):], pl)
     b2 = spawn('boar', 306.5, 296.5, "m.rooted = __SF.GT + 999; m.pacified = __SF.GT + 999"); purge(b2); clear(page); J(page, "(() => { __SF.P.spellReadyAt = 0; __SF.castSlot('magery.18'); })()"); page.wait_for_timeout(300); J(page, "__SF.ACT.cancel()"); page.wait_for_timeout(2500)
     pl = played(page)
     check('cancelled cast: one fizzle, no prepare or effect', pl == ['magic.fizzle'], pl)
@@ -241,6 +241,12 @@ with sync_playwright() as pw:
     J(page, "(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange')); })()")
     page.wait_for_timeout(400); page.mouse.click(5, 5); page.wait_for_timeout(300); fgs = J(page, "SFXA.ctx.state")
     check('backgrounding suspends and drops pending; foreground resumes', bg == ['suspended', 0, True] and fgs == 'running', [bg, fgs])
+    # ---------- a campfire keeps crackling while you stand by it ----------
+    fire = J(page, "(() => { const s = __SF.STATIONS.find(s => s.k === 'fire'); return s && [s.x + .5, s.y + 1.9]; })()")
+    tp(page, fire[0], fire[1]); page.wait_for_function("SFXA.stats.loops > 0", timeout=8000); lit = J(page, "SFXA.stats.loops")
+    J(page, "SFXA.setMuted(true)"); page.wait_for_timeout(400); hush = J(page, "SFXA.stats.loops"); J(page, "SFXA.setMuted(false)"); page.wait_for_timeout(700); again = J(page, "SFXA.stats.loops")
+    tp(page, fire[0] + 60, fire[1]); page.wait_for_timeout(1600)
+    check('a fire crackles as one loop beside you, stops on mute and when you walk away', 1 <= lit <= 3 and hush == 0 and again >= 1 and J(page, "SFXA.stats.loops") <= 3, [lit, hush, again, J(page, "SFXA.stats.loops")])
     # ---------- music: one track per area, crossfaded, can be switched off ----------
     if OFFLINE:   # the offline file has no soundtrack to fetch: it must stay quiet without errors
         page.wait_for_timeout(1500); check('offline build: no music, no errors', J(page, "SFXA.musicNow") is None)

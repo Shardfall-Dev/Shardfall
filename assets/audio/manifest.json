@@ -494,8 +494,7 @@
       "category": "Magic",
       "gain": 0.7,
       "files": [
-        "sfx/magic.heal_01_v1.0.0.wav",
-        "sfx/magic.heal_02_v1.0.0.wav"
+        "sfx/magic.heal_01_v1.1.0.wav"
       ]
     },
     "magic.poison": {
@@ -892,7 +891,36 @@
         "sfx/world.beacon_01_v1.0.0.wav",
         "sfx/world.beacon_02_v1.0.0.wav"
       ]
+    },
+    "magic.heal.great": {
+      "category": "Magic",
+      "gain": 0.7,
+      "files": [
+        "sfx/magic.heal.great_01_v1.1.0.wav"
+      ]
+    },
+    "magic.fireball": {
+      "category": "Magic",
+      "gain": 0.7,
+      "files": [
+        "sfx/magic.fireball_01_v1.1.0.wav"
+      ]
+    },
+    "magic.fireball.fly": {
+      "category": "Magic",
+      "gain": 0.7,
+      "files": [
+        "sfx/magic.fireball.fly_01_v1.1.0.wav"
+      ]
+    },
+    "world.fire": {
+      "category": "World",
+      "gain": 0.3,
+      "loop": 8.0,
+      "files": [
+        "sfx/world.fire_01_v1.1.0.wav"
+      ]
     }
   },
-  "releaseVersion": "1.0.0"
+  "releaseVersion": "1.1.0"
 }
