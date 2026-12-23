@@ -42,7 +42,7 @@ jobs:
           select 'auth audit:', created_at, payload->>'action', payload->>'log_type' from auth.audit_log_entries order by created_at desc limit 10;
           select 'game account id:', id, created_at, (beta_code is not null) from game.accounts where auth_subject not like 'loadbot:%' order by created_at;
           select 'accounts with code:', count(*) from game.accounts where beta_code is not null;
-          select 'real characters (made at, saved at):', c.created_at, c.updated_at from game.characters c join game.accounts a on a.id=c.account_id where a.auth_subject not like 'loadbot:%';
+          select 'real characters (name, made at, saved at):', c.name, c.created_at, c.updated_at from game.characters c join game.accounts a on a.id=c.account_id where a.auth_subject not like 'loadbot:%';
           select 'backup schemas:', string_agg(nspname, ',') from pg_namespace where nspname like 'backup_%';
           select 'database size MB:', pg_database_size(current_database())/1048576;
           SQL
