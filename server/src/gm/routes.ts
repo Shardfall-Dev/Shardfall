@@ -218,6 +218,14 @@ export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sess
   });
 
   /* ---------- MP-09-02: a character's items, compensations and their log ---------- */
+  /* the character a Game Master names (the panel's "give back a lost item"): the exact name, any case */
+  app.get<{ Querystring: { name: string } }>('/api/gm/characters', { preHandler: pre('read'),
+    schema: { querystring: { type: 'object', additionalProperties: false, required: ['name'], properties: { name: { type: 'string', minLength: 1, maxLength: 40 } } } } },
+  async req => {
+    const r = await db.query('select id, name from game.characters where lower(name) = lower($1) and deleted_at is null order by created_at limit 2', [req.query.name]);
+    if (r.rowCount !== 1) throw fail(404, 'not_found', r.rowCount ? 'More than one character has that name.' : 'No character has that name.');
+    return { characterId: r.rows[0].id as string, name: r.rows[0].name as string };
+  });
   app.get<{ Params: { id: string } }>('/api/gm/characters/:id/items', { preHandler: pre('read'),
     schema: { params: { type: 'object', additionalProperties: false, required: ['id'], properties: { id: { type: 'string', format: 'uuid' } } } } },
   async req => {
