@@ -165,3 +165,9 @@ test('closes: a line cut with no frame (1006) that the bots recover from does no
   has(run(s, played(0), { ...played(50), closed: 5, closedServer: 2, drops: 3, dropReconnects: 3 }).fails, /2 bots were disconnected by the server/);
   has(run(s, played(0), { ...played(50), closed: 3 }).fails, /3 bots were disconnected by the server/);   // an older tally has no split: every close counts
 });
+test('PL-04: the window is judged on every sample, not on its last two minutes; the last stays on record', () => {
+  const { fails, out } = run([mk(0), mk(60000, { avg: 20, p99: 50 }), mk(120000, { avg: 20, p99: 50 }), mk(180000, { avg: 10, p99: 20 })]);
+  assert.equal(out.tick.avgMs, 16.667); assert.equal(out.tick.lastAvgMs, 10); assert.equal(out.tick.p99Ms, 40); assert.equal(out.tick.lastP99Ms, 20);
+  assert.equal(out.tick.samplesOverP99, 2); assert.equal(out.tick.samples, 3);
+  has(fails, /tick avg 16.667 ms > 15 ms over the window/); has(fails, /tick p99 reached 50 ms in the window .*2 of 3 samples over/);
+});
