@@ -16,7 +16,7 @@ for name, m in json.load(open(os.path.join(src, 'index.json'))).items():
     print(f"{name:10} {m['n']:3} frames {m['w']}x{m['h']}  {b.tell() // 1024} KB")
     if prev:
         os.makedirs(prev, exist_ok=True); g = Image.new('RGBA', size, (62, 96, 48, 255)); g.alpha_composite(im); g.save(os.path.join(prev, name + '.png'))
-    rows.append(' %s:{w:%d,h:%d,n:%d,cols:%d,fps:%d,ox:%d,oy:%d,loop:%d,lazy:%d,src:"data:image/png;base64,%s"}' % (name, m['w'], m['h'], m['n'], m['cols'], m['fps'], m['ox'], m['oy'], m['loop'], m['lazy'], base64.b64encode(b.getvalue()).decode()))
+    rows.append(' %s:{w:%d,h:%d,n:%d,cols:%d,fps:%d,ox:%d,oy:%d,loop:%d,lazy:%d,tint:%d,src:"data:image/png;base64,%s"}' % (name, m['w'], m['h'], m['n'], m['cols'], m['fps'], m['ox'], m['oy'], m['loop'], m['lazy'], m['tint'], base64.b64encode(b.getvalue()).decode()))
 print(f'{total // 1024} KB of PNG, {mem / 1e6:.1f} MB decoded')
 if '--only' in sys.argv: sys.exit(0)
 with open(os.path.join(root, 'src', 'pixelfx-art.js' if art == 'combat' else f'pixelfx-art-{art}.js'), 'w') as f:

@@ -31,4 +31,15 @@ export const SHEETS = {
   breath_frost: [V + "ice/frost-breath.js", { palette: FROST }, { fps: 15, light: 0.25, lazy: true }],
   breath_venom: [V + "ice/frost-breath.js", { palette: ICHOR, seed: 5 }, { fps: 15, light: 0.15, lazy: true }],
   flame: ["./own/flame.js", { palette: FLAME }, { fps: 15, light: 0.3 }],
+  flame_pale: ["./own/flame.js", { palette: PALE, seed: 8 }, { fps: 15, light: 0.3, lazy: true }],
+  // spell parts in greys, tinted by the game with each spell's own colours
+  seal: ["./own/magic.js#seal", {}, { fps: 15, light: 0.5, tint: true }],
+  rise: ["./own/magic.js#rise", {}, { fps: 15, light: 0.5, tint: true }],
+  sink: ["./own/magic.js#sink", {}, { fps: 15, light: 0.3, tint: true }],
+  shell: ["./own/magic.js#shell", {}, { fps: 15, light: 0.5, tint: true }],
+  smoke: ["./own/magic.js#smoke", {}, { fps: 15, light: 0, tint: true }],
+  glint: ["./own/magic.js#glint", {}, { fps: 15, light: 0.6, tint: true }],
+  shaft: ["./own/magic.js#shaft", {}, { fps: 15, light: 0.5, tint: true }],
+  missile: [V + "fire/fireball.js", { palette: ["#303030", "#606060", "#949494", "#cccccc", "#ffffff"] }, { fps: 20, light: 0.55 , tint: true }],
+  dust: ["./own/magic.js#dust", {}, { fps: 15, light: 0, tint: true }],
 };

@@ -1075,7 +1075,7 @@ function finishFirstAid() {
   if (b.kind === 'cure') {
     if (r.note === 'unskilled') return out('Curing poison needs 60 Healing and 60 Anatomy. The bandage does nothing.');
     if (!r.success) { floater(e.x, e.y, 'cure fails', '#c8c8c8'); return out(`You fail to cure the poison${sl}.`); }
-    e.poison = null; if (e === P) P.poisonImmune = GT + 1; floater(e.x, e.y, 'cured', '#7ee08a'); return out(`You cure ${who === 'yourself' ? 'yourself' : who} of poison${sl}.`, '#7ee08a');
+    e.poison = null; if (e === P) P.poisonImmune = GT + 1; floater(e.x, e.y, 'cured', '#7ee08a'); VFX.drink(e, '#6fc070'); return out(`You cure ${who === 'yourself' ? 'yourself' : who} of poison${sl}.`, '#7ee08a');
   }
   if (r.note === 'unskilled') return out('Resurrection needs 80 Healing and 80 Anatomy. The ghost stays a ghost.');
   if (!r.success) { floater(e.x, e.y, 'fails', '#c8c8c8'); return out(`You fail to bring ${who} back${sl}.`); }
@@ -1103,6 +1103,8 @@ function anatomyCheck() {
   const r = SF.anatomyRead(ana, tv);
   log(`${t === P ? 'You look' : cap1(t.name || 'it') + ' looks'} ${r.strWord} (STR ${r.str[0]}–${r.str[1]}) and ${r.dexWord} (DEX ${r.dex[0]}–${r.dex[1]})${r.stam ? `, stamina ${r.stam[0]}/${r.stam[1]}` : ''}.`, '#e8d8b0');
 }
+/* the colour a draught gives off (VFX.drink) */
+const SF_DRINK = c => c.heal ? '#d8584a' : c.cure ? '#d89a3a' : c.mana ? '#5a86d8' : c.stam ? '#d8c04a' : c.night ? '#c8c8e8' : c.stat === 'str' ? '#e8e0d0' : '#6ab0c8';
 function useConsumable(id, uid) {
   const c = SF.CONSUMABLES[id]; if (P.ghost) return; if (!SF.count(P.pack, id)) return log('You have no ' + SF.ITEMS[id].n.toLowerCase() + '.', '#ffb070');
   P.cd = P.cd || {}; if (GT < (P.consumeGap || 0)) return log('Too soon after your last consumable.');
@@ -1111,7 +1113,7 @@ function useConsumable(id, uid) {
   /* CRAFT-09 (src/alchemy.js): the drink comes from one stack (the one chosen, else the last), and its quality is read from it */
   const it = SF.ALCH.pickDose(P.pack, id, uid), mul = SF.ALCH.mult(it, c);
   if (c.cure && SF.ALCH.cureOf(c, P.poison) === 'weak') return log(SF.ALCH.WEAK, '#ffb070');
-  SF.ALCH.spendDose(P.pack, it); P.consumeGap = GT + SF.CONSUME_GAP; P.cd[c.fam] = GT + c.cd; snd('item.drink', { key: 'P' });
+  SF.ALCH.spendDose(P.pack, it); P.consumeGap = GT + SF.CONSUME_GAP; P.cd[c.fam] = GT + c.cd; snd('item.drink', { key: 'P' }); VFX.drink(P, SF_DRINK(c));
   if (c.heal) { const b = P.hp; P.hp = Math.min(SF.maxHp(P), P.hp + c.heal * mul * SF.PROC.healMul(P, GT)); floater(P.x, P.y, '+' + Math.round(P.hp - b), '#7ee08a'); }
   if (c.stam) P.stam = Math.min(SF.maxStam(P), P.stam + c.stam * mul); if (c.mana) P.mana = Math.min(SF.maxMana(P), P.mana + c.mana * mul); if (c.cure && P.poison) { P.poison = null; log('The antidote clears the poison.'); }
   if (c.stat) { applyStats(P, [c.stat], c.amt, GT + c.dur); log('You feel ' + (c.stat === 'str' ? 'stronger' : 'quicker') + ' (+' + c.amt + ' for ' + c.dur + ' s).', '#9fe8ff'); }   // one strongest boon per stat (MG.applyStatMod): never stacks with a spell
@@ -1141,7 +1143,7 @@ function hide() {
 function finishHide() {
   skillDelay('hide', 10); const ok = skillCheck('hiding', 0, 100);       // Hiding: a check across 0–100 (classic), 10 s between attempts
   if (!ok) return log('You can\'t seem to hide here.', '#a8a8a8');
-  P.hidden = true; questEvent({ type: 'hide' }); P.stepBudget = 0; P.stepAcc = 0; P.stealthUsed = false; log('You have hidden yourself well. Moving reveals you unless you use Stealth; attacking, casting and most skills reveal you.', '#9fd0ff');
+  P.hidden = true; VFX.hide(P); questEvent({ type: 'hide' }); P.stepBudget = 0; P.stepAcc = 0; P.stealthUsed = false; log('You have hidden yourself well. Moving reveals you unless you use Stealth; attacking, casting and most skills reveal you.', '#9fd0ff');
   for (const m of ents) if (m.target === P) { m.target = null; m.state = 'return'; }
 }
 function reveal(msg) { if (!P.hidden) return; P.hidden = false; P.stepBudget = 0; log(msg || 'You are revealed.', '#ffb070'); }
@@ -3464,7 +3466,7 @@ function drawBestiary(g, e, x, y) {
   if (!BSR[e.type]) return false; const F = BESTIARY.frame, s = MON[e.type].artScale || 1;
   const p = bestiaryPose(e); e.pose = p;
   g.imageSmoothingEnabled = false; bsBlit(g, e.type, bsVariantOf(e), p.row, p.col, Math.round(x - F.pivot[0] * s), Math.round(y - F.pivot[1] * s), Math.round(F.width * s), Math.round(F.height * s));
-  if (e.rooted > GT) { g.fillStyle = 'rgba(120,90,50,.6)'; g.fillRect(x - 12, y - 4, 24, 4); }
+  if (e.rooted > GT && !VFX.stateReady(e)) { g.fillStyle = 'rgba(120,90,50,.6)'; g.fillRect(x - 12, y - 4, 24, 4); }
   return true;
 }
 /* a layout creature's remains: its death animation from the moment it fell, then the settled last frame (the corpse) */
@@ -3520,7 +3522,7 @@ function drawEnt0(e) {
   if (e.kind === 'mon' && e.state === 'tele') { const d = MON[e.type], tt = e.mode === 'r2' ? d.ranged2.tele : d.tele, p = cl((GT - e.st) / tt, 0, 1); g.strokeStyle = `rgba(255,60,40,${.5 + p * .5})`; g.lineWidth = 2;
     if ((e.mode === 'shot' || e.mode === 'r2') && e.aim) { const ax = SX(e.aim.x, e.aim.y), ay = SY(e.aim.x, e.aim.y); g.beginPath(); g.ellipse(ax, ay, 26, 13, 0, 0, 7); g.stroke(); g.fillStyle = `rgba(255,60,40,${p * .35})`; g.beginPath(); g.ellipse(ax, ay, 26 * p, 13 * p, 0, 0, 7); g.fill(); }
     else { const rr = (e.mode === 'aoe' ? d.aoe : d.reach) * HW * 1.2; g.beginPath(); g.ellipse(x, y, rr, rr / 2, 0, 0, 7); g.stroke(); g.fillStyle = `rgba(255,60,40,${p * .25})`; g.beginPath(); g.ellipse(x, y, rr * p, rr * p / 2, 0, 0, 7); g.fill(); } }
-  if (e.ward > 0) { g.strokeStyle = 'rgba(255,220,120,.8)'; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y - 20 * big, 22 * big, 30 * big, 0, 0, 7); g.stroke(); }
+  if (e.ward > 0 && !VFX.stateReady(e)) { g.strokeStyle = 'rgba(255,220,120,.8)'; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y - 20 * big, 22 * big, 30 * big, 0, 0, 7); g.stroke(); }
   if (e.kind === 'pet') { g.strokeStyle = '#5aa8ff'; g.lineWidth = 1.5; g.beginPath(); g.ellipse(x, y, 14 * big, 7 * big, 0, 0, 7); g.stroke(); }
   if (P.sel === e && !P.ghost) { g.strokeStyle = relColor(e); g.lineWidth = 2; g.beginPath(); g.ellipse(x, y, 20 * big, 10 * big, 0, 0, 7); g.stroke(); }
   else if (!P.ghost && typeof tgtIsLast === 'function' && tgtIsLast(e)) { g.save(); g.strokeStyle = relColor(e); g.globalAlpha = .7; g.lineWidth = 1.5; g.setLineDash([4, 4]); g.beginPath(); g.ellipse(x, y, 20 * big, 10 * big, 0, 0, 7); g.stroke(); g.restore(); }   // controls C8: your last target, a dashed ring
@@ -3542,6 +3544,7 @@ function drawEnt0(e) {
   if (rs) rideSeatEnd(g, e, rs);
   if (ol) { ctx = lbx; olEnd(g0); }
   if ((e === P || e.kind === 'remote') && typeof owStdDraw === 'function') owStdDraw(g0, e, x, y);   // BW-06: a town's standard over the bearer's shoulder
+  if (e.ward > 0 || e.rooted > GT) VFX.state(g0, e, x, y, big);                       // a ward that stands, roots that hold
   g0.restore(); if (e.towing && typeof mynocTow === 'function') mynocTow(e, true);   // a towed cart in front of its puller (src/mynoc.js)
 }
 function drawCorpse(e) {
@@ -3685,6 +3688,7 @@ function render() {
   const eSt = e => STOREYK.size ? storeyOf(e.x, e.y) : null, inPk = (e, es) => ST ? (es === ST ? 1 : es || ST.foot.has(Math.floor(e.y) * W + Math.floor(e.x)) ? -1 : 0) : es ? -1 : 0;   // 1: upstairs with you, -1: out of sight
   for (const e of ents) if (e.kind === 'corpse' && !e.gone) { if (!ST) { const X = SX(e.x, e.y) - camX, Y = SY(e.x, e.y) - camY; if (X < -100 || X > vw + 100 || Y < -20 || Y > vh + 120) continue; }   /* off screen: skip before the storey lookup (perf) */ const pk = inPk(e, eSt(e)); if (pk < 0) continue; if (pk) { ctx.setTransform(1, 0, 0, 1, -CAM.x, -CAM.y); drawCorpse(e); ctx.setTransform(1, 0, 0, 1, -camX, -camY); } else drawCorpse(e); }
   for (const e of ents) { if (e.kind === 'corpse' || e.gone) continue; if (e.hidden && e !== P) continue; if (!ST) { const X = SX(e.x, e.y) - camX, Y = SY(e.x, e.y) - camY; if (X < -100 || X > vw + 100 || Y < -20 || Y > vh + 120) continue; }   /* off screen: skip before the storey lookup (perf) */ const pk = inPk(e, eSt(e)); if (pk < 0) continue; const X = SX(e.x, e.y) - (pk ? CAM.x : camX), Y = SY(e.x, e.y) - (pk ? CAM.y : camY); if (X < -100 || X > vw + 100 || Y < -20 || Y > vh + 120) continue; vis.push({ d: e.x + e.y - (pk ? sox + soy : 0), e, pk }); }
+  if (ST) ctx.setTransform(1, 0, 0, 1, -CAM.x, -CAM.y); VFX.drawGround(ctx); if (ST) ctx.setTransform(1, 0, 0, 1, -camX, -camY);   // seals and gates lie under everybody's feet
   vis.sort((a, b) => a.d - b.d); for (const v of vis) { if (v.e) { if (v.pk) { ctx.setTransform(1, 0, 0, 1, -CAM.x, -CAM.y); drawEnt(v.e); ctx.setTransform(1, 0, 0, 1, -camX, -camY); } else drawEnt(v.e); } else if (v.p) drawPiece(ctx, v.p); else if (v.fl) envDraw(ctx, ST.host.floor, v.fl[0], v.fl[1], STOREY_H); else { const kit = ENVOK && !inDun; if (kit && v.t === T.TR && inFront(v.x, v.y)) ctx.globalAlpha = .45; if (!(kit && envTall(ctx, v.t, v.x, v.y)) && !(inDun && ENVOK && dunTall(ctx, v.t, v.x, v.y))) drawTall(v.t, v.x, v.y); ctx.globalAlpha = 1; } }
   if (ST) ctx.setTransform(1, 0, 0, 1, -CAM.x, -CAM.y); drawEffects();
   drawLight(LW, LH, CAM.x, CAM.y); if (typeof hwFall === 'function') hwFall(LW, LH, camX, camY, inDun || !!ST); if (typeof wxDraw === 'function') wxDraw(ctx, LW, LH); devDraw(camX, camY);   // Hearthwake: falling snow (src/hearthwake.js); UOR-9a: weather over the scene (src/weather.js)

@@ -4,6 +4,15 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Effects for every fight and every spell
+
+The second set of effects, after an audit of the whole game (`docs/art/EFFECTS_AUDIT.md`). Drawing only: no rule, timing or server message changes.
+
+- **Fights:** a steel arc or a thrust for the weapon swung (offline and online), claw marks instead of steel sparks from beasts, a mark for each of the 15 weapon specials, bubbles at every poison tick, roots on whoever is held, and dust rolling out of a creature's slam.
+- **Magic:** all 64 spells drawn from one set of painted parts in the spell's own colours: seals burnt into the ground under people's feet, light climbing for blessings, smoke sinking for curses, wards that close, shafts of light, gates for summons, painted missiles for spells and creatures. The fireball's blast, the lightning and the healing light stay as approved.
+- **Also:** a short light in the draught's colour when you drink or are cured, smoke when you hide, breath of fire, frost and venom ready for the dragons (`VFX.breath`), and moving flames over the painted campfires, braziers, torches, hearths and forges.
+- **When too much happens** the least important goes first: decoration, then other people's blows, then their spells; danger and your own fight last. Sheets that are rare decode only when first needed. `src/pixelfx-art.js` is 675 KB, 27.6 MB decoded with everything loaded, plus at most 16 coloured copies.
+
 ## vNEXT — Blood, sparks and fire you can see
 
 Blows, wounds and deaths get their own effects, offline and online. Drawing only: no rule, timing or server message changes.

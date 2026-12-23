@@ -39,13 +39,27 @@ with sync_playwright() as p:
   pg.evaluate("() => { __SF.SETTINGS.gore = 'full'; }"); pg.wait_for_function('() => __SF.VFX.pxReady', timeout=20000)
   v = pg.evaluate("""() => { const S = __SF, V = S.VFX, P = S.P, o = {}, w = { fam: 'Swordsmanship' }, n0 = () => V.pxCount, orc = { kind: 'mon', type: 'orc', x: P.x + 1, y: P.y, max: 9 };
     o.shed = ['orc', 'skeleton', 'spider'].map(t => V.shed({ kind: 'mon', type: t })); const hp = P.hp;
-    let a = n0(); V.hit(orc, P, 'phys', { w }); o.blow = n0() - a; a = n0(); V.hit(orc, P, 'phys', { w, blocked: true }); o.blocked = n0() - a; a = n0(); V.hit(orc, P, 'spell'); V.hit(orc, P, 'poison'); o.quiet = n0() - a;
+    let a = n0(); V.hit(orc, P, 'phys', { w }); o.blow = n0() - a; a = n0(); V.hit(orc, P, 'phys', { w, blocked: true }); o.blocked = n0() - a; a = n0(); V.hit(orc, P, 'spell'); o.quiet = n0() - a; V.hit(orc, P, 'poison'); V.hit(orc, P, 'poison'); o.poison = n0() - a;
     const body = { kind: 'corpse', x: P.x, y: P.y }; a = n0(); V.fell(body, true); V.fell(body, true); o.fell = n0() - a;
     S.SETTINGS.fx = 'reduced'; a = n0(); V.fell({ kind: 'corpse', x: P.x, y: P.y }, true); o.reduced = n0() - a; S.SETTINGS.fx = 'full';
     for (let i = 0; i < 200; i++) V.hit(orc, { x: P.x, y: P.y + 1 }, 'phys', { w }); o.crowd = n0(); for (let i = 0; i < 200; i++) V.hit(orc, P, 'phys', { w }); o.most = n0(); o.hp = P.hp === hp; return o; }""")
   check(v['shed'] == ['blood', 'bone', 'ichor'], 'an orc bleeds, a skeleton sheds bone, a spider ichor', v)
-  check(v['blow'] == 2 and v['blocked'] == 1 and v['quiet'] == 0, 'a blow sparks and bleeds, a blocked one only sparks, spells and poison leave it to their own effect', v)
+  check(v['blow'] == 2 and v['blocked'] == 1 and v['quiet'] == 0 and v['poison'] == 1, 'a blow sparks and bleeds, a blocked one only sparks, spells keep their own effect, poison bubbles once a tick', v)
   check(v['fell'] == 2 and v['reduced'] == 1, 'a fallen person raises dust and a soul once; Reduced effects keeps the dust only', v)
   check(v['crowd'] <= 14 and v['most'] <= 40, 'other people\'s blows stop at 14 effects and everything at 40', v)
+  pg.wait_for_timeout(2500)
+  z = pg.evaluate("""() => { const S = __SF, V = S.VFX, P = S.P, o = { still: [], noProc: [] }, n0 = () => V.pxCount, orc = { kind: 'mon', type: 'orc', x: P.x + 1, y: P.y, max: 9 }, hp = P.hp;
+    ['snare', 'gatein', 'breath_fire', 'breath_frost', 'breath_venom'].forEach(k => V.pxHas(k)); o.start = n0();
+    let a = n0(); V.swing(P, orc, 'Swordsmanship'); o.swing = n0() - a; a = n0(); V.swing(P, orc, 'Hammer'); o.blunt = n0() - a; a = n0(); V.slam(orc, 2); o.slam = n0() - a; o.recipes = [];
+    for (const id in S.SF.SPELL) if (/^magery/.test(id)) { try { V.land(S.SF.SPELL[id], orc, P); } catch (e) { o.recipes.push(id + ' ' + e.message); } }
+    for (let i = 0; i < 80; i++) V.hit(orc, P, 'phys', { w: { fam: 'Swordsmanship' } }); o.full = n0(); o.danger = !!V.px('dust', P.x, P.y, { pri: 4, pal: V.PAL.earth }); o.deco = !!V.px('dust', P.x, P.y, { pri: 0, pal: V.PAL.earth }); o.after = n0(); o.hp = P.hp === hp; return o; }""")
+  check(z['swing'] == 1 and z['blunt'] == 0 and z['slam'] >= 1, 'an edge cuts an arc, a hammer has only its impact, a slam throws up dust', z)
+  check(not z['recipes'] and z['hp'], 'all 64 spells draw, and drawing changes nothing', z)
+  check(z['danger'] and not z['deco'] and z['after'] <= 40, 'when everything is full a danger still shows and decoration does not', z)
+  pg.wait_for_function("() => ['snare', 'gatein', 'breath_fire', 'breath_frost', 'breath_venom'].every(k => __SF.VFX.pxHas(k))", timeout=20000); pg.wait_for_timeout(2500)
+  y = pg.evaluate("""() => { const S = __SF, V = S.VFX, P = S.P, orc = { kind: 'mon', type: 'orc', x: P.x + 1, y: P.y, max: 9 }, o = { none: [] };
+    for (const id of ['crushing', 'concussion', 'stagger', 'staminadrain', 'paralyzing', 'armourdent', 'shielddisrupt', 'bleeding', 'deepwound', 'hamstring', 'precision', 'armourpierce', 'doublestrike', 'cleave', 'riposte']) { const a = V.pxCount; V.proc(id, P, orc); if (V.pxCount === a) o.none.push(id); }
+    o.breath = ['fire', 'frost', 'venom'].every(k => V.breath(k, P, orc, .5)); o.gate = V.arrive(P.x, P.y); return o; }""")
+  check(not y['none'] and y['breath'] and y['gate'], 'every weapon special has its own mark, and breath and gates draw', y)
   check(not errs, 'no page errors', errs[:3]); b.close()
 print('ALL PASS' if not fails else 'FAILED: %d' % len(fails)); sys.exit(1 if fails else 0)
