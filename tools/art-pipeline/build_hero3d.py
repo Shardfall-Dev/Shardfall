@@ -174,7 +174,7 @@ def main():
                 blender(o, hands, 'piece_core.py', [os.path.abspath(os.path.join(ROOT, blend)), '--inset', str(C['pieces'].get('inset', 0.025))], lg + '_core.log')
             if layer == 'hair' and 'weapons' in steps and stale(blend, o):
                 kind, style = job.split('_', 1)
-                blender(o, master, 'make_hair.py', ['--style', 'longbeard' if job == 'beard_long' else style, '--out', os.path.abspath(os.path.join(ROOT, blend))], os.path.join(ROOT, W, 'logs', '%s_%s.log' % (body, job)))
+                blender(o, master, 'make_hair.py', ['--style', 'longbeard' if job == 'beard_long' else style, '--body', body, '--out', os.path.abspath(os.path.join(ROOT, blend))], os.path.join(ROOT, W, 'logs', '%s_%s.log' % (body, job)))
             gear = C.get('gear') or {}; gk = job[len(layer) + 1:]
             if layer in ('helm', 'neck', 'belt', 'cape') and gk in gear and 'weapons' in steps and stale(blend, o):   # gear pieces: modelled from the body, no Ludo item
                 blender(o, master, 'make_gear_piece.py', ['--piece', gk, '--out', blend], os.path.join(ROOT, W, 'logs', '%s_%s.log' % (body, job)))
