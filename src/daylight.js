@@ -63,9 +63,11 @@ const DAYL = (() => {
     l._dlK = KBUILD.length; const x = l.x + .5, y = l.y + .5; l._dlIn = insideBuild(x, y); l._dlHead = null;
     for (let ty = Math.floor(y) - 1; ty <= Math.floor(y) + 1; ty++) for (let tx = Math.floor(x) - 1; tx <= Math.floor(x) + 1; tx++) for (const p of PIECES.get(ty * W + tx) || []) { const s = ENV_SPR[p.id]; if (!s || p.draw || !/lantern|brazier|torch|candle|cresset|ghostlamp/.test(p.id)) continue;
       const d = Math.hypot(p.x - x, p.y - y); if (d < 1.3 && (!l._dlHead || d < l._dlHead[3])) l._dlHead = [p.x, p.y, p.id === 'lantern_wall_lit' ? (p.h || 0) * HPX + s[6] * .4 : (p.h || 0) * HPX + s[6] * .8, d]; }
-    if (tAt(Math.floor(l.x), Math.floor(l.y)) === T.LP && ENV_SPR.lantern_post) l._dlHead = [Math.floor(l.x) + .5, Math.floor(l.y) + .5, ENV_SPR.lantern_post[6] * .82, 0];
+    if (l.up) l._dlHead = [x, y, l.up, 0];   // a light that says how high its flame hangs (the street lamps, src/streetlife.js)
+    const lv = levelOf(Math.floor(l.x), Math.floor(l.y));
+    if (tAt(Math.floor(l.x), Math.floor(l.y)) === T.LP) { const id = lv ? DUN_LAMP[lv.dg] || 'hd_lantern' : 'lantern_post', s = ENV_SPR[id]; if (s) l._dlHead = [Math.floor(l.x) + .5, Math.floor(l.y) + .5, s[6] * (id === 'hd_lantern' ? .56 : .82), 0]; }   // underground every dungeon has a lamp of its own (src/hollowdeep.js); the mine's hangs half way up its post
     l._dlHid = l._dlHead ? hidden(l._dlHead[0], l._dlHead[1], l._dlHead[2]) : hidden(x, y, 20);
-    const lv = levelOf(Math.floor(l.x), Math.floor(l.y)); l._dlKind = l.kind || (lv && lv.zone === 'hd3' && l.r === 3 ? 'fungus' : 'lamp');
+    l._dlKind = l.kind || (lv && lv.zone === 'hd3' && l.r === 3 ? 'fungus' : 'lamp');
   }
 
   /* ---- windows: the glass of each window sprite, found once from its own pixels, filled with lamplight ---- */
@@ -169,7 +171,7 @@ const DAYL = (() => {
     for (const l of LIGHTS) {
       const x = l.x + .5, y = l.y + .5, q = pxOf(x, y); if (Math.abs(q[0] - camX - LW / 2) > LW / 2 + 330 || Math.abs(q[1] - camY - LH / 2) > LH / 2 + 220) continue;
       if (l._dlK !== KBUILD.length) lampFacts(l); if (l._dlIn && l._dlIn !== here && !(l._dlIn.door && l._dlIn.door.open)) continue;   // indoors, under a roof: its windows show it
-      const f = flick(l._dlKind, l.x * 3.1 + l.y * 1.7); if (pool(x, y, l.r * (.97 + .03 * f), l._dlKind, base * f * (l._dlHid ? .7 : 1), .72, 8) && !l._dlHid) { const hd = l._dlHead; heads.push(hd ? hd[0] : x, hd ? hd[1] : y, hd ? hd[2] : 20, l._dlKind, f); glow.push(x, y, l.r, l._dlKind, f); }
+      const f = flick(l._dlKind, l.x * 3.1 + l.y * 1.7), hid = l._dlHid && !(l._dlIn && l._dlIn === here); if (pool(x, y, l.r * (.97 + .03 * f), l._dlKind, base * f * (hid ? .7 : 1), .72, 8) && !hid) { const hd = l._dlHead; heads.push(hd ? hd[0] : x, hd ? hd[1] : y, hd ? hd[2] : 20, l._dlKind, f); glow.push(x, y, l.r, l._dlKind, f); }
     }
     for (const s of STATIONS) if (s.camp) { const f = flick('fire', s.x); if (pool(s.x + .5, s.y + .5, 5.5, 'fire', base * f, .72, 8)) { heads.push(s.x + .5, s.y + .5, 14, 'fire', f); glow.push(s.x + .5, s.y + .5, 5.5, 'fire', f); } }
     if (!inDun && L0.dark > .25) for (const d of DOORS) if (d.axis === 'z') pool(d.x + .5, d.y + .5, 2.4, 'window', base * .8, .66, 8); else pool(d.x + .5, d.y + .5, 2.4, 'window', base * .8, .66, 8);

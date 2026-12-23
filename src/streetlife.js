@@ -54,7 +54,7 @@ function stkFree(id, x, y, o) {
 function stkPut(town, id, x, y, o) {
   if (!ENV_SPR[id] || !STREET_SIZE[id] || !STREET.zones.some(z => x >= z[0] && x <= z[2] + 1 && y >= z[1] && y <= z[3] + 1) || !stkFree(id, x, y, o)) return false;
   const p = place(id, x, y, o && o.d !== undefined ? { d: o.d } : {}); p.stk = 1; STREET.taken.push(stkRect(id, x, y)); STREET.put.push([id, x, y, town]); STREET.towns[town] = (STREET.towns[town] || 0) + 1;
-  if (id === 'sk_lamp') { STREET.lamps.push([+(x + .4).toFixed(2), +y.toFixed(2), town]); LIGHTS.push({ x: x + .4 - .5, y: y - .5, r: 4.5 }); }
+  if (id === 'sk_lamp') { STREET.lamps.push([+(x + .4).toFixed(2), +y.toFixed(2), town]); LIGHTS.push({ x: x + .4 - .5, y: y - .5, r: 4.5, up: 70 }); }
   return true;
 }
 /* the hand pitch, or the first free spot close by */

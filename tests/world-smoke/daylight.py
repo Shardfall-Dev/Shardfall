@@ -58,6 +58,15 @@ with sync_playwright() as p:
   check(r['ins'] > 0 and r['seen'] > 0, 'lamps indoors are known (they stay under their roof), and lamp heads are found', r)
   check(r['mist'][1][0] > .2 and r['mist'][2] == [0, 0] and r['mist'][0][0] == 0 and r['mist'][3][1] > 0, 'mist in the morning, a little at night only where it is damp, none by day', r)
 
+  # 3b. a furnished inn is warm at night when you stand in it, and every lamp glows where its flame is
+  r = J("""() => { const S = __SF, P = S.P, g = S.LB.getContext('2d'), D = __DAYL; P.x = 426; P.y = 877; S.WS.clock.setHour(S.GT, 23); S.render(); S.render();
+      const red = () => { const x = S.LB.width / 2 | 0, y = S.LB.height / 2 | 0, d = g.getImageData(x - 90, y - 60, 180, 120).data; let r = 0, b = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; b += d[i + 2]; } return [Math.round(r / (d.length / 4)), Math.round(b / (d.length / 4))]; };
+      const inn = red(), here = !!D.F.here; P.x = 437; P.y = 888; S.render(); S.render(); const out = red();
+      P.x = 2348; P.y = 814; S.render(); S.render(); const lamps = S.LIGHTS.filter(l => l.up && Math.hypot(l.x - 2348, l.y - 814) < 8).map(l => l._dlHead && l._dlHead[2]);
+      return { here, inn, out, lamps }; }""")
+  check(r['here'] and r['inn'][0] > r['out'][0] * 1.4 and r['inn'][0] > r['inn'][1], 'inside a furnished inn at night the hearth and candles light the room', r)
+  check(len(r['lamps']) == 4 and all(h == 70 for h in r['lamps']), 'the street lamps glow at the lantern, not at the foot', r)
+
   # 4. a slow device sheds the extras by itself; a fast one never does
   r = J("""() => { const D = __DAYL, run = (ms, s) => { for (let t = 0; t < s * 1000; t += ms) D.pace(ms); return D.G.off; }; D.force(null); const fast = run(16.7, 30), hitch = (D.pace(200), D.pace(180), run(16.7, 5)), slow1 = run(50, 5), slow2 = run(50, 8); D.force(null); return { fast, hitch, slow1, slow2, again: D.G.off }; }""")
   check(r == {'fast': 0, 'hitch': 0, 'slow1': 1, 'slow2': 2, 'again': 0}, 'at 60 fps nothing is shed, a hitch sheds nothing, at 20 fps first the mist and then the long shadows go', r)
