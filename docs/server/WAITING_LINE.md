@@ -20,9 +20,9 @@ No socket is held while waiting. A question reads no database and writes no log 
 - **A page that drops** keeps its place for `WS_LINE_HOLD_SECONDS` (180). While it is quiet those behind it are let in, and when it is
   back in time it is again before everyone who came after it. The place is the account's, so a reload or another device finds it.
 - **One place per account.** An address (IPv6 by its /64) holds at most `WS_MAX_PER_IP` places, its open sockets counted in.
-- **A place given and not used** goes to the next one. The account is remembered for an hour, also if it leaves
-  and joins again: it goes in if a place is free as it asks, but no place is kept for it and nobody waits behind it. The third and
-  every further one sends it to the end of the line.
+- **A place given and not used** goes to the next one. The account is remembered for a day, also if it leaves
+  and joins again: it goes in if a place is free as it asks, but no place is kept for it and nobody waits behind it. From the
+  third one on it is at the end of the line and goes in after everybody who is still asking, those who come later too.
 - **No line for** a player whose character is still in the world, and for Game Masters: their reserved places are as before.
 - **An account that is playing** in another window gets no second place.
 - Signing out, a ban or suspension, closing the account and "Leave the line" give the place up.

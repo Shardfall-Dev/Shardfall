@@ -36,7 +36,7 @@ test('a turn not used goes on; from then on no place is kept for the account, an
   assert.equal(place(l.ask(c, 1, room)), 'go', 'remembered through leaving and joining'); l.snatched('c');
   for (let i = 1; i < MAX_TRIES; i++) { l.ask(a, 9, room); l.opened('a'); l.closed('a'); } add('d'); assert.equal(l.ask(a, 0, room) && place(l.ask(a, 0, room)), 2); assert.ok(l.stats().toEnd >= 1);
   l.opened('a'); l.closed('a'); assert.equal(place(l.ask(a, 0, room)), 3, 'every further one: to the end');
-  for (let i = 0; i <= WASTE_MS / 60_000; i++) { k.t += 60_000; l.ask(a, 0, room); } const e = add('e'); assert.equal(place(l.ask(a, 1, room)), 'go'); assert.equal(place(l.ask(e, 1, room)), 2, 'forgotten after an hour');
+  for (let i = 0; i <= WASTE_MS / 60_000; i++) { k.t += 60_000; l.ask(a, 0, room); } const e = add('e'); assert.equal(place(l.ask(a, 1, room)), 'go'); assert.equal(place(l.ask(e, 1, room)), 2, 'forgotten after a day');
 });
 
 test('fifty accounts that take turns and never come do not keep an honest player waiting (review WL-01)', () => {
@@ -47,6 +47,12 @@ test('fifty accounts that take turns and never come do not keep an honest player
     waited.push((k.t - from) / 60_000); l.opened('honest' + round); l.entered('honest' + round); for (let i = 0; i < 300; i++) { k.t += 4000; for (const x of bad) l.ask(t.get(x)!, 1, room); }
   }
   assert.ok(waited[0] < 12, waited[0] + ' minutes'); assert.ok(waited[1] < 1, waited[1] + ' minutes for one who comes later');
+});
+
+test('three wasted turns: behind everybody still asking, those who came later too, and still let in when there is room', () => {
+  const { l, add } = line(); const a = add('a'); for (let i = 0; i < MAX_TRIES; i++) { l.ask(a, 1, room); l.opened('a'); l.closed('a'); }
+  assert.equal(l.may('a', 1), true, 'nobody else asks'); const b = add('b'); l.ask(b, 0, room);
+  assert.equal(l.may('a', 1), false, 'a socket opened as the place frees'); assert.equal(place(l.ask(a, 1, room)), 1); assert.equal(l.may('a', 2), true); assert.equal(place(l.ask(b, 1, room)), 'go');
 });
 
 test('an address without room does not hold up the rest; a full line; leaving and signing out', () => {

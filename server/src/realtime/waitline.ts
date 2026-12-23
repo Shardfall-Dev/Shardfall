@@ -10,11 +10,11 @@
      for holdMs, and coming back within it, it is before everyone who came later;
    - a place given and not used (no socket in GRANT_MS, or a socket closed before its character entered) goes to the next one, and is
      remembered for WASTE_MS, also through leaving and joining again: from then on the account goes in when a place is free as it asks,
-     but no place is kept for it and nobody waits behind it; from the MAX_TRIES-th on each one sends it to the end. So accounts that
+     but no place is kept for it and nobody waits behind it; from the MAX_TRIES-th on it is at the end and goes in after everybody still asking, those who come later too. So accounts that
      take turns and never come cannot keep places empty (review WL-01). */
 import crypto = require('node:crypto');
 
-export const GRANT_MS = 10_000, MAX_TRIES = 3, WASTE_MS = 3_600_000;
+export const GRANT_MS = 10_000, MAX_TRIES = 3, WASTE_MS = 86_400_000;
 const SLACK_MS = 10_000, SWEEP_MS = 5000, RATE_MS = 10 * 60_000;
 /* how long until a page asks again, by the people before it: 4 s at the front, a minute from the 150th on (3,000 waiting: some
    57 short requests a second) */
@@ -72,7 +72,7 @@ export class WaitLine {
     if (free <= 0) return false; const now = this.now();
     for (const o of this.list) if (o !== w && o.grant && !o.tries && --free <= 0) return false;
     for (const o of this.list) {
-      if (o === w) break;
+      if (o === w) { if (w.tries >= MAX_TRIES) continue; break; }   // three turns wasted: after everybody who is asking, also those who came later
       if (!o.grant && !o.inside && !o.barred && !o.tries && now - o.seen <= o.every + SLACK_MS && --free <= 0) return false;
     }
     return true;
