@@ -1,0 +1,32 @@
+{
+ "channel": "announcements",
+ "image": "marketing/discord/header-more-from-the-forge-2026-12-19.jpg",
+ "embeds": [
+  {
+   "title": "🔨  More from the Forge",
+   "url": "{site}news/2026-12-19-more-from-the-forge.html",
+   "description": "*Royal Dispatch · 19 December 2026*\n\nThe ink on this morning's dispatch was hardly dry when the carpenters, shipwrights and tailors sent word of more.\n​",
+   "fields": [
+    {
+     "name": "🏠  Decorate your house",
+     "value": "• A **Decorate** button in your own house opens a carved-wood toolbar\n• **Nudge**, **raise** onto a table or shelf, **lower** and **turn** anything you lock down. **Fine** for the smallest steps\n• **Lock down** from your backpack and **release** from the same bar, with a count of what the house holds\n• Everything you lock down **stands in the room as itself**: rares, candles, books and plates as well as furniture\n• Mouse, phone and controller\n​"
+    },
+    {
+     "name": "⛵  Ships at the piers",
+     "value": "• The boats moored at **Abeerdoom, Vespar and Moonglen** are now the real ships players buy and sail\n• Every ship has a **sailor at the helm**, turned the way the bow points, who answers your orders\n​"
+    },
+    {
+     "name": "⚔️  Bodies, capes and saddles",
+     "value": "• **The fallen lie as themselves**, in their own gear, in a pool of blood (dark water with Reduced gore)\n• A **back cape** in the old style, over clothes and armour, in any dye\n• **Riders keep their weapon and shield** in the saddle\n• **Thirteen more carpentry pieces** show their wood, in seven woods\n​"
+    },
+    {
+     "name": "🏰  When can I play?",
+     "value": "The public realm is **Coming soon™**. Follow {#dev-log} for every dispatch, share your thoughts in {#suggestions}, and **visit [anniabreen.com]({site})**."
+    }
+   ],
+   "footer": {
+    "text": "Anniabreen Online · Royal Dispatches"
+   }
+  }
+ ]
+}

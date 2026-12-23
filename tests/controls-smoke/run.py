@@ -29,6 +29,8 @@ with sync_playwright() as p:
     spot = ev(OPEN); check(spot is not None, 'found an open stretch of ground', spot); ev(CALM); pg.wait_for_timeout(300)
     ps = lambda: ev("() => { const s = __SF.screenOf(__SF.P); return [s.x, s.y]; }")
     pos = lambda: ev("() => [__SF.P.x, __SF.P.y, __SF.P.speed, __SF.P.stam, __SF.GT]")
+    # wait in game seconds, not wall milliseconds: a slow or busy runner draws fewer frames per second, so a fixed wall wait walks less
+    def game_wait(sec, limit=20000): t0 = ev('() => __SF.GT'); pg.wait_for_function('([t0, s]) => __SF.GT - t0 >= s', arg=[t0, sec], timeout=limit, polling=50)
     def rate(a, b): return ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** .5 / max(1e-6, b[4] - a[4])   # tiles a second over game time
     # the browser menu never opens over the world
     ev("() => { window.__cm = null; document.addEventListener('contextmenu', e => { window.__cm = e.defaultPrevented; }); }")
@@ -39,26 +41,28 @@ with sync_playwright() as p:
     def fresh():
         ev(OPEN); ev(CALM); pg.wait_for_timeout(150); return ps()
     sx, sy = fresh(); a = pos()
-    pg.mouse.move(min(1270, sx + 560), sy); pg.mouse.down(button='right'); pg.wait_for_timeout(250); a1 = pos(); pg.wait_for_timeout(1000); m = pos()
+    pg.mouse.move(min(1270, sx + 560), sy); pg.mouse.down(button='right'); game_wait(.25); a1 = pos(); game_wait(1); m = pos()
     check(abs(rate(a1, m) - 4.1) < .35, 'holding the right button walks at 4.1 tiles a second', rate(a1, m))
     dE, dS = (m[0] - m[1]) - (a1[0] - a1[1]), (m[0] + m[1]) - (a1[0] + a1[1])
     check(dE > 3 and abs(dS) < .5, 'the character walks toward the pointer (screen east)', [dE, dS])
     check(m[3] >= a[3] - .01, 'walking costs no stamina', [a[3], m[3]])
     # Shift while holding: run (fresh ground again; the held button carries over)
     sx, sy = fresh(); pg.mouse.move(min(1270, sx + 560), sy); pg.wait_for_timeout(100)
-    pg.keyboard.down('Shift'); pg.wait_for_timeout(250); r0 = pos(); pg.wait_for_timeout(1000); r = pos(); pg.keyboard.up('Shift')
+    pg.keyboard.down('Shift'); game_wait(.25); r0 = pos(); game_wait(1); r = pos(); pg.keyboard.up('Shift')
     check(abs(rate(r0, r) - 5.3) < .4, 'Shift + right button runs at 5.3 tiles a second', rate(r0, r))
     sp = (r0[3] - r[3]) / (r[4] - r0[4]); check(0.3 < sp < 0.5, 'running costs about 0.4 stamina a second', sp)
-    # the pointer steers while held
-    sx, sy = ps(); pg.mouse.move(sx, sy + 220); pg.wait_for_timeout(500); y0 = ev("() => __SF.screenOf(__SF.P).y"); pg.wait_for_timeout(400)
-    check(ev("() => __SF.screenOf(__SF.P).y") >= y0 - 1 and pos()[2] > 3, 'moving the pointer while holding steers the walk', pos()[2])
+    # the pointer steers while held. The camera follows the character, so the character's screen position stays near the middle and
+    # jitters by up to a frame's walk (more on a slow runner): steering is read from the world instead. Screen down is x + y rising;
+    # walking screen east (where the pointer was) leaves x + y level.
+    sx, sy = ps(); d0 = ev("() => __SF.P.x + __SF.P.y"); pg.mouse.move(sx, sy + 220); game_wait(.9); d1 = ev("() => __SF.P.x + __SF.P.y")
+    check(d1 - d0 > 1.0 and pos()[2] > 3, 'moving the pointer while holding steers the walk', [d0, d1, pos()[2]])
     pg.mouse.up(button='right'); pg.wait_for_timeout(250); st = pos()
     check(st[2] < .05, 'releasing the right button stops', st[2])
     pg.wait_for_timeout(300); st2 = pos(); check(abs(st2[0] - st[0]) + abs(st2[1] - st[1]) < .01, 'and the character stays put')
     # pointer on the character itself: no drift
     sx, sy = ps(); pg.mouse.move(sx + 4, sy + 2); pg.mouse.down(button='right'); pg.wait_for_timeout(400); check(pos()[2] < .05, 'holding the button on your own feet does not move you', pos()[2]); pg.mouse.up(button='right')
     # keyboard walking unchanged
-    ev(OPEN); ev(CALM); pg.wait_for_timeout(200); pg.keyboard.down('d'); pg.wait_for_timeout(150); a = pos(); pg.wait_for_timeout(800); k = pos(); pg.keyboard.up('d')
+    ev(OPEN); ev(CALM); pg.wait_for_timeout(200); pg.keyboard.down('d'); game_wait(.15); a = pos(); game_wait(.8); k = pos(); pg.keyboard.up('d')
     check(abs(rate(a, k) - 4.1) < .35, 'D walks at 4.1 tiles a second', rate(a, k))
     # left click still selects (a tap on a creature), and never walks
     ev(OPEN); ev(CALM); pg.wait_for_timeout(150)
@@ -88,7 +92,7 @@ with sync_playwright() as p:
     ev(OPEN); ev(CALM); ev("() => __SF.openPanel('bag')"); pg.wait_for_timeout(300)
     vis = ev("() => ['#b-run', '#b-war', '#b-atk', '#abar .abs'].every(s => { const e = document.querySelector(s), r = e.getBoundingClientRect(); const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return getComputedStyle(e).display !== 'none' && r.width > 0 && !!top && e.contains(top); })")
     check(vis, 'with the backpack open Sprint, Peace, Attack and the hotbar stay visible and on top')
-    a = pos(); pg.keyboard.down('d'); pg.wait_for_timeout(700); pg.keyboard.up('d'); m = pos()
+    a = pos(); pg.keyboard.down('d'); game_wait(.7); pg.keyboard.up('d'); m = pos()
     check(((m[0] - a[0]) ** 2 + (m[1] - a[1]) ** 2) ** .5 > 1.5, 'WASD walks with the backpack open', [a, m])
     # Tab toggles war / peace with the backpack or the paper doll open
     war = lambda: ev("() => !!__SF.P.war")

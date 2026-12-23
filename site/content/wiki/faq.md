@@ -53,6 +53,14 @@ Now and then a tameable animal comes back to the wild in a rare coat, such as pa
 
 Stable it, then ask the stablemaster for a **Deed**: the pet becomes a deed you can trade, bank or sell. Any stable's **Claim from deed** brings it out again, with its coat, grade and training. Every animal is also born with a quality, from Weak to Legendary; Animal Lore shows it.
 
+## How do I decorate my house?
+
+Inside your own house, press **Decorate**. Pick a thing you have locked down (click it, or use the arrows), then nudge it, raise or lower it onto a table or shelf, and turn it. Tick **Fine** for small steps. The same bar locks things down from your backpack and releases them. Co-owners can decorate too.
+
+## What is the back cape?
+
+A cape that hangs from your shoulders over your clothes or armour, so your armour still shows. Any dye colours it. The cloak you pick when you make a character is a cape; the hooded cloak is a separate item that covers the whole body.
+
 ## How do I get on my horse?
 
 Tap or click your own horse twice, quickly, while you stand next to it. The Ride key works too.
