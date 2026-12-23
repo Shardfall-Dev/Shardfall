@@ -34967,10 +34967,15 @@ function onDead(L, ws) {
   L.ws = null; L.probeAt = 0; if (ONW) { ONW.pending = []; ONW.batch = []; owBar(); }
   onRetry();
 }
-/* back on the network, or back in front: a reconnect waiting out its back-off goes now, and a connection that looks open is probed */
+/* back on the network, or back in front: a reconnect waiting out its back-off goes now, and a connection that looks open is probed.
+   An attempt made while the network was away may still be hanging: it is dropped for a new one, or its failure would start the
+   back-off again. The back-off starts from its shortest: what failed before says nothing about the network that is back. */
 function onWake() {
   const L = ON.lobby; if (!L || L.stop) return;
-  if (L.status === 'reconnecting' && !L.ws) { clearTimeout(L.timer); L.tries = Math.max(1, L.tries); onConnect(); return; }
+  if (L.status === 'reconnecting' && (!L.ws || L.ws.readyState === 0)) {
+    const old = L.ws; L.ws = null; if (old) { old.onopen = old.onmessage = old.onclose = null; try { old.close(); } catch (e) { } }
+    clearTimeout(L.timer); L.tries = 1; onConnect(); return;
+  }
   L.tickAt = performance.now(); onProbe(L, true);
 }
 if (typeof window !== 'undefined') {
