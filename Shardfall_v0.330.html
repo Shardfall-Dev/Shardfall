@@ -8388,6 +8388,64 @@ A.ambient = { force, get beds() { return Object.keys(beds); }, get mood() { retu
 })();
 </script>
 <script>
+/* ================= ART LOADING (src/artload.js) =================
+   One place that knows where a picture comes from. The committed build carries every picture inside the page as a data: URL, and there this
+   file changes nothing. The realm server serves the same build packed (tools/web/pack.js): the pictures are files of their own, named by their
+   content, kept by the browser between visits and versions, and the page says so in window.SF_PACK. Then (SF_ART.remote):
+     - a picture that fails to arrive is asked for again a few times before anyone hears of it (a phone's line drops);
+     - what the first screen needs is counted, so a loading bar can show it;
+     - what can wait (SF_ART.later) starts once the world stands and its pictures are in, one after the other, at low priority.
+   Nothing here decides what a picture looks like: the packed files are lossless and compared pixel by pixel when they are made. */
+const SF_ART = (() => {
+  'use strict';
+  const PACK = typeof window !== 'undefined' && window.SF_PACK || null, remote = !!PACK, TRIES = [700, 2000, 5000, 10000, 20000];
+  const st = { want: 0, got: 0, lost: 0, quiet: !remote, world: false };
+  const later = [], saver = () => { try { return !!navigator.connection.saveData; } catch (e) { return false; } };
+  /* a picture: o.count = the screen waits for it (the loading bar), o.low = it can wait for everything else */
+  function img(src, o) {
+    const im = new Image(); if (!remote || /^data:/.test(src)) { im.src = src; return im; }
+    let n = 0; o = o || {}; if (o.low) im.fetchPriority = 'low'; if (o.count) st.want++;
+    const over = ok => { if (o.count) { st.got++; o.count = false; } if (!ok) st.lost++; };
+    im.addEventListener('load', () => over(true), { once: true });
+    im.addEventListener('error', ev => { if (n >= TRIES.length) return over(false); ev.stopImmediatePropagation(); setTimeout(() => { im.src = src; }, TRIES[n++]); });   // registered first, so an onerror set later hears only the last failure
+    im.src = src; return im;
+  }
+  /* loaded and decoded, or null when it is lost for good */
+  const ready = im => new Promise(res => {
+    const ok = () => { if (im.decode) im.decode().then(() => res(im), () => res(null)); else res(im); };
+    if (im.complete && im.naturalWidth) ok(); else { im.addEventListener('load', ok, { once: true }); im.onerror = () => res(null); } });
+  /* the art modules that hold bare base64 (the paper dolls, the creator): in the packed page the same field holds '@' and a file's address */
+  const b64 = (s, mime) => s[0] === '@' ? s.slice(1) : 'data:' + mime + ';base64,' + s;
+  /* a 3D figure sheet: beside the build as PNG; packed as WebP, with its folder's version so the browser may keep it for good */
+  const sheet = (base, k) => { const v = PACK && PACK.h3 && PACK.h3.v[k.slice(0, k.lastIndexOf('/'))]; return base + k + (v ? '.webp?v=' + v : '.png'); };
+  /* work that is not needed for the first screen. In the single file it runs at once, as it always did */
+  let running = false;
+  async function drain() { if (running) return; running = true; while (later.length) { try { await later.shift()(); } catch (e) { console.warn('art', e); } await new Promise(r => setTimeout(r, 30)); } running = false; }
+  function whenQuiet(f) { if (!remote) { f(); return; } later.push(f); if (st.quiet) drain(); }
+  function quiet() { if (st.quiet) return; st.quiet = true; drain(); }
+  /* fetch into the browser's cache without decoding: a creature that came into range but is not on the screen yet */
+  const warmed = new Set(); function warm(src) { if (!remote || !src || /^data:/.test(src) || warmed.has(src) || saver()) return; warmed.add(src); fetch(src, { priority: 'low' }).then(r => r.blob()).catch(() => warmed.delete(src)); }
+  /* the first look at the world: a cover with a bar until what stands around you is in (mine(): is your own figure drawn yet), never longer
+     than MAX, and gone at once on a key or a tap: the game already runs beneath it */
+  const MAX = 8000;
+  function cover(mine) {
+    if (!remote || st.world) return; st.world = true; const t0 = performance.now(), el = document.createElement('div'); let calm = 0, w0 = st.want, g0 = st.got;
+    el.id = 'artcover'; el.setAttribute('role', 'status');
+    el.style.cssText = 'position:fixed;inset:0;z-index:19;background:#0a0f16;color:#eadcbc;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font:600 18px Cinzel,Georgia,serif;transition:opacity .25s';
+    el.innerHTML = '<span>Entering Anniabreen…</span><div style="width:min(280px,60vw);height:8px;border:1px solid #b08d4a;border-radius:5px;overflow:hidden"><i style="display:block;height:100%;width:0;background:#e0c27a;transition:width .2s"></i></div>';
+    const bar = el.querySelector('i'), end = () => { if (!el.parentNode || el.dataset.off) return; el.dataset.off = 1; clearInterval(iv); el.style.opacity = 0; el.style.pointerEvents = 'none'; setTimeout(() => el.remove(), 260); for (const t of ['keydown', 'pointerdown']) removeEventListener(t, end, true); };
+    const iv = setInterval(() => {
+      let own = true; try { own = !mine || !!mine(); } catch (e) { }
+      const n = st.want - w0, k = st.got - g0; bar.style.width = Math.round(100 * (n ? (k + (own ? 1 : 0)) / (n + 1) : own ? 1 : .5)) + '%';
+      calm = own && st.got >= st.want ? calm + 1 : 0; if (calm >= 3 || performance.now() - t0 > MAX) end();
+    }, 60);
+    for (const t of ['keydown', 'pointerdown']) addEventListener(t, end, true); document.body.appendChild(el);
+    const q = setInterval(() => { if (st.got >= st.want || performance.now() - t0 > 30000) { clearInterval(q); setTimeout(quiet, 1500); } }, 500);
+  }
+  return { remote, st, img, ready, b64, sheet, whenQuiet, warm, cover, saver };
+})();
+</script>
+<script>
 {
 'use strict';
 /* Clip timing table for the player's action clips: frame count, rate, loop and the strike frame (mk). The old Saltmarsh Scout sheets that
@@ -11259,7 +11317,7 @@ function worldGroundId(t, x, y) {
   return 'ground_w' + WG_MATS[m] + '_q' + (x & 3) + (y & 3);
 }
 /* sprite at a canvas origin (the tile's top vertex) */
-function wgBlit(g, id, X, Y) { const s = ENV_SPR[id]; if (!s) return; const im = ENVI[s[0]]; if (im) g.drawImage(im, s[1], s[2], s[3], s[4], X - s[5], Y - s[6], s[3], s[4]); }
+function wgBlit(g, id, X, Y) { const s = ENV_SPR[id]; if (!s) return; const im = envIm(s[0]); if (im) g.drawImage(im, s[1], s[2], s[3], s[4], X - s[5], Y - s[6], s[3], s[4]); }
 const WG_SIDES = [['N', 0, -1], ['E', 1, 0], ['S', 0, 1], ['W', -1, 0]], WG_CORNERS = [['NE', 1, -1, 0, 1], ['SE', 1, 1, 2, 1], ['SW', -1, 1, 2, 3], ['NW', -1, -1, 0, 3]];
 function wgMake(m, q, list, wet) {
   const c = document.createElement('canvas'); c.width = 64; c.height = 34; const g = c.getContext('2d');
@@ -12022,7 +12080,7 @@ function magicChips() { const g = P.mg || {}, c = []; if (g.armor && g.armor.unt
 function nightSight() { return P && P.mg && P.mg.night > GT; }
 
 /* ---------- drawing: the sign over the caster, fields, gates, summons, forms ---------- */
-const MSIGN = { img: null, url: {} }; { const im = new Image(); im.onload = () => { MSIGN.img = im; }; im.src = MAGERY_ATLAS_SRC; }
+const MSIGN = { img: null, url: {} }; { const im = SF_ART.img(MAGERY_ATLAS_SRC); im.onload = () => { MSIGN.img = im; }; }
 function signRect(id) { const sp = MG.SPELL[id]; if (!sp || !MSIGN.img) return null; const k = MSIGN.img.width / 1024; return sp.atlas.map(v => v * k); }
 function signURL(id) { if (MSIGN.url[id]) return MSIGN.url[id]; const r = signRect(id); if (!r) return ''; const c = document.createElement('canvas'); c.width = c.height = 64; c.getContext('2d').drawImage(MSIGN.img, r[0], r[1], r[2], r[3], 0, 0, 64, 64); return (MSIGN.url[id] = c.toDataURL('image/jpeg', .9)); }
 const FIELD_COL = { stone: ['#8a8378', '#5c564c'], fire: ['rgba(255,120,40,.75)', 'rgba(255,200,80,.9)'], venom: ['rgba(90,210,90,.55)', 'rgba(150,240,120,.8)'], bind: ['rgba(80,220,210,.45)', 'rgba(140,255,240,.9)'], aether: ['rgba(120,200,255,.45)', 'rgba(200,240,255,.95)'] };
@@ -12260,7 +12318,7 @@ const BLOOD_ART = {"cell":[96,48],"n":6,"src":"data:image/png;base64,iVBORw0KGgo
 const CORPSE_ART = { img: null };
 function bloodImg() {
   if (CORPSE_ART.img) return CORPSE_ART.img.complete && CORPSE_ART.img.naturalWidth ? CORPSE_ART.img : null;
-  const im = CORPSE_ART.img = new Image(); im.src = BLOOD_ART.src; return null;
+  const im = CORPSE_ART.img = SF_ART.img(BLOOD_ART.src); return null;
 }
 /* the pool under a body: the variant follows where it fell, the size the body's size */
 function drawBlood(g, e, x, y) {
@@ -12351,7 +12409,7 @@ const VFX = (() => {
 
   /* ----- painted flipbooks (src/vfx-art.js, tools/art-pipeline/make_vfx.py): tones recoloured with the spell's palette, drawn over the code effects ----- */
   const ART = typeof VFXART !== 'undefined' ? VFXART : {}, IMG = {}, TINT = new Map();
-  for (const k in ART) { IMG[k] = new Image(); IMG[k].src = ART[k].src; }
+  SF_ART.whenQuiet(() => { for (const k in ART) IMG[k] = SF_ART.img(ART[k].src, { low: true }); });
   function sheet(name, pal) {
     const im = IMG[name]; if (!im || !im.complete || !im.naturalWidth) return null; const k = name + pal[1]; let c = TINT.get(k); if (c) return c;
     c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0);
@@ -12375,7 +12433,7 @@ const VFX = (() => {
   let pxOff = /[?&]fx=old\b/.test(typeof location !== 'undefined' ? location.search : ''), pxQ = Object.keys(PXS).filter(k => !PXS[k].lazy), pxTick = 0;
   const less = () => typeof SETTINGS !== 'undefined' && SETTINGS.fx === 'reduced';
   function pxLoad() {   // one sheet every few frames, decoded off the main thread
-    if (pxOff || !pxQ.length || pxTick++ % 6) return; const k = pxQ.shift(), im = new Image(); im.src = PXS[k].src;
+    if (pxOff || !pxQ.length || pxTick++ % 6 || !SF_ART.st.quiet) return; const k = pxQ.shift(), im = SF_ART.img(PXS[k].src, { low: true });
     const ok = () => { PXI[k] = im; }; if (im.decode) im.decode().then(ok, () => { im.onload = ok; if (im.complete && im.naturalWidth) ok(); }); else im.onload = ok;
   }
   const pxWant = {};
@@ -14630,7 +14688,7 @@ const AL = {
   skPierIsle: [176, 640], skPierMain: [189, 640], skGate: [122, 604], skTree: [140, 640],
   mgPier: [1263, 776], mgGate: [1205, 603], mgCourt: [1265, 630], obs: [1258, 434] };
 
-function genAnniabreen(carve, disc) {
+function* genAnniabreen(carve, disc) {   // in steps (genWorldSteps, src/game.js)
   const r = mulberry(2026), LW = ANN_W0, LH = ANN_H0;   // drawn in the original v1.0 frame, then stretched (annStretch)
   const S = (x, y, t) => tSet(x + AO, y, t), Gt = (x, y) => tAt(x + AO, y);
   const nA = annNoise(r, 34, LW, LH), nB = annNoise(r, 34, LW, LH), nF = annNoise(r, 16, LW, LH), nF2 = annNoise(r, 6, LW, LH), nR = annNoise(r, 9, LW, LH), nC = annNoise(r, 60, LW, LH);
@@ -14643,6 +14701,7 @@ function genAnniabreen(carve, disc) {
     if (y >= 500 && y <= 664 && x >= 1000 && x < 1100) land = x < 1016;                          // a clean harbour front for Vespar
     S(x, y, land ? T.G : T.WA);
   }
+  yield;
   // 2. beaches
   for (let y = 2; y < LH - 2; y++) for (let x = 2; x < LW - 2; x++) { if (Gt(x, y) !== T.G) continue; let w = 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) if (Gt(x + dx, y + dy) === T.WA) { w = 1; break; } if (w) S(x, y, T.SA); }
   // 3. the northern ridge: cliffs, scree and ore-bearing rock; woods in the west; sparse trees elsewhere
@@ -14656,6 +14715,7 @@ function genAnniabreen(carve, disc) {
     if (inSk) { if (f > .55 && r() < .3) S(x, y, T.TR); continue; }
     if (f > .7 && r() < .22) S(x, y, T.TR); else if (r() < .004) S(x, y, T.MR); else if (hash(x, y) % 97 === 0 && f < .3) S(x, y, T.RK);
   }
+  yield;
   // 4. the river: a spring below the ridge, the narrow vale, three channels at the mouth
   const water = (pts, hw) => annAlong(pts, hw + 1.3, (x, y, d) => { if (d <= hw) S(x, y, T.WA); else if (Gt(x, y) !== T.WA) S(x, y, T.SH); });
   disc(AL.river[0][0] + AO, AL.river[0][1], 4.5, (x, y) => tSet(x, y, T.WA));
@@ -14700,6 +14760,7 @@ function genAnniabreen(carve, disc) {
 
   /* ---------------- MYNOC: the mining town (v0.55: src/mynoc.js) ---------------- */
   annMynoc({ S, Gt, lm, npc, town, prot, shrine, label });
+  yield;
   /* ---------------- VESPAR: river islands, bridges and trade ---------------- */
   {
     // bridges first: stone to Market Island, timber to Workshop Island, Customs Bridge, the quay footbridge, and one to the east bank
@@ -14776,6 +14837,7 @@ function genAnniabreen(carve, disc) {
     npc('guard', 'Brackenwold ranger', 160.5, 643.5, 'skara'); npc('guard', 'Brackenwold ranger', 199.5, 637.5, 'skaraland');
     label('Archery range', 98, 630, true); label('Orchard', 108, 598, true);
   }
+  yield;
   /* ---------------- MOONGLEN: island of mages ---------------- */
   {
     clear(1180, 420, 1345, 790); const lane = [[1263, 771], [1263, 740], [1262, 700], [1264, 660], [1264, 634]];
@@ -14806,6 +14868,7 @@ function genAnniabreen(carve, disc) {
     for (let y = 425; y <= 780; y++) for (let x = 1186; x <= 1344; x++) if (Gt(x, y) === T.G && hash(x, y) % 19 === 0 && Math.hypot(x - AL.mgGate[0], y - AL.mgGate[1]) > 8) S(x, y, T.TR);
     label('Observatory', 1264, 426, true); label('Library', 1244, 524, true); label('Herb gardens', 1314, 580, true);
   }
+  yield;
   // the main roads again, so town clearings never cut them
   road(AL.forest, 3); road(AL.north, 3); road(AL.east, 3); road(AL.cart, 3); road([[828, 598], [858, 595], [866, 592]], 2);
   /* ---------------- landmarks, signs and the three public moongates ---------------- */
@@ -14832,7 +14895,7 @@ function genAnniabreen(carve, disc) {
     { type: 'boar', x: 360 + AO, y: 610, r: 40, max: 6 }, { type: 'boar', x: 330 + AO, y: 470, r: 44, max: 5 }, { type: 'rat', x: 262 + AO, y: 712, r: 14, max: 4 },
     { type: 'skeleton', x: 470 + AO, y: 700, r: 9, max: 2 }, { type: 'hound', x: 720 + AO, y: 150, r: 40, max: 4, pack: 2 }, { type: 'snapper', x: 790 + AO, y: 640, r: 22, max: 3 },
     { type: 'spider', x: 1340 + AO, y: 430, r: 18, max: 3 }, { type: 'rat', x: 860 + AO, y: 660, r: 12, max: 3 });
-  annStretch(carve);
+  yield; annStretch(carve);
   for (const s of SPAWNS) if (s.n === undefined) { s.n = 0; s.next = 0; }
 }
 
@@ -15640,7 +15703,7 @@ function genAbeerdoom(carve, disc) {
     lm('chimney', fx + .5, fy - .7, { d: fx + fy + .2 }); lm('bellows', fx - .5, fy + .3); lm('slack_tub', fx + 3.6, fy + 1.2, { col: .3 }); lm('rack', fx - 2.4, fy + .4); lm('ore_bin', fx + 6.2, fy + .6, { col: .4 });
     lm('awning', fx + 1.5, fy + 1.4); LIGHTS.push({ x: fx + .5, y: fy + .5, r: 5 });
     sign(588.5, 864.6, ['The King’s Mine', '↑ the mine: mine the mountain and the cave floor (bring a pickaxe)', '← the mine forge · Tobias Ironhand', '→ Hammer & Mail · armour and weapons']); }
-  abArtWarm();
+  SF_ART.whenQuiet(abArtWarm);
   AB.built = true;
 }
 
@@ -15695,7 +15758,7 @@ function abMineTier(x, y) {
 const AB_IMG = {};
 function abImg(n) {
   if (typeof AB_ART === 'undefined' || !AB_ART[n] || typeof Image === 'undefined') return null;
-  let i = AB_IMG[n]; if (!i) { i = AB_IMG[n] = new Image(); i.src = AB_ART[n]; }
+  let i = AB_IMG[n]; if (!i) { i = AB_IMG[n] = SF_ART.img(AB_ART[n], { count: SF_ART.st.world, low: !SF_ART.st.world }); }
   return i.complete && i.naturalWidth ? i : null;
 }
 /* draw a stone piece whose footprint's north corner is tile corner (x0, y0); false while the image is not ready */
@@ -21323,7 +21386,7 @@ document.addEventListener('pointermove', ev => {
    beside its door, in every town, so a smith looks the same in Mynoc and Moonglen. Placed after the towns are built and decorated;
    props only (no tiles, no collision, no dice), so nothing else moves. Hovering a sign with a mouse or tapping it names the shop. */
 const SIGN = { W: 64, H: 108, ARM: 40, list: [], img: {} };   // board drawn 64 world px wide (a person is about 80 tall), its bracket 108 px up the wall
-function signImg(k) { let im = SIGN.img[k]; if (!im && typeof SHOPSIGN_ART !== 'undefined' && SHOPSIGN_ART[k]) { im = SIGN.img[k] = new Image(); im.src = SHOPSIGN_ART[k][0]; } return im && im.complete && im.naturalWidth ? im : null; }
+function signImg(k) { let im = SIGN.img[k]; if (!im && typeof SHOPSIGN_ART !== 'undefined' && SHOPSIGN_ART[k]) { im = SIGN.img[k] = SF_ART.img(SHOPSIGN_ART[k][0]); } return im && im.complete && im.naturalWidth ? im : null; }
 function genShopSigns() {
   SIGN.list.length = 0;
   for (const B of KBUILD) {
@@ -22985,7 +23048,21 @@ const SHRINES = [{ id: 'quay', n: 'Quay shrine', x: 92, y: 300 }, { id: 'camp', 
 const BUILD = [], LIGHTS = [], STATIONS = [];
 function mulberry(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function hash(x, y) { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return (h ^ (h >>> 16)) >>> 0; }
-function genWorld() {
+/* The world is always built in the same order from the same seeds. It takes seconds on a phone, so it is written as steps (a yield between two
+   of them): genWorld() does all that is left at once; worldAhead() does it a step at a time while the player is still choosing a character. */
+let WORLD_GEN = null, WORLD_AT = 0;
+const WORLD_STEPS = 20;   // one more than the yields genWorldSteps makes (only the loading bar reads it)
+function worldStep() {
+  if (worldStep.err) throw worldStep.err; if (!WORLD_GEN) WORLD_GEN = genWorldSteps();
+  let d; try { d = WORLD_GEN.next().done; } catch (e) { worldStep.err = e; throw e; }   // a generator that threw calls itself done: a half-built world must never pass for a whole one
+  if (d) { WORLD_AT = WORLD_STEPS; worldStep.done = true; } else WORLD_AT = Math.min(WORLD_AT + 1, WORLD_STEPS - 1);
+}
+function genWorld() { while (!worldStep.done) worldStep(); }
+/* resolves when the world stands. hurry(): true once somebody waits for it (no rests between the steps then) */
+function worldAhead(hurry) {
+  return worldAhead.on || (worldAhead.on = new Promise((res, rej) => { const go = () => { try { if (!worldStep.done) worldStep(); } catch (e) { return rej(e); } if (worldStep.done) return res(); setTimeout(go, hurry && hurry() ? 0 : 120); }; setTimeout(go, 0); }));
+}
+function* genWorldSteps() {
   const r = mulberry(1999);
   const noise = cell => { const gw = Math.ceil(SW / cell) + 2, g = []; for (let i = 0; i < gw * gw; i++) g.push(r()); const s = t => t * t * (3 - 2 * t); return (x, y) => { const fx = x / cell, fy = y / cell, ix = Math.floor(fx), iy = Math.floor(fy), u = s(fx - ix), v = s(fy - iy), a = g[iy * gw + ix], b = g[iy * gw + ix + 1], c = g[(iy + 1) * gw + ix], d = g[(iy + 1) * gw + ix + 1]; return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; }; };
   const nCoast = noise(40), nFor = noise(14), nFor2 = noise(5), nRock = noise(11), nMarsh = noise(9), nMarsh2 = noise(4);
@@ -23035,7 +23112,7 @@ function genWorld() {
   // practice ring marker (M2) — dirt circle
   disc(110, 314, 4, (x, y, d) => { if (tAt(x, y) === T.G) tSet(x, y, d > .8 ? T.FN : T.DI); }); tSet(106, 314, T.DI); tSet(114, 314, T.DI);
   // Brine Roads: quick road and two slower cover trails
-  genBrine(r, carve, disc); dressQuay();
+  yield; genBrine(r, carve, disc); dressQuay(); yield;
   // thin forests: kit trees have wide canopies
   // v0.20: a quarter of the trees and few boulders stay (Pinewatch included); with trunk-only collision, woods and rock fields are walkable
   for (let y = 0; y < SW; y++) for (let x = 0; x < SW; x++) { const t = map[y * W + x]; if ((t !== T.TR && t !== T.RK) || levelAt(x, y)) continue; const h = hash(x, y);
@@ -23052,34 +23129,34 @@ function genWorld() {
      is rubble now and the way down is the new ruin by Abeerdoom (genBellSite). The north Ashfen hatch below still leads to level 1. */
   const b = ZONES.bell; disc(b.cx, b.cy, b.r, (x, y, d) => tSet(x, y, d > .82 ? (r() < .7 ? T.WL : T.DI) : T.DI)); tSet(b.cx, b.cy, T.DI); tSet(b.cx + 1, b.cy - 1, T.BL); for (let k = 0; k < 3; k++) tSet(b.cx - b.r + k, b.cy, T.DI);
   disc(432, 216, 3.5, (x, y) => tSet(x, y, T.DI)); tSet(432, 216, T.SD); carve([[432, 219], [432, 250], [440, 276]], 1, T.DI);
-  genDungeon(r, carve);
+  genDungeon(r, carve); yield;
   for (const [x, y] of [[234, 288], [320, 304], [397, 279]]) placeChest(x, y, 0);
   placeChest(470, 300, 1); placeChest(362, 168, 0);
   // Homestead Belt lease plots (decor)
   for (let px = 240; px < 410; px += 26) for (const py of [88, 108]) for (let i = 0; i < 14; i++) for (let j = 0; j < 12; j++) { if (tAt(px + i, py + j) === T.WA) continue; const e = i === 0 || j === 0 || i === 13 || j === 11; if (e && !(i === 6 || i === 7)) tSet(px + i, py + j, T.FN); else if (!e) tSet(px + i, py + j, T.G); }
   placeQuayNodes();
-  genAnniabreen(carve, disc); genFrontier(carve, disc); genAbeerdoom(carve, disc);   // v0.77: the Crownlands and the royal capital (src/abeerdoom.js)
+  yield* genAnniabreen(carve, disc); yield; genFrontier(carve, disc); yield; genAbeerdoom(carve, disc); yield;   // v0.77: the Crownlands and the royal capital (src/abeerdoom.js)
   genHollowdeep();   // Hollowdeep's three levels and its open mouth (src/hollowdeep.js; own seeded stream, nothing else moves)
   genLiarsKeep();   // Liar's Keep's three levels and its open door (src/liarskeep.js; own seeded stream, after Hollowdeep, nothing else moves)
-  genGiltMaw();   // Gilt Maw's three levels and its open cave (src/giltmaw.js; own seeded stream, after Liar's Keep, nothing else moves)
+  yield; genGiltMaw();   // Gilt Maw's three levels and its open cave (src/giltmaw.js; own seeded stream, after Liar's Keep, nothing else moves)
   genSorrowstone();   // Sorrowstone's four levels and its open crypt (src/sorrowstone.js; own seeded stream, after Gilt Maw, nothing else moves)
   genWyrmhold();   // Wyrmhold's four levels and its open cave (src/wyrmhold.js; own seeded stream, after Sorrowstone, nothing else moves)
-  genCemeteries();   // a cemetery outside every town (src/cemeteries.js; fixed plots, no dice), before the decoration fills the towns
-  townDecor();   // the town decoration kit: street furniture, greenery, yards and shop displays (src/towndecor.js)
+  yield; genCemeteries();   // a cemetery outside every town (src/cemeteries.js; fixed plots, no dice), before the decoration fills the towns
+  townDecor(); yield;   // the town decoration kit: street furniture, greenery, yards and shop displays (src/towndecor.js)
   genShopSigns();   // a painted hanging sign beside every shop's door, the same in every town (src/shopicons.js; props only, no dice)
   if (KIT_PROOF) kitProof();   // developer flag ?kit=proof: the mining-kit street corner (src/envkit.js)
   wtrInit();   // moving water (src/water.js), before the terrain kit paints any shore
-  wgInit();   // world terrain kit: materials and blended transitions (src/envkit-world.js)
-  ecoGenerate();   // Living World phase 3: habitat regions, wildlife spawners, camps (own seeded stream: the map is unchanged)
+  wgInit(); yield;   // world terrain kit: materials and blended transitions (src/envkit-world.js)
+  ecoGenerate(); yield;   // Living World phase 3: habitat regions, wildlife spawners, camps (own seeded stream: the map is unchanged)
   genBellSite();   // the Sunken Bell's entrance by Abeerdoom: after every population, on its own stream, so no spawner moves
   genStoreys();   // two-storey buildings: upper floors in sealed sea pockets, stairs, lifted roofs (src/storeys.js; fixed data, no dice, after everything else)
   genStrongholds();   // BW-02: the banner war's two strongholds and the four town standards (src/banner.js; last of all, nothing else moves)
   genDragons();   // the dragons' lairs, only while they are on (src/dragons.js; spawners only, last of all)
   genAltars();   // SBX-10: the four blood altars' stones (src/altars.js; props only, nothing blocks, no tile changes, after everything else)
-  homeFurnish();   // furnished homes and inns (src/homefurnish.js): pictures only, no colliders, no dice, after the stairs have taken their places
+  yield; homeFurnish();   // furnished homes and inns (src/homefurnish.js): pictures only, no colliders, no dice, after the stairs have taken their places
   streetLife();   // market goods and street furniture, town by town (src/streetlife.js): pictures only, no colliders, no dice
   dungeonFurnish();   // each dungeon's own things (src/dungeonfurnish.js): pictures only, after everything else
-  scolBuild();   // O-01: the sight walls where they finally stand
+  yield; scolBuild();   // O-01: the sight walls where they finally stand
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const t = map[y * W + x]; if (t === T.LP) LIGHTS.push({ x, y, r: 5 }); if (t === T.FG) LIGHTS.push({ x, y, r: 4 }); if (t === T.AK) LIGHTS.push({ x, y, r: 4 }); }
 }
 const RES = new Map();
@@ -23163,14 +23240,23 @@ const ENVI = {}; let ENVOK = false, ENVI_FAIL;
    three times; envDraw skips a sprite whose atlas is missing, so a lost atlas used to show as a building with no walls (Discord report,
    2026-12-19: Abeerdoom's West Bank on an Android phone). After the last try the game goes on and says so once in the console. */
 ENVI_FAIL = [];
-{ let n = 0; const cats = Object.keys(ENV_ATLAS), done = () => { if (++n === cats.length) ENVOK = true; };
-  const load = (c, tries) => { const im = new Image(); im.src = ENV_ATLAS[c];
-    const ok = () => { ENVI[c] = im; done(); }, bad = () => { if (tries > 0) setTimeout(() => load(c, tries - 1), 250); else { ENVI_FAIL.push(c); console.warn('environment art "' + c + '" did not load'); done(); } };
-    if (im.decode) im.decode().then(ok, bad); else { im.onload = ok; im.onerror = bad; } };
-  for (const c of cats) load(c, 3); }
+/* Packed (SF_ART.remote) the atlases are files: the ones every first screen needs come first (ENV_START, only a hint: an atlas that is missing
+   from it is fetched the moment something of it is drawn, and the ground is painted again when it lands), the rest once the world is quiet. */
+const ENV_START = ['ground', 'world', 'world2', 'nature', 'props', 'walkways', 'buildings', 'fences', 'town', 'mining', 'abgrey', 'trees', 'trees2'];
+let ENVN = 0, envStartOk; const ENVQ = {}, ENV_FIRST = new Promise(r => { envStartOk = r; });   // ENVN: atlases that came late (part of the ground cache's key)
+function envWant(c, o) {
+  if (ENVQ[c] || !ENV_ATLAS[c]) return ENVQ[c]; let tries = 3;
+  const load = () => SF_ART.ready(SF_ART.img(ENV_ATLAS[c], o)).then(im => { if (im) { ENVI[c] = im; if (ENVOK) ENVN++; return; }
+    if (tries-- > 0) return new Promise(r => setTimeout(r, 250)).then(load); ENVI_FAIL.push(c); console.warn('environment art "' + c + '" did not load'); });
+  return ENVQ[c] = load();
+}
+const envIm = c => ENVI[c] || (ENVQ[c] || envWant(c, { count: true }), null);   // the atlas, or null while it is on its way
+{ const all = Object.keys(ENV_ATLAS), first = SF_ART.remote ? all.filter(c => ENV_START.includes(c)) : all;
+  Promise.all(first.map(c => envWant(c, { count: true }))).then(() => { ENVOK = true; envStartOk(); });
+  for (const c of all) if (!first.includes(c)) SF_ART.whenQuiet(() => SF_ART.saver() ? null : envWant(c, { low: true })); }
 const HPX = 39.19;   // screen px per world unit of height
 function envDraw(g, id, wx, wy, h, alpha) {
-  const fire = VFX.FIRES[id]; const s = ENV_SPR[fire ? VFX.fireCold(id) : id]; if (!s) return; const im = ENVI[s[0]]; if (!im) return;
+  const fire = VFX.FIRES[id]; const s = ENV_SPR[fire ? VFX.fireCold(id) : id]; if (!s) return; const im = envIm(s[0]); if (!im) return;
   const X = Math.round(SX(wx, wy) - s[5]), Y = Math.round(SY(wx, wy) - (h || 0) * HPX - s[6]);
   if (s[7]) return envDrawFlip(g, im, s, X, Y, alpha);
   if (alpha !== undefined && alpha < 1) { const a = g.globalAlpha; g.globalAlpha = a * alpha; g.drawImage(im, s[1], s[2], s[3], s[4], X, Y, s[3], s[4]); g.globalAlpha = a; }
@@ -24552,9 +24638,15 @@ function h3Box(clip) { const b = (HERO3D.clips[clip] || {}).box, c = HERO3D.cell
    Measured from the sheets (lowest 8 rows of the common outfit), so a re-render needs the table again. */
 const H3_HIT = {"male":[[[0,0],[1,16],[-2,27],[1,28]],[[0,0],[-33,13],[-35,19],[-38,20]],[[0,0],[-44,-2],[-47,3],[-55,1]],[[0,0],[-25,-16],[-36,-13],[-35,-19]],[[0,0],[0,-19],[-11,-28],[-2,-27]],[[0,0],[23,-13],[32,-21],[37,-20]],[[0,0],[31,-3],[56,-2],[55,0]],[[0,0],[25,10],[40,19],[39,20]]],"female":[[[0,0],[1,16],[-1,26],[2,27]],[[0,0],[-31,13],[-34,18],[-30,20]],[[0,0],[-42,-2],[-46,3],[-53,1]],[[0,0],[-25,-15],[-36,-12],[-35,-18]],[[0,0],[-1,-20],[-11,-27],[-2,-27]],[[0,0],[23,-12],[31,-21],[36,-19]],[[0,0],[30,-2],[54,-2],[53,0]],[[0,0],[23,9],[38,17],[38,18]]]};
 function h3HitShift(body, clip, dir, fr) { if (clip !== 'Hit') return null; const t = (H3_HIT[body] || H3_HIT.male)[dir || 0]; return t && t[Math.min(fr | 0, t.length - 1)] || null; }
+/* packed page: your own figure standing, walking and running, asked for before the cover lifts (true once all three are in), and the stance and blow clips when the world is quiet */
+const artOwn = clip => { const c = document.createElement('canvas'); c.width = c.height = 8; H3.miss = 0; drawFigure3D(c.getContext('2d'), P, clip, 0, P.sect || 0, 0, 0); return !H3.miss; };
+function artMine() {
+  if (!artMine.on) { artMine.on = true; SF_ART.whenQuiet(() => { const w = P && P.equip && P.equip.weapon, fam = w && SF.WEAPONS[w.id] && SF.WEAPONS[w.id].fam; for (const c of ['WarIdle', 'WarWalk', 'WarRun', 'Hit', HERO3D.families[fam]]) if (c && HERO3D.clips[c]) artOwn(c); }); }
+  return H3.off || typeof HERO3D === 'undefined' || ['Idle', 'Walk', 'Run'].map(artOwn).every(Boolean);
+}
 function h3Sheet(body, job, clip, ghost) {
   const H = HERO3D.have[body]; if (!H || !H[job] || H[job].indexOf(clip) < 0) return null; const k = body + '/' + job + '/' + clip;
-  let im = H3.img[k]; if (!im) { im = H3.img[k] = new Image(); im.src = HERO3D.base + k + '.png'; }
+  let im = H3.img[k]; if (!im) { im = H3.img[k] = SF_ART.img(SF_ART.sheet(HERO3D.base, k)); }
   if (!im.complete || !im.naturalWidth) { H3.miss++; return null; } if (!ghost) return im;
   let c = H3.ghost[k]; if (c) return c; c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0);
   const d = g.getImageData(0, 0, c.width, c.height), a = d.data; for (let i = 0; i < a.length; i += 4) { if (!a[i + 3]) continue; const l = (a[i] + a[i + 1] + a[i + 2]) / 3; a[i] = l * .7 + 60; a[i + 1] = l * .8 + 80; a[i + 2] = l + 110; a[i + 3] = 150; }
@@ -24810,7 +24902,7 @@ function beastSprite(e) {
 const ADV_COL = { navy: '#2a3a6a', wine: '#6a2a32', forest: '#2f5a32', plum: '#5a2a6a', oatmeal: '#8a7a5a', charcoal: '#2e2e30', ochre: '#7a5a22' };   // charcoal, ochre: the outlaws (v0.39)
 const NPC_COL = { traveller: '#3a6a5a', assay: '#4a6a7a', qsmith: '#7a3a22', banker: '#2a3a8a', smith: '#6a4a2a', trainer: '#8a2a2a', workshop: '#6a6a2a', apothecary: '#5a2a6a', provisioner: '#8a6a2a', guard: '#5a5a62', healer: '#d8d0c0', outlaw: '#3a2a22' };
 /* ---- 8-direction creature sheets: rows S,SW,W,NW,N,NE,E,SE; cols 0-3 walk, 4 wind-up, 5 strike, 6 hit, 7 dead ---- */
-const MSI = {}; for (const k in MON_SHEETS) { const im = new Image(); im.onload = () => { MSI[k] = im; }; im.src = MON_SHEETS[k].src; }
+const MSI = {}; for (const k in MON_SHEETS) { SF_ART.whenQuiet(() => { const im = SF_ART.img(MON_SHEETS[k].src, { low: true }); im.onload = () => { MSI[k] = im; }; if (im.complete && im.naturalWidth) MSI[k] = im; }); }
 function sheetFrame(e) {
   if (e.state === 'tele') return 4; if (e.state === 'strike' || (e.state === 'rec' && GT - (e.st || 0) < .25)) return 5;
   if (e.hitT && GT - e.hitT < .16) return 6; if (e.speed > .3) return Math.floor(GT * 9 + e.id) % 4; return 0;
@@ -24839,10 +24931,13 @@ function bsSync(k) { for (const a in BALIAS) if (BALIAS[a] === k) { if (BSR[k]) 
 function bsLoad(k) {
   if (BALIAS[k]) { bsLoad(BALIAS[k]); bsSync(BALIAS[k]); return; }
   if (BSL[k] || !BESTIARY.src[k]) return; BSL[k] = 1;
-  const im = new Image(); im.onload = () => { BSR[k] = bsRows(im); BSI[k] = im; bsSync(k); }; im.onerror = () => console.warn('bestiary sheet failed to load:', k); im.src = BESTIARY.src[k];
-  if (BESTIARY.mask && BESTIARY.mask[k]) { const mk = new Image(); mk.onload = () => { BSM[k] = mk; bsSync(k); }; mk.onerror = () => console.warn('bestiary mask failed to load:', k); mk.src = BESTIARY.mask[k]; }
+  const im = SF_ART.img(BESTIARY.src[k]); im.onload = () => { BSR[k] = bsRows(im); BSI[k] = im; bsSync(k); }; im.onerror = () => { BSF[k] = 1; console.warn('bestiary sheet failed to load:', k); };
+  if (BESTIARY.mask && BESTIARY.mask[k]) { const mk = SF_ART.img(BESTIARY.mask[k]); mk.onload = () => { BSM[k] = mk; bsSync(k); }; mk.onerror = () => { BSF[k] = 1; console.warn('bestiary mask failed to load:', k); }; }
 }
-for (const k in BESTIARY.src) if (!(BMOB[k] && BMOB[k].layout)) bsLoad(k);
+/* packed page: a creature whose sheet (or colour mask) is still on its way over the network is its shadow for that moment, never older art or the wrong colour; one that is lost for good falls back as before */
+const BSF = {}, bsComing = t => { if (!SF_ART.remote) return false; const k = BALIAS[t] || t; return !!(BESTIARY.src[k] && BSL[k] && !BSF[k] && (!BSI[k] || (BESTIARY.mask && BESTIARY.mask[k] && !BSM[k]))); };
+const bsWarm = t => { if (!SF_ART.remote) return; const k = BALIAS[t] || t; if (BESTIARY.src[k] && !BSL[k]) { SF_ART.warm(BESTIARY.src[k]); if (BESTIARY.mask) SF_ART.warm(BESTIARY.mask[k]); } };   // it came into range: fetch, decode only when it is on the screen
+for (const k in BESTIARY.src) if (!(BMOB[k] && BMOB[k].layout)) SF_ART.whenQuiet(() => bsLoad(k));
 const BA = BESTIARY.animations, BWALK = BA.walk.durationMs.reduce((a, b) => a + b, 0);
 /* creatures from bestiary v1.2.0 on (Ludo model + clips, rendered in Blender) carry their own layout: more frames per animation, a hit
    reaction and a death whose last frame is the corpse. Their walk advances with the distance actually moved (walk.strideTiles = tiles per
@@ -24987,7 +25082,8 @@ function drawEnt0(e) {
   else if (e.kind === 'player') drawPlayer3D(g, e, x, y);                              // the player: the 3D sheets (drawPlayer3D); nothing but the shadow until they load
   // creature art, best first: a decoded bestiary sheet, a legacy MON_SHEETS sheet, the scout tint, then procedural art.
   // A sheet that is still decoding (or failed to load) falls through, so a creature is never drawn invisible.
-  else if ((e.kind === 'mon' || (e.kind === 'pet' && e.type)) && (BSL[e.type] || bsLoad(e.type), BSI[e.type]) && drawBestiary(g, e, x, y)) { }
+  else if ((e.kind === 'mon' || (e.kind === 'pet' && e.type)) && (BSL[e.type] || bsLoad(e.type), BSI[e.type]) && !bsComing(e.type) && drawBestiary(g, e, x, y)) { }
+  else if ((e.kind === 'mon' || (e.kind === 'pet' && e.type)) && bsComing(e.type)) { }
   else if ((e.kind === 'mon' || (e.kind === 'pet' && e.type)) && MSI[e.type]) { const a0 = g.globalAlpha; g.globalAlpha = a0 * rareAlpha(e); drawSheet(g, e.type, e.sect, sheetFrame(e), x, y); g.globalAlpha = a0; }
   else if (e.kind === 'mon' || (e.kind === 'pet' && e.type)) { const s = beastSprite(e), a0 = g.globalAlpha; g.imageSmoothingEnabled = false; g.globalAlpha = a0 * rareAlpha(e); g.drawImage(s, Math.round(x - s.ox), Math.round(y - s.oy)); g.globalAlpha = a0; if (e.rooted > GT) { g.fillStyle = 'rgba(120,90,50,.6)'; g.fillRect(x - 12, y - 4, 24, 4); } }
   else if (e.summon) drawSummon(g, e, x, y);
@@ -25004,7 +25100,7 @@ function drawCorpse(e) {
   if (!e.pile && !e.chestKey) drawBlood(g, e, x, y);                                // a pool under every body (src/corpses.js)
   if (corpseIsPerson(e) && drawHeroCorpse(g, e, x, y)) { corpseGlint(g, e, x, y); return; }   // the person themselves, lying down: their Death clip's last frame
   if (e.gear && drawGearCorpse(e)) return;                                           // the owner's last appearance (src/gear-render.js)
-  if (e.mon && drawBestiaryCorpse(g, e, x, y)) return;
+  if (e.mon && (drawBestiaryCorpse(g, e, x, y) || bsComing(e.mon))) return;
   if (e.mon && MSI[e.mon]) { drawSheet(g, e.mon, e.sect, GT - (e.t0 || 0) < .3 ? 6 : 7, x, y); if (e.cont && (e.cont.items.length || e.full)) { const tw = (Math.sin(GT * 5 + e.x) + 1) / 2; g.fillStyle = `rgba(255,224,120,${.4 + .6 * tw})`; g.fillRect(Math.round(x + 9), Math.round(y - 12), 2, 2); } return; }
   if (e.mon) { const s = Math.max(.8, Math.min(2, MON[e.mon].size || 1)), px = (a, b, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x + a * s), Math.round(y + b * s), Math.ceil(w * s), Math.ceil(h * s)); };
     g.fillStyle = 'rgba(110,10,10,.4)'; g.beginPath(); g.ellipse(x, y, 13 * s, 5 * s, 0, 0, 7); g.fill();
@@ -25031,7 +25127,7 @@ let groundIcons = null;
 /* a thing on the ground, drawn as its backpack picture (BAG_ICONS), with a soft shadow and the faint glint of something to pick up */
 function drawGroundItem(g, e, x, y, it) {
   if (typeof BAG_ICONS === 'undefined') return false; const d = SF.ITEMS[it.id], r = BAG_ICONS.rect[it.id] || (d && d.icon && BAG_ICONS.rect[d.icon]); if (!r) return false;
-  if (!groundIcons) { groundIcons = new Image(); groundIcons.src = BAG_ICONS.src; } if (!groundIcons.complete || !groundIcons.naturalWidth) return false;
+  if (!groundIcons) { groundIcons = SF_ART.img(BAG_ICONS.src); } if (!groundIcons.complete || !groundIcons.naturalWidth) return false;
   const z = d && (d.rare || d.furn) ? 32 : 26;   // a rare or a piece of furniture a little larger than a dagger
   g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(x, y + 1, z * .42, z * .16, 0, 0, 7); g.fill();
   g.drawImage(groundIcons, r[0], r[1], r[2], r[3], Math.round(x - z / 2), Math.round(y - z * .82), z, z);
@@ -25105,7 +25201,7 @@ function gcPaint(g, rs, up) {
 }
 function groundCached(g0, camX, camY, vw, vh, up) {
   const C = GCACHE, M = C.M, w = vw + 2 * M, h = vh + 2 * M, hwOn = typeof HWK !== 'undefined', hw = hwOn ? (HWK.applied ? 1 : 0) + (SETTINGS.snow !== false ? 2 : 0) : 0, mask = hwOn ? HWK.mask : null;
-  const key = MAPV + '|' + KBUILD.length + '|' + (typeof WG !== 'undefined' && WG.on ? 1 : 0) + '|' + hw + '|' + (up ? 1 : 0) + '|' + vw + 'x' + vh;
+  const key = MAPV + '|' + ENVN + '|' + KBUILD.length + '|' + (typeof WG !== 'undefined' && WG.on ? 1 : 0) + '|' + hw + '|' + (up ? 1 : 0) + '|' + vw + 'x' + vh;
   const inside = C.c && camX - M / 4 >= C.x && camY - M / 4 >= C.y && camX + vw + M / 4 <= C.x + C.w && camY + vh + M / 4 <= C.y + C.h;
   if (!C.c || key !== C.key || mask !== C.mask) {   // everything again
     if (!C.c) { C.c = document.createElement('canvas'); C.g = C.c.getContext('2d'); C.c2 = document.createElement('canvas'); C.g2 = C.c2.getContext('2d'); }
@@ -26949,6 +27045,7 @@ function boot(saved, fresh) {
   P.petGhosts = (saved && Array.isArray(saved.char.petGhosts) ? saved.char.petGhosts : []).filter(g => g && MON[g.type] && tameMin(g.type) !== null && typeof g.name === 'string').slice(0, SKD.BOND.ghosts);   // SBX-14
   if (typeof rideLoad === 'function') { if (!saved) P.mount = null; rideLoad(); rideHud(); }   // UOR-5c: the horse you ride (char.mount, src/mounts.js)
   mageryBoot(saved);
+  SF_ART.cover(artMine);
   $('#cc').hidden = true; document.body.classList.toggle('mirror', SETTINGS.mirror); try { SFXA.inWorld(); } catch (e) { }
   const startTown = !saved && P.created && P.created.town !== 'quay' ? SF.CREATION.TOWN[P.created.town].n : null;
   log(saved ? 'Welcome back, ' + P.name + '.' : 'Welcome to ' + (startTown || 'Saltmarsh Quay') + ', ' + P.name + '. Bank what you cannot afford to lose.', '#ffe08a'); if (!saved && ghActive()) log(SF_GREENHAND.LINES.welcome, '#7ee08a');   // a loaded game is never "welcomed" to the Quay (an Abeerdoom or Mynoc character was)
@@ -26992,6 +27089,7 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
 /* __SF is a development and test hook (the browser suites drive the game through it). It is not a security boundary: anything
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
 window.__SF = { get DRG() { return DRG; }, get DRR() { return DRR; }, drgLift, drgNews, GCACHE, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, mktShopIds, mktDemandSave, mktDemandLoad, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, BANKS, bankOf, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, petSpot, PETNAV, PET_NAV, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; }, KEEN, keenTick, keenOn, skillUse, npName, disguiseEnd, disguiseWear, disguiseShownName, disguiseShownLook, lawFace };   // SBX-6: disguise kits (tests/magery-smoke/disguise.js)
+window.__SF.envArt = () => ({ got: Object.keys(ENVI).length, all: Object.keys(ENV_ATLAS).length, fail: ENVI_FAIL.slice() });   // tests/web-pack
 window.__SF.mktPurse = mktPurse;   // tests: the keeper's market purse (SBX-3 work orders smoke)
 Object.assign(window.__SF, { drawBlood, drawHeroCorpse, corpseIsPerson, drawFigure3D });   // tests: corpses (src/corpses.js)
 window.__SF.petGrowDev = { petGrow, petGrowFight, loreUse };   // tests: pets that grow (SK.PET_GROW, tests/pet-smoke)
@@ -27108,7 +27206,7 @@ function dunfGround(g, lv, camX, camY, vw, vh) {
 }
 /* the wall pieces as strips 16 px wide: each is as deep as the bit of wall behind it, so it covers the wall and never a body before it */
 const DUNF_STRIP = 16;
-function dunfStrip(g, p) { const s = ENV_SPR[p.id], im = ENVI[s[0]]; if (im) g.drawImage(im, s[1] + p.o, s[2], p.w, s[4], p.X + p.o, p.Y, p.w, s[4]); }
+function dunfStrip(g, p) { const s = ENV_SPR[p.id], im = envIm(s[0]); if (im) g.drawImage(im, s[1] + p.o, s[2], p.w, s[4], p.X + p.o, p.Y, p.w, s[4]); }
 function dunfVis(vis, lv, camX, camY, vw, vh) {
   const D = DUNF.lv[lv]; if (!D) return;
   for (const q of D.wall) {
@@ -27181,8 +27279,8 @@ function hdProp(kind, x, y, o) { o = o || {};
 const HD_TINT = new Map(), HD_MASKI = {};
 function hdTinted(id, metal) {
   const key = id + '#' + metal; if (HD_TINT.has(key)) return HD_TINT.get(key);
-  const src = typeof ENV_MASK !== 'undefined' && ENV_MASK[id], s = ENV_SPR[id], im = s && ENVI[s[0]]; if (!src || !im) return null;
-  let mk = HD_MASKI[id]; if (!mk) { mk = HD_MASKI[id] = new Image(); mk.src = src; } if (!mk.complete || !mk.naturalWidth) return null;
+  const src = typeof ENV_MASK !== 'undefined' && ENV_MASK[id], s = ENV_SPR[id], im = s && envIm(s[0]); if (!src || !im) return null;
+  let mk = HD_MASKI[id]; if (!mk) { mk = HD_MASKI[id] = SF_ART.img(src); } if (!mk.complete || !mk.naturalWidth) return null;
   const c = document.createElement('canvas'); c.width = s[3]; c.height = s[4]; const g = c.getContext('2d', { willReadFrequently: true });
   g.drawImage(mk, 0, 0); const M = g.getImageData(0, 0, s[3], s[4]).data; g.clearRect(0, 0, s[3], s[4]); g.drawImage(im, s[1], s[2], s[3], s[4], 0, 0, s[3], s[4]);
   const d = g.getImageData(0, 0, s[3], s[4]), A = d.data, col = SF.METAL[metal].col, Pc = [1, 3, 5].map(j => parseInt(col.slice(j, j + 2), 16)), ref = 140;   // the ore is painted as plain iron (luminance about 140)
@@ -27198,7 +27296,7 @@ function dunTall(g, t, x, y) {
   let id = t === T.FG ? 'hd_forge' : t === T.LP ? DUN_LAMP[L.dg] || 'hd_lantern' : null, metal = null;
   if (t === T.CH) { const c = CHESTS.get(y * W + x); id = c && c.open ? 'gm_chest_broken' : 'chest_iron'; }
   if (t === T.RK) { const st = RES.get(y * W + x); if (st && st.n <= 0) id = 'hd_vein_spent'; else { id = ['hd_vein_a', 'hd_vein_b', 'hd_vein_c'][hash(x, y) % 3]; const sv = P && P.cx && P.cx.survey && surveyOf(x, y); if (sv && sv.id && sv.id !== 'iron') metal = sv.id; } }
-  const s = ENV_SPR[id]; if (!s || !ENVI[s[0]]) return false;
+  const s = ENV_SPR[id]; if (!s || !envIm(s[0])) return false;
   const tc = metal && hdTinted(id, metal); if (tc) { g.drawImage(tc, Math.round(SX(x + .5, y + .5) - s[5]), Math.round(SY(x + .5, y + .5) - s[6])); return true; }
   envDraw(g, id, x + .5, y + .5); return true;
 }
@@ -29865,7 +29963,7 @@ function shipBar(s) {
 const SHIP_IMG = {};
 function shipImg(kind, f, layer) {
   const e = typeof SHIP_ART !== 'undefined' && SHIP_ART[kind] && SHIP_ART[kind][((f % 4) + 4) % 4], v = e && e[layer]; if (!v) return null;
-  const key = kind + f + layer; let im = SHIP_IMG[key]; if (!im) { im = SHIP_IMG[key] = new Image(); im.src = v[0]; }
+  const key = kind + f + layer; let im = SHIP_IMG[key]; if (!im) { im = SHIP_IMG[key] = SF_ART.img(v[0]); }
   return im.complete && im.naturalWidth ? { im, dx: v[1], dy: v[2], w: v[3], h: v[4] } : null;
 }
 /* a moored ship as scenery (the royal packet at the Abeerdoom pier, the Vespar and Moonglen boats; src/anniabreen.js `boat`): the same Ludo
@@ -29876,7 +29974,7 @@ function shipDrawMoored(g, kind, f, X, Y) {
 }
 /* start decoding every ship image as the game loads (about 1 MB of PNG), so a ship bought or met later is drawn whole on its first frame: a
    capture that steps the clock by hand, or a slow phone, no longer catches the plank stand-in while the art is still decoding. */
-if (typeof SHIP_ART !== 'undefined' && typeof Image !== 'undefined') for (const k in SHIP_ART) for (const f in SHIP_ART[k]) for (const l of ['hull', 'rig']) shipImg(k, +f, l);
+if (typeof SHIP_ART !== 'undefined' && typeof Image !== 'undefined') SF_ART.whenQuiet(() => { for (const k in SHIP_ART) for (const f in SHIP_ART[k]) for (const l of ['hull', 'rig']) shipImg(k, +f, l); });
 function shipsDraw(g, vis, camX, camY, vw, vh) {
   if (!SHIPV.list.length) return;
   for (const s of SHIPV.list) {
@@ -30929,8 +31027,8 @@ const GEAR = SF.GEAR, RIG = globalThis.HUMAN_RIG;
 
 /* ---------------- painted pieces: the atlas, its masks and per-channel recolouring ---------------- */
 const GA = { ready: false, art: null, mask: null, ref: new Map(), out: new Map(), url: new Map() };
-{ let n = 0; const load = (src, k) => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); GA[k] = g.getImageData(0, 0, c.width, c.height); if (++n === 2) { GA.ready = true; DOLLG.key = ''; if (SETTINGS.eqOpen && gearOn() && typeof renderEqWin === 'function') renderEqWin(true); } }; im.onerror = () => console.warn('equipment art failed to load:', k); im.src = src; };
-  load(GEAR_ART.art, 'art'); load(GEAR_ART.mask, 'mask'); }
+{ let n = 0; const load = (src, k) => { const im = SF_ART.img(src, { low: true }); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); GA[k] = g.getImageData(0, 0, c.width, c.height); if (++n === 2) { GA.ready = true; DOLLG.key = ''; if (SETTINGS.eqOpen && gearOn() && typeof renderEqWin === 'function') renderEqWin(true); } }; im.onerror = () => console.warn('equipment art failed to load:', k); };
+  SF_ART.whenQuiet(() => { load(GEAR_ART.art, 'art'); load(GEAR_ART.mask, 'mask'); }); }
 const hexRgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 /* the mean brightness of a piece's primary and secondary pixels: a material colour lands on that mean, and the painted light and
    shade around it are kept (so a valorite plate still shows its rivets, edges and highlights) */
@@ -31493,11 +31591,10 @@ function matIconUrl(r, spec) {
   if (MT.icons.size > 400) MT.icons.delete(MT.icons.keys().next().value); MT.icons.set(key, u); return u;
 }
 function mtLoadAtlas() {
-  if (MT.atlasLoading || typeof BAG_ICONS === 'undefined') return; MT.atlasLoading = true; const im = new Image();
+  if (MT.atlasLoading || typeof BAG_ICONS === 'undefined') return; MT.atlasLoading = true; const im = SF_ART.img(BAG_ICONS.src);
   im.onload = () => { MT.atlas = im; if (typeof renderEqWin === 'function' && SETTINGS.eqOpen) renderEqWin(true); if (typeof renderPanel === 'function' && typeof PANEL !== 'undefined' && PANEL) renderPanel(); };
-  im.src = BAG_ICONS.src;
 }
-if (!MT.off) mtLoadAtlas();
+if (!MT.off) SF_ART.whenQuiet(mtLoadAtlas);
 MT.rect = typeof BAG_ICONS !== "undefined" ? BAG_ICONS.rect.plate : null;   // (tests)
 globalThis.__MATTINT = { MT, spec: matTintSpec, pixels: matTintPixels, strip: matStrip, iconUrl: matIconUrl, bagIcon: (it, s) => bagIcon(it, s), sheet: h3Sheet };
 /* ================= BACK CAPE (owner 2026-12-19): the UO-style cloak worn on the back =================
@@ -34985,7 +35082,7 @@ function hwSync() {
 /* ---- drawing: the winter kit's Ludo paintings (src/envkit-art-winter.js, tools/envkit/winter_pack.py), with a few twinkling glints ---- */
 const HW_LIGHTS = ['#ffe28a', '#ff6a52', '#fff4c8', '#ffd24a'];
 function hwDrawTree(g, p) {
-  const id = 'hw_tree_' + (1 + p.seed % 2); envDraw(g, id, p.x, p.y, 0, 1); const s = ENV_SPR[id]; if (!s || !ENVI[s[0]]) return;
+  const id = 'hw_tree_' + (1 + p.seed % 2); envDraw(g, id, p.x, p.y, 0, 1); const s = ENV_SPR[id]; if (!s || !envIm(s[0])) return;
   const X = SX(p.x, p.y), Y = SY(p.x, p.y), hgt = s[6];   // the painting's height above its foot
   for (let i = 0; i < 9; i++) { const t = .12 + .72 * (((p.seed * 7 + i * 41) % 100) / 100), w = (1 - t) * s[3] * .36, x = ((((p.seed + i * 29) % 100) / 100) * 2 - 1) * w;
     const k = Math.sin(GT * 2.2 + i * 1.9 + p.seed); if (k < .35) continue;
@@ -35049,7 +35146,7 @@ function hwGround(g, x0, x1, y0, y1, camX, camY, vw, vh, hit) {
   for (let y = Math.max(0, y0); y <= Math.min(H - 1, y1); y++) for (let x = Math.max(0, x0); x <= Math.min(W - 1, x1); x++) {
     const v = C[y * W + x]; if (v < 0) continue;
     const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + TH || (hit && !hit(X, Y))) continue;
-    const c = v & 3, s = ENV_SPR['hw_snow_' + (v & 4 ? 'trod' : 'deep') + '_q' + (c === 3 ? (x & 3) + '' + (y & 3) : (x & 7) + '' + (y & 7)) + '_c' + c], im = s && ENVI[s[0]]; if (!im) continue;
+    const c = v & 3, s = ENV_SPR['hw_snow_' + (v & 4 ? 'trod' : 'deep') + '_q' + (c === 3 ? (x & 3) + '' + (y & 3) : (x & 7) + '' + (y & 7)) + '_c' + c], im = s && envIm(s[0]); if (!im) continue;
     g.drawImage(im, s[1], s[2], s[3], s[4], Math.round(X - s[5]), Math.round(Y - s[6]), s[3], s[4]); }
 }
 
@@ -37260,7 +37357,10 @@ async function onLoadRoster() {
     ON.roster = await onApi('GET', `/api/realms/${encodeURIComponent(ON.realm)}/characters`); }
   catch (e) { if (e.status === 401) { ON.session = null; ON.view = 'signin'; ON.err = 'Your session ended. Please sign in again.'; } else ON.err = e.message; }
   ON.busy = false; ccRender(); onDrawPortraits();
+  if (ON.session && ON.roster && ON.roster.characters && ON.roster.characters.length) onAhead();
 }
+/* the world is built while the player looks at the characters, a step at a time, so Play has less to wait for */
+function onAhead() { return worldAhead(() => !!(ON.lobby && ON.lobby.status === 'art')).catch(e => console.error('world', e)); }
 async function onLoadAccount() {
   ON.view = 'account'; ON.busy = true; ccRender();
   try { ON.account = await onApi('GET', '/api/account'); } catch (e) { if (e.status === 401) { ON.session = null; ON.view = 'signin'; } ON.err = e.message; }
@@ -37293,7 +37393,11 @@ function onPlay(id) {
   const ch = ON.roster && ON.roster.characters.find(c => c.id === id); if (!ch || !ONP) return;
   onLobbyClose(true);
   ON.lobby = { id, ch, character: null, presence: new Map(), status: 'connecting', note: '', rtt: null, tick: null, seq: 0, tries: 0, ws: null, timer: 0, pingT: 0, stop: false, joinedAt: 0 };
-  ON.view = 'lobby'; ON.msg = ''; ON.err = ''; ccRender(); onConnect();
+  ON.view = 'lobby'; ON.msg = ''; ON.err = ''; ccRender();
+  /* the world is built and the pictures every first screen needs are in before the character is, so nobody stands in the world behind a loading bar */
+  const L = ON.lobby; if (ENVOK && worldStep.done) return onConnect(); L.status = 'art'; onLobbyPaint();
+  const t = setInterval(() => { if (ON.lobby !== L || L.stop || L.status !== 'art') { clearInterval(t); return; } const b = $('#onartbar'), s = SF_ART.st, k = Math.round(100 * (SF_ART.remote ? (s.got + WORLD_AT) / Math.max(1, s.want + WORLD_STEPS) : WORLD_AT / WORLD_STEPS)); if (b) { b.style.width = k + '%'; $('#onartpc').textContent = k + ' %'; } }, 100);
+  Promise.all([SF_ART.remote ? ENV_FIRST : null, onAhead()]).then(() => { if (ON.lobby === L && !L.stop && L.status === 'art') onConnect(); });
 }
 /* release compatibility (MP-01-02): the page says which rules it was built from (SF_RELEASE, written into the build by
    build.sh); the server refuses a different one at hello, and the page checks the welcome too, so neither sends a gameplay command */
@@ -37655,6 +37759,7 @@ function onLobbyPaint() {
   const el = $('#onlobby'); const L = ON.lobby; if (!el || !L) return;
   const h2 = $('#onpage h2'), line = L.status === 'waiting' || L.line && L.line.go && L.status !== 'ended' && !L.character; if (h2) h2.textContent = line ? 'The realm is full' : 'Test lobby';
   if (line) { onHtmlOnce(el, onLineHtml(L, ccBtn('on-leave', 'Leave the line', {}, 'sm'))); return; }
+  if (L.status === 'art') { if (h2) h2.textContent = 'Loading the world'; el.innerHTML = `<p>${ENVOK ? 'Raising the hills and the towns of Anniabreen.' : "The first visit fetches the game's pictures. Your browser keeps them, so the next one is quick."}</p><div style="height:14px;border:1px solid #6a4a1a;border-radius:7px;overflow:hidden;background:rgba(0,0,0,.18)"><i id="onartbar" style="display:block;height:100%;width:0;background:#8a5a1a;transition:width .2s"></i></div><p class="ccnote" role="status"><span id="onartpc"></span></p>${ccBtn('on-leave', 'Back', {}, 'sm')}`; return; }
   const me = L.character, others = [...L.presence.values()].sort((a, b) => a.name.localeCompare(b.name));
   const st = { connecting: 'Connecting…', reconnecting: 'Reconnecting…', connected: 'Connected', ended: 'Disconnected' }[L.status];
   el.innerHTML = `<p class="onalpha"><b>Alpha.</b> ${onEsc(L.note || 'You can see who else is online.')}</p>
@@ -38598,6 +38703,7 @@ function owEnter(L, w) {
   ONW.skSent = owSkillLocks();
   ONW.hbSent = JSON.stringify(owHotbarSlots());   // MP-05-03b: what the server holds now
   hsSetAll(w.houses);   // MP-08h-02: the realm's houses, built from the town kit (src/housing-ui.js)
+  SF_ART.cover(artMine);
   $('#cc').hidden = true; document.body.classList.add('online'); owBar(); STEPPER.reset(); try { SFXA.inWorld(); } catch (e) { }
   owWelcome(ch);
   if (ONW.combat) document.body.classList.add('online-fight');
@@ -38767,7 +38873,7 @@ function owMessage(m) {
     if (p.kind === 'guard') { owGuardEnter(p, now); return; }   // MP-04-03: a guard of the town watch
     if (p.kind === 'creature') {   // a server creature, drawn by the game's own creature art (bestiary sheet, legacy sheet or procedural)
       if (p.summon && p.owner) { owSummonEnter(p, now); return; }   // MP-05-06b: a summon (yours, or someone else's)
-      if (!MON[p.type]) return;
+      if (!MON[p.type]) return; bsWarm(p.type);
       if (p.owner) { owPetEnter(p, now); return; }   // MP-05-07: a tamed pet (yours, or someone else's)
       const e = { kind: 'mon', online: true, id: 1e6 + p.nid, nid: p.nid, type: p.type, ...(SF_RAREHUES.ok(p.type, p.hue) ? { hue: p.hue } : {}), ...(p.aloft ? { aloft: true } : {}), name: p.name || MON[p.type].n, x: p.x, y: p.y, sect: p.sect, speed: p.speed, hp: p.hp, max: p.max, state: 'idle', buf: [[now, p.x, p.y, p.sect, p.speed]] };
       if (MON[p.type].scout) e.actorId = 'mon:' + p.type + ':' + p.nid;   // a human foe is dressed by its actor id (src/wardrobe.js): without one src/npc3d.js drew nothing but its name and shadow
@@ -41079,7 +41185,7 @@ const roadOk = (x, y) => Number.isFinite(x) && Number.isFinite(y) && x >= 0 && y
 const roadDry = (x, y) => { const t = tAt(Math.floor(x), Math.floor(y)); return t !== T.WA && t !== T.SH; };   // water keeps no prints: a trail breaks off at a ford and goes on beyond it
 /* a 2 m stretch of painted ground: the picture runs toward +x, and a turn on the ground is a skew on the screen */
 function roadPaint(g, p) {
-  const s = ENV_SPR[p.paint], im = s && ENVI[s[0]]; if (!im) return; const c = Math.cos(p.a), n = Math.sin(p.a), e = HW / HH;
+  const s = ENV_SPR[p.paint], im = s && envIm(s[0]); if (!im) return; const c = Math.cos(p.a), n = Math.sin(p.a), e = HW / HH;
   g.save(); if (p.faint) g.globalAlpha = .5; g.transform(c, n / e, -n * e, c, SX(p.x, p.y), SY(p.x, p.y)); g.drawImage(im, s[1], s[2], s[3], s[4], -s[5], -s[6], s[3], s[4]); g.restore();
 }
 /* one boot print, drawn: sole and heel, turned the way it points on the turned map */
@@ -42070,7 +42176,7 @@ function fnMark(g, p) {
 }
 function fnDrawIcon(g, p) {
   if (typeof BAG_ICONS === 'undefined') return; const d = SF.ITEMS[p.item], r = BAG_ICONS.rect[p.item] || (d && d.icon && BAG_ICONS.rect[d.icon]); if (!r) return;
-  if (!fnIcons) { fnIcons = new Image(); fnIcons.src = BAG_ICONS.src; } if (!fnIcons.complete || !fnIcons.naturalWidth) return;
+  if (!fnIcons) { fnIcons = SF_ART.img(BAG_ICONS.src); } if (!fnIcons.complete || !fnIcons.naturalWidth) return;
   const z = d && (d.rare || d.furn) ? FN_ICON_BIG : FN_ICON, X = Math.round(SX(p.x, p.y)), Y = Math.round(SY(p.x, p.y) - p.h * HPX);
   if (!p.h) { g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.ellipse(X, Y + 1, z * .4, z * .15, 0, 0, 7); g.fill(); }
   if (p.flip) { g.save(); g.translate(X, 0); g.scale(-1, 1); g.drawImage(fnIcons, r[0], r[1], r[2], r[3], Math.round(-z / 2), Math.round(Y - z * .82), z, z); g.restore(); }
@@ -42656,7 +42762,7 @@ function ccArtLoad() {
   if (CCA.st || !SF.CREATION_ART) return; CCA.st = 1;
   const A = SF.CREATION_ART, W = A.w, H = A.h, jobs = [];
   const px = img => { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.drawImage(img, 0, 0, W, H); return g.getImageData(0, 0, W, H).data; };
-  const load = (b64, mime, fn) => jobs.push(new Promise(res => { const im = new Image(); im.onload = () => { try { fn(px(im)); } catch (e) { } res(); }; im.onerror = res; im.src = 'data:' + mime + ';base64,' + b64; }));
+  const load = (b64, mime, fn) => jobs.push(new Promise(res => { const im = SF_ART.img(SF_ART.b64(b64, mime)); im.onload = () => { try { fn(px(im)); } catch (e) { } res(); }; im.onerror = res; }));
   for (const k of Object.keys(A.bodies)) {
     const E = A.bodies[k], B = CCA.B[k] = { skinMean: E.skinMean, clothMean: E.clothMean, hair: {}, beard: {} };
     load(E.fig, 'image/webp', d => B.fig = d); load(E.skin, 'image/png', d => B.skin = d); load(E.cloth, 'image/png', d => B.cloth = d);
@@ -42960,7 +43066,7 @@ function pdArtLoad(done) {
   if (PDA.st === 2) return true; if (!SF.PAPERDOLL_ART || !SF.CREATION_ART) return false;
   if (PDA.st === 1) { if (done) PDA.wait.push(done); return false; } PDA.st = 1; PDA.wait = done ? [done] : [];
   const A = SF.PAPERDOLL_ART, jobs = [];
-  const img = (b64, mime) => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = 'data:' + mime + ';base64,' + b64; });
+  const img = (b64, mime) => new Promise(res => { const im = SF_ART.img(SF_ART.b64(b64, mime)); im.onload = () => res(im); im.onerror = () => res(null); });
   for (const b of Object.keys(A.layers)) { const T = PDA.L[b] = {};
     for (const [k, e] of Object.entries(A.layers[b])) jobs.push(Promise.all([img(e.img, 'image/webp'), e.erase ? img(e.erase, 'image/png') : null, e.skin ? img(e.skin, 'image/png') : null, e.cloth ? img(e.cloth, 'image/png') : null, e.hull ? img(e.hull, 'image/png') : null]).then(([im, er, skm, clm, hul]) => {
       if (!im) return;
@@ -43279,7 +43385,7 @@ const pd2Ready = b => !!(SF.PAPERDOLL_V2 && SF.PAPERDOLL_V2.bodies && SF.PAPERDO
 function pd2Load(b, done) {
   const S = PD2.L[b] || (PD2.L[b] = { st: 0, wait: [] }); if (S.st === 2) return true;
   if (done) S.wait.push(done); if (S.st === 1) return false; S.st = 1;
-  const B = SF.PAPERDOLL_V2.bodies[b], img = (b64, mime) => new Promise(res => { if (!b64) return res(null); const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = 'data:' + mime + ';base64,' + b64; });
+  const B = SF.PAPERDOLL_V2.bodies[b], img = (b64, mime) => new Promise(res => { if (!b64) return res(null); const im = SF_ART.img(SF_ART.b64(b64, mime)); im.onload = () => res(im); im.onerror = () => res(null); });
   const bits = (m, w, h) => { if (!m) return null; const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'); g.drawImage(m, 0, 0); const d = g.getImageData(0, 0, w, h).data, o = new Uint8Array(w * h); for (let i = 0; i < o.length; i++) o[i] = d[i * 4] > 127 ? 1 : 0; return o; };
   const jobs = [img(B.body, 'image/webp').then(im => { S.body = im; }), img(B.skin, 'image/png').then(m => { S.skin = m && bits(m, m.width, m.height); })]; S.T = {};
   for (const [k, e] of Object.entries(B.layers)) jobs.push(Promise.all([img(e.img, 'image/webp'), img(e.metal, 'image/png'), img(e.cloth, 'image/png')]).then(([im, mm, cm]) => {
