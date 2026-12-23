@@ -1,5 +1,5 @@
 /* What a robbery leaves on the cart road (docs/server/ROAD_AFTERMATH.md; the Living Wilderness plan's W53 broken wagon, with the
-   robbers' way out of W25). ROAD_AFTERMATH=on, off by default.
+   robbers' way out of W25). On by default (Asmax, 2026-12-23); ROAD_AFTERMATH=off turns it off.
    When Tobin has to abandon his cart, or dies on the road, the spot keeps a scene for a while: a split wheel, torn packing and the
    ruts of the cart. If raiders carried something off, their boot prints lead away along the way they really took, as far as the
    first of them has got, and no further: raiders who were beaten leave no trail, and a restart ends it where it was.

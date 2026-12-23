@@ -4,6 +4,11 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Rare finds and robbed carts are on
+
+- **Rare finds:** creatures, deep chests and dug treasure can now hold a rare, very rare or ultra rare find: house decorations, clothes in colours no dyer has, and named cloaks. They are for show only, with no stats, and no merchant buys them. About one rare in 3 hours of fighting, one very rare in 35 and one ultra in 700 (`SF.RARES.DROPS`, `docs/design/RARE_DROPS_PLAN.md` §11). They replace the old rare rolls, online and offline; rares already owned stay as they are.
+- **Robbed carts (online):** when raiders rob Tobin on the road, the wrecked cart and their tracks stay for up to half an hour (`docs/server/ROAD_AFTERMATH.md`). `ROAD_AFTERMATH=off` stops it.
+
 ## vNEXT — The people on the road tell what they saw (off by default)
 
 - With `ROAD_WITNESS=on`, the pilgrims, pedlars and lost travellers of the wilds warn those in earshot of what is really near them: orcs to the east, a camp, a wrecked cart, somebody lying hurt, a herd of deer. Roughly, in words, never anything hidden and never a player. Tap them to hear it again.

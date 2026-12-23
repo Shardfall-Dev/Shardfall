@@ -248,7 +248,7 @@ const RARE = { VERSION: '1.0.0',
     ['rare_hw_fir', 'Hearthwake fir', 25, 'winter', [['hw_tree_1'], ['hw_tree_2']], 'A fir dressed for the Hearthwake feast. Its needles never drop.'],
     ['rare_hw_lantern', 'Wreathed feast lantern', 6, 'winter', [['hw_lantern_1'], ['hw_lantern_2']], 'Hung at the Hearthwake feast, then kept, as the best ones are.']] };
 /* stage 3 (docs/design/RARE_DROPS_PLAN.md §8): more decorations for DROPS, cut from paintings the kits already have. They are furniture like the
-   rares above, but only DROPS hands them out: they stand in no RARE.POOL, so the live rolls never give one while DROPS is off.
+   rares above, but only DROPS hands them out: they stand in no RARE.POOL, so the old rolls (RARE.CH) never give one while DROPS is off.
    [id, name, kg, tier, where, facings, flavour]. where, the one place each comes from: 'den:' a dungeon, 'fam:' a creature family, 'reg:' a
    region (D.SHRINES). */
 RARE.MORE = [
@@ -381,8 +381,8 @@ RARE.SPAWN = { first: [300, 86400], again: [86400, 259200], life: 86400, every: 
 RARE.spotWait = (first, rng) => { const w = first ? RARE.SPAWN.first : RARE.SPAWN.again; return Math.round(w[0] + rng() * (w[1] - w[0])); };
 /* the item a spot puts down now */
 RARE.spotItem = (spot, rng) => { const p = spot[3]; return make(p.startsWith('dg:') ? pickOf(RARE.POOL[p.slice(3)] || RARE.DUNGEON, rng) : p); };
-/* rare drops, stage 1 (owner 2026-12-19; docs/design/RARE_DROPS_PLAN.md §2-§4): the shared roll and its three tiers. SWITCHED OFF: with
-   ON false every kill, chest and hoard rolls RARE.CH above, dice for dice as before. The owner switches it on.
+/* rare drops, stage 1 (owner 2026-12-19; docs/design/RARE_DROPS_PLAN.md §2-§4): the shared roll and its three tiers. On since
+   2026-12-23 (the owner's yes). With ON false every kill, chest and hoard rolls RARE.CH above, dice for dice as before.
      · A SOURCE (a kill, a chest, a dug hoard, a camp) is a list of steps, each a chance per tier [rare, very rare, ultra] and a pool of
        items. The first step that hits gives one find and the roll stops: never two finds from one source.
      · One draw decides the tier (ultra first), one more the item. A tier with nothing in its pool yet gives the next tier down.
@@ -392,7 +392,7 @@ RARE.spotItem = (spot, rng) => { const p = spot[3]; return make(p.startsWith('dg
        roll once, save the offer, make the item from it once (take). Never roll again for the same place.
    Finds are cosmetic: no gold, no gear, nothing with a stat. tools/economy/rares_supply.js checks that and counts the realm's supply;
    run it after any change here. */
-const D = { ON: false, VERSION: '1.0.0',
+const D = { ON: true, VERSION: '1.0.0',
   GRADES: ['', 'Rare', 'Very rare', 'Ultra rare'],
   /* an item's tier, where it is not 1 (every rare made so far is a plain rare) */
   GRADE: {},

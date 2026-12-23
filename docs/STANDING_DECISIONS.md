@@ -383,8 +383,8 @@ strikes and the pack shares the damage of its hardest hitter (`petShare`, server
 ## Random camps are on (owner, 2026-12-23)
 
 Asked whether to turn on the random camps, robbed carts and random loot, Asmax answered **"Yes do camps."** The online server founds
-random camps by default (`WILD_CAMPS`, `docs/design/RANDOM_CAMPS.md`); `WILD_CAMPS=off` takes them down. The answer names the camps
-only: the cart scene (`ROAD_AFTERMATH`), hurt travellers (`ROAD_RESCUE`), NPC custody (`NPC_CUSTODY`) and random loot stay off.
+random camps by default (`WILD_CAMPS`, `docs/design/RANDOM_CAMPS.md`); `WILD_CAMPS=off` takes them down. That answer named the camps
+only; the carts and the rare finds got their own yes the same day (below).
 
 ## Outlaws never sell what they stole (owner, 2026-12-23)
 
@@ -397,3 +397,13 @@ carries it until it dies, and then it lies on its body (`docs/server/NPC_CUSTODY
 plan for missing features still waits for the owner's word. On their look he said "Wait for ludo": the model comes from Ludo from 28
 December, at most 15 credits, and Blender on his PC does the movements. Wild dragons stay switched off (`DRAGONS`) until the real art is
 in. Rules, numbers and what is left: `docs/design/DRAGONS.md`.
+
+## Robbed carts and rare finds are on (owner, 2026-12-23)
+
+Asked "Turn on robbed carts on the roads and random rare finds? I'd say yes to both", Asmax answered **"All yes."** So by default:
+
+- a robbery on the cart road leaves its wreck and tracks (`ROAD_AFTERMATH`, `docs/server/ROAD_AFTERMATH.md`); `ROAD_AFTERMATH=off` stops it;
+- rare finds drop by the tiered roll (`SF.RARES.DROPS.ON`, `docs/design/RARE_DROPS_PLAN.md` §11), online and offline.
+
+The question did not name hurt travellers (`ROAD_RESCUE`), travellers' warnings (`ROAD_WITNESS`), outlaws keeping what they take
+(`NPC_CUSTODY`) or the busy respawn (`BUSY_RESPAWN`): they stay off until Asmax says.

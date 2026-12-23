@@ -134,7 +134,7 @@ export function loadConfig(e: NodeJS.ProcessEnv = process.env): Config {
     oauth: { google: bool(e.OAUTH_GOOGLE_ENABLED, false), apple: bool(e.OAUTH_APPLE_ENABLED, false), discord: bool(e.OAUTH_DISCORD_ENABLED, false) },
     captcha: captchaConfig(e),   // anticheat audit 2026-12-18: off unless both Turnstile keys are set
     onlineOnly: bool(e.ONLINE_ONLY, false),
-    roadAftermath: bool(e.ROAD_AFTERMATH, false),
+    roadAftermath: bool(e.ROAD_AFTERMATH, true),
     characterPurgeDays: num(e.CHARACTER_PURGE_DAYS, 7, 0, 90, 'CHARACTER_PURGE_DAYS'),
     serveGame: bool(e.SERVE_GAME, true), repoRoot: findRepoRoot(),
     /* a hop count is the safe setting behind one proxy that appends the client's address (Fly.io): `true` trusts the
