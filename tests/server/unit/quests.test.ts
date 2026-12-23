@@ -212,6 +212,26 @@ test('practice creatures give no materials: no carving by anyone, their own name
   ticks(w, SF.GATHER_TIME.carve + .5); assert.equal(SF.count(a.ch.pack, 'hide'), h0 + 1, 'a real hide'); assert.equal(w.item('Wren', { op: 'carve', from: r.nid }), 'Already carved.'); void out;
 });
 
+/* closed beta 12-23: up to thirty people start on the same evening and every fighter is sent to Hale's yard first. With six or
+   more recruits standing on the drill's fourteen places nobody else's rats ever rose, and a blow that put down a neighbour's
+   rat (they all carry one name) taught nothing */
+test('a busy yard: twelve recruits on the spot each get the whole drill, and a recruit’s blade counts on any rat of the drill', () => {
+  const { w, p } = world(); const yard = B.D.practice.find(x => x.key === 'yard')!; const all: Actor[] = [];
+  const k = keeper(w, 'Sergeant-at-arms Roderic Hale'), hp = COL.nearestStand(T.world, k.s.x, k.s.y + 1.2, 6)!;
+  for (let i = 0; i < 12; i++) {
+    const a = join(w, 'R' + i, hp.x, hp.y, recruit()); assert.equal(ask(w, a, k, 'BW1', 'accept'), null); assert.equal(currentStep(SF, B, a.ch, 'BW1'), 1, 'sword in hand');
+    const ang = i * 2.4, r = i ? 1 + (i % 3) : 0, s = COL.nearestStand(T.world, yard.x + Math.cos(ang) * r, yard.y + Math.sin(ang) * r, 1)!; a.s.x = s.x; a.s.y = s.y; all.push(a);   // on the drill's own places
+  }
+  ticks(w, 1.2);
+  const mine = (a: Actor) => [...p.creatures].filter(c => c.practice && !c.dead && c.practice.owner === a.characterId);
+  for (const a of all) assert.equal(mine(a).length, yard.n, a.characterId + ': the whole drill, however full the yard');
+  for (const c of p.creatures) if (c.practice) assert.ok((p as any).petStand(c.s.x, c.s.y), 'on ground it can stand on');
+  /* R0's blade on R1's rat: R0 is on the drill, so it counts for R0; R1 is taught nothing and gets its rat back */
+  const a = all[0], b = all[1], rat = mine(b)[0]; (w as any).crng = () => .01; a.war = true;
+  for (let i = 0; i < 400 && !rat.dead; i++) { a.armed = rat.nid; a.sw.ready = true; a.sw.t = -1e9; rat.s.x = a.s.x + .6; rat.s.y = a.s.y; w.step(); } assert.ok(rat.dead);
+  assert.equal(q(a, 'BW1').p[1], 1, 'the one who struck'); assert.equal(q(b, 'BW1').p[1] || 0, 0, 'not the one it was raised for');
+  ticks(w, yard.every + 1.2); assert.equal(mine(b).length, yard.n, 'the neighbour’s rat is back');
+});
 test('a drill’s creatures go when their character leaves the world', () => {
   const { w, p } = world(); const ch = recruit(); const { a, k } = beside(w, 'Wren', 'Sergeant-at-arms Roderic Hale', ch);
   accept(SF, B, a.ch, 'BW1', 0); w.inventoryChanged(a, false);
