@@ -17,5 +17,5 @@ jobs:
     steps:
       - uses: superfly/flyctl-actions/setup-flyctl@master
       - run: |
-          js='fetch("http://127.0.0.1:"+(process.env.PORT||8080)+"/api/metrics",{headers:{authorization:"Bearer "+process.env.METRICS_TOKEN}}).then(r=>r.json()).then(m=>{const rt=(m.net&&m.net.realtime)||m.realtime||{};console.log("ONLINE:"+JSON.stringify({inWorld:rt.inWorld,top:Object.keys(m).slice(0,20),net:m.net?Object.keys(m.net).slice(0,20):null,err:m.error||null}))}).catch(e=>console.log("ONLINE:failed "+e.message))'
+          js='fetch("http://127.0.0.1:"+(process.env.PORT||8080)+"/api/metrics",{headers:{authorization:"Bearer "+process.env.METRICS_TOKEN,"x-origin-secret":process.env.CF_ORIGIN_SECRET||""}}).then(r=>r.json()).then(m=>{const rt=(m.net&&m.net.realtime)||m.realtime||{};console.log("ONLINE:"+JSON.stringify({inWorld:rt.inWorld,err:m.error?m.error.code:null}))}).catch(e=>console.log("ONLINE:failed "+e.message))'
           flyctl ssh console -a anniabreen-test -C "node -e '$js'" 2>/dev/null | tr -d '\r' | grep '^ONLINE:' || echo "ONLINE: could not read"
