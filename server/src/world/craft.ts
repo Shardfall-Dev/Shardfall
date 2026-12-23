@@ -105,7 +105,7 @@ export function refuseRepair(SF: any, ch: any, it: any, list: Station[], x: numb
   if (!it) return 'That item is gone; nothing is repaired.';
   if (!SF.WEARABLE(it.id)) return 'That cannot be repaired.';
   const k = SF.repairSkill(it.id);
-  if (!nearestStation(list, repairKinds(SF, it.id), x, y)) return k === 'blacksmithy' ? 'Repair metal at the smithy anvil.' : 'Repair this at a workbench.';
+  if (!nearestStation(list, repairKinds(SF, it.id), x, y)) return k === 'blacksmithy' ? 'Repair metal at an anvil or a forge.' : 'Repair this at a workbench.';
   if (!SF.count(ch.pack, 'repairkit')) return 'You need a repair kit.';
   const rp = SF.repairPlan(it); if (!rp.ok) return cap1(rp.reason);
   return null;

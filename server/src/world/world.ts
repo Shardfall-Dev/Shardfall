@@ -101,7 +101,7 @@ const BANNER_WHY = {
   short: { side: 'sworn to the other side', sworn: 'sworn elsewhere', greenhand: 'a Greenhand', account: 'another character of the account is sworn', rejoin: 'left a side not long ago', balance: 'the side is full' },
 } as const;
 import { PARTY, LINES as PARTY_LINES, inviteRefusal, dropMember, partyLoots, greenhandsToDrop, type Party, type Invite } from './party';   // MP-08b
-import { questBook, beaconRefusal, accept as questAccept, claim as questClaim, more as questMore, questEvent, questsAt, givesAt, drillOn, isAnvil, pickLoan, tongsLoan, cleanQuests, questsOf, type QuestBook, type QEvent, type QResult, type Moved } from './quests';   // MP-05-10
+import { questBook, beaconRefusal, accept as questAccept, claim as questClaim, more as questMore, questEvent, questsAt, givesAt, drillOn, isAnvil, pickLoan, tongsLoan, cleanQuests, questsOf, audience, COURT, type QuestBook, type QEvent, type QResult, type Moved } from './quests';   // MP-05-10
 import { ContractBook, CONTRACTS, HOLDER as CHOLDER, unpackContracts, newContract, newParcel, rowOf as rowOfRec, type Contract, type Parcel, type Rec } from './contracts';   // SBX-4, contracts and bounties
 import { VendorBook, VENDORS, unpackVendors, freshVendor, goodsView, wageOf, notePeak, rowOf as rowOfVendor, holder as vholder, type Vendor } from './vendors';   // UOR-4a, player vendors
 import { safeRest, type Rest } from './logout';   // D-05: leaving the world as in the old days
@@ -1575,7 +1575,7 @@ export class World {
     const SF = this.SF, MG = SF.MAGERY, g = a.mg, now = this.now;
     if (cmd.op === 'cancel') {
       if (g.prep) { this.interrupt(a, 'You stop preparing ' + MG.SPELL[g.prep.id].n + '.'); return null; }
-      if (g.held) { const n = MG.SPELL[g.held.id].n; g.held = null; g.readyAt = now + MG.RECOVERY; this.sink(a, 'combat', { k: 'spell', ph: 'letgo', id: n }); return null; }
+      if (g.held) { const id = g.held.id; g.held = null; g.readyAt = now + MG.RECOVERY; this.sink(a, 'combat', { k: 'spell', ph: 'letgo', id }); return null; }
       if ((g as Meditation).med) { this.endMeditate(a, MED_LINES.moved); return null; }   // MP-05-06b: Escape ends a trance too (hud-ui.js ACT.cancel)
       return 'You are not casting.';
     }
@@ -8140,6 +8140,15 @@ export class World {
     }
     return out;
   }
+  /* PL-09-01: a 'talk' post says only words (the page has them); the king's carries which audience this is, 0 when the court has risen */
+  private talkView(a: Actor, k: Keeper) {
+    const o = { nid: k.nid, kind: k.post.kind, role: k.post.role, name: k.post.name }; if (k.post.role !== 'king') return o;
+    const h = this.clockInfo()?.hour ?? 12; if (h < COURT.OPEN || h >= COURT.CLOSE) return Object.assign(o, { aud: 0 });
+    const r = audience(a.ch); if (r.moved) a.dirty = true;
+    return Object.assign(o, { aud: r.n });
+  }
+  /* PL-09-01: where the quest givers stand, for the welcome (their actors reach a page only in view) */
+  givers() { const B = this.quests; return B && this.eco ? this.eco.posts.filter(p => questsAt(B, p).length).map(p => ({ role: p.role, name: p.name, town: p.town, x: p.x, y: p.y })) : []; }
   private counterOp(characterId: string, cmd: CounterCmd): string | null {
     const a = this.actors.get(characterId); if (!a || !a.ch || !this.eco) return 'Counters are not available.';
     if (a.ghost) return 'The keeper cannot see you.';
@@ -8163,7 +8172,7 @@ export class World {
     let r: Result, look = false; const pack = (sid?: string) => sid ? findSid(ch.pack.items, sid) : null;
     const taxNow = cmd.op === 'buy' && post.kind === 'shop' && !isDeedBuy(post, cmd.itemDef) ? this.bannerTax(k.realmId, post.town) : null;   // BW-07
     switch (cmd.op) {
-      case 'open': this.questHappened(a, { type: 'talk', npc: k.post.name }); this.sink(a, 'counter', this.counterView(a, k)); return null;   // Stage 5: The King's Peace sends you to speak to someone
+      case 'open': this.questHappened(a, { type: 'talk', npc: k.post.name }); if (post.kind === 'talk') { this.sink(a, 'counter', this.talkView(a, k)); return null; } this.sink(a, 'counter', this.counterView(a, k)); return null;   // Stage 5: The King's Peace sends you to speak to someone
       case 'buy': r = isDeedBuy(post, cmd.itemDef) ? buyDeed(SF, ch, post, cmd.itemDef!, cmd.qty ?? 1)   // MP-08h-02: an architect's deed, at the plan's price, a sink
         : buy(SF, this.eco, ch, post, cmd.itemDef || '', cmd.qty ?? 1, post.kind === 'shop' ? this.pursesOf(k.realmId)!.of(post.key) : undefined, post.kind === 'shop' ? this.marketOf(k.realmId) : null, taxNow ? { pct: taxNow.pct, canFund: g => this.bannerOf(k.realmId).treasury[taxNow.side] >= g } : undefined);   // MP-04-01: off the shelf; BW-07: a held town's tax
         if (r.ok && r.tax && taxNow) { const BB = this.bannerOf(k.realmId); BB.taxPaid(taxNow.side, r.tax); if (this.ledger) this.ledger.ground(k.realmId, { op: 'banner.tax', detail: { town: post.town, side: taxNow.side, keeper: post.key, by: characterId, marks: r.tax, treasury: BB.treasury[taxNow.side] } }); }

@@ -223,6 +223,15 @@ body.online #panel{top:calc(50% + 26px);max-height:min(88vh,calc(100vh - 76px))}
 @media (max-height:500px) and (min-width:621px){#owbar{left:calc(50% + 40px);gap:4px;font-size:11px;padding:3px 5px 3px 7px;max-width:calc(100vw - 330px)}#owbar .owalpha{display:none}#owbar .ccb.sm{padding:3px 6px;font-size:11px;min-height:0}}   /* landscape phones: clear the status panel (left) and the minimap (right) - playtest 2026-12-11 */
 @media (min-width:621px) and (max-width:900px) and (orientation:portrait){#owbar{top:max(136px,calc(env(safe-area-inset-top) + 136px))}body.online #tgt,body.online #ghost{top:calc(env(safe-area-inset-top) + 184px)}}   /* QA-434 W4: on a tablet held upright the bar was as wide as the screen and covered the player frame; it sits under it */
 @media (max-width:620px){#owbar{top:auto;bottom:max(14px,env(safe-area-inset-bottom));left:auto;right:10px;transform:none;gap:6px;font-size:12px;padding:4px 6px 4px 8px}#owbar .owalpha{display:none}}
+/* a phone held upright (2026-12-23): the online bar was wider than the screen and lay over the action bar, which itself ran off the left edge.
+   Bottom to top now: the online bar as a strip of buttons, the action bar across the width, then Attack and Say. */
+@media (max-width:620px) and (orientation:portrait){body{--pb:0px}body.online{--pb:50px}
+#owbar{left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 4px);gap:4px;padding:2px 6px;justify-content:space-between;overflow-x:auto}#owbar>b,#owbar>span:not(.ondot):not(.owghost){display:none}#owbar .ondot{flex:none}#owbar .ccb.sm{flex:none;padding:3px 6px;font-size:11px}
+body:not(.padon) #abar.tch{bottom:calc(env(safe-area-inset-bottom) + 8px + var(--pb))}
+body.portrait:not(.padon) #act{bottom:calc(env(safe-area-inset-bottom) + 82px + var(--pb) + var(--abh,99px))}
+body.portrait:not(.padon) #b-say{bottom:calc(env(safe-area-inset-bottom) + 40px + var(--pb) + var(--abh,99px))}
+body.portrait:not(.padon):has(#abar.two) #qb{bottom:calc(env(safe-area-inset-bottom) + 34px + var(--pb) + var(--abh,99px))}
+body.portrait:not(.padon):has(#abar.two) #log{bottom:calc(env(safe-area-inset-bottom) + 100px + var(--pb) + var(--abh,99px));width:calc(100vw - 220px);max-height:190px}}
 @media (pointer:coarse){#owbar .ccb.sm{min-height:40px;min-width:40px}}   /* QA-434 W3: the online bar's buttons were 19 px tall on a landscape phone */
 /* MP-08h-02: placing a house (src/housing-ui.js), carved wood like the online bar */
 #hsbar{position:fixed;left:50%;bottom:max(96px,calc(env(safe-area-inset-bottom) + 96px));transform:translateX(-50%);z-index:41;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--brass);border-radius:8px;

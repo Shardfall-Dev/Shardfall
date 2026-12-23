@@ -34,7 +34,8 @@
    counter { op: 'open' | 'buy' | 'sell' | 'deposit' | 'depositgold' | 'depositworn' | 'withdraw', at, itemDef?, item?, slot?, qty? }
    (withdraw with qty takes that many of a stacking item out of the bank: 1 to the stack, split and moved in one step, #492)
    (at: the keeper's nid; itemDef: what to buy, from that shop's stock; item: a server id from your backpack, or your bank to
-   withdraw). Never a price or an amount of gold. The server answers counter { nid, kind, name, role, stock?, offers?, bank?,
+   withdraw). Never a price or an amount of gold. A keeper of kind 'talk' (the court) answers open with words only, aud: which
+   audience of the king this is; the welcome's givers list the quest givers' names and places. The server answers counter { nid, kind, name, role, stock?, offers?, bank?,
    gold } (a shop's stock with prices and what it pays for each backpack item by id, or your bank; MP-04-01: each stock row also { have, left? }, the shelf and its label) and inv; refusals come back as
    combat { k: 'refused', what: 'counter', reason } with the request id.
    v7 (Server Trainers v1): teachers keep their posts too (actor.enter kind 'npc' with counter 'trainer'), and any keeper whose
