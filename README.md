@@ -32,6 +32,12 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 - Online the server checks every step (`house { op: 'lift' }`, `nudge` with `fine`; owner or co-owner, inside, within reach); the height is the item's `fz` prop, no schema change.
 - Design: `docs/design/FURNITURE.md` (SBX-1c). Tests: `tests/housing-smoke/decorate.py`, `tests/server/unit/housing.test.ts`.
 
+## vNEXT — A stale save can no longer take an item another character holds
+
+- When a character's items are saved, an item id that belongs to someone outside that save used to move over to the saver. Now the whole save is refused and rolled back, with its progress and journal rows (`Characters.replaceInventories`, `docs/server/ITEM_CUSTODY.md`). Trades and thefts still move items both ways.
+- A refused save is named in the log, `item custody conflict`, with the item and the characters. It is retried and refused until someone looks: see `docs/server/RUNBOOKS.md` §2.
+- Tests: `tests/server/item-custody.test.ts`.
+
 ## vNEXT — The boats moored at the piers are drawn from the real ship art
 
 The tillerman is no longer a code-drawn figure: `shipCrew` (`src/ships.js`) makes him a pseudo-NPC with the wardrobe's `sailor` look and draws him through `drawNpc3D` like townsfolk, at the helm and facing the way the bow points, in all four facings, offline and online (same draw).
