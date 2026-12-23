@@ -22,10 +22,29 @@ and never a saved change without its row.
 | `category` | the source or sink, when the money supply changed (below), else null |
 | `gold` | the change to the realm's money supply: + a source, − a sink, 0 a move between holders |
 | `moves` | gold gained or lost per holder: a character id, or `ground` |
-| `items` | the items that moved: server id, item id, quantity, from, to |
+| `items` | the items that moved: server id, item id, quantity, from, to; stored short (below), read them from `game.econ_log` |
 | `detail` | the keeper, the remains, the skill, pack/bank split and so on |
 
 The database refuses any `UPDATE`, `DELETE` or `TRUNCATE` on the table (trigger `econ_journal_append_only`).
+
+## Short items (PL-07-01)
+
+An item is stored as one text, `def|qty|sid|from|to|into`, instead of an object: `lockbox|1|~UtKq2IrWQwGbrGeZ9VTTBg|@` is one
+lockbox that left the row's own character. `@` is the row's `actor`, `~` and 22 characters is a UUID (also after a holder's prefix,
+`house:~…`), an empty place is a field the item does not have. Code: `server/src/world/ledgeritems.ts`. Nothing is left out: an item
+is only written short when reading it back gives exactly the same item, and any other keeps the object. Rows written before stay as
+they are; both forms are read the same way:
+
+- **`game.econ_log`** (a view): every column of the journal, the items always in the long form. Read items from here.
+- **`select * from game.econ_trace('<item id>')`**: every row that names one item, in order, whichever form it is in; a second
+  argument is the time to start from. A duplicated item shows two holders at once and the row that made the second; a lost one
+  shows who had it last. It reads the whole journal once.
+- `game.econ_short('<uuid>')`: an id's short form, to search the raw table for.
+
+Measured with the real indexes (one of them is now a small range index, the rest of the saving is the items) over 200,000 rows each: 564 bytes a row became 394 (30 % less) (the mix of the economy simulation), 588 became
+378
+(36 % less) (the mix of 100 load bots). An older server still runs on a database with short rows; only its list of Game Master
+compensations shows the short texts.
 
 ## Sources and sinks
 

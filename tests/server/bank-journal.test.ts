@@ -54,7 +54,7 @@ async function saved(db: pg.Pool, id: string, def: string) {
   for (const x of r) { by[x.container] = (by[x.container] || 0) + Number(x.qty); sids.set(x.sid, { container: x.container, qty: Number(x.qty) }); }
   return { by, sids };
 }
-const rowsOf = async (db: pg.Pool, actor: string) => (await db.query(`select * from game.econ_journal where actor = $1 order by seq`, [actor])).rows;
+const rowsOf = async (db: pg.Pool, actor: string) => (await db.query(`select * from game.econ_log where actor = $1 order by seq`, [actor])).rows;
 
 let srv: TestServer;
 before(async () => { srv = await boot(); });

@@ -30,6 +30,7 @@ import crypto = require('node:crypto');
 import type { Db, Tx } from '../db/pool';
 import { tx } from '../db/pool';
 import { assertOwner, type Fence } from './store';
+import { packItems } from './ledgeritems';
 
 export const GROUND = 'ground';
 export const LEDGER = { requestMin: 16, requestMax: 64, maxItems: 200, recentMs: 10 * 60_000 };
@@ -116,7 +117,7 @@ export const itemMoves = (items: any[], from?: string, to?: string): ItemMove[] 
 
 /* ---------- database ---------- */
 /* the rows, in the caller's transaction. A tx id already in the journal is skipped (a write retried after a commit whose
-   answer was lost), so writing the same entries again is harmless. */
+   answer was lost), so writing the same entries again is harmless. Items are stored short (ledgeritems.ts; read them from game.econ_log). */
 export async function insertEntries(c: Tx | { query(q: string, v: unknown[]): Promise<unknown> }, list: Entry[]): Promise<void> {
   if (!list.length) return;
   await c.query(`insert into game.econ_journal (tx_id, realm_id, at, op, actor, request_id, category, gold, moves, items, detail)
@@ -125,7 +126,7 @@ export async function insertEntries(c: Tx | { query(q: string, v: unknown[]): Pr
         as v(tx, realm, at, op, actor, req, cat, gold, moves, items, detail)
     on conflict (tx_id) do nothing`,
   [list.map(e => e.tx), list.map(e => e.realm), list.map(e => e.at), list.map(e => e.op), list.map(e => e.actor), list.map(e => e.req), list.map(e => e.category),
-    list.map(e => e.gold), list.map(e => JSON.stringify(e.moves)), list.map(e => JSON.stringify(e.items)), list.map(e => JSON.stringify(e.detail))]);
+    list.map(e => e.gold), list.map(e => JSON.stringify(e.moves)), list.map(e => JSON.stringify(packItems(e.items, e.actor))), list.map(e => JSON.stringify(e.detail))]);
 }
 
 /* gold by holder in the database: every character of the realm (deleted ones too, until purged) and the saved ground row */
