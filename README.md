@@ -4,6 +4,20 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Six dungeons, six kinds of dark
+
+Until now every dungeon had the same blue-black dark and the same warm lamps. Each now has its own dark, its own flame and its own air, and they get deeper with every level down.
+- **Sunken Bell:** sea-green dark, pale green lanterns, cold blue light through the chapel windows, sea mist, drops falling on the wet floor.
+- **Liar's Keep:** violet dark; now and then every candle in the keep gutters at once; dust turns in the candlelight.
+- **Hollowdeep:** earth-black, and the dark closes in closest. Nothing is added to its drawing (it is the heaviest dungeon to draw).
+- **Gilt Maw:** old-gold dark and gold fire; the coin heaps catch a light out in the dark.
+- **Sorrowstone:** cold blue dark and ghost lamps, grave mist, pale lights rising; only the walls of wax candles are warm.
+- **Wyrmhold:** red-black; the fires waver hard, embers rise, skulls and reliquaries glow, and on the last two levels the Red Altar's light beats.
+- In every dungeon the boss's hall is lit in the dungeon's own colour, and the stairs down glow with it, so the way down shows from across a hall.
+
+Pictures only, and only under Options → Light: Full: how dark a dungeon is for creatures, hiding, Night Sight and the server is unchanged, and nothing is added to the world. Reduced effects keeps the colours and holds everything still; under Reduced gore Wyrmhold's channels do not glow. No new pass over the screen: the dark, the lamps and the mist are in the light map that was drawn already (about 2 ms a frame more at phone size with the processor slowed four times, within the noise; not measured on a real phone).
+Code `src/dungeonmood.js`, notes `docs/art/DUNGEON_MOOD.md`, test `tests/world-smoke/dungeonmood.py`; `?mood=old` shows the dungeons as before.
+
 ## vNEXT — Ships and harbours
 
 Ships are painted (a red strake, striped sails, pennants) and no longer have their hulls cut off flat; they sit on the water with a shadow and foam, throw a bow wave and leave a wake, and show a stern lantern at night. Piers have lantern posts, rope coils, crab pots, nets, tied-up rowing boats and gulls. Pictures only: sailing, boarding and walking are the same.

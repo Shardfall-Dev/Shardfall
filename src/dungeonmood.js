@@ -11,7 +11,7 @@
    dungeon to draw, has no air at all. A slow device sheds the small sprites with the morning mist (DAYL.G.off, src/detail.js);
    Reduced effects and the system's reduced motion keep the colours and hold everything still. ?mood=old shows the dungeons as they were. */
 const DMOOD = (() => {
-  const off = /[?&]mood=old/.test(location.search);
+  let off = /[?&]mood=old/.test(location.search);
   /* dark: what is left of white light in the dark, on the first level and on the last. edge: how much of it is lost at the far edge
      of the view, first level and last. lamp: its flame [r, g, b, waver]. heart: the boss hall's light [r, g, b, radius in m, strength].
      fog: [r, g, b, strength, drift x, drift y in px a second]. Some furnishings throw a light of their own (lit). */
@@ -20,7 +20,7 @@ const DMOOD = (() => {
       lit: { window: [84, 190, 255], font: [84, 190, 255] }, drips: 16 },
     liarskeep: { dark: [[.2, .11, .25], [.16, .055, .23]], edge: [.34, .58], lamp: [255, 170, 122, .09], heart: [196, 84, 255, 7, .8], fog: [150, 120, 190, .2, -3, 1],
       lit: { harpsi: [196, 120, 255] }, gutter: 1, motes: [26, 235, 220, 255, .5] },
-    hollowdeep: { dark: [[.13, .17, .18], [.07, .155, .16]], edge: [.3, .55], heart: [92, 226, 190, 6.5, .6] },
+    hollowdeep: { dark: [[.19, .16, .12], [.13, .12, .1]], edge: [.42, .7], heart: [150, 226, 120, 6.5, .6] },
     giltmaw: { dark: [[.25, .17, .06], [.27, .145, .03]], edge: [.34, .6], lamp: [255, 190, 64, .07], heart: [255, 196, 48, 7, .8], fog: [214, 168, 76, .24, 4, -1], glints: /_f_(coins|trail|plates|serpent)$/ },
     sorrowstone: { dark: [[.1, .14, .27], [.05, .095, .27]], edge: [.32, .6], lamp: [104, 160, 255, .03], heart: [170, 206, 255, 7, .7], fog: [190, 206, 236, .6, -5, 1.5],
       lit: { waxwall: [255, 184, 100], drape: [150, 202, 255], mourners: [150, 202, 255], loculi: [150, 202, 255] }, sparks: [16, 200, 226, 255, 9, 5.5, 5, .62] },
@@ -105,6 +105,6 @@ const DMOOD = (() => {
         for (let j = 0; j < 3; j++) { const ph = f[1] * 7.3 + f[2] * 3.1 + j * 2.4, v = Math.sin(GT * (.9 + .23 * j) + ph); if (v < .86) continue; const a = (v - .86) / .14, s = 1.5 + 2.5 * a; g.globalAlpha = a; g.drawImage(c, X + Math.sin(ph * 5) * 15 - s, Y + Math.cos(ph * 3) * 7 - s, s * 2, s * 2); } } }
     g.restore();
   }
-  return { K, TINT, here, kind, flick, pools, pulse, haze, ground, under, over, off, calm };
+  return { K, TINT, here, kind, flick, pools, pulse, haze, ground, under, over, calm, get off() { return off; }, set(v) { off = !v; C.L = undefined; for (const l of LIGHTS) l._dlK = -1; } };   // set(false): the dungeons as they were, for tests and comparisons
 })();
 window.__DMOOD = DMOOD;
