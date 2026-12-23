@@ -3,7 +3,7 @@
 Owner, 2026-12-16: write, edit and publish Royal Dispatches from a browser or a phone, with no code and no cost.
 
 - **What it is:** [Sveltia CMS](https://github.com/sveltia/sveltia-cms) (free, MIT), loaded from unpkg by `index.html`, set up
-  in `config.yml`. It is git-based: **Publish** commits `site/content/news/<date>-<slug>.md` straight to `main`, and the Pages
+  in `config.yml`. It is git-based: **Publish** commits `site/content/news/<slug>.md` straight to `main`, and the Pages
   workflow rebuilds the site (live in about two minutes). Edits and deletions are commits too, so every change can be undone.
 - **Who can publish:** only GitHub accounts that can write to this repository.
 - **Published by** `.github/workflows/pages.yml` (copies this folder's `index.html` and `config.yml` to `/admin/`).
@@ -32,7 +32,12 @@ Owner, 2026-12-16: write, edit and publish Royal Dispatches from a browser or a 
 
 ## Writing a dispatch
 
-Title, date, a one or two sentence summary (shown in the news lists and on Discord), then the text. Keep to the site's rules in
+Title, a one or two sentence summary (shown in the news lists and on Discord), then the text. Keep to the site's rules in
 `site/content/README.md`: no "Free" pricing words, no classic-UO place names, say plainly what is playable. The clerks'
 optional fields (badges, feature rows, sources) can stay empty. After publishing, `python3 tests/check-site.py` runs in CI on
 the next pull request; a dispatch that breaks a rule shows up there.
+
+**The date is the day it goes live** (owner, 2026-12-23). The website and the #dev-log post date a dispatch by the day its
+file landed on `main` (Warsaw time, `tools/site/news_date.js`), whatever the Date field or the file name says, so a dispatch
+drafted on Monday and published on Thursday says Thursday. Write `{date}` in the text where the day should appear; the clerk's
+line "*Set down by the Clerk of the Royal Dispatches, …*" is rewritten to the live day by itself.

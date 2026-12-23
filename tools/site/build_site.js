@@ -11,6 +11,7 @@
 const fs = require('fs'), path = require('path');
 const md = require('./markdown');
 const ANALYTICS = require('./analytics');
+const { liveDate, longDate } = require('./news_date');   // a dispatch is dated the day it went live (owner, 2026-12-23)
 const { esc } = md;
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -60,8 +61,10 @@ for (const f of walk(path.join(C, 'pages'), '.md')) {
   else if (rel === 'home-intro') pages.set('index.html', { rel: 'index.html', fm, body, file: f, home: true });
 }
 const newsList = walk(path.join(C, 'news'), '.md').filter(f => path.basename(f) !== 'index.md').map(f => {   // news/index.md is the archive's introduction, not a dispatch
-  const { fm, body } = md.parseFrontMatter(read(f)); const base = path.basename(f, '.md');
-  return { rel: 'news/' + base + '.html', fm, body, file: f, date: fm.date || base.slice(0, 10), slug: base };
+  const { fm, body: text } = md.parseFrontMatter(read(f)); const base = path.basename(f, '.md'), date = liveDate(f, fm);
+  // the clerk's signature line and any {date} in the text name the live day too
+  const body = text.replace(/\{date\}/g, longDate(date)).replace(/^(\*Set down by [^*\n]*?, )\d{1,2} [A-Z][a-z]+ \d{4}(\.?\*)$/m, (_, a, b) => a + longDate(date) + b);
+  return { rel: 'news/' + base + '.html', fm, body, file: f, date, slug: base };
 }).sort((a, b) => b.date.localeCompare(a.date));
 for (const n of newsList) pages.set(n.rel, Object.assign(n, { news: true }));
 { const f = path.join(C, 'news', 'index.md'); if (fs.existsSync(f)) { const { fm, body } = md.parseFrontMatter(read(f)); pages.set('news/index.html', { rel: 'news/index.html', fm, body, file: f, newsArchive: true }); } }

@@ -29,13 +29,13 @@ collections:
     format: frontmatter
     create: true
     delete: true
-    slug: '{{year}}-{{month}}-{{day}}-{{slug}}'
+    slug: '{{slug}}'   # no date in the address: the date is the day it goes live (owner, 2026-12-23)
     summary: '{{date}} · {{title}}'
     sortable_fields: [date, title]
     preview_path: 'news/{{filename}}.html'
     fields:
       - { label: Title, name: title, widget: string }
-      - { label: Date, name: date, widget: datetime, format: YYYY-MM-DD, date_format: YYYY-MM-DD, time_format: false, picker_utc: true }
+      - { label: Date, name: date, widget: datetime, format: YYYY-MM-DD, date_format: YYYY-MM-DD, time_format: false, picker_utc: true, required: false, hint: 'Only for the preview. On the website a dispatch always carries the day it went live.' }
       - { label: Written by, name: voice, widget: string, default: Clerk of the Royal Dispatches, required: false }
       - { label: 'Summary (one or two sentences, shown in the news list)', name: standfirst, widget: text }
       - label: Text

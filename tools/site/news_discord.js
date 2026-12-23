@@ -3,9 +3,11 @@
 // Used by .github/workflows/news-discord.yml and by tools/discord/setup.mjs (which backfills #dev-log). No dependencies.
 // Where it posts: the webhook URL in $WEBHOOK, or else, with the server's bot token in $DISCORD_BOT_TOKEN and the server id in
 // $DISCORD_GUILD_ID, the "Royal Dispatches" webhook of #dev-log (made on first use). A webhook URL is a password: never printed.
-// With DRY_RUN=1 it prints the messages instead of sending them.
+// With DRY_RUN=1 it prints the messages instead of sending them. With --edit it changes the earlier posts in place (no new ping).
+// The footer date is the day the dispatch went live (tools/site/news_date.js), not the day it was drafted.
 const fs = require('fs'), path = require('path');
 const md = require('./markdown');
+const { liveDate } = require('./news_date');
 const site = () => (process.env.SITE_URL || 'https://anniabreen.com/').replace(/\/?$/, '/');
 
 function message(f) {
@@ -13,7 +15,7 @@ function message(f) {
   const url = site() + 'news/' + path.basename(f, '.md') + '.html';
   return { username: 'Royal Dispatches', allowed_mentions: { parse: [] },
     embeds: [{ title: String(fm.title || 'A new dispatch').slice(0, 256), url, description: String(fm.standfirst || '').slice(0, 2000),
-      footer: { text: (fm.voice || 'Clerk of the Royal Dispatches') + ' · ' + (fm.date || path.basename(f).slice(0, 10)) }, color: 0xc9a24a }] };
+      footer: { text: (fm.voice || 'Clerk of the Royal Dispatches') + ' · ' + liveDate(f, fm) }, color: 0xc9a24a }] };
 }
 
 async function bot(token, method, p, body) {
@@ -47,12 +49,33 @@ async function post(hook, files, dry) {
   return failed;
 }
 
-module.exports = { message, webhookFor, post };
+// changes the dispatch posts already in the webhook's channel (found by their link) in place: nobody is pinged again
+async function edit(token, guild, hook, files) {
+  const [, id, wtoken] = hook.match(/webhooks\/(\d+)\/([\w-]+)/);
+  const w = await bot(token, 'GET', `/webhooks/${id}`);
+  const recent = await bot(token, 'GET', `/channels/${w.channel_id}/messages?limit=100`);
+  let failed = 0;
+  for (const f of files) {
+    const msg = message(f), url = msg.embeds[0].url;
+    const old = recent.find(m => m.webhook_id === id && (m.embeds || []).some(e => e.url === url));
+    if (!old) { console.log(path.basename(f), 'no earlier post to edit'); failed++; continue; }
+    await bot(token, 'PATCH', `/webhooks/${id}/${wtoken}/messages/${old.id}`, { embeds: msg.embeds, allowed_mentions: { parse: [] } });
+    console.log(path.basename(f), 'edited in place:', msg.embeds[0].footer.text);
+  }
+  return failed;
+}
+
+module.exports = { message, webhookFor, post, edit };
 
 if (require.main === module) (async () => {
   const dry = !!process.env.DRY_RUN;
   let hook = process.env.WEBHOOK || '';
   if (!hook && !dry && process.env.DISCORD_BOT_TOKEN && process.env.DISCORD_GUILD_ID) hook = await webhookFor(process.env.DISCORD_BOT_TOKEN, process.env.DISCORD_GUILD_ID);
   if (!hook && !dry) { console.log('no webhook and no bot token: nothing to announce'); return; }
-  process.exit(await post(hook, process.argv.slice(2), dry) ? 1 : 0);
+  const args = process.argv.slice(2), files = args.filter(a => a !== '--edit');
+  if (args.includes('--edit')) {
+    if (dry || !process.env.DISCORD_BOT_TOKEN) { console.log('--edit needs the bot token and no DRY_RUN'); process.exit(dry ? 0 : 1); }
+    process.exit(await edit(process.env.DISCORD_BOT_TOKEN, process.env.DISCORD_GUILD_ID, hook, files) ? 1 : 0);
+  }
+  process.exit(await post(hook, files, dry) ? 1 : 0);
 })().catch(e => { console.error(e.message); process.exit(1); });
