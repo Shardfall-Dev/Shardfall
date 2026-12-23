@@ -4,7 +4,8 @@
 // Pages: site/content/pages/**/*.md (front matter + Markdown subset, conventions in site/content/README.md);
 //        site/content/news/*.md (Royal Dispatches); nav.json (the twelve contents entries; an entry without a page becomes a
 //        "chapter in preparation" page); release.json (the release gate); screenshots.json + featured.json.
-// The gate (release.json): while "closed" every Play button is rendered disabled and no page links to the game.
+// The gate (release.json): while "closed" every launch Play button is rendered disabled and no page links to the game files.
+// release.json "beta" (owner, 2026-12-23) is the one exception: a "Play now (test)" button to the closed test realm.
 // Exit code 1 on: unknown FEATURE_STATUS row ids, a page without title, a broken image or asset. Links to pages that do not
 // exist yet are rendered as plain text (class "pending") and listed in the report; --strict turns them into failures.
 'use strict';
@@ -48,6 +49,7 @@ const LAYOUT = partial('layout'), RAIL = partial('rail'), FOOT = partial('footer
 if (!['closed', 'open'].includes(release.gate)) fail(`release.json: gate must be "closed" or "open", not "${release.gate}"`);
 if (release.gate === 'open' && !release.playUrl) fail('release.json: gate is open but playUrl is empty');
 if (release.gate === 'open' && release.playUrl && !/^https:\/\/[^/\s]+\//.test(release.playUrl)) fail('release.json: playUrl must be an https:// address');
+if (release.beta && !/^https:\/\/[^/\s]+\/$/.test(release.beta.url || '')) fail('release.json: beta.url must be an https:// address ending in /');
 if (release.offline && !/^play\/$/.test(release.offline.href || '')) fail('release.json: offline.href must be "play/" (the offline test build)');
 
 // ---- pages --------------------------------------------------------------------------------------------------------------
@@ -111,8 +113,16 @@ function playButton(pre) {
   // The online realm's Play button follows the gate. The offline test build (owner, 2026-12-17) gets its own labelled link while
   // release.json "offline" names it; it never says "Play now" and never stands for the online realm.
   const off = release.offline && release.offline.href ? `<a class="btn offline" href="${pre}${esc(release.offline.href)}">${esc(release.offline.label || 'Single-player test build')}</a><p class="small offline-note">${esc(release.offline.note || '')}</p>` : '';
+  if (release.gate === 'closed' && release.beta) return betaButton() + off;
   if (release.gate === 'closed') return `<span class="btn off" role="link" aria-disabled="true">Play online: ${esc(release.message)}</span>` + off;
   return `<a class="btn" href="${esc(release.playUrl)}">Play now</a>` + off;
+}
+// the test realm's button (owner, 2026-12-23): its own address, marked as a test, with where the sign-up code is. The code is never here.
+const DISCORD_URL = (/class="discord-btn" href="([^"]+)"/.exec(read(path.join(S, 'partials', 'rail.html'))) || [])[1];
+function betaButton() {
+  const beta = release.beta;
+  if (!beta || release.gate !== 'closed') return '';
+  return `<div class="beta-play"><a class="btn beta" href="${esc(beta.url)}">Play now (test)</a><p class="small beta-note"><a href="${esc(DISCORD_URL)}" target="_blank" rel="noopener noreferrer">Join Discord to get the code</a>. A test: characters won't be kept.</p></div>`;
 }
 // the Discord invite near the top of the home page, seen on a phone without scrolling (owner, 2026-12-23); same link and emblem as the rail
 const MAST_DISCORD = (() => {
@@ -125,7 +135,7 @@ function masthead(rel, pre, page) {
   return `<div class="masthead" role="region" aria-label="Anniabreen Online"><div class="mast-inner"><h1 class="mast-h1"><img class="mast-logo-big" src="${pre}assets/img/logo.svg" alt="Anniabreen Online" width="360" height="145"></h1>` +
     `<p class="tagline">${esc(page.mast.tagline || 'A world worth living in. A world worth dying for.')}</p><p class="lede">${esc(page.mast.lede || '')}</p>` +
     `<p class="seal"><img src="${pre}assets/img/seal-1.webp" alt="" width="64" height="64"><span>${esc(page.mast.seal || release.message)}</span></p>` +
-    MAST_DISCORD + `</div></div>`;
+    `<div class="mast-actions">` + betaButton() + MAST_DISCORD + `</div></div></div>`;
 }
 function shot(id) { return SHOTS.find(s => s.id === id); }
 function featuredHtml(pre) {

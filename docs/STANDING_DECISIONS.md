@@ -420,3 +420,11 @@ e-mail address on them.
 "And create account with code", "Like I send one same code to everyone." The closed beta on the test realm takes new accounts only with one
 code, the same for everyone; 16 or older; characters are wiped before launch. The code is a server secret and never goes into the
 repository, an issue or a pull request. `docs/server/BETA_CODE.md`.
+
+## "Play now (test)" on the website (owner, 2026-12-23)
+
+"Once all good next to discord let's do play now test", "Need to say join discord to get code". The home page shows a **Play now
+(test)** button beside the Discord button, opening https://test.anniabreen.com/, with "Join Discord to get the code" (the invite
+link) and that characters won't be kept. It goes live only once the owner says tonight's update is all good. This is the one
+exception to the closed release gate and to "no public Play button": the gate stays closed, "Coming soon™" stays, and the code
+is never in the repository or on the site. `site/content/release.json` "beta"; remove it to take the button down.

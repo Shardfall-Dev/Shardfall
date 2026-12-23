@@ -37,7 +37,14 @@ def to_game(p, h):
 bad = {p: to_game(p, h) for p, h in pages.items()}
 check(not any(bad.values()), 'no page links to the game (play/, Shardfall_v*.html) except the labelled offline test-build button ' + str({k: v for k, v in bad.items() if v}))
 check(all('Coming soon™' in h for h in pages.values()), 'every page carries "Coming soon™"')
-check(all(not re.search(r'Play now|\bfree[- ]to[- ]play\b|\bfor free\b|\bfree (game|in your browser|to play)\b|\bfree\b[^.<]{0,20}\b(download|account)', re.sub(r'<script.*?</script>', '', h, flags=re.S), re.I) for h in pages.values()), 'no "Play now" and no "Free" pricing wording')
+# Owner 2026-12-23: one "Play now (test)" button to the closed test realm (release.json "beta"), with the Discord line; no other "Play now".
+beta = gate.get('beta')
+BETA = r'<a class="btn beta" href="%s">Play now \(test\)</a>' % re.escape(beta['url']) if beta else r'(?!)'
+if beta:
+  mast = re.search(r'<div class="mast-actions">(.*?)</div></div></div>', pages['index.html'], re.S)
+  check(bool(mast) and re.search(BETA, mast.group(1)) and 'class="discord-btn"' in mast.group(1), 'the home masthead has the "Play now (test)" button beside Discord')
+  check(bool(mast) and re.search(r'<a href="https://discord\.gg/\w+"[^>]*>Join Discord to get the code</a>\. A test: characters won\'t be kept\.', mast.group(1)), 'the button says where the code is and that characters are not kept')
+check(all(not re.search(r'Play now|\bfree[- ]to[- ]play\b|\bfor free\b|\bfree (game|in your browser|to play)\b|\bfree\b[^.<]{0,20}\b(download|account)', re.sub(r'<script.*?</script>', '', re.sub(BETA, '', h), flags=re.S), re.I) for h in pages.values()), 'no other "Play now" and no "Free" pricing wording')
 check('href="wiki/index.html"' in pages['index.html'], 'the home page links the player wiki')
 offb = re.findall(r'<a class="btn offline" href="([^"]+)">([^<]+)</a>', pages['index.html'])
 check(gate.get('offline') is None or (offb and offb[0][0] == 'play/' and 'single-player' in offb[0][1].lower() and 'play now' not in offb[0][1].lower()), 'the offline test build has one labelled link (play/, says single-player, never "Play now") ' + str(offb[:1]))
