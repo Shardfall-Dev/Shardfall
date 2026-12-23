@@ -15,7 +15,7 @@ Second round of playing new characters on a local online realm (PL-09-01): the o
 - **A Fire in the Wild (CF1):** the kindling always catches until the errand's fire is lit (a beginner's chance was about 1 in 100), and the bedroll window has its **Make camp** button.
 - **A traveller you escort steps off the ferry with you** on the page too; the escort windows say a moongate does not carry one.
 - **Escape, M and the controller's B close the map online**, and the online bar no longer lies over it. The controller's highlight scrolls long windows. The Disconnected box is readable and its button has the focus.
-- The Character window's title bar keeps the name, the title and the buttons on one row. Quest texts for Cook, Bounty and Horse say where to go, a stablemaster's tab reads "Stable", "Longsword" has its capital.
+- The Character window's title bar keeps the name, the title and the buttons on one row. Quest texts for Fish on the Fire, Binding Wounds and A Plot of One's Own say where to go, a stablemaster's tab reads "Stable", "Longsword" has its capital.
 
 ## vNEXT — Bugs a new player meets online: bodies, the king, starter quests, upright phones
 
