@@ -220,7 +220,7 @@ earshot; recipe `tools/audio/pack-v1.3.0.json`. Heard and accepted by the owner 
 
 The last sounds that were still made in code (wind, storm wind, inn and street crowd, dungeon hum, falling stone), asked for by the owner
 on 2026-12-23 ("everything is amaazing accept and work like this!! and redo"). From earshot; recipe `tools/audio/pack-v1.4.0.json`.
-**These takes are not heard by the owner yet.**
+Heard and accepted by the owner the same day ("yes for sounds").
 
 | Sound | Takes | Made from |
 |---|---|---|
