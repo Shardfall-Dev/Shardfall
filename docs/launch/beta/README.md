@@ -7,6 +7,7 @@ needs the owner's yes. The repository is public: keep testers' names and e-mail 
 | --- | --- |
 | [WELCOME.md](WELCOME.md) | the one page each tester gets |
 | [TEST_FIRST.md](TEST_FIRST.md) | what testers should try first |
+| [DISCORD_WAVES.md](DISCORD_WAVES.md) | the second wave: places through Discord, and what must be true before the video |
 | [BUG_REPORTS.md](BUG_REPORTS.md) | the Discord template, the GitHub form and how reports are read |
 
 ## Decided (owner, 2026-12-23)
