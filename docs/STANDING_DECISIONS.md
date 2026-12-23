@@ -407,3 +407,9 @@ in. Rules, numbers and what is left: `docs/design/DRAGONS.md`.
 
 Each dungeon keeps its own floor, wall and stair art (kit `dungeon-v1`, `docs/art/DUNGEON_TEXTURES_V1.md`), made from the same free sources as
 the town textures. Floors stay dark and low in contrast so creatures, levers, chests and loot stand out. No Ludo credits.
+
+## Moving water, new music and furniture from free sources (owner, 2026-12-23)
+
+After the samples of the moving water and two pieces of music written with a free tool, the owner wrote: "everything is amaazing accept
+and work like this!! and redo". The water replaces the painted shore foam (`src/water.js`, `docs/art/WATER_V1.md`); the soundtrack is
+redone in the style of the two pieces, all original; furniture may use the free (CC0) Fantasy Props MegaKit, rendered in our own camera and light.
