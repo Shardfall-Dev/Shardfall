@@ -4,6 +4,19 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Buttons that did nothing online: crafting, moongates, attribute locks; and bodies, maps and quests
+
+Second round of playing new characters on a local online realm (PL-09-01): the other ten starter quests, dying and being restored, the first jobs of a smith and a mage, the phone and the controller.
+
+- **Crafting works online again.** No recipe could be opened: a merge had dropped the line that lets the crafting window's buttons through the online click filter. `tests/online-buttons.test.js` now reads the source, so a panel button nobody taught `src/online.js` fails the test.
+- **Public moongates open online** (the page never placed them, and Interact skipped them), and so do town signs.
+- **Attribute locks, magic charms, tidying the bag and "keep this item" work online.** The locks (raise, hold, lower) travel with the hotbar (`hotbar { slots, locks }`) and are saved with the character.
+- **Interact beside your own body in a wood opens the body**, not the tree: bodies and keepers come before trees, rocks and stations.
+- **A Fire in the Wild (CF1):** the kindling always catches until the errand's fire is lit (a beginner's chance was about 1 in 100), and the bedroll window has its **Make camp** button.
+- **A traveller you escort steps off the ferry with you** on the page too; the escort windows say a moongate does not carry one.
+- **Escape, M and the controller's B close the map online**, and the online bar no longer lies over it. The controller's highlight scrolls long windows. The Disconnected box is readable and its button has the focus.
+- The Character window's title bar keeps the name, the title and the buttons on one row. Quest texts for Fish on the Fire, Binding Wounds and A Plot of One's Own say where to go, a stablemaster's tab reads "Stable", "Longsword" has its capital.
+
 ## vNEXT — Random camps in the wilds (off by default)
 
 - With `WILD_CAMPS=on` the server puts up to four temporary camps in the mid and far wilds: brigands, orcs, lizardmen, ratmen, ogres, or friendly travellers who tell of a camp they saw. They stay 45 to 90 minutes, can be cleared, and leave cold ashes and a fallen tent.

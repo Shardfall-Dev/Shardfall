@@ -103,7 +103,7 @@ const BANNER_WHY = {
   short: { side: 'sworn to the other side', sworn: 'sworn elsewhere', greenhand: 'a Greenhand', account: 'another character of the account is sworn', rejoin: 'left a side not long ago', balance: 'the side is full' },
 } as const;
 import { PARTY, LINES as PARTY_LINES, inviteRefusal, dropMember, partyLoots, greenhandsToDrop, type Party, type Invite } from './party';   // MP-08b
-import { questBook, beaconRefusal, accept as questAccept, claim as questClaim, more as questMore, questEvent, questsAt, givesAt, drillOn, isAnvil, pickLoan, tongsLoan, cleanQuests, questsOf, audience, COURT, type QuestBook, type QEvent, type QResult, type Moved } from './quests';   // MP-05-10
+import { questBook, beaconRefusal, accept as questAccept, claim as questClaim, more as questMore, questEvent, currentStep, questsAt, givesAt, drillOn, isAnvil, pickLoan, tongsLoan, cleanQuests, questsOf, audience, COURT, type QuestBook, type QEvent, type QResult, type Moved } from './quests';   // MP-05-10
 import { ContractBook, CONTRACTS, HOLDER as CHOLDER, unpackContracts, newContract, newParcel, rowOf as rowOfRec, type Contract, type Parcel, type Rec } from './contracts';   // SBX-4, contracts and bounties
 import { VendorBook, VENDORS, unpackVendors, freshVendor, goodsView, wageOf, notePeak, rowOf as rowOfVendor, holder as vholder, type Vendor } from './vendors';   // UOR-4a, player vendors
 import { safeRest, type Rest } from './logout';   // D-05: leaving the world as in the old days
@@ -173,6 +173,7 @@ export interface Actor {
   pick?: PickTask | null;
   /* MP-05-03b: the hotbar the page last sent (hotbar { slots }); written with the position save, given back in the welcome */
   hotbar?: ({ k: string; id: string; ref?: string } | null)[];
+  locks?: { str: string; dex: string; int: string };   // the attribute locks the player last set (hotbar { locks })
   /* MP-08h-02: when war mode last ended (houses are placed in peace), and how many houses the account owns in other realms (read at
      the hello; undefined until then, and placing waits for it) */
   peaceAt?: number; houseAway?: number; houseAwayAt?: number; houseIn?: string;   // houseAwayAt: MP-08h-06, world time of the last read of the account's houses elsewhere   // houseIn: MP-08h-04, the house whose lock downs this character was last shown (standing on its floor)
@@ -5764,8 +5765,9 @@ export class World {
   }
   /* MP-05-03b: hotbar { slots } (protocol-checked): the page's hotbar, kept on the actor and written with the next position save.
      An item or a spell the game does not know becomes an empty slot; an action is the page's own (its abilities), kept as named. */
-  setHotbar(characterId: string, slots: ({ k: string; id: string; ref?: string } | null)[]): string | null {
+  setHotbar(characterId: string, slots: ({ k: string; id: string; ref?: string } | null)[], locks?: { str: string; dex: string; int: string }): string | null {
     const a = this.actors.get(characterId); if (!a) return 'Not in the world.';
+    if (locks) { a.locks = { str: locks.str, dex: locks.dex, int: locks.int }; if (a.ch) a.ch.statLocks = { ...a.locks }; }   // read by every skill use (SF.SK, ctx.locks)
     const SF = this.SF, own = (id: string) => !!SF && Object.hasOwn(SF.ITEMS, id), uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
     const known = (s: { k: string; id: string; ref?: string }) => !SF || (s.k === 'item' ? own(s.id) : s.k === 'eq' ? own(s.id) && !!SF.ITEMS[s.id].slot && typeof s.ref === 'string' && uuid.test(s.ref) : s.k === 'spell' ? !!((SF.SPELL && SF.SPELL[s.id]) || (SF.MAGERY && SF.MAGERY.SPELL && SF.MAGERY.SPELL[SF.MAGERY.translate(String(s.id))])) : true);
     /* controls C7: { k: 'eq', id, ref } is a shortcut to one item (ref, its item id). Kept as written and never acted on here: a press is an
@@ -6140,7 +6142,8 @@ export class World {
       this.moved = []; const k = ch.pack.items.find((i: any) => i.id === 'kindling'); this.useUp(a, k);
       if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'camp.light', moves: {}, items: this.moved, detail: {} });   // the kindling leaves the economy
       this.moved = [];
-      const r = SF.SK.check(ch, 'camping', 0, 100, { rng: this.rng, now: this.now, target: 'camp', locks: ch.statLocks }); note(SF, ch, before, 'camping', r.learn, learned); ok = !!r.success;
+      const r = SF.SK.check(ch, 'camping', 0, 100, { rng: this.rng, now: this.now, target: 'camp', locks: ch.statLocks }); note(SF, ch, before, 'camping', r.learn, learned);
+      ok = !!r.success || !!(this.quests && ch.quests?.CF1?.s === 'active' && currentStep(SF, this.quests, ch, 'CF1') < 2);   // game.js lightKindling: Wendel's own kindling catches while his errand is open (a beginner's chance is about 1 in 100)
       if (learned.length) this.learned(a, learned);
       this.inventoryChanged(a, true);
       return null;

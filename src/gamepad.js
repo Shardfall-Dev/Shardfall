@@ -44,8 +44,8 @@ function gpScope() {
   const cc = document.getElementById('cc'); if (cc && !cc.hidden) return cc;
   return null;
 }
-function gpTargets(scope) {
-  const out = []; for (const el of scope.querySelectorAll(GP_NAV_SEL)) { if (el.closest('[hidden]')) continue; const r = el.getBoundingClientRect(); if (r.width < 4 || r.height < 4 || r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) continue; if (el.parentElement && el.parentElement.closest(GP_NAV_SEL) && el.parentElement.closest(GP_NAV_SEL) !== el && scope.contains(el.parentElement.closest(GP_NAV_SEL))) continue; out.push(el); }
+function gpTargets(scope, all) {   // all: also what a scrolling window has above or below the screen (the highlight scrolls it into view)
+  const out = []; for (const el of scope.querySelectorAll(GP_NAV_SEL)) { if (el.closest('[hidden]')) continue; const r = el.getBoundingClientRect(); if (r.width < 4 || r.height < 4 || (!all && (r.bottom < 0 || r.top > innerHeight)) || r.right < 0 || r.left > innerWidth) continue; if (el.parentElement && el.parentElement.closest(GP_NAV_SEL) && el.parentElement.closest(GP_NAV_SEL) !== el && scope.contains(el.parentElement.closest(GP_NAV_SEL))) continue; out.push(el); }
   return out;
 }
 const gpSig = el => el.tagName + '|' + ['a', 'u', 'id', 't', 's', 'v', 'p', 'k'].map(k => el.dataset[k] || '').join('|') + '|' + (el.id || '') + '|' + (el.getAttribute('aria-label') || '');
@@ -60,6 +60,7 @@ function gpRefind(scope) {
 /* windows that take the pad on their own when they open (a pad cannot point): everything with buttons to press, except the pure readers */
 const GP_NOAUTO = new Set(['bag', 'skills', 'log', 'help', 'helppage', 'spells', 'keys', 'journal', 'abilities', 'names', 'skview']);
 function gpAuto(scope) {
+  if (scope.id === 'owend') return scope.querySelector('button');   // Disconnected: one button, and A presses it
   if (scope.id !== 'panel' || GP_NOAUTO.has(scope.dataset.kind) || performance.now() - GP.lastIn > 10000) return null;
   const list = gpTargets(scope).filter(el => el.dataset.a !== 'close'); if (!list.length) return null;
   const ac = list.filter(el => el.classList.contains('ac') && !el.closest('.seg,.tabs')); const pool = ac.length && scope.dataset.kind === 'loot' ? ac : list;   // a loot window opens on Take all, the rest on their first button
@@ -75,7 +76,7 @@ function gpNav(dx, dy) {   // spatial: the nearest button in that direction, fav
   const cur = GP.focus && scope.contains(GP.focus) && list.includes(GP.focus) ? GP.focus : null;
   if (!cur) { list.sort((a, b) => { const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect(); return (ra.top - rb.top) || (ra.left - rb.left); }); return gpSetFocus(list[0]); }
   const c = cur.getBoundingClientRect(), cx = c.left + c.width / 2, cy = c.top + c.height / 2; let best = null, bs = Infinity;
-  for (const el of list) { if (el === cur) continue; const r = el.getBoundingClientRect(), ex = r.left + r.width / 2, ey = r.top + r.height / 2, vx = ex - cx, vy = ey - cy, along = vx * dx + vy * dy; if (along <= 2) continue; const across = Math.abs(vx * dy - vy * dx), s = along + across * 2.5; if (s < bs) { bs = s; best = el; } }
+  for (const el of gpTargets(scope, true)) { if (el === cur) continue; const r = el.getBoundingClientRect(), ex = r.left + r.width / 2, ey = r.top + r.height / 2, vx = ex - cx, vy = ey - cy, along = vx * dx + vy * dy; if (along <= 2) continue; const across = Math.abs(vx * dy - vy * dx), s = along + across * 2.5; if (s < bs) { bs = s; best = el; } }
   if (best) gpSetFocus(best);
 }
 function gpPress(i) {
