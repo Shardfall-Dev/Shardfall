@@ -1,2 +1,2 @@
-wipe
-Wed Dec 23 14:43:22 UTC 2026
+inspect
+Wed Dec 23 15:13:34 UTC 2026
