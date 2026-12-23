@@ -35,7 +35,7 @@ jobs:
           select 'game tables:', count(*) from information_schema.tables where table_schema='game' and table_type='BASE TABLE';
           select 'accounts total / loadbot / other:', count(*), count(*) filter (where auth_subject like 'loadbot:%'), count(*) filter (where auth_subject not like 'loadbot:%') from game.accounts;
           select 'characters total / of other accounts:', count(*), count(*) filter (where a.auth_subject not like 'loadbot:%') from game.characters c join game.accounts a on a.id=c.account_id;
-          select 'other accounts made (date, count):', created_at::date, count(*) from game.accounts where auth_subject not like 'loadbot:%' group by 1 order by 1;
+          select 'other accounts made (date, count):', created_at::date, count(*) from game.accounts where auth_subject not like 'loadbot:%' group by 2 order by 2;
           select 'auth.users count:', count(*) from auth.users;
           select 'backup schemas:', string_agg(nspname, ',') from pg_namespace where nspname like 'backup_%';
           select 'database size MB:', pg_database_size(current_database())/1048576;
