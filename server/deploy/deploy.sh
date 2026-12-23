@@ -6,6 +6,7 @@
 #   server/deploy/deploy.sh deploy  <staging|production>          preflight → build → migrations (release_command) → replace the
 #                                                                  one Machine → refuse a second Machine → health + readiness smoke
 #   server/deploy/deploy.sh status  <staging|production>          Machines, releases and /api/ready
+#   server/deploy/deploy.sh settings <staging|production>         restart the running version with the staged secrets (no build)
 #   server/deploy/deploy.sh sync    <staging|production>          (the workflow) create the Fly app if it is missing and store
 #                                                                  the secrets of the GitHub environment on it (env-from-ci.ts)
 #
@@ -15,7 +16,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 cmd="${1:-}"; envname="${2:-}"
-case "$envname" in staging|production) ;; *) sed -n '2,12p' "$0"; exit 2 ;; esac
+case "$envname" in staging|production) ;; *) sed -n '2,13p' "$0"; exit 2 ;; esac
 TOML="server/deploy/fly.$envname.toml"
 APP="${FLY_APP:-$(sed -nE 's/^app *= *"([^"]+)".*/\1/p' "$TOML")}"
 FLY="${FLYCTL:-$(command -v flyctl || command -v fly || true)}"
@@ -48,6 +49,10 @@ smoke() {
   node -e 'const r=require("/tmp/shardfall-ready.json");console.log("ready: database",r.db,"auth",r.auth)'
   # behind Cloudflare (CF_ORIGIN_SECRET) the page itself answers only with the origin header; health and readiness stay open
   local hdr=(); [ -n "${CF_ORIGIN_SECRET:-}" ] && hdr=(-H "x-origin-secret: $CF_ORIGIN_SECRET")
+  # a closed beta that this version does not know about would leave sign-up open: say so loudly (docs/server/BETA_CODE.md)
+  if [ -n "${BETA_CODE:-}${BETA_MAX_ACCOUNTS:-}" ]; then
+    curl -fsS --max-time 10 "${hdr[@]}" "$url/api/config" | grep -q '"beta":{' && echo "closed beta: on" || { echo "the beta code is set but the running version does not ask for it: SIGN-UP IS OPEN"; exit 1; }
+  fi
   curl -fsS --max-time 10 "${hdr[@]}" -o /dev/null -w "game page: HTTP %{http_code}, %{size_download} bytes\n" "$url/"
 }
 
@@ -81,7 +86,11 @@ case "$cmd" in
     n="$(count_machines)"
     if [ "$n" != 1 ]; then echo "after the deploy app '$APP' has $n Machines, not 1: fix it before players connect (fly machines list -a $APP)"; exit 1; fi
     smoke ;;
+  settings)
+    preflight
+    "$FLY" secrets deploy -a "$APP"   # the staged secrets, on the version that is running: one restart, no build and no migration
+    smoke ;;
   status)
     "$FLY" status -a "$APP"; "$FLY" releases -a "$APP" | head -6; smoke ;;
-  *) sed -n '2,12p' "$0"; exit 2 ;;
+  *) sed -n '2,13p' "$0"; exit 2 ;;
 esac

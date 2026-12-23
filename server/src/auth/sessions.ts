@@ -11,6 +11,7 @@ import type { Db, Tx } from '../db/pool';
 import { randomToken, sha256, encrypt, decrypt } from './crypto';
 import { SupabaseAuth, AuthError, type AuthSession, type AuthUser } from './supabase';
 import { dbJson } from '../db/json';
+import { Beta, type Newcomer } from './beta';   // closed beta: the shared sign-up code
 
 export interface SessionRow {
   id: string; account_id: string; kind: 'full' | 'recovery'; csrf_token: string; authenticated_at: Date; provider_checked_at: Date;
@@ -33,7 +34,11 @@ export function displayNameFrom(u: AuthUser): string | null {
 }
 
 export class Sessions {
-  constructor(private db: Db, private cfg: Config, public auth: SupabaseAuth) {}
+  beta: Beta;   // one for all copies made by from(): it counts wrong codes and new accounts per address
+  constructor(private db: Db, private cfg: Config, public auth: SupabaseAuth, beta?: Beta) { this.beta = beta || new Beta(cfg, db); }
+
+  /* the same sessions, whose calls to Supabase Auth are made for the player at this address (auth/supabase.ts). Keep this class free of state of its own */
+  from(ip: string): Sessions { const auth = this.auth.from(ip); return auth === this.auth ? this : new Sessions(this.db, this.cfg, auth, this.beta); }
 
   encTokens(s: AuthSession): Buffer {
     const t: ProviderTokens = { access_token: s.access_token, refresh_token: s.refresh_token, expires_at: s.expires_at || Math.floor(Date.now() / 1000) + (s.expires_in || 3600),
@@ -43,16 +48,20 @@ export class Sessions {
   decTokens(blob: Buffer): ProviderTokens { return JSON.parse(decrypt(this.cfg.sessionKey, blob, TOKENS_AAD)); }
 
   /* the account for a Supabase Auth user: matched only by the provider-issued user id (never by email or name) */
-  async upsertAccount(c: Db | Tx, u: AuthUser): Promise<{ id: string; status: string; created: boolean }> {
+  async upsertAccount(c: Db | Tx, u: AuthUser, who: Newcomer | null = null): Promise<{ id: string; status: string; created: boolean }> {
     if (!u || typeof u.id !== 'string' || !u.id) throw new AuthError(502, 'bad_user', 'auth service returned no user id');
+    if (this.beta.on) {   // closed beta: an account that exists signs in as always, a new one needs the code (auth/beta.ts)
+      const have = await c.query('update game.accounts set updated_at = now() where auth_subject = $1 returning id, status', [u.id]);
+      return have.rowCount ? { ...have.rows[0], created: false } : this.beta.admit(u.id, displayNameFrom(u), who);
+    }
     const r = await c.query(`insert into game.accounts (auth_subject, display_name) values ($1, $2)
       on conflict (auth_subject) do update set updated_at = now() returning id, status, (xmax = 0) as created`, [u.id, displayNameFrom(u)]);
     return r.rows[0];
   }
 
   /* create(): a brand-new session for a successful sign-in. Returns the cookie value (only time it exists in clear). */
-  async create(s: AuthSession, kind: 'full' | 'recovery' = 'full'): Promise<{ token: string; sessionId: string; accountId: string; csrf: string }> {
-    const acct = await this.upsertAccount(this.db, s.user);
+  async create(s: AuthSession, kind: 'full' | 'recovery' = 'full', who: Newcomer | null = null): Promise<{ token: string; sessionId: string; accountId: string; csrf: string }> {
+    const acct = await this.upsertAccount(this.db, s.user, who);
     if (acct.status !== 'active') throw new AuthError(403, 'account_' + acct.status, 'this account cannot sign in');
     const held = await this.blockOf(acct.id);   // PL-11-01: a ban or a suspension in force refuses the sign-in, with its reason
     if (held) { await audit(this.db, acct.id, 'login.refused_sanction', { sanction: held.id, kind: held.kind }); throw new AuthError(403, held.kind === 'ban' ? 'account_banned' : 'account_suspended', sanctionText(held)); }
@@ -165,6 +174,7 @@ export class Sessions {
   async cleanup() {
     await this.db.query(`delete from game.auth_flows where expires_at < now() - interval '1 day'`);
     await this.db.query(`delete from game.sessions where (revoked_at is not null and revoked_at < now() - interval '30 days') or expires_at < now() - interval '30 days'`);
+    await this.db.query(`delete from game.beta_passes where created_at < now() - interval '7 days'`);
   }
 }
 

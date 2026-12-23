@@ -15,6 +15,7 @@
 import type { Species } from './creatures';
 import { monT2A } from './combat';
 import PO = require('../../../shared/petorders');   // controls C14: what follow / stay / attack / guard / halt mean, shared with the game
+import DR = require('../../../shared/dragons');
 import RH = require('../../../shared/rarehues');   // owner 12-19: rare coats
 
 export const PET = {
@@ -34,7 +35,7 @@ export interface PetRow { id: string; type: string; hp: number; order: PO.SavedO
 
 /* the chance a failed attempt angers the beast (MON.bite: src/game.js for the rat, boar, hound, snapper and spider, src/ecology.js for
    the bear; the others never turn on a tamer). Not in the exported species, so kept here. */
-export const BITE: Record<string, number> = { rat: .2, boar: .5, hound: .45, snapper: .6, spider: .5, bear: .5 };
+export const BITE: Record<string, number> = { rat: .2, boar: .5, hound: .45, snapper: .6, spider: .5, bear: .5, ...Object.fromEntries(DR.types().map(t => [t, DR.BREEDS[t].bite])) };
 export const tameMin =(SF: any, type: string): number | null => { const m = SF.SK.TAME_MIN[type]; return typeof m === 'number' ? m : null; };
 export const petLimit = (SF: any) => (Number.isSafeInteger(SF.SK.PET_LIMIT) ? SF.SK.PET_LIMIT : PET.max);
 /* SBX-14: the control slots a list of pets fills (SK.petSlots by kind; a ghost and a ridden horse count) */
@@ -157,7 +158,7 @@ export function loreReport(SF: any, type: string, d0: Species, hp: number, max: 
   const min = tameMin(SF, type);
   return { hp: Math.round(hp), max, str: r(x.str), dex: r(x.dex), armor: d.armor || 0, exact, diet: SF.SK.DIET[type] || null, min: d.boss ? null : min, loyal: loyal === null ? undefined : loyal,
     ...(pet ? { grow: SF.SK.growWords(pet.gr, d, !!pet.bonded, exact) } : {}),
-    ...(SF.SK.qualEligible(type, d0) ? { grade: SF.SK.qualWords(q), base: { hp: d.hp, atk: d.atk || 40, def: d.def || 30, dmg: d.dmg || [4, 7] } } : {}) };   // owner 12-19: its quality grade (SK.PET_QUALITY)   // SK.PET_GROW: what a pet has learned
+    ...(SF.SK.qualEligible(type, d0) ? { grade: SF.SK.qualWords(q), base: { hp: d.hp, atk: d.atk || 40, def: d.def || 30, dmg: d.dmg || [4, 7] }, ...(!pet && d0.tamed ? { softer: true } : {}) } : {}) };   // owner 12-19: its quality grade (SK.PET_QUALITY)   // SK.PET_GROW: what a pet has learned
 }
 /* herdUse's window: the taming minimum when it has one, else its difficulty */
 export const herdDiff = (SF: any, type: string, d: Species) => { const m = tameMin(SF, type); return m !== null ? m : (d.diff || 30); };   // game.js monDiff

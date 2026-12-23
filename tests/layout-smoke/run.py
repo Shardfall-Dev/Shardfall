@@ -65,7 +65,7 @@ with sync_playwright() as p:
   pg.evaluate("o => __CC.quick(o)", {'name': 'Tess', 'template': 'warrior', 'town': 'abeerdoom'}); pg.wait_for_timeout(1500)
   for online in (False, True):
     r = pg.evaluate("""on => { document.body.classList.toggle('online', on); document.body.classList.toggle('online-items', on); let o = document.getElementById('owbar');
-      if (on && !o) { o = document.createElement('div'); o.id = 'owbar'; o.innerHTML = '<span class="ondot"></span><b>Online</b><span>3 nearby</span>' + ['Bag', 'Gear', 'Spells', 'Help', 'Options', 'Leave world'].map(t => `<button class="ccb sm">${t}</button>`).join(''); document.body.appendChild(o); }
+      if (on && !o) { o = document.createElement('div'); o.id = 'owbar'; o.innerHTML = '<span class="ondot"></span><b>Online</b><span>3 nearby</span>' + ['Bag', 'Gear', 'Spells', 'Skills', 'Help', 'Options', 'Leave'].map(t => `<button class="ccb sm">${t}</button>`).join(''); document.body.appendChild(o); }
       dispatchEvent(new Event('resize')); const q = s => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom }; }; return { bar: q('#abar'), atk: q('#act'), ow: q('#owbar') }; }""", online)
     pg.wait_for_timeout(200); tag = 'upright phone' + (' online' if online else '')
     check(r['bar']['l'] >= 0 and r['bar']['r'] <= 390 and r['bar']['b'] <= 844, f'{tag}: the whole action bar is on the screen', r)

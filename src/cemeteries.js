@@ -58,7 +58,7 @@ function genCemeteries() {
     if (x1 - x0 >= 24 && y1 - y0 >= 24) crs.push(c.crypt === 'NE' ? [x0 + 2, y0 + 2] : [x0 + 2, y1 - 4]);
     const inCrypt = (x, y) => crs.some(cr => x >= cr[0] - 1 && x <= cr[0] + 3 && y >= cr[1] - 1 && y <= cr[1] + 3);
     for (const cr of crs) kitProp('crypt_stone', cr[0] + 1.5, cr[1] + 1.5);
-    const tr = c.tree; kitProp('tree_dead_oak', tr[0] + .5, tr[1] + .5);
+    const tr = c.tree; kitProp(['tree_dead_oak', 'tree_ndead_b', 'tree_ndead_a'].filter(id => ENV_SPR[id])[hash(tr[0], tr[1]) % (ENV_SPR.tree_ndead_a ? 3 : 1)], tr[0] + .5, tr[1] + .5);
     const nearTree = (x, y) => Math.abs(x - tr[0]) <= 1 && Math.abs(y - tr[1]) <= 3;
     // graves in rows: a headstone at the head (north) and two tiles of turned earth below it; every row leaves a walk
     let graves = 0;

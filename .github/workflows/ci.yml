@@ -71,7 +71,7 @@ jobs:
       CHROME: /usr/bin/google-chrome   # suites that read CHROME use the runner's Chrome (Playwright's Chromium is not installed); tests/check-build.py checks every suite pins one
     continue-on-error: ${{ inputs.smoke_advisory == true }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:

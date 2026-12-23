@@ -2,7 +2,7 @@
 Usage: python3 tests/sfx-smoke/run.py "$PWD/Shardfall_v0.18.html"   (needs: pip install playwright; a Chrome at /usr/bin/google-chrome)
 The offline build (…_offline.html, sounds embedded) runs from disk with the network off. The web build loads its
 sounds from assets/audio/web/, so it is served from the file's folder on a local port instead, as GitHub Pages would."""
-import functools, http.server, json, os, sys, threading
+import functools, glob, http.server, json, os, re, sys, threading
 from playwright.sync_api import sync_playwright
 
 _path = os.path.abspath(sys.argv[1])
@@ -14,6 +14,7 @@ else:
     _h = functools.partial(_Quiet, directory=os.path.dirname(_path))
     _srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), _h); threading.Thread(target=_srv.serve_forever, daemon=True).start()
     HTML = 'http://127.0.0.1:%d/%s' % (_srv.server_address[1], os.path.basename(_path))
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 RESULTS = []
 def check(name, ok, detail=''):
     RESULTS.append((name, bool(ok))); print(('PASS ' if ok else 'FAIL ') + name + (('  ' + json.dumps(detail, default=str)[:400]) if detail != '' else ''), flush=True)
@@ -113,7 +114,19 @@ with sync_playwright() as pw:
 
     # ---------- footsteps: pier -> quay stone -> dirt, then a wall ----------
     surf = J(page, "(() => { const S = __SF; return [S.surfaceStep(45.5, 288.5), S.surfaceStep(92.5, 300.5), S.surfaceStep(110.5, 314.5), S.surfaceStep(75.5, 290.5), S.surfaceStep(67.5, 271.5), S.surfaceStep(81.5, 325.5)]; })()")
-    check('surfaces: boardwalk wood, cobble stone, ring dirt, grass, flagstone floor, timber floor', surf == ['step.wood', 'step.stone', 'step.dirt', 'step.grass', 'step.stone', 'step.wood'], surf)
+    check('surfaces: boardwalk wood, cobble stone, ring dirt, grass, flagstone floor, timber floor', surf in [['step.wood', 'step.stone', 'step.dirt', g, 'step.stone', 'step.wood'] for g in ('step.grass', 'step.snow')], surf)   # snow while the Hearthwake cover lies there
+
+    # ---------- every name the code plays exists, and every creature kind has a voice ----------
+    man = json.load(open(os.path.join(ROOT, 'assets/audio/manifest.json'), encoding='utf-8'))['events']
+    used = {e for p in glob.glob(os.path.join(ROOT, 'src/*.js')) for e in re.findall(r"\bsnd(?:At)?\([^()\n]{0,60}?'([a-z]+(?:\.[a-z]+)+)'", open(p, encoding='utf-8').read())}
+    check(f'all {len(used)} sound names written in the code are in the pack', len(used) > 40 and not used - set(man), sorted(used - set(man)))
+    v = J(page, "(() => { const S = __SF; return Object.keys(S.MON).filter(k => !S.CRE[k] || !SFXA.has(S.CRE[k] + '.attack') && !SFXA.has(S.CRE[k] + '.call')); })()")
+    check('every creature kind has a voice', v == [], v)
+    r = J(page, """(() => { const S = __SF, P = S.P, out = {}, spy = f => { const got = [], p = SFXA.play; SFXA.play = (e, o) => { got.push(e); return null; }; try { f(); } finally { SFXA.play = p; } return got; };
+      const m = { kind: 'mon', id: 9e6, type: 'skeleton', x: P.x + 1, y: P.y, hp: 5 }, other = { kind: 'remote', id: 'r9', x: P.x + 1, y: P.y };
+      out.hit = spy(() => S.onlineBlowSound({ k: 'hit', dmg: 4, w: 'Sword' }, P, m)); out.other = spy(() => S.onlineBlowSound({ k: 'parry', dmg: 0, w: 'Sword' }, other, m));
+      out.trap = spy(() => S.onlineBlowSound({ k: 'hit', dmg: 4, why: 'trap' }, null, P)); return out; })()""")
+    check('online blows are heard: your hit, another player\'s swing and parry; a trap keeps its own sound', r == {'hit': ['hit.bone'], 'other': ['swing.sword', 'parry.steel'], 'trap': []}, r)
     tp(page, 52.5, 288.5); page.wait_for_timeout(200); clear(page)
     stick(page, *PLUS_X, 2200); x2 = J(page, "__SF.P.x"); pl = played(page)
     order = [e for i, e in enumerate(pl) if i == 0 or pl[i - 1] != e]
@@ -176,7 +189,7 @@ with sync_playwright() as pw:
     held = J(page, "!!__SF.P.held"); pl1 = [e for e in played(page) if e.startswith('magic.')]
     J(page, "__SF.castSlot('magery.18')"); page.wait_for_timeout(1500); pl = [e for e in played(page) if e.startswith('magic.') or e.startswith('hit.')]
     check('cast (Cinderball): quiet while preparing, magic.prepare on reaching held', held and pl1 == ['magic.prepare'], pl1)
-    check('release launches (magic.release) and the fire lands on the target', 'magic.release' in pl and 'magic.fire' in pl and pl.index('magic.release') < pl.index('magic.fire') and 'hit.flesh' not in pl[len(pl1):], pl)
+    check('release launches (magic.fireball.fly) and the fire lands on the target', 'magic.fireball.fly' in pl and 'magic.fireball' in pl and pl.index('magic.fireball.fly') < pl.index('magic.fireball') and 'hit.flesh' not in pl[len(pl1):], pl)
     b2 = spawn('boar', 306.5, 296.5, "m.rooted = __SF.GT + 999; m.pacified = __SF.GT + 999"); purge(b2); clear(page); J(page, "(() => { __SF.P.spellReadyAt = 0; __SF.castSlot('magery.18'); })()"); page.wait_for_timeout(300); J(page, "__SF.ACT.cancel()"); page.wait_for_timeout(2500)
     pl = played(page)
     check('cancelled cast: one fizzle, no prepare or effect', pl == ['magic.fizzle'], pl)
@@ -241,6 +254,15 @@ with sync_playwright() as pw:
     J(page, "(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange')); })()")
     page.wait_for_timeout(400); page.mouse.click(5, 5); page.wait_for_timeout(300); fgs = J(page, "SFXA.ctx.state")
     check('backgrounding suspends and drops pending; foreground resumes', bg == ['suspended', 0, True] and fgs == 'running', [bg, fgs])
+    # ---------- a campfire keeps crackling while you stand by it ----------
+    fire = J(page, "(() => { const s = __SF.STATIONS.find(s => s.k === 'fire'); return s && [s.x + .5, s.y + 1.9]; })()")
+    tp(page, fire[0], fire[1]); page.wait_for_function("SFXA.stats.loops > 0", timeout=8000); lit = J(page, "SFXA.stats.loops")
+    J(page, "SFXA.setMuted(true)"); page.wait_for_timeout(400); hush = J(page, "SFXA.stats.loops"); J(page, "SFXA.setMuted(false)")
+    try: page.wait_for_function("SFXA.stats.loops > 0", timeout=8000)   # game time runs slower than the clock on a busy machine
+    except Exception: pass
+    again = J(page, "SFXA.stats.loops")
+    tp(page, fire[0] + 60, fire[1]); page.wait_for_timeout(1600)
+    check('a fire crackles as one loop beside you, stops on mute and when you walk away', 1 <= lit <= 3 and hush == 0 and again >= 1 and J(page, "SFXA.stats.loops") <= 3, [lit, hush, again, J(page, "SFXA.stats.loops")])
     # ---------- music: one track per area, crossfaded, can be switched off ----------
     if OFFLINE:   # the offline file has no soundtrack to fetch: it must stay quiet without errors
         page.wait_for_timeout(1500); check('offline build: no music, no errors', J(page, "SFXA.musicNow") is None)

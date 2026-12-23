@@ -1,6 +1,6 @@
 # Shardfall audio
 
-Sound pack **v1.0.0** (107 events, 249 takes), integrated in game build **v0.17**; served as small web files and joined by the Saltmarsh soundtrack in **v0.18**.
+Sound pack **v1.4.0** (193 events, 361 takes; the whole list: `docs/audio/SOUND_LIST.md`). v1.0.0 came with game build v0.17 and the Saltmarsh soundtrack with v0.18. A sound that has not changed keeps the version it was made in, so players do not download it again; `releaseVersion` in the manifest is the pack's. Where every newer sound comes from, with its licence: [audio/SOURCES.md](audio/SOURCES.md).
 
 ## Files
 
@@ -15,6 +15,15 @@ Sound pack **v1.0.0** (107 events, 249 takes), integrated in game build **v0.17*
 - `./build.sh 0.18` → `Shardfall_v0.18.html`, the **web build** (3.7 MB). `tools/embed_audio.py --hosted` puts in only the manifest, each take's loudest-moment offset (`peak`) and length (`dur`) and the music list (`MUSIC`). Sounds load from `assets/audio/web/` beside the page, so the page must be served: GitHub Pages does this on every merge to main (`.github/workflows/pages.yml`), and locally `python3 -m http.server` in the repo folder, then open `http://localhost:8000/Shardfall_v0.18.html`. Opened straight from disk, the game runs but stays silent.
 - `./build.sh 0.18 --offline` → `Shardfall_v0.18_offline.html`, one 22 MB file with every take embedded (base64) that plays from disk. No music. Not committed (`.gitignore`).
 - Loading in the web build: after the first tap, every take (about 2 MB) downloads quietly in the background, four at a time, so a sound heard for the first time is usually ready; it is decoded only when first played. A browser that cannot decode AAC gets the WAV master instead.
+
+## Adding or replacing a sound
+
+1. Put the source files in a folder outside the repo and describe the take in `tools/audio/pack-v<version>.json` (layers, level).
+2. `python3 tools/audio/make_pack.py tools/audio/pack-v<version>.json --src DIR` cuts the WAVs at the level asked for, never above -1 dBFS.
+3. `tools/audio/encode_new.sh` makes the web copies that are missing and leaves the others alone (`tools/encode_web_audio.sh` re-encodes everything).
+4. Add the event to `assets/audio/manifest.json` and its source and licence to `docs/audio/SOURCES.md`, then `./build.sh`.
+
+A sound that keeps going (`world.fire`) has `"loop": seconds` in the manifest and is played with `SFXA.bed(id, event, { pos, range, gain })` a few times a second; it follows your distance and stops by itself when the calls end.
 
 ## Runtime
 
@@ -41,11 +50,11 @@ Sound pack **v1.0.0** (107 events, 249 takes), integrated in game build **v0.17*
 | Magic | `magic.prepare` on reaching held, `magic.fizzle` on fizzle or interruption, `magic.release` at launch of travelling spells, element at the target or ground point (see `SPELL_SND`) |
 | Work | `gather.mine`/`chop`/`forage` per stroke (yield or not), `fish.cast`/`fish.catch`, `skin.cut`, `craft.*` by recipe skill and station per resolved attempt, `craft.fail` on failure |
 | Inventory and UI | `loot.rummage` opening a corpse, one `loot.coin` per gold transfer (Take All aggregates), `item.equip`/`drink`/`bandage`/`eat`, `ui.open`/`close`/`page` on deliberate panel changes only, `skill.gain` (≤ 1 per 1.5 s), bard songs, `quest.accept`/`complete`, `world.beacon` |
-| Ambience | sparse one-shots: surf and gulls by the water, drips underground, hearth near fires and forges, marsh in the wetlands, wind on the headland and in the pines, the bell near the Sunken Bell (not again while you stand still). Rain is reserved until there is weather |
+| Ambience | sparse one-shots: surf and gulls by the water, drips underground, hearth near forges (fires crackle without a pause, `world.fire`), marsh in the wetlands, wind on the headland and in the pines, the bell near the Sunken Bell (not again while you stand still). Rain is reserved until there is weather |
 
 ## Versioning sound releases
 
-Every sound release gets `vMAJOR.MINOR.PATCH`, carried in the ZIP, every audio filename, the MIDI, SoundFont, preview and handoff. The take number stays separate (`door.wood.open_01_v1.0.0.wav`). Update `releaseVersion` and every asset path in the manifest together; keep compatible event IDs stable. Patch = fixes, minor = added sounds, major = breaking event changes.
+Every sound release gets `vMAJOR.MINOR.PATCH`, carried in the ZIP, every audio filename, the MIDI, SoundFont, preview and handoff. The take number stays separate (`door.wood.open_01_v1.0.0.wav`). Raise `releaseVersion` with every release and give new files its number; keep compatible event IDs stable. Patch = fixes, minor = added sounds, major = breaking event changes.
 
 ## Generated ambience and moods (`src/ambience.js`)
 

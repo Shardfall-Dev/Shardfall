@@ -77,6 +77,8 @@ CP_COL = {'cp_tent_x': [[-1.2, -0.9, 1.2, 0.9]], 'cp_tent_y': [[-0.9, -1.2, 0.9,
           'cp_hut_reed': [[-0.85, -0.85, 0.85, 0.85]], 'cp_totem': [[-0.2, -0.2, 0.2, 0.2]], 'cp_stakes_x': [[-1.0, -0.1, 1.0, 0.25]], 'cp_stakes_y': [[-0.1, -1.0, 0.25, 1.0]],
           'cp_dryrack': [[-1.05, -0.25, 1.05, 0.25]], 'cp_logseat': [[-0.75, -0.2, 0.75, 0.2]], 'cp_crate_broken': [[-0.36, -0.36, 0.36, 0.36]]}
 CP_COL.update({'cr_cart_wreck_x': [[-0.9, -0.65, 0.9, 0.65]], 'cr_cart_wreck_y': [[-0.65, -0.9, 0.65, 0.9]]})
+# Tree kit (trees-v1): only the trees that stand as props; each collides like the tree it is mixed with, so the map does not change
+TR_COL = {'tree_ndead_a': [[-0.2, -0.2, 0.2, 0.2]], 'tree_ndead_b': [[-0.2, -0.2, 0.2, 0.2]], 'tree_noak_b': [[-0.16, -0.16, 0.16, 0.16]], 'tree_naspen_a': [[-0.12, -0.12, 0.12, 0.12]]}
 KEEP_PREFIX = ('hd_', 'kp_', 'gm_', 'sr_', 'wh_', 'sb_', 'cp_', 'cr_')
 
 def keep_connected(body, shadow):
@@ -109,9 +111,9 @@ def pixelate(pid, im, kind):
     if not pid.startswith('fw_'): rgb = grade(rgb, kind)   # furniture keeps its true wood shades
     H, W = A.shape; out = np.zeros((H, W, 4), np.uint8)
     body = B >= 0.5
-    # palette: adaptive per sprite (props 28 colours, walls 36), dither off for clean clusters
+    # palette: adaptive per sprite (props 30 colours, walls 36, trees-v1 64: with fewer the trunk took the leaves' green), dither off for clean clusters
     src = Image.fromarray((rgb * 255).astype(np.uint8), 'RGB')
-    pal = src.quantize(colors=36 if kind == 'wall' else 30, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert('RGB')
+    pal = src.quantize(colors=36 if kind == 'wall' else 64 if pid.startswith('tree_n') else 30, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert('RGB')
     q = np.asarray(pal)
     out[body, :3] = q[body]; out[body, 3] = 255
     if kind == 'decal': out[body, 3] = 185   # paint on the ground: see-through, so grass, road and snow show under it
@@ -212,7 +214,7 @@ def main():
         for k, (pg, x, y) in pos.items():
             if pg == p: spr[k] = [cat, x, y, sprites[k].width, sprites[k].height, anchors[k][0], anchors[k][1]]
     for k in spr:
-        c = colliders(k) or HD_COL.get(k) or KP_COL.get(k) or SR_COL.get(k) or WH_COL.get(k) or SB_COL.get(k) or CP_COL.get(k)
+        c = colliders(k) or HD_COL.get(k) or KP_COL.get(k) or SR_COL.get(k) or WH_COL.get(k) or SB_COL.get(k) or CP_COL.get(k) or TR_COL.get(k)
         if c: col[k] = c
     mask_uri = {}
     if masks:   # R recolour masks: one PNG per piece, same size and pivot as its sprite
