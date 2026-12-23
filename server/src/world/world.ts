@@ -289,8 +289,9 @@ const FRIEND_TGT = new Set(['friend', 'anchor']);   // MP-05-07c: the target kin
 /* MP-02-02 (rule 7): world rows that must be written in the same transaction as a character's items */
 export interface WorldRows { snap?(): void; write(c: unknown): Promise<void>; done(): void; failed(): void }
 /* MP-02-03: a snapshot for one character's own write. writer: whose transaction it is (its items in transit are written with
-   it); included: filled by the ground snapshot with the world mark it was taken at */
-export interface SnapCtx { writer?: string; mark?: number }
+   it); with: a second character whose items the same transaction writes (the other trader of a pair write, MP-06-02), treated as
+   the writer is; included: filled by the ground snapshot with the world mark it was taken at */
+export interface SnapCtx { writer?: string; with?: string; mark?: number }
 /* a recorded sink: remains that decayed with items still in them (the gateway logs it) */
 export interface GroundSink { realmId: string; id: string; kind: 'corpse' | 'body' | 'pile' | 'ship'; items: number; gold: number; itemDefs: Record<string, number> }
 /* SF-QA-021 (crowds): at most this many bodies are announced (actor.enter) to one viewer in one tick, nearest first; the rest
@@ -5587,7 +5588,7 @@ export class World {
     }
   }
   /* the docked ships others' snapshots still hold (ground.ts), and the ships of a realm for the welcome */
-  dockingBack(realmId: string, writer?: string): Remains[] { const out: Remains[] = []; for (const d of this.docking.values()) if (d.r.realmId === realmId && d.by !== writer) out.push(d.r); return out; }
+  dockingBack(realmId: string, writer?: string, also?: string): Remains[] { const out: Remains[] = []; for (const d of this.docking.values()) if (d.r.realmId === realmId && d.by !== writer && (also === undefined || d.by !== also)) out.push(d.r); return out; }
 
   /* ---------- items in transit (MP-02-03) ---------- */
   setTransitTracking(on: boolean) { this.trackTransit = on; if (!on) { this.settling.clear(); this.taken.clear(); } }
@@ -5613,8 +5614,9 @@ export class World {
     copy.qty = qty; const put = this.settling.get(copy.sid);
     this.taken.set(++this.takenSeq, { by: characterId, own: put && put.by === characterId ? put.at : undefined, at: ++this.markSeq, realmId: r.realmId, rid: r.id, head, item: copy });
   }
-  /* what a snapshot of the realm's ground by `writer` puts back where it lay: every take in transit but the writer's own */
-  takenBack(realmId: string, writer?: string): Taken[] { const out: Taken[] = []; for (const t of this.taken.values()) if (t.realmId === realmId && t.by !== writer) out.push(t); return out; }
+  /* what a snapshot of the realm's ground by `writer` puts back where it lay: every take in transit but the writer's own (and those
+     of `also`, whose items the same transaction writes) */
+  takenBack(realmId: string, writer?: string, also?: string): Taken[] { const out: Taken[] = []; for (const t of this.taken.values()) if (t.realmId === realmId && t.by !== writer && (also === undefined || t.by !== also)) out.push(t); return out; }
   takenSettling(): Taken[] { return [...this.taken.values()]; }
   /* ---------- items (Server Items v1) ---------- */
   private addRemains(realmId: string, o: { name: string; items: any[]; x: number; y: number; sect: number; life: number; mon?: string | null; owner?: string | null; ownerName?: string | null; pile?: boolean; pk?: PileKind; killer?: string | null; id?: string; chest?: string; ship?: ShipState; fig?: Fig }) {
