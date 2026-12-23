@@ -1,6 +1,6 @@
 # Shardfall audio
 
-Sound pack **v1.3.0** (188 events, 357 takes; the whole list: `docs/audio/SOUND_LIST.md`). v1.0.0 came with game build v0.17 and the Saltmarsh soundtrack with v0.18. A sound that has not changed keeps the version it was made in, so players do not download it again; `releaseVersion` in the manifest is the pack's. Where every newer sound comes from, with its licence: [audio/SOURCES.md](audio/SOURCES.md).
+Sound pack **v1.4.0** (193 events, 361 takes; the whole list: `docs/audio/SOUND_LIST.md`). v1.0.0 came with game build v0.17 and the Saltmarsh soundtrack with v0.18. A sound that has not changed keeps the version it was made in, so players do not download it again; `releaseVersion` in the manifest is the pack's. Where every newer sound comes from, with its licence: [audio/SOURCES.md](audio/SOURCES.md).
 
 ## Files
 

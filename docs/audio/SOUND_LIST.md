@@ -136,7 +136,12 @@ Most often heard first. "Before" is what played before pack v1.2.0. Regenerate b
 | `world.hearth` | 2 takes | 2 takes, v1.3.0 |
 | `world.marsh` | 2 takes | 2 takes, v1.3.0 |
 | `world.owl` | silent, or a shared sound | 2 takes, v1.2.0 |
-| `world.rain` | 2 takes | unchanged |
+| `world.windbed` | made in code | 1 takes, v1.4.0 |
+| `world.gale` | made in code | 1 takes, v1.4.0 |
+| `world.crowd` | made in code | 1 takes, v1.4.0 |
+| `world.cavern` | made in code | 1 takes, v1.4.0 |
+| `world.smithy` | made in code | the takes of `craft.smith`, far off |
+| `world.rockfall` | made in code | 2 takes, v1.4.0 |
 | `world.rainfall` | silent, or a shared sound | 1 takes, v1.2.0 |
 | `world.shore` | silent, or a shared sound | 1 takes, v1.2.0 |
 | `world.surf` | 2 takes | 2 takes, v1.3.0 |

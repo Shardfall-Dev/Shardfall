@@ -4,6 +4,10 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Wind, crowds and dungeons in the same style
+
+- The sounds still made in code are takes now: wind, storm wind, the crowd in an inn and down the street, the hum and falling stone of a dungeon, a far smith. The code stays as the fallback. Sound pack v1.4.0.
+
 ## vNEXT — The last old sounds, redone in the same style
 
 - Magic, skeletons, bells, bard songs, quest and skill chimes, windows, surf, wind and the rest now match pack v1.2.0. Quest and skill chimes are a harp, bard songs a lute. Sound pack v1.3.0; sources in `docs/audio/SOURCES.md`.

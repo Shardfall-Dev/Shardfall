@@ -1,0 +1,10 @@
+{
+ "version": "1.4.0",
+ "events": {
+  "world.windbed": [{"db": -20, "loop": 5.5, "xfade": 0.5, "layers": [{"f": "ear/wind-mountain.mp3"}]}],
+  "world.gale": [{"db": -20, "loop": 5.5, "xfade": 0.5, "layers": [{"f": "ear/wind-gale.mp3"}]}],
+  "world.crowd": [{"db": -20, "loop": 5.5, "xfade": 0.5, "layers": [{"f": "ear/cafe-busy.mp3"}]}],
+  "world.cavern": [{"db": -20, "loop": 6.5, "xfade": 1.5, "layers": [{"f": "ear/drone-dark.mp3"}]}],
+  "world.rockfall": [{"like": "combat.blast_01_v1.0.0.wav", "layers": [{"f": "ear/rumble-quake.mp3", "to": 2.6, "fade": 1.6, "rate": 0.8}, {"f": "ear/break-rock.mp3", "gain": 0.5, "rate": 0.55, "at": 0.1}]}, {"like": "combat.blast_01_v1.0.0.wav", "layers": [{"f": "ear/rumble-quake.mp3", "from": 2, "to": 4.6, "fade": 1.6, "rate": 0.8}, {"f": "ear/break-rock.mp3", "gain": 0.5, "rate": 0.5, "at": 0.3}]}]
+ }
+}
