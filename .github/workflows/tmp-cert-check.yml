@@ -24,7 +24,7 @@ jobs:
           for p in /api/health /api/config /; do echo "test.anniabreen.com $p -> $(curl -s -o /dev/null -w '%{http_code}' https://test.anniabreen.com$p)"; done
       - name: client addresses in the server log (counts only, no address printed)
         run: |
-          me=$(curl -s https://api.ipify.org); echo "$me" > me; curl -4 -s -o /dev/null "https://test.anniabreen.com/api/config?probe=v4"; curl -s -o /dev/null -H "X-Forwarded-For: 203.0.113.7" "https://test.anniabreen.com/api/config?probe=spoof"; curl -s -o /dev/null "https://anniabreen-test.fly.dev/api/health?probe=direct"; sleep 5
+          me=$(curl -s https://api.ipify.org); echo "$me" > me; curl -4 -s -o /dev/null "https://test.anniabreen.com/api/config?probe=v4"; curl -s -o /dev/null -H "X-Forwarded-For: 203.0.113.7" "https://test.anniabreen.com/api/config?probe=spoof"; curl -s -o /dev/null -H "CF-Connecting-IP: 203.0.113.7" "https://test.anniabreen.com/api/config?probe=spoofcf"; curl -s -o /dev/null -H "CF-Connecting-IP: 203.0.113.7" -H "X-Forwarded-For: 203.0.113.7" "https://anniabreen-test.fly.dev/api/health?probe=directspoof"; curl -s -o /dev/null "https://anniabreen-test.fly.dev/api/health?probe=direct"; sleep 5
           curl -s https://www.cloudflare.com/ips-v4 > cf4; curl -s https://www.cloudflare.com/ips-v6 > cf6
           flyctl logs -a anniabreen-test --no-tail > log.txt 2>&1 || true
           echo "log lines: $(wc -l < log.txt)"; echo "lines with the runner's own address: $(grep -cF "$me" log.txt)"
