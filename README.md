@@ -4,6 +4,17 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — The first ten minutes: where to go, how to get there, the first fight
+
+Found by playing the opening of the beta build as someone who has never seen the game, on a local online realm, on a computer and at phone size.
+
+- **First words, one at a time.** A new character got six lines (over a hundred words) at once; the log shows a line for 12 seconds and a phone showed two of them, so where to go and how to walk were gone unread. Now the first errand and how to walk come first and stay 40 seconds; how to talk comes after the first steps; the Greenhand rule, who has work for your skills and the keen hour follow in their own time (`owWelcome`, `logKeep`).
+- **The golden arrow no longer leads into walls.** From Exchange Square it pointed straight at the castle green, through the West Bank: it now leads up the lane beside the bank, and does not go out four metres short of the Great Hall's door (`abCourtWay`). Every errand's arrow now goes by the door: inside a building the goal is not in, it points at that building's door; outside the building the goal is in, at its doorway (`arrowVia`).
+- **Lord Scottish sends you on.** After the first audience the errand line used to empty, and the next step was in the journal behind a Track button. The king now names who has work for the skills you chose, and the arrow leads there; nothing is accepted until you speak to them.
+- **Everyone has someone to go to.** Only fighters, miners, smiths and mages were given a first giver. Archers, tamers, healers, rogues, woodsmen, fishers and campers now get the giver of their strongest skill, and anyone else the banker (`startRecs`). No new quests: these are the starter quests that were already there.
+- **Hammering Attack works.** Attack is a toggle, so a newcomer pressing Space again and again beside their first rat stood the attack down with every second press and never swung. A press of the key or button within 1.2 seconds of the last one no longer stands the attack down; a single press after a pause does, as before, and Escape, Cancel and Peace are unchanged (`armMash`).
+- **Coming back.** A returning character is told what they were on their way to do and how much Greenhand protection is left.
+- Played after the changes: a new swordsman following only the arrow reaches the king, is sent to Sergeant Hale, takes A Blade for the Watch and kills both rats while hammering Space. Not changed and worth a look later: the realm map opens on the whole world, the first quest's reward is one line in the log, and the title screen still offers Play Offline first on a realm that has both.
 ## vNEXT — The online game on a phone: top bar, stuck tips, keyboard words
 
 - **Small phones held sideways:** the online bar no longer prints its words over each other or cuts off its buttons (667×375), no longer lies over the action bar (568×320), and a ghost's **Be restored** fits.

@@ -15576,8 +15576,16 @@ function abObjective() {
 function abCourtWay(x, y) {
   const A = AB_PLAN.anchors, [x0, y0, x1, y1] = AB_PLAN.castle.wall, H = AB_PLAN.buildings.find(b => b.id === 'hall'), to = (a, n) => ({ x: a[0], y: a[1], n });
   if (x >= H.x && x < H.x + H.w && y >= H.y && y < H.y + H.d) return null;
+  if (Math.abs(x - A.hall_door[0]) < 3 && Math.abs(y - A.hall_door[1]) < 7) return null;   // at the hall's door he is straight ahead: the arrow used to go out here, four metres short of the doorway
   if (x > x0 && x < x1 - 4 && y > y0 && y < y1) return to(A.hall_door, 'The Great Hall');
   if (x >= x1 - 4 && x < A.green[0] + 6 && Math.abs(y - A.gatehouse[1]) < 5) return to([x1 - 8, A.gatehouse[1]], 'Castle gate');
+  /* from Exchange Square the straight line to the green ends at the back wall of the West Bank (a newcomer who followed the arrow walked
+     in at its door and stood against the wall): first the lane between the bank and the jeweller, then the green */
+  const B = AB_PLAN.buildings.find(b => b.id === 'westbank'), J = AB_PLAN.buildings.find(b => b.id === 'jeweller');
+  if (B && J && y > B.y - 2.5 && x > B.x - 1 && x < A.square[0] + 60) { const lx = (B.x + B.w + J.x) / 2;
+    if (x >= B.x && x < B.x + B.w && y >= B.y && y < B.y + B.d) return to([A.westbank_door[0], B.y + B.d + 2.5], 'The door');
+    if (y > B.y + B.d + 1.5 && Math.abs(x - lx) > 5) return to([lx, B.y + B.d + 3], 'This way to the castle');
+    return to([lx, B.y - 8], 'This way to the castle'); }
   return to(A.green, 'Castle gate');
 }
 /* aud: online, which audience this is by the server's count (0: the court has risen); offline the page counts and keeps the hours */
@@ -15588,15 +15596,22 @@ function abAudience(n, aud) {
   if (aud === undefined ? late && st.n : !aud) return say(n, 'The court has risen. Return at nine bells, traveller, and you shall have our ear.');
   st.n = aud || st.n + 1;
   const kills = (P.kills || 0), towns = ['mynoc', 'vespar', 'skara', 'moonglen'].filter(t => (P.cx.seen || {})[t]).length;
-  const lines = st.n === 1 ? [(late ? 'The court has risen, but a newcomer is always heard. ' : '') + 'Welcome to Abeerdoom, traveller. We are Lord Scottish, and this city is the heart of Anniabreen.', 'Our banks on both sides of the river keep faith with every honest purse. Our docks reach Vespar. Our gates open east and west.', 'Walk our streets in peace. The guard keeps it. Beyond the walls, the realm is wild, and it is yours to make.']
+  /* the first audience sends the newcomer on (2026-12-23): the king names whoever has work for the skills they chose and the arrow
+     leads there. Before, the errand line emptied here and the next step was hidden in the journal behind a Track button. */
+  const rec = st.n === 1 ? (P.cx.recs || []).find(r => GQD[r.q] && gq(r.q).s === 'none') : null, recD = rec && GQD[rec.q], recN = recD && gqNpc(recD),
+    recG = recD && GUILDS.find(g => g.k === recD.guild), recWho = recN ? recN.name.split(',')[0] : '';
+  const lines = st.n === 1 ? [(late ? 'The court has risen, but a newcomer is always heard. ' : '') + 'Welcome to Abeerdoom, traveller. We are Lord Scottish, and this city is the heart of Anniabreen.', 'Our banks on both sides of the river keep faith with every honest purse. Our docks reach Vespar. Our gates open east and west.',
+      recN ? `Walk our streets in peace. The guard keeps it. ${recWho} has work for a newcomer${recG && recG.where ? ' ' + recG.where : ''}. Go, and make your name.` : 'Walk our streets in peace. The guard keeps it. Beyond the walls, the realm is wild, and it is yours to make.']
     : st.n === 2 ? ['The crown remembers those who return. Tell us, where have your travels taken you?', towns ? 'You have seen ' + towns + ' of our towns. Mynoc’s forges, Vespar’s quays… the realm is wider than our walls.' : 'Mynoc for ore, Vespar for trade, Moonglen for learning, Brackenwold for the bow. See them, and come tell us.']
     : [pick(['The cemetery north of the city troubles us. The dead do not rest there. Put them down, and the city sleeps easier.', 'Our smiths on Guild Street work Mynoc iron. Bring them ore, and they will make you a blade fit for the guard.',
       'A crown is a promise kept every day. We keep ours. Keep yours.', kills > 50 ? 'They speak of your deeds in the Drawbridge tavern. The crown is pleased.' : 'Every great name in Anniabreen began as a stranger at our gate.'])];
   n.saying = performance.now() + lines.length * 3200;
   lines.forEach((t, i) => at(i * 3.2, () => say(n, t)));
   if (st.n === 1) { log('You have been received at court by Lord Scottish, King of Anniabreen.', '#ffe08a');
-    const r = (P.cx.recs || [])[0], g = r && gqNpc(GQD[r.q]), tc = matchMedia('(pointer: coarse)').matches;   // the errand line goes away here, so say where to look next
-    log(g ? `What next is yours to choose. ${g.name.split(',')[0]} has work for you: open the journal${tc ? '' : ' (L)'} and press Track to be led there.` : `What next is yours to choose. The journal${tc ? '' : ' (L)'} lists who has work in the city.`, '#b6a68a'); }
+    const tc = matchMedia('(pointer: coarse)').matches;
+    if (recN && !P.cx.track) P.cx.track = rec.q;   // only suggested still: nothing is accepted until they speak to the giver
+    if (recN && P.cx.track === rec.q) logKeep(`${recWho} has work for you: follow the golden arrow. What you do is yours to choose: the journal${tc ? '' : ' (L)'} lists who else has work.`, '#ffe08a', 25);
+    else log(`What next is yours to choose. The journal${tc ? '' : ' (L)'} lists who has work in the city.`, '#b6a68a'); }
 }
 function abTalk(n) {
   if (n.town !== 'abeerdoom') return false;
@@ -21061,6 +21076,8 @@ function npRel(e) {
 
 /* ---------- log ---------- */
 function log(t, c, kind) { LOG.push({ t, c: c || '#e8e2d2', at: GT, kind: kind || 'sys' }); if (LOG.length > 300) LOG.shift(); renderLog(); }
+/* a line a newcomer has to have time to read (the first errand, how to walk): it stays for `keep` seconds instead of the usual 12 */
+function logKeep(t, c, keep) { log(t, c); LOG[LOG.length - 1].keep = keep; }
 function floater(x, y, t, c) { FX.push({ k: 'txt', x, y, t, c, t0: GT, dur: 1.1 }); }
 const CHATR = SF_CHAT;
 function say(e, t, secs, spoken) { e.say = { t, until: GT + (secs || 3), spoken: !!spoken }; }   // NPC barks (3 s) and spoken lines (SF_CHAT.seconds)
@@ -21724,6 +21741,12 @@ function armOn(t) {
   }
   setWar(true, 'quiet'); P.sel = t; P.armT = t; P.armConfirm = null; P.calmOn = null; P.armed = true; log(armedLine(t)); return true;
 }
+/* a newcomer hammers the attack key (first ten minutes, 2026-12-23): every second press stood the attack down again, so they stood
+   two steps from their first rat pressing Space and nothing ever happened. A press of the key or the button that follows another
+   within ARM_MASH seconds never stands the attack down; one press after a pause does, as before. Escape, Cancel, × and Peace are
+   untouched, and so is code that calls toggleArm itself. */
+const ARM_MASH = 1.2; let armPressAt = -9;
+function armMash() { const t = performance.now() / 1000, fast = t - armPressAt < ARM_MASH; armPressAt = t; return fast && !!P.armed; }
 /* Attack (Space, the HUD button): in peace mode it takes the combat stance first, then engages */
 function toggleArm() {
   if (P.ghost) return;
@@ -23876,8 +23899,19 @@ function questMarkers(g, S) {
     g.save(); g.translate(cx, cy); g.rotate(a); g.fillStyle = '#ffd23a'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.moveTo(18, 0); g.lineTo(-10, -12); g.lineTo(-4, 0); g.lineTo(-10, 12); g.closePath(); g.fill(); g.stroke(); g.restore();
     g.font = `bold 12px ${PXF}`; g.lineWidth = 3; g.strokeStyle = '#000'; g.strokeText(t, cx, cy + 26); g.fillStyle = '#ffd23a'; g.fillText(t, cx, cy + 26); };
   if (o.way) { mk(o.way.x, o.way.y, '!', 54); arrow(o.way.x, o.way.y, o.way.n); }   // a way in to find first (the castle gate, then the hall's door): the straight line ended at a wall
-  else if (!o.at.kind) { mk(o.at.x + .5, o.at.y + .5, '!', 54); arrow(o.at.x + .5, o.at.y + .5, ''); }
-  else if (o.at.kind === 'npc') { if (o.lead) mk(o.at.x, o.at.y, '!', 80); arrow(o.at.x, o.at.y, o.at.name.split(',')[0]); }
+  else { const via = arrowVia(o.at.kind ? o.at.x : o.at.x + .5, o.at.kind ? o.at.y : o.at.y + .5);
+    if (via) { mk(via.x, via.y, '!', 54); arrow(via.x, via.y, via.n); }
+    else if (!o.at.kind) { mk(o.at.x + .5, o.at.y + .5, '!', 54); arrow(o.at.x + .5, o.at.y + .5, ''); }
+    else if (o.at.kind === 'npc') { if (o.lead) mk(o.at.x, o.at.y, '!', 80); arrow(o.at.x, o.at.y, o.at.name.split(',')[0]); } }
+}
+/* the arrow's way through a doorway (first ten minutes, 2026-12-23). Straight at its goal it led a newcomer into the wall of the room
+   they stood in (from the throne to the barracks: into the Great Hall's corner) or to the back wall of the house the goal is in.
+   Inside a building the goal is not in: that building's door first. Outside the building the goal is in: its door. Else null. */
+function arrowVia(tx, ty) {
+  const here = insideBuild(P.x, P.y), there = insideBuild(tx, ty); if (here === there) return null;
+  const b = here || there, d = b && b.door; if (!d || !d.side) return null;
+  const o = here ? 1.7 : -1, s = d.side;   // on the way out a step past the doorway, on the way in a step inside it, so the next leg starts on the far side of the wall
+  return { x: d.x + .5 + (s === 'E' ? o : s === 'W' ? -o : 0), y: d.y + .5 + (s === 'S' ? o : s === 'N' ? -o : 0), n: here ? 'The door' : (b.n || 'The door') };
 }
 
 /* ================= RENDERING: low-res isometric buffer, fixed camera (yaw 45°, ~2:1 pitch) ================= */
@@ -24276,13 +24310,24 @@ const hairBoxes = (im, clip, sect) => { const k = 'hb' + im.src + sect; let b = 
   for (let f = 0; f < n; f++) { let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1; for (let y = 0; y < H; y++) for (let x = f * C; x < f * C + C; x++) if (a[(y * im.width + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } b.push(x1 < 0 ? null : [x0 - f * C, x1 - f * C, y0, y1]); }
   return b; };
 function h3Unhair(entry, hairIm, clip, sect) {
-  const src = entry.tint || entry; if (!hairIm.complete && !hairIm.width) return entry; const k = 'uh' + sect, key = entry.tint ? src : src; if (!H3.uh) H3.uh = new WeakMap(); let m = H3.uh.get(key); if (m && m[k]) return m[k];
+  const src = entry.tint || entry; if (!hairIm.complete && !hairIm.width) return entry; const k = 'uh' + sect, key = entry.tint ? src : src; if (!H3.uh) H3.uh = new WeakMap(); let m = H3.uh.get(key); if (m && m[k]) { m[k].t = performance.now(); return m[k]; }
   const B = h3Box(clip), C = B.w, H = B.h, boxes = hairBoxes(hairIm, clip, sect), w = src.width, c = document.createElement('canvas'); c.width = w; c.height = H; const g = c.getContext('2d');
   g.drawImage(src, 0, entry.tint ? 0 : sect * H, w, H, 0, 0, w, H); const d = g.getImageData(0, 0, w, H), a = d.data;
   boxes.forEach((bx, f) => { if (!bx) return; const xa = Math.max(0, bx[0] - 5), xb = Math.min(C - 1, bx[1] + 5), ya = Math.max(0, bx[2] - 9), yb = bx[3] - 6;
     for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++) { const i = (y * w + f * C + x) * 4; if (!a[i + 3]) continue; const r = a[i], gg = a[i + 1], b = a[i + 2], L = .299 * r + .587 * gg + .114 * b;
       if (L < 62 && y <= bx[2] + 6 || r >= gg && gg >= b * .9 && L < 150 && r - b >= (L < 90 ? 7 : 14)) a[i + 3] = 0; } });   // L < 62: the very dark edge of the extra head, above the shoulders
-  g.putImageData(d, 0, 0); const out = { tint: c }; if (!m) H3.uh.set(key, m = {}); m[k] = out; return out;
+  g.putImageData(d, 0, 0); const out = { tint: c, t: performance.now() }; if (!m) H3.uh.set(key, m = {}); m[k] = out; h3UnhairKeep(m, k, out); return out;
+}
+/* Closed beta review, 2026-12-23: these copies were kept for as long as their sheet, one for every sheet and facing ever drawn:
+   89 MB after two and a half minutes in Abeerdoom on a phone-sized page, and rising with every new outfit in view. A phone's
+   browser ends a page that holds too much. Past H3_UH_MAXPX the copies not drawn for longest go (never one drawn in the last
+   few seconds, so a full screen of figures is not made again every frame); a copy that is wanted again is made again. */
+const H3_UH_MAXPX = (() => { try { return matchMedia('(pointer:coarse)').matches ? 8e6 : 24e6; } catch (_) { return 12e6; } })(), H3_UH_FRESH = 4000;
+function h3UnhairKeep(m, k, out) {
+  const L = H3.uhL || (H3.uhL = []); L.push({ m, k, out }); H3.uhPx = (H3.uhPx || 0) + out.tint.width * out.tint.height; if (H3.uhPx <= H3_UH_MAXPX) return;
+  const now = performance.now(); L.sort((a, b) => a.out.t - b.out.t); let n = 0;
+  while (n < L.length && H3.uhPx > H3_UH_MAXPX * .75 && now - L[n].out.t > H3_UH_FRESH) { const e = L[n++], c = e.out.tint; if (e.m[e.k] === e.out) delete e.m[e.k]; H3.uhPx -= c.width * c.height; setTimeout(() => { c.width = c.height = 0; }, 0); }   // emptied after this frame's drawing: Safari frees a canvas late otherwise
+  if (n) L.splice(0, n);
 }
 function h3Stack(ps, sx, sy, B) {
   const W = B.w, H = B.h; if (!H3.cv) { H3.cv = document.createElement('canvas'); H3.ov = document.createElement('canvas'); }
@@ -24846,7 +24891,7 @@ function renderTarget() {
   const html = `<div class="trow">${body}<button class="x" data-a="desel" aria-label="Clear target">×</button></div>${btns ? '<div class="acts">' + btns + '</div>' : ''}`; if (el._h !== html) { el.innerHTML = html; el._h = html; }
 }
 const cap1 = s => s[0].toUpperCase() + s.slice(1);
-function renderLog() { const el = $('#log'); if (!el) return; el.innerHTML = LOG.filter(l => GT - l.at < (l.kind === 'gm' ? 60 : 12)).slice(-6).map(l => `<div style="color:${l.c}">${esc(l.t)}</div>`).join(''); }
+function renderLog() { const el = $('#log'); if (!el) return; el.innerHTML = LOG.filter(l => GT - l.at < (l.keep || (l.kind === 'gm' ? 60 : 12))).slice(-6).map(l => `<div style="color:${l.c}">${esc(l.t)}</div>`).join(''); }
 
 /* ---------- panels ---------- */
 let PANEL = null, PTAB = null, ASSIGN = null, lootFar = false;   // lootFar: the open loot window is out of reach (2 m), its note shown
@@ -25002,6 +25047,12 @@ function startRecs(k, quiet) {
   const fight = TUT_MELEE.filter(s => k[s] > 0); if (fight.length) { recs.push({ q: 'BW1', skills: fight.map(s => SF.SKILL[s].n) }); say(`You chose ${fight.map(s => SF.SKILL[s].n).join(' and ')}. Sergeant-at-arms Roderic Hale drills recruits at the Royal Barracks in the castle courtyard: A Blade for the Watch. Open the journal to track him.`); }
   if (k.blacksmithy > 0) { recs.push({ q: 'ED1', skills: ['Blacksmithy'] }); say('You chose Blacksmithy. Tobias Ironhand at the mine forge offers An Edge for Hammer & Mail. Open the journal to track him.'); }
   if (k.magery > 0) { recs.push({ q: 'MG1', skills: ['Magery'] }); say('You chose Magery. Magister Vell Arrant at the Azure Spire offers A First Spell. Open the journal to track him.'); }
+  /* everyone else is sent to one person too (2026-12-23): the giver for their strongest skill that has starter work, else the banker,
+     whose lesson every newcomer in a full-loot land needs. Before, an archer, a tamer, a rogue or a bard left the court with no one to go to. */
+  if (!recs.length) { const more = { animaltaming: 'TM1', archery: 'WM1', healing: 'BD1', hiding: 'HD1', stealing: 'HD1', lockpicking: 'HD1', lumberjacking: 'TJ1', carpentry: 'TJ1', fishing: 'FS1', camping: 'CF1' };
+    const top = Object.keys(more).filter(s => k[s] > 0 && GQD[more[s]]).sort((a, b) => k[b] - k[a])[0], q = top ? more[top] : (GQD.BK1 ? 'BK1' : null);
+    if (q) { const d = GQD[q], G = GUILDS.find(g => g.k === d.guild) || {}, who = (G.giver || G.who || 'A keeper').split(',')[0];
+      recs.push({ q, skills: top ? [SF.SKILL[top].n] : [] }); say(`${top ? 'You chose ' + SF.SKILL[top].n + '. ' : ''}${who} ${G.where || 'in the city'} offers ${d.n}. Open the journal to track ${top ? 'them' : 'the bank'}, or ignore it: the whole realm stays open.`); } }
   if (recs.length) P.cx.recs = recs;
   return recs;
 }
@@ -25133,7 +25184,7 @@ const ACT = {
   qturn: () => { if (Q().beacon !== 2) return; if (!atBrann()) return; const q = Q(); q.beacon = 3; q.owed = Object.assign({}, BEACON_REWARD);   // done before paying: one reward only; what does not fit waits with Brann
     snd('quest.complete'); log('Quest complete: A Light for the Quay.', '#7ee08a'); payBeacon(true); log('Brine Road runs east to the gate. Past the gate pillars, full-loot wilderness rules begin.', '#ffb070'); save(); renderPanel(true); },
   qpay: () => { if (!atBrann()) return; payBeacon(); save(); renderPanel(true); },
-  atk: toggleArm, war: () => toggleWar(), interact, tact: () => targetAction(P.sel), bandother: () => firstAidOther(), allycmd: d => allyCommand(d.c),
+  atk: () => { if (!armMash()) toggleArm(); }, war: () => toggleWar(), interact, tact: () => targetAction(P.sel), bandother: () => firstAidOther(), allycmd: d => allyCommand(d.c),
   pool: d => { const n = SF.assignPool(P, d.k, 10); if (n) { log(`${SF.SKILL[d.k].n} +${f1(n)} from the skill reform (${f1(P.skillPool)} left).`, '#7fd4ff'); save(); } else log('That skill or your total is at its cap.', '#ffb070'); renderPanel(); }, cancel: () => { if (P.armed) P.calmOn = P.armT || P.sel; P.armed = false; P.armT = null; if (P.prep || P.held) cancelCast(); AIM = null; if (PICKT) { PICKT = null; log("Targeting cancelled."); } P.batch = null; if (P.task) { log(P.task.label + ' cancelled.'); P.task = null; } P.meditating = null; },
   cycle: () => { const L = ents.filter(e => e.kind === 'mon' && alive(e) && dist(e, P) < 16 && los(P, e)).sort((a, b) => dist(a, P) - dist(b, P)); if (!L.length) return log('No creatures in sight.'); const i = L.indexOf(P.sel); P.sel = L[(i + 1) % L.length]; },
   slot: d => useSlot(+d.i + (P.hbPage || 0) * 3), page: () => { P.hbPage = ((P.hbPage || 0) + 1) % HOTBAR_PAGES; },
@@ -25906,7 +25957,7 @@ function ledgerHtml() {
 function gqRecHtml() {
   const rc = (P.cx.recs || []).filter(r => GQD[r.q] && gq(r.q).s === 'none'); if (!rc.length || P.cx.recHide) return '';
   return '<div class="sec">Suggested for you</div>' + rc.map(r => { const d = GQD[r.q], n = gqNpc(d), who = n ? n.name.split(',')[0] : 'the mentor', G = GUILDS.find(g => g.k === d.guild);
-    return `<p>You chose ${esc(r.skills.join(' and '))}. ${esc(who)} offers <b>${esc(d.n)}</b>: ${esc(gqRewardText(d))}. Walk to ${esc(who)} ${esc(G.where || '')}, read the work and decide.</p><div class="row">${btn('gqtrack', P.cx.track === r.q ? 'Tracking ' + esc(who) : 'Track ' + esc(who), { q: r.q }, P.cx.track === r.q ? 'ac' : '')}</div>`; }).join('') + `<div class="row">${btn('gqrechide', 'Later')}</div>`;
+    return `<p>${r.skills.length ? 'You chose ' + esc(r.skills.join(' and ')) + '. ' : ''}${esc(who)} offers <b>${esc(d.n)}</b>: ${esc(gqRewardText(d))}. Walk to ${esc(who)} ${esc(G.where || '')}, read the work and decide.</p><div class="row">${btn('gqtrack', P.cx.track === r.q ? 'Tracking ' + esc(who) : 'Track ' + esc(who), { q: r.q }, P.cx.track === r.q ? 'ac' : '')}</div>`; }).join('') + `<div class="row">${btn('gqrechide', 'Later')}</div>`;
 }
 function guildJournal() {
   const home = P.created && P.created.town === 'abeerdoom', gl = GUILDS.filter(G => !G.town || G.town === 'abeerdoom' || G.road).sort((a, b) => (home ? !!b.town - !!a.town : 0));
@@ -31214,7 +31265,7 @@ function inputOffline(id) {
   if (kind === 'ui') return inputUi(id, what);
   if (id === 'act:war') return toggleWar();
   if (SCREEN) return;
-  if (id === 'act:arm') return inputSpace() || toggleArm();
+  if (id === 'act:arm') return inputSpace() || (armMash() ? undefined : toggleArm());
   if (kind === 'vis') return useSlot(inputVis(+what));
   if (kind === 'slot') return useSlot(+what - 1);
   if (id === 'act:cycle') return tgtRun('nexthostile');
@@ -31233,7 +31284,7 @@ function inputOnline(id) {
   if (kind === 'ui') return inputUi(id, what);
   if (id === 'act:war') return ONW.combat ? owToggleWar() : inputNo('War mode');
   if (SCREEN) return;
-  if (id === 'act:arm') return inputSpace() || (ONW.combat ? owToggleArm() : inputNo('Attack'));
+  if (id === 'act:arm') return inputSpace() || (ONW.combat ? (armMash() ? undefined : owToggleArm()) : inputNo('Attack'));
   if (kind === 'vis' || kind === 'slot') { if (!ONW.items) return inputNo('The hotbar'); return owUseSlot(kind === 'vis' ? inputVis(+what) : +what - 1); }
   if (id === 'act:cycle') return tgtRun('nexthostile');   // the selection is this page's own; acting on it asks the server
   if (kind === 'tgt') return tgtRun(what);   // src/targeting.js: releases go through owRelease, attacks through owToggleArm
@@ -36568,13 +36619,17 @@ function onRetry() { const L = ON.lobby; if (!L || L.stop) return; L.tries++; L.
 function onLobbyClose(quiet) { const L = ON.lobby; if (!L) return; if (quiet) onLineDone(L); else onLineLeave(L); L.stop = true; clearTimeout(L.timer); clearInterval(L.pingT); try { if (L.ws) L.ws.close(1000, 'leave'); } catch (e) { } ON.lobby = null; if (!quiet) onLoadRoster(); }
 
 /* ---- markup ---- */
-const onField = (id, label, type, extra) => `<div class="ccfield"><label class="cclab" for="${id}">${label}</label><input id="${id}" name="${id}" type="${type}" ${extra || ''}></div>`;
+/* A phone's keyboard must not help where the exact letters matter (owner on an iPhone, 2026-12-23: the beta code field switched
+   every next letter to capitals): e-mail and password fields never capitalise, correct or spell-check; ON_KB is the same for
+   the text fields that take a code or an exact name. */
+const ON_KB = 'autocapitalize="none" autocorrect="off" spellcheck="false"', ON_KB_NAME = 'autocorrect="off" spellcheck="false"';
+const onField = (id, label, type, extra) => `<div class="ccfield"><label class="cclab" for="${id}">${label}</label><input id="${id}" name="${id}" type="${type}" ${type === 'email' || type === 'password' ? ON_KB + ' ' : ''}${extra || ''}></div>`;
 /* closed beta (server/src/auth/beta.ts, docs/server/BETA_CODE.md): one shared code, typed once by a new player. Shown on Create an account,
    and on Sign in only after the server says this sign-in has no game account yet. The server keeps the rule; this only asks. */
 const onBetaOn = () => !!(ON.cfg && ON.cfg.beta), onBetaFull = () => onBetaOn() && !ON.cfg.beta.open;
 function onBetaHtml() {
   if (!onBetaOn()) return ''; const b = ON.betaVal || {};
-  return `${onField('on-beta', 'Beta code', 'text', `autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="100" required value="${onEsc(b.code || '')}"`)}
+  return `${onField('on-beta', 'Beta code', 'text', `autocomplete="off" ${ON_KB} maxlength="100" required value="${onEsc(b.code || '')}"`)}
     <label class="ccchk onbeta"><input type="checkbox" id="on-betaok"${b.ok ? ' checked' : ''}> <span>I am <b>16 or older</b>, and I understand this is a test: <b>all characters and everything they own are wiped before launch</b>.</span></label>`;
 }
 async function onBetaSend(may) {   // nothing to do when the code is not asked for on this screen; may: an empty one is fine (someone else, with an account, signs in here)
@@ -36609,7 +36664,7 @@ function onHtml() {
     ${onProvidersHtml()}<div class="onlinks">${ccBtn('on-view', 'Create an account', { v: 'register' }, 'sm')}${ccBtn('on-view', 'Forgot your password?', { v: 'forgot' }, 'sm')}</div>
     ${ON_ONLY ? '' : '<p class="ccnote">Your offline character stays in this browser and is never uploaded. Online characters are made new, on the server.</p>'}`);
   if (v === 'register' && onBetaFull()) return onFrame('The beta is full', `<p>No new accounts can be made right now. If you already have one, sign in as usual.</p><div class="onlinks">${ccBtn('on-view', 'Sign in', { v: 'signin' }, 'sm')}</div>`);
-  if (v === 'register') return onFrame('Create an account', `${onAlpha()}<form class="onform" data-f="register" novalidate>${onField('on-name', 'Display name <span class="ccnote">(optional)</span>', 'text', 'autocomplete="nickname" maxlength="32"')}
+  if (v === 'register') return onFrame('Create an account', `${onAlpha()}<form class="onform" data-f="register" novalidate>${onField('on-name', 'Display name <span class="ccnote">(optional)</span>', 'text', 'autocomplete="nickname" ' + ON_KB_NAME + ' maxlength="32"')}
     ${onField('on-email', 'Email', 'email', 'autocomplete="email" inputmode="email" required maxlength="254"')}${onField('on-pw', 'Password <span class="ccnote">(at least 10 characters)</span>', 'password', 'autocomplete="new-password" required minlength="10" maxlength="72"')}
     ${onField('on-pw2', 'Repeat the password', 'password', 'autocomplete="new-password" required minlength="10" maxlength="72"')}${onBetaHtml()}${onCaptchaHtml('register')}<div class="ccmenu"><button class="ccb pri big" type="submit"${busy}>Create account</button></div></form>
     ${onProvidersHtml()}<div class="onlinks">${ccBtn('on-view', 'I already have an account', { v: 'signin' }, 'sm')}</div>`);
@@ -36629,7 +36684,7 @@ function onRosterHtml() {
     const del = ON.confirmDel === c.id;
     return `<article class="oncard"><canvas class="onport" width="60" height="120" data-look="${onEsc(JSON.stringify(c.appearance))}" role="img" aria-label="Portrait of ${onEsc(c.name)}"></canvas>
       <div class="oninfo"><b>${onEsc(c.name)}</b><span class="ccnote">${onEsc(c.title)} · ${onEsc(c.startingTownName)}</span><span class="cctk">STR ${c.stats.str} · DEX ${c.stats.dex} · INT ${c.stats.int}</span>
-      ${del ? `<form class="ondel" data-f="delete" data-id="${c.id}"><label class="cclab" for="on-delname">Type <b>${onEsc(c.name)}</b> to delete. It can be restored for ${ON_PURGE} days.</label><input id="on-delname" autocomplete="off" maxlength="40"><div class="ccrow"><button class="ccb sm" type="submit">Delete</button>${ccBtn('on-delno', 'Keep', {}, 'sm')}</div></form>`
+      ${del ? `<form class="ondel" data-f="delete" data-id="${c.id}"><label class="cclab" for="on-delname">Type <b>${onEsc(c.name)}</b> to delete. It can be restored for ${ON_PURGE} days.</label><input id="on-delname" autocomplete="off" ${ON_KB_NAME} maxlength="40"><div class="ccrow"><button class="ccb sm" type="submit">Delete</button>${ccBtn('on-delno', 'Keep', {}, 'sm')}</div></form>`
         : `<div class="ccrow">${ccBtn('on-play', 'Play', { id: c.id }, 'pri')}${ccBtn('on-del', 'Delete…', { id: c.id }, 'sm')}</div>`}</div></article>`; }).join('');
   const free = R.slots.max - R.slots.used;
   const empty = free > 0 ? `<button type="button" class="oncard onnew" data-c="on-new"${R.realm.status !== 'open' ? ' disabled' : ''}><b>+ New character</b><span class="ccnote">${free} of ${R.slots.max} slots free</span></button>` : `<p class="ccnote">All ${R.slots.max} slots are in use.</p>`;
@@ -36676,7 +36731,7 @@ function onGmHtml() {
 function onGmGiveHtml(G) {
   if (!(G.can || []).includes('compensate')) return G.role === 'moderator' ? '<p class="ccnote">Giving items and banning need the admin role (GM_ROLES on the server).</p>' : '';
   return `<div class="ccsec"><div class="cchd"><span>Give back a lost item</span></div>
-    <form class="onform" data-f="gmgive">${onField('on-gvname', 'Character name (exact)', 'text', 'maxlength="40" autocomplete="off"')}${onField('on-gvitem', 'Item (its name in the game, e.g. Kryss, Gold)', 'text', 'maxlength="64" autocomplete="off" list="on-gmitems"')}${onField('on-gvqty', 'How many', 'number', 'min="1" max="1000000" value="1"')}<div class="ccfield"><label class="cclab" for="on-gvbox">Put it in</label><select id="on-gvbox"><option value="pack">backpack</option><option value="bank">bank</option></select></div>${onField('on-gvwhy', 'Reason (kept in the record)', 'text', 'maxlength="500" autocomplete="off"')}<button class="ccb sm" type="submit">Give</button></form>
+    <form class="onform" data-f="gmgive">${onField('on-gvname', 'Character name (exact)', 'text', 'maxlength="40" autocomplete="off" ' + ON_KB_NAME)}${onField('on-gvitem', 'Item (its name in the game, e.g. Kryss, Gold)', 'text', 'maxlength="64" autocomplete="off" list="on-gmitems"')}${onField('on-gvqty', 'How many', 'number', 'min="1" max="1000000" value="1"')}<div class="ccfield"><label class="cclab" for="on-gvbox">Put it in</label><select id="on-gvbox"><option value="pack">backpack</option><option value="bank">bank</option></select></div>${onField('on-gvwhy', 'Reason (kept in the record)', 'text', 'maxlength="500" autocomplete="off"')}<button class="ccb sm" type="submit">Give</button></form>
     <datalist id="on-gmitems">${Object.values(SF.ITEMS).map(i => `<option value="${onEsc(i.n)}"></option>`).join('')}</datalist></div>`;
 }
 /* what a Game Master typed for a thing: its id or its name in the game */
@@ -36690,7 +36745,7 @@ function onGmSanctionsHtml(G) {
   const xs = G.sanctions || [], kinds = can.includes('ban') ? ['mute', 'suspend', 'ban'] : ['mute', 'suspend'];
   const one = x => `<div class="ccgi"><b>${onEsc(x.kind)}</b> ${onEsc(x.characters || x.accountId)} <span class="ccnote">${x.until ? 'until ' + onEsc(new Date(x.until).toLocaleString()) : 'permanent'} · ${onEsc(x.reason)}</span> ${x.kind !== 'ban' || can.includes('ban') ? `<form class="onform" data-f="gmlift" data-id="${x.id}">${onField('on-sxlift-' + x.id, 'Why it is lifted (kept in the record)', 'text', 'maxlength="500" autocomplete="off"')}<button class="ccb sm" type="submit">Lift</button></form>` : ''}</div>`;
   return `<div class="ccsec"><div class="cchd"><span>Mutes, suspensions and bans (${xs.length} in force)</span></div>
-    <form class="onform" data-f="gmsanction" id="on-sxform">${onField('on-sxname', 'Character name (exact)', 'text', 'maxlength="40" autocomplete="off"' + (G.sxname ? ` value="${onEsc(G.sxname)}"` : ''))}<div class="ccfield"><label class="cclab" for="on-sxkind">What</label><select id="on-sxkind">${kinds.map(k => `<option value="${k}">${k}</option>`).join('')}</select></div>${onField('on-sxhours', 'Hours (mute, suspend)', 'number', 'min="0.1" max="8760" step="0.1" value="24"')}${onField('on-sxwhy', 'Reason (the player is shown it)', 'text', 'maxlength="500" autocomplete="off"')}<button class="ccb sm" type="submit">Apply to the account</button></form>
+    <form class="onform" data-f="gmsanction" id="on-sxform">${onField('on-sxname', 'Character name (exact)', 'text', 'maxlength="40" autocomplete="off" ' + ON_KB_NAME + (G.sxname ? ` value="${onEsc(G.sxname)}"` : ''))}<div class="ccfield"><label class="cclab" for="on-sxkind">What</label><select id="on-sxkind">${kinds.map(k => `<option value="${k}">${k}</option>`).join('')}</select></div>${onField('on-sxhours', 'Hours (mute, suspend)', 'number', 'min="0.1" max="8760" step="0.1" value="24"')}${onField('on-sxwhy', 'Reason (the player is shown it)', 'text', 'maxlength="500" autocomplete="off"')}<button class="ccb sm" type="submit">Apply to the account</button></form>
     ${xs.length ? xs.map(one).join('') : '<p class="ccnote">None in force.</p>'}</div>`;
 }
 /* PL-03-06 (server/src/gm/watch.ts, gm/suspicions.ts): the suspicious-activity log. The server flags gold, item and skill gains,
@@ -36759,14 +36814,14 @@ function onAccountHtml() {
   const reauth = A.recentAuth ? '<p class="ccnote">You signed in recently: sensitive changes are unlocked for a few minutes.</p>'
     : `<form class="onform onreauth" data-f="reauth">${linked.has('email') ? onField('on-repw', 'Confirm it is you: current password', 'password', 'autocomplete="current-password" maxlength="72"') + '<button class="ccb sm" type="submit">Confirm</button>' : ''}${[...linked].filter(p => p !== 'email' && prov[p]).map(p => ccBtn('on-reauthp', 'Confirm with ' + ON_PROV_NAME[p], { p }, 'sm')).join('')}</form>`;
   const pv = ['google', 'apple', 'discord'].filter(p => prov[p] || linked.has(p)).map(p => `<div class="ccgi"><b>${ON_PROV_NAME[p]}</b> ${linked.has(p) ? `<span class="ccbadge">linked</span> ${A.canUnlink ? ccBtn('on-unlink', 'Unlink', { p }, 'sm', A.recentAuth ? '' : ' disabled') : ''}` : ccBtn('on-link', 'Link', { p }, 'sm', A.recentAuth ? '' : ' disabled')}</div>`).join('');
-  return `<div class="ccsec"><div class="cchd"><span>Profile</span></div><form class="onform" data-f="profile">${onField('on-dname', 'Display name', 'text', `maxlength="32" value="${onEsc(A.displayName || '')}"`)}<button class="ccb sm" type="submit">Save</button></form>
+  return `<div class="ccsec"><div class="cchd"><span>Profile</span></div><form class="onform" data-f="profile">${onField('on-dname', 'Display name', 'text', `${ON_KB_NAME} maxlength="32" value="${onEsc(A.displayName || '')}"`)}<button class="ccb sm" type="submit">Save</button></form>
       <div class="cckv"><span>Email</span><b>${onEsc(A.email || '—')} ${A.emailVerified ? '<span class="ccbadge">verified</span>' : '<span class="ccbadge">not verified</span>'}</b>${A.emailIsRelay ? '<span></span><b class="ccnote">An Apple private relay address: mail reaches you through Apple.</b>' : ''}<span>Character slots</span><b>${A.characterSlots} per realm</b></div></div>
     <div class="ccsec"><div class="cchd"><span>Security</span></div>${reauth}
       <div class="ccgi"><b>Email and password</b> ${linked.has('email') ? '<span class="ccbadge">linked</span>' : '<span class="ccnote">not set</span>'}</div>${pv}
       ${linked.has('email') ? `<form class="onform" data-f="password">${onField('on-npw', 'New password', 'password', 'autocomplete="new-password" minlength="10" maxlength="72"')}<button class="ccb sm" type="submit"${A.recentAuth ? '' : ' disabled'}>Change password</button></form>` : ''}
       <div class="ccrow">${ccBtn('on-logoutall', 'Sign out on every device', {}, 'sm')}<a class="ccb sm" href="/api/account/export" download>Download my data</a></div></div>
     <div class="ccsec ondanger"><div class="cchd"><span>Delete account</span></div><p class="ccnote">Deletes your online characters, their items and your sign-in for good. Offline saves in this browser are not affected.</p>
-      ${A.canDelete ? `<form class="onform" data-f="delacct">${onField('on-delphrase', 'Type DELETE MY ACCOUNT', 'text', 'autocomplete="off" maxlength="40"')}<button class="ccb sm" type="submit"${A.recentAuth ? '' : ' disabled'}>Delete my account</button></form>` : '<p class="ccnote">Account deletion is not configured on this server yet.</p>'}</div>`;
+      ${A.canDelete ? `<form class="onform" data-f="delacct">${onField('on-delphrase', 'Type DELETE MY ACCOUNT', 'text', 'autocomplete="off" ' + ON_KB_NAME + ' maxlength="40"')}<button class="ccb sm" type="submit"${A.recentAuth ? '' : ' disabled'}>Delete my account</button></form>` : '<p class="ccnote">Account deletion is not configured on this server yet.</p>'}</div>`;
 }
 function onHtmlOnce(el, html) { if (el.dataset.h === html && el.firstChild) return; el.innerHTML = html; el.dataset.h = html; }   // redrawn only on change: a button under a finger stays
 function onLobbyPaint() {
@@ -37727,22 +37782,32 @@ function owEnter(L, w) {
   if (P.ghost) log('You are a ghost. Walk to a shrine or healer to be restored, or use Return to shrine.', '#ffe08a');
   refreshHud(); return true;
 }
-/* the first words in the log. A new character is told what matters to a player: where the first errand is, what a Greenhand is, how to
-   move and fight, and who has work for the skills it chose (game.js startRecs, trainerHint). Anyone else is only greeted: until
-   2026-12-23 every login listed which systems the server runs. */
+/* the first words in the log. A new character is told what matters to a player, one thing at a time (owner brief 2026-12-23, the
+   first ten minutes): the log shows six lines for 12 seconds, a phone about three of them, so the six lines that used to come at once
+   (over a hundred words) were gone before anyone had read where to go or how to walk. Now the errand and how to walk come first and
+   stay, how to talk comes after the first steps, and the Greenhand rule, who has work for the chosen skills and the keen hour follow
+   in their own time (owKeenLine holds the last one back). Anyone else is greeted and told what they were doing. */
 function owWelcome(ch) {
   const fresh = !ch.lastPlayedAt, home = P.created.town === 'abeerdoom', touch = !!(window.matchMedia && matchMedia('(hover: none) and (pointer: coarse)').matches), k = {};
   for (const s of Object.keys(P.skills)) if (P.skills[s].v >= (fresh ? 1 : 200)) k[s] = P.skills[s].v / 10;
-  if (!fresh) { log('Welcome back, ' + P.name + '.', '#ffe08a'); if (home) startRecs(k, true); return; }
+  if (!fresh) { log('Welcome back, ' + P.name + '.', '#ffe08a'); if (home) startRecs(k, true);
+    at(3, () => { const o = questObjective(), gh = ghActive() ? ` Greenhand: ${SF_GREENHAND.leftText(P.greenhand)} of protection left.` : '';   // what you were doing, once the people near you are in view
+      if (o && !P.ghost) logKeep(`You were on your way: ${o.t}. Follow the golden arrow.${gh}`, '#ffe08a', 20); else if (gh) log(gh.trim(), SF_GREENHAND.COLOR); });
+    return; }
+  ONW.freshAt = GT;
   log(`Welcome to ${(SF.CREATION.TOWN[P.created.town] || {}).n || 'Anniabreen'}, ${P.name}.`, '#ffe08a');
-  if (ghActive()) log(SF_GREENHAND.LINES.welcome, '#7ee08a');
-  log(touch ? 'The left stick moves; Sprint runs. Tap someone and press Interact to talk. To fight, press Peace to raise your weapon, then Attack.'
-    : 'W A S D or the right mouse button moves; Shift runs. Click someone, then E talks. To fight, Tab raises your weapon and Space attacks.', '#b6a68a');
-  if (home) startRecs(k);
-  TIMERS.push({ t: GT + 3, fn: () => {   // once the townsfolk near you have come into view
-    if (!(P.cx.recs || []).length) log(trainerHint(), '#b6a68a');
-    if (questObjective()) log(`Your first errand: ${questObjective().t}. Follow the golden arrow${touch ? '; tap the errand at the top left for your journal.' : '. L opens your journal, M the map.'}`, '#ffe08a'); } });
+  const o = questObjective(); if (o) logKeep(`Your first errand: ${o.t}. Follow the golden arrow.`, '#ffe08a', 40);
+  logKeep(touch ? 'Drag on the left half of the screen to walk. Sprint runs.' : 'W A S D or holding the right mouse button walks; Shift runs.', '#b6a68a', 40);
+  if (home) startRecs(k, true);   // the journal's suggestion is there from the first moment; its line comes later
+  const x0 = P.x, y0 = P.y; let told = 0;
+  const talk = () => { if (told || !ONW) return; told = 1; log(touch ? 'Tap someone, then press Interact to talk. Tap the errand at the top left for your journal.' : 'Click someone, then E talks. L opens your journal, M the map.', '#b6a68a'); };
+  const watch = () => { if (told || !ONW) return; if (Math.hypot(P.x - x0, P.y - y0) > 6) talk(); else at(1, watch); }; at(2, watch); at(25, talk);   // after the first steps, or half a minute for someone who is still looking
+  if (ghActive()) at(32, () => { if (ONW) logKeep(SF_GREENHAND.LINES.welcome, '#7ee08a', 20); });
+  at(60, () => { if (!ONW || (P.cx.abAud || {}).n) return;   // the king has already sent them on
+    if (home && (P.cx.recs || []).length) startRecs(k); else log(trainerHint(), '#b6a68a'); });
 }
+/* the keen hour's first line waits its turn behind a new character's first words */
+function owKeenLine(t) { const d = ONW && ONW.freshAt !== undefined ? ONW.freshAt + 85 - GT : 0; if (d > 0) at(d, () => { if (ONW) logKeep(t, '#ffe08a', 16); }); else log(t, '#ffe08a', 'skill'); }
 function owResume(w) {   // a reconnect: the server's position replaces the prediction; others are re-announced
   const W = ONW; for (const e of W.remotes.values()) { if (e.chestKey !== undefined) owChestShut(e); rmEnt(e); } W.remotes.clear(); W.creatures = 0; SHIPV.list = SHIPV.list.filter(o => !o.online); SHIPV.bar = ''; SHIPV.open = null;   /* UOR-6: re-announced */ W.pending = []; W.batch = []; W.wasMoving = false;
   const y = w.you; W.ps = { x: y.x, y: y.y, stam: y.stam, sect: y.sect || 0, t: y.t || 0, lastDrain: y.ld ?? -99, sc: y.sc || 0 }; P.x = y.x; P.y = y.y; P.stam = y.stam; W.acked = y.ack; shipOnSelf(y.sh);
@@ -38045,7 +38110,7 @@ function owCombat(p) {
   if (p.k === 'gmdecor') { owGmDecor(p.list); return; }   // SBX-8: an event's props changed
   if (p.k === 'hearthwake') { if (typeof hwServer === 'function') hwServer(p); log(p.on ? 'Hearthwake has begun: warm hearth till dawn!' : 'Hearthwake is over for this year.', '#ffe08a'); if (PANEL) renderPanel(true); return; }   // MP-05-10: the optional quests
   if (p.k === 'gh') { owGreenhand(p, t, me); return; }
-  if (p.k === 'keen') { if (me) log(p.msg || (p.on ? SF.SK.POWER_LINES.begins : SF.SK.POWER_LINES.ends), '#ffe08a', 'skill'); return; }   // the keen hour (SF.SK.POWER)
+  if (p.k === 'keen') { if (me) owKeenLine(p.msg || (p.on ? SF.SK.POWER_LINES.begins : SF.SK.POWER_LINES.ends)); return; }   // the keen hour (SF.SK.POWER)
   if (p.k === 'square') { if (me && SF.SKILL[p.skill]) log(`You feel you have learned all you can of ${SF.SKILL[p.skill].n} here for now. Move on a little way.`, '#b8c8d8', 'skill'); return; }   // 8x8 gain squares (SF.SK.MACRO)   // the Greenhand standing (shared/greenhand.js)
   if (p.k === 'noto') { if (t && t !== P) t.noto = SF_LAW.LONG[p.n] || 'innocent'; return; }   // the PvP law: someone in view turned grey, red or blue
   if (p.k === 'law') { owLaw(p, a); return; }
@@ -40093,7 +40158,7 @@ addEventListener('keydown', e => { if (!ONW || e.target.matches('input,select,te
   if (!OW_KEYS.has(e.key) && !kbMoveDir(e) && !kbSprintHit(e)) e.stopImmediatePropagation(); }, true);   // online, only walking and the bound keys are live: other keys are held back here, before the offline handlers see them
 document.addEventListener('click', e => {
   if (!ONW) return; const ow = e.target.closest('[data-ow]'); if (ow) { e.preventDefault(); e.stopImmediatePropagation(); if (ow.dataset.ow === 'leave') owLeave(); else if (ow.dataset.ow === 'opts') { try { uiOpen('menu'); } catch (x) { console.error(x); } } else if (ow.dataset.ow === 'spells') { try { openPanel('spells'); } catch (x) { console.error(x); } } else if (ow.dataset.ow === 'res-shrine') owSend('resurrect', { at: 'shrine' }); else if (ow.dataset.ow === 'res-bound') owSend('resurrect', { at: 'bound' }); else if (ow.dataset.ow === 'report') lawReport(); return; }   // the PvP law: report a murderer
-  const fb = e.target.closest('[data-a]'); if (fb && fb.dataset.a === 'atk' && ONW.combat) { e.preventDefault(); e.stopImmediatePropagation(); owToggleArm(); return; }
+  const fb = e.target.closest('[data-a]'); if (fb && fb.dataset.a === 'atk' && ONW.combat) { e.preventDefault(); e.stopImmediatePropagation(); if (!armMash()) owToggleArm(); return; }
   if (fb && fb.dataset.a === 'war' && ONW.combat) { e.preventDefault(); e.stopImmediatePropagation(); owToggleWar(); return; }
   if (fb && ONW.items && OW_ITEM_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owItemAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }
   if (fb && fb.dataset.a === 'tact') { e.preventDefault(); e.stopImmediatePropagation(); try { owTargetAction(); } catch (x) { console.error(x); } refreshHud(); return; }   // QA-19: the target card's button acts on that target only
@@ -41825,7 +41890,7 @@ function ccSwatches(key, list, label) {
 function ccStepHtml() {
   const L = CCD.look, step = CCD.step;
   if (step === 0) return `<h2>Identity &amp; appearance</h2>
-    <div class="ccfield"><label class="cclab" for="ccn">Name</label><input id="ccn" maxlength="24" value="${esc(CCD.name)}" placeholder="2–16 letters" autocomplete="off" autocapitalize="words" spellcheck="false" aria-describedby="ccn-err"><div id="ccn-err" class="ccerr" role="alert"></div></div>
+    <div class="ccfield"><label class="cclab" for="ccn">Name</label><input id="ccn" maxlength="24" value="${esc(CCD.name)}" placeholder="2–16 letters" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" aria-describedby="ccn-err"><div id="ccn-err" class="ccerr" role="alert"></div></div>
     <div class="ccfield"><div class="cclab" id="lab-body">Body</div><div class="ccseg" role="radiogroup" aria-labelledby="lab-body">${CR.BODIES.map(b => `<button type="button" role="radio" aria-checked="${L.body === b.id}" class="${L.body === b.id ? 'on' : ''}" data-c="body" data-v="${b.id}">${b.n}</button>`).join('')}</div><p class="ccnote">Human only for now. Body never changes stats, skills or gear.</p></div>
     ${ccSwatches('skinTone', CR.SKIN, 'Skin tone')}${ccSwatches('hairStyle', CR.hairFor(L.body), 'Hairstyle')}${ccSwatches('hairColor', CR.HAIR_COLORS, 'Hair colour')}
     ${L.body === 'male' ? ccSwatches('facialHairStyle', CR.FACIAL, 'Facial hair') + (L.facialHairStyle !== 'none' ? ccSwatches('facialHairColor', CR.HAIR_COLORS, 'Facial hair colour') : '') : ''}

@@ -225,7 +225,7 @@ with sync_playwright() as p:
     out.services = ['banker', 'healer', 'smith', 'provisioner', 'innkeeper', 'mage', 'reagents', 'tailor', 'fishmonger', 'stable', 'jeweller', 'carpenter', 'tanner', 'armourer', 'fletcher', 'weaponsmith', 'miner'].filter(r => !S.ents.some(e => e.kind === 'npc' && e.role === r && e.town === 'abeerdoom'));""")
   check(r['king'] and r['king']['inside'] == 'ab_hall' and r['king']['role'] == 'king', 'Lord Scottish stands at his throne inside the Great Hall', r['king'])
   check((not r['open']) or r['aud'] >= 1, f"speaking to Lord Scottish during court hours opens an audience (court open: {r['open']}, audiences: {r['aud']})", r)
-  check(r['objAfter'] is None, 'after the audience the capital sets no further errand (no arrow to the far Saltmarsh Quay)', r['objAfter'])
+  check((not r['open']) or (r['objAfter'] and 'Roderic Hale' in r['objAfter']['t']), 'after the audience the errand is the giver the king named: a swordsman is sent to Sergeant Hale (no arrow to the far Saltmarsh Quay)', r['objAfter'])
   check(not r['offPost'], 'every Abeerdoom guard stays at the post the plan gives it', r['offPost'])
   check(r['chamberlain'] and r['herald'] and r['guards'] >= 15 and not r['services'], f"the chamberlain, the herald, {r['guards']} guards and every service keeper are in place", r)
   # 8. stations and signs

@@ -106,6 +106,8 @@ function npRel(e) {
 
 /* ---------- log ---------- */
 function log(t, c, kind) { LOG.push({ t, c: c || '#e8e2d2', at: GT, kind: kind || 'sys' }); if (LOG.length > 300) LOG.shift(); renderLog(); }
+/* a line a newcomer has to have time to read (the first errand, how to walk): it stays for `keep` seconds instead of the usual 12 */
+function logKeep(t, c, keep) { log(t, c); LOG[LOG.length - 1].keep = keep; }
 function floater(x, y, t, c) { FX.push({ k: 'txt', x, y, t, c, t0: GT, dur: 1.1 }); }
 const CHATR = SF_CHAT;
 function say(e, t, secs, spoken) { e.say = { t, until: GT + (secs || 3), spoken: !!spoken }; }   // NPC barks (3 s) and spoken lines (SF_CHAT.seconds)
@@ -769,6 +771,12 @@ function armOn(t) {
   }
   setWar(true, 'quiet'); P.sel = t; P.armT = t; P.armConfirm = null; P.calmOn = null; P.armed = true; log(armedLine(t)); return true;
 }
+/* a newcomer hammers the attack key (first ten minutes, 2026-12-23): every second press stood the attack down again, so they stood
+   two steps from their first rat pressing Space and nothing ever happened. A press of the key or the button that follows another
+   within ARM_MASH seconds never stands the attack down; one press after a pause does, as before. Escape, Cancel, × and Peace are
+   untouched, and so is code that calls toggleArm itself. */
+const ARM_MASH = 1.2; let armPressAt = -9;
+function armMash() { const t = performance.now() / 1000, fast = t - armPressAt < ARM_MASH; armPressAt = t; return fast && !!P.armed; }
 /* Attack (Space, the HUD button): in peace mode it takes the combat stance first, then engages */
 function toggleArm() {
   if (P.ghost) return;
@@ -2921,8 +2929,19 @@ function questMarkers(g, S) {
     g.save(); g.translate(cx, cy); g.rotate(a); g.fillStyle = '#ffd23a'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.moveTo(18, 0); g.lineTo(-10, -12); g.lineTo(-4, 0); g.lineTo(-10, 12); g.closePath(); g.fill(); g.stroke(); g.restore();
     g.font = `bold 12px ${PXF}`; g.lineWidth = 3; g.strokeStyle = '#000'; g.strokeText(t, cx, cy + 26); g.fillStyle = '#ffd23a'; g.fillText(t, cx, cy + 26); };
   if (o.way) { mk(o.way.x, o.way.y, '!', 54); arrow(o.way.x, o.way.y, o.way.n); }   // a way in to find first (the castle gate, then the hall's door): the straight line ended at a wall
-  else if (!o.at.kind) { mk(o.at.x + .5, o.at.y + .5, '!', 54); arrow(o.at.x + .5, o.at.y + .5, ''); }
-  else if (o.at.kind === 'npc') { if (o.lead) mk(o.at.x, o.at.y, '!', 80); arrow(o.at.x, o.at.y, o.at.name.split(',')[0]); }
+  else { const via = arrowVia(o.at.kind ? o.at.x : o.at.x + .5, o.at.kind ? o.at.y : o.at.y + .5);
+    if (via) { mk(via.x, via.y, '!', 54); arrow(via.x, via.y, via.n); }
+    else if (!o.at.kind) { mk(o.at.x + .5, o.at.y + .5, '!', 54); arrow(o.at.x + .5, o.at.y + .5, ''); }
+    else if (o.at.kind === 'npc') { if (o.lead) mk(o.at.x, o.at.y, '!', 80); arrow(o.at.x, o.at.y, o.at.name.split(',')[0]); } }
+}
+/* the arrow's way through a doorway (first ten minutes, 2026-12-23). Straight at its goal it led a newcomer into the wall of the room
+   they stood in (from the throne to the barracks: into the Great Hall's corner) or to the back wall of the house the goal is in.
+   Inside a building the goal is not in: that building's door first. Outside the building the goal is in: its door. Else null. */
+function arrowVia(tx, ty) {
+  const here = insideBuild(P.x, P.y), there = insideBuild(tx, ty); if (here === there) return null;
+  const b = here || there, d = b && b.door; if (!d || !d.side) return null;
+  const o = here ? 1.7 : -1, s = d.side;   // on the way out a step past the doorway, on the way in a step inside it, so the next leg starts on the far side of the wall
+  return { x: d.x + .5 + (s === 'E' ? o : s === 'W' ? -o : 0), y: d.y + .5 + (s === 'S' ? o : s === 'N' ? -o : 0), n: here ? 'The door' : (b.n || 'The door') };
 }
 
 /* ================= RENDERING: low-res isometric buffer, fixed camera (yaw 45°, ~2:1 pitch) ================= */
@@ -3321,13 +3340,24 @@ const hairBoxes = (im, clip, sect) => { const k = 'hb' + im.src + sect; let b = 
   for (let f = 0; f < n; f++) { let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1; for (let y = 0; y < H; y++) for (let x = f * C; x < f * C + C; x++) if (a[(y * im.width + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } b.push(x1 < 0 ? null : [x0 - f * C, x1 - f * C, y0, y1]); }
   return b; };
 function h3Unhair(entry, hairIm, clip, sect) {
-  const src = entry.tint || entry; if (!hairIm.complete && !hairIm.width) return entry; const k = 'uh' + sect, key = entry.tint ? src : src; if (!H3.uh) H3.uh = new WeakMap(); let m = H3.uh.get(key); if (m && m[k]) return m[k];
+  const src = entry.tint || entry; if (!hairIm.complete && !hairIm.width) return entry; const k = 'uh' + sect, key = entry.tint ? src : src; if (!H3.uh) H3.uh = new WeakMap(); let m = H3.uh.get(key); if (m && m[k]) { m[k].t = performance.now(); return m[k]; }
   const B = h3Box(clip), C = B.w, H = B.h, boxes = hairBoxes(hairIm, clip, sect), w = src.width, c = document.createElement('canvas'); c.width = w; c.height = H; const g = c.getContext('2d');
   g.drawImage(src, 0, entry.tint ? 0 : sect * H, w, H, 0, 0, w, H); const d = g.getImageData(0, 0, w, H), a = d.data;
   boxes.forEach((bx, f) => { if (!bx) return; const xa = Math.max(0, bx[0] - 5), xb = Math.min(C - 1, bx[1] + 5), ya = Math.max(0, bx[2] - 9), yb = bx[3] - 6;
     for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++) { const i = (y * w + f * C + x) * 4; if (!a[i + 3]) continue; const r = a[i], gg = a[i + 1], b = a[i + 2], L = .299 * r + .587 * gg + .114 * b;
       if (L < 62 && y <= bx[2] + 6 || r >= gg && gg >= b * .9 && L < 150 && r - b >= (L < 90 ? 7 : 14)) a[i + 3] = 0; } });   // L < 62: the very dark edge of the extra head, above the shoulders
-  g.putImageData(d, 0, 0); const out = { tint: c }; if (!m) H3.uh.set(key, m = {}); m[k] = out; return out;
+  g.putImageData(d, 0, 0); const out = { tint: c, t: performance.now() }; if (!m) H3.uh.set(key, m = {}); m[k] = out; h3UnhairKeep(m, k, out); return out;
+}
+/* Closed beta review, 2026-12-23: these copies were kept for as long as their sheet, one for every sheet and facing ever drawn:
+   89 MB after two and a half minutes in Abeerdoom on a phone-sized page, and rising with every new outfit in view. A phone's
+   browser ends a page that holds too much. Past H3_UH_MAXPX the copies not drawn for longest go (never one drawn in the last
+   few seconds, so a full screen of figures is not made again every frame); a copy that is wanted again is made again. */
+const H3_UH_MAXPX = (() => { try { return matchMedia('(pointer:coarse)').matches ? 8e6 : 24e6; } catch (_) { return 12e6; } })(), H3_UH_FRESH = 4000;
+function h3UnhairKeep(m, k, out) {
+  const L = H3.uhL || (H3.uhL = []); L.push({ m, k, out }); H3.uhPx = (H3.uhPx || 0) + out.tint.width * out.tint.height; if (H3.uhPx <= H3_UH_MAXPX) return;
+  const now = performance.now(); L.sort((a, b) => a.out.t - b.out.t); let n = 0;
+  while (n < L.length && H3.uhPx > H3_UH_MAXPX * .75 && now - L[n].out.t > H3_UH_FRESH) { const e = L[n++], c = e.out.tint; if (e.m[e.k] === e.out) delete e.m[e.k]; H3.uhPx -= c.width * c.height; setTimeout(() => { c.width = c.height = 0; }, 0); }   // emptied after this frame's drawing: Safari frees a canvas late otherwise
+  if (n) L.splice(0, n);
 }
 function h3Stack(ps, sx, sy, B) {
   const W = B.w, H = B.h; if (!H3.cv) { H3.cv = document.createElement('canvas'); H3.ov = document.createElement('canvas'); }
@@ -3891,7 +3921,7 @@ function renderTarget() {
   const html = `<div class="trow">${body}<button class="x" data-a="desel" aria-label="Clear target">×</button></div>${btns ? '<div class="acts">' + btns + '</div>' : ''}`; if (el._h !== html) { el.innerHTML = html; el._h = html; }
 }
 const cap1 = s => s[0].toUpperCase() + s.slice(1);
-function renderLog() { const el = $('#log'); if (!el) return; el.innerHTML = LOG.filter(l => GT - l.at < (l.kind === 'gm' ? 60 : 12)).slice(-6).map(l => `<div style="color:${l.c}">${esc(l.t)}</div>`).join(''); }
+function renderLog() { const el = $('#log'); if (!el) return; el.innerHTML = LOG.filter(l => GT - l.at < (l.keep || (l.kind === 'gm' ? 60 : 12))).slice(-6).map(l => `<div style="color:${l.c}">${esc(l.t)}</div>`).join(''); }
 
 /* ---------- panels ---------- */
 let PANEL = null, PTAB = null, ASSIGN = null, lootFar = false;   // lootFar: the open loot window is out of reach (2 m), its note shown
@@ -4047,6 +4077,12 @@ function startRecs(k, quiet) {
   const fight = TUT_MELEE.filter(s => k[s] > 0); if (fight.length) { recs.push({ q: 'BW1', skills: fight.map(s => SF.SKILL[s].n) }); say(`You chose ${fight.map(s => SF.SKILL[s].n).join(' and ')}. Sergeant-at-arms Roderic Hale drills recruits at the Royal Barracks in the castle courtyard: A Blade for the Watch. Open the journal to track him.`); }
   if (k.blacksmithy > 0) { recs.push({ q: 'ED1', skills: ['Blacksmithy'] }); say('You chose Blacksmithy. Tobias Ironhand at the mine forge offers An Edge for Hammer & Mail. Open the journal to track him.'); }
   if (k.magery > 0) { recs.push({ q: 'MG1', skills: ['Magery'] }); say('You chose Magery. Magister Vell Arrant at the Azure Spire offers A First Spell. Open the journal to track him.'); }
+  /* everyone else is sent to one person too (2026-12-23): the giver for their strongest skill that has starter work, else the banker,
+     whose lesson every newcomer in a full-loot land needs. Before, an archer, a tamer, a rogue or a bard left the court with no one to go to. */
+  if (!recs.length) { const more = { animaltaming: 'TM1', archery: 'WM1', healing: 'BD1', hiding: 'HD1', stealing: 'HD1', lockpicking: 'HD1', lumberjacking: 'TJ1', carpentry: 'TJ1', fishing: 'FS1', camping: 'CF1' };
+    const top = Object.keys(more).filter(s => k[s] > 0 && GQD[more[s]]).sort((a, b) => k[b] - k[a])[0], q = top ? more[top] : (GQD.BK1 ? 'BK1' : null);
+    if (q) { const d = GQD[q], G = GUILDS.find(g => g.k === d.guild) || {}, who = (G.giver || G.who || 'A keeper').split(',')[0];
+      recs.push({ q, skills: top ? [SF.SKILL[top].n] : [] }); say(`${top ? 'You chose ' + SF.SKILL[top].n + '. ' : ''}${who} ${G.where || 'in the city'} offers ${d.n}. Open the journal to track ${top ? 'them' : 'the bank'}, or ignore it: the whole realm stays open.`); } }
   if (recs.length) P.cx.recs = recs;
   return recs;
 }
@@ -4178,7 +4214,7 @@ const ACT = {
   qturn: () => { if (Q().beacon !== 2) return; if (!atBrann()) return; const q = Q(); q.beacon = 3; q.owed = Object.assign({}, BEACON_REWARD);   // done before paying: one reward only; what does not fit waits with Brann
     snd('quest.complete'); log('Quest complete: A Light for the Quay.', '#7ee08a'); payBeacon(true); log('Brine Road runs east to the gate. Past the gate pillars, full-loot wilderness rules begin.', '#ffb070'); save(); renderPanel(true); },
   qpay: () => { if (!atBrann()) return; payBeacon(); save(); renderPanel(true); },
-  atk: toggleArm, war: () => toggleWar(), interact, tact: () => targetAction(P.sel), bandother: () => firstAidOther(), allycmd: d => allyCommand(d.c),
+  atk: () => { if (!armMash()) toggleArm(); }, war: () => toggleWar(), interact, tact: () => targetAction(P.sel), bandother: () => firstAidOther(), allycmd: d => allyCommand(d.c),
   pool: d => { const n = SF.assignPool(P, d.k, 10); if (n) { log(`${SF.SKILL[d.k].n} +${f1(n)} from the skill reform (${f1(P.skillPool)} left).`, '#7fd4ff'); save(); } else log('That skill or your total is at its cap.', '#ffb070'); renderPanel(); }, cancel: () => { if (P.armed) P.calmOn = P.armT || P.sel; P.armed = false; P.armT = null; if (P.prep || P.held) cancelCast(); AIM = null; if (PICKT) { PICKT = null; log("Targeting cancelled."); } P.batch = null; if (P.task) { log(P.task.label + ' cancelled.'); P.task = null; } P.meditating = null; },
   cycle: () => { const L = ents.filter(e => e.kind === 'mon' && alive(e) && dist(e, P) < 16 && los(P, e)).sort((a, b) => dist(a, P) - dist(b, P)); if (!L.length) return log('No creatures in sight.'); const i = L.indexOf(P.sel); P.sel = L[(i + 1) % L.length]; },
   slot: d => useSlot(+d.i + (P.hbPage || 0) * 3), page: () => { P.hbPage = ((P.hbPage || 0) + 1) % HOTBAR_PAGES; },
@@ -4951,7 +4987,7 @@ function ledgerHtml() {
 function gqRecHtml() {
   const rc = (P.cx.recs || []).filter(r => GQD[r.q] && gq(r.q).s === 'none'); if (!rc.length || P.cx.recHide) return '';
   return '<div class="sec">Suggested for you</div>' + rc.map(r => { const d = GQD[r.q], n = gqNpc(d), who = n ? n.name.split(',')[0] : 'the mentor', G = GUILDS.find(g => g.k === d.guild);
-    return `<p>You chose ${esc(r.skills.join(' and '))}. ${esc(who)} offers <b>${esc(d.n)}</b>: ${esc(gqRewardText(d))}. Walk to ${esc(who)} ${esc(G.where || '')}, read the work and decide.</p><div class="row">${btn('gqtrack', P.cx.track === r.q ? 'Tracking ' + esc(who) : 'Track ' + esc(who), { q: r.q }, P.cx.track === r.q ? 'ac' : '')}</div>`; }).join('') + `<div class="row">${btn('gqrechide', 'Later')}</div>`;
+    return `<p>${r.skills.length ? 'You chose ' + esc(r.skills.join(' and ')) + '. ' : ''}${esc(who)} offers <b>${esc(d.n)}</b>: ${esc(gqRewardText(d))}. Walk to ${esc(who)} ${esc(G.where || '')}, read the work and decide.</p><div class="row">${btn('gqtrack', P.cx.track === r.q ? 'Tracking ' + esc(who) : 'Track ' + esc(who), { q: r.q }, P.cx.track === r.q ? 'ac' : '')}</div>`; }).join('') + `<div class="row">${btn('gqrechide', 'Later')}</div>`;
 }
 function guildJournal() {
   const home = P.created && P.created.town === 'abeerdoom', gl = GUILDS.filter(G => !G.town || G.town === 'abeerdoom' || G.road).sort((a, b) => (home ? !!b.town - !!a.town : 0));

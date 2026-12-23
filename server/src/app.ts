@@ -76,6 +76,10 @@ export function gamePage(html: string, build: string, warn: (m: string) => void 
   };
   return {
     tag, size: st.size,
+    /* a weak ETag, the same for the plain and the gzipped page (the same page, not the same bytes). Cloudflare stands in front
+       and compresses the page again (br): it drops a strong ETag when it does, and reloads downloaded everything again (seen on
+       the test realm, 2026-12-23); a weak one it passes on */
+    etag: `W/"${tag}"`,
     gzip(): { file: string; size: number } | null { if (ready()) return { file, size }; make(); return null; },
     same(inm: unknown) { return typeof inm === 'string' && inm.split(',').some(t => { const v = t.trim().replace(/^W\//, ''); return v === `"${tag}"` || v === `"${tag}-gz"`; }); },
   };
@@ -258,7 +262,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
       const send = async (req: any, reply: any) => {
         if (cfg.onlineOnly) reply.header('server-timing', 'sf-online-only');   // ONLINE_ONLY: the title offers Play Online only (src/online.js onProbeMode)
         const gz = /\bgzip\b/.test(String(req.headers['accept-encoding'] || '')) ? page.gzip() : null;
-        reply.header('cache-control', 'no-cache').header('vary', 'Accept-Encoding').header('etag', `"${page.tag}${gz ? '-gz' : ''}"`);
+        reply.header('cache-control', 'no-cache').header('vary', 'Accept-Encoding').header('etag', page.etag);
         /* an online-only realm tells the page so in this response's own header, and whether every browser shows a 304's header to
            the page is not tested: there the page is always sent whole */
         if (!cfg.onlineOnly && page.same(req.headers['if-none-match'])) return reply.code(304).send();
