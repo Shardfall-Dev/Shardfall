@@ -56,12 +56,14 @@ import GH = require('../../../shared/greenhand');   // the Greenhand standing (d
 import { originAllowed, requestOrigin } from '../auth/guard';
 import { sanctionText, type Sessions, type Sanction } from '../auth/sessions';
 import type { Characters } from '../characters/service';
-import { COMMAND_UNDONE, UndoFailed, cleanWorkOrders, MOVES_TEXT, type World, type Actor, type SnapCtx, type HouseFall } from '../world/world';
+import { COMMAND_UNDONE, UndoFailed, cleanWorkOrders, MOVES_TEXT, type World, type Actor, type SnapCtx, type WorldRows, type HouseFall } from '../world/world';
 import { rowsOf, ITEMS, stamp, allItems, shownProps } from '../world/items';
 import { applyCmd, journalOf, type GmCmd } from '../gm/commands';
 import type { Tx } from '../db/pool';
 import type { CraftCmd } from '../world/craft';
-import type { Living } from '../world/living';
+import { NPC_UNSURE, type Living } from '../world/living';
+import { assertFree, type NpcCustody, type Receipt } from '../world/custody';
+import type { Pending } from '../world/npchold';
 import { isFenced, type Fence } from '../world/store';
 import type { Ledger, Entry as JournalEntry } from '../world/ledger';
 import MV = require('../../../shared/movement');
@@ -379,6 +381,40 @@ export class Gateway implements PageWorld, GuideWorld {
       this.world.houseFallWritten(f, ctx.mark ?? 0); this.houseFalls.delete(f.id);
     });
   }
+  /* what the realm's NPCs took from bodies and dropped at their deaths (world/npchold.ts), all of it in one transaction with the
+     ground as it is now. A failed write leaves the moves waiting and is tried again (retryUnsaved). When the database cannot say
+     whether it committed, no other write carries the ground until it can (NPC_UNSURE): it would put back what may have moved. */
+  private custody: NpcCustody | null = null;
+  private npcUnsure = new Map<string, { moves: Pending[]; g: WorldRows }>();
+  attachCustody(custody: NpcCustody) { this.custody = custody; this.world.npcs.on = custody.enabled; this.world.npcs.due = r => { void this.npcWrite(r); }; this.world.onNpcRefused = (msg, extra) => this.log.error(extra, msg); }
+  private npcWrite(realmId: string): Promise<unknown> {
+    if (!this.custody || this.fenced) return Promise.resolve();
+    const custody = this.custody, H = this.world.npcs, asked = (m: readonly Pending[]) => m.map(p => p.move);
+    let g: WorldRows | null = null, moves: Pending[] = [], got: Receipt[] = [];
+    return this.queue([REALM_KEY + realmId], async () => {
+      const fence = this.fenceOf(realmId); if (!fence || !this.living) throw new Error('an NPC\'s items need a write under the realm\'s epoch');
+      const open = this.npcUnsure.get(realmId);
+      if (open) {
+        const r = await custody.outcome(fence, asked(open.moves));
+        this.npcUnsure.delete(realmId); this.living.holdGround(realmId, NPC_UNSURE, false);
+        if (r) { open.g.done(); H.answered(realmId, open.moves, r); } else open.g.failed();
+      }
+      moves = H.waiting(realmId).slice(); if (!moves.length) return;
+      const now = this.living.capture(realmId, ['core', 'ground'], {}); if (!now) throw new Error('the ground could not be captured: the NPC\'s items wait');
+      now.snap!(); g = now;
+      try { got = await custody.move(fence, asked(moves), c => now.write(c)); }
+      catch (e) {
+        if (isFenced(e)) throw e;
+        const r = await custody.outcome(fence, asked(moves)).catch(() => undefined);
+        if (r) { got = r; return; }   // it had committed: only the answer was lost
+        if (r === undefined) { this.npcUnsure.set(realmId, { moves, g: now }); this.living.holdGround(realmId, NPC_UNSURE, true); g = null; }
+        throw e;
+      }
+    }, e => {
+      if (g) g.failed(); if (this.refusedWrite(e, realmId)) return;
+      this.itemWriteFailed(); this.log.error({ err: e.message, realm: realmId, moves: moves.length }, 'writing what an NPC took or dropped failed; it is tried again');
+    }, () => { if (g) { g.done(); H.answered(realmId, moves, got); } });
+  }
   private retryGround(a: Actor, on: boolean) {
     if (on) this.groundRetry.add(a.characterId); else this.groundRetry.delete(a.characterId);
     if (this.living) this.living.holdGround(a.realmId, a.characterId, on);
@@ -449,7 +485,8 @@ export class Gateway implements PageWorld, GuideWorld {
       /* MP-08h-05: the purse's journal rows of a house this write carries go with the row that already reflects them */
       hjournal = []; if (this.ledger) for (const x of houses) if (!x.insert) { const key = 'house:' + x.h.id, rows = this.ledger.takeSys(x.h.realmId, key); if (rows.length) hjournal.push({ realm: x.h.realmId, key, rows }); }
       if ((houses.length || hitems.length || hgone.length) && !fence) throw new Error('a house needs a write under the realm epoch: the items are not saved until it can be');
-      const store = this.houseStore, list = houses, il = hitems, gl = hgone, also = g || list.length || il.length || gl.length ? async (c: Tx) => { if (g) await g.write(c); for (const x of list) await (x.insert ? store!.insertIn(c, x.h) : store!.updateIn(c, x.h)); if (il.length) await store!.itemsIn(c, il); for (const x of gl) await store!.demolishIn(c, x.id, x.realmId, x.owner); } : undefined;
+      const free = g && fence && (this.world.npcs.on || this.world.npcs.any(a.realmId)) ? this.world.takenSids(id) : [];   // off the ground: no NPC may hold it (custody.ts)
+      const store = this.houseStore, list = houses, il = hitems, gl = hgone, also = g || list.length || il.length || gl.length ? async (c: Tx) => { if (g) await g.write(c); if (free.length) await assertFree(c, fence!, free); for (const x of list) await (x.insert ? store!.insertIn(c, x.h) : store!.updateIn(c, x.h)); if (il.length) await store!.itemsIn(c, il); for (const x of gl) await store!.demolishIn(c, x.id, x.realmId, x.owner); } : undefined;
       return this.chars.saveInventory(id, rows, progress, fence, also, hjournal.length ? journal.concat(...hjournal.map(x => x.rows)) : journal);
     },
       e => {
@@ -747,13 +784,14 @@ export class Gateway implements PageWorld, GuideWorld {
        skill without the gold); MP-02-03: taken when the write's turn comes, like the items, so an older capture never lands
        after a newer one */
     const itemsBehind = (a: Actor) => this.links.has(a.characterId) || (this.itemJobs.get(a.characterId) || 0) > 0 ||   /* UOR-3g: a trader whose pair write is still owed: its pet rows go only with that write */ (this.gone(a) ? !!this.unsaved.get(a.characterId)?.items && this.unsaved.get(a.characterId)!.a === a : a.invDirty);
-    return this.queue(list.map(a => a.characterId), () => this.fenced ? Promise.reject(new Error('this process stopped saving')) : this.chars.savePositions(JSON.parse(JSON.stringify(list.map(a => ({ id: a.characterId, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, town: a.info.town, stam: a.s.stam, hotbar: a.hotbar, ignores: a.ignores, law: a.ch ? this.world.lawRow(a) : undefined, pets: a.ch && itemsBehind(a) ? undefined : this.world.savedPets(a), greenhand: a.gh,   // UOR-5a: while an item write is pending, the pet rows go with it
+    return this.queue(list.map(a => a.characterId), () => this.fenced ? Promise.reject(new Error('this process stopped saving')) : this.chars.savePositions(JSON.parse(JSON.stringify(list.map(a => ({ id: a.characterId, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, town: a.info.town, stam: a.s.stam, hotbar: a.hotbar, locks: a.locks, ignores: a.ignores, law: a.ch ? this.world.lawRow(a) : undefined, pets: a.ch && itemsBehind(a) ? undefined : this.world.savedPets(a), greenhand: a.gh,   // UOR-5a: while an item write is pending, the pet rows go with it
       combat: a.ch && !itemsBehind(a) ? this.progressOf(a) : undefined })))), fence),
       e => { if (this.refusedWrite(e, realmId)) return; for (const a of list) { if (this.gone(a)) this.mark(a, 'pos', true); else a.dirty = true; } this.log.error({ err: e.message }, 'saving positions failed'); },
       () => { for (const a of list) this.mark(a, 'pos', false); });
   }
   /* retry the writes that failed for characters no longer in the world */
   private retryUnsaved(only?: string) {
+    if (!only) for (const r of this.world.npcs.waitingRealms()) void this.npcWrite(r);
     for (const u of [...this.unsaved.values()]) {
       if (only && u.a.characterId !== only) continue;
       if (u.items) void this.saveItems(u.a);
@@ -1043,7 +1081,7 @@ export class Gateway implements PageWorld, GuideWorld {
       return;
     }
     if (m.type === 'hotbar') {   // MP-05-03b: the hotbar is kept with the character (saved with its position)
-      const why = this.world.setHotbar(c.characterId, m.p.slots as any);
+      const why = this.world.setHotbar(c.characterId, m.p.slots as any, m.p.locks as any);
       if (why) { this.world.metrics.reject('refused:hotbar'); this.send(c, 'combat', { k: 'refused', what: 'hotbar', reason: why }, m.id, true); }
       return;
     }
@@ -1141,6 +1179,7 @@ export class Gateway implements PageWorld, GuideWorld {
     this.world.bannerAddress(characterId, c.ip);   // BW-05: the anti-farm address rule (hashed; never kept in the clear)
     const t = this.world.terrain!;
     if (actor.hotbar) ch.hotbar = actor.hotbar;
+    if (actor.locks) (ch as any).statLocks = { ...actor.locks };
     if (!actor.ignores) actor.ignores = cleanIgnores((ch as any).ignores, characterId);   // MP-08a: the saved list; back in the world: the live one
     (ch as any).ignores = actor.ignores;
     delete (ch as any).law;   // the PvP law: counts are the server's; the page hears its notoriety (you.noto), never the numbers

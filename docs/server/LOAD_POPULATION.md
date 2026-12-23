@@ -204,8 +204,8 @@ A failing run still writes its report and exits 1. Each can be set by flag or en
 | bots connected at the end | every bot that is not a churner (churners are judged by their own login errors) | — |
 | database errors in a window | 0 | `--max-db-errors` / `MAX_DB_ERRORS` |
 | world clock over a window | 19.5 ticks a second | `--min-tick-rate` / `MIN_TICK_RATE` |
-| tick average (2-minute window), at the end and at every sample after the first | 15 ms | `--max-avg-ms` / `MAX_AVG_STEP_MS` |
-| tick p99, at the end and at every sample after the first | 40 ms | `--max-p99-ms` / `MAX_P99_STEP_MS` |
+| tick average (2-minute window): the mean of every sample after the first, and each sample on its own | 15 ms | `--max-avg-ms` / `MAX_AVG_STEP_MS` |
+| tick p99: the mean of every sample after the first, and each sample on its own (the report counts the samples over) | 40 ms | `--max-p99-ms` / `MAX_P99_STEP_MS` |
 | ticks over the 50 ms budget | 1 % | `--max-overrun-share` |
 | command latency p99 (receipt to handled), at the end and at every sample after the first | 250 ms | `--max-cmd-p99-ms` |
 | a confirmed-value command answered `saved` (receipt to after its commit), largest new in the window | 15 s | `--max-ack-ms` / `MAX_ACK_MS` |
@@ -215,7 +215,7 @@ A failing run still writes its report and exits 1. Each can be set by flag or en
 | soak ≥ 1 h: heap growth over the second half (least squares) | 64 MB an hour | `--max-rss-growth-mb-per-hour` |
 | soak ≥ 1 h: tick average, last quarter over first quarter | 1.5× | `--max-tick-drift` |
 
-The tick defaults are MP-03-01's acceptance (average under 15 ms, p99 under 40 ms).
+The tick defaults are MP-03-01's acceptance (average under 15 ms, p99 under 40 ms). Before 12-23 the report's `tick.avgMs` / `p99Ms` were the last sample's 2-minute window only; they are now the mean over the window's samples, the last sample is `lastAvgMs` / `lastP99Ms`, and `systemsMsPerTick` is the mean over the samples too.
 
 The verdict fails closed (QA audit 2026-12-17, `docs/qa/2026-12-17-load-verdict-audit.md` LV01–LV09): a window whose telemetry is
 missing, whose server counters go back (a restart), that handled no commands or in which the bots did nothing that counts as play

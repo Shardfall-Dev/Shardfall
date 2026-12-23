@@ -385,6 +385,10 @@ function annPopulate(npc) {
   npc('packet', 'Captain Bram, Vespar packet', 49.5, 288.6);                        // the starter Quay's boat to Vespar (and back)
   if (typeof MG !== 'undefined') { SHOPS.reagents = Object.keys(MG.REAGENTS); if (!SHOPS.mage.includes('spellbook')) SHOPS.mage.push('spellbook', 'rune', ...MG.SPELLS.filter(s => s.circle <= 4).map(s => s.scroll)); }
   SHOPS.reagents = SHOPS.reagents.filter(id => SF.ITEMS[id] && SF.PRICES[id] !== undefined); SHOPS.mage = SHOPS.mage.filter(id => SF.ITEMS[id] && SF.PRICES[id] !== undefined);
+  annGateUi();
+}
+/* the moongate picker's page and buttons; online calls it too (src/online.js owEnter), where the game's own people are never placed */
+function annGateUi() {
   Object.assign(PANELS, { mgpick: annGatePanel });
   Object.assign(ACT, { mgto: d => annGateTo(+d.i), mgcancel: () => { MGPICK = null; closePanel(); snd('ui.close'); } });
 }

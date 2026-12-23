@@ -1,0 +1,31 @@
+'use strict';
+/* Online, the page holds every button it does not know (src/online.js, the capture click filter). Twice a working button was
+   lost that way: no recipe could be opened online because a merge dropped the line for OW_CRAFT_UI, and the attribute locks were
+   never on any list. This reads the source: every data-a a panel can draw is named in online.js, or listed here as offline only,
+   and every OW_* list is really used by something. */
+const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path');
+const SRC = path.join(__dirname, '..', 'src'), online = fs.readFileSync(path.join(SRC, 'online.js'), 'utf8');
+const OFFLINE_ONLY = new Set([
+  'allycmd',                                        // the hired companion
+  'qpay', 'gqpay',                                  // rewards kept back for lack of room: online the server hands them over itself
+  'pool',                                           // the old saves' skill reform
+  'savenow', 'wipe', 'wipe2',                       // the save on this device
+  'hobuy', 'hodemolish', 'hodown', 'honame', 'hopay', 'hoprepay', 'horelease', 'hosell', 'hosignback', 'hostore',   // houses offline (src/housing-offline.js); online src/housing-ui.js
+]);
+test('every panel button is known online or offline only on purpose', () => {
+  const held = [];
+  for (const f of fs.readdirSync(SRC)) {
+    if (!f.endsWith('.js') || f === 'online.js' || /-art|^assets/.test(f)) continue;
+    for (const m of fs.readFileSync(path.join(SRC, f), 'utf8').matchAll(/(?:\bbtn\(|data-a=)\\?["']([a-z][A-Za-z0-9]*)["']/g))
+      if (!OFFLINE_ONLY.has(m[1]) && !online.includes(`'${m[1]}'`)) held.push(`${m[1]} (${f})`);
+  }
+  assert.deepStrictEqual([...new Set(held)], [], 'the online click filter holds these buttons');
+});
+test('every online action list is used', () => {
+  const names = [...online.matchAll(/^const (OW_[A-Z_]+) = /gm)].map(m => m[1]); assert.ok(names.includes('OW_CRAFT_UI'));
+  assert.deepStrictEqual(names.filter(n => online.match(new RegExp(`\\b${n}\\b`, 'g')).length < 2), []);
+});
+test('a server restart is not the end of the connection: no Disconnected window over the running game', () => {
+  const kicked = online.split('\n').find(l => l.includes("m.type === 'kicked'")); assert.ok(kicked);
+  assert.match(kicked, /'server_restart'\) \{ L\.stop = false; L\.status = 'reconnecting';/);
+});
