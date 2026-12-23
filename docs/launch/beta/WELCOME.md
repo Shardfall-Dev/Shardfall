@@ -7,7 +7,8 @@ You are one of the first people in the shared world. Things will break. Telling 
 
 **Know before you start**
 
-- This is a test realm. **Characters, items and houses will be wiped before launch.** It may restart or go down.
+- This is a test realm for people **16 or older**, played in evening sessions we announce ahead.
+- **Characters, items and houses will be wiped before launch.** The server may restart or go down.
 - You start in **Abeerdoom**, the capital. Present yourself to Lord Scottish, then talk to people: gold marks mean quests.
 - **Full loot.** When you die, your body keeps what you carried and anyone may take it. Healers and shrines raise you.
 - **Greenhand:** for your account's first 5 hours of play you keep your belongings and other players cannot harm or rob you.

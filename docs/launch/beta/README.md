@@ -9,6 +9,17 @@ needs the owner's yes. The repository is public: keep testers' names and e-mail 
 | [TEST_FIRST.md](TEST_FIRST.md) | what testers should try first |
 | [BUG_REPORTS.md](BUG_REPORTS.md) | the Discord template, the GitHub form and how reports are read |
 
+## Decided (owner, 2026-12-23)
+
+- **First wave:** 5 to 10 people the owner knows.
+- **Age:** testers are 16 or older.
+- **When:** announced evening sessions.
+- **Wipe:** beta characters are wiped before launch.
+- **Server:** the bigger test machine (performance-1x, about $0.05 an hour) while a session is on.
+
+Suggested and not yet confirmed: a Discord role **Closed beta** that the owner hands out, because anyone can give themselves
+`Playtester` when joining. Nothing on Discord has been changed.
+
 ## How a tester gets in (no code needed)
 
 The game server has no invite list of its own. Anyone who can reach the realm and sees **Create an account** can register
@@ -34,7 +45,8 @@ To remove a tester, ban or suspend them in the in-game GM panel ([SANCTIONS.md](
 
 Invite message (draft):
 
-> You're in the Anniabreen Online closed test.
+> You're in the Anniabreen Online closed test. It is for people 16 or older, in evening sessions we announce ahead.
+> We use your e-mail address only to sign you in.
 > 1. Open https://test.anniabreen.com and press **Play Online**.
 > 2. Press **Forgot your password?**, enter this e-mail address, and open the link we mail you **in the same browser**, within
 >    an hour. Set your password (10 characters or more).
@@ -54,9 +66,10 @@ Needed to start:
 - [ ] Sign-ups closed (above), and the sign-in walk-through done once, including the password mail.
 - [ ] A Game Master account working on the test realm, with its authenticator code, so help pages are read and a griefer can
       be removed ([GAME_MASTER.md](../../server/GAME_MASTER.md)). Not checked: whether it is already set up there.
-- [ ] Machine size chosen. `server/deploy/fly.staging.toml` asks for a shared 512 MB machine. The load tests that passed ran
-      on a dedicated (performance) one; a shared one has not been certified for players.
-- [ ] A wipe policy said out loud to testers.
+- [ ] Before each session: Actions → **Staging machine size** → `performance-1x 2048`; afterwards back to
+      `shared-cpu-1x 512`. A **Deploy server** run also puts the small size back, so deploy first, then resize. Resizing
+      restarts the machine: do it before testers arrive.
+- [ ] Testers told that characters are wiped before launch.
 
 The [release gates](../RELEASE_GATES.md) also ask a closed beta for the Cloudflare shield with origin lock, off-site backups
 and published community rules (drafts in PR #820). Starting without them is the owner's call, recorded in
