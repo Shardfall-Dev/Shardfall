@@ -77,7 +77,7 @@ end walls. Props are anchored at their foot, trees at the trunk.
 
 ## Camp kit (camp-v1)
 
-Props for the random camps in the wilds, built by `camp_kit.py` (no textures, no Ludo). `_x` pieces open or run toward +x (south-east on screen), `_y` toward +y.
+Props for the random camps in the wilds, built by `camp_kit.py` (no textures, no Ludo). `_x` pieces open or run toward +x (south-east on screen), `_y` toward +y. The `cr_*` pieces are for the cart robbery scene; kind `decal` (ruts, boot prints) is see-through ground paint with no outline or shadow, so draw it under whoever stands on it.
 
 ```sh
 blender -b -P tools/envkit/kit_blender.py -- --kit camp-v1 --out <absolute path>/work/envkit/camp-v1/raw --samples 32

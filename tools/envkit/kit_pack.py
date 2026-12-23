@@ -76,7 +76,8 @@ CP_COL = {'cp_tent_x': [[-1.2, -0.9, 1.2, 0.9]], 'cp_tent_y': [[-0.9, -1.2, 0.9,
           'cp_fire': [[-0.45, -0.45, 0.45, 0.45]], 'cp_cookpot': [[-0.3, -0.3, 0.3, 0.3]], 'cp_lookout': [[-0.65, -0.65, 0.65, 0.65]], 'cp_tent_hide': [[-0.95, -0.95, 0.95, 0.95]],
           'cp_hut_reed': [[-0.85, -0.85, 0.85, 0.85]], 'cp_totem': [[-0.2, -0.2, 0.2, 0.2]], 'cp_stakes_x': [[-1.0, -0.1, 1.0, 0.25]], 'cp_stakes_y': [[-0.1, -1.0, 0.25, 1.0]],
           'cp_dryrack': [[-1.05, -0.25, 1.05, 0.25]], 'cp_logseat': [[-0.75, -0.2, 0.75, 0.2]], 'cp_crate_broken': [[-0.36, -0.36, 0.36, 0.36]]}
-KEEP_PREFIX = ('hd_', 'kp_', 'gm_', 'sr_', 'wh_', 'sb_', 'cp_')
+CP_COL.update({'cr_cart_wreck_x': [[-0.9, -0.65, 0.9, 0.65]], 'cr_cart_wreck_y': [[-0.65, -0.9, 0.65, 0.9]]})
+KEEP_PREFIX = ('hd_', 'kp_', 'gm_', 'sr_', 'wh_', 'sb_', 'cp_', 'cr_')
 
 def keep_connected(body, shadow):
     """drop shadow pixels that do not touch the object (stray shadow-catcher specks at canvas corners)"""
@@ -113,6 +114,7 @@ def pixelate(pid, im, kind):
     pal = src.quantize(colors=36 if kind == 'wall' else 30, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert('RGB')
     q = np.asarray(pal)
     out[body, :3] = q[body]; out[body, 3] = 255
+    if kind == 'decal': out[body, 3] = 185   # paint on the ground: see-through, so grass, road and snow show under it
     if kind in ('prop', 'tree', 'hang'):
         shadow = (~body) & (A > 0.12) & (kind != 'hang')   # hang: a light hung from the ceiling casts no ground shadow
         if pid.startswith(KEEP_PREFIX): shadow = keep_connected(body, shadow)

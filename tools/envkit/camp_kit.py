@@ -35,6 +35,12 @@ def kit(g):
     add('cp_logseat', logseat, 100, 70, 50, 38)
     add('cp_tent_fallen', tent_fallen, 200, 120, 100, 62)
     add('cp_crate_broken', crate_broken, 110, 90, 55, 50)
+    # the cart robbery: a wreck, a lost wheel, and paint on the ground (kind 'decal': see-through, no outline, no shadow)
+    add('cr_wheel_flat', wheel_flat, 90, 70, 45, 36)
+    for d in 'xy':
+        add(f'cr_cart_wreck_{d}', lambda d=d: cart_wreck(d), 220, 170, 110, 105)
+        K[f'cr_ruts_{d}'] = (lambda d=d: ruts(d), 150, 90, 75, 45, 'decal')
+        K[f'cr_bootprints_{d}'] = (lambda d=d: bootprints(d), 110, 70, 55, 35, 'decal')
     return K
 
 
@@ -511,3 +517,106 @@ def crate_broken():
         stick((x, y, 0.02), (x + math.cos(a) * .1, y + math.sin(a) * .1, 0.025), 0.012, col('#c49a62', rnd))
     for _ in range(22):
         blob(rnd.uniform(-.1, .45), rnd.uniform(0, .45), 0.025, 0.025, col('#b59a52', rnd), rnd=rnd, sub=1, squash=0.6)
+
+
+def wheel(c, e1, e2, r, rnd, spokes=10, missing=()):
+    """a cart wheel about centre c in the plane of the unit vectors e1, e2"""
+    def pt(a, k=1.0):
+        return tuple(c[i] + (math.cos(a) * e1[i] + math.sin(a) * e2[i]) * r * k for i in range(3))
+    n = 16
+    for i in range(n):
+        if i in missing:
+            continue
+        a, b = math.tau * i / n, math.tau * (i + 1) / n
+        stick(pt(a), pt(b), 0.05, col(WOOD, rnd))
+        stick(pt(a, 1.11), pt(b, 1.11), 0.022, col(IRON))
+    for i in range(spokes):
+        a = math.tau * i / spokes + 0.2
+        stick(c, pt(a, 0.96 if int(a / math.tau * n) % n not in missing else 0.6), 0.026, col(WOODL, rnd))
+    blob(*c, 0.09, col(WOODD, rnd), sub=2, jitter=0.02)
+
+
+def wheel_flat():
+    rnd = random.Random(241)
+    wheel((0, 0, 0.07), (1, 0, 0), (0, 1, 0), 0.43, rnd, missing=(2, 3))
+    plank((0.34, 0.38, 0.02), (0.62, 0.22, 0.02), 0.06, col(WOOD, rnd))
+    for _ in range(9):
+        x, y, a = rnd.uniform(.1, .6), rnd.uniform(.2, .55), rnd.uniform(0, math.tau)
+        stick((x, y, 0.02), (x + math.cos(a) * .09, y + math.sin(a) * .09, 0.025), 0.012, col('#c49a62', rnd))
+
+
+def cart_wreck(d):
+    rnd = random.Random(251 if d == 'x' else 252)
+    P = axis(d)
+    th = math.radians(27)
+
+    def T(a, u, z):
+        """the bed rolled about its sound side, so the side that lost its wheel rests on the ground"""
+        du, dz = u + 0.45, z - 0.55
+        return P(a, -0.45 + du * math.cos(th) + dz * math.sin(th), 0.55 - du * math.sin(th) + dz * math.cos(th))
+
+    def board(a0, a1, u0, u1, z, c):
+        vs = [T(a0, u0, z), T(a1, u0, z), T(a1, u1, z), T(a0, u1, z)]
+        mesh(vs, [(0, 1, 2, 3)], c)
+
+    for i in range(6):
+        u = -0.45 + i * 0.15
+        board(-0.82 + rnd.uniform(-.02, .05), 0.82 - (0.35 if i == 5 else 0), u + 0.008, u + 0.142, 0.55, col(rnd.choice([WOOD, WOODL]), rnd))
+    for u in (-0.45, 0.45):
+        stick(T(-0.84, u, 0.52), T(0.84, u, 0.52), 0.05, col(WOODD, rnd))
+    for a in (-0.82, -0.05, 0.8):                      # the sound side and its stakes
+        stick(T(a, -0.47, 0.5), T(a, -0.47, 0.93), 0.04, col(WOODD, rnd))
+    for z in (0.66, 0.83):
+        mesh([T(-0.84, -0.47, z), T(0.82, -0.47, z), T(0.82, -0.47, z + 0.13), T(-0.84, -0.47, z + 0.13)], [(0, 1, 2, 3)], col(rnd.choice([WOOD, WOODL]), rnd))
+    mesh([T(-0.83, -0.45, 0.57), T(-0.83, 0.45, 0.57), T(-0.83, 0.45, 0.72), T(-0.83, 0.1, 0.86), T(-0.83, -0.45, 0.9)], [(0, 1, 2, 3, 4)], col(WOOD, rnd))
+    stick(T(-0.5, 0.47, 0.5), T(-0.5, 0.47, 0.78), 0.036, col(WOODD, rnd), 0.012)     # snapped stake
+    wheel(P(-0.12, -0.6, 0.47), (1, 0, 0) if d == 'x' else (0, 1, 0), (0, 0, 1), 0.42, rnd)
+    stick(P(-0.12, -0.66, 0.47), P(-0.12, -0.4, 0.46), 0.045, col(IRON))
+    stick(T(-0.12, 0.4, 0.46), T(-0.12, 0.64, 0.46), 0.045, col(IRON))                # the bare axle
+    for u in (-0.32, 0.26):                            # shafts dropped to the road
+        stick(T(0.78, u, 0.52), P(1.62, u + 0.04, 0.05), 0.045, col(WOOD, rnd), 0.035)
+    # what spilled out
+    for a, u, r in ((0.05, 0.72, 0.17), (0.38, 0.88, 0.14)):
+        blob(*P(a, u, r * 0.6), r, col('#9d8a62', rnd), mat=cloth(), rnd=rnd, sub=2, squash=0.65, jitter=0.1)
+        blob(*P(a + r * 0.9, u, r * 0.7), r * 0.3, col(ROPE, rnd), sub=1)
+    plank(P(-0.7, 0.78, 0.03), P(0.0, 0.98, 0.02), 0.12, col(WOODL, rnd))
+    plank(P(-0.82, 0.55, 0.05), P(-0.38, 0.92, 0.03), 0.11, col(WOOD, rnd))
+    for _ in range(30):
+        blob(*P(rnd.uniform(0.1, 0.7), rnd.uniform(0.45, 0.85), 0.02), 0.022, col('#c9a95a', rnd), rnd=rnd, sub=1, squash=0.6)
+
+
+def dab(x, y, rx, ry, ang, c, z=0.004):
+    n = 10
+    ca, sa = math.cos(ang), math.sin(ang)
+    vs = [(x + math.cos(i / n * math.tau) * rx * ca - math.sin(i / n * math.tau) * ry * sa,
+           y + math.cos(i / n * math.tau) * rx * sa + math.sin(i / n * math.tau) * ry * ca, z) for i in range(n)]
+    mesh(vs, [tuple(range(n))], c)
+
+
+def ruts(d):
+    rnd = random.Random(261 if d == 'x' else 262)
+    P = axis(d)
+    ang = 0.0 if d == 'x' else math.pi / 2
+    for side in (-0.55, 0.55):
+        for i in range(44):
+            a = -1.0 + i * 2.0 / 43
+            if (i < 3 or i > 40) and rnd.random() < 0.4:
+                continue
+            x, y, _ = P(a, side + rnd.uniform(-.018, .018), 0)
+            dab(x, y, rnd.uniform(.07, .11), rnd.uniform(.09, .125), ang, col(rnd.choice(['#4a3620', '#3f2e1b', '#57422a']), rnd))
+        for _ in range(16):
+            x, y, _z = P(rnd.uniform(-.95, .95), side + rnd.choice([-1, 1]) * rnd.uniform(.12, .19), 0)
+            dab(x, y, rnd.uniform(.035, .065), rnd.uniform(.03, .05), rnd.uniform(0, 3), col('#8a6c45', rnd))
+
+
+def bootprints(d):
+    rnd = random.Random(271 if d == 'x' else 272)
+    P = axis(d)
+    head = 0.0 if d == 'x' else math.pi / 2
+    for i, a in enumerate((-0.68, -0.23, 0.22, 0.67)):
+        side = -0.13 if i % 2 else 0.13
+        turn = head + rnd.uniform(-.12, .12)
+        c = col('#35261a', rnd)
+        for off, rx, ry in ((0.07, 0.16, 0.105), (-0.15, 0.085, 0.085)):     # sole ahead, heel behind
+            x, y, _ = P(a + off, side, 0)
+            dab(x, y, rx, ry, turn, c)
