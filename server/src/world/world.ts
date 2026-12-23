@@ -249,7 +249,7 @@ interface CommandSnapshot {
   settling: Map<string, { by: string; at: number }>; taken: Map<number, Taken>; drops: number[]; hadDrops: boolean; ledger: ReturnType<Ledger['mark']> | null;
   docking: Map<string, { by: string; at: number; r: Remains }>;   // UOR-6
 }
-export interface CreatureOpts { data: PopulationData; sim: SimApi; clock: Clock; seed?: number }
+export interface CreatureOpts { data: PopulationData; sim: SimApi; clock: Clock; seed?: number; busyRespawn?: boolean }
 
 /* STILL_MARGIN (ground piles, 2026-12-19): a body that never moves (a pile, a corpse; not a ship) leaves a viewer only this far past
    the view radius, not LEAVE_MARGIN: a walker going to and fro at the edge of a square of piles was told each of them again and again.
@@ -765,7 +765,7 @@ export class World {
   population(realmId: string, fill = true): Population | null {
     if (!this.creatureOpts || !this.terrain) return null;
     let p = this.populations.get(realmId);
-    if (!p) { const o = this.creatureOpts; p = new Population(realmId, Object.assign({}, this.terrain, { world: this.worldOf(realmId) }), o.data, o.sim, o.clock, this.host, o.seed); this.populations.set(realmId, p); if (fill) p.fill(); this.stats.creatures = this.creatureCount(); }
+    if (!p) { const o = this.creatureOpts; p = new Population(realmId, Object.assign({}, this.terrain, { world: this.worldOf(realmId) }), o.data, o.sim, o.clock, this.host, o.seed, o.busyRespawn); this.populations.set(realmId, p); if (fill) p.fill(); this.stats.creatures = this.creatureCount(); }
     return p;
   }
   /* Server Living World: a realm is made when the server boots, not by its first character. fill false leaves the population
