@@ -12565,6 +12565,27 @@
    ]
   },
   {
+   "id": "bless_deed",
+   "n": "Clothing bless deed",
+   "cat": "deed",
+   "stack": false,
+   "kg": 0.1,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
    "id": "draught_lesser",
    "n": "Lesser healing draught",
    "cat": "potion",

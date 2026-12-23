@@ -117,7 +117,7 @@ W.make = o => SF.newItem('work_order', 1, { wo: { v: 1, c: o.c, k: o.k, set: o.s
 { const base = SF.itemName; SF.itemName = it => { if (!it || it.id !== 'work_order') return base(it); const o = W.read(it); return o ? W.title(o) + ` (${W.made(o)}/${W.need(o)})` : 'Work order (spoilt)'; }; }
 
 /* does a piece fit an order's line? made by a crafter, at full condition, of the asked quality and material, plain */
-W.fits = (o, l, it) => !!it && it.id === l.i && it.qty === 1 && it.origin === 'crafted' && !it.starter && !it.magic && !it.charm && !it.ench
+W.fits = (o, l, it) => !!it && it.id === l.i && it.qty === 1 && it.origin === 'crafted' && !it.starter && !it.magic && !it.charm && !it.blessed && !it.ench
   && (it.cond === undefined || it.cond >= (it.maxc === undefined ? 100 : it.maxc)) && (!o.x || it.quality === 'exceptional') && (!o.m || SF.matOf(it) === o.m);
 /* what may be handed in from a container now: [{ it, l }] */
 W.fitting = (o, c) => { const out = [], left = new Map(o.lines.map(l => [l.i, o.q - l.h]));

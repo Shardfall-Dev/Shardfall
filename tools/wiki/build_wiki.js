@@ -277,7 +277,7 @@ ${table(['Item', 'Effect', 'Repeat delay'], Object.values(SF.CONSUMABLES).map(c 
 <h2>Spells in battle</h2>
 <p>A spell is prepared, held, then released at a target. Taking a hit while preparing can break it. You can prepare a spell ahead of time (<b>precasting</b>) and hold it, so it fires the moment you choose. Right now a prepared spell is held for ${MAGERY.HOLD} seconds.</p>
 <h2>Death</h2>
-<p>When you die you become a ghost and your belongings stay on your body. Walk to a healer or shrine to return, then reclaim your body: when you take your things from it, what you were wearing goes back on by itself, except pieces that were stolen or that you have replaced since. Anyone may loot a body (full loot); see the law below for when that is a crime.</p>
+<p>When you die you become a ghost and your belongings stay on your body. Walk to a healer or shrine to return, then reclaim your body: when you take your things from it, what you were wearing goes back on by itself, except pieces that were stolen or that you have replaced since. Clothes blessed with a <a href="rare-finds.html#bless">bless deed</a> never leave you. Anyone may loot a body (full loot); see the law below for when that is a crime.</p>
 <h2>Greenhand: your first hours</h2>
 <p>A new player is a <b>Greenhand</b> for their first 5 hours of play, shown by a green name and the tag (Greenhand). The realm protects a Greenhand:</p>
 <ul><li>Creatures that would attack on sight leave you be, unless you strike them first. Your journal tells you when one holds back, so you learn which ones are dangerous.</li>
@@ -500,7 +500,13 @@ add('housing', 'Housing', `
 ${D.ON ? '' : `<p>${soon()} The finds on this page are built but not in play yet, so nothing drops them today and the details may change. The rares you can find now are on <a href="housing.html#rares">Housing</a>.</p>`}
 <h2>The three tiers${S}</h2>
 <p>A find is <b>rare</b>, <b>very rare</b> or <b>ultra rare</b>. Point at it, or tap it, and its name is orange, violet or gold, with the tier written under it. Tougher creatures give better odds, and a dungeon's boss the best of all; an ultra rare never comes from the weakest creatures.</p>
-<p>Every find is for show. It gives no strength, no gold and no better armour: a rare cloak protects exactly as the plain one does. No keeper buys finds, so their price is whatever another player will pay, and they can be looted from your body like anything else you carry.</p>
+<p>Every find but one, the bless deed below, is for show. It gives no strength, no gold and no better armour: a rare cloak protects exactly as the plain one does. No keeper buys finds, so their price is whatever another player will pay, and they can be looted from your body like anything else you carry.</p>
+<h2 id="bless">The clothing bless deed${S}</h2>
+<p>A <b>very rare</b> deed that you use on one piece of clothing. Tap the deed, press <b>Bless clothing…</b> and choose the piece, carried or worn. The deed is used up, and from then on the piece is <b>blessed</b>: it stays with you when you die, and no thief can take it. Its name says so.</p>
+<ul><li>It works on shirts, trousers, robes, cloaks, capes, tabards, cloth caps, cloth gloves, shoes, boots and belts, in rare colours too, and on named cloaks. It does not work on armour, weapons, jewellery or clothes that hold a spell.</li>
+<li>You can trade the deed, and you can trade a blessed piece: it stays blessed for its new owner. A piece you drop on the ground is anyone's.</li>
+<li>The deed itself is <b>not</b> blessed. Until you use it, it can be looted and stolen.</li>
+<li>It comes from strong creatures, deep chests and dug treasures, from bandits and footpads, and from the Crimson Tithe.</li></ul>
 <h2>Who can find one${S}</h2>
 <ul><li>The kill must be yours or your pet's. Creatures that fall to guards or to each other hold no finds.</li>
 <li>While you are a <b>Greenhand</b> you find plain rares only.</li>
