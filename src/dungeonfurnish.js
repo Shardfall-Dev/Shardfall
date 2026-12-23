@@ -9,24 +9,26 @@
    ?dungeons=old leaves the halls as they were. */
 const DUNF = { on: !/[?&]dungeons=old/.test(location.search), lv: {}, n: 0 };
 /* what each dungeon has. wall: [name, tiles wide, metres high, metres deep, weight on each level (the last one repeats), light radius]
-   floor: [name, weight on each level]; run: a carpet down some halls; seal: the picture in the middle of the boss's hall */
+   floor: [name, weight on each level]; run: a carpet down some halls; seal: the picture in the middle of the boss's hall;
+   land: the dungeon's one great piece [name, tiles wide, metres high, metres deep, light radius], on the far wall of the boss's hall
+   (Hollowdeep has none: nothing is added to its drawing) */
 const DUNF_KIT = {
-  bell: { hero: ['organ', 'window', 'saint'], run: 'run', seal: 'mosaic', runs: [0, .6, .5],
+  bell: { hero: ['organ', 'window', 'saint'], run: 'run', seal: 'mosaic', runs: [0, .6, .5], land: ['great', 3.4, 3.4, 1.7, 3.2],
     wall: [['window', 1.5, 2.3, .3, [1, 4, 4], 2], ['organ', 2.2, 2.2, .95, [0, 1, 1]], ['saint', 1.2, 2.1, .45, [1, 3, 3]], ['votive', 1.5, 1.2, .6, [2, 3, 3], 2.2], ['boat', 2.8, 1, 1.1, [3, 1, 1]], ['hymns', 1.3, 1.6, .6, [1, 3, 2]], ['cargo', 1.9, 1.1, .75, [5, 1, 1]], ['font', 1.1, 1, 1, [1, 2, 1]]],
     floor: [['glass', [1, 4, 4]], ['books', [1, 4, 2]], ['boards', [4, 2, 2]], ['star', [3, 3, 3]], ['pool', [4, 4, 5]]] },
-  liarskeep: { hero: ['hearth', 'harpsi'], run: 'run', seal: 'mask', runs: [.6, .5, .7],
+  liarskeep: { hero: ['hearth', 'harpsi'], run: 'run', seal: 'mask', runs: [.6, .5, .7], land: ['glass', 3.8, 3.6, .7, 3],
     wall: [['hearth', 2.3, 1.45, .85, [2, 2, 2]], ['harpsi', 2.1, 1.6, 1.1, [2, 1, 2], 1.6], ['clock', .8, 2.3, .5, [3, 3, 3]], ['sofa', 2.2, 1.1, 1.05, [3, 2, 2]], ['portraits', 1.7, 1.1, .4, [3, 4, 4]], ['sheeted', 1.2, 1.2, 1, [2, 3, 3]], ['wardrobe', 1.4, 2, .65, [2, 3, 1]]],
     floor: [['rug', [3, 2, 3]], ['letters', [3, 4, 3]], ['cards', [3, 2, 2]], ['glass', [2, 4, 4]], ['petals', [2, 2, 3]]] },
   hollowdeep: { hero: ['shore', 'bunk'], run: 'run', seal: 'crack', runs: [.8, .7, .4],
     wall: [['shore', 2.2, 1.7, .75, [4, 4, 5], 2], ['bunk', 2.1, 1.5, 1.2, [4, 2, 0]], ['mess', 1.9, 1.1, 1.15, [3, 1, 0], 2], ['sacks', 2, .9, .95, [3, 4, 2]], ['kegs', 1.6, 1.1, .85, [1, 3, 3]], ['board', 1.6, 1.7, .4, [3, 2, 1]]],
     floor: [['tools', [3, 3, 3]], ['gravel', [3, 4, 6]], ['rope', [3, 2, 1]], ['ore', [2, 3, 3]]] },
-  giltmaw: { hero: ['spout', 'relief', 'guard'], run: 'run', seal: 'serpent', runs: [.6, .6, .7],
+  giltmaw: { hero: ['spout', 'relief', 'guard'], run: 'run', seal: 'serpent', runs: [.6, .6, .7], land: ['maw', 3.6, 3.3, 1.7, 3.2],
     wall: [['shelves', 1.8, 1.6, .75, [2, 3, 4]], ['spout', 1.4, 2, 1.1, [1, 2, 2]], ['heap', 2.1, 1.1, 1.1, [1, 3, 5]], ['guard', .9, 2.2, .8, [3, 3, 3]], ['vases', 1.7, 1.1, .85, [4, 3, 2]], ['relief', 2.1, 1.7, .3, [4, 3, 3]]],
     floor: [['coins', [2, 4, 6]], ['trail', [2, 3, 3]], ['skin', [3, 3, 2]], ['plates', [1, 2, 4]], ['sand', [4, 2, 1]]] },
-  sorrowstone: { hero: ['loculi', 'waxwall', 'mourners'], run: 'run', seal: 'eye', runs: [.4, .4, .5, .6],
+  sorrowstone: { hero: ['loculi', 'waxwall', 'mourners'], run: 'run', seal: 'eye', runs: [.4, .4, .5, .6], land: ['weeper', 3.3, 3.4, 1.3, 3.2],
     wall: [['loculi', 2.1, 1.6, .55, [4, 4, 3, 3], 2], ['waxwall', 1.8, .9, .85, [2, 2, 2, 3], 2.6], ['upright', 1.8, 2, .9, [2, 3, 4, 3]], ['urns', 1.6, 1.5, .75, [3, 3, 3, 2]], ['drape', 2, 2, .6, [2, 2, 2, 4], 1.8], ['mourners', 1.7, 1.6, .65, [3, 2, 2, 3], 1.8]],
     floor: [['ledger', [4, 4, 3, 2]], ['petals', [4, 3, 2, 3]], ['bones', [1, 3, 4, 4]], ['wax', [2, 2, 2, 3]], ['dust', [3, 3, 3, 2]]] },
-  wyrmhold: { hero: ['skull', 'reliquary', 'wing'], run: 'run', seal: 'circle', runs: [.5, .5, .5, .6],
+  wyrmhold: { hero: ['skull', 'reliquary', 'wing'], run: 'run', seal: 'circle', runs: [.5, .5, .5, .6], land: ['furnace', 3.6, 3.5, 1.4, 3.6],
     wall: [['skull', 1.8, 2, 1.6, [1, 1, 2, 2], 1.8], ['spine', 2.6, 1.4, 1.1, [2, 2, 3, 3]], ['nest', 1.9, .8, 1.5, [1, 1, 3, 2]], ['reliquary', 1.6, 2.1, .75, [2, 3, 2, 3], 2], ['scrolls', 1.4, 1.6, .85, [2, 4, 1, 1]], ['arms', 1.7, 1.9, .6, [5, 2, 1, 1]], ['wing', 2.3, 2, .55, [2, 2, 2, 2]]],
     floor: [['claw', [3, 2, 4, 4]], ['scales', [2, 2, 4, 4]], ['ash', [2, 2, 4, 3]], ['bones', [2, 2, 3, 3]], ['wax', [1, 4, 1, 3]]] },
 };
@@ -57,6 +59,8 @@ function dunfLevel(L, K, rooms, depth) {
   const flat = (name, x, y) => { out.floor.push([dunfId(L.dg, 'f_' + name), x, y]); DUNF.n++; };
   rooms.forEach((o, i) => {
     const U = [[], []], had = {}, hero = K.wall.filter(q => K.hero.includes(q[0]) && at(q[4], depth) > 0);
+    // the dungeon's one great piece: the middle of the boss hall's north wall, else its west wall, as near the middle as it fits
+    if (o.boss && K.land && !out.land) { const q = [K.land[0], K.land[1], K.land[2], K.land[3], null, K.land[4]]; for (const n of [true, false]) { const mid = n ? o.x + o.w / 2 : o.y + o.h / 2; for (let k = 0; k < 15 && !out.land; k++) if (wall(o, q, n, mid + (k % 2 ? 1 : -1) * Math.ceil(k / 2), U[n ? 0 : 1], had)) out.land = out.wall[out.wall.length - 1]; } }
     // the hall's best piece in the middle of its north wall, or as near the middle as it fits
     if (i && hero.length) { const q = hero[Math.floor(r() * hero.length)]; for (let k = 0; k < 9; k++) if (wall(o, q, true, o.x + o.w / 2 + (k % 2 ? 1 : -1) * Math.ceil(k / 2), U[0], had)) break; }
     for (const n of [true, false]) { const len = n ? o.w : o.h, want = Math.round(len / 3.2); for (let k = 0, made = U[n ? 0 : 1].length; k < 26 && made < want; k++) if (wall(o, pick(K.wall, 4), n, (n ? o.x : o.y) + 1 + r() * (len - 2), U[n ? 0 : 1], had)) made++; }

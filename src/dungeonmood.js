@@ -17,15 +17,15 @@ const DMOOD = (() => {
      fog: [r, g, b, strength, drift x, drift y in px a second]. Some furnishings throw a light of their own (lit). */
   const K = {
     bell: { dark: [[.09, .21, .2], [.045, .17, .19]], edge: [.3, .55], lamp: [176, 232, 150, .05], heart: [70, 255, 196, 7, .8], fog: [150, 206, 190, .5, 7, 2],
-      lit: { window: [84, 190, 255], font: [84, 190, 255] }, drips: 16 },
+      lit: { window: [84, 190, 255], font: [84, 190, 255], great: [60, 255, 196] }, drips: 16 },
     liarskeep: { dark: [[.2, .11, .25], [.16, .055, .23]], edge: [.34, .58], lamp: [255, 170, 122, .09], heart: [196, 84, 255, 7, .8], fog: [150, 120, 190, .2, -3, 1],
-      lit: { harpsi: [196, 120, 255] }, gutter: 1, motes: [26, 235, 220, 255, .5] },
+      lit: { harpsi: [196, 120, 255], glass: [176, 124, 255] }, gutter: 1, motes: [26, 235, 220, 255, .5] },
     hollowdeep: { dark: [[.19, .16, .12], [.13, .12, .1]], edge: [.42, .7], heart: [150, 226, 120, 6.5, .6] },
-    giltmaw: { dark: [[.25, .17, .06], [.27, .145, .03]], edge: [.34, .6], lamp: [255, 190, 64, .07], heart: [255, 196, 48, 7, .8], fog: [214, 168, 76, .24, 4, -1], glints: /_f_(coins|trail|plates|serpent)$/ },
+    giltmaw: { dark: [[.25, .17, .06], [.27, .145, .03]], edge: [.34, .6], lamp: [255, 190, 64, .07], heart: [255, 196, 48, 7, .8], fog: [214, 168, 76, .24, 4, -1], lit: { maw: [255, 150, 40] }, glints: /_f_(coins|trail|plates|serpent)$/ },
     sorrowstone: { dark: [[.1, .14, .27], [.05, .095, .27]], edge: [.32, .6], lamp: [104, 160, 255, .03], heart: [170, 206, 255, 7, .7], fog: [190, 206, 236, .6, -5, 1.5],
-      lit: { waxwall: [255, 184, 100], drape: [150, 202, 255], mourners: [150, 202, 255], loculi: [150, 202, 255] }, sparks: [16, 200, 226, 255, 9, 5.5, 5, .62] },
+      lit: { waxwall: [255, 184, 100], drape: [150, 202, 255], mourners: [150, 202, 255], loculi: [150, 202, 255], weeper: [150, 202, 255] }, sparks: [16, 200, 226, 255, 9, 5.5, 5, .62] },
     wyrmhold: { dark: [[.36, .13, .105], [.4, .07, .05]], edge: [.36, .62], lamp: [255, 98, 36, .17], heart: [255, 34, 18, 8, .95], fog: [190, 40, 20, .15, 2, -5],
-      lit: { skull: [255, 30, 18], reliquary: [255, 60, 30] }, sparks: [56, 255, 124, 44, 34, 3.2, 3.4, 1], beat: 1 },
+      lit: { skull: [255, 30, 18], reliquary: [255, 60, 30], furnace: [255, 96, 30] }, sparks: [56, 255, 124, 44, 34, 3.2, 3.4, 1], beat: 1 },
   };
   const TINT = {}; for (const d in K) { const k = K[d]; if (k.lamp) TINT['dm_' + d] = k.lamp.slice(0, 3); TINT['dm_' + d + '_h'] = k.heart.slice(0, 3); for (const n in k.lit || {}) TINT['dm_' + d + '_' + n] = k.lit[n]; }
   const calmMq = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion:reduce)') : null, calm = () => SETTINGS.fx === 'reduced' || !!(calmMq && calmMq.matches);
