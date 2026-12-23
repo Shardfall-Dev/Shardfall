@@ -54,7 +54,7 @@ const q = (a: Actor, id: string) => a.ch.quests[id];
 const ask = (w: World, a: Actor, k: any, quest: string, act: string) => w.counter(a.characterId, { op: 'quest', at: k.nid, quest, act });
 
 test('the build’s quests are all known here: every step has its rule, every giver keeps a post, the places are in the world', () => {
-  assert.deepEqual(B.D.quests.map(d => d.id), ['BD1', 'BK1', 'BN1', 'BN2', 'BN3', 'BN4', 'BR1', 'BW1', 'CF1', 'CG1', 'CK1', 'CR1', 'DB1', 'DG1', 'DH1', 'DL1', 'DS1', 'DW1', 'ED1', 'ES1', 'FI1', 'FP1', 'FS1', 'FT1', 'GD1', 'HD1', 'HL1', 'HS1', 'HW1', 'HW2', 'HW3', 'LS1', 'LW1', 'M1', 'MG1', 'ML1', 'MO1', 'MO2', 'MO3', 'MY1', 'MY2', 'MY3', 'NB1', 'NT1', 'PT1', 'RD1', 'RP1', 'S1', 'ST1', 'TJ1', 'TM1', 'TM2', 'VD1', 'VS1', 'VS2', 'VS3', 'VS4', 'VY1', 'WM1', 'LQ1']);
+  assert.deepEqual(B.D.quests.map(d => d.id), ['BD1', 'BK1', 'BN1', 'BN2', 'BN3', 'BN4', 'BR1', 'BW1', 'CF1', 'CG1', 'CK1', 'CR1', 'DB1', 'DG1', 'DH1', 'DL1', 'DS1', 'DW1', 'ED1', 'ES1', 'FI1', 'FP1', 'FS1', 'FT1', 'GD1', 'HD1', 'HL1', 'HS1', 'HW1', 'HW2', 'HW3', 'LS1', 'LW1', 'M1', 'MG1', 'ML1', 'MO1', 'MO2', 'MO3', 'MY1', 'MY2', 'MY3', 'NB1', 'NT1', 'PT1', 'RD1', 'RP1', 'S1', 'ST1', 'TJ1', 'TM1', 'TM2', 'VD1', 'VS1', 'VS2', 'VS3', 'VS4', 'VY1', 'WL1', 'WL2', 'WL3', 'WL4', 'WL5', 'WL6C', 'WL6K', 'WL6T', 'WM1', 'LQ1']);
   assert.deepEqual(unknownSteps(B), [], 'a step the server does not know');
   for (const d of B.D.quests) assert.ok(ECO.posts.some(p => p.role === d.npc && p.town === d.town && (!d.giver || p.name.startsWith(d.giver))), d.id + ': its giver keeps a post online');
   assert.deepEqual(questsAt(B, ECO.posts.find(p => p.name.startsWith('Sergeant-at-arms Roderic Hale'))!), ['BW1', 'CG1', 'FT1', 'LW1', 'PT1', 'WM1']);
@@ -601,4 +601,36 @@ test('a healer at their post restores a ghost who walks up, but not a murderer',
   a.s.x = k.s.x + 6; assert.match(w.resurrect('Wisp', 'shrine')!, /shrine or a healer/);
   a.s.x = k.s.x; a.s.y = k.s.y + 1.2; const noto = (w as any).notoOf; (w as any).notoOf = () => 'murderer'; assert.match(w.resurrect('Wisp', 'shrine')!, /murderer/); assert.equal(a.ghost, true);
   (w as any).notoOf = noto; assert.equal(w.resurrect('Wisp', 'shrine'), null); assert.equal(a.ghost, false);
+});
+
+/* The Winter Ledger (game.js GQD WL1..WL6C): chapters in order, and the last is one of three for good (QuestDef.not, game.js gqShut) */
+test('The Winter Ledger: each chapter waits for the one before, and the ending taken shuts the other two for good', () => {
+  const ch: any = rec('swordsmanship'); ch.quests = {};
+  const kill = (mon: string) => questEvent(SF, B, ch, { type: 'kill', mon, practice: null, wskill: 'swordsmanship', ranged: false });
+  const talk = (npc: string) => questEvent(SF, B, ch, { type: 'talk', npc });
+  const done = (id: string) => { const r = claim(SF, B, ch, id); assert.ok(r.ok, id + ': ' + JSON.stringify(r)); assert.equal(ch.quests[id].s, 'done'); return r; };
+  const no = (id: string, why: RegExp) => { const r = accept(SF, B, ch, id, 1); assert.ok(!r.ok && why.test(r.reason), id + ': ' + JSON.stringify(r)); assert.equal(ch.quests[id], undefined); };
+  no('WL2', /Finish The Winter Ledger: A Clerk’s Last Breath first/); no('WL6K', /Finish/);
+  assert.ok(accept(SF, B, ch, 'WL1', 1).ok); talk('Aldous Penwright, West Bank banker'); kill('sentinel'); assert.equal(currentStep(SF, B, ch, 'WL1'), 1); kill('captain'); done('WL1');
+  assert.ok(accept(SF, B, ch, 'WL2', 1).ok); kill('false_king'); talk('Astronomer Iska'); done('WL2');
+  assert.ok(accept(SF, B, ch, 'WL3', 1).ok); kill('earth_elemental'); kill('earth_elemental'); kill('ogre'); assert.equal(ch.quests.WL3.p[0], 2, 'only the hill’s own count'); kill('earth_elemental'); talk('Bess Kettleby, publican'); done('WL3');
+  assert.ok(accept(SF, B, ch, 'WL4', 1).ok); kill('giant_serpent'); kill('gilded_wyrm'); talk('Old Cray, fishmonger'); done('WL4');
+  assert.ok(accept(SF, B, ch, 'WL5', 1).ok); kill('grave_knight'); kill('pale_wraith'); kill('pale_wraith'); talk('Maeve, innkeeper'); done('WL5');
+  /* all three stand open until one is taken */
+  for (const id of ['WL6K', 'WL6T', 'WL6C']) assert.deepEqual(B.byId.get(id)!.not!.slice().sort(), ['WL6K', 'WL6T', 'WL6C'].filter(x => x !== id).sort());
+  assert.ok(accept(SF, B, ch, 'WL6T', 1).ok, 'the charter towns');
+  no('WL6K', /gave your word elsewhere \(The Winter Ledger: Read at the Charter Hall\)/); no('WL6C', /gave your word elsewhere/);
+  talk('Quill, Vespar banker'); talk('Maeve, innkeeper'); kill('tithe_acolyte'); kill('tithe_flayer'); for (let i = 0; i < 3; i++) questEvent(SF, B, ch, { type: 'bandage', kind: 'heal' });
+  const r = done('WL6T'); assert.equal(r.ok && r.gold, 45);
+  no('WL6K', /gave your word elsewhere/); no('WL6C', /gave your word elsewhere/);   // still shut once it is finished
+  /* the other two endings, each on a character of its own */
+  const k: any = rec('swordsmanship'); k.quests = { WL5: { s: 'done', p: [4, 1] } };
+  assert.ok(accept(SF, B, k, 'WL6K', 1).ok); questEvent(SF, B, k, { type: 'talk', npc: 'Chamberlain Aldric Vane' }); for (const m of ['tithe_priest', 'tithe_acolyte', 'tithe_priest']) questEvent(SF, B, k, { type: 'kill', mon: m, practice: null, wskill: 'swordsmanship', ranged: false });
+  const rk = claim(SF, B, k, 'WL6K'); assert.ok(rk.ok && rk.gold === 60, JSON.stringify(rk)); assert.ok(!accept(SF, B, k, 'WL6C', 1).ok);
+  const c: any = rec('healing'); c.quests = { WL5: { s: 'done', p: [4, 1] } };
+  assert.ok(accept(SF, B, c, 'WL6C', 1).ok); for (let i = 0; i < 3; i++) questEvent(SF, B, c, { type: 'hide' }); for (let i = 0; i < 4; i++) questEvent(SF, B, c, { type: 'bandage', kind: 'heal' });
+  const rc = claim(SF, B, c, 'WL6C'); assert.ok(rc.ok && rc.gold === 20, JSON.stringify(rc)); assert.ok(!accept(SF, B, c, 'WL6T', 1).ok);
+  /* the whole story pays a character at most 280 gold, once */
+  const paid = (ids: string[]) => ids.reduce((a2, id) => a2 + B.byId.get(id)!.reward.gold, 0);
+  assert.equal(paid(['WL1', 'WL2', 'WL3', 'WL4', 'WL5', 'WL6K']), 280); assert.ok(paid(['WL6T']) <= 60 && paid(['WL6C']) <= 60);
 });

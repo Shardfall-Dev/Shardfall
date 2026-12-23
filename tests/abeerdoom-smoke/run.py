@@ -602,6 +602,30 @@ with sync_playwright() as p:
   check(not r.get('missing'), 'batch 7: every giver and named person stands where the quests say', r.get('missing'))
   bad = {q: v for q, v in r['t'].items() if v != ['active', 'done', True]}
   check(len(r['t']) == 14 and not bad and r['tithe'], 'batch 7: all 14 road quests are taken, finished and paid (Brackenwold, Moonglen, Vespar, the six dungeons)', bad or r)
+  # 10j. The Winter Ledger: six chapters in order through five towns and six dungeons, taken and paid at each giver by the panel's
+  # own actions; then the choice of three, where the ending taken shuts the other two (their Accept is gone and gqacc refuses)
+  r = run(pg, """P.pack.items.length = 0;
+    const near = n => { const e = npcNamed(n); if (!e) { out.missing = (out.missing || []).concat(n); return null; } tp(e.x, e.y + 1.5); for (let i = 0; i < 40; i++) S.update(.05); tp(e.x, e.y + 1.5); P.talkTo = e; return e; };
+    const Q = S.questEvent, kill = mon => { const m = S.addEnt({ kind: 'mon', type: mon, x: P.x + 1, y: P.y, hp: 1, max: 1, state: 'idle', home: { x: P.x + 1, y: P.y }, sect: 0, ward: 0, purse: 0 }); S.damageMon(m, 999, 'phys', P, { w: { skill: 'swordsmanship' } }); };
+    const talk = n => { const e = near(n); if (e) { S.talk(e); S.closePanel(); } };
+    out.t = {}; out.early = (near('Archivist Venn'), S.ACT.gqacc({ q: 'WL2' }), S.gq('WL2').s);
+    const quest = (q, giver, steps, pay) => { near(giver); S.ACT.gqacc({ q }); const took = S.gq(q).s; steps(); near(giver); const g0 = S.SF.count(P.pack, 'gold'); S.ACT.gqclaim({ q }); out.t[q] = [took, S.gq(q).s, S.SF.count(P.pack, 'gold') - g0 === pay]; };
+    quest('WL1', 'Sister Ilse', () => { talk('Aldous Penwright'); kill('sentinel'); kill('captain'); }, 40);
+    quest('WL2', 'Archivist Venn', () => { kill('mummy'); kill('mummy'); kill('mummy'); for (let i = 0; i < 2000 && !(S.hourOfDay() >= 20); i++) S.skipGT(10); talk('Astronomer Iska'); }, 40);
+    quest('WL3', 'Tollin', () => { kill('hollow_mother'); talk('Bess Kettleby'); }, 45);
+    quest('WL4', 'Quill', () => { kill('giant_serpent'); kill('giant_serpent'); kill('giant_serpent'); talk('Old Cray'); }, 45);
+    quest('WL5', 'Old Rowan', () => { kill('grave_knight'); kill('grave_knight'); talk('Maeve'); }, 50);
+    const html = n => { const e = near(n); S.talk(e); const w = document.querySelector('[data-a=tab][data-t=work]'); if (w) w.click(); const h = document.querySelector('#panel').innerHTML; S.closePanel(); return h; };
+    out.open = ['Aldous Penwright', 'Tollin', 'Sister Ilse'].map(n => /Accept: The Winter Ledger/.test(html(n)));
+    for (let i = 0; i < 2000 && !(S.hourOfDay() >= 10 && S.hourOfDay() < 16); i++) S.skipGT(10);   // the court sits by day
+    quest('WL6K', 'Aldous Penwright', () => { talk('Chamberlain Aldric Vane'); kill('tithe_high'); kill('tithe_acolyte'); }, 60);
+    out.shut = ['Tollin', 'Sister Ilse'].map(n => { const h = html(n); return /gave your word elsewhere/.test(h) && !/Accept: The Winter Ledger/.test(h); });
+    near('Tollin'); S.ACT.gqacc({ q: 'WL6T' }); near('Sister Ilse'); S.ACT.gqacc({ q: 'WL6C' }); out.other = [S.gq('WL6T').s, S.gq('WL6C').s];
+    out.mons = ['sentinel', 'captain', 'bellkeeper', 'mummy', 'false_king', 'earth_elemental', 'hollow_mother', 'giant_serpent', 'gilded_wyrm', 'pale_wraith', 'grave_knight', 'sorrow_lich', 'tithe_acolyte', 'tithe_flayer', 'tithe_priest', 'tithe_high', 'archdaemon'].filter(k => !S.MON[k]);""")
+  check(not r.get('missing') and not r['mons'], 'The Winter Ledger: every giver, every named person and every creature it counts is in the world', [r.get('missing'), r['mons']])
+  bad = {q: v for q, v in r['t'].items() if v != ['active', 'done', True]}
+  check(r['early'] == 'none' and len(r['t']) == 6 and not bad, 'The Winter Ledger: a chapter waits for the one before; all six are taken, finished and paid', [r['early'], bad or r['t']])
+  check(r['open'] == [True, True, True] and r['shut'] == [True, True] and r['other'] == ['none', 'none'], 'The Winter Ledger: three endings are offered; the one taken shuts the other two for good', [r['open'], r['shut'], r['other']])
   # 11. drawing cost: Exchange Square against Mynoc's Charter Square (same viewport)
   r = pg.evaluate("""() => { const S = __SF, t = (x, y) => { S.P.x = x; S.P.y = y; S.update(.05); for (let i = 0; i < 5; i++) S.render(); /* best of five bursts: a shared CI runner stalls now and then, and the fastest burst is the real draw cost */ let best = 1e9; for (let k = 0; k < 5; k++) { const t0 = performance.now(); for (let i = 0; i < 20; i++) S.render(); best = Math.min(best, (performance.now() - t0) / 20); } return best; };
     const [mx, my] = S.annWarp(546.5, 306.5); return { square: t(414.5, 1047.5), castle: t(340.5, 990.5), docks: t(400.5, 1116.5), mynoc: t(mx, my) }; }""")
