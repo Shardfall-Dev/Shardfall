@@ -13,7 +13,7 @@
    the light over a won standard or a finished quest 2. At most MAX at once. ?fx=old draws none of it. */
 const WFX = (() => {
   const L = [], MAX = 26, FAR = 17, A = typeof PXART !== 'undefined' ? PXART : {};
-  let seed = 0x51f15e, S = null, P0 = null, sv = { t: -9, x: 0, y: 0, shore: [], trees: [], fount: [], wrecks: [] }, workT = 0, taskT = null, strike = -1, stairAt, rareT = 0, cast = null;
+  let seed = 0x51f15e, S = null, P0 = null, sv = { t: -9, x: 0, y: 0, trees: [], fount: [], wrecks: [] }, workT = 0, taskT = null, strike = -1, stairAt, rareT = 0, cast = null;
   const rn = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296), pick1 = a => a[Math.floor(rn() * a.length)];
   const hs = (a, b, c) => { let h = (a * 374761393 + b * 668265263 + (c || 0) * 2147483647) >>> 0; h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
   const less = () => SETTINGS.fx === 'reduced', slow = () => VFX.dens < (less() ? .3 : .6), quiet = () => less() || slow();   // quiet: nothing of rank 0
@@ -145,19 +145,18 @@ const WFX = (() => {
     }
   }
 
-  /* ----- the ground round you, looked over once a second: shores, trees, fountains ----- */
-  const wet = t => t === T.WA || t === T.SH, land = (x, y) => { const t = tAt(x, y); return !wet(t) && t !== T.BR && t !== T.RK; }, EX = [.5, .64, .5, .34], EY = [.64, .5, .34, .5];   // the painted bank reaches over the water's edge
+  /* ----- the ground round you, looked over once a second: trees, fountains ----- */
+  const wet = t => t === T.WA || t === T.SH;
   function survey() {
-    if (GT - sv.t < 1 && Math.hypot(P.x - sv.x, P.y - sv.y) < 3) return; sv.t = GT; sv.x = P.x; sv.y = P.y; sv.shore.length = sv.trees.length = sv.fount.length = 0; const X = Math.floor(P.x), Y = Math.floor(P.y), R = 17;
+    if (GT - sv.t < 1 && Math.hypot(P.x - sv.x, P.y - sv.y) < 3) return; sv.t = GT; sv.x = P.x; sv.y = P.y; sv.trees.length = sv.fount.length = 0; const X = Math.floor(P.x), Y = Math.floor(P.y), R = 17;
     for (let y = Y - R; y <= Y + R; y++) for (let x = X - R; x <= X + R; x++) {
       if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1) continue; const t = tAt(x, y);
-      if (t === T.TR) sv.trees.push(x, y); else if (wet(t)) { const a = [land(x, y - 1), land(x - 1, y), land(x, y + 1), land(x + 1, y)]; if (!(a[0] || a[2]) !== !(a[1] || a[3]) && hs(x, y, 1) < .85) for (let s = 0; s < 4; s++) if (a[s]) sv.shore.push(x, y, s); }   // a straight edge only: at a corner two lines would cross
+      if (t === T.TR) sv.trees.push(x, y);
       const pc = PIECES.get(y * W + x); if (pc) for (const p of pc) if (p.id === 'td_fountain') sv.fount.push(p); else if (/^(td_tree_(small|small_b|blossom)|tree_autumn_birch)$/.test(p.id)) sv.trees.push(x, y);
     }
   }
   function ground(g, vis, v) {   // drawn on the ground itself, under everybody
     const on = (X, Y) => X > v.x - 40 && X < v.x + v.w + 40 && Y > v.y - 40 && Y < v.y + v.h + 60, wx = typeof wxHere === 'function' && wxMode() !== 'off' ? wxHere() : null, rain = wx && wx.i > .2 && (wx.kind === 'rain' || wx.kind === 'storm');
-    if (VFX.pxHas('w_shore')) for (let i = 0, n = 0; i < sv.shore.length; i += 3) { const x = sv.shore[i], y = sv.shore[i + 1], s = sv.shore[i + 2], X = SX(x + EX[s], y + EY[s]), Y = SY(x + EX[s], y + EY[s]); if (on(X, Y) && n++ < 90) draw(g, 'w_shore', X, Y, 1, s % 2 > 0, GT + hs(x >> 2, y >> 2) * 3 + (x + y) * .12); }
     for (const p of sv.fount) { const X = SX(p.x, p.y), Y = SY(p.x, p.y) - (p.h || 0); if (on(X, Y - 40)) vis.push({ d: (p.d === undefined ? p.x + p.y : p.d) + .01, p: { draw: () => VFX.pxLoop(g, 'w_fountain', X, Y, 1, p.x * 3) } }); }
     if (rain && !insideBuild(P.x, P.y) && VFX.pxHas('w_drop')) {   // rain on the ground: little crowns, and rings on water and in the wet of the road
       const n = Math.round((wxMode() === 'light' ? 12 : 44) * wx.i * Math.min(2, v.w * v.h / 230400)), per = .9;
