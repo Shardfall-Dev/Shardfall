@@ -233,7 +233,8 @@ test('journey 1: a new adventurer in Abeerdoom, from the start kit to a death an
   assert.equal(SF.count(ch.pack, 'gold'), dropGold); assert.equal(SF.count(ch.bank, 'gold'), bankKept);
   const after = items(ch).filter((i: any) => i.id !== 'gold' && i.id !== 'garment' && !ch.bank.items.includes(i)).map((i: any) => i.sid).sort(); assert.deepEqual(after, packBefore, 'the same belongings, each once');
   uniqueSids(ch, 'after the recovery');
-  assert.equal(w.item('Wren', { op: 'equip', item: hadWeapon }), null); assert.equal(ch.equip.weapon.sid, hadWeapon);
+  /* gear back on (5717122a): take-all put the weapon back in hand, so it is already worn and not in the pack to equip again */
+  assert.equal(ch.equip.weapon.sid, hadWeapon, 'the weapon went back on with take-all');
   assert.ok(a.dirty); assert.ok(saved.length > 0); assert.ok(items(ch).some((i: any) => i.id === 'garment'), 'the respawn garment is the only new item (every belonging above is the original, same sid)');
 
   /* ---- 10. keep working: shop, lesson, bank, walk, fight again ---- */
