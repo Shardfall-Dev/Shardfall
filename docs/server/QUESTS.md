@@ -118,7 +118,7 @@ families; not a bow, a pet, a spell or a bleed).
 
 Hale's two yard rats (14 health, blows of 2-4) rise beside a character on BW1's rat step within 30 m of the yard south of the
 barracks; the restless skeleton (30 health, blows of 4-8) at the cemetery gate for a character on CG1, within 26 m. They stand
-on town ground, belong to that character (anyone may fight them, only the owner's blade earns the step), leave empty bodies,
+on town ground, belong to that character (anyone may fight them; the blade of anyone who is on that drill's step earns the step, whoever the creature was raised for, since the closed beta of 12-23: in a full yard the rats all look alike, and when every place is taken a drill rises beside other recruits rather than not at all), leave empty bodies,
 are never saved, and come back after 6 s (rats) or 20 s (skeleton) when lost. When the character leaves the step, goes more
 than two and a half times that far, or leaves the world, they go, unless still fighting that character. Each drill has a
 spawner that never fills by itself (`tut:yard`, `tut:grave`, max 0) for its species.

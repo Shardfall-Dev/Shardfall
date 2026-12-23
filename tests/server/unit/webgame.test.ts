@@ -27,6 +27,7 @@ test('no pack, or one of another build: the committed single file, asked about a
     const { app, pack, get } = await serve(site({ ...o, png: true }), true); assert.equal(pack, null);
     const a = await get('/'); assert.equal(a.statusCode, 200); assert.match(a.body, /single file/); assert.equal(a.headers['cache-control'], 'no-cache'); assert.equal(a.headers['server-timing'], 'sf-online-only');
     const b = await get('/' + BUILD, { 'if-none-match': String(a.headers.etag) }); assert.equal(b.statusCode, 304); assert.equal(b.body, '');
+    assert.match(String(a.headers.etag), /^W\/".+-online"$/, 'weak, and of an online-only realm');
     assert.equal((await get('/' + HERO + '/Idle.png')).statusCode, 200); assert.equal((await get('/assets/w/abc.js')).statusCode, 404); await app.close();
   }
 });
@@ -35,7 +36,8 @@ test('the pack: a small page in the encoding the browser takes, files kept for a
   const plain = await get('/'); assert.match(plain.body, /packed/); assert.equal(plain.headers['content-encoding'], undefined); assert.equal(plain.headers['server-timing'], undefined);
   const br = await get('/', { 'accept-encoding': 'gzip, deflate, br, zstd' }); assert.equal(br.headers['content-encoding'], 'br'); assert.match(zlib.brotliDecompressSync(br.rawPayload).toString(), /packed/);
   const gz = await get('/', { 'accept-encoding': 'gzip' }); assert.equal(gz.headers['content-encoding'], 'gzip'); assert.match(zlib.gunzipSync(gz.rawPayload).toString(), /packed/);
-  assert.equal((await get('/', { 'if-none-match': 'W/' + br.headers.etag })).statusCode, 304);
+  assert.match(String(br.headers.etag), /^W\/"[^"]+"$/, 'weak: Cloudflare drops a strong one'); assert.equal(plain.headers.etag, br.headers.etag);
+  assert.equal((await get('/', { 'if-none-match': String(br.headers.etag) })).statusCode, 304);
   const js = await get('/assets/w/abc.js', { 'accept-encoding': 'br' }); assert.equal(js.statusCode, 200); assert.equal(js.headers['content-encoding'], 'br'); assert.match(String(js.headers['cache-control']), /max-age=31536000.*immutable/); assert.match(String(js.headers['content-type']), /javascript/);
   const fig = await get('/' + HERO + '/Idle.webp?v=12345678'); assert.equal(fig.headers['content-type'], 'image/webp'); assert.match(String(fig.headers['cache-control']), /immutable/);
   const old = await get('/' + HERO + '/Idle.png'); assert.equal(old.statusCode, 200); assert.doesNotMatch(String(old.headers['cache-control']), /immutable/);   // a page opened before this server was deployed
