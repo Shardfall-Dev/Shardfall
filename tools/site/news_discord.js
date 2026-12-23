@@ -53,20 +53,22 @@ async function post(hook, files, dry) {
 async function edit(token, guild, hook, files) {
   const [, id] = hook.match(/webhooks\/(\d+)\//);
   const w = await bot(token, 'GET', `/webhooks/${id}`);
-  const recent = await bot(token, 'GET', `/channels/${w.channel_id}/messages?limit=100`);
+  const recent = (await bot(token, 'GET', `/channels/${w.channel_id}/messages?limit=100`)).filter(m => m.webhook_id);
+  // without the message-content intent the bot reads other senders' posts without their embeds: read each through its webhook
+  const tokens = { [id]: hook.match(/webhooks\/\d+\/([\w-]+)/)[1] };
+  const full = async m => {
+    if (!(m.webhook_id in tokens)) tokens[m.webhook_id] = (await bot(token, 'GET', `/webhooks/${m.webhook_id}`).catch(() => ({}))).token || '';
+    if ((m.embeds || []).length || !tokens[m.webhook_id]) return m;
+    return bot(token, 'GET', `/webhooks/${m.webhook_id}/${tokens[m.webhook_id]}/messages/${m.id}`).catch(() => m);
+  };
   let failed = 0;
   for (const f of files) {
     const msg = message(f), url = msg.embeds[0].url, title = msg.embeds[0].title;
-    // posted by any webhook of the channel (the bot's "Royal Dispatches" or the DISCORD_NEWS_WEBHOOK one)
-    const old = recent.find(m => m.webhook_id && (m.embeds || []).some(e => e.url === url || e.title === title));
-    if (!old) {
-      console.log(path.basename(f), `no earlier post to edit in #${w.channel_id} (${recent.filter(m => m.webhook_id).length} webhook posts read):`);
-      for (const m of recent.slice(0, 8)) console.log('  ', m.timestamp, m.webhook_id ? 'webhook' : m.author.username, (m.embeds || []).map(e => e.title).join(' | '));
-      failed++; continue;
-    }
-    const owner = old.webhook_id === id ? { token: hook.match(/webhooks\/\d+\/([\w-]+)/)[1] } : await bot(token, 'GET', `/webhooks/${old.webhook_id}`);
-    if (!owner.token) { console.log(path.basename(f), 'posted by a webhook the bot cannot edit through'); failed++; continue; }
-    await bot(token, 'PATCH', `/webhooks/${old.webhook_id}/${owner.token}/messages/${old.id}`, { embeds: msg.embeds, allowed_mentions: { parse: [] } });
+    let old = null;
+    for (const m of recent) { const x = await full(m); if ((x.embeds || []).some(e => e.url === url || e.title === title)) { old = x; break; } }
+    if (!old) { console.log(path.basename(f), `no earlier post to edit (${recent.length} webhook posts read)`); failed++; continue; }
+    if (!tokens[old.webhook_id]) { console.log(path.basename(f), 'posted by a webhook the bot cannot edit through'); failed++; continue; }
+    await bot(token, 'PATCH', `/webhooks/${old.webhook_id}/${tokens[old.webhook_id]}/messages/${old.id}`, { embeds: msg.embeds, allowed_mentions: { parse: [] } });
     console.log(path.basename(f), 'edited in place:', msg.embeds[0].footer.text);
   }
   return failed;
