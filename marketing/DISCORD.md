@@ -234,6 +234,10 @@ that became fixes, playtest sign-ups. Into the weekly report ([ANALYTICS.md](ANA
   `python3 tools/discord/header.py <painting> marketing/discord/header-<name>.jpg "Title" "Subtitle"`). It is posted by the
   workflow's **announce** input (`tools/discord/announce.mjs`), once only, after the owner has approved that post and the site
   dispatch it links to is live. Videos and posts point to anniabreen.com; the public realm is "Coming soon™".
+- **Dates are the day it goes live** (owner, 2026-12-23). An announcement's text writes `{date}`, filled the day it is posted;
+  `announce.mjs` refuses a written-out date in the text or a date in the header's file name, and `header.py` refuses a dated
+  subtitle, so header art never carries a date. A wrong post is corrected in place, never posted twice: tick **edit** with the
+  same **announce** file (or **dispatch** file for `#dev-log`), and the post changes without a new ping.
 - **Closed until people come.** A server of empty rooms looks dead, so these are hidden from `@everyone` (Developer and Moderator still
   see them, nothing is deleted). Open one by removing the `@everyone` "View channel" deny in its permissions, and take it out of
   `closed.channels` in `polish.json`:
