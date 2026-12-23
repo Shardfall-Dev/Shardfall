@@ -43,6 +43,11 @@ The dragons were left alone: their new model is due on 28 December.
   nor for the orc and the other two-legged creatures, whose charge is under the ceiling. **A call taken here:** it trades a little
   foot slide at full charge for legs the eye can follow; set `CMP.max` and `CMP.min` to 99 to have the old lock back.
 
+- `cmIdle` / `cmMelt` in `src/creature-motion.js` (used by `bsLayoutPose` and `drawBestiary`): the newer creatures stand in four to
+  eight frames held about a third of a second each, a sway in jerks. Each frame now melts into the next over the second half of its
+  time (the nearer frame whole, the other over it), so the sway is one movement: an orc standing for 2.4 seconds showed 4 different
+  pictures and now shows 16. Not on low detail (it is a second draw) and not for a see-through coat.
+
 ## Tuning
 
 `CMO` in `src/creature-motion.js` is the whole table: `br` share of the height the top rises with a breath, `pw` 1 the whole body or 2

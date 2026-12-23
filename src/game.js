@@ -3544,7 +3544,8 @@ function bsLayoutPose(e, L) {
     const f = w.strideTiles ? Math.floor((((e._wd || 0) / w.strideTiles) % 1) * n) % n : Math.floor(((GT * 1000 + (e.id || 0) * 37) % w.durationMs.reduce((a, b) => a + b, 0)) / (w.durationMs[0] || 100)) % n;
     return { row, col: w.frames[f], ph: run ? 'run' : 'walk', step: f }; }
   const I = (war && (A.stance || A.ready)) || A.idle || { frames: [0], durationMs: [1000] }, tot = I.durationMs.reduce((a, b) => a + b, 0);
-  return { row, col: bsTimed(I, (GT * 1000 + (e.id || 0) * 53) % tot, true), ph: war && I !== A.idle ? 'stance' : 'idle' };
+  const q = cmIdle(I, (GT * 1000 + (e.id || 0) * 53) % tot);   // the frame, and how far it has melted into the next (src/creature-motion.js)
+  return { row, col: q.col, nx: q.nx, mix: q.mix, ph: war && I !== A.idle ? 'stance' : 'idle' };
 }
 function bestiaryPose(e) {
   const L = bsLayout(e.type);

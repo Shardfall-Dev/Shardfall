@@ -40,6 +40,24 @@ function cmStride(e, L, d) {
   const cap = cl(CMP.base - CMP.perSize * ((MON[e.type] || {}).size || 1), CMP.min, CMP.max), hz = v / w.strideTiles;
   return hz > cap ? d * cap / hz : d;
 }
+/* The newer creatures stand in four to eight frames held about a third of a second each: three pictures a second, a sway in jerks. Each
+   frame now melts into the next over the second half of its time, so the sway is one movement. cmIdle picks the frame as before and says
+   which comes next and how far along the melt is (0 for the first half). Not on low detail (it is a second draw), not for a see-through coat. */
+function cmIdle(I, ms) {
+  const n = I.frames.length; let f = 0; for (; f < n - 1; f++) { if (ms < I.durationMs[f]) break; ms -= I.durationMs[f]; }
+  const k = cl(ms / (I.durationMs[f] || 1), 0, 1), u = cl((k - .5) / .5, 0, 1), nx = I.loop === false ? I.frames[Math.min(n - 1, f + 1)] : I.frames[(f + 1) % n];
+  return { col: I.frames[f], nx, mix: nx === I.frames[f] ? 0 : u * u * (3 - 2 * u) };
+}
+const cmLow = () => typeof detlMode === 'function' && (detlMode() === 'low' || DETL.lv >= 2);
+function cmMelt(g, e, p, x, y, s) {
+  if (!(p.mix > .02) || p.nx == null || cmLow()) return false;
+  const F = BESTIARY.frame, dw = Math.round(F.width * s), dh = Math.round(F.height * s), v = bsVariantOf(e), al = bsAlpha(bsVr(e.type, v)); if (al < 1) return false;
+  const late = p.mix >= .5, A = bsSrc(e.type, v, p.row, late ? p.nx : p.col, dw, dh), B = bsSrc(e.type, v, p.row, late ? p.col : p.nx, dw, dh);
+  const dx = Math.round(x - F.pivot[0] * s), dy = Math.round(y - F.pivot[1] * s), a0 = g.globalAlpha;
+  g.drawImage(A[0], A[1], 0, dw, dh, dx, dy, dw, dh);                                     // the nearer frame whole, the other over it as far as the melt has gone
+  g.globalAlpha = a0 * (late ? 1 - p.mix : p.mix); npDraw.call(g, B[0], B[1], 0, dw, dh, dx, dy, dw, dh); g.globalAlpha = a0;
+  return true;
+}
 /* the pose of a creature on a first-pack sheet when it is neither winding up nor striking */
 function cmPose(e, row) {
   const md = MON[e.type] || {}, W = BA.walk;
@@ -68,9 +86,10 @@ function cmBands(g, img, sx, cw, ch, dx0, dy0, top, bot, foot, mid, W) {
     tl = t; }
   flush();
 }
-/* draws a first-pack creature standing or walking with its motion; false when there is nothing to add (the caller draws the plain cell) */
+/* draws a creature standing or walking with its motion; false when there is nothing to add (the caller draws the plain cell) */
 function cmDraw(g, e, p, x, y, s) {
-  const M = CMO[e.type]; if (!M || (p.ph !== 'idle' && p.ph !== 'walk') || bsLayout(e.type)) return false;
+  if (bsLayout(e.type)) return (p.ph === 'idle' || p.ph === 'stance') && cmMelt(g, e, p, x, y, s);   // a newer creature: its standing frames melt into each other
+  const M = CMO[e.type]; if (!M || (p.ph !== 'idle' && p.ph !== 'walk')) return false;
   const F = BESTIARY.frame, dw = Math.round(F.width * s), dh = Math.round(F.height * s), v = bsVariantOf(e), vr = bsVr(e.type, v), src = bsSrc(e.type, v, p.row, p.col, dw, dh);
   const box = npBox(src[0], src[1], 0, dw, dh); if (!box) return false;
   const foot = Math.round(F.pivot[1] * s), top = Math.max(0, Math.floor(box[1]) - 2), bot = Math.min(dh - 1, Math.ceil(box[3]) + 1), H = Math.max(8, foot - top), W = { pw: M.pw };
@@ -87,4 +106,4 @@ function cmDraw(g, e, p, x, y, s) {
   if (NPM.on) npTrack(g, [src[0], src[1], 0, dw, dh, dx0, dy0, dw, dh]);   // its name keeps the height of the body at rest: it does not bob with the breath
   return true;
 }
-Object.assign(window.__SF, { CMO, CMAT, CMP, cmStride, BSS, BSSM, cmPose, cmDraw });   // tests/bestiary-smoke
+Object.assign(window.__SF, { CMO, CMAT, CMP, cmStride, cmIdle, BSS, BSSM, cmPose, cmDraw });   // tests/bestiary-smoke
