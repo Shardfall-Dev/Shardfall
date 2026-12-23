@@ -15067,6 +15067,16 @@ const AB_LMD = {
     g.fillStyle = '#5a7a8a'; poly(g, [[X - 36, Y - 56], [X, Y - 92], [X + 36, Y - 56], [X, Y - 40]]); g.fillStyle = '#486472'; poly(g, [[X, Y - 92], [X + 36, Y - 56], [X, Y - 40]]); },
   ab_bandstand(g, p) { if (typeof ENV_SPR !== 'undefined' && ENV_SPR.td_gazebo) return envDraw(g, 'td_gazebo', p.x, p.y); mynBox(g, p.x - 1.4, p.y - 1.4, 2.8, 2.8, 10, '#8a6a48', '#6a4c32', '#4a3424'); AB_LMD.ab_gazebo(g, p); } };
 for (const [k, f] of Object.entries(AB_LMD)) if (!LMD[k]) LMD[k] = f;
+/* Props that were still flat code shapes are drawn with Blender kit sprites that already exist (docs/art/PLACEHOLDERS.md).
+   Loaded after the prop tables and before the world is generated, which is when a placed piece takes its draw function.
+   The crafting tiles (forge, anvil, bench, still, fire) are in envTall (src/game.js). A prop without its sprite keeps the old code. */
+(function () {
+  const swap = (T, map) => { for (const k in map) { const id = map[k]; if (T[k] && ENV_SPR[id]) T[k] = (g, p) => envDraw(g, id, p.x, p.y); } };
+  const town = { anvil: 'anvil_stump', campfire: 'cp_fire', tent: 'cp_tent_x', ore_cart: 'hd_cart', slack_tub: 'slack_tub', quench: 'slack_tub', picks: 'hd_pick_rack', hearth: 'td_inn_fireplace' };
+  swap(MYNOC_LMD, town); swap(LMD, town);
+  swap(LMD, { ab_throne: 'kp_throne', ab_pillar: 'kp_pillar' });
+  swap(FLMD, { tent: 'cp_tent_hide', hut: 'cp_hut_reed', campfire: 'cp_fire', totem: 'cp_totem' });
+})();
 /* ================= TOWN CEMETERIES (v0.92): every town has a graveyard of restless dead, outside its guard zone =================
    Owner's rule (2026-11-29): every city has a cemetery with classic undead (skeletons, skeletal knights, ghouls, zombies and,
    now and then, a stronger lich), close to town but outside the guards' protection: the first place a new character goes for
@@ -22230,6 +22240,8 @@ function envTall(g, t, x, y) {
   if (abTall(g, t, x, y)) return true;   // Abeerdoom's cemetery: the cemetery kit's iron fence and headstones (src/abeerdoom.js)
   if (worldTall(g, t, x, y)) return true;   // world kit trees and cliffs (src/envkit-world.js)
   const h = hash(x, y), cx = x + .5, cy = y + .5;
+  const station = t === T.FG ? 'forge_hearth' : t === T.AN ? 'anvil_stump' : t === T.BN ? 'int_workbench' : t === T.ST ? 'td_alchemy_table' : t === T.FP ? 'cp_fire' : null;
+  if (station && ENV_SPR[station]) { envDraw(g, station, cx, cy); return true; }
   if (t === T.TR) { const o = RES.get(y * W + x); if (o && o.n <= 0) { envDraw(g, 'stump_cut', cx, cy); return true; } const z = zoneAt(x, y); const pool = z === 'pine' || z === 'homes' ? ['tree_salt_pine', 'tree_salt_pine', 'tree_salt_pine', 'tree_autumn_birch'] : z === 'ashfen' || z === 'silt' || z === 'camp' ? ['tree_dead_snag', 'tree_marsh_oak', 'tree_dead_snag'] : ['tree_salt_pine', 'tree_marsh_oak', 'tree_salt_pine', 'tree_autumn_birch', 'tree_salt_pine']; envDraw(g, pool[h % pool.length], cx + ((h >> 4) % 5 - 2) * .05, cy); return true; }
   if (t === T.RK) { const o = RES.get(y * W + x), sv0 = P && P.cx && o && P.cx.survey[y * W + x]; envDraw(g, 'boulder_moss', cx, cy); if (o && o.n <= 0) { g.fillStyle = 'rgba(30,28,26,.55)'; g.fillRect(Math.round(SX(cx, cy)) - 10, Math.round(SY(cx, cy)) - 20, 20, 3); return true; } if (isQuayNode(x, y)) { g.fillStyle = '#ffd23a'; g.fillRect(Math.round(SX(cx, cy)) + 9, Math.round(SY(cx, cy)) - 30, 2, 12); g.fillRect(Math.round(SX(cx, cy)) + 11, Math.round(SY(cx, cy)) - 30, 6, 4); } g.fillStyle = sv0 && sv0.gen === o.gen && sv0.id ? SF.METAL[sv0.id].col : '#b08a50'; g.fillRect(Math.round(SX(cx, cy)) - 6, Math.round(SY(cx, cy)) - 18, 3, 2); g.fillRect(Math.round(SX(cx, cy)) + 4, Math.round(SY(cx, cy)) - 12, 2, 2); return true; }
   if (t === T.RB) { envDraw(g, 'reeds_salt', cx - .15, cy); envDraw(g, 'reeds_salt', cx + .2, cy + .15); return true; }
