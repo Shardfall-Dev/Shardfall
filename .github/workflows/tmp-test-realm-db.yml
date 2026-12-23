@@ -56,12 +56,16 @@ jobs:
               execute format('create table backup_20261223.%I as table game.%I', t.table_name, t.table_name);
             end loop; end $$;
           do $$ declare l text; begin
-            select string_agg(format('game.%I', table_name), ', ') into l from information_schema.tables where table_schema='game' and table_type='BASE TABLE' and table_name not ilike '%migration%';
-            execute 'truncate ' || l || ' restart identity cascade';
+            select string_agg(format('game.%I', table_name), ', ') into l from information_schema.tables where table_schema='game' and table_type='BASE TABLE' and table_name not ilike '%migration%' and table_name <> 'realms';
+            execute 'truncate ' || l || ' restart identity';
+            -- the realm row comes from the first migration: keep it, put every other column back to its default
+            select string_agg(format('%I = default', column_name), ', ') into l from information_schema.columns
+              where table_schema='game' and table_name='realms' and column_name not in ('id','name','status') and column_default is not null;
+            if l is not null then execute 'update game.realms set ' || l; end if;
           end $$;
           commit;
           SQL
-          psql "$PGURL" -At -F ' ' -c "select 'backup tables:', count(*) from information_schema.tables where table_schema='backup_20261223'" -c "select 'backup accounts / characters:', (select count(*) from backup_20261223.accounts), (select count(*) from backup_20261223.characters)" -c "select 'game accounts / characters now:', (select count(*) from game.accounts), (select count(*) from game.characters)"
+          psql "$PGURL" -At -F ' ' -c "select 'backup tables:', count(*) from information_schema.tables where table_schema='backup_20261223'" -c "select 'backup accounts / characters:', (select count(*) from backup_20261223.accounts), (select count(*) from backup_20261223.characters)" -c "select 'realms now:', count(*) from game.realms" -c "select 'game accounts / characters now:', (select count(*) from game.accounts), (select count(*) from game.characters)"
           flyctl machine start "$m" -a "$APP"
           for i in $(seq 1 30); do sleep 5; c=$(curl -s -o /dev/null -w '%{http_code}' https://anniabreen-test.fly.dev/api/health); echo "health $c"; [ "$c" = 200 ] && break; done
           curl -s https://anniabreen-test.fly.dev/api/health; echo
