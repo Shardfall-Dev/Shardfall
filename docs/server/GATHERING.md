@@ -34,6 +34,14 @@ world every minute and at shutdown, restored at boot. The time the server was do
 `NODES.keep` (30 000) nodes are kept; past that the least recently used ones that are not waiting for a refill are forgotten
 (they come back full, as a new generation). The nobody-online test holds: nodes need no pulse, only their refill time.
 
+## Seen at work
+
+Everyone in view can see what a player is busy with, so the page draws the chips, sparks and splashes (`src/worldfx.js` `others`).
+The server never sends strokes: once a second `toilStep` (`server/src/world/toil.ts`) looks at who began, changed or ended their
+work (idle at two looks running, so the pause between two items is no news) and sends each viewer one `combat { k: 'toil', l }` with a row per worker: `[nid, skill, x, y]` at a node, `[nid, craft]` at a
+bench (`smelt` and `repair` too), `[nid]` when it ended. Whoever comes into view later reads it from the worker's `actor.enter`
+(`wk`). It says nothing of the recipe, the item or the result, and a hidden worker is told to nobody.
+
 ## Busy ground
 
 A node still runs dry and you still move on, as in the old game. What changes online is how soon a spent node comes back when many

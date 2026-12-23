@@ -103,5 +103,5 @@ Reduced effects drops ranks 0 and extra particles. Reduced gore turns blood to d
 - Shared rules: ranks above; no pixelfx ground layers (they are drawn side-on); no star, ring, plus sign or confetti looks; world sheets `lazy: true`;
   both lanes together stay under 40 MB decoded (combat uses 23 MB, so world gets 12 MB).
 
-Lane B's **done** rows are drawn by `src/worldfx.js`. Not shown online: the strokes of *other players* at work, because the server does not tell the page about
-them; your own strokes, townsfolk, traps and events show in both games.
+Lane B's **done** rows are drawn by `src/worldfx.js`. Online the strokes of *other players* show too: the server says who began or ended
+which work (`docs/server/GATHERING.md` "Seen at work") and the page keeps the rhythm itself (`others`).
