@@ -302,13 +302,17 @@ function onRetry(soon) {
 function onLobbyClose(quiet) { const L = ON.lobby; if (!L) return; if (quiet) onLineDone(L); else onLineLeave(L); L.stop = true; onSpareOff(L); clearTimeout(L.timer); clearInterval(L.pingT); try { if (L.ws) L.ws.close(1000, 'leave'); } catch (e) { } ON.lobby = null; if (!quiet) onLoadRoster(); }
 
 /* ---- markup ---- */
-const onField = (id, label, type, extra) => `<div class="ccfield"><label class="cclab" for="${id}">${label}</label><input id="${id}" name="${id}" type="${type}" ${extra || ''}></div>`;
+/* A phone's keyboard must not help where the exact letters matter (owner on an iPhone, 2026-12-23: the beta code field switched
+   every next letter to capitals): e-mail and password fields never capitalise, correct or spell-check; ON_KB is the same for
+   the text fields that take a code or an exact name. */
+const ON_KB = 'autocapitalize="none" autocorrect="off" spellcheck="false"', ON_KB_NAME = 'autocorrect="off" spellcheck="false"';
+const onField = (id, label, type, extra) => `<div class="ccfield"><label class="cclab" for="${id}">${label}</label><input id="${id}" name="${id}" type="${type}" ${type === 'email' || type === 'password' ? ON_KB + ' ' : ''}${extra || ''}></div>`;
 /* closed beta (server/src/auth/beta.ts, docs/server/BETA_CODE.md): one shared code, typed once by a new player. Shown on Create an account,
    and on Sign in only after the server says this sign-in has no game account yet. The server keeps the rule; this only asks. */
 const onBetaOn = () => !!(ON.cfg && ON.cfg.beta), onBetaFull = () => onBetaOn() && !ON.cfg.beta.open;
 function onBetaHtml() {
   if (!onBetaOn()) return ''; const b = ON.betaVal || {};
-  return `${onField('on-beta', 'Beta code', 'text', `autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="100" required value="${onEsc(b.code || '')}"`)}
+  return `${onField('on-beta', 'Beta code', 'text', `autocomplete="off" ${ON_KB} maxlength="100" required value="${onEsc(b.code || '')}"`)}
     <label class="ccchk onbeta"><input type="checkbox" id="on-betaok"${b.ok ? ' checked' : ''}> <span>I am <b>16 or older</b>, and I understand this is a test: <b>all characters and everything they own are wiped before launch</b>.</span></label>`;
 }
 async function onBetaSend(may) {   // nothing to do when the code is not asked for on this screen; may: an empty one is fine (someone else, with an account, signs in here)
@@ -344,7 +348,7 @@ function onHtml() {
     ${onProvidersHtml()}<div class="onlinks">${ccBtn('on-view', 'Create an account', { v: 'register' }, 'sm')}${ccBtn('on-view', 'Forgot your password?', { v: 'forgot' }, 'sm')}</div>
     ${ON_ONLY ? '' : '<p class="ccnote">Your offline character stays in this browser and is never uploaded. Online characters are made new, on the server.</p>'}`);
   if (v === 'register' && onBetaFull()) return onFrame('The beta is full', `<p>No new accounts can be made right now. If you already have one, sign in as usual.</p><div class="onlinks">${ccBtn('on-view', 'Sign in', { v: 'signin' }, 'sm')}</div>`);
-  if (v === 'register') return onFrame('Create an account', `${onAlpha()}<form class="onform" data-f="register" novalidate>${onField('on-name', 'Display name <span class="ccnote">(optional)</span>', 'text', 'autocomplete="nickname" maxlength="32"')}
+  if (v === 'register') return onFrame('Create an account', `${onAlpha()}<form class="onform" data-f="register" novalidate>${onField('on-name', 'Display name <span class="ccnote">(optional)</span>', 'text', 'autocomplete="nickname" ' + ON_KB_NAME + ' maxlength="32"')}
     ${onField('on-email', 'Email', 'email', 'autocomplete="email" inputmode="email" required maxlength="254"')}${onField('on-pw', 'Password <span class="ccnote">(at least 10 characters)</span>', 'password', 'autocomplete="new-password" required minlength="10" maxlength="72"')}
     ${onField('on-pw2', 'Repeat the password', 'password', 'autocomplete="new-password" required minlength="10" maxlength="72"')}${onBetaHtml()}${onCaptchaHtml('register')}<div class="ccmenu"><button class="ccb pri big" type="submit"${busy}>Create account</button></div></form>
     ${onProvidersHtml()}<div class="onlinks">${ccBtn('on-view', 'I already have an account', { v: 'signin' }, 'sm')}</div>`);
@@ -364,7 +368,7 @@ function onRosterHtml() {
     const del = ON.confirmDel === c.id;
     return `<article class="oncard"><div class="onstage"><canvas class="onport" width="80" height="104" data-look="${onEsc(JSON.stringify(c.appearance))}" role="img" aria-label="${onEsc(c.name)} as seen in the world"></canvas></div>
       <div class="oninfo"><b>${onEsc(c.name)}</b><span class="ccnote">${onEsc(c.title)} · ${onEsc(c.startingTownName)}</span><span class="cctk">STR ${c.stats.str} · DEX ${c.stats.dex} · INT ${c.stats.int}</span>
-      ${del ? `<form class="ondel" data-f="delete" data-id="${c.id}"><label class="cclab" for="on-delname">Type <b>${onEsc(c.name)}</b> to delete. It can be restored for ${ON_PURGE} days.</label><input id="on-delname" autocomplete="off" maxlength="40"><div class="ccrow"><button class="ccb sm" type="submit">Delete</button>${ccBtn('on-delno', 'Keep', {}, 'sm')}</div></form>`
+      ${del ? `<form class="ondel" data-f="delete" data-id="${c.id}"><label class="cclab" for="on-delname">Type <b>${onEsc(c.name)}</b> to delete. It can be restored for ${ON_PURGE} days.</label><input id="on-delname" autocomplete="off" ${ON_KB_NAME} maxlength="40"><div class="ccrow"><button class="ccb sm" type="submit">Delete</button>${ccBtn('on-delno', 'Keep', {}, 'sm')}</div></form>`
         : `<div class="ccrow">${ccBtn('on-play', 'Play', { id: c.id }, 'pri')}${ccBtn('on-del', 'Delete…', { id: c.id }, 'sm')}</div>`}</div></article>`; }).join('');
   const free = R.slots.max - R.slots.used;
   const empty = free > 0 ? `<button type="button" class="oncard onnew" data-c="on-new"${R.realm.status !== 'open' ? ' disabled' : ''}><b>+ New character</b><span class="ccnote">${free} of ${R.slots.max} slots free</span></button>` : `<p class="ccnote">All ${R.slots.max} slots are in use.</p>`;
@@ -411,7 +415,7 @@ function onGmHtml() {
 function onGmGiveHtml(G) {
   if (!(G.can || []).includes('compensate')) return G.role === 'moderator' ? '<p class="ccnote">Giving items and banning need the admin role (GM_ROLES on the server).</p>' : '';
   return `<div class="ccsec"><div class="cchd"><span>Give back a lost item</span></div>
-    <form class="onform" data-f="gmgive">${onField('on-gvname', 'Character name (exact)', 'text', 'maxlength="40" autocomplete="off"')}${onField('on-gvitem', 'Item (its name in the game, e.g. Kryss, Gold)', 'text', 'maxlength="64" autocomplete="off" list="on-gmitems"')}${onField('on-gvqty', 'How many', 'number', 'min="1" max="1000000" value="1"')}<div class="ccfield"><label class="cclab" for="on-gvbox">Put it in</label><select id="on-gvbox"><option value="pack">backpack</option><option value="bank">bank</option></select></div>${onField('on-gvwhy', 'Reason (kept in the record)', 'text', 'maxlength="500" autocomplete="off"')}<button class="ccb sm" type="submit">Give</button></form>
+    <form class="onform" data-f="gmgive">${onField('on-gvname', 'Character name (exact)', 'text', 'maxlength="40" autocomplete="off" ' + ON_KB_NAME)}${onField('on-gvitem', 'Item (its name in the game, e.g. Kryss, Gold)', 'text', 'maxlength="64" autocomplete="off" list="on-gmitems"')}${onField('on-gvqty', 'How many', 'number', 'min="1" max="1000000" value="1"')}<div class="ccfield"><label class="cclab" for="on-gvbox">Put it in</label><select id="on-gvbox"><option value="pack">backpack</option><option value="bank">bank</option></select></div>${onField('on-gvwhy', 'Reason (kept in the record)', 'text', 'maxlength="500" autocomplete="off"')}<button class="ccb sm" type="submit">Give</button></form>
     <datalist id="on-gmitems">${Object.values(SF.ITEMS).map(i => `<option value="${onEsc(i.n)}"></option>`).join('')}</datalist></div>`;
 }
 /* what a Game Master typed for a thing: its id or its name in the game */
@@ -425,7 +429,7 @@ function onGmSanctionsHtml(G) {
   const xs = G.sanctions || [], kinds = can.includes('ban') ? ['mute', 'suspend', 'ban'] : ['mute', 'suspend'];
   const one = x => `<div class="ccgi"><b>${onEsc(x.kind)}</b> ${onEsc(x.characters || x.accountId)} <span class="ccnote">${x.until ? 'until ' + onEsc(new Date(x.until).toLocaleString()) : 'permanent'} · ${onEsc(x.reason)}</span> ${x.kind !== 'ban' || can.includes('ban') ? `<form class="onform" data-f="gmlift" data-id="${x.id}">${onField('on-sxlift-' + x.id, 'Why it is lifted (kept in the record)', 'text', 'maxlength="500" autocomplete="off"')}<button class="ccb sm" type="submit">Lift</button></form>` : ''}</div>`;
   return `<div class="ccsec"><div class="cchd"><span>Mutes, suspensions and bans (${xs.length} in force)</span></div>
-    <form class="onform" data-f="gmsanction" id="on-sxform">${onField('on-sxname', 'Character name (exact)', 'text', 'maxlength="40" autocomplete="off"' + (G.sxname ? ` value="${onEsc(G.sxname)}"` : ''))}<div class="ccfield"><label class="cclab" for="on-sxkind">What</label><select id="on-sxkind">${kinds.map(k => `<option value="${k}">${k}</option>`).join('')}</select></div>${onField('on-sxhours', 'Hours (mute, suspend)', 'number', 'min="0.1" max="8760" step="0.1" value="24"')}${onField('on-sxwhy', 'Reason (the player is shown it)', 'text', 'maxlength="500" autocomplete="off"')}<button class="ccb sm" type="submit">Apply to the account</button></form>
+    <form class="onform" data-f="gmsanction" id="on-sxform">${onField('on-sxname', 'Character name (exact)', 'text', 'maxlength="40" autocomplete="off" ' + ON_KB_NAME + (G.sxname ? ` value="${onEsc(G.sxname)}"` : ''))}<div class="ccfield"><label class="cclab" for="on-sxkind">What</label><select id="on-sxkind">${kinds.map(k => `<option value="${k}">${k}</option>`).join('')}</select></div>${onField('on-sxhours', 'Hours (mute, suspend)', 'number', 'min="0.1" max="8760" step="0.1" value="24"')}${onField('on-sxwhy', 'Reason (the player is shown it)', 'text', 'maxlength="500" autocomplete="off"')}<button class="ccb sm" type="submit">Apply to the account</button></form>
     ${xs.length ? xs.map(one).join('') : '<p class="ccnote">None in force.</p>'}</div>`;
 }
 /* PL-03-06 (server/src/gm/watch.ts, gm/suspicions.ts): the suspicious-activity log. The server flags gold, item and skill gains,
@@ -494,14 +498,14 @@ function onAccountHtml() {
   const reauth = A.recentAuth ? '<p class="ccnote">You signed in recently: sensitive changes are unlocked for a few minutes.</p>'
     : `<form class="onform onreauth" data-f="reauth">${linked.has('email') ? onField('on-repw', 'Confirm it is you: current password', 'password', 'autocomplete="current-password" maxlength="72"') + '<button class="ccb sm" type="submit">Confirm</button>' : ''}${[...linked].filter(p => p !== 'email' && prov[p]).map(p => ccBtn('on-reauthp', 'Confirm with ' + ON_PROV_NAME[p], { p }, 'sm')).join('')}</form>`;
   const pv = ['google', 'apple', 'discord'].filter(p => prov[p] || linked.has(p)).map(p => `<div class="ccgi"><b>${ON_PROV_NAME[p]}</b> ${linked.has(p) ? `<span class="ccbadge">linked</span> ${A.canUnlink ? ccBtn('on-unlink', 'Unlink', { p }, 'sm', A.recentAuth ? '' : ' disabled') : ''}` : ccBtn('on-link', 'Link', { p }, 'sm', A.recentAuth ? '' : ' disabled')}</div>`).join('');
-  return `<div class="ccsec"><div class="cchd"><span>Profile</span></div><form class="onform" data-f="profile">${onField('on-dname', 'Display name', 'text', `maxlength="32" value="${onEsc(A.displayName || '')}"`)}<button class="ccb sm" type="submit">Save</button></form>
+  return `<div class="ccsec"><div class="cchd"><span>Profile</span></div><form class="onform" data-f="profile">${onField('on-dname', 'Display name', 'text', `${ON_KB_NAME} maxlength="32" value="${onEsc(A.displayName || '')}"`)}<button class="ccb sm" type="submit">Save</button></form>
       <div class="cckv"><span>Email</span><b>${onEsc(A.email || '—')} ${A.emailVerified ? '<span class="ccbadge">verified</span>' : '<span class="ccbadge">not verified</span>'}</b>${A.emailIsRelay ? '<span></span><b class="ccnote">An Apple private relay address: mail reaches you through Apple.</b>' : ''}<span>Character slots</span><b>${A.characterSlots} per realm</b></div></div>
     <div class="ccsec"><div class="cchd"><span>Security</span></div>${reauth}
       <div class="ccgi"><b>Email and password</b> ${linked.has('email') ? '<span class="ccbadge">linked</span>' : '<span class="ccnote">not set</span>'}</div>${pv}
       ${linked.has('email') ? `<form class="onform" data-f="password">${onField('on-npw', 'New password', 'password', 'autocomplete="new-password" minlength="10" maxlength="72"')}<button class="ccb sm" type="submit"${A.recentAuth ? '' : ' disabled'}>Change password</button></form>` : ''}
       <div class="ccrow">${ccBtn('on-logoutall', 'Sign out on every device', {}, 'sm')}<a class="ccb sm" href="/api/account/export" download>Download my data</a></div></div>
     <div class="ccsec ondanger"><div class="cchd"><span>Delete account</span></div><p class="ccnote">Deletes your online characters, their items and your sign-in for good. Offline saves in this browser are not affected.</p>
-      ${A.canDelete ? `<form class="onform" data-f="delacct">${onField('on-delphrase', 'Type DELETE MY ACCOUNT', 'text', 'autocomplete="off" maxlength="40"')}<button class="ccb sm" type="submit"${A.recentAuth ? '' : ' disabled'}>Delete my account</button></form>` : '<p class="ccnote">Account deletion is not configured on this server yet.</p>'}</div>`;
+      ${A.canDelete ? `<form class="onform" data-f="delacct">${onField('on-delphrase', 'Type DELETE MY ACCOUNT', 'text', 'autocomplete="off" ' + ON_KB_NAME + ' maxlength="40"')}<button class="ccb sm" type="submit"${A.recentAuth ? '' : ' disabled'}>Delete my account</button></form>` : '<p class="ccnote">Account deletion is not configured on this server yet.</p>'}</div>`;
 }
 function onHtmlOnce(el, html) { if (el.dataset.h === html && el.firstChild) return; el.innerHTML = html; el.dataset.h = html; }   // redrawn only on change: a button under a finger stays
 function onLobbyPaint() {
@@ -1416,9 +1420,9 @@ const OW_PAGE_ACTS = new Set(['padl', 'abbars', 'tusq', 'pf', 'speak', 'ctkind',
   'ride', 'dismount']);   // UOR-5c: src/mounts.js sends pet { op: 'ride' | 'dismount' } itself
 const OW_HOUSE_ACTS = new Set(['hsuse', 'hsdoor', 'hsname', 'hsdoors', 'hsrekey', 'hslist', 'hsunlist', 'hseject', 'hsstore', 'hsdown', 'hssecure', 'hsrelease', 'hsacc', 'hsput', 'hstake', 'hspay', 'hsprepay', 'hsdemolish', 'hsgive']);   // MP-08h-06: demolish, give away   // MP-08h-05: the upkeep   // MP-08h-04: the storage window   // src/housing-ui.js: online-only, sent by hsGo / hsSend
 /* Options online (MP-05-09): only the settings that stay on this device (Reduced gore among them); saving, the character and keys stay offline */
-const OW_OPTIONS = new Set(['optgore', 'optfx', 'optdetail', 'names', 'zoom', 'mute', 'music', 'mirror', 'sprintt', 'optscale', 'opthint', 'close']);
+const OW_OPTIONS = new Set(['optgore', 'optfx', 'optdetail', 'names', 'zoom', 'mute', 'music', 'mirror', 'sprintt', 'optscale', 'opthint', 'optbag', 'optmove', 'optremember', 'optsnow', 'close']);
 /* online item UI (Server Items v1): panels and views that only draw are allowed; item changes are sent to the server */
-const OW_UI = new Set(['tfmore', 'bag', 'journal', 'skills', 'gear', 'eqwin', 'eqclose', 'eqsel', 'bagfilter', 'bagsort', 'bagclear', 'baginspect', 'close', 'tab', 'gearart', 'page', 'assign', 'setslot', 'gqtrack', 'gqrechide']);   // gqtrack / gqrechide: tracking a quest is this page's own (MP-05-10)   // page, assign, setslot: the hotbar (MP-05-03), kept by the server since MP-05-03b (owHotbarSync)
+const OW_UI = new Set(['tfmore', 'bag', 'journal', 'skills', 'gear', 'eqwin', 'eqclose', 'eqsel', 'bagfilter', 'bagsort', 'bagclear', 'baginspect', 'close', 'tab', 'page', 'assign', 'setslot', 'gqtrack', 'gqrechide']);   // gqtrack / gqrechide: tracking a quest is this page's own (MP-05-10)   // page, assign, setslot: the hotbar (MP-05-03), kept by the server since MP-05-03b (owHotbarSync)
 const OW_ITEM_ACTS = new Set(['equip', 'uneq', 'drop', 'take', 'takeall', 'split', 'mergekind', 'bagmerge', 'useitem', 'bandother', 'slot']);   // useitem / bandother / slot: bandages, potions and food (MP-05-03)
 const OW_COUNTER_ACTS = new Set(['depgold', 'dep', 'depeq', 'wd', 'buy', 'sell', 'train', 'gqacc', 'gqclaim', 'gqmore', 'qaccept', 'qwick', 'qturn', 'notewrite', 'notecash', 'stablein', 'stableout', 'stabledeed', 'stabledeedout', 'packbuy', 'nrepair', 'wotake', 'wofill']);   // wotake / wofill: crafting work orders (SBX-3)   // nrepair: a paid repair at a crafting keeper (gold sinks, SF.NPC_REPAIR)   // packbuy: a pack animal (UOR-5b)   // stablein / stableout: the stable (UOR-5a)   // notewrite / notecash: bank notes (UOR-1a)   // gq*: the quest buttons (MP-05-10)   // the game's bank, shop and lesson buttons (Server Economy v1, Server Trainers v1)
 const OW_COUNTER_REACH = 4;   // game.js atCounter; the server allows half a tile more for latency   // Space arms on a creature (or stands down); Escape clears the selection
@@ -1465,22 +1469,32 @@ function owEnter(L, w) {
   if (P.ghost) log('You are a ghost. Walk to a shrine or healer to be restored, or use Return to shrine.', '#ffe08a');
   refreshHud(); return true;
 }
-/* the first words in the log. A new character is told what matters to a player: where the first errand is, what a Greenhand is, how to
-   move and fight, and who has work for the skills it chose (game.js startRecs, trainerHint). Anyone else is only greeted: until
-   2026-12-23 every login listed which systems the server runs. */
+/* the first words in the log. A new character is told what matters to a player, one thing at a time (owner brief 2026-12-23, the
+   first ten minutes): the log shows six lines for 12 seconds, a phone about three of them, so the six lines that used to come at once
+   (over a hundred words) were gone before anyone had read where to go or how to walk. Now the errand and how to walk come first and
+   stay, how to talk comes after the first steps, and the Greenhand rule, who has work for the chosen skills and the keen hour follow
+   in their own time (owKeenLine holds the last one back). Anyone else is greeted and told what they were doing. */
 function owWelcome(ch) {
   const fresh = !ch.lastPlayedAt, home = P.created.town === 'abeerdoom', touch = !!(window.matchMedia && matchMedia('(hover: none) and (pointer: coarse)').matches), k = {};
   for (const s of Object.keys(P.skills)) if (P.skills[s].v >= (fresh ? 1 : 200)) k[s] = P.skills[s].v / 10;
-  if (!fresh) { log('Welcome back, ' + P.name + '.', '#ffe08a'); if (home) startRecs(k, true); return; }
+  if (!fresh) { log('Welcome back, ' + P.name + '.', '#ffe08a'); if (home) startRecs(k, true);
+    at(3, () => { const o = questObjective(), gh = ghActive() ? ` Greenhand: ${SF_GREENHAND.leftText(P.greenhand)} of protection left.` : '';   // what you were doing, once the people near you are in view
+      if (o && !P.ghost) logKeep(`You were on your way: ${o.t}. Follow the golden arrow.${gh}`, '#ffe08a', 20); else if (gh) log(gh.trim(), SF_GREENHAND.COLOR); });
+    return; }
+  ONW.freshAt = GT;
   log(`Welcome to ${(SF.CREATION.TOWN[P.created.town] || {}).n || 'Anniabreen'}, ${P.name}.`, '#ffe08a');
-  if (ghActive()) log(SF_GREENHAND.LINES.welcome, '#7ee08a');
-  log(touch ? 'The left stick moves; Sprint runs. Tap someone and press Interact to talk. To fight, press Peace to raise your weapon, then Attack.'
-    : 'W A S D or the right mouse button moves; Shift runs. Click someone, then E talks. To fight, Tab raises your weapon and Space attacks.', '#b6a68a');
-  if (home) startRecs(k);
-  TIMERS.push({ t: GT + 3, fn: () => {   // once the townsfolk near you have come into view
-    if (!(P.cx.recs || []).length) log(trainerHint(), '#b6a68a');
-    if (questObjective()) log(`Your first errand: ${questObjective().t}. Follow the golden arrow${touch ? '; tap the errand at the top left for your journal.' : '. L opens your journal, M the map.'}`, '#ffe08a'); } });
+  const o = questObjective(); if (o) logKeep(`Your first errand: ${o.t}. Follow the golden arrow.`, '#ffe08a', 40);
+  logKeep(touch ? 'Drag on the left half of the screen to walk. Sprint runs.' : 'W A S D or holding the right mouse button walks; Shift runs.', '#b6a68a', 40);
+  if (home) startRecs(k, true);   // the journal's suggestion is there from the first moment; its line comes later
+  const x0 = P.x, y0 = P.y; let told = 0;
+  const talk = () => { if (told || !ONW) return; told = 1; log(touch ? 'Tap someone, then press Interact to talk. Tap the errand at the top left for your journal.' : 'Click someone, then E talks. L opens your journal, M the map.', '#b6a68a'); };
+  const watch = () => { if (told || !ONW) return; if (Math.hypot(P.x - x0, P.y - y0) > 6) talk(); else at(1, watch); }; at(2, watch); at(25, talk);   // after the first steps, or half a minute for someone who is still looking
+  if (ghActive()) at(32, () => { if (ONW) logKeep(SF_GREENHAND.LINES.welcome, '#7ee08a', 20); });
+  at(60, () => { if (!ONW || (P.cx.abAud || {}).n) return;   // the king has already sent them on
+    if (home && (P.cx.recs || []).length) startRecs(k); else log(trainerHint(), '#b6a68a'); });
 }
+/* the keen hour's first line waits its turn behind a new character's first words */
+function owKeenLine(t) { const d = ONW && ONW.freshAt !== undefined ? ONW.freshAt + 85 - GT : 0; if (d > 0) at(d, () => { if (ONW) logKeep(t, '#ffe08a', 16); }); else log(t, '#ffe08a', 'skill'); }
 function owResume(w) {   // a reconnect: the server's position replaces the prediction; others are re-announced
   const W = ONW; for (const e of W.remotes.values()) { if (e.chestKey !== undefined) owChestShut(e); rmEnt(e); } W.remotes.clear(); W.creatures = 0; SHIPV.list = SHIPV.list.filter(o => !o.online); SHIPV.bar = ''; SHIPV.open = null;   /* UOR-6: re-announced */ W.pending = []; W.batch = []; W.wasMoving = false;
   const y = w.you; W.ps = { x: y.x, y: y.y, stam: y.stam, sect: y.sect || 0, t: y.t || 0, lastDrain: y.ld ?? -99, sc: y.sc || 0 }; owShift(y.x, y.y); P.stam = y.stam; W.acked = y.ack; W.low = W.lowNow = 0; shipOnSelf(y.sh);
@@ -1850,7 +1864,7 @@ function owCombat(p) {
   if (p.k === 'gmdecor') { owGmDecor(p.list); return; }   // SBX-8: an event's props changed
   if (p.k === 'hearthwake') { if (typeof hwServer === 'function') hwServer(p); log(p.on ? 'Hearthwake has begun: warm hearth till dawn!' : 'Hearthwake is over for this year.', '#ffe08a'); if (PANEL) renderPanel(true); return; }   // MP-05-10: the optional quests
   if (p.k === 'gh') { owGreenhand(p, t, me); return; }
-  if (p.k === 'keen') { if (me) log(p.msg || (p.on ? SF.SK.POWER_LINES.begins : SF.SK.POWER_LINES.ends), '#ffe08a', 'skill'); return; }   // the keen hour (SF.SK.POWER)
+  if (p.k === 'keen') { if (me) owKeenLine(p.msg || (p.on ? SF.SK.POWER_LINES.begins : SF.SK.POWER_LINES.ends)); return; }   // the keen hour (SF.SK.POWER)
   if (p.k === 'square') { if (me && SF.SKILL[p.skill]) log(`You feel you have learned all you can of ${SF.SKILL[p.skill].n} here for now. Move on a little way.`, '#b8c8d8', 'skill'); return; }   // 8x8 gain squares (SF.SK.MACRO)   // the Greenhand standing (shared/greenhand.js)
   if (p.k === 'noto') { if (t && t !== P) t.noto = SF_LAW.LONG[p.n] || 'innocent'; return; }   // the PvP law: someone in view turned grey, red or blue
   if (p.k === 'law') { owLaw(p, a); return; }
@@ -3914,10 +3928,10 @@ addEventListener('keydown', e => { if (!ONW || e.target.matches('input,select,te
   if (!OW_KEYS.has(e.key) && !kbMoveDir(e) && !kbSprintHit(e)) e.stopImmediatePropagation(); }, true);   // online, only walking and the bound keys are live: other keys are held back here, before the offline handlers see them
 document.addEventListener('click', e => {
   if (!ONW) return; const ow = e.target.closest('[data-ow]'); if (ow) { e.preventDefault(); e.stopImmediatePropagation(); if (ow.dataset.ow === 'leave') owLeave(); else if (ow.dataset.ow === 'opts') { try { uiOpen('menu'); } catch (x) { console.error(x); } } else if (ow.dataset.ow === 'spells') { try { openPanel('spells'); } catch (x) { console.error(x); } } else if (ow.dataset.ow === 'res-shrine') owSend('resurrect', { at: 'shrine' }); else if (ow.dataset.ow === 'res-bound') owSend('resurrect', { at: 'bound' }); else if (ow.dataset.ow === 'report') lawReport(); return; }   // the PvP law: report a murderer
-  const fb = e.target.closest('[data-a]'); if (fb && fb.dataset.a === 'atk' && ONW.combat) { e.preventDefault(); e.stopImmediatePropagation(); owToggleArm(); return; }
+  const fb = e.target.closest('[data-a]'); if (fb && fb.dataset.a === 'atk' && ONW.combat) { e.preventDefault(); e.stopImmediatePropagation(); if (!armMash()) owToggleArm(); return; }
   if (fb && fb.dataset.a === 'war' && ONW.combat) { e.preventDefault(); e.stopImmediatePropagation(); owToggleWar(); return; }
   if (fb && ONW.items && OW_ITEM_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owItemAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }
-  if (fb && fb.dataset.a === 'tact') { e.preventDefault(); e.stopImmediatePropagation(); try { owTargetAction(); } catch (x) { console.error(x); } refreshHud(); return; }   // QA-19: the target card's button acts on that target only
+  if (fb && fb.dataset.a === 'tact') { e.preventDefault(); e.stopImmediatePropagation(); try { phoneTact(t => t.keeper || t.stall ? OW_COUNTER_REACH : 2.5, owTargetAction); } catch (x) { console.error(x); } refreshHud(); return; }   // QA-19: the target card's button acts on that target only
   if (fb && (fb.dataset.a === 'interact' || fb.dataset.a === 'survey')) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'survey') owInteract(true); else owInteractNear(); } catch (x) { console.error(x); } return; }   // MP-05-04: the target panel's Gather / Open / Talk and Survey
   if (fb && ONW.craft && (fb.dataset.a === 'cmake' || fb.dataset.a === 'repair' || (fb.dataset.a === 'abil' && (fb.dataset.id === 'draw' || fb.dataset.id === 'scribe')))) { e.preventDefault(); e.stopImmediatePropagation(); try { owCraftAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-05-05
   if (fb && ONW.pets && (fb.dataset.a === 'petcmd' || (fb.dataset.a === 'abil' && fb.dataset.id === 'tame'))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'abil') owTame(); else owPetCmd(fb.dataset.c); } catch (x) { console.error(x); } return; }   // MP-05-07

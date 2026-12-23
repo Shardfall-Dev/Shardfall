@@ -468,3 +468,9 @@ repository, an issue or a pull request. `docs/server/BETA_CODE.md`.
 "Need drag and drop items and skills squares too to toolbars as extra option". Skills have a square in the Skills window; squares, rows,
 spells, pet orders and items drag onto any slot of any bar, with mouse or finger (`src/touchui.js`). It is an extra way: tapping, long
 press and Add to bar stay. A drag only writes the shortcut; nothing is used or moved.
+
+## Phone play (owner, 2026-12-23)
+
+"Menu for talking etc is way too big for mobile. No need for that. Should be one bar name talk that's it." On phones the
+target window is one slim bar, and nothing covers what somebody is saying. Walking by touch works while a window is open.
+The paper doll has no "New art" button (the painted doll is the only look) and no weather is drawn inside buildings.

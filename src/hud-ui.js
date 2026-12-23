@@ -274,15 +274,25 @@ function tfModel(t) {
     m.acts = `<button class="btn sm ac" data-a="tact">${t.skill === 'mining' ? 'Mine' : t.skill === 'lumberjacking' ? 'Chop' : fish ? 'Fish' : 'Gather'}</button>` + (rw ? `<button class="btn sm" data-a="survey">${t.skill === 'mining' ? 'Survey' : 'Read grain'}</button>` : ''); }
   return m;
 }
+/* phones: one bar, the name and the one main action; the rest stays behind ⋯ (someone you can talk to has nothing behind it) */
+function tfSlim(t, m) {
+  const [main = '', ...rest] = m.acts.match(/<button[\s\S]*?<\/button>/g) || [], more = rest.join('') + (t.kind === 'npc' ? '' : m.more);
+  const fight = t.kind === 'mon' || (t === P ? P.hp < SF.maxHp(P) : t.max > 0 && t.hp < t.max);
+  return `<div class="tf-h"><i class="tf-dot ${m.dot}" aria-hidden="true"></i><b class="tf-n">${esc(m.name)}</b>${main}${more ? `<button class="tf-more${TGT.more ? ' on' : ''}" data-a="tfmore" aria-expanded="${TGT.more}" aria-label="More actions">⋯</button>` : ''}<button class="x tf-x" data-a="desel" aria-label="Clear target">×</button></div>`
+    + (fight ? m.bar : '') + (TGT.more && more ? `<div class="acts tf-acts">${more}</div>` : '');
+}
 renderTarget = function () {
   const el = $('#tgt');
   if (!P || P.ghost || !P.sel || !tgtTrack()) { if (!el.hidden) { el.hidden = true; el._h = ''; TGT.h = ''; } return; }
   const m = tfModel(P.sel);
   const moreBtn = m.more ? `<button class="tf-more${TGT.more ? ' on' : ''}" data-a="tfmore" aria-expanded="${TGT.more}" aria-label="More actions" title="More actions">⋯</button>` : '';
-  let h = `<div class="tf-h"><i class="tf-dot ${m.dot}" aria-hidden="true"></i><b class="tf-n">${esc(m.name)}</b>${moreBtn}<button class="x tf-x" data-a="desel" aria-label="Clear target" title="Clear target (Esc)">×</button></div>`;
-  h += `<div class="tf-sub">${m.sub.map(esc).join(' · ')}</div>` + m.bar;
-  if (m.chips.length) h += `<div class="tf-chips">${m.chips.map(([c, k]) => `<span class="tf-chip ${k}">${esc(c)}</span>`).join('')}</div>`;
-  if (m.acts || TGT.more) h += `<div class="acts tf-acts">${m.acts}${TGT.more ? m.more : ''}</div>`;
+  const slim = phoneUI(); el.classList.toggle('slim', slim);
+  let h = slim ? tfSlim(P.sel, m) : `<div class="tf-h"><i class="tf-dot ${m.dot}" aria-hidden="true"></i><b class="tf-n">${esc(m.name)}</b>${moreBtn}<button class="x tf-x" data-a="desel" aria-label="Clear target" title="Clear target (Esc)">×</button></div>`;
+  if (!slim) {
+    h += `<div class="tf-sub">${m.sub.map(esc).join(' · ')}</div>` + m.bar;
+    if (m.chips.length) h += `<div class="tf-chips">${m.chips.map(([c, k]) => `<span class="tf-chip ${k}">${esc(c)}</span>`).join('')}</div>`;
+    if (m.acts || TGT.more) h += `<div class="acts tf-acts">${m.acts}${TGT.more ? m.more : ''}</div>`;
+  }
   if (h === TGT.h && !el.hidden) return;
   const appear = el.hidden; TGT.h = h; el.innerHTML = h; el._h = h; el.hidden = false; if (appear) { el.classList.remove('pop-in'); void el.offsetWidth; el.classList.add('pop-in'); }
 };
