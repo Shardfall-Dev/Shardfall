@@ -3285,6 +3285,15 @@ function h3LookCache(k, make) {
 }
 const h3Lum = (a, i) => a[i] * .299 + a[i + 1] * .587 + a[i + 2] * .114;
 const h3Skin = (a, i, F) => { for (let j = 0; j < 3; j++) { const v = a[i + j] * F[j]; a[i + j] = v > 255 ? 255 : v; } };
+/* the woman's rendered head has a hair knot: a bare head loses it. Only what a small disc fits inside is kept (a morphological
+   opening), which drops the knot and leaves the round of the head. */
+const H3_DISC = []; for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) if (x * x + y * y <= 18) H3_DISC.push([x, y]);
+function h3TrimKnot(a, w) {
+  const n = a.length >> 2, m = new Uint8Array(n), keep = new Uint8Array(n), px = [];
+  for (let p = 0; p < n; p++) if (a[p * 4 + 3] > 40) { m[p] = 1; px.push(p); }
+  for (const p of px) if (H3_DISC.every(([x, y]) => m[p + y * w + x])) for (const [x, y] of H3_DISC) keep[p + y * w + x] = 1;
+  for (const p of px) if (!keep[p]) a[p * 4 + 3] = 0;
+}
 /* the head piece in the look. Hair is told from skin by its colour (the sheets' skin is light and warm, the hair dim). Bald,
    another hairstyle's bare head and the head under an open helmet (faceOnly) paint the hair pixels as skin with their own
    shading, so the head is always whole. (They used to be copied from the hairless outfit_common_helmed render, but strip_hair.py
@@ -3305,6 +3314,7 @@ function h3HeadStrip(body, clip, im, sect, LK, faceOnly) {
       if (hair[p]) { if (!T) continue; const k = h3Lum(a, i) / lref; for (let j = 0; j < 3; j++) { const v = k > 1 ? T[j] + (255 - T[j]) * Math.min(.35, (k - 1) * .3) : T[j] * k; a[i + j] = v > 255 ? 255 : v; } continue; }
       if (F) h3Skin(a, i, F);
     }
+    if (body === 'female' && (faceOnly || (LK && LK.bald))) h3TrimKnot(a, w);
     g.putImageData(d, 0, 0); return c;
   });
 }
