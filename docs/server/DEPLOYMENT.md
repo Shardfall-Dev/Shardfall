@@ -132,6 +132,7 @@ the server tells connected clients it is restarting (`kicked: server_restart`) a
   for players who dropped and are coming back, meaning their character is still in the world, and the last 2 of those
   (`WS_RESERVED_GM`) for Game Masters. So a full realm refuses new arrivals at 108 of 120. A player
   coming back first replaces its own old connection, or the oldest one that has not said hello within 2 s (`gaveWay`). Refusals are counted in `/api/ready` and `/api/metrics` (`refusedAccount`, `refusedIp`, `refusedFull`,
+  (`WS_HELLO_SECONDS`). The production realm (`fly.production.toml`) runs tighter: 2 per account, 10 per address, 120 in all (the proposed certified capacity). Phone networks and some schools and offices put many people behind one IPv4 address (carrier NAT), so 10 per address can turn real players away: they see "Too many players are connected from your address right now…", and the server logs `connection refused: too many from one address (WS_MAX_PER_IP)` once a minute per address (last IPv4 part masked) and counts `refusedIp`. Watch both in the first days; to raise the limit change `WS_MAX_PER_IP` in `fly.production.toml` and deploy. Any env change restarts the machine (a normal stop: everyone saved first), so there is no change without a restart. Refusals are counted in `/api/ready` and `/api/metrics` (`refusedAccount`, `refusedIp`, `refusedFull`,
   `helloTimeouts`). Never set `TRUST_PROXY` on a server players reach directly: anyone could then claim any address.
 
 ## Rollback

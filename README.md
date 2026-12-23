@@ -67,6 +67,11 @@ Nothing about the game changes; players are sent the same messages.
 - One source gives one find at most. A place such as a camp can fix and save what it holds before anyone sees it (`offer`, `take`).
 - `node tools/economy/rares_supply.js` counts the realm's supply from the world export, fails on a tier outside its band or a find that is not cosmetic, and lists what stands in the way of switching on. What it found and what the owner decides: §11 of the plan.
 - Tests: `tests/server/unit/raredrops.test.ts`, `tests/housing-smoke/rares.py`.
+## vNEXT — Tighter connection limits on the public realm
+
+- Production allows 2 game connections per account (was 3) and 10 per address (was 30), so a handful of accounts can no longer fill the realm's 120 places. Staging and local servers keep the old defaults.
+- A player turned away by the per-address limit now reads that a shared mobile, school or office network can cause it, and the server logs each such refusal (once a minute per address) so a too-low limit shows up in the first days.
+
 ## vNEXT — Buttons that did nothing online: crafting, moongates, attribute locks; and bodies, maps and quests
 
 Second round of playing new characters on a local online realm (PL-09-01): the other ten starter quests, dying and being restored, the first jobs of a smith and a mage, the phone and the controller.
