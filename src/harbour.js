@@ -109,8 +109,11 @@ function hbrPier(x, y) {
   if (!hbrWet(x - vx * (b0 + 1), y - vy * (b0 + 1)) || !hbrWet(x + vx * (b1 + 1), y + vy * (b1 + 1))) return null;
   const end0 = a0 < 24 && hbrWet(x - ux * (a0 + 1), y - uy * (a0 + 1)), end1 = a1 < 24 && hbrWet(x + ux * (a1 + 1), y + uy * (a1 + 1));
   if (!end0 && !end1) return null;
-  return { along, ux, uy, vx, vy, far: b0 === 0, near: b1 === 0, head: end1 ? a1 : a0, len: a0 + a1 + 1 };
+  return { along, ux, uy, vx, vy, far: b0 === 0, near: b1 === 0, head: end1 ? a1 : a0, out: end1 ? 1 : -1, len: a0 + a1 + 1 };
 }
+/* the packets and ferries tied up for good (the 'boat' landmarks) take the berth: no rowing boat under their hull,
+   it lies seven tiles nearer the shore instead */
+function hbrMoored(x, y) { for (let j = -7; j <= 7; j++) for (let i = -7; i <= 7; i++) for (const p of PIECES.get((Math.floor(y) + j) * W + Math.floor(x) + i) || []) if (p.lm === 'boat' && Math.hypot(p.x - x, p.y - y) < 7) return true; return false; }
 function hbrChunk(cx, cy) {
   const key = cx * 4096 + cy; let list = HBR.chunk.get(key); if (list) return list; list = [];
   const C = HBR.C;
@@ -127,7 +130,7 @@ function hbrChunk(cx, cy) {
     if (p.near) {  // the side you see: nets and boats
       if (i % 6 === 3 && p.len > 7) add('net', at(.5), { id: p.along === 'x' ? 'net_s' : 'net_e' });
       if (i === 0) add('coil', at(.2));
-      if (i % 11 === 6) { const b = at(2.2); if (hbrWet(Math.floor(b[0]), Math.floor(b[1])) && hbrWet(Math.floor(b[0] + p.ux), Math.floor(b[1] + p.uy)) && hbrWet(Math.floor(b[0] - p.ux), Math.floor(b[1] - p.uy)) && hbrWet(Math.floor(b[0] + p.vx), Math.floor(b[1] + p.vy))) add('boat', b, { id: 'rowboat_' + p.along, tie: at(.5) }); }
+      if (i % 11 === 6 || i === 13) { const b = at(2.2); if ((i !== 13 || hbrMoored(...at(2.2, p.out * 7))) && !hbrMoored(b[0], b[1]) && hbrWet(Math.floor(b[0]), Math.floor(b[1])) && hbrWet(Math.floor(b[0] + p.ux), Math.floor(b[1] + p.uy)) && hbrWet(Math.floor(b[0] - p.ux), Math.floor(b[1] - p.uy)) && hbrWet(Math.floor(b[0] + p.vx), Math.floor(b[1] + p.vy))) add('boat', b, { id: 'rowboat_' + p.along, tie: at(.5) }); }
     }
     if (p.far && i === 0) add('flock', at(1));
   }
