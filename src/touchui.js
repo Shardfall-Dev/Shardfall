@@ -109,7 +109,7 @@ if (window.visualViewport) { const k = () => tuKb(Math.max(0, innerHeight - visu
    written ({ k, id }, abSet); tapping, long press and Add to bar work as before. */
 const TUD = { d: null, kill: 0 };
 (function () { const c = document.createElement('style'); c.id = 'tudcss';
-  c.textContent = `body.dragging #abar,body.dragging .abx{z-index:45}body.dragging #panel,body.dragging #eqwin{opacity:.4}body.dragging #abtip{display:none}
+  c.textContent = `body.dragging:not(.bagdrag) #abar,body.dragging:not(.bagdrag) .abx{z-index:45}body.dragging #panel,body.dragging #eqwin{opacity:.4}body.dragging #abtip{display:none}
 .tusq{flex:none;position:relative;width:40px;height:40px;padding:0;margin:0;border-radius:6px;border:1px solid #120b05;box-shadow:0 0 0 1px #8c6b33;background:#241709 center/cover;display:flex;align-items:center;justify-content:center;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .tusq>*,#abghost .abi>*{pointer-events:none}
 .tusq .abg,#abghost .abg{font:700 13px var(--wserif,Georgia,serif);color:#f0d8a0;text-shadow:0 1px 2px #000}
@@ -161,13 +161,17 @@ addEventListener('pointerdown', e => {
   if (!d.armed) d.timer = setTimeout(() => { if (TUD.d === d) d.armed = true; }, 530);   // after the sheet's own long press (520 ms)
 }, true);
 addEventListener('pointermove', e => {
-  if (typeof DRAG !== 'undefined' && DRAG.on) tudBars(true);   // a backpack or worn item is being carried
+  if (typeof DRAG !== 'undefined' && DRAG.on) {   // a backpack or worn item is being carried
+    /* a Classic bag item is placed anywhere inside its window, so there the bars stay behind it (on a phone they lie over the bag) */
+    const w = DRAG.classic && document.getElementById('panel'), r = w && w.getBoundingClientRect(), inBag = !!r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    document.body.classList.toggle('bagdrag', inBag); tudBars(!inBag);
+  }
   const d = TUD.d; if (!d || e.pointerId !== d.id) return;
   if (!d.on) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 10) return; if (!d.armed) return tudEnd(); tudStart(d); }   // moved before the hold: the window scrolls
   d.ghost.style.left = e.clientX + 'px'; d.ghost.style.top = e.clientY + 'px';
   const over = tudSlotAt(e.clientX, e.clientY); ABX.slots.forEach(x => x.classList.toggle('drop', x === over));
 });
-for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, e => { if (TUD.d && e.pointerId === TUD.d.id) tudEnd(e); setTimeout(() => { if (typeof DRAG === 'undefined' || !DRAG.on) if (!TUD.d) tudBars(false); }, 0); });
+for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, e => { if (TUD.d && e.pointerId === TUD.d.id) tudEnd(e); setTimeout(() => { if (typeof DRAG === 'undefined' || !DRAG.on) { document.body.classList.remove('bagdrag'); if (!TUD.d) tudBars(false); } }, 0); });
 addEventListener('touchmove', e => { if (TUD.d && TUD.d.armed) e.preventDefault(); }, { passive: false, capture: true });   // a held finger carries, it does not scroll
 addEventListener('contextmenu', e => { if (TUD.d && TUD.d.touch && (TUD.d.armed || TUD.d.on)) e.preventDefault(); }, true);
 addEventListener('click', e => { if (performance.now() < TUD.kill) { TUD.kill = 0; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
