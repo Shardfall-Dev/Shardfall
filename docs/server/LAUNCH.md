@@ -88,8 +88,9 @@ Cloudflare SSL/TLS to **Full (strict)** and **Always Use HTTPS** on. Then lock t
 3. GitHub environment secret `CF_ORIGIN_SECRET` = the same string, then run the deploy workflow.
 
 From then on the server refuses requests that did not come through Cloudflare (403, except `/api/health` and `/api/ready`
-for Fly's checks) and takes the player's address from Cloudflare's X-Forwarded-For entry (TRUST_PROXY's hop count plus one),
-so per-address limits keep working. Without the secret, behind the orange cloud, every player would share a few Cloudflare
+for Fly's checks) and takes the player's address from Cloudflare's `CF-Connecting-IP` header, which it believes only together
+with the valid secret, so per-address limits keep working. Leave Cloudflare's managed transform "Remove visitor IP headers"
+off: it takes that header away. Without the secret, behind the orange cloud, every player would share a few Cloudflare
 addresses and hit `WS_MAX_PER_IP`; so never turn the orange cloud on for the realm without step 3. Removing the secret from
 GitHub does not remove it from Fly: `fly secrets unset CF_ORIGIN_SECRET -a <app>`.
 
