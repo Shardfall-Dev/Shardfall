@@ -1,5 +1,8 @@
 /* buildApp(cfg): the whole server as one Fastify instance (tests build it on a random port; index.ts listens). */
 import fs = require('node:fs');
+import os = require('node:os');
+import zlib = require('node:zlib');
+import { pipeline } from 'node:stream';
 import crypto = require('node:crypto');
 import path = require('node:path');
 import Fastify, { type FastifyInstance } from 'fastify';
@@ -53,6 +56,33 @@ export function latestBuild(root: string): string | null {
   const files = fs.readdirSync(root).filter(f => /^Shardfall_v\d+(\.\d+)+\.html$/.test(f))
     .sort((a, b) => { const x = v(a), y = v(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; });
   return files.length ? files[files.length - 1] : null;
+}
+
+/* The game page is one file of about 48 MB. Sent as it is, with "no-cache" and nothing to compare, every visit and every reload
+   downloaded all of it again: about 20 s of dark screen at 20 Mbit/s (closed beta review, 2026-12-23). So the page carries an
+   ETag (the build's name, size and date) and an unchanged page is answered with 304, and it is gzipped once into the temp folder
+   (about 34 MB, made in the background on the first visit and found again by later processes; until it exists the plain file
+   goes out). */
+export function gamePage(html: string, build: string, warn: (m: string) => void = () => {}) {
+  const st = fs.statSync(html), tag = `${build.replace(/[^\w.]/g, '')}-${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}`;
+  const file = path.join(os.tmpdir(), `sf-page-${tag}.html.gz`); let size = 0, making = false;
+  const ready = () => { if (!size) { try { size = fs.statSync(file).size; } catch { /* not made yet */ } } return size > 0; };
+  const make = () => {
+    if (making) return; making = true; const part = `${file}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.part`;
+    pipeline(fs.createReadStream(html), zlib.createGzip({ level: 6 }), fs.createWriteStream(part), err => {
+      if (err) { warn('the game page could not be compressed: ' + err.message); fs.rm(part, { force: true }, () => {}); making = false; return; }
+      fs.rename(part, file, e => { if (e) { warn('the compressed game page could not be kept: ' + e.message); fs.rm(part, { force: true }, () => {}); } making = false; });   // whole or not at all
+    });
+  };
+  return {
+    tag, size: st.size,
+    /* a weak ETag, the same for the plain and the gzipped page (the same page, not the same bytes). Cloudflare stands in front
+       and compresses the page again (br): it drops a strong ETag when it does, and reloads downloaded everything again (seen on
+       the test realm, 2026-12-23); a weak one it passes on */
+    etag: `W/"${tag}"`,
+    gzip(): { file: string; size: number } | null { if (ready()) return { file, size }; make(); return null; },
+    same(inm: unknown) { return typeof inm === 'string' && inm.split(',').some(t => { const v = t.trim().replace(/^W\//, ''); return v === `"${tag}"` || v === `"${tag}-gz"`; }); },
+  };
 }
 
 export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App> {
@@ -228,9 +258,17 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
     const build = latestBuild(cfg.repoRoot);
     if (build) {
       const html = path.join(cfg.repoRoot, build);
-      const send = async (_: unknown, reply: any) => {
+      const page = gamePage(html, build, m => app.log.warn(m));
+      const send = async (req: any, reply: any) => {
         if (cfg.onlineOnly) reply.header('server-timing', 'sf-online-only');   // ONLINE_ONLY: the title offers Play Online only (src/online.js onProbeMode)
-        return reply.type('text/html; charset=utf-8').header('cache-control', 'no-cache').send(fs.createReadStream(html));
+        const gz = /\bgzip\b/.test(String(req.headers['accept-encoding'] || '')) ? page.gzip() : null;
+        reply.header('cache-control', 'no-cache').header('vary', 'Accept-Encoding').header('etag', page.etag);
+        /* an online-only realm tells the page so in this response's own header, and whether every browser shows a 304's header to
+           the page is not tested: there the page is always sent whole */
+        if (!cfg.onlineOnly && page.same(req.headers['if-none-match'])) return reply.code(304).send();
+        reply.type('text/html; charset=utf-8');
+        if (gz) return reply.header('content-encoding', 'gzip').header('content-length', gz.size).send(fs.createReadStream(gz.file));
+        return reply.header('content-length', page.size).send(fs.createReadStream(html));
       };
       app.get('/', send); app.get('/' + build, send);
     }
