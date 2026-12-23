@@ -4,6 +4,11 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Creatures that breathe, and bosses that are no longer blocky
+
+The eight creatures still on the oldest art (marsh hound, mud snapper, mire spider, bog slime, both gargoyles, earth elemental, the Hollow Mother) stood as one frozen picture. They now breathe where they stand, the slime wobbles, the spider drums its legs, and their steps follow the ground they cover instead of a clock. The enlarged bosses (cyclops, ettin, the altar bosses, the Gilded Wyrm, the Archdaemon and others) and the shrunk animals are resampled smoothly once, not stretched pixel by pixel. Drawing only: no rule, save or server change, no new art files.
+Code `src/creature-motion.js` and `bsScaled` in `src/game.js`, notes `docs/art/CREATURE_MOTION.md`, test `tests/bestiary-smoke` (section 6).
+
 ## vNEXT — Ships and harbours
 
 Ships are painted (a red strake, striped sails, pennants) and no longer have their hulls cut off flat; they sit on the water with a shadow and foam, throw a bow wave and leave a wake, and show a stern lantern at night. Piers have lantern posts, rope coils, crab pots, nets, tied-up rowing boats and gulls. Pictures only: sailing, boarding and walking are the same.

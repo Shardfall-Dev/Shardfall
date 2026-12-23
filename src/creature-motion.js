@@ -67,3 +67,4 @@ function cmDraw(g, e, p, x, y, s) {
   if (NPM.on) npTrack(g, [src[0], src[1], 0, dw, dh, dx0, dy0, dw, dh]);   // its name keeps the height of the body at rest: it does not bob with the breath
   return true;
 }
+Object.assign(window.__SF, { CMO, BSS, BSSM, cmPose, cmDraw });   // tests/bestiary-smoke

@@ -98,5 +98,16 @@
   // 5) fallback: while a sheet is not decoded the creature is still drawn (procedural art), never invisible
   { const id = out.timidIds[0] || ids[0], keep = S.BSI[id]; delete S.BSI[id]; const m = S.spawnMon(id, 1, 1); let threw = null;
     try { S.render(); } catch (err) { threw = String(err); } out.fallback = { id, threw, poseSet: !!m.pose }; S.BSI[id] = keep; m.gone = true; }
+  // 6) creature motion (src/creature-motion.js): a first-pack creature breathes where it stands, its steps follow the ground it covers,
+  //    and a creature drawn at another size than its art is resampled once per cell
+  { const shot = m => { const c = document.createElement('canvas'); c.width = c.height = 420; const g = c.getContext('2d'); S.drawBestiary(g, m, 210, 360); return c.toDataURL(); };
+    out.motion = {}; for (const id of Object.keys(S.CMO)) { if (!S.BSR[id] || S.BMOB[id] && S.BMOB[id].layout) continue;
+      const m = S.spawnMon(id, 6, 0), r = { stand: 0, still: true, cols: new Set(), idleCol: null }; m.sect = 7; m.speed = 0; m.state = 'idle'; m.target = null;
+      r.idleCol = S.bestiaryPose(m).col; const seen = new Set(); for (let i = 0; i < 48; i++) { seen.add(shot(m)); S.skipGT(.12); } r.stand = seen.size;
+      m.speed = 2; const a = S.bestiaryPose(m).wph, b = S.bestiaryPose(m).wph; r.still = a === b;                    // held in place: the legs do not run on
+      for (let i = 0; i < 80; i++) { m.x += .05; const p = S.bestiaryPose(m); if (p.ph === 'walk') r.cols.add(p.col); } r.cols = [...r.cols].sort((x, y) => x - y);
+      let threw = null; try { shot(m); } catch (err) { threw = String(err); } r.threw = threw; m.gone = true; out.motion[id] = r; }
+    const big = Object.keys(S.MON).filter(id => (S.MON[id].artScale || 1) > 1.4 && S.BSR[id])[0], n0 = S.BSS.size, m = S.spawnMon(big, 6, 0); m.sect = 0; m.speed = 0; m.state = 'idle';
+    const u = shot(m), n1 = S.BSS.size; shot(m); out.scaled = { id: big, added: n1 - n0, again: S.BSS.size - n1, drawn: u.length > 3000, bytes: S.BSSM.bytes, max: S.BSSM.max }; m.gone = true; }
   return out;
 })()
