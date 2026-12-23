@@ -116,6 +116,27 @@ test('a crowd’s first view is paced (SF-QA-021): 600 bodies in view arrive nea
   assert.equal(out.filter(([x, t]) => x === v && t === 'actor.leave').length, 0, 'no body was dropped while the rest arrived');
 });
 
+/* Train F, 2026-12-23: beside the post on Rivet Row at Mynoc's forge the sidestep went against the way the walk leaned, the lean took
+   it back on the next step, and a walk to the forge rocked there for good. A walk to a point gets past whatever the plain slide does. */
+const walkTo = (can: (x: number, y: number) => boolean, from: number[], to: number[], len: number, move: (p: { x: number; y: number }, dx: number, dy: number) => void) => {
+  const q = { x: from[0], y: from[1] }; for (let i = 0; i < 160; i++) { const dx = to[0] - q.x, dy = to[1] - q.y, d = Math.hypot(dx, dy); if (d < .45) return true; move(q, dx / d * len, dy / d * len); } return false; };
+test('a walk past a post does not rock beside it: Rivet Row at the forge, and thousands of made-up posts', () => {
+  const can = (x: number, y: number) => COL.canStand(W, x, y);
+  assert.ok(!can(1405, 388) && can(1405, 388.45) && can(1404.5, 388), 'the post stands where the smoke run met it');
+  for (const len of [.15, .205, .3]) for (let x = 1404.4; x < 1405.7; x += .05) assert.ok(walkTo(can, [x, 389], [1404.5, 386.9], len, (q, dx, dy) => { MV.walk(can, q, dx, dy); }), `from ${x.toFixed(2)} in steps of ${len}`);
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647; let past = 0; const lost: number[] = [];
+  for (let n = 0; n < 6000; n++) {
+    const posts = Array.from({ length: 1 + (rnd() * 3 | 0) }, () => { const w = .3 + rnd() * 1.6, h = .3 + rnd() * 1.6, x = -1.5 + rnd() * 3, y = -1.5 + rnd() * 3; return [x, y, x + w, y + h]; });
+    const free = (x: number, y: number) => !posts.some(b => x > b[0] && x < b[2] && y > b[1] && y < b[3]);
+    const a = rnd() * 6.283, from = [Math.cos(a) * 4, Math.sin(a) * 4], to = [-from[0] + rnd() * 2 - 1, -from[1] + rnd() * 2 - 1], len = [.15, .205, .3][n % 3]; if (!free(from[0], from[1]) || !free(to[0], to[1])) continue;
+    const plain = walkTo(free, from, to, len, (q, dx, dy) => { if (free(q.x + dx, q.y)) q.x += dx; if (free(q.x, q.y + dy)) q.y += dy; });
+    if (!plain) continue; past++;
+if (!walkTo(free, from, to, len, (q, dx, dy) => { MV.walk(free, q, dx, dy); })) lost.push(n);
+  }
+  assert.ok(past > 3000, `enough of them: ${past}`);
+  assert.ok(lost.length <= 25, `the plain slide gets there and the walk does not: ${lost.length} of ${past} (${lost.slice(0, 12)})`);   // a gap the slide jumps over may lead into a dead end
+});
+
 test('at most one intent per tick on average; a short stall may catch up three; a flood is dropped', () => {
   const { w } = world(); const p = openStrip(12); const a = add(w, 'a', p.x, p.y);
   w.input('a', Array.from({ length: 10 }, (_, i) => ({ s: i, x: 1, y: 0, w: 1 }))); w.step();
