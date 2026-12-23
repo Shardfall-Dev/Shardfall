@@ -227,7 +227,7 @@ const judge = (name: string, s0: Sample, s1: Sample, samples: Sample[], before: 
         await sleep(Math.min(every * 1000, Math.max(0, end - Date.now())));
         const s = await sample(tg, pop); samples.push(s); keep(s);
         if (O.mode === 'soak') {
-          log(`${s.connected}/${s.bots} on; tick avg ${s.m.tick.window.avg} p99 ${s.m.tick.window.p99} ms; rss ${s.m.memory.rssMB} MB; save depth ${s.m.saveQueue.depth}; errors ${s.health.errors}`);
+          log(`${s.connected}/${s.bots} on; tick avg ${s.m.tick.window.avg} p99 ${s.m.tick.window.p99} ms; rss ${s.m.memory.rssMB} MB; save depth ${s.m.saveQueue.depth}; errors ${s.health.errors}${s.m.host ? `; machine ${s.m.host.computeMs} / ${s.m.host.memoryMs} ms` : ''}`);
           const w = s.m.world || {}, k = ['creatures*', 'creaturesActive*', 'gridDead*', 'remains', 'groundItems*', 'roadEncounters*', 'roadBodies*', 'lawRecords*', 'actors'];
           log(`  systems ms/tick: ${top(s.sys!.per, 5)} | worst call: ${top(s.sys!.max, 4) || '-'} | world: ${k.filter(x => x in w).map(x => `${x.replace('*', '')} ${w[x]}`).join(', ')}`);
           const nv = s.m.nav; if (nv && nv.folk) log(`  nav: folk pending ${nv.folk.pending}, starve peak ${nv.folk.starvePeak} s, wait p95 ${nv.folk.waitP95} s, stuck ${nv.folk.stuckNow}; plans creatures ${nv.creatures ? nv.creatures.retPlans + nv.creatures.petPlans : '-'}, guards ${nv.guards ? nv.guards.routes : '-'}, round ${nv.round ? nv.round.plans : '-'}; put back unseen ${nv.creatures ? nv.creatures.stuckHomes : '-'}`);   // 2026-12-17 AI audit: the navigation gauge (world.ts 'nav')

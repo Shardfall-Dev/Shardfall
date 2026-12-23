@@ -87,7 +87,8 @@ supported topology for now — presence lives in memory, so a second Machine wou
 **Memory and garbage collection.** The entrypoint gives Node a larger space for new objects by machine size (64 MB from 2 GB of
 memory, 32 MB from 1 GB, Node's own choice below that); `NODE_NEW_SPACE_MB` sets it by hand, `0` leaves it to Node. It costs up to
 three times its size in memory. On a machine with one processor the server also gives Node's background threads the lowest
-priority (`server/src/background.ts`), so they work between ticks; `lowered` in the "server ready" log line is how many it moved.
+priority (`server/src/background.ts`), so they work between ticks; `lowered` in the "server ready" log line is how many it moved;
+`NODE_BACKGROUND_NICE=0` switches that off.
 
 Release order: `npm run migrate` (migrations are additive and run under an advisory lock; Fly runs it as the release command,
 and a failed migration leaves the running server alone) → the one Machine is replaced (`strategy = "rolling"`; never bluegreen

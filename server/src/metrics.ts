@@ -9,6 +9,7 @@
    Recording costs a few hundred nanoseconds; nothing here touches game state or saves. */
 import { integrityInfo } from './world/integrity';
 import { commitStats } from './db/pool';
+import { hostSpeed } from './hostspeed';
 import { monitorEventLoopDelay, PerformanceObserver, performance, constants, type IntervalHistogram } from 'node:perf_hooks';
 
 const WINDOW = 2400;   // 2 minutes of 50 ms ticks
@@ -113,6 +114,7 @@ export class Metrics {
       eventLoop: loop ? { p50Ms: ms(loop.percentile(50)), p95Ms: ms(loop.percentile(95)), p99Ms: ms(loop.percentile(99)), maxMs: ms(loop.max), meanMs: ms(loop.mean) } : null,
       gc: { count: this.gc.count, major: this.gc.major, totalMs: r3(this.gc.totalMs), maxMs: r3(this.gc.maxMs) },
       memory: { rssMB: Math.round(mem.rss / 1048576), heapUsedMB: Math.round(mem.heapUsed / 1048576), heapTotalMB: Math.round(mem.heapTotal / 1048576), externalMB: Math.round(mem.external / 1048576) },
+      host: hostSpeed(),
       cpu: { share: r3((cpu.user + cpu.system) / Math.max(1, wall)) },
       commands: { window: this.cmdMs.stats(), byType: accOut(this.commands), rejects: { ...this.rejects } },
       saveQueue: (() => { let oldest = 0; const now = performance.now(); for (const t of this.saves.values()) { oldest = now - t; break; } return { depth: this.saves.size, oldestAgeMs: r3(oldest), completed: this.saveDone, failed: this.saveFailed, waitMs: this.saveWaitMs.stats(), runMs: this.saveRunMs.stats() }; })(),
@@ -127,7 +129,7 @@ export class Metrics {
   summary() {
     const s = this.snapshot() as any, net = s.realtime || {};
     return { uptimeS: s.uptimeS, ticks: s.tick.ticks, tickAvgMs: s.tick.window.avg, tickP95Ms: s.tick.window.p95, tickP99Ms: s.tick.window.p99, tickMaxMs: s.tick.maxMs, overruns: s.tick.overruns,
-      lateP99Ms: s.tick.lateness.p99, loopP99Ms: s.eventLoop?.p99Ms ?? null, loopMaxMs: s.eventLoop?.maxMs ?? null, gcMs: s.gc.totalMs, gcMajor: s.gc.major, rssMB: s.memory.rssMB, heapMB: s.memory.heapUsedMB,
+      lateP99Ms: s.tick.lateness.p99, loopP99Ms: s.eventLoop?.p99Ms ?? null, loopMaxMs: s.eventLoop?.maxMs ?? null, gcMs: s.gc.totalMs, gcMajor: s.gc.major, rssMB: s.memory.rssMB, heapMB: s.memory.heapUsedMB, hostComputeMs: s.host.computeMs, hostMemoryMs: s.host.memoryMs,
       cmdP99Ms: s.commands.window.p99, dbP95Ms: s.db.latency.p95, dbP99Ms: s.db.latency.p99, dbErrors: s.db.errors, connections: net.connections ?? null, outboxMaxKB: net.outboxMaxKB ?? null, saveDepth: s.saveQueue.depth, saveOldestMs: s.saveQueue.oldestAgeMs, saveWaitP99Ms: s.saveQueue.waitMs.p99,
       kBOut: Math.round(s.net.bytesOut / 1024), kBIn: Math.round(s.net.bytesIn / 1024), rejects: s.commands.rejects };
   }
