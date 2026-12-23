@@ -54,6 +54,12 @@ function check(SF, pop, R) {
   for (const g of [1, 2, 3]) if (!(m.hour[g] >= BANDS[g][0] && m.hour[g] <= BANDS[g][1])) faults.push(`${D.GRADES[g]}: ${m.hour[g].toFixed(4)} an hour of fighting, outside ${BANDS[g].join('-')}`);
   const pools = [].concat(...Object.values(SF.RARES.POOL), ...Object.values(D.DENS), ...Object.values(D.FAMILY), ...Object.values(D.REGIONS), D.CAMPS);
   for (const id of new Set(pools)) {
+    if (D.cloth(id)) {   // a rare colour: plain cloth, no better than the tailor's, and no keeper pays for it
+      const it = D.take({ v: 1, id }), same = SF.EQ.make(it.id, { origin: 'loot' });
+      if (SF.npcSellRefusal(it) === null) faults.push(id + ': a keeper would pay for it');
+      if (it.magic || it.charm || Object.keys(same).some(k => k !== 'uid' && same[k] !== it[k])) faults.push(id + ': is more than the plain piece');
+      continue;
+    }
     const d = SF.ITEMS[id];
     if (!d) { faults.push(id + ': no such item'); continue; }
     if (!D.grade(id)) faults.push(id + ': has no tier');

@@ -162,7 +162,7 @@ export function rollLoot(SF: any, d: { loot?: Record<string, number[]>; purse?: 
 
 /* wear (game.js wear): a wearable item loses condition; at 0 it is broken (a broken weapon fights as fists, broken armour protects nothing) */
 export function wear(SF: any, it: any, amt: number): { worn: boolean; broke: boolean } {
-  if (!it || !SF.WEARABLE(it.id) || !(amt > 0)) return { worn: false, broke: false };
+  if (!it || !SF.WEARABLE(it.id) || it.rhue || !(amt > 0)) return { worn: false, broke: false };
   if (it.cond === undefined) { it.cond = 100; it.maxc = 100; }
   const before = it.cond; it.cond = Math.max(0, it.cond - amt);
   return { worn: it.cond !== before, broke: before > 0 && it.cond <= 0 };

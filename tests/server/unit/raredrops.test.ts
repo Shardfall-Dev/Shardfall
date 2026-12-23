@@ -17,7 +17,7 @@ const fixed = (...v: number[]) => { let i = 0; return () => { assert.ok(i < v.le
 function having(o: Record<string, unknown>, f: () => void) { const was = Object.fromEntries(Object.keys(o).map(k => [k, D[k]])); Object.assign(D, o); try { f(); } finally { Object.assign(D, was); } }
 const plain = (v: any) => JSON.parse(JSON.stringify(v));   // the rules live in their own vm context, with their own Array and Object
 const world = require('../../../server/data/world.json'), resources = require('../../../server/data/resources.json');
-const DEN = RA.DUNGEON as string[], ANY = D.ANY as string[], OGRE = { diff: 93, f: 'giants' }, WOLF = { diff: 48, f: 'predators' };
+const DEN = RA.DUNGEON as string[], ANY = D.ANY as string[], OGRE = { diff: 93, f: 'giants' }, WOLF = { diff: 48, f: 'predators' }, HART = { diff: 43, f: 'wildlife' };
 
 test('the roll ships switched off, and off it decides nothing', () => {
   assert.equal(D.ON, false);
@@ -68,7 +68,7 @@ test('on: one source gives at most one find, at the odds the tables say', () => 
 
 test('on: a tier with nothing in it gives the tier below, and an empty pool nothing at all', () => having({ ON: true }, () => {
   assert.equal(D.offer('kill', { who: 'player', type: 'ogre', d: OGRE }, () => 0).g, 2, 'no ultra is in every dungeon\'s pool');
-  assert.deepEqual(plain(D.offer('kill', { who: 'player', type: 'wolf', d: WOLF }, fixed())), { v: 1, src: 'kill', id: null, g: 0 }, 'predators have no pool yet, and are too weak for a dungeon\'s');
+  assert.deepEqual(plain(D.offer('kill', { who: 'player', type: 'great_hart', d: HART }, fixed())), { v: 1, src: 'kill', id: null, g: 0 }, 'wild beasts have no pool yet, and are too weak for a dungeon\'s');
   assert.equal(D.offer('camp', { who: 'player' }, fixed()).id, null, 'a camp has no chance until the owner sets one');
   having({ FAMILY: { predators: ['rare_wyrm_eggs'] } }, () => {
     assert.equal(D.offer('kill', { who: 'player', d: WOLF }, () => 1 / 300).id, null, 'a plain rare is never swapped for something rarer');
@@ -104,7 +104,7 @@ test('on: the server\'s loot goes through it: whose kill counts, and a hoard hol
 
 test('the supply gate passes as shipped, and catches what it is there to catch', () => {
   const ok = gate.check(SF, pop); assert.deepEqual(ok.faults, []);
-  assert.ok(ok.blockers.length, 'the very rares and ultras are still too few to switch on with');
+  assert.ok(ok.blockers.length, 'most ultras are still to be made');
   const faults = (o: any) => { let f: string[] = []; having(o, () => { f = gate.check(SF, pop).faults; }); return f.join('\n'); };
   assert.match(faults({ FAMILY: { orcs: ['gold'] } }), /gold: a keeper would pay/);
   assert.match(faults({ REGIONS: { mynoc: ['chain_tunic'] } }), /chain_tunic: is gear/);
@@ -120,7 +120,7 @@ test('stage 3\'s finds: furniture with art and one place each, and nothing hands
     assert.ok(pool.includes(id) && D.grade(id) === g, id); assert.ok(!seen.has(n), n + ' is one thing'); seen.add(n);
     assert.ok(!DEN.includes(id) && !Object.values(RA.POOL).some((l: any) => l.includes(id)), id + ' is in no live pool');
   }
-  assert.deepEqual([ANY.length, D.grade('rare_wyrm_eggs'), ANY.includes('rare_wyrm_eggs')], [DEN.length + RA.MORE.filter((r: any) => r[4].startsWith('den:') && r[3] < 3).length, 3, false]);
+  assert.deepEqual([ANY.filter(id => !id.includes('~')).length, D.grade('rare_wyrm_eggs'), ANY.includes('rare_wyrm_eggs')], [DEN.length + RA.MORE.filter((r: any) => r[4].startsWith('den:') && r[3] < 3).length, 3, false]);
   assert.deepEqual(Object.keys(D.FAMILY).filter(f => !Object.values(pop.species).some((s: any) => s.f === f)), [], 'every family is one the world has');
 });
 
@@ -135,5 +135,5 @@ test('where a kill was: the dungeon levels and shrines are the world\'s own', ()
   assert.deepEqual(plain(D.SHRINES), world.shrines.map((s: any) => [s.id, s.x, s.y]));
   for (const [id, x, y] of D.SHRINES) { assert.deepEqual(plain(D.place(x, y)), { region: id }); assert.ok(D.REGIONS[id].length, id + ' has finds of its own'); }
   assert.deepEqual(plain(D.place(undefined, 5)), {}, 'nowhere given: no dungeon\'s and no region\'s find');
-  having({ ON: true }, () => assert.equal(D.offer('kill', { who: 'player', type: 'wolf', d: WOLF, x: 1390, y: 400 }, () => 1 / 900).id, 'rare_canary_cage', 'a wolf by Mynoc'));
+  having({ ON: true }, () => assert.equal(D.offer('kill', { who: 'player', type: 'great_hart', d: HART, x: 1390, y: 400 }, () => 1 / 900).id, 'rare_canary_cage', 'a hart by Mynoc'));
 });

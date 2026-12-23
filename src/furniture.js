@@ -315,7 +315,7 @@ for (const [id, n, kg, src, facings, flavor] of RARE.LIST.concat(RARE.MORE.map(r
   SF.PRICES[id] = 0;   // no keeper sells it and none buys it (nosell): its worth is whatever a player pays
 }
 RARE.DUNGEON = RARE.LIST.filter(r => r[3] !== 'winter').map(r => r[0]);
-RARE.is = it => !!(it && RARE.BY[typeof it === 'string' ? it : it.id]);
+RARE.is = it => !!(it && (RARE.BY[typeof it === 'string' ? it : it.id] || it.rhue));   // rhue: a piece of clothing in a rare colour (DROPS.HUES)
 const pickOf = (l, rng) => l[Math.min(l.length - 1, Math.floor(rng() * l.length))];
 const make = id => SF.newItem(id, 1);
 /* a creature's kill (d: its MON entry, type: its id; winter: Hearthwake runs): a rare item, or null. A boss rolls once for one of its
@@ -424,6 +424,42 @@ for (const [id, , , g, where] of RARE.MORE) {
   const [kind, k] = where.split(':'), o = { den: D.DENS, fam: D.FAMILY, reg: D.REGIONS }[kind];
   D.GRADE[id] = g; (o[k] = o[k] || []).push(id); if (kind === 'den' && g < 3) D.ANY.push(id);
 }
+/* stage 2: cloth in colours no dye tub holds (docs/design/RARE_DROPS_PLAN.md §5.1). A find of cloth is written piece~hue ('cloak~bone'): the
+   plain piece with the item props `rhue` (the colour's id), `dye` (its #hex, which every figure, doll and icon already paints) and `nodye`
+   (no tub, wash or oath changes it). It protects as the plain piece does, never wears out, and no merchant buys it. The names and
+   colours the rare animals share with it are theirs (shared/rarehues.js; tests/server/unit/rarecloth.test.ts compares them). The ultra
+   colours, which need their own light, come with the named cloaks (stage 5).
+   HUES: [id, name, #hex, tier]. CLOTHS: [hue, pieces, places]: each piece in that colour is a find of each place, as in RARE.MORE. */
+D.HUES = [
+  ['pitch', 'pitch black', '#1b1b20', 1], ['bone', 'bone white', '#ece6d6', 1], ['tide', 'deep tide', '#174652', 1], ['verdigris', 'verdigris', '#4f9c86', 1],
+  ['sickly', 'sickly green', '#8aa83a', 1], ['ember', 'ember red', '#a3301c', 1], ['frost', 'frost blue', '#7fb2e6', 1], ['shadow', 'shadow black', '#232b50', 1], ['dusk', 'dusk violet', '#6b4aa0', 1],
+  ['ghostly', 'pale ghostly', '#b8e6ee', 2], ['gilded', 'gilded', '#d0a23a', 2], ['silvered', 'silvered', '#b4bec9', 2], ['bloodmoon', 'blood moon', '#6e1022', 2], ['starless', 'starless', '#1f1638', 2]];
+const ALL8 = ['shirt', 'trousers', 'robe', 'cloak', 'cape', 'tabard', 'cloth_cap', 'cloth_gloves'], OUTER = ['cloak', 'cape', 'robe'];
+D.CLOTHS = [
+  ['bone', ALL8, ['fam:undead']], ['ember', ALL8, ['fam:orcs']], ['frost', ALL8, ['fam:predators']], ['shadow', ALL8, ['fam:predators']], ['sickly', ALL8, ['fam:vermin']],
+  ['verdigris', ALL8, ['fam:constructs']], ['dusk', ['cloak', 'cape', 'robe', 'cloth_cap'], ['fam:harpies']], ['dusk', ['shirt', 'trousers', 'tabard', 'cloth_gloves'], ['fam:arachnids']],
+  ['pitch', ['shirt', 'trousers', 'cloth_cap', 'cloth_gloves'], ['fam:criminals']], ['pitch', ['cloak', 'cape', 'robe', 'tabard'], ['fam:daemons']],
+  ['tide', OUTER, ['fam:criminals']], ['tide', ['shirt', 'trousers', 'tabard', 'cloth_cap', 'cloth_gloves'], ['fam:lizardfolk']],
+  ['silvered', OUTER, ['fam:criminals']], ['silvered', ['shirt', 'tabard'], ['fam:arachnids']], ['bloodmoon', ['cloak', 'robe'], ['fam:tithe']], ['bloodmoon', ['shirt', 'trousers', 'cape'], ['fam:orcs']],
+  ['ghostly', ['cloth_gloves', 'cloth_cap'], ['fam:undead']], ['ghostly', ['cloak', 'cape', 'robe'], ['den:bell']], ['ghostly', ['shirt', 'trousers', 'tabard'], ['den:crypt']],
+  ['gilded', OUTER, ['den:maw']], ['gilded', ['tabard', 'cloth_cap', 'shirt'], ['den:keep']], ['silvered', ['trousers', 'cloth_cap', 'cloth_gloves'], ['den:deep']], ['starless', OUTER, ['den:wyrm']]];
+D.HUE = {}; for (const [id, n, hex, g] of D.HUES) D.HUE[id] = { id, n, hex, g };
+/* a find's id read: { base, hue } for a coloured piece of cloth, else null */
+D.cloth = id => {
+  const m = typeof id === 'string' ? id.split('~') : []; if (m.length !== 2 || !D.HUE.hasOwnProperty(m[1]) || !Object.prototype.hasOwnProperty.call(SF.ITEMS, m[0])) return null;
+  return SF.DYE.canDye({ id: m[0] }) ? { base: m[0], hue: D.HUE[m[1]] } : null;
+};
+D.hueOf = it => { const c = it && typeof it.rhue === 'string' ? D.cloth(it.id + '~' + it.rhue) : null; return c ? c.hue : null; };
+/* why a saved item's rare colour cannot be, or null (shared/game-rules-adapter.js checkStoredItem) */
+D.hueFault = it => (it.rhue === undefined ? null : D.hueOf(it) && it.dye === D.hueOf(it).hex && it.nodye === true ? null : 'bad rare colour');
+const makeFind = id => {
+  const c = D.cloth(id); if (!c) return make(id);
+  return Object.assign(SF.EQ.make(c.base, { origin: 'loot' }), { rhue: c.hue.id, dye: c.hue.hex, nodye: true });
+};
+{ const put = (where, id) => { const [kind, k] = where.split(':'), o = { den: D.DENS, fam: D.FAMILY, reg: D.REGIONS }[kind]; (o[k] = o[k] || []).push(id); if (kind === 'den') D.ANY.push(id); };
+  for (const [hue, pieces, places] of D.CLOTHS) for (const p of pieces) for (const w of places) put(w, p + '~' + hue); }
+/* its name wherever an item is named: "Bone white cloak" */
+{ const plain = SF.itemName; SF.itemName = it => { const h = D.hueOf(it); if (!h) return plain(it); const s = h.n + ' ' + SF.ITEMS[it.id].base; return s[0].toUpperCase() + s.slice(1); }; }
 /* { dungeon, depth } or { region } for a spot in the world */
 D.place = (x, y) => {
   if (!Number.isFinite(x) || !Number.isFinite(y)) return {};
@@ -432,7 +468,7 @@ D.place = (x, y) => {
   return { region: best };
 };
 const own = (o, k) => (typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : null);
-D.grade = it => { const id = it && (typeof it === 'string' ? it : it.id); return id && (own(RARE.BY, id) || own(RARE.FIND_BY, id)) ? own(D.GRADE, id) || 1 : 0; };
+D.grade = it => { const c = typeof it === 'string' ? D.cloth(it) : null, h = c ? c.hue : typeof it === 'string' ? null : D.hueOf(it); if (h) return h.g; const id = it && (typeof it === 'string' ? it : it.id); return id && (own(RARE.BY, id) || own(RARE.FIND_BY, id)) ? own(D.GRADE, id) || 1 : 0; };
 D.gradeName = it => D.GRADES[D.grade(it)];
 /* the tier a pool gives for a drawn tier g: g, or the nearest below it that the pool has; 0 when it has none */
 const gradeIn = (pool, g) => { for (; g > 0; g--) if (pool.some(id => D.grade(id) === g)) return g; return 0; };
@@ -480,7 +516,7 @@ const drawn = (src, ctx, rng) => {
 /* the decision for one source, as plain data: { v, src, id, g }, id null for an empty one. null while the roll is off (nothing was decided) */
 D.offer = (src, ctx, rng) => { if (!D.ON) return null; const id = drawn(src, ctx, rng); return { v: 1, src, id, g: id ? D.grade(id) : 0 }; };
 /* the item an offer holds, or null (an empty offer, or an id this build does not know as a rare). The caller marks the offer taken. */
-D.take = o => (o && o.v === 1 && D.grade(o.id) ? make(o.id) : null);
+D.take = o => (o && o.v === 1 && D.grade(o.id) ? makeFind(o.id) : null);
 D.roll = (src, ctx, rng) => D.take(D.offer(src, ctx, rng));
 /* a spawner after giving a find of tier g at `now` (seconds): what to keep for it, and how that reads later (ctx.dry) */
 D.dried = (g, now) => (g >= 2 ? { high: now + D.DRY.high, half: now + D.DRY.half } : null);

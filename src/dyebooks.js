@@ -56,13 +56,13 @@ D.apply = (pack, tub, it) => {
   if (!tub || tub.id !== 'dye_tub' || !pack.items.includes(tub)) return { ok: false, reason: 'Your dye tub is not in your pack.' };
   const h = D.tubHue(tub); if (!h || !D.tubUses(tub)) return { ok: false, reason: 'The tub is empty. Pour a pot of dye into it.' };
   if (!it) return { ok: false, reason: 'That piece is gone.' };
-  if (!D.canDye(it)) return { ok: false, reason: it && it.nodye ? 'That piece is issued cloth and takes no dye.' : 'Only cloth takes dye (shirts, trousers, robes, cloaks, tabards, caps and gloves).' };
+  if (!D.canDye(it)) return { ok: false, reason: it && it.rhue ? 'No dye takes on a rare colour.' : it && it.nodye ? 'That piece is issued cloth and takes no dye.' : 'Only cloth takes dye (shirts, trousers, robes, cloaks, tabards, caps and gloves).' };
   if (D.dyeOf(it) === h.hex) return { ok: false, reason: 'It is that colour already.' };
   it.dye = h.hex; tub.uses = D.tubUses(tub) - 1; if (tub.uses <= 0) { delete tub.uses; delete tub.col; } pack.ver++; return { ok: true, hue: h, left: tub.uses || 0 };
 };
 /* take the dye off a piece (free) */
 D.wash = (pack, it) => {
-  if (!it || !D.canDye(it)) return { ok: false, reason: 'That piece takes no dye.' };
+  if (!it || !D.canDye(it)) return { ok: false, reason: it && it.rhue ? 'A rare colour does not wash out.' : 'That piece takes no dye.' };
   if (!D.dyeOf(it)) return { ok: false, reason: 'It is not dyed.' };
   delete it.dye; pack.ver++; return { ok: true };
 };

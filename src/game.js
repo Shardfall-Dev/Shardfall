@@ -321,7 +321,7 @@ const metalTorso = a => { const it = a.equip && (a.equip.chest || a.equip.robe);
 const fmtWt = v => (Math.round(v * 10) / 10).toFixed(1);
 /* the one carried-weight line every panel shows: everything carried and worn against the carrying limit, in weight units */
 const carriedText = () => { const en = encumb(); return `${fmtWt(en.wt)} / ${fmtWt(en.cap)} weight`; };
-function wear(it, amt, quiet) { if (!it || !SF.WEARABLE(it.id)) return; if (it.cond === undefined) { it.cond = 100; it.maxc = 100; } const before = it.cond; it.cond = Math.max(0, it.cond - amt); if (quiet) return; const lim = .2 * (it.maxc || 100); if (before >= lim && it.cond < lim) log(SF.itemName(it) + ' is badly worn (−15%). Repair it soon.', '#ffb070'); if (before > 0 && it.cond <= 0) log(SF.itemName(it) + ' has broken and gives no benefit.', '#ff6a5a'); }
+function wear(it, amt, quiet) { if (!it || !SF.WEARABLE(it.id) || it.rhue) return; if (it.cond === undefined) { it.cond = 100; it.maxc = 100; } const before = it.cond; it.cond = Math.max(0, it.cond - amt); if (quiet) return; const lim = .2 * (it.maxc || 100); if (before >= lim && it.cond < lim) log(SF.itemName(it) + ' is badly worn (−15%). Repair it soon.', '#ffb070'); if (before > 0 && it.cond <= 0) log(SF.itemName(it) + ' has broken and gives no benefit.', '#ff6a5a'); }
 const inCombat = () => GT - (P.lastCombat || -99) < 6;
 function give(id, q, extra) { const r = SF.addItem(P.pack, SF.newItem(id, q, extra), cap()); if (!r.ok) { log('Your pack is full: ' + r.reason + '. ' + SF.ITEMS[id].n + ' left on the ground.', '#ffb070'); dropPile(SF.newItem(id, q, extra)); } return r.ok; }
 /* Batch 02 B02-001/011: items you drop join only an unexpired heap of your own dropped items (never a merchant's cargo pile or raiders' goods),
@@ -1287,7 +1287,7 @@ function pickUpGround(c) {
   if (!lootGuard(c, 2)) return; const one = groundOne(c); if (!one) return;
   const nm = SF.GROUND.name(one), res = SF.EQ.takeAll(P, c.cont);
   if (res.why) { log(cap1(res.why) + '.', '#ffb070'); return; }
-  if (res.took.length) { snd(one.id === 'gold' ? 'loot.coin' : 'loot.rummage'); log('You pick up ' + nm + '.'); if (SF.ITEMS[one.id] && SF.ITEMS[one.id].rare) log('A rare find!', '#ffe08a'); npcdLooted(c, P); eqChanged(); save(); }
+  if (res.took.length) { snd(one.id === 'gold' ? 'loot.coin' : 'loot.rummage'); log('You pick up ' + nm + '.'); if (SF.RARES.is(one)) log('A rare find!', '#ffe08a'); npcdLooted(c, P); eqChanged(); save(); }
 }
 function openCorpse(c) {
   if (groundOne(c)) return pickUpGround(c);
