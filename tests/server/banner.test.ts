@@ -55,3 +55,18 @@ test('an oath reaches the database at once, survives a restart with its account 
   // out of the world after the restart, the oath itself keeps it from deletion
   const del = await as(srv, A.c).post(`/api/characters/${A.ch.id}/delete`, { confirmName: A.name }); assert.equal(del.status, 409, del.text); assert.equal(del.json.error?.code ?? del.json.code, 'sworn');
 });
+
+test('a trap set and taken up again reaches the journal, and the realm and its setter go on being saved', async () => {
+  const at = spot(), srv = await startServer(); open.push(srv);
+  const W = srv.app.world, BB = W.bannerOf('anniabreen'), living = srv.app.living!; BB.pedestals = [{ town: 'mynoc', x: at.x + 6, y: at.y, sect: 0 }];
+  const S = BB.standard('mynoc')! as any; S.holder = 'oath'; S.heldUntil = Date.now() + 86_400_000;
+  const A = await player(srv, 'Setter', at), w = await join(srv, A.c, A.ch.id), a = W.actors.get(A.ch.id)! as any;
+  BB.swear({ id: A.ch.id, acc: a.accountId, name: A.name }, 'oath', null)!.at -= 5 * 86_400_000; BB.members.get(A.ch.id)!.marks = 5000;
+  a.ch.skills.tinkering.v = 1000; a.ch.pack.items.push(W.rules!.newItem('ironbar', 40)); W.inventoryChanged(a, true);
+  assert.equal(W.banner(A.ch.id, { op: 'trap', kind: 'spike' } as any), null); await srv.app.gateway.itemQueue;
+  await sleep(2100); assert.equal(W.banner(A.ch.id, { op: 'disarm', trap: BB.traps[0].id } as any), null);
+  const e0 = living.stats.saveErrors; await living.save(); assert.equal(living.stats.saveErrors, e0);
+  const ops = (await srv.db.query("select op from game.econ_journal where op like 'banner.trap%' order by seq")).rows.map(r => r.op); assert.deepEqual(ops, ['banner.trap', 'banner.trap_gone']);
+  const gold = a.ch.pack.items.find((i: any) => i.id === 'gold'), id = w.send('item', { op: 'drop', item: gold.sid, qty: 1 });
+  assert.equal((await w.wait(x => x.id === id, 6000)).p.k, 'saved'); assert.equal(srv.app.gateway.degraded().degraded, false); w.close();
+});

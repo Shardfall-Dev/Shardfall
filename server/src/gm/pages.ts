@@ -15,6 +15,7 @@ import { audit } from '../auth/sessions';
 import { fail } from '../auth/guard';
 import type { GmPermission } from './roles';
 import { HELP, cleanText } from '../world/help';
+import { dbJson } from '../db/json';
 
 export const RETAIN = { heardDays: 30, rowDays: 180, staleClaimMinutes: 30, openDays: 14 };
 const COLS = `id, realm_id, account_id, character_id, character_name, category, text, about_id, about_name, x, y, sect, context, self_help, status,
@@ -41,7 +42,7 @@ export class HelpPages {
     try {
       return (await this.db.query(`insert into game.help_pages (realm_id, account_id, character_id, character_name, category, text, about_id, about_name, x, y, sect, context)
         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) returning ${COLS}`,
-      [p.realmId, p.accountId, p.characterId, p.characterName.slice(0, 40), p.category, p.text, p.aboutId || null, p.aboutName ? p.aboutName.slice(0, 40) : null, p.x, p.y, p.sect, JSON.stringify(p.context)])).rows[0];
+      [p.realmId, p.accountId, p.characterId, p.characterName.slice(0, 40), p.category, p.text, p.aboutId || null, p.aboutName ? p.aboutName.slice(0, 40) : null, p.x, p.y, p.sect, dbJson(p.context)])).rows[0];
     } catch (e) { if (isUniqueViolation(e, 'help_pages_one_open')) return null; throw e; }
   }
   /* a self-help journey taken: a closed row of its own (the record and the 6-hour limit) */

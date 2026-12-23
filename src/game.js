@@ -342,6 +342,14 @@ function moveBy(e, dx, dy) { let moved = 0; if (canStand(e, e.x + dx, e.y)) { e.
 /* a long move in short pieces (v0.97): an actor stepped with a long dt (tier B, the creature pace) slides round a fence or wall
    instead of jumping across it; a normal 50 ms step is one piece, exactly moveBy */
 function moveSplit(e, dx, dy) { const l = Math.hypot(dx, dy); if (l <= .3) return moveBy(e, dx, dy); const n = Math.ceil(l / .3); let mv = 0; for (let k = 0; k < n; k++) mv += moveBy(e, dx / n, dy / n); return mv; }
+/* one step straight on, or to the side when blocked; never to and fro on the spot (SF_MOVEMENT.SIDE). Returns the ground covered, the
+   sidestep's too, so a body sliding along a wall is drawn walking */
+function sideStep(e, dx, dy, s, tx, ty) {
+  const J = e._side || (e._side = {}), x0 = e.x, y0 = e.y, ok = SF_MOVEMENT.sideOk(J, x0, y0, tx, ty); let mv = moveSplit(e, dx, dy); const side = ok && mv < s * .3;
+  if (!ok) { if (!SF_MOVEMENT.sideStay(J, s, x0, y0, e.x, e.y)) return mv; e.x = x0; e.y = y0; return 0; }   // held: no way on, so it stands
+  if (side) mv += moveSplit(e, -dy, dx);
+  if (side || J.t !== undefined) SF_MOVEMENT.sideNote(J, GT, side, x0, y0, e.x, e.y, tx, ty); return mv;
+}
 function los(a, b) { const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.ceil(d / .25); for (let i = 1; i < n; i++) { const x = a.x + (b.x - a.x) * i / n, y = a.y + (b.y - a.y) * i / n; if (LOSB[tAt(Math.floor(x), Math.floor(y))]) return false; if (FIELDS.length && fieldBlocksSight(x, y)) return false; for (const f of EFX) if (f.k === 'cloud' && Math.hypot(x - f.x, y - f.y) < f.r && !(Math.hypot(a.x - f.x, a.y - f.y) < f.r && Math.hypot(b.x - f.x, b.y - f.y) < f.r)) return false; }
   return !SF_COLLISION.sightCut(W, SCOL, DOORS_SHUT > 0 ? losShutAt : null, a.x, a.y, b.x, b.y, SMASK); }   // O-01: town walls and shut doors (the server's Population.los asks the same)
 /* the closed doors' leaves on tile k (los), or null */
@@ -791,7 +799,7 @@ function killMon(m, src, hx) {
   if (m.sp && m.sp.cem && !drill) cemLoot(cont, m);   // a town cemetery's first loot (src/cemeteries.js)
   if (!drill && (d.boss || d.diff >= 75) && R() < (d.boss ? 1 : .15)) { const m = newTreasureMap(d.boss ? 4 + (R() < .5 ? 1 : 0) : 1 + Math.floor(R() * 3)); if (m) cont.items.push(m); }   // treasure maps from strong foes
   if (m.purse && !drill) cont.items.push(SF.newItem('gold', m.purse));
-  const corpse = addEnt({ kind: 'corpse', mon: m.type, ...(m.hue ? { hue: m.hue } : {}), sect: m.sect || 0, t0: GT, killer: src ? (src === P ? P.name : src.name || (MON[src.type] || {}).n || null) : null, killKind: src && src.kind, byP: !!mine, name: d.n + ' remains', x: m.x, y: m.y, cont, expires: GT + (d.boss ? 600 : 240), skinned: !d.skin, gear: d.scout ? gearSnapOf(m) : null, vari: m.vari });
+  const corpse = addEnt({ kind: 'corpse', mon: m.type, ...(m.hue ? { hue: m.hue } : {}), sect: m.sect || 0, t0: GT, killer: src ? (src === P ? P.name : src.name || (MON[src.type] || {}).n || null) : null, killKind: src && src.kind, byP: !!mine, name: d.n + ' remains', x: m.x, y: m.y, cont, expires: GT + (d.boss ? 600 : 240), skinned: !d.skin, gear: d.scout ? gearSnapOf(m) : null, ...(d.scout ? { fell: m.actorId } : {}), vari: m.vari });
   if (corpse && src && src.adv && !m.pHit) { corpse.advKill = src.actorId; src.adv.rec.kills++; ADV.stats.kills++; }   // its own kill: it may loot it (src/adventurers.js)
   if (corpse && (P.sel === m || src === P) && mine) { P.sel = corpse; if (!P.lootHinted) { P.lootHinted = true; log('Tap the bones (or press Interact) beside them to loot.', '#ffe08a'); } }
   for (const e of ents) if (e.target === m) { e.target = null; if (e.kind === 'mon') e.state = 'return'; }
@@ -832,8 +840,8 @@ function aiMon(m, dt) {
   const seeP = () => !(m.pacified > GT) && ecoSeesPlayer(m);   // perception (Living World phase 3): night, sleep and Hiding count; only enemies and territorial creatures
   let anchor, home, hunting, pursuit; const frame = () => { anchor = m.anchor || m.home; home = Math.hypot(m.x - anchor.x, m.y - anchor.y); hunting = m.chaseKind === 'hunt' || !!(m.raid && m.raid.phase === 'strike'); pursuit = (pr.pur || d.leash) * (hunting ? 2 : 1); }; frame();   // a hunt may run further than a territorial chase
   const step = (tx, ty, spd, away) => { if (m.rooted > GT) return; let dx = tx - m.x, dy = ty - m.y; if (away) { dx = -dx; dy = -dy; } const l = Math.hypot(dx, dy); if (l < .05) return; const s = Math.min(l, spd * MOVE_SCALE * (m.slowUntil > GT ? .75 : 1) * dt); let mv = -1;
-    if (!away && m.state !== 'idle') { const [ux, uy] = crowdDir(m, dx / l, dy / l, dt, tx, ty, t, spd * MOVE_SCALE, m.state === 'chase'); if (ux !== dx / l || uy !== dy / l) { const x0 = m.x, y0 = m.y; mv = moveSplit(m, ux * s, uy * s); if (mv < s * SF_MOVEMENT.CROWD.free) { m.x = x0; m.y = y0; mv = -1; } } }   // 2026-12-14: round a packmate or a passer-by in the way, never round its quarry, and on the hunt round its packmates alone (src/living.js crowdDir); not while grazing or wandering about home (ecoSeparate)
-    if (mv < 0) mv = moveSplit(m, dx / l * s, dy / l * s); if (mv < s * .3) moveSplit(m, -dy / l * s, dx / l * s); m.speed = mv / dt; updateFacing(m, dx, dy); };
+    if (!away && m.state !== 'idle' && !(m._side && m._side.held)) { const [ux, uy] = crowdDir(m, dx / l, dy / l, dt, tx, ty, t, spd * MOVE_SCALE, m.state === 'chase'); if (ux !== dx / l || uy !== dy / l) { const x0 = m.x, y0 = m.y; mv = moveSplit(m, ux * s, uy * s); if (mv < s * SF_MOVEMENT.CROWD.free) { m.x = x0; m.y = y0; mv = -1; } } }   // 2026-12-14: round a packmate or a passer-by in the way, never round its quarry, and on the hunt round its packmates alone (src/living.js crowdDir); not while grazing or wandering about home (ecoSeparate)
+    if (mv < 0) mv = sideStep(m, dx / l * s, dy / l * s, s, tx, ty); m.speed = mv / dt; updateFacing(m, dx, dy); };
   if (d.ward && d.wardEvery && !(m.ward > 0) && GT > (m.wardAt || 0) && m.state === 'chase') { m.wardAt = GT + d.wardEvery; m.ward = d.ward; say(m, '*the bell hums: ward*'); }
   if (m.taming > GT && m.target !== P) { m.state = 'idle'; return; }   // a creature being tamed holds still for the attempt (Shardfall: timid wildlife would otherwise bolt)
   if (m.lured) { if (GT > m.lured.until || m.lastHurt > m.lured.t0) m.lured = null; else { m.target = null; m.state = 'idle'; const dl = Math.hypot(m.lured.x - m.x, m.lured.y - m.y); if (dl > 1.6) step(m.lured.x, m.lured.y, d.speed * .7); else if (!m.lured.arrived) m.lured.arrived = m.lured.until = Math.min(m.lured.until, GT + 5); return; } }   // Enticement: drawn to the bard, then lingers
@@ -967,7 +975,7 @@ function allyReclaim(a, reach) {
   for (const it of body.cont.items.slice()) { const s = SF.ITEMS[it.id].slot; if (s && (!a.equip[s] || a.equip[s].id === 'garment')) { if (a.equip[s]) a.pack.items.push(a.equip[s]); a.equip[s] = it; } else a.pack.items.push(it); }
   body.cont.items = []; rmEnt(body); if (P.lootOpen === body) { closePanel(); P.lootOpen = null; } say(a, 'Got my gear back.'); return false;
 }
-function allyStep(a, tx, ty, dt) { const dx = tx - a.x, dy = ty - a.y, l = Math.hypot(dx, dy); if (l < .05 || a.rooted > GT) { a.speed = 0; return; } const s = Math.min(l, SF.WALK * MOVE_SCALE * dt * (a.slowUntil > GT ? 1 - SF.TRAP.slow : 1)), mv = moveBy(a, dx / l * s, dy / l * s); if (mv < s * .3) moveBy(a, -dy / l * s, dx / l * s); a.speed = mv / Math.max(dt, 1e-6); if (mv > 0) a.movedAt = GT; updateFacing(a, dx, dy); }
+function allyStep(a, tx, ty, dt) { const dx = tx - a.x, dy = ty - a.y, l = Math.hypot(dx, dy); if (l < .05 || a.rooted > GT) { a.speed = 0; return; } const s = Math.min(l, SF.WALK * MOVE_SCALE * dt * (a.slowUntil > GT ? 1 - SF.TRAP.slow : 1)), mv = sideStep(a, dx / l * s, dy / l * s, s, tx, ty); a.speed = mv / Math.max(dt, 1e-6); if (mv > 0) a.movedAt = GT; updateFacing(a, dx, dy); }
 function allyTick(a, dt) {
   if (a.lunge) { a.lunge += dt / .2; if (a.lunge >= 1) a.lunge = 0; }
   if (a.ghost) { a.speed = 0;
@@ -1414,7 +1422,7 @@ function petWalk(p, gx, gy, spd, dt, skip) {
   const F = p.petNav || (p.petNav = { prog: null, route: false, clearAt: 0, at: 0, failT: 0 });
   if (F.prog && GT - F.prog.t > PET_NAV.window * 3) { F.prog = null; F.route = false; F.failT = 0; p.nav = null; }   // a walk begun afresh (it stood beside its goal, or stayed)
   const straight = () => { const dx = gx - p.x, dy = gy - p.y, l = Math.hypot(dx, dy); if (l < .05) { p.speed = 0; return; } const s = Math.min(l, spd * MOVE_SCALE * dt);
-    let mv = moveSplit(p, dx / l * s, dy / l * s); if (mv < s * .3) mv += moveSplit(p, -dy / l * s, dx / l * s); p.speed = mv / dt; updateFacing(p, dx, dy); };   // the creature's step: sidestep when blocked (aiMon step)
+    const mv = sideStep(p, dx / l * s, dy / l * s, s, gx, gy); p.speed = mv / dt; updateFacing(p, dx, dy); };   // the creature's step: sidestep when blocked (aiMon step)
   if (F.route && GT >= F.clearAt) { F.clearAt = GT + PET_NAV.recheck; if (segFree(p.x, p.y, gx, gy, false) && canStand(p, gx, gy)) { F.route = false; F.failT = 0; F.prog = null; p.nav = null; } }   // round the corner with the goal in the open: straight again
   if (!F.route) {
     const d = Math.hypot(gx - p.x, gy - p.y);
@@ -1529,6 +1537,7 @@ Object.assign(ZONE_NAME, ANN_ZONE_NAME); ZONE_NAME.cem_quay = 'Quayside Cemetery
 function nodeTier(x, y) {
   if (isQuayNode(x, y)) return 0;
   { const ab = abMineTier(x, y); if (ab >= 0) return ab; }
+  { const ab = abGroveTier(x, y); if (ab >= 0) return ab; }
   const dl = levelOf(x, y); if (dl && dl.grade !== undefined) return dl.grade;   // Hollowdeep's faces: their level's grade (src/hollowdeep.js)
   if (x >= SW) return annTier(x, y);
   const h = hash(x, y); if (h % 41 === 0) return 3;
@@ -1706,8 +1715,16 @@ function lpath(x0, y0, x1, y1) { const out = []; let x = x0, y = y0; while (x !=
 
 /* ================= ENVIRONMENT KIT: Saltmarsh art, modular buildings, edge colliders ================= */
 // ENV_ATLAS {cat: dataURI}; ENV_SPR {id: [cat, ax, ay, w, h, px, py]} come from build.py (environment_manifest.json)
-const ENVI = {}; let ENVOK = false;
-{ let n = 0; const cats = Object.keys(ENV_ATLAS); for (const c of cats) { const im = new Image(); im.onload = () => { ENVI[c] = im; if (++n === cats.length) ENVOK = true; }; im.src = ENV_ATLAS[c]; } }
+const ENVI = {}; let ENVOK = false, ENVI_FAIL;
+/* Each atlas is decoded before it counts as loaded, and one that fails (a phone short of memory, an interrupted decode) is loaded again up to
+   three times; envDraw skips a sprite whose atlas is missing, so a lost atlas used to show as a building with no walls (Discord report,
+   2026-12-19: Abeerdoom's West Bank on an Android phone). After the last try the game goes on and says so once in the console. */
+ENVI_FAIL = [];
+{ let n = 0; const cats = Object.keys(ENV_ATLAS), done = () => { if (++n === cats.length) ENVOK = true; };
+  const load = (c, tries) => { const im = new Image(); im.src = ENV_ATLAS[c];
+    const ok = () => { ENVI[c] = im; done(); }, bad = () => { if (tries > 0) setTimeout(() => load(c, tries - 1), 250); else { ENVI_FAIL.push(c); console.warn('environment art "' + c + '" did not load'); done(); } };
+    if (im.decode) im.decode().then(ok, bad); else { im.onload = ok; im.onerror = bad; } };
+  for (const c of cats) load(c, 3); }
 const HPX = 39.19;   // screen px per world unit of height
 function envDraw(g, id, wx, wy, h, alpha) {
   const s = ENV_SPR[id]; if (!s) return; const im = ENVI[s[0]]; if (!im) return;
@@ -2849,7 +2866,7 @@ function questMarkers(g, S) {
   const s = Q().beacon, qw = ents.find(e => e.role === 'quaywarden');
   if (qw && (s === 0 || s === 2 || (s === 1 && !hasWick()) || beaconOwed())) mk(qw.x, qw.y, s === 2 || beaconOwed() ? '?' : '!', 80);
   if (s === 1 && hasWick()) mk(LM.beacon.x + .5, LM.beacon.y + .5, '!', 70);
-  for (const G of GUILDS) { if (!G.npc) continue; const n = gqNpc(GQD[G.q[0]]); if (!n || n.gone) continue; let ch = null;
+  for (const G of GUILDS) { if (!G.npc) continue; const n = gqNpc(GQD[G.q[0]]); if (!n || n.gone || n.far) continue; let ch = null;
     for (const id of G.q) { const q = gq(id), d = GQD[id]; if (gqSeasonOff(id)) continue; if (gqReady(id) || (q.s === 'done' && gqOwed(id))) { ch = '?'; break; } if (!ch && q.s === 'none' && sv(d.skill) >= d.min && (!d.after || gq(d.after).s === 'done')) ch = '!'; }
     if (ch) mk(n.x, n.y, ch, 80); }
   if (o && o.id && o.at && !o.at.kind && !P.ghost) { mk(o.at.x + .5, o.at.y + .5, '!', 54);
@@ -3073,6 +3090,12 @@ function h3WeaponLook(id) {
 /* the frame box of a clip: size and feet anchor. Falls, knockback, the saddle and the polearm lunge do not fit the 128 px cell,
    so those sheets are rendered with a bigger frame or a lower anchor (tools/art-pipeline/configs/hero3d_v1.json clips.X.box) */
 function h3Box(clip) { const b = (HERO3D.clips[clip] || {}).box, c = HERO3D.cell, a = HERO3D.anchor; return b ? { w: b[0], h: b[1], x: b[2], y: b[3] } : { w: c[0], h: c[1], x: a[0], y: a[1] }; }
+/* the Hit clip's root motion: the Blender flinch carries the whole figure up to 28 px away from its feet, but the shadow and the
+   ground stay put (a hit body jumped off its shadow). H3_HIT[body][direction][frame] = [dx, dy] that brings the feet of the
+   base outfit back onto frame 0's; every layer (body, armour, weapon, cape, hair) is drawn at the same point, so it shifts as one.
+   Measured from the sheets (lowest 8 rows of the common outfit), so a re-render needs the table again. */
+const H3_HIT = {"male":[[[0,0],[1,16],[-2,27],[1,28]],[[0,0],[-33,13],[-35,19],[-38,20]],[[0,0],[-44,-2],[-47,3],[-55,1]],[[0,0],[-25,-16],[-36,-13],[-35,-19]],[[0,0],[0,-19],[-11,-28],[-2,-27]],[[0,0],[23,-13],[32,-21],[37,-20]],[[0,0],[31,-3],[56,-2],[55,0]],[[0,0],[25,10],[40,19],[39,20]]],"female":[[[0,0],[1,16],[-1,26],[2,27]],[[0,0],[-31,13],[-34,18],[-30,20]],[[0,0],[-42,-2],[-46,3],[-53,1]],[[0,0],[-25,-15],[-36,-12],[-35,-18]],[[0,0],[-1,-20],[-11,-27],[-2,-27]],[[0,0],[23,-12],[31,-21],[36,-19]],[[0,0],[30,-2],[54,-2],[53,0]],[[0,0],[23,9],[38,17],[38,18]]]};
+function h3HitShift(body, clip, dir, fr) { if (clip !== 'Hit') return null; const t = (H3_HIT[body] || H3_HIT.male)[dir || 0]; return t && t[Math.min(fr | 0, t.length - 1)] || null; }
 function h3Sheet(body, job, clip, ghost) {
   const H = HERO3D.have[body]; if (!H || !H[job] || H[job].indexOf(clip) < 0) return null; const k = body + '/' + job + '/' + clip;
   let im = H3.img[k]; if (!im) { im = H3.img[k] = new Image(); im.src = HERO3D.base + k + '.png'; }
@@ -3120,6 +3143,7 @@ function drawPlayer3D(g, e, x, y, still) {
   const job = 'outfit_' + h3Outfit(), wj = P.ghost ? null : h3Weapon(), pcs = P.ghost ? null : h3Pieces(), whj = P.ghost ? null : h3Whole(), pk = body + job + wj + pcs + (whj ? whj.job : '');
   const q0 = P.equip || {}, pk2 = pk + (q0.head ? q0.head.id : '') + (q0.shield ? q0.shield.id : '') + (q0.neck ? q0.neck.id : '') + (q0.belt ? q0.belt.id : '') + (q0.cloak ? q0.cloak.id : '');
   if (H3.pre !== pk2) { H3.pre = pk2; for (const j of [job, wj, whj && whj.job, P.ghost ? null : n3HelmJob(q0.head && q0.head.id), P.ghost ? null : n3ShieldJob(q0.shield && q0.shield.id), P.ghost ? null : n3NeckJob(q0.neck && q0.neck.id), P.ghost ? null : n3BeltJob(q0.belt && q0.belt.id), P.ghost ? null : capeJob(q0.cloak && q0.cloak.id)].concat(pcs || [])) for (const c of (j && HERO3D.have[body][j]) || []) h3Sheet(body, j, c, false); }   // load every clip of this look at once: no Scout flicker on the first swing
+  const hs = h3HitShift(body, clip, e.sect, fr); if (hs) { x += hs[0]; y += hs[1]; }   // a flinch stays on its shadow
   const B = h3Box(clip), C = B.w, row = (e.sect || 0) * B.h, X = Math.round(x - B.x), Y = Math.round(y - B.y); g.imageSmoothingEnabled = false;
   const wh = P.ghost ? null : h3Whole(), whim = wh && h3Sheet(body, wh.job, clip, false);
   const tn = P.ghost || N3.noTint || clip === 'Death' ? null : h3ClothTint();   // creator shirt colour (and dyed trousers) tint the worn linen
@@ -4075,7 +4099,7 @@ const ACT = {
   poisonapply: d => poisonApply(+d.u, d.t),
   stealit: d => { const e = SNOOP; if (!e) return; const it = npcPack(e).items.find(i => i.uid === +d.u); if (it) stealStart(e, it); },
   skitem: d => itemSkill(d.k, +d.u), petcmd: d => petCommand(d.c), appraise: d => { const it = findU(P.pack, d.u); if (!it) return; closePanel(); P.task = { kind: 'appraise', item: it, label: 'Appraising', t0: GT, t1: GT + SF.APPRAISE_TIME, still: true, x0: P.x, y0: P.y }; },
-  repair: d => { const it = findU(P.pack, d.u) || Object.values(P.equip).find(e => e && e.uid === +d.u); if (!it) return; const k = SF.repairSkill(it.id); const st = nearestStation(k === 'blacksmithy' ? ['anvil', 'forge'] : ['bench']); if (!st) return log(k === 'blacksmithy' ? 'Repair metal at the smithy anvil.' : 'Repair this at a workbench.', '#ffb070'); if (!SF.count(P.pack, 'repairkit')) return log('You need a repair kit.', '#ffb070'); const rp = SF.repairPlan(it); if (!rp.ok) return log(cap1(rp.reason), '#ffb070'); P.task = { kind: 'repair', item: it, label: 'Repairing', t0: GT, t1: GT + SF.CRAFT_TIME, still: true, x0: P.x, y0: P.y }; }, self: () => { P.sel = P; if (P.held && SF.SPELL[P.held.sp.id].t === 'ally') releaseHeld(P); },
+  repair: d => { const it = findU(P.pack, d.u) || Object.values(P.equip).find(e => e && e.uid === +d.u); if (!it) return; const k = SF.repairSkill(it.id); const st = nearestStation(k === 'blacksmithy' ? ['anvil', 'forge'] : ['bench']); if (!st) return log(k === 'blacksmithy' ? 'Repair metal at an anvil or a forge.' : 'Repair this at a workbench.', '#ffb070'); if (!SF.count(P.pack, 'repairkit')) return log('You need a repair kit.', '#ffb070'); const rp = SF.repairPlan(it); if (!rp.ok) return log(cap1(rp.reason), '#ffb070'); P.task = { kind: 'repair', item: it, label: 'Repairing', t0: GT, t1: GT + SF.CRAFT_TIME, still: true, x0: P.x, y0: P.y }; }, self: () => { P.sel = P; if (P.held && SF.SPELL[P.held.sp.id].t === 'ally') releaseHeld(P); },
   desel: () => { if (P.armed) P.calmOn = P.armT || P.sel; P.sel = null; P.armed = false; P.armT = null; }, report: () => { lawReport(); refreshHud(); }, ghostret: () => { if (GT - P.ghostAt >= 12) { const s = SHRINES.find(z => z.id === P.bound); resurrect({ x: s.x + .5, y: s.y + .5 }); } },
   equip: d => { equipUid(d.u, d.slot); renderPanel(); },
   uneq: d => { unequipTo(d.s); renderPanel(); }, useitem: d => { const def = SF.ITEMS[d.id]; if (!def) return; if (d.id === 'bandage') firstAid(P); else if (def.use === 'eat') eat(d.id, d.u ? +d.u : undefined); else useConsumable(d.id, d.u ? +d.u : undefined); renderPanel(); },   // u: the backpack stack chosen (v0.61.3)
@@ -4705,7 +4729,7 @@ const npcBy = role => ents.find(e => e.kind === 'npc' && e.role === role);
 const markedFace = () => { const [x, y] = QUAY_ROCKS[1]; return { x, y }; };
 /* the giver of a quest: a quest that names a town (Abeerdoom's Greta) finds its NPC there, so Mynoc's miner is never mistaken for her */
 const gqGiver = (d, n) => n.role === d.npc && (!d.town || n.town === d.town) && (!d.giver || (n.name || '').startsWith(d.giver));   // two smiths work in Abeerdoom: the quest names its own
-const gqNpc = d => ents.find(e => e.kind === 'npc' && gqGiver(d, e));
+const gqNpc = d => ents.find(e => e.kind === 'npc' && gqGiver(d, e)) || owGiver(d);   // owGiver: online, their post while they are out of view (src/online.js)
 const stepShort = s => typeof s.short === 'function' ? s.short() : s.short;
 const stepText = s => typeof s.t === 'function' ? s.t() : s.t;
 const abMineFace = () => { const a = (typeof AB !== 'undefined' && AB.anchors && AB.anchors.mine_mouth) || { x: 591.5, y: 846.6 }; return { x: a.x, y: a.y - 1.5 }; };
@@ -4721,7 +4745,7 @@ function stepDone(d, q, i) {
   if (s.deliver) return dlvCount(s.deliver) >= s.deliver.n;
   return false;
 }
-const dlvOk = (v, it) => it.id === v.id && (!v.mat || SF.matOf(it) === v.mat) && !(v.fresh && it.starter) && !(v.own && (gq(v.own).own || []).length && !gq(v.own).own.includes(it.uid));   // own: only the piece this quest saw you make (an older save with none recorded keeps the fresh rule)   // fresh: never the starter kit's own copy
+const dlvOk = (v, it) => it.id === v.id && (!v.mat || SF.matOf(it) === v.mat) && !(v.fresh && it.starter) && !(v.own && (gq(v.own).own || []).length && !gq(v.own).own.includes(it.sid || it.uid));   // online the server keeps its own item ids (sid): comparing the page's uid never matched, and An Edge for Hammer & Mail could not be handed in   // own: only the piece this quest saw you make (an older save with none recorded keeps the fresh rule)   // fresh: never the starter kit's own copy
 const dlvCount = v => P.pack.items.reduce((a, it) => a + (dlvOk(v, it) ? it.qty : 0), 0);
 function dlvTake(v) { if (dlvCount(v) < v.n) return false; let n = v.n; const c = P.pack; for (let i = c.items.length - 1; i >= 0 && n > 0; i--) { const it = c.items[i]; if (!dlvOk(v, it)) continue; const t = Math.min(n, it.qty); it.qty -= t; n -= t; if (it.qty <= 0) c.items.splice(i, 1); } c.ver++; return true; }
 function gqStep(id) { const d = GQD[id], q = gq(id); if (q.s !== 'active') return -1; for (let i = 0; i < d.steps.length; i++) if (!stepDone(d, q, i)) return i; return d.steps.length; }
@@ -5107,6 +5131,8 @@ document.addEventListener('click', ev => { const b = ev.target.closest('[data-a]
 /* ---------- touch / mouse input ---------- */
 function screenToWorld(sx, sy) { const wx = sx * CAM.f + CAM.x, wy = sy * CAM.f + CAM.y; return { x: (wx / HW + wy / HH) / 2, y: (wy / HH - wx / HW) / 2, wx, wy }; }
 function hitEnts(wx, wy) { const out = []; for (const e of ents) { if (e === P || e.gone || e.hidden || storeyHiddenE(e)) continue; const [X, Y] = pxOf(e.x, e.y); const h = e.kind === 'corpse' ? 0 : e.type && MON[e.type] ? MON[e.type].h : 66; const cy = Y - h * .5, r = e.kind === 'corpse' ? 16 : Math.max(18, h * .55); const d = Math.hypot(wx - X, wy - cy); if (d < r) out.push({ e, d: d + (e.kind === 'corpse' ? 12 : 0) }); } return out.sort((a, b) => a.d - b.d).map(o => o.e); }
+/* a tap on yourself: at your feet, or on your own body (hitEnts leaves you out) */
+function tapOnSelf(w) { const [X, Y] = pxOf(P.x, P.y); return Math.hypot(w.x - P.x, w.y - P.y) < .7 || Math.hypot(w.wx - X, w.wy - (Y - 33)) < 36; }
 function tallAt(wx, wy) { const fx = (wx / HW + wy / HH) / 2, fy = (wy / HH - wx / HW) / 2; for (let k = 3; k >= 0; k--) { const x0 = Math.floor(fx) + k, y0 = Math.floor(fy) + k; for (const [ax, ay] of [[x0, y0], [x0 + 1, y0], [x0, y0 + 1]]) { const t = tAt(ax, ay); const hh = { [T.TR]: 80, [T.RK]: 46, [T.RB]: 30 }[t]; if (!hh) continue; const cx = SX(ax + .5, ay + .5), cy = SY(ax + .5, ay + .5); if (Math.abs(wx - cx) < HW * .8 && wy > cy - hh && wy < cy + HH * .7) return { x: ax, y: ay }; } } return null; }
 function tapWorld(sx, sy) {
   if (ONW) { if (P) owTap(sx, sy); return; }   // online: selection only (src/online.js)

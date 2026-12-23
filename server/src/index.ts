@@ -16,7 +16,7 @@ if (process.env.NODE_ENV !== 'production' && fs.existsSync(envFile)) process.loa
   const lowered = lowerBackgroundThreads();
   s.app.log.info({ publicUrl: cfg.publicUrl.origin, google: cfg.oauth.google, apple: cfg.oauth.apple, discord: cfg.oauth.discord, lowered }, 'Anniabreen Online server ready');
   let stopping = false;
-  const stop = async (sig: string) => { if (stopping) return; stopping = true; s.app.log.info({ sig }, 'shutting down'); if (sig === 'uncaughtException') process.exitCode = 1; setTimeout(() => process.exit(1), 10_000); await s.close(); process.exit(process.exitCode || 0); };   // the 10 s timer is not unref'd: a close that never settles still exits 1
+  const stop = async (sig: string) => { if (stopping) return; stopping = true; s.app.log.info({ sig }, 'shutting down'); if (sig === 'uncaughtException') process.exitCode = 1; setTimeout(() => { s.app.log.fatal({ sig, graceS: cfg.shutdownGraceMs / 1000 }, 'shutdown took too long: exiting before every save finished'); process.exit(1); }, cfg.shutdownGraceMs); await s.close(); process.exit(process.exitCode || 0); };   // the grace timer (SHUTDOWN_GRACE_SECONDS, 25 s, under Fly's 30 s kill_timeout; a 200-player save drain has taken 17 s) is not unref'd: a close that never settles still exits 1
   s.gateway.onFatal = () => { process.exitCode = 1; void stop('command undo failed').then(() => {}, () => process.exit(1)); };   // MP-01-04
   process.on('SIGTERM', () => void stop('SIGTERM')); process.on('SIGINT', () => void stop('SIGINT'));
   /* v0.81: a promise nobody caught is logged, not fatal. An exception nobody caught leaves the process in an unknown state:

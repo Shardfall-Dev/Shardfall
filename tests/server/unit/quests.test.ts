@@ -514,3 +514,34 @@ test('A Light for the Quay: a spell on your own crab counts; another characterâ€
   (w as any).spellOnCreature(a, SF.MAGERY.SPELL['magery.05'], p, c2, 999, 100, 0); assert.ok(c2.dead);
   assert.equal(q(a, 'LQ1').p[0], 1, 'your spell counts');
 });
+
+/* ---------- PL-09-01: the court of Abeerdoom online, and where the givers stand ---------- */
+test('Lord Scottish holds court online: the audience is counted and kept, the court rises at six, and he keeps no shop', () => {
+  for (const [who, role] of [['Lord Scottish', 'king'], ['Chamberlain Aldric Vane', 'chamberlain'], ['Osric Ashby', 'clerk'], ['Mother Hildreth', 'priest'], ['Customs-reeve Helga Marr', 'customs'], ['Harbourmaster Teague Dunmore', 'harbour'], ['Herald Wyn Colbert', 'herald']]) {
+    const p = ECO.posts.find(x => x.name.startsWith(who))!; assert.ok(p, who + ' keeps a post'); assert.equal(p.kind, 'talk'); assert.equal(p.role, role); assert.equal(p.town, 'abeerdoom');
+  }
+  const { w, out } = world(); const { a, k } = beside(w, 'Wren', 'Lord Scottish'); let hour = 12; (w as any).clockInfo = () => ({ hour, dayMinutes: 48, period: 'day' });
+  const open = () => { assert.equal(w.counter('Wren', { op: 'open', at: k.nid }), null); return [...out].reverse().find(m => m[0] === a && m[1] === 'counter')![2]; };
+  hour = 20; assert.equal(open().aud, 0, 'the court has risen'); assert.deepEqual(a.ch.quests, {}, 'no audience was given');
+  hour = 9; a.dirty = false; const v = open(); assert.equal(v.kind, 'talk'); assert.equal(v.aud, 1); assert.equal(v.stock, undefined); assert.equal(a.dirty, true, 'the audience is saved');
+  assert.equal(open().aud, 2); assert.equal(open().aud, 3); a.dirty = false; assert.equal(open().aud, 3); assert.equal(a.dirty, false, 'nothing more to save');
+  assert.deepEqual(cleanQuests(B, JSON.parse(JSON.stringify(a.ch.quests))), { COURT: { s: 'done', p: [3] } }, 'kept over a login');
+  assert.deepEqual(cleanQuests(B, { COURT: { s: 'done', p: [1e9] } }), { COURT: { s: 'done', p: [3] } }); assert.deepEqual(cleanQuests(B, { COURT: { s: 'done', p: ['x'] } }), {}); assert.deepEqual(cleanQuests(B, { COURT: null }), {});
+  for (const op of ['buy', 'sell', 'deposit', 'withdraw', 'train', 'repair'] as const) assert.ok(w.counter('Wren', { op, at: k.nid, itemDef: 'dagger', skill: 'magery', qty: 1 } as any), op + ' is refused');
+  const c = beside(w, 'Ash', 'Chamberlain Aldric Vane'); assert.equal(w.counter('Ash', { op: 'open', at: c.k.nid }), null); assert.equal([...out].reverse().find(m => m[0] === c.a && m[1] === 'counter')![2].aud, undefined);
+  assert.deepEqual(c.a.ch.quests, {}, 'only the king grants audiences');
+  a.ghost = true; assert.match(w.counter('Wren', { op: 'open', at: k.nid })!, /cannot see you/);
+});
+
+test('the welcomeâ€™s givers name a post for every quest, so the guide arrow never goes blank out of view', () => {
+  const { w } = world(); const G = w.givers();
+  for (const d of B.D.quests) assert.ok(G.some(g => g.role === d.npc && g.town === d.town && (!d.giver || g.name.startsWith(d.giver)) && g.x > 0 && g.y > 0), d.id);
+  assert.ok(G.length < 80, 'a short list');
+});
+
+test('a new character can fell the trees round Abeerdoom: common pine inside the starter grounds, the same as before past them', () => {
+  const at = (x: number, y: number) => { const v = RES.layer[y * RES.W + x]; return (v & 3) === 2 ? v >> 2 : -1; }, gates = [[631.5, 990.5], [302.5, 1112.5], [362.5, 869.5]];
+  const near: number[] = [0, 0, 0, 0], far: number[] = [0, 0, 0, 0];
+  for (let y = 560; y < 1400; y++) for (let x = 20; x < 900; x++) { const t = at(x, y); if (t < 0) continue; const d = Math.min(...gates.map(g => Math.hypot(x - g[0], y - g[1]))); if (d < 229) near[t]++; else if (d > 231) far[t]++; }
+  assert.ok(near[0] > 300, 'trees for a beginner: ' + near); assert.equal(near[1] + near[2], 0, 'none that needs Lumberjacking 30: ' + near); assert.equal(far[0], 0, 'past the starter grounds nothing changed: ' + far);
+});

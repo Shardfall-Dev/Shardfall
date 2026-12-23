@@ -10,6 +10,7 @@ import type { Config } from '../config';
 import type { Db, Tx } from '../db/pool';
 import { randomToken, sha256, encrypt, decrypt } from './crypto';
 import { SupabaseAuth, AuthError, type AuthSession, type AuthUser } from './supabase';
+import { dbJson } from '../db/json';
 
 export interface SessionRow {
   id: string; account_id: string; kind: 'full' | 'recovery'; csrf_token: string; authenticated_at: Date; provider_checked_at: Date;
@@ -168,7 +169,7 @@ export class Sessions {
 }
 
 export async function audit(db: Db | Tx, accountId: string | null, kind: string, detail: Record<string, unknown> = {}) {
-  await db.query('insert into game.audit_events (account_id, kind, detail) values ($1, $2, $3)', [accountId, kind, JSON.stringify(detail)]);
+  await db.query('insert into game.audit_events (account_id, kind, detail) values ($1, $2, $3)', [accountId, kind, dbJson(detail)]);
 }
 
 /* PL-11-01: one ban, suspension or mute (game.account_sanctions) as the server uses it */

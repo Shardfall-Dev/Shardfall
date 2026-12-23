@@ -29,6 +29,7 @@ export declare function newsOk(n: unknown): boolean;
 export declare function addNews(list: News[], n: News): News[];
 export declare function crierLine(town: string, townName: (t: string) => string, hour: number, absH: number, sec: number, news: News[]): string;
 export declare const ENC: { cell: number; slot: number; life: number; near: number; mid: number; starter: number; peopleR: number[]; beastR: number[]; chance: number[]; hear: number; every: number };
+export declare const PEOPLE: Record<string, { role: string; n: [number, number]; tag: string; names: string[]; lines: string[] }>;
 export declare const KINDS: string[];
 export declare function code(band: number, kind: string, starter: boolean): number;
 export declare function decode(c: number): { band: number; kind: string; starter: boolean } | null;

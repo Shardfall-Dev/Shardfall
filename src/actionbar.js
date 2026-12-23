@@ -175,9 +175,10 @@ function abApplyLayout() {
   } else {
     const sf = abSafe(); let L = sf.l + 8, R = vw - sf.r - 8;
     const sayEl = document.getElementById('b-say'); if (sayEl && sayEl.style.top) Object.assign(sayEl.style, { left: '', right: '', top: '', bottom: '' });   // back to its stylesheet place before measuring
-    const act = padon ? null : abVisRect('#act'), dl = padon ? abVisRect('.pdia.l') : null, dr = padon ? abVisRect('.pdia.r') : null;
+    const upright = !padon && vh > vw && vw <= 620, act = padon || upright ? null : abVisRect('#act'), dl = padon ? abVisRect('.pdia.l') : null, dr = padon ? abVisRect('.pdia.r') : null;
     const meet = (a, b) => a && b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
     let say = abVisRect('#b-say'); const sayOn = say && (meet(say, dl) ? dl : meet(say, dr) ? dr : null); if (sayOn) say = null;   // a controller's diamond sits over Say: Say moves beside it (below)
+    if (upright) say = null;   // a phone held upright: Attack and Say stand above the bar (src/head.html), which takes the whole width
     if (act) R = Math.min(R, act.left - 6); if (say) L = Math.max(L, say.right + 6); if (dl) L = Math.max(L, dl.right + 6); if (dr) R = Math.min(R, dr.left - 6);
     ABX.slots.forEach((b, i) => b.classList.toggle('hide', p.hideEmpty && !P.hotbar[i] && ABX.pend !== i && ABX.pickSlot !== i));
     el.classList.remove('two', 'fold'); el.style.setProperty('--abs', '1'); const w1 = el.offsetWidth || 1;
@@ -188,7 +189,7 @@ function abApplyLayout() {
     const w = el.offsetWidth || w1, h = el.offsetHeight || 60, sw = (ABX.slots[0] && ABX.slots[0].offsetWidth) || 44;
     let s = Math.max(p.scale, two || fold ? 44 / sw : 0); if (w * s > R - L) s = Math.max(.8, (R - L) / w);
     const half = w * s / 2; let cx = vw / 2 + p.dx; cx = R - L < 2 * half ? (L + R) / 2 : Math.max(L + half, Math.min(R - half, cx));
-    const top0 = vh - sf.b - 8 - h * s, me = abVisRect('#me'); let dy = Math.min(0, p.dy);
+    const top0 = vh - sf.b - 8 - (upright && document.body.classList.contains('online') ? 50 : 0) - h * s, me = abVisRect('#me'); let dy = Math.min(0, p.dy);
     if (me) dy = Math.max(dy, me.bottom + 6 + (fold ? 20 : 70) - top0);   // the strip and the tabs above the bar stay below the player frame
     el.style.setProperty('--abx', Math.round(cx - vw / 2) + 'px'); el.style.setProperty('--aby', Math.round(dy) + 'px'); el.style.setProperty('--abs', String(s));
     if (sayOn) {   // QA 2026-12-18 gap 3: on a phone with a controller the left diamond covered Say; it stands just inside that diamond, above the bar's tabs

@@ -25,7 +25,8 @@ export interface WorldStore {
   claim(realmId: string): Promise<Claim>;
   load(realmId: string): Promise<StateRow[]>;
   /* journal (MP-02-04): the ground's economy rows, written in the same transaction as the ground row they describe */
-  save(realmId: string, epoch: number, rows: SaveRow[], at: number, journal?: Entry[]): Promise<boolean>;
+  /* moment false: a part of a save (Living.saveApart) that does not say when the realm as a whole was last saved */
+  save(realmId: string, epoch: number, rows: SaveRow[], at: number, journal?: Entry[], moment?: boolean): Promise<boolean>;
   owns(realmId: string, epoch: number): Promise<boolean>;
   saveIn(c: unknown, realmId: string, epoch: number, rows: SaveRow[], journal?: Entry[]): Promise<void>;
 }
@@ -60,14 +61,14 @@ export class PgWorldStore implements WorldStore {
     const r = await this.db.query(`select key, version, data from game.world_state where realm_id = $1 and key <> $2`, [realmId, OWNER]);
     return r.rows.map((o: any) => ({ key: o.key, version: o.version, data: o.data }));
   }
-  async save(realmId: string, epoch: number, rows: SaveRow[], at: number, journal: Entry[] = []): Promise<boolean> {
+  async save(realmId: string, epoch: number, rows: SaveRow[], at: number, journal: Entry[] = [], moment = true): Promise<boolean> {
     return writeTx(this.db, async c => {
       /* the owner row is taken for share first and only updated last, so character writes are not held behind the upserts */
       const o = await c.query(`select 1 from game.world_state where realm_id = $1 and key = $2 and version = $3 for share`, [realmId, OWNER, epoch]);
       if (!o.rowCount) return false;
       await this.put(c, realmId, rows, at);
       await insertEntries(c, journal);
-      await c.query(`update game.world_state set saved_at = to_timestamp($3::double precision / 1000) where realm_id = $1 and key = $2 and version = $4`, [realmId, OWNER, at, epoch]);
+      if (moment) await c.query(`update game.world_state set saved_at = to_timestamp($3::double precision / 1000) where realm_id = $1 and key = $2 and version = $4`, [realmId, OWNER, at, epoch]);
       return true;
     });
   }
@@ -101,10 +102,10 @@ export class MemoryWorldStore implements WorldStore {
     if (this.failLoad) throw new Error('the database is not reachable');
     return [...(this.rows.get(realmId) || new Map()).values()].map(r => ({ key: r.key, version: r.version, data: JSON.parse(JSON.stringify(r.data)) }));
   }
-  async save(realmId: string, epoch: number, rows: SaveRow[], at: number, journal: Entry[] = []): Promise<boolean> {
+  async save(realmId: string, epoch: number, rows: SaveRow[], at: number, journal: Entry[] = [], moment = true): Promise<boolean> {
     if (this.failSave) throw new Error('the database is not reachable');
     const o = this.owners.get(realmId); if (!o || o.epoch !== epoch) return false;
-    o.savedAt = at; this.saves++; this.put(realmId, rows); this.keep(journal);
+    if (moment) o.savedAt = at; this.saves++; this.put(realmId, rows); this.keep(journal);
     return true;
   }
   async saveIn(_c: unknown, realmId: string, epoch: number, rows: SaveRow[], journal: Entry[] = []): Promise<void> {

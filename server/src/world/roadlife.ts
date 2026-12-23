@@ -170,6 +170,7 @@ export class Roadlife {
      townsfolk's ground, a slice a tick, shared by the realms on one ground); 2026-12-14: pilgrims on the mainland north of Brackenwold
      were sent across the strait to its island shrine */
   private nearestWild(x: number, y: number) { return RL.nearestOnLand(this.data.wild, x, y, this.lands()); }
+  landOf(x: number, y: number) { const L = this.lands(); return L && L.done ? L.of(x, y) : 0; }   // which land a point is on; 0 until they are known (wildcamps.ts)
   private lands(): RL.Lands | null {
     if (!this.nav) return null; const G = this.nav.G; let L = LANDS.get(G);
     if (!L) LANDS.set(G, L = RL.lands(G.w.W, G.w.H, G.passable, this.data.wild.map(t => [t[0], t[1] + .5, t[2] + 2.5] as [string, number, number])));

@@ -21,7 +21,7 @@
   C.SHOW_MIN = 3; C.SHOW_MAX = 8;
 
   // eslint-disable-next-line no-control-regex
-  const BAD = /[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿]/g;
+  const BAD = /[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿\ud800-\udfff]/gu;
   C.clean = (s, max) => {
     max = max || C.MAX_LEN; if (typeof s !== 'string') return '';
     const t = s.replace(BAD, ' ').replace(/\s+/g, ' ').trim(); const cps = Array.from(t);

@@ -51,6 +51,8 @@ export declare const RESERVED: string[];
 export interface ClientMessage { type: 'hello' | 'help' | 'board' | 'voyage' | 'ping' | 'resync' | 'move' | 'target' | 'war' | 'resurrect' | 'item' | 'counter' | 'say' | 'door' | 'gather' | 'cast' | 'craft' | 'chest' | 'lever' | 'hotbar' | 'fixture' | 'gate' | 'pet' | 'hide' | 'ignore' | 'trade' | 'law' | 'thief' | 'bard' | 'lore' | 'track' | 'lock' | 'party' | 'guild' | 'house' | 'banner' | 'ship' | 'vendor' | 'guide' | 'contract'; id?: string; p: Record<string, any> }
 export declare function isUuid(s: unknown): s is string;
 export declare function parseClient(text: unknown): { ok: true; msg: ClientMessage } | { ok: false; code: string; message: string; id?: string };
+export declare function goodText(v: unknown): boolean;
+export declare function cleanJson(json: string): string;
 export declare function parseServer(text: string): { ok: true; msg: any } | { ok: false; code: string };
 export declare function encode(type: string, payload?: object, opts?: { id?: string; seq?: number }): string;
 export declare function presenceOf(c: any): { characterId: string; name: string; body: string; appearance: any; town: string; title: string | null };

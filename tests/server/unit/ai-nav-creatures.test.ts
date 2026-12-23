@@ -85,3 +85,22 @@ test('open ground: a walk home is straight and costs no search', () => {
   assert.ok(r.best < 1.2 && (c.state as string) === 'idle'); assert.equal(p.stats.retPlans, 0, 'no search on open ground'); assert.equal(p.stats.retStalls, 0);
   assert.ok(RETURN.window > 0 && RETURN.putBack >= 8);
 });
+
+/* 2026-12-23 (owner: "why npcs shaking and jumping instead of walking"): with no way on, a creature stands; its sidestep and the slide
+   back no longer take turns (shared/movement.js SIDE). The cliff at 1948, 411: the quarry stands above it. */
+test('held below a cliff, a chasing creature stands instead of shaking to and fro', () => {
+  const w = world(13), a = join(w, 'Prey', 1949.14, 410.55), p = pop(w); p.clear();
+  a.s.x = 1949.14; a.s.y = 410.55;   // up on the cliff, where a creature may not go
+  const c = p.spawnAt(keyOf('skeleton'), 1945.5, 412.5)!; assert.ok(c); c.state = 'stalk'; c.target = a.nid;
+  let x = c.s.x, y = c.s.y, px = 0, py = 0, back = 0, moved = 0;
+  for (let i = 0; i < 400; i++) { w.step(); if (a.ch) a.ch.hp = 1e6; const dx = c.s.x - x, dy = c.s.y - y; x = c.s.x; y = c.s.y; if (Math.hypot(dx, dy) < .005) continue; moved++; if (dx * px + dy * py < 0) back++; px = dx; py = dy; }
+  assert.ok(moved > 5, 'it came after its quarry'); assert.ok(back <= 30, `steps that undo the one before: ${back} of ${moved}`); assert.equal(w.stats.errors, 0);
+});
+
+test('the sidestep: following a wall is kept, to and fro is held, a new goal frees it', () => {
+  const J: MV.SideRec = {}; let x = 0; for (let i = 0; i < 20; i++) { MV.sideNote(J, i * .05, true, x, 0, x + .1, 0, 5, 5); x += .1; } assert.ok(!J.held, 'along a wall');
+  for (let i = 20; i < 40 && !J.held; i++) { const d = i % 2 ? .1 : -.1; MV.sideNote(J, i * .05, true, x, 0, x + d, 0, 5, 5); x += d; } assert.ok(J.held, 'to and fro');
+  assert.equal(MV.sideOk(J, x, 0, 5, 5), false); assert.equal(MV.sideOk(J, x, 0, 8, 5), true, 'another goal'); assert.equal(MV.sideOk(J, x, 0, 5, 5), false, 'back to the first: still held');
+  assert.equal(MV.sideStay(J, .1, x, 0, x + .02, 0), true, 'no way on: stand'); assert.equal(MV.sideStay(J, .1, x, 0, x + .1, 0), false, 'the way is open: walk');
+  assert.equal(MV.sideOk(J, x + 3, 0, 5, 5), true); assert.ok(!J.held, 'well away: over');
+});

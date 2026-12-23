@@ -34,7 +34,7 @@ NP.COLORS = {
 NP.TAGS = { enemy: '(enemy)', greenhand: '(Greenhand)', criminal: '(criminal)', murderer: '(murderer)', tame: '(tame)', summoned: '(summoned)', hireling: '(hireling)', hidden: '(hidden)', ghost: '(ghost)', guide: '(guide)' };
 
 // eslint-disable-next-line no-control-regex
-const BAD = /[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿]/g;
+const BAD = /[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿\ud800-\udfff]/gu;
 NP.clean = function (s, max) {
   max = max || NP.MAX; let t = String(s == null ? '' : s).replace(BAD, '').replace(/\s+/g, ' ').trim();
   const cps = Array.from(t); if (cps.length > max) t = cps.slice(0, max - 1).join('').trimEnd() + '…';
