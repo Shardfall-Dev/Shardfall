@@ -39,7 +39,7 @@ Database, backups, domain and e-mail do not change with any of these.
 
 | | Move | Gain | Danger to saves | Danger to fairness | Machine, per month | Work |
 |---|---|---|---|---|---|---|
-| A | **Connection edge**: helper processes hold the sockets (prototype in this PR) | all socket reading and writing leaves the world's thread: 1.1 ms of 7 at 200 and about 6 ms of 24 at 500 locally, more on the hosted machine where sockets cost most | none: the edge has no game state | an edge that dies disconnects its players at once (they linger 5 minutes, attackable, D-05) | performance-2x, about $70 (today's performance-1x: about $36) | 1 to 2 weeks to make it production-ready |
+| A | **Connection edge**: helper processes hold the sockets (prototype in this PR) | all socket reading and writing leaves the world's thread. Measured locally: the tick falls from 6.8 to 5.4 ms at 200, 13.8 to 9.6 at 350 and 23.2 to 15.2 at 500 (section 4). Expected to be more on the hosted machine, where sockets cost most | none: the edge has no game state | an edge that dies disconnects its players at once (they linger 5 minutes, attackable, D-05) | performance-2x, about $70 (today's performance-1x: about $36) | 1 to 2 weeks to make it production-ready |
 | B | **A machine with its own processor cache** (larger Fly size, or a dedicated host) | the hosted machine is memory-bound; a quiet host is the 13.6 ms run instead of the 18.9 ms one | none | none | performance-4x about $145; a dedicated server elsewhere is an owner decision (hosting is decided: Fly) | none; a 1 hour test run |
 | C | **Fewer bytes**: binary state, movement as small steps from the last one sent, far bodies told less often | bytes are the send cost on the host; a third to a half fewer bytes, and less interest work for far cells | none | far movement gets coarser (it is already 10 a second when busy, owner 2026-12-19): needs the owner's word. A protocol change: old pages must be refused cleanly (`release.ts` does this) | none | 2 to 3 weeks, client and server |
 | D | **Interest on worker threads**: after the tick the world publishes where every body is into shared memory; workers work out each player's picture, write it as text and give it to the edge | interest and state text leave the world's thread: about 30 % of the tick at 200 and 35 % at 500; grows with the number of cores | none: workers only read | hidden bodies, stealth and realms must be told from the same published picture or a worker could show what the world has just hidden; pictures arrive up to one tick (50 ms) later, the same for everyone | performance-4x about $145 | 4 to 6 weeks; the interest code is tied to the world's objects today |
@@ -59,8 +59,9 @@ loop (seven passes have taken it from 22 ms to 7 ms locally; the profile is flat
    200-bot hour on a performance-2x staging machine with `WS_EDGE_PROCS=1` against the same hour with it off (a few cents).
    Expected hosted result, an estimate until that run: 200 players at 11 to 13 ms instead of 14 to 19.
 3. **C, fewer bytes.** Independent of A and helps every player on a bad line too. Needs the owner's word on far bodies.
-4. **D, interest on workers, with performance-4x.** With A and D the world's thread only simulates: about 11 ms at 500
-   locally, so 500 hosted is plausible only together with B or C. This is the step that decides 500, and it needs a design
+4. **D, interest on workers, with performance-4x.** With A and D the world's thread only simulates: about 9 to 10 ms at 500
+   locally (15.2 with A, less interest and the state text), so about 20 ms hosted: 500 needs B or C as well, or a
+   cheaper creature step. This is the step that decides 500, and it needs a design
    review of its own (architect, then security review of hidden and stealth: it is a critical system by `CLAUDE.md`).
 5. **G before F.** If one realm is full and the line is long before D is built, a second realm is safer than areas. Areas
    only if a single realm must pass roughly 800, and then starting with dungeon levels, which are already sealed pockets
@@ -79,7 +80,26 @@ The edge frames, relays and reports how far behind each socket is. It holds no g
 limits, slow consumers, sessions and every rule stay in the world's process. If an edge dies its players are closed
 (they reconnect), a new one starts after a second, and meanwhile new connections stay on the world's thread as today.
 
-MEASURED
+Measured on the development box (the bench of section 1; the world's thread, the bots and each edge on a core of
+their own; "all" is every bit of processor time the world's process used per tick, the writes that finish after the tick
+included). Milliseconds per tick, switch off and on, runs back to back:
+
+| players | tick, off | tick, 1 edge | all, off | all, 1 edge | send, off | send, 1 edge |
+|---|---|---|---|---|---|---|
+| 200 | 6.75 | 5.42 | 7.44 | 6.14 | 1.68 | 0.51 |
+| 350 | 13.77 | 9.64 | 15.15 | 10.82 | 4.03 | 1.32 |
+| 500 | 23.19 | 15.16 | 24.29 | 17.59 | 7.34 | 1.82 |
+
+With two edges at 500 the tick was 15.66 ms (all 18.06): the same within the box's noise, so one edge is enough for the
+world's thread; the second is for the edge's own load and so that one lost edge is half the realm. At 500 the other systems
+got faster too (interest 6.3 to 4.9 ms, creatures 6.1 to 5.5): the socket writes were pushing the world's data out of the
+processor's cache. An earlier pair at 200 on a busier box was 6.87 against 6.15, and one pair was lost to noise (7.53
+against 7.92): at 200 the gain is about the size of this box's run-to-run swing; at 350 and 500 it is far outside it.
+Every player received the same number of bytes in both modes (144, 395 and 775 KB a tick).
+
+What the bench does not show: its bots only listen, so the reading side (five times as costly on the hosted machine) is not
+in these numbers, and loopback sockets are cheaper than a real network card, which is where the hosted machine pays most.
+Both point the same way, towards a larger hosted gain, but that is an expectation until the hosted run.
 
 Known gaps before it may be switched on anywhere:
 
