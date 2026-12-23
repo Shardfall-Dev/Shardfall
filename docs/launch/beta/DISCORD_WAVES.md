@@ -31,9 +31,9 @@ Raise above 50 only after evenings with no P0 open ([levels](BUG_REPORTS.md#read
 | Item | State | Smallest fix today |
 | --- | --- | --- |
 | Rules | Discord has 8 rules that new members accept. The fuller game rules (#820) are not published | One line in the opening post: the Discord rules apply in the game too |
-| Privacy notice | **Missing.** Nothing published (`privacy.html` is not on the site) | A short page on the website (drafted in the project file); needs the owner's yes and the name of who is responsible |
+| Privacy notice | **Missing.** Nothing published (`privacy.html` is not on the site) | The policies work (#820) is preparing one short page; needs the owner's yes and the name of who is responsible |
 | support@anniabreen.com | Set up; no test mail confirmed | The owner sends one from another address and sees it arrive |
-| FAQ on the website | Says there is nowhere to join and no price announced | A two-answer update when the realm opens |
+| FAQ on the website | Says there is nowhere to join and no price announced | Ready in #871 (held): merge when the owner opens the beta |
 | GM login | Optional tonight | Without it, remove people in Supabase |
 
 The earlier condition of two clean evenings before the video no longer applies.
