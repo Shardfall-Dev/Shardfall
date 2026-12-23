@@ -45,6 +45,8 @@ import { ITEMS, stamp, allItems, findSid, inventoryOf, publicItem, shownItem, ro
 import { Purses, PURSES } from './purses';   // D-03
 import { Market } from './market';   // MP-04-01
 import { buy, buyDeed, isDeedBuy, sell, sellPrice, deposit, depositGold, depositWorn, withdraw, writeNote, cashNote, stockOf, offersFor, lessonsFor, train, repairAt, type EconomyData, type Post, type Keeper, type Result } from './economy';
+import { NpcHold } from './npchold';
+import { UUID } from './ground';
 import { GROUND, goldOf, goldIn, itemMoves, type Ledger, type ItemMove, type Category } from './ledger';
 import { COAT, refuseCoat, coat, bladeVenom, type CoatTask } from './venom';
 import { GATHER, EXHAUSTED, isBankDry, Nodes, spotAt, reachOf, refuseStart, refuseSurvey, resolve, survey, type ResourceData, type Spot, type Outcome, type SeaCtx, type DeepNews } from './gather';
@@ -564,6 +566,15 @@ export class World {
      taker's write lost it: neither with the taker nor on the ground. Cleared by settledUpTo like settling. */
   readonly taken = new Map<number, Taken>();
   private takenSeq = 0;
+  /* what NPCs hold of people's things (npchold.ts, docs/server/NPC_CUSTODY.md) */
+  readonly npcs = new NpcHold({ SF: () => this.SF, person: o => !!o && UUID.test(o), changed: r => this.remainsChanged(r), lying: r => this.remains.get(r.nid) === r,
+    rights: r => { const o = r.owner ? this.actors.get(r.owner) : undefined; return { now: this.now, guarded: this.outlawGuarded(r.realmId, r.s.x, r.s.y), diedAt: r.at ?? -1e9, noto: r.noto, ownerGreenhand: !!o && GH.active(o.gh), killer: r.kc ?? null, killerGreenhand: !!r.kg }; },
+    taking: (key, r, it) => this.tookInTransit(key, r, it, it.qty), settling: (key, items) => this.inTransit(key, items), settled: key => this.settledUpTo(key, Infinity),
+    lost: (r, it) => { if (this.ledger) this.ledger.ground(r.realmId, { op: 'decay', category: 'decay', gold: 0, moves: {}, items: itemMoves([it], r.id), detail: { remains: r.id, kind: r.owner ? 'body' : 'corpse' } }); },
+    log: (msg, extra) => this.onNpcRefused(msg, extra) });
+  onNpcRefused: (msg: string, extra: Record<string, unknown>) => void = () => {};
+  /* the ids this character has off the ground and not written yet (saveItems: none of them may be an NPC's) */
+  takenSids(characterId: string) { const out: string[] = []; for (const t of this.taken.values()) if (t.by === characterId) out.push(t.item.sid); return out; }
   private trackTransit = false;
   private markSeq = 0;
   dropsBy = new Map<string, number[]>();   // MP-02-03 follow-up of MP-02-02: when each character's recent drops were made
@@ -5447,6 +5458,7 @@ export class World {
     const now = this.now;
     for (const r of [...this.remains.values()]) {
       if (!(now >= r.expires || (r.pile && !r.cont.items.length))) continue;
+      if (this.npcs.owes(r)) { r.expires = now + 5; continue; }
       if (r.cont.items.length && this.housesLoaded.size && this.groundKeeps(r)) { r.expires = now + ITEMS.pileLife; continue; }   // MP-08h-05: kept on a standing house's floor (or ruins still being written)
       if (r.cont.items.length) {   // a recorded sink: what decays with the remains leaves the world
         const itemDefs: Record<string, number> = {}; let gold = 0;
@@ -7661,6 +7673,7 @@ export class World {
     const first = f.d.name.split(',')[0];
     const r = this.addRemains(realmId, { name: first + "'s body", items, x: f.s.x, y: f.s.y, sect: f.s.sect, life: ITEMS.corpseLife, owner: f.d.id, ownerName: first, killer: by ? by.name : null });
     r.at = this.now;   // an innocent's body: loot rights (lawLooted)
+    this.npcs.died(f.d.id, r);
     if (fr.prof === 'adventurer') { const n = this.lawOf(realmId).notoriety(f.d.id, this.now) as Noto; if (n !== 'innocent') r.noto = n; }   // MP-04-04e part 3: an outlaw's body, grey or red, is anyone's
     if (this.ledger && items.length) { const g = goldIn(items); this.ledger.ground(realmId, { op: 'loot', category: 'loot', gold: g, moves: { [GROUND]: g }, items: itemMoves(items, undefined, r.id), detail: { remains: r.id, npc: f.d.id, killer: by ? by.name : null } }); }
     this.event(realmId, f.s.x, f.s.y, { k: 'death', t: f.nid, name: first });
@@ -7792,8 +7805,11 @@ export class World {
   private outlawRobs(realmId: string, a: Adv, id: string) {
     const r = this.remainsById(realmId, id); if (!r || !r.owner || r.owner === a.d.id || (r.noto || 'innocent') !== 'innocent') return;
     if (this.SF.lootStatus({ diedAt: r.at ?? -1e9, owner: r.owner }, a.d.id, this.now).lawful) return;
+    this.outlawCrime(realmId, a, r.owner);
+  }
+  private outlawCrime(realmId: string, a: Adv, owner: string) {
     this.lawOf(realmId).crime(a.d.id, this.now, 'looting');
-    const o = this.actors.get(r.owner); if (o && o.realmId === realmId) this.sink(o, 'combat', { k: 'law', ph: 'looted', msg: `${a.d.name.split(',')[0]} is looting your body!` });
+    const o = this.actors.get(owner); if (o && o.realmId === realmId) this.sink(o, 'combat', { k: 'law', ph: 'looted', msg: `${a.d.name.split(',')[0]} is looting your body!` });
     this.outlawWitnessed(realmId, a);
   }
   /* expPrey: the nearest creature on the party's level (its box), alive, not a boss, within the weaker one's means, not near a character */
@@ -7841,7 +7857,8 @@ export class World {
       /* MP-04-04e part 3: the Ashfen outlaws (src/npcdeath.js crimPreyFor, crimBodyFor, npcdLooted) on the realm's law, the outlaw's id its actor */
       prey: (a, rad) => this.outlawPrey(realmId, a, rad),
       bodies: (a, rad, want) => this.outlawBodies(realmId, a, rad, want),
-      robbing: (a, id) => this.outlawRobs(realmId, a, id),
+      robbing: (a, id) => { if (!this.npcs.on) this.outlawRobs(realmId, a, id); },   // with custody on the crime follows what was taken (advLoot)
+      heldKg: a => this.npcs.kg(realmId, a.d.id),
       noto: a => this.lawOf(realmId).notoriety(a.d.id, this.now) as Noto,
       notoTold: a => this.event(realmId, a.f.s.x, a.f.s.y, { k: 'noto', t: a.f.nid, n: LAWC.SHORT[this.lawOf(realmId).notoriety(a.d.id, this.now) as Noto] }),
       lawState: a => this.lawOf(realmId).actorState(a.d.id, this.now),
@@ -7863,9 +7880,19 @@ export class World {
       const w = it.id === 'gold' ? 0 : SF.itemKg(it); if (w > left) break; left -= w; got.push(it);
     }
     if (!got.length) return got;
+    if (this.npcs.on) {   // people's things stay themselves (npchold.ts); the crime comes with what is taken, once it is
+      const { rest, search } = this.npcs.take(r, this.npcTaker(realmId, a, r), got, () => { if (r.owner) this.outlawCrime(realmId, a, r.owner); });
+      if (rest.length) { search.told = true; this.outlawRobs(realmId, a, id); }
+      if (!rest.length) return rest; got.splice(0, got.length, ...rest);
+    }
     r.cont.items = r.cont.items.filter((it: any) => !got.includes(it));
     if (this.ledger) { const g = goldIn(got); this.ledger.ground(realmId, { op: 'scavenge', category: 'scavenge', gold: -g, moves: { [GROUND]: -g }, items: itemMoves(got, r.id), detail: { remains: r.id, adventurer: a.d.id } }); }
     this.remainsChanged(r); return got;
+  }
+  /* where it takes from: with nobody near its walk to the body is not played out (lootStep), so it stands at the body */
+  private npcTaker(realmId: string, a: Adv, r: Remains) {
+    const A = this.advsOf(realmId), at = A && A.seen(a) ? a.f.s : r.s;
+    return { npc: a.d.id, name: a.d.name, outlaw: !!a.d.crim, x: at.x, y: at.y, reach: ITEMS.openReach };
   }
   /* the shop counters of its town (economy.json posts), with the living market and D-03's purses; the town it lives in now (it may
      have moved on, MP-04-04e part 2) */
@@ -7882,7 +7909,9 @@ export class World {
   /* advReclaim: everything left on its own body, off the ground (its gold a 'scavenge' sink again, as when it looted it); null: gone */
   private advReclaim(realmId: string, a: Adv, id: string): any[] | null {
     const r = this.remainsById(realmId, id); if (!r) return null;
-    const got = r.cont.items.filter((it: any) => !this.settling.has(it.sid)); if (!got.length) return got;
+    let got = r.cont.items.filter((it: any) => !this.settling.has(it.sid)); if (!got.length) return got;
+    if (this.npcs.on) { got = this.npcs.take(r, this.npcTaker(realmId, a, r), got, () => {}).rest; if (!got.length) return got; }
+    else if (r.kept) got = got.filter((it: any) => !r.kept!.includes(it.sid));   // turned off: what it held for others stays on the body, for its owner
     r.cont.items = r.cont.items.filter((it: any) => !got.includes(it));
     if (this.ledger) { const g = goldIn(got); this.ledger.ground(realmId, { op: 'scavenge', category: 'scavenge', gold: -g, moves: { [GROUND]: -g }, items: itemMoves(got, r.id), detail: { remains: r.id, adventurer: a.d.id, own: true } }); }
     this.remainsChanged(r); return got;

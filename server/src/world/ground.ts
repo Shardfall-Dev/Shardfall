@@ -39,7 +39,7 @@ export const GROUND = {
 export type GroundItem = [sid: string, itemDef: string, qty: number, props?: Record<string, unknown>];
 /* k: 'c' a creature's remains, 'b' a character's body, 'p' a pile, 'h' an open chest's loot (MP-05-09b; ch: the chest's
    tile 'x,y'). u: the world-clock second it decays at */
-export interface GroundRow { id: string; k: 'c' | 'b' | 'p' | 'h' | 's'; sh?: ShipRow; ch?: string; x: number; y: number; s: number; u: number; n: string; m?: string; o?: string; on?: string; by?: string; fg?: Fig; sk?: 1; pk?: PileKind; it: GroundItem[] }   // pk: a pile's kind (QA-1812, items.ts PileKind; absent on older rows). sk: a creature's remains already carved (MP-05-04b)
+export interface GroundRow { id: string; k: 'c' | 'b' | 'p' | 'h' | 's'; sh?: ShipRow; ch?: string; x: number; y: number; s: number; u: number; n: string; m?: string; o?: string; on?: string; by?: string; fg?: Fig; sk?: 1; pk?: PileKind; kp?: string[]; it: GroundItem[] }   // pk: a pile's kind (QA-1812, items.ts PileKind; absent on older rows). sk: a creature's remains already carved (MP-05-04b)
 export interface GroundSave { v: 1; rows: GroundRow[] }
 export interface GroundRestore { restored: number; items: number; decayed: number; dropped: number; why: Record<string, number> }
 
@@ -101,6 +101,7 @@ export function packGround(world: World, realmId: string, wt: number, ctx: SnapC
     if (r.untilOf !== r.expires) { r.until = wt + Math.round(r.expires - world.now); r.untilOf = r.expires; }
     const row: GroundRow = { id: r.id, k: r.pile ? 'p' : r.owner ? 'b' : r.chest ? 'h' : 'c', x: r3(r.s.x), y: r3(r.s.y), s: r.s.sect, u: r.until, n: r.name, it: list.map(packItem) };
     if (r.chest) row.ch = r.chest; if (r.mon) row.m = r.mon; if (r.owner) row.o = r.owner; if (r.ownerName) row.on = r.ownerName; if (r.killer) row.by = r.killer; if (r.fig) row.fg = r.fig; if (r.carved) row.sk = 1; if (r.pile && r.pk) row.pk = r.pk;
+    if (r.kept) { const kp = r.kept.filter(s => row.it.some(g => g[0] === s)); if (kp.length) row.kp = kp; }   // what the NPC held as itself (npchold.ts)
     items += row.it.length; (row.k === 'c' ? creature : rows).push(row);
   }
   for (const [rid, taken] of back) {   // remains no longer in memory: the database still has them, with what was taken
@@ -164,6 +165,7 @@ export function unpackGround(world: World, realmId: string, data: any, savedAt: 
       for (const it of items) seen.delete(it.sid);
       drop('id used twice'); continue;
     }
+    if (row.k === 'b' && Array.isArray(row.kp)) { const kp = row.kp.filter(s => items.some(i => i.sid === s)); if (kp.length) r.kept = kp; }
     if (row.k === 'c' && row.sk === 1) r.carved = true;   // MP-05-04b: carved once, also through a restart
     out.restored++; out.items += items.length;
   }

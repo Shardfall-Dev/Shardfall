@@ -141,6 +141,11 @@ export async function runEconomySim(opts: SimOptions): Promise<SimReport> {
   const store: any = { claim: async () => ({ epoch: 1, savedAt: null }), load: async () => [] };   // no database: nothing is saved, nothing restored
   const living = new Living(w, store, { now: wall, log: () => {} }); living.ledger = L;
   await living.boot([REALM]); w.placeKeepers(REALM);
+  if (process.env.NPC_CUSTODY === 'on') {   // NPCs hold people's things as themselves (docs/server/NPC_CUSTODY.md); with no database every move is written at once
+    w.npcs.on = true; w.npcs.due = realm => { const l = w.npcs.waiting(realm); w.npcs.answered(realm, l, l.map(p => {
+      const right = p.move.k === 'take' ? p.move.permit({ id: p.r.id, k: p.r.owner ? 'b' : 'c', o: p.r.owner ?? undefined, x: p.r.s.x, y: p.r.s.y } as any, null as any) : null;
+      return right && !right.ok ? right : { ok: true, replayed: false, op: p.move.op, items: [], crime: !!right && right.crime }; })); };
+  }
   const W: any = w, pop = W.populations.get(REALM), market = w.marketOf(REALM)!, purses = w.pursesOf(REALM)!;
   const DAY = SIM.CLOCK.dayMinutes * 60, TPS = 1 / MV.STEP;
 

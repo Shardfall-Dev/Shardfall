@@ -30,6 +30,7 @@ import { Living } from './world/living';
 import { PgWorldStore } from './world/store';
 import { PgHouseStore, loadHousingMask } from './world/housing';   // MP-08h-02
 import { auditGround } from './world/ground';
+import { NpcCustody } from './world/custody';
 import { Ledger, openRealm, goldIn } from './world/ledger';
 import { registerGmRoutes } from './gm/routes';
 import { createWatch, purgeSuspicions } from './gm/suspicions';   // PL-03-06
@@ -103,6 +104,14 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
       await living.boot(realms);
       const twice = await auditGround(world, db);   // MP-02-02: nothing lies on the ground that a character also holds
       if (twice) app.log.error({ items: twice }, 'living world: items found both on the ground and with a character; the ground copies were removed');
+      /* what NPCs hold as itself (docs/server/NPC_CUSTODY.md), whether they may take more or not: the ground's copy of it goes */
+      const custody = new NpcCustody(db, { enabled: cfg.npcCustody });
+      for (const realmId of living.realms.keys()) {
+        const held = await custody.held(realmId); if (!Object.keys(held.holds).length) continue;
+        const a = await custody.audit(living.fenceFor(realmId)!); world.forgetGroundItems(new Set(a.ground)); world.npcs.load(realmId, held);
+        if (a.ground.length || a.character.length) app.log.error({ realm: realmId, ...a }, 'items an NPC holds were found elsewhere too: the ground copies were removed; those also with a character were left for a person to decide');
+      }
+      gateway.attachCustody(custody);
       /* MP-02-04: each realm's journal opens once (the gold that existed before it) and its ground is reconciled with what was
          restored, before anyone joins */
       for (const realmId of living.realms.keys()) {
