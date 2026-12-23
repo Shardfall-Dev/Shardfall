@@ -1573,7 +1573,7 @@ export class World {
      cooldown it armed is given back */
   private unproc(a: Actor, r: SwingResult | PvpResult | null) { if (!r) return; if (!r.proc) return; const cd = this.procCd(a); if (r.procPrev === undefined) delete cd[r.proc]; else cd[r.proc] = r.procPrev; r.proc = null; }
   /* a creature's blow lands (or misses) on a character */
-  private creatureHits(c: Creature, nid: number, dmg?: number[], magic?: number, from?: Actor | null, share = 1) {   // from: the owner who answers for a pet's or summon's blow (the PvP law, part 3c); share: a pack's cut (petShare)
+  private creatureHits(c: Creature, nid: number, dmg?: number[], magic?: number, from?: Actor | null, pack?: { share: number; lead: boolean }) {   // from: the owner who answers for a pet's or summon's blow (the PvP law, part 3c); pack: a tamed pet's cut (petShare)
     const a = this.byNid.get(nid); if (!a || a.kind !== 'player' || !a.ch || a.ghost) return;
     /* MP-05-06 (game.js magicStrike): a creature's spell (a lich's or a boss's magic bolt, the ash wisp's fire) always lands; it is
        half the roll, halved again if the character's Resisting Spells resists it */
@@ -1584,9 +1584,10 @@ export class World {
       this.event(a.realmId, a.s.x, a.s.y, { k: 'hit', a: c.nid, t: a.nid, dmg: m.dmg, hp: hpAfter, spell: circle, resisted: m.resisted || undefined });
       this.learned(a, m.learned); this.damagePlayer(a, m.dmg, c.d.n, from); return;
     }
+    const share = pack ? pack.share : 1;
     const SF = this.SF, wn = !dmg && SF.MON_WPN && SF.MON_WPN[c.type], cw = wn ? SF.WEAPONS[wn] : undefined;   // MP-05-02: a creature's own blow (not a bolt) swings its weapon
     /* MP-05-06b: Rebounding Armor meets a creature's own melee blow (game.js applyBlow: not a bolt, not a ranged creature's shot) */
-    const mx: any = this.blowMods(c, a); if (!dmg && !c.d.ranged) mx.ward = (v: number) => reboundHit(SF, a.mg as Wards, v, this.now);
+    const mx: any = this.blowMods(c, a); if (pack) mx.gap = World.PET_GAP[c.type]; if (!dmg && !c.d.ranged) mx.ward = (v: number) => reboundHit(SF, a.mg as Wards, v, this.now);
     const soft = !dmg && c.practice ? c.practice.soft : null;   // MP-05-10: a practice creature hits for less (game.js monStrike m.soft)
     const r = creatureBlow(SF, dmg || soft ? Object.assign({}, this.dv(c), { dmg: dmg || soft }) : this.dv(c), a.ch, this.crng, this.now, 'c' + c.nid, cw, { cd: c.pcd || (c.pcd = SF.PROC.newCd()), fx: a, mana: a.mana }, mx);   // a boss's bolt: its own damage range (MP-05-09)
     a.lastCombat = this.now;
@@ -1595,7 +1596,7 @@ export class World {
     const hpAfter = Math.max(0, Math.ceil(a.hp - r.dmg));
     this.event(a.realmId, a.s.x, a.s.y, { k: !r.hit ? 'miss' : r.parried ? 'parry' : 'hit', a: c.nid, t: a.nid, dmg: r.dmg, hp: hpAfter, region: r.region || undefined, proc: r.proc || undefined, absorbed: rb ? rb.absorbed : undefined });
     if (rb) this.rebound(a, c, rb);
-    if (r.hit && r.dmg > 0) this.damagePlayer(a, r.dmg, c.d.n, from);
+    if (r.hit && r.dmg > 0) this.damagePlayer(a, r.dmg, c.d.n, from, false, !!pack && !pack.lead);
     /* MP-05-03b (game.js applyBlow): a venomous creature's own blow that wounds poisons by its chance (MON[type].poison =
        [tier, chance]); a bolt never does. The cure's second of immunity holds it off (poisonOn) */
     const vn = c.d.poison; if (!dmg && r.hit && r.dmg > 0 && vn && !a.ghost && this.crng() < vn[1] * share) this.poisonOn(a, vn[0]);
@@ -1613,7 +1614,7 @@ export class World {
       }
     }
   }
-  private damagePlayer(a: Actor, dmg: number, by: string, from?: Actor | null, slain = false) {   // slain: struck down by a person who is no character (a guard)
+  private damagePlayer(a: Actor, dmg: number, by: string, from?: Actor | null, slain = false, quiet = false) {   // slain: struck down by a person who is no character (a guard); quiet: a pack's other pet, breaks no preparation
     if (a.ghost || dmg <= 0) return; a.hp -= dmg; a.lastCombat = this.now; a.dirty = true;
     if (bindBreak(a.mg, a, this.now)) this.event(a.realmId, a.s.x, a.s.y, { k: 'unbind', t: a.nid });   // QA III #506 (the Magery brief, game.js damagePlayer): any wound, poison too, breaks a bind; a Paralyzing Blow's hold stays
     if (from && from !== a) { (a.harm || (a.harm = new Map())).set(from.characterId, this.now); from.lastCombat = this.now; }   // PvP: who harmed it (the report on death), and both are in combat (the logout rule)
@@ -1623,8 +1624,8 @@ export class World {
       if (l.length > 96 || t - l[0].t > BN.CFG.realFightMs) a.bwLog = l.filter(e => t - e.t <= BN.CFG.realFightMs).slice(-96); } }
     if (a.veil) this.endVeil(a, VEIL_LINES.blow);   // MP-05-06b: magic.js spellHit / magicTick, a wound breaks the veil
     const md = a.mg as Meditation; md.hitAt = this.now; if (md.med) this.endMeditate(a, MED_LINES.broken);   // MP-05-06b: game.js damagePlayer (P.lastHit, the trance broken)
-    if (a.mg.prep) this.interrupt(a, 'Your preparation is interrupted!');   // game.js damagePlayer: a blow breaks a preparation (a held spell stays)
-    if (a.coat) this.endCoat(a, 'Applying poison interrupted.');   // MP-05-02c: any blow or poison tick ends the work (game.js damagePlayer, P.task)
+    if (a.mg.prep && !quiet) this.interrupt(a, 'Your preparation is interrupted!');   // game.js damagePlayer: a blow breaks a preparation (a held spell stays)
+    if (a.coat && !quiet) this.endCoat(a, 'Applying poison interrupted.');   // MP-05-02c: any blow or poison tick ends the work (game.js damagePlayer, P.task)
     if (a.hp > 0 && by !== 'poison' && a.ch && a.ch.mount && this.SF.SK.rideThrown(dmg, this.SF.maxHp(a.ch), this.crng())) this.rideDown(a, this.SF.SK.RIDE_LINES.thrown, 'thrown');   // UOR-5c: a heavy blow throws a rider (src/mounts.js rideHit)
     if (a.hp <= 0) this.die(a, by, from, slain);
   }
@@ -4937,18 +4938,21 @@ export class World {
     if (v && v.kind === 'player') { this.petAtCharacter(c, v); return; }
     const t = this.petLive.get(nid); if (t && !t.dead && t.realmId === c.realmId) this.petHits(c, t);
   }
+  /* PL-08-01: a tamed bear's or alligator's blow at a character finds the joints of heavy armour, which takes at most this much
+     less of it (rules.js mitigate gap). Only against characters, only where armour would have stopped more; monsters see no change. */
+  private static readonly PET_GAP: Record<string, number> = { black_bear: .6, bear: .6, grizzly_bear: .6, alligator: .6 };
   /* PL-08-01: when several of one owner's tamed pets fight the same character they all strike, but share the damage, so the pack
      does about what its hardest hitter would do alone. The share of a blow is that pet's best expected damage over the sum of the
      pets now at it; it cuts the wound, and the chance of venom, bleeding and a proc with it. Summons and blows at creatures are whole. */
   private petPack = new WeakMap<Actor, Map<string, Map<number, { dps: number; until: number }>>>();
-  private petShare(c: Creature, v: Actor): number {
+  private petShare(c: Creature, v: Actor): { share: number; lead: boolean } {
     let by = this.petPack.get(v); if (!by) this.petPack.set(v, by = new Map());
     let pack = by.get(c.pet!.owner); if (!pack) by.set(c.pet!.owner, pack = new Map());
     const d = this.dv(c) as Species, dmg = d.dmg || [4, 7], every = (c.d.rec || 1.2) + .4;
     pack.set(c.nid, { dps: (dmg[0] + dmg[1]) / 2 * this.SF.hitChance(d.atk || 40, playerFighter(this.SF, v.ch).def) / every, until: this.now + every + 1 });
-    let top = 0, sum = 0;
-    for (const [nid, h] of pack) { if (this.now >= h.until || this.petLive.get(nid)?.dead !== false) { pack.delete(nid); continue; } top = Math.max(top, h.dps); sum += h.dps; }
-    return sum > 0 ? top / sum : 1;
+    let top = 0, sum = 0, first = c.nid;   // first: the hardest hitter, whose blows alone break a preparation (the pack interrupts as one attacker)
+    for (const [nid, h] of pack) { if (this.now >= h.until || this.petLive.get(nid)?.dead !== false) { pack.delete(nid); continue; } if (h.dps > top) { top = h.dps; first = nid; } sum += h.dps; }
+    return { share: sum > 0 ? top / sum : 1, lead: first === c.nid };
   }
   /* a pet's or a summon's blow or bolt at a character who is not its owner: the owner's attack under the law (the aggression record,
      a crime against an innocent, the harm counted for a murder report), then the creature's own blow as any creature's. A Greenhand
@@ -4959,7 +4963,7 @@ export class World {
     if (GH.harmRefusal(by ? GH.active(by.gh) : false, GH.active(v.gh))) return;
     if (by) this.lawTouch(by, v, c);
     this.stats.petPvp++;
-    this.creatureHits(c, v.nid, dmg, magic, by, c.summon ? 1 : this.petShare(c, v));
+    this.creatureHits(c, v.nid, dmg, magic, by, c.summon ? undefined : this.petShare(c, v));
   }
   /* MP-04-04b: a wild creature's blow at another (game.js strikeOne between creatures): the species against the species, as a pet's
      blow; the struck one turns on it (or bolts); one that falls leaves remains and its killer, if it hunts that kind, feeds */
