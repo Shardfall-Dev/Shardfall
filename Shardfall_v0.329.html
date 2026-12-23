@@ -11864,7 +11864,18 @@ function drawMagicFx(g) {
   for (const f of FX) if (f.k === 'msign' && f.e && !f.e.gone) { VFX.cast(g, f); if (!MSIGN.img) continue; const r = signRect(f.id); if (!r) continue; const p = (GT - f.t0) / f.dur, X = SX(f.e.x, f.e.y), Y = SY(f.e.x, f.e.y) - 96 - p * 6; g.globalAlpha = Math.min(1, (1 - p) * 3); g.drawImage(MSIGN.img, r[0], r[1], r[2], r[3], X - 16, Y - 16, 32, 32); g.globalAlpha = 1; }
   if (P.held && !P.ghost) VFX.held(g, P, P.held.sp);   // a prepared spell waits as a charged orb at the hand
 }
+/* what answers a summoning is drawn from the creature sheets: the elementals are the earth elemental in their own colour (a: how solid),
+   the daemon is the bestiary's red one. The painted shape below is for the blades and the vortex, and while a sheet is still loading */
+const SUMMON_ART = { 'magery.60': { type: 'earth_elemental', paint: '#d8ecff', a: .6 }, 'magery.61': { type: 'daemon', v: 0 }, 'magery.62': { type: 'earth_elemental' },
+  'magery.63': { type: 'earth_elemental', paint: '#ff6a20', a: .95 }, 'magery.64': { type: 'earth_elemental', paint: '#3a92e0', a: .78 } };
+function summonSprite(g, e, x, y) {
+  const A = SUMMON_ART[e.summon.id]; if (!A || !MON[A.type]) return false; bsLoad(A.type); if (!BSR[A.type]) return false;
+  const q = e._art || (e._art = Object.create(e, { type: { value: A.type } })), F = BESTIARY.frame, s = MON[A.type].artScale || 1, p = bestiaryPose(q);   // q: this very summon, seen as that species
+  g.imageSmoothingEnabled = false;
+  bsBlit(g, A.type, A.paint ? `s:${A.paint}:${A.a}` : A.v ?? bsVariantOf(q), p.row, p.col, Math.round(x - F.pivot[0] * s), Math.round(y - F.pivot[1] * s), Math.round(F.width * s), Math.round(F.height * s)); return true;
+}
 function drawSummon(g, e, x, y) {
+  if (summonSprite(g, e, x, y)) return;
   const c = e.summon.col || '#e0e0ff', t = GT * 3 + e.id; g.globalAlpha = .9;
   if (e.summon.id === 'magery.33') { g.strokeStyle = c; g.lineWidth = 2; for (let i = 0; i < 3; i++) { const a = t + i * 2.1; g.beginPath(); g.moveTo(x + Math.cos(a) * 6, y - 20 + Math.sin(a) * 3); g.lineTo(x + Math.cos(a) * 16, y - 26 + Math.sin(a) * 8); g.stroke(); } }
   else if (e.summon.id === 'magery.58') { g.strokeStyle = c; g.lineWidth = 2; for (let i = 0; i < 4; i++) { g.beginPath(); g.ellipse(x, y - 10 - i * 8, 14 - i * 2, 5, t + i, 0, 5); g.stroke(); } }
@@ -24466,7 +24477,8 @@ function bsVariantOf(e) { const hue = e.hue && SF_RAREHUES.ok(e.type || e.mon, e
    at embed time (BESTIARY.maskRef); a sheet embedded without it is measured here the first time. */
 const BSC = new Map(), BSREF = {};
 /* a variant's record: one of the species' ordinary coats (an index), or a rare coat ('h:<hue>', shared/rarehues.js), painted in its colour */
-const bsVr = (type, v) => typeof v === 'string' ? (v.startsWith('h:') && SF_RAREHUES.colour(v.slice(2)) ? { id: v, primary: SF_RAREHUES.colour(v.slice(2)), rare: 1, a: SF_RAREHUES.alpha(v.slice(2)) } : null) : v && BMOB[type] && BMOB[type].variants ? BMOB[type].variants[v] : null;
+const bsSpirit = v => { const [, c, a] = v.split(':'); return { id: v, primary: c, rare: 1, a: +a }; };   // 's:#rrggbb:alpha', a conjured elemental (src/magic.js SUMMON_ART)
+const bsVr = (type, v) => typeof v === 'string' && v.startsWith('s:') ? bsSpirit(v) : typeof v === 'string' ? (v.startsWith('h:') && SF_RAREHUES.colour(v.slice(2)) ? { id: v, primary: SF_RAREHUES.colour(v.slice(2)), rare: 1, a: SF_RAREHUES.alpha(v.slice(2)) } : null) : v && BMOB[type] && BMOB[type].variants ? BMOB[type].variants[v] : null;
 function bsRef(type) {
   type = BALIAS[type] || type;
   if (BSREF[type] != null) return BSREF[type];
@@ -34198,7 +34210,7 @@ function hwMask() {
   const M = new Uint8Array(N); for (let i = 0; i < N; i++) M[i] = D[i] > R ? 0 : Math.round(255 * (1 - D[i] / (R + 1)));
   HWK.cov = hwCover(M); HWK.maskKb = KBUILD.length; return HWK.mask = M;
 }
-const HW_GROUND = new Map([[T.G, 1], [T.DI, 1], [T.SA, .9], [T.RD, 1]]);   // how much snow each kind of open ground keeps
+const HW_GROUND = new Map([[T.G, 1], [T.DI, 1], [T.SA, .9], [T.RD, 1], [T.TR, 1], [T.BS, 1], [T.BC, 1]]);   // how much snow each kind of open ground keeps (a tree or a bush stands on grass: without them each stood on a green diamond)
 const HW_LANE = t => t === T.RD || t === T.DI;   // trodden: roads, plazas and dirt paths
 const HW_ROOFED = { ab_gazebo: 1.4, ab_bandstand: 1.3, awning: 1.2 };   // roofed landmarks (tile radius kept clear)
 /* is there snow under this foot? (footsteps) */
@@ -38303,7 +38315,8 @@ function owFieldEvent(p, a, t, me) {
   if (p.k === 'field') {
     if (!owFieldAdd(p)) return; owRefield(ONW.world); const sp = SF.SPELL[p.sid];
     for (const s of p.segs) FX.push({ k: 'puff', x: s[0] + .5, y: s[1] + .5, t0: GT, dur: .5 });
-    if (owEnt(p.by) === P && sp) { log(`${sp.n}: ${p.segs.length} segment${p.segs.length > 1 ? 's' : ''} for ${Math.round(+p.ttl || 0)} s.`, '#c8a0ff'); try { spellSnd(sp, { x: p.segs[0][0] + .5, y: p.segs[0][1] + .5 }); } catch (e) { } }
+    if (owEnt(p.by) === P && sp) { log(`${sp.n}: ${p.segs.length} segment${p.segs.length > 1 ? 's' : ''} for ${Math.round(+p.ttl || 0)} s.`, '#c8a0ff'); }
+    if (sp && p.segs[0] && Math.hypot(p.segs[0][0] - P.x, p.segs[0][1] - P.y) < 24) try { spellSnd(sp, { x: p.segs[0][0] + .5, y: p.segs[0][1] + .5 }); } catch (e) { }   // everyone near hears the wall rise, not only its caster
     return;
   }
   if (p.k === 'unfield') {
@@ -38426,7 +38439,8 @@ function owSpell(p) {   // what the caster hears about its own spell
   if (owChestPhase(p, sp)) return;   // MP-05-06b: a held chest spell aims at a chest
   if (owUnveilPhase(p, sp)) return;   // MP-05-06b: a held Unveil aims at the ground
   if (p.ph === 'prep') { P.prep = { sp, t0: GT, t1: GT + (p.dur || sp.prep), x0: P.x, y0: P.y, scroll: !!p.scroll, online: true }; P.held = null; return; }
-  if (p.ph === 'held') { P.prep = null; P.held = { sp, t0: GT, until: GT + (p.hold || SF.MAGERY.HOLD), online: true }; try { snd('magic.prepare', { key: 'P' }); } catch (e) { } if (sp.effect === 'melee_ward' || sp.effect === 'spell_ward') return;   /* the wards go off as they are held (magic.js prepTick); the server releases them */ if (sp.id === 'magery.56') openPanel('mform');   /* MP-05-06b: Borrowed Form asks for a shape (or tap yourself: the last one) */ log(`${n} is held for ${p.hold || SF.MAGERY.HOLD} s. Tap a ${sp.tgt === 'friend' ? 'person (or yourself)' : sp.tgt === 'anchor' ? 'person, a creature or yourself at the centre' : sp.tgt === 'self' ? 'yourself (or tap the spell again)' : sp.tgt === 'ghost' ? 'ghost within 2 m' : 'creature'} to release; Esc lets it go.`, '#ffe08a'); return; }
+  if (p.ph === 'held') { P.prep = null; P.held = { sp, t0: GT, until: GT + (p.hold || SF.MAGERY.HOLD), online: true }; try { snd('magic.prepare', { key: 'P' }); } catch (e) { } if (sp.effect === 'melee_ward' || sp.effect === 'spell_ward') return;   /* the wards go off as they are held (magic.js prepTick); the server releases them */ if (sp.id === 'magery.56') openPanel('mform');   /* MP-05-06b: Borrowed Form asks for a shape (or tap yourself: the last one) */ log(`${n} is held for ${p.hold || SF.MAGERY.HOLD} s. Tap ${sp.tgt === 'friend' ? 'a person (or yourself)' : sp.tgt === 'anchor' ? 'a person, a creature or yourself at the centre' : sp.tgt === 'self' ? 'yourself (or tap the spell again)' : sp.tgt === 'a ghost' ? 'a ghost within 2 m' : 'a creature'} to release; Esc lets it go.`, '#ffe08a'); return; }
+  if (PANEL === 'mform') closePanel();   // Borrowed Form: the shape is taken, or the spell is gone
   P.prep = null; if (p.ph !== 'released') P.held = null; else { P.held = null; try { playOnce('CastRelease', 0); if (sp.delay) snd(launchSnd(sp), { key: 'P' }); } catch (e) { } }
   P.spellReadyAt = GT + SF.MAGERY.RECOVERY;
   if (p.ph === 'fizzle') { log(p.scroll ? 'The scroll crumbles and the spell fizzles.' : 'The spell fizzles.', '#a8a8a8'); try { snd('magic.fizzle', { key: 'P' }); } catch (e) { } }
@@ -38467,6 +38481,7 @@ function owMagicEvent(p, a, t) {   // what everyone in view sees: the chant, a f
   if (p.k === 'spell' && Array.isArray(p.from)) {
     const e = p.end ? p.to : p.from, blink = sp && sp.effect === 'movement'; if (!e) return;
     FX.push(blink ? { k: 'puff', x: e[0], y: e[1], t0: GT, dur: .4 } : { k: 'ring', x: e[0], y: e[1], c: '#ffe08a', t0: GT, dur: .8 });
+    if (a !== P) try { sndAt('magic.blink', { x: e[0], y: e[1] }, { key: 'blink' + (a ? a.id : '') + !!p.end }); } catch (x) { }   // someone else steps away, or arrives
     if (p.end && a === P) { P.sel = null; P.armed = false; try { if (sp) spellSnd(sp, P); } catch (x) { } if (p.gate) log('You step through the gate.', '#ffe08a'); else if (!blink) log(`The rune pulls you to ${owMarkName(p.to)}.`, '#ffe08a'); refreshHud(); }
     return;
   }
@@ -39662,7 +39677,7 @@ function owChestSpellSeen(p, a, sp) {
   const c = CHESTS.get(p.chest[1] * W + p.chest[0]), at = { x: p.chest[0] + .5, y: p.chest[1] + .5 }, o = OW_CHEST_RES[p.res];
   if (p.res === 'unsealed' && c) c.unsealed = GT + 600;   // the next Interact lifts the lid (owDevice): no lockpick
   if (o && o[2]) FX.push({ k: 'ring', x: at.x, y: at.y, c: o[2], t0: GT, dur: .6 });
-  if (a !== P) return; try { if (sp) spellSnd(sp, at); } catch (e) { }
+  try { if (sp) spellSnd(sp, at); } catch (e) { } if (a !== P) return;
   if (p.res === 'strong') return log(`The seal is too strong (Magery ${p.need}).`, '#ffb070');
   if (p.res === 'touch' && p.sprung) return;   // the burst says the rest (owRuneBurst)
   if (o) log(o[0], o[1]);
