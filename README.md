@@ -4,6 +4,13 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — The wilds: new ground, plants and banks
+
+- **Ground that changes with the country:** forest floor under trees, dark mud and puddles in the fens, scree by rocks and cliffs, dry grass in open country, rippled sand, and farm fields with furrows and standing flax.
+- **Things growing on it:** grass tufts, flowers in drifts, ferns, nettles, fallen sticks, stones and shells. Low and quiet, and always drawn under creatures and dropped items.
+- **Banks:** grass and mud now meet water in an earth bank with stones and reeds.
+- Drawing only. CC0 textures and models from Poly Haven; no Ludo credits. `docs/art/ENVKIT_WILDS_V1.md`.
+
 ## vNEXT — Every dungeon gets its own stone
 
 - Each of the six dungeons has its own floor, walls and stairs: mossy wet slabs in the Sunken Bell, a worn chessboard and smooth blocks in Liar's Keep, broken mine rock in Hollowdeep, golden sandstone in the Gilt Maw, cold pale stone in Sorrowstone, near-black red-grey rock in Wyrmhold. Until now they shared one wall and one floor.

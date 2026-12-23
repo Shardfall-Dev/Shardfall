@@ -26,6 +26,13 @@ SRC = {
     'tex_granite': ('ambientcg', 'Bricks109A', 1, (128, 127, 122), 27),
     'tex_slate': ('polyhaven', 'grey_roof_tiles_02', 1, (84, 92, 98), 21),
 }
+# the wilds: quiet ground, low in contrast, so creatures and things on the ground stand out on it
+SRC.update({
+    'tile_forest': ('polyhaven', 'forest_leaves_02', 2, (76, 72, 46), 13, .75), 'tile_marsh': ('polyhaven', 'brown_mud_leaves_01', 2, (68, 70, 48), 13, .8),
+    'tile_sand': ('polyhaven', 'coast_sand_01', 1, (170, 148, 108), 10), 'tile_rock': ('polyhaven', 'rock_ground', 2, (104, 99, 89), 15),
+    'tile_cave': ('polyhaven', 'rock_ground', 2, (70, 64, 57), 13), 'tile_heath': ('polyhaven', 'leafy_grass', 2, (90, 94, 50), 16),
+    'tile_field': ('polyhaven', 'farm_soil', 2, (100, 76, 54), 13),
+})
 # dungeons: dark, and low in contrast on the floor so creatures, traps, levers and loot stand out on it
 SRC.update({
     'dun_bell_floor': ('polyhaven', 'large_grey_tiles', 1, (56, 66, 60), 11), 'dun_bell_wall': ('polyhaven', 'mossy_stone_wall', 1, (90, 100, 88), 19, .85),
@@ -81,6 +88,7 @@ def make(src, name):
     if not ground: m = t.mean((0, 1)); t = np.clip(m + (t - m) * max(1, contrast / (t.mean(-1).std() * 110 / m.mean())), 0, 255)
     if sat: g = t.mean(-1, keepdims=True); t = g + (t - g) * sat[0]   # keep only this share of the colour differences
     t = even(t); t = t * (tone / t.mean((0, 1)))
+    if name == 'tile_field': v = np.arange(N) / N * 8 * 2 * np.pi; t = t * (1 + .17 * np.sin(v) + .07 * np.cos(2 * v))[:, None, None]   # furrows, two a tile, along the game's x
     if ground: m = t.mean((0, 1)); t = m + (t - m) * min(1.15, contrast / t.mean(-1).std())
     return Image.fromarray(np.clip(t, 0, 255).astype(np.uint8))
 
