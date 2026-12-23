@@ -91,7 +91,7 @@ The item, equipment and trade tests took 150 to 250 ms of silence as success, an
 | `npm run test:conservation` | 5,809 confirmed commands, 16 forced faults, 10 checks: no item or gold lost or created |
 | Browser suites in `ci.yml`, with the world tests | 73 runs. On the final build everything passes except one check in `phase2.py`, which fails the same way on the old build on this machine (below) |
 
-The server and most browser suites ran on 402378d. The later commits change the offline game, one online message and tests, and the suites closest to them were run again on the final build.
+The server and most browser suites ran on 402378d. After joining main 67111cd (Train E), only the type check, the build check, the quest unit tests and `starter_integrity.py` were run again; the pull request's CI is the full run on that base. The later commits change the offline game, one online message and tests, and the suites closest to them were run again on the final build.
 
 ## What was played
 
