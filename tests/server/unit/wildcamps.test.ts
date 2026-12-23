@@ -63,6 +63,11 @@ test('the layouts: every piece inside the checked footprint, no two on one spot,
     for (const [id, x, y] of L) assert.ok(/^(cp|td|bones)_/.test(id) && Math.abs(x) <= CFG.half && Math.abs(y) <= CFG.half, `${kind} ${v} ${id} ${x},${y}`);
     for (let i = 0; i < L.length; i++) for (let j = 0; j < i; j++) assert.ok(Math.hypot(L[i][1] - L[j][1], L[i][2] - L[j][2]) > .9, `${kind} ${v}: ${L[i][0]} on ${L[j][0]}`);
     assert.ok(trace(kind, v, 0, 0, true).length > trace(kind, v, 0, 0, false).length && trace(kind, v, 0, 0, false)[0][0] === 'cp_fire_cold');
+    /* cleared: it stays as it fell, only the fire out, a tent down and a crate broken; nothing vanishes in front of whoever cleared it */
+    const left = trace(kind, v, 0, 0, true), tents = L.filter(p => p[0].startsWith('cp_tent')).length; for (const p of L) assert.ok(left.some(q => q[1] === p[1] && q[2] === p[2]), `${kind} ${v} ${p[0]} is still there`);
+    assert.ok(!left.some(p => p[0] === 'cp_fire') && left.some(p => p[0] === 'cp_crate_broken')); assert.equal(left.filter(p => p[0] === 'cp_tent_fallen').length, tents ? 1 : 0);
+    /* nobody's post, nor the round it walks, reaches into a tent; the lookout stands behind the fire on the screen */
+    for (const [id, x, y] of L) if (kind !== TRAVELLERS && /tent|hut/.test(id)) assert.ok(Math.hypot(x, y) > 3.4 + CFG.roam / 2, `${kind} ${v} ${id}`); else if (id === 'cp_lookout') assert.ok(x + y < 0);
   }
   for (const k of Object.values(KINDS)) for (const t of k.types) assert.ok(DATA.species[t], t);
 });
@@ -83,6 +88,7 @@ test('founding: at most CFG.max, apart, of idle creatures of one kind from the s
   untilHostile(w, W); pass(w, W, 2400);
   const up = W.camps.filter(k => k.phase === 'stands'); assert.ok(up.length >= 3 && up.length <= CFG.max, up.length + ' camps');
   for (const k of up) for (const [id, x, y] of W.props(k)) assert.ok(COL.canStand(T.world, x, y), `${id} stands on free ground`);
+  for (const k of up) for (const [id, x, y] of W.props(k)) if (/tent|leanto|hut|lookout/.test(id)) for (let ty = Math.floor(y - CFG.tent); ty <= y + CFG.tent; ty++) for (let tx = Math.floor(x - CFG.tent); tx <= x + CFG.tent; tx++) if (Math.hypot(tx + .5 - x, ty + .5 - y) <= CFG.tent) assert.ok(COL.canStand(T.world, tx + .5, ty + .5), `${k.kind}: nothing grows through the ${id} (${tx},${ty})`);
   for (const k of W.camps) for (const o of W.camps) if (o !== k) assert.ok(Math.hypot(o.x - k.x, o.y - k.y) >= CFG.apart);
   for (const k of up) if (k.kind === TRAVELLERS) assert.ok(k.folk.length >= 2 && !k.members.length); else {
     const K = KINDS[k.kind]; assert.ok(k.members.length >= K.size[0] && k.members.length <= K.size[1]);
