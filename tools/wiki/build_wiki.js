@@ -311,7 +311,7 @@ add('skills', 'Skills', skBody);
 /* ---------------- magery ---------------- */
 let mg = `<p>Magery is the study of the ${MAGERY.SPELLS.length} spells of the spellbook, in eight circles. Higher circles cost more mana and need more skill. Each cast uses one of each listed reagent; reading from a scroll skips the reagents but is harder. Meditation restores mana faster.</p>
 <h2>Reagents</h2><p>${Object.values(MAGERY.REAGENTS).map(esc).join(', ')}. Buy them from reagent sellers (Moonglen has the best stock).</p>
-<h2>Casting</h2><p>Open the spellbook, pick a spell, prepare it, then release it at a target. A prepared spell can be held (${MAGERY.HOLD} seconds at present) so you can <b>precast</b> before a fight. Damage spells can be resisted by <a href="skills.html#resistingspells">Resisting Spells</a>, and <a href="skills.html#evaluatingintelligence">Evaluating Intelligence</a> raises your spell damage.</p>`;
+<h2>Casting</h2><p>Open the spellbook, pick a spell, prepare it, then release it at a target. A prepared spell can be held (${MAGERY.HOLD} seconds at present) so you can <b>precast</b> before a fight. Damage spells can be resisted by <a href="skills.html#resistingspells">Resisting Spells</a>, and <a href="skills.html#evaluatingintelligence">Evaluating Intelligence</a> raises your spell damage. Attack spells do <b>double damage to creatures</b>; against other players, townsfolk, guards, pets and summons they do their normal damage, and Earthshaker, which takes a share of hit points, is not doubled.</p>`;
 for (let c = 1; c <= 8; c++) {
   const sp = MAGERY.SPELLS.filter(s => s.circle === c);
   if (!sp.length) continue;

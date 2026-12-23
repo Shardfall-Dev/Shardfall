@@ -407,3 +407,7 @@ Asked "Turn on robbed carts on the roads and random rare finds? I'd say yes to b
 
 The question did not name hurt travellers (`ROAD_RESCUE`), travellers' warnings (`ROAD_WITNESS`), outlaws keeping what they take
 (`NPC_CUSTODY`) or the busy respawn (`BUSY_RESPAWN`): they stay off until Asmax says.
+
+## Attack spells against creatures (2026-12-23, the coordinator's choice for the owner to change)
+
+A player's attack spell does double damage to a wild creature (`MG.VS_CREATURE`, src/magery.js), after resist and focus. Players, townsfolk, guards, pets and summons take it as before; Earthshaker is never doubled.
