@@ -35,7 +35,7 @@ async function checkHolder(s: TestServer, sid: string, owner: string) {
   const items = await s.db.query('select character_id, item_def, qty from game.items where id = $1', [sid]);
   assert.deepEqual(items.rows, [{ character_id: owner, item_def: definition, qty: 1 }]);
   assert.ok(!(await ground(s)).some(row => row.it.some(item => item[0] === sid)));
-  const journal = await s.db.query(`select op, actor from game.econ_journal
+  const journal = await s.db.query(`select op, actor from game.econ_log
     where realm_id = $1 and items @> jsonb_build_array(jsonb_build_object('sid', $2::text))`, [realm, sid]);
   assert.deepEqual(journal.rows, [{ op: 'item.takeall', actor: owner }]);
 }
