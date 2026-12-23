@@ -733,7 +733,8 @@ export class Townsfolk {
     return { kind: 'folk', nid: f.nid, x: r2(f.s.x), y: r2(f.s.y), sect: f.s.sect, speed: r2(f.speed), id: d.id, name: d.name, role: d.role, prof: d.prof, town: d.town, hx: d.home[0], hy: d.home[1], act: f.act, doing: f.doing, ...(f.seated ? { sit: 1 } : {}), ...(d.prof === 'carter' ? { cart: f.carry } : {}), ...(d.prof === 'trader' && this.merchant && this.merchant.st.dest ? { dest: this.merchant.st.dest } : {}), ...this.fightPayload(f), ...this.advPayload(f) };
   }
   /* MP-04-01c: Tobin's and Hale's health, so a page can show it (and strike them) */
-  private fightPayload(f: Folk) { const fr = (this.merchant && this.merchant.combatant(f.nid)) || (this.adventurers && this.adventurers.combatant(f.nid)); return fr ? { hp: Math.ceil(fr.hp), max: fr.max } : {}; }
+  private fightPayload(f: Folk) { const fr = (this.merchant && this.merchant.combatant(f.nid)) || (this.adventurers && this.adventurers.combatant(f.nid)); if (fr) return { hp: Math.ceil(fr.hp), max: fr.max };
+    const rl = this.roadlife; return rl && rl.rescue && f.d.id.startsWith('road:') ? rl.rescue.health(f) : {}; }   // road: a passer-by who can be bandaged, never attacked
   /* MP-04-04d: an adventurer's look (the wardrobe dresses it by body and cloth, as advMake) and archetype */
   private advPayload(f: Folk) { const a = this.adventurers && this.adventurers.of(f.nid); return a ? { look: { body: a.d.body, cloth: a.d.cloth }, style: a.d.style, ...(a.town !== a.d.town ? { lives: a.town } : {}), ...(a.noto !== 'innocent' ? { noto: a.noto === 'murderer' ? 'm' : 'c' } : {}) } : {}; }   // noto: an outlaw grey or red (MP-04-04e part 3)
 }

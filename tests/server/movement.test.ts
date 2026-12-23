@@ -108,14 +108,16 @@ test('the hotbar is the server’s: hotbar { slots } is saved with the character
   const a = await player('Bar'); const A = await join(a);
   assert.ok(Array.isArray(A.welcome.p.character.hotbar), 'a new character has its starter hotbar');
   const slots = [{ k: 'item', id: 'bandage' }, null, { k: 'act', id: 'bandother' }];
-  A.w.send('hotbar', { slots }); await sleep(300);
+  const locks = { str: 'hold', dex: 'lower', int: 'raise' };   // the attribute locks travel and are saved with it
+  A.w.send('hotbar', { slots, locks }); await sleep(300);
   A.w.ws.terminate(); await sleep(300); const B = await join(a);
-  assert.equal(B.welcome.p.resumed, true); assert.deepEqual(B.welcome.p.character.hotbar, slots, 'the live hotbar before it was written');
+  assert.equal(B.welcome.p.resumed, true); assert.deepEqual(B.welcome.p.character.hotbar, slots, 'the live hotbar before it was written'); assert.deepEqual(B.welcome.p.character.statLocks, locks);
   B.w.send('hotbar', { slots: [{ k: 'thing', id: 'x' }] }); const bad = await B.w.wait(m => m.type === 'error' || (m.type === 'combat' && m.p.k === 'refused'), 2000); assert.ok(bad);
   await a.c.post('/api/auth/logout'); await B.w.waitClose(); await sleep(300);
   assert.deepEqual((await srv.db.query('select hotbar from game.characters where id = $1', [a.ch.id])).rows[0].hotbar, slots, 'saved on sign-out');
+  assert.deepEqual((await srv.db.query('select stat_locks from game.characters where id = $1', [a.ch.id])).rows[0].stat_locks, locks);
   assert.equal((await a.c.post('/api/auth/login', { email: a.email, password: a.password })).status, 200);
-  const C = await join(a); assert.equal(C.welcome.p.resumed, false); assert.deepEqual(C.welcome.p.character.hotbar, slots);
+  const C = await join(a); assert.equal(C.welcome.p.resumed, false); assert.deepEqual(C.welcome.p.character.hotbar, slots); assert.deepEqual(C.welcome.p.character.statLocks, locks);
   C.w.close();
 });
 

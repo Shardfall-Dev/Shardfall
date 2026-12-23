@@ -36,6 +36,13 @@ row as a place of their own (an id there and with a character at once is a `plac
 the row as the holder `contracts`. The run ends with a count of the `contract.*` journal rows. A seeded run (seed 23, 24 bots, 90 s,
 3 kills, 2 disconnects, 3 write-fail windows) kept every invariant with 79 posts, 17 deliveries, 61 cancels and 10 collections.
 
+## Outlaws (`--outlaws`)
+
+`--outlaws` starts the server through `tests/server/conservation/outlaw-server.ts`: NPC custody on, and all through the run bodies
+with marked daggers appear beside the bots, outlaws rob them, bots take from the same bodies, outlaws die and walk back for their
+things. Write-failure windows also refuse the custody receipts. What NPCs hold is a place of its own, and an item that ever went
+through an NPC's hands must still exist somewhere unless it decayed. See [NPC_CUSTODY.md](NPC_CUSTODY.md).
+
 ## The invariants
 
 Checked from the database when no server writes: at the start, right after each `kill -9` (before the restart), after each

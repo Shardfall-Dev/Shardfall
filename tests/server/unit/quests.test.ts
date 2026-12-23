@@ -545,3 +545,11 @@ test('a new character can fell the trees round Abeerdoom: common pine inside the
   for (let y = 560; y < 1400; y++) for (let x = 20; x < 900; x++) { const t = at(x, y); if (t < 0) continue; const d = Math.min(...gates.map(g => Math.hypot(x - g[0], y - g[1]))); if (d < 229) near[t]++; else if (d > 231) far[t]++; }
   assert.ok(near[0] > 300, 'trees for a beginner: ' + near); assert.equal(near[1] + near[2], 0, 'none that needs Lumberjacking 30: ' + near); assert.equal(far[0], 0, 'past the starter grounds nothing changed: ' + far);
 });
+
+test('a healer at their post restores a ghost who walks up, but not a murderer', () => {
+  const { w } = world(); const { a, k } = beside(w, 'Wisp', 'Sister Ilse'); assert.equal(k.post.role, 'healer');
+  (w as any).die(a, 'a hound'); assert.equal(a.ghost, true);
+  a.s.x = k.s.x + 6; assert.match(w.resurrect('Wisp', 'shrine')!, /shrine or a healer/);
+  a.s.x = k.s.x; a.s.y = k.s.y + 1.2; const noto = (w as any).notoOf; (w as any).notoOf = () => 'murderer'; assert.match(w.resurrect('Wisp', 'shrine')!, /murderer/); assert.equal(a.ghost, true);
+  (w as any).notoOf = noto; assert.equal(w.resurrect('Wisp', 'shrine'), null); assert.equal(a.ghost, false);
+});
