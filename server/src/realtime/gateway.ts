@@ -46,7 +46,7 @@
      character is still in the world (they dropped and are coming back), and the last reservedGm of those for Game Masters
      (Gateway.admit). A page refused "server full" takes a place in the waiting line (waitline.ts, routes in line.ts) and comes
      in by it: while anybody waits, a new arrival is let in only in its turn. The address is Fastify's request.ip, so TRUST_PROXY decides whether
-     X-Forwarded-For is believed (only behind a proxy that sets it). */
+     X-Forwarded-For is believed (only behind a proxy that sets it); behind Cloudflare it is the address Cloudflare states (ops/player-address.ts). */
 import { cleanQuests } from '../world/quests';
 import { shownName, type Guise } from '../world/guise';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';

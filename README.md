@@ -49,6 +49,13 @@ Online, another player's mining, chopping, foraging, fishing and crafting now th
 (`server/src/world/toil.ts`, `docs/server/GATHERING.md` "Seen at work"), never the recipe or the result, and nobody hears of a hidden
 worker. With 200 bots, 120 of them working, the tick was 7.3 ms on average without it and 7.1 to 7.2 ms with it (one-minute windows).
 
+## vNEXT — The online game on a phone: top bar, stuck tips, keyboard words
+
+- **Small phones held sideways:** the online bar no longer prints its words over each other or cuts off its buttons (667×375), no longer lies over the action bar (568×320), and a ghost's **Be restored** fits.
+- **Touch:** tapping an action slot no longer leaves its tip on the screen; a held spell shows no key names and says **Cancel** lets it go, not Esc; upright, its strip stands above the action bar.
+- A long name with its standing fits the status panel; the paper doll's title stays inside its frame.
+- The action bar is laid out again only when something it reads has changed.
+- Findings and drawing speed: `docs/qa/2026-12-23-phone-test.md`.
 ## vNEXT — A phone can open the journal and the skills online
 
 - **Fixed:** online on a phone, tapping the errand line at the top left only said "Not available online yet", and after the first errand nothing opened the journal at all. The line opens the journal now, and stays there (it says Journal) when nothing is tracked. The bar at the bottom has a **Skills** button; all seven buttons fit phones from 360 points wide.
@@ -56,6 +63,12 @@ worker. With 200 bots, 120 of them working, the tick was 7.3 ms on average witho
 - Lord Scottish finishes his welcome. A click talks at once, and pressing E after it made him say "The court has risen" over it.
 - A new mage is told who has work for them (Magister Vell Arrant, A First Spell), as a fighter, a miner and a smith already were.
 - Tests: `tests/online-buttons.test.js`, `tests/e2e/online_flow.py` (a phone taps both).
+## vNEXT — Every player counted by their own address behind Cloudflare
+
+- Behind Cloudflare the game server took Cloudflare's address for the player's, so sign-up, wrong-code, request and connection limits counted many players as one. It now uses the address Cloudflare states for each visitor, and only on a request that proves with the origin secret that it came through Cloudflare. Everything else works as before.
+- The same address is used everywhere: pages, the game connection, the limits and the server log. Nothing to set: it is on wherever `CF_ORIGIN_SECRET` is.
+- A game connection the server refuses is now always closed by it at once, so a stop or restart does not wait for one.
+- Tests: `tests/server/unit/player-address.test.ts`, `tests/server/player-address.test.ts`.
 
 ## vNEXT — One beta code for everyone
 

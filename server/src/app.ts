@@ -38,6 +38,7 @@ import { registerGmRoutes } from './gm/routes';
 import { createWatch, purgeSuspicions } from './gm/suspicions';   // PL-03-06
 import { journalGains } from './gm/watch';
 import { installOriginLock } from './ops/origin';
+import { installPlayerAddress, requestLog } from './ops/player-address';
 import { HelpPages } from './gm/pages';   // MP-08d
 import { GuideBook } from './gm/guides';   // UOR-9c
 import { loadRelease, checkSchema } from './release';
@@ -56,7 +57,7 @@ export function latestBuild(root: string): string | null {
 
 export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App> {
   const app = Fastify({
-    logger: { level: cfg.logLevel, redact: { paths: ['req.headers.cookie', 'req.headers.authorization', 'req.headers["x-csrf-token"]', 'req.headers["x-origin-secret"]', 'res.headers["set-cookie"]', '*.password', '*.access_token', '*.refresh_token'], censor: '[redacted]' } },
+    logger: { level: cfg.logLevel, serializers: { req: requestLog(cfg.originSecret) }, redact: { paths: ['req.headers.cookie', 'req.headers.authorization', 'req.headers["x-csrf-token"]', 'req.headers["x-origin-secret"]', 'res.headers["set-cookie"]', '*.password', '*.access_token', '*.refresh_token'], censor: '[redacted]' } },
     trustProxy: fastifyTrustProxy(cfg.trustProxy), bodyLimit: 32 * 1024, disableRequestLogging: false,
     ajv: { customOptions: { removeAdditional: false, coerceTypes: false, useDefaults: false, allErrors: false } },
   });
@@ -140,12 +141,14 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
     }
   }
 
+  installPlayerAddress(app, cfg.originSecret);   // first of all hooks: everything after it reads the player's address in req.ip
+  /* before every hook that can refuse a request: the plugin closes the socket of a refused upgrade only if its own hook ran first */
+  await app.register(websocket, { options: { maxPayload: P.MAX_MESSAGE_BYTES } });
   installOriginLock(app, cfg.originSecret);   // before the rate limit: requests that skipped Cloudflare cost nothing
   await app.register(cookie);
   // the API and the WebSocket upgrade are rate limited, per client address (an IPv6 one by its /64: anticheat audit O-04); the game page and its ~250 audio files are not (one page load would
   // otherwise use up a player's budget)
   await app.register(rateLimit, { global: true, max: cfg.rateLimit.globalPerMin, timeWindow: '1 minute', keyGenerator: rateKey, allowList: (req: any) => !(req.url.startsWith('/api/') || req.url.startsWith('/ws')) });
-  await app.register(websocket, { options: { maxPayload: P.MAX_MESSAGE_BYTES } });
 
   // security headers for everything this server returns (the game page itself needs inline scripts and data: images)
   app.addHook('onSend', async (req, reply, payload) => {
