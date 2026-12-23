@@ -32,8 +32,9 @@ with sync_playwright() as p:
   check(not errs, 'no page errors (off)', errs); pg.close()
   # 2. on: the lairs
   pg, errs = boot(b, '?dragons=on'); pg.evaluate(STEP)
-  r = pg.evaluate("""() => { const S = __SF, D = S.DRR; return { lairs: S.SPAWNS.filter(s => s.drg).map(s => [s.type, s.n, S.canStand({ kind: 'mon' }, s.x, s.y), S.protAt(Math.floor(s.x), Math.floor(s.y))]) }; }""")
+  r = pg.evaluate("""() => { const S = __SF, D = S.DRR; return { lairs: S.SPAWNS.filter(s => s.drg).map(s => [s.type, s.n, S.canStand({ kind: 'mon' }, s.x, s.y), S.protAt(Math.floor(s.x), Math.floor(s.y))]), menu: __GM.catalog().filter(x => x.cat === 'mobs' && D.is(x.id)).length }; }""")
   check(len(r['lairs']) == 11 and all(l[1] == 1 and l[2] and not l[3] for l in r['lairs']), 'switched on: eleven lairs, each with its dragon on open wild ground', r)
+  check(r['menu'] == 3, 'and the Game Master menu lists the three breeds', r['menu'])
   # 3. flight
   r = pg.evaluate("""() => { const S = __SF, P = S.P, D = S.DRR, o = {}, m = S.ents.find(e => e.type === 'cinder_dragon'); window.M = m; P.god = true; const put = d0 => { for (const d of [d0, d0 - 1, d0 - 2, d0 - 3]) for (let a = 0; a < 6.3; a += .2) { const x = m.x + Math.cos(a) * d, y = m.y + Math.sin(a) * d; if (S.canStand(P, x, y)) { P.x = x; P.y = y; return true; } } return false; };
     window.put = put; o.far = put(26); P.greenhand = null; let sd = 7; S.setRng(() => { sd = sd * 48271 % 2147483647; return sd / 2147483647; }); for (const q of S.SPAWNS) if (!q.drg) q.max = q.nightMax = 0; for (const e of S.ents) if (e.kind === 'mon' && !D.is(e.type)) e.gone = true; __step(400, () => { if (!m.aloft && Math.hypot(P.x - m.x, P.y - m.y) < 20) put(26); return m.aloft; });  o.up = !!m.aloft; __step(3); o.lift = S.drgLift(m); o.moved = Math.hypot(m.x - m.home.x, m.y - m.home.y); return o; }""")
@@ -43,13 +44,16 @@ with sync_playwright() as p:
   check(r['down'] and r['lift0'] > .9 and r['lift1'] == 0, 'it comes down when someone comes within 16 m, in two seconds', r)
   # 4. breath
   r = pg.evaluate("""() => { const S = __SF, P = S.P, m = M, o = { first: null }; const full = () => { P.hp = S.SF.maxHp(P); }; for (let k = 0; k < 40 && !m.target; k++) { put(6); full(); __step(.5, () => m.state !== 'idle'); } o.met = !!m.target; const t0 = S.GT;
+    // out of the cone, to the nearest ground beside or behind it that can be stood on: rock on one side, or both, must not leave the player standing in the fire
+    const out = aim => { const a0 = Math.atan2(aim.y - m.y, aim.x - m.x); for (const d of [5, 4, 3, 6, 2, 7]) for (const t of [1.57, -1.57, 1.2, -1.2, 2, -2, 2.6, -2.6, 3.14]) { const x = m.x + Math.cos(a0 + t) * d, y = m.y + Math.sin(a0 + t) * d; if (S.canStand(P, x, y) && !S.DRR.inCone(m.x, m.y, aim.x - m.x, aim.y - m.y, x, y)) { P.x = x; P.y = y; return true; } } return false; };
+    const alone = () => { for (const e of S.ents) if (e.kind === 'mon' && !S.DRR.is(e.type)) e.gone = true; };   // whoever wandered in since would add blows of their own
     let hits = 0, miss = 0, first = null; o.cones = [];
     for (let i = 0; i < 20 * 120 && o.cones.length < 4; i++) { full(); if (!(m.state === 'tele' && m.mode === 'breath')) { if (Math.hypot(P.x - m.x, P.y - m.y) > 6.5 || i % 100 === 0) put(5); S.update(.05); continue; }
-      if (first === null) first = S.GT - t0; const step = o.cones.length % 2 === 1, aim = { ...m.aim }, st = S.GT; if (step) { const dx = m.aim.x - m.x, dy = m.aim.y - m.y; for (const s of [1, -1]) { const x = m.x - dy * s, y = m.y + dx * s; if (S.canStand(P, x, y)) { P.x = x; P.y = y; break; } } }
-      if (o.cones.length === 0) window.shotNow = true; full(); let burnt = 0; for (let k = 0; k < 30 && m.mode === 'breath' && m.state !== 'rec'; k++) { const h = P.hp; S.update(.05); if (P.hp < h - 5) burnt += h - P.hp; } o.cones.push({ step, burnt, dur: S.GT - st, same: aim.x === m.aim.x && aim.y === m.aim.y }); }
+      if (first === null) first = S.GT - t0; const step = o.cones.length % 2 === 1, aim = { ...m.aim }, st = S.GT; if (step && !out(aim)) { o.stuck = true; break; }
+      if (o.cones.length === 0) window.shotNow = true; full(); let burnt = 0; for (let k = 0; k < 30 && m.mode === 'breath' && m.state !== 'rec'; k++) { alone(); const h = P.hp; S.update(.05); if (P.hp < h - 5) burnt += h - P.hp; } o.cones.push({ step, burnt, dur: S.GT - st, same: aim.x === m.aim.x && aim.y === m.aim.y }); }
     o.first = first; return o; }""")
-  c = r['cones']; check(r['met'] and len(c) == 4 and all(k['same'] and .9 <= k['dur'] <= 1.35 for k in c), 'its breath is shown for a second in a cone that never moves', r)
-  check(all((k['burnt'] == 0) if k['step'] else (10 <= k['burnt'] <= 70) for k in c), 'who stands in it burns, who steps out does not', c)   # 44 at most from the breath; a passing bandit may add to it
+  c = r['cones']; check(r['met'] and not r.get('stuck') and len(c) == 4 and all(k['same'] and .9 <= k['dur'] <= 1.35 for k in c), 'its breath is shown for a second in a cone that never moves', r)
+  check(all((k['burnt'] == 0) if k['step'] else (10 <= k['burnt'] <= 44) for k in c), 'who stands in it burns, who steps out does not', c)   # 44 at most from the breath
   check(r['first'] is not None and r['first'] >= 2.9, 'never in the first seconds of a fight', r['first'])
   if shots:
     pg.evaluate("""() => { const S = __SF, m = M; for (let i = 0; i < 2000 && !(m.state === 'tele' && m.mode === 'breath'); i++) { S.P.hp = S.SF.maxHp(S.P); if (i % 100 === 0) put(5); S.update(.05); } for (let i = 0; i < 12; i++) S.update(.05); }"""); shot(pg, 'cone')
