@@ -386,6 +386,11 @@ Built 2026-12-23, all of it idle while `ON` is false (`server/src/world/rarefind
 2. A camp's chance and pool, budgeted in the gate. Not needed for the rest: a camp gives nothing until it has one.
 3. A cap on the walking figure is drawn undyed, whatever its colour (the paper doll shows it right). Any dyed cap has this today.
 
+### To switch it on
+
+Set `ON: true` in `DROPS` (`src/furniture.js`) and rebuild as for any change to `src/`. Two checks say on purpose that it ships off and change with
+it: the first test of `tests/server/unit/raredrops.test.ts`, and in `tests/housing-smoke/rares.py` the live-roll checks at the top.
+
 ### Asmax decides
 
 - **When it goes on.** What the callers needed is built (below).

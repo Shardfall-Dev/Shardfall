@@ -24,7 +24,7 @@ test('the roll ships switched off, and off it decides nothing', () => {
   assert.equal(D.offer('kill', { who: 'player', d: OGRE }, fixed()), null, 'no offer to save, no dice drawn');
 });
 
-test('off: kills, chests and hoards roll the live chances, dice for dice, whoever asks', () => {
+test('off: kills, chests and hoards roll the live chances, dice for dice, whoever asks', () => having({ ON: false }, () => {
   /* the rolls as they were before this change, written out */
   const C = RA.CH, pick = (l: string[], r: () => number) => l[Math.min(l.length - 1, Math.floor(r() * l.length))];
   const kill = (type: string, d: any, r: () => number, winter: boolean) => {
@@ -48,7 +48,7 @@ test('off: kills, chests and hoards roll the live chances, dice for dice, whoeve
     assert.equal(h ? h.id : null, C.tmap[l] > 0 && b() < C.tmap[l] ? pick(DEN, b) : null);
   }
   assert.equal(a.drawn(), b.drawn());
-});
+}));
 
 test('on: one source gives at most one find, at the odds the tables say', () => having({ ON: true }, () => {
   /* raise the chances so that a short run can tell them apart */

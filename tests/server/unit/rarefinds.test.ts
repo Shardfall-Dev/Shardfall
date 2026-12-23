@@ -13,10 +13,11 @@ const item = (id: string) => Object.assign(D.take({ v: 1, id }), { sid: 'sid-' +
 const at = (o: Partial<FoundAt> = {}): FoundAt => ({ by: { characterId: 'c1', name: 'Mira' }, source: 'kill', remains: 'corpse:1', x: 1390, y: 400, mon: 'orc', ...o });
 const UR = 'cape~emberlit', VR = 'cape~watchmynoc', R = 'cloak~bone';
 
-test('off: the switch ships off, and then nothing is signed, dried or written down', () => {
-  assert.equal(D.ON, false);
+test('off: nothing is signed, dried or written down', () => {
+  const was = D.ON; D.ON = false; try {
   const f = new RareFinds(), l = new Ledger(), sp = { key: 's1' }, it = item(UR); f.found(SF, REALM, it, at({ spawner: sp }), 100, l, DAY);
   assert.equal(it.found, undefined); assert.equal(l.takeGround(REALM).length, 0); assert.equal(f.dry(SF, sp, 101), undefined);
+  } finally { D.ON = was; }
 });
 
 test('on: a very rare or ultra find dries its own spawner for a while; a plain rare does not', () => on(() => {
