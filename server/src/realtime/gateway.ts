@@ -160,7 +160,8 @@ const SAVING = 'The server is still saving your last change. Try again in a mome
    else queued (a hit, a word, an enter or leave, a reply) is written that same tick with the states before it, and messages sent at
    once (replies, welcome, kicks) go at once as before. Seq stays one per message sent, in order; a body's last place is never lost,
    at most one tick late; the client places moves by their server tick (src/online.js owStamp), so movement drawn 120 ms behind
-   stays smooth. Below busyAt every connection is written every tick, as before. */
+   stays smooth. Below busyAt every connection is written every tick, as before. 2026-12-23: the world asks first (World.pace) and
+   gathers both ticks' moves at once in the second, so a state is rarely held here any more. */
 export const SEND_PACE = { busyAt: 100 };
 type Outcome = 'queued' | 'pending' | 'saved' | 'unsaved';
 interface Link { a: Actor; b: Actor; refused?: boolean }   // refused: MP-08h-06, the database refused a house in it and the world put the trade back   // MP-06-02: the two traders of a completed trade, until it is in the database
@@ -191,6 +192,7 @@ export class Gateway implements PageWorld, GuideWorld {
     world.onFlush(() => this.flush());
     this.saves = new SaveQueue(SAVE_LANES, j => world.metrics.saveJob(j));
     world.metrics.gauge('realtime', () => this.metricsGauge());
+    world.setPace({ on: () => this.conns.size >= SEND_PACE.busyAt, holds: a => { const e = this.presence.get(a.characterId), c = e && e.conn; return !!c && !c.urgent && (c.id & 1) === (world.tick & 1); }, held: () => { this.paceHeld++; } });   // the states flush() would hold are not gathered at all
     world.setSink((a: Actor, type: string, payload: object) => { const e = this.presence.get(a.characterId); if (e && e.conn) this.send(e.conn, type, payload); });
     world.onInventory = (a: Actor, ground?: boolean) => { const p = this.saveItems(a, !!ground); if (this.cur && this.cur.id === a.characterId) this.cur.writes.push(p); };
     world.onGroundSink = g => this.log.info({ realm: g.realmId, remains: g.id, kind: g.kind, items: g.items, gold: g.gold, itemDefs: g.itemDefs }, 'ground decay: items left the world');
