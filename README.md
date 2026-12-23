@@ -4,6 +4,11 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Faces no longer hidden by the cloak
+
+The cloak's collar poked through the head in specks that covered part of the face, on every figure wearing a cape. They are gone
+(`capeSpecks`, `src/cape.js`).
+
 ## vNEXT — The first ten minutes: where to go, how to get there, the first fight
 
 Found by playing the opening of the beta build as someone who has never seen the game, on a local online realm, on a computer and at phone size.
