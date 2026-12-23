@@ -277,7 +277,7 @@ const CELL = 16, MARK_PAD = 16, LEAVE_MARGIN = 4, MAX_CREDIT = 3, SELF_KEEPALIVE
    for the lag between what the client shows and where the server has you), and once per DOOR_CD seconds (game.js useDoor) */
 const DOOR_REACH = 2.6, DOOR_CD = .45, DOOR_FAR = 16;   // DOOR_FAR: how far past the view radius a door's news still goes at once (doorNews)
 /* MP-08h-03: the house commands that change a standing house from its sign (value commands), and what every house command carries */
-const HOUSE_EDITS = new Set(['name', 'doors', 'list', 'unlist', 'eject', 'rekey', 'prepay', 'pay']);   // MP-08h-05: prepay, pay (the upkeep)
+const HOUSE_EDITS = new Set(['name', 'doors', 'list', 'unlist', 'eject', 'rekey', 'prepay', 'pay', 'look']);   // MP-08h-05: prepay, pay (the upkeep)
 const hr2 = (n: number) => Math.round(n * 100) / 100;   // MP-08h-04: a place on a house floor, to the centimetre
 const HOUSE_STORE = new Set(['down', 'release', 'secure', 'access', 'put', 'take', 'turn', 'nudge', 'lift', 'bind']);   // SBX-1c: lift, a lock down raised or lowered   // SBX-2: bind, Recall scrolls into a rune library   // MP-08h-04: the house's contents; SBX-1a: arranging furniture
 /* MP-08h-05 (review M3): stacks kept on all house floors of a realm together, well under ITEMS.maxPileItems (4000), so kept floors never
@@ -285,7 +285,7 @@ const HOUSE_STORE = new Set(['down', 'release', 'secure', 'access', 'put', 'take
 export const HOUSE_FLOOR_KEEP = 1000;
 /* MP-08h-05: a house that fell and the write that removes it (its ruin piles are in transit by key until that write commits) */
 export interface HouseFall { id: string; realmId: string; key: string; piles: string[]; why: 'unpaid' | 'visit' }
-export interface HouseCmd { op: string; gold?: number; id?: string; deed?: string; x?: number; y?: number; side?: string; name?: string; open?: boolean; list?: string; nid?: number; ref?: string; item?: string; box?: string; access?: string; dir?: string; fine?: number }
+export interface HouseCmd { op: string; gold?: number; id?: string; deed?: string; x?: number; y?: number; side?: string; name?: string; open?: boolean; list?: string; nid?: number; ref?: string; item?: string; box?: string; access?: string; dir?: string; fine?: number; look?: unknown }
 /* QA III #506 campaign 6: the banner war's spots (stones, plinths, pedestals, side traps, a fallen standard) all stand on the ground
    floor: an upper storey or a dungeon level is its own x, y (STOREY_SEA, the pockets). A character's s.sect is its 8-way facing
    (shared/movement.js facing), never a floor, so the banner war compares every spot with this one floor and never with a facing. */
@@ -3618,6 +3618,12 @@ export class World {
         const name = HS.cleanName(cmd.name, h.name); if (name === h.name) return null;
         h.name = name; say = 'The sign now reads ' + name + '.'; break;
       }
+      case 'look': {   // the owner's choice of roof, garden, windows, floor … (shared/housing.js H.LOOK): pictures only, kept in flags
+        if (!HS.may(role, 'look')) return 'Only the owner may change how the house looks.';
+        const look = HS.cleanLook(h.plan, cmd.look); if (HS.lookKey(look) === HS.lookKey(h.flags.look)) return null;
+        if (look) h.flags.look = look; else delete h.flags.look;
+        say = 'The house has its new look.'; break;
+      }
       case 'doors': {
         if (!HS.may(role, 'doors')) return 'Only the owner may change the doors.';
         const open = cmd.open === true; if (h.flags.open === open) return null;
@@ -3703,7 +3709,7 @@ export class World {
     h.rev++; h.dirtyBy.add(a.characterId); this.stats.houseEdits++;   // every editor's next write carries the house until the database has this revision (review M2)
     if (this.ledger) this.ledger.character(a.characterId, journal ? { realm: a.realmId, op: journal.op, category: 'housing', gold: journal.gold || 0, moves: journal.moves || { [a.characterId]: journal.gold || 0 }, items: journal.items || [], detail: journal.detail || {} }
       : { realm: a.realmId, op: 'house.' + cmd.op, moves: {}, items: [], detail: { house: h.id } });   // a list or sign change: a row with no gold, so the write that carries it is journaled too
-    if (cmd.op === 'name' || cmd.op === 'doors') { const ev = { k: 'house', op: 'add', h: this.houseView(h) }; for (const v of this.actors.values()) if (v.viewing && v.realmId === a.realmId) this.sink(v, 'combat', ev); }
+    if (cmd.op === 'name' || cmd.op === 'doors' || cmd.op === 'look') { const ev = { k: 'house', op: 'add', h: this.houseView(h) }; for (const v of this.actors.values()) if (v.viewing && v.realmId === a.realmId) this.sink(v, 'combat', ev); }
     this.sink(a, 'combat', { k: 'house', op: 'done', id: h.id, msg: say });
     this.sink(a, 'combat', { k: 'house', op: 'sign', s: this.signView(h, a) });
     this.inventoryChanged(a, true);   // the write that carries the house's new revision (and the fee and keys of a rekey)
@@ -3822,7 +3828,7 @@ export class World {
     let keys: any[] = [];
     try {
       h.owner = a.characterId; h.account = a.accountId; h.ownerName = a.info.name; h.name = HS.nameAfter(h.name, prev.ownerName, a.info.name, h.plan) || h.name;   // owner call 2026-12-13: a default name follows the new owner
-      h.lists = { coowners: [], friends: [], bans: [], names: {} }; h.flags = { keyId: newHouseKeyId(), open: false };   // the old keys open nothing now
+      h.lists = { coowners: [], friends: [], bans: [], names: {} }; h.flags = { keyId: newHouseKeyId(), open: false, ...(h.flags.look ? { look: h.flags.look } : {}) };   // the old keys open nothing now; the house keeps its look
       HS.visit(h.up, this.houseClock(h.realmId));
       keys = this.houseKeys(a, h); stamp(SF, allItems(a.ch));
       h.rev++; h.dirtyBy = new Set([a.characterId]); this.upWritten.set(h.id, this.upKey(h.up)); this.stats.housesTransferred++;
@@ -10770,7 +10776,7 @@ export class World {
       if (before.up0 === undefined) this.upWritten.delete(h.id); else this.upWritten.set(h.id, before.up0);
     });
     h.owner = R.characterId; h.account = R.accountId; h.ownerName = R.info.name; h.name = HS.nameAfter(h.name, prev.ownerName, R.info.name, h.plan) || h.name;   // owner call 2026-12-13
-    h.lists = { coowners: [], friends: [], bans: [], names: {} }; h.flags = { keyId: newHouseKeyId(), open: false };   // the old keys open nothing now
+    h.lists = { coowners: [], friends: [], bans: [], names: {} }; h.flags = { keyId: newHouseKeyId(), open: false, ...(h.flags.look ? { look: h.flags.look } : {}) };   // the old keys open nothing now; the house keeps its look
     HS.visit(h.up, this.houseClock(h.realmId));
     const keys = this.houseKeys(R, h);   // the receiver's snapshot puts them back with the rest
     h.rev++; h.dirtyBy = new Set([R.characterId]); this.upWritten.set(h.id, this.upKey(h.up));
