@@ -170,6 +170,7 @@ export interface Creature {
   petNav?: RetNav;   // 2026-12-17 (stage 5): a pet or summon walking to its owner or its quarry round a fence; stage 6: a trip's leader on its leg, a packmate fallen behind its leader (never saved)
   chaseNav?: { clear: boolean; clearAt: number; path: number[][] | null; wi: number; gx: number; gy: number; planAt: number; failT: number; seenAt: number; sp: { t: number; x: number; y: number } | null; stalls?: number };   // game.js monChaseStep (never saved)
   wx: number; wy: number; wt: number; wStuck: number; thinkAt: number; leader: Creature | null; seenAt: number; why: string;
+  near?: number;   // at a random camp: how far round its fire it roams (rehome; put back with the camp, never saved)
   led?: true;   // GA2 tick spikes: it has been some creature's leader (or a trip's), so its removal must clear the references to it
   st: number; lastHurt: number; ward: number; fleeDone: boolean; dead: boolean;
   /* MP-05-09 (game.js aiMon): the attack being wound up (a blow, a boss's area slam, a boss's bolt), where a bolt is aimed, when a
@@ -606,6 +607,15 @@ export class Population {
   clear() { for (const c of [...this.creatures]) this.remove(c); }
   /* MP-05-09d: a called creature pulled back (a bowl's bound daemon after its time): gone like a creature that sank */
   banish(c: Creature) { if (!this.creatures.has(c)) return false; this.remove(c); return true; }   // left without dying: no clearance
+  /* random camps (wildcamps.ts): a creature gets another place to call home, and walks there as any creature going home does (returnTo;
+     settle() when nobody is near). near: it roams that close round it instead of its kind's territory; undefined: its own again.
+     It leaves its pack and its pack lets it go; back with its own spawner's others it falls in behind one of them (rejoin). */
+  rehome(c: Creature, x: number, y: number, near?: number, rejoin = false) {
+    if (c.led) for (const o of this.creatures) if (o.leader === c) o.leader = null;
+    c.leader = null; c.home = { x, y }; c.anchor = null; c.feed = undefined; c.retNav = undefined; c.wt = 0; c.near = near;
+    if (rejoin && (c.sp.pack || 1) > 1) for (const o of this.creatures) if (o !== c && o.sp === c.sp && !o.leader && !o.near && !o.pet && !o.dead) { c.leader = o; o.led = true; break; }
+    if (c.state === 'idle' || c.state === 'return') { c.state = 'return'; c.hidden = false; c.why = 'on its way'; }
+  }
   /* boot: fill every spawner (the game's boot fill), a few passes so packs and crowded spawners settle */
   fill() { for (let k = 0; k < 4; k++) this.spawnTick(true); }
   private remove(c: Creature, died = false) {
@@ -909,7 +919,7 @@ export class Population {
       if (dd > 5) this.followTo(c, gx, gy, d.speed * .75); else if (dd > 1.2) this.stepTo(c, gx, gy, d.speed * (c.trip ? TRIP_PACE + .1 : .4)); c.act = 'following'; return;   // stage 6: fallen behind its leader (round a fence), it finds its way; on a trip it keeps up with a leader walking at TRIP_PACE (at .4 it hung 5 m back, closing only while the leader slid at a fence)
     }
     if (act === 'sleep') { c.act = 'asleep'; return; }
-    const rad = (d.terr || 12) * (act === 'active' ? 1 : .3) * (d.night && act === 'active' ? 1.6 : 1);
+    const rad = (c.near || d.terr || 12) * (act === 'active' ? 1 : .3) * (d.night && act === 'active' ? 1.6 : 1);
     if (!c.wt || this.t > c.wt || c.wStuck > 2) {
       c.wt = this.t + (act === 'active' ? 4 + this.rng() * 8 : 9 + this.rng() * 12); c.wStuck = 0;
       let ok = false;

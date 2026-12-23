@@ -36037,6 +36037,7 @@ function owEnter(L, w) {
   P.cx = { survey: {}, pins: [], track: null, mark: false, doors: {} }; owQuestState(ch.quests || {}); P.batch = null; owDoors(world, w.doors); owTiles(world, w.tiles); owFixtures(w.fixtures); owGates(w.gates); owFields(world, w.fields); if (Array.isArray(ch.hotbar)) P.hotbar = ch.hotbar.slice(0, ONP.HOTBAR_SLOTS || 12).map(owSlotNorm); hotbarFill(P);   // MP-05-03b: the server's hotbar, all twelve (controls stage 1: the page kept only nine, and the next sync cut the server's tail)
   WS = SIM.create({ clock: () => GT, onError: e => console.error(e) }); simAdopt(P);
   if (typeof hwServer === 'function') hwServer(w.hearthwake || null);   // Hearthwake: the realm's mode (the server decides; src/hearthwake.js)
+  wildCampReset();   // random camps (src/wildcamps.js)
   owGmDecor(w.gmdecor || null);   // SBX-8: a Game Master event's props in this realm
   if (w.clock && Number.isFinite(w.clock.hour)) { WS.clock.setDayMinutes(GT, w.clock.dayMinutes || SIM.CLOCK.dayMinutes); WS.clock.setHour(GT, w.clock.hour); }   // the server's time of day (Server Creatures v1)
   if (w.weather && typeof wxSync === 'function') wxSync(w.weather.now);   // UOR-9a: the realm's weather follows the server's wall clock (src/weather.js)
@@ -36350,6 +36351,7 @@ function owCombat(p) {
   if (p.k === 'raid') { if (p.ph === 'strike' && P && Math.hypot(p.x - P.x, p.y - P.y) < 40) log('Bandits burst from cover on the cart road and fall on Tobin!', '#ff8a6a'); return; }   // MP-04-01c (ambStrike)   // MP-04-03: a guard's challenge, a townsperson's cry for the guards
   if (p.k === 'field' || p.k === 'unfield' || p.k === 'gateshut' || p.k === 'fieldhit') { owFieldEvent(p, a, t, me); return; }   // MP-05-06b: the walls and Dispel Field
   if (p.k === 'node') { owNode(p.x, p.y, p.empty ? { n: 0 } : null); return; }
+  if (p.k === 'wildcamp') { wildCampEvent(p); return; }   // random camps: what stands near (src/wildcamps.js)
   if (p.k === 'camp') { if (p.ph === 'cleared') log((p.name || 'The camp') + ' falls silent. Nothing will stir here for a good while.', '#ffe08a'); return; }   // MP-04-04a (ecology.js ecoCampCleared)
   if (p.k === 'carved') { const e = ONW.remotes.get(p.t); if (e) e.skinned = true; if (P.sel === e || P.lootOpen === e) refreshHud(); return; }   // MP-05-04b: someone carved those remains
   if (p.k === 'campfire') { if (p.on) try { sndAt('world.hearth', { x: p.x + .5, y: p.y + .5 }, { gain: .6 }); } catch (e) { } return; }   // MP-05-05b: the fire-pit tile itself comes as tiles
@@ -38345,6 +38347,35 @@ document.addEventListener('click', e => {
 const ONLINE = { only: () => ON_ONLY, probeMode: onProbeMode, worldSource: onWorldSource, fixtures: { list: owFxList, set: owFixtures, msg: owFixtureMsg, seen: owFixtureSeen }, tap: owTap, useDoor: owUseDoor, interact: owInteract, gather: owGather, craft: owCraft, craftAct: owCraftAct, arm: owToggleArm, itemAct: owItemAct, openRemains: owOpenRemains, touchRemains: owTouchRemains, openCounter: owOpenCounter, counterAct: owCounterAct, open: onOpen, html: onHtml, click: onClick, submit: onSubmit, bootFromUrl: onBootFromUrl, create: onCreateFromWizard, leaveWizard: onLeaveWizard, paintLobby: onLobbyPaint, drawPortraits: onDrawPortraits,
   realm: id => { ON.realm = id; onLoadRoster(); }, get state() { return ON; }, get world() { return ONW; }, get player() { return ONW ? P : null; } };
 window.__ONLINE = ONLINE;   // test hook (the browser flow suite); not a security boundary — the server checks everything
+/* ---------- random camps in the wilds, online (server/src/world/wildcamps.ts, docs/design/RANDOM_CAMPS.md) ----------
+   The server tells a character near a camp what stands there: { k: 'wildcamp', id, ph: 'stands' | 'cold' | 'gone', p: [[sprite, x, y], …] }.
+   The props are pictures only (no collider: the server's collision never knew them). They come from the camp kit (cp_*) and the town
+   kit (td_*, bones_*); while a camp sprite is not in this build the nearest older prop stands in for it, and one without any is left out. */
+const WCAMP = { by: new Map(),
+  old: { cp_tent_x: ['lm', 'tent'], cp_tent_y: ['lm', 'tent'], cp_leanto_x: ['lm', 'tent'], cp_leanto_y: ['lm', 'tent'], cp_tent_hide: ['lm', 'tent', 'orc'], cp_hut_reed: ['lm', 'hut'],
+    cp_fire: ['lm', 'campfire'], cp_totem: ['lm', 'totem'], cp_lookout: ['kit', 'td_torch_post'], cp_dryrack: ['kit', 'td_hide_rack'], cp_logseat: ['kit', 'bench_oak'], cp_crate_broken: ['kit', 'td_rubbish'] } };
+function wildCampPiece(id, x, y) {
+  if (ENV_SPR[id]) return place(id, x, y);
+  const o = Object.prototype.hasOwnProperty.call(WCAMP.old, id) ? WCAMP.old[id] : null; if (!o) return null;
+  if (o[0] === 'kit') return ENV_SPR[o[1]] ? place(o[1], x, y) : null;
+  if (!FLMD[o[1]]) return null; const p = place('__lm', x, y); p.draw = FLMD[o[1]]; p.lm = o[1]; if (o[2]) p.tint = o[2]; return p;
+}
+function wildCampGone(id) {
+  const c = WCAMP.by.get(id); if (!c) return; WCAMP.by.delete(id);
+  for (const [k, p] of c.pieces) { const a = PIECES.get(k); if (!a) continue; const i = a.indexOf(p); if (i >= 0) a.splice(i, 1); if (!a.length) PIECES.delete(k); }
+  if (c.light) { const i = LIGHTS.indexOf(c.light); if (i >= 0) LIGHTS.splice(i, 1); }
+}
+function wildCampReset() { for (const id of [...WCAMP.by.keys()]) wildCampGone(id); }   // a new session: the server tells again what is near
+function wildCampEvent(p) {
+  if (typeof p.id !== 'string') return; wildCampGone(p.id);
+  if ((p.ph !== 'stands' && p.ph !== 'cold') || !Array.isArray(p.p)) return;
+  const c = { pieces: [], light: null }; WCAMP.by.set(p.id, c);
+  for (const r of p.p.slice(0, 24)) {
+    if (!Array.isArray(r) || typeof r[0] !== 'string' || !/^(cp|td|bones)_[a-z0-9_]+$/.test(r[0]) || !Number.isFinite(r[1]) || !Number.isFinite(r[2]) || r[1] < 0 || r[2] < 0 || r[1] >= W || r[2] >= H) continue;
+    const q = wildCampPiece(r[0], r[1], r[2]); if (!q) continue; c.pieces.push([Math.floor(r[2]) * W + Math.floor(r[1]), q]);
+    if (r[0] === 'cp_fire') LIGHTS.push(c.light = { x: r[1], y: r[2], r: 6, kind: 'fire' });
+  }
+}
 /* ---------- weather (UOR-9a, docs/design/WEATHER_AND_DEEP_SEA.md) ----------
    The sky over you: rain, storms with lightning and thunder, fog, and now and then snow in the cold north. Which weather is where and
    when is shared/weather.js (SF_WEATHER), from the real clock and the place, so every page online shows the same sky (the server's
