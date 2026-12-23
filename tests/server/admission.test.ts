@@ -77,21 +77,30 @@ test('places kept: a full realm still takes back a player who dropped, and a Gam
   const hello = async (s: Sock, id: string) => { s.ws.send(JSON.stringify({ v: P.PROTOCOL_VERSION, type: 'hello', id: 'hello', p: { characterId: id, release: currentRelease() } })); for (let i = 0; i < 100 && !s.msgs.some(q => q.type === 'welcome'); i++) await sleep(50); assert.ok(s.msgs.some(q => q.type === 'welcome'), 'joined'); srv.app.world.actors.get(id)!.gh = { s: 0, end: 'veteran' } as any; };
   const kept = async (s: Sock) => { assert.equal(await s.status, null); await sleep(150); return isOpen(s); };
   const full = async (s: Sock) => { assert.equal(await s.status, null); const e = await s.closed; return e.code === P.CLOSE.TRY_LATER && e.reason === 'server full'; };
-  const conns = () => [...(srv.app.gateway as any).conns] as any[];
+  const conns = () => [...(srv.app.gateway as any).conns] as any[], openNow = () => conns().filter(o => o.socket.readyState === 1).length;
+  const young = () => { for (const o of conns()) if (!o.characterId) o.openedAt = Date.now(); };   // every arrival still has time to say hello
   /* two players in the world and a third arrival: the three ordinary places */
   const sa = sock(srv, a.c, '192.0.2.10'), sb = sock(srv, b.c, '192.0.2.11'); assert.ok(await kept(sa)); assert.ok(await kept(sb)); await hello(sa, a.ch.id); await hello(sb, b.ch.id);
-  assert.ok(await kept(sock(srv, n.c, '192.0.2.12'))); assert.ok(await full(sock(srv, x.c, '192.0.2.13')), 'a new arrival waits');
-  /* A drops; a new arrival gets the freed place first; A still comes back */
-  sa.ws.terminate(); await sa.closed; await sleep(100); assert.ok(srv.app.world.actors.has(a.ch.id), 'the character stays'); assert.ok(await kept(sock(srv, x.c, '192.0.2.13')));
-  assert.ok(await full(sock(srv, y.c, '192.0.2.14')));
-  const back = sock(srv, a.c, '192.0.2.10'); assert.ok(await kept(back), 'the kept place'); assert.ok(await full(sock(srv, a.c, '192.0.2.10')), 'one at a time'); await hello(back, a.ch.id);
-  /* the last place is a Game Master's: not even another returning player takes it */
-  sb.ws.terminate(); await sb.closed; await sleep(100); assert.ok(await kept(sock(srv, b.c, '192.0.2.11')), 'B back in its own place');
-  assert.ok(await full(sock(srv, a.c, '192.0.2.10')), 'playing on another connection: an ordinary arrival');
-  const ca = conns().find(o => o.characterId === a.ch.id); ca.lastRefill -= 60_000; assert.ok(await full(sock(srv, a.c, '192.0.2.10')), 'only the Game Masters\' place is left');
+  const sn = sock(srv, n.c, '192.0.2.12'); assert.ok(await kept(sn)); assert.ok(await full(sock(srv, x.c, '192.0.2.13')), 'a new arrival waits');
+  /* A drops; a new arrival gets the freed place first; A still comes back, on one connection at a time */
+  sa.ws.terminate(); await sa.closed; await sleep(100); assert.ok(srv.app.world.actors.has(a.ch.id), 'the character stays'); const sx = sock(srv, x.c, '192.0.2.13'); assert.ok(await kept(sx));
+  assert.ok(await full(sock(srv, y.c, '192.0.2.14'))); young();
+  const try1 = sock(srv, a.c, '192.0.2.10'); assert.ok(await kept(try1), 'the kept place'); young();
+  const back = sock(srv, a.c, '192.0.2.10'); assert.ok(await kept(back)); assert.equal((await try1.closed).code, P.CLOSE.TRY_LATER, 'the new try takes the place of the one before'); await hello(back, a.ch.id);
+  assert.ok(isOpen(sn) && isOpen(sx) && isOpen(sb));
+  /* playing on one connection, another is an ordinary arrival; once that one is quiet, the new one takes its place and adds none */
+  assert.ok(await full(sock(srv, a.c, '192.0.2.10')));
+  conns().find(o => o.characterId === a.ch.id).lastRefill -= 60_000; young(); const again = sock(srv, a.c, '192.0.2.10'); assert.ok(await kept(again)); assert.equal((await back.closed).code, P.CLOSE.TAKEN_OVER);
+  assert.equal(openNow(), 4); assert.ok(srv.app.world.actors.has(a.ch.id)); await hello(again, a.ch.id);
+  /* an arrival that had time to enter and has not makes room for a player coming back, the oldest first; one in the world never does */
+  sb.ws.terminate(); await sb.closed; await sleep(100); const sy = sock(srv, y.c, '192.0.2.14'); assert.ok(await full(sy)); conns().find(o => o.socket.readyState === 1 && !o.characterId).openedAt -= 60_000;
+  const b2 = sock(srv, b.c, '192.0.2.11'); assert.ok(await kept(b2)); assert.equal((await sn.closed).code, P.CLOSE.TRY_LATER); assert.ok(isOpen(sx) && isOpen(again)); assert.equal(openNow(), 3); await hello(b2, b.ch.id);
+  /* the last place is a Game Master's */
+  const d = await player(srv, 'Kd'); again.ws.terminate(); await again.closed; await sleep(100); const sd = sock(srv, d.c, '192.0.2.16'); assert.ok(await kept(sd)); await hello(sd, d.ch.id); young();
+  assert.ok(await kept(sock(srv, a.c, '192.0.2.10'))); assert.equal(openNow(), 4);
   const gc = (srv.app.gateway as any).cfg.gm; gc.hash = {}; gc.accounts = new Set([await accountOf(srv, m.ch.id)]);
   const gm = sock(srv, m.c, '192.0.2.15'); assert.ok(await kept(gm), 'a Game Master gets in');
-  assert.ok(await full(sock(srv, m.c, '192.0.2.15')), 'the total holds for everyone'); assert.equal(conns().filter(o => o.socket.readyState === 1).length, 5);
+  assert.ok(await full(sock(srv, m.c, '192.0.2.15')), 'the total holds for everyone'); assert.equal(openNow(), 5);
 });
 
 /* a connection whose network went away looks open to the server for a while: the player coming back on a new one is not a second player */

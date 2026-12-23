@@ -379,3 +379,9 @@ Owner's words: "Pets has to be balanced but good too. Balance yourself." Working
 ways to hunt, about 20 to 40 % ahead of a well-armed grandmaster warrior, and on par in player fights; change control slots before
 any pet's strength; nobody loses a pet they have. Slots are `SK.PET_SLOTS` (`src/skills.js`); against a character every pet sent
 strikes and the pack shares the damage of its hardest hitter (`petShare`, server). Numbers and method: `docs/combat/PET_BALANCE.md`.
+
+## Random camps are on (owner, 2026-12-23)
+
+Asked whether to turn on the random camps, robbed carts and random loot, Asmax answered **"Yes do camps."** The online server founds
+random camps by default (`WILD_CAMPS`, `docs/design/RANDOM_CAMPS.md`); `WILD_CAMPS=off` takes them down. The answer names the camps
+only: the cart scene (`ROAD_AFTERMATH`), hurt travellers (`ROAD_RESCUE`), NPC custody (`NPC_CUSTODY`) and random loot stay off.

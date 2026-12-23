@@ -34,5 +34,11 @@ The dread spider is about 1.65x the warrior here, above the table's figure: real
 calculation used, which helps natural blows more than weapons. Venom made no difference.
 
 Against a plate warrior who goes straight for an unarmoured tamer who only commands (20 fights each): the warrior wins all of them
-in about 8 s. The pets hurt the warrior 0.5 a second (bear pack), 0.9 (grizzly pack) and 4.2 (dread spider), because natural
-blows get no gap through armour. Only the dread spider matches what a warrior does to plate.
+in about 8 s. The pets hurt the warrior 1.7 a second (bear pack), 2.1 (grizzly pack) and 4.2 (dread spider).
+
+A plate warrior who ignores the pets falls in 56 s (bear and black bear), 41 s (grizzly and black bear), 47.5 s (alligator and
+black bear) or 24.5 s (dread spider). The mid-tier figures come from `World.PET_GAP`: against characters, armour takes at most
+40 % of a tamed bear's or alligator's blow (before this: 0.5 and 0.9 a second). Monsters are unaffected.
+
+A mage preparing spells over and over: one cougar breaks 49 % of preparations and five cougars break 49 %; one grizzly breaks
+33 % and grizzly plus black bear 33 %. A pack interrupts as one attacker.

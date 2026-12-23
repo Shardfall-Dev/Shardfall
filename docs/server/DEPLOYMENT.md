@@ -130,7 +130,8 @@ the server tells connected clients it is restarting (`kicked: server_restart`) a
   refused), 2000 per process (`WS_MAX_CONNECTIONS`, answered 1013 "server full"), and a socket must say hello within 10 s
   (`WS_HELLO_SECONDS`). Of the process's places, the last 12 (`WS_RESERVED_PLACES`; a tenth when the total is under 120) are kept
   for players who dropped and are coming back, meaning their character is still in the world, and the last 2 of those
-  (`WS_RESERVED_GM`) for Game Masters. So a full realm refuses new arrivals at 108 of 120. Refusals are counted in `/api/ready` and `/api/metrics` (`refusedAccount`, `refusedIp`, `refusedFull`,
+  (`WS_RESERVED_GM`) for Game Masters. So a full realm refuses new arrivals at 108 of 120. A player
+  coming back first replaces its own old connection, or the oldest one that has not said hello within 2 s (`gaveWay`). Refusals are counted in `/api/ready` and `/api/metrics` (`refusedAccount`, `refusedIp`, `refusedFull`,
   `helloTimeouts`). Never set `TRUST_PROXY` on a server players reach directly: anyone could then claim any address.
 
 ## Rollback
