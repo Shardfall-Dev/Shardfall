@@ -561,7 +561,7 @@ export class Population {
       /* 2026-12-23 (tick cost at 200 players): what the tick reads of every creature near anyone comes first, so that it lies together
          in memory: of most it reads nothing else */
       kind: 'creature', dead: false, liveTick: -1, lone: 0, inView: this.ticks, pet: undefined, practice: undefined, lured: undefined, held: undefined, state: 'idle', feed: undefined, speed: 0, changed: true, hidden: false,
-      nid, realmId: this.realmId, s: { x, y, sect }, cell: -1, slot: -1, thinkAt: 0, summon: undefined, trip: undefined, raid: undefined, d, leader,
+      nid, realmId: this.realmId, s: { x, y, sect }, cell: -1, slot: -1, thinkAt: -1, summon: undefined, trip: undefined, raid: undefined, d, leader,
       id: id || this.host.actorId(this.realmId, 'mon:' + s.type), type: s.type, sp: s, home: { x: hx, y: hy }, hp: d.hp, max: d.hp,
       act: 'idle', target: 0, threat: 0, fleeUntil: 0, fleeT0: 0, preyTired: 0, wx: hx, wy: hy, wt: 0, wStuck: 0, seenAt: -99, why: '',
       st: 0, lastHurt: -99, ward: d.ward || 0, fleeDone: false, mode: 'melee', aim: { x, y }, wardAt: 0, r2At: 0,
@@ -696,7 +696,7 @@ export class Population {
          hidden one (an ambush is checked every tick), one on a trip or a raid always steps every tick (IDLE_EVERY). */
       let lazy = !far && c.state === 'idle' && Population.idleLazy(c), thought = false;
       if (lazy && this.t >= c.thinkAt) {   // its look comes first, so a creature that sees something steps this very tick at the full rate
-        c.thinkAt = this.t + THINK_TICKS * STEP + (c.nid % 10) * .01; this.think(c, period, dark); this.stats.thinks++; thought = true;
+        this.nextLook(c); this.think(c, period, dark); this.stats.thinks++; thought = true;
         if (c.state !== 'idle') lazy = false;
       }
       if (lazy && (this.ticks + c.nid) % IDLE_EVERY) { c.changed = false; return; }   // nothing to do about anyone: it walks on next tick
@@ -708,7 +708,7 @@ export class Population {
       else if (c.lured && this.lureAct(c)) { /* MP-05-07b: herded, it walks where it was sent */ }
       else {
         if (c.hidden && !this.calm(c) && this.ambush(c)) { /* MP-04-04c: it sprang out of hiding and winds its blow up at once */ }
-        else if (!thought && this.t >= c.thinkAt) { c.thinkAt = this.t + THINK_TICKS * STEP + (c.nid % 10) * .01; this.think(c, period, dark); this.stats.thinks++; }
+        else if (!thought && this.t >= c.thinkAt) { this.nextLook(c); this.think(c, period, dark); this.stats.thinks++; }
         this.act(c, period);
       }
       const still = c.s.x === x0 && c.s.y === y0; if (!still || (this.ticks + c.nid) % 4 === 0) this.separate(c, still ? (lazy ? 4 / IDLE_EVERY : 4) : 1);   // lazy: as often, and as far, as every tick (mul doubles the push)   // MP-04-04b: one standing still is pushed apart every fourth tick, four times as far (the same pace, a quarter of the looking)
@@ -719,7 +719,8 @@ export class Population {
     this.mul = 1;
     this.stats.active = active;
     if (this.bolts.length) this.boltsLand();
-    if (this.ticks % SPAWN_EVERY === 0) { this.campTick(period); this.encTick(); }   // MP-04-04b: trips and fights out of everyone's sight
+    if (this.ticks % SPAWN_EVERY === 4) this.campTick(period);   // MP-04-04b: trips and fights out of everyone's sight; each once a second on a tick of its own, not all with the spawners (tick cost, 2026-12-23)
+    if (this.ticks % SPAWN_EVERY === 12) this.encTick();   // past SEEN_EVERY: a newcomer counts as in sight until then
   }
   /* bolts land (game.js monStrike 'r2'): on a target still alive and within BOLT_DODGE of the aim, else dodged */
   private boltsLand() {
@@ -737,6 +738,12 @@ export class Population {
       if (o === c) return; const dx = c.s.x - o.s.x, dy = c.s.y - o.s.y, l = Math.hypot(dx, dy);
       const q = .02 * k * this.mul; if (l > 1e-6 && l < .7) this.moveBy(c, dx / l * q, dy / l * q); else if (l <= 1e-6) this.moveBy(c, (c.nid % 2 ? q : -q), 0);
     });
+  }
+  /* when it looks round next. Tick cost (2026-12-23): the creatures coming into sight are found every SEEN_EVERY ticks, and half of all
+     look every 10 ticks exactly, so they went on looking on that same tick for good: 500 looks in it, 30 in the others. One whose look
+     is overdue (it stood out of sight, or is new) takes the look after this one early, each at its own time: never later than before */
+  private nextLook(c: Creature) {
+    c.thinkAt = this.t - c.thinkAt > 2.5 * STEP ? this.t + (1 + c.nid % THINK_TICKS) * STEP : this.t + THINK_TICKS * STEP + (c.nid % 10) * .01;
   }
   /* look, listen, choose (ecoThink, for players: flee, stalk, or carry on) */
   private think(c: Creature, period: string, dark: number) {

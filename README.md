@@ -6,10 +6,11 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 
 ## vNEXT — The server's slowest ticks at 200 players
 
-Nothing about the game changes; players are sent the same messages.
+Nothing about the game's rules changes. The first two points send players the same messages; the third moves some of them by less than a second.
 
 - **Road parties** (travellers, bards, packs): with 200 players their path searches never ran dry and used their whole 1 ms of every tick. They now use the townsfolk's cheaper search and share line tests between both directions of a step, so half a millisecond gets as far; every path is the one found before.
 - **Memory:** Node gave new objects 8 MB on the 2 GB machine and collected them several times a second. The image's entrypoint now asks for 64 MB (32 MB with 1 GB of memory, `NODE_NEW_SPACE_MB`), and on one processor Node's background threads get the lowest priority, so they no longer hold up a tick (`server/src/background.ts`, `docs/server/DEPLOYMENT.md`).
+- **Once-a-second jobs no longer share a tick.** Half of all creatures in sight looked round on one and the same tick (about 500, the ticks beside it 30), and the townsfolk's, adventurers', road parties' and camps' checks fell on another. Each has its own tick now, and a creature that comes into sight takes its second look early, so none notices you later than before. The busiest tick of the second: 17.5 → 14.7 ms.
 - Side by side on one core each with 1,500 ground piles: average 15.7 → 13.3 ms, p99 36 → 22, slowest tick 130 → 36; about 75 MB more memory.
 
 ## vNEXT — Buttons that did nothing online: crafting, moongates, attribute locks; and bodies, maps and quests
