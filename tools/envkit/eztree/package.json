@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "description": "Build-time tree meshes for the trees-v1 kit; nothing here ships in the game",
+  "type": "module",
+  "dependencies": { "@dgreenheck/ez-tree": "1.1.0", "three": "0.169.0", "esbuild": "0.25.0" }
+}

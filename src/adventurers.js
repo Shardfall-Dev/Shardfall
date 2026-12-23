@@ -272,7 +272,7 @@ function advPrepTick(e) {
     case 'direct': {
       if (t !== e) faceToward(e, t.x, t.y); e.lastCombat = GT;
       const land = () => advSpellHit(e, sp, t, M, E);
-      if (sp.delay) { sndAt('magic.release', e, { gain: .7 }); EFX.push({ k: 'mproj', from: e, e: t, x: e.x, y: e.y, t0: GT, t1: GT + sp.delay, col: ADV_SPELL_COL[sp.id] || '#c8a0ff', until: GT + sp.delay + .05 }); at(sp.delay, land); }
+      if (sp.delay) { sndAt(launchSnd(sp), e, { gain: .7 }); EFX.push({ k: 'mproj', from: e, e: t, x: e.x, y: e.y, t0: GT, t1: GT + sp.delay, col: ADV_SPELL_COL[sp.id] || '#c8a0ff', until: GT + sp.delay + .05 }); at(sp.delay, land); }
       else land();
       advCheck(e, 'evaluatingintelligence'); return; }
     case 'heal': { const got = healActor(t, SF.MAGERY.rollBase(sp.id, M, R)); spellSnd(sp, t); simEmit('ActorHealed', { actor: aidOf(t), source: aidOf(e), amount: got, x: t.x, y: t.y, detail: { how: sp.id } }); return; }

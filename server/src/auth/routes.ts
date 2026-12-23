@@ -31,13 +31,30 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
     setSessionCookie(cfg, reply, created.token, kind === 'recovery' ? cfg.recoveryTtlMs : cfg.sessionTtlMs);
   };
 
+  /* closed beta (auth/beta.ts): the shared code, with the two things a tester accepts; answers with the pass cookie */
+  app.post<{ Body: { code: string; accept: boolean } }>('/api/auth/beta', { config: authLimit, schema: { body: { type: 'object', additionalProperties: false, required: ['code', 'accept'], properties: { code: { type: 'string', minLength: 1, maxLength: 100 }, accept: { type: 'boolean' } } } } },
+    async (req, reply) => {
+      checkMutationOrigin(cfg, req);
+      if (!sessions.beta.on) return { ok: true };
+      if (!req.body.accept) throw fail(400, 'beta_accept', 'Tick the box: you are 16 or older and know that characters are wiped before launch.');
+      await sessions.beta.redeem(req, reply, req.body.code);
+      return { ok: true };
+    });
+  /* a sign-in that ends without a game account leaves no live session behind at Supabase either */
+  const refused = async (s: { access_token: string }, ip: string) => { try { await sessions.from(ip).auth.logout(s.access_token, 'local'); } catch { /* it expires by itself */ } };
+
   app.post<{ Body: { email: string; password: string; displayName?: string; captchaToken?: string } }>('/api/auth/register', { config: authLimit, schema: { body: { type: 'object', additionalProperties: false, required: ['email', 'password'], properties: { email: EMAIL, password: PASSWORD, displayName: DISPLAY, captchaToken: CAPTCHA_TOKEN } } } },
     async (req, reply) => {
       checkMutationOrigin(cfg, req);
       await captcha.check(req.body.captchaToken, req.ip, 'register');
+      const pass = await sessions.beta.needPass(req);   // closed beta: no code, no sign-up and no e-mail
       const { verifier, challenge } = pkcePair();
       const flow = await sessions.createFlow('signup', verifier, { provider: 'email' });
-      try { await sessions.auth.signUp(req.body.email.trim(), req.body.password, callbackUrl, challenge, req.body.displayName?.trim()); }
+      try {
+        const made = await sessions.from(req.ip).auth.signUp(req.body.email.trim(), req.body.password, callbackUrl, challenge, req.body.displayName?.trim());
+        const id = made?.user?.id || made?.id;   // for an address already registered Supabase answers a made-up id: its row is never used and is swept after 7 days
+        if (pass && typeof id === 'string') await sessions.beta.remember(id, pass);
+      }
       catch (e) {
         if (e instanceof AuthError && e.unavailable) throw fail(503, 'auth_unavailable', 'The sign-in service is unreachable. Try again shortly.');
         if (e instanceof AuthError && (e.code === 'weak_password' || /password/i.test(e.message))) throw fail(400, 'weak_password', 'Choose a stronger password (at least 10 characters, not a common one).');
@@ -54,7 +71,7 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
       checkMutationOrigin(cfg, req);
       await captcha.check(req.body.captchaToken, req.ip, 'login');
       let s;
-      try { s = await sessions.auth.signInWithPassword(req.body.email.trim(), req.body.password); }
+      try { s = await sessions.from(req.ip).auth.signInWithPassword(req.body.email.trim(), req.body.password); }
       catch (e) {
         const ae = e as AuthError;
         if (ae.unavailable) throw fail(503, 'auth_unavailable', 'The sign-in service is unreachable. Try again shortly.');
@@ -65,14 +82,16 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
         throw fail(401, 'invalid_credentials', 'The email or password is not right.');
       }
       const old = req.cookies[cookieNames(cfg).session]; if (old) { const prev = await sessions.lookup(old); if (prev) await sessions.revoke(prev.id, 'replaced_by_login'); }
-      const created = await sessions.create(s);
+      let created;
+      try { created = await sessions.create(s, 'full', sessions.beta.newcomer(req)); } catch (e) { if (/^beta_/.test((e as any).code)) await refused(s, req.ip); throw e; }
+      if (sessions.beta.on) sessions.beta.clear(reply);
       sessionReply(reply, created);
       return { ok: true, csrfToken: created.csrf };
     });
 
   app.post('/api/auth/logout', { preHandler: guards.requireSession({ allowRecovery: true }) }, async (req, reply) => {
     const s = req.sess!;
-    try { await sessions.auth.logout(await sessions.accessToken(s.id), 'local'); } catch (e) { req.log.info({ code: (e as AuthError).code }, 'provider logout failed (session revoked here anyway)'); }
+    try { await sessions.from(req.ip).auth.logout(await sessions.from(req.ip).accessToken(s.id), 'local'); } catch (e) { req.log.info({ code: (e as AuthError).code }, 'provider logout failed (session revoked here anyway)'); }
     await sessions.revoke(s.id, 'logout'); await audit(db, s.account_id, 'session.logout', {});
     clearSessionCookie(cfg, reply); onSessionsEnded([s.id]);
     return { ok: true };
@@ -80,7 +99,7 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
 
   app.post('/api/auth/logout-all', { preHandler: guards.requireSession() }, async (req, reply) => {
     const s = req.sess!;
-    try { await sessions.auth.logout(await sessions.accessToken(s.id), 'global'); } catch (e) { req.log.info({ code: (e as AuthError).code }, 'provider global logout failed'); }
+    try { await sessions.from(req.ip).auth.logout(await sessions.from(req.ip).accessToken(s.id), 'global'); } catch (e) { req.log.info({ code: (e as AuthError).code }, 'provider global logout failed'); }
     const ids = await sessions.revokeAll(s.account_id, 'logout_all'); await audit(db, s.account_id, 'session.logout_all', { count: ids.length });
     clearSessionCookie(cfg, reply); onSessionsEnded(ids);
     return { ok: true, ended: ids.length };
@@ -92,7 +111,7 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
       await captcha.check(req.body.captchaToken, req.ip, 'recover');
       const { verifier, challenge } = pkcePair();
       const flow = await sessions.createFlow('recovery', verifier, { provider: 'email' });
-      try { await sessions.auth.recover(req.body.email.trim(), callbackUrl, challenge); }
+      try { await sessions.from(req.ip).auth.recover(req.body.email.trim(), callbackUrl, challenge); }
       catch (e) { if ((e as AuthError).unavailable) throw fail(503, 'auth_unavailable', 'The sign-in service is unreachable. Try again shortly.'); req.log.info({ code: (e as AuthError).code }, 'recover refused'); }
       setFlowCookie(cfg, reply, flow);
       return { ok: true, message: 'If an account uses this address, a reset link is on its way. Open it in this browser.' };
@@ -103,7 +122,7 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
     async (req, reply) => {
       const s = req.sess!;
       if (s.kind !== 'recovery' && !sessions.recentlyAuthenticated(s)) throw fail(403, 'reauth_required', 'Confirm it is you: enter your current password again.');
-      try { await sessions.auth.updateUser(await sessions.accessToken(s.id), { password: req.body.password }); }
+      try { await sessions.from(req.ip).auth.updateUser(await sessions.from(req.ip).accessToken(s.id), { password: req.body.password }); }
       catch (e) {
         const ae = e as AuthError; if (ae.unavailable) throw fail(503, 'auth_unavailable', 'The sign-in service is unreachable. Try again shortly.');
         if (ae.code === 'same_password') throw fail(400, 'same_password', 'Choose a password you have not used here before.');
@@ -111,7 +130,7 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
       }
       // every other session of this account ends; this browser gets a fresh full session id
       const ended = await sessions.revokeAll(s.account_id, 'password_changed', s.id); onSessionsEnded(ended);
-      const tokens = await sessions.auth.refresh((sessions.decTokens((await db.query('select provider_tokens from game.sessions where id=$1', [s.id])).rows[0].provider_tokens)).refresh_token);
+      const tokens = await sessions.from(req.ip).auth.refresh((sessions.decTokens((await db.query('select provider_tokens from game.sessions where id=$1', [s.id])).rows[0].provider_tokens)).refresh_token);
       await sessions.revoke(s.id, 'rotated');
       const created = await sessions.create(tokens, 'full'); sessionReply(reply, created);
       await audit(db, s.account_id, 'account.password_changed', { via: s.kind });
@@ -122,9 +141,9 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
   app.post<{ Body: { password: string } }>('/api/auth/reauth', { config: authLimit, preHandler: guards.requireSession(), schema: { body: { type: 'object', additionalProperties: false, required: ['password'], properties: { password: { type: 'string', minLength: 1, maxLength: 72 } } } } },
     async (req) => {
       const s = req.sess!;
-      const user = await sessions.auth.getUser(await sessions.accessToken(s.id));
+      const user = await sessions.from(req.ip).auth.getUser(await sessions.from(req.ip).accessToken(s.id));
       if (!user.email) throw fail(400, 'no_password', 'This account signs in with Google or Apple: confirm with that instead.');
-      try { const fresh = await sessions.auth.signInWithPassword(user.email, req.body.password); if (fresh.user.id !== s.auth_subject) throw new Error('user mismatch'); await sessions.replaceTokens(s.id, fresh); }
+      try { const fresh = await sessions.from(req.ip).auth.signInWithPassword(user.email, req.body.password); if (fresh.user.id !== s.auth_subject) throw new Error('user mismatch'); await sessions.replaceTokens(s.id, fresh); }
       catch (e) { if ((e as AuthError).unavailable) throw fail(503, 'auth_unavailable', 'The sign-in service is unreachable.'); await audit(db, s.account_id, 'reauth.failed', {}); throw fail(401, 'invalid_credentials', 'That password is not right.'); }
       await sessions.markAuthenticated(s.id); await audit(db, s.account_id, 'reauth.ok', { method: 'password' });
       return { ok: true };
@@ -133,24 +152,24 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
   /* Google / Apple: start (a top-level navigation). 404 when the provider is not configured. */
   app.get<{ Params: { provider: string } }>('/api/auth/oauth/:provider', { config: authLimit }, async (req, reply) => {
     const p = req.params.provider; if (!(PROVIDERS as readonly string[]).includes(p)) throw fail(404, 'unknown_provider', 'Unknown sign-in provider.');
-    const st = await providerStatus(cfg, sessions); if (!(st as any)[p]) throw fail(404, 'provider_disabled', 'This sign-in option is not available.');
+    const st = await providerStatus(cfg, sessions.from(req.ip)); if (!(st as any)[p]) throw fail(404, 'provider_disabled', 'This sign-in option is not available.');
     const { verifier, challenge } = pkcePair();
     const flow = await sessions.createFlow('oauth', verifier, { provider: p });
     setFlowCookie(cfg, reply, flow);
-    return reply.redirect(sessions.auth.authorizeUrl(p, callbackUrl, challenge), 303);
+    return reply.redirect(sessions.from(req.ip).auth.authorizeUrl(p, callbackUrl, challenge), 303);
   });
 
   /* re-authentication or identity linking through a provider (for accounts without a password, or to add Google / Apple) */
   app.post<{ Params: { provider: string; purpose: string } }>('/api/auth/oauth/:provider/:purpose', { config: authLimit, preHandler: guards.requireSession() }, async (req, reply) => {
     const { provider: p, purpose } = req.params;
     if (!(PROVIDERS as readonly string[]).includes(p) || !['link', 'reauth'].includes(purpose)) throw fail(404, 'not_found', 'Not found.');
-    const st = await providerStatus(cfg, sessions); if (!(st as any)[p]) throw fail(404, 'provider_disabled', 'This sign-in option is not available.');
+    const st = await providerStatus(cfg, sessions.from(req.ip)); if (!(st as any)[p]) throw fail(404, 'provider_disabled', 'This sign-in option is not available.');
     const s = req.sess!;
     if (purpose === 'link') await guards.requireRecentAuth(req);
     const { verifier, challenge } = pkcePair();
     const flow = await sessions.createFlow(purpose as 'link' | 'reauth', verifier, { provider: p, accountId: s.account_id, sessionId: s.id });
     setFlowCookie(cfg, reply, flow);
-    const url = purpose === 'link' ? (await sessions.auth.linkIdentityUrl(await sessions.accessToken(s.id), p, callbackUrl, challenge)).url : sessions.auth.authorizeUrl(p, callbackUrl, challenge);
+    const url = purpose === 'link' ? (await sessions.from(req.ip).auth.linkIdentityUrl(await sessions.from(req.ip).accessToken(s.id), p, callbackUrl, challenge)).url : sessions.from(req.ip).auth.authorizeUrl(p, callbackUrl, challenge);
     return { ok: true, url };
   });
 
@@ -170,7 +189,7 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
       return reply.redirect(home('signin', { auth_notice: authCode ? 'open_in_same_browser' : 'link_invalid' }), 303);
     }
     let s;
-    try { s = await sessions.auth.exchangeCode(authCode, flow.verifier); }
+    try { s = await sessions.from(req.ip).auth.exchangeCode(authCode, flow.verifier); }
     catch (e) { req.log.warn({ code: (e as AuthError).code }, 'code exchange failed'); return reply.redirect(home('signin', { auth_error: (e as AuthError).unavailable ? 'unavailable' : 'link_expired' }), 303); }
     if (flow.kind === 'link' || flow.kind === 'reauth') {
       const acct = (await db.query('select auth_subject from game.accounts where id = $1', [flow.accountId])).rows[0];
@@ -184,7 +203,10 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
     const old = req.cookies[cookieNames(cfg).session]; if (old) { const prev = await sessions.lookup(old); if (prev) await sessions.revoke(prev.id, 'replaced_by_login'); }
     const kind = flow.kind === 'recovery' ? 'recovery' : 'full';
     let created;
-    try { created = await sessions.create(s, kind); } catch (e) { const c = (e as AuthError).code; return reply.redirect(home('signin', { auth_error: c === 'account_banned' || c === 'account_suspended' ? c : 'account_unavailable' }), 303); }   // PL-11-01
+    try { created = await sessions.create(s, kind, sessions.beta.newcomer(req)); } catch (e) { const c = (e as AuthError).code;
+      if (/^beta_/.test(c)) { await refused(s, req.ip); return reply.redirect(home('signin', { auth_error: c }), 303); }
+      return reply.redirect(home('signin', { auth_error: c === 'account_banned' || c === 'account_suspended' ? c : 'account_unavailable' }), 303); }   // PL-11-01
+    if (sessions.beta.on) sessions.beta.clear(reply);
     sessionReply(reply, created, kind);
     return reply.redirect(home(kind === 'recovery' ? 'reset' : flow.kind === 'signup' ? 'verified' : 'roster'), 303);
   });

@@ -391,6 +391,13 @@ only: the cart scene (`ROAD_AFTERMATH`), hurt travellers (`ROAD_RESCUE`), NPC cu
 Asked whether an outlaw may ever sell an item it took from a player, the owner answered: "No outlaws not selling items". The outlaw
 carries it until it dies, and then it lies on its body (`docs/server/NPC_CUSTODY.md`, behind `NPC_CUSTODY`, off by default).
 
+## Dragons before launch (owner, 2026-12-23)
+
+"Do dragons but we do them prelaunch." Three breeds (moor drake, cinder dragon, rime dragon) are built before launch; the rest of the
+plan for missing features still waits for the owner's word. On their look he said "Wait for ludo": the model comes from Ludo from 28
+December, at most 15 credits, and Blender on his PC does the movements. Wild dragons stay switched off (`DRAGONS`) until the real art is
+in. Rules, numbers and what is left: `docs/design/DRAGONS.md`.
+
 ## A dispatch is dated the day it goes live (owner, 2026-12-23)
 
 "More from the Forge" was written on 19 December and went live on 23 December, but the website and the Discord post said the 19th.
@@ -398,3 +405,9 @@ The owner: "Royal dispatch is great but date is wrong". From now on a Royal Disp
 live, never the day they were drafted: the website and `#dev-log` date a dispatch by the day its file landed on `main`
 (`tools/site/news_date.js`), announcements fill `{date}` when they are posted, and header art carries no date
 (`site/admin/README.md`, `marketing/DISCORD.md`).
+
+## Closed beta with one shared code (owner, 2026-12-23)
+
+"And create account with code", "Like I send one same code to everyone." The closed beta on the test realm takes new accounts only with one
+code, the same for everyone; 16 or older; characters are wiped before launch. The code is a server secret and never goes into the
+repository, an issue or a pull request. `docs/server/BETA_CODE.md`.

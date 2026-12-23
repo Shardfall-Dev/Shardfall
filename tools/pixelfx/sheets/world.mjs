@@ -1,0 +1,37 @@
+// Gathering, crafting, places, weather and events: src/pixelfx-art-world.js, drawn by src/worldfx.js. All of it Anniabreen's own (own/),
+// every sheet lazy: it is decoded the first time it is asked for.
+import { EARTH, BONE, STONE, WOOD, LEAF, AUTUMN, SPRAY, STEAM, SOOT, GAS, HOT, IRON, GOLDEN, OATH, PACT, VIOLET, GREENF, MOON } from "./palettes.mjs";
+const O = "./own/", L = (b) => ({ lazy: true, ...b });
+
+export const SHEETS = {
+  w_stone: [O + "chips.js", { palette: STONE, seed: 3, spark: 14, n: 34, bulk: 2, dust: 16, puff: 1.6, power: 1.2, streak: 5 }, L()],
+  w_wood: [O + "chips.js", { palette: WOOD, seed: 5, kind: "wood", n: 26, bulk: 2, dust: 8, puff: 1.3, power: 1.2 }, L()],
+  w_earth: [O + "chips.js", { palette: EARTH, seed: 8, n: 38, bulk: 3, puff: 1.4, height: 3, power: 1.25, dust: 10, from: -2.4, to: -0.75 }, L()],
+  w_sparks: [O + "chips.js", { palette: IRON, seed: 13, n: 3, height: 0, dust: 0, spark: 46, streak: 7, from: -3.0, to: -0.15 }, L({ t1: 0.35, fps: 24 })],
+  w_shave: [O + "chips.js", { palette: WOOD, seed: 21, kind: "wood", n: 16, bulk: 3, dust: 12, height: 4, power: 0.7 }, L()],
+  w_splash: [O + "splash.js", { palette: SPRAY, seed: 2, n: 32, reach: 30, power: 1.15 }, L()],
+  w_ripple: [O + "splash.js", { palette: SPRAY, seed: 6, crown: 0, rings: 2, reach: 15 }, L({ fps: 14 })],
+  w_drop: [O + "splash.js", { palette: SPRAY, seed: 9, rings: 1, reach: 5, n: 4, power: 0.42, life: 0.4 }, L({ t1: 0.36 })],
+  w_dust: [O + "vapour.js", { palette: EARTH.slice(2), seed: 4, n: 16, spread: 5, rise: 11, size: 4.8, alpha: 0.85, emit: 0.12, life: 0.85, burstOut: 15 }, L({ t1: 0.95, light: 0 })],
+  w_steam: [O + "vapour.js", { palette: STEAM, seed: 7, n: 14, spread: 5, rise: 48, size: 5.2, alpha: 0.6 }, L({ light: 0 })],
+  w_soot: [O + "vapour.js", { palette: SOOT, seed: 12, n: 11, spread: 4, rise: 40, size: 5, alpha: 0.62, emit: 0.4 }, L({ t1: 1.3, light: 0 })],
+  w_gas: [O + "vapour.js", { palette: GAS, seed: 17, n: 18, spread: 5, rise: 20, size: 6.5, alpha: 0.6, emit: 0.35, life: 1.2, burstOut: 22 }, L({ light: 0 })],
+  w_gush: [O + "vapour.js", { palette: SOOT, seed: 23, n: 34, spread: 5, rise: 42, size: 4.6, alpha: 0.75, emit: 0.16, life: 0.95, burstOut: 13, embers: 16, hot: 1 }, L({ t1: 1.15, light: 0.5 })],
+  w_embers: [O + "vapour.js", { palette: SOOT, seed: 29, n: 4, spread: 5, rise: 44, size: 3.6, alpha: 0.4, embers: 34 }, L({ light: 0.3 })],
+  w_brew: [O + "pot.js", { palette: GREENF, seed: 3 }, L()],
+  w_brew2: [O + "pot.js", { palette: VIOLET, seed: 8 }, L()],
+  w_thread: [O + "thread.js", {}, L()],
+  w_leaves: [O + "foliage.js", { palette: LEAF, seed: 3 }, L()],
+  w_leaf: [O + "leaf1.js", { palette: AUTUMN }, L()],
+  w_leaf2: [O + "leaf1.js", { palette: LEAF }, L()],
+  w_teeth: [O + "spikes.js", { palette: IRON }, L()],
+  w_gleam: [O + "motes.js", { palette: GOLDEN, seed: 4, n: 44, width: 17, height: 72, shaft: 0.6 }, L({ light: 0.7 })],
+  w_oath: [O + "motes.js", { palette: OATH, seed: 6, n: 48, width: 22, height: 96, shaft: 0.7 }, L({ light: 0.75 })],
+  w_pact: [O + "motes.js", { palette: PACT, seed: 6, n: 48, width: 22, height: 96, shaft: 0.7 }, L({ light: 0.75 })],
+  w_gate: [O + "motes.js", { palette: MOON, seed: 9, n: 46, width: 18, height: 84, shaft: 0.6 }, L({ light: 0.75 })],
+  w_glint: [O + "motes.js", { palette: GOLDEN, seed: 11, n: 16, width: 7, height: 20, shaft: 0.5, dur: 0.8 }, L({ t1: 0.8, light: 0.5 })],
+  w_rocket: [O + "firework.js", { palette: GOLDEN, seed: 5 }, L({ light: 0.6, fps: 12 })],
+  w_rocket2: [O + "firework.js", { palette: PACT, seed: 9 }, L({ light: 0.6, fps: 12 })],
+  w_fountain: [O + "jet.js", { palette: SPRAY, seed: 2 }, L()],
+  w_shore: [O + "shore.js", { palette: SPRAY, seed: 4 }, L()],
+};

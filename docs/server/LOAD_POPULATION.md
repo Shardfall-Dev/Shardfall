@@ -313,3 +313,9 @@ laid-out field and bandage themselves), gatherers waited at emptied nodes (they 
 doorway (they now walk to the middle of the room). Not reached in 30 minutes: a bonded pet's death and revival (bonding needs two
 hours of play with the pet). Gatherers and deck crews slow down late in the window (nodes near the Quay emptied; ships at anchor
 waiting on the muster) without going idle.
+
+## A profile from the staging machine
+
+`load-staging.yml` takes `profile_after` (seconds after the bots start): 60 s of processor profile on the Machine itself, printed at the top
+of the Report step as function names and shares (`tests/server/load/profile-remote.js`). Staging reads memory several times slower than a
+development box, so a local profile does not show what costs most there. Positions are those of the code as tsx loads it.

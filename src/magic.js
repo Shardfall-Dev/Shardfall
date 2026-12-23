@@ -3,6 +3,8 @@
    effects, fields, runes, summons, the spellbook panel and the hotbar signs. Brief: docs/magery/Magery_Brief.txt.
    Runs inside the game block: everything here is called at run time, after src/game.js has defined its state. */
 const MG = SF.MAGERY;
+/* a touch screen has no Esc: the Cancel button lets a held spell go */
+const mgLetGo = () => matchMedia('(pointer:coarse)').matches ? 'Cancel lets it go' : 'Esc lets it go';
 const TIMERS = []; function at(d, fn) { TIMERS.push({ t: GT + d, fn }); }
 const FIELDS = [], GATES = [], RESOLVED = new Set();
 let CASTID = 0;
@@ -119,7 +121,7 @@ function armHeld() {
   if (['ground', 'anchor', 'adjacent', 'container', 'object', 'field'].includes(sp.tgt)) AIM = { kind: 'spell', r: sp.radius || (sp.segments ? .5 : .6), range: sp.range || SF.SPELL_RANGE, fn: pt => releaseHeld(pt) };
   if (sp.tgt === 'rune') openPanel('mrunes');
   if (sp.id === 'magery.56') openPanel('mform');
-  log(`${sp.n} is held for ${MG.HOLD} s. Tap ${TGT_TEXT[sp.tgt] || 'a target'} to release; Esc lets it go.`, '#ffe08a');
+  log(`${sp.n} is held for ${MG.HOLD} s. Tap ${TGT_TEXT[sp.tgt] || 'a target'} to release; ${mgLetGo()}.`, '#ffe08a');
 }
 // the dedicated Cancel-cast button (and Esc): during prep it is an interruption (half mana, reagents back);
 // a held spell is let go unused — its charge was spent at a successful prep — with the normal recovery
@@ -181,7 +183,7 @@ function releaseHeld(t, extra) {
   const res = sp.legacy ? (applyLegacy(sp, target), true) : effectOn(sp, target, extra || {});
   if (res === false) return false;                                                // effect refused the target: the hold timer keeps running
   playOnce('CastRelease', 0); questEvent({ type: 'cast', spell: sp.id }); P.held = null; AIM = null; P.spellReadyAt = GT + MG.RECOVERY; closeMagicPanel();
-  if (!sp.legacy) { if (sp.delay) snd('magic.release', { key: 'P' }); if (!DELIVERED[sp.effect]) spellSnd(sp, target === P ? P : pos); }   // launch, then the effect where it lands
+  if (!sp.legacy) { if (sp.delay) snd(launchSnd(sp), { key: 'P' }); if (!DELIVERED[sp.effect]) spellSnd(sp, target === P ? P : pos); }   // launch, then the effect where it lands
   if (P.hidden && !(sp.effect === 'concealment' && target === P)) reveal(P.mg && P.mg.invis > GT ? 'Casting ends your invisibility.' : 'Your spell reveals you.');
   if (target !== P && pos.x !== undefined) faceToward(P, pos.x, pos.y);
   return true;
@@ -473,7 +475,7 @@ function summonAt(sp, pt, M) {
   const look = SUMMON_LOOK[sp.id], type = sp.id === 'magery.40' ? pick(['boar', 'hound']) : null;
   const e = addEnt({ kind: 'pet', type, name: type ? 'conjured ' + MON[type].n : look.n, x: pt.x, y: pt.y, hp: s.hp, max: s.hp, state: '', home: { x: pt.x, y: pt.y }, sect: 0, ward: 0, order: 'follow', slots: s.slots, target: null,
     summon: { id: sp.id, wild, banish: s.banishDifficulty, prio: s.targetPriority, M, circle: sp.circle, melee: [s.meleeMin, s.meleeMax, s.meleeIntervalS], ranged: s.rangedMax ? [s.rangedMin, s.rangedMax, s.rangedIntervalS, s.rangeTiles] : null, col: look && look.col, int: sp.id === 'magery.58' ? 10 : 40 }, until: GT + MG.summonLife(sp, M) });
-  FX.push({ k: 'ring', x: e.x, y: e.y, c: (look && look.col) || '#e0e0ff', t0: GT, dur: .9 });
+  VFX.arrive(e.x, e.y); FX.push({ k: 'ring', x: e.x, y: e.y, c: (look && look.col) || '#e0e0ff', t0: GT, dur: .9 });
   log(wild ? `${cap1(e.name)} answer${sp.id === 'magery.33' ? '' : 's'}. They choose their own victims — keep clear.` : `${cap1(e.name)} answers. Select a creature and order your pets to attack.`, '#ffe08a'); return true;
 }
 function summonTarget(p) {
@@ -593,7 +595,7 @@ const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
 let MDET = null;
 function spellbookPanel() {
   const M = mval(), known = knownSpells(), hasBook = SF.count(P.pack, 'spellbook') > 0; const c = +(PTAB || 1) || 1;
-  let h = `<div class="note">Magery ${f1(P.skills.magery.v)} · Evaluating Intelligence ${f1(P.skills.evaluatingintelligence.v)} · ${hasBook ? known.size + ' / 64 spells in your book' : '<b class="warn">no spellbook in your pack</b>'}. Tap a slot to prepare, then tap a target to release (held ${MG.HOLD} s; you can keep fighting while it is held, Esc or the held button lets it go). Drag a sign to the bar, or long-press it.</div>`;
+  let h = `<div class="note">Magery ${f1(P.skills.magery.v)} · Evaluating Intelligence ${f1(P.skills.evaluatingintelligence.v)} · ${hasBook ? known.size + ' / 64 spells in your book' : '<b class="warn">no spellbook in your pack</b>'}. Tap a slot to prepare, then tap a target to release (held ${MG.HOLD} s; you can keep fighting while it is held, ${matchMedia('(pointer:coarse)').matches ? 'the Cancel button lets it go' : 'Esc or the held button lets it go'}). Drag a sign to the bar, or long-press it.</div>`;
   h += `<div class="chips">${[1, 2, 3, 4, 5, 6, 7, 8].map(i => btn('mtab', ROMAN[i], { c: i }, i === c ? 'ac' : '')).join('')}</div>`;
   for (const sp of MG.SPELLS.filter(s => s.circle === c)) {
     const k = known.has(sp.id), sc = SF.count(P.pack, sp.scroll), ch = MG.bookChance(sp, M), rg = sp.regs.map(r => `${SF.ITEMS[r].n}${SF.count(P.pack, r) ? '' : ' ✗'}`).join(', ');

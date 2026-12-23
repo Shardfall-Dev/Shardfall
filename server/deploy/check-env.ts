@@ -31,6 +31,7 @@ if (!vars.SUPABASE_SECRET_KEY) warnings.push('SUPABASE_SECRET_KEY is empty: Supa
 if (!vars.METRICS_TOKEN) warnings.push('METRICS_TOKEN is empty: /api/metrics is public (aggregates only)');
 if (!vars.GM_PASSWORD_HASH) warnings.push('GM_PASSWORD_HASH is empty: the Game Master is off');
 if (vars.PUBLIC_URL && dbUrl && vars.SUPABASE_AUTH_URL && !vars.SUPABASE_AUTH_URL.startsWith('https://')) errors.push('SUPABASE_AUTH_URL must be https');
+warnings.push(vars.BETA_CODE ? `closed beta: new accounts need the code, at most ${vars.BETA_MAX_ACCOUNTS || 50}` : vars.BETA_MAX_ACCOUNTS ? 'closed beta without a BETA_CODE: nobody can make a new account' : 'BETA_CODE is empty: anyone can make an account');
 const say = flyImport ? console.error : console.log;   // stdout carries only the import text in that mode
 say(`${file}: ${Object.keys(vars).length} variables (${Object.keys(vars).sort().join(', ')})`);
 for (const w of warnings) say('warning: ' + w);
