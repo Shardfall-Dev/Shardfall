@@ -48,11 +48,12 @@ test('per account, per address and the hello deadline', async () => {
   await sleep(2600); assert.ok(hb.msgs.some(m => m.type === 'welcome'), 'joined'); assert.ok(isOpen(hb), 'a socket with a character is not timed out');
   assert.ok(g().helloTimeouts >= 3); hb.ws.close();
 
-  // one address: four sockets from four accounts, the fifth upgrade is refused before the session is read (429); another address is fine
+  // one address: four sockets from four accounts, the fifth is refused (4009), and the page is told why; another address is fine
   const users = await Promise.all([0, 1, 2, 3, 4].map(i => player(srv, 'Ip' + 'abcde'[i])));
   const same = users.slice(0, 4).map(u => sock(srv, u.c, '203.0.113.7'));
   for (const s of same) assert.equal(await s.status, null);
-  assert.equal(await sock(srv, users[4].c, '203.0.113.7').status, 429);
+  const fifth = await sock(srv, users[4].c, '203.0.113.7').closed; assert.equal(fifth.code, P.CLOSE.TOO_MANY); assert.match(fifth.reason, /this address/); assert.ok(same.every(isOpen));
+  assert.equal((srv.app.gateway as any).ipRefusalLogged.size, 1, 'and it is logged');
   const other = sock(srv, users[4].c, '203.0.113.8'); assert.equal(await other.status, null);
   assert.ok(g().refusedIp >= 1);
   for (const s of [...same, other]) s.ws.close();
@@ -111,6 +112,24 @@ test('places kept: coming back while the old connection still looks open', async
   await hello(s1); const sn = sock(srv, n.c, '192.0.2.21'); assert.equal(await sn.status, null);
   const c1 = [...(srv.app.gateway as any).conns].find((o: any) => o.characterId === a.ch.id) as any; c1.lastRefill -= 60_000;   // silent for a minute
   const s2 = sock(srv, a.c, '192.0.2.20'); assert.equal(await s2.status, null); await hello(s2); assert.equal((await s1.closed).code, P.CLOSE.TAKEN_OVER); assert.ok(isOpen(s2) && isOpen(sn));
+});
+
+/* with two connections an account (production), a player on a bad network can have both of them dead on the server's side: coming back
+   takes their place, whether the realm is full or not; a page refused for its account would stop trying */
+test('an account at its own cap: a player coming back replaces its dead connections, never one it is playing on', async () => {
+  const srv = await startServer({ TRUST_PROXY: 'true', WS_MAX_PER_ACCOUNT: '2', WS_HELLO_SECONDS: '60' }); open.push(srv);
+  const a = await player(srv, 'Mb'), hello = async (s: Sock) => { s.ws.send(JSON.stringify({ v: P.PROTOCOL_VERSION, type: 'hello', id: 'hello', p: { characterId: a.ch.id, release: currentRelease() } })); for (let i = 0; i < 100 && !s.msgs.some(q => q.type === 'welcome'); i++) await sleep(50); assert.ok(s.msgs.some(q => q.type === 'welcome')); };
+  const s1 = sock(srv, a.c, '192.0.2.30'); assert.equal(await s1.status, null); await hello(s1); const s2 = sock(srv, a.c, '192.0.2.31'); assert.equal(await s2.status, null);
+  const s3 = sock(srv, a.c, '192.0.2.32'); assert.equal((await s3.closed).code, P.CLOSE.TOO_MANY, 'playing on the first: a third is refused'); assert.ok(isOpen(s1) && isOpen(s2));
+  ([...(srv.app.gateway as any).conns].find((o: any) => o.characterId === a.ch.id) as any).lastRefill -= 60_000;   // the first has gone quiet, the second never said hello
+  const s4 = sock(srv, a.c, '192.0.2.33'); assert.equal(await s4.status, null); await hello(s4); await Promise.all([s1.closed, s2.closed]); assert.ok(isOpen(s4));
+  /* the same for its address: the last place there is its own dead connection */
+  const near = await startServer({ TRUST_PROXY: 'true', WS_MAX_PER_IP: '2', WS_HELLO_SECONDS: '60' }); open.push(near);
+  const b = await player(near, 'Mc'), n = await player(near, 'Md'), say = async (s: Sock) => { s.ws.send(JSON.stringify({ v: P.PROTOCOL_VERSION, type: 'hello', id: 'hello', p: { characterId: b.ch.id, release: currentRelease() } })); for (let i = 0; i < 100 && !s.msgs.some(q => q.type === 'welcome'); i++) await sleep(50); assert.ok(s.msgs.some(q => q.type === 'welcome')); };
+  const t1 = sock(near, b.c, '192.0.2.40'); assert.equal(await t1.status, null); await say(t1); const tn = sock(near, n.c, '192.0.2.40'); assert.equal(await tn.status, null);
+  assert.equal((await sock(near, b.c, '192.0.2.40').closed).code, P.CLOSE.TOO_MANY);
+  ([...(near.app.gateway as any).conns].find((o: any) => o.characterId === b.ch.id) as any).lastRefill -= 60_000;
+  const t2 = sock(near, b.c, '192.0.2.40'); assert.equal(await t2.status, null); await say(t2); await t1.closed; assert.ok(isOpen(t2) && isOpen(tn));
 });
 
 test('the caps are configuration, checked at start', async () => {
