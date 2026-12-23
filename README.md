@@ -4,6 +4,12 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Rare finds: 54 more decorations, waiting for the roll
+
+- 54 rares cut from paintings the kits already had (`SF.RARES.MORE`), each from one dungeon, creature family or region: the drowned altar, a gilt mirror that lies, the last shift's cart, a clutch of wyrm eggs. 0 Ludo. **Nothing drops them yet:** the tiered roll is still off, and they are in no live pool.
+- The roll now reads where a kill was, so dungeon depth and region tables work (`DROPS.place`). A boss's ultra is 0.1 %.
+- Backpack icons v1.0.14. What still stands in the way of switching on: `docs/design/RARE_DROPS_PLAN.md` §11.
+
 ## vNEXT — Rare finds: the tiered roll and its supply gate, switched off
 
 - The shared roll for rare, very rare and ultra rare finds (`SF.RARES.DROPS`, `src/furniture.js`), stage 1 of `docs/design/RARE_DROPS_PLAN.md`. **It is off: no drop, chance or die changes.** Cosmetic finds only, never gold or gear.

@@ -24,12 +24,12 @@ with sync_playwright() as p:
     CLR_JS = """window.__CLR = (x, y) => { const S = __SF; for (const e of S.ents.filter(e => !e.gone && e !== S.P && (e.kind === 'mon' || e.kind === 'npc') && e.role !== 'architect' && Math.abs(e.x - x) < 14 && Math.abs(e.y - y) < 14)) S.rmEnt(e); };"""
     pg.add_init_script(CLR_JS); pg.evaluate("() => { " + CLR_JS + " }")
     r = pg.evaluate("""() => { const S = __SF, SF = S.SF, RA = SF.RARES, F = SF.FURN, bad = [], sold = Object.values(S.SHOPS).flat();
-      for (const [id] of RA.LIST) { if (SF.RECIPE[id]) bad.push('recipe ' + id); if (sold.includes(id)) bad.push('shop ' + id); if (!SF.ITEMS[id].nosell || !SF.ITEMS[id].rare) bad.push('flags ' + id);
+      for (const [id] of RA.LIST.concat(RA.MORE)) { if (SF.RECIPE[id]) bad.push('recipe ' + id); if (sold.includes(id)) bad.push('shop ' + id); if (!SF.ITEMS[id].nosell || !SF.ITEMS[id].rare) bad.push('flags ' + id);
         for (let fr = 0; fr < F.BY[id].facings.length; fr++) if (!S.fnSprite(id, fr)) bad.push('art ' + id + ' ' + fr); }
-      return { n: RA.LIST.length, ids: RA.LIST.map(r => r[0]), bad }; }""")
+      return { n: RA.LIST.length + RA.MORE.length, ids: RA.LIST.concat(RA.MORE).map(r => r[0]), bad }; }""")
     rects = json.loads(re.search(r'const BAG_ICONS = (\{.*?\});\n', open(f, encoding='utf-8').read()).group(1))['rect']
     r['bad'] += ['icon ' + i for i in r['ids'] if i not in rects]; del r['ids']
-    check(r['n'] >= 15 and not r['bad'], 'every rare has a backpack icon and art for each facing, no recipe, no keeper sells it', r)
+    check(r['n'] == 73 and not r['bad'], 'every rare has a backpack icon and art for each facing, no recipe, no keeper sells it', r)
     got = pg.evaluate(KILL, 'bellkeeper')
     check(got == ['rare_drowned_bell'], "the Bellkeeper's body can hold one of the Sunken Bell's rares", got)
     check(pg.evaluate(KILL, 'boar') == [], 'a reed boar carries no rare out of the Hearthwake season', None)
@@ -41,7 +41,7 @@ with sync_playwright() as p:
     off = pg.evaluate("() => __SF.SF.RARES.DROPS.ON"); pg.evaluate("() => { __SF.SF.RARES.DROPS.ON = true; }")
     yours, theirs, wolf = pg.evaluate(KILL, 'bellkeeper'), pg.evaluate(KILL.replace('S.killMon(m, P, null)', 'S.killMon(m, null, null)'), 'bellkeeper'), pg.evaluate(KILL, 'boar')
     pg.evaluate("() => { __SF.SF.RARES.DROPS.ON = false; }")
-    check(off is False and yours == ['rare_drowned_bell'] and theirs == [] and wolf == [], 'the tiered roll ships off; on, your kill can hold a find, another\'s never', [off, yours, theirs, wolf])
+    check(off is False and yours == ['rare_drowned_altar'] and theirs == [] and wolf == ['rare_drowned_net'], 'the tiered roll ships off; on, your kill can hold a find of its dungeon or its region, another\'s never', [off, yours, theirs, wolf])
     # a cottage (as tests/housing-smoke/furniture.py) dressed with rares
     spot = pg.evaluate("""() => { const S = __SF, HS = SF_HOUSING, m = S.hoMask(), P = S.P, W = S.GW, H = S.GH, n = S.ents.find(e => e.kind === 'npc' && e.role === 'architect'); if (n) { P.x = n.x + 1; P.y = n.y; }
       const out = []; const w = { W, H, mask: m, houses: [] }; const cx = Math.round(P.x), cy = Math.round(P.y);

@@ -4,7 +4,7 @@ Owner brief (Asmax, 2026-12-19 01:30 UTC, in Polish): design a big first plan of
 of house decorations, clothes the tailor cannot make, and some splendid cloaks. People must keep farming, so some items should be
 super rare, some ultra rare, some only rare. Different spawns, different monsters, different NPCs, different drops.
 
-**Built so far:** stage 1's roll, tiers and supply gate, switched off (§11). Nothing below is live.
+**Built so far:** stage 1's roll, tiers and supply gate, and stage 3's decorations, switched off (§11). Nothing below is live.
 
 This is a **plan, not code**. It builds on what is in `main` or in flight and does not replace it:
 
@@ -320,18 +320,25 @@ Still open (need Asmax):
   ubrań na PC, 7) nowe grafiki ozdób, 8) księga kolekcji, wiki, narzędzia GM. Etapy 1–5 bez kredytów Ludo.
 - **Decyzje wzięte domyślnie** i **pytania otwarte**: sekcja 9.
 
-## 11. Stage 1 as built (switched off)
+## 11. Stages 1 and 3 as built (switched off)
 
 `SF.RARES.DROPS` in `src/furniture.js`, one table for the game and the server. `ON` is false: every kill, chest and hoard still rolls
 `SF.RARES.CH`, with the same dice in the same order (`tests/server/unit/raredrops.test.ts`).
 
 - **One source, one find.** A source is a short list of steps (family, then dungeon depth or region, then season). The first hit ends the
-  roll. A dug hoard gives one find at most, not one for its chest and one for its map. A tier with nothing in it yet gives the tier below.
+  roll. A dug hoard gives one find at most, not one for its chest and one for its map. A tier with nothing in its pool gives the tier below.
 - **Decided once.** `DROPS.offer(source, ctx, rng)` returns the decision as plain data, an empty one too: save it with the place, and make
   the item with `DROPS.take(offer)` once. It returns null while the roll is off; save nothing then. Kills and chests roll as they open.
-- **Whose find.** `ctx.who` is `'player'` (their pets too), `'greenhand'` (plain rares only) or empty (nothing).
-- **Changing it.** `BANDS`, `BOSS`, `DEPTH`, `REGION`, `CHEST`, `TMAP` and `CAMP` hold the chances, `GRADE` an item's tier, `FAMILY`,
-  `REGIONS` and `CAMPS` the pools. Then run `node tools/economy/rares_supply.js`.
+- **Whose find, and where.** `ctx.who` is `'player'` (their pets too), `'greenhand'` (plain rares only) or empty (nothing). `ctx.x, y` gives
+  the dungeon and depth, or the region of the nearest shrine (`DROPS.place`).
+- **The finds.** `SF.RARES.MORE`: 54 decorations from paintings the kits already had, 0 Ludo, icons in pack v1.0.14. Each comes from one
+  dungeon, family or region; a dungeon's rares and very rares also turn up in chests, hoards and on strong creatures. None is in a live pool.
+- **Changing it.** `BANDS`, `BOSS`, `DEPTH`, `REGION`, `CHEST`, `TMAP` and `CAMP` hold the chances; a row of `MORE` holds a find's tier and
+  place. Then run `node tools/economy/rares_supply.js`.
+
+Changed from the plan: a boss's ultra is 0.1 %, not 0.4 % (at 0.4 % each boss's own would come 9 to 17 times a month). Not made, because
+they need tinting or new art: the rugs, crystals, webbed candelabra, gargoyle and Ashfen lantern. The scorched sigil was left out for its
+pentagram. Filled in from other paintings: 17 pieces such as the drowned altar, the serpent's seat and the wishing well.
 
 **The gate** counts the realm's supply exactly from the world export. It fails if a tier leaves its §3.3 band or a pool holds gold, gear
 or anything with a stat, recipe or price. Its other limits are listed as blockers now and become failures once `ON` is true.
@@ -341,8 +348,9 @@ or anything with a stat, recipe or price. Its other limits are listed as blocker
 | Finding | Number |
 |---|---|
 | One player's fighting | rare per 2.9 h, very rare per 35 h, ultra per 714 h, as planned |
-| Today's 17 dungeon rares are too few to carry every tier | about 630 to 695 of each a month, against a limit of 400 |
-| Bosses' own ultras, if each boss is always killed on return | 9 to 17 of each a month, against the plan's 5 |
+| Plain rares | every one under its limit of 400 a month |
+| Very rares | 9 come too often: 69 to 208 a month against 60, mostly the dungeons' single very rare |
+| Ultras | the wyrm eggs about 4 a month; 54 of 58 ultra rolls have no ultra to give yet |
 | Hearthwake's live roll, for comparison | about 730 winter rares a day at the plan's 115,200 kills a day |
 
 The realm's size, kills and chest counts are guesses (`REALM` in the tool). The limits of 400 and 60 a month for rare and very rare are
@@ -350,16 +358,15 @@ twice §3.3's estimates; only the ultra's 5 comes from the plan.
 
 ### Before it can be switched on
 
-1. Finds of every tier in the pools (stages 2 and 3), so the gate has no blockers.
-2. The callers' missing context: the dungeon and depth of a kill, its region, and the spawner's dry time (`DROPS.dried`, `DROPS.dryOf`).
-   Until then those steps give nothing and no spawner dries.
+1. More very rares and ultras (the cloths of stage 2 and the cloaks of stage 5), so the gate has no blockers.
+2. The spawner's dry time in the callers (`DROPS.dried`, `DROPS.dryOf`). Until then no spawner dries.
 3. The tier's colour in the tooltip, the "found by" line, the `rare.drop` journal row, the wiki page.
 4. A camp's chance and pool, budgeted in the gate.
 
 ### Asmax decides
 
-- **When it goes on.** Recommended: after stage 3.
-- **Boss ultras.** Recommended: 0.1 % instead of 0.4 %, which keeps each under 5 a month.
-- **Hearthwake's 0.8 %.** It is live and generous beside everything here. Recommended: leave it this winter, lower it for the next.
+- **When it goes on.** Recommended: once the gate has no blockers.
+- **Boss ultras** at 0.1 %, taken for now.
+- **Hearthwake's 0.8 %.** It is live and generous beside everything here. Left as it is this winter; recommended lower for the next.
 - **Camps.** What chance a wild camp's find gets. It is 0 until then.
-- **The tiers and rates themselves** (§9).
+- **The tiers and rates themselves** (§9), and the draft names.

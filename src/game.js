@@ -788,7 +788,7 @@ function killMon(m, src, hx) {
   for (const [id, ch] of drill ? [] : d.rare || []) if (R() < ch) cont.items.push(magicLoot(lootItem(id, 1, rnd(60, 100)), d.boss ? 5 : 3, d.boss ? 1 : .35));
   if (!drill) { const k = SF.STARTER_KIT.roll(d, R); if (k) cont.items.push(lootItem(k.id, 1, k.pct)); }   // a footpad's worn leather (SF.STARTER_KIT, src/wilds.js wildsBand)
   if (!drill && m.kind === 'mon') { const xi = SF.MAGIC_LOOT.tierDrop(d, R); if (xi) cont.items.push(xi); }   // UOR-7: one more magic item now and then, by the creature's tier
-  if (!drill && m.kind === 'mon' && SF.RARES) { const ri = SF.RARES.kill(m.type, d, R, typeof hwOn === 'function' && hwOn(), { who: mine ? rareWho() : '', family: ecoP(m.type).f }); if (ri) cont.items.push(ri); }   // SBX-9: now and then a rare decoration (src/furniture.js SF.RARES)
+  if (!drill && m.kind === 'mon' && SF.RARES) { const ri = SF.RARES.kill(m.type, d, R, typeof hwOn === 'function' && hwOn(), { who: mine ? rareWho() : '', family: ecoP(m.type).f, x: m.x, y: m.y }); if (ri) cont.items.push(ri); }   // SBX-9: now and then a rare decoration (src/furniture.js SF.RARES)
   if (m.sp && m.sp.cem && !drill) cemLoot(cont, m);   // a town cemetery's first loot (src/cemeteries.js)
   if (!drill && (d.boss || d.diff >= 75) && R() < (d.boss ? 1 : .15)) { const m = newTreasureMap(d.boss ? 4 + (R() < .5 ? 1 : 0) : 1 + Math.floor(R() * 3)); if (m) cont.items.push(m); }   // treasure maps from strong foes
   if (m.purse && !drill) cont.items.push(SF.newItem('gold', m.purse));

@@ -247,10 +247,69 @@ const RARE = { VERSION: '1.0.0',
     ['rare_cult_obelisk', 'Toppled cult obelisk', 60, 'wyrm', B('wh_obelisk'), 'Its carvings are best not read aloud.'],
     ['rare_hw_fir', 'Hearthwake fir', 25, 'winter', [['hw_tree_1'], ['hw_tree_2']], 'A fir dressed for the Hearthwake feast. Its needles never drop.'],
     ['rare_hw_lantern', 'Wreathed feast lantern', 6, 'winter', [['hw_lantern_1'], ['hw_lantern_2']], 'Hung at the Hearthwake feast, then kept, as the best ones are.']] };
+/* stage 3 (docs/design/RARE_DROPS_PLAN.md §8): more decorations for DROPS, cut from paintings the kits already have. They are furniture like the
+   rares above, but only DROPS hands them out: they stand in no RARE.POOL, so the live rolls never give one while DROPS is off.
+   [id, name, kg, tier, where, facings, flavour]. where, the one place each comes from: 'den:' a dungeon, 'fam:' a creature family, 'reg:' a
+   region (D.SHRINES). */
+RARE.MORE = [
+  ['rare_leviathan_rib', 'Leviathan rib cage', 55, 1, 'den:bell', B('sb_ribs'), 'Whatever it belonged to swam under the chapel for a long time.'],
+  ['rare_drowned_chain', 'Coil of drowned chain', 25, 1, 'den:bell', B('sb_chain'), 'It held the bell up. Then it held the bell down.'],
+  ['rare_drowned_altar', 'Drowned altar', 60, 2, 'den:bell', B('sb_altar'), 'Weed grows in the carving. Something still polishes the top.'],
+  ['rare_lying_mirror', 'Gilt mirror that lies', 18, 1, 'den:keep', B('kp_gilt_mirror'), 'You look well in it. Everyone does.'],
+  ['rare_fallen_chandelier', 'Fallen chandelier', 30, 1, 'den:keep', B('kp_chandelier_fallen'), 'Half its candles went on burning where it fell.'],
+  ['rare_fallen_banner', 'Banner of a fallen court', 6, 2, 'den:keep', B('kp_banner'), 'No herald living can name the arms on it.'],
+  ['rare_last_cart', "The last shift's cart", 45, 1, 'den:deep', B('hd_cart'), 'Still loaded. Nobody came up to empty it.'],
+  ['rare_star_moss', 'Cushion of star moss', 4, 1, 'den:deep', B('hd_fungus_b'), 'It glows brighter when the room is quiet.'],
+  ['rare_old_crusher', 'Blue-ore crusher', 60, 2, 'den:deep', B('hd_crusher'), 'Its hopper is full of a blue ore no smith has a name for.'],
+  ['rare_shed_skin', 'Shed wyrm skin', 5, 1, 'den:maw', B('gm_shed_skin'), 'Thin as paper. The rest of the wyrm has grown since.'],
+  ['rare_gilt_urn', 'Gilded urn', 12, 1, 'den:maw', B('gm_urn'), 'Heavy at the bottom and stoppered with wax. Best left so.'],
+  ['rare_serpent_seat', 'Seat of the serpent', 60, 2, 'den:maw', B('gm_serpent_throne'), 'Comfortable, until you notice who is looking over your shoulder.'],
+  ['rare_wyrm_eggs', 'Clutch of wyrm eggs, still warm', 20, 3, 'den:maw', B('gm_eggs'), 'They have been warm for years. Do not think about it.'],
+  ['rare_ossuary_shelf', 'Ossuary shelf', 55, 1, 'den:crypt', B('sr_ossuary'), 'Every niche is labelled, in a hand that never tires.'],
+  ['rare_untended_shrine', 'Shrine nobody tends', 50, 2, 'den:crypt', B('sr_shrine_lit'), 'The candles are always fresh.'],
+  ['rare_cult_bell', 'Summoning bell of the Tithe', 50, 1, 'den:wyrm', B('wh_bell'), 'Struck three times it called them. Nobody has tried a fourth.'],
+  ['rare_candle_tree', 'Candle tree of the Tithe', 25, 2, 'den:wyrm', B('wh_chandelier'), 'The wax is red all the way through.'],
+  ['rare_vigil_candles', 'Vigil candles', 3, 1, 'fam:undead', B('sr_candles'), 'Lit by someone who meant to come back.'],
+  ['rare_ash_urn', 'Ash urn of an unknown lord', 12, 1, 'fam:undead', B('sr_urn'), 'The name was worn away long before he was.'],
+  ['rare_grave_wreath', 'Wreath that never wilts', 2, 1, 'fam:undead', B('sr_wreath'), 'It was dry when it was laid, and it has stayed so.'],
+  ['rare_cold_brazier', 'Cold-flame brazier', 14, 1, 'fam:undead', B('sr_brazier'), 'White fire, and no warmth in it at all.'],
+  ['rare_empty_coffin', 'Coffin, unclaimed', 30, 1, 'fam:undead', B('sr_coffin'), 'Its owner got up and left.'],
+  ['rare_mourner', 'Hooded mourner', 55, 2, 'fam:undead', B('sr_mourner'), 'Whoever lifts the veil finds only more stone.'],
+  ['rare_leaning_stones', 'Three leaning gravestones', 45, 2, 'fam:undead', B('sr_tombstones'), 'A family, by the way they lean together.'],
+  ['rare_red_candles', 'Red cult candles', 3, 1, 'fam:tithe', B('wh_candles'), 'They burn down and are never any shorter.'],
+  ['rare_tithe_idol', 'Horned idol of the Tithe', 40, 1, 'fam:tithe', B('wh_idol'), 'It faces the door, however you set it down.'],
+  ['rare_tithe_cauldron', 'Cauldron that is never empty', 28, 1, 'fam:tithe', B('wh_cauldron'), 'Something in it is still turning over.'],
+  ['rare_tithe_banner', 'Banner of the Crimson Tithe', 8, 2, 'fam:tithe', B('wh_banner'), 'The dye has not faded. It is not dye.'],
+  ['rare_daemon_brazier', 'Daemon-lit brazier', 14, 1, 'fam:daemons', B('wh_brazier'), 'Nobody has ever fed it.'],
+  ['rare_ratman_hoard', "Ratman's trinket hoard", 8, 2, 'fam:vermin', B('gm_hoard_small'), 'All of it glitters. None of it is gold.'],
+  ['rare_stone_lion', 'Crownlands lion', 55, 1, 'reg:abeerdoom', B('td_statue_lion'), 'One of a pair. The other is still being looked for.'],
+  ['rare_stone_knight', 'Stone knight', 55, 1, 'reg:abeerdoom', B('td_statue_knight'), 'He guarded a bridge that is no longer there.'],
+  ['rare_sundial', 'Old sundial', 40, 1, 'reg:abeerdoom', B('td_sundial'), 'Right twice a day, and only if you turn it.'],
+  ['rare_old_guard', 'Armour of the old guard', 35, 2, 'reg:abeerdoom', B('td_armor_royal'), 'For show. The straps gave out three kings ago.'],
+  ['rare_flower_cart', 'Flower cart', 30, 1, 'reg:vespar', B('td_flower_cart'), 'It lost a market day and never went back.'],
+  ['rare_washing_line', 'Washing line', 8, 1, 'reg:vespar', B('td_washing_line'), 'Still damp. It is always still damp.'],
+  ['rare_wild_hives', 'Wild beehives', 15, 1, 'reg:vespar', B('td_beehives'), 'The bees moved out. The humming stayed.'],
+  ['rare_garden_fountain', 'Garden fountain', 60, 2, 'reg:vespar', B('td_fountain'), 'Nobody has found where the water comes from.'],
+  ['rare_canary_cage', 'Canary cage', 20, 1, 'reg:mynoc', B('hd_cage'), 'Too big for a canary. The miners would not say more.'],
+  ['rare_pick_rack', "Old miners' pick rack", 18, 1, 'reg:mynoc', B('hd_pick_rack'), 'Each handle is worn to a different hand.'],
+  ['rare_old_winch', 'Old winch', 40, 1, 'reg:mynoc', B('hd_winch'), 'It hauled up more than ore, once.'],
+  ['rare_singing_stone', 'Singing stalagmite', 45, 2, 'reg:mynoc', B('hd_stalagmites'), 'Put your ear to it. The mountain is humming.'],
+  ['rare_blossom_tree', 'Ever-blossom tree', 40, 1, 'reg:skara', B('td_tree_blossom'), 'In flower the whole year round, and never a fallen petal.'],
+  ['rare_tall_cypress', 'Tall cypress', 35, 1, 'reg:skara', B('td_tree_cypress'), 'Dug up whole, with the wind still in it.'],
+  ['rare_wishing_well', 'Wishing well', 60, 2, 'reg:skara', B('td_well'), 'The coins are gone. The wishes are not.'],
+  ['rare_college_candelabra', 'College candelabra', 8, 1, 'reg:moonglen', B('kp_candelabra'), 'It has watched a thousand scholars fall asleep.'],
+  ['rare_clipped_bay', 'Clipped bay tree', 25, 1, 'reg:moonglen', B('td_tree_planter'), 'Perfectly round. A mage did it, for a wager.'],
+  ['rare_founder_statue', 'Statue of the founder', 60, 2, 'reg:moonglen', B('td_statue_king'), 'Every college claims him. None has his name.'],
+  ['rare_drowned_net', "Drowned fisher's net", 12, 1, 'reg:quay', B('sb_net'), 'It came up without him.'],
+  ['rare_pearl_shells', 'Pearl-shell heap', 5, 1, 'reg:quay', B('sb_shells'), 'All empty. Somebody has been thorough.'],
+  ['rare_old_stocks', 'The old stocks', 35, 1, 'reg:camp', B('td_stocks'), 'Ashfen has not used them since the rising.'],
+  ['rare_watch_obelisk', 'Watch obelisk', 55, 1, 'reg:southwatch', B('td_obelisk'), 'A name for every man who held the wall. There is no room left.'],
+  ['rare_watch_mail', "Watchman's mail on a stand", 30, 1, 'reg:southwatch', B('td_armor_chain'), 'Too rusted to wear, too well kept to throw away.'],
+  ['rare_captain_plate', "Captain's plate on a stand", 38, 2, 'reg:southwatch', B('td_armor_plate'), 'Hollow, and dressed for the watch every night.']];
 RARE.BY = {}; RARE.POOL = {};
-for (const [id, n, kg, src, facings, flavor] of RARE.LIST) {
+for (const [id, n, kg, src, facings, flavor] of RARE.LIST.concat(RARE.MORE.map(r => [r[0], r[1], r[2], null, r[5], r[6]]))) {
   RARE.BY[id] = { id, n, src };
-  (RARE.POOL[src] = RARE.POOL[src] || []).push(id);
+  if (src) (RARE.POOL[src] = RARE.POOL[src] || []).push(id);
   F.BY[id] = { id, n, skill: null, facings, flat: false, anchor: null, station: null, rare: true };
   SF.ITEMS[id] = { id, n, kg, cat: 'furniture', furn: true, trade: true, nosell: true, rare: true, flavor: flavor + ' (A rare: never made, never sold by a keeper.)' };
   SF.PRICES[id] = 0;   // no keeper sells it and none buys it (nosell): its worth is whatever a player pays
@@ -262,7 +321,7 @@ const make = id => SF.newItem(id, 1);
 /* a creature's kill (d: its MON entry, type: its id; winter: Hearthwake runs): a rare item, or null. A boss rolls once for one of its
    own dungeon's rares; any other creature of diff 75 up rolls for any dungeon rare; while Hearthwake runs a creature of diff 20 up
    rolls for a winter rare as well. Not for pets, allies, practice creatures or the dead of a robbed pack (the callers' rules).
-   at: whose kill it was and where, for DROPS below ({ who, family, dungeon, depth, region, dry }); the rolls here do not read it. */
+   at: whose kill it was and where, for DROPS below ({ who, family, x, y, dry }); the rolls here do not read it. */
 RARE.kill = (type, d, rng, winter, at) => {
   if (RARE.DROPS.ON) return RARE.DROPS.roll('kill', Object.assign({}, at, { type, d, winter }), rng);
   if (!d) return null; const C = RARE.CH; let out = null;
@@ -339,7 +398,7 @@ const D = { ON: false, VERSION: '1.0.0',
   GRADE: {},
   /* a creature's kill by its difficulty: [below this diff, [rare, very rare, ultra]]; a boss by its own row */
   BANDS: [[40, [1 / 400, 1 / 6000, 0]], [70, [1 / 250, 1 / 3000, 1 / 60000]], [90, [1 / 150, 1 / 1800, 1 / 30000]], [Infinity, [1 / 100, 1 / 1000, 1 / 15000]]],
-  BOSS: [.1, .025, .004],
+  BOSS: [.1, .025, .001],
   /* a dungeon's own pool on top, by how deep the kill was: the first level, the middle ones, the deepest */
   DEPTH: { first: [1 / 600, 0, 0], mid: [1 / 300, 1 / 5000, 0], deep: [1 / 200, 1 / 2500, 1 / 40000] },
   /* a region's own pool, for a wild kill of this diff or more */
@@ -347,16 +406,37 @@ const D = { ON: false, VERSION: '1.0.0',
   CHEST: [[0, 0, 0], [.005, 0, 0], [.02, .002, 0]],                                                                   // by chest tier 0-2
   TMAP: [[0, 0, 0], [.02, 0, 0], [.03, .002, 0], [.05, .005, 0], [.07, .01, 0], [.1, .02, .001]],                      // by map level 1-5
   CAMP: [0, 0, 0],                                                                                                    // a wild camp's find: no chance until the owner sets one
-  /* pools by creature family (population's `f`) and by region: lists of item ids, filled as the finds are made (stage 3). A family with
-     no pool gives any dungeon rare from diff CH.strongDiff up, as RARE.CH.strong does, and nothing below it. */
-  FAMILY: {}, REGIONS: {}, CAMPS: [],
+  /* pools, filled from RARE.LIST and RARE.MORE below: DENS a dungeon's own (its boss and its levels), ANY every dungeon's together but the
+     ultras (chests, hoards, strong creatures), FAMILY by creature family (population's `f`), REGIONS by region. A family with no pool gives
+     one of ANY from diff CH.strongDiff up, as RARE.CH.strong does, and nothing below it. */
+  DENS: {}, ANY: [], FAMILY: {}, REGIONS: {}, CAMPS: [],
+  /* where a kill was: each dungeon level's corner (a square of LEVEL), its dungeon and depth; else the region of the nearest shrine.
+     The world's own (server/data resources.json `pockets`, world.json `shrines`): tests/server/unit/raredrops.test.ts compares them. */
+  LEVEL: 90,
+  LEVELS: [[6, 6, 'bell', 'first'], [506, 6, 'bell', 'mid'], [6, 506, 'bell', 'deep'], [10, 1420, 'deep', 'first'], [110, 1420, 'deep', 'mid'], [210, 1420, 'deep', 'deep'],
+    [310, 1420, 'keep', 'first'], [410, 1420, 'keep', 'mid'], [510, 1420, 'keep', 'deep'], [2330, 1420, 'maw', 'first'], [2425, 1420, 'maw', 'mid'], [2520, 1420, 'maw', 'deep'],
+    [2330, 1315, 'crypt', 'first'], [2425, 1315, 'crypt', 'mid'], [2520, 1315, 'crypt', 'mid'], [2520, 1220, 'crypt', 'deep'],
+    [2425, 1220, 'wyrm', 'first'], [2330, 1220, 'wyrm', 'mid'], [2330, 1125, 'wyrm', 'mid'], [2425, 1125, 'wyrm', 'deep']],
+  SHRINES: [['quay', 92, 300], ['camp', 472, 290], ['mynoc', 1390, 393], ['vespar', 1875, 808], ['skara', 829, 870], ['moonglen', 2342, 859], ['southwatch', 1296, 1189], ['abeerdoom', 414, 1050]],
   DRY: { high: 7200, half: 1800 } };   // seconds a spawner gives no very rare or ultra, and half as many rares, after giving one of those
+for (const [id, , , src] of RARE.LIST) if (src !== 'winter') { (D.DENS[src] = D.DENS[src] || []).push(id); D.ANY.push(id); }
+for (const [id, , , g, where] of RARE.MORE) {
+  const [kind, k] = where.split(':'), o = { den: D.DENS, fam: D.FAMILY, reg: D.REGIONS }[kind];
+  D.GRADE[id] = g; (o[k] = o[k] || []).push(id); if (kind === 'den' && g < 3) D.ANY.push(id);
+}
+/* { dungeon, depth } or { region } for a spot in the world */
+D.place = (x, y) => {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return {};
+  const l = D.LEVELS.find(l => x >= l[0] && x < l[0] + D.LEVEL && y >= l[1] && y < l[1] + D.LEVEL); if (l) return { dungeon: l[2], depth: l[3] };
+  let best = null, bd = Infinity; for (const s of D.SHRINES) { const d = Math.hypot(s[1] - x, s[2] - y); if (d < bd) { bd = d; best = s[0]; } }
+  return { region: best };
+};
 const own = (o, k) => (typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : null);
 D.grade = it => { const id = it && (typeof it === 'string' ? it : it.id); return id && (own(RARE.BY, id) || own(RARE.FIND_BY, id)) ? own(D.GRADE, id) || 1 : 0; };
 D.gradeName = it => D.GRADES[D.grade(it)];
 /* the tier a pool gives for a drawn tier g: g, or the nearest below it that the pool has; 0 when it has none */
 const gradeIn = (pool, g) => { for (; g > 0; g--) if (pool.some(id => D.grade(id) === g)) return g; return 0; };
-/* what a source rolls: [{ ch: [rare, very rare, ultra], pool: [ids] }], in order. src: 'kill' (ctx: type, d, family (else d.f), winter, dungeon + depth, region),
+/* what a source rolls: [{ ch: [rare, very rare, ultra], pool: [ids] }], in order. src: 'kill' (ctx: type, d, family (else d.f), winter, x, y: where),
    'chest' (ctx: tier), 'treasure' (ctx: level), 'camp'. Empty when this source can give nothing to whoever is there. */
 D.steps = (src, ctx) => {
   ctx = ctx || {}; if (ctx.who !== 'player' && ctx.who !== 'greenhand') return [];
@@ -367,16 +447,16 @@ D.steps = (src, ctx) => {
   };
   if (src === 'kill') {
     const d = ctx.d, diff = (d && d.diff) || 0; if (!d || d.gmEv) return [];   // a Game Master's creature gives what the Game Master gives
-    const den = own(RARE.POOL, ctx.dungeon);
-    if (d.boss) add(D.BOSS, own(RARE.POOL, own(RARE.BOSS, ctx.type)) || RARE.DUNGEON);
+    const at = D.place(ctx.x, ctx.y), den = own(D.DENS, at.dungeon);
+    if (d.boss) add(D.BOSS, own(D.DENS, own(RARE.BOSS, ctx.type)) || D.ANY);
     else {
-      add(D.BANDS.find(b => diff < b[0])[1], own(D.FAMILY, ctx.family || d.f) || (diff >= RARE.CH.strongDiff ? RARE.DUNGEON : null));
-      if (den) add(own(D.DEPTH, ctx.depth), den);
-      else if (diff >= D.REGION_DIFF) add(D.REGION, own(D.REGIONS, ctx.region));
+      add(D.BANDS.find(b => diff < b[0])[1], own(D.FAMILY, ctx.family || d.f) || (diff >= RARE.CH.strongDiff ? D.ANY : null));
+      if (den) add(own(D.DEPTH, at.depth), den);
+      else if (diff >= D.REGION_DIFF) add(D.REGION, own(D.REGIONS, at.region));
     }
     if (ctx.winter && diff >= RARE.CH.winterDiff) add([RARE.CH.winter, 0, 0], RARE.POOL.winter);
-  } else if (src === 'chest') add(D.CHEST[ctx.tier], RARE.DUNGEON);
-  else if (src === 'treasure') add(D.TMAP[ctx.level], RARE.DUNGEON);
+  } else if (src === 'chest') add(D.CHEST[ctx.tier], D.ANY);
+  else if (src === 'treasure') add(D.TMAP[ctx.level], D.ANY);
   else if (src === 'camp') add(D.CAMP, D.CAMPS);
   return out;
 };

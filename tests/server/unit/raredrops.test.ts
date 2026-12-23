@@ -16,7 +16,8 @@ const fixed = (...v: number[]) => { let i = 0; return () => { assert.ok(i < v.le
 /* run with the roll on, or with a table changed, and put everything back */
 function having(o: Record<string, unknown>, f: () => void) { const was = Object.fromEntries(Object.keys(o).map(k => [k, D[k]])); Object.assign(D, o); try { f(); } finally { Object.assign(D, was); } }
 const plain = (v: any) => JSON.parse(JSON.stringify(v));   // the rules live in their own vm context, with their own Array and Object
-const DEN = RA.DUNGEON as string[], OGRE = { diff: 93, f: 'giants' }, WOLF = { diff: 48, f: 'predators' };
+const world = require('../../../server/data/world.json'), resources = require('../../../server/data/resources.json');
+const DEN = RA.DUNGEON as string[], ANY = D.ANY as string[], OGRE = { diff: 93, f: 'giants' }, WOLF = { diff: 48, f: 'predators' };
 
 test('the roll ships switched off, and off it decides nothing', () => {
   assert.equal(D.ON, false);
@@ -49,31 +50,34 @@ test('off: kills, chests and hoards roll the live chances, dice for dice, whoeve
   assert.equal(a.drawn(), b.drawn());
 });
 
-test('on: one source gives at most one find, at the odds the tables say', () => having({ ON: true, GRADE: { rare_gilt_idol: 2, rare_deepglow: 3 } }, () => {
+test('on: one source gives at most one find, at the odds the tables say', () => having({ ON: true }, () => {
   /* raise the chances so that a short run can tell them apart */
   having({ BANDS: [[Infinity, [.2, .1, .05]]], DEPTH: { deep: [.2, .1, .05] } }, () => {
-    const ctx = { who: 'player', type: 'ogre', d: OGRE, dungeon: 'maw', depth: 'deep', winter: true }, odds = D.odds('kill', ctx), got: Record<string, number> = {}, N = 200000, rng = seeded(21);
+    const ctx = { who: 'player', type: 'ogre', d: OGRE, x: 2560, y: 1460, winter: true }, odds = D.odds('kill', ctx), got: Record<string, number> = {}, N = 200000, rng = seeded(21);
     for (let i = 0; i < N; i++) { const o = D.offer('kill', ctx, rng); if (o.id) { got[o.id] = (got[o.id] || 0) + 1; assert.equal(o.g, D.grade(o.id)); } }
     assert.deepEqual(Object.keys(got).sort(), Object.keys(odds).sort());
     for (const id of Object.keys(odds)) { const p = odds[id], sd = Math.sqrt(N * p * (1 - p)); assert.ok(Math.abs(got[id] - N * p) < 5 * sd, `${id}: ${got[id]} against ${Math.round(N * p)}`); }
-    assert.ok(odds.rare_deepglow > .049 && odds.rare_deepglow < .051, 'the ultra comes from the first step alone: Hollowdeep\'s is not in the Maw');
+    assert.ok(Math.abs(odds.rare_wyrm_eggs - .65 * .05) < 1e-9, 'the Maw\'s ultra comes from the Maw\'s own step, once the first has missed');
   });
   const first = (u: number, who = 'player', dry?: any) => D.offer('kill', { who, type: 'ogre', d: OGRE, dry }, () => u).g;
+  D.GRADE.rare_gilt_idol = 3;   // an ultra among every dungeon's, for this alone
+  try {
   assert.deepEqual([1 / 15000 - 1e-9, 1 / 15000 + 1e-9, 1 / 15000 + 1 / 1000 + 1e-9].map(u => first(u)), [3, 2, 1], 'ultra first, then very rare, then rare, on one draw');
+  } finally { delete D.GRADE.rare_gilt_idol; }
 }));
 
 test('on: a tier with nothing in it gives the tier below, and an empty pool nothing at all', () => having({ ON: true }, () => {
-  assert.equal(D.offer('kill', { who: 'player', type: 'ogre', d: OGRE }, () => 0).g, 1, 'no ultra is made yet');
+  assert.equal(D.offer('kill', { who: 'player', type: 'ogre', d: OGRE }, () => 0).g, 2, 'no ultra is in every dungeon\'s pool');
   assert.deepEqual(plain(D.offer('kill', { who: 'player', type: 'wolf', d: WOLF }, fixed())), { v: 1, src: 'kill', id: null, g: 0 }, 'predators have no pool yet, and are too weak for a dungeon\'s');
   assert.equal(D.offer('camp', { who: 'player' }, fixed()).id, null, 'a camp has no chance until the owner sets one');
-  having({ GRADE: { rare_hw_fir: 3 }, FAMILY: { predators: ['rare_hw_fir'] } }, () => {
+  having({ FAMILY: { predators: ['rare_wyrm_eggs'] } }, () => {
     assert.equal(D.offer('kill', { who: 'player', d: WOLF }, () => 1 / 300).id, null, 'a plain rare is never swapped for something rarer');
-    assert.equal(D.offer('kill', { who: 'player', d: WOLF }, () => 0).id, 'rare_hw_fir');
-    assert.equal(D.offer('kill', { who: 'player', family: 'predators', d: { diff: 48 } }, () => 0).id, 'rare_hw_fir', 'the game names the family beside the creature');
+    assert.equal(D.offer('kill', { who: 'player', d: WOLF }, () => 0).id, 'rare_wyrm_eggs');
+    assert.equal(D.offer('kill', { who: 'player', family: 'predators', d: { diff: 48 } }, () => 0).id, 'rare_wyrm_eggs', 'the game names the family beside the creature');
   });
 }));
 
-test('on: only a player\'s kill finds anything; a Greenhand and a dried spawner find plain rares only', () => having({ ON: true, GRADE: { rare_gilt_idol: 2, rare_deepglow: 3 } }, () => {
+test('on: only a player\'s kill finds anything; a Greenhand and a dried spawner find plain rares only', () => having({ ON: true }, () => {
   for (const who of ['', undefined, 'guard']) assert.deepEqual(plain(D.steps('kill', { who, type: 'ogre', d: OGRE })), []);
   assert.deepEqual(plain(D.steps('kill', { who: 'player', d: { ...OGRE, gmEv: 'e1' } })), [], 'nor a Game Master\'s creature');
   const ch = (c: any) => D.steps('kill', { type: 'ogre', d: OGRE, ...c })[0].ch, [r, v, u] = D.BANDS[3][1];
@@ -84,7 +88,7 @@ test('on: only a player\'s kill finds anything; a Greenhand and a dried spawner 
 }));
 
 test('on: an offer is decided once, survives being saved, and makes one known rare', () => having({ ON: true }, () => {
-  const o = D.offer('chest', { who: 'player', tier: 2 }, () => 0), back = JSON.parse(JSON.stringify(o));
+  const o = D.offer('chest', { who: 'player', tier: 2 }, () => .01), back = JSON.parse(JSON.stringify(o));
   assert.deepEqual(back, { v: 1, src: 'chest', id: DEN[0], g: 1 });
   assert.equal(D.take(back).id, DEN[0]);
   for (const bad of [null, {}, { v: 1, id: null }, { v: 1, id: 'gold' }, { v: 1, id: 'chain_tunic' }, { v: 1, id: 'constructor' }, { v: 2, id: DEN[0] }]) assert.equal(D.take(bad), null, JSON.stringify(bad));
@@ -100,10 +104,36 @@ test('on: the server\'s loot goes through it: whose kill counts, and a hoard hol
 
 test('the supply gate passes as shipped, and catches what it is there to catch', () => {
   const ok = gate.check(SF, pop); assert.deepEqual(ok.faults, []);
-  assert.ok(ok.blockers.length, 'today\'s 17 dungeon rares are too few to switch on with');
+  assert.ok(ok.blockers.length, 'the very rares and ultras are still too few to switch on with');
   const faults = (o: any) => { let f: string[] = []; having(o, () => { f = gate.check(SF, pop).faults; }); return f.join('\n'); };
   assert.match(faults({ FAMILY: { orcs: ['gold'] } }), /gold: a keeper would pay/);
   assert.match(faults({ REGIONS: { mynoc: ['chain_tunic'] } }), /chain_tunic: is gear/);
   assert.match(faults({ CAMPS: ['no_such_thing'] }), /no such item/);
   assert.match(faults({ BANDS: D.BANDS.map((b: any) => [b[0], b[1].map((c: number) => c * 3)]) }), /Rare: .* outside/);
+});
+
+test('stage 3\'s finds: furniture with art and one place each, and nothing hands one out while the roll is off', () => {
+  assert.equal(RA.MORE.length, 54); const seen = new Set<string>();
+  for (const [id, n, , g, where] of RA.MORE) {
+    const d = SF.ITEMS[id], [kind, k] = where.split(':'), pool = ({ den: D.DENS, fam: D.FAMILY, reg: D.REGIONS } as any)[kind][k];
+    assert.ok(d && d.furn && d.rare && d.nosell && d.trade && SF.PRICES[id] === 0 && !SF.RECIPE[id], id); assert.ok(SF.FURN.art(id, 0), id + ' has art');
+    assert.ok(pool.includes(id) && D.grade(id) === g, id); assert.ok(!seen.has(n), n + ' is one thing'); seen.add(n);
+    assert.ok(!DEN.includes(id) && !Object.values(RA.POOL).some((l: any) => l.includes(id)), id + ' is in no live pool');
+  }
+  assert.deepEqual([ANY.length, D.grade('rare_wyrm_eggs'), ANY.includes('rare_wyrm_eggs')], [DEN.length + RA.MORE.filter((r: any) => r[4].startsWith('den:') && r[3] < 3).length, 3, false]);
+  assert.deepEqual(Object.keys(D.FAMILY).filter(f => !Object.values(pop.species).some((s: any) => s.f === f)), [], 'every family is one the world has');
+});
+
+test('where a kill was: the dungeon levels and shrines are the world\'s own', () => {
+  const src: Record<string, string> = { bell: 'bell', hd: 'deep', lk: 'keep', gm: 'maw', sr: 'crypt', wh: 'wyrm' }, levels = resources.pockets as [number, number, number, string][];
+  assert.equal(D.LEVELS.length, levels.length);
+  for (const [x, y, size, zone] of levels) {
+    const [, dg, no] = /^([a-z]+)(\d)$/.exec(zone)!, last = Math.max(...levels.filter(l => l[3].startsWith(dg)).map(l => +l[3].slice(dg.length)));
+    assert.equal(size, D.LEVEL);
+    for (const o of [0, size - .01]) assert.deepEqual(plain(D.place(x + o, y + o)), { dungeon: src[dg], depth: +no === 1 ? 'first' : +no === last ? 'deep' : 'mid' }, zone);
+  }
+  assert.deepEqual(plain(D.SHRINES), world.shrines.map((s: any) => [s.id, s.x, s.y]));
+  for (const [id, x, y] of D.SHRINES) { assert.deepEqual(plain(D.place(x, y)), { region: id }); assert.ok(D.REGIONS[id].length, id + ' has finds of its own'); }
+  assert.deepEqual(plain(D.place(undefined, 5)), {}, 'nowhere given: no dungeon\'s and no region\'s find');
+  having({ ON: true }, () => assert.equal(D.offer('kill', { who: 'player', type: 'wolf', d: WOLF, x: 1390, y: 400 }, () => 1 / 900).id, 'rare_canary_cage', 'a wolf by Mynoc'));
 });
