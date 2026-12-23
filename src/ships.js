@@ -107,7 +107,7 @@ function shipNear(reach) {   // the ship whose plank is nearest to you, within r
 function shipOpenPlank(s, i) {
   if (s.planks[i]) return '';
   if (s.locked && !shipKey(s)) return 'The plank is locked.';
-  if (s.locked) s.locked = false; s.planks[i] = true; sndAt('door.open', { x: s.x, y: s.y }); return '';
+  if (s.locked) s.locked = false; s.planks[i] = true; sndAt('door.wood.open', { x: s.x, y: s.y }); return '';
 }
 function shipBoard(s) {
   if (P.mount) return log(SF.SK.RIDE_LINES.board, '#ffb070');   // UOR-5c: never ride onto a deck (the server refuses it too)
@@ -141,7 +141,7 @@ function shipLockToggle(s) {
 function shipPlankToggle(s) {
   if (ONW) return shipOnSend('plank', s);
   if (!s) return; const p = shipNearPlank(s, P.x, P.y); if (p.d > SHX.BOARD_REACH) return log('Walk up to a plank.', '#ffb070');
-  if (s.planks[p.i]) { s.planks[p.i] = false; sndAt('door.close', { x: p.x, y: p.y }); } else { const why = shipOpenPlank(s, p.i); if (why) return log(why, '#ffb070'); } save();
+  if (s.planks[p.i]) { s.planks[p.i] = false; sndAt('door.wood.close', { x: p.x, y: p.y }); } else { const why = shipOpenPlank(s, p.i); if (why) return log(why, '#ffb070'); } save();
 }
 
 /* ---- the tillerman ---- */
@@ -402,7 +402,7 @@ function shipOnNews(p) {
   const was = s.planks.join() + s.locked;
   if (typeof p.anchor === 'boolean') s.anchor = p.anchor; if (Array.isArray(p.planks)) s.planks = p.planks.map(Boolean); if (typeof p.locked === 'boolean') s.locked = p.locked;
   if (typeof p.name === 'string') s.name = p.name; if (typeof p.cond === 'string') s.cond = p.cond; s.cmd = p.cmd || null;
-  if (was !== s.planks.join() + s.locked) try { sndAt(s.locked ? 'lock.pick' : 'door.open', { x: s.x, y: s.y }); } catch (x) { }
+  if (was !== s.planks.join() + s.locked) try { sndAt(s.locked ? 'lock.pick' : 'door.wood.open', { x: s.x, y: s.y }); } catch (x) { }
   if (p.say && !(s.say && s.say.t === p.say && s.say.until > GT)) { s.say = { t: p.say, until: GT + 3.5 }; if (P.ship === s.id) log('Tillerman: ' + p.say, '#c8e0ff'); }
   if (p.msg) log(p.msg, '#9fd0ff'); SHIPV.bar = '';
 }

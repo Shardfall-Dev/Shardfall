@@ -6,54 +6,49 @@
       "category": "Doors",
       "gain": 0.71,
       "files": [
-        "sfx/door.wood.open_01_v1.0.0.wav",
-        "sfx/door.wood.open_02_v1.0.0.wav",
-        "sfx/door.wood.open_03_v1.0.0.wav"
+        "sfx/door.wood.open_01_v1.2.0.wav",
+        "sfx/door.wood.open_02_v1.2.0.wav",
+        "sfx/door.wood.open_03_v1.2.0.wav"
       ]
     },
     "door.wood.close": {
       "category": "Doors",
       "gain": 0.71,
       "files": [
-        "sfx/door.wood.close_01_v1.0.0.wav",
-        "sfx/door.wood.close_02_v1.0.0.wav",
-        "sfx/door.wood.close_03_v1.0.0.wav"
+        "sfx/door.wood.close_01_v1.2.0.wav",
+        "sfx/door.wood.close_02_v1.2.0.wav",
+        "sfx/door.wood.close_03_v1.2.0.wav"
       ]
     },
     "door.iron.open": {
       "category": "Doors",
       "gain": 0.71,
       "files": [
-        "sfx/door.iron.open_01_v1.0.0.wav",
-        "sfx/door.iron.open_02_v1.0.0.wav",
-        "sfx/door.iron.open_03_v1.0.0.wav"
+        "sfx/door.iron.open_01_v1.2.0.wav",
+        "sfx/door.iron.open_02_v1.2.0.wav"
       ]
     },
     "door.iron.close": {
       "category": "Doors",
       "gain": 0.71,
       "files": [
-        "sfx/door.iron.close_01_v1.0.0.wav",
-        "sfx/door.iron.close_02_v1.0.0.wav",
-        "sfx/door.iron.close_03_v1.0.0.wav"
+        "sfx/door.iron.close_01_v1.2.0.wav"
       ]
     },
     "door.locked": {
       "category": "Doors",
       "gain": 0.71,
       "files": [
-        "sfx/door.locked_01_v1.0.0.wav",
-        "sfx/door.locked_02_v1.0.0.wav",
-        "sfx/door.locked_03_v1.0.0.wav"
+        "sfx/door.locked_01_v1.2.0.wav",
+        "sfx/door.locked_02_v1.2.0.wav"
       ]
     },
     "door.unlock": {
       "category": "Doors",
       "gain": 0.71,
       "files": [
-        "sfx/door.unlock_01_v1.0.0.wav",
-        "sfx/door.unlock_02_v1.0.0.wav",
-        "sfx/door.unlock_03_v1.0.0.wav"
+        "sfx/door.unlock_01_v1.2.0.wav",
+        "sfx/door.unlock_02_v1.2.0.wav"
       ]
     },
     "door.knock": {
@@ -69,18 +64,16 @@
       "category": "Doors",
       "gain": 0.71,
       "files": [
-        "sfx/chest.open_01_v1.0.0.wav",
-        "sfx/chest.open_02_v1.0.0.wav",
-        "sfx/chest.open_03_v1.0.0.wav"
+        "sfx/chest.open_01_v1.2.0.wav",
+        "sfx/chest.open_02_v1.2.0.wav"
       ]
     },
     "chest.close": {
       "category": "Doors",
       "gain": 0.71,
       "files": [
-        "sfx/chest.close_01_v1.0.0.wav",
-        "sfx/chest.close_02_v1.0.0.wav",
-        "sfx/chest.close_03_v1.0.0.wav"
+        "sfx/chest.close_01_v1.2.0.wav",
+        "sfx/chest.close_02_v1.2.0.wav"
       ]
     },
     "gate.chain": {
@@ -96,52 +89,52 @@
       "category": "Combat",
       "gain": 0.83,
       "files": [
-        "sfx/weapon.draw_01_v1.0.0.wav",
-        "sfx/weapon.draw_02_v1.0.0.wav"
+        "sfx/weapon.draw_01_v1.2.0.wav",
+        "sfx/weapon.draw_02_v1.2.0.wav"
       ]
     },
     "weapon.stow": {
       "category": "Combat",
       "gain": 0.83,
       "files": [
-        "sfx/weapon.stow_01_v1.0.0.wav",
-        "sfx/weapon.stow_02_v1.0.0.wav"
+        "sfx/weapon.stow_01_v1.2.0.wav",
+        "sfx/weapon.stow_02_v1.2.0.wav"
       ]
     },
     "swing.sword": {
       "category": "Combat",
       "gain": 0.83,
       "files": [
-        "sfx/swing.sword_01_v1.0.0.wav",
-        "sfx/swing.sword_02_v1.0.0.wav",
-        "sfx/swing.sword_03_v1.0.0.wav"
+        "sfx/swing.sword_01_v1.2.0.wav",
+        "sfx/swing.sword_02_v1.2.0.wav",
+        "sfx/swing.sword_03_v1.2.0.wav"
       ]
     },
     "swing.dagger": {
       "category": "Combat",
       "gain": 0.83,
       "files": [
-        "sfx/swing.dagger_01_v1.0.0.wav",
-        "sfx/swing.dagger_02_v1.0.0.wav",
-        "sfx/swing.dagger_03_v1.0.0.wav"
+        "sfx/swing.dagger_01_v1.2.0.wav",
+        "sfx/swing.dagger_02_v1.2.0.wav",
+        "sfx/swing.dagger_03_v1.2.0.wav"
       ]
     },
     "swing.glaive": {
       "category": "Combat",
       "gain": 0.83,
       "files": [
-        "sfx/swing.glaive_01_v1.0.0.wav",
-        "sfx/swing.glaive_02_v1.0.0.wav",
-        "sfx/swing.glaive_03_v1.0.0.wav"
+        "sfx/swing.glaive_01_v1.2.0.wav",
+        "sfx/swing.glaive_02_v1.2.0.wav",
+        "sfx/swing.glaive_03_v1.2.0.wav"
       ]
     },
     "swing.hammer": {
       "category": "Combat",
       "gain": 0.83,
       "files": [
-        "sfx/swing.hammer_01_v1.0.0.wav",
-        "sfx/swing.hammer_02_v1.0.0.wav",
-        "sfx/swing.hammer_03_v1.0.0.wav"
+        "sfx/swing.hammer_01_v1.2.0.wav",
+        "sfx/swing.hammer_02_v1.2.0.wav",
+        "sfx/swing.hammer_03_v1.2.0.wav"
       ]
     },
     "swing.unarmed": {
@@ -157,76 +150,79 @@
       "category": "Combat",
       "gain": 0.83,
       "files": [
-        "sfx/bow.release_01_v1.0.0.wav",
-        "sfx/bow.release_02_v1.0.0.wav"
+        "sfx/bow.release_01_v1.2.0.wav",
+        "sfx/bow.release_02_v1.2.0.wav",
+        "sfx/bow.release_03_v1.2.0.wav"
       ]
     },
     "crossbow.release": {
       "category": "Combat",
       "gain": 0.83,
       "files": [
-        "sfx/crossbow.release_01_v1.0.0.wav",
-        "sfx/crossbow.release_02_v1.0.0.wav"
+        "sfx/crossbow.release_01_v1.2.0.wav",
+        "sfx/crossbow.release_02_v1.2.0.wav"
       ]
     },
     "projectile.land": {
       "category": "Combat",
       "gain": 0.83,
       "files": [
-        "sfx/projectile.land_01_v1.0.0.wav",
-        "sfx/projectile.land_02_v1.0.0.wav"
+        "sfx/projectile.land_01_v1.2.0.wav",
+        "sfx/projectile.land_02_v1.2.0.wav",
+        "sfx/projectile.land_03_v1.2.0.wav"
       ]
     },
     "hit.flesh": {
       "category": "Combat",
       "gain": 0.83,
       "files": [
-        "sfx/hit.flesh_01_v1.0.0.wav",
-        "sfx/hit.flesh_02_v1.0.0.wav",
-        "sfx/hit.flesh_03_v1.0.0.wav"
+        "sfx/hit.flesh_01_v1.2.0.wav",
+        "sfx/hit.flesh_02_v1.2.0.wav",
+        "sfx/hit.flesh_03_v1.2.0.wav"
       ]
     },
     "hit.bone": {
       "category": "Combat",
       "gain": 0.83,
       "files": [
-        "sfx/hit.bone_01_v1.0.0.wav",
-        "sfx/hit.bone_02_v1.0.0.wav",
-        "sfx/hit.bone_03_v1.0.0.wav"
+        "sfx/hit.bone_01_v1.2.0.wav",
+        "sfx/hit.bone_02_v1.2.0.wav",
+        "sfx/hit.bone_03_v1.2.0.wav"
       ]
     },
     "hit.armor": {
       "category": "Combat",
       "gain": 0.83,
       "files": [
-        "sfx/hit.armor_01_v1.0.0.wav",
-        "sfx/hit.armor_02_v1.0.0.wav",
-        "sfx/hit.armor_03_v1.0.0.wav"
+        "sfx/hit.armor_01_v1.2.0.wav",
+        "sfx/hit.armor_02_v1.2.0.wav",
+        "sfx/hit.armor_03_v1.2.0.wav"
       ]
     },
     "hit.blunt": {
       "category": "Combat",
       "gain": 0.83,
       "files": [
-        "sfx/hit.blunt_01_v1.0.0.wav",
-        "sfx/hit.blunt_02_v1.0.0.wav",
-        "sfx/hit.blunt_03_v1.0.0.wav"
+        "sfx/hit.blunt_01_v1.2.0.wav",
+        "sfx/hit.blunt_02_v1.2.0.wav",
+        "sfx/hit.blunt_03_v1.2.0.wav"
       ]
     },
     "block.shield": {
       "category": "Combat",
       "gain": 0.83,
       "files": [
-        "sfx/block.shield_01_v1.0.0.wav",
-        "sfx/block.shield_02_v1.0.0.wav"
+        "sfx/block.shield_01_v1.2.0.wav",
+        "sfx/block.shield_02_v1.2.0.wav"
       ]
     },
     "parry.steel": {
       "category": "Combat",
       "gain": 0.83,
       "files": [
-        "sfx/parry.steel_01_v1.0.0.wav",
-        "sfx/parry.steel_02_v1.0.0.wav"
+        "sfx/parry.steel_01_v1.2.0.wav",
+        "sfx/parry.steel_02_v1.2.0.wav",
+        "sfx/parry.steel_03_v1.2.0.wav"
       ]
     },
     "combat.warn": {
@@ -273,72 +269,79 @@
       "category": "Movement",
       "gain": 0.43,
       "files": [
-        "sfx/step.wood_01_v1.0.0.wav",
-        "sfx/step.wood_02_v1.0.0.wav",
-        "sfx/step.wood_03_v1.0.0.wav"
+        "sfx/step.wood_01_v1.2.0.wav",
+        "sfx/step.wood_02_v1.2.0.wav",
+        "sfx/step.wood_03_v1.2.0.wav",
+        "sfx/step.wood_04_v1.2.0.wav"
       ]
     },
     "step.stone": {
       "category": "Movement",
       "gain": 0.43,
       "files": [
-        "sfx/step.stone_01_v1.0.0.wav",
-        "sfx/step.stone_02_v1.0.0.wav",
-        "sfx/step.stone_03_v1.0.0.wav"
+        "sfx/step.stone_01_v1.2.0.wav",
+        "sfx/step.stone_02_v1.2.0.wav",
+        "sfx/step.stone_03_v1.2.0.wav",
+        "sfx/step.stone_04_v1.2.0.wav"
       ]
     },
     "step.dirt": {
       "category": "Movement",
       "gain": 0.43,
       "files": [
-        "sfx/step.dirt_01_v1.0.0.wav",
-        "sfx/step.dirt_02_v1.0.0.wav",
-        "sfx/step.dirt_03_v1.0.0.wav"
+        "sfx/step.dirt_01_v1.2.0.wav",
+        "sfx/step.dirt_02_v1.2.0.wav",
+        "sfx/step.dirt_03_v1.2.0.wav",
+        "sfx/step.dirt_04_v1.2.0.wav"
       ]
     },
     "step.grass": {
       "category": "Movement",
       "gain": 0.43,
       "files": [
-        "sfx/step.grass_01_v1.0.0.wav",
-        "sfx/step.grass_02_v1.0.0.wav",
-        "sfx/step.grass_03_v1.0.0.wav"
+        "sfx/step.grass_01_v1.2.0.wav",
+        "sfx/step.grass_02_v1.2.0.wav",
+        "sfx/step.grass_03_v1.2.0.wav",
+        "sfx/step.grass_04_v1.2.0.wav"
       ]
     },
     "step.sand": {
       "category": "Movement",
       "gain": 0.43,
       "files": [
-        "sfx/step.sand_01_v1.0.0.wav",
-        "sfx/step.sand_02_v1.0.0.wav",
-        "sfx/step.sand_03_v1.0.0.wav"
+        "sfx/step.sand_01_v1.2.0.wav",
+        "sfx/step.sand_02_v1.2.0.wav",
+        "sfx/step.sand_03_v1.2.0.wav",
+        "sfx/step.sand_04_v1.2.0.wav"
       ]
     },
     "step.mud": {
       "category": "Movement",
       "gain": 0.43,
       "files": [
-        "sfx/step.mud_01_v1.0.0.wav",
-        "sfx/step.mud_02_v1.0.0.wav",
-        "sfx/step.mud_03_v1.0.0.wav"
+        "sfx/step.mud_01_v1.2.0.wav",
+        "sfx/step.mud_02_v1.2.0.wav",
+        "sfx/step.mud_03_v1.2.0.wav",
+        "sfx/step.mud_04_v1.2.0.wav"
       ]
     },
     "step.water": {
       "category": "Movement",
       "gain": 0.43,
       "files": [
-        "sfx/step.water_01_v1.0.0.wav",
-        "sfx/step.water_02_v1.0.0.wav",
-        "sfx/step.water_03_v1.0.0.wav"
+        "sfx/step.water_01_v1.2.0.wav",
+        "sfx/step.water_02_v1.2.0.wav",
+        "sfx/step.water_03_v1.2.0.wav",
+        "sfx/step.water_04_v1.2.0.wav"
       ]
     },
     "rat.alert": {
       "category": "Creatures",
       "gain": 0.68,
       "files": [
-        "sfx/rat.alert_01_v1.0.0.wav",
-        "sfx/rat.alert_02_v1.0.0.wav",
-        "sfx/rat.alert_03_v1.0.0.wav"
+        "sfx/rat.alert_01_v1.2.0.wav",
+        "sfx/rat.alert_02_v1.2.0.wav",
+        "sfx/rat.alert_03_v1.2.0.wav"
       ]
     },
     "rat.attack": {
@@ -354,9 +357,8 @@
       "category": "Creatures",
       "gain": 0.68,
       "files": [
-        "sfx/rat.death_01_v1.0.0.wav",
-        "sfx/rat.death_02_v1.0.0.wav",
-        "sfx/rat.death_03_v1.0.0.wav"
+        "sfx/rat.death_01_v1.2.0.wav",
+        "sfx/rat.death_02_v1.2.0.wav"
       ]
     },
     "skeleton.alert": {
@@ -390,24 +392,24 @@
       "category": "Creatures",
       "gain": 0.68,
       "files": [
-        "sfx/hound.alert_01_v1.0.0.wav",
-        "sfx/hound.alert_02_v1.0.0.wav"
+        "sfx/hound.alert_01_v1.2.0.wav",
+        "sfx/hound.alert_02_v1.2.0.wav"
       ]
     },
     "hound.attack": {
       "category": "Creatures",
       "gain": 0.68,
       "files": [
-        "sfx/hound.attack_01_v1.0.0.wav",
-        "sfx/hound.attack_02_v1.0.0.wav"
+        "sfx/hound.attack_01_v1.2.0.wav",
+        "sfx/hound.attack_02_v1.2.0.wav"
       ]
     },
     "boar.attack": {
       "category": "Creatures",
       "gain": 0.68,
       "files": [
-        "sfx/boar.attack_01_v1.0.0.wav",
-        "sfx/boar.attack_02_v1.0.0.wav"
+        "sfx/boar.attack_01_v1.2.0.wav",
+        "sfx/boar.attack_02_v1.2.0.wav"
       ]
     },
     "crab.attack": {
@@ -557,51 +559,51 @@
       "category": "Gathering and crafting",
       "gain": 0.67,
       "files": [
-        "sfx/gather.mine_01_v1.0.0.wav",
-        "sfx/gather.mine_02_v1.0.0.wav",
-        "sfx/gather.mine_03_v1.0.0.wav"
+        "sfx/gather.mine_01_v1.2.0.wav",
+        "sfx/gather.mine_02_v1.2.0.wav",
+        "sfx/gather.mine_03_v1.2.0.wav"
       ]
     },
     "gather.chop": {
       "category": "Gathering and crafting",
       "gain": 0.67,
       "files": [
-        "sfx/gather.chop_01_v1.0.0.wav",
-        "sfx/gather.chop_02_v1.0.0.wav",
-        "sfx/gather.chop_03_v1.0.0.wav"
+        "sfx/gather.chop_01_v1.2.0.wav",
+        "sfx/gather.chop_02_v1.2.0.wav",
+        "sfx/gather.chop_03_v1.2.0.wav"
       ]
     },
     "gather.forage": {
       "category": "Gathering and crafting",
       "gain": 0.67,
       "files": [
-        "sfx/gather.forage_01_v1.0.0.wav",
-        "sfx/gather.forage_02_v1.0.0.wav",
-        "sfx/gather.forage_03_v1.0.0.wav"
+        "sfx/gather.forage_01_v1.2.0.wav",
+        "sfx/gather.forage_02_v1.2.0.wav",
+        "sfx/gather.forage_03_v1.2.0.wav"
       ]
     },
     "fish.cast": {
       "category": "Gathering and crafting",
       "gain": 0.67,
       "files": [
-        "sfx/fish.cast_01_v1.0.0.wav",
-        "sfx/fish.cast_02_v1.0.0.wav"
+        "sfx/fish.cast_01_v1.2.0.wav",
+        "sfx/fish.cast_02_v1.2.0.wav"
       ]
     },
     "fish.catch": {
       "category": "Gathering and crafting",
       "gain": 0.67,
       "files": [
-        "sfx/fish.catch_01_v1.0.0.wav",
-        "sfx/fish.catch_02_v1.0.0.wav"
+        "sfx/fish.catch_01_v1.2.0.wav",
+        "sfx/fish.catch_02_v1.2.0.wav"
       ]
     },
     "craft.smith": {
       "category": "Gathering and crafting",
       "gain": 0.67,
       "files": [
-        "sfx/craft.smith_01_v1.0.0.wav",
-        "sfx/craft.smith_02_v1.0.0.wav"
+        "sfx/craft.smith_01_v1.2.0.wav",
+        "sfx/craft.smith_02_v1.2.0.wav"
       ]
     },
     "craft.smelt": {
@@ -616,48 +618,48 @@
       "category": "Gathering and crafting",
       "gain": 0.67,
       "files": [
-        "sfx/craft.saw_01_v1.0.0.wav",
-        "sfx/craft.saw_02_v1.0.0.wav"
+        "sfx/craft.saw_01_v1.2.0.wav",
+        "sfx/craft.saw_02_v1.2.0.wav"
       ]
     },
     "craft.fletch": {
       "category": "Gathering and crafting",
       "gain": 0.67,
       "files": [
-        "sfx/craft.fletch_01_v1.0.0.wav",
-        "sfx/craft.fletch_02_v1.0.0.wav"
+        "sfx/craft.fletch_01_v1.2.0.wav",
+        "sfx/craft.fletch_02_v1.2.0.wav"
       ]
     },
     "craft.stitch": {
       "category": "Gathering and crafting",
       "gain": 0.67,
       "files": [
-        "sfx/craft.stitch_01_v1.0.0.wav",
-        "sfx/craft.stitch_02_v1.0.0.wav"
+        "sfx/craft.stitch_01_v1.2.0.wav",
+        "sfx/craft.stitch_02_v1.2.0.wav"
       ]
     },
     "craft.alchemy": {
       "category": "Gathering and crafting",
       "gain": 0.67,
       "files": [
-        "sfx/craft.alchemy_01_v1.0.0.wav",
-        "sfx/craft.alchemy_02_v1.0.0.wav"
+        "sfx/craft.alchemy_01_v1.2.0.wav",
+        "sfx/craft.alchemy_02_v1.2.0.wav"
       ]
     },
     "craft.cook": {
       "category": "Gathering and crafting",
       "gain": 0.67,
       "files": [
-        "sfx/craft.cook_01_v1.0.0.wav",
-        "sfx/craft.cook_02_v1.0.0.wav"
+        "sfx/craft.cook_01_v1.2.0.wav",
+        "sfx/craft.cook_02_v1.2.0.wav"
       ]
     },
     "craft.tinker": {
       "category": "Gathering and crafting",
       "gain": 0.67,
       "files": [
-        "sfx/craft.tinker_01_v1.0.0.wav",
-        "sfx/craft.tinker_02_v1.0.0.wav"
+        "sfx/craft.tinker_01_v1.2.0.wav",
+        "sfx/craft.tinker_02_v1.2.0.wav"
       ]
     },
     "craft.fail": {
@@ -680,8 +682,8 @@
       "category": "Gathering and crafting",
       "gain": 0.67,
       "files": [
-        "sfx/trap.spring_01_v1.0.0.wav",
-        "sfx/trap.spring_02_v1.0.0.wav"
+        "sfx/trap.spring_01_v1.2.0.wav",
+        "sfx/trap.spring_02_v1.2.0.wav"
       ]
     },
     "lock.pick": {
@@ -696,56 +698,57 @@
       "category": "Gathering and crafting",
       "gain": 0.67,
       "files": [
-        "sfx/skin.cut_01_v1.0.0.wav",
-        "sfx/skin.cut_02_v1.0.0.wav"
+        "sfx/skin.cut_01_v1.2.0.wav",
+        "sfx/skin.cut_02_v1.2.0.wav"
       ]
     },
     "loot.rummage": {
       "category": "Inventory and interface",
       "gain": 0.4,
       "files": [
-        "sfx/loot.rummage_01_v1.0.0.wav",
-        "sfx/loot.rummage_02_v1.0.0.wav"
+        "sfx/loot.rummage_01_v1.2.0.wav",
+        "sfx/loot.rummage_02_v1.2.0.wav"
       ]
     },
     "loot.coin": {
       "category": "Inventory and interface",
       "gain": 0.4,
       "files": [
-        "sfx/loot.coin_01_v1.0.0.wav",
-        "sfx/loot.coin_02_v1.0.0.wav"
+        "sfx/loot.coin_01_v1.2.0.wav",
+        "sfx/loot.coin_02_v1.2.0.wav",
+        "sfx/loot.coin_03_v1.2.0.wav"
       ]
     },
     "item.equip": {
       "category": "Inventory and interface",
       "gain": 0.4,
       "files": [
-        "sfx/item.equip_01_v1.0.0.wav",
-        "sfx/item.equip_02_v1.0.0.wav"
+        "sfx/item.equip_01_v1.2.0.wav",
+        "sfx/item.equip_02_v1.2.0.wav"
       ]
     },
     "item.drink": {
       "category": "Inventory and interface",
       "gain": 0.4,
       "files": [
-        "sfx/item.drink_01_v1.0.0.wav",
-        "sfx/item.drink_02_v1.0.0.wav"
+        "sfx/item.drink_01_v1.2.0.wav",
+        "sfx/item.drink_02_v1.2.0.wav"
       ]
     },
     "item.bandage": {
       "category": "Inventory and interface",
       "gain": 0.4,
       "files": [
-        "sfx/item.bandage_01_v1.0.0.wav",
-        "sfx/item.bandage_02_v1.0.0.wav"
+        "sfx/item.bandage_01_v1.2.0.wav",
+        "sfx/item.bandage_02_v1.2.0.wav"
       ]
     },
     "item.eat": {
       "category": "Inventory and interface",
       "gain": 0.4,
       "files": [
-        "sfx/item.eat_01_v1.0.0.wav",
-        "sfx/item.eat_02_v1.0.0.wav"
+        "sfx/item.eat_01_v1.2.0.wav",
+        "sfx/item.eat_02_v1.2.0.wav"
       ]
     },
     "ui.open": {
@@ -768,8 +771,8 @@
       "category": "Inventory and interface",
       "gain": 0.4,
       "files": [
-        "sfx/ui.page_01_v1.0.0.wav",
-        "sfx/ui.page_02_v1.0.0.wav"
+        "sfx/ui.page_01_v1.2.0.wav",
+        "sfx/ui.page_02_v1.2.0.wav"
       ]
     },
     "skill.gain": {
@@ -920,7 +923,578 @@
       "files": [
         "sfx/world.fire_01_v1.1.0.wav"
       ]
+    },
+    "step.snow": {
+      "category": "Movement",
+      "gain": 0.43,
+      "files": [
+        "sfx/step.snow_01_v1.2.0.wav",
+        "sfx/step.snow_02_v1.2.0.wav",
+        "sfx/step.snow_03_v1.2.0.wav",
+        "sfx/step.snow_04_v1.2.0.wav"
+      ]
+    },
+    "gather.treefall": {
+      "category": "Gathering and crafting",
+      "gain": 0.67,
+      "files": [
+        "sfx/gather.treefall_01_v1.2.0.wav"
+      ]
+    },
+    "hound.death": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/hound.death_01_v1.2.0.wav"
+      ]
+    },
+    "wolf.alert": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/wolf.alert_01_v1.2.0.wav"
+      ]
+    },
+    "wolf.attack": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/wolf.attack_01_v1.2.0.wav",
+        "sfx/wolf.attack_02_v1.2.0.wav"
+      ]
+    },
+    "wolf.death": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/wolf.death_01_v1.2.0.wav"
+      ]
+    },
+    "wolf.howl": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/wolf.howl_01_v1.2.0.wav",
+        "sfx/wolf.howl_02_v1.2.0.wav"
+      ]
+    },
+    "bear.alert": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/bear.alert_01_v1.2.0.wav"
+      ]
+    },
+    "bear.attack": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/bear.attack_01_v1.2.0.wav",
+        "sfx/bear.attack_02_v1.2.0.wav"
+      ]
+    },
+    "bear.death": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/bear.death_01_v1.2.0.wav"
+      ]
+    },
+    "beast.alert": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/beast.alert_01_v1.2.0.wav"
+      ]
+    },
+    "beast.attack": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/beast.attack_01_v1.2.0.wav",
+        "sfx/beast.attack_02_v1.2.0.wav"
+      ]
+    },
+    "beast.death": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/beast.death_01_v1.2.0.wav"
+      ]
+    },
+    "ogre.alert": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/ogre.alert_01_v1.2.0.wav"
+      ]
+    },
+    "ogre.attack": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/ogre.attack_01_v1.2.0.wav",
+        "sfx/ogre.attack_02_v1.2.0.wav"
+      ]
+    },
+    "ogre.death": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/ogre.death_01_v1.2.0.wav"
+      ]
+    },
+    "orc.alert": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/orc.alert_01_v1.2.0.wav"
+      ]
+    },
+    "orc.attack": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/orc.attack_01_v1.2.0.wav",
+        "sfx/orc.attack_02_v1.2.0.wav"
+      ]
+    },
+    "orc.death": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/orc.death_01_v1.2.0.wav"
+      ]
+    },
+    "undead.alert": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/undead.alert_01_v1.2.0.wav",
+        "sfx/undead.alert_02_v1.2.0.wav"
+      ]
+    },
+    "undead.attack": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/undead.attack_01_v1.2.0.wav",
+        "sfx/undead.attack_02_v1.2.0.wav"
+      ]
+    },
+    "undead.death": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/undead.death_01_v1.2.0.wav"
+      ]
+    },
+    "ghost.alert": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/ghost.alert_01_v1.2.0.wav"
+      ]
+    },
+    "ghost.attack": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/ghost.attack_01_v1.2.0.wav"
+      ]
+    },
+    "ghost.death": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/ghost.death_01_v1.2.0.wav"
+      ]
+    },
+    "serpent.alert": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/serpent.alert_01_v1.2.0.wav"
+      ]
+    },
+    "serpent.attack": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/serpent.attack_01_v1.2.0.wav",
+        "sfx/serpent.attack_02_v1.2.0.wav"
+      ]
+    },
+    "serpent.death": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/serpent.death_01_v1.2.0.wav"
+      ]
+    },
+    "harpy.alert": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/harpy.alert_01_v1.2.0.wav"
+      ]
+    },
+    "harpy.attack": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/harpy.attack_01_v1.2.0.wav",
+        "sfx/harpy.attack_02_v1.2.0.wav"
+      ]
+    },
+    "harpy.death": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/harpy.death_01_v1.2.0.wav"
+      ]
+    },
+    "ratman.alert": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/ratman.alert_01_v1.2.0.wav"
+      ]
+    },
+    "ratman.attack": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/ratman.attack_01_v1.2.0.wav",
+        "sfx/ratman.attack_02_v1.2.0.wav"
+      ]
+    },
+    "ratman.death": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/ratman.death_01_v1.2.0.wav"
+      ]
+    },
+    "stone.alert": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/stone.alert_01_v1.2.0.wav"
+      ]
+    },
+    "stone.attack": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/stone.attack_01_v1.2.0.wav",
+        "sfx/stone.attack_02_v1.2.0.wav"
+      ]
+    },
+    "stone.death": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/stone.death_01_v1.2.0.wav"
+      ]
+    },
+    "slime.alert": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/slime.alert_01_v1.2.0.wav"
+      ]
+    },
+    "slime.attack": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/slime.attack_01_v1.2.0.wav",
+        "sfx/slime.attack_02_v1.2.0.wav"
+      ]
+    },
+    "slime.death": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/slime.death_01_v1.2.0.wav"
+      ]
+    },
+    "daemon.alert": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/daemon.alert_01_v1.2.0.wav"
+      ]
+    },
+    "daemon.attack": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/daemon.attack_01_v1.2.0.wav"
+      ]
+    },
+    "daemon.death": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/daemon.death_01_v1.2.0.wav"
+      ]
+    },
+    "human.alert": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/human.alert_01_v1.2.0.wav"
+      ]
+    },
+    "human.attack": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/human.attack_01_v1.2.0.wav",
+        "sfx/human.attack_02_v1.2.0.wav"
+      ]
+    },
+    "human.death": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/human.death_01_v1.2.0.wav"
+      ]
+    },
+    "boar.alert": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/boar.alert_01_v1.2.0.wav"
+      ]
+    },
+    "boar.death": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/boar.death_01_v1.2.0.wav"
+      ]
+    },
+    "spider.alert": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/spider.alert_01_v1.2.0.wav"
+      ]
+    },
+    "spider.death": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/spider.death_01_v1.2.0.wav"
+      ]
+    },
+    "cow.call": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/cow.call_01_v1.2.0.wav",
+        "sfx/cow.call_02_v1.2.0.wav"
+      ]
+    },
+    "cow.death": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/cow.death_01_v1.2.0.wav"
+      ]
+    },
+    "sheep.call": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/sheep.call_01_v1.2.0.wav",
+        "sfx/sheep.call_02_v1.2.0.wav"
+      ]
+    },
+    "sheep.death": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/sheep.death_01_v1.2.0.wav"
+      ]
+    },
+    "horse.call": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/horse.call_01_v1.2.0.wav",
+        "sfx/horse.call_02_v1.2.0.wav"
+      ]
+    },
+    "horse.death": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/horse.death_01_v1.2.0.wav"
+      ]
+    },
+    "deer.call": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/deer.call_01_v1.2.0.wav"
+      ]
+    },
+    "deer.death": {
+      "category": "Creatures",
+      "gain": 0.68,
+      "files": [
+        "sfx/deer.death_01_v1.2.0.wav"
+      ]
+    },
+    "world.crickets": {
+      "category": "World",
+      "gain": 0.3,
+      "files": [
+        "sfx/world.crickets_01_v1.2.0.wav"
+      ],
+      "loop": 5.5
+    },
+    "world.birds": {
+      "category": "World",
+      "gain": 0.3,
+      "files": [
+        "sfx/world.birds_01_v1.2.0.wav"
+      ],
+      "loop": 5.5
+    },
+    "world.rainfall": {
+      "category": "World",
+      "gain": 0.3,
+      "files": [
+        "sfx/world.rainfall_01_v1.2.0.wav"
+      ],
+      "loop": 5.5
+    },
+    "world.shore": {
+      "category": "World",
+      "gain": 0.3,
+      "files": [
+        "sfx/world.shore_01_v1.2.0.wav"
+      ],
+      "loop": 5.5
+    },
+    "world.owl": {
+      "category": "World",
+      "gain": 0.3,
+      "files": [
+        "sfx/world.owl_01_v1.2.0.wav",
+        "sfx/world.owl_02_v1.2.0.wav"
+      ]
+    },
+    "world.thunder": {
+      "category": "World",
+      "gain": 0.83,
+      "files": [
+        "sfx/world.thunder_01_v1.2.0.wav",
+        "sfx/world.thunder_02_v1.2.0.wav",
+        "sfx/world.thunder_03_v1.2.0.wav"
+      ]
+    },
+    "magic.bolt": {
+      "category": "Magic",
+      "gain": 0.7,
+      "files": [
+        "sfx/magic.bolt_01_v1.2.0.wav",
+        "sfx/magic.bolt_02_v1.2.0.wav"
+      ]
+    },
+    "magic.harm": {
+      "category": "Magic",
+      "gain": 0.7,
+      "files": [
+        "sfx/magic.harm_01_v1.2.0.wav"
+      ]
+    },
+    "magic.bless": {
+      "category": "Magic",
+      "gain": 0.7,
+      "files": [
+        "sfx/magic.bless_01_v1.2.0.wav",
+        "sfx/magic.bless_02_v1.2.0.wav"
+      ]
+    },
+    "magic.cleanse": {
+      "category": "Magic",
+      "gain": 0.7,
+      "files": [
+        "sfx/magic.cleanse_01_v1.2.0.wav"
+      ]
+    },
+    "magic.rune": {
+      "category": "Magic",
+      "gain": 0.7,
+      "files": [
+        "sfx/magic.rune_01_v1.2.0.wav"
+      ]
+    },
+    "magic.drain": {
+      "category": "Magic",
+      "gain": 0.7,
+      "files": [
+        "sfx/magic.drain_01_v1.2.0.wav"
+      ]
+    },
+    "magic.veil": {
+      "category": "Magic",
+      "gain": 0.7,
+      "files": [
+        "sfx/magic.veil_01_v1.2.0.wav"
+      ]
+    },
+    "magic.reveal": {
+      "category": "Magic",
+      "gain": 0.7,
+      "files": [
+        "sfx/magic.reveal_01_v1.2.0.wav"
+      ]
+    },
+    "magic.quake": {
+      "category": "Magic",
+      "gain": 0.83,
+      "files": [
+        "sfx/magic.quake_01_v1.2.0.wav"
+      ]
+    },
+    "ui.click": {
+      "category": "Inventory and interface",
+      "gain": 0.4,
+      "files": [
+        "sfx/ui.click_01_v1.2.0.wav"
+      ]
+    },
+    "world.frog": {
+      "category": "World",
+      "gain": 0.3,
+      "files": [
+        "sfx/world.frog_01_v1.2.0.wav",
+        "sfx/world.frog_02_v1.2.0.wav"
+      ]
+    },
+    "world.clink": {
+      "category": "World",
+      "gain": 0.3,
+      "files": [
+        "sfx/world.clink_01_v1.2.0.wav",
+        "sfx/world.clink_02_v1.2.0.wav"
+      ]
+    },
+    "world.breeze": {
+      "category": "World",
+      "gain": 0.3,
+      "files": [
+        "sfx/world.breeze_01_v1.2.0.wav"
+      ],
+      "loop": 5.5
     }
   },
-  "releaseVersion": "1.1.0"
+  "releaseVersion": "1.2.0"
 }
