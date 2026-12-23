@@ -32,8 +32,17 @@ class BSpec(Spec):
         n = 0.65 * noise(P, 5, s.seed + 1, s.per) + 0.35 * noise(P, 13, s.seed + 2, s.per)
         return d + s.amp * w * (n - 0.5)
 
+def _with(mat, *a, **k): s = BSpec(*a, **k); s.mat = mat; return s
+
 _ALBEDO = v2.albedo
+_SAMPLE = v2.v1.sample; V2_STONE = os.path.join(ROOT, 'assets', 'art', 'envkit', 'textures-v2', 'tex_granite.webp')
+def sample(name, u, v):
+    """the town stone (abgrey) wears the textures-v2 wall; the mausoleum (abtomb) and the castle keep the ashlar"""
+    if 'town' not in v2.v1._tex: v2.v1._tex['town'] = np.asarray(Image.open(V2_STONE).convert('RGB'), float) / 255.0 * TOWN_GAIN
+    return _SAMPLE('town', u, v)
+TOWN_GAIN = 1.5   # stone_v2.albedo darkens the pale ashlar by a fifth; the new stone comes at its final brightness
 def albedo(spec, P, N):
+    v2.v1.sample = sample if spec.mat == 'abgrey' else _SAMPLE
     col = _ALBEDO(spec, P, N) * spec.dark
     if spec.trim is not None:
         t = spec.trim(P); col = np.where((t < 0.012)[:, None], np.clip(col * DRESS, 0, 1), col)
@@ -101,7 +110,7 @@ def corner_spec(mat):
         d = np.minimum(d, box(P, (0, 0, 0.14), (s + 0.03, s + 0.03, 0.14), 0.008))
         d = np.minimum(d, box(P, (0, 0, WALL_H - 0.035), (s + 0.02, s + 0.02, 0.035), 0.006))
         return np.minimum(d, box(P, (0, 0, WALL_H + 0.03), (s + 0.025, s + 0.025, 0.03), 0.006))
-    return BSpec('corner_' + mat, 1, 1, (-0.2, 0.2, -0.2, 0.2, WALL_H + 0.15), sdf, None, per=0.0, seed=121 if not tomb else 191, uoff=0.3, damp=1.0 if not tomb else 1.9,
+    return _with(mat, 'corner_' + mat, 1, 1, (-0.2, 0.2, -0.2, 0.2, WALL_H + 0.15), sdf, None, per=0.0, seed=121 if not tomb else 191, uoff=0.3, damp=1.0 if not tomb else 1.9,
                  moss=1.0 if not tomb else 2.1, dark=0.93 if not tomb else 0.80, amp=0.04)
 
 def gable_spec(side, mat):
@@ -116,7 +125,7 @@ def gable_spec(side, mat):
         return np.minimum(body, cop)
     def win(P):
         yy = P[:, 1] if side == 'far' else 1 - P[:, 1]; return smooth(0.0, 0.06, np.minimum(P[:, 2] - WALL_H + 0.02, 1 - yy))
-    return BSpec('gable_%s_%s_x' % (mat, side), 1, 1, (-0.2, 0.2, -0.06, 1.06, RIDGE_H + 0.15), sdf, win, per=0.0, seed=131 + (5 if side == 'near' else 0) + (60 if tomb else 0),
+    return _with(mat, 'gable_%s_%s_x' % (mat, side), 1, 1, (-0.2, 0.2, -0.06, 1.06, RIDGE_H + 0.15), sdf, win, per=0.0, seed=131 + (5 if side == 'near' else 0) + (60 if tomb else 0),
                  uoff=0.5 if side == 'near' else 0.0, damp=0.5 if not tomb else 1.2, moss=1.0 if not tomb else 2.1, dark=0.93 if not tomb else 0.80, amp=0.04)
 
 def names_for(mat):

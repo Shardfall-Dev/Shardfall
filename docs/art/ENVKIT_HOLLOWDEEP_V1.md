@@ -56,7 +56,7 @@ Built in the `PASS2` table of `kit_blender.py`; colliders in `kit_pack.py`; plac
 
 ## Ground
 
-`ground_hd_floor_1..4` (wet dark cave stone: slabs split by cracks, damp patches, grit, glints) and
+(No longer drawn since kit dungeon-v1, `DUNGEON_TEXTURES_V1.md`.) `ground_hd_floor_1..4` (wet dark cave stone: slabs split by cracks, damp patches, grit, glints) and
 `ground_hd_floor_wet_1..4` (the same stone under a few centimetres of still dark water, ripple lines). 64×33 diamonds,
 periodic so they tile without seams, anchored at the top vertex like every kit ground tile. The four variants share the
 crack pattern and differ in detail. `kitRegion` picks variants 1–3 through `VAR`; variant 4 is there for a level's own

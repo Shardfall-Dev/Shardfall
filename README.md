@@ -4,6 +4,11 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Every dungeon gets its own things
+
+The halls of all six dungeons are furnished to match the place: a drowned chapel in the Sunken Bell, a decayed manor in Liar's Keep, a mine left in a hurry in Hollowdeep, treasure halls in the Gilt Maw, crypts in Sorrowstone, dragon bones and the cult's altars in Wyrmhold. Each boss's hall has its own picture in the floor. Pictures only: walking, sight, spawns, chests, levers and loot are the same.
+Code `src/dungeonfurnish.js`, kit `assets/art/envkit/dungeonfurn-v1`, notes `docs/art/DUNGEON_FURNISHING_V1.md`, test `tests/world-smoke/dungeonfurnish.py`; `?dungeons=old` shows the halls as before.
+
 ## vNEXT — Furnished shops, workshops, temples and castle rooms
 
 The furniture of the homes and inns goes on into every other room (owner, 2026-12-23: "Furniture amazing. Keep smashing new graphics."). Each room is furnished for its trade: banks have coin chests and coins on the counter, smiths workbenches and shields, healers and mages shelves of bottles, scribes and libraries books and lecterns, kitchens crocks, casks and crates. The Hall of Lanterns gets an altar, long pews and a carpet up the aisle; the throne hall a red carpet from the door to the throne, banners and laid tables; barracks new beds and weapon stands. The shops of Saltmarsh, Vespar, Brackenwold and Moonglen that stood empty are furnished too. Candle stands and hanging lights light the rooms at night. Pictures only, as before.
@@ -26,6 +31,18 @@ Code `src/homefurnish.js`, kit `assets/art/envkit/home-v1`, notes `docs/art/HOME
 - **Light on phones:** one picture of the water seven times a second; the coast ahead is prepared a little every frame, so walking to a new stretch no longer stops a frame. With Options > Reduced effects, or by itself when frames run long, a simpler version draws a quarter of the pixels four times a second. Without WebGL the old still shore stays (`?water=old` shows it).
 - Cost at phone size with a 4 × slower processor (cloud machine, no graphics card, so the processor did the graphics work too): about 4 ms more a frame walking the coast. Not yet measured on a real phone.
 - `src/water.js`, `docs/art/WATER_V1.md` (wave maths adapted from an MIT project by Cayden Tan, notice there). Tests: `tests/world-smoke/water.py`.
+
+## vNEXT — Every dungeon gets its own stone
+
+- Each of the six dungeons has its own floor, walls and stairs: mossy wet slabs in the Sunken Bell, a worn chessboard and smooth blocks in Liar's Keep, broken mine rock in Hollowdeep, golden sandstone in the Gilt Maw, cold pale stone in Sorrowstone, near-black red-grey rock in Wyrmhold. Until now they shared one wall and one floor.
+- Stairs stand up as a flight or sink into the floor as an opening. Hollowdeep's pools have a bank. Walls cast a shadow at their foot.
+- Only the drawing changes: layouts, blocking, sight, saves and Reduced gore are as before. How it is made: `docs/art/DUNGEON_TEXTURES_V1.md`.
+
+## vNEXT — New ground, floors, stone walls and slate roofs
+
+- Grass, dirt roads, cobbles, stone floors, granite walls and slate roofs have new textures (owner's pick, 2026-12-23): CC0 scans from Poly Haven and ambientCG and one floor of our own. Abeerdoom's town stone wears the same wall. Same sprites, sizes and colliders; the download grows by about 0.1 MB.
+- Stone floors run on from tile to tile (`kitFloorId`, `src/envkit.js`) instead of repeating one tile.
+- Sources, licences and how to rebuild: `docs/art/ENVKIT_TEXTURES_V2.md` (`tools/envkit/textures_v2.py`).
 
 ## vNEXT — Practice creatures give nothing, and the bank lesson wants real gold
 
