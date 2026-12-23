@@ -28807,8 +28807,8 @@ function tfModel(t) {
     if (tameMin(t.type) !== null || isAnimal(t)) m.more += btn('abil', 'Lore', { id: 'lore' }); if ((isAnimal(t) || tameMin(t.type) !== null) && !t.ownedBy && (SF.count(P.pack, 'crook') || (P.equip.weapon && P.equip.weapon.id === 'crook'))) m.more += btn('abil', 'Herd', { id: 'herd' });   // MP-05-07b: Animal Lore, Herding (game.js tfPanel)
     if (SF.count(P.pack, 'lute')) m.more += (d.boss ? '' : btn('abil', 'Lullaby', { id: 'peace' }) + btn('abil', 'Entice', { id: 'entice' }) + btn('abil', 'Provoke', { id: 'provoke' })) + btn('abil', 'Discord', { id: 'discordance' });   // SBX-15: the old Lullaby and Discord ids had no ability behind them; Discord is Discordance now (a boss too)
     if (HUMANOID[t.type] && !t.ownedBy && t.target !== P) m.more += btn('abil', 'Snoop', { id: 'snoop' }) + btn('abil', 'Steal', { id: 'steal' }); else if (d.purse && t.target !== P) m.more += btn('abil', 'Pickpocket', { id: 'pick' }); m.more += btn('abil', 'Anatomy', { id: 'anatomy' }); }   // MP-05-08b: Snoop / Steal on a humanoid's pack (game.js packOwner)
-  else if (t.kind === 'npc') { const [nm, role] = npcLabel(t), q = questObjective(), no = notoOf(t); m.dot = no ? NOTO_DOT[no] : 'blue'; m.name = nm; m.sub.push(role); m.sub.push(dm); if (no === 'criminal') m.chips.push(['Criminal', 'warn']); else if (no === 'murderer' && t.role !== 'outlaw') m.chips.push(['Murderer', 'warn']); if (combatTarget() === t) m.chips.push(['⚔ Attacking', 'atk']); if (q && q.at === t) m.chips.push(['! Quest', 'quest']); if (t.adv) { m.sub.splice(1, 0, advStatus(t)); if (t.ghost) m.chips.push(['Ghost', 'warn']); } if (t.downed) m.chips.push(['Knocked down', 'warn']); else if (t.npcFight && !t.ghost && t.hp < t.max) m.bar = hpBar(t.hp / t.max); if (t.foe && alive(t.foe)) m.chips.push(['⚔ Fighting', 'atk']);
-    m.acts = `<button class="btn sm ac" data-a="tact">${npcAction(t)}</button>`; }
+  else if (t.kind === 'npc') { const [nm, role] = npcLabel(t), q = questObjective(), no = notoOf(t); m.dot = no ? NOTO_DOT[no] : 'blue'; m.name = nm; m.sub.push(role); m.sub.push(dm); if (no === 'criminal') m.chips.push(['Criminal', 'warn']); else if (no === 'murderer' && t.role !== 'outlaw') m.chips.push(['Murderer', 'warn']); if (combatTarget() === t) m.chips.push(['⚔ Attacking', 'atk']); if (q && q.at === t) m.chips.push(['! Quest', 'quest']); if (t.adv) { m.sub.splice(1, 0, advStatus(t)); if (t.ghost) m.chips.push(['Ghost', 'warn']); } if (t.downed) m.chips.push([t.road ? 'Wounded' : 'Knocked down', 'warn']); else if ((t.npcFight || t.road) && !t.ghost && t.hp < t.max) m.bar = hpBar(t.hp / t.max); if (t.foe && alive(t.foe)) m.chips.push(['⚔ Fighting', 'atk']);
+    m.acts = `<button class="btn sm ac" data-a="tact">${npcAction(t)}</button>`; if (t.road && t.hp < t.max && !P.ghost) m.acts = btn('bandother', 'Bandage', {}, 'ac') + (t.downed ? '' : m.acts.replace(' ac"', '"')); }   // a hurt passer-by (server/src/world/rescue.ts)
   else if (t.kind === 'corpse') { m.dot = 'item'; m.name = t.name; const ls = t.cont && Number.isFinite(t.cont.diedAt) ? SF.lootStatus(t.cont, P.id, GT) : null;   // loot rights exist only on bodies that carry them (player bodies today) if (t.cont) m.sub.push(t.cont.items.length ? t.cont.items.length + ' stack' + (t.cont.items.length === 1 ? '' : 's') : 'empty'); m.sub.push(dm);
     if (ls && (t.mine || !ls.lawful)) m.chips.push([cap1(ls.label), ls.lawful ? '' : 'warn']);
     m.acts = `<button class="btn sm ac" data-a="tact">Loot</button>${t.mon && !t.skinned ? '<button class="btn sm" data-a="skin">Skin</button>' : ''}`; }
@@ -33787,12 +33787,19 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    'unsaved' | 'refused', what: 'vendor' }). The hirer hears { k: 'vendor', op: 'sold' | 'quit' | 'gone', id, msg }; everyone in
    view hears { k: 'vendor', t, quit? | name? } when one quits or is renamed. A vendor is a keeper (actor.enter kind npc, counter
    'vendor', quit?).
+   Since build vNEXT (hurt passers-by; no version change; only from a realm with ROAD_RESCUE on): the actor.enter of a road
+   encounter's person carries road: 1, hp and max, and act 'wounded' while they lie on the ground; folk messages about them carry hp;
+   item { op: 'use' } of a bandage takes their nid as `on` (docs/server/ROAD_RESCUE.md).
    Since build vNEXT (UOR-1e, Tracking; no version change; the welcome's authoritative.track says the server does it): track { op:
    'look', kind: 'animals' | 'monsters' | 'people' } checks Tracking (once in 10 s) and lists the nearest of that kind in range;
    track { op: 'follow', nid } follows one of the last list; track { op: 'stop' } forgets the trail. The tracker hears combat
    { k: 'track', ph: 'list', kind, ok, list: [{ nid, name, x, y, d }], msg? }, then once a second { ph: 'trail', nid, name, x, y, d,
    msg? } while the trail holds, and { ph: 'cold', nid, msg } or { ph: 'stop' } when it ends (docs/server/TRACKING.md). Refusals:
    combat { k: 'refused', what: 'track', reason }.
+   Since build vNEXT (what a robbery leaves on the cart road; no version change; only from a realm with ROAD_AFTERMATH on): combat
+   { k: 'road', id, ph: 'fresh' | 'old', x, y, dir, ruts, say, p: [[prop, x, y], …], m: [[x, y, sixteenth], …] } to those near a
+   scene (say: what examining it tells; m: the boot prints this character can make out), again when it changes, { id, ph: 'gone' }
+   when it is over or far away, and { ph: 'read', say } to a tracker who reads the prints (docs/server/ROAD_AFTERMATH.md).
    Since build vNEXT (UOR-1e, lockboxes and keys; no version change; authoritative.locks): lock { op: 'lock' | 'unlock' | 'pick' |
    'arm' | 'untrap' | 'stop', item } on a tinker's lockbox or a trapped practice box in the backpack (unlock: its key in the pack;
    pick / untrap: a short wait standing still). The character hears combat { k: 'lock', op, ok, msg, item, ph?, dur?, sprung? }
@@ -34881,7 +34888,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.328","protocol":8,"rules":"d50d86d9b2c7a716df1b04eab01606dfe397c86b2ea2f6020c9831a7a6d74fa4"};
+const SF_RELEASE = {"build":"0.328","protocol":8,"rules":"cbf1b79ed546a2bc2b7d69e01ef5424180785977a0698f62a12ed6d6925a3c90"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -36156,6 +36163,7 @@ function owEnter(L, w) {
   WS = SIM.create({ clock: () => GT, onError: e => console.error(e) }); simAdopt(P);
   if (typeof hwServer === 'function') hwServer(w.hearthwake || null);   // Hearthwake: the realm's mode (the server decides; src/hearthwake.js)
   wildCampReset();   // random camps (src/wildcamps.js)
+  roadReset();   // what a robbery left on the road (src/roadscene.js)
   owGmDecor(w.gmdecor || null);   // SBX-8: a Game Master event's props in this realm
   if (w.clock && Number.isFinite(w.clock.hour)) { WS.clock.setDayMinutes(GT, w.clock.dayMinutes || SIM.CLOCK.dayMinutes); WS.clock.setHour(GT, w.clock.hour); }   // the server's time of day (Server Creatures v1)
   if (w.weather && typeof wxSync === 'function') wxSync(w.weather.now);   // UOR-9a: the realm's weather follows the server's wall clock (src/weather.js)
@@ -36224,7 +36232,7 @@ function onlineStep(dt) {
   if (!P || !ONW) return; const W = ONW;
   const live = W.L && W.L.ws && W.L.ws.readyState === 1 && W.L.status === 'connected';
   for (let i = EFX.length - 1; i >= 0; i--) { const f = EFX[i]; if ((f.until && GT > f.until) || (f.k === 'proj' && GT > f.t1 + .05)) EFX.splice(i, 1); }   // what flew and landed (game.js update does this offline)
-  if (live && ++W.hbTick >= 20) { W.hbTick = 0; owHotbarSync(); }
+  if (live && ++W.hbTick >= 20) { W.hbTick = 0; owHotbarSync(); roadNotice(); }
   if (live && W.voyages) annTick();   // walking into a public moongate opens its picker, as offline (nothing opened it online before)
   const mi = moveIntent(); let moving = live && mi.want > 0 && (mi.vx || mi.vy) && W.pending.length < OW_MAX_PENDING && !(P.rooted > GT);   // MP-05-02: a Paralyzing Blow holds you (the server stands you still too)
   if (P.stam <= 0 && P.sprintOn) { P.sprintOn = false; log('Out of stamina. Sprint off.', '#ffb070'); }
@@ -36359,7 +36367,7 @@ function owFolkEnter(p, now) {
   const e = { kind: 'npc', online: true, folk: true, id: 4e6 + p.nid, nid: p.nid, actorId: p.id, role: p.role, name: p.name, town: p.town || null, home: { x: p.hx, y: p.hy },
     life: { prof: p.prof, town: p.town, doing: p.doing, goal: { act: p.act } }, seated: !!p.sit, x: p.x, y: p.y, sect: p.sect || 0, speed: p.speed || 0, hp: p.max ? p.hp : 1, max: p.max || 1, buf: [[now, p.x, p.y, p.sect || 0, p.speed || 0]] };
   if (p.noto) e.noto = SF_LAW.LONG[p.noto] || 'innocent';   // MP-04-04e part 3: an Ashfen outlaw, grey or red
-  if (p.max) e.fights = true;   // MP-04-01c: Tobin and Hale can be struck (their health comes with them)
+  if (p.road) { e.road = true; e.downed = p.act === 'wounded'; } else if (p.max) e.fights = true;   // MP-04-01c: Tobin and Hale can be struck (their health comes with them)
   if (p.dest) e.dest = p.dest;   // MP-04-01b: the travelling merchant's next market
   /* MP-04-04d: a wandering adventurer wears its archetype's kit (advMake: SIM.ADV_STYLES' weapon, shield and armour) with its own look */
   if (p.role === 'adventurer' && p.style && SIM.ADV_STYLES[p.style]) { const D = SIM.ADV_STYLES[p.style]; e.advOn = p.style; e.equip = emptyEquip(); if (D.weapon) e.equip.weapon = advItem(D.weapon); if (D.shield) e.equip.shield = advItem(D.shield);
@@ -36372,6 +36380,7 @@ function owFolkEnter(p, now) {
 /* MP-04-04e part 2: a fallen adventurer's ghost walks to a healer (act 'ghost'): drawn as a ghost, its kit on its body */
 function owAdvGhost(e, g) { if (!e.advOn || !!e.ghost === g) return; e.ghost = g; e.equip = g ? emptyEquip() : e._kit; e._wdSig = null; }
 function owFolk(p) { const e = ONW.remotes.get(p.nid); if (e && e.keeper) return owKeeperDo(e, p); if (!e || !e.folk) return; e.life.doing = p.doing; e.life.goal = { act: p.act }; e.seated = !!p.sit; owAdvGhost(e, p.act === 'ghost');
+  if (e.road) { e.downed = p.act === 'wounded'; if (e.downed) e.speed = 0; if (Number.isFinite(p.hp)) e.hp = p.hp; }   // a passer-by hurt or helped (server/src/world/rescue.ts)
   if (e.stall && p.act === 'travel' && P.talkTo === e && ONW.counter) { closePanel(); ONW.counter = null; P.talkTo = null; }   // MP-04-01d: he packs up his stall
   if (p.cart !== undefined) e.life.cart = p.cart; if (p.dest) e.dest = p.dest; if (p.swing) { e.lunge = .001; if ((e.nid + Math.floor(GT)) % 9 === 0 && dist(e, P) < 16) sndAt('swing.hammer', e, { gain: .3 }); }   /* MP-04-02f: the ore cart's load, a recruit's swing at the drill */
   if (typeof p.say === 'string' && p.say) try { say(e, p.say); } catch (er) { } }   // MP-04-02b: a line overhead (a fright, a word at supper, Zzz); MP-04-02c: sit, at an inn's chair (src/npc3d.js draws the pose)
@@ -36403,6 +36412,7 @@ function owGuardTalk(e) {
 function owFolkTalk(e) {
   if (P.ghost) return; if (/^esc:/.test(e.actorId || '')) { say(e, pick(['Lead on, I will keep close.', 'Mind the road.', 'How far is it?']), 3); return; }   // UOR-1d: an escorted traveller
   if (dist(e, P) > 2.5) { log('Walk up to ' + String(e.name).split(',')[0] + ' to talk.'); return; }
+  if (e.downed) { const nm = String(e.name).split(',')[0]; log(SF.count(P.pack, 'bandage') ? `${nm} lies wounded. Press Bandage to help.` : `${nm} lies wounded. A bandage would help.`, '#ffb070'); return; }
   const L = e.life, act = L.goal && L.goal.act, first = (P.name || 'friend').split(' ')[0];
   if (act === 'sleep' && L.doing === 'sleep') { say(e, 'Zzz…'); log(String(e.name).split(',')[0] + ' is asleep.', '#b6a68a'); return; }
   if (act === 'shelter') { say(e, pick(LIFE_LINES.shelter)); return; }
@@ -36489,6 +36499,7 @@ function owCombat(p) {
   if (p.k === 'noto') { if (t && t !== P) t.noto = SF_LAW.LONG[p.n] || 'innocent'; return; }   // the PvP law: someone in view turned grey, red or blue
   if (p.k === 'law') { owLaw(p, a); return; }
   if (p.k === 'guard') { if (t && typeof p.say === 'string' && p.say) try { say(t, p.say); } catch (e) { } return; }
+  if (p.k === 'road') { roadEvent(p); return; }   // what a robbery left on the cart road (src/roadscene.js)
   if (p.k === 'raid') { if (p.ph === 'strike' && P && Math.hypot(p.x - P.x, p.y - P.y) < 40) log('Bandits burst from cover on the cart road and fall on Tobin!', '#ff8a6a'); return; }   // MP-04-01c (ambStrike)   // MP-04-03: a guard's challenge, a townsperson's cry for the guards
   if (p.k === 'field' || p.k === 'unfield' || p.k === 'gateshut' || p.k === 'fieldhit') { owFieldEvent(p, a, t, me); return; }   // MP-05-06b: the walls and Dispel Field
   if (p.k === 'node') { owNode(p.x, p.y, p.empty ? { n: 0 } : null); return; }
@@ -37563,7 +37574,7 @@ function owHotbarSync() {
   if (owSend('hotbar', m)) { ONW.hbSent = j; ONW.lkSent = lj; }
 }
 function owBandOther() {
-  const s = P.sel, t = s && s.kind === 'remote' && s.nid ? s : null;   // controls stage 1: only the player you chose, never the nearest stranger
+  const s = P.sel, t = s && (s.kind === 'remote' || s.road) && s.nid && !s.gone ? s : null;   // controls stage 1: only the player you chose, never the nearest stranger
   if (!t) { log('Select another player or a player ghost first, then press Bandage other.', '#ffb070'); return; }
   P.sel = t; owUse('bandage', null, t.nid);
 }
@@ -38282,6 +38293,7 @@ function owTargetAction() {
     if (dist(t, P) > (counter ? OW_COUNTER_REACH : 2.5)) return log(`Walk up to ${nm} first.`, '#ffb070');
     if (!los(P, t)) return log(`You cannot see ${nm} from here.`, '#ffb070');
     if (counter) return owOpenCounter(t);
+    if (t.downed) return owFolkTalk(t);
     if (P.ghost) return; return log(`${nm} has nothing for you.`);
   }
   if (t.kind === 'corpse') { if (!t.online) return log('The remains are gone.', '#ffb070'); return owTouchRemains(t); }
@@ -38319,6 +38331,7 @@ function owInteract(survey) {
     const k = owNearest(), st = k && k.kind === 'npc' ? nearestStation(['forge', 'anvil', 'bench', 'still', 'fire', 'spin', 'loom']) : null;
     if (k && !(st && Math.hypot(st.x + .5 - P.x, st.y + .5 - P.y) < dist(k, P))) { P.sel = k; return k.kind === 'corpse' ? owTouchRemains(k) : owOpenCounter(k); }
   }
+  if (!survey && !(sel && sel.kind === 'node' && owNodeDist(sel) <= owNodeReach(sel)) && roadInteract()) return;   // a wreck on the cart road beside you
   if (!survey && ONW.craft && !(sel && sel.kind === 'node' && owNodeDist(sel) <= owNodeReach(sel))) { const st = nearestStation(['forge', 'anvil', 'bench', 'still', 'fire', 'spin', 'loom']); if (st) return openCraft(st.k, !!st.home); if (typeof fnStationRefused === 'function' && fnStationRefused()) return; }   // MP-05-05: game.js interact; SBX-1b: home stations
   if (!ONW.gather) return log('Gathering is not online on this server.', '#ffb070');
   if (sel && sel.kind === 'node') { if (owNodeDist(sel) <= owNodeReach(sel)) return owGatherAt(sel, survey); if (survey) return log('Move within 2 m.'); }
@@ -38438,7 +38451,7 @@ function owCraft(p) {
   if (PANEL === 'craft') renderPanel();
 }
 const owNearShrine = () => SHRINES.some(z => Math.hypot(z.x + .5 - P.x, z.y + .5 - P.y) <= 2.5);   // the server's reach (world.ts COMBAT.shrineReach)
-function owTap(sx, sy) { if (HSU.on && hsTap(sx, sy)) return true;   /* MP-08h-02: surveying, a tap moves the house's ghost */ if (AIM && (AIM.kind === 'flask' || AIM.kind === 'blink' || AIM.kind === 'herd' || AIM.kind === 'ship')) { const w = screenToWorld(sx, sy); if (Math.hypot(w.x - P.x, w.y - P.y) > AIM.range) { log('Out of range.', '#ffb070'); return true; } AIM.fn({ x: w.x, y: w.y }); return true; }   /* MP-05-03b: a flask takes the tap */ const w = screenToWorld(sx, sy), hits = hitEnts(w.wx, w.wy).filter(e => e.kind === 'mon' || e.kind === 'pet' || e.kind === 'remote' || (e.kind === 'corpse' && e.online) || (e.kind === 'npc' && (e.keeper || e.folk || e.guard))); if (P.held && ONW.magic) return owHeldTap(hits, w); /* MP-05-06: a held spell takes the tap */ if (!hits.length) { if (signTap(w)) return true; if (shipTap(w)) return true; /* UOR-6: a tap on a ship */ const hd = hsDoorAtScreen(w.wx, w.wy); if (hd) return hsUseDoor(hd);   /* MP-08h-03: a house's door */ const dr = doorAtScreen(w.wx, w.wy); if (dr) { if (doorDist(dr) <= 2.2) return owUseDoor(dr); log('Walk up to the door.'); return true; } return ONW.gather ? owTapNode(w) : false; } { const again = P.sel === hits[0] && performance.now() - (P._selAt || 0) < 700; P.sel = hits[0]; P._selAt = performance.now(); if (again && ONW.pets && typeof rideDbl === 'function' && rideDbl(hits[0])) return true; }   /* 2026-12-19: double-click your own horse to mount it (src/mounts.js rideDbl) */ P.sel = hits[0]; if (hits[0].kind === 'corpse') { if (ONW.items) owTouchRemains(hits[0]); return true; } if (hits[0].kind === 'npc') { P.sel.nameUntil = GT + 3; if (hits[0].guard) owGuardTalk(hits[0]); else if (hits[0].folk) owFolkTalk(hits[0]); else owOpenCounter(hits[0]); return true; } P.sel.nameUntil = GT + 3; return true; }
+function owTap(sx, sy) { if (HSU.on && hsTap(sx, sy)) return true;   /* MP-08h-02: surveying, a tap moves the house's ghost */ if (AIM && (AIM.kind === 'flask' || AIM.kind === 'blink' || AIM.kind === 'herd' || AIM.kind === 'ship')) { const w = screenToWorld(sx, sy); if (Math.hypot(w.x - P.x, w.y - P.y) > AIM.range) { log('Out of range.', '#ffb070'); return true; } AIM.fn({ x: w.x, y: w.y }); return true; }   /* MP-05-03b: a flask takes the tap */ const w = screenToWorld(sx, sy), hits = hitEnts(w.wx, w.wy).filter(e => e.kind === 'mon' || e.kind === 'pet' || e.kind === 'remote' || (e.kind === 'corpse' && e.online) || (e.kind === 'npc' && (e.keeper || e.folk || e.guard))); if (P.held && ONW.magic) return owHeldTap(hits, w); /* MP-05-06: a held spell takes the tap */ if (!hits.length) { if (signTap(w)) return true; if (shipTap(w)) return true; /* UOR-6: a tap on a ship */ if (roadTap(w)) return true; /* a wreck on the cart road */ const hd = hsDoorAtScreen(w.wx, w.wy); if (hd) return hsUseDoor(hd);   /* MP-08h-03: a house's door */ const dr = doorAtScreen(w.wx, w.wy); if (dr) { if (doorDist(dr) <= 2.2) return owUseDoor(dr); log('Walk up to the door.'); return true; } return ONW.gather ? owTapNode(w) : false; } { const again = P.sel === hits[0] && performance.now() - (P._selAt || 0) < 700; P.sel = hits[0]; P._selAt = performance.now(); if (again && ONW.pets && typeof rideDbl === 'function' && rideDbl(hits[0])) return true; }   /* 2026-12-19: double-click your own horse to mount it (src/mounts.js rideDbl) */ P.sel = hits[0]; if (hits[0].kind === 'corpse') { if (ONW.items) owTouchRemains(hits[0]); return true; } if (hits[0].kind === 'npc') { P.sel.nameUntil = GT + 3; if (hits[0].guard) owGuardTalk(hits[0]); else if (hits[0].folk) owFolkTalk(hits[0]); else owOpenCounter(hits[0]); return true; } P.sel.nameUntil = GT + 3; return true; }
 /* the online bar: where you are, who is near, the connection, and the way out */
 function owBar() {
   if (!ONW) return; let el = $('#owbar');
@@ -38546,6 +38559,70 @@ function wildCampEvent(p) {
     if (r[0] === 'cp_fire') LIGHTS.push(c.light = { x: r[1], y: r[2], r: 6, kind: 'fire' });
   }
 }
+/* ---------- what a robbery leaves on the cart road, online (server/src/world/aftermath.ts, docs/server/ROAD_AFTERMATH.md) ----------
+   The server tells a character near a scene what lies there: combat { k: 'road', id, ph: 'fresh' | 'old' | 'gone', x, y, dir, ruts, say,
+   p: [[sprite, x, y], …], m: [[x, y, sixteenth], …] }. The props are pictures (no collider: the server's collision never knew them), the
+   ruts and boot prints are paint on the ground under everyone (cr_ruts_x, cr_bootprints_x of the camp kit, turned to any heading). A tap on the wreck, or E beside it, says what can be seen there;
+   the words are the server's. The first time you come close, the log mentions it once, so nobody has to click to notice. */
+const ROADS = { by: new Map(), noticed: new Set(), REACH: 3.2, NOTICE: 9,
+  old: { cp_crate_broken: 'td_firewood', cr_cart_wreck_x: 'td_firewood', cr_cart_wreck_y: 'td_firewood', cr_wheel_flat: 'td_cart_wheel' } };   // what stands in while the camp kit's piece is not in the build
+function roadKeep(c, x, y, p) { c.pieces.push([Math.floor(y) * W + Math.floor(x), p]); return p; }
+function roadGone(id) {
+  const c = ROADS.by.get(id); if (!c) return; ROADS.by.delete(id);
+  for (const [k, p] of c.pieces) { const a = PIECES.get(k); if (!a) continue; const i = a.indexOf(p); if (i >= 0) a.splice(i, 1); if (!a.length) PIECES.delete(k); }
+}
+function roadReset() { for (const id of [...ROADS.by.keys()]) roadGone(id); ROADS.noticed.clear(); }   // a new session: the server tells again what is near
+const roadOk = (x, y) => Number.isFinite(x) && Number.isFinite(y) && x >= 0 && y >= 0 && x < W && y < H;
+const roadDry = (x, y) => { const t = tAt(Math.floor(x), Math.floor(y)); return t !== T.WA && t !== T.SH; };   // water keeps no prints: a trail breaks off at a ford and goes on beyond it
+/* a 2 m stretch of painted ground: the picture runs toward +x, and a turn on the ground is a skew on the screen */
+function roadPaint(g, p) {
+  const s = ENV_SPR[p.paint], im = s && ENVI[s[0]]; if (!im) return; const c = Math.cos(p.a), n = Math.sin(p.a), e = HW / HH;
+  g.save(); if (p.faint) g.globalAlpha = .5; g.transform(c, n / e, -n * e, c, SX(p.x, p.y), SY(p.x, p.y)); g.drawImage(im, s[1], s[2], s[3], s[4], -s[5], -s[6], s[3], s[4]); g.restore();
+}
+/* one boot print, drawn: sole and heel, turned the way it points on the turned map */
+function roadPrint(g, p) {
+  const X = SX(p.x, p.y), Y = SY(p.x, p.y), a = p.a, dx = SX(Math.cos(a), Math.sin(a)) - SX(0, 0), dy = SY(Math.cos(a), Math.sin(a)) - SY(0, 0), L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, t = Math.atan2(uy, ux);
+  g.save(); g.globalAlpha = p.faint ? .3 : .55; g.fillStyle = '#2a1c10';
+  g.beginPath(); g.ellipse(X + ux * 2, Y + uy * 2, 3.2, 1.7, t, 0, 7); g.fill(); g.beginPath(); g.ellipse(X - ux * 2.6, Y - uy * 2.6, 1.7, 1.3, t, 0, 7); g.fill(); g.restore();
+}
+/* a stretch of one wheel's rut, drawn */
+function roadRut(g, p) {
+  g.save(); g.globalAlpha = p.faint ? .2 : .36; g.strokeStyle = '#3a2916'; g.lineWidth = 5; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(SX(p.x, p.y), SY(p.x, p.y)); g.lineTo(SX(p.ex, p.ey), SY(p.ex, p.ey)); g.stroke(); g.restore();
+}
+function roadEvent(p) {
+  if (p.ph === 'read') { if (typeof p.say === 'string') log(p.say, '#9fd0ff'); return; }
+  if (typeof p.id !== 'string') return; roadGone(p.id);
+  if ((p.ph !== 'fresh' && p.ph !== 'old') || !roadOk(p.x, p.y)) return;
+  const faint = p.ph === 'old', c = { x: p.x, y: p.y, say: typeof p.say === 'string' ? p.say : '', pieces: [], prints: 0 }; ROADS.by.set(p.id, c);
+  const flat = (x, y, draw, o) => { const q = roadKeep(c, x, y, place('__lm', x, y, { d: x + y - 3 })); q.draw = draw; q.faint = faint; Object.assign(q, o); };   // under the feet of whoever stands on it
+  const n = Math.min(12, Number(p.ruts) || 0);
+  if (Number.isFinite(p.dir) && ENV_SPR.cr_ruts_x) for (let k = 1; k < n; k += 2) {
+    const x = p.x - Math.cos(p.dir) * k, y = p.y - Math.sin(p.dir) * k; if (roadOk(x, y) && roadDry(x, y)) flat(x, y, roadPaint, { paint: 'cr_ruts_x', a: p.dir }); }
+  else if (Number.isFinite(p.dir)) for (const side of [-.55, .55]) for (let k = 0; k < n; k++) {
+    const ux = Math.cos(p.dir), uy = Math.sin(p.dir), x = p.x - ux * k - uy * side, y = p.y - uy * k + ux * side; if (roadOk(x - ux, y - uy) && roadOk(x, y) && roadDry(x, y)) flat(x, y, roadRut, { ex: x - ux * .92, ey: y - uy * .92 }); }
+  const marks = (Array.isArray(p.m) ? p.m.slice(0, 200) : []).filter(m => Array.isArray(m) && roadOk(m[0], m[1]) && Number.isFinite(m[2]) && roadDry(m[0], m[1])); c.prints = marks.length;
+  for (let i = 0; i < marks.length; i++) {
+    const m = marks[i], a = m[2] * Math.PI / 8; if (!ENV_SPR.cr_bootprints_x) { flat(m[0], m[1], roadPrint, { a }); continue; }
+    const q = marks[i + 1], two = q && Math.hypot(q[0] - m[0], q[1] - m[1]) < 1.6; if (two) i++;   // two footfalls to a stretch of paint
+    flat(two ? (m[0] + q[0]) / 2 : m[0], two ? (m[1] + q[1]) / 2 : m[1], roadPaint, { paint: 'cr_bootprints_x', a }); }
+  for (const r of Array.isArray(p.p) ? p.p.slice(0, 12) : []) {
+    if (!Array.isArray(r) || typeof r[0] !== 'string' || !/^(cp|cr|td)_[a-z0-9_]+$/.test(r[0]) || !roadOk(r[1], r[2])) continue;
+    const id = ENV_SPR[r[0]] ? r[0] : ROADS.old[r[0]]; if (id && ENV_SPR[id]) roadKeep(c, r[1], r[2], place(id, r[1], r[2]));
+  }
+  roadNotice();
+}
+/* the nearest scene within r */
+function roadNear(x, y, r) { let best = null, bd = r; for (const c of ROADS.by.values()) { const d = Math.hypot(c.x - x, c.y - y); if (d <= bd) { bd = d; best = c; } } return best; }
+function roadNotice() {
+  if (!P || P.ghost) return;
+  for (const [id, c] of ROADS.by) if (!ROADS.noticed.has(id) && Math.hypot(c.x - P.x, c.y - P.y) <= ROADS.NOTICE) { ROADS.noticed.add(id); log('Something happened here: the wreckage of a cart lies on the ground.', '#e8d8b0'); }
+}
+function roadExamine(c) { if (c.say) log(c.say, '#e8d8b0'); return true; }
+function roadInteract() { const c = P && roadNear(P.x, P.y, ROADS.REACH); return !!c && roadExamine(c); }
+/* a tap on the wreck: read it when beside it, else say to come closer */
+function roadTap(w) { const c = roadNear(w.x, w.y, 1.7); if (!c) return false; if (Math.hypot(c.x - P.x, c.y - P.y) > ROADS.REACH) { log('Walk closer to look at the wreckage.'); return true; } return roadExamine(c); }
+if (window.__SF) Object.assign(window.__SF, { ROADS, roadEvent, roadReset, roadInteract, roadTap, roadNotice });   // tests/e2e, tests/road-smoke
 /* ---------- weather (UOR-9a, docs/design/WEATHER_AND_DEEP_SEA.md) ----------
    The sky over you: rain, storms with lightning and thunder, fog, and now and then snow in the cold north. Which weather is where and
    when is shared/weather.js (SF_WEATHER), from the real clock and the place, so every page online shows the same sky (the server's
