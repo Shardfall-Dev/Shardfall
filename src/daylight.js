@@ -20,7 +20,7 @@ const DAYL = (() => {
      the long shadows and the day's tint. What is left costs about what the older light cost (lamps, windows, dawn and dusk all stay). It
      stays shed until the page is opened again or Light is chosen anew. Automated browsers keep everything (the same picture every run) ---- */
   const G = { off: 0, ms: 16, t: 0 };
-  function pace(dt) { if (!(dt > 2 && dt < 250)) return; G.ms += (dt - G.ms) * .03; G.t += dt; if (G.ms < 25) G.t = 0; else if (G.t > 3000 && G.off < 2) { G.off++; G.t = 0; G.ms = 16; } }
+  function pace(dt) { if (!(dt > 2 && dt < 250)) return; G.ms += (dt - G.ms) * .03; G.t += dt; if (G.ms < 25) G.t = 0; else if (G.t > 3000 && detlMode() !== 'full') { if (!detlStep(1)) { if (G.off < 2) G.off++; else detlStep(2); } G.t = 0; G.ms = 16; } }   // src/detail.js: a coarser screen canvas first, and last of all
   let paceAt = 0;
 
   /* ---- the hour's colour: what is left of white light where it is fully "dark" (0..1 a channel) ---- */
@@ -160,7 +160,7 @@ const DAYL = (() => {
   }
 
   /* ---- the light map ---- */
-  let mc = null, mg = null;
+  let mc = null, mg = null, hc = null, hg = null;
   function draw(LW, LH, camX, camY) {
     const L0 = lightNow(), L = nightLook(L0), inDun = !!L.dungeon, dk = L.dark, md = mood(inDun), h = F.h;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -187,7 +187,9 @@ const DAYL = (() => {
     for (const l of frameLights(L0.dark, inDun, true)) { if (pool(l[0], l[1], l[2], l[3], base, .8, 20) && l[3] !== 'wisp') heads.push(l[0], l[1], 24, l[3], 1); }
     for (let i = 0; i < panes.length; i += 2) { const p = panes[i], v = panes[i + 1], z = /_z(_b)?$/.test(p.id), up = (p.h || 0) * HPX, wx = p.x + (z ? 0 : .5), wy = p.y + (z ? .5 : 0);
       pool(wx, wy, .8, 'window', base * v, 1.1, 50 + up); if (p.near) pool(wx + (z ? 1.1 : 0), wy + (z ? 0 : 1.1), 1.7, 'window', base * v * (up ? .25 : .55), .62, 0); }
-    ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.imageSmoothingEnabled = true; ctx.drawImage(mc, 0, 0, w, hh, 0, 0, w * DL_Q, hh * DL_Q);
+    /* scaled up softly to half size first, then doubled plainly: so soft a map shows no steps, and the big multiply costs half as much */
+    if (!hc) { hc = document.createElement('canvas'); hg = hc.getContext('2d', { alpha: false }); } if (hc.width !== w * 2 || hc.height !== hh * 2) { hc.width = w * 2; hc.height = hh * 2; } hg.imageSmoothingEnabled = true; hg.drawImage(mc, 0, 0, w * 2, hh * 2);
+    ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.imageSmoothingEnabled = false; ctx.drawImage(hc, 0, 0, w * 2, hh * 2, 0, 0, w * DL_Q, hh * DL_Q);
     ctx.restore(); after(LW, LH, camX, camY, md, h, dk, low);
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; const gk = clamp(dk * .62, 0, .5);   // the bloom round each flame: small, so it costs little
     if (dk > .2) for (let i = 0; i < glow.length; i += 5) { const q = pxOf(glow[i], glow[i + 1]), R = glow[i + 2] * HW * .62, X = q[0] - camX, Y = q[1] - 4 - camY; if (X < -R || Y < -R || X > LW + R || Y > LH + R) continue; ctx.globalAlpha = gk * .46 * glow[i + 4]; ctx.drawImage(spr(glow[i + 3]), X - R, Y - R * .6, R * 2, R * 1.2); }   // warm light on the ground itself: grass alone would only turn a brighter green
@@ -198,8 +200,8 @@ const DAYL = (() => {
     if (F.dun) return; const wet = typeof WX !== 'undefined' && WX.here && WX.here.kind !== 'cloud';   // rain, fog and snow have their own air (src/weather.js)
     air(LW, LH, camX, camY, h, low, VIEW || wet ? 0 : mistLevel(h, md[3]) * (1 - dk * .55) * (insideBuild(P.x, P.y) ? .5 : 1) * .8);
   }
-  return { full, mode, frame, draw, shadow, pane, ground, F, moodAt, hue, mistLevel, windowLit, paneOf, G, pace, force: m => { forced = m; G.off = 0; G.t = 0; G.ms = 16; } };
+  return { full, mode, frame, draw, shadow, pane, ground, F, moodAt, hue, mistLevel, windowLit, paneOf, G, pace, force: m => { forced = m; G.off = detlMode() === 'low' ? 2 : 0; G.t = 0; G.ms = 16; } };
 })();
 /* Options → Light (its button, ACT.optlight, is in src/weather.js with the other sky settings) */
-function dlOptionRow(row, seg) { return row('Light', seg('optlight', DAYL.mode(), [['full', 'Full'], ['simple', 'Simple']]), 'Full: warm dawns and dusks, lit windows, lamplight on the ground, soft shadows and morning mist. Simple: the plain older light, for a slow phone. Only the picture changes.'); }
+function dlOptionRow(row, seg) { return detlOptionRow(row, seg) + row('Light', seg('optlight', DAYL.mode(), [['full', 'Full'], ['simple', 'Simple']]), 'Full: warm dawns and dusks, lit windows, lamplight on the ground, soft shadows and morning mist. Simple: the plain older light, for a slow phone. Only the picture changes.'); }
 window.__DAYL = DAYL;

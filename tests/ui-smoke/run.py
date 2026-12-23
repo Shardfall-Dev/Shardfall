@@ -359,6 +359,7 @@ with sync_playwright() as p:
         start(pg, errs, 40)
         pg.evaluate("__SF.ACT.bag()"); pg.wait_for_timeout(250)
         pg.evaluate("() => { const pb = document.querySelector('#panel .pb'); pb.scrollTop = pb.scrollHeight; }"); pg.wait_for_timeout(150)
+        pg.mouse.move(vw - 2, 2)   # start() clicked Continue with a mouse; a phone has none, and one left resting on a backpack tile opens its hover tooltip 300 ms later
         g0 = grid_state(pg)
         lastc = pg.evaluate("() => { const c = [...document.querySelectorAll('#panel .bagcell')]; const r = c[c.length - 1].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }")
         pg.touchscreen.tap(*lastc); pg.wait_for_timeout(200)

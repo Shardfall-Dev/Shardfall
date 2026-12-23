@@ -2935,13 +2935,13 @@ function questMarkers(g, S) {
 }
 
 /* ================= RENDERING: low-res isometric buffer, fixed camera (yaw 45°, ~2:1 pitch) ================= */
-const cv = $('#c'), mctx = cv.getContext('2d'); let ctx = null;
-let VW = 1, VH = 1, DPR = 1, ZOOM = .7, DP = 2; const ZOOMS = [.5, .7, 1, 1.3];
+const cv = $('#c'), mctx = cv.getContext('2d', { alpha: false }); let ctx = null;   // both screen canvases are opaque: every frame covers them, and a plain copy is cheaper than a blend
+let VW = 1, VH = 1, DPR = 1, ZOOM = .7, DP = 2, CVK = 1; const ZOOMS = [.5, .7, 1, 1.3];
 /* phones draw at most this many back-buffer pixels (v0.43, SIM.backBuffer); ?bb=full keeps the whole-number divisor everywhere, as before */
 const BB_BUDGET = /[?&#]bb=full\b/.test(location.search + location.hash) ? 0 : 600000;
 const HW = 32, HH = 16, TW = 64, TH = 32;
 const SX = (x, y) => (x - y) * HW, SY = (x, y) => (x + y) * HH;          // continuous world (m) -> world px
-const LB = document.createElement('canvas'), lbx = LB.getContext('2d'); ctx = lbx;
+const LB = document.createElement('canvas'), lbx = LB.getContext('2d', { alpha: false }); ctx = lbx;
 const lc = document.createElement('canvas'), lctx = lc.getContext('2d');
 /* the light map's resolution divisor (src/living.js drawLight); ?lightq=1 draws it at full resolution as before */
 const LIGHT_Q = /[?&#]lightq=1\b/.test(location.search + location.hash) ? 1 : 2;
@@ -2954,7 +2954,7 @@ const npDraw = lbx.drawImage;
 lbx.drawImage = function () { if (NPM.on) npTrack(this, arguments); return npDraw.apply(this, arguments); };
 function npBox(img, sx, sy, sw, sh) {
   if (!img || !(sw > 0) || !(sh > 0)) return null; const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height; if (!iw || !ih) return null;   // not decoded yet: not cached
-  let per = NPM.bb.get(img); if (!per) { per = new Map(); NPM.bb.set(img, per); }
+  if (img.npAs) img = img.npAs; let per = NPM.bb.get(img); if (!per) { per = new Map(); NPM.bb.set(img, per); }
   const k = sx + ',' + sy + ',' + sw + ',' + sh + '|' + iw + 'x' + ih; let b = per.get(k); if (b !== undefined) return b;
   b = null; try {
     const w = Math.max(1, Math.round(sw)), h = Math.max(1, Math.round(sh));
@@ -2978,8 +2978,10 @@ function npTrack(g, a) {
 }
 let CAM = { x: 0, y: 0, f: 1 };
 function resize() {
-  DPR = Math.min(3, window.devicePixelRatio || 1); VW = innerWidth; VH = innerHeight; cv.width = Math.round(VW * DPR); cv.height = Math.round(VH * DPR);
-  DP = SIM.backBuffer(VW, VH, DPR, ZOOM, { budget: BB_BUDGET, phone: Math.min(VW, VH) < 600 }); LB.width = Math.ceil(cv.width / DP); LB.height = Math.ceil(cv.height / DP); lc.width = Math.ceil(LB.width / LIGHT_Q); lc.height = Math.ceil(LB.height / LIGHT_Q);
+  DPR = Math.min(3, window.devicePixelRatio || 1); VW = innerWidth; VH = innerHeight; const pw = Math.round(VW * DPR), ph = Math.round(VH * DPR);
+  DP = SIM.backBuffer(VW, VH, DPR, ZOOM, { budget: BB_BUDGET, phone: Math.min(VW, VH) < 600 }); LB.width = Math.ceil(pw / DP); LB.height = Math.ceil(ph / DP);
+  CVK = detlScale(DPR, DP); cv.width = Math.round(pw * CVK); cv.height = Math.round(ph * CVK);   // CVK: a slow phone's coarser screen canvas (src/detail.js); the back buffer, and so the view, never changes
+  lc.width = Math.ceil(LB.width / LIGHT_Q); lc.height = Math.ceil(LB.height / LIGHT_Q);
   document.body.classList.toggle('portrait', VH > VW);
 }
 /* ---- tiles ---- */
@@ -3348,7 +3350,16 @@ function h3Unhair(entry, hairIm, clip, sect) {
       if (L < 62 && y <= bx[2] + 6 || r >= gg && gg >= b * .9 && L < 150 && r - b >= (L < 90 ? 7 : 14)) a[i + 3] = 0; } });   // L < 62: the very dark edge of the extra head, above the shoulders
   g.putImageData(d, 0, 0); const out = { tint: c }; if (!m) H3.uh.set(key, m = {}); m[k] = out; return out;
 }
+/* the stacked figure, kept: the last 64 pictures by exactly which pieces they were made of (a piece's sheet or tinted strip is never redrawn in place) and
+   which frame, so standing and walking stack each frame once instead of 60 times a second */
+const H3K = [];
 function h3Stack(ps, sx, sy, B) {
+  const src = ps.filter(im => !im.skip).map(im => im.tint || im), k = sx + ',' + sy + ',' + B.w + ',' + B.h;
+  for (let i = H3K.length - 1; i >= 0; i--) { const q = H3K[i]; if (q.k === k && q.src.length === src.length && q.src.every((s, j) => s === src[j])) return q.c; }
+  const o = h3StackNew(ps, sx, sy, B), c = document.createElement('canvas'); c.width = o.width; c.height = o.height; c.getContext('2d').drawImage(o, 0, 0); c.npAs = o;   // npAs: the overhead name measures one figure, as it always did
+  if (H3K.length > 63) H3K.shift(); H3K.push({ k, src, c }); return c;
+}
+function h3StackNew(ps, sx, sy, B) {
   const W = B.w, H = B.h; if (!H3.cv) { H3.cv = document.createElement('canvas'); H3.ov = document.createElement('canvas'); }
   if (H3.cv.width !== W + 2 || H3.cv.height !== H + 2) { H3.cv.width = H3.ov.width = W + 2; H3.cv.height = H3.ov.height = H + 2; }
   const a = H3.cv.getContext('2d'), o = H3.ov.getContext('2d'); a.globalCompositeOperation = 'source-over'; a.clearRect(0, 0, W + 2, H + 2); a.imageSmoothingEnabled = false;
@@ -3692,60 +3703,66 @@ const PXF = '"Anniabreen Digits", "Pixelify Sans", ui-monospace, monospace';
    in the same order), so walking never redraws the whole ground at once. The whole layer is redrawn when the map, a building,
    the snow or the view size changes. Overworld only (dungeons animate their fallback water). ?gcache=off draws the ground every
    frame as before. Pixel-identical: every tile lands on the same whole pixel, and a clipped redraw equals a full one. */
-const GCACHE = { on: !/[?&#]gcache=off\b/.test(location.search + location.hash), c: null, g: null, c2: null, g2: null, x: 0, y: 0, w: 0, h: 0, key: '', mask: null, builds: 0, scrolls: 0, M: 160 };
+const GCACHE = { on: !/[?&#]gcache=off\b/.test(location.search + location.hash), c: null, g: null, c2: null, g2: null, x: 0, y: 0, w: 0, h: 0, key: '', mask: null, builds: 0, scrolls: 0, M: 160, moves: new Set() };   // moves: dungeon levels with floor tiles that change by themselves (fallback water, no kit art), drawn every frame as before
 function tileBounds(cx, cy, w, h) {
   const inv = (sx, sy) => [(sx / HW + sy / HH) / 2, (sy / HH - sx / HW) / 2], cs = [inv(cx, cy), inv(cx + w, cy), inv(cx, cy + h), inv(cx + w, cy + h)];
   return [Math.floor(Math.min(...cs.map(c => c[0]))) - 2, Math.ceil(Math.max(...cs.map(c => c[0]))) + 4, Math.floor(Math.min(...cs.map(c => c[1]))) - 2, Math.ceil(Math.max(...cs.map(c => c[1]))) + 4];
 }
 /* draws the ground passes for the world-pixel rectangles rs ([x, y, w, h], inside the layer) into the layer g, clipped to them */
-function gcPaint(g, rs, up) {
+function gcPaint(g, rs, up, dun) {
   const C = GCACHE; g.save(); g.setTransform(1, 0, 0, 1, -C.x, -C.y); g.beginPath(); for (const r of rs) g.rect(r[0], r[1], r[2], r[3]); g.clip();
-  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.fillStyle = '#0a1a30'; for (const r of rs) g.fillRect(r[0], r[1], r[2], r[3]); g.imageSmoothingEnabled = false;
+  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.fillStyle = dun ? '#000' : '#0a1a30'; for (const r of rs) g.fillRect(r[0], r[1], r[2], r[3]); g.imageSmoothingEnabled = false;
   const cx = Math.min(...rs.map(r => r[0])), cy = Math.min(...rs.map(r => r[1])), w = Math.max(...rs.map(r => r[0] + r[2])) - cx, h = Math.max(...rs.map(r => r[1] + r[3])) - cy;
   const hit = (X, Y) => { for (const r of rs) if (X >= r[0] - 96 && X <= r[0] + r[2] + 96 && Y >= r[1] - 96 && Y <= r[1] + r[3] + 64) return true; return false; };
   const [x0, x1, y0, y1] = tileBounds(cx - 96, cy - 96, w + 192, h + 160);
+  if (dun) {
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (!hit(X, Y) || VOID[y * W + x] || levelAt(x, y) !== dun) continue; const t = tAt(x, y), gid = dunGroundId(t, x, y); if (gid) envDraw(g, gid, x, y); else { g.drawImage(ground(t, x, y, 0), X - 34, Y - 2); if (t === T.WA || t === T.SH || t === T.RB || t === T.MR) GCACHE.moves.add(dun); } if (gid) dunGroundOver(g, t, x, y); }
+    dunfGround(g, dun, cx, cy, w, h); g.restore(); return;   // what lies on the floor (src/dungeonfurnish.js) never moves either
+  }
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (!hit(X, Y)) continue; const t = tAt(x, y), gid = kitGroundId(t, x, y) || worldGroundId(t, x, y) || envGroundId(t, x, y, 0); if (gid) envDraw(g, gid, x, y); else g.drawImage(ground(t, x, y, 0), X - 34, Y - 2); }
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (!hit(X, Y)) continue; envOverlay(g, tAt(x, y), x, y); }
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (!hit(X, Y)) continue; worldDecor(g, tAt(x, y), x, y); }
   if (!up && typeof hwGround === 'function') hwGround(g, x0, x1, y0, y1, cx, cy, w, h, hit);   // only the tiles that touch the strips (a scroll used to repaint the whole layer's snow)
   g.restore();
 }
-function groundCached(g0, camX, camY, vw, vh, up) {
+function groundCached(g0, camX, camY, vw, vh, up, dun) {
   const C = GCACHE, M = C.M, w = vw + 2 * M, h = vh + 2 * M, hwOn = typeof HWK !== 'undefined', hw = hwOn ? (HWK.applied ? 1 : 0) + (SETTINGS.snow !== false ? 2 : 0) : 0, mask = hwOn ? HWK.mask : null;
-  const key = MAPV + '|' + KBUILD.length + '|' + (typeof WG !== 'undefined' && WG.on ? 1 : 0) + '|' + hw + '|' + (up ? 1 : 0) + '|' + vw + 'x' + vh;
+  const key = MAPV + '|' + KBUILD.length + '|' + (typeof WG !== 'undefined' && WG.on ? 1 : 0) + '|' + hw + '|' + (up ? 1 : 0) + '|' + vw + 'x' + vh + '|' + (dun || 0);
   const inside = C.c && camX - M / 4 >= C.x && camY - M / 4 >= C.y && camX + vw + M / 4 <= C.x + C.w && camY + vh + M / 4 <= C.y + C.h;
   if (!C.c || key !== C.key || mask !== C.mask) {   // everything again
-    if (!C.c) { C.c = document.createElement('canvas'); C.g = C.c.getContext('2d'); C.c2 = document.createElement('canvas'); C.g2 = C.c2.getContext('2d'); }
+    if (!C.c) { C.c = document.createElement('canvas'); C.g = C.c.getContext('2d', { alpha: false }); C.c2 = document.createElement('canvas'); C.g2 = C.c2.getContext('2d', { alpha: false }); }
     for (const c of [C.c, C.c2]) if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
-    C.x = camX - M; C.y = camY - M; C.w = w; C.h = h; C.key = key; C.mask = mask; C.builds++; gcPaint(C.g, [[C.x, C.y, w, h]], up);
+    C.x = camX - M; C.y = camY - M; C.w = w; C.h = h; C.key = key; C.mask = mask; C.builds++; gcPaint(C.g, [[C.x, C.y, w, h]], up, dun);
   } else if (!inside) {   // scroll: keep what is still in the layer, draw the uncovered strips
     const nx = camX - M, ny = camY - M, ox = C.x, oy = C.y, g2 = C.g2; g2.setTransform(1, 0, 0, 1, 0, 0); g2.globalAlpha = 1; g2.globalCompositeOperation = 'copy'; g2.drawImage(C.c, ox - nx, oy - ny); g2.globalCompositeOperation = 'source-over';
     [C.c, C.c2] = [C.c2, C.c]; [C.g, C.g2] = [C.g2, C.g]; C.x = nx; C.y = ny; C.scrolls++;
     const rs = [], ix0 = Math.max(nx, ox), ix1 = Math.min(nx + w, ox + w), iy0 = Math.max(ny, oy), iy1 = Math.min(ny + h, oy + h);
     if (ix0 >= ix1 || iy0 >= iy1) rs.push([nx, ny, w, h]);
     else { if (iy0 > ny) rs.push([nx, ny, w, iy0 - ny]); if (iy1 < ny + h) rs.push([nx, iy1, w, ny + h - iy1]); if (ix0 > nx) rs.push([nx, iy0, ix0 - nx, iy1 - iy0]); if (ix1 < nx + w) rs.push([ix1, iy0, nx + w - ix1, iy1 - iy0]); }
-    if (rs.length) gcPaint(C.g, rs, up);
+    if (rs.length) gcPaint(C.g, rs, up, dun);
   }
   g0.drawImage(C.c, camX - C.x, camY - C.y, vw, vh, camX, camY, vw, vh);
 }
 function render() {
-  if (!P) return; const LW = LB.width, LH = LB.height, vw = LW, vh = LH;
+  if (!P) return; if (DETL.dirty) detlApply(); const LW = LB.width, LH = LB.height, vw = LW, vh = LH;
   /* upstairs (src/storeys.js) the camera looks at the place over the host building, a storey up: the town is drawn in its own frame (camX, camY);
      the pocket's people in theirs (CAM, which input, names and effects use), so a pocket point lands exactly over its host point */
   const ST = VIEW = storeyView(), sox = ST ? ST.dx : 0, soy = ST ? ST.dy : 0, slift = ST ? STOREY_PX : 0, pvx = P.x - sox, pvy = P.y - soy;
   let camX = SX(pvx, pvy) - vw / 2, camY = SY(pvx, pvy) - slift - 34 - vh / 2; camX = Math.round(camX); camY = Math.round(camY); CAM.x = camX + SX(sox, soy); CAM.y = camY + SY(sox, soy) + slift; CAM.f = DPR / DP; NPM.frame++;
-  const inDun = levelAt(Math.floor(pvx), Math.floor(pvy)); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = inDun ? '#000' : '#0a1a30'; ctx.fillRect(0, 0, LW, LH); ctx.setTransform(1, 0, 0, 1, -camX, -camY); ctx.imageSmoothingEnabled = false;
+  const inDun = levelAt(Math.floor(pvx), Math.floor(pvy)); ctx.setTransform(1, 0, 0, 1, 0, 0); if (!ENVOK || !GCACHE.on || GCACHE.moves.has(inDun)) { ctx.fillStyle = inDun ? '#000' : '#0a1a30'; ctx.fillRect(0, 0, LW, LH); }   /* the ground cache covers every pixel itself */
+  ctx.setTransform(1, 0, 0, 1, -camX, -camY); ctx.imageSmoothingEnabled = false;
   const inv = (sx, sy) => [(sx / HW + sy / HH) / 2, (sy / HH - sx / HW) / 2]; const cs = [inv(camX, camY), inv(camX + vw, camY), inv(camX, camY + vh), inv(camX + vw, camY + vh)];
   const x0 = Math.floor(Math.min(...cs.map(c => c[0]))) - 2, x1 = Math.ceil(Math.max(...cs.map(c => c[0]))) + 4, y0 = Math.floor(Math.min(...cs.map(c => c[1]))) - 2, y1 = Math.ceil(Math.max(...cs.map(c => c[1]))) + 4;
   const wf = Math.floor(GT * 2) % 3, vis = []; DAYL.frame(inDun);
-  const gc = ENVOK && !inDun && GCACHE.on;   // overworld ground, its overlays and the ground snow come from the ground cache (one blit, not ~1200)
-  if (gc) groundCached(ctx, camX, camY, vw, vh, !!ST); else {
+  const gc = ENVOK && GCACHE.on;   // the ground, its overlays and the ground snow come from the ground cache (one blit, not ~1200); a dungeon's floor too, unless its tiles move (gcDun)
+  if (gc && inDun && !GCACHE.moves.has(inDun)) groundCached(ctx, camX, camY, vw, vh, false, inDun);
+  if (gc && !inDun) groundCached(ctx, camX, camY, vw, vh, !!ST, 0); else if (!gc || GCACHE.moves.has(inDun)) {
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y >= camY + vh + TH) continue; if (inDun && (VOID[y * W + x] || levelAt(x, y) !== inDun)) continue; const t = tAt(x, y); { const gid = ENVOK ? (!inDun ? (kitGroundId(t, x, y) || worldGroundId(t, x, y) || envGroundId(t, x, y, wf)) : dunGroundId(t, x, y)) : null; if (gid) { envDraw(ctx, gid, x, y); if (inDun) dunGroundOver(ctx, t, x, y); } else ctx.drawImage(ground(t, x, y, wf), X - 34, Y - 2); } }
   if (ENVOK && !inDun) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + TH) continue; envOverlay(ctx, tAt(x, y), x, y); }
   if (ENVOK && !inDun) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + TH) continue; worldDecor(ctx, tAt(x, y), x, y); }
   if (!inDun && !ST && typeof hwGround === 'function') hwGround(ctx, x0, x1, y0, y1, camX, camY, vw, vh);   // Hearthwake: snow on the ground in towns (src/hearthwake.js)
   }
-  if (ENVOK && inDun) dunfGround(ctx, inDun, camX, camY, vw, vh);   // what lies on a dungeon's floor (src/dungeonfurnish.js)
+  if (ENVOK && inDun && !(gc && !GCACHE.moves.has(inDun))) dunfGround(ctx, inDun, camX, camY, vw, vh);   // what lies on a dungeon's floor (src/dungeonfurnish.js)
   if (!inDun && !ST && typeof wxGround === 'function') wxGround(ctx, camX, camY, vw, vh);   // wet ground, puddles, settled snow, grass tufts (src/weather-fx.js); the surf runs over it
   if (ENVOK && !inDun && !ST) waterDraw(ctx, camX, camY, vw, vh);   // moving surf over the still water (src/water.js)
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + 120) continue; if (inDun && (VOID[y * W + x] || levelAt(x, y) !== inDun)) continue; const t = tAt(x, y); if (TALL[t]) vis.push({ d: x + y + 1, x, y, t }); else if (inDun && t === T.SU) vis.push({ d: x + y + .3, x, y, t }); const k = y * W + x, pc = PIECES.get(k); if (pc) { const inF = ST && ST.foot.has(k); for (const p of pc) if (!inDun || p.dun) { if (ST && !p.up && (inF || storeyUnder(ST, p))) { if (p.stair === ST) vis.push({ d: ST.host.x + ST.host.y - 2.5, p }); continue; } vis.push({ d: p.d, p }); } } }   // underground: only a level's own props (p.dun), and nothing outside the level
@@ -3763,7 +3780,7 @@ function render() {
   vis.sort((a, b) => a.d - b.d); for (const v of vis) { if (v.e) { if (v.pk) { ctx.setTransform(1, 0, 0, 1, -CAM.x, -CAM.y); drawEnt(v.e); ctx.setTransform(1, 0, 0, 1, -camX, -camY); } else drawEnt(v.e); } else if (v.p) drawPiece(ctx, v.p); else if (v.fl) envDraw(ctx, ST.host.floor, v.fl[0], v.fl[1], STOREY_H); else { const kit = ENVOK && !inDun; if (kit && v.t === T.TR && inFront(v.x, v.y)) ctx.globalAlpha = .45; if (!(kit && envTall(ctx, v.t, v.x, v.y)) && !(inDun && ENVOK && dunTall(ctx, v.t, v.x, v.y))) drawTall(v.t, v.x, v.y); ctx.globalAlpha = 1; } }
   if (ST) ctx.setTransform(1, 0, 0, 1, -CAM.x, -CAM.y); drawEffects();
   drawLight(LW, LH, CAM.x, CAM.y); WFX.after(ctx); if (typeof hwFall === 'function') hwFall(LW, LH, camX, camY, inDun || !!ST); if (typeof wxDraw === 'function') wxDraw(ctx, LW, LH); devDraw(camX, camY);   // Hearthwake: falling snow (src/hearthwake.js); UOR-9a: weather over the scene (src/weather.js)
-  mctx.setTransform(1, 0, 0, 1, 0, 0); mctx.imageSmoothingEnabled = false; mctx.drawImage(LB, 0, 0, LW * DP, LH * DP);
+  mctx.setTransform(1, 0, 0, 1, 0, 0); mctx.imageSmoothingEnabled = CVK < 1; mctx.drawImage(LB, 0, 0, LW * DP * CVK, LH * DP * CVK);
   drawOverlay(CAM.x, CAM.y);
 }
 /* ---- overhead names, health bars, telegraphs and speech: one screen-space pass after the world (v0.58, src/nameplate.js) ----
@@ -3773,6 +3790,17 @@ function render() {
    out of each other's way in a fixed priority order: the selected actor, you, whoever is attacking you, then by distance. */
 function npName(e) { const n = e === P ? disguiseShownName() : e.name || (e.type && MON[e.type] ? MON[e.type].n : ''); if (e._npN0 !== n) { e._npN0 = n; e._npN = NPL.clean(n); } return e._npN; }
 function npW(font, t) { const k = font + '|' + t; let w = NPM.w.get(k); if (w === undefined) { if (NPM.w.size > 3000) NPM.w.clear(); w = mctx.measureText(t).width; NPM.w.set(k, w); } return w; }
+/* a name as a small picture, drawn once and copied while its words, colour and fade stay the same: stroking letters is the dearest text there is.
+   The picture holds the screen's own pixels and its middle falls on a whole point, as the label's does, so the letters land exactly where they did. */
+const NPIC = { m: new Map(), px: 0, MAX: 4e6 };
+if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { NPIC.m.clear(); NPIC.px = 0; NPM.w.clear(); });   // drawn or measured before the game's own letters had loaded
+function npPic(text, color, a, font, fs) {
+  const k = DPR * CVK, key = text + '|' + color + '|' + a + '|' + font + '|' + k; let c = NPIC.m.get(key); if (c) return c;
+  if (NPIC.px > NPIC.MAX) { NPIC.m.clear(); NPIC.px = 0; }
+  const hw = Math.ceil(npW(font, text) / 2) + 4, h = fs + 10; c = document.createElement('canvas'); c.width = Math.ceil(hw * 2 * k); c.height = Math.ceil(h * k); c.hw = hw; c.up = fs + 6; NPIC.px += c.width * c.height;
+  const g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0); g.font = font; g.textAlign = 'center'; g.textBaseline = 'bottom'; g.lineJoin = 'round'; g.lineWidth = 3; g.globalAlpha = a;
+  g.strokeStyle = 'rgba(0,0,10,.92)'; g.strokeText(text, hw, c.up); g.fillStyle = color; g.fillText(text, hw, c.up); NPIC.m.set(key, c); return c;
+}
 function npOverlay(g, S) {
   const L = NPM.pool, all = SETTINGS.names !== false, fs = Math.min(VW, VH) < 600 ? 12 : 13, font = `600 ${fs}px ${PXF}`; let n = 0; g.font = font;
   const pIn = insideBuild(P.x, P.y);   // v0.58.1: an actor under a roof is named only to someone inside the same building (the roof fades only then), as in UO
@@ -3803,7 +3831,8 @@ function npOverlay(g, S) {
   for (const lb of L) {
     const e = lb.e; let b = lb.y - lb.oy; g.globalAlpha = lb.dim ? .6 : lb.crowded ? .8 : 1;
     if (lb.bar) { const w = 34, f = cl(e.hp / e.max, 0, 1); g.fillStyle = '#000'; g.fillRect(lb.x - w / 2 - 1, b - 5, w + 2, 6); g.fillStyle = f > .5 ? '#5fd068' : f > .25 ? '#f0c040' : '#f04848'; g.fillRect(lb.x - w / 2, b - 4, w * f, 4); b -= 6; }
-    if (lb.text) { g.font = font; g.textBaseline = 'bottom'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,10,.92)'; if (lb.glow) { g.save(); g.shadowColor = '#b070ff'; g.shadowBlur = 10; g.strokeText(lb.text, lb.x, b + 1); g.restore(); } else g.strokeText(lb.text, lb.x, b + 1); g.fillStyle = lb.color; g.fillText(lb.text, lb.x, b + 1); b -= fs + 2; }
+    if (lb.text && !lb.glow) { const c = npPic(lb.text, lb.color, g.globalAlpha, font, fs), a = g.globalAlpha, k = DPR * CVK; g.globalAlpha = 1; g.drawImage(c, Math.round((lb.x - c.hw) * k) / k, Math.round((b + 1 - c.up) * k) / k, c.width / k, c.height / k); g.globalAlpha = a; b -= fs + 2; }
+    else if (lb.text) { g.font = font; g.textBaseline = 'bottom'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,10,.92)'; if (lb.glow) { g.save(); g.shadowColor = '#b070ff'; g.shadowBlur = 10; g.strokeText(lb.text, lb.x, b + 1); g.restore(); } else g.strokeText(lb.text, lb.x, b + 1); g.fillStyle = lb.color; g.fillText(lb.text, lb.x, b + 1); b -= fs + 2; }
     if (lb.tele) { g.font = `bold 18px ${PXF}`; g.textBaseline = 'bottom'; g.lineWidth = 3; g.strokeStyle = '#000'; g.strokeText('!', lb.x, b + 2); g.fillStyle = '#ff5040'; g.fillText('!', lb.x, b + 2); b -= 18; }
     g.textBaseline = 'alphabetic';
     if (lb.say) { g.globalAlpha = 1; g.font = `13px ${PXF}`; const sp = !!e.say.spoken;
@@ -3813,7 +3842,7 @@ function npOverlay(g, S) {
 }
 /* crisp text overlay in CSS pixels. Ghosts get no names, health or enemy information (§4). */
 function drawOverlay(camX, camY) {
-  const g = mctx; g.setTransform(DPR, 0, 0, DPR, 0, 0); const S = (wx, wy) => { const q = pxOf(wx, wy); return [(q[0] - camX) / CAM.f, (q[1] - camY) / CAM.f]; }; g.textAlign = 'center';
+  const g = mctx; g.setTransform(DPR * CVK, 0, 0, DPR * CVK, 0, 0); const S = (wx, wy) => { const q = pxOf(wx, wy); return [(q[0] - camX) / CAM.f, (q[1] - camY) / CAM.f]; }; g.textAlign = 'center';
   const [px, py] = S(P.x, P.y);
   annOverlay(g, S);
   npOverlay(g, S);
@@ -4262,6 +4291,7 @@ const ACT = {
   names: () => { SETTINGS.names = SETTINGS.names === false; saveSettings(); renderPanel(); },
   opthint: () => { SETTINGS.ctrlHint = SETTINGS.ctrlHint === false; saveSettings(); renderPanel(); },   // src/gamepad.js controls hint
   optsnow: () => { SETTINGS.snow = SETTINGS.snow === false; saveSettings(); renderPanel(); },   // Hearthwake (src/hearthwake.js)
+  optdetail: d => { detlSet(d.v === 'full' || d.v === 'low' ? d.v : 'auto'); saveSettings(); renderPanel(); },   // src/detail.js
   optfx: () => { SETTINGS.fx = SETTINGS.fx === 'reduced' ? 'full' : 'reduced'; saveSettings(); renderPanel(); },
   optgore: () => { SETTINGS.gore = SETTINGS.gore === 'reduced' ? 'full' : 'reduced'; saveSettings(); if (typeof whGoreApply === 'function') whGoreApply(); renderPanel(); },
   sprintt: () => { SETTINGS.stickSprint = !SETTINGS.stickSprint; saveSettings(); renderPanel(); }, sprint: () => { if (P.ghost) return; if (!P.sprintOn && P.stam < 5) return log('Too tired to sprint.', '#ffb070'); P.sprintOn = !P.sprintOn; }, mute: () => { muted = !muted; SETTINGS.muted = muted; saveSettings(); SFXA.setMuted(muted); renderPanel(); }, music: () => { SFXA.musicOn = !SFXA.musicOn; SETTINGS.music = SFXA.musicOn; saveSettings(); renderPanel(); }, savenow: () => { log(save() ? 'Saved.' : 'Save failed. Check browser storage.'); },

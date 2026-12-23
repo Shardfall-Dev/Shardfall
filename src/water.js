@@ -86,6 +86,15 @@ function* wtrField(cx, cy) {
   const F = new Uint8Array(n * n * 4); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = y * n + x, dd = D[i], q = (y / Q | 0) * N + (x / Q | 0); F[i * 4] = Math.max(0, Math.min(255, 128 + dd * 14)); F[i * 4 + 1] = sa[q] * 255; F[i * 4 + 2] = op[q] * 255; F[i * 4 + 3] = 255; if (x === n - 1 && y % 48 === 47) yield; }
   const g = WTR.g; if (!g) return; g.activeTexture(g.TEXTURE0); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, n, n, 0, g.RGBA, g.UNSIGNED_BYTE, F); g.activeTexture(g.TEXTURE1); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, N, N, 0, g.RGBA, g.UNSIGNED_BYTE, k); g.uniform2f(WTR.u.C, X0, Y0); g.uniform1f(WTR.u.N, N);
   WTR.x0 = X0; WTR.y0 = Y0; WTR.mv = mv; WTR.cls = cl; WTR.any = cl.some(c => c === 1 || c === 2); WTR.step = -1; WTR.fields++;
+  // how much water lies in any upright rectangle of the screen: a running sum over screen columns (x - y) and rows (x + y), so waterDraw copies only where there is some
+  const M = 2 * N, U = new Int32Array((M + 1) * (M + 1)); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (wet(cl[y * N + x])) U[(x + y + 1) * (M + 1) + x - y + N + 1] = 1;
+  for (let v = 1; v <= M; v++) for (let u = 1, s = 0; u <= M; u++) { s += U[v * (M + 1) + u]; U[v * (M + 1) + u] = s + U[(v - 1) * (M + 1) + u]; } WTR.sum = U;
+}
+/* is there water in this rectangle of world pixels, or near enough for its surf to reach it (3 tiles)? */
+function wtrWet(x, y, w, h) {
+  const M = 2 * WTR.N, U = WTR.sum, c = v => Math.max(0, Math.min(M, v)), ou = WTR.N - WTR.x0 + WTR.y0, ov = -WTR.x0 - WTR.y0;
+  const u0 = c(Math.floor(x / HW) - 7 + ou), u1 = c(Math.ceil((x + w) / HW) + 7 + ou), v0 = c(Math.floor(y / HH) - 8 + ov), v1 = c(Math.ceil((y + h) / HH) + 7 + ov);
+  return U[v1 * (M + 1) + u1] - U[v0 * (M + 1) + u1] - U[v1 * (M + 1) + u0] + U[v0 * (M + 1) + u0] > 0;
 }
 function wtrSwitch(on) { if (WTR.on === on) return; WTR.on = on; if (typeof WG !== 'undefined') WG.cache.clear(); MAPV++; }   // the painted foam line comes and goes with it (wgMake)
 function wtrInit() {
@@ -108,6 +117,9 @@ function waterDraw(ctx, camX, camY, vw, vh) {
     wtrWork(keep ? WTR.x0 + N / 2 : cx, keep ? WTR.y0 + N / 2 : cy, !ready); if (!WTR.g) return;
   }
   if (!ready || !WTR.any) return;
+  /* the part of the view that has water, in eighths of its width and quarters of its height: nothing is made or copied for the rest */
+  let bx0 = 8, bx1 = -1, by0 = 4, by1 = -1; const cw = vw / 8, ch = vh / 4; if (wtrWet(camX, camY, vw, vh)) for (let j = 0; j < 4; j++) for (let i = 0; i < 8; i++) if (wtrWet(camX + i * cw, camY + j * ch, cw, ch)) { bx0 = Math.min(bx0, i); bx1 = Math.max(bx1, i); by0 = Math.min(by0, j); by1 = Math.max(by1, j); }
+  if (bx1 < 0) return;
   const light = SETTINGS.fx === 'reduced' || (typeof VFX !== 'undefined' && VFX.dens < .6), S = light ? 2 : 1, M = WTR.M, fps = light ? 4 : 7, step = Math.floor(GT * fps);
   const w = Math.ceil((vw + 2 * M) / S), h = Math.ceil((vh + 2 * M) / S);
   if (WTR.c.width !== w || WTR.c.height !== h) { WTR.c.width = w; WTR.c.height = h; g.viewport(0, 0, w, h); WTR.step = -1; }
@@ -115,6 +127,7 @@ function waterDraw(ctx, camX, camY, vw, vh) {
     WTR.step = step; WTR.light = light; WTR.ox = Math.floor((camX - M) / S) * S; WTR.oy = Math.floor((camY - M) / S) * S; WTR.draws++;
     g.uniform2f(WTR.u.O, WTR.ox, WTR.oy); g.uniform2f(WTR.u.R, w, h); g.uniform1f(WTR.u.S, S); g.uniform1f(WTR.u.L, light ? 1 : 0); g.uniform1f(WTR.u.t7, step / fps % 2000); g.drawArrays(g.TRIANGLES, 0, 3);
   }
-  ctx.imageSmoothingEnabled = false; ctx.drawImage(WTR.c, WTR.ox, WTR.oy, w * S, h * S);
+  const sx = Math.max(0, Math.floor((camX + bx0 * cw - WTR.ox) / S)), sy = Math.max(0, Math.floor((camY + by0 * ch - WTR.oy) / S)), sw = Math.min(w, Math.ceil((camX + (bx1 + 1) * cw - WTR.ox) / S)) - sx, sh = Math.min(h, Math.ceil((camY + (by1 + 1) * ch - WTR.oy) / S)) - sy;
+  ctx.imageSmoothingEnabled = false; ctx.drawImage(WTR.c, sx, sy, sw, sh, WTR.ox + sx * S, WTR.oy + sy * S, sw * S, sh * S);
 }
 window.__WTR = WTR;   // tests
