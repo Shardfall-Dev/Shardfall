@@ -31,7 +31,7 @@ const HD_LEVEL = {
 MON.hollow_mother = Object.assign({}, MON.earth_elemental, {
   n: 'the Hollow Mother', size: 2.6, h: 175, artScale: 1.75, hp: 700, atk: 86, def: 82, dmg: [40, 56], reach: 2.4, tele: 1.3, rec: 2.0, speed: 2.4, aggro: 12, leash: 16,
   armor: 50, diff: 96, boss: 1, aoe: 2.8, aoeSnd: 'combat.warn', ward: 30, wardEvery: 24, ranged2: { dmg: [26, 36], range: 8, tele: 1.1 },
-  deathOf: 'earth_elemental', tint: [.74, .96, .62, -6, .7], fallLine: 'The mountain lets out a long breath, and is still.',
+  tint: [.74, .96, .62, -6, .7], fallLine: 'The mountain lets out a long breath, and is still.',
   loot: { gold: [350, 600], ironbar: [6, 12], ore_verite: [2, 5], ore_valorite: [0, 3] },
   rare: [['plate_chest', .45], ['plate_leggings', .35], ['great_helm', .25], ['hammer', .3], ['pickaxe', .5]], _x2: 1 });
 ECO.hollow_mother = Object.assign({}, ECO.earth_elemental, { grp: [1, 1], resp: 900, terr: 8, hear: 10, agg: 1, art: 'earth elemental sheet, scaled and moss-tinted (boss)', boss: true });

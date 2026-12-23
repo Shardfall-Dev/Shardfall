@@ -19,7 +19,7 @@ gateway and PostgreSQL).
 | M1 A Vein by the Water | Dena, assaymaster (Saltmarsh Quay) | Mining 0 | 3 iron ore from a marked Quay face; smelt 1 iron bar; show a bar (you keep it) | 12 gold |
 | S1 Holdfast | Mara, quay smith (Saltmarsh Quay) | Blacksmithy 0 | an iron bar in the pack; forge 8 iron rivets; give Mara 4 iron rivets | 15 gold and the supply ledger |
 | LQ1 A Light for the Quay | Quaywarden Brann (Saltmarsh Quay) | nothing | the wreck crab at the Shore Beacon (your own, by any blow or spell of yours); the beacon lit with the dry wick he gives | 40 gold and 5 bandages |
-| BK1 A Safe Place for Gold | Aldous Penwright, West Bank banker | none | deposit gold in the bank box; withdraw something | 10 gold (20 gold handed over on Accept to deposit) |
+| BK1 A Safe Place for Gold | Aldous Penwright, West Bank banker | none | deposit gold in the bank box (coins only: goods, worn pieces and bank notes do not count); take something out | 10 gold (20 gold handed over on Accept to deposit) |
 | FP1 A Fair Price | Hal Brightwater, provisioner | none | buy anything at his counter; sell something back | 10 gold (20 gold on Accept) |
 | BD1 Binding Wounds | Brother Cael, healer | none | carry 2 bandage treatments through (a cure or a raising does not count) | 10 gold and 5 bandages (3 bandages on Accept) |
 | LS1 A Lesson Paid For | Sister Ilse, healer | none | buy one lesson from any teacher | 10 gold (20 gold on Accept) |
@@ -59,7 +59,7 @@ gateway and PostgreSQL).
 
 The four starter lessons (Stage 4 of the tutorial queue) count what the server did at a counter or at a bandage: `QEvent`
 `{ type: 'trade', op: 'buy' | 'sell' | 'deposit' | 'withdraw' | 'train' }` from `World.counter` (a deposit of gold, an item or a worn piece
-is `deposit`) and `{ type: 'bandage', kind }` from `finishBandage` (game.js `finishFirstAid`). Their text teaches the rest: the bank is
+is `deposit`; its `gold` says how many coins went into the bank box, 0 for anything else, and BK1 counts only those) and `{ type: 'bandage', kind }` from `finishBandage` (game.js `finishFirstAid`). Their text teaches the rest: the bank is
 safe on death, shops buy low and sell high from a purse, you choose how far a lesson goes (the cap is 33), and a dead character walks
 as a ghost to a healer to be restored.
 

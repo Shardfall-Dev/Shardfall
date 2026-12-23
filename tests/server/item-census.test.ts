@@ -5,7 +5,7 @@ import path = require('node:path');
 import COL = require('../../shared/collision');
 import { loadTerrain } from '../../server/src/world/terrain';
 import { itemCensus } from '../../tools/qa/item_census';
-import { startServer, creation, Client, WsClient, sleep, type TestServer } from './helpers';
+import { startServer, creation, Client, WsClient, sleep, type TestServer, offerSettled } from './helpers';
 
 const realm = 'anniabreen';
 test('census distinguishes saved copies, anonymous goods and unreadable stores without repairing them', async t => {
@@ -78,8 +78,7 @@ test('one marked exceptional dagger through trade, full-loot death, recovery and
   const id = (await w.wait(m => m.type === 'trade' && m.p.k === 'open')).p.id;
   w.send('trade', { op: 'add', id, item: sid, qty: 1 }); buyer.w.send('trade', { op: 'gold', id, gold: 1 });
   await w.wait(m => m.type === 'trade' && m.p.k === 'state' && m.p.rev === 3);
-  await sleep(1800); // TRADE.settle after both changes
-  const rev = [...w.msgs].reverse().find(m => m.type === 'trade')!.p.rev;
+  const rev = await offerSettled(s, w, buyer.w, id, () => true);   // TRADE.settle after both changes
   for (const p of [smith, buyer]) p.w.send('trade', { op: 'accept', id, rev });
   await saved('trade'); await check(s, pack(buyer.id));
 

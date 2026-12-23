@@ -12,7 +12,7 @@ import P = require('../../../shared/protocol');
 import { journalGone } from '../world/ledger';
 
 export function registerAccountRoutes(app: FastifyInstance, cfg: Config, db: Db, sessions: Sessions, guards: ReturnType<typeof makeGuards>, onSessionsEnded: (ids: string[]) => void, onAccountGone: (accountId: string) => void) {
-  const notice = 'Online play is an early alpha: you can create characters and meet other players in a test lobby. The world itself is not simulated on the server yet.';
+  const notice = 'Online play is an early alpha. Everyone shares one living world on the server: walking, fighting, items, trade and every coin. Things may still break or change.';
 
   /* public: what this server offers (the client decides which buttons to show) */
   app.get('/api/config', async () => ({ online: true, protocol: P.PROTOCOL_VERSION, providers: await providerStatus(cfg, sessions), serverAuthoritative: false, onlineOnly: cfg.onlineOnly, notice,

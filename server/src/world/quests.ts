@@ -38,7 +38,7 @@ export type QEvent =
   | { type: 'smelt' | 'make'; out: string; mat: string | null; qty: number; anvil: boolean; sid?: string }
   | { type: 'kill'; mon: string; practice: string | null; wskill: string; ranged: boolean }
   /* Stage 4 starter lessons (game.js ACT buy/sell/dep/wd/train, finishFirstAid): the counter acts the server resolved, and a bandage carried through */
-  | { type: 'trade'; op: 'buy' | 'sell' | 'deposit' | 'withdraw' | 'train' | 'note' | 'cash'; skill?: string }
+  | { type: 'trade'; op: 'buy' | 'sell' | 'deposit' | 'withdraw' | 'train' | 'note' | 'cash'; skill?: string; gold?: number }   // gold: the coins a deposit put into the bank box, 0 for goods or a worn piece
   | { type: 'bandage'; kind: string }
   /* Stage 5 starter lessons, batch 2: a spell cast, a creature tamed, the war stance chosen, a keeper's counter opened */
   | { type: 'cast'; spell: string } | { type: 'tame'; mon: string } | { type: 'war'; on: boolean } | { type: 'talk'; npc: string }
@@ -92,7 +92,7 @@ export const STEP_RULES: Record<string, Rule> = {
   'S1.1': e => e.type === 'make' && e.out === 'rivet' && e.mat === 'iron' ? e.qty : 0,   // MP-05-10b: Holdfast (any anvil)
   'BW1.1': (e, B) => e.type === 'kill' && e.mon === 'rat' && e.practice === 'yard' && B.D.melee.includes(e.wskill) && !e.ranged ? 1 : 0,
   'CG1.0': (e, B) => e.type === 'kill' && e.mon === 'skeleton' && e.practice === 'grave' && B.D.melee.includes(e.wskill) && !e.ranged ? 1 : 0,
-  'BK1.0': e => e.type === 'trade' && e.op === 'deposit' ? 1 : 0,   // Stage 4: A Safe Place for Gold (Aldous Penwright)
+  'BK1.0': e => e.type === 'trade' && e.op === 'deposit' && (e.gold ?? 0) > 0 ? 1 : 0,   // Stage 4: A Safe Place for Gold (Aldous Penwright)
   'BK1.1': e => e.type === 'trade' && e.op === 'withdraw' ? 1 : 0,
   'FP1.0': e => e.type === 'trade' && e.op === 'buy' ? 1 : 0,   // A Fair Price (Hal Brightwater)
   'FP1.1': e => e.type === 'trade' && e.op === 'sell' ? 1 : 0,

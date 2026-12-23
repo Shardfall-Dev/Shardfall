@@ -12,7 +12,7 @@ import H = require('../../shared/housing');
 import LOCKS = require('../../shared/locks');
 import { loadTerrain } from '../../server/src/world/terrain';
 import { loadHousingMask, listRef } from '../../server/src/world/housing';
-import { ADMIN_DB, startServer, creation, WsClient, Client, sleep, untilDeletable, type TestServer } from './helpers';
+import { ADMIN_DB, startServer, creation, WsClient, Client, sleep, untilDeletable, type TestServer, offerSettled } from './helpers';
 
 const ROOT = path.join(__dirname, '..', '..'); const T = loadTerrain(ROOT); const M = loadHousingMask(ROOT, T.hash);
 const RT = '/api/realms/anniabreen/characters';
@@ -231,7 +231,7 @@ test('MP-08h-06: a furnished house sold through the trade window: the new owner,
   const m0 = wA.msgs.length; wA.send('trade', { op: 'open', nid: b.nid });
   const tid = (await wA.wait(m => m.type === 'trade' && m.p.k === 'open' && wA.msgs.indexOf(m) >= m0, 8000)).p.id;
   wA.send('trade', { op: 'house', id: tid, house: id }); wB.send('trade', { op: 'gold', id: tid, gold: 15000 });
-  await sleep(1800);
+  await offerSettled(srv, wA, wB, tid, t => !!t.a.house && t.b.gold === 15000);
   const lastT = (w: WsClient) => [...w.msgs].reverse().find(m => m.type === 'trade')!.p;
   assert.equal(lastT(wB).theirs.house.id, id); assert.equal(lastT(wB).theirs.house.things, 1);
   const rev = lastT(wA).rev, ma = wA.msgs.length;

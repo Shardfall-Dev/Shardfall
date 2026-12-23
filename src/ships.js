@@ -217,6 +217,8 @@ function shipDryDock(s) {
 }
 
 /* ---- interact / tap ---- */
+/* you have chosen water to fish in: Interact fishes there, and does not open the hold under your feet */
+function shipFishing() { const n = P.sel; return !!(n && n.kind === 'node' && n.skill === 'fishing' && Math.hypot(n.x + .5 - P.x, n.y + .5 - P.y) <= 8); }
 function shipInteract() {
   if (!SHIPV.list.length) return false;
   const s = shipOf(P);
@@ -261,7 +263,7 @@ function shipSink(s) {
   log(`${s.name} has sunk from neglect, and her hold with her.`, '#ff6a5a'); save();
 }
 
-/* ---- the helm bar: a strip of carved buttons at the foot of the screen, only while you stand on a ship or by a plank. It never
+/* ---- the helm bar: a strip of carved buttons above the action bar (src/head.html #shipbar), only while you stand on a ship or by a plank. It never
    covers the HUD and takes no keys, so WASD and the stick keep working ---- */
 function shipBar(s) {
   if (typeof document === 'undefined') return; let el = document.getElementById('shipbar');
@@ -269,7 +271,7 @@ function shipBar(s) {
   if (key === SHIPV.bar) return; SHIPV.bar = key;
   if (!s) { if (el) el.hidden = true; return; }
   if (!el) { el = document.createElement('div'); el.id = 'shipbar'; el.className = 'panel'; el.setAttribute('role', 'toolbar'); el.setAttribute('aria-label', 'Ship');
-    el.style.cssText = 'position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:12;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:5px 7px;max-width:min(470px,calc(100vw - 420px));min-width:220px';
+    el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);z-index:12;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:5px 7px;max-width:min(470px,calc(100vw - 420px));min-width:220px';
     document.body.appendChild(el); }
   const b = (c, l, t) => `<button class="round" data-a="ship" data-c="${c}" title="${t || l}" aria-label="${t || l}" style="width:auto;min-width:40px;height:40px;padding:2px 9px;font-size:12px">${l}</button>`;
   let h = `<span class="note" style="width:100%;text-align:center;font-size:11.5px;color:#e6cf98">${esc(s.name)} · ${esc(shipCond(s))}</span>`;

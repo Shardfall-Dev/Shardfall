@@ -21,7 +21,7 @@ import adapter = require('../../shared/game-rules-adapter');
 import { loadTerrain } from '../../server/src/world/terrain';
 import { loadEconomy } from '../../server/src/world/economy';
 import { loadHousingMask } from '../../server/src/world/housing';
-import { ADMIN_DB, startServer, creation, WsClient, Client, sleep, type TestServer } from './helpers';
+import { ADMIN_DB, startServer, creation, WsClient, Client, sleep, type TestServer, offerSettled } from './helpers';
 
 const ROOT = path.join(__dirname, '..', '..'); const T = loadTerrain(ROOT), ECO = loadEconomy(ROOT, T.hash), MASK = loadHousingMask(ROOT, T.hash); const SF = adapter.load().SF;
 const REALM = 'anniabreen', RT = '/api/realms/anniabreen/characters';
@@ -143,10 +143,9 @@ test('one item through every place, a kill in the middle of each move and after 
     { name: 'traded back', to: pack(A.id), go: async () => {
       const wa = await at(A.id, home), wb = await at(B.id, { x: home.x - .8, y: home.y }), na = live(A.id).nid, nb = live(B.id).nid;
       await wb.wait(m => m.type === 'actor.enter' && m.p.nid === na, ANSWER); await wa.wait(m => m.type === 'actor.enter' && m.p.nid === nb, ANSWER);
-      const last = (w: WsClient) => [...w.msgs].reverse().find(m => m.type === 'trade')!.p;
       wb.send('trade', { op: 'open', nid: na }); const id = (await wb.wait(m => m.type === 'trade' && m.p.k === 'open', ANSWER)).p.id;
-      wb.send('trade', { op: 'add', id, item: sid, qty: 1 }); await sleep(1900);   // an acceptance counts only 1.5 s after the last change
-      wa.send('trade', { op: 'accept', id, rev: last(wa).rev }); await sleep(100); return { w: wb, id: wb.send('trade', { op: 'accept', id, rev: last(wb).rev }) }; } },
+      wb.send('trade', { op: 'add', id, item: sid, qty: 1 }); const rev = await offerSettled(srv, wa, wb, id, t => t.a.items.length === 1);   // an acceptance counts only 1.5 s after the last change
+      wa.send('trade', { op: 'accept', id, rev }); await wb.wait(m => m.type === 'trade' && m.p.id === id && m.p.theirs && m.p.theirs.ok === true, ANSWER); return { w: wb, id: wb.send('trade', { op: 'accept', id, rev }) }; } },
     { name: 'left on the owner’s body by a death', to: 'ground', go: async () => { const w = await at(A.id, wild!); (srv.app.world as any).die(live(A.id), 'a test'); return null; } },
     { name: 'taken back from the body', to: pack(A.id), go: async () => { const w = await at(A.id, wild!), me = live(A.id); me.ghost = false; me.ctx = Object.assign({}, me.ctx, { ghost: false }); me.hp = 50; return { w, id: w.send('item', { op: 'take', from: remains().nid, item: sid }) }; } },
     { name: 'sold to a shop', to: '', go: () => counter('Gus, provisioner', { op: 'sell', qty: 1 }) },

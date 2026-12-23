@@ -97,7 +97,7 @@ test('what a connection is sent, held states and all, is byte for byte the plain
   const keep = SEND_PACE.busyAt; SEND_PACE.busyAt = 1;
   try {
     const log: any = { info() {}, warn() {}, error() {}, debug() {}, child: () => log }, w = new World(null, {});
-    const gw: any = new Gateway({ admission: {} } as any, {} as any, { SF } as any, w, log, {} as any), net = wire();
+    const gw: any = new Gateway({ admission: {}, queue: { max: 0, holdMs: 0 } } as any, {} as any, { SF } as any, w, log, {} as any), net = wire();
     const c: any = { id: 1, socket: net.s, characterId: 'a', seq: 0, outbox: [], outboxBytes: 0, urgent: false, ps: null, closed: false, log, openedAt: 0, bytesIn: 0, bytesOut: 0, msgsOut: 0 }; gw.conns.add(c);
     const want: string[] = []; let seq = 0, held: { s: number; m: number[][] } | null = null, merged = 0;   // the plain rule: a state alone waits on its odd tick; the next one takes its place with its newer rows first
     const you = { nid: 1, x: 10.123456789, y: 20 }; let q: string[] = [];
