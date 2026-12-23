@@ -46,7 +46,7 @@ function tierDozes(e) {
 /* radius A follows the camera: the farthest visible corner (with the same margins the renderer culls by) plus SIM.TIER.margin */
 function tierMeasure() {
   if (typeof cv === 'undefined' || !cv.width) return;
-  const vw = cv.width / DP, vh = cv.height / DP; TIER.view = SIM.viewRadius(vw / 2 + 100, vh / 2 + 120, HW, HH); TIER.radii = SIM.tierRadii(TIER.view);
+  const vw = LB.width, vh = LB.height; TIER.view = SIM.viewRadius(vw / 2 + 100, vh / 2 + 120, HW, HH); TIER.radii = SIM.tierRadii(TIER.view);
 }
 function tierBusy(e) {
   if (e.kind === 'mon') return e.state !== 'idle' || !!e.target || !!e.sortie || !!e.raid || !!(e.leader && e.leader.sortie) || e.hp < e.max || !!e.poison;
