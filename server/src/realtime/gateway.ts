@@ -149,7 +149,7 @@ export function encodeState(payload: { moves?: unknown[] } & Record<string, unkn
 /* MP-02-03: value commands waiting behind an unconfirmed one (per character); request ids remembered per character, and for
    how long; how soon a failed item write is tried again (doubling up to the cap) */
 export const HOUSE_PASS = { everyMs: 3_600_000, firstMs: 60_000 };   // MP-08h-05: the houses' upkeep pass, hourly (design 7.1)
-export const VALUE = { maxWaiting: 8, rememberIds: 64, rememberMs: 10 * 60_000, retryMs: 1000, retryMaxMs: 15_000, behindMs: 120_000,   // behindMs (PL-05-06): a character unsaved this long is told to the realm watch
+export const VALUE = { maxWaiting: 8, rememberIds: 64, rememberMs: 10 * 60_000, retryMs: 1000, retryMaxMs: 15_000, tellMs: 30_000, behindMs: 120_000,   // behindMs (PL-05-06): a character unsaved this long is told to the realm watch
   retryKeyMin: 16 };   // a request id this long (a UUID, a random token) is a retry key, remembered across reconnects; shorter ids are per-connection labels
 const SAVING = 'The server is still saving your last change. Try again in a moment.';
 /* tick cost at 200 players (2026-12-19): nearly all of the send is the kernel's one socket write per connection per tick (CPU profile:
@@ -1168,7 +1168,7 @@ export class Gateway implements PageWorld, GuideWorld {
     c.joining = characterId;
     let ch: Awaited<ReturnType<Characters['snapshot']>> = null, fresh = false;
     let greenhand: unknown;   // the account's Greenhand standing (shared/greenhand.js), read with the character
-    let guide = false;   // UOR-9c: the account is a guide
+    let guide = false, failed: Error | null = null;   // guide: UOR-9c, the account is a guide; failed: the database did not answer
     try {
       /* SF-QA-018: a character out of the world is read only after its own writes are in; if it leaves the world while it is
          being read (grace over, another character of the account), the read is repeated after that save */
@@ -1181,10 +1181,11 @@ export class Gateway implements PageWorld, GuideWorld {
         if (ch && i === 0) this.setMute(c.accountId, await this.sessions.muteOf(c.accountId));   // PL-11-01: a mute put on from another process is read at the join   // the account's Greenhand standing, after the account's other writes (a character still in the world keeps its live one)
         fresh = (this.removals.get(characterId) || 0) === gen;
       }
-    } finally { c.joining = null; }
+    } catch (e) { failed = e as Error; } finally { c.joining = null; }
     if (c.closed || c.socket.readyState !== 1) return;   // closed (or closing: kicked, signed out, character deleted) while loading
+    if (failed) { c.log.error({ err: failed.message, character: characterId }, 'character could not be read'); this.error(c, 'try_later', 'Your character could not be loaded just now. Trying again…', reqId); return this.close(c, P.CLOSE.TRY_LATER, 'character not loaded', true); }
     if (this.fenced) return this.refuseFenced(c, reqId);   // replaced while the character was being read
-    if (!fresh) { c.log.warn({ character: characterId }, 'character not saved yet'); return this.error(c, 'try_later', 'Your character is still being saved. Try again in a moment.', reqId); }
+    if (!fresh) { c.log.warn({ character: characterId }, 'character not saved yet'); this.error(c, 'try_later', 'Your character is still being saved. Try again in a moment.', reqId); return this.close(c, P.CLOSE.TRY_LATER, 'character still saving', true); }
     if (!ch) { this.error(c, 'not_found', 'Character not found.', reqId); return this.close(c, P.CLOSE.FORBIDDEN, 'not your character', true); }
     if (this.fenceOf(ch.realmId) === false) { this.error(c, 'try_later', 'This realm is not served here right now. Try again in a moment.', reqId); return this.close(c, P.CLOSE.TRY_LATER, 'realm not served', true); }
     // one character per account per realm: another character of this account in the same realm is taken over
@@ -1631,7 +1632,16 @@ export class Gateway implements PageWorld, GuideWorld {
     raw.write(out, 'latin1'); return true;
   }
 
-  private beat() { for (const c of this.conns) { if (!c.alive) { c.log.info('heartbeat missed'); c.socket.terminate(); continue; } c.alive = false; try { c.socket.ping(); } catch { /* closing */ } } }
+  /* players hear once that nothing is being saved, and once that it is again: one who only fights and walks gets no 'unsaved'
+     answer, and would lose the time since the last save if the server also stopped */
+  private toldBehind = false;
+  private tellBehind() {
+    const d = this.degraded(), bad = d.oldestMs > VALUE.tellMs || !!d.world?.behind;
+    if (bad === this.toldBehind || (!bad && (d.degraded || d.oldestMs > 0))) return; this.toldBehind = bad;
+    const text = bad ? 'The realm cannot save at the moment. You can play on, but what you do now could be lost if the server restarts.' : 'The realm is saving again.';
+    for (const e of this.presence.values()) if (e.conn) this.send(e.conn, 'notice', { from: 'realm', text });
+  }
+  private beat() { this.tellBehind();  for (const c of this.conns) { if (!c.alive) { c.log.info('heartbeat missed'); c.socket.terminate(); continue; } c.alive = false; try { c.socket.ping(); } catch { /* closing */ } } }
   /* PL-05-02: an open socket also rechecks its session with Supabase Auth (throttled to PROVIDER_RECHECK_MINUTES by recheck itself):
      a player banned, deleted or signed out everywhere at Supabase no longer plays on until the session's absolute end.
      PL-11-01: a session gone because of a ban or suspension put on elsewhere ends the socket as that sanction */
