@@ -3532,6 +3532,7 @@ const BSC = new Map(), BSREF = {};
 /* a variant's record: one of the species' ordinary coats (an index), or a rare coat ('h:<hue>', shared/rarehues.js), painted in its colour */
 const bsSpirit = v => { const [, c, a] = v.split(':'); return { id: v, primary: c, rare: 1, a: +a }; };   // 's:#rrggbb:alpha', a conjured elemental (src/magic.js SUMMON_ART)
 const bsVr = (type, v) => typeof v === 'string' && v.startsWith('s:') ? bsSpirit(v) : typeof v === 'string' ? (v.startsWith('h:') && SF_RAREHUES.colour(v.slice(2)) ? { id: v, primary: SF_RAREHUES.colour(v.slice(2)), rare: 1, a: SF_RAREHUES.alpha(v.slice(2)) } : null) : v && BMOB[type] && BMOB[type].variants ? BMOB[type].variants[v] : null;
+const bsAlpha = vr => !vr ? 1 : vr.a != null ? vr.a : (cmMat(vr.id) || {}).a || 1;   // how solid a variant is drawn: a rare coat's own, else its material's
 function bsRef(type) {
   type = BALIAS[type] || type;
   if (BSREF[type] != null) return BSREF[type];
@@ -3548,15 +3549,42 @@ function bsCell(type, v, row, col) {
   let M = null; if (mk) { g.drawImage(mk, col * W, row * H, W, H, 0, 0, W, H); M = g.getImageData(0, 0, W, H).data; g.clearRect(0, 0, W, H); }
   g.drawImage(BSR[type][row], col * W, 0, W, H, 0, 0, W, H); const d = g.getImageData(0, 0, W, H), A = d.data;
   let rf = ref; if (!M) { let ls = 0, n = 0; for (let i = 0; i < A.length; i += 4) if (A[i + 3] > 128) { ls += .299 * A[i] + .587 * A[i + 1] + .114 * A[i + 2]; n++; } rf = n ? ls / n : 128; }   // a sheet with no colour mask (a rare coat only): the whole body, by this cell's own mean
-  for (let i = 0; i < A.length; i += 4) { if (!A[i + 3] || (M && !M[i])) continue; const wp = M ? M[i] / 255 : .72, t = (.299 * A[i] + .587 * A[i + 1] + .114 * A[i + 2]) / rf;
-    for (let j = 0; j < 3; j++) A[i + j] = A[i + j] * (1 - wp) + bsTone(Pc[j], t) * wp; }
+  const mt = cmMat(vr.id), gl = mt && mt.gloss || 1, Sc = mt && mt.shade ? [1, 3, 5].map(j => parseInt(mt.shade.slice(j, j + 2), 16)) : null;   // a painted boss's material (src/creature-motion.js CMAT): deeper shadows of their own colour
+  for (let i = 0; i < A.length; i += 4) { if (!A[i + 3] || (M && !M[i])) continue; const wp = M ? M[i] / 255 : .72; let t = (.299 * A[i] + .587 * A[i + 1] + .114 * A[i + 2]) / rf; if (gl !== 1) t = Math.pow(t, gl);
+    if (Sc && t < 1) { const k = Math.sqrt(t); for (let j = 0; j < 3; j++) A[i + j] = A[i + j] * (1 - wp) + (Sc[j] + (Pc[j] - Sc[j]) * t) * k * wp; }
+    else for (let j = 0; j < 3; j++) A[i + j] = A[i + j] * (1 - wp) + bsTone(Pc[j], t) * wp; }
   g.putImageData(d, 0, 0); BSC.set(key, c); if (BSC.size > 500) BSC.delete(BSC.keys().next().value); return c;
 }
-function bsBlit(g, type, v, row, col, dx, dy, dw, dh) {   // one cell of a species' sheet, recoloured by the variant when it has one
+/* A creature drawn larger or smaller than its art (artScale: the great bosses at up to 2.3, the lesser wolves at .86) was stretched pixel by
+   pixel on every draw, which leaves blocks of uneven size on a big body and drops pixels on a small one. Each cell is now resampled once to
+   the size it is drawn at (smooth, then its inner detail sharpened again; edges keep their own softness) and kept in a cache bounded by
+   memory, oldest out first. A phone on low detail (src/detail.js) skips the sharpening, which is the only read-back. */
+const BSS = new Map(), BSSM = { bytes: 0, max: Math.min(innerWidth, innerHeight) < 600 ? 16e6 : 40e6 };
+function bsScaled(type, v, row, col, dw, dh) {
+  const key = type + '#' + v + '#' + row + '#' + col + '#' + dw + 'x' + dh; let c = BSS.get(key); if (c) { BSS.delete(key); BSS.set(key, c); return c; }
+  const F = BESTIARY.frame, vr = bsVr(type, v), low = typeof detlMode === 'function' && (detlMode() === 'low' || DETL.lv >= 2);
+  c = document.createElement('canvas'); c.width = dw; c.height = dh; const g = c.getContext('2d', low ? undefined : { willReadFrequently: true }); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  if (vr && vr.primary && (BSM[type] || vr.rare) && BSI[type]) g.drawImage(bsCell(type, v, row, col), 0, 0, F.width, F.height, 0, 0, dw, dh);
+  else g.drawImage(BSR[type][row], col * F.width, 0, F.width, F.height, 0, 0, dw, dh);
+  if (!low) { const d = g.getImageData(0, 0, dw, dh), A = d.data, B = new Uint8ClampedArray(A), w4 = dw * 4, k = dw > F.width ? .9 : .45;
+    for (let y = 1; y < dh - 1; y++) for (let i = y * w4 + 4, e = (y + 1) * w4 - 4; i < e; i += 4) { if (B[i + 3] < 200 || B[i - 1] < 200 || B[i + 7] < 200 || B[i + 3 - w4] < 200 || B[i + 3 + w4] < 200) continue;
+      for (let j = 0; j < 3; j++) A[i + j] = B[i + j] + (B[i + j] - (B[i + j - 4] + B[i + j + 4] + B[i + j - w4] + B[i + j + w4]) / 4) * k; }
+    g.putImageData(d, 0, 0); }
+  BSS.set(key, c); BSSM.bytes += dw * dh * 4;
+  while (BSSM.bytes > BSSM.max && BSS.size > 1) { const k0 = BSS.keys().next().value, c0 = BSS.get(k0); BSSM.bytes -= c0.width * c0.height * 4; BSS.delete(k0); }
+  return c;
+}
+/* where one cell of a species' sheet is drawn from, at the size asked for: [image, x of the cell in it]; recoloured by the variant when it has one */
+function bsSrc(type, v, row, col, dw, dh) {
   const F = BESTIARY.frame, vr = bsVr(type, v);
-  const a0 = g.globalAlpha; if (vr && vr.a < 1) g.globalAlpha = a0 * vr.a;   // owner 12-19: the ultra-rare spectral coat is half see-through
-  if (vr && vr.primary && (BSM[type] || vr.rare) && BSI[type]) g.drawImage(bsCell(type, v, row, col), 0, 0, F.width, F.height, dx, dy, dw, dh);
-  else g.drawImage(BSR[type][row], col * F.width, 0, F.width, F.height, dx, dy, dw, dh);
+  if (dw !== F.width || dh !== F.height) return [bsScaled(type, v, row, col, dw, dh), 0];
+  if (vr && vr.primary && (BSM[type] || vr.rare) && BSI[type]) return [bsCell(type, v, row, col), 0];
+  return [BSR[type][row], col * F.width];
+}
+function bsBlit(g, type, v, row, col, dx, dy, dw, dh) {   // one cell of a species' sheet, recoloured by the variant when it has one
+  const vr = bsVr(type, v), src = bsSrc(type, v, row, col, dw, dh), al = bsAlpha(vr);
+  const a0 = g.globalAlpha; if (al < 1) g.globalAlpha = a0 * al;   // owner 12-19: the ultra-rare spectral coat is half see-through
+  g.drawImage(src[0], src[1], 0, dw, dh, dx, dy, dw, dh);
   g.globalAlpha = a0;
 }
 function bsTimed(an, ms, hold) { let f = 0; for (; f < an.frames.length - 1; f++) { if (ms < an.durationMs[f]) break; ms -= an.durationMs[f]; } return hold || ms < an.durationMs[f] ? an.frames[f] : null; }
@@ -3571,22 +3599,24 @@ function bsLayoutPose(e, L) {
     const f = w.strideTiles ? Math.floor((((e._wd || 0) / w.strideTiles) % 1) * n) % n : Math.floor(((GT * 1000 + (e.id || 0) * 37) % w.durationMs.reduce((a, b) => a + b, 0)) / (w.durationMs[0] || 100)) % n;
     return { row, col: w.frames[f], ph: run ? 'run' : 'walk', step: f }; }
   const I = (war && (A.stance || A.ready)) || A.idle || { frames: [0], durationMs: [1000] }, tot = I.durationMs.reduce((a, b) => a + b, 0);
-  return { row, col: bsTimed(I, (GT * 1000 + (e.id || 0) * 53) % tot, true), ph: war && I !== A.idle ? 'stance' : 'idle' };
+  const q = cmIdle(I, (GT * 1000 + (e.id || 0) * 53) % tot);   // the frame, and how far it has melted into the next (src/creature-motion.js)
+  return { row, col: q.col, nx: q.nx, mix: q.mix, ph: war && I !== A.idle ? 'stance' : 'idle' };
 }
-function bestiaryPose(e) {
+function bestiaryPose(e) { return cmTurn(e, bestiaryPose0(e)); }   // a creature turns through the facings between (src/creature-motion.js)
+function bestiaryPose0(e) {
   const L = bsLayout(e.type);
-  if (L) { if (e._wx != null) e._wd = (e._wd || 0) + Math.min(1, Math.hypot(e.x - e._wx, e.y - e._wy)); e._wx = e.x; e._wy = e.y;   // distance walked, for stride-locked walks
+  if (L) { if (e._wx != null) e._wd = (e._wd || 0) + cmStride(e, L, Math.min(1, Math.hypot(e.x - e._wx, e.y - e._wy))); e._wx = e.x; e._wy = e.y;   // distance walked, for stride-locked walks (a charge keeps a pace its legs can have: src/creature-motion.js)
     return bsLayoutPose(e, L); }
   const atk = BA.attack, ci = atk.contactIndex, row = e.sect || 0;
   if (e.state === 'tele') return { row: e.atkSt === e.st ? e.atkRow : row, col: atk.frames[ci - 1], ph: 'windup' };
   if (e.impactT != null) { let ms = (GT - e.impactT) * 1000; for (let i = ci; i < atk.frames.length; i++) { if (ms < atk.durationMs[i]) return { row: e.atkRow ?? row, col: atk.frames[i], ph: i === ci ? 'impact' : 'recover' }; ms -= atk.durationMs[i]; } }
-  if (e.speed > .3) { let ms = (GT * 1000 + (e.id || 0) * 37) % BWALK; for (let i = 0; i < BA.walk.frames.length; i++) { if (ms < BA.walk.durationMs[i]) return { row, col: BA.walk.frames[i], ph: 'walk' }; ms -= BA.walk.durationMs[i]; } }
-  return { row, col: BA.idle.frames[0], ph: 'idle' };
+  return cmPose(e, row);   // walking and standing: src/creature-motion.js (steps follow the ground covered; a standing creature breathes)
 }
 function drawBestiary(g, e, x, y) {
   if (!BSR[e.type]) return false; const F = BESTIARY.frame, s = MON[e.type].artScale || 1;
   const p = bestiaryPose(e); e.pose = p;
-  g.imageSmoothingEnabled = false; bsBlit(g, e.type, bsVariantOf(e), p.row, p.col, Math.round(x - F.pivot[0] * s), Math.round(y - F.pivot[1] * s), Math.round(F.width * s), Math.round(F.height * s));
+  g.imageSmoothingEnabled = false;
+  if (!cmDraw(g, e, p, x, y, s)) bsBlit(g, e.type, bsVariantOf(e), p.row, p.col, Math.round(x - F.pivot[0] * s), Math.round(y - F.pivot[1] * s), Math.round(F.width * s), Math.round(F.height * s));
   if (e.rooted > GT && !VFX.stateReady(e)) { g.fillStyle = 'rgba(120,90,50,.6)'; g.fillRect(x - 12, y - 4, 24, 4); }
   return true;
 }

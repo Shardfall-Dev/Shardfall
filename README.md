@@ -16,6 +16,11 @@ Blows look like they land. The striker steps into the swing, holds a beat at con
 Pictures only: no rule, damage, timing or server change, and nothing is saved. Options > Reduced effects (and the system's reduce-motion setting) turns the camera kick and the flash off.
 Code `src/fightfeel.js` (`FEEL`), hooked from `VFX.hit`, `VFX.swing`, `VFX.shot`, `VFX.land`, `missFx`, `drawEnt0`, `drawCorpse` and the camera in `render`; notes `docs/art/FIGHT_WEIGHT.md`; test `tests/combat-smoke/weight.js`.
 
+## vNEXT — Creatures that breathe, and bosses that are no longer blocky
+
+The eight creatures still on the oldest art (marsh hound, mud snapper, mire spider, bog slime, both gargoyles, earth elemental, the Hollow Mother) stood as one frozen picture. They now breathe where they stand, the slime wobbles, the spider drums its legs, and their steps follow the ground they cover instead of a clock. The enlarged bosses (cyclops, ettin, the altar bosses, the Gilded Wyrm, the Archdaemon and others) and the shrunk animals are resampled smoothly once, not stretched pixel by pixel. The False King and the Gilded Wyrm are gold with bronze shadows instead of one flat yellow, and the King's reflections are glass-pale and a little see-through. Charging animals (bears, boars, wolves, deer, rats, spiders) no longer pedal their legs up to ten times a second: the pace of the legs has a ceiling by body size, so a charge reads as a run. The newer creatures (orcs, skeletons, trolls, liches, bears, deer and the rest) sway in one smooth movement where they stand, not three jerks a second. A creature that turns about passes through the facings between and no longer flips in one frame. Drawing only: no rule, save or server change, no new art files.
+Code `src/creature-motion.js` and `bsScaled` in `src/game.js`, notes `docs/art/CREATURE_MOTION.md`, test `tests/bestiary-smoke` (section 6).
+
 ## vNEXT — Ships and harbours
 
 Ships are painted (a red strake, striped sails, pennants) and no longer have their hulls cut off flat; they sit on the water with a shadow and foam, throw a bow wave and leave a wake, and show a stern lantern at night. Piers have lantern posts, rope coils, crab pots, nets, tied-up rowing boats and gulls. Pictures only: sailing, boarding and walking are the same.
