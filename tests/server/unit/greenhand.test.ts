@@ -60,7 +60,7 @@ const sees = (out: [Actor, string, any][], v: Actor, t: Actor) => { let s = fals
 
 const ghNotes = (out: [Actor, string, any][], a: Actor) => of(out, a, 'combat').filter(p => p.k === 'gh');
 function scene() {
-  const { w, out } = world(); const o = openPatch(6); pop(w).clear();
+  const { w, out } = world(); const o = openPatch(6); pop(w).clear(); for (const s of pop(w).spawners) s.next = Infinity;   // no spawner refills the field: a hound would go for a new hare instead
   const a = join(w, 'Fern', o.x + .5, o.y + .5); w.step();
   return { w, out, a, o };
 }
@@ -87,7 +87,7 @@ test('creatures: a hound leaves a Greenhand be (and says so), goes for a veteran
   for (let i = 0; i < 200 && hound.target !== a.nid; i++) w.step();
   assert.equal(hound.target, a.nid, 'a hound struck within the minute goes for the Greenhand');
   // a veteran in the same place is fair game
-  const r = world(); pop(r.w).clear(); const v = join(r.w, 'Vet', o.x + .5, o.y + .5, GH.veteran()); r.w.step();
+  const r = world(); pop(r.w).clear(); for (const s of pop(r.w).spawners) s.next = Infinity; const v = join(r.w, 'Vet', o.x + .5, o.y + .5, GH.veteran()); r.w.step();
   const h2 = pop(r.w).spawnAt(keyOf('hound'), o.x + 4.5, o.y + .5)!; h2.hp = h2.max = 500;
   for (let i = 0; i < 200 && h2.target !== v.nid; i++) r.w.step();
   assert.equal(h2.target, v.nid, 'the same hound hunts a veteran');
