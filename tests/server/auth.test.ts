@@ -2,6 +2,7 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startServer, Client, signUp, uniqueEmail, waitForEmail, PASSWORD, type TestServer, sleep } from './helpers';
+import { AuthError } from '../../server/src/auth/supabase';
 
 let srv: TestServer;
 before(async () => { srv = await startServer(); });
@@ -94,6 +95,20 @@ test('a user deleted in Supabase Auth loses the session at the next provider che
   await srv.db.query(`update game.sessions set provider_checked_at = now() - interval '1 hour' where id = (select id from game.sessions order by created_at desc limit 1)`);
   assert.equal((await c.get('/api/realms')).status, 401);
   const r = (await srv.db.query('select revoked_reason from game.sessions order by created_at desc limit 1')).rows[0]; assert.equal(r.revoked_reason, 'provider_revoked');
+});
+
+/* closed beta review 2026-12-23: Supabase limits token refreshes per address, and every player's check comes from the server's own */
+test('a provider check that Supabase rate-limits (429) does not end the session: it is tried again', async () => {
+  const { c } = await signUp(srv); const auth = srv.app.sessions.auth as any, refresh = auth.refresh; let asked = 0;
+  auth.refresh = async () => { asked++; throw new AuthError(429, 'over_request_rate_limit', 'Request rate limit reached'); };
+  try {
+    await srv.db.query(`update game.sessions set provider_checked_at = now() - interval '20 minutes' where id = (select id from game.sessions order by created_at desc limit 1)`);
+    assert.equal((await c.get('/api/realms')).status, 200, 'still signed in'); assert.equal(asked, 1);
+    const r = (await srv.db.query('select revoked_at, provider_checked_at < now() - interval \'15 minutes\' as due from game.sessions order by created_at desc limit 1')).rows[0];
+    assert.equal(r.revoked_at, null); assert.equal(r.due, true, 'the old time is kept, so the next request asks again');
+    assert.equal((await c.get('/api/realms')).status, 200); assert.equal(asked, 2);
+  } finally { auth.refresh = refresh; }
+  assert.equal((await c.get('/api/realms')).status, 200, 'and the real check passes');
 });
 
 test('password recovery: email link in the same browser → recovery session → new password → full session; old password fails', async () => {
