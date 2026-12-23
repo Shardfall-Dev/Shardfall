@@ -36192,20 +36192,34 @@ function owInterp(e, rt) {
   e.x = a[1] + (c[1] - a[1]) * k; e.y = a[2] + (c[2] - a[2]) * k; e.sect = c[3]; e.speed = rt - b[b.length - 1][0] > 150 ? 0 : c[4];
   if (SHIPV.list.length) { const l = b[b.length - 1]; if (shipOnDeck(l[1], l[2])) { e.x = l[1]; e.y = l[2]; e.sect = l[3]; } }   // UOR-6: on a deck, with her (not drawn in the past while she is not)
 }
+/* tick cost at 200 players (2026-12-19, server SEND_PACE): a busy server may write two ticks' states in one go, so a move is placed by
+   the server tick it was made in, not by when it arrived. The clock offset is the quickest arrival seen (arrival less tick × 50 ms):
+   it drops at once to a quicker one and creeps up slowly (a drifting clock, a slower route), and a stamp is never later than the
+   arrival itself. With every state on time this is the arrival time, as before. */
+const OW_TICK_MS = (ONP && ONP.TICK_MS) || 50;
+function owStamp(W, tick, now) {
+  if (typeof tick !== 'number') return now;
+  const d = now - tick * OW_TICK_MS;
+  if (W.tOff === undefined || d < W.tOff || d - W.tOff > 1000) W.tOff = d; else W.tOff += (d - W.tOff) * .01;
+  return Math.min(now, tick * OW_TICK_MS + W.tOff);
+}
+/* a move row [nid, x, y, sect, speed] into a body's buffer at stamp t, never before the buffer's last sample (one that came in with
+   an enter, stamped on arrival) */
+function owPush(e, t, mv) { const b = e.buf, l = b[b.length - 1]; b.push([l && l[0] > t ? l[0] : t, mv[1], mv[2], mv[3], mv[4]]); }
 function owMessage(m) {
   const W = ONW, p = m.p, now = performance.now();
   if (m.type === 'state') {
-    const y = p.you; W.acked = y.ack;
+    const y = p.you; W.acked = y.ack; const at = owStamp(W, p.tick, now);
     W.pending = W.pending.filter(i => i.s > y.ack);
     const ps = { x: y.x, y: y.y, stam: y.stam, sect: y.sect, t: y.t, lastDrain: y.ld, sc: y.sc || 0, sl: y.sl || 0 };   // sl: a Hamstring's end on the movement clock (the PvP law, part 3b)
     if (y.hp !== undefined) shipOnSelf(y.sh);   // UOR-6: aboard (the ship's nid) or ashore; the moves below put her where the server has her
-    for (const mv of p.moves) { const e = W.remotes.get(mv[0]); if (e && e.kind === 'ship') { e.buf.push([now, mv[1], mv[2], mv[3], mv[4]]); shipOnSync(e); } }
+    for (const mv of p.moves) { const e = W.remotes.get(mv[0]); if (e && e.kind === 'ship') { owPush(e, at, mv); shipOnSync(e); } }
     const ww = shipWalkWorld(W.world);
     for (const i of W.pending) SF_MOVEMENT.step(ww, ps, { x: i.x, y: i.y, want: i.w, sprint: i.r }, W.ctx, SF_COLLISION);
     const err = Math.hypot(ps.x - W.ps.x, ps.y - W.ps.y); if (err > 1e-6) { W.corrections++; W.lastErr = err; }
     W.ps = ps; P.x = ps.x; P.y = ps.y; P.stam = ps.stam;
     if (y.hp !== undefined) owVitals(y);
-    for (const mv of p.moves) { const e = W.remotes.get(mv[0]); if (e) e.buf.push([now, mv[1], mv[2], mv[3], mv[4]]); }
+    for (const mv of p.moves) { const e = W.remotes.get(mv[0]); if (e) owPush(e, at, mv); }
   } else if (m.type === 'actor.enter') {
     if (W.remotes.has(p.nid)) return;
     if (p.kind === 'remains') { owRemainsEnter(p, now); return; }
