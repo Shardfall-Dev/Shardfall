@@ -373,15 +373,17 @@ window.__CC = {
 function ccScene() {
   const bg = $('#ccbg'); if (!bg || typeof TITLE_ART === 'undefined' || !TITLE_ART) return;
   if ((window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || (navigator.connection && navigator.connection.saveData)) return;
+  if (SF_ART.remote && navigator.connection && navigator.connection.downlink < 3) return;   // a slow line keeps the still: the moving picture (0.35 MB) would hold up the town's pictures
   try {
     const src = TITLE_ART.video, v = document.createElement('video');   // in the single file a data: URL; packed (tools/web/pack.js) a file of its own
     v.muted = v.defaultMuted = v.loop = v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.tabIndex = -1;
     v.addEventListener('playing', () => v.classList.add('on'));
     const run = () => { if ($('#cc').hidden || document.hidden) v.pause(); else { const p = v.play(); if (p) p.catch(() => { }); } };   // refused (low power mode): the still stays
-    v.src = /^data:/.test(src) ? URL.createObjectURL(new Blob([Uint8Array.from(atob(src.slice(src.indexOf(',') + 1)), c => c.charCodeAt(0))], { type: 'video/mp4' })) : src; bg.appendChild(v);
+    const show = b => { v.src = URL.createObjectURL(b); bg.appendChild(v); run(); };
+    if (/^data:/.test(src)) show(new Blob([Uint8Array.from(atob(src.slice(src.indexOf(',') + 1)), c => c.charCodeAt(0))], { type: 'video/mp4' }));
+    else fetch(src, { priority: 'low' }).then(r => r.ok ? r.blob() : null).then(b => b && show(b)).catch(() => { });   // after everything else, and kept by the browser (a video element's own request is not)
     new MutationObserver(run).observe($('#cc'), { attributes: true, attributeFilter: ['hidden'] });
     document.addEventListener('visibilitychange', run); document.addEventListener('pointerdown', () => { if (v.paused) run(); }, { passive: true });
-    run();
   } catch (e) { console.warn('title scene', e); }
 }
 ONLINE.probeMode(); ccScene(); if (!ONLINE.bootFromUrl()) ccRender(); resize(); requestAnimationFrame(loop);
