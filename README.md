@@ -4,6 +4,13 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Rare finds: the tiered roll and its supply gate, switched off
+
+- The shared roll for rare, very rare and ultra rare finds (`SF.RARES.DROPS`, `src/furniture.js`), stage 1 of `docs/design/RARE_DROPS_PLAN.md`. **It is off: no drop, chance or die changes.** Cosmetic finds only, never gold or gear.
+- One source gives one find at most. A place such as a camp can fix and save what it holds before anyone sees it (`offer`, `take`).
+- `node tools/economy/rares_supply.js` counts the realm's supply from the world export, fails on a tier outside its band or a find that is not cosmetic, and lists what stands in the way of switching on. What it found and what the owner decides: §11 of the plan.
+- Tests: `tests/server/unit/raredrops.test.ts`, `tests/housing-smoke/rares.py`.
+
 ## vNEXT — Ground piles cost the server little at 200 players
 
 - **Tick cost, 2026-12-19:** since piles lie an hour (#758) a busy square holds hundreds, and staging's 200-player tick grew (interest 3.9 → 6.6 ms, send 4.2 → 5.5 ms). Every viewer read every pile near it every tick, and a walker at the edge of a square of piles was told each of them again and again.

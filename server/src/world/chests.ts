@@ -19,6 +19,7 @@
        three times in ten (game.js untrapUse / TASKS.disarm). A found mimic warns once (6 s) before it wakes.
      · A lever opens its zone's false wall for the whole realm until a restart (doors and levers are live state, not saved).
    Pure apart from the state it is given: no I/O, no timers; the caller owns time and randomness. */
+import type { RareWho } from './items';
 
 export const CHEST = { reach: 2, slack: .5, still: .35, life: 600, breakPick: .3, mimicBack: 900, mimicClear: 8, leverReach: 1.8,
   searchCd: 10, untrapCd: 10, untrapTime: 2, untrapNeed: 50, springOnFail: .3, mimicPower: 45, mimicWarn: 6 };   // MP-05-09c: game.js ABIL detect / untrap, TASKS.disarm, src/liarskeep.js
@@ -43,7 +44,7 @@ export const chestKey = (x: number, y: number) => x + ',' + y;
 export function trapRoll(tier: number, rng: () => number, min = 0) { return Math.max(min, tier >= 1 && rng() < .5 ? [0, 40, 70][tier] : 0); }
 
 /* game.js chestLoot; map (MP-05-09f): makes the treasure map a third-tier chest holds 20 times in 100 */
-export function chestLoot(SF: any, tier: number, rng: () => number, map?: (lvl: number) => any): any[] {
+export function chestLoot(SF: any, tier: number, rng: () => number, map?: (lvl: number) => any, who: RareWho = 'player'): any[] {
   const items: any[] = [], rnd = (a: number, b: number) => a + Math.floor(rng() * (b - a + 1)), pick = <T>(l: T[]) => l[Math.floor(rng() * l.length)];
   const lootItem = (id: string, q: number, pct: number) => {
     if (SF.EQ.isGear(id)) { const it = SF.EQ.make(id, { origin: 'loot' }); if (it.omax) it.cond = Math.max(1, Math.round(it.omax * pct / 100)); return it; }
@@ -60,7 +61,7 @@ export function chestLoot(SF: any, tier: number, rng: () => number, map?: (lvl: 
     if (map && rng() < .2) { const m = map(1 + Math.floor(rng() * 2)); if (m) items.push(m); }   // QA-025: no map when the world has no spot for it   // game.js: newTreasureMap(1 + floor(R() * 2)), 20 in 100
   }
   if (tier >= 1) { const xi = SF.MAGIC_LOOT.chestExtra(tier, rng); if (xi) items.push(xi); }   // UOR-7 (game.js chestLoot): now and then a wand, a charged ring or a magic piece
-  if (SF.RARES) { const ri = SF.RARES.chest(tier, rng); if (ri) items.push(ri); }   // SBX-9 (game.js chestLoot): a deep chest's rare decoration
+  if (SF.RARES) { const ri = SF.RARES.chest(tier, rng, who); if (ri) items.push(ri); }   // SBX-9 (game.js chestLoot): a deep chest's rare decoration
   return items;
 }
 

@@ -37,6 +37,11 @@ with sync_playwright() as p:
     check(r[0] and r[1] is None and r[2], 'a deep chest and a dug treasure chest can hold a rare; a shallow chest never', r)
     r = pg.evaluate("""() => { const S = __SF, P = S.P, SF = S.SF; const it = SF.newItem('rare_gilt_idol', 1); SF.addItem(P.pack, it); const g0 = SF.count(P.pack, 'gold'); S.ACT.sell({ u: it.uid }); return { kept: !!P.pack.items.find(i => i.uid === it.uid), gold: SF.count(P.pack, 'gold') - g0 }; }""")
     check(r['kept'] and r['gold'] == 0, 'no merchant buys a rare (it prints no gold)', r)
+    # the tiered roll (SF.RARES.DROPS) ships off; switched on here, the same bodies and lids give their one find, and a kill nobody of yours had a hand in gives none
+    off = pg.evaluate("() => __SF.SF.RARES.DROPS.ON"); pg.evaluate("() => { __SF.SF.RARES.DROPS.ON = true; }")
+    yours, theirs, wolf = pg.evaluate(KILL, 'bellkeeper'), pg.evaluate(KILL.replace('S.killMon(m, P, null)', 'S.killMon(m, null, null)'), 'bellkeeper'), pg.evaluate(KILL, 'boar')
+    pg.evaluate("() => { __SF.SF.RARES.DROPS.ON = false; }")
+    check(off is False and yours == ['rare_drowned_bell'] and theirs == [] and wolf == [], 'the tiered roll ships off; on, your kill can hold a find, another\'s never', [off, yours, theirs, wolf])
     # a cottage (as tests/housing-smoke/furniture.py) dressed with rares
     spot = pg.evaluate("""() => { const S = __SF, HS = SF_HOUSING, m = S.hoMask(), P = S.P, W = S.GW, H = S.GH, n = S.ents.find(e => e.kind === 'npc' && e.role === 'architect'); if (n) { P.x = n.x + 1; P.y = n.y; }
       const out = []; const w = { W, H, mask: m, houses: [] }; const cx = Math.round(P.x), cy = Math.round(P.y);

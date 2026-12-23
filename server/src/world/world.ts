@@ -5355,9 +5355,10 @@ export class World {
     if (o.ship) { o.ship.id = id; r.ship = o.ship; r.expires = Infinity; r.cont.kind = 'hold'; r.fullSent = true; this.ships.set(r.nid, r); }   // UOR-6: a ship (her hold, never decaying by the clock)
     this.remains.set(r.nid, r); this.place(r); return r;
   }
+  private rareWho(a: Actor) { return GH.active(a.gh) ? 'greenhand' as const : 'player' as const; }   // who a rare find would go to (SF.RARES.DROPS, off)
   private creatureRemains(realmId: string, type: string, d: any, x: number, y: number, sect: number, killer: string, drill = false, by?: Actor, bag?: Bag): Remains {
     if (d.gmEv && !d.gmLoot) drill = true;   // SBX-8: an event's creature drops nothing unless an admin raised it with its loot
-    const items = drill ? [] : rollLoot(this.SF, d, this.crng, bag ? bag.items : undefined, { type, winter: this.hearthwakeOn() });   // MP-05-08b: a pack that was snooped or robbed is what the body holds (game.js killMon m.pack2): nothing stolen comes back   // MP-05-10: a practice creature leaves an empty body (game.js killMon: kills that give no credit must not farm loot)
+    const items = drill ? [] : rollLoot(this.SF, d, this.crng, bag ? bag.items : undefined, { type, winter: this.hearthwakeOn(), who: by ? this.rareWho(by) : '' });   // MP-05-08b: a pack that was snooped or robbed is what the body holds (game.js killMon m.pack2): nothing stolen comes back   // MP-05-10: a practice creature leaves an empty body (game.js killMon: kills that give no credit must not farm loot)
     if (!drill) { if (this.cemeterySpawners(realmId, type).some(s => Math.hypot(s.x - x, s.y - y) <= s.r + 8)) items.push(...cemeteryLoot(this.SF, type, this.crng as () => number)); }   // a town cemetery's first loot (game.js cemLoot): a creature of a cemetery spawner, near it, as offline's m.sp.cem
     const lvl = !drill && this.res && this.terrain ? creatureMap(d, this.crng) : 0; if (lvl) { const m = this.mapMaker(realmId, this.crng)(lvl); if (m) { items.push(m); this.stats.mapsDropped++; } }   // MP-05-09f: game.js killMon's treasure maps
     const r = this.addRemains(realmId, { name: d.n + ' remains', items, x, y, sect, life: d.boss ? ITEMS.bossCorpseLife : ITEMS.corpseLife, mon: type, killer });
@@ -6319,7 +6320,7 @@ export class World {
   /* game.js liftLid: the loot is rolled once, an armed trap fires, the picker sees what lies inside */
   private liftLid(a: Actor, c: ChestState) {
     const map = this.mapMaker(a.realmId, this.rng);
-    const items = c.treasure ? treasureLoot(this.SF, c.treasure, this.rng, map) : chestLoot(this.SF, c.tier, this.rng, map);   // MP-05-09f: game.js treasureLoot, and the maps chests hold
+    const items = c.treasure ? treasureLoot(this.SF, c.treasure, this.rng, map, this.rareWho(a)) : chestLoot(this.SF, c.tier, this.rng, map, this.rareWho(a));   // MP-05-09f: game.js treasureLoot, and the maps chests hold
     const r = this.addRemains(a.realmId, { name: c.treasure ? 'treasure chest' : 'chest', items, x: c.x + .5, y: c.y + .5, sect: 0, life: CHEST.life, chest: chestKey(c.x, c.y) });
     if (!r.chest) { this.removeRemains(r); return; }   // never: the chest was checked shut a moment ago
     this.stats.chestsOpened++; this.stats.mapsDropped += items.filter((i: any) => i.id === 'tmap').length;

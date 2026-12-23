@@ -261,8 +261,10 @@ const pickOf = (l, rng) => l[Math.min(l.length - 1, Math.floor(rng() * l.length)
 const make = id => SF.newItem(id, 1);
 /* a creature's kill (d: its MON entry, type: its id; winter: Hearthwake runs): a rare item, or null. A boss rolls once for one of its
    own dungeon's rares; any other creature of diff 75 up rolls for any dungeon rare; while Hearthwake runs a creature of diff 20 up
-   rolls for a winter rare as well. Not for pets, allies, practice creatures or the dead of a robbed pack (the callers' rules). */
-RARE.kill = (type, d, rng, winter) => {
+   rolls for a winter rare as well. Not for pets, allies, practice creatures or the dead of a robbed pack (the callers' rules).
+   at: whose kill it was and where, for DROPS below ({ who, family, dungeon, depth, region, dry }); the rolls here do not read it. */
+RARE.kill = (type, d, rng, winter, at) => {
+  if (RARE.DROPS.ON) return RARE.DROPS.roll('kill', Object.assign({}, at, { type, d, winter }), rng);
   if (!d) return null; const C = RARE.CH; let out = null;
   if (d.boss) { if (rng() < C.boss) out = make(pickOf(RARE.POOL[RARE.BOSS[type]] || RARE.DUNGEON, rng)); }
   else if ((d.diff || 0) >= C.strongDiff && rng() < C.strong) out = make(pickOf(RARE.DUNGEON, rng));
@@ -270,9 +272,11 @@ RARE.kill = (type, d, rng, winter) => {
   return out;
 };
 /* a dungeon chest's lid lifted: tier 2 chests (the deep levels) only */
-RARE.chest = (tier, rng) => (tier >= 2 && rng() < RARE.CH.chest ? make(pickOf(RARE.DUNGEON, rng)) : null);
-/* a dug treasure chest, by its map's level (1-5) */
-RARE.treasure = (lvl, rng) => { const c = RARE.CH.tmap[lvl] || 0; return c > 0 && rng() < c ? make(pickOf(RARE.DUNGEON, rng)) : null; };
+RARE.chest = (tier, rng, who) => (RARE.DROPS.ON ? RARE.DROPS.roll('chest', { tier, who }, rng) : tier >= 2 && rng() < RARE.CH.chest ? make(pickOf(RARE.DUNGEON, rng)) : null);
+/* a dug treasure chest, by its map's level (1-5); had: its chest's own roll already gave a rare (one find to a hoard, once DROPS is on) */
+RARE.treasure = (lvl, rng, who, had) => {
+  if (RARE.DROPS.ON) return had ? null : RARE.DROPS.roll('treasure', { level: lvl, who }, rng);
+  const c = RARE.CH.tmap[lvl] || 0; return c > 0 && rng() < c ? make(pickOf(RARE.DUNGEON, rng)) : null; };
 /* rare spawns (owner, 2026-12-19: "tam byly super rare spawny roznych rzeczy jak kosz z owocami"; docs/design/GROUND_ITEMS.md). As the old
    game's daily rares: a few fixed spots in the towns' kitchens, inns, libraries, chapels and temples, and one deep in every dungeon, now and
    then have a rare lying on the floor, free to whoever finds it first. A spot holds one at a time; once it is taken (or has lain
@@ -318,6 +322,90 @@ RARE.SPAWN = { first: [300, 86400], again: [86400, 259200], life: 86400, every: 
 RARE.spotWait = (first, rng) => { const w = first ? RARE.SPAWN.first : RARE.SPAWN.again; return Math.round(w[0] + rng() * (w[1] - w[0])); };
 /* the item a spot puts down now */
 RARE.spotItem = (spot, rng) => { const p = spot[3]; return make(p.startsWith('dg:') ? pickOf(RARE.POOL[p.slice(3)] || RARE.DUNGEON, rng) : p); };
+/* rare drops, stage 1 (owner 2026-12-19; docs/design/RARE_DROPS_PLAN.md §2-§4): the shared roll and its three tiers. SWITCHED OFF: with
+   ON false every kill, chest and hoard rolls RARE.CH above, dice for dice as before. The owner switches it on.
+     · A SOURCE (a kill, a chest, a dug hoard, a camp) is a list of steps, each a chance per tier [rare, very rare, ultra] and a pool of
+       items. The first step that hits gives one find and the roll stops: never two finds from one source.
+     · One draw decides the tier (ultra first), one more the item. A tier with nothing in its pool yet gives the next tier down.
+     · Whoever a find is offered to changes it: ctx.who 'player' (or that player's pet), 'greenhand' (plain rares only) or nothing (a
+       guard's, an outlaw's or a beast's kill: no find). ctx.dry (dryOf): the spawner gave a very rare or an ultra not long ago.
+     · offer() is the decision as plain data, the empty one too, for a place that must fix what it holds before anyone sees it (a camp):
+       roll once, save the offer, make the item from it once (take). Never roll again for the same place.
+   Finds are cosmetic: no gold, no gear, nothing with a stat. tools/economy/rares_supply.js checks that and counts the realm's supply;
+   run it after any change here. */
+const D = { ON: false, VERSION: '1.0.0',
+  GRADES: ['', 'Rare', 'Very rare', 'Ultra rare'],
+  /* an item's tier, where it is not 1 (every rare made so far is a plain rare) */
+  GRADE: {},
+  /* a creature's kill by its difficulty: [below this diff, [rare, very rare, ultra]]; a boss by its own row */
+  BANDS: [[40, [1 / 400, 1 / 6000, 0]], [70, [1 / 250, 1 / 3000, 1 / 60000]], [90, [1 / 150, 1 / 1800, 1 / 30000]], [Infinity, [1 / 100, 1 / 1000, 1 / 15000]]],
+  BOSS: [.1, .025, .004],
+  /* a dungeon's own pool on top, by how deep the kill was: the first level, the middle ones, the deepest */
+  DEPTH: { first: [1 / 600, 0, 0], mid: [1 / 300, 1 / 5000, 0], deep: [1 / 200, 1 / 2500, 1 / 40000] },
+  /* a region's own pool, for a wild kill of this diff or more */
+  REGION: [1 / 800, 1 / 10000, 0], REGION_DIFF: 30,
+  CHEST: [[0, 0, 0], [.005, 0, 0], [.02, .002, 0]],                                                                   // by chest tier 0-2
+  TMAP: [[0, 0, 0], [.02, 0, 0], [.03, .002, 0], [.05, .005, 0], [.07, .01, 0], [.1, .02, .001]],                      // by map level 1-5
+  CAMP: [0, 0, 0],                                                                                                    // a wild camp's find: no chance until the owner sets one
+  /* pools by creature family (population's `f`) and by region: lists of item ids, filled as the finds are made (stage 3). A family with
+     no pool gives any dungeon rare from diff CH.strongDiff up, as RARE.CH.strong does, and nothing below it. */
+  FAMILY: {}, REGIONS: {}, CAMPS: [],
+  DRY: { high: 7200, half: 1800 } };   // seconds a spawner gives no very rare or ultra, and half as many rares, after giving one of those
+const own = (o, k) => (typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : null);
+D.grade = it => { const id = it && (typeof it === 'string' ? it : it.id); return id && (own(RARE.BY, id) || own(RARE.FIND_BY, id)) ? own(D.GRADE, id) || 1 : 0; };
+D.gradeName = it => D.GRADES[D.grade(it)];
+/* the tier a pool gives for a drawn tier g: g, or the nearest below it that the pool has; 0 when it has none */
+const gradeIn = (pool, g) => { for (; g > 0; g--) if (pool.some(id => D.grade(id) === g)) return g; return 0; };
+/* what a source rolls: [{ ch: [rare, very rare, ultra], pool: [ids] }], in order. src: 'kill' (ctx: type, d, family (else d.f), winter, dungeon + depth, region),
+   'chest' (ctx: tier), 'treasure' (ctx: level), 'camp'. Empty when this source can give nothing to whoever is there. */
+D.steps = (src, ctx) => {
+  ctx = ctx || {}; if (ctx.who !== 'player' && ctx.who !== 'greenhand') return [];
+  const out = [], dry = ctx.dry || {};
+  const add = (ch, pool) => {
+    if (!ch || !pool || !pool.length) return;
+    const top = ctx.who === 'player' && !dry.high; out.push({ ch: [dry.half ? ch[0] / 2 : ch[0], top ? ch[1] : 0, top ? ch[2] : 0], pool });
+  };
+  if (src === 'kill') {
+    const d = ctx.d, diff = (d && d.diff) || 0; if (!d || d.gmEv) return [];   // a Game Master's creature gives what the Game Master gives
+    const den = own(RARE.POOL, ctx.dungeon);
+    if (d.boss) add(D.BOSS, own(RARE.POOL, own(RARE.BOSS, ctx.type)) || RARE.DUNGEON);
+    else {
+      add(D.BANDS.find(b => diff < b[0])[1], own(D.FAMILY, ctx.family || d.f) || (diff >= RARE.CH.strongDiff ? RARE.DUNGEON : null));
+      if (den) add(own(D.DEPTH, ctx.depth), den);
+      else if (diff >= D.REGION_DIFF) add(D.REGION, own(D.REGIONS, ctx.region));
+    }
+    if (ctx.winter && diff >= RARE.CH.winterDiff) add([RARE.CH.winter, 0, 0], RARE.POOL.winter);
+  } else if (src === 'chest') add(D.CHEST[ctx.tier], RARE.DUNGEON);
+  else if (src === 'treasure') add(D.TMAP[ctx.level], RARE.DUNGEON);
+  else if (src === 'camp') add(D.CAMP, D.CAMPS);
+  return out;
+};
+/* the exact chance of each find from a source, { id: p } (the supply gate counts with this, not with luck) */
+D.odds = (src, ctx) => {
+  const out = {}; let left = 1;
+  for (const s of D.steps(src, ctx)) {
+    let hit = 0;
+    for (let g = 3; g >= 1; g--) { const k = gradeIn(s.pool, g); if (!k) continue; const l = s.pool.filter(id => D.grade(id) === k), p = s.ch[g - 1]; hit += p; for (const id of l) out[id] = (out[id] || 0) + left * p / l.length; }
+    left *= 1 - hit;
+  }
+  return out;
+};
+const drawn = (src, ctx, rng) => {
+  for (const s of D.steps(src, ctx)) {
+    const u = rng(), c = s.ch, g = gradeIn(s.pool, u < c[2] ? 3 : u < c[2] + c[1] ? 2 : u < c[2] + c[1] + c[0] ? 1 : 0);
+    if (g) return pickOf(s.pool.filter(id => D.grade(id) === g), rng);
+  }
+  return null;
+};
+/* the decision for one source, as plain data: { v, src, id, g }, id null for an empty one. null while the roll is off (nothing was decided) */
+D.offer = (src, ctx, rng) => { if (!D.ON) return null; const id = drawn(src, ctx, rng); return { v: 1, src, id, g: id ? D.grade(id) : 0 }; };
+/* the item an offer holds, or null (an empty offer, or an id this build does not know as a rare). The caller marks the offer taken. */
+D.take = o => (o && o.v === 1 && D.grade(o.id) ? make(o.id) : null);
+D.roll = (src, ctx, rng) => D.take(D.offer(src, ctx, rng));
+/* a spawner after giving a find of tier g at `now` (seconds): what to keep for it, and how that reads later (ctx.dry) */
+D.dried = (g, now) => (g >= 2 ? { high: now + D.DRY.high, half: now + D.DRY.half } : null);
+D.dryOf = (rec, now) => ({ high: !!rec && now < rec.high, half: !!rec && now < rec.half });
+RARE.DROPS = D;
 SF.RARES = RARE;
 SF.FURN = F;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
