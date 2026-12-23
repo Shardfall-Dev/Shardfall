@@ -63,7 +63,7 @@ function fnMark(g, p) {
 }
 function fnDrawIcon(g, p) {
   if (typeof BAG_ICONS === 'undefined') return; const d = SF.ITEMS[p.item], r = BAG_ICONS.rect[p.item] || (d && d.icon && BAG_ICONS.rect[d.icon]); if (!r) return;
-  if (!fnIcons) { fnIcons = new Image(); fnIcons.src = BAG_ICONS.src; } if (!fnIcons.complete || !fnIcons.naturalWidth) return;
+  if (!fnIcons) { fnIcons = SF_ART.img(BAG_ICONS.src); } if (!fnIcons.complete || !fnIcons.naturalWidth) return;
   const z = d && (d.rare || d.furn) ? FN_ICON_BIG : FN_ICON, X = Math.round(SX(p.x, p.y)), Y = Math.round(SY(p.x, p.y) - p.h * HPX);
   if (!p.h) { g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.ellipse(X, Y + 1, z * .4, z * .15, 0, 0, 7); g.fill(); }
   if (p.flip) { g.save(); g.translate(X, 0); g.scale(-1, 1); g.drawImage(fnIcons, r[0], r[1], r[2], r[3], Math.round(-z / 2), Math.round(Y - z * .82), z, z); g.restore(); }

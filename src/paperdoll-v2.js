@@ -17,7 +17,7 @@ const pd2Ready = b => !!(SF.PAPERDOLL_V2 && SF.PAPERDOLL_V2.bodies && SF.PAPERDO
 function pd2Load(b, done) {
   const S = PD2.L[b] || (PD2.L[b] = { st: 0, wait: [] }); if (S.st === 2) return true;
   if (done) S.wait.push(done); if (S.st === 1) return false; S.st = 1;
-  const B = SF.PAPERDOLL_V2.bodies[b], img = (b64, mime) => new Promise(res => { if (!b64) return res(null); const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = 'data:' + mime + ';base64,' + b64; });
+  const B = SF.PAPERDOLL_V2.bodies[b], img = (b64, mime) => new Promise(res => { if (!b64) return res(null); const im = SF_ART.img(SF_ART.b64(b64, mime)); im.onload = () => res(im); im.onerror = () => res(null); });
   const bits = (m, w, h) => { if (!m) return null; const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'); g.drawImage(m, 0, 0); const d = g.getImageData(0, 0, w, h).data, o = new Uint8Array(w * h); for (let i = 0; i < o.length; i++) o[i] = d[i * 4] > 127 ? 1 : 0; return o; };
   const jobs = [img(B.body, 'image/webp').then(im => { S.body = im; }), img(B.skin, 'image/png').then(m => { S.skin = m && bits(m, m.width, m.height); })]; S.T = {};
   for (const [k, e] of Object.entries(B.layers)) jobs.push(Promise.all([img(e.img, 'image/webp'), img(e.metal, 'image/png'), img(e.cloth, 'image/png')]).then(([im, mm, cm]) => {

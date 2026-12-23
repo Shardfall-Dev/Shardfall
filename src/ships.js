@@ -288,7 +288,7 @@ function shipBar(s) {
 const SHIP_IMG = {};
 function shipImg(kind, f, layer) {
   const e = typeof SHIP_ART !== 'undefined' && SHIP_ART[kind] && SHIP_ART[kind][((f % 4) + 4) % 4], v = e && e[layer]; if (!v) return null;
-  const key = kind + f + layer; let im = SHIP_IMG[key]; if (!im) { im = SHIP_IMG[key] = new Image(); im.src = v[0]; }
+  const key = kind + f + layer; let im = SHIP_IMG[key]; if (!im) { im = SHIP_IMG[key] = SF_ART.img(v[0]); }
   return im.complete && im.naturalWidth ? { im, dx: v[1], dy: v[2], w: v[3], h: v[4] } : null;
 }
 /* a moored ship as scenery (the royal packet at the Abeerdoom pier, the Vespar and Moonglen boats; src/anniabreen.js `boat`): the same Ludo
@@ -300,7 +300,7 @@ function shipDrawMoored(g, kind, f, X, Y) {
 }
 /* start decoding every ship image as the game loads (about 1 MB of PNG), so a ship bought or met later is drawn whole on its first frame: a
    capture that steps the clock by hand, or a slow phone, no longer catches the plank stand-in while the art is still decoding. */
-if (typeof SHIP_ART !== 'undefined' && typeof Image !== 'undefined') for (const k in SHIP_ART) for (const f in SHIP_ART[k]) for (const l of ['hull', 'rig']) shipImg(k, +f, l);
+if (typeof SHIP_ART !== 'undefined' && typeof Image !== 'undefined') SF_ART.whenQuiet(() => { for (const k in SHIP_ART) for (const f in SHIP_ART[k]) for (const l of ['hull', 'rig']) shipImg(k, +f, l); });
 function shipsDraw(g, vis, camX, camY, vw, vh) {
   if (!SHIPV.list.length) return;
   for (const s of SHIPV.list) {

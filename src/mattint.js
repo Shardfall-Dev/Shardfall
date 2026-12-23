@@ -78,10 +78,9 @@ function matIconUrl(r, spec) {
   if (MT.icons.size > 400) MT.icons.delete(MT.icons.keys().next().value); MT.icons.set(key, u); return u;
 }
 function mtLoadAtlas() {
-  if (MT.atlasLoading || typeof BAG_ICONS === 'undefined') return; MT.atlasLoading = true; const im = new Image();
+  if (MT.atlasLoading || typeof BAG_ICONS === 'undefined') return; MT.atlasLoading = true; const im = SF_ART.img(BAG_ICONS.src);
   im.onload = () => { MT.atlas = im; if (typeof renderEqWin === 'function' && SETTINGS.eqOpen) renderEqWin(true); if (typeof renderPanel === 'function' && typeof PANEL !== 'undefined' && PANEL) renderPanel(); };
-  im.src = BAG_ICONS.src;
 }
-if (!MT.off) mtLoadAtlas();
+if (!MT.off) SF_ART.whenQuiet(mtLoadAtlas);
 MT.rect = typeof BAG_ICONS !== "undefined" ? BAG_ICONS.rect.plate : null;   // (tests)
 globalThis.__MATTINT = { MT, spec: matTintSpec, pixels: matTintPixels, strip: matStrip, iconUrl: matIconUrl, bagIcon: (it, s) => bagIcon(it, s), sheet: h3Sheet };
