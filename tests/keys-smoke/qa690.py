@@ -10,13 +10,23 @@
 #   QA-16 Q is Next hostile and says where people are; Shift+E (and LB + right stick) picks the people near you; Q never does.
 #   QA-17 assigning to an occupied slot shows what it holds, says what was replaced and offers Undo.
 #   QA-18 the backpack search clears when the backpack closes; a narrowed view says so and has Show everything.
-# usage: python3 tests/keys-smoke/qa690.py Shardfall_vX.html [/path/to/chrome] [--shots DIR]
+# usage: python3 tests/keys-smoke/qa690.py [Shardfall_vX.html [/path/to/chrome]] [--shots DIR]
 import sys, os, json, re
+from pathlib import Path
 from playwright.sync_api import sync_playwright
 args = [a for a in sys.argv[1:] if not a.startswith('--')]
 shots = sys.argv[sys.argv.index('--shots') + 1] if '--shots' in sys.argv else None
 if shots and shots in args: args.remove(shots)
-f = os.path.abspath(args[0] if args else 'Shardfall_v0.321.html'); chrome = args[1] if len(args) > 1 else os.environ.get('CHROME', '/usr/bin/google-chrome')
+if args:
+    f = os.path.abspath(args[0])
+else:
+    # Match check-build.py's numeric version order, even when run outside the repo root.
+    root = Path(__file__).resolve().parents[2]
+    builds = [p for p in root.glob('Shardfall_v*.html') if re.fullmatch(r'Shardfall_v\d+(?:\.\d+)+\.html', p.name)]
+    if not builds:
+        sys.exit('No Shardfall build found. Pass the game HTML path explicitly.')
+    f = str(max(builds, key=lambda p: tuple(map(int, re.findall(r'\d+', p.name)))))
+chrome = args[1] if len(args) > 1 else os.environ.get('CHROME', '/usr/bin/google-chrome')
 fails, errs = [], []
 def check(ok, msg, got=None):
     print(('ok   ' if ok else 'FAIL ') + msg + ('' if ok or got is None else '  (got ' + json.dumps(got, default=str)[:400] + ')'))

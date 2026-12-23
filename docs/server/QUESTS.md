@@ -30,7 +30,7 @@ gateway and PostgreSQL).
 
 | TJ1 Timber for the Hearth | Edwin Hartwood, joiner | none | fell 3 logs (a hatchet on Accept if you hold none) | 12 gold |
 | FS1 A Line in the Water | Dunstan Reel, fishmonger | none | land 2 fish (a rod on Accept if you hold none) | 12 gold |
-| CF1 A Fire in the Wild | Wendel Crane, outfitter | none | light a campfire; make camp by it (4 kindling, a bedroll if none) | 15 gold |
+| CF1 A Fire in the Wild | Wendel Crane, outfitter | none | light a campfire; make camp by it (4 kindling, a bedroll if none); until the fire is lit the kindling always catches | 15 gold |
 | HD1 Out of Sight | Nell Cutter, dock fixer | none | hide successfully | 10 gold |
 | CR1 A Shepherd's Crook | Edwin Hartwood, joiner | after TJ1 | make a shepherd's crook at a bench (3 logs, a knife if none) | 12 gold |
 | CK1 Fish on the Fire | Dunstan Reel, fishmonger | after FS1 | cook a fish at a fire (2 fish, 2 kindling) | 10 gold |
@@ -62,6 +62,9 @@ The four starter lessons (Stage 4 of the tutorial queue) count what the server d
 is `deposit`) and `{ type: 'bandage', kind }` from `finishBandage` (game.js `finishFirstAid`). Their text teaches the rest: the bank is
 safe on death, shops buy low and sell high from a purse, you choose how far a lesson goes (the cap is 33), and a dead character walks
 as a ghost to a healer to be restored.
+
+The welcome carries `givers`: every quest giver's name and place, so the arrow and the quest windows can name one who is out of view.
+The king's audiences are kept with the quests under `COURT`, a key no quest has: `p[0]` counts them.
 
 Dena and Mara give work and nothing else: they keep a post of kind `quest` (`server/data/economy.json`, exported from
 `src/online.js` `onGiver`), and their counter view is the game's guild panel (`kind: 'quest'`, the character's `quests`, the

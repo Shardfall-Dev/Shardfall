@@ -81,6 +81,7 @@ test('creatures: a hound leaves a Greenhand be (and says so), goes for a veteran
   const hp = a.hp; ticks(w, 5);
   assert.notEqual(hound.target, a.nid, hound.state + ': ' + hound.why); assert.equal(a.hp, hp, 'never struck');
   assert.ok(ghNotes(out, a).some(p => p.ph === 'held' && p.msg === GH.LINES.held(hound.d.n)), 'the journal line');
+  ticks(w, 20); assert.equal(ghNotes(out, a).filter(p => p.ph === 'held' && p.msg === GH.LINES.held(hound.d.n)).length, 1, 'the same hound says it once, not every 8 s');
   // struck first: self-defence
   pop(w).hurt(hound, 1, a); hound.state = 'idle'; hound.target = 0;
   for (let i = 0; i < 200 && hound.target !== a.nid; i++) w.step();
@@ -105,6 +106,16 @@ test('death: a Greenhand keeps every belonging (no body) and its ghost is carrie
   // a veteran in the wild leaves a body
   const r = world(); const o2 = openPatch(6); pop(r.w).clear(); const v = join(r.w, 'Vet', o2.x + .5, o2.y + .5, GH.veteran()); r.w.step();
   (r.w as any).die(v, 'a hound'); assert.equal([...(r.w as any).remains.values()].filter((x: any) => x.owner === 'Vet').length, 1, 'full loot for everyone else');
+});
+
+test('death in a dungeon or on an upper floor: the ghost goes to the shrine nearest the way in, not to one near the pocket on the map', () => {
+  const near = (x: number, y: number) => T.shrines.reduce((b, s) => Math.hypot(s.x - x, s.y - y) < Math.hypot(b.x - x, b.y - y) ? s : b);
+  const boxes = [...RES.pockets.map(p => [p[0], p[1], p[0] + p[2], p[1] + p[2]]), [2100, 12, 2600, 120]];
+  const inBox = (x: number, y: number) => boxes.some(b => x >= b[0] && x < b[2] && y >= b[1] && y < b[3]);
+  for (const s of T.world.stairs) { const o = COL.surface(T.world.stairs, boxes, s[0] + .5, s[1] + .5); assert.ok(!inBox(o.x, o.y), 'every stair leads out'); assert.equal(!!o.stair, inBox(s[0], s[1])); }
+  const way = T.world.stairs.find(s => !inBox(s[0], s[1]) && inBox(s[2], s[3]) && RES.pockets.some(p => p[3] === 'bell1' && s[2] >= p[0] && s[2] < p[0] + p[2] && s[3] >= p[1] && s[3] < p[1] + p[2]))!;
+  const { w, a } = scene(); a.s.x = way[2]; a.s.y = way[3]; (w as any).place(a); (w as any).die(a, 'a drowned skeleton');
+  const want = near(way[0], way[1]); assert.ok(Math.hypot(want.x + .5 - a.s.x, want.y + .5 - a.s.y) <= 2.5, 'by the Sunken Bell’s own shrine: Abeerdoom');
 });
 
 test('loot: nobody else may loot a Greenhand\'s kill; a Greenhand waits two minutes for another\'s', () => {

@@ -168,10 +168,20 @@ export function unknownSteps(B: QuestBook): string[] {
   return out;
 }
 
+/* PL-09-01: Lord Scottish's audiences (abeerdoom.js abAudience). The first is a new Abeerdoom character's first errand, so it is kept
+   with the quests, under a key no quest has: p[0] counts them up to the last line that differs. The hours are the game's AB_COURT. */
+export const COURT = { ID: 'COURT', OPEN: 9, CLOSE: 18, MAX: 3 };
+export function audience(ch: any): { n: number; moved: boolean } {
+  const qs = questsOf(ch), was = qs[COURT.ID] ? qs[COURT.ID].p[0] : 0, n = Math.min(COURT.MAX, was + 1);
+  if (n !== was) qs[COURT.ID] = { s: 'done', p: [n] };
+  return { n, moved: n !== was };
+}
+
 /* a quest state read back from the database: only the build's quests, only the known shape (anything else is dropped) */
 export function cleanQuests(B: QuestBook | null, raw: unknown): Quests {
   const out: Quests = {}; if (!B || !raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
   for (const [id, v] of Object.entries(raw as Record<string, any>)) {
+    if (id === COURT.ID) { const n = v && Array.isArray(v.p) ? v.p[0] : 0; if (Number.isSafeInteger(n) && n > 0) out[id] = { s: 'done', p: [Math.min(COURT.MAX, n)] }; continue; }
     const d = B.byId.get(id); if (!d || !v || (v.s !== 'active' && v.s !== 'done')) continue;
     const p = d.steps.map((s, i) => s.need && Array.isArray(v.p) && Number.isSafeInteger(v.p[i]) ? Math.max(0, Math.min(s.need, v.p[i])) : 0);
     const q: QState = { s: v.s, p }; if (Number.isFinite(v.at)) q.at = v.at;
@@ -263,7 +273,7 @@ export function claim(SF: any, B: QuestBook, ch: any, id: string): QResult {
   if (!g.ok) { put(); return { ok: false, reason: 'Your pack is too full for the reward. Make room, then claim it.' }; }
   if (d.reward.gold) SF.EQ.payFound(ch, d.reward.gold);
   q.s = 'done'; q.p = q.p.slice(); delete q.own; delete q.more;
-  const what = d.reward.items.map(i => ' and ' + (i.qty > 1 ? i.qty + ' ' + SF.ITEMS[i.id].n.toLowerCase() + 's' : (/^[aeiou]/i.test(SF.ITEMS[i.id].n) ? 'an ' : 'a ') + SF.ITEMS[i.id].n.toLowerCase()));
+  const what = d.reward.items.map(i => ' and ' + (i.qty > 1 ? i.qty + ' ' + SF.ITEMS[i.id].n.toLowerCase() + 's' : (/s$/.test(SF.ITEMS[i.id].n) ? 'new ' : /^[aeiou]/i.test(SF.ITEMS[i.id].n) ? 'an ' : 'a ') + SF.ITEMS[i.id].n.toLowerCase()));
   return { ok: true, msg: `Quest complete: ${d.n}. +${d.reward.gold} gold${what.join('')}.`, given: L, taken, gold: d.reward.gold };
 }
 /* game.js gqMoreOk / gqMore: one top-up of practice iron, when every bar or strap is spent and no dagger came of it.

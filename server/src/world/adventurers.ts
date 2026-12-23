@@ -182,6 +182,7 @@ export interface AdvHost {
   died(fr: Fighter, by: Blow | null, gold: number, items: { id: string; qty: number; cond?: number }[]): string;   // its body's remains id
   /* MP-04-04e: the living market (market.ts) and D-03's purses (purses.ts) of its town, and the ground (items.ts remains) */
   loot(a: Adv, remainsId: string, want: (it: any) => boolean, kg: number): any[] | null;   // its own kill's remains: what it takes (off the ground, journalled), null when gone
+  heldKg?(a: Adv): number;                                  // what it holds as itself (npchold.ts): weight, never goods to sell
   sell(a: Adv, it: any): { n: number; gold: number } | null;   // to a keeper of its town, paid from the purse; null: no keeper will ever buy it
   prices(a: Adv, ids: string[]): Record<string, number>;     // mktTownPrices: the cheapest of its town's keepers with one on the shelf, else the list price
   purchase(a: Adv, id: string, qty: number, gold: number): { qty: number; cost: number } | null;   // mktAdvPurchase; null: no keeper in town deals in it
@@ -549,7 +550,7 @@ export class Adventurers {
     const R = this.regs(a); if (!R.length) return; const n = Math.min(...R.map(r => a.spare[r] || 0)); if (!(n > 0)) return;
     a.sup.reagent += n; for (const r of R) { a.spare[r] -= n; if (!a.spare[r]) delete a.spare[r]; }
   }
-  private packKg(a: Adv) { const SF = this.host.SF; let k = 0; for (const it of a.pack) k += ((SF.ITEMS[it.id] && SF.ITEMS[it.id].kg) || 0) * it.qty; return k; }
+  private packKg(a: Adv) { const SF = this.host.SF; let k = 0; for (const it of a.pack) k += ((SF.ITEMS[it.id] && SF.ITEMS[it.id].kg) || 0) * it.qty; return k + (this.host.heldKg ? this.host.heldKg(a) : 0); }
   /* the value of loot (shop prices): goods and gold beyond 80 in hand (advLootValue) */
   private worth(it: any) { return it.id === 'gold' ? it.qty : (this.host.SF.PRICES[it.id] || 0) * it.qty; }
   /* an item taken: gold to the purse, supplies to its supplies, the rest into the pack to sell */

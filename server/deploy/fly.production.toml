@@ -4,7 +4,7 @@
 app = "shardfall-realm"
 primary_region = "fra"          # Frankfurt; keep the Supabase project in the same region (eu-central-1)
 kill_signal = "SIGTERM"
-kill_timeout = "30s"            # the server saves everyone, then the world, and exits within 10 s; give it room
+kill_timeout = "30s"            # the server saves everyone, then the world; it force-exits after SHUTDOWN_GRACE_SECONDS (25 s), so keep this above it
 
 # no [build] section: deploy.sh passes `--dockerfile server/Dockerfile` and the repository root as the build context
 
@@ -21,6 +21,7 @@ kill_timeout = "30s"            # the server saves everyone, then the world, and
   HOST = "0.0.0.0"
   PORT = "8787"
   ONLINE_ONLY = "true"          # owner, 2026-12-16: from launch the public realm is the only way to play; its page offers no single-player game
+  WS_MAX_CONNECTIONS = "120"    # PL-04-07 admission cap: PROPOSED certified capacity for one performance-1x (150 clean on staging less 20 %); owner confirms before launch. Over it a login gets "The realm is full. Trying again…"
   TRUST_PROXY = "1"             # Fly's proxy: its appended X-Forwarded-For entry is the player's address. With CF_ORIGIN_SECRET set (Cloudflare in front) the server counts Cloudflare as a second hop by itself
   # everything else (PUBLIC_URL, DATABASE_URL, keys …) is a secret: server/deploy/secrets.example.env
 
@@ -33,7 +34,7 @@ kill_timeout = "30s"            # the server saves everyone, then the world, and
   [http_service.concurrency]
     type = "connections"
     soft_limit = 1500
-    hard_limit = 2000           # = WS_MAX_CONNECTIONS
+    hard_limit = 2000           # Fly proxy limit for every connection (page loads too); players are capped lower by WS_MAX_CONNECTIONS
   [[http_service.checks]]       # routing health: 503 while the tick is stalled or the realm is fenced
     grace_period = "60s"        # boot restores the world and catches up the time it was down
     interval = "15s"
@@ -44,3 +45,7 @@ kill_timeout = "30s"            # the server saves everyone, then the world, and
 [[vm]]
   size = "shared-cpu-1x"
   memory = "1gb"
+
+[[restart]]                     # PL-03-02: the stalled-tick watchdog (server/src/ops/watchdog.ts) exits non-zero; Fly starts the machine again
+  policy = "on-failure"
+  retries = 10

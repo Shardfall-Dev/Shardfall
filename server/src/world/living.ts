@@ -21,6 +21,7 @@
 import type { World, WorldRows, SnapCtx } from './world';
 import type { WorldStore, SaveRow, Fence } from './store';
 import { isFenced } from './store';
+import { dbJson } from '../db/json';
 import { groundSystem } from './ground';
 import { treasureSystem } from './treasure';
 import { resourcesSystem } from './gather';
@@ -28,6 +29,7 @@ import { pursesSystem } from './purses';
 import { marketSystem } from './market';   // MP-04-01
 import { merchantSystem } from './merchant';   // MP-04-01b
 import { raidsSystem } from './raids';   // MP-04-01c
+import { aftermathSystem } from './aftermath';
 import { adventurersSystem } from './adventurers';   // MP-04-04d
 import { guildsSystem } from './guilds';   // MP-08c
 import { bannerSystem } from './banner';   // BW-03
@@ -36,6 +38,7 @@ import { boardsSystem } from './boards';   // UOR-9b
 import { contractsSystem } from './contracts';   // SBX-4
 import { heraldSystem } from './herald';   // SBX-7
 import { escortsSystem } from './escort';
+import { wildCampsSystem } from './wildcamps';   // random camps
 import { houseClockSystem, houseDebtsSystem } from './housing';   // MP-08h-05   // UOR-1d: journeys kept across a restart
 import type { Ledger, Entry } from './ledger';
 import type { PopulationSave } from './creatures';
@@ -49,7 +52,14 @@ export interface WorldSystem {
   pulse?(dt: number): void;    // dt: simulation seconds since the last pulse
   snapshot(ctx?: SnapCtx): unknown;   // plain JSON, bounded (LIVING.maxRowBytes). ctx: whose write it is for (MP-02-03, the ground)
 }
+export const NPC_UNSURE = 'npc:unsure';   // held (holdGround) while the outcome of an NPC's write is unknown
 export const LIVING = { saveMs: 60_000, ownerCheckMs: 5_000, maxRowBytes: 2 * 1024 * 1024 };
+/* Systems whose row stands on its own (words, membership, clocks). When a realm's combined save is refused because of what is in
+   it, each of these is written by itself, so one row can hold back only itself. Everything else, and any system not named here,
+   holds creatures, goods or gold that pass from one system to another in memory: those rows are written together or not at all. */
+export const OWN_ROW = new Set(['boards', 'guilds', 'banner', 'contracts', 'herald', 'escorts', 'vendors', 'houseclock', 'housedebts']);
+/* the database refused what a row holds (SQLSTATE class 22 data, 23 constraint, 54 limits), as opposed to not answering */
+const refusedData = (e: unknown) => /^(22|23|54)/.test(String((e as { code?: unknown })?.code ?? ''));
 type Log = (level: 'info' | 'warn' | 'error' | 'fatal', msg: string, extra?: Record<string, unknown>) => void;
 interface RealmLife { realmId: string; epoch: number; away: number; systems: WorldSystem[]; last: Map<string, string>; pending: SaveRow[]; fresh: string[]; rejected: string[]; held: Set<string> }
 
@@ -80,7 +90,7 @@ export function populationSystem(world: World, realmId: string, note: (what: str
 }
 export const defaultSystems = (world: World, realmId: string, note?: (what: string, extra: Record<string, unknown>) => void, now?: () => number): WorldSystem[] =>
   /* MP-05-09f: the dug treasure chests before the ground (their open loot finds them) */
-  [coreSystem(world, realmId), populationSystem(world, realmId, note)].concat(world.chestsOn ? [treasureSystem(world, realmId, note)] : [], [groundSystem(world, realmId, now, note)], world.gatherOn ? [resourcesSystem(() => world.nodesOf(realmId), () => world.now, note)] : [], world.pursesOf(realmId) ? [pursesSystem(() => world.pursesOf(realmId), note)] : [], world.marketOf(realmId) ? [marketSystem(() => world.marketOf(realmId), () => world.shopPostsOf(realmId), note)] : [], world.folk.get(realmId)?.merchant ? [merchantSystem(() => world.folk.get(realmId)?.merchant || null, note)] : [], world.folk.get(realmId)?.merchant?.data.raid && world.combatOn ? [raidsSystem(() => world.raidsOf(realmId), note)] : [], world.advsOf(realmId) ? [adventurersSystem(() => world.advsOf(realmId), note)] : [], [guildsSystem(() => world.guildsOf(realmId), note), bannerSystem(() => world.bannerOf(realmId), note, g => world.guildsOf(realmId).byId.has(g))], world.boardsOn ? [boardsSystem(() => world.rules, () => world.boardsOf(realmId), note, () => world.wall())] : [], world.boardsOn && world.rules && world.rules.CONTRACT ? [contractsSystem({ book: () => world.contractsOf(realmId), restore: d => world.restoreContracts(realmId, d), freeze: d => world.freezeContracts(realmId, d), pulse: () => world.contractPulse(realmId) }, note)] : [], world.heraldOn ? [heraldSystem(() => world.heraldOf(realmId), () => world.folk.get(realmId)?.roadlife?.criers.map(c => c.town) ?? [], note)] : [], world.boardsOn ? [escortsSystem(() => world.rules, () => world.escorts, () => world.escortRows(realmId), realmId, () => world.wall(), note)] : [], [vendorsSystem({ book: () => world.vendorsOf(realmId), restore: d => world.restoreVendors(realmId, d), freeze: d => world.freezeVendors(realmId, d), pulse: () => world.vendorPulse(realmId) }, note), houseClockSystem(world, realmId), houseDebtsSystem(world, realmId)]);   // MP-08h-05: the houses' upkeep clock   // UOR-4a: player vendors   // UOR-9b: the notice boards   // BW-03: the banner war   // MP-08c: the guilds   // MP-04-04d: the wandering adventurers   // D-03: the shops' purses; MP-04-01: the living market; MP-04-01b: the travelling merchant
+  [coreSystem(world, realmId), populationSystem(world, realmId, note)].concat(world.chestsOn ? [treasureSystem(world, realmId, note)] : [], [groundSystem(world, realmId, now, note)], world.gatherOn ? [resourcesSystem(() => world.nodesOf(realmId), () => world.now, note)] : [], world.pursesOf(realmId) ? [pursesSystem(() => world.pursesOf(realmId), note)] : [], world.marketOf(realmId) ? [marketSystem(() => world.marketOf(realmId), () => world.shopPostsOf(realmId), note)] : [], world.folk.get(realmId)?.merchant ? [merchantSystem(() => world.folk.get(realmId)?.merchant || null, note)] : [], world.folk.get(realmId)?.merchant?.data.raid && world.combatOn ? [raidsSystem(() => world.raidsOf(realmId), note)] : [], world.aftermathOn ? [aftermathSystem(() => world.aftermathOf(realmId), note)] : [], world.advsOf(realmId) ? [adventurersSystem(() => world.advsOf(realmId), note)] : [], [guildsSystem(() => world.guildsOf(realmId), note), bannerSystem(() => world.bannerOf(realmId), note, g => world.guildsOf(realmId).byId.has(g))], world.boardsOn ? [boardsSystem(() => world.rules, () => world.boardsOf(realmId), note, () => world.wall())] : [], world.boardsOn && world.rules && world.rules.CONTRACT ? [contractsSystem({ book: () => world.contractsOf(realmId), restore: d => world.restoreContracts(realmId, d), freeze: d => world.freezeContracts(realmId, d), pulse: () => world.contractPulse(realmId) }, note)] : [], world.heraldOn ? [heraldSystem(() => world.heraldOf(realmId), () => world.folk.get(realmId)?.roadlife?.criers.map(c => c.town) ?? [], note)] : [], world.boardsOn ? [escortsSystem(() => world.rules, () => world.escorts, () => world.escortRows(realmId), realmId, () => world.wall(), note)] : [], [vendorsSystem({ book: () => world.vendorsOf(realmId), restore: d => world.restoreVendors(realmId, d), freeze: d => world.freezeVendors(realmId, d), pulse: () => world.vendorPulse(realmId) }, note), houseClockSystem(world, realmId), houseDebtsSystem(world, realmId), wildCampsSystem(() => world.wildCampsOf(realmId), note)]);   // MP-08h-05: the houses' upkeep clock   // UOR-4a: player vendors   // UOR-9b: the notice boards   // BW-03: the banner war   // MP-08c: the guilds   // MP-04-04d: the wandering adventurers   // D-03: the shops' purses; MP-04-01: the living market; MP-04-01b: the travelling merchant
 
 export class Living {
   readonly realms = new Map<string, RealmLife>();
@@ -119,7 +129,7 @@ export class Living {
           try { s.restore({ version: row.version, data: row.data }, away); continue; }
           catch (e) {
             this.stats.restoreErrors++; life.rejected.push(s.key);
-            life.pending.push({ key: s.key + '.rejected', version: row.version, json: JSON.stringify(row.data) });
+            life.pending.push({ key: s.key + '.rejected', version: row.version, json: dbJson(row.data) });
             this.log('error', 'a world system could not be restored; it starts fresh and its row is kept as ' + s.key + '.rejected', { realm: realmId, system: s.key, err: (e as Error).message });
           }
         }
@@ -150,7 +160,7 @@ export class Living {
   /* one system's snapshot as JSON; null if it failed or is over the row limit (the row in the database stays as it was) */
   private take(life: RealmLife, s: WorldSystem, ctx?: SnapCtx): string | null {
     const out: { json?: string } = {};
-    this.world.guard('snapshot:' + s.key, () => { out.json = JSON.stringify(s.snapshot(ctx)); });
+    this.world.guard('snapshot:' + s.key, () => { out.json = dbJson(s.snapshot(ctx)); });
     if (out.json === undefined) return null;
     if (Buffer.byteLength(out.json) > LIVING.maxRowBytes) { this.stats.skippedRows++; this.log('error', 'a world system snapshot is over the row limit and was not saved', { realm: life.realmId, system: s.key, bytes: Buffer.byteLength(out.json) }); return null; }
     return out.json;
@@ -175,7 +185,10 @@ export class Living {
         const at = this.now();
         let ok: boolean;
         try { ok = await this.store.save(life.realmId, life.epoch, rows, at, journal.concat(vjournal)); }
-        catch (e) { this.stats.saveErrors++; this.forget(life, mine); life.pending.unshift(...pend); if (this.ledger) { this.ledger.putBackGround(life.realmId, journal); this.ledger.putBackSys(life.realmId, 'vendors', vjournal); } this.log('error', 'saving a realm failed; it is tried again at the next save', { realm: life.realmId, err: (e as Error).message }); return; }
+        catch (e) {
+          this.stats.saveErrors++;
+          if (refusedData(e) && rows.length > 1) return this.saveApart(life, rows, new Set(pend), at, journal, vjournal, e as Error);
+          this.forget(life, mine); life.pending.unshift(...pend); if (this.ledger) { this.ledger.putBackGround(life.realmId, journal); this.ledger.putBackSys(life.realmId, 'vendors', vjournal); } this.log('error', 'saving a realm failed; it is tried again at the next save', { realm: life.realmId, err: (e as Error).message }); return; }
         if (!ok) { this.forget(life, mine); this.fence(life.realmId, 'world save refused'); return; }
         if (this.ledger) this.ledger.written(journal.length + vjournal.length);
         this.stats.saves++; this.stats.rowsSaved += rows.length; this.stats.lastSaveAt = at; for (const r of rows) this.stats.bytesSaved += Buffer.byteLength(r.json);
@@ -183,12 +196,36 @@ export class Living {
     }
     await Promise.all(waits);
   }
+  /* the combined save was refused for what a row holds: the same snapshots again, in parts (OWN_ROW). The id counter goes first,
+     alone: every other row may name ids it has handed out. The realm's last-saved moment is the goods and creatures' (they catch
+     up on the time away), so it moves only if they went in. A part that is refused is logged by name and tried again at the next
+     save, with its journal rows; the others are in. */
+  private async saveApart(life: RealmLife, rows: SaveRow[], pend: Set<SaveRow>, at: number, journal: Entry[], vjournal: Entry[], first: Error) {
+    const core = rows.filter(r => r.key === 'core'), own = rows.filter(r => pend.has(r) || OWN_ROW.has(r.key)), rest = rows.filter(r => !core.includes(r) && !own.includes(r));
+    const parts = [core, rest, ...own.map(r => [r])].filter(p => p.length), late: string[] = []; let stop = false, wroteG = !rest.length, wroteV = false;
+    for (const part of parts) {
+      const g = part === rest, v = part[0].key === 'vendors' && !pend.has(part[0]), j = g ? journal : v ? vjournal : [];
+      let ok = false, err: Error | null = null;
+      if (!stop) try { ok = await this.store.save(life.realmId, life.epoch, part, at, j, wroteG || g); if (!ok) { stop = true; this.fence(life.realmId, 'world save refused'); } } catch (e) { err = e as Error; if (part === core || !refusedData(e)) stop = true; }
+      if (ok) {
+        if (g) wroteG = true; if (v) wroteV = true;
+        if (this.ledger) this.ledger.written(j.length);
+        this.stats.rowsSaved += part.length; for (const r of part) this.stats.bytesSaved += Buffer.byteLength(r.json);
+        continue;
+      }
+      for (const r of part) { late.push(r.key); if (pend.has(r)) life.pending.push(r); else if (life.last.get(r.key) === r.json) life.last.delete(r.key); }
+      if (err) this.log('error', 'a part of the realm could not be saved; it is tried again at the next save', { realm: life.realmId, systems: part.map(r => r.key), err: err.message });
+    }
+    if (this.ledger) { if (!wroteG || !rest.length) this.ledger.putBackGround(life.realmId, journal); if (!wroteV) this.ledger.putBackSys(life.realmId, 'vendors', vjournal); }
+    this.log('warn', 'a realm was saved in parts', { realm: life.realmId, late, err: first.message });
+  }
   /* rule 7 (MP-02-02): the rows of these systems as they are this instant, to be written inside a character's item transaction
      (Characters.saveInventory). write() runs in that transaction under the realm's epoch and throws (FencedError) if this
      process has been replaced, so the items are not written either; done() and failed() report how the transaction ended.
      null: there is nothing to write with (no such realm, fenced, or a snapshot failed), and the caller saves the items alone. */
   capture(realmId: string, keys: string[], ctx?: SnapCtx): WorldRows | null {
     const life = this.realms.get(realmId); if (!life || this.stats.fenced) return null;
+    if (life.held.has(NPC_UNSURE) && keys.includes('ground')) return null;   // whether an NPC's move committed is not known yet: no ground is written over it (Gateway.npcWrite)
     if (keys.includes('ground') && !keys.includes('treasure')) keys = keys.concat('treasure');   // QA-024 (#506): the dug chests go with the ground (a dug map's chest, an opened one's loot: kind 'h')
     const systems = keys.map(k => life.systems.find(x => x.key === k)).filter((s): s is WorldSystem => !!s);
     if (!systems.length) return null;

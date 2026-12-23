@@ -31,7 +31,7 @@ function bdPanel() {
   } else if (M.trips && M.trips.length) {
     h += '<div class="sec">Travellers wanting an escort</div>' + (M.rest > 0 ? `<p class="note">The clerks have no one for you just now. Try again in ${Math.ceil(M.rest / 60)} min.</p>` : '');
     for (const t of M.trips) { const k = E.KINDS[t.kind]; h += `<div class="row"><span class="nm"><b>${esc(t.name)}</b>, ${esc(k ? k.n : 'traveller')}<br><small>to ${esc(t.toName)} · ${t.pay} gold · ${Math.round(t.secs / 60)} min allowed${t.isle ? ' · over the water' : ''}</small></span>${M.rest > 0 ? '' : btn('bdtake', 'Escort', { o: t.id }, 'ac')}</div>`; }
-    h += '<p class="note">One at a time. A traveller follows you on foot, loses nerve when anything hostile comes near, and can be cut down by beasts and brigands on the road. Brackenwold and Moonglen lie over water: the ferry and the boat carry them along with you. They give up if you outrun them or take too long.</p>';
+    h += '<p class="note">One at a time. A traveller follows you on foot, loses nerve when anything hostile comes near, and can be cut down by beasts and brigands on the road. Brackenwold and Moonglen lie over water: the ferry and the boat carry them along with you, a moongate does not. They give up if you outrun them or take too long.</p>';
   }
   if (M.contracts) h += bdContracts(M);   // SBX-4
   h += `<div class="sec">Notices at ${esc(M.townName)} (${M.posts.length})</div>`;

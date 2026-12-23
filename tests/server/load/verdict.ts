@@ -59,6 +59,17 @@ export function workload(samples: Sample[]) {
 
 export const pct = (a: number[], p: number) => { if (!a.length) return 0; const s = a.slice().sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
 const fin = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
+/* a window's ms a tick for each world system (GET /api/metrics tick.systems totals at both ends); a system first seen inside the window
+   counts from 0; command timings (names with ':') are left out as before */
+export function systemsOver(s0: Sample, s1: Sample, ticks: number): Record<string, number> {
+  const a: any = (s0 && s0.m.tick.systems) || {}, b: any = s1.m.tick.systems || {}, out: Record<string, number> = {};
+  for (const [k, v] of Object.entries<any>(b)) {
+    if (k.includes(':') || !fin(v && v.totalMs)) continue;
+    const ms = ticks > 0 ? (v.totalMs - (a[k] && fin(a[k].totalMs) ? a[k].totalMs : 0)) / ticks : 0;
+    out[k] = +Math.max(0, ms).toFixed(3);
+  }
+  return out;
+}
 export function tallyDelta(a: any, b: any) {
   const o: any = {}; for (const k of Object.keys(b)) { if (typeof b[k] === 'number') o[k] = b[k] - (a[k] || 0); else if (b[k] && typeof b[k] === 'object') { o[k] = {}; for (const kk of Object.keys(b[k])) { const d = b[k][kk] - ((a[k] || {})[kk] || 0); if (d) o[k][kk] = d; } } }
   return o;
@@ -86,9 +97,12 @@ export function judge(name: string, s0: Sample, s1: Sample, samples: Sample[], b
   if (gaps.length) { f(`INVALID: telemetry missing or not a number (${gaps.slice(0, 3).map(([i, k]) => `sample ${i}: ${k.join(', ')}`).join('; ')})`); return { name, invalid: true, bots: s1 && s1.bots, connectedAtEnd: s1 && s1.connected }; }
   const ticks = s1.m.tick.ticks - s0.m.tick.ticks, over = s1.m.tick.overruns - s0.m.tick.overruns, secs = (s1.at - s0.at) / 1000;
   const errs = (s1.health.errors || 0) - (s0.health.errors || 0);
-  const tickAvg = s1.m.tick.window.avg;
   const later = all.slice(1);   // s0's rolling window (the last 2 400 ticks) reaches back before this window began
   const p99s = later.map(s => s.m.tick.window.p99), avgs = later.map(s => s.m.tick.window.avg), cmdP99s = later.map(s => s.m.commands.window.p99);
+  /* PL-04 (12-23): each sample's tick figures are the server's rolling window, about the last 2 minutes. The window is judged over all of
+     its samples (their mean), plus its worst sample (below); the last sample alone is kept as lastAvgMs / lastP99Ms */
+  const mean = (xs: number[]) => +(xs.reduce((a, x) => a + x, 0) / xs.length).toFixed(3);
+  const tickAvg = avgs.length ? mean(avgs) : s1.m.tick.window.avg, tickP99 = p99s.length ? mean(p99s) : s1.m.tick.window.p99;
   const cmdP99 = s1.m.commands.window.p99, save = all.reduce((a, s) => ({ depth: Math.max(a.depth, s.m.saveQueue.depth), age: Math.max(a.age, s.m.saveQueue.oldestAgeMs) }), { depth: 0, age: 0 });
   const failed = s1.m.saveQueue.failed - s0.m.saveQueue.failed, slow = s1.m.net.slowConsumers - s0.m.net.slowConsumers, dbErrs = s1.m.db.errors - s0.m.db.errors;
   const rt0 = (s0.m.realtime && s0.m.realtime.counters) || null, rt1 = (s1.m.realtime && s1.m.realtime.counters) || null;
@@ -101,9 +115,13 @@ export function judge(name: string, s0: Sample, s1: Sample, samples: Sample[], b
   const out: any = {
     drops: { n: d.drops || 0, cameBack: d.dropReconnects || 0 },
     name, bots: s1.bots, connectedAtEnd: s1.connected, steadyAtEnd: s1.steady || null, seconds: +secs.toFixed(1), ticks, ticksPerSecond: secs > 0 ? +(ticks / secs).toFixed(2) : null,
-    tick: { avgMs: tickAvg, p95Ms: s1.m.tick.window.p95, p99Ms: s1.m.tick.window.p99, maxMs: s1.m.tick.window.max, worstSampleP99Ms: p99s.length ? Math.max(...p99s) : s1.m.tick.window.p99,
+    tick: { avgMs: tickAvg, p95Ms: s1.m.tick.window.p95, p99Ms: tickP99, maxMs: Math.max(...all.slice(all.length > 1 ? 1 : 0).map(s => s.m.tick.window.max)), worstSampleP99Ms: p99s.length ? Math.max(...p99s) : s1.m.tick.window.p99,
+      lastAvgMs: s1.m.tick.window.avg, lastP99Ms: s1.m.tick.window.p99, samples: p99s.length, samplesOverP99: p99s.filter(x => x > L.p99Ms).length,
       worstSampleAvgMs: avgs.length ? Math.max(...avgs) : tickAvg, overruns: over, overrunShare: +(ticks > 0 ? over / ticks : 0).toFixed(4), lateness: s1.m.tick.lateness },
-    systemsMsPerTick: Object.fromEntries(Object.entries(s1.m.tick.systems || {}).filter(([k]) => !k.includes(':')).map(([k, v]: any) => [k, v.msPerTick])),
+    /* each system's ms a tick over this window (its totals at the window's end less those at its start, over the window's ticks), so they
+       sit beside tick.avgMs; before 2026-12-19 this was msPerTick, the average since the server started (login ramp and idle time in it),
+       which made a steady 200-player tick look ~20 % larger than its systems ("time outside the systems") */
+    systemsMsPerTick: systemsOver(s0, s1, ticks),
     commands: { p50Ms: s1.m.commands.window.p50, p99Ms: cmdP99, worstSampleP99Ms: cmdP99s.length ? Math.max(...cmdP99s) : cmdP99, maxMs: s1.m.commands.window.max, handled: cmdsHandled(s1) - cmdsHandled(s0), rejects: s1.m.commands.rejects },
     saveQueue: { maxDepth: save.depth, maxOldestAgeMs: save.age, completed: (s1.m.saveQueue.completed || 0) - (s0.m.saveQueue.completed || 0), failed, runP99Ms: s1.m.saveQueue.runMs && s1.m.saveQueue.runMs.p99 },
     ack,
@@ -141,10 +159,10 @@ export function judge(name: string, s0: Sample, s1: Sample, samples: Sample[], b
   if (dbErrs > L.dbErrors) f(`${dbErrs} database errors (> ${L.dbErrors})`);
   if (slow) f(`${slow} connections closed as slow consumers`);
   /* the end of the window cannot clear a breach in the middle of it (LV01): every sample after the first is judged */
-  if (tickAvg > L.avgMs) f(`tick avg ${tickAvg} ms > ${L.avgMs} ms`);
-  else if (out.tick.worstSampleAvgMs > L.avgMs) f(`tick avg reached ${out.tick.worstSampleAvgMs} ms in the window (> ${L.avgMs} ms)`);
-  if (out.tick.p99Ms > L.p99Ms) f(`tick p99 ${out.tick.p99Ms} ms > ${L.p99Ms} ms`);
-  else if (out.tick.worstSampleP99Ms > L.p99Ms) f(`tick p99 reached ${out.tick.worstSampleP99Ms} ms in the window (> ${L.p99Ms} ms)`);
+  if (tickAvg > L.avgMs) f(`tick avg ${tickAvg} ms > ${L.avgMs} ms over the window`);   // the mean of every sample, and the worst stretch on its own
+  if (out.tick.worstSampleAvgMs > L.avgMs) f(`tick avg reached ${out.tick.worstSampleAvgMs} ms in the window (> ${L.avgMs} ms)`);
+  if (out.tick.p99Ms > L.p99Ms) f(`tick p99 ${out.tick.p99Ms} ms > ${L.p99Ms} ms over the window`);
+  if (out.tick.worstSampleP99Ms > L.p99Ms) f(`tick p99 reached ${out.tick.worstSampleP99Ms} ms in the window (> ${L.p99Ms} ms; ${out.tick.samplesOverP99} of ${out.tick.samples} samples over)`);
   if (out.tick.overrunShare > L.overrunShare) f(`${over} of ${ticks} ticks over budget (${(out.tick.overrunShare * 100).toFixed(2)} %)`);
   if (cmdP99 > L.cmdP99Ms) f(`command p99 ${cmdP99} ms > ${L.cmdP99Ms} ms`);
   else if (out.commands.worstSampleP99Ms > L.cmdP99Ms) f(`command p99 reached ${out.commands.worstSampleP99Ms} ms in the window (> ${L.cmdP99Ms} ms)`);

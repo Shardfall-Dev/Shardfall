@@ -165,3 +165,19 @@ test('closes: a line cut with no frame (1006) that the bots recover from does no
   has(run(s, played(0), { ...played(50), closed: 5, closedServer: 2, drops: 3, dropReconnects: 3 }).fails, /2 bots were disconnected by the server/);
   has(run(s, played(0), { ...played(50), closed: 3 }).fails, /3 bots were disconnected by the server/);   // an older tally has no split: every close counts
 });
+
+/* 2026-12-19 (200-player send cost): a window's per-system ms a tick are measured over that window, beside tick.avgMs. Before, they were
+   msPerTick, the average since the server started (login ramp, idle time), so a steady tick looked larger than its systems. */
+test('systems ms a tick are measured over the window, not since the server started', () => {
+  const at = (t: number, send: number, move: number) => { const s = mk(t); (s.m.tick as any).systems = { send: { totalMs: send, msPerTick: 0.1 }, move: { totalMs: move, msPerTick: 0.1 }, 'cmd:say': { totalMs: 99 } }; return s; };
+  const a = at(0, 1000, 500), b = at(60000, 1000 + 1200 * 5, 500), c = at(120000, 1000 + 2400 * 5, 500 + 2400);
+  const { out } = run([a, b, c]);
+  assert.deepEqual(out.systemsMsPerTick, { send: 5, move: 1 });   // 2 400 ticks: (13 000 − 1 000) / 2 400 and (2 900 − 500) / 2 400; command timings left out
+});
+
+test('PL-04: the window is judged on every sample, not on its last two minutes; the last stays on record', () => {
+  const { fails, out } = run([mk(0), mk(60000, { avg: 20, p99: 50 }), mk(120000, { avg: 20, p99: 50 }), mk(180000, { avg: 10, p99: 20 })]);
+  assert.equal(out.tick.avgMs, 16.667); assert.equal(out.tick.lastAvgMs, 10); assert.equal(out.tick.p99Ms, 40); assert.equal(out.tick.lastP99Ms, 20);
+  assert.equal(out.tick.samplesOverP99, 2); assert.equal(out.tick.samples, 3);
+  has(fails, /tick avg 16.667 ms > 15 ms over the window/); has(fails, /tick p99 reached 50 ms in the window .*2 of 3 samples over/);
+});

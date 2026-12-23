@@ -73,7 +73,7 @@ const B = { PAGES: 12, PAGE_CHARS: 400, PAGE_LINES: 14, TITLE: 40, AUTHOR: 30 };
 SF.ITEMS.book = { id: 'book', n: 'Book', kg: .5, cat: 'magic', trade: true, icon: 'journal' };   // icon: the strapped book tile (no new art)
 SF.PRICES.book = 35;
 // eslint-disable-next-line no-control-regex
-const BAD = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿]/g;
+const BAD = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿\ud800-\udfff]/gu;
 /* the one text cleaner: control and bidirectional characters out, no more than PAGE_LINES lines, no more than PAGE_CHARS characters,
    lines trimmed, blank lines in a row folded into one; a title is one line (max chars) */
 B.clean = (s, max, lines) => {

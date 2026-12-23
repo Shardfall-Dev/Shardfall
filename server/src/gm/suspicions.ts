@@ -13,6 +13,7 @@ import { audit } from '../auth/sessions';
 import { fail } from '../auth/guard';
 import type { GmPermission } from './roles';
 import { SuspicionWatch, SIGNALS, LABEL, type Flag } from './watch';
+import { dbJson } from '../db/json';
 
 /* the watch, writing each flag as one row (never in a game transaction: a failed write is logged and counted, nothing waits) */
 export function createWatch(cfg: Config, db: Db, log: FastifyBaseLogger): SuspicionWatch {
@@ -20,7 +21,7 @@ export function createWatch(cfg: Config, db: Db, log: FastifyBaseLogger): Suspic
     log.warn({ signal: f.signal, severity: f.severity, account: f.accountId, character: f.characterId, value: f.value, limit: f.limit, minutes: f.minutes }, 'suspicious activity');
     db.query(`insert into game.suspicious_activity (at, signal, severity, account_id, character_id, subject, value, "limit", minutes, detail)
       values (to_timestamp($1::double precision / 1000), $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-    [f.at, f.signal, f.severity, f.accountId, f.characterId, f.subject.slice(0, 80), f.value, f.limit, f.minutes, JSON.stringify(f.detail)])
+    [f.at, f.signal, f.severity, f.accountId, f.characterId, f.subject.slice(0, 80), f.value, f.limit, f.minutes, dbJson(f.detail)])
       .catch(e => { w.stats.sinkErrors++; log.error({ err: (e as Error).message, signal: f.signal }, 'writing a suspicious-activity flag failed'); });
   }, cfg.suspicion.addrSecret);
   if (cfg.env === 'production' && !cfg.suspicion.secret) log.warn('SUSPICION_THRESHOLDS is not set: the suspicious-activity log runs on the public development limits; set the secret');

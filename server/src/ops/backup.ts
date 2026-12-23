@@ -38,7 +38,8 @@ import { migrate, migrationFiles } from '../db/migrate';
 import { heldGold, journalGold } from '../world/ledger';
 
 export const BACKUP = {
-  format: 'shardfall-backup/1',
+  format: 'shardfall-backup/2',
+  reads: ['shardfall-backup/1', 'shardfall-backup/2'],   // /1: one digest over all of a table's rows at once (see fingerprint)
   schemas: ['game', 'game_meta'],
   noData: ['game.sessions', 'game.auth_flows'],   // never in a backup (see the header)
   dumpFile: 'game.dump', manifestFile: 'manifest.json',
@@ -71,7 +72,7 @@ export function sslFrom(mode: string | undefined, url: string): Ssl {
 async function connect(t: Target): Promise<pg.Client> {
   const c = new pg.Client({ connectionString: t.url, ssl: t.ssl || undefined, application_name: 'shardfall-backup' });
   c.on('error', () => { /* the failing query reports it */ });
-  await c.connect(); await c.query(`set timezone = 'UTC'`); return c;
+  await c.connect(); await c.query(`set timezone = 'UTC'`); await c.query('set statement_timeout = 0'); return c;   // reading every row takes minutes on a big realm; Supabase stops a statement after two by default
 }
 
 /* the client tools' environment: the connection without the password on any command line */
@@ -139,18 +140,28 @@ async function toolMajor(name: 'pg_dump' | 'pg_restore') {
 
 const qi = (s: string) => '"' + s.replace(/"/g, '""') + '"';
 
+/* A table's digest. /2: the MD5 of each row's text, gathered into 4,096 groups by its first three digits; each group's MD5s in order
+   are hashed, then the groups' hashes. /1 joined the text of every row into one value, and PostgreSQL holds at most 1 GB in one
+   value: the economy journal passes that at about 2.4 million rows (four days of 1,000 players), and every backup after it failed
+   (PL-07-01). /1 is kept to check the backups already taken. */
+export const digestSql = (from: string, format: string) => format === 'shardfall-backup/1'
+  ? `select count(*)::bigint as n, md5(coalesce(string_agg(x.r, E'\\n' order by x.r collate "C"), '')) as h from (select t::text as r from ${from} t) x`
+  : `select coalesce(sum(g.n), 0)::bigint as n, md5(coalesce(string_agg(g.h, '' order by g.k collate "C"), '')) as h
+      from (select left(x.m, 3) as k, count(*) as n, md5(string_agg(x.m, '' order by x.m collate "C")) as h
+        from (select md5(t::text) as m from ${from} t) x group by 1) g`;
+
 /* The data's fingerprint, read inside the caller's transaction (one snapshot). Every table of the backed-up schemas: rows and
-   the MD5 of its rows' text in a fixed order (collation "C", UTC), so any changed, missing or extra row shows; sequences;
-   applied migrations; and each realm's economy (ledger.ts's own queries: the journal's supply against the gold held). */
-export async function fingerprint(c: pg.ClientBase): Promise<Fingerprint> {
+   a digest of its rows' text in a fixed order (digestSql: collation "C", UTC), so any changed, missing or extra row shows;
+   sequences; applied migrations; and each realm's economy (ledger.ts's own queries: the journal's supply against the gold
+   held). format: the backup's own, so an older backup is compared the way it was written. */
+export async function fingerprint(c: pg.ClientBase, format = BACKUP.format): Promise<Fingerprint> {
   const tables: Fingerprint['tables'] = {};
   const list = (await c.query(`select n.nspname as s, c.relname as t from pg_class c join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = any($1) and c.relkind in ('r', 'p') order by 1, 2`, [BACKUP.schemas])).rows;
   for (const { s, t } of list) {
     const name = `${s}.${t}`;
     if (BACKUP.noData.includes(name)) { tables[name] = { rows: Number((await c.query(`select count(*)::bigint as n from ${qi(s)}.${qi(t)}`)).rows[0].n), md5: null }; continue; }
-    const r = (await c.query(`select count(*)::bigint as n, md5(coalesce(string_agg(x.r, E'\\n' order by x.r collate "C"), '')) as h
-      from (select t::text as r from ${qi(s)}.${qi(t)} t) x`)).rows[0];
+    const r = (await c.query(digestSql(`${qi(s)}.${qi(t)}`, format))).rows[0];
     tables[name] = { rows: Number(r.n), md5: r.h };
   }
   const sequences: Fingerprint['sequences'] = {};
@@ -244,7 +255,7 @@ export async function verify(dir: string): Promise<Manifest> {
   const mf = path.join(dir, BACKUP.manifestFile);
   if (!fs.existsSync(mf)) throw new Error(`${dir}: no ${BACKUP.manifestFile} (an unfinished or foreign backup)`);
   const m = JSON.parse(fs.readFileSync(mf, 'utf8')) as Manifest;
-  if (m.format !== BACKUP.format) throw new Error(`${dir}: format ${m.format}, this tool reads ${BACKUP.format}`);
+  if (!BACKUP.reads.includes(m.format)) throw new Error(`${dir}: format ${m.format}, this tool reads ${BACKUP.reads.join(' and ')}`);
   if (path.basename(m.file) !== m.file) throw new Error(`${dir}: the manifest names a file outside the folder`);
   const file = path.join(dir, m.file);
   if (!fs.existsSync(file)) throw new Error(`${dir}: ${m.file} is missing`);
@@ -270,7 +281,7 @@ export async function restore(dir: string, dst: Target, log: (s: string) => void
     log(`restoring ${m.createdAt} (${m.bytes} bytes) in one transaction`);
     await restoreScript(path.join(dir, m.file), dst);
     await c.query('begin isolation level repeatable read read only');
-    const got = await fingerprint(c); await c.query('commit');
+    const got = await fingerprint(c, m.format); await c.query('commit');
     const diffs = compare(m.fingerprint, got);
     if (diffs.length) { log(`restored data differs from the backup in ${diffs.length} places; not migrated`); return { manifest: m, diffs, migrated: [], tookMs: Date.now() - t0 }; }
     const r = await migrate(c, s => log(s));

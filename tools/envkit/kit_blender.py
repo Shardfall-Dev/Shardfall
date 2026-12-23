@@ -3187,7 +3187,10 @@ def kit_furniture_v1():
         for wood in FW_WOODS: K[f'fw_{piece}_{wood}'] = ((lambda fn=fn, wood=wood: fn(wood)), W, H, ax, ay, 'prop')
     return K
 
-EXTRA_KITS = {'bell-v1': kit_bell_v1, 'hollowdeep-v1': kit_hollowdeep_v1, 'keep-v1': kit_keep_v1, 'crypt-v1': kit_crypt_v1, 'tithe-v1': kit_tithe_v1, 'inn-v1': kit_inn_v1, 'storey-v1': kit_storey_v1, 'furniture-v1': kit_furniture_v1}
+def kit_camp_v1():
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import camp_kit; return camp_kit.kit(globals())
+
+EXTRA_KITS = {'camp-v1': kit_camp_v1, 'bell-v1': kit_bell_v1, 'hollowdeep-v1': kit_hollowdeep_v1, 'keep-v1': kit_keep_v1, 'crypt-v1': kit_crypt_v1, 'tithe-v1': kit_tithe_v1, 'inn-v1': kit_inn_v1, 'storey-v1': kit_storey_v1, 'furniture-v1': kit_furniture_v1}
 
 # ---------------------------------------------------------------- the kit
 # id: (builder, canvas W, H at 1x, anchor x, y at 1x, kind)    kind: wall (no outline, no ground shadow) | prop | tree | hang (outlined, no ground shadow)

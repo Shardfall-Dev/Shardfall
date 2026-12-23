@@ -21,6 +21,7 @@ import type { Tx, Db } from '../db/pool';
 import { writeTx } from '../db/pool';
 import { assertOwner, type Fence } from './store';
 import { insertEntries, type Entry } from './ledger';
+import { dbJson } from '../db/json';
 
 export interface HousingMask { W: number; H: number; mask: Uint8Array; count: Record<string, number>; spots: number }
 
@@ -185,11 +186,11 @@ export function thingFromRow(r: any): { sid: string; house: string; thing: House
   if (st === 'in') thing.box = r.container; if (st === 'secure') thing.acc = r.access;
   return { sid: r.id, house: r.house_id, thing };
 }
-const itemArgs = (w: HouseItemWrite) => { const r = w.row!; return [w.sid, w.house, w.realmId, r.def, r.qty, JSON.stringify(r.props || {}), r.st === 'down' ? 'down' : 'secure', r.st === 'in' ? r.box : null, r.st === 'secure' ? r.acc : null, r.st === 'in' ? null : r.x, r.st === 'in' ? null : r.y]; };
+const itemArgs = (w: HouseItemWrite) => { const r = w.row!; return [w.sid, w.house, w.realmId, r.def, r.qty, dbJson(r.props || {}), r.st === 'down' ? 'down' : 'secure', r.st === 'in' ? r.box : null, r.st === 'secure' ? r.acc : null, r.st === 'in' ? null : r.x, r.st === 'in' ? null : r.y]; };
 /* MP-08h-03: a fresh lock for a house, from the operating system's randomness (a key id is never guessed from the world's dice) */
 export function newHouseKeyId() { return LOCKS.newKeyId(() => crypto.randomInt(36) / 36); }
 /* what a house's row keeps of its lists and lock */
-const listsRow = (h: House) => JSON.stringify(h.lists);
+const listsRow = (h: House) => dbJson(h.lists);
 const flagsRow = (h: House) => JSON.stringify({ keyId: h.flags.keyId, open: h.flags.open });
 /* MP-08h-05: the upkeep clocks and purse as the row keeps them (shared/housing.js fresh / pass; debt: the weeks paid from an absent
    owner's bank, taken from it when the owner next comes into the world) */

@@ -27,7 +27,7 @@ export interface HeraldBook { seq: number; ads: Advert[]; gap: Map<string, numbe
 export const create = (): HeraldBook => ({ seq: 0, ads: [], gap: new Map() });
 
 /* ---------- the words ---------- */
-const BAD_CHARS = /[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿]/g;
+const BAD_CHARS = /[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿\ud800-\udfff]/gu;
 /* what the crier is given: control and bidirectional characters out, one line, the quotation marks softened (the line is put in
    quotation marks by the crier), cut to textMax */
 export function clean(s: unknown): string {

@@ -204,7 +204,8 @@ function ccStepHtml() {
 }
 function ccKitText(k) {
   const L = Object.values(k.wear).map(id => SF.ITEMS[id] ? SF.itemName({ id }) : id);
-  for (const [id, q] of k.pack) L.push((SF.ITEMS[id].stack && q > 1 ? q + ' ' : '') + SF.itemName({ id, qty: q }) + (id === 'spellbook' ? ` (${k.spells.length} spells)` : ''));
+  const pack = new Map(); for (const [id, q] of k.pack) pack.set(id, (pack.get(id) || 0) + q);   // one line a thing: a healer who also tends animals has two lots of bandages
+  for (const [id, q] of pack) L.push((q > 1 ? q + ' ' : '') + SF.itemName({ id, qty: q, spells: id === 'spellbook' ? k.spells : undefined }));
   return L.map(esc).join(', ');
 }
 function ccGuideHtml() {

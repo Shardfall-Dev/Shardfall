@@ -56,12 +56,14 @@ import GH = require('../../../shared/greenhand');   // the Greenhand standing (d
 import { originAllowed, requestOrigin } from '../auth/guard';
 import { sanctionText, type Sessions, type Sanction } from '../auth/sessions';
 import type { Characters } from '../characters/service';
-import { COMMAND_UNDONE, UndoFailed, cleanWorkOrders, MOVES_TEXT, type World, type Actor, type SnapCtx, type HouseFall } from '../world/world';
+import { COMMAND_UNDONE, UndoFailed, cleanWorkOrders, MOVES_TEXT, type World, type Actor, type SnapCtx, type WorldRows, type HouseFall } from '../world/world';
 import { rowsOf, ITEMS, stamp, allItems, shownProps } from '../world/items';
 import { applyCmd, journalOf, type GmCmd } from '../gm/commands';
 import type { Tx } from '../db/pool';
 import type { CraftCmd } from '../world/craft';
-import type { Living } from '../world/living';
+import { NPC_UNSURE, type Living } from '../world/living';
+import { assertFree, type NpcCustody, type Receipt } from '../world/custody';
+import type { Pending } from '../world/npchold';
 import { isFenced, type Fence } from '../world/store';
 import type { Ledger, Entry as JournalEntry } from '../world/ledger';
 import MV = require('../../../shared/movement');
@@ -84,7 +86,7 @@ import { addrPrefix } from '../ops/addr';   // IPv6 by its /64 (anticheat audit 
 
 interface Conn {
   id: number; socket: WebSocket; sessionId: string; sessionToken: string; accountId: string; characterId: string | null; realmId: string | null; joining: string | null;
-  seq: number; alive: boolean; tokens: number; lastRefill: number; violations: number; outbox: string[]; outboxBytes: number; closed: boolean; noGrace: boolean; leaving?: boolean; log: any; resyncAt?: number; resyncWait?: ReturnType<typeof setTimeout> | null;
+  seq: number; alive: boolean; tokens: number; lastRefill: number; violations: number; outbox: string[]; outboxBytes: number; urgent: boolean; ps: { p: { tick: number; you: unknown; moves: unknown[] }; seq: number; id?: string; texts: string[] | null } | null; closed: boolean; noGrace: boolean; leaving?: boolean; log: any; resyncAt?: number; resyncWait?: ReturnType<typeof setTimeout> | null;
   openedAt: number; bytesIn: number; bytesOut: number; msgsOut: number;   // traffic of this connection, for the health metrics
   ip: string; helloTimer: NodeJS.Timeout | null;                            // admission (MP-01-03)
 }
@@ -109,10 +111,32 @@ const BUCKET = 40, REFILL_PER_S = 20, MAX_OUTBOX_BYTES = 1 << 20, MAX_BUFFERED =
    of a body that moved (World.moveRow), are turned into text once a tick instead of once per viewer. The result is exactly
    P.encode's text (tests/server/unit/crowd.test.ts). Rows are not changed after they are made, so the cache is safe. */
 const rowText = new WeakMap<object, string>();
-export function encodeState(payload: { moves?: unknown[] } & Record<string, unknown>, opts: { id?: string; seq?: number }): string {
+/* the texts the interest scan made with these very rows (World, MOVES_TEXT), or null */
+const scanTexts = (moves: unknown): string[] | null => moves === MOVES_TEXT.moves && MOVES_TEXT.text !== null && MOVES_TEXT.text.length === (moves as unknown[]).length ? MOVES_TEXT.text : null;
+/* a text message's frame head as ws writes it (RFC 6455: final, text, unmasked), one character a byte; n: the text's bytes */
+export function frameHead(n: number): string {
+  if (n < 126) return String.fromCharCode(0x81, n);
+  if (n < 65536) return String.fromCharCode(0x81, 126, n >> 8, n & 255);
+  return String.fromCharCode(0x81, 127, 0, 0, 0, 0, Math.floor(n / 16777216) & 255, (n >> 16) & 255, (n >> 8) & 255, n & 255);
+}
+/* which bodies have a row in moves: marked by nid in an array kept from call to call (tick cost, 2026-12-23: a set made for every held
+   state was most of the merging). The answer is good until the next call. A nid too large for the array (or not one) is kept in a set */
+const MARK_MAX = 1 << 21; let markAt = new Int32Array(4096), markGen = 0;
+function marks(moves: number[][]): (nid: number) => boolean {
+  if (++markGen >= 0x7fffffff) { markAt.fill(0); markGen = 1; }
+  let far: Set<number> | null = null;
+  for (let i = 0; i < moves.length; i++) {
+    const n = moves[i][0]; if (!(n >= 0 && n < MARK_MAX)) { (far || (far = new Set())).add(n); continue; }
+    if (n >= markAt.length) { const a = new Int32Array(Math.min(MARK_MAX, Math.max(n + 1, markAt.length * 2))); a.set(markAt); markAt = a; }
+    markAt[n] = markGen;
+  }
+  const at = markAt, gen = markGen; return n => at[n] === gen || (far !== null && far.has(n));
+}
+/* texts: the rows of moves as text, one each, when the caller has them (a state held back: Gateway.send) */
+export function encodeState(payload: { moves?: unknown[] } & Record<string, unknown>, opts: { id?: string; seq?: number }, texts: string[] | null = scanTexts(payload.moves)): string {
   const { moves, ...rest } = payload; if (!Array.isArray(moves)) return P.encode('state', payload, opts);
   let rows = '';
-  if (moves === MOVES_TEXT.moves && moves.length === MOVES_TEXT.n) rows = MOVES_TEXT.text;   // the interest scan joined them already (World, MOVES_TEXT)
+  if (texts !== null && texts.length === moves.length) rows = texts.join(',');
   else for (let i = 0; i < moves.length; i++) { const r = moves[i] as object; let t = rowText.get(r); if (t === undefined) { t = JSON.stringify(r); rowText.set(r, t); } rows += (i ? ',' : '') + t; }
   const head = JSON.stringify(rest);   // moves goes last, where the world puts it: { tick, you, moves }
   let text = '{"v":' + P.PROTOCOL_VERSION + ',"type":"state","p":' + head.slice(0, -1) + (head.length > 2 ? ',' : '') + '"moves":[' + rows + ']}';
@@ -125,6 +149,16 @@ export const HOUSE_PASS = { everyMs: 3_600_000, firstMs: 60_000 };   // MP-08h-0
 export const VALUE = { maxWaiting: 8, rememberIds: 64, rememberMs: 10 * 60_000, retryMs: 1000, retryMaxMs: 15_000,
   retryKeyMin: 16 };   // a request id this long (a UUID, a random token) is a retry key, remembered across reconnects; shorter ids are per-connection labels
 const SAVING = 'The server is still saving your last change. Try again in a moment.';
+/* tick cost at 200 players (2026-12-19): nearly all of the send is the kernel's one socket write per connection per tick (CPU profile:
+   writev ~88 %, ws framing and encoding a few %), so only fewer writes make it cheaper. With busyAt or more connections open, a
+   connection whose queue holds nothing but 'state' (bodies moving, its own place) is written every second tick, half of them on even
+   ticks and half on odd (by connection id), its two states going out as one (Gateway.send: the newer self and tick, the newer row of
+   every body that moved in either; staging 2026-12-19 showed two states in one write saved nothing, the bytes are the cost); anything
+   else queued (a hit, a word, an enter or leave, a reply) is written that same tick with the states before it, and messages sent at
+   once (replies, welcome, kicks) go at once as before. Seq stays one per message sent, in order; a body's last place is never lost,
+   at most one tick late; the client places moves by their server tick (src/online.js owStamp), so movement drawn 120 ms behind
+   stays smooth. Below busyAt every connection is written every tick, as before. */
+export const SEND_PACE = { busyAt: 100 };
 type Outcome = 'queued' | 'pending' | 'saved' | 'unsaved';
 interface Link { a: Actor; b: Actor; refused?: boolean }   // refused: MP-08h-06, the database refused a house in it and the world put the trade back   // MP-06-02: the two traders of a completed trade, until it is in the database
 interface ValueState { busy: boolean; waiting: Array<() => void>; failed: boolean; awaiting: { id?: string; what: string }[]; seen: Map<string, { o: Outcome; what: string; at: number }> }
@@ -134,6 +168,8 @@ export class Gateway implements PageWorld, GuideWorld {
   private conns = new Set<Conn>();
   private presence = new Map<string, Entry>();
   private nextId = 1;
+  private paceHeld = 0;   // SEND_PACE: connection writes put off to the next tick
+  private paceMerged = 0;   // SEND_PACE: states that took the place of the one held back
   private heartbeat: NodeJS.Timeout | null = null;
   private sessionCheck: NodeJS.Timeout | null = null;
   private saver: NodeJS.Timeout | null = null;
@@ -345,6 +381,40 @@ export class Gateway implements PageWorld, GuideWorld {
       this.world.houseFallWritten(f, ctx.mark ?? 0); this.houseFalls.delete(f.id);
     });
   }
+  /* what the realm's NPCs took from bodies and dropped at their deaths (world/npchold.ts), all of it in one transaction with the
+     ground as it is now. A failed write leaves the moves waiting and is tried again (retryUnsaved). When the database cannot say
+     whether it committed, no other write carries the ground until it can (NPC_UNSURE): it would put back what may have moved. */
+  private custody: NpcCustody | null = null;
+  private npcUnsure = new Map<string, { moves: Pending[]; g: WorldRows }>();
+  attachCustody(custody: NpcCustody) { this.custody = custody; this.world.npcs.on = custody.enabled; this.world.npcs.due = r => { void this.npcWrite(r); }; this.world.onNpcRefused = (msg, extra) => this.log.error(extra, msg); }
+  private npcWrite(realmId: string): Promise<unknown> {
+    if (!this.custody || this.fenced) return Promise.resolve();
+    const custody = this.custody, H = this.world.npcs, asked = (m: readonly Pending[]) => m.map(p => p.move);
+    let g: WorldRows | null = null, moves: Pending[] = [], got: Receipt[] = [];
+    return this.queue([REALM_KEY + realmId], async () => {
+      const fence = this.fenceOf(realmId); if (!fence || !this.living) throw new Error('an NPC\'s items need a write under the realm\'s epoch');
+      const open = this.npcUnsure.get(realmId);
+      if (open) {
+        const r = await custody.outcome(fence, asked(open.moves));
+        this.npcUnsure.delete(realmId); this.living.holdGround(realmId, NPC_UNSURE, false);
+        if (r) { open.g.done(); H.answered(realmId, open.moves, r); } else open.g.failed();
+      }
+      moves = H.waiting(realmId).slice(); if (!moves.length) return;
+      const now = this.living.capture(realmId, ['core', 'ground'], {}); if (!now) throw new Error('the ground could not be captured: the NPC\'s items wait');
+      now.snap!(); g = now;
+      try { got = await custody.move(fence, asked(moves), c => now.write(c)); }
+      catch (e) {
+        if (isFenced(e)) throw e;
+        const r = await custody.outcome(fence, asked(moves)).catch(() => undefined);
+        if (r) { got = r; return; }   // it had committed: only the answer was lost
+        if (r === undefined) { this.npcUnsure.set(realmId, { moves, g: now }); this.living.holdGround(realmId, NPC_UNSURE, true); g = null; }
+        throw e;
+      }
+    }, e => {
+      if (g) g.failed(); if (this.refusedWrite(e, realmId)) return;
+      this.itemWriteFailed(); this.log.error({ err: e.message, realm: realmId, moves: moves.length }, 'writing what an NPC took or dropped failed; it is tried again');
+    }, () => { if (g) { g.done(); H.answered(realmId, moves, got); } });
+  }
   private retryGround(a: Actor, on: boolean) {
     if (on) this.groundRetry.add(a.characterId); else this.groundRetry.delete(a.characterId);
     if (this.living) this.living.holdGround(a.realmId, a.characterId, on);
@@ -415,7 +485,8 @@ export class Gateway implements PageWorld, GuideWorld {
       /* MP-08h-05: the purse's journal rows of a house this write carries go with the row that already reflects them */
       hjournal = []; if (this.ledger) for (const x of houses) if (!x.insert) { const key = 'house:' + x.h.id, rows = this.ledger.takeSys(x.h.realmId, key); if (rows.length) hjournal.push({ realm: x.h.realmId, key, rows }); }
       if ((houses.length || hitems.length || hgone.length) && !fence) throw new Error('a house needs a write under the realm epoch: the items are not saved until it can be');
-      const store = this.houseStore, list = houses, il = hitems, gl = hgone, also = g || list.length || il.length || gl.length ? async (c: Tx) => { if (g) await g.write(c); for (const x of list) await (x.insert ? store!.insertIn(c, x.h) : store!.updateIn(c, x.h)); if (il.length) await store!.itemsIn(c, il); for (const x of gl) await store!.demolishIn(c, x.id, x.realmId, x.owner); } : undefined;
+      const free = g && fence && (this.world.npcs.on || this.world.npcs.any(a.realmId)) ? this.world.takenSids(id) : [];   // off the ground: no NPC may hold it (custody.ts)
+      const store = this.houseStore, list = houses, il = hitems, gl = hgone, also = g || list.length || il.length || gl.length ? async (c: Tx) => { if (g) await g.write(c); if (free.length) await assertFree(c, fence!, free); for (const x of list) await (x.insert ? store!.insertIn(c, x.h) : store!.updateIn(c, x.h)); if (il.length) await store!.itemsIn(c, il); for (const x of gl) await store!.demolishIn(c, x.id, x.realmId, x.owner); } : undefined;
       return this.chars.saveInventory(id, rows, progress, fence, also, hjournal.length ? journal.concat(...hjournal.map(x => x.rows)) : journal);
     },
       e => {
@@ -713,13 +784,14 @@ export class Gateway implements PageWorld, GuideWorld {
        skill without the gold); MP-02-03: taken when the write's turn comes, like the items, so an older capture never lands
        after a newer one */
     const itemsBehind = (a: Actor) => this.links.has(a.characterId) || (this.itemJobs.get(a.characterId) || 0) > 0 ||   /* UOR-3g: a trader whose pair write is still owed: its pet rows go only with that write */ (this.gone(a) ? !!this.unsaved.get(a.characterId)?.items && this.unsaved.get(a.characterId)!.a === a : a.invDirty);
-    return this.queue(list.map(a => a.characterId), () => this.fenced ? Promise.reject(new Error('this process stopped saving')) : this.chars.savePositions(JSON.parse(JSON.stringify(list.map(a => ({ id: a.characterId, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, town: a.info.town, stam: a.s.stam, hotbar: a.hotbar, ignores: a.ignores, law: a.ch ? this.world.lawRow(a) : undefined, pets: a.ch && itemsBehind(a) ? undefined : this.world.savedPets(a), greenhand: a.gh,   // UOR-5a: while an item write is pending, the pet rows go with it
+    return this.queue(list.map(a => a.characterId), () => this.fenced ? Promise.reject(new Error('this process stopped saving')) : this.chars.savePositions(JSON.parse(JSON.stringify(list.map(a => ({ id: a.characterId, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, town: a.info.town, stam: a.s.stam, hotbar: a.hotbar, locks: a.locks, ignores: a.ignores, law: a.ch ? this.world.lawRow(a) : undefined, pets: a.ch && itemsBehind(a) ? undefined : this.world.savedPets(a), greenhand: a.gh,   // UOR-5a: while an item write is pending, the pet rows go with it
       combat: a.ch && !itemsBehind(a) ? this.progressOf(a) : undefined })))), fence),
       e => { if (this.refusedWrite(e, realmId)) return; for (const a of list) { if (this.gone(a)) this.mark(a, 'pos', true); else a.dirty = true; } this.log.error({ err: e.message }, 'saving positions failed'); },
       () => { for (const a of list) this.mark(a, 'pos', false); });
   }
   /* retry the writes that failed for characters no longer in the world */
   private retryUnsaved(only?: string) {
+    if (!only) for (const r of this.world.npcs.waitingRealms()) void this.npcWrite(r);
     for (const u of [...this.unsaved.values()]) {
       if (only && u.a.characterId !== only) continue;
       if (u.items) void this.saveItems(u.a);
@@ -758,7 +830,7 @@ export class Gateway implements PageWorld, GuideWorld {
   private open(socket: WebSocket, req: FastifyRequest) {
     if (this.fenced) { try { socket.close(P.CLOSE.TRY_LATER, 'server moving'); } catch { /* closing */ } return; }
     const c: Conn = { id: this.nextId++, socket, sessionId: req.sess!.id, sessionToken: req.sessToken!, accountId: req.sess!.account_id, characterId: null, realmId: null, joining: null,
-      seq: 0, alive: true, tokens: BUCKET, lastRefill: Date.now(), violations: 0, outbox: [], outboxBytes: 0, closed: false, noGrace: false, log: this.log.child({ conn: 0 }), openedAt: Date.now(), bytesIn: 0, bytesOut: 0, msgsOut: 0,
+      seq: 0, alive: true, tokens: BUCKET, lastRefill: Date.now(), violations: 0, outbox: [], outboxBytes: 0, urgent: false, ps: null, closed: false, noGrace: false, log: this.log.child({ conn: 0 }), openedAt: Date.now(), bytesIn: 0, bytesOut: 0, msgsOut: 0,
       ip: req.ip, helloTimer: null };
     c.log = this.log.child({ conn: c.id, account: c.accountId });
     /* MP-01-03: counted here, where adding the connection cannot interleave with another open (the upgrade check above can) */
@@ -1009,7 +1081,7 @@ export class Gateway implements PageWorld, GuideWorld {
       return;
     }
     if (m.type === 'hotbar') {   // MP-05-03b: the hotbar is kept with the character (saved with its position)
-      const why = this.world.setHotbar(c.characterId, m.p.slots as any);
+      const why = this.world.setHotbar(c.characterId, m.p.slots as any, m.p.locks as any);
       if (why) { this.world.metrics.reject('refused:hotbar'); this.send(c, 'combat', { k: 'refused', what: 'hotbar', reason: why }, m.id, true); }
       return;
     }
@@ -1107,13 +1179,14 @@ export class Gateway implements PageWorld, GuideWorld {
     this.world.bannerAddress(characterId, c.ip);   // BW-05: the anti-farm address rule (hashed; never kept in the clear)
     const t = this.world.terrain!;
     if (actor.hotbar) ch.hotbar = actor.hotbar;
+    if (actor.locks) (ch as any).statLocks = { ...actor.locks };
     if (!actor.ignores) actor.ignores = cleanIgnores((ch as any).ignores, characterId);   // MP-08a: the saved list; back in the world: the live one
     (ch as any).ignores = actor.ignores;
     delete (ch as any).law;   // the PvP law: counts are the server's; the page hears its notoriety (you.noto), never the numbers
     if (actor.ch) ch.quests = actor.ch.quests || {};   // MP-05-10: the live quest state (back in the world before its last write: memory's)
     if (inWorld && actor.pets) ch.pets = this.world.petRows(actor);   // MP-05-07: the live pets, not the last written rows   // MP-05-03b: back in the world before its last hotbar was written: the live one
     this.send(c, 'welcome', { protocol: P.PROTOCOL_VERSION, tick: this.world.tick, tickMs: P.TICK_MS, serverAuthoritative: false, release: { build: this.release.build, protocol: this.release.protocol, rules: this.release.rules, world: this.release.world, commit: this.release.commit }, authoritative: { movement: true, creatures: !!this.world.clockInfo(), combat: this.world.combatOn, items: this.world.combatOn, economy: this.world.economyOn, magic: this.world.magicOn, gathering: this.world.gatherOn, crafting: this.world.craftOn, chests: this.world.chestsOn, pets: this.world.petsOn, stealth: this.world.stealthOn, lore: this.world.loreOn, track: this.world.trackOn, locks: this.world.locksOn, bard: this.world.bardOn, theft: this.world.theftOn, ships: this.world.shipsOn, voyages: this.world.voyagesOn, trade: this.world.tradeOn, pvp: this.world.combatOn, party: true, guild: true, banner: true, board: this.world.boardsOn }, clock: this.world.clockInfo(), hearthwake: { on: this.world.hearthwakeOn(), mode: this.world.hearthwakeMode }, gmdecor: this.world.gmDecorOf(actor.realmId), weather: { now: Date.now(), v: WX.VERSION },
-      notice: NOTICE, resumed: resumed || inWorld, character: Array.isArray((ch as any).items) ? Object.assign({}, ch, { items: (ch as any).items.map((i: any) => Object.assign({}, i, { props: shownProps(this.chars.SF, i.itemDef, i.props, characterId) })) }) : ch, presence: this.others(c),
+      notice: NOTICE, givers: this.world.givers(), resumed: resumed || inWorld, character: Array.isArray((ch as any).items) ? Object.assign({}, ch, { items: (ch as any).items.map((i: any) => Object.assign({}, i, { props: shownProps(this.chars.SF, i.itemDef, i.props, characterId) })) }) : ch, presence: this.others(c),
       world: { hash: t.hash, W: t.world.W, H: t.world.H, step: MV.STEP, viewRadius: this.world.viewRadius, wades: this.world.wades }, you: this.world.selfPayload(actor), doors: this.world.doorsShut(ch.realmId), tiles: this.world.tilesOf(ch.realmId), fixtures: this.world.fixturesUsed(ch.realmId), gates: this.world.gatesOpen(ch.realmId), fields: this.world.fieldsStanding(ch.realmId), houses: this.world.housesStanding(ch.realmId) }, reqId, true);
     this.world.sendInventory(characterId);   // after the welcome: the live items (Server Items v1)
     this.world.sendGuild(characterId);   // MP-08c: your guild (or none)
@@ -1446,17 +1519,40 @@ export class Gateway implements PageWorld, GuideWorld {
      socket's byte limit (MAX_BUFFERED) still closes a slow consumer in write(). */
   private send(c: Conn, type: string, payload: object, id?: string, now = false) {
     if (c.closed) return;
-    const text = type === 'state' ? encodeState(payload as any, { id, seq: ++c.seq }) : P.encode(type, payload, { id, seq: ++c.seq });
+    /* SEND_PACE: a state for a connection whose queue holds only the state it was held back with last tick takes that one's place,
+       one state carrying both ticks: the newer self and tick, and the newer row of every body that moved in either (owner, 2026-12-19:
+       movement 10 times a second when busy). Staging showed that two states in one write saved nothing: the bytes are the cost */
+    if (type === 'state' && !now && c.ps && this.conns.size >= SEND_PACE.busyAt && id === c.ps.id) {
+      const q = payload as { tick: number; you: unknown; moves: unknown[] }, ps = c.ps, old = ps.p.moves, nw = q.moves || [], nt = scanTexts(q.moves);
+      let moves = nw, texts = nt;
+      if (old && old.length) {
+        const ot = ps.texts, seen = marks(nw as number[][]);
+        moves = nw.slice(); texts = nt && ot && ot.length === old.length ? nt.slice() : null;
+        for (let i = 0; i < old.length; i++) if (!seen((old[i] as number[])[0])) { moves.push(old[i]); if (texts) texts.push(ot![i]); }
+      }
+      ps.p = { tick: q.tick, you: q.you, moves }; ps.texts = texts; this.paceMerged++; return;
+    }
+    const seq = ++c.seq;
+    /* tick cost (2026-12-23): a state that may be held back is kept as it is and written as text once, when it leaves or when something
+       is queued behind it (settle): a state whose place is taken by the next one is never written at all */
+    if (type === 'state' && !now && !c.outbox.length && this.conns.size >= SEND_PACE.busyAt) { c.ps = { p: payload as any, seq, id, texts: scanTexts((payload as any).moves) }; c.outbox.push(''); return; }
+    this.settle(c);
+    const text = type === 'state' ? encodeState(payload as any, { id, seq }) : P.encode(type, payload, { id, seq });
     if (now) { this.flushOne(c); return this.write(c, text); }
     if (c.outboxBytes + text.length > MAX_OUTBOX_BYTES) { c.log.warn({ queued: c.outbox.length, bytes: c.outboxBytes }, 'send queue full'); this.world.metrics.slowConsumers++; return this.close(c, P.CLOSE.TRY_LATER, 'slow consumer', false); }
-    c.outbox.push(text); c.outboxBytes += text.length;
+    c.outbox.push(text); c.outboxBytes += text.length; if (type !== 'state') c.urgent = true;
   }
+  /* the state kept as it is at the head of the queue (ps) is written as text: it can no longer be merged */
+  private settle(c: Conn) { const s = c.ps; if (!s) return; c.ps = null; const t = c.outbox[0] = encodeState(s.p, { id: s.id, seq: s.seq }, s.texts); c.outboxBytes += t.length; }
   private write(c: Conn, text: string) {
     if (c.closed || c.socket.readyState !== 1) return;
     if (c.socket.bufferedAmount > MAX_BUFFERED) { c.log.warn('socket buffer full'); this.world.metrics.slowConsumers++; return this.close(c, P.CLOSE.TRY_LATER, 'slow consumer', false); }
     c.socket.send(text); const b = Buffer.byteLength(text); c.bytesOut += b; c.msgsOut++; this.world.metrics.out(b);
   }
-  private flush() { for (const c of this.conns) if (c.outbox.length) this.flushOne(c); }
+  private flush() {
+    const paced = this.conns.size >= SEND_PACE.busyAt, odd = this.world.tick & 1;
+    for (const c of this.conns) if (c.outbox.length) { if (paced && !c.urgent && (c.id & 1) === odd) { this.paceHeld++; continue; } this.flushOne(c); }
+  }
   private error(c: Conn, code: string, message: string, id?: string) { this.world.metrics.reject(code); this.send(c, 'error', { code, message }, id, true); }
   private kick(c: Conn, reason: string) { this.send(c, 'kicked', { reason }, undefined, true); this.close(c, P.CLOSE.TAKEN_OVER, reason, false); }
   private close(c: Conn, code: number, reason: string, noGrace: boolean) {
@@ -1468,9 +1564,30 @@ export class Gateway implements PageWorld, GuideWorld {
      without the outer cork every message was its own system call; nested corks are counted, so the frames go out together at
      the uncork, in order. */
   private flushOne(c: Conn) {
-    const q = c.outbox; c.outbox = []; c.outboxBytes = 0; if (!q.length) return;
+    this.settle(c);
+    const q = c.outbox; if (!q.length) { c.outboxBytes = 0; c.urgent = false; return; }
+    c.outbox = []; c.outboxBytes = 0; c.urgent = false;
+    if (this.writePlain(c, q)) return;
     const raw = q.length > 1 ? (c.socket as any)._socket : null; if (raw) raw.cork();
     try { for (const t of q) this.write(c, t); } finally { if (raw) raw.uncork(); }
+  }
+
+  /* tick cost (2026-12-23): the same frames as one string in one write. ws makes two buffers and a corked, gathered write of every
+     message; nearly every message is plain ASCII, where a character is a byte, so the frames (frameHead and the text) are joined and
+     given to the socket as latin1, which node copies straight into the system call: the same bytes for a third to a half less work. False,
+     and nothing is written, when a message has other characters (a name, speech) or the connection is not a plain one (an extension,
+     a fragment or a queue inside ws): ws writes those, as before. The slow consumer's limit is checked before every message. */
+  private writePlain(c: Conn, q: string[]): boolean {
+    const ws = c.socket as any, raw = ws._socket, sender = ws._sender;
+    if (c.closed || ws.readyState !== 1 || !raw || !sender || ws.extensions !== '' || sender._bufferedBytes !== 0 || sender._firstFragment !== true) return false;
+    let out = '';
+    for (const t of q) if (Buffer.byteLength(t) !== t.length) return false;
+    const had = ws.bufferedAmount as number;
+    for (const t of q) {
+      if (had + out.length > MAX_BUFFERED) { if (out) raw.write(out, 'latin1'); this.write(c, t); return true; }   // write() refuses it and closes the connection
+      const n = t.length; out += frameHead(n) + t; c.bytesOut += n; c.msgsOut++; this.world.metrics.out(n);
+    }
+    raw.write(out, 'latin1'); return true;
   }
 
   private beat() { for (const c of this.conns) { if (!c.alive) { c.log.info('heartbeat missed'); c.socket.terminate(); continue; } c.alive = false; try { c.socket.ping(); } catch { /* closing */ } } }
@@ -1601,7 +1718,7 @@ export class Gateway implements PageWorld, GuideWorld {
     }
     let intents = 0, intentsMax = 0; for (const a of this.world.actors.values()) { const n = a.inputs.length; intents += n; if (n > intentsMax) intentsMax = n; }
     rates.sort((x, y) => y - x); const sum = rates.reduce((x, y) => x + y, 0), n = rates.length;
-    return { connections: this.conns.size, present: this.presence.size, inWorld: this.world.actors.size, saveLanes: { lanes: this.saves.lanes, running: this.saves.busy, peak: this.saves.peakRunning, requeued: this.saves.requeued }, outbox, outboxKB: Math.round(outboxBytes / 1024), outboxMaxKB: Math.round(outboxBytesMax / 1024), outboxLimitKB: MAX_OUTBOX_BYTES >> 10, socketBufferedBytes: buffered, socketBufferedMax: bufferedMax,
+    return { connections: this.conns.size, present: this.presence.size, inWorld: this.world.actors.size, saveLanes: { lanes: this.saves.lanes, running: this.saves.busy, peak: this.saves.peakRunning, requeued: this.saves.requeued }, outbox, paceHeld: this.paceHeld, paceMerged: this.paceMerged, outboxKB: Math.round(outboxBytes / 1024), outboxMaxKB: Math.round(outboxBytesMax / 1024), outboxLimitKB: MAX_OUTBOX_BYTES >> 10, socketBufferedBytes: buffered, socketBufferedMax: bufferedMax,
       intentsQueued: intents, intentsQueuedMax: intentsMax, bytesOutPerConnectionPerS: { avg: n ? Math.round(sum / n) : 0, p95: n ? Math.round(rates[Math.floor(n * .05)]) : 0, max: n ? Math.round(rates[0]) : 0 }, counters: { ...this.counters } };
   }
   stats() { return { connections: this.conns.size, present: this.presence.size, inWorld: this.world.actors.size, tick: this.world.tick, ...this.counters }; }

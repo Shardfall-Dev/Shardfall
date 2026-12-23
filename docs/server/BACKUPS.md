@@ -44,7 +44,9 @@ exported snapshot needs one session for the whole dump.
   `auth_subject` when that player signs in to the same Auth project.
 - **The manifest** is written last, through a rename, so a folder without one is an unfinished backup. It records when the
   backup was taken, the server's version and pg_dump's, the dump's size and SHA-256, and the **fingerprint**:
-  - every table's row count, with an MD5 of its rows (as text, in a fixed order: collation "C", UTC);
+  - every table's row count, with a digest of its rows (the MD5 of each row's text, UTC, hashed in 4,096
+    groups in a fixed order). Backups of format 1 hashed the whole table as one text, which PostgreSQL limits to 1 GB, about
+    2.4 million journal rows; they can still be verified and restored;
   - every sequence's position;
   - the applied migrations;
   - for each realm: characters (live and deleted), items, journal rows, the journal's gold supply against the gold that
