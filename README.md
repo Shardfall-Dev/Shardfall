@@ -4,6 +4,18 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Dawn, dusk, moonlight and lit windows
+
+The world's light, redrawn. Only the picture: how dark it is, creatures' senses, hiding, Night Sight and the server are unchanged.
+
+- **The day:** golden mornings with a thin mist (thicker by water, in woods and on the marsh), a red-gold dusk, blue moonlit nights. Buildings and people cast soft shadows, long when the sun is low.
+- **The night:** lamps, fires and braziers throw a warm pool on the ground and flicker softly. House windows light at dusk and go out as people go to bed. A lamp indoors no longer shines through the roof.
+- **Every kind of place has its own mood:** towns, woods, marsh, ridges, cemeteries, the south and each dungeon.
+- **Seeing at night:** creatures and paths stand out at least as well as before in Classic, Dark and Darkest nights (tested).
+- **Options → Light:** Full, or Simple for the older light. A slow device drops the mist and long shadows by itself.
+- Cost at phone size with a 4 × slower processor (cloud machine, no graphics card): the same at night in town, 1 to 5 ms a frame more at other times, most at dawn. Not yet measured on a real phone.
+- How: `src/daylight.js` with small hooks; `docs/art/DAYLIGHT.md`. Tests: `tests/world-smoke/daylight.py`.
+
 ## vNEXT — Practice creatures give nothing, and the bank lesson wants real gold
 
 From Codex's gameplay QA of v0.328 (2026-12-23), offline and online alike.

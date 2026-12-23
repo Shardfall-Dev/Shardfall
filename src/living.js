@@ -27,9 +27,9 @@ function lightNow() {
 }
 const GLOW = { bolt: '190,220,255', fire: '255,170,80', lamp: '255,205,120', magic: '170,140,255', wisp: '255,140,60', window: '255,190,110' };
 /* every light in view this frame: placed lamps, forges and fires (LIGHTS), lit doorways after dusk, glowing creatures, fire in flight, blasts */
-function frameLights(dark, inDun) {
-  const out = []; for (const l of LIGHTS) out.push([l.x + .5, l.y + .5, l.r, l.kind || 'lamp']);
-  if (!inDun && dark > .25) for (const d of DOORS) out.push(d.axis === 'z' ? [d.x + .3, d.y + .5, 2.4, 'window'] : [d.x + .5, d.y + .3, 2.4, 'window']);
+function frameLights(dark, inDun, moving) {   // moving: only what moves or passes (src/daylight.js draws the fixed ones itself)
+  const out = []; if (!moving) for (const l of LIGHTS) out.push([l.x + .5, l.y + .5, l.r, l.kind || 'lamp']);
+  if (!moving && !inDun && dark > .25) for (const d of DOORS) out.push(d.axis === 'z' ? [d.x + .3, d.y + .5, 2.4, 'window'] : [d.x + .5, d.y + .3, 2.4, 'window']);
   for (const e of ents) if (!e.gone && e.type === 'wisp') out.push([e.x, e.y, 3, 'wisp']);
   for (const f of EFX) if (f.k === 'proj' && f.col && GT >= f.t0) { const k = Math.min(1, (GT - f.t0) / Math.max(.01, f.t1 - f.t0)); out.push([f.x + (f.tx - f.x) * k, f.y + (f.ty - f.y) * k, 2.2, f.col === '#e8dcc0' ? null : /^#ff[89a-f]/.test(f.col) ? 'fire' : 'magic']); }
   for (const f of FX) if (f.k === 'boom') out.push([f.x, f.y, 3, 'fire']);
@@ -49,6 +49,7 @@ function lightSprite(kind, RR) {
   g.fillStyle = gr; g.fillRect(0, 0, RR * 2, RR * 2); LSPR.set(k, c); return c;
 }
 function drawLight(LW, LH, camX, camY) {
+  if (DAYL.full()) return DAYL.draw(LW, LH, camX, camY);   // Options → Light: Full (src/daylight.js); below is Simple, the older flat overlay
   /* SBX-13: the night as drawn comes from Options → Nights (src/weather.js nightLook): Classic is the old overlay, Dark (the default)
      and Darkest deepen it. Only the picture changes: the light the world's rules use (SIM.lightAt, creatures' senses) is untouched */
   const L0 = lightNow(), L = typeof nightLook === 'function' ? nightLook(L0) : L0; if (L.dark <= .02) return; const inDun = !!L.dungeon, dk = L.dark, c = L.col;

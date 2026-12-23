@@ -2020,7 +2020,8 @@ function drawPiece(g, p) {
   const ST = VIEW, inB = P && (ST ? ST.host : insideBuild(P.x, P.y)), G = p.grp && (p.grp.main || p.grp);   // an L wing fades with its main block; upstairs you are in the storey's host
   if (G && G.storey && storeyHides(p, G, inB, ST)) return;   // two storeys (src/storeys.js): the floor you are not on stays hidden
   if (p.roof) { const inside = inB === G, lift = G.storey ? STOREY_H : 0; if (inside && lift) return; for (const [id, x, y] of p.grp.roof) envDraw(g, id, x, y, lift, inside ? .12 : roofTileHides(p.grp, x, y, lift) ? .3 : 1); return; }
-  envDraw(g, p.id, p.x, p.y, p.h, p.part ? (wallHides(p) ? .3 : 1) : p.near && inB === G && (!ST || p.up) ? .35 : p.grp && inB !== G && wallHides(p) ? .3 : 1);   // a partition upstairs fades only over you
+  const al = p.part ? (wallHides(p) ? .3 : 1) : p.near && inB === G && (!ST || p.up) ? .35 : p.grp && inB !== G && wallHides(p) ? .3 : 1;
+  envDraw(g, p.id, p.x, p.y, p.h, al); DAYL.pane(g, p, al);   // a lit window (src/daylight.js)   // a partition upstairs fades only over you
 }
 /* A player outside a building but hidden behind it (a door on the north, far side, or walking round the back) sees the roof and the
    far walls over them fade, like standing inside. Screen test: a piece drawn after the player whose sprite reaches up over the player. */
@@ -3541,7 +3542,7 @@ function drawEnt0(e) {
   const fly = e.kind === 'mon' && e.flyT !== undefined || e.aloft ? drgOffset(e) : null; if (fly) { x += fly.ox; y += fly.oy; }   // a dragon in the air: over its circle, its shadow below (src/dragons.js)
   if (e.hidden && e === P) g.globalAlpha = .45;
   const big = (e.kind === 'mon' || e.kind === 'pet') && e.type ? MON[e.type].size : 1;
-  g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(x + 1, y, 13 * big, 6 * big, 0, 0, 7); g.fill(); if (fly) y -= fly.up;
+  DAYL.shadow(g, x, y, big); if (fly) y -= fly.up;
   if (e.kind === 'mon' && e.state === 'tele' && e.mode === 'breath') { if (e.aim) drgDrawTele(g, e); }
   else if (e.kind === 'mon' && e.state === 'tele') { const d = MON[e.type], tt = e.mode === 'r2' ? d.ranged2.tele : d.tele, p = cl((GT - e.st) / tt, 0, 1); g.strokeStyle = `rgba(255,60,40,${.5 + p * .5})`; g.lineWidth = 2;
     if ((e.mode === 'shot' || e.mode === 'r2') && e.aim) { const ax = SX(e.aim.x, e.aim.y), ay = SY(e.aim.x, e.aim.y); g.beginPath(); g.ellipse(ax, ay, 26, 13, 0, 0, 7); g.stroke(); g.fillStyle = `rgba(255,60,40,${p * .35})`; g.beginPath(); g.ellipse(ax, ay, 26 * p, 13 * p, 0, 0, 7); g.fill(); }
@@ -3700,7 +3701,7 @@ function render() {
   const inDun = levelAt(Math.floor(pvx), Math.floor(pvy)); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = inDun ? '#000' : '#0a1a30'; ctx.fillRect(0, 0, LW, LH); ctx.setTransform(1, 0, 0, 1, -camX, -camY); ctx.imageSmoothingEnabled = false;
   const inv = (sx, sy) => [(sx / HW + sy / HH) / 2, (sy / HH - sx / HW) / 2]; const cs = [inv(camX, camY), inv(camX + vw, camY), inv(camX, camY + vh), inv(camX + vw, camY + vh)];
   const x0 = Math.floor(Math.min(...cs.map(c => c[0]))) - 2, x1 = Math.ceil(Math.max(...cs.map(c => c[0]))) + 4, y0 = Math.floor(Math.min(...cs.map(c => c[1]))) - 2, y1 = Math.ceil(Math.max(...cs.map(c => c[1]))) + 4;
-  const wf = Math.floor(GT * 2) % 3, vis = [];
+  const wf = Math.floor(GT * 2) % 3, vis = []; DAYL.frame(inDun);
   const gc = ENVOK && !inDun && GCACHE.on;   // overworld ground, its overlays and the ground snow come from the ground cache (one blit, not ~1200)
   if (gc) groundCached(ctx, camX, camY, vw, vh, !!ST); else {
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y >= camY + vh + TH) continue; if (inDun && (VOID[y * W + x] || levelAt(x, y) !== inDun)) continue; const t = tAt(x, y); { const gid = ENVOK ? (!inDun ? (kitGroundId(t, x, y) || worldGroundId(t, x, y) || envGroundId(t, x, y, wf)) : dunGroundId(t, x, y)) : null; if (gid) envDraw(ctx, gid, x, y); else ctx.drawImage(ground(t, x, y, wf), X - 34, Y - 2); } }
@@ -3708,6 +3709,7 @@ function render() {
   if (!inDun && !ST && typeof hwGround === 'function') hwGround(ctx, x0, x1, y0, y1, camX, camY, vw, vh);   // Hearthwake: snow on the ground in towns (src/hearthwake.js)
   }
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + 120) continue; if (inDun && (VOID[y * W + x] || levelAt(x, y) !== inDun)) continue; const t = tAt(x, y); if (TALL[t]) vis.push({ d: x + y + 1, x, y, t }); const k = y * W + x, pc = PIECES.get(k); if (pc) { const inF = ST && ST.foot.has(k); for (const p of pc) if (!inDun || p.dun) { if (ST && !p.up && (inF || storeyUnder(ST, p))) { if (p.stair === ST) vis.push({ d: ST.host.x + ST.host.y - 2.5, p }); continue; } vis.push({ d: p.d, p }); } } }   // underground: only a level's own props (p.dun), and nothing outside the level
+  DAYL.ground(ctx, { x: camX, y: camY, w: vw, h: vh, st: !!ST });   // buildings' shadows (src/daylight.js)
   if (SHIPV && SHIPV.list.length && !inDun && !ST) shipsDraw(ctx, vis, camX, camY, vw, vh);
   WFX.frame(ctx, vis, { x: camX, y: camY, w: vw, h: vh, dun: !!inDun, st: !!ST });   // work, water and weather on the ground (src/worldfx.js)   // player ships (src/ships.js): hull and deck on the water, mast and tillerman among the actors
   if (ST) for (const k of ST.foot) if (!ST.hole || !ST.hole.has(k)) { const x = k % W, y = (k - x) / W; vis.push({ d: x + y - 2, fl: [x, y] }); }   // the upper floor, under everything on it
