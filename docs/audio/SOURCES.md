@@ -162,7 +162,7 @@ Heard in four clips and approved by the owner, 2026-12-23 ("All sounds. And othe
 ## Pack v1.3.0
 
 The rest of the old sounds in the same style, asked for by the owner on 2026-12-23 ("And others same style cause it's excellent"). All made from
-earshot; recipe `tools/audio/pack-v1.3.0.json`. **The takes themselves are not heard by the owner yet: not to be merged before his yes.**
+earshot; recipe `tools/audio/pack-v1.3.0.json`. Heard and accepted by the owner the same day ("everything is amaazing accept and work like this!!").
 
 | Sound | Takes | Made from |
 |---|---|---|
