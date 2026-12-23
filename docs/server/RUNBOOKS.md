@@ -5,8 +5,9 @@ the server already does on its own, and what you do, in order. Backups and the r
 On Fly.io (the recommended host, [LAUNCH.md](LAUNCH.md)) "stop the server" is `fly machine stop <id> -a <app>` (it gets
 SIGTERM and 30 s to save everyone), "restart" is `fly machine restart <id> -a <app>`, "set a secret" is `fly secrets set` or
 `server/deploy/deploy.sh secrets`, and "roll back" is `fly releases -a <app>` then `fly deploy --image <previous image>`.
-Fly's health check takes a Machine that answers 503 out of routing but does **not** restart it: a stalled tick needs the
-restart by hand.
+Fly's health check takes a Machine that answers 503 out of routing but does **not** restart it. A stalled tick restarts by itself
+(the watchdog exits after `TICK_STALL_EXIT_SECONDS`, 60 s); Fly starts a failed process again at most ten times
+within five minutes, then lets the Machine stop; start it by hand if it stays stopped. The owner's one-page version is [SERVER_DOWN.md](../launch/SERVER_DOWN.md).
 
 **Tools on hand.** Each of these is already in the server:
 
@@ -48,6 +49,9 @@ restart by hand.
 - It stays up. A lost connection never takes the process down.
 - Commands are acknowledged as `saved` only after their commit (MP-02-03).
 - Failed character writes are retried, and nothing is acknowledged that was not written.
+- A database that goes silent is given up after 15 s a query, and its connections are replaced.
+- After 30 s without saving, every player is told once, and once more when saving works again.
+- A server that starts while the database is away waits for it (log: `the database does not answer`).
 - `/api/health` stays 200 while the tick runs, so the host does not restart-loop the server over a database outage.
 
 **What you do:**
@@ -58,7 +62,7 @@ restart by hand.
    go through. Then run `npm run db:status`: drift must be 0, and no realm's last world save should be older than about a
    minute.
 3. **Long outage, or the database will not come back:**
-   1. Stop the server cleanly, so it does not keep players playing on writes that cannot land. Players lose only what was
+   1. Only when you are sure it is not coming back (stopping drops everything not saved since the outage began): stop the server cleanly, so it does not keep players playing on writes that cannot land. Players lose only what was
       never acknowledged as `saved`.
    2. Restore the latest backup into a **new, empty** database: `RESTORE_DATABASE_URL=… npm run db:restore -- <backup>`.
       It must end "restored and identical to the backup".

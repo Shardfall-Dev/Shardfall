@@ -28,7 +28,7 @@
    Pure apart from the database helpers at the bottom; no timers. */
 import crypto = require('node:crypto');
 import type { Db, Tx } from '../db/pool';
-import { tx } from '../db/pool';
+import { longTx } from '../db/pool';
 import { assertOwner, type Fence } from './store';
 import { dbJson } from '../db/json';
 import { packItems } from './ledgeritems';
@@ -181,8 +181,7 @@ async function groundBalance(c: { query(q: string, v: unknown[]): Promise<{ rows
      ground restored in memory (groundNow) is what the journal's ground balance is set to. Characters are never reconciled:
      their rows and their journal are written together, so a difference there is a defect that auditSupply reports. */
 export async function openRealm(db: Db, ledger: Ledger, fence: Fence, groundNow: number): Promise<{ opened?: number; reconciled?: number }> {
-  return tx(db, async c => {
-    await c.query(`set local statement_timeout = '120s'`);   // a realm's first boot sums the whole journal; later ones only what came since the last (groundBalance)
+  return longTx(db, 120_000, async c => {   // a realm's first boot sums the whole journal; later ones only what came since the last (groundBalance)
     await assertOwner(c, fence);
     const realm = fence.realmId;
     const opened = (await c.query(`select 1 from game.econ_journal where realm_id = $1 and op = 'opening' limit 1`, [realm])).rowCount;
@@ -207,8 +206,8 @@ export async function openRealm(db: Db, ledger: Ledger, fence: Fence, groundNow:
 /* the audit: total supply by the journal against the gold that exists, and per holder. Read-only. The ground figure is the
    saved ground row; between world saves both it and the journal's ground rows trail memory together. */
 export async function auditSupply(db: Db, realmId: string) {
-  return tx(db, async c => {
-    await c.query('set transaction isolation level repeatable read'); await c.query(`set local statement_timeout = '120s'`);
+  return longTx(db, 120_000, async c => {
+    await c.query('set transaction isolation level repeatable read');
     /* sources and sinks apart, also within one category (a + and a − reconcile never net out of sight) */
     const totals = (await c.query(`select category, gold > 0 as up, sum(gold)::bigint as gold, count(*)::int as n from game.econ_journal where realm_id = $1 and category is not null group by category, gold > 0 order by category`, [realmId])).rows;
     const book = await journalGold(c, realmId), held = await heldGold(c, realmId);

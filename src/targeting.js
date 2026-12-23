@@ -176,6 +176,7 @@ function tgtCancel() {   // one layer per press; the history is never touched
   if (!tgtOnline() && typeof PICKT !== 'undefined' && PICKT) { PICKT = null; return log('Targeting cancelled.'); }
   if (typeof AIM !== 'undefined' && AIM && !(P.held || P.prep)) { AIM = null; return log('Targeting cancelled.'); }
   if (P.prep || P.held) return cancelCast();
+  if (P.task) { if (tgtOnline()) owCancel(); else ACT.cancel(); return; }   // B on a controller stops the work under way, as Escape does
   if (P.armed) { if (tgtOnline()) { if (ONW.combat) owToggleArm(); } else toggleArm(); return; }
   if (P.sel) { P.sel = null; }
 }

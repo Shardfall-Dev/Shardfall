@@ -23,7 +23,7 @@ COPY supabase ./supabase
 COPY server/deploy/entrypoint.sh ./server/deploy/entrypoint.sh
 COPY Shardfall_v*.html ./
 USER node
-# SIGTERM: the server saves every character, then the world, then exits (10 s at most; fly.toml kill_timeout is longer)
+# SIGTERM: the server saves every character, then the world, then exits (SHUTDOWN_GRACE_SECONDS, 25 s at most; fly.toml kill_timeout is longer)
 STOPSIGNAL SIGTERM
 EXPOSE 8787
 HEALTHCHECK --interval=30s --timeout=3s CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||8787)+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"

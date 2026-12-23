@@ -58,6 +58,20 @@ test('walls, water and trees cannot be crossed: every step ends where a body can
   }
 });
 
+test('doorways let a body in: a slide does not catch on the jamb, and a push beside the gap steps into it', () => {
+  // the Great Hall's south door in Abeerdoom: wall y = 964, the gap in tile x = 313 (314.28 is where a player stuck on 2026-12-23)
+  const I = W.doors.findIndex(d => d[0] === 313 && d[1] === 964), wasOpen = !W.shut[I]; assert.ok(I >= 0); COL.setDoor(W, I, true);
+  const go = (x: number, y: number, dx: number, dy: number, n = 40) => { const s = { x, y, stam: ctx.stamMax, sect: 0, t: 0 }; for (let i = 0; i < n; i++) { MV.step(W, s, { x: dx, y: dy, want: 1 }, ctx, COL); assert.ok(COL.canStand(W, s.x, s.y)); } return s; };
+  try {
+    for (const x of [313.2, 313.35, 313.5, 313.65, 313.8]) assert.ok(go(x, 965.4, 0, -1).y < 962, 'straight at the door from x ' + x);
+    assert.ok(go(314.28, 964.351, -.206, -.979).y < 962, 'leaning on the wall beside it');
+    assert.ok(go(316, 965.4, -1, -1).y < 962, 'sliding along the wall into it');
+    assert.ok(go(315.5, 964.345, -1, 0).x < 310, 'walking past along the wall is not stopped by the frame');
+    const w = go(318.5, 965.4, 0, -1); assert.ok(w.y > 964 && Math.abs(w.x - 318.5) < .1, 'a bare wall is still a wall');
+    COL.setDoor(W, I, false); assert.ok(go(313.5, 965.4, 0, -1).y > 964, 'a shut door is still shut');
+  } finally { COL.setDoor(W, I, wasOpen); }
+});
+
 test('intents are only intents: bad numbers stop, long vectors are cut to unit length', () => {
   assert.deepEqual(MV.cleanInput({ x: NaN, y: 1, want: 1 }), { x: 0, y: 0, want: 0, sprint: false });
   assert.deepEqual(MV.cleanInput({ x: 1000, y: 0, want: 50 }), { x: 1, y: 0, want: 1, sprint: false });
@@ -100,6 +114,27 @@ test('a crowd’s first view is paced (SF-QA-021): 600 bodies in view arrive nea
   assert.ok(w.stats.entersDeferred > 0);
   out.length = 0; w.step(); assert.equal(out.filter(([x, t]) => x === v && t === 'actor.enter').length, 0, 'nothing more to announce');
   assert.equal(out.filter(([x, t]) => x === v && t === 'actor.leave').length, 0, 'no body was dropped while the rest arrived');
+});
+
+/* Train F, 2026-12-23: beside the post on Rivet Row at Mynoc's forge the sidestep went against the way the walk leaned, the lean took
+   it back on the next step, and a walk to the forge rocked there for good. A walk to a point gets past whatever the plain slide does. */
+const walkTo = (can: (x: number, y: number) => boolean, from: number[], to: number[], len: number, move: (p: { x: number; y: number }, dx: number, dy: number) => void) => {
+  const q = { x: from[0], y: from[1] }; for (let i = 0; i < 160; i++) { const dx = to[0] - q.x, dy = to[1] - q.y, d = Math.hypot(dx, dy); if (d < .45) return true; move(q, dx / d * len, dy / d * len); } return false; };
+test('a walk past a post does not rock beside it: Rivet Row at the forge, and thousands of made-up posts', () => {
+  const can = (x: number, y: number) => COL.canStand(W, x, y);
+  assert.ok(!can(1405, 388) && can(1405, 388.45) && can(1404.5, 388), 'the post stands where the smoke run met it');
+  for (const len of [.15, .205, .3]) for (let x = 1404.4; x < 1405.7; x += .05) assert.ok(walkTo(can, [x, 389], [1404.5, 386.9], len, (q, dx, dy) => { MV.walk(can, q, dx, dy); }), `from ${x.toFixed(2)} in steps of ${len}`);
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647; let past = 0; const lost: number[] = [];
+  for (let n = 0; n < 6000; n++) {
+    const posts = Array.from({ length: 1 + (rnd() * 3 | 0) }, () => { const w = .3 + rnd() * 1.6, h = .3 + rnd() * 1.6, x = -1.5 + rnd() * 3, y = -1.5 + rnd() * 3; return [x, y, x + w, y + h]; });
+    const free = (x: number, y: number) => !posts.some(b => x > b[0] && x < b[2] && y > b[1] && y < b[3]);
+    const a = rnd() * 6.283, from = [Math.cos(a) * 4, Math.sin(a) * 4], to = [-from[0] + rnd() * 2 - 1, -from[1] + rnd() * 2 - 1], len = [.15, .205, .3][n % 3]; if (!free(from[0], from[1]) || !free(to[0], to[1])) continue;
+    const plain = walkTo(free, from, to, len, (q, dx, dy) => { if (free(q.x + dx, q.y)) q.x += dx; if (free(q.x, q.y + dy)) q.y += dy; });
+    if (!plain) continue; past++;
+if (!walkTo(free, from, to, len, (q, dx, dy) => { MV.walk(free, q, dx, dy); })) lost.push(n);
+  }
+  assert.ok(past > 3000, `enough of them: ${past}`);
+  assert.ok(lost.length <= 25, `the plain slide gets there and the walk does not: ${lost.length} of ${past} (${lost.slice(0, 12)})`);   // a gap the slide jumps over may lead into a dead end
 });
 
 test('at most one intent per tick on average; a short stall may catch up three; a flood is dropped', () => {

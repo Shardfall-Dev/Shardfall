@@ -41,10 +41,11 @@
      character, the nearby ground and what is in transit back if the command throws (answered COMMAND_UNDONE); if that fails
      too, this process stops serving and saving (the fencing path) and exits;
    - admission (MP-01-03, R-09): at most cfg.admission.perAccount open sockets per account (the next is closed 4009, and the page
-     stops retrying), perIp per client address (closed 4009 too), total on this process (closed 1013 "server full": the page retries with its back-off), and a socket that has not
+     stops retrying), perIp per client address (closed 4009 too), total on this process (closed 1013 "server full": the page waits in line), and a socket that has not
      said hello within helloMs is closed 1008. Of the total, the last cfg.admission.reserved places are kept for players whose
      character is still in the world (they dropped and are coming back), and the last reservedGm of those for Game Masters
-     (Gateway.admit). The address is Fastify's request.ip, so TRUST_PROXY decides whether
+     (Gateway.admit). A page refused "server full" takes a place in the waiting line (waitline.ts, routes in line.ts) and comes
+     in by it: while anybody waits, a new arrival is let in only in its turn. The address is Fastify's request.ip, so TRUST_PROXY decides whether
      X-Forwarded-For is believed (only behind a proxy that sets it). */
 import { cleanQuests } from '../world/quests';
 import { shownName, type Guise } from '../world/guise';
@@ -83,13 +84,15 @@ const GM_PASSIVE = new Set(['move', 'ignore', 'help', 'guide']);   // SBX-8: wha
 import { GUIDE, LINES as GUIDE_LINES, GuideDesk, callRefusal, guideRefusal, stepRefusal, callView, listView, type Call as GuideCall } from '../world/guides';   // UOR-9c
 import type { GuideBook, GuideWorld } from '../gm/guides';
 import type { SuspicionWatch } from '../gm/watch';   // PL-03-06
+import { WaitLine, type Turn } from './waitline';   // the waiting line of a full realm
 import { addrPrefix } from '../ops/addr';   // IPv6 by its /64 (anticheat audit 2026-12-18, O-04)
 
 interface Conn {
   id: number; socket: WebSocket; sessionId: string; sessionToken: string; accountId: string; characterId: string | null; realmId: string | null; joining: string | null;
   seq: number; alive: boolean; tokens: number; lastRefill: number; violations: number; outbox: string[]; outboxBytes: number; urgent: boolean; ps: { p: { tick: number; you: unknown; moves: unknown[] }; seq: number; id?: string; texts: string[] | null } | null; closed: boolean; noGrace: boolean; leaving?: boolean; log: any; resyncAt?: number; resyncWait?: ReturnType<typeof setTimeout> | null;
   openedAt: number; bytesIn: number; bytesOut: number; msgsOut: number;   // traffic of this connection, for the health metrics
-  ip: string; helloTimer: NodeJS.Timeout | null;                            // admission (MP-01-03)
+  ip: string; helloTimer: NodeJS.Timeout | null; lined: boolean;   // lined: let in by the waiting line, its character not yet in the world
+                            // admission (MP-01-03)
 }
 interface Entry { characterId: string; accountId: string; realmId: string; conn: Conn | null; info: ReturnType<typeof P.presenceOf>; graceTimer: NodeJS.Timeout | null; leaveAt?: number; lingering?: boolean;
   pos: { x: number; y: number } | null; chat: ReturnType<typeof CHAT.limiter>; heard?: Heard[] }   // heard: MP-08d, the overhead lines this character's page was shown
@@ -149,7 +152,7 @@ export function encodeState(payload: { moves?: unknown[] } & Record<string, unkn
 /* MP-02-03: value commands waiting behind an unconfirmed one (per character); request ids remembered per character, and for
    how long; how soon a failed item write is tried again (doubling up to the cap) */
 export const HOUSE_PASS = { everyMs: 3_600_000, firstMs: 60_000 };   // MP-08h-05: the houses' upkeep pass, hourly (design 7.1)
-export const VALUE = { maxWaiting: 8, rememberIds: 64, rememberMs: 10 * 60_000, retryMs: 1000, retryMaxMs: 15_000, behindMs: 120_000,   // behindMs (PL-05-06): a character unsaved this long is told to the realm watch
+export const VALUE = { maxWaiting: 8, rememberIds: 64, rememberMs: 10 * 60_000, retryMs: 1000, retryMaxMs: 15_000, tellMs: 30_000, behindMs: 120_000,   // behindMs (PL-05-06): a character unsaved this long is told to the realm watch
   retryKeyMin: 16 };   // a request id this long (a UUID, a random token) is a retry key, remembered across reconnects; shorter ids are per-connection labels
 const SAVING = 'The server is still saving your last change. Try again in a moment.';
 /* tick cost at 200 players (2026-12-19): nearly all of the send is the kernel's one socket write per connection per tick (CPU profile:
@@ -181,6 +184,7 @@ export class Gateway implements PageWorld, GuideWorld {
   private ledger: Ledger | null = null;
   watch: SuspicionWatch | null = null;   // PL-03-06: action floods and accounts per address
   private fenced = false;
+  readonly line: WaitLine;   // who waits for a place in a full realm
   counters = { saveJoined: 0, opened: 0, closed: 0, rejectedUpgrades: 0, takeovers: 0, reconnects: 0, lingered: 0, refused: 0, fencedWrites: 0, releaseRefused: 0,
     refusedFull: 0, refusedAccount: 0, refusedIp: 0, helloTimeouts: 0, gaveWay: 0,
     valueCmds: 0, valueUndone: 0, undoFailed: 0, valueSaved: 0, valueUnsaved: 0, valueLate: 0, valueReplayed: 0, valueRefusedSaving: 0, itemWriteFailures: 0, ackMsTotal: 0, ackMsMax: 0,
@@ -189,6 +193,7 @@ export class Gateway implements PageWorld, GuideWorld {
   constructor(private cfg: Config, private sessions: Sessions, private chars: Characters, private world: World, private log: any, readonly release: Release) {
     world.charterBlocked = id => this.links.has(id);   // MP-08c: a pair write (trade, theft) cannot carry the guilds row
     world.onFlush(() => this.flush());
+    this.line = new WaitLine(cfg.queue.max, cfg.queue.holdMs);
     this.saves = new SaveQueue(SAVE_LANES, j => world.metrics.saveJob(j));
     world.metrics.gauge('realtime', () => this.metricsGauge());
     world.setSink((a: Actor, type: string, payload: object) => { const e = this.presence.get(a.characterId); if (e && e.conn) this.send(e.conn, type, payload); });
@@ -845,7 +850,7 @@ export class Gateway implements PageWorld, GuideWorld {
     if (this.fenced) { try { socket.close(P.CLOSE.TRY_LATER, 'server moving'); } catch { /* closing */ } return; }
     const c: Conn = { id: this.nextId++, socket, sessionId: req.sess!.id, sessionToken: req.sessToken!, accountId: req.sess!.account_id, characterId: null, realmId: null, joining: null,
       seq: 0, alive: true, tokens: BUCKET, lastRefill: Date.now(), violations: 0, outbox: [], outboxBytes: 0, urgent: false, ps: null, closed: false, noGrace: false, log: this.log.child({ conn: 0 }), openedAt: Date.now(), bytesIn: 0, bytesOut: 0, msgsOut: 0,
-      ip: req.ip, helloTimer: null };
+      ip: req.ip, helloTimer: null, lined: false };
     c.log = this.log.child({ conn: c.id, account: c.accountId });
     /* MP-01-03: counted here, where adding the connection cannot interleave with another open (the upgrade check above can) */
     const A = this.cfg.admission, refuse = this.admit(c, this.isGm(req.sess!));
@@ -887,11 +892,33 @@ export class Gateway implements PageWorld, GuideWorld {
      the account's own old connections are closed first (quiet, or never entered), then the oldest one of anybody that has had time
      to say hello and has not; only then does it take a reserved place, all but the Game Masters'. */
   private admit(c: Conn, gm: boolean): 'full' | 'account' | 'ip' | null {
+    const first = this.line.size > 0 && (gm || this.returning(c.accountId));   // asked before their old connections are closed
+    const why = this.room(c, gm); if (!this.line.size) return why;
+    if (why) { if (why === 'full') this.line.snatched(c.accountId); return why; }
+    if (first) return null;   // a Game Master, a player coming back: never behind the line
+    if (!this.line.may(c.accountId, this.freePlaces(c))) return 'full';
+    if (this.line.has(c.accountId)) { this.line.opened(c.accountId); c.lined = true; }
+    return null;
+  }
+  private freePlaces(except?: Conn) { let n = 0; for (const o of this.conns) if (o !== except && o.socket.readyState === 1) n++; return this.cfg.admission.total - this.cfg.admission.reserved - n; }
+  private returning(accountId: string) { return this.cameBack(accountId, [...this.conns].filter(o => o.accountId === accountId && o.socket.readyState === 1), Date.now()); }
+  /* the waiting line, for its routes (line.ts). A place is asked for with a session (join), the rest with the ticket it gave.
+     come: no line for this one, open a socket (a Game Master, a player coming back: places are kept for them) */
+  lineJoin(s: SessionRow, ip: string): (Turn & { ticket: string }) | { state: 'come' | 'playing' | 'closed' | 'address' } {
+    const id = s.account_id, k = addrPrefix(ip);
+    if (this.isGm(s) || this.returning(id)) return { state: 'come' };
+    for (const o of this.conns) if (o.accountId === id && o.characterId && o.socket.readyState === 1) return { state: 'playing' };
+    if (!this.line.has(id) && this.openFrom(ip) + this.line.from(k, id) >= this.cfg.admission.perIp) { this.line.counters.refusedIp++; this.noteIpRefusal(ip); return { state: 'address' }; }
+    const ticket = this.line.join(id, s.id, k); if (!ticket) return { state: 'closed' };
+    return { ...this.lineAsk(ticket, ip)!, ticket };
+  }
+  lineAsk(ticket: string, ip: string): Turn | null { return this.line.ask(ticket, this.freePlaces(), () => this.openFrom(ip) < this.cfg.admission.perIp); }
+  private room(c: Conn, gm: boolean): 'full' | 'account' | 'ip' | null {
     const A = this.cfg.admission, k = addrPrefix(c.ip), now = Date.now(), plain = A.total - A.reserved;
     const others = () => [...this.conns].filter(o => o !== c && o.socket.readyState === 1);
     const mine = (l: Conn[]) => l.filter(o => o.accountId === c.accountId), near = (l: Conn[]) => l.filter(o => addrPrefix(o.ip) === k);
     let l = others(), limit = gm ? A.total : plain;
-    if ((l.length >= plain || mine(l).length >= A.perAccount || near(l).length >= A.perIp) && this.cameBack(c, mine(l), now)) {   // also at its account's or address's cap: a page refused for those stops trying
+    if ((l.length >= plain || mine(l).length >= A.perAccount || near(l).length >= A.perIp) && this.cameBack(c.accountId, mine(l), now)) {   // also at its account's or address's cap: a page refused for those stops trying
       for (const o of mine(l)) this.giveWay(o);
       l = others(); if (near(l).length >= A.perIp) return 'ip';
       if (l.length >= plain) { const idle = l.find(o => !o.characterId && !o.joining && now - o.openedAt >= HELLO_TIME_MS); if (idle) { this.giveWay(idle); l = others(); } }   // conns is in the order they opened
@@ -899,9 +926,9 @@ export class Gateway implements PageWorld, GuideWorld {
     }
     return l.length >= limit ? 'full' : mine(l).length >= A.perAccount ? 'account' : near(l).length >= A.perIp ? 'ip' : null;
   }
-  private cameBack(c: Conn, mine: Conn[], now: number) {
+  private cameBack(accountId: string, mine: Conn[], now: number) {
     if (mine.some(o => o.joining || o.characterId && now - o.lastRefill < DROPPED_MS)) return false;
-    for (const a of this.world.actors.values()) if (a.accountId === c.accountId) return true;
+    for (const a of this.world.actors.values()) if (a.accountId === accountId) return true;
     return false;
   }
   private giveWay(c: Conn) { this.counters.gaveWay++; if (c.characterId) this.close(c, P.CLOSE.TAKEN_OVER, 'back on another connection', false); else this.close(c, P.CLOSE.TRY_LATER, 'server full', true); }   // a page told it was taken over does not come back by itself
@@ -1042,7 +1069,7 @@ export class Gateway implements PageWorld, GuideWorld {
       return;
     }
     if (m.type === 'chest' || m.type === 'lever') {   // MP-05-09b: a pick runs in the world tick (its outcome is a command, saved at once); only a refusal is answered here
-      const why = m.type === 'chest' ? this.world.chest(c.characterId, m.p as { op: string; x?: number; y?: number }) : this.world.lever(c.characterId, m.p.i as number);
+      const why = m.type === 'chest' ? this.world.chest(c.characterId, m.p as { op: string; x?: number; y?: number; id?: number }) : this.world.lever(c.characterId, m.p.i as number);
       if (why) { this.world.metrics.reject('refused:' + m.type); this.send(c, 'combat', { k: 'refused', what: m.type, reason: why }, m.id, true); }
       return;
     }
@@ -1122,7 +1149,7 @@ export class Gateway implements PageWorld, GuideWorld {
       return;
     }
     if (m.type === 'hotbar') {   // MP-05-03b: the hotbar is kept with the character (saved with its position)
-      const why = this.world.setHotbar(c.characterId, m.p.slots as any, m.p.locks as any);
+      const why = this.world.setHotbar(c.characterId, m.p.slots as any, m.p.locks as any, m.p.skills as any);
       if (why) { this.world.metrics.reject('refused:hotbar'); this.send(c, 'combat', { k: 'refused', what: 'hotbar', reason: why }, m.id, true); }
       return;
     }
@@ -1168,7 +1195,7 @@ export class Gateway implements PageWorld, GuideWorld {
     c.joining = characterId;
     let ch: Awaited<ReturnType<Characters['snapshot']>> = null, fresh = false;
     let greenhand: unknown;   // the account's Greenhand standing (shared/greenhand.js), read with the character
-    let guide = false;   // UOR-9c: the account is a guide
+    let guide = false, failed: Error | null = null;   // guide: UOR-9c, the account is a guide; failed: the database did not answer
     try {
       /* SF-QA-018: a character out of the world is read only after its own writes are in; if it leaves the world while it is
          being read (grace over, another character of the account), the read is repeated after that save */
@@ -1181,10 +1208,11 @@ export class Gateway implements PageWorld, GuideWorld {
         if (ch && i === 0) this.setMute(c.accountId, await this.sessions.muteOf(c.accountId));   // PL-11-01: a mute put on from another process is read at the join   // the account's Greenhand standing, after the account's other writes (a character still in the world keeps its live one)
         fresh = (this.removals.get(characterId) || 0) === gen;
       }
-    } finally { c.joining = null; }
+    } catch (e) { failed = e as Error; } finally { c.joining = null; }
     if (c.closed || c.socket.readyState !== 1) return;   // closed (or closing: kicked, signed out, character deleted) while loading
+    if (failed) { c.log.error({ err: failed.message, character: characterId }, 'character could not be read'); this.error(c, 'try_later', 'Your character could not be loaded just now. Trying again…', reqId); return this.close(c, P.CLOSE.TRY_LATER, 'character not loaded', true); }
     if (this.fenced) return this.refuseFenced(c, reqId);   // replaced while the character was being read
-    if (!fresh) { c.log.warn({ character: characterId }, 'character not saved yet'); return this.error(c, 'try_later', 'Your character is still being saved. Try again in a moment.', reqId); }
+    if (!fresh) { c.log.warn({ character: characterId }, 'character not saved yet'); this.error(c, 'try_later', 'Your character is still being saved. Try again in a moment.', reqId); return this.close(c, P.CLOSE.TRY_LATER, 'character still saving', true); }
     if (!ch) { this.error(c, 'not_found', 'Character not found.', reqId); return this.close(c, P.CLOSE.FORBIDDEN, 'not your character', true); }
     if (this.fenceOf(ch.realmId) === false) { this.error(c, 'try_later', 'This realm is not served here right now. Try again in a moment.', reqId); return this.close(c, P.CLOSE.TRY_LATER, 'realm not served', true); }
     // one character per account per realm: another character of this account in the same realm is taken over
@@ -1209,7 +1237,7 @@ export class Gateway implements PageWorld, GuideWorld {
       this.presence.set(characterId, e);
       this.broadcast(ch.realmId, 'presence.join', { character: info }, characterId);
     }
-    c.characterId = characterId; c.realmId = ch.realmId;
+    c.characterId = characterId; c.realmId = ch.realmId; c.lined = false; this.line.entered(c.accountId);
     const rc = this.chars.rulesCharacter(ch); const ctx = MV.ctxFor(this.chars.SF, rc);
     rc.quests = cleanQuests(this.world.quests, ch.quests);
     rc.wo = cleanWorkOrders((ch as any).workOrders);   // QA-013: the hour each craft's work order was taken (saved with the order item)   // MP-05-10: the saved quest state, the build's quests only
@@ -1520,7 +1548,7 @@ export class Gateway implements PageWorld, GuideWorld {
 
   private onClose(c: Conn, code: number) {
     if (c.closed && !this.conns.has(c)) return;
-    c.closed = true; this.conns.delete(c); this.counters.closed++; if (c.helloTimer) { clearTimeout(c.helloTimer); c.helloTimer = null; }
+    c.closed = true; this.conns.delete(c); this.counters.closed++; if (c.lined) { c.lined = false; this.line.closed(c.accountId); } if (c.helloTimer) { clearTimeout(c.helloTimer); c.helloTimer = null; }
     c.log.info({ code }, 'ws closed');
     const e = c.characterId ? this.presence.get(c.characterId) : null;
     if (!e || e.conn !== c) return;                        // taken over, or never joined
@@ -1631,7 +1659,16 @@ export class Gateway implements PageWorld, GuideWorld {
     raw.write(out, 'latin1'); return true;
   }
 
-  private beat() { for (const c of this.conns) { if (!c.alive) { c.log.info('heartbeat missed'); c.socket.terminate(); continue; } c.alive = false; try { c.socket.ping(); } catch { /* closing */ } } }
+  /* players hear once that nothing is being saved, and once that it is again: one who only fights and walks gets no 'unsaved'
+     answer, and would lose the time since the last save if the server also stopped */
+  private toldBehind = false;
+  private tellBehind() {
+    const d = this.degraded(), bad = d.oldestMs > VALUE.tellMs || !!d.world?.behind;
+    if (bad === this.toldBehind || (!bad && (d.degraded || d.oldestMs > 0))) return; this.toldBehind = bad;
+    const text = bad ? 'The realm cannot save at the moment. You can play on, but what you do now could be lost if the server restarts.' : 'The realm is saving again.';
+    for (const e of this.presence.values()) if (e.conn) this.send(e.conn, 'notice', { from: 'realm', text });
+  }
+  private beat() { this.tellBehind();  for (const c of this.conns) { if (!c.alive) { c.log.info('heartbeat missed'); c.socket.terminate(); continue; } c.alive = false; try { c.socket.ping(); } catch { /* closing */ } } }
   /* PL-05-02: an open socket also rechecks its session with Supabase Auth (throttled to PROVIDER_RECHECK_MINUTES by recheck itself):
      a player banned, deleted or signed out everywhere at Supabase no longer plays on until the session's absolute end.
      PL-11-01: a session gone because of a ban or suspension put on elsewhere ends the socket as that sanction */
@@ -1643,11 +1680,11 @@ export class Gateway implements PageWorld, GuideWorld {
   private endConn(c: Conn, reason: string) { this.send(c, 'kicked', { reason }, undefined, true); const out = reason === 'session_ended' && this.lingerOn; if (out) c.leaving = true; this.close(c, P.CLOSE.SESSION_ENDED, reason, !out); }
 
   /* hooks for the HTTP side */
-  closeSessions(ids: string[]) { const set = new Set(ids); for (const c of [...this.conns]) if (set.has(c.sessionId)) this.endConn(c, 'session_ended'); }
+  closeSessions(ids: string[]) { const set = new Set(ids); this.line.dropSessions(set); for (const c of [...this.conns]) if (set.has(c.sessionId)) this.endConn(c, 'session_ended'); }
   /* PL-11-01 (gm/sanctions.ts): a ban or suspension ends every socket of the account at once (no grace, no D-05 linger: a GM
      decision), the player told why; a character left lingering from an earlier logout leaves too */
   sanctionAccount(accountId: string, x: Sanction): number {
-    let n = 0; const reason = x.kind === 'ban' ? 'banned' : 'suspended', text = sanctionText(x);
+    this.line.dropAccount(accountId); let n = 0; const reason = x.kind === 'ban' ? 'banned' : 'suspended', text = sanctionText(x);
     for (const c of [...this.conns]) if (c.accountId === accountId && !c.closed) { this.send(c, 'kicked', { reason, text }, undefined, true); this.close(c, P.CLOSE.SESSION_ENDED, reason, true); n++; }
     for (const e of [...this.presence.values()]) if (e.accountId === accountId && !e.conn) this.removeEntry(e);
     return n;
@@ -1658,7 +1695,7 @@ export class Gateway implements PageWorld, GuideWorld {
     if (tell) for (const e of this.presence.values()) if (e.accountId === accountId && e.conn) this.send(e.conn, 'notice', { from: 'gm', text: x ? sanctionText(x) : 'You may speak again.' });
   }
   private muted(accountId: string): string | null { const m = this.mutes.get(accountId); if (!m) return null; if (m.until <= Date.now()) { this.mutes.delete(accountId); return null; } return m.text; }
-  closeAccount(accountId: string) { for (const c of [...this.conns]) if (c.accountId === accountId) this.endConn(c, 'account_closed'); }
+  closeAccount(accountId: string) { this.line.dropAccount(accountId); for (const c of [...this.conns]) if (c.accountId === accountId) this.endConn(c, 'account_closed'); }
   /* PL-05-02: why a character cannot be deleted now, or null. A character the gateway still holds (playing, joining, lingering
      after a logout, in its reconnect grace) or whose writes have not all committed (queued, unsaved, a trade's pair write) keeps
      its row: deleting it pulled the body out of the world at once (no linger, no corpse) and a restore brought it back whole. */
@@ -1759,10 +1796,10 @@ export class Gateway implements PageWorld, GuideWorld {
     }
     let intents = 0, intentsMax = 0; for (const a of this.world.actors.values()) { const n = a.inputs.length; intents += n; if (n > intentsMax) intentsMax = n; }
     rates.sort((x, y) => y - x); const sum = rates.reduce((x, y) => x + y, 0), n = rates.length;
-    return { connections: this.conns.size, present: this.presence.size, inWorld: this.world.actors.size, saveLanes: { lanes: this.saves.lanes, running: this.saves.busy, peak: this.saves.peakRunning, requeued: this.saves.requeued }, outbox, paceHeld: this.paceHeld, paceMerged: this.paceMerged, outboxKB: Math.round(outboxBytes / 1024), outboxMaxKB: Math.round(outboxBytesMax / 1024), outboxLimitKB: MAX_OUTBOX_BYTES >> 10, socketBufferedBytes: buffered, socketBufferedMax: bufferedMax,
+    return { connections: this.conns.size, present: this.presence.size, inWorld: this.world.actors.size, line: this.line.stats(), saveLanes: { lanes: this.saves.lanes, running: this.saves.busy, peak: this.saves.peakRunning, requeued: this.saves.requeued }, outbox, paceHeld: this.paceHeld, paceMerged: this.paceMerged, outboxKB: Math.round(outboxBytes / 1024), outboxMaxKB: Math.round(outboxBytesMax / 1024), outboxLimitKB: MAX_OUTBOX_BYTES >> 10, socketBufferedBytes: buffered, socketBufferedMax: bufferedMax,
       intentsQueued: intents, intentsQueuedMax: intentsMax, bytesOutPerConnectionPerS: { avg: n ? Math.round(sum / n) : 0, p95: n ? Math.round(rates[Math.floor(n * .05)]) : 0, max: n ? Math.round(rates[0]) : 0 }, counters: { ...this.counters } };
   }
-  stats() { return { connections: this.conns.size, present: this.presence.size, inWorld: this.world.actors.size, tick: this.world.tick, ...this.counters }; }
+  stats() { return { connections: this.conns.size, present: this.presence.size, inWorld: this.world.actors.size, tick: this.world.tick, line: this.line.stats(), ...this.counters }; }
   /* stop: tell everyone, close every connection, and save where every character stands */
   async shutdown() {
     if (this.guideTimer) { clearInterval(this.guideTimer); this.guideTimer = null; }   // UOR-9c

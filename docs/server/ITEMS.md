@@ -52,6 +52,7 @@ refusal comes back as `combat { k: 'refused', what: 'item', reason }` with the r
 | `inv { pack, equip, bank }` | your inventory (bank: how many stacks) after every change and after joining |
 | `actor.enter { kind: 'remains', nid, x, y, name, mon, pile, owner, ownerName, left, items }` | remains in view |
 | `remains { nid, items }` | their new contents |
+| `combat { k: 'rewear', n, id?, why? }` | taking from your own body put `n` worn pieces back on (`id`: the first); `why`: why a piece stayed in the backpack |
 | `combat { k: 'look', t, equip }` · `{ k: 'broke', item, itemDef }` · `{ k: 'shot' \| 'wide' \| 'blocked', a, t }` | a changed look, a broken piece, arrows |
 
 ## Not online yet
