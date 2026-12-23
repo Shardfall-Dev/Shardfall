@@ -809,7 +809,7 @@ function killMon(m, src, hx) {
   if (m.quest === true) questCrabKilled();
   const kw = hx && hx.w;   // B03-007: the weapon that dealt the killing blow (a bow whose arrow lands after a swap to a sword is still the bow), never the one in hand now
   if (src === P && m._kind === 'phys' && kw && kw.skill) questEvent({ type: 'kill', mon: m.type, practice: m.quest || null, wskill: kw.skill, ranged: !!(kw.ammo || hx.ranged) });   // your own weapon's blow: a guard's, a pet's or a spell's kill teaches nothing here
-  const cont = SF.newContainer('corpse'); const drill = typeof m.quest === 'string';   // a tutorial's practice creature leaves an empty body: kills that give no credit must not farm loot
+  const cont = SF.newContainer('corpse'); const drill = typeof m.quest === 'string';   // a tutorial's practice creature leaves an empty body with nothing to carve, under its own name, whoever killed it: a drill that comes back must not farm loot, hides or meat (Codex QA 12-23)
   if (drill) { /* no loot, rare drop, map or purse */ } else if (m.pack2) cont.items.push(...m.pack2.items); else for (const k in d.loot) { const q = rnd(d.loot[k][0], d.loot[k][1]); if (q > 0) cont.items.push(lootItem(k, q, 100)); }   // a pack that was snooped or robbed is what the body holds: nothing stolen comes back
   for (const [id, ch] of drill ? [] : d.rare || []) if (R() < ch) cont.items.push(magicLoot(lootItem(id, 1, rnd(60, 100)), d.boss ? 5 : 3, d.boss ? 1 : .35));
   if (!drill) { const k = SF.STARTER_KIT.roll(d, R); if (k) cont.items.push(lootItem(k.id, 1, k.pct)); }   // a footpad's worn leather (SF.STARTER_KIT, src/wilds.js wildsBand)
@@ -818,9 +818,9 @@ function killMon(m, src, hx) {
   if (m.sp && m.sp.cem && !drill) cemLoot(cont, m);   // a town cemetery's first loot (src/cemeteries.js)
   if (!drill && (d.boss || d.diff >= 75) && R() < (d.boss ? 1 : .15)) { const m = newTreasureMap(d.boss ? 4 + (R() < .5 ? 1 : 0) : 1 + Math.floor(R() * 3)); if (m) cont.items.push(m); }   // treasure maps from strong foes
   if (m.purse && !drill) cont.items.push(SF.newItem('gold', m.purse));
-  const corpse = addEnt({ kind: 'corpse', mon: m.type, ...(m.hue ? { hue: m.hue } : {}), sect: m.sect || 0, t0: GT, killer: src ? (src === P ? P.name : src.name || (MON[src.type] || {}).n || null) : null, killKind: src && src.kind, byP: !!mine, name: d.n + ' remains', x: m.x, y: m.y, cont, expires: GT + (d.boss ? 600 : 240), skinned: !d.skin, gear: d.scout ? gearSnapOf(m) : null, ...(d.scout ? { fell: m.actorId } : {}), vari: m.vari });
+  const corpse = addEnt({ kind: 'corpse', mon: m.type, ...(m.hue ? { hue: m.hue } : {}), sect: m.sect || 0, t0: GT, killer: src ? (src === P ? P.name : src.name || (MON[src.type] || {}).n || null) : null, killKind: src && src.kind, byP: !!mine, name: (drill && m.name || d.n) + ' remains', x: m.x, y: m.y, cont, expires: GT + (d.boss ? 600 : 240), skinned: drill || !d.skin, gear: d.scout ? gearSnapOf(m) : null, ...(d.scout ? { fell: m.actorId } : {}), vari: m.vari });
   if (corpse && src && src.adv && !m.pHit) { corpse.advKill = src.actorId; src.adv.rec.kills++; ADV.stats.kills++; }   // its own kill: it may loot it (src/adventurers.js)
-  if (corpse && (P.sel === m || src === P) && mine) { P.sel = corpse; if (!P.lootHinted) { P.lootHinted = true; log('Tap the bones (or press Interact) beside them to loot.', '#ffe08a'); } }
+  if (corpse && (P.sel === m || src === P) && mine) { P.sel = corpse; if (!P.lootHinted && cont.items.length) { P.lootHinted = true; log('Tap the body (or press Interact) beside it to loot.', '#ffe08a'); } }   // the hint waits for a first body that holds something: a practice rat's is empty on purpose
   for (const e of ents) if (e.target === m) { e.target = null; if (e.kind === 'mon') e.state = 'return'; }
   if (P.sel === m) { P.sel = mine ? null : corpse; if (!P.armT || P.armT === m) P.armed = false; }   // a swing armed on someone else (controls C8) goes on
   if (mine) { log((d.boss ? 'You have felled ' : 'You slay the ') + (typeof m.quest === 'string' && m.name || d.n) + '.', '#ffe08a'); if (d.boss) { say(P, d.fallLine || 'The bell falls silent.'); } }
@@ -2095,7 +2095,7 @@ function stealthUse() {
 /* ---- Animal Taming ---- */
 function tameStart(m) {
   const d = MON[m.type], min = tameMin(m.type);
-  if (min === null || d.boss || d.scout) return log('That creature cannot be tamed.', '#ffb070');
+  if (min === null || d.boss || d.scout || m.quest) return log('That creature cannot be tamed.', '#ffb070');   // m.quest: a practice creature comes back for nothing, so it is never a pet either
   if (!inReach(m, SF.TAME.range)) return;
   if (sv('animaltaming') < min) return log(`You have no chance of taming this creature (${d.n}: ${min.toFixed(1)}).`, '#ffb070');
   if (m.target === P && m.state !== 'idle') return log('The animal is too angry to continue taming.', '#ffb070');
@@ -3377,10 +3377,6 @@ function drawSheet(g, type, row, col, x, y) { const im = MSI[type], m = MON_SHEE
    Poses follow the simulation: 'tele' shows wind-up, the strike event (impactT) starts the impact → recover timing, movement plays the walk cycle.
    Facing is latched for the whole attack. Drawn unprocessed (no outline, tint or alpha threshold) so baked rims and glints survive. ---- */
 const BSI = {}, BSM = {}, BMOB = {}; for (const m of BESTIARY.mobs) BMOB[m.id] = m;
-/* a creature that keeps older standing art can carry a death strip of its own (BESTIARY.death, tools/art-pipeline/death_strips.py):
-   it is registered as the sheet "<id>~dead", a layout with nothing but its death, and decoded the first time such a body is on screen */
-for (const id in BESTIARY.death || {}) { const d = BESTIARY.death[id], k = id + '~dead', frames = d.durationMs.map((v, i) => i);
-  BESTIARY.src[k] = d.src; BMOB[k] = { id: k, layout: { columns: frames, animations: { death: { frames, durationMs: d.durationMs, loop: false } } } }; }
 const BALIAS = {};   // variant creature id → the sheet it draws (src/bestiary2.js): a Bestiary 2.0 variant uses its base's sheet, layout and mask in its own colour
 /* Sheets of the first three packs are small and decode at start. A creature with its own layout (v1.2.0 on: 30-odd columns, 20+ MB once decoded)
    is decoded the first time it is on screen, so the phone holds only the species it is looking at; until then the older art is drawn. */
@@ -3476,20 +3472,11 @@ function drawBestiary(g, e, x, y) {
   return true;
 }
 /* a layout creature's remains: its death animation from the moment it fell, then the settled last frame (the corpse) */
-/* the sheet a body is drawn from: the creature's own, or the death strip of the art it wears (a recoloured variant tints a copy) */
-function bsDeadKey(id) {
-  if (bsLayout(id)) return id;
-  const md = MON[id], base = BMOB[id + '~dead'] ? id : md && (md.deathOf || md.art), k = base + '~dead'; if (!BMOB[k]) return id;
-  if (base === id || !md.tint) { bsLoad(k); return k; }
-  const own = id + '~dead'; if (BSI[own]) return own;
-  bsLoad(k); if (!BSI[k]) return k;
-  BSI[own] = b2TintSheet(BSI[k], md.tint); BSR[own] = bsRows(BSI[own]); BMOB[own] = BMOB[k]; BSL[own] = 1; return own;
-}
 function drawBestiaryCorpse(g, e, x, y) {
-  const key = bsDeadKey(e.mon); bsLoad(key);
-  const L = bsLayout(key), D = L && L.animations.death; if (!D || !BSR[key]) return false; const F = BESTIARY.frame, s = MON[e.mon].artScale || 1;
+  bsLoad(e.mon);
+  const L = bsLayout(e.mon), D = L && L.animations.death; if (!D || !BSR[e.mon]) return false; const F = BESTIARY.frame, s = MON[e.mon].artScale || 1;
   const col = bsTimed(D, (GT - (e.t0 || 0)) * 1000, true); g.imageSmoothingEnabled = false;
-  bsBlit(g, key, bsVariantOf(e), e.sect || 0, col, Math.round(x - F.pivot[0] * s), Math.round(y - F.pivot[1] * s), Math.round(F.width * s), Math.round(F.height * s));
+  bsBlit(g, e.mon, bsVariantOf(e), e.sect || 0, col, Math.round(x - F.pivot[0] * s), Math.round(y - F.pivot[1] * s), Math.round(F.width * s), Math.round(F.height * s));
   if (e.cont && (e.cont.items.length || e.full)) { const tw = (Math.sin(GT * 5 + e.x) + 1) / 2; g.fillStyle = `rgba(255,224,120,${.4 + .6 * tw})`; g.fillRect(Math.round(x + 9), Math.round(y - 12), 2, 2); }
   return true;
 }
@@ -4155,12 +4142,12 @@ const ACT = {
   assign: d => { ASSIGN = { k: d.k, id: d.id }; openPanel('assign'); }, setslot: d => { P.hotbar[+d.i] = ASSIGN; closePanel(); },
   lock: d => { const s = P.skills[d.k]; s.lock = s.lock === 'raise' ? 'hold' : s.lock === 'hold' ? 'lower' : 'raise'; renderPanel(); },
   cast: d => { closePanel(); castSlot(d.s); },
-  take: d => { const c = P.lootOpen; if (!lootGuard(c, 2)) { renderPanel(); return; } const it = findU(c.cont, d.u); if (!it) { log('That item is gone.', '#ffb070'); renderPanel(); return; } const id = it.id, r = SF.EQ.pickupMost(P, c.cont, { uid: it.uid, qty: d.half ? Math.ceil(it.qty / 2) : it.qty }); if (!r.ok) log(cap1(r.reason) + '.', '#ffb070'); else { if (id === 'gold') snd('loot.coin'); if (r.partial) log('You take ' + r.qty + ' of ' + r.asked + ': the rest is too heavy to carry.', '#ffb070'); npcdLooted(c, P); /* a person's body: robbing an innocent inside its loot-rights window is a crime (src/npcdeath.js) */ } renderPanel(); if (c.mine || c.pile || c.kind === 'chest') save(); },   // launch QA 12-17: the most that fits, so a dead pack animal's merged load comes up in trips
-  takeall: () => { const c = P.lootOpen; if (!c) return; if (!lootGuard(c, 2)) { renderPanel(); return; } let n = 0, gold = 0, why = ''; const res = SF.EQ.takeAll(P, c.cont); for (const t of res.took) { n++; if (t.id === 'gold') gold++; } why = res.why; if (why) log((n ? 'Some is left: ' : '') + cap1(why) + '.', '#ffb070'); if (n) { snd(gold ? 'loot.coin' : 'loot.rummage'); npcdLooted(c, P); } /* one cue for the whole transfer; Take all is looting too (v0.39) */ renderPanel(); if (c.mine || c.pile || c.kind === 'chest') save(); },   // launch QA 12-17: past a refusal, whole things first, then the most of the rest
+  take: d => { const c = P.lootOpen; if (!lootGuard(c, 2)) { renderPanel(); return; } const it = findU(c.cont, d.u); if (!it) { log('That item is gone.', '#ffb070'); renderPanel(); return; } const id = it.id, r = SF.EQ.pickupMost(P, c.cont, { uid: it.uid, qty: d.half ? Math.ceil(it.qty / 2) : it.qty }); if (!r.ok) log(cap1(r.reason) + '.', '#ffb070'); else { if (id === 'gold') snd('loot.coin'); rewearFrom(c, [it.uid]); if (r.partial) log('You take ' + r.qty + ' of ' + r.asked + ': the rest is too heavy to carry.', '#ffb070'); npcdLooted(c, P); /* a person's body: robbing an innocent inside its loot-rights window is a crime (src/npcdeath.js) */ } renderPanel(); if (c.mine || c.pile || c.kind === 'chest') save(); },   // launch QA 12-17: the most that fits, so a dead pack animal's merged load comes up in trips
+  takeall: () => { const c = P.lootOpen; if (!c) return; if (!lootGuard(c, 2)) { renderPanel(); return; } let n = 0, gold = 0, why = ''; const res = SF.EQ.takeAll(P, c.cont, null, c.mine ? c.cont.worn : null); for (const t of res.took) { n++; if (t.id === 'gold') gold++; } why = res.why; if (why) log((n ? 'Some is left: ' : '') + cap1(why) + '.', '#ffb070'); if (n) { snd(gold ? 'loot.coin' : 'loot.rummage'); npcdLooted(c, P); rewearFrom(c, res.took.map(t => t.uid)); } /* one cue for the whole transfer; Take all is looting too (v0.39) */ renderPanel(); if (c.mine || c.pile || c.kind === 'chest') save(); },   // launch QA 12-17: past a refusal, whole things first, then the most of the rest
   skin: () => { const c = P.lootOpen || P.sel; if (c && c.mon && !P.ghost && dist(c, P) <= 2) skin(c); else if (P.ghost) lootGuard(c, 2); else log('Stand by the remains.'); },
-  depgold: () => { let g = 0; for (const it of P.pack.items.filter(i => i.id === 'gold')) if (SF.transfer(P.pack, P.bank, it.uid, it.qty).ok) g++; if (g) { snd('loot.coin'); questEvent({ type: 'trade', op: 'deposit' }); } save(); renderPanel(); },
-  dep: d => { const it = findU(P.pack, d.u); if (it && SF.transfer(P.pack, P.bank, it.uid, it.qty).ok) questEvent({ type: 'trade', op: 'deposit' }); save(); renderPanel(); },
-  depeq: d => { const r = SF.EQ.unequipItem(P, { slot: d.s }); if (!r.ok) return; SF.transfer(P.pack, P.bank, r.uid); questEvent({ type: 'trade', op: 'deposit' }); if (d.s === 'weapon') weaponChanged(); save(); renderPanel(); },
+  depgold: () => { let g = 0; for (const it of P.pack.items.filter(i => i.id === 'gold')) { const q = it.qty; if (SF.transfer(P.pack, P.bank, it.uid, q).ok) g += q; } if (g) { snd('loot.coin'); questEvent({ type: 'trade', op: 'deposit', gold: g }); } save(); renderPanel(); },
+  dep: d => { const it = findU(P.pack, d.u), q = it ? it.qty : 0; if (it && SF.transfer(P.pack, P.bank, it.uid, q).ok) questEvent({ type: 'trade', op: 'deposit', gold: it.id === 'gold' ? q : 0 }); save(); renderPanel(); },
+  depeq: d => { const r = SF.EQ.unequipItem(P, { slot: d.s }); if (!r.ok) return; if (SF.transfer(P.pack, P.bank, r.uid).ok) questEvent({ type: 'trade', op: 'deposit', gold: 0 }); if (d.s === 'weapon') weaponChanged(); save(); renderPanel(); },
   notewrite: () => { const el = document.getElementById('notegold'), n = el ? Math.floor(+el.value) : 0; const r = SF.writeNote(P.bank, P.pack, n, cap()); if (!r.ok) { log(r.reason, '#ffb070'); return; } NOTE_UI.v = n; questEvent({ type: 'trade', op: 'note' }); log(`The banker writes you a note for ${SF.goldText(n)} gold.`, '#ffe08a'); snd('ui.page'); save(); renderPanel(); },
   notecash: d => { const from = findU(P.pack, d.u) ? P.pack : P.bank, it = findU(from, d.u); const r = SF.cashNote(from, it, P.bank); if (!r.ok) { log(r.reason, '#ffb070'); return; } questEvent({ type: 'trade', op: 'cash' }); log(`The banker cashes your note: ${SF.goldText(r.gold)} gold into your bank.`, '#ffe08a'); snd('loot.coin'); save(); renderPanel(); },
   wd: d => { const it = findU(P.bank, d.u); if (!it) return; const n = bankTakeQty(it, d); if (n === null) return; const r = SF.transfer(P.bank, P.pack, it.uid, n, { cap: cap() }); if (!r.ok) log(r.reason, '#ffb070'); else questEvent({ type: 'trade', op: 'withdraw' }); save(); renderPanel(); },
@@ -4436,13 +4423,13 @@ const GQD = {
     reward: { gold: 20, items: [{ id: 'tongs', starter: true }] }, done: '“A true edge. That one goes on Hammer & Mail’s rack. Take the purse, and fresh tongs: yours are worn by now.”',
     next: 'More of Tobias’s work opens in a later build.' },
   /* Starter lessons (Stage 4): short errands that teach how the town's services work. plain: no skill header (no skill is asked for). Their steps count
-     the counter's own acts (questEvent 'trade': buy, sell, deposit, withdraw, train; 'bandage': a treatment carried through), online too (server/src/world/quests.ts). */
+     the counter's own acts (questEvent 'trade': buy, sell, deposit (gold: the coins that went in, 0 for anything else), withdraw, train; 'bandage': a treatment carried through), online too (server/src/world/quests.ts). */
   BK1: { id: 'BK1', guild: 'abbank', npc: 'banker', town: 'abeerdoom', giver: 'Aldous Penwright', skill: 'itemidentification', min: 0, plain: true, n: 'A Safe Place for Gold',
     say: '“What is in the bank is safe when you die, and safe from thieves. Gold in your pack is not, and neither is a purse in a corpse’s hand. Here are twenty gold as a start: put them into the bank with Deposit all gold, then take something out again, so you know the way both ways. Every bank in Anniabreen holds the same account.”',
     grant: [{ id: 'gold', qty: 20 }],
     steps: [
-      { t: 'Deposit gold into your bank box (open the bank and press Deposit all gold)', short: 'Deposit gold in the bank', need: 1, ev: e => e.type === 'trade' && e.op === 'deposit' ? 1 : 0, at: () => gqNpc(GQD.BK1) },
-      { t: 'Take something out of your bank box (press Withdraw beside it)', short: 'Withdraw from the bank', need: 1, ev: e => e.type === 'trade' && e.op === 'withdraw' ? 1 : 0, at: () => gqNpc(GQD.BK1) }],
+      { t: 'Deposit gold into your bank box (open the bank and press Deposit all gold)', short: 'Deposit gold in the bank', need: 1, ev: e => e.type === 'trade' && e.op === 'deposit' && e.gold > 0 ? 1 : 0, at: () => gqNpc(GQD.BK1) },
+      { t: 'Take something out of your bank box (press Take, Take all or Withdraw beside it)', short: 'Take something out of the bank', need: 1, ev: e => e.type === 'trade' && e.op === 'withdraw' ? 1 : 0, at: () => gqNpc(GQD.BK1) }],
     reward: { gold: 10 }, done: '“There. Keep a purse for the road and the rest here. Wear nothing you cannot afford to lose where the dead can take it.”',
     next: 'Hal Brightwater at Brightwater Provisions teaches buying and selling (A Fair Price).' },
   FP1: { id: 'FP1', guild: 'abprov', npc: 'provisioner', town: 'abeerdoom', giver: 'Hal Brightwater', skill: 'itemidentification', min: 0, plain: true, n: 'A Fair Price',
@@ -4884,7 +4871,7 @@ function npcTip(id) {
   if (id === 'CG1') return tutDay() ? '“North of the castle, past the north road. The gate is in the east fence.”' : '“Night now. The dead are up in numbers; I would wait for daylight.”';
   if (id === 'ED1') { const i = gqStep(id); return i === 0 ? (findTool('tongs') ? '“My anvil, beside the forge. Weapons, then Dagger, in iron.”' : '“No tongs? Hal Brightwater sells them on the square.”') : '“Let me see it.”'; }
   if (id === 'FI1') { const i = gqStep(id), ore = SF.countMat(P.pack, 'ore', 'iron'); return i === 0 ? (findTool('pickaxe') ? '“Right at the mine mouth, on the mountain face. Swing at the rock.”' : '“No pick? Hal Brightwater sells them on the square.”') : i === 1 ? (ore >= 3 ? '“The mine forge is west of here. Open crafting at the forge and smelt iron.”' : '“A bad smelt eats an ore. Back to the same face for another three.”') : '“Show me the bar, and keep it.”'; }
-  if (id === 'BK1') return gqStep(id) === 0 ? '“Open the bank here and press Deposit all gold.”' : '“Press Withdraw beside anything in your bank box.”';
+  if (id === 'BK1') return gqStep(id) === 0 ? '“Open the bank here and press Deposit all gold.”' : '“Now take something out: Take or Take all beside your gold, Withdraw beside a single thing.”';
   if (id === 'FP1') return gqStep(id) === 0 ? '“Talk to Hal and open the Buy tab.”' : '“Open the Sell tab; sell back what you bought. Not starter gear.”';
   if (id === 'HW1') return SF.count(P.pack, 'pine') >= 4 ? '“Lovely, hand them over.”' : findTool('hatchet') ? '“Out through any gate to the pines. Four logs, love.”' : '“No hatchet? Hal Brightwater sells them, or buy the logs.”';
   if (id === 'HW2') return ['“Brother Cael, at the House of the White Hand.”', '“Hal Brightwater, on the Exchange.”', '“Aldous Penwright, at the West Bank.”'][Math.max(0, gqStep(id))] || '“Back to me, then.”';
@@ -5174,6 +5161,13 @@ function equipUid(u, slot) {
   if (!r.ok) { log(cap1(r.reason) + '.', '#ffb070'); return false; }
   snd('item.equip'); if (r.slot === 'weapon' || r.displaced.some(x => x.slot === 'weapon')) weaponChanged(); eqChanged(); return true;
 }
+/* the pieces just taken (uids) from your own body that you wore when you fell go back on (EQ.rewear); online the server does it */
+function rewearFrom(c, uids) {
+  if (!c.mine || !c.cont.worn) return; const back = {}; for (const s in c.cont.worn) if (uids.includes(c.cont.worn[s])) back[s] = c.cont.worn[s];
+  const r = SF.EQ.rewear(P, back);
+  if (r.on.length) { snd('item.equip'); if (r.on.some(o => o.slot === 'weapon')) weaponChanged(); eqChanged(); log(SF.EQ.rewearLine(r.on.length, r.on[0].item.id), '#ffe08a'); }
+  if (r.why) log(cap1(r.why) + '.', '#ffb070');
+}
 document.addEventListener('click', ev => { const b = ev.target.closest('[data-a]'); if (!b) return; const f = ACT[b.dataset.a]; if (f && P) { ev.preventDefault(); try { f(b.dataset, b); } catch (e) { console.error(e); } refreshHud(); } });
 
 /* ---------- touch / mouse input ---------- */
@@ -5322,7 +5316,7 @@ function saveData() {
     if (P.base) Object.assign(c, P.base); if (P.base && P.str > P.base.str) c.strBuffed = P.str;   // statuses are not saved: on load the buff is over (SF-QA-030)
     c.magery = { mig: (P.mg && P.mg.mig) || 0 };
     c.petGhosts = (P.petGhosts || []).slice(0, SKD.BOND.ghosts);   // SBX-14: bonded pets' spirits
-    const corpses = ents.filter(e => e.mine && !e.gone).map(e => ({ x: e.x, y: e.y, items: e.cont.items, left: e.expires - GT, diedAgo: GT - e.cont.diedAt, ...(e.gear ? { gear: e.gear, sect: e.sect || 0 } : {}) }));
+    const corpses = ents.filter(e => e.mine && !e.gone).map(e => ({ x: e.x, y: e.y, items: e.cont.items, left: e.expires - GT, diedAgo: GT - e.cont.diedAt, ...(e.cont.worn ? { worn: e.cont.worn } : {}), ...(e.gear ? { gear: e.gear, sect: e.sect || 0 } : {}) }));
     const piles = ents.filter(e => e.kind === 'corpse' && e.pile && !e.gone && e.cont.items.length && e.expires > GT).map(e => ({ x: e.x, y: e.y, items: e.cont.items, left: Math.round((e.expires - GT) * 10) / 10, ...(e.cargo ? { cargo: e.cargo, name: e.name } : {}), ...(e.name === SF.RARES.SPAWN.name ? { rk: 1 } : {}) }));   // rk: a rare spot's find (src/furniture-ui.js rsTick)   // cargo: v0.61.3, the merchant's abandoned goods keep their link to him
     const chests = []; for (const [k, ch] of CHESTS) if (ch.open && ch.refill > GT) chests.push([k, Math.round((ch.refill - GT) * 10) / 10, ch.cont ? ch.cont.items : []]);
     let maxUid = 0; const scan = it => { if (it && it.uid > maxUid) maxUid = it.uid; if (it && Array.isArray(it.items)) it.items.forEach(scan); }; P.pack.items.forEach(scan); P.bank.items.forEach(scan); Object.values(P.equip).forEach(scan); corpses.forEach(c2 => c2.items.forEach(scan)); ents.forEach(e2 => { if (e2.kind === 'pet' && e2.cont) e2.cont.items.forEach(scan); }); piles.forEach(c2 => c2.items.forEach(scan)); chests.forEach(c2 => c2[2].forEach(scan));
@@ -5451,7 +5445,7 @@ function boot(saved, fresh) {
   if (saved) { for (const row of saved.nodes || []) { if (!Array.isArray(row)) continue; const [k, gen, spec, n, max, t] = row; RES.set(k, { gen, spec: spec || undefined, n, max, t }); }
     const c = saved.char; P = newChar({ name: c.name, str: c.str, dex: c.dex, int: c.int, skills: {}, look: c.look }); Object.assign(P, c); ghLoad(c); P.equip = Object.assign(emptyEquip(), P.equip); delete P.equip.armor; SF.setUidBase(saved.uid || 1); GT = saved.gt || 0;
     for (const k of Object.keys(SF.newSkills())) if (!P.skills[k]) P.skills[k] = { v: 0, lock: 'raise' };
-    for (const co of saved.corpses || []) { if (!co || !Array.isArray(co.items)) continue; const cont = SF.newContainer('corpse', 'p1'); cont.items = co.items; cont.diedAt = GT - (co.diedAgo ?? 999); cont.expires = GT + co.left; addEnt({ kind: 'corpse', mine: true, name: 'your body', x: co.x, y: co.y, cont, expires: GT + co.left, gear: SF.GEAR.restore(co.gear), sect: co.sect || 0 }); }
+    for (const co of saved.corpses || []) { if (!co || !Array.isArray(co.items)) continue; const cont = SF.newContainer('corpse', 'p1'); cont.items = co.items; cont.diedAt = GT - (co.diedAgo ?? 999); cont.expires = GT + co.left; if (co.worn && typeof co.worn === 'object') cont.worn = co.worn; addEnt({ kind: 'corpse', mine: true, name: 'your body', x: co.x, y: co.y, cont, expires: GT + co.left, gear: SF.GEAR.restore(co.gear), sect: co.sect || 0 }); }
     if (P.ghost && !Number.isFinite(c.ghostAt)) P.ghostAt = GT - 12;
     treasureLoad(c.cx, saved.chests); worldItemsLoad(saved); sanitizeChar();   // dug treasure chests first, so an opened one takes its saved contents
     { const extra = ents.filter(e => e.kind === 'corpse' && e.cont && (e.mine || e.pile)).map(e => e.cont).concat([...CHESTS.values()].filter(ch => ch.cont).map(ch => ch.cont));
@@ -5529,7 +5523,7 @@ Object.assign(window.__SF, { drawBlood, drawHeroCorpse, corpseIsPerson, drawFigu
 window.__SF.petGrowDev = { petGrow, petGrowFight, loreUse };   // tests: pets that grow (SK.PET_GROW, tests/pet-smoke)
 Object.assign(window.__SF, { RL, RLG, rlDev, rlTick, rlGrid, rlPlan, rlNews, rlBardPos, rlEncStart, rlTownName, rlNearestTown });   // Living World part 2 (src/roadlife.js)
 Object.assign(window.__SF, { SHOPS, MYP, ABL, mypSellRate, mypRepair, mypPopulate, VFX });   
-Object.assign(window.__SF, { ACT, dropPile, lootGuard, ghostBody, playerDies, resurrect, finishSkin, skin, rmEnt, addEnt });   // loot/carve guards (v0.106), for the browser suites   // Mynoc's people (src/mynoc-people.js)
+Object.assign(window.__SF, { ACT, dropPile, lootGuard, ghostBody, playerDies, resurrect, finishSkin, skin, tameStart, rmEnt, addEnt });   // loot/carve guards (v0.106), for the browser suites   // Mynoc's people (src/mynoc-people.js)
 Object.assign(window.__SF, { CEMETERIES, CEM_LOG, CEM_SPAWNS, CEM_LOOT, CEM_LICH_DELAY, cemAt, cemLoot, cemZoneAt, killMon, ecoNight, ENV_SPR }); Object.defineProperty(window.__SF, 'CEMK', { get: () => CEMK });   // town cemeteries (src/cemeteries.js)   // Mynoc's people (src/mynoc-people.js)
 Object.assign(window.__SF, { TIER, TIER_DOZE, tierStep, tierBusy, tierInspect, tierMeasure, ECO_POP, ecoRestore, ecoSpawnKeys, ecoLoad });   // Living World phase 6 (src/tiers.js, src/ecology.js)
 Object.defineProperties(window.__SF, { PICKT: { get: () => PICKT }, TRACKS: { get: () => TRACKS }, TRACKUI: { get: () => TRACKUI } });   // live views (Object.assign would copy a getter's value)

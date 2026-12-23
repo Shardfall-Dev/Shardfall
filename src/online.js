@@ -104,6 +104,7 @@ function onPlay(id) {
 }
 /* release compatibility (MP-01-02): the page says which rules it was built from (SF_RELEASE, written into the build by
    build.sh); the server refuses a different one at hello, and the page checks the welcome too, so neither sends a gameplay command */
+const ON_ADDRESS = 'Too many players are connected from your address right now (a shared mobile, school or office network can do this). Try again in a few minutes.';
 const ON_UPDATE = 'This page is out of date. Reload the page to get the current version of the game.';
 function onRelease() { return typeof SF_RELEASE === 'object' && SF_RELEASE ? { release: { build: SF_RELEASE.build, rules: SF_RELEASE.rules } } : {}; }
 function onReleaseOk(r) { return !(r && typeof SF_RELEASE === 'object' && SF_RELEASE) || (r.rules === SF_RELEASE.rules && r.protocol === SF_RELEASE.protocol); }
@@ -122,10 +123,11 @@ function onConnect() {
     else if (m.type === 'state' || m.type === 'actor.enter' || m.type === 'actor.leave' || m.type === 'combat' || m.type === 'gain' || m.type === 'inv' || m.type === 'remains' || m.type === 'counter' || m.type === 'door' || m.type === 'gather' || m.type === 'craft' || m.type === 'chest' || m.type === 'tiles' || m.type === 'fixture' || m.type === 'folk' || m.type === 'trade') { if (ONW) owMessage(m); return; }   // playtest 2026-12-11: fixture, folk and trade were dropped here (owMessage handles them)
     else if (m.type === 'presence.join') L.presence.set(m.p.character.characterId, Object.assign({ connected: true }, m.p.character));
     else if (m.type === 'presence.leave') L.presence.delete(m.p.characterId);
-    else if (m.type === 'notice') { L.notices = (L.notices || []).concat([m.p.text]).slice(-5); if (ONW) log('Game Master: ' + m.p.text, '#ffd27a'); }
+    else if (m.type === 'notice') { L.notices = (L.notices || []).concat([m.p.text]).slice(-5); if (ONW) log((m.p.from === 'realm' ? '' : 'Game Master: ') + m.p.text, '#ffd27a'); }
     else if (m.type === 'say') { if (typeof chatHear === 'function') chatHear(m.p); }
     else if (m.type === 'pong') { if (typeof m.p.t === 'number') L.rtt = Math.round(performance.now() - m.p.t); L.tick = m.p.tick; }
     else if (m.type === 'kicked') { L.stop = true; L.status = 'ended'; L.note = ({ taken_over: 'This character was opened in another window or device.', another_character: 'Another of your characters joined this realm.', session_ended: 'You were signed out.', character_deleted: 'This character was deleted.', account_closed: 'This account was closed.', server_restart: 'The server is restarting. You will be back in a moment.', gm_kick: 'A Game Master removed you from the realm.', banned: m.p.text || 'This account is banned.', suspended: m.p.text || 'This account is suspended.' })[m.p.reason] || 'Disconnected by the server.'; if (m.p.reason === 'server_restart') { L.stop = false; L.status = 'reconnecting'; if (ONW) log(L.note, '#ffd27a'); } }   // a restart is not the end: the close that follows reconnects, so no Disconnected window
+    else if (m.type === 'error' && m.id === 'hello' && m.p.code === 'try_later') { L.status = 'reconnecting'; L.note = m.p.message; try { ws.close(1000, 'try later'); } catch (e) { } }   // a character still being saved, a database away, a server moving: the close that follows tries again
     else if (m.type === 'error' && m.id === 'hello') { L.stop = true; L.status = 'ended'; L.note = m.p.message; }
     else if (m.type === 'error' && m.p && m.p.code === 'muted') { if (ONW) log(m.p.message, '#ff9a7a'); }   // PL-11-01: a muted player is told why nobody hears them
     if (ONW) { if (L.status === 'ended') owEnded(L.note); else owBar(); return; }
@@ -135,10 +137,10 @@ function onConnect() {
     if (ON.lobby !== L || L.ws !== ws) return; L.ws = null;
     if (ev.code === ONP.CLOSE.UNAUTHORIZED || ev.code === 1006 && !L.character && L.tries > 2) { L.stop = true; L.status = 'ended'; L.note = L.note || 'Could not connect. Your session may have ended.'; }
     if ([ONP.CLOSE.FORBIDDEN, ONP.CLOSE.TAKEN_OVER, ONP.CLOSE.SESSION_ENDED, ONP.CLOSE.PROTOCOL, ONP.CLOSE.TOO_MANY].includes(ev.code)) L.stop = true;
-    if (ev.code === ONP.CLOSE.TOO_MANY) L.note = /account/.test(ev.reason) ? 'This account is already connected in too many windows. Close one and try again.' : 'Too many players are connected from your address right now (a shared mobile, school or office network can do this). Try again in a few minutes.';
-    if (ev.code === ONP.CLOSE.TRY_LATER && ev.reason === 'server full') L.note = 'The realm is full. Trying again…';
+    if (ev.code === ONP.CLOSE.TOO_MANY) L.note = /account/.test(ev.reason) ? 'This account is already connected in too many windows. Close one and try again.' : ON_ADDRESS;
     if (L.stop) { L.status = 'ended'; if (ONW) owEnded(L.note || 'Disconnected.'); else onLobbyPaint(); return; }
     if (ONW) { ONW.pending = []; ONW.batch = []; owBar(); }
+    if (ev.code === ONP.CLOSE.TRY_LATER && ev.reason === 'server full') return onLine(L);
     onRetry();
   };
   clearInterval(L.pingT); L.pingT = setInterval(() => onWatch(L), ON_WATCH_MS);
@@ -166,11 +168,75 @@ function onDead(L, ws) {
   L.ws = null; L.probeAt = 0; if (ONW) { ONW.pending = []; ONW.batch = []; owBar(); }
   onRetry();
 }
+/* ---- the waiting line of a full realm (docs/server/WAITING_LINE.md) ---- a page refused "server full" takes a place in the line, asks
+   again when the server says (every few seconds at the front, a minute far back) and connects by itself when it is its turn. The place
+   is the account's: another page, a reload or a dropped connection finds it again while the server keeps it (3 minutes). */
+const ONLINE_TITLE = typeof document !== 'undefined' ? document.title : '';
+async function onLine(L) {
+  if (ON.lobby !== L || L.stop) return;
+  const Q = L.line || (L.line = { ticket: null, at: null, first: 0, asking: false }); if (Q.asking) return;
+  if (L.status !== 'waiting') { L.status = 'waiting'; onLinePaint(L); }
+  Q.asking = true; clearTimeout(L.timer); let r = null, after = 0;
+  try { r = await onApi('POST', Q.ticket ? '/api/line/poll' : '/api/line/join', Q.ticket ? { ticket: Q.ticket } : {}); Q.lost = false; }
+  catch (e) {
+    if (e.status === 404 && Q.ticket) { Q.ticket = null; Q.first = 0; after = 200; }   // the place lapsed, or the server started anew: a new one
+    else if (e.status === 401) { L.stop = true; L.status = 'ended'; L.note = 'Your session ended. Please sign in again.'; }
+    else { if (e.code === 'bad_csrf') await onRefreshSession(); Q.lost = true; after = 5000 + Math.random() * 3000; }
+  } finally { Q.asking = false; }
+  if (ON.lobby !== L) return;
+  if (L.stop) { onLineDone(L); if (L.status === 'ended') { if (ONW) owEnded(L.note); else onLobbyPaint(); } return; }
+  if (r && r.ticket) Q.ticket = r.ticket;
+  if (r && (r.state === 'go' || r.state === 'come')) {   // come: a place is kept for this player (still in the world, or a Game Master)
+    Q.at = null; Q.go = true; onLinePaint(L); onLineDone(L);
+    if (r.state === 'go') { L.tries = 0; return onConnect(); }
+    L.tries++; L.timer = setTimeout(onConnect, 2000 + Math.random() * 1000); return;
+  }
+  if (r && r.state === 'address') { L.stop = true; L.status = 'ended'; L.note = ON_ADDRESS; onLineDone(L); if (ONW) owEnded(L.note); else onLobbyPaint(); return; }
+  if (r) {
+    Q.go = false; Q.why = r.state;
+    if (r.state === 'wait') { Q.at = r; if (r.place > Q.first) Q.first = r.place; after = r.every * (.9 + Math.random() * .1); }
+    else { Q.at = null; after = 15000 + Math.random() * 10000; }   // playing in another window, or no room in the line either
+  }
+  onLinePaint(L); onLineAwake(L); onLineTimer(L, after);
+}
+/* the next question. A browser slows a hidden page's own timers to one a minute, and a line is what people leave in the background: a
+   worker's timer is not slowed */
+let ONQ_W;
+function onLineTimer(L, ms) {
+  clearTimeout(L.timer); const n = L.line.n = (L.line.n || 0) + 1, go = () => { if (L.line && L.line.n === n && L.status === 'waiting') onLine(L); };
+  L.timer = setTimeout(go, ms);
+  if (ONQ_W === undefined) { try { ONQ_W = new Worker(URL.createObjectURL(new Blob(['onmessage=e=>setTimeout(()=>postMessage(0),e.data)'], { type: 'text/javascript' }))); } catch (e) { ONQ_W = null; } }
+  if (ONQ_W) { ONQ_W.onmessage = go; ONQ_W.onerror = () => { ONQ_W = null; }; ONQ_W.postMessage(ms); }
+}
+/* a phone that puts its screen out stops the page, and its place would be lost: the screen stays on while the line is in front */
+async function onLineAwake(L) {
+  if (L.awake || !navigator.wakeLock || document.visibilityState !== 'visible') return;
+  try { const k = L.awake = await navigator.wakeLock.request('screen'); k.addEventListener('release', () => { if (L.awake === k) L.awake = null; }); if (L.status !== 'waiting') onLineDone(L); } catch (e) { L.awake = null; }
+}
+function onLineDone(L) { document.title = ONLINE_TITLE; const k = L.awake; L.awake = null; try { if (k && k.release) k.release(); } catch (e) { } }
+function onLineLeave(L) {   // left on purpose: the place goes to the next one
+  const Q = L.line; onLineDone(L); if (!Q || !Q.ticket || L.status !== 'waiting') return;
+  try { fetch('/api/line/leave', { method: 'POST', keepalive: true, credentials: 'same-origin', headers: { 'x-shardfall': '1', 'content-type': 'application/json' }, body: JSON.stringify({ ticket: Q.ticket }) }).catch(() => { }); } catch (e) { }
+  Q.ticket = null;
+}
+function onLinePaint(L) { const p = L.line && L.line.at && L.status === 'waiting' ? L.line.at.place : 0; document.title = p ? `(${p}) ${ONLINE_TITLE}` : ONLINE_TITLE; if (ONW) owBar(); else onLobbyPaint(); }
+const onMany = (n, one, many) => `${Number(n).toLocaleString('en')} ${n === 1 ? one : many}`;
+function onLineHtml(L, leave) {
+  const Q = L.line || {}, a = Q.at, far = a && Q.first > 1 ? Math.min(1, Math.max(0, 1 - (a.place - 1) / Q.first)) : a ? .9 : 0;
+  const eta = a && a.eta ? a.eta >= 120 ? `about ${Math.round(a.eta / 60)} hours` : a.eta >= 60 ? 'about an hour' : `about ${onMany(a.eta, 'minute', 'minutes')}` : '';
+  const head = Q.go ? '<p class="onlnext">It is your turn. The gates are opening…</p>'
+    : a ? `<p class="onlplace"><span>Your place in line</span><b>${Number(a.place).toLocaleString('en')}</b><span>${a.place === 1 ? 'You are next.' : onMany(a.place - 1, 'traveller is', 'travellers are') + ' ahead of you.'}</span></p>`
+    : `<p class="onlnext">${Q.why === 'playing' ? 'This account is already playing in another window or on another device. Close it there and you can come in here.' : Q.why === 'closed' ? 'The waiting line is full as well. This page keeps trying for a place in it.' : 'Finding your place in line…'}</p>`;
+  const news = Q.lost ? 'The server did not answer. Asking again; your place is kept.' : a ? (a.entered ? `The line is moving: ${onMany(a.entered, 'traveller', 'travellers')} went in during the last 10 minutes.` : 'You go in as soon as someone leaves the realm.') + (eta ? ` Your turn is in <b>${eta}</b> at this pace.` : '') : '';
+  return `<div class="onl">${head}<div class="onlroad" aria-hidden="true"><i style="width:${Math.round((Q.go ? 1 : far) * 100)}%"></i><svg viewBox="0 0 64 60"><path d="M2 60V14h4v4h4v-4h4v4h4v-4h4v14h20V14h4v4h4v-4h4v4h4v-4h4v46z"/><path class="d" d="M23 60V46a9 9 0 0 1 18 0v14z"/></svg></div>
+    <p class="onlnews" role="status">${news}</p>${a ? `<p class="ccnote">You go in by yourself when it is your turn. Keep this page open: if it closes or drops, your place is kept for ${onMany(Math.round(a.hold / 60000) || 1, 'minute', 'minutes')}.</p>` : ''}${leave}</div>`;
+}
 /* back on the network, or back in front: a reconnect waiting out its back-off goes now, and a connection that looks open is probed.
    An attempt made while the network was away may still be hanging: it is dropped for a new one, or its failure would start the
    back-off again. The back-off starts from its shortest: what failed before says nothing about the network that is back. */
 function onWake() {
   const L = ON.lobby; if (!L || L.stop) return;
+  if (L.status === 'waiting') { onLine(L); return; }
   if (L.status === 'reconnecting' && (!L.ws || L.ws.readyState === 0)) {
     const old = L.ws; L.ws = null; if (old) { old.onopen = old.onmessage = old.onclose = null; try { old.close(); } catch (e) { } }
     clearTimeout(L.timer); L.tries = 1; onConnect(); return;
@@ -187,7 +253,7 @@ if (typeof window !== 'undefined') {
    sends it back to everyone in range, you included (game.js chatHear shows it). Not connected: false, and game.js shows it locally. */
 if (typeof CHAT !== 'undefined') CHAT.net = t => { if (!ONP) return false; if (typeof ONW !== 'undefined' && ONW) return owSend('say', { t }); const L = ON.lobby; if (!L || !L.ws || L.ws.readyState !== 1 || !L.character) return false; L.ws.send(ONP.cleanJson(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type: 'say', p: { t } }))); return true; };
 function onRetry() { const L = ON.lobby; if (!L || L.stop) return; L.tries++; L.status = 'reconnecting'; onLobbyPaint(); clearTimeout(L.timer); L.timer = setTimeout(onConnect, Math.min(15000, 500 * 2 ** Math.min(5, L.tries)) + Math.random() * 300); }
-function onLobbyClose(quiet) { const L = ON.lobby; if (!L) return; L.stop = true; clearTimeout(L.timer); clearInterval(L.pingT); try { if (L.ws) L.ws.close(1000, 'leave'); } catch (e) { } ON.lobby = null; if (!quiet) onLoadRoster(); }
+function onLobbyClose(quiet) { const L = ON.lobby; if (!L) return; if (quiet) onLineDone(L); else onLineLeave(L); L.stop = true; clearTimeout(L.timer); clearInterval(L.pingT); try { if (L.ws) L.ws.close(1000, 'leave'); } catch (e) { } ON.lobby = null; if (!quiet) onLoadRoster(); }
 
 /* ---- markup ---- */
 const onField = (id, label, type, extra) => `<div class="ccfield"><label class="cclab" for="${id}">${label}</label><input id="${id}" name="${id}" type="${type}" ${extra || ''}></div>`;
@@ -360,8 +426,11 @@ function onAccountHtml() {
     <div class="ccsec ondanger"><div class="cchd"><span>Delete account</span></div><p class="ccnote">Deletes your online characters, their items and your sign-in for good. Offline saves in this browser are not affected.</p>
       ${A.canDelete ? `<form class="onform" data-f="delacct">${onField('on-delphrase', 'Type DELETE MY ACCOUNT', 'text', 'autocomplete="off" maxlength="40"')}<button class="ccb sm" type="submit"${A.recentAuth ? '' : ' disabled'}>Delete my account</button></form>` : '<p class="ccnote">Account deletion is not configured on this server yet.</p>'}</div>`;
 }
+function onHtmlOnce(el, html) { if (el.dataset.h === html && el.firstChild) return; el.innerHTML = html; el.dataset.h = html; }   // redrawn only on change: a button under a finger stays
 function onLobbyPaint() {
   const el = $('#onlobby'); const L = ON.lobby; if (!el || !L) return;
+  const h2 = $('#onpage h2'), line = L.status === 'waiting' || L.line && L.line.go && L.status !== 'ended' && !L.character; if (h2) h2.textContent = line ? 'The realm is full' : 'Test lobby';
+  if (line) { onHtmlOnce(el, onLineHtml(L, ccBtn('on-leave', 'Leave the line', {}, 'sm'))); return; }
   const me = L.character, others = [...L.presence.values()].sort((a, b) => a.name.localeCompare(b.name));
   const st = { connecting: 'Connecting…', reconnecting: 'Reconnecting…', connected: 'Connected', ended: 'Disconnected' }[L.status];
   el.innerHTML = `<p class="onalpha"><b>Alpha.</b> ${onEsc(L.note || 'You can see who else is online.')}</p>
@@ -1720,6 +1789,7 @@ function owCombat(p) {
   }
   if (p.k === 'look' && t && t !== P && t.kind === 'remote') { if (p.equip) t.equip = Object.assign(emptyEquip(), p.equip); if (typeof p.name === 'string') t.name = p.name; if (p.form !== undefined) t.form = OW_FORM(p.form); if (p.look && typeof p.look === 'object') t.look = SF.CREATION.normalizeLook(p.look); return; }   // MP-05-06b: a borrowed name or shape (Veiled Identity, Borrowed Form) begins or ends
   if (p.k === 'look') return;   // your own: the status carries it
+  if (p.k === 'rewear') { if (p.n > 0) { log(SF.EQ.rewearLine(p.n, p.id), '#ffe08a'); try { snd('item.equip'); } catch (e) { } } if (typeof p.why === 'string') log(p.why, '#ffb070'); return; }   // gear back on after death: taken from your own body
   if (p.k === 'broke' && me) { log((SF.ITEMS[p.itemDef] ? SF.ITEMS[p.itemDef].n : 'An item') + ' breaks!', '#ff6a5a'); return; }
   if (p.k === 'shot' && a) { if (mine) { try { playOnce('Bow_Attack', 0); P.drawn = true; P.lastCombat = GT; SF.swingSpend(P.sw, GT); snd('bow.release', { key: 'P' }); } catch (e) { } } if (t) { const o = VFX.shot(a, t.x, t.y, p.ammo === 'bolt' || p.w === 'Crossbow') || a; EFX.push(VFX.track({ k: 'proj', x: o.x, y: o.y, tx: t.x, ty: t.y, t0: GT, t1: GT + (p.flight || 1), col: '#e8dcc0', arrow: p.ammo === 'bolt' || p.w === 'Crossbow' ? 'bolt' : 'arrow', z0: 52, tz: VFX.ctrZ(t), at: GT + 99, fn: () => { } })); } return; }
   if ((p.k === 'wide' || p.k === 'blocked') && t) { floater(t.x, t.y, p.k, '#c8c8c8'); return; }
@@ -3642,16 +3712,23 @@ function owTap(sx, sy) { if (HSU.on && hsTap(sx, sy)) return true;   /* MP-08h-0
 function owBar() {
   if (!ONW) return; let el = $('#owbar');
   if (!el) { el = document.createElement('div'); el.id = 'owbar'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
-  const L = ONW.L, st = L.status === 'connected' ? 'Online' : L.status === 'ended' ? 'Disconnected' : 'Reconnecting…';
+  const L = ONW.L, st = L.status === 'connected' ? 'Online' : L.status === 'ended' ? 'Disconnected' : L.status === 'waiting' ? 'Waiting in line' : 'Reconnecting…';
+  owLine(L);
   const html = `<span class="ondot ${onEsc(L.status)}"></span><b>${st}</b><span class="owalpha">Alpha</span><span>${owPlayersNear()} nearby</span>${ONW.items ? '<button type="button" class="ccb sm" data-a="bag">Bag</button><button type="button" class="ccb sm" data-a="eqwin">Gear</button>' : ''}${ONW.magic ? '<button type="button" class="ccb sm" data-ow="spells">Spells</button>' : ''}${L.rtt != null ? `<span>${L.rtt} ms</span>` : ''}${P && P.ghost ? `<span class="owghost">Ghost</span>${owNearShrine() ? '<button type="button" class="ccb sm pri" data-ow="res-shrine">Be restored</button>' : ''}${P.report && P.report.online ? `<button type="button" class="ccb sm" data-ow="report">Report murder by ${onEsc(P.report.name)}${P.report.more ? ' (+' + P.report.more + ')' : ''}</button>` : ''}` : ''}<button type="button" class="ccb sm" data-a="hpopen">Help</button><button type="button" class="ccb sm" data-ow="opts">Options</button><button type="button" class="ccb sm" data-ow="leave">Leave world</button>`;
   if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }   // rebuild only on change: a rebuild under a finger (many messages a second) swallowed the tap on Leave
+}
+/* away so long that the character left the world, and the realm is full now: the waiting line over the game */
+function owLine(L) {
+  let el = $('#owline'); if (L.status !== 'waiting') { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'owline'; document.body.appendChild(el); }
+  onHtmlOnce(el, `<div class="owendbox"><h2>The realm is full</h2>${onLineHtml(L, '<button type="button" class="ccb" data-ow="leave">Leave the line</button>')}</div>`);
 }
 function owEnded(note) {
   if (!ONW) return; owBar(); let el = $('#owend');
   if (!el) { el = document.createElement('div'); el.id = 'owend'; document.body.appendChild(el); }
   el.innerHTML = `<div class="owendbox"><h2>Disconnected</h2><p>${onEsc(note || 'The connection to the server ended.')}</p><button type="button" class="ccb pri big" data-ow="leave">Back to your characters</button></div>`;
 }
-function owLeave() { const L = ONW && ONW.L; if (L) { L.stop = true; try { if (L.ws) L.ws.close(1000, 'leave'); } catch (e) { } } location.assign('/?online=roster'); }
+function owLeave() { const L = ONW && ONW.L; if (L) { onLineLeave(L); L.stop = true; try { if (L.ws) L.ws.close(1000, 'leave'); } catch (e) { } } location.assign('/?online=roster'); }
 /* online, only walking is live: other keys and HUD actions are held back here, before the offline handlers see them */
 addEventListener('keydown', e => { if (!ONW || e.target.matches('input,select,textarea') || e.target.isContentEditable) return;
   if (typeof HSU !== 'undefined' && HSU.on && /^(r|R|Enter|\[|\])$/.test(e.key)) return;   // placing a house: Turn (R), Place (Enter), the rod's plans ([ ]) belong to src/housing-ui.js, registered after this

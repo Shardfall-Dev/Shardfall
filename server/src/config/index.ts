@@ -38,6 +38,7 @@ export interface Config {
      reserved: of `total`, the places only a returning player (its character is still in the world) or a Game Master may take;
      reservedGm: of those, the ones only a Game Master may take */
   admission: { perAccount: number; perIp: number; total: number; reserved: number; reservedGm: number; helloMs: number };
+  queue: { max: number; holdMs: number };   // the waiting line of a full realm (realtime/waitline.ts): people in it at most (0: no line), and how long a page that has gone quiet keeps its place
   /* D-05 (owner 2026-12-06, docs/server/LOGOUT.md): how long a character whose player left (or lost the connection) stays in the
      world, attackable, unless it rested safely (an inn out of combat, its own secure camp). 0 turns the rule off (only the short
      reconnect grace; sign-outs leave at once; another character of the account takes over): the server test suites use that */
@@ -147,6 +148,7 @@ export function loadConfig(e: NodeJS.ProcessEnv = process.env): Config {
     viewRadius: num(e.WORLD_VIEW_RADIUS, 40, 2, 200, 'WORLD_VIEW_RADIUS'),
     admission: { perAccount: num(e.WS_MAX_PER_ACCOUNT, 3, 1, 100, 'WS_MAX_PER_ACCOUNT'), perIp: num(e.WS_MAX_PER_IP, 30, 1, 100000, 'WS_MAX_PER_IP'),
       ...places(e), helloMs: num(e.WS_HELLO_SECONDS, 10, 1, 300, 'WS_HELLO_SECONDS') * 1000 },
+    queue: { max: num(e.WS_LINE_MAX, 5000, 0, 100000, 'WS_LINE_MAX'), holdMs: num(e.WS_LINE_HOLD_SECONDS, 180, 10, 3600, 'WS_LINE_HOLD_SECONDS') * 1000 },
     tickStallExitMs: num(e.TICK_STALL_EXIT_SECONDS, env === 'test' ? 0 : 60, 0, 3600, 'TICK_STALL_EXIT_SECONDS') * 1000,   // PL-03-02 watchdog (ops/watchdog.ts); 0 = off
     logoutLingerMs: num(e.LOGOUT_LINGER_SECONDS, 300, 0, 3600, 'LOGOUT_LINGER_SECONDS') * 1000,
     shutdownGraceMs: num(e.SHUTDOWN_GRACE_SECONDS, 25, 1, 3600, 'SHUTDOWN_GRACE_SECONDS') * 1000,   // keep under the host's kill_timeout (30 s on Fly)

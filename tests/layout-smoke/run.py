@@ -72,5 +72,8 @@ with sync_playwright() as p:
     check(r['atk']['b'] <= r['bar']['t'], f'{tag}: Attack stands above it', r)
     if online: check(r['ow']['l'] >= 0 and r['ow']['r'] <= 390 and r['ow']['t'] >= r['bar']['b'], f'{tag}: the online bar lies below it', r)
   b.close()
+# QA 2026-12-23: touch targets round the player and the left HUD column, at every listed size
+import subprocess
+check(subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'hud.py'), f] + ([chrome] if chrome else [])).returncode == 0, 'tests/layout-smoke/hud.py passes')
 check(not errs, 'no page errors', errs[:3])
 print('FAILED' if fails else 'PASS'); sys.exit(1 if fails else 0)

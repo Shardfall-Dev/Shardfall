@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Anniabreen Online v0.328</title>
+<title>Anniabreen Online v0.329</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -206,6 +206,16 @@ a.ccb{display:flex;align-items:center;justify-content:center;text-decoration:non
 .onperson{display:flex;gap:8px;align-items:center;padding:6px;border:1px solid #a08458;border-radius:6px;background:#fbf3df}.onperson.me{border-width:2px}
 .onperson .onport{width:48px;height:96px}.onperson div{display:flex;flex-direction:column;min-width:0}.onperson b{font:700 15px var(--gothic);color:#4a2e12;overflow-wrap:anywhere}
 .ondanger{border-color:#9a2a14}
+/* the waiting line of a full realm (src/online.js onLineHtml): the place, the road to the gates, how it moves */
+.onl{display:flex;flex-direction:column;align-items:center;gap:14px;max-width:520px;margin:10px auto;text-align:center;color:var(--inkp)}.onl p{margin:0;text-wrap:balance}
+.onlplace{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:17px}.onlplace span:first-child{font:700 13px var(--gothic);letter-spacing:.1em;text-transform:uppercase;color:#6a4a26}
+.onlplace b{font:700 clamp(56px,17vw,92px)/1.05 var(--gothic);color:#4a2e12;font-variant-numeric:tabular-nums}
+.onlnext{font:700 19px/1.4 var(--gothic);color:#4a2e12;padding:18px 0}
+.onlroad{position:relative;align-self:stretch;height:12px;margin:46px 60px 4px 4px;border:1px solid #8a6a3a;border-radius:7px;background:rgba(106,74,38,.18)}
+.onlroad i{display:block;height:100%;min-width:12px;border-radius:6px;background:linear-gradient(#c99a3c,#8a5f1e);transition:width .8s}
+.onlroad svg{position:absolute;right:-58px;bottom:-3px;width:58px;height:54px;fill:#6a4a26}.onlroad svg .d{fill:#e3b04a}
+.onlnews{font-size:15px;min-height:1.4em}
+@media (max-height:500px){.onpage:has(.onl){padding:6px 14px}.onpage:has(.onl) h2{font-size:18px;margin:0}.onl{gap:5px;margin:0 auto;max-width:640px;font-size:14px}.onlnews{font-size:14px}.onlplace b{font-size:44px}.onlroad{margin-top:22px}.onlroad svg{width:44px;height:41px;right:-48px}.onlnext{padding:6px 0}}
 #cc .cckv .ccbadge{color:#f3e6c8;font:700 11px var(--px);padding:1px 8px;vertical-align:middle}
 @media (max-width:620px){.onpage{margin:6px;padding:12px}.onlobby{grid-template-columns:1fr}.ontop{gap:6px;padding:6px 8px}.ontop .ccmark{display:none}}
 @media (max-height:500px){.onpage{margin:6px}.oncard{min-height:110px}.onport{width:48px;height:96px}}
@@ -219,10 +229,10 @@ body.online #tgt,body.online #ghost{top:calc(env(safe-area-inset-top) + 56px)}  
 body.online #panel{top:calc(50% + 26px);max-height:min(88vh,calc(100vh - 76px))}   /* panels (backpack, loot) clear the online bar */
 #owbar .owghost{padding:1px 6px;border-radius:4px;background:#3a4a5a;color:#dfefff;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
 #owbar .owalpha{padding:1px 6px;border-radius:4px;background:#4a2e12;color:#f0c94a;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
-#owend{--parch:#eadcbc;--parch2:#d6c296;--inkp:#2b1f14;--gothic:"Cinzel","Trajan Pro",Georgia,serif;position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(5,4,2,.6)}
-#owend .owendbox{max-width:420px;margin:16px;padding:18px 20px;border:2px solid #6a4a26;border-radius:8px;color:var(--inkp);background:linear-gradient(var(--parch),var(--parch2));text-align:center}
+#owend,#owline{--parch:#eadcbc;--parch2:#d6c296;--inkp:#2b1f14;--gothic:"Cinzel","Trajan Pro",Georgia,serif;position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(5,4,2,.6)}
+#owend .owendbox,#owline .owendbox{max-width:420px;margin:16px;padding:18px 20px;border:2px solid #6a4a26;border-radius:8px;color:var(--inkp);background:linear-gradient(var(--parch),var(--parch2));text-align:center}
 body:has(#mapScr:not([hidden])) #owbar{display:none}   /* the online bar lay over the map's own bar */
-#owend h2{margin:0 0 8px;font:700 22px var(--gothic);color:#4a2e12}
+#owend h2,#owline h2{margin:0 0 8px;font:700 22px var(--gothic);color:#4a2e12}
 @media (max-height:500px) and (min-width:621px){#owbar{left:calc(50% + 40px);gap:4px;font-size:11px;padding:3px 5px 3px 7px;max-width:calc(100vw - 330px)}#owbar .owalpha{display:none}#owbar .ccb.sm{padding:3px 6px;font-size:11px;min-height:0}}   /* landscape phones: clear the status panel (left) and the minimap (right) - playtest 2026-12-11 */
 @media (min-width:621px) and (max-width:900px) and (orientation:portrait){#owbar{top:max(136px,calc(env(safe-area-inset-top) + 136px))}body.online #tgt,body.online #ghost{top:calc(env(safe-area-inset-top) + 184px)}}   /* QA-434 W4: on a tablet held upright the bar was as wide as the screen and covered the player frame; it sits under it */
 @media (max-width:620px){#owbar{top:auto;bottom:max(14px,env(safe-area-inset-bottom));left:auto;right:10px;transform:none;gap:6px;font-size:12px;padding:4px 6px 4px 8px}#owbar .owalpha{display:none}}

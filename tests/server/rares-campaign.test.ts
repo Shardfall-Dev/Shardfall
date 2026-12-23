@@ -14,7 +14,7 @@ import H = require('../../shared/housing');
 import adapter = require('../../shared/game-rules-adapter');
 import { loadTerrain } from '../../server/src/world/terrain';
 import { loadHousingMask } from '../../server/src/world/housing';
-import { ADMIN_DB, startServer, creation, WsClient, Client, sleep, type TestServer } from './helpers';
+import { ADMIN_DB, startServer, creation, WsClient, Client, sleep, type TestServer, answered } from './helpers';
 
 const ROOT = path.join(__dirname, '..', '..'); const T = loadTerrain(ROOT); const M = loadHousingMask(ROOT, T.hash);
 const REALM = 'anniabreen', RT = '/api/realms/anniabreen/characters';
@@ -40,7 +40,7 @@ async function join(srv: TestServer, c: Client, id: string) {
   const a = srv.app.world.actors.get(id)!; a.gh = { s: 0, end: 'veteran' } as any; a.peaceAt = srv.app.world.now - 30;
   return w!;
 }
-async function cmd(w: WsClient, p: any) { const id = w.send('item', p); await sleep(250); const r = w.msgs.find(m => m.id === id && m.type === 'combat' && m.p.k === 'refused'); return r ? r.p.reason : null; }
+const cmd = (w: WsClient, p: any) => answered(w, 'item', p);
 async function house(w: WsClient, p: any) {
   const id = w.send('house', p);
   const m = await w.wait(m => m.id === id && m.type === 'combat' && (m.p.k === 'refused' || m.p.k === 'saved' || m.p.k === 'unsaved'), 8000);

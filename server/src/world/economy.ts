@@ -86,7 +86,8 @@ export function deedBack(SF: any, post: Post, it: any): number | null {
   return HS.buyBack(pid);
 }
 
-export type Result = { ok: true; note?: string; gold?: number; tax?: number; skill?: string; from?: number; to?: number; full?: boolean } | { ok: false; reason: string };
+/* coins: the gold a deposit put into the bank box (BK1 counts a deposit of gold only) */
+export type Result = { ok: true; note?: string; gold?: number; tax?: number; skill?: string; from?: number; to?: number; full?: boolean; coins?: number } | { ok: false; reason: string };
 
 /* what a keeper teaches: the skills of its role (SK.TRAINERS, the rules module's own table), or none */
 export function teaches(SF: any, post: Post): string[] { return (SF.SK.TRAINERS[post.role] || []).slice(); }
@@ -229,11 +230,11 @@ function payNote(SF: any, paid: { pack: number; bank: number }, note?: string): 
 /* the bank (game.js ACT.dep / depgold / depeq / wd) */
 export function deposit(SF: any, ch: any, it: any): Result {
   if (!it || !ch.pack.items.includes(it)) return { ok: false, reason: 'That item is not in your backpack.' };
-  const r = SF.transfer(ch.pack, ch.bank, it.uid, it.qty); return r.ok ? { ok: true } : { ok: false, reason: cap1(r) };
+  const q = it.qty, r = SF.transfer(ch.pack, ch.bank, it.uid, q); return r.ok ? { ok: true, ...(it.id === 'gold' ? { coins: q } : {}) } : { ok: false, reason: cap1(r) };
 }
 export function depositGold(SF: any, ch: any): Result {
   let g = 0, n = 0; for (const it of ch.pack.items.filter((i: any) => i.id === 'gold')) { const q = it.qty; if (SF.transfer(ch.pack, ch.bank, it.uid, it.qty).ok) { g += q; n++; } }
-  return n ? { ok: true, gold: g } : { ok: false, reason: 'You carry no gold.' };
+  return n ? { ok: true, gold: g, coins: g } : { ok: false, reason: 'You carry no gold.' };
 }
 export function depositWorn(SF: any, ch: any, slot: string): Result {
   if (!Object.hasOwn(SF.EQ.SLOT, slot)) return { ok: false, reason: 'No such slot.' };

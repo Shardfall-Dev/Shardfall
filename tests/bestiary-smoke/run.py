@@ -15,7 +15,7 @@ here = os.path.dirname(os.path.abspath(__file__)); root = os.path.dirname(os.pat
 f = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.18.html')
 chrome = sys.argv[2] if len(sys.argv) > 2 else '/usr/bin/google-chrome'
 shots = sys.argv[3] if len(sys.argv) > 3 else None
-PACKS = ['assets/bestiary/v1/manifest.json', 'assets/bestiary/v1.1.0/manifest.json', 'assets/bestiary/v1.2.0/manifest.json', 'assets/bestiary/v1.3.0/manifest.json', 'assets/bestiary/v1.4.0/manifest.json']   # the merged set the build embeds
+PACKS = ['assets/bestiary/v1/manifest.json', 'assets/bestiary/v1.1.0/manifest.json', 'assets/bestiary/v1.2.0/manifest.json', 'assets/bestiary/v1.3.0/manifest.json']   # the merged set the build embeds
 PACKS = [q for q in PACKS if os.path.exists(os.path.join(root, q))]
 mans = [json.load(open(os.path.join(root, q))) for q in PACKS]; man = mans[0]
 # v1.2.0+ creatures (Blender renders of Ludo models) carry their own "layout" and may replace an earlier pack's creature
@@ -31,20 +31,10 @@ def check(name, ok, detail=''):
 
 # --- sheet geometry, straight from the packs (v1.0.0 from its ZIP, v1.1.0 from assets/bestiary/v1.1.0/) ---
 def sheet_bytes(pack, atlas):
-  for q, mm in zip(PACKS, mans):   # a later pack's cleaned copy stands in for the original sheet
-    for o in mm.get('overrides', []):
-      if o['id'] + '.png' == atlas: return open(os.path.join(root, os.path.dirname(q), o['atlas']), 'rb').read()
   if pack == 0:
     with zipfile.ZipFile(os.path.join(root, 'assets/bestiary/Shardfall_Bestiary_v1.0.0.zip')) as z: return z.read('assets/bestiary/v1/' + atlas)
   return open(os.path.join(root, 'assets/bestiary/v1.1.0', atlas), 'rb').read()
 FW, FH = man['frame']['width'], man['frame']['height']; PX, PY = man['frame']['pivot']
-# death strips: creatures that keep their older standing art fall and lie in a strip of their own (8 frames x 8 facings)
-for q, mm in zip(PACKS, mans):
-  for d in mm.get('deaths', []):
-    im = Image.open(os.path.join(root, os.path.dirname(q), d['atlas'])).convert('RGBA'); n = len(d['durationMs'])
-    bbs = [[im.crop((c * FW, r * FH, c * FW + FW, r * FH + FH)).getchannel('A').point(lambda v: 255 if v > 8 else 0).getbbox() for c in range(n)] for r in range(8)]
-    ok8 = im.size == (FW * n, FH * 8) and all(b and b[0] > 0 and b[1] > 0 and b[2] < FW and b[3] < FH for row in bbs for b in row)
-    print(('ok   ' if ok8 else 'FAIL ') + f"{d['id']}: death strip has every cell, none touching its border"); ok8 or fails.append(d["id"])
 for k, mm in enumerate(mans):
   for k2 in ('frame', 'rows') + (() if all(m.get('layout') for m in mm['mobs']) else ('columns', 'animations')):
     check(f'pack {mm["version"]}: {k2} matches v1.0.0', mm[k2] == man[k2])

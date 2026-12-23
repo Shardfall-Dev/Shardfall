@@ -4,9 +4,43 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Practice creatures give nothing, and the bank lesson wants real gold
+
+From Codex's gameplay QA of v0.328 (2026-12-23), offline and online alike.
+
+- **Practice creatures** (Hale's yard rats, the restless skeleton): their bodies can no longer be carved, by the recruit or by anyone else, however they died; the drill comes back, so it was endless hides. Online the body is saved as carved, so a restart opens nothing. They cannot be tamed either.
+- Their bodies carry their own names (barracks rat remains, restless skeleton remains), and the first-loot hint waits for a body that holds something.
+- **A Safe Place for Gold** counts coins going into the bank and nothing else: goods, worn pieces, bank notes and refused deposits do not. A quest that already counted its deposit keeps it.
+- Its words name the buttons the bank shows: Take, Take all or Withdraw.
+- Server tests wait for the server's own answer to an item, counter or trade command instead of sleeping (`answered`, `offerSettled` in `tests/server/helpers.ts`).
+- Tests: `tests/server/unit/quests.test.ts`, `tests/abeerdoom-smoke/starter_integrity.py`.
+## vNEXT — A waiting line when the realm is full
+
+- When the realm is full you now wait in line instead of being turned away. The page shows your place, how the line moves and about how long it will take, and takes you in by itself when it is your turn. It works on a phone too, where the screen stays on while you wait.
+- If the page drops or you reload it, your place is kept for 3 minutes. One place per account; nobody can get in ahead of the line. Players who lost their connection while in the world, and Game Masters, still come back on the places kept for them.
+- For the server: no socket and no database read while people wait; settings and counters in `docs/server/WAITING_LINE.md`.
+## vNEXT — Your gear goes back on after death
+
+- **Take your things from your own body and what you were wearing goes back on**, offline and online, with **Take all** or one piece at a time. Stolen pieces are skipped, nothing you have put on since is replaced, and a piece you are too weak for stays in the backpack with the reason. Worn pieces are taken before the rest, so a heavy load never keeps them on the body. A body from before this update works the old way.
+- **Rules:** `SF.deathTransaction` notes what was worn (`corpse.worn`), `EQ.rewear` puts it back through `EQ.equipItem`, for the game and the server alike. Online it happens inside the take, so it is one write with it; the body's list is saved with the ground (row `wr`, optional) and told to nobody. Offline it is an optional field of the saved body. Old saves load as before.
+- Tests: `tests/equipment.test.js`, `tests/server/unit/ground.test.ts`, `tests/death-smoke/run.py`.
+
 ## vNEXT — Ten creatures leave a body instead of a skull
 
 The marsh hound, mud snapper, mire spider, bog slime, gargoyle and earth elemental keep their old art alive and gain a death strip made from that art (`tools/art-pipeline/death_strips.py`): onto their backs, into a puddle, toppled, or a heap of rocks. The stone gargoyle and the Hollow Mother tint the same strips. The wreck crab, ash wisp, bell sentinel and mimic get new Blender sheets for everything, built from code (`tools/art-pipeline/blender/creature_code.py`). The magenta fringe on the old slime, gargoyle and earth elemental sheets is cleaned off (`tools/art-pipeline/defringe.py`). 0 Ludo credits, `assets/bestiary/v1.4.0`.
+
+## vNEXT — The realm comes back by itself after a crash or a database outage
+
+- **Online.** After a database that went silent, or was read-only for a while, the realm saves again within seconds; before, it could stop saving until a restart. A server that starts while the database is away waits for it instead of giving up.
+- When nothing can be saved for half a minute, everyone in the realm is told, and told again when it works. The page also tries again by itself when the server answers "try again in a moment".
+- Rehearsal with load bots, results and how to run it: `docs/launch/CRASH_REHEARSAL.md`; what to do when the server is down: `docs/launch/SERVER_DOWN.md`.
+- Tests: `tests/server/db-away.test.ts`, `tests/online-buttons.test.js`, `npm run test:rehearsal`.
+## vNEXT — Controls and text no longer cover each other
+
+- **Touch:** on the smallest phones held sideways (568×320, 667×375) the target buttons (Last, Target, Self) stood on the player's figure; they now move along the action bar to stay off it.
+- **Welcome messages:** on a 1280×720 or 1366×768 screen the first messages ran under the Controls panel. The message log is now fitted to the free space (newest lines kept), the Controls panel stands in two columns on shorter windows, and on a phone where the left column is full the log sits beside the player panel (`src/hudfit.js`).
+- Test: `tests/layout-smoke/hud.py` (hit tests at nine sizes and between them, game and fallback fonts, resize, rotation, reload).
+
 ## vNEXT — The server's slowest ticks at 200 players
 
 Nothing about the game's rules changes. The first two points send players the same messages; the third moves some of them by less than a second.
@@ -71,6 +105,7 @@ Nothing about the game's rules changes. The first two points send players the sa
 - One source gives one find at most. A place such as a camp can fix and save what it holds before anyone sees it (`offer`, `take`).
 - `node tools/economy/rares_supply.js` counts the realm's supply from the world export, fails on a tier outside its band or a find that is not cosmetic, and lists what stands in the way of switching on. What it found and what the owner decides: §11 of the plan.
 - Tests: `tests/server/unit/raredrops.test.ts`, `tests/housing-smoke/rares.py`.
+
 ## vNEXT — Tighter connection limits on the public realm
 
 - Production allows 2 game connections per account (was 3) and 10 per address (was 30), so a handful of accounts can no longer fill the realm's 120 places. Staging and local servers keep the old defaults.
@@ -124,16 +159,19 @@ Fifth round (a brand new account online, mouse and keyboard only, following what
 - **Stalled-tick watchdog** (launch PL-03-02, `server/src/ops/watchdog.ts`): Fly's health check only takes a machine out of routing while `/api/health` is 503; it never restarts it. Now a world tick stalled for `TICK_STALL_EXIT_SECONDS` (default 60, 0 = off, off in tests) runs the normal shutdown (everyone saved, exit 1), and a worker thread kills the process if the event loop itself is blocked that long. Both Fly configs restart a failed machine (`[[restart]] on-failure`). Nothing fires before the first tick.
 - **Admission cap** (PL-04-07): `fly.production.toml` sets `WS_MAX_CONNECTIONS = 120`, the proposed certified capacity of one performance-1x; the owner confirms the number before launch. Over it a login gets "The realm is full. Trying again…". Staging keeps the default so load tests can go to 200.
 - Tests: `tests/server/unit/watchdog.test.ts` (no stall at boot or while ticking, one shutdown on a stall, a blocked loop is killed).
+
 ## vNEXT — Random camps in the wilds
 
-- The online server puts up to four temporary camps in the mid and far wilds: brigands, orcs, lizardmen, ratmen, ogres, or friendly travellers who tell of a camp they saw. They stay 45 to 90 minutes, can be cleared, and leave cold ashes and a fallen tent.
+- The online server puts up to four temporary camps in the mid and far wilds: brigands, orcs, lizardmen, ratmen, ogres, or friendly travellers who tell of a camp they saw. They stay 45 to 90 minutes, can be cleared, and stay as they fell until nobody looks: the fire out and a tent down.
 - Members are creatures the wilds already hold, so there is no extra creature, loot or gold. Camps survive a restart (`wild_camps` row). On by default (Asmax, 2026-12-23); `WILD_CAMPS=off` takes them down. Design and numbers: `docs/design/RANDOM_CAMPS.md`.
 - Fixed: human foes online (road bandits, footpads, smugglers) were drawn as a name and a shadow only; they are now dressed as in the offline game.
+
 ## vNEXT — Creatures with no way to you stand still instead of shaking
 
 - **Owner, 2026-12-23:** "why npcs shaking and jumping instead of walking?" A bandit or smuggler kept from you by a cliff, a wall or water stepped to its side and slid back many times a second, its pose flickering between walking and standing. Now it notices that its steps undo each other and stands facing you until there is a way on, you move, or its packmates push it well aside (`SIDE`, `sideOk` / `sideNote` / `sideStay` in `shared/movement.js`). Walking round a post, a corner or along a wall is unchanged.
 - The same rule for creatures online (`stepTo`, `server/src/world/creatures.ts`), and offline for pets and Wren. A creature that does slide along a wall is drawn walking, not gliding in its standing pose.
 - Tests: `tests/world-smoke/chasepath.py` (4), `tests/server/unit/ai-nav-creatures.test.ts`.
+
 ## vNEXT — Bugs a new player meets online: bodies, the king, starter quests, upright phones
 
 Found by playing eight new characters on a local online realm (PL-09-01), fixed and played again:
@@ -147,15 +185,18 @@ Found by playing eight new characters on a local online realm (PL-09-01), fixed 
 - **A phone held upright:** the online bar lay over the hotbar, and the hotbar ran off the left edge. The bar is a strip along the bottom, the hotbar spans the width, Attack and Say stand above.
 - Small: old "trading is not online yet" text, a blank name in the kill line, "You let The spell go.", a friendly spell tapped on your own body, repair wording, the creator's kit list.
 - New tests: `tests/server/item-lifecycle.test.ts` (one item through 17 moves, the server killed in the middle of each and after it: never lost or doubled), `tests/hostile-text-smoke/run.py` (markup in names, books and marks is shown, never run).
+
 ## vNEXT — A restart no longer cuts off a busy realm's last saves
 
 - On SIGTERM the server saves every character, then the world, then exits. It used to force-exit after 10 s, but a 200-player save drain has taken 17 s, so a restart under load could stop before every save finished. It now waits up to `SHUTDOWN_GRACE_SECONDS` (default 25 s, under Fly's 30 s `kill_timeout`) and logs a fatal line if it ever has to give up.
+
 ## vNEXT — Stricter checks on saved text, and a realm save that can go in by parts
 
 - Text players write (books, notices, adverts, speech, guild titles and charters, proclamations, help pages) is always made of whole characters: checked when a message arrives, in each cleaner, and when it is stored (`shared/protocol.js` `goodText` / `cleanJson`, `server/src/db/json.ts`). Long text is cut between characters, so an emoji at the end of a line is kept or dropped whole. Nothing already saved changes.
 - If the database refuses one row of a realm's save, the other rows still go in; creatures, goods and gold are always written together (`server/src/world/living.ts` `OWN_ROW`, `docs/server/LIVING_WORLD.md`).
 - Economy journal rows of the banner war use names the table takes (`banner.trap_gone`, `trap_disarmed`, `trap_sprung`, `guard_slain`), and any name is put in that form before it is written (`journalName`, `server/src/world/ledger.ts`).
 - Tests: `tests/server/unit/text.test.ts`, `tests/server/text.test.ts`, `tests/server/banner.test.ts`.
+
 ## vNEXT — Camp art: tents, fires, lookouts and huts for camps in the wilds
 
 - A new environment kit, `camp-v1` (26 sprites, Blender, 0 Ludo): ridge tents, lean-tos, bedrolls and stakes in both orientations, a lit and a cold fire ring, a cookpot, a lookout post, an orc hide tent and skull totem, a reed hut, a drying rack, a log seat, a fallen tent and a broken crate. Ids are `cp_*` in `ENV_SPR` / `ENV_COL`.
@@ -166,6 +207,7 @@ Found by playing eight new characters on a local online realm (PL-09-01), fixed 
 
 - **Fixed, 2026-12-23:** the human `Hit` clip was rendered with the whole figure carried away from its feet (up to 28 px up or 55 px sideways by the last frame, depending on facing), so a hit player, townsperson or hireling jumped off their shadow for 0.3 s. The drawing now moves every layer (body, armour, weapon, cape, hair) back so the feet stay where they were (`H3_HIT`, `h3HitShift` in `src/game.js`, used by `drawPlayer3D` and `drawNpc3D`); the flinch itself is unchanged.
 - The table is measured from the `Hit.png` sheets (male and female). Creatures are not affected: their hit frame is drawn in place. If the Hit clip is ever re-rendered, redo the table.
+
 ## vNEXT — A fifth off the server's 200-player tick
 
 - **Tick cost, 2026-12-23** (launch limits: 200 players under 15 ms average, 40 ms p99). Every message to every player is the same as before, byte for byte; nothing about the game changes.
@@ -180,6 +222,7 @@ Found by playing eight new characters on a local online realm (PL-09-01), fixed 
 - **Tick cost, 2026-12-19:** since piles lie an hour (#758) a busy square holds hundreds, and staging's 200-player tick grew (interest 3.9 → 6.6 ms, send 4.2 → 5.5 ms). Every viewer read every pile near it every tick, and a walker at the edge of a square of piles was told each of them again and again.
 - Each cell's still bodies (piles and corpses, not ships) are kept in its snapshot until one is dropped or taken away; a viewer re-reads them only when that set changes or it has walked far enough to change what it sees of them. The enters and leaves are exactly the ones the plain scan made (new cases in `tests/server/unit/crowd.test.ts`).
 - A pile or corpse now leaves your view 8 m past the view radius instead of 4 (`STILL_MARGIN`, never past the scanned square). In the 1800-pile bench: pile enter/leave messages 35 → 10 a tick, interest about 2.6 → 2.3 ms (local box).
+
 ## vNEXT — A building atlas that fails to load is loaded again
 
 - Discord report 2026-12-19 (Android Brave): the West Bank in Abeerdoom showed its roof but no walls. The wall pieces were all there; the small `abgrey` art atlas they draw from was not usable on that phone, and `envDraw` skips a sprite whose atlas is missing without a word. The reproduction (not the cause) is in `/mnt/project-files/bug-missing-wall/`: the bank's wall pieces removed by hand give the player's screenshot exactly.
@@ -354,6 +397,7 @@ The stair of every two-storey building was nine boxes drawn in code; it is now a
 - **Phone bar:** on a phone held sideways with room (844×390 and wider) the bar folds to one row of six with the Last / Target / Self strip beside it and a **7–12** button; it now starts about 100 px below the player instead of just under their feet. Narrow phones keep two rows.
 - **Pets window** first opens clear of the bar, shorter if needed; **Say** moves off a controller's left diamond on a phone.
 - Tests: new `tests/keys-smoke/icons.py` (every catalogue action on the real bar, no lettered disc), `tests/keys-smoke/mobile.py` (folded bar, Pets window, Say). Emulated only; no real phone.
+
 ## vNEXT — Hair stays under robes and cloaks; a tabard looks like a tabard in the world
 
 - Look (player-experience QA 2026-12-18): a character in a robe or a cloak keeps its own hair and hair colour in the world. The
@@ -370,6 +414,7 @@ The stair of every two-storey building was nine boxes drawn in code; it is now a
   The other clips keep the 128 px cell. `h3Box` in `src/game.js` draws them.
 - UI: at Handheld size the Character window shows the name and title on two lines instead of cutting both off.
 - Art: the shepherd's crook has its own hooked backpack icon and paper doll painting (it borrowed the spear and the quarterstaff).
+
 ## vNEXT — Winter snow no longer stalls walking outdoors
 
 - Hearthwake switched itself on at 00:00 UTC on 18 December. Walking outdoors while it ran was very slow. The cause was the snow on the ground: each time the ground cache scrolled, it repainted the snow on every tile of the cached layer (about 2,000 clipped draws a scroll at 1080p) instead of only on the strips that had just come into view. The snow now follows the same rule as the ground tiles (`hwGround(…, hit)` from `gcPaint`), so it stays pixel-identical while walking (`tests/perf/fps-smoke.py` compares the result with a full redraw).
@@ -1011,7 +1056,6 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - Animal Lore shows what a pet has learned; the owner hears "Your boar grows more skilled at fighting." It stays with the pet through saves, restarts, stables, riding, a bonded spirit and a trade. No save migration: one more optional key (`gr`) on the existing pet rows.
 - Tests: `tests/server/unit/pet-training.test.ts`, `tests/server/pet-training.test.ts` (gateway, PostgreSQL, restart), pets that grow in `tests/pet-smoke/run.py`. Wiki: Taming → Pets that learn.
 
-
 ## v0.316 — Bank journal rows match what was saved (QA v0.311 P2)
 
 - Online, the economy journal row of a bank move now records the units that actually moved, under the source stack's id, with `into` naming the saved stack that holds them (the same id, the stack it merged into, or a part's new id). Before, a part withdrawn was journaled as the remainder left behind, and a stack merged away (the last unit out, one unit back onto a bank stack) was not journaled at all: 6 of the playtest's 16 operations. Items and gold themselves were always right; net gold of a bank move stays zero.
@@ -1058,11 +1102,9 @@ The weapons that floated beside the body (scimitar, sai, maul, staffs and others
 
 Art only. A bare band showed at the knee of the male trousers: the hidden body core used for layer stacking has a wide band at the knee that stuck out through the trouser leg and cut a hole in it. The `legs` piece slot no longer uses the core as a holdout (`pieces.no_core_slots` in `hero3d_v1.json`, read by `build_hero3d.py`); every male leg piece was re-rendered. Before/after: `docs/art/knee/`.
 
-
 ## v0.314 — Lunge clips stay inside the sprite cell
 
 Art only. `Thrust1h` and `Polearm` carried the body out of its 128 px cell in every outfit (mostly on the female body). The importer has a new `#stay` flag on a clip (`import_ludo_base.py`): the root keeps its first-frame ground position, the arms still lunge. Both clips use it on both bodies, and every outfit, helmet, shield and piece sheet was re-rendered (`build_hero3d.py --clips Thrust1h,Polearm --force`). Long polearm weapon sheets (spear, pike, lance, staves) still touch the cell edge because the weapon itself is longer than the cell; that needs a bigger cell and is left alone.
-
 
 ## v0.314 — A real bow draw and release
 
@@ -3100,7 +3142,6 @@ The navigator could not find the way from the Lyre Garden to the Gazebo Garden: 
 
 The shoe, boot and cloth-glove sheets for the looping clips (Idle, Walk, Run, WarIdle, WarWalk, WarRun) had been rendered from a master made before the v1.2.0 animation clips, so the feet swung about seven frames out of step with the legs. They are re-rendered from the current clips (both bodies, 8 directions). `tools/art-pipeline/check_gear_phase.py` fails when a gear sheet drifts out of phase with the body again. Art only, no code change.
 
-
 ## v0.142 — held weapons stay in hand while casting, hit and dying (GM equipment Stage 6b, S6B-1)
 
 ## v0.141 — held weapons stay in hand while casting, hit and dying (GM equipment Stage 6b, S6B-1)
@@ -3403,7 +3444,6 @@ Owner, 2026-12-02: "our NPCs move like they have paralysis", "it walks like he i
 - Not changed: who follows (SF-QA-025), the debounce, travel locks, Recall's own checks, and the save format.
 - **Tests:** new `tests/magery-smoke/landing.js` (in the Magery browser run, CI): real map spots beside a wall, the shore and a prop found by scanning the map, a creature on the landing spot, the map's last tile and a walled one-tile pocket (synthetic, restored), two pets through a Gate and a Recall, and a refused step.
 
-
 ## v0.119 — Veil of Invisibility ends cleanly (SF-QA-007)
 
 - **Fix:** when Veil of Invisibility ran out on its own, the caster stayed hidden (the spell cleared its timer but never the hidden flag), and creatures kept ignoring them. The spell now remembers whether it made the hiding; at the end of the veil it reveals the caster only if it did. Hiding from the skill, in place before the cast or recast during the veil, is left alone.
@@ -3458,7 +3498,6 @@ Supersedes PR #125, which was stale and conflicted with main; its fix is re-appl
 - **A lethal trap shows the ghost nothing.** The contents stay in the open chest for after resurrection.
 - Saves: no format change. Opened chests and their contents load as before.
 - **Tests:** new `tests/chest-smoke/run.py` (Playwright, the real Open Seal, Interact, Drop and lockpick task; CI). `tests/magery-smoke/spells.js` now expects Open Seal to leave the lid shut.
-
 
 ## v0.109 — one character per connection (SF-QA-004)
 
@@ -3516,8 +3555,6 @@ The intended rules were settled from the repo before changing anything: the ripo
 - Stores are never overdrawn, the slow supply from afar (the trickle) and the essentials' emergency stock are unchanged.
 - **Saves:** additive. A shop row may carry `m` (the remainder, under one unit per material); an older row without it loads as 0, and an older build ignores it. Shop stock is now saved to four decimal places instead of two, so a save between two 20 s steps loses nothing.
 - **Tests:** new `tests/market-accounting.test.js` (node, in CI): equal output and inputs for 20 s, 30 s, 300 s, one catch-up and every-second touches, the shelf cap, empty and fractional stores, two shops on one store, save and reload in the middle of a remainder, older rows.
-
-
 
 ## v0.122 — Online death tells the truth (QA-020)
 
@@ -3769,9 +3806,6 @@ The player is now drawn from 3D renders instead of the Scout sheets.
 - **Pipeline.** `tools/art-pipeline/build_hero3d.py` rebuilds everything from the committed inputs. On the owner's RTX 4090 that took about 30 minutes for both bodies.
 - **Unchanged.** There is no save format change, no rules change, and NPCs keep their current sprites.
 - **Not yet.** Per-piece armour mixing (for example a plate chest with leather legs) shows the chest's whole set. Cloaks are not drawn on the 3D player yet (helmets and shields are, since v0.88).
-
-
-
 
 ## v0.82 — Slower movement, UO mouse walking and a red outline on your attack target
 
@@ -4178,7 +4212,6 @@ No new mechanics, items, art or save-format changes. Old saves load unchanged.
 
 **Tests:** `tests/world-smoke/phase5_adv.py` gains a check that pins an adventurer in place with a creature it can't reach: within about a minute it heads home, and a minute later it is back in its town. When the soak's stuck check fails, it now prints each stuck actor's mode, reason, path, foe and timers. `tests/creation-smoke/run.py` now counts only the stat-gain journal lines from its own fight. It used to also count a gain from the rat fight before it, so it failed whenever that fight had already raised a stat.
 
-
 ## v0.43.1 — Creatures you can finish off (fix)
 
 A fix release; no new mechanics, items, art or save changes. Reported in play: a marsh hound outside Mynoc could not be killed. It ran off faster than you walk, stuck on trees on its way home, healed in seconds while you hit it and kept saying it was going back. Four causes, all in how a creature goes home after a chase (`aiMon`, `return` state in `src/game.js`):
@@ -4189,7 +4222,6 @@ A fix release; no new mechanics, items, art or save changes. Reported in play: a
 - **It gets round trees and rocks.** Close to home it used to walk in a straight line and could stand against a trunk forever. When it gains no ground for 1.5 s it now uses the navigator; stuck for about 12 s with nobody fighting it and out of your sight, it is put back at home.
 
 Tests: new `tests/world-smoke/leash.py` (run by `world-smoke/run.py`). The adventurer First Aid check in `phase5_adv.py` now forces the bandage roll to pass while it checks the delay; with only a seed it failed whenever the rest of the world drew random numbers a different number of times first.
-
 
 ## v0.43 — Persistence and phone drawing (Living World phase 6, step 2)
 
@@ -4269,7 +4301,6 @@ One build from the parallel work of #25–#41. Where two or more PRs built the s
 - **Superseded renderers (#35, #36, #37, #40).** Their code is not merged. Their art and docs are kept in `docs/archive/superseded-renderers/` and `assets/humans/painted-v2.1/`.
 - **Not merged: #29 (v0.28.3).** It fixed the same audit findings as the v0.28.2 stabilization in a different way, and conflicts with it. The v0.28.2 fixes are the ones kept.
 - **What is still missing** for sprites, the paper doll and equipment: `docs/art/SPRITES_PAPERDOLL_EQUIPMENT_GAPS.md`.
-
 
 ## v0.32.1 — Painted human candidates (developer flag only)
 

@@ -17,7 +17,7 @@ import pg = require('pg');
 import COL = require('../../shared/collision');
 import { loadTerrain } from '../../server/src/world/terrain';
 import { DIG } from '../../server/src/world/treasure';
-import { ADMIN_DB, startServer, creation, WsClient, Client, sleep, type TestServer } from './helpers';
+import { ADMIN_DB, startServer, creation, WsClient, Client, sleep, type TestServer, answered } from './helpers';
 
 const ROOT = path.join(__dirname, '..', '..'); const T = loadTerrain(ROOT);
 const REALM = 'anniabreen', RT = '/api/realms/anniabreen/characters';
@@ -43,7 +43,7 @@ async function join(srv: TestServer, c: Client, id: string) {
   const a = srv.app.world.actors.get(id)!; a.gh = { s: 0, end: 'veteran' } as any;
   return w!;
 }
-async function cmd(w: WsClient, p: any) { const id = w.send('item', p); await sleep(250); const r = w.msgs.find(m => m.id === id && m.type === 'combat' && m.p.k === 'refused'); return r ? r.p.reason : null; }
+const cmd = (w: WsClient, p: any) => answered(w, 'item', p);
 /* open, unprotected ground away from towns, on a whole tile (the map's spot) */
 function wildSpot(s: TestServer, from = { x: 1000, y: 1000 }) {
   const pop = s.app.world.populations.get(REALM)!;
