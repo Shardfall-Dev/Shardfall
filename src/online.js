@@ -3488,7 +3488,7 @@ function owGather(p) {
   P.task = null; const at = { x: p.x + .5, y: p.y + .5 };
   if (p.node) owNode(p.x, p.y, p.node);
   if (rw) {
-    if (p.hit && p.item) { log(`You ${p.skill === 'mining' ? 'break loose' : 'fell'} ${p.qty} ${SF.ITEMS[p.item].n.toLowerCase()}${p.rare ? '!' : '.'}`, p.rare ? '#ffe08a' : undefined); if (p.shards) log('Two iron shards come away with it.'); else if (p.shardsLost) log('Two iron shards fell away: no room.', '#a8a8a8'); }
+    if (p.hit && p.item) { log(`You ${p.skill === 'mining' ? 'break loose' : 'fell'} ${p.qty} ${SF.ITEMS[p.item].n.toLowerCase()}${p.skill !== 'mining' && p.qty > 1 ? 's' : ''}${p.rare ? '!' : '.'}`, p.rare ? '#ffe08a' : undefined); if (p.shards) log('Two iron shards come away with it.'); else if (p.shardsLost) log('Two iron shards fell away: no room.', '#a8a8a8'); }
     else log({ lumberjacking: 'You chop but get nothing usable.', mining: 'You break loose rock but no ore.' }[p.skill]);
     try { sndAt(p.skill === 'mining' ? 'gather.mine' : 'gather.chop', at); } catch (e) { }
   } else if (p.skill === 'fishing') {
