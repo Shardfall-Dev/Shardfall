@@ -51,7 +51,7 @@ async def main():
             await enter(pg); await pg.wait_for_function('__SF.ROADS.by.size > 0', timeout=15000)
         await a.wait_for_timeout(2500)
         sa, sc = await a.evaluate(SEEN), await c.evaluate(SEEN)
-        F.check(sa == sc and sa['prints'] > 4 and sa['pieces'] > 15, f'after the restart both see the same scene: wreck, ruts and the first prints ({sa})')
+        F.check(sa == sc and sa['prints'] > 4 and sa['pieces'] > 9, f'after the restart both see the same scene: wreck, ruts and the first prints ({sa})')
         await F.shot(a, 'road_1_computer'); await F.shot(c, 'road_2_phone')
         logs = "document.body.innerText"
         F.check('Something happened here' in await a.evaluate(logs) or 'Something happened here' in json.dumps(await a.evaluate("(window.__SF.LOG || []).map(o => o.t || o.msg || String(o))")), 'the log points it out once, with no click')

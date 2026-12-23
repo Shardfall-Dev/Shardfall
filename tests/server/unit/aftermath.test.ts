@@ -51,7 +51,7 @@ test('the cart lost and then its driver killed is one scene; a realm keeps only 
 test('everyone near sees the scene and the first prints; only the tracker sees further, and more with skill', () => {
   const { a, h, watcher } = field(); const raid = h.raid = rob(3); a.incident(100, 100, 'cart'); raid.phase = 'home'; raid.members[0].i = 0;
   const near = watcher(103, 100), other = watcher(101, 101), far = watcher(100 + ROAD.show + 60, 100); a.step();
-  for (const v of [near, other]) { assert.equal(v.got.length, 1); assert.equal(v.got[0].ph, 'fresh'); assert.equal(v.got[0].p.length, 3); }
+  for (const v of [near, other]) { assert.equal(v.got.length, 1); assert.equal(v.got[0].ph, 'fresh'); assert.equal(v.got[0].p.length, 4); }
   assert.equal(far.got.length, 0);
   const reach = (v: { got: any[] }) => Math.max(...v.got.at(-1).m.map((q: number[]) => q[0]));
   assert.ok(reach(other) <= 100 + ROAD.open && reach(other) > 100 + ROAD.open - 2);
@@ -65,7 +65,7 @@ test('everyone near sees the scene and the first prints; only the tracker sees f
 test('it weathers, then it is gone, and is taken down for those who saw it', () => {
   const { a, h, watcher } = field(); const raid = h.raid = rob(3); a.incident(100, 100, 'cart'); raid.phase = 'home'; raid.members[0].i = 0; const v = watcher(102, 100); a.step();
   a.read(v.w, 40); const fresh = v.got.at(-1).m.length;
-  h.t += ROAD.old; a.step(); assert.equal(v.got.at(-1).ph, 'old'); assert.equal(v.got.at(-1).p.length, 2); assert.match(v.got.at(-1).say, /Faint boot prints/);
+  h.t += ROAD.old; a.step(); assert.equal(v.got.at(-1).ph, 'old'); assert.equal(v.got.at(-1).p.length, 3); assert.match(v.got.at(-1).say, /Faint boot prints/);
   a.read(v.w, 40); assert.ok(v.got.at(-1).m.length < fresh, 'old prints read half as far');
   h.t += ROAD.gone; a.step(); assert.deepEqual(v.got.at(-1), { k: 'road', id: 'r1', ph: 'gone' }); assert.equal(a.scenes.length, 0);
   const n = v.got.length; a.step(); assert.equal(v.got.length, n); assert.equal(a.read(v.w, 100), null);

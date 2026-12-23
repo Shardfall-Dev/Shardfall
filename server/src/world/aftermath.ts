@@ -46,9 +46,10 @@ const DIRS = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west',
 export const heading = (dx: number, dy: number) => DIRS[(Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8];
 const r2 = (v: number) => Math.round(v * 100) / 100;
 const fin = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+/* the wreck lies along the road (cr_cart_wreck_x or _y); the page shows older pieces while the camp kit's are not in its build */
 const PROPS: Record<'fresh' | 'old', [string, number, number][]> = {
-  fresh: [['td_cart_wheel', .9, -.7], ['cp_crate_broken', -1.2, .3], ['td_rubbish', .2, 1.3]],
-  old: [['td_cart_wheel', .9, -.7], ['td_rubbish', .2, 1.3]],
+  fresh: [['cr_cart_wreck', 0, 0], ['cr_wheel_flat', 1.5, -1.1], ['cp_crate_broken', -1.4, 1], ['td_rubbish', .3, 1.6]],
+  old: [['cr_cart_wreck', 0, 0], ['cr_wheel_flat', 1.5, -1.1], ['td_rubbish', .3, 1.6]],
 };
 
 export class Aftermath {
@@ -169,7 +170,8 @@ export class Aftermath {
     return d;
   }
   private props(s: Scene) {
-    return PROPS[this.phase(s) === 'old' ? 'old' : 'fresh'].map(([id, dx, dy]) => this.host.stand(s.x + dx, s.y + dy) ? [id, r2(s.x + dx), r2(s.y + dy)] : [id, s.x, s.y]);
+    const lie = Math.abs(Math.cos(s.dir)) >= Math.abs(Math.sin(s.dir)) ? '_x' : '_y';
+    return PROPS[this.phase(s) === 'old' ? 'old' : 'fresh'].map(([k, dx, dy]) => [k === 'cr_cart_wreck' ? k + lie : k, dx, dy] as [string, number, number]).map(([id, dx, dy]) => this.host.stand(s.x + dx, s.y + dy) ? [id, r2(s.x + dx), r2(s.y + dy)] : [id, s.x, s.y]);
   }
 
   /* ---------- the save ---------- */
