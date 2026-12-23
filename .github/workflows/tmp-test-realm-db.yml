@@ -57,7 +57,10 @@ jobs:
             end loop; end $$;
           do $$ declare l text; begin
             select string_agg(format('game.%I', table_name), ', ') into l from information_schema.tables where table_schema='game' and table_type='BASE TABLE' and table_name not ilike '%migration%' and table_name <> 'realms';
+            -- the journal refuses TRUNCATE by trigger (append-only in play); lifted for this one statement, put back below
+            alter table game.econ_journal disable trigger econ_journal_no_truncate;
             execute 'truncate ' || l || ' restart identity';
+            alter table game.econ_journal enable trigger econ_journal_no_truncate;
             -- the realm row comes from the first migration: keep it, put every other column back to its default
             select string_agg(format('%I = default', column_name), ', ') into l from information_schema.columns
               where table_schema='game' and table_name='realms' and column_name not in ('id','name','status') and column_default is not null;
