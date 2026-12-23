@@ -160,11 +160,6 @@ worker. With 200 bots, 120 of them working, the tick was 7.3 ms on average witho
 
 
 
-## vNEXT — Faces no longer hidden by the cloak
-
-The cloak's collar poked through the head in specks that covered part of the face, on every figure wearing a cape. They are gone
-(`capeSpecks`, `src/cape.js`).
-
 ## vNEXT — Phone fixes from the closed beta
 
 On phones the target window is one slim bar (name and the main action), Talk walks you there and the bar then gets out of the
