@@ -35,6 +35,9 @@ export function displayNameFrom(u: AuthUser): string | null {
 export class Sessions {
   constructor(private db: Db, private cfg: Config, public auth: SupabaseAuth) {}
 
+  /* the same sessions, whose calls to Supabase Auth are made for the player at this address (auth/supabase.ts). Keep this class free of state of its own */
+  from(ip: string): Sessions { const auth = this.auth.from(ip); return auth === this.auth ? this : new Sessions(this.db, this.cfg, auth); }
+
   encTokens(s: AuthSession): Buffer {
     const t: ProviderTokens = { access_token: s.access_token, refresh_token: s.refresh_token, expires_at: s.expires_at || Math.floor(Date.now() / 1000) + (s.expires_in || 3600),
       provider: s.user?.app_metadata?.provider, providers: s.user?.app_metadata?.providers };

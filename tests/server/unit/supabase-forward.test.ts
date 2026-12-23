@@ -5,7 +5,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { SupabaseAuth, authClientIp } from '../../../server/src/auth/supabase';
+import fs = require('node:fs');
+import path = require('node:path');
+import { Sessions } from '../../../server/src/auth/sessions';
+import { SupabaseAuth } from '../../../server/src/auth/supabase';
 import { loadConfig } from '../../../server/src/config';
 
 const BASE = { PUBLIC_URL: 'http://localhost:8787', DATABASE_URL: 'postgres://x@localhost/x', SUPABASE_AUTH_URL: 'http://localhost:9999', SUPABASE_ANON_KEY: 'anon', SESSION_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64') };
@@ -29,7 +32,7 @@ test('with the secret key, a call inside a request forwards the player address',
   const f = await fakeAuth();
   try {
     const auth = new SupabaseAuth(f.url, 'anon', 'service', 5_000, SECRET);
-    await authClientIp.run({ ip: '203.0.113.7' }, () => auth.getUser('tok'));
+    await auth.from('203.0.113.7').getUser('tok');
     assert.equal(f.seen[0].apikey, SECRET);
     assert.equal(f.seen[0]['sb-forwarded-for'], '203.0.113.7');
     assert.equal(f.seen[0].authorization, 'Bearer tok');
@@ -37,7 +40,7 @@ test('with the secret key, a call inside a request forwards the player address',
     await auth.getUser('tok');
     assert.equal(f.seen[1].apikey, 'anon'); assert.equal(f.seen[1]['sb-forwarded-for'], undefined);
     // admin calls keep the service key and never forward
-    await authClientIp.run({ ip: '203.0.113.7' }, () => auth.adminDeleteUser('u1'));
+    await auth.from('203.0.113.7').adminDeleteUser('u1');
     assert.equal(f.seen[2].apikey, 'service'); assert.equal(f.seen[2]['sb-forwarded-for'], undefined);
   } finally { await f.close(); }
 });
@@ -46,7 +49,25 @@ test('without the secret key nothing changes, even inside a request', async () =
   const f = await fakeAuth();
   try {
     const auth = new SupabaseAuth(f.url, 'anon', 'service');
-    await authClientIp.run({ ip: '203.0.113.7' }, () => auth.getUser('tok'));
+    await auth.from('203.0.113.7').getUser('tok');
     assert.equal(f.seen[0].apikey, 'anon'); assert.equal(f.seen[0]['sb-forwarded-for'], undefined);
   } finally { await f.close(); }
+});
+
+test('sessions: a token refreshed while serving a player goes out for that player, the sweep has no address', async () => {
+  const f = await fakeAuth();
+  try {
+    const cfg = loadConfig({ ...BASE, SUPABASE_SECRET_KEY: SECRET }), db: any = { query: async (q: string) => q.startsWith('select provider_tokens') ? { rowCount: 1, rows: [{ provider_tokens: old }] } : { rowCount: 1, rows: [] } };
+    const s = new Sessions(db, cfg, new SupabaseAuth(f.url, 'anon', 'service', 5_000, SECRET)), old = s.encTokens({ access_token: 'a', refresh_token: 'r', expires_in: 1, expires_at: 1, user: { id: 'u1' } });
+    await Promise.all([s.from('203.0.113.7').accessToken('x'), s.from('203.0.113.8').accessToken('x')]); await s.accessToken('x');
+    assert.deepEqual(f.seen.slice(0, 2).map(h => h['sb-forwarded-for']).sort(), ['203.0.113.7', '203.0.113.8']);
+    assert.equal(f.seen[2]['sb-forwarded-for'], undefined);
+  } finally { await f.close(); }
+});
+
+/* one AsyncLocalStorage (or async hook) makes node 22 track every asynchronous step of the whole server */
+test('the server never switches node\'s async tracking on', () => {
+  const root = path.join(__dirname, '../../../server/src'), bad: string[] = [];
+  for (const f of fs.readdirSync(root, { recursive: true }) as string[]) if (/\.ts$/.test(f) && /(from|require\(|import\() ?['"](node:)?async_hooks/.test(fs.readFileSync(path.join(root, f), 'utf8'))) bad.push(f);
+  assert.deepEqual(bad, []);
 });

@@ -834,7 +834,7 @@ export class Gateway implements PageWorld, GuideWorld {
         // to it), and only there is it known whether one of those connections is this player's own dead one. The global limit per
         // address (RATE_LIMIT_PER_MINUTE) bounds the session reads this costs.
         const s = await this.sessions.lookup(req.cookies[this.cfg.cookiePrefix + 'sf_session']);
-        if (!s || s.kind !== 'full' || (await this.sessions.recheck(s)) !== 'ok') { this.counters.rejectedUpgrades++; return reply.code(401).send({ error: { code: 'not_signed_in', message: 'Please sign in.' } }); }
+        if (!s || s.kind !== 'full' || (await this.sessions.from(req.ip).recheck(s)) !== 'ok') { this.counters.rejectedUpgrades++; return reply.code(401).send({ error: { code: 'not_signed_in', message: 'Please sign in.' } }); }
         req.sess = s; req.sessToken = req.cookies[this.cfg.cookiePrefix + 'sf_session'];
       },
     } as any, (socket: WebSocket, req: FastifyRequest) => this.open(socket, req));

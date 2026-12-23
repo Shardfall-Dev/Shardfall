@@ -11,7 +11,7 @@ import { fastifyTrustProxy } from './config/trust-proxy';
 import websocket from '@fastify/websocket';
 import type { Config } from './config';
 import { createPool, type Db } from './db/pool';
-import { SupabaseAuth, AuthError, authClientIp } from './auth/supabase';
+import { SupabaseAuth, AuthError } from './auth/supabase';
 import { Sessions } from './auth/sessions';
 import { makeGuards, HttpError } from './auth/guard';
 import { registerAuthRoutes } from './auth/routes';
@@ -140,8 +140,6 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   }
 
   installOriginLock(app, cfg.originSecret);   // before the rate limit: requests that skipped Cloudflare cost nothing
-  // the player's address for Supabase Auth calls made while serving this request (Sb-Forwarded-For, auth/supabase.ts)
-  if (cfg.authSecretKey) app.addHook('onRequest', (req, _reply, done) => authClientIp.run({ ip: req.ip }, done));
   await app.register(cookie);
   // the API and the WebSocket upgrade are rate limited, per client address (an IPv6 one by its /64: anticheat audit O-04); the game page and its ~250 audio files are not (one page load would
   // otherwise use up a player's budget)
