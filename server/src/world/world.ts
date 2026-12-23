@@ -248,7 +248,8 @@ export function cleanWorkOrders(raw: unknown): Record<string, number> {
 export class UndoFailed extends Error { constructor(public characterId: string, public cause: unknown) { super('a command could not be undone for ' + characterId + ': ' + ((cause as Error)?.message || cause)); } }
 /* MP-02-06 — an item taken off the ground by a character whose write has not committed yet (World.taken): where it lay, as the
    saved ground row has it, and the part taken (a copy, with the ground stack's id and the quantity taken) */
-export interface Taken { by: string; at: number; realmId: string; rid: string; head: { k: 'c' | 'b' | 'p' | 'h' | 's'; pk?: PileKind; sh?: unknown; ch?: string; x: number; y: number; s: number; n: string; m?: string; o?: string; on?: string; by?: string; fg?: Fig; expires: number }; item: any }
+/* own: the mark of the taker's own unwritten drop or body this item was taken back from; until that is written the database has it with the taker, not on the ground */
+export interface Taken { by: string; at: number; own?: number; realmId: string; rid: string; head: { k: 'c' | 'b' | 'p' | 'h' | 's'; pk?: PileKind; sh?: unknown; ch?: string; x: number; y: number; s: number; n: string; m?: string; o?: string; on?: string; by?: string; fg?: Fig; expires: number }; item: any }
 interface CommandSnapshot {
   a: Actor; ch: any; info: ActorInfo; ctx: MV.MoveCtx; stam: number; dirty: boolean; invDirty: boolean;
   remains: { r: Remains; items: any[]; expires: number; ver: number }[]; nidMark: number;
@@ -5518,7 +5519,10 @@ export class World {
   /* a write of this character that snapshotted the world at `mark` committed: everything it had in transit up to then is written */
   settledUpTo(characterId: string, mark: number) {
     for (const [sid, v] of [...this.settling]) if (v.by === characterId && v.at <= mark) this.settling.delete(sid);
-    for (const [k, v] of [...this.taken]) if (v.by === characterId && v.at <= mark) this.taken.delete(k);
+    for (const [k, v] of [...this.taken]) if (v.by === characterId) {
+      if (v.at <= mark) this.taken.delete(k);
+      else if (v.own !== undefined && v.own <= mark) this.taken.set(k, Object.assign({}, v, { own: undefined }));   // its drop is written, its take is not: the saved ground has it now
+    }
     for (const [k, v] of [...this.docking]) if (v.by === characterId && v.at <= mark) this.docking.delete(k);   // UOR-6: a dry-docked ship is the deed's now
   }
   /* MP-02-06: a part of a remains' stack (or all of it) went to a character whose write has not committed */
@@ -5528,8 +5532,8 @@ export class World {
     if (r.ship) head.sh = Object.assign({}, r.ship, { planks: r.ship.planks.slice() as [boolean, boolean] });   // UOR-6: her state, should she leave memory before the take is written
     if (r.chest) head.ch = r.chest; if (r.pk) head.pk = r.pk;
     if (r.mon) head.m = r.mon; if (r.owner) head.o = r.owner; if (r.ownerName) head.on = r.ownerName; if (r.killer) head.by = r.killer; if (r.fig) head.fg = r.fig;
-    copy.qty = qty;
-    this.taken.set(++this.takenSeq, { by: characterId, at: ++this.markSeq, realmId: r.realmId, rid: r.id, head, item: copy });
+    copy.qty = qty; const put = this.settling.get(copy.sid);
+    this.taken.set(++this.takenSeq, { by: characterId, own: put && put.by === characterId ? put.at : undefined, at: ++this.markSeq, realmId: r.realmId, rid: r.id, head, item: copy });
   }
   /* what a snapshot of the realm's ground by `writer` puts back where it lay: every take in transit but the writer's own */
   takenBack(realmId: string, writer?: string): Taken[] { const out: Taken[] = []; for (const t of this.taken.values()) if (t.realmId === realmId && t.by !== writer) out.push(t); return out; }

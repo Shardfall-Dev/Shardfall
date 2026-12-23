@@ -123,7 +123,9 @@ the server tells connected clients it is restarting (`kicked: server_restart`) a
   X-Forwarded-For entry, including ones the client wrote itself. Game sockets (MP-01-03): at most 3 per account (`WS_MAX_PER_ACCOUNT`), 30 per
   client address (`WS_MAX_PER_IP`; without `TRUST_PROXY` behind a proxy every player shares the proxy's address and the 31st is
   refused), 2000 per process (`WS_MAX_CONNECTIONS`, answered 1013 "server full"), and a socket must say hello within 10 s
-  (`WS_HELLO_SECONDS`). Refusals are counted in `/api/ready` and `/api/metrics` (`refusedAccount`, `refusedIp`, `refusedFull`,
+  (`WS_HELLO_SECONDS`). Of the process's places, the last 12 (`WS_RESERVED_PLACES`; a tenth when the total is under 120) are kept
+  for players who dropped and are coming back, meaning their character is still in the world, and the last 2 of those
+  (`WS_RESERVED_GM`) for Game Masters. So a full realm refuses new arrivals at 108 of 120. Refusals are counted in `/api/ready` and `/api/metrics` (`refusedAccount`, `refusedIp`, `refusedFull`,
   `helloTimeouts`). Never set `TRUST_PROXY` on a server players reach directly: anyone could then claim any address.
 
 ## Rollback

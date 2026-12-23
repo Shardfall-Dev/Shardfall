@@ -22,6 +22,8 @@ kill_timeout = "30s"            # the server saves everyone, then the world; it 
   PORT = "8787"
   ONLINE_ONLY = "true"          # owner, 2026-12-16: from launch the public realm is the only way to play; its page offers no single-player game
   WS_MAX_CONNECTIONS = "120"    # PL-04-07 admission cap: PROPOSED certified capacity for one performance-1x (150 clean on staging less 20 %); owner confirms before launch. Over it a login gets "The realm is full. Trying again…"
+  WS_RESERVED_PLACES = "12"     # of those 120, places only for players who dropped and are coming back (their character is still in the world) and Game Masters
+  WS_RESERVED_GM = "2"          # of those 12, places only for Game Masters
   TRUST_PROXY = "1"             # Fly's proxy: its appended X-Forwarded-For entry is the player's address. With CF_ORIGIN_SECRET set (Cloudflare in front) the server counts Cloudflare as a second hop by itself
   # everything else (PUBLIC_URL, DATABASE_URL, keys …) is a secret: server/deploy/secrets.example.env
 

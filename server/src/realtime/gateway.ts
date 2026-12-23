@@ -43,7 +43,9 @@
    - admission (MP-01-03, R-09): at most cfg.admission.perAccount open sockets per account (the next is closed 4009, and the page
      stops retrying), perIp per client address (refused before the session is even looked up, and closed 4009 if several race
      past that), total on this process (closed 1013 "server full": the page retries with its back-off), and a socket that has not
-     said hello within helloMs is closed 1008. The address is Fastify's request.ip, so TRUST_PROXY decides whether
+     said hello within helloMs is closed 1008. Of the total, the last cfg.admission.reserved places are kept for players whose
+     character is still in the world (they dropped and are coming back), and the last reservedGm of those for Game Masters
+     (Gateway.placesFor). The address is Fastify's request.ip, so TRUST_PROXY decides whether
      X-Forwarded-For is believed (only behind a proxy that sets it). */
 import { cleanQuests } from '../world/quests';
 import { shownName, type Guise } from '../world/guise';
@@ -54,7 +56,7 @@ import P = require('../../../shared/protocol');
 import CHAT = require('../../../shared/chat');
 import GH = require('../../../shared/greenhand');   // the Greenhand standing (docs/design/GREENHAND.md)
 import { originAllowed, requestOrigin } from '../auth/guard';
-import { sanctionText, type Sessions, type Sanction } from '../auth/sessions';
+import { sanctionText, type Sessions, type Sanction, type SessionRow } from '../auth/sessions';
 import type { Characters } from '../characters/service';
 import { COMMAND_UNDONE, UndoFailed, cleanWorkOrders, MOVES_TEXT, type World, type Actor, type SnapCtx, type WorldRows, type HouseFall } from '../world/world';
 import { rowsOf, ITEMS, stamp, allItems, shownProps } from '../world/items';
@@ -107,6 +109,7 @@ export const RESYNC_GAP_MS = 2000;
 /* O-07: what the living hear of a ghost (the same moans as offline, src/game.js ghostSpeech) */
 export const GHOST_MOANS = ['OOooOOoo', 'oOOoooO', 'OOoo… oOOo'];
 const BUCKET = 40, REFILL_PER_S = 20, MAX_OUTBOX_BYTES = 1 << 20, MAX_BUFFERED = 1 << 20, SESSION_CHECK_MS = 30_000, SAVE_MS = 30_000, GROUND_OP_MS = 100;
+const DROPPED_MS = 8000;   // a page in the world sends a ping every 5 s: a connection quieter than this has likely lost its network (placesFor)
 /* SF-QA-021 (tick cost): a 'state' is written as text by hand so that its move rows, which the world shares between every viewer
    of a body that moved (World.moveRow), are turned into text once a tick instead of once per viewer. The result is exactly
    P.encode's text (tests/server/unit/crowd.test.ts). Rows are not changed after they are made, so the cache is safe. */
@@ -844,7 +847,7 @@ export class Gateway implements PageWorld, GuideWorld {
       ip: req.ip, helloTimer: null };
     c.log = this.log.child({ conn: c.id, account: c.accountId });
     /* MP-01-03: counted here, where adding the connection cannot interleave with another open (the upgrade check above can) */
-    const A = this.cfg.admission, refuse = this.admit(c);
+    const A = this.cfg.admission, refuse = this.admit(c, this.isGm(req.sess!));
     this.conns.add(c); this.counters.opened++; c.log.info('ws open');
     if (refuse) {
       c.log.warn({ ip: c.ip, why: refuse }, 'connection refused');
@@ -870,10 +873,21 @@ export class Gateway implements PageWorld, GuideWorld {
   }
   /* MP-01-03: sockets still open (one already closing — taken over, kicked — no longer counts) */
   private openFrom(ip: string) { const k = addrPrefix(ip); let n = 0; for (const c of this.conns) if (addrPrefix(c.ip) === k && c.socket.readyState === 1) n++; return n; }   // IPv6 by its /64 (O-04)
-  private admit(c: Conn): 'full' | 'account' | 'ip' | null {
+  /* PL-05-06: how many places are open to this connection. Everyone: all but the reserved ones. A player who just dropped (its
+     character is still in the world, and no connection of its account has said anything for DROPPED_MS): all but the Game Masters'. */
+  private placesFor(c: Conn, gm: boolean) {
+    const A = this.cfg.admission; if (gm) return A.total;
+    let here = false; for (const a of this.world.actors.values()) if (a.accountId === c.accountId) { here = true; break; }
+    if (!here) return A.total - A.reserved;
+    const now = Date.now();
+    for (const o of this.conns) if (o !== c && o.accountId === c.accountId && o.socket.readyState === 1 && (!o.characterId || now - o.lastRefill < DROPPED_MS)) return A.total - A.reserved;   // still playing on another, or already coming back on one
+    return A.total - A.reservedGm;
+  }
+  private isGm(s: SessionRow) { return this.sessions.isGm(s) || !!this.cfg.gm.hash && !!this.cfg.gm.accounts && this.cfg.gm.accounts.has(s.account_id); }
+  private admit(c: Conn, gm: boolean): 'full' | 'account' | 'ip' | null {
     const A = this.cfg.admission; let all = 0, acct = 0, ip = 0;
     const k = addrPrefix(c.ip); for (const o of this.conns) { if (o.socket.readyState !== 1) continue; all++; if (o.accountId === c.accountId) acct++; if (addrPrefix(o.ip) === k) ip++; }
-    return all >= A.total ? 'full' : acct >= A.perAccount ? 'account' : ip >= A.perIp ? 'ip' : null;
+    return all >= this.placesFor(c, gm) ? 'full' : acct >= A.perAccount ? 'account' : ip >= A.perIp ? 'ip' : null;
   }
   private take(c: Conn) { const now = Date.now(); c.tokens = Math.min(BUCKET, c.tokens + (now - c.lastRefill) / 1000 * REFILL_PER_S); c.lastRefill = now; if (c.tokens < 1) return false; c.tokens -= 1; return true; }
 
