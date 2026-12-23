@@ -32,3 +32,7 @@ furniture, moongate.
 ## Batch 3 (realm-v1, prop-forge + CC0)
 
 Ruin walls, the Shore Beacon (cold), shop counters, set snares, coal, bellows, tanning vat, drafting table, timber stack, spoil heap, gears, roof truss and cut stone are drawn with sprites now. The Great Hall throne and pillars were already swapped in the first batch.
+
+## Batch 4 (realm-v1, prop-forge + CC0)
+
+The ruined tower, observatory dome, mine entrance, crypt, ferry, bone pile, leaning beam, town stage, post lantern and the heap for dropped goods are drawn with sprites now. Same textures as batch 3.
