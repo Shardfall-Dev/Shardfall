@@ -1,4 +1,4 @@
-/* Random camps in the wilds (server/src/world/wildcamps.ts, docs/design/RANDOM_CAMPS.md): off by default and then nothing changes;
+/* Random camps in the wilds (server/src/world/wildcamps.ts, docs/design/RANDOM_CAMPS.md): on by default; switched off nothing changes;
    checked sites; camps made of creatures the wilds already hold (no creature more, none refilled); cleared, broken up and left as a
    trace; a restart neither re-rolls nor doubles one; switched off, everyone goes home. */
 import test from 'node:test';
@@ -67,9 +67,13 @@ test('the layouts: every piece inside the checked footprint, no two on one spot,
   for (const k of Object.values(KINDS)) for (const t of k.types) assert.ok(DATA.species[t], t);
 });
 
-test('off (the default): no camp, nobody is told, an empty row, and the creatures are to the last roll what they were', () => {
-  assert.equal(process.env.WILD_CAMPS, undefined);
-  const { w, W, P } = world(false); assert.equal(new World(T).wildCampsOn, false);
+test('on by default, and only WILD_CAMPS=off turns it off', () => {
+  const had = process.env.WILD_CAMPS, on = (v?: string) => { if (v === undefined) delete process.env.WILD_CAMPS; else process.env.WILD_CAMPS = v; return new World(T).wildCampsOn; };
+  try { assert.equal(on(), true); assert.equal(on('on'), true); assert.equal(on('off'), false); } finally { on(had); }
+});
+
+test('off: no camp, nobody is told, an empty row, and the creatures are to the last roll what they were', () => {
+  const { w, W, P } = world(false);
   const before = JSON.stringify(P.pack()); pass(w, W, 3000); assert.equal(W.camps.length, 0); assert.equal(JSON.stringify(P.pack()), before);
   assert.deepEqual(wildCampsSystem(() => W).snapshot(), { v: 1, n: 0, next: 0, rng: 0, rests: [], camps: [] });
 });

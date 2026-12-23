@@ -64,6 +64,7 @@ SF.npcBuys = id => SF.BUYBACK_CAP[id] !== 0;
    The architect's deed buy-back stays its own path (economy.ts deedBack). */
 SF.npcSellRefusal = it => { const d = it && SF.ITEMS[it.id]; if (!d || it.id === 'gold' || !d.trade) return 'Merchants will not buy that.';
   if (it.starter) return 'Merchants do not buy back starter gear.';
+  if (it.rhue) return 'Merchants will not buy that. Its colour is worth what another player will give.';
   if (d.nosell) return 'Merchants will not buy that. Any banker cashes a bank note.';
   if (d.deed) return 'Only the architect buys back a house deed (Oswin Marl, Mynoc).';
   if (!SF.npcBuys(it.id)) return 'Merchants will not buy that.';

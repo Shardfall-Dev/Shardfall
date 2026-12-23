@@ -39,7 +39,7 @@ import type { SimApi, SimIds, SimRng } from '../../../shared/game-rules-adapter'
 import adapter = require('../../../shared/game-rules-adapter');
 import { characterSwing, type PvpResult } from './combat';   // PvP (docs/design/PVP_LAW.md)
 import { newRealmLaw, cleanLaw, notoShort, harmers, LAW as LAWRULE, LAWC, type Noto, type Report, type LawState } from './law';   // the PvP law (shared/law.js)
-import { playerSwing, creatureBlow, weaponOf, swingDelay, dexOf, secondaryOnCreature, secondaryOnCharacter, riposteRoll, monT2A, note, BOSS_WARD_SHARE, type Learned, type SwingResult, type BlowResult } from './combat';
+import { playerSwing, creatureBlow, playerFighter, weaponOf, swingDelay, dexOf, secondaryOnCreature, secondaryOnCharacter, riposteRoll, monT2A, note, BOSS_WARD_SHARE, type Learned, type SwingResult, type BlowResult } from './combat';
 import { cemeteryLoot } from './cemetery';
 import { ITEMS, stamp, allItems, findSid, inventoryOf, publicItem, shownItem, rollLoot, wornOf, wear, type Remains, type Fig, cleanFig, type PileKind, pileKindOf } from './items';
 import { Purses, PURSES } from './purses';   // D-03
@@ -48,6 +48,7 @@ import { buy, buyDeed, isDeedBuy, sell, sellPrice, deposit, depositGold, deposit
 import { NpcHold } from './npchold';
 import { UUID } from './ground';
 import { GROUND, goldOf, goldIn, itemMoves, type Ledger, type ItemMove, type Category } from './ledger';
+import { RareFinds } from './rarefinds';
 import { COAT, refuseCoat, coat, bladeVenom, type CoatTask } from './venom';
 import { GATHER, EXHAUSTED, isBankDry, Nodes, spotAt, reachOf, refuseStart, refuseSurvey, resolve, survey, type ResourceData, type Spot, type Outcome, type SeaCtx, type DeepNews } from './gather';
 import DS = require('../../../shared/deepsea');   // UOR-6d deep-sea fishing
@@ -491,7 +492,7 @@ export class World {
   readonly altars: Altars = new Altars(this.altarHost());   // SBX-10: blood altars (nothing of a rite is saved)
   readonly rareSpots: RareSpots = new RareSpots(this.rareSpotHost());   // rare spawns (rarespots.ts; the waits are not saved)
   rareSpotsOn = process.env.RARE_SPOTS !== 'off';   // RARE_SPOTS=off leaves them out (a test that counts the ground)
-  wildCampsOn = process.env.WILD_CAMPS === 'on';   // random camps in the wilds (wildcamps.ts): off unless asked for
+  wildCampsOn = process.env.WILD_CAMPS !== 'off';   // random camps in the wilds (wildcamps.ts): on (Asmax, 2026-12-23); WILD_CAMPS=off takes them down
   private wildCamps = new Map<string, WildCamps>();
   private campGround: CampSite[] | null = null;
   private rrng: () => number = Math.random;
@@ -567,6 +568,8 @@ export class World {
   onGroundSink: (s: GroundSink) => void = () => {};
   /* MP-02-04: the economy journal (server/src/world/ledger.ts). Set by the app when a living world runs; null: nothing is recorded */
   ledger: Ledger | null = null;
+  get raresOn(): boolean { return !!(this.SF && this.SF.RARES.DROPS.ON); }
+  readonly rares = new RareFinds();   // rarefinds.ts: dry spawners, found-by lines, the rare.drop rows (SF.RARES.DROPS, off)
   watch: SuspicionWatch | null = null;   // PL-03-06: the suspicious-activity log (gm/watch.ts): skill gains and movement intents
   private invSeq = 0;                 // counts inventoryChanged calls: did a command change anything
   private moved: ItemMove[] = [];     // the items the command being applied moved (filled by drop and take)
@@ -1403,7 +1406,7 @@ export class World {
     const x = c.s.x, y = c.s.y, sect = c.s.sect, d = c.d, type = c.type;
     const drill = c.practice;
     const killed = p.hurt(c, r.hit ? r.dmg : 0, a);
-    if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name, !!drill, a, c.bag); }
+    if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name, !!drill, a, c.bag, c.sp); }
     /* MP-05-10 (game.js killMon): your own weapon's killing blow on your own practice creature counts for its drill; a pet's, a
        spell's or a bleed's kill, or one on someone else's drill, teaches nothing here. Hearthwake: any other creature your own
        weapon puts down is a kill too (practice null), as offline, for Rest for the Restless */
@@ -1527,7 +1530,7 @@ export class World {
     if (hpAfter <= 0) this.event(c.realmId, c.s.x, c.s.y, { k: 'death', t: c.nid, by: a ? a.nid : undefined, name: c.d.n });
     const x = c.s.x, y = c.s.y, sect = c.s.sect, d = c.d, type = c.type;
     const killed = p.hurt(c, v, a || { nid: 0, s: c.s, speed: 0, ghost: true });
-    if (killed) { if (a && a.armed === c.nid) a.armed = 0; this.creatureRemains(c.realmId, type, d, x, y, sect, a ? a.info.name : 'bleeding', !!c.practice, a || undefined, c.bag); }
+    if (killed) { if (a && a.armed === c.nid) a.armed = 0; this.creatureRemains(c.realmId, type, d, x, y, sect, a ? a.info.name : 'bleeding', !!c.practice, a || undefined, c.bag, c.sp); }
   }
   /* bleed ticks (SF.PROC.bleedDue): whole points every SF.PROC.BLEED_TICK s, from the character who opened the wound */
   private procStep() {
@@ -1577,7 +1580,7 @@ export class World {
      cooldown it armed is given back */
   private unproc(a: Actor, r: SwingResult | PvpResult | null) { if (!r) return; if (!r.proc) return; const cd = this.procCd(a); if (r.procPrev === undefined) delete cd[r.proc]; else cd[r.proc] = r.procPrev; r.proc = null; }
   /* a creature's blow lands (or misses) on a character */
-  private creatureHits(c: Creature, nid: number, dmg?: number[], magic?: number, from?: Actor | null) {   // from: the owner who answers for a pet's or summon's blow (the PvP law, part 3c)
+  private creatureHits(c: Creature, nid: number, dmg?: number[], magic?: number, from?: Actor | null, pack?: { share: number; lead: boolean }) {   // from: the owner who answers for a pet's or summon's blow (the PvP law, part 3c); pack: a tamed pet's cut (petShare)
     const a = this.byNid.get(nid); if (!a || a.kind !== 'player' || !a.ch || a.ghost) return;
     /* MP-05-06 (game.js magicStrike): a creature's spell (a lich's or a boss's magic bolt, the ash wisp's fire) always lands; it is
        half the roll, halved again if the character's Resisting Spells resists it */
@@ -1588,23 +1591,26 @@ export class World {
       this.event(a.realmId, a.s.x, a.s.y, { k: 'hit', a: c.nid, t: a.nid, dmg: m.dmg, hp: hpAfter, spell: circle, resisted: m.resisted || undefined });
       this.learned(a, m.learned); this.damagePlayer(a, m.dmg, c.d.n, from); return;
     }
+    const share = pack ? pack.share : 1;
     const SF = this.SF, wn = !dmg && SF.MON_WPN && SF.MON_WPN[c.type], cw = wn ? SF.WEAPONS[wn] : undefined;   // MP-05-02: a creature's own blow (not a bolt) swings its weapon
     /* MP-05-06b: Rebounding Armor meets a creature's own melee blow (game.js applyBlow: not a bolt, not a ranged creature's shot) */
-    const mx: any = this.blowMods(c, a); if (!dmg && !c.d.ranged) mx.ward = (v: number) => reboundHit(SF, a.mg as Wards, v, this.now);
+    const mx: any = this.blowMods(c, a); if (pack) mx.gap = World.PET_GAP[c.type]; if (!dmg && !c.d.ranged) mx.ward = (v: number) => reboundHit(SF, a.mg as Wards, v, this.now);
     const soft = !dmg && c.practice ? c.practice.soft : null;   // MP-05-10: a practice creature hits for less (game.js monStrike m.soft)
     const r = creatureBlow(SF, dmg || soft ? Object.assign({}, this.dv(c), { dmg: dmg || soft }) : this.dv(c), a.ch, this.crng, this.now, 'c' + c.nid, cw, { cd: c.pcd || (c.pcd = SF.PROC.newCd()), fx: a, mana: a.mana }, mx);   // a boss's bolt: its own damage range (MP-05-09)
     a.lastCombat = this.now;
-    const hpAfter = Math.max(0, Math.ceil(a.hp - r.dmg)), rb = r.rebound;
+    const rb = r.rebound;
+    if (share < 1) { const x = r.dmg * share; r.dmg = Math.floor(x) + (this.crng() < x % 1 ? 1 : 0); if (rb) rb.recoil = Math.round(rb.recoil * share); }
+    const hpAfter = Math.max(0, Math.ceil(a.hp - r.dmg));
     this.event(a.realmId, a.s.x, a.s.y, { k: !r.hit ? 'miss' : r.parried ? 'parry' : 'hit', a: c.nid, t: a.nid, dmg: r.dmg, hp: hpAfter, region: r.region || undefined, proc: r.proc || undefined, absorbed: rb ? rb.absorbed : undefined });
     if (rb) this.rebound(a, c, rb);
-    if (r.hit && r.dmg > 0) this.damagePlayer(a, r.dmg, c.d.n, from);
+    if (r.hit && r.dmg > 0) this.damagePlayer(a, r.dmg, c.d.n, from, false, !!pack && !pack.lead);
     /* MP-05-03b (game.js applyBlow): a venomous creature's own blow that wounds poisons by its chance (MON[type].poison =
        [tier, chance]); a bolt never does. The cure's second of immunity holds it off (poisonOn) */
-    const vn = c.d.poison; if (!dmg && r.hit && r.dmg > 0 && vn && !a.ghost && this.crng() < vn[1]) this.poisonOn(a, vn[0]);
+    const vn = c.d.poison; if (!dmg && r.hit && r.dmg > 0 && vn && !a.ghost && this.crng() < vn[1] * share) this.poisonOn(a, vn[0]);
     /* game.js applyBlow: a creature whose own blows open wounds (bleed: [total, chance, seconds]); procStepPc ticks it */
-    const bl = c.d.bleed; if (!dmg && r.hit && r.dmg > 0 && bl && !a.ghost && this.crng() < bl[1]) { SF.PROC.addBleed(a, c.nid, bl[0], bl[2] || 6, this.now); this.bleedingPc.add(a); }
+    const bl = c.d.bleed; if (!dmg && r.hit && r.dmg > 0 && bl && !a.ghost && this.crng() < bl[1] * share) { SF.PROC.addBleed(a, c.nid, bl[0], bl[2] || 6, this.now); this.bleedingPc.add(a); }
     this.learned(a, r.learned); this.wornOut(a, r.worn, r.broke);
-    if (r.proc && !a.ghost) this.procOnCharacter(c, a, r);
+    if (r.proc && !a.ghost && (share >= 1 || this.crng() < share)) this.procOnCharacter(c, a, r);
     /* Riposte (game.js applyBlow, SF-QA-031): the character's weapon answers a parried blow once it has resolved, only from a
        character still standing, at a creature still standing and within the weapon's reach */
     if (r.parried && !a.ghost && !c.dead) {
@@ -1615,7 +1621,7 @@ export class World {
       }
     }
   }
-  private damagePlayer(a: Actor, dmg: number, by: string, from?: Actor | null, slain = false) {   // slain: struck down by a person who is no character (a guard)
+  private damagePlayer(a: Actor, dmg: number, by: string, from?: Actor | null, slain = false, quiet = false) {   // slain: struck down by a person who is no character (a guard); quiet: a pack's other pet, breaks no preparation
     if (a.ghost || dmg <= 0) return; a.hp -= dmg; a.lastCombat = this.now; a.dirty = true;
     if (bindBreak(a.mg, a, this.now)) this.event(a.realmId, a.s.x, a.s.y, { k: 'unbind', t: a.nid });   // QA III #506 (the Magery brief, game.js damagePlayer): any wound, poison too, breaks a bind; a Paralyzing Blow's hold stays
     if (from && from !== a) { (a.harm || (a.harm = new Map())).set(from.characterId, this.now); from.lastCombat = this.now; }   // PvP: who harmed it (the report on death), and both are in combat (the logout rule)
@@ -1625,8 +1631,8 @@ export class World {
       if (l.length > 96 || t - l[0].t > BN.CFG.realFightMs) a.bwLog = l.filter(e => t - e.t <= BN.CFG.realFightMs).slice(-96); } }
     if (a.veil) this.endVeil(a, VEIL_LINES.blow);   // MP-05-06b: magic.js spellHit / magicTick, a wound breaks the veil
     const md = a.mg as Meditation; md.hitAt = this.now; if (md.med) this.endMeditate(a, MED_LINES.broken);   // MP-05-06b: game.js damagePlayer (P.lastHit, the trance broken)
-    if (a.mg.prep) this.interrupt(a, 'Your preparation is interrupted!');   // game.js damagePlayer: a blow breaks a preparation (a held spell stays)
-    if (a.coat) this.endCoat(a, 'Applying poison interrupted.');   // MP-05-02c: any blow or poison tick ends the work (game.js damagePlayer, P.task)
+    if (a.mg.prep && !quiet) this.interrupt(a, 'Your preparation is interrupted!');   // game.js damagePlayer: a blow breaks a preparation (a held spell stays)
+    if (a.coat && !quiet) this.endCoat(a, 'Applying poison interrupted.');   // MP-05-02c: any blow or poison tick ends the work (game.js damagePlayer, P.task)
     if (a.hp > 0 && by !== 'poison' && a.ch && a.ch.mount && this.SF.SK.rideThrown(dmg, this.SF.maxHp(a.ch), this.crng())) this.rideDown(a, this.SF.SK.RIDE_LINES.thrown, 'thrown');   // UOR-5c: a heavy blow throws a rider (src/mounts.js rideHit)
     if (a.hp <= 0) this.die(a, by, from, slain);
   }
@@ -1935,7 +1941,7 @@ export class World {
     if (hpAfter <= 0) this.event(a.realmId, c.s.x, c.s.y, { k: 'death', t: c.nid, by: a.nid, name: c.d.n });
     const x = c.s.x, y = c.s.y, sect = c.s.sect, d = c.d, type = c.type;
     const killed = p.hurt(c, v, a);   // even 0 provokes it, as a blow does
-    if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name, !!c.practice, a, c.bag); }
+    if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name, !!c.practice, a, c.bag, c.sp); }
     const dr = c.practice; if (killed && dr && dr.owner === a.characterId) this.questHappened(a, { type: 'kill', mon: type, practice: dr.key, wskill: '', ranged: true });   // MP-05-10c: a spell counts for the beacon's crab (no melee drill takes it)
   }
   /* ---------- MP-05-06b: poison and cures ----------
@@ -5007,6 +5013,22 @@ export class World {
     if (v && v.kind === 'player') { this.petAtCharacter(c, v); return; }
     const t = this.petLive.get(nid); if (t && !t.dead && t.realmId === c.realmId) this.petHits(c, t);
   }
+  /* PL-08-01: a tamed bear's or alligator's blow at a character finds the joints of heavy armour, which takes at most this much
+     less of it (rules.js mitigate gap). Only against characters, only where armour would have stopped more; monsters see no change. */
+  private static readonly PET_GAP: Record<string, number> = { black_bear: .6, bear: .6, grizzly_bear: .6, alligator: .6 };
+  /* PL-08-01: when several of one owner's tamed pets fight the same character they all strike, but share the damage, so the pack
+     does about what its hardest hitter would do alone. The share of a blow is that pet's best expected damage over the sum of the
+     pets now at it; it cuts the wound, and the chance of venom, bleeding and a proc with it. Summons and blows at creatures are whole. */
+  private petPack = new WeakMap<Actor, Map<string, Map<number, { dps: number; until: number }>>>();
+  private petShare(c: Creature, v: Actor): { share: number; lead: boolean } {
+    let by = this.petPack.get(v); if (!by) this.petPack.set(v, by = new Map());
+    let pack = by.get(c.pet!.owner); if (!pack) by.set(c.pet!.owner, pack = new Map());
+    const d = this.dv(c) as Species, dmg = d.dmg || [4, 7], every = (c.d.rec || 1.2) + .4;
+    pack.set(c.nid, { dps: (dmg[0] + dmg[1]) / 2 * this.SF.hitChance(d.atk || 40, playerFighter(this.SF, v.ch).def) / every, until: this.now + every + 1 });
+    let top = 0, sum = 0, first = c.nid;   // first: the hardest hitter, whose blows alone break a preparation (the pack interrupts as one attacker)
+    for (const [nid, h] of pack) { if (this.now >= h.until || this.petLive.get(nid)?.dead !== false) { pack.delete(nid); continue; } if (h.dps > top) { top = h.dps; first = nid; } sum += h.dps; }
+    return { share: sum > 0 ? top / sum : 1, lead: first === c.nid };
+  }
   /* a pet's or a summon's blow or bolt at a character who is not its owner: the owner's attack under the law (the aggression record,
      a crime against an innocent, the harm counted for a murder report), then the creature's own blow as any creature's. A Greenhand
      is never struck by another's pet or summon, and a Greenhand's strikes no one. An owner who left blames no one. */
@@ -5016,7 +5038,7 @@ export class World {
     if (GH.harmRefusal(by ? GH.active(by.gh) : false, GH.active(v.gh))) return;
     if (by) this.lawTouch(by, v, c);
     this.stats.petPvp++;
-    this.creatureHits(c, v.nid, dmg, magic, by);
+    this.creatureHits(c, v.nid, dmg, magic, by, c.summon ? undefined : this.petShare(c, v));
   }
   /* MP-04-04b: a wild creature's blow at another (game.js strikeOne between creatures): the species against the species, as a pet's
      blow; the struck one turns on it (or bolts); one that falls leaves remains and its killer, if it hunts that kind, feeds */
@@ -5042,7 +5064,7 @@ export class World {
     this.event(t.realmId, t.s.x, t.s.y, { k: r.hit ? 'hit' : 'miss', a: pc.nid, t: t.nid, dmg: v, ward: ward || undefined, hp: hpAfter, max: t.max, spell: r.spell || undefined, resisted: r.resisted || undefined });
     if (r.hit && hpAfter <= 0) this.event(t.realmId, t.s.x, t.s.y, { k: 'death', t: t.nid, by: pc.nid, name: t.d.n });
     const x = t.s.x, y = t.s.y, sect = t.s.sect, d = t.d, type = t.type;
-    if (p.hurt(t, r.hit ? v : 0, pc as unknown as PlayerView)) { const o = this.actors.get(pc.pet!.owner); if (o && o.armed === t.nid) o.armed = 0; this.creatureRemains(t.realmId, type, d, x, y, sect, pc.pet!.ownerName, !!t.practice, o, t.bag); }
+    if (p.hurt(t, r.hit ? v : 0, pc as unknown as PlayerView)) { const o = this.actors.get(pc.pet!.owner); if (o && o.armed === t.nid) o.armed = 0; this.creatureRemains(t.realmId, type, d, x, y, sect, pc.pet!.ownerName, !!t.practice, o, t.bag, t.sp); }
     return r.hit ? v : 0;
   }
   /* ---------- MP-05-06b: the summons (conjure.ts; magic.js summonAt, summonTarget, summonTick, summonMelee, summonRanged, banish) ----------
@@ -5550,12 +5572,15 @@ export class World {
     if (o.ship) { o.ship.id = id; r.ship = o.ship; r.expires = Infinity; r.cont.kind = 'hold'; r.fullSent = true; this.ships.set(r.nid, r); }   // UOR-6: a ship (her hold, never decaying by the clock)
     this.remains.set(r.nid, r); this.place(r); return r;
   }
-  private creatureRemains(realmId: string, type: string, d: any, x: number, y: number, sect: number, killer: string, drill = false, by?: Actor, bag?: Bag): Remains {
+  private rareWho(a: Actor) { return GH.active(a.gh) ? 'greenhand' as const : 'player' as const; }   // who a rare find would go to (SF.RARES.DROPS, off)
+  private creatureRemains(realmId: string, type: string, d: any, x: number, y: number, sect: number, killer: string, drill = false, by?: Actor, bag?: Bag, sp?: { key: string }): Remains {
     if (d.gmEv && !d.gmLoot) drill = true;   // SBX-8: an event's creature drops nothing unless an admin raised it with its loot
-    const items = drill ? [] : rollLoot(this.SF, d, this.crng, bag ? bag.items : undefined, { type, winter: this.hearthwakeOn() });   // MP-05-08b: a pack that was snooped or robbed is what the body holds (game.js killMon m.pack2): nothing stolen comes back   // MP-05-10: a practice creature leaves an empty body (game.js killMon: kills that give no credit must not farm loot)
+    const roll: Parameters<typeof rollLoot>[4] & object = { type, winter: this.hearthwakeOn(), who: by ? this.rareWho(by) : '', x, y, dry: this.rares.dry(this.SF, sp, this.now) };
+    const items = drill ? [] : rollLoot(this.SF, d, this.crng, bag ? bag.items : undefined, roll);   // MP-05-08b: a pack that was snooped or robbed is what the body holds (game.js killMon m.pack2): nothing stolen comes back   // MP-05-10: a practice creature leaves an empty body (game.js killMon: kills that give no credit must not farm loot)
     if (!drill) { if (this.cemeterySpawners(realmId, type).some(s => Math.hypot(s.x - x, s.y - y) <= s.r + 8)) items.push(...cemeteryLoot(this.SF, type, this.crng as () => number)); }   // a town cemetery's first loot (game.js cemLoot): a creature of a cemetery spawner, near it, as offline's m.sp.cem
     const lvl = !drill && this.res && this.terrain ? creatureMap(d, this.crng) : 0; if (lvl) { const m = this.mapMaker(realmId, this.crng)(lvl); if (m) { items.push(m); this.stats.mapsDropped++; } }   // MP-05-09f: game.js killMon's treasure maps
     const r = this.addRemains(realmId, { name: d.n + ' remains', items, x, y, sect, life: d.boss ? ITEMS.bossCorpseLife : ITEMS.corpseLife, mon: type, killer });
+    if (roll.find && by) this.rares.found(this.SF, realmId, roll.find, { by: { characterId: by.characterId, name: by.info.name }, source: 'kill', remains: r.id, x, y, mon: type, spawner: sp }, this.now, this.ledger);
     if (d.gmEv && !d.gmLoot) r.carved = true;   // SBX-8: nor hides or meat from an event creature raised without its loot
     if (by) { r.kc = by.characterId; r.kg = GH.active(by.gh); r.at = this.now; }   // the Greenhand loot rules (lootRefusal): whose kill, and when
     if (this.ledger && items.length) { const g = goldIn(items), ev = d.gmEv ? { event: d.gmEv, gm: d.gmBy } : {}; this.ledger.ground(realmId, { op: 'loot', category: d.gmEv ? 'gm_event' : 'loot', gold: g, moves: { [GROUND]: g }, items: itemMoves(items, undefined, r.id), detail: Object.assign({ remains: r.id, mon: type, killer }, ev) }); }   // SBX-8: an event creature's loot is the event's (gm_event)   // a source, written with the ground row that first holds it
@@ -6545,9 +6570,10 @@ export class World {
   /* game.js liftLid: the loot is rolled once, an armed trap fires, the picker sees what lies inside */
   private liftLid(a: Actor, c: ChestState) {
     const map = this.mapMaker(a.realmId, this.rng);
-    const items = c.treasure ? treasureLoot(this.SF, c.treasure, this.rng, map) : chestLoot(this.SF, c.tier, this.rng, map);   // MP-05-09f: game.js treasureLoot, and the maps chests hold
+    const items = c.treasure ? treasureLoot(this.SF, c.treasure, this.rng, map, this.rareWho(a)) : chestLoot(this.SF, c.tier, this.rng, map, this.rareWho(a));   // MP-05-09f: game.js treasureLoot, and the maps chests hold
     const r = this.addRemains(a.realmId, { name: c.treasure ? 'treasure chest' : 'chest', items, x: c.x + .5, y: c.y + .5, sect: 0, life: CHEST.life, chest: chestKey(c.x, c.y) });
     if (!r.chest) { this.removeRemains(r); return; }   // never: the chest was checked shut a moment ago
+    this.rares.found(this.SF, a.realmId, items.find((i: any) => this.SF.RARES.is(i)), { by: { characterId: a.characterId, name: a.info.name }, source: c.treasure ? 'treasure' : 'chest', remains: r.id, x: c.x, y: c.y }, this.now, this.ledger);
     this.stats.chestsOpened++; this.stats.mapsDropped += items.filter((i: any) => i.id === 'tmap').length;
     if (this.ledger && items.length) { const g = goldIn(items); this.ledger.ground(a.realmId, { op: 'loot', category: 'loot', gold: g, moves: { [GROUND]: g }, items: itemMoves(items, undefined, r.id), detail: Object.assign({ remains: r.id, chest: r.chest, tier: c.tier }, c.treasure ? { treasure: c.treasure } : {}) }); }   // a source, written with the ground row that first holds it
     c.unsealed = 0;

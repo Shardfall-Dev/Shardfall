@@ -2,7 +2,7 @@
 
 Asmax, 2026-12-23: "Random camps, random loot, etc", "extend what we started". This is the camps slice of the Living Wilderness work (#784, #790). Online only; the offline game keeps its fixed camps.
 
-**Off by default.** Start the server with `WILD_CAMPS=on`. Code: `server/src/world/wildcamps.ts`, `src/wildcamps.js`; every number is in `CFG` and `KINDS` there.
+**On by default** (Asmax, 2026-12-23: "Yes do camps"). `WILD_CAMPS=off` turns them off. Code: `server/src/world/wildcamps.ts`, `src/wildcamps.js`; every number is in `CFG` and `KINDS` there.
 
 ## What a player finds
 
@@ -31,8 +31,8 @@ In process, 200 characters, 1,200 ticks each way, no sockets or database: 11.77 
 
 The camp kit `cp_*` (#810). Until it is in the build the older props stand in.
 
-## Open before switching on
+## Still open
 
-- The rare find (#813): roll `SF.RARES.DROPS.offer('camp', ...)` once in `make()`, save it with the camp, `take` it once when the camp is cleared. To be wired when #813 is in `main`.
+- The rare find (#813): roll `SF.RARES.DROPS.offer('camp', ...)` once in `make()`, save it with the camp, `take` it once when the camp is cleared. Not wired; random loot stays off.
 - The 200-client load gate on staging.
 - A playtest by people: how often camps are met, and whether 2 to 5 members feel right in the mid band.

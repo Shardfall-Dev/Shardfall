@@ -15,6 +15,9 @@ const SF = adapter.load().SF, RA = SF.RARES, F = SF.FURN;
 function seeded(s: number) { return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; }
 const count = (n: number, f: (rng: () => number) => any[], seed = 7) => { const rng = seeded(seed); let k = 0; for (let i = 0; i < n; i++) k += f(rng).filter((it: any) => RA.is(it)).length; return k; };
 
+/* these are the live chances (SF.RARES.CH), which the tiered roll replaces once it is on (raredrops.test.ts) */
+const live = (f: () => void) => { const D = RA.DROPS, was = D.ON; D.ON = false; try { f(); } finally { D.ON = was; } };
+
 test('SBX-9: every rare is furniture with art, tradeable, nosell, no recipe, no stats, no keeper sells it', () => {
   assert.ok(RA.LIST.length >= 15, 'a collection worth chasing');
   const sold = new Set<string>(); for (const ids of Object.values(F.SHOPS) as string[][]) ids.forEach(id => sold.add(id));
@@ -33,7 +36,7 @@ test('SBX-9: every rare is furniture with art, tradeable, nosell, no recipe, no 
   assert.ok(RA.POOL.winter.length >= 2 && !RA.DUNGEON.some((id: string) => RA.POOL.winter.includes(id)), 'winter rares only in the season');
 });
 
-test('SBX-9: bosses drop their own dungeon\'s rares; weak creatures never; winter rares only while Hearthwake runs', () => {
+test('SBX-9: bosses drop their own dungeon\'s rares; weak creatures never; winter rares only while Hearthwake runs', () => live(() => {
   const rng = seeded(3), seen = new Set<string>();
   let n = 0; for (let i = 0; i < 4000; i++) { const it = RA.kill('false_king', { boss: 1, diff: 92 }, rng, false); if (it) { n++; seen.add(it.id); } }
   assert.ok(n > 4000 * RA.CH.boss * .7 && n < 4000 * RA.CH.boss * 1.3, 'boss chance ' + n);
@@ -43,9 +46,9 @@ test('SBX-9: bosses drop their own dungeon\'s rares; weak creatures never; winte
   assert.ok(w > 0 && w < 40000 * RA.CH.winter * 1.5, 'winter drops ' + w); assert.equal(wOff, 0, 'no winter rare out of season');
   let s = 0; for (let i = 0; i < 100000; i++) if (RA.kill('troll', { diff: 80 }, rng, false)) s++;
   assert.ok(s > 100000 * RA.CH.strong * .6 && s < 100000 * RA.CH.strong * 1.4, 'strong creatures, seldom: ' + s);
-});
+}));
 
-test('SBX-9 server: rollLoot, chestLoot and treasureLoot carry rares at the shared chances', () => {
+test('SBX-9 server: rollLoot, chestLoot and treasureLoot carry rares at the shared chances', () => live(() => {
   const boss = { loot: { gold: [1, 2] }, boss: true, diff: 95 } as any;
   const k = count(3000, rng => rollLoot(SF, boss, rng, undefined, { type: 'bellkeeper' }));
   assert.ok(k > 3000 * RA.CH.boss * .7 && k < 3000 * RA.CH.boss * 1.3, 'boss rares ' + k);
@@ -54,4 +57,4 @@ test('SBX-9 server: rollLoot, chestLoot and treasureLoot carry rares at the shar
   assert.ok(c2 > 20000 * RA.CH.chest * .6 && c2 < 20000 * RA.CH.chest * 1.4, 'deep chests ' + c2); assert.equal(c1, 0, 'shallow chests never');
   const t5 = count(5000, rng => treasureLoot(SF, 5, rng, (l: number) => SF.newItem('gold', l)));
   assert.ok(t5 > 5000 * (RA.CH.tmap[5] + RA.CH.chest) * .6, 'level 5 hoards ' + t5);
-});
+}));

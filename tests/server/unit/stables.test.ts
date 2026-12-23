@@ -34,7 +34,7 @@ function world() {
   return { w, out, saved, L, tick: (ms: number) => { clock += ms; }, at: () => clock };
 }
 const keeper = (w: World, name: RegExp) => [...w.keepers.values()].find(k => name.test(k.post.name))!;
-const boar = (i: number) => ({ id: 'mon:boar:9' + i, type: 'boar', hp: 9, order: 'follow', x: -1, y: -1, loyal: 4, fedAgo: 0 });
+const boar = (i: number) => ({ id: 'mon:deer:9' + i, type: 'deer', hp: 9, order: 'follow', x: -1, y: -1, loyal: 4, fedAgo: 0 });
 function beside(w: World, name: string, who: RegExp, pets: unknown[]) {
   w.placeKeepers('realm'); const k = keeper(w, who); assert.ok(k, 'a stablemaster ' + who); const p = COL.nearestStand(T.world, k.s.x, k.s.y + 1.2, 6)!; assert.ok(p, 'room beside ' + k.post.name);
   const ch = tamer();
@@ -47,7 +47,7 @@ const live = (w: World, a: Actor) => w.livePets(a);
 
 test('protocol: stable names a pet (its nid), claim a stabled row; never a price or a number of days', () => {
   const ok = (p: any) => P.parseClient(JSON.stringify({ v: P.PROTOCOL_VERSION, type: 'counter', p }));
-  assert.ok(ok({ op: 'stable', at: 3, pet: 41 }).ok); assert.ok(ok({ op: 'claim', at: 3, row: 'mon:boar:91' }).ok);
+  assert.ok(ok({ op: 'stable', at: 3, pet: 41 }).ok); assert.ok(ok({ op: 'claim', at: 3, row: 'mon:deer:91' }).ok);
   for (const p of [{ op: 'stable', at: 3 }, { op: 'claim', at: 3 }, { op: 'stable', at: 3, pet: '41' }, { op: 'stable', at: 3, pet: 0 }, { op: 'claim', at: 3, row: 'x y' },
     { op: 'buy', at: 3, itemDef: 'bandage', pet: 4 }, { op: 'claim', at: 3, pet: 4, row: 'a' }, { op: 'stable', at: 3, pet: 4, gold: 0 }])
     assert.equal(ok(p).ok, false, JSON.stringify(p));
@@ -69,10 +69,10 @@ test('a pet goes in for the fee, bank first; the slots and the reach are checked
   const [p1, p2, p3] = live(w, a);
   assert.equal(w.counter('Dorna', { op: 'stable', at: k.nid, pet: p1.nid }), null);
   assert.equal(SF.count(ch.bank, 'gold'), 0); assert.equal(SF.count(ch.pack, 'gold'), 90, '20 from the bank, 10 from the pack');
-  assert.equal(live(w, a).length, 2); assert.equal(a.pets!.length, 2); assert.equal(a.stabled!.length, 1); assert.equal(a.stabled![0].type, 'boar');
+  assert.equal(live(w, a).length, 2); assert.equal(a.pets!.length, 2); assert.equal(a.stabled!.length, 1); assert.equal(a.stabled![0].type, 'deer');
   assert.match(last(out, a, 'counter').say, /stabled/);
   const j = L.takeCharacter('Dorna'); const row = j.find(e => e.op === 'counter.stable')!; assert.ok(row, 'journaled');
-  assert.equal(row.category, 'stable'); assert.equal(row.gold, -30); assert.equal((row.detail as any).type, 'boar');
+  assert.equal(row.category, 'stable'); assert.equal(row.gold, -30); assert.equal((row.detail as any).type, 'deer');
   const saved = w.savedPets(a)!; assert.equal(saved.length, 3, 'two live rows and the stabled one in one column');
   assert.equal(cleanRows(SF, DATA.species, saved).length, 2); assert.equal(cleanStabled(SF, DATA.species, saved).length, 1);
   assert.equal(w.counter('Dorna', { op: 'stable', at: k.nid, pet: p2.nid }), null);
@@ -95,7 +95,7 @@ test('a pet goes in for the fee, bank first; the slots and the reach are checked
   assert.equal(w.counter('Dorna', { op: 'claim', at: dorn.nid, row: a.stabled![0].id }), SF.SK.STABLE_LINES.full); a.pets!.splice(2);
   setGold(ch.pack, 0); setGold(ch.bank, 0); tick(30 * DAY);
   assert.match(String(w.counter('Dorna', { op: 'claim', at: dorn.nid, row: a.stabled![0].id })), /owest/); assert.equal(a.stabled!.length, 1);
-  assert.equal(w.counter('Dorna', { op: 'claim', at: dorn.nid, row: 'mon:boar:nothing' }), SF.SK.STABLE_LINES.none);
+  assert.equal(w.counter('Dorna', { op: 'claim', at: dorn.nid, row: 'mon:deer:nothing' }), SF.SK.STABLE_LINES.none);
 });
 
 test('a keeper who is not a stablemaster keeps no stable; the rows survive a log out and back in', () => {
@@ -130,7 +130,7 @@ test('a pack animal is bought at a stablemaster, carries a pack you load and unl
   assert.equal(w.counter('Dorna', { op: 'open', at: k.nid }), null);
   assert.deepEqual(last(out, a, 'counter').stable.sells.map((s: any) => s.t).sort(), ['horse', 'pack_horse', 'pack_mule']);   // UOR-5c: and the riding horse
   assert.match(String(w.counter('Dorna', { op: 'beast', at: k.nid, itemDef: 'pack_horse' })), /afford/); assert.equal(SF.count(ch.pack, 'gold'), 600);
-  assert.match(String(w.counter('Dorna', { op: 'beast', at: k.nid, itemDef: 'boar' })), /no such animal/);
+  assert.match(String(w.counter('Dorna', { op: 'beast', at: k.nid, itemDef: 'deer' })), /no such animal/);
   assert.equal(w.counter('Dorna', { op: 'beast', at: k.nid, itemDef: 'pack_mule' }), null);
   assert.equal(SF.count(ch.pack, 'gold'), 600 - SF.SK.PACK_BEASTS.pack_mule.price);
   const j = L.takeCharacter('Dorna').find(e => e.op === 'counter.beast')!; assert.ok(j, 'journaled'); assert.equal(j.category, 'stable'); assert.equal(j.gold, -SF.SK.PACK_BEASTS.pack_mule.price);
@@ -170,7 +170,7 @@ test('a saved pack is cleaned on load: unknown items, coin and too many stacks a
   const junk = [{ id: 'nothing', qty: 1 }, { id: 'gold', qty: 50 }, { id: 'bank_note', qty: 1, value: 500 }, { id: 'ironbar', qty: -3 }].concat(Array.from({ length: 80 }, () => ({ id: 'ironbar', qty: 1 })) as any);
   const rows = cleanRows(SF, DATA.species, [{ id: 'mon:pack_horse:1', type: 'pack_horse', hp: 10, order: 'follow', x: 1, y: 1, loyal: 10, pack: junk }]);
   assert.equal(rows[0].pack!.length, SF.SK.PACK_STACKS); assert.ok(rows[0].pack!.every(i => i.id === 'ironbar' && i.qty === 1));
-  assert.equal(cleanRows(SF, DATA.species, [{ id: 'mon:boar:1', type: 'boar', hp: 9, order: 'follow', x: 1, y: 1, loyal: 10, pack: [{ id: 'ironbar', qty: 1 }] }])[0].pack, undefined, 'only a pack animal has a pack');
+  assert.equal(cleanRows(SF, DATA.species, [{ id: 'mon:deer:1', type: 'deer', hp: 9, order: 'follow', x: 1, y: 1, loyal: 10, pack: [{ id: 'ironbar', qty: 1 }] }])[0].pack, undefined, 'only a pack animal has a pack');
 });
 
 /* QA v0.311 P1 (docs/qa/2026-12-15-v0311): a merged load heavier than its owner can lift comes off in parts (the window's Take field

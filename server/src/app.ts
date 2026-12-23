@@ -32,6 +32,7 @@ import { PgHouseStore, loadHousingMask } from './world/housing';   // MP-08h-02
 import { auditGround } from './world/ground';
 import { NpcCustody } from './world/custody';
 import { Ledger, openRealm, goldIn } from './world/ledger';
+import { countUltras } from './world/rarefinds';
 import { registerGmRoutes } from './gm/routes';
 import { createWatch, purgeSuspicions } from './gm/suspicions';   // PL-03-06
 import { journalGains } from './gm/watch';
@@ -119,6 +120,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
       for (const realmId of living.realms.keys()) {
         let ground = 0; for (const r of world.remains.values()) if (r.realmId === realmId) ground += goldIn(r.cont.items);
         const o = await openRealm(db, ledger, living.fenceFor(realmId)!, ground);
+        if (world.raresOn) world.rares.restore(realmId, await countUltras(db, realmId));   // the realm's ultra rare finds so far, for their numbers
         if (o.opened !== undefined) app.log.info({ realm: realmId, gold: o.opened }, 'economy journal opened');
         if (o.reconciled !== undefined) app.log.warn({ realm: realmId, gold: o.reconciled }, 'economy journal: the restored ground differs from the journal (world-owned remains not saved before a stop, or decayed on restore); reconciled');
       }

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import path = require('node:path');
 import adapter = require('../../../shared/game-rules-adapter');
 import { loadTerrain } from '../../../server/src/world/terrain';
-import { loadTownsfolk, groundOf } from '../../../server/src/world/townsfolk';
+import { loadTownsfolk, groundOf, Ground } from '../../../server/src/world/townsfolk';
 import { newSearch } from '../../../server/src/world/gridsearch';
 
 const ROOT = path.join(__dirname, '..', '..', '..');
@@ -35,4 +35,14 @@ test('failures as SIM.newSearch: a node cap, and a goal in the sea', () => {
     const a = run(SIM.newSearch(opts(x0, y0, x1, y1, cap, 10)), 48), b = run(newSearch(opts(x0, y0, x1, y1, cap, 10)), 48);
     assert.equal(b.status, 'failed'); assert.equal(b.status, a.status); assert.equal(b.reason, a.reason); assert.equal(b.expanded, a.expanded);
   }
+});
+
+test('a step and the step back are the same: one line test answers both (Ground.canStep)', () => {
+  const H = new Ground(T.world), t = FD.people.find((p: any) => p.town === 'abeerdoom')!.home, D = [[1, 0], [0, 1], [1, 1], [-1, 1]]; let n = 0, shut = 0;
+  for (let y = Math.floor(t[1]) - 60; y < t[1] + 60; y++) for (let x = Math.floor(t[0]) - 60; x < t[0] + 60; x++) for (const [dx, dy] of D) {
+    if (!H.passable(x, y) || !H.passable(x + dx, y + dy)) continue;
+    const there = H.canStep(x, y, x + dx, y + dy), back = H.canStep(x + dx, y + dy, x, y); n++; if (!there) shut++;
+    assert.equal(there, H.free(x + .5, y + .5, x + dx + .5, y + dy + .5)); assert.equal(back, H.free(x + dx + .5, y + dy + .5, x + .5, y + .5));
+  }
+  assert.ok(n > 10000 && shut > 20, n + ' steps, ' + shut + ' shut');
 });

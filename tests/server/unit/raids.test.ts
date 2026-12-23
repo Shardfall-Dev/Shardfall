@@ -13,7 +13,7 @@ import { loadTerrain } from '../../../server/src/world/terrain';
 import { loadPopulation, worldClock, CLOCK_EPOCH_MS } from '../../../server/src/world/creatures';
 import { loadEconomy } from '../../../server/src/world/economy';
 import { loadTownsfolk, FOLK } from '../../../server/src/world/townsfolk';
-import { checkTrader, NPC_FIGHT } from '../../../server/src/world/merchant';
+import { checkTrader, NPC_FIGHT, merchantSystem, TRADER } from '../../../server/src/world/merchant';
 import { raidsSystem, RAIDS } from '../../../server/src/world/raids';
 import { World, type Actor } from '../../../server/src/world/world';
 
@@ -181,4 +181,49 @@ test('the living system: what raiders carry is saved; a carrier gone leaves it a
   assert.ok(remainsOf(d.w).some(r => r.name === 'stolen goods'));
   assert.throws(() => raidsSystem(() => d.raids).restore({ version: 9, data: snap }, 0), /unknown version/);
   void c2;
+});
+
+test('restart during a hidden ambush sends the same raiders home without an attack or cargo loss', () => {
+  const started = world(10);
+  started.raids.at = 0;
+  steps(started.w, FOLK.thinkTicks + 1);
+  assert.equal(started.raids.raid?.phase, 'out');
+  steps(started.w, 20 * 40);
+  assert.equal(started.raids.raid?.phase, 'wait');
+  const members = started.raids.raid!.members.map(m => m.c.id).sort();
+  assert.ok(members.length >= SIM.AMB_CFG.minSize);
+  assert.ok(started.raids.raid!.members.every(m => m.c.hidden));
+
+  // Save with Tobin close enough that resuming the old ambush could trigger a strike.
+  started.m.st.d = along(RD.spot[0], RD.spot[1]).d - 4;
+  const json = <T>(data: T): T => JSON.parse(JSON.stringify(data));
+  const population = json(started.w.populations.get('realm')!.pack());
+  const raid = json(started.raids.pack());
+  const merchant = json(started.m.pack());
+  assert.equal(raid.stats.strikes, 0);
+  assert.ok(merchant.cargo.length > 0);
+
+  const resumed = world(10);
+  const pop = resumed.w.populations.get('realm')!;
+  pop.clear();
+  pop.unpack(population, 0);
+  merchantSystem(() => resumed.m).restore({ version: TRADER.version, data: merchant }, 0);
+  raidsSystem(() => resumed.raids).restore({ version: RAIDS.version, data: raid }, 0);
+  assert.equal(resumed.raids.raid?.phase, 'home');
+  assert.deepEqual(resumed.raids.raid!.members.map(m => m.c.id).sort(), members);
+  const restored = resumed.raids.raid!.members.map(m => m.c);
+  const populationSize = brigands(resumed.w).length;
+  steps(resumed.w, 40);
+  assert.ok(restored.every(c => !c.hidden), 'the retreat is no longer hidden');
+  assert.equal(resumed.raids.stats.strikes, 0);
+  assert.deepEqual(resumed.m.st.cargo, merchant.cargo);
+  assert.equal(resumed.m.stats.drops, 0);
+  assert.deepEqual([...resumed.raids.carry], []);
+
+  for (let k = 0; k < 20 * 120 && resumed.raids.raid; k++) resumed.w.step();
+  assert.equal(resumed.raids.raid, null);
+  assert.ok(restored.every(c => !c.raid), 'returning members are released');
+  assert.equal(brigands(resumed.w).length, populationSize);
+  assert.equal(resumed.raids.stats.strikes, 0);
+  assert.equal(resumed.raids.stats.robbed, 0);
 });
