@@ -9,6 +9,9 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 - With 100 or more players on, a player's movement goes out every second tick (`SEND_PACE`), but the server gathered it every tick and made two states into one. It now gathers both ticks' moves at once, in the tick it sends (`World.setPace`). Who comes and who goes is still told at once, and every player sees the same picture after every send (`tests/server/unit/pace.test.ts`).
 - Side by side on one core each: about 5 % off the tick at 200 and at 400 players, 5 % fewer bytes.
 
+## vNEXT — Ten creatures leave a body instead of a skull
+
+The marsh hound, mud snapper, mire spider, bog slime, gargoyle and earth elemental keep their old art alive and gain a death strip made from that art (`tools/art-pipeline/death_strips.py`): onto their backs, into a puddle, toppled, or a heap of rocks. The stone gargoyle and the Hollow Mother tint the same strips. The wreck crab, ash wisp, bell sentinel and mimic get new Blender sheets for everything, built from code (`tools/art-pipeline/blender/creature_code.py`). The magenta fringe on the old slime, gargoyle and earth elemental sheets is cleaned off (`tools/art-pipeline/defringe.py`). 0 Ludo credits, `assets/bestiary/v1.4.0`.
 ## vNEXT — The server's slowest ticks at 200 players
 
 Nothing about the game's rules changes. The first two points send players the same messages; the third moves some of them by less than a second.
