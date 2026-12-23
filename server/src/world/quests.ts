@@ -186,7 +186,7 @@ export const STEP_RULES: Record<string, Rule> = {
   'WL5.0': e => e.type === 'kill' ? (e.mon === 'sorrow_lich' ? 4 : e.mon === 'grave_knight' ? 2 : e.mon === 'pale_wraith' ? 1 : 0) : 0,
   'WL5.1': e => e.type === 'talk' && e.npc.startsWith('Maeve') ? 1 : 0,
   'WL6K.0': e => e.type === 'talk' && e.npc.startsWith('Chamberlain Aldric Vane') ? 1 : 0,   // the crown
-  'WL6K.1': e => e.type === 'kill' ? (e.mon === 'archdaemon' ? 5 : e.mon === 'tithe_high' ? 4 : e.mon === 'tithe_priest' ? 2 : e.mon.startsWith('tithe_') ? 1 : 0) : 0,
+  'WL6K.1': e => e.type === 'kill' ? (e.mon === 'archdaemon' ? 5 : e.mon === 'tithe_high_priest' ? 4 : e.mon === 'tithe_priest' ? 2 : e.mon.startsWith('tithe_') ? 1 : 0) : 0,
   'WL6T.0': e => e.type === 'talk' && e.npc.startsWith('Quill') ? 1 : 0,   // the charter towns
   'WL6T.1': e => e.type === 'talk' && e.npc.startsWith('Maeve') ? 1 : 0,
   'WL6T.2': e => e.type === 'kill' && (e.mon.startsWith('tithe_') || e.mon === 'archdaemon') ? 1 : 0,

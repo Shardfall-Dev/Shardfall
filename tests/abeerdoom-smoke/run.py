@@ -615,13 +615,13 @@ with sync_playwright() as p:
     quest('WL3', 'Tollin', () => { kill('hollow_mother'); talk('Bess Kettleby'); }, 45);
     quest('WL4', 'Quill', () => { kill('giant_serpent'); kill('giant_serpent'); kill('giant_serpent'); talk('Old Cray'); }, 45);
     quest('WL5', 'Old Rowan', () => { kill('grave_knight'); kill('grave_knight'); talk('Maeve'); }, 50);
-    const html = n => { const e = near(n); S.talk(e); const w = document.querySelector('[data-a=tab][data-t=work]'); if (w) w.click(); const h = document.querySelector('#panel').innerHTML; S.closePanel(); return h; };
+    const html = n => { S.closePanel(); for (let i = 0; i < 60 && !S.PANEL_K; i++) S.talk(near(n));   /* a keeper still walking to their post after the clock was moved opens no counter yet: keep them company until they do */ const w = document.querySelector('[data-a=tab][data-t=work]'); if (w) w.click(); const h = document.querySelector('#panel').innerHTML; S.closePanel(); return h; };
     out.open = ['Aldous Penwright', 'Tollin', 'Sister Ilse'].map(n => /Accept: The Winter Ledger/.test(html(n)));
     for (let i = 0; i < 2000 && !(S.hourOfDay() >= 10 && S.hourOfDay() < 16); i++) S.skipGT(10);   // the court sits by day
-    quest('WL6K', 'Aldous Penwright', () => { talk('Chamberlain Aldric Vane'); kill('tithe_high'); kill('tithe_acolyte'); }, 60);
+    quest('WL6K', 'Aldous Penwright', () => { talk('Chamberlain Aldric Vane'); kill('tithe_high_priest'); kill('tithe_acolyte'); }, 60);
     out.shut = ['Tollin', 'Sister Ilse'].map(n => { const h = html(n); return /gave your word elsewhere/.test(h) && !/Accept: The Winter Ledger/.test(h); });
     near('Tollin'); S.ACT.gqacc({ q: 'WL6T' }); near('Sister Ilse'); S.ACT.gqacc({ q: 'WL6C' }); out.other = [S.gq('WL6T').s, S.gq('WL6C').s];
-    out.mons = ['sentinel', 'captain', 'bellkeeper', 'mummy', 'false_king', 'earth_elemental', 'hollow_mother', 'giant_serpent', 'gilded_wyrm', 'pale_wraith', 'grave_knight', 'sorrow_lich', 'tithe_acolyte', 'tithe_flayer', 'tithe_priest', 'tithe_high', 'archdaemon'].filter(k => !S.MON[k]);""")
+    out.mons = ['sentinel', 'captain', 'bellkeeper', 'mummy', 'false_king', 'earth_elemental', 'hollow_mother', 'giant_serpent', 'gilded_wyrm', 'pale_wraith', 'grave_knight', 'sorrow_lich', 'tithe_acolyte', 'tithe_flayer', 'tithe_priest', 'tithe_high_priest', 'archdaemon'].filter(k => !S.MON[k]);""")
   check(not r.get('missing') and not r['mons'], 'The Winter Ledger: every giver, every named person and every creature it counts is in the world', [r.get('missing'), r['mons']])
   bad = {q: v for q, v in r['t'].items() if v != ['active', 'done', True]}
   check(r['early'] == 'none' and len(r['t']) == 6 and not bad, 'The Winter Ledger: a chapter waits for the one before; all six are taken, finished and paid', [r['early'], bad or r['t']])

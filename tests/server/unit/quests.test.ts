@@ -643,7 +643,7 @@ test('The Winter Ledger at the counters: the crown’s ending is taken at the We
   assert.match(ask(w, a, at('Sister Ilse'), 'WL6C', 'accept')!, /gave your word elsewhere/);
   assert.equal(a.ch.quests.WL6T, undefined); assert.equal(a.ch.quests.WL6C, undefined);
   const ck = at('Chamberlain Aldric Vane'); assert.equal(w.counter('Ledger', { op: 'open', at: ck.nid }), null); assert.equal(q(a, 'WL6K').p[0], 1, 'the Chamberlain has the leaf');
-  for (const mon of ['tithe_high', 'tithe_flayer']) questEvent(SF, B, a.ch, { type: 'kill', mon, practice: null, wskill: 'swordsmanship', ranged: false });
+  for (const mon of ['tithe_high_priest', 'tithe_flayer']) questEvent(SF, B, a.ch, { type: 'kill', mon, practice: null, wskill: 'swordsmanship', ranged: false });
   at('Aldous Penwright'); const gold0 = SF.count(a.ch.pack, 'gold'); assert.equal(ask(w, a, k, 'WL6K', 'claim'), null);
   assert.equal(q(a, 'WL6K').s, 'done'); assert.equal(SF.count(a.ch.pack, 'gold') - gold0, 60);
   assert.match(ask(w, a, at('Tollin'), 'WL6T', 'accept')!, /gave your word elsewhere/);
