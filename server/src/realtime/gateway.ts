@@ -45,7 +45,7 @@
      past that), total on this process (closed 1013 "server full": the page retries with its back-off), and a socket that has not
      said hello within helloMs is closed 1008. Of the total, the last cfg.admission.reserved places are kept for players whose
      character is still in the world (they dropped and are coming back), and the last reservedGm of those for Game Masters
-     (Gateway.placesFor). The address is Fastify's request.ip, so TRUST_PROXY decides whether
+     (Gateway.admit). The address is Fastify's request.ip, so TRUST_PROXY decides whether
      X-Forwarded-For is believed (only behind a proxy that sets it). */
 import { cleanQuests } from '../world/quests';
 import { shownName, type Guise } from '../world/guise';
@@ -109,7 +109,8 @@ export const RESYNC_GAP_MS = 2000;
 /* O-07: what the living hear of a ghost (the same moans as offline, src/game.js ghostSpeech) */
 export const GHOST_MOANS = ['OOooOOoo', 'oOOoooO', 'OOoo… oOOo'];
 const BUCKET = 40, REFILL_PER_S = 20, MAX_OUTBOX_BYTES = 1 << 20, MAX_BUFFERED = 1 << 20, SESSION_CHECK_MS = 30_000, SAVE_MS = 30_000, GROUND_OP_MS = 100;
-const DROPPED_MS = 8000;   // a page in the world sends a ping every 5 s: a connection quieter than this has likely lost its network (placesFor)
+const DROPPED_MS = 8000;   // a page in the world sends a ping every 5 s: a connection quieter than this has likely lost its network (cameBack)
+const HELLO_TIME_MS = 2000;   // a page says hello as soon as its connection opens: one silent this long gives way to a player coming back (admit)
 /* SF-QA-021 (tick cost): a 'state' is written as text by hand so that its move rows, which the world shares between every viewer
    of a body that moved (World.moveRow), are turned into text once a tick instead of once per viewer. The result is exactly
    P.encode's text (tests/server/unit/crowd.test.ts). Rows are not changed after they are made, so the cache is safe. */
@@ -182,7 +183,7 @@ export class Gateway implements PageWorld, GuideWorld {
   watch: SuspicionWatch | null = null;   // PL-03-06: action floods and accounts per address
   private fenced = false;
   counters = { saveJoined: 0, opened: 0, closed: 0, rejectedUpgrades: 0, takeovers: 0, reconnects: 0, lingered: 0, refused: 0, fencedWrites: 0, releaseRefused: 0,
-    refusedFull: 0, refusedAccount: 0, refusedIp: 0, helloTimeouts: 0,
+    refusedFull: 0, refusedAccount: 0, refusedIp: 0, helloTimeouts: 0, gaveWay: 0,
     valueCmds: 0, valueUndone: 0, undoFailed: 0, valueSaved: 0, valueUnsaved: 0, valueLate: 0, valueReplayed: 0, valueRefusedSaving: 0, itemWriteFailures: 0, ackMsTotal: 0, ackMsMax: 0,
     helpPages: 0, helpStuck: 0, guideCalls: 0, guideSteps: 0, resyncPaced: 0 };   // UOR-9c: calls for a guide, guides' steps to a Greenhand   // MP-08d: help pages filed, self-help journeys taken
 
@@ -873,22 +874,30 @@ export class Gateway implements PageWorld, GuideWorld {
   }
   /* MP-01-03: sockets still open (one already closing — taken over, kicked — no longer counts) */
   private openFrom(ip: string) { const k = addrPrefix(ip); let n = 0; for (const c of this.conns) if (addrPrefix(c.ip) === k && c.socket.readyState === 1) n++; return n; }   // IPv6 by its /64 (O-04)
-  /* PL-05-06: how many places are open to this connection. Everyone: all but the reserved ones. A player who just dropped (its
-     character is still in the world, and no connection of its account has said anything for DROPPED_MS): all but the Game Masters'. */
-  private placesFor(c: Conn, gm: boolean) {
-    const A = this.cfg.admission; if (gm) return A.total;
-    let here = false; for (const a of this.world.actors.values()) if (a.accountId === c.accountId) { here = true; break; }
-    if (!here) return A.total - A.reserved;
-    const now = Date.now();
-    for (const o of this.conns) if (o !== c && o.accountId === c.accountId && o.socket.readyState === 1 && (!o.characterId || now - o.lastRefill < DROPPED_MS)) return A.total - A.reserved;   // still playing on another, or already coming back on one
-    return A.total - A.reservedGm;
-  }
-  private isGm(s: SessionRow) { return this.sessions.isGm(s) || !!this.cfg.gm.hash && !!this.cfg.gm.accounts && this.cfg.gm.accounts.has(s.account_id); }
+  /* PL-05-06: the last places. Everyone may take all but the reserved ones. Past that a player who dropped comes back: its character
+     is still in the world and its account is not playing on another connection. Coming back never adds a place where it can help it:
+     the account's own old connections are closed first (quiet, or never entered), then the oldest one of anybody that has had time
+     to say hello and has not; only then does it take a reserved place, all but the Game Masters'. */
   private admit(c: Conn, gm: boolean): 'full' | 'account' | 'ip' | null {
-    const A = this.cfg.admission; let all = 0, acct = 0, ip = 0;
-    const k = addrPrefix(c.ip); for (const o of this.conns) { if (o.socket.readyState !== 1) continue; all++; if (o.accountId === c.accountId) acct++; if (addrPrefix(o.ip) === k) ip++; }
-    return all >= this.placesFor(c, gm) ? 'full' : acct >= A.perAccount ? 'account' : ip >= A.perIp ? 'ip' : null;
+    const A = this.cfg.admission, k = addrPrefix(c.ip), now = Date.now(), plain = A.total - A.reserved;
+    const others = () => [...this.conns].filter(o => o !== c && o.socket.readyState === 1);
+    const mine = (l: Conn[]) => l.filter(o => o.accountId === c.accountId), near = (l: Conn[]) => l.filter(o => addrPrefix(o.ip) === k);
+    let l = others(), limit = gm ? A.total : plain;
+    if (l.length >= plain && this.cameBack(c, mine(l), now)) {
+      for (const o of mine(l)) this.giveWay(o);
+      l = others(); if (near(l).length >= A.perIp) return 'ip';
+      if (l.length >= plain) { const idle = l.find(o => !o.characterId && !o.joining && now - o.openedAt >= HELLO_TIME_MS); if (idle) { this.giveWay(idle); l = others(); } }   // conns is in the order they opened
+      limit = Math.max(limit, A.total - A.reservedGm);
+    }
+    return l.length >= limit ? 'full' : mine(l).length >= A.perAccount ? 'account' : near(l).length >= A.perIp ? 'ip' : null;
   }
+  private cameBack(c: Conn, mine: Conn[], now: number) {
+    if (mine.some(o => o.joining || o.characterId && now - o.lastRefill < DROPPED_MS)) return false;
+    for (const a of this.world.actors.values()) if (a.accountId === c.accountId) return true;
+    return false;
+  }
+  private giveWay(c: Conn) { this.counters.gaveWay++; if (c.characterId) this.close(c, P.CLOSE.TAKEN_OVER, 'back on another connection', false); else this.close(c, P.CLOSE.TRY_LATER, 'server full', true); }   // a page told it was taken over does not come back by itself
+  private isGm(s: SessionRow) { return this.sessions.isGm(s) || !!this.cfg.gm.hash && !!this.cfg.gm.accounts && this.cfg.gm.accounts.has(s.account_id); }
   private take(c: Conn) { const now = Date.now(); c.tokens = Math.min(BUCKET, c.tokens + (now - c.lastRefill) / 1000 * REFILL_PER_S); c.lastRefill = now; if (c.tokens < 1) return false; c.tokens -= 1; return true; }
 
   /* receipt to handled, per message type (the metrics' command latency; a move is only queued here, the world applies it next tick) */
