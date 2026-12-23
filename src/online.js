@@ -1399,10 +1399,13 @@ function owResume(w) {   // a reconnect: the server's position replaces the pred
   const W = ONW; for (const e of W.remotes.values()) { if (e.chestKey !== undefined) owChestShut(e); rmEnt(e); } W.remotes.clear(); W.creatures = 0; SHIPV.list = SHIPV.list.filter(o => !o.online); SHIPV.bar = ''; SHIPV.open = null;   /* UOR-6: re-announced */ W.pending = []; W.batch = []; W.wasMoving = false;
   const y = w.you; W.ps = { x: y.x, y: y.y, stam: y.stam, sect: y.sect || 0, t: y.t || 0, lastDrain: y.ld ?? -99, sc: y.sc || 0 }; P.x = y.x; P.y = y.y; P.stam = y.stam; W.acked = y.ack; shipOnSelf(y.sh);
   if (w.character && Array.isArray(w.character.ignores)) W.ignores = owIgnoreList(w.character.ignores);   // MP-08a: the server's list
+  W.invBack = true;   // the inventory that follows is the first after the line came back (hsDeedTrack)
   W.hbSent = null; W.lkSent = null; W.skSent = {};   // MP-05-03b: tell the server the hotbar again (the change may not have reached it)
   W.seq = 0;   // a new connection numbers its intents from 0 again, as the server expects (SF-QA-016)
   W.nid = y.nid;   // after the grace ran out the server made the character anew, with a new id (SF-QA-017)
   if (P.lootOpen || P.talkTo) { closePanel(); P.lootOpen = null; P.talkTo = null; W.counter = null; } if (P.sel && P.sel !== P) P.sel = null;   // the old ids mean nothing now; the server re-announces everyone in view
+  if (P.task && P.task.online && OW_TASK_STOP[P.task.kind]) { log(`${P.task.label} stopped when the connection dropped.`, '#ffb070'); P.task = null; }   // work the server let go of with the line; its bar would hang here for good
+  if (W.trade) { W.trade = null; if (PANEL === 'trade') closePanel(); log('The connection dropped, so the trade was cancelled. Nothing changed hands.', '#ffb070'); }   // the server ended it when the line fell; its window here would answer nothing
   if (y.hp !== undefined) owVitals(y);   // health, ghost and stance as the server holds them
   owDoors(W.world, w.doors);   // the doors as they stand now (they may have moved while we were away)
   owTiles(W.world, w.tiles);   // MP-05-09b: and what the dungeon devices changed
@@ -1654,7 +1657,7 @@ const owEnt = nid => nid === (ONW && ONW.nid) ? P : ONW && ONW.remotes.get(nid);
 function owVitals(y) {
   const W = ONW, was = P.ghost; owGhSelf(y); owNotoSelf(y); P.hp = y.hp; if (Number.isFinite(y.mana)) P.mana = y.mana; /* MP-05-06: mana is the server's */ if (y.hpMax) P.max = y.hpMax; P.ghost = !!y.ghost; P.armed = !!y.armed; const fresh = performance.now() - (ONW.warAt || 0) < 1500; if (typeof y.war === 'boolean' && !fresh) { if (P.war !== y.war) { P.war = y.war; P.drawn = y.war; } } else if (fresh) { if (!P.war) P.armed = false; } else if (P.armed) P.war = true; if (P.ghost) P.war = false; P.hidden = !!y.hid; P.stepBudget = y.hid ? (y.qs || 0) : 0; if (y.iv || (P.mg && P.mg.invis)) (P.mg || (P.mg = {})).invis = y.iv ? GT + y.iv : 0;   /* MP-05-06b: iv, the veil's seconds left (magicChips: 'invisible') */   /* MP-05-08a: hidden is the server's */ // v0.81: the server's stance wins, except just after a local toggle (a state sent before the server heard it)
   if (P.armed) { const e = W.remotes.get(y.armed); P.armT = e || null; if (e && !P.sel) P.sel = e; } else P.armT = null;   // controls C8: the server's swing target is its own (P.armT, the red outline); cycling the selection never snaps back or moves it (src/targeting.js)
-  if (P.ghost !== was) { W.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: P.ghost }); if (!P.ghost) { P.ghostAt = 0; P.report = null; log('You are restored to life at 25% health.', '#ffe08a'); try { snd('player.revive'); } catch (e) { } } else P.ghostAt = GT; owBar(); refreshHud(); }
+  if (P.ghost !== was) { W.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: P.ghost }); if (!P.ghost) { P.ghostAt = 0; P.report = null; log('You are restored to life at 25% health.' + owBodyLine(' '), '#ffe08a'); try { snd('player.revive'); } catch (e) { } } else P.ghostAt = GT; owBar(); refreshHud(); }
 }
 /* the Greenhand standing online: the server's word. you.gh = minutes left while it lasts; combat { k: 'gh', ph, msg, t } tells the
    character a creature held back, the standing ended or the renouncing line was heard, and everyone in view that it ended (off) */
@@ -1744,6 +1747,7 @@ function owCombat(p) {
   if (p.k === 'cast' || p.k === 'fizzle' || p.k === 'missile' || p.k === 'mend' || p.k === 'spell') { owMagicEvent(p, a, t); return; }
   /* MP-05-02c: applying poison (your own work) and a loaded blade poisoning a creature (magic.js applyPoison's word) */
   if (p.k === 'coat') return owCoatNews(p);
+  if (p.k === 'bodies') { const first = !W.bodies; W.bodies = (Array.isArray(p.l) ? p.l : []).filter(b => Array.isArray(b) && b.every(Number.isFinite)).map(b => ({ x: b[0], y: b[1], until: GT + b[2] })); if (first && !P.ghost) { const t = owBodyLine(''); if (t) log(t, '#ffe08a'); } return; }
   if (p.k === 'party' || p.k === 'pinvite' || p.k === 'pstat') return owPartyNews(p);   // MP-08b
   if (p.k === 'guild' || p.k === 'ginvite' || p.k === 'gdir' || p.k === 'gtag') return owGuildNews(p, t);   // MP-08c
   if (p.k === 'banner') return owBannerNews(p);   // BW-03
@@ -1789,7 +1793,8 @@ function owCombat(p) {
   if (p.k === 'death') {
     if (t) try { VFX.fell({ x: t.x, y: t.y, mon: t.type && MON[t.type] ? t.type : null, mine: me }, t.kind !== 'mon' && t.kind !== 'pet'); } catch (e) { }
     if (t && t.kind === 'mon' && t.actorId) W.fell = (W.fell || []).concat({ kind: 'mon', type: t.type, actorId: t.actorId, x: t.x, y: t.y }).slice(-8);   // owFell
-    if (me) { P.hp = 0; P.ghost = true; P.poison = null; P.armed = false; P.war = false; P.sel = null; P.ghostAt = GT; W.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: true }); log(`${p.bp ? 'You have been slain by ' + p.by : 'You have died' + diedTo(p.by)}. ${p.gh ? SF_GREENHAND.LINES.death : p.kept ? 'Your belongings stay with you on this protected ground.' : 'Your tradeable belongings stay on your body' + (p.left ? ' for ' + Math.round(p.left / 60) + ' minutes' : '') + '.'} Walk to a shrine or healer to be restored, or use Return to shrine.`, '#ff6a5a'); try { snd('player.death'); } catch (e) { } owBar(); refreshHud(); }
+    if (me) { if (P.lootOpen || P.talkTo || PANEL === 'loot') { closePanel(); P.lootOpen = null; P.talkTo = null; W.counter = null; }   // the dead loot and deal with nobody: the window lay over the ghost's own message
+      P.hp = 0; P.ghost = true; P.poison = null; P.armed = false; P.war = false; P.sel = null; P.ghostAt = GT; W.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: true }); log(`${p.bp ? 'You have been slain by ' + p.by : 'You have died' + diedTo(p.by)}. ${p.gh ? SF_GREENHAND.LINES.death : p.kept ? 'Your belongings stay with you on this protected ground.' : 'Your tradeable belongings stay on your body' + (p.left ? ' for ' + Math.round(p.left / 60) + ' minutes' : '') + '.'} Walk to a shrine or healer to be restored, or use Return to shrine.`, '#ff6a5a'); try { snd('player.death'); } catch (e) { } owBar(); refreshHud(); }
     else if (t && t.kind === 'pet') t.hp = 0;   // MP-05-07: the owner hears it as combat { k: 'pet', ph: 'died' }
     else if (t && t.kind === 'mon') { t.hp = 0; try { deathSound(t); } catch (e) { } if (p.by === W.nid) { log('You have slain the ' + (t.name || p.name) + '.', '#ffe08a'); if (P.sel === t) P.sel = null; P.armed = false; } }
     else if (t) { if (t.kind === 'remote') t.ghost = true; if (P.sel === t) { P.sel = null; P.armed = false; } log(`${p.name || t.name} ${p.bp ? 'has been slain by ' + p.by : 'has died' + (p.by ? ' to a ' + p.by : '')}.`, '#ffb070'); }
@@ -2176,7 +2181,7 @@ function owItem(o) {
 }
 function owInventory(inv) {
   const wasWeapon = P.equip.weapon && P.equip.weapon.sid;
-  P.pack.items = (inv.pack || []).map(owItem); P.pack.ver = (P.pack.ver || 0) + 1;
+  P.pack.items = (inv.pack || []).map(owItem); P.pack.ver = (P.pack.ver || 0) + 1; hsDeedTrack(ONW.invBack); if (ONW.invBack) hsBack(); ONW.invBack = false;
   const eq = emptyEquip(); for (const s in inv.equip || {}) eq[s] = inv.equip[s] ? owItem(inv.equip[s]) : null; P.equip = eq;
   ONW.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: P.ghost });
   if ((P.equip.weapon && P.equip.weapon.sid) !== wasWeapon) { try { SF.swingEquip(P.sw, GT, P.stam, wDef()); P.drawn = false; } catch (e) { } }
@@ -2273,6 +2278,13 @@ const OW_PARTY_ACTS = new Set(['pinvite', 'paccept', 'pdecline', 'pleave', 'prem
 function owInParty() { return !!(ONW && ONW.party && ONW.party.members && ONW.party.members.length); }
 function owPartyMember(id) { return !!(owInParty() && ONW.party.members.some(m => m.id === id)); }
 function owPartyLeads() { return !!(owInParty() && ONW.party.leader === ONW.charId); }
+/* your own bodies that still hold something (the server's list, newest first): the map marks them, and you are told where the newest is */
+function owBodies() { return ONW && ONW.bodies ? ONW.bodies.filter(b => b.until > GT) : []; }
+function owBodyWhere(b) {
+  const lv = (x, y) => levelAt(Math.floor(x), Math.floor(y)), z = ZONE_NAME[zoneAt(Math.floor(b.x), Math.floor(b.y))];
+  return lv(b.x, b.y) === lv(P.x, P.y) ? Math.round(dist(b, P)) + ' m away' : z ? 'in ' + z.replace(/ · (wilderness|protected)$/, '') : 'underground';
+}
+function owBodyLine(lead) { const b = owBodies()[0]; return b ? `${lead}Your body lies ${owBodyWhere(b)} with your belongings, for ${Math.max(1, Math.round((b.until - GT) / 60))} more min. The map (M) marks it.` : ''; }
 function owPartyNews(p) {
   const W = ONW; if (!W) return;
   if (p.k === 'pstat') { W.pstat = new Map((p.m || []).filter(r => Array.isArray(r) && r.length >= 5).map(r => [r[0], { hp: r[1], x: r[2], y: r[3], ghost: !!r[4] }])); if (PANEL === 'party') renderPanel(); return; }
@@ -2303,7 +2315,7 @@ PANELS.party = owPartyPanel;
 function owPartyAct(a, d) {
   if (a === 'popen') { openPanel('party'); return; }
   if (a === 'pinvite') { const t = P.sel; if (!t || t.kind !== 'remote') return log('Choose another player, then Invite to party.', '#ffb070'); owSend('party', { op: 'invite', nid: t.nid }); return; }
-  if (a === 'paccept' || a === 'pdecline') { ONW.pinv = null; owSend('party', { op: a === 'paccept' ? 'accept' : 'decline' }); if (!owInParty()) closePanel(); else renderPanel(true); return; }
+  if (a === 'paccept' || a === 'pdecline') { if (!owSend('party', { op: a === 'paccept' ? 'accept' : 'decline' })) return log('The connection is down for a moment. Try again when it is back.', '#ffb070'); ONW.pinv = null; if (!owInParty()) closePanel(); else renderPanel(true); return; }
   if (a === 'pleave') { owSend('party', { op: 'leave' }); return; }
   if (a === 'premove') { if (d.id) owSend('party', { op: 'remove', id: d.id }); return; }
   if (a === 'ploot') { owSend('party', { op: 'loot', on: d.on === '1' }); return; }
@@ -3411,7 +3423,7 @@ function owTradeAct(a, d) {
   if (a === 'tropen') return owTradeOpen();
   const t = ONW.trade; if (!t) { if (PANEL === 'trade') closePanel(); return; }
   const send = p => owSend('trade', Object.assign({ id: t.id }, p));
-  if (a === 'close' || a === 'trcan') { send({ op: 'cancel' }); return; }
+  if (a === 'close' || a === 'trcan') { if (!send({ op: 'cancel' })) { ONW.trade = null; closePanel(); } return; }   // offline for a moment: the window still closes (the server ends the trade with the line)
   if (a === 'tradd') { const it = P.pack.items.find(i => i.sid === d.s); if (!it) return; send(d.one ? { op: 'add', item: d.s, qty: 1 } : { op: 'add', item: d.s }); return; }
   if (a === 'trrem') { send({ op: 'remove', item: d.s }); return; }
   if (a === 'trpet' || a === 'trunpet') { const nid = +d.n; if (Number.isSafeInteger(nid) && nid > 0) send({ op: a === 'trpet' ? 'pet' : 'unpet', pet: nid }); return; }   // UOR-3g

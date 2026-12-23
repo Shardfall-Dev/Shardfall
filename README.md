@@ -15,6 +15,18 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 - No loot, dice, new creatures or saved data. Off, nothing changes; offline is unchanged.
 - Design: `docs/server/ROAD_WITNESS.md`. Tests: `tests/server/unit/witness.test.ts`, `tests/e2e/witness_flow.py`.
 
+## vNEXT — Two or three players together: dropped lines, bodies, houses and vendors
+
+Sixth round of the bug hunt: three players on a local realm trading, in a party and a guild, with a house, its storage and a hired vendor, then a dungeon trip, a death and the way back, with the line cut in the middle of each.
+
+- **After a death you can find your body.** Being restored tells you where it lies and for how long, and the map marks it (a dungeon body at the dungeon's entrance) until you have emptied it. The mark comes back after a reload. Other players are never told.
+- **After a dropped line:** a trade that was open says it was cancelled and nothing changed hands; work the server had dropped stops on the screen too; an open house storage or sign window is asked for again; the house placement bar no longer stays on "Building…"; a page reloaded in a party shows the party, and one reloaded inside a house shows the furniture. A party invitation answered while offline is kept.
+- **Hired vendors:** a good someone else has just bought, or whose price changed, now leaves or changes in your window.
+- Other players' ghosts are drawn as pale shades instead of living people. Dying closes the window of a body or person you were dealing with.
+- In a dungeon or upstairs, a quest arrow for an errand outside points to the way out. The bank says it is one account at every bank.
+- Numbers use full-height figures, so a zero no longer looks like the letter o.
+- Tests: `tests/online-reconnect.test.js`, `tests/server/unit/party.test.ts`, `vendors.test.ts`, `housing.test.ts`.
+
 ## vNEXT — Practice creatures give nothing, and the bank lesson wants real gold
 
 From Codex's gameplay QA of v0.328 (2026-12-23), offline and online alike.
