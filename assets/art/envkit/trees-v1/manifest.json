@@ -1,0 +1,226 @@
+{
+ "atlases": {
+  "trees": "assets/art/envkit/trees-v1/atlas_trees.png",
+  "trees2": "assets/art/envkit/trees-v1/atlas_trees2.png"
+ },
+ "colliders": {
+  "tree_naspen_a": [
+   [
+    -0.12,
+    -0.12,
+    0.12,
+    0.12
+   ]
+  ],
+  "tree_ndead_a": [
+   [
+    -0.2,
+    -0.2,
+    0.2,
+    0.2
+   ]
+  ],
+  "tree_ndead_b": [
+   [
+    -0.2,
+    -0.2,
+    0.2,
+    0.2
+   ]
+  ],
+  "tree_noak_b": [
+   [
+    -0.16,
+    -0.16,
+    0.16,
+    0.16
+   ]
+  ]
+ },
+ "contract": "ENV_SPR [atlas, sx, sy, w, h, pivotX, pivotY]; pivot = the game point (tile corner or prop foot) in sprite pixels",
+ "kinds": {
+  "tree_nash_a": "tree",
+  "tree_nash_b": "tree",
+  "tree_naspen_a": "tree",
+  "tree_naspen_b": "tree",
+  "tree_naspen_c": "tree",
+  "tree_nbog_a": "tree",
+  "tree_nbog_b": "tree",
+  "tree_ndead_a": "tree",
+  "tree_ndead_b": "tree",
+  "tree_noak_a": "tree",
+  "tree_noak_b": "tree",
+  "tree_noak_c": "tree",
+  "tree_nspruce_a": "tree",
+  "tree_nspruce_b": "tree",
+  "tree_nspruce_c": "tree",
+  "tree_nspruce_d": "tree",
+  "tree_nspruce_e": "tree",
+  "tree_nwillow_a": "tree"
+ },
+ "kit": "trees-v1",
+ "sprites": {
+  "tree_nash_a": [
+   "trees",
+   2,
+   229,
+   267,
+   209,
+   76,
+   178
+  ],
+  "tree_nash_b": [
+   "trees",
+   2,
+   440,
+   257,
+   200,
+   78,
+   167
+  ],
+  "tree_naspen_a": [
+   "trees",
+   786,
+   642,
+   226,
+   173,
+   48,
+   162
+  ],
+  "tree_naspen_b": [
+   "trees",
+   2,
+   831,
+   225,
+   173,
+   50,
+   171
+  ],
+  "tree_naspen_c": [
+   "trees",
+   503,
+   831,
+   189,
+   151,
+   37,
+   147
+  ],
+  "tree_nbog_a": [
+   "trees",
+   277,
+   2,
+   270,
+   211,
+   80,
+   181
+  ],
+  "tree_nbog_b": [
+   "trees",
+   229,
+   831,
+   272,
+   171,
+   76,
+   138
+  ],
+  "tree_ndead_a": [
+   "trees",
+   694,
+   831,
+   212,
+   151,
+   62,
+   139
+  ],
+  "tree_ndead_b": [
+   "trees",
+   2,
+   642,
+   301,
+   187,
+   83,
+   178
+  ],
+  "tree_noak_a": [
+   "trees",
+   305,
+   642,
+   247,
+   183,
+   71,
+   156
+  ],
+  "tree_noak_b": [
+   "trees",
+   261,
+   440,
+   239,
+   191,
+   67,
+   165
+  ],
+  "tree_noak_c": [
+   "trees",
+   271,
+   229,
+   285,
+   203,
+   90,
+   169
+  ],
+  "tree_nspruce_a": [
+   "trees",
+   558,
+   229,
+   254,
+   202,
+   65,
+   175
+  ],
+  "tree_nspruce_b": [
+   "trees",
+   554,
+   642,
+   230,
+   183,
+   53,
+   156
+  ],
+  "tree_nspruce_c": [
+   "trees",
+   2,
+   2,
+   273,
+   225,
+   66,
+   196
+  ],
+  "tree_nspruce_d": [
+   "trees",
+   549,
+   2,
+   273,
+   211,
+   56,
+   189
+  ],
+  "tree_nspruce_e": [
+   "trees2",
+   2,
+   2,
+   186,
+   150,
+   61,
+   126
+  ],
+  "tree_nwillow_a": [
+   "trees",
+   502,
+   440,
+   258,
+   188,
+   87,
+   162
+  ]
+ }
+}

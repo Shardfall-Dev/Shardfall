@@ -20,14 +20,15 @@ function ecoSpecies() {
   MON.hare = x2({ n: 'brown hare', col: '#8a7458', size: .55, h: 22, hp: 8, atk: 20, def: 50, dmg: [1, 2], reach: 1, tele: .5, rec: 1.2, speed: 5.8, aggro: 9, leash: 24, armor: 0, diff: 15, tame: 15, loot: {}, skin: { hide: [1, 1], meat: [1, 1] } });
   MON.bear = x2({ n: 'brown bear', col: '#5a3e2a', size: 1.45, h: 78, hp: 120, atk: 62, def: 55, dmg: [10, 15], reach: 1.5, tele: .8, rec: 1.7, speed: 4.3, aggro: 6, leash: 22, armor: 18, diff: 68, tame: 75, strong: 1, bite: .5, loot: { gold: [0, 4] }, skin: { hide: [4, 5], meat: [3, 4], sinew: [2, 2] } });
   Object.assign(SPECIES_CLASS, { deer: 'animal', hare: 'animal', bear: 'animal' });
-  Object.assign(CRE, { dire_wolf: 'hound', bear: 'boar', giant_spider: 'spider' });   // creature sounds: a documented stand-in where a species has no take of its own
   b2Species();   // Bestiary 2.0 batch 1 (src/bestiary2.js): variants derived from these bases
   if (typeof packSpecies === 'function') packSpecies();   // UOR-5b: the pack horse and pack mule, from the horse (src/packbeasts.js)
   lkSpecies();   // Liar's Keep's False King, his reflections and the mimic (src/liarskeep.js): derived from the mummy
   gmSpecies();   // Gilt Maw's Gilded Wyrm and its brood (src/giltmaw.js): derived from the giant serpent
   srSpecies();   // Sorrowstone's Lich, pale wraiths, grave knights and elder liches (src/sorrowstone.js): derived from the Lich Lord, wraith and skeletal knight
+  drgSpecies();   // the dragons (src/dragons.js; numbers in shared/dragons.js), always there; their lairs only with ?dragons=on
   altSpecies();   // SBX-10: the blood altars' four bosses (src/altars.js): derived from the troll, ettin, lizardman and ogre
   whSpecies();   // Wyrmhold's Crimson Tithe (humans), the bound daemon and the Archdaemon (src/wyrmhold.js): derived from the smuggler and the daemon
+  creatureVoices();   // the voice, pitch and loudness of every kind above (src/worldsound.js)
 }
 
 /* ---------- species profiles (§9–10). Fields:
@@ -182,7 +183,7 @@ function ecoDied(m, src) {
   if (src && src.kind === 'mon' && !src.gone) { const sp = ecoP(src.type); if (ecoPreys(sp, m)) { src.fedAt = GT; src.feed = { x: m.x, y: m.y, until: GT + 12 + R() * 8 }; } if (src.mind) src.mind.act = null; }
 }
 function ecoCampCleared(c) {
-  ECOS.cleared++; simEmit('CampCleared', { camp: c.id, x: c.x, y: c.y, detail: { clears: c.clears, recoverIn: c.recover } });
+  ECOS.cleared++; WFX.camp(c); simEmit('CampCleared', { camp: c.id, x: c.x, y: c.y, detail: { clears: c.clears, recoverIn: c.recover } });
   if (P && c.x !== undefined && Math.hypot(P.x - c.x, P.y - c.y) < 40) log((c.name || 'The camp') + ' falls silent. Nothing will stir here for a good while.', '#ffe08a');
 }
 
@@ -321,7 +322,7 @@ function spawnTick(boot) {
     if (s.n >= cap || GT < s.next) continue;
     if (s.rare && boot) continue;   // a rare visitor (a cemetery lich) never stands there waiting when the world is filled
     if (s.camp && !s.camp.canSpawn(GT)) continue;
-    s.next = GT + (s.delay || (s.eco || s.camp ? ecoP(s.type).resp * (.6 + R() * .8) : 6 + R() * 6));
+    s.next = GT + (s.back ? s.back[0] + R() * (s.back[1] - s.back[0]) : s.delay || (s.eco || s.camp ? ecoP(s.type).resp * (.6 + R() * .8) : 6 + R() * 6));
     const at = ecoSpot(s, boot); if (!at) continue; const [x, y] = at;
     const n = Math.min(s.pack || 1, cap - s.n), pk = n > 1 ? ++ECOS.packN : 0, grp = [];
     for (let i = 0; i < n; i++) {
@@ -384,15 +385,16 @@ function ecoSeparate(m) { ECOS.grid.query(m.x, m.y, .7, o => { if (o === m || (o
 /* sound (§23): detection on the first sight of a target, rare idle calls nearby, night howls in the distance. Audio randomness
    only (its own stream), so sound never changes the simulation. */
 function ecoAlertSound(m, c) { if (c === P) return; const sp = CRE[m.type];   // the player's own alert plays in monSound
-  if (!sp || !SFXA.has(sp + '.alert') || !P || dist(m, P) > 26) return; if (!sndOnce('alert' + m.id, 4)) return; sndAt(sp + '.alert', m, { gain: c === P ? 1 : .7 }); }
+  if (!sp || !SFXA.has(sp + '.alert') || !P || dist(m, P) > 26) return; if (!sndOnce('alert' + m.id, 4)) return; sndAt(sp + '.alert', m, creOpt(m, { gain: .7 })); }
 function ecoSoundTick(m) {
   if (!P || m.state !== 'idle' || GT < ECOS.idleAt) return; const sp = CRE[m.type]; if (!sp) return;
   const rng = ECOS.rng || (ECOS.rng = SIM.stream((Date.now() >>> 0), 'creature-audio')); const dd = dist(m, P);
   if (GT < (m.idleAt ?? (m.idleAt = GT + 8 + rng() * 25))) return;
   m.idleAt = GT + 18 + rng() * 30;
-  const howl = (m.type === 'dire_wolf' || m.type === 'hound') && ecoNight() && dd < 55 && GT > ECOS.howlAt;
-  if (howl) { ECOS.howlAt = GT + 25; ECOS.idleAt = GT + 3; if (SFXA.has(sp + '.alert')) sndAt(sp + '.alert', m, { gain: .55, prio: 1 }); return; }
-  if (dd < 18 && m.act !== 'asleep' && SFXA.has(sp + '.alert')) { ECOS.idleAt = GT + 4; sndAt(sp + '.alert', m, { gain: .3, prio: 1 }); }
+  const howl = (sp === 'wolf' || sp === 'hound') && ecoNight() && dd < 55 && GT > ECOS.howlAt;
+  if (howl) { ECOS.howlAt = GT + 25; ECOS.idleAt = GT + 3; sndAt('wolf.howl', m, creOpt(m, { gain: .8, prio: 1, range: 55 })); return; }
+  const call = SFXA.has(sp + '.call') ? sp + '.call' : sp + '.alert';   // the farm and the deer have a call of their own
+  if (dd < 18 && m.act !== 'asleep' && SFXA.has(call)) { ECOS.idleAt = GT + 4; sndAt(call, m, creOpt(m, { gain: call.endsWith('.call') ? .6 : .3, prio: 1 })); }
 }
 
 /* ---------- save: camp clearance and, since v0.34 (phase 6), every spawned creature ----------
@@ -442,7 +444,7 @@ function ecoRestore() {
     if (c.pack) { let g = packs.get(c.pack); if (!g) packs.set(c.pack, g = []); if (c.lead) g.unshift(m); else g.push(m); }
   }
   for (const g of packs.values()) { const pk = ++ECOS.packN; ECOS.packs.set(pk, g); for (const m of g) { m.packId = pk; m.leader = g[0]; m.ownLeader = g[0]; } }
-  for (const s of SPAWNS) { const cap = ecoNight() && s.nightMax ? s.nightMax : s.max; s.next = s.n < cap ? GT + (s.delay || (s.eco || s.camp ? ecoP(s.type).resp : 9)) * (.3 + R() * .7) : 0; }   // vacancies refill at the spawner's pace, not all at once
+  for (const s of SPAWNS) { const cap = ecoNight() && s.nightMax ? s.nightMax : s.max; s.next = s.n < cap ? GT + (s.delay || (s.back && s.back[1]) || (s.eco || s.camp ? ecoP(s.type).resp : 9)) * (.3 + R() * .7) : 0; }   // vacancies refill at the spawner's pace, not all at once
   ECO_POP.restored = r.list.length - (ECO_POP.dropped - r.dropped);
   return true;
 }

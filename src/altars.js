@@ -106,7 +106,7 @@ function altCall(s, type, pts, boss) {
     if (!altStand(x, y)) continue;
     const m = addEnt({ kind: 'mon', type, name: d.n, x, y, hp: d.hp, max: d.hp, state: 'idle', home: { x: s.x, y: s.y }, sect: 0, ward: d.ward || 0 });
     m.altar = s.id; m.fedAt = GT + 1e6; if (boss) m.altarBoss = true;   // fed: the altar's creatures hunt no deer, they keep to the altar's foes (ecology.js ecoHungry)
-    FX.push({ k: 'boom', x, y, r: boss ? 1.4 : .7, t0: GT, dur: .5 }); try { sndAt('combat.warn', m, { gain: .5 }); } catch (e) { }
+    if (!VFX.arrive(x, y, boss ? 1.5 : .85)) FX.push({ k: 'boom', x, y, r: boss ? 1.4 : .7, t0: GT, dur: .5 }); try { sndAt('combat.warn', m, { gain: .5 }); } catch (e) { }
     ALT.stats.spawned++; return m;
   }
   return null;

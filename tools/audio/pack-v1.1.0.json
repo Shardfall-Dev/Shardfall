@@ -1,0 +1,10 @@
+{
+ "version": "1.1.0",
+ "events": {
+  "magic.heal": [{"db": -15.1, "layers": [{"f": "la/power_up_fantasy_harp_v001.wav"}]}],
+  "magic.heal.great": [{"db": -15.1, "layers": [{"f": "la/say_wow_wand_chimes_v001.wav"}]}],
+  "magic.fireball": [{"db": -16.4, "max": 2.4, "tail": 0.4, "layers": [{"f": "la/boom_v001.wav"}]}],
+  "magic.fireball.fly": [{"db": -23.1, "layers": [{"f": "la/fire_fly_v001.wav"}]}],
+  "world.fire": [{"db": -14.4, "loop": 8.0, "layers": [{"f": "la/fire_s4_v001.wav"}]}]
+ }
+}
