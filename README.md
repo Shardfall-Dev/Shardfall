@@ -4,6 +4,11 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Every dungeon gets its own things
+
+The halls of all six dungeons are furnished to match the place: a drowned chapel in the Sunken Bell, a decayed manor in Liar's Keep, a mine left in a hurry in Hollowdeep, treasure halls in the Gilt Maw, crypts in Sorrowstone, dragon bones and the cult's altars in Wyrmhold. Each boss's hall has its own picture in the floor. Pictures only: walking, sight, spawns, chests, levers and loot are the same.
+Code `src/dungeonfurnish.js`, kit `assets/art/envkit/dungeonfurn-v1`, notes `docs/art/DUNGEON_FURNISHING_V1.md`, test `tests/world-smoke/dungeonfurnish.py`; `?dungeons=old` shows the halls as before.
+
 ## vNEXT — Every dungeon gets its own stone
 
 - Each of the six dungeons has its own floor, walls and stairs: mossy wet slabs in the Sunken Bell, a worn chessboard and smooth blocks in Liar's Keep, broken mine rock in Hollowdeep, golden sandstone in the Gilt Maw, cold pale stone in Sorrowstone, near-black red-grey rock in Wyrmhold. Until now they shared one wall and one floor.

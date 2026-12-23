@@ -406,6 +406,8 @@ redone in the style of the two pieces, all original; furniture may use the free 
 
 Later the same day, after a picture of one furnished room: "Furniture amazing. Keep smashing new graphics." The homes and inns are
 furnished with it (`src/homefurnish.js`, `docs/art/HOME_KIT_V1.md`), and so are shops, workshops, temples and the castle.
+The same words carried on into the dungeons: each of the six has its own furniture and debris (docs/art/DUNGEON_FURNISHING_V1.md), pictures only,
+nothing that could hide a creature, chest or lever, and nothing that looks usable but is not.
 
 ## New ground and building textures (owner, 2026-12-23)
 

@@ -1,0 +1,1283 @@
+{
+ "atlases": {
+  "dungeonfurn": "assets/art/envkit/dungeonfurn-v1/atlas_dungeonfurn.png",
+  "dungeonfurn2": "assets/art/envkit/dungeonfurn-v1/atlas_dungeonfurn2.png"
+ },
+ "colliders": {},
+ "contract": "ENV_SPR [atlas, sx, sy, w, h, pivotX, pivotY]; pivot = the game point (tile corner or prop foot) in sprite pixels",
+ "kinds": {
+  "dp_bell_boat_n": "prop",
+  "dp_bell_boat_w": "prop",
+  "dp_bell_cargo_n": "prop",
+  "dp_bell_cargo_w": "prop",
+  "dp_bell_f_boards": "wall",
+  "dp_bell_f_books": "wall",
+  "dp_bell_f_glass": "wall",
+  "dp_bell_f_mosaic": "wall",
+  "dp_bell_f_pool": "wall",
+  "dp_bell_f_run_x": "wall",
+  "dp_bell_f_run_y": "wall",
+  "dp_bell_f_star": "wall",
+  "dp_bell_font_n": "prop",
+  "dp_bell_font_w": "prop",
+  "dp_bell_hymns_n": "prop",
+  "dp_bell_hymns_w": "prop",
+  "dp_bell_organ_n": "prop",
+  "dp_bell_organ_w": "prop",
+  "dp_bell_saint_n": "prop",
+  "dp_bell_saint_w": "prop",
+  "dp_bell_votive_n": "prop",
+  "dp_bell_votive_w": "prop",
+  "dp_bell_window_n": "prop",
+  "dp_bell_window_w": "prop",
+  "dp_gilt_f_coins": "wall",
+  "dp_gilt_f_plates": "wall",
+  "dp_gilt_f_run_x": "wall",
+  "dp_gilt_f_run_y": "wall",
+  "dp_gilt_f_sand": "wall",
+  "dp_gilt_f_serpent": "wall",
+  "dp_gilt_f_skin": "wall",
+  "dp_gilt_f_trail": "wall",
+  "dp_gilt_guard_n": "prop",
+  "dp_gilt_guard_w": "prop",
+  "dp_gilt_heap_n": "prop",
+  "dp_gilt_heap_w": "prop",
+  "dp_gilt_relief_n": "prop",
+  "dp_gilt_relief_w": "prop",
+  "dp_gilt_shelves_n": "prop",
+  "dp_gilt_shelves_w": "prop",
+  "dp_gilt_spout_n": "prop",
+  "dp_gilt_spout_w": "prop",
+  "dp_gilt_vases_n": "prop",
+  "dp_gilt_vases_w": "prop",
+  "dp_hollow_board_n": "prop",
+  "dp_hollow_board_w": "prop",
+  "dp_hollow_bunk_n": "prop",
+  "dp_hollow_bunk_w": "prop",
+  "dp_hollow_f_crack": "wall",
+  "dp_hollow_f_gravel": "wall",
+  "dp_hollow_f_ore": "wall",
+  "dp_hollow_f_rope": "wall",
+  "dp_hollow_f_run_x": "wall",
+  "dp_hollow_f_run_y": "wall",
+  "dp_hollow_f_tools": "wall",
+  "dp_hollow_kegs_n": "prop",
+  "dp_hollow_kegs_w": "prop",
+  "dp_hollow_mess_n": "prop",
+  "dp_hollow_mess_w": "prop",
+  "dp_hollow_sacks_n": "prop",
+  "dp_hollow_sacks_w": "prop",
+  "dp_hollow_shore_n": "prop",
+  "dp_hollow_shore_w": "prop",
+  "dp_keep_clock_n": "prop",
+  "dp_keep_clock_w": "prop",
+  "dp_keep_f_cards": "wall",
+  "dp_keep_f_glass": "wall",
+  "dp_keep_f_letters": "wall",
+  "dp_keep_f_mask": "wall",
+  "dp_keep_f_petals": "wall",
+  "dp_keep_f_rug": "wall",
+  "dp_keep_f_run_x": "wall",
+  "dp_keep_f_run_y": "wall",
+  "dp_keep_harpsi_n": "prop",
+  "dp_keep_harpsi_w": "prop",
+  "dp_keep_hearth_n": "prop",
+  "dp_keep_hearth_w": "prop",
+  "dp_keep_portraits_n": "prop",
+  "dp_keep_portraits_w": "prop",
+  "dp_keep_sheeted_n": "prop",
+  "dp_keep_sheeted_w": "prop",
+  "dp_keep_sofa_n": "prop",
+  "dp_keep_sofa_w": "prop",
+  "dp_keep_wardrobe_n": "prop",
+  "dp_keep_wardrobe_w": "prop",
+  "dp_sorrow_drape_n": "prop",
+  "dp_sorrow_drape_w": "prop",
+  "dp_sorrow_f_bones": "wall",
+  "dp_sorrow_f_dust": "wall",
+  "dp_sorrow_f_eye": "wall",
+  "dp_sorrow_f_ledger": "wall",
+  "dp_sorrow_f_petals": "wall",
+  "dp_sorrow_f_run_x": "wall",
+  "dp_sorrow_f_run_y": "wall",
+  "dp_sorrow_f_wax": "wall",
+  "dp_sorrow_loculi_n": "prop",
+  "dp_sorrow_loculi_w": "prop",
+  "dp_sorrow_mourners_n": "prop",
+  "dp_sorrow_mourners_w": "prop",
+  "dp_sorrow_upright_n": "prop",
+  "dp_sorrow_upright_w": "prop",
+  "dp_sorrow_urns_n": "prop",
+  "dp_sorrow_urns_w": "prop",
+  "dp_sorrow_waxwall_n": "prop",
+  "dp_sorrow_waxwall_w": "prop",
+  "dp_wyrm_arms_n": "prop",
+  "dp_wyrm_arms_w": "prop",
+  "dp_wyrm_f_ash": "wall",
+  "dp_wyrm_f_bones": "wall",
+  "dp_wyrm_f_circle": "wall",
+  "dp_wyrm_f_claw": "wall",
+  "dp_wyrm_f_run_x": "wall",
+  "dp_wyrm_f_run_y": "wall",
+  "dp_wyrm_f_scales": "wall",
+  "dp_wyrm_f_wax": "wall",
+  "dp_wyrm_nest_n": "prop",
+  "dp_wyrm_nest_w": "prop",
+  "dp_wyrm_reliquary_n": "prop",
+  "dp_wyrm_reliquary_w": "prop",
+  "dp_wyrm_scrolls_n": "prop",
+  "dp_wyrm_scrolls_w": "prop",
+  "dp_wyrm_skull_n": "prop",
+  "dp_wyrm_skull_w": "prop",
+  "dp_wyrm_spine_n": "prop",
+  "dp_wyrm_spine_w": "prop",
+  "dp_wyrm_wing_n": "prop",
+  "dp_wyrm_wing_w": "prop"
+ },
+ "kit": "dungeonfurn-v1",
+ "sprites": {
+  "dp_bell_boat_n": [
+   "dungeonfurn",
+   807,
+   838,
+   121,
+   86,
+   66,
+   47
+  ],
+  "dp_bell_boat_w": [
+   "dungeonfurn2",
+   2,
+   2,
+   122,
+   76,
+   31,
+   44
+  ],
+  "dp_bell_cargo_n": [
+   "dungeonfurn2",
+   799,
+   2,
+   92,
+   73,
+   50,
+   50
+  ],
+  "dp_bell_cargo_w": [
+   "dungeonfurn2",
+   229,
+   154,
+   87,
+   61,
+   24,
+   36
+  ],
+  "dp_bell_f_boards": [
+   "dungeonfurn2",
+   651,
+   154,
+   59,
+   46,
+   27,
+   22
+  ],
+  "dp_bell_f_books": [
+   "dungeonfurn2",
+   178,
+   257,
+   56,
+   27,
+   26,
+   15
+  ],
+  "dp_bell_f_glass": [
+   "dungeonfurn2",
+   275,
+   257,
+   45,
+   24,
+   26,
+   12
+  ],
+  "dp_bell_f_mosaic": [
+   "dungeonfurn",
+   2,
+   2,
+   272,
+   136,
+   136,
+   68
+  ],
+  "dp_bell_f_pool": [
+   "dungeonfurn2",
+   746,
+   219,
+   50,
+   30,
+   23,
+   14
+  ],
+  "dp_bell_f_run_x": [
+   "dungeonfurn2",
+   790,
+   154,
+   70,
+   36,
+   35,
+   18
+  ],
+  "dp_bell_f_run_y": [
+   "dungeonfurn2",
+   862,
+   154,
+   70,
+   36,
+   35,
+   18
+  ],
+  "dp_bell_f_star": [
+   "dungeonfurn2",
+   642,
+   257,
+   41,
+   19,
+   21,
+   8
+  ],
+  "dp_bell_font_n": [
+   "dungeonfurn2",
+   498,
+   154,
+   75,
+   54,
+   36,
+   37
+  ],
+  "dp_bell_font_w": [
+   "dungeonfurn2",
+   575,
+   154,
+   74,
+   54,
+   3,
+   37
+  ],
+  "dp_bell_hymns_n": [
+   "dungeonfurn",
+   695,
+   838,
+   110,
+   87,
+   32,
+   68
+  ],
+  "dp_bell_hymns_w": [
+   "dungeonfurn",
+   111,
+   932,
+   104,
+   84,
+   19,
+   68
+  ],
+  "dp_bell_organ_n": [
+   "dungeonfurn",
+   141,
+   278,
+   150,
+   125,
+   55,
+   97
+  ],
+  "dp_bell_organ_w": [
+   "dungeonfurn",
+   293,
+   278,
+   128,
+   123,
+   33,
+   97
+  ],
+  "dp_bell_saint_n": [
+   "dungeonfurn",
+   131,
+   738,
+   116,
+   97,
+   31,
+   81
+  ],
+  "dp_bell_saint_w": [
+   "dungeonfurn",
+   249,
+   738,
+   102,
+   97,
+   17,
+   81
+  ],
+  "dp_bell_votive_n": [
+   "dungeonfurn2",
+   218,
+   2,
+   101,
+   75,
+   41,
+   56
+  ],
+  "dp_bell_votive_w": [
+   "dungeonfurn2",
+   893,
+   2,
+   90,
+   72,
+   19,
+   53
+  ],
+  "dp_bell_window_n": [
+   "dungeonfurn",
+   2,
+   524,
+   117,
+   106,
+   32,
+   91
+  ],
+  "dp_bell_window_w": [
+   "dungeonfurn",
+   121,
+   524,
+   107,
+   106,
+   22,
+   91
+  ],
+  "dp_gilt_f_coins": [
+   "dungeonfurn2",
+   947,
+   219,
+   57,
+   29,
+   28,
+   14
+  ],
+  "dp_gilt_f_plates": [
+   "dungeonfurn2",
+   552,
+   257,
+   44,
+   21,
+   20,
+   9
+  ],
+  "dp_gilt_f_run_x": [
+   "dungeonfurn2",
+   934,
+   154,
+   70,
+   36,
+   35,
+   18
+  ],
+  "dp_gilt_f_run_y": [
+   "dungeonfurn2",
+   2,
+   219,
+   70,
+   36,
+   35,
+   18
+  ],
+  "dp_gilt_f_sand": [
+   "dungeonfurn2",
+   798,
+   219,
+   58,
+   30,
+   27,
+   15
+  ],
+  "dp_gilt_f_serpent": [
+   "dungeonfurn",
+   276,
+   2,
+   272,
+   136,
+   136,
+   68
+  ],
+  "dp_gilt_f_skin": [
+   "dungeonfurn2",
+   564,
+   219,
+   53,
+   31,
+   29,
+   15
+  ],
+  "dp_gilt_f_trail": [
+   "dungeonfurn2",
+   2,
+   257,
+   67,
+   28,
+   30,
+   17
+  ],
+  "dp_gilt_guard_n": [
+   "dungeonfurn",
+   230,
+   524,
+   104,
+   106,
+   38,
+   87
+  ],
+  "dp_gilt_guard_w": [
+   "dungeonfurn",
+   861,
+   738,
+   97,
+   96,
+   12,
+   77
+  ],
+  "dp_gilt_heap_n": [
+   "dungeonfurn2",
+   392,
+   80,
+   114,
+   66,
+   66,
+   37
+  ],
+  "dp_gilt_heap_w": [
+   "dungeonfurn",
+   713,
+   932,
+   106,
+   79,
+   30,
+   47
+  ],
+  "dp_gilt_relief_n": [
+   "dungeonfurn",
+   528,
+   524,
+   131,
+   105,
+   41,
+   84
+  ],
+  "dp_gilt_relief_w": [
+   "dungeonfurn",
+   661,
+   524,
+   123,
+   105,
+   33,
+   84
+  ],
+  "dp_gilt_shelves_n": [
+   "dungeonfurn",
+   413,
+   632,
+   127,
+   101,
+   42,
+   76
+  ],
+  "dp_gilt_shelves_w": [
+   "dungeonfurn",
+   353,
+   738,
+   113,
+   97,
+   28,
+   76
+  ],
+  "dp_gilt_spout_n": [
+   "dungeonfurn",
+   663,
+   632,
+   129,
+   100,
+   44,
+   79
+  ],
+  "dp_gilt_spout_w": [
+   "dungeonfurn",
+   794,
+   632,
+   107,
+   100,
+   22,
+   79
+  ],
+  "dp_gilt_vases_n": [
+   "dungeonfurn2",
+   97,
+   80,
+   90,
+   71,
+   42,
+   43
+  ],
+  "dp_gilt_vases_w": [
+   "dungeonfurn2",
+   508,
+   80,
+   89,
+   64,
+   19,
+   45
+  ],
+  "dp_hollow_board_n": [
+   "dungeonfurn",
+   360,
+   838,
+   117,
+   91,
+   32,
+   77
+  ],
+  "dp_hollow_board_w": [
+   "dungeonfurn",
+   479,
+   838,
+   107,
+   91,
+   22,
+   77
+  ],
+  "dp_hollow_bunk_n": [
+   "dungeonfurn",
+   2,
+   632,
+   152,
+   104,
+   63,
+   73
+  ],
+  "dp_hollow_bunk_w": [
+   "dungeonfurn",
+   786,
+   524,
+   127,
+   105,
+   32,
+   73
+  ],
+  "dp_hollow_f_crack": [
+   "dungeonfurn",
+   715,
+   140,
+   234,
+   131,
+   113,
+   62
+  ],
+  "dp_hollow_f_gravel": [
+   "dungeonfurn2",
+   506,
+   219,
+   56,
+   32,
+   25,
+   15
+  ],
+  "dp_hollow_f_ore": [
+   "dungeonfurn2",
+   365,
+   257,
+   44,
+   23,
+   21,
+   12
+  ],
+  "dp_hollow_f_rope": [
+   "dungeonfurn2",
+   598,
+   257,
+   42,
+   21,
+   20,
+   12
+  ],
+  "dp_hollow_f_run_x": [
+   "dungeonfurn2",
+   619,
+   219,
+   60,
+   31,
+   31,
+   16
+  ],
+  "dp_hollow_f_run_y": [
+   "dungeonfurn2",
+   681,
+   219,
+   63,
+   31,
+   31,
+   17
+  ],
+  "dp_hollow_f_tools": [
+   "dungeonfurn2",
+   858,
+   219,
+   40,
+   30,
+   21,
+   15
+  ],
+  "dp_hollow_kegs_n": [
+   "dungeonfurn2",
+   126,
+   2,
+   90,
+   76,
+   37,
+   48
+  ],
+  "dp_hollow_kegs_w": [
+   "dungeonfurn2",
+   300,
+   80,
+   90,
+   67,
+   17,
+   48
+  ],
+  "dp_hollow_mess_n": [
+   "dungeonfurn2",
+   800,
+   80,
+   106,
+   63,
+   58,
+   35
+  ],
+  "dp_hollow_mess_w": [
+   "dungeonfurn2",
+   599,
+   80,
+   105,
+   64,
+   28,
+   35
+  ],
+  "dp_hollow_sacks_n": [
+   "dungeonfurn2",
+   2,
+   154,
+   118,
+   63,
+   45,
+   33
+  ],
+  "dp_hollow_sacks_w": [
+   "dungeonfurn",
+   821,
+   932,
+   107,
+   78,
+   22,
+   57
+  ],
+  "dp_hollow_shore_n": [
+   "dungeonfurn",
+   129,
+   411,
+   127,
+   110,
+   42,
+   83
+  ],
+  "dp_hollow_shore_w": [
+   "dungeonfurn",
+   542,
+   632,
+   119,
+   101,
+   34,
+   81
+  ],
+  "dp_keep_clock_n": [
+   "dungeonfurn",
+   336,
+   524,
+   102,
+   106,
+   27,
+   93
+  ],
+  "dp_keep_clock_w": [
+   "dungeonfurn",
+   440,
+   524,
+   86,
+   106,
+   11,
+   93
+  ],
+  "dp_keep_f_cards": [
+   "dungeonfurn2",
+   236,
+   257,
+   37,
+   27,
+   22,
+   14
+  ],
+  "dp_keep_f_glass": [
+   "dungeonfurn2",
+   450,
+   257,
+   45,
+   22,
+   21,
+   11
+  ],
+  "dp_keep_f_letters": [
+   "dungeonfurn2",
+   900,
+   219,
+   45,
+   30,
+   22,
+   16
+  ],
+  "dp_keep_f_mask": [
+   "dungeonfurn",
+   550,
+   2,
+   272,
+   136,
+   136,
+   68
+  ],
+  "dp_keep_f_petals": [
+   "dungeonfurn2",
+   411,
+   257,
+   37,
+   23,
+   18,
+   12
+  ],
+  "dp_keep_f_rug": [
+   "dungeonfurn2",
+   321,
+   2,
+   158,
+   75,
+   79,
+   40
+  ],
+  "dp_keep_f_run_x": [
+   "dungeonfurn2",
+   74,
+   219,
+   70,
+   36,
+   35,
+   18
+  ],
+  "dp_keep_f_run_y": [
+   "dungeonfurn2",
+   146,
+   219,
+   70,
+   36,
+   35,
+   18
+  ],
+  "dp_keep_harpsi_n": [
+   "dungeonfurn",
+   468,
+   738,
+   157,
+   97,
+   72,
+   78
+  ],
+  "dp_keep_harpsi_w": [
+   "dungeonfurn",
+   629,
+   411,
+   119,
+   108,
+   31,
+   72
+  ],
+  "dp_keep_hearth_n": [
+   "dungeonfurn",
+   548,
+   140,
+   165,
+   132,
+   65,
+   99
+  ],
+  "dp_keep_hearth_w": [
+   "dungeonfurn",
+   2,
+   278,
+   137,
+   131,
+   37,
+   98
+  ],
+  "dp_keep_portraits_n": [
+   "dungeonfurn2",
+   706,
+   80,
+   92,
+   64,
+   49,
+   41
+  ],
+  "dp_keep_portraits_w": [
+   "dungeonfurn2",
+   122,
+   154,
+   105,
+   63,
+   21,
+   42
+  ],
+  "dp_keep_sheeted_n": [
+   "dungeonfurn2",
+   481,
+   2,
+   104,
+   74,
+   49,
+   49
+  ],
+  "dp_keep_sheeted_w": [
+   "dungeonfurn2",
+   587,
+   2,
+   87,
+   74,
+   15,
+   49
+  ],
+  "dp_keep_sofa_n": [
+   "dungeonfurn",
+   217,
+   932,
+   129,
+   84,
+   61,
+   55
+  ],
+  "dp_keep_sofa_w": [
+   "dungeonfurn",
+   348,
+   932,
+   115,
+   84,
+   30,
+   55
+  ],
+  "dp_keep_wardrobe_n": [
+   "dungeonfurn",
+   750,
+   411,
+   126,
+   107,
+   41,
+   88
+  ],
+  "dp_keep_wardrobe_w": [
+   "dungeonfurn",
+   878,
+   411,
+   106,
+   107,
+   21,
+   88
+  ],
+  "dp_sorrow_drape_n": [
+   "dungeonfurn",
+   2,
+   411,
+   125,
+   111,
+   40,
+   91
+  ],
+  "dp_sorrow_drape_w": [
+   "dungeonfurn",
+   258,
+   411,
+   115,
+   110,
+   30,
+   91
+  ],
+  "dp_sorrow_f_bones": [
+   "dungeonfurn2",
+   685,
+   257,
+   34,
+   19,
+   15,
+   9
+  ],
+  "dp_sorrow_f_dust": [
+   "dungeonfurn2",
+   721,
+   257,
+   36,
+   19,
+   22,
+   6
+  ],
+  "dp_sorrow_f_eye": [
+   "dungeonfurn",
+   2,
+   140,
+   272,
+   136,
+   136,
+   68
+  ],
+  "dp_sorrow_f_ledger": [
+   "dungeonfurn2",
+   712,
+   154,
+   76,
+   38,
+   38,
+   19
+  ],
+  "dp_sorrow_f_petals": [
+   "dungeonfurn2",
+   497,
+   257,
+   53,
+   22,
+   26,
+   9
+  ],
+  "dp_sorrow_f_run_x": [
+   "dungeonfurn2",
+   218,
+   219,
+   70,
+   36,
+   35,
+   18
+  ],
+  "dp_sorrow_f_run_y": [
+   "dungeonfurn2",
+   290,
+   219,
+   70,
+   36,
+   35,
+   18
+  ],
+  "dp_sorrow_f_wax": [
+   "dungeonfurn2",
+   831,
+   257,
+   18,
+   12,
+   7,
+   9
+  ],
+  "dp_sorrow_loculi_n": [
+   "dungeonfurn",
+   276,
+   632,
+   135,
+   103,
+   50,
+   78
+  ],
+  "dp_sorrow_loculi_w": [
+   "dungeonfurn",
+   156,
+   632,
+   118,
+   104,
+   33,
+   79
+  ],
+  "dp_sorrow_mourners_n": [
+   "dungeonfurn",
+   2,
+   932,
+   107,
+   86,
+   46,
+   63
+  ],
+  "dp_sorrow_mourners_w": [
+   "dungeonfurn",
+   601,
+   932,
+   110,
+   81,
+   25,
+   58
+  ],
+  "dp_sorrow_upright_n": [
+   "dungeonfurn",
+   504,
+   411,
+   123,
+   109,
+   37,
+   81
+  ],
+  "dp_sorrow_upright_w": [
+   "dungeonfurn",
+   903,
+   632,
+   113,
+   100,
+   18,
+   81
+  ],
+  "dp_sorrow_urns_n": [
+   "dungeonfurn",
+   2,
+   838,
+   123,
+   92,
+   38,
+   72
+  ],
+  "dp_sorrow_urns_w": [
+   "dungeonfurn",
+   127,
+   838,
+   110,
+   92,
+   25,
+   72
+  ],
+  "dp_sorrow_waxwall_n": [
+   "dungeonfurn2",
+   189,
+   80,
+   109,
+   68,
+   52,
+   41
+  ],
+  "dp_sorrow_waxwall_w": [
+   "dungeonfurn2",
+   2,
+   80,
+   93,
+   72,
+   28,
+   46
+  ],
+  "dp_wyrm_arms_n": [
+   "dungeonfurn",
+   627,
+   738,
+   122,
+   97,
+   37,
+   79
+  ],
+  "dp_wyrm_arms_w": [
+   "dungeonfurn",
+   751,
+   738,
+   108,
+   97,
+   23,
+   79
+  ],
+  "dp_wyrm_f_ash": [
+   "dungeonfurn2",
+   759,
+   257,
+   30,
+   19,
+   16,
+   12
+  ],
+  "dp_wyrm_f_bones": [
+   "dungeonfurn2",
+   71,
+   257,
+   46,
+   28,
+   16,
+   14
+  ],
+  "dp_wyrm_f_circle": [
+   "dungeonfurn",
+   276,
+   140,
+   270,
+   135,
+   135,
+   68
+  ],
+  "dp_wyrm_f_claw": [
+   "dungeonfurn2",
+   119,
+   257,
+   57,
+   28,
+   27,
+   13
+  ],
+  "dp_wyrm_f_run_x": [
+   "dungeonfurn2",
+   362,
+   219,
+   70,
+   36,
+   35,
+   18
+  ],
+  "dp_wyrm_f_run_y": [
+   "dungeonfurn2",
+   434,
+   219,
+   70,
+   36,
+   35,
+   18
+  ],
+  "dp_wyrm_f_scales": [
+   "dungeonfurn2",
+   322,
+   257,
+   41,
+   24,
+   22,
+   10
+  ],
+  "dp_wyrm_f_wax": [
+   "dungeonfurn2",
+   791,
+   257,
+   38,
+   13,
+   20,
+   8
+  ],
+  "dp_wyrm_nest_n": [
+   "dungeonfurn2",
+   406,
+   154,
+   90,
+   55,
+   66,
+   23
+  ],
+  "dp_wyrm_nest_w": [
+   "dungeonfurn2",
+   318,
+   154,
+   86,
+   58,
+   13,
+   25
+  ],
+  "dp_wyrm_reliquary_n": [
+   "dungeonfurn",
+   423,
+   278,
+   132,
+   115,
+   47,
+   91
+  ],
+  "dp_wyrm_reliquary_w": [
+   "dungeonfurn",
+   557,
+   278,
+   109,
+   115,
+   24,
+   91
+  ],
+  "dp_wyrm_scrolls_n": [
+   "dungeonfurn",
+   239,
+   838,
+   119,
+   92,
+   35,
+   73
+  ],
+  "dp_wyrm_scrolls_w": [
+   "dungeonfurn",
+   588,
+   838,
+   105,
+   91,
+   20,
+   73
+  ],
+  "dp_wyrm_skull_n": [
+   "dungeonfurn",
+   668,
+   278,
+   157,
+   115,
+   57,
+   88
+  ],
+  "dp_wyrm_skull_w": [
+   "dungeonfurn",
+   827,
+   278,
+   133,
+   115,
+   28,
+   88
+  ],
+  "dp_wyrm_spine_n": [
+   "dungeonfurn2",
+   676,
+   2,
+   121,
+   74,
+   65,
+   49
+  ],
+  "dp_wyrm_spine_w": [
+   "dungeonfurn",
+   465,
+   932,
+   134,
+   83,
+   38,
+   51
+  ],
+  "dp_wyrm_wing_n": [
+   "dungeonfurn",
+   375,
+   411,
+   127,
+   110,
+   39,
+   90
+  ],
+  "dp_wyrm_wing_w": [
+   "dungeonfurn",
+   2,
+   738,
+   127,
+   98,
+   34,
+   79
+  ]
+ }
+}
