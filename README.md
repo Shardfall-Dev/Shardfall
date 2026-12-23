@@ -4,6 +4,13 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — New mages and new players' ghosts
+
+- **Attack spells do double damage to wild creatures** (`MG.VS_CREATURE`, `src/magery.js`). Players, townsfolk, guards, pets and summons take the same as before; Earthshaker is never doubled.
+- A new mage starts with 30 of each reagent.
+- **A new player's ghost is never carried across water:** it goes to a healer or shrine it can walk back from (`shared/greenhand.js`).
+- Tests: `tests/server/unit/magic.test.ts`, `tests/server/ghost-shrine.test.ts`, `tests/greenhand.test.js`.
+
 ## vNEXT — Rare finds and robbed carts are on
 
 - **Rare finds:** creatures, deep chests and dug treasure can now hold a rare, very rare or ultra rare find: house decorations, clothes in colours no dyer has, and named cloaks. They are for show only, with no stats, and no merchant buys them. About one rare in 3 hours of fighting, one very rare in 35 and one ultra in 700 (`SF.RARES.DROPS`, `docs/design/RARE_DROPS_PLAN.md` §11). They replace the old rare rolls, online and offline; rares already owned stay as they are.
@@ -36,7 +43,9 @@ From Codex's gameplay QA of v0.328 (2026-12-23), offline and online alike.
 - **A Safe Place for Gold** counts coins going into the bank and nothing else: goods, worn pieces, bank notes and refused deposits do not. A quest that already counted its deposit keeps it.
 - Its words name the buttons the bank shows: Take, Take all or Withdraw.
 - Server tests wait for the server's own answer to an item, counter or trade command instead of sleeping (`answered`, `offerSettled` in `tests/server/helpers.ts`).
-- Tests: `tests/server/unit/quests.test.ts`, `tests/abeerdoom-smoke/starter_integrity.py`.
+- Offline, the game no longer stops for a second or more when the first long journey sets out: the travel graph is built a little per frame (`navWarm`, `src/living.js`) and comes out identical.
+- Offline, talking to Brega or Lark away from their post after hours answers when the shop opens instead of doing nothing. Two felled logs are "logs".
+- Tests: `tests/server/unit/quests.test.ts`, `tests/abeerdoom-smoke/starter_integrity.py`, `tests/world-smoke/mynoc_people.py`, `tests/world-smoke/phase2.py`. Full report: `docs/qa/2026-12-23-codex-qa-fixes.md`.
 
 ## vNEXT — A waiting line when the realm is full
 
