@@ -93,15 +93,16 @@ export class NpcHold {
         return;
       }
       this.stats.refused++; this.host.log('an NPC\'s move of an item was refused', { realm: realmId, move: p.k, npc: p.move.npc, body: p.r.id, items: p.k === 'take' ? [p.it.sid] : p.items.map(x => x.sid), why: a.why });
-      if (p.k === 'take') this.undoTake(p, a.why); else this.undoDrop(p);
+      if (p.k === 'take') this.undoTake(p, a.why, moves); else this.undoDrop(p);
     });
   }
-  /* the take did not happen: back where it lay, out of the NPC's hands or off the body it died on since. An item the database
+  /* the take did not happen: back where it lay, out of the NPC's hands or off the body it died on since
+     (that drop may be answered in the same batch, or still wait). An item the database
      already holds elsewhere is not laid down a second time */
-  private undoTake(p: Pending & { k: 'take' }, why: string) {
+  private undoTake(p: Pending & { k: 'take' }, why: string, batch: readonly Pending[]) {
     const m = this.of(p.realmId), mine = m.get(p.move.npc), left = mine && mine.filter(x => x !== p.it);
     if (left && left.length) m.set(p.move.npc, left); else if (left) m.delete(p.move.npc);
-    for (const q of this.waiting(p.realmId)) if (q.k === 'drop' && q.items.includes(p.it)) this.offBody(q, [p.it]);
+    for (const q of [...batch, ...this.waiting(p.realmId)]) if (q.k === 'drop' && q.items.includes(p.it)) this.offBody(q, [p.it]);
     if (why === 'the item is held twice') return;
     if (this.host.lying(p.r)) { p.r.cont.items.push(p.it); this.host.changed(p.r); } else this.host.lost(p.r, p.it);
   }
