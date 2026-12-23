@@ -16,7 +16,7 @@ import pg = require('pg');
 import COL = require('../../shared/collision');
 import { loadTerrain } from '../../server/src/world/terrain';
 import { loadEconomy } from '../../server/src/world/economy';
-import { ADMIN_DB, startServer, creation, WsClient, Client, sleep, type TestServer } from './helpers';
+import { ADMIN_DB, startServer, creation, WsClient, Client, sleep, type TestServer, answered } from './helpers';
 
 const ROOT = path.join(__dirname, '..', '..'); const T = loadTerrain(ROOT); const ECO = loadEconomy(ROOT, T.hash);
 const REALM = 'anniabreen', RT = '/api/realms/anniabreen/characters';
@@ -46,7 +46,7 @@ async function join(srv: TestServer, c: Client, id: string) {
   const a = srv.app.world.actors.get(id)!; a.gh = { s: 0, end: 'veteran' };   // full loot: a Greenhand neither harms, nor loots a fresh body, nor loses its belongings
   return w!;
 }
-async function cmd(w: WsClient, p: any) { const id = w.send('item', p); await sleep(250); const r = w.msgs.find(m => m.id === id && m.type === 'combat' && m.p.k === 'refused'); return r ? r.p.reason : null; }
+const cmd = (w: WsClient, p: any) => answered(w, 'item', p);
 async function units(db: pg.Pool, id: string, def: string) { return Number((await db.query(`select coalesce(sum(qty), 0) as n from game.items where character_id = $1 and item_def = $2`, [id, def])).rows[0].n); }
 async function row(db: pg.Pool, id: string) { return (await db.query('select ghost, law from game.characters where id = $1', [id])).rows[0]; }
 async function held(db: pg.Pool, id: string): Promise<string[]> { return (await db.query('select id::text from game.items where character_id = $1', [id])).rows.map((r: any) => r.id); }
@@ -140,7 +140,7 @@ test('a looter whose take could not be written, then kill -9: the item is back o
   const mine0 = (await held(s.db, D.ch.id)).sort();
   await s.db.query(`insert into public.sf_fail (tbl, id) values ('items', $1)`, [D.ch.id]);
   const it = body!.cont.items[0], sid = it.sid;
-  assert.equal(await cmd(wD, { op: 'take', from: body!.nid, item: sid }), null, 'taken in memory');
+  assert.match(await cmd(wD, { op: 'take', from: body!.nid, item: sid }) || "", /^unsaved: /, "told at once that it is not saved yet: taken in memory only");
   await settle(s); await s.app.living!.save(); await settle(s);   // a world save meanwhile writes the take in transit on the ground
   crash(s); wD.close();
 
