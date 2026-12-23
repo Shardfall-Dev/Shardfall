@@ -188,7 +188,7 @@ Asmax's "Anniabreen Online — Marketing Masterplan" brief (project thread "Buil
   release promises. The game itself is the main marketing asset.
 - Reels (owner, 2026-12-23, `marketing/REELS_PROMPT.md`): one human story each, hook first, painted opening plus real gameplay.
   The painted openings may be animated with AI; they stay plainly painted, are never presented as gameplay, and carry the
-  platform's AI label.
+  platform's AI label. Captions and descriptions carry no web address on any platform ("Link in bio"); the end card keeps it.
 - GM tools may stage scenes, but staged footage is never presented as a real player encounter.
 - Show variety: characters, armour types, material colours, weapons, cities, forests, dungeons, boats; avoid repetitive
   footage and heavy camera effects.

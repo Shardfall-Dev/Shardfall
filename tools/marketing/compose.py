@@ -8,7 +8,7 @@ Rules (marketing/VIDEO_PRODUCTION.md): real frames only; straight cuts or short 
 burned into 9:16 and 1:1 (and 16:9 unless the episode says "burn16x9": false), an .srt for YouTube; music is our own cue, ducked under the
 voice; the engine's own sound effects mixed low; loudness about -14 LUFS."""
 import json, os, sys, subprocess, shutil, textwrap, datetime
-from PIL import Image, ImageDraw, ImageFont, ImageFilter
+from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageEnhance
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
 a = sys.argv[1:]
@@ -19,6 +19,7 @@ ep = json.load(open(a[0])); WORK = os.path.abspath(a[1]); OUT = os.path.abspath(
 FPS = ep.get('fps', 30)
 os.makedirs(OUT, exist_ok=True); TMP = os.path.join(WORK, 'compose'); os.makedirs(TMP, exist_ok=True)
 SIZE = {'land': (1920, 1080), 'vert': (1080, 1920), 'square': (1080, 1080)}
+SAFE = (110, 220, 810, 1250)   # x, y, w, h inside the 1080x1920 frame: clear of TikTok / Reels / Shorts buttons and caption (about 220 px top, 450 px bottom, 160 px right; the sides are cropped on tall phones)
 SRC = {'land': 'land', 'vert': 'vert', 'square': 'land'}   # the square cut is the centre of the 16:9 take (1080 of 1920 wide, no scaling)
 NIGHT, PARCH, GOLD, GOLDT = (20, 16, 12), (239, 227, 196), (201, 162, 74), (233, 207, 134)
 SERIES = {'world': ('The World of Anniabreen', GOLD), 'death': ('Death Has Consequences', (150, 44, 44)), 'craft': ('Masters of Craft', (92, 140, 88)),
@@ -63,8 +64,8 @@ def wrap(text, f, maxw, d):
 def subtitle_png(text, asp, path):
   W, H = SIZE[asp]; im = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
   size = {'land': 46, 'vert': 58, 'square': 50}[asp]; f = font(GARA, size)
-  lines = wrap(text, f, W * (0.78 if asp != 'vert' else 0.86), d)[:3]
-  lh = int(size * 1.22); y0 = {'land': H - 90 - lh * len(lines), 'vert': int(H * 0.70), 'square': H - 80 - lh * len(lines)}[asp]
+  lines = wrap(text, f, W * 0.78 if asp != 'vert' else SAFE[2] - 40, d)[:3]
+  lh = int(size * 1.22); y0 = {'land': H - 90 - lh * len(lines), 'vert': SAFE[1] + SAFE[3] - 24 - lh * len(lines), 'square': H - 80 - lh * len(lines)}[asp]
   for i, ln in enumerate(lines):
     tw = d.textlength(ln, font=f); x = (W - tw) / 2; y = y0 + i * lh
     d.rectangle([x - 16, y - 4, x + tw + 16, y + lh - 2], fill=(20, 16, 12, 150))
@@ -75,22 +76,23 @@ def hook_png(asp, path):   # the series label and the episode's title, over the 
   W, H = SIZE[asp]; im = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
   name, col = SERIES.get(ep['series'], (ep['series'], GOLD))
   fs = {'land': 30, 'vert': 40, 'square': 32}[asp]; ft = {'land': 62, 'vert': 76, 'square': 62}[asp]
-  y = {'land': 60, 'vert': int(H * 0.11), 'square': 60}[asp]
+  y = {'land': 60, 'vert': SAFE[1] + 70, 'square': 60}[asp]
   band = Image.new('RGBA', (W, int(ft * 3.3)), (20, 16, 12, 0)); bd = ImageDraw.Draw(band)
   for i in range(band.height): bd.line([(0, i), (W, i)], fill=(20, 16, 12, int(150 * (1 - i / band.height))))
   im.alpha_composite(band, (0, max(0, y - 40)))
   outlined(d, (W / 2, y), name.upper(), font(CINZEL, fs), col, anchor='mt')
-  tl = wrap(ep['hook'], font(CINZEL, ft), W * 0.88, d)
+  HW = W * 0.88 if asp != 'vert' else SAFE[2] - 30
+  tl = wrap(ep['hook'], font(CINZEL, ft), HW, d)
   while len(tl) > 2 and ft > 40:   # shrink a long hook until it fits on two lines, never cut it
-    ft -= 4; tl = wrap(ep['hook'], font(CINZEL, ft), W * 0.88, d)
+    ft -= 4; tl = wrap(ep['hook'], font(CINZEL, ft), HW, d)
   for i, ln in enumerate(tl[:3]): outlined(d, (W / 2, y + fs + 18 + i * int(ft * 1.15)), ln, font(CINZEL, ft), GOLDT, sw=4, anchor='mt')
   im.save(path)
 
 def staged_png(asp, path):
   W, H = SIZE[asp]; im = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
   f = font(GARA, {'land': 28, 'vert': 34, 'square': 28}[asp]); t = 'Staged in-game scene'
-  tw = d.textlength(t, font=f); x = W - tw - 34; y = {'land': 28, 'vert': int(H * 0.055), 'square': 28}[asp]
-  if asp == 'vert': x = (W - tw) / 2
+  tw = d.textlength(t, font=f); x = W - tw - 34; y = {'land': 28, 'vert': SAFE[1] + 8, 'square': 28}[asp]
+  if asp == 'vert': x = SAFE[0] + (SAFE[2] - tw) / 2
   d.rectangle([x - 12, y - 6, x + tw + 12, y + f.size + 8], fill=(20, 16, 12, 150)); outlined(d, (x, y), t, f, PARCH, sw=2)
   im.save(path)
 
@@ -98,7 +100,7 @@ def mark_png(asp, path):
   W, H = SIZE[asp]; im = Image.new('RGBA', (W, H), (0, 0, 0, 0))
   m = Image.open(os.path.join(ROOT, 'site/src/img/logo-mark-180.png')).convert('RGBA'); s = int(W * 0.075); m = m.resize((s, s), Image.LANCZOS)
   m.putalpha(m.getchannel('A').point(lambda v: int(v * 0.6)))
-  pos = (W - s - 28, H - s - 28) if asp != 'vert' else (W - s - 36, int(H * 0.80) - s)
+  pos = (W - s - 28, H - s - 28) if asp != 'vert' else (SAFE[0] + SAFE[2] - s - 12, SAFE[1] + 8)
   im.alpha_composite(m, pos); im.save(path)
 
 def endcard_png(asp, path):
@@ -171,7 +173,11 @@ def render(asp, wav):
   for i, x in enumerate(tl):
     d = os.path.join(WORK, src, x['s']['id'])
     inputs += ['-framerate', str(FPS), '-i', os.path.join(d, 'frame_%05d.jpg')]
-    parts.append(f"[{i}:v]{crop}scale={W}:{H}:flags=lanczos,setsar=1,fps={FPS},trim=duration={x['dur']},setpts=PTS-STARTPTS,format=yuv420p,settb=1/{FPS}[s{i}]")
+    if asp == 'vert' and ep.get('safeZone', True):   # tall take sits inside the platform safe rectangle over a blurred copy of itself: nothing is cut at the frame edge or hidden under the buttons
+      sx, sy, sw, sh = SAFE
+      parts.append(f"[{i}:v]split[bg{i}][fg{i}];[bg{i}]scale={W}:{H}:force_original_aspect_ratio=increase:flags=bilinear,crop={W}:{H},gblur=sigma=28,eq=brightness=-0.28[b{i}];[fg{i}]scale={sw}:{sh}:force_original_aspect_ratio=decrease:flags=lanczos[f{i}];[b{i}][f{i}]overlay=x={sx}+({sw}-w)/2:y={sy}+({sh}-h)/2,setsar=1,fps={FPS},trim=duration={x['dur']},setpts=PTS-STARTPTS,format=yuv420p,settb=1/{FPS}[s{i}]")
+    else:
+      parts.append(f"[{i}:v]{crop}scale={W}:{H}:flags=lanczos,setsar=1,fps={FPS},trim=duration={x['dur']},setpts=PTS-STARTPTS,format=yuv420p,settb=1/{FPS}[s{i}]")
   ec = os.path.join(pre, 'end.png'); endcard_png(asp, ec); k = len(tl)
   inputs += ['-loop', '1', '-framerate', str(FPS), '-t', str(END + endxf), '-i', ec]
   parts.append(f"[{k}:v]scale={W}:{H},setsar=1,fps={FPS},format=yuv420p,settb=1/{FPS}[s{k}]")
@@ -215,13 +221,17 @@ def thumb(asp, outname, size):
   d = os.path.join(WORK, src, sid); frames = sorted(f for f in os.listdir(d) if f.endswith('.jpg'))
   fr = frames[min(len(frames) - 1, int(th.get('t', 1.0) * FPS))]; im = Image.open(os.path.join(d, fr)).convert('RGB')
   if asp == 'square': im = im.crop((420, 0, 1500, 1080))
+  if asp == 'vert' and ep.get('safeZone', True):
+    sx, sy, sw, sh = SAFE; bg = im.resize(size, Image.BILINEAR).filter(ImageFilter.GaussianBlur(28)); bg = ImageEnhance.Brightness(bg).enhance(0.72)
+    k = min(sw / im.width, sh / im.height); fg = im.resize((int(im.width * k), int(im.height * k)), Image.LANCZOS)
+    bg.paste(fg, (sx + (sw - fg.width) // 2, sy + (sh - fg.height) // 2)); im = bg
   im = im.resize(size, Image.LANCZOS); W, H = size; dr = ImageDraw.Draw(im, 'RGBA')
   for i in range(int(H * 0.42)): dr.line([(0, H - 1 - i), (W, H - 1 - i)], fill=(20, 16, 12, int(215 * (1 - i / (H * 0.42)))))
   txt = th.get('text', ep['hook']); fsz = int(W * (0.075 if W > H else 0.095)); f = font(CINZEL, fsz)
-  tl2 = wrap(txt.upper(), f, W * 0.9, dr)[:3]; y = H - int(H * 0.06) - len(tl2) * int(fsz * 1.12)
+  tl2 = wrap(txt.upper(), f, W * 0.9 if asp != 'vert' else SAFE[2] - 20, dr)[:3]; y = (H - int(H * 0.06) if asp != 'vert' else SAFE[1] + SAFE[3] - 30) - len(tl2) * int(fsz * 1.12)
   for i, ln in enumerate(tl2): outlined(dr, (W / 2, y + i * int(fsz * 1.12)), ln, f, GOLDT, sw=max(3, fsz // 18), anchor='mt')
   m = Image.open(os.path.join(ROOT, 'site/src/img/logo-mark-180.png')).convert('RGBA'); s = int(min(W, H) * 0.13); m = m.resize((s, s), Image.LANCZOS)
-  im.paste(m, (int(W * 0.03), int(H * 0.04)), m)
+  im.paste(m, (int(W * 0.03), int(H * 0.04)) if asp != 'vert' else (SAFE[0] + 12, SAFE[1] + 12), m)
   p = os.path.join(OUT, outname); im.save(p, quality=90); return p
 
 def approval(files):

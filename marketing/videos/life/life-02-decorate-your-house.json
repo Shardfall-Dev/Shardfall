@@ -1,0 +1,311 @@
+{
+ "slug": "life-02-decorate-your-house",
+ "series": "life",
+ "pillar": "Player housing",
+ "phase": "a",
+ "title": "Decorate your house: the decorator bar, Anniabreen Online",
+ "hook": "Make it yours.",
+ "fps": 30,
+ "seed": 7,
+ "landView": {
+  "w": 1280,
+  "h": 720,
+  "dsf": 1.5
+ },
+ "truth": [
+  "F7"
+ ],
+ "music": {
+  "cue": "s2-town-day",
+  "start": 0,
+  "gain": 0.5
+ },
+ "voice": {
+  "name": "am_michael",
+  "speed": 0.93
+ },
+ "lines": [
+  {
+   "at": 0.4,
+   "text": "Every house in Anniabreen is yours to arrange."
+  },
+  {
+   "at": 3.2,
+   "text": "Open the decorator. Pick anything you have locked down."
+  },
+  {
+   "at": 7.5,
+   "text": "Nudge it into place. Raise it onto the table."
+  },
+  {
+   "at": 12.5,
+   "text": "A rare fruit basket beside it. Stack things by eye."
+  },
+  {
+   "at": 16.0,
+   "text": "Your house. Your rares. Your look."
+  }
+ ],
+ "shots": [
+  {
+   "id": "decorate",
+   "from": "house-furnished",
+   "loadout": "noble",
+   "hero": {
+    "template": "swordsman"
+   },
+   "at": [
+    700,
+    830
+   ],
+   "hour": 11,
+   "zoom": 1.3,
+   "vzoom": 1.3,
+   "hud": true,
+   "staged": "A deed, the furniture and the small things were granted in a test build; the house was raised by the game's own housing code, then arranged with the decorator bar.",
+   "pieces": [
+    [
+     "fn_rug_red",
+     2.5,
+     3.2,
+     0
+    ],
+    [
+     "fn_table",
+     2.6,
+     2.2,
+     0
+    ],
+    [
+     "fn_stool",
+     3.4,
+     2.4,
+     0
+    ],
+    [
+     "fn_bookcase",
+     4.4,
+     1.0,
+     1
+    ],
+    [
+     "fn_chest",
+     0.8,
+     1.0,
+     0
+    ],
+    [
+     "fn_bed",
+     1.5,
+     4.6,
+     1
+    ],
+    [
+     "fn_candelabra",
+     4.3,
+     4.2,
+     0
+    ],
+    [
+     "fn_barrels",
+     0.8,
+     5.2,
+     0
+    ],
+    [
+     "dagger",
+     2.0,
+     3.4,
+     0
+    ],
+    [
+     "rare_fruit_basket",
+     2.6,
+     3.6,
+     0
+    ],
+    [
+     "candle",
+     3.0,
+     3.4,
+     0
+    ]
+   ],
+   "postFile": "house.js",
+   "post": [
+    "(()=>{const S=__SF,h=S.HO.list[0];S.P.x=h.x+3.2;S.P.y=h.y+4.6;S.closePanel();S.decTick&&S.decTick()})()",
+    "(()=>{const st=document.createElement('style');st.textContent='#abar{display:none !important}';document.head.appendChild(st)})()"
+   ],
+   "after": 30,
+   "seconds": 18.9,
+   "beats": [
+    {
+     "at": 2.6,
+     "click": "#hdopen@0"
+    },
+    {
+     "at": 4.4,
+     "js": "(()=>{const S=__SF,h=S.HO.list[0],i=h.things.findIndex(t=>t.it.id==='dagger');S.DEC.sel=i;S.decTick();S.render()})()"
+    },
+    {
+     "at": 5.0,
+     "click": "[data-dec=\"xp\"]@0"
+    },
+    {
+     "at": 5.32,
+     "click": "[data-dec=\"xp\"]@0"
+    },
+    {
+     "at": 5.64,
+     "click": "[data-dec=\"xp\"]@0"
+    },
+    {
+     "at": 5.96,
+     "click": "[data-dec=\"xp\"]@0"
+    },
+    {
+     "at": 6.28,
+     "click": "[data-dec=\"ym\"]@0"
+    },
+    {
+     "at": 6.6,
+     "click": "[data-dec=\"ym\"]@0"
+    },
+    {
+     "at": 6.92,
+     "click": "[data-dec=\"ym\"]@0"
+    },
+    {
+     "at": 7.24,
+     "click": "[data-dec=\"ym\"]@0"
+    },
+    {
+     "at": 7.56,
+     "click": "[data-dec=\"up\"]@0"
+    },
+    {
+     "at": 7.84,
+     "click": "[data-dec=\"up\"]@0"
+    },
+    {
+     "at": 8.12,
+     "click": "[data-dec=\"up\"]@0"
+    },
+    {
+     "at": 8.4,
+     "click": "[data-dec=\"up\"]@0"
+    },
+    {
+     "at": 8.68,
+     "click": "[data-dec=\"up\"]@0"
+    },
+    {
+     "at": 8.96,
+     "click": "[data-dec=\"up\"]@0"
+    },
+    {
+     "at": 9.24,
+     "click": "[data-dec=\"up\"]@0"
+    },
+    {
+     "at": 9.52,
+     "click": "[data-dec=\"up\"]@0"
+    },
+    {
+     "at": 10.3,
+     "js": "(()=>{const S=__SF,h=S.HO.list[0],i=h.things.findIndex(t=>t.it.id==='rare_fruit_basket');S.DEC.sel=i;S.decTick();S.render()})()"
+    },
+    {
+     "at": 10.9,
+     "click": "[data-dec=\"ym\"]@0"
+    },
+    {
+     "at": 11.22,
+     "click": "[data-dec=\"ym\"]@0"
+    },
+    {
+     "at": 11.54,
+     "click": "[data-dec=\"ym\"]@0"
+    },
+    {
+     "at": 11.86,
+     "click": "[data-dec=\"ym\"]@0"
+    },
+    {
+     "at": 12.18,
+     "click": "[data-dec=\"xm\"]@0"
+    },
+    {
+     "at": 12.5,
+     "click": "[data-dec=\"xm\"]@0"
+    },
+    {
+     "at": 12.82,
+     "click": "[data-dec=\"up\"]@0"
+    },
+    {
+     "at": 13.1,
+     "click": "[data-dec=\"up\"]@0"
+    },
+    {
+     "at": 13.38,
+     "click": "[data-dec=\"up\"]@0"
+    },
+    {
+     "at": 13.66,
+     "click": "[data-dec=\"up\"]@0"
+    },
+    {
+     "at": 13.94,
+     "click": "[data-dec=\"up\"]@0"
+    },
+    {
+     "at": 14.22,
+     "click": "[data-dec=\"up\"]@0"
+    },
+    {
+     "at": 14.5,
+     "click": "[data-dec=\"up\"]@0"
+    },
+    {
+     "at": 14.78,
+     "click": "[data-dec=\"up\"]@0"
+    },
+    {
+     "at": 15.66,
+     "click": "[data-dec=\"done\"]@0"
+    }
+   ]
+  }
+ ],
+ "thumb": {
+  "shot": "decorate",
+  "t": 14,
+  "text": "Make it yours"
+ },
+ "end": {
+  "line": "Coming soon™",
+  "sub": "Visit anniabreen.com",
+  "seconds": 3
+ },
+ "copy": {
+  "youtube_title": "Decorate your house: nudge, raise and stack anything | Anniabreen Online",
+  "short_title": "Make it yours. #AnniabreenOnline",
+  "description": "Player housing in Anniabreen Online: a small decorator bar lets you nudge, raise, turn and stack everything you have locked down, a rare fruit basket onto the table included. Anniabreen Online is a classic isometric sandbox MMORPG in your browser.",
+  "caption": "Make it yours. 🏠 Nudge, raise and stack everything in your house with the decorator bar. Anniabreen Online, a classic isometric sandbox MMORPG in your browser. Coming soon™. Visit anniabreen.com",
+  "post": "Make it yours: decorating a player house in Anniabreen Online. Coming soon™. Visit anniabreen.com",
+  "hashtags": [
+   "#AnniabreenOnline",
+   "#MMORPG",
+   "#housing",
+   "#sandbox",
+   "#indiegame"
+  ]
+ },
+ "vertView": {
+  "w": 720,
+  "h": 1112,
+  "dsf": 1.125,
+  "out": "810x1250"
+ }
+}
