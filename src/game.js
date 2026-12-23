@@ -4153,7 +4153,7 @@ function skillsPanel() {
       const s = P.skills[k], D = SF.SKILL[k], lk = s.lock === 'raise' ? '▲' : s.lock === 'hold' ? '■' : '▼', v = SKUI.real ? s.v / 10 : sv(k), ab = SKILL_ABIL[k];
       const badge = D.state === 'pending' ? ' <span class="badge pend">pending</span>' : D.state === 'partial' ? ' <span class="badge part">partial</span>' : '';
       const req = SF.SK.REQUIRES[k] && !SF.SK.meetsReq(P, k) ? ` <span class="badge req">needs ${esc(SF.SK.reqText(k))}</span>` : '';
-      h += `<div class="row ${D.live ? '' : 'na'}" title="${esc(D.help)}"><span class="nm">${n}${badge}${req}<br><span class="note">${esc(D.help)}</span></span><span class="v">${v.toFixed(1)}</span>${P.skillPool > 0 && s.v < SF.SKILL_MAX ? btn('pool', '+1.0', { k }) : ''}${D.live && ab && (ABIL[ab] || ['hide', 'track', 'meditate'].includes(ab)) ? btn('skuse', 'Use', { k }) : ''}${btn('lock', lk, { k })}</div>`;
+      h += `<div class="row ${D.live ? '' : 'na'}" title="${esc(D.help)}">${D.live && typeof tuSquare === 'function' ? tuSquare(k) : ''}<span class="nm">${n}${badge}${req}<br><span class="note">${esc(D.help)}</span></span><span class="v">${v.toFixed(1)}</span>${P.skillPool > 0 && s.v < SF.SKILL_MAX ? btn('pool', '+1.0', { k }) : ''}${D.live && ab && (ABIL[ab] || ['hide', 'track', 'meditate'].includes(ab)) ? btn('skuse', 'Use', { k }) : ''}${btn('lock', lk, { k })}</div>`;
     }
   }
   h += '<div class="sec">Recent skill checks</div>' + (SKLOG.slice(-14).reverse().map(l => `<div class="note">${SF.SKILL[l.k].n}: ${esc(l.r)}</div>`).join('') || '<p class="note">None yet.</p>');

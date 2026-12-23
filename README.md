@@ -44,6 +44,12 @@ Code `src/dungeonmood.js`, notes `docs/art/DUNGEON_MOOD.md`, test `tests/world-s
 - Drawing only: no damage, timing, range, sound or server message changed. Cinderball, Forked Lightning and the heal keep their approved looks. No Ludo credits.
 - Code `src/spellfx.js`, art `tools/pixelfx/own/spells.js` (five new sheets, two of them decoded only when first cast). `node tools/spellfx/gallery.js` films every spell at the same moments and `tools/spellfx/sheet.py` lays two builds side by side. List of what was weak or alike: `docs/art/EFFECTS_AUDIT.md` "Spells, one by one".
 
+## vNEXT — Drag to the toolbars
+
+Skills now have a square in the Skills window. Drag a square, a spell, a pet order or a backpack item onto any slot of any bar, with the
+mouse or a finger (hold rows and spells until Add to bar opens, then move). While you carry something the bars come in front of the open
+window, which turns see-through. Tapping, long press and Add to bar work as before. Code `src/touchui.js`, test `tests/keys-smoke/dragbar.py`.
+
 ## vNEXT — Ships and harbours
 
 Ships are painted (a red strake, striped sails, pennants) and no longer have their hulls cut off flat; they sit on the water with a shadow and foam, throw a bow wave and leave a wake, and show a stern lantern at night. Piers have lantern posts, rope coils, crab pots, nets, tied-up rowing boats and gulls. Pictures only: sailing, boarding and walking are the same.
