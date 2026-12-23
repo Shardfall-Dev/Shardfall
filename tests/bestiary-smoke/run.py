@@ -31,6 +31,9 @@ def check(name, ok, detail=''):
 
 # --- sheet geometry, straight from the packs (v1.0.0 from its ZIP, v1.1.0 from assets/bestiary/v1.1.0/) ---
 def sheet_bytes(pack, atlas):
+  for q, mm in zip(PACKS, mans):   # a later pack's cleaned copy stands in for the original sheet
+    for o in mm.get('overrides', []):
+      if o['id'] + '.png' == atlas: return open(os.path.join(root, os.path.dirname(q), o['atlas']), 'rb').read()
   if pack == 0:
     with zipfile.ZipFile(os.path.join(root, 'assets/bestiary/Shardfall_Bestiary_v1.0.0.zip')) as z: return z.read('assets/bestiary/v1/' + atlas)
   return open(os.path.join(root, 'assets/bestiary/v1.1.0', atlas), 'rb').read()

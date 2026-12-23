@@ -154,6 +154,13 @@ def main(argv):
                 mask[id] = 'data:image/png;base64,' + base64.b64encode(mb).decode()
                 r = mask_ref(b, mb)
                 if r is not None: mref[id] = r
+    for pk in packs:
+        for o in pk.man.get('overrides', []):   # a cleaned copy of an earlier pack's sheet (tools/art-pipeline/defringe.py)
+            if o['id'] not in src: bad.append(f'{pk.name}: override for unknown creature "{o["id"]}"'); continue
+            try: b = pk.read(o['atlas'])
+            except (KeyError, FileNotFoundError): bad.append(f'{pk.name}: {o["id"]}: atlas {o["atlas"]} missing'); continue
+            if png_info(b)[:2] != png_info(base64.b64decode(src[o['id']].split(',')[1]))[:2]: bad.append(f'{pk.name}: {o["id"]}: cleaned sheet differs in size'); continue
+            src[o['id']] = 'data:image/png;base64,' + base64.b64encode(b).decode()
     if bad:
         raise SystemExit('bestiary pack rejected:\n  ' + '\n  '.join(bad))
     versions = [p.man['version'] for p in packs]

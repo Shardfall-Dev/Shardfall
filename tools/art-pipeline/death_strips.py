@@ -21,6 +21,8 @@ DUR = [80, 90, 90, 100, 100, 110, 120, 120]
 def old_sheet(cid):
     loose = os.path.join(ROOT, 'assets/bestiary/v1.1.0', cid + '.png')
     if os.path.exists(loose): return Image.open(loose).convert('RGBA')
+    clean = os.path.join(ROOT, 'assets/bestiary/v1.4.0', cid + '.clean.png')            # defringe.py's copy
+    if os.path.exists(clean): return Image.open(clean).convert('RGBA')
     with zipfile.ZipFile(os.path.join(ROOT, 'assets/bestiary/Shardfall_Bestiary_v1.0.0.zip')) as z:
         return Image.open(io.BytesIO(z.read('assets/bestiary/v1/%s.png' % cid))).convert('RGBA')
 

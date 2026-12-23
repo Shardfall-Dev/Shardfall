@@ -729,5 +729,19 @@
     120
    ]
   }
+ ],
+ "overrides": [
+  {
+   "id": "slime",
+   "atlas": "slime.clean.png"
+  },
+  {
+   "id": "earth_elemental",
+   "atlas": "earth_elemental.clean.png"
+  },
+  {
+   "id": "gargoyle",
+   "atlas": "gargoyle.clean.png"
+  }
  ]
 }
