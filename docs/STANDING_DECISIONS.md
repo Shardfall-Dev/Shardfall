@@ -390,3 +390,8 @@ only: the cart scene (`ROAD_AFTERMATH`), hurt travellers (`ROAD_RESCUE`), NPC cu
 
 Asked whether an outlaw may ever sell an item it took from a player, the owner answered: "No outlaws not selling items". The outlaw
 carries it until it dies, and then it lies on its body (`docs/server/NPC_CUSTODY.md`, behind `NPC_CUSTODY`, off by default).
+
+## New ground and building textures (owner, 2026-12-23)
+
+Shown today's look beside four sources (Poly Haven, ambientCG, Material Maker, tgen), the owner picked the mix: Poly Haven grass, dirt,
+cobbles and slate roofs, ambientCG granite walls, our own Material Maker stone floor (`docs/art/ENVKIT_TEXTURES_V2.md`).

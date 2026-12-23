@@ -3200,6 +3200,9 @@ def off(fn, ox=0.0, oy=0.0):
 
 def kit_mining_v1():
     for n in ('granite', 'slate', 'limewash', 'oak'): TEXTURES[n] = os.path.join(TEXDIR, 'mining-v1', 'ludo', f'tex_{n}.webp')
+    for n in ('granite', 'slate'):   # textures v2 (tools/envkit/textures_v2.py)
+        v2 = os.path.join(TEXDIR, 'textures-v2', f'tex_{n}.webp')
+        if os.path.exists(v2): TEXTURES[n] = v2
     K = {}
     for mat in ('granite', 'whitewash', 'darktimber'):
         for kind in ('plain', 'window', 'door'):
