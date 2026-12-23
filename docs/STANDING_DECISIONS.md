@@ -402,3 +402,8 @@ cobbles and slate roofs, ambientCG granite walls, our own Material Maker stone f
 plan for missing features still waits for the owner's word. On their look he said "Wait for ludo": the model comes from Ludo from 28
 December, at most 15 credits, and Blender on his PC does the movements. Wild dragons stay switched off (`DRAGONS`) until the real art is
 in. Rules, numbers and what is left: `docs/design/DRAGONS.md`.
+
+## Dungeon stone (owner, 2026-12-23: "Keep smashing new graphics")
+
+Each dungeon keeps its own floor, wall and stair art (kit `dungeon-v1`, `docs/art/DUNGEON_TEXTURES_V1.md`), made from the same free sources as
+the town textures. Floors stay dark and low in contrast so creatures, levers, chests and loot stand out. No Ludo credits.

@@ -4,6 +4,12 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Every dungeon gets its own stone
+
+- Each of the six dungeons has its own floor, walls and stairs: mossy wet slabs in the Sunken Bell, a worn chessboard and smooth blocks in Liar's Keep, broken mine rock in Hollowdeep, golden sandstone in the Gilt Maw, cold pale stone in Sorrowstone, near-black red-grey rock in Wyrmhold. Until now they shared one wall and one floor.
+- Stairs stand up as a flight or sink into the floor as an opening. Hollowdeep's pools have a bank. Walls cast a shadow at their foot.
+- Only the drawing changes: layouts, blocking, sight, saves and Reduced gore are as before. How it is made: `docs/art/DUNGEON_TEXTURES_V1.md`.
+
 ## vNEXT — New ground, floors, stone walls and slate roofs
 
 - Grass, dirt roads, cobbles, stone floors, granite walls and slate roofs have new textures (owner's pick, 2026-12-23): CC0 scans from Poly Haven and ambientCG and one floor of our own. Abeerdoom's town stone wears the same wall. Same sprites, sizes and colliders; the download grows by about 0.1 MB.

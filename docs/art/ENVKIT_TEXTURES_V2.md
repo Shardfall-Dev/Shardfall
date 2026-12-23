@@ -18,7 +18,7 @@ Poly Haven does not allow bulk scraping: fetch only the files in the table.
 `src/envkit.js` `kitFloorId` turns the repeated `floor_flagstone` tile into a 4×4-tile pattern, so slabs run on from tile to tile. `B.floor`
 stays `floor_flagstone` (footstep sounds read it), and the old tile is the fallback.
 
-Not touched: teal Saltmarsh roofs, saltstone, timber, limewash, the castle and the Royal Mausoleum, dungeon floors, the other ground materials.
+Not touched: teal Saltmarsh roofs, saltstone, timber, limewash, the castle and the Royal Mausoleum, dungeons (`DUNGEON_TEXTURES_V1.md`), the other ground materials.
 
 ## Rebuild
 
