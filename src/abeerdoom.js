@@ -654,6 +654,7 @@ function abTall(g, t, x, y) {
   return true;
 }
 function abWallTile(g, x, y) {
+  if (ROYAL.under.has(y * W + x)) return;   // inside a tower of the royal castle (src/royalcastle.js)
   { const w = (a, b) => tAt(a, b) === T.CW, m = (w(x, y - 1) ? 0 : 1) | (w(x + 1, y) ? 0 : 2) | (w(x, y + 1) ? 0 : 4) | (w(x - 1, y) ? 0 : 8);
     if (abSpr(g, 'cw_m' + m + '_v' + (hash(x, y) % 3 === 0 ? 1 : 0), x, y)) return; }   // the weathered stone set; the drawing below is the fallback
   const Hh = 96, p = block(g, x, y, Hh, ABC.stoneL, ABC.stone, ABC.stoneD), h = hash(x, y);

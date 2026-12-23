@@ -1680,6 +1680,7 @@ function genWorld() {
   genDragons();   // the dragons' lairs, only while they are on (src/dragons.js; spawners only, last of all)
   genAltars();   // SBX-10: the four blood altars' stones (src/altars.js; props only, nothing blocks, no tile changes, after everything else)
   homeFurnish();   // furnished homes and inns (src/homefurnish.js): pictures only, no colliders, no dice, after the stairs have taken their places
+  royalDress();   // the royal castle (src/royalcastle.js): pictures only
   scolBuild();   // O-01: the sight walls where they finally stand
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const t = map[y * W + x]; if (t === T.LP) LIGHTS.push({ x, y, r: 5 }); if (t === T.FG) LIGHTS.push({ x, y, r: 4 }); if (t === T.AK) LIGHTS.push({ x, y, r: 4 }); }
 }
@@ -3711,6 +3712,7 @@ function render() {
   }
   if (ENVOK && !inDun && !ST) waterDraw(ctx, camX, camY, vw, vh);   // moving surf over the still water (src/water.js)
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + 120) continue; if (inDun && (VOID[y * W + x] || levelAt(x, y) !== inDun)) continue; const t = tAt(x, y); if (TALL[t]) vis.push({ d: x + y + 1, x, y, t }); const k = y * W + x, pc = PIECES.get(k); if (pc) { const inF = ST && ST.foot.has(k); for (const p of pc) if (!inDun || p.dun) { if (ST && !p.up && (inF || storeyUnder(ST, p))) { if (p.stair === ST) vis.push({ d: ST.host.x + ST.host.y - 2.5, p }); continue; } vis.push({ d: p.d, p }); } } }   // underground: only a level's own props (p.dun), and nothing outside the level
+  if (!inDun && !ST) royalTall(vis, camX, camY, vw, vh);
   if (SHIPV && SHIPV.list.length && !inDun && !ST) shipsDraw(ctx, vis, camX, camY, vw, vh);
   WFX.frame(ctx, vis, { x: camX, y: camY, w: vw, h: vh, dun: !!inDun, st: !!ST });   // work, water and weather on the ground (src/worldfx.js)   // player ships (src/ships.js): hull and deck on the water, mast and tillerman among the actors
   if (ST) for (const k of ST.foot) if (!ST.hole || !ST.hole.has(k)) { const x = k % W, y = (k - x) / W; vis.push({ d: x + y - 2, fl: [x, y] }); }   // the upper floor, under everything on it

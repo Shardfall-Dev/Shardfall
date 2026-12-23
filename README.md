@@ -4,6 +4,11 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Lord Scottish's castle looks like a royal seat
+
+The castle of Abeerdoom now wears the crown's arms, a gold stag on royal blue. It has round towers with blue roofs, a gatehouse with a raised portcullis and banners, a paved way through the court with the royal seal, standards, braziers and stone stags, turrets and a porch on the Great Hall, and a throne room with a marble floor, a dais, the throne under its canopy, stained glass and banners. Pictures only: walking, doors and guards are as before. No Ludo credits.
+Code `src/royalcastle.js`, kit `assets/art/envkit/royal-v1`, notes `docs/art/ROYAL_KIT_V1.md`, test `tests/world-smoke/castle.py`; `?castle=old` shows the castle as before.
+
 ## vNEXT — Furnished shops, workshops, temples and castle rooms
 
 The furniture of the homes and inns goes on into every other room (owner, 2026-12-23: "Furniture amazing. Keep smashing new graphics."). Each room is furnished for its trade: banks have coin chests and coins on the counter, smiths workbenches and shields, healers and mages shelves of bottles, scribes and libraries books and lecterns, kitchens crocks, casks and crates. The Hall of Lanterns gets an altar, long pews and a carpet up the aisle; the throne hall a red carpet from the door to the throne, banners and laid tables; barracks new beds and weapon stands. The shops of Saltmarsh, Vespar, Brackenwold and Moonglen that stood empty are furnished too. Candle stands and hanging lights light the rooms at night. Pictures only, as before.
