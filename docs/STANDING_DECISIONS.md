@@ -372,3 +372,8 @@ Decision card "Send movement updates 10 times a second instead of 20 when the re
 players"**. With 100 or more connections, movement-only updates go out every second tick (`SEND_PACE.busyAt` in
 `server/src/realtime/gateway.ts`); fights, speech, enters and leaves, and replies still go at once; below 100 players every tick is
 sent as before. Do not lower the threshold or pace other messages without the owner.
+
+## Outlaws never sell what they stole (owner, 2026-12-23)
+
+Asked whether an outlaw may ever sell an item it took from a player, the owner answered: "No outlaws not selling items". The outlaw
+carries it until it dies, and then it lies on its body (`docs/server/NPC_CUSTODY.md`, behind `NPC_CUSTODY`, off by default).
