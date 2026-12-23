@@ -16,6 +16,9 @@ fails = []
 def check(c, msg, extra=None):
   print(('PASS ' if c else 'FAIL ') + msg + ('' if c or extra is None else '  ' + json.dumps(extra)[:700]))
   if not c: fails.append(msg)
+import subprocess   # practice creatures give no materials and the bank lesson counts gold only (Codex QA 2026-12-23)
+r = subprocess.run([sys.executable, os.path.join(here, 'starter_integrity.py'), f, chrome], capture_output=True, text=True); print(r.stdout.strip()); print(r.stderr[-1500:])
+if r.returncode != 0: fails.append('starter_integrity.py')
 def run(pg, body): return pg.evaluate('() => {' + WALK + body + '; return out; }')
 with sync_playwright() as p:
   b = p.chromium.launch(executable_path=chrome, args=['--no-sandbox'])

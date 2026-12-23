@@ -13,6 +13,7 @@ import { loadTerrain } from '../../../server/src/world/terrain';
 import { loadPopulation, worldClock, CLOCK_EPOCH_MS, type Creature } from '../../../server/src/world/creatures';
 import { loadEconomy } from '../../../server/src/world/economy';
 import { loadResources } from '../../../server/src/world/gather';
+import { packGround } from '../../../server/src/world/ground';
 import { Ledger } from '../../../server/src/world/ledger';
 import { questBook, unknownSteps, cleanQuests, inMine, isAnvil, isQuayFace, pickLoan, tongsLoan, questEvent, currentStep, questsAt, accept, claim } from '../../../server/src/world/quests';
 import { World, type Actor } from '../../../server/src/world/world';
@@ -173,6 +174,44 @@ test('A Blade for the Watch: Hale lends a sword; the yard rats rise for you on t
   assert.equal(p.pack().rows.length, [...p.creatures].filter(c => !c.pet && !c.practice).length);
 });
 
+/* Codex QA 2026-12-23: the drill comes back for as long as it is unfinished, so its bodies must give nothing at all: no hide by
+   carving, to the recruit or to anyone else, however the creature died, and not after a restart either */
+test('practice creatures give no materials: no carving by anyone, their own name on the body, wave after wave and through a restart', () => {
+  const { w, out, p, ledger } = world(); const ch = recruit(); const { a, k } = beside(w, 'Wren', 'Sergeant-at-arms Roderic Hale', ch); void k;
+  accept(SF, B, a.ch, 'BW1', 0); w.inventoryChanged(a, false);
+  const sw = a.ch.pack.items.find((i: any) => SF.ITEMS[i.id].wpn && i.id !== 'bow'); if (sw && !a.ch.equip.weapon) w.item('Wren', { op: 'equip', item: sw.sid });
+  const yard = B.D.practice.find(x => x.key === 'yard')!, spot = COL.nearestStand(T.world, yard.x + 3, yard.y, 4)!; a.s.x = spot.x; a.s.y = spot.y;
+  const other = join(w, 'Other', spot.x, spot.y + .5); other.ch.quests = {};
+  for (const who of [a, other]) { SF.addItem(who.ch.pack, SF.newItem('knife', 1)); w.inventoryChanged(who, false); who.war = true; }
+  (w as any).crng = () => .01; ledger.takeCharacter('Wren'); ledger.takeCharacter('Other');
+  const goods = (who: Actor) => ['hide', 'meat', 'bone', 'gold'].map(id => SF.count(who.ch.pack, id)), g0 = [goods(a), goods(other)];
+  const at = (who: Actor, r: any) => { who.s.x = r.s.x + .5; who.s.y = r.s.y; };
+  let bodies = 0;
+  for (let wave = 0; wave < 3; wave++) {
+    ticks(w, yard.every + 1.2); const rats = [...p.creatures].filter(c => c.practice && !c.dead); assert.equal(rats.length, 2, 'wave ' + wave);
+    /* one by another character's blade, one by a wound that bleeds out (no killer's hand at all) */
+    for (let i = 0; i < 400 && !rats[0].dead; i++) { other.armed = rats[0].nid; other.sw.ready = true; other.sw.t = -1e9; rats[0].s.x = other.s.x + .6; rats[0].s.y = other.s.y; w.step(); }
+    (w as any).creatureRemains(a.realmId, rats[1].type, rats[1].d, rats[1].s.x, rats[1].s.y, 0, 'bleeding', rats[1].practice); p.banish(rats[1]);
+    const lie = [...w.remains.values()].filter(r => r.mon === 'rat' && r.name === 'barracks rat remains'); assert.ok(lie.length > bodies, 'under the drill’s own name'); bodies = lie.length;
+    for (const r of lie) for (const who of [a, other]) {
+      assert.equal(r.cont.items.length, 0); at(who, r); w.step(); w.step();
+      assert.equal(w.item(who.characterId, { op: 'carve', from: r.nid }), 'Already carved.', who.characterId); assert.ok(!who.task);
+      assert.equal(!!w.remainsPayload(r).carved, true, 'the page offers no Carve button');
+    }
+  }
+  assert.equal(q(a, 'BW1').p[1] || 0, 0, 'no credit for another’s kills'); assert.deepEqual([goods(a), goods(other)], g0, 'nothing gained by either');
+  assert.ok(![...ledger.takeCharacter('Wren'), ...ledger.takeCharacter('Other')].some((e: any) => e.op === 'carve'), 'nothing journaled');
+  /* saved carved, so a restart opens nothing */
+  const rows = packGround(w, a.realmId, 1000).rows.filter((r: any) => r.n === 'barracks rat remains'); assert.ok(rows.length && rows.every((r: any) => r.sk === 1 && !r.it.length));
+  /* a practice rat is no pet for the taking either */
+  ticks(w, yard.every + 1.2); const live = [...p.creatures].find(c => c.practice && !c.dead)!; a.ch.skills.animaltaming = { v: 1000, lock: 'raise' }; at(a, live); live.target = 0; live.state = 'idle';
+  assert.match((w as any).tameStart(a, live.nid), /cannot be tamed/);
+  /* an ordinary rat is as before: its name, its loot rolled, and one hide for the first to carve it */
+  const d = DATA.species.rat, r = (w as any).creatureRemains(a.realmId, 'rat', d, spot.x, spot.y, 0, 'Wren', undefined, a); assert.equal(r.name, d.n + ' remains'); assert.ok(!r.carved);
+  at(a, r); a.war = false; w.step(); w.step(); const h0 = SF.count(a.ch.pack, 'hide'); assert.equal(w.item('Wren', { op: 'carve', from: r.nid }), null);
+  ticks(w, SF.GATHER_TIME.carve + .5); assert.equal(SF.count(a.ch.pack, 'hide'), h0 + 1, 'a real hide'); assert.equal(w.item('Wren', { op: 'carve', from: r.nid }), 'Already carved.'); void out;
+});
+
 test('a drill’s creatures go when their character leaves the world', () => {
   const { w, p } = world(); const ch = recruit(); const { a, k } = beside(w, 'Wren', 'Sergeant-at-arms Roderic Hale', ch);
   accept(SF, B, a.ch, 'BW1', 0); w.inventoryChanged(a, false);
@@ -267,6 +306,16 @@ test('the starter lessons: the bank, the counter, the bandage and a paid lesson 
   { const { a, k } = beside(w, 'Wren', 'Aldous Penwright'); const g0 = SF.count(a.ch.pack, 'gold');
     assert.equal(ask(w, a, k, 'BK1', 'accept'), null); assert.equal(SF.count(a.ch.pack, 'gold'), g0 + 20, 'twenty gold to start with');
     assert.match(ask(w, a, k, 'BK1', 'claim')!, /not finished/);
+    /* Codex QA 2026-12-23: only coins going into the box count: not goods, not a worn piece, not a bank note, not a refused deposit */
+    SF.addItem(a.ch.pack, SF.newItem('tongs', 1)); SF.addItem(a.ch.pack, SF.newItem('bank_note', 1, { value: 5 })); SF.addItem(a.ch.bank, SF.newItem('gold', 500)); w.inventoryChanged(a, false);
+    const own = (id: string) => a.ch.pack.items.find((i: any) => i.id === id), dep = () => q(a, 'BK1').p[0] || 0;
+    for (const id of ['tongs', 'bank_note']) { assert.equal(w.counter('Wren', { op: 'deposit', at: k.nid, item: own(id).sid }), null, id); assert.equal(dep(), 0, id + ' is not gold'); }
+    const worn = SF.EQ.SLOT_IDS.find((s2: string) => a.ch.equip[s2]); assert.ok(worn); assert.equal(w.counter('Wren', { op: 'depositworn', at: k.nid, slot: worn }), null); assert.equal(dep(), 0, 'a worn piece is not gold');
+    const tongs = a.ch.bank.items.find((i: any) => i.id === 'tongs'); assert.equal(w.counter('Wren', { op: 'withdraw', at: k.nid, item: tongs.sid }), null); assert.match(ask(w, a, k, 'BK1', 'claim')!, /not finished/, 'the reported run: tongs in, tongs out, no gold ever deposited');
+    const coins = own('gold'); a.ch.pack.items.splice(a.ch.pack.items.indexOf(coins), 1); assert.match(w.counter('Wren', { op: 'depositgold', at: k.nid })!, /no gold/); assert.match(w.counter('Wren', { op: 'deposit', at: k.nid, item: coins.sid })!, /not in your backpack/); assert.equal(dep(), 0, 'a refused deposit'); a.ch.pack.items.push(coins); w.inventoryChanged(a, false);
+    a.ch.bank.items.splice(a.ch.bank.items.findIndex((i: any) => i.id === 'gold'), 1);
+    assert.equal(w.counter('Wren', { op: 'deposit', at: k.nid, item: own('gold').sid }), null); assert.equal(dep(), 1, 'one stack of gold counts');
+    q(a, 'BK1').p = [0, 0]; const inBank = a.ch.bank.items.find((i: any) => i.id === 'gold'); assert.equal(w.counter('Wren', { op: 'withdraw', at: k.nid, item: inBank.sid, qty: 5 }), null); assert.equal(q(a, 'BK1').p[1], 1, 'part of a stack is a withdrawal'); q(a, 'BK1').p = [0, 0];
     assert.equal(w.counter('Wren', { op: 'depositgold', at: k.nid }), null); assert.equal(q(a, 'BK1').p[0], 1);
     const sid = a.ch.bank.items.find((i: any) => i.id === 'gold').sid; assert.equal(w.counter('Wren', { op: 'withdraw', at: k.nid, item: sid }), null); assert.equal(q(a, 'BK1').p[1], 1);
     assert.equal(ask(w, a, k, 'BK1', 'claim'), null); assert.equal(q(a, 'BK1').s, 'done'); assert.equal(SF.count(a.ch.pack, 'gold') + SF.count(a.ch.bank, 'gold'), g0 + 30); }
