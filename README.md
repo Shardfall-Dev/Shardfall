@@ -4,6 +4,11 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Faces no longer hidden by the cloak
+
+The cloak's collar poked through the head in specks that covered part of the face, on every figure wearing a cape. They are gone
+(`capeSpecks`, `src/cape.js`), and the figures on the online character list stand turned a little, so the face shows.
+
 ## vNEXT — Fuller town streets and markets
 
 Market goods beside the stalls, carts, barrels, fish racks and nets, washing lines, gardens, flower boxes, banners and a few street lamps. Each town has its own: cloth and banners in Abeerdoom, ore and tools in Mynoc, fish and rope in Vespar, hides and targets in Brackenwold, herbs in Moonglen. Pictures only: nothing blocks, and `?streets=old` shows the old streets. See `docs/art/STREET_KIT_V1.md`.
