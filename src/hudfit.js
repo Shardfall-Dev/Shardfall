@@ -1,0 +1,61 @@
+/* ---------- the left HUD column: objective, message log, controls panel (QA 2026-12-23) ----------
+   The log grows down from under the objective and the controls panel (#gph) grows up from the bottom; on a 1280x720 screen a new
+   character's welcome lines ran under the controls. Nothing here is placed by screen size: the log is fitted to the room that is left
+   between what is really drawn above and below it, and keeps the newest lines when there is less room than text.
+   - A short window stands the controls panel in two columns, which gives the log about 90 px more.
+   - Where the column has no room at all (a phone held sideways), the log goes beside the player frame, above the player’s head and name.
+   A phone held upright anchors the log to the bottom (src/head.html) and is left to that. */
+const HF = { at: 0 };
+function hfRect(sel) { const e = document.querySelector(sel); if (!e || e.hidden) return null; const s = getComputedStyle(e); if (s.display === 'none' || s.visibility === 'hidden') return null; const r = e.getBoundingClientRect(); return r.width && r.height ? r : null; }
+function hfZoom(e) { return e.currentCSSZoom || parseFloat(getComputedStyle(e).zoom) || 1; }
+/* the free height for a box spanning x0..x1 that starts at or below `from`: it moves down past what already covers that line,
+   and ends above the first thing below */
+function hfRoom(x0, x1, from, floor, rects) {
+  let top = from, bottom = floor;
+  const col = rects.filter(r => r && r.left < x1 && r.right > x0).sort((a, b) => a.top - b.top);
+  for (const r of col) { if (r.top <= top + 24) { if (r.bottom + 6 > top) top = r.bottom + 6; } else bottom = Math.min(bottom, r.top - 6); }
+  return { top, bottom, h: bottom - top };
+}
+/* the controls panel stands above the action bar and its tabs where the screen is narrow enough for them to meet */
+function hfLift(gph) {
+  if (gph.style.bottom) gph.style.bottom = '';
+  if (document.body.classList.contains('padon')) return;
+  const g = hfRect('#gph'); if (!g) return;
+  const hit = ['#abar', '#abar .qbtab', '#abar .pftab'].map(hfRect).filter(r => r && r.left < g.right && r.right > g.left && r.top < g.bottom && r.bottom > g.top);
+  if (hit.length) gph.style.bottom = Math.round((innerHeight - Math.min(...hit.map(r => r.top)) + 6) / hfZoom(gph)) + 'px';
+}
+function hudFit() {
+  const log = document.getElementById('log'), gph = document.getElementById('gph');
+  if (gph) { gph.classList.toggle('two', innerHeight < 900 && !document.body.classList.contains('padon')); hfLift(gph); }
+  if (!log) return;
+  if (document.body.classList.contains('portrait') || getComputedStyle(log).display === 'none') { log.classList.remove('fit', 'side', 'over'); log.style.top = log.style.left = log.style.right = log.style.width = log.style.maxHeight = ''; return; }
+  const z = hfZoom(log);
+  log.style.top = log.style.left = log.style.right = log.style.width = ''; log.classList.remove('side');
+  const own = log.getBoundingClientRect(), css = getComputedStyle(log), home = own.top, x0 = own.left, x1 = own.left + own.width;
+  const above = ['#me', '#obj', '#chips', '#topr', '#tgt', '#ghost'], below = ['#gph', '#b-say', '#abar', '#abar .abtg', '#abar .qbtab', '#abar .pftab', '#act'];
+  const rects = [...above, ...below].map(hfRect);
+  let q = hfRoom(x0, x1, home, innerHeight - 8, rects), side = null;
+  if (q.h < 60) {   // no room in the column: beside the player frame, clear of the minimap and the player
+    const me = hfRect('#me'), map = hfRect('#topr'), obj = hfRect('#obj'), mirror = document.body.classList.contains('mirror');
+    if (me) {
+      const l = Math.max(me.right, obj ? obj.right : 0) + 8, r = Math.min(mirror ? innerWidth - 8 : (map ? map.left - 8 : innerWidth - 8), l + 360);
+      const s = hfRoom(l, r, 8, playerKeepOut().top - 24, ['#tgt', '#ghost', '#owbar'].map(hfRect));
+      if (r - l >= 160 && s.h > q.h) { q = s; side = { l, w: r - l }; }
+    }
+  }
+  const px = v => Math.round(v / z) + 'px';
+  if (side) { log.classList.add('side'); log.style.left = px(side.l); log.style.right = 'auto'; log.style.width = px(side.w); log.style.top = px(q.top - (parseFloat(css.marginTop) || 0) * z); }
+  else if (q.top > home + 1) log.style.top = px(q.top - (parseFloat(css.marginTop) || 0) * z);
+  log.classList.add('fit'); const mh = px(Math.max(0, q.h)); if (log.style.maxHeight !== mh) log.style.maxHeight = mh;
+  log.classList.toggle('over', log.scrollHeight > log.clientHeight + 1);
+}
+{ const css = document.createElement('style'); css.id = 'hfcss';
+  css.textContent = `#log.fit{display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;-webkit-mask-image:none;mask-image:none}#log.fit>div{flex:none}
+#log.fit.over{-webkit-mask-image:linear-gradient(transparent,#000 16px);mask-image:linear-gradient(transparent,#000 16px)}
+body.scr-open #log.fit{display:none}
+@media (max-height:360px){#obj{margin-top:2px;padding-top:2px;padding-bottom:2px}}
+#gph.two{width:auto;display:grid;grid-template-columns:auto auto;column-gap:12px}#gph.two[hidden]{display:none}#gph.two .gph-t{grid-column:1/-1}`;
+  document.head.appendChild(css); }
+{ const hfLoop = t => { if (t - HF.at > 150) { HF.at = t; try { hudFit(); } catch (e) { console.error(e); } } requestAnimationFrame(hfLoop); }; requestAnimationFrame(hfLoop); }
+addEventListener('resize', () => { HF.at = 0; });
+if (window.__SF) Object.assign(window.__SF, { hudFit, playerKeepOut });
