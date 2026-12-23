@@ -7,6 +7,7 @@ import fs = require('node:fs');
 import os = require('node:os');
 import cp = require('node:child_process');
 import { lowerBackgroundThreads, BACKGROUND_NICE } from '../../../server/src/background';
+import { hostSpeed } from '../../../server/src/hostspeed';
 
 const ROOT = path.join(__dirname, '..', '..', '..'), linux = { skip: process.platform !== 'linux' };
 
@@ -17,6 +18,7 @@ test('one processor: every background thread is lowered, the game keeps its prio
   assert.equal(os.getPriority(process.pid), own);
   let low = 0; for (const t of fs.readdirSync('/proc/self/task')) if (+t !== process.pid && os.getPriority(+t) === BACKGROUND_NICE) low++;
   assert.ok(low >= n, low + ' of ' + n);
+  process.env.NODE_BACKGROUND_NICE = '0'; try { assert.equal(lowerBackgroundThreads(1), 0, 'switched off by hand'); } finally { delete process.env.NODE_BACKGROUND_NICE; }
 });
 
 test('the image gives node its space for new objects, and leaves other commands alone', linux, () => {
@@ -27,4 +29,9 @@ test('the image gives node its space for new objects, and leaves other commands 
   assert.equal(run('0', args), '|a b');
   assert.match(run(undefined, args), /^(--max-semi-space-size=(32|64) --min-semi-space-size=\2|)\|a b$/);
   assert.equal(run('48', ['echo', 'x']), 'x');
+});
+
+test('the metrics say how fast the machine is', () => {
+  const h = hostSpeed(); assert.ok(h.computeMs > 0 && h.computeMs < 50 && h.memoryMs > 0 && h.memoryMs < 50, JSON.stringify(h));
+  assert.equal(hostSpeed().cpu, h.cpu);
 });
