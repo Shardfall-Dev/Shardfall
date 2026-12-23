@@ -27,6 +27,7 @@ test('a phone online can open the journal and the skills: no key for them there'
   for (const a of ['journal', 'skills', 'bag', 'eqwin']) assert.ok(ui.includes(`'${a}'`), a + ' is held by the click filter');
   for (const m of bar.matchAll(/data-a="([a-z]+)"/g)) assert.ok(online.includes(`'${m[1]}'`), m[1]);
   assert.match(bar, /data-a="skills"/);
+  assert.match(online, /P\.ghost = true; P\.prep = P\.held = null;/);   // a spell held at death no longer stays under the ghost's feet
   assert.match(fs.readFileSync(path.join(SRC, 'game.js'), 'utf8'), /classList\.contains\('online'\); ob\.hidden = !o && !jl;/);   // with nothing tracked the errand line stays, as the way into the journal
 });
 test('every online action list is used', () => {

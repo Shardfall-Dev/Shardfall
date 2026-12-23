@@ -243,7 +243,7 @@ body:has(#mapScr:not([hidden])) #owbar{display:none}   /* the online bar lay ove
 /* a phone held upright (2026-12-23): the online bar was wider than the screen and lay over the action bar, which itself ran off the left edge.
    Bottom to top now: the online bar as a strip of buttons, the action bar across the width, then Attack and Say. */
 @media (max-width:620px) and (orientation:portrait){body{--pb:0px}body.online{--pb:50px}
-#owbar{left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 4px);gap:4px;padding:2px 6px;justify-content:space-between;overflow-x:auto}#owbar>b,#owbar>span:not(.ondot):not(.owghost){display:none}#owbar .ondot{flex:none}#owbar .ccb.sm{flex:none;padding:3px 6px;font-size:11px}#owbar .owlw{display:none}@media (max-width:380px){#owbar{gap:2px;padding:2px 4px}#owbar .ccb.sm{padding:3px 4px}}
+#owbar{left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 4px);gap:4px;padding:2px 6px;justify-content:space-between;overflow-x:auto}#owbar>b,#owbar>span:not(.ondot){display:none}#owbar .ondot{flex:none}#owbar .ccb.sm{flex:none;padding:3px 6px;font-size:11px}#owbar .owlw{display:none}@media (max-width:380px){#owbar{gap:2px;padding:2px 4px}#owbar .ccb.sm{padding:3px 4px}}
 body:not(.padon) #abar.tch{bottom:calc(env(safe-area-inset-bottom) + 8px + var(--pb))}
 body.portrait:not(.padon) #act{bottom:calc(env(safe-area-inset-bottom) + 82px + var(--pb) + var(--abh,99px))}
 #b-war{--x:88px!important;--y:2px!important}#b-run{--x:88px!important;--y:50px!important}#b-ride{--x:88px!important;--y:98px!important}   /* beside Attack: at their desktop place they stood in the middle of a phone, over the character */
