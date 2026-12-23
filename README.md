@@ -4,6 +4,12 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — The people on the road tell what they saw (off by default)
+
+- With `ROAD_WITNESS=on`, the pilgrims, pedlars and lost travellers of the wilds warn those in earshot of what is really near them: orcs to the east, a camp, a wrecked cart, somebody lying hurt, a herd of deer. Roughly, in words, never anything hidden and never a player. Tap them to hear it again.
+- No loot, dice, new creatures or saved data. Off, nothing changes; offline is unchanged.
+- Design: `docs/server/ROAD_WITNESS.md`. Tests: `tests/server/unit/witness.test.ts`, `tests/e2e/witness_flow.py`.
+
 ## vNEXT — The server's slowest ticks at 200 players
 
 Nothing about the game changes; players are sent the same messages.

@@ -339,6 +339,8 @@
    Since build vNEXT (hurt passers-by; no version change; only from a realm with ROAD_RESCUE on): the actor.enter of a road
    encounter's person carries road: 1, hp and max, and act 'wounded' while they lie on the ground; folk messages about them carry hp;
    item { op: 'use' } of a bandage takes their nid as `on` (docs/server/ROAD_RESCUE.md).
+   Since build vNEXT (what travellers saw; no version change; only from a realm with ROAD_WITNESS on): a folk message whose say is
+   something a road encounter's person saw carries saw: 1 (docs/server/ROAD_WITNESS.md).
    Since build vNEXT (UOR-1e, Tracking; no version change; the welcome's authoritative.track says the server does it): track { op:
    'look', kind: 'animals' | 'monsters' | 'people' } checks Tracking (once in 10 s) and lists the nearest of that kind in range;
    track { op: 'follow', nid } follows one of the last list; track { op: 'stop' } forgets the trail. The tracker hears combat

@@ -24,6 +24,7 @@ import { newFolk, smooth, crowdDir, type Folk, type FolkData, type Spot, type Gr
 import type { SimApi, SimSearch } from '../../../shared/game-rules-adapter';
 import type { Creature } from './creatures';
 import type { Rescue } from './rescue';
+import type { Witness } from './witness';
 
 export interface RoadTown { n: string; market: Spot; shrine: Spot; crier: Spot | null }
 export interface RoadlifeData { version: string; venues: Record<string, Spot | null>; roads: Record<string, Spot[]>; towns: Record<string, RoadTown>; wild: [string, number, number][]; grid: { w: number; h: number; cell: number; codes: number[] } }
@@ -32,7 +33,7 @@ export interface RoadHost {
   now(): number; hour(): number; day(): number;
   world(realmId: string): COL.World;
   nextNid(): number; place(f: Folk): void; unplace(f: Folk): void;
-  told(f: Folk, say?: string): void;
+  told(f: Folk, say?: string, saw?: boolean): void;   // saw: the line is something they saw (witness.ts)
   hears(realmId: string, x: number, y: number, r: number): boolean;
   seen(realmId: string, x: number, y: number): boolean;
   chars(realmId: string): RoadChar[];
@@ -77,6 +78,7 @@ export class Roadlife {
   readonly news: RL.News[] = [];
   advert: ((town: string, k: number, now: number) => string | null) | null = null;   // SBX-7: a paid advert in place of a flavour call (herald.ts callFor), set by the world
   rescue: Rescue | null = null;   // ROAD_RESCUE (rescue.ts): the passers-by can be hurt and helped, set by the world
+  witness: Witness | null = null;   // ROAD_WITNESS (witness.ts): the passers-by tell what they saw, set by the world
   readonly byNid = new Map<number, Folk>();
   private rolled = new Map<string, number>();
   private tick = 0;
@@ -121,7 +123,7 @@ export class Roadlife {
   /* the news of the realm (world.ts feeds it): kept as offline, newest last */
   addNews(n: Omit<RL.News, 't'>) { const o = Object.assign({}, n, { t: this.absH() }) as RL.News; const len = this.news.length; RL.addNews(this.news, o); if (this.news.length !== len || this.news[this.news.length - 1] === o) this.stats.news++; }
   nearTown(x: number, y: number) { let best: string | null = null, bd = Infinity; for (const t in this.data.towns) { const s = this.data.towns[t].shrine, d = Math.hypot(x - s[0], y - s[1]); if (d < bd) { bd = d; best = t; } } return best; }
-  private say(f: Folk, line: string) { this.stats.lines++; this.host.told(f, line); }
+  private say(f: Folk, line: string, saw = false) { this.stats.lines++; if (saw) this.host.told(f, line, true); else this.host.told(f, line); }
 
   /* one 50 ms tick: the bards walk, the passers-by walk; once a second the calls, the songs and the encounter rolls */
   step(dt: number) {
@@ -229,7 +231,8 @@ export class Roadlife {
       if (E.kind === 'lost' && !E.walk && d < 6) { E.walk = true; const T = E.town && this.data.towns[E.town]; if (T) E.goal = T.market; }
       const k = Math.floor(now / RL.ENC.every) + m.i * 3;
       if (d < RL.ENC.hear && k !== m.said && !(R && R.quiet(f)) && (m.i === 0 || k % 2)) { m.said = k;
-        this.say(f, RL.personLine(f.d.role === 'pilgrim' ? 'pilgrim' : f.d.role === 'pedlar' ? 'pedlar' : 'traveller', Math.floor(now / RL.ENC.every), E.seed + m.i, { town: this.townName(E.town || ''), rumour: news ? RL.newsLine(news, this.townName)!.replace(/^Hear ye! /, '') : 'Wolves are thick this year, they say.' })); }
+        const saw = this.witness && m.i === 0 ? this.witness.word(E, f.s.x, f.s.y, now, E.members.length > 1, E.seed) : null;
+        if (saw) this.say(f, saw, true); else this.say(f, RL.personLine(f.d.role === 'pilgrim' ? 'pilgrim' : f.d.role === 'pedlar' ? 'pedlar' : 'traveller', Math.floor(now / RL.ENC.every), E.seed + m.i, { town: this.townName(E.town || ''), rumour: news ? RL.newsLine(news, this.townName)!.replace(/^Hear ye! /, '') : 'Wolves are thick this year, they say.' })); }
       if (E.walk && E.goal) this.walkTo(m, E.goal[0] + (m.i % 2 ? .9 : -.9) * m.i, E.goal[1] + .7 * m.i, dt, w);
       else f.speed = 0;
       if (f.speed !== sp) f.changed = true;
