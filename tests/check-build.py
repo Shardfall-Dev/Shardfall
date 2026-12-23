@@ -64,8 +64,8 @@ miss_wav = [f for f in takes if not os.path.isfile(os.path.join('assets/audio', 
 miss_web = [f for f in takes if not os.path.isfile(os.path.join('assets/audio/web', os.path.splitext(f)[0] + '.m4a'))]
 check(not miss_wav, f"{len(m['events'])} sound events, {len(takes)} takes: every WAV master present" + (f' (missing {miss_wav[:3]})' if miss_wav else ''))
 check(not miss_web, f'every take has its web AAC copy' + (f' (missing {miss_web[:3]})' if miss_web else ''))
-st = json.load(open('assets/music/v1.0.0/soundtrack.json')); tracks = st['tracks'] if isinstance(st, dict) and 'tracks' in st else st
-miss_m = [t['id'] for t in tracks if not os.path.isfile('assets/music/v1.0.0/' + t['mp3']) or not os.path.isfile('assets/audio/web/music/%s.m4a' % t['id'])]
+st = json.load(open('assets/music/v2.0.0/soundtrack.json')); tracks = st['tracks'] if isinstance(st, dict) and 'tracks' in st else st
+miss_m = [t['id'] for t in tracks if not os.path.isfile('assets/music/v2.0.0/' + t['mp3']) or not os.path.isfile('assets/audio/web/music/%s.m4a' % t['id'])]
 check(not miss_m, f'{len(tracks)} music tracks: MP3 and web copies present' + (f' (missing {miss_m})' if miss_m else ''))
 
 # 5. art manifests: the bestiary is embedded with all its sheets; the pending equipment icons are tracked

@@ -397,3 +397,9 @@ carries it until it dies, and then it lies on its body (`docs/server/NPC_CUSTODY
 plan for missing features still waits for the owner's word. On their look he said "Wait for ludo": the model comes from Ludo from 28
 December, at most 15 credits, and Blender on his PC does the movements. Wild dragons stay switched off (`DRAGONS`) until the real art is
 in. Rules, numbers and what is left: `docs/design/DRAGONS.md`.
+
+## Moving water, new music and furniture from free sources (owner, 2026-12-23)
+
+After the samples of the moving water and two pieces of music written with a free tool, the owner wrote: "everything is amaazing accept
+and work like this!! and redo". The water replaces the painted shore foam (`src/water.js`, `docs/art/WATER_V1.md`); the soundtrack is
+redone in the style of the two pieces, all original; furniture may use the free (CC0) Fantasy Props MegaKit, rendered in our own camera and light.

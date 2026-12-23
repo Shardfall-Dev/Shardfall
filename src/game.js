@@ -228,13 +228,13 @@ const DELIVERED = { direct: 1, delayed_hit: 1, conditional_hit: 1, poison: 1, sh
 const spellSnd = (sp, at) => { sndAt(SPELL_SND[sp.id] || EFFECT_SND[sp.effect] || 'magic.release', at, { key: 'spell' }); try { VFX.land(sp, at); } catch (e) { } };   // the sound, and the spell's own look where it lands (src/spellfx.js)
 /* a spell that travels sounds as it leaves the hand: the ball of fire roars off, everything else keeps the soft release */
 const launchSnd = sp => sp && sp.id === 'magery.18' ? 'magic.fireball.fly' : 'magic.release';
-/* soundtrack by area (assets/music/v1.0.0): the town, the shore, the open road, the marsh, the ruins.
+/* soundtrack by area (assets/music/v2.0.0): the town, the shore, the open road, the marsh, the ruins.
    A new area's track starts after a few seconds there, so walking along a border does not flip it back and forth. */
 const ZONE_MUSIC = { quay: '01-saltmarsh-home', homes: '01-saltmarsh-home', beacon: '02-lanterns-on-the-quay', safe: '05-beyond-the-tidegate', roads: '05-beyond-the-tidegate', cross: '05-beyond-the-tidegate', pine: '05-beyond-the-tidegate',
   ford: '03-mist-on-the-causeway', silt: '03-mist-on-the-causeway', ashfen: '03-mist-on-the-causeway', camp: '03-mist-on-the-causeway', wreck: '03-mist-on-the-causeway',
   bell: '04-the-empty-watch', bell1: '04-the-empty-watch', bell2: '04-the-empty-watch', bell3: '04-the-empty-watch' };
 Object.assign(ZONE_MUSIC, ANN_ZONE_MUSIC); ZONE_MUSIC.cem_quay = '04-the-empty-watch';
-/* the second score (assets/music/v1.1.0, "s2-" ids): an area asks for a short playlist by place and hour; each cue plays through once,
+/* the second score ("s2-" ids): an area asks for a short playlist by place and hour; each cue plays through once,
    then another from the list (never the same one twice running) takes over with the usual crossfade. Missing cues fall back to ZONE_MUSIC. */
 const SCORE_WYRM = ['s2-boss'], SCORE_DUNGEON = ['s2-dungeon', '04-the-empty-watch'];
 const CITY_THEME = { abeerdoom: 's2-city-abeerdoom', mynoc: 's2-city-mynoc', mine: 's2-city-mynoc', vespar: 's2-city-vespar', skara: 's2-city-brackenwold', skaraland: 's2-city-brackenwold', moonglen: 's2-city-moonglen' };
@@ -1671,6 +1671,7 @@ function genWorld() {
   townDecor();   // the town decoration kit: street furniture, greenery, yards and shop displays (src/towndecor.js)
   genShopSigns();   // a painted hanging sign beside every shop's door, the same in every town (src/shopicons.js; props only, no dice)
   if (KIT_PROOF) kitProof();   // developer flag ?kit=proof: the mining-kit street corner (src/envkit.js)
+  wtrInit();   // moving water (src/water.js), before the terrain kit paints any shore
   wgInit();   // world terrain kit: materials and blended transitions (src/envkit-world.js)
   ecoGenerate();   // Living World phase 3: habitat regions, wildlife spawners, camps (own seeded stream: the map is unchanged)
   genBellSite();   // the Sunken Bell's entrance by Abeerdoom: after every population, on its own stream, so no spawner moves
@@ -3707,6 +3708,7 @@ function render() {
   if (ENVOK && !inDun) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + TH) continue; envOverlay(ctx, tAt(x, y), x, y); }
   if (!inDun && !ST && typeof hwGround === 'function') hwGround(ctx, x0, x1, y0, y1, camX, camY, vw, vh);   // Hearthwake: snow on the ground in towns (src/hearthwake.js)
   }
+  if (ENVOK && !inDun && !ST) waterDraw(ctx, camX, camY, vw, vh);   // moving surf over the still water (src/water.js)
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + 120) continue; if (inDun && (VOID[y * W + x] || levelAt(x, y) !== inDun)) continue; const t = tAt(x, y); if (TALL[t]) vis.push({ d: x + y + 1, x, y, t }); const k = y * W + x, pc = PIECES.get(k); if (pc) { const inF = ST && ST.foot.has(k); for (const p of pc) if (!inDun || p.dun) { if (ST && !p.up && (inF || storeyUnder(ST, p))) { if (p.stair === ST) vis.push({ d: ST.host.x + ST.host.y - 2.5, p }); continue; } vis.push({ d: p.d, p }); } } }   // underground: only a level's own props (p.dun), and nothing outside the level
   if (SHIPV && SHIPV.list.length && !inDun && !ST) shipsDraw(ctx, vis, camX, camY, vw, vh);
   WFX.frame(ctx, vis, { x: camX, y: camY, w: vw, h: vh, dun: !!inDun, st: !!ST });   // work, water and weather on the ground (src/worldfx.js)   // player ships (src/ships.js): hull and deck on the water, mast and tillerman among the actors

@@ -12,7 +12,7 @@ def check(c, msg, extra=None):
   print(('PASS ' if c else 'FAIL ') + msg + ('' if c or extra is None else '  ' + json.dumps(extra)[:600]))
   if not c: fails.append(msg)
 art = open(os.path.join(here, '../../src/pixelfx-art-world.js')).read(); rows = re.findall(r'^ (w_\w+):\{w:(\d+),h:(\d+),n:(\d+),(.*?)src:', art, re.M)
-mb = sum(int(w) * int(h) * int(n) * 4 for _, w, h, n, _ in rows) / 1e6; check(len(rows) >= 30 and mb <= 12, f'{len(rows)} world sheets, {mb:.1f} MB decoded (at most 12)')
+mb = sum(int(w) * int(h) * int(n) * 4 for _, w, h, n, _ in rows) / 1e6; check(len(rows) >= 29 and mb <= 12, f'{len(rows)} world sheets, {mb:.1f} MB decoded (at most 12)')
 check(all('lazy:1' in r[4] for r in rows), 'every world sheet is decoded only when first asked for')
 code = open(os.path.join(here, '../../src/worldfx.js')).read(); used = set(re.findall(r"'(w_\w+)'", code)); check(used == {r[0] for r in rows}, 'every sheet is used and every used sheet exists', sorted(used ^ {r[0] for r in rows}))
 class Quiet(http.server.SimpleHTTPRequestHandler):

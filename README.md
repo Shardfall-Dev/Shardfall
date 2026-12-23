@@ -4,6 +4,19 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — The whole soundtrack, written again in one style
+
+- **25 new cues** for every place that had music: the towns by day and night, the five cities, the court, the inns, the roads, the wilds, the sea, the dungeons, Wyrmhold and the fights. Recorders, flutes, harps, fiddles, horns and hand drums, played by recorded instruments. All melodies are original.
+- **Same places, same rules:** where and when each cue plays did not change, and a cue is still downloaded only when a place first asks for it (about 1.3 MB). All of them together are 34 MB against 33 MB before.
+- 0 Ludo credits. Scores and render script in `tools/music/`, masters in `assets/music/v2.0.0/` (sources and licences in its README); v1.0.0 and v1.1.0 stay as archives. Tests: `tests/check-build.py`, `tests/ambience-smoke/run.py`, `tests/sfx-smoke/run.py`.
+
+## vNEXT — Moving water on every coast, river and lake
+
+- **New water:** surf runs up the beaches and leaves the sand wet, breakers roll in behind it, the shallows lighten and the wind draws lines on the open sea. Rivers, moats and ponds only lap. It replaces the shore foam below. Drawing only: no rule, save or server message changes.
+- **Light on phones:** one picture of the water seven times a second; the coast ahead is prepared a little every frame, so walking to a new stretch no longer stops a frame. With Options > Reduced effects, or by itself when frames run long, a simpler version draws a quarter of the pixels four times a second. Without WebGL the old still shore stays (`?water=old` shows it).
+- Cost at phone size with a 4 × slower processor (cloud machine, no graphics card, so the processor did the graphics work too): about 4 ms more a frame walking the coast. Not yet measured on a real phone.
+- `src/water.js`, `docs/art/WATER_V1.md` (wave maths adapted from an MIT project by Cayden Tan, notice there). Tests: `tests/world-smoke/water.py`.
+
 ## vNEXT — Practice creatures give nothing, and the bank lesson wants real gold
 
 From Codex's gameplay QA of v0.328 (2026-12-23), offline and online alike.
@@ -33,8 +46,8 @@ The other half of the effects audit (`docs/art/EFFECTS_AUDIT.md`, lane B). Drawi
 
 - **Work:** stone chips and dust from a rock face, wood chips and a few leaves from a tree, clods when you dig, splash and rings round a fishing line, hammer sparks, forge embers, sawdust, steam, coloured brews, thread. Your own work strikes while it goes on, offline and online; townsfolk at their stations do the same.
 - **Things:** dust from doors and stairs, a glint from chests and locks, steel teeth, green gas or a burst of fire from traps, dust along the walls of a new house, soot where a camp is broken, flying earth and a quiet light when treasure comes up, a gleam on a rare find and a finished quest.
-- **Water and weather:** falling water in town fountains, foam along the shore, spray at a ship's bow, raindrops on ground and water, a far bolt when a storm flashes, falling leaves, fireflies at night, feast rockets over the towns during Hearthwake.
-- **How:** `src/worldfx.js` (`WFX`) listens to the same calls that play the sounds, so sound and picture never part, also with the sound off. 30 sheets baked by `tools/pixelfx` (`--set world`, `src/pixelfx-art-world.js`, 10 MB decoded at most, each only when first needed). At most 26 at once; none but the traps with Options > Reduced effects or when frames run slow; Reduced gore keeps blood as water.
+- **Water and weather:** falling water in town fountains, spray at a ship's bow, raindrops on ground and water, a far bolt when a storm flashes, falling leaves, fireflies at night, feast rockets over the towns during Hearthwake.
+- **How:** `src/worldfx.js` (`WFX`) listens to the same calls that play the sounds, so sound and picture never part, also with the sound off. 29 sheets baked by `tools/pixelfx` (`--set world`, `src/pixelfx-art-world.js`, 10 MB decoded at most, each only when first needed). At most 26 at once; none but the traps with Options > Reduced effects or when frames run slow; Reduced gore keeps blood as water.
 - Cost at phone size with a 4 × slower processor (cloud machine, no graphics card): nothing measurable in town, on the shore and in the woods; about 4 ms a frame with 26 effects at once. Not yet measured on a real phone.
 - Tests: `tests/corpse-smoke/worldfx.py` (run by `tests/corpse-smoke/run.py`).
 

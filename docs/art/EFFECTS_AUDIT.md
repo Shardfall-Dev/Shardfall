@@ -72,7 +72,7 @@ Reduced effects drops ranks 0 and extra particles. Reduced gore turns blood to d
 | Candles, lanterns | still | a slow flicker | A |
 | Doors, chests, locks | done | dust, a glint | B |
 | Traps | done | spikes, gas, fire | B |
-| Fountains, shore, water | done | drops, foam | B |
+| Fountains, shore, water | done | drops; the surf is `src/water.js` | B |
 | Ships | done | bow spray, rings in the wake (ships take no damage, so no sail tear) | B |
 | Stairs, teleports | done | dust or gate light | B |
 | House placed | done | dust along the walls | B |

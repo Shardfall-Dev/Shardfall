@@ -59,6 +59,7 @@ function wgMake(m, q, list, wet) {
     tg.globalCompositeOperation = 'source-over'; tg.clearRect(0, 0, 64, 34); for (const p of parts) wgBlit(tg, 'wm_fill_' + p, 32, 1);
     tg.globalCompositeOperation = 'source-in'; wgBlit(tg, 'ground_w' + WG_MATS[n] + '_q' + q, 32, 1);
     g.drawImage(tmp, 0, 0);
+    if (wet && WTR.on) continue;   // the moving surf (src/water.js) draws its own edge
     tg.globalCompositeOperation = 'source-over'; tg.clearRect(0, 0, 64, 34); for (const p of parts) wgBlit(tg, 'wm_lip_' + p, 32, 1);
     tg.globalCompositeOperation = 'source-in'; tg.fillStyle = wet ? 'rgba(226,238,232,.62)' : 'rgba(18,22,10,.30)'; tg.fillRect(0, 0, 64, 34);
     g.drawImage(tmp, 0, 0);

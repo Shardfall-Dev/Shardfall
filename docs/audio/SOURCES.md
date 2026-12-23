@@ -1,7 +1,7 @@
 # Where the sounds come from
 
 The game is public and may take donations or subscriptions, so every sound must be free for commercial use. One line per file from pack
-v1.1.0 on. The v1.0.0 pack was made for this game with its own SoundFont; the music is listed in `assets/music/`.
+v1.1.0 on. The v1.0.0 pack was made for this game with its own SoundFont; the music is listed in `assets/music/`; the soundtrack in use is v2.0.0 (sources in its README).
 
 | File (`assets/audio/sfx/`) | Source | Licence | Heard and approved |
 |---|---|---|---|
