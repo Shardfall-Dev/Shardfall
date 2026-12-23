@@ -89,6 +89,20 @@ function hsStart(u) {
   hsBarRender();
 }
 function hsStop() { HSU.on = false; HSU.deed = null; HSU.ans = null; HSU.pin = null; HSU.placing = false; const el = $('#hsbar'); if (el) el.hidden = true; }
+/* online the bag is made anew whenever the server sends it: the deed is followed by its server id. back: after a dropped connection,
+   when the answer to Place may have been lost with the line: a deed that is gone was built, one still here may be placed again */
+function hsDeedTrack(back) {
+  if (!HSU.on || !HSU.deed) return;
+  const it = P.pack.items.find(i => i.sid && i.sid === HSU.deed.sid);
+  if (it) { HSU.deed = it; if (back && HSU.placing) { HSU.placing = false; HSU.sentKey = ''; hsBarRender(); } return; }
+  if (back) { const built = HSU.placing; hsStop(); log(built ? 'Your house stands. The key is in your backpack.' : 'The deed is no longer in your backpack.', built ? '#7ee08a' : '#ffb070'); }
+}
+/* the line came back: an open sign or storage window is asked for again (an answer may have been lost with it, and the window showed
+   things put away as still in the bag) */
+function hsBack() {
+  const op = PANEL === 'hstore' ? 'storage' : PANEL === 'hsign' ? 'sign' : '', id = op === 'sign' ? HSU.signFor : HSU.storeFor; if (!op || !id) return;
+  if (!hsSend('house', { op, id })) setTimeout(() => hsSend('house', { op, id }), SF_HOUSING.OP_PACE_MS + 60);
+}
 /* where the footprint stands now: its corner tile, from the point 4 m ahead (or the tap) */
 function hsSpot() {
   const p = SF_HOUSING.plan(HSU.plan); if (!p) return null;

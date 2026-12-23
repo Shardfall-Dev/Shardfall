@@ -3382,8 +3382,8 @@ export class World {
     const SF = this.SF, ch = a.ch;
     if (v.quit) return v.name + ' has quit and sells nothing.';
     if (v.owner === a.characterId) return 'Take your own goods back instead.';
-    const g = v.goods.find(x => x.it.sid === cmd.item); if (!g) return 'That is no longer for sale.';
-    if (cmd.price !== g.price) return 'The price has changed: it is now ' + g.price.toLocaleString('en-GB') + ' gold.';
+    const g = v.goods.find(x => x.it.sid === cmd.item); if (!g) { this.vendorView(a, v); return 'That is no longer for sale.'; }   // the window as it is now, or the sold good stayed on it
+    if (cmd.price !== g.price) { this.vendorView(a, v); return 'The price has changed: it is now ' + g.price.toLocaleString('en-GB') + ' gold.'; }
     if (this.tradeBy.has(a.characterId)) return 'Finish your trade first.';
     const pack = SF.count(ch.pack, 'gold'), bank = SF.count(ch.bank, 'gold'), price = g.price;
     if (pack + bank < price) return 'You have ' + (pack + bank).toLocaleString('en-GB') + ' gold with you and in the bank; that costs ' + price.toLocaleString('en-GB') + '.';
@@ -4381,7 +4381,7 @@ export class World {
     const SF = this.SF; a.ghost = false; a.ctx = Object.assign({}, a.ctx, { ghost: false });
     this.lawRestored(a);   // PvP: a murderer's penalty, and the report is over
     a.hp = Math.ceil(SF.maxHp(a.ch) * .25); a.s.stam = Math.ceil(SF.maxStam(a.ch) * .2); a.mana = Math.ceil(SF.maxMana(a.ch) * .2); a.dirty = true; a.lastCombat = -99;
-    this.event(a.realmId, a.s.x, a.s.y, { k: 'res', t: a.nid, name: shownName(a.mg as Guise, a.info.name) });
+    this.event(a.realmId, a.s.x, a.s.y, { k: 'res', t: a.nid, name: shownName(a.mg as Guise, a.info.name) }); this.sendBodies(a.characterId);
     return null;
   }
   /* ---------- MP-08d: the help menu (help.ts; the gateway runs it, gm/pages.ts answers pages) ---------- */
@@ -5708,6 +5708,7 @@ export class World {
   private remainsChanged(r: Remains) {
     r.cont.ver++;
     if (r.pile && !r.cont.items.length) { this.removeRemains(r); return; }
+    if (r.owner && !r.pile && !r.cont.items.length) { const o = this.actors.get(r.owner); if (o && o.known.has(r)) this.sendBodies(r.owner); }   // emptied where its owner can see it: off their map
     this.tellRemains(r);
   }
   /* MP-03-03 (R-19): what lies in remains is told only to those looking into them. A watcher who is gone, a ghost, in another
@@ -6109,12 +6110,19 @@ export class World {
     this.restore(t, shownName(a.mg as Guise, a.info.name));
     return tell(`You bring ${who} back to life${sl}.`, { t: t.nid });
   }
+  /* where this character's own bodies lie with things still on them, and for how long: [x, y, seconds], newest first. Told on being
+     restored and on (re)connecting; nothing online said where a body was once its owner had gone back to a shrine */
+  sendBodies(characterId: string) {
+    const a = this.actors.get(characterId); if (!a) return; const l: Remains[] = [];
+    for (const r of this.remains.values()) if (r.owner === characterId && r.realmId === a.realmId && !r.pile && r.cont.items.length && r.expires > this.now) l.push(r);
+    this.sink(a, 'combat', { k: 'bodies', l: l.sort((p, q) => q.expires - p.expires).slice(0, 5).map(r => [Math.round(r.s.x * 10) / 10, Math.round(r.s.y * 10) / 10, Math.round(r.expires - this.now)]) });
+  }
   /* a ghost restored where it stands (a bandage, MP-05-03), as at a shrine: 25 % health, 20 % stamina and mana */
   private restore(a: Actor, by: string) {
     const SF = this.SF; a.ghost = false; a.ctx = Object.assign({}, a.ctx, { ghost: false });
     this.lawRestored(a);   // PvP: a murderer's penalty, and the report is over
     a.hp = Math.ceil(SF.maxHp(a.ch) * .25); a.s.stam = Math.ceil(SF.maxStam(a.ch) * .2); a.mana = Math.ceil(SF.maxMana(a.ch) * .2); a.dirty = true; a.lastCombat = -99;
-    this.event(a.realmId, a.s.x, a.s.y, { k: 'res', t: a.nid, name: shownName(a.mg as Guise, a.info.name), by });
+    this.event(a.realmId, a.s.x, a.s.y, { k: 'res', t: a.nid, name: shownName(a.mg as Guise, a.info.name), by }); this.sendBodies(a.characterId);
   }
   /* ---------- gathering (MP-04-05 resource nodes, MP-05-04 mining, lumberjacking, foraging, fishing) ----------
      A client names a tile (gather { op: 'start' | 'survey' | 'stop', x, y }); the server checks it as game.js startGather /
@@ -9045,6 +9053,10 @@ export class World {
     if (!pt) return { id: 0, leader: null, members: [] as unknown[] };
     return { id: pt.id, leader: pt.leader, members: pt.members.map(m => { const o = this.actors.get(m.id); return { id: m.id, nid: o ? o.nid : 0, name: o ? o.info.name : '', loot: m.loot }; }) };
   }
+  /* a page that has just (re)connected is told its party as it is now: it may have changed while the line was down */
+  sendParty(characterId: string) { const o = this.actors.get(characterId); if (o) this.sink(o, 'combat', { k: 'party', ...this.partyView(this.partyOf(characterId)) }); }
+  /* a (re)connected page standing in a house is shown what stands in it: a reload inside one drew bare rooms */
+  sendHouseThings(characterId: string) { const a = this.actors.get(characterId); if (a && this.housingOn) this.guard('houseThings', () => this.houseSeeThings(a)); }
   /* every member but `skip` hears the party as it is now, with a line */
   private partyTell(pt: Party, msg: string, skip?: string) {
     const v = this.partyView(pt);

@@ -97,7 +97,7 @@ function hwMask() {
   const M = new Uint8Array(N); for (let i = 0; i < N; i++) M[i] = D[i] > R ? 0 : Math.round(255 * (1 - D[i] / (R + 1)));
   HWK.cov = hwCover(M); HWK.maskKb = KBUILD.length; return HWK.mask = M;
 }
-const HW_GROUND = new Map([[T.G, 1], [T.DI, 1], [T.SA, .9], [T.RD, 1]]);   // how much snow each kind of open ground keeps
+const HW_GROUND = new Map([[T.G, 1], [T.DI, 1], [T.SA, .9], [T.RD, 1], [T.TR, 1], [T.BS, 1], [T.BC, 1]]);   // how much snow each kind of open ground keeps (a tree or a bush stands on grass: without them each stood on a green diamond)
 const HW_LANE = t => t === T.RD || t === T.DI;   // trodden: roads, plazas and dirt paths
 const HW_ROOFED = { ab_gazebo: 1.4, ab_bandstand: 1.3, awning: 1.2 };   // roofed landmarks (tile radius kept clear)
 /* is there snow under this foot? (footsteps) */

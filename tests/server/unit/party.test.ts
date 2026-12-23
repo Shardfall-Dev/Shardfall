@@ -135,3 +135,18 @@ test('"let my party loot me": a member takes from your fresh body without a crim
     assert.equal(a.noto || 'innocent', allow ? 'innocent' : 'criminal');
   }
 });
+test('a page that has just connected is told the party it is still in, or that it has none', () => {
+  const { w, out, a, b } = setup(); form(w, a, b); out.length = 0;
+  w.sendParty(b.characterId); assert.deepEqual(last(out, b).members.map((m: any) => m.name).sort(), ['Ann', 'Bo']); assert.equal(last(out, a), undefined, 'only the one who came back is told');
+  assert.equal(w.party(a.characterId, { op: 'leave' }), null); out.length = 0;
+  w.sendParty(b.characterId); assert.ok(last(out, b)); assert.equal((last(out, b).members || []).length, 0, 'the party ended while the line was down');
+});
+test('the owner is told where their body lies, nobody else is, and it is gone once emptied', () => {
+  const { w, out, a, b } = setup(), bodies = (x: Actor) => { const l = of(out, x, 'bodies'); return l.length ? l[l.length - 1].l : null; };
+  w.sendBodies(b.characterId); assert.deepEqual(bodies(b), []);
+  b.ch.pack.items.push(SF.newItem('gold', 50)); w.inventoryChanged(b, false);
+  b.hp = 1; (w as any).damagePlayer(b, 5, 'a fall'); w.step(); w.sendBodies(b.characterId); w.sendBodies(a.characterId);
+  const body = [...w.remains.values()].find(r => r.owner === b.characterId)!, [x, y, secs] = bodies(b)[0];
+  assert.ok(Math.abs(x - body.s.x) < 0.1 && Math.abs(y - body.s.y) < 0.1 && secs > 60, 'the place and the time left'); assert.deepEqual(bodies(a), [], 'another player learns nothing');
+  body.cont.items.length = 0; w.sendBodies(b.characterId); assert.deepEqual(bodies(b), [], 'nothing left to fetch');
+});
