@@ -7,7 +7,8 @@ sheet. The factory itself is built in PR 3 of this programme under `tools/market
 ## 1. Footage rules (owner brief, binding)
 
 1. **Only real game output.** Every frame of gameplay is rendered by the current build (`Shardfall_vX.Y.html`) or a real
-   client connected to a real server. No AI-generated video, no painted-over frames, no mock UI.
+   client connected to a real server. No AI-generated gameplay, no painted-over frames, no mock UI. Reels may open on a
+   painted scene animated with AI (owner, 2026-12-23), plainly a painting and labelled: [REELS_PROMPT.md](REELS_PROMPT.md).
 2. **Staging is allowed and labelled.** We may place the hero, set the hour and weather, spawn creatures, dress characters and
    script the hero's walk (the same `__SF` hooks the test suites use, or GM tools). A staged scene is never presented as a real
    player encounter: if a viewer could take it for one, the frame carries **"Staged in-game scene"** and the description says how
