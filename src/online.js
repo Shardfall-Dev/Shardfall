@@ -23,7 +23,7 @@ async function onApi(method, path, body, extra) {
   return j;
 }
 
-const ON_AUTH_MSG = { cancelled: 'Sign-in was cancelled.', link_expired: 'That link has expired or was already used. Ask for a new one.', failed: 'Sign-in did not complete. Try again.',
+const ON_AUTH_MSG = { beta_code_required: 'This is a closed beta. Enter your beta code below, then sign in again.', beta_full: 'The beta is full right now. No new accounts can be made.', beta_address: 'Several beta accounts were already made from your connection today. Try again tomorrow, or ask us on Discord.', cancelled: 'Sign-in was cancelled.', link_expired: 'That link has expired or was already used. Ask for a new one.', failed: 'Sign-in did not complete. Try again.',
   unavailable: 'The sign-in service is unreachable. Try again shortly.', account_unavailable: 'This account cannot sign in.', account_banned: 'This account is banned. Sign in with your email and password to see why.', account_suspended: 'This account is suspended for now. Sign in with your email and password to see until when and why.', different_account: 'That sign-in belongs to a different account; nothing was linked.',
   open_in_same_browser: 'If you were confirming your email, it is confirmed — sign in below. Password reset links must be opened in the browser where you asked for them.', link_invalid: 'That link is not valid any more.' };
 
@@ -57,7 +57,7 @@ function onBootFromUrl() {
   const err = q.get('auth_error'), notice = q.get('auth_notice'), linked = q.get('linked');
   try { const u = new URL(location.href); ['online', 'auth_error', 'auth_notice', 'linked', 'reauth'].forEach(k => u.searchParams.delete(k)); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (e) { }
   const note = err ? '' : notice ? ON_AUTH_MSG[notice] || '' : st === 'verified' ? 'Your email address is confirmed. Welcome to Anniabreen Online.' : linked ? 'Sign-in method linked.' : '';
-  onOpen({ verified: 'roster', roster: 'roster', reset: 'reset', account: 'account', signin: 'signin' }[st] || 'signin', note).then(() => { if (err) { ON.err = ON_AUTH_MSG[err] || ON_AUTH_MSG.failed; ccRender(); } });
+  onOpen({ verified: 'roster', roster: 'roster', reset: 'reset', account: 'account', signin: 'signin' }[st] || 'signin', note).then(() => { if (err) { ON.err = ON_AUTH_MSG[err] || ON_AUTH_MSG.failed; ON.betaAsk = err === 'beta_code_required'; ccRender(); } });
   return true;
 }
 
@@ -130,7 +130,7 @@ function onConnect() {
     else if (m.type === 'state' || m.type === 'actor.enter' || m.type === 'actor.leave' || m.type === 'combat' || m.type === 'gain' || m.type === 'inv' || m.type === 'remains' || m.type === 'counter' || m.type === 'door' || m.type === 'gather' || m.type === 'craft' || m.type === 'chest' || m.type === 'tiles' || m.type === 'fixture' || m.type === 'folk' || m.type === 'trade') { if (ONW) owMessage(m); return; }   // playtest 2026-12-11: fixture, folk and trade were dropped here (owMessage handles them)
     else if (m.type === 'presence.join') L.presence.set(m.p.character.characterId, Object.assign({ connected: true }, m.p.character));
     else if (m.type === 'presence.leave') L.presence.delete(m.p.characterId);
-    else if (m.type === 'notice') { L.notices = (L.notices || []).concat([m.p.text]).slice(-5); if (ONW) log((m.p.from === 'realm' ? '' : 'Game Master: ') + m.p.text, '#ffd27a'); }
+    else if (m.type === 'notice') { L.notices = (L.notices || []).concat([m.p.text]).slice(-5); if (ONW) log((m.p.from === 'realm' ? '' : 'Game Master: ') + m.p.text, '#ffd27a', m.p.from === 'realm' ? '' : 'gm'); }
     else if (m.type === 'say') { if (typeof chatHear === 'function') chatHear(m.p); }
     else if (m.type === 'pong') { if (typeof m.p.t === 'number') L.rtt = Math.round(performance.now() - m.p.t); L.tick = m.p.tick; }
     else if (m.type === 'kicked') { L.stop = true; L.status = 'ended'; L.note = ({ taken_over: 'This character was opened in another window or device.', another_character: 'Another of your characters joined this realm.', session_ended: 'You were signed out.', character_deleted: 'This character was deleted.', account_closed: 'This account was closed.', server_restart: 'The server is restarting. You will be back in a moment.', gm_kick: 'A Game Master removed you from the realm.', banned: m.p.text || 'This account is banned.', suspended: m.p.text || 'This account is suspended.' })[m.p.reason] || 'Disconnected by the server.'; if (m.p.reason === 'server_restart') { L.stop = false; L.status = 'reconnecting'; if (ONW) log(L.note, '#ffd27a'); } }   // a restart is not the end: the close that follows reconnects, so no Disconnected window
@@ -264,12 +264,27 @@ function onLobbyClose(quiet) { const L = ON.lobby; if (!L) return; if (quiet) on
 
 /* ---- markup ---- */
 const onField = (id, label, type, extra) => `<div class="ccfield"><label class="cclab" for="${id}">${label}</label><input id="${id}" name="${id}" type="${type}" ${extra || ''}></div>`;
+/* closed beta (server/src/auth/beta.ts, docs/server/BETA_CODE.md): one shared code, typed once by a new player. Shown on Create an account,
+   and on Sign in only after the server says this sign-in has no game account yet. The server keeps the rule; this only asks. */
+const onBetaOn = () => !!(ON.cfg && ON.cfg.beta), onBetaFull = () => onBetaOn() && !ON.cfg.beta.open;
+function onBetaHtml() {
+  if (!onBetaOn()) return ''; const b = ON.betaVal || {};
+  return `${onField('on-beta', 'Beta code', 'text', `autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="100" required value="${onEsc(b.code || '')}"`)}
+    <label class="ccchk onbeta"><input type="checkbox" id="on-betaok"${b.ok ? ' checked' : ''}> <span>I am <b>16 or older</b>, and I understand this is a test: <b>all characters and everything they own are wiped before launch</b>.</span></label>`;
+}
+async function onBetaSend(may) {   // nothing to do when the code is not asked for on this screen; may: an empty one is fine (someone else, with an account, signs in here)
+  const el = document.getElementById('on-beta'); if (!el || may && !el.value.trim()) return; const ok = document.getElementById('on-betaok');
+  ON.betaVal = { code: el.value.trim(), ok: !!(ok && ok.checked) };
+  if (!ON.betaVal.code) throw { message: 'Enter your beta code.', at: 'on-beta' };
+  if (!ON.betaVal.ok) throw { message: 'Tick the box to go on: you must be 16 or older, and characters are wiped before launch.', at: 'on-betaok' };
+  try { await onApi('POST', '/api/auth/beta', { code: ON.betaVal.code, accept: true }); } catch (e) { if (e.code === 'beta_code_wrong') e.at = 'on-beta'; if (e.code === 'beta_full') { ON.cfg.beta.open = false; ON.betaAsk = false; } throw e; }
+}
 const ON_PROV_NAME = { google: 'Google', apple: 'Apple', discord: 'Discord' };
 function onProvidersHtml() {
   const p = ON.cfg && ON.cfg.providers || {}; const b = [];
-  if (p.google) b.push(`<a class="ccb onprov" href="/api/auth/oauth/google" data-c="on-prov">Continue with Google</a>`);
-  if (p.apple) b.push(`<a class="ccb onprov onapple" href="/api/auth/oauth/apple" data-c="on-prov">Sign in with Apple</a>`);
-  if (p.discord) b.push(`<a class="ccb onprov ondiscord" href="/api/auth/oauth/discord" data-c="on-prov">Continue with Discord</a>`);
+  if (p.google) b.push(`<a class="ccb onprov" href="/api/auth/oauth/google" data-c="on-prov" data-p="google">Continue with Google</a>`);
+  if (p.apple) b.push(`<a class="ccb onprov onapple" href="/api/auth/oauth/apple" data-c="on-prov" data-p="apple">Sign in with Apple</a>`);
+  if (p.discord) b.push(`<a class="ccb onprov ondiscord" href="/api/auth/oauth/discord" data-c="on-prov" data-p="discord">Continue with Discord</a>`);
   return b.length ? `<div class="onor"><span>or</span></div><div class="ccmenu">${b.join('')}</div>` : '';
 }
 const onBanner = () => `${ON.msg ? `<p class="onmsg" role="status">${onEsc(ON.msg)}</p>` : ''}${ON.err ? `<p class="onerr" role="alert">${onEsc(ON.err)}</p>` : ''}`;
@@ -285,14 +300,15 @@ function onHtml() {
   if (v === 'unavailable') return onFrame('Online play is not available here', `<p>${ON.err ? onEsc(ON.err) : 'This copy of the game is not connected to an Anniabreen Online server (for example the GitHub Pages build). Online play needs the server.'}</p>
     <p class="ccnote">Offline play works exactly as before and your saved character is untouched.</p><div class="ccmenu">${ccBtn('on-home', 'Back to the title', {}, 'pri big')}</div>`);
   if (v === 'signin') return onFrame('Sign in', `${onAlpha()}<form class="onform" data-f="signin" novalidate>${onField('on-email', 'Email', 'email', 'autocomplete="username" inputmode="email" required maxlength="254"')}
-    ${onField('on-pw', 'Password', 'password', 'autocomplete="current-password" required maxlength="72"')}${onCaptchaHtml('login')}<div class="ccmenu"><button class="ccb pri big" type="submit"${busy}>Sign in</button></div></form>
+    ${onField('on-pw', 'Password', 'password', 'autocomplete="current-password" required maxlength="72"')}${ON.betaAsk ? onBetaHtml() : ''}${onCaptchaHtml('login')}<div class="ccmenu"><button class="ccb pri big" type="submit"${busy}>Sign in</button></div></form>
     ${onProvidersHtml()}<div class="onlinks">${ccBtn('on-view', 'Create an account', { v: 'register' }, 'sm')}${ccBtn('on-view', 'Forgot your password?', { v: 'forgot' }, 'sm')}</div>
     ${ON_ONLY ? '' : '<p class="ccnote">Your offline character stays in this browser and is never uploaded. Online characters are made new, on the server.</p>'}`);
+  if (v === 'register' && onBetaFull()) return onFrame('The beta is full', `<p>No new accounts can be made right now. If you already have one, sign in as usual.</p><div class="onlinks">${ccBtn('on-view', 'Sign in', { v: 'signin' }, 'sm')}</div>`);
   if (v === 'register') return onFrame('Create an account', `${onAlpha()}<form class="onform" data-f="register" novalidate>${onField('on-name', 'Display name <span class="ccnote">(optional)</span>', 'text', 'autocomplete="nickname" maxlength="32"')}
     ${onField('on-email', 'Email', 'email', 'autocomplete="email" inputmode="email" required maxlength="254"')}${onField('on-pw', 'Password <span class="ccnote">(at least 10 characters)</span>', 'password', 'autocomplete="new-password" required minlength="10" maxlength="72"')}
-    ${onField('on-pw2', 'Repeat the password', 'password', 'autocomplete="new-password" required minlength="10" maxlength="72"')}${onCaptchaHtml('register')}<div class="ccmenu"><button class="ccb pri big" type="submit"${busy}>Create account</button></div></form>
+    ${onField('on-pw2', 'Repeat the password', 'password', 'autocomplete="new-password" required minlength="10" maxlength="72"')}${onBetaHtml()}${onCaptchaHtml('register')}<div class="ccmenu"><button class="ccb pri big" type="submit"${busy}>Create account</button></div></form>
     ${onProvidersHtml()}<div class="onlinks">${ccBtn('on-view', 'I already have an account', { v: 'signin' }, 'sm')}</div>`);
-  if (v === 'sent') return onFrame('Check your email', `<p>We sent a link to ${ON.sentTo ? `<b>${onEsc(ON.sentTo)}</b>` : 'your address'} to confirm it. Open it <b>in this browser</b> to finish; it signs you in.</p><p class="ccnote">No email after a few minutes? Check the spam folder, or try again.</p><div class="onlinks">${ccBtn('on-view', 'Back to sign in', { v: 'signin' }, 'sm')}</div>`);
+  if (v === 'sent') return onFrame('Check your email', `<p>We sent a link to ${ON.sentTo ? `<b>${onEsc(ON.sentTo)}</b>` : 'your address'} to confirm it. Open it <b>in this browser</b> to finish; it signs you in.</p><p class="ccnote">No email after a few minutes? Check the spam folder, or try again.</p><p class="ccnote"><b>Signed up before?</b> No email comes for an address that already has an account. Sign in instead.</p><div class="onlinks">${ccBtn('on-view', 'Back to sign in', { v: 'signin' }, 'sm')}</div>`);
   if (v === 'forgot') return onFrame('Reset your password', `<form class="onform" data-f="forgot" novalidate>${onField('on-email', 'Email', 'email', 'autocomplete="email" inputmode="email" required maxlength="254"')}${onCaptchaHtml('recover')}<div class="ccmenu"><button class="ccb pri big" type="submit"${busy}>Send a reset link</button></div></form><div class="onlinks">${ccBtn('on-view', 'Back to sign in', { v: 'signin' }, 'sm')}</div>`);
   if (v === 'reset') return onFrame('Choose a new password', `<form class="onform" data-f="reset" novalidate>${onField('on-pw', 'New password <span class="ccnote">(at least 10 characters)</span>', 'password', 'autocomplete="new-password" required minlength="10" maxlength="72"')}${onField('on-pw2', 'Repeat it', 'password', 'autocomplete="new-password" required minlength="10" maxlength="72"')}<div class="ccmenu"><button class="ccb pri big" type="submit"${busy}>Save the new password</button></div></form>`);
   if (v === 'roster') return onFrame('Your characters', onRosterHtml(), true);
@@ -319,7 +335,7 @@ const ON_PURGE = 7;
 /* ---- Game Master (v0.44): the server checks the GM password against its own secret hash; see server/src/gm/ ---- */
 async function onLoadGm() {
   ON.view = 'gm'; ON.busy = true; ON.gm = ON.gm || { players: null, off: false }; ccRender();
-  try { const st = await onApi('GET', '/api/gm/status'); ON.session.gm = st.gm; ON.gm.until = st.until; ON.gm.off = false; ON.gm.mfa = st.mfa || null;
+  try { const st = await onApi('GET', '/api/gm/status'); ON.session.gm = st.gm; ON.gm.until = st.until; ON.gm.off = false; ON.gm.mfa = st.mfa || null; ON.gm.role = st.role || null;
     if (st.gm && (st.can || []).includes('sanction')) { try { ON.gm.sanctions = (await onApi('GET', '/api/gm/sanctions?active=1')).sanctions; } catch (e) { ON.gm.sanctions = null; } }   // PL-11-01
     if (st.gm) { try { ON.gm.susp = await onApi('GET', '/api/gm/suspicions' + (ON.gm.suspAll ? '?all=1' : '')); } catch (e) { ON.gm.susp = null; } }   // PL-03-06
     ON.gm.players = st.gm ? (await onApi('GET', '/api/gm/players')).players : null; ON.gm.can = st.can || [];
@@ -327,20 +343,23 @@ async function onLoadGm() {
   catch (e) { if (e.status === 404) ON.gm.off = true; else if (e.status === 403) { ON.session.gm = false; ON.gm.players = null; } else ON.err = e.message; }
   ON.busy = false; ccRender('#on-gmpw');
 }
+/* Supabase Auth answers the QR code as bare SVG text, which is not an address an <img> can load */
+const onQrSrc = q => /^data:/.test(q) ? q : 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(q);
 function onGmHtml() {
   const G = ON.gm || {}; if (ON.busy && !G.players) return '<p class="ccnote">Loading…</p>';
   if (G.off) return '<p>Game Master is not set up on this server.</p><p class="ccnote">The server owner turns it on with the GM_PASSWORD_HASH secret (docs/server/GAME_MASTER.md).</p>';
-  if (!ON.session.gm) { const mf = G.mfa || {}, en = G.enrol;   // PL-11-02: GM tools need the code from an authenticator app (always on the public realm)
-    return `<p class="ccnote">Signed in as your account. Enter the Game Master password${mf.required ? ' and the 6-digit code from your authenticator app' : ''} to unlock GM tools for this session.</p>
+  if (!ON.session.gm || G.reauth) { const mf = G.mfa || {}, en = G.enrol;   // PL-11-02: GM tools need the code from an authenticator app (always on the public realm)
+    return `<p class="ccnote">${G.reauth ? 'This needs a fresh Game Master sign-in.' : 'Signed in as your account.'} Enter the Game Master password${mf.required ? ' and the 6-digit code from your authenticator app' : ''} to unlock GM tools for this session.</p>
     <form class="onform" data-f="gmlogin" novalidate>${onField('on-gmpw', 'Game Master password', 'password', 'autocomplete="current-password" required maxlength="256"')}${mf.required ? onField('on-gmcode', 'Authenticator code', 'text', 'inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6"') : ''}<div class="ccmenu"><button class="ccb pri big" type="submit"${ON.busy ? ' disabled' : ''}>Unlock GM tools</button></div></form>
-    ${mf.required ? (en ? `<div class="ccsec"><div class="cchd"><span>Set up your authenticator</span></div><p class="ccnote">Add this key to an authenticator app (scan the code or type the key), then enter the 6-digit code it shows.</p>${en.qr ? `<img alt="Authenticator QR code" src="${onEsc(en.qr)}" width="180" height="180">` : ''}<p><code>${onEsc(en.secret || '')}</code></p>
+    ${mf.required ? (en ? `<div class="ccsec"><div class="cchd"><span>Set up your authenticator</span></div><p class="ccnote">Add this key to an authenticator app (scan the code or type the key), then enter the 6-digit code it shows.</p>${en.qr ? `<img alt="Authenticator QR code" src="${onEsc(onQrSrc(en.qr))}" width="180" height="180">` : ''}<p><code>${onEsc(en.secret || '')}</code></p>${/^otpauth:/.test(en.uri || '') ? `<p><a class="ccb sm" href="${onEsc(en.uri)}">Open in the authenticator app on this device</a></p>` : ''}
       <form class="onform" data-f="gmmfa">${onField('on-gmmfa', 'Code from the app', 'text', 'inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6"')}<button class="ccb sm" type="submit">Confirm</button></form></div>`
       : `<p class="ccnote">No authenticator yet? ${ccBtn('on-gmenrol', 'Set up authenticator', {}, 'sm')} (you may be asked to sign in again first)</p>`) : ''}`; }
   const ps = (G.players || []).slice().sort((a, b) => a.name.localeCompare(b.name));
-  return `<p class="onmsg">Game Master tools are unlocked${G.until ? ' until ' + onEsc(new Date(G.until).toLocaleTimeString()) : ''}. ${ccBtn('on-gmout', 'Lock GM tools', {}, 'sm')}</p>
+  return `<p class="onmsg">Game Master tools are unlocked${G.role ? ' (' + onEsc(G.role) + ')' : ''}${G.until ? ' until ' + onEsc(new Date(G.until).toLocaleTimeString()) : ''}. ${ccBtn('on-gmout', 'Lock GM tools', {}, 'sm')}</p>
     ${G.hw ? `<div class="ccsec"><div class="cchd"><span>Hearthwake (winter event)</span></div><p class="ccnote">Now ${G.hw.on ? 'running' : 'not running'} (${G.hw.mode === 'auto' ? 'by the calendar, ' + SF_HEARTHWAKE.WINDOW.from[1] + ' December to ' + SF_HEARTHWAKE.WINDOW.to[1] + ' January' : 'forced ' + G.hw.mode}). Everyone online sees the change at once; a restart goes back to the server's setting.</p><div class="ccmenu">${SF_HEARTHWAKE.MODES.map(m => ccBtn('on-gmhw', m === 'auto' ? 'By the calendar' : m === 'on' ? 'Force on' : 'Force off', { m }, 'sm' + (G.hw.mode === m ? ' pri' : ''))).join(' ')}</div></div>` : ''}
     <div class="ccsec"><div class="cchd"><span>Message everyone online</span></div><form class="onform" data-f="gmsay">${onField('on-gmsay', 'Notice', 'text', 'maxlength="240" autocomplete="off"')}<button class="ccb sm" type="submit">Send</button></form></div>
     <div class="ccsec"><div class="cchd"><span>Online now (${ps.length})</span> ${ccBtn('on-gm', 'Refresh', {}, 'sm')}</div>${ps.length ? ps.map(p => `<div class="ccgi"><b>${onEsc(p.name)}</b> <span class="ccnote">${onEsc(p.title || '')}${p.connected ? '' : ' · reconnecting'}</span> ${ccBtn('on-gmkick', 'Remove from realm', { id: p.characterId }, 'sm')}${(G.can || []).includes('help') && G.guides ? ccBtn('on-gmguide', 'Make guide', { id: p.characterId, on: '1' }, 'sm') : ''}</div>`).join('') : '<p class="ccnote">Nobody is online.</p>'}</div>
+    ${onGmGiveHtml(G)}
     ${onGmPagesHtml(G)}
     ${onGmGuidesHtml(G)}
     ${onGmEventsHtml(G)}
@@ -348,6 +367,17 @@ function onGmHtml() {
     ${onGmSanctionsHtml(G)}
     <p class="ccnote">Skills and stats stay in the offline GM menu; online, items go through compensations (grant, revoke) and event chests, which the economy journal records.</p>`;
 }
+/* giving back a lost item (MP-09-02 compensation, admin only): the character by name, the thing by the name the game shows */
+function onGmGiveHtml(G) {
+  if (!(G.can || []).includes('compensate')) return G.role === 'moderator' ? '<p class="ccnote">Giving items and banning need the admin role (GM_ROLES on the server).</p>' : '';
+  return `<div class="ccsec"><div class="cchd"><span>Give back a lost item</span></div>
+    <form class="onform" data-f="gmgive">${onField('on-gvname', 'Character name (exact)', 'text', 'maxlength="40" autocomplete="off"')}${onField('on-gvitem', 'Item (its name in the game, e.g. Kryss, Gold)', 'text', 'maxlength="64" autocomplete="off" list="on-gmitems"')}${onField('on-gvqty', 'How many', 'number', 'min="1" max="1000000" value="1"')}<div class="ccfield"><label class="cclab" for="on-gvbox">Put it in</label><select id="on-gvbox"><option value="pack">backpack</option><option value="bank">bank</option></select></div>${onField('on-gvwhy', 'Reason (kept in the record)', 'text', 'maxlength="500" autocomplete="off"')}<button class="ccb sm" type="submit">Give</button></form>
+    <datalist id="on-gmitems">${Object.values(SF.ITEMS).map(i => `<option value="${onEsc(i.n)}"></option>`).join('')}</datalist></div>`;
+}
+/* what a Game Master typed for a thing: its id or its name in the game */
+function onGmItemId(t) { const s = String(t || '').trim().toLowerCase(); if (!s) throw { message: 'Name the item.' };
+  if (Object.prototype.hasOwnProperty.call(SF.ITEMS, s)) return s;
+  const hit = Object.keys(SF.ITEMS).find(k => String(SF.ITEMS[k].n).toLowerCase() === s); if (!hit) throw { message: 'No item is called “' + t.trim() + '”. Pick a name from the list.' }; return hit; }
 /* PL-11-01 (server/src/gm/sanctions.ts): mute and suspend (moderators) or ban (admins) a player's whole account, always with a
    reason the player is shown; the list shows the sanctions in force, each with Lift. */
 function onGmSanctionsHtml(G) {
@@ -383,22 +413,22 @@ function onGmEventsHtml(G) {
   const can = G.can || [], ev = can.includes('event'), admin = can.includes('compensate'), evs = G.events || [];
   if (!G.events && !ev) return '';
   const at = id => onField(id, 'At (x, y; blank: where you stand)', 'text', 'maxlength="24" autocomplete="off" placeholder="where you stand"');
-  const one = e => `<div class="ccgi"><b>${onEsc(e.name)}</b> <span class="ccnote">${onEsc(e.realm)} · since ${onEsc(new Date(e.at).toLocaleTimeString())} · ${e.groups.reduce((n, g) => n + g.alive, 0)} creatures, ${e.heralds.length} heralds, ${e.decor.length} props, ${e.chests.length} chests</span> ${ev ? ccBtn('on-evstop', 'Stop the event', { ev: e.id }, 'sm') : ''}
+  const one = e => `<div class="ccgi"><b>${onEsc(e.name)}</b> <span class="ccnote">${onEsc(e.realm)} · since ${onEsc(new Date(e.at).toLocaleTimeString())} · ${e.groups.reduce((n, g) => n + g.alive, 0)} creatures, heralds ${e.heralds.length}, props ${e.decor.length}, chests ${e.chests.length}</span> ${ev ? ccBtn('on-evstop', 'Stop the event', { ev: e.id }, 'sm') : ''}
     ${e.groups.map(g => `<div class="ccnote">${onEsc(g.id)}: ${g.alive}/${g.spawned} ${onEsc(g.name || g.type)}${g.loot ? ' (with loot)' : ''} at ${Math.round(g.x)}, ${Math.round(g.y)} ${ev && g.alive ? ccBtn('on-evdespawn', 'Despawn', { ev: e.id, g: g.id }, 'sm') : ''}</div>`).join('')}
     ${e.heralds.map(h => `<div class="ccnote">${onEsc(h.id)}: ${onEsc(h.name)}: “${onEsc(h.line)}”${h.every ? ' every ' + h.every + ' s' : ''} ${ev ? ccBtn('on-evhgone', 'Remove', { ev: e.id, h: h.id }, 'sm') : ''}</div>`).join('')}
     ${e.decor.map(d => `<span class="ccnote">${onEsc(d.kind.replace(/^td_/, '').replace(/_/g, ' '))} ${ev ? ccBtn('on-evdgone', '×', { ev: e.id, d: d.id }, 'sm') : ''}</span>`).join(' ')}
     ${ev ? `<form class="onform" data-f="evspawn" data-ev="${e.id}">${onField('on-evtype-' + e.id, 'Creature (species id, e.g. orc, skeleton)', 'text', 'maxlength="64" autocomplete="off"')}${onField('on-evn-' + e.id, 'How many (1-20)', 'number', 'min="1" max="20" value="1"')}${onField('on-evname-' + e.id, 'Name shown (optional)', 'text', 'maxlength="48" autocomplete="off"')}${onField('on-evhue-' + e.id, 'Rare coat (optional, a tameable animal: ' + Object.keys(SF_RAREHUES.HUES).join(', ') + '); a player may tame it', 'text', 'maxlength="16" autocomplete="off"')}${at('on-evat-' + e.id)}${admin ? onField('on-evloot-' + e.id, 'With loot: the reason (admin; blank: no loot)', 'text', 'maxlength="500" autocomplete="off"') : ''}<button class="ccb sm" type="submit">Spawn group</button></form>
     <form class="onform" data-f="evherald" data-ev="${e.id}"><div class="ccfield"><label class="cclab" for="on-evh-${e.id}">Herald</label><select id="on-evh-${e.id}"><option value="">A new herald</option>${e.heralds.map(h => `<option value="${onEsc(h.id)}">${onEsc(h.id + ' ' + h.name)}</option>`).join('')}</select></div>${onField('on-evhname-' + e.id, 'New herald\'s name', 'text', 'maxlength="48" autocomplete="off"')}${onField('on-evline-' + e.id, 'Line', 'text', 'maxlength="160" autocomplete="off"')}${onField('on-evevery-' + e.id, 'Again every (s; 0 once)', 'number', 'min="0" max="900" value="0"')}${at('on-evhat-' + e.id)}<button class="ccb sm" type="submit">Cry</button></form>
     <form class="onform" data-f="evdecor" data-ev="${e.id}"><div class="ccfield"><label class="cclab" for="on-evkind-${e.id}">Prop</label><select id="on-evkind-${e.id}">${ON_GM_DECOR.map(k => `<option value="${k}">${k.replace(/^td_/, '').replace(/_/g, ' ')}</option>`).join('')}</select></div>${at('on-evdat-' + e.id)}<button class="ccb sm" type="submit">Set out</button></form>` : ''}
-    ${admin ? `<form class="onform" data-f="evchest" data-ev="${e.id}">${onField('on-evitems-' + e.id, 'Chest items (e.g. gold 500, katana 1)', 'text', 'maxlength="400" autocomplete="off"')}${onField('on-evcname-' + e.id, 'Chest name (optional)', 'text', 'maxlength="48" autocomplete="off"')}${onField('on-evwhy-' + e.id, 'Reason (in the journal)', 'text', 'maxlength="500" autocomplete="off"')}${at('on-evcat-' + e.id)}<button class="ccb sm" type="submit">Set out chest</button></form>` : ''}</div>`;
+    ${admin ? `<form class="onform" data-f="evchest" data-ev="${e.id}">${onField('on-evitems-' + e.id, 'Chest items (e.g. gold 500, kryss 1)', 'text', 'maxlength="400" autocomplete="off"')}${onField('on-evcname-' + e.id, 'Chest name (optional)', 'text', 'maxlength="48" autocomplete="off"')}${onField('on-evwhy-' + e.id, 'Reason (in the journal)', 'text', 'maxlength="500" autocomplete="off"')}${at('on-evcat-' + e.id)}<button class="ccb sm" type="submit">Set out chest</button></form>` : ''}</div>`;
   return `<div class="ccsec"><div class="cchd"><span>Live events (${evs.length})</span> ${ccBtn('on-gm', 'Refresh', {}, 'sm')}</div>
     ${ev ? `<div class="ccmenu">${ccBtn('on-gmhide', 'Go unseen', { on: 1 }, 'sm')} ${ccBtn('on-gmhide', 'Show yourself', { on: 0 }, 'sm')}</div><form class="onform" data-f="evstart">${onField('on-evnew', 'New event name', 'text', 'maxlength="48" autocomplete="off"')}<button class="ccb sm" type="submit">Start event</button></form>` : ''}
     ${evs.length ? evs.map(one).join('') : '<p class="ccnote">No event is running.</p>'}</div>`;
 }
 /* "x, y" → { x, y }, blank → {} (the server uses your character's place); anything else is refused here */
 function onGmAt(t) { t = String(t || '').trim(); if (!t) return {}; const m = /^(\d+(?:\.\d+)?)\s*[, ]\s*(\d+(?:\.\d+)?)$/.exec(t); if (!m) throw { message: 'Write the place as x, y (or leave it blank).' }; return { x: +m[1], y: +m[2] }; }
-/* "gold 500, katana 1" → [{ itemDef, qty }] */
-function onGmItems(t) { const out = []; for (const part of String(t || '').split(',').map(x => x.trim()).filter(Boolean)) { const m = /^([a-z][a-z0-9_]*)\s+(\d+)$/.exec(part) || /^([a-z][a-z0-9_]*)$/.exec(part); if (!m) throw { message: 'Write items as: gold 500, katana 1' }; out.push({ itemDef: m[1], qty: m[2] ? +m[2] : 1 }); } if (!out.length) throw { message: 'Name at least one item.' }; return out; }
+/* "gold 500, iron sword 1" → [{ itemDef, qty }] */
+function onGmItems(t) { const out = []; for (const part of String(t || '').split(',').map(x => x.trim()).filter(Boolean)) { const m = /^(.*?)(?:\s+(\d+))?$/.exec(part); out.push({ itemDef: onGmItemId(m[1]), qty: m[2] ? +m[2] : 1 }); } if (!out.length) throw { message: 'Name at least one item.' }; return out; }
 /* MP-08d (server/src/gm/pages.ts): the help queue, oldest first. Claim a page, go to it (your own character in the world, on
    another tab or device, moves there), send a stuck player to the nearest town, close it with a note (only GMs see it) and an
    optional reply the player is shown. The lines the player saw go with each page; they are evidence, not to be passed on. */
@@ -474,9 +504,9 @@ function onDrawPortraits() { onCaptchaMount(); document.querySelectorAll('#ccin 
 
 /* ---- events (delegated from the title screen's listeners in src/creation-ui.js) ---- */
 async function onClick(c, d) {
-  if (c === 'on-prov') return;   // a plain link to the provider start: the browser navigates
+  if (c === 'on-prov') return document.getElementById('on-beta') ? onAct(async () => { await onBetaSend(); location.assign('/api/auth/oauth/' + d.p); }) : undefined;   // a plain link to the provider start: the browser navigates (with the beta code asked for, the code goes first)
   if (c === 'on-home') { onLobbyClose(true); CCD.screen = 'home'; ccRender('[data-c=online]'); return; }
-  if (c === 'on-view') { ON.view = d.v; ON.err = ''; ON.msg = ''; ccRender(onFocusFor()); return; }
+  if (c === 'on-view') { ON.view = d.v; ON.betaAsk = false; ON.err = ''; ON.msg = ''; ccRender(onFocusFor()); return; }
   if (c === 'on-roster') { ON.err = ''; ON.msg = ''; return onLoadRoster(); }
   if (c === 'on-account') { ON.err = ''; ON.msg = ''; return onLoadAccount(); }
   if (c === 'on-gm') { ON.err = ''; ON.msg = ''; return onLoadGm(); }
@@ -510,8 +540,9 @@ async function onClick(c, d) {
 }
 async function onAct(fn) {
   if (ON.busy) return; ON.busy = true; ON.err = ''; const keepMsg = ON.msg;
-  try { await fn(); } catch (e) { ON.msg = ''; ON.err = e.message || 'Something went wrong.'; if (e.status === 401 && ON.view !== 'signin') { ON.session = null; ON.view = 'signin'; } }
-  ON.busy = false; if (ON.msg === keepMsg && ON.err) ON.msg = ''; if (CCD.screen === 'online') { ccRender(); onDrawPortraits(); if (ON.view === 'lobby') onLobbyPaint(); }
+  const typed = ON.view === 'gm' ? [...document.querySelectorAll('#ccin input:not([type=password]), #ccin select')].filter(e => e.id).map(e => [e.id, e.value]) : [];   // a refused Game Master form keeps what was typed
+  try { await fn(); } catch (e) { ON.msg = ''; ON.err = e.message || 'Something went wrong.'; if (e.code === 'gm_reauth' && ON.gm) ON.gm.reauth = true; if (e.status === 401 && ON.view !== 'signin') { ON.session = null; ON.view = 'signin'; } }
+  ON.busy = false; if (ON.msg === keepMsg && ON.err) ON.msg = ''; if (CCD.screen === 'online') { ccRender(); onDrawPortraits(); if (ON.view === 'lobby') onLobbyPaint(); if (ON.err) for (const [id, v] of typed) { const e = document.getElementById(id); if (e) e.value = v; } }
 }
 const onMailOk = m => /^\S+@\S+\.\S+$/.test(m.trim()), ON_MAIL_ERR = { message: 'Enter your email address, such as name@example.com.', at: 'on-email' };
 async function onSubmit(form) {
@@ -521,18 +552,18 @@ async function onSubmit(form) {
   let at = null;
   await onAct(async () => { try {
     ON.msg = '';
-    if (f === 'signin') { if (!v('on-email') || !v('on-pw')) throw { message: 'Enter your email and password.' }; const r = await onApi('POST', '/api/auth/login', onCaptchaBody({ email: v('on-email'), password: v('on-pw') })); await onRefreshSession(); if (r.csrfToken && ON.session) ON.session.csrfToken = r.csrfToken; return onLoadRoster(); }
+    if (f === 'signin') { if (!v('on-email') || !v('on-pw')) throw { message: 'Enter your email and password.' }; await onBetaSend(true); let r; try { r = await onApi('POST', '/api/auth/login', onCaptchaBody({ email: v('on-email'), password: v('on-pw') })); } catch (e) { if (e.code === 'beta_code_required') { ON.betaAsk = true; e.at = 'on-beta'; e.message = ON_AUTH_MSG.beta_code_required; } throw e; } ON.betaAsk = false; ON.betaVal = null; await onRefreshSession(); if (r.csrfToken && ON.session) ON.session.csrfToken = r.csrfToken; return onLoadRoster(); }
     if (f === 'register') {
       if (!onMailOk(v('on-email'))) throw ON_MAIL_ERR; if (v('on-pw').length < 10) throw { message: 'The password needs at least 10 characters.', at: 'on-pw' }; if (v('on-pw') !== v('on-pw2')) throw { message: 'The two passwords differ.', at: 'on-pw2' };
       const body = { email: v('on-email').trim(), password: v('on-pw') }; if (v('on-name').trim()) body.displayName = v('on-name').trim();
-      await onApi('POST', '/api/auth/register', onCaptchaBody(body)); ON.sentTo = body.email; ON.view = 'sent'; return;
+      await onBetaSend(); await onApi('POST', '/api/auth/register', onCaptchaBody(body)); ON.betaVal = null; ON.sentTo = body.email; ON.view = 'sent'; return;
     }
     if (f === 'forgot') { if (!onMailOk(v('on-email'))) throw ON_MAIL_ERR; const r = await onApi('POST', '/api/auth/recover', onCaptchaBody({ email: v('on-email') })); ON.msg = r.message; ON.view = 'signin'; return; }
     if (f === 'reset' || f === 'password') {
       const pw = v(f === 'reset' ? 'on-pw' : 'on-npw'); if (pw.length < 10) throw { message: 'The password needs at least 10 characters.' }; if (f === 'reset' && pw !== v('on-pw2')) throw { message: 'The two passwords differ.' };
       await onApi('POST', '/api/auth/password', { password: pw }); await onRefreshSession(); ON.msg = 'Your password has been changed.'; return f === 'reset' ? onLoadRoster() : onLoadAccount();
     }
-    if (f === 'gmlogin') { if (!v('on-gmpw')) throw { message: 'Enter the Game Master password.' }; const code = v('on-gmcode').replace(/\s/g, ''); await onApi('POST', '/api/gm/login', Object.assign({ password: v('on-gmpw') }, code ? { code } : {})); ON.session.gm = true; ON.msg = 'Welcome, Game Master.'; return onLoadGm(); }
+    if (f === 'gmlogin') { if (!v('on-gmpw')) throw { message: 'Enter the Game Master password.' }; const code = v('on-gmcode').replace(/\s/g, ''); await onApi('POST', '/api/gm/login', Object.assign({ password: v('on-gmpw') }, code ? { code } : {})); ON.session.gm = true; ON.gm.reauth = false; ON.msg = 'Welcome, Game Master.'; return onLoadGm(); }
     if (f === 'gmmfa') { const code = v('on-gmmfa').replace(/\s/g, ''); if (!/^\d{6}$/.test(code)) throw { message: 'Enter the 6-digit code.' }; await onApi('POST', '/api/gm/mfa/confirm', { factorId: ON.gm.enrol.factorId, code }); ON.gm.enrol = null; ON.msg = 'Authenticator set up. Now unlock GM tools with the password.'; return onLoadGm(); }   // PL-11-02
     if (f === 'gmsusp') { const id = +form.dataset.id, note = v('on-susp-' + id).trim(); if (note.length < 3) throw { message: 'Write what you found in a few words.' }; await onApi('POST', `/api/gm/suspicions/${id}/review`, { note }); ON.msg = 'Marked reviewed.'; return onLoadGm(); }   // PL-03-06
     if (f === 'gmlift') { const id = +form.dataset.id, why = v('on-sxlift-' + id).trim(); if (why.length < 8) throw { message: 'Give the reason in a sentence.' }; await onApi('POST', `/api/gm/sanctions/${id}/lift`, { reason: why }); ON.msg = 'Lifted.'; return onLoadGm(); }   // PL-11-01
@@ -552,6 +583,11 @@ async function onSubmit(form) {
     if (f === 'evchest') { const ev = form.dataset.ev, why = v('on-evwhy-' + ev).trim(); if (why.length < 8) throw { message: 'Give the reason in a sentence.' };
       const b = Object.assign({ eventId: ev, requestId: crypto.randomUUID(), reason: why, items: onGmItems(v('on-evitems-' + ev)) }, onGmAt(v('on-evcat-' + ev))); if (v('on-evcname-' + ev).trim()) b.name = v('on-evcname-' + ev).trim();
       const r = await onApi('POST', '/api/gm/events/chest', b); ON.msg = 'Chest set out (journal ' + String(r.tx).slice(0, 8) + ').'; return onLoadGm(); }
+    if (f === 'gmgive') { const name = v('on-gvname').trim(), why = v('on-gvwhy').trim(), itemDef = onGmItemId(v('on-gvitem')), qty = Math.max(1, Math.floor(+v('on-gvqty')) || 1), where = v('on-gvbox');
+      if (!name) throw { message: 'Write the character\'s name.' }; if (why.length < 8) throw { message: 'Give the reason in a sentence.' };
+      const ch = await onApi('GET', '/api/gm/characters?name=' + encodeURIComponent(name));
+      await onApi('POST', '/api/gm/grant', { characterId: ch.characterId, itemDef, qty, container: where, reason: why, requestId: crypto.randomUUID() });
+      ON.msg = `Gave ${qty} × ${SF.ITEMS[itemDef].n} to ${ch.name}, into the ${where === 'bank' ? 'bank' : 'backpack'}.`; return onLoadGm(); }
     if (f === 'gmsay') { const t = v('on-gmsay').trim(); if (!t) throw { message: 'Write a message first.' }; const r = await onApi('POST', '/api/gm/broadcast', { text: t }); ON.msg = `Sent to ${r.sent} online.`; return onLoadGm(); }
     if (f === 'reauth') { await onApi('POST', '/api/auth/reauth', { password: v('on-repw') }); return onLoadAccount(); }
     if (f === 'profile') { const n = v('on-dname').trim(); await onApi('PATCH', '/api/account', { displayName: n || null }); ON.msg = 'Saved.'; return onLoadAccount(); }
@@ -1339,9 +1375,9 @@ const OW_PAGE_ACTS = new Set(['padl', 'abbars', 'pf', 'speak', 'ctkind', 'trto',
   'ride', 'dismount']);   // UOR-5c: src/mounts.js sends pet { op: 'ride' | 'dismount' } itself
 const OW_HOUSE_ACTS = new Set(['hsuse', 'hsdoor', 'hsname', 'hsdoors', 'hsrekey', 'hslist', 'hsunlist', 'hseject', 'hsstore', 'hsdown', 'hssecure', 'hsrelease', 'hsacc', 'hsput', 'hstake', 'hspay', 'hsprepay', 'hsdemolish', 'hsgive']);   // MP-08h-06: demolish, give away   // MP-08h-05: the upkeep   // MP-08h-04: the storage window   // src/housing-ui.js: online-only, sent by hsGo / hsSend
 /* Options online (MP-05-09): only the settings that stay on this device (Reduced gore among them); saving, the character and keys stay offline */
-const OW_OPTIONS = new Set(['optgore', 'names', 'zoom', 'mute', 'music', 'mirror', 'sprintt', 'optscale', 'opthint', 'close']);
+const OW_OPTIONS = new Set(['optgore', 'optfx', 'names', 'zoom', 'mute', 'music', 'mirror', 'sprintt', 'optscale', 'opthint', 'close']);
 /* online item UI (Server Items v1): panels and views that only draw are allowed; item changes are sent to the server */
-const OW_UI = new Set(['tfmore', 'bag', 'gear', 'eqwin', 'eqclose', 'eqsel', 'bagfilter', 'bagsort', 'bagclear', 'baginspect', 'close', 'tab', 'gearart', 'page', 'assign', 'setslot', 'gqtrack', 'gqrechide']);   // gqtrack / gqrechide: tracking a quest is this page's own (MP-05-10)   // page, assign, setslot: the hotbar (MP-05-03), kept by the server since MP-05-03b (owHotbarSync)
+const OW_UI = new Set(['tfmore', 'bag', 'journal', 'skills', 'gear', 'eqwin', 'eqclose', 'eqsel', 'bagfilter', 'bagsort', 'bagclear', 'baginspect', 'close', 'tab', 'gearart', 'page', 'assign', 'setslot', 'gqtrack', 'gqrechide']);   // gqtrack / gqrechide: tracking a quest is this page's own (MP-05-10)   // page, assign, setslot: the hotbar (MP-05-03), kept by the server since MP-05-03b (owHotbarSync)
 const OW_ITEM_ACTS = new Set(['equip', 'uneq', 'drop', 'take', 'takeall', 'split', 'mergekind', 'bagmerge', 'useitem', 'bandother', 'slot']);   // useitem / bandother / slot: bandages, potions and food (MP-05-03)
 const OW_COUNTER_ACTS = new Set(['depgold', 'dep', 'depeq', 'wd', 'buy', 'sell', 'train', 'gqacc', 'gqclaim', 'gqmore', 'qaccept', 'qwick', 'qturn', 'notewrite', 'notecash', 'stablein', 'stableout', 'stabledeed', 'stabledeedout', 'packbuy', 'nrepair', 'wotake', 'wofill']);   // wotake / wofill: crafting work orders (SBX-3)   // nrepair: a paid repair at a crafting keeper (gold sinks, SF.NPC_REPAIR)   // packbuy: a pack animal (UOR-5b)   // stablein / stableout: the stable (UOR-5a)   // notewrite / notecash: bank notes (UOR-1a)   // gq*: the quest buttons (MP-05-10)   // the game's bank, shop and lesson buttons (Server Economy v1, Server Trainers v1)
 const OW_COUNTER_REACH = 4;   // game.js atCounter; the server allows half a tile more for latency   // Space arms on a creature (or stands down); Escape clears the selection
@@ -1547,7 +1583,7 @@ function owMessage(m) {
       if (p.summon && p.owner) { owSummonEnter(p, now); return; }   // MP-05-06b: a summon (yours, or someone else's)
       if (!MON[p.type]) return; bsWarm(p.type);
       if (p.owner) { owPetEnter(p, now); return; }   // MP-05-07: a tamed pet (yours, or someone else's)
-      const e = { kind: 'mon', online: true, id: 1e6 + p.nid, nid: p.nid, type: p.type, ...(SF_RAREHUES.ok(p.type, p.hue) ? { hue: p.hue } : {}), name: p.name || MON[p.type].n, x: p.x, y: p.y, sect: p.sect, speed: p.speed, hp: p.hp, max: p.max, state: 'idle', buf: [[now, p.x, p.y, p.sect, p.speed]] };
+      const e = { kind: 'mon', online: true, id: 1e6 + p.nid, nid: p.nid, type: p.type, ...(SF_RAREHUES.ok(p.type, p.hue) ? { hue: p.hue } : {}), ...(p.aloft ? { aloft: true } : {}), name: p.name || MON[p.type].n, x: p.x, y: p.y, sect: p.sect, speed: p.speed, hp: p.hp, max: p.max, state: 'idle', buf: [[now, p.x, p.y, p.sect, p.speed]] };
       if (MON[p.type].scout) e.actorId = 'mon:' + p.type + ':' + p.nid;   // a human foe is dressed by its actor id (src/wardrobe.js): without one src/npc3d.js drew nothing but its name and shadow
       W.remotes.set(p.nid, e); ents.push(e); W.creatures = (W.creatures || 0) + 1; owBar();
       if (typeof p.say === 'string' && p.say) { e.state = 'tele'; e.st = GT; e.atkSt = GT; e.atkRow = e.sect || 0; e.mode = 'melee'; e.recUntil = GT + ((MON[p.type] && MON[p.type].tele) || .6) + 2; try { say(e, p.say); monSound(e, 'idle'); } catch (er) { } }   // MP-04-04c: out of hiding with a shout ('Ambush!'), its blow already winding up (game.js aiMon)
@@ -1723,7 +1759,7 @@ function owCombat(p) {
   if (p.k === 'trap' && p.how === 'snare') return owSnareSprung(p, t, me);
   if (p.k === 'trap' && p.how === 'rune') { owRuneBurst(p, t, me); return; }   // MP-05-06b: a Rune Trap's spark
   if (p.k === 'trap') { const at = { x: p.x + .5, y: p.y + .5 }, tc = [...CHESTS.values()].find(o => o.x === p.x && o.y === p.y); if (tc) { tc.trap = 0; tc.trapSeen = false; }   // MP-05-09c: a found trap is spent (W is ONW in here, not the map's width)
-    try { sndAt('trap.spring', at); } catch (e) { } if (p.how === 'boom') { FX.push({ k: 'boom', x: at.x, y: at.y, r: .8, t0: GT, dur: .5 }); if (t && p.dmg) floater(t.x, t.y, '-' + p.dmg, '#ff8a6a'); }
+    try { sndAt('trap.spring', at); } catch (e) { } WFX.trap(p.how === 'boom' ? 'fire' : 'gas', at.x, at.y); if (p.how === 'boom') { FX.push({ k: 'boom', x: at.x, y: at.y, r: .8, t0: GT, dur: .5 }); if (t && p.dmg) floater(t.x, t.y, '-' + p.dmg, '#ff8a6a'); }
     if (me) log(p.how === 'boom' ? 'The chest explodes in your face!' : 'A poison needle pricks your finger!', p.how === 'boom' ? '#ff8a6a' : '#7be07b'); return; }
   if (p.k === 'mimic') { if (t) try { say(t, '*the lid snaps open*'); } catch (e) { } if (owEnt(p.by) === P) { log('The chest grins at you. It is a mimic!', '#ff8a6a'); try { snd('combat.warn'); } catch (e) { } } return; }
   if (p.k === 'fixture') { owFixtureSeen(p); return; }   // MP-05-09d
@@ -1737,11 +1773,12 @@ function owCombat(p) {
      and confirmed late when the retry is in */
   if (p.k === 'unsaved') { log(p.reason || 'The server could not save that yet.', '#ffb070'); return; }
   if (p.k === 'saved') { if (p.late) log('Saved.', '#a0e0a0'); return; }
-  if (p.k === 'tele' && a && a.kind === 'mon') { const s0 = a.state; a.state = 'tele'; a.st = GT; a.atkSt = GT; a.atkRow = a.sect || 0; a.mode = p.mode || 'melee'; a.recUntil = GT + (p.dur || .6) + 2;
-    if (s0 !== 'tele') try { monSound(a, s0); } catch (e) { }   // the game's wind-up cue (a boss's slam has its own, MP-05-09)
+  if (p.k === 'breath' || p.k === 'soar' || p.k === 'land') { drgNews(p, a); return; }   // dragons (src/dragons.js)
+  if (p.k === 'tele' && a && a.kind === 'mon') { const s0 = a.state; a.state = 'tele'; a.st = GT; a.atkSt = GT; a.atkRow = a.sect || 0; a.mode = p.mode || 'melee'; if (Number.isFinite(p.x)) a.aim = { x: p.x, y: p.y }; a.recUntil = GT + (p.dur || .6) + 2;
+    if (s0 !== 'tele') try { ecoAlertSound(a, t); monSound(a, s0); } catch (e) { }   // the game's wind-up cue (a boss's slam has its own, MP-05-09)
     return; }
   /* MP-05-09, the dungeon bosses (game.js monStrike): the slam's ring, a bolt's flight, a dodged bolt, a ward that re-forms */
-  if (p.k === 'blast' && a) { a.state = 'rec'; a.st = GT; a.impactT = GT; a.recUntil = GT + ((MON[a.type] && MON[a.type].rec) || 1); FX.push({ k: 'boom', x: a.x, y: a.y, r: p.r || 2, t0: GT, dur: .5 }); try { sndAt('combat.blast', a); } catch (e) { } return; }
+  if (p.k === 'blast' && a) { a.state = 'rec'; a.st = GT; a.impactT = GT; a.recUntil = GT + ((MON[a.type] && MON[a.type].rec) || 1); if (!VFX.slam(a, p.r || 2)) FX.push({ k: 'boom', x: a.x, y: a.y, r: p.r || 2, t0: GT, dur: .5 }); try { sndAt('combat.blast', a); } catch (e) { } return; }
   if (p.k === 'bolt' && a) { a.state = 'rec'; a.st = GT; a.impactT = GT; a.recUntil = GT + ((MON[a.type] && MON[a.type].rec) || 1); EFX.push({ k: 'proj', x: a.x, y: a.y, tx: p.x, ty: p.y, t0: GT, t1: GT + (p.flight || .5), col: MON[a.type] && MON[a.type].boss ? '#ffd070' : '#ff8a30', big: 1, at: GT + 99, fn: () => { } }); return; }
   if (p.k === 'dodged') { floater(p.x, p.y, 'dodged', '#c8c8c8'); return; }
   if (p.k === 'spell' && p.ph) { owSpell(p); return; }   // MP-05-06: your own spell's progress
@@ -1770,18 +1807,21 @@ function owCombat(p) {
   if (p.k === 'flask' && a) { EFX.push({ k: 'flask', sx: a.x, sy: a.y, x: p.x, y: p.y, r: p.r || 2.4, t0: GT, until: GT + (p.fuse || 1.3) + .5 }); return; }   // MP-05-03b: a cinder flask in the air (game.js throwFlask)
   if (p.k === 'boom') { FX.push({ k: 'boom', x: p.x, y: p.y, r: p.r || 2.4, t0: GT, dur: .5 }); try { sndAt('combat.blast', { x: p.x, y: p.y }); } catch (e) { } return; }
   if (p.k === 'cured' && t) { if (me) { P.poison = null; refreshHud(); } floater(t.x, t.y, 'cured', '#7ee08a'); return; }
-  if (p.k === 'poison' && t) { if (me) { P.hp = p.hp; refreshHud(); } floater(t.x, t.y, '-' + p.dmg, '#7be07b'); return; }
+  if (p.k === 'poison' && t) { try { VFX.hit(t, null, 'poison'); } catch (e) { } if (me) { P.hp = p.hp; refreshHud(); } floater(t.x, t.y, '-' + p.dmg, '#7be07b'); return; }
   if (p.k === 'ward' && a) { a.ward = p.ward; say(a, '*ward*'); try { sndAt('magic.ward', a, { gain: .6 }); } catch (e) { } return; }
   /* MP-05-02: a weapon proc fired (the game's own small overhead word, journal line and sound, game.js procFeedback), and the
      secondary damage procs deal (Double Strike, Cleave, Riposte, bleeding) */
   if (p.k === 'proc') { owProc(p, a, t, me); return; }
   if (p.k === 'unbind') { if (t) { t.rooted = 0; t.pinHold = 0; floater(t.x, t.y, 'free', '#5fe0d0'); } return; }   // QA III #506: a wound broke the bind (the server's bindBreak)
-  if (p.k === 'wound') { if (!t) return; if (t.kind === 'mon') { if (p.hp !== undefined) t.hp = p.hp; if (p.max) t.max = p.max; t.hitT = GT; if (p.ward) floater(t.x, t.y - .4, 'ward ' + p.ward, '#e8d090'); floater(t.x, t.y, String(p.dmg), p.why === 'bleed' ? '#e06060' : p.why === 'poison' ? '#7be07b' : '#ffd27a'); if (mine) t.nameUntil = GT + 3; } else { t.hitT = GT; floater(t.x, t.y, String(p.dmg), p.why === 'bleed' ? '#e06060' : '#ffd27a'); if (me && p.why === 'bleed') log(`You bleed for ${p.dmg}.`, '#e06060', 'combat'); } return; }   // the PvP law, part 3b: a character bleeding from another's blade
+  if (p.k === 'wound') { if (!t) return; if (p.why !== 'poison' && p.dmg > 0) try { VFX.hit(t, a, 'bleed'); } catch (e) { } if (t.kind === 'mon') { if (p.hp !== undefined) t.hp = p.hp; if (p.max) t.max = p.max; t.hitT = GT; if (p.ward) floater(t.x, t.y - .4, 'ward ' + p.ward, '#e8d090'); floater(t.x, t.y, String(p.dmg), p.why === 'bleed' ? '#e06060' : p.why === 'poison' ? '#7be07b' : '#ffd27a'); if (mine) t.nameUntil = GT + 3; } else { t.hitT = GT; floater(t.x, t.y, String(p.dmg), p.why === 'bleed' ? '#e06060' : '#ffd27a'); if (me && p.why === 'bleed') log(`You bleed for ${p.dmg}.`, '#e06060', 'combat'); } return; }   // the PvP law, part 3b: a character bleeding from another's blade
   if (p.k === 'hit' || p.k === 'miss' || p.k === 'parry' || p.k === 'whiff') {
     if (a && (a.kind === 'mon' || a.kind === 'pet')) { a.state = 'rec'; a.st = GT; a.impactT = GT; a.recUntil = GT + ((MON[a.type] && MON[a.type].rec) || 1); }
     else if (mine) { try { playOnce((p.w || 'Unarmed') + '_Attack', 0); P.lunge = .001; P.drawn = true; P.lastCombat = GT; SF.swingSpend(P.sw, GT); { const w = wDef(); if (p.k === 'miss' && w.inn && w.inn.missRecover) P.sw.t -= swingDelayOf(P, w) * w.inn.missRecover; }   /* the katana's miss recovery, as the server */ snd('swing.' + String(p.w || 'Unarmed').toLowerCase(), { key: 'P' }); } catch (e) { } }
     else if (a) a.lunge = .001;
+    if (t && a) try { VFX.swing(a, t, p.w || ''); } catch (e) { }
+    try { onlineBlowSound(p, a, t); } catch (e) { }
     if (p.k === 'whiff' || !t) return;
+    if (p.k === 'parry' || (p.k === 'hit' && p.dmg > 0)) try { VFX.hit(t, a, p.spell || p.why ? 'spell' : 'phys', { blocked: p.k === 'parry', ranged: !!p.ranged || p.w === 'Bow' || p.w === 'Crossbow', w: { fam: p.w || '' } }, p.hp !== undefined && p.hp <= 0); } catch (e) { }   // sparks and blood (src/spellfx.js), as hitSound does offline
     if (t.kind === 'mon' || t.kind === 'pet') { if (p.hp !== undefined) t.hp = p.hp; if (p.max) t.max = p.max; if (p.ward) floater(t.x, t.y - .4, 'ward ' + p.ward, '#e8d090'); if (p.k === 'hit') { t.hitT = GT; floater(t.x, t.y, String(p.dmg), '#ffd27a'); } else floater(t.x, t.y, 'miss', '#c8c8c8'); if (mine) t.nameUntil = GT + 3; }
     else if (me) { P.lastCombat = GT; if (p.spell && p.k === 'hit') log(`The ${a && a.name || 'creature'}'s spell strikes you: ${p.dmg}${p.resisted ? ' (resisted)' : ''}.`, '#ff9a8a', 'combat'); if (p.resisted) floater(P.x, P.y - .4, 'resisted', '#c8a0ff'); if (p.absorbed) { floater(P.x, P.y - .4, 'absorbed ' + p.absorbed, '#e8c070'); if (!(p.dmg > 0)) { try { wardSound(P); } catch (e) { } refreshHud(); return; } }   /* MP-05-06b: Rebounding Armor soaked the blow */ if (p.k === 'hit' && p.dmg > 0) { P.hp = p.hp; floater(P.x, P.y, '-' + p.dmg, '#ff6a5a'); try { hurtVoice(.8); } catch (e) { } } else floater(P.x, P.y, p.k === 'parry' ? 'parry' : 'dodge', p.k === 'parry' ? '#cfe8ff' : '#c8c8c8'); refreshHud(); }
     else if (t.folk) { if (p.hp !== undefined) t.hp = p.hp; if (p.max) t.max = p.max; t.hitT = GT; floater(t.x, t.y, p.k === 'hit' ? String(p.dmg) : 'miss', p.k === 'hit' ? '#ffd27a' : '#c8c8c8'); if (mine) t.nameUntil = GT + 3; }   // MP-04-01c: Tobin or Hale struck
@@ -1789,10 +1829,11 @@ function owCombat(p) {
     return;
   }
   if (p.k === 'death') {
+    if (t) try { VFX.fell({ x: t.x, y: t.y, mon: t.type && MON[t.type] ? t.type : null, mine: me }, t.kind !== 'mon' && t.kind !== 'pet'); } catch (e) { }
     if (t && t.kind === 'mon' && t.actorId) W.fell = (W.fell || []).concat({ kind: 'mon', type: t.type, actorId: t.actorId, x: t.x, y: t.y }).slice(-8);   // owFell
     if (me) { P.hp = 0; P.ghost = true; P.poison = null; P.armed = false; P.war = false; P.sel = null; P.ghostAt = GT; W.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: true }); log(`${p.bp ? 'You have been slain by ' + p.by : 'You have died' + diedTo(p.by)}. ${p.gh ? SF_GREENHAND.LINES.death : p.kept ? 'Your belongings stay with you on this protected ground.' : 'Your tradeable belongings stay on your body' + (p.left ? ' for ' + Math.round(p.left / 60) + ' minutes' : '') + '.'} Walk to a shrine or healer to be restored, or use Return to shrine.`, '#ff6a5a'); try { snd('player.death'); } catch (e) { } owBar(); refreshHud(); }
     else if (t && t.kind === 'pet') t.hp = 0;   // MP-05-07: the owner hears it as combat { k: 'pet', ph: 'died' }
-    else if (t && t.kind === 'mon') { t.hp = 0; if (p.by === W.nid) { log('You have slain the ' + (t.name || p.name) + '.', '#ffe08a'); if (P.sel === t) P.sel = null; P.armed = false; } }
+    else if (t && t.kind === 'mon') { t.hp = 0; try { deathSound(t); } catch (e) { } if (p.by === W.nid) { log('You have slain the ' + (t.name || p.name) + '.', '#ffe08a'); if (P.sel === t) P.sel = null; P.armed = false; } }
     else if (t) { if (t.kind === 'remote') t.ghost = true; if (P.sel === t) { P.sel = null; P.armed = false; } log(`${p.name || t.name} ${p.bp ? 'has been slain by ' + p.by : 'has died' + (p.by ? ' to a ' + p.by : '')}.`, '#ffb070'); }
     return;
   }
@@ -2024,7 +2065,7 @@ function owSpell(p) {   // what the caster hears about its own spell
   if (owUnveilPhase(p, sp)) return;   // MP-05-06b: a held Unveil aims at the ground
   if (p.ph === 'prep') { P.prep = { sp, t0: GT, t1: GT + (p.dur || sp.prep), x0: P.x, y0: P.y, scroll: !!p.scroll, online: true }; P.held = null; return; }
   if (p.ph === 'held') { P.prep = null; P.held = { sp, t0: GT, until: GT + (p.hold || SF.MAGERY.HOLD), online: true }; try { snd('magic.prepare', { key: 'P' }); } catch (e) { } if (sp.effect === 'melee_ward' || sp.effect === 'spell_ward') return;   /* the wards go off as they are held (magic.js prepTick); the server releases them */ if (sp.id === 'magery.56') openPanel('mform');   /* MP-05-06b: Borrowed Form asks for a shape (or tap yourself: the last one) */ log(`${n} is held for ${p.hold || SF.MAGERY.HOLD} s. Tap a ${sp.tgt === 'friend' ? 'person (or yourself)' : sp.tgt === 'anchor' ? 'person, a creature or yourself at the centre' : sp.tgt === 'self' ? 'yourself (or tap the spell again)' : sp.tgt === 'ghost' ? 'ghost within 2 m' : 'creature'} to release; Esc lets it go.`, '#ffe08a'); return; }
-  P.prep = null; if (p.ph !== 'released') P.held = null; else { P.held = null; try { playOnce('CastRelease', 0); if (sp.delay) snd('magic.release', { key: 'P' }); } catch (e) { } }
+  P.prep = null; if (p.ph !== 'released') P.held = null; else { P.held = null; try { playOnce('CastRelease', 0); if (sp.delay) snd(launchSnd(sp), { key: 'P' }); } catch (e) { } }
   P.spellReadyAt = GT + SF.MAGERY.RECOVERY;
   if (p.ph === 'fizzle') { log(p.scroll ? 'The scroll crumbles and the spell fizzles.' : 'The spell fizzles.', '#a8a8a8'); try { snd('magic.fizzle', { key: 'P' }); } catch (e) { } }
   else if (p.ph === 'interrupted') { log((p.reason || 'Your preparation is interrupted!') + (p.cost ? ` (−${p.cost} mana)` : ''), '#ffb070'); try { snd('magic.fizzle', { key: 'P' }); } catch (e) { } }
@@ -2056,7 +2097,8 @@ function owMagicEvent(p, a, t) {   // what everyone in view sees: the chant, a f
   if (p.k === 'cast') { if (a && sp) { say(a, sp.chant); FX.push({ k: 'msign', e: a, id: sp.id, t0: GT, dur: (p.dur || sp.prep) + .2 }); } return; }
   if (p.k === 'fizzle') { if (a) FX.push({ k: 'puff', x: a.x, y: a.y, t0: GT, dur: .6 }); return; }
   if (p.k === 'missile' && p.r) { if (Number.isFinite(p.x)) EFX.push({ k: 'groundwarn', id: p.id, x: p.x, y: p.y, r: p.r, t0: GT, at: GT + (p.flight || 1) }); return; }   // MP-05-06b: an area spell's warning ring
-  if (p.k === 'missile') { if (a && t && sp) EFX.push({ k: 'mproj', id: sp.id, from: a, e: t, x: a.x, y: a.y, t0: GT, t1: GT + (p.flight || 1), col: OW_MCOL[sp.id] || '#c8a0ff', until: GT + (p.flight || 1) + .05 }); return; }
+  if (p.k === 'missile') { if (a && a !== P && t && sp) try { sndAt(launchSnd(sp), a, { key: 'spell' }); } catch (e) { }
+    if (a && t && sp) EFX.push({ k: 'mproj', id: sp.id, from: a, e: t, x: a.x, y: a.y, t0: GT, t1: GT + (p.flight || 1), col: OW_MCOL[sp.id] || '#c8a0ff', until: GT + (p.flight || 1) + .05 }); return; }
   if (p.mirrored) { if (t) { floater(t.x, t.y, 'mirrored', '#d0f0ff'); FX.push({ k: 'ring', x: t.x, y: t.y, c: '#d0f0ff', t0: GT, dur: .6 }); } if (a === P && sp) log(`${String(t && t.name || 'Your target').split(',')[0]}'s mirror ward turns ${sp.n} back on you!`, '#ffb070'); return; }   // the PvP law, part 3: a Mirror Ward
   if (p.k === 'mend') { if (!t) return; if (t === P) P.hp = p.hp; else if (t.kind === 'mon') t.hp = p.hp; FX.push({ k: 'heal', x: t.x, y: t.y, t0: GT, dur: .8 }); floater(t.x, t.y, '+' + (p.amt || 0), '#7ee08a'); try { if (sp) spellSnd(sp, t); } catch (e) { } if (t === P) refreshHud(); return; }
   /* MP-05-06b: the travel spells: a ring (a rune) or a puff (Blink Step) at the end in view; Mark Rune, told to the caster alone */
@@ -2087,7 +2129,7 @@ function owMagicEvent(p, a, t) {   // what everyone in view sees: the chant, a f
   }
   if (p.k === 'spell' && p.cure) {
     if (!t) return;
-    if (p.cure === 'ok') { if (t === P) { P.poison = null; refreshHud(); } else t.poison = null; floater(t.x, t.y, 'cured', '#7ee08a'); try { sndAt('magic.heal', t); } catch (e) { } }
+    if (p.cure === 'ok') { if (t === P) { P.poison = null; refreshHud(); } else t.poison = null; floater(t.x, t.y, 'cured', '#7ee08a'); try { VFX.drink(t, '#6fc070'); } catch (e) { } try { sndAt('magic.heal', t); } catch (e) { } }
     else if (p.cure === 'fail') { floater(t.x, t.y, 'cure fails', '#c8c8c8'); if (a === P || t === P) log('The poison holds.', '#ffb070'); }
     else if (a === P) log(t === P ? 'You are not poisoned.' : 'Nothing to cure.');
     return;
@@ -2357,7 +2399,7 @@ const OW_BANNER_ACTS = new Set(['bwswear', 'bwconfirm', 'bwresign', 'bwview', 'b
 const OW_STD_TOWN = { mynoc: 'Mynoc', vespar: 'Vespar', skara: 'Brackenwold', moonglen: 'Moonglen' };
 function owStdNews(p) {
   const W = ONW; if (!W) return;
-  if (Array.isArray(p.list)) { W.standards = p.list.slice(0, 8).filter(s => s && OW_STD_TOWN[s.town]); W.standardsAt = GT; if (typeof bwStandards === 'function') bwStandards(W.standards); }
+  if (Array.isArray(p.list)) { WFX.standards(W.standards, p.list); W.standards = p.list.slice(0, 8).filter(s => s && OW_STD_TOWN[s.town]); W.standardsAt = GT; if (typeof bwStandards === 'function') bwStandards(W.standards); }
   if (p.msg) log(String(p.msg), '#c9a0ff');
   if (PANEL === 'bannerstone' || PANEL === 'bwstd') renderPanel(true);
 }
@@ -2831,7 +2873,7 @@ function owRunEntry(s) {
 /* what the server says about a use: the line to show, numbers over heads, a potion's cooldown, being fed or poisoned */
 function owUseNews(p, a, t) {
   if (p.ph === 'begin') { try { snd(p.id === 'bandage' ? 'item.bandage' : 'item.drink', { key: 'P' }); } catch (e) { } }
-  if (p.ph === 'done' && p.id !== 'bandage' && p.id !== 'poison') { const c = SF.CONSUMABLES[p.id]; if (c) { P.cd = P.cd || {}; P.cd[c.fam] = GT + (p.cd || c.cd); P.consumeGap = GT + SF.CONSUME_GAP; } try { snd(SF.ITEMS[p.id] && SF.ITEMS[p.id].use === 'eat' ? 'item.eat' : 'item.drink', { key: 'P' }); } catch (e) { } }
+  if (p.ph === 'done' && p.id !== 'bandage' && p.id !== 'poison') { const c = SF.CONSUMABLES[p.id]; if (c) { try { VFX.drink(P, SF_DRINK(c)); } catch (e) { } P.cd = P.cd || {}; P.cd[c.fam] = GT + (p.cd || c.cd); P.consumeGap = GT + SF.CONSUME_GAP; } try { snd(SF.ITEMS[p.id] && SF.ITEMS[p.id].use === 'eat' ? 'item.eat' : 'item.drink', { key: 'P' }); } catch (e) { } }
   if (p.fed) P.fed = GT + p.fed;
   if (p.ph === 'poisoned') P.poison = { tier: p.tier || 1 };
   if (p.ph === 'poisonfades') P.poison = null;
@@ -2901,7 +2943,7 @@ function owFixtureMsg(p) {
   if (p.k !== 'took') return;
   const goods = Array.isArray(p.goods) ? p.goods : [], gold = +p.gold || 0;
   if (gold) floater(o.x, o.y, '+' + gold + ' gold', '#ffe08a');
-  try { snd(k === 'cage' ? 'door.open' : 'loot.coin'); } catch (x) { }
+  try { snd(k === 'cage' ? 'door.iron.open' : 'loot.coin'); } catch (x) { }
   if (k === 'hoard') log(`You scoop ${gold} gold from the hoard.`, '#ffe08a');
   else if (k === 'tomb') { const [g, r] = goods; log(`You push the lid aside and take the grave goods: ${gold} gold${g ? ` and ${g[1]} ${OW_FX_NAME(g[0])}` : ''}${r ? ', ' + OW_FX_NAME(r[0]) : ''}.`, '#e8e0c8'); }
   else if (k === 'cage') { const g = goods[0]; log(`You wrench the cage open. "Bless you, bless you. Take this, I hid it from them." (${gold} gold${g ? ` and ${g[1]} ${OW_FX_NAME(g[0])}` : ''}) The captive runs for the stairs.`, '#e8e0c8'); }
@@ -3001,7 +3043,7 @@ function owHideNews(p) {
   if (p.ph === 'begin') { P.task = { kind: 'owhide', online: true, label: 'Hiding', t0: GT, t1: GT + (p.dur || .7), still: true, x0: P.x, y0: P.y }; return; }
   const had = !!(P.task && P.task.kind === 'owhide'); if (had) P.task = null;
   if (p.ph === 'stop' && !had) return;   // the page already said why (moving ends it here too)
-  if (p.ph === 'hidden') { P.hidden = true; P.stepBudget = 0; }
+  if (p.ph === 'hidden') { P.hidden = true; P.stepBudget = 0; try { VFX.hide(P); } catch (e) { } }
   else if (p.ph === 'quiet') P.stepBudget = p.steps || 0;
   else if (p.ph === 'revealed') { P.hidden = false; P.stepBudget = 0; }
   if (p.msg) log(p.msg, p.ph === 'hidden' || p.ph === 'quiet' ? '#9fd0ff' : p.ph === 'revealed' ? '#ffb070' : p.ph === 'fail' ? '#a8a8a8' : undefined);
@@ -3094,7 +3136,7 @@ function owPetNews(p, t) {
   if (p.ph === 'lore') { if (!p.ok) return log('You can\'t think of anything you know offhand.', '#a8a8a8');
     const r = v => p.exact ? v : v + '±5', diet = { meat: 'eats meat', fish: 'eats fish', veg: 'grazes on plants', any: 'eats anything' }[p.diet] || 'cannot be fed';
     log(`${cap1(p.name || nm)}: health ${p.hp}/${p.max}, STR ${r(p.str)}, DEX ${r(p.dex)}, armor ${p.armor}; ${diet}; ${p.min === null || p.min === undefined ? 'cannot be tamed' : 'tamable from ' + Number(p.min).toFixed(1)}${p.loyal !== undefined ? '; seems ' + loyaltyWord({ loyal: p.loyal }) : ''}${typeof p.grow === 'string' ? '; ' + p.grow : ''}.`, '#e8d8b0');
-    if (typeof p.grade === 'string' && p.base) log(`Its build: ${p.grade}; it starts with health ${p.base.hp}, fighting ${p.base.atk}, defence ${p.base.def}, blows ${(p.base.dmg || []).join('-')}.`, '#e8d8b0');   // owner 12-19: its quality grade (SK.PET_QUALITY)
+    if (typeof p.grade === 'string' && p.base) log(`Its build: ${p.grade}; it starts with health ${p.base.hp}, fighting ${p.base.atk}, defence ${p.base.def}, blows ${(p.base.dmg || []).join('-')}.${p.softer ? ' ' + SF.SK.SOFTER : ''}`, '#e8d8b0');   // owner 12-19: its quality grade (SK.PET_QUALITY)
     { const hl = t && SF_RAREHUES.lore(SF_RAREHUES.clean(t.type, t.hue)); if (hl) log(hl, '#ffe08a'); } return; }
   if (p.ph === 'herd') { if (!p.ok) return log('You don\'t seem to be able to persuade that to move.', '#a8a8a8'); if (t) floater(t.x, t.y, 'herded', '#c8e0ff'); log(`The ${MON[p.type] ? MON[p.type].n : 'animal'} is herded toward the spot.`, '#c8e0ff'); }
 }
@@ -3169,7 +3211,7 @@ function owSummonEnter(p, now) {
   W.remotes.set(p.nid, e); ents.push(e); owBar();
 }
 function owConjured(p, a) {   // summonAt's ring and line, for the caster
-  const look = SUMMON_LOOK[p.id], sp = SF.SPELL[p.id]; FX.push({ k: 'ring', x: p.x, y: p.y, c: (look && look.col) || '#e0e0ff', t0: GT, dur: .9 });
+  const look = SUMMON_LOOK[p.id], sp = SF.SPELL[p.id]; if (Number.isFinite(p.x)) VFX.arrive(p.x, p.y); FX.push({ k: 'ring', x: p.x, y: p.y, c: (look && look.col) || '#e0e0ff', t0: GT, dur: .9 });
   try { if (sp) spellSnd(sp, { x: p.x, y: p.y }); } catch (e) { }
   if (a !== P || !sp) return; const t = owEnt(p.t), n = t ? t.name.replace(/^your /, '') : look ? look.n : 'a creature';
   log(p.wild ? `${cap1(n)} answer${p.id === 'magery.33' ? '' : 's'}. They choose their own victims — keep clear.` : `${cap1(n)} answers. Select a creature and order your pets to attack.`, '#ffe08a');
@@ -3644,7 +3686,7 @@ function owGather(p) {
     if (p.full) log(p.full, '#ffb070'); else if (!p.hit) log('Nothing bites.'); else if (p.deep && typeof dsOnlineNews === 'function') dsOnlineNews(p); else { log('You land a brine perch.'); try { snd('fish.catch', { key: 'P' }); } catch (e) { } }
   } else { log(`You gather ${p.qty} ${SF.ITEMS[p.item].n.toLowerCase()}${p.tier ? ' (grade ' + (p.tier + 1) + ')' : ''}.`); try { sndAt('gather.forage', at); } catch (e) { } }
   if (p.broke) log(p.broke === 'rod' ? 'Your fishing rod snaps.' : 'Your ' + SF.ITEMS[p.broke].n.toLowerCase() + ' breaks.', '#ff6a5a');
-  if (p.exhausted) log('The ' + nm() + ' is exhausted.');
+  if (p.exhausted) { log('The ' + nm() + ' is exhausted.'); if (p.skill === 'lumberjacking') try { sndAt('gather.treefall', at, { delay: .25 }); } catch (e) { } }
 }
 /* ---------- carving and campfires online (MP-05-04b / MP-05-05b): game.js skin / finishSkin and campUse, decided by the server
    (gather { k: 'carved' | 'kindling' | 'camp' }); the Carve button sends item { op: 'carve', from }, Camping and Light gather { op: 'camp' } ---------- */
@@ -3699,7 +3741,7 @@ function owCraftAct(a, d) {
 function owCraft(p) {
   if (p.k === 'start') {
     const r = p.rid && SF.RECIPE[p.rid], label = p.op === 'repair' ? 'Repairing' : r ? `${recipeName(r)}${p.left > 1 ? ' · ' + p.left + ' left' : ''}` : 'Crafting';
-    P.task = { kind: p.op === 'repair' ? 'repair' : 'craft', online: true, label, t0: GT + (p.wait || 0), t1: GT + (p.wait || 0) + p.dur, still: true, x0: P.x, y0: P.y }; return;
+    P.task = { kind: p.op === 'repair' ? 'repair' : 'craft', online: true, r: p.rid, label, t0: GT + (p.wait || 0), t1: GT + (p.wait || 0) + p.dur, still: true, x0: P.x, y0: P.y }; return;
   }
   if (p.k === 'stop') { P.task = null; if (p.reason) log(p.reason, '#ffb070'); if (PANEL === 'craft') renderPanel(); return; }
   if (p.k === 'repaired') {
@@ -3723,7 +3765,7 @@ function owBar() {
   if (!el) { el = document.createElement('div'); el.id = 'owbar'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
   const L = ONW.L, st = L.status === 'connected' ? 'Online' : L.status === 'ended' ? 'Disconnected' : L.status === 'waiting' ? 'Waiting in line' : 'Reconnecting…';
   owLine(L);
-  const html = `<span class="ondot ${onEsc(L.status)}"></span><b>${st}</b><span class="owalpha">Alpha</span><span>${owPlayersNear()} nearby</span>${ONW.items ? '<button type="button" class="ccb sm" data-a="bag">Bag</button><button type="button" class="ccb sm" data-a="eqwin">Gear</button>' : ''}${ONW.magic ? '<button type="button" class="ccb sm" data-ow="spells">Spells</button>' : ''}${L.rtt != null ? `<span>${L.rtt} ms</span>` : ''}${P && P.ghost ? `<span class="owghost">Ghost</span>${owNearShrine() ? '<button type="button" class="ccb sm pri" data-ow="res-shrine">Be restored</button>' : ''}${P.report && P.report.online ? `<button type="button" class="ccb sm" data-ow="report">Report murder by ${onEsc(P.report.name)}${P.report.more ? ' (+' + P.report.more + ')' : ''}</button>` : ''}` : ''}<button type="button" class="ccb sm" data-a="hpopen">Help</button><button type="button" class="ccb sm" data-ow="opts">Options</button><button type="button" class="ccb sm" data-ow="leave">Leave world</button>`;
+  const html = `<span class="ondot ${onEsc(L.status)}"></span><b>${st}</b><span class="owalpha">Alpha</span><span>${owPlayersNear()} nearby</span>${ONW.items ? '<button type="button" class="ccb sm" data-a="bag">Bag</button><button type="button" class="ccb sm" data-a="eqwin">Gear</button>' : ''}${ONW.magic ? '<button type="button" class="ccb sm" data-ow="spells">Spells</button>' : ''}${ONW.items ? '<button type="button" class="ccb sm" data-a="skills">Skills</button>' : ''}${L.rtt != null ? `<span>${L.rtt} ms</span>` : ''}${P && P.ghost ? `<span class="owghost">Ghost</span>${owNearShrine() ? '<button type="button" class="ccb sm pri" data-ow="res-shrine">Be restored</button>' : ''}${P.report && P.report.online ? `<button type="button" class="ccb sm" data-ow="report">Report murder by ${onEsc(P.report.name)}${P.report.more ? ' (+' + P.report.more + ')' : ''}</button>` : ''}` : ''}<button type="button" class="ccb sm" data-a="hpopen">Help</button><button type="button" class="ccb sm" data-ow="opts">Options</button><button type="button" class="ccb sm" data-ow="leave">Leave<span class="owlw"> world</span></button>`;
   if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }   // rebuild only on change: a rebuild under a finger (many messages a second) swallowed the tap on Leave
 }
 /* away so long that the character left the world, and the realm is full now: the waiting line over the game */

@@ -109,7 +109,7 @@ for (const k in EQ.HIDES) if (k !== 'regular') {
 }
 Object.assign(SF.ITEMS.hide, { hide: 'regular' });
 SF.ITEMS.bone = { id: 'bone', n: 'Bone', kg: .4, stack: 1, cat: 'hide', trade: true }; SF.PRICES.bone = 3;
-SF.ITEMS.dragonscale = { id: 'dragonscale', n: 'Dragon scale', kg: .3, stack: 1, cat: 'hide', trade: true, rare: true }; SF.PRICES.dragonscale = 120;
+SF.ITEMS.dragonscale = { id: 'dragonscale', n: 'Dragon scale', kg: .3, stack: 1, cat: 'hide', trade: true, rare: true, playersOnly: true }; SF.PRICES.dragonscale = 120;
 
 /* ---------------- equipment definitions ---------------- */
 // p(id, fam, slot, name, wt (weight units), str, dex, val, extra). AR comes from the family and the slot's coverage unless extra.ar is set.

@@ -10,7 +10,7 @@ import { fastifyTrustProxy } from './config/trust-proxy';
 import websocket from '@fastify/websocket';
 import type { Config } from './config';
 import { createPool, type Db } from './db/pool';
-import { SupabaseAuth, AuthError, authClientIp } from './auth/supabase';
+import { SupabaseAuth, AuthError } from './auth/supabase';
 import { Sessions } from './auth/sessions';
 import { makeGuards, HttpError } from './auth/guard';
 import { registerAuthRoutes } from './auth/routes';
@@ -37,6 +37,7 @@ import { registerGmRoutes } from './gm/routes';
 import { createWatch, purgeSuspicions } from './gm/suspicions';   // PL-03-06
 import { journalGains } from './gm/watch';
 import { installOriginLock } from './ops/origin';
+import { installPlayerAddress, requestLog } from './ops/player-address';
 import { HelpPages } from './gm/pages';   // MP-08d
 import { GuideBook } from './gm/guides';   // UOR-9c
 import { loadRelease, checkSchema } from './release';
@@ -56,7 +57,7 @@ export function latestBuild(root: string): string | null {
 
 export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App> {
   const app = Fastify({
-    logger: { level: cfg.logLevel, redact: { paths: ['req.headers.cookie', 'req.headers.authorization', 'req.headers["x-csrf-token"]', 'req.headers["x-origin-secret"]', 'res.headers["set-cookie"]', '*.password', '*.access_token', '*.refresh_token'], censor: '[redacted]' } },
+    logger: { level: cfg.logLevel, serializers: { req: requestLog(cfg.originSecret) }, redact: { paths: ['req.headers.cookie', 'req.headers.authorization', 'req.headers["x-csrf-token"]', 'req.headers["x-origin-secret"]', 'res.headers["set-cookie"]', '*.password', '*.access_token', '*.refresh_token'], censor: '[redacted]' } },
     trustProxy: fastifyTrustProxy(cfg.trustProxy), bodyLimit: 32 * 1024, disableRequestLogging: false,
     ajv: { customOptions: { removeAdditional: false, coerceTypes: false, useDefaults: false, allErrors: false } },
   });
@@ -76,7 +77,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   const guards = makeGuards(cfg, sessions);
   const chars = new Characters(db, rules, cfg.characterPurgeDays, cfg.startTown);
   const terrain = loadTerrain(cfg.repoRoot); const sim = adapter.loadSim();
-  const world = new World(terrain, { viewRadius: cfg.viewRadius, creatures: cfg.creatures ? { data: loadPopulation(cfg.repoRoot, terrain), sim, clock: worldClock(sim), busyRespawn: cfg.busyRespawn } : null,
+  const world = new World(terrain, { viewRadius: cfg.viewRadius, creatures: cfg.creatures ? { data: loadPopulation(cfg.repoRoot, terrain, cfg.dragons), sim, clock: worldClock(sim), busyRespawn: cfg.busyRespawn } : null,
     combat: cfg.creatures ? { SF: rules.SF } : null, economy: cfg.creatures ? loadEconomy(cfg.repoRoot, terrain.hash) : null, resources: cfg.creatures ? loadResources(cfg.repoRoot, terrain.hash) : null,
     townsfolk: cfg.creatures ? loadTownsfolk(cfg.repoRoot, terrain.hash) : null });   // MP-04-02
   world.rescueOn = cfg.roadRescue;   // ROAD_RESCUE (docs/server/ROAD_RESCUE.md)
@@ -140,14 +141,14 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
     }
   }
 
+  installPlayerAddress(app, cfg.originSecret);   // first of all hooks: everything after it reads the player's address in req.ip
+  /* before every hook that can refuse a request: the plugin closes the socket of a refused upgrade only if its own hook ran first */
+  await app.register(websocket, { options: { maxPayload: P.MAX_MESSAGE_BYTES } });
   installOriginLock(app, cfg.originSecret);   // before the rate limit: requests that skipped Cloudflare cost nothing
-  // the player's address for Supabase Auth calls made while serving this request (Sb-Forwarded-For, auth/supabase.ts)
-  if (cfg.authSecretKey) app.addHook('onRequest', (req, _reply, done) => authClientIp.run({ ip: req.ip }, done));
   await app.register(cookie);
   // the API and the WebSocket upgrade are rate limited, per client address (an IPv6 one by its /64: anticheat audit O-04); the game page and its ~250 audio files are not (one page load would
   // otherwise use up a player's budget)
   await app.register(rateLimit, { global: true, max: cfg.rateLimit.globalPerMin, timeWindow: '1 minute', keyGenerator: rateKey, allowList: (req: any) => !(req.url.startsWith('/api/') || req.url.startsWith('/ws')) });
-  await app.register(websocket, { options: { maxPayload: P.MAX_MESSAGE_BYTES } });
 
   // security headers for everything this server returns (the game page itself needs inline scripts and data: images)
   app.addHook('onSend', async (req, reply, payload) => {

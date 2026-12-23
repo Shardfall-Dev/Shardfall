@@ -36,6 +36,7 @@ import { groundOf, smooth, crowdDir, type NearFn } from './townsfolk';
 import { newSearch } from './gridsearch';   // SIM.newSearch node for node, cheaper
 import { PET, type PetState, type Grow } from './pets';
 import PO = require('../../../shared/petorders');
+import DR = require('../../../shared/dragons');   // dragons: breeds, lairs, breath, flight
 import RH = require('../../../shared/rarehues');   // owner 12-19: rare coats   // controls C14: guard and halt
 import { bindBreak } from './magic';
 import { CONJURE, type SummonState } from './conjure';
@@ -48,6 +49,9 @@ export interface Species {
   /* MP-05-09, the dungeon bosses (game.js aiMon / monStrike): a broken ward re-forms wardEvery seconds later; a second, ranged
      attack (a bolt) at whoever stands out of reach but within range; loot: rare drops by chance (game.js killMon) */
   wardEvery?: number; ranged2?: { dmg: number[]; range: number; tele: number; magic?: number };
+  /* shared/dragons.js: a cone of breath (dmg: the roll at full health), what a tame one fights with instead (SK.tamedOf), and
+     whether a wild one circles over its lair while nobody is about */
+  breath?: DR.Breath; tamed?: Partial<Species>; flies?: boolean;
   /* MP-05-06: magic numbers (game.js MON): the circle of a creature's own ranged spell (the ash wisp's fire), its Resisting
      Spells (else diff − 15) and its mind for a Mindburst (else 20 + 0.6 diff) */
   magic?: number; resist?: number; int?: number;
@@ -69,7 +73,7 @@ export interface Species {
      the GM account that raised it, and whether its body holds the species' loot (gm_event rows in the journal) or nothing */
   gmEv?: string; gmBy?: string; gmLoot?: boolean;
 }
-export interface SpawnerDef { key: string; type: string; x: number; y: number; r: number; max: number; nightMax?: number; pack?: number; region?: string; camp?: string; boss?: boolean; delay?: number }
+export interface SpawnerDef { key: string; type: string; x: number; y: number; r: number; max: number; nightMax?: number; pack?: number; region?: string; camp?: string; boss?: boolean; delay?: number; back?: [number, number] }   // back: seconds until the next one, between these (a dragon's lair)
 /* MP-04-04a: a camp (src/ecology.js ecoGenerate): members when full, seconds a cleared camp stays silent, seconds between returns after */
 export interface CampDef { id: string; name: string; x: number; y: number; cap: number; recover: number; trickle: number; kind?: string; trips?: Record<string, TripDef>; raids?: boolean }
 /* MP-04-04b: a kind of trip a camp makes (src/online.js onCampTrips): the road routes the game would pick ([x, y] waypoints, one per
@@ -90,13 +94,16 @@ function oneShape(species: Record<string, Species>): Record<string, Species> {
   for (const k in species) { const d: any = {}, s = species[k] as any; for (const f of keys) d[f] = s[f]; out[k] = d; }
   return out;
 }
-export function loadPopulation(repoRoot: string, terrain: Terrain): PopulationData {
+/* dragons (DRAGONS=on): whether the wild dragons' lairs are filled. Their species are always there, so a tame one outlives the switch */
+export function loadPopulation(repoRoot: string, terrain: Terrain, dragons = false): PopulationData {
   const dir = path.join(repoRoot, 'server', 'data');
   const m = JSON.parse(fs.readFileSync(path.join(dir, 'population.json'), 'utf8'));
   const ground = zlib.gunzipSync(fs.readFileSync(path.join(dir, 'ground.bin.gz')));
   if (crypto.createHash('sha256').update(ground).digest('hex') !== m.groundSha256) throw new Error('server/data/ground.bin.gz does not match population.json — run python3 tools/export-world.py');
   if (m.world !== terrain.hash) throw new Error(`population.json was exported for world ${m.world}, the terrain is ${terrain.hash} — run python3 tools/export-world.py`);
   if (ground.length !== terrain.world.W * terrain.world.H) throw new Error('ground mask size differs from the world');
+  for (const t of DR.types()) m.species[t] = Object.assign({}, DR.BREEDS[t].mon, DR.BREEDS[t].eco, DR.BREEDS[t].flies ? { flies: true } : {});
+  if (dragons) m.spawners = m.spawners.filter((s: SpawnerDef) => !s.key.startsWith('drg:')).concat(DR.spawners());   // last, after every older creature's
   for (const s of m.spawners) if (!m.species[s.type]) throw new Error('spawner ' + s.key + ': unknown species ' + s.type);
   const camps: CampDef[] = Array.isArray(m.camps) ? m.camps : [], campIds = new Set(camps.map(c => c.id));
   for (const s of m.spawners) if (s.camp && !campIds.has(s.camp)) throw new Error('spawner ' + s.key + ': unknown camp ' + s.camp + ' — run python3 tools/export-world.py');
@@ -146,6 +153,7 @@ export interface CreatureHost {
   /* controls C14, guard: the characters who harmed a pet's owner lately (shared/petorders.js GUARD.memory) and may lawfully be fought back */
   petGuardFoes?(c: Creature, owner: PlayerView): { id: number; x: number; y: number }[];
   petStrikesFoe?(c: Creature, nid: number): void;
+  petBreathes?(c: Creature, nid: number): void;   // a tame dragon's breath, at the one it was set on and nobody else
   petHurt?(c: Creature, dmg: number, from: PlayerView): boolean;
   unbound?(c: Creature): void;   // QA III #506: a wound broke its bind (told to everyone in view as combat { k: 'unbind' })
   /* MP-05-06b, the summons (conjure.ts): a wild summon's next victim (a creature's or its caster's nid, 0: none), whether that victim
@@ -189,7 +197,7 @@ export interface Creature {
   st: number; lastHurt: number; ward: number; fleeDone: boolean; dead: boolean;
   /* MP-05-09 (game.js aiMon): the attack being wound up (a blow, a boss's area slam, a boss's bolt), where a bolt is aimed, when a
      broken ward re-forms and when the next bolt may come */
-  mode: 'melee' | 'aoe' | 'r2'; aim: { x: number; y: number }; wardAt: number; r2At: number;
+  mode: 'melee' | 'aoe' | 'r2' | 'breath'; aim: { x: number; y: number }; wardAt: number; r2At: number;
   liveTick: number; lone: number;   // the last tick it was stepped (near a character), and how long it has been unsettled with nobody near
   /* MP-05-02 (weapon procs, SF.PROC): timed statuses and bleeds a character's weapon left on it (wfx), its crowd-control
      diminishing returns (ccr), until when a Paralyzing Blow holds it and a Hamstring slows it (on this population's clock), and
@@ -235,6 +243,9 @@ export interface Creature {
   /* MP-04-01c (src/ambush.js m.raid): the raid on the merchant it is part of (server/src/world/raids.ts). Not saved here: the raid's
      own row (living system 'raids') keeps the party and what it carries. */
   raid: unknown;
+  /* shared/dragons.js, not saved: circling over its lair (nothing can touch it, and it touches nothing), when it last had company on
+     the ground, and when it was last in a fight (its breath never comes in the first seconds of one) */
+  aloft?: boolean; calmAt: number; fightAt: number;
   /* UOR-1d: until when (the population clock) it is after an escorted traveller rather than the nearest character (lureFolk) */
   lure?: number;
 }
@@ -306,7 +317,7 @@ export class Population {
   /* MP-04-04a: the camps (SIM.newCamp on this population's clock): a cleared camp stays silent for its recovery time, then its
      members come back one every trickle seconds until it is full (ecology.js spawnTick, ecoKilled, ecoLeft) */
   readonly camps = new Map<string, Camp>();
-  stats = { spawned: 0, sunk: 0, active: 0, thinks: 0, stalking: 0, fleeing: 0, strikes: 0, killed: 0, settled: 0, blasts: 0, bolts: 0, campsCleared: 0, campsRecovered: 0, campReturns: 0,
+  stats = { spawned: 0, sunk: 0, active: 0, thinks: 0, stalking: 0, fleeing: 0, strikes: 0, killed: 0, settled: 0, blasts: 0, breaths: 0, bolts: 0, campsCleared: 0, campsRecovered: 0, campReturns: 0,
     /* MP-04-04b: trips sent by kind, trips home, trips whose leader fell, waypoints skipped; creature-against-creature fights begun
        (hunts: a predator after prey), fights settled at a distance and who died or fled in them */
     trips: 0, patrols: 0, haunts: 0, lurks: 0, scouts: 0, huntTrips: 0, tripsHome: 0, tripsFallen: 0, tripSkips: 0, hunts: 0, mvm: 0, fightsSettled: 0, fightDead: 0, fightFled: 0,
@@ -570,7 +581,7 @@ export class Population {
          object shape; added one by one in any order they made ~75 shapes, and every look at a creature in the step went the slow way */
       ghStruck: undefined, ghTold: undefined, discord: undefined, crowd: undefined, retNav: undefined, petNav: undefined, chaseNav: undefined, side: undefined, led: undefined, wfx: undefined, ccr: undefined,
       rootUntil: undefined, pinUntil: undefined, slowUntil: undefined, pcd: undefined, movedAt: undefined, poison: undefined, mg: undefined,
-      q: undefined, hue: undefined, fleeSide: undefined, fleeSideT: undefined, fleeProg: undefined, cornerUntil: undefined, passing: undefined, gm: undefined, pacified: undefined, provoked: undefined, bag: undefined, lure: undefined };   // ecology.js spawnTick: some come into the world hungry; a newcomer counts as in sight until the next look round
+      q: undefined, hue: undefined, fleeSide: undefined, fleeSideT: undefined, fleeProg: undefined, cornerUntil: undefined, passing: undefined, gm: undefined, pacified: undefined, provoked: undefined, bag: undefined, lure: undefined, aloft: undefined, calmAt: -1e9, fightAt: -99 };   // ecology.js spawnTick: some come into the world hungry; a newcomer counts as in sight until the next look round
     if (leader) leader.led = true;
     this.creatures.add(c); this.byNid.set(c.nid, c); this.host.place(c); s.n++; return c;
   }
@@ -590,7 +601,7 @@ export class Population {
     return n;
   }
   private capOf(s: Spawner, night: boolean) { return night && s.nightMax ? s.nightMax : s.max; }
-  private respOf(s: Spawner) { return s.delay || ((this.data.species[s.type].resp || 90) * (.6 + this.rng() * .8)); }
+  private respOf(s: Spawner) { if (s.back) return s.back[0] + this.rng() * (s.back[1] - s.back[0]); return s.delay || ((this.data.species[s.type].resp || 90) * (.6 + this.rng() * .8)); }
   spawnTick(boot = false) {
     const night = isNight(this.clock.period());
     for (const s of this.spawners) {
@@ -682,6 +693,7 @@ export class Population {
          was seen every tick, one more every few minutes; after hours the creatures' step cost doubled (24 h staging soak, 4.5 h) */
       if (c.dead) return;
       active++; c.liveTick = this.ticks; c.lone = 0;
+      if (c.d.flies && !c.pet && this.flight(c)) { c.speed = 0; c.changed = false; return; }   // a dragon circling over its lair
       /* MP-04-04b (src/tiers.js tier B): one near a character but out of anyone's sight (beyond SEEN_RADIUS) does not roam: at rest
          it waits as the creatures farther off do, and it notices a character long before that character could reach it; chasing,
          running or walking home it steps every other tick, twice as far. A pet, a practice drill, a herded or held creature and an
@@ -721,6 +733,30 @@ export class Population {
     if (this.bolts.length) this.boltsLand();
     if (this.ticks % SPAWN_EVERY === 4) this.campTick(period);   // MP-04-04b: trips and fights out of everyone's sight; each once a second on a tick of its own, not all with the spawners (tick cost, 2026-12-23)
     if (this.ticks % SPAWN_EVERY === 12) this.encTick();   // past SEEN_EVERY: a newcomer counts as in sight until then
+  }
+  /* a wild dragon's flight (shared/dragons.js FLIGHT; src/dragons.js drgFly), for show: at home, whole and with nobody near for a
+     while it takes to the air, and it comes down when someone comes within FLIGHT.near, well beyond every weapon and spell. Its place
+     is its lair's all the time; only the flag changes (clients draw the circle). true: it is in the air */
+  private flight(c: Creature): boolean {
+    let near = false; this.host.playersNear(this.realmId, c.s.x, c.s.y, DR.FLIGHT.near, p => { if (!p.ghost && !p.hidden) near = true; });
+    if (c.aloft) { if (near) this.land(c); return !!c.aloft; }
+    if (near || c.state !== 'idle' || c.hp < c.max || c.lured || (c.held && c.held > this.t) || this.calm(c)) { c.calmAt = this.t; return false; }
+    if (this.t - c.calmAt < DR.FLIGHT.quiet) return false;
+    c.aloft = true; c.act = 'circling'; c.target = 0; this.host.event(this.realmId, c.s.x, c.s.y, { k: 'soar', a: c.nid }); return true;
+  }
+  private land(c: Creature) {
+    if (!c.aloft) return; c.aloft = undefined; c.calmAt = this.t; c.held = this.t + DR.FLIGHT.landing; c.thinkAt = c.held;
+    this.host.event(this.realmId, c.s.x, c.s.y, { k: 'land', a: c.nid, dur: DR.FLIGHT.landing });
+  }
+  /* a dragon's breath lands (shared/dragons.js BREATH): everyone living in the cone and in its sight, once each: characters, and the
+     pets and summons with them; a Greenhand it holds back from is spared unless it is the one it fights */
+  private breathe(c: Creature) {
+    const b = c.d.breath!, dx = c.aim.x - c.s.x, dy = c.aim.y - c.s.y, dmg = DR.breathDmg(b.dmg, c.hp, c.max), hit: number[] = []; this.stats.breaths++;
+    this.host.event(this.realmId, c.s.x, c.s.y, { k: 'breath', a: c.nid, el: b.el, x: +c.s.x.toFixed(2), y: +c.s.y.toFixed(2), tx: +c.aim.x.toFixed(2), ty: +c.aim.y.toFixed(2) });
+    const inside = (s: { x: number; y: number }) => DR.inCone(c.s.x, c.s.y, dx, dy, s.x, s.y) && this.los(c.s.x, c.s.y, s.x, s.y);
+    this.host.playersNear(this.realmId, c.s.x, c.s.y, DR.BREATH.len, p => { if (!p.ghost && !p.hidden && inside(p.s) && !this.prot(p.s.x, p.s.y) && (p.nid === c.target || !this.held(c, p))) hit.push(p.nid); });
+    this.host.creaturesNear(this.realmId, c.s.x, c.s.y, DR.BREATH.len, o => { if (o.pet && !o.dead && inside(o.s)) hit.push(o.nid); });
+    for (const nid of hit) { this.stats.strikes++; this.host.creatureStrikes(c, nid, dmg, DR.BREATH.circle); }
   }
   /* bolts land (game.js monStrike 'r2'): on a target still alive and within BOLT_DODGE of the aim, else dodged */
   private boltsLand() {
@@ -814,7 +850,7 @@ export class Population {
     let best: { o: Creature; kind: 'flee' | 'attack' | 'hunt'; score: number } | null = null;
     const offer = (o: Creature, kind: 'flee' | 'attack' | 'hunt', score: number) => { if (!best || score > best.score) best = { o, kind, score }; };
     this.host.creaturesNear(this.realmId, c.s.x, c.s.y, reach, o => {
-      if (o === c || o.dead || o.pet || o.practice) return; if (o.type === c.type) { kin++; return; }
+      if (o === c || o.dead || o.pet || o.practice || o.aloft) return; if (o.type === c.type) { kin++; return; }
       if (!this.ties(c, o)) return;   // nothing between these two kinds: no need to look
       const dd = Math.hypot(o.s.x - c.s.x, o.s.y - c.s.y);
       const sensed = this.SIM.detect(sense, ctx, dd, { los: dd <= rng.sight && this.los(c.s.x, c.s.y, o.s.x, o.s.y), moving: o.speed > 1.2, noisy: this.t - o.lastHurt < 3 || (this.preys(d, o) && hungry), hidden: o.hidden });   // MP-04-04c: one lying hidden is harder to sense
@@ -853,6 +889,7 @@ export class Population {
       c.provoked = 0; const o = this.wild(c.target); if (o && !this.enemy(c, o)) { c.state = 'return'; c.target = 0; c.why = 'the song wore off'; }
     }
     const d = c.d, base = c.anchor || c.home, homeD = Math.hypot(c.s.x - base.x, c.s.y - base.y);   // MP-04-04b: out on a trip, measured from where it took up the fight
+    if (d.breath && (c.state === 'stalk' || c.state === 'tele' || c.state === 'rec')) { if (this.t - c.fightAt > 2) c.r2At = Math.max(c.r2At, this.t + DR.BREATH.first); c.fightAt = this.t; }
     switch (c.state) {
       case 'stalk': {
         if (this.calm(c)) { c.state = 'idle'; c.target = 0; c.why = 'calmed'; break; }   // MP-05-08c (game.js aiMon 'chase')
@@ -873,6 +910,10 @@ export class Population {
           c.state = 'tele'; c.st = this.t; c.mode = 'r2'; c.aim = { x: p.s.x, y: p.s.y }; this.face(c, p.s.x, p.s.y); c.act = 'winding up a bolt';
           this.host.event(this.realmId, c.s.x, c.s.y, { k: 'tele', a: c.nid, t: p.nid, dur: r2.tele, mode: 'r2' }); break;
         }
+        if (d.breath && !wild && !folk && seen && this.t >= c.r2At && dd <= DR.BREATH.len * .85) {   // a dragon draws breath: the cone is fixed now, and shown until it comes
+          c.state = 'tele'; c.st = this.t; c.mode = 'breath'; this.face(c, p.s.x, p.s.y); c.act = 'drawing breath'; if (dd > .1) c.aim = { x: p.s.x, y: p.s.y }; else c.aim = { x: c.s.x + 1, y: c.s.y };
+          this.host.event(this.realmId, c.s.x, c.s.y, { k: 'tele', a: c.nid, t: p.nid, dur: DR.BREATH.tele, mode: 'breath', x: +c.aim.x.toFixed(2), y: +c.aim.y.toFixed(2) }); break;
+        }
         if (dd <= reach * .92) {   // aiMon: in reach and in sight, the wind-up starts (a boss with an area blow slams the ground)
           c.state = 'tele'; c.st = this.t; c.mode = d.aoe && !wild && !folk ? 'aoe' : 'melee'; c.aim = { x: p.s.x, y: p.s.y }; this.face(c, p.s.x, p.s.y); c.act = 'winding up';
           this.host.event(this.realmId, c.s.x, c.s.y, c.mode === 'aoe' ? { k: 'tele', a: c.nid, t: p.nid, dur: d.tele || .6, mode: 'aoe', r: d.aoe } : { k: 'tele', a: c.nid, t: p.nid, dur: d.tele || .6 }); break;
@@ -881,7 +922,7 @@ export class Population {
         c.act = 'chasing'; break;
       }
       case 'tele': {
-        const p = this.quarry(c.target); if (p && c.mode !== 'aoe') this.face(c, p.s.x, p.s.y);
+        const p = this.quarry(c.target); if (p && c.mode !== 'aoe' && c.mode !== 'breath') this.face(c, p.s.x, p.s.y);
         if (p && c.mode === 'melee' && this.wild(c.target) && Math.hypot(p.s.x - c.s.x, p.s.y - c.s.y) > (d.reach || 1.2) * .6) { this.stepTo(c, p.s.x, p.s.y, d.speed * 1.25); this.face(c, p.s.x, p.s.y); }   // 2026-12-17 (game.js aiMon 'tele'): a pounce, a creature keeps after fleeing creature prey through its wind-up (prey that turns along a river no longer waits pinned for the blow)
         if (c.mode === 'r2' && d.ranged2) {   // the bolt flies to where it was aimed; it lands later (bolts) and hits only a target still there
           if (this.t - c.st < d.ranged2.tele) break;
@@ -889,6 +930,10 @@ export class Population {
           const flight = Math.hypot(c.aim.x - c.s.x, c.aim.y - c.s.y) / BOLT_SPEED;
           this.bolts.push({ c, nid: c.target, x: c.aim.x, y: c.aim.y, at: this.t + flight });
           this.host.event(this.realmId, c.s.x, c.s.y, { k: 'bolt', a: c.nid, t: c.target, x: +c.aim.x.toFixed(2), y: +c.aim.y.toFixed(2), flight: +flight.toFixed(3) }); break;
+        }
+        if (c.mode === 'breath' && d.breath) {
+          if (this.t - c.st < DR.BREATH.tele) break;
+          c.state = 'rec'; c.st = this.t; c.act = 'breathing'; c.mode = 'melee'; c.r2At = this.t + DR.BREATH.every; this.breathe(c); break;
         }
         if (c.mode === 'aoe' && d.aoe) {   // game.js monStrike: the slam strikes every living character within its radius, once each
           if (this.t - c.st < (d.tele || .6)) break;
@@ -1236,6 +1281,7 @@ export class Population {
   hurt(c: Creature, dmg: number, from: PlayerView, turn = true): boolean {   // turn false: a blow it cannot answer (a town guard's, MP-04-03b): it keeps on whom it was after
     if (c.dead) return false;
     if (c.pet && this.host.petHurt) return this.host.petHurt(c, dmg, from);   // the PvP law, part 3c: a pet is its owner's, never the wild's
+    if (c.aloft) this.land(c);
     c.lastHurt = this.t; c.seenAt = this.t;
     if (from && from.nid) { const st = c.ghStruck || (c.ghStruck = new Map()); st.set(from.nid, this.t); const o = (from as unknown as Creature).pet && this.host.petOwner ? this.host.petOwner(from as unknown as Creature) : null; if (o) st.set(o.nid, this.t); }   // the Greenhand's self-defence (held)
     this.reveal(c);   // MP-04-04c (game.js damageMon, provoke): any blow or spell, even one that does nothing, brings it out
@@ -1270,7 +1316,7 @@ export class Population {
     if (!this.creatures.has(c) || c.pet) return false;
     c.sp.n--; this.campLeft(c.sp, false); c.sp = petSpawner(c.type); c.sp.n = 1;
     for (const o of this.creatures) { if (o.leader === c) o.leader = null; if (o.target === c.nid && !o.pet) { o.state = 'return'; o.target = 0; } }
-    c.leader = null; c.pet = pet; c.held = 0; c.state = 'idle'; c.act = 'following'; c.target = 0; c.threat = 0; c.why = ''; c.home = { x: c.s.x, y: c.s.y }; c.fleeDone = false;
+    c.aloft = undefined; c.leader = null; c.pet = pet; c.held = 0; c.state = 'idle'; c.act = 'following'; c.target = 0; c.threat = 0; c.why = ''; c.home = { x: c.s.x, y: c.s.y }; c.fleeDone = false;
     this.host.unplace(c); this.host.place(c); return true;
   }
   /* UOR-3g: a pet that changed master through a trade: taken out of everyone's view and put back, so every client meets it again
@@ -1373,8 +1419,10 @@ export class Population {
       else { if (ts) this.face(c, ts.x, ts.y); c.act = ts ? 'attacking' : 'following'; }
     } else c.act = PO.holds(pt.order) ? 'staying' : 'waiting';
     c.state = ts ? 'stalk' : 'idle'; c.target = 0;
+    if (ts && d.breath) { if (this.t - c.fightAt > 2) c.r2At = Math.max(c.r2At, this.t + DR.BREATH.first); c.fightAt = this.t; }   // a tame dragon's breath, in place of a bite, never at the start of a fight
     if (ts && this.t >= pt.ready && Math.hypot(ts.x - c.s.x, ts.y - c.s.y) <= (d.reach || 1.2) + .2 && this.los(c.s.x, c.s.y, ts.x, ts.y)) {
-      pt.ready = this.t + (d.rec || 1.2) + .4; this.stats.strikes++;
+      pt.ready = this.t + ((d.tamed && d.tamed.rec) || d.rec || 1.2) + .4; this.stats.strikes++;
+      if (d.breath && this.t >= c.r2At && this.host.petBreathes) { c.r2At = this.t + DR.BREATH.every; this.host.petBreathes(c, t ? t.nid : pt.tgt); } else
       if (t) { if (this.host.petStrikes) this.host.petStrikes(c, t); } else if (this.host.petStrikesFoe) this.host.petStrikesFoe(c, pt.tgt);
     }
     if (c.hp < c.max && this.t - c.lastHurt > PET.calm && !c.poison) c.hp = Math.min(c.max, c.hp + PET.regen * STEP);

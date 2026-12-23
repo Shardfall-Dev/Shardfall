@@ -548,6 +548,7 @@ function abCourtWay(x, y) {
 function abAudience(n, aud) {
   if (P.ghost) return say(n, 'Even the departed find the throne’s mercy. Seek a healer, and return to us whole.');
   const st = P.cx.abAud || (P.cx.abAud = { n: 0 }), late = !abCourtOpen();   // a newcomer's first audience is given at any hour: the arrow sends them here, and the court is shut for more than half the day
+  if (performance.now() < (n.saying || 0)) return;   // still speaking to you: a click talks at once, and E pressed after it cut his welcome short with 'The court has risen'
   if (aud === undefined ? late && st.n : !aud) return say(n, 'The court has risen. Return at nine bells, traveller, and you shall have our ear.');
   st.n = aud || st.n + 1;
   const kills = (P.kills || 0), towns = ['mynoc', 'vespar', 'skara', 'moonglen'].filter(t => (P.cx.seen || {})[t]).length;
@@ -555,10 +556,11 @@ function abAudience(n, aud) {
     : st.n === 2 ? ['The crown remembers those who return. Tell us, where have your travels taken you?', towns ? 'You have seen ' + towns + ' of our towns. Mynoc’s forges, Vespar’s quays… the realm is wider than our walls.' : 'Mynoc for ore, Vespar for trade, Moonglen for learning, Brackenwold for the bow. See them, and come tell us.']
     : [pick(['The cemetery north of the city troubles us. The dead do not rest there. Put them down, and the city sleeps easier.', 'Our smiths on Guild Street work Mynoc iron. Bring them ore, and they will make you a blade fit for the guard.',
       'A crown is a promise kept every day. We keep ours. Keep yours.', kills > 50 ? 'They speak of your deeds in the Drawbridge tavern. The crown is pleased.' : 'Every great name in Anniabreen began as a stranger at our gate.'])];
+  n.saying = performance.now() + lines.length * 3200;
   lines.forEach((t, i) => at(i * 3.2, () => say(n, t)));
   if (st.n === 1) { log('You have been received at court by Lord Scottish, King of Anniabreen.', '#ffe08a');
-    const r = (P.cx.recs || [])[0], g = r && gqNpc(GQD[r.q]);   // the errand line goes away here, so say where to look next
-    log(g ? `What next is yours to choose. ${g.name.split(',')[0]} has work for you: open the journal (L) and press Track to be led there.` : 'What next is yours to choose. The journal (L) lists who has work in the city.', '#b6a68a'); }
+    const r = (P.cx.recs || [])[0], g = r && gqNpc(GQD[r.q]), tc = matchMedia('(pointer: coarse)').matches;   // the errand line goes away here, so say where to look next
+    log(g ? `What next is yours to choose. ${g.name.split(',')[0]} has work for you: open the journal${tc ? '' : ' (L)'} and press Track to be led there.` : `What next is yours to choose. The journal${tc ? '' : ' (L)'} lists who has work in the city.`, '#b6a68a'); }
 }
 function abTalk(n) {
   if (n.town !== 'abeerdoom') return false;

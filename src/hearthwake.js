@@ -100,6 +100,8 @@ function hwMask() {
 const HW_GROUND = new Map([[T.G, 1], [T.DI, 1], [T.SA, .9], [T.RD, 1]]);   // how much snow each kind of open ground keeps
 const HW_LANE = t => t === T.RD || t === T.DI;   // trodden: roads, plazas and dirt paths
 const HW_ROOFED = { ab_gazebo: 1.4, ab_bandstand: 1.3, awning: 1.2 };   // roofed landmarks (tile radius kept clear)
+/* is there snow under this foot? (footsteps) */
+function hwSnowAt(x, y) { return !!HWK.cov && hwOn() && x >= 0 && y >= 0 && x < W && y < H && HWK.cov[y * W + x] >= 0 && HWK.cov[y * W + x] < 4; }
 /* one value per tile: -1 no snow, else c (0..3 = 25..100 % cover) + 4 for the trodden texture */
 function hwCover(M) {
   const N = W * H, C = new Int8Array(N).fill(-1), hs = (x, y) => ((x * 374761393 + y * 668265263) >>> 0) % 1000 / 1000;

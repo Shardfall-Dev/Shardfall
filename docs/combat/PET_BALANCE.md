@@ -40,5 +40,21 @@ A plate warrior who ignores the pets falls in 56 s (bear and black bear), 41 s (
 black bear) or 24.5 s (dread spider). The mid-tier figures come from `World.PET_GAP`: against characters, armour takes at most
 40 % of a tamed bear's or alligator's blow (before this: 0.5 and 0.9 a second). Monsters are unaffected.
 
+## Dragons (played the same way, 2026-12-23; wild ones switched off, `docs/design/DRAGONS.md`)
+
+One fully trained tame dragon alone, 60 fights each. It fills four slots (drake) or all five. Seconds to kill, and how long a plate
+warrior who ignores it lasts:
+
+| Pack | Ogre | Troll | Plate warrior falls in |
+|---|---:|---:|---:|
+| GM warrior | 16.2 | 16.2 | – |
+| Dread spider | 12.4 | 11.6 | 24.5 |
+| Moor drake | 13.6 | 13.0 | 40.5 |
+| Cinder dragon | 12.4 | 12.5 | 26.75 |
+| Rime dragon | 12.6 | 12.6 | 26.75 |
+
+A plate warrior who goes straight for the tamer won 20 of 20 against each. The limits held to: at most 1.65x a warrior in hunting,
+at least 24 s to bring down a plate warrior who ignores it. Breath is included.
+
 A mage preparing spells over and over: one cougar breaks 49 % of preparations and five cougars break 49 %; one grizzly breaks
 33 % and grizzly plus black bear 33 %. A pack interrupts as one attacker.

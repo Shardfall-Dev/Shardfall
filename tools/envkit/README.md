@@ -64,6 +64,11 @@ Same commands with `--kit storey-v1` (a few seconds): the Blender stair and the 
 `--kit furniture-v1` (about 1 min at 32 samples): 13 wooden housing-goods paintings in all seven woods, ids `fw_<painting>_<wood>` (CRAFT-07, `docs/design/FURNITURE.md`).
 The embed is `src/envkit-art-furniture.js`; `SF.FURN.woodArt` picks the painting for a piece's wood.
 
+## Tree kit (trees-v1)
+
+18 trees with shapes from ez-tree (MIT, `eztree/`), rendered by `trees_blender.py`; commands at the top of that file, pieces and use: `docs/art/ENVKIT_TREES_V1.md`.
+The embed is `src/envkit-art-trees.js`.
+
 ## Camera and scale contract
 
 Yaw 45°, elevation 30°, orthographic. One tile = 1 m. Screen X = (x − y)·32, screen Y = (x + y)·16 − z·39.19, so 1 m across
