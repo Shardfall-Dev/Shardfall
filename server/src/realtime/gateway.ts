@@ -72,6 +72,7 @@ import MV = require('../../../shared/movement');
 import { cleanIgnores, changeIgnores, ignores } from '../world/ignore';   // MP-08a
 import { refuseClient, UPDATE_MESSAGE, type Release } from '../release';
 import { lingerLine } from '../world/logout';   // D-05
+import { EdgeLinks } from './edge';   // PROTOTYPE: the connection edge (docs/server/SCALE_500.md), off unless WS_EDGE_PROCS > 0
 import HS = require('../../../shared/housing');   // MP-08h-02
 import WX = require('../../../shared/weather');   // UOR-9a: the welcome carries the server's wall clock (src/weather.js wxSync)
 import { isHouseTaken, type House, type HouseStore, type HouseItemWrite } from '../world/housing';
@@ -175,6 +176,7 @@ export class Gateway implements PageWorld, GuideWorld {
   private conns = new Set<Conn>();
   private presence = new Map<string, Entry>();
   private nextId = 1;
+  private edge: EdgeLinks | null = null;   // PROTOTYPE (WS_EDGE_PROCS): helper processes hold the sockets; null = every socket on this thread, as always
   private paceHeld = 0;   // SEND_PACE: connection writes put off to the next tick
   private paceMerged = 0;   // SEND_PACE: states that took the place of the one held back
   private heartbeat: NodeJS.Timeout | null = null;
@@ -843,6 +845,7 @@ export class Gateway implements PageWorld, GuideWorld {
         req.sess = s; req.sessToken = req.cookies[this.cfg.cookiePrefix + 'sf_session'];
       },
     } as any, (socket: WebSocket, req: FastifyRequest) => this.open(socket, req));
+    if (this.cfg.edgeProcs > 0 && !this.edge) this.edge = new EdgeLinks(this.cfg.edgeProcs, this.log, P.MAX_MESSAGE_BYTES);
     this.heartbeat = setInterval(() => this.beat(), P.HEARTBEAT_MS);
     this.sessionCheck = setInterval(() => { this.checkSessions().catch(e => this.log.error({ err: e.message }, 'session check failed')); }, SESSION_CHECK_MS);
     if (!this.fenced) this.saver = setInterval(() => { for (const a of this.world.takeInvDirty()) void this.saveItems(a); void this.persist(this.world.takeDirty()); this.retryUnsaved(); this.sweepValues(); }, SAVE_MS);
@@ -850,6 +853,7 @@ export class Gateway implements PageWorld, GuideWorld {
 
   private open(socket: WebSocket, req: FastifyRequest) {
     if (this.fenced) { try { socket.close(P.CLOSE.TRY_LATER, 'server moving'); } catch { /* closing */ } return; }
+    if (this.edge) socket = this.edge.adopt(socket);   // admitted exactly as before; from here an edge process reads and writes it (the same socket back when none can)
     const c: Conn = { id: this.nextId++, socket, sessionId: req.sess!.id, sessionToken: req.sessToken!, accountId: req.sess!.account_id, characterId: null, realmId: null, joining: null,
       seq: 0, alive: true, tokens: BUCKET, lastRefill: Date.now(), violations: 0, outbox: [], outboxBytes: 0, urgent: false, ps: null, closed: false, noGrace: false, log: this.log.child({ conn: 0 }), openedAt: Date.now(), bytesIn: 0, bytesOut: 0, msgsOut: 0,
       ip: req.ip, helloTimer: null, lined: false };
@@ -1623,6 +1627,7 @@ export class Gateway implements PageWorld, GuideWorld {
   private flush() {
     const paced = this.conns.size >= SEND_PACE.busyAt, odd = this.world.tick & 1;
     for (const c of this.conns) if (c.outbox.length) { if (paced && !c.urgent && (c.id & 1) === odd) { this.paceHeld++; continue; } this.flushOne(c); }
+    if (this.edge) this.edge.flush();   // the tick's messages to an edge's players: one write
   }
   private error(c: Conn, code: string, message: string, id?: string) { this.world.metrics.reject(code); this.send(c, 'error', { code, message }, id, true); }
   private kick(c: Conn, reason: string) { this.send(c, 'kicked', { reason }, undefined, true); this.close(c, P.CLOSE.TAKEN_OVER, reason, false); }
@@ -1801,7 +1806,7 @@ export class Gateway implements PageWorld, GuideWorld {
     return { connections: this.conns.size, present: this.presence.size, inWorld: this.world.actors.size, line: this.line.stats(), saveLanes: { lanes: this.saves.lanes, running: this.saves.busy, peak: this.saves.peakRunning, requeued: this.saves.requeued }, outbox, paceHeld: this.paceHeld, paceMerged: this.paceMerged, outboxKB: Math.round(outboxBytes / 1024), outboxMaxKB: Math.round(outboxBytesMax / 1024), outboxLimitKB: MAX_OUTBOX_BYTES >> 10, socketBufferedBytes: buffered, socketBufferedMax: bufferedMax,
       intentsQueued: intents, intentsQueuedMax: intentsMax, bytesOutPerConnectionPerS: { avg: n ? Math.round(sum / n) : 0, p95: n ? Math.round(rates[Math.floor(n * .05)]) : 0, max: n ? Math.round(rates[0]) : 0 }, counters: { ...this.counters } };
   }
-  stats() { return { connections: this.conns.size, present: this.presence.size, inWorld: this.world.actors.size, tick: this.world.tick, line: this.line.stats(), ...this.counters }; }
+  stats() { return { connections: this.conns.size, present: this.presence.size, inWorld: this.world.actors.size, tick: this.world.tick, line: this.line.stats(), ...this.counters, ...(this.edge ? { edge: this.edge.stats() } : {}) }; }
   /* stop: tell everyone, close every connection, and save where every character stands */
   async shutdown() {
     if (this.guideTimer) { clearInterval(this.guideTimer); this.guideTimer = null; }   // UOR-9c
@@ -1813,5 +1818,6 @@ export class Gateway implements PageWorld, GuideWorld {
     await this.persist([...this.world.actors.values()]); await this.saves.drain(); this.stopping = true;   // everything is saved; late socket closes save nothing more
     for (const e of this.presence.values()) if (e.graceTimer) clearTimeout(e.graceTimer);
     for (const c of [...this.conns]) { c.noGrace = true; this.send(c, 'kicked', { reason: 'server_restart' }, undefined, true); try { c.socket.close(P.CLOSE.GOING_AWAY, 'server restart'); } catch { /* */ } }
+    if (this.edge) { this.edge.stop(); this.edge = null; }
   }
 }

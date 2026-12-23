@@ -4,6 +4,11 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Design for 500 players in one realm, and a first step behind an off switch
+
+- **Design:** `docs/server/SCALE_500.md` says where the realm's time goes at 200 and 500 players, and lists the bigger moves (helper processes for the connections, fewer bytes, visibility on worker threads, areas, a second realm) with their gain, their danger to saves and fairness, and the monthly machine cost. One thread cannot hold 500.
+- **Prototype, off by default:** with `WS_EDGE_PROCS=1` helper processes hold the players' sockets and the world's thread writes once per tick instead of once per player. Measured on a development box, the tick falls from 23.2 to 15.2 ms with 500 bots, 13.8 to 9.6 with 350 and 6.8 to 5.4 with 200. Not run on the hosted machine; nothing is deployed and nothing changes while the switch is off.
+
 ## vNEXT — The online game on a phone: top bar, stuck tips, keyboard words
 
 - **Small phones held sideways:** the online bar no longer prints its words over each other or cuts off its buttons (667×375), no longer lies over the action bar (568×320), and a ghost's **Be restored** fits.
