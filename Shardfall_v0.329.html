@@ -41579,6 +41579,9 @@ function wxTile(x, y) {
   else if (t === T.SA) v = h < .08 ? 3 : 2;
   if (v && insideBuildTile(x, y)) v = 0;   // floors under a roof stay dry
   if (v && PIECES.has(k)) v &= ~4;
+  /* the wilds' ground cover (src/envkit-world.js worldDecor) already grows still grass: with it only every tenth tile gets a tuft
+     that moves, and none on forest floor, mud, scree or dry grass */
+  if ((v & 4) && WG.on && !WD_OFF && (h < .9 || wgMat(x, y) !== 6)) v &= ~4;
   if (WXFX.tiles.size > 6000) WXFX.tiles.clear();
   WXFX.tiles.set(k, v); return v;
 }
@@ -41616,7 +41619,8 @@ function wxGround(g, camX, camY, vw, vh) {
   if (snow > .03) wxCover(g, camX, camY, vw, vh, snow);
   const rings = [], grass = [], raining = WX.here && (WX.here.kind === 'rain' || WX.here.kind === 'storm');
   wxEach(camX, camY, vw, vh, 30, (x, y, X, Y) => {
-    const v = wxTile(x, y); if (!v) return; const h = wxHash(x, y, 77);
+    let v = wxTile(x, y); if (!v) return; const h = wxHash(x, y, 77);
+    if ((v & 5) && HWK.applied && HWK.cov && hwSnowOn()) { const c = HWK.cov[y * W + x]; if (c > 1 && c < 4) v &= ~5; }   // deep feast snow (src/hearthwake.js) lies over grass and low spots
     if (wet > .12 && snow < .3 && (v & 1)) {
       const s = .8 + .75 * wxHash(x, y, 82), px = X + (wxHash(x, y, 80) - .5) * 16, py = Y + (wxHash(x, y, 81) - .5) * 8; g.globalAlpha = Math.min(.78, (wet - .1) * 1.2);
       g.drawImage(A.puddle[h * 997 % 5 | 0], Math.round(px - 24 * s), Math.round(py - 12 * s), 48 * s, 24 * s);
