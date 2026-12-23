@@ -160,7 +160,7 @@ export type CreatureState = 'idle' | 'stalk' | 'tele' | 'rec' | 'flee' | 'return
 export interface Creature {
   /* the Greenhand standing: when each character (by nid) or its pet last struck this one (the population clock): within a minute it
      may go for a Greenhand, in self-defence */
-  ghStruck?: Map<number, number>;
+  ghStruck?: Map<number, number>; ghTold?: Set<number>;
   /* SBX-15: Discordance on it (the population clock): its attack, defence, armour and blows fall by pct until then (world.ts dv) */
   discord?: { until: number; pct: number };
   kind: 'creature'; nid: number; id: string; realmId: string; type: string; sp: Spawner; d: Species;
@@ -547,7 +547,7 @@ export class Population {
       fedAt: this.t - this.prng() * (d.sated || 300), wildThinks: 0, inView: this.ticks, trip: undefined, anchor: null, feed: undefined, settledAt: undefined, hidden: false, shout: undefined, raid: undefined,
       /* 2026-12-18 (tick cost at 200 players): every field set later on some creatures is here from birth, so all creatures share one
          object shape; added one by one in any order they made ~75 shapes, and every look at a creature in the step went the slow way */
-      ghStruck: undefined, discord: undefined, crowd: undefined, retNav: undefined, petNav: undefined, chaseNav: undefined, side: undefined, led: undefined, wfx: undefined, ccr: undefined,
+      ghStruck: undefined, ghTold: undefined, discord: undefined, crowd: undefined, retNav: undefined, petNav: undefined, chaseNav: undefined, side: undefined, led: undefined, wfx: undefined, ccr: undefined,
       rootUntil: undefined, pinUntil: undefined, slowUntil: undefined, pcd: undefined, movedAt: undefined, poison: undefined, mg: undefined, pet: undefined, held: undefined,
       summon: undefined, lured: undefined, practice: undefined, passing: undefined, gm: undefined, pacified: undefined, provoked: undefined, bag: undefined, lure: undefined };   // ecology.js spawnTick: some come into the world hungry; a newcomer counts as in sight until the next look round
     if (leader) leader.led = true;

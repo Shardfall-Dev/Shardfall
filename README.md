@@ -17,6 +17,14 @@ Second round of playing new characters on a local online realm (PL-09-01): the o
 - **Escape, M and the controller's B close the map online**, and the online bar no longer lies over it. The controller's highlight scrolls long windows. The Disconnected box is readable and its button has the focus.
 - The Character window's title bar keeps the name, the title and the buttons on one row. Quest texts for Fish on the Fire, Binding Wounds and A Plot of One's Own say where to go, a stablemaster's tab reads "Stable", "Longsword" has its capital.
 
+Third round (an hour of crafting, banking, trading, moongates and the Sunken Bell):
+
+- **Dying in a dungeon goes by the dungeon's entrance.** A Greenhand's ghost was carried to the shrine nearest the level's own spot on the map, across the realm; it now goes to the shrine nearest the way in, and a ghost's golden arrow points to the way out first (`C.surface`, `shared/collision.js`).
+- **A healer restores a ghost online**, as offline (not a murderer), and Interact beside a shrine or a healer does it.
+- **A server restart no longer leaves the game under a "Disconnected" window.** The page always reconnected by itself, but the window stayed over the running game; now the journal says the server is restarting and play goes on.
+- **Lamps, ore rocks and chests in the Sunken Bell, Liar's Keep, Gilt Maw, Sorrowstone and Wyrmhold use the kits' art** (`dunTall`, `src/hollowdeep.js`); only Hollowdeep's lamps and rocks did, the rest were plain coloured blocks.
+- "… eyes you, but leaves a Greenhand be" is said once by each creature online, as offline. Deaths and rewards read properly ("of poison", "to the Hollow Mother", "new smith tongs").
+
 ## vNEXT — Random camps in the wilds (off by default)
 
 - With `WILD_CAMPS=on` the server puts up to four temporary camps in the mid and far wilds: brigands, orcs, lizardmen, ratmen, ogres, or friendly travellers who tell of a camp they saw. They stay 45 to 90 minutes, can be cleared, and leave cold ashes and a fallen tent.

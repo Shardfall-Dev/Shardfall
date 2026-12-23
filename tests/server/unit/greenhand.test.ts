@@ -81,6 +81,7 @@ test('creatures: a hound leaves a Greenhand be (and says so), goes for a veteran
   const hp = a.hp; ticks(w, 5);
   assert.notEqual(hound.target, a.nid, hound.state + ': ' + hound.why); assert.equal(a.hp, hp, 'never struck');
   assert.ok(ghNotes(out, a).some(p => p.ph === 'held' && p.msg === GH.LINES.held(hound.d.n)), 'the journal line');
+  ticks(w, 20); assert.equal(ghNotes(out, a).filter(p => p.ph === 'held' && p.msg === GH.LINES.held(hound.d.n)).length, 1, 'the same hound says it once, not every 8 s');
   // struck first: self-defence
   pop(w).hurt(hound, 1, a); hound.state = 'idle'; hound.target = 0;
   for (let i = 0; i < 200 && hound.target !== a.nid; i++) w.step();

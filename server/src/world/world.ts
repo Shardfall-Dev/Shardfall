@@ -3761,10 +3761,10 @@ export class World {
   }
   /* creatures.ts: is this character a Greenhand (creatures that would attack on sight hold back)? */
   private isGreenhand(p: PlayerView) { const a = this.byNid.get(p.nid); return !!a && a.kind === 'player' && GH.active(a.gh); }
-  /* creatures.ts: a creature held back from a Greenhand: the character is told, at most every 8 s (the classic journal line) */
+  /* creatures.ts: a creature held back from a Greenhand: the character is told, once by each creature and at most every 8 s (src/greenhand.js ghHeld) */
   private greenhandNote(c: Creature, p: PlayerView) {
-    const a = this.byNid.get(p.nid); if (!a || this.now - (a.ghNoted ?? -1e9) <= 8) return;
-    a.ghNoted = this.now; this.sink(a, 'combat', { k: 'gh', ph: 'held', t: a.nid, msg: GH.LINES.held(c.d.n) });
+    const a = this.byNid.get(p.nid); if (!a || c.ghTold?.has(a.nid) || this.now - (a.ghNoted ?? -1e9) <= 8) return;
+    (c.ghTold ||= new Set()).add(a.nid); a.ghNoted = this.now; this.sink(a, 'combat', { k: 'gh', ph: 'held', t: a.nid, msg: GH.LINES.held(c.d.n) });
   }
   /* may this character look into or take from remains? A Greenhand's kill is theirs; a Greenhand waits two minutes for another's */
   private lootRefusal(a: Actor, r: Remains): string | null {

@@ -25,3 +25,7 @@ test('every online action list is used', () => {
   const names = [...online.matchAll(/^const (OW_[A-Z_]+) = /gm)].map(m => m[1]); assert.ok(names.includes('OW_CRAFT_UI'));
   assert.deepStrictEqual(names.filter(n => online.match(new RegExp(`\\b${n}\\b`, 'g')).length < 2), []);
 });
+test('a server restart is not the end of the connection: no Disconnected window over the running game', () => {
+  const kicked = online.split('\n').find(l => l.includes("m.type === 'kicked'")); assert.ok(kicked);
+  assert.match(kicked, /'server_restart'\) \{ L\.stop = false; L\.status = 'reconnecting';/);
+});
