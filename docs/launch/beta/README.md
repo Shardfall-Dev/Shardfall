@@ -7,7 +7,7 @@ needs the owner's yes. The repository is public: keep testers' names and e-mail 
 | --- | --- |
 | [WELCOME.md](WELCOME.md) | the one page each tester gets |
 | [TEST_FIRST.md](TEST_FIRST.md) | what testers should try first |
-| [DISCORD_WAVES.md](DISCORD_WAVES.md) | the Discord side: where the code is given out, limit steps, leaks, tonight and before the video |
+| [DISCORD_WAVES.md](DISCORD_WAVES.md) | the Discord side: posts, limits, leaks and what is still missing |
 | [BUG_REPORTS.md](BUG_REPORTS.md) | the Discord template, the GitHub form and how reports are read |
 
 ## Decided (owner, 2026-12-23)
@@ -73,7 +73,7 @@ second address of the owner's before inviting anyone.
 
 ## Before anyone plays
 
-Two checklists, for tonight's small group and for the public video: [DISCORD_WAVES.md](DISCORD_WAVES.md#tonight-the-first-small-group).
+What is still missing: [DISCORD_WAVES.md](DISCORD_WAVES.md#what-is-still-missing-now-that-the-video-is-out).
 
 Before each session: Actions → **Staging machine size** → `performance-1x 2048`; afterwards back to `shared-cpu-1x 512`. A
 **Deploy server** run also puts the small size back, so deploy first, then resize, and do it before testers arrive.
