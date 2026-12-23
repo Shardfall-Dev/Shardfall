@@ -50,8 +50,8 @@ Measured in Chrome through a stand-in for Cloudflare. "Can move" is from opening
 | --- | --- | --- | --- |
 | normal (12 Mbit/s, 70 ms) | first | 31.7 → 3.5 MB | 33.2 → 10.1 s |
 | normal | second | 31.5 → 0.2 MB | 31.9 → 9.7 s |
-| slow (1.6 Mbit/s, 150 ms) | first | 31.7 → 3.0 MB | 168.8 → 22.5 s |
-| slow | second | 31.5 → under 0.1 MB | 169.7 → 10.0 s |
+| slow (1.6 Mbit/s, 150 ms) | first | 31.7 → 3.2 MB | 168.8 → 18.6 s |
+| slow | second | 31.5 → under 0.1 MB | 169.7 → 9.6 s |
 
 What is left on a second visit is mostly the world being built. A player who spends five seconds on the character list waits about 3 seconds after Play.
 Pictures go on arriving after that: about 20 MB in all in the first 15 seconds on a normal line, once.
