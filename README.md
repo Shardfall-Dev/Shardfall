@@ -99,7 +99,7 @@ Asmax's picks from a today-against-new clip (2026-12-23). Healing is a harp run 
 ## vNEXT — Dragons, built and switched off
 
 - **Nothing changes for players yet.** Wild dragons stay off until their real art is in: `DRAGONS=on` on the server, `?dragons=on` offline for testing.
-- Three breeds in eleven lairs of the far wilds: the moor drake (one strong warrior's fight), the cinder dragon (fire) and the rime dragon (frost), which want a party. The grown ones circle over their lairs and breathe a cone that is shown for a second first.
+- Three breeds in eleven lairs of the far wilds: the moor drake (one strong warrior's fight), the cinder dragon (fire) and the rime dragon (frost), which want a party. The grown ones circle over their lairs and breathe a cone that is shown for a second first, in painted fire or frost.
 - They can be tamed (84.3, 93.9 and 96.3), with softer numbers inside the pet balance, and stabled at three times the fee. Grown ones give the scales for dragon scale armour; shops do not buy scales.
 - Old saves load as before. Design and played fights: `docs/design/DRAGONS.md`. Tests: `tests/server/unit/dragons.test.ts`, `tests/world-smoke/dragons.py`.
 
