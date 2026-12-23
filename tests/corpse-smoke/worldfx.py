@@ -43,6 +43,12 @@ with sync_playwright() as p:
   pg.evaluate("() => { __SF.SETTINGS.gore = 'full'; __SF.SETTINGS.fx = 'reduced'; }")
   r = run("(S, P) => { S.WFX.heard('gather.mine', { x: P.x + 1, y: P.y }); S.WFX.heard('quest.complete'); S.WFX.trap('gas', P.x, P.y); }"); check(r == ['w_gas'], 'Reduced effects keeps the trap and drops the rest', r)
   pg.evaluate("() => { __SF.SETTINGS.fx = 'full'; }")
+  other = "(S, P) => { const m = S.ents.find(e => e.kind === 'npc' && !e.gone); S.ents.splice(0, S.ents.length, ...S.ents.filter(e => e.kind !== 'remote')); const x = Math.floor(P.x), y = Math.floor(P.y); S.ents.push(Object.assign({}, m, { kind: 'remote', role: null, nid: 7, name: 'Ann', x: P.x + %s, y: P.y, toil: S.WFX.toil(%s) })); }"
+  for row, k in [("['mining', x + 1, y + 1]", 'w_stone'), ("['lumberjacking', x + 1, y + 1]", 'w_wood'), ("['fishing', x + 1, y + 1]", 'w_splash'), ("['blacksmithy']", 'w_sparks'), ("['tailoring']", 'w_thread')]:
+    r = run(other % ('1', row), 6); check(k in r, 'another player at work shows it: ' + row, r)
+  for row in ['undefined', '[]', "['mining']", "['mining', 'a', 2]", "['constructor']", "['swordsmanship', 1, 1]", "[7]"]: r = run(other % ('1', row), 2); check(r == [], 'no work, or a broken row, shows nothing: ' + row, r)
+  r = run(other % ('20', "['blacksmithy']"), 2); check(r == [], 'another player far off shows nothing', r)
+  pg.evaluate("() => { __SF.ents.splice(0, __SF.ents.length, ...__SF.ents.filter(e => e.kind !== 'remote')); }")
   t1 = pg.evaluate("async () => { await calm(); return [__SF.P.hp, JSON.stringify(__SF.P.pack.items.length), __SF.P.x, __SF.P.y]; }"); check(t0 == t1, 'nothing about the character changed', [t0, t1])
   check(pg.evaluate("__SF.WFX.err") == '' and not errs, 'no errors', [pg.evaluate("__SF.WFX.err"), errs[:3]]); b.close()
 print('ALL PASS' if not fails else 'FAILED: %d' % len(fails)); sys.exit(1 if fails else 0)

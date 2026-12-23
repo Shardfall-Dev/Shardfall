@@ -4,6 +4,13 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — You see other players at work
+
+Online, another player's mining, chopping, foraging, fishing and crafting now throws the same chips, splashes and sparks as your own
+(`src/worldfx.js` `others`). The server sends no strokes: once a second it tells those in view who began, changed or ended their work
+(`server/src/world/toil.ts`, `docs/server/GATHERING.md` "Seen at work"), never the recipe or the result, and nobody hears of a hidden
+worker. With 200 bots, 120 of them working, the tick was 7.3 ms on average without it and 7.1 to 7.2 ms with it (one-minute windows).
+
 ## vNEXT — Practice creatures give nothing, and the bank lesson wants real gold
 
 From Codex's gameplay QA of v0.328 (2026-12-23), offline and online alike.

@@ -1544,7 +1544,7 @@ function owMessage(m) {
       if (typeof p.say === 'string' && p.say) { e.state = 'tele'; e.st = GT; e.atkSt = GT; e.atkRow = e.sect || 0; e.mode = 'melee'; e.recUntil = GT + ((MON[p.type] && MON[p.type].tele) || .6) + 2; try { say(e, p.say); monSound(e, 'idle'); } catch (er) { } }   // MP-04-04c: out of hiding with a shout ('Ambush!'), its blow already winding up (game.js aiMon)
       return;
     }
-    const e = { kind: 'remote', id: 'r' + p.nid, nid: p.nid, characterId: p.characterId, name: p.name, form: OW_FORM(p.form), title: p.title, look: CR.normalizeLook(p.appearance || {}), equip: Object.assign(emptyEquip(), p.equip || {}), ghost: !!p.ghost, gh: !!p.gh, gd: !!p.gd, mount: typeof p.rd === 'string' && MON[p.rd] ? p.rd : null, mountHue: typeof p.rd === 'string' && SF_RAREHUES.ok(p.rd, p.rh) ? p.rh : undefined, g: Number.isSafeInteger(p.g) ? p.g : 0, ga: typeof p.ga === 'string' ? p.ga.slice(0, 4) : '', bs: OW_BS[p.bs] || '', sc: OW_STD_TOWN[p.sc] ? p.sc : '', noto: SF_LAW.LONG[p.noto] || 'innocent',   // MP-08c: guild and abbreviation   // the PvP law: grey or red (docs/design/PVP_LAW.md)
+    const e = { kind: 'remote', id: 'r' + p.nid, nid: p.nid, characterId: p.characterId, name: p.name, form: OW_FORM(p.form), title: p.title, look: CR.normalizeLook(p.appearance || {}), equip: Object.assign(emptyEquip(), p.equip || {}), ghost: !!p.ghost, gh: !!p.gh, gd: !!p.gd, toil: WFX.toil(p.wk), mount: typeof p.rd === 'string' && MON[p.rd] ? p.rd : null, mountHue: typeof p.rd === 'string' && SF_RAREHUES.ok(p.rd, p.rh) ? p.rh : undefined, g: Number.isSafeInteger(p.g) ? p.g : 0, ga: typeof p.ga === 'string' ? p.ga.slice(0, 4) : '', bs: OW_BS[p.bs] || '', sc: OW_STD_TOWN[p.sc] ? p.sc : '', noto: SF_LAW.LONG[p.noto] || 'innocent',   // MP-08c: guild and abbreviation   // the PvP law: grey or red (docs/design/PVP_LAW.md)
       x: p.x, y: p.y, sect: p.sect, speed: p.speed, hp: 1, max: 1, buf: [[now, p.x, p.y, p.sect, p.speed]] };
     W.remotes.set(p.nid, e); ents.push(e); owBar();
   } else if (m.type === 'combat') owCombat(p);
@@ -1705,6 +1705,7 @@ function owCombat(p) {
   if (p.k === 'road') { roadEvent(p); return; }   // what a robbery left on the cart road (src/roadscene.js)
   if (p.k === 'raid') { if (p.ph === 'strike' && P && Math.hypot(p.x - P.x, p.y - P.y) < 40) log('Bandits burst from cover on the cart road and fall on Tobin!', '#ff8a6a'); return; }   // MP-04-01c (ambStrike)   // MP-04-03: a guard's challenge, a townsperson's cry for the guards
   if (p.k === 'field' || p.k === 'unfield' || p.k === 'gateshut' || p.k === 'fieldhit') { owFieldEvent(p, a, t, me); return; }   // MP-05-06b: the walls and Dispel Field
+  if (p.k === 'toil') { if (Array.isArray(p.l)) for (const r of p.l) { const e = Array.isArray(r) && owEnt(r[0]); if (e && e !== P) e.toil = WFX.toil(r.slice(1)); } return; }   // others at work: what they began or ended; WFX draws the strokes
   if (p.k === 'node') { owNode(p.x, p.y, p.empty ? { n: 0 } : null); return; }
   if (p.k === 'wildcamp') { wildCampEvent(p); return; }   // random camps: what stands near (src/wildcamps.js)
   if (p.k === 'camp') { if (p.ph === 'cleared') log((p.name || 'The camp') + ' falls silent. Nothing will stir here for a good while.', '#ffe08a'); return; }   // MP-04-04a (ecology.js ecoCampCleared)
