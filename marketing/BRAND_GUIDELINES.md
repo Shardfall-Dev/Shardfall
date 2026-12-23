@@ -82,7 +82,7 @@ characters a line, bottom third on 16:9, centre-lower third (above platform UI) 
 
 ## 6. Footage look
 
-- Real game output only. HUD hidden for cinematic shots; HUD shown when the point is a system (crafting window, paperdoll,
+- Gameplay is real game output only (reels may add AI-animated paintings, [REELS_PROMPT.md](REELS_PROMPT.md)). HUD hidden for cinematic shots; HUD shown when the point is a system (crafting window, paperdoll,
   name colours). Say which in the approval sheet.
 - Camera: the game's own isometric camera. Slow, steady moves (the hero walks; the camera follows). No fake drone sweeps, no
   AI-generated in-betweens, no upscaled "4K" claims on footage rendered smaller.
