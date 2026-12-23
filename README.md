@@ -27,6 +27,17 @@ From Codex's gameplay QA of v0.328 (2026-12-23), offline and online alike.
 - **Rules:** `SF.deathTransaction` notes what was worn (`corpse.worn`), `EQ.rewear` puts it back through `EQ.equipItem`, for the game and the server alike. Online it happens inside the take, so it is one write with it; the body's list is saved with the ground (row `wr`, optional) and told to nobody. Offline it is an optional field of the saved body. Old saves load as before.
 - Tests: `tests/equipment.test.js`, `tests/server/unit/ground.test.ts`, `tests/death-smoke/run.py`.
 
+## vNEXT — Effects for work, places, weather and events
+
+The other half of the effects audit (`docs/art/EFFECTS_AUDIT.md`, lane B). Drawing only: no rule, timing or server message changes.
+
+- **Work:** stone chips and dust from a rock face, wood chips and a few leaves from a tree, clods when you dig, splash and rings round a fishing line, hammer sparks, forge embers, sawdust, steam, coloured brews, thread. Your own work strikes while it goes on, offline and online; townsfolk at their stations do the same.
+- **Things:** dust from doors and stairs, a glint from chests and locks, steel teeth, green gas or a burst of fire from traps, dust along the walls of a new house, soot where a camp is broken, flying earth and a quiet light when treasure comes up, a gleam on a rare find and a finished quest.
+- **Water and weather:** falling water in town fountains, foam along the shore, spray at a ship's bow, raindrops on ground and water, a far bolt when a storm flashes, falling leaves, fireflies at night, feast rockets over the towns during Hearthwake.
+- **How:** `src/worldfx.js` (`WFX`) listens to the same calls that play the sounds, so sound and picture never part, also with the sound off. 30 sheets baked by `tools/pixelfx` (`--set world`, `src/pixelfx-art-world.js`, 10 MB decoded at most, each only when first needed). At most 26 at once; none but the traps with Options > Reduced effects or when frames run slow; Reduced gore keeps blood as water.
+- Cost at phone size with a 4 × slower processor (cloud machine, no graphics card): nothing measurable in town, on the shore and in the woods; about 4 ms a frame with 26 effects at once. Not yet measured on a real phone.
+- Tests: `tests/corpse-smoke/worldfx.py` (run by `tests/corpse-smoke/run.py`).
+
 ## vNEXT — Effects for every fight and every spell
 
 The second set of effects, after an audit of the whole game (`docs/art/EFFECTS_AUDIT.md`). Drawing only: no rule, timing or server message changes.
