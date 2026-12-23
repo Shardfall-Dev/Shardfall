@@ -3447,7 +3447,8 @@ function bsVariantOf(e) { const hue = e.hue && SF_RAREHUES.ok(e.type || e.mon, e
    at embed time (BESTIARY.maskRef); a sheet embedded without it is measured here the first time. */
 const BSC = new Map(), BSREF = {};
 /* a variant's record: one of the species' ordinary coats (an index), or a rare coat ('h:<hue>', shared/rarehues.js), painted in its colour */
-const bsVr = (type, v) => typeof v === 'string' ? (v.startsWith('h:') && SF_RAREHUES.colour(v.slice(2)) ? { id: v, primary: SF_RAREHUES.colour(v.slice(2)), rare: 1, a: SF_RAREHUES.alpha(v.slice(2)) } : null) : v && BMOB[type] && BMOB[type].variants ? BMOB[type].variants[v] : null;
+const bsSpirit = v => { const [, c, a] = v.split(':'); return { id: v, primary: c, rare: 1, a: +a }; };   // 's:#rrggbb:alpha', a conjured elemental (src/magic.js SUMMON_ART)
+const bsVr = (type, v) => typeof v === 'string' && v.startsWith('s:') ? bsSpirit(v) : typeof v === 'string' ? (v.startsWith('h:') && SF_RAREHUES.colour(v.slice(2)) ? { id: v, primary: SF_RAREHUES.colour(v.slice(2)), rare: 1, a: SF_RAREHUES.alpha(v.slice(2)) } : null) : v && BMOB[type] && BMOB[type].variants ? BMOB[type].variants[v] : null;
 function bsRef(type) {
   type = BALIAS[type] || type;
   if (BSREF[type] != null) return BSREF[type];

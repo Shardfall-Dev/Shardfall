@@ -560,7 +560,18 @@ function drawMagicFx(g) {
   for (const f of FX) if (f.k === 'msign' && f.e && !f.e.gone) { VFX.cast(g, f); if (!MSIGN.img) continue; const r = signRect(f.id); if (!r) continue; const p = (GT - f.t0) / f.dur, X = SX(f.e.x, f.e.y), Y = SY(f.e.x, f.e.y) - 96 - p * 6; g.globalAlpha = Math.min(1, (1 - p) * 3); g.drawImage(MSIGN.img, r[0], r[1], r[2], r[3], X - 16, Y - 16, 32, 32); g.globalAlpha = 1; }
   if (P.held && !P.ghost) VFX.held(g, P, P.held.sp);   // a prepared spell waits as a charged orb at the hand
 }
+/* what answers a summoning is drawn from the creature sheets: the elementals are the earth elemental in their own colour (a: how solid),
+   the daemon is the bestiary's red one. The painted shape below is for the blades and the vortex, and while a sheet is still loading */
+const SUMMON_ART = { 'magery.60': { type: 'earth_elemental', paint: '#d8ecff', a: .6 }, 'magery.61': { type: 'daemon', v: 0 }, 'magery.62': { type: 'earth_elemental' },
+  'magery.63': { type: 'earth_elemental', paint: '#ff6a20', a: .95 }, 'magery.64': { type: 'earth_elemental', paint: '#3a92e0', a: .78 } };
+function summonSprite(g, e, x, y) {
+  const A = SUMMON_ART[e.summon.id]; if (!A || !MON[A.type]) return false; bsLoad(A.type); if (!BSR[A.type]) return false;
+  const q = e._art || (e._art = Object.create(e, { type: { value: A.type } })), F = BESTIARY.frame, s = MON[A.type].artScale || 1, p = bestiaryPose(q);   // q: this very summon, seen as that species
+  g.imageSmoothingEnabled = false;
+  bsBlit(g, A.type, A.paint ? `s:${A.paint}:${A.a}` : A.v ?? bsVariantOf(q), p.row, p.col, Math.round(x - F.pivot[0] * s), Math.round(y - F.pivot[1] * s), Math.round(F.width * s), Math.round(F.height * s)); return true;
+}
 function drawSummon(g, e, x, y) {
+  if (summonSprite(g, e, x, y)) return;
   const c = e.summon.col || '#e0e0ff', t = GT * 3 + e.id; g.globalAlpha = .9;
   if (e.summon.id === 'magery.33') { g.strokeStyle = c; g.lineWidth = 2; for (let i = 0; i < 3; i++) { const a = t + i * 2.1; g.beginPath(); g.moveTo(x + Math.cos(a) * 6, y - 20 + Math.sin(a) * 3); g.lineTo(x + Math.cos(a) * 16, y - 26 + Math.sin(a) * 8); g.stroke(); } }
   else if (e.summon.id === 'magery.58') { g.strokeStyle = c; g.lineWidth = 2; for (let i = 0; i < 4; i++) { g.beginPath(); g.ellipse(x, y - 10 - i * 8, 14 - i * 2, 5, t + i, 0, 5); g.stroke(); } }

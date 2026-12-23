@@ -33,3 +33,7 @@ test('a resumed connection closes the dead trade and any work the server has dro
 test('dying closes the window of the body or the person being dealt with', () => {
   const l = online.split('\n').find(x => x.includes("the dead loot and deal with nobody")); assert.ok(l); assert.match(l, /if \(me\).*closePanel\(\)/);
 });
+test('others hear a wall rise, a step away and a chest spell, not only the caster', () => {
+  assert.match(fn(online, 'owFieldEvent'), /if \(sp && p\.segs\[0\] && Math\.hypot\([^\n]*< 24\) try \{ spellSnd\(sp/);
+  assert.match(online, /if \(a !== P\) try \{ sndAt\('magic\.blink'/); assert.match(online, /try \{ if \(sp\) spellSnd\(sp, at\); \} catch \(e\) \{ \} if \(a !== P\) return;/);
+});

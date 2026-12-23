@@ -66,6 +66,14 @@ with sync_playwright() as p:
     pg.evaluate("() => { const SF = __SF.SF; for (const r of Object.keys(SF.MAGERY.REAGENTS)) SF.addItem(__SF.P.pack, SF.newItem(r, 12)); SF.addItem(__SF.P.pack, SF.newItem('rune', 1)); }")
     out = pg.evaluate(open(os.path.join(here, name)).read()); bad = sub(exp, out) + [f'page error: {e}' for e in errs]
     print(('ok   ' if not bad else 'FAIL ') + name); [print('     ' + x) for x in bad]; fails += len(bad); pg.close()
+  # what answers a summoning looks like itself: the elementals and the daemon come from the creature sheets, never the plain shape
+  pg = b.new_page(viewport={'width': 900, 'height': 600}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+  pg.goto('file://' + f); pg.wait_for_timeout(600); pg.evaluate("o => __CC.quick(o)", {'name': 'Tess', 'template': 'mage'}); pg.wait_for_timeout(1200)
+  pg.evaluate("() => { const S = __SF, P = S.P; window.__sum = ['magery.60', 'magery.61', 'magery.62', 'magery.63', 'magery.64'].map((id, i) => S.addEnt({ kind: 'pet', type: null, name: id, x: P.x + 1 + i * .4, y: P.y, hp: 9, max: 9, until: 1e9, order: 'stay', slots: 0, summon: { id } })); }")
+  try: pg.wait_for_function("() => __sum.every(e => e._art)", timeout=15000); plain = []
+  except Exception: plain = pg.evaluate("() => __sum.filter(e => !e._art).map(e => e.name)") or ['?']
+  bad = [f'drawn as a plain shape: {x}' for x in plain] + [f'page error: {e}' for e in errs]
+  print(('ok   ' if not bad else 'FAIL ') + 'summoned elementals and daemon are drawn from the creature sheets'); [print('     ' + x) for x in bad]; fails += len(bad); pg.close()
   # phone (v0.60): while a spell is held the held-spell button sits on screen with its time left, and tapping it lets the spell go
   ctx = b.new_context(viewport={'width': 844, 'height': 390}, is_mobile=True, has_touch=True, device_scale_factor=1); pg = ctx.new_page(); errs = []
   pg.on('pageerror', lambda e: errs.append(str(e)))

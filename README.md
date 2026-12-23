@@ -14,7 +14,10 @@ Sixth round of the bug hunt: three players on a local realm trading, in a party 
 - Other players' ghosts are drawn as pale shades instead of living people. Dying closes the window of a body or person you were dealing with.
 - In a dungeon or upstairs, a quest arrow for an errand outside points to the way out. The bank says it is one account at every bank.
 - Numbers use full-height figures, so a zero no longer looks like the letter o.
-- Tests: `tests/online-reconnect.test.js`, `tests/server/unit/party.test.ts`, `vendors.test.ts`, `housing.test.ts`.
+- **Summoned elementals and the daemon are drawn from the creature sheets**, offline and online, each in its own colour; they were a plain egg with two eyes.
+- Online, everyone near hears a wall spell rise, a Blink Step or recall, and a spell on a chest; only the caster did. The held-spell line reads right ("Tap yourself"), and the Borrowed Form window closes once the shape is taken.
+- In winter, trees and bushes in and around towns stand in the snow instead of on a green diamond.
+- Tests: `tests/online-reconnect.test.js`, `tests/magery-smoke/run.py`, `tests/server/unit/party.test.ts`, `vendors.test.ts`, `housing.test.ts`.
 ## vNEXT — Practice creatures give nothing, and the bank lesson wants real gold
 
 From Codex's gameplay QA of v0.328 (2026-12-23), offline and online alike.
