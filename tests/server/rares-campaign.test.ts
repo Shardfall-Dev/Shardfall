@@ -11,6 +11,7 @@ import path = require('node:path');
 import pg = require('pg');
 import COL = require('../../shared/collision');
 import H = require('../../shared/housing');
+import adapter = require('../../shared/game-rules-adapter');
 import { loadTerrain } from '../../server/src/world/terrain';
 import { loadHousingMask } from '../../server/src/world/housing';
 import { ADMIN_DB, startServer, creation, WsClient, Client, sleep, type TestServer } from './helpers';
@@ -70,10 +71,11 @@ test('F: one boss kill rolls a rare once; it is saved once, survives a restart a
   const spot = wildSpot(a), P = await player(a, 'Loot', spot), Q = await player(a, 'Loot', spot);
   const wP = await join(a, P.c, P.ch.id), wQ = await join(a, Q.c, Q.ch.id);
   const species = (a.app.world as any).creatureOpts.data.species['bellkeeper']; assert.ok(species && species.boss, 'the real Bellkeeper species');
+  const killer = W.actors.get(P.ch.id)!;   // a rare find needs a player's kill once SF.RARES.DROPS is on; the live roll does not ask
   (W as any).crng = () => 0;   // the first roll of every kind lands: one call, at most one rare per source
-  const body = (W as any).creatureRemains(REALM, 'bellkeeper', species, spot.x, spot.y, 0, 'tester');
+  const body = (W as any).creatureRemains(REALM, 'bellkeeper', species, spot.x, spot.y, 0, 'tester', false, killer);
   const rares = rareIn(body.cont.items, SF); assert.equal(rares.length, 1, 'one kill, one rare');
-  const sid = rares[0].sid; assert.ok(SF.RARES.POOL.bell.includes(rares[0].id), 'a Sunken Bell rare');
+  const sid = rares[0].sid; assert.ok((SF.RARES.DROPS.ON ? SF.RARES.DROPS.DENS.bell : SF.RARES.POOL.bell).includes(SF.RARES.DROPS.idOf(rares[0])), 'a Sunken Bell rare');
   await a.app.living!.save();
   const rows = (await groundRows(a.db)).filter(r => r.id === body.id); assert.equal(rows.length, 1, 'one saved body');
   assert.equal(rows[0].it.filter((i: any) => i[0] === sid).length, 1, 'the rare once in the saved ground');
@@ -87,7 +89,7 @@ test('F: one boss kill rolls a rare once; it is saved once, survives a restart a
   const seenP = await wP2.wait(m => m.type === 'actor.enter' && m.p.kind === 'remains', 5000), seenQ = await wQ2.wait(m => m.type === 'actor.enter' && m.p.kind === 'remains', 5000);
   const [r1, r2] = await Promise.all([cmd(wP2, { op: 'take', from: seenP.p.nid, item: sid }), cmd(wQ2, { op: 'take', from: seenQ.p.nid, item: sid })]); await settle(b);
   assert.equal([r1, r2].filter(r => r === null).length, 1, 'exactly one taker succeeds: ' + JSON.stringify([r1, r2]));
-  const own = (await b.db.query('select character_id from game.items where item_def = $1', [rares[0].id])).rows; assert.equal(own.length, 1, 'one row in the database');
+  const own = (await b.db.query('select character_id from game.items where id = $1', [sid])).rows; assert.equal(own.length, 1, 'one row in the database');
   await oneplace(b.db, 'after the take');
   wP2.close(); wQ2.close(); crash(b);
 });
@@ -107,6 +109,29 @@ test('F: a chest lid lifts once: a second lift is refused and rolls nothing; a r
   const b = await boot(a.dbUrl); const W2 = b.app.world as any;
   assert.equal([...W2.remains.values()].flatMap((r: any) => rareIn(r.cont.items, W2.SF)).length, 1, 'still one rare after the restart');
   crash(b);
+});
+
+test('F: with the finds on, an ultra gets its line, its number and its journal row, and all of it outlives a restart', async t => {
+  const D = (adapter.load().SF as any).RARES.DROPS, was = D.ON; t.after(() => { D.ON = was; }); D.ON = true;
+  const a = await boot(), W = a.app.world as any; assert.equal(W.SF.RARES.DROPS, D, 'the server plays the same tables');
+  const spot = wildSpot(a), P = await player(a, 'Find', spot), wP = await join(a, P.c, P.ch.id), act = W.actors.get(P.ch.id)!;
+  const pop = W.populations.get(REALM)!, s = pop.spawners.find((x: any) => x.type === 'bellkeeper')!, d = W.creatureOpts.data.species.bellkeeper;
+  const kill = () => { const b = W.creatureRemains(REALM, 'bellkeeper', d, spot.x, spot.y, 0, act.info.name, false, act, undefined, s); return { body: b, it: rareIn(b.cont.items, W.SF)[0] }; };
+  W.crng = () => 0;
+  const one = kill(); assert.equal(D.grade(one.it), 3, 'an ultra'); assert.equal(one.it.found.by, act.info.name); assert.equal(one.it.found.no, 1);
+  assert.equal(D.grade(kill().it), 1, 'its spawner is dry: a plain rare');
+  await a.app.living!.save();
+  const rows = (await a.db.query(`select actor, category, gold, items, detail from game.econ_journal where op = 'rare.drop' order by seq`)).rows; assert.equal(rows.length, 2, 'a row for each find');
+  assert.equal(rows[0].actor, P.ch.id); assert.equal(rows[0].category, null); assert.equal(Number(rows[0].gold), 0); assert.deepEqual(rows[0].items, []);
+  assert.deepEqual([rows[0].detail.tier, rows[0].detail.sid, rows[0].detail.source, rows[0].detail.spawner, rows[0].detail.no], [3, one.it.sid, 'kill', s.key, 1]);
+  const nid = one.body.nid; assert.equal(await cmd(wP, { op: 'take', from: nid, item: one.it.sid }), null); await settle(a);
+  const props = (await a.db.query('select props from game.items where id = $1', [one.it.sid])).rows[0].props; assert.deepEqual(props.found, JSON.parse(JSON.stringify(one.it.found)), 'the line is saved with the item');
+  wP.close(); crash(a);
+  const b = await boot(a.dbUrl), W2 = b.app.world as any, wP2 = await join(b, P.c, P.ch.id), act2 = W2.actors.get(P.ch.id)!;
+  const kept = act2.ch.pack.items.find((i: any) => i.sid === one.it.sid); assert.ok(kept, 'the find is played, not quarantined'); assert.equal(D.foundLine(kept), D.foundLine(one.it));
+  W2.crng = () => 0; const again = W2.creatureRemains(REALM, 'bellkeeper', d, spot.x, spot.y, 0, act2.info.name, false, act2);
+  assert.equal(rareIn(again.cont.items, W2.SF)[0].found.no, 2, 'the realm counts on after a restart');
+  wP2.close(); crash(b);
 });
 
 function site() {

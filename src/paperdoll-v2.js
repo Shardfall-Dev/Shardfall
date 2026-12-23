@@ -63,9 +63,10 @@ function pd2LayerCanvas(L, k, it) {
     const d = g.getImageData(0, 0, L.w, L.h), a = d.data;
     if (spec) matTintPixels(a, spec);
     if (dye) {   // keep the painted shading: each pixel's brightness against the layer's mean, times the dye
-      const col = [1, 3, 5].map(i => parseInt(dye.slice(i, i + 2), 16)), lum = i => .299 * a[i] + .587 * a[i + 1] + .114 * a[i + 2], on = p => L.cloth ? L.cloth[p] : !spec;
+      const col = [1, 3, 5].map(i => parseInt(dye.slice(i, i + 2), 16)), lum = i => .299 * a[i] + .587 * a[i + 1] + .114 * a[i + 2], on = p => L.cloth ? L.cloth[p] : !spec, R = capeRare(it), hem = R && R.hem ? capeHem(a, L.w, L.h, 13) : null, edge = hem && [1, 3, 5].map(i => parseInt(R.hem.slice(i, i + 2), 16));   // a named cloak's hem and effect (src/cape.js)
       let t = 0, n = 0; for (let i = 0, p = 0; i < a.length; i += 4, p++) if (a[i + 3] > 128 && on(p)) { t += lum(i); n++; }
-      const ref = n ? t / n : 160; for (let i = 0, p = 0; i < a.length; i += 4, p++) if (a[i + 3] && on(p)) { const l = lum(i) / ref; for (let q = 0; q < 3; q++) a[i + q] = Math.min(255, col[q] * l); }
+      const ref = n ? t / n : 160; for (let i = 0, p = 0; i < a.length; i += 4, p++) if (a[i + 3] && on(p)) { const l = lum(i) / ref; const C = hem && hem[p] ? edge : col; for (let q = 0; q < 3; q++) a[i + q] = Math.min(255, C[q] * l); }
+      if (R) capeShow(a, L.w, R, 5);
     }
     g.putImageData(d, 0, 0);
   } catch (_) { return L.im; }

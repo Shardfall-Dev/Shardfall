@@ -87,8 +87,9 @@ function freeBeside(w: COL.World, x: number, y: number): [number, number] {
 }
 
 /* the realm's parked journeys as a living-system row (game.world_state, key 'escorts'): a journey that is on now is written as parked
-   (quantised to the minute, so an unchanged journey does not rewrite the row every pulse). Rest times are not kept. */
-export function escortsSystem(SF: () => any, E: () => Escorts, journeysOf: () => { cid: string; st: any }[], realmId: string, wall: () => number, note: (what: string, extra: Record<string, unknown>) => void = () => {}): WorldSystem {
+   (quantised to the minute, so an unchanged journey does not rewrite the row every pulse). Rest times are not kept. held: journeys whose fee is paid and not yet
+   in the database: still written as they were, except in the write that carries the fee (claims.ts). */
+export function escortsSystem(SF: () => any, E: () => Escorts, journeysOf: () => { cid: string; st: any }[], realmId: string, wall: () => number, note: (what: string, extra: Record<string, unknown>) => void = () => {}, held: (writer?: string) => { c: string; st: any; at: number }[] = () => []): WorldSystem {
   return { key: 'escorts', version: 1,
     restore(saved) {
       if (!saved) return; if (saved.version !== 1) throw new Error('escorts row: unknown version ' + saved.version);
@@ -97,8 +98,9 @@ export function escortsSystem(SF: () => any, E: () => Escorts, journeysOf: () =>
       note('escorts restored', { realm: realmId, kept, dropped });
     },
     pulse() { const now = wall(), R = SF().ESCORT; for (const [c, p] of E().parked) if (p.realm === realmId && now - p.at > R.GRACE_MS) E().parked.delete(c); },
-    snapshot: () => { const E_ = E(), q = Math.floor(wall() / 60000) * 60000, rows: any[] = [];
+    snapshot: ctx => { const E_ = E(), q = Math.floor(wall() / 60000) * 60000, rows: any[] = [];
       for (const [c, p] of E_.parked) if (p.realm === realmId) rows.push({ c, st: p.st, at: p.at });
       for (const j of journeysOf()) rows.push({ c: j.cid, st: j.st, at: q });
+      for (const h of held(ctx && ctx.writer)) if (!rows.some(r => r.c === h.c)) rows.push(h);
       rows.sort((a, b) => (a.c < b.c ? -1 : 1)); return { rows }; } };
 }

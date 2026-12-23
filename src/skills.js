@@ -314,12 +314,14 @@ SK.B2_TAME = { great_hart: ['deer', 59.1], black_bear: ['bear', 35.1], grizzly_b
 for (const k in SK.B2_TAME) { SK.TAME_MIN[k] = SK.B2_TAME[k][1]; if (SK.DIET[SK.B2_TAME[k][0]]) SK.DIET[k] = SK.DIET[SK.B2_TAME[k][0]]; }
 SK.FOOD = { meat: ['meat', 'cookedmeat'], fish: ['fish', 'cookedfish'], veg: ['marshroot', 'travelloaf'], any: ['meat', 'cookedmeat', 'fish', 'cookedfish', 'marshroot', 'travelloaf', 'softcheese'] };
 SK.PET_LIMIT = 5;   // Shardfall deviation: the Second Age had no follower cap; a single-player simulation keeps at most five tamed pets
-/* Control slots (SBX-14, after the era, under the owner's 2026-12-13 yes to later ideas): PET_LIMIT is the number of follower slots,
-   and a tamed pet fills as many as its kind is hard to tame: 1 below a taming minimum of 50, 2 below 80, 3 from 80 (a dire wolf or a
-   dread spider takes three, a rat or a horse one). The horse you ride still fills its slots. Pets kept from before this rule stay
-   even when they fill more than five; only a new pet (tamed, claimed, bought or traded) has to fit. Summons keep their own
-   Magery count (SF.TAME.slots). */
-SK.petSlots = type => { const m = SK.TAME_MIN[type]; return typeof m !== 'number' ? 1 : m < 50 ? 1 : m < 80 ? 2 : 3; };
+/* Control slots (SBX-14; sizes rebalanced for launch, owner 2026-12-23: "balanced but good too"): PET_LIMIT is the number of follower
+   slots, and a tamed pet fills as many as its kind is worth in a fight (by the damage it does fully trained, not its taming minimum),
+   so the best five-slot pack is about 20 to 40 % ahead of a well-armed grandmaster warrior. A kind not listed fills 1. The horse you
+   ride still fills its slot. Pets kept from before stay even when they fill more than five; only a new pet (tamed, claimed, bought or
+   traded) has to fit. Summons keep their own Magery count (SF.TAME.slots). */
+SK.PET_SLOTS = { boar: 2, hound: 2, black_bear: 2, spider: 2, giant_spider: 2, great_hart: 2, snapper: 2,
+  bear: 3, alligator: 3, grizzly_bear: 3, dire_wolf: 3, dread_spider: 4 };
+SK.petSlots = type => SK.PET_SLOTS[type] || 1;
 SK.slotsOf = types => (types || []).reduce((n, t) => n + SK.petSlots(t), 0);
 /* null when a pet of this kind fits beside the ones kept (used: the slots they fill), else the refusal */
 SK.slotRefusal = (used, type) => used + SK.petSlots(type) <= SK.PET_LIMIT ? null

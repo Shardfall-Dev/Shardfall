@@ -25,6 +25,7 @@
 import COL = require('../../../shared/collision');
 import { inPocket, type Pocket } from './travel';
 import { chestLoot } from './chests';
+import type { RareWho } from './items';
 import type { WorldSystem } from './living';
 
 export const DIG = { time: 3, reach: 3 };   // game.js digUse / TASKS.dig (standing still: chests.ts CHEST.still, the same as a lock)
@@ -156,8 +157,8 @@ export const chestTier = (lvl: number) => (lvl >= 3 ? 2 : 1);
 
 /* game.js treasureLoot: the tier's chest loot (its own map roll too), the level's gold, a piece of good gear per level (worn 70-100,
    a hidden magic property 8 times in 10, up to the map's level), and 30 in 100 a map one level up */
-export function treasureLoot(SF: any, lvl: number, rng: () => number, map: MapMaker): any[] {
-  const items = chestLoot(SF, chestTier(lvl), rng, map), rnd = (a: number, b: number) => a + Math.floor(rng() * (b - a + 1)), pick = <T>(l: T[]) => l[Math.floor(rng() * l.length)];
+export function treasureLoot(SF: any, lvl: number, rng: () => number, map: MapMaker, who: RareWho = 'player'): any[] {
+  const items = chestLoot(SF, chestTier(lvl), rng, map, who), rnd = (a: number, b: number) => a + Math.floor(rng() * (b - a + 1)), pick = <T>(l: T[]) => l[Math.floor(rng() * l.length)];
   const g = SF.SK.TMAP_GOLD[lvl]; items.push(SF.newItem('gold', rnd(g[0], g[1])));
   const pool = ['kryss', 'battleaxe', 'spear', 'mace', 'waraxe', 'chain_tunic', 'plate_arms', 'kite_shield', 'closed_helm'].concat(SF.WEAPON_NEW || []).filter((id: string) => SF.ITEMS[id]);
   for (let i = 0; i < lvl; i++) {
@@ -170,7 +171,7 @@ export function treasureLoot(SF: any, lvl: number, rng: () => number, map: MapMa
   }
   { const xi = SF.MAGIC_LOOT.treasureExtra(lvl, rng); if (xi) items.push(xi); }   // UOR-7 (game.js treasureLoot)
   if (rng() < DROP.again) { const m = map(Math.min(5, lvl + 1)); if (m) items.push(m); }
-  if (SF.RARES) { const ri = SF.RARES.treasure(lvl, rng); if (ri) items.push(ri); }   // SBX-9 (game.js treasureLoot): a rare decoration in the hoard
+  if (SF.RARES) { const ri = SF.RARES.treasure(lvl, rng, who, items.some(SF.RARES.is)); if (ri) items.push(ri); }   // SBX-9 (game.js treasureLoot): a rare decoration in the hoard
   return items;
 }
 

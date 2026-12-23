@@ -3,6 +3,7 @@ import fs = require('node:fs');
 import path = require('node:path');
 import { loadConfig, findRepoRoot } from './config';
 import { buildApp } from './app';
+import { lowerBackgroundThreads } from './background';
 import { startWatchdog } from './ops/watchdog';
 
 // optional .env for local development (never committed); real deployments set the environment directly
@@ -13,7 +14,8 @@ if (process.env.NODE_ENV !== 'production' && fs.existsSync(envFile)) process.loa
   const cfg = loadConfig();
   const s = await buildApp(cfg);
   await s.app.listen({ host: cfg.host, port: cfg.port });
-  s.app.log.info({ publicUrl: cfg.publicUrl.origin, google: cfg.oauth.google, apple: cfg.oauth.apple, discord: cfg.oauth.discord }, 'Anniabreen Online server ready');
+  const lowered = lowerBackgroundThreads();
+  s.app.log.info({ publicUrl: cfg.publicUrl.origin, google: cfg.oauth.google, apple: cfg.oauth.apple, discord: cfg.oauth.discord, lowered }, 'Anniabreen Online server ready');
   let stopping = false;
   const stop = async (sig: string) => { if (stopping) return; stopping = true; dog?.stop(); s.app.log.info({ sig }, 'shutting down'); if (sig === 'uncaughtException') process.exitCode = 1; setTimeout(() => { s.app.log.fatal({ sig, graceS: cfg.shutdownGraceMs / 1000 }, 'shutdown took too long: exiting before every save finished'); process.exit(1); }, cfg.shutdownGraceMs); await s.close(); process.exit(process.exitCode || 0); };   // the grace timer (SHUTDOWN_GRACE_SECONDS, 25 s, under Fly's 30 s kill_timeout; a 200-player save drain has taken 17 s) is not unref'd: a close that never settles still exits 1
   s.gateway.onFatal = () => { process.exitCode = 1; void stop('command undo failed').then(() => {}, () => process.exit(1)); };   // MP-01-04

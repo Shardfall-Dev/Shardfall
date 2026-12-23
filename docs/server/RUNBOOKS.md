@@ -11,7 +11,7 @@ restart by hand.
 **Tools on hand.** Each of these is already in the server:
 
 - `GET /api/health`: 503 when the world tick has stalled for 5 s or the process is fenced.
-- `GET /api/ready`: database and Auth reachability, and `living.fenced`.
+- `GET /api/ready`: database and Auth reachability, `living.fenced`, and `saving` (section 5).
 - `GET /api/metrics` (bearer `METRICS_TOKEN`): integrity counters `quarantined` and `dupIds`, database errors, and queues.
 - `npm run db:status`: read-only. Each realm's owner epoch, how long since its last world save, the economy audit, items
   quarantined in the last day, migrations, and open sessions.
@@ -163,6 +163,29 @@ in the incident's issue. Never record the secret itself.
    takeover can be split. Trade and theft are now written in one transaction, so a split shows up as holders off. Repair it
    with GM compensations.
 5. Fix the cause in the host's settings: one replica, no auto-scaling, one region.
+
+## 5. Saving is behind
+
+**Signals:**
+
+- The realm watch opens a realm alert that says "saving is behind".
+- `/api/ready` shows `saving.behind: true`. `saving.world` has the seconds since a whole save of the world (`sinceWholeMs`),
+  how many saves in a row were not whole (`notWhole`) and the rows left out (`late`). `saving.oldestMs` is how long the
+  longest-waiting character has been unsaved.
+
+The alert comes after two world saves in a row that were not whole, 150 s without a whole one, or a character unsaved for
+two minutes. Both endpoints keep answering 200, so the host never takes the realm out of routing for it.
+
+**What the server does on its own:** it keeps trying. Every other row and character goes on being saved.
+
+**What you do:**
+
+1. If `db` is false too, it is runbook 1.
+2. **Do not restart first.** A restart goes back to the last save of whatever is behind. Take a backup (`npm run db:backup`).
+3. Read the log: `saving a realm failed`, `a part of the realm could not be saved` (it names the systems) or
+   `saving items failed` (it names the character), each with the database's reason.
+4. Remove what the database refuses if a Game Master can (a notice, an advert). The next save, within a minute, goes in.
+5. When `saving.behind` is false again, a restart is safe. Fix the cause in the code before anything else ships.
 
 ## Restore from backup (any runbook)
 

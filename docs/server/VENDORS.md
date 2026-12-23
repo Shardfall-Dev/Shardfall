@@ -58,6 +58,8 @@ Gold held by a vendor is the holder **`vendor:<id>`** in `game.econ_journal` mov
 | `vendor.give` / `vendor.collect` | — | between owner and `vendor:<id>` | — |
 | `vendor.price` / `vendor.rename` | — | — | — |
 | `vendor.dismiss` | — | `vendor:<id>` −gold, owner +gold | every good to the owner (`to: 'bank'` where it went to the bank) |
+| `vendor.send_away` | — | — (the house's owner; nothing changes hands) | — |
+| `vendor.home` | — | `vendor:<id>` −gold, hirer +gold | every good to the hirer's bank |
 | `vendor.wage` | `vendor_wage` (sink) | `vendor:<id>` −wage | — |
 
 ## Messages
@@ -75,7 +77,7 @@ Gold held by a vendor is the holder **`vendor:<id>`** in `game.econ_journal` mov
 | `give` | `at`, `qty` | the hirer |
 | `collect` | `at`, `qty?` (all if absent) | the hirer |
 | `rename` | `at`, `name` | the hirer |
-| `dismiss` | `at` | the hirer |
+| `dismiss` | `at` | the hirer; the owner of the house for another's vendor (it is sent away, below) |
 
 Answers: `combat { k: 'vendor', op: 'view', nid, id, name, owner, mine, quit, goods: [{ id, itemDef, qty, props, price, desc }],
 purse (your gold, pack and bank), and for the hirer gold, wage, days, left, slots, msg? }`; to the hirer anywhere in the realm
@@ -107,6 +109,12 @@ anything changes, never applied and then left unsaved. About a hundred full stal
 control, bidi and zero-width characters are removed (`shared/housing.js` `clean`), and the protocol refuses ill-formed text. A
 name is letters, spaces, apostrophes and hyphens only, and none of `H.VENDOR.RESERVED` (guard, architect, GM, …), or the vendor
 keeps the name it has.
+
+**Sent away (PL-05-06).** The owner of the house may `dismiss` any vendor in it, so no vendor can hold up a demolition or a transfer
+(their view carries `away: true`, the page shows "Send away"). The vendor leaves the world with its goods and gold (`Vendor.away`, `aw: 1`
+in the row, written in the house owner's own transaction) and no longer counts in the house. At the next pulse with the hirer in the
+world, everything goes into the hirer's bank in the hirer's own transaction (`World.vendorHome`): nobody ever writes another
+character's bank.
 
 **No house.** A vendor whose house is not in the realm (its owner's account deleted, a house that will fall or be demolished)
 fails closed: only its hirer may deal with it (take, collect, dismiss), and once the realm's houses are loaded the pulse makes it

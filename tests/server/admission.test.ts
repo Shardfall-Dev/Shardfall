@@ -23,6 +23,7 @@ function sock(srv: TestServer, c: Client, ip: string): Sock {
   return { ws, msgs, closed, status };
 }
 const isOpen = (s: Sock) => s.ws.readyState === WebSocket.OPEN;
+const accountOf = async (srv: TestServer, ch: string) => (await srv.db.query('select account_id from game.characters where id = $1', [ch])).rows[0].account_id as string;
 async function player(srv: TestServer, tag: string) { const u = await signUp(srv); const ch = (await u.c.post(R, creation(uniq(tag)))).json.character; return Object.assign(u, { ch }); }
 
 test('per account, per address and the hello deadline', async () => {
@@ -70,9 +71,46 @@ test('server full: past the process cap a socket is closed 1013 "server full" an
   s2.ws.close(); s4.ws.close();
 });
 
+test('places kept: a full realm still takes back a player who dropped, and a Game Master; the total holds', async () => {
+  const srv = await startServer({ TRUST_PROXY: 'true', WS_MAX_CONNECTIONS: '5', WS_RESERVED_PLACES: '2', WS_RESERVED_GM: '1', WS_HELLO_SECONDS: '60', LOGOUT_LINGER_SECONDS: '300' }); open.push(srv);
+  const [a, b, n, x, y, m] = await Promise.all(['Ka', 'Kb', 'Kn', 'Kx', 'Ky', 'Km'].map(t => player(srv, t)));
+  const hello = async (s: Sock, id: string) => { s.ws.send(JSON.stringify({ v: P.PROTOCOL_VERSION, type: 'hello', id: 'hello', p: { characterId: id, release: currentRelease() } })); for (let i = 0; i < 100 && !s.msgs.some(q => q.type === 'welcome'); i++) await sleep(50); assert.ok(s.msgs.some(q => q.type === 'welcome'), 'joined'); srv.app.world.actors.get(id)!.gh = { s: 0, end: 'veteran' } as any; };
+  const kept = async (s: Sock) => { assert.equal(await s.status, null); await sleep(150); return isOpen(s); };
+  const full = async (s: Sock) => { assert.equal(await s.status, null); const e = await s.closed; return e.code === P.CLOSE.TRY_LATER && e.reason === 'server full'; };
+  const conns = () => [...(srv.app.gateway as any).conns] as any[];
+  /* two players in the world and a third arrival: the three ordinary places */
+  const sa = sock(srv, a.c, '192.0.2.10'), sb = sock(srv, b.c, '192.0.2.11'); assert.ok(await kept(sa)); assert.ok(await kept(sb)); await hello(sa, a.ch.id); await hello(sb, b.ch.id);
+  assert.ok(await kept(sock(srv, n.c, '192.0.2.12'))); assert.ok(await full(sock(srv, x.c, '192.0.2.13')), 'a new arrival waits');
+  /* A drops; a new arrival gets the freed place first; A still comes back */
+  sa.ws.terminate(); await sa.closed; await sleep(100); assert.ok(srv.app.world.actors.has(a.ch.id), 'the character stays'); assert.ok(await kept(sock(srv, x.c, '192.0.2.13')));
+  assert.ok(await full(sock(srv, y.c, '192.0.2.14')));
+  const back = sock(srv, a.c, '192.0.2.10'); assert.ok(await kept(back), 'the kept place'); assert.ok(await full(sock(srv, a.c, '192.0.2.10')), 'one at a time'); await hello(back, a.ch.id);
+  /* the last place is a Game Master's: not even another returning player takes it */
+  sb.ws.terminate(); await sb.closed; await sleep(100); assert.ok(await kept(sock(srv, b.c, '192.0.2.11')), 'B back in its own place');
+  assert.ok(await full(sock(srv, a.c, '192.0.2.10')), 'playing on another connection: an ordinary arrival');
+  const ca = conns().find(o => o.characterId === a.ch.id); ca.lastRefill -= 60_000; assert.ok(await full(sock(srv, a.c, '192.0.2.10')), 'only the Game Masters\' place is left');
+  const gc = (srv.app.gateway as any).cfg.gm; gc.hash = {}; gc.accounts = new Set([await accountOf(srv, m.ch.id)]);
+  const gm = sock(srv, m.c, '192.0.2.15'); assert.ok(await kept(gm), 'a Game Master gets in');
+  assert.ok(await full(sock(srv, m.c, '192.0.2.15')), 'the total holds for everyone'); assert.equal(conns().filter(o => o.socket.readyState === 1).length, 5);
+});
+
+/* a connection whose network went away looks open to the server for a while: the player coming back on a new one is not a second player */
+test('places kept: coming back while the old connection still looks open', async () => {
+  const srv = await startServer({ TRUST_PROXY: 'true', WS_MAX_CONNECTIONS: '3', WS_RESERVED_PLACES: '1', WS_RESERVED_GM: '0', WS_HELLO_SECONDS: '60' }); open.push(srv);
+  const [a, n] = await Promise.all(['La', 'Ln'].map(t => player(srv, t))); const s1 = sock(srv, a.c, '192.0.2.20'); assert.equal(await s1.status, null);
+  const hello = async (s: Sock) => { s.ws.send(JSON.stringify({ v: P.PROTOCOL_VERSION, type: 'hello', id: 'hello', p: { characterId: a.ch.id, release: currentRelease() } })); for (let i = 0; i < 100 && !s.msgs.some(q => q.type === 'welcome'); i++) await sleep(50); assert.ok(s.msgs.some(q => q.type === 'welcome')); };
+  await hello(s1); const sn = sock(srv, n.c, '192.0.2.21'); assert.equal(await sn.status, null);
+  const c1 = [...(srv.app.gateway as any).conns].find((o: any) => o.characterId === a.ch.id) as any; c1.lastRefill -= 60_000;   // silent for a minute
+  const s2 = sock(srv, a.c, '192.0.2.20'); assert.equal(await s2.status, null); await hello(s2); assert.equal((await s1.closed).code, P.CLOSE.TAKEN_OVER); assert.ok(isOpen(s2) && isOpen(sn));
+});
+
 test('the caps are configuration, checked at start', async () => {
   const base = { PUBLIC_URL: 'http://localhost:1', DATABASE_URL: 'postgres://x/y', SUPABASE_AUTH_URL: 'http://a', SUPABASE_ANON_KEY: 'k', SESSION_ENCRYPTION_KEY: crypto.randomBytes(32).toString('base64') };
-  assert.deepEqual(loadConfig(base as any).admission, { perAccount: 3, perIp: 30, total: 2000, helloMs: 10_000 });
-  assert.deepEqual(loadConfig({ ...base, WS_MAX_PER_ACCOUNT: '5', WS_MAX_PER_IP: '50', WS_MAX_CONNECTIONS: '100', WS_HELLO_SECONDS: '20' } as any).admission, { perAccount: 5, perIp: 50, total: 100, helloMs: 20_000 });
+  assert.deepEqual(loadConfig(base as any).admission, { perAccount: 3, perIp: 30, total: 2000, reserved: 12, reservedGm: 2, helloMs: 10_000 });
+  assert.deepEqual(loadConfig({ ...base, WS_MAX_PER_ACCOUNT: '5', WS_MAX_PER_IP: '50', WS_MAX_CONNECTIONS: '100', WS_HELLO_SECONDS: '20' } as any).admission, { perAccount: 5, perIp: 50, total: 100, reserved: 10, reservedGm: 2, helloMs: 20_000 });
   assert.throws(() => loadConfig({ ...base, WS_MAX_PER_ACCOUNT: '0' } as any), /WS_MAX_PER_ACCOUNT/);
+  const kept = (o: any) => { const a = loadConfig({ ...base, ...o } as any).admission; return [a.total, a.reserved, a.reservedGm]; };
+  assert.deepEqual(kept({ WS_MAX_CONNECTIONS: '120', WS_RESERVED_PLACES: '20', WS_RESERVED_GM: '4' }), [120, 20, 4]);
+  assert.deepEqual(kept({ WS_RESERVED_PLACES: '0' }), [2000, 0, 0]); assert.deepEqual(kept({ WS_MAX_CONNECTIONS: '2' }), [2, 0, 0]);
+  assert.throws(() => kept({ WS_MAX_CONNECTIONS: '10', WS_RESERVED_PLACES: '10' }), /WS_RESERVED_PLACES/); assert.throws(() => kept({ WS_RESERVED_PLACES: '3', WS_RESERVED_GM: '4' }), /WS_RESERVED_GM/);
 });

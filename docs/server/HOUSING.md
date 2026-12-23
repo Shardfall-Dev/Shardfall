@@ -90,7 +90,8 @@ taken out of `DOORS` (the server numbers only the world's own doors). The survey
   inside (nobody is shut in), "doors open to all", owner / co-owner / friend, or a key in the pack (`H.doorRefusal`); a banned
   character never. It swings shut after `H.DOOR_OPEN_S` (20 s; ghosts and banned bodies in the doorway are moved out, anyone else
   delays it). A shut door is a leaf rectangle in the realm's house walls (`H.doorLeaf`, `COL.houseLeaf`): only that leaf changes,
-  so a toggle costs the same however many houses stand; one use per door per 0.45 s.
+  so a toggle costs the same however many houses stand; one use per door per 0.45 s. Those near hear it at once, anyone farther when
+  they come near (`World.doorNews`, as for the towns' doors).
 - **The sign** (`house { op: 'sign', id }`, within `H.SIGN_REACH` of the point outside the door, or inside): name, owner, plan,
   condition, the door setting, whether you carry a key; the owner and co-owners also get the lists as `{ ref, name }` (`ref` an
   opaque hash of house and character, never an id).

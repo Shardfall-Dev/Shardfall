@@ -144,3 +144,63 @@ test('danger on the road: a creature that would fight a citizen in sight, and he
   /* without the market the cart is still unloaded: arriving empties it */
   m.st.d = 1e9; m.step(.05); assert.equal(m.st.phase, 'selling'); assert.deepEqual(m.st.cargo, []); assert.deepEqual(told.slice(-1), ['Fresh goods from the road!']);
 });
+
+test('Tobin delivers only recovered cargo after a partial loss and does not unload it on the next restore', () => {
+  const { w, m } = world(10);
+  const stores = [{ id: 'cloth', qty: 6 }, { id: 'bandage', qty: 8 }, { id: 'arrow', qty: 3 }];
+  m.st.cargo = stores.map(line => ({ ...line }));
+  m.depart();
+  m.st.d = 150;
+  steps(w, 2);
+  const tobin = m.fighterOf(m.tobin)!;
+  m.hurt(tobin, tobin.max * .7, { nid: 1, name: 'road bandit', creature: true, raider: true, raiders: 2 });
+  assert.deepEqual(m.st.cargo, []);
+  const pile = [...w.remains.values()].find(r => r.id === m.st.lost?.id);
+  assert.ok(pile);
+  const counts = (items: { id: string; qty: number }[]) => Object.fromEntries(items.map(it => [it.id, it.qty]));
+  assert.deepEqual(counts(pile.cont.items), { cloth: 6, bandage: 8, arrow: 3 });
+  const player = join(w, pile.s.x, pile.s.y);
+  const cloth = pile.cont.items.find((it: any) => it.id === 'cloth');
+  const playerCloth = () => player.ch.pack.items.filter((it: any) => it.id === 'cloth').reduce((n: number, it: any) => n + it.qty, 0);
+  const before = playerCloth();
+  assert.equal(w.item(player.characterId, { op: 'take', from: pile.nid, item: cloth.sid, qty: 2 }), null);
+  assert.equal(playerCloth() - before, 2);
+  assert.deepEqual(counts(pile.cont.items), { cloth: 4, bandage: 8, arrow: 3 });
+
+  const pop = w.populations.get('realm')!;
+  for (const c of [...pop.creatures]) {
+    if (!c.pet && Math.hypot(c.s.x - m.tobin.s.x, c.s.y - m.tobin.s.y) < 80) pop.banish(c);
+  }
+  for (let k = 0; k < 1200 && m.st.lost; k++) w.step();
+  assert.equal(m.st.lost, null);
+  assert.deepEqual(counts(m.st.cargo), { cloth: 4, bandage: 8, arrow: 3 });
+  assert.ok(!w.remains.has(pile.nid));
+
+  const snapshot = (merchant: Merchant) => JSON.parse(JSON.stringify(merchantSystem(() => merchant).snapshot()));
+  const restore = (merchant: Merchant, data: unknown, away: number) => merchantSystem(() => merchant).restore({ version: TRADER.version, data }, away);
+  const reloaded = world(10);
+  const market = reloaded.w.marketOf('realm')!;
+  const posts = ECO.posts.filter(p => p.kind === 'shop' && p.town === 'vespar');
+  const stock = (mk: typeof market, id: string) => posts.reduce((n, p) => n + (mk.shelf(p).s[id] ?? 0), 0);
+  const clothBefore = stock(market, 'cloth'), bandagesBefore = stock(market, 'bandage');
+  const travel = snapshot(m);
+  restore(reloaded.m, travel, 3600);
+  assert.equal(reloaded.m.st.town, 'vespar');
+  assert.equal(reloaded.m.st.legs, travel.legs + 1);
+  assert.deepEqual(reloaded.m.st.cargo, []);
+  assert.equal(stock(market, 'cloth') - clothBefore, 4);
+  assert.equal(stock(market, 'bandage') - bandagesBefore, 8);
+  assert.equal(market.stats.delivered, 12);
+  assert.equal(reloaded.m.stats.offered, 15);
+  assert.equal(stock(market, 'arrow'), 0);
+  assert.equal(reloaded.m.st.gold, Math.min(TRADER.goldCap, travel.gold + Math.floor(m.cargoValue() * TRADER.cut)));
+
+  const again = world(10), restoredMarket = again.w.marketOf('realm')!;
+  restoredMarket.unpack(JSON.parse(JSON.stringify(market.pack(ECO.posts))), ECO.posts);
+  restore(again.m, snapshot(reloaded.m), 3600);
+  assert.equal(again.m.st.legs, reloaded.m.st.legs);
+  assert.equal(again.m.st.gold, reloaded.m.st.gold);
+  assert.equal(stock(restoredMarket, 'cloth'), stock(market, 'cloth'));
+  assert.equal(stock(restoredMarket, 'bandage'), stock(market, 'bandage'));
+  assert.equal(restoredMarket.stats.delivered, 0);
+});

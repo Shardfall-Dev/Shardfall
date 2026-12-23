@@ -36,7 +36,7 @@ export const holder = (id: string) => 'vendor:' + id;
 export interface Good { it: any; price: number; desc: string }
 /* a good in the saved row */
 export interface GoodRow { s: string; d: string; n: number; p?: Record<string, unknown>; $: number; t: string }
-export interface VendorRow { id: string; h: string; o: string; a: string; on: string; n: string; x: number; y: number; g: number; w: number; q?: 1; pk?: number; at: number; it: unknown[] }
+export interface VendorRow { id: string; h: string; o: string; a: string; on: string; n: string; x: number; y: number; g: number; w: number; q?: 1; aw?: 1; pk?: number; at: number; it: unknown[] }
 export interface Vendor {
   id: string; realmId: string; house: string; owner: string; account: string; ownerName: string; name: string; x: number; y: number;
   gold: number; goods: Good[]; worked: number; quit: boolean; placedAt: number;
@@ -47,6 +47,9 @@ export interface Vendor {
      carry meanwhile (null: not in the database yet), what that character's write in flight carries, and gone (dismissed, its
      removal not yet written) */
   rev: number; dirtyBy: string | null; base: VendorRow | null; inDb: boolean; sent: { rev: number; row: VendorRow | null } | null; gone: boolean;
+  /* away: sent out of the house by the house's owner. It stands nowhere and sells nothing; its goods and gold go to its hirer's bank
+     in the hirer's own write, the next time the hirer is in the world (World.vendorHome) */
+  away: boolean;
   keeper: Keeper;
 }
 
@@ -54,7 +57,7 @@ const NO_PROP = new Set(['uid', 'sid', 'id', 'qty']);
 export function goodRow(g: Good): GoodRow { const p = publicItem(g.it); const o: GoodRow = { s: p.id, d: p.itemDef, n: p.qty, $: g.price, t: g.desc }; if (Object.keys(p.props).length) o.p = p.props; return o; }
 export function rowOf(v: Vendor): VendorRow {
   const r: VendorRow = { id: v.id, h: v.house, o: v.owner, a: v.account, on: v.ownerName, n: v.name, x: r3(v.x), y: r3(v.y), g: v.gold, w: Math.floor(v.worked), at: v.placedAt, it: (v.goods.map(goodRow) as unknown[]).concat(v.kept) };
-  if (v.quit) r.q = 1; if (v.peak > 0) r.pk = v.peak; return r;
+  if (v.quit) r.q = 1; if (v.away) r.aw = 1; if (v.peak > 0) r.pk = v.peak; return r;
 }
 /* what the stall lists, and the wage on the day's peak */
 export const listed = (goods: Good[]) => { let t = 0; for (const g of goods) t += g.price; return t; };
@@ -85,7 +88,7 @@ export class VendorBook {
   /* may the row grow by one more vendor's worth? */
   roomy(): boolean { return this.bytes() + VENDORS.vendorMax <= VENDORS.rowBudget; }
   live(): Vendor[] { return [...this.byId.values()].filter(v => !v.gone); }
-  inHouse(houseId: string) { return this.live().filter(v => v.house === houseId); }
+  inHouse(houseId: string) { return this.live().filter(v => v.house === houseId && !v.away); }
   ownedBy(characterId: string) { return this.live().filter(v => v.owner === characterId); }
   /* ---- saving ---- */
   /* the row: each vendor as the given writer's write may carry it (see the head of this file) */
@@ -173,7 +176,7 @@ export function unpackVendors(data: any, SF: any, seen = new Set<string>()) {
     out.push({ id: r.id, realmId: '', house: r.h, owner: r.o, account: r.a, ownerName: str(r.on, 64) ? r.on : 'Someone', name: HS.vendorName(r.n, HS.vendorFirstName(r.id)), x: r.x, y: r.y,
       gold: r.g, goods, worked: Number.isFinite(r.w) ? Math.max(0, Math.min(HS.VENDOR.DAY, r.w)) : 0, quit: r.q === 1, placedAt: Number.isFinite(r.at) ? r.at : 0,
       peak: Number.isSafeInteger(r.pk) && r.pk > 0 ? r.pk : 0, kept: keptGoods,
-      rev: 1, dirtyBy: null, base: null, inDb: true, sent: null, gone: false });
+      rev: 1, dirtyBy: null, base: null, inDb: true, sent: null, gone: false, away: r.aw === 1 });
   }
   return { vendors: out, dropped, why, kept };
 }
@@ -182,7 +185,7 @@ export function unpackVendors(data: any, SF: any, seen = new Set<string>()) {
 export function freshVendor(o: { realmId: string; house: string; owner: string; account: string; ownerName: string; x: number; y: number; now: number }): Omit<Vendor, 'keeper'> {
   const id = crypto.randomUUID();
   return { id, realmId: o.realmId, house: o.house, owner: o.owner, account: o.account, ownerName: o.ownerName, name: HS.vendorFirstName(id), x: o.x, y: o.y, gold: 0, goods: [], worked: 0, quit: false,
-    placedAt: o.now, peak: 0, kept: [], rev: 0, dirtyBy: null, base: null, inDb: false, sent: null, gone: false };
+    placedAt: o.now, peak: 0, kept: [], rev: 0, dirtyBy: null, base: null, inDb: false, sent: null, gone: false, away: false };
 }
 
 /* the living system: one row per realm (key 'vendors'). Restored after the ground (item ids are checked against everything restored

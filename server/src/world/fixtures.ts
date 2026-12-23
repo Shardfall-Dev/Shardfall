@@ -13,7 +13,9 @@
      · What a fixture calls (the creature in a hoard or a tomb, a tomb's wraith, a cage's Tithe alarm, a bowl's bound daemon)
        comes from a spawner of its own that never fills by itself (`fx:x,y:type`, like a mimic's). A bowl's daemon is pulled
        back after FIX.fade seconds.
+     · What is used is saved with the realm (fixturesSystem, PL-05-06): a restart brings no taken pile back early.
    Pure apart from the state it is given: no I/O, no timers; the caller owns time and randomness. */
+import type { WorldSystem } from './living';
 
 export type FixtureKind = 'hoard' | 'tomb' | 'shrine' | 'cage' | 'bowl';
 export interface FixtureLevel { gold: [number, number]; wake?: string; alarm?: [string, number] }
@@ -86,4 +88,24 @@ export function fixtureOmen(f: FixtureState, count: number): { warn?: true; curs
   if (f.kind === 'hoard') return count > FIX.greed ? { curse: fxLevel(f.zone) === 1 ? 2 : 3 } : count === FIX.greed ? { warn: true } : {};
   if (f.kind === 'tomb') return count > FIX.shame ? { mourn: true } : count === FIX.shame ? { warn: true } : {};
   return {};
+}
+
+/* PL-05-06 (O-09): the realm's used fixtures as a living-system row (game.world_state, key 'fixtures'): [index, x, y, the wall time in
+   ms it comes back]. A row that no longer names the same fixture (a rebuilt dungeon) is dropped: it stands ready again. held: the
+   fixtures whose reward is not in the database yet, written as unused except in the claimer's own write (claims.ts). */
+export function fixturesSystem(o: { list: () => FixtureState[]; now: () => number; wall: () => number; held: (writer?: string) => number[] }, note: (what: string, extra: Record<string, unknown>) => void = () => {}): WorldSystem {
+  const until = (f: FixtureState) => Math.round((o.wall() + (f.back - o.now()) * 1000) / 10000) * 10000;   // to ten seconds, so an unchanged row is not written again
+  return { key: 'fixtures', version: 1,
+    restore(saved) {
+      const l = o.list(); for (const f of l) { f.used = false; f.back = 0; }
+      if (!saved) return; if (saved.version !== 1 || !Array.isArray((saved.data as any)?.used)) throw new Error('fixtures row: not a list of used fixtures');
+      let kept = 0, dropped = 0;
+      for (const r of (saved.data as any).used) {
+        const f = Array.isArray(r) && r.length === 4 && r.every(Number.isFinite) ? l[r[0]] : undefined;
+        if (!f || f.x !== r[1] || f.y !== r[2]) { dropped++; continue; }
+        f.used = true; f.back = o.now() + Math.max(0, Math.min(FIX.back[f.kind], (r[3] - o.wall()) / 1000)); kept++;
+      }
+      note('used fixtures restored', { kept, dropped });
+    },
+    snapshot: ctx => { const held = new Set(o.held(ctx && ctx.writer)); return { used: o.list().filter(f => f.used && !held.has(f.i)).map(f => [f.i, f.x, f.y, until(f)]) }; } };
 }
