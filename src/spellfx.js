@@ -173,7 +173,7 @@ const VFX = (() => {
   /* something is called into the world: a dark gate opens on the ground (summons, altars, raiders) */
   const arrive = (x, y, sc) => !!px('gatein', x, y, { gnd: 1, sc: sc || .85, pri: 2, lt: 'magic', kind: 'gate' });
   /* painted fire props whose flame moves: [the picture without its flame, sheet, x, y (px from the prop's foot), scale] */
-  const FIRES = { cp_fire: ['cp_fire_cold', 'campfire', 0, 0, .9], td_brazier: [0, 'flame', 0, -10, .9], td_torch_post: [0, 'flame', 0, -87, .55], gm_brazier: [0, 'flame', 0, -33, 1], wh_brazier: [0, 'flame', 0, -33, 1], sr_brazier: [0, 'flame_pale', 0, -40, .9], td_inn_fireplace: [0, 'flame', 5, -10, .7], forge_hearth: [0, 'flame', 18, -30, .7] };
+  const FIRES = { cp_fire: ['cp_fire_cold', 'campfire', 0, 0, .9], td_brazier: [0, 'flame', 0, -10, .9], td_torch_post: [0, 'flame', 0, -87, .55], gm_brazier: [0, 'flame', 0, -33, 1], wh_brazier: [0, 'flame', 0, -33, 1], sr_brazier: [0, 'flame_pale', 0, -40, .9], td_inn_fireplace: [0, 'flame', 5, -10, .7], forge_hearth: [0, 'flame', -1, -24, .7] };
   const fireCold = id => { const F = FIRES[id]; return F && F[0] && pxHas(F[1]) ? F[0] : id; };
   function fireOver(g, id, X, Y) { const F = FIRES[id]; if (F) pxLoop(g, F[1], X + F[2], Y + F[3], F[4], (X + Y) % 97); }
   /* somebody or something falls: dust off the ground, and a person's soul leaves the body */
