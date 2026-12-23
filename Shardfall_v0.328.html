@@ -20387,7 +20387,7 @@ function playerDies(src) {
   if (!protectedRoad) { const look = SF.GEAR.snapshot(P), corpse = SF.deathTransaction(P, GT, { x: P.x, y: P.y });   // the look is taken before the items move
   addEnt({ kind: 'corpse', mine: true, name: 'your body', x: P.x, y: P.y, cont: corpse, expires: corpse.expires, gear: look, t0: GT, sect: P.sect || 0 }); }
   for (const e of ents) if (e.target === P) { e.target = null; e.state = 'return'; }
-  log(`You have died${src ? ' to a ' + (src.name || 'foe') : ''}. ${gh ? 'Your belongings stay with you.' : protectedRoad ? 'Your belongings stay with you on this protected road.' : 'Your tradeable belongings stay on your body for 12 minutes.'}`, '#ff6a5a'); SFXA.cancelPending(); snd('player.death');
+  log(`You have died${diedTo(src && (src.name || 'foe'))}. ${gh ? 'Your belongings stay with you.' : protectedRoad ? 'Your belongings stay with you on this protected road.' : 'Your tradeable belongings stay on your body for 12 minutes.'}`, '#ff6a5a'); SFXA.cancelPending(); snd('player.death');
   if (gh) ghDeath();   // the ghost is carried to the nearest healer or shrine
   save(); refreshHud(); renderPanel();
 }
@@ -20398,7 +20398,16 @@ function ghostBody() {
   mine.sort((a, b) => { const ka = key(a), kb = key(b); for (let i = 0; i < 3; i++) if (ka[i] !== kb[i]) return ka[i] - kb[i]; return 0; });
   return mine[0] || null;
 }
-function nearestRes() { let best = null, bd = 1e9; for (const s of SHRINES) { const d = Math.hypot(s.x + .5 - P.x, s.y + .5 - P.y); if (d < bd) { bd = d; best = { x: s.x + .5, y: s.y + .5, n: s.n } } } for (const e of ents) if (e.kind === 'npc' && e.role === 'healer') { const d = dist(e, P); if (d < bd) { bd = d; best = { x: e.x, y: e.y, n: 'healer' } } } return best; }
+/* ' to an orc', ' to the Hollow Mother', ' to Captain Vane', ' of poison': the end of "You have died" */
+function diedTo(n) { return !n ? '' : n === 'poison' ? ' of poison' : ' to ' + (/^(the|an?) /i.test(n) || /^[A-Z]/.test(n) ? n : (/^[aeiou]/i.test(n) ? 'an ' : 'a ') + n); }
+/* above ground: where this place lies in the world outside a dungeon or an upper floor, and the stair that leads there (SF_COLLISION.surface) */
+let SURF_ST = null, SURF_BOX = null;
+function surfaceOf(x, y) {
+  if (!SURF_ST || SURF_ST.n !== STAIRS.length) { SURF_ST = STAIRS.map(s => [s.x, s.y, s.to.x, s.to.y]); SURF_ST.n = STAIRS.length; SURF_BOX = LEVELS.map(L => [L.x0, L.y0, L.x0 + LV, L.y0 + LV]); if (typeof STOREY_SEA !== 'undefined') SURF_BOX.push([STOREY_SEA.x0, STOREY_SEA.y0, STOREY_SEA.x1, STOREY_SEA.y1]); }
+  return SF_COLLISION.surface(SURF_ST, SURF_BOX, x, y);
+}
+/* nearestRes(o): the nearest shrine or healer to o, a place above ground */
+function nearestRes(o = surfaceOf(P.x, P.y)) { let best = null, bd = 1e9; for (const s of SHRINES) { const d = Math.hypot(s.x + .5 - o.x, s.y + .5 - o.y); if (d < bd) { bd = d; best = { x: s.x + .5, y: s.y + .5, n: s.n } } } for (const e of ents) if (e.kind === 'npc' && e.role === 'healer') { const d = dist(e, o); if (d < bd) { bd = d; best = { x: e.x, y: e.y, n: 'healer' } } } return best; }
 /* a legal place to wake up (QA B02-004): open ground a body can stand on, no creature or townsperson underfoot, off the shrine
    stone itself and, at a shrine, inside the 2.5 m reach so the ghost can still be restored again. Nearest to the wanted spot first. */
 function restSpot(cx, cy, prefX, prefY, minD, maxD) {
@@ -23683,7 +23692,7 @@ function drawOverlay(camX, camY) {
   if (P.bandage) { const b = P.bandage; bar(`${{ heal: 'Bandaging', cure: 'Curing', res: 'Resurrecting' }[b.kind]} ${b.self ? 'self' : b.e.name} · ${Math.max(0, b.t1 - GT).toFixed(1)} s${b.slips ? ' · slips ' + b.slips : ''}`, (GT - b.t0) / (b.t1 - b.t0), '#7ee08a', row++); }
   { const w = wDef(); if (P.armed && w.ammo && !P.ghost) { const aim = (w.inn && w.inn.aim) || SF.ARCHERY.aim, left = SF.swingLeft(P.sw, GT, P.stam, w, dexOf(P), maxStamOf(P)), still = GT - (P.movedAt || -99); bar(left > 0 ? `Reloading ${left.toFixed(1)} s` : still < aim ? 'Stop to aim' : 'Aimed', left > 0 ? 1 - left / swingDelayOf(P, w) : Math.min(1, still / aim), '#ffb060', row++); } }
   if (P.task) bar(P.task.label, (GT - P.task.t0) / (P.task.t1 - P.task.t0), '#6ec6ff', row++);
-  if (P.ghost) { g.fillStyle = 'rgba(40,50,80,.28)'; g.fillRect(0, 0, VW, VH); const r = nearestRes(); if (r) { const [tx, ty] = S(r.x, r.y); const d = Math.round(Math.hypot(r.x - P.x, r.y - P.y)); const a = Math.atan2(ty - py, tx - px); const rad = Math.min(VW, VH) * .32, cx = VW / 2 + Math.cos(a) * rad, cy = VH / 2 + Math.sin(a) * rad; const on = tx > 30 && tx < VW - 30 && ty > 60 && ty < VH - 60;
+  if (P.ghost) { g.fillStyle = 'rgba(40,50,80,.28)'; g.fillRect(0, 0, VW, VH); const up = surfaceOf(P.x, P.y).stair, r = up ? { x: up[0] + .5, y: up[1] + .5, n: 'the way out' } : nearestRes(); if (r) { const [tx, ty] = S(r.x, r.y); const d = Math.round(Math.hypot(r.x - P.x, r.y - P.y)); const a = Math.atan2(ty - py, tx - px); const rad = Math.min(VW, VH) * .32, cx = VW / 2 + Math.cos(a) * rad, cy = VH / 2 + Math.sin(a) * rad; const on = tx > 30 && tx < VW - 30 && ty > 60 && ty < VH - 60;
       if (on) { g.save(); g.translate(tx, ty - 90 - 6 * Math.sin(GT * 5)); g.fillStyle = '#f0c94a'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, 14); g.lineTo(-11, -2); g.lineTo(-4, -2); g.lineTo(-4, -14); g.lineTo(4, -14); g.lineTo(4, -2); g.lineTo(11, -2); g.closePath(); g.fill(); g.stroke(); g.restore(); }
       if (d > 2) { const pul = 1 + .12 * Math.sin(GT * 6); g.save(); g.translate(cx, cy); g.rotate(a); g.scale(pul, pul); g.fillStyle = '#f0c94a'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.moveTo(22, 0); g.lineTo(-12, -15); g.lineTo(-5, 0); g.lineTo(-12, 15); g.closePath(); g.fill(); g.stroke(); g.restore(); g.font = `bold 13px ${PXF}`; g.lineWidth = 3; g.strokeStyle = '#000'; const lb = r.n + ' · ' + d + ' m'; g.strokeText(lb, cx, cy + 32); g.fillStyle = '#f0c94a'; g.fillText(lb, cx, cy + 32); } } }
   if (TRACKS && TRACKS.until > GT) for (const t of TRACKS.list) { const a = (t.bearing - 90) * Math.PI / 180, rad = Math.min(VW, VH) * .38, cx = VW / 2 + Math.cos(a) * rad, cy = VH / 2 + Math.sin(a) * rad * .8; g.fillStyle = 'rgba(110,198,255,.9)'; g.font = `12px ${PXF}`; g.fillText(t.label, cx, cy); }
@@ -24338,7 +24347,7 @@ const GQD = {
   ED1: { id: 'ED1', guild: 'abforgeyard', npc: 'smith', town: 'abeerdoom', giver: 'Tobias Ironhand', skill: 'blacksmithy', min: 10, n: 'An Edge for Hammer & Mail',
     say: '“Hammer & Mail sells what I forge, and I take no edge from a stranger without seeing it made. Here are practice bars and straps; tongs too, if you have none. Stand by my anvil, open crafting, choose Weapons, then Dagger, in iron, and forge one. Bring it to me.”',
     grant: [{ id: 'ironbar', qty: 3 }, { id: 'strap', qty: 3 }, { id: 'tongs', qty: 1, starter: true, ifNone: true }],
-    under: 'Below Blacksmithy 10 the dagger is beyond you. Buy a lesson from me (Learn), or forge rivets until you reach 10, then come back.',
+    under: 'Below Blacksmithy 10 the dagger is beyond you. Buy a lesson from me (Lessons), or forge rivets until you reach 10, then come back.',
     steps: [
       { t: () => `Forge 1 iron dagger at the mine forge anvil with tongs (${tutDaggerPct()}% a try for you; a failed try uses up the bar and the strap)`, short: () => `Forge an iron dagger at the mine forge (${tutDaggerPct()}% a try)`, need: 1, ev: e => e.type === 'make' && e.out === 'dagger' && e.mat === 'iron' && e.stn === 'anvil' && e.town === 'abeerdoom' ? e.qty : 0, own: e => e.uid, at: () => TUT_SPOT.anvil() },
       { t: 'Give Tobias Ironhand the dagger you forged', short: 'Give Tobias the dagger', deliver: { id: 'dagger', mat: 'iron', n: 1, fresh: true, own: 'ED1' }, at: () => gqNpc(GQD.ED1) }],
@@ -24734,7 +24743,7 @@ function gqClaim(id) {
   for (const p of d.reward.pins || []) addPin(p);
   if (d.reward.ledger) P.cx.ledger = true;
   if (P.cx.track === id) P.cx.track = null;
-  log(`Quest complete: ${d.n}. +${d.reward.gold} gold${(d.reward.items || []).map(i => ' and ' + (i.n || (/^[aeiou]/i.test(SF.ITEMS[i.id].n) ? 'an ' : 'a ') + SF.ITEMS[i.id].n.toLowerCase())).join('')}.`, '#7ee08a'); snd('quest.complete'); payPending(id, true); save(); renderPanel(true);
+  log(`Quest complete: ${d.n}. +${d.reward.gold} gold${(d.reward.items || []).map(i => ' and ' + (i.n || (/s$/.test(SF.ITEMS[i.id].n) ? 'new ' : /^[aeiou]/i.test(SF.ITEMS[i.id].n) ? 'an ' : 'a ') + SF.ITEMS[i.id].n.toLowerCase())).join('')}.`, '#7ee08a'); snd('quest.complete'); payPending(id, true); save(); renderPanel(true);
 }
 /* what a quest hands over on Accept: Hale's practice sword for a recruit with no melee weapon, Tobias's bars, straps and (when you have none) tongs.
    All of it goes in or none of it does, so a full pack never half-starts a quest. */
@@ -34590,6 +34599,20 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   C.doorMid = d => d[2] ? [d[0], d[1] + .5] : [d[0] + .5, d[1]];
   /* inDoor(door, x, y, r) — does a body of radius r at (x, y) stand in the door's closed leaf? (game.js useDoor's check) */
   C.inDoor = (d, x, y, r) => x + r > d[3] && x - r < d[5] && y + r > d[4] && y - r < d[6];
+  /* surface(stairs, boxes, x, y) — where a place in a sealed pocket (a dungeon level, an upper floor) lies in the world above: { x, y } of the
+     stair's foot outside, and stair [x, y], the first stair to take from here; (x, y) itself and no stair when it is above ground. The
+     pockets stand in empty sea, so a distance measured from inside one means nothing. stairs: [[x, y, toX, toY], …]; boxes: [[x0, y0, x1, y1], …].
+     The fewest stairs win, then the nearest first stair. */
+  C.surface = function (stairs, boxes, x, y) {
+    const at = (px, py) => boxes.findIndex(b => px >= b[0] && px < b[2] && py >= b[1] && py < b[3]), here = at(x, y);
+    if (here < 0) return { x, y, stair: null };
+    const by = (px, py) => (p, q) => Math.hypot(p[0] + .5 - px, p[1] + .5 - py) - Math.hypot(q[0] + .5 - px, q[1] + .5 - py);
+    const seen = new Set(), open = [[here, x, y, null]];
+    while (open.length) { const [b, px, py, first] = open.shift(), on = stairs.filter(s => !seen.has(s) && at(s[0] + .5, s[1] + .5) === b).sort(by(px, py)), up = on.find(s => at(s[2], s[3]) < 0);
+      if (up) return { x: up[2], y: up[3], stair: first || [up[0], up[1]] };
+      for (const s of on) { seen.add(s); open.push([at(s[2], s[3]), s[2], s[3], first || [s[0], s[1]]]); } }
+    return { x, y, stair: null };
+  };
   /* stairAt(world, x, y) — the stair link on the tile under (x, y), or null */
   C.stairAt = function (w, x, y) { return w.stairK && w.stairK.size ? w.stairK.get(Math.floor(y) * w.W + Math.floor(x)) || null : null; };
 
@@ -34868,7 +34891,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.328","protocol":8,"rules":"d50d86d9b2c7a716df1b04eab01606dfe397c86b2ea2f6020c9831a7a6d74fa4"};
+const SF_RELEASE = {"build":"0.328","protocol":8,"rules":"feda8a028557e001db6c13d0d871dc1de53942d4b0fed1a3841f4c9b72aa264a"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -36168,7 +36191,7 @@ function owEnter(L, w) {
   annGateUi();   // the public moongate's picker (offline it is added with the townsfolk)
   if (ONW.magic) mageryUi();   // the spellbook panel and the Cancel button (src/magic.js); casting goes to the server (owCast)
   if (ONW.magic) log('Magic is live on the server: Spells on the online bar opens your book.', '#b6a68a');   // playtest 2026-12-11: the old line said only the direct hits and mends worked; far more do now
-  if (P.ghost) log('You are a ghost. Walk to a shrine to be restored, or use Return to shrine.', '#ffe08a');
+  if (P.ghost) log('You are a ghost. Walk to a shrine or healer to be restored, or use Return to shrine.', '#ffe08a');
   refreshHud(); return true;
 }
 function owResume(w) {   // a reconnect: the server's position replaces the prediction; others are re-announced
@@ -36553,7 +36576,7 @@ function owCombat(p) {
   }
   if (p.k === 'death') {
     if (t && t.kind === 'mon' && t.actorId) W.fell = (W.fell || []).concat({ kind: 'mon', type: t.type, actorId: t.actorId, x: t.x, y: t.y }).slice(-8);   // owFell
-    if (me) { P.hp = 0; P.ghost = true; P.poison = null; P.armed = false; P.war = false; P.sel = null; P.ghostAt = GT; W.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: true }); log(`${p.bp ? 'You have been slain by ' + p.by : 'You have died' + (p.by ? ' to a ' + p.by : '')}. ${p.gh ? SF_GREENHAND.LINES.death : p.kept ? 'Your belongings stay with you on this protected ground.' : 'Your tradeable belongings stay on your body' + (p.left ? ' for ' + Math.round(p.left / 60) + ' minutes' : '') + '.'} Walk to a shrine to be restored, or use Return to shrine.`, '#ff6a5a'); try { snd('player.death'); } catch (e) { } owBar(); refreshHud(); }
+    if (me) { P.hp = 0; P.ghost = true; P.poison = null; P.armed = false; P.war = false; P.sel = null; P.ghostAt = GT; W.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: true }); log(`${p.bp ? 'You have been slain by ' + p.by : 'You have died' + diedTo(p.by)}. ${p.gh ? SF_GREENHAND.LINES.death : p.kept ? 'Your belongings stay with you on this protected ground.' : 'Your tradeable belongings stay on your body' + (p.left ? ' for ' + Math.round(p.left / 60) + ' minutes' : '') + '.'} Walk to a shrine or healer to be restored, or use Return to shrine.`, '#ff6a5a'); try { snd('player.death'); } catch (e) { } owBar(); refreshHud(); }
     else if (t && t.kind === 'pet') t.hp = 0;   // MP-05-07: the owner hears it as combat { k: 'pet', ph: 'died' }
     else if (t && t.kind === 'mon') { t.hp = 0; if (p.by === W.nid) { log('You have slain the ' + (t.name || p.name) + '.', '#ffe08a'); if (P.sel === t) P.sel = null; P.armed = false; } }
     else if (t) { if (t.kind === 'remote') t.ghost = true; if (P.sel === t) { P.sel = null; P.armed = false; } log(`${p.name || t.name} ${p.bp ? 'has been slain by ' + p.by : 'has died' + (p.by ? ' to a ' + p.by : '')}.`, '#ffb070'); }
@@ -38254,6 +38277,7 @@ const owNodeReach = n => n.skill === 'fishing' ? 8 : 2, owNodeDist = n => Math.h
    would do online: the selection in reach, remains, a counter, or gathering (MP-05-04). The button went straight to owInteract,
    so on a phone no door opened from it. */
 function owInteractNear() {
+  if (P.ghost && owNearShrine()) return owInteract();   // the dead at a shrine or a healer: be restored, whatever door is near
   const hd = hsNearDoor(), dr0 = nearDoor(), dr = hd && (!dr0 || Math.hypot(hsDoorMid(hd.door)[0] - P.x, hsDoorMid(hd.door)[1] - P.y) <= doorDist(dr0)) ? null : dr0, sel = P.sel, nearSel = sel && ((sel.kind === 'node' && owNodeDist(sel) <= owNodeReach(sel)) || ((sel.kind === 'corpse' || sel.kind === 'npc') && sel.online !== false && dist(sel, P) <= 2.5));
   if (hd && !dr && !nearSel) hsUseDoor(hd); else if (dr && !nearSel) owUseDoor(dr); else owInteract();
 }
@@ -38287,6 +38311,7 @@ function owNearest() {
 }
 function owInteract(survey) {
   if (ONW && P.ghost && !survey && typeof bwNearStone === 'function') { const bs = bwNearStone(2.5); if (bs) return owBannerOpen(bs); }   // BW-08: a ghost at its side's stone asks the healer
+  if (ONW && P.ghost && !survey) { if (owNearShrine()) owSend('resurrect', { at: 'shrine' }); else log('Walk to a shrine or healer to be restored. Follow the golden arrow.', '#ffe08a'); return; }   // game.js interact
   if (!ONW || P.ghost) return;
   const sel = P.sel;
   if (!survey && sel && sel.kind === 'corpse' && sel.online) return owTouchRemains(sel);
@@ -38424,14 +38449,14 @@ function owCraft(p) {
   if (typeof p.mana === 'number') P.mana = p.mana;
   if (PANEL === 'craft') renderPanel();
 }
-const owNearShrine = () => SHRINES.some(z => Math.hypot(z.x + .5 - P.x, z.y + .5 - P.y) <= 2.5);   // the server's reach (world.ts COMBAT.shrineReach)
+const owNearShrine = () => SHRINES.some(z => Math.hypot(z.x + .5 - P.x, z.y + .5 - P.y) <= 2.5) || ents.some(e => e.keeper && e.role === 'healer' && dist(e, P) <= 2.4);   // a shrine, or a healer at their post: the server's reach (world.ts COMBAT.shrineReach)
 function owTap(sx, sy) { if (HSU.on && hsTap(sx, sy)) return true;   /* MP-08h-02: surveying, a tap moves the house's ghost */ if (AIM && (AIM.kind === 'flask' || AIM.kind === 'blink' || AIM.kind === 'herd' || AIM.kind === 'ship')) { const w = screenToWorld(sx, sy); if (Math.hypot(w.x - P.x, w.y - P.y) > AIM.range) { log('Out of range.', '#ffb070'); return true; } AIM.fn({ x: w.x, y: w.y }); return true; }   /* MP-05-03b: a flask takes the tap */ const w = screenToWorld(sx, sy), hits = hitEnts(w.wx, w.wy).filter(e => e.kind === 'mon' || e.kind === 'pet' || e.kind === 'remote' || (e.kind === 'corpse' && e.online) || (e.kind === 'npc' && (e.keeper || e.folk || e.guard))); if (P.held && ONW.magic) return owHeldTap(hits, w); /* MP-05-06: a held spell takes the tap */ if (!hits.length) { if (signTap(w)) return true; if (shipTap(w)) return true; /* UOR-6: a tap on a ship */ const hd = hsDoorAtScreen(w.wx, w.wy); if (hd) return hsUseDoor(hd);   /* MP-08h-03: a house's door */ const dr = doorAtScreen(w.wx, w.wy); if (dr) { if (doorDist(dr) <= 2.2) return owUseDoor(dr); log('Walk up to the door.'); return true; } return ONW.gather ? owTapNode(w) : false; } { const again = P.sel === hits[0] && performance.now() - (P._selAt || 0) < 700; P.sel = hits[0]; P._selAt = performance.now(); if (again && ONW.pets && typeof rideDbl === 'function' && rideDbl(hits[0])) return true; }   /* 2026-12-19: double-click your own horse to mount it (src/mounts.js rideDbl) */ P.sel = hits[0]; if (hits[0].kind === 'corpse') { if (ONW.items) owTouchRemains(hits[0]); return true; } if (hits[0].kind === 'npc') { P.sel.nameUntil = GT + 3; if (hits[0].guard) owGuardTalk(hits[0]); else if (hits[0].folk) owFolkTalk(hits[0]); else owOpenCounter(hits[0]); return true; } P.sel.nameUntil = GT + 3; return true; }
 /* the online bar: where you are, who is near, the connection, and the way out */
 function owBar() {
   if (!ONW) return; let el = $('#owbar');
   if (!el) { el = document.createElement('div'); el.id = 'owbar'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
   const L = ONW.L, st = L.status === 'connected' ? 'Online' : L.status === 'ended' ? 'Disconnected' : 'Reconnecting…';
-  const html = `<span class="ondot ${onEsc(L.status)}"></span><b>${st}</b><span class="owalpha">Alpha</span><span>${owPlayersNear()} nearby</span>${ONW.items ? '<button type="button" class="ccb sm" data-a="bag">Bag</button><button type="button" class="ccb sm" data-a="eqwin">Gear</button>' : ''}${ONW.magic ? '<button type="button" class="ccb sm" data-ow="spells">Spells</button>' : ''}${L.rtt != null ? `<span>${L.rtt} ms</span>` : ''}${P && P.ghost ? `<span class="owghost">Ghost</span>${owNearShrine() ? '<button type="button" class="ccb sm pri" data-ow="res-shrine">Restore at shrine</button>' : ''}${P.report && P.report.online ? `<button type="button" class="ccb sm" data-ow="report">Report murder by ${onEsc(P.report.name)}${P.report.more ? ' (+' + P.report.more + ')' : ''}</button>` : ''}` : ''}<button type="button" class="ccb sm" data-a="hpopen">Help</button><button type="button" class="ccb sm" data-ow="opts">Options</button><button type="button" class="ccb sm" data-ow="leave">Leave world</button>`;
+  const html = `<span class="ondot ${onEsc(L.status)}"></span><b>${st}</b><span class="owalpha">Alpha</span><span>${owPlayersNear()} nearby</span>${ONW.items ? '<button type="button" class="ccb sm" data-a="bag">Bag</button><button type="button" class="ccb sm" data-a="eqwin">Gear</button>' : ''}${ONW.magic ? '<button type="button" class="ccb sm" data-ow="spells">Spells</button>' : ''}${L.rtt != null ? `<span>${L.rtt} ms</span>` : ''}${P && P.ghost ? `<span class="owghost">Ghost</span>${owNearShrine() ? '<button type="button" class="ccb sm pri" data-ow="res-shrine">Be restored</button>' : ''}${P.report && P.report.online ? `<button type="button" class="ccb sm" data-ow="report">Report murder by ${onEsc(P.report.name)}${P.report.more ? ' (+' + P.report.more + ')' : ''}</button>` : ''}` : ''}<button type="button" class="ccb sm" data-a="hpopen">Help</button><button type="button" class="ccb sm" data-ow="opts">Options</button><button type="button" class="ccb sm" data-ow="leave">Leave world</button>`;
   if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }   // rebuild only on change: a rebuild under a finger (many messages a second) swallowed the tap on Leave
 }
 function owEnded(note) {

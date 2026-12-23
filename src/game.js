@@ -423,7 +423,7 @@ function playerDies(src) {
   if (!protectedRoad) { const look = SF.GEAR.snapshot(P), corpse = SF.deathTransaction(P, GT, { x: P.x, y: P.y });   // the look is taken before the items move
   addEnt({ kind: 'corpse', mine: true, name: 'your body', x: P.x, y: P.y, cont: corpse, expires: corpse.expires, gear: look, t0: GT, sect: P.sect || 0 }); }
   for (const e of ents) if (e.target === P) { e.target = null; e.state = 'return'; }
-  log(`You have died${src ? ' to a ' + (src.name || 'foe') : ''}. ${gh ? 'Your belongings stay with you.' : protectedRoad ? 'Your belongings stay with you on this protected road.' : 'Your tradeable belongings stay on your body for 12 minutes.'}`, '#ff6a5a'); SFXA.cancelPending(); snd('player.death');
+  log(`You have died${diedTo(src && (src.name || 'foe'))}. ${gh ? 'Your belongings stay with you.' : protectedRoad ? 'Your belongings stay with you on this protected road.' : 'Your tradeable belongings stay on your body for 12 minutes.'}`, '#ff6a5a'); SFXA.cancelPending(); snd('player.death');
   if (gh) ghDeath();   // the ghost is carried to the nearest healer or shrine
   save(); refreshHud(); renderPanel();
 }
@@ -434,7 +434,16 @@ function ghostBody() {
   mine.sort((a, b) => { const ka = key(a), kb = key(b); for (let i = 0; i < 3; i++) if (ka[i] !== kb[i]) return ka[i] - kb[i]; return 0; });
   return mine[0] || null;
 }
-function nearestRes() { let best = null, bd = 1e9; for (const s of SHRINES) { const d = Math.hypot(s.x + .5 - P.x, s.y + .5 - P.y); if (d < bd) { bd = d; best = { x: s.x + .5, y: s.y + .5, n: s.n } } } for (const e of ents) if (e.kind === 'npc' && e.role === 'healer') { const d = dist(e, P); if (d < bd) { bd = d; best = { x: e.x, y: e.y, n: 'healer' } } } return best; }
+/* ' to an orc', ' to the Hollow Mother', ' to Captain Vane', ' of poison': the end of "You have died" */
+function diedTo(n) { return !n ? '' : n === 'poison' ? ' of poison' : ' to ' + (/^(the|an?) /i.test(n) || /^[A-Z]/.test(n) ? n : (/^[aeiou]/i.test(n) ? 'an ' : 'a ') + n); }
+/* above ground: where this place lies in the world outside a dungeon or an upper floor, and the stair that leads there (SF_COLLISION.surface) */
+let SURF_ST = null, SURF_BOX = null;
+function surfaceOf(x, y) {
+  if (!SURF_ST || SURF_ST.n !== STAIRS.length) { SURF_ST = STAIRS.map(s => [s.x, s.y, s.to.x, s.to.y]); SURF_ST.n = STAIRS.length; SURF_BOX = LEVELS.map(L => [L.x0, L.y0, L.x0 + LV, L.y0 + LV]); if (typeof STOREY_SEA !== 'undefined') SURF_BOX.push([STOREY_SEA.x0, STOREY_SEA.y0, STOREY_SEA.x1, STOREY_SEA.y1]); }
+  return SF_COLLISION.surface(SURF_ST, SURF_BOX, x, y);
+}
+/* nearestRes(o): the nearest shrine or healer to o, a place above ground */
+function nearestRes(o = surfaceOf(P.x, P.y)) { let best = null, bd = 1e9; for (const s of SHRINES) { const d = Math.hypot(s.x + .5 - o.x, s.y + .5 - o.y); if (d < bd) { bd = d; best = { x: s.x + .5, y: s.y + .5, n: s.n } } } for (const e of ents) if (e.kind === 'npc' && e.role === 'healer') { const d = dist(e, o); if (d < bd) { bd = d; best = { x: e.x, y: e.y, n: 'healer' } } } return best; }
 /* a legal place to wake up (QA B02-004): open ground a body can stand on, no creature or townsperson underfoot, off the shrine
    stone itself and, at a shrine, inside the 2.5 m reach so the ghost can still be restored again. Nearest to the wanted spot first. */
 function restSpot(cx, cy, prefX, prefY, minD, maxD) {
@@ -3719,7 +3728,7 @@ function drawOverlay(camX, camY) {
   if (P.bandage) { const b = P.bandage; bar(`${{ heal: 'Bandaging', cure: 'Curing', res: 'Resurrecting' }[b.kind]} ${b.self ? 'self' : b.e.name} · ${Math.max(0, b.t1 - GT).toFixed(1)} s${b.slips ? ' · slips ' + b.slips : ''}`, (GT - b.t0) / (b.t1 - b.t0), '#7ee08a', row++); }
   { const w = wDef(); if (P.armed && w.ammo && !P.ghost) { const aim = (w.inn && w.inn.aim) || SF.ARCHERY.aim, left = SF.swingLeft(P.sw, GT, P.stam, w, dexOf(P), maxStamOf(P)), still = GT - (P.movedAt || -99); bar(left > 0 ? `Reloading ${left.toFixed(1)} s` : still < aim ? 'Stop to aim' : 'Aimed', left > 0 ? 1 - left / swingDelayOf(P, w) : Math.min(1, still / aim), '#ffb060', row++); } }
   if (P.task) bar(P.task.label, (GT - P.task.t0) / (P.task.t1 - P.task.t0), '#6ec6ff', row++);
-  if (P.ghost) { g.fillStyle = 'rgba(40,50,80,.28)'; g.fillRect(0, 0, VW, VH); const r = nearestRes(); if (r) { const [tx, ty] = S(r.x, r.y); const d = Math.round(Math.hypot(r.x - P.x, r.y - P.y)); const a = Math.atan2(ty - py, tx - px); const rad = Math.min(VW, VH) * .32, cx = VW / 2 + Math.cos(a) * rad, cy = VH / 2 + Math.sin(a) * rad; const on = tx > 30 && tx < VW - 30 && ty > 60 && ty < VH - 60;
+  if (P.ghost) { g.fillStyle = 'rgba(40,50,80,.28)'; g.fillRect(0, 0, VW, VH); const up = surfaceOf(P.x, P.y).stair, r = up ? { x: up[0] + .5, y: up[1] + .5, n: 'the way out' } : nearestRes(); if (r) { const [tx, ty] = S(r.x, r.y); const d = Math.round(Math.hypot(r.x - P.x, r.y - P.y)); const a = Math.atan2(ty - py, tx - px); const rad = Math.min(VW, VH) * .32, cx = VW / 2 + Math.cos(a) * rad, cy = VH / 2 + Math.sin(a) * rad; const on = tx > 30 && tx < VW - 30 && ty > 60 && ty < VH - 60;
       if (on) { g.save(); g.translate(tx, ty - 90 - 6 * Math.sin(GT * 5)); g.fillStyle = '#f0c94a'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, 14); g.lineTo(-11, -2); g.lineTo(-4, -2); g.lineTo(-4, -14); g.lineTo(4, -14); g.lineTo(4, -2); g.lineTo(11, -2); g.closePath(); g.fill(); g.stroke(); g.restore(); }
       if (d > 2) { const pul = 1 + .12 * Math.sin(GT * 6); g.save(); g.translate(cx, cy); g.rotate(a); g.scale(pul, pul); g.fillStyle = '#f0c94a'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.moveTo(22, 0); g.lineTo(-12, -15); g.lineTo(-5, 0); g.lineTo(-12, 15); g.closePath(); g.fill(); g.stroke(); g.restore(); g.font = `bold 13px ${PXF}`; g.lineWidth = 3; g.strokeStyle = '#000'; const lb = r.n + ' · ' + d + ' m'; g.strokeText(lb, cx, cy + 32); g.fillStyle = '#f0c94a'; g.fillText(lb, cx, cy + 32); } } }
   if (TRACKS && TRACKS.until > GT) for (const t of TRACKS.list) { const a = (t.bearing - 90) * Math.PI / 180, rad = Math.min(VW, VH) * .38, cx = VW / 2 + Math.cos(a) * rad, cy = VH / 2 + Math.sin(a) * rad * .8; g.fillStyle = 'rgba(110,198,255,.9)'; g.font = `12px ${PXF}`; g.fillText(t.label, cx, cy); }
@@ -4374,7 +4383,7 @@ const GQD = {
   ED1: { id: 'ED1', guild: 'abforgeyard', npc: 'smith', town: 'abeerdoom', giver: 'Tobias Ironhand', skill: 'blacksmithy', min: 10, n: 'An Edge for Hammer & Mail',
     say: '“Hammer & Mail sells what I forge, and I take no edge from a stranger without seeing it made. Here are practice bars and straps; tongs too, if you have none. Stand by my anvil, open crafting, choose Weapons, then Dagger, in iron, and forge one. Bring it to me.”',
     grant: [{ id: 'ironbar', qty: 3 }, { id: 'strap', qty: 3 }, { id: 'tongs', qty: 1, starter: true, ifNone: true }],
-    under: 'Below Blacksmithy 10 the dagger is beyond you. Buy a lesson from me (Learn), or forge rivets until you reach 10, then come back.',
+    under: 'Below Blacksmithy 10 the dagger is beyond you. Buy a lesson from me (Lessons), or forge rivets until you reach 10, then come back.',
     steps: [
       { t: () => `Forge 1 iron dagger at the mine forge anvil with tongs (${tutDaggerPct()}% a try for you; a failed try uses up the bar and the strap)`, short: () => `Forge an iron dagger at the mine forge (${tutDaggerPct()}% a try)`, need: 1, ev: e => e.type === 'make' && e.out === 'dagger' && e.mat === 'iron' && e.stn === 'anvil' && e.town === 'abeerdoom' ? e.qty : 0, own: e => e.uid, at: () => TUT_SPOT.anvil() },
       { t: 'Give Tobias Ironhand the dagger you forged', short: 'Give Tobias the dagger', deliver: { id: 'dagger', mat: 'iron', n: 1, fresh: true, own: 'ED1' }, at: () => gqNpc(GQD.ED1) }],
@@ -4770,7 +4779,7 @@ function gqClaim(id) {
   for (const p of d.reward.pins || []) addPin(p);
   if (d.reward.ledger) P.cx.ledger = true;
   if (P.cx.track === id) P.cx.track = null;
-  log(`Quest complete: ${d.n}. +${d.reward.gold} gold${(d.reward.items || []).map(i => ' and ' + (i.n || (/^[aeiou]/i.test(SF.ITEMS[i.id].n) ? 'an ' : 'a ') + SF.ITEMS[i.id].n.toLowerCase())).join('')}.`, '#7ee08a'); snd('quest.complete'); payPending(id, true); save(); renderPanel(true);
+  log(`Quest complete: ${d.n}. +${d.reward.gold} gold${(d.reward.items || []).map(i => ' and ' + (i.n || (/s$/.test(SF.ITEMS[i.id].n) ? 'new ' : /^[aeiou]/i.test(SF.ITEMS[i.id].n) ? 'an ' : 'a ') + SF.ITEMS[i.id].n.toLowerCase())).join('')}.`, '#7ee08a'); snd('quest.complete'); payPending(id, true); save(); renderPanel(true);
 }
 /* what a quest hands over on Accept: Hale's practice sword for a recruit with no melee weapon, Tobias's bars, straps and (when you have none) tongs.
    All of it goes in or none of it does, so a full pack never half-starts a quest. */

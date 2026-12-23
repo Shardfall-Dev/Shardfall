@@ -3748,10 +3748,13 @@ export class World {
     if (r === 'armed') { a.ghArmed = this.now; this.sink(a, 'combat', { k: 'gh', ph: 'armed', t: a.nid, msg: GH.LINES.armed }); return GH.LINES.armed; }
     this.greenhandOver(a, 'renounced', GH.LINES.renounced); return GH.LINES.renounced;
   }
+  /* the sealed pockets of the map as boxes: the dungeon levels (resources.json) and the upper floors' sea (src/storeys.js STOREY_SEA) */
+  private sealed(): number[][] { return [...(this.res ? this.res.pockets : []).map(p => [p[0], p[1], p[0] + p[2], p[1] + p[2]]), [2100, 12, 2600, 120]]; }
   /* a Greenhand's ghost is carried to the nearest shrine (game.js nearestRes), where it may be restored */
   private greenhandGhost(a: Actor) {
     const t = this.terrain; if (!t || !t.shrines.length) return;
-    let best = t.shrines[0], bd = Infinity; for (const sh of t.shrines) { const d = Math.hypot(sh.x + .5 - a.s.x, sh.y + .5 - a.s.y); if (d < bd) { bd = d; best = sh; } }
+    const o = COL.surface(t.world.stairs, this.sealed(), a.s.x, a.s.y);   // from a dungeon or an upper floor, by the way in: the pockets lie far off in the sea
+    let best = t.shrines[0], bd = Infinity; for (const sh of t.shrines) { const d = Math.hypot(sh.x + .5 - o.x, sh.y + .5 - o.y); if (d < bd) { bd = d; best = sh; } }
     const q = COL.nearestStand(t.world, best.x + .5, best.y + 1.7, 12) || { x: best.x + .5, y: best.y + 1.7 };
     a.s.x = q.x; a.s.y = q.y; a.inputs = []; a.changed = true; this.place(a);
     this.sink(a, 'combat', { k: 'gh', ph: 'death', t: a.nid });
@@ -4170,7 +4173,9 @@ export class World {
     const shrines = this.terrain.shrines.map(s => ({ id: s.id, x: s.x + .5, y: s.y + .5 }));
     if (at === 'shrine') {
       const near = shrines.some(s => Math.hypot(s.x - a.s.x, s.y - a.s.y) <= COMBAT.shrineReach);
-      if (!near) return 'Walk to a shrine to be restored.';
+      const healer = near ? null : [...this.keepers.values()].find(k => k.realmId === a.realmId && k.post.role === 'healer' && Math.hypot(k.s.x - a.s.x, k.s.y - a.s.y) <= COMBAT.shrineReach);   // or beside a healer (game.js nearestRes)
+      if (!near && !healer) return 'Walk to a shrine or a healer to be restored.';
+      if (healer && this.notoOf(a) === 'murderer') return `${healer.post.name.split(',')[0]} will not raise a murderer. Walk to a shrine.`;   // PVP_LAW.md: townsfolk will not deal with one
     } else {
       if (this.now - a.ghostAt < COMBAT.ghostReturn) return 'Wait a moment before returning.';
       const s = shrines.find(z => z.id === a.bound) || shrines[0]; if (!s) return 'No shrine.';

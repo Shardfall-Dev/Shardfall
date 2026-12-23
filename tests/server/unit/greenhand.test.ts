@@ -107,6 +107,16 @@ test('death: a Greenhand keeps every belonging (no body) and its ghost is carrie
   (r.w as any).die(v, 'a hound'); assert.equal([...(r.w as any).remains.values()].filter((x: any) => x.owner === 'Vet').length, 1, 'full loot for everyone else');
 });
 
+test('death in a dungeon or on an upper floor: the ghost goes to the shrine nearest the way in, not to one near the pocket on the map', () => {
+  const near = (x: number, y: number) => T.shrines.reduce((b, s) => Math.hypot(s.x - x, s.y - y) < Math.hypot(b.x - x, b.y - y) ? s : b);
+  const boxes = [...RES.pockets.map(p => [p[0], p[1], p[0] + p[2], p[1] + p[2]]), [2100, 12, 2600, 120]];
+  const inBox = (x: number, y: number) => boxes.some(b => x >= b[0] && x < b[2] && y >= b[1] && y < b[3]);
+  for (const s of T.world.stairs) { const o = COL.surface(T.world.stairs, boxes, s[0] + .5, s[1] + .5); assert.ok(!inBox(o.x, o.y), 'every stair leads out'); assert.equal(!!o.stair, inBox(s[0], s[1])); }
+  const way = T.world.stairs.find(s => !inBox(s[0], s[1]) && inBox(s[2], s[3]) && RES.pockets.some(p => p[3] === 'bell1' && s[2] >= p[0] && s[2] < p[0] + p[2] && s[3] >= p[1] && s[3] < p[1] + p[2]))!;
+  const { w, a } = scene(); a.s.x = way[2]; a.s.y = way[3]; (w as any).place(a); (w as any).die(a, 'a drowned skeleton');
+  const want = near(way[0], way[1]); assert.ok(Math.hypot(want.x + .5 - a.s.x, want.y + .5 - a.s.y) <= 2.5, 'by the Sunken Bell’s own shrine: Abeerdoom');
+});
+
 test('loot: nobody else may loot a Greenhand\'s kill; a Greenhand waits two minutes for another\'s', () => {
   const { w, a, o } = scene(); const W = w as any;
   const v = join(w, 'Vet', o.x + 1.5, o.y + .5, GH.veteran()); w.step();
