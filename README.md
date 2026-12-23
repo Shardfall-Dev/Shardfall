@@ -4,6 +4,12 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Random camps in the wilds (off by default)
+
+- With `WILD_CAMPS=on` the server puts up to four temporary camps in the mid and far wilds: brigands, orcs, lizardmen, ratmen, ogres, or friendly travellers who tell of a camp they saw. They stay 45 to 90 minutes, can be cleared, and leave cold ashes and a fallen tent.
+- Members are creatures the wilds already hold, so there is no extra creature, loot or gold. Camps survive a restart (`wild_camps` row). Design and numbers: `docs/design/RANDOM_CAMPS.md`.
+- Fixed: human foes online (road bandits, footpads, smugglers) were drawn as a name and a shadow only; they are now dressed as in the offline game.
+
 ## vNEXT — Ground piles cost the server little at 200 players
 
 - **Tick cost, 2026-12-19:** since piles lie an hour (#758) a busy square holds hundreds, and staging's 200-player tick grew (interest 3.9 → 6.6 ms, send 4.2 → 5.5 ms). Every viewer read every pile near it every tick, and a walker at the edge of a square of piles was told each of them again and again.

@@ -38,10 +38,10 @@ export const CFG = {
   trace: 1200, rest: 7200,                        // how long the trace lies, and how long no camp comes near that ground
   apart: 220, clear: 90,                          // between two camps (or resting ground); from any character when founded
   town: 230, named: 90, post: 24,                 // from a town's shrine; from a named camp or an altar; from any other creature's post
-  half: 5, core: 2, rough: .25, step: 5,          // the footprint (11 × 11 tiles), its clear middle, how much of the rest may be taken, the grid the sites are looked for on
+  half: 5, core: 2, rough: .15, step: 5,          // the footprint (11 × 11 tiles), its clear middle, how much of the rest may be taken, the grid the sites are looked for on
   lend: 520,                                      // how far off its creatures may come from
   show: 56, hide: 72,                             // who is told of a camp's props, and when they are told to forget them
-  roam: 5, here: 14,                                       // how far round its post a member roams; this near the fire it has arrived
+  roam: 2.5, here: 14,                                       // how far round its post a member roams; this near the fire it has arrived
   travellers: .25, hear: 14, talk: 24, tell: 700, // the travellers' share; who hears them, how often they speak, how far off a camp they tell of
 };
 
