@@ -34,7 +34,8 @@ def run(b, width, height):
   pg = b.new_page(viewport={'width': width, 'height': height}, is_mobile=touch, has_touch=touch); errs = []
   pg.set_default_timeout(15000)
   pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append('console: ' + m.text) if m.type == 'error' else None)
-  pg.goto('file://' + f); pg.wait_for_timeout(400); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_timeout(400)
+  pg.goto('file://' + f); pg.wait_for_timeout(400); pg.evaluate("localStorage.clear(); localStorage.setItem('shardfall.hearthwake', 'off')"); pg.reload();   # from 18 December to 6 January the feast's own greeting can land over the refusal read below
+  pg.wait_for_timeout(400)
   pg.evaluate("o => __CC.quick(o)", {'name': 'Astrid', 'template': 'warrior'}); pg.wait_for_function('window.__SF && !!__SF.P')
   J = lambda js, a=None: pg.evaluate(js, a) if a is not None else pg.evaluate(js)
   J("() => { for (const m of __SF.ents) if (m.kind === 'mon') m.pacified = 1e12; }"); J(HELP)

@@ -47,6 +47,10 @@ Found by playing eight new characters on a local online realm (PL-09-01), fixed 
 - **Tick cost, 2026-12-19:** since piles lie an hour (#758) a busy square holds hundreds, and staging's 200-player tick grew (interest 3.9 → 6.6 ms, send 4.2 → 5.5 ms). Every viewer read every pile near it every tick, and a walker at the edge of a square of piles was told each of them again and again.
 - Each cell's still bodies (piles and corpses, not ships) are kept in its snapshot until one is dropped or taken away; a viewer re-reads them only when that set changes or it has walked far enough to change what it sees of them. The enters and leaves are exactly the ones the plain scan made (new cases in `tests/server/unit/crowd.test.ts`).
 - A pile or corpse now leaves your view 8 m past the view radius instead of 4 (`STILL_MARGIN`, never past the scanned square). In the 1800-pile bench: pile enter/leave messages 35 → 10 a tick, interest about 2.6 → 2.3 ms (local box).
+## vNEXT — A building atlas that fails to load is loaded again
+
+- Discord report 2026-12-19 (Android Brave): the West Bank in Abeerdoom showed its roof but no walls. The wall pieces were all there; the small `abgrey` art atlas they draw from was not usable on that phone, and `envDraw` skips a sprite whose atlas is missing without a word. The reproduction (not the cause) is in `/mnt/project-files/bug-missing-wall/`: the bank's wall pieces removed by hand give the player's screenshot exactly.
+- Every environment atlas (`ENV_ATLAS`, `src/game.js`) is now decoded before it counts as loaded, and one that fails is loaded again up to three times. If it still fails the game goes on and says so once in the console (`ENVI_FAIL`). The cause on that phone is not proven; this is the self-heal, not a confirmed fix.
 ## vNEXT — Cheaper socket sends on a busy server
 
 - **Busy-realm send pacing** (`SEND_PACE` in `server/src/realtime/gateway.ts`, owner 2026-12-19: movement 10 times a second when 100+ are on): with 100 or more connections, a connection whose queue holds nothing but `state` (movement, its own place) is written every second tick (half the players on even ticks, half on odd), and its two states go as **one**: the newer tick and self, and the newest row of every body that moved in either tick. Anything else (a hit, a word, an enter or leave) goes out that tick with the state before it, and replies still go at once. No body's last place is lost, nothing is reordered, seq has no gap. Staging showed that only writing two states in one socket write cut writes by 44 % and saved nothing (the bytes are the cost), hence the merge. Local 200 bots, gameplay, 180 s runs off/on: send 2.55 / 2.51 → 1.55 / 1.74 ms, out 2.6 → 2.2 MB/s, states −33 %. Below 100 players nothing changes. `/api/metrics` realtime `paceHeld` / `paceMerged` count the held writes and merged states.
@@ -72,6 +76,11 @@ Found by playing eight new characters on a local online realm (PL-09-01), fixed 
 The tillerman is no longer a code-drawn figure: `shipCrew` (`src/ships.js`) makes him a pseudo-NPC with the wardrobe's `sailor` look and draws him through `drawNpc3D` like townsfolk, at the helm and facing the way the bow points, in all four facings, offline and online (same draw).
 
 The royal packet at the Abeerdoom pier and the Vespar and Moonglen boats were still the old plank-and-stick stand-in (`boat` in `src/anniabreen.js`), so a harbour showed a tiny sail next to a player's Ludo caravel. They now draw the same hull and rig as the player ships (`shipDrawMoored` in `src/ships.js`): the caravel at Abeerdoom, the sloop elsewhere. Ship images are now decoded at game load, and a ship whose art is still decoding is skipped for a frame instead of drawn as the plank stand-in (the hull polygons remain only for builds without `SHIP_ART`). Player ships (offline and online) already used the art on `main`; checked with a caravel placed at the Abeerdoom quay.
+
+## vNEXT — A broken body in a saved world no longer takes a good one's items with it
+
+- When the world is restored, a body or pile whose own id was already used is dropped. Its items were still counted as seen, so the same items on a good row after it were dropped too. They are now free for that row (`unpackGround`, `server/src/world/ground.ts`).
+- Tests: `tests/server/unit/ground.test.ts`.
 
 ## vNEXT — Rare-coloured animals, pet deeds and pet quality grades
 

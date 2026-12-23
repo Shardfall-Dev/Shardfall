@@ -159,7 +159,11 @@ export function unpackGround(world: World, realmId: string, data: any, savedAt: 
     if (row.k === 'p' && !items.length) { drop('empty pile'); continue; }
     const r = world.putRemains(realmId, { id: row.id, name: row.n, items, x: row.x, y: row.y, sect: Number.isInteger(row.s) && row.s >= 0 && row.s < 8 ? row.s : 0, life: left,
       mon: row.k === 'c' ? row.m : null, owner: row.k === 'b' ? row.o : null, ownerName: row.k === 'b' && str(row.on, 64) ? row.on : null, pile: row.k === 'p', pk, killer: str(row.by, 64) ? row.by : null, fig: row.k === 'b' ? cleanFig(row.fg) : undefined, chest: row.k === 'h' ? row.ch : undefined, ship: ship || undefined });
-    if (!r) { drop('id used twice'); continue; }
+    if (!r) {
+      // Only this row's new IDs entered items. A rejected holder must leave them available to later rows.
+      for (const it of items) seen.delete(it.sid);
+      drop('id used twice'); continue;
+    }
     if (row.k === 'c' && row.sk === 1) r.carved = true;   // MP-05-04b: carved once, also through a restart
     out.restored++; out.items += items.length;
   }
