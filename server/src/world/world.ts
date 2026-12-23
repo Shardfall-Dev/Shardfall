@@ -171,6 +171,7 @@ export interface Actor {
   pick?: PickTask | null;
   /* MP-05-03b: the hotbar the page last sent (hotbar { slots }); written with the position save, given back in the welcome */
   hotbar?: ({ k: string; id: string; ref?: string } | null)[];
+  locks?: { str: string; dex: string; int: string };   // the attribute locks the player last set (hotbar { locks })
   /* MP-08h-02: when war mode last ended (houses are placed in peace), and how many houses the account owns in other realms (read at
      the hello; undefined until then, and placing waits for it) */
   peaceAt?: number; houseAway?: number; houseAwayAt?: number; houseIn?: string;   // houseAwayAt: MP-08h-06, world time of the last read of the account's houses elsewhere   // houseIn: MP-08h-04, the house whose lock downs this character was last shown (standing on its floor)
@@ -5727,8 +5728,9 @@ export class World {
   }
   /* MP-05-03b: hotbar { slots } (protocol-checked): the page's hotbar, kept on the actor and written with the next position save.
      An item or a spell the game does not know becomes an empty slot; an action is the page's own (its abilities), kept as named. */
-  setHotbar(characterId: string, slots: ({ k: string; id: string; ref?: string } | null)[]): string | null {
+  setHotbar(characterId: string, slots: ({ k: string; id: string; ref?: string } | null)[], locks?: { str: string; dex: string; int: string }): string | null {
     const a = this.actors.get(characterId); if (!a) return 'Not in the world.';
+    if (locks) { a.locks = { str: locks.str, dex: locks.dex, int: locks.int }; if (a.ch) a.ch.statLocks = { ...a.locks }; }   // read by every skill use (SF.SK, ctx.locks)
     const SF = this.SF, own = (id: string) => !!SF && Object.hasOwn(SF.ITEMS, id), uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
     const known = (s: { k: string; id: string; ref?: string }) => !SF || (s.k === 'item' ? own(s.id) : s.k === 'eq' ? own(s.id) && !!SF.ITEMS[s.id].slot && typeof s.ref === 'string' && uuid.test(s.ref) : s.k === 'spell' ? !!((SF.SPELL && SF.SPELL[s.id]) || (SF.MAGERY && SF.MAGERY.SPELL && SF.MAGERY.SPELL[SF.MAGERY.translate(String(s.id))])) : true);
     /* controls C7: { k: 'eq', id, ref } is a shortcut to one item (ref, its item id). Kept as written and never acted on here: a press is an

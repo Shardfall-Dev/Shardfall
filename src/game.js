@@ -4476,7 +4476,7 @@ const GQD = {
     say: '“A raw fish is half a meal. Stand beside any cooking fire, such as a kitchen hearth, an inn fire or your own campfire, open crafting, pick Cooking and cook the fish. Cooked food heals a little and sells for more. Here are two fish from the morning’s catch, and kindling in case you want a fire of your own outside the walls. Cook one for me.”',
     grant: [{ id: 'fish', qty: 2 }, { id: 'kindling', qty: 2 }],
     steps: [
-      { t: 'Cook a fish at a fire (the Castle Kitchens hearth, or a campfire of your own outside the walls; stand beside it, open crafting, Cooking, Cooked fish)', short: 'Cook a fish at the castle hearth', need: 1, ev: e => e.type === 'make' && e.out === 'cookedfish' ? e.qty : 0, at: () => abHearth() || gqNpc(GQD.CK1) }],   // the Fish Hall has no fire: show the way to the Castle Kitchens hearth
+      { t: 'Cook a fish at a fire (the Castle Kitchens hearth, or a campfire of your own outside the walls; stand beside it, open crafting, Cooking, Grilled perch)', short: 'Cook a fish at the castle hearth', need: 1, ev: e => e.type === 'make' && e.out === 'cookedfish' ? e.qty : 0, at: () => abHearth() || gqNpc(GQD.CK1) }],   // the Fish Hall has no fire: show the way to the Castle Kitchens hearth
     reward: { gold: 10 }, done: '“Hot and good. Eat it when you are hurt, or sell it. Stews and pies come with practice.”',
     next: 'More starter errands open in a later build.' },
   NT1: { id: 'NT1', guild: 'abbank', npc: 'banker', town: 'abeerdoom', giver: 'Aldous Penwright', after: 'BK1', skill: 'itemidentification', min: 0, plain: true, n: 'A Note for the Road',

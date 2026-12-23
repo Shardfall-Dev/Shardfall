@@ -186,7 +186,7 @@ export class Characters {
      that this process still owns the realm and throws FencedError, writing nothing, if it does not; the batch is one realm's
      characters and only characters of that realm are written. fence null: no living world runs, so no realm is claimed (the
      alpha lobby and the tests that run without creatures); the gateway passes one whenever a living world runs. */
-  async savePositions(list: { id: string; x: number; y: number; sect: number; town: string; stam: number; hotbar?: unknown[]; pets?: unknown[]; ignores?: unknown[]; law?: { flag: number; counts: number[] }; greenhand?: { s: number; end: string | null }; combat?: { hp: number; mana: number; ghost: boolean; skills: any; str: number; dex: number; int: number; quests?: unknown } }[], fence: Fence | null) {
+  async savePositions(list: { id: string; x: number; y: number; sect: number; town: string; stam: number; hotbar?: unknown[]; locks?: { str: string; dex: string; int: string }; pets?: unknown[]; ignores?: unknown[]; law?: { flag: number; counts: number[] }; greenhand?: { s: number; end: string | null }; combat?: { hp: number; mana: number; ghost: boolean; skills: any; str: number; dex: number; int: number; quests?: unknown } }[], fence: Fence | null) {
     if (!list.length) return 0;
     return writeTx(this.db, async c => {
       if (fence) await assertOwner(c, fence);
@@ -206,6 +206,11 @@ export class Characters {
       if (hb.length) {   // MP-05-03b: the hotbar the page last sent (one statement for the batch)
         await c.query(`update game.characters c set hotbar = v.hotbar from (select unnest($1::uuid[]) as id, unnest($2::jsonb[]) as hotbar) v
           where c.id = v.id and c.deleted_at is null and ($3::text is null or c.realm_id = $3)`, [hb.map(a => a.id), hb.map(a => JSON.stringify(a.hotbar)), realm]);
+      }
+      const lk = list.filter(a => a.locks);
+      if (lk.length) {   // the attribute locks (one statement for the batch)
+        await c.query(`update game.characters c set stat_locks = v.locks from (select unnest($1::uuid[]) as id, unnest($2::jsonb[]) as locks) v
+          where c.id = v.id and c.deleted_at is null and ($3::text is null or c.realm_id = $3)`, [lk.map(a => a.id), lk.map(a => JSON.stringify(a.locks)), realm]);
       }
       const ig = list.filter(a => Array.isArray(a.ignores));
       if (ig.length) {   // MP-08a: the ignore list (one statement for the batch)
