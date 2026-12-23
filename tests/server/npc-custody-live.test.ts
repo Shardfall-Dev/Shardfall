@@ -97,7 +97,7 @@ test('on: he dies before the take is written, and walks back for his body: both 
   const m = mottOf(s); m.fr.dead = null; m.f.s.x = b.s.x; m.f.s.y = b.s.y;
   const got = W(s).advReclaim(REALM, m, b.id); assert.ok(got.length && !got.some((i: any) => i.sid === sid), 'his own kit comes back the old way');
   await at(s, sid, MOTT); assert.equal(b.cont.items.length, 0);
-  const ops = (await s.db.query(`select op, gold::int as gold, category from game.econ_journal where items @> $1::jsonb and op like 'npc_%' order by op desc`, [JSON.stringify([{ sid }])])).rows;
+  const ops = (await s.db.query(`select op, gold::int as gold, category from game.econ_log where items @> $1::jsonb and op like 'npc_%' order by op desc`, [JSON.stringify([{ sid }])])).rows;
   assert.deepEqual(ops, ['npc_take', 'npc_take', 'npc_drop'].map(op => ({ op, gold: 0, category: null }))); crash(s); w.close();
 });
 
@@ -119,7 +119,7 @@ test('on: failed writes move nothing and are tried again; a lost answer is asked
   await s.app.living!.save(); assert.deepEqual(await places(s, sid), [b.id], 'a world save writes nothing over it');
   deaf = false; C.move = move; await until('answered', () => !queued(s)); assert.equal((s.app.gateway as any).npcUnsure.size, 0);
   await s.app.living!.save(); assert.deepEqual(await places(s, sid), [b.id]);
-  assert.equal((await s.db.query(`select count(*)::int as n from game.econ_journal where items @> $1::jsonb and op like 'npc_%'`, [JSON.stringify([{ sid }])])).rows[0].n, 4, 'one receipt a move'); crash(s); w.close();
+  assert.equal((await s.db.query(`select count(*)::int as n from game.econ_log where items @> $1::jsonb and op like 'npc_%'`, [JSON.stringify([{ sid }])])).rows[0].n, 4, 'one receipt a move'); crash(s); w.close();
 });
 
 test('off: nothing is asked of the database; what was held while it was on still falls with him', async () => {

@@ -36,7 +36,7 @@ const yes: Permit = () => ({ ok: true, crime: false });
 const stored = async (key: string) => (await db.query('select version, data from game.world_state where realm_id = $1 and key = $2', [REALM, key])).rows[0];
 const ground = async (): Promise<GroundRow[]> => (await stored('ground')).data.rows;
 const bodyRow = async (rid: string) => (await ground()).find(r => r.id === rid)!;
-const receipts = async (op: string) => (await db.query('select op, category, gold::int as gold, moves, items, detail from game.econ_journal where tx_id = $1', [op])).rows;
+const receipts = async (op: string) => (await db.query('select op, category, gold::int as gold, moves, items, detail from game.econ_log where tx_id = $1', [op])).rows;
 /* every place in the database that holds this item */
 async function places(sid: string) {
   const out: string[] = [];

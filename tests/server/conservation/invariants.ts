@@ -78,8 +78,8 @@ export async function check(db: Q, realm: string, o: { defs: string[]; goodsAtSt
   }
   for (const x of [...items, ...ground]) if (!(Number(x.qty) > 0)) v.push({ check: 'place', detail: { sid: x.sid, def: x.def, qty: Number(x.qty) } });
   /* 1b. kept: what an NPC ever took or dropped as itself still exists, unless it decayed (goods the bots do not trade in) */
-  const moved = (await db.query(`select distinct it->>'sid' as sid from game.econ_journal j, jsonb_array_elements(j.items) it where j.realm_id = $1 and j.op in ('npc_take', 'npc_drop')
-    except select it->>'sid' from game.econ_journal j, jsonb_array_elements(j.items) it where j.realm_id = $1 and j.op = 'decay'`, [realm])).rows;
+  const moved = (await db.query(`select distinct it->>'sid' as sid from game.econ_log j, jsonb_array_elements(j.items) it where j.realm_id = $1 and j.op in ('npc_take', 'npc_drop')
+    except select it->>'sid' from game.econ_log j, jsonb_array_elements(j.items) it where j.realm_id = $1 and j.op = 'decay'`, [realm])).rows;
   const lostNpc = moved.filter(x => !inItems.has(x.sid) && !seen.has(x.sid)); if (lostNpc.length) v.push({ check: 'place', detail: { nowhere: lostNpc.length, of: moved.length, sample: lostNpc.slice(0, 10) } });
   /* 2. gold */
   const a = await auditSupply(db as any, realm);
