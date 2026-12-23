@@ -73,7 +73,7 @@ function dunfGround(g, lv, camX, camY, vw, vh) {
 }
 /* the wall pieces as strips 16 px wide: each is as deep as the bit of wall behind it, so it covers the wall and never a body before it */
 const DUNF_STRIP = 16;
-function dunfStrip(g, p) { const s = ENV_SPR[p.id], im = ENVI[s[0]]; if (im) g.drawImage(im, s[1] + p.o, s[2], p.w, s[4], p.X + p.o, p.Y, p.w, s[4]); }
+function dunfStrip(g, p) { const s = ENV_SPR[p.id], im = envIm(s[0]); if (im) g.drawImage(im, s[1] + p.o, s[2], p.w, s[4], p.X + p.o, p.Y, p.w, s[4]); }
 function dunfVis(vis, lv, camX, camY, vw, vh) {
   const D = DUNF.lv[lv]; if (!D) return;
   for (const q of D.wall) {

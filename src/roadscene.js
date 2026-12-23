@@ -15,7 +15,7 @@ const roadOk = (x, y) => Number.isFinite(x) && Number.isFinite(y) && x >= 0 && y
 const roadDry = (x, y) => { const t = tAt(Math.floor(x), Math.floor(y)); return t !== T.WA && t !== T.SH; };   // water keeps no prints: a trail breaks off at a ford and goes on beyond it
 /* a 2 m stretch of painted ground: the picture runs toward +x, and a turn on the ground is a skew on the screen */
 function roadPaint(g, p) {
-  const s = ENV_SPR[p.paint], im = s && ENVI[s[0]]; if (!im) return; const c = Math.cos(p.a), n = Math.sin(p.a), e = HW / HH;
+  const s = ENV_SPR[p.paint], im = s && envIm(s[0]); if (!im) return; const c = Math.cos(p.a), n = Math.sin(p.a), e = HW / HH;
   g.save(); if (p.faint) g.globalAlpha = .5; g.transform(c, n / e, -n * e, c, SX(p.x, p.y), SY(p.x, p.y)); g.drawImage(im, s[1], s[2], s[3], s[4], -s[5], -s[6], s[3], s[4]); g.restore();
 }
 /* one boot print, drawn: sole and heel, turned the way it points on the turned map */

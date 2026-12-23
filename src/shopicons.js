@@ -119,7 +119,7 @@ document.addEventListener('pointermove', ev => {
    beside its door, in every town, so a smith looks the same in Mynoc and Moonglen. Placed after the towns are built and decorated;
    props only (no tiles, no collision, no dice), so nothing else moves. Hovering a sign with a mouse or tapping it names the shop. */
 const SIGN = { W: 64, H: 108, ARM: 40, list: [], img: {} };   // board drawn 64 world px wide (a person is about 80 tall), its bracket 108 px up the wall
-function signImg(k) { let im = SIGN.img[k]; if (!im && typeof SHOPSIGN_ART !== 'undefined' && SHOPSIGN_ART[k]) { im = SIGN.img[k] = new Image(); im.src = SHOPSIGN_ART[k][0]; } return im && im.complete && im.naturalWidth ? im : null; }
+function signImg(k) { let im = SIGN.img[k]; if (!im && typeof SHOPSIGN_ART !== 'undefined' && SHOPSIGN_ART[k]) { im = SIGN.img[k] = SF_ART.img(SHOPSIGN_ART[k][0]); } return im && im.complete && im.naturalWidth ? im : null; }
 function genShopSigns() {
   SIGN.list.length = 0;
   for (const B of KBUILD) {

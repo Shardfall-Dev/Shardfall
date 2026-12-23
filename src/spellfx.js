@@ -60,7 +60,7 @@ const VFX = (() => {
 
   /* ----- painted flipbooks (src/vfx-art.js, tools/art-pipeline/make_vfx.py): tones recoloured with the spell's palette, drawn over the code effects ----- */
   const ART = typeof VFXART !== 'undefined' ? VFXART : {}, IMG = {}, TINT = new Map();
-  for (const k in ART) { IMG[k] = new Image(); IMG[k].src = ART[k].src; }
+  SF_ART.whenQuiet(() => { for (const k in ART) IMG[k] = SF_ART.img(ART[k].src, { low: true }); });
   function sheet(name, pal) {
     const im = IMG[name]; if (!im || !im.complete || !im.naturalWidth) return null; const k = name + pal[1]; let c = TINT.get(k); if (c) return c;
     c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0);
@@ -84,7 +84,7 @@ const VFX = (() => {
   let pxOff = /[?&]fx=old\b/.test(typeof location !== 'undefined' ? location.search : ''), pxQ = Object.keys(PXS).filter(k => !PXS[k].lazy), pxTick = 0;
   const less = () => typeof SETTINGS !== 'undefined' && SETTINGS.fx === 'reduced';
   function pxLoad() {   // one sheet every few frames, decoded off the main thread
-    if (pxOff || !pxQ.length || pxTick++ % 6) return; const k = pxQ.shift(), im = new Image(); im.src = PXS[k].src;
+    if (pxOff || !pxQ.length || pxTick++ % 6 || !SF_ART.st.quiet) return; const k = pxQ.shift(), im = SF_ART.img(PXS[k].src, { low: true });
     const ok = () => { PXI[k] = im; }; if (im.decode) im.decode().then(ok, () => { im.onload = ok; if (im.complete && im.naturalWidth) ok(); }); else im.onload = ok;
   }
   const pxWant = {};
