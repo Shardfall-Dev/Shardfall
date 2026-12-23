@@ -16,6 +16,7 @@ export function registerAccountRoutes(app: FastifyInstance, cfg: Config, db: Db,
 
   /* public: what this server offers (the client decides which buttons to show) */
   app.get('/api/config', async () => ({ online: true, protocol: P.PROTOCOL_VERSION, providers: await providerStatus(cfg, sessions), serverAuthoritative: false, onlineOnly: cfg.onlineOnly, notice,
+    beta: await sessions.beta.public(),   // closed beta: the sign-up form asks for the code; open: false when no more accounts can be made
     captcha: cfg.captcha ? { provider: 'turnstile', siteKey: cfg.captcha.siteKey } : null }));   // anticheat audit 2026-12-18: the browser draws the Turnstile widget when set
 
   app.get('/api/session', async (req, reply) => {
@@ -67,7 +68,7 @@ export function registerAccountRoutes(app: FastifyInstance, cfg: Config, db: Db,
   /* export: everything the game stores about this account (online data only; offline browser saves are not on the server) */
   app.get('/api/account/export', { preHandler: guards.requireSession() }, async (req, reply) => {
     const id = req.sess!.account_id;
-    const account = (await db.query('select id, display_name, status, character_slots, created_at, updated_at, guide_since from game.accounts where id = $1', [id])).rows[0];
+    const account = (await db.query('select id, display_name, status, character_slots, created_at, updated_at, guide_since, beta_accepted_at from game.accounts where id = $1', [id])).rows[0];
     const characters = (await db.query('select * from game.characters where account_id = $1 order by created_at', [id])).rows;
     const items = (await db.query('select i.* from game.items i join game.characters c on c.id = i.character_id where c.account_id = $1 order by i.character_id, i.container, i.position', [id])).rows;
     const events = (await db.query('select kind, detail, created_at from game.audit_events where account_id = $1 order by created_at desc limit 500', [id])).rows;

@@ -397,3 +397,9 @@ carries it until it dies, and then it lies on its body (`docs/server/NPC_CUSTODY
 plan for missing features still waits for the owner's word. On their look he said "Wait for ludo": the model comes from Ludo from 28
 December, at most 15 credits, and Blender on his PC does the movements. Wild dragons stay switched off (`DRAGONS`) until the real art is
 in. Rules, numbers and what is left: `docs/design/DRAGONS.md`.
+
+## Closed beta with one shared code (owner, 2026-12-23)
+
+"And create account with code", "Like I send one same code to everyone." The closed beta on the test realm takes new accounts only with one
+code, the same for everyone; 16 or older; characters are wiped before launch. The code is a server secret and never goes into the
+repository, an issue or a pull request. `docs/server/BETA_CODE.md`.

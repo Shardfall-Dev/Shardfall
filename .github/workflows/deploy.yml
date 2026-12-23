@@ -19,6 +19,11 @@ on:
         type: boolean
         default: false
 
+      settings_only:
+        description: Only apply changed secrets and variables (for example the beta code). Restarts the realm's current version, no build
+        type: boolean
+        default: false
+
 permissions:
   contents: read
 
@@ -89,6 +94,8 @@ jobs:
           CF_ORIGIN_SECRET: ${{ secrets.CF_ORIGIN_SECRET }}
           METRICS_TOKEN: ${{ secrets.METRICS_TOKEN }}   # optional repository secret; realm-watch.yml reads it too
           ALLOWED_ORIGINS: ${{ vars.ALLOWED_ORIGINS }}
+          BETA_CODE: ${{ secrets.BETA_CODE }}   # closed beta: the shared sign-up code (docs/server/BETA_CODE.md)
+          BETA_MAX_ACCOUNTS: ${{ vars.BETA_MAX_ACCOUNTS }}
           GM_PASSWORD_HASH: ${{ secrets.GM_PASSWORD_HASH }}
           GM_ACCOUNT_IDS: ${{ secrets.GM_ACCOUNT_IDS }}
           GM_ROLES: ${{ secrets.GM_ROLES }}
@@ -102,4 +109,6 @@ jobs:
           FLY_APP: ${{ vars.FLY_APP }}                  # environment variable, optional: overrides `app` in fly.<target>.toml
           SMOKE_URL: ${{ vars.SMOKE_URL }}              # environment variable, optional: the realm's https address once DNS points at it (default <app>.fly.dev)
           CF_ORIGIN_SECRET: ${{ secrets.CF_ORIGIN_SECRET }}   # lets the smoke test open the game page past the origin lock
-        run: server/deploy/deploy.sh deploy "${{ inputs.target }}"
+          BETA_CODE: ${{ secrets.BETA_CODE }}   # the smoke test checks that the realm asks for it
+          BETA_MAX_ACCOUNTS: ${{ vars.BETA_MAX_ACCOUNTS }}
+        run: server/deploy/deploy.sh "${{ inputs.settings_only && 'settings' || 'deploy' }}" "${{ inputs.target }}"
