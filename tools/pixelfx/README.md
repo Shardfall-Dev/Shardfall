@@ -7,7 +7,7 @@ It needs Node and Python with Pillow. `--preview DIR` also writes each sheet as 
   its core and the effects named in `sheets/`. MIT License, Copyright (c) 2026 Patch, Copyright (c) 2026 Hugo Duprez. `vendor/LICENSE` and
   `vendor/NOTICE.md` must stay, and so must the credit in the game's Options window.
 - `own/`: effects of our own written against the same painter. `own/magic.js` holds several, one per export (`./own/magic.js#seal`), painted in
-  greys: the game tints them with a spell's four colours (`tint: true`, `pal` in `VFX.px`).
+  greys: the game tints them with a spell's four colours (`tint: true`, `pal` in `VFX.px`). `own/spells.js` holds the three spell missiles (grey, nose along +x on the origin) and the two great fires.
 - `sheets/`: the tables (effect, palette, stretch of time, frame rate). `combat.mjs` makes `src/pixelfx-art.js`; `bake.mjs --set world` reads
   `world.mjs` and makes `src/pixelfx-art-world.js`. `lazy: true` leaves a rare sheet undecoded until it is first asked for.
 - `bake.mjs` draws the frames, `pack.py` cuts each sheet to 256 colours.
