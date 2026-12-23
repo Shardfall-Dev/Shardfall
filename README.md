@@ -4,6 +4,13 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — The wilds: new ground, plants and banks
+
+- **Ground that changes with the country:** forest floor under trees, dark mud and puddles in the fens, scree by rocks and cliffs, dry grass in open country, rippled sand, and farm fields with furrows and standing flax.
+- **Things growing on it:** grass tufts, flowers in drifts, ferns, nettles, fallen sticks, stones and shells. Low and quiet, and always drawn under creatures and dropped items.
+- **Banks:** grass and mud now meet water in an earth bank with stones and reeds.
+- Drawing only. CC0 textures and models from Poly Haven; no Ludo credits. `docs/art/ENVKIT_WILDS_V1.md`.
+
 ## vNEXT — Better weather
 
 Rain fills puddles and darkens the ground, lamps reflect in it at night, snow settles, fog drifts and stays thin around you,

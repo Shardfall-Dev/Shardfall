@@ -1,0 +1,522 @@
+{
+ "atlases": {
+  "wild": "assets/art/envkit/wild-v1/atlas_wild.png"
+ },
+ "colliders": {},
+ "contract": "ENV_SPR [atlas, sx, sy, w, h, pivotX, pivotY]; pivot = the game point (tile corner or prop foot) in sprite pixels",
+ "kinds": {
+  "wd_dande_1": "ground",
+  "wd_dande_2": "ground",
+  "wd_dande_3": "ground",
+  "wd_dande_4": "ground",
+  "wd_dry_1": "ground",
+  "wd_dry_2": "ground",
+  "wd_dry_3": "ground",
+  "wd_fern_1": "ground",
+  "wd_fern_2": "ground",
+  "wd_fern_3": "ground",
+  "wd_fern_4": "ground",
+  "wd_flax_1": "ground",
+  "wd_flax_2": "ground",
+  "wd_flax_3": "ground",
+  "wd_flax_4": "ground",
+  "wd_nettle_1": "ground",
+  "wd_nettle_2": "ground",
+  "wd_nettle_3": "ground",
+  "wd_puddle_1": "ground",
+  "wd_puddle_2": "ground",
+  "wd_puddle_3": "ground",
+  "wd_puddle_4": "ground",
+  "wd_reed_1": "ground",
+  "wd_reed_2": "ground",
+  "wd_reed_3": "ground",
+  "wd_shell_1": "ground",
+  "wd_stick_1": "ground",
+  "wd_stick_2": "ground",
+  "wd_stone_1": "ground",
+  "wd_stone_2": "ground",
+  "wd_stone_3": "ground",
+  "wd_stone_4": "ground",
+  "wd_tall_1": "ground",
+  "wd_tall_2": "ground",
+  "wd_tuft_1": "ground",
+  "wd_tuft_2": "ground",
+  "wd_tuft_3": "ground",
+  "wd_weed_1": "ground",
+  "wd_weed_2": "ground",
+  "wd_weed_3": "ground",
+  "wd_weed_4": "ground",
+  "wd_weed_5": "ground",
+  "wd_white_1": "ground",
+  "wd_white_2": "ground",
+  "wd_white_3": "ground",
+  "wd_white_4": "ground",
+  "wd_white_5": "ground",
+  "wd_yellow_1": "ground",
+  "wd_yellow_2": "ground",
+  "wd_yellow_3": "ground",
+  "wd_yellow_4": "ground"
+ },
+ "kit": "wild-v1",
+ "sprites": {
+  "wd_dande_1": [
+   "wild",
+   331,
+   2,
+   26,
+   18,
+   13,
+   13
+  ],
+  "wd_dande_2": [
+   "wild",
+   569,
+   2,
+   24,
+   15,
+   12,
+   10
+  ],
+  "wd_dande_3": [
+   "wild",
+   826,
+   2,
+   17,
+   12,
+   8,
+   8
+  ],
+  "wd_dande_4": [
+   "wild",
+   34,
+   29,
+   17,
+   8,
+   7,
+   5
+  ],
+  "wd_dry_1": [
+   "wild",
+   845,
+   2,
+   10,
+   12,
+   3,
+   10
+  ],
+  "wd_dry_2": [
+   "wild",
+   857,
+   2,
+   17,
+   12,
+   9,
+   9
+  ],
+  "wd_dry_3": [
+   "wild",
+   225,
+   2,
+   22,
+   20,
+   8,
+   18
+  ],
+  "wd_fern_1": [
+   "wild",
+   876,
+   2,
+   19,
+   12,
+   11,
+   8
+  ],
+  "wd_fern_2": [
+   "wild",
+   110,
+   2,
+   34,
+   23,
+   22,
+   17
+  ],
+  "wd_fern_3": [
+   "wild",
+   359,
+   2,
+   34,
+   17,
+   14,
+   13
+  ],
+  "wd_fern_4": [
+   "wild",
+   967,
+   2,
+   22,
+   10,
+   8,
+   8
+  ],
+  "wd_flax_1": [
+   "wild",
+   190,
+   2,
+   33,
+   21,
+   16,
+   14
+  ],
+  "wd_flax_2": [
+   "wild",
+   48,
+   2,
+   26,
+   24,
+   11,
+   18
+  ],
+  "wd_flax_3": [
+   "wild",
+   249,
+   2,
+   24,
+   20,
+   9,
+   15
+  ],
+  "wd_flax_4": [
+   "wild",
+   76,
+   2,
+   32,
+   24,
+   15,
+   19
+  ],
+  "wd_nettle_1": [
+   "wild",
+   745,
+   2,
+   13,
+   14,
+   5,
+   12
+  ],
+  "wd_nettle_2": [
+   "wild",
+   897,
+   2,
+   11,
+   12,
+   4,
+   10
+  ],
+  "wd_nettle_3": [
+   "wild",
+   1001,
+   2,
+   10,
+   9,
+   3,
+   6
+  ],
+  "wd_puddle_1": [
+   "wild",
+   275,
+   2,
+   32,
+   20,
+   17,
+   9
+  ],
+  "wd_puddle_2": [
+   "wild",
+   431,
+   2,
+   32,
+   16,
+   17,
+   8
+  ],
+  "wd_puddle_3": [
+   "wild",
+   465,
+   2,
+   31,
+   16,
+   14,
+   7
+  ],
+  "wd_puddle_4": [
+   "wild",
+   498,
+   2,
+   28,
+   16,
+   14,
+   6
+  ],
+  "wd_reed_1": [
+   "wild",
+   309,
+   2,
+   20,
+   19,
+   4,
+   16
+  ],
+  "wd_reed_2": [
+   "wild",
+   595,
+   2,
+   15,
+   15,
+   8,
+   12
+  ],
+  "wd_reed_3": [
+   "wild",
+   2,
+   2,
+   22,
+   25,
+   10,
+   23
+  ],
+  "wd_shell_1": [
+   "wild",
+   102,
+   29,
+   5,
+   3,
+   2,
+   2
+  ],
+  "wd_stick_1": [
+   "wild",
+   991,
+   2,
+   8,
+   10,
+   4,
+   6
+  ],
+  "wd_stick_2": [
+   "wild",
+   86,
+   29,
+   14,
+   4,
+   7,
+   3
+  ],
+  "wd_stone_1": [
+   "wild",
+   72,
+   29,
+   12,
+   7,
+   5,
+   4
+  ],
+  "wd_stone_2": [
+   "wild",
+   910,
+   2,
+   21,
+   12,
+   9,
+   10
+  ],
+  "wd_stone_3": [
+   "wild",
+   2,
+   29,
+   14,
+   9,
+   5,
+   6
+  ],
+  "wd_stone_4": [
+   "wild",
+   53,
+   29,
+   17,
+   8,
+   8,
+   5
+  ],
+  "wd_tall_1": [
+   "wild",
+   612,
+   2,
+   14,
+   15,
+   6,
+   12
+  ],
+  "wd_tall_2": [
+   "wild",
+   26,
+   2,
+   20,
+   25,
+   7,
+   22
+  ],
+  "wd_tuft_1": [
+   "wild",
+   628,
+   2,
+   13,
+   15,
+   5,
+   13
+  ],
+  "wd_tuft_2": [
+   "wild",
+   528,
+   2,
+   18,
+   16,
+   9,
+   12
+  ],
+  "wd_tuft_3": [
+   "wild",
+   167,
+   2,
+   21,
+   22,
+   7,
+   19
+  ],
+  "wd_weed_1": [
+   "wild",
+   395,
+   2,
+   20,
+   17,
+   8,
+   15
+  ],
+  "wd_weed_2": [
+   "wild",
+   776,
+   2,
+   23,
+   13,
+   10,
+   9
+  ],
+  "wd_weed_3": [
+   "wild",
+   643,
+   2,
+   24,
+   15,
+   12,
+   12
+  ],
+  "wd_weed_4": [
+   "wild",
+   801,
+   2,
+   23,
+   13,
+   10,
+   11
+  ],
+  "wd_weed_5": [
+   "wild",
+   933,
+   2,
+   18,
+   12,
+   6,
+   9
+  ],
+  "wd_white_1": [
+   "wild",
+   146,
+   2,
+   19,
+   23,
+   10,
+   19
+  ],
+  "wd_white_2": [
+   "wild",
+   417,
+   2,
+   12,
+   17,
+   3,
+   14
+  ],
+  "wd_white_3": [
+   "wild",
+   669,
+   2,
+   15,
+   15,
+   4,
+   12
+  ],
+  "wd_white_4": [
+   "wild",
+   760,
+   2,
+   14,
+   14,
+   4,
+   11
+  ],
+  "wd_white_5": [
+   "wild",
+   953,
+   2,
+   12,
+   11,
+   5,
+   9
+  ],
+  "wd_yellow_1": [
+   "wild",
+   686,
+   2,
+   26,
+   15,
+   9,
+   12
+  ],
+  "wd_yellow_2": [
+   "wild",
+   714,
+   2,
+   29,
+   15,
+   13,
+   12
+  ],
+  "wd_yellow_3": [
+   "wild",
+   548,
+   2,
+   19,
+   16,
+   9,
+   12
+  ],
+  "wd_yellow_4": [
+   "wild",
+   18,
+   29,
+   14,
+   9,
+   6,
+   7
+  ]
+ }
+}

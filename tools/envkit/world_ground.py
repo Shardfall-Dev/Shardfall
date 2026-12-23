@@ -23,7 +23,7 @@ rgb, pnoise, speck, lerp = KG.rgb, KG.pnoise, KG.speck, KG.lerp
 
 # mean colours: close to the Saltmarsh ground so towns, kits and the world sit together
 TARGET = {'meadow': (72, 98, 52), 'forest': (58, 70, 44), 'marsh': (66, 72, 50), 'dirt': (104, 82, 60), 'road': (124, 118, 106),
-          'sand': (178, 158, 116), 'shallow': (54, 92, 92), 'deep': (30, 70, 96), 'rock': (104, 98, 90), 'cave': (70, 64, 58), 'flag': (108, 103, 94)}   # flag: the stone floor inside buildings (kitFloorId, src/envkit.js)
+          'sand': (178, 158, 116), 'shallow': (54, 92, 92), 'deep': (30, 70, 96), 'rock': (104, 98, 90), 'cave': (70, 64, 58), 'flag': (108, 103, 94), 'field': (100, 76, 54), 'heath': (90, 94, 50)}   # flag: the stone floor inside buildings (kitFloorId, src/envkit.js)
 MATS = list(TARGET)
 
 def big(seed, scale, n): return pnoise(seed, scale, n)
