@@ -4,7 +4,7 @@
 app = "shardfall-realm"
 primary_region = "fra"          # Frankfurt; keep the Supabase project in the same region (eu-central-1)
 kill_signal = "SIGTERM"
-kill_timeout = "30s"            # the server saves everyone, then the world, and exits within 10 s; give it room
+kill_timeout = "30s"            # the server saves everyone, then the world; it force-exits after SHUTDOWN_GRACE_SECONDS (25 s), so keep this above it
 
 # no [build] section: deploy.sh passes `--dockerfile server/Dockerfile` and the repository root as the build context
 

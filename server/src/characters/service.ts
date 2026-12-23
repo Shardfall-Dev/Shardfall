@@ -10,6 +10,7 @@ import { assertOwner, type Fence } from '../world/store';
 import { Ledger, insertEntries, recentRequests, type Entry } from '../world/ledger';
 import { quarantined } from '../world/integrity';
 import GH = require('../../../shared/greenhand');   // the Greenhand standing (docs/design/GREENHAND.md)
+import { dbJson } from '../db/json';
 
 export const CHAR_COLUMNS = `id, realm_id, name, body, appearance, str, dex, int, stat_locks, skills, skill_pool, template, starting_town, bound_shrine, ghost,
   hp, stam, mana, position, hotbar, pets, quests, ignores, law, work_orders, rules_version, state_version, created_at, updated_at, last_played_at, deleted_at, purge_after`;
@@ -80,13 +81,13 @@ export class Characters {
         const ins = await c.query(`insert into game.characters (account_id, realm_id, name, name_key, body, appearance, str, dex, int, stat_locks, skills, template, starting_town, bound_shrine,
             hp, stam, mana, position, hotbar, rules_version, creation_key)
           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21) returning id`,
-          [accountId, realmId, built.name, built.nameKey, built.body, JSON.stringify(built.appearance), built.str, built.dex, built.int, JSON.stringify(built.statLocks), JSON.stringify(built.skills),
-            built.template, built.startingTown, built.boundShrine, built.hp, built.stam, built.mana, JSON.stringify(built.position), JSON.stringify(built.hotbar), JSON.stringify(built.rulesVersion), creationKey]);
+          [accountId, realmId, built.name, built.nameKey, built.body, dbJson(built.appearance), built.str, built.dex, built.int, dbJson(built.statLocks), dbJson(built.skills),
+            built.template, built.startingTown, built.boundShrine, built.hp, built.stam, built.mana, dbJson(built.position), dbJson(built.hotbar), dbJson(built.rulesVersion), creationKey]);
         const id = ins.rows[0].id;
         for (const it of built.items) {
           const bad = this.rules.checkStoredItem({ item_def: it.item_def, qty: it.qty, container: it.container, slot: it.slot, props: it.props });
           if (bad) throw new Error(`starter item ${it.item_def} failed its check: ${bad}`);
-          await c.query('insert into game.items (character_id, container, slot, position, item_def, qty, props) values ($1,$2,$3,$4,$5,$6,$7)', [id, it.container, it.slot, it.position, it.item_def, it.qty, JSON.stringify(it.props)]);
+          await c.query('insert into game.items (character_id, container, slot, position, item_def, qty, props) values ($1,$2,$3,$4,$5,$6,$7)', [id, it.container, it.slot, it.position, it.item_def, it.qty, dbJson(it.props)]);
         }
         /* MP-02-04: the starter purse is a source, recorded with the character it is given to */
         const purse = built.items.filter((it: any) => it.item_def === 'gold').reduce((g: number, it: any) => g + (it.qty | 0), 0);
@@ -196,26 +197,26 @@ export class Characters {
         await c.query(`update game.characters c set hp = v.hp, mana = v.mana, ghost = v.ghost, skills = v.skills, str = v.str, dex = v.dex, int = v.int, updated_at = now()
           from (select unnest($1::uuid[]) as id, unnest($2::int[]) as hp, unnest($3::int[]) as mana, unnest($4::boolean[]) as ghost, unnest($5::jsonb[]) as skills,
             unnest($6::smallint[]) as str, unnest($7::smallint[]) as dex, unnest($8::smallint[]) as int) v where c.id = v.id and c.deleted_at is null and ($9::text is null or c.realm_id = $9)`,
-          [fought.map(a => a.id), fought.map(a => Math.max(0, a.combat!.hp)), fought.map(a => Math.max(0, a.combat!.mana)), fought.map(a => a.combat!.ghost), fought.map(a => JSON.stringify(a.combat!.skills)),
+          [fought.map(a => a.id), fought.map(a => Math.max(0, a.combat!.hp)), fought.map(a => Math.max(0, a.combat!.mana)), fought.map(a => a.combat!.ghost), fought.map(a => dbJson(a.combat!.skills)),
             fought.map(a => a.combat!.str), fought.map(a => a.combat!.dex), fought.map(a => a.combat!.int), realm]);
         const qs = fought.filter(a => a.combat!.quests && typeof a.combat!.quests === 'object');
         if (qs.length) await c.query(`update game.characters c set quests = v.quests from (select unnest($1::uuid[]) as id, unnest($2::jsonb[]) as quests) v
-          where c.id = v.id and c.deleted_at is null and ($3::text is null or c.realm_id = $3)`, [qs.map(a => a.id), qs.map(a => JSON.stringify(a.combat!.quests)), realm]);   // MP-05-10: a practice kill's count
+          where c.id = v.id and c.deleted_at is null and ($3::text is null or c.realm_id = $3)`, [qs.map(a => a.id), qs.map(a => dbJson(a.combat!.quests)), realm]);   // MP-05-10: a practice kill's count
       }
       const hb = list.filter(a => Array.isArray(a.hotbar));
       if (hb.length) {   // MP-05-03b: the hotbar the page last sent (one statement for the batch)
         await c.query(`update game.characters c set hotbar = v.hotbar from (select unnest($1::uuid[]) as id, unnest($2::jsonb[]) as hotbar) v
-          where c.id = v.id and c.deleted_at is null and ($3::text is null or c.realm_id = $3)`, [hb.map(a => a.id), hb.map(a => JSON.stringify(a.hotbar)), realm]);
+          where c.id = v.id and c.deleted_at is null and ($3::text is null or c.realm_id = $3)`, [hb.map(a => a.id), hb.map(a => dbJson(a.hotbar)), realm]);
       }
       const ig = list.filter(a => Array.isArray(a.ignores));
       if (ig.length) {   // MP-08a: the ignore list (one statement for the batch)
         await c.query(`update game.characters c set ignores = v.ignores from (select unnest($1::uuid[]) as id, unnest($2::jsonb[]) as ignores) v
-          where c.id = v.id and c.deleted_at is null and ($3::text is null or c.realm_id = $3)`, [ig.map(a => a.id), ig.map(a => JSON.stringify(a.ignores)), realm]);
+          where c.id = v.id and c.deleted_at is null and ($3::text is null or c.realm_id = $3)`, [ig.map(a => a.id), ig.map(a => dbJson(a.ignores)), realm]);
       }
       const lw = list.filter(a => a.law && typeof a.law === 'object');
       if (lw.length) {   // the PvP law (docs/design/PVP_LAW.md): the criminal flag and murder counts, as seconds (one statement for the batch)
         await c.query(`update game.characters c set law = v.law from (select unnest($1::uuid[]) as id, unnest($2::jsonb[]) as law) v
-          where c.id = v.id and c.deleted_at is null and ($3::text is null or c.realm_id = $3)`, [lw.map(a => a.id), lw.map(a => JSON.stringify(a.law)), realm]);
+          where c.id = v.id and c.deleted_at is null and ($3::text is null or c.realm_id = $3)`, [lw.map(a => a.id), lw.map(a => dbJson(a.law)), realm]);
       }
       const gh = list.filter(a => a.greenhand && typeof a.greenhand === 'object');
       if (gh.length) {   // the account's Greenhand standing: seconds only ever grow, and an end is never undone
@@ -227,11 +228,11 @@ export class Characters {
       const pt = list.filter(a => Array.isArray(a.pets));
       if (pt.length) {   // MP-05-07: the character's pets (server/src/world/pets.ts PetRow), with its position
         await c.query(`update game.characters c set pets = v.pets from (select unnest($1::uuid[]) as id, unnest($2::jsonb[]) as pets) v
-          where c.id = v.id and c.deleted_at is null and ($3::text is null or c.realm_id = $3)`, [pt.map(a => a.id), pt.map(a => JSON.stringify(a.pets)), realm]);
+          where c.id = v.id and c.deleted_at is null and ($3::text is null or c.realm_id = $3)`, [pt.map(a => a.id), pt.map(a => dbJson(a.pets)), realm]);
       }
       const r = await c.query(`update game.characters c set position = v.position, stam = v.stam, updated_at = now(), state_version = c.state_version + 1
         from (select unnest($1::uuid[]) as id, unnest($2::jsonb[]) as position, unnest($3::int[]) as stam) v where c.id = v.id and c.deleted_at is null and ($4::text is null or c.realm_id = $4)`,
-        [list.map(a => a.id), list.map(a => JSON.stringify({ map: 'anniabreen', town: a.town, x: Math.round(a.x * 1000) / 1000, y: Math.round(a.y * 1000) / 1000, sect: a.sect })), list.map(a => Math.max(0, Math.round(a.stam))), realm]);
+        [list.map(a => a.id), list.map(a => dbJson({ map: 'anniabreen', town: a.town, x: Math.round(a.x * 1000) / 1000, y: Math.round(a.y * 1000) / 1000, sect: a.sect })), list.map(a => Math.max(0, Math.round(a.stam))), realm]);
       return r.rowCount || 0;
     });
   }
@@ -253,13 +254,12 @@ export class Characters {
       await this.writeProgress(c, characterId, progress);
       await insertEntries(c, journal);   // MP-02-04: the economy rows of what this write holds, committed with it or not at all
       if (record) await record(c);
-      await this.writeItems(c, characterId, rows);
+      await this.replaceInventories(c, [{ id: characterId, rows }]);
     });
   }
   /* MP-06-02: a completed trade (and, until it commits, every later write of either trader): both characters' items, progress
-     and the journal rows of both in ONE transaction, so the database never holds one side of a trade without the other. An
-     item that changed hands moves to its new holder by its id (the first character's rows are written first, then the
-     second's: an id the second gave away is already the first's and is not deleted with the second's old rows). */
+     and the journal rows of both in ONE transaction, so the database never holds one side of a trade without the other. Both
+     old inventories must be removed before either replacement is inserted, regardless of trade direction. */
   async saveTrade(sides: { id: string; rows: ItemRow[]; progress: Progress | undefined }[], fence: Fence | null, also?: (c: Tx) => Promise<void>, journal: Entry[] = []) {
     if (sides.length !== 2 || sides[0].id === sides[1].id) throw new Error('a trade write is two different characters');
     await writeTx(this.db, async c => {
@@ -268,7 +268,7 @@ export class Characters {
       if (also) { if (!fence) throw new Error('a ground write needs the realm epoch'); await also(c); }
       for (const x of sides) await this.writeProgress(c, x.id, x.progress);
       await insertEntries(c, journal);
-      for (const x of sides) await this.writeItems(c, x.id, x.rows);
+      await this.replaceInventories(c, sides);
     });
   }
   /* PL-05-02: a murder count reported while the killer is out of the world: one count, zero seconds old, added to its law row
@@ -298,21 +298,28 @@ export class Characters {
   }
   private async writeProgress(c: Tx, characterId: string, progress: Progress | undefined) {
     if (progress) await c.query(`update game.characters set hp = $2, mana = $3, ghost = $4, skills = $5::jsonb, str = $6, dex = $7, int = $8, updated_at = now() where id = $1 and deleted_at is null`,
-      [characterId, Math.max(0, progress.hp), Math.max(0, progress.mana), progress.ghost, JSON.stringify(progress.skills), progress.str, progress.dex, progress.int]);
-    if (progress && progress.quests && typeof progress.quests === 'object') await c.query('update game.characters set quests = $2::jsonb where id = $1 and deleted_at is null', [characterId, JSON.stringify(progress.quests)]);   // MP-05-10: accepted / claimed with the items it gave and took
-    if (progress && Array.isArray(progress.pets)) await c.query('update game.characters set pets = $2::jsonb where id = $1 and deleted_at is null', [characterId, JSON.stringify(progress.pets)]);   // UOR-5a: a pet stabled or claimed with the fee it cost
-    if (progress && progress.wo && typeof progress.wo === 'object' && !Array.isArray(progress.wo)) await c.query('update game.characters set work_orders = $2::jsonb where id = $1 and deleted_at is null', [characterId, JSON.stringify(progress.wo)]);   // QA-013: the hour an order was taken, with the order
-    if (progress && progress.law && typeof progress.law === 'object') await c.query('update game.characters set law = $2::jsonb where id = $1 and deleted_at is null', [characterId, JSON.stringify(progress.law)]);   // MP-07-01: a crime or a murder count with the death, the take or the theft that brought it
+      [characterId, Math.max(0, progress.hp), Math.max(0, progress.mana), progress.ghost, dbJson(progress.skills), progress.str, progress.dex, progress.int]);
+    if (progress && progress.quests && typeof progress.quests === 'object') await c.query('update game.characters set quests = $2::jsonb where id = $1 and deleted_at is null', [characterId, dbJson(progress.quests)]);   // MP-05-10: accepted / claimed with the items it gave and took
+    if (progress && Array.isArray(progress.pets)) await c.query('update game.characters set pets = $2::jsonb where id = $1 and deleted_at is null', [characterId, dbJson(progress.pets)]);   // UOR-5a: a pet stabled or claimed with the fee it cost
+    if (progress && progress.wo && typeof progress.wo === 'object' && !Array.isArray(progress.wo)) await c.query('update game.characters set work_orders = $2::jsonb where id = $1 and deleted_at is null', [characterId, dbJson(progress.wo)]);   // QA-013: the hour an order was taken, with the order
+    if (progress && progress.law && typeof progress.law === 'object') await c.query('update game.characters set law = $2::jsonb where id = $1 and deleted_at is null', [characterId, dbJson(progress.law)]);   // MP-07-01: a crime or a murder count with the death, the take or the theft that brought it
   }
-  private async writeItems(c: Tx, characterId: string, rows: ItemRow[]) {
-    await c.query('delete from game.items where character_id = $1', [characterId]);
+  /* liveRows already locked these characters. Only their UUIDs may change hands. A UUID still held
+     elsewhere or repeated in the new snapshots must abort the whole write, including its journal. */
+  private async replaceInventories(c: Tx, sides: { id: string; rows: ItemRow[] }[]) {
+    await c.query('delete from game.items where character_id = any($1::uuid[])', [sides.map(x => x.id)]);
+    try { for (const x of sides) await this.insertItems(c, x.id, x.rows); }
+    catch (e) {   // the gateway logs the message on every retry: a name to alert on (docs/server/RUNBOOKS.md §2)
+      if (isUniqueViolation(e, 'items_pkey')) (e as Error).message = `item custody conflict: the save of ${sides.map(x => x.id).join(', ')} is refused, an item in it is held elsewhere or listed twice (${(e as { detail?: string }).detail || 'no detail'})`;
+      throw e;
+    }
+  }
+  private async insertItems(c: Tx, characterId: string, rows: ItemRow[]) {
     if (!rows.length) return;
     await c.query(`insert into game.items (id, character_id, container, slot, position, item_def, qty, props)
       select v.id, $1, v.container, v.slot, v.position, v.item_def, v.qty, v.props from unnest($2::uuid[], $3::text[], $4::text[], $5::smallint[], $6::text[], $7::int[], $8::jsonb[])
-        as v(id, container, slot, position, item_def, qty, props)
-      on conflict (id) do update set character_id = excluded.character_id, container = excluded.container, slot = excluded.slot, position = excluded.position,
-        item_def = excluded.item_def, qty = excluded.qty, props = excluded.props, state_version = game.items.state_version + 1, updated_at = now()`,
-      [characterId, rows.map(r => r.id), rows.map(r => r.container), rows.map(r => r.slot), rows.map(r => Math.min(32767, r.position)), rows.map(r => r.item_def), rows.map(r => r.qty), rows.map(r => JSON.stringify(r.props))]);
+        as v(id, container, slot, position, item_def, qty, props)`,
+      [characterId, rows.map(r => r.id), rows.map(r => r.container), rows.map(r => r.slot), rows.map(r => Math.min(32767, r.position)), rows.map(r => r.item_def), rows.map(r => r.qty), rows.map(r => dbJson(r.props))]);
   }
   /* MP-09-02: a character that is not in play, read for a GM compensation (any account's; the GM routes check the role).
      null when it does not exist or is deleted. Read inside the gateway's save queue, so no write of it is in flight. */

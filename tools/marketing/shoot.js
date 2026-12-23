@@ -12,7 +12,8 @@
 const fs = require('fs'), path = require('path');
 const { Cap, PRESETS, ROOT } = require('../trailer/lib/capture');
 PRESETS.land = { w: 800, h: 450, dsf: 2.4, out: '1920x1080' };
-PRESETS.vert = { w: 450, h: 800, dsf: 2.4, out: '1080x1920' };
+// a tall take is filmed natively in portrait at the shape of the platform safe rectangle (compose.py SAFE, 810x1250 of the 1080x1920 frame): the phone layout, every HUD panel inside the window
+PRESETS.vert = { w: 450, h: 694, dsf: 1.8, out: '810x1250' };
 const a = process.argv.slice(2), arg = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : (a[i + 1] && !a[i + 1].startsWith('--') ? a[i + 1] : true); };
 const epFile = a.find(x => x.endsWith('.json')); if (!epFile) { console.error('usage: shoot.js episode.json [--work DIR]'); process.exit(2); }
 const ep = JSON.parse(fs.readFileSync(epFile, 'utf8'));
@@ -54,11 +55,26 @@ async function take(s, aspect) {
     for (const m of s.spawn || []) { const r = await c.spawn(m.type, m.dx, m.dy, m); await c.eval(id => window.__sp.push(id), r && r.id); }
     if (s.war) await c.war(true);
     if (s.arm !== undefined) await c.eval(i => { const S = __SF, m = S.ents.find(e => e.id === window.__sp[i]); return m ? S.armOn(m) : false; }, s.arm);
+    if (s.pieces) await c.eval(v => { window.__HOUSE_PIECES = v; }, s.pieces);   // furniture list for the house stage file: [id, dx, dy, turns]
+    if (s.postFile) { const r = await c.eval(fs.readFileSync(path.join(ROOT, 'tools/site/capture/stage', s.postFile), 'utf8')); if (!r || r.error) throw new Error(s.id + ' staging: ' + JSON.stringify(r)); }   // e.g. "house.js": raise a furnished player house through the game's own housing code
     for (const e of s.post || []) await c.eval(e);
     if (s.after) await c.settle(s.after, 20);   // virtual frames after post (as in shots.json), then post2
     for (const e of s.post2 || []) await c.eval(e);
     if (s.hud) await c.eval(() => { const st = document.createElement('style'); st.textContent = '#log{display:none !important} #gph{display:none !important}'; document.head.appendChild(st); });
     await c.hud(!!s.hud);
+    if (s.hud && aspect === 'vert' && !a.includes('--no-edgecheck') && !s.allowCut) {   // safe-zone check: a HUD panel cut by the window edge would be cut in the video too
+      const cut = await c.eval(() => { const vw = innerWidth, vh = innerHeight, out = [];
+        for (const e of document.querySelectorAll('body *')) {
+          if (e.tagName === 'CANVAS' || e.tagName === 'STYLE' || e.tagName === 'SCRIPT') continue;
+          const cs = getComputedStyle(e); if (cs.position !== 'fixed' && cs.position !== 'absolute') continue;
+          if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0) continue;
+          const r = e.getBoundingClientRect(); if (r.width < 24 || r.height < 24) continue;
+          if (r.width >= vw - 2 && r.height >= vh - 2) continue;                       // full-window layers
+          if (r.right <= 0 || r.bottom <= 0 || r.left >= vw || r.top >= vh) continue;  // wholly off screen: not in the video
+          if (r.left < -2 || r.top < -2 || r.right > vw + 2 || r.bottom > vh + 2) out.push((e.id ? '#' + e.id : e.tagName.toLowerCase() + '.' + String(e.className).split(' ')[0]) + ' ' + [r.left, r.top, r.right, r.bottom].map(Math.round).join(','));
+        } return out; });
+      if (cut && cut.length) { console.error(s.id + ': HUD panels cut by the portrait window edge (' + c.pr.w + 'x' + c.pr.h + '): ' + cut.slice(0, 8).join('; ') + '  (set "allowCut": true on the shot only if that is meant, or --no-edgecheck)'); process.exitCode = 3; throw new Error('safe-zone check failed'); }
+    }
     await c.eval('__TR.audio.length = 0; __TR.t0 = __TR.vt');
     const dir = path.join(work, aspect, s.id); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
     const beats = (s.beats || []).slice().sort((x, y) => x.at - y.at), fps = c.fps, n = Math.round((s.seconds || 5) * fps);

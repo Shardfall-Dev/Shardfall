@@ -165,7 +165,7 @@ test('BW-08b an enemy springs it: a saw hurts the one who stepped on it; gas poi
   at(e, p); for (let i = 0; i < 4 && BB.traps.length; i++) w.step();
   assert.equal(BB.traps.length, 0, 'spent'); assert.ok(e.hp < hp0 && hp0 - e.hp >= 20 && hp0 - e.hp <= 35, 'a saw: 20 to 35 (' + (hp0 - e.hp) + ')');
   assert.ok(of(out, e, 'banner').some(x => /You set off a saw trap/.test(x.msg || ''))); assert.ok(of(out, k, 'banner').some(x => /A saw trap of your side was sprung/.test(x.msg || '')));
-  assert.equal(journal(w, 'banner.trapSprung').length, 1);
+  assert.equal(journal(w, 'banner.trap_sprung').length, 1);
   /* gas in the stronghold: every enemy within 2 m is poisoned */
   at(k, { x: o.x + 6, y: o.y }); assert.equal(cmd(w, k, { op: 'trap', kind: 'gas' }), null); w.bannerWritten(k.characterId, true); at(k, o);
   const f = enemy(env, 'Fen', { x: o.x + 7.5, y: o.y });
@@ -187,7 +187,7 @@ test('BW-08b seeing and disarming: its side always sees it; an enemy only by Det
   e.ch.skills.detectinghidden.v = 1000; (w as any).trapsTell('realm', true);
   assert.ok(lists(e).some(l => l.some((t: any) => t.id === tid && !t.mine)), 'Detecting Hidden 100 sees it within 4 m');
   (w as any).crng = () => 0; assert.equal(cmd(w, e, { op: 'disarm', trap: tid }), null);
-  assert.equal(BB.traps.length, 0); assert.equal(journal(w, 'banner.trapDisarmed').length, 1);
+  assert.equal(BB.traps.length, 0); assert.equal(journal(w, 'banner.trap_disarmed').length, 1);
   /* a failed attempt sets it off on him */
   at(k, p); assert.equal(cmd(w, k, { op: 'trap', kind: 'spike' }), null); at(k, { x: p.x + 1, y: p.y });
   const hp0 = e.hp; (w as any).crng = () => .99; assert.equal(cmd(w, e, { op: 'disarm', trap: BB.traps[0].id }), null);
@@ -195,7 +195,7 @@ test('BW-08b seeing and disarming: its side always sees it; an enemy only by Det
   /* the setter (or the commander) takes his own up; another member may not */
   at(k, p); assert.equal(cmd(w, k, { op: 'trap', kind: 'spike' }), null); at(m, { x: p.x + 1, y: p.y }); at(k, { x: p.x - 1, y: p.y });
   assert.match(cmd(w, m, { op: 'disarm', trap: BB.traps[0].id })!, /Only the one who set it/);
-  assert.equal(cmd(w, k, { op: 'disarm', trap: BB.traps[0].id }), null); assert.equal(BB.traps.length, 0); assert.equal(journal(w, 'banner.trapGone').length, 1);
+  assert.equal(cmd(w, k, { op: 'disarm', trap: BB.traps[0].id }), null); assert.equal(BB.traps.length, 0); assert.equal(journal(w, 'banner.trap_gone').length, 1);
 });
 
 test('BW-08b the saved row, version 4: traps come back; malformed ones are dropped; the living system takes 1 to 4', () => {
@@ -256,5 +256,5 @@ test('BW-07 areas and flasks reach hired guards only from their side\'s sworn en
   for (const h of hs) (w as any).guardHurt(pa, h, f.dmg, { k: 'hit', why: 'flask' });
   assert.equal(g.hp, hp0 - 30);
   g.hp = 1; for (const h of (w as any).sideGuardsNear(pa, g.s.x, g.s.y, 1)) (w as any).guardHurt(pa, h, 5, { k: 'hit', why: 'flask' });
-  assert.ok(!guards().includes(g), 'he falls'); assert.equal(BB.towns.get('mynoc')!.guards, 1); assert.equal(journal(w, 'banner.guardSlain').length, 1);
+  assert.ok(!guards().includes(g), 'he falls'); assert.equal(BB.towns.get('mynoc')!.guards, 1); assert.equal(journal(w, 'banner.guard_slain').length, 1);
 });

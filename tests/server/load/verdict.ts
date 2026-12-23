@@ -59,6 +59,17 @@ export function workload(samples: Sample[]) {
 
 export const pct = (a: number[], p: number) => { if (!a.length) return 0; const s = a.slice().sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
 const fin = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
+/* a window's ms a tick for each world system (GET /api/metrics tick.systems totals at both ends); a system first seen inside the window
+   counts from 0; command timings (names with ':') are left out as before */
+export function systemsOver(s0: Sample, s1: Sample, ticks: number): Record<string, number> {
+  const a: any = (s0 && s0.m.tick.systems) || {}, b: any = s1.m.tick.systems || {}, out: Record<string, number> = {};
+  for (const [k, v] of Object.entries<any>(b)) {
+    if (k.includes(':') || !fin(v && v.totalMs)) continue;
+    const ms = ticks > 0 ? (v.totalMs - (a[k] && fin(a[k].totalMs) ? a[k].totalMs : 0)) / ticks : 0;
+    out[k] = +Math.max(0, ms).toFixed(3);
+  }
+  return out;
+}
 export function tallyDelta(a: any, b: any) {
   const o: any = {}; for (const k of Object.keys(b)) { if (typeof b[k] === 'number') o[k] = b[k] - (a[k] || 0); else if (b[k] && typeof b[k] === 'object') { o[k] = {}; for (const kk of Object.keys(b[k])) { const d = b[k][kk] - ((a[k] || {})[kk] || 0); if (d) o[k][kk] = d; } } }
   return o;
@@ -103,7 +114,10 @@ export function judge(name: string, s0: Sample, s1: Sample, samples: Sample[], b
     name, bots: s1.bots, connectedAtEnd: s1.connected, steadyAtEnd: s1.steady || null, seconds: +secs.toFixed(1), ticks, ticksPerSecond: secs > 0 ? +(ticks / secs).toFixed(2) : null,
     tick: { avgMs: tickAvg, p95Ms: s1.m.tick.window.p95, p99Ms: s1.m.tick.window.p99, maxMs: s1.m.tick.window.max, worstSampleP99Ms: p99s.length ? Math.max(...p99s) : s1.m.tick.window.p99,
       worstSampleAvgMs: avgs.length ? Math.max(...avgs) : tickAvg, overruns: over, overrunShare: +(ticks > 0 ? over / ticks : 0).toFixed(4), lateness: s1.m.tick.lateness },
-    systemsMsPerTick: Object.fromEntries(Object.entries(s1.m.tick.systems || {}).filter(([k]) => !k.includes(':')).map(([k, v]: any) => [k, v.msPerTick])),
+    /* each system's ms a tick over this window (its totals at the window's end less those at its start, over the window's ticks), so they
+       sit beside tick.avgMs; before 2026-12-19 this was msPerTick, the average since the server started (login ramp and idle time in it),
+       which made a steady 200-player tick look ~20 % larger than its systems ("time outside the systems") */
+    systemsMsPerTick: systemsOver(s0, s1, ticks),
     commands: { p50Ms: s1.m.commands.window.p50, p99Ms: cmdP99, worstSampleP99Ms: cmdP99s.length ? Math.max(...cmdP99s) : cmdP99, maxMs: s1.m.commands.window.max, handled: cmdsHandled(s1) - cmdsHandled(s0), rejects: s1.m.commands.rejects },
     saveQueue: { maxDepth: save.depth, maxOldestAgeMs: save.age, completed: (s1.m.saveQueue.completed || 0) - (s0.m.saveQueue.completed || 0), failed, runP99Ms: s1.m.saveQueue.runMs && s1.m.saveQueue.runMs.p99 },
     ack,

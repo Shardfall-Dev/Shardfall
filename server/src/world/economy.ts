@@ -30,7 +30,7 @@ import HS = require('../../../shared/housing');   // MP-08h-02: the deeds' plans
 import { SHIPWRIGHT } from './ships';   // UOR-6 step 2: Bram Keelson's counter (kind 'ship'), the server's own post
 
 /* kind 'quest' (MP-05-10b): a guild officer who only gives work (the Quay's Dena and Mara, server/src/world/quests.ts) */
-export interface Post { key: string; role: string; kind: 'bank' | 'shop' | 'trainer' | 'quest' | 'ship' | 'boat' | 'vendor'; name: string; x: number; y: number; town: string | null; route?: string }   // UOR-1e: 'boat', a captain or ferry crew on route (voyages.ts)
+export interface Post { key: string; role: string; kind: 'bank' | 'shop' | 'trainer' | 'quest' | 'ship' | 'boat' | 'vendor' | 'talk'; name: string; x: number; y: number; town: string | null; route?: string }   // PL-09-01: 'talk', someone of Abeerdoom's court or crown offices who only talks   // UOR-1e: 'boat', a captain or ferry crew on route (voyages.ts)
 export interface EconomyData { world: string; posts: Post[]; shops: Record<string, string[]>; prices: Record<string, number>; trainers: Record<string, string[]>; reach: number }
 export interface Keeper { kind: 'npc'; nid: number; realmId: string; s: { x: number; y: number; sect: number }; speed: number; changed: boolean; cell: number; slot: number; post: Post }
 

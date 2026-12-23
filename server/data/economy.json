@@ -186,6 +186,33 @@
    "town": "abeerdoom"
   },
   {
+   "key": "chamberlain|Chamberlain Aldric Vane",
+   "role": "chamberlain",
+   "kind": "talk",
+   "name": "Chamberlain Aldric Vane",
+   "x": 310.2,
+   "y": 951.2,
+   "town": "abeerdoom"
+  },
+  {
+   "key": "clerk|Osric Ashby, Crown Office clerk",
+   "role": "clerk",
+   "kind": "talk",
+   "name": "Osric Ashby, Crown Office clerk",
+   "x": 400,
+   "y": 950.6,
+   "town": "abeerdoom"
+  },
+  {
+   "key": "customs|Customs-reeve Helga Marr",
+   "role": "customs",
+   "kind": "talk",
+   "name": "Customs-reeve Helga Marr",
+   "x": 395,
+   "y": 1097,
+   "town": "abeerdoom"
+  },
+  {
    "key": "ferry|Tam, ferryman",
    "role": "ferry",
    "kind": "boat",
@@ -248,6 +275,15 @@
    "name": "Ewart Yarrow, bowyer",
    "x": 425,
    "y": 895.6,
+   "town": "abeerdoom"
+  },
+  {
+   "key": "harbour|Harbourmaster Teague Dunmore",
+   "role": "harbour",
+   "kind": "talk",
+   "name": "Harbourmaster Teague Dunmore",
+   "x": 577,
+   "y": 1100.6,
    "town": "abeerdoom"
   },
   {
@@ -321,6 +357,15 @@
    "x": 2341.5,
    "y": 853.5,
    "town": "moonglen"
+  },
+  {
+   "key": "herald|Herald Wyn Colbert",
+   "role": "herald",
+   "kind": "talk",
+   "name": "Herald Wyn Colbert",
+   "x": 441.5,
+   "y": 1036.6,
+   "town": "abeerdoom"
   },
   {
    "key": "innkeeper|Bess Kettleby, publican",
@@ -401,6 +446,15 @@
    "name": "Mireille Dask, jeweller",
    "x": 426,
    "y": 1022.6,
+   "town": "abeerdoom"
+  },
+  {
+   "key": "king|Lord Scottish",
+   "role": "king",
+   "kind": "talk",
+   "name": "Lord Scottish",
+   "x": 313.5,
+   "y": 948.9,
    "town": "abeerdoom"
   },
   {
@@ -503,6 +557,15 @@
    "y": 796.6,
    "town": "vespar",
    "route": "packet"
+  },
+  {
+   "key": "priest|Mother Hildreth, Hall of Lanterns",
+   "role": "priest",
+   "kind": "talk",
+   "name": "Mother Hildreth, Hall of Lanterns",
+   "x": 567,
+   "y": 968.6,
+   "town": "abeerdoom"
   },
   {
    "key": "provisioner|Adda, supplies",

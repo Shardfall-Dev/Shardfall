@@ -188,7 +188,7 @@ Asmax's "Anniabreen Online — Marketing Masterplan" brief (project thread "Buil
   release promises. The game itself is the main marketing asset.
 - Reels (owner, 2026-12-23, `marketing/REELS_PROMPT.md`): one human story each, hook first, painted opening plus real gameplay.
   The painted openings may be animated with AI; they stay plainly painted, are never presented as gameplay, and carry the
-  platform's AI label.
+  platform's AI label. Captions and descriptions carry no web address on any platform ("Link in bio"); the end card keeps it.
 - GM tools may stage scenes, but staged footage is never presented as a real player encounter.
 - Show variety: characters, armour types, material colours, weapons, cities, forests, dungeons, boats; avoid repetitive
   footage and heavy camera effects.
@@ -365,3 +365,10 @@ ultra rare) from per-family, per-region, per-NPC and per-dungeon-depth tables. P
 ## Corpses lie down with blood (owner, 2026-12-19)
 
 Asmax: "Corpses should be bloody sprite on the ground, with blood" and "EVERY SINGLE DEAD STUFF MUST BE LYING DOWN". Every corpse is the body itself on the ground: a person (player, NPC, adventurer, human enemy) is the last frame of their own Death clip on the hero3d sheets in the look and gear they died in, a creature is the last frame of its own Death sheet, and every body lies in a pool of blood (six Blender pools, `src/blood-art.js`, `tools/art-pipeline/blender/blood_decals.py` and `pack_blood.py`). The Reduced gore option draws the same pools as dark water. Never a standing sprite or a drawn-in-code figure for a corpse. Loot, the 90 s rights and decay are unchanged. `src/corpses.js`, `tests/corpse-smoke/run.py`. Open follow-up: online person bodies carry no look in the ground row, so they lie in a plain outfit until the server sends one.
+
+## Busy-realm send pacing (owner, 2026-12-19)
+
+Decision card "Send movement updates 10 times a second instead of 20 when the realm is busy?", answered **"Yes, only above 100
+players"**. With 100 or more connections, movement-only updates go out every second tick (`SEND_PACE.busyAt` in
+`server/src/realtime/gateway.ts`); fights, speech, enters and leaves, and replies still go at once; below 100 players every tick is
+sent as before. Do not lower the threshold or pace other messages without the owner.
