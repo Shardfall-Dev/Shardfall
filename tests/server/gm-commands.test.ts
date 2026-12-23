@@ -101,3 +101,11 @@ test('commands are typed, need a fresh GM sign-in, and name only real transactio
   assert.equal((await gm.c.post('/api/gm/grant', Object.assign({}, ok, { requestId: crypto.randomUUID() }))).status, 200, 'fresh again');
   assert.ok(Client);
 });
+
+test('the panel finds a character by its name, any case, for any GM; a player cannot ask', async () => {
+  const gm = await gmAs('Finder', 'observer'), p = await player('Sought');
+  const r = await gm.c.get('/api/gm/characters?name=' + p.ch.name.toUpperCase());
+  assert.equal(r.status, 200, r.text); assert.deepEqual(r.json, { characterId: p.ch.id, name: p.ch.name });
+  assert.equal((await gm.c.get('/api/gm/characters?name=Nobodyhere')).status, 404);
+  assert.equal((await p.c.get('/api/gm/characters?name=' + p.ch.name)).status, 403);
+});

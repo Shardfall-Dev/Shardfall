@@ -120,6 +120,8 @@ same database transaction as the character's items.
 - Audit: `gm.command.requested` (the whole command) before anything runs, then `gm.command` (with the journal transaction) or
   `gm.command.refused` (with the code and reason: also a stale sign-in, a reused or in-flight request id, an unknown transaction);
   a repeat is `gm.command.replayed`.
+- `GET /api/gm/characters?name=` (any role): the character with that exact name (any case). The panel's *Give back a lost item* form
+  (admin only) uses it, then `POST /api/gm/grant`. The form takes an item by its name in the game or by its id.
 - `GET /api/gm/characters/:id/items` (any role): a character's items with their ids, the live ones when it is in play.
   `GET /api/gm/commands?characterId=&limit=` (any role): the compensations made, newest first.
 - Not yet: a second factor for admins, restoring a quarantined row as it was (grant a replacement instead), teleporting anywhere
