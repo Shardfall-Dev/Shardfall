@@ -226,6 +226,7 @@ const squareCh = (ch: any, key: string) => { const e = ch && CH_AT.get(ch); if (
 export interface CombatOpts { SF: any; seed?: number }
 /* MP-08d: the shrines' towns as the help menu names them */
 const TOWN_NAMES: Record<string, string> = { quay: 'the Quay', camp: 'the Ashfen shrine', mynoc: 'Mynoc', vespar: 'Vespar', skara: 'Brackenwold', moonglen: 'Moonglen', southwatch: 'Southwatch', abeerdoom: 'Abeerdoom' };
+const SHRINE_ISLANDS = new WeakMap<object, (Set<number> | null)[]>();
 export const COMBAT = { inCombat: 6, regenPerSec: .1, shrineReach: 2.5, ghostReturn: 12 };   // game.js inCombat, the unfed regeneration, nearestRes reach, ghostret wait
 export type Sink = (a: Actor, type: string, payload: object) => void;
 /* anything with a place in the interest grid: a character or a creature */
@@ -3830,12 +3831,20 @@ export class World {
   }
   /* the sealed pockets of the map as boxes: the dungeon levels (resources.json) and the upper floors' sea (src/storeys.js STOREY_SEA) */
   private sealed(): number[][] { return [...(this.res ? this.res.pockets : []).map(p => [p[0], p[1], p[0] + p[2], p[1] + p[2]]), [2100, 12, 2600, 120]]; }
+  /* which shrines stand on islands, worked out once for a terrain (GH.islands walks the ground) */
+  shrineIslands(): (Set<number> | null)[] {
+    const t = this.terrain; if (!t || !t.shrines.length) return []; let v = SHRINE_ISLANDS.get(t.world);
+    if (!v) SHRINE_ISLANDS.set(t.world, v = GH.islands((x, y) => COL.canStand(t.world, x, y), t.shrines.map(s => ({ x: s.x + .5, y: s.y + .5 }))));
+    return v;
+  }
   /* a Greenhand's ghost is carried to the nearest shrine (game.js nearestRes), where it may be restored */
   private greenhandGhost(a: Actor) {
     const t = this.terrain; if (!t || !t.shrines.length) return;
     const o = COL.surface(t.world.stairs, this.sealed(), a.s.x, a.s.y);   // from a dungeon or an upper floor, by the way in: the pockets lie far off in the sea
-    let best = t.shrines[0], bd = Infinity; for (const sh of t.shrines) { const d = Math.hypot(sh.x + .5 - o.x, sh.y + .5 - o.y); if (d < bd) { bd = d; best = sh; } }
-    const q = COL.nearestStand(t.world, best.x + .5, best.y + 1.7, 12) || { x: best.x + .5, y: best.y + 1.7 };
+    const spots = t.shrines.map(s => ({ x: s.x + .5, y: s.y + .5 }));
+    const reach = GH.sameLand(spots, this.shrineIslands(), o.x, o.y);   // never across water (Brackenwold and Moonglen stand on islands)
+    let best = reach[0] || spots[0], bd = Infinity; for (const sh of reach) { const d = Math.hypot(sh.x - o.x, sh.y - o.y); if (d < bd) { bd = d; best = sh; } }
+    const q = COL.nearestStand(t.world, best.x, best.y + 1.2, 12) || { x: best.x, y: best.y + 1.2 };
     a.s.x = q.x; a.s.y = q.y; a.inputs = []; a.changed = true; this.place(a);
     this.sink(a, 'combat', { k: 'gh', ph: 'death', t: a.nid });
   }

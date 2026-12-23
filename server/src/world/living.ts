@@ -77,6 +77,7 @@ export function coreSystem(world: World, realmId: string): WorldSystem {
 /* the realm's creatures: restored or filled from the spawners, settled while nobody is near, saved creature by creature */
 export function populationSystem(world: World, realmId: string, note: (what: string, extra: Record<string, unknown>) => void = () => {}): WorldSystem {
   const p = world.openRealm(realmId, false);
+  world.shrineIslands();   // walked once at start, not in the tick of the first death
   if (!p) throw new Error('the world has no creatures: nothing to keep alive');
   return { key: 'population', version: 1,
     restore(saved, away) {

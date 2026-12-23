@@ -4020,7 +4020,7 @@ CR.progression = (v, seed) => {
 /* kit(v) → the starter kit manifest for a validated creation (data only; applyKit makes the items).
    Common: plain clothes (and the cloak picked in the creator, unless 'No cloak'), journal, food, 100 gold, 10 bandages. Then one weapon or tool for each positive skill that uses one.
    No grants for zero skills, no expensive materials, no weapon the character cannot use, a shield only beside a one-handed weapon. */
-CR.STARTER = { gold: 100, bandages: 10, food: 3, arrows: 50, reagents: 10, lockpicks: 5, vials: 4 };
+CR.STARTER = { gold: 100, bandages: 10, food: 3, arrows: 50, reagents: 30, lockpicks: 5, vials: 4 };
 // weapon per fighting skill, best first; the first whose Strength requirement is met is worn
 CR.WEAPON_PREF = { swordsmanship: ['sword', 'knife'], macefighting: ['mace'], fencing: ['dagger'], archery: ['shortbow'] };
 CR.TOOL_FOR = [['mining', 'pickaxe'], ['lumberjacking', 'hatchet'], ['blacksmithy', 'tongs'], ['tinkering', 'tongs'], ['tailoring', 'sewkit'],
@@ -8166,6 +8166,25 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   G.CONFIRM_S = 30;           // the renouncing line must be said again within this many seconds
   G.COLOR = '#3fd46a';        // the green name
   G.TAG = '(Greenhand)';
+  /* A ghost is never carried across water (PL-08-01): the nearest shrine in a straight line may stand on an island, a ferry ride
+     from where the player fell. islands(stand, spots): for each spot {x, y} the set of its island's tiles (y * 4096 + x), or null
+     on the mainland (more than cap tiles walkable from it). sameLand(spots, isles, x, y): the spots a ghost at (x, y) may be
+     carried to: those of its own island, else the mainland's. stand(x, y): may a body stand there. */
+  const near = (set, x, y) => { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (set.has((Math.floor(y) + dy) * 4096 + Math.floor(x) + dx)) return true; return false; };
+  G.islands = (stand, spots, cap = 220000) => {
+    const big = [];
+    return spots.map(p => {
+      if (big.some(set => near(set, p.x, p.y))) return null;   // already walked over: the same mainland
+      const seen = new Set(), queue = [];
+      const visit = (x, y) => { const k = y * 4096 + x; if (x < 0 || y < 0 || seen.has(k) || !stand(x + .5, y + .5)) return; seen.add(k); queue.push(k); };
+      for (const [dx, dy] of [[0, 0], [0, 1], [0, -1], [1, 0], [-1, 0], [0, 2]]) if (!queue.length) visit(Math.floor(p.x) + dx, Math.floor(p.y) + dy);
+      for (let i = 0; i < queue.length && queue.length <= cap; i++) { const x = queue[i] % 4096, y = Math.floor(queue[i] / 4096); visit(x + 1, y); visit(x - 1, y); visit(x, y + 1); visit(x, y - 1); }
+      if (queue.length <= cap) return seen;
+      big.push(seen); return null;
+    });
+  };
+  G.sameLand = (spots, isles, x, y) => { const here = spots.filter((p, i) => isles[i] && near(isles[i], x, y)); return here.length ? here : spots.filter((p, i) => !isles[i]); };
+  G.sameSide = (isles, ax, ay, bx, by) => { const of = (x, y) => isles.findIndex(set => set && near(set, x, y)); return of(ax, ay) === of(bx, by); };   // a healer too
   G.RENOUNCE_LINE = 'I WANT TO REVOKE MY GREENHAND STATUS';   // owner's words, 2026-12-17 (was "I renounce my Greenhand standing")
   G.AID_NOTO = ['criminal', 'murderer'];   // whom a Greenhand may not help (owner, 2026-12-17)
   G.ENDS = ['time', 'renounced', 'veteran'];
@@ -20414,7 +20433,12 @@ function surfaceOf(x, y) {
   return SF_COLLISION.surface(SURF_ST, SURF_BOX, x, y);
 }
 /* nearestRes(o): the nearest shrine or healer to o, a place above ground */
-function nearestRes(o = surfaceOf(P.x, P.y)) { let best = null, bd = 1e9; for (const s of SHRINES) { const d = Math.hypot(s.x + .5 - o.x, s.y + .5 - o.y); if (d < bd) { bd = d; best = { x: s.x + .5, y: s.y + .5, n: s.n } } } for (const e of ents) if (e.kind === 'npc' && e.role === 'healer') { const d = dist(e, o); if (d < bd) { bd = d; best = { x: e.x, y: e.y, n: 'healer' } } } return best; }
+let SHRINE_ISLES = null;
+function nearestRes(o = surfaceOf(P.x, P.y)) {
+  const spots = SHRINES.map(s => ({ x: s.x + .5, y: s.y + .5, n: s.n }));
+  if (!SHRINE_ISLES || SHRINE_ISLES.length !== spots.length) SHRINE_ISLES = SF_GREENHAND.islands((x, y) => canStand(P, x, y), spots);   // never across water
+  const reach = SF_GREENHAND.sameLand(spots, SHRINE_ISLES, o.x, o.y);
+  let best = null, bd = 1e9; for (const s of reach) { const d = Math.hypot(s.x - o.x, s.y - o.y); if (d < bd) { bd = d; best = s; } } for (const e of ents) if (e.kind === 'npc' && e.role === 'healer' && SF_GREENHAND.sameSide(SHRINE_ISLES, o.x, o.y, e.x, e.y)) { const d = dist(e, o); if (d < bd) { bd = d; best = { x: e.x, y: e.y, n: 'healer' } } } return best; }
 /* a legal place to wake up (QA B02-004): open ground a body can stand on, no creature or townsperson underfoot, off the shrine
    stone itself and, at a shrine, inside the 2.5 m reach so the ghost can still be restored again. Nearest to the wanted spot first. */
 function restSpot(cx, cy, prefX, prefY, minD, maxD) {
@@ -34917,7 +34941,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.328","protocol":8,"rules":"8ef3733f5f82e780faa054053f7688bb8f063ffa5fc7f811fc82542974ec2da1"};
+const SF_RELEASE = {"build":"0.328","protocol":8,"rules":"358212930fbf49f8c352e99b5ccf38ddd770f0223aad366adabdcb359a827768"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
