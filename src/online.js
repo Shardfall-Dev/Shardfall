@@ -111,9 +111,15 @@ function onReleaseOk(r) { return !(r && typeof SF_RELEASE === 'object' && SF_REL
 function onConnect() {
   const L = ON.lobby; if (!L || L.stop) return;
   L.status = L.tries ? 'reconnecting' : 'connecting'; onLobbyPaint();
-  let ws; try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'); } catch (e) { return onRetry(); }
-  L.ws = ws; L.seq = 0; L.resyncing = false; L.probeAt = 0; L.heardAt = performance.now(); L.tickAt = performance.now();
-  ws.onopen = () => { ws.send(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type: 'hello', id: 'hello', p: Object.assign({ characterId: L.id }, onRelease()) })); };
+  let ws; try { ws = onSocket(); } catch (e) { return onRetry(); }
+  onTake(L, ws);
+}
+const onSocket = () => new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
+/* ws is the page's connection from here on: just begun, or a spare that is through already (onSpare) */
+function onTake(L, ws) {
+  const hello = () => { L.probeAt = performance.now(); ws.send(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type: 'hello', id: 'hello', p: Object.assign({ characterId: L.id }, onRelease()) })); };
+  L.ws = ws; L.seq = 0; L.resyncing = false; L.probeAt = 0; L.pingAt = 0; L.heardAt = L.tickAt = L.takenAt = performance.now();
+  ws.onerror = null; if (ws.readyState === 1) hello(); else ws.onopen = hello;
   ws.onmessage = ev => {
     if (ON.lobby !== L || L.ws !== ws) return; L.heardAt = performance.now(); const r = ONP.parseServer(ev.data); if (!r.ok) return; const m = r.msg;
     // a gap in the server's numbering: ask once for the live state again; until the snapshot comes, later gaps ask nothing more (SF-QA-015/022)
@@ -125,7 +131,7 @@ function onConnect() {
     else if (m.type === 'presence.leave') L.presence.delete(m.p.characterId);
     else if (m.type === 'notice') { L.notices = (L.notices || []).concat([m.p.text]).slice(-5); if (ONW) log((m.p.from === 'realm' ? '' : 'Game Master: ') + m.p.text, '#ffd27a'); }
     else if (m.type === 'say') { if (typeof chatHear === 'function') chatHear(m.p); }
-    else if (m.type === 'pong') { if (typeof m.p.t === 'number') L.rtt = Math.round(performance.now() - m.p.t); L.tick = m.p.tick; }
+    else if (m.type === 'pong') { if (typeof m.p.t === 'number') { L.rtt = Math.round(performance.now() - m.p.t); L.rtts = (L.rtts || []).concat([L.rtt]).slice(-6); if (ONW) owAnswered(ONW, m.p.t); } L.tick = m.p.tick; }
     else if (m.type === 'kicked') { L.stop = true; L.status = 'ended'; L.note = ({ taken_over: 'This character was opened in another window or device.', another_character: 'Another of your characters joined this realm.', session_ended: 'You were signed out.', character_deleted: 'This character was deleted.', account_closed: 'This account was closed.', server_restart: 'The server is restarting. You will be back in a moment.', gm_kick: 'A Game Master removed you from the realm.', banned: m.p.text || 'This account is banned.', suspended: m.p.text || 'This account is suspended.' })[m.p.reason] || 'Disconnected by the server.'; if (m.p.reason === 'server_restart') { L.stop = false; L.status = 'reconnecting'; if (ONW) log(L.note, '#ffd27a'); } }   // a restart is not the end: the close that follows reconnects, so no Disconnected window
     else if (m.type === 'error' && m.id === 'hello' && m.p.code === 'try_later') { L.status = 'reconnecting'; L.note = m.p.message; try { ws.close(1000, 'try later'); } catch (e) { } }   // a character still being saved, a database away, a server moving: the close that follows tries again
     else if (m.type === 'error' && m.id === 'hello') { L.stop = true; L.status = 'ended'; L.note = m.p.message; }
@@ -138,10 +144,10 @@ function onConnect() {
     if (ev.code === ONP.CLOSE.UNAUTHORIZED || ev.code === 1006 && !L.character && L.tries > 2) { L.stop = true; L.status = 'ended'; L.note = L.note || 'Could not connect. Your session may have ended.'; }
     if ([ONP.CLOSE.FORBIDDEN, ONP.CLOSE.TAKEN_OVER, ONP.CLOSE.SESSION_ENDED, ONP.CLOSE.PROTOCOL, ONP.CLOSE.TOO_MANY].includes(ev.code)) L.stop = true;
     if (ev.code === ONP.CLOSE.TOO_MANY) L.note = /account/.test(ev.reason) ? 'This account is already connected in too many windows. Close one and try again.' : ON_ADDRESS;
-    if (L.stop) { L.status = 'ended'; if (ONW) owEnded(L.note || 'Disconnected.'); else onLobbyPaint(); return; }
-    if (ONW) { ONW.pending = []; ONW.batch = []; owBar(); }
+    if (L.stop) { L.status = 'ended'; onSpareOff(L); if (ONW) owEnded(L.note || 'Disconnected.'); else onLobbyPaint(); return; }
+    if (ONW) { owCut(ONW); owBar(); }
     if (ev.code === ONP.CLOSE.TRY_LATER && ev.reason === 'server full') return onLine(L);
-    onRetry();
+    if (!onSpareIn(L)) onRetry();
   };
   clearInterval(L.pingT); L.pingT = setInterval(() => onWatch(L), ON_WATCH_MS);
 }
@@ -149,12 +155,23 @@ function onConnect() {
    background can keep a socket the browser still calls open while nothing reaches either end any more. The page pings every
    5 s; a ping that hears nothing back (no pong, no state, nothing) within ON_DEAD_MS means the socket is dead: it is
    dropped and the page reconnects (the server resumes the character, or takes over its old socket). After timers were
-   paused (a frozen or background page) the clock is not trusted: the page probes afresh instead of judging the gap. */
-const ON_WATCH_MS = 1000, ON_PING_MS = 5000, ON_DEAD_MS = 6000;
+   paused (a frozen or background page) the clock is not trusted: the page probes afresh instead of judging the gap.
+   A bad line (2026-12-23): six seconds of standing still is long, and most silences on mobile data end by themselves, so the
+   connection is not given up sooner; a second one is tried beside it. The server speaks at least once a second, so after ON_QUIET_MS
+   of silence (ON_WOKE_MS just after the phone woke or changed network) the page opens a spare. If the old connection speaks first,
+   the spare is dropped and nothing happened. If the spare is through and the old one is still silent, the page moves over to it
+   and the server closes the old one (its usual takeover: one connection a character, as always). */
+const ON_WATCH_MS = 500, ON_PING_MS = 5000, ON_DEAD_MS = 6000, ON_PAUSED_MS = 3000, ON_QUIET_MS = 2500, ON_WOKE_MS = 1200, ON_WEAK_MS = 1500, ON_OPEN_MS = 4000;
+const onQuiet = (L, now) => now - Math.max(L.heardAt || 0, L.wokeAt || 0) - Math.min(L.rtt || 0, 1000);
 function onWatch(L) {
   const now = performance.now(), gap = now - (L.tickAt || now); L.tickAt = now;
-  const ws = L.ws; if (!ws || ws.readyState !== 1 || !L.character || ON.lobby !== L) return;
-  if (gap > 3 * ON_WATCH_MS) return onProbe(L, true);
+  const ws = L.ws; if (ON.lobby !== L) return; if (gap > ON_PAUSED_MS) L.wokeAt = now; if (ONW) owNet(L);
+  if (!ws || !L.character) return;
+  /* an attempt that hangs: its first packet was lost while the line was away, and the browser tries that again ever more slowly */
+  if (ws.readyState === 0 && gap < ON_PAUSED_MS && now - L.takenAt > ON_OPEN_MS + 2000 * Math.min(4, L.tries)) return onDead(L, ws);
+  if (ws.readyState !== 1) return;
+  if (gap > ON_PAUSED_MS) return onProbe(L, true);
+  if (L.status === 'connected' && !document.hidden && onQuiet(L, now) > (now - (L.wokeAt || -1e9) < 8000 ? ON_WOKE_MS : ON_QUIET_MS)) onSpare(L, now);
   if (L.probeAt && L.heardAt < L.probeAt && now - L.probeAt > ON_DEAD_MS) return onDead(L, ws);
   if (now - (L.pingAt || 0) >= ON_PING_MS) onProbe(L, false);
 }
@@ -164,9 +181,25 @@ function onProbe(L, fresh) {
   L.pingAt = now; try { ws.send(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type: 'ping', p: { t: now } })); } catch (e) { }
 }
 function onDead(L, ws) {
-  L.dead = (L.dead || 0) + 1; ws.onmessage = null; ws.onclose = null; ws.onerror = null; try { ws.close(1000, 'no answer'); } catch (e) { }
-  L.ws = null; L.probeAt = 0; if (ONW) { ONW.pending = []; ONW.batch = []; owBar(); }
-  onRetry();
+  L.dead = (L.dead || 0) + 1; ws.onmessage = null; ws.onclose = null; ws.onerror = null; ws.onopen = null; try { ws.close(1000, 'no answer'); } catch (e) { }
+  L.ws = null; L.probeAt = 0; if (ONW) { owCut(ONW); owBar(); }
+  if (!onSpareIn(L)) onRetry(L.tries === 0);
+}
+function onSpare(L, now) {
+  if (L.spare || now - (L.spareAt || -1e9) < 5000) return;
+  let s; try { s = onSocket(); } catch (e) { return; } L.spare = s; L.spareAt = now;
+  s.onclose = s.onerror = () => { if (L.spare === s) L.spare = null; };
+  s.onopen = () => setTimeout(() => {   // a moment more for the old one: the line may only just be back for both
+    if (L.spare !== s) return; const old = L.ws;
+    if (ON.lobby !== L || L.stop || !old || L.heardAt > now) return onSpareOff(L);
+    L.moved = (L.moved || 0) + 1; onDead(L, old);
+  }, 300);
+}
+function onSpareOff(L) { const s = L.spare; L.spare = null; if (s) { s.onopen = s.onclose = s.onerror = null; try { s.close(1000, 'spare'); } catch (e) { } } }
+/* the old connection is gone: the spare, through or still on its way, takes its place */
+function onSpareIn(L) {
+  const s = L.spare; L.spare = null; if (!s || s.readyState > 1 || L.stop) return false;
+  L.tries = 1; L.status = 'reconnecting'; s.onclose = null; onTake(L, s); if (ONW) owBar(); return true;
 }
 /* ---- the waiting line of a full realm (docs/server/WAITING_LINE.md) ---- a page refused "server full" takes a place in the line, asks
    again when the server says (every few seconds at the front, a minute far back) and connects by itself when it is its turn. The place
@@ -241,7 +274,7 @@ function onWake() {
     const old = L.ws; L.ws = null; if (old) { old.onopen = old.onmessage = old.onclose = null; try { old.close(); } catch (e) { } }
     clearTimeout(L.timer); L.tries = 1; onConnect(); return;
   }
-  L.tickAt = performance.now(); onProbe(L, true);
+  L.tickAt = L.wokeAt = performance.now(); onProbe(L, true);
 }
 if (typeof window !== 'undefined') {
   window.addEventListener('online', onWake);
@@ -252,8 +285,13 @@ if (typeof window !== 'undefined') {
 /* overhead chat (v0.59): when the game is connected to the realm, a spoken line goes to the server, which cleans it, rate limits it and
    sends it back to everyone in range, you included (game.js chatHear shows it). Not connected: false, and game.js shows it locally. */
 if (typeof CHAT !== 'undefined') CHAT.net = t => { if (!ONP) return false; if (typeof ONW !== 'undefined' && ONW) return owSend('say', { t }); const L = ON.lobby; if (!L || !L.ws || L.ws.readyState !== 1 || !L.character) return false; L.ws.send(ONP.cleanJson(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type: 'say', p: { t } }))); return true; };
-function onRetry() { const L = ON.lobby; if (!L || L.stop) return; L.tries++; L.status = 'reconnecting'; onLobbyPaint(); clearTimeout(L.timer); L.timer = setTimeout(onConnect, Math.min(15000, 500 * 2 ** Math.min(5, L.tries)) + Math.random() * 300); }
-function onLobbyClose(quiet) { const L = ON.lobby; if (!L) return; if (quiet) onLineDone(L); else onLineLeave(L); L.stop = true; clearTimeout(L.timer); clearInterval(L.pingT); try { if (L.ws) L.ws.close(1000, 'leave'); } catch (e) { } ON.lobby = null; if (!quiet) onLoadRoster(); }
+/* soon: a connection found dead (this page's line, not the server) is tried again almost at once. In the world the wait stays under
+   six seconds: a player on a bad line stands there attackable, and one attempt in six seconds costs the server nothing */
+function onRetry(soon) {
+  const L = ON.lobby; if (!L || L.stop) return; L.tries++; L.status = 'reconnecting'; onLobbyPaint(); if (ONW) owNet(L); clearTimeout(L.timer);
+  L.timer = setTimeout(onConnect, soon ? 100 + Math.random() * 200 : Math.min(ONW ? 5000 : 15000, 500 * 2 ** Math.min(5, L.tries)) + Math.random() * (L.tries > 3 ? 1000 : 300));
+}
+function onLobbyClose(quiet) { const L = ON.lobby; if (!L) return; if (quiet) onLineDone(L); else onLineLeave(L); L.stop = true; onSpareOff(L); clearTimeout(L.timer); clearInterval(L.pingT); try { if (L.ws) L.ws.close(1000, 'leave'); } catch (e) { } ON.lobby = null; if (!quiet) onLoadRoster(); }
 
 /* ---- markup ---- */
 const onField = (id, label, type, extra) => `<div class="ccfield"><label class="cclab" for="${id}">${label}</label><input id="${id}" name="${id}" type="${type}" ${extra || ''}></div>`;
@@ -1312,7 +1350,7 @@ function onCampTrips(c) {
    gathering, crafting or trading, and no local save.
    Server Economy v1: the bankers and shopkeepers keep their posts (actor.enter kind 'npc'); tapping one beside you opens the
    game's own bank or shop panel with what the server sent (counter), and every button there becomes a counter command. */
-const OW_INTERP_MS = 120, OW_MAX_PENDING = 40;
+const OW_INTERP_MS = 120, OW_INTERP_MAX = 450, OW_MAX_PENDING = 40;
 const OW_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd', 'W', 'A', 'S', 'D', 'Shift', 'Escape', 'Enter']);   // QA 2026-12-18: Enter (overhead speech) was held back here, so a desktop player online could never talk
 const OW_ACTIONS = new Set(['sprint', 'map', 'mapfit', 'mapall', 'scrclose', 'rotok']);
 /* playtest 2026-12-12: buttons whose game handler is either this page's own drawing (tabs, toggles, the item pop-up, the Say button,
@@ -1397,7 +1435,8 @@ function owWelcome(ch) {
 }
 function owResume(w) {   // a reconnect: the server's position replaces the prediction; others are re-announced
   const W = ONW; for (const e of W.remotes.values()) { if (e.chestKey !== undefined) owChestShut(e); rmEnt(e); } W.remotes.clear(); W.creatures = 0; SHIPV.list = SHIPV.list.filter(o => !o.online); SHIPV.bar = ''; SHIPV.open = null;   /* UOR-6: re-announced */ W.pending = []; W.batch = []; W.wasMoving = false;
-  const y = w.you; W.ps = { x: y.x, y: y.y, stam: y.stam, sect: y.sect || 0, t: y.t || 0, lastDrain: y.ld ?? -99, sc: y.sc || 0 }; P.x = y.x; P.y = y.y; P.stam = y.stam; W.acked = y.ack; shipOnSelf(y.sh);
+  const y = w.you; W.ps = { x: y.x, y: y.y, stam: y.stam, sect: y.sect || 0, t: y.t || 0, lastDrain: y.ld ?? -99, sc: y.sc || 0 }; owShift(y.x, y.y); P.stam = y.stam; W.acked = y.ack; W.low = W.lowNow = 0; shipOnSelf(y.sh);
+  if (W.unsure) { W.unsure = false; log('The connection dropped just as you did something. Look whether it went through before you do it again.', '#ffd27a'); }
   if (w.character && Array.isArray(w.character.ignores)) W.ignores = owIgnoreList(w.character.ignores);   // MP-08a: the server's list
   W.hbSent = null; W.lkSent = null; W.skSent = {};   // MP-05-03b: tell the server the hotbar again (the change may not have reached it)
   W.seq = 0;   // a new connection numbers its intents from 0 again, as the server expects (SF-QA-016)
@@ -1420,13 +1459,71 @@ function owResync(w) {   // a resync on the same connection (SF-QA-022): the ser
   const y = w.you; W.acked = y.ack; W.pending = W.pending.filter(i => i.s > y.ack);   // intents the server has not applied yet are replayed on its position
   const ps = { x: y.x, y: y.y, stam: y.stam, sect: y.sect || 0, t: y.t || 0, lastDrain: y.ld ?? -99, sc: y.sc || 0 };
   for (const i of W.pending) SF_MOVEMENT.step(W.world, ps, { x: i.x, y: i.y, want: i.w, sprint: i.r }, W.ctx, SF_COLLISION);
-  W.ps = ps; P.x = ps.x; P.y = ps.y; P.sect = ps.sect; P.stam = ps.stam;
+  W.ps = ps; owShift(ps.x, ps.y); P.sect = ps.sect; P.stam = ps.stam;
   shipOnSelf(y.sh); owVitals(y); owBar(); refreshHud();
+}
+/* ---- a bad line (2026-12-23, docs/server/MOVEMENT.md "On a bad line") ----
+   Nothing here decides anything: the server's word stands as before, and these only change how it is drawn and what the player is told.
+   A correction (the server has you elsewhere than the page thought) moves the character at once and draws the difference away at
+   OW_GLIDE_V m/s, instead of jumping there. Farther than OW_GLIDE_MAX is a journey, not a correction. */
+const OW_GLIDE_V = 12, OW_GLIDE_MAX = 6, OWG = { x: 0, y: 0, t: 0 };
+function owShift(x, y) {
+  const dx = P.x - x, dy = P.y - y; P.x = x; P.y = y; if (!dx && !dy) return;
+  if (!OWG.x && !OWG.y) OWG.t = performance.now();
+  if (Math.hypot(OWG.x + dx, OWG.y + dy) > OW_GLIDE_MAX) { OWG.x = OWG.y = 0; P._px = P._py = undefined; return; }
+  OWG.x += dx; OWG.y += dy; if (P._px !== undefined) { P._px -= dx; P._py -= dy; }
+}
+function owGlide() {   // once a frame (src/living.js renderInterp): what is left to draw of it
+  if (!ONW || !P || !OWG.x && !OWG.y) return null;
+  const now = performance.now(), d = Math.hypot(OWG.x, OWG.y), k = Math.max(0, 1 - OW_GLIDE_V * Math.min(100, now - OWG.t) / 1000 / d); OWG.t = now; OWG.x *= k; OWG.y *= k;
+  return OWG.x || OWG.y ? OWG : null;
+}
+/* others are drawn OW_INTERP_MS in the past, which covers a state that comes a little late. On an uneven line more come later than that and
+   everyone stopped and jumped, so the page looks at how late the last states were and steps further back, up to OW_INTERP_MAX, and
+   comes forward again when the line is even. It moves a little a step, so nobody is seen to run or freeze for it */
+function owLate(W, late) {
+  const l = W.late || (W.late = []); l.push(Math.min(late, OW_INTERP_MAX)); if (l.length > 40) l.shift();
+  if ((W.lateN = (W.lateN || 0) + 1) % 5) return; const s = l.slice().sort((a, b) => a - b);
+  W.backTo = Math.max(OW_INTERP_MS, Math.min(OW_INTERP_MAX, s[Math.floor(s.length * .92)] + 90));
+}
+/* steps the server holds from a stall it has not walked yet: what is on its way beyond a round trip. While there are, the page leaves one
+   step in five out, so the server's character catches up with the one on screen (what is in reach is judged where the server has you) */
+function owBehind(W) {
+  const n = W.pending.length; if (!(W.lowN > 0)) { W.low = W.lowNow === undefined ? 0 : W.lowNow; W.lowNow = n; W.lowN = 20; } W.lowN--; W.lowNow = Math.min(W.lowNow, n);
+  const r = W.L.rtts; return r && r.length ? Math.min(W.low, W.lowNow) - Math.ceil(Math.min(...r) / OW_TICK_MS) - 3 : 0;
+}
+/* a tap the server has not answered: three dots over it, at once on a slow line, else only when the answer is late. A ping goes right behind
+   the command (at most one on its way), and the server answers in order, so its pong says the command was heard */
+const OW_NO_DOTS = new Set(['move', 'hotbar', 'target', 'war']), OW_ASK_MS = 150;
+function owAsked(W) {
+  const now = performance.now(), A = W.ask || (W.ask = { at: 0, last: 0, ping: 0, pinged: 0 }), t = OW_TAP;
+  if (!A.at) { A.at = now; const on = now - t.t < 1500; A.x = on ? t.x : innerWidth / 2; A.y = on ? t.y : innerHeight * .4; }
+  A.last = now; owAskTick(W);
+}
+function owAskTick(W) {
+  const A = W.ask, now = performance.now(), ws = W.L.ws; if (!A) return;
+  if (A.at && !A.ping && now - A.pinged > OW_ASK_MS && ws && ws.readyState === 1) { A.ping = A.pinged = now; try { ws.send(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type: 'ping', p: { t: now } })); } catch (e) { } }
+  const on = !!A.at && now - A.at >= (W.L.rtt > 120 ? 0 : OW_ASK_MS); if (on === !!A.on) return; A.on = on;
+  let el = $('#owask'); if (!el) { el = document.createElement('div'); el.id = 'owask'; el.className = 'owask'; el.setAttribute('aria-hidden', 'true'); el.innerHTML = '<i></i><i></i><i></i>'; document.body.appendChild(el); }
+  if (on) { el.style.left = Math.max(30, Math.min(innerWidth - 30, A.x)) + 'px'; el.style.top = Math.max(50, A.y) + 'px'; } el.classList.toggle('on', on);
+}
+function owAnswered(W, t) { const A = W.ask; if (!A || !A.ping || t !== A.ping) return; A.ping = 0; if (A.last <= t) A.at = 0; owAskTick(W); }
+let OW_TAP = { x: 0, y: 0, t: -1e9 };
+addEventListener('pointerdown', e => { if (ONW) OW_TAP = { x: e.clientX, y: e.clientY, t: performance.now() }; }, true);
+/* the connection is gone, with the steps on their way. A command nobody answered may or may not have been done: the player is told, and it
+   is never sent again (a second purchase is worse than a question) */
+function owCut(W) { W.pending = []; W.batch = []; if (W.ask) { if (W.ask.at) W.unsure = true; W.ask.at = W.ask.ping = 0; owAskTick(W); } }
+function owUnsent(W) { const now = performance.now(); if (W.L.status === 'ended' || now - (W.unsentAt || -1e9) < 2000) return; W.unsentAt = now; log('You are not connected right now, so nothing happened. Try again in a moment.', '#ffb070'); }
+/* the line, in words, while it is quiet or gone (the online bar shows no words on a phone) */
+function owNet(L) {
+  const s = L.status === 'reconnecting' || L.status === 'connecting' ? 'Connection lost. Reconnecting…' : L.status === 'connected' && onQuiet(L, performance.now()) > ON_WEAK_MS ? 'Weak connection…' : '';
+  let el = $('#ownet'); if (!el) { if (!s) return; el = document.createElement('div'); el.id = 'ownet'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+  if (s && el.textContent !== s) el.textContent = s; el.classList.toggle('on', !!s);
 }
 /* every message sent is also a probe (MP-03-04): the server answers anything within a second (its state keepalive), so a socket
    that hears nothing ON_DEAD_MS after a step or a command is dead, found without waiting for the next 5 s ping (which put the
    time to notice anywhere between 6 and 12 s) */
-function owSend(type, p) { const L = ONW && ONW.L; if (L && L.ws && L.ws.readyState === 1) { L.ws.send(ONP.cleanJson(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type, p }))); if (!L.probeAt || L.heardAt >= L.probeAt) L.probeAt = performance.now(); return true; } return false; }
+function owSend(type, p) { const L = ONW && ONW.L; if (L && L.ws && L.ws.readyState === 1 && L.status === 'connected') { L.ws.send(ONP.cleanJson(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type, p }))); if (!L.probeAt || L.heardAt >= L.probeAt) L.probeAt = performance.now(); if (!OW_NO_DOTS.has(type)) owAsked(ONW); return true; } if (ONW && type !== 'move' && type !== 'hotbar') owUnsent(ONW); return false; }
 /* one 50 ms step of the online world (called by the game's fixed-step loop instead of the offline update) */
 function onlineStep(dt) {
   GT += dt;
@@ -1439,8 +1536,9 @@ function onlineStep(dt) {
   if (live && W.voyages) annTick();   // walking into a public moongate opens its picker, as offline (nothing opened it online before)
   const mi = moveIntent(); let moving = live && mi.want > 0 && (mi.vx || mi.vy) && W.pending.length < OW_MAX_PENDING && !(P.rooted > GT);   // MP-05-02: a Paralyzing Blow holds you (the server stands you still too)
   if (P.stam <= 0 && P.sprintOn) { P.sprintOn = false; log('Out of stamina. Sprint off.', '#ffb070'); }
-  let r;
-  if (moving || (live && W.wasMoving)) {
+  let r; owAskTick(W);
+  if (moving && owBehind(W) > 5 && (W.skip = (W.skip || 0) + 1) % 5 === 0) { r = { moved: 0, speed: P.speed }; W.skips = (W.skips || 0) + 1; }   // nothing sent, nothing walked: the character is a step behind on both sides alike
+  else if (moving || (live && W.wasMoving)) {
     const inp = moving ? { s: W.seq++, x: mi.vx, y: mi.vy, w: mi.want, r: !!mi.sprint } : { s: W.seq++, x: 0, y: 0, w: 0, r: false };
     W.pending.push(inp); W.batch.push(inp);
     r = SF_MOVEMENT.step(shipWalkWorld(W.world), W.ps, { x: inp.x, y: inp.y, want: inp.w, sprint: inp.r }, W.ctx, SF_COLLISION);   // UOR-6: aboard, her deck is the ground
@@ -1451,7 +1549,8 @@ function onlineStep(dt) {
   if (r.stair) owStair(r.stair);
   P.x = W.ps.x; P.y = W.ps.y; P.sect = W.ps.sect; P.stam = W.ps.stam; P.speed = r.speed;
   if (r.moved > 0) { P.movedAt = GT; try { stepSound(r.moved); } catch (e) { } }
-  const rt = performance.now() - OW_INTERP_MS; for (const e of W.remotes.values()) { owInterp(e, rt); if ((e.folk || e.guard) && e.lunge) { e.lunge += dt / .2; if (e.lunge >= 1) e.lunge = 0; }   /* MP-04-02f: a townsperson's swing (as npcfight.js) */ if (e.recUntil && GT > e.recUntil) { e.state = 'idle'; e.recUntil = 0; e.impactT = null; } }
+  W.back = (W.back || OW_INTERP_MS) + Math.max(-2.5, Math.min(20, (W.backTo || OW_INTERP_MS) - (W.back || OW_INTERP_MS)));
+  const rt = performance.now() - W.back; for (const e of W.remotes.values()) { owInterp(e, rt); if ((e.folk || e.guard) && e.lunge) { e.lunge += dt / .2; if (e.lunge >= 1) e.lunge = 0; }   /* MP-04-02f: a townsperson's swing (as npcfight.js) */ if (e.recUntil && GT > e.recUntil) { e.state = 'idle'; e.recUntil = 0; e.impactT = null; } }
   if (P.armed || P.sw) try { SF.swingTick(P.sw, GT, P.stam, wDef(), dexOf(P), maxStamOf(P)); } catch (e) { }   // the server's V1.1 timer (MP-05-02b)
   if (W.counter && P.talkTo && (PANEL === 'bank' || PANEL === 'shop' || PANEL === 'trainer' || PANEL === 'guild' || PANEL === 'quest' || PANEL === 'board' || PANEL === 'shipwright') && dist(P.talkTo, P) > OW_COUNTER_REACH + .5) { closePanel(); W.counter = null; P.talkTo = null; log('You walk away from the counter.'); }
   { const q = Q(); if (q.beacon === 3 && !protAt(P.x, P.y) && Math.hypot(P.x - LM.gate.x, P.y - LM.gate.y) < 14) { q.beacon = 4; log('You pass Brine Road Gate. Full-loot wilderness rules apply out here: die and everything you carry stays on your body.', '#ff9a6a'); } }   // MP-05-10c: game.js questTick's notice (this page's only)
@@ -1510,11 +1609,11 @@ function owStamp(W, tick, now) {
 }
 /* a move row [nid, x, y, sect, speed] into a body's buffer at stamp t, never before the buffer's last sample (one that came in with
    an enter, stamped on arrival) */
-function owPush(e, t, mv) { const b = e.buf, l = b[b.length - 1]; b.push([l && l[0] > t ? l[0] : t, mv[1], mv[2], mv[3], mv[4]]); }
+function owPush(e, t, mv) { const b = e.buf, l = b[b.length - 1]; b.push([l && l[0] > t ? l[0] : t, mv[1], mv[2], mv[3], mv[4]]); if (b.length > 64) b.shift(); }   // 64: a page in the background draws nothing and takes none out
 function owMessage(m) {
   const W = ONW, p = m.p, now = performance.now();
   if (m.type === 'state') {
-    const y = p.you; W.acked = y.ack; const at = owStamp(W, p.tick, now);
+    const y = p.you; W.acked = y.ack; const at = owStamp(W, p.tick, now); owLate(W, now - at);
     W.pending = W.pending.filter(i => i.s > y.ack);
     const ps = { x: y.x, y: y.y, stam: y.stam, sect: y.sect, t: y.t, lastDrain: y.ld, sc: y.sc || 0, sl: y.sl || 0 };   // sl: a Hamstring's end on the movement clock (the PvP law, part 3b)
     if (y.hp !== undefined) shipOnSelf(y.sh);   // UOR-6: aboard (the ship's nid) or ashore; the moves below put her where the server has her
@@ -1522,7 +1621,7 @@ function owMessage(m) {
     const ww = shipWalkWorld(W.world);
     for (const i of W.pending) SF_MOVEMENT.step(ww, ps, { x: i.x, y: i.y, want: i.w, sprint: i.r }, W.ctx, SF_COLLISION);
     const err = Math.hypot(ps.x - W.ps.x, ps.y - W.ps.y); if (err > 1e-6) { W.corrections++; W.lastErr = err; }
-    W.ps = ps; P.x = ps.x; P.y = ps.y; P.stam = ps.stam;
+    W.ps = ps; owShift(ps.x, ps.y); P.stam = ps.stam;
     if (y.hp !== undefined) owVitals(y);
     for (const mv of p.moves) { const e = W.remotes.get(mv[0]); if (e) owPush(e, at, mv); }
   } else if (m.type === 'actor.enter') {
@@ -1649,7 +1748,7 @@ function owSummonNews(p, a, t, me) {
 /* ---------- online combat (Server Combat v1): the server swings and strikes; the client shows what it was told ---------- */
 const owEnt = nid => nid === (ONW && ONW.nid) ? P : ONW && ONW.remotes.get(nid);
 function owVitals(y) {
-  const W = ONW, was = P.ghost; owGhSelf(y); owNotoSelf(y); P.hp = y.hp; if (Number.isFinite(y.mana)) P.mana = y.mana; /* MP-05-06: mana is the server's */ if (y.hpMax) P.max = y.hpMax; P.ghost = !!y.ghost; P.armed = !!y.armed; const fresh = performance.now() - (ONW.warAt || 0) < 1500; if (typeof y.war === 'boolean' && !fresh) { if (P.war !== y.war) { P.war = y.war; P.drawn = y.war; } } else if (fresh) { if (!P.war) P.armed = false; } else if (P.armed) P.war = true; if (P.ghost) P.war = false; P.hidden = !!y.hid; P.stepBudget = y.hid ? (y.qs || 0) : 0; if (y.iv || (P.mg && P.mg.invis)) (P.mg || (P.mg = {})).invis = y.iv ? GT + y.iv : 0;   /* MP-05-06b: iv, the veil's seconds left (magicChips: 'invisible') */   /* MP-05-08a: hidden is the server's */ // v0.81: the server's stance wins, except just after a local toggle (a state sent before the server heard it)
+  const W = ONW, was = P.ghost; owGhSelf(y); owNotoSelf(y); P.hp = y.hp; if (Number.isFinite(y.mana)) P.mana = y.mana; /* MP-05-06: mana is the server's */ if (y.hpMax) P.max = y.hpMax; P.ghost = !!y.ghost; const since = performance.now() - (ONW.warAt || -1e9), fresh = since < 1500; if (since > Math.min(1500, (W.L.rtt || 0) + 250)) P.armed = !!y.armed; else if (P.ghost) P.armed = false;   /* just after Attack was pressed a slow line still brings states from before it: the button blinked off and on */ if (typeof y.war === 'boolean' && !fresh) { if (P.war !== y.war) { P.war = y.war; P.drawn = y.war; } } else if (fresh) { if (!P.war) P.armed = false; } else if (P.armed) P.war = true; if (P.ghost) P.war = false; P.hidden = !!y.hid; P.stepBudget = y.hid ? (y.qs || 0) : 0; if (y.iv || (P.mg && P.mg.invis)) (P.mg || (P.mg = {})).invis = y.iv ? GT + y.iv : 0;   /* MP-05-06b: iv, the veil's seconds left (magicChips: 'invisible') */   /* MP-05-08a: hidden is the server's */ // v0.81: the server's stance wins, except just after a local toggle (a state sent before the server heard it)
   if (P.armed) { const e = W.remotes.get(y.armed); P.armT = e || null; if (e && !P.sel) P.sel = e; } else P.armT = null;   // controls C8: the server's swing target is its own (P.armT, the red outline); cycling the selection never snaps back or moves it (src/targeting.js)
   if (P.ghost !== was) { W.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: P.ghost }); if (!P.ghost) { P.ghostAt = 0; P.report = null; log('You are restored to life at 25% health.', '#ffe08a'); try { snd('player.revive'); } catch (e) { } } else P.ghostAt = GT; owBar(); refreshHud(); }
 }
@@ -3713,7 +3812,7 @@ function owBar() {
   if (!ONW) return; let el = $('#owbar');
   if (!el) { el = document.createElement('div'); el.id = 'owbar'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
   const L = ONW.L, st = L.status === 'connected' ? 'Online' : L.status === 'ended' ? 'Disconnected' : L.status === 'waiting' ? 'Waiting in line' : 'Reconnecting…';
-  owLine(L);
+  owLine(L); owNet(L);
   const html = `<span class="ondot ${onEsc(L.status)}"></span><b>${st}</b><span class="owalpha">Alpha</span><span>${owPlayersNear()} nearby</span>${ONW.items ? '<button type="button" class="ccb sm" data-a="bag">Bag</button><button type="button" class="ccb sm" data-a="eqwin">Gear</button>' : ''}${ONW.magic ? '<button type="button" class="ccb sm" data-ow="spells">Spells</button>' : ''}${L.rtt != null ? `<span>${L.rtt} ms</span>` : ''}${P && P.ghost ? `<span class="owghost">Ghost</span>${owNearShrine() ? '<button type="button" class="ccb sm pri" data-ow="res-shrine">Be restored</button>' : ''}${P.report && P.report.online ? `<button type="button" class="ccb sm" data-ow="report">Report murder by ${onEsc(P.report.name)}${P.report.more ? ' (+' + P.report.more + ')' : ''}</button>` : ''}` : ''}<button type="button" class="ccb sm" data-a="hpopen">Help</button><button type="button" class="ccb sm" data-ow="opts">Options</button><button type="button" class="ccb sm" data-ow="leave">Leave world</button>`;
   if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }   // rebuild only on change: a rebuild under a finger (many messages a second) swallowed the tap on Leave
 }

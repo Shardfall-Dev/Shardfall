@@ -144,3 +144,16 @@ test('SF-QA-016: a page reloaded within the grace walks again: its intents from 
   assert.ok(Math.hypot(st.p.you.x - B.welcome.p.you.x, st.p.you.y - B.welcome.p.you.y) > .2, 'it walked');
   B.w.close();
 });
+
+/* a bad line (2026-12-23): the phone came back on a second connection, and what its first one still had on the way arrives after that */
+test('steps and commands still on the way on a connection that was taken over do nothing', async () => {
+  const a = await player('Twoline'); const A = await join(a); const r = await walk(A.w, 0, 10, { x: 1, y: 0 }); await A.w.wait(m => m.type === 'state' && m.p.you.ack === r.last, 3000);
+  A.w.ws.pause();   // its line answers nothing: it never hears that it was taken over
+  const B = await join(a); const at = B.welcome.p.you, W = srv.app.world as any, applied = W.stats.inputsApplied;
+  for (let s = 50; s < 80; s += 10) A.w.send('move', { inputs: Array.from({ length: 10 }, (_, k) => ({ s: s + k, x: 1, y: 0, w: 1, r: false })) });
+  A.w.send('war', { on: true }); await sleep(500);
+  const me = W.actors.get(a.ch.id); assert.equal(W.stats.inputsApplied, applied, 'none of its steps was walked'); assert.equal(me.war, false, 'nor its command run');
+  assert.ok(Math.hypot(me.s.x - at.x, me.s.y - at.y) < 1e-6);
+  const r2 = await walk(B.w, 0, 6, { x: -1, y: 0 }); await B.w.wait(m => m.type === 'state' && m.p.you.ack === r2.last, 3000);   // and the new line's own steps are not "late"
+  A.w.ws.terminate(); B.w.close();
+});

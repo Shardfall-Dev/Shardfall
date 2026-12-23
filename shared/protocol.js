@@ -496,7 +496,10 @@
   P.HEARTBEAT_MS = 15000;              // the server pings; a connection that misses two heartbeats is closed
   P.RECONNECT_GRACE_MS = 10000;        // a dropped character stays present this long, so a quick reconnect is not a leave + join
   P.MAX_INPUTS = 10;                   // movement intents per move message (0.5 s of 50 ms steps)
-  P.INPUT_QUEUE = 10;                  // intents the server holds per character; older ones are dropped beyond that
+  /* intents the server holds per character; older ones are dropped beyond that. It is what an honest page may have on the way
+     (src/online.js OW_MAX_PENDING and the stop after them), so the steps a stalled line lets go of at once are walked, not lost (2026-12-23: at 10 the
+     character was pulled back 3 to 4 m after a second's stall). It buys no speed: a character takes one intent a tick (MAX_CREDIT) */
+  P.INPUT_QUEUE = 44;
   P.VIEW_RADIUS = 40;                  // tiles: characters closer than this are sent to you
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)

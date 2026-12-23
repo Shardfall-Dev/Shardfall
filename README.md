@@ -4,6 +4,26 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Playing on a bad connection
+
+Beta testers play over mobile data. The online game was played through a simulated bad line (`tests/e2e/badline.py`: 150, 300 and 600 ms, uneven delay, lost packets, gaps of 1 to 30 s, Wi-Fi to mobile data, a locked phone), before and after:
+
+| | before | now |
+|---|---|---|
+| pulled back after a 1 or 2 s stall | 3.8 m | not at all |
+| from a tap to something on the screen, 300 / 600 ms line | 0.33 / 0.65 s | at once (three dots, then the answer) |
+| walking again after Wi-Fi to mobile data | 7.9 s | 3.9 s |
+| walking again after a phone was locked for 20 s | 7.7 s | 2.6 s |
+| walking again after a 5 s / 30 s gap ends | 3.1 / 9.1 s | 1.9 / 4.3 s |
+| another player's jumps in 9 s, 300 ms uneven / 300 ms with 5 % lost | 10 / 30 | 1 / 0 |
+| told that the line is weak or gone (phone) | never | after about 2 s |
+
+- **Bug: old steps after a reconnect.** What a phone's old connection still had on the way moved the character again after it had come back on a new one. The server now takes nothing from a connection it is closing.
+- **Bug:** on a slow line the Attack button went on, off and on again.
+- The server decides exactly as before; its queue of steps is longer (44, was 10), its pace is not (one step a tick).
+- A command that may have been lost is never sent again by itself: the player is told to look.
+- Design: `docs/server/MOVEMENT.md`, "On a bad line". Tests: `tests/server/movement.test.ts`, `tests/server/unit/movement.test.ts`.
+
 ## vNEXT — Practice creatures give nothing, and the bank lesson wants real gold
 
 From Codex's gameplay QA of v0.328 (2026-12-23), offline and online alike.
