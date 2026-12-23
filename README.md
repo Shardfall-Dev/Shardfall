@@ -11,6 +11,12 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 - Lord Scottish finishes his welcome. A click talks at once, and pressing E after it made him say "The court has risen" over it.
 - A new mage is told who has work for them (Magister Vell Arrant, A First Spell), as a fighter, a miner and a smith already were.
 - Tests: `tests/online-buttons.test.js`, `tests/e2e/online_flow.py` (a phone taps both).
+## vNEXT — Every player counted by their own address behind Cloudflare
+
+- Behind Cloudflare the game server took Cloudflare's address for the player's, so sign-up, wrong-code, request and connection limits counted many players as one. It now uses the address Cloudflare states for each visitor, and only on a request that proves with the origin secret that it came through Cloudflare. Everything else works as before.
+- The same address is used everywhere: pages, the game connection, the limits and the server log. Nothing to set: it is on wherever `CF_ORIGIN_SECRET` is.
+- A game connection the server refuses is now always closed by it at once, so a stop or restart does not wait for one.
+- Tests: `tests/server/unit/player-address.test.ts`, `tests/server/player-address.test.ts`.
 
 ## vNEXT — One beta code for everyone
 
