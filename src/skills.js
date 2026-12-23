@@ -311,6 +311,9 @@ SK.DIET = { hare: 'veg', deer: 'veg', boar: 'veg', rat: 'any', bear: 'any', houn
 /* Bestiary 2.0 kinds that are tameable (src/bestiary2.js copies the same minimum and diet from the base kind when it builds the species; the server
    never loads bestiary2, so the table lives here for both). id: [base kind, official taming minimum]. tests/bestiary2.test.js keeps it equal to B2_REF. */
 SK.B2_TAME = { great_hart: ['deer', 59.1], black_bear: ['bear', 35.1], grizzly_bear: ['bear', 59.1], timber_wolf: ['dire_wolf', 23.1], grey_wolf: ['dire_wolf', 53.1], dread_spider: ['giant_spider', 95.1], cougar: ['dire_wolf', 41.1], horse: ['deer', 29.1], cow: ['deer', 11.1], sheep: ['deer', 11.1], alligator: ['bear', 47.1] };
+/* Dragons (shared/dragons.js, owner 2026-12-23): the official uo.com minimums of the drake, the dragon and the white wyrm. The kinds always
+   exist so that a tame one is never lost; the wild ones come only with the dragons' switch. */
+Object.assign(SK.TAME_MIN, { moor_drake: 84.3, cinder_dragon: 93.9, rime_dragon: 96.3 }); for (const k of ['moor_drake', 'cinder_dragon', 'rime_dragon']) SK.DIET[k] = 'meat';
 for (const k in SK.B2_TAME) { SK.TAME_MIN[k] = SK.B2_TAME[k][1]; if (SK.DIET[SK.B2_TAME[k][0]]) SK.DIET[k] = SK.DIET[SK.B2_TAME[k][0]]; }
 SK.FOOD = { meat: ['meat', 'cookedmeat'], fish: ['fish', 'cookedfish'], veg: ['marshroot', 'travelloaf'], any: ['meat', 'cookedmeat', 'fish', 'cookedfish', 'marshroot', 'travelloaf', 'softcheese'] };
 SK.PET_LIMIT = 5;   // Shardfall deviation: the Second Age had no follower cap; a single-player simulation keeps at most five tamed pets
@@ -320,7 +323,7 @@ SK.PET_LIMIT = 5;   // Shardfall deviation: the Second Age had no follower cap; 
    ride still fills its slot. Pets kept from before stay even when they fill more than five; only a new pet (tamed, claimed, bought or
    traded) has to fit. Summons keep their own Magery count (SF.TAME.slots). */
 SK.PET_SLOTS = { boar: 2, hound: 2, black_bear: 2, spider: 2, giant_spider: 2, great_hart: 2, snapper: 2,
-  bear: 3, alligator: 3, grizzly_bear: 3, dire_wolf: 3, dread_spider: 4 };
+  bear: 3, alligator: 3, grizzly_bear: 3, dire_wolf: 3, dread_spider: 4, moor_drake: 4, cinder_dragon: 5, rime_dragon: 5 };
 SK.petSlots = type => SK.PET_SLOTS[type] || 1;
 SK.slotsOf = types => (types || []).reduce((n, t) => n + SK.petSlots(t), 0);
 /* null when a pet of this kind fits beside the ones kept (used: the slots they fill), else the refusal */
@@ -368,9 +371,14 @@ SK.PET_QUALITY = {
 };
 SK.qualOk = q => Number.isSafeInteger(q) && q >= 0 && q < SK.PET_QUALITY.names.length;
 SK.qualRoll = rng => { const o = SK.PET_QUALITY.odds; let r = rng(); for (let i = 0; i < o.length; i++) { if (r < o[i]) return i; r -= o[i]; } return SK.PET_QUALITY.ordinary; };
+/* a kind that is another beast once tame (d.tamed: a dragon bites softer than a wild one, shared/dragons.js): its numbers as a pet.
+   One object a kind, without `tamed`, so asking twice changes nothing */
+const TAMED = new WeakMap();
+SK.tamedOf = d => { if (!d || !d.tamed) return d; let t = TAMED.get(d); if (!t) { t = Object.assign({}, d, d.tamed); t.tamed = undefined; TAMED.set(d, t); } return t; };
+SK.SOFTER = 'Those are its numbers once tame: a tame one fights softer than a wild one.';
 /* the species as this grade's animal starts: attack, defence, blows and health scaled (d unchanged for Ordinary or no grade) */
 SK.petBase = (d, q) => {
-  if (!d || !SK.qualOk(q) || q === SK.PET_QUALITY.ordinary) return d; const m = 1 + SK.PET_QUALITY.mult[q], dmg = d.dmg || [4, 7];
+  d = SK.tamedOf(d); if (!d || !SK.qualOk(q) || q === SK.PET_QUALITY.ordinary) return d; const m = 1 + SK.PET_QUALITY.mult[q], dmg = d.dmg || [4, 7];
   return Object.assign({}, d, { atk: Math.round((d.atk || 40) * m * 10) / 10, def: Math.round((d.def || 30) * m * 10) / 10, dmg: [Math.max(1, Math.round(dmg[0] * m)), Math.max(1, Math.round(dmg[1] * m))], hp: Math.max(1, Math.round((d.hp || 30) * m)) });
 };
 /* a pet's most health: its grade's, plus the toughness it has learned */
@@ -428,8 +436,11 @@ SK.stableMax = (taming, lore, vet) => {
   return Math.min(SK.STABLE.cap, m);
 };
 SK.stableMaxOf = ch => SK.stableMax(SK.value(ch, 'animaltaming'), SK.value(ch, 'animallore'), SK.value(ch, 'veterinary'));
+/* a dragon eats for three: its stall costs three times everyone else's, going in and by the day */
+SK.STABLE_MULT = { moor_drake: 3, cinder_dragon: 3, rime_dragon: 3 };
+SK.stableFee = type => SK.STABLE.fee * (SK.STABLE_MULT[type] || 1);
 /* what a pet stabled at `since` owes when it is claimed at `now` (whole real days past the paid week) */
-SK.stableDue = (since, now) => { const S = SK.STABLE, d = Math.floor(Math.max(0, now - since) / S.DAY) - S.paidDays; return d > 0 ? Math.min(S.maxDue, d * S.dayFee) : 0; };
+SK.stableDue = (since, now, type) => { const S = SK.STABLE, d = Math.floor(Math.max(0, now - since) / S.DAY) - S.paidDays; return d > 0 ? Math.min(S.maxDue, d * S.dayFee) * (SK.STABLE_MULT[type] || 1) : 0; };
 SK.stableFunds = ch => SF.count(ch.bank, 'gold') + SF.count(ch.pack, 'gold');
 /* take n gold, the bank first then the backpack; all or nothing. { ok, bank, pack } */
 SK.stablePay = (ch, n) => {
@@ -445,7 +456,7 @@ SK.stableRefusal = o => {
   if (o.far) return 'Bring the animal closer, within ' + SK.STABLE.reach + ' m.';
   if (o.loaded) return 'You need to unload your pet.';
   if (o.stabled >= o.max) return 'You have too many pets in the stables!';
-  if (o.funds < SK.STABLE.fee) return 'Thou dost not have the ' + SK.STABLE.fee + ' gold to stable this pet.';
+  const fee = SK.stableFee(o.type); if (o.funds < fee) return 'Thou dost not have the ' + fee + ' gold to stable this pet.';
   return null;
 };
 /* Pack animals (UOR-5b, docs/design/STABLES.md): a pack horse and a pack mule (the era's pack horse and pack llama under Shardfall's

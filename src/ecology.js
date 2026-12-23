@@ -26,6 +26,7 @@ function ecoSpecies() {
   lkSpecies();   // Liar's Keep's False King, his reflections and the mimic (src/liarskeep.js): derived from the mummy
   gmSpecies();   // Gilt Maw's Gilded Wyrm and its brood (src/giltmaw.js): derived from the giant serpent
   srSpecies();   // Sorrowstone's Lich, pale wraiths, grave knights and elder liches (src/sorrowstone.js): derived from the Lich Lord, wraith and skeletal knight
+  drgSpecies();   // the dragons (src/dragons.js; numbers in shared/dragons.js), always there; their lairs only with ?dragons=on
   altSpecies();   // SBX-10: the blood altars' four bosses (src/altars.js): derived from the troll, ettin, lizardman and ogre
   whSpecies();   // Wyrmhold's Crimson Tithe (humans), the bound daemon and the Archdaemon (src/wyrmhold.js): derived from the smuggler and the daemon
 }
@@ -321,7 +322,7 @@ function spawnTick(boot) {
     if (s.n >= cap || GT < s.next) continue;
     if (s.rare && boot) continue;   // a rare visitor (a cemetery lich) never stands there waiting when the world is filled
     if (s.camp && !s.camp.canSpawn(GT)) continue;
-    s.next = GT + (s.delay || (s.eco || s.camp ? ecoP(s.type).resp * (.6 + R() * .8) : 6 + R() * 6));
+    s.next = GT + (s.back ? s.back[0] + R() * (s.back[1] - s.back[0]) : s.delay || (s.eco || s.camp ? ecoP(s.type).resp * (.6 + R() * .8) : 6 + R() * 6));
     const at = ecoSpot(s, boot); if (!at) continue; const [x, y] = at;
     const n = Math.min(s.pack || 1, cap - s.n), pk = n > 1 ? ++ECOS.packN : 0, grp = [];
     for (let i = 0; i < n; i++) {
@@ -442,7 +443,7 @@ function ecoRestore() {
     if (c.pack) { let g = packs.get(c.pack); if (!g) packs.set(c.pack, g = []); if (c.lead) g.unshift(m); else g.push(m); }
   }
   for (const g of packs.values()) { const pk = ++ECOS.packN; ECOS.packs.set(pk, g); for (const m of g) { m.packId = pk; m.leader = g[0]; m.ownLeader = g[0]; } }
-  for (const s of SPAWNS) { const cap = ecoNight() && s.nightMax ? s.nightMax : s.max; s.next = s.n < cap ? GT + (s.delay || (s.eco || s.camp ? ecoP(s.type).resp : 9)) * (.3 + R() * .7) : 0; }   // vacancies refill at the spawner's pace, not all at once
+  for (const s of SPAWNS) { const cap = ecoNight() && s.nightMax ? s.nightMax : s.max; s.next = s.n < cap ? GT + (s.delay || (s.back && s.back[1]) || (s.eco || s.camp ? ecoP(s.type).resp : 9)) * (.3 + R() * .7) : 0; }   // vacancies refill at the spawner's pace, not all at once
   ECO_POP.restored = r.list.length - (ECO_POP.dropped - r.dropped);
   return true;
 }

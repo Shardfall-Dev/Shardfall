@@ -390,3 +390,10 @@ only: the cart scene (`ROAD_AFTERMATH`), hurt travellers (`ROAD_RESCUE`), NPC cu
 
 Asked whether an outlaw may ever sell an item it took from a player, the owner answered: "No outlaws not selling items". The outlaw
 carries it until it dies, and then it lies on its body (`docs/server/NPC_CUSTODY.md`, behind `NPC_CUSTODY`, off by default).
+
+## Dragons before launch (owner, 2026-12-23)
+
+"Do dragons but we do them prelaunch." Three breeds (moor drake, cinder dragon, rime dragon) are built before launch; the rest of the
+plan for missing features still waits for the owner's word. On their look he said "Wait for ludo": the model comes from Ludo from 28
+December, at most 15 credits, and Blender on his PC does the movements. Wild dragons stay switched off (`DRAGONS`) until the real art is
+in. Rules, numbers and what is left: `docs/design/DRAGONS.md`.

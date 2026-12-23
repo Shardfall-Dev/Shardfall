@@ -53,6 +53,13 @@ Blows, wounds and deaths get their own effects, offline and online. Drawing only
 
 Asmax's picks from a today-against-new clip (2026-12-23). Healing is a harp run and Greater Mend a longer fall of wand chimes; the Cinderball roars away from the hand and lands as a real burst; every campfire, hearth and brazier-pit near you now crackles for as long as you stand by it (the three nearest, `SFXA.bed`), where a short crackle used to play now and then. Sound pack v1.1.0: five new files, 111 KB to download, made with code by la-sfx-skill (MIT) and cut by `tools/audio/make_pack.py`. Sources and licences: `docs/audio/SOURCES.md`.
 
+## vNEXT — Dragons, built and switched off
+
+- **Nothing changes for players yet.** Wild dragons stay off until their real art is in: `DRAGONS=on` on the server, `?dragons=on` offline for testing.
+- Three breeds in eleven lairs of the far wilds: the moor drake (one strong warrior's fight), the cinder dragon (fire) and the rime dragon (frost), which want a party. The grown ones circle over their lairs and breathe a cone that is shown for a second first.
+- They can be tamed (84.3, 93.9 and 96.3), with softer numbers inside the pet balance, and stabled at three times the fee. Grown ones give the scales for dragon scale armour; shops do not buy scales.
+- Old saves load as before. Design and played fights: `docs/design/DRAGONS.md`. Tests: `tests/server/unit/dragons.test.ts`, `tests/world-smoke/dragons.py`.
+
 ## vNEXT — Ten creatures leave a body instead of a skull
 
 The marsh hound, mud snapper, mire spider, bog slime, gargoyle and earth elemental keep their old art alive and gain a death strip made from that art (`tools/art-pipeline/death_strips.py`): onto their backs, into a puddle, toppled, or a heap of rocks. The stone gargoyle and the Hollow Mother tint the same strips. The wreck crab, ash wisp, bell sentinel and mimic get new Blender sheets for everything, built from code (`tools/art-pipeline/blender/creature_code.py`). The magenta fringe on the old slime, gargoyle and earth elemental sheets is cleaned off (`tools/art-pipeline/defringe.py`). 0 Ludo credits, `assets/bestiary/v1.4.0`.
