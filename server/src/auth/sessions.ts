@@ -34,8 +34,11 @@ export function displayNameFrom(u: AuthUser): string | null {
 }
 
 export class Sessions {
-  beta: Beta;
-  constructor(private db: Db, private cfg: Config, public auth: SupabaseAuth) { this.beta = new Beta(cfg, db); }
+  beta: Beta;   // one for all copies made by from(): it counts wrong codes and new accounts per address
+  constructor(private db: Db, private cfg: Config, public auth: SupabaseAuth, beta?: Beta) { this.beta = beta || new Beta(cfg, db); }
+
+  /* the same sessions, whose calls to Supabase Auth are made for the player at this address (auth/supabase.ts). Keep this class free of state of its own */
+  from(ip: string): Sessions { const auth = this.auth.from(ip); return auth === this.auth ? this : new Sessions(this.db, this.cfg, auth, this.beta); }
 
   encTokens(s: AuthSession): Buffer {
     const t: ProviderTokens = { access_token: s.access_token, refresh_token: s.refresh_token, expires_at: s.expires_at || Math.floor(Date.now() / 1000) + (s.expires_in || 3600),

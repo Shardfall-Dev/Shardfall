@@ -45,6 +45,20 @@ Sixth round of the bug hunt: three players on a local realm trading, in a party 
 - In winter, trees and bushes in and around towns stand in the snow instead of on a green diamond.
 - Tests: `tests/online-reconnect.test.js`, `tests/magery-smoke/run.py`, `tests/server/unit/party.test.ts`, `vendors.test.ts`, `housing.test.ts`.
 
+## vNEXT — A phone can open the journal and the skills online
+
+- **Fixed:** online on a phone, tapping the errand line at the top left only said "Not available online yet", and after the first errand nothing opened the journal at all. The line opens the journal now, and stays there (it says Journal) when nothing is tracked. The bar at the bottom has a **Skills** button; all seven buttons fit phones from 360 points wide.
+- Casting on a phone no longer covers the action bar with two hint boxes: Last, Target and Self are buttons there.
+- Lord Scottish finishes his welcome. A click talks at once, and pressing E after it made him say "The court has risen" over it.
+- A new mage is told who has work for them (Magister Vell Arrant, A First Spell), as a fighter, a miner and a smith already were.
+- Tests: `tests/online-buttons.test.js`, `tests/e2e/online_flow.py` (a phone taps both).
+## vNEXT — Every player counted by their own address behind Cloudflare
+
+- Behind Cloudflare the game server took Cloudflare's address for the player's, so sign-up, wrong-code, request and connection limits counted many players as one. It now uses the address Cloudflare states for each visitor, and only on a request that proves with the origin secret that it came through Cloudflare. Everything else works as before.
+- The same address is used everywhere: pages, the game connection, the limits and the server log. Nothing to set: it is on wherever `CF_ORIGIN_SECRET` is.
+- A game connection the server refuses is now always closed by it at once, so a stop or restart does not wait for one.
+- Tests: `tests/server/unit/player-address.test.ts`, `tests/server/player-address.test.ts`.
+
 ## vNEXT — One beta code for everyone
 
 - Closed beta: a new player types one shared code once on **Create an account**, and accepts there that they are 16 or older and that characters are wiped before launch. Accounts that exist sign in as before.
@@ -52,6 +66,13 @@ Sixth round of the bug hunt: three players on a local realm trading, in a party 
 - `BETA_CODE` (secret) and `BETA_MAX_ACCOUNTS`; neither set, sign-up is as it was. The "Deploy server" workflow has `settings_only` to change them without a build. How to: `docs/server/BETA_CODE.md`.
 - Tests: `tests/server/beta-code.test.ts`, `tests/server/unit/beta-code.test.ts`.
 
+## vNEXT — Game Master tools for the evening
+
+- The authenticator QR code shows again when a Game Master sets up two-step sign-in (it was a broken picture), with a link that opens the authenticator app on the same phone.
+- A new **Give back a lost item** form for admin Game Masters: character name, item by its name in the game, how many, backpack or bank, and the reason. Event chests take item names too.
+- A Game Master's notice stays on screen for a minute instead of 12 seconds, so a restart warning is not missed.
+- The panel shows your GM role, asks for the password again when a change needs a fresh sign-in, and keeps what you typed when a form is refused.
+- Tests: `tests/server/gm-commands.test.ts`.
 ## vNEXT — Practice creatures give nothing, and the bank lesson wants real gold
 
 From Codex's gameplay QA of v0.328 (2026-12-23), offline and online alike.
@@ -173,6 +194,7 @@ Forges, anvils, workbenches, stills, cooking fires, mine and wild camps, hearths
 
 - With 100 or more players on, a player's movement goes out every second tick (`SEND_PACE`), but the server gathered it every tick and made two states into one. It now gathers both ticks' moves at once, in the tick it sends (`World.setPace`). Who comes and who goes is still told at once, and every player sees the same picture after every send (`tests/server/unit/pace.test.ts`).
 - Side by side on one core each: about 5 % off the tick at 200 and at 400 players, 5 % fewer bytes.
+- With the Supabase secret key set (staging and production), the first request switched on node's tracking of every asynchronous step, for the whole server. The player's address now travels with the call instead (`auth.from(ip)`, `sessions.from(ip)`). Switched on locally, the tracking cost about 9 % more processor time at 200 players.
 
 ## vNEXT — The server's slowest ticks at 200 players
 

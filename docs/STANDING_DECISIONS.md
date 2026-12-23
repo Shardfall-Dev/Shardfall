@@ -419,6 +419,14 @@ The question did not name hurt travellers (`ROAD_RESCUE`), travellers' warnings 
 
 A player's attack spell does double damage to a wild creature (`MG.VS_CREATURE`, src/magery.js), after resist and focus. Players, townsfolk, guards, pets and summons take it as before; Earthshaker is never doubled.
 
+## A dispatch is dated the day it goes live (owner, 2026-12-23)
+
+"More from the Forge" was written on 19 December and went live on 23 December, but the website and the Discord post said the 19th.
+The owner: "Royal dispatch is great but date is wrong". From now on a Royal Dispatch and its Discord posts carry the day they went
+live, never the day they were drafted: the website and `#dev-log` date a dispatch by the day its file landed on `main`
+(`tools/site/news_date.js`), announcements fill `{date}` when they are posted, and header art carries no date
+(`site/admin/README.md`, `marketing/DISCORD.md`).
+
 ## Closed beta with one shared code (owner, 2026-12-23)
 
 "And create account with code", "Like I send one same code to everyone." The closed beta on the test realm takes new accounts only with one

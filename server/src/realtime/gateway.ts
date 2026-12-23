@@ -46,7 +46,7 @@
      character is still in the world (they dropped and are coming back), and the last reservedGm of those for Game Masters
      (Gateway.admit). A page refused "server full" takes a place in the waiting line (waitline.ts, routes in line.ts) and comes
      in by it: while anybody waits, a new arrival is let in only in its turn. The address is Fastify's request.ip, so TRUST_PROXY decides whether
-     X-Forwarded-For is believed (only behind a proxy that sets it). */
+     X-Forwarded-For is believed (only behind a proxy that sets it); behind Cloudflare it is the address Cloudflare states (ops/player-address.ts). */
 import { cleanQuests } from '../world/quests';
 import { shownName, type Guise } from '../world/guise';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -839,7 +839,7 @@ export class Gateway implements PageWorld, GuideWorld {
         // to it), and only there is it known whether one of those connections is this player's own dead one. The global limit per
         // address (RATE_LIMIT_PER_MINUTE) bounds the session reads this costs.
         const s = await this.sessions.lookup(req.cookies[this.cfg.cookiePrefix + 'sf_session']);
-        if (!s || s.kind !== 'full' || (await this.sessions.recheck(s)) !== 'ok') { this.counters.rejectedUpgrades++; return reply.code(401).send({ error: { code: 'not_signed_in', message: 'Please sign in.' } }); }
+        if (!s || s.kind !== 'full' || (await this.sessions.from(req.ip).recheck(s)) !== 'ok') { this.counters.rejectedUpgrades++; return reply.code(401).send({ error: { code: 'not_signed_in', message: 'Please sign in.' } }); }
         req.sess = s; req.sessToken = req.cookies[this.cfg.cookiePrefix + 'sf_session'];
       },
     } as any, (socket: WebSocket, req: FastifyRequest) => this.open(socket, req));

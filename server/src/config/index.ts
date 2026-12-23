@@ -30,7 +30,7 @@ export interface Config {
   characterPurgeDays: number;
   serveGame: boolean; repoRoot: string;
   trustProxy: boolean | number | string;   // true: every hop; a number: that many proxy hops (Fly.io: 1); a string: trusted proxy addresses
-  originSecret: string | null;   // CF_ORIGIN_SECRET: behind Cloudflare, only requests carrying it are served (ops/origin.ts); adds Cloudflare's hop to a TRUST_PROXY count
+  originSecret: string | null;   // CF_ORIGIN_SECRET: behind Cloudflare, only requests carrying it are served (ops/origin.ts), with the address Cloudflare states (ops/player-address.ts); adds Cloudflare's hop to a TRUST_PROXY count
   logLevel: string;
   metricsToken: string | null; metricsLogSeconds: number;   // GET /api/metrics bearer token (public aggregates when unset); seconds between 'server metrics' log lines (0 = off)
   rateLimit: { globalPerMin: number; authPerMin: number };
@@ -142,9 +142,9 @@ export function loadConfig(e: NodeJS.ProcessEnv = process.env): Config {
     serveGame: bool(e.SERVE_GAME, true), repoRoot: findRepoRoot(),
     /* a hop count is the safe setting behind one proxy that appends the client's address (Fly.io): `true` trusts the
        left-most X-Forwarded-For entry, which the client itself can write, so per-address limits could be dodged */
-    /* Behind Cloudflare (CF_ORIGIN_SECRET set) there is one more proxy in front of Fly's: Cloudflare appends the player's address
-       to X-Forwarded-For and Fly appends Cloudflare's, so a hop count grows by one. Without it every player would share a few
-       Cloudflare addresses and hit WS_MAX_PER_IP. The secret proves the request came through Cloudflare, so its entry is real. */
+    /* Behind Cloudflare (CF_ORIGIN_SECRET set) the player's address is the one Cloudflare states (ops/player-address.ts). The hop
+       count, one more for Cloudflare, is only the fallback for a request without that header, and it is right only where the
+       host's proxy appends to X-Forwarded-For; behind Fly.io it gives Cloudflare's address. */
     trustProxy: (() => { const t = e.TRUST_PROXY ? (/^true$/i.test(e.TRUST_PROXY) ? true : /^\d+$/.test(e.TRUST_PROXY) ? num(e.TRUST_PROXY, 1, 1, 10, 'TRUST_PROXY') : e.TRUST_PROXY) : false;
       return originSecret && typeof t === 'number' ? t + 1 : t; })(),
     originSecret,

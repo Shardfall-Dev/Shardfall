@@ -97,6 +97,15 @@ test('one address makes five accounts a day at most; a member there still signs 
   assert.equal(await accounts(s), 5); assert.equal((await login(new Client(s.base), mails[rs.findIndex(r => r.status === 200)])).status, 200);
 });
 
+test('one address sends ten sign-ups a day, however many come at once; the page opens while the database is away', async () => {
+  const s = await start(), c = new Client(s.base); await give(c); const pass = c.cookies.get('sf_beta')!;
+  const rs = await Promise.all(Array.from({ length: 14 }, () => { const x = new Client(s.base); x.cookies.set('sf_beta', pass); return x.post('/api/auth/register', { email: uniqueEmail('many'), password: PASSWORD }); }));
+  assert.equal(rs.filter(r => r.status === 200).length, 10); assert.ok(rs.filter(r => r.status !== 200).every(r => r.status === 429 && r.json.error.code === 'beta_try_later'));
+  assert.equal(Number((await s.db.query('select count(*)::int n from game.beta_passes')).rows[0].n), 10);
+  const beta = s.app.sessions.beta, real = beta.hasRoom; beta.hasRoom = async () => { throw new Error('database away'); };
+  try { const r = await c.get('/api/config'); assert.equal(r.status, 200); assert.deepEqual(r.json.beta, { open: true }); } finally { beta.hasRoom = real; }
+});
+
 test('changing the code: old passes stop, members stay, the new code counts from nought; without settings sign-up is as always', async () => {
   const key = crypto.randomBytes(32).toString('base64');
   const s1 = await startServer({ BETA_CODE: CODE, BETA_MAX_ACCOUNTS: '1', SESSION_ENCRYPTION_KEY: key });
