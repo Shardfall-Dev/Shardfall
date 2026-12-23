@@ -25,6 +25,9 @@ FIG = """async () => { const S = __SF, c = document.createElement('canvas'); c.w
   const d = g.getImageData(0, 0, 200, 260).data; let top = 260, bot = 0; for (let y = 0; y < 260; y++) for (let x = 0; x < 200; x++) if (d[(y * 200 + x) * 4 + 3] > 100) { top = Math.min(top, y); bot = Math.max(bot, y); }
   const h = Math.round((bot - top) / 9), px = []; for (let y = top; y < top + h; y++) for (let x = 60; x < 140; x++) { const i = (y * 200 + x) * 4; px.push(d[i + 3] > 100 ? [d[i], d[i + 1], d[i + 2]] : null); }
   return { top, bot, px }; }"""
+def shifted(a, b):   # headdiff with b moved up to one row: the stacked figure has a 1 px outline over the crown that the head drawn back over a robe has not
+    W = 80
+    return min(headdiff({'px': a['px'][W:-W]}, {'px': b['px'][W * (1 + d):len(b['px']) - W * (1 - d)]}) for d in (-1, 0, 1))
 def headdiff(a, b):   # share of head pixels that differ clearly (colour or coverage), aligned at the top of the figure
     n = m = 0
     if not any(a['px']) or not any(b['px']): return 1
@@ -52,8 +55,8 @@ with sync_playwright() as p:
         check(bare['bot'] - bare['top'] > 40, f'{body}: the world figure is drawn (the 3D sheets loaded)', [bare['top'], bare['bot']])
         for id in ('robe', 'cloak'):
             s = wear(id); fig = ev(FIG); job = ev("() => { const w = __SF.h3Whole(); return w && w.job; }")
-            dd = headdiff(bare, fig)
-            check(s is not None and job == 'outfit_' + id and dd < .35, f'{body}: in a {id} the head keeps its own hair (head pixels changed {dd:.0%})', [s, job, round(dd, 3)])
+            dd = shifted(bare, fig)
+            check(s is not None and job == 'outfit_' + id and dd < .25, f'{body}: in a {id} the head keeps its own hair (head pixels changed {dd:.0%})', [s, job, round(dd, 3)])
             off(s)
         s = wear('tabard'); job = ev("() => { const w = __SF.h3Whole(); return w && w.job; }")
         check(s == 'tunic' and job == 'outfit_tabard', f'{body}: a tabard over plain clothes draws the tabard, not the work apron', [s, job]); off(s)
