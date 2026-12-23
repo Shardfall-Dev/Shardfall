@@ -81,12 +81,13 @@ function ccSpriteFrame(cv, t) {
   if (!drawFigure3D(og, { look: CCD.look, equip: ccCloakEquip(CCD.look) }, 'Walk', f, CCD.facing, HERO3D.anchor[0], HERO3D.anchor[1])) return;   // still loading: empty, the next frame tries again
   g.drawImage(o, 24, 14, 80, 104, 0, 0, cv.width, cv.height);
 }
-/* a character of the online list or lobby, standing as the world draws them; false until the 3D sheets are in (or on file: pages) */
+/* a character of the online list or lobby, standing as the world draws them; false until the 3D sheets are in (or on file: pages).
+   Turned a little: they look down as they stand, and from straight ahead the face is in shadow */
 function ccFigure(cv, look, t) {
   if (H3.off || typeof HERO3D === 'undefined') return false;
   const C = HERO3D.cell[0], n = (HERO3D.clips.Idle || { n: 10 }).n, o = CCS.cv || (CCS.cv = document.createElement('canvas'));
   o.width = o.height = C; const og = o.getContext('2d');
-  if (!drawFigure3D(og, { look, equip: ccCloakEquip(look) }, 'Idle', Math.floor(t * 4) % n, 0, HERO3D.anchor[0], HERO3D.anchor[1])) return false;
+  if (!drawFigure3D(og, { look, equip: ccCloakEquip(look) }, 'Idle', Math.floor(t * 4) % n, 1, HERO3D.anchor[0], HERO3D.anchor[1])) return false;
   if (cv.width !== 80 || cv.height !== 104) { cv.width = 80; cv.height = 104; }
   const g = cv.getContext('2d'); g.clearRect(0, 0, 80, 104); g.imageSmoothingEnabled = false; g.drawImage(o, 24, 14, 80, 104, 0, 0, 80, 104); return true;
 }
