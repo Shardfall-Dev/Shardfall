@@ -9,10 +9,11 @@ function simStep(dt) { const ep = TIER_DOZE.ep; for (const e of ents) if (e._dz 
 /* draw the world as it was (1 − alpha) of a step ago: positions blend between the last two steps and the render clock
    trails the simulation by the same amount, so nothing on screen is ever ahead of the simulation */
 function renderInterp() {
-  const a = ALPHA, saved = []; const gt = GT;
+  const a = ALPHA, saved = []; const gt = GT, off = typeof owGlide === 'function' ? owGlide() : null, px = P && P.x, py = P && P.y;
   for (const e of ents) if (e._px !== undefined && !e.gone) { const dx = e.x - e._px, dy = e.y - e._py; if ((dx || dy) && dx * dx + dy * dy < 9) { saved.push(e, e.x, e.y); e.x = e._px + dx * a; e.y = e._py + dy * a; } }
+  if (off) { P.x += off.x; P.y += off.y; }   // online: a correction is drawn as a short glide (src/online.js owShift)
   GT = gt - (1 - a) * STEPPER.step * (SIMPAUSE ? 0 : 1);
-  try { render(); } finally { GT = gt; for (let i = 0; i < saved.length; i += 3) { saved[i].x = saved[i + 1]; saved[i].y = saved[i + 2]; } }
+  try { render(); } finally { GT = gt; for (let i = 0; i < saved.length; i += 3) { saved[i].x = saved[i + 1]; saved[i].y = saved[i + 2]; } if (off) { P.x = px; P.y = py; } }
 }
 
 /* ---------- world clock (§5) ---------- */

@@ -143,11 +143,23 @@ test('at most one intent per tick on average; a short stall may catch up three; 
   assert.equal(a.acked, 0, 'one intent in the first tick');
   for (let i = 0; i < 5; i++) w.step();   // the queue drains at one per tick (credit catches up to 3 at most)
   const x6 = a.s.x; assert.ok(a.acked >= 5 && a.acked <= 8);
-  const before = w.stats.inputsDropped; w.input('a', Array.from({ length: 30 }, (_, i) => ({ s: 100 + i, x: 1, y: 0, w: 1 }))); assert.ok(w.stats.inputsDropped > before, 'queue bounded');
+  const before = w.stats.inputsDropped; w.input('a', Array.from({ length: 60 }, (_, i) => ({ s: 100 + i, x: 1, y: 0, w: 1 }))); assert.ok(w.stats.inputsDropped > before, 'queue bounded');
   w.input('a', [{ s: 3, x: -1, y: 0, w: 1 }]); assert.ok(w.stats.inputsLate > 0, 'old sequence numbers are ignored');
   for (let i = 0; i < 40; i++) w.step();
   const walked = a.s.x - p.x; const max = 4.1 * MV.MOVE_SCALE * .05 * (w.stats.ticks);
   assert.ok(walked <= max + 1e-9, `never faster than real time: ${walked} ≤ ${max}`); assert.ok(a.s.x > x6);
+});
+
+test('a bad line (2026-12-23): two seconds of steps let go at once are all walked, at the pace of the tick, and end where the page drew them', () => {
+  const { w } = world(); const p = openStrip(12); const a = add(w, 'a', p.x, p.y);
+  const steps = Array.from({ length: 40 }, (_, i) => ({ s: i, x: i < 20 ? 1 : -1, y: 0, w: 1 }));
+  const page = { ...a.s }; for (const i of steps) MV.step(T.world, page, { x: i.x, y: i.y, want: i.w, sprint: false }, a.ctx, COL);
+  for (let i = 0; i < 60; i++) w.step();   // the stall: standing still saves up no more than MAX_CREDIT
+  const late = w.stats.inputsDropped; for (let i = 0; i < 40; i += 2) w.input('a', steps.slice(i, i + 2));
+  assert.equal(w.stats.inputsDropped, late, 'an honest page never has more than this on the way');
+  for (let i = 0; i < 10; i++) w.step(); assert.ok(a.acked <= 12, `ten ticks walk ten steps and the credit of two more, not ${a.acked + 1}`);
+  for (let i = 0; i < 30; i++) w.step(); assert.equal(a.acked, 39);
+  assert.ok(Math.hypot(a.s.x - page.x, a.s.y - page.y) < 1e-9, 'no correction');
 });
 
 test('interest: near characters are announced, far ones are not, and leaving the radius drops them', () => {

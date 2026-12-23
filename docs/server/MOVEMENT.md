@@ -33,7 +33,8 @@ Every 50 ms step (the game's fixed step, and the server tick):
   - Each intent is applied with the same `shared/movement.js` on the same collision: walk 4.1 m/s and sprint 5.3 m/s
     (× MOVE_SCALE, `SF.MOVE_SCALE` in `src/rules.js`: 1.0 since v0.82, 1.5 before), 60 % below a quarter push, armour speed and encumbrance from the shared rules, shallows at 80 %, Wyrmhold's blood channels at 75 % (`wades`, sent in the welcome; MP-05-09g).
     The character slides along walls, sprinting costs stamina, and facing has the game's hysteresis.
-  - A queue holds at most 10 intents; older and repeated sequence numbers are ignored.
+  - A queue holds at most 44 intents, what an honest page can have on the way (`OW_MAX_PENDING` 40 and the stop after them); older and
+    repeated sequence numbers are ignored. A long queue buys no speed: the credit above is the pace.
   - A client cannot send a position, a speed, a stamina value or a teleport: those messages do not exist (`teleport` and
     `position` are refused as `not_authoritative`).
 - **State.** The server sends `state` to each connected character every tick in which something changed, and at least once a
@@ -44,7 +45,30 @@ Every 50 ms step (the game's fixed step, and the server tick):
   collision are identical on both sides (`tools/export-world.py` proves the collision equal to the game's on 316 000 points),
   so the replay normally lands exactly where the prediction already was. The e2e test checks for zero corrections.
 - **Others.** `actor.enter` brings a character's name, look and visible gear, plus its position. `state.moves` updates it,
-  and `actor.leave` removes it. Other characters are drawn 120 ms in the past, interpolated between server positions.
+  and `actor.leave` removes it. Other characters are drawn 120 ms in the past (more on an uneven line, below), interpolated between server positions.
+
+## On a bad line
+
+Beta testers play over mobile data (2026-12-23). `tests/e2e/badline.py` plays the real server through a proxy with 150, 300 and 600 ms
+round trips, uneven delay, lost packets, gaps of 1 to 30 s, a change from Wi-Fi to mobile data and a locked phone, and measures the
+drawn picture. The server trusts the page no more than before; what follows is drawing, telling, and noticing sooner.
+
+- **A stall's steps are walked, not lost.** The queue holds what the page may have on the way, so nobody is pulled back after a
+  stall of up to two seconds. While the server is still behind, the page leaves one step in five out until it has caught up.
+- **A taken-over connection is deaf.** Once the server has begun to close a connection, nothing more is taken from it. Before, steps
+  still on the way on a phone's old connection moved the character again after it had come back on a new one.
+- **Corrections glide** at 12 m/s on top of the walk (`owShift`, `owGlide`); beyond 6 m it is a journey and is drawn at once. The
+  character's real place changes at once, only the drawing trails.
+- **Others** are drawn 120 to 450 ms in the past, by how late the last 40 states came (`owLate`).
+- **A spare connection.** The server speaks at least once a second. After 2.5 s of silence (1.2 s just after a phone woke or changed
+  network), plus the round trip, the page opens a second connection beside the first (`onSpare`). Whichever is heard decides: the old
+  one speaks and the spare is dropped, or the page says hello on the spare and the server takes the character over. The 6 s limit
+  (MP-03-04) stays for a page without a spare. An attempt to connect that hangs is dropped after 6 s and begun again.
+- **A tap that waits** shows three dots over the finger, at once when the round trip is over 120 ms, else after 150 ms. A ping goes behind each
+  command (at most one on its way); its pong means the server heard the command.
+- **Words.** "Weak connection…" after 1.5 s of silence, "Connection lost. Reconnecting…" while there is none. A command
+  given without a connection says that nothing happened; one unanswered when the connection died says so when the player is back. Neither
+  is ever sent again by itself.
 
 ## Interest management
 

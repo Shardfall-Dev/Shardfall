@@ -943,7 +943,10 @@ export class Gateway implements PageWorld, GuideWorld {
     try { await this.handle(c, data, isBinary, ctx); } finally { m.command(ctx.type, performance.now() - t0); }
   }
   private async handle(c: Conn, data: any, isBinary: boolean, ctx: { type: string }) {
-    if (c.closed) return;
+    /* a bad line (2026-12-23): a socket being closed still reads what it had on the way. A phone that came back on another connection had
+       two seconds of old steps and commands arrive on its old one after the takeover, and they moved the character once more (and their
+       higher numbers made the new connection's steps look late). Once this side has said close, nothing more is taken from it */
+    if (c.closed || c.socket.readyState > 1) return;
     const size = isBinary ? (data as Buffer).length : Buffer.byteLength(data as any); c.bytesIn += size; this.world.metrics.in(size);
     if (this.fenced) { if (!c.noGrace) this.refuseFenced(c); return; }   // told once; the socket is closing
     if (!this.take(c)) { if (this.watch && c.accountId) this.watch.note('action_flood', c.accountId, 1, { accountId: c.accountId, characterId: c.characterId || null }); this.error(c, 'rate_limited', 'Too many messages.'); if (++c.violations > 5) this.close(c, P.CLOSE.RATE_LIMIT, 'rate limit', true); return; }
