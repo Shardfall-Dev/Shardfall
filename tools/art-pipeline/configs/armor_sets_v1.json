@@ -54,6 +54,13 @@
    "roughness": 0.8,
    "pattern": "leather"
   },
+  "shoe_leather": {
+   "kind": "leather",
+   "ref": "regular",
+   "rgb": "#6e452a",
+   "roughness": 0.65,
+   "pattern": "leather"
+  },
   "linen": {
    "kind": "cloth",
    "ref": "cloth",
@@ -143,12 +150,12 @@
      "slot": "feet",
      "region": "feet",
      "top": "ankle",
-     "offset": 0.01,
+     "offset": 0.008,
+     "last": {"smooth": 6},
      "parts": [
-      {
-       "mat": "hide",
-       "ch": "R"
-      }
+      {"mat": "shoe_leather", "ch": "R"},
+      {"mat": "strap", "ch": "B", "where": {"band_bottom": 0.02}},
+      {"mat": "strap", "ch": "B", "where": {"band_top": 0.018}}
      ]
     },
     "cloth_gloves": {
@@ -218,19 +225,12 @@
      "slot": "feet",
      "region": "feet",
      "top": "calf",
-     "offset": 0.014,
+     "offset": 0.012,
+     "last": {"smooth": 6},
      "parts": [
-      {
-       "mat": "hide",
-       "ch": "R"
-      },
-      {
-       "mat": "strap",
-       "ch": "B",
-       "where": {
-        "band_top": 0.02
-       }
-      }
+      {"mat": "shoe_leather", "ch": "R"},
+      {"mat": "strap", "ch": "B", "where": {"band_bottom": 0.022}},
+      {"mat": "strap", "ch": "B", "where": {"band_top": 0.022}}
      ]
     },
     "work_gloves": {
@@ -661,6 +661,7 @@
    "fit": "shield",
    "height_m": 0.72,
    "out_m": 0.075,
+   "yaw_deg": 180,
    "game_items": [
     "heater_shield"
    ],
@@ -798,12 +799,13 @@
    ]
   },
   "mace": {
-   "glb": "assets/art/ludo/items-batch2/v1.0.0/model/mace.glb",
+   "glb": "assets/art/blender/roster-simple/v1.1.0/mace.glb",
+   "about": "Built by blender/build_simple_weapons.py (2026-12-23, 0 credits): the flanged mace of the backpack icon; replaces the blocky items-batch2 model.",
    "slot": "weapon",
    "bone": "R_Wrist",
    "fit": "sword",
-   "grip_y": -0.35,
-   "length_m": 0.75,
+   "grip_y": 0.13,
+   "length_m": 0.88,
    "tilt_deg": 35,
    "game_items": [
     "mace"
@@ -1690,9 +1692,9 @@
     }
    ]
   },
-  "scythe": {"glb": "assets/art/blender/roster-simple/v1.0.0/scythe.glb", "slot": "weapon", "bone": "R_Wrist", "fit": "sword", "grip_y": 1.0, "length_m": 1.8, "tilt_deg": 10, "game_items": ["scythe"], "classes": [{"ch": "R", "kind": "metal", "default": true}, {"ch": "G", "kind": "wood", "sat": [0.25, 1.0], "hue": [10, 50], "val": [0.12, 0.85]}], "about": "Built by blender/build_simple_weapons.py (Stage 3b, 0 credits)."},
+  "scythe": {"glb": "assets/art/blender/roster-simple/v1.1.0/scythe.glb", "slot": "weapon", "bone": "R_Wrist", "fit": "sword", "grip_y": 1.0, "length_m": 1.8, "tilt_deg": 10, "game_items": ["scythe"], "classes": [{"ch": "R", "kind": "metal", "default": true}, {"ch": "G", "kind": "wood", "sat": [0.25, 1.0], "hue": [10, 50], "val": [0.12, 0.85]}], "about": "Built by blender/build_simple_weapons.py (Stage 3b, 0 credits)."},
   "double_staff": {"glb": "assets/art/blender/roster-simple/v1.0.0/double_staff.glb", "slot": "weapon", "bone": "R_Wrist", "fit": "sword", "grip_y": 1.0, "length_m": 2.12, "tilt_deg": 10, "game_items": ["doublestaff"], "classes": [{"ch": "R", "kind": "metal", "default": true}, {"ch": "G", "kind": "wood", "sat": [0.25, 1.0], "hue": [10, 50], "val": [0.12, 0.85]}], "about": "Built by blender/build_simple_weapons.py (Stage 3b, 0 credits)."},
-  "scepter": {"glb": "assets/art/blender/roster-simple/v1.0.0/scepter.glb", "slot": "weapon", "bone": "R_Wrist", "fit": "sword", "grip_y": 0.12, "length_m": 0.58, "tilt_deg": 35, "game_items": ["scepter"], "classes": [{"ch": "R", "kind": "metal", "default": true}, {"ch": "G", "kind": "wood", "sat": [0.25, 1.0], "hue": [10, 50], "val": [0.12, 0.85]}], "about": "Built by blender/build_simple_weapons.py (Stage 3b, 0 credits)."},
+  "scepter": {"glb": "assets/art/blender/roster-simple/v1.1.0/scepter.glb", "slot": "weapon", "bone": "R_Wrist", "fit": "sword", "grip_y": 0.12, "length_m": 0.58, "tilt_deg": 35, "game_items": ["scepter"], "classes": [{"ch": "R", "kind": "metal", "default": true}, {"ch": "G", "kind": "wood", "sat": [0.25, 1.0], "hue": [10, 50], "val": [0.12, 0.85]}], "about": "Built by blender/build_simple_weapons.py (Stage 3b, 0 credits)."},
   "tetsubo": {"glb": "assets/art/blender/roster-simple/v1.0.0/tetsubo.glb", "slot": "weapon", "bone": "R_Wrist", "fit": "sword", "grip_y": 0.25, "length_m": 1.24, "tilt_deg": 35, "game_items": ["tetsubo"], "classes": [{"ch": "R", "kind": "metal", "default": true}, {"ch": "G", "kind": "wood", "sat": [0.25, 1.0], "hue": [10, 50], "val": [0.12, 0.85]}], "about": "Built by blender/build_simple_weapons.py (Stage 3b, 0 credits)."},
   "bone_harvester": {"base": "scimitar", "length_m": 1.0, "width_scale": 1.2, "about": "Variant (Stage 3b, 0 credits)."},
   "crescent_blade": {"base": "scimitar", "length_m": 1.3, "width_scale": 1.7, "grip_y": -0.42, "tilt_deg": 20, "about": "Variant (Stage 3b, 0 credits): two-handed curved blade."},
@@ -1728,7 +1730,7 @@
    "about": "Built by blender/build_simple_weapons.py (roster way B, 0 credits)."
   },
   "maul": {
-   "glb": "assets/art/blender/roster-simple/v1.0.0/maul.glb",
+   "glb": "assets/art/blender/roster-simple/v1.1.0/maul.glb",
    "slot": "weapon",
    "bone": "R_Wrist",
    "fit": "sword",
