@@ -436,6 +436,7 @@ function moveWithFollowers(dest, land) {
   P.armed = false; P.sel = null; FX.push({ k: 'ring', x: P.x, y: P.y, c: '#ffe08a', t0: GT, dur: .8 });
 }
 function runeSpell(sp, uid, M, x) {
+  const sk = shipKeysHeld().find(i => i.uid === +uid); if (sk) { if (sp.id !== MG.TOME.RECALL) { log("Only Rune Recall works on a ship's key.", '#ffb070'); return false; } return shipRecall(sk); }
   const it = P.pack.items.find(i => i.uid === +uid && i.id === 'rune') || tomeOf(uid); if (!it) { log('Choose one of your runes.', '#ffb070'); return false; }   // SBX-2: tomeOf, a tome in the pack or a rune library in reach
   if (sp.effect === 'travel_preparation') {
     if (it.id !== 'rune') { log('Mark a rune, then put it into your tome.', '#ffb070'); return false; }   // UOR-1b
@@ -617,10 +618,11 @@ function spellbookPanel() {
   return ['Spellbook · Circle ' + ROMAN[c], h];
 }
 function runePanel() {
-  if (!P.held) return null; const sp = P.held.sp, L = runes();
+  if (!P.held) return null; const sp = P.held.sp, L = runes(), K = sp.id === MG.TOME.RECALL ? shipKeysHeld() : [];   // Recall on a ship's key goes to her deck
   let h = `<p class="note">${esc(sp.n)}: choose a rune (${Math.max(0, P.held.until - GT).toFixed(1)} s left).</p>`;
-  if (!L.length) h += '<p class="warn">You carry no runes. Buy blank runes from the apothecary.</p>';
+  if (!L.length && !K.length) h += '<p class="warn">You carry no runes. Buy blank runes from the apothecary.</p>';
   for (const it of L) h += `<div class="row"><span class="nm">Rune · ${it.mark ? esc(it.mark.name) : '<span class="note">blank</span>'}</span>${btn('mrune', sp.effect === 'travel_preparation' ? (it.mark ? 'Overwrite' : 'Mark') : 'Use', { u: it.uid }, 'ac')}</div>`;
+  for (const it of K) h += `<div class="row"><span class="nm">${esc(SF.itemName(it))} · <span class="note">to her deck</span></span>${btn('mrune', 'Use', { u: it.uid }, 'ac')}</div>`;
   for (const t of tomes()) {   // UOR-1b: the places in each rune tome
     const E = MG.tomeRunes(t); h += `<div class="sec">${isLib(t) ? 'Rune library' : 'Rune tome'} · ${E.length} / ${MG.TOME.RUNES}</div>`;
     if (sp.effect === 'travel_preparation') { h += '<p class="note">A tome is not marked: mark a rune, then put it into the tome.</p>'; continue; }

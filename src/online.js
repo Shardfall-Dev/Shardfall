@@ -1460,7 +1460,7 @@ function onlineStep(dt) {
   { const q = Q(); if (q.beacon === 3 && !protAt(P.x, P.y) && Math.hypot(P.x - LM.gate.x, P.y - LM.gate.y) < 14) { q.beacon = 4; log('You pass Brine Road Gate. Full-loot wilderness rules apply out here: die and everything you carry stays on your body.', '#ff9a6a'); } }   // MP-05-10c: game.js questTick's notice (this page's only)
   if (W.magic) gateTick();   // MP-05-06b: the realm's Rune Gates (src/magic.js GATES): expiry, and the 'Step through?' prompt in a mouth
   if (FIELDS.length) owFieldsExpire();   // MP-05-06b: walls fall on their own clock (the server drops them at the same moment)
-  if (SHIPV.list.length || SHIPV.bar) shipsTick(dt);   // UOR-6: the helm bar (the server sails them)
+  if (SHIPV.list.length || SHIPV.bar !== 'none') shipsTick(dt);   // UOR-6: the helm bar (the server sails them)
   if (P.ghost && Math.floor(GT * 2) !== Math.floor((GT - dt) * 2)) { const n = owNearShrine(); if (n !== W.nearShrine) { W.nearShrine = n; owBar(); } }
 }
 /* doors (MP-05-01b): the realm's doors are the server's. owDoors sets them all from a list of the closed ones (welcome, reconnect,
@@ -1926,8 +1926,9 @@ function owRuneAct(a, d) {
     const lib = isLib(t) ? LIB.at.get(t) : null;
     return owSend('cast', lib ? { op: 'release', rune: t.sid, entry: +d.e, house: lib.house } : { op: 'release', rune: t.sid, entry: +d.e });
   }
-  const it = P.pack.items.find(i => i.uid === +d.u && i.id === 'rune');
+  const it = P.pack.items.find(i => i.uid === +d.u && i.id === 'rune') || shipKeysHeld().find(i => i.uid === +d.u);
   if (!it || !it.sid) return log('Choose one of your runes.', '#ffb070');
+  if (it.id !== 'rune') return owSend('cast', { op: 'release', rune: it.sid });   // a ship's key: Recall to her deck
   if (sp.effect === 'travel_preparation') {
     if (a === 'mrune' && it.mark) { PANEL_MARK = { uid: it.uid }; openPanel('mmark'); return; }   // the game's 'Overwrite mark?' panel
     return owSend('cast', { op: 'release', rune: it.sid, name: owPlaceName(P.x, P.y) });
@@ -2068,7 +2069,7 @@ function owMagicEvent(p, a, t) {   // what everyone in view sees: the chant, a f
     const e = p.end ? p.to : p.from, blink = sp && sp.effect === 'movement'; if (!e) return;
     FX.push(blink ? { k: 'puff', x: e[0], y: e[1], t0: GT, dur: .4 } : { k: 'ring', x: e[0], y: e[1], c: '#ffe08a', t0: GT, dur: .8 });
     if (a !== P) try { sndAt('magic.blink', { x: e[0], y: e[1] }, { key: 'blink' + (a ? a.id : '') + !!p.end }); } catch (x) { }   // someone else steps away, or arrives
-    if (p.end && a === P) { P.sel = null; P.armed = false; try { if (sp) spellSnd(sp, P); } catch (x) { } if (p.gate) log('You step through the gate.', '#ffe08a'); else if (!blink) log(`The rune pulls you to ${owMarkName(p.to)}.`, '#ffe08a'); refreshHud(); }
+    if (p.end && a === P) { P.sel = null; P.armed = false; try { if (sp) spellSnd(sp, P); } catch (x) { } if (p.gate) log('You step through the gate.', '#ffe08a'); else if (p.ship) log(`The key pulls you aboard ${p.ship}.`, '#ffe08a'); else if (!blink) log(`The rune pulls you to ${owMarkName(p.to)}.`, '#ffe08a'); refreshHud(); }
     return;
   }
   if (p.k === 'spell' && Array.isArray(p.chest)) { owChestSpellSeen(p, a, sp); return; }   // MP-05-06b: a chest spell
@@ -2584,7 +2585,7 @@ function owGuildPanel() {
   if (master) {
     h += `<div class="sec">Other guilds</div>`;
     if (!W.gdir) h += `<div class="acts">${btn('gdir', 'List the guilds', {})}</div>`;
-    else h += (W.gdir.filter(x => x.id !== g.id).map(x => `<div class="row"><span class="nm">${esc(x.name)} [${esc(x.abbr)}] <small>${x.n | 0} members</small></span>${g.wars.some(y => y.id === x.id) || g.allies.some(y => y.id === x.id) ? '' : btn('gdeclare', 'Declare war', { g: x.id, k: 'war' }) + btn('gdeclare', 'Offer alliance', { g: x.id, k: 'ally' })}</div>`).join('') || '<p class="note">No other guild yet.</p>') + `<div class="acts">${btn('gdir', 'Refresh', {})}</div>`;
+    else h += (W.gdir.filter(x => x.id !== g.id).map(x => `<div class="row"><span class="nm">${esc(x.name)} [${esc(x.abbr)}] <small>${x.n | 0} member${x.n === 1 ? '' : 's'}</small></span>${g.wars.some(y => y.id === x.id) || g.allies.some(y => y.id === x.id) ? '' : btn('gdeclare', 'Declare war', { g: x.id, k: 'war' }) + btn('gdeclare', 'Offer alliance', { g: x.id, k: 'ally' })}</div>`).join('') || '<p class="note">No other guild yet.</p>') + `<div class="acts">${btn('gdir', 'Refresh', {})}</div>`;
   }
   h += `<div class="row"><span class="nm">Show [${esc(g.abbr)}] over my head</span>${btn('gshow', g.show ? 'On' : 'Off', { on: g.show ? 0 : 1 }, g.show ? 'on' : '')}</div>`;
   h += `<p class="note">${master || officer ? 'To invite: choose another player, press ⋯ and Invite to guild. ' : ''}There is no guild chat: speak aloud as always.</p>`;
@@ -2597,7 +2598,7 @@ PANELS.guildhall = owGuildPanel;
   const g = owGuild(), cost = (ONP && ONP.GUILD_FOUND_COST) || 5000;
   const add = g ? `<div class="sec">Guild charter</div><p class="note">You belong to ${esc(g.name)} [${esc(g.abbr)}]. ${btn('gopen', 'Guild', {})}</p>`
     : `<div class="sec">Guild charter</div><p class="note">Found a guild: its Charter Stone is kept in the bank's registry. The charter costs ${cost} gold, from your bank first, then your pack.</p><div class="row"><input id="gname" type="text" maxlength="32" placeholder="Guild name" style="flex:1;min-width:0"><input id="gabbr" type="text" maxlength="4" placeholder="ABBR" style="width:4.5em"></div><div class="acts">${btn('gfound', 'Found the guild', {}, 'ac')}</div>`
-    + `<div class="sec">The guild roll</div>` + (ONW.gdir ? (ONW.gdir.map(x => `<div class="row"><span class="nm">${esc(x.name)} [${esc(x.abbr)}] <small>${x.n | 0} members</small></span></div>`).join('') || '<p class="note">No guild is on the roll yet.</p>') : '<p class="note">Every guild\'s Charter Stone is in the registry. Ask a guildmaster or officer to invite you.</p>') + `<div class="acts">${btn('gdir', ONW.gdir ? 'Read it again' : 'Read the guild roll', {})}</div>`;   // batch 5: anyone may read the roll (The Roll of Guilds)
+    + `<div class="sec">The guild roll</div>` + (ONW.gdir ? (ONW.gdir.map(x => `<div class="row"><span class="nm">${esc(x.name)} [${esc(x.abbr)}] <small>${x.n | 0} member${x.n === 1 ? '' : 's'}</small></span></div>`).join('') || '<p class="note">No guild is on the roll yet.</p>') : '<p class="note">Every guild\'s Charter Stone is in the registry. Ask a guildmaster or officer to invite you.</p>') + `<div class="acts">${btn('gdir', ONW.gdir ? 'Read it again' : 'Read the guild roll', {})}</div>`;   // batch 5: anyone may read the roll (The Roll of Guilds)
   return [r[0], r[1] + add, r[2]]; }; }
 function owGuildAct(a, d) {
   const W = ONW, send = p => owSend('guild', p);

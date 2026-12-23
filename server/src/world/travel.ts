@@ -46,10 +46,13 @@ export function markRefusal(w: COL.World, pockets: Pocket[], x: number, y: numbe
 }
 /* magic.js travelCheck: may this character travel to dest now? (no combat travel lock: it was never set offline either) */
 export function travelRefusal(SF: any, ch: any, o: { ghost: boolean; rooted: boolean }, w: COL.World, dest: { x: number; y: number }): string | null {
+  return travelerRefusal(SF, ch, o) || (COL.canStand(w, dest.x, dest.y) ? null : 'The destination is blocked.');
+}
+/* the traveller's own side of it, wherever the journey ends (a ship's deck is no ground of the map) */
+export function travelerRefusal(SF: any, ch: any, o: { ghost: boolean; rooted: boolean }): string | null {
   if (o.ghost) return 'Ghosts cannot travel this way.';
   if (SF.EQ.encumbrance(ch).ratio > 1 + 1e-9) return 'You are carrying too much to travel.';
   if (o.rooted) return 'You are rooted in place.';
-  if (!COL.canStand(w, dest.x, dest.y)) return 'The destination is blocked.';
   return null;
 }
 /* magic.js effectOn 'movement': the point itself (range and sight are the release's checks). occupied: someone stands there */

@@ -59,7 +59,7 @@ import { conjureRation, castNightSight, sightExpires, clearSight, sightStatus, r
 import { GUISE_EFFECTS, castDisguise, formOf, castForm, guiseExpires, clearGuise, shownName, shownLook, guiseLook, guiseStatus, type Guise } from './guise';   // MP-05-06b, Veiled Identity and Borrowed Form
 import { areaBases } from './magic';   // MP-05-06b, the areas
 import { VOYAGE, VOYAGE_LINES, sailTo, sailLine, gateLine, gateAt } from './voyages';
-import { TRAVEL, TRAVEL_EFFECTS, GATE_SPELL, markRefusal, travelRefusal, blinkRefusal, runeOf, markOf, validMark, mouthOf, landingSpot, inPocket, type Gate } from './travel';
+import { TRAVEL, TRAVEL_EFFECTS, GATE_SPELL, markRefusal, travelRefusal, travelerRefusal, blinkRefusal, runeOf, markOf, validMark, mouthOf, landingSpot, inPocket, type Gate } from './travel';
 import { MAGIC, newCasting, spellOf, refusePrep, prepEnds, prepItems, spellHit, creatureSpell, creatureResist, creatureInt, evalCheck, manaRegen, cureRoll, poisonCast, manaCast, bindCast, bindBreak, pinRoot, applyStats, armorBoon, boonSecs, hexSecs, wardOf, monAcc, monRawMul, effectiveStats, statusOf, type Casting } from './magic';
 import { SUMMON, SUMMONERS, summonSpawner, bossStage, bossCall, inPool, type Call } from './summons';
 import { FIX, FX_EMPTY, fixtureRefusal, fixtureReward, fixtureWakes, fixtureOmen, fxSpawner, type FixtureState } from './fixtures';
@@ -156,6 +156,7 @@ export interface Actor {
   /* UOR-9c: the account is a Greenhand guide (gm/guides.ts), read at the hello; others see gd: 1 with the guild tag */
   guide?: boolean;
   s: MV.MoveState; ctx: MV.MoveCtx; speed: number; changed: boolean;
+  walked?: { x: number; y: number; sect?: number };   // where the last movement step left it: put elsewhere since (boarded, sent home, turned to face), it has moved for those who see it
   inputs: Input[]; lastSeq: number; credit: number; acked: number;
   viewing: boolean; known: Known; cell: number; slot: number; dirty: boolean;
   doorsLate?: Map<string, [number, number]>; doorsAt?: [number, number];   // PL-05-06: doors that moved while it was too far to be told, and where it stood when they were last looked at (doorsNear)
@@ -873,7 +874,7 @@ export class World {
       had.info = had.ch ? Object.assign({}, o.info, { equip: wornOf(had.ch) }) : Object.assign({}, o.info, { equip: had.info.equip });
       return { actor: had, resumed: true };
     }
-    const ab = this.shipAt(o.realmId, o.position, o.ch);   // UOR-6: saved on a deck: back aboard her, or on the nearest land if she is gone
+    const ab = this.shipAt(o.realmId, o.position, o.ch, !this.cameIn.has(o.characterId)); this.cameIn.add(o.characterId);   // UOR-6: saved on a deck: back aboard her, or on the nearest land if she is gone
     const p = ab ? ab.at : this.resolvePosition(this.landedPosition(o.realmId, o.position), o.info.town, o.realmId);
     const a: Actor = { kind: 'player', nid: this.nextNid++, characterId: o.characterId, accountId: o.accountId, realmId: o.realmId, info: o.info,
       s: { x: p.x, y: p.y, sect: p.sect, stam: Math.min(o.stam, o.ctx.stamMax), lastDrain: -99, t: 0, sc: undefined, sl: undefined }, ctx: o.ctx, speed: 0, changed: true,
@@ -884,7 +885,7 @@ export class World {
          player's hour went, they gave characters many shapes, and every system read them the slow way. A new
          optional field of Actor goes here too (tests/server/unit/tick-shapes.test.ts) */
       hidden: undefined, gmHidden: undefined, veil: undefined, noto: undefined, ship: undefined, rootUntil: undefined, pinUntil: undefined, keen: undefined, task: undefined, craft: undefined, pick: undefined, coat: undefined, hiding: undefined, stealing: undefined,
-      wfx: undefined, ccr: undefined, wRef: undefined, quiet: undefined, houseIn: undefined, ghNoted: undefined, hotbar: undefined, locks: undefined, peaceAt: undefined, houseAway: undefined, houseAwayAt: undefined, ignores: undefined, pets: undefined, stabled: undefined,
+      walked: undefined, wfx: undefined, ccr: undefined, wRef: undefined, quiet: undefined, houseIn: undefined, ghNoted: undefined, hotbar: undefined, locks: undefined, peaceAt: undefined, houseAway: undefined, houseAwayAt: undefined, ignores: undefined, pets: undefined, stabled: undefined,
       spiritUntil: undefined, snooped: undefined, law: undefined, harm: undefined, report: undefined, bwLog: undefined, bwAddr: undefined, doorsLate: undefined, doorsAt: undefined };
     if (a.ch) { stamp(this.SF, allItems(a.ch)); CH_AT.set(a.ch, { a, w: this }); }
     if (a.ch) { const mx = this.SF.maxHp(a.ch); a.hp = Math.min(mx, Math.max(a.ghost ? 0 : 1, o.hp ?? mx)); if (a.ghost) { a.hp = 0; a.ctx = Object.assign({}, a.ctx, { ghost: true }); } a.mana = Math.max(0, Math.min(this.SF.maxMana(a.ch), Number.isFinite(a.mana) ? a.mana : 0)); }
@@ -919,7 +920,7 @@ export class World {
     this.contractTaken.delete(characterId);   // SBX-4: taken hunts are not saved: leaving the world drops them
     this.guildGone(a);   // MP-08c: its standing invitations lapse (membership is saved with the realm)
     this.guard('banner', () => this.stdLeft(a));   // BW-06: leaving the world gives a carried standard back
-    { const BB = this.bannerBooks.get(a.realmId); if (BB) BB.entered.delete(characterId); } this.bannerCds.delete('s|' + characterId);
+    { const BB = this.bannerBooks.get(a.realmId); if (BB) BB.entered.delete(characterId); this.guardStruck.delete(characterId); } this.bannerCds.delete('s|' + characterId);
     this.bannerNews.delete(characterId); this.bannerAsks.delete(characterId); this.bannerCds.delete(characterId); this.bannerCds.delete('v|' + characterId);   // BW-03
     this.petsOut(a);   // MP-05-07: its pets leave with it (their rows are written with the character)
     this.escortPark(a);   // UOR-1d: a journey waits ten minutes for its character to come back (a lost signal, a restart)
@@ -975,7 +976,7 @@ export class World {
       this.guardEach('move', a => {
         const tw = this.walkWorld(a);   // UOR-6: aboard a ship, her deck is the only ground
         a.credit = Math.min(MAX_CREDIT, a.credit + 1);
-        const x0 = a.s.x, y0 = a.s.y, s0 = a.s.sect; let moved = 0, steps = 0, stair = false, sprint = false;
+        const at = a.walked || (a.walked = { x: a.s.x, y: a.s.y, sect: a.s.sect }); let moved = 0, steps = 0, stair = false, sprint = false;
         while (a.inputs.length && a.credit >= 1) {
           const i = a.inputs.shift()!; a.credit -= 1; steps++;
           const held = !!(a.rootUntil && a.rootUntil > this.now);   // MP-05-02: a Paralyzing Blow holds the character where it stands; its intents are spent as standing still
@@ -985,7 +986,10 @@ export class World {
         }
         if (!steps) { const r = MV.step(tw, a.s, zero, a.ctx, COL); if (r.stair) { stair = true; this.tookStair(a, r.stair); } }   // standing still: stamina recovers (and a stair under you still takes you)
         a.speed = stair ? 0 : moved / (P.TICK_MS / 1000);
-        a.changed = a.s.x !== x0 || a.s.y !== y0 || a.s.sect !== s0 || (a.speed === 0) !== (moved === 0);
+        /* against where the last step left it, not where this one began: a command between two ticks that put it somewhere (a plank, a
+           shrine, a house's door, a key's pull) was lost here, and everyone else saw it at the old place until it next walked */
+        a.changed = a.s.x !== at.x || a.s.y !== at.y || a.s.sect !== at.sect || (a.speed === 0) !== (moved === 0);
+        at.x = a.s.x; at.y = a.s.y; at.sect = a.s.sect;
         if (moved || stair) { a.dirty = true; a.movedAt = this.now; this.place(a); if (tw.hin && tw.hin.size) this.houseWalk(a, tw); }   // MP-08h-03: a banned character never stays inside; an owner's visit
         if (a.veil && (moved > 0 || stair)) this.endVeil(a, VEIL_LINES.ends);   // MP-05-06b: magic.js magicTick, moving ends the veil (a skill-hidden character stays hidden and walks on its quiet steps)
         if (moved > 0 && (a.mg as Meditation).med) this.endMeditate(a, MED_LINES.moved);   // MP-05-06b: game.js onPlayerMoved
@@ -1871,6 +1875,8 @@ export class World {
       const why = blinkRefusal(w, x!, y!, occupied) || this.houseTravelRefusal(a, x!, y!); if (why) return why + held;   // MP-08h-03: never into another's house
       to = { x: x!, y: y! };
     } else {
+      const sk = cmd.house === undefined && typeof cmd.rune === 'string' ? a.ch.pack.items.find((i: any) => i.sid === cmd.rune && i.id === LOCKS.KEY) : null;
+      if (sk) { const why = sp.id === MG.TOME.RECALL ? this.shipRecall(a, sp, sk) : 'Only Rune Recall works on a ship\'s key.'; return why ? why + held : null; }
       const r: { it: any } | { why: string } = cmd.house !== undefined ? this.libraryTome(a, cmd.house, cmd.rune) : runeOf(a.ch, cmd.rune); if ('why' in r) return r.why + held;   // SBX-2: or a house's rune library
       if (sp.effect === 'travel_preparation') {
         if (r.it.id !== 'rune') return 'Mark a rune, then put it into your tome.' + held;   // UOR-1b
@@ -5297,7 +5303,7 @@ export class World {
   }
   /* put a body on a deck spot (board) or ashore (leave, sink, dock): its place, the grid, a move row */
   private shipPut(b: Actor | Creature, at: [number, number], r: Remains | null) {
-    b.s.x = at[0]; b.s.y = at[1]; b.changed = true; this.place(b);
+    b.s.x = at[0]; b.s.y = at[1]; b.changed = true; this.place(b); if (b.kind === 'creature') b.jumped = true;
     if (b.kind === 'player') { b.ship = r ? r.nid : undefined; b.dirty = true; b.inputs = []; }
   }
   /* where a character put off a ship lands: standable ground within SHIPS.landReach of (x, y), else its own town (QA-009) */
@@ -5319,7 +5325,7 @@ export class World {
     for (const c of fol) {
       if (c.dead || (c.rootUntil && c.rootUntil > p.now)) continue;
       const at = petSpot({ order: 'follow', x: -1, y: -1 } as PetRow, a.s.x, a.s.y, (x, y) => p.petStand(x, y), taken);
-      c.s.x = at.x; c.s.y = at.y; c.changed = true; this.place(c);
+      c.s.x = at.x; c.s.y = at.y; c.changed = true; c.jumped = true; this.place(c);
     }
   }
   /* bodies standing in a ship's hull (characters aboard, her pets, bodies and piles on deck), by kind */
@@ -5332,10 +5338,16 @@ export class World {
     for (const o of this.remains.values()) if (o !== r && !o.ship && o.realmId === r.realmId && SHX.inRect(rect, o.s.x, o.s.y) && !land(o.s.x, o.s.y)) things.push(o);   // on her deck: never a body on the pier beside her (security review)
     return { people, pets, things };
   }
+  private cameIn = new Set<string>();   // characters that have entered the world since this process started
+  /* the ship someone is aboard, for the saved position */
+  aboardId(a: Actor): string | undefined { const r = this.shipOn(a); return r ? r.id : undefined; }
   /* a saved place on a deck: back aboard (where she lies now), else null */
   /* (security review: never from land beside a hull, and never onto a locked ship whose key the character does not carry: the
      place saved is a place, not a right to be aboard; whoever is refused lands on the nearest shore) */
-  private shipAt(realmId: string, pos: any, ch?: any): { r: Remains; at: { x: number; y: number; sect: number } } | null {
+  /* first: the character's first entry since this process started (World.add). After a crash the ship lies where the last ground save
+     had her, up to a minute behind the crew's own saved places, so a crew saved aboard her (position.ship) goes back on her deck
+     wherever she is, within SHIPS.crashReach; at any other time she sailed on without them, and they land. */
+  private shipAt(realmId: string, pos: any, ch?: any, first = false): { r: Remains; at: { x: number; y: number; sect: number } } | null {
     if (!this.ships.size || !pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.y) || !this.terrain) return null;
     if (COL.canStand(this.worldOf(realmId), pos.x, pos.y)) return null;   // standing ground: never aboard from there
     for (const r of this.ships.values()) {
@@ -5344,6 +5356,11 @@ export class World {
       if (sh.locked && !(ch && holdsKey(ch.pack.items, sh))) continue;
       const p = SHX.deckOk(sh, pos.x, pos.y) ? [pos.x, pos.y] : SHX.boardSpot(sh, pos.x, pos.y); if (!p) continue;
       return { r, at: { x: p[0], y: p[1], sect: Number.isInteger(pos.sect) ? pos.sect : 0 } };
+    }
+    if (first && typeof pos.ship === 'string') for (const r of this.ships.values()) {
+      if (r.id !== pos.ship || r.realmId !== realmId) continue; const sh = r.ship!;
+      if (Math.hypot(sh.x - pos.x, sh.y - pos.y) > SHIPS.crashReach || (sh.locked && !(ch && holdsKey(ch.pack.items, sh)))) return null;
+      const p = SHX.boardSpot(sh, sh.x, sh.y, this.deckTaken(r)); return p ? { r, at: { x: p[0], y: p[1], sect: Number.isInteger(pos.sect) ? pos.sect : 0 } } : null;
     }
     return null;
   }
@@ -5380,6 +5397,32 @@ export class World {
     const a = this.actors.get(characterId); if (!a || !this.shipOn(a)) return false;
     const o = SHX.parse(text); if (!o) return false; this.shipOrder(a, o); return true;
   }
+  private deckTaken(r: Remains): number[][] { const out: number[][] = []; for (const o of this.actors.values()) if (o.ship === r.nid) out.push([o.s.x, o.s.y]); return out; }
+  /* put this character and the pets that follow it on her deck, nearest (x, y); false when there is no room */
+  private shipStepOn(a: Actor, r: Remains, x: number, y: number): boolean {
+    const sh = r.ship!, taken = this.deckTaken(r), at = SHX.boardSpot(sh, x, y, taken); if (!at) return false;
+    const pets = a.ghost ? [] : this.followers(a, 6);
+    this.shipPut(a, at, r); taken.push(at);
+    for (const c of pets) { const q = SHX.boardSpot(sh, at[0], at[1], taken); if (!q) break; this.shipPut(c, q, r); taken.push(q); }
+    return true;
+  }
+  /* Rune Recall on a ship's key (old UO): the caster and the pets beside it arrive on her deck, wherever she lies, so a ship left at
+     sea by a death or a lost line is never out of her captain's reach. The key must be in the pack; it opens nothing else. */
+  private shipRecall(a: Actor, sp: any, key: any): string | null {
+    const r = [...this.ships.values()].find(o => o.realmId === a.realmId && LOCKS.fits(key, o.ship!)); if (!r) return 'That key fits no ship at sea.';
+    const sh = r.ship!;
+    if (a.ship === r.nid) return 'You are already aboard.';
+    if (a.ch.mount) return this.SF.SK.RIDE_LINES.board;
+    if (this.settling.has('ship:' + r.id)) return 'She is still being launched. Try again in a moment.';
+    const why = travelerRefusal(this.SF, a.ch, { ghost: a.ghost, rooted: !!(a.rootUntil && a.rootUntil > this.now) }); if (why) return why;
+    const from = [Math.round(a.s.x * 100) / 100, Math.round(a.s.y * 100) / 100], x0 = a.s.x, y0 = a.s.y;
+    if (!this.shipStepOn(a, r, sh.x, sh.y)) return SHIP_LINES.noRoom;
+    a.mg.held = null; a.mg.readyAt = this.now + this.SF.MAGERY.RECOVERY; a.armed = 0; this.stats.travels++; sh.used = this.now;
+    this.sink(a, 'combat', { k: 'spell', ph: 'released', id: sp.id });
+    const ev = { k: 'spell', a: a.nid, t: a.nid, id: sp.id, from, to: [Math.round(a.s.x * 100) / 100, Math.round(a.s.y * 100) / 100], ship: sh.name };
+    this.event(a.realmId, x0, y0, Object.assign({ end: 0 }, ev)); this.event(a.realmId, a.s.x, a.s.y, Object.assign({ end: 1 }, ev));
+    this.tellShip(r); return null;
+  }
   private shipBoard(a: Actor, nid?: number): string | null {
     if (a.ship) return 'You are already aboard.';
     if (a.ch && a.ch.mount) return this.SF.SK.RIDE_LINES.board;   // UOR-5c: never ride onto a deck
@@ -5389,11 +5432,7 @@ export class World {
     const pl = nearPlank(sh, a.s.x, a.s.y); if (pl.d > SHX.BOARD_REACH + .5) return SHIP_LINES.plank;
     const key = !a.ghost && !!a.ch && holdsKey(a.ch.pack.items, sh);
     if (!sh.planks[pl.i]) { if (sh.locked && !key) return SHIP_LINES.locked; sh.locked = false; sh.planks[pl.i] = true; }
-    const taken: number[][] = []; for (const o of this.actors.values()) if (o.ship === r.nid) taken.push([o.s.x, o.s.y]);
-    const at = SHX.boardSpot(sh, a.s.x, a.s.y, taken); if (!at) return SHIP_LINES.noRoom;
-    const pets = a.ghost ? [] : this.followers(a, 6);
-    this.shipPut(a, at, r); taken.push(at);
-    for (const c of pets) { const q = SHX.boardSpot(sh, at[0], at[1], taken); if (!q) break; this.shipPut(c, q, r); taken.push(q); }
+    if (!this.shipStepOn(a, r, a.s.x, a.s.y)) return SHIP_LINES.noRoom;
     if (key) sh.used = this.now;
     this.tellShip(r); this.shipTell(a, SHIP_LINES.boarded(sh.name, key), { ph: 'board', nid: r.nid }); return null;
   }
@@ -5402,9 +5441,9 @@ export class World {
     if (a.rootUntil && a.rootUntil > this.now) return 'You cannot move.';
     const pl = nearPlank(sh, a.s.x, a.s.y); if (pl.d > SHX.BOARD_REACH + .5) return SHIP_LINES.plankShore;
     const key = !a.ghost && !!a.ch && holdsKey(a.ch.pack.items, sh);
-    if (!sh.planks[pl.i] && sh.locked && !key) return SHIP_LINES.locked;
     const stand = this.landStand(a.realmId), land = SHX.landNear(pl.x, pl.y, SHX.LAND_REACH, stand); if (!land) return SHIP_LINES.noLand;
-    if (!sh.planks[pl.i]) { sh.locked = false; sh.planks[pl.i] = true; }
+    /* nobody is shut in: from her deck anyone may step ashore; without her key a locked plank closes and locks again behind them */
+    if (!sh.planks[pl.i] && (!sh.locked || key)) { sh.locked = false; sh.planks[pl.i] = true; }
     const pets = this.onBoard(r).pets.filter(c => c.pet && c.pet.owner === a.characterId && !PO.holds(c.pet.order));
     this.shipPut(a, land, null);
     for (const c of pets) this.shipPut(c, SHX.landNear(land[0], land[1], 2.5, stand) || land, null);
@@ -9599,8 +9638,8 @@ export class World {
         if (!b.viewing) return `${this.tradeName(b)} cannot answer right now.`;
         const cd = this.guildCds.get(characterId) ?? -1e9; if (this.now < cd) return 'Wait a moment before you invite again.';
         this.guildCds.set(characterId, this.now + GUILD.inviteCd);
+        const held = G.invites.get(b.characterId); if (held && held.until >= this.now && held.from !== characterId) return `${this.tradeName(b)} is considering another invitation.`;   // never replaced while it stands; said before "You invite …", which would be untrue
         this.sink(a, 'combat', { k: 'guild', g: G.view(mine!, characterId, this.guildOnline), msg: GUILD_LINES.invited(this.tradeName(b)) });
-        const held = G.invites.get(b.characterId); if (held && held.until >= this.now && held.from !== characterId) return `${this.tradeName(b)} is considering another invitation.`;   // never replaced while it stands
         if (ignoresOf(b.ignores, characterId)) return null;   // ignored: the invitation goes nowhere, and nobody is told (MP-08a)
         G.invites.set(b.characterId, { guild: mine!.id, from: characterId, fromName: this.tradeName(a), to: b.characterId, until: this.now + GUILD.inviteFor });
         const gs = this.bannerOf(a.realmId).guildSide(mine!.id);   // BW-03: joining a sworn guild swears you to its side: the invitation says so
@@ -9695,6 +9734,17 @@ export class World {
     this.guildTell(realmId, g, (how === 'removed' ? GUILD_LINES.removed(m.name) : GUILD_LINES.resigned(m.name)) + (r.newMaster ? ' ' + GUILD_LINES.master(r.newMaster.name) : ''));
     return null;
   }
+  /* a character was deleted (the HTTP delete, or guildSweep): it leaves its guild as if it had resigned, so a guild whose master
+     deletes the character gets a new master at once. A deleted character can be restored for some days, so a guild it is alone in
+     stands until it is purged (purged: the row is gone). A charter still being sealed is left to its own write. */
+  characterDeleted(characterId: string, purged = false) {
+    for (const [realmId, G] of this.guildBooks) {
+      const g = G.of(characterId); if (!g || g.pending === characterId || (g.members.length < 2 && !purged)) continue;
+      this.guildDrop(realmId, g, characterId, 'resigned');
+    }
+  }
+  /* everyone on a guild roll who is not in the world: the server asks the database which of them are deleted or purged (app.ts) */
+  guildRoll(): string[] { const out: string[] = []; for (const G of this.guildBooks.values()) for (const g of G.byId.values()) for (const m of g.members) if (!this.actors.has(m.id)) out.push(m.id); return out; }
   /* the character left the world: invitations from or to it lapse; members still in the world see it as away */
   private guildGone(a: Actor) {
     const G = this.guildBooks.get(a.realmId); if (!G) return;
@@ -10153,6 +10203,7 @@ export class World {
   private guardHurt(a: Actor, hg: NonNullable<ReturnType<World['bannerGuardOf']>>, dmg: number, ev: Record<string, unknown>) {
     const g = hg.g, max = g.max ?? BN.CFG.guardHp, left = Math.max(0, (g.hp ?? max) - Math.max(0, dmg)); g.hp = left;
     this.event(a.realmId, g.s.x, g.s.y, Object.assign({ a: a.nid, t: g.nid, dmg, hp: Math.ceil(left), max }, ev));
+    this.guardStruck.add(a.characterId);
     if (!g.foe && !g.beast) { g.foe = a.characterId; g.foeSeen = this.now; }
     if (left <= 0) this.sideGuardSlain(a, hg);
   }
@@ -10189,7 +10240,7 @@ export class World {
     this.learned(a, r.learnedBy); this.wornOut(a, r.wornBy, r.brokeBy);
     const dmg = r.hit ? Math.max(0, r.dmg) : 0, left = Math.max(0, hp - dmg);
     this.event(a.realmId, g.s.x, g.s.y, { k: !r.hit ? 'miss' : r.parried ? 'parry' : 'hit', a: a.nid, t: g.nid, dmg: r.dmg, hp: Math.ceil(left), max, w: w.ammo ? 'Bow' : r.w.fam || 'Unarmed' });
-    g.hp = left;
+    g.hp = left; this.guardStruck.add(a.characterId);
     if (g.foe !== a.characterId && !g.beast) { g.foe = a.characterId; g.foeSeen = now; }   // he turns on whoever strikes him
     if (left <= 0) this.sideGuardSlain(a, hg);
   }
@@ -10204,10 +10255,11 @@ export class World {
     this.bannerSave();
   }
   /* an enemy of the side a hired guard may fight: alive, seen (not hidden), sworn to the other side */
+  private guardStruck = new Set<string>();   // who has struck a hired guard since entering the world: the arrival grace is over
   private sideFoe(v: Actor, side: 'oath' | 'pact'): Offender | null {
     if (!v.ch || v.ghost || v.hidden || this.actors.get(v.characterId) !== v) return null;
     const BB = this.bannerBooks.get(v.realmId); if (!BB || !BN.enemies(side, BB.sideOf(v.characterId, true))) return null;
-    if (BB.now() - (BB.entered.get(v.characterId) ?? 0) < BN.CFG.freshMs) return null;   // review: not the moment it comes into the world
+    if (!this.guardStruck.has(v.characterId) && BB.now() - (BB.entered.get(v.characterId) ?? 0) < BN.CFG.freshMs) return null;   // review: not the moment it comes into the world, unless it strikes a guard itself
     return { id: v.characterId, nid: v.nid, x: v.s.x, y: v.s.y, noto: 'criminal' };
   }
   /* BW-07: a shop's sale in a held town carries the town's tax (percent of the price): + goes to the holder's treasury, − comes out of it */
