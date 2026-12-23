@@ -53,7 +53,7 @@ function dunfLevel(L, K, rooms, depth) {
     if (!ENV_SPR[id] || (had[name] || 0) >= (q[1] > 2 || o.w < 14 ? 1 : 2) || used.some(u => u[2] === name) && len < 12 || a < (n ? o.x : o.y) + .1 || b > (n ? o.x + o.w : o.y + o.h) - .1 || used.some(u => a < u[1] + .5 && b > u[0] - .5) || !tall(id, w, h, x, y, n)) return false;
     for (const s of dunfSpan(a, b)) { const px = n ? s : x + dep / 2, py = n ? y + dep / 2 : s; if (near(props, px, py, .5 + dep / 2) || near(keep, px, py, .75 + dep / 2)) return false; }
     if (STAIRS.some(t => Math.hypot(t.x + .5 - x, t.y + .5 - y) < 2.5)) return false;
-    used.push([a, b, name]); had[name] = (had[name] || 0) + 1; out.wall.push({ id, x, y, n, name }); if (light) LIGHTS.push({ x: (n ? x : x + dep) - .5, y: (n ? y + dep : y) - .5, r: light }); DUNF.n++; return true; };
+    used.push([a, b, name]); had[name] = (had[name] || 0) + 1; out.wall.push({ id, x, y, n, name }); if (light) LIGHTS.push({ x: (n ? x : x + dep) - .5, y: (n ? y + dep : y) - .5, r: light, df: name }); DUNF.n++; return true; };
   const flat = (name, x, y) => { out.floor.push([dunfId(L.dg, 'f_' + name), x, y]); DUNF.n++; };
   rooms.forEach((o, i) => {
     const U = [[], []], had = {}, hero = K.wall.filter(q => K.hero.includes(q[0]) && at(q[4], depth) > 0);

@@ -3763,6 +3763,7 @@ function render() {
   if (!inDun && !ST && typeof hwGround === 'function') hwGround(ctx, x0, x1, y0, y1, camX, camY, vw, vh);   // Hearthwake: snow on the ground in towns (src/hearthwake.js)
   }
   if (ENVOK && inDun && !(gc && !GCACHE.moves.has(inDun))) dunfGround(ctx, inDun, camX, camY, vw, vh);   // what lies on a dungeon's floor (src/dungeonfurnish.js)
+  if (inDun) DMOOD.ground(ctx, camX, camY, vw, vh);   // the mist on a dungeon's floor (src/dungeonmood.js)
   if (!inDun && !ST && typeof wxGround === 'function') wxGround(ctx, camX, camY, vw, vh);   // wet ground, puddles, settled snow, grass tufts (src/weather-fx.js); the surf runs over it
   if (ENVOK && !inDun && !ST) waterDraw(ctx, camX, camY, vw, vh);   // moving surf over the still water (src/water.js)
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + 120) continue; if (inDun && (VOID[y * W + x] || levelAt(x, y) !== inDun)) continue; const t = tAt(x, y); if (TALL[t]) vis.push({ d: x + y + 1, x, y, t }); else if (inDun && t === T.SU) vis.push({ d: x + y + .3, x, y, t }); const k = y * W + x, pc = PIECES.get(k); if (pc) { const inF = ST && ST.foot.has(k); for (const p of pc) if (!inDun || p.dun) { if (ST && !p.up && (inF || storeyUnder(ST, p))) { if (p.stair === ST) vis.push({ d: ST.host.x + ST.host.y - 2.5, p }); continue; } vis.push({ d: p.d, p }); } } }   // underground: only a level's own props (p.dun), and nothing outside the level
