@@ -536,7 +536,7 @@ function legalAttack(a, t, w) {
   return null;
 }
 function provoke(t, a) { if (t.kind !== 'mon' || !alive(t)) return; t.lastHitBy = a; if (!t.target) { t.target = a; if (t.state === 'idle') t.state = 'chase'; } t.hidden = false; }
-function missFx(t, a) { floater(t.x, t.y, t === P ? 'dodge' : 'miss', '#c8c8c8'); if (t && t.kind === 'mon' && a && a !== t) monProvoked(t, a); }
+function missFx(t, a) { try { FEEL.miss(a, t); } catch (e) { }   /* the over-reach and the sway aside (src/fightfeel.js) */ floater(t.x, t.y, t === P ? 'dodge' : 'miss', '#c8c8c8'); if (t && t.kind === 'mon' && a && a !== t) monProvoked(t, a); }
 /* v0.43.1: any attack on a creature, hit or miss, is aggression. A creature heading home turns and fights from where it stands
    (its pursuit is measured from here, not from its old chase start), and it does not heal while someone is attacking it. */
 function monProvoked(m, src) {
@@ -3612,7 +3612,7 @@ function drawBestiaryCorpse(g, e, x, y) {
 function drawEnt(e) {
   if (e.towing && typeof mynocTow === 'function') mynocTow(e, false);   // a towed cart behind its puller (not part of the puller's name height)
   const c0 = ctx; NPM.on = ctx === lbx; NPM.minY = Infinity; try { drawEnt0(e); } finally { NPM.on = false; ctx = c0; }
-  e._npF = NPM.frame; if (NPM.minY === Infinity) return;
+  e._npF = NPM.frame; if (NPM.minY === Infinity) return; if (e._flF === NPM.frame && e._nh) return;   // a knocked body keeps its name where it was (src/fightfeel.js)
   const h = cl(pxOf(e.x, e.y)[1] - CAM.y - NPM.minY, 6, 420); e._nh = e._nh ? e._nh + (h - e._nh) * (h > e._nh ? .5 : .08) : h;
 }
 /* the creature or person you are attacking (armed on it) gets a red outline around its sprite (v0.82); a target you only selected
@@ -3627,8 +3627,10 @@ function olBegin(g0, x, y) {
   const g = O.g; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, O.W, O.H);
   g.setTransform(m.a, m.b, m.c, m.d, m.e - O.ox, m.f - O.oy); g.globalAlpha = g0.globalAlpha; g.imageSmoothingEnabled = false; O.my = NPM.minY; NPM.minY = Infinity; return g;
 }
-function olEnd(g0) {
+function olEnd(g0, bare, flash) {   // bare: no outline, only the sprite; flash: 0-1, the sprite whitened for the instant a blow lands (src/fightfeel.js)
   const O = OUTL, s = O.sg; O.g.setTransform(1, 0, 0, 1, 0, 0);
+  if (flash > 0) { O.g.globalCompositeOperation = 'source-atop'; O.g.globalAlpha = Math.min(1, flash); O.g.fillStyle = '#fff6e0'; O.g.fillRect(0, 0, O.W, O.H); O.g.globalAlpha = 1; O.g.globalCompositeOperation = 'source-over'; }
+  if (bare) { g0.save(); g0.setTransform(1, 0, 0, 1, 0, 0); g0.globalAlpha = 1; g0.imageSmoothingEnabled = false; npDraw.call(g0, O.c, O.ox, O.oy); g0.restore(); NPM.minY = Math.min(O.my, NPM.minY === Infinity ? Infinity : NPM.minY + O.oy); return; }
   s.setTransform(1, 0, 0, 1, 0, 0); s.globalCompositeOperation = 'source-over'; s.clearRect(0, 0, O.W, O.H); s.drawImage(O.c, 0, 0); s.globalCompositeOperation = 'source-in'; s.fillStyle = O.col; s.fillRect(0, 0, O.W, O.H); s.globalCompositeOperation = 'source-over';
   g0.save(); g0.setTransform(1, 0, 0, 1, 0, 0); g0.globalAlpha = 1; g0.imageSmoothingEnabled = false;
   for (const [dx, dy] of OUTL.k) npDraw.call(g0, O.s, O.ox + dx, O.oy + dy);
@@ -3649,7 +3651,8 @@ function drawEnt0(e) {
   if (e.kind === 'pet') { g.strokeStyle = '#5aa8ff'; g.lineWidth = 1.5; g.beginPath(); g.ellipse(x, y, 14 * big, 7 * big, 0, 0, 7); g.stroke(); }
   if (P.sel === e && !P.ghost) { g.strokeStyle = relColor(e); g.lineWidth = 2; g.beginPath(); g.ellipse(x, y, 20 * big, 10 * big, 0, 0, 7); g.stroke(); }
   else if (!P.ghost && typeof tgtIsLast === 'function' && tgtIsLast(e)) { g.save(); g.strokeStyle = relColor(e); g.globalAlpha = .7; g.lineWidth = 1.5; g.setLineDash([4, 4]); g.beginPath(); g.ellipse(x, y, 20 * big, 10 * big, 0, 0, 7); g.stroke(); g.restore(); }   // controls C8: your last target, a dashed ring
-  const ol = attackOutlined(e) && ctx === lbx; if (ol) { g = ctx = olBegin(g0, x, y); }   // the attacked target: sprite into the scratch canvas (ctx too: some renderers draw on ctx)
+  const fp = FEEL.pose(e), fla = fp && ctx === lbx && big <= 3 ? fp.flash : 0; if (fp) { FEEL.apply(g, fp, x, y); e._flF = NPM.frame; }   // the weight of a blow: knocked, stepping in, giving under it (src/fightfeel.js); the shadow and the rings stay
+  const ol = attackOutlined(e) && ctx === lbx; if (ol || fla > 0) { g = ctx = olBegin(g0, x, y); }   // the attacked target: sprite into the scratch canvas (ctx too: some renderers draw on ctx)
   const rt = (e === P || e.kind === 'remote') && typeof rideTypeOf === 'function' ? rideTypeOf(e) : null, rs = rt ? rideSeat(g, e, rt, x, y) : null;   // UOR-5c: a rider: the horse, then the rider in its saddle (src/mounts.js)
   if ((e.kind === 'player' || e.kind === 'remote') && drawForm(g, e, x, y)) { }
   else if (drawGearActor(g, e, x, y)) { }                                            // layered equipment renderer (src/gear-render.js), when on
@@ -3666,12 +3669,17 @@ function drawEnt0(e) {
   else if (e.summon) drawSummon(g, e, x, y);
   else if (e.kind === 'pet') { g.globalAlpha = .85; g.fillStyle = '#7ab060'; g.beginPath(); g.ellipse(x, y - 14, 8, 12, 0, 0, 7); g.fill(); g.fillStyle = '#c8e890'; g.fillRect(x - 4, y - 20, 2, 2); g.fillRect(x + 2, y - 20, 2, 2); g.strokeStyle = '#5a8a40'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 6, y - 24); g.lineTo(x - 10, y - 36); g.moveTo(x + 5, y - 24); g.lineTo(x + 9, y - 38); g.stroke(); }
   if (rs) rideSeatEnd(g, e, rs);
-  if (ol) { ctx = lbx; olEnd(g0); }
+  if (ol || fla > 0) { ctx = lbx; olEnd(g0, !ol, fla); }
   if ((e === P || e.kind === 'remote') && typeof owStdDraw === 'function') owStdDraw(g0, e, x, y);   // BW-06: a town's standard over the bearer's shoulder
   if (e.ward > 0 || e.rooted > GT) VFX.state(g0, e, x, y, big);                       // a ward that stands, roots that hold
   g0.restore(); if (e.towing && typeof mynocTow === 'function') mynocTow(e, true);   // a towed cart in front of its puller (src/mynoc.js)
 }
-function drawCorpse(e) {
+function drawCorpse(e) {   // a fresh body still carries its last blow: knocked along it, lit by it (src/fightfeel.js)
+  if (!e.pile && !e.chestKey && !e.online && GT - (e.t0 || -9) < .4) FEEL.fell(e, corpseIsPerson(e) && !corpseIsScout(e));
+  const fp = e._flC ? FEEL.corpse(e) : null; if (!fp) return drawCorpse0(e);
+  const g = ctx; g.save(); g.translate(fp.dx, fp.dy); try { drawCorpse0(e); } finally { g.restore(); }
+}
+function drawCorpse0(e) {
   const g = ctx, x = SX(e.x, e.y), y = SY(e.x, e.y);
   if (!e.pile && !e.chestKey && !e._pxFell && !e.online && GT - (e.t0 || -9) < .4) VFX.fell(e, corpseIsPerson(e) && !corpseIsScout(e));   // dust, and a person's soul (online: the death event does it)
   if (!e.pile && !e.chestKey) drawBlood(g, e, x, y);                                // a pool under every body (src/corpses.js)
@@ -3804,7 +3812,7 @@ function render() {
   /* upstairs (src/storeys.js) the camera looks at the place over the host building, a storey up: the town is drawn in its own frame (camX, camY);
      the pocket's people in theirs (CAM, which input, names and effects use), so a pocket point lands exactly over its host point */
   const ST = VIEW = storeyView(), sox = ST ? ST.dx : 0, soy = ST ? ST.dy : 0, slift = ST ? STOREY_PX : 0, pvx = P.x - sox, pvy = P.y - soy;
-  let camX = SX(pvx, pvy) - vw / 2, camY = SY(pvx, pvy) - slift - 34 - vh / 2; camX = Math.round(camX); camY = Math.round(camY); CAM.x = camX + SX(sox, soy); CAM.y = camY + SY(sox, soy) + slift; CAM.f = DPR / DP; NPM.frame++;
+  let camX = SX(pvx, pvy) - vw / 2, camY = SY(pvx, pvy) - slift - 34 - vh / 2; camX = Math.round(camX); camY = Math.round(camY); { const fk = FEEL.cam(); if (fk) { camX += fk[0]; camY += fk[1]; } }   /* the camera's kick when a blow lands (src/fightfeel.js) */ CAM.x = camX + SX(sox, soy); CAM.y = camY + SY(sox, soy) + slift; CAM.f = DPR / DP; NPM.frame++;
   const inDun = levelAt(Math.floor(pvx), Math.floor(pvy)); ctx.setTransform(1, 0, 0, 1, 0, 0); if (!ENVOK || !GCACHE.on || GCACHE.moves.has(inDun)) { ctx.fillStyle = inDun ? '#000' : '#0a1a30'; ctx.fillRect(0, 0, LW, LH); }   /* the ground cache covers every pixel itself */
   ctx.setTransform(1, 0, 0, 1, -camX, -camY); ctx.imageSmoothingEnabled = false;
   const inv = (sx, sy) => [(sx / HW + sy / HH) / 2, (sy / HH - sx / HW) / 2]; const cs = [inv(camX, camY), inv(camX + vw, camY), inv(camX, camY + vh), inv(camX + vw, camY + vh)];
@@ -4264,7 +4272,7 @@ function optionsPanel() {
   h += row('Controls hint', onoff('opthint', SETTINGS.ctrlHint !== false), 'A small box on the left that shows which key or controller button does what, for the window you have open.');
   h += row('Winter snow', onoff('optsnow', SETTINGS.snow !== false), 'During Hearthwake (18 December to 6 January): falling snow, and snow on the ground in towns. Turn it off on a slow phone; the festive lights stay.');
   h += row('Reduced gore', onoff('optgore', SETTINGS.gore === 'reduced'), 'Blood becomes dark water everywhere, Wyrmhold\'s severed heads carved wooden effigies, its carcasses sacks. Nothing else changes.');
-  h += row('Reduced effects', onoff('optfx', SETTINGS.fx === 'reduced'), 'Fewer sparks and no bursts of light: calmer for the eyes, and lighter work for a slow phone.');
+  h += row('Reduced effects', onoff('optfx', SETTINGS.fx === 'reduced'), 'Fewer sparks, no bursts of light and no camera shake when a blow lands: calmer for the eyes, and lighter work for a slow phone.');
   if (typeof wxOptionRow === 'function') h += wxOptionRow(row, seg);   // UOR-9a (src/weather.js)
   if (typeof ONW !== 'undefined' && ONW && ONW.ignores) {   // MP-08a: online, the players whose speech you do not hear
     h += '<div class="sec">Ignored players</div>' + (ONW.ignores.length ? ONW.ignores.map(e => `<div class="row"><span class="nm">${esc(e.name || 'Someone')}</span>${btn('ignore', 'Hear again', { id: e.id, op: 'remove' })}</div>`).join('') : '<p class="note">Nobody. Choose another player, press ⋯ and Ignore to stop hearing what they say.</p>');
@@ -5696,7 +5704,7 @@ window.__SF.mktPurse = mktPurse;   // tests: the keeper's market purse (SBX-3 wo
 Object.assign(window.__SF, { drawBlood, drawHeroCorpse, corpseIsPerson, drawFigure3D });   // tests: corpses (src/corpses.js)
 window.__SF.petGrowDev = { petGrow, petGrowFight, loreUse };   // tests: pets that grow (SK.PET_GROW, tests/pet-smoke)
 Object.assign(window.__SF, { RL, RLG, rlDev, rlTick, rlGrid, rlPlan, rlNews, rlBardPos, rlEncStart, rlTownName, rlNearestTown });   // Living World part 2 (src/roadlife.js)
-Object.assign(window.__SF, { SHOPS, MYP, ABL, mypSellRate, mypRepair, mypPopulate, VFX, WFX });   
+Object.assign(window.__SF, { SHOPS, MYP, ABL, mypSellRate, mypRepair, mypPopulate, VFX, WFX, FEEL });   
 Object.assign(window.__SF, { ACT, dropPile, lootGuard, ghostBody, playerDies, resurrect, finishSkin, skin, tameStart, rmEnt, addEnt });   // loot/carve guards (v0.106), for the browser suites   // Mynoc's people (src/mynoc-people.js)
 Object.assign(window.__SF, { CEMETERIES, CEM_LOG, CEM_SPAWNS, CEM_LOOT, CEM_LICH_DELAY, cemAt, cemLoot, cemZoneAt, killMon, ecoNight, ENV_SPR }); Object.defineProperty(window.__SF, 'CEMK', { get: () => CEMK });   // town cemeteries (src/cemeteries.js)   // Mynoc's people (src/mynoc-people.js)
 Object.assign(window.__SF, { TIER, TIER_DOZE, tierStep, tierBusy, tierInspect, tierMeasure, ECO_POP, ecoRestore, ecoSpawnKeys, ecoLoad });   // Living World phase 6 (src/tiers.js, src/ecology.js)

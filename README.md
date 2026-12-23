@@ -10,6 +10,12 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 - A completed trade writes both traders' items from one view of the ground.
 - Server only. Tests: `tests/server/auth.test.ts`, `tests/server/pair-ground.test.ts`.
 
+## vNEXT — Fights with weight
+
+Blows look like they land. The striker steps into the swing, holds a beat at contact and recovers; the one struck is knocked the way the blow went and settles again (a creature gives under it, a person is never drawn more than 5 px from their shadow). A miss carries the striker too far while the other sways aside, a blow on a shield throws the striker back off it, a bow kicks its archer, and an arrow or a spell knocks its mark. Creatures gather themselves while they wind up and throw their weight forward with the strike. A body takes its last blow down with it, and a big one shakes the ground as it lands. The camera kicks a few pixels when you are struck, when a heavy weapon of yours lands and when a great spell comes down. How heavy a blow looks comes from the weapon's mass and the striker's size, not from the damage rolled.
+Pictures only: no rule, damage, timing or server change, and nothing is saved. Options > Reduced effects (and the system's reduce-motion setting) turns the camera kick and the flash off.
+Code `src/fightfeel.js` (`FEEL`), hooked from `VFX.hit`, `VFX.swing`, `VFX.shot`, `VFX.land`, `missFx`, `drawEnt0`, `drawCorpse` and the camera in `render`; notes `docs/art/FIGHT_WEIGHT.md`; test `tests/combat-smoke/weight.js`.
+
 ## vNEXT — Ships and harbours
 
 Ships are painted (a red strake, striped sails, pennants) and no longer have their hulls cut off flat; they sit on the water with a shadow and foam, throw a bow wave and leave a wake, and show a stern lantern at night. Piers have lantern posts, rope coils, crab pots, nets, tied-up rowing boats and gulls. Pictures only: sailing, boarding and walking are the same.

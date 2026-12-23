@@ -130,6 +130,7 @@ const VFX = (() => {
   const shedSheet = (e, big) => { const s = shed(e), dark = typeof SETTINGS !== 'undefined' && SETTINGS.gore === 'reduced'; return s === 'blood' ? (dark ? 'water_a' : big ? 'blood_c' : rn() < .5 ? 'blood_a' : 'blood_b') : s ? s + '_a' : ''; };
   /* a blow lands on t (called beside every impact sound offline, and from the server's hit events online) */
   function hit(t, src, kind, hx, lethal) {
+    try { FEEL.blow(t, src, kind, hx, lethal); } catch (e) { }   // the knock, the flash and the camera's kick (src/fightfeel.js)
     if (pxOff || !t || t.x === undefined || kind === 'spell') return; hx = hx || {};
     if (kind === 'poison') { if (!pxNear('venom', t.x, t.y, .8)) px('venom', t.x, t.y, { sc: 1.5, crowd: t !== P, kind: 'venom' }); return; }
     const mine = t === P || src === P, crowd = !mine, z = ctrZ(t), from = src && src.x !== undefined && src !== t ? src : null, dx = from ? (t.x - from.x) - (t.y - from.y) : 1, flip = dx < 0;
@@ -147,6 +148,7 @@ const VFX = (() => {
   const beast = e => { if (!e || (e.kind !== 'mon' && e.kind !== 'pet') || !e.type || !MON[e.type] || MON[e.type].scout) return false; const f = typeof ecoP === 'function' ? ecoP(e.type).f : ''; return !/orcs|criminals|undead|giants|constructs|elementals|lizardfolk|oozes/.test(f); };
   /* the weapon's path through the air: an edge cuts an arc, a point thrusts, blunt weapons and claws have only their impact */
   function swing(a, t, fam) {
+    try { FEEL.swing(a, t, fam); } catch (e) { }   // the step into the blow (src/fightfeel.js)
     if (pxOff || !a || !t || a.x === undefined || t.x === undefined) return; const k = /Dagger/.test(fam) ? 'thrust' : /Sword|Glaive|Polearm|Axe/.test(fam) ? 'slash' : ''; if (!k || beast(a)) return;
     const dx = sx(t.x, t.y) - sx(a.x, a.y), dy = sy(t.x, t.y) - sy(a.x, a.y), flip = dx < 0, q = k === 'slash' ? .3 : .45, ang = Math.atan2(dy, Math.abs(dx) + .01);
     px(k, a.x + (t.x - a.x) * q, a.y + (t.y - a.y) * q, { z: k === 'slash' ? 6 : -26, sc: k === 'slash' ? .95 : .7, flip, rot: (flip ? -1 : 1) * ang * (k === 'slash' ? .5 : 1), crowd: a !== P && t !== P, kind: 'swing' });
@@ -300,6 +302,7 @@ const VFX = (() => {
     if (look && /^magery\./.test(id)) { P_ = PAL[look[0]] || PAL.arcane; name = look[1]; }
     else { const e = sp.effect || ''; P_ = /fire|burn|ember/.test(id + e) ? PAL.fire : /heal|mend|cure/.test(id + e) ? PAL.heal : /hex|curse/.test(id + e) ? PAL.hex : /venom|poison/.test(id + e) ? PAL.venom : PAL.arcane; name = /heal|mend/.test(id + e) ? 'none' : /hex/.test(id + e) ? 'hex' : /fire|burn|ember/.test(id + e) ? 'fire' : /venom|poison/.test(id + e) ? 'poison' : 'wallcast'; }
     const f = recipe(name); if (f) f(at(where), P_, sp, src);
+    try { const pw = { fire: 1, blast: 2, pillar: 2, chain: 2, storm: 2.5, meteor: 4, quake: 4 }[name]; if (pw) FEEL.boom(where, pw); } catch (e) { }   // a great spell shakes the ground it lands on (src/fightfeel.js)
   }
 
   /* ================= update + draw ================= */
@@ -467,6 +470,7 @@ const VFX = (() => {
      and puffs a little flash and dust at the bow. */
   function shot(e, tx, ty, bolt) {   // a shooter's release (called where an arrow is loosed): the arrow's start, a flash at the bow
     if (!e) return; const dx = tx - e.x, dy = ty - e.y, l = Math.hypot(dx, dy) || 1, ax = dx / l, ay = dy / l;
+    try { FEEL.release(e, tx, ty); } catch (e2) { }   // the bow's kick (src/fightfeel.js)
     if (dt) { flash(e.x + ax * .5, e.y + ay * .5, 52, bolt ? 7 : 9, .22, '#fff4d0'); for (let i = 0; i < N(4); i++) part(e.x + ax * .5, e.y + ay * .5, 52, ax * rr(.5, 1.6) + rr(-.2, .2), ay * rr(.5, 1.6) + rr(-.2, .2), rr(-10, 20), .3, 1, '#f4efe4', { k: 4, d: 3 }); }
     return { x: e.x + ax * .45, y: e.y + ay * .45 };
   }
