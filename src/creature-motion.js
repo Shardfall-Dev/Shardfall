@@ -29,6 +29,17 @@ const CMAT = {
   kings_reflection: { shade: '#4a5c9c', gloss: 1.1, a: .86 } };  // a reflection: glass-pale, blue in its shadows, not quite solid
 function cmMat(id) { return (typeof id === 'string' && CMAT[id]) || null; }
 const cmSeed = e => ((e.id || 0) * 2654435761 >>> 0) / 4294967296;   // each creature its own beat, so a pack never breathes in step
+/* The newer creatures' walks are locked to the ground they cover, with the stride measured from the clip itself, so the feet never slide.
+   Most of them have only a walk, and a walk's stride is short: at a charge the legs of a bear cycled 6.5 times a second, a boar's and a
+   rat's over 9, which reads as a flicker, not a run. So the pace of the legs has a ceiling that falls with the size of the body (CMP); past
+   it the stride lengthens instead, as a running animal's does. At a stroll, and for every creature whose charge is under its ceiling
+   (the orc and the other two-legged ones), nothing changes. Returns the distance to count towards the walk cycle. */
+const CMP = { base: 6.4, perSize: 1.7, min: 3.2, max: 5.6 };   // cycles a second: base − perSize × size, kept between min and max
+function cmStride(e, L, d) {
+  const A = L.animations, w = A.run && (e.run ?? e.speed > 3.5) ? A.run : A.walk, v = e.speed || 0; if (!w || !w.strideTiles || !(v > 0)) return d;
+  const cap = cl(CMP.base - CMP.perSize * ((MON[e.type] || {}).size || 1), CMP.min, CMP.max), hz = v / w.strideTiles;
+  return hz > cap ? d * cap / hz : d;
+}
 /* the pose of a creature on a first-pack sheet when it is neither winding up nor striking */
 function cmPose(e, row) {
   const md = MON[e.type] || {}, W = BA.walk;
@@ -76,4 +87,4 @@ function cmDraw(g, e, p, x, y, s) {
   if (NPM.on) npTrack(g, [src[0], src[1], 0, dw, dh, dx0, dy0, dw, dh]);   // its name keeps the height of the body at rest: it does not bob with the breath
   return true;
 }
-Object.assign(window.__SF, { CMO, CMAT, BSS, BSSM, cmPose, cmDraw });   // tests/bestiary-smoke
+Object.assign(window.__SF, { CMO, CMAT, CMP, cmStride, BSS, BSSM, cmPose, cmDraw });   // tests/bestiary-smoke

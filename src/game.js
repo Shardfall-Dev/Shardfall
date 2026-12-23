@@ -3548,7 +3548,7 @@ function bsLayoutPose(e, L) {
 }
 function bestiaryPose(e) {
   const L = bsLayout(e.type);
-  if (L) { if (e._wx != null) e._wd = (e._wd || 0) + Math.min(1, Math.hypot(e.x - e._wx, e.y - e._wy)); e._wx = e.x; e._wy = e.y;   // distance walked, for stride-locked walks
+  if (L) { if (e._wx != null) e._wd = (e._wd || 0) + cmStride(e, L, Math.min(1, Math.hypot(e.x - e._wx, e.y - e._wy))); e._wx = e.x; e._wy = e.y;   // distance walked, for stride-locked walks (a charge keeps a pace its legs can have: src/creature-motion.js)
     return bsLayoutPose(e, L); }
   const atk = BA.attack, ci = atk.contactIndex, row = e.sect || 0;
   if (e.state === 'tele') return { row: e.atkSt === e.st ? e.atkRow : row, col: atk.frames[ci - 1], ph: 'windup' };

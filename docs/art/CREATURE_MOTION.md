@@ -35,6 +35,14 @@ The dragons were left alone: their new model is due on 28 December.
   fall to (gold darkens to bronze, not to grey), `gloss` deepens the contrast as metal does, `a` makes it a little see-through (the
   King's reflections, .86). Only the painted pixels change.
 
+- `cmStride` / `CMP` in `src/creature-motion.js` (used by `bestiaryPose`): a ceiling on how fast a charging creature's legs cycle.
+  The newer creatures' walks are locked to the ground with the stride measured from the clip, so feet never slide; but most have
+  only a walk, and at a charge a bear's legs cycled 6.5 times a second, a boar's and a rat's over 9. On a 30-frame phone that is
+  three or four pictures a cycle (the deer showed 4 of its 8 frames): a flicker, not a run. The ceiling is `6.4 − 1.7 × size`
+  cycles a second, kept between 3.2 and 5.6; past it the stride lengthens, as a running animal's does. At a stroll nothing changes,
+  nor for the orc and the other two-legged creatures, whose charge is under the ceiling. **A call taken here:** it trades a little
+  foot slide at full charge for legs the eye can follow; set `CMP.max` and `CMP.min` to 99 to have the old lock back.
+
 ## Tuning
 
 `CMO` in `src/creature-motion.js` is the whole table: `br` share of the height the top rises with a breath, `pw` 1 the whole body or 2
