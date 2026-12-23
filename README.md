@@ -4,6 +4,11 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Ground piles cost the server little at 200 players
+
+- **Tick cost, 2026-12-19:** since piles lie an hour (#758) a busy square holds hundreds, and staging's 200-player tick grew (interest 3.9 → 6.6 ms, send 4.2 → 5.5 ms). Every viewer read every pile near it every tick, and a walker at the edge of a square of piles was told each of them again and again.
+- Each cell's still bodies (piles and corpses, not ships) are kept in its snapshot until one is dropped or taken away; a viewer re-reads them only when that set changes or it has walked far enough to change what it sees of them. The enters and leaves are exactly the ones the plain scan made (new cases in `tests/server/unit/crowd.test.ts`).
+- A pile or corpse now leaves your view 8 m past the view radius instead of 4 (`STILL_MARGIN`, never past the scanned square). In the 1800-pile bench: pile enter/leave messages 35 → 10 a tick, interest about 2.6 → 2.3 ms (local box).
 ## vNEXT — Cheaper socket sends on a busy server
 
 - **Busy-realm send pacing** (`SEND_PACE` in `server/src/realtime/gateway.ts`, owner 2026-12-19: movement 10 times a second when 100+ are on): with 100 or more connections, a connection whose queue holds nothing but `state` (movement, its own place) is written every second tick (half the players on even ticks, half on odd), and its two states go as **one**: the newer tick and self, and the newest row of every body that moved in either tick. Anything else (a hit, a word, an enter or leave) goes out that tick with the state before it, and replies still go at once. No body's last place is lost, nothing is reordered, seq has no gap. Staging showed that only writing two states in one socket write cut writes by 44 % and saved nothing (the bytes are the cost), hence the merge. Local 200 bots, gameplay, 180 s runs off/on: send 2.55 / 2.51 → 1.55 / 1.74 ms, out 2.6 → 2.2 MB/s, states −33 %. Below 100 players nothing changes. `/api/metrics` realtime `paceHeld` / `paceMerged` count the held writes and merged states.
