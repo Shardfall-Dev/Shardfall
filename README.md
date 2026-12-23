@@ -4,6 +4,15 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — A quarter off the server's 200-player tick
+
+- **Tick cost, 2026-12-23** (launch limits: 200 players under 15 ms average, 40 ms p99). Every message to every player is the same as before, byte for byte; nothing about the game changes.
+- **One object shape for each kind of body.** Creatures had eight shapes again (coats, quality and flight fields were added after birth) and every character ended up with nearly a shape of its own; every field is now there from the start (`Population.born`, `World.add`), and all species share one shape. A new optional field goes there too: `tests/server/unit/tick-shapes.test.ts` fails otherwise.
+- **Interest:** a cell whose bodies stayed put is refreshed in place (only positions and movers), and a cell a player knows completely is skipped up to the leave radius, not only the view radius. Row numbers are looked up instead of written afresh.
+- **Creatures:** each map cell lists its creatures and characters once until someone comes or goes. Open ground is one byte a tile (`server/src/world/openground.ts`), so most `canStand` questions are one read.
+- **Send:** a state held back for a tick (`SEND_PACE`) is written as text once, when it leaves; plain-ASCII messages go to the socket as one string instead of two buffers each.
+- Scratch bench, 200 characters on one CPU (four runs each side): step about 14.5 → 11 ms; interest 4.0 → 2.5, creatures 4.8 → 3.2. The hosted run decides.
+
 ## vNEXT — Ground piles cost the server little at 200 players
 
 - **Tick cost, 2026-12-19:** since piles lie an hour (#758) a busy square holds hundreds, and staging's 200-player tick grew (interest 3.9 → 6.6 ms, send 4.2 → 5.5 ms). Every viewer read every pile near it every tick, and a walker at the edge of a square of piles was told each of them again and again.

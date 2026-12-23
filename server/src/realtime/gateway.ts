@@ -84,7 +84,7 @@ import { addrPrefix } from '../ops/addr';   // IPv6 by its /64 (anticheat audit 
 
 interface Conn {
   id: number; socket: WebSocket; sessionId: string; sessionToken: string; accountId: string; characterId: string | null; realmId: string | null; joining: string | null;
-  seq: number; alive: boolean; tokens: number; lastRefill: number; violations: number; outbox: string[]; outboxBytes: number; urgent: boolean; ps: { p: { tick: number; you: unknown; moves: unknown[] }; seq: number; id?: string } | null; closed: boolean; noGrace: boolean; leaving?: boolean; log: any; resyncAt?: number; resyncWait?: ReturnType<typeof setTimeout> | null;
+  seq: number; alive: boolean; tokens: number; lastRefill: number; violations: number; outbox: string[]; outboxBytes: number; urgent: boolean; ps: { p: { tick: number; you: unknown; moves: unknown[] }; seq: number; id?: string; texts: string[] | null } | null; closed: boolean; noGrace: boolean; leaving?: boolean; log: any; resyncAt?: number; resyncWait?: ReturnType<typeof setTimeout> | null;
   openedAt: number; bytesIn: number; bytesOut: number; msgsOut: number;   // traffic of this connection, for the health metrics
   ip: string; helloTimer: NodeJS.Timeout | null;                            // admission (MP-01-03)
 }
@@ -109,10 +109,32 @@ const BUCKET = 40, REFILL_PER_S = 20, MAX_OUTBOX_BYTES = 1 << 20, MAX_BUFFERED =
    of a body that moved (World.moveRow), are turned into text once a tick instead of once per viewer. The result is exactly
    P.encode's text (tests/server/unit/crowd.test.ts). Rows are not changed after they are made, so the cache is safe. */
 const rowText = new WeakMap<object, string>();
-export function encodeState(payload: { moves?: unknown[] } & Record<string, unknown>, opts: { id?: string; seq?: number }): string {
+/* the texts the interest scan made with these very rows (World, MOVES_TEXT), or null */
+const scanTexts = (moves: unknown): string[] | null => moves === MOVES_TEXT.moves && MOVES_TEXT.text !== null && MOVES_TEXT.text.length === (moves as unknown[]).length ? MOVES_TEXT.text : null;
+/* a text message's frame head as ws writes it (RFC 6455: final, text, unmasked), one character a byte; n: the text's bytes */
+export function frameHead(n: number): string {
+  if (n < 126) return String.fromCharCode(0x81, n);
+  if (n < 65536) return String.fromCharCode(0x81, 126, n >> 8, n & 255);
+  return String.fromCharCode(0x81, 127, 0, 0, 0, 0, Math.floor(n / 16777216) & 255, (n >> 16) & 255, (n >> 8) & 255, n & 255);
+}
+/* which bodies have a row in moves: marked by nid in an array kept from call to call (tick cost, 2026-12-23: a set made for every held
+   state was most of the merging). The answer is good until the next call. A nid too large for the array (or not one) is kept in a set */
+const MARK_MAX = 1 << 21; let markAt = new Int32Array(4096), markGen = 0;
+function marks(moves: number[][]): (nid: number) => boolean {
+  if (++markGen >= 0x7fffffff) { markAt.fill(0); markGen = 1; }
+  let far: Set<number> | null = null;
+  for (let i = 0; i < moves.length; i++) {
+    const n = moves[i][0]; if (!(n >= 0 && n < MARK_MAX)) { (far || (far = new Set())).add(n); continue; }
+    if (n >= markAt.length) { const a = new Int32Array(Math.min(MARK_MAX, Math.max(n + 1, markAt.length * 2))); a.set(markAt); markAt = a; }
+    markAt[n] = markGen;
+  }
+  const at = markAt, gen = markGen; return n => at[n] === gen || (far !== null && far.has(n));
+}
+/* texts: the rows of moves as text, one each, when the caller has them (a state held back: Gateway.send) */
+export function encodeState(payload: { moves?: unknown[] } & Record<string, unknown>, opts: { id?: string; seq?: number }, texts: string[] | null = scanTexts(payload.moves)): string {
   const { moves, ...rest } = payload; if (!Array.isArray(moves)) return P.encode('state', payload, opts);
   let rows = '';
-  if (moves === MOVES_TEXT.moves && moves.length === MOVES_TEXT.n) rows = MOVES_TEXT.text;   // the interest scan joined them already (World, MOVES_TEXT)
+  if (texts !== null && texts.length === moves.length) rows = texts.join(',');
   else for (let i = 0; i < moves.length; i++) { const r = moves[i] as object; let t = rowText.get(r); if (t === undefined) { t = JSON.stringify(r); rowText.set(r, t); } rows += (i ? ',' : '') + t; }
   const head = JSON.stringify(rest);   // moves goes last, where the world puts it: { tick, you, moves }
   let text = '{"v":' + P.PROTOCOL_VERSION + ',"type":"state","p":' + head.slice(0, -1) + (head.length > 2 ? ',' : '') + '"moves":[' + rows + ']}';
@@ -1461,18 +1483,28 @@ export class Gateway implements PageWorld, GuideWorld {
     /* SEND_PACE: a state for a connection whose queue holds only the state it was held back with last tick takes that one's place,
        one state carrying both ticks: the newer self and tick, and the newer row of every body that moved in either (owner, 2026-12-19:
        movement 10 times a second when busy). Staging showed that two states in one write saved nothing: the bytes are the cost */
-    if (type === 'state' && !now && c.ps && !c.urgent && c.outbox.length === 1 && this.conns.size >= SEND_PACE.busyAt && id === c.ps.id) {
-      const q = payload as { tick: number; you: unknown; moves: unknown[] }, old = c.ps.p.moves, nw = q.moves || [];
-      let moves = nw;
-      if (old && old.length) { const seen = new Set<number>(); for (const r of nw) seen.add((r as number[])[0]); moves = nw.slice(); for (const r of old) if (!seen.has((r as number[])[0])) moves.push(r); }
-      const p = { tick: q.tick, you: q.you, moves }, text = encodeState(p, { id, seq: c.ps.seq });
-      c.outboxBytes += text.length - c.outbox[0].length; c.outbox[0] = text; c.ps.p = p; this.paceMerged++; return;
+    if (type === 'state' && !now && c.ps && this.conns.size >= SEND_PACE.busyAt && id === c.ps.id) {
+      const q = payload as { tick: number; you: unknown; moves: unknown[] }, ps = c.ps, old = ps.p.moves, nw = q.moves || [], nt = scanTexts(q.moves);
+      let moves = nw, texts = nt;
+      if (old && old.length) {
+        const ot = ps.texts, seen = marks(nw as number[][]);
+        moves = nw.slice(); texts = nt && ot && ot.length === old.length ? nt.slice() : null;
+        for (let i = 0; i < old.length; i++) if (!seen((old[i] as number[])[0])) { moves.push(old[i]); if (texts) texts.push(ot![i]); }
+      }
+      ps.p = { tick: q.tick, you: q.you, moves }; ps.texts = texts; this.paceMerged++; return;
     }
-    const seq = ++c.seq, text = type === 'state' ? encodeState(payload as any, { id, seq }) : P.encode(type, payload, { id, seq });
+    const seq = ++c.seq;
+    /* tick cost (2026-12-23): a state that may be held back is kept as it is and written as text once, when it leaves or when something
+       is queued behind it (settle): a state whose place is taken by the next one is never written at all */
+    if (type === 'state' && !now && !c.outbox.length && this.conns.size >= SEND_PACE.busyAt) { c.ps = { p: payload as any, seq, id, texts: scanTexts((payload as any).moves) }; c.outbox.push(''); return; }
+    this.settle(c);
+    const text = type === 'state' ? encodeState(payload as any, { id, seq }) : P.encode(type, payload, { id, seq });
     if (now) { this.flushOne(c); return this.write(c, text); }
     if (c.outboxBytes + text.length > MAX_OUTBOX_BYTES) { c.log.warn({ queued: c.outbox.length, bytes: c.outboxBytes }, 'send queue full'); this.world.metrics.slowConsumers++; return this.close(c, P.CLOSE.TRY_LATER, 'slow consumer', false); }
-    c.outbox.push(text); c.outboxBytes += text.length; if (type !== 'state') c.urgent = true; else if (c.outbox.length === 1 && this.conns.size >= SEND_PACE.busyAt) c.ps = { p: payload as any, seq, id };
+    c.outbox.push(text); c.outboxBytes += text.length; if (type !== 'state') c.urgent = true;
   }
+  /* the state kept as it is at the head of the queue (ps) is written as text: it can no longer be merged */
+  private settle(c: Conn) { const s = c.ps; if (!s) return; c.ps = null; const t = c.outbox[0] = encodeState(s.p, { id: s.id, seq: s.seq }, s.texts); c.outboxBytes += t.length; }
   private write(c: Conn, text: string) {
     if (c.closed || c.socket.readyState !== 1) return;
     if (c.socket.bufferedAmount > MAX_BUFFERED) { c.log.warn('socket buffer full'); this.world.metrics.slowConsumers++; return this.close(c, P.CLOSE.TRY_LATER, 'slow consumer', false); }
@@ -1493,9 +1525,30 @@ export class Gateway implements PageWorld, GuideWorld {
      without the outer cork every message was its own system call; nested corks are counted, so the frames go out together at
      the uncork, in order. */
   private flushOne(c: Conn) {
-    const q = c.outbox; c.outbox = []; c.outboxBytes = 0; c.urgent = false; c.ps = null; if (!q.length) return;
+    this.settle(c);
+    const q = c.outbox; if (!q.length) { c.outboxBytes = 0; c.urgent = false; return; }
+    c.outbox = []; c.outboxBytes = 0; c.urgent = false;
+    if (this.writePlain(c, q)) return;
     const raw = q.length > 1 ? (c.socket as any)._socket : null; if (raw) raw.cork();
     try { for (const t of q) this.write(c, t); } finally { if (raw) raw.uncork(); }
+  }
+
+  /* tick cost (2026-12-23): the same frames as one string in one write. ws makes two buffers and a corked, gathered write of every
+     message; nearly every message is plain ASCII, where a character is a byte, so the frames (frameHead and the text) are joined and
+     given to the socket as latin1, which node copies straight into the system call: the same bytes for about half the work. False,
+     and nothing is written, when a message has other characters (a name, speech) or the connection is not a plain one (an extension,
+     a fragment or a queue inside ws): ws writes those, as before. The slow consumer's limit is checked before every message. */
+  private writePlain(c: Conn, q: string[]): boolean {
+    const ws = c.socket as any, raw = ws._socket, sender = ws._sender;
+    if (c.closed || ws.readyState !== 1 || !raw || !sender || ws.extensions !== '' || sender._bufferedBytes !== 0 || sender._firstFragment !== true) return false;
+    let out = '';
+    for (const t of q) if (Buffer.byteLength(t) !== t.length) return false;
+    const had = ws.bufferedAmount as number;
+    for (const t of q) {
+      if (had + out.length > MAX_BUFFERED) { if (out) raw.write(out, 'latin1'); this.write(c, t); return true; }   // write() refuses it and closes the connection
+      const n = t.length; out += frameHead(n) + t; c.bytesOut += n; c.msgsOut++; this.world.metrics.out(n);
+    }
+    raw.write(out, 'latin1'); return true;
   }
 
   private beat() { for (const c of this.conns) { if (!c.alive) { c.log.info('heartbeat missed'); c.socket.terminate(); continue; } c.alive = false; try { c.socket.ping(); } catch { /* closing */ } } }
