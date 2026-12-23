@@ -19,6 +19,7 @@
 import COL = require('../../../shared/collision');
 import MV = require('../../../shared/movement');
 import RL = require('../../../shared/roadlife');
+import { newSearch } from './gridsearch';   // SIM.newSearch node for node, cheaper (2026-12-23: the townsfolk had it, the passers-by did not)
 import { newFolk, smooth, crowdDir, type Folk, type FolkData, type Spot, type Ground, type NearFn } from './townsfolk';
 import type { SimApi, SimSearch } from '../../../shared/game-rules-adapter';
 import type { Creature } from './creatures';
@@ -41,7 +42,7 @@ export interface RoadHost {
   names?(): Record<string, string>;   // species' names (the news of a pack)
   near?: NearFn;                      // 2026-12-14: bodies near a point (crowd steering, townsfolk.ts crowdDir)
 }
-export const ROAD = { budget: 1500, budgetMs: 1, slice: 48, retryS: 8, tries: 3, arrive: .35, there: 1.2, stuckS: 1.5, maxNodes: 120000, bigNodes: 400000, pad: 40, bigPad: 130,   // the passers-by's walk (RoadNav)
+export const ROAD = { budget: 1500, budgetMs: .5, slice: 48, retryS: 8, tries: 3, arrive: .35, there: 1.2, stuckS: 1.5, maxNodes: 120000, bigNodes: 400000, pad: 40, bigPad: 130,   // the passers-by's walk (RoadNav)
   walk: .45, seenR: 30, farR: 90, cap: 3, bardHear: 16, leaveEvery: 10, aroundR: 60 };   // leaveEvery: ticks between an old encounter's leave tests; aroundR: an encounter this near a character is one of its ROAD.cap
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -249,7 +250,9 @@ export class Roadlife {
       let st = W.search.status;
       /* tick cost (200 players, 2026-12-17): as the townsfolk's searches (FOLK.budgetMs), at most ROAD.budgetMs a tick as well as
          ROAD.budget nodes: on ground no search has crossed yet every step's line test is new and a node costs many times more (a
-         realm with players spread over the wilds spent 20 ms a tick here). The path found is the same, a few ticks later. */
+         realm with players spread over the wilds spent 20 ms a tick here). The path found is the same, a few ticks later.
+         2026-12-23: half a millisecond, was one: the searches never run dry with 200 players, and the cheaper search
+         (gridsearch.ts) and line tests (Ground.canStep) get as far in it as the old ones did in one. */
       while (st === 'running' && this.left > 0 && performance.now() < this.until) { const b = W.search.expanded; st = W.search.step(Math.min(ROAD.slice, this.left)); this.left -= Math.max(1, W.search.expanded - b); }
       if (st === 'running') return;
       if (st === 'found') { const p = smooth(W.search.path!, this.nav.G.clear).map(([x, y]) => [x + .5, y + .5]); p.unshift([f.s.x, f.s.y]); p.push([gx, gy]); W.path = p; W.wi = 1; W.search = null; W.prog = { t: now, d: Infinity }; }
@@ -279,7 +282,7 @@ export class Roadlife {
     W.path = null; W.search = null; W.wi = 1; W.prog = { t: this.host.now(), d: Infinity };
     if (G.free(f.s.x, f.s.y, W.gx, W.gy)) { W.path = [[f.s.x, f.s.y], [W.gx, W.gy]]; return; }
     const pad = W.big ? ROAD.bigPad : ROAD.pad, Wd = G.w.W, Hd = G.w.H; this.stats.searches++;
-    W.search = this.nav!.SIM.newSearch({ sx, sy, gx, gy, passable: G.passable, canStep: G.canStep, minCost: 1, maxNodes: W.big ? ROAD.bigNodes : ROAD.maxNodes, goalR: 1.5,
+    W.search = newSearch({ sx, sy, gx, gy, passable: G.passable, canStep: G.canStep, minCost: 1, maxNodes: W.big ? ROAD.bigNodes : ROAD.maxNodes, goalR: 1.5,
       bounds: [Math.max(0, Math.min(sx, gx) - pad), Math.max(0, Math.min(sy, gy) - pad), Math.min(Wd - 1, Math.max(sx, gx) + pad), Math.min(Hd - 1, Math.max(sy, gy) + pad)] });
   }
   private walkFails(W: Walk, now: number) { this.stats.navFailed++; W.tries++; W.retryAt = now + ROAD.retryS; W.path = null; W.search = null; W.big = false; W.stuck = 0; W.replans = 0; W.replanD = Infinity; }

@@ -12,6 +12,8 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 - **Creatures:** each map cell lists its creatures and characters once until someone comes or goes. Open ground is one byte a tile (`server/src/world/openground.ts`), so most `canStand` questions are one read.
 - **Send:** a state held back for a tick (`SEND_PACE`) is written as text once, when it leaves; plain-ASCII messages go to the socket as one string instead of two buffers each.
 - 200 gameplay bots on a local server, before and after side by side: tick average 10.4 → 8.2 ms, p99 20.8 → 16.7; interest 3.8 → 2.8, creatures 2.5 → 1.6, move 0.94 → 0.71, fight 0.80 → 0.58, send 1.8 → 1.7. The hosted run decides.
+- **Road parties** (travellers, bards, packs): with 200 players their path searches never ran dry and used their whole 1 ms of every tick. They now use the townsfolk's cheaper search and share line tests between both directions of a step, so half a millisecond gets as far; every path is the one found before.
+- **Memory:** Node gave new objects 8 MB on the 2 GB machine and collected them several times a second. The image's entrypoint now asks for 64 MB (32 MB with 1 GB of memory, `NODE_NEW_SPACE_MB`), and on one processor Node's background threads get the lowest priority, so they no longer hold up a tick (`server/src/background.ts`, `docs/server/DEPLOYMENT.md`).
 
 ## vNEXT — Ground piles cost the server little at 200 players
 
