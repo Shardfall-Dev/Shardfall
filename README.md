@@ -4,6 +4,10 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Hound, snapper, spider, slime and wreck crab leave a body
+
+These five had no lying-down art, so they died as a skull. Each now has a Blender-rendered sheet with idle, walk, attack, hit and death, and the last death frame stays as the body (0 Ludo credits, `assets/bestiary/v1.4.0`). The marsh hound and the mire spider reuse the wolf and giant spider models, resized and recoloured (`look.tint` in `tools/art-pipeline/configs/`); the mud snapper, bog slime and wreck crab are built from code (`tools/art-pipeline/blender/creature_code.py`).
+
 ## vNEXT — A struck person stays on their shadow
 
 - **Fixed, 2026-12-23:** the human `Hit` clip was rendered with the whole figure carried away from its feet (up to 28 px up or 55 px sideways by the last frame, depending on facing), so a hit player, townsperson or hireling jumped off their shadow for 0.3 s. The drawing now moves every layer (body, armour, weapon, cape, hair) back so the feet stay where they were (`H3_HIT`, `h3HitShift` in `src/game.js`, used by `drawPlayer3D` and `drawNpc3D`); the flinch itself is unchanged.

@@ -220,9 +220,24 @@ def ground_marker(sc):
     return col
 
 
+def apply_tint(t):
+    """optional "look": {"tint": {"hue", "sat", "val", "multiply": [r, g, b]}}: recolour a shared model's textures, so one body can make a second creature"""
+    for m in bpy.data.materials:
+        if not m.node_tree or m.name.startswith('SF_'): continue
+        N, K = m.node_tree.nodes, m.node_tree.links
+        for b in [x for x in N if x.type == 'BSDF_PRINCIPLED']:
+            base = b.inputs['Base Color']
+            if not base.is_linked: continue
+            hs = N.new('ShaderNodeHueSaturation'); hs.inputs['Hue'].default_value = t.get('hue', 0.5); hs.inputs['Saturation'].default_value = t.get('sat', 1.0); hs.inputs['Value'].default_value = t.get('val', 1.0)
+            mx = N.new('ShaderNodeMix'); mx.data_type = 'RGBA'; mx.blend_type = 'MULTIPLY'; mx.inputs['Factor'].default_value = 1.0
+            mx.inputs[7].default_value = (*t.get('multiply', [1.0, 1.0, 1.0]), 1.0)
+            K.new(base.links[0].from_socket, hs.inputs['Color']); K.new(hs.outputs['Color'], mx.inputs[6]); K.new(mx.outputs[2], base)
+
+
 def apply_look(c):
     """optional: flatten glossy PBR materials (Ludo's metallic-roughness maps make skin look wet) towards a painted look"""
     L = c.get('look') or {}
+    if L.get('tint'): apply_tint(L['tint'])
     if not L.get('matte'): return
     ms, mr = L.get('max_specular', 0.15), L.get('min_roughness', 0.7); n = 0
     for m in bpy.data.materials:

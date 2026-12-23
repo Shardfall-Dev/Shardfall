@@ -15,7 +15,7 @@ here = os.path.dirname(os.path.abspath(__file__)); root = os.path.dirname(os.pat
 f = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.18.html')
 chrome = sys.argv[2] if len(sys.argv) > 2 else '/usr/bin/google-chrome'
 shots = sys.argv[3] if len(sys.argv) > 3 else None
-PACKS = ['assets/bestiary/v1/manifest.json', 'assets/bestiary/v1.1.0/manifest.json', 'assets/bestiary/v1.2.0/manifest.json', 'assets/bestiary/v1.3.0/manifest.json']   # the merged set the build embeds
+PACKS = ['assets/bestiary/v1/manifest.json', 'assets/bestiary/v1.1.0/manifest.json', 'assets/bestiary/v1.2.0/manifest.json', 'assets/bestiary/v1.3.0/manifest.json', 'assets/bestiary/v1.4.0/manifest.json']   # the merged set the build embeds
 PACKS = [q for q in PACKS if os.path.exists(os.path.join(root, q))]
 mans = [json.load(open(os.path.join(root, q))) for q in PACKS]; man = mans[0]
 # v1.2.0+ creatures (Blender renders of Ludo models) carry their own "layout" and may replace an earlier pack's creature
