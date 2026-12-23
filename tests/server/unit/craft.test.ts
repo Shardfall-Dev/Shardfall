@@ -163,7 +163,7 @@ test('repairs: a worn piece is mended at its station with a kit, the kit is used
   assert.equal(w.craft('Mara', { op: 'repair', item: blade.sid }), 'You need a repair kit.');
   give(a, 'repairkit', 2); setSkill(a, 'blacksmithy', 100); fixRng(w, .01);
   const far = join(w, 'Far', 300, 300); const b2 = SF.newItem('dagger', 1, { cond: 40, maxc: 100 }); far.ch.pack.items.push(b2); give(far, 'repairkit'); w.inventoryChanged(far, false);
-  assert.equal(w.craft('Far', { op: 'repair', item: b2.sid }), 'Repair metal at the smithy anvil.');
+  assert.equal(w.craft('Far', { op: 'repair', item: b2.sid }), 'Repair metal at an anvil or a forge.');
   assert.equal(w.craft('Mara', { op: 'repair', item: '00000000-0000-4000-8000-00000000dead' }), 'That item is gone; nothing is repaired.');
   assert.equal(w.craft('Mara', { op: 'repair', item: blade.sid }), null); ticks(w, SF.CRAFT_TIME + .1);
   const m = msgs(out, a, 'craft').find(x => x.k === 'repaired'); assert.ok(m && m.success); assert.equal(blade.cond, blade.maxc); assert.ok(blade.maxc >= 97);

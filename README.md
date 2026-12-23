@@ -4,6 +4,20 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Bugs a new player meets online: bodies, the king, starter quests, upright phones
+
+Found by playing eight new characters on a local online realm (PL-09-01), fixed and played again:
+
+- **Shopkeepers, bankers, trainers and guards have their bodies back online.** Since #689 they were a name and a shadow: the server never said who they were, and the old sprites were gone.
+- **Lord Scottish and the six court and crown officers stand at their posts online** (a counter of kind `talk`: words, no trade), so "Present yourself at court" can be finished. Which audience you have had is kept with your quests.
+- **The quest arrow and the names in quest windows no longer go blank** when the giver is out of view: the welcome lists every giver's place (`givers`).
+- **Dead bandits, footpads and smugglers lie down as people**, not as a skull marker (`src/corpses.js`), offline too.
+- **Timber for the Hearth can be done:** every tree near the capital wanted Lumberjacking 30. In the starter ring (230 m) they are common pine, one in 41 stays rare (`abGroveTier`).
+- **An Edge for Hammer & Mail** takes the finished dagger online (the page compared the wrong id).
+- **A phone held upright:** the online bar lay over the hotbar, and the hotbar ran off the left edge. The bar is a strip along the bottom, the hotbar spans the width, Attack and Say stand above.
+- Small: old "trading is not online yet" text, a blank name in the kill line, "You let The spell go.", a friendly spell tapped on your own body, repair wording, the creator's kit list.
+- New tests: `tests/server/item-lifecycle.test.ts` (one item through 17 moves, the server killed in the middle of each and after it: never lost or doubled), `tests/hostile-text-smoke/run.py` (markup in names, books and marks is shown, never run).
+
 ## vNEXT — Ground piles cost the server little at 200 players
 
 - **Tick cost, 2026-12-19:** since piles lie an hour (#758) a busy square holds hundreds, and staging's 200-player tick grew (interest 3.9 → 6.6 ms, send 4.2 → 5.5 ms). Every viewer read every pile near it every tick, and a walker at the edge of a square of piles was told each of them again and again.

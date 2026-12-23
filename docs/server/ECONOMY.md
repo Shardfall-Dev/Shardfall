@@ -28,6 +28,8 @@ stack; the bank moves stacks. Only buying and selling change how much gold exist
 - **posts** — every NPC whose role keeps a bank (`banker`, `campbank`) or a shop (a role in `SHOPS`), at its home: the Quay
   (Odile, Gus, Harl, Pell, Sorrel), the camp strongbox and the fence, Mynoc, Vespar, Brackenwold (with the ranger captain) and
   Moonglen. The travelling merchant has no post and stays offline-only for now.
+  A post of kind `talk` (`ON_TALK_ROLES` in `src/online.js`: the king, his court and the crown officers) only has words: `open`
+  answers kind `talk`, for the king with `aud`, which audience this is (0: the court has risen, `COURT` in `quests.ts`).
 - **shops** — what each kind of shop sells, after every addition the game makes (`ANN_SHOPS`, the tinker and outlaw extras).
 - **prices** — the build's `SF.PRICES`. The unit test checks that the server's rules price every item exactly the same.
 

@@ -23,12 +23,17 @@ function drawBlood(g, e, x, y) {
 /* a person's body: the Death clip's last frame (the fall plays out in the first .8 s) on the figure they died as */
 function drawHeroCorpse(g, e, x, y) {
   if (typeof HERO3D === 'undefined' || typeof H3 === 'undefined' || H3.off || !HERO3D.clips || !HERO3D.clips.Death) return false;
+  const n = HERO3D.clips.Death.n, age = GT - (e.t0 || -9), fr = age < 0 ? n - 1 : Math.min(n - 1, Math.floor(age / .8 * n));
+  if (corpseIsScout(e)) {   // a human foe wears the wardrobe, not items: the very figure they fought as (src/npc3d.js n3Figure), by the actor id they had
+    const a = e._was || (e._was = { kind: 'mon', type: e.mon, name: MON[e.mon].n, actorId: e.fell || 'mon:' + e.mon + ':' + (e.nid || e.rkey || e.id || 0), x: e.x, y: e.y, hp: 0, max: 1 }), F = n3Figure(a); if (!F) return false;
+    g.imageSmoothingEnabled = false; return !!drawFigure3D(g, { look: F.look, equip: Object.assign({}, F.equip, { weapon: null }) }, 'Death', fr, e.sect || 0, x, y);
+  }
   const s = e.gear || null, equip = {};
   let look = s && s.look ? s.look : e.mine && P && P.look ? P.look : { body: s && s.body === 'female' ? 'female' : 'male' };
   if (s && s.slots) for (const k in s.slots) { const p = s.slots[k]; if (p && p.id) { const m = p.mats || {}; equip[k] = { id: p.id, material: m.metal || m.hide || m.wood || undefined, uid: p.uid }; } }
-  const n = HERO3D.clips.Death.n, age = GT - (e.t0 || -9), fr = age < 0 ? n - 1 : Math.min(n - 1, Math.floor(age / .8 * n));
   g.imageSmoothingEnabled = false; return !!drawFigure3D(g, { look, equip }, 'Death', fr, e.sect || 0, x, y);
 }
 /* a person's body for drawCorpse: a frozen look (offline), or an online body with no pile and no chest */
-const corpseIsPerson = e => !e.mon && !e.pile && !e.chestKey && (e.gear || e.online || e.mine || e.npcBody || e.advBody || e.allyBody);
+const corpseIsScout = e => !!(e.mon && typeof MON !== 'undefined' && MON[e.mon] && MON[e.mon].scout);   // a human foe: bandits, footpads, smugglers, the Tithe
+const corpseIsPerson = e => corpseIsScout(e) ? !e.pile && !e.chestKey : !e.mon && !e.pile && !e.chestKey && (e.gear || e.online || e.mine || e.npcBody || e.advBody || e.allyBody);
 function corpseGlint(g, e, x, y) { if (e.cont && (e.cont.items.length || e.full) && !e.mine) { const tw = (Math.sin(GT * 5 + e.x) + 1) / 2; g.fillStyle = `rgba(255,224,120,${.4 + .6 * tw})`; g.fillRect(Math.round(x + 9), Math.round(y - 12), 2, 2); } }

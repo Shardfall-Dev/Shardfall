@@ -139,7 +139,7 @@ test('a held spell fades after MG.HOLD seconds; cancel lets it go; Greater Mend 
   assert.ok(a.mg.held); steps(w, Math.ceil(29 / MV.STEP)); assert.ok(a.mg.held, 'still held at 29 s');
   steps(w, Math.ceil(1.5 / MV.STEP)); assert.equal(a.mg.held, null); assert.ok(phase(out, a, 'faded'));
   steps(w, 10); a.mg.held = { id: 'magery.29', scroll: false, until: w.now + 30 };
-  assert.equal(w.cast('Ilse', { op: 'cancel' }), null); assert.equal(a.mg.held, null); assert.ok(phase(out, a, 'letgo'));
+  assert.equal(w.cast('Ilse', { op: 'cancel' }), null); assert.equal(a.mg.held, null); assert.match(phase(out, a, 'letgo').id, /^magery\.\d+$/, 'the spell is named by its id');
   a.mg.held = { id: 'magery.29', scroll: false, until: w.now + 30 }; a.hp = 10;
   assert.equal(w.cast('Ilse', { op: 'release', nid: a.nid }), null);
   assert.ok(a.hp >= 10 + Math.floor(.4 * 100) + 1 - 1e-9, 'Greater Mend at GM: 0.4M + 1d10: ' + a.hp);
