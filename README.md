@@ -4,6 +4,17 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Practice creatures give nothing, and the bank lesson wants real gold
+
+From Codex's gameplay QA of v0.328 (2026-12-23), offline and online alike.
+
+- **Practice creatures** (Hale's yard rats, the restless skeleton): their bodies can no longer be carved, by the recruit or by anyone else, however they died; the drill comes back, so it was endless hides. Online the body is saved as carved, so a restart opens nothing. They cannot be tamed either.
+- Their bodies carry their own names (barracks rat remains, restless skeleton remains), and the first-loot hint waits for a body that holds something.
+- **A Safe Place for Gold** counts coins going into the bank and nothing else: goods, worn pieces, bank notes and refused deposits do not. A quest that already counted its deposit keeps it.
+- Its words name the buttons the bank shows: Take, Take all or Withdraw.
+- Server tests wait for the server's own answer to an item, counter or trade command instead of sleeping (`answered`, `offerSettled` in `tests/server/helpers.ts`).
+- Tests: `tests/server/unit/quests.test.ts`, `tests/abeerdoom-smoke/starter_integrity.py`.
+
 ## vNEXT — The server's slowest ticks at 200 players
 
 Nothing about the game's rules changes. The first two points send players the same messages; the third moves some of them by less than a second.
