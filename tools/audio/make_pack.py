@@ -7,7 +7,8 @@ The recipe file lists the takes. Each take is one or more layers {f, at, gain, r
 f = source file (relative to --src), at = seconds, gain = level of the layer against the first (each layer is first brought to
 the same loudness), rate = playback speed (pitch), from/to = the part of the source used, lp/hp = low-pass / high-pass in Hz.
 A take's level is set so its loudest 0.3 s matches "like" (the old take it replaces) or "db" (dBFS RMS), and its peak stays
-under -1 dBFS. "loop": seconds makes a file that repeats without a seam: its first 0.3 s are added again at the end.
+under -1 dBFS. "loop": seconds makes a file that repeats without a seam: its first 0.3 s are added again at the end
+("xfade": seconds for a source that is not a loop yet).
 Output: 32 kHz mono 16-bit WAV, like the rest of the pack. Then run tools/audio/encode_new.sh for the web copies.
 """
 import argparse
@@ -15,6 +16,7 @@ import json
 import os
 import subprocess
 import wave
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
@@ -62,10 +64,25 @@ def fade(x, a, b):
     x[len(x) - m:] *= np.linspace(1, 0, m) ** 2
 
 
+def limit(x):
+    """Hold single spikes (a hammer, a footfall) under PEAK, by up to 6 dB, so the body of the sound can be as loud as its neighbours."""
+    x = x / max(1, np.abs(x).max() / PEAK / 2)
+    n = int(.002 * SR)
+    g = np.minimum(1, PEAK / np.maximum(np.abs(x), 1e-9))
+    g = np.lib.stride_tricks.sliding_window_view(np.pad(g, n, constant_values=1), 2 * n + 1).min(axis=1)
+    k = np.hanning(2 * n + 3)[1:-1]
+    return np.clip(x * np.convolve(np.pad(g, n, mode='edge'), k / k.sum(), 'valid'), -PEAK, PEAK)
+
+
 def make(src, t, pack):
     if t.get('loop'):
         n = int(t['loop'] * SR)
         x = read(os.path.join(src, t['layers'][0]['f']))
+        m = int(t.get('xfade', 0) * SR)   # a source that is not a loop already: its next "xfade" seconds are blended into its start
+        if m:
+            m = min(m, len(x) - n)
+            r = np.linspace(0, 1, m)
+            x[:m] = x[:m] * np.sqrt(r) + x[n:n + m] * np.sqrt(1 - r)
         x = np.concatenate([x[:n], x[:int(.3 * SR)]])
     else:
         parts = [(int(d.get('at', 0) * SR), layer(src, d)) for d in t['layers']]
@@ -77,10 +94,7 @@ def make(src, t, pack):
             fade(x, .001, t.get('tail', .25))
     want = 10 ** (t['db'] / 20) if 'db' in t else loud(read(os.path.join(pack, t['like']))) * t.get('mul', 1)
     x *= want / loud(x)
-    over = np.abs(x).max() / PEAK
-    if over > 1:
-        x /= over
-    return x, want, over
+    return limit(x), want, max(1, np.abs(x).max() / PEAK / 2)
 
 
 def main():
@@ -94,11 +108,9 @@ def main():
     rec = json.load(open(a.recipe, encoding='utf-8'))
     only = set(filter(None, a.only.split(',')))
     os.makedirs(a.out, exist_ok=True)
-    for ev, takes in rec['events'].items():
-        if only and ev not in only:
-            continue
-        for i, t in enumerate(takes, 1):
-            x, want, over = make(a.src, t, a.pack)
+    jobs = [(ev, i, t) for ev, takes in rec['events'].items() if not only or ev in only for i, t in enumerate(takes, 1)]
+    with ThreadPoolExecutor(os.cpu_count() or 2) as pool:
+        for (ev, i, t), (x, want, over) in zip(jobs, pool.map(lambda j: make(a.src, j[2], a.pack), jobs)):
             path = os.path.join(a.out, '%s_%02d_v%s.wav' % (ev, i, rec['version']))
             with wave.open(path, 'wb') as w:
                 w.setnchannels(1), w.setsampwidth(2), w.setframerate(SR)

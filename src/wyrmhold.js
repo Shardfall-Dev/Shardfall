@@ -226,7 +226,7 @@ function whInteract() {
   return whTake(b);
 }
 function whFree(c) {
-  const C = WH_LEVEL[c.zone], n = rnd(C.gold[0], C.gold[1]); c.freed = 1; whCageArt(c); c.back = GT + 1500; give('gold', n); snd('door.open');
+  const C = WH_LEVEL[c.zone], n = rnd(C.gold[0], C.gold[1]); c.freed = 1; whCageArt(c); c.back = GT + 1500; give('gold', n); snd('door.iron.open');
   const g = WH_THANKS[Math.floor(R() * WH_THANKS.length)], q = rnd(g[1], g[2]); if (SF.ITEMS[g[0]]) give(g[0], q);
   floater(c.x, c.y, '+' + n + ' gold', '#ffe08a');
   log(`You wrench the cage open. "Bless you, bless you. Take this, I hid it from them." (${n} gold and ${q} ${SF.ITEMS[g[0]] ? SF.ITEMS[g[0]].n.toLowerCase() : g[0]}) The captive runs for the stairs.`, '#e8e0c8');

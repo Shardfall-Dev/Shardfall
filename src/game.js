@@ -171,7 +171,7 @@ const CRE = { rat: 'rat', skeleton: 'skeleton', hound: 'hound', boar: 'boar', wr
 function hurtVoice(g) { if (GT - SND.hurtAt < .8) return; SND.hurtAt = GT; snd('player.hurt', { gain: g }); }
 /* one impact owner for every blow: hx = { w: weapon, area, quiet, blocked } */
 function hitSound(t, kind, src, hx, lethal) {   // the one place every wound passes: its sound, and its sparks and blood (VFX.hit, src/spellfx.js)
-  try { VFX.hit(t, src, kind, hx, lethal); } catch (e) { }
+  if (!(hx && hx.drawn)) try { VFX.hit(t, src, kind, hx, lethal); } catch (e) { }
   hx = hx || {}; const me = t === P;
   if (kind === 'spell') { if (me && !lethal) hurtVoice(.8); return; }   // spells sound at their own effect
   if (kind === 'poison') { if (me && !lethal) hurtVoice(.45); return; }  // a tick is not a blow
@@ -191,11 +191,14 @@ function swingSound(s) {
   const fam = s.w.fam; if (s.w.ammo) return;   // bows sound at release
   s.snd = snd('swing.' + fam.toLowerCase(), { key: 'P', peakIn: s.t1 - GT, late: .05, valid: () => P.swing === s || s.resolved });
 }
+/* a voice serves several kinds: VOICE[type] = [pitch, loudness], so an ogre is deeper than a troll (the table is in src/worldsound.js) */
+const VOICE = {}, creOpt = (m, o) => { const v = VOICE[m.type]; o = o || {}; if (v) { o.rate = v[0]; o.gain = (o.gain === undefined ? 1 : o.gain) * v[1]; } return o; };
+const deathSound = m => { const sp = CRE[m.type]; if (sp && SFXA.has(sp + '.death')) sndAt(sp + '.death', m, creOpt(m, { prio: 4 })); };
 /* creature cues: alert on entering aggro on the player, attack-specific wind-up on the telegraph */
 function monSound(m, s0) {
   const sp = CRE[m.type], s = m.state, d = MON[m.type];
-  if ((s0 === 'idle' || s0 === 'return') && (s === 'chase' || s === 'tele') && m.target === P && sp && SFXA.has(sp + '.alert')) sndAt(sp + '.alert', m);
-  if (s === 'tele' && s0 !== 'tele') { const ev = d.boss && m.mode === 'aoe' ? d.aoeSnd || 'boss.bell' : m.mode !== 'r2' && sp && SFXA.has(sp + '.attack') ? sp + '.attack' : 'combat.warn'; sndAt(ev, m); }
+  if ((s0 === 'idle' || s0 === 'return') && (s === 'chase' || s === 'tele') && m.target === P && sp && SFXA.has(sp + '.alert')) sndAt(sp + '.alert', m, creOpt(m));
+  if (s === 'tele' && s0 !== 'tele') { const ev = d.boss && m.mode === 'aoe' ? d.aoeSnd || 'boss.bell' : m.mode !== 'r2' && sp && SFXA.has(sp + '.attack') ? sp + '.attack' : 'combat.warn'; sndAt(ev, m, creOpt(m)); }
 }
 function surfaceStep(px, py) {
   const x = Math.floor(px), y = Math.floor(py), t = tAt(x, y);
@@ -203,6 +206,7 @@ function surfaceStep(px, py) {
   const b = insideBuildTile(x, y); if (b && b.floor) return b.floor === 'floor_timber' ? 'step.wood' : 'step.stone';
   if (t === T.FL) return 'step.wood'; if (t === T.CF || t === T.SD || t === T.SU) return 'step.stone';
   const g = envGroundId(t, x, y, 0) || '';
+  if (typeof hwSnowAt === 'function' && hwSnowAt(x, y)) return 'step.snow';   // the snow cover of Hearthwake
   return /shallow|water/.test(g) ? 'step.water' : /cobble/.test(g) ? 'step.stone' : /sand/.test(g) ? 'step.sand' : /mud/.test(g) ? 'step.mud' : /dirt/.test(g) ? 'step.dirt' : 'step.grass';
 }
 /* footfalls follow the Walk clip: two per 8-frame cycle at its speed-scaled frame rate (presentation only, not stepBudget) */
@@ -216,8 +220,10 @@ const CRAFT_SND = { tailoring: 'craft.stitch', carpentry: 'craft.saw', bowcraft:
 function craftSound(r, ok) { if (!sndOnce('craft', .5)) return; snd(!ok ? 'craft.fail' : recipeCat(r) === 'Smelt' ? 'craft.smelt' : CRAFT_SND[r.skill] || (r.station === 'anvil' ? 'craft.smith' : 'craft.saw')); }
 /* spell effects sound at the target or ground point: by spell where it has a clear voice, else by effect, else magic.release */
 const SPELL_SND = { mend: 'magic.heal', gmend: 'magic.heal.great', cleanse: 'magic.heal', stoneveil: 'magic.ward', step: 'magic.blink', lantern: 'magic.blink', siltbind: 'magic.root', venom: 'magic.poison', hex: 'magic.hex', unweave: 'magic.dispel', reedling: 'magic.summon', ember: 'magic.fire', cinderseal: 'magic.fire', bellfire: 'magic.fire', saltstorm: 'magic.storm', tidelance: 'magic.frost',
-  'magery.29': 'magic.heal.great', 'magery.18': 'magic.fireball', 'magery.28': 'magic.fire', 'magery.51': 'magic.fire', 'magery.30': 'magic.storm', 'magery.49': 'magic.storm', 'magery.55': 'magic.storm', 'magery.43': 'combat.blast', 'magery.37': 'magic.hex', 'magery.23': 'door.unlock', 'magery.14': 'magic.dispel', 'magery.24': 'magic.ward', 'magery.50': 'magic.ward' };
-const EFFECT_SND = { heal: 'magic.heal', armor_boon: 'magic.ward', area_armor_boon: 'magic.ward', melee_ward: 'magic.ward', spell_ward: 'magic.ward', movement: 'magic.blink', travel: 'magic.blink', control: 'magic.root', control_field: 'magic.root', poison: 'magic.poison', poison_field: 'magic.poison', stat_penalty: 'magic.hex', stat_penalty_area: 'magic.hex', dispel: 'magic.dispel', area_dispel: 'magic.dispel', field_removal: 'magic.dispel', summon: 'magic.summon' };
+  'magery.29': 'magic.heal.great', 'magery.18': 'magic.fireball', 'magery.28': 'magic.fire', 'magery.51': 'magic.fire', 'magery.30': 'magic.storm', 'magery.49': 'magic.storm', 'magery.55': 'magic.storm', 'magery.43': 'combat.blast', 'magery.37': 'magic.hex', 'magery.23': 'door.unlock', 'magery.14': 'magic.dispel', 'magery.24': 'magic.ward', 'magery.50': 'magic.ward',
+  'magery.02': 'magic.bless', 'magery.05': 'magic.bolt', 'magery.42': 'magic.bolt', 'magery.12': 'magic.harm', 'magery.21': 'magic.rune', 'magery.57': 'magic.quake', 'magery.59': 'player.revive' };
+const EFFECT_SND = { heal: 'magic.heal', armor_boon: 'magic.ward', area_armor_boon: 'magic.ward', melee_ward: 'magic.ward', spell_ward: 'magic.ward', movement: 'magic.blink', travel: 'magic.blink', control: 'magic.root', control_field: 'magic.root', poison: 'magic.poison', poison_field: 'magic.poison', stat_penalty: 'magic.hex', stat_penalty_area: 'magic.hex', dispel: 'magic.dispel', area_dispel: 'magic.dispel', field_removal: 'magic.dispel', summon: 'magic.summon',
+  vision: 'magic.bless', stat_bonus: 'magic.bless', cleanse: 'magic.cleanse', area_cleanse: 'magic.cleanse', trap: 'magic.rune', lock: 'magic.rune', travel_preparation: 'magic.rune', mana_attack: 'magic.drain', mana_transfer: 'magic.drain', disguise: 'magic.veil', concealment: 'magic.veil', transformation: 'magic.veil', detection: 'magic.reveal' };
 const DELIVERED = { direct: 1, delayed_hit: 1, conditional_hit: 1, poison: 1, shared_damage: 1, area_percent_hit: 1, cleanse: 1, area_cleanse: 1 };   // these sound where and when they land
 const spellSnd = (sp, at) => { sndAt(SPELL_SND[sp.id] || EFFECT_SND[sp.effect] || 'magic.release', at, { key: 'spell' }); try { VFX.land(sp, at); } catch (e) { } };   // the sound, and the spell's own look where it lands (src/spellfx.js)
 /* a spell that travels sounds as it leaves the hand: the ball of fire roars off, everything else keeps the soft release */
@@ -281,7 +287,7 @@ SFXA.ambState = () => {
 };
 /* per frame: drop cancelled scheduled sounds, clear stale ones on a zone change, schedule sparse ambience */
 function sndTick() {
-  SFXA.tick(); if (!P) return;
+  SFXA.tick(); if (!P) return; worldSoundTick();
   const x = Math.floor(P.x), y = Math.floor(P.y), z = zoneAt(x, y);
   musicTick(z);
   if (GT >= (SND.fireAt || 0)) {   // every fire near you crackles for as long as you stand by it (the three nearest); a forge keeps its own sparse cue below
@@ -723,6 +729,7 @@ function arrowLands(s) {
   if (!fighterAlive(t)) { if (a === P) log('Your target fell before the shot landed.', '#a8a8a8'); return; }
   if (Math.hypot(a.x - s.x0, a.y - s.y0) > SF.ARCHERY.drift) { floater(t.x, t.y, 'wide', '#c8c8c8'); if (a === P) log('You moved while the shot was in the air; it goes wide.', '#a8a8a8'); return; }
   if (dist(a, t) > s.w.reach + .5 || !los(a, t)) { floater(t.x, t.y, 'blocked', '#c8c8c8'); if (a === P) log('Your shot is blocked.', '#a8a8a8'); return; }
+  sndAt('projectile.land', t, { key: 'arrow' + t.id, gain: s.hit ? .7 : 1 });   // into the target, or into the ground beside it
   if (!s.hit) return missFx(t, a);
   applyBlow(s.A, t, { ranged: true });
 }
@@ -809,7 +816,7 @@ function rareFound(it, x, y, sp) { const D = SF.RARES.DROPS; if (!it || !D.ON) r
 function killMon(m, src, hx) {
   if (m._killed) return; m._killed = true;                                                       // death resolves exactly once: one corpse, one loot roll
   simEmit('ActorKilled', { actor: aidOf(m), killer: aidOf(src), species: m.type || null, x: m.x, y: m.y });
-  if (CRE[m.type] && SFXA.has(CRE[m.type] + '.death')) sndAt(CRE[m.type] + '.death', m, { prio: 4 });
+  deathSound(m);
   m.dead = true; rmEnt(m); ecoDied(m, src); if (m.sp) m.sp.n--; const d = MON[m.type]; const mine = src === P || (src && (src.kind === 'pet' || src.kind === 'ally'));
   if (m.kind === 'pet') { if (typeof packDrop === 'function') packDrop(m, 'Its pack falls to the ground.');
     if (m.bonded && m.type && !m.summon) { (P.petGhosts || (P.petGhosts = [])).push(petGhostOf(m)); log(SKD.BOND_LINES.ghost(m.name || d.n), '#c8b0ff'); return; }   // SBX-14: a bonded pet's spirit stays with you
@@ -4349,7 +4356,7 @@ function finishStroke(n) {
   } else log({ lumberjacking: 'You chop but get nothing usable.', mining: 'You break loose rock but no ore.' }[sk]);
   sndAt(sk === 'mining' ? 'gather.mine' : 'gather.chop', { x: n.x + .5, y: n.y + .5 }); skillUse(sk, hch, hit, null, win);
   if (tl.it && spendTool(tl.it)) log('Your ' + SF.ITEMS[tl.id].n.toLowerCase() + ' breaks.', '#ff6a5a');
-  if (st.n <= 0) { log('The ' + nm + ' is exhausted.'); return; }
+  if (st.n <= 0) { log('The ' + nm + ' is exhausted.'); if (sk === 'lumberjacking') sndAt('gather.treefall', { x: n.x + .5, y: n.y + .5 }, { delay: .25 }); return; }
   if (bk.n <= 0) { log(bankDryNote(sk, bk), '#e8d8b0'); return; }
   at(.15, () => { if (!P.task && !P.ghost && P.sel === n && Math.hypot(n.x + .5 - P.x, n.y + .5 - P.y) <= 2 && !overweight() && P.speed < .1) startGather(n); });
 }

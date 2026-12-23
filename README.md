@@ -4,7 +4,6 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
-<<<<<<< HEAD
 ## vNEXT — Practice creatures give nothing, and the bank lesson wants real gold
 
 From Codex's gameplay QA of v0.328 (2026-12-23), offline and online alike.
@@ -15,11 +14,13 @@ From Codex's gameplay QA of v0.328 (2026-12-23), offline and online alike.
 - Its words name the buttons the bank shows: Take, Take all or Withdraw.
 - Server tests wait for the server's own answer to an item, counter or trade command instead of sleeping (`answered`, `offerSettled` in `tests/server/helpers.ts`).
 - Tests: `tests/server/unit/quests.test.ts`, `tests/abeerdoom-smoke/starter_integrity.py`.
+
 ## vNEXT — A waiting line when the realm is full
 
 - When the realm is full you now wait in line instead of being turned away. The page shows your place, how the line moves and about how long it will take, and takes you in by itself when it is your turn. It works on a phone too, where the screen stays on while you wait.
 - If the page drops or you reload it, your place is kept for 3 minutes. One place per account; nobody can get in ahead of the line. Players who lost their connection while in the world, and Game Masters, still come back on the places kept for them.
 - For the server: no socket and no database read while people wait; settings and counters in `docs/server/WAITING_LINE.md`.
+
 ## vNEXT — Your gear goes back on after death
 
 - **Take your things from your own body and what you were wearing goes back on**, offline and online, with **Take all** or one piece at a time. Stolen pieces are skipped, nothing you have put on since is replaced, and a piece you are too weak for stays in the backpack with the reason. Worn pieces are taken before the rest, so a heavy load never keeps them on the body. A body from before this update works the old way.
@@ -50,6 +51,15 @@ Blows, wounds and deaths get their own effects, offline and online. Drawing only
 - **Nothing else moves.** Every tree stands where it stood, blocks and is chopped as before, offline and online; saves and the server's world are unchanged. About 0.46 MB more to download.
 - **Kit.** `trees-v1`: shapes from ez-tree (MIT, notice in `tools/envkit/eztree/`), our own bark and leaves, 0 Ludo credits (`docs/art/ENVKIT_TREES_V1.md`). Check: `tests/world-smoke/trees.py`.
 
+## vNEXT — New sounds for weapons, steps, creatures, work and places
+
+- **Every creature has a voice** (`src/worldsound.js`): it calls, strikes and dies as its own kind, bigger ones deeper; wolves howl at night, cattle, sheep, horses and deer call. Most kinds shared one warning cue and died in silence.
+- **Online blows are heard:** a blow that lands, a parry, other players' swings and spells leaving the hand, a creature's death. Only your own swing used to sound.
+- New takes for weapon swings, blows, bows, footsteps (and snow under the Hearthwake cover), gathering, crafting, doors, chests and coins; an arrow lands and a spent tree falls. Repeated sounds vary a little in pitch.
+- 23 spells that shared one soft release have a sound that fits them. Rain, thunder, crickets, birds, shore, owls and frogs come from recorded material instead of being made in code.
+- Fixed: ship planks, the Wyrmhold cage and two buttons asked for sounds that did not exist. `tests/sfx-smoke/run.py` now fails on such a name and on a creature without a voice.
+- Sound pack v1.2.0. Sources and licences: `docs/audio/SOURCES.md`; every sound: `docs/audio/SOUND_LIST.md`.
+
 ## vNEXT — New sounds for healing, the Cinderball and every fire
 
 Asmax's picks from a today-against-new clip (2026-12-23). Healing is a harp run and Greater Mend a longer fall of wand chimes; the Cinderball roars away from the hand and lands as a real burst; every campfire, hearth and brazier-pit near you now crackles for as long as you stand by it (the three nearest, `SFXA.bed`), where a short crackle used to play now and then. Sound pack v1.1.0: five new files, 111 KB to download, made with code by la-sfx-skill (MIT) and cut by `tools/audio/make_pack.py`. Sources and licences: `docs/audio/SOURCES.md`.
@@ -71,6 +81,7 @@ The marsh hound, mud snapper, mire spider, bog slime, gargoyle and earth element
 - When nothing can be saved for half a minute, everyone in the realm is told, and told again when it works. The page also tries again by itself when the server answers "try again in a moment".
 - Rehearsal with load bots, results and how to run it: `docs/launch/CRASH_REHEARSAL.md`; what to do when the server is down: `docs/launch/SERVER_DOWN.md`.
 - Tests: `tests/server/db-away.test.ts`, `tests/online-buttons.test.js`, `npm run test:rehearsal`.
+
 ## vNEXT — Controls and text no longer cover each other
 
 - **Touch:** on the smallest phones held sideways (568×320, 667×375) the target buttons (Last, Target, Self) stood on the player's figure; they now move along the action bar to stay off it.
@@ -88,12 +99,11 @@ The shrine, town monument, boundary stone, ore bin, mugs, scales, wall map, tall
 ## vNEXT — Forges, anvils, tents and the throne stop being flat blocks
 
 Forges, anvils, workbenches, stills, cooking fires, mine and wild camps, hearths, Abeerdoom's throne and hall pillars are drawn with Blender kit sprites the game already had (`src/propswap.js`). Art only; footprints and collisions are unchanged. The ranked list of what is left: `docs/art/PLACEHOLDERS.md`.
-=======
+
 ## vNEXT — A busy realm gathers movement only when it is sent
 
 - With 100 or more players on, a player's movement goes out every second tick (`SEND_PACE`), but the server gathered it every tick and made two states into one. It now gathers both ticks' moves at once, in the tick it sends (`World.setPace`). Who comes and who goes is still told at once, and every player sees the same picture after every send (`tests/server/unit/pace.test.ts`).
 - Side by side on one core each: about 5 % off the tick at 200 and at 400 players, 5 % fewer bytes.
->>>>>>> 923e875b (Busy realm: gather a player's movement only in the tick it is sent [skip ci])
 
 ## vNEXT — The server's slowest ticks at 200 players
 

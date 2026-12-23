@@ -56,6 +56,7 @@ function note(dest, t, f, dur, v, kind, rev) {
 const midi = n => 440 * Math.pow(2, (n - 69) / 12);
 
 /* ---------- beds ---------- */
+const recorded = (ev, made) => out => A.has(ev) && A.loopInto(ev, out) || made(out);   // a recording where the pack has one, else the generated layer
 const BED = {
   wind(out) {
     const n = nsrc(), bp = filt('bandpass', 420, .6, null), a = gn(0); n.connect(bp); bp.connect(a); a.connect(out);
@@ -92,10 +93,11 @@ const BED = {
     return { stop() { o.forEach(x => x.stop()); w.stop(); } };
   }
 };
-const BED_GAIN = { wind: .2, surf: .26, crickets: .03, murmur: .13, inn: .22, drone: .2 };
+BED.surf = recorded('world.shore', BED.surf); BED.crickets = recorded('world.crickets', BED.crickets); BED.birds = out => A.loopInto('world.birds', out) || { stop() { } }; BED.breeze = out => A.loopInto('world.breeze', out) || { stop() { } };
+const BED_GAIN = { birds: 1.6, breeze: 1, wind: .2, surf: A.has('world.shore') ? 2.6 : .26, crickets: A.has('world.crickets') ? .6 : .03, murmur: .13, inn: .22, drone: .2 };
 function bedLevel(name, v, st) {
   let b = beds[name];
-  if (!b) { if (v < .01 || !ctx) return; const out = gn(0, ambOut); reg = []; const made = BED[name](out); made.stop = stopAll(reg); reg = null; b = beds[name] = Object.assign(made, { out, quiet: 0 }); }
+  if (!b) { if (v < .01 || !ctx) return; const out = gn(0, ambOut); reg = []; const made = BED[name](out), own = made.stop, all = stopAll(reg); made.stop = () => { all(); own(); }; reg = null; b = beds[name] = Object.assign(made, { out, quiet: 0 }); }
   const t = ctx.currentTime; b.out.gain.setTargetAtTime(v * BED_GAIN[name], t, 1.5);
   if (v < .01) { b.quiet += .25; if (b.quiet > 25) { b.stop(); try { b.out.disconnect(); } catch (e) { } delete beds[name]; } } else b.quiet = 0;
 }
@@ -111,10 +113,12 @@ function bird(v) {
   }
 }
 function owl(v) {
+  if (A.has('world.owl')) return A.play('world.owl', { amb: true, gain: v * 20, pan: rr(-.7, .7) });
   const t = ctx.currentTime + .05, dest = pan(ambOut, rr(-.7, .7));
   for (const [dt, f] of [[0, 400], [.42, 340]]) { note(dest, t + dt, f, .32, v, 'soft', .9); }
 }
 function frog(v) {
+  if (A.has('world.frog')) return A.play('world.frog', { amb: true, gain: v * 14, pan: rr(-.9, .9), rate: rr(.85, 1.1) });
   const base = ctx.currentTime + .03, dest = pan(ambOut, rr(-.9, .9)), n = 2 + Math.floor(R() * 4), f = rr(120, 190);
   for (let i = 0; i < n; i++) {
     const t = base + i * .17, o = ctx.createOscillator(), g = ctx.createGain(), lp = filt('lowpass', 700, 1);
@@ -138,6 +142,7 @@ function clang(v, p) {   // a hammer on an anvil: one metallic strike
   for (const [m, a] of [[1, 1], [2.76, .6], [5.4, .35], [8.93, .18]]) { const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = base * m; const pg = gn(a / (m > 2 ? 1.6 : 1), g); o.connect(pg); o.start(t); o.stop(t + .6); }
 }
 function clink(v) {
+  if (A.has('world.clink')) return A.play('world.clink', { amb: true, gain: v * 20, pan: rr(-.5, .5), rate: rr(.9, 1.1) });
   const t = ctx.currentTime + .02, g = ctx.createGain(), dest = pan(ambOut, rr(-.5, .5)), f = rr(2400, 3300);
   g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + .16); g.connect(dest);
   for (const m of [1, 1.51]) { const o = ctx.createOscillator(); o.frequency.value = f * m; o.connect(g); o.start(t); o.stop(t + .2); }
@@ -151,7 +156,7 @@ function tick() {
   const none = !st || A.muted;
   const night = !!st && (st.hour >= 21 || st.hour < 5), dusk = !!st && st.hour >= 18 && st.hour < 21, day = !!st && !night && !dusk;
   const dun = st && st.dungeon, out = !!st && !dun && !st.inside, town = !!st && st.town && out, wild = out && !st.town;
-  const L = { wind: 0, surf: 0, crickets: 0, murmur: 0, inn: 0, drone: 0 };
+  const L = { birds: 0, breeze: 0, wind: 0, surf: 0, crickets: 0, murmur: 0, inn: 0, drone: 0 };
   if (!none) {
     if (dun) { L.drone = .55 + .12 * cl((st.depth || 1) - 1, 0, 3); L.wind = .1; }
     else if (st.inside) { L.inn = st.inside === 'inn' ? (night ? .8 : .6) : .12; L.murmur = st.inside === 'inn' ? 0 : .08; L.wind = .05; }
@@ -159,6 +164,8 @@ function tick() {
       L.wind = (st.windy ? .75 : town ? .15 : .35) * (night ? 1.25 : 1);
       L.surf = cl(st.water * 2.4, 0, 1);
       if (town) L.murmur = day ? .85 : dusk ? .6 : .12;
+      if (day && !st.ghost && st.water < .5) L.birds = st.forest ? 1 : wild ? .7 : .35;
+      if (st.forest) L.breeze = .8;   // wind in the leaves
       if (night && !st.ghost) L.crickets = (wild ? .9 : town ? .45 : .6) * (st.water > .5 ? .5 : 1);
       if (st.marsh > .2) L.crickets *= .7;
     }
@@ -169,8 +176,8 @@ function tick() {
   /* scatter */
   const sp = A.volume('amb') > 0;
   if (sp) {
-    if (wild && day && when('bird', st.forest ? 2 : 4, st.forest ? 7 : 12)) bird(.045);
-    if (town && day && when('tbird', 9, 22)) bird(.025);
+    if (wild && day && !A.has('world.birds') && when('bird', st.forest ? 2 : 4, st.forest ? 7 : 12)) bird(.045);
+    if (town && day && !A.has('world.birds') && when('tbird', 9, 22)) bird(.025);
     if (out && dusk && when('dbird', 6, 16)) bird(.03);
     if (wild && night && when('owl', 16, 46)) owl(.05);
     if (st.marsh > .2 && (night || dusk) && when('frog', 3, 9)) frog(.05);
