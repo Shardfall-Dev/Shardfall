@@ -59,6 +59,18 @@ The marsh hound, mud snapper, mire spider, bog slime, gargoyle and earth element
 - **Welcome messages:** on a 1280×720 or 1366×768 screen the first messages ran under the Controls panel. The message log is now fitted to the free space (newest lines kept), the Controls panel stands in two columns on shorter windows, and on a phone where the left column is full the log sits beside the player panel (`src/hudfit.js`).
 - Test: `tests/layout-smoke/hud.py` (hit tests at nine sizes and between them, game and fallback fonts, resize, rotation, reload).
 
+## vNEXT — Ruin walls, shop counters, the Shore Beacon and the workshop yards in textured stone and wood
+
+Wild ruin walls, the Shore Beacon tower (cold; its flame is still added when lit), shop counters, set snares, coal, bellows, vat, drafting table, timber stack, spoil heap, gears, roof truss and cut stone are now `realm-v1` sprites made with prop-forge and CC0 textures. Art only.
+
+## vNEXT — Shrines, monuments and town things modelled with photo stone and wood
+
+The shrine, town monument, boundary stone, ore bin, mugs, scales, wall map, tally board, rope coil, meat hooks and packs were flat code shapes. They are now sprites modelled with prop-forge and CC0 Poly Haven textures (`tools/envkit/realm/`, kit `realm-v1`). Art only; footprints and collisions are unchanged.
+
+## vNEXT — Forges, anvils, tents and the throne stop being flat blocks
+
+Forges, anvils, workbenches, stills, cooking fires, mine and wild camps, hearths, Abeerdoom's throne and hall pillars are drawn with Blender kit sprites the game already had (`src/propswap.js`). Art only; footprints and collisions are unchanged. The ranked list of what is left: `docs/art/PLACEHOLDERS.md`.
+
 ## vNEXT — The server's slowest ticks at 200 players
 
 Nothing about the game's rules changes. The first two points send players the same messages; the third moves some of them by less than a second.
