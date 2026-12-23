@@ -4,6 +4,11 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Four-legged animals look around while they stand
+
+- Wolf, deer, horse (ridden too), bear, boar, cougar, cow, goat, sheep, hare, giant rat and alligator have a new idle: the head turns and nods and the tail sways, over 8 frames instead of 6. The legs do not move, so a rider stays seated. Walk, attack, hit and death frames are unchanged.
+- How: `quadruped.idle` in each config (`tools/art-pipeline/blender/quadruped_keys.py`), then `tools/art-pipeline/replace_anim.py` swaps only the idle columns. 0 Ludo credits.
+
 ## vNEXT — Ten creatures leave a body instead of a skull
 
 The marsh hound, mud snapper, mire spider, bog slime, gargoyle and earth elemental keep their old art alive and gain a death strip made from that art (`tools/art-pipeline/death_strips.py`): onto their backs, into a puddle, toppled, or a heap of rocks. The stone gargoyle and the Hollow Mother tint the same strips. The wreck crab, ash wisp, bell sentinel and mimic get new Blender sheets for everything, built from code (`tools/art-pipeline/blender/creature_code.py`). The magenta fringe on the old slime, gargoyle and earth elemental sheets is cleaned off (`tools/art-pipeline/defringe.py`). 0 Ludo credits, `assets/bestiary/v1.4.0`.
