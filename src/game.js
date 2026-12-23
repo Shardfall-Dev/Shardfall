@@ -3547,7 +3547,8 @@ function bsLayoutPose(e, L) {
   const q = cmIdle(I, (GT * 1000 + (e.id || 0) * 53) % tot);   // the frame, and how far it has melted into the next (src/creature-motion.js)
   return { row, col: q.col, nx: q.nx, mix: q.mix, ph: war && I !== A.idle ? 'stance' : 'idle' };
 }
-function bestiaryPose(e) {
+function bestiaryPose(e) { return cmTurn(e, bestiaryPose0(e)); }   // a creature turns through the facings between (src/creature-motion.js)
+function bestiaryPose0(e) {
   const L = bsLayout(e.type);
   if (L) { if (e._wx != null) e._wd = (e._wd || 0) + cmStride(e, L, Math.min(1, Math.hypot(e.x - e._wx, e.y - e._wy))); e._wx = e.x; e._wy = e.y;   // distance walked, for stride-locked walks (a charge keeps a pace its legs can have: src/creature-motion.js)
     return bsLayoutPose(e, L); }

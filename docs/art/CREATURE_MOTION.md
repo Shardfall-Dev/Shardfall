@@ -48,15 +48,27 @@ The dragons were left alone: their new model is due on 28 December.
   time (the nearer frame whole, the other over it), so the sway is one movement: an orc standing for 2.4 seconds showed 4 different
   pictures and now shows 16. Not on low detail (it is a second draw) and not for a see-through coat.
 
+- `cmTurn` / `CMT` in `src/creature-motion.js` (wraps `bestiaryPose`): a creature that turned about did so in one frame. Standing
+  and walking, its drawn facing now steps through the facings between, the short way round, one every 55 ms (half a turn in under
+  a quarter of a second); a facing that flickers back within one step is never shown. An attack, a hit and their recovery keep
+  the facing the fight gave them, at once.
+
 ## Tuning
 
 `CMO` in `src/creature-motion.js` is the whole table: `br` share of the height the top rises with a breath, `pw` 1 the whole body or 2
 legs planted, `hz` breaths a second, `bob` and `sway` pixels while walking, `lean` pixels of slow sway standing. A kind that is not
 in the table is drawn as before.
 
+## Cost
+
+One frame with sixty standing creatures of twelve kinds on screen (headless Chromium, 1280 x 720, best of two runs of 200 frames,
+twice): 6.6 and 6.9 ms before, 5.4 and 9.7 ms after. The run-to-run spread is larger than any difference. A breath is three or four
+draws of bands in place of one; a melt is two draws; a resampled cell is drawn one to one.
+
 ## Checks
 
 `tests/bestiary-smoke` (section 6): each of the eight is no longer one frozen picture, still shows the stand pose, its legs stay
-still when held and play every walk column on the move; a scaled creature is resampled once and kept.
+still when held and play every walk column on the move; a scaled creature is resampled once and kept; an orc that turns about
+passes through the facings between.
 
 Pictures: the project folder `creatures-look/` (standing, walking, bosses; before above, after below).

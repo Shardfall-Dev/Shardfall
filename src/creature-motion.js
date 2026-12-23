@@ -58,6 +58,17 @@ function cmMelt(g, e, p, x, y, s) {
   g.globalAlpha = a0 * (late ? 1 - p.mix : p.mix); npDraw.call(g, B[0], B[1], 0, dw, dh, dx, dy, dw, dh); g.globalAlpha = a0;
   return true;
 }
+/* A creature that turned about did so in one frame: facing east, then facing west. Standing and walking, its drawn facing now steps
+   through the facings between, the short way round, one every CMT seconds (half a turn in under a quarter of a second), and a facing
+   that flickers back within one step is never shown. An attack, a hit and their recovery keep the facing the fight gave them, at once. */
+const CMT = .055;
+function cmTurn(e, p) {
+  if (p.ph !== 'idle' && p.ph !== 'walk' && p.ph !== 'run' && p.ph !== 'stance') { e._tr = p.row; e._trT = GT; return p; }
+  if (e._tr == null || !(GT >= e._trT) || GT - e._trT > .6) { e._tr = p.row; e._trT = GT; return p; }   // first seen, or not drawn for a while: as it faces
+  if (e._tr === p.row) { e._trT = GT; return p; }
+  const n = Math.floor((GT - e._trT) / CMT); if (n > 0) { const d = ((p.row - e._tr + 4) % 8 + 8) % 8 - 4; e._tr = ((e._tr + Math.sign(d) * Math.min(Math.abs(d), n)) % 8 + 8) % 8; e._trT += n * CMT; }
+  p.row = e._tr; return p;
+}
 /* the pose of a creature on a first-pack sheet when it is neither winding up nor striking */
 function cmPose(e, row) {
   const md = MON[e.type] || {}, W = BA.walk;
@@ -106,4 +117,4 @@ function cmDraw(g, e, p, x, y, s) {
   if (NPM.on) npTrack(g, [src[0], src[1], 0, dw, dh, dx0, dy0, dw, dh]);   // its name keeps the height of the body at rest: it does not bob with the breath
   return true;
 }
-Object.assign(window.__SF, { CMO, CMAT, CMP, cmStride, cmIdle, BSS, BSSM, cmPose, cmDraw });   // tests/bestiary-smoke
+Object.assign(window.__SF, { CMO, CMAT, CMP, CMT, cmTurn, cmStride, cmIdle, BSS, BSSM, cmPose, cmDraw });   // tests/bestiary-smoke
