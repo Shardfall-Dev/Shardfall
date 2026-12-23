@@ -77,6 +77,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
     combat: cfg.creatures ? { SF: rules.SF } : null, economy: cfg.creatures ? loadEconomy(cfg.repoRoot, terrain.hash) : null, resources: cfg.creatures ? loadResources(cfg.repoRoot, terrain.hash) : null,
     townsfolk: cfg.creatures ? loadTownsfolk(cfg.repoRoot, terrain.hash) : null });   // MP-04-02
   world.setHearthwake(cfg.hearthwake);   // the Hearthwake winter event's mode at start (shared/hearthwake.js)
+  world.aftermathOn = cfg.roadAftermath;   // ROAD_AFTERMATH (docs/server/ROAD_AFTERMATH.md)
   world.metrics.watchDb(db);   // MP-03-02: every query, from the boot reads on, is timed
   const gateway = new Gateway(cfg, sessions, chars, world, app.log, release);
   /* PL-03-06: the suspicious-activity log (gm/watch.ts): it only counts and writes flags for moderators; it never acts */
