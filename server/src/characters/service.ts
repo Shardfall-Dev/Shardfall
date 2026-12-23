@@ -30,7 +30,7 @@ export type Progress = { hp: number; mana: number; ghost: boolean; skills: any; 
 export class Characters {
   /* BW-03: the live banner registry (World.bannerHolds), asked before the saved row, which can lag a moment behind an oath */
   sworn: ((id: string) => boolean) | null = null;
-  constructor(private db: Db, private rules: RulesApi, private purgeDays: number, private startTown: string | null = 'abeerdoom') {}
+  constructor(private db: Db, private rules: RulesApi, private purgeDays: number, private startTown: string | null = 'abeerdoom', private newPerDay = 0) {}
   get SF() { return this.rules.SF; }
 
   async realmFor(realmId: string) {
@@ -78,6 +78,12 @@ export class Characters {
         const used = (await c.query('select count(*)::int as n from game.characters where account_id = $1 and realm_id = $2 and deleted_at is null', [accountId, realmId])).rows[0].n;
         const max = Math.min(acct.character_slots, realm.max_characters_per_account);
         if (used >= max) throw fail(409, 'no_free_slot', `All ${max} character slots on this realm are in use.`);
+        /* new characters an account may make on a realm in 24 hours, deleted ones counted too (their rows stay for the recovery
+           window; a purge shorter than a day would forget them). The account row is locked above, so parallel requests are counted. */
+        if (this.newPerDay > 0) {
+          const made = (await c.query(`select count(*)::int as n from game.characters where account_id = $1 and realm_id = $2 and created_at > now() - interval '24 hours'`, [accountId, realmId])).rows[0].n;
+          if (made >= this.newPerDay) throw fail(429, 'too_many_new_characters', `An account can make ${this.newPerDay} new characters a day. Please try again tomorrow.`);
+        }
         const ins = await c.query(`insert into game.characters (account_id, realm_id, name, name_key, body, appearance, str, dex, int, stat_locks, skills, template, starting_town, bound_shrine,
             hp, stam, mana, position, hotbar, rules_version, creation_key)
           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21) returning id`,
