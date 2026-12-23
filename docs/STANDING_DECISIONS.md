@@ -432,3 +432,9 @@ live, never the day they were drafted: the website and `#dev-log` date a dispatc
 "And create account with code", "Like I send one same code to everyone." The closed beta on the test realm takes new accounts only with one
 code, the same for everyone; 16 or older; characters are wiped before launch. The code is a server secret and never goes into the
 repository, an issue or a pull request. `docs/server/BETA_CODE.md`.
+
+## Drag to the toolbars (owner, 2026-12-23)
+
+"Need drag and drop items and skills squares too to toolbars as extra option". Skills have a square in the Skills window; squares, rows,
+spells, pet orders and items drag onto any slot of any bar, with mouse or finger (`src/touchui.js`). It is an extra way: tapping, long
+press and Add to bar stay. A drag only writes the shortcut; nothing is used or moved.

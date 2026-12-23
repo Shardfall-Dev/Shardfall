@@ -18,6 +18,9 @@ Everything below was checked in an **emulated touch device in Chromium** (`tests
 | Tap a slot | runs it once |
 | Long press a slot (about half a second) | the searchable picker; the lifted finger fires nothing |
 | Drag a slot onto another | swaps them (never also fires); drop outside the bar clears it; locked bar ignores drags |
+| Drag a skill square onto a slot | writes the shortcut; the square drags at once, without a hold |
+| Hold a spell, skill row, pet command or Actions-list row until the sheet opens, then move | the sheet goes away and the finger carries the action to any slot of any bar |
+| Drag a backpack or worn item (hold first in the grid view) onto a slot | a shortcut to it; while anything is carried the bars stand in front of the windows, which turn see-through |
 | Long press a spell, skill, backpack item, pet command or Actions-list row | the **Add to bar** sheet: twelve slots of 44 px; choosing one writes a shortcut only |
 | **Last / Target / Self** strip above the bar | `tgt:last`, `tgt:current`, `tgt:self` (the same resolver and server checks as keys) |
 | Quick Bind: tap an action | picks it. A touch screen has no key to press, so the strip says so and offers **Add to bar**. Attach a keyboard or controller to bind keys |

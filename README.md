@@ -4,6 +4,12 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Drag to the toolbars
+
+Skills now have a square in the Skills window. Drag a square, a spell, a pet order or a backpack item onto any slot of any bar, with the
+mouse or a finger (hold rows and spells until Add to bar opens, then move). While you carry something the bars come in front of the open
+window, which turns see-through. Tapping, long press and Add to bar work as before. Code `src/touchui.js`, test `tests/keys-smoke/dragbar.py`.
+
 ## vNEXT — Ships and harbours
 
 Ships are painted (a red strake, striped sails, pennants) and no longer have their hulls cut off flat; they sit on the water with a shadow and foam, throw a bow wave and leave a wake, and show a stern lantern at night. Piers have lantern posts, rope coils, crab pots, nets, tied-up rowing boats and gulls. Pictures only: sailing, boarding and walking are the same.
