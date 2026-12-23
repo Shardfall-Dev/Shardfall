@@ -2867,17 +2867,11 @@ let SCREEN = null;
 function openScreen(k) {
   closePanel(); SCREEN = k; PT = null; RMB.on = false; JOY.on = false;   // QA 2026-12-18 UX-10: held walking keys stay held (moveIntent stands still behind a screen), so letting go or closing the map behaves
   if (typeof closeMenu === 'function') closeMenu(true); document.body.classList.add('scr-open'); $('#mapScr').hidden = k !== 'map';
-  if (k === 'map') { sizeMap(); mapFit(); drawMap(); }
+  if (k === 'map') { mapOpened(); sizeMap(); mapStart(); drawMap(); }
 }
 function closeScreen() { SCREEN = null; document.body.classList.remove('scr-open'); $('#mapScr').hidden = true; }
 const MV = { s: 1, ox: 0, oy: 0 }; let mapBase = null, mapProt = null;
-function buildMapImgs() {
-  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.drawImage(miniImg, 0, 0); g.fillStyle = '#1e5a96';
-  for (const L of LEVELS) g.fillRect(L.x0, L.y0, LV, LV); mapBase = c;
-  const p = document.createElement('canvas'); p.width = W; p.height = H; const pg = p.getContext('2d'); const id = pg.createImageData(W, H);
-  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x; if (!PROT[i]) continue; const edge = !PROT[i - 1] || !PROT[i + 1] || !PROT[i - W] || !PROT[i + W]; const o = i * 4; if (edge) { id.data[o] = 255; id.data[o + 1] = 70; id.data[o + 2] = 50; id.data[o + 3] = 255; } else { id.data[o] = 255; id.data[o + 1] = 214; id.data[o + 2] = 100; id.data[o + 3] = 60; } }
-  pg.putImageData(id, 0, 0); mapProt = p;
-}
+/* buildMapImgs and drawMap (the chart itself) live in src/worldmap.js */
 function sizeMap() { const c = $('#mapc'), r = c.getBoundingClientRect(); c.width = Math.round(r.width * DPR); c.height = Math.round(r.height * DPR); }
 /* Fit frames the land you are on (Saltmarsh or Anniabreen); World shows both */
 /* v0.93: both maps are turned 45° to match the isometric camera, as UO's radar is: screen-left on the map is screen-left in
@@ -2888,31 +2882,6 @@ function mapFit(all) { const c = $('#mapc'); const b = all ? [0, 0, W, H] : P &&
   const cs = [MAPROT(b[0], b[1]), MAPROT(b[2], b[1]), MAPROT(b[0], b[3]), MAPROT(b[2], b[3])], us = cs.map(q => q[0]), vs = cs.map(q => q[1]);
   const u0 = Math.min(...us), u1 = Math.max(...us), v0 = Math.min(...vs), v1 = Math.max(...vs);
   MV.s = Math.min(c.width / (u1 - u0), c.height / (v1 - v0)); MV.ox = (u0 + u1) / 2 - c.width / 2 / MV.s; MV.oy = (v0 + v1) / 2 - c.height / 2 / MV.s; }
-function drawMap() {
-  const c = $('#mapc'); if (!c || !P) return; if (!mapBase) buildMapImgs(); const g = c.getContext('2d'), s = MV.s;
-  const X = (x, y) => mapPt(x, y)[0], Y = (x, y) => mapPt(x, y)[1];   // world -> turned map canvas
-  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#1e5a96'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingEnabled = false;
-  g.setTransform(s * MAPK, s * MAPK, -s * MAPK, s * MAPK, -MV.ox * s, -MV.oy * s); g.drawImage(mapBase, 0, 0); g.drawImage(mapProt, 0, 0); g.setTransform(1, 0, 0, 1, 0, 0);
-  const f = Math.max(11, Math.min(16, 4 + s * 3)) * DPR / 1.6 + 4;
-  g.textAlign = 'center'; g.lineJoin = 'round'; g.font = `600 ${f}px ${PXF}`; g.lineWidth = 4; g.strokeStyle = 'rgba(0,0,0,.85)';
-  const small = c.width < 700 * DPR || s < 1.1;   // phone or zoomed out: towns and travel symbols first
-  if (!small || s > 1.6) for (const k in LM) { const m = LM[k]; const x = X(m.x, m.y), y = Y(m.x, m.y); g.fillStyle = '#ffe9b0'; g.beginPath(); g.arc(x, y, 3 * DPR, 0, 7); g.fill(); g.strokeText(m.n, x, y - 7 * DPR); g.fillText(m.n, x, y - 7 * DPR); }
-  else { const x = X(LM.quay.x, LM.quay.y), y = Y(LM.quay.x, LM.quay.y); g.font = `bold ${f * 1.15}px ${PXF}`; g.fillStyle = '#ffe9b0'; g.strokeText('Saltmarsh Quay', x, y - 8 * DPR); g.fillText('Saltmarsh Quay', x, y - 8 * DPR); g.font = `600 ${f}px ${PXF}`; }
-  annMapDraw(g, X, Y, s, f, small);
-  shopMapDraw(g, X, Y, s, DPR, f);   // shop and service badges (v0.87)
-  // gate boundary label
-  { const x = X(LM.gate.x + 6, LM.gate.y + 9), y = Y(LM.gate.x + 6, LM.gate.y + 9); g.font = `${f * .8}px ${PXF}`; g.fillStyle = '#ff8a6a'; g.strokeText('full-loot beyond', x, y + 10 * DPR); g.fillText('full-loot beyond', x, y + 10 * DPR); }
-  // pins from the guilds and the last vein surveyed
-  for (const pn of (P.cx.pins || []).concat(P.cx.vein ? [{ n: 'Surveyed: ' + P.cx.vein.n, x: P.cx.vein.x, y: P.cx.vein.y }] : [])) { const x = X(pn.x + .5, pn.y + .5), y = Y(pn.x + .5, pn.y + .5); g.font = `${f * .8}px ${PXF}`; g.fillStyle = '#9fe0dc'; g.beginPath(); g.arc(x, y, 2.5 * DPR, 0, 7); g.fill(); g.strokeText(pn.n, x, y + 12 * DPR); g.fillText(pn.n, x, y + 12 * DPR); }
-  // quest marker
-  const o = questObjective(); if (o && o.at) { const x = X(o.at.x + .5, o.at.y + .5), y = Y(o.at.x + .5, o.at.y + .5), b = Math.sin(GT * 5) * 3 * DPR; g.font = `bold ${f * 1.6}px ${PXF}`; g.fillStyle = '#ffd23a'; g.strokeText('!', x, y - 10 * DPR + b); g.fillText('!', x, y - 10 * DPR + b); }
-  // player arrow: screen-space facing converted to world heading
-  const [ux, uy] = mapHeading(P);
-  const px = X(P.x, P.y), py = Y(P.x, P.y), R2 = 9 * DPR; g.fillStyle = '#ffffff'; g.strokeStyle = '#000'; g.lineWidth = 2 * DPR;
-  g.beginPath(); g.moveTo(px + ux * R2, py + uy * R2); g.lineTo(px - ux * R2 * .7 - uy * R2 * .6, py - uy * R2 * .7 + ux * R2 * .6); g.lineTo(px - ux * R2 * .3, py - uy * R2 * .3); g.lineTo(px - ux * R2 * .7 + uy * R2 * .6, py - uy * R2 * .7 - ux * R2 * .6); g.closePath(); g.stroke(); g.fill();
-  if (levelAt(Math.floor(P.x), Math.floor(P.y))) { g.font = `${f}px ${PXF}`; g.fillStyle = '#fff'; g.fillText('You are underground', c.width / 2, c.height - 20 * DPR); }
-  compassN(g, c.width - 26 * DPR, 26 * DPR, 18 * DPR);
-}
 { const ptrs = new Map(); let last = null;
   const mc = () => $('#mapc');
   const st = () => { const v = [...ptrs.values()]; if (v.length === 1) return { x: v[0].x, y: v[0].y, d: 0 }; const [a, b] = v; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) }; };
@@ -4263,7 +4232,7 @@ const ACT = {
   bagsort: d => { bagSort = d.s; renderPanel(); },
   baginspect: d => { bagUid = bagUid === d.u ? null : d.u; renderPanel(); },
   close: () => { closePanel(); snd('ui.close'); }, open: d => uiOpen(d.p), bag: () => uiOpen('bag'), gear: () => uiOpen('gear'), skills: () => uiOpen('skills'), spells: () => uiOpen('spells'), menu: () => uiOpen('menu'), logp: () => uiOpen('log'),
-  hudmenu: () => { toggleMenu(); }, map: () => { closeMenu(); openScreen('map'); snd('ui.open'); }, scrclose: () => { closeMenu(); closeScreen(); snd('ui.close'); }, mapfit: () => { mapFit(); drawMap(); }, mapall: () => { mapFit(true); drawMap(); }, journal: () => { closeScreen(); uiOpen('journal'); },
+  hudmenu: () => { toggleMenu(); }, map: () => { closeMenu(); openScreen('map'); snd('ui.open'); }, scrclose: () => { closeMenu(); closeScreen(); snd('ui.close'); }, mapfit: () => { mapFit(); drawMap(); }, mapall: () => { mapFit(true); drawMap(); }, mapme: () => { mapFindMe(); drawMap(); }, mapgoal: () => { mapShowGoal(); drawMap(); }, mapnear: () => { mapNearToggle(); drawMap(); }, mapgo: d => { mapGo(d.i); drawMap(); }, journal: () => { closeScreen(); uiOpen('journal'); },
   mgo: d => { closeMenu(true); closeScreen(); if (d.p === 'eqwin') openCharacter(); else ACT[d.p](); },
   qaccept: () => { if (Q().beacon !== 0) return; if (!atBrann()) return; const r = SF.addItem(P.pack, SF.newItem('wick', 1), cap()); if (!r.ok) return log(`You have no room for the wick (${r.reason}).`, '#ffb070');
     Q().beacon = 1; snd('quest.accept'); log('Quest accepted: A Light for the Quay. You receive a dry wick.', '#ffe08a'); say(P.talkTo || QW(), 'Lantern Road, north. Stick to the road.'); closePanel(); save(); },
