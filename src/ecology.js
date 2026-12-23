@@ -182,7 +182,7 @@ function ecoDied(m, src) {
   if (src && src.kind === 'mon' && !src.gone) { const sp = ecoP(src.type); if (ecoPreys(sp, m)) { src.fedAt = GT; src.feed = { x: m.x, y: m.y, until: GT + 12 + R() * 8 }; } if (src.mind) src.mind.act = null; }
 }
 function ecoCampCleared(c) {
-  ECOS.cleared++; simEmit('CampCleared', { camp: c.id, x: c.x, y: c.y, detail: { clears: c.clears, recoverIn: c.recover } });
+  ECOS.cleared++; WFX.camp(c); simEmit('CampCleared', { camp: c.id, x: c.x, y: c.y, detail: { clears: c.clears, recoverIn: c.recover } });
   if (P && c.x !== undefined && Math.hypot(P.x - c.x, P.y - c.y) < 40) log((c.name || 'The camp') + ' falls silent. Nothing will stir here for a good while.', '#ffe08a');
 }
 

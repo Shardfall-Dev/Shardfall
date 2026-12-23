@@ -1624,7 +1624,7 @@ function owCombat(p) {
   /* MP-05-09b: a chest's trap fires (game.js springChestTrap), a mimic wakes (src/liarskeep.js lkSpring), a lever is thrown */
   if (p.k === 'trap' && p.how === 'rune') { owRuneBurst(p, t, me); return; }   // MP-05-06b: a Rune Trap's spark
   if (p.k === 'trap') { const at = { x: p.x + .5, y: p.y + .5 }, tc = [...CHESTS.values()].find(o => o.x === p.x && o.y === p.y); if (tc) { tc.trap = 0; tc.trapSeen = false; }   // MP-05-09c: a found trap is spent (W is ONW in here, not the map's width)
-    try { sndAt('trap.spring', at); } catch (e) { } if (p.how === 'boom') { FX.push({ k: 'boom', x: at.x, y: at.y, r: .8, t0: GT, dur: .5 }); if (t && p.dmg) floater(t.x, t.y, '-' + p.dmg, '#ff8a6a'); }
+    try { sndAt('trap.spring', at); } catch (e) { } WFX.trap(p.how === 'boom' ? 'fire' : 'gas', at.x, at.y); if (p.how === 'boom') { FX.push({ k: 'boom', x: at.x, y: at.y, r: .8, t0: GT, dur: .5 }); if (t && p.dmg) floater(t.x, t.y, '-' + p.dmg, '#ff8a6a'); }
     if (me) log(p.how === 'boom' ? 'The chest explodes in your face!' : 'A poison needle pricks your finger!', p.how === 'boom' ? '#ff8a6a' : '#7be07b'); return; }
   if (p.k === 'mimic') { if (t) try { say(t, '*the lid snaps open*'); } catch (e) { } if (owEnt(p.by) === P) { log('The chest grins at you. It is a mimic!', '#ff8a6a'); try { snd('combat.warn'); } catch (e) { } } return; }
   if (p.k === 'fixture') { owFixtureSeen(p); return; }   // MP-05-09d
@@ -2250,7 +2250,7 @@ const OW_BANNER_ACTS = new Set(['bwswear', 'bwconfirm', 'bwresign', 'bwview', 'b
 const OW_STD_TOWN = { mynoc: 'Mynoc', vespar: 'Vespar', skara: 'Brackenwold', moonglen: 'Moonglen' };
 function owStdNews(p) {
   const W = ONW; if (!W) return;
-  if (Array.isArray(p.list)) { W.standards = p.list.slice(0, 8).filter(s => s && OW_STD_TOWN[s.town]); W.standardsAt = GT; if (typeof bwStandards === 'function') bwStandards(W.standards); }
+  if (Array.isArray(p.list)) { WFX.standards(W.standards, p.list); W.standards = p.list.slice(0, 8).filter(s => s && OW_STD_TOWN[s.town]); W.standardsAt = GT; if (typeof bwStandards === 'function') bwStandards(W.standards); }
   if (p.msg) log(String(p.msg), '#c9a0ff');
   if (PANEL === 'bannerstone' || PANEL === 'bwstd') renderPanel(true);
 }
@@ -3553,7 +3553,7 @@ function owCraftAct(a, d) {
 function owCraft(p) {
   if (p.k === 'start') {
     const r = p.rid && SF.RECIPE[p.rid], label = p.op === 'repair' ? 'Repairing' : r ? `${recipeName(r)}${p.left > 1 ? ' · ' + p.left + ' left' : ''}` : 'Crafting';
-    P.task = { kind: p.op === 'repair' ? 'repair' : 'craft', online: true, label, t0: GT + (p.wait || 0), t1: GT + (p.wait || 0) + p.dur, still: true, x0: P.x, y0: P.y }; return;
+    P.task = { kind: p.op === 'repair' ? 'repair' : 'craft', online: true, r: p.rid, label, t0: GT + (p.wait || 0), t1: GT + (p.wait || 0) + p.dur, still: true, x0: P.x, y0: P.y }; return;
   }
   if (p.k === 'stop') { P.task = null; if (p.reason) log(p.reason, '#ffb070'); if (PANEL === 'craft') renderPanel(); return; }
   if (p.k === 'repaired') {

@@ -18,7 +18,7 @@ function wildCampGone(id) {
 }
 function wildCampReset() { for (const id of [...WCAMP.by.keys()]) wildCampGone(id); }   // a new session: the server tells again what is near
 function wildCampEvent(p) {
-  if (typeof p.id !== 'string') return; wildCampGone(p.id);
+  if (typeof p.id !== 'string') return; const had = WCAMP.by.get(p.id); wildCampGone(p.id); if (had && had.light && p.ph !== 'stands') WFX.camp(had.light, had.pieces.map(q => [q[1].x, q[1].y]));   // it falls while you watch
   if ((p.ph !== 'stands' && p.ph !== 'cold') || !Array.isArray(p.p)) return;
   const c = { pieces: [], light: null }; WCAMP.by.set(p.id, c);
   for (const r of p.p.slice(0, 24)) {
