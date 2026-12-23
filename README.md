@@ -8,7 +8,8 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 
 - An address that was signed up more than once before it was confirmed now ends on **Choose a new password**: the e-mail is opened, the password is chosen there, and only that one works. Signing up once, or again with the same password, is as it was.
 - The sign-in page says what to do when a confirmation e-mail was opened on another device and the password is not accepted.
-- Uses the `SUPABASE_SERVICE_ROLE_KEY` the realms already have; no new setting, no database change.
+- "Forgot your password?" on an address nobody confirmed yet follows the same rule.
+- Uses the existing `SUPABASE_SERVICE_ROLE_KEY`; a deploy without it is now refused instead of warned about. No new setting, no database change.
 - Tests: `tests/server/signup-password.test.ts`.
 
 ## vNEXT — A phone can open the journal and the skills online

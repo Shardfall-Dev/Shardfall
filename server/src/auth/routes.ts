@@ -6,7 +6,7 @@ import type { Config } from '../config';
 import type { Db } from '../db/pool';
 import { pkcePair } from './crypto';
 import { AuthError } from './supabase';
-import { signUp, proven } from './signup';   // whose password a new account gets
+import { signUp, beforeReset, proven } from './signup';   // whose password a new account gets
 import { Sessions, audit } from './sessions';
 import { fail, setSessionCookie, clearSessionCookie, setFlowCookie, clearFlowCookie, cookieNames, checkMutationOrigin, makeGuards } from './guard';
 import type { SuspicionWatch } from '../gm/watch';   // PL-03-06
@@ -112,7 +112,7 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
       await captcha.check(req.body.captchaToken, req.ip, 'recover');
       const { verifier, challenge } = pkcePair();
       const flow = await sessions.createFlow('recovery', verifier, { provider: 'email' });
-      try { await sessions.from(req.ip).auth.recover(req.body.email.trim(), callbackUrl, challenge); }
+      try { await beforeReset(sessions.from(req.ip).auth, req.body.email.trim(), verifier, req.log); await sessions.from(req.ip).auth.recover(req.body.email.trim(), callbackUrl, challenge); }
       catch (e) { if ((e as AuthError).unavailable) throw fail(503, 'auth_unavailable', 'The sign-in service is unreachable. Try again shortly.'); req.log.info({ code: (e as AuthError).code }, 'recover refused'); }
       setFlowCookie(cfg, reply, flow);
       return { ok: true, message: 'If an account uses this address, a reset link is on its way. Open it in this browser.' };

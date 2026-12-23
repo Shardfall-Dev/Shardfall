@@ -81,10 +81,15 @@ export class SupabaseAuth {
   adminDeleteUser(userId: string) { return this.call<unknown>('/admin/users/' + encodeURIComponent(userId), { method: 'DELETE', service: true }); }
   get hasServiceKey() { return !!this.serviceKey; }
   adminUpdateUser(userId: string, attrs: { password?: string; user_metadata?: Record<string, unknown>; app_metadata?: Record<string, unknown> }) { return this.call<AuthUser>('/admin/users/' + encodeURIComponent(userId), { method: 'PUT', service: true, body: attrs }); }
-  /* the filter is a "contains" search, newest first: the exact address is picked out here */
+  /* the filter is a "contains" search that also looks at names, newest first: the exact address is picked out here, page by page */
   async adminFindByEmail(email: string): Promise<AuthUser | null> {
-    const want = email.toLowerCase(), r = await this.call<{ users?: AuthUser[] }>('/admin/users', { service: true, query: { filter: want, page: '1', per_page: '50' } });
-    return (r?.users || []).find(u => (u.email || '').toLowerCase() === want) || null;
+    const want = email.toLowerCase(), per = 1000;
+    for (let page = 1; page <= 5; page++) {
+      const users = (await this.call<{ users?: AuthUser[] }>('/admin/users', { service: true, query: { filter: want, page: String(page), per_page: String(per) } }))?.users || [];
+      const u = users.find(x => (x.email || '').toLowerCase() === want); if (u) return u;
+      if (users.length < per) return null;
+    }
+    throw new AuthError(500, 'too_many_matches', 'too many users match this address');
   }
   /* PL-11-02: multi-factor (TOTP). A session reaches assurance level aal2 by verifying a code of a verified factor; refreshing an
      aal2 session keeps aal2. The factors are listed on GET /user (factors, status 'verified' | 'unverified'). */

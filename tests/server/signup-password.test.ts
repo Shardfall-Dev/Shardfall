@@ -107,6 +107,24 @@ test('"Forgot your password?" on an address nobody confirmed: the earlier passwo
   await choose(me); assert.equal(await login(srv, email, CHOSEN), 200);
 });
 
+test('a reset link for an unconfirmed address, opened on another device or after another request: the earlier password stays closed', async () => {
+  for (const how of ['device', 'request']) {
+    const email = uniqueEmail('reset'), me = new Client(srv.base);
+    assert.equal((await provider('/signup', { email, password: EARLIER })).status, 200); await waitForEmail(email);
+    await me.post('/api/auth/recover', { email });
+    if (how === 'request') await provider('/recover', { email, code_challenge: 'x'.repeat(43), code_challenge_method: 's256' });
+    await (how === 'device' ? new Client(srv.base) : me).follow((await waitForEmail(email)).link);
+    assert.equal((await grant(email, EARLIER)).status, 400); assert.equal(await login(srv, email, EARLIER), 401);
+  }
+});
+
+test('the address is found among users whose name holds it', async () => {
+  const email = uniqueEmail('crowd'), auth = srv.app.sessions.auth;
+  await register(new Client(srv.base), email, EARLIER); await waitForEmail(email);
+  await Promise.all(Array.from({ length: 55 }, (_, i) => provider('/signup', { email: uniqueEmail('n' + i), password: EARLIER, data: { full_name: email } })));
+  assert.equal((await auth.adminFindByEmail(email))?.email, email);
+});
+
 test('a reset that is not finished leaves the password of a long-confirmed account alone', async () => {
   const email = uniqueEmail('old'), me = new Client(srv.base);
   await register(me, email, MINE); await me.follow((await waitForEmail(email)).link);
