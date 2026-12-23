@@ -63,14 +63,14 @@ const add = (w: World, id: string, x: number, y: number, realmId = 'anniabreen',
 const D = 0, door = W.doors[D], S = sides(door), [MX, MY] = COL.doorMid(door);
 const later = (w: World, s = .5) => { for (let i = 0; i < s / MV.STEP; i++) w.step(); };
 
-test('a character beside a door closes and opens it; everyone in the realm hears it, near or far; another realm does not', () => {
+test('a character beside a door closes and opens it; everyone near hears it at once, anyone farther when they come near; another realm does not', () => {
   const { w, out } = world();
   const hero = add(w, 'hero', S.a[0], S.a[1]), far = add(w, 'far', W.doors[W.doors.length - 1][0] + .5, W.doors[W.doors.length - 1][1] - 1), other = add(w, 'other', S.b[0], S.b[1], 'elsewhere');
   w.step(); out.length = 0;
   assert.equal(w.door('hero', D, false), null);
   assert.deepEqual(w.doorsShut('anniabreen'), [D]); assert.deepEqual(w.doorsShut('elsewhere'), []);
   const heard = (v: Actor) => out.filter(([x, k]) => x === v && k === 'door').map(([, , p]) => p);
-  assert.deepEqual(heard(hero), [{ i: D, open: false, by: hero.nid }]); assert.deepEqual(heard(far), [{ i: D, open: false, by: hero.nid }], 'a character far away hears it too: its prediction must block on it when it gets there');
+  assert.deepEqual(heard(hero), [{ i: D, open: false, by: hero.nid }]); assert.deepEqual(heard(far), [], 'a character far away is not told yet');
   assert.deepEqual(heard(other), [], 'another realm’s door is another door');
   assert.equal(COL.canStand(w.worldOf('anniabreen'), MX, MY), false); assert.ok(COL.canStand(w.worldOf('elsewhere'), MX, MY));
   // the same wish again (two players pressing at once, a press repeated across lag) changes nothing and is not refused
@@ -80,6 +80,14 @@ test('a character beside a door closes and opens it; everyone in the realm hears
   assert.equal(w.door('hero', D, false), null); assert.deepEqual(w.doorsShut('anniabreen'), [], 'too soon: swallowed');
   later(w); assert.equal(w.door('hero', D, false), null); assert.deepEqual(w.doorsShut('anniabreen'), [D]);
   assert.equal(w.stats.doors, 3);
+  /* the one far off comes near: it is told how the door stands now (once, without who used it), so its prediction blocks on it */
+  w.step(); assert.deepEqual(heard(far), []); far.s.x = MX + 30; far.s.y = MY; w.step(); assert.deepEqual(heard(far), [{ i: D, open: false, late: true }]);
+  w.step(); far.s.x = MX + 2; w.step(); assert.equal(heard(far).length, 1);
+  /* a change on its way there is heard once too; a resync carries every door, so nothing is owed after it */
+  later(w); far.s.x = MX + 300; w.step(); out.length = 0; assert.equal(w.door('hero', D, true), null); later(w); assert.equal(w.door('hero', D, false), null); assert.deepEqual(heard(far), []);
+  w.reannounce('far'); far.s.x = MX + 3; w.step(); assert.deepEqual(heard(far), []);
+  /* a hidden character's door says only that it moved */
+  later(w); out.length = 0; hero.hidden = true; assert.equal(w.door('hero', D, true), null); assert.deepEqual(heard(far), [{ i: D, open: true }]);
 });
 
 test('the server refuses a door out of reach, a ghost, an unknown door, and closing on anyone standing in it', () => {

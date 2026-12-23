@@ -4,6 +4,8 @@ Owner brief (Asmax, 2026-12-19 01:30 UTC, in Polish): design a big first plan of
 of house decorations, clothes the tailor cannot make, and some splendid cloaks. People must keep farming, so some items should be
 super rare, some ultra rare, some only rare. Different spawns, different monsters, different NPCs, different drops.
 
+**Built so far:** stage 1's roll, tiers and supply gate, and stage 3's decorations, switched off (§11). Nothing below is live.
+
 This is a **plan, not code**. It builds on what is in `main` or in flight and does not replace it:
 
 | Already there | Where | What this plan does with it |
@@ -317,3 +319,82 @@ Still open (need Asmax):
 - **Kolejność:** 1) system poziomów i tabel, 2) rzadkie kolory, 3) 45 dekoracji, 4) zbieractwo i futra, 5) peleryny, 6) nowe kroje
   ubrań na PC, 7) nowe grafiki ozdób, 8) księga kolekcji, wiki, narzędzia GM. Etapy 1–5 bez kredytów Ludo.
 - **Decyzje wzięte domyślnie** i **pytania otwarte**: sekcja 9.
+
+## 11. Stages 1, 2, 3 and 5 as built (switched off)
+
+`SF.RARES.DROPS` in `src/furniture.js`, one table for the game and the server. `ON` is false: every kill, chest and hoard still rolls
+`SF.RARES.CH`, with the same dice in the same order (`tests/server/unit/raredrops.test.ts`).
+
+- **One source, one find.** A source is a short list of steps (family, then dungeon depth or region, then season). The first hit ends the
+  roll. A dug hoard gives one find at most, not one for its chest and one for its map. A tier with nothing in its pool gives the tier below.
+- **Decided once.** `DROPS.offer(source, ctx, rng)` returns the decision as plain data, an empty one too: save it with the place, and make
+  the item with `DROPS.take(offer)` once. It returns null while the roll is off; save nothing then. Kills and chests roll as they open.
+- **Whose find, and where.** `ctx.who` is `'player'` (their pets too), `'greenhand'` (plain rares only) or empty (nothing). `ctx.x, y` gives
+  the dungeon and depth, or the region of the nearest shrine (`DROPS.place`).
+- **The finds.** `SF.RARES.MORE`: 54 decorations from paintings the kits already had, 0 Ludo, icons in pack v1.0.14. Each comes from one
+  dungeon, family or region; a dungeon's rares and very rares also turn up in chests, hoards and on strong creatures. None is in a live pool.
+- **The cloth colours (stage 2).** `DROPS.HUES`: 14 colours no dye tub holds, nine rare and five very rare. `DROPS.CLOTHS` puts them on plain
+  clothes, 102 finds in all, each from one or two kinds of place. A find `cloak~bone` is an ordinary cloak with the props `rhue`, `dye` and
+  `nodye`: the plain piece's protection, no wear, and no tub, wash, oath or merchant takes it. A stored row with a made-up colour is refused.
+- **Named cloaks (stage 5).** `DROPS.CLOAKS`: 44 back capes with a name, a cloth colour and a hem of their own, 25 ultra rare and 19 very
+  rare. An ultra also has an effect: a smouldering hem, sparks, or cloth you can see through (`src/cape.js`). On other people, the paper doll
+  and the icon it stands still. A find is `cape~id`, kept by the same rules as the coloured cloths. Every ultra has one source, but the emberlit
+  cloak (Wyrmhold and daemons) and the four of chests, hoards and strong creatures. Each region has an old watch cloak. Hoods and robes are
+  not made: their sheets hold the whole body, so a hem or see-through cloth would take the wearer with it.
+- **Changing it.** `BANDS`, `BOSS`, `DEPTH`, `REGION`, `CHEST`, `TMAP` and `CAMP` hold the chances; a row of `MORE` holds a find's tier and
+  place. Then run `node tools/economy/rares_supply.js`.
+
+Changed from the plan: a boss's ultra is 0.1 %, not 0.4 % (at 0.4 % each boss's own would come 9 to 17 times a month). Not made, because
+they need tinting or new art: the rugs, crystals, webbed candelabra, gargoyle and Ashfen lantern. The scorched sigil was left out for its
+pentagram. Filled in from other paintings: 17 pieces such as the drowned altar, the serpent's seat and the wishing well.
+
+**The gate** counts the realm's supply exactly from the world export. It fails if a tier leaves its §3.3 band or a pool holds gold, gear
+or anything with a stat, recipe or price. Its other limits are listed as blockers now and become failures once `ON` is true.
+
+### What the gate says about these odds
+
+| Finding | Number |
+|---|---|
+| One player's fighting | rare per 2.9 h, very rare per 35 h, ultra per 714 h, as planned |
+| Plain rares | every one under its limit of 400 a month |
+| Very rares | every one under its limit of 60 a month; the most common comes under 50 times |
+| Ultras | 0.5 to 4.3 a month each, under the limit of 5 |
+| Rolls with nothing of their tier to give | none |
+| Hearthwake's live roll, for comparison | about 730 winter rares a day at the plan's 115,200 kills a day |
+
+The realm's size, kills and chest counts are guesses (`REALM` in the tool). The limits of 400 and 60 a month for rare and very rare are
+twice §3.3's estimates; only the ultra's 5 comes from the plan.
+
+### What a find does as it drops
+
+Built 2026-12-23, all of it idle while `ON` is false (`server/src/world/rarefinds.ts`; offline `rareFound` in `src/game.js`).
+
+- **Dry spawners.** After a very rare or ultra find the creature's spawner gives neither for 2 hours, and half the rares for 30 minutes. This is
+  kept in memory only: a restart, or reloading the offline game, makes every spawner fresh.
+- **Found by.** A very rare or ultra item carries `found` { by, at, on, no }, written once at the drop: "Found by Mira in Wyrmhold, 23 December
+  2026. The 3rd ever found." The place is the dungeon, or the wilds near the closest town. `no` is an ultra's number on the realm, online only.
+  No command writes it, and a character's stored item with a made-up line is refused.
+- **Journal.** Each find is a row `rare.drop`: find, tier, source, spawner, creature, place, finder. The realm numbers are counted back from
+  these rows at boot, so a find lost in a crash does not use up its number. Ultras per week: count the rows with `tier` 3.
+- **Colours.** Orange, violet and a softly shimmering gold on the item's name, with the tier in words under it. The rares that are live today
+  show "Rare" too.
+- **Wiki.** `rare-finds.html` is written from these tables and marks itself "coming soon" until `ON` is true.
+
+### Before it can be switched on
+
+1. Nothing in the tables: the gate has no blockers since stage 5.
+2. A camp's chance and pool, budgeted in the gate. Not needed for the rest: a camp gives nothing until it has one.
+3. A cap on the walking figure is drawn undyed, whatever its colour (the paper doll shows it right). Any dyed cap has this today.
+
+### To switch it on
+
+Set `ON: true` in `DROPS` (`src/furniture.js`) and rebuild as for any change to `src/`. Two checks say on purpose that it ships off and change with
+it: the first test of `tests/server/unit/raredrops.test.ts`, and in `tests/housing-smoke/rares.py` the live-roll checks at the top.
+
+### Asmax decides
+
+- **When it goes on.** What the callers needed is built (below).
+- **Boss ultras** at 0.1 %, taken for now.
+- **Hearthwake's 0.8 %.** It is live and generous beside everything here. Left as it is this winter; recommended lower for the next.
+- **Camps.** What chance a wild camp's find gets. It is 0 until then.
+- **The tiers and rates themselves** (§9), and the draft names.

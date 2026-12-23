@@ -140,3 +140,20 @@ test('another’s summon may be banished (an attack on its caster); a Greenhand 
   const m = (g.w as any).conjuredMay.bind(g.w), fake = { pet: { owner: 'Brann' }, realmId: 'realm', kind: 'creature', nid: 1 } as any;
   assert.equal(m(fake, g.a), false, 'a Greenhand is never picked by another’s summon'); assert.equal(m(fake, g.b), true, 'its own caster is');
 });
+
+test('a pack at one character: every pet strikes, and together they do about what the hardest hitter does alone', () => {
+  const run = (both: boolean) => {
+    const { w, out, p, a, b, c } = scene();
+    ticks(w, 10.5);
+    const rat = p.spawnAt(spawner('rat').key, b.s.x + .5, b.s.y + .5)!; assert.ok(rat);
+    checks(true, () => { assert.equal(w.pet('Brann', { op: 'tame', nid: rat.nid }), null); ticks(w, SF.TAME.time + .2); }); assert.ok(rat.pet);
+    w.pet('Brann', { op: 'follow', nid: c.nid }); w.pet('Brann', { op: both ? 'follow' : 'stay', nid: rat.nid }); ticks(w, .5);
+    assert.equal(w.pet('Brann', both ? { op: 'attack', at: a.nid } : { op: 'attack', at: a.nid, nid: c.nid }), null);
+    a.hp = 1e6; ticks(w, 3); out.length = 0; const hp0 = a.hp; ticks(w, 600);
+    const by = (nid: number) => out.filter(m => m[0] === a && m[1] === 'combat' && m[2].a === nid && m[2].t === a.nid && ['hit', 'miss', 'parry'].includes(m[2].k)).length;
+    return { lost: hp0 - a.hp, bear: by(c.nid), rat: by(rat.nid) };
+  };
+  const alone = run(false), pack = run(true);
+  assert.equal(alone.rat, 0, 'only the bear was sent'); assert.ok(pack.rat > 100 && pack.bear > 100, 'both strike');
+  assert.ok(pack.lost > alone.lost * .75 && pack.lost < alone.lost * 1.25, `pack ${pack.lost} against ${alone.lost}`);
+});

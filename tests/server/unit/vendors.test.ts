@@ -268,7 +268,7 @@ test('UOR-4a protocol: vendor messages are validated; nothing else is accepted',
 
 test('UOR-4a: the vendor book alone: touch, busy and pack', () => {
   const B = new VendorBook('realm'); const v = { id: uid(), realmId: 'realm', house: uid(), owner: uid(), account: uid(), ownerName: 'O', name: 'Jory', x: 1, y: 1, gold: 5, goods: [], worked: 0, quit: false, placedAt: 0, peak: 0, kept: [],
-    rev: 1, dirtyBy: null, base: null, inDb: true, sent: null, gone: false, keeper: { nid: 9 } as any } as Vendor;
+    rev: 1, dirtyBy: null, base: null, inDb: true, sent: null, gone: false, away: false, keeper: { nid: 9 } as any } as Vendor;
   B.add(v); assert.equal(B.busy(v, 'a'), null); B.touch(v, 'a'); v.gold = 10; assert.match(B.busy(v, 'b')!, /busy/); assert.throws(() => B.touch(v, 'b'));
   assert.equal(B.pack('b').v[0].g, 5); assert.equal(B.pack('a').v[0].g, 10); B.written('a'); assert.equal(v.dirtyBy, null); assert.equal(B.pack().v[0].g, 10);
 });
@@ -306,4 +306,29 @@ test('UOR-4a: a vendor whose house is gone fails closed: it quits, sells to nobo
   assert.match(w.vendor(bId, { op: 'buy', at: v.keeper.nid, item: blade.sid, price: 5 }) || '', /no house/);
   (w as any).vendorClock.set('realm', Date.now() - 1000); w.vendorPulse('realm'); assert.equal(v.quit, true);
   assert.equal(w.vendor(ownerId, { op: 'dismiss', at: v.keeper.nid }), null); assert.ok(o.ch.pack.items.some((i: any) => i.sid === blade.sid));
+});
+
+test('PL-05-06: the owner of the house may send another\'s vendor away: it leaves with its goods, which reach its hirer\'s bank; nobody else may', () => {
+  const { w, out, L, B, o: hirer, v, ownerId: hid, h } = shop();
+  /* the house passes to someone else; the hirer stays a co-owner */
+  const oid = uid(), o = join(w, oid, 'Lowen', h.x + 1.5, h.y + 4.5), fid = uid(); join(w, fid, 'Friend', h.x + 3.5, h.y + 4.5); h.owner = oid; h.account = o.accountId; h.lists.coowners.push(hid); h.lists.friends.push(fid);
+  const blade = give(hirer, 'dagger'); gold(hirer, 70); assert.equal(w.vendor(hid, { op: 'stock', at: v.keeper.nid, item: blade.sid, price: 300 }), null); assert.equal(w.vendor(hid, { op: 'give', at: v.keeper.nid, qty: 70 }), null);
+  assert.match(w.vendor(oid, { op: 'dismiss', at: v.keeper.nid })!, /busy/, 'not while the hirer\'s last change is unsaved'); B.pack(hid); w.vendorsSaved(hid); L.takeCharacter(hid);
+  assert.match(w.vendor(fid, { op: 'dismiss', at: v.keeper.nid })!, /Only the one who hired/); for (const op of ['collect', 'take', 'rename', 'price']) assert.match(w.vendor(oid, { op, at: v.keeper.nid, item: blade.sid, price: 1, name: 'Tom' } as any)!, /Only the one who hired/);
+  w.vendorOpen(oid, { at: v.keeper.nid }); assert.equal(last(out, o, 'view').away, true); w.vendorOpen(fid, { at: v.keeper.nid }); assert.equal('away' in last(out, w.actors.get(fid)!, 'view'), false);
+  /* thrown half-way, it stands where it stood */
+  const real = (w as any).inventoryChanged; (w as any).inventoryChanged = () => { throw new Error('boom'); }; assert.equal(w.command(oid, () => w.vendor(oid, { op: 'dismiss', at: v.keeper.nid })), COMMAND_UNDONE); (w as any).inventoryChanged = real;
+  assert.equal(v.away, false); assert.equal(v.dirtyBy, null); assert.ok(w.keepers.has(v.keeper.nid)); assert.equal(B.inHouse(h.id).length, 1);
+  /* sent away: nothing changes hands, the house is free */
+  const held = SF.count(o.ch.pack, 'gold'); assert.equal(w.vendor(oid, { op: 'dismiss', at: v.keeper.nid }), null);
+  assert.equal(B.inHouse(h.id).length, 0); assert.equal(w.keepers.has(v.keeper.nid), false); assert.equal(SF.count(o.ch.pack, 'gold'), held); assert.equal(o.ch.pack.items.some((i: any) => i.sid === blade.sid), false);
+  assert.match(w.vendor(hid, { op: 'collect', at: v.keeper.nid })!, /no vendor there/); assert.deepEqual(L.takeCharacter(oid).map(e => [e.op, e.moves]), [['vendor.send_away', {}]]);
+  w.vendorPulse('realm'); assert.equal(v.goods.length, 1, 'not before the house owner\'s write commits'); assert.equal(B.pack().v[0].aw, undefined); assert.equal(B.pack(oid).v[0].aw, 1); w.vendorsSaved(oid);
+  /* the saved row keeps it away */
+  const back = unpackVendors(JSON.parse(JSON.stringify(B.pack())), SF).vendors[0]; assert.equal(back.away, true); assert.equal(back.goods.length, 1); assert.equal(back.gold, 70);
+  /* the hirer is here: everything into the bank, once, with the journal */
+  const pack = SF.count(hirer.ch.pack, 'gold'), bank = SF.count(hirer.ch.bank, 'gold'); w.vendorPulse('realm');
+  assert.equal(SF.count(hirer.ch.bank, 'gold'), bank + 70); assert.equal(SF.count(hirer.ch.pack, 'gold'), pack); assert.ok(hirer.ch.bank.items.some((i: any) => i.sid === blade.sid));
+  assert.match(last(out, hirer, 'gone').msg, /1 good and 70 gold went to your bank/); const j = L.takeCharacter(hid); assert.deepEqual(j.map(e => [e.op, e.moves]), [['vendor.home', { [holder(v.id)]: -70, [hid]: 70 }]]); assert.equal(j[0].items[0].to, 'bank');
+  assert.equal(B.pack(hid).v.length, 0); w.vendorsSaved(hid); assert.equal(B.byId.size, 0); w.vendorPulse('realm'); assert.equal(SF.count(hirer.ch.bank, 'gold'), bank + 70);
 });

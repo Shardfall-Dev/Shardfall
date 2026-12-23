@@ -33,6 +33,7 @@ import MV = require('../../../shared/movement');
 import type { SimApi, SimClock, SimFactions, SimRng, SimCamp } from '../../../shared/game-rules-adapter';
 import type { Terrain } from './terrain';
 import { groundOf, smooth, crowdDir, type NearFn } from './townsfolk';
+import { newSearch } from './gridsearch';   // SIM.newSearch node for node, cheaper
 import { PET, type PetState, type Grow } from './pets';
 import PO = require('../../../shared/petorders');
 import RH = require('../../../shared/rarehues');   // owner 12-19: rare coats   // controls C14: guard and halt
@@ -514,7 +515,7 @@ export class Population {
   }
   private searchFor(c: Creature, tx: number, ty: number) {
     const G = groundOf(this.terrain.world), [sx, sy] = G.snap(c.s.x, c.s.y), [gx, gy] = G.snap(tx, ty), pad = CHASE.pad, W = G.w.W, H = G.w.H;
-    return this.SIM.newSearch({ sx, sy, gx, gy, passable: (x, y) => G.passable(x, y) && this.foot(c, x + .5, y + .5), canStep: G.canStep, minCost: 1, maxNodes: CHASE.nodes, goalR: 1.5,
+    return newSearch({ sx, sy, gx, gy, passable: (x, y) => G.passable(x, y) && this.foot(c, x + .5, y + .5), canStep: G.canStep, minCost: 1, maxNodes: CHASE.nodes, goalR: 1.5,
       bounds: [Math.max(0, Math.min(sx, gx) - pad), Math.max(0, Math.min(sy, gy) - pad), Math.min(W - 1, Math.max(sx, gx) + pad), Math.min(H - 1, Math.max(sy, gy) + pad)] });
   }
   private pathOf(c: Creature, tiles: number[][], tx: number, ty: number) {

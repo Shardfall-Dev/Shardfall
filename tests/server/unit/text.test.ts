@@ -111,3 +111,13 @@ test('journal names are the ones the table takes', () => {
   const op = /^[a-z][a-z0-9_.]{0,39}$/;   // supabase/migrations/20261204190000_econ_journal.sql
   for (const [a, b] of [['item.drop', 'item.drop'], ['banner.trapGone', 'banner.trap_gone'], ['House Fall!', 'house__fall_'], ['', 'other'], ['x'.repeat(60), 'x'.repeat(40)]]) { assert.equal(journalName(a, 40), b); assert.match(journalName(a, 40), op); }
 });
+
+test('saving is behind after two saves in a row that were not whole, or too long without one, and well again after a whole one', async () => {
+  const { store, living, bump, clock } = await realm(); bump(); await living.save(); assert.deepEqual(living.behind(), { sinceWholeMs: 0, notWhole: 0, late: [], behind: false });
+  store.refuse.add('boards'); bump(); clock.ms += 60_000; await living.save();
+  assert.deepEqual(living.behind(), { sinceWholeMs: 60_000, notWhole: 1, late: ['boards'], behind: false }, 'once is not an alarm');
+  clock.ms += 60_000; await living.save(); assert.equal(living.behind().behind, true, 'nothing else changed: the one row is still out');
+  store.refuse.clear(); await living.save(); assert.deepEqual(living.behind(), { sinceWholeMs: 0, notWhole: 0, late: [], behind: false });
+  store.failSave = true; await living.save(); await living.save(); assert.equal(living.behind().behind, true, 'a database that is away, with nothing to write'); store.failSave = false; await living.save(); assert.equal(living.behind().behind, false);
+  living.start(1e9); clock.ms += 200_000; assert.equal(living.behind().behind, true, 'a save that never ends'); living.stop();
+});

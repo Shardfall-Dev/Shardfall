@@ -153,6 +153,7 @@ footing and entry positions.
 A page sends `door { i, open }` with the state it wants (the interact key beside a door, or a tap on a door within 2.2 tiles) and
 changes nothing until the server answers. `World.door` refuses a ghost, a door more than `DOOR_REACH` (2.6) tiles from you, and
 closing on any body in the leaf (radius 0.3, as `game.js useDoor`); a second use of the same door within `DOOR_CD` (0.45 s) and a
-wish that is already true are swallowed. A change goes to every viewing character of the realm as `door { i, open, by }`, near or
-far, so every prediction blocks on the same doors; `welcome` and a live resync `snapshot` carry `doors` (the shut indices). Door
+wish that is already true are swallowed. A change goes at once to everyone within the view radius and 16 m as `door { i, open, by }`; anyone
+farther is told how the door stands when they come within that range (`late: true`, no sound; `World.doorNews`, `doorsNear`), so every
+prediction blocks on the same doors; `welcome` and a live resync `snapshot` carry `doors` (the shut indices). Door
 state is not saved: after a restart every door is open.

@@ -247,22 +247,83 @@ const RARE = { VERSION: '1.0.0',
     ['rare_cult_obelisk', 'Toppled cult obelisk', 60, 'wyrm', B('wh_obelisk'), 'Its carvings are best not read aloud.'],
     ['rare_hw_fir', 'Hearthwake fir', 25, 'winter', [['hw_tree_1'], ['hw_tree_2']], 'A fir dressed for the Hearthwake feast. Its needles never drop.'],
     ['rare_hw_lantern', 'Wreathed feast lantern', 6, 'winter', [['hw_lantern_1'], ['hw_lantern_2']], 'Hung at the Hearthwake feast, then kept, as the best ones are.']] };
+/* stage 3 (docs/design/RARE_DROPS_PLAN.md §8): more decorations for DROPS, cut from paintings the kits already have. They are furniture like the
+   rares above, but only DROPS hands them out: they stand in no RARE.POOL, so the live rolls never give one while DROPS is off.
+   [id, name, kg, tier, where, facings, flavour]. where, the one place each comes from: 'den:' a dungeon, 'fam:' a creature family, 'reg:' a
+   region (D.SHRINES). */
+RARE.MORE = [
+  ['rare_leviathan_rib', 'Leviathan rib cage', 55, 1, 'den:bell', B('sb_ribs'), 'Whatever it belonged to swam under the chapel for a long time.'],
+  ['rare_drowned_chain', 'Coil of drowned chain', 25, 1, 'den:bell', B('sb_chain'), 'It held the bell up. Then it held the bell down.'],
+  ['rare_drowned_altar', 'Drowned altar', 60, 2, 'den:bell', B('sb_altar'), 'Weed grows in the carving. Something still polishes the top.'],
+  ['rare_lying_mirror', 'Gilt mirror that lies', 18, 1, 'den:keep', B('kp_gilt_mirror'), 'You look well in it. Everyone does.'],
+  ['rare_fallen_chandelier', 'Fallen chandelier', 30, 1, 'den:keep', B('kp_chandelier_fallen'), 'Half its candles went on burning where it fell.'],
+  ['rare_fallen_banner', 'Banner of a fallen court', 6, 2, 'den:keep', B('kp_banner'), 'No herald living can name the arms on it.'],
+  ['rare_last_cart', "The last shift's cart", 45, 1, 'den:deep', B('hd_cart'), 'Still loaded. Nobody came up to empty it.'],
+  ['rare_star_moss', 'Cushion of star moss', 4, 1, 'den:deep', B('hd_fungus_b'), 'It glows brighter when the room is quiet.'],
+  ['rare_old_crusher', 'Blue-ore crusher', 60, 2, 'den:deep', B('hd_crusher'), 'Its hopper is full of a blue ore no smith has a name for.'],
+  ['rare_shed_skin', 'Shed wyrm skin', 5, 1, 'den:maw', B('gm_shed_skin'), 'Thin as paper. The rest of the wyrm has grown since.'],
+  ['rare_gilt_urn', 'Gilded urn', 12, 1, 'den:maw', B('gm_urn'), 'Heavy at the bottom and stoppered with wax. Best left so.'],
+  ['rare_serpent_seat', 'Seat of the serpent', 60, 2, 'den:maw', B('gm_serpent_throne'), 'Comfortable, until you notice who is looking over your shoulder.'],
+  ['rare_wyrm_eggs', 'Clutch of wyrm eggs, still warm', 20, 3, 'den:maw', B('gm_eggs'), 'They have been warm for years. Do not think about it.'],
+  ['rare_ossuary_shelf', 'Ossuary shelf', 55, 1, 'den:crypt', B('sr_ossuary'), 'Every niche is labelled, in a hand that never tires.'],
+  ['rare_untended_shrine', 'Shrine nobody tends', 50, 2, 'den:crypt', B('sr_shrine_lit'), 'The candles are always fresh.'],
+  ['rare_cult_bell', 'Summoning bell of the Tithe', 50, 1, 'den:wyrm', B('wh_bell'), 'Struck three times it called them. Nobody has tried a fourth.'],
+  ['rare_candle_tree', 'Candle tree of the Tithe', 25, 2, 'den:wyrm', B('wh_chandelier'), 'The wax is red all the way through.'],
+  ['rare_vigil_candles', 'Vigil candles', 3, 1, 'fam:undead', B('sr_candles'), 'Lit by someone who meant to come back.'],
+  ['rare_ash_urn', 'Ash urn of an unknown lord', 12, 1, 'fam:undead', B('sr_urn'), 'The name was worn away long before he was.'],
+  ['rare_grave_wreath', 'Wreath that never wilts', 2, 1, 'fam:undead', B('sr_wreath'), 'It was dry when it was laid, and it has stayed so.'],
+  ['rare_cold_brazier', 'Cold-flame brazier', 14, 1, 'fam:undead', B('sr_brazier'), 'White fire, and no warmth in it at all.'],
+  ['rare_empty_coffin', 'Coffin, unclaimed', 30, 1, 'fam:undead', B('sr_coffin'), 'Its owner got up and left.'],
+  ['rare_mourner', 'Hooded mourner', 55, 2, 'fam:undead', B('sr_mourner'), 'Whoever lifts the veil finds only more stone.'],
+  ['rare_leaning_stones', 'Three leaning gravestones', 45, 2, 'fam:undead', B('sr_tombstones'), 'A family, by the way they lean together.'],
+  ['rare_red_candles', 'Red cult candles', 3, 1, 'fam:tithe', B('wh_candles'), 'They burn down and are never any shorter.'],
+  ['rare_tithe_idol', 'Horned idol of the Tithe', 40, 1, 'fam:tithe', B('wh_idol'), 'It faces the door, however you set it down.'],
+  ['rare_tithe_cauldron', 'Cauldron that is never empty', 28, 1, 'fam:tithe', B('wh_cauldron'), 'Something in it is still turning over.'],
+  ['rare_tithe_banner', 'Banner of the Crimson Tithe', 8, 2, 'fam:tithe', B('wh_banner'), 'The dye has not faded. It is not dye.'],
+  ['rare_daemon_brazier', 'Daemon-lit brazier', 14, 1, 'fam:daemons', B('wh_brazier'), 'Nobody has ever fed it.'],
+  ['rare_ratman_hoard', "Ratman's trinket hoard", 8, 2, 'fam:vermin', B('gm_hoard_small'), 'All of it glitters. None of it is gold.'],
+  ['rare_stone_lion', 'Crownlands lion', 55, 1, 'reg:abeerdoom', B('td_statue_lion'), 'One of a pair. The other is still being looked for.'],
+  ['rare_stone_knight', 'Stone knight', 55, 1, 'reg:abeerdoom', B('td_statue_knight'), 'He guarded a bridge that is no longer there.'],
+  ['rare_sundial', 'Old sundial', 40, 1, 'reg:abeerdoom', B('td_sundial'), 'Right twice a day, and only if you turn it.'],
+  ['rare_old_guard', 'Armour of the old guard', 35, 2, 'reg:abeerdoom', B('td_armor_royal'), 'For show. The straps gave out three kings ago.'],
+  ['rare_flower_cart', 'Flower cart', 30, 1, 'reg:vespar', B('td_flower_cart'), 'It lost a market day and never went back.'],
+  ['rare_washing_line', 'Washing line', 8, 1, 'reg:vespar', B('td_washing_line'), 'Still damp. It is always still damp.'],
+  ['rare_wild_hives', 'Wild beehives', 15, 1, 'reg:vespar', B('td_beehives'), 'The bees moved out. The humming stayed.'],
+  ['rare_garden_fountain', 'Garden fountain', 60, 2, 'reg:vespar', B('td_fountain'), 'Nobody has found where the water comes from.'],
+  ['rare_canary_cage', 'Canary cage', 20, 1, 'reg:mynoc', B('hd_cage'), 'Too big for a canary. The miners would not say more.'],
+  ['rare_pick_rack', "Old miners' pick rack", 18, 1, 'reg:mynoc', B('hd_pick_rack'), 'Each handle is worn to a different hand.'],
+  ['rare_old_winch', 'Old winch', 40, 1, 'reg:mynoc', B('hd_winch'), 'It hauled up more than ore, once.'],
+  ['rare_singing_stone', 'Singing stalagmite', 45, 2, 'reg:mynoc', B('hd_stalagmites'), 'Put your ear to it. The mountain is humming.'],
+  ['rare_blossom_tree', 'Ever-blossom tree', 40, 1, 'reg:skara', B('td_tree_blossom'), 'In flower the whole year round, and never a fallen petal.'],
+  ['rare_tall_cypress', 'Tall cypress', 35, 1, 'reg:skara', B('td_tree_cypress'), 'Dug up whole, with the wind still in it.'],
+  ['rare_wishing_well', 'Wishing well', 60, 2, 'reg:skara', B('td_well'), 'The coins are gone. The wishes are not.'],
+  ['rare_college_candelabra', 'College candelabra', 8, 1, 'reg:moonglen', B('kp_candelabra'), 'It has watched a thousand scholars fall asleep.'],
+  ['rare_clipped_bay', 'Clipped bay tree', 25, 1, 'reg:moonglen', B('td_tree_planter'), 'Perfectly round. A mage did it, for a wager.'],
+  ['rare_founder_statue', 'Statue of the founder', 60, 2, 'reg:moonglen', B('td_statue_king'), 'Every college claims him. None has his name.'],
+  ['rare_drowned_net', "Drowned fisher's net", 12, 1, 'reg:quay', B('sb_net'), 'It came up without him.'],
+  ['rare_pearl_shells', 'Pearl-shell heap', 5, 1, 'reg:quay', B('sb_shells'), 'All empty. Somebody has been thorough.'],
+  ['rare_old_stocks', 'The old stocks', 35, 1, 'reg:camp', B('td_stocks'), 'Ashfen has not used them since the rising.'],
+  ['rare_watch_obelisk', 'Watch obelisk', 55, 1, 'reg:southwatch', B('td_obelisk'), 'A name for every man who held the wall. There is no room left.'],
+  ['rare_watch_mail', "Watchman's mail on a stand", 30, 1, 'reg:southwatch', B('td_armor_chain'), 'Too rusted to wear, too well kept to throw away.'],
+  ['rare_captain_plate', "Captain's plate on a stand", 38, 2, 'reg:southwatch', B('td_armor_plate'), 'Hollow, and dressed for the watch every night.']];
 RARE.BY = {}; RARE.POOL = {};
-for (const [id, n, kg, src, facings, flavor] of RARE.LIST) {
+for (const [id, n, kg, src, facings, flavor] of RARE.LIST.concat(RARE.MORE.map(r => [r[0], r[1], r[2], null, r[5], r[6]]))) {
   RARE.BY[id] = { id, n, src };
-  (RARE.POOL[src] = RARE.POOL[src] || []).push(id);
+  if (src) (RARE.POOL[src] = RARE.POOL[src] || []).push(id);
   F.BY[id] = { id, n, skill: null, facings, flat: false, anchor: null, station: null, rare: true };
   SF.ITEMS[id] = { id, n, kg, cat: 'furniture', furn: true, trade: true, nosell: true, rare: true, flavor: flavor + ' (A rare: never made, never sold by a keeper.)' };
   SF.PRICES[id] = 0;   // no keeper sells it and none buys it (nosell): its worth is whatever a player pays
 }
 RARE.DUNGEON = RARE.LIST.filter(r => r[3] !== 'winter').map(r => r[0]);
-RARE.is = it => !!(it && RARE.BY[typeof it === 'string' ? it : it.id]);
+RARE.is = it => !!(it && (RARE.BY[typeof it === 'string' ? it : it.id] || it.rhue));   // rhue: a piece of clothing in a rare colour (DROPS.HUES)
 const pickOf = (l, rng) => l[Math.min(l.length - 1, Math.floor(rng() * l.length))];
 const make = id => SF.newItem(id, 1);
 /* a creature's kill (d: its MON entry, type: its id; winter: Hearthwake runs): a rare item, or null. A boss rolls once for one of its
    own dungeon's rares; any other creature of diff 75 up rolls for any dungeon rare; while Hearthwake runs a creature of diff 20 up
-   rolls for a winter rare as well. Not for pets, allies, practice creatures or the dead of a robbed pack (the callers' rules). */
-RARE.kill = (type, d, rng, winter) => {
+   rolls for a winter rare as well. Not for pets, allies, practice creatures or the dead of a robbed pack (the callers' rules).
+   at: whose kill it was and where, for DROPS below ({ who, family, x, y, dry }); the rolls here do not read it. */
+RARE.kill = (type, d, rng, winter, at) => {
+  if (RARE.DROPS.ON) return RARE.DROPS.roll('kill', Object.assign({}, at, { type, d, winter }), rng);
   if (!d) return null; const C = RARE.CH; let out = null;
   if (d.boss) { if (rng() < C.boss) out = make(pickOf(RARE.POOL[RARE.BOSS[type]] || RARE.DUNGEON, rng)); }
   else if ((d.diff || 0) >= C.strongDiff && rng() < C.strong) out = make(pickOf(RARE.DUNGEON, rng));
@@ -270,9 +331,11 @@ RARE.kill = (type, d, rng, winter) => {
   return out;
 };
 /* a dungeon chest's lid lifted: tier 2 chests (the deep levels) only */
-RARE.chest = (tier, rng) => (tier >= 2 && rng() < RARE.CH.chest ? make(pickOf(RARE.DUNGEON, rng)) : null);
-/* a dug treasure chest, by its map's level (1-5) */
-RARE.treasure = (lvl, rng) => { const c = RARE.CH.tmap[lvl] || 0; return c > 0 && rng() < c ? make(pickOf(RARE.DUNGEON, rng)) : null; };
+RARE.chest = (tier, rng, who) => (RARE.DROPS.ON ? RARE.DROPS.roll('chest', { tier, who }, rng) : tier >= 2 && rng() < RARE.CH.chest ? make(pickOf(RARE.DUNGEON, rng)) : null);
+/* a dug treasure chest, by its map's level (1-5); had: its chest's own roll already gave a rare (one find to a hoard, once DROPS is on) */
+RARE.treasure = (lvl, rng, who, had) => {
+  if (RARE.DROPS.ON) return had ? null : RARE.DROPS.roll('treasure', { level: lvl, who }, rng);
+  const c = RARE.CH.tmap[lvl] || 0; return c > 0 && rng() < c ? make(pickOf(RARE.DUNGEON, rng)) : null; };
 /* rare spawns (owner, 2026-12-19: "tam byly super rare spawny roznych rzeczy jak kosz z owocami"; docs/design/GROUND_ITEMS.md). As the old
    game's daily rares: a few fixed spots in the towns' kitchens, inns, libraries, chapels and temples, and one deep in every dungeon, now and
    then have a rare lying on the floor, free to whoever finds it first. A spot holds one at a time; once it is taken (or has lain
@@ -318,6 +381,230 @@ RARE.SPAWN = { first: [300, 86400], again: [86400, 259200], life: 86400, every: 
 RARE.spotWait = (first, rng) => { const w = first ? RARE.SPAWN.first : RARE.SPAWN.again; return Math.round(w[0] + rng() * (w[1] - w[0])); };
 /* the item a spot puts down now */
 RARE.spotItem = (spot, rng) => { const p = spot[3]; return make(p.startsWith('dg:') ? pickOf(RARE.POOL[p.slice(3)] || RARE.DUNGEON, rng) : p); };
+/* rare drops, stage 1 (owner 2026-12-19; docs/design/RARE_DROPS_PLAN.md §2-§4): the shared roll and its three tiers. SWITCHED OFF: with
+   ON false every kill, chest and hoard rolls RARE.CH above, dice for dice as before. The owner switches it on.
+     · A SOURCE (a kill, a chest, a dug hoard, a camp) is a list of steps, each a chance per tier [rare, very rare, ultra] and a pool of
+       items. The first step that hits gives one find and the roll stops: never two finds from one source.
+     · One draw decides the tier (ultra first), one more the item. A tier with nothing in its pool yet gives the next tier down.
+     · Whoever a find is offered to changes it: ctx.who 'player' (or that player's pet), 'greenhand' (plain rares only) or nothing (a
+       guard's, an outlaw's or a beast's kill: no find). ctx.dry (dryOf): the spawner gave a very rare or an ultra not long ago.
+     · offer() is the decision as plain data, the empty one too, for a place that must fix what it holds before anyone sees it (a camp):
+       roll once, save the offer, make the item from it once (take). Never roll again for the same place.
+   Finds are cosmetic: no gold, no gear, nothing with a stat. tools/economy/rares_supply.js checks that and counts the realm's supply;
+   run it after any change here. */
+const D = { ON: false, VERSION: '1.0.0',
+  GRADES: ['', 'Rare', 'Very rare', 'Ultra rare'],
+  /* an item's tier, where it is not 1 (every rare made so far is a plain rare) */
+  GRADE: {},
+  /* a creature's kill by its difficulty: [below this diff, [rare, very rare, ultra]]; a boss by its own row */
+  BANDS: [[40, [1 / 400, 1 / 6000, 0]], [70, [1 / 250, 1 / 3000, 1 / 60000]], [90, [1 / 150, 1 / 1800, 1 / 30000]], [Infinity, [1 / 100, 1 / 1000, 1 / 15000]]],
+  BOSS: [.1, .025, .001],
+  /* a dungeon's own pool on top, by how deep the kill was: the first level, the middle ones, the deepest */
+  DEPTH: { first: [1 / 600, 0, 0], mid: [1 / 300, 1 / 5000, 0], deep: [1 / 200, 1 / 2500, 1 / 40000] },
+  /* a region's own pool, for a wild kill of this diff or more */
+  REGION: [1 / 800, 1 / 10000, 0], REGION_DIFF: 30,
+  CHEST: [[0, 0, 0], [.005, 0, 0], [.02, .002, 0]],                                                                   // by chest tier 0-2
+  TMAP: [[0, 0, 0], [.02, 0, 0], [.03, .002, 0], [.05, .005, 0], [.07, .01, 0], [.1, .02, .001]],                      // by map level 1-5
+  CAMP: [0, 0, 0],                                                                                                    // a wild camp's find: no chance until the owner sets one
+  /* pools, filled from RARE.LIST and RARE.MORE below: DENS a dungeon's own (its boss and its levels), ANY every dungeon's together but their
+     ultras (chests, hoards, strong creatures), FAMILY by creature family (population's `f`), REGIONS by region. A family with no pool gives
+     one of ANY from diff CH.strongDiff up, as RARE.CH.strong does, and nothing below it. */
+  DENS: {}, ANY: [], FAMILY: {}, REGIONS: {}, CAMPS: [],
+  /* where a kill was: each dungeon level's corner (a square of LEVEL), its dungeon and depth; else the region of the nearest shrine.
+     The world's own (server/data resources.json `pockets`, world.json `shrines`): tests/server/unit/raredrops.test.ts compares them. */
+  LEVEL: 90,
+  LEVELS: [[6, 6, 'bell', 'first'], [506, 6, 'bell', 'mid'], [6, 506, 'bell', 'deep'], [10, 1420, 'deep', 'first'], [110, 1420, 'deep', 'mid'], [210, 1420, 'deep', 'deep'],
+    [310, 1420, 'keep', 'first'], [410, 1420, 'keep', 'mid'], [510, 1420, 'keep', 'deep'], [2330, 1420, 'maw', 'first'], [2425, 1420, 'maw', 'mid'], [2520, 1420, 'maw', 'deep'],
+    [2330, 1315, 'crypt', 'first'], [2425, 1315, 'crypt', 'mid'], [2520, 1315, 'crypt', 'mid'], [2520, 1220, 'crypt', 'deep'],
+    [2425, 1220, 'wyrm', 'first'], [2330, 1220, 'wyrm', 'mid'], [2330, 1125, 'wyrm', 'mid'], [2425, 1125, 'wyrm', 'deep']],
+  SHRINES: [['quay', 92, 300], ['camp', 472, 290], ['mynoc', 1390, 393], ['vespar', 1875, 808], ['skara', 829, 870], ['moonglen', 2342, 859], ['southwatch', 1296, 1189], ['abeerdoom', 414, 1050]],
+  DRY: { high: 7200, half: 1800 } };   // seconds a spawner gives no very rare or ultra, and half as many rares, after giving one of those
+for (const [id, , , src] of RARE.LIST) if (src !== 'winter') { (D.DENS[src] = D.DENS[src] || []).push(id); D.ANY.push(id); }
+for (const [id, , , g, where] of RARE.MORE) {
+  const [kind, k] = where.split(':'), o = { den: D.DENS, fam: D.FAMILY, reg: D.REGIONS }[kind];
+  D.GRADE[id] = g; (o[k] = o[k] || []).push(id); if (kind === 'den' && g < 3) D.ANY.push(id);
+}
+/* stage 2: cloth in colours no dye tub holds (docs/design/RARE_DROPS_PLAN.md §5.1). A find of cloth is written piece~hue ('cloak~bone'): the
+   plain piece with the item props `rhue` (the colour's id), `dye` (its #hex, which every figure, doll and icon already paints) and `nodye`
+   (no tub, wash or oath changes it). It protects as the plain piece does, never wears out, and no merchant buys it. The names and
+   colours the rare animals share with it are theirs (shared/rarehues.js; tests/server/unit/rarecloth.test.ts compares them). The ultra
+   rares of cloth are the named cloaks (CLOAKS).
+   HUES: [id, name, #hex, tier]. CLOTHS: [hue, pieces, places]: each piece in that colour is a find of each place, as in RARE.MORE. */
+D.HUES = [
+  ['pitch', 'pitch black', '#1b1b20', 1], ['bone', 'bone white', '#ece6d6', 1], ['tide', 'deep tide', '#174652', 1], ['verdigris', 'verdigris', '#4f9c86', 1],
+  ['sickly', 'sickly green', '#8aa83a', 1], ['ember', 'ember red', '#a3301c', 1], ['frost', 'frost blue', '#7fb2e6', 1], ['shadow', 'shadow black', '#232b50', 1], ['dusk', 'dusk violet', '#6b4aa0', 1],
+  ['ghostly', 'pale ghostly', '#b8e6ee', 2], ['gilded', 'gilded', '#d0a23a', 2], ['silvered', 'silvered', '#b4bec9', 2], ['bloodmoon', 'blood moon', '#6e1022', 2], ['starless', 'starless', '#1f1638', 2]];
+const ALL8 = ['shirt', 'trousers', 'robe', 'cloak', 'cape', 'tabard', 'cloth_cap', 'cloth_gloves'], OUTER = ['cloak', 'cape', 'robe'];
+D.CLOTHS = [
+  ['bone', ALL8, ['fam:undead']], ['ember', ALL8, ['fam:orcs']], ['frost', ALL8, ['fam:predators']], ['shadow', ALL8, ['fam:predators']], ['sickly', ALL8, ['fam:vermin']],
+  ['verdigris', ALL8, ['fam:constructs']], ['dusk', ['cloak', 'cape', 'robe', 'cloth_cap'], ['fam:harpies']], ['dusk', ['shirt', 'trousers', 'tabard', 'cloth_gloves'], ['fam:arachnids']],
+  ['pitch', ['shirt', 'trousers', 'cloth_cap', 'cloth_gloves'], ['fam:criminals']], ['pitch', ['cloak', 'cape', 'robe', 'tabard'], ['fam:daemons']],
+  ['tide', OUTER, ['fam:criminals']], ['tide', ['shirt', 'trousers', 'tabard', 'cloth_cap', 'cloth_gloves'], ['fam:lizardfolk']],
+  ['silvered', OUTER, ['fam:criminals']], ['silvered', ['shirt', 'tabard'], ['fam:arachnids']], ['bloodmoon', ['cloak', 'robe'], ['fam:tithe']], ['bloodmoon', ['shirt', 'trousers', 'cape'], ['fam:orcs']],
+  ['ghostly', ['cloth_gloves', 'cloth_cap'], ['fam:undead']], ['ghostly', ['cloak', 'cape', 'robe'], ['den:bell']], ['ghostly', ['shirt', 'trousers', 'tabard'], ['den:crypt']],
+  ['gilded', OUTER, ['den:maw']], ['gilded', ['tabard', 'cloth_cap', 'shirt'], ['den:keep']], ['silvered', ['trousers', 'cloth_cap', 'cloth_gloves'], ['den:deep']], ['starless', OUTER, ['den:wyrm']]];
+/* stage 5: named cloaks. A named cloak is a back cape with a name, a cloth colour and a hem of its own, written cape~id like a coloured piece
+   and kept by the same rules; the ultra rare ones also have an effect (src/cape.js draws hem and effect; on the paper doll it stands still):
+     ['see', how solid] half see-through   ['glow', #hex] a hem that smoulders   ['stars', #hex] sparks that come and go on the cloth
+   [id, name, cloth #hex, hem #hex, tier, effect, places]. 'any' is every strong creature without a family of its own, chests and hoards. No two
+   share a cloth colour, so a figure's cache can go by its dye. */
+D.CLOAKS = [
+  /* ultra rare */
+  ['starfall', 'Starfall cloak', '#161c44', '#aebcf0', 3, ['stars', '#fff4c8'], ['any']],
+  ['lamplighter', 'Cloak of the last lamplighter', '#40301e', '#e0a040', 3, ['glow', '#ffb648'], ['any']],
+  ['snowfall', 'Cloak of falling snow', '#5f7f9e', '#eef6ff', 3, ['stars', '#ffffff'], ['any']],
+  ['farshore', 'Cloak of the far shore', '#3f9a94', '#e6dcb0', 3, ['see', .6], ['any']],
+  ['whitewolf', 'Cloak of the white wolf', '#e4eaf0', '#8fa6bc', 3, ['see', .7], ['fam:predators']],
+  ['nightpelt', 'Nightpelt cloak', '#14151c', '#6fa8e8', 3, ['glow', '#78b8ff'], ['fam:predators']],
+  ['moonrun', 'Cloak of the running moon', '#333a5c', '#d8dce8', 3, ['stars', '#dfe8ff'], ['fam:predators']],
+  ['longwinter', 'Cloak of the long winter', '#a3cdf0', '#ffffff', 3, ['see', .55], ['fam:predators']],
+  ['spectral', 'Spectral cloak', '#a8bcff', '#dfe6ff', 3, ['see', .5], ['fam:undead']],
+  ['forgotten', 'Cloak of the forgotten lord', '#463f5e', '#d8cfa8', 3, ['glow', '#c8f0d0'], ['fam:undead']],
+  ['crimsontithe', 'Cloak of the Crimson Tithe', '#7c0f1e', '#ff4038', 3, ['glow', '#ff3a30'], ['fam:tithe']],
+  ['deepbell', 'Cloak of the deep bell', '#0f3640', '#56c8b4', 3, ['glow', '#58e0cc'], ['den:bell']],
+  ['drowned', 'Cloak of the drowned', '#3a7480', '#a8e0dc', 3, ['see', .55], ['den:bell']],
+  ['hollowmother', 'Cloak of the Hollow Mother', '#2c2044', '#9478dc', 3, ['stars', '#c8a8ff'], ['den:deep']],
+  ['falseking', 'Mantle of the False King', '#6c1c5e', '#e8bc48', 3, ['glow', '#ffd060'], ['den:keep']],
+  ['gildedwyrm', 'Cloak of the Gilded Wyrm', '#b8861e', '#fff0a0', 3, ['stars', '#fff2a8'], ['den:maw']],
+  ['sorrow', 'Shroud of Sorrowstone', '#d2dade', '#7e94a0', 3, ['see', .5], ['den:crypt']],
+  ['emberlit', 'Emberlit cloak', '#2a1614', '#ff7a2a', 3, ['glow', '#ff8a30'], ['den:wyrm', 'fam:daemons']],
+  ['cutpurse', 'Cloak of the cutpurse king', '#20262a', '#d8b040', 3, ['stars', '#ffd860'], ['fam:criminals']],
+  ['wakingstone', 'Cloak of the waking stone', '#6a726e', '#7ce0be', 3, ['glow', '#70f0c8'], ['fam:constructs']],
+  ['stormfeather', 'Stormfeather cloak', '#3a4a64', '#e8ecf4', 3, ['stars', '#a8d8ff'], ['fam:harpies']],
+  ['redcamp', 'Cloak of the red camp', '#5e2a16', '#e85a28', 3, ['glow', '#ff6a2c'], ['fam:orcs']],
+  ['ratcourt', 'Cloak of the rat court', '#4c4836', '#a8c838', 3, ['glow', '#b4e040'], ['fam:vermin']],
+  ['widowsilk', "Cloak of widow's silk", '#cfc8de', '#4c3a66', 3, ['see', .5], ['fam:arachnids']],
+  ['marshlight', 'Marshlight cloak', '#2c4628', '#b8e060', 3, ['stars', '#d0ff78'], ['fam:lizardfolk']],
+  /* very rare: the families that had none */
+  ['wolfhunter', "Wolfhunter's cloak", '#7c828a', '#e6e2d8', 2, null, ['fam:predators']],
+  ['coldpack', 'Cloak of the cold pack', '#56708c', '#c8d8e6', 2, null, ['fam:predators']],
+  ['tawny', 'Tawny hunting cloak', '#a87840', '#5a3818', 2, null, ['fam:predators']],
+  ['thornwood', 'Thornwood cloak', '#3c5030', '#9a6a3a', 2, null, ['fam:predators']],
+  ['silenttrail', 'Cloak of the silent trail', '#52483c', '#a8a088', 2, null, ['fam:predators']],
+  ['scaleback', 'Scaleback cloak', '#4a6a4c', '#c8c078', 2, null, ['fam:predators']],
+  ['stonewright', "Stonewright's cloak", '#8a867c', '#46423c', 2, null, ['fam:constructs']],
+  ['oldbronze', 'Cloak of old bronze', '#7c5c34', '#58a08c', 2, null, ['fam:constructs']],
+  ['cliffwind', 'Cliffwind cloak', '#7e94b4', '#f0e8d4', 2, null, ['fam:harpies']],
+  ['reedwater', 'Reedwater cloak', '#5c7c6c', '#d8d08c', 2, null, ['fam:lizardfolk']],
+  ['ashwalker', "Ashwalker's cloak", '#4e4a4c', '#b0402c', 2, null, ['fam:daemons']],
+  /* very rare: the old watch cloaks, one from the wilds of each region */
+  ['watchquay', 'Old Saltmarsh watch cloak', '#2f5f74', '#e0d6b8', 2, null, ['reg:quay']],
+  ['watchashfen', 'Old Ashfen watch cloak', '#66605a', '#c06a34', 2, null, ['reg:camp']],
+  ['watchmynoc', 'Old Mynoc watch cloak', '#5a4630', '#d09a3c', 2, null, ['reg:mynoc']],
+  ['watchvespar', 'Old Vespar watch cloak', '#2a5c8c', '#e8e0c4', 2, null, ['reg:vespar']],
+  ['watchbracken', 'Old Brackenwold watch cloak', '#2a5a38', '#c8a858', 2, null, ['reg:skara']],
+  ['watchmoonglen', 'Old Moonglen watch cloak', '#4c3a80', '#c8ccdc', 2, null, ['reg:moonglen']],
+  ['watchsouth', 'Old Southwatch watch cloak', '#8a4a2c', '#2c2824', 2, null, ['reg:southwatch']],
+  ['watchcrown', 'Old Crown watch cloak', '#8c1c2c', '#e4c25c', 2, null, ['reg:abeerdoom']]];
+D.HUE = {}; for (const [id, n, hex, g] of D.HUES) D.HUE[id] = { id, n, hex, g };
+for (const [id, n, hex, hem, g, fx] of D.CLOAKS) D.HUE[id] = { id, n, hex, g, hem, fx, on: 'cape' };
+/* a find's id read: { base, hue } for a coloured piece of cloth, else null */
+D.cloth = id => {
+  const m = typeof id === 'string' ? id.split('~') : []; if (m.length !== 2 || !D.HUE.hasOwnProperty(m[1]) || !Object.prototype.hasOwnProperty.call(SF.ITEMS, m[0])) return null;
+  const hue = D.HUE[m[1]]; return (hue.on ? hue.on === m[0] : SF.DYE.canDye({ id: m[0] })) ? { base: m[0], hue } : null;
+};
+D.hueOf = it => { const c = it && typeof it.rhue === 'string' ? D.cloth(it.id + '~' + it.rhue) : null; return c ? c.hue : null; };
+/* why a saved item's rare colour cannot be, or null (shared/game-rules-adapter.js checkStoredItem) */
+D.hueFault = it => (it.rhue === undefined ? null : D.hueOf(it) && it.dye === D.hueOf(it).hex && it.nodye === true ? null : 'bad rare colour');
+const makeFind = id => {
+  const c = D.cloth(id); if (!c) return make(id);
+  return Object.assign(SF.EQ.make(c.base, { origin: 'loot' }), { rhue: c.hue.id, dye: c.hue.hex, nodye: true });
+};
+{ const put = (where, id) => { if (where === 'any') return void D.ANY.push(id); const [kind, k] = where.split(':'), o = { den: D.DENS, fam: D.FAMILY, reg: D.REGIONS }[kind]; (o[k] = o[k] || []).push(id); if (kind === 'den' && D.cloth(id).hue.g < 3) D.ANY.push(id); };
+  for (const [id, , , , , , places] of D.CLOAKS) for (const w of places) put(w, 'cape~' + id);
+  for (const [hue, pieces, places] of D.CLOTHS) for (const p of pieces) for (const w of places) put(w, p + '~' + hue); }
+/* its name wherever an item is named: "Bone white cloak"; a named cloak has its own */
+{ const plain = SF.itemName; SF.itemName = it => { const h = D.hueOf(it); if (!h) return plain(it); if (h.on) return h.n; const s = h.n + ' ' + SF.ITEMS[it.id].base; return s[0].toUpperCase() + s.slice(1); }; }
+/* { dungeon, depth } or { region } for a spot in the world */
+D.place = (x, y) => {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return {};
+  const l = D.LEVELS.find(l => x >= l[0] && x < l[0] + D.LEVEL && y >= l[1] && y < l[1] + D.LEVEL); if (l) return { dungeon: l[2], depth: l[3] };
+  let best = null, bd = Infinity; for (const s of D.SHRINES) { const d = Math.hypot(s[1] - x, s[2] - y); if (d < bd) { bd = d; best = s[0]; } }
+  return { region: best };
+};
+const own = (o, k) => (typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : null);
+D.grade = it => { const c = typeof it === 'string' ? D.cloth(it) : null, h = c ? c.hue : typeof it === 'string' ? null : D.hueOf(it); if (h) return h.g; const id = it && (typeof it === 'string' ? it : it.id); return id && (own(RARE.BY, id) || own(RARE.FIND_BY, id)) ? own(D.GRADE, id) || 1 : 0; };
+D.gradeName = it => D.GRADES[D.grade(it)];
+/* the tier a pool gives for a drawn tier g: g, or the nearest below it that the pool has; 0 when it has none */
+const gradeIn = (pool, g) => { for (; g > 0; g--) if (pool.some(id => D.grade(id) === g)) return g; return 0; };
+/* what a source rolls: [{ ch: [rare, very rare, ultra], pool: [ids] }], in order. src: 'kill' (ctx: type, d, family (else d.f), winter, x, y: where),
+   'chest' (ctx: tier), 'treasure' (ctx: level), 'camp'. Empty when this source can give nothing to whoever is there. */
+D.steps = (src, ctx) => {
+  ctx = ctx || {}; if (ctx.who !== 'player' && ctx.who !== 'greenhand') return [];
+  const out = [], dry = ctx.dry || {};
+  const add = (ch, pool) => {
+    if (!ch || !pool || !pool.length) return;
+    const top = ctx.who === 'player' && !dry.high; out.push({ ch: [dry.half ? ch[0] / 2 : ch[0], top ? ch[1] : 0, top ? ch[2] : 0], pool });
+  };
+  if (src === 'kill') {
+    const d = ctx.d, diff = (d && d.diff) || 0; if (!d || d.gmEv) return [];   // a Game Master's creature gives what the Game Master gives
+    const at = D.place(ctx.x, ctx.y), den = own(D.DENS, at.dungeon);
+    if (d.boss) add(D.BOSS, own(D.DENS, own(RARE.BOSS, ctx.type)) || D.ANY);
+    else {
+      add(D.BANDS.find(b => diff < b[0])[1], own(D.FAMILY, ctx.family || d.f) || (diff >= RARE.CH.strongDiff ? D.ANY : null));
+      if (den) add(own(D.DEPTH, at.depth), den);
+      else if (diff >= D.REGION_DIFF) add(D.REGION, own(D.REGIONS, at.region));
+    }
+    if (ctx.winter && diff >= RARE.CH.winterDiff) add([RARE.CH.winter, 0, 0], RARE.POOL.winter);
+  } else if (src === 'chest') add(D.CHEST[ctx.tier], D.ANY);
+  else if (src === 'treasure') add(D.TMAP[ctx.level], D.ANY);
+  else if (src === 'camp') add(D.CAMP, D.CAMPS);
+  return out;
+};
+/* the exact chance of each find from a source, { id: p } (the supply gate counts with this, not with luck) */
+D.odds = (src, ctx) => {
+  const out = {}; let left = 1;
+  for (const s of D.steps(src, ctx)) {
+    let hit = 0;
+    for (let g = 3; g >= 1; g--) { const k = gradeIn(s.pool, g); if (!k) continue; const l = s.pool.filter(id => D.grade(id) === k), p = s.ch[g - 1]; hit += p; for (const id of l) out[id] = (out[id] || 0) + left * p / l.length; }
+    left *= 1 - hit;
+  }
+  return out;
+};
+const drawn = (src, ctx, rng) => {
+  for (const s of D.steps(src, ctx)) {
+    const u = rng(), c = s.ch, g = gradeIn(s.pool, u < c[2] ? 3 : u < c[2] + c[1] ? 2 : u < c[2] + c[1] + c[0] ? 1 : 0);
+    if (g) return pickOf(s.pool.filter(id => D.grade(id) === g), rng);
+  }
+  return null;
+};
+/* the decision for one source, as plain data: { v, src, id, g }, id null for an empty one. null while the roll is off (nothing was decided) */
+D.offer = (src, ctx, rng) => { if (!D.ON) return null; const id = drawn(src, ctx, rng); return { v: 1, src, id, g: id ? D.grade(id) : 0 }; };
+/* the item an offer holds, or null (an empty offer, or an id this build does not know as a rare). The caller marks the offer taken. */
+D.take = o => (o && o.v === 1 && D.grade(o.id) ? makeFind(o.id) : null);
+D.roll = (src, ctx, rng) => D.take(D.offer(src, ctx, rng));
+/* a spawner after giving a find of tier g at `now` (seconds): what to keep for it, and how that reads later (ctx.dry) */
+D.dried = (g, now) => (g >= 2 ? { high: now + D.DRY.high, half: now + D.DRY.half } : null);
+D.dryOf = (rec, now) => ({ high: !!rec && now < rec.high, half: !!rec && now < rec.half });
+/* a find's own id, as the tables write it: a coloured piece of cloth is piece~hue */
+D.idOf = it => (it && it.rhue ? it.id + '~' + it.rhue : it ? it.id : null);
+/* where a find was made, as its line says it: a dungeon by name, else the wilds of the nearest town */
+D.PLACES = { bell: 'the Sunken Bell', deep: 'Hollowdeep', keep: "Liar's Keep", maw: 'the Gilt Maw', crypt: 'Sorrowstone', wyrm: 'Wyrmhold',
+  quay: 'Saltmarsh Quay', camp: 'Ashfen', mynoc: 'Mynoc', vespar: 'Vespar', skara: 'Brackenwold', moonglen: 'Moonglen', southwatch: 'Southwatch', abeerdoom: 'Abeerdoom' };
+D.placeName = (x, y) => { const p = D.place(x, y); return p.dungeon ? D.PLACES[p.dungeon] : p.region ? 'the wilds near ' + D.PLACES[p.region] : 'Anniabreen'; };
+/* who found it (§5.2): a very rare or ultra rare item carries `found` { by, at, on: 'YYYY-MM-DD', no? }, written once as it drops and never
+   again; no is how many of that ultra the realm has ever given, this one counted (online only). A plain rare carries nothing. */
+D.sign = (it, by, x, y, day, no) => {
+  const g = D.grade(it); if (g < 2 || it.found || typeof by !== 'string' || !by) return it;
+  it.found = { by: by.slice(0, 40), at: D.placeName(x, y), on: day }; if (g === 3 && Number.isSafeInteger(no) && no > 0) it.found.no = no; return it;
+};
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const nth = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+/* why a stored `found` cannot be, or null (shared/game-rules-adapter.js checkStoredItem) */
+D.foundFault = it => {
+  const f = it.found; if (f === undefined) return null; const bad = 'bad found line';
+  if (!f || typeof f !== 'object' || Array.isArray(f) || Object.keys(f).some(k => !['by', 'at', 'on', 'no'].includes(k))) return bad;
+  const g = D.grade(it), m = typeof f.on === 'string' ? /^\d{4}-(\d\d)-(\d\d)$/.exec(f.on) : null;
+  if (g < 2 || typeof f.by !== 'string' || !f.by || f.by.length > 40 || typeof f.at !== 'string' || !f.at || f.at.length > 60) return bad;
+  if (!m || +m[1] < 1 || +m[1] > 12 || +m[2] < 1 || +m[2] > 31) return bad;
+  return f.no === undefined || (g === 3 && Number.isSafeInteger(f.no) && f.no > 0) ? null : bad;
+};
+/* the line itself, plain text ('' for an item without one) */
+D.foundLine = it => {
+  if (!it || !it.found || D.foundFault(it)) return ''; const f = it.found, [y, m, d] = f.on.split('-');
+  return `Found by ${f.by} in ${f.at}, ${+d} ${MONTHS[m - 1]} ${y}.` + (f.no ? f.no === 1 ? ' The first ever found.' : ` The ${nth(f.no)} ever found.` : '');
+};
+RARE.DROPS = D;
 SF.RARES = RARE;
 SF.FURN = F;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

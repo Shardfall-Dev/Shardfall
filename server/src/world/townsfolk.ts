@@ -265,7 +265,12 @@ export class Ground {
   }
   canStep = (x: number, y: number, nx: number, ny: number) => {
     const t = (ny - y + 1) * 3 + nx - x + 1, k = y * this.w.W + x, bit = 1 << (t > 4 ? t - 1 : t);   // eight directions, eight bits
-    if (!(this.edge[k] & bit)) { this.edge[k] |= bit; if (this.free(x + .5, y + .5, nx + .5, ny + .5)) this.edgeOk[k] |= bit; }
+    if (!(this.edge[k] & bit)) {
+      const ok = this.free(x + .5, y + .5, nx + .5, ny + .5); this.edge[k] |= bit; if (ok) this.edgeOk[k] |= bit;
+      /* tick cost (2026-12-23): the step back crosses the same points, so between two standable tiles it has the same answer: half the
+         line tests of a search over new ground (tests/server/unit/gridsearch.test.ts checks it on the world) */
+      const kb = ny * this.w.W + nx; if (this.pass[k] === 1 && this.pass[kb] === 1) { const back = 1 << (t > 4 ? 8 - t : 7 - t); this.edge[kb] |= back; if (ok) this.edgeOk[kb] |= back; }
+    }
     return !!(this.edgeOk[k] & bit);
   };
   clear = (ax: number, ay: number, bx: number, by: number) => this.free(ax + .5, ay + .5, bx + .5, by + .5);

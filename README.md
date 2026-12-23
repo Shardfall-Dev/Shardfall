@@ -4,6 +4,69 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — The server's slowest ticks at 200 players
+
+Nothing about the game changes; players are sent the same messages.
+
+- **Road parties** (travellers, bards, packs): with 200 players their path searches never ran dry and used their whole 1 ms of every tick. They now use the townsfolk's cheaper search and share line tests between both directions of a step, so half a millisecond gets as far; every path is the one found before.
+- **Memory:** Node gave new objects 8 MB on the 2 GB machine and collected them several times a second. The image's entrypoint now asks for 64 MB (32 MB with 1 GB of memory, `NODE_NEW_SPACE_MB`), and on one processor Node's background threads get the lowest priority, so they no longer hold up a tick (`server/src/background.ts`, `docs/server/DEPLOYMENT.md`).
+- Side by side on one core each with 1,500 ground piles: average 15.7 → 13.3 ms, p99 36 → 22, slowest tick 130 → 36; about 75 MB more memory.
+
+## vNEXT — Doors, hired vendors and one-time rewards online
+
+- **Doors:** a door's news goes to those near it at once and to anyone farther when they come near (`World.doorNews`), for town and house doors alike.
+- **Hired vendors:** the owner of a house may send any vendor out of it (**Send away** in the vendor's window). Its goods and gold go to its hirer's bank, the next time the hirer is in the world (`docs/server/VENDORS.md`).
+- **One-time rewards:** what a dungeon fixture or an escort pays and the row that marks it claimed are one transaction (`server/src/world/claims.ts`); which fixtures are used is saved with the realm. A shop or stable command that fails half-way also puts back the purse, the shelf and the pets (`World.counterUndoable`).
+- Old saves load as before: the new `fixtures` row and the vendor field are optional.
+- Tests: `tests/server/claims.test.ts`, `tests/server/unit/doors.test.ts`, `housing.test.ts`, `vendors.test.ts`, `stables.test.ts`.
+
+## vNEXT — Room kept for players who dropped, and items safe through a death
+
+- **Full realm:** of the realm's places, `WS_RESERVED_PLACES` (12) are kept for players who dropped and are coming back while their character is still in the world, and `WS_RESERVED_GM` (2 of those) for Game Masters. The total stays `WS_MAX_CONNECTIONS`.
+- **Items in transit:** an item picked up just before a death stays on the saved ground until the pick-up is written (`Taken.own`, `packGround`).
+- Tests: `tests/server/admission.test.ts`, `tests/server/conservation.test.ts`, `tests/server/unit/ground.test.ts`.
+
+## vNEXT — Back online at once when the signal returns
+
+- **Online.** When a phone's network came back while the page was still trying to connect without it, the page waited out its longest pause (up to 16 seconds) before trying again. It now drops that attempt and connects at once.
+- Test: `tests/e2e/network_flow.py`, "online mid-attempt".
+
+## vNEXT — The realm watch says when saving falls behind
+
+- `/api/ready` reports `saving.behind`: two world saves in a row that were not whole, 150 s without a whole one, or a character unsaved for two minutes (`Living.behind`, `Gateway.degraded`). The realm watch opens a realm alert for it; both health endpoints still answer 200. What to do: `docs/server/RUNBOOKS.md` section 5.
+- Tests: `tests/server/unit/text.test.ts`, `tests/server/text.test.ts`.
+
+## vNEXT — Rare finds: ready to switch on, still off
+
+- **Nothing drops differently: `SF.RARES.DROPS.ON` stays false until the owner turns it on.** What the wilderness test found missing is built and waits with it.
+- A spawner that gives a very rare or ultra find runs dry for a while. Such a find says who found it, where and when, and an ultra its number on the realm. Every find is a `rare.drop` row in the economy journal.
+- Rares now show their tier in the item's name colour and in words. That part is visible today, on the rares already in play.
+- New wiki page "Rare finds", marked coming soon until the switch. Details: `docs/design/RARE_DROPS_PLAN.md` §11. Tests: `tests/server/unit/rarefinds.test.ts`, `tests/server/rares-campaign.test.ts`.
+
+## vNEXT — Rare finds: 44 named cloaks, waiting for the roll
+
+- 25 ultra rare and 19 very rare back capes, each with its own name, colour and hem (`SF.RARES.DROPS.CLOAKS`): the Emberlit cloak from Wyrmhold, the Spectral cloak from the undead, an old watch cloak from each region. Ultras smoulder, sparkle or are half see-through. 0 Ludo. **Nothing drops them yet:** the tiered roll is still off.
+- They protect as a plain cape does. Rare-coloured clothes now show their colour in the backpack icon too.
+- The supply gate has no blockers left: no find is over its monthly limit, and every tier has something to give wherever it is rolled. What is still to build before switching on: `docs/design/RARE_DROPS_PLAN.md` §11.
+
+## vNEXT — Rare finds: clothes in colours no tailor can dye, waiting for the roll
+
+- 14 rare colours on plain clothes, 102 finds (`SF.RARES.DROPS.HUES`, `CLOTHS`): bone white from the undead, gilded from the Gilt Maw, starless from Wyrmhold. 0 Ludo. **Nothing drops them yet:** the tiered roll is still off.
+- They protect as the plain piece does, never wear out, and no dye tub, wash, banner oath or merchant takes them. Players may trade them.
+- Tests: `tests/server/unit/rarecloth.test.ts`. The supply gate now finds no single rare or very rare too common; most ultras are still to be made (`docs/design/RARE_DROPS_PLAN.md` §11).
+
+## vNEXT — Rare finds: 54 more decorations, waiting for the roll
+
+- 54 rares cut from paintings the kits already had (`SF.RARES.MORE`), each from one dungeon, creature family or region: the drowned altar, a gilt mirror that lies, the last shift's cart, a clutch of wyrm eggs. 0 Ludo. **Nothing drops them yet:** the tiered roll is still off, and they are in no live pool.
+- The roll now reads where a kill was, so dungeon depth and region tables work (`DROPS.place`). A boss's ultra is 0.1 %.
+- Backpack icons v1.0.14. What still stands in the way of switching on: `docs/design/RARE_DROPS_PLAN.md` §11.
+
+## vNEXT — Rare finds: the tiered roll and its supply gate, switched off
+
+- The shared roll for rare, very rare and ultra rare finds (`SF.RARES.DROPS`, `src/furniture.js`), stage 1 of `docs/design/RARE_DROPS_PLAN.md`. **It is off: no drop, chance or die changes.** Cosmetic finds only, never gold or gear.
+- One source gives one find at most. A place such as a camp can fix and save what it holds before anyone sees it (`offer`, `take`).
+- `node tools/economy/rares_supply.js` counts the realm's supply from the world export, fails on a tier outside its band or a find that is not cosmetic, and lists what stands in the way of switching on. What it found and what the owner decides: §11 of the plan.
+- Tests: `tests/server/unit/raredrops.test.ts`, `tests/housing-smoke/rares.py`.
 ## vNEXT — Buttons that did nothing online: crafting, moongates, attribute locks; and bodies, maps and quests
 
 Second round of playing new characters on a local online realm (PL-09-01): the other ten starter quests, dying and being restored, the first jobs of a smith and a mage, the phone and the controller.

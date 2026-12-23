@@ -39,7 +39,7 @@ The export checks that two loads of the build give the same file, that every spo
 - **Live**: when somebody can see either end, they walk, at the game's townsfolk pace (`SF.WALK × .55`), on a tile path found by
   the game's own `SIM.newSearch` over the exported ground (every door open), string-pulled into straight legs. Searches share a
   budget per tick (1 500 nodes and 1.5 ms per realm) and are cached. A shut door in the way is opened and closed behind them, as
-  offline, and everyone in the realm hears it (`door { i, open, by }` with the townsperson's nid). They never step where the
+  offline, and everyone near hears it (`door { i, open, by }` with the townsperson's nid). They never step where the
   realm's collision says no (shut doors, walls of magic). Stuck: they sidestep, then plan again, then (close enough, within
   4.5 m) count as there or try again ten seconds later. A walker nobody can see any more finishes the walk at once.
 - **Wandering** blocks move on to the next stop every 14 to 30 seconds. Since 2026-12-11 so do standing blocks (the evening at the hall, a meal, an hour at home, a shift at work, a muster): the export gives them up to four stops a step or two apart, in the same room (`townlife.js` `lifePotterSpot`, as offline pottering), so nobody stands a whole block on one spot.

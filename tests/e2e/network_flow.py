@@ -29,7 +29,7 @@ class Line:
 
 class BadNet:
     def __init__(self, target_port):
-        self.target, self.rtt, self.refuse, self.lines = target_port, 0, False, []
+        self.target, self.rtt, self.refuse, self.hold, self.held, self.lines = target_port, 0, False, False, [], []
     async def start(self): self.server = await asyncio.start_server(self.accept, '127.0.0.1', PROXY_PORT)
     def oneway(self, line): return self.rtt / 2000 if line.phone else 0
     def switch(self):
@@ -51,11 +51,16 @@ class BadNet:
         try: first = await cr.read(65536)
         except Exception: cw.close(); return
         phone = b'iPhone' in first
+        if phone and self.refuse and self.hold: self.held.append(cw); return   # an attempt that hangs until release()
         if phone and self.refuse: cw.transport.abort(); return
         try: sr, sw = await asyncio.open_connection('127.0.0.1', self.target)
         except Exception: cw.close(); return
         line = Line(phone, b'websocket' in first.lower()); line.writers = [cw, sw]; self.lines.append(line)
         asyncio.ensure_future(self.pump(line, cr, sw, first)); asyncio.ensure_future(self.pump(line, sr, cw, b''))
+    def release(self):
+        self.refuse = self.hold = False
+        for w in self.held: w.transport.abort()
+        self.held = []
     async def pump(self, line, r, w, first):
         q = asyncio.Queue()
         async def writer():
@@ -292,6 +297,17 @@ async def main():
             check(ok and dt < 6, f'online: back in {dt:.1f} s, without waiting out the back-off')
             await agree(pa, pb, na, nb, 'offline/online')
             await walk_clean(pb, 'd', 'offline/online'); cut(False)
+
+            # 3b. the network returns while an attempt made without it is still hanging: that attempt is dropped and a new one goes now
+            phase['now'] = 'online mid-attempt'
+            s0 = await pb.evaluate(STATE); cut(True); net.refuse = net.hold = True; net.switch()
+            hung = await wait_js(pb, "(L => L && L.status === 'reconnecting' && L.ws && L.ws.readyState === 0)(__ONLINE.state.lobby)", 20000)
+            check(hung, 'online mid-attempt: an attempt hangs on the lost network')
+            await pb.evaluate("__ONLINE.state.lobby.tries = 5")   # after a long loss: the back-off is at its longest
+            net.refuse = net.hold = False; await pb.evaluate("window.dispatchEvent(new Event('online'))"); net.release()
+            ok, dt = await reconnected(pb, s0['welcomes'], 25000)
+            check(ok and dt < 6, f'online mid-attempt: back in {dt:.1f} s, without waiting out the back-off')
+            await agree(pa, pb, na, nb, 'online mid-attempt'); cut(False)
 
             # 4. hidden briefly, then visible: nothing to repair, nothing repeated
             phase['now'] = 'short background'
