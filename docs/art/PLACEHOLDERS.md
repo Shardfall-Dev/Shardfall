@@ -28,3 +28,7 @@ shapes. Ranked by how often players see it. Effects are not in this list (handle
 ## Looked at and fine
 Trees, rocks, reeds, buildings, walls of Abeerdoom, gazebo, watchtower, drawbridge, fences, ships, painted shop signs, inn
 furniture, moongate.
+
+## Batch 3 (realm-v1, prop-forge + CC0)
+
+Ruin walls, the Shore Beacon (cold), shop counters, set snares, coal, bellows, tanning vat, drafting table, timber stack, spoil heap, gears, roof truss and cut stone are drawn with sprites now. The Great Hall throne and pillars were already swapped in the first batch.

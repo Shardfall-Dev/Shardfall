@@ -2985,6 +2985,7 @@ function drawTall(t, x, y) {
     for (let i = 0; i < 4; i++) { const w = (26 - i * 5) * s, yy = cy - 18 * s - i * 13 * s; g.fillStyle = cols[0]; poly(g, [[cx - w, yy], [cx + w, yy], [cx, yy - 22 * s]]); g.fillStyle = cols[1]; poly(g, [[cx - w * .8, yy - 2], [cx + w * .1, yy - 2], [cx, yy - 20 * s]]); g.fillStyle = cols[2]; g.fillRect(cx - w * .5, yy - 6 * s, 3, 2); }
   } else if (t === T.MR) { g.strokeStyle = '#3a3028'; g.lineWidth = 3; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + 1, cy - 34); g.moveTo(cx, cy - 20); g.lineTo(cx - 10, cy - 30); g.moveTo(cx + 1, cy - 28); g.lineTo(cx + 10, cy - 40); g.stroke(); }
   else if (t === T.CW) abWallTile(g, x, y);
+  else if (t === T.WL && ENV_SPR.rm_wall_a) envDraw(g, h % 2 ? 'rm_wall_a' : 'rm_wall_b', x + .5, y + .5);
   else if (t === T.WL) { const Hh = 38, p = block(g, x, y, Hh, '#b4ac9c', '#8a8274', '#6a625a'); g.strokeStyle = 'rgba(40,30,24,.5)'; g.lineWidth = 1.5; for (let i = 1; i < 4; i++) { const o = Hh * i / 4; g.beginPath(); g.moveTo(p.L[0], p.L[1] - o); g.lineTo(p.B[0], p.B[1] - o); g.lineTo(p.Rr[0], p.Rr[1] - o); g.stroke(); } }
   else if (t === T.FN) { const p = block(g, x, y, 10, '#9a7448', '#7a5634', '#5e4028'); g.fillStyle = '#6a4a2a'; g.fillRect(cx - 2, cy - 22, 4, 18); }
   else if (t === T.RK) { const Hh = 16 + (h % 5) * 7, p = block(g, x, y, Hh, ['#7e766c', '#746c64', '#888076'][h % 3], '#5e5850', '#48423c'); const ax = p.T[0] + ((h >> 3) % 24 - 12), ay = p.T[1] + HH - Hh - 10 - ((h >> 6) % 12); g.fillStyle = '#8e867c'; poly(g, [[p.L[0], p.L[1] - Hh], [ax, ay], [p.B[0], p.B[1] - Hh]]); g.fillStyle = '#66605a'; poly(g, [[ax, ay], [p.Rr[0], p.Rr[1] - Hh], [p.B[0], p.B[1] - Hh]]);
@@ -2996,9 +2997,11 @@ function drawTall(t, x, y) {
   else if (t === T.ST) { const p = block(g, x, y, 12, '#8a6a4a', '#6a4e34', '#523a26'); g.fillStyle = '#7ab0c0'; g.beginPath(); g.arc(cx - 4, cy - 22, 6, 0, 7); g.fill(); g.fillStyle = '#c8e8f0'; g.fillRect(cx - 6, cy - 26, 2, 2); g.strokeStyle = '#a07040'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx + 2, cy - 24); g.lineTo(cx + 12, cy - 30); g.stroke(); }
   else if (t === T.FP) { g.fillStyle = '#3a3028'; g.beginPath(); g.ellipse(cx, cy, 14, 6, 0, 0, 7); g.fill(); g.fillStyle = '#7a7068'; for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28; g.fillRect(cx + Math.cos(a) * 12 - 2, cy + Math.sin(a) * 5 - 2, 4, 3); } const f = Math.sin(GT * 12 + x); g.fillStyle = '#ff7a1a'; g.beginPath(); g.moveTo(cx - 8, cy); g.quadraticCurveTo(cx, cy - 22 - f * 4, cx + 8, cy); g.fill(); g.fillStyle = '#ffd34a'; g.beginPath(); g.moveTo(cx - 4, cy); g.quadraticCurveTo(cx, cy - 11 + f * 2, cx + 4, cy); g.fill(); }
   else if (t === 30) { // Shore Beacon: stone tower with an iron fire basket
+    if (ENV_SPR.rm_beacon) envDraw(g, 'rm_beacon', x + .5, y + .5); else {
     g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(cx, cy, 16, 7, 0, 0, 7); g.fill(); block(g, x, y, 10, '#8a8478', '#6e685e', '#58524a');
     g.fillStyle = '#8e8878'; poly(g, [[cx - 9, cy - 8], [cx + 9, cy - 8], [cx + 6, cy - 54], [cx - 6, cy - 54]]); g.fillStyle = '#6e685e'; poly(g, [[cx + 1, cy - 8], [cx + 9, cy - 8], [cx + 6, cy - 54], [cx + 1, cy - 54]]);
     g.fillStyle = '#2a2420'; g.fillRect(cx - 9, cy - 62, 18, 8); g.fillStyle = '#4a4038'; g.fillRect(cx - 10, cy - 64, 20, 3);
+    }
     if (P && P.quest && P.quest.beacon >= 2) { const fl = Math.sin(GT * 12) * 2; g.fillStyle = '#ff7a20'; poly(g, [[cx - 8, cy - 63], [cx + 8, cy - 63], [cx + 2, cy - 82 + fl], [cx - 3, cy - 76]]); g.fillStyle = '#ffe070'; poly(g, [[cx - 4, cy - 63], [cx + 4, cy - 63], [cx, cy - 74 - fl]]); g.fillStyle = 'rgba(255,180,60,.18)'; g.beginPath(); g.arc(cx, cy - 70, 26, 0, 7); g.fill(); }
   }
   else if (t === 31) { // boundary stone
@@ -3592,7 +3595,7 @@ function drawPile(g, e, x, y) {   // a ground pile (kind corpse, pile): a small 
 }
 function drawEffects() {
   const g = ctx; VFX.begin(); drawMagicFx(g);
-  for (const tr of TRAPS) { if (tr.hidden) continue; const X = SX(tr.x, tr.y), Y = SY(tr.x, tr.y); g.strokeStyle = tr.owner === 'P' ? '#8ac0ff' : '#c8c8c8'; g.lineWidth = 2; g.beginPath(); g.ellipse(X, Y, 9, 4.5, 0, 0, 7); g.stroke(); g.fillStyle = '#9a9a9a'; for (let i = -2; i <= 2; i++) g.fillRect(X + i * 3 - 1, Y - 4, 2, 4); }
+  for (const tr of TRAPS) { if (tr.hidden) continue; const X = SX(tr.x, tr.y), Y = SY(tr.x, tr.y); if (ENV_SPR.rm_snare) { if (tr.owner === 'P') { g.strokeStyle = 'rgba(138,192,255,.8)'; g.lineWidth = 1.5; g.beginPath(); g.ellipse(X, Y, 16, 8, 0, 0, 7); g.stroke(); } envDraw(g, 'rm_snare', tr.x, tr.y); continue; } g.strokeStyle = tr.owner === 'P' ? '#8ac0ff' : '#c8c8c8'; g.lineWidth = 2; g.beginPath(); g.ellipse(X, Y, 9, 4.5, 0, 0, 7); g.stroke(); g.fillStyle = '#9a9a9a'; for (let i = -2; i <= 2; i++) g.fillRect(X + i * 3 - 1, Y - 4, 2, 4); }
   for (const f of EFX) {
     const X = SX(f.x, f.y), Y = SY(f.x, f.y);
     if (VFX.efx(g, f, X, Y)) continue;
