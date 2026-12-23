@@ -332,6 +332,9 @@
    'unsaved' | 'refused', what: 'vendor' }). The hirer hears { k: 'vendor', op: 'sold' | 'quit' | 'gone', id, msg }; everyone in
    view hears { k: 'vendor', t, quit? | name? } when one quits or is renamed. A vendor is a keeper (actor.enter kind npc, counter
    'vendor', quit?).
+   Since build vNEXT (hurt passers-by; no version change; only from a realm with ROAD_RESCUE on): the actor.enter of a road
+   encounter's person carries road: 1, hp and max, and act 'wounded' while they lie on the ground; folk messages about them carry hp;
+   item { op: 'use' } of a bandage takes their nid as `on` (docs/server/ROAD_RESCUE.md).
    Since build vNEXT (UOR-1e, Tracking; no version change; the welcome's authoritative.track says the server does it): track { op:
    'look', kind: 'animals' | 'monsters' | 'people' } checks Tracking (once in 10 s) and lists the nearest of that kind in range;
    track { op: 'follow', nid } follows one of the last list; track { op: 'stop' } forgets the trail. The tracker hears combat
