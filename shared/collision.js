@@ -176,6 +176,20 @@
   C.doorMid = d => d[2] ? [d[0], d[1] + .5] : [d[0] + .5, d[1]];
   /* inDoor(door, x, y, r) — does a body of radius r at (x, y) stand in the door's closed leaf? (game.js useDoor's check) */
   C.inDoor = (d, x, y, r) => x + r > d[3] && x - r < d[5] && y + r > d[4] && y - r < d[6];
+  /* surface(stairs, boxes, x, y) — where a place in a sealed pocket (a dungeon level, an upper floor) lies in the world above: { x, y } of the
+     stair's foot outside, and stair [x, y], the first stair to take from here; (x, y) itself and no stair when it is above ground. The
+     pockets stand in empty sea, so a distance measured from inside one means nothing. stairs: [[x, y, toX, toY], …]; boxes: [[x0, y0, x1, y1], …].
+     The fewest stairs win, then the nearest first stair. */
+  C.surface = function (stairs, boxes, x, y) {
+    const at = (px, py) => boxes.findIndex(b => px >= b[0] && px < b[2] && py >= b[1] && py < b[3]), here = at(x, y);
+    if (here < 0) return { x, y, stair: null };
+    const by = (px, py) => (p, q) => Math.hypot(p[0] + .5 - px, p[1] + .5 - py) - Math.hypot(q[0] + .5 - px, q[1] + .5 - py);
+    const seen = new Set(), open = [[here, x, y, null]];
+    while (open.length) { const [b, px, py, first] = open.shift(), on = stairs.filter(s => !seen.has(s) && at(s[0] + .5, s[1] + .5) === b).sort(by(px, py)), up = on.find(s => at(s[2], s[3]) < 0);
+      if (up) return { x: up[2], y: up[3], stair: first || [up[0], up[1]] };
+      for (const s of on) { seen.add(s); open.push([at(s[2], s[3]), s[2], s[3], first || [s[0], s[1]]]); } }
+    return { x, y, stair: null };
+  };
   /* stairAt(world, x, y) — the stair link on the tile under (x, y), or null */
   C.stairAt = function (w, x, y) { return w.stairK && w.stairK.size ? w.stairK.get(Math.floor(y) * w.W + Math.floor(x)) || null : null; };
 
