@@ -95,6 +95,30 @@ Reduced effects drops ranks 0 and extra particles. Reduced gore turns blood to d
 | Banner war standards taken | done | light in the side's colour | B |
 | Hearthwake | done | muted fireworks | B |
 
+## Spells, one by one (2026-12-23, second pass)
+
+Every spell was filmed at the same six moments (`node tools/spellfx/gallery.js`, `tools/spellfx/sheet.py`). What was weak or alike, and what it has now.
+A spell is told by its **shape** first and its colour second, and by **where** on the body it works.
+
+| Spells | Was | Now |
+| --- | --- | --- |
+| Casting (all 64) | one thin ring, the same for every spell | the painted seal draws itself under the feet as the words are spoken, larger by circle; a charge grows at the hands and flares when ready; each school gathers its own motes |
+| Arcane Arrow, Aether Bolt, Mindburst | one comet in three colours | a dart, a ball of force with arcs, a run of waves (`dart`, `orbit`, `pulse`); a flash at the hand on release |
+| Stumble, Cloud Mind, Sap Strength, Threefold Curse | the same sinking smoke | ankles caught by roots; fog on the head; drops running out of the body; all of it on a seal |
+| Fleet Agility, Fox Cunning, Giant Strength, Threefold Blessing, Night Sight | a thin ribbon, hard to see | wind round the feet; light at the brow; the ground thumps; a shaft of light from above |
+| Rebounding Armor, Ward of Protection, Mirror Ward, Circle of Protection | 07 and 15 identical | a fire-coloured shell that spits sparks; a gold shell on a seal; a doubled shell; a large shell on the circle |
+| Cure Venom, Circle of Cure | a ribbon | the venom is shaken out in green drops |
+| Greater Mend | the lesser heal, slightly larger | the heal with a shaft of light and a seal |
+| Inflict Poison, Inflict Harm | small | larger, with a cloud and bubbles; blood and red drops |
+| Flame Pillar | flat code-drawn tongues | a painted column (`column`) |
+| Delayed Explosion, Meteor Shower | code-drawn boom | a painted fire blast (`blast`); meteors fall as fireballs and each one bursts |
+| Wall of Flame | flat tongues | the campfire's painted flame, two to a tile |
+| Summons (8) | the same seal and gate | blades cut the air, the vortex arcs, air whirls, the daemon comes in a red shaft, earth breaks the ground, fire stands up as a column, water falls in drops |
+| Mana drain and siphon, Recall, Mark, Blink, Borrowed Form, chest spells | thin | larger, with a second part each; the siphon is seen to arrive at the caster |
+
+Kept on purpose: Cinderball, Forked Lightning, Chain Lightning, Earthshaker, the heal (approved), the walls of stone, venom, paralysis and aether, the moongate.
+Cost: a spell plays two to four sheets, inside the same limits (`PXMAX` 40, ranks above). `column` and `blast` are `lazy` and are decoded while the spell is being cast (`WARM` in `src/spellfx.js`).
+
 ## Files
 
 - **Lane A**: `src/spellfx.js`, `tools/pixelfx/sheets/combat.mjs`, `src/pixelfx-art.js` (generated), `envDraw` in `src/game.js`, the combat and spell hooks.

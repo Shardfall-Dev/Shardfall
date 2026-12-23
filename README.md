@@ -4,6 +4,15 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Spells you can tell apart
+
+- **Casting:** the spell's seal draws itself on the ground under the caster while the words are spoken, larger for a higher circle, and a charge grows at the hands and flares when the spell is ready. Fire gathers embers, lightning throws sparks to the ground, curses pull dark motes down, earth lifts stones.
+- **On the way:** Arcane Arrow is a dart of light, Aether Bolt a ball of force with arcs jumping off it, Mindburst a run of widening waves; each leaves the hand with a flash. Until now all three were one comet in three colours.
+- **Where it lands:** Flame Pillar is a painted column of fire as tall as a house, Delayed Explosion and Meteor Shower a rolling fire blast (meteors fall as fireballs). Blessings and curses show where they work: feet for quickness, head for wits, chest for strength; Stumble catches the ankles, Cloud Mind fogs the head, Sap Strength runs out of the body. Rebounding Armor is a fire-coloured shell that spits sparks, Ward of Protection a gold shell on a seal, Mirror Ward a doubled one. Cure shakes the venom out. Each elemental arrives in its own element.
+- **What stays:** Wall of Flame burns with the painted flame of the campfires.
+- Drawing only: no damage, timing, range, sound or server message changed. Cinderball, Forked Lightning and the heal keep their approved looks. No Ludo credits.
+- Code `src/spellfx.js`, art `tools/pixelfx/own/spells.js` (five new sheets, two of them decoded only when first cast). `node tools/spellfx/gallery.js` films every spell at the same moments and `tools/spellfx/sheet.py` lays two builds side by side. List of what was weak or alike: `docs/art/EFFECTS_AUDIT.md` "Spells, one by one".
+
 ## vNEXT — Ships and harbours
 
 Ships are painted (a red strake, striped sails, pennants) and no longer have their hulls cut off flat; they sit on the water with a shadow and foam, throw a bow wave and leave a wake, and show a stern lantern at night. Piers have lantern posts, rope coils, crab pots, nets, tied-up rowing boats and gulls. Pictures only: sailing, boarding and walking are the same.
