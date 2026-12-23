@@ -26,22 +26,31 @@ No. It is an independent game with its own world, towns, creatures and law. It i
 by Electronic Arts, Broadside Entertainment or the makers of Ultima Online, and it does not use their code, art or names.
 
 ### When does it open?
-**Coming soon™.** No date has been announced yet.
+A small **closed beta** of the online world is open now (see below). The public launch is **Coming soon™**, and no date has
+been announced.
 
 ### Can I play it now?
-Not the shared world yet. There are two different things:
+The shared world, yes, as a **closed beta** for players **16 or older**. Join our
+[Discord](https://discord.gg/g5gNRxPzNM): the beta code and the address are posted there. Places are limited, and when they are
+gone no new accounts can be made. It is a test: the server may restart or go down, and **all characters and everything they own
+are wiped before launch**.
+
+On a phone, use Wi-Fi: the first evening downloads about 120 MB and the first start can take up to a minute. At most five new
+accounts a day can be made from one home or office connection. If the page reloads by itself on an iPhone, press **Play Online** again; you come back to the same spot.
+
+There are two different things:
 
 - **The single-player build** runs in a browser and on a phone. It is how the world is built and tested, and for now it is
   open only to our testers; a tester's character is saved in their own browser and is never uploaded, and nobody else is in your world. Features that work there are marked
   **Playable** on this site.
 - **The online realm** is the MMORPG itself: one shared world held on our servers, where your character, belongings and
-  houses live. It is built and tested on test servers (marked **Online · verified**), but no public realm is open yet, so
-  there is nowhere to join. This site will say so plainly, with the address, when that changes.
+  houses live. Features that work there are marked **Online · verified**. Today it is open only as the closed beta; no public
+  realm is open yet.
 
 An offline character cannot be carried into the online realm.
 
 ### What does it cost?
-No price has been announced. This site says nothing about price until one is decided.
+The closed beta is free. No price has been announced for the game, and this site says nothing about it until one is decided.
 
 ### Where does the game run?
 In a web browser on a computer, and on a phone or tablet. Controller support and a handheld interface exist and pass their
