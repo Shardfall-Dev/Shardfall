@@ -4,12 +4,6 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
-## vNEXT — No pile-up of server jobs on one tick
-
-Nothing about the game's rules changes; some events move by less than a second.
-
-- **Once-a-second jobs no longer share a tick.** Half of all creatures in sight looked round on one and the same tick (about 500, the ticks beside it 30), and the townsfolk's, adventurers', road parties' and camps' checks fell on another. Each has its own tick now, and a creature that comes into sight takes its second look early, so none notices you later than before. The busiest tick of the second: 17.5 → 14.7 ms.
-
 ## vNEXT — The server's slowest ticks at 200 players
 
 Nothing about the game's rules changes. The first two points send players the same messages; the third moves some of them by less than a second.
