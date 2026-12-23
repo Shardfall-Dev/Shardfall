@@ -41,7 +41,8 @@
      would, and only ever onto ground can() allows:
      - a lip: door frames and corner posts stand 2 to 3 cm proud of their wall, which stopped a body sliding along it dead;
      - an opening passed in mid-step: the gap in a doorway is narrower than a running step, so a slide could jump clean over it;
-     - an opening just beside a nearly straight push (EASE.reach): you step sideways into the doorway instead of standing at its jamb. */
+     - an opening just beside a nearly straight push (EASE.reach), on the side it leans to: you step sideways into the doorway instead
+       of standing at its jamb. */
   M.EASE = { lip: .06, reach: .5, ahead: .3, straight: .35 };
   M.walk = function (can, pos, dx, dy) {
     const x0 = pos.x, y0 = pos.y, len = Math.hypot(dx, dy); if (!len) return 0;
@@ -57,10 +58,15 @@
     const at = (side, fore) => alongX ? can(pos.x + fore, pos.y + side) : can(pos.x + side, pos.y + fore);
     const go = (side, fore) => { if (alongX) { pos.x += fore; pos.y += side; } else { pos.x += side; pos.y += fore; } return true; };
     for (let i = 1; i < 4 && d; i++) { const s = d * i / 4; if (!at(s, 0)) break; if (at(s, f) && at(s, far)) return go(s, f); }
-    const first = d ? -Math.sign(d) : 1, straight = Math.abs(d) < len * M.EASE.straight;
-    for (const g of [first, -first]) for (let s = .02; s <= (straight ? M.EASE.reach : M.EASE.lip) + 1e-9; s += s < M.EASE.lip - 1e-9 ? .02 : .06) {
+    /* against the way the push leans only for a lip, and only when that way is a wall (a slide along it): the next steps would undo it,
+       and whoever walks to a point rocked beside a post for good (Rivet Row at Mynoc's forge). A push that leans to neither side
+       (the keys) may take either */
+    const away = d ? -Math.sign(d) : 1, lean = Math.abs(d) > len * .02;
+    for (const g of !lean || !at(d, 0) ? [away, -away] : [-away]) for (let s = .02; s <= M.EASE.lip + 1e-9; s += .02) { if (!at(g * s, 0)) break; if (at(g * s, f) && at(g * s, far)) return go(g * s, f); }
+    if (Math.abs(d) >= len * M.EASE.straight) return false;
+    for (const g of lean ? [-away] : [away, -away]) for (let s = M.EASE.lip + .06; s <= M.EASE.reach + 1e-9; s += .06) {
       if (!at(g * s, 0)) break;
-      if (at(g * s, f) && at(g * s, far)) return s <= M.EASE.lip + 1e-9 ? go(g * s, f) : go(g * Math.min(s, len), 0);
+      if (at(g * s, f) && at(g * s, far)) return go(g * Math.min(s, len), 0);
     }
     return false;
   }
