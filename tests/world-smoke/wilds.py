@@ -120,7 +120,8 @@ with sync_playwright() as p:
     const burst = run(1.8, 1), tired = run(3, 1).slice(10), max = a => Math.max(...a);
     const fx = () => { P.x = h.x - 3; P.y = h.y; }; fx(); const tired2 = run(1, 1); fx(); h.fleeT0 = 0; const again = run(1.5, 1); const moved = again.some(v => v > .5);
     const mean = a => a.reduce((x, y) => x + y, 0) / a.length;   // mean speed: a creature that sidesteps a tree takes two short steps in one frame
-    return { burst: max(burst), tired: Math.max(mean(tired), mean(tired2)), again: mean(again), moved, walk: SF.WALK * SF.MOVE_SCALE, sprint: SF.SPRINT * SF.MOVE_SCALE, hare: d.speed } }""")
+    return { burst: mean(burst.slice(0, 20)), peak: max(burst), tired: Math.max(mean(tired), mean(tired2)), again: mean(again), moved, walk: SF.WALK * SF.MOVE_SCALE, sprint: SF.SPRINT * SF.MOVE_SCALE, hare: d.speed } }""")
+  # the burst is the mean pace over its first second: one frame of another layer's full-speed step (a hare re-aiming, a sidestep) is not the burst, and a hare that held 5.8 m/s for a second would still fail
   check(pf['burst'] > pf['walk'] * .95 and pf['burst'] < pf['sprint'], 'a startled hare bolts at %.1f m/s: faster than a walk, slower than a run (%.1f)' % (pf['burst'], pf['sprint']), pf)
   check(pf['tired'] < pf['walk'], 'then tires to %.1f m/s, under a walk (%.1f): a fleeing critter can be chased down' % (pf['tired'], pf['walk']), pf)
   check(pf['moved'] and pf['again'] < pf['walk'], 'scared again at once it has no second burst (%.1f m/s)' % pf['again'], pf)
