@@ -556,6 +556,7 @@ function armorClassOf(it) {
 }
 /* small overhead word, a journal line when you are involved, a subtle sound */
 function procFeedback(a, t, def, extra) {
+  try { VFX.proc(def.id, a, t); } catch (e) { }
   floater(t.x, t.y - .3, def.n, a === P ? '#ffe08a' : t === P ? '#ffb07a' : '#e0d0b0');
   if (a === P) log(`${def.n}${extra ? ' — ' + extra : ''}.`, '#ffe08a', 'combat'); else if (t === P) log(`${procWho(a)}: ${def.n}${extra ? ' — ' + extra : ''}.`, '#ffb07a', 'combat');
   if (def.snd && SFXA.has(def.snd)) { if (t === P || a === P) snd(def.snd, { gain: .35, key: 'proc' }); else sndAt(def.snd, t, { gain: .3, key: 'proc' + t.id }); }
@@ -699,7 +700,7 @@ function swingAt(a, t) {
   if (w.ammo) { const s = { id: ++SHOTID, a, t, w, A, hit, x0: a.x, y0: a.y, at: GT + SF.ARCHERY.flight }; a.shots = (a.shots || 0) + 1;
     const bolt = w.ammo === 'bolt', o = VFX.shot(a, t.x, t.y, bolt) || a;   // the archer's release pose and where the arrow leaves the bow (src/spellfx.js)
     EFX.push(VFX.track({ k: 'proj', x: o.x, y: o.y, tx: t.x, ty: t.y, t0: GT, t1: s.at, col: '#e8dcc0', arrow: bolt ? 'bolt' : 'arrow', z0: 52, tz: VFX.ctrZ(t), hit, at: s.at, fn: () => arrowLands(s) })); return true; }
-  FX.push({ k: 'slash', x: t.x, y: t.y, t0: GT, dur: .2 });
+  FX.push({ k: 'slash', x: t.x, y: t.y, t0: GT, dur: .2 }); VFX.swing(a, t, w.fam);
   if (hit) applyBlow(A, t); else missFx(t, a);
   return true;
 }
@@ -911,7 +912,7 @@ function aiMon(m, dt) {
 /* resolve a committed creature attack against whatever it targets: the player, a pet, or a provoked creature */
 function monStrike(m, t) {
   const d = MON[m.type]; if (!t || t.gone || t.dead) return;
-  if (m.mode === 'aoe') { FX.push({ k: 'boom', x: m.x, y: m.y, r: d.aoe, t0: GT, dur: .5 }); sndAt('combat.blast', m); const vs = new Set([P, ...ents.filter(e => e.kind === 'pet' || (isAlly(e) && !e.ghost))]); if (t !== m && fighterAlive(t)) vs.add(t);   // v0.68.1: the creature's own target (a provoked creature) is a victim too; a Set resolves each victim once
+  if (m.mode === 'aoe') { if (!VFX.slam(m, d.aoe)) FX.push({ k: 'boom', x: m.x, y: m.y, r: d.aoe, t0: GT, dur: .5 }); sndAt('combat.blast', m); const vs = new Set([P, ...ents.filter(e => e.kind === 'pet' || (isAlly(e) && !e.ghost))]); if (t !== m && fighterAlive(t)) vs.add(t);   // v0.68.1: the creature's own target (a provoked creature) is a victim too; a Set resolves each victim once
     for (const v of vs) { if (v === P && (P.ghost || P.hidden)) continue; if (Math.hypot(v.x - m.x, v.y - m.y) <= d.aoe) strikeOne(m, v, d.dmg, false, true); } return; }
   if (m.mode === 'shot' || m.mode === 'r2') { const r = m.mode === 'r2' ? d.ranged2 : d; if (m.mode === 'r2') m.r2At = GT + 5; const aim = m.aim, tt = Math.hypot(aim.x - m.x, aim.y - m.y) / 14; EFX.push({ k: 'proj', x: m.x, y: m.y, tx: aim.x, ty: aim.y, t0: GT, t1: GT + tt, col: d.boss ? '#ffd070' : d.boltCol || '#ff8a30', big: 1, at: GT + tt, fn: () => { if (alive(m) || true) { const hitT = Math.hypot(t.x - aim.x, t.y - aim.y) < 1.1 && !(t === P && (P.ghost || P.hidden)); if (hitT) { if (r.magic) magicStrike(m, t, r.dmg, r.magic); else strikeOne(m, t, r.dmg, true); } else floater(aim.x, aim.y, 'dodged', '#c8c8c8'); } } }); return; }
   const dd = dist(m, t); if (dd > d.reach + .35 || !los(m, t)) return;
@@ -1740,11 +1741,12 @@ ENVI_FAIL = [];
   for (const c of cats) load(c, 3); }
 const HPX = 39.19;   // screen px per world unit of height
 function envDraw(g, id, wx, wy, h, alpha) {
-  const s = ENV_SPR[id]; if (!s) return; const im = ENVI[s[0]]; if (!im) return;
+  const fire = VFX.FIRES[id]; const s = ENV_SPR[fire ? VFX.fireCold(id) : id]; if (!s) return; const im = ENVI[s[0]]; if (!im) return;
   const X = Math.round(SX(wx, wy) - s[5]), Y = Math.round(SY(wx, wy) - (h || 0) * HPX - s[6]);
   if (s[7]) return envDrawFlip(g, im, s, X, Y, alpha);
   if (alpha !== undefined && alpha < 1) { const a = g.globalAlpha; g.globalAlpha = a * alpha; g.drawImage(im, s[1], s[2], s[3], s[4], X, Y, s[3], s[4]); g.globalAlpha = a; }
   else g.drawImage(im, s[1], s[2], s[3], s[4], X, Y, s[3], s[4]);
+  if (fire) VFX.fireOver(g, id, X + s[5], Y + s[6]);
 }
 /* Mirrored sprites: in the 2:1 isometric view a left-right mirror swaps the world X and Y axes, so a roof or gable drawn with its
    ridge along X ("\\" on screen) becomes the same piece with its ridge along Y ("/"). kitMirror('roof_slate_far_x') registers
@@ -2993,7 +2995,7 @@ function drawTall(t, x, y) {
   else if (t === T.AN) { g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(cx, cy, 16, 6, 0, 0, 7); g.fill(); g.fillStyle = '#3a3d42'; g.fillRect(cx - 6, cy - 16, 12, 16); g.fillStyle = '#585c62'; poly(g, [[cx - 18, cy - 22], [cx + 16, cy - 22], [cx + 12, cy - 15], [cx - 12, cy - 15]]); g.fillStyle = '#80858c'; g.fillRect(cx - 16, cy - 22, 30, 2); }
   else if (t === T.BN) { const p = block(g, x, y, 14, '#b07c44', '#8a5c30', '#6a4422'); g.fillStyle = '#d8d0c0'; g.fillRect(p.T[0] - 8, p.T[1] + 8 - 14, 10, 3); g.fillStyle = '#5a5a60'; g.fillRect(p.T[0] + 4, p.T[1] + 12 - 14, 6, 2); }
   else if (t === T.ST) { const p = block(g, x, y, 12, '#8a6a4a', '#6a4e34', '#523a26'); g.fillStyle = '#7ab0c0'; g.beginPath(); g.arc(cx - 4, cy - 22, 6, 0, 7); g.fill(); g.fillStyle = '#c8e8f0'; g.fillRect(cx - 6, cy - 26, 2, 2); g.strokeStyle = '#a07040'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx + 2, cy - 24); g.lineTo(cx + 12, cy - 30); g.stroke(); }
-  else if (t === T.FP && VFX.pxHas('campfire')) { g.fillStyle = '#3a3028'; g.beginPath(); g.ellipse(cx, cy, 16, 8, 0, 0, 7); g.fill(); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28 + .3, X = Math.round(cx + Math.cos(a) * 15), Y = Math.round(cy + Math.sin(a) * 7); g.fillStyle = '#4a443e'; g.fillRect(X - 3, Y - 2, 6, 4); g.fillStyle = '#8a8278'; g.fillRect(X - 3, Y - 3, 5, 2); } VFX.pxLoop(g, 'campfire', cx, cy + 3, 1.15, x * 7 + y * 3); }   // the painted fire in its ring of stones (src/spellfx.js)
+  else if (t === T.FP && VFX.pxHas('campfire') && ENV_SPR.cp_fire) envDraw(g, 'cp_fire', x + .5, y + .5);   // the painted fire pit with a moving flame (VFX.FIRES)
   else if (t === T.FP) { g.fillStyle = '#3a3028'; g.beginPath(); g.ellipse(cx, cy, 14, 6, 0, 0, 7); g.fill(); g.fillStyle = '#7a7068'; for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28; g.fillRect(cx + Math.cos(a) * 12 - 2, cy + Math.sin(a) * 5 - 2, 4, 3); } const f = Math.sin(GT * 12 + x); g.fillStyle = '#ff7a1a'; g.beginPath(); g.moveTo(cx - 8, cy); g.quadraticCurveTo(cx, cy - 22 - f * 4, cx + 8, cy); g.fill(); g.fillStyle = '#ffd34a'; g.beginPath(); g.moveTo(cx - 4, cy); g.quadraticCurveTo(cx, cy - 11 + f * 2, cx + 4, cy); g.fill(); }
   else if (t === 30) { // Shore Beacon: stone tower with an iron fire basket
     g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(cx, cy, 16, 7, 0, 0, 7); g.fill(); block(g, x, y, 10, '#8a8478', '#6e685e', '#58524a');

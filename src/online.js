@@ -1642,7 +1642,7 @@ function owCombat(p) {
     if (s0 !== 'tele') try { monSound(a, s0); } catch (e) { }   // the game's wind-up cue (a boss's slam has its own, MP-05-09)
     return; }
   /* MP-05-09, the dungeon bosses (game.js monStrike): the slam's ring, a bolt's flight, a dodged bolt, a ward that re-forms */
-  if (p.k === 'blast' && a) { a.state = 'rec'; a.st = GT; a.impactT = GT; a.recUntil = GT + ((MON[a.type] && MON[a.type].rec) || 1); FX.push({ k: 'boom', x: a.x, y: a.y, r: p.r || 2, t0: GT, dur: .5 }); try { sndAt('combat.blast', a); } catch (e) { } return; }
+  if (p.k === 'blast' && a) { a.state = 'rec'; a.st = GT; a.impactT = GT; a.recUntil = GT + ((MON[a.type] && MON[a.type].rec) || 1); if (!VFX.slam(a, p.r || 2)) FX.push({ k: 'boom', x: a.x, y: a.y, r: p.r || 2, t0: GT, dur: .5 }); try { sndAt('combat.blast', a); } catch (e) { } return; }
   if (p.k === 'bolt' && a) { a.state = 'rec'; a.st = GT; a.impactT = GT; a.recUntil = GT + ((MON[a.type] && MON[a.type].rec) || 1); EFX.push({ k: 'proj', x: a.x, y: a.y, tx: p.x, ty: p.y, t0: GT, t1: GT + (p.flight || .5), col: MON[a.type] && MON[a.type].boss ? '#ffd070' : '#ff8a30', big: 1, at: GT + 99, fn: () => { } }); return; }
   if (p.k === 'dodged') { floater(p.x, p.y, 'dodged', '#c8c8c8'); return; }
   if (p.k === 'spell' && p.ph) { owSpell(p); return; }   // MP-05-06: your own spell's progress
@@ -1671,7 +1671,7 @@ function owCombat(p) {
   if (p.k === 'flask' && a) { EFX.push({ k: 'flask', sx: a.x, sy: a.y, x: p.x, y: p.y, r: p.r || 2.4, t0: GT, until: GT + (p.fuse || 1.3) + .5 }); return; }   // MP-05-03b: a cinder flask in the air (game.js throwFlask)
   if (p.k === 'boom') { FX.push({ k: 'boom', x: p.x, y: p.y, r: p.r || 2.4, t0: GT, dur: .5 }); try { sndAt('combat.blast', { x: p.x, y: p.y }); } catch (e) { } return; }
   if (p.k === 'cured' && t) { if (me) { P.poison = null; refreshHud(); } floater(t.x, t.y, 'cured', '#7ee08a'); return; }
-  if (p.k === 'poison' && t) { if (me) { P.hp = p.hp; refreshHud(); } floater(t.x, t.y, '-' + p.dmg, '#7be07b'); return; }
+  if (p.k === 'poison' && t) { try { VFX.hit(t, null, 'poison'); } catch (e) { } if (me) { P.hp = p.hp; refreshHud(); } floater(t.x, t.y, '-' + p.dmg, '#7be07b'); return; }
   if (p.k === 'ward' && a) { a.ward = p.ward; say(a, '*ward*'); try { sndAt('magic.ward', a, { gain: .6 }); } catch (e) { } return; }
   /* MP-05-02: a weapon proc fired (the game's own small overhead word, journal line and sound, game.js procFeedback), and the
      secondary damage procs deal (Double Strike, Cleave, Riposte, bleeding) */
@@ -1682,6 +1682,7 @@ function owCombat(p) {
     if (a && (a.kind === 'mon' || a.kind === 'pet')) { a.state = 'rec'; a.st = GT; a.impactT = GT; a.recUntil = GT + ((MON[a.type] && MON[a.type].rec) || 1); }
     else if (mine) { try { playOnce((p.w || 'Unarmed') + '_Attack', 0); P.lunge = .001; P.drawn = true; P.lastCombat = GT; SF.swingSpend(P.sw, GT); { const w = wDef(); if (p.k === 'miss' && w.inn && w.inn.missRecover) P.sw.t -= swingDelayOf(P, w) * w.inn.missRecover; }   /* the katana's miss recovery, as the server */ snd('swing.' + String(p.w || 'Unarmed').toLowerCase(), { key: 'P' }); } catch (e) { } }
     else if (a) a.lunge = .001;
+    if (t && a) try { VFX.swing(a, t, p.w || ''); } catch (e) { }
     if (p.k === 'whiff' || !t) return;
     if (p.k === 'parry' || (p.k === 'hit' && p.dmg > 0)) try { VFX.hit(t, a, p.spell || p.why ? 'spell' : 'phys', { blocked: p.k === 'parry', ranged: !!p.ranged || p.w === 'Bow' || p.w === 'Crossbow', w: { fam: p.w || '' } }, p.hp !== undefined && p.hp <= 0); } catch (e) { }   // sparks and blood (src/spellfx.js), as hitSound does offline
     if (t.kind === 'mon' || t.kind === 'pet') { if (p.hp !== undefined) t.hp = p.hp; if (p.max) t.max = p.max; if (p.ward) floater(t.x, t.y - .4, 'ward ' + p.ward, '#e8d090'); if (p.k === 'hit') { t.hitT = GT; floater(t.x, t.y, String(p.dmg), '#ffd27a'); } else floater(t.x, t.y, 'miss', '#c8c8c8'); if (mine) t.nameUntil = GT + 3; }
@@ -3054,7 +3055,7 @@ function owSummonEnter(p, now) {
   W.remotes.set(p.nid, e); ents.push(e); owBar();
 }
 function owConjured(p, a) {   // summonAt's ring and line, for the caster
-  const look = SUMMON_LOOK[p.id], sp = SF.SPELL[p.id]; FX.push({ k: 'ring', x: p.x, y: p.y, c: (look && look.col) || '#e0e0ff', t0: GT, dur: .9 });
+  const look = SUMMON_LOOK[p.id], sp = SF.SPELL[p.id]; if (Number.isFinite(p.x)) VFX.arrive(p.x, p.y); FX.push({ k: 'ring', x: p.x, y: p.y, c: (look && look.col) || '#e0e0ff', t0: GT, dur: .9 });
   try { if (sp) spellSnd(sp, { x: p.x, y: p.y }); } catch (e) { }
   if (a !== P || !sp) return; const t = owEnt(p.t), n = t ? t.name.replace(/^your /, '') : look ? look.n : 'a creature';
   log(p.wild ? `${cap1(n)} answer${p.id === 'magery.33' ? '' : 's'}. They choose their own victims — keep clear.` : `${cap1(n)} answers. Select a creature and order your pets to attack.`, '#ffe08a');

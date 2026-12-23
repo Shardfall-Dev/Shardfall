@@ -81,13 +81,14 @@ const VFX = (() => {
      other people's blows stop at PXCROWD, so a crowded fight stays readable; both are halved when frames run long. Options > Reduced effects keeps blood and sparks small,
      and leaves out the bursts of light, the rising souls and half of the particles. ----- */
   const PXS = typeof PXART !== 'undefined' ? PXART : {}, PXI = {}, PXL = [], PXMAX = 40, PXCROWD = 14, PXSC = 2;
-  let pxOff = /[?&]fx=old\b/.test(typeof location !== 'undefined' ? location.search : ''), pxQ = Object.keys(PXS), pxTick = 0;
+  let pxOff = /[?&]fx=old\b/.test(typeof location !== 'undefined' ? location.search : ''), pxQ = Object.keys(PXS).filter(k => !PXS[k].lazy), pxTick = 0;
   const less = () => typeof SETTINGS !== 'undefined' && SETTINGS.fx === 'reduced';
   function pxLoad() {   // one sheet every few frames, decoded off the main thread
     if (pxOff || !pxQ.length || pxTick++ % 6) return; const k = pxQ.shift(), im = new Image(); im.src = PXS[k].src;
     const ok = () => { PXI[k] = im; }; if (im.decode) im.decode().then(ok, () => { im.onload = ok; if (im.complete && im.naturalWidth) ok(); }); else im.onload = ok;
   }
-  const pxHas = k => !pxOff && !!PXI[k];
+  const pxWant = {};
+  const pxHas = k => { if (pxOff) return false; if (PXI[k]) return true; if (PXS[k] && PXS[k].lazy && !pxWant[k]) { pxWant[k] = 1; pxQ.unshift(k); } return false; };   // a lazy sheet starts to decode the first time it is asked for
   function pxFrame(g, k, f, X, Y, sc, flip, rot, a) {   // frame f of sheet k with its own origin at (X, Y)
     const A = PXS[k], im = PXI[k]; if (!im) return; f = Math.max(0, Math.min(A.n - 1, f)); const sx_ = (f % A.cols) * A.w, sy_ = Math.floor(f / A.cols) * A.h;
     g.globalAlpha = a === undefined ? 1 : a; g.imageSmoothingEnabled = false;
@@ -96,12 +97,17 @@ const VFX = (() => {
     g.globalAlpha = 1;
   }
   function pxLoop(g, k, X, Y, sc, seed) { if (!pxHas(k)) return false; const A = PXS[k]; pxFrame(g, k, Math.floor(GT * A.fps + (seed || 0)) % A.n, X, Y, sc || PXSC); return true; }
-  /* play sheet k once at a place in the world; o: z (px above the ground), sc, flip, lt (its light: 'fire' | 'bolt' | 'magic'), crowd (someone else's), kind */
+  /* play sheet k once at a place in the world; o: z (px above the ground), sc, flip, rot, lt (its light: 'fire' | 'bolt' | 'magic'), kind,
+     hold (seconds: a looping sheet keeps going that long), pri: what survives when too much happens at once (docs/art/EFFECTS_AUDIT.md):
+     0 decoration and crafts, 1 other people's blows (crowd), 2 other people's spells, 3 your own blows and those on you, 4 danger */
   function px(k, x, y, o) {
-    if (!pxHas(k)) return null; o = o || {}; if (PXL.length >= (o.crowd ? PXCROWD : PXMAX) * (frMs > 30 ? .5 : 1)) return null;
-    const A = PXS[k], L = Object.assign({ k, x, y, z: 0, sc: PXSC, flip: false, t0: GT, dur: A.n / A.fps }, o); PXL.push(L); return L;
+    if (!pxHas(k)) return null; o = o || {}; const slow = frMs > 30 ? .5 : 1, pri = o.pri !== undefined ? o.pri : o.crowd ? 1 : 3;
+    if (pri < 1 && slow < 1) return null;                                        // decoration goes first
+    if (pri < 2 && PXL.length >= PXCROWD * slow) return null;                    // then other people's blows
+    if (PXL.length >= PXMAX * slow) { let j = -1; for (let i = 0; i < PXL.length; i++) if (PXL[i].pri < pri && (j < 0 || PXL[i].pri < PXL[j].pri)) j = i; if (j < 0) return null; PXL.splice(j, 1); }   // full: the least important one makes room
+    const A = PXS[k], L = Object.assign({ k, x, y, z: 0, sc: PXSC, flip: false, rot: 0, t0: GT, dur: A.n / A.fps, pri }, o); PXL.push(L); return L;
   }
-  function drawPx(g) { for (const L of PXL) { if (GT < L.t0) continue; pxFrame(g, L.k, Math.floor((GT - L.t0) * PXS[L.k].fps), sx(L.x, L.y), sy(L.x, L.y, L.z), L.sc, L.flip); } }
+  function drawPx(g) { for (const L of PXL) { if (GT < L.t0) continue; pxFrame(g, L.k, PXS[L.k].loop ? Math.floor((GT - L.t0) * PXS[L.k].fps) % PXS[L.k].n : Math.floor((GT - L.t0) * PXS[L.k].fps), sx(L.x, L.y), sy(L.x, L.y, L.z), L.sc, L.flip, L.rot); } }
   const pxNear = (kind, x, y, s) => PXL.some(L => L.kind === kind && GT - L.t0 < s && Math.hypot(L.x - x, L.y - y) < 1.2);
   /* what a creature sheds when it is wounded: blood, bone, ichor or nothing (spirits, stone, water) */
   function shed(e) {
@@ -113,17 +119,53 @@ const VFX = (() => {
   const shedSheet = (e, big) => { const s = shed(e), dark = typeof SETTINGS !== 'undefined' && SETTINGS.gore === 'reduced'; return s === 'blood' ? (dark ? 'water_a' : big ? 'blood_c' : rn() < .5 ? 'blood_a' : 'blood_b') : s ? s + '_a' : ''; };
   /* a blow lands on t (called beside every impact sound offline, and from the server's hit events online) */
   function hit(t, src, kind, hx, lethal) {
-    if (pxOff || !t || t.x === undefined || kind === 'spell' || kind === 'poison') return; hx = hx || {};
+    if (pxOff || !t || t.x === undefined || kind === 'spell') return; hx = hx || {};
+    if (kind === 'poison') { if (!pxNear('venom', t.x, t.y, .8)) px('venom', t.x, t.y, { sc: 1.5, crowd: t !== P, kind: 'venom' }); return; }
     const mine = t === P || src === P, crowd = !mine, z = ctrZ(t), from = src && src.x !== undefined && src !== t ? src : null, dx = from ? (t.x - from.x) - (t.y - from.y) : 1, flip = dx < 0;
     const fam = hx.w && hx.w.fam || '', at_ = h => z - h * PXSC;
     if (kind !== 'bleed' && !hx.area) {
       if (hx.blocked) { px('spark_a', t.x, t.y, { z: at_(20), flip: !flip, crowd, kind: 'hit' }); return; }   // steel on a shield: sparks fly back at the striker, no wound
-      if (hx.ranged) px('spark_b', t.x, t.y, { z: z - 20 * 1.3, sc: 1.3, flip, crowd, kind: 'hit' });
+      if (beast(src)) { if (!less()) px('claw', t.x, t.y, { z: z - 26 * 1.2, sc: 1.2, flip, crowd, kind: 'hit' }); }   // teeth and claws strike no sparks
+      else if (hx.ranged) px('spark_b', t.x, t.y, { z: z - 20 * 1.3, sc: 1.3, flip, crowd, kind: 'hit' });
       else if (/Hammer|Mace|Unarmed|Staff/.test(fam)) px('thud', t.x, t.y, { z: z - 22 * 1.3, sc: 1.3, flip, crowd, kind: 'hit' });
       else px(rn() < .5 ? 'spark_a' : 'spark_b', t.x, t.y, { z: z - 20 * 1.3, sc: 1.3, flip, crowd, kind: 'hit' });
     }
     const s = shedSheet(t, lethal && !less()); if (s) px(s, t.x, t.y, { z: at_(24), flip, crowd, kind: 'blood' });
   }
+  /* a creature that fights with its own body, not with a weapon */
+  const beast = e => { if (!e || (e.kind !== 'mon' && e.kind !== 'pet') || !e.type || !MON[e.type] || MON[e.type].scout) return false; const f = typeof ecoP === 'function' ? ecoP(e.type).f : ''; return !/orcs|criminals|undead|giants|constructs|elementals|lizardfolk|oozes/.test(f); };
+  /* the weapon's path through the air: an edge cuts an arc, a point thrusts, blunt weapons and claws have only their impact */
+  function swing(a, t, fam) {
+    if (pxOff || !a || !t || a.x === undefined || t.x === undefined) return; const k = /Dagger/.test(fam) ? 'thrust' : /Sword|Glaive|Polearm|Axe/.test(fam) ? 'slash' : ''; if (!k || beast(a)) return;
+    const dx = sx(t.x, t.y) - sx(a.x, a.y), dy = sy(t.x, t.y) - sy(a.x, a.y), flip = dx < 0, q = k === 'slash' ? .3 : .45, ang = Math.atan2(dy, Math.abs(dx) + .01);
+    px(k, a.x + (t.x - a.x) * q, a.y + (t.y - a.y) * q, { z: k === 'slash' ? 6 : -26, sc: k === 'slash' ? .95 : .7, flip, rot: (flip ? -1 : 1) * ang * (k === 'slash' ? .5 : 1), crowd: a !== P && t !== P, kind: 'swing' });
+  }
+  /* a weapon's special blow went off (procFeedback, offline and online): its own mark beside the word overhead */
+  function proc(id, a, t, dur) {
+    if (pxOff || !t || t.x === undefined) return; const crowd = a !== P && t !== P, z = ctrZ(t), flip = a && a.x !== undefined ? (t.x - a.x) - (t.y - a.y) < 0 : false, S = shedSheet(t, !less());
+    if (/crushing|concussion|stagger|staminadrain/.test(id)) { px('thud', t.x, t.y, { z: z - 22 * 1.3, sc: 1.3, flip, crowd, kind: 'hit' }); px('fall', t.x, t.y, { sc: 2.2, crowd }); }
+    else if (id === 'paralyzing') px('snare', t.x, t.y, { sc: 1.3, crowd, kind: 'snare' });
+    else if (/armour|shield/.test(id)) { px('spark_a', t.x, t.y, { z: z - 30, sc: 1.6, flip, crowd }); px('spark_b', t.x, t.y, { z: z - 30, sc: 1.6, flip: !flip, crowd }); }
+    else if (/bleeding|deepwound|hamstring|precision/.test(id)) { if (S) px(S, t.x, t.y, { z: id === 'hamstring' ? -14 : z - 48, flip, crowd, kind: 'blood' }); }
+    else if (/doublestrike|cleave|riposte/.test(id)) px('slash', t.x, t.y, { z: 0, sc: id === 'cleave' ? 1.5 : 1.15, flip: !flip, crowd, kind: 'swing', t0: GT + .08 });
+  }
+  /* a creature's slam: the ground jumps over the whole circle it strikes */
+  function slam(e, r) {
+    if (pxOff || !pxHas('fall')) return false; r = r || 2; const n = less() ? 4 : Math.min(9, 4 + Math.round(r * 1.5));
+    px('fall', e.x, e.y, { sc: Math.min(4, 1.4 + r * .7), pri: 4 }); for (let i = 0; i < n; i++) { const a = i / n * TAU + rn() * .4; px('fall', e.x + Math.cos(a) * r * .7, e.y + Math.sin(a) * r * .7, { sc: 1.3, t0: GT + .04 + rn() * .1, pri: i < 4 ? 3 : 1 }); }
+    live({ t: 'shock', x: e.x, y: e.y, dur: .45, r, c: PAL.earth[1], c2: PAL.earth[0] }); live({ t: 'scorch', x: e.x, y: e.y, dur: 1.2, r: r * .5 }); return true;
+  }
+  /* breath from a mouth towards a place: 'fire' | 'frost' | 'venom', for as long as sec; size 1 reaches about 4 m */
+  function breath(kind, from, to, sec, size, mouth) {
+    const k = 'breath_' + kind; if (!PXS[k]) return false; const z = mouth || 44, X0 = sx(from.x, from.y), Y0 = sy(from.x, from.y, z), X1 = sx(to.x, to.y), Y1 = sy(to.x, to.y, 12);
+    return !!px(k, from.x, from.y, { z, sc: 1.4 * (size || 1), rot: Math.atan2(Y1 - Y0, X1 - X0), dur: sec || 1.2, pri: 4, lt: kind === 'fire' ? 'fire' : 'magic' });
+  }
+  /* something is called into the world: a dark gate opens on the ground (summons, altars, raiders) */
+  const arrive = (x, y, sc) => !!px('gatein', x, y, { sc: sc || .85, pri: 2, lt: 'magic', kind: 'gate' });
+  /* painted fire props whose flame moves: [the picture without its flame, sheet, x, y (px from the prop's foot), scale] */
+  const FIRES = { cp_fire: ['cp_fire_cold', 'campfire', 0, 0, .9], td_brazier: [0, 'flame', 0, -10, .9], td_torch_post: [0, 'flame', 0, -87, .55], gm_brazier: [0, 'flame', 0, -33, 1], wh_brazier: [0, 'flame', 0, -33, 1], td_inn_fireplace: [0, 'flame', 5, -10, .7] };
+  const fireCold = id => { const F = FIRES[id]; return F && F[0] && pxHas(F[1]) ? F[0] : id; };
+  function fireOver(g, id, X, Y) { const F = FIRES[id]; if (F) pxLoop(g, F[1], X + F[2], Y + F[3], F[4], (X + Y) % 97); }
   /* somebody or something falls: dust off the ground, and a person's soul leaves the body */
   function fell(e, person) {
     if (pxOff || !e || e._pxFell) return; e._pxFell = true; const mine = e.mine || e === P, d = e.mon || e.type ? MON[e.mon || e.type] : null, size = d ? Math.max(.6, Math.min(1.6, d.size || 1)) : 1;
@@ -429,7 +471,7 @@ const VFX = (() => {
   /* ================= the generic records, upgraded (FX: ring, boom, puff, heal, bolt; EFX: groundwarn, cloud, root, mark, mring, flask) ================= */
   function fx(g, f, X, Y) {   // → true when drawn here
     const p = (GT - f.t0) / f.dur, k = f.k;
-    if (k === 'slash') return pxNear('hit', f.x, f.y, .25);   // the blow's own sparks say it; a miss keeps the thin arc
+    if (k === 'slash') return pxNear('hit', f.x, f.y, .25) || pxNear('swing', f.x, f.y, .3);   // the blow's own sparks say it; a miss keeps the thin arc
     if (k === 'ring') { if (!f._v) { f._v = 1; const C = f.c || '#e0e0ff'; for (let i = 0; i < N(6); i++) { const t = rn() * TAU; part(f.x, f.y, 0, Math.cos(t) * .9, Math.sin(t) * .9, rr(5, 30), .55, 2, C, { k: 4, d: 1.4 }); } }
       const C = f.c || '#e0e0ff', r = (f.r ? f.r * .35 : .22) + p * (f.r || 1.15), [rx, ry] = gr(r * .55); ell(g, X, Y, rx, ry, C, null, 4, (1 - p) * .25); ell(g, X, Y, rx, ry, C, null, 2, (1 - p) * .95); ell(g, X, Y, rx * .85, ry * .85, '#ffffff', null, 1, (1 - p) * .5); return true; }
     if (k === 'boom') { if (!f._v) { f._v = 1; const rr_ = f.r || 1.5; const P_ = PAL.fire, z = 8; flash(f.x, f.y, z, 30 + rr_ * 22, .45, P_[1]); live({ t: 'shock', x: f.x, y: f.y, dur: .55, r: rr_ * .9, c: P_[1], c2: P_[0] }); burst(f.x, f.y, z, 10 + rr_ * 6, P_, { sp: 1.6 + rr_ * .8, up0: 20, up1: 100, g: 180, life: .8 }); for (let i = 0; i < N(3 + rr_ * 2); i++) part(f.x + rr(-.4, .4) * rr_, f.y + rr(-.4, .4) * rr_, 8, rr(-.3, .3), rr(-.3, .3), rr(15, 40), rr(.6, 1), 7, '#34281f', { k: 2, grow: 10, g: -8, a: .55 }); }
@@ -464,5 +506,5 @@ const VFX = (() => {
     if (GT >= f.t1 - .03 && !f._end) { f._end = 1; if (!f.noImpact) { flash(f.tx, f.ty, 24, 30, .25, fire ? pal[1] : f.col); burst(f.tx, f.ty, 24, 7, fire ? pal : PAL.arcane, { sp: 1.4, up0: 0, up1: 40, g: 80, c0: 0, c1: 1, k: 4 }); } }
   }
   function lights() { const out = []; for (const L of PXL) { const p = (GT - L.t0) / L.dur; if (L.lt && p >= 0 && p < .7) out.push([L.x, L.y, (L.lt === 'magic' ? 1.8 : 3.2) * (1 - p) + .4, L.lt]); } for (const L of LV) { const p = (GT - L.t0 - (L.delay || 0)) / L.dur; if (p < 0 || p > 1) continue; if (L.t === 'flash' || L.t === 'pillar' || L.t === 'bolt') out.push([L.x !== undefined ? L.x : L.x1, L.y !== undefined ? L.y : L.y1, 2.6 * (1 - p) + .4, (L.t === 'bolt' || (L.c && /^#(cf|ff|e8)/.test(String(L.c)))) ? 'bolt' : (L.t === 'pillar' || (L.c && /^#ff[89a-f]/.test(String(L.c))) ? 'fire' : 'magic')]); } return out.slice(0, 8); }
-  return { hit, fell, px, pxLoop, pxHas, shed, get pxReady() { return pxOff || Object.keys(PXI).length === Object.keys(PXS).length; }, get pxCount() { return PXL.length; }, land, begin, draw, cast, held, mproj, fx, efx, field, gate, shot, track, drawStuck, lights, PAL, palOf, live, flash, burst, part, ring, N, get dens() { return dens; }, get count() { return PA.length + LV.length + PXL.length; }, get drawn() { return drawn; }, ctrZ };
+  return { hit, fell, swing, proc, slam, breath, arrive, FIRES, fireCold, fireOver, px, pxLoop, pxHas, shed, get pxReady() { return pxOff || Object.keys(PXS).every(k => PXS[k].lazy || PXI[k]); }, get pxCount() { return PXL.length; }, land, begin, draw, cast, held, mproj, fx, efx, field, gate, shot, track, drawStuck, lights, PAL, palOf, live, flash, burst, part, ring, N, get dens() { return dens; }, get count() { return PA.length + LV.length + PXL.length; }, get drawn() { return drawn; }, ctrZ };
 })();
