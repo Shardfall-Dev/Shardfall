@@ -138,8 +138,9 @@ with sync_playwright() as p:
     def oput(x, y): ev("([x, y]) => { const P = __SF.P, W = window.__onw; P.x = W.ps.x = x; P.y = W.ps.y = y; W.ps.sect = P.sect = 0; W.ps.stam = P.stam = 100; }", [x, y]); pg.wait_for_timeout(150)
     import math
     for ks, (ux, uy) in {'w+d': (0, -1), 's+a': (0, 1), 'w+a': (-1, 0), 's+d': (1, 0)}.items():
-        oput(400.5, 1035.5); a = pos()
+        oput(400.5, 1035.5)
         for kk in ks.split('+'): k.down(kk)
+        pg.wait_for_timeout(100); a = pos()   # measured once both keys are held: on a slow machine the first key alone walks a frame or two
         pg.wait_for_timeout(350)
         for kk in ks.split('+'): k.up(kk)
         pg.wait_for_timeout(150); c = pos(); dx, dy = c[0] - a[0], c[1] - a[1]; m = math.hypot(dx, dy) or 1
