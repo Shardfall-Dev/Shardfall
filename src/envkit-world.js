@@ -84,15 +84,25 @@ function worldOverlay(g, t, x, y) {
 }
 /* ---- trees and cliffs (world-v1). A tree tile's species is picked once from its region's pool and kept;
    a cliff tile draws the rock piece for its neighbour mask (1 N, 2 E, 4 S, 8 W = cliff there too). ---- */
+/* Two kits share the pools: the world kit's trees (tree_w*, Ludo paint-overs) and the tree kit's (tree_n*, src/envkit-art-trees.js, docs/art/ENVKIT_TREES_V1.md),
+   mixed so no forest repeats itself. A species may be listed twice to be commoner. Only the picture differs: chopping, blocking and sight go by the tile. */
 const WT_POOL = {
-  pine: ['tree_wpine_a', 'tree_wpine_b', 'tree_wpine_a', 'tree_wbirch_a'], homes: ['tree_wpine_a', 'tree_wbirch_a', 'tree_woak_b'],
-  woods: ['tree_woak_a', 'tree_wbeech', 'tree_woak_b', 'tree_wbirch_a', 'tree_wbeech'], reach: ['tree_woak_a', 'tree_wbeech', 'tree_wpine_a', 'tree_woak_b', 'tree_wbirch_a', 'tree_wpine_b'],
-  ridge: ['tree_wspruce', 'tree_ridge_larch', 'tree_wspruce', 'tree_rowan', 'tree_wpine_b'], mine: ['tree_wspruce', 'tree_ridge_larch'], mynoc: ['tree_ridge_larch', 'tree_rowan', 'tree_wspruce'],
-  moonglen: ['tree_wspruce', 'tree_wpine_b', 'tree_wbirch_b', 'tree_wspruce'], mglen: ['tree_wspruce', 'tree_wbirch_b', 'tree_wspruce', 'tree_wpine_b'],
-  skara: ['tree_wpine_a', 'tree_wbirch_b', 'tree_wpine_b'], skaraland: ['tree_wpine_a', 'tree_wbirch_b', 'tree_wpine_b'],
-  ashfen: ['tree_wsnag', 'tree_wwillow', 'tree_walder', 'tree_wsnag'], silt: ['tree_wwillow', 'tree_walder', 'tree_wsnag'], camp: ['tree_wsnag', 'tree_walder'],
-  mirefen: ['tree_wwillow', 'tree_walder', 'tree_wsnag', 'tree_walder'],
-  _: ['tree_woak_a', 'tree_wpine_a', 'tree_wbirch_a', 'tree_woak_b', 'tree_wpine_b', 'tree_wbirch_b'] };
+  pine: ['tree_wpine_a', 'tree_nspruce_a', 'tree_wpine_b', 'tree_nspruce_b', 'tree_wpine_a', 'tree_nspruce_c', 'tree_wbirch_a', 'tree_nspruce_d', 'tree_nspruce_e', 'tree_naspen_b'],
+  homes: ['tree_wpine_a', 'tree_noak_b', 'tree_wbirch_a', 'tree_nspruce_b', 'tree_woak_b', 'tree_nash_b', 'tree_nspruce_e'],
+  woods: ['tree_woak_a', 'tree_noak_a', 'tree_wbeech', 'tree_nash_a', 'tree_woak_b', 'tree_noak_c', 'tree_wbirch_a', 'tree_nash_b', 'tree_wbeech', 'tree_noak_b', 'tree_naspen_b', 'tree_nspruce_b'],
+  reach: ['tree_woak_a', 'tree_noak_a', 'tree_wbeech', 'tree_nash_a', 'tree_wpine_a', 'tree_nspruce_a', 'tree_woak_b', 'tree_noak_b', 'tree_wbirch_a', 'tree_naspen_b', 'tree_wpine_b', 'tree_nspruce_b'],
+  ridge: ['tree_wspruce', 'tree_nspruce_c', 'tree_ridge_larch', 'tree_nspruce_a', 'tree_wspruce', 'tree_nspruce_d', 'tree_rowan', 'tree_nspruce_e', 'tree_wpine_b', 'tree_ndead_a'],
+  mine: ['tree_wspruce', 'tree_nspruce_c', 'tree_ridge_larch', 'tree_nspruce_d', 'tree_ndead_a'],
+  mynoc: ['tree_ridge_larch', 'tree_nspruce_a', 'tree_rowan', 'tree_nspruce_e', 'tree_wspruce', 'tree_nspruce_d'],
+  moonglen: ['tree_wspruce', 'tree_nspruce_c', 'tree_wpine_b', 'tree_naspen_a', 'tree_wbirch_b', 'tree_nspruce_a', 'tree_wspruce', 'tree_nspruce_d', 'tree_naspen_c'],
+  mglen: ['tree_wspruce', 'tree_nspruce_c', 'tree_wbirch_b', 'tree_nspruce_a', 'tree_wspruce', 'tree_naspen_a', 'tree_wpine_b', 'tree_nspruce_d', 'tree_naspen_c', 'tree_nspruce_e'],
+  skara: ['tree_wpine_a', 'tree_naspen_a', 'tree_wbirch_b', 'tree_nspruce_b', 'tree_wpine_b', 'tree_naspen_c'],
+  skaraland: ['tree_wpine_a', 'tree_naspen_a', 'tree_wbirch_b', 'tree_nspruce_b', 'tree_wpine_b', 'tree_naspen_c', 'tree_noak_b', 'tree_nspruce_a'],
+  ashfen: ['tree_wsnag', 'tree_ndead_a', 'tree_wwillow', 'tree_nbog_a', 'tree_walder', 'tree_ndead_b', 'tree_wsnag', 'tree_nbog_b'],
+  silt: ['tree_wwillow', 'tree_nbog_a', 'tree_walder', 'tree_nwillow_a', 'tree_wsnag', 'tree_ndead_b', 'tree_nbog_b'],
+  camp: ['tree_wsnag', 'tree_ndead_a', 'tree_walder', 'tree_nbog_b', 'tree_ndead_b'],
+  mirefen: ['tree_wwillow', 'tree_nbog_a', 'tree_walder', 'tree_nwillow_a', 'tree_wsnag', 'tree_nbog_b', 'tree_walder', 'tree_ndead_a'],
+  _: ['tree_woak_a', 'tree_noak_a', 'tree_wpine_a', 'tree_nspruce_a', 'tree_wbirch_a', 'tree_nash_a', 'tree_woak_b', 'tree_noak_b', 'tree_wpine_b', 'tree_nspruce_b', 'tree_wbirch_b', 'tree_naspen_a', 'tree_noak_c', 'tree_nash_b', 'tree_naspen_b', 'tree_nspruce_d'] };
 const WT_IDS = []; const WT_IX = {}; for (const k in WT_POOL) for (const id of WT_POOL[k]) if (!(id in WT_IX)) { WT_IX[id] = WT_IDS.length; WT_IDS.push(id); }
 function wtSpecies(x, y) {
   const k = y * W + x; if (!WG.tree) WG.tree = new Uint8Array(W * H);
@@ -115,3 +125,4 @@ function worldTall(g, t, x, y) {
   }
   return false;
 }
+window.__WT = { pools: WT_POOL, species: (x, y) => wtSpecies(x, y), zone: (x, y) => zoneAt(x, y), tree: (x, y) => tAt(x, y) === T.TR, cols: id => ENV_COL[id] || null, sprite: id => ENV_SPR[id] || null, art: c => !!ENVI[c] };   // for tests/world-smoke/trees.py
