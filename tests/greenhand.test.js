@@ -47,4 +47,12 @@ eq(D({ themGh: true, meNoto: 'criminal' }), G.LINES.aidThem, 'nor a grey ask a G
 eq(D({ meGh: true, themGh: true }), null, 'two innocents deal freely');
 eq(/5 hours/.test(G.LINES.welcome) && G.LINES.welcome.includes(G.RENOUNCE_LINE), true, 'the welcome says how long and how to renounce');
 eq(/Young|Trammel|Felucca|Britannia/.test(JSON.stringify(G.LINES) + G.TAG + G.RENOUNCE_LINE), false, 'only the game\'s own names in the text');
+// a ghost is never carried across water (PL-08-01): a shrine on an island serves only that island's dead
+const land = (x, y) => x > 0 && x < 40 && y > 0 && y < 10 && !(x > 30 && x < 33);   // a mainland and an island past a strait
+const spots = [{ id: 'town', x: 5.5, y: 5.5 }, { id: 'isle', x: 35.5, y: 5.5 }];
+const isles = G.islands(land, spots, 100);
+eq([isles[0], isles[1] && isles[1].size > 0], [null, true], 'the big side is the mainland, the small one an island');
+eq(G.sameLand(spots, isles, 28.5, 5.5).map(s => s.id), ['town'], 'a death on the mainland shore does not go to the island shrine that is nearer');
+eq(G.sameLand(spots, isles, 37.5, 5.5).map(s => s.id), ['isle'], 'a death on the island stays on it');
+eq([G.sameSide(isles, 28.5, 5.5, 6, 6), G.sameSide(isles, 28.5, 5.5, 35, 5)], [true, false], 'and a healer across the water is out of reach too');
 console.log(fails ? fails + ' FAILED' : 'ALL PASS'); process.exit(fails ? 1 : 0);

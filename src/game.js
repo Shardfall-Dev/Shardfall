@@ -461,7 +461,12 @@ function surfaceOf(x, y) {
   return SF_COLLISION.surface(SURF_ST, SURF_BOX, x, y);
 }
 /* nearestRes(o): the nearest shrine or healer to o, a place above ground */
-function nearestRes(o = surfaceOf(P.x, P.y)) { let best = null, bd = 1e9; for (const s of SHRINES) { const d = Math.hypot(s.x + .5 - o.x, s.y + .5 - o.y); if (d < bd) { bd = d; best = { x: s.x + .5, y: s.y + .5, n: s.n } } } for (const e of ents) if (e.kind === 'npc' && e.role === 'healer') { const d = dist(e, o); if (d < bd) { bd = d; best = { x: e.x, y: e.y, n: 'healer' } } } return best; }
+let SHRINE_ISLES = null;
+function nearestRes(o = surfaceOf(P.x, P.y)) {
+  const spots = SHRINES.map(s => ({ x: s.x + .5, y: s.y + .5, n: s.n }));
+  if (!SHRINE_ISLES || SHRINE_ISLES.length !== spots.length) SHRINE_ISLES = SF_GREENHAND.islands((x, y) => canStand(P, x, y), spots);   // never across water
+  const reach = SF_GREENHAND.sameLand(spots, SHRINE_ISLES, o.x, o.y);
+  let best = null, bd = 1e9; for (const s of reach) { const d = Math.hypot(s.x - o.x, s.y - o.y); if (d < bd) { bd = d; best = s; } } for (const e of ents) if (e.kind === 'npc' && e.role === 'healer' && SF_GREENHAND.sameSide(SHRINE_ISLES, o.x, o.y, e.x, e.y)) { const d = dist(e, o); if (d < bd) { bd = d; best = { x: e.x, y: e.y, n: 'healer' } } } return best; }
 /* a legal place to wake up (QA B02-004): open ground a body can stand on, no creature or townsperson underfoot, off the shrine
    stone itself and, at a shrine, inside the 2.5 m reach so the ghost can still be restored again. Nearest to the wanted spot first. */
 function restSpot(cx, cy, prefX, prefY, minD, maxD) {
