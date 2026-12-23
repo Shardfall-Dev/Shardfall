@@ -231,6 +231,7 @@ with sync_playwright() as p:
     check(box['x'] >= 0 and box['y'] >= 0 and box['x'] + box['width'] <= 844 and box['height'] <= 390, 'phone: the window fits the landscape screen', box)
     J(pg, "__SF.ACT.bag()"); pg.wait_for_timeout(250)
     pb = pg.locator('#panel').bounding_box()
+    box = pg.locator('#eqwin').bounding_box()   # alone it sits on the right of a sideways phone; with the backpack open it moves left
     check(pb['x'] >= box['x'] + box['width'] - 4 or pb['x'] + pb['width'] <= box['x'] + 4, 'phone: the backpack sits beside the doll, not under it', [box, pb])
     pg.tap(f"#panel .bagcell[data-u='{uids['studded_tunic']}']"); pg.wait_for_timeout(200)
     card = pg.inner_text('#ipop'); pg.tap('#ipop [data-a=ipcmp]'); pg.wait_for_timeout(150); card2 = pg.inner_text('#ipop')   # v0.29: item popup, Inspect compares

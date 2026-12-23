@@ -110,6 +110,7 @@ function placePanel(fresh) {
   el.style.maxHeight = Math.max(180, Math.min(PANEL_MAXH[kind] || 1e4, (VH - SAFE.t - SAFE.b - 12) / k)) + 'px';
   let w = el.offsetWidth * k, h = el.offsetHeight * k;
   el.style.maxWidth = '';
+  if ((kind === 'bag' || kind === 'journal') && phoneUI() && visRect('eqwin')) placeEqWin();   // with the backpack open too, the doll goes back to the left so the two sit side by side
   let p = winSaved(kind) || (fresh || !el._pos ? panelDefault(kind, w, h) : el._pos);
   if (!winSaved(kind) && phoneUI() && VW > VH && !visRect('eqwin')) p = { x: VW, y: p.y };   // a sideways phone: the left side stays free for the walking thumb
   el._pos = p;
