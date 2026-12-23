@@ -220,9 +220,7 @@ function placeEqWin() {
   const el = $('#eqwin'); if (!SAFE.ok) readSafe(); const k = uiScale();
   el.style.maxHeight = Math.max(200, (VH - SAFE.t - SAFE.b - 8) / k) + 'px';
   let w = (el.offsetWidth || 300) * k, h = (el.offsetHeight || 300) * k;
-  let p = (SETTINGS.winRemember !== false && SETTINGS.eqPos) || EQW.tmp;
-  if (!p) { p = eqDefaultPos(w, h); const pn = $('#panel'), two = pn && !pn.hidden && (PANEL === 'bag' || PANEL === 'journal');
-    if (phoneUI() && VW > VH) p = { x: two ? 0 : VW, y: p.y }; }   // a sideways phone: alone, the doll sits right so the walking thumb has the left; with the backpack too, left, side by side
+  const p = (SETTINGS.winRemember !== false && SETTINGS.eqPos) || EQW.tmp || eqDefaultPos(w, h);
   /* QA-434 W3: online, the bar sits over the top (wide screens) or bottom (narrow ones): a window under it keeps its title bar clear */
   let top = SAFE.t, bot = SAFE.b; const ob = document.getElementById('owbar'), obr = ob && !ob.hidden ? ob.getBoundingClientRect() : null;
   const px = cl(p.x, SAFE.l + 4, Math.max(SAFE.l + 4, VW - SAFE.r - w - 4));

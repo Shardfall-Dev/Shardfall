@@ -527,6 +527,7 @@ ol.steps{margin:4px 0 6px;padding-left:22px}ol.steps li{margin:3px 0}ol.steps li
 #tgt .tf-acts{margin-top:5px;gap:4px}
 #tgt .btn,#tgt .tf-acts button{min-height:30px;padding:2px 8px;font-size:11.5px}
 @media(pointer:coarse),(max-height:500px){#tgt{width:208px}#tgt .tf-acts button{min-height:34px}}
+#eqwin .eqfig,#eqwin .eqside .cstats{touch-action:none}
 #tgt.slim{width:max-content;min-width:200px;max-width:min(320px,calc(100vw - 16px));padding:2px 2px 3px 9px}
 #tgt.slim .tf-h{min-height:40px;margin:0}
 #tgt.slim .tf-n{-webkit-line-clamp:1}
@@ -27402,13 +27403,22 @@ function tapWorld(sx, sy) {
 let PT = null;
 cv.addEventListener('pointerdown', e => {
   if (e.pointerType === 'mouse' && e.button === 2) { e.preventDefault(); if (!P || CHAT.open) return; RMB.on = true; RMB.x = e.clientX; RMB.y = e.clientY; try { cv.setPointerCapture(e.pointerId); } catch (_) { } return; }   // right button: UO mouse walking, never a tap
-  if (!P || PT) return; const leftZone = SETTINGS.mirror ? e.clientX > VW * .55 : e.clientX < VW * .45;
+  if (!P || PT) return; const leftZone = (SETTINGS.mirror ? e.clientX > VW * .55 : e.clientX < VW * .45) || (e.pointerType !== 'mouse' && phoneUI() && !!(PANEL || SETTINGS.eqOpen));   // a phone with a window open: a drag on any free ground walks, whichever side
   PT = { id: e.pointerId, x: e.clientX, y: e.clientY, joy: leftZone, moved: false }; if (leftZone) { JOY.x0 = e.clientX; JOY.y0 = e.clientY; JOY.x = e.clientX; JOY.y = e.clientY; }
   try { cv.setPointerCapture(e.pointerId); } catch (_) { } e.preventDefault();
 });
 cv.addEventListener('pointermove', e => { if (!PT || e.pointerId !== PT.id) return; if (PT.joy) { JOY.x = e.clientX; JOY.y = e.clientY; if (!PT.moved && Math.hypot(e.clientX - PT.x, e.clientY - PT.y) > 10) { PT.moved = true; JOY.on = true; } } else if (AIM) { const w = screenToWorld(e.clientX, e.clientY); AIM.pt = { x: w.x, y: w.y }; } });
 const pend = e => { if (!PT || e.pointerId !== PT.id) return; if (!PT.moved) tapWorld(PT.x, PT.y); PT = null; JOY.on = false; JOY.sprint = false; refreshHud(); };
 cv.addEventListener('pointerup', pend); cv.addEventListener('pointercancel', () => { PT = null; JOY.on = false; });
+/* a phone: the paper doll lies where the walking thumb is, so a drag that starts on its figure or bare parts is the stick too (its
+   slots, buttons and title bar keep their own touches) */
+document.addEventListener('pointerdown', e => {
+  if (!P || PT || e.pointerType === 'mouse' || !phoneUI() || !e.target.closest('#eqwin') || e.target.closest('button,[data-a],.eqs,.eqh,input,summary,.eqdet')) return;
+  PT = { id: e.pointerId, x: e.clientX, y: e.clientY, joy: true, moved: false, doll: true }; JOY.x0 = JOY.x = e.clientX; JOY.y0 = JOY.y = e.clientY;
+  e.preventDefault();
+});
+document.addEventListener('pointermove', e => { if (!PT || !PT.doll || e.pointerId !== PT.id) return; JOY.x = e.clientX; JOY.y = e.clientY; if (!PT.moved && Math.hypot(e.clientX - PT.x, e.clientY - PT.y) > 10) { PT.moved = true; JOY.on = true; } });
+for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, e => { if (PT && PT.doll && e.pointerId === PT.id) { PT = null; JOY.on = false; JOY.sprint = false; } });
 /* the right button walks for as long as it is held, wherever the pointer goes; any release (or losing the window) stops; the browser menu never opens over the world */
 addEventListener('pointermove', e => { if (!RMB.on || e.pointerType !== 'mouse') return; RMB.x = e.clientX; RMB.y = e.clientY; if (!(e.buttons & 2)) RMB.on = false; }, true);
 addEventListener('pointerup', e => { if (e.pointerType === 'mouse' && (e.button === 2 || !(e.buttons & 2))) RMB.on = false; }, true);
@@ -31269,9 +31279,7 @@ function placeEqWin() {
   const el = $('#eqwin'); if (!SAFE.ok) readSafe(); const k = uiScale();
   el.style.maxHeight = Math.max(200, (VH - SAFE.t - SAFE.b - 8) / k) + 'px';
   let w = (el.offsetWidth || 300) * k, h = (el.offsetHeight || 300) * k;
-  let p = (SETTINGS.winRemember !== false && SETTINGS.eqPos) || EQW.tmp;
-  if (!p) { p = eqDefaultPos(w, h); const pn = $('#panel'), two = pn && !pn.hidden && (PANEL === 'bag' || PANEL === 'journal');
-    if (phoneUI() && VW > VH) p = { x: two ? 0 : VW, y: p.y }; }   // a sideways phone: alone, the doll sits right so the walking thumb has the left; with the backpack too, left, side by side
+  const p = (SETTINGS.winRemember !== false && SETTINGS.eqPos) || EQW.tmp || eqDefaultPos(w, h);
   /* QA-434 W3: online, the bar sits over the top (wide screens) or bottom (narrow ones): a window under it keeps its title bar clear */
   let top = SAFE.t, bot = SAFE.b; const ob = document.getElementById('owbar'), obr = ob && !ob.hidden ? ob.getBoundingClientRect() : null;
   const px = cl(p.x, SAFE.l + 4, Math.max(SAFE.l + 4, VW - SAFE.r - w - 4));
@@ -32753,10 +32761,7 @@ function placePanel(fresh) {
   el.style.maxHeight = Math.max(180, Math.min(PANEL_MAXH[kind] || 1e4, (VH - SAFE.t - SAFE.b - 12) / k)) + 'px';
   let w = el.offsetWidth * k, h = el.offsetHeight * k;
   el.style.maxWidth = '';
-  if ((kind === 'bag' || kind === 'journal') && phoneUI() && visRect('eqwin')) placeEqWin();   // with the backpack open too, the doll goes back to the left so the two sit side by side
-  let p = winSaved(kind) || (fresh || !el._pos ? panelDefault(kind, w, h) : el._pos);
-  if (!winSaved(kind) && phoneUI() && VW > VH && !visRect('eqwin')) p = { x: VW, y: p.y };   // a sideways phone: the left side stays free for the walking thumb
-  el._pos = p;
+  const p = winSaved(kind) || (fresh || !el._pos ? panelDefault(kind, w, h) : el._pos); el._pos = p;
   el.classList.toggle('narrow', !!p.maxW);
   if (p.maxW) { el.style.maxWidth = Math.round(p.maxW) + 'px'; w = el.offsetWidth * k; h = el.offsetHeight * k; }
   /* online, the bar (top on wide screens, bottom on narrow ones) is drawn over windows: a window under it keeps its title clear */
