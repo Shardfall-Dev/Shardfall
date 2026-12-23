@@ -174,8 +174,8 @@ const DAYL = (() => {
     const low = inDun ? 0 : clamp(1 - Math.min(Math.abs(h - 6.5), Math.abs(h - 18)) / 1.5, 0, 1);   // the sun near the horizon: warmer on its side of the view
     if (low > .02) { const gr = g.createLinearGradient(0, 0, w, hh); gr.addColorStop(0, rgb(1 + .22 * low, [.08 * low, .05 * low, -.08 * low])); gr.addColorStop(1, rgb(1 + .06 * low, [-.09 * low, -.02 * low, .16 * low])); g.fillStyle = gr; } else g.fillStyle = rgb(1, [0, 0, 0]);
     if (dm) { const q = pxOf(P.x, P.y), cx = (q[0] - camX) / DL_Q, cy = (q[1] - 20 - camY) / DL_Q, R = Math.hypot(w, hh) * .6, b = DMOOD.pulse(dm), gr = g.createRadialGradient(cx, cy, R * .22, cx, cy, R);   // underground the dark closes in from the edges of the view
-      gr.addColorStop(0, rgb(1, [.5 * b, 0, 0])); gr.addColorStop(1, rgb(1 - dm.edge, [.3 * b, 0, 0])); g.fillStyle = gr; }
-    g.fillRect(0, 0, w, hh); g.globalCompositeOperation = 'screen';
+      gr.addColorStop(0, rgb(1, [.28 * b, 0, 0])); gr.addColorStop(1, rgb(1 - dm.edge, [.2 * b, 0, 0])); g.fillStyle = gr; }
+    g.fillRect(0, 0, w, hh); if (dm) DMOOD.haze(dm, g, w, hh, camX, camY, DL_Q); g.globalCompositeOperation = 'screen';
     const heads = [], glow = [], here = F.here;
     const pool = (x, y, r, kind, a, flat, up) => { const q = pxOf(x, y), X = q[0] - camX, Y = q[1] - (up || 0) - camY, rx = r * HW * 1.62, ry = rx * (flat || .72); if (X < -rx || Y < -ry || X > LW + rx || Y > LH + ry) return false; g.globalAlpha = clamp(a, 0, 1); g.drawImage(spr(kind), (X - rx) / DL_Q, (Y - ry) / DL_Q, rx * 2 / DL_Q, ry * 2 / DL_Q); return true; };
     const base = clamp(dk * 1.35, 0, 1), eye = nightEye(nightSight()); pool(P.x, P.y, eye.r * .84, 'eye', eye.a * dk * .8, .8, 20);
