@@ -75,6 +75,9 @@ restart by hand.
 - `GET /api/gm/economy` shows drift other than 0, or `holdersOffCount` above 0.
 - `/api/metrics` `integrity.dupIds` climbs, and the log shows `duplicate item id reissued`.
 - The log or the quarantine shows `stored items quarantined`.
+- The log shows `item custody conflict`. A save named an item that someone else holds, so it was refused. That character's
+  progress is **not being saved** while this repeats, so treat it as urgent: alert on this text. What to keep and what never to
+  do is in [ITEM_CUSTODY.md](ITEM_CUSTODY.md).
 - A player reports one, or prices fall overnight.
 
 **What the server does on its own:**
