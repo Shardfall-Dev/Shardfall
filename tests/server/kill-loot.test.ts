@@ -166,7 +166,8 @@ test('gear back on from your own body: a failed write then kill -9 leaves it all
   (s.app.world as any).die(s.app.world.actors.get(V.ch.id)!, 'a wolf'); await settle(s); await settle(s);
   assert.deepEqual(await worn(s.db), {}, 'stripped in the database'); assert.deepEqual(own(s).worn, wore);
   await s.db.query(`insert into public.sf_fail (tbl, id) values ('items', $1)`, [V.ch.id]); up(s);
-  assert.equal(await cmd(wV, { op: 'takeall', from: own(s).nid }), null); assert.equal(s.app.world.actors.get(V.ch.id)!.ch.equip.weapon.sid, wore.weapon, 'dressed in memory');
+  assert.match(await cmd(wV, { op: 'takeall', from: own(s).nid }) || '', /^unsaved: /, 'told at once that it is not saved yet');
+  assert.equal(s.app.world.actors.get(V.ch.id)!.ch.equip.weapon.sid, wore.weapon, 'dressed in memory');
   await settle(s); await s.app.living!.save(); await settle(s); crash(s); wV.close();
 
   const t = await boot(db); assert.deepEqual(await worn(t.db), {}, 'nothing of it was written'); await oneplace(t.db, 'after the failed take');
