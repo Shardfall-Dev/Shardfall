@@ -57,17 +57,15 @@ test('on: one source gives at most one find, at the odds the tables say', () => 
     for (let i = 0; i < N; i++) { const o = D.offer('kill', ctx, rng); if (o.id) { got[o.id] = (got[o.id] || 0) + 1; assert.equal(o.g, D.grade(o.id)); } }
     assert.deepEqual(Object.keys(got).sort(), Object.keys(odds).sort());
     for (const id of Object.keys(odds)) { const p = odds[id], sd = Math.sqrt(N * p * (1 - p)); assert.ok(Math.abs(got[id] - N * p) < 5 * sd, `${id}: ${got[id]} against ${Math.round(N * p)}`); }
-    assert.ok(Math.abs(odds.rare_wyrm_eggs - .65 * .05) < 1e-9, 'the Maw\'s ultra comes from the Maw\'s own step, once the first has missed');
+    const maw = D.DENS.maw.filter((id: string) => D.grade(id) === 3).length; assert.ok(Math.abs(odds.rare_wyrm_eggs - .65 * .05 / maw) < 1e-9, 'the Maw\'s ultra comes from the Maw\'s own step, once the first has missed');
   });
   const first = (u: number, who = 'player', dry?: any) => D.offer('kill', { who, type: 'ogre', d: OGRE, dry }, () => u).g;
-  D.GRADE.rare_gilt_idol = 3;   // an ultra among every dungeon's, for this alone
-  try {
   assert.deepEqual([1 / 15000 - 1e-9, 1 / 15000 + 1e-9, 1 / 15000 + 1 / 1000 + 1e-9].map(u => first(u)), [3, 2, 1], 'ultra first, then very rare, then rare, on one draw');
-  } finally { delete D.GRADE.rare_gilt_idol; }
 }));
 
 test('on: a tier with nothing in it gives the tier below, and an empty pool nothing at all', () => having({ ON: true }, () => {
-  assert.equal(D.offer('kill', { who: 'player', type: 'ogre', d: OGRE }, () => 0).g, 2, 'no ultra is in every dungeon\'s pool');
+  having({ ANY: D.ANY.filter((id: string) => D.grade(id) < 3) }, () => assert.equal(D.offer('kill', { who: 'player', type: 'ogre', d: OGRE }, () => 0).g, 2, 'no ultra in the pool'));
+  assert.deepEqual(plain(D.ANY.filter((id: string) => D.grade(id) === 3)).sort(), ['cape~farshore', 'cape~lamplighter', 'cape~snowfall', 'cape~starfall'], 'a dungeon\'s own ultra is its own');
   assert.deepEqual(plain(D.offer('kill', { who: 'player', type: 'great_hart', d: HART }, fixed())), { v: 1, src: 'kill', id: null, g: 0 }, 'wild beasts have no pool yet, and are too weak for a dungeon\'s');
   assert.equal(D.offer('camp', { who: 'player' }, fixed()).id, null, 'a camp has no chance until the owner sets one');
   having({ FAMILY: { predators: ['rare_wyrm_eggs'] } }, () => {
@@ -104,7 +102,7 @@ test('on: the server\'s loot goes through it: whose kill counts, and a hoard hol
 
 test('the supply gate passes as shipped, and catches what it is there to catch', () => {
   const ok = gate.check(SF, pop); assert.deepEqual(ok.faults, []);
-  assert.ok(ok.blockers.length, 'most ultras are still to be made');
+  assert.deepEqual(plain(ok.blockers), [], 'nothing in the tables stands in the way of switching on');
   const faults = (o: any) => { let f: string[] = []; having(o, () => { f = gate.check(SF, pop).faults; }); return f.join('\n'); };
   assert.match(faults({ FAMILY: { orcs: ['gold'] } }), /gold: a keeper would pay/);
   assert.match(faults({ REGIONS: { mynoc: ['chain_tunic'] } }), /chain_tunic: is gear/);

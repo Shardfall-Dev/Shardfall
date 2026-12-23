@@ -24,7 +24,7 @@ bagIcon = function (it, size) {
   const d = SF.ITEMS[it.id]; if (!d) return baseBagIcon(it, size);
   const r = BAG_ICONS.rect[it.id] || (d.icon && BAG_ICONS.rect[d.icon]);
   // GM-003 / GM-006: the painted tile itself takes the material's colour (src/mattint.js), for armour and weapons alike; no badge needed
-  const tu = r && typeof matIconUrl === 'function' ? matIconUrl(r, matTintSpec(it)) : null;
+  const tu = r && typeof matIconUrl === 'function' ? it.rhue ? rareIconUrl(r, it) : matIconUrl(r, matTintSpec(it)) : null;
   if (tu) return `<i class="bagico gearico" aria-hidden="true" data-icon="${esc(it.id)}" data-mat="${esc(SF.matOf(it) || '')}" style="width:${size}px;height:${size}px;background-image:url(${tu});background-size:contain;background-position:center"></i>`;
   if (!d.fam) return baseBagIcon(it, size);
   const m = SF.matOf(it), col = EQ.matColor(d.fixedMat || m), chip = '';   // no corner badge (Asmax 2026-12-02): the art or the silhouette itself is in the material's colour

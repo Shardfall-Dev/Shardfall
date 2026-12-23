@@ -406,7 +406,7 @@ const D = { ON: false, VERSION: '1.0.0',
   CHEST: [[0, 0, 0], [.005, 0, 0], [.02, .002, 0]],                                                                   // by chest tier 0-2
   TMAP: [[0, 0, 0], [.02, 0, 0], [.03, .002, 0], [.05, .005, 0], [.07, .01, 0], [.1, .02, .001]],                      // by map level 1-5
   CAMP: [0, 0, 0],                                                                                                    // a wild camp's find: no chance until the owner sets one
-  /* pools, filled from RARE.LIST and RARE.MORE below: DENS a dungeon's own (its boss and its levels), ANY every dungeon's together but the
+  /* pools, filled from RARE.LIST and RARE.MORE below: DENS a dungeon's own (its boss and its levels), ANY every dungeon's together but their
      ultras (chests, hoards, strong creatures), FAMILY by creature family (population's `f`), REGIONS by region. A family with no pool gives
      one of ANY from diff CH.strongDiff up, as RARE.CH.strong does, and nothing below it. */
   DENS: {}, ANY: [], FAMILY: {}, REGIONS: {}, CAMPS: [],
@@ -428,7 +428,7 @@ for (const [id, , , g, where] of RARE.MORE) {
    plain piece with the item props `rhue` (the colour's id), `dye` (its #hex, which every figure, doll and icon already paints) and `nodye`
    (no tub, wash or oath changes it). It protects as the plain piece does, never wears out, and no merchant buys it. The names and
    colours the rare animals share with it are theirs (shared/rarehues.js; tests/server/unit/rarecloth.test.ts compares them). The ultra
-   colours, which need their own light, come with the named cloaks (stage 5).
+   rares of cloth are the named cloaks (CLOAKS).
    HUES: [id, name, #hex, tier]. CLOTHS: [hue, pieces, places]: each piece in that colour is a find of each place, as in RARE.MORE. */
 D.HUES = [
   ['pitch', 'pitch black', '#1b1b20', 1], ['bone', 'bone white', '#ece6d6', 1], ['tide', 'deep tide', '#174652', 1], ['verdigris', 'verdigris', '#4f9c86', 1],
@@ -443,11 +443,65 @@ D.CLOTHS = [
   ['silvered', OUTER, ['fam:criminals']], ['silvered', ['shirt', 'tabard'], ['fam:arachnids']], ['bloodmoon', ['cloak', 'robe'], ['fam:tithe']], ['bloodmoon', ['shirt', 'trousers', 'cape'], ['fam:orcs']],
   ['ghostly', ['cloth_gloves', 'cloth_cap'], ['fam:undead']], ['ghostly', ['cloak', 'cape', 'robe'], ['den:bell']], ['ghostly', ['shirt', 'trousers', 'tabard'], ['den:crypt']],
   ['gilded', OUTER, ['den:maw']], ['gilded', ['tabard', 'cloth_cap', 'shirt'], ['den:keep']], ['silvered', ['trousers', 'cloth_cap', 'cloth_gloves'], ['den:deep']], ['starless', OUTER, ['den:wyrm']]];
+/* stage 5: named cloaks. A named cloak is a back cape with a name, a cloth colour and a hem of its own, written cape~id like a coloured piece
+   and kept by the same rules; the ultra rare ones also have an effect (src/cape.js draws hem and effect; on the paper doll it stands still):
+     ['see', how solid] half see-through   ['glow', #hex] a hem that smoulders   ['stars', #hex] sparks that come and go on the cloth
+   [id, name, cloth #hex, hem #hex, tier, effect, places]. 'any' is every strong creature without a family of its own, chests and hoards. No two
+   share a cloth colour, so a figure's cache can go by its dye. */
+D.CLOAKS = [
+  /* ultra rare */
+  ['starfall', 'Starfall cloak', '#161c44', '#aebcf0', 3, ['stars', '#fff4c8'], ['any']],
+  ['lamplighter', 'Cloak of the last lamplighter', '#40301e', '#e0a040', 3, ['glow', '#ffb648'], ['any']],
+  ['snowfall', 'Cloak of falling snow', '#5f7f9e', '#eef6ff', 3, ['stars', '#ffffff'], ['any']],
+  ['farshore', 'Cloak of the far shore', '#3f9a94', '#e6dcb0', 3, ['see', .6], ['any']],
+  ['whitewolf', 'Cloak of the white wolf', '#e4eaf0', '#8fa6bc', 3, ['see', .7], ['fam:predators']],
+  ['nightpelt', 'Nightpelt cloak', '#14151c', '#6fa8e8', 3, ['glow', '#78b8ff'], ['fam:predators']],
+  ['moonrun', 'Cloak of the running moon', '#333a5c', '#d8dce8', 3, ['stars', '#dfe8ff'], ['fam:predators']],
+  ['longwinter', 'Cloak of the long winter', '#a3cdf0', '#ffffff', 3, ['see', .55], ['fam:predators']],
+  ['spectral', 'Spectral cloak', '#a8bcff', '#dfe6ff', 3, ['see', .5], ['fam:undead']],
+  ['forgotten', 'Cloak of the forgotten lord', '#463f5e', '#d8cfa8', 3, ['glow', '#c8f0d0'], ['fam:undead']],
+  ['crimsontithe', 'Cloak of the Crimson Tithe', '#7c0f1e', '#ff4038', 3, ['glow', '#ff3a30'], ['fam:tithe']],
+  ['deepbell', 'Cloak of the deep bell', '#0f3640', '#56c8b4', 3, ['glow', '#58e0cc'], ['den:bell']],
+  ['drowned', 'Cloak of the drowned', '#3a7480', '#a8e0dc', 3, ['see', .55], ['den:bell']],
+  ['hollowmother', 'Cloak of the Hollow Mother', '#2c2044', '#9478dc', 3, ['stars', '#c8a8ff'], ['den:deep']],
+  ['falseking', 'Mantle of the False King', '#6c1c5e', '#e8bc48', 3, ['glow', '#ffd060'], ['den:keep']],
+  ['gildedwyrm', 'Cloak of the Gilded Wyrm', '#b8861e', '#fff0a0', 3, ['stars', '#fff2a8'], ['den:maw']],
+  ['sorrow', 'Shroud of Sorrowstone', '#d2dade', '#7e94a0', 3, ['see', .5], ['den:crypt']],
+  ['emberlit', 'Emberlit cloak', '#2a1614', '#ff7a2a', 3, ['glow', '#ff8a30'], ['den:wyrm', 'fam:daemons']],
+  ['cutpurse', 'Cloak of the cutpurse king', '#20262a', '#d8b040', 3, ['stars', '#ffd860'], ['fam:criminals']],
+  ['wakingstone', 'Cloak of the waking stone', '#6a726e', '#7ce0be', 3, ['glow', '#70f0c8'], ['fam:constructs']],
+  ['stormfeather', 'Stormfeather cloak', '#3a4a64', '#e8ecf4', 3, ['stars', '#a8d8ff'], ['fam:harpies']],
+  ['redcamp', 'Cloak of the red camp', '#5e2a16', '#e85a28', 3, ['glow', '#ff6a2c'], ['fam:orcs']],
+  ['ratcourt', 'Cloak of the rat court', '#4c4836', '#a8c838', 3, ['glow', '#b4e040'], ['fam:vermin']],
+  ['widowsilk', "Cloak of widow's silk", '#cfc8de', '#4c3a66', 3, ['see', .5], ['fam:arachnids']],
+  ['marshlight', 'Marshlight cloak', '#2c4628', '#b8e060', 3, ['stars', '#d0ff78'], ['fam:lizardfolk']],
+  /* very rare: the families that had none */
+  ['wolfhunter', "Wolfhunter's cloak", '#7c828a', '#e6e2d8', 2, null, ['fam:predators']],
+  ['coldpack', 'Cloak of the cold pack', '#56708c', '#c8d8e6', 2, null, ['fam:predators']],
+  ['tawny', 'Tawny hunting cloak', '#a87840', '#5a3818', 2, null, ['fam:predators']],
+  ['thornwood', 'Thornwood cloak', '#3c5030', '#9a6a3a', 2, null, ['fam:predators']],
+  ['silenttrail', 'Cloak of the silent trail', '#52483c', '#a8a088', 2, null, ['fam:predators']],
+  ['scaleback', 'Scaleback cloak', '#4a6a4c', '#c8c078', 2, null, ['fam:predators']],
+  ['stonewright', "Stonewright's cloak", '#8a867c', '#46423c', 2, null, ['fam:constructs']],
+  ['oldbronze', 'Cloak of old bronze', '#7c5c34', '#58a08c', 2, null, ['fam:constructs']],
+  ['cliffwind', 'Cliffwind cloak', '#7e94b4', '#f0e8d4', 2, null, ['fam:harpies']],
+  ['reedwater', 'Reedwater cloak', '#5c7c6c', '#d8d08c', 2, null, ['fam:lizardfolk']],
+  ['ashwalker', "Ashwalker's cloak", '#4e4a4c', '#b0402c', 2, null, ['fam:daemons']],
+  /* very rare: the old watch cloaks, one from the wilds of each region */
+  ['watchquay', 'Old Saltmarsh watch cloak', '#2f5f74', '#e0d6b8', 2, null, ['reg:quay']],
+  ['watchashfen', 'Old Ashfen watch cloak', '#66605a', '#c06a34', 2, null, ['reg:camp']],
+  ['watchmynoc', 'Old Mynoc watch cloak', '#5a4630', '#d09a3c', 2, null, ['reg:mynoc']],
+  ['watchvespar', 'Old Vespar watch cloak', '#2a5c8c', '#e8e0c4', 2, null, ['reg:vespar']],
+  ['watchbracken', 'Old Brackenwold watch cloak', '#2a5a38', '#c8a858', 2, null, ['reg:skara']],
+  ['watchmoonglen', 'Old Moonglen watch cloak', '#4c3a80', '#c8ccdc', 2, null, ['reg:moonglen']],
+  ['watchsouth', 'Old Southwatch watch cloak', '#8a4a2c', '#2c2824', 2, null, ['reg:southwatch']],
+  ['watchcrown', 'Old Crown watch cloak', '#8c1c2c', '#e4c25c', 2, null, ['reg:abeerdoom']]];
 D.HUE = {}; for (const [id, n, hex, g] of D.HUES) D.HUE[id] = { id, n, hex, g };
+for (const [id, n, hex, hem, g, fx] of D.CLOAKS) D.HUE[id] = { id, n, hex, g, hem, fx, on: 'cape' };
 /* a find's id read: { base, hue } for a coloured piece of cloth, else null */
 D.cloth = id => {
   const m = typeof id === 'string' ? id.split('~') : []; if (m.length !== 2 || !D.HUE.hasOwnProperty(m[1]) || !Object.prototype.hasOwnProperty.call(SF.ITEMS, m[0])) return null;
-  return SF.DYE.canDye({ id: m[0] }) ? { base: m[0], hue: D.HUE[m[1]] } : null;
+  const hue = D.HUE[m[1]]; return (hue.on ? hue.on === m[0] : SF.DYE.canDye({ id: m[0] })) ? { base: m[0], hue } : null;
 };
 D.hueOf = it => { const c = it && typeof it.rhue === 'string' ? D.cloth(it.id + '~' + it.rhue) : null; return c ? c.hue : null; };
 /* why a saved item's rare colour cannot be, or null (shared/game-rules-adapter.js checkStoredItem) */
@@ -456,10 +510,11 @@ const makeFind = id => {
   const c = D.cloth(id); if (!c) return make(id);
   return Object.assign(SF.EQ.make(c.base, { origin: 'loot' }), { rhue: c.hue.id, dye: c.hue.hex, nodye: true });
 };
-{ const put = (where, id) => { const [kind, k] = where.split(':'), o = { den: D.DENS, fam: D.FAMILY, reg: D.REGIONS }[kind]; (o[k] = o[k] || []).push(id); if (kind === 'den') D.ANY.push(id); };
+{ const put = (where, id) => { if (where === 'any') return void D.ANY.push(id); const [kind, k] = where.split(':'), o = { den: D.DENS, fam: D.FAMILY, reg: D.REGIONS }[kind]; (o[k] = o[k] || []).push(id); if (kind === 'den' && D.cloth(id).hue.g < 3) D.ANY.push(id); };
+  for (const [id, , , , , , places] of D.CLOAKS) for (const w of places) put(w, 'cape~' + id);
   for (const [hue, pieces, places] of D.CLOTHS) for (const p of pieces) for (const w of places) put(w, p + '~' + hue); }
-/* its name wherever an item is named: "Bone white cloak" */
-{ const plain = SF.itemName; SF.itemName = it => { const h = D.hueOf(it); if (!h) return plain(it); const s = h.n + ' ' + SF.ITEMS[it.id].base; return s[0].toUpperCase() + s.slice(1); }; }
+/* its name wherever an item is named: "Bone white cloak"; a named cloak has its own */
+{ const plain = SF.itemName; SF.itemName = it => { const h = D.hueOf(it); if (!h) return plain(it); if (h.on) return h.n; const s = h.n + ' ' + SF.ITEMS[it.id].base; return s[0].toUpperCase() + s.slice(1); }; }
 /* { dungeon, depth } or { region } for a spot in the world */
 D.place = (x, y) => {
   if (!Number.isFinite(x) || !Number.isFinite(y)) return {};

@@ -4,6 +4,12 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Rare finds: 44 named cloaks, waiting for the roll
+
+- 25 ultra rare and 19 very rare back capes, each with its own name, colour and hem (`SF.RARES.DROPS.CLOAKS`): the Emberlit cloak from Wyrmhold, the Spectral cloak from the undead, an old watch cloak from each region. Ultras smoulder, sparkle or are half see-through. 0 Ludo. **Nothing drops them yet:** the tiered roll is still off.
+- They protect as a plain cape does. Rare-coloured clothes now show their colour in the backpack icon too.
+- The supply gate has no blockers left: no find is over its monthly limit, and every tier has something to give wherever it is rolled. What is still to build before switching on: `docs/design/RARE_DROPS_PLAN.md` §11.
+
 ## vNEXT — Rare finds: clothes in colours no tailor can dye, waiting for the roll
 
 - 14 rare colours on plain clothes, 102 finds (`SF.RARES.DROPS.HUES`, `CLOTHS`): bone white from the undead, gilded from the Gilt Maw, starless from Wyrmhold. 0 Ludo. **Nothing drops them yet:** the tiered roll is still off.

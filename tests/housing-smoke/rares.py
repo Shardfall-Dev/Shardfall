@@ -13,7 +13,7 @@ def check(ok, msg, got=None):
     print(('ok   ' if ok else 'FAIL ') + msg + ('' if ok or got is None else f'  (got {got!r})'))
     if not ok: fails.append(msg)
 KILL = """type => { const S = __SF, P = S.P; const m = S.spawnMon(type, 2, 0); if (!m) return 'no ' + type; S.setRng(() => 0); S.killMon(m, P, null); S.setRng(null);
-  const c = S.ents.filter(e => e.kind === 'corpse' && e.mon === type).pop(); return c ? c.cont.items.map(i => i.id).filter(id => S.SF.RARES.is(id)) : null; }"""
+  const c = S.ents.filter(e => e.kind === 'corpse' && e.mon === type).pop(); return c ? c.cont.items.filter(i => S.SF.RARES.is(i)).map(i => i.rhue ? i.id + '~' + i.rhue : i.id) : null; }"""
 with sync_playwright() as p:
     br = p.chromium.launch(executable_path=chrome, args=['--no-sandbox', '--headless=new'])
     pg = br.new_page(viewport={'width': 1280, 'height': 800}); errs = []
@@ -41,7 +41,7 @@ with sync_playwright() as p:
     off = pg.evaluate("() => __SF.SF.RARES.DROPS.ON"); pg.evaluate("() => { __SF.SF.RARES.DROPS.ON = true; }")
     yours, theirs, wolf = pg.evaluate(KILL, 'bellkeeper'), pg.evaluate(KILL.replace('S.killMon(m, P, null)', 'S.killMon(m, null, null)'), 'bellkeeper'), pg.evaluate(KILL, 'boar')
     pg.evaluate("() => { __SF.SF.RARES.DROPS.ON = false; }")
-    check(off is False and yours == ['rare_drowned_altar'] and theirs == [] and wolf == ['rare_drowned_net'], 'the tiered roll ships off; on, your kill can hold a find of its dungeon or its region, another\'s never', [off, yours, theirs, wolf])
+    check(off is False and yours in (['cape~deepbell'], ['cape~drowned']) and theirs == [] and wolf == ['cape~watchquay'], 'the tiered roll ships off; on, your kill can hold a find of its dungeon or its region, another\'s never', [off, yours, theirs, wolf])
     # a cottage (as tests/housing-smoke/furniture.py) dressed with rares
     spot = pg.evaluate("""() => { const S = __SF, HS = SF_HOUSING, m = S.hoMask(), P = S.P, W = S.GW, H = S.GH, n = S.ents.find(e => e.kind === 'npc' && e.role === 'architect'); if (n) { P.x = n.x + 1; P.y = n.y; }
       const out = []; const w = { W, H, mask: m, houses: [] }; const cx = Math.round(P.x), cy = Math.round(P.y);

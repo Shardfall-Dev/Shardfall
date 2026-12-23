@@ -5149,7 +5149,7 @@ const D = { ON: false, VERSION: '1.0.0',
   CHEST: [[0, 0, 0], [.005, 0, 0], [.02, .002, 0]],                                                                   // by chest tier 0-2
   TMAP: [[0, 0, 0], [.02, 0, 0], [.03, .002, 0], [.05, .005, 0], [.07, .01, 0], [.1, .02, .001]],                      // by map level 1-5
   CAMP: [0, 0, 0],                                                                                                    // a wild camp's find: no chance until the owner sets one
-  /* pools, filled from RARE.LIST and RARE.MORE below: DENS a dungeon's own (its boss and its levels), ANY every dungeon's together but the
+  /* pools, filled from RARE.LIST and RARE.MORE below: DENS a dungeon's own (its boss and its levels), ANY every dungeon's together but their
      ultras (chests, hoards, strong creatures), FAMILY by creature family (population's `f`), REGIONS by region. A family with no pool gives
      one of ANY from diff CH.strongDiff up, as RARE.CH.strong does, and nothing below it. */
   DENS: {}, ANY: [], FAMILY: {}, REGIONS: {}, CAMPS: [],
@@ -5171,7 +5171,7 @@ for (const [id, , , g, where] of RARE.MORE) {
    plain piece with the item props `rhue` (the colour's id), `dye` (its #hex, which every figure, doll and icon already paints) and `nodye`
    (no tub, wash or oath changes it). It protects as the plain piece does, never wears out, and no merchant buys it. The names and
    colours the rare animals share with it are theirs (shared/rarehues.js; tests/server/unit/rarecloth.test.ts compares them). The ultra
-   colours, which need their own light, come with the named cloaks (stage 5).
+   rares of cloth are the named cloaks (CLOAKS).
    HUES: [id, name, #hex, tier]. CLOTHS: [hue, pieces, places]: each piece in that colour is a find of each place, as in RARE.MORE. */
 D.HUES = [
   ['pitch', 'pitch black', '#1b1b20', 1], ['bone', 'bone white', '#ece6d6', 1], ['tide', 'deep tide', '#174652', 1], ['verdigris', 'verdigris', '#4f9c86', 1],
@@ -5186,11 +5186,65 @@ D.CLOTHS = [
   ['silvered', OUTER, ['fam:criminals']], ['silvered', ['shirt', 'tabard'], ['fam:arachnids']], ['bloodmoon', ['cloak', 'robe'], ['fam:tithe']], ['bloodmoon', ['shirt', 'trousers', 'cape'], ['fam:orcs']],
   ['ghostly', ['cloth_gloves', 'cloth_cap'], ['fam:undead']], ['ghostly', ['cloak', 'cape', 'robe'], ['den:bell']], ['ghostly', ['shirt', 'trousers', 'tabard'], ['den:crypt']],
   ['gilded', OUTER, ['den:maw']], ['gilded', ['tabard', 'cloth_cap', 'shirt'], ['den:keep']], ['silvered', ['trousers', 'cloth_cap', 'cloth_gloves'], ['den:deep']], ['starless', OUTER, ['den:wyrm']]];
+/* stage 5: named cloaks. A named cloak is a back cape with a name, a cloth colour and a hem of its own, written cape~id like a coloured piece
+   and kept by the same rules; the ultra rare ones also have an effect (src/cape.js draws hem and effect; on the paper doll it stands still):
+     ['see', how solid] half see-through   ['glow', #hex] a hem that smoulders   ['stars', #hex] sparks that come and go on the cloth
+   [id, name, cloth #hex, hem #hex, tier, effect, places]. 'any' is every strong creature without a family of its own, chests and hoards. No two
+   share a cloth colour, so a figure's cache can go by its dye. */
+D.CLOAKS = [
+  /* ultra rare */
+  ['starfall', 'Starfall cloak', '#161c44', '#aebcf0', 3, ['stars', '#fff4c8'], ['any']],
+  ['lamplighter', 'Cloak of the last lamplighter', '#40301e', '#e0a040', 3, ['glow', '#ffb648'], ['any']],
+  ['snowfall', 'Cloak of falling snow', '#5f7f9e', '#eef6ff', 3, ['stars', '#ffffff'], ['any']],
+  ['farshore', 'Cloak of the far shore', '#3f9a94', '#e6dcb0', 3, ['see', .6], ['any']],
+  ['whitewolf', 'Cloak of the white wolf', '#e4eaf0', '#8fa6bc', 3, ['see', .7], ['fam:predators']],
+  ['nightpelt', 'Nightpelt cloak', '#14151c', '#6fa8e8', 3, ['glow', '#78b8ff'], ['fam:predators']],
+  ['moonrun', 'Cloak of the running moon', '#333a5c', '#d8dce8', 3, ['stars', '#dfe8ff'], ['fam:predators']],
+  ['longwinter', 'Cloak of the long winter', '#a3cdf0', '#ffffff', 3, ['see', .55], ['fam:predators']],
+  ['spectral', 'Spectral cloak', '#a8bcff', '#dfe6ff', 3, ['see', .5], ['fam:undead']],
+  ['forgotten', 'Cloak of the forgotten lord', '#463f5e', '#d8cfa8', 3, ['glow', '#c8f0d0'], ['fam:undead']],
+  ['crimsontithe', 'Cloak of the Crimson Tithe', '#7c0f1e', '#ff4038', 3, ['glow', '#ff3a30'], ['fam:tithe']],
+  ['deepbell', 'Cloak of the deep bell', '#0f3640', '#56c8b4', 3, ['glow', '#58e0cc'], ['den:bell']],
+  ['drowned', 'Cloak of the drowned', '#3a7480', '#a8e0dc', 3, ['see', .55], ['den:bell']],
+  ['hollowmother', 'Cloak of the Hollow Mother', '#2c2044', '#9478dc', 3, ['stars', '#c8a8ff'], ['den:deep']],
+  ['falseking', 'Mantle of the False King', '#6c1c5e', '#e8bc48', 3, ['glow', '#ffd060'], ['den:keep']],
+  ['gildedwyrm', 'Cloak of the Gilded Wyrm', '#b8861e', '#fff0a0', 3, ['stars', '#fff2a8'], ['den:maw']],
+  ['sorrow', 'Shroud of Sorrowstone', '#d2dade', '#7e94a0', 3, ['see', .5], ['den:crypt']],
+  ['emberlit', 'Emberlit cloak', '#2a1614', '#ff7a2a', 3, ['glow', '#ff8a30'], ['den:wyrm', 'fam:daemons']],
+  ['cutpurse', 'Cloak of the cutpurse king', '#20262a', '#d8b040', 3, ['stars', '#ffd860'], ['fam:criminals']],
+  ['wakingstone', 'Cloak of the waking stone', '#6a726e', '#7ce0be', 3, ['glow', '#70f0c8'], ['fam:constructs']],
+  ['stormfeather', 'Stormfeather cloak', '#3a4a64', '#e8ecf4', 3, ['stars', '#a8d8ff'], ['fam:harpies']],
+  ['redcamp', 'Cloak of the red camp', '#5e2a16', '#e85a28', 3, ['glow', '#ff6a2c'], ['fam:orcs']],
+  ['ratcourt', 'Cloak of the rat court', '#4c4836', '#a8c838', 3, ['glow', '#b4e040'], ['fam:vermin']],
+  ['widowsilk', "Cloak of widow's silk", '#cfc8de', '#4c3a66', 3, ['see', .5], ['fam:arachnids']],
+  ['marshlight', 'Marshlight cloak', '#2c4628', '#b8e060', 3, ['stars', '#d0ff78'], ['fam:lizardfolk']],
+  /* very rare: the families that had none */
+  ['wolfhunter', "Wolfhunter's cloak", '#7c828a', '#e6e2d8', 2, null, ['fam:predators']],
+  ['coldpack', 'Cloak of the cold pack', '#56708c', '#c8d8e6', 2, null, ['fam:predators']],
+  ['tawny', 'Tawny hunting cloak', '#a87840', '#5a3818', 2, null, ['fam:predators']],
+  ['thornwood', 'Thornwood cloak', '#3c5030', '#9a6a3a', 2, null, ['fam:predators']],
+  ['silenttrail', 'Cloak of the silent trail', '#52483c', '#a8a088', 2, null, ['fam:predators']],
+  ['scaleback', 'Scaleback cloak', '#4a6a4c', '#c8c078', 2, null, ['fam:predators']],
+  ['stonewright', "Stonewright's cloak", '#8a867c', '#46423c', 2, null, ['fam:constructs']],
+  ['oldbronze', 'Cloak of old bronze', '#7c5c34', '#58a08c', 2, null, ['fam:constructs']],
+  ['cliffwind', 'Cliffwind cloak', '#7e94b4', '#f0e8d4', 2, null, ['fam:harpies']],
+  ['reedwater', 'Reedwater cloak', '#5c7c6c', '#d8d08c', 2, null, ['fam:lizardfolk']],
+  ['ashwalker', "Ashwalker's cloak", '#4e4a4c', '#b0402c', 2, null, ['fam:daemons']],
+  /* very rare: the old watch cloaks, one from the wilds of each region */
+  ['watchquay', 'Old Saltmarsh watch cloak', '#2f5f74', '#e0d6b8', 2, null, ['reg:quay']],
+  ['watchashfen', 'Old Ashfen watch cloak', '#66605a', '#c06a34', 2, null, ['reg:camp']],
+  ['watchmynoc', 'Old Mynoc watch cloak', '#5a4630', '#d09a3c', 2, null, ['reg:mynoc']],
+  ['watchvespar', 'Old Vespar watch cloak', '#2a5c8c', '#e8e0c4', 2, null, ['reg:vespar']],
+  ['watchbracken', 'Old Brackenwold watch cloak', '#2a5a38', '#c8a858', 2, null, ['reg:skara']],
+  ['watchmoonglen', 'Old Moonglen watch cloak', '#4c3a80', '#c8ccdc', 2, null, ['reg:moonglen']],
+  ['watchsouth', 'Old Southwatch watch cloak', '#8a4a2c', '#2c2824', 2, null, ['reg:southwatch']],
+  ['watchcrown', 'Old Crown watch cloak', '#8c1c2c', '#e4c25c', 2, null, ['reg:abeerdoom']]];
 D.HUE = {}; for (const [id, n, hex, g] of D.HUES) D.HUE[id] = { id, n, hex, g };
+for (const [id, n, hex, hem, g, fx] of D.CLOAKS) D.HUE[id] = { id, n, hex, g, hem, fx, on: 'cape' };
 /* a find's id read: { base, hue } for a coloured piece of cloth, else null */
 D.cloth = id => {
   const m = typeof id === 'string' ? id.split('~') : []; if (m.length !== 2 || !D.HUE.hasOwnProperty(m[1]) || !Object.prototype.hasOwnProperty.call(SF.ITEMS, m[0])) return null;
-  return SF.DYE.canDye({ id: m[0] }) ? { base: m[0], hue: D.HUE[m[1]] } : null;
+  const hue = D.HUE[m[1]]; return (hue.on ? hue.on === m[0] : SF.DYE.canDye({ id: m[0] })) ? { base: m[0], hue } : null;
 };
 D.hueOf = it => { const c = it && typeof it.rhue === 'string' ? D.cloth(it.id + '~' + it.rhue) : null; return c ? c.hue : null; };
 /* why a saved item's rare colour cannot be, or null (shared/game-rules-adapter.js checkStoredItem) */
@@ -5199,10 +5253,11 @@ const makeFind = id => {
   const c = D.cloth(id); if (!c) return make(id);
   return Object.assign(SF.EQ.make(c.base, { origin: 'loot' }), { rhue: c.hue.id, dye: c.hue.hex, nodye: true });
 };
-{ const put = (where, id) => { const [kind, k] = where.split(':'), o = { den: D.DENS, fam: D.FAMILY, reg: D.REGIONS }[kind]; (o[k] = o[k] || []).push(id); if (kind === 'den') D.ANY.push(id); };
+{ const put = (where, id) => { if (where === 'any') return void D.ANY.push(id); const [kind, k] = where.split(':'), o = { den: D.DENS, fam: D.FAMILY, reg: D.REGIONS }[kind]; (o[k] = o[k] || []).push(id); if (kind === 'den' && D.cloth(id).hue.g < 3) D.ANY.push(id); };
+  for (const [id, , , , , , places] of D.CLOAKS) for (const w of places) put(w, 'cape~' + id);
   for (const [hue, pieces, places] of D.CLOTHS) for (const p of pieces) for (const w of places) put(w, p + '~' + hue); }
-/* its name wherever an item is named: "Bone white cloak" */
-{ const plain = SF.itemName; SF.itemName = it => { const h = D.hueOf(it); if (!h) return plain(it); const s = h.n + ' ' + SF.ITEMS[it.id].base; return s[0].toUpperCase() + s.slice(1); }; }
+/* its name wherever an item is named: "Bone white cloak"; a named cloak has its own */
+{ const plain = SF.itemName; SF.itemName = it => { const h = D.hueOf(it); if (!h) return plain(it); if (h.on) return h.n; const s = h.n + ' ' + SF.ITEMS[it.id].base; return s[0].toUpperCase() + s.slice(1); }; }
 /* { dungeon, depth } or { region } for a spot in the world */
 D.place = (x, y) => {
   if (!Number.isFinite(x) || !Number.isFinite(y)) return {};
@@ -23285,7 +23340,7 @@ function drawPlayer3D(g, e, x, y, still) {
   else { const im = h3Sheet(body, job, clip, P.ghost); if (!im) return false; const st = tn && /^outfit_(common|work)$/.test(job) ? n3Strip({ key: 'pl' + body + job + tn.s + tn.t, body, shirt: tn.s, trous: tn.t, force: true }, clip, e.sect || 0, im) : null; if (st) g.drawImage(st, fr * C, 0, C, B.h, X, Y, C, B.h); else g.drawImage(im, fr * C, row, C, B.h, X, Y, C, B.h); }   // else the whole outfit (ghosts, sets not split yet)
   const q = P.equip || {}, hj = P.ghost ? null : n3HelmJob(q.head && q.head.id), nj = P.ghost ? null : n3NeckJob(q.neck && q.neck.id), bj = P.ghost ? null : n3BeltJob(q.belt && q.belt.id), sj = P.ghost || (q.weapon && EQ.twoHanded(q.weapon)) ? null : n3ShieldJob(q.shield && q.shield.id);
   const over = (j, it) => matOver(g, body, j, clip, fr, e.sect || 0, it, X, Y, true);   // v0.88: shield, weapon, helmet overlays (src/npc3d.js), each in its material (src/mattint.js)
-  if (!P.ghost && q.cloak) capeOver(g, body, capeJob(q.cloak.id), clip, fr, e.sect || 0, q.cloak, P.look, X, Y);   // the back cape: over the figure, under the neck, belt, hair, shield, weapon and helmet
+  if (!P.ghost && q.cloak) capeOver(g, body, capeJob(q.cloak.id), clip, fr, e.sect || 0, q.cloak, P.look, X, Y, !!(still || e.clipAt));   // the back cape: over the figure, under the neck, belt, hair, shield, weapon and helmet
   over(nj, q.neck); over(bj, q.belt); h3Hair(g, body, clip, fr, e.sect || 0, beardOv, L0.facialHairColor, X, Y); h3Hair(g, body, clip, fr, e.sect || 0, hairOv, L0.hairColor, X, Y); over(sj, q.shield); over(wj, q.weapon); over(hj, q.head);   // neck and belt first: the helmet, weapon and shield sit over them
   return true;
 }
@@ -28121,7 +28176,7 @@ bagIcon = function (it, size) {
   const d = SF.ITEMS[it.id]; if (!d) return baseBagIcon(it, size);
   const r = BAG_ICONS.rect[it.id] || (d.icon && BAG_ICONS.rect[d.icon]);
   // GM-003 / GM-006: the painted tile itself takes the material's colour (src/mattint.js), for armour and weapons alike; no badge needed
-  const tu = r && typeof matIconUrl === 'function' ? matIconUrl(r, matTintSpec(it)) : null;
+  const tu = r && typeof matIconUrl === 'function' ? it.rhue ? rareIconUrl(r, it) : matIconUrl(r, matTintSpec(it)) : null;
   if (tu) return `<i class="bagico gearico" aria-hidden="true" data-icon="${esc(it.id)}" data-mat="${esc(SF.matOf(it) || '')}" style="width:${size}px;height:${size}px;background-image:url(${tu});background-size:contain;background-position:center"></i>`;
   if (!d.fam) return baseBagIcon(it, size);
   const m = SF.matOf(it), col = EQ.matColor(d.fixedMat || m), chip = '';   // no corner badge (Asmax 2026-12-02): the art or the silhouette itself is in the material's colour
@@ -29589,31 +29644,66 @@ const CAPE = { strips: new Map(), px: 0, MAXPX: 8e6 };
 const capeJob = id => { const m = id && typeof HERO3D !== 'undefined' && HERO3D.capes && HERO3D.capes[id]; return m ? 'cape_' + m : null; };
 const capeHex = (it, look) => { const d = it && typeof it.dye === 'string' && /^#[0-9a-f]{6}$/i.test(it.dye) ? it.dye : null; return d || (SF.GEAR && SF.GEAR.cloakHex ? SF.GEAR.cloakHex(look) : '#2f6766'); };
 /* recolour an RGBA buffer in place: each pixel's brightness against the sheet's mean, times the dye (soft shoulder on the highlights) */
-function capeTintPixels(a, hex) {
-  const col = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)); let t = 0, n = 0;
+function capeTintPixels(a, hex, hem, mask) {   // mask: the pixels that take the hem's colour (capeHem)
+  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), cloth = rgb(hex), edge = hem && mask ? rgb(hem) : null; let t = 0, n = 0;
   for (let i = 0; i < a.length; i += 4) if (a[i + 3] > 128) { const l = .299 * a[i] + .587 * a[i + 1] + .114 * a[i + 2]; if (l > 40) { t += l; n++; } }
   const ref = n ? t / n : 150;
   for (let i = 0; i < a.length; i += 4) {
     if (!a[i + 3]) continue; let k = (.299 * a[i] + .587 * a[i + 1] + .114 * a[i + 2]) / ref; if (k > 1) k = 1 + (k - 1) * .6;
-    for (let q = 0; q < 3; q++) { const v = col[q] * k; a[i + q] = v > 255 ? 255 : v; }
+    const col = edge && mask[i >> 2] ? edge : cloth; for (let q = 0; q < 3; q++) { const v = col[q] * k; a[i + q] = v > 255 ? 255 : v; }
   }
   return a;
 }
-function capeStrip(key, im, dir, hex, H) {
-  const k = key + '/' + dir + '/' + hex; let s = CAPE.strips.get(k); if (s) { CAPE.strips.delete(k); CAPE.strips.set(k, s); return s; }
+/* named cloaks (SF.RARES.DROPS.CLOAKS): the hem is the cloth's lowest `px` pixels in every column; the sparks are cloth pixels picked by
+   their place in the frame, in two sets that take turns. part: 'hem', 0 or 1. */
+const capeRare = it => (it && it.rhue ? SF.RARES.DROPS.hueOf(it) : null);
+function capeHem(a, w, h, px) {
+  const m = new Uint8Array(w * h);
+  for (let x = 0; x < w; x++) { let y = h - 1; while (y >= 0 && a[(y * w + x) * 4 + 3] <= 128) y--; for (let n = 0; n < px && y >= 0 && a[(y * w + x) * 4 + 3] > 128; n++, y--) m[y * w + x] = 1; }
+  return m;
+}
+const capeSpark = (x, y, part) => { const n = ((x * 73856093) ^ (y * 19349663)) >>> 0; return n % 29 === 0 && ((n / 29) & 1) === part; };
+function capeFxStrip(key, im, dir, hex, H, C, part) { return capeKeep(key + '/' + dir + '/' + hex + '/' + part, im, dir, H, (a, w) => {
+  const hem = part === 'hem' ? capeHem(a, w, H, 2) : null, col = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  for (let i = 0, p = 0; i < a.length; i += 4, p++) { const on = a[i + 3] > 128 && (hem ? hem[p] : capeSpark((p % w) % C, p / w | 0, part)); a[i + 3] = on ? 255 : 0; if (on) for (let q = 0; q < 3; q++) a[i + q] = col[q]; }
+}); }
+function capeStrip(key, im, dir, hex, H, hem) { return capeKeep(key + '/' + dir + '/' + hex + (hem || ''), im, dir, H, (a, w) => capeTintPixels(a, hex, hem, hem && capeHem(a, w, H, 4))); }
+/* one direction's row of a sheet, painted once and kept, the longest unused going first */
+function capeKeep(k, im, dir, H, paint) {
+  let s = CAPE.strips.get(k); if (s) { CAPE.strips.delete(k); CAPE.strips.set(k, s); return s; }
   const w = im.width; s = document.createElement('canvas'); s.width = w; s.height = H; const g = s.getContext('2d');
   g.drawImage(im, 0, dir * H, w, H, 0, 0, w, H);
-  try { const d = g.getImageData(0, 0, w, H); capeTintPixels(d.data, hex); g.putImageData(d, 0, 0); } catch (_) { return null; }   // a tainted canvas (file://): the grey sheet
+  try { const d = g.getImageData(0, 0, w, H); paint(d.data, w); g.putImageData(d, 0, 0); } catch (_) { return null; }   // a tainted canvas (file://): the grey sheet
   CAPE.strips.set(k, s); CAPE.px += w * H;
   while (CAPE.px > CAPE.MAXPX && CAPE.strips.size > 1) { const [k0, s0] = CAPE.strips.entries().next().value; CAPE.strips.delete(k0); CAPE.px -= s0.width * s0.height; }
   return s;
 }
 /* one frame of the cape in its colour, drawn at X, Y (the figure's top-left); nothing while its sheet is still loading */
-function capeOver(g, body, job, clip, f, dir, it, look, X, Y) {
+function capeOver(g, body, job, clip, f, dir, it, look, X, Y, still) {   // still: a figure kept as a picture (other people): its effect does not move
   const s = job && h3Sheet(body, job, clip, false); if (!s) return false;
-  const B = h3Box(clip), C = B.w, H = B.h, st = capeStrip(body + '/' + job + '/' + clip, s, dir, capeHex(it, look), H);
+  const B = h3Box(clip), C = B.w, H = B.h, R = capeRare(it), fx = R && R.fx, key = body + '/' + job + '/' + clip, st = capeStrip(key, s, dir, capeHex(it, look), H, R && R.hem), a0 = g.globalAlpha;
+  if (fx && fx[0] === 'see') g.globalAlpha = a0 * fx[1];
   if (st) g.drawImage(st, f * C, 0, C, H, X, Y, C, H); else g.drawImage(s, f * C, dir * H, C, H, X, Y, C, H);
+  g.globalAlpha = a0;
+  const put = (part, al, dx, dy) => { const o = al > .02 && capeFxStrip(key, s, dir, fx[1], H, C, part); if (o) { g.globalAlpha = a0 * al; g.drawImage(o, f * C, 0, C, H, X + dx, Y + dy, C, H); } };
+  if (fx && fx[0] === 'glow') { const b = still ? .75 : .7 + .2 * Math.sin(GT * 2.3) + .1 * Math.sin(GT * 7.1); put('hem', b, 0, 0); for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) put('hem', b * .3, dx, dy); }
+  if (fx && fx[0] === 'stars') for (const part of [0, 1]) put(part, still ? .8 : Math.max(0, Math.sin(GT * 1.7 + part * Math.PI)), 0, 0);
+  g.globalAlpha = a0;
   return true;
+}
+/* a rare-coloured piece's backpack icon in its colours, once the atlas is there (src/mattint.js) */
+function rareIconUrl(r, it) {
+  const R = capeRare(it); if (!R || !r) return null; const key = 'rare|' + r.join(',') + '|' + R.id; let u = MT.icons.get(key); if (u) return u;
+  if (!MT.atlas) { mtLoadAtlas(); return null; }
+  const c = document.createElement('canvas'); c.width = r[2]; c.height = r[3]; const g = c.getContext('2d'); g.drawImage(MT.atlas, r[0], r[1], r[2], r[3], 0, 0, r[2], r[3]);
+  try { const d = g.getImageData(0, 0, r[2], r[3]), a = d.data; capeTintPixels(a, R.hex, R.hem, R.hem && capeHem(a, r[2], r[3], 6)); capeShow(a, r[2], R, 2); g.putImageData(d, 0, 0); u = c.toDataURL(); } catch (_) { return null; }
+  if (MT.icons.size > 400) MT.icons.delete(MT.icons.keys().next().value); MT.icons.set(key, u); return u;
+}
+/* an effect as a still picture, for icons and the paper doll; size: the side of one spark */
+function capeShow(a, w, R, size) {
+  const fx = R.fx; if (!fx || fx[0] === 'glow') return;
+  const col = fx[0] === 'stars' ? [1, 3, 5].map(i => parseInt(fx[1].slice(i, i + 2), 16)) : null;
+  for (let i = 0, p = 0; i < a.length; i += 4, p++) { if (!a[i + 3]) continue; if (!col) a[i + 3] *= fx[1]; else { const x = (p % w) / size | 0, y = (p / w | 0) / size | 0; if (capeSpark(x, y, 0) || capeSpark(x, y, 1)) for (let q = 0; q < 3; q++) a[i + q] = col[q]; } }
 }
 globalThis.__CAPE = { CAPE, job: capeJob, hex: capeHex, tint: capeTintPixels };
 
@@ -34976,7 +35066,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.328","protocol":8,"rules":"0b6b9222f03f84f6a2ba5aacd3fc42a9bd6728dd2c6aed00cdf1e27c18a98c6a"};
+const SF_RELEASE = {"build":"0.328","protocol":8,"rules":"7eeede0c1d4a9e3132adfbe46160f184793e191871826b4d0b467e845e06b972"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -40709,9 +40799,10 @@ function pd2LayerCanvas(L, k, it) {
     const d = g.getImageData(0, 0, L.w, L.h), a = d.data;
     if (spec) matTintPixels(a, spec);
     if (dye) {   // keep the painted shading: each pixel's brightness against the layer's mean, times the dye
-      const col = [1, 3, 5].map(i => parseInt(dye.slice(i, i + 2), 16)), lum = i => .299 * a[i] + .587 * a[i + 1] + .114 * a[i + 2], on = p => L.cloth ? L.cloth[p] : !spec;
+      const col = [1, 3, 5].map(i => parseInt(dye.slice(i, i + 2), 16)), lum = i => .299 * a[i] + .587 * a[i + 1] + .114 * a[i + 2], on = p => L.cloth ? L.cloth[p] : !spec, R = capeRare(it), hem = R && R.hem ? capeHem(a, L.w, L.h, 13) : null, edge = hem && [1, 3, 5].map(i => parseInt(R.hem.slice(i, i + 2), 16));   // a named cloak's hem and effect (src/cape.js)
       let t = 0, n = 0; for (let i = 0, p = 0; i < a.length; i += 4, p++) if (a[i + 3] > 128 && on(p)) { t += lum(i); n++; }
-      const ref = n ? t / n : 160; for (let i = 0, p = 0; i < a.length; i += 4, p++) if (a[i + 3] && on(p)) { const l = lum(i) / ref; for (let q = 0; q < 3; q++) a[i + q] = Math.min(255, col[q] * l); }
+      const ref = n ? t / n : 160; for (let i = 0, p = 0; i < a.length; i += 4, p++) if (a[i + 3] && on(p)) { const l = lum(i) / ref; const C = hem && hem[p] ? edge : col; for (let q = 0; q < 3; q++) a[i + q] = Math.min(255, C[q] * l); }
+      if (R) capeShow(a, L.w, R, 5);
     }
     g.putImageData(d, 0, 0);
   } catch (_) { return L.im; }

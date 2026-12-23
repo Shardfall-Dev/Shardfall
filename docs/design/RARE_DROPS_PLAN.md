@@ -320,7 +320,7 @@ Still open (need Asmax):
   ubrań na PC, 7) nowe grafiki ozdób, 8) księga kolekcji, wiki, narzędzia GM. Etapy 1–5 bez kredytów Ludo.
 - **Decyzje wzięte domyślnie** i **pytania otwarte**: sekcja 9.
 
-## 11. Stages 1, 2 and 3 as built (switched off)
+## 11. Stages 1, 2, 3 and 5 as built (switched off)
 
 `SF.RARES.DROPS` in `src/furniture.js`, one table for the game and the server. `ON` is false: every kill, chest and hoard still rolls
 `SF.RARES.CH`, with the same dice in the same order (`tests/server/unit/raredrops.test.ts`).
@@ -336,6 +336,11 @@ Still open (need Asmax):
 - **The cloth colours (stage 2).** `DROPS.HUES`: 14 colours no dye tub holds, nine rare and five very rare. `DROPS.CLOTHS` puts them on plain
   clothes, 102 finds in all, each from one or two kinds of place. A find `cloak~bone` is an ordinary cloak with the props `rhue`, `dye` and
   `nodye`: the plain piece's protection, no wear, and no tub, wash, oath or merchant takes it. A stored row with a made-up colour is refused.
+- **Named cloaks (stage 5).** `DROPS.CLOAKS`: 44 back capes with a name, a cloth colour and a hem of their own, 25 ultra rare and 19 very
+  rare. An ultra also has an effect: a smouldering hem, sparks, or cloth you can see through (`src/cape.js`). On other people, the paper doll
+  and the icon it stands still. A find is `cape~id`, kept by the same rules as the coloured cloths. Every ultra has one source, but the emberlit
+  cloak (Wyrmhold and daemons) and the four of chests, hoards and strong creatures. Each region has an old watch cloak. Hoods and robes are
+  not made: their sheets hold the whole body, so a hem or see-through cloth would take the wearer with it.
 - **Changing it.** `BANDS`, `BOSS`, `DEPTH`, `REGION`, `CHEST`, `TMAP` and `CAMP` hold the chances; a row of `MORE` holds a find's tier and
   place. Then run `node tools/economy/rares_supply.js`.
 
@@ -352,9 +357,9 @@ or anything with a stat, recipe or price. Its other limits are listed as blocker
 |---|---|
 | One player's fighting | rare per 2.9 h, very rare per 35 h, ultra per 714 h, as planned |
 | Plain rares | every one under its limit of 400 a month |
-| Very rares | every one under its limit of 60 a month; the most common comes 49 times |
-| Very rare rolls with nothing to give | 410 of 1,807 a month; they give a plain rare |
-| Ultras | the wyrm eggs about 4 a month; 74 of 78 ultra rolls have no ultra to give yet |
+| Very rares | every one under its limit of 60 a month; the most common comes under 50 times |
+| Ultras | 0.5 to 4.3 a month each, under the limit of 5 |
+| Rolls with nothing of their tier to give | none |
 | Hearthwake's live roll, for comparison | about 730 winter rares a day at the plan's 115,200 kills a day |
 
 The realm's size, kills and chest counts are guesses (`REALM` in the tool). The limits of 400 and 60 a month for rare and very rare are
@@ -362,7 +367,7 @@ twice §3.3's estimates; only the ultra's 5 comes from the plan.
 
 ### Before it can be switched on
 
-1. More ultras (the named cloaks and the three ultra colours of stage 5) and a few very rares, so the gate has no blockers.
+1. Nothing in the tables: the gate has no blockers since stage 5.
 2. The spawner's dry time in the callers (`DROPS.dried`, `DROPS.dryOf`). Until then no spawner dries.
 3. The tier's colour in the tooltip, the "found by" line, the `rare.drop` journal row, the wiki page.
 4. A camp's chance and pool, budgeted in the gate.
@@ -370,7 +375,7 @@ twice §3.3's estimates; only the ultra's 5 comes from the plan.
 
 ### Asmax decides
 
-- **When it goes on.** Recommended: once the gate has no blockers.
+- **When it goes on.** Recommended: once 2 and 3 above are built.
 - **Boss ultras** at 0.1 %, taken for now.
 - **Hearthwake's 0.8 %.** It is live and generous beside everything here. Left as it is this winter; recommended lower for the next.
 - **Camps.** What chance a wild camp's find gets. It is 0 until then.

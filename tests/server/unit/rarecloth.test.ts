@@ -49,3 +49,16 @@ test('a made-up colour is never taken for one, from an offer or from a saved row
   assert.equal(api.checkStoredItem(row(it, { rhue: 'pink' })), 'bad rare colour'); assert.equal(api.checkStoredItem(row(it, { dye: '#ffffff' })), 'bad rare colour');
   assert.equal(api.checkStoredItem(row(it, { nodye: false })), 'bad rare colour'); assert.equal(api.checkStoredItem({ item_def: 'dagger', qty: 1, container: 'pack', slot: null, props: { rhue: 'bone' } } as any), 'bad rare colour');
 });
+
+test('named cloaks: capes only, a name, colour and hem of their own; every ultra has an effect; none more than a plain cape', () => {
+  const hex = /^#[0-9a-f]{6}$/, all = [...D.HUES.map((h: any) => h[2]), ...Object.values(SF.DYE.HUE).map((h: any) => h.hex)];
+  for (const [id, n, c, hem, g, fx, places] of D.CLOAKS) {
+    const f = 'cape~' + id, it = take(f); assert.match(c, hex); assert.match(hem, hex); assert.ok(!all.includes(c), id + ': colour taken'); all.push(c);
+    assert.equal(SF.itemName(it), n); assert.deepEqual([it.id, it.dye, it.nodye, D.grade(it), g === 3], ['cape', c, true, g, !!fx], id);
+    if (fx) assert.ok(fx[0] === 'see' ? fx[1] > .3 && fx[1] < 1 : ['glow', 'stars'].includes(fx[0]) && hex.test(fx[1]), id);
+    assert.equal(SF.EQ.baseRegionAR(it), SF.EQ.baseRegionAR(SF.EQ.make('cape', {}))); assert.equal(api.checkStoredItem(row(it)), null);
+    assert.equal(take('cloak~' + id), null, 'no other piece takes its name'); assert.equal(take('shirt~' + id), null);
+    for (const w of places) { const [k, v] = w.split(':'), pool = w === 'any' ? D.ANY : ({ den: D.DENS, fam: D.FAMILY, reg: D.REGIONS } as any)[k][v]; assert.ok(pool.includes(f), id + ' ' + w); }
+  }
+  assert.equal(new Set(D.CLOAKS.map((c: any) => c[1])).size, D.CLOAKS.length, 'names are their own');
+});
