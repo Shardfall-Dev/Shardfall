@@ -225,6 +225,8 @@ body.online:not(.online-fight) #b-atk, body.online #b-menu { display: none !impo
 body.online:not(.online-items) .slot, body.online:not(.online-items) #b-page, body.online:not(.online-items) #b-int, body.online:not(.online-items) #b-cancel { display: none !important; }
 #owbar{position:fixed;left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:10px;padding:6px 10px 6px 12px;border:1px solid var(--brass);border-radius:8px;
   background:linear-gradient(rgba(58,40,24,.94),rgba(23,13,7,.94));color:#f3e6c8;font:13px var(--px);box-shadow:0 4px 14px rgba(0,0,0,.5);white-space:nowrap}
+#tgtcast{bottom:calc(112px + env(safe-area-inset-bottom,0px))}
+@media (max-width:620px) and (orientation:portrait){#tgtcast{bottom:calc(140px + env(safe-area-inset-bottom,0px) + var(--pb,0px) + var(--abh,99px))}}   /* upright, the strip lay over the action bar's slots */
 body.online #tgt,body.online #ghost{top:calc(env(safe-area-inset-top) + 56px)}   /* below the online bar */
 body.online #panel{top:calc(50% + 26px);max-height:min(88vh,calc(100vh - 76px))}   /* panels (backpack, loot) clear the online bar */
 #owbar .owghost{padding:1px 6px;border-radius:4px;background:#3a4a5a;color:#dfefff;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
@@ -235,7 +237,7 @@ body:has(#mapScr:not([hidden])) #owbar{display:none}   /* the online bar lay ove
 #owend h2,#owline h2{margin:0 0 8px;font:700 22px var(--gothic);color:#4a2e12}
 @media (max-height:500px) and (min-width:621px){#owbar{left:calc(50% + 40px);gap:4px;font-size:11px;padding:3px 5px 3px 7px;max-width:calc(100vw - 330px)}#owbar .owalpha{display:none}#owbar .ccb.sm{padding:3px 6px;font-size:11px;min-height:0}}   /* landscape phones: clear the status panel (left) and the minimap (right) - playtest 2026-12-11 */
 @media (min-width:621px) and (max-width:900px) and (orientation:portrait){#owbar{top:max(136px,calc(env(safe-area-inset-top) + 136px))}body.online #tgt,body.online #ghost{top:calc(env(safe-area-inset-top) + 184px)}}   /* QA-434 W4: on a tablet held upright the bar was as wide as the screen and covered the player frame; it sits under it */
-@media (max-width:620px){#owbar{top:auto;bottom:max(14px,env(safe-area-inset-bottom));left:auto;right:10px;transform:none;gap:6px;font-size:12px;padding:4px 6px 4px 8px}#owbar .owalpha{display:none}}
+@media (max-width:620px) and (orientation:portrait){#owbar{top:auto;bottom:max(14px,env(safe-area-inset-bottom));left:auto;right:10px;transform:none;gap:6px;font-size:12px;padding:4px 6px 4px 8px}#owbar .owalpha{display:none}}
 /* a phone held upright (2026-12-23): the online bar was wider than the screen and lay over the action bar, which itself ran off the left edge.
    Bottom to top now: the online bar as a strip of buttons, the action bar across the width, then Attack and Say. */
 @media (max-width:620px) and (orientation:portrait){body{--pb:0px}body.online{--pb:50px}
@@ -247,6 +249,12 @@ body.portrait:not(.padon) #b-say{bottom:calc(env(safe-area-inset-bottom) + 40px 
 body.portrait:not(.padon):has(#abar.two) #qb{bottom:calc(env(safe-area-inset-bottom) + 34px + var(--pb) + var(--abh,99px))}
 body.portrait:not(.padon):has(#abar.two) #log{bottom:calc(env(safe-area-inset-bottom) + 100px + var(--pb) + var(--abh,99px));width:calc(100vw - 220px);max-height:190px}}
 @media (pointer:coarse){#owbar .ccb.sm{min-height:40px;min-width:40px}}   /* QA-434 W3: the online bar's buttons were 19 px tall on a landscape phone */
+/* a phone held sideways (2026-12-23 phone test): the bar is narrower than its words on a small phone, and with the ghost's buttons on any phone.
+   The buttons keep their size, the words give way (never "Reconnecting"), and what still does not fit scrolls. */
+@media (max-height:500px) and (orientation:landscape) and (max-width:620px){#owbar{left:calc(50% + 54px);max-width:calc(100vw - 290px);flex-wrap:wrap;justify-content:center;font-size:11px;gap:4px;padding:3px 5px}#owbar .owalpha{display:none}#owbar>.ondot.connected~b,#owbar>.ondot.connected~span:not(.owghost){display:none}#owbar .ccb.sm{padding:3px 6px;font-size:11px}}   /* the smallest phones sideways: two short rows between the status panel and the minimap, not a strip over the action bar */
+@media (max-height:500px) and (min-width:621px){#owbar .ccb.sm{flex:none}#owbar>b,#owbar>span{white-space:nowrap;flex:none}#owbar{overflow-x:auto}
+#owbar:has(.owghost)>.ondot.connected~b,#owbar:has(.owghost)>.ondot.connected~span:not(.owghost){display:none}}
+@media (max-height:500px) and (min-width:621px) and (max-width:760px){#owbar>.ondot.connected~b,#owbar>.ondot.connected~span:not(.owghost){display:none}}
 /* MP-08h-02: placing a house (src/housing-ui.js), carved wood like the online bar */
 #hsbar{position:fixed;left:50%;bottom:max(96px,calc(env(safe-area-inset-bottom) + 96px));transform:translateX(-50%);z-index:41;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--brass);border-radius:8px;
   background:linear-gradient(rgba(58,40,24,.95),rgba(23,13,7,.95));color:#f3e6c8;font:13px var(--px);box-shadow:0 4px 14px rgba(0,0,0,.5);max-width:calc(100vw - 20px)}
@@ -485,7 +493,7 @@ body.hh #me,body.hh #obj,body.hh #log,body.hh #act,body.hh #topr,body.hh #tgt,bo
 #panel .ph,#eqwin .eqh,#menuScr .mh{display:flex;align-items:center;gap:4px;min-height:40px;padding:0 0 0 12px;background:linear-gradient(#3e2d1f,#2a1d13);border-bottom:1px solid #6f5631;border-radius:6px 6px 0 0;box-shadow:inset 0 1px 0 rgba(255,225,160,.12);cursor:move;touch-action:none;user-select:none;-webkit-user-select:none;flex:none}
 #menuScr .mh{cursor:default}
 #panel .ph b,#eqwin .eqh b,#menuScr .mh b{font:600 15px/1.15 var(--wserif);color:#ecd6a0;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 0 #000;margin-right:auto}
-#eqwin .eqh b{margin-right:0;flex:0 1 auto}
+#eqwin .eqh b{margin-right:0;flex:0 1 auto}#eqwin .eqh{padding-top:4px;padding-bottom:4px}   /* a two-line title pushed the name into the frame */
 #eqwin .eqh .eqname{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;justify-content:center;line-height:1.2}#eqwin .eqh .note{flex:0 1 auto;white-space:nowrap;min-width:0;text-align:left;font:12px var(--wsans);color:#b9a783;overflow:hidden;text-overflow:ellipsis}
 #panel .x,#eqwin .x,#menuScr .x,#ipop .ipx{width:40px;height:40px;min-width:40px;min-height:40px;flex:none;font-size:23px;line-height:1;color:#dcc79c;border-radius:5px;background:none;border:0;cursor:pointer}
 #panel .x:hover,#eqwin .x:hover,#menuScr .x:hover,#ipop .ipx:hover{background:rgba(255,220,150,.1);color:#fff0cc}
@@ -701,6 +709,7 @@ body.hh #me,body.hh #obj,body.hh #log,body.hh #act,body.hh #topr,body.hh #tgt,bo
 #me,#tgt,#ghost,.mm,#obj,#shipbar{background:linear-gradient(rgba(30,18,8,.5),rgba(12,7,3,.68)),url(data:image/webp;base64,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);background-size:auto,128px;border:1px solid #120b05;border-radius:5px;box-shadow:0 0 0 1px #8c6b33,0 0 0 3px #1e1209,0 0 0 4px rgba(176,141,74,.45),0 4px 12px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,225,160,.18),inset 0 0 14px rgba(0,0,0,.45)}
 #me{margin:4px}.mm{margin:4px}
 #pname{font:700 15px var(--wserif,Georgia,serif);color:#f0d8a0;letter-spacing:.03em;text-shadow:0 1px 2px #000}#zone{color:#b9a783;font:500 12px var(--wsans)}
+#pname.long{font-size:12.5px;letter-spacing:0}   /* a long name with its standing was cut off on phones */
 .bar{background:linear-gradient(#050302,#160e07);border:1px solid #0a0603;border-radius:2px;box-shadow:0 0 0 1px #6b5230,inset 0 1px 3px rgba(0,0,0,.9)}
 .bar i{box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -3px 4px rgba(0,0,0,.28)}
 .bar span{color:#fff6dc;font-family:var(--wsans);font-weight:700}
@@ -11097,6 +11106,8 @@ const GEAR_ART = {"version":"1.0.0","status":"static generated art and automatic
    effects, fields, runes, summons, the spellbook panel and the hotbar signs. Brief: docs/magery/Magery_Brief.txt.
    Runs inside the game block: everything here is called at run time, after src/game.js has defined its state. */
 const MG = SF.MAGERY;
+/* a touch screen has no Esc: the Cancel button lets a held spell go */
+const mgLetGo = () => matchMedia('(pointer:coarse)').matches ? 'Cancel lets it go' : 'Esc lets it go';
 const TIMERS = []; function at(d, fn) { TIMERS.push({ t: GT + d, fn }); }
 const FIELDS = [], GATES = [], RESOLVED = new Set();
 let CASTID = 0;
@@ -11213,7 +11224,7 @@ function armHeld() {
   if (['ground', 'anchor', 'adjacent', 'container', 'object', 'field'].includes(sp.tgt)) AIM = { kind: 'spell', r: sp.radius || (sp.segments ? .5 : .6), range: sp.range || SF.SPELL_RANGE, fn: pt => releaseHeld(pt) };
   if (sp.tgt === 'rune') openPanel('mrunes');
   if (sp.id === 'magery.56') openPanel('mform');
-  log(`${sp.n} is held for ${MG.HOLD} s. Tap ${TGT_TEXT[sp.tgt] || 'a target'} to release; Esc lets it go.`, '#ffe08a');
+  log(`${sp.n} is held for ${MG.HOLD} s. Tap ${TGT_TEXT[sp.tgt] || 'a target'} to release; ${mgLetGo()}.`, '#ffe08a');
 }
 // the dedicated Cancel-cast button (and Esc): during prep it is an interruption (half mana, reagents back);
 // a held spell is let go unused — its charge was spent at a successful prep — with the normal recovery
@@ -11687,7 +11698,7 @@ const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
 let MDET = null;
 function spellbookPanel() {
   const M = mval(), known = knownSpells(), hasBook = SF.count(P.pack, 'spellbook') > 0; const c = +(PTAB || 1) || 1;
-  let h = `<div class="note">Magery ${f1(P.skills.magery.v)} · Evaluating Intelligence ${f1(P.skills.evaluatingintelligence.v)} · ${hasBook ? known.size + ' / 64 spells in your book' : '<b class="warn">no spellbook in your pack</b>'}. Tap a slot to prepare, then tap a target to release (held ${MG.HOLD} s; you can keep fighting while it is held, Esc or the held button lets it go). Drag a sign to the bar, or long-press it.</div>`;
+  let h = `<div class="note">Magery ${f1(P.skills.magery.v)} · Evaluating Intelligence ${f1(P.skills.evaluatingintelligence.v)} · ${hasBook ? known.size + ' / 64 spells in your book' : '<b class="warn">no spellbook in your pack</b>'}. Tap a slot to prepare, then tap a target to release (held ${MG.HOLD} s; you can keep fighting while it is held, ${matchMedia('(pointer:coarse)').matches ? 'the Cancel button lets it go' : 'Esc or the held button lets it go'}). Drag a sign to the bar, or long-press it.</div>`;
   h += `<div class="chips">${[1, 2, 3, 4, 5, 6, 7, 8].map(i => btn('mtab', ROMAN[i], { c: i }, i === c ? 'ac' : '')).join('')}</div>`;
   for (const sp of MG.SPELLS.filter(s => s.circle === c)) {
     const k = known.has(sp.id), sc = SF.count(P.pack, sp.scroll), ch = MG.bookChance(sp, M), rg = sp.regs.map(r => `${SF.ITEMS[r].n}${SF.count(P.pack, r) ? '' : ' ✗'}`).join(', ');
@@ -24128,7 +24139,7 @@ document.addEventListener('input', e => { const t = e.target; if (!t || !t.datas
 function bar(id, v, m, lbl) { const el = $(id); el.querySelector('i').style.width = cl(v / m * 100, 0, 100) + '%'; el.querySelector('span').textContent = lbl + ' ' + Math.floor(v) + '/' + m; }
 function refreshHud() {
   if (!P) return; eqTick(); bar('#hp', P.hp, SF.maxHp(P), 'HP'); bar('#sp', P.stam, SF.maxStam(P), 'ST'); bar('#mp', P.mana, SF.maxMana(P), 'MP');
-  { const pn = $('#pname'), tag = P.name + (P.ghost ? ' · ghost' : (disguiseWorn() ? ' · as ' + P.mg.disguise.name : '') + lawNameTag()); if (pn.textContent !== tag) pn.textContent = tag; pn.style.color = P.ghost ? '' : notoOf(P) !== 'criminal' && notoOf(P) !== 'murderer' && ghActive() ? SF_GREENHAND.COLOR : notoColor(P); }   // your notoriety: blue, grey (criminal, with the time left) or red
+  { const pn = $('#pname'), tag = P.name + (P.ghost ? ' · ghost' : (disguiseWorn() ? ' · as ' + P.mg.disguise.name : '') + lawNameTag()); if (pn.textContent !== tag) { pn.textContent = tag; pn.classList.toggle('long', tag.length > 16); } pn.style.color = P.ghost ? '' : notoOf(P) !== 'criminal' && notoOf(P) !== 'murderer' && ghActive() ? SF_GREENHAND.COLOR : notoColor(P); }   // your notoriety: blue, grey (criminal, with the time left) or red
   const chips = []; if (P.hidden) chips.push(`hidden ${Math.max(0, P.stepBudget)} steps`); if (P.poison) chips.push('poisoned'); if (P.skillPool > 0) chips.push(f1(P.skillPool) + ' skill points to place'); if (P.meditating) chips.push('meditating'); if (P.war) chips.push('war mode'); if (P.veil && P.veil.until > GT && P.veil.left > 0) chips.push('stoneveil ' + Math.round(P.veil.left)); if (P.fed > GT) chips.push('fed'); { const en = encumb(); if (en.stage) chips.push(en.n.toLowerCase()); } if (inCombat() && !P.ghost) chips.push('in combat'); if (!P.ghost) chips.push(...magicChips());
   $('#chips').textContent = chips.join(' · ');
   { const z = zoneAt(Math.floor(P.x), Math.floor(P.y)); $('#zone').textContent = (z === 'abeerdoom' && !protAt(P.x, P.y) ? 'Abeerdoom outskirts · wilderness' : ZONE_NAME[z]) || ''; }   // the city's box reaches past its walls and gates: only guarded ground says protected
@@ -31019,9 +31030,9 @@ function tgtIndicator() {
   const pend = P.ghost ? null : P.held ? 'spell' : P.prep ? 'prep' : (!tgtOnline() && typeof PICKT !== 'undefined' && PICKT && GT <= PICKT.until) ? 'cursor' : null;
   if (!pend) { if (el && !el.hidden) { el.hidden = true; TG.shown = ''; } return; }
   if (!el) { el = document.createElement('div'); el.id = 'tgtcast'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'off');
-    el.style.cssText = 'position:fixed;left:50%;bottom:calc(112px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:30;pointer-events:none;max-width:min(92vw,460px);padding:5px 12px;border:1px solid #8a6a3a;border-radius:6px;background:linear-gradient(#2a1d12ee,#1a120bee);box-shadow:0 2px 8px #0008,inset 0 1px 0 #c9a46a33;color:#f0e0c0;font:12px/1.35 Georgia,serif;text-align:center;text-shadow:0 1px 1px #000';
+    el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);z-index:30;pointer-events:none;max-width:min(92vw,460px);padding:5px 12px;border:1px solid #8a6a3a;border-radius:6px;background:linear-gradient(#2a1d12ee,#1a120bee);box-shadow:0 2px 8px #0008,inset 0 1px 0 #c9a46a33;color:#f0e0c0;font:12px/1.35 Georgia,serif;text-align:center;text-shadow:0 1px 1px #000';
     document.body.appendChild(el); }
-  const k = id => { const pg = typeof plGlyphOf === 'function' ? plGlyphOf(id) : null; if (pg) return pg; const v = typeof kbKeyOf === 'function' ? kbKeyOf(id, (TGT_DEFS.find(d => d[0] === id) || [])[2]) : null; return v ? kbLabel(v) : null; };
+  const k = id => { const pg = typeof plGlyphOf === 'function' ? plGlyphOf(id) : null; if (pg) return pg; const v = typeof kbKeyOf === 'function' ? kbKeyOf(id, (TGT_DEFS.find(d => d[0] === id) || [])[2]) : null; return v && !matchMedia('(pointer:coarse)').matches ? kbLabel(v) : null; };   // no key names on a touch screen; a pad's glyphs still show
   const live = r => r && tgtLive(r) && !tgtHidden(r.e) ? r.e : null, lt = live(TG.last), cur = P.sel && P.sel.kind !== 'node' ? P.sel : null;
   let head;
   if (pend === 'cursor') head = '<b>' + esc(PICKT.prompt) + '</b>';
@@ -31346,7 +31357,13 @@ function abRefresh() {
     q.textContent = inf.qty; c.hidden = !inf.cd; if (inf.cd) c.style.transform = 'scaleY(' + Math.min(1, inf.cd / (inf.cdMax || inf.cd)) + ')'; t.textContent = inf.cd ? Math.ceil(inf.cd) : '';
     b.setAttribute('aria-label', abSlotName(i) + ': ' + inf.name + (inf.qty ? ', ' + inf.qty + ' left' : '') + (kl ? ', key ' + kl : '') + (inf.flags.includes('equipped') ? ', equipped' : '') + (inf.flags.includes('missing') ? ', unavailable' : '') + (inf.flags.includes('nomana') ? ', not enough mana' : ''));
   }
-  abApplyLayout();
+  if (abLaySig() !== ABX.laid) { abApplyLayout(); ABX.laid = abLaySig(); }
+}
+/* what the layout reads. abRefresh runs some 8 times a second, and laying the bar out again each time (it takes the bar's classes off, measures,
+   and puts them back) was about 6 % of a slowed phone's time in town (2026-12-23); it is done only when one of these has changed. */
+function abLaySig() {
+  const box = s => { const r = abVisRect(s); return r ? [r.left, r.top, r.width, r.height].map(Math.round).join() : ''; };
+  return [VW, VH, DP, DPR, document.body.className, ABX.el && ABX.el.className.replace('abhl', ''), ABX.el && ABX.el.hidden, ABX.el && ABX.el.offsetWidth, ABX.el && ABX.el.offsetHeight, JSON.stringify(abPref()), JSON.stringify(abXPref()), ABX.sig.join(), ABX.pend, ABX.pickSlot, ABX.addOpen, ABX.move, ...['#act', '#b-say', '#me', '#obj', '#topr', '#tgt', '.pdia.l', '.pdia.r'].map(box)].join('|');
 }
 
 /* ---------- tooltip ---------- */
@@ -31452,7 +31469,7 @@ function abWire(el) {
   el.addEventListener('contextmenu', e => { const b = e.target.closest('.abs'); e.preventDefault(); if (b) abPick(+b.dataset.i); });
   el.addEventListener('pointerover', e => { const b = e.target.closest('.abs'); if (b && e.pointerType === 'mouse') abTip(+b.dataset.i); });
   el.addEventListener('pointerout', e => { if (e.target.closest('.abs')) abTipHide(); });
-  el.addEventListener('focusin', e => { const b = e.target.closest('.abs'); if (b) abTip(+b.dataset.i); }); el.addEventListener('focusout', () => { if (!el.querySelector('.abs:hover')) abTipHide(); });   // a click gives the focus back to the game; the slot under the pointer keeps its tip
+  el.addEventListener('focusin', e => { const b = e.target.closest('.abs'); if (b && b.matches(':focus-visible')) abTip(+b.dataset.i); });   // keyboard or pad focus only: a tap focuses the slot too, and its tip stayed over a phone's screen el.addEventListener('focusout', () => { if (!el.querySelector('.abs:hover')) abTipHide(); });   // a click gives the focus back to the game; the slot under the pointer keeps its tip
   /* touch: a long press opens the picker (the tap that follows is swallowed); a drag of more than a few pixels moves the shortcut (swap with
      another slot, or drop it outside the bar to clear it) and never also fires the slot. Pointer events, because touch never starts a mouse drag. */
   let lp = null, tp = null; const ghostDrop = e => { const g = document.elementFromPoint(e.clientX, e.clientY); return g && g.closest && g.closest('#abar .abs, .abx .abs'); };
@@ -37338,9 +37355,9 @@ function owTravelPhase(p, sp) {
   if (p.ph !== 'prep' && p.ph !== 'held') { if (AIM && AIM.kind === 'blink') AIM = null; closeMagicPanel(); return false; }   // released, faded, let go: the panel and the aim go
   if (p.ph !== 'held') return false;
   P.prep = null; P.held = { sp, t0: GT, until: GT + (p.hold || SF.MAGERY.HOLD), online: true }; try { snd('magic.prepare', { key: 'P' }); } catch (e) { }
-  if (sp.tgt === 'rune') { openPanel('mrunes'); log(`${sp.n} is held for ${p.hold || SF.MAGERY.HOLD} s. Choose a rune; Esc lets it go.`, '#ffe08a'); return true; }
+  if (sp.tgt === 'rune') { openPanel('mrunes'); log(`${sp.n} is held for ${p.hold || SF.MAGERY.HOLD} s. Choose a rune; ${mgLetGo()}.`, '#ffe08a'); return true; }
   AIM = { kind: 'blink', r: .6, range: sp.range || SF.SPELL_RANGE, fn: pt => { if (!P.held || P.held.sp !== sp) { AIM = null; return; } owSend('cast', { op: 'release', x: Math.round(pt.x * 100) / 100, y: Math.round(pt.y * 100) / 100 }); } };
-  log(`${sp.n} is held for ${p.hold || SF.MAGERY.HOLD} s. Tap ${sp.tgt === 'field' ? 'a field segment or a gate mouth' : sp.tgt === 'adjacent' ? 'free ground next to you' : 'open ground'} within ${AIM.range} m; Esc lets it go.`, '#ffe08a'); return true;
+  log(`${sp.n} is held for ${p.hold || SF.MAGERY.HOLD} s. Tap ${sp.tgt === 'field' ? 'a field segment or a gate mouth' : sp.tgt === 'adjacent' ? 'free ground next to you' : 'open ground'} within ${AIM.range} m; ${mgLetGo()}.`, '#ffe08a'); return true;
 }
 /* MP-05-06b, the fields (server/src/world/fields.ts): the walls aim at the ground like Blink Step, Dispel Field at a segment or a gate
    mouth. A wall is the realm's: the server tells everyone in it (field { id, sid, kind, segs: [[x, y, i], …], ttl, by }), and the
@@ -37484,7 +37501,7 @@ function owSpell(p) {   // what the caster hears about its own spell
   if (owChestPhase(p, sp)) return;   // MP-05-06b: a held chest spell aims at a chest
   if (owUnveilPhase(p, sp)) return;   // MP-05-06b: a held Unveil aims at the ground
   if (p.ph === 'prep') { P.prep = { sp, t0: GT, t1: GT + (p.dur || sp.prep), x0: P.x, y0: P.y, scroll: !!p.scroll, online: true }; P.held = null; return; }
-  if (p.ph === 'held') { P.prep = null; P.held = { sp, t0: GT, until: GT + (p.hold || SF.MAGERY.HOLD), online: true }; try { snd('magic.prepare', { key: 'P' }); } catch (e) { } if (sp.effect === 'melee_ward' || sp.effect === 'spell_ward') return;   /* the wards go off as they are held (magic.js prepTick); the server releases them */ if (sp.id === 'magery.56') openPanel('mform');   /* MP-05-06b: Borrowed Form asks for a shape (or tap yourself: the last one) */ log(`${n} is held for ${p.hold || SF.MAGERY.HOLD} s. Tap a ${sp.tgt === 'friend' ? 'person (or yourself)' : sp.tgt === 'anchor' ? 'person, a creature or yourself at the centre' : sp.tgt === 'self' ? 'yourself (or tap the spell again)' : sp.tgt === 'ghost' ? 'ghost within 2 m' : 'creature'} to release; Esc lets it go.`, '#ffe08a'); return; }
+  if (p.ph === 'held') { P.prep = null; P.held = { sp, t0: GT, until: GT + (p.hold || SF.MAGERY.HOLD), online: true }; try { snd('magic.prepare', { key: 'P' }); } catch (e) { } if (sp.effect === 'melee_ward' || sp.effect === 'spell_ward') return;   /* the wards go off as they are held (magic.js prepTick); the server releases them */ if (sp.id === 'magery.56') openPanel('mform');   /* MP-05-06b: Borrowed Form asks for a shape (or tap yourself: the last one) */ log(`${n} is held for ${p.hold || SF.MAGERY.HOLD} s. Tap a ${sp.tgt === 'friend' ? 'person (or yourself)' : sp.tgt === 'anchor' ? 'person, a creature or yourself at the centre' : sp.tgt === 'self' ? 'yourself (or tap the spell again)' : sp.tgt === 'ghost' ? 'ghost within 2 m' : 'creature'} to release; ${mgLetGo()}.`, '#ffe08a'); return; }
   P.prep = null; if (p.ph !== 'released') P.held = null; else { P.held = null; try { playOnce('CastRelease', 0); if (sp.delay) snd('magic.release', { key: 'P' }); } catch (e) { } }
   P.spellReadyAt = GT + SF.MAGERY.RECOVERY;
   if (p.ph === 'fizzle') { log(p.scroll ? 'The scroll crumbles and the spell fizzles.' : 'The spell fizzles.', '#a8a8a8'); try { snd('magic.fizzle', { key: 'P' }); } catch (e) { } }
@@ -38694,7 +38711,7 @@ function owUnveilPhase(p, sp) {
   if (p.ph !== 'held') return false;
   P.prep = null; P.held = { sp, t0: GT, until: GT + (p.hold || SF.MAGERY.HOLD), online: true }; try { snd('magic.prepare', { key: 'P' }); } catch (e) { }
   AIM = { kind: 'blink', r: sp.radius || 3, range: sp.range || SF.SPELL_RANGE, fn: pt => { if (!P.held || P.held.sp !== sp) { AIM = null; return; } owSend('cast', { op: 'release', x: Math.round(pt.x * 100) / 100, y: Math.round(pt.y * 100) / 100 }); } };
-  log(`${sp.n} is held for ${p.hold || SF.MAGERY.HOLD} s. Tap the ground within ${AIM.range} m to sweep ${AIM.r} m around it; Esc lets it go.`, '#ffe08a'); return true;
+  log(`${sp.n} is held for ${p.hold || SF.MAGERY.HOLD} s. Tap the ground within ${AIM.range} m to sweep ${AIM.r} m around it; ${mgLetGo()}.`, '#ffe08a'); return true;
 }
 const OW_CHEST_TGT = new Set(['container', 'object']);
 function owChestPhase(p, sp) {
@@ -38703,7 +38720,7 @@ function owChestPhase(p, sp) {
   if (p.ph !== 'held') return false;
   P.prep = null; P.held = { sp, t0: GT, until: GT + (p.hold || SF.MAGERY.HOLD), online: true }; try { snd('magic.prepare', { key: 'P' }); } catch (e) { }
   AIM = { kind: 'blink', r: .6, range: sp.range || SF.SPELL_RANGE, fn: pt => { if (!P.held || P.held.sp !== sp) { AIM = null; return; } owSend('cast', { op: 'release', x: Math.round(pt.x * 100) / 100, y: Math.round(pt.y * 100) / 100 }); } };
-  log(`${sp.n} is held for ${p.hold || SF.MAGERY.HOLD} s. Tap a chest within ${AIM.range} m; Esc lets it go.`, '#ffe08a'); return true;
+  log(`${sp.n} is held for ${p.hold || SF.MAGERY.HOLD} s. Tap a chest within ${AIM.range} m; ${mgLetGo()}.`, '#ffe08a'); return true;
 }
 const OW_CHEST_RES = { set: ['A spark settles into the latch.', '#ffb070', '#ff8a40'], already: ['That latch already carries a rune trap.'], pulled: ['You pull the spark from the latch.', '#7ee08a', '#c8c8c8'],
   none: ['There is no rune trap on that latch.'], unsealed: ['The lock gives way. Any trap on it is still armed.', '#ffe08a'], undone: ['That lock is already undone.'], open: ['That chest is already open.'],

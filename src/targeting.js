@@ -247,9 +247,9 @@ function tgtIndicator() {
   const pend = P.ghost ? null : P.held ? 'spell' : P.prep ? 'prep' : (!tgtOnline() && typeof PICKT !== 'undefined' && PICKT && GT <= PICKT.until) ? 'cursor' : null;
   if (!pend) { if (el && !el.hidden) { el.hidden = true; TG.shown = ''; } return; }
   if (!el) { el = document.createElement('div'); el.id = 'tgtcast'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'off');
-    el.style.cssText = 'position:fixed;left:50%;bottom:calc(112px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:30;pointer-events:none;max-width:min(92vw,460px);padding:5px 12px;border:1px solid #8a6a3a;border-radius:6px;background:linear-gradient(#2a1d12ee,#1a120bee);box-shadow:0 2px 8px #0008,inset 0 1px 0 #c9a46a33;color:#f0e0c0;font:12px/1.35 Georgia,serif;text-align:center;text-shadow:0 1px 1px #000';
+    el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);z-index:30;pointer-events:none;max-width:min(92vw,460px);padding:5px 12px;border:1px solid #8a6a3a;border-radius:6px;background:linear-gradient(#2a1d12ee,#1a120bee);box-shadow:0 2px 8px #0008,inset 0 1px 0 #c9a46a33;color:#f0e0c0;font:12px/1.35 Georgia,serif;text-align:center;text-shadow:0 1px 1px #000';
     document.body.appendChild(el); }
-  const k = id => { const pg = typeof plGlyphOf === 'function' ? plGlyphOf(id) : null; if (pg) return pg; const v = typeof kbKeyOf === 'function' ? kbKeyOf(id, (TGT_DEFS.find(d => d[0] === id) || [])[2]) : null; return v ? kbLabel(v) : null; };
+  const k = id => { const pg = typeof plGlyphOf === 'function' ? plGlyphOf(id) : null; if (pg) return pg; const v = typeof kbKeyOf === 'function' ? kbKeyOf(id, (TGT_DEFS.find(d => d[0] === id) || [])[2]) : null; return v && !matchMedia('(pointer:coarse)').matches ? kbLabel(v) : null; };   // no key names on a touch screen; a pad's glyphs still show
   const live = r => r && tgtLive(r) && !tgtHidden(r.e) ? r.e : null, lt = live(TG.last), cur = P.sel && P.sel.kind !== 'node' ? P.sel : null;
   let head;
   if (pend === 'cursor') head = '<b>' + esc(PICKT.prompt) + '</b>';

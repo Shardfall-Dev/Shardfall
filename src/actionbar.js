@@ -273,7 +273,13 @@ function abRefresh() {
     q.textContent = inf.qty; c.hidden = !inf.cd; if (inf.cd) c.style.transform = 'scaleY(' + Math.min(1, inf.cd / (inf.cdMax || inf.cd)) + ')'; t.textContent = inf.cd ? Math.ceil(inf.cd) : '';
     b.setAttribute('aria-label', abSlotName(i) + ': ' + inf.name + (inf.qty ? ', ' + inf.qty + ' left' : '') + (kl ? ', key ' + kl : '') + (inf.flags.includes('equipped') ? ', equipped' : '') + (inf.flags.includes('missing') ? ', unavailable' : '') + (inf.flags.includes('nomana') ? ', not enough mana' : ''));
   }
-  abApplyLayout();
+  if (abLaySig() !== ABX.laid) { abApplyLayout(); ABX.laid = abLaySig(); }
+}
+/* what the layout reads. abRefresh runs some 8 times a second, and laying the bar out again each time (it takes the bar's classes off, measures,
+   and puts them back) was about 6 % of a slowed phone's time in town (2026-12-23); it is done only when one of these has changed. */
+function abLaySig() {
+  const box = s => { const r = abVisRect(s); return r ? [r.left, r.top, r.width, r.height].map(Math.round).join() : ''; };
+  return [VW, VH, DP, DPR, document.body.className, ABX.el && ABX.el.className.replace('abhl', ''), ABX.el && ABX.el.hidden, ABX.el && ABX.el.offsetWidth, ABX.el && ABX.el.offsetHeight, JSON.stringify(abPref()), JSON.stringify(abXPref()), ABX.sig.join(), ABX.pend, ABX.pickSlot, ABX.addOpen, ABX.move, ...['#act', '#b-say', '#me', '#obj', '#topr', '#tgt', '.pdia.l', '.pdia.r'].map(box)].join('|');
 }
 
 /* ---------- tooltip ---------- */
@@ -379,7 +385,7 @@ function abWire(el) {
   el.addEventListener('contextmenu', e => { const b = e.target.closest('.abs'); e.preventDefault(); if (b) abPick(+b.dataset.i); });
   el.addEventListener('pointerover', e => { const b = e.target.closest('.abs'); if (b && e.pointerType === 'mouse') abTip(+b.dataset.i); });
   el.addEventListener('pointerout', e => { if (e.target.closest('.abs')) abTipHide(); });
-  el.addEventListener('focusin', e => { const b = e.target.closest('.abs'); if (b) abTip(+b.dataset.i); }); el.addEventListener('focusout', () => { if (!el.querySelector('.abs:hover')) abTipHide(); });   // a click gives the focus back to the game; the slot under the pointer keeps its tip
+  el.addEventListener('focusin', e => { const b = e.target.closest('.abs'); if (b && b.matches(':focus-visible')) abTip(+b.dataset.i); });   // keyboard or pad focus only: a tap focuses the slot too, and its tip stayed over a phone's screen el.addEventListener('focusout', () => { if (!el.querySelector('.abs:hover')) abTipHide(); });   // a click gives the focus back to the game; the slot under the pointer keeps its tip
   /* touch: a long press opens the picker (the tap that follows is swallowed); a drag of more than a few pixels moves the shortcut (swap with
      another slot, or drop it outside the bar to clear it) and never also fires the slot. Pointer events, because touch never starts a mouse drag. */
   let lp = null, tp = null; const ghostDrop = e => { const g = document.elementFromPoint(e.clientX, e.clientY); return g && g.closest && g.closest('#abar .abs, .abx .abs'); };
