@@ -383,3 +383,5 @@ strikes and the pack shares the damage of its hardest hitter (`petShare`, server
 ## Attack spells against creatures (2026-12-23, the coordinator's choice for the owner to change)
 
 A player's attack spell does double damage to a wild creature (`MG.VS_CREATURE`, src/magery.js), after resist and focus. Players, townsfolk, guards, pets and summons take it as before; Earthshaker is never doubled.
+
+- Nightshade and spider silk cost 1 gold instead of 3 (coordinator's choice, 2026-12-23, not yet confirmed by Asmax): the two reagents of Inflict Harm, so a new mage's kills roughly pay for them. Black pearl (5) and sulfurous ash (3) stay, because cutting all four took the recurring gold sinks under the 25 % floor in the economy simulation (21.9 %; with these two, 29.8 %). `MG.REAGENT_PRICE`, `src/magery.js`.

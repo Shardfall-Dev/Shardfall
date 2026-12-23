@@ -8666,7 +8666,7 @@
      "id": "nightshade",
      "qty": 2,
      "failLoss": 1,
-     "price": 3
+     "price": 1
     },
     {
      "id": "vial",
@@ -8700,21 +8700,21 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 90,
-   "npcBuyback": 20,
+   "npcBuyback": 16,
    "trade": true,
    "nosell": false,
    "basePrice": 90,
-   "buybackCap": 20,
+   "buybackCap": 16,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 21,
-    "expectedPerSuccessGM": 29.18,
+    "inputsAtList": 17,
+    "expectedPerSuccessGM": 23.55,
     "listValueOfOutput": 90,
-    "buybackOfOutput": 20,
-    "costOverList": 0.32,
-    "buybackMargin": -9.18
+    "buybackOfOutput": 16,
+    "costOverList": 0.26,
+    "buybackMargin": -7.55
    },
    "tested": true
   },
@@ -27373,7 +27373,7 @@
      "id": "spider_silk",
      "qty": 1,
      "failLoss": 1,
-     "price": 3
+     "price": 1
     },
     {
      "id": "vial",
@@ -27407,21 +27407,21 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 40,
-   "npcBuyback": 15,
+   "npcBuyback": 13,
    "trade": true,
    "nosell": false,
    "basePrice": 40,
-   "buybackCap": 15,
+   "buybackCap": 13,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 18,
-    "expectedPerSuccessGM": 22.63,
+    "inputsAtList": 16,
+    "expectedPerSuccessGM": 19.92,
     "listValueOfOutput": 40,
-    "buybackOfOutput": 15,
-    "costOverList": 0.57,
-    "buybackMargin": -7.63
+    "buybackOfOutput": 13,
+    "costOverList": 0.5,
+    "buybackMargin": -6.92
    },
    "tested": true
   },
@@ -27443,7 +27443,7 @@
      "id": "spider_silk",
      "qty": 1,
      "failLoss": 1,
-     "price": 3
+     "price": 1
     },
     {
      "id": "lanternoil",
@@ -27483,21 +27483,21 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 18,
-   "npcBuyback": 6,
+   "npcBuyback": 5,
    "trade": true,
    "nosell": false,
    "basePrice": 18,
-   "buybackCap": 6,
+   "buybackCap": 5,
    "insc": null,
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 9,
-    "expectedPerSuccessGM": 9.18,
+    "inputsAtList": 7,
+    "expectedPerSuccessGM": 7.14,
     "listValueOfOutput": 18,
-    "buybackOfOutput": 6,
-    "costOverList": 0.51,
-    "buybackMargin": -3.18
+    "buybackOfOutput": 5,
+    "costOverList": 0.4,
+    "buybackMargin": -2.14
    },
    "tested": true
   },
@@ -28100,7 +28100,7 @@
      "id": "nightshade",
      "qty": 1,
      "failLoss": 1,
-     "price": 3
+     "price": 1
     }
    ],
    "prim": null,
@@ -28130,22 +28130,22 @@
     "apothecary",
     "mage"
    ],
-   "npcPrice": 14,
+   "npcPrice": 11,
    "npcBuyback": 4,
    "trade": true,
    "nosell": false,
    "basePrice": 10,
-   "buybackCap": 7,
+   "buybackCap": 6,
    "insc": "magery.01",
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 11,
-    "expectedPerSuccessGM": 11.22,
-    "listValueOfOutput": 14,
+    "inputsAtList": 9,
+    "expectedPerSuccessGM": 9.18,
+    "listValueOfOutput": 11,
     "buybackOfOutput": 4,
-    "costOverList": 0.8,
-    "buybackMargin": -7.22
+    "costOverList": 0.83,
+    "buybackMargin": -5.18
    },
    "tested": true
   },
@@ -28258,7 +28258,7 @@
      "id": "nightshade",
      "qty": 1,
      "failLoss": 1,
-     "price": 3
+     "price": 1
     },
     {
      "id": "ginseng",
@@ -28294,22 +28294,22 @@
     "apothecary",
     "mage"
    ],
-   "npcPrice": 11,
+   "npcPrice": 10,
    "npcBuyback": 4,
    "trade": true,
    "nosell": false,
    "basePrice": 10,
-   "buybackCap": 6,
+   "buybackCap": 5,
    "insc": "magery.03",
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 9,
-    "expectedPerSuccessGM": 9.18,
-    "listValueOfOutput": 11,
+    "inputsAtList": 7,
+    "expectedPerSuccessGM": 7.14,
+    "listValueOfOutput": 10,
     "buybackOfOutput": 4,
-    "costOverList": 0.83,
-    "buybackMargin": -5.18
+    "costOverList": 0.71,
+    "buybackMargin": -3.14
    },
    "tested": false
   },
@@ -28349,7 +28349,7 @@
      "id": "spider_silk",
      "qty": 1,
      "failLoss": 1,
-     "price": 3
+     "price": 1
     }
    ],
    "prim": null,
@@ -28379,22 +28379,22 @@
     "apothecary",
     "mage"
    ],
-   "npcPrice": 15,
+   "npcPrice": 13,
    "npcBuyback": 4,
    "trade": true,
    "nosell": false,
    "basePrice": 10,
-   "buybackCap": 8,
+   "buybackCap": 7,
    "insc": "magery.04",
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 12,
-    "expectedPerSuccessGM": 12.24,
-    "listValueOfOutput": 15,
+    "inputsAtList": 10,
+    "expectedPerSuccessGM": 10.2,
+    "listValueOfOutput": 13,
     "buybackOfOutput": 4,
-    "costOverList": 0.82,
-    "buybackMargin": -8.24
+    "costOverList": 0.78,
+    "buybackMargin": -6.2
    },
    "tested": true
   },
@@ -28428,86 +28428,7 @@
      "id": "nightshade",
      "qty": 1,
      "failLoss": 1,
-     "price": 3
-    }
-   ],
-   "prim": null,
-   "defMat": null,
-   "fixedMat": null,
-   "sec": null,
-   "defSec": null,
-   "materials": [],
-   "secondary": [],
-   "chanceAtMin": 0.52,
-   "chanceGM": 0.98,
-   "quality": true,
-   "excGM": 0.3,
-   "failLossShare": 0.25,
-   "seconds": 1.5,
-   "toolWear": 1,
-   "kg": 0.05,
-   "qualityEffects": {
-    "durMul": 1.1,
-    "protMul": 1.08,
-    "valMul": 1.5
-   },
-   "makersMark": true,
-   "creatorRecorded": false,
-   "stack": true,
-   "npcSoldBy": [
-    "apothecary",
-    "mage"
-   ],
-   "npcPrice": 14,
-   "npcBuyback": 4,
-   "trade": true,
-   "nosell": false,
-   "basePrice": 10,
-   "buybackCap": 7,
-   "insc": "magery.05",
-   "online": true,
-   "offline": true,
-   "costs": {
-    "inputsAtList": 11,
-    "expectedPerSuccessGM": 11.22,
-    "listValueOfOutput": 14,
-    "buybackOfOutput": 4,
-    "costOverList": 0.8,
-    "buybackMargin": -7.22
-   },
-   "tested": true
-  },
-  {
-   "id": "insc_magery_06",
-   "out": "scroll.06",
-   "name": "Scroll: Night Sight",
-   "item": "Scroll: Night Sight",
-   "skill": "inscription",
-   "cat": "Circle 1",
-   "itemCat": "scroll",
-   "min": 0,
-   "diff": 7.5,
-   "station": "any",
-   "tool": "scribepen",
-   "qty": 1,
-   "inputs": [
-    {
-     "id": "blankscroll",
-     "qty": 1,
-     "failLoss": 1,
-     "price": 3
-    },
-    {
-     "id": "spider_silk",
-     "qty": 1,
-     "failLoss": 1,
-     "price": 3
-    },
-    {
-     "id": "sulfurous_ash",
-     "qty": 1,
-     "failLoss": 1,
-     "price": 3
+     "price": 1
     }
    ],
    "prim": null,
@@ -28543,7 +28464,7 @@
    "nosell": false,
    "basePrice": 10,
    "buybackCap": 6,
-   "insc": "magery.06",
+   "insc": "magery.05",
    "online": true,
    "offline": true,
    "costs": {
@@ -28553,6 +28474,85 @@
     "buybackOfOutput": 4,
     "costOverList": 0.83,
     "buybackMargin": -5.18
+   },
+   "tested": true
+  },
+  {
+   "id": "insc_magery_06",
+   "out": "scroll.06",
+   "name": "Scroll: Night Sight",
+   "item": "Scroll: Night Sight",
+   "skill": "inscription",
+   "cat": "Circle 1",
+   "itemCat": "scroll",
+   "min": 0,
+   "diff": 7.5,
+   "station": "any",
+   "tool": "scribepen",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "blankscroll",
+     "qty": 1,
+     "failLoss": 1,
+     "price": 3
+    },
+    {
+     "id": "spider_silk",
+     "qty": 1,
+     "failLoss": 1,
+     "price": 1
+    },
+    {
+     "id": "sulfurous_ash",
+     "qty": 1,
+     "failLoss": 1,
+     "price": 3
+    }
+   ],
+   "prim": null,
+   "defMat": null,
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [],
+   "secondary": [],
+   "chanceAtMin": 0.52,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.3,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 0.05,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": false,
+   "stack": true,
+   "npcSoldBy": [
+    "apothecary",
+    "mage"
+   ],
+   "npcPrice": 10,
+   "npcBuyback": 4,
+   "trade": true,
+   "nosell": false,
+   "basePrice": 10,
+   "buybackCap": 5,
+   "insc": "magery.06",
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 7,
+    "expectedPerSuccessGM": 7.14,
+    "listValueOfOutput": 10,
+    "buybackOfOutput": 4,
+    "costOverList": 0.71,
+    "buybackMargin": -3.14
    },
    "tested": false
   },
@@ -28586,7 +28586,7 @@
      "id": "spider_silk",
      "qty": 1,
      "failLoss": 1,
-     "price": 3
+     "price": 1
     },
     {
      "id": "sulfurous_ash",
@@ -28622,22 +28622,22 @@
     "apothecary",
     "mage"
    ],
-   "npcPrice": 15,
+   "npcPrice": 13,
    "npcBuyback": 4,
    "trade": true,
    "nosell": false,
    "basePrice": 10,
-   "buybackCap": 8,
+   "buybackCap": 7,
    "insc": "magery.07",
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 12,
-    "expectedPerSuccessGM": 12.24,
-    "listValueOfOutput": 15,
+    "inputsAtList": 10,
+    "expectedPerSuccessGM": 10.2,
+    "listValueOfOutput": 13,
     "buybackOfOutput": 4,
-    "costOverList": 0.82,
-    "buybackMargin": -8.24
+    "costOverList": 0.78,
+    "buybackMargin": -6.2
    },
    "tested": false
   },
@@ -28671,7 +28671,7 @@
      "id": "nightshade",
      "qty": 1,
      "failLoss": 1,
-     "price": 3
+     "price": 1
     }
    ],
    "prim": null,
@@ -28701,22 +28701,22 @@
     "apothecary",
     "mage"
    ],
-   "npcPrice": 11,
+   "npcPrice": 10,
    "npcBuyback": 4,
    "trade": true,
    "nosell": false,
    "basePrice": 10,
-   "buybackCap": 6,
+   "buybackCap": 5,
    "insc": "magery.08",
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 9,
-    "expectedPerSuccessGM": 9.18,
-    "listValueOfOutput": 11,
+    "inputsAtList": 7,
+    "expectedPerSuccessGM": 7.14,
+    "listValueOfOutput": 10,
     "buybackOfOutput": 4,
-    "costOverList": 0.83,
-    "buybackMargin": -5.18
+    "costOverList": 0.71,
+    "buybackMargin": -3.14
    },
    "tested": false
   },
@@ -28823,7 +28823,7 @@
      "id": "nightshade",
      "qty": 1,
      "failLoss": 1,
-     "price": 3
+     "price": 1
     },
     {
      "id": "mandrake_root",
@@ -28860,21 +28860,21 @@
     "mage"
    ],
    "npcPrice": 22,
-   "npcBuyback": 6,
+   "npcBuyback": 5,
    "trade": true,
    "nosell": false,
    "basePrice": 22,
-   "buybackCap": 6,
+   "buybackCap": 5,
    "insc": "magery.10",
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 9,
-    "expectedPerSuccessGM": 9.18,
+    "inputsAtList": 7,
+    "expectedPerSuccessGM": 7.14,
     "listValueOfOutput": 22,
-    "buybackOfOutput": 6,
-    "costOverList": 0.42,
-    "buybackMargin": -3.18
+    "buybackOfOutput": 5,
+    "costOverList": 0.32,
+    "buybackMargin": -2.14
    },
    "tested": false
   },
@@ -28981,13 +28981,13 @@
      "id": "nightshade",
      "qty": 1,
      "failLoss": 1,
-     "price": 3
+     "price": 1
     },
     {
      "id": "spider_silk",
      "qty": 1,
      "failLoss": 1,
-     "price": 3
+     "price": 1
     }
    ],
    "prim": null,
@@ -29018,21 +29018,21 @@
     "mage"
    ],
    "npcPrice": 22,
-   "npcBuyback": 6,
+   "npcBuyback": 3,
    "trade": true,
    "nosell": false,
    "basePrice": 22,
-   "buybackCap": 6,
+   "buybackCap": 3,
    "insc": "magery.12",
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 9,
-    "expectedPerSuccessGM": 9.18,
+    "inputsAtList": 5,
+    "expectedPerSuccessGM": 5.1,
     "listValueOfOutput": 22,
-    "buybackOfOutput": 6,
-    "costOverList": 0.42,
-    "buybackMargin": -3.18
+    "buybackOfOutput": 3,
+    "costOverList": 0.23,
+    "buybackMargin": -2.1
    },
    "tested": true
   },
@@ -29066,7 +29066,7 @@
      "id": "spider_silk",
      "qty": 1,
      "failLoss": 1,
-     "price": 3
+     "price": 1
     },
     {
      "id": "sulfurous_ash",
@@ -29103,21 +29103,21 @@
     "mage"
    ],
    "npcPrice": 22,
-   "npcBuyback": 8,
+   "npcBuyback": 7,
    "trade": true,
    "nosell": false,
    "basePrice": 22,
-   "buybackCap": 8,
+   "buybackCap": 7,
    "insc": "magery.13",
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 12,
-    "expectedPerSuccessGM": 12.24,
+    "inputsAtList": 10,
+    "expectedPerSuccessGM": 10.2,
     "listValueOfOutput": 22,
-    "buybackOfOutput": 8,
-    "costOverList": 0.56,
-    "buybackMargin": -4.24
+    "buybackOfOutput": 7,
+    "costOverList": 0.46,
+    "buybackMargin": -3.2
    },
    "tested": false
   },
@@ -29315,7 +29315,7 @@
      "id": "nightshade",
      "qty": 1,
      "failLoss": 1,
-     "price": 3
+     "price": 1
     }
    ],
    "prim": null,
@@ -29346,21 +29346,21 @@
     "mage"
    ],
    "npcPrice": 22,
-   "npcBuyback": 6,
+   "npcBuyback": 5,
    "trade": true,
    "nosell": false,
    "basePrice": 22,
-   "buybackCap": 6,
+   "buybackCap": 5,
    "insc": "magery.16",
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 9,
-    "expectedPerSuccessGM": 9.18,
+    "inputsAtList": 7,
+    "expectedPerSuccessGM": 7.14,
     "listValueOfOutput": 22,
-    "buybackOfOutput": 6,
-    "costOverList": 0.42,
-    "buybackMargin": -3.18
+    "buybackOfOutput": 5,
+    "costOverList": 0.32,
+    "buybackMargin": -2.14
    },
    "tested": true
   },
@@ -29631,7 +29631,7 @@
      "id": "nightshade",
      "qty": 1,
      "failLoss": 1,
-     "price": 3
+     "price": 1
     }
    ],
    "prim": null,
@@ -29662,21 +29662,21 @@
     "mage"
    ],
    "npcPrice": 42,
-   "npcBuyback": 4,
+   "npcBuyback": 2,
    "trade": true,
    "nosell": false,
    "basePrice": 42,
-   "buybackCap": 4,
+   "buybackCap": 2,
    "insc": "magery.20",
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 6,
-    "expectedPerSuccessGM": 6.12,
+    "inputsAtList": 4,
+    "expectedPerSuccessGM": 4.08,
     "listValueOfOutput": 42,
-    "buybackOfOutput": 4,
-    "costOverList": 0.15,
-    "buybackMargin": -2.12
+    "buybackOfOutput": 2,
+    "costOverList": 0.1,
+    "buybackMargin": -2.08
    },
    "tested": false
   },
@@ -30202,7 +30202,92 @@
      "id": "nightshade",
      "qty": 1,
      "failLoss": 1,
+     "price": 1
+    },
+    {
+     "id": "sulfurous_ash",
+     "qty": 1,
+     "failLoss": 1,
      "price": 3
+    }
+   ],
+   "prim": null,
+   "defMat": null,
+   "fixedMat": null,
+   "sec": null,
+   "defSec": null,
+   "materials": [],
+   "secondary": [],
+   "chanceAtMin": 0.35,
+   "chanceGM": 0.98,
+   "quality": true,
+   "excGM": 0.3,
+   "failLossShare": 0.25,
+   "seconds": 1.5,
+   "toolWear": 1,
+   "kg": 0.05,
+   "qualityEffects": {
+    "durMul": 1.1,
+    "protMul": 1.08,
+    "valMul": 1.5
+   },
+   "makersMark": true,
+   "creatorRecorded": false,
+   "stack": true,
+   "npcSoldBy": [
+    "mage",
+    "outlaw"
+   ],
+   "npcPrice": 70,
+   "npcBuyback": 7,
+   "trade": true,
+   "nosell": false,
+   "basePrice": 70,
+   "buybackCap": 7,
+   "insc": "magery.27",
+   "online": true,
+   "offline": true,
+   "costs": {
+    "inputsAtList": 10,
+    "expectedPerSuccessGM": 10.2,
+    "listValueOfOutput": 70,
+    "buybackOfOutput": 7,
+    "costOverList": 0.15,
+    "buybackMargin": -3.2
+   },
+   "tested": false
+  },
+  {
+   "id": "insc_magery_28",
+   "out": "scroll.28",
+   "name": "Scroll: Wall of Flame",
+   "item": "Scroll: Wall of Flame",
+   "skill": "inscription",
+   "cat": "Circle 4",
+   "itemCat": "scroll",
+   "min": 25,
+   "diff": 45,
+   "station": "any",
+   "tool": "scribepen",
+   "qty": 1,
+   "inputs": [
+    {
+     "id": "blankscroll",
+     "qty": 1,
+     "failLoss": 1,
+     "price": 3
+    },
+    {
+     "id": "black_pearl",
+     "qty": 1,
+     "failLoss": 1,
+     "price": 5
+    },
+    {
+     "id": "spider_silk",
+     "qty": 1,
+     "failLoss": 1,
+     "price": 1
     },
     {
      "id": "sulfurous_ash",
@@ -30244,7 +30329,7 @@
    "nosell": false,
    "basePrice": 70,
    "buybackCap": 8,
-   "insc": "magery.27",
+   "insc": "magery.28",
    "online": true,
    "offline": true,
    "costs": {
@@ -30254,91 +30339,6 @@
     "buybackOfOutput": 8,
     "costOverList": 0.17,
     "buybackMargin": -4.24
-   },
-   "tested": false
-  },
-  {
-   "id": "insc_magery_28",
-   "out": "scroll.28",
-   "name": "Scroll: Wall of Flame",
-   "item": "Scroll: Wall of Flame",
-   "skill": "inscription",
-   "cat": "Circle 4",
-   "itemCat": "scroll",
-   "min": 25,
-   "diff": 45,
-   "station": "any",
-   "tool": "scribepen",
-   "qty": 1,
-   "inputs": [
-    {
-     "id": "blankscroll",
-     "qty": 1,
-     "failLoss": 1,
-     "price": 3
-    },
-    {
-     "id": "black_pearl",
-     "qty": 1,
-     "failLoss": 1,
-     "price": 5
-    },
-    {
-     "id": "spider_silk",
-     "qty": 1,
-     "failLoss": 1,
-     "price": 3
-    },
-    {
-     "id": "sulfurous_ash",
-     "qty": 1,
-     "failLoss": 1,
-     "price": 3
-    }
-   ],
-   "prim": null,
-   "defMat": null,
-   "fixedMat": null,
-   "sec": null,
-   "defSec": null,
-   "materials": [],
-   "secondary": [],
-   "chanceAtMin": 0.35,
-   "chanceGM": 0.98,
-   "quality": true,
-   "excGM": 0.3,
-   "failLossShare": 0.25,
-   "seconds": 1.5,
-   "toolWear": 1,
-   "kg": 0.05,
-   "qualityEffects": {
-    "durMul": 1.1,
-    "protMul": 1.08,
-    "valMul": 1.5
-   },
-   "makersMark": true,
-   "creatorRecorded": false,
-   "stack": true,
-   "npcSoldBy": [
-    "mage",
-    "outlaw"
-   ],
-   "npcPrice": 70,
-   "npcBuyback": 10,
-   "trade": true,
-   "nosell": false,
-   "basePrice": 70,
-   "buybackCap": 10,
-   "insc": "magery.28",
-   "online": true,
-   "offline": true,
-   "costs": {
-    "inputsAtList": 14,
-    "expectedPerSuccessGM": 14.29,
-    "listValueOfOutput": 70,
-    "buybackOfOutput": 10,
-    "costOverList": 0.2,
-    "buybackMargin": -4.29
    },
    "tested": false
   },
@@ -30384,7 +30384,7 @@
      "id": "spider_silk",
      "qty": 1,
      "failLoss": 1,
-     "price": 3
+     "price": 1
     }
    ],
    "prim": null,
@@ -30415,21 +30415,21 @@
     "outlaw"
    ],
    "npcPrice": 70,
-   "npcBuyback": 10,
+   "npcBuyback": 9,
    "trade": true,
    "nosell": false,
    "basePrice": 70,
-   "buybackCap": 10,
+   "buybackCap": 9,
    "insc": "magery.29",
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 15,
-    "expectedPerSuccessGM": 15.31,
+    "inputsAtList": 13,
+    "expectedPerSuccessGM": 13.27,
     "listValueOfOutput": 70,
-    "buybackOfOutput": 10,
-    "costOverList": 0.22,
-    "buybackMargin": -5.31
+    "buybackOfOutput": 9,
+    "costOverList": 0.19,
+    "buybackMargin": -4.27
    },
    "tested": true
   },
@@ -30554,7 +30554,7 @@
      "id": "spider_silk",
      "qty": 1,
      "failLoss": 1,
-     "price": 3
+     "price": 1
     }
    ],
    "prim": null,
@@ -30585,21 +30585,21 @@
     "outlaw"
    ],
    "npcPrice": 70,
-   "npcBuyback": 10,
+   "npcBuyback": 8,
    "trade": true,
    "nosell": false,
    "basePrice": 70,
-   "buybackCap": 10,
+   "buybackCap": 8,
    "insc": "magery.31",
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 14,
-    "expectedPerSuccessGM": 14.29,
+    "inputsAtList": 12,
+    "expectedPerSuccessGM": 12.24,
     "listValueOfOutput": 70,
-    "buybackOfOutput": 10,
-    "costOverList": 0.2,
-    "buybackMargin": -4.29
+    "buybackOfOutput": 8,
+    "costOverList": 0.17,
+    "buybackMargin": -4.24
    },
    "tested": false
   },
@@ -30724,7 +30724,7 @@
      "id": "nightshade",
      "qty": 1,
      "failLoss": 1,
-     "price": 3
+     "price": 1
     }
    ],
    "prim": null,
@@ -30754,21 +30754,21 @@
     "outlaw"
    ],
    "npcPrice": 106,
-   "npcBuyback": 10,
+   "npcBuyback": 8,
    "trade": true,
    "nosell": false,
    "basePrice": 106,
-   "buybackCap": 10,
+   "buybackCap": 8,
    "insc": "magery.33",
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 14,
-    "expectedPerSuccessGM": 14.29,
+    "inputsAtList": 12,
+    "expectedPerSuccessGM": 12.24,
     "listValueOfOutput": 106,
-    "buybackOfOutput": 10,
-    "costOverList": 0.13,
-    "buybackMargin": -4.29
+    "buybackOfOutput": 8,
+    "costOverList": 0.12,
+    "buybackMargin": -4.24
    },
    "tested": true
   },
@@ -30808,7 +30808,7 @@
      "id": "spider_silk",
      "qty": 1,
      "failLoss": 1,
-     "price": 3
+     "price": 1
     },
     {
      "id": "sulfurous_ash",
@@ -30844,21 +30844,21 @@
     "outlaw"
    ],
    "npcPrice": 106,
-   "npcBuyback": 12,
+   "npcBuyback": 10,
    "trade": true,
    "nosell": false,
    "basePrice": 106,
-   "buybackCap": 12,
+   "buybackCap": 10,
    "insc": "magery.34",
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 17,
-    "expectedPerSuccessGM": 17.35,
+    "inputsAtList": 15,
+    "expectedPerSuccessGM": 15.31,
     "listValueOfOutput": 106,
-    "buybackOfOutput": 12,
-    "costOverList": 0.16,
-    "buybackMargin": -5.35
+    "buybackOfOutput": 10,
+    "costOverList": 0.14,
+    "buybackMargin": -5.31
    },
    "tested": false
   },
@@ -30898,7 +30898,7 @@
      "id": "nightshade",
      "qty": 1,
      "failLoss": 1,
-     "price": 3
+     "price": 1
     }
    ],
    "prim": null,
@@ -30928,21 +30928,21 @@
     "outlaw"
    ],
    "npcPrice": 106,
-   "npcBuyback": 10,
+   "npcBuyback": 8,
    "trade": true,
    "nosell": false,
    "basePrice": 106,
-   "buybackCap": 10,
+   "buybackCap": 8,
    "insc": "magery.35",
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 14,
-    "expectedPerSuccessGM": 14.29,
+    "inputsAtList": 12,
+    "expectedPerSuccessGM": 12.24,
     "listValueOfOutput": 106,
-    "buybackOfOutput": 10,
-    "costOverList": 0.13,
-    "buybackMargin": -4.29
+    "buybackOfOutput": 8,
+    "costOverList": 0.12,
+    "buybackMargin": -4.24
    },
    "tested": false
   },
@@ -30982,7 +30982,7 @@
      "id": "spider_silk",
      "qty": 1,
      "failLoss": 1,
-     "price": 3
+     "price": 1
     }
    ],
    "prim": null,
@@ -31012,21 +31012,21 @@
     "outlaw"
    ],
    "npcPrice": 106,
-   "npcBuyback": 8,
+   "npcBuyback": 7,
    "trade": true,
    "nosell": false,
    "basePrice": 106,
-   "buybackCap": 8,
+   "buybackCap": 7,
    "insc": "magery.36",
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 12,
-    "expectedPerSuccessGM": 12.24,
+    "inputsAtList": 10,
+    "expectedPerSuccessGM": 10.2,
     "listValueOfOutput": 106,
-    "buybackOfOutput": 8,
-    "costOverList": 0.12,
-    "buybackMargin": -4.24
+    "buybackOfOutput": 7,
+    "costOverList": 0.1,
+    "buybackMargin": -3.2
    },
    "tested": false
   },
@@ -31066,7 +31066,7 @@
      "id": "nightshade",
      "qty": 1,
      "failLoss": 1,
-     "price": 3
+     "price": 1
     },
     {
      "id": "sulfurous_ash",
@@ -31102,21 +31102,21 @@
     "outlaw"
    ],
    "npcPrice": 106,
-   "npcBuyback": 12,
+   "npcBuyback": 10,
    "trade": true,
    "nosell": false,
    "basePrice": 106,
-   "buybackCap": 12,
+   "buybackCap": 10,
    "insc": "magery.37",
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 17,
-    "expectedPerSuccessGM": 17.35,
+    "inputsAtList": 15,
+    "expectedPerSuccessGM": 15.31,
     "listValueOfOutput": 106,
-    "buybackOfOutput": 12,
-    "costOverList": 0.16,
-    "buybackMargin": -5.35
+    "buybackOfOutput": 10,
+    "costOverList": 0.14,
+    "buybackMargin": -5.31
    },
    "tested": false
   },
@@ -31156,7 +31156,7 @@
      "id": "spider_silk",
      "qty": 1,
      "failLoss": 1,
-     "price": 3
+     "price": 1
     }
    ],
    "prim": null,
@@ -31186,21 +31186,21 @@
     "outlaw"
    ],
    "npcPrice": 106,
-   "npcBuyback": 8,
+   "npcBuyback": 7,
    "trade": true,
    "nosell": false,
    "basePrice": 106,
-   "buybackCap": 8,
+   "buybackCap": 7,
    "insc": "magery.38",
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 12,
-    "expectedPerSuccessGM": 12.24,
+    "inputsAtList": 10,
+    "expectedPerSuccessGM": 10.2,
     "listValueOfOutput": 106,
-    "buybackOfOutput": 8,
-    "costOverList": 0.12,
-    "buybackMargin": -4.24
+    "buybackOfOutput": 7,
+    "costOverList": 0.1,
+    "buybackMargin": -3.2
    },
    "tested": false
   },
@@ -31234,13 +31234,13 @@
      "id": "nightshade",
      "qty": 1,
      "failLoss": 1,
-     "price": 3
+     "price": 1
     },
     {
      "id": "spider_silk",
      "qty": 1,
      "failLoss": 1,
-     "price": 3
+     "price": 1
     }
    ],
    "prim": null,
@@ -31270,21 +31270,21 @@
     "outlaw"
    ],
    "npcPrice": 106,
-   "npcBuyback": 10,
+   "npcBuyback": 7,
    "trade": true,
    "nosell": false,
    "basePrice": 106,
-   "buybackCap": 10,
+   "buybackCap": 7,
    "insc": "magery.39",
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 14,
-    "expectedPerSuccessGM": 14.29,
+    "inputsAtList": 10,
+    "expectedPerSuccessGM": 10.2,
     "listValueOfOutput": 106,
-    "buybackOfOutput": 10,
-    "costOverList": 0.13,
-    "buybackMargin": -4.29
+    "buybackOfOutput": 7,
+    "costOverList": 0.1,
+    "buybackMargin": -3.2
    },
    "tested": false
   },
@@ -31324,7 +31324,7 @@
      "id": "spider_silk",
      "qty": 1,
      "failLoss": 1,
-     "price": 3
+     "price": 1
     }
    ],
    "prim": null,
@@ -31354,21 +31354,21 @@
     "outlaw"
    ],
    "npcPrice": 106,
-   "npcBuyback": 10,
+   "npcBuyback": 8,
    "trade": true,
    "nosell": false,
    "basePrice": 106,
-   "buybackCap": 10,
+   "buybackCap": 8,
    "insc": "magery.40",
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 14,
-    "expectedPerSuccessGM": 14.29,
+    "inputsAtList": 12,
+    "expectedPerSuccessGM": 12.24,
     "listValueOfOutput": 106,
-    "buybackOfOutput": 10,
-    "costOverList": 0.13,
-    "buybackMargin": -4.29
+    "buybackOfOutput": 8,
+    "costOverList": 0.12,
+    "buybackMargin": -4.24
    },
    "tested": true
   },
@@ -31484,7 +31484,7 @@
      "id": "nightshade",
      "qty": 1,
      "failLoss": 1,
-     "price": 3
+     "price": 1
     }
    ],
    "prim": null,
@@ -31512,21 +31512,21 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 150,
-   "npcBuyback": 8,
+   "npcBuyback": 6,
    "trade": true,
    "nosell": false,
    "basePrice": 150,
-   "buybackCap": 8,
+   "buybackCap": 6,
    "insc": "magery.42",
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 11,
-    "expectedPerSuccessGM": 11.89,
+    "inputsAtList": 9,
+    "expectedPerSuccessGM": 9.73,
     "listValueOfOutput": 150,
-    "buybackOfOutput": 8,
-    "costOverList": 0.08,
-    "buybackMargin": -3.89
+    "buybackOfOutput": 6,
+    "costOverList": 0.06,
+    "buybackMargin": -3.73
    },
    "tested": true
   },
@@ -31642,7 +31642,7 @@
      "id": "nightshade",
      "qty": 1,
      "failLoss": 1,
-     "price": 3
+     "price": 1
     }
    ],
    "prim": null,
@@ -31670,21 +31670,21 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 150,
-   "npcBuyback": 8,
+   "npcBuyback": 6,
    "trade": true,
    "nosell": false,
    "basePrice": 150,
-   "buybackCap": 8,
+   "buybackCap": 6,
    "insc": "magery.44",
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 11,
-    "expectedPerSuccessGM": 11.89,
+    "inputsAtList": 9,
+    "expectedPerSuccessGM": 9.73,
     "listValueOfOutput": 150,
-    "buybackOfOutput": 8,
-    "costOverList": 0.08,
-    "buybackMargin": -3.89
+    "buybackOfOutput": 6,
+    "costOverList": 0.06,
+    "buybackMargin": -3.73
    },
    "tested": false
   },
@@ -31806,7 +31806,7 @@
      "id": "nightshade",
      "qty": 1,
      "failLoss": 1,
-     "price": 3
+     "price": 1
     },
     {
      "id": "sulfurous_ash",
@@ -31840,21 +31840,21 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 150,
-   "npcBuyback": 11,
+   "npcBuyback": 9,
    "trade": true,
    "nosell": false,
    "basePrice": 150,
-   "buybackCap": 11,
+   "buybackCap": 9,
    "insc": "magery.46",
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 15,
-    "expectedPerSuccessGM": 16.22,
+    "inputsAtList": 13,
+    "expectedPerSuccessGM": 14.05,
     "listValueOfOutput": 150,
-    "buybackOfOutput": 11,
-    "costOverList": 0.11,
-    "buybackMargin": -5.22
+    "buybackOfOutput": 9,
+    "costOverList": 0.09,
+    "buybackMargin": -5.05
    },
    "tested": false
   },
@@ -31894,7 +31894,7 @@
      "id": "spider_silk",
      "qty": 1,
      "failLoss": 1,
-     "price": 3
+     "price": 1
     }
    ],
    "prim": null,
@@ -31922,21 +31922,21 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 150,
-   "npcBuyback": 10,
+   "npcBuyback": 9,
    "trade": true,
    "nosell": false,
    "basePrice": 150,
-   "buybackCap": 10,
+   "buybackCap": 9,
    "insc": "magery.47",
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 14,
-    "expectedPerSuccessGM": 15.14,
+    "inputsAtList": 12,
+    "expectedPerSuccessGM": 12.97,
     "listValueOfOutput": 150,
-    "buybackOfOutput": 10,
-    "costOverList": 0.1,
-    "buybackMargin": -5.14
+    "buybackOfOutput": 9,
+    "costOverList": 0.09,
+    "buybackMargin": -3.97
    },
    "tested": false
   },
@@ -32140,7 +32140,7 @@
      "id": "spider_silk",
      "qty": 1,
      "failLoss": 1,
-     "price": 3
+     "price": 1
     },
     {
      "id": "sulfurous_ash",
@@ -32174,21 +32174,21 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 202,
-   "npcBuyback": 15,
+   "npcBuyback": 13,
    "trade": true,
    "nosell": false,
    "basePrice": 202,
-   "buybackCap": 15,
+   "buybackCap": 13,
    "insc": "magery.50",
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 17,
-    "expectedPerSuccessGM": 22.11,
+    "inputsAtList": 15,
+    "expectedPerSuccessGM": 19.51,
     "listValueOfOutput": 202,
-    "buybackOfOutput": 15,
-    "costOverList": 0.11,
-    "buybackMargin": -7.11
+    "buybackOfOutput": 13,
+    "costOverList": 0.1,
+    "buybackMargin": -6.51
    },
    "tested": false
   },
@@ -32216,7 +32216,7 @@
      "id": "spider_silk",
      "qty": 1,
      "failLoss": 1,
-     "price": 3
+     "price": 1
     },
     {
      "id": "sulfurous_ash",
@@ -32250,21 +32250,21 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 202,
-   "npcBuyback": 8,
+   "npcBuyback": 6,
    "trade": true,
    "nosell": false,
    "basePrice": 202,
-   "buybackCap": 8,
+   "buybackCap": 6,
    "insc": "magery.51",
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 9,
-    "expectedPerSuccessGM": 11.71,
+    "inputsAtList": 7,
+    "expectedPerSuccessGM": 9.11,
     "listValueOfOutput": 202,
-    "buybackOfOutput": 8,
-    "costOverList": 0.06,
-    "buybackMargin": -3.71
+    "buybackOfOutput": 6,
+    "costOverList": 0.05,
+    "buybackMargin": -3.11
    },
    "tested": false
   },
@@ -32392,7 +32392,7 @@
      "id": "spider_silk",
      "qty": 1,
      "failLoss": 1,
-     "price": 3
+     "price": 1
     }
    ],
    "prim": null,
@@ -32420,21 +32420,21 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 202,
-   "npcBuyback": 17,
+   "npcBuyback": 15,
    "trade": true,
    "nosell": false,
    "basePrice": 202,
-   "buybackCap": 17,
+   "buybackCap": 15,
    "insc": "magery.53",
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 19,
-    "expectedPerSuccessGM": 24.72,
+    "inputsAtList": 17,
+    "expectedPerSuccessGM": 22.11,
     "listValueOfOutput": 202,
-    "buybackOfOutput": 17,
-    "costOverList": 0.12,
-    "buybackMargin": -7.72
+    "buybackOfOutput": 15,
+    "costOverList": 0.11,
+    "buybackMargin": -7.11
    },
    "tested": false
   },
@@ -32556,7 +32556,7 @@
      "id": "spider_silk",
      "qty": 1,
      "failLoss": 1,
-     "price": 3
+     "price": 1
     },
     {
      "id": "mandrake_root",
@@ -32596,21 +32596,21 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 202,
-   "npcBuyback": 15,
+   "npcBuyback": 13,
    "trade": true,
    "nosell": false,
    "basePrice": 202,
-   "buybackCap": 15,
+   "buybackCap": 13,
    "insc": "magery.55",
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 17,
-    "expectedPerSuccessGM": 22.11,
+    "inputsAtList": 15,
+    "expectedPerSuccessGM": 19.51,
     "listValueOfOutput": 202,
-    "buybackOfOutput": 15,
-    "costOverList": 0.11,
-    "buybackMargin": -7.11
+    "buybackOfOutput": 13,
+    "costOverList": 0.1,
+    "buybackMargin": -6.51
    },
    "tested": false
   },
@@ -32650,7 +32650,7 @@
      "id": "spider_silk",
      "qty": 1,
      "failLoss": 1,
-     "price": 3
+     "price": 1
     }
    ],
    "prim": null,
@@ -32678,21 +32678,21 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 202,
-   "npcBuyback": 12,
+   "npcBuyback": 10,
    "trade": true,
    "nosell": false,
    "basePrice": 202,
-   "buybackCap": 12,
+   "buybackCap": 10,
    "insc": "magery.56",
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 14,
-    "expectedPerSuccessGM": 18.21,
+    "inputsAtList": 12,
+    "expectedPerSuccessGM": 15.61,
     "listValueOfOutput": 202,
-    "buybackOfOutput": 12,
-    "costOverList": 0.09,
-    "buybackMargin": -6.21
+    "buybackOfOutput": 10,
+    "costOverList": 0.08,
+    "buybackMargin": -5.61
    },
    "tested": false
   },
@@ -32826,7 +32826,7 @@
      "id": "nightshade",
      "qty": 1,
      "failLoss": 1,
-     "price": 3
+     "price": 1
     }
    ],
    "prim": null,
@@ -32854,21 +32854,21 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 262,
-   "npcBuyback": 21,
+   "npcBuyback": 19,
    "trade": true,
    "nosell": false,
    "basePrice": 262,
-   "buybackCap": 21,
+   "buybackCap": 19,
    "insc": "magery.58",
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 19,
-    "expectedPerSuccessGM": 31.02,
+    "inputsAtList": 17,
+    "expectedPerSuccessGM": 27.76,
     "listValueOfOutput": 262,
-    "buybackOfOutput": 21,
-    "costOverList": 0.12,
-    "buybackMargin": -10.02
+    "buybackOfOutput": 19,
+    "costOverList": 0.11,
+    "buybackMargin": -8.76
    },
    "tested": false
   },
@@ -32990,7 +32990,7 @@
      "id": "spider_silk",
      "qty": 1,
      "failLoss": 1,
-     "price": 3
+     "price": 1
     }
    ],
    "prim": null,
@@ -33018,21 +33018,21 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 262,
-   "npcBuyback": 15,
+   "npcBuyback": 13,
    "trade": true,
    "nosell": false,
    "basePrice": 262,
-   "buybackCap": 15,
+   "buybackCap": 13,
    "insc": "magery.60",
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 14,
-    "expectedPerSuccessGM": 22.86,
+    "inputsAtList": 12,
+    "expectedPerSuccessGM": 19.59,
     "listValueOfOutput": 262,
-    "buybackOfOutput": 15,
-    "costOverList": 0.09,
-    "buybackMargin": -7.86
+    "buybackOfOutput": 13,
+    "costOverList": 0.07,
+    "buybackMargin": -6.59
    },
    "tested": false
   },
@@ -33072,7 +33072,7 @@
      "id": "spider_silk",
      "qty": 1,
      "failLoss": 1,
-     "price": 3
+     "price": 1
     },
     {
      "id": "sulfurous_ash",
@@ -33106,21 +33106,21 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 262,
-   "npcBuyback": 19,
+   "npcBuyback": 17,
    "trade": true,
    "nosell": false,
    "basePrice": 262,
-   "buybackCap": 19,
+   "buybackCap": 17,
    "insc": "magery.61",
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 17,
-    "expectedPerSuccessGM": 27.76,
+    "inputsAtList": 15,
+    "expectedPerSuccessGM": 24.49,
     "listValueOfOutput": 262,
-    "buybackOfOutput": 19,
-    "costOverList": 0.11,
-    "buybackMargin": -8.76
+    "buybackOfOutput": 17,
+    "costOverList": 0.09,
+    "buybackMargin": -7.49
    },
    "tested": false
   },
@@ -33160,7 +33160,7 @@
      "id": "spider_silk",
      "qty": 1,
      "failLoss": 1,
-     "price": 3
+     "price": 1
     }
    ],
    "prim": null,
@@ -33188,21 +33188,21 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 262,
-   "npcBuyback": 15,
+   "npcBuyback": 13,
    "trade": true,
    "nosell": false,
    "basePrice": 262,
-   "buybackCap": 15,
+   "buybackCap": 13,
    "insc": "magery.62",
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 14,
-    "expectedPerSuccessGM": 22.86,
+    "inputsAtList": 12,
+    "expectedPerSuccessGM": 19.59,
     "listValueOfOutput": 262,
-    "buybackOfOutput": 15,
-    "costOverList": 0.09,
-    "buybackMargin": -7.86
+    "buybackOfOutput": 13,
+    "costOverList": 0.07,
+    "buybackMargin": -6.59
    },
    "tested": false
   },
@@ -33242,7 +33242,7 @@
      "id": "spider_silk",
      "qty": 1,
      "failLoss": 1,
-     "price": 3
+     "price": 1
     },
     {
      "id": "sulfurous_ash",
@@ -33276,21 +33276,21 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 262,
-   "npcBuyback": 19,
+   "npcBuyback": 17,
    "trade": true,
    "nosell": false,
    "basePrice": 262,
-   "buybackCap": 19,
+   "buybackCap": 17,
    "insc": "magery.63",
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 17,
-    "expectedPerSuccessGM": 27.76,
+    "inputsAtList": 15,
+    "expectedPerSuccessGM": 24.49,
     "listValueOfOutput": 262,
-    "buybackOfOutput": 19,
-    "costOverList": 0.11,
-    "buybackMargin": -8.76
+    "buybackOfOutput": 17,
+    "costOverList": 0.09,
+    "buybackMargin": -7.49
    },
    "tested": false
   },
@@ -33330,7 +33330,7 @@
      "id": "spider_silk",
      "qty": 1,
      "failLoss": 1,
-     "price": 3
+     "price": 1
     }
    ],
    "prim": null,
@@ -33358,21 +33358,21 @@
    "stack": true,
    "npcSoldBy": [],
    "npcPrice": 262,
-   "npcBuyback": 15,
+   "npcBuyback": 13,
    "trade": true,
    "nosell": false,
    "basePrice": 262,
-   "buybackCap": 15,
+   "buybackCap": 13,
    "insc": "magery.64",
    "online": true,
    "offline": true,
    "costs": {
-    "inputsAtList": 14,
-    "expectedPerSuccessGM": 22.86,
+    "inputsAtList": 12,
+    "expectedPerSuccessGM": 19.59,
     "listValueOfOutput": 262,
-    "buybackOfOutput": 15,
-    "costOverList": 0.09,
-    "buybackMargin": -7.86
+    "buybackOfOutput": 13,
+    "costOverList": 0.07,
+    "buybackMargin": -6.59
    },
    "tested": false
   },
