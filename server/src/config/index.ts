@@ -26,6 +26,7 @@ export interface Config {
   roadAftermath: boolean;   // ROAD_AFTERMATH: a robbery on the cart road leaves a scene and tracks (server/src/world/aftermath.ts)
   onlineOnly: boolean;   // ONLINE_ONLY (owner, 2026-12-16): the page this realm serves offers no single-player game
   characterPurgeDays: number;
+  newCharactersPerDay: number;   // CHARACTERS_NEW_PER_DAY: how many characters an account may make on a realm in 24 hours, deleted ones counted; 0 is no limit
   serveGame: boolean; repoRoot: string;
   trustProxy: boolean | number | string;   // true: every hop; a number: that many proxy hops (Fly.io: 1); a string: trusted proxy addresses
   originSecret: string | null;   // CF_ORIGIN_SECRET: behind Cloudflare, only requests carrying it are served (ops/origin.ts); adds Cloudflare's hop to a TRUST_PROXY count
@@ -134,6 +135,7 @@ export function loadConfig(e: NodeJS.ProcessEnv = process.env): Config {
     onlineOnly: bool(e.ONLINE_ONLY, false),
     roadAftermath: bool(e.ROAD_AFTERMATH, false),
     characterPurgeDays: num(e.CHARACTER_PURGE_DAYS, 7, 0, 90, 'CHARACTER_PURGE_DAYS'),
+    newCharactersPerDay: num(e.CHARACTERS_NEW_PER_DAY, 8, 0, 1000, 'CHARACTERS_NEW_PER_DAY'),
     serveGame: bool(e.SERVE_GAME, true), repoRoot: findRepoRoot(),
     /* a hop count is the safe setting behind one proxy that appends the client's address (Fly.io): `true` trusts the
        left-most X-Forwarded-For entry, which the client itself can write, so per-address limits could be dodged */
