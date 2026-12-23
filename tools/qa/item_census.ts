@@ -80,7 +80,7 @@ export async function itemCensus(db: pg.Pool, realm: string, trace?: string) {
     const rejected = (await client.query('select key from game.world_state where realm_id = $1 and key = any($2::text[])',
       [realm, keys.map(k => k + '.rejected')])).rows.map(r => r.key as string);
     const quarantine = await client.query('select item_id from game.item_quarantine where realm_id = $1', [realm]);
-    const history = trace ? (await client.query(`select j.seq::text, j.tx_id, j.op, j.actor, line from game.econ_journal j
+    const history = trace ? (await client.query(`select j.seq::text, j.tx_id, j.op, j.actor, line from game.econ_log j
       cross join lateral jsonb_array_elements(j.items) line
       where j.realm_id = $1 and (line->>'sid' = $2 or line->>'into' = $2) order by j.seq`, [realm, trace])).rows : [];
     await client.query('commit');
