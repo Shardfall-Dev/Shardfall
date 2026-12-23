@@ -10,7 +10,7 @@
 
 ## Outside the game
 
-- E-mail: **[OWNER: support e-mail]**. Use it if you cannot sign in, to appeal a sanction, or for privacy requests.
+- E-mail: **support@anniabreen.com**. Use it if you cannot sign in, to appeal a sanction, or for privacy requests.
 - Discord: **[OWNER: invite link]**
 - Answers usually within **[OWNER: how fast, e.g. 3 days]**. There is no round-the-clock support.
 

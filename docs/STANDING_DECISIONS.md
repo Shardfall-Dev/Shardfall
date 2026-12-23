@@ -365,3 +365,8 @@ ultra rare) from per-family, per-region, per-NPC and per-dungeon-depth tables. P
 ## Corpses lie down with blood (owner, 2026-12-19)
 
 Asmax: "Corpses should be bloody sprite on the ground, with blood" and "EVERY SINGLE DEAD STUFF MUST BE LYING DOWN". Every corpse is the body itself on the ground: a person (player, NPC, adventurer, human enemy) is the last frame of their own Death clip on the hero3d sheets in the look and gear they died in, a creature is the last frame of its own Death sheet, and every body lies in a pool of blood (six Blender pools, `src/blood-art.js`, `tools/art-pipeline/blender/blood_decals.py` and `pack_blood.py`). The Reduced gore option draws the same pools as dark water. Never a standing sprite or a drawn-in-code figure for a corpse. Loot, the 90 s rights and decay are unchanged. `src/corpses.js`, `tests/corpse-smoke/run.py`. Open follow-up: online person bodies carry no look in the ground row, so they lie in a plain outfit until the server sends one.
+
+## Support address and closed-beta age (owner, 2026-12-23)
+
+The public contact address in the rules, privacy policy, terms and support page is **support@anniabreen.com** (Cloudflare Email
+Routing to the game's mailbox). The closed beta is for players aged 16 or older; the minimum age at launch is not decided yet.

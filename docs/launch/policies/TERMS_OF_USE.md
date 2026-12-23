@@ -4,7 +4,7 @@ Effective **[OWNER: date]**.
 
 ## 1. Who we are
 
-Anniabreen Online is run by **[OWNER: legal name]**, **[OWNER: postal address]**, **[OWNER: support e-mail]**. It is an
+Anniabreen Online is run by **[OWNER: legal name]**, **[OWNER: postal address]**, **support@anniabreen.com**. It is an
 independent game, not affiliated with or endorsed by Electronic Arts or Broadside Games.
 
 ## 2. The service
@@ -18,7 +18,7 @@ sign-up screen.]**
 
 ## 3. Your account
 
-- You must be at least **[OWNER: minimum age]**; under 18 you need a parent's or guardian's consent.
+- During the closed beta you must be at least 16 (at launch: **[OWNER: minimum age]**); under 18 you need a parent's or guardian's consent.
 - Keep your password to yourself. You answer for what is done with your account unless it was taken without your fault.
 - Do not sell, rent or give away an account.
 
@@ -47,7 +47,7 @@ notice period, e.g. 30 days]** ahead where we can.
 
 ## 8. Complaints
 
-Write to **[OWNER: support e-mail]** with your character's name and what happened. We answer within 14 days.
+Write to **support@anniabreen.com** with your character's name and what happened. We answer within 14 days.
 
 ## 9. Liability
 

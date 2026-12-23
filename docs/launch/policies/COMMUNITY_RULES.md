@@ -41,7 +41,7 @@ exploit a limit that is per account.**]**
 ## Reporting
 
 In the game, choose **Help**, or a player's menu → **Report**. A report carries your position, the characters nearby and, for a
-report about a player, the lines you saw in the last five minutes. Outside the game, write to **[OWNER: support e-mail]**.
+report about a player, the lines you saw in the last five minutes. Outside the game, write to **support@anniabreen.com**.
 
 ## What Game Masters can do
 
@@ -70,7 +70,7 @@ anyone, and a macro flag alone is never an offence.
 
 ## Appeals
 
-- Write to **[OWNER: support or appeals e-mail]** within **30 days**, with the character's name and why you think the decision
+- Write to **support@anniabreen.com** within **30 days**, with the character's name and why you think the decision
   is wrong. You do not need to be able to sign in.
 - One appeal per sanction. You get an answer within **14 days**.
 - Where possible, someone other than the Game Master who decided reviews it. **[OWNER: who reviews, while there is only one

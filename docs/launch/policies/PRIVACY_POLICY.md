@@ -4,7 +4,7 @@ Effective **[OWNER: date]**.
 
 ## Who is responsible
 
-**[OWNER: legal name of the person or company]**, **[OWNER: postal address]**, **[OWNER: privacy e-mail]** ("we") is the
+**[OWNER: legal name of the person or company]**, **[OWNER: postal address]**, **support@anniabreen.com** ("we") is the
 controller of the personal data described here.
 
 ## What we keep
@@ -94,12 +94,12 @@ as above.
 ## Your rights
 
 You may ask for access, correction, deletion, restriction or a portable copy, and object to processing based on legitimate
-interest, at **[OWNER: privacy e-mail]**. We answer within one month. You may complain to your data protection authority; ours
+interest, at **support@anniabreen.com**. We answer within one month. You may complain to your data protection authority; ours
 is **[OWNER: authority, e.g. the President of the Personal Data Protection Office (UODO) if established in Poland]**.
 
 ## Children
 
-**[OWNER: minimum age]**. We do not knowingly keep data of younger players; tell us and we delete it.
+During the closed beta: 16 or older. At launch: **[OWNER: minimum age]**. We do not knowingly keep data of younger players; tell us and we delete it.
 
 ## Changes
 
