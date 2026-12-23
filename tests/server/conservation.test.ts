@@ -92,6 +92,24 @@ for (const how of ['another character\'s drop', 'a world save'] as const) for (c
   });
 }
 
+test('take in transit: a taker who dies before the take is written: after another character\'s drop and a crash the item is where it lay, once', async () => {
+  const B = await player(srv, 'Tad'), C = await player(srv, 'Otd'); const wb = await join(srv, B.c, B.ch.id), wc = await join(srv, C.c, C.ch.id);
+  const W = srv.app.world as any, b = W.actors.get(B.ch.id); b.gh = { s: 0, end: 'veteran' };
+  const it = W.SF.EQ.make('dagger', { quality: 'exceptional', origin: 'crafted' }), sid = it.sid = crypto.randomUUID();
+  const r = W.addRemains(REALM, { name: 'pile', items: [it], x: b.s.x, y: b.s.y, sect: 0, life: 600, pile: true }); await srv.app.living!.save(); assert.equal(await onGround(srv.db, sid), 1);
+  await failWrites(srv.db, B.ch.id);
+  const t = wb.send('item', { op: 'take', from: r.nid, item: sid }); assert.equal((await answer(wb, t)).p.k, 'unsaved');
+  const pop = W.populations.get(REALM), prot = pop.prot; pop.prot = () => false; W.die(b, 'a wolf'); pop.prot = prot;   // a death leaves the belongings on the body only away from the town guard
+  assert.ok([...W.remains.values()].some((x: any) => x.owner === B.ch.id && x.cont.items.some((i: any) => i.sid === sid)), 'it lies on the body');
+  const cg = (await wc.wait(m => m.type === 'inv')).p.pack.find((i: any) => i.itemDef === 'gold'); const x = wc.send('item', { op: 'drop', item: cg.id, qty: 5 }); await answer(wc, x, 'saved');
+  const held = async () => (await srv.db.query('select 1 from game.items where id = $1', [sid])).rows.length;
+  assert.equal(await onGround(srv.db, sid), 1, 'the saved ground still has it'); assert.equal(await held(), 0);
+  crash(srv); wb.close(); wc.close(); await healWrites(srv.db); srv = await boot(srv.dbUrl);
+  assert.equal(await onGround(srv.db, sid), 1); assert.equal(await held(), 0);
+  assert.equal([...srv.app.world.remains.values()].filter(x => x.cont.items.some((i: any) => i.sid === sid)).length, 1, 'restored, once');
+  const z = await auditSupply(srv.app.db, REALM); assert.equal(z.drift, 0, JSON.stringify(z)); assert.equal(z.holdersOffCount, 0, JSON.stringify(z.holdersOff));
+});
+
 test('take in transit: while one taker\'s part of a stack is not written, nobody else can take the rest of it', async () => {
   const A = await player(srv, 'Drs'), B = await player(srv, 'Tas'), C = await player(srv, 'Ots');
   const wa = await join(srv, A.c, A.ch.id), wb = await join(srv, B.c, B.ch.id), wc = await join(srv, C.c, C.ch.id);

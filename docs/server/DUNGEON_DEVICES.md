@@ -122,7 +122,9 @@ gets one spawner per creature a fixture can call (`fx:x,y:type`, `max: 0`, like 
    `fixtures: [i, …]`); using it again answers `fixture { k: 'empty', i, msg }` with the offline line. It comes back after the
    offline time (pile and bowl 20 min, tomb and cage 25 min, shrine 15 min) once nobody is within 10 m.
 
-Like doors and levers this is live state: after a restart every fixture stands as the world makes it. A called creature is not
+Which fixtures are used is saved with the realm (the living system `fixtures`: index, place and the wall time it comes back), and a
+reward and its mark are one transaction: the claimer's item write carries the row (`server/src/world/claims.ts`), every other write
+still has it unused until then. A called creature is not
 brought back by a restart: its spawner holds none (max 0), so its saved row is dropped. Counters in `/api/ready`:
 world `fixturesUsed`, `fixturesBack`, `fixturesWoke`.
 

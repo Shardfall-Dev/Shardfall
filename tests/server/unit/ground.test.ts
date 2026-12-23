@@ -15,7 +15,7 @@ import { World, type GroundSink } from '../../../server/src/world/world';
 import { Living } from '../../../server/src/world/living';
 import { MemoryWorldStore, isFenced } from '../../../server/src/world/store';
 import { loadEconomy } from '../../../server/src/world/economy';
-import { GROUND, worldSecond } from '../../../server/src/world/ground';
+import { GROUND, packGround, worldSecond } from '../../../server/src/world/ground';
 import { ITEMS } from '../../../server/src/world/items';
 import HS = require('../../../shared/housing');
 
@@ -222,6 +222,36 @@ test('items in transit are written only in their owner\'s own write, and nobody 
   assert.ok(body.cont.items.length && body.cont.items.every((i: any) => A.w.settling.get(i.sid)?.by === 'Tess'));
   await A.living.save();
   assert.deepEqual(groundRow(store).rows.filter((r: any) => r.o === 'Tess').flatMap((r: any) => r.it), [], 'the saved body is empty until the death is written');
+});
+
+/* PL-05-06: what a snapshot by anyone else shows of an item one character both took and let go of, each not yet written. The rule is
+   where the database has it: on the saved ground until the take is written, with the character until the drop is written. */
+test('an item taken and then left on a body, neither written yet, stays where the database has it', async () => {
+  const store = new MemoryWorldStore(), clock = { ms: NOON }; const A = await server(store, clock), w = A.w as any; A.w.setTransitTracking(true);
+  const saved = (who?: string) => (packGround(A.w, REALM, 0, who ? { writer: who } : {}).rows as any[]).flatMap(r => r.it.map((i: any) => [r.k, i[0]])).filter(([, id]) => id === sid).map(([k]) => k);
+  const settle = () => A.w.settledUpTo('Tess', A.w.mark()); let sid = '';
+  const find = () => [...A.w.remains.values()].find(r => r.cont.items.some((i: any) => i.sid === sid))!;
+  const die = (a: any) => { w.die(a, 'a wolf'); assert.ok(find() && find().owner === 'Tess', 'it lies on the body'); a.ghost = false; a.ch.dead = false; a.hp = 50; };
+  const a = join(A.w, 'Tess'); a.gh = { s: 0, end: 'veteran' } as any;
+  const dagger = () => { const it = SF.EQ.make('dagger', { quality: 'exceptional', origin: 'crafted' }); it.sid = sid = crypto.randomUUID(); return it; };
+  /* taken off the saved ground, then death: still on the saved ground for everyone else, on the body in Tess's own write, once */
+  let r = w.addRemains(REALM, { name: 'pile', items: [dagger()], x: a.s.x, y: a.s.y, sect: 0, life: 600, pile: true });
+  assert.deepEqual(saved(), ['p']);
+  assert.equal(A.w.item('Tess', { op: 'take', from: r.nid, item: sid }), null); assert.deepEqual(saved(), ['p']); die(a);
+  assert.deepEqual(saved(), ['p'], 'the take is not written: the ground still has it'); assert.deepEqual(saved('Tess'), ['b'], 'her own write has it on the body');
+  /* taken back from that body, still nothing written: unchanged */
+  assert.equal(A.w.item('Tess', { op: 'take', from: find().nid, item: sid }), null); assert.deepEqual(saved(), ['p']); assert.deepEqual(saved('Tess'), []);
+  settle(); assert.deepEqual(saved(), [], 'written: with her');
+  /* put down, taken back, then death: the database has had it with her all along */
+  assert.equal(A.w.item('Tess', { op: 'drop', item: sid }), null); assert.deepEqual(saved(), []);
+  assert.equal(A.w.item('Tess', { op: 'take', from: find().nid, item: sid }), null); assert.deepEqual(saved(), []); die(a);
+  assert.deepEqual(saved(), [], 'never on the saved ground and with her at once'); assert.deepEqual(saved('Tess'), ['b']);
+  settle(); assert.deepEqual(saved(), ['b']);
+  /* put down, taken back while the drop is being written: once that is in, the ground has it until the take is written too */
+  assert.equal(A.w.item('Tess', { op: 'take', from: find().nid, item: sid }), null); settle();
+  assert.equal(A.w.item('Tess', { op: 'drop', item: sid }), null); const m = A.w.mark();
+  assert.equal(A.w.item('Tess', { op: 'take', from: find().nid, item: sid }), null); A.w.settledUpTo('Tess', m);
+  assert.deepEqual(saved(), ['p']); die(a); assert.deepEqual(saved(), ['p']); settle(); assert.deepEqual(saved(), ['b']);
 });
 
 test('one character cannot keep the realm\'s drop limit full by itself', async () => {

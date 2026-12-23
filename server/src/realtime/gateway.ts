@@ -41,9 +41,10 @@
      character, the nearby ground and what is in transit back if the command throws (answered COMMAND_UNDONE); if that fails
      too, this process stops serving and saving (the fencing path) and exits;
    - admission (MP-01-03, R-09): at most cfg.admission.perAccount open sockets per account (the next is closed 4009, and the page
-     stops retrying), perIp per client address (refused before the session is even looked up, and closed 4009 if several race
-     past that), total on this process (closed 1013 "server full": the page retries with its back-off), and a socket that has not
-     said hello within helloMs is closed 1008. The address is Fastify's request.ip, so TRUST_PROXY decides whether
+     stops retrying), perIp per client address (closed 4009 too), total on this process (closed 1013 "server full": the page retries with its back-off), and a socket that has not
+     said hello within helloMs is closed 1008. Of the total, the last cfg.admission.reserved places are kept for players whose
+     character is still in the world (they dropped and are coming back), and the last reservedGm of those for Game Masters
+     (Gateway.admit). The address is Fastify's request.ip, so TRUST_PROXY decides whether
      X-Forwarded-For is believed (only behind a proxy that sets it). */
 import { cleanQuests } from '../world/quests';
 import { shownName, type Guise } from '../world/guise';
@@ -54,7 +55,7 @@ import P = require('../../../shared/protocol');
 import CHAT = require('../../../shared/chat');
 import GH = require('../../../shared/greenhand');   // the Greenhand standing (docs/design/GREENHAND.md)
 import { originAllowed, requestOrigin } from '../auth/guard';
-import { sanctionText, type Sessions, type Sanction } from '../auth/sessions';
+import { sanctionText, type Sessions, type Sanction, type SessionRow } from '../auth/sessions';
 import type { Characters } from '../characters/service';
 import { COMMAND_UNDONE, UndoFailed, cleanWorkOrders, MOVES_TEXT, type World, type Actor, type SnapCtx, type WorldRows, type HouseFall } from '../world/world';
 import { rowsOf, ITEMS, stamp, allItems, shownProps } from '../world/items';
@@ -107,6 +108,8 @@ export const RESYNC_GAP_MS = 2000;
 /* O-07: what the living hear of a ghost (the same moans as offline, src/game.js ghostSpeech) */
 export const GHOST_MOANS = ['OOooOOoo', 'oOOoooO', 'OOoo… oOOo'];
 const BUCKET = 40, REFILL_PER_S = 20, MAX_OUTBOX_BYTES = 1 << 20, MAX_BUFFERED = 1 << 20, SESSION_CHECK_MS = 30_000, SAVE_MS = 30_000, GROUND_OP_MS = 100;
+const DROPPED_MS = 8000;   // a page in the world sends a ping every 5 s: a connection quieter than this has likely lost its network (cameBack)
+const HELLO_TIME_MS = 2000;   // a page says hello as soon as its connection opens: one silent this long gives way to a player coming back (admit)
 /* SF-QA-021 (tick cost): a 'state' is written as text by hand so that its move rows, which the world shares between every viewer
    of a body that moved (World.moveRow), are turned into text once a tick instead of once per viewer. The result is exactly
    P.encode's text (tests/server/unit/crowd.test.ts). Rows are not changed after they are made, so the cache is safe. */
@@ -146,7 +149,7 @@ export function encodeState(payload: { moves?: unknown[] } & Record<string, unkn
 /* MP-02-03: value commands waiting behind an unconfirmed one (per character); request ids remembered per character, and for
    how long; how soon a failed item write is tried again (doubling up to the cap) */
 export const HOUSE_PASS = { everyMs: 3_600_000, firstMs: 60_000 };   // MP-08h-05: the houses' upkeep pass, hourly (design 7.1)
-export const VALUE = { maxWaiting: 8, rememberIds: 64, rememberMs: 10 * 60_000, retryMs: 1000, retryMaxMs: 15_000,
+export const VALUE = { maxWaiting: 8, rememberIds: 64, rememberMs: 10 * 60_000, retryMs: 1000, retryMaxMs: 15_000, behindMs: 120_000,   // behindMs (PL-05-06): a character unsaved this long is told to the realm watch
   retryKeyMin: 16 };   // a request id this long (a UUID, a random token) is a retry key, remembered across reconnects; shorter ids are per-connection labels
 const SAVING = 'The server is still saving your last change. Try again in a moment.';
 /* tick cost at 200 players (2026-12-19): nearly all of the send is the kernel's one socket write per connection per tick (CPU profile:
@@ -179,7 +182,7 @@ export class Gateway implements PageWorld, GuideWorld {
   watch: SuspicionWatch | null = null;   // PL-03-06: action floods and accounts per address
   private fenced = false;
   counters = { saveJoined: 0, opened: 0, closed: 0, rejectedUpgrades: 0, takeovers: 0, reconnects: 0, lingered: 0, refused: 0, fencedWrites: 0, releaseRefused: 0,
-    refusedFull: 0, refusedAccount: 0, refusedIp: 0, helloTimeouts: 0,
+    refusedFull: 0, refusedAccount: 0, refusedIp: 0, helloTimeouts: 0, gaveWay: 0,
     valueCmds: 0, valueUndone: 0, undoFailed: 0, valueSaved: 0, valueUnsaved: 0, valueLate: 0, valueReplayed: 0, valueRefusedSaving: 0, itemWriteFailures: 0, ackMsTotal: 0, ackMsMax: 0,
     helpPages: 0, helpStuck: 0, guideCalls: 0, guideSteps: 0, resyncPaced: 0 };   // UOR-9c: calls for a guide, guides' steps to a Greenhand   // MP-08d: help pages filed, self-help journeys taken
 
@@ -242,7 +245,7 @@ export class Gateway implements PageWorld, GuideWorld {
     this.fenced = true;
     if (this.saver) clearInterval(this.saver); this.saver = null; this.stopHousePass();
     if (this.retryTimer) { clearTimeout(this.retryTimer); this.retryTimer = null; }
-    this.unsaved.clear();
+    this.unsaved.clear(); this.failingSince.clear();
     this.log.fatal({ connections: this.conns.size, present: this.presence.size }, why || 'realm taken over by another server process: closing every connection and saving nothing more');
     for (const c of [...this.conns]) this.refuseFenced(c);
   }
@@ -294,7 +297,7 @@ export class Gateway implements PageWorld, GuideWorld {
     if (link) { const b = link.a.characterId === id ? link.b : link.a; return [id, b.characterId, REALM_KEY + a.realmId]; }
     const w = this.world;
     const realm = (this.groundDue.get(id) ?? 0) > 0 || this.groundRetry.has(id) || w.hasTransit(id) || w.guildDue(id) || w.bannerDue(id) || w.heraldDue(id) || w.vendorDue(id)
-      || w.contractDue(id) || w.houseDebtDue(id) || w.houseWrites(id).length > 0 || w.houseItemsDue(id) || w.houseDeletes(id).length > 0;
+      || w.contractDue(id) || w.claims.due(id) || w.houseDebtDue(id) || w.houseWrites(id).length > 0 || w.houseItemsDue(id) || w.houseDeletes(id).length > 0;
     return realm ? [id, REALM_KEY + a.realmId] : [id];
   }
   /* PL-04-08: an item write queued and not yet started, per character: a later ask joins it (it snapshots at its turn anyway) */
@@ -420,6 +423,9 @@ export class Gateway implements PageWorld, GuideWorld {
     if (this.living) this.living.holdGround(a.realmId, a.characterId, on);
   }
   private gone(a: Actor) { return this.world.actors.get(a.characterId) !== a; }
+  /* PL-05-06: since when each character's items, or its position, have been failing to save (gone once a write of it commits) */
+  private failingSince = new Map<string, number>();
+  private failing(id: string, what: 'items' | 'pos', bad: boolean) { const k = what + ' ' + id; if (!bad) this.failingSince.delete(k); else if (!this.failingSince.has(k)) this.failingSince.set(k, Date.now()); }
   private mark(a: Actor, what: 'items' | 'pos', bad: boolean) {
     let u = this.unsaved.get(a.characterId);
     if (bad) { if (!u || u.a !== a) this.unsaved.set(a.characterId, u = { a, items: false, pos: false }); u[what] = true; return; }
@@ -446,7 +452,7 @@ export class Gateway implements PageWorld, GuideWorld {
     /* MP-02-03: everything about the write (whether it carries the ground, the character's items, the ground itself) is decided
        and snapshotted together when its turn in the queue comes, not when it was asked for, so it is one instant of the world
        and a write queued earlier (this character's or anyone's) has committed or failed by then */
-    let link: Link | null = null, b: Actor | null = null, journalB: JournalEntry[] = [], withGuild = false, withBanner = false, withVendors = false, withContracts = false, withDebts = false, withHerald = false;
+    let link: Link | null = null, b: Actor | null = null, journalB: JournalEntry[] = [], withGuild = false, withBanner = false, withVendors = false, withContracts = false, withDebts = false, withHerald = false, withClaims = false;
     let hgone: { id: string; realmId: string; owner: string }[] = []; let houses: { h: House; insert: boolean }[] = [], hitems: HouseItemWrite[] = [], hjournal: { realm: string; key: string; rows: JournalRow[] }[] = [];   // MP-08h-04: hitems, the house items this write carries   // MP-08h-02: the houses this write carries (copies; the live ones are marked written on commit); MP-08h-03: a new one is inserted, a changed one updated
     const p = this.queue(this.itemKeys(a), held => {
       if (this.itemWaiting.get(id)?.p === p) this.itemWaiting.delete(id);
@@ -467,8 +473,9 @@ export class Gateway implements PageWorld, GuideWorld {
       withContracts = this.world.contractDue(id);   // SBX-4: what passed between this character and a board's escrow, with the contracts row
       if (withContracts && (!fence || !this.living)) throw new Error('a contract needs a write under the realm epoch: the items are not saved until it can be');
       withDebts = !!fence && !!this.living && this.world.houseDebtDue(id);   // MP-08h-05: a fallen house's debt leaves the row with the bank gold it took
-      if (withGround || withGuild || withBanner || withVendors || withContracts || withDebts || withHerald) {   // fail closed: the items never move in the database without the ground they came from or went to
-        g = this.living!.capture(a.realmId, (withGround ? ['core', 'ground'] : []).concat(withGuild ? ['guilds'] : [], withBanner ? ['banner'] : [], withVendors ? ['vendors'] : [], withContracts ? ['contracts'] : [], withDebts ? ['housedebts'] : [], withHerald ? ['herald'] : []), ctx);
+      withClaims = !!fence && !!this.living && this.world.claims.due(id);   // PL-05-06: a one-time reward and the row that says it was claimed, together
+      if (withClaims || withGround || withGuild || withBanner || withVendors || withContracts || withDebts || withHerald) {   // fail closed: the items never move in the database without the ground they came from or went to
+        g = this.living!.capture(a.realmId, (withGround ? ['core', 'ground'] : []).concat(withGuild ? ['guilds'] : [], withBanner ? ['banner'] : [], withVendors ? ['vendors'] : [], withContracts ? ['contracts'] : [], withDebts ? ['housedebts'] : [], withHerald ? ['herald'] : [], withClaims ? ['escorts', 'fixtures'] : []), ctx);
         if (!g) throw new Error('the ground could not be captured (the realm is not served here): the items are not saved until it can be');
       }
       const rows = rowsOf(a.ch), progress = JSON.parse(JSON.stringify(this.progressOf(a)));
@@ -494,6 +501,7 @@ export class Gateway implements PageWorld, GuideWorld {
         const w = link && b && ctx.writer !== id ? b : a;   // MP-06-02: the ground went with whichever trader needed it
         if (withBanner) this.world.bannerWritten(id, false);   // still held: the retry carries the row again
         if (withVendors) this.world.vendorsFailed(id);   // UOR-4a: the vendors keep what the database holds as their base
+        if (withClaims) this.world.claims.written(id, false);
         if (withContracts) this.world.contractsFailed(id);   // SBX-4: the records keep what the database holds as their base
         if (g) { g.failed(); this.retryGround(w, true); } if (this.refusedWrite(e, a.realmId)) return;
         if (isHouseTaken(e)) {   // MP-08h-02: the deed goes back and the items are written again at once, without the house: not a database failure
@@ -501,7 +509,7 @@ export class Gateway implements PageWorld, GuideWorld {
           this.world.houseRefused(e.houseId, a); this.log.warn({ character: id, house: e.houseId }, 'a house was refused: the account already owns one');
           if (!this.gone(a)) { void this.saveItems(a); return; }
         }
-        for (const x of b ? [a, b] : [a]) { if (this.gone(x)) this.mark(x, 'items', true); else x.invDirty = true; }
+        for (const x of b ? [a, b] : [a]) { this.failing(x.characterId, 'items', true); if (this.gone(x)) this.mark(x, 'items', true); else x.invDirty = true; }
         this.itemWriteFailed(); this.log.error({ err: e.message, character: id, with: b ? b.characterId : undefined }, b ? 'saving a trade failed' : 'saving items failed');
       },
       () => {
@@ -511,6 +519,7 @@ export class Gateway implements PageWorld, GuideWorld {
         if (withBanner) this.world.bannerWritten(id, true);   // BW-08: the marks it carried are in the database with the piece
         if (withDebts) this.world.houseDebtWritten(id);   // MP-08h-05
         if (withVendors) this.world.vendorsSaved(id);   // UOR-4a: the vendors this write carried are clean (or carry on from what it wrote)
+        if (withClaims) this.world.claims.written(id, true);
         if (withContracts) this.world.contractsSaved(id);   // SBX-4: the records this write carried are clean (or carry on from what it wrote)
         const w = link && b && ctx.writer !== id ? b : a, wid = w.characterId;
         if (g) { g.done(); this.retryGround(w, false); if (ctx.mark !== undefined) this.world.settledUpTo(wid, ctx.mark); if (this.groundDue.get(wid) === due) this.groundDue.delete(wid); }
@@ -586,7 +595,7 @@ export class Gateway implements PageWorld, GuideWorld {
     for (const x of [a, b]) {
       const id = x.characterId, v = this.values.get(id);
       if (this.links.has(id)) return 'The last trade is still being saved. Accept again in a moment.';
-      if ((v && (v.failed || v.busy)) || (this.groundDue.get(id) ?? 0) > 0 || this.groundRetry.has(id) || this.world.hasPendingHouse(id) || this.world.houseItemsDue(id) || this.world.bannerDue(id) || this.world.heraldDue(id) || this.world.vendorDue(id) || this.world.contractDue(id) || this.world.houseDebtDue(id) || this.world.houseWrites(id).length > 0 || this.world.houseDeletes(id).length > 0) return 'Something is still being saved. Accept again in a moment.';   // MP-08h-05: an upkeep debt or a house change goes with the character's own write   // MP-08h-02: a house not yet written goes with its placer's own write, never a trade's (BW-08: so do held war marks)
+      if ((v && (v.failed || v.busy)) || (this.groundDue.get(id) ?? 0) > 0 || this.groundRetry.has(id) || this.world.hasPendingHouse(id) || this.world.houseItemsDue(id) || this.world.bannerDue(id) || this.world.heraldDue(id) || this.world.vendorDue(id) || this.world.contractDue(id) || this.world.claims.due(id) || this.world.houseDebtDue(id) || this.world.houseWrites(id).length > 0 || this.world.houseDeletes(id).length > 0) return 'Something is still being saved. Accept again in a moment.';   // MP-08h-05: an upkeep debt or a house change goes with the character's own write   // MP-08h-02: a house not yet written goes with its placer's own write, never a trade's (BW-08: so do held war marks)
     }
     if (this.fenced || this.stopping) return 'The server is moving. Try again in a moment.';
     return null;
@@ -744,7 +753,7 @@ export class Gateway implements PageWorld, GuideWorld {
   private lastCommit = new Map<string, number>();
   private committedAfter(id: string, seq: number) { return (this.lastCommit.get(id) ?? 0) > seq; }
   private itemsCommitted(id: string, stamp: number) {
-    this.lastCommit.set(id, Math.max(stamp, this.lastCommit.get(id) ?? 0));
+    this.failing(id, 'items', false); this.lastCommit.set(id, Math.max(stamp, this.lastCommit.get(id) ?? 0));
     this.retryDelay = VALUE.retryMs;   // the database answers again
     const v = this.values.get(id); if (!v || !v.failed) return;
     v.failed = false;
@@ -754,7 +763,11 @@ export class Gateway implements PageWorld, GuideWorld {
   /* MP-02-03 degraded mode: characters whose item write failed and is not in yet (their item and counter commands wait) */
   degraded() {
     let waiting = 0; for (const v of this.values.values()) if (v.failed) waiting++;
-    return { characters: waiting, unsavedGone: this.unsaved.size, retrying: !!this.retryTimer, inTransit: this.world.settling.size, degraded: waiting > 0 || this.unsaved.size > 0 };
+    let first = Infinity; for (const t of this.failingSince.values()) if (t < first) first = t;
+    const oldestMs = first === Infinity ? 0 : Math.max(0, Date.now() - first), world = this.living ? this.living.behind() : null;
+    return { characters: waiting, unsavedGone: this.unsaved.size, retrying: !!this.retryTimer, inTransit: this.world.settling.size,
+      oldestMs, world, behind: oldestMs > VALUE.behindMs || !!world?.behind,   // PL-05-06: behind is what the realm watch raises an alert on
+      degraded: waiting > 0 || this.unsaved.size > 0 || !!world?.behind };
   }
   /* forget remembered request ids after a while (the periodic save) */
   private sweepValues() {
@@ -786,8 +799,8 @@ export class Gateway implements PageWorld, GuideWorld {
     const itemsBehind = (a: Actor) => this.links.has(a.characterId) || (this.itemJobs.get(a.characterId) || 0) > 0 ||   /* UOR-3g: a trader whose pair write is still owed: its pet rows go only with that write */ (this.gone(a) ? !!this.unsaved.get(a.characterId)?.items && this.unsaved.get(a.characterId)!.a === a : a.invDirty);
     return this.queue(list.map(a => a.characterId), () => this.fenced ? Promise.reject(new Error('this process stopped saving')) : this.chars.savePositions(JSON.parse(JSON.stringify(list.map(a => ({ id: a.characterId, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, town: a.info.town, stam: a.s.stam, hotbar: a.hotbar, locks: a.locks, ignores: a.ignores, law: a.ch ? this.world.lawRow(a) : undefined, pets: a.ch && itemsBehind(a) ? undefined : this.world.savedPets(a), greenhand: a.gh,   // UOR-5a: while an item write is pending, the pet rows go with it
       combat: a.ch && !itemsBehind(a) ? this.progressOf(a) : undefined })))), fence),
-      e => { if (this.refusedWrite(e, realmId)) return; for (const a of list) { if (this.gone(a)) this.mark(a, 'pos', true); else a.dirty = true; } this.log.error({ err: e.message }, 'saving positions failed'); },
-      () => { for (const a of list) this.mark(a, 'pos', false); });
+      e => { if (this.refusedWrite(e, realmId)) return; for (const a of list) { this.failing(a.characterId, 'pos', true); if (this.gone(a)) this.mark(a, 'pos', true); else a.dirty = true; } this.log.error({ err: e.message }, 'saving positions failed'); },
+      () => { for (const a of list) { this.failing(a.characterId, 'pos', false); this.mark(a, 'pos', false); } });
   }
   /* retry the writes that failed for characters no longer in the world */
   private retryUnsaved(only?: string) {
@@ -815,8 +828,9 @@ export class Gateway implements PageWorld, GuideWorld {
       preValidation: async (req: FastifyRequest, reply: FastifyReply) => {
         if (this.fenced) { this.counters.rejectedUpgrades++; return reply.code(503).send({ error: { code: 'try_later', message: 'The server is moving. Reconnect in a moment.' } }); }
         if (!originAllowed(this.cfg, requestOrigin(req))) { this.counters.rejectedUpgrades++; return reply.code(403).send({ error: { code: 'bad_origin', message: 'Origin not allowed.' } }); }
-        // MP-01-03: an address already at its cap is refused here, before the session costs a database read (open() checks again)
-        if (this.openFrom(req.ip) >= this.cfg.admission.perIp) { this.counters.rejectedUpgrades++; this.counters.refusedIp++; return reply.code(429).send({ error: { code: 'too_many_connections', message: 'Too many connections from this address.' } }); }
+        // MP-01-03: an address at its cap is refused in open(): a page is told why only by a close code (a refused upgrade says nothing
+        // to it), and only there is it known whether one of those connections is this player's own dead one. The global limit per
+        // address (RATE_LIMIT_PER_MINUTE) bounds the session reads this costs.
         const s = await this.sessions.lookup(req.cookies[this.cfg.cookiePrefix + 'sf_session']);
         if (!s || s.kind !== 'full' || (await this.sessions.recheck(s)) !== 'ok') { this.counters.rejectedUpgrades++; return reply.code(401).send({ error: { code: 'not_signed_in', message: 'Please sign in.' } }); }
         req.sess = s; req.sessToken = req.cookies[this.cfg.cookiePrefix + 'sf_session'];
@@ -834,12 +848,12 @@ export class Gateway implements PageWorld, GuideWorld {
       ip: req.ip, helloTimer: null };
     c.log = this.log.child({ conn: c.id, account: c.accountId });
     /* MP-01-03: counted here, where adding the connection cannot interleave with another open (the upgrade check above can) */
-    const A = this.cfg.admission, refuse = this.admit(c);
+    const A = this.cfg.admission, refuse = this.admit(c, this.isGm(req.sess!));
     this.conns.add(c); this.counters.opened++; c.log.info('ws open');
     if (refuse) {
       c.log.warn({ ip: c.ip, why: refuse }, 'connection refused');
       if (refuse === 'full') { this.counters.refusedFull++; this.close(c, P.CLOSE.TRY_LATER, 'server full', true); }
-      else { if (refuse === 'account') this.counters.refusedAccount++; else this.counters.refusedIp++;
+      else { if (refuse === 'account') this.counters.refusedAccount++; else { this.counters.refusedIp++; this.noteIpRefusal(c.ip); }
         this.close(c, P.CLOSE.TOO_MANY, refuse === 'account' ? 'too many connections for this account' : 'too many connections from this address', true); }
     } else this.helloDeadline(c, A.helloMs);
     socket.on('pong', () => { c.alive = true; });
@@ -860,11 +874,38 @@ export class Gateway implements PageWorld, GuideWorld {
   }
   /* MP-01-03: sockets still open (one already closing — taken over, kicked — no longer counts) */
   private openFrom(ip: string) { const k = addrPrefix(ip); let n = 0; for (const c of this.conns) if (addrPrefix(c.ip) === k && c.socket.readyState === 1) n++; return n; }   // IPv6 by its /64 (O-04)
-  private admit(c: Conn): 'full' | 'account' | 'ip' | null {
-    const A = this.cfg.admission; let all = 0, acct = 0, ip = 0;
-    const k = addrPrefix(c.ip); for (const o of this.conns) { if (o.socket.readyState !== 1) continue; all++; if (o.accountId === c.accountId) acct++; if (addrPrefix(o.ip) === k) ip++; }
-    return all >= A.total ? 'full' : acct >= A.perAccount ? 'account' : ip >= A.perIp ? 'ip' : null;
+  /* PL-05: a refusal by WS_MAX_PER_IP is logged (once a minute per address prefix), so a shared mobile or office address turned
+     away in the first days shows in the logs and the limit can be raised */
+  private ipRefusalLogged = new Map<string, number>();
+  private noteIpRefusal(ip: string) {
+    const k = addrPrefix(ip), now = Date.now(); if ((this.ipRefusalLogged.get(k) || 0) > now - 60_000) return;
+    if (this.ipRefusalLogged.size > 5000) this.ipRefusalLogged.clear();
+    this.ipRefusalLogged.set(k, now); this.log.warn({ addr: k.replace(/\.\d+$/, '.x'), open: this.openFrom(ip), perIp: this.cfg.admission.perIp, refusedIp: this.counters.refusedIp }, 'connection refused: too many from one address (WS_MAX_PER_IP)');
   }
+  /* PL-05-06: the last places. Everyone may take all but the reserved ones. Past that a player who dropped comes back: its character
+     is still in the world and its account is not playing on another connection. Coming back never adds a place where it can help it:
+     the account's own old connections are closed first (quiet, or never entered), then the oldest one of anybody that has had time
+     to say hello and has not; only then does it take a reserved place, all but the Game Masters'. */
+  private admit(c: Conn, gm: boolean): 'full' | 'account' | 'ip' | null {
+    const A = this.cfg.admission, k = addrPrefix(c.ip), now = Date.now(), plain = A.total - A.reserved;
+    const others = () => [...this.conns].filter(o => o !== c && o.socket.readyState === 1);
+    const mine = (l: Conn[]) => l.filter(o => o.accountId === c.accountId), near = (l: Conn[]) => l.filter(o => addrPrefix(o.ip) === k);
+    let l = others(), limit = gm ? A.total : plain;
+    if ((l.length >= plain || mine(l).length >= A.perAccount || near(l).length >= A.perIp) && this.cameBack(c, mine(l), now)) {   // also at its account's or address's cap: a page refused for those stops trying
+      for (const o of mine(l)) this.giveWay(o);
+      l = others(); if (near(l).length >= A.perIp) return 'ip';
+      if (l.length >= plain) { const idle = l.find(o => !o.characterId && !o.joining && now - o.openedAt >= HELLO_TIME_MS); if (idle) { this.giveWay(idle); l = others(); } }   // conns is in the order they opened
+      limit = Math.max(limit, A.total - A.reservedGm);
+    }
+    return l.length >= limit ? 'full' : mine(l).length >= A.perAccount ? 'account' : near(l).length >= A.perIp ? 'ip' : null;
+  }
+  private cameBack(c: Conn, mine: Conn[], now: number) {
+    if (mine.some(o => o.joining || o.characterId && now - o.lastRefill < DROPPED_MS)) return false;
+    for (const a of this.world.actors.values()) if (a.accountId === c.accountId) return true;
+    return false;
+  }
+  private giveWay(c: Conn) { this.counters.gaveWay++; if (c.characterId) this.close(c, P.CLOSE.TAKEN_OVER, 'back on another connection', false); else this.close(c, P.CLOSE.TRY_LATER, 'server full', true); }   // a page told it was taken over does not come back by itself
+  private isGm(s: SessionRow) { return this.sessions.isGm(s) || !!this.cfg.gm.hash && !!this.cfg.gm.accounts && this.cfg.gm.accounts.has(s.account_id); }
   private take(c: Conn) { const now = Date.now(); c.tokens = Math.min(BUCKET, c.tokens + (now - c.lastRefill) / 1000 * REFILL_PER_S); c.lastRefill = now; if (c.tokens < 1) return false; c.tokens -= 1; return true; }
 
   /* receipt to handled, per message type (the metrics' command latency; a move is only queued here, the world applies it next tick) */
@@ -1044,7 +1085,7 @@ export class Gateway implements PageWorld, GuideWorld {
       return;
     }
     if (m.type === 'fixture') {   // MP-05-09d: a hoard, tomb, shrine, cage or bowl beside you; the world answers what it paid
-      const why = this.world.fixture(c.characterId, m.p.i as number);
+      const why = this.links.has(c.characterId) ? 'Your last trade is still being saved. Try again in a moment.' : this.world.fixture(c.characterId, m.p.i as number);   // a pair write cannot carry the fixtures row
       if (why) { this.world.metrics.reject('refused:fixture'); this.send(c, 'combat', { k: 'refused', what: 'fixture', reason: why }, m.id, true); }
       return;
     }

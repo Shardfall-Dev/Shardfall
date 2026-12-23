@@ -67,7 +67,7 @@ test('the rules are the game’s: minimums, the window, the limit, the bite, the
   assert.match(tameRefusal(SF, { ...base, type: 'orc', d: DATA.species.orc })!, /cannot be tamed/);
   assert.match(tameRefusal(SF, { ...base, owned: true })!, /already has a master/);
   assert.match(tameRefusal(SF, { ...base, angry: true })!, /too angry/);
-  assert.match(tameRefusal(SF, { ...base, pets: 5 })!, /too many followers/); assert.equal(tameRefusal(SF, { ...base, pets: 4 }), null, 'a hound fills one control slot (SBX-14)');
+  assert.match(tameRefusal(SF, { ...base, pets: 5 })!, /too many followers/); assert.equal(tameRefusal(SF, { ...base, pets: 3 }), null, 'a hound fills two control slots');
   assert.match(tameRefusal(SF, { ...base, cdLeft: 3.2 })!, /not ready \(4 s\)/);
   const bear = DATA.species.bear, rat = DATA.species.rat;
   let hits = 0; const rng = SIM.stream(3, 't'); for (let i = 0; i < 400; i++) { const r = beastBlow(SF, bear, rat, rng); if (r.hit) { hits++; assert.ok(r.dmg >= 0 && r.dmg <= bear.dmg![1]); } }

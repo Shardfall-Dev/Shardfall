@@ -34,8 +34,10 @@ export interface Config {
   rateLimit: { globalPerMin: number; authPerMin: number };
   viewRadius: number;
   /* connection admission (MP-01-03, R-09): open sockets per account and per client address (the address Fastify reports, which
-     honours TRUST_PROXY), every socket on this process, and how long a socket may stay open without a hello */
-  admission: { perAccount: number; perIp: number; total: number; helloMs: number };
+     honours TRUST_PROXY), every socket on this process, and how long a socket may stay open without a hello.
+     reserved: of `total`, the places only a returning player (its character is still in the world) or a Game Master may take;
+     reservedGm: of those, the ones only a Game Master may take */
+  admission: { perAccount: number; perIp: number; total: number; reserved: number; reservedGm: number; helloMs: number };
   /* D-05 (owner 2026-12-06, docs/server/LOGOUT.md): how long a character whose player left (or lost the connection) stays in the
      world, attackable, unless it rested safely (an inn out of combat, its own secure camp). 0 turns the rule off (only the short
      reconnect grace; sign-outs leave at once; another character of the account takes over): the server test suites use that */
@@ -64,6 +66,13 @@ const num = (v: string | undefined, dflt: number, min: number, max: number, name
   if (v === undefined || v === '') return dflt; const n = Number(v);
   if (!Number.isFinite(n) || n < min || n > max) throw new Error(`${name} must be a number from ${min} to ${max}`); return n;
 };
+
+/* the places on this process and how many of them are kept (Config.admission). Unset, a small process keeps fewer (a tenth) */
+function places(e: NodeJS.ProcessEnv) {
+  const total = num(e.WS_MAX_CONNECTIONS, 2000, 1, 1000000, 'WS_MAX_CONNECTIONS');
+  const reserved = Math.floor(num(e.WS_RESERVED_PLACES, Math.min(12, Math.floor(total / 10)), 0, total - 1, 'WS_RESERVED_PLACES'));
+  return { total, reserved, reservedGm: Math.floor(num(e.WS_RESERVED_GM, Math.min(2, reserved), 0, reserved, 'WS_RESERVED_GM')) };
+}
 
 export function loadConfig(e: NodeJS.ProcessEnv = process.env): Config {
   const missing: string[] = []; const need = (k: string) => { const v = e[k]; if (!v) missing.push(k); return v || ''; };
@@ -137,7 +146,7 @@ export function loadConfig(e: NodeJS.ProcessEnv = process.env): Config {
     metricsToken: e.METRICS_TOKEN || null, metricsLogSeconds: num(e.METRICS_LOG_SECONDS, env === 'test' ? 0 : 60, 0, 3600, 'METRICS_LOG_SECONDS'),
     viewRadius: num(e.WORLD_VIEW_RADIUS, 40, 2, 200, 'WORLD_VIEW_RADIUS'),
     admission: { perAccount: num(e.WS_MAX_PER_ACCOUNT, 3, 1, 100, 'WS_MAX_PER_ACCOUNT'), perIp: num(e.WS_MAX_PER_IP, 30, 1, 100000, 'WS_MAX_PER_IP'),
-      total: num(e.WS_MAX_CONNECTIONS, 2000, 1, 1000000, 'WS_MAX_CONNECTIONS'), helloMs: num(e.WS_HELLO_SECONDS, 10, 1, 300, 'WS_HELLO_SECONDS') * 1000 },
+      ...places(e), helloMs: num(e.WS_HELLO_SECONDS, 10, 1, 300, 'WS_HELLO_SECONDS') * 1000 },
     tickStallExitMs: num(e.TICK_STALL_EXIT_SECONDS, env === 'test' ? 0 : 60, 0, 3600, 'TICK_STALL_EXIT_SECONDS') * 1000,   // PL-03-02 watchdog (ops/watchdog.ts); 0 = off
     logoutLingerMs: num(e.LOGOUT_LINGER_SECONDS, 300, 0, 3600, 'LOGOUT_LINGER_SECONDS') * 1000,
     shutdownGraceMs: num(e.SHUTDOWN_GRACE_SECONDS, 25, 1, 3600, 'SHUTDOWN_GRACE_SECONDS') * 1000,   // keep under the host's kill_timeout (30 s on Fly)

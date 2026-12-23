@@ -63,6 +63,10 @@ with sync_playwright() as p:
       const b = document.querySelector('#hsbar').getBoundingClientRect(); __SF.hsStop(); return { top: b.top, bottom: b.bottom, left: b.left, right: b.right, h: innerHeight, w: innerWidth }; }""")
     check(r['top'] > r['h'] * 0.6 and r['left'] >= 64 and r['right'] <= r['w'] - 200, 'on a phone held sideways the survey bar sits low, between the Say button and the action buttons', r)
     pg.set_viewport_size({'width': 1280, 'height': 800}); pg.wait_for_timeout(200)
+    # PL-05-06: another's vendor in your house can be sent away from its window, and only there
+    r = pg.evaluate("""() => { const S = __SF, P = S.P, view = o => { P.talkTo = { nid: 5, name: 'Jory', x: P.x, y: P.y }; S.VND.view = Object.assign({ nid: 5, name: 'Jory, hired vendor', owner: 'Ann <b>', mine: false, quit: false, goods: [], purse: 10 }, o); const b = S.vnPanel()[1]; P.talkTo = null; S.VND.view = null; return b; };
+      return { mine: view({ away: true }), other: view({}) }; }""")
+    check('Send away' in r['mine'] and 'Ann &lt;b&gt;' in r['mine'] and '<b>' not in r['mine'].split('Your house')[1] and 'Send away' not in r['other'], "the owner of a house may send another's vendor away; a visitor sees no such button", r)
     # MP-08h-03: the kit door's leaf follows the server's door state; the sign window's body for an owner, a co-owner and a stranger
     r = pg.evaluate("""() => { const { hsSetAll, HSU, hsNews, DOORS } = __SF; const x0 = Math.round(__SF.P.x) + 8, y0 = Math.round(__SF.P.y) - 4, d0 = DOORS.length;
       hsSetAll([{ id: 'a', plan: 'cottage_timber', x: x0, y: y0, side: 'S', name: 'A', owner: 'A', door: 0 }]); const rec = HSU.houses.get('a');

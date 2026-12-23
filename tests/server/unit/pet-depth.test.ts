@@ -84,8 +84,9 @@ function townScene() {
 
 /* SBX-14, pet depth (after the era, under our own names): control slots, bonding and a bonded pet's spirit. Rules: src/skills.js
    SK.petSlots / slotRefusal / BOND, docs/server/PETS.md. */
-test('control slots: kinds fill 1-3 slots of five; a new pet must fit; pets kept from before stay', () => {
-  assert.deepEqual(['rat', 'horse', 'hound', 'spider', 'snapper', 'dire_wolf', 'dread_spider'].map(t => SF.SK.petSlots(t)), [1, 1, 1, 2, 2, 3, 3]);
+test('control slots: kinds fill 1-4 slots of five; a new pet must fit; pets kept from before stay', () => {
+  assert.deepEqual(['rat', 'horse', 'hound', 'spider', 'snapper', 'dire_wolf', 'dread_spider'].map(t => SF.SK.petSlots(t)), [1, 1, 2, 2, 2, 3, 4]);
+  assert.deepEqual(['alligator', 'bear', 'grizzly_bear', 'black_bear', 'boar'].map(t => SF.SK.petSlots(t)), [3, 3, 3, 2, 2]);
   assert.equal(SF.SK.slotRefusal(2, 'dire_wolf'), null); assert.match(SF.SK.slotRefusal(3, 'dire_wolf'), /too many followers.*3 of 5 control slots; 2 free/);
   const { w, a, beast } = townScene();
   const wolf = beast('dire_wolf', 1.5); checks(true, () => { assert.equal(w.pet('Dorna', { op: 'tame', nid: wolf.nid }), null); ticks(w, SF.TAME.time + .2); }); assert.ok(wolf.pet, 'a dire wolf: 3 slots');
