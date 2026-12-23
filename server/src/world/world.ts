@@ -52,6 +52,7 @@ import { RareFinds } from './rarefinds';
 import { COAT, refuseCoat, coat, bladeVenom, type CoatTask } from './venom';
 import { GATHER, EXHAUSTED, isBankDry, Nodes, spotAt, reachOf, refuseStart, refuseSurvey, resolve, survey, type ResourceData, type Spot, type Outcome, type SeaCtx, type DeepNews } from './gather';
 import DS = require('../../../shared/deepsea');   // UOR-6d deep-sea fishing
+import FTK = require('../../../shared/folktalk');   // 2026-12-23: townsfolk small talk (the sky worth a word)
 import WXR = require('../../../shared/weather');   // UOR-9a: a storm over the angler (the realm's weather from the wall clock)
 import { CRAFT, planFor, stationFor, refuseCraft, attempt, refuseRepair, repairOne, type CraftCmd, type Attempt, type Repaired, type Plan } from './craft';
 import { WARD_EFFECTS, castWard, reboundHit, reflectFor, wardsExpire, clearWards, wardStatus, type Wards } from './wards';
@@ -4348,7 +4349,7 @@ export class World {
     const r = W.d.witness, pop = this.populations.get(a.realmId), sees = (x: number, y: number) => !pop || pop.los(x, y, a.s.x, a.s.y);
     for (const g of W.list) if (!g.foe && !g.beast && Math.hypot(g.s.x - a.s.x, g.s.y - a.s.y) <= r && sees(g.s.x, g.s.y)) W.engage(g, o);
     let cry: Folk | null = null; this.near(a.realmId, a.s.x, a.s.y, r, b => { if (!cry && b.kind === 'folk' && sees(b.s.x, b.s.y)) cry = b as Folk; });
-    const f = cry as Folk | null; if (f) { this.event(a.realmId, f.s.x, f.s.y, { k: 'guard', t: f.nid, say: o.noto === 'murderer' ? 'Murder! Guards!' : 'Guards! Guards!' }); W.call(f.s.x, f.s.y, o, f.d.town); }
+    const f = cry as Folk | null; if (f) { this.event(a.realmId, f.s.x, f.s.y, { k: 'guard', t: f.nid, say: o.noto === 'murderer' ? 'Murder! Guards!' : 'Guards! Guards!' }); W.call(f.s.x, f.s.y, o, f.d.town); this.folk.get(a.realmId)?.news(f.d.town, 'crime'); }   // 2026-12-23: and the town talks about it for a while
   }
   /* "Guards!" said overhead (src/law.js lawCallOut): once every 6 s, only in a guarded town, only for a grey or red the speaker can
      see within 18 m. The speaker is told what came of it. */
@@ -8481,6 +8482,7 @@ export class World {
       },
       hears: (r, x, y, rad) => { let n = false; this.near(r, x, y, rad, b => { if (b.kind === 'player' && !(b as Actor).ghost) n = true; }); return n; },
       stroke: (r, x, y, skill, rad) => this.folkStroke(r, x, y, skill, rad),
+      sky: (_r, x, y) => FTK.sky(WXR.at(this.wallNow(), x, y)),   // 2026-12-23: the sky the pages draw (shared/weather.js), for the townsfolk's talk and their run from the rain
       near: (r, x, y, rad, fn) => this.near(r, x, y, rad, fn as (b: Body) => void),   // 2026-12-14: crowd steering (townsfolk.ts crowdDir)
       piles: () => { const m = this.marketOf(realmId); return m ? m.stores.mynoc as any : null; },   // MP-04-01: Mynoc's piles are the market's stores
       sold: (town, item, q) => { const m = this.marketOf(realmId); if (m) m.store(town, item, q); },

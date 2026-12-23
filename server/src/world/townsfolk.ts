@@ -47,6 +47,13 @@
    the gardener on Crown Green, the grooms at the mews and the scullion at the castle kitchen move between four spots of their place
    (exported, as a stroll's) every 22-38 s, and take a stroke every 5-8 s while anyone sees them (folk { swing: 1 }, the lunge offline);
    arriving at a stop of a stroll or of work, one time in three they say the act's line in earshot, then nothing for 40 s.
+   2026-12-23, the day's talk and the rain (shared/folktalk.js, docs/design/TOWN_DAYS.md): at a meal or the evening's gathering a remark
+   may be answered by the neighbour it was said to, three seconds later; what is said fits the hour, the sky over the town and
+   what the town has just seen (a fright or a crime is its news for FT.NEWS_S). Someone standing at a stop of a stroll, at home
+   or at work says a word to a character who comes within FOLK.greetR. When it is wet over a town (host.sky, asked once per
+   town every FOLK.skyEvery seconds), a stroll or a wander is spent under a roof instead: at the inn or hall of the same
+   person's evening, or at home where the town has no hall indoors (Folk.rainB, worked out once at the start). All of it runs
+   inside the once-a-second think and only where a character is in earshot, so it costs nothing with nobody near.
    Not here: guards (their own system since MP-04-03, server/src/world/watch.ts), the travelling merchant and the adventurers (their
    own walks, merchant.ts and adventurers.ts), and the routines of those who keep a counter (Brega's forge, the veteran's drill, the
    fiddler's sets: MP-04-02h, server/src/world/keepers.ts, at their posts). */
@@ -54,6 +61,7 @@ import fs = require('node:fs');
 import path = require('node:path');
 import COL = require('../../../shared/collision');
 import MV = require('../../../shared/movement');
+import FT = require('../../../shared/folktalk');   // 2026-12-23: small talk for the hour, the sky and the town's news
 import type { SimApi, SimSearch } from '../../../shared/game-rules-adapter';
 import { newSearch } from './gridsearch';   // 2026-12-17 (AI-04): SIM.newSearch node for node, cheaper
 import { Merchant, checkTrader, type TraderData, type Cargo, type MerchantHost } from './merchant';   // MP-04-01b
@@ -106,6 +114,13 @@ export const FOLK = {
   safetyFall: 6,        // safety lost per game hour
   homeShelter: 45,      // home is the shelter if this close, else the nearest building of the town
   chatR: 3.5, hearChat: 16, hearSleep: 14, chatEvery: [25, 3, 13], zzzEvery: 7,
+  /* 2026-12-23 (shared/folktalk.js) */
+  replyS: 3,            // a neighbour answers a remark this many seconds later
+  greetR: 5,            // a character this close to someone standing in the street, at home or at work gets a word
+  greetLook: [6, 5],    // nobody that close: look again in 6 + (hash % 5) seconds
+  greetEvery: [50, 40], // a word said: the next no sooner than 50 + (hash % 40) seconds later
+  skyEvery: 10,         // the sky over a town is asked this often (seconds)
+  roofR: 6,             // a block's place within this of a building's middle (the town's shelters) is under a roof
   /* MP-04-02c (townlife.js lifeSit, LIFE_SIT) */
   sitReach: 7.5 * 1.4,  // a chair this far (|dx| + |dy|) from where the patron stands at the hall
   sitAgain: 20,         // whether they sat or not, ask again this many seconds later
@@ -188,6 +203,8 @@ export interface Folk {
   sent: string;                         // act|doing as last told
   safety: number;                       // MP-04-02b: fright, 1 at a fresh one, falling by FOLK.safetyFall an hour (SIM.NEEDS.safety)
   chatAt: number; zzzAt: number;        // the next overhead line at a meal or gathering, and asleep
+  reply: string; replyAt: number;       // 2026-12-23: the answer owed to a neighbour's remark, and when it is said
+  rainB: number; wet: boolean;          // 2026-12-23: the block spent under a roof when it rains (-1: none), and doing so now
   seat: number; seated: boolean;        // MP-04-02c: the chair taken (-1: none), and sitting on it
   seatBy: number; seatUntil: number; seatCool: number;
   carry: number; strokeAt: number; casts: number;   // MP-04-02d: the haul in hand (a porter: the crate), the next stroke, a fisher's casts
@@ -202,7 +219,7 @@ export interface Folk {
 export function newFolk(nid: number, realmId: string, d: FolkData): Folk {
   return { kind: 'folk', nid, realmId, s: { x: d.home[0], y: d.home[1], sect: 2 }, speed: 0, changed: false, cell: -1, slot: -1, d,
     bi: -1, si: 0, act: 'home', doing: 'home', goal: null, path: null, wi: 0, search: null, big: false, retried: false, dwellUntil: 0, retryAt: 0,
-    prog: { t: 0, d: Infinity }, stuck: 0, replans: 0, opened: [], sent: '', safety: 0, chatAt: 0, zzzAt: 0, seat: -1, seated: false, seatBy: 0, seatUntil: 0, seatCool: 0,
+    prog: { t: 0, d: Infinity }, stuck: 0, replans: 0, opened: [], sent: '', safety: 0, chatAt: 0, zzzAt: 0, reply: '', replyAt: 0, rainB: -1, wet: false, seat: -1, seated: false, seatBy: 0, seatUntil: 0, seatCool: 0,
     carry: 0, strokeAt: 0, casts: 0, haul: false, backAt: 0, final: null, hop: null, leg: 0, stepAt: 0, said: -1, forgedAt: -Infinity,
     nav: 'idle', qAt: 0, qServed: 0, qNodes: 0, ckey: '' };
 }
@@ -233,6 +250,7 @@ export interface FolkHost {
   told(f: Folk, say?: string, swing?: boolean): void;    // what the person is doing changed, a line said overhead or a swing (MP-04-02f): tell those who see them
   danger(realmId: string, x: number, y: number, r: number): FolkThreat | null;   // MP-04-02b: the nearest creature in sight that would fight a citizen
   hears(realmId: string, x: number, y: number, r: number): boolean;            // MP-04-02b: a living character within r
+  sky?(realmId: string, x: number, y: number): FT.Sky;   // 2026-12-23: the weather worth a word over this point ('' fair, or no weather known)
   stroke(realmId: string, x: number, y: number, skill: 'mining' | 'lumberjacking', r: number): boolean;   // MP-04-02d: one from a stocked node within r (false: none)
   piles?(): OrePiles | null;            // MP-04-01: Mynoc's piles, the market's stores for the town (else the realm keeps its own, unsaved)
   sold?(town: string, item: string, q: number): void;   // MP-04-01: a haul sold into the town's stores (townlife.js lifeSell)
@@ -304,7 +322,7 @@ export class Townsfolk {
   private cache = new Map<string, number[][]>();
   private left = 0; private until = 0;   // this tick's search budget: nodes, and the time it ends
   private tick = 0;
-  stats = { walks: 0, jumps: 0, searches: 0, cached: 0, failed: 0, gaveUp: 0, doors: 0, walking: 0, frights: 0, sheltering: 0, lines: 0, sat: 0, seated: 0, strokes: 0, hauls: 0, sold: 0, crates: 0, stairs: 0,
+  stats = { walks: 0, jumps: 0, searches: 0, cached: 0, failed: 0, gaveUp: 0, doors: 0, walking: 0, frights: 0, sheltering: 0, lines: 0, greets: 0, exchanges: 0, rained: 0, sat: 0, seated: 0, strokes: 0, hauls: 0, sold: 0, crates: 0, stairs: 0,
     fetches: 0, swings: 0, musters: 0, loads: 0, weighed: 0, forged: 0, docked: 0, tended: 0,
     /* 2026-12-17 (AI-04) navigation telemetry: walkers waiting for a path now, the oldest wait now and the longest any of them has gone
        without nodes, waits (s, enqueue to a finished search) over the last FOLK.waits searches, nodes a finished search took, searches
@@ -315,6 +333,8 @@ export class Townsfolk {
   readonly ore: OrePiles;   // MP-04-02f: Mynoc's ore piles in this realm (MP-04-01: the market's stores for Mynoc, saved with it)
   private seatOcc: Int32Array; private seatBad: Float64Array;   // MP-04-02c: who has each chair (nid, 0 free), and until when nobody tries it
   private lastHour = -1;
+  /* 2026-12-23: per town, the sky (asked every FOLK.skyEvery seconds at the town's first shelter), and its news and until when */
+  private towns = new Map<string, { at: Spot | null; sky: FT.Sky; skyAt: number; news: FT.News; newsUntil: number }>();
   readonly merchant: Merchant | null = null;   // MP-04-01b: Tobin and Hale on the cart road (not in list: their own walk)
   readonly adventurers: Adventurers | null = null;   // MP-04-04d: the wandering adventurers (not in list: their own walk)
   readonly roadlife: Roadlife | null = null;   // Living World part 2: bards, criers and the road's passers-by (not in list: their own walk)
@@ -325,7 +345,7 @@ export class Townsfolk {
     this.seatOcc = new Int32Array(data.seats.length); this.seatBad = new Float64Array(data.seats.length);
     const hour = host.hour();
     for (const d of data.people) {
-      const f = newFolk(host.nextNid(), realmId, d);
+      const f = newFolk(host.nextNid(), realmId, d); f.rainB = this.rainBlock(d);
       const b = this.blockAt(f, hour);
       if (b >= 0) { f.bi = b; f.si = this.firstStop(f, b); const p = this.stop(f); this.put(f, p[0], p[1]); f.act = f.doing = d.blocks[b][2]; f.sent = f.act + '|' + f.doing; f.dwellUntil = host.now() + this.dwellOf(f); }
       else this.put(f, d.home[0], d.home[1]);
@@ -344,6 +364,27 @@ export class Townsfolk {
       const R = host.road, by = this.byNid;
       this.roadlife = new Roadlife(realmId, data.roadlife, Object.assign({ near: host.near }, R, { place: (f: Folk) => { by.set(f.nid, f); R.place(f); }, unplace: (f: Folk) => { by.delete(f.nid); R.unplace(f); } }), walk / FOLK.pace, { G: this.ground, SIM });   // 2026-12-14: the passers-by walk on the townsfolk's ground and search
     }
+  }
+  /* 2026-12-23: is this spot under a roof (within FOLK.roofR of the middle of one of the town's buildings)? */
+  private roofed(town: string, p: Spot) { for (const c of this.shelters(town)) if (Math.hypot(c[0] - p[0], c[1] - p[1]) <= FOLK.roofR) return true; return false; }
+  /* the block a stroll is swapped for in the rain: the evening's gathering if its place is indoors, else the meal's, else an hour at home */
+  private rainBlock(d: FolkData) {
+    if (!d.blocks.some(b => FT.RAIN_OUT[b[2]])) return -1;
+    for (const act of ['social', 'eat']) { const i = d.blocks.findIndex(b => b[2] === act && this.roofed(d.town, b[3][0])); if (i >= 0) return i; }
+    return d.blocks.findIndex(b => b[2] === 'home');
+  }
+  private townOf(town: string) { let t = this.towns.get(town); if (!t) { const s = this.shelters(town); t = { at: s.length ? s[0] : null, sky: '', skyAt: -Infinity, news: '', newsUntil: 0 }; this.towns.set(town, t); } return t; }
+  /* the sky over a town, asked of the host at most every FOLK.skyEvery seconds */
+  skyOf(town: string, now: number): FT.Sky {
+    const t = this.townOf(town);
+    if (now - t.skyAt >= FOLK.skyEvery) { t.skyAt = now; t.sky = t.at && this.host.sky ? this.host.sky(this.realmId, t.at[0], t.at[1]) : ''; }
+    return t.sky;
+  }
+  /* something the town will talk about for a while (a fright here; a crime seen: world.ts witnessed) */
+  news(town: string, kind: FT.News) { const t = this.townOf(town); t.news = kind; t.newsUntil = this.host.now() + FT.NEWS_S; }
+  private ctx(f: Folk, now: number): FT.TalkCtx {
+    const t = this.townOf(f.d.town); if (t.news && now >= t.newsUntil) t.news = '';
+    return { act: f.act, hour: this.host.hour(), sky: this.skyOf(f.d.town, now), town: f.d.town, news: t.news, roof: f.seated || this.roofed(f.d.town, [f.s.x, f.s.y]) };
   }
   private blockAt(f: Folk, hour: number) { const b = this.SIM.scheduleAt(f.d.blocks, hour); return b ? b.i : -1; }
   private firstStop(f: Folk, b: number) { const n = f.d.blocks[b][3].length; return n > 1 ? hashOf(f.d.id + ':' + b + ':' + Math.floor(this.host.now() / 60)) % n : 0; }
@@ -446,10 +487,11 @@ export class Townsfolk {
     let gone = this.lastHour < 0 ? 0 : hour - this.lastHour; if (gone < 0) gone += 24; this.lastHour = hour;
     const fall = FOLK.safetyFall * gone; let sheltering = 0;
     for (const f of this.list) {
-      const b = this.blockAt(f, hour); if (b < 0) continue;
+      let b = this.blockAt(f, hour); if (b < 0) continue;
+      if (f.reply && now >= f.replyAt) { const t = f.reply; f.reply = ''; if (!f.goal && f.act !== 'shelter') this.say(f, t); }   // the answer to a neighbour's remark
       if (f.safety > 0) f.safety = Math.max(0, f.safety - fall);
       if (this.host.danger(this.realmId, f.s.x, f.s.y, FOLK.fearR)) {   // game.js lifeThink: a creature in sight
-        if (f.safety < FOLK.shout) { this.stats.frights++; this.say(f, this.line('shelter', f, now)); }
+        if (f.safety < FOLK.shout) { this.stats.frights++; this.news(f.d.town, 'beast'); this.say(f, this.line('shelter', f, now)); }
         f.safety = 1;
       }
       if (f.safety > FOLK.calm) {   // still shaken: to shelter, whatever the hour says (a forced choice in SIM.decide)
@@ -460,6 +502,10 @@ export class Townsfolk {
         continue;
       }
       if (f.act === 'shelter') f.bi = -1;   // calm again: back to the hour's block
+      if (f.rainB >= 0 && FT.RAIN_OUT[f.d.blocks[b][2]] && FT.wet(this.skyOf(f.d.town, now))) {   // 2026-12-23: a stroll in the rain is spent under a roof
+        b = f.rainB;
+        if (!f.wet) { f.wet = true; this.stats.rained++; if (f.bi >= 0 && this.host.hears(this.realmId, f.s.x, f.s.y, FOLK.hearChat)) this.say(f, FT.rainCry(hashOf(f.d.id) + Math.floor(now))); }
+      } else f.wet = false;
       if (b !== f.bi) {
         this.stand(f, now, false); f.haul = false; f.bi = b; f.si = this.firstStop(f, b); f.act = f.d.blocks[b][2];
         this.go(f); this.tell(f); this.mealSeat(f, now); continue;   // there at once (unseen): a chair now, as a restart would find them
@@ -500,11 +546,23 @@ export class Townsfolk {
       if (now >= f.zzzAt && this.host.hears(this.realmId, f.s.x, f.s.y, FOLK.hearSleep)) { f.zzzAt = now + FOLK.zzzEvery; this.say(f, this.line('sleep', f, now)); }
       return;
     }
-    if ((act !== 'social' && act !== 'eat') || f.doing !== act || now < f.chatAt) return;
-    const [base, step, mod] = FOLK.chatEvery; f.chatAt = now + base + (hashOf(f.d.id) % mod) * step;
+    if (f.doing !== act || now < f.chatAt) return;
+    const h = hashOf(f.d.id);
+    if (act !== 'social' && act !== 'eat') {   // 2026-12-23: a word to a character who comes close to someone in the street, at home or at work
+      if (!FT.GREET_ACTS[act] || f.reply) return;
+      if (!this.host.hears(this.realmId, f.s.x, f.s.y, FOLK.greetR)) { f.chatAt = now + FOLK.greetLook[0] + h % FOLK.greetLook[1]; return; }
+      f.chatAt = now + FOLK.greetEvery[0] + h % FOLK.greetEvery[1]; this.stats.greets++;
+      this.say(f, (h + Math.floor(now)) % 3 ? FT.greet(this.ctx(f, now), h + Math.floor(now)) : FT.line(this.ctx(f, now), h + Math.floor(now)) || FT.greet(this.ctx(f, now), h + Math.floor(now)));
+      return;
+    }
+    const [base, step, mod] = FOLK.chatEvery; f.chatAt = now + base + (h % mod) * step;
     if (!this.host.hears(this.realmId, f.s.x, f.s.y, FOLK.hearChat)) return;
     const o = this.list.find(o => o !== f && !o.goal && o.doing === act && Math.hypot(o.s.x - f.s.x, o.s.y - f.s.y) < FOLK.chatR);
-    if (o) { if (!f.seated) { f.s.sect = MV.facing(f.s.sect, o.s.x - f.s.x, o.s.y - f.s.y) ?? f.s.sect; f.changed = true; } this.say(f, this.line(act, f, now)); }   // seated, they keep facing the table
+    if (!o) return;
+    if (!f.seated) { f.s.sect = MV.facing(f.s.sect, o.s.x - f.s.x, o.s.y - f.s.y) ?? f.s.sect; f.changed = true; }   // seated, they keep facing the table
+    const c = this.ctx(f, now), n = h + Math.floor(now), pair = o.reply ? null : FT.exchange(c, n);
+    if (pair) { this.say(f, pair[0]); o.reply = pair[1]; o.replyAt = now + FOLK.replyS; o.chatAt = Math.max(o.chatAt, now + FOLK.replyS + 8); this.stats.exchanges++; }   // the neighbour answers, and says nothing else meanwhile
+    else this.say(f, FT.line(c, n) || this.line(act, f, now));
   }
   /* MP-04-02c, townlife.js lifeSit: arrived at a meal or the evening's gathering, about seven in ten (by person, day and block) take
      the free chair that suits them near where they stand and walk to it; the rest stay standing. Asked every 20 s at most. */
