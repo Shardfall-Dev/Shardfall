@@ -122,7 +122,7 @@ const gmSkillName = k => { const r = SF.SKILLS.find(x => x[0] === k); return r ?
 function gmMonTier(d) { return d.boss ? 'Bosses' : d.diff >= 70 ? 'Strong' : d.diff >= 45 ? 'Medium' : 'Weak'; }
 function gmCatalog() {
   const out = []; const SFI = SF.ITEMS, legacy = (SF.EQ && SF.EQ.LEGACY) || {};
-  for (const k of Object.keys(MON)) { const d = MON[k]; out.push({ kind: 'mon', id: k, cat: 'mobs', sub: gmMonTier(d), n: gmCap(d.n), info: `HP ${d.hp} · difficulty ${d.diff}`, sort: d.diff }); }
+  for (const k of Object.keys(MON)) { const d = MON[k]; if (DRR.is(k) && !DRG.on) continue;   /* no dragon until its art is in (src/dragons.js) */ out.push({ kind: 'mon', id: k, cat: 'mobs', sub: gmMonTier(d), n: gmCap(d.n), info: `HP ${d.hp} · difficulty ${d.diff}`, sort: d.diff }); }
   const roles = {}; for (const e of ents) if (e.kind === 'npc' && e.role && !e.gone) roles[e.role] = (roles[e.role] || 0) + 1;
   for (const r of Object.keys(roles)) out.push({ kind: 'npc', id: r, cat: 'npcs', sub: /guard|captain|watch/.test(r) ? 'Guards' : (typeof LIFE_SHOP_ROLES !== 'undefined' && LIFE_SHOP_ROLES[r]) ? 'Merchants & crafters' : 'Townsfolk', n: gmCap(r), info: `${roles[r]} in the world`, sort: 0 });
   for (const k of Object.keys(SFI)) {

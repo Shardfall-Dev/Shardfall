@@ -526,7 +526,8 @@ add('coming-soon', 'Coming soon', `
 <p>This wiki documents only what is in the current game (version ${esc(G.version)}). These things are planned and are <b>not</b> in it yet; they may change or arrive in a different form.</p>
 <ul>
 <li><b>A public online realm.</b> The server, accounts, saves and rules are built and tested. Where and when a public realm opens is not decided.</li>
-${SF.RARES.DROPS.ON ? '' : '<li><b><a href="rare-finds.html">Rare finds in three tiers</a>:</b> more decorations, clothes in colours no dyer has, and named cloaks.</li>\n'}<li><b>Keeps, towers and castles</b> as player buildings, and <b>player settlements.</b></li>
+${SF.RARES.DROPS.ON ? '' : '<li><b><a href="rare-finds.html">Rare finds in three tiers</a>:</b> more decorations, clothes in colours no dyer has, and named cloaks.</li>\n'}<li><b>Dragons:</b> three kinds in lairs of the far wilds, to hunt with friends or, for the best tamers, to tame.</li>
+<li><b>Keeps, towers and castles</b> as player buildings, and <b>player settlements.</b></li>
 <li><b>Real-hardware checks of Steam Deck play.</b> Controller support is in the game and passes its tests; it has not yet been tried on real handheld hardware.</li>
 </ul>
 <p>Public launch is planned for later. The game is not open to the public yet.</p>`);
