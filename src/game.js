@@ -4216,7 +4216,7 @@ function optionsPanel() {
   h += row('Controls hint', onoff('opthint', SETTINGS.ctrlHint !== false), 'A small box on the left that shows which key or controller button does what, for the window you have open.');
   h += row('Winter snow', onoff('optsnow', SETTINGS.snow !== false), 'During Hearthwake (18 December to 6 January): falling snow, and snow on the ground in towns. Turn it off on a slow phone; the festive lights stay.');
   h += row('Reduced gore', onoff('optgore', SETTINGS.gore === 'reduced'), 'Blood becomes dark water everywhere, Wyrmhold\'s severed heads carved wooden effigies, its carcasses sacks. Nothing else changes.');
-  h += row('Reduced effects', onoff('optfx', SETTINGS.fx === 'reduced'), 'Fewer sparks and no bursts of light: calmer for the eyes, and lighter work for a slow phone.');
+  h += row('Reduced effects', onoff('optfx', SETTINGS.fx === 'reduced'), 'Fewer sparks, no bursts of light and no camera shake when a blow lands: calmer for the eyes, and lighter work for a slow phone.');
   if (typeof wxOptionRow === 'function') h += wxOptionRow(row, seg);   // UOR-9a (src/weather.js)
   if (typeof ONW !== 'undefined' && ONW && ONW.ignores) {   // MP-08a: online, the players whose speech you do not hear
     h += '<div class="sec">Ignored players</div>' + (ONW.ignores.length ? ONW.ignores.map(e => `<div class="row"><span class="nm">${esc(e.name || 'Someone')}</span>${btn('ignore', 'Hear again', { id: e.id, op: 'remove' })}</div>`).join('') : '<p class="note">Nobody. Choose another player, press ⋯ and Ignore to stop hearing what they say.</p>');
