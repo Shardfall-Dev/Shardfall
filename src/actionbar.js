@@ -273,7 +273,13 @@ function abRefresh() {
     q.textContent = inf.qty; c.hidden = !inf.cd; if (inf.cd) c.style.transform = 'scaleY(' + Math.min(1, inf.cd / (inf.cdMax || inf.cd)) + ')'; t.textContent = inf.cd ? Math.ceil(inf.cd) : '';
     b.setAttribute('aria-label', abSlotName(i) + ': ' + inf.name + (inf.qty ? ', ' + inf.qty + ' left' : '') + (kl ? ', key ' + kl : '') + (inf.flags.includes('equipped') ? ', equipped' : '') + (inf.flags.includes('missing') ? ', unavailable' : '') + (inf.flags.includes('nomana') ? ', not enough mana' : ''));
   }
-  abApplyLayout();
+  if (abLaySig() !== ABX.laid) { abApplyLayout(); ABX.laid = abLaySig(); }
+}
+/* what the layout reads. abRefresh runs some 8 times a second, and laying the bar out again each time (it takes the bar's classes off, measures,
+   and puts them back) was about 6 % of a slowed phone's time in town (2026-12-23); it is done only when one of these has changed. */
+function abLaySig() {
+  const box = s => { const r = abVisRect(s); return r ? [r.left, r.top, r.width, r.height].map(Math.round).join() : ''; };
+  return [VW, VH, DP, DPR, document.body.className, ABX.el && ABX.el.className.replace('abhl', ''), ABX.el && ABX.el.hidden, ABX.el && ABX.el.offsetWidth, ABX.el && ABX.el.offsetHeight, JSON.stringify(abPref()), JSON.stringify(abXPref()), ABX.sig.join(), ABX.pend, ABX.pickSlot, ABX.addOpen, ABX.move, ...['#act', '#b-say', '#me', '#obj', '#topr', '#tgt', '.pdia.l', '.pdia.r'].map(box)].join('|');
 }
 
 /* ---------- tooltip ---------- */
