@@ -49,6 +49,7 @@ export interface WorldSystem {
   pulse?(dt: number): void;    // dt: simulation seconds since the last pulse
   snapshot(ctx?: SnapCtx): unknown;   // plain JSON, bounded (LIVING.maxRowBytes). ctx: whose write it is for (MP-02-03, the ground)
 }
+export const NPC_UNSURE = 'npc:unsure';   // held (holdGround) while the outcome of an NPC's write is unknown
 export const LIVING = { saveMs: 60_000, ownerCheckMs: 5_000, maxRowBytes: 2 * 1024 * 1024 };
 type Log = (level: 'info' | 'warn' | 'error' | 'fatal', msg: string, extra?: Record<string, unknown>) => void;
 interface RealmLife { realmId: string; epoch: number; away: number; systems: WorldSystem[]; last: Map<string, string>; pending: SaveRow[]; fresh: string[]; rejected: string[]; held: Set<string> }
@@ -189,6 +190,7 @@ export class Living {
      null: there is nothing to write with (no such realm, fenced, or a snapshot failed), and the caller saves the items alone. */
   capture(realmId: string, keys: string[], ctx?: SnapCtx): WorldRows | null {
     const life = this.realms.get(realmId); if (!life || this.stats.fenced) return null;
+    if (life.held.has(NPC_UNSURE) && keys.includes('ground')) return null;   // whether an NPC's move committed is not known yet: no ground is written over it (Gateway.npcWrite)
     if (keys.includes('ground') && !keys.includes('treasure')) keys = keys.concat('treasure');   // QA-024 (#506): the dug chests go with the ground (a dug map's chest, an opened one's loot: kind 'h')
     const systems = keys.map(k => life.systems.find(x => x.key === k)).filter((s): s is WorldSystem => !!s);
     if (!systems.length) return null;

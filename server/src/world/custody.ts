@@ -1,7 +1,7 @@
 /* Living Wilderness — one item from a body to an NPC and back, as itself (docs/server/NPC_CUSTODY.md).
    Today an adventurer or outlaw who takes from a body keeps a copy without the item's id (adventurers.ts stow) and its own body
    gets a new item made from the kind and the wear (world.ts folkDied): the original dagger, its maker and its salvage are gone.
-   This is the database half of the repair, OFF BY DEFAULT and called by nothing yet:
+   This is the database half of the repair, OFF BY DEFAULT (NPC_CUSTODY); npchold.ts is the world's half:
      · take: one item leaves a body in the realm's 'ground' row and is held by the NPC;
      · drop: everything the NPC holds is laid on its own body (its death);
    each in one transaction, under the realm's epoch, with its receipt in the economy journal.
@@ -23,11 +23,13 @@ import { insertEntries } from './ledger';
 export const CUSTODY = { key: 'npc_custody', version: 1, perNpc: 30 };   // perNpc: as ADVENT.packMax
 export interface CustodySave { v: 1; holds: Record<string, GroundItem[]> }
 
-/* op: the operation's id (a UUID), the same on every retry. seen: revisionOf(the body) when the NPC decided */
-export interface TakeIntent { op: string; npc: string; body: string; sid: string; seen: string }
+/* op: the operation's id (a UUID), the same on every retry. seen: revisionOf(the body) when the NPC decided; null when the body
+   was written in this same transaction, so there is no older sight of it to compare */
+export interface TakeIntent { op: string; npc: string; body: string; sid: string; seen: string | null }
 export interface DropIntent { op: string; npc: string; body: GroundRow }   // body: the NPC's own, its other goods already in it
 /* asked inside the transaction, with the body and the item as the database holds them */
 export type Permit = (body: GroundRow, item: GroundItem) => Right;
+export type Move = { k: 'take'; permit: Permit } & TakeIntent | { k: 'drop' } & DropIntent;
 export type Right = { ok: true; crime: boolean } | { ok: false; why: string };
 export type Receipt = { ok: true; replayed: boolean; op: string; items: GroundItem[]; crime: boolean } | { ok: false; why: string };
 
@@ -52,7 +54,7 @@ export interface RightsAt {
   diedAt: number; noto?: 'innocent' | 'criminal' | 'murderer'; ownerGreenhand?: boolean;
   killer?: string | null; killerGreenhand?: boolean;
 }
-export function npcRights(SF: any, body: GroundRow, a: RightsAt): Right {
+export function npcRights(SF: any, body: Pick<GroundRow, 'id' | 'k' | 'o' | 'x' | 'y'>, a: RightsAt): Right {
   const no = (why: string): Right => ({ ok: false, why });
   if (!(Math.hypot(body.x - a.npc.x, body.y - a.npc.y) <= a.reach)) return no('out of reach');
   if (body.k === 'c') { const w = GH.lootRefusal({ looter: a.npc.id, looterGh: false, killer: a.killer ?? null, killerGh: !!a.killerGreenhand, ago: a.now - a.diedAt }); return w ? no(w) : { ok: true, crime: false }; }
@@ -68,47 +70,37 @@ export class NpcCustody {
   readonly enabled: boolean;
   constructor(private db: Db, opts: { enabled?: boolean } = {}) { this.enabled = opts.enabled === true; }
 
-  async take(f: Fence, i: TakeIntent, permit: Permit): Promise<Receipt> {
-    if (!this.enabled) return { ok: false, why: 'disabled' };
-    if (!UUID.test(i.op) || !NPC.test(i.npc) || !UUID.test(i.sid)) return { ok: false, why: 'bad intent' };
-    const intent = digest(['npc_take', f.realmId, i.npc, i.body, i.sid, i.seen]);
-    return writeTx(this.db, async c => {
-      const { ground, held } = await lock(c, f);
-      const had = await receipt(c, i.op, intent); if (had) return had;
-      const body = ground.rows.find(r => r.id === i.body);
-      if (!body) return { ok: false, why: 'the body is gone' };
-      if (body.k !== 'b' && body.k !== 'c') return { ok: false, why: 'not a body' };
-      const n = body.it.findIndex(g => g[0] === i.sid); if (n < 0) return { ok: false, why: 'the item is gone' };
-      if (revisionOf(body) !== i.seen) return { ok: false, why: 'the body has changed' };
-      const item = body.it[n], bad = badItem(item); if (bad) return { ok: false, why: bad };
-      /* already somewhere else as well: which one is the property is not for a take to decide */
-      if (count(ground, i.sid) > 1 || holderOf(held, i.sid) || await withCharacter(c, [i.sid])) return { ok: false, why: 'the item is held twice' };
-      const mine = held.holds[i.npc] || []; if (mine.length >= CUSTODY.perNpc) return { ok: false, why: 'it can carry no more' };
-      const right = permit(body, item); if (!right.ok) return right;
-      body.it.splice(n, 1); held.holds[i.npc] = mine.concat([item]);
-      await put(c, f, GROUND_ROW, 1, ground); await put(c, f, CUSTODY.key, CUSTODY.version, held);
-      return journal(c, f, 'npc_take', i.op, intent, [item], body.id, holder(i.npc), right.crime, { npc: i.npc, remains: body.id });
-    });
-  }
-
+  take(f: Fence, i: TakeIntent, permit: Permit): Promise<Receipt> { return this.move(f, [{ k: 'take', permit, ...i }]).then(r => r[0]); }
   /* the NPC died: all it holds onto its body, which is in the ground row already or is put there. Works when takes are off, so
      turning the feature off never leaves an item where no player can reach it */
-  async drop(f: Fence, i: DropIntent): Promise<Receipt> {
-    const b = i.body;
-    if (!UUID.test(i.op) || !NPC.test(i.npc) || !b || b.k !== 'b' || b.o !== i.npc || !Array.isArray(b.it)) return { ok: false, why: 'bad intent' };
-    const intent = digest(['npc_drop', f.realmId, i.npc, b.id]);
+  drop(f: Fence, i: DropIntent): Promise<Receipt> { return this.move(f, [{ k: 'drop', ...i }]).then(r => r[0]); }
+
+  /* several moves in order, in one transaction: a refused one changes nothing and the others stand. before: what must be written
+     first in it (the server's own ground, so the bodies are in the row as the world has them now) */
+  async move(f: Fence, moves: readonly Move[], before?: (c: Tx) => Promise<unknown>): Promise<Receipt[]> {
+    const early = moves.map(m => this.refusal(m)); if (!before && early.every(Boolean)) return early as Receipt[];
     return writeTx(this.db, async c => {
-      const { ground, held } = await lock(c, f);
-      const had = await receipt(c, i.op, intent); if (had) return had;
-      const items = held.holds[i.npc] || []; if (!items.length) return { ok: false, why: 'it holds nothing' };
-      const sids = items.map(g => g[0]);
-      if (sids.some(s => count(ground, s)) || b.it.some(g => sids.includes(g[0])) || await withCharacter(c, sids)) return { ok: false, why: 'the item is held twice' };
-      let body = ground.rows.find(r => r.id === b.id);
-      if (body && (body.k !== 'b' || body.o !== i.npc)) return { ok: false, why: 'not its body' };
-      if (!body) ground.rows.push(body = { ...b, it: b.it.slice() });
-      body.it.push(...items); delete held.holds[i.npc];
-      await put(c, f, GROUND_ROW, 1, ground); await put(c, f, CUSTODY.key, CUSTODY.version, held);
-      return journal(c, f, 'npc_drop', i.op, intent, items, holder(i.npc), b.id, false, { npc: i.npc, remains: b.id });
+      if (before) await before(c);
+      const s = await lock(c, f), out: Receipt[] = []; let wrote = false;
+      for (let n = 0; n < moves.length; n++) {
+        const m = moves[n], a = early[n] || (m.k === 'take' ? await takeIn(c, f, s, m) : await dropIn(c, f, s, m));
+        out.push(a); if (a.ok && !a.replayed) wrote = true;
+      }
+      if (wrote) { await put(c, f, GROUND_ROW, 1, s.ground); await put(c, f, CUSTODY.key, CUSTODY.version, s.held); }
+      return out;
+    });
+  }
+  private refusal(m: Move): Receipt | null {
+    if (m.k === 'take') return !this.enabled ? { ok: false, why: 'disabled' } : !UUID.test(m.op) || !NPC.test(m.npc) || !UUID.test(m.sid) ? { ok: false, why: 'bad intent' } : null;
+    const b = m.body; return !UUID.test(m.op) || !NPC.test(m.npc) || !b || b.k !== 'b' || b.o !== m.npc || !Array.isArray(b.it) ? { ok: false, why: 'bad intent' } : null;
+  }
+  /* a move() whose answer was lost: did it commit? null: no. It waits for that transaction if the database still has it open.
+     A move that has no receipt while another of its transaction has one was refused */
+  async outcome(f: Fence, moves: readonly Move[]): Promise<Receipt[] | null> {
+    return writeTx(this.db, async c => {
+      await lock(c, f); const got: Receipt[] = [];
+      for (const m of moves) got.push(await receipt(c, m.op, intentOf(f, m)) || { ok: false, why: 'refused' });
+      return got.some(r => r.ok) ? got : null;
     });
   }
 
@@ -133,16 +125,47 @@ export class NpcCustody {
   }
 }
 
+interface Rows { ground: GroundSave; held: CustodySave }
+const intentOf = (f: Fence, m: Move) => digest(m.k === 'take' ? ['npc_take', f.realmId, m.npc, m.body, m.sid, m.seen] : ['npc_drop', f.realmId, m.npc, m.body.id]);
+async function takeIn(c: Tx, f: Fence, { ground, held }: Rows, i: TakeIntent & { k: 'take'; permit: Permit }): Promise<Receipt> {
+  const intent = intentOf(f, i), had = await receipt(c, i.op, intent); if (had) return had;
+  const body = ground.rows.find(r => r.id === i.body);
+  if (!body) return { ok: false, why: 'the body is gone' };
+  if (body.k !== 'b' && body.k !== 'c') return { ok: false, why: 'not a body' };
+  const n = body.it.findIndex(g => g[0] === i.sid); if (n < 0) return { ok: false, why: 'the item is gone' };
+  if (i.seen !== null && revisionOf(body) !== i.seen) return { ok: false, why: 'the body has changed' };
+  const item = body.it[n], bad = badItem(item); if (bad) return { ok: false, why: bad };
+  /* already somewhere else as well: which one is the property is not for a take to decide */
+  if (count(ground, i.sid) > 1 || holderOf(held, i.sid) || await withCharacter(c, [i.sid])) return { ok: false, why: 'the item is held twice' };
+  const mine = held.holds[i.npc] || []; if (mine.length >= CUSTODY.perNpc) return { ok: false, why: 'it can carry no more' };
+  const right = i.permit(body, item); if (!right.ok) return right;
+  body.it.splice(n, 1); held.holds[i.npc] = mine.concat([item]);
+  return journal(c, f, 'npc_take', i.op, intent, [item], body.id, holder(i.npc), right.crime, { npc: i.npc, remains: body.id });
+}
+async function dropIn(c: Tx, f: Fence, { ground, held }: Rows, i: DropIntent & { k: 'drop' }): Promise<Receipt> {
+  const b = i.body, intent = intentOf(f, i), had = await receipt(c, i.op, intent); if (had) return had;
+  const items = held.holds[i.npc] || []; if (!items.length) return { ok: false, why: 'it holds nothing' };
+  const sids = items.map(g => g[0]);
+  if (sids.some(s => count(ground, s)) || b.it.some(g => sids.includes(g[0])) || await withCharacter(c, sids)) return { ok: false, why: 'the item is held twice' };
+  let body = ground.rows.find(r => r.id === b.id);
+  if (body && (body.k !== 'b' || body.o !== i.npc)) return { ok: false, why: 'not its body' };
+  if (!body) ground.rows.push(body = { ...b, it: b.it.slice() });
+  body.it.push(...items); body.kp = (body.kp || []).concat(sids); delete held.holds[i.npc];
+  return journal(c, f, 'npc_drop', i.op, intent, items, holder(i.npc), b.id, false, { npc: i.npc, remains: b.id });
+}
+
 /* for a character's item write that brings items from the ground, inside its transaction: throws, and so rolls the whole write
-   back, when an NPC already holds one of them */
+   back, when an NPC already holds one of them. The ground row is locked first, as a take locks it, so a take is over or not begun */
 export async function assertFree(c: Tx, f: Fence, sids: string[]): Promise<void> {
-  const { held } = await lock(c, f), s = sids.find(x => holderOf(held, x));
+  if (!sids.length) return; await assertOwner(c, f);
+  await c.query('select 1 from game.world_state where realm_id = $1 and key = $2 for update', [f.realmId, GROUND_ROW]);
+  const held = readHeld((await c.query('select version, data from game.world_state where realm_id = $1 and key = $2', [f.realmId, CUSTODY.key])).rows[0]), s = sids.find(x => holderOf(held, x));
   if (s) throw new Error(`item ${s} is held by an NPC`);
 }
 
 const GROUND_ROW = 'ground';
 /* both rows, locked in one order. A realm without them gets them first, so that two first takes meet on the same row */
-async function lock(c: Tx, f: Fence): Promise<{ ground: GroundSave; held: CustodySave }> {
+async function lock(c: Tx, f: Fence): Promise<Rows> {
   await assertOwner(c, f);
   const row = async (key: string) => (await c.query('select version, data from game.world_state where realm_id = $1 and key = $2 for update', [f.realmId, key])).rows[0];
   let g = await row(GROUND_ROW);
