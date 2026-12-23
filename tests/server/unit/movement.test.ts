@@ -58,6 +58,20 @@ test('walls, water and trees cannot be crossed: every step ends where a body can
   }
 });
 
+test('doorways let a body in: a slide does not catch on the jamb, and a push beside the gap steps into it', () => {
+  // the Great Hall's south door in Abeerdoom: wall y = 964, the gap in tile x = 313 (314.28 is where a player stuck on 2026-12-23)
+  const I = W.doors.findIndex(d => d[0] === 313 && d[1] === 964), wasOpen = !W.shut[I]; assert.ok(I >= 0); COL.setDoor(W, I, true);
+  const go = (x: number, y: number, dx: number, dy: number, n = 40) => { const s = { x, y, stam: ctx.stamMax, sect: 0, t: 0 }; for (let i = 0; i < n; i++) { MV.step(W, s, { x: dx, y: dy, want: 1 }, ctx, COL); assert.ok(COL.canStand(W, s.x, s.y)); } return s; };
+  try {
+    for (const x of [313.2, 313.35, 313.5, 313.65, 313.8]) assert.ok(go(x, 965.4, 0, -1).y < 962, 'straight at the door from x ' + x);
+    assert.ok(go(314.28, 964.351, -.206, -.979).y < 962, 'leaning on the wall beside it');
+    assert.ok(go(316, 965.4, -1, -1).y < 962, 'sliding along the wall into it');
+    assert.ok(go(315.5, 964.345, -1, 0).x < 310, 'walking past along the wall is not stopped by the frame');
+    const w = go(318.5, 965.4, 0, -1); assert.ok(w.y > 964 && Math.abs(w.x - 318.5) < .1, 'a bare wall is still a wall');
+    COL.setDoor(W, I, false); assert.ok(go(313.5, 965.4, 0, -1).y > 964, 'a shut door is still shut');
+  } finally { COL.setDoor(W, I, wasOpen); }
+});
+
 test('intents are only intents: bad numbers stop, long vectors are cut to unit length', () => {
   assert.deepEqual(MV.cleanInput({ x: NaN, y: 1, want: 1 }), { x: 0, y: 0, want: 0, sprint: false });
   assert.deepEqual(MV.cleanInput({ x: 1000, y: 0, want: 50 }), { x: 1, y: 0, want: 1, sprint: false });

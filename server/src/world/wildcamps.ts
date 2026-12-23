@@ -41,7 +41,8 @@ export const CFG = {
   half: 5, core: 2, rough: .15, step: 5,          // the footprint (11 × 11 tiles), its clear middle, how much of the rest may be taken, the grid the sites are looked for on
   lend: 520,                                      // how far off its creatures may come from
   show: 56, hide: 72,                             // who is told of a camp's props, and when they are told to forget them
-  roam: 2.5, here: 14,                                       // how far round its post a member roams; this near the fire it has arrived
+  roam: 1.2, here: 14,                            // how far round its post a member roams (between the fire and the tents, into neither); this near the fire it has arrived
+  tent: 1.8,                                      // bare ground round every tent, lean-to, hut and lookout
   travellers: .25, hear: 14, talk: 24, tell: 700, // the travellers' share; who hears them, how often they speak, how far off a camp they tell of
 };
 
@@ -60,7 +61,7 @@ export const TRAVELLERS = 'travellers';
    with them the _x and _y art), and each of those with its small things turned to the other side. cp_ art is the camp kit's; the client draws the
    nearest older prop while a sprite is missing (src/wildcamps.js). */
 const LAYOUT: Record<string, Prop[]> = {
-  brigands: [['cp_fire', 0, 0], ['cp_tent_x', -4, -1.5], ['cp_tent_y', -0.5, -4.5], ['cp_leanto_x', -3.5, 3.2], ['cp_bedroll_x', -1.8, 2.2], ['cp_cookpot', 1.6, -1.2], ['cp_logseat', 1.5, 1.6], ['td_crates', 3.6, -3.4], ['td_sacks', 4.4, -2.2], ['td_firewood', 2.8, 3.2], ['cp_lookout', 4.7, 4.6]],
+  brigands: [['cp_fire', 0, 0], ['cp_tent_x', -4, -1.5], ['cp_tent_y', -0.5, -4.5], ['cp_leanto_x', -3.5, 3.2], ['cp_bedroll_x', -1.8, 2.2], ['cp_cookpot', 1.6, -1.2], ['cp_logseat', 1.5, 1.6], ['td_crates', 3.6, -3.4], ['td_sacks', 4.4, -2.2], ['td_firewood', 2.8, 3.2], ['cp_lookout', -4.6, -4.7]],
   orcs: [['cp_fire', 0, 0], ['cp_tent_hide', -4.2, -1], ['cp_tent_hide', -1, -4.4], ['cp_tent_hide', 3.8, -3.6], ['cp_totem', -3.4, -3.8], ['cp_dryrack', 3.8, 1], ['cp_stakes_x', -1.4, 4.7], ['cp_stakes_y', 4.7, -0.8], ['cp_logseat', 1.4, 1.8], ['td_firewood', -2.6, 3]],
   marsh: [['cp_fire', 0, 0], ['cp_hut_reed', -4, -1.8], ['cp_hut_reed', -0.6, -4.6], ['cp_dryrack', 3.4, -1.8], ['cp_dryrack', -3, 3.2], ['cp_logseat', 1.6, 1.6], ['td_firewood', 3, 2.8]],
   ratfolk: [['cp_fire', 0, 0], ['cp_leanto_x', -3.6, -1.6], ['cp_leanto_y', -0.8, -4], ['td_rubbish', 2.2, -2], ['td_sacks', 3.4, 1.2], ['cp_bedroll_y', -2.6, 1.8], ['cp_cookpot', 1.4, 1.2]],
@@ -70,20 +71,20 @@ const LAYOUT: Record<string, Prop[]> = {
 const POSTS: Spot[] = [[2.2, .2], [.2, 2.4], [-2, .4], [.6, -2.2], [2.3, 2.3], [-2.3, -2.3]];
 const swap = (id: string) => id.endsWith('_x') ? id.slice(0, -2) + '_y' : id.endsWith('_y') ? id.slice(0, -2) + '_x' : id;
 const big = (id: string) => /tent|leanto|hut|fire$/.test(id);
+const roomy = (id: string) => /tent|leanto|hut|lookout/.test(id);
 const r2 = (v: number) => Math.round(v * 100) / 100;
 export function layout(kind: string, variant: number, x: number, y: number): Prop[] {
   const set: Prop[] = (LAYOUT[kind] || []).filter(p => big(p[0])), clear = (px: number, py: number) => set.every(q => Math.hypot(q[1] - px, q[2] - py) > 1.3);
   for (const [id, dx, dy] of LAYOUT[kind] || []) if (!big(id)) set.push((variant & 2) && clear(dy, dx) ? [swap(id), dy, dx] : [id, dx, dy]);   // the small things on the other side, where there is room
   return set.map(([id, dx, dy]) => variant & 1 ? [swap(id), r2(x + dy), r2(y + dx)] : [id, r2(x + dx), r2(y + dy)]);
 }
-/* what is left: cold ashes and rubbish; of a camp that was cleared also a fallen tent and a broken crate */
+/* what is left. A camp that was cleared stays as it fell, in front of whoever cleared it: the fire out, a tent down, a crate broken,
+   until nobody looks (stepCamp). One that packed up leaves cold ashes and rubbish. */
 export function trace(kind: string, variant: number, x: number, y: number, fallen: boolean): Prop[] {
-  const all = layout(kind, variant, x, y), out: Prop[] = [['cp_fire_cold', x, y]];
-  const tent = all.find(p => /tent|leanto|hut/.test(p[0])), log = all.find(p => p[0] === 'cp_logseat');
-  if (fallen && tent) out.push(['cp_tent_fallen', tent[1], tent[2]]);
-  if (fallen) out.push(['cp_crate_broken', r2(x + 2.6), r2(y - 2.2)]); else out.push(['td_rubbish', r2(x + 2.4), r2(y - 1.8)]);
-  if (log) out.push(log);
-  return out;
+  const all = layout(kind, variant, x, y);
+  if (!fallen) { const log = all.find(p => p[0] === 'cp_logseat'), out: Prop[] = [['cp_fire_cold', x, y], ['td_rubbish', r2(x + 2.4), r2(y - 1.8)]]; if (log) out.push(log); return out; }
+  const down = all.find(p => /tent/.test(p[0]));
+  return all.map((p): Prop => p[0] === 'cp_fire' ? ['cp_fire_cold', x, y] : p === down ? ['cp_tent_fallen', p[1], p[2]] : p).concat([['cp_crate_broken', r2(x + 2.6), r2(y - 2.2)]]);
 }
 
 /* ---------- the sites: once per terrain ---------- */
@@ -206,8 +207,10 @@ export class WildCamps {
     const want = this.int(K.size), from = this.lenders(K, s).slice(0, want); if (from.length < K.size[0]) return null;
     return this.make(kind, variant, s, from);
   }
-  /* the first layout, from the rolled one on, whose props all stand on free ground; -1: none */
-  private fit(kind: string, turn: number, s: Site) { for (let i = 0; i < 4; i++) { const v = (turn + i) % 4; if (layout(kind, v, s.x, s.y).every(p => this.host.stand(p[1], p[2]))) return v; } return -1; }
+  /* the first layout, from the rolled one on, whose props all stand on free ground, the tents with bare ground round them; -1: none */
+  private fit(kind: string, turn: number, s: Site) { for (let i = 0; i < 4; i++) { const v = (turn + i) % 4; if (layout(kind, v, s.x, s.y).every(p => this.host.stand(p[1], p[2]) && (!roomy(p[0]) || this.bare(p[1], p[2])))) return v; } return -1; }
+  /* no tree, shrub, rock or water grows through a tent: every tile round it can be stood on */
+  private bare(x: number, y: number) { const r = CFG.tent; for (let ty = Math.floor(y - r); ty <= y + r; ty++) for (let tx = Math.floor(x - r); tx <= x + r; tx++) if (Math.hypot(tx + .5 - x, ty + .5 - y) <= r && !this.host.stand(tx + .5, ty + .5)) return false; return true; }
   /* idle roaming creatures of the wilds that could walk here, nearest first */
   private lenders(K: Kind, s: Site): Creature[] {
     const pop = this.host.pop(), land = this.host.land(s.x, s.y), out: [number, Creature][] = []; if (!pop || !land) return [];

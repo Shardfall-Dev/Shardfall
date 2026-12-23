@@ -36,12 +36,15 @@ function gpSend(key, type) {   // a key through the page's own listeners (body t
 /* the window the highlight lives in: the topmost open one, or the title / character screens before you are in the world */
 function gpScope() {
   const vis = el => el && !el.hidden && el.getClientRects().length > 0;   // fixed windows have no offsetParent
-  for (const id of ['owend', 'ipop', 'ctxm']) { const el = document.getElementById(id); if (vis(el)) return el; }
+  for (const id of ['owend', 'hsoffer', 'ipop', 'ctxm', 'owline']) { const el = document.getElementById(id); if (vis(el)) return el; }
   const top = typeof winTop === 'function' ? winTop() : null; if (top && vis(document.getElementById(top))) return document.getElementById(top);
   for (const id of ['menuScr', 'panel', 'eqwin']) { const el = document.getElementById(id); if (vis(el)) return el; }
   { const el = document.getElementById('hdbar'); if (typeof DEC !== 'undefined' && DEC.on && vis(el)) return el; }   // SBX-1c: the house decorator's bar, while it is open (B closes it)
   if (typeof SCREEN !== 'undefined' && SCREEN) { const el = document.querySelector('.scr:not([hidden])'); if (el) return el; }
   const cc = document.getElementById('cc'); if (cc && !cc.hidden) return cc;
+  /* bars that are not windows but have no other way in for a pad: the ghost's Return to shrine and Report, placing a house, and the helm
+     while you are aboard. The stick still walks, and X stays Interact unless a button that can be bound is highlighted */
+  if (typeof P !== 'undefined' && P) for (const id of [P.ghost ? 'ghost' : '', 'hsbar', P.ship ? 'shipbar' : '']) { const el = id && document.getElementById(id); if (vis(el)) return el; }
   return null;
 }
 function gpTargets(scope, all) {   // all: also what a scrolling window has above or below the screen (the highlight scrolls it into view)
@@ -60,7 +63,7 @@ function gpRefind(scope) {
 /* windows that take the pad on their own when they open (a pad cannot point): everything with buttons to press, except the pure readers */
 const GP_NOAUTO = new Set(['bag', 'skills', 'log', 'help', 'helppage', 'spells', 'keys', 'journal', 'abilities', 'names', 'skview']);
 function gpAuto(scope) {
-  if (scope.id === 'owend') return scope.querySelector('button');   // Disconnected: one button, and A presses it
+  if (scope.id === 'owend' || scope.id === 'owline') return scope.querySelector('button');   // Disconnected: one button, and A presses it
   if (scope.id !== 'panel' || GP_NOAUTO.has(scope.dataset.kind) || performance.now() - GP.lastIn > 10000) return null;
   const list = gpTargets(scope).filter(el => el.dataset.a !== 'close'); if (!list.length) return null;
   const ac = list.filter(el => el.classList.contains('ac') && !el.closest('.seg,.tabs')); const pool = ac.length && scope.dataset.kind === 'loot' ? ac : list;   // a loot window opens on Take all, the rest on their first button
@@ -157,7 +160,7 @@ function gpHintRows(pad) {   // [[glyph, what]]
   if (open && !GP_NOAUTO.has(open)) return pad ? [['A', 'Press'], ['R-stick', 'Choose'], ['B', 'Close'], ['L-stick', 'Walk']] : [['Click', 'Press'], ['Esc', 'Close'], ['W A S D', 'Walk']];
   if (open) return pad ? [['R-stick', 'Choose'], ['A', 'Press'], ['B', 'Close'], ['L-stick', 'Walk']] : [['Esc', 'Close'], ['W A S D', 'Walk']];
   return pad ? [['L-stick', 'Walk'], ['LT', 'Run'], ['A', 'Interact'], ['X', 'Attack'], ['Y', 'War / Peace'], ['RT', 'Next hostile'], ['LB', 'Backpack'], ['RB', 'Character'], ['Menu', 'Options']]
-    : [['W A S D', 'Walk'], ['Right mouse', 'Walk to'], ['Shift', 'Run'], [k('act:interact', 'e'), 'Interact'], ['Space', 'Attack / use bar action'], ['Tab', 'War / Peace'], [k('act:cycle', 'q'), 'Next hostile'], [k('tgt:nextperson', 'shift+e'), 'Next person'], [k('ui:bag', 'b'), 'Backpack'], [k('ui:character', 'c'), 'Character'], [k('ui:menu', 'o'), 'Options']];
+    : [['W A S D', 'Walk'], ['Right mouse', 'Walk to'], ['Shift', 'Run'], [k('act:interact', 'e'), 'Interact'], ['Space', 'Attack / use bar action'], ['Tab', 'War / Peace'], [k('act:cycle', 'q'), 'Next hostile'], [k('tgt:nextperson', 'shift+e'), 'Next person'], [k('ui:bag', 'b'), 'Backpack'], [k('ui:character', 'c'), 'Character'], [k('ui:journal', 'l'), 'Journal'], [k('ui:map', 'm'), 'Map'], [k('ui:menu', 'o'), 'Options']];
 }
 const GP_COL = { A: '#4fb04f', B: '#d4503c', X: '#3f7fd8', Y: '#e0b030' };
 function gpHint() {

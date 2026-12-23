@@ -107,7 +107,7 @@ function shipNear(reach) {   // the ship whose plank is nearest to you, within r
 function shipOpenPlank(s, i) {
   if (s.planks[i]) return '';
   if (s.locked && !shipKey(s)) return 'The plank is locked.';
-  if (s.locked) s.locked = false; s.planks[i] = true; sndAt('door.open', { x: s.x, y: s.y }); return '';
+  if (s.locked) s.locked = false; s.planks[i] = true; sndAt('door.wood.open', { x: s.x, y: s.y }); return '';
 }
 function shipBoard(s) {
   if (P.mount) return log(SF.SK.RIDE_LINES.board, '#ffb070');   // UOR-5c: never ride onto a deck (the server refuses it too)
@@ -141,7 +141,7 @@ function shipLockToggle(s) {
 function shipPlankToggle(s) {
   if (ONW) return shipOnSend('plank', s);
   if (!s) return; const p = shipNearPlank(s, P.x, P.y); if (p.d > SHX.BOARD_REACH) return log('Walk up to a plank.', '#ffb070');
-  if (s.planks[p.i]) { s.planks[p.i] = false; sndAt('door.close', { x: p.x, y: p.y }); } else { const why = shipOpenPlank(s, p.i); if (why) return log(why, '#ffb070'); } save();
+  if (s.planks[p.i]) { s.planks[p.i] = false; sndAt('door.wood.close', { x: p.x, y: p.y }); } else { const why = shipOpenPlank(s, p.i); if (why) return log(why, '#ffb070'); } save();
 }
 
 /* ---- the tillerman ---- */
@@ -217,6 +217,8 @@ function shipDryDock(s) {
 }
 
 /* ---- interact / tap ---- */
+/* you have chosen water to fish in: Interact fishes there, and does not open the hold under your feet */
+function shipFishing() { const n = P.sel; return !!(n && n.kind === 'node' && n.skill === 'fishing' && Math.hypot(n.x + .5 - P.x, n.y + .5 - P.y) <= 8); }
 function shipInteract() {
   if (!SHIPV.list.length) return false;
   const s = shipOf(P);
@@ -261,7 +263,7 @@ function shipSink(s) {
   log(`${s.name} has sunk from neglect, and her hold with her.`, '#ff6a5a'); save();
 }
 
-/* ---- the helm bar: a strip of carved buttons at the foot of the screen, only while you stand on a ship or by a plank. It never
+/* ---- the helm bar: a strip of carved buttons above the action bar (src/head.html #shipbar), only while you stand on a ship or by a plank. It never
    covers the HUD and takes no keys, so WASD and the stick keep working ---- */
 function shipBar(s) {
   if (typeof document === 'undefined') return; let el = document.getElementById('shipbar');
@@ -269,7 +271,7 @@ function shipBar(s) {
   if (key === SHIPV.bar) return; SHIPV.bar = key;
   if (!s) { if (el) el.hidden = true; return; }
   if (!el) { el = document.createElement('div'); el.id = 'shipbar'; el.className = 'panel'; el.setAttribute('role', 'toolbar'); el.setAttribute('aria-label', 'Ship');
-    el.style.cssText = 'position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:12;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:5px 7px;max-width:min(470px,calc(100vw - 420px));min-width:220px';
+    el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);z-index:12;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:5px 7px;max-width:min(470px,calc(100vw - 420px));min-width:220px';
     document.body.appendChild(el); }
   const b = (c, l, t) => `<button class="round" data-a="ship" data-c="${c}" title="${t || l}" aria-label="${t || l}" style="width:auto;min-width:40px;height:40px;padding:2px 9px;font-size:12px">${l}</button>`;
   let h = `<span class="note" style="width:100%;text-align:center;font-size:11.5px;color:#e6cf98">${esc(s.name)} · ${esc(shipCond(s))}</span>`;
@@ -402,7 +404,7 @@ function shipOnNews(p) {
   const was = s.planks.join() + s.locked;
   if (typeof p.anchor === 'boolean') s.anchor = p.anchor; if (Array.isArray(p.planks)) s.planks = p.planks.map(Boolean); if (typeof p.locked === 'boolean') s.locked = p.locked;
   if (typeof p.name === 'string') s.name = p.name; if (typeof p.cond === 'string') s.cond = p.cond; s.cmd = p.cmd || null;
-  if (was !== s.planks.join() + s.locked) try { sndAt(s.locked ? 'lock.pick' : 'door.open', { x: s.x, y: s.y }); } catch (x) { }
+  if (was !== s.planks.join() + s.locked) try { sndAt(s.locked ? 'lock.pick' : 'door.wood.open', { x: s.x, y: s.y }); } catch (x) { }
   if (p.say && !(s.say && s.say.t === p.say && s.say.until > GT)) { s.say = { t: p.say, until: GT + 3.5 }; if (P.ship === s.id) log('Tillerman: ' + p.say, '#c8e0ff'); }
   if (p.msg) log(p.msg, '#9fd0ff'); SHIPV.bar = '';
 }

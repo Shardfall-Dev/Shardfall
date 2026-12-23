@@ -395,3 +395,10 @@ carries it until it dies, and then it lies on its body (`docs/server/NPC_CUSTODY
 
 Shown today's look beside four sources (Poly Haven, ambientCG, Material Maker, tgen), the owner picked the mix: Poly Haven grass, dirt,
 cobbles and slate roofs, ambientCG granite walls, our own Material Maker stone floor (`docs/art/ENVKIT_TEXTURES_V2.md`).
+
+## Dragons before launch (owner, 2026-12-23)
+
+"Do dragons but we do them prelaunch." Three breeds (moor drake, cinder dragon, rime dragon) are built before launch; the rest of the
+plan for missing features still waits for the owner's word. On their look he said "Wait for ludo": the model comes from Ludo from 28
+December, at most 15 credits, and Blender on his PC does the movements. Wild dragons stay switched off (`DRAGONS`) until the real art is
+in. Rules, numbers and what is left: `docs/design/DRAGONS.md`.

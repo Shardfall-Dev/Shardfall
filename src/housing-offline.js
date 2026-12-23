@@ -93,7 +93,7 @@ function hoPlace() {
     name: HOX.cleanName(P.name + '\'s ' + p.n.toLowerCase()), door: 0, up: HOX.fresh(plan, GT), things: [] };
   if (!hoRaise(h)) { log('The house could not be built there.', '#ffb070'); return; }
   P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++;
-  HO.list.push(h); hoClear(h); hsStop();
+  HO.list.push(h); hoClear(h); hsStop(); WFX.built(hoRects(h));
   log(`${h.name} stands. Its door opens for you alone; the sign by the door keeps its upkeep and what you lock down inside. A week's upkeep is ${p.upkeep.toLocaleString('en-GB')} gold, due after each week of play.`, '#7ee08a');
   try { snd('door.wood.close', { key: 'P' }); } catch (e) { }
   save();

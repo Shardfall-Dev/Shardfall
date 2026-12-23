@@ -115,7 +115,8 @@
    hotbar { slots } (at most P.HOTBAR_SLOTS entries, each null, { k: 'item' | 'spell' | 'act', id } or, controls C7, { k: 'eq', id, ref }:
    a shortcut to one item of this character's, ref its item id; the server only keeps it, every use is an ordinary item equip) replaces it; it is saved
    with the character and comes back as character.hotbar in the welcome. Since build vNEXT it may carry locks { str, dex, int }
-   (each 'raise' | 'hold' | 'lower'), the attribute locks, sent when the player changes one and given back as character.statLocks. Refusals: combat { k: 'refused', what: 'hotbar', reason }.
+   (each 'raise' | 'hold' | 'lower'), the attribute locks, sent when the player changes one and given back as character.statLocks,
+   and skills { <skill>: 'raise' | 'hold' | 'lower' }, the skill locks changed on the Skills window (kept in character.skills). Refusals: combat { k: 'refused', what: 'hotbar', reason }.
    Since build vNEXT (MP-05-09b, dungeon chests, traps, mimics and levers; no version change; the welcome's
    authoritative.chests says the server does it): the world's chests (server/data/resources.json chests) are the realm's. A
    client beside one sends chest { op: 'open', x, y } (the chest's tile): a locked chest needs a lockpick and starts the pick
@@ -517,7 +518,7 @@
   P.HOUSE_LISTS = ['coowners', 'friends', 'bans'];
   P.HOUSE_ACCESS = ['owner', 'coowner', 'friend', 'anyone'];   // MP-08h-04: who opens a secure container (shared/housing.js H.ACCESS)
   P.THIEF_OPS = ['snoop', 'steal', 'stop'];   // MP-05-08b: look into someone's pack, steal from it (an item seen, or one at random), stop a steal under way
-  P.CHEST_OPS = ['open', 'stop', 'search', 'untrap'];   // MP-05-09b: a chest beside you (open it, reopen it, or pick its lock), or stop picking; MP-05-09c: search (Detecting Hidden, no tile), untrap (Remove Trap on a chest's tile)
+  P.CHEST_OPS = ['open', 'stop', 'search', 'untrap', 'snare', 'unsnare'];   // snare (a snare kit, where you stand, no tile), unsnare { id } (Remove Trap on a snare you have found); MP-05-09b: a chest beside you (open it, reopen it, or pick its lock), or stop picking; MP-05-09c: search (Detecting Hidden, no tile), untrap (Remove Trap on a chest's tile)
   P.IGNORE_OPS = ['add', 'remove'];   // MP-08a: ignore another character's speech, or stop ignoring it
   P.IGNORE_MAX = 100;                 // MP-08a: names on one character's ignore list
   P.PARTY_OPS = ['invite', 'accept', 'decline', 'leave', 'remove', 'loot'];   // MP-08b: parties (docs/server/SOCIAL.md)
@@ -659,8 +660,10 @@
       return null;
     },
     chest: p => {
-      if (!onlyKeys(p, ['op', 'x', 'y']) || !P.CHEST_OPS.includes(p.op)) return 'op must be one of ' + P.CHEST_OPS.join(', ');
-      if (p.op === 'stop' || p.op === 'search') return has(p, 'x') || has(p, 'y') ? p.op + ' takes no tile' : null;
+      if (!onlyKeys(p, ['op', 'x', 'y', 'id']) || !P.CHEST_OPS.includes(p.op)) return 'op must be one of ' + P.CHEST_OPS.join(', ');
+      if (has(p, 'id') !== (p.op === 'unsnare')) return 'only unsnare takes an id';
+      if (p.op === 'unsnare') return has(p, 'x') || has(p, 'y') ? 'unsnare takes no tile' : Number.isSafeInteger(p.id) && p.id > 0 ? null : 'id must be a snare';
+      if (p.op === 'stop' || p.op === 'search' || p.op === 'snare') return has(p, 'x') || has(p, 'y') ? p.op + ' takes no tile' : null;
       for (const k of ['x', 'y']) if (!(Number.isSafeInteger(p[k]) && p[k] >= 0 && p[k] < 65536)) return k + ' must be a tile';
       return null;
     },
@@ -868,9 +871,10 @@
     fixture: p => !onlyKeys(p, ['i']) || !(Number.isSafeInteger(p.i) && p.i >= 0 && p.i < 10000) ? 'i must be a fixture index' : null,   // MP-05-09d
     lever: p => !onlyKeys(p, ['i']) || !(Number.isSafeInteger(p.i) && p.i >= 0 && p.i < 10000) ? 'i must be a lever index' : null,
     hotbar: p => {   // MP-05-03b: the whole hotbar, saved with the character
-      if (!onlyKeys(p, ['slots', 'locks']) || !Array.isArray(p.slots) || p.slots.length > P.HOTBAR_SLOTS) return 'slots must be a list of at most ' + P.HOTBAR_SLOTS;
+      if (!onlyKeys(p, ['slots', 'locks', 'skills']) || !Array.isArray(p.slots) || p.slots.length > P.HOTBAR_SLOTS) return 'slots must be a list of at most ' + P.HOTBAR_SLOTS;
       for (const s of p.slots) if (s !== null && !(isObj(s) && typeof s.id === 'string' && /^[a-z0-9_.]{1,40}$/.test(s.id) && (s.k === 'eq' ? onlyKeys(s, ['k', 'id', 'ref']) && P.isUuid(s.ref) : onlyKeys(s, ['k', 'id']) && ['item', 'spell', 'act'].includes(s.k)))) return "each slot is null, { k: 'item' | 'spell' | 'act', id } or { k: 'eq', id, ref }";   // controls C7: eq names one item by its id (ref)
       if (has(p, 'locks') && !(isObj(p.locks) && onlyKeys(p.locks, ['str', 'dex', 'int']) && ['str', 'dex', 'int'].every(k => ['raise', 'hold', 'lower'].includes(p.locks[k])))) return 'locks must name raise, hold or lower for str, dex and int';   // the attribute locks, saved with the character
+      if (has(p, 'skills') && !(isObj(p.skills) && Object.keys(p.skills).length <= 80 && Object.keys(p.skills).every(k => /^[a-z]{1,40}$/.test(k) && ['raise', 'hold', 'lower'].includes(p.skills[k])))) return 'skills must name raise, hold or lower for each skill';   // the skill locks the player changed
       return null;
     },
     war: p => !onlyKeys(p, ['on']) || typeof p.on !== 'boolean' ? 'on must be true or false' : null,

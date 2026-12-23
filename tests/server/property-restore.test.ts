@@ -26,7 +26,7 @@ import { loadHousingMask } from '../../server/src/world/housing';
 import { auditSupply } from '../../server/src/world/ledger';
 import { backup, verify, restore, status, type Target } from '../../server/src/ops/backup';
 import { hashGmPassword } from '../../server/src/gm/password';
-import { startServer, creation, WsClient, Client, ADMIN_DB, sleep, type TestServer } from './helpers';
+import { startServer, creation, WsClient, Client, ADMIN_DB, sleep, type TestServer, answered } from './helpers';
 
 const ROOT = path.join(__dirname, '..', '..'); const T = loadTerrain(ROOT); const MASK = loadHousingMask(ROOT, T.hash); const SF = adapter.load().SF;
 const REALM = 'anniabreen', RT = '/api/realms/anniabreen/characters', GM_PW = 'test-only-gm-password';
@@ -73,7 +73,7 @@ async function valueCmd(w: WsClient, type: string, p: any): Promise<string> {
   const m = await w.wait(x => x.id === id && (x.type === 'error' || x.type === 'combat' && (x.p.k === 'saved' || x.p.k === 'refused' || x.p.k === 'unsaved')), 15000);
   return m.type === 'error' ? 'error ' + JSON.stringify(m.p) : m.p.k === 'saved' ? 'saved' : String(m.p.reason || m.p.k);
 }
-async function itemCmd(w: WsClient, p: any) { const id = w.send('item', p); await sleep(250); const r = w.msgs.find(m => m.id === id && m.type === 'combat' && m.p.k === 'refused'); return r ? r.p.reason : null; }
+const itemCmd = (w: WsClient, p: any) => answered(w, 'item', p);
 /* open wild land for a cottage, away from the town */
 function landSpot() {
   for (let y = 860; y < MASK.H - 30; y += 13) for (let x = 960; x < MASK.W - 30; x += 17)

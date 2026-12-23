@@ -7,9 +7,10 @@ const test = require('node:test'), assert = require('node:assert'), fs = require
 const SRC = path.join(__dirname, '..', 'src'), online = fs.readFileSync(path.join(SRC, 'online.js'), 'utf8');
 const OFFLINE_ONLY = new Set([
   'allycmd',                                        // the hired companion
+  'hudmenu', 'mgo', 'journal',                      // the offline corner menu and goal line, hidden online (the online bar opens the same windows)
   'qpay', 'gqpay',                                  // rewards kept back for lack of room: online the server hands them over itself
   'pool',                                           // the old saves' skill reform
-  'savenow', 'wipe', 'wipe2',                       // the save on this device
+  'savenow', 'wipe', 'wipe2', 'saveexport', 'saveretry',                       // the save on this device
   'hobuy', 'hodemolish', 'hodown', 'honame', 'hopay', 'hoprepay', 'horelease', 'hosell', 'hosignback', 'hostore',   // houses offline (src/housing-offline.js); online src/housing-ui.js
 ]);
 test('every panel button is known online or offline only on purpose', () => {
@@ -25,7 +26,38 @@ test('every online action list is used', () => {
   const names = [...online.matchAll(/^const (OW_[A-Z_]+) = /gm)].map(m => m[1]); assert.ok(names.includes('OW_CRAFT_UI'));
   assert.deepStrictEqual(names.filter(n => online.match(new RegExp(`\\b${n}\\b`, 'g')).length < 2), []);
 });
+test('a hello the server cannot answer yet is tried again, not the end of the connection', () => {
+  const lines = online.split('\n').filter(l => l.includes("m.id === 'hello'")); assert.equal(lines.length, 2);
+  assert.match(lines[0], /m\.p\.code === 'try_later'\) \{ L\.status = 'reconnecting';/); assert.doesNotMatch(lines[0], /L\.stop/); assert.match(lines[1], /L\.stop = true/);
+});
 test('a server restart is not the end of the connection: no Disconnected window over the running game', () => {
   const kicked = online.split('\n').find(l => l.includes("m.type === 'kicked'")); assert.ok(kicked);
   assert.match(kicked, /'server_restart'\) \{ L\.stop = false; L\.status = 'reconnecting';/);
+});
+test('every Use button of the Skills window reaches an online action', () => {
+  const game = fs.readFileSync(path.join(SRC, 'game.js'), 'utf8'), ids = [...game.match(/const SKILL_ABIL = \{([^}]*)\}/)[1].matchAll(/: '([a-z]+)'/g)].map(m => m[1]); assert.ok(ids.length > 25);
+  assert.match(online, /dataset\.a === 'skuse' && SKILL_ABIL\[fb\.dataset\.k\]\)[^\n]*owRunEntry\(\{ k: 'act', id: SKILL_ABIL/);
+  const run = online.slice(online.indexOf('function owRunEntry(')).split('\n}')[0], sets = [...online.matchAll(/^const (OW_[A-Z_]+) = ([^\n]*)/gm)].filter(m => run.includes(m[1])).map(m => m[0]).join('\n');
+  const known = id => run.includes(`'${id}'`) || new RegExp(`'${id}'|\\b${id}:`).test(sets);
+  assert.deepStrictEqual(ids.filter(id => !known(id)), [], 'skills whose Use button does nothing online');
+});
+
+/* a name written somewhere in online.js is not enough: 'report', 'lock' and 'open' were, and their buttons were still held */
+test('no panel button is held by the online click filter', () => {
+  const sets = {}; for (const m of online.matchAll(/^const (OW_[A-Z_]+) = new Set\(\[([\s\S]*?)\]\);/gm)) sets[m[1]] = [...m[2].replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '').matchAll(/'([^']+)'/g)].map(x => x[1]);
+  const at = online.lastIndexOf("document.addEventListener('click', e => {"), filter = online.slice(at, online.indexOf('Not available online yet', at)), known = new Set();
+  for (const k in sets) if (filter.includes(k) || k === 'OW_ACTIONS') sets[k].forEach(a => known.add(a));
+  for (const m of filter.matchAll(/dataset\.a === '([^']+)'/g)) known.add(m[1]);
+  assert.ok(known.size > 150, 'the filter was read');
+  const held = new Set();
+  for (const f of fs.readdirSync(SRC)) {
+    if (!/\.(js|html)$/.test(f) || f === 'online.js' || /-art|^assets/.test(f)) continue;
+    for (const m of fs.readFileSync(path.join(SRC, f), 'utf8').matchAll(/(?:\bbtn\(|data-a=)\\?["']([a-z][A-Za-z0-9]*)["']/g)) if (!OFFLINE_ONLY.has(m[1]) && !known.has(m[1])) held.add(`${m[1]} (${f})`);
+  }
+  assert.deepStrictEqual([...held], []);
+});
+test('Cancel can stop every piece of work the server times', () => {
+  const kinds = new Set([...online.matchAll(/P\.task = \{ kind: '([a-z]+)', online/g)].map(m => m[1])); assert.ok(kinds.size > 8);
+  const stop = online.match(/const OW_TASK_STOP = \{([^}]*)\}/)[1], quick = ['poison', 'owappraise'];   // two seconds each; walking ends them
+  assert.deepStrictEqual([...kinds].filter(k => !quick.includes(k) && !new RegExp(`\\b${k}:`).test(stop)), []);
 });

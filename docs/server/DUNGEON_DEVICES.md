@@ -60,7 +60,8 @@ The offline rules (`src/game.js` `ABIL.detect` â†’ `TASKS.search`, `untrapUse` â
    dur }`). Detecting Hidden is checked in 0-100 and learned, as one command (saved). On a success every chest trap and every
    mimic within `SK.detectRadius(skill)` whose power the skill beats (`SK.detectBeats`) is found: `chest { k: 'found', ok, r,
    list: [[x, y, power, mimic?], â€¦] }`. A mimic's power is 45 (as Liar's Keep gives it). What a character found is its own:
-   another character must search for itself. Hidden creatures and snares are not online, so a search finds only chests.
+   another character must search for itself. A search finds hidden creatures (`mons`), hidden characters (`people`) and
+   snares (`snares`) too.
 2. **A found trap** on a locked chest, with no lockpick: "A locked and trapped chest (trap N). Remove Trap, then pick the lock."
 3. **Remove Trap**: `chest { op: 'untrap', x, y }` beside the chest. Needs 50 real Lockpicking and 50 real Detecting Hidden;
    10 s apart (given back when there is no trap at all, as offline); the character must have found the trap ("You see no trap
@@ -74,6 +75,26 @@ The offline rules (`src/game.js` `ABIL.detect` â†’ `TASKS.search`, `untrapUse` â
 
 The Lockpicking ability button works on the chest beside you as Interact does. Tinker's lockboxes and practice trap boxes
 are not online. Counters in `/api/ready`: world `searches`, `trapsFound`, `trapsDisarmed`.
+
+## Snares (snare kits)
+
+The offline rules (`src/game.js` `ABIL.trap`, `TASKS.trap`, `worldTick`, `untrapUse`) with every number from `SF.TRAP`, in
+`server/src/world/snares.ts` and the snare section of `world.ts`:
+
+1. **Setting**: `chest { op: 'snare' }` (Set snare on the Abilities page or a hotbar slot) with a snare kit in the pack: 1.5 s standing
+   still (`job: 'snare'`), then the kit is spent (journal `snare.set`, saved at once) and `chest { k: 'snared' }`. Two at a time per
+   character, 4 m from any other snare, never on a ship's deck. It arms after a second and lasts 3 minutes. It is not saved, and it
+   goes when its setter leaves the world.
+2. **Seeing**: `chest { k: 'snares', list: [{ id, x, y, mine? }] }` is what a page draws: your own and your party's (`mine`), and the
+   ones you have found with Detecting Hidden or Unveil (power 40). Nobody else is told of a snare.
+3. **Springing**: the first creature (not a tame one, not a summons) within 0.7 m or other living character within 0.6 m springs it, once:
+   6 damage and 2 s of slowed steps (`combat { k: 'trap', how: 'snare', x, y, t, dmg, slow }` to everyone in view). It never springs
+   on its setter or their party, nor either way with a Greenhand.
+4. **The law**: on another character it is the setter's attack, as a rune trap is: a crime against an innocent, counted for a murder
+   report, and the guards answer in town.
+5. **Disarming**: `chest { op: 'unsnare', id }` (Remove Trap or Interact beside one you have found) needs 50 real Lockpicking and 50 real
+   Detecting Hidden, shares Remove Trap's ten seconds and takes 1.5 s. A success gives an iron shard (journal `snare.disarm`); a failure
+   springs it on the disarmer three times in ten, and then nobody is blamed.
 
 ## Levers
 

@@ -199,11 +199,31 @@ function abApplyLayout() {
     }
     ABX.nat = w; document.documentElement.style.setProperty('--abh', Math.round(h * s) + 'px');
   }
+  abClearPlayer(el, touch || padon);
   ABX.slots.forEach((b, i) => { const empty = !P.hotbar[i]; b.classList.toggle('hide', p.hideEmpty && empty && ABX.pend !== i && ABX.pickSlot !== i && !ABX.addOpen && !ABX.move); });
   abPageShow();
   el.querySelector('.grip').hidden = p.lock; el.querySelector('.grip').disabled = p.lock;
   el.style.setProperty('--abgap', p.gap + 'px');
   abLayoutX();
+}
+/* The ground a control may never take: the player's own figure and the tile it stands on. The camera keeps the player's feet at
+   (VW / 2, VH / 2 + 34 world px) on every screen (render(), src/game.js), so the box follows the screen size and the zoom. */
+function playerKeepOut() { const z = DP / (DPR || 1), x = (VW || innerWidth) / 2, y = (VH || innerHeight) / 2 + 34 * z; return { left: x - 30 * z, right: x + 30 * z, top: y - 62 * z, bottom: y + 12 * z }; }
+/* the target strip (Last, Target, Self) stands at the right end of the bar. Where that would take the player's ground (QA 2026-12-23: at
+   568x320 a tap on the player pressed Target) it moves along the bar: to the left end, else just beside the player. A bar the player dragged
+   keeps its own place; only the strip moves. */
+function abClearPlayer(el, touch) {
+  const tg = el.querySelector('.abtg'); if (tg.style.left) { tg.style.left = ''; tg.style.right = ''; }
+  if (!touch || el.classList.contains('fold') || el.hidden) return;
+  const meet = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  const keep = playerKeepOut(); let r = tg.getBoundingClientRect(); if (!r.width || !meet(r, keep)) return;
+  const bar = el.getBoundingClientRect(), s = r.width / (tg.offsetWidth || r.width), vw = VW || innerWidth;
+  const others = ['#b-say', '#act', '#me', '#obj', '#topr', '#tgt', '.pdia.l', '.pdia.r'].map(abVisRect).filter(Boolean);
+  for (const x of [bar.left, keep.left - 4 - r.width, keep.right + 4]) {
+    const c = { left: x, right: x + r.width, top: r.top, bottom: r.bottom };
+    if (x < 0 || c.right > vw || meet(c, keep) || others.some(o => meet(c, o))) continue;
+    tg.style.left = Math.round((x - bar.left) / s - el.clientLeft) + 'px'; tg.style.right = 'auto'; return;
+  }
 }
 /* the extra bars: each where the player put it (kept on the screen), or, the first time, a horizontal bar above the main bar and the vertical
    ones down the right side, below the minimap. A phone held sideways shows the main bar only (there is no room). */
@@ -359,7 +379,7 @@ function abWire(el) {
   el.addEventListener('contextmenu', e => { const b = e.target.closest('.abs'); e.preventDefault(); if (b) abPick(+b.dataset.i); });
   el.addEventListener('pointerover', e => { const b = e.target.closest('.abs'); if (b && e.pointerType === 'mouse') abTip(+b.dataset.i); });
   el.addEventListener('pointerout', e => { if (e.target.closest('.abs')) abTipHide(); });
-  el.addEventListener('focusin', e => { const b = e.target.closest('.abs'); if (b) abTip(+b.dataset.i); }); el.addEventListener('focusout', abTipHide);
+  el.addEventListener('focusin', e => { const b = e.target.closest('.abs'); if (b) abTip(+b.dataset.i); }); el.addEventListener('focusout', () => { if (!el.querySelector('.abs:hover')) abTipHide(); });   // a click gives the focus back to the game; the slot under the pointer keeps its tip
   /* touch: a long press opens the picker (the tap that follows is swallowed); a drag of more than a few pixels moves the shortcut (swap with
      another slot, or drop it outside the bar to clear it) and never also fires the slot. Pointer events, because touch never starts a mouse drag. */
   let lp = null, tp = null; const ghostDrop = e => { const g = document.elementFromPoint(e.clientX, e.clientY); return g && g.closest && g.closest('#abar .abs, .abx .abs'); };

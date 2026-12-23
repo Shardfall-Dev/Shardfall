@@ -311,6 +311,7 @@ type Job = (k: number) => boolean;
 
 /* ---------- one bot ---------- */
 export class Bot {
+  pageRetry = false; helloId = ''; helloError = '';   // PopulationOptions.pageRetry; the hello in flight and why it was refused
   staked = false; welcomed = false;   // the population wrote a stake for this character before it logged in; its first welcome came
   ws: WebSocket | null = null; ready = false; leaving = false; x = 0; y = 0; ghost = false; dir: number;
   seen = new Map<number, Seen>(); pack: { id: string; itemDef: string; qty: number }[] = []; bank: { id: string; itemDef: string }[] = [];
@@ -358,13 +359,14 @@ export class Bot {
       if (!this.leaving) {
         this.t.closed.push({ role: this.role, code, reason: String(reason), at: new Date().toISOString(), afterS: Math.round((Date.now() - this.helloAt) / 1000) });
         if (code === 1006) { this.t.drops++; this.dropped = true; this.redoAt = Date.now() + 3000 + this.r.int(0, 4000); } else this.t.closedServer++;
+        if (this.pageRetry) { this.dropped = true; this.redoAt = Date.now() + 1000 + this.r.int(0, 300); }
       }
     });
     ws.on('error', () => {});
-    this.helloAt = Date.now();
-    this.send('hello', { characterId: this.characterId, release: this.rel || { build: R.buildId(ROOT) || undefined, rules: R.rulesHash(ROOT) } });
-    const t0 = Date.now(); while (!this.ready && this.ws && Date.now() - t0 < 30_000) await sleep(50);
-    if (!this.ready) { this.failed = this.failed || (this.ws ? 'no welcome in 30 s' : 'socket closed before the welcome'); try { if (this.ws === ws) { this.leaving = true; ws.close(); } } catch { /* */ } }
+    this.helloAt = Date.now(); this.helloError = ''; this.helloId = `b${this.i}-hello-${++this.req}`;
+    this.send('hello', { characterId: this.characterId, release: this.rel || { build: R.buildId(ROOT) || undefined, rules: R.rulesHash(ROOT) } }, this.helloId);
+    const t0 = Date.now(); while (!this.ready && this.ws && !(this.pageRetry && this.helloError) && Date.now() - t0 < 30_000) await sleep(50);
+    if (!this.ready) { this.failed = this.failed || (this.helloError ? 'hello refused: ' + this.helloError : this.ws ? 'no welcome in 30 s' : 'socket closed before the welcome'); try { if (this.ws === ws) { this.leaving = true; ws.close(); } } catch { /* */ } }
     return this.ready;
   }
   leave() { this.leaving = true; try { this.ws?.close(); } catch { /* */ } }
@@ -430,7 +432,7 @@ export class Bot {
           if (p.ph === 'placed') { this.t.shipsPlaced++; this.sailPhase = 'out'; this.tries = 0; } else if (p.ph === 'docked') { this.t.docked++; this.ship = 0; this.sailPhase = 'out'; this.tries = 0; this.nextAct = Date.now() + 8000; } }
         else if (p.k === 'house') this.onHouse(p);
         break;
-      case 'error': if (p.code === 'rate_limited') this.t.rateLimited++; else this.t.errors[p.code] = (this.t.errors[p.code] || 0) + 1; break;
+      case 'error': if (m.id && m.id === this.helloId) this.helloError = String(p.code); if (p.code === 'rate_limited') this.t.rateLimited++; else this.t.errors[p.code] = (this.t.errors[p.code] || 0) + 1; break;
     }
   }
 
@@ -1375,6 +1377,7 @@ export class Bot {
 
 /* ---------- the population ---------- */
 export interface PopulationOptions { seed: number; mix?: Record<Role, number>; churnSeconds?: [number, number]; log?: (s: string) => void;
+  pageRetry?: boolean;   // the server is expected to go away (tests/server/rehearsal): a bot whose connection ends comes back as the page does (src/online.js onRetry: 1 s, doubling to 15 s), whatever the close code
   tools?: Partial<Record<Role, [string, number][]>>;   // a role's stake in place of TOOLS (tests: a crafter with no inputs left must restock)
 }
 /* each role's three starting skills (creation spends 100 points) and stats */
@@ -1546,7 +1549,7 @@ export class Population {
       /* gold put in a pack is a source in the economy journal (MP-02-04), so the run's gold audit stays exact holder by holder */
       if (def === 'gold') await tg.db.query(`insert into game.econ_journal (tx_id, realm_id, at, op, actor, category, gold, moves) values (gen_random_uuid(), $1, now(), 'loadbot.seed', $2::uuid, 'loadbot', $3::bigint, jsonb_build_object($4::text, $3::bigint))`, [REALM, id, added, id]);
     }
-    const b = new Bot(i, role, id!, cookie, tg.base, r, this.t, home); b.staked = staked; b.headers = H; b.origin = tg.origin || ''; b.rel = tg.release || null; b.shrine = (P.T.shrines || []).map((x: any) => ({ x: x.x + .5, y: x.y + .5 })).sort((p, q) => Math.hypot(p.x - home.x, p.y - home.y) - Math.hypot(q.x - home.x, q.y - home.y))[0] || P.quay;
+    const b = new Bot(i, role, id!, cookie, tg.base, r, this.t, home); b.staked = staked; b.pageRetry = !!this.o.pageRetry; b.headers = H; b.origin = tg.origin || ''; b.rel = tg.release || null; b.shrine = (P.T.shrines || []).map((x: any) => ({ x: x.x + .5, y: x.y + .5 })).sort((p, q) => Math.hypot(p.x - home.x, p.y - home.y) - Math.hypot(q.x - home.x, q.y - home.y))[0] || P.quay;
     b.pl = P; b.post = home; if (huntK >= 0) { b.huntSpot = P.huntAt[huntK]; b.spots = P.huntAt; } else if (tameK >= 0) { b.huntSpot = P.tameAt[tameK]; b.spots = P.tameAt; }
     if (role === 'miner') b.faces = P.faces;
     if (role === 'crafter') b.faces = P.forgeFaces;
@@ -1643,7 +1646,7 @@ export class Population {
       for (let k = 0; !this.stopped && b.dropped; k++) {
         if (await b.connect()) { b.dropped = false; this.t.dropReconnects++; break; }
         if (this.t.loginFails.length < 20) this.t.loginFails.push(`${b.role} ${b.i} drop retry ${k + 1}: ${b.failed}`);
-        await sleep(Math.min(30_000, 2000 * (k + 1)));
+        await sleep(this.o.pageRetry ? Math.min(15_000, 500 * 2 ** Math.min(5, k + 2)) + b.r.int(0, 300) : Math.min(30_000, 2000 * (k + 1)));
       }
       b.redoing = false;
     })();
@@ -1659,6 +1662,7 @@ export class Population {
       this.later.delete(t); if (this.stopped) return;
       for (let k = 0; k < 3 && !this.stopped; k++) {
         if (await b.connect()) { if (k) this.t.loginRetries++; return; }
+        if (this.o.pageRetry) { b.dropped = true; b.redoAt = Date.now() + 1000 + b.r.int(0, 300); return; }
         if (!this.stopped) { if (this.t.loginFails.length < 20) this.t.loginFails.push(`churner ${b.i} try ${k + 1}: ${b.failed}`); await sleep(2000 * (k + 1)); }
       }
       if (!this.stopped) this.t.errors['churn_no_welcome'] = (this.t.errors['churn_no_welcome'] || 0) + 1;

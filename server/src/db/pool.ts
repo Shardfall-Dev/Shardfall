@@ -5,8 +5,13 @@ import type { Config } from '../config';
 export type Db = pg.Pool;
 export type Tx = pg.PoolClient;
 
+/* How long an answer may take. statementMs is PostgreSQL's own limit; answerMs is ours, for a connection on which nothing arrives
+   any more (packets lost, a database host that vanished or failed over): the server-side limit cannot help there, and the crash
+   rehearsal (docs/launch/CRASH_REHEARSAL.md) showed every save waiting for ever after ten such seconds. answerMs is the longer
+   one, so an answer that is only slow still comes from PostgreSQL. */
+export const DB_LIMITS = { connectMs: 5_000, statementMs: 10_000, answerMs: 15_000 };
 export function createPool(cfg: Pick<Config, 'databaseUrl' | 'databaseSsl'>): Db {
-  const pool = new pg.Pool({ connectionString: cfg.databaseUrl, ssl: cfg.databaseSsl || undefined, max: 10, idleTimeoutMillis: 30_000, connectionTimeoutMillis: 5_000, statement_timeout: 10_000, idle_in_transaction_session_timeout: 15_000, application_name: 'shardfall-server' } as pg.PoolConfig);
+  const pool = new pg.Pool({ connectionString: cfg.databaseUrl, ssl: cfg.databaseSsl || undefined, max: 10, idleTimeoutMillis: 30_000, connectionTimeoutMillis: DB_LIMITS.connectMs, statement_timeout: DB_LIMITS.statementMs, query_timeout: DB_LIMITS.answerMs, keepAlive: true, keepAliveInitialDelayMillis: 10_000, idle_in_transaction_session_timeout: 15_000, application_name: 'shardfall-server' } as pg.PoolConfig);
   pool.on('error', err => { console.error('postgres pool error', err.message); });
   /* MP-02-06 (found by the conservation harness): the pool listens for errors only on idle clients. A client checked out (in a
      transaction, between two queries) whose connection drops emits 'error' with no listener: an uncaught exception that took
@@ -16,13 +21,32 @@ export function createPool(cfg: Pick<Config, 'databaseUrl' | 'databaseSsl'>): Db
   return pool;
 }
 
+/* is this connection of no further use after that error? One that dropped or went quiet (no SQLSTATE at all: pg's own errors), one
+   PostgreSQL is closing (class 08, 57P), and one opened while the database took no writes (25006: a session keeps the read-only
+   default it started with, so its writes would go on failing after the database takes them again). Such a connection is thrown
+   away, without waiting for a ROLLBACK on it: PostgreSQL rolls back what a closed connection had open. */
+export const connectionSpent = (e: any): boolean => { const code = String(e?.code || ''); return e?.message === 'Query read timeout' || /^(08|57P|25006)/.test(code) || /^(ECONN|EPIPE|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH)/.test(code) || /^(Connection terminated|Client (has encountered|was closed))/.test(e?.message || ''); };
+async function giveBack(c: Tx, e: unknown) {
+  if (connectionSpent(e)) return c.release(e as Error);
+  let broken: Error | undefined; try { await c.query('ROLLBACK'); } catch (e2) { broken = e2 as Error; }
+  c.release(broken);
+}
+
 /* tx(db, fn): BEGIN … COMMIT, ROLLBACK on any error. serializable retries are the caller's choice (none needed so far: the
    quota and name rules are enforced with a row lock and a unique index). */
 export async function tx<T>(db: Db, fn: (c: Tx) => Promise<T>): Promise<T> {
-  const c = await db.connect();
-  try { await c.query('BEGIN'); const r = await fn(c); await c.query('COMMIT'); return r; }
-  catch (e) { try { await c.query('ROLLBACK'); } catch { /* the connection is reset below */ } throw e; }
-  finally { c.release(); }
+  const c = await db.connect(); let r!: T;
+  try { await c.query('BEGIN'); r = await fn(c); await c.query('COMMIT'); }
+  catch (e) { await giveBack(c, e); throw e; }
+  c.release(); return r;
+}
+/* tx for the few reads that go through a whole journal: both limits are ms for this transaction alone */
+export async function longTx<T>(db: Db, ms: number, fn: (c: Tx) => Promise<T>): Promise<T> {
+  return tx(db, async c => {
+    const p = (c as unknown as { connectionParameters: { query_timeout: number } }).connectionParameters, was = p.query_timeout;   // read by pg at each query
+    p.query_timeout = ms + DB_LIMITS.answerMs - DB_LIMITS.statementMs;
+    try { await c.query(`set local statement_timeout = ${Math.round(ms)}`); return await fn(c); } finally { p.query_timeout = was; }
+  });
 }
 
 /* MP-02-06 follow-up (lost COMMIT): a write whose COMMIT reached the database but whose answer was lost (the connection
@@ -43,14 +67,13 @@ export class AmbiguousCommit extends Error {
 }
 export async function writeTx<T>(db: Db, fn: (c: Tx) => Promise<T>): Promise<T> {
   const c = await db.connect();
-  let xid = '', r!: T, broken: Error | undefined;
+  let xid = '', r!: T;
   try {
     const begun = await c.query('BEGIN; SELECT pg_current_xact_id()::text AS xid') as unknown as pg.QueryResult[];
     xid = String(begun[1].rows[0].xid);
     r = await fn(c);
   } catch (e) {
-    try { await c.query('ROLLBACK'); } catch (e2) { broken = e2 as Error; }
-    c.release(broken); throw e;
+    await giveBack(c, e); throw e;
   }
   try { await c.query('COMMIT'); c.release(); return r; }
   catch (e) {

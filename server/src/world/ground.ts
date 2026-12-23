@@ -39,7 +39,7 @@ export const GROUND = {
 export type GroundItem = [sid: string, itemDef: string, qty: number, props?: Record<string, unknown>];
 /* k: 'c' a creature's remains, 'b' a character's body, 'p' a pile, 'h' an open chest's loot (MP-05-09b; ch: the chest's
    tile 'x,y'). u: the world-clock second it decays at */
-export interface GroundRow { id: string; k: 'c' | 'b' | 'p' | 'h' | 's'; sh?: ShipRow; ch?: string; x: number; y: number; s: number; u: number; n: string; m?: string; o?: string; on?: string; by?: string; fg?: Fig; sk?: 1; pk?: PileKind; kp?: string[]; it: GroundItem[] }   // pk: a pile's kind (QA-1812, items.ts PileKind; absent on older rows). sk: a creature's remains already carved (MP-05-04b)
+export interface GroundRow { id: string; k: 'c' | 'b' | 'p' | 'h' | 's'; sh?: ShipRow; ch?: string; x: number; y: number; s: number; u: number; n: string; m?: string; o?: string; on?: string; by?: string; fg?: Fig; sk?: 1; pk?: PileKind; kp?: string[]; wr?: Record<string, string>; it: GroundItem[] }   // pk: a pile's kind (QA-1812, items.ts PileKind; absent on older rows). sk: a creature's remains already carved (MP-05-04b)
 export interface GroundSave { v: 1; rows: GroundRow[] }
 export interface GroundRestore { restored: number; items: number; decayed: number; dropped: number; why: Record<string, number> }
 
@@ -53,6 +53,13 @@ export function pileLifeMost(pk: PileKind): number {
   if (pk === 'gm') return Math.max(ITEMS.pileLife, GM_EVENT.chestLife);
   if (pk === 'rare') return Math.max(ITEMS.pileLife, adapter.load().SF.RARES.SPAWN.life);   // a rare spot's find lies a day (src/furniture.js RARE.SPAWN)
   return ITEMS.pileLife;
+}
+/* what a body wore (slot to item id), as far as those items are still on it; undefined when none is */
+function wornOn(worn: unknown, has: (sid: string) => boolean): Record<string, string> | undefined {
+  if (!worn || typeof worn !== 'object' || Array.isArray(worn)) return undefined;
+  const out: Record<string, string> = {}; let n = 0;
+  for (const s of adapter.load().SF.EQ.SLOT_IDS as string[]) { const sid = Object.hasOwn(worn, s) ? (worn as Record<string, unknown>)[s] : undefined; if (typeof sid === 'string' && has(sid)) { out[s] = sid; n++; } }
+  return n ? out : undefined;
 }
 const packItem = (it: any): GroundItem => { const p = publicItem(it); return Object.keys(p.props).length ? [p.id, p.itemDef, p.qty, p.props] : [p.id, p.itemDef, p.qty]; };
 /* the world clock, in whole seconds (the same clock the creatures use) */
@@ -102,6 +109,7 @@ export function packGround(world: World, realmId: string, wt: number, ctx: SnapC
     const row: GroundRow = { id: r.id, k: r.pile ? 'p' : r.owner ? 'b' : r.chest ? 'h' : 'c', x: r3(r.s.x), y: r3(r.s.y), s: r.s.sect, u: r.until, n: r.name, it: list.map(packItem) };
     if (r.chest) row.ch = r.chest; if (r.mon) row.m = r.mon; if (r.owner) row.o = r.owner; if (r.ownerName) row.on = r.ownerName; if (r.killer) row.by = r.killer; if (r.fig) row.fg = r.fig; if (r.carved) row.sk = 1; if (r.pile && r.pk) row.pk = r.pk;
     if (r.kept) { const kp = r.kept.filter(s => row.it.some(g => g[0] === s)); if (kp.length) row.kp = kp; }   // what the NPC held as itself (npchold.ts)
+    if (r.worn) { const wr = wornOn(r.worn, s => row.it.some(g => g[0] === s)); if (wr) row.wr = wr; }   // what its owner wore
     items += row.it.length; (row.k === 'c' ? creature : rows).push(row);
   }
   for (const [rid, taken] of back) {   // remains no longer in memory: the database still has them, with what was taken
@@ -109,6 +117,7 @@ export function packGround(world: World, realmId: string, wt: number, ctx: SnapC
     if (h.k === 's' && h.sh) { const row = shipRowOf({ id: rid, name: h.n, s: { x: h.x, y: h.y }, ship: h.sh }, putBack([], taken)); items += row.it.length; rows.push(row); continue; }   // UOR-6: a ship gone from memory (never while a take of her hold is unwritten: World.shipBusy)
     const row: GroundRow = { id: rid, k: h.k, x: r3(h.x), y: r3(h.y), s: h.s, u: wt + Math.round(h.expires - world.now), n: h.n, it: putBack([], taken).map(packItem) };
     if (h.ch) row.ch = h.ch; if (h.m) row.m = h.m; if (h.o) row.o = h.o; if (h.on) row.on = h.on; if (h.by) row.by = h.by; if (h.fg) row.fg = h.fg; if (h.k === 'p' && h.pk) row.pk = h.pk;
+    if (h.wr) { const wr = wornOn(h.wr, s => row.it.some(g => g[0] === s)); if (wr) row.wr = wr; }
     items += row.it.length; (row.k === 'c' ? creature : rows).push(row);
   }
   /* the row has a size limit. What characters own or dropped always goes in (drops are bounded by ITEMS.maxPileItems);
@@ -166,6 +175,7 @@ export function unpackGround(world: World, realmId: string, data: any, savedAt: 
       drop('id used twice'); continue;
     }
     if (row.k === 'b' && Array.isArray(row.kp)) { const kp = row.kp.filter(s => items.some(i => i.sid === s)); if (kp.length) r.kept = kp; }
+    if (row.k === 'b') { const wr = wornOn(row.wr, s => items.some(i => i.sid === s)); if (wr) r.worn = wr; }
     if (row.k === 'c' && row.sk === 1) r.carved = true;   // MP-05-04b: carved once, also through a restart
     out.restored++; out.items += items.length;
   }

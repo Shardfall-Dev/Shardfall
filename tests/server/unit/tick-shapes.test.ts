@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs = require('node:fs');
+import DR = require('../../../shared/dragons');
 import path = require('node:path');
 import { Duplex } from 'node:stream';
 import COL = require('../../../shared/collision');
@@ -43,7 +44,8 @@ test('every optional field of a creature and of a character is there from birth,
   assert.equal(new Set(cs.map(c => Object.keys(c).join())).size, 1); assert.equal(Object.keys(a).join(), Object.keys(b).join()); assert.equal(Object.keys(a.s).join(), Object.keys(b.s).join());
   assert.equal(new Set(Object.values(DATA.species).map(d => Object.keys(d).join())).size, 1, 'one shape for every species');
   const raw = JSON.parse(fs.readFileSync(path.join(ROOT, 'server/data/population.json'), 'utf8')).species;
-  assert.deepEqual(JSON.parse(JSON.stringify(DATA.species)), raw, 'and nothing else about them changed');
+  const { ...have } = JSON.parse(JSON.stringify(DATA.species)); for (const t of DR.types()) { assert.ok(have[t] && !raw[t], t + ' comes from shared/dragons.js, not the export'); delete have[t]; }
+  assert.deepEqual(have, raw, 'and nothing else about them changed');
 });
 
 test('canStand on primed ground answers as on plain ground: walls, doors, changed tiles, fields and houses', () => {
@@ -97,7 +99,7 @@ test('what a connection is sent, held states and all, is byte for byte the plain
   const keep = SEND_PACE.busyAt; SEND_PACE.busyAt = 1;
   try {
     const log: any = { info() {}, warn() {}, error() {}, debug() {}, child: () => log }, w = new World(null, {});
-    const gw: any = new Gateway({ admission: {} } as any, {} as any, { SF } as any, w, log, {} as any), net = wire();
+    const gw: any = new Gateway({ admission: {}, queue: { max: 0, holdMs: 0 } } as any, {} as any, { SF } as any, w, log, {} as any), net = wire();
     const c: any = { id: 1, socket: net.s, characterId: 'a', seq: 0, outbox: [], outboxBytes: 0, urgent: false, ps: null, closed: false, log, openedAt: 0, bytesIn: 0, bytesOut: 0, msgsOut: 0 }; gw.conns.add(c);
     const want: string[] = []; let seq = 0, held: { s: number; m: number[][] } | null = null, merged = 0;   // the plain rule: a state alone waits on its odd tick; the next one takes its place with its newer rows first
     const you = { nid: 1, x: 10.123456789, y: 20 }; let q: string[] = [];

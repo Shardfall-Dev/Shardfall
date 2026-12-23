@@ -18,6 +18,7 @@
     "test:load": "node --import tsx tests/server/load/bots.ts",
     "test:soak": "node --import tsx tests/server/load/soak.ts",
     "test:conservation": "node --import tsx tests/server/conservation/harness.ts",
+    "test:rehearsal": "node --import tsx tests/server/rehearsal/run.ts",
     "test:economy": "node --import tsx tests/server/economy/sim.ts",
     "db:backup": "node --import tsx server/src/ops/backup.ts backup",
     "db:verify": "node --import tsx server/src/ops/backup.ts verify",
