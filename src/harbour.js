@@ -5,10 +5,10 @@
 const HBR = { img: {}, chunk: new Map(), lit: [], C: 16 };
 function hbrImg(id) {
   const v = typeof HARBOUR_ART !== 'undefined' && HARBOUR_ART[id]; if (!v) return null;
-  let im = HBR.img[id]; if (!im) { im = HBR.img[id] = new Image(); im.src = v[0]; }
+  let im = HBR.img[id]; if (!im) { im = HBR.img[id] = SF_ART.img(v[0], { low: true }); }
   return im.complete && im.naturalWidth ? { im, dx: v[1], dy: v[2], w: v[3], h: v[4] } : null;
 }
-if (typeof HARBOUR_ART !== 'undefined' && typeof Image !== 'undefined') for (const k in HARBOUR_ART) hbrImg(k);
+if (typeof HARBOUR_ART !== 'undefined' && typeof Image !== 'undefined') SF_ART.whenQuiet(() => { for (const k in HARBOUR_ART) hbrImg(k); });   // the packed page asks for them after the first screen (src/artload.js)
 function hbrSprite(g, id, X, Y) { const s = hbrImg(id); if (s) g.drawImage(s.im, Math.round(X + s.dx), Math.round(Y + s.dy), s.w, s.h); }
 const hbrHash = (x, y) => { let h = (x * 374761393 + y * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return (h ^ (h >>> 16)) >>> 0; };
 const hbrPx = (g, x, y, w, h) => g.fillRect(Math.round(x / 2) * 2, Math.round(y / 2) * 2, w || 2, h || 2);   // foam in the same 2 px grain as the water

@@ -96,6 +96,17 @@ worker. With 200 bots, 120 of them working, the tick was 7.3 ms on average witho
 - A long name with its standing fits the status panel; the paper doll's title stays inside its frame.
 - The action bar is laid out again only when something it reads has changed.
 - Findings and drawing speed: `docs/qa/2026-12-23-phone-test.md`.
+## vNEXT — The online game loads in seconds instead of minutes
+
+The realm server sent the whole 45 MB game file on every visit. It now sends a small page and fetches pictures as they are needed; the browser keeps them.
+
+- **First visit:** 3.5 MB until you can move instead of 31.7 MB. On a normal phone line (12 Mbit/s) that is 10 seconds instead of 33, on a slow one (1.6 Mbit/s) 19 instead of 169. **Next visits** download next to nothing until you can move, and a new version fetches only what changed.
+- **Progress:** a bar while the game loads, one before you enter the world, and a short cover until your own figure and the place around you are drawn. A picture lost on a bad line is asked for again.
+- **The world is built while you look at your characters**, so Play has less to wait for, and before you connect, so your character no longer stands in the world while the page is still busy.
+- **The pictures are the same:** PNG becomes lossless WebP, checked pixel by pixel when the pack is made. `Shardfall_vX.Y.html` is still one file and `/play/` works as before.
+- For builders: new art is drawn with `SF_ART.img(...)` or `envIm(...)`, never with a bare `new Image()`; how it works is in `docs/server/WEB_PACK.md`.
+- Tests: `tests/server/unit/webgame.test.ts`, `tests/web-pack/run.py`.
+
 ## vNEXT — A phone can open the journal and the skills online
 
 - **Fixed:** online on a phone, tapping the errand line at the top left only said "Not available online yet", and after the first errand nothing opened the journal at all. The line opens the journal now, and stays there (it says Journal) when nothing is tracked. The bar at the bottom has a **Skills** button; all seven buttons fit phones from 360 points wide.

@@ -19,8 +19,8 @@ const GEAR = SF.GEAR, RIG = globalThis.HUMAN_RIG;
 
 /* ---------------- painted pieces: the atlas, its masks and per-channel recolouring ---------------- */
 const GA = { ready: false, art: null, mask: null, ref: new Map(), out: new Map(), url: new Map() };
-{ let n = 0; const load = (src, k) => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); GA[k] = g.getImageData(0, 0, c.width, c.height); if (++n === 2) { GA.ready = true; DOLLG.key = ''; if (SETTINGS.eqOpen && gearOn() && typeof renderEqWin === 'function') renderEqWin(true); } }; im.onerror = () => console.warn('equipment art failed to load:', k); im.src = src; };
-  load(GEAR_ART.art, 'art'); load(GEAR_ART.mask, 'mask'); }
+{ let n = 0; const load = (src, k) => { const im = SF_ART.img(src, { low: true }); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); GA[k] = g.getImageData(0, 0, c.width, c.height); if (++n === 2) { GA.ready = true; DOLLG.key = ''; if (SETTINGS.eqOpen && gearOn() && typeof renderEqWin === 'function') renderEqWin(true); } }; im.onerror = () => console.warn('equipment art failed to load:', k); };
+  SF_ART.whenQuiet(() => { load(GEAR_ART.art, 'art'); load(GEAR_ART.mask, 'mask'); }); }
 const hexRgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 /* the mean brightness of a piece's primary and secondary pixels: a material colour lands on that mean, and the painted light and
    shade around it are kept (so a valorite plate still shows its rivets, edges and highlights) */

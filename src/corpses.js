@@ -8,7 +8,7 @@
 const CORPSE_ART = { img: null };
 function bloodImg() {
   if (CORPSE_ART.img) return CORPSE_ART.img.complete && CORPSE_ART.img.naturalWidth ? CORPSE_ART.img : null;
-  const im = CORPSE_ART.img = new Image(); im.src = BLOOD_ART.src; return null;
+  const im = CORPSE_ART.img = SF_ART.img(BLOOD_ART.src); return null;
 }
 /* the pool under a body: the variant follows where it fell, the size the body's size */
 function drawBlood(g, e, x, y) {
