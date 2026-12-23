@@ -51,6 +51,10 @@ with sync_playwright() as p:
   check(not errs, 'renders by day, at night, with Night Sight and in a dungeon without errors', errs[:5])
 
   # 3. travel: the graph links every named place, every walk link is walkable, and real journeys arrive
+  # Codex QA 2026-12-23: the travel graph is built in slices while the game draws (it stopped the game for seconds); slices and one go give the same graph
+  r = J(pg, """() => { const S = __SF, ser = G => JSON.stringify([G.checks, G.ids().map(i => [i, G.node(i), G.edges(i)])]); S.NAV.graph = S.NAV.build = null; const whole = ser(S.navGraph());
+    S.NAV.graph = null; let n = 1; while (!S.navWarm(0)) n++; const sliced = ser(S.NAV.graph); S.NAV.graph = null; for (let i = 0; i < 50; i++) S.navWarm(0); return { slices: n, same: sliced === whole, finished: ser(S.navGraph()) === whole }; }""")
+  check(r['slices'] > 100 and r['same'] and r['finished'], f"the travel graph built in {r['slices']} slices, or begun in slices and finished at once, is the same graph", r)
   r = J(pg, """() => { const S = __SF, G = S.navGraph(), q = S.navPlaces().find(p => p.name === 'Saltmarsh Quay'); const bad = [], seen = new Set(); let n = 0;
     for (const id of G.ids()) for (const e of G.edges(id)) { if (e.kind !== 'walk') continue; const k = [id, e.to].sort().join('|'); if (seen.has(k)) continue; seen.add(k); n++;
       const a = G.node(id), c = G.node(e.to), j = S.navRequest(Math.floor(a.x), Math.floor(a.y), Math.floor(c.x), Math.floor(c.y), { doors: true }, true); while (j.status === 'running') S.navTick(); if (j.status !== 'found') bad.push([a.name || id, c.name || e.to]); }

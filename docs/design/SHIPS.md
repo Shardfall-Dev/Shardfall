@@ -30,10 +30,11 @@ constant there (`SHIP.*`). The offline game's side is `src/ships.js`.
   clear of mast, hatch and tillerman); someone aboard cannot step off the rails. The plank is the only way on and off.
 - **Planks**: Board (Interact by a plank, a tap on the deck, or the helm bar) opens the nearest plank if it is unlocked, or if you
   hold the key (which unlocks the ship), and puts you and your following pets on deck. Go ashore needs an open (or openable)
-  plank within 3 paces and standable ground within 3.5 of it. The key holder can lock (closing both planks) and unlock.
+  plank within 3 paces and standable ground within 3.5 of it. From the deck a plank always lets you off, without the key too: it stays
+  locked and closes behind you. The key holder can lock (closing both planks) and unlock.
 - **Boarding by others** (owner decision): anyone may board through an unlocked plank. A locked ship is boarded by taking a key:
-  looting it from the captain's body, stealing it, or the bank copy. Magic never puts anyone on a deck in step 1 (Blink Step and
-  the travel spells refuse water as before).
+  looting it from the captain's body, stealing it, or the bank copy. The one spell that reaches a deck is Rune Recall cast on her key
+  (Blink Step and the other travel spells refuse water as before).
 - **The hold**: opened from the deck within 2.2 paces of the hatch. Anyone aboard may take from it (full loot); stowing respects
   the hold's stacks and weight.
 

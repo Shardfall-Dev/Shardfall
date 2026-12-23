@@ -804,7 +804,7 @@ export class Gateway implements PageWorld, GuideWorld {
        skill without the gold); MP-02-03: taken when the write's turn comes, like the items, so an older capture never lands
        after a newer one */
     const itemsBehind = (a: Actor) => this.links.has(a.characterId) || (this.itemJobs.get(a.characterId) || 0) > 0 ||   /* UOR-3g: a trader whose pair write is still owed: its pet rows go only with that write */ (this.gone(a) ? !!this.unsaved.get(a.characterId)?.items && this.unsaved.get(a.characterId)!.a === a : a.invDirty);
-    return this.queue(list.map(a => a.characterId), () => this.fenced ? Promise.reject(new Error('this process stopped saving')) : this.chars.savePositions(JSON.parse(JSON.stringify(list.map(a => ({ id: a.characterId, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, town: a.info.town, stam: a.s.stam, hotbar: a.hotbar, locks: a.locks, ignores: a.ignores, law: a.ch ? this.world.lawRow(a) : undefined, pets: a.ch && itemsBehind(a) ? undefined : this.world.savedPets(a), greenhand: a.gh,   // UOR-5a: while an item write is pending, the pet rows go with it
+    return this.queue(list.map(a => a.characterId), () => this.fenced ? Promise.reject(new Error('this process stopped saving')) : this.chars.savePositions(JSON.parse(JSON.stringify(list.map(a => ({ id: a.characterId, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, ship: this.world.aboardId(a), town: a.info.town, stam: a.s.stam, hotbar: a.hotbar, locks: a.locks, ignores: a.ignores, law: a.ch ? this.world.lawRow(a) : undefined, pets: a.ch && itemsBehind(a) ? undefined : this.world.savedPets(a), greenhand: a.gh,   // UOR-5a: while an item write is pending, the pet rows go with it
       combat: a.ch && !itemsBehind(a) ? this.progressOf(a) : undefined })))), fence),
       e => { if (this.refusedWrite(e, realmId)) return; for (const a of list) { this.failing(a.characterId, 'pos', true); if (this.gone(a)) this.mark(a, 'pos', true); else a.dirty = true; } this.log.error({ err: e.message }, 'saving positions failed'); },
       () => { for (const a of list) { this.failing(a.characterId, 'pos', false); this.mark(a, 'pos', false); } });
@@ -943,7 +943,10 @@ export class Gateway implements PageWorld, GuideWorld {
     try { await this.handle(c, data, isBinary, ctx); } finally { m.command(ctx.type, performance.now() - t0); }
   }
   private async handle(c: Conn, data: any, isBinary: boolean, ctx: { type: string }) {
-    if (c.closed) return;
+    /* a bad line (2026-12-23): a socket being closed still reads what it had on the way. A phone that came back on another connection had
+       two seconds of old steps and commands arrive on its old one after the takeover, and they moved the character once more (and their
+       higher numbers made the new connection's steps look late). Once this side has said close, nothing more is taken from it */
+    if (c.closed || c.socket.readyState > 1) return;
     const size = isBinary ? (data as Buffer).length : Buffer.byteLength(data as any); c.bytesIn += size; this.world.metrics.in(size);
     if (this.fenced) { if (!c.noGrace) this.refuseFenced(c); return; }   // told once; the socket is closing
     if (!this.take(c)) { if (this.watch && c.accountId) this.watch.note('action_flood', c.accountId, 1, { accountId: c.accountId, characterId: c.characterId || null }); this.error(c, 'rate_limited', 'Too many messages.'); if (++c.violations > 5) this.close(c, P.CLOSE.RATE_LIMIT, 'rate limit', true); return; }
@@ -1261,6 +1264,9 @@ export class Gateway implements PageWorld, GuideWorld {
       world: { hash: t.hash, W: t.world.W, H: t.world.H, step: MV.STEP, viewRadius: this.world.viewRadius, wades: this.world.wades }, you: this.world.selfPayload(actor), doors: this.world.doorsShut(ch.realmId), tiles: this.world.tilesOf(ch.realmId), fixtures: this.world.fixturesUsed(ch.realmId), gates: this.world.gatesOpen(ch.realmId), fields: this.world.fieldsStanding(ch.realmId), houses: this.world.housesStanding(ch.realmId) }, reqId, true);
     this.world.sendInventory(characterId);   // after the welcome: the live items (Server Items v1)
     this.world.sendGuild(characterId);   // MP-08c: your guild (or none)
+    this.world.sendParty(characterId);   // back within the grace, or a reloaded page: the party it is still in (or none)
+    this.world.sendBodies(characterId);   // where its own body lies, if one does
+    this.world.sendHouseThings(characterId);   // and the furniture of the house it stands in
     this.world.welcomeBanner(characterId);   // BW-03: your standing in the banner war (and what changed while you were away)
     this.world.welcomeStandards(characterId);   // BW-06: where the four town standards are
     if (this.houseStore && actor.houseAway === undefined) {   // MP-08h-02: the account's houses in other realms (one per account, H-2); placing waits for this

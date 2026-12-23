@@ -358,7 +358,7 @@ function lifeTalk(n) {
   const atWork = L.work && Math.hypot(n.x - L.work.x, n.y - L.work.y) < 3;
   if (LIFE_SHOP_ROLES[n.role] || LIFE_ROLE_PROF[n.role]) { if (atWork) { if (met && GT > (L.greetAt || 0)) { L.greetAt = GT + 120; say(n, pick(['Back again, ' + first + '?', 'Good to see you, ' + first + '.', 'Ah, ' + first + '. What will it be?'])); } return false; }
     if (!LIFE_SHOP_ROLES[n.role]) { say(n, (met ? first + '! ' : '') + pick(LIFE_LINES[L.doing] || LIFE_LINES.wander)); return true; }
-    const open = L.sched.find(bl => bl[2] === 'work'); say(n, `${met ? 'Sorry, ' + first + ', the' : 'The'} shop is shut just now. I open at ${SIM.fmtHour(open[0])}.`); return true; }
+    const open = L.sched.find(bl => bl[3] === 'work') || L.sched[0]; say(n, `${met ? 'Sorry, ' + first + ', the' : 'The'} shop is shut just now. I open at ${SIM.fmtHour(open[0])}.`); return true; }
   const rec = L.mem.recent(4).reverse().find(r => r.what === 'fled from' || r.what === 'saw');
   say(n, (met ? pick(['Hello again, ', 'Oh, ', 'Good day, ']) + first + '. ' : '') + (rec ? 'Careful out there. I saw something nasty earlier.' : pick(LIFE_LINES[L.doing] || LIFE_LINES.wander))); return true;
 }

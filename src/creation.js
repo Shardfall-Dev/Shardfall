@@ -203,7 +203,7 @@ CR.progression = (v, seed) => {
 /* kit(v) → the starter kit manifest for a validated creation (data only; applyKit makes the items).
    Common: plain clothes (and the cloak picked in the creator, unless 'No cloak'), journal, food, 100 gold, 10 bandages. Then one weapon or tool for each positive skill that uses one.
    No grants for zero skills, no expensive materials, no weapon the character cannot use, a shield only beside a one-handed weapon. */
-CR.STARTER = { gold: 100, bandages: 10, food: 3, arrows: 50, reagents: 10, lockpicks: 5, vials: 4 };
+CR.STARTER = { gold: 100, bandages: 10, food: 3, arrows: 50, reagents: 30, lockpicks: 5, vials: 4 };
 // weapon per fighting skill, best first; the first whose Strength requirement is met is worn
 CR.WEAPON_PREF = { swordsmanship: ['sword', 'knife'], macefighting: ['mace'], fencing: ['dagger'], archery: ['shortbow'] };
 CR.TOOL_FOR = [['mining', 'pickaxe'], ['lumberjacking', 'hatchet'], ['blacksmithy', 'tongs'], ['tinkering', 'tongs'], ['tailoring', 'sewkit'],

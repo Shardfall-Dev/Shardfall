@@ -181,7 +181,8 @@ Copied in a smaller form; elections and appointments are on the banner stone.
 - **Sheriff** (per held town, appointed by the commander): hires the side's **guards** for that town from the treasury, at most 10 of
   each kind. Hired guards stand at posts in the town and fight **enemies of their side** seen near the standard and the bank; they
   ignore everyone else (the town watch still handles greys and reds). They are ordinary existing human NPCs dressed in the side's
-  colours from `SF.WARDROBE`: no new creature art.
+  colours from `SF.WARDROBE`: no new creature art. An enemy who has just arrived has two minutes' grace from them, which ends the
+  moment it strikes one.
 - **Steward** (per held town, appointed by the commander): sets the town's **tax** on its shopkeepers' sell prices, from **−25 % to
   +50 %** in steps of 25 % (classic: one third to three times), changed at most every 12 hours. The difference goes into the side's
   treasury and is journaled. The shop purse rule (D-03) is untouched: purses still pay players only what they hold.

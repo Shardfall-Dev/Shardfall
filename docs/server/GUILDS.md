@@ -73,8 +73,14 @@ database has either the gold and no guild, or the guild and no gold, never one w
 drops what is malformed (a member in two guilds, a duplicate name, an unknown rank), never inventing anything; two masters become
 one, none gets the senior officer.
 
+## Deleted characters
+
+Deleting a character takes it off its guild's roll as resigning does (the senior officer, then the senior member, leads after a
+master). A guild it was alone in is kept until the character is purged, so a restored character finds it again. The gateway tells the
+world at once (`World.characterDeleted`); at start and after the hourly purge `guildSweep` (`server/src/app.ts`) does the same for
+deletions the world missed.
+
 ## Still open
 
-- A deleted character stays on its guild's list until the master removes it (the world does not hear about deletions yet).
 - Guild houses and placing the Charter Stone wait for housing (MP-08h).
 - Factions (Crown's Oath and Scarlet Pact, working names) build on this later (UOR plan).

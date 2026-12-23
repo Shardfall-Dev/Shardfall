@@ -181,6 +181,12 @@ function n3FigureCell(F, clip, fr, dir, downed) {
   const eq = downed && F.equip.weapon ? Object.assign({}, F.equip, { weapon: null }) : F.equip; H3.miss = 0;
   const ok = drawFigure3D(g, { look: F.look, equip: eq }, clip, fr, dir, A[0] + 1, A[1] + 1); return ok ? N3F.cv : null;
 }
+/* another person's ghost is the shade your own is (it was a living body a little faded); kept with the strip it was made from */
+const N3_GHOST = new WeakMap();
+function n3Ghost(im) {
+  let c = N3_GHOST.get(im); if (c) return c; c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
+  const g = c.getContext('2d'); g.drawImage(im, 0, 0); h3Shade(g, c); N3_GHOST.set(im, c); return c;
+}
 const N3_SIT = { drop: 14, top: 30, hip: 70, legs: 16 };   // sitting pose: rows of the 128-px cell (head from row 30, hips at row 70), how far the body drops, the folded leg height
 /* draw a human NPC from the 3D sheets; false → the caller draws the previous sprite */
 function drawNpc3D(g, e, x, y) {
@@ -194,16 +200,16 @@ function drawNpc3D(g, e, x, y) {
   const useClip = im === h3Sheet(L.body, job, clip, false) ? clip : 'Idle', f = useClip === clip ? fr : 0;
   const hs = h3HitShift(L.body, useClip, e.sect, f); if (hs) { x += hs[0]; y += hs[1]; }   // a flinch stays on its shadow (game.js H3_HIT)
   const B = h3Box(useClip), C = B.w, H = B.h, dir = e.sect || 0, X = Math.round(x - B.x), Y = Math.round(y - B.y);
-  if (e.ghost) g.globalAlpha = .75;
   const F = !N3.wholeOnly && L.outfit !== 'royal' ? n3Figure(e) : null, cell = F && n3FigureFrame(e, F, clip, fr, dir);
   if (cell) {   // the one-source figure (n3Figure): exactly what the paper doll paints
     g.imageSmoothingEnabled = false; const sit = e.seated && clip === 'Idle' && !e.downed;
-    const [im, sx] = cell;
+    const im = e.ghost ? n3Ghost(cell[0]) : cell[0], sx = cell[1];
     if (sit) { const sip = (GT * .35 + e.id * 1.9) % 6 < .45 ? -2 : 0, T0 = N3_SIT.top, HP = N3_SIT.hip, SD = N3_SIT.drop;
       g.drawImage(im, sx + 1, 1 + HP, C, 106 - HP + 2, X, Y + HP + SD, C, N3_SIT.legs); g.drawImage(im, sx + 1, 1 + T0, C, HP - T0, X, Y + T0 + SD + sip, C, HP - T0); }
     else g.drawImage(im, sx, 0, C + 2, C + 2, X - 1, Y - 1, C + 2, C + 2);
     return true;
   }
+  if (e.ghost) g.globalAlpha = .6;
   g.imageSmoothingEnabled = false;
   const st = (L.shirt || L.trous) && job === L.job && !N3.noTint && useClip !== 'Death' ? n3Strip(L, useClip, dir, im) : null;
   const sit = e.seated && useClip === 'Idle' && !e.downed, SD = sit ? N3_SIT.drop : 0;

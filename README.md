@@ -102,10 +102,64 @@ The realm server sent the whole 45 MB game file on every visit. It now sends a s
 - For builders: new art is drawn with `SF_ART.img(...)` or `envIm(...)`, never with a bare `new Image()`; how it works is in `docs/server/WEB_PACK.md`.
 - Tests: `tests/server/unit/webgame.test.ts`, `tests/web-pack/run.py`.
 
+## vNEXT — New mages and new players' ghosts
+
+- **Attack spells do double damage to wild creatures** (`MG.VS_CREATURE`, `src/magery.js`). Players, townsfolk, guards, pets and summons take the same as before; Earthshaker is never doubled.
+- A new mage starts with 30 of each reagent.
+- **A new player's ghost is never carried across water:** it goes to a healer or shrine it can walk back from (`shared/greenhand.js`).
+- Tests: `tests/server/unit/magic.test.ts`, `tests/server/ghost-shrine.test.ts`, `tests/greenhand.test.js`.
+
+## vNEXT — The clothing bless deed
+
+- **A new very rare find:** a deed that blesses one piece of clothing. The deed is used up, and the piece stays with you when you die, worn or in your backpack. No thief can take it, and it stays blessed when you trade it.
+- Clothing only: cloth clothes (rare colours and named cloaks too), shoes, boots and belts. Never armour, weapons, jewellery or clothes that hold a spell. The deed can be traded, and until it is used it can be looted and stolen.
+- It drops from strong creatures, chests and hoards, bandits and footpads, and the Crimson Tithe: about 47 a month over a full realm.
+- Online the deed and the piece change in one saved step, so a crash or a dropped line can neither double nor lose either. Old saves load as before.
+- Backpack icons v1.0.15. Design: `docs/design/BLESS_DEED.md`. Tests: `tests/server/unit/bless-deed.test.ts`, `tests/server/bless-deed.test.ts`, `tests/death-smoke/run.py`.
+
+## vNEXT — Rare finds and robbed carts are on
+
+- **Rare finds:** creatures, deep chests and dug treasure can now hold a rare, very rare or ultra rare find: house decorations, clothes in colours no dyer has, and named cloaks. They are for show only, with no stats, and no merchant buys them. About one rare in 3 hours of fighting, one very rare in 35 and one ultra in 700 (`SF.RARES.DROPS`, `docs/design/RARE_DROPS_PLAN.md` §11). They replace the old rare rolls, online and offline; rares already owned stay as they are.
+- **Robbed carts (online):** when raiders rob Tobin on the road, the wrecked cart and their tracks stay for up to half an hour (`docs/server/ROAD_AFTERMATH.md`). `ROAD_AFTERMATH=off` stops it.
+
+## vNEXT — The people on the road tell what they saw (off by default)
+
+- With `ROAD_WITNESS=on`, the pilgrims, pedlars and lost travellers of the wilds warn those in earshot of what is really near them: orcs to the east, a camp, a wrecked cart, somebody lying hurt, a herd of deer. Roughly, in words, never anything hidden and never a player. Tap them to hear it again.
+- No loot, dice, new creatures or saved data. Off, nothing changes; offline is unchanged.
+- Design: `docs/server/ROAD_WITNESS.md`. Tests: `tests/server/unit/witness.test.ts`, `tests/e2e/witness_flow.py`.
+
+## vNEXT — Guilds, houses, ships and fights with several players at once
+
+Four players on a local realm, on computers and an upright phone, through the group side of the game with restarts, dropped lines and two people doing the same thing at once. No item or coin was lost or doubled.
+
+- **Where others stand.** Someone moved by anything but walking (boarding, going ashore, sent back to a shrine, put out of a house, a pet that came along) was still drawn at the old place by everyone else until they next walked. Now they are seen where they are.
+- **Ships.** After a sudden stop of the server the crew comes back on deck, not in the water. A passenger or ghost on a locked ship can always go ashore. **Rune Recall on a ship's key takes you to her deck**, offline and online. The helm bar goes away when you leave the ship and no longer lies over open windows.
+- **Guilds.** Deleting a character takes it off its guild's roll, so a guild is not left with a master who is gone. An invitation to someone already considering one says only that.
+- **Typing in a window** (a guild charter, a title, a price, a trade's gold) is no longer wiped when the window redraws because somebody joined or something was sold.
+- **Houses.** The new owner of a house, or a new co-owner, can use Decorate and Storage at once. On an upright phone the House sign and Decorate buttons no longer cover the action bar.
+- **Banner war.** Hired guards defend themselves.
+- Tests: `tests/server/group-play.test.ts`, `tests/server/unit/ships.test.ts`, `guilds.test.ts`, `banner-offices.test.ts`, `tests/ships-smoke/run.py`, `tests/housing-smoke/run.py`, `tests/ui-shell-smoke/run.py`.
+
+## vNEXT — Two or three players together: dropped lines, bodies, houses and vendors
+
+Sixth round of the bug hunt: three players on a local realm trading, in a party and a guild, with a house, its storage and a hired vendor, then a dungeon trip, a death and the way back, with the line cut in the middle of each.
+
+- **After a death you can find your body.** Being restored tells you where it lies and for how long, and the map marks it (a dungeon body at the dungeon's entrance) until you have emptied it. The mark comes back after a reload. Other players are never told.
+- **After a dropped line:** a trade that was open says it was cancelled and nothing changed hands; work the server had dropped stops on the screen too; an open house storage or sign window is asked for again; the house placement bar no longer stays on "Building…"; a page reloaded in a party shows the party, and one reloaded inside a house shows the furniture. A party invitation answered while offline is kept.
+- **Hired vendors:** a good someone else has just bought, or whose price changed, now leaves or changes in your window.
+- Other players' ghosts are drawn as pale shades instead of living people. Dying closes the window of a body or person you were dealing with.
+- In a dungeon or upstairs, a quest arrow for an errand outside points to the way out. The bank says it is one account at every bank.
+- Numbers use full-height figures, so a zero no longer looks like the letter o.
+- **Summoned elementals and the daemon are drawn from the creature sheets**, offline and online, each in its own colour; they were a plain egg with two eyes.
+- Online, everyone near hears a wall spell rise, a Blink Step or recall, and a spell on a chest; only the caster did. The held-spell line reads right ("Tap yourself"), and the Borrowed Form window closes once the shape is taken.
+- In winter, trees and bushes in and around towns stand in the snow instead of on a green diamond.
+- Tests: `tests/online-reconnect.test.js`, `tests/magery-smoke/run.py`, `tests/server/unit/party.test.ts`, `vendors.test.ts`, `housing.test.ts`.
+
 ## vNEXT — A phone can open the journal and the skills online
 
 - **Fixed:** online on a phone, tapping the errand line at the top left only said "Not available online yet", and after the first errand nothing opened the journal at all. The line opens the journal now, and stays there (it says Journal) when nothing is tracked. The bar at the bottom has a **Skills** button; all seven buttons fit phones from 360 points wide.
 - Casting on a phone no longer covers the action bar with two hint boxes: Last, Target and Self are buttons there.
+- A spell held at the moment of death is gone with you, instead of counting down under the ghost.
 - Lord Scottish finishes his welcome. A click talks at once, and pressing E after it made him say "The court has risen" over it.
 - A new mage is told who has work for them (Magister Vell Arrant, A First Spell), as a fighter, a miner and a smith already were.
 - Tests: `tests/online-buttons.test.js`, `tests/e2e/online_flow.py` (a phone taps both).
@@ -143,6 +197,26 @@ The world's light, redrawn. Only the picture: how dark it is, creatures' senses,
 - Cost at phone size with a 4 × slower processor (cloud machine, no graphics card): the same at night in town, 1 to 5 ms a frame more at other times, most at dawn. Not yet measured on a real phone.
 - How: `src/daylight.js` with small hooks; `docs/art/DAYLIGHT.md`. Tests: `tests/world-smoke/daylight.py`.
 
+
+## vNEXT — Playing on a bad connection
+
+Beta testers play over mobile data. The online game was played through a simulated bad line (`tests/e2e/badline.py`: 150, 300 and 600 ms, uneven delay, lost packets, gaps of 1 to 30 s, Wi-Fi to mobile data, a locked phone), before and after:
+
+| | before | now |
+|---|---|---|
+| pulled back after a 1 or 2 s stall | 3.8 m | not at all |
+| from a tap to something on the screen, 300 / 600 ms line | 0.33 / 0.65 s | at once (three dots, then the answer) |
+| walking again after Wi-Fi to mobile data | 7.9 s | 3.9 s |
+| walking again after a phone was locked for 20 s | 7.7 s | 2.6 s |
+| walking again after a 5 s / 30 s gap ends | 3.1 / 9.1 s | 1.9 / 4.3 s |
+| another player's jumps in 9 s, 300 ms uneven / 300 ms with 5 % lost | 10 / 30 | 1 / 0 |
+| told that the line is weak or gone (phone) | never | after about 2 s |
+
+- **Bug: old steps after a reconnect.** What a phone's old connection still had on the way moved the character again after it had come back on a new one. The server now takes nothing from a connection it is closing.
+- **Bug:** on a slow line the Attack button went on, off and on again.
+- The server decides exactly as before; its queue of steps is longer (44, was 10), its pace is not (one step a tick).
+- A command that may have been lost is never sent again by itself: the player is told to look.
+- Design: `docs/server/MOVEMENT.md`, "On a bad line". Tests: `tests/server/movement.test.ts`, `tests/server/unit/movement.test.ts`.
 ## vNEXT — Practice creatures give nothing, and the bank lesson wants real gold
 
 From Codex's gameplay QA of v0.328 (2026-12-23), offline and online alike.
@@ -152,7 +226,9 @@ From Codex's gameplay QA of v0.328 (2026-12-23), offline and online alike.
 - **A Safe Place for Gold** counts coins going into the bank and nothing else: goods, worn pieces, bank notes and refused deposits do not. A quest that already counted its deposit keeps it.
 - Its words name the buttons the bank shows: Take, Take all or Withdraw.
 - Server tests wait for the server's own answer to an item, counter or trade command instead of sleeping (`answered`, `offerSettled` in `tests/server/helpers.ts`).
-- Tests: `tests/server/unit/quests.test.ts`, `tests/abeerdoom-smoke/starter_integrity.py`.
+- Offline, the game no longer stops for a second or more when the first long journey sets out: the travel graph is built a little per frame (`navWarm`, `src/living.js`) and comes out identical.
+- Offline, talking to Brega or Lark away from their post after hours answers when the shop opens instead of doing nothing. Two felled logs are "logs".
+- Tests: `tests/server/unit/quests.test.ts`, `tests/abeerdoom-smoke/starter_integrity.py`, `tests/world-smoke/mynoc_people.py`, `tests/world-smoke/phase2.py`. Full report: `docs/qa/2026-12-23-codex-qa-fixes.md`.
 
 ## vNEXT — A waiting line when the realm is full
 

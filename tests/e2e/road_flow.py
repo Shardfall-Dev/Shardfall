@@ -5,7 +5,6 @@
 # usage: python3 tests/e2e/road_flow.py   (needs server/dev/docker-compose.yml up and migrated, as online_flow.py; E2E_SHOTS=dir)
 import asyncio, json, os, secrets, subprocess, sys, time, types
 from playwright.async_api import async_playwright
-os.environ['ROAD_AFTERMATH'] = 'on'
 import online_flow as F
 F.secrets = types.SimpleNamespace(token_bytes=lambda n: b'r' * n, token_hex=secrets.token_hex)   # the same session key over the restarts: the players stay signed in
 DB = os.environ.get('DATABASE_URL', 'postgres://postgres:postgres@localhost:54329/postgres')

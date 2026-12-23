@@ -3,7 +3,7 @@
  "summary": {
   "recipes": 327,
   "baseRecipes": 322,
-  "items": 516,
+  "items": 517,
   "bySkill": {
    "blacksmithy": 74,
    "tailoring": 43,
@@ -20,7 +20,7 @@
   "qualityRecipes": 327,
   "costOverList": 2,
   "positiveBuyback": 3,
-  "untested": 122,
+  "untested": 121,
   "noRouteItems": [
    "journal",
    "garment",
@@ -124,6 +124,7 @@
    "rare_forgotten_pan",
    "rare_skull_candle",
    "rare_dried_flowers",
+   "bless_deed",
    "vendor_contract",
    "shipdeed_sloop",
    "shipdeed_caravel"

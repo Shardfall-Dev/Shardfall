@@ -52,6 +52,7 @@ export interface SimOptions {
   crafters?: number; traders?: number; collectors?: number; outlaws?: number;   // sandbox play: characters on top of `bots` (defaults in sandbox.ts)
   busyRespawn?: boolean;  // PL-07-01: creatures come back sooner where many hunt (server/src/world/respawn.ts), as BUSY_RESPAWN=true
   houses?: number;        // full play: the share of characters who buy a house deed once they can (default 0.4)
+  tamers?: number;        // full play: the share of the hunters who hunt with a full pack of pets instead (default 0; docs/combat/PET_BALANCE.md)
   leak?: number;          // the audit's own check: this much gold put into the first character's pack at the start, with no journal row
   leakOre?: number;       // sandbox play, the item audit's own check: this much ore put into the first character's pack, with no journal row
   log?: (line: string) => void;
@@ -67,7 +68,7 @@ export interface DayRow {
   sandbox?: any;
 }
 export interface SimReport {
-  seed: number; options: Record<string, unknown>; sandbox?: any; shops: number; creatures: number;
+  flows?: any; rares?: any; wildCamps?: any; roadScenes?: any; seed: number; options: Record<string, unknown>; sandbox?: any; shops: number; creatures: number;
   days: DayRow[]; totals: { sources: Record<string, number>; sinks: Record<string, number>; supply: number; perDay: number; shopSellShare: number; lastWeekPct: number; perCharacter: number;
     sinkShare: number; recurringShare: number; lastWeekSinkShare: number; styles: Record<string, number> };
   checks: { hours: number; violations: string[] }; worldErrors: number; ms: number; digest: string;
@@ -112,6 +113,7 @@ export const STYLES = [
   { style: 'mage', share: .30, skills: [['magery', 50], ['evaluatingintelligence', 30], ['meditation', 20]] },
 ] as const;
 export const SPELLS: ({ avg: number; regs: string[] } | null)[] = [null, { avg: 23.5, regs: ['black_pearl', 'nightshade'] }, { avg: 29, regs: ['spider_silk', 'sulfurous_ash'] }];
+export const PACK = 1.3;    // a tamer's best pack in hunting, against the warrior's damage a second (docs/combat/PET_BALANCE.md: 1.2 to 1.4)
 const TOWNS = [['abeerdoom', .5], ['mynoc', .15], ['vespar', .1], ['skara', .1], ['moonglen', .05], ['quay', .1]] as const;
 const COMBAT_SKILLS = ['swordsmanship', 'tactics', 'healing', 'anatomy', 'archery', 'macefighting', 'fencing', 'wrestling', 'parrying', 'magery', 'resistingspells'];
 
@@ -124,7 +126,7 @@ export interface Bot {
 export interface Counter { k: Keeper; x: number; y: number }
 
 export async function runEconomySim(opts: SimOptions): Promise<SimReport> {
-  const o = Object.assign({ miners: .15, stepS: 10, leak: 0, leakOre: 0, play: 'full', houses: .4 }, opts) as Required<SimOptions>; const full = o.play !== 'simple', sbx = o.play === 'sandbox'; const log = opts.log || (() => {});
+  const o = Object.assign({ miners: .15, stepS: 10, leak: 0, leakOre: 0, tamers: 0, play: 'full', houses: .4 }, opts) as Required<SimOptions>; const full = o.play !== 'simple', sbx = o.play === 'sandbox'; const log = opts.log || (() => {});
   const t0 = Date.now(), r = rng(o.seed);
   const T: Terrain = loadTerrain(ROOT), DATA = loadPopulation(ROOT, T), SIM = adapter.loadSim(), ECO: EconomyData = loadEconomy(ROOT, T.hash), R = adapter.load(), SF = R.SF;
   let w: World;
@@ -132,6 +134,9 @@ export async function runEconomySim(opts: SimOptions): Promise<SimReport> {
   w = new World(T, { creatures: { data: DATA, sim: SIM, clock: worldClock(SIM, wall), seed: o.seed * 7 + 5, busyRespawn: !!o.busyRespawn }, combat: { SF, seed: o.seed * 7 + 9 }, economy: ECO, townsfolk: loadTownsfolk(ROOT, T.hash),
     ...(sbx ? { resources: loadResources(ROOT, T.hash) } : {}) });   // sandbox play crafts at the world's forges, anvils and benches
   const said = new Map<string, any>();   // sandbox play: the last trade window each character was shown (its id and revision)
+  const vsCreature: number = SF.MAGERY.VS_CREATURE || 1;   // PL-08-01: a player's attack spell on a wild creature
+  if (full && !sbx) w.attachHousing(loadHousingMask(ROOT, T.hash), new MemoryHouseStore());   // random camps look for their ground on the housing mask
+  if (process.env.ROAD_AFTERMATH !== 'off') w.aftermathOn = true;
   w.setSink(sbx ? (a: Actor, t: string, p: any) => { if (t === 'trade') said.set(a.characterId, p); if (t === 'craft' && process.env.SIM_DEBUG_QTY) { const l = said.get('craft:' + a.characterId) || []; l.push(p); said.set('craft:' + a.characterId, l.slice(-6)); } } : () => {});
   if (sbx) {   /* sandbox play: the world's wall clock is its own (work-order hours, contract lapses, notices), as on a server where world time is wall time;
                   houses stand in memory (MemoryHouseStore), and the vendors and the boards' contracts are open */
@@ -163,7 +168,8 @@ export async function runEconomySim(opts: SimOptions): Promise<SimReport> {
   for (let i = 0; i < o.bots; i++) {
     const br = rng(o.seed * 1000 + i + 1), miner = i < Math.round(o.bots * o.miners);
     let style: Bot['style'] = miner ? 'miner' : 'warrior';
-    if (full && !miner) { let x = rng(o.seed * 3001 + i).next(); for (const st of STYLES) { style = st.style; if ((x -= st.share) < 0) break; } }
+    if (full && !miner) { let x = rng(o.seed * 3001 + i).next(); for (const st of STYLES) { style = st.style; if ((x -= st.share) < 0) break; }
+      if (o.tamers && rng(o.seed * 7001 + i).next() < o.tamers) style = 'tamer'; }
     const kit = STYLES.find(st => st.style === style);
     addBot(i, br, miner ? 'miner' : 'hunter', style, miner ? [['mining', 50], ['blacksmithy', 30], ['tactics', 20]] : (kit ? kit.skills : STYLES[0].skills).map(x => [x[0], x[1]]), null);
   }
@@ -201,10 +207,16 @@ export async function runEconomySim(opts: SimOptions): Promise<SimReport> {
     for (; drained < journal.length; drained++) {
       const e = journal[drained]; supply += e.gold; if (sb) sb.journal(e);
       for (const k of Object.keys(e.moves)) holders.set(k, (holders.get(k) || 0) + e.moves[k]);
+      if (e.op === 'rare.drop') { const d: any = e.detail, k = 'tier' + d.tier; rares[k] = (rares[k] || 0) + 1; rares[d.find] = (rares[d.find] || 0) + 1; }
+      if (byId.size !== bots.length) for (const b of bots) byId.set(b.id, b);
+      if (e.category !== 'starter') for (const k of Object.keys(e.moves)) { const b = byId.get(k), v = e.moves[k]; if (!b || !v) continue; const f = flow(b); if (v > 0) f.in += v; else { f.out -= v; const c = e.category || e.op; f.spent[c] = (f.spent[c] || 0) - v; } }
       if (e.gold && e.category) { dayRows[e.category] = (dayRows[e.category] || 0) + e.gold; cum[e.category] = (cum[e.category] || 0) + e.gold; }
     }
   };
   let drained = 0;
+  const flows: Record<string, { hours: number; kills: number; in: number; out: number; spent: Record<string, number> }> = {}, rares: Record<string, number> = {};
+  const flow = (b: Bot) => flows[b.style] || (flows[b.style] = { hours: 0, kills: 0, in: 0, out: 0, spent: {} });
+  const byId = new Map<string, Bot>();
   const groundGold = () => { let g = 0; for (const rm of W.remains.values()) if (rm.realmId === REALM) g += goldIn(rm.cont.items); return g; };
   function audit(label: string) {
     drain(); hours++;
@@ -289,7 +301,8 @@ export async function runEconomySim(opts: SimOptions): Promise<SimReport> {
      durability a landed blow, the struck region's armour 0.2 a blow taken); arrows and reagents are used up */
   function fight(b: Bot, secs: number, hp: number) {
     const ch = b.a.ch, blows = Math.max(1, Math.ceil(secs / WORK.swing)), struck = Math.round(secs / WORK.struckEvery);
-    if (b.style === 'mage') { const sp = SPELLS[b.ground]; if (sp) { const n = Math.ceil(hp / sp.avg); let cast = n; for (const r of sp.regs) cast = Math.min(cast, useUp(b, r, n)); acts.casts += cast; if (cast < n) acts.short++; } }
+    if (b.style === 'tamer') return;   // the pack fights; its food is not simulated
+    if (b.style === 'mage') { const sp = SPELLS[b.ground]; if (sp) { const n = Math.ceil(hp / (sp.avg * vsCreature)); let cast = n; for (const r of sp.regs) cast = Math.min(cast, useUp(b, r, n)); acts.casts += cast; if (cast < n) acts.short++; } }
     else {
       if (b.style === 'archer') { const k = useUp(b, 'arrow', blows); acts.arrows += k; if (k < blows) acts.short++; }
       const wp = ch.equip.weapon, whp = wp && SF.WEAPONS[wp.id] ? SF.WEAPONS[wp.id].hp : 0;
@@ -380,11 +393,11 @@ export async function runEconomySim(opts: SimOptions): Promise<SimReport> {
     const list = prey[b.ground]; let c: any = null;
     for (let n = 0; n < 8 && list.length; n++) { const x = list[Math.floor(b.r.next() * list.length)]; if (!x.dead && pop.creatures.has(x)) { c = x; break; } }
     if (!c) { acts.noPrey++; b.busy = w.now + 60; return false; }
-    const g = GROUNDS[b.ground], secs = c.max / g.dps + WORK.search;
+    const g = GROUNDS[b.ground], dps = g.dps * (b.style === 'tamer' ? PACK : b.style === 'mage' ? vsCreature : 1), secs = c.max / dps + WORK.search;   // a mage's doubled spells: the most they could speed up a hunt, as mana also limits it
     teleport(b.a, c.s.x, c.s.y);
     const x = c.s.x, y = c.s.y, sect = c.s.sect, before = new Set(W.remains.keys());
     if (!pop.hurt(c, c.hp + 1, b.a)) { b.busy = w.now + 10; return false; }
-    W.creatureRemains(REALM, c.type, c.d, x, y, sect, b.a.info.name, false, b.a, c.bag); acts.kills++;
+    W.creatureRemains(REALM, c.type, c.d, x, y, sect, b.a.info.name, false, b.a, c.bag); acts.kills++; flow(b).kills++;
     let rm: any = null; for (const [nid, v] of W.remains) if (!before.has(nid)) rm = v;
     if (rm) {
       for (const it of rm.cont.items.slice()) {   // a player takes the gold and what a shop will pay for; the rest rots with the body
@@ -393,7 +406,7 @@ export async function runEconomySim(opts: SimOptions): Promise<SimReport> {
         if (why) { b.full = true; break; }
       }
     }
-    if (full) fight(b, c.max / g.dps, c.max);
+    if (full) fight(b, c.max / dps, c.max);
     if (sb) sb.killed(b, c.type);
     b.killsSinceBandage++;
     if (b.killsSinceBandage * WORK.bandagesPerKill >= 1 && SF.count(b.a.ch.pack, 'bandage') > 0) {   // SHORTCUT: a bandage used, as the server's 'use' journals it
@@ -436,7 +449,7 @@ export async function runEconomySim(opts: SimOptions): Promise<SimReport> {
       if (o.leakOre && hour === 0) { SF.addItem(bots[0].a.ch.pack, SF.newItem('ore', o.leakOre), { kg: 1e9 }); o.leakOre = 0; }
     }
     for (const b of bots) {
-      if (!b.online) continue; acts.online += o.stepS / 3600;
+      if (!b.online) continue; acts.online += o.stepS / 3600; flow(b).hours += o.stepS / 3600;
       let guard = 0;
       while (b.busy <= w.now && guard++ < 20) {
         if (sb && sb.owns(b)) { sb.act(b, day); continue; }
@@ -485,7 +498,7 @@ export async function runEconomySim(opts: SimOptions): Promise<SimReport> {
     sinkShare: share(sinks, sources), recurringShare: share(sinks, sources, ['housing']),
     lastWeekSinkShare: (() => { const so: Record<string, number> = {}, si: Record<string, number> = {}; for (const d of days.slice(-7)) { for (const k in d.sources) so[k] = (so[k] || 0) + d.sources[k]; for (const k in d.sinks) si[k] = (si[k] || 0) + d.sinks[k]; } return share(si, so, ['housing']); })(),
     styles: bots.reduce((m: Record<string, number>, b) => (m[b.style] = (m[b.style] || 0) + 1, m), {}) };
-  const body = { seed: o.seed, options: { seed: o.seed, days: o.days, bots: o.bots, online: o.online, miners: o.miners, stepS: o.stepS, play: o.play, houses: o.houses, ...(sb ? sb.options() : {}) }, shops: shopKeys.length, creatures: pop.creatures.size, days, totals,
+  const body = { seed: o.seed, options: { seed: o.seed, days: o.days, bots: o.bots, online: o.online, miners: o.miners, stepS: o.stepS, play: o.play, houses: o.houses, tamers: o.tamers, ...(sb ? sb.options() : {}) }, shops: shopKeys.length, creatures: pop.creatures.size, days, totals, flows, rares, wildCamps: w.wildCampsOf(REALM).stats, roadScenes: w.aftermathOn ? w.aftermathOf(REALM).stats : null,
     ...(sb ? { sandbox: sb.report() } : {}), checks: { hours, violations }, worldErrors: w.stats.errors };
   const digest = crypto.createHash('sha256').update(JSON.stringify(body)).digest('hex').slice(0, 16);
   return Object.assign(body, { ms: Date.now() - t0, digest });
@@ -495,7 +508,7 @@ export async function runEconomySim(opts: SimOptions): Promise<SimReport> {
 if (require.main === module) {
   const arg = (k: string, d: number) => { const i = process.argv.indexOf('--' + k); return i > 0 ? Number(process.argv[i + 1]) : d; };
   const out = (() => { const i = process.argv.indexOf('--report'); return i > 0 ? process.argv[i + 1] : null; })();
-  runEconomySim({ busyRespawn: process.argv.includes('--busy-respawn'), seed: arg('seed', 1), days: arg('days', 30), bots: arg('bots', 30), online: arg('online', 10), miners: arg('miners', .15), stepS: arg('step', 10), play: process.argv.includes('--simple') ? 'simple' : process.argv.includes('--sandbox') ? 'sandbox' : 'full', houses: arg('houses', .4),
+  runEconomySim({ busyRespawn: process.argv.includes('--busy-respawn'), seed: arg('seed', 1), days: arg('days', 30), bots: arg('bots', 30), online: arg('online', 10), tamers: arg('tamers', 0), miners: arg('miners', .15), stepS: arg('step', 10), play: process.argv.includes('--simple') ? 'simple' : process.argv.includes('--sandbox') ? 'sandbox' : 'full', houses: arg('houses', .4),
     ...(['crafters', 'traders', 'collectors', 'outlaws'].reduce((m: any, k) => { if (process.argv.includes('--' + k)) m[k] = arg(k, 0); return m; }, {})), log: l => console.log(l) }).then(rep => {
     const t = rep.totals;
     console.log(`\n${rep.options.days} game days: supply ${t.supply} (${t.perCharacter} a character; +${t.perDay} a day, the last week +${t.lastWeekPct}% a day); shops' share of new gold ${Math.round(100 * t.shopSellShare)}%`);

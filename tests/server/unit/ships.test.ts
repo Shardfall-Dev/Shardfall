@@ -341,3 +341,58 @@ test('review: an order may repeat, but speech keeps its rate limit (shared/chat.
   assert.ok(ok >= 2 && ok < 40, 'repeats pass, a flood does not (' + ok + ')');
   const m = CH.limiter(); assert.equal(m.take(0, 'stop').ok, true); assert.equal(m.take(10, 'stop').reason, 'repeat');
 });
+
+/* ---------- playing the group side (2026-12-23): nobody is shut in, a crash keeps the crew aboard, a key recalls to the deck ---------- */
+test('nobody is shut in: a passenger without the key steps ashore from a locked ship, and the plank is locked again behind them', () => {
+  const { w } = world(); w.openRealm(REALM, false); const a = join(w, 'Mara'), b = join(w, 'Bryn', SPOT.lx + .3, SPOT.ly);
+  const r = launch(w, a), sh = r.ship!; assert.equal(w.ship('Mara', { op: 'board' }), null); assert.equal(w.ship('Bryn', { op: 'board' }), null);
+  assert.equal(w.ship('Mara', { op: 'lock' }), null); assert.equal(sh.locked, true);
+  assert.equal(w.ship('Bryn', { op: 'plank' }), 'The plank is locked.', 'the plank itself still needs the key');
+  assert.equal(w.ship('Bryn', { op: 'leave' }), null); assert.equal(b.ship, undefined); assert.ok(stand(b.s.x, b.s.y));
+  assert.deepEqual([sh.locked, sh.planks], [true, [false, false]], 'she stays shut'); assert.equal(w.ship('Bryn', { op: 'board' }), 'The plank is locked.');
+  /* a ghost too, with or without a key: it can walk to a shrine */
+  a.ghost = true; assert.equal(w.ship('Mara', { op: 'leave' }), null); assert.equal(sh.locked, true);
+});
+
+/* water with no ship's hull near it, `far` paces from her or a little more */
+function openWater(sh: any, far: number): { x: number; y: number } {
+  for (let d = far; d < far + 60; d += 3) for (let k = 0; k < 32; k++) { const x = sh.x + Math.cos(k * Math.PI / 16) * d, y = sh.y + Math.sin(k * Math.PI / 16) * d; if (SHX.tileOk(SEA, Math.floor(x), Math.floor(y))) return { x, y }; }
+  throw new Error('no open water');
+}
+test('after a crash the crew goes back aboard her where she lies; only on the first entry since the start, near enough, and never onto a locked ship without her key', () => {
+  const { w } = world(); w.openRealm(REALM, false); const a = join(w, 'Mara'); const r = launch(w, a), sh = r.ship!; assert.equal(w.ship('Mara', { op: 'board' }), null);
+  assert.equal(w.aboardId(a), r.id, 'what the position save records'); sh.locked = false;
+  const enter = (name: string, position: any, c = ch(name)) => w.add({ characterId: name, accountId: 'acc-' + name, realmId: REALM, info: { characterId: name, name, body: 'female', appearance: {}, title: null, town: 'quay', equip: {} }, position, stam: 50, ctx: MV.ctxFor(SF, c), ch: c }).actor;
+  const ahead = Object.assign(openWater(sh, 40), { ship: r.id });   // the crew's own places are up to a minute ahead of the saved ship
+  const b = enter('Bryn', ahead); assert.equal(b.ship, r.nid, 'back on her deck'); assert.ok(SHX.deckOk(sh, b.s.x, b.s.y));
+  w.remove('Bryn'); assert.equal(enter('Bryn', ahead).ship, undefined, 'later she simply sailed on without her: ashore');
+  assert.equal(enter('Cale', Object.assign({}, ahead, { ship: undefined })).ship, undefined, 'saved elsewhere at sea: ashore');
+  assert.equal(enter('Dora', { x: sh.x + 5000, y: sh.y, ship: r.id }).ship, undefined, 'too far to be the same minute');
+  assert.equal(enter('Edda', { x: SPOT.lx, y: SPOT.ly, ship: r.id }).ship, undefined, 'standing ground is never her deck');
+  sh.locked = true; assert.equal(enter('Finn', ahead).ship, undefined, 'locked, no key');
+  const holder = ch('Gale'); holder.pack.items.push(SF.newItem('key', 1, { keyId: sh.keyId, lbl: 'small sloop' })); assert.equal(enter('Gale', ahead, holder).ship, r.nid);
+});
+
+test('Rune Recall on a ship\'s key goes to her deck wherever she lies; not with another key, mounted, aboard already or with Rune Gate', () => {
+  const { w, out } = world(); w.openRealm(REALM, false); const a = join(w, 'Mara'); const r = launch(w, a), sh = r.ship!;
+  const key = a.ch.pack.items.find((i: any) => i.id === 'key' && i.keyId === sh.keyId), other = give(a, 'key', 1, { keyId: 'kzzzzzzzzzz', lbl: 'small sloop' });
+  const hold = (id: string) => { a.mg.held = { id, scroll: false, until: w.now + 30 } as any; a.mg.readyAt = 0; }, rec = (it: any) => w.cast('Mara', { op: 'release', rune: it.sid });
+  a.s.x = SPOT.lx; a.s.y = SPOT.ly; hold('magery.52'); assert.match(rec(key)!, /Only Rune Recall works on a ship's key\. The spell is still held\./);
+  hold('magery.32'); assert.match(rec(other)!, /fits no ship at sea/); assert.ok(a.mg.held, 'still held');
+  a.ch.mount = { type: 'horse' }; assert.ok(rec(key)); assert.equal(a.ship, undefined); delete a.ch.mount;
+  a.ghost = true; assert.ok(rec(key)); a.ghost = false;
+  assert.equal(rec(key), null); assert.equal(a.ship, r.nid); assert.ok(SHX.deckOk(sh, a.s.x, a.s.y)); assert.equal(a.mg.held, null); assert.equal(sh.locked, true, 'her planks stay shut');
+  assert.deepEqual(out.filter(m => m[1] === 'combat' && m[2].k === 'spell' && m[2].id === 'magery.32' && m[2].ship === sh.name && !m[2].ph).map(m => m[2].end).sort(), [0, 1], 'seen at both ends');
+  hold('magery.32'); assert.match(rec(key)!, /already aboard/);
+});
+
+test('whoever is put somewhere by a command, and then stands still, is seen there: boarding and stepping ashore', () => {
+  const { w, out } = world(); w.openRealm(REALM, false); const a = join(w, 'Mara'), b = join(w, 'Bryn', SPOT.lx + .3, SPOT.ly); const r = launch(w, a);
+  assert.equal(w.ship('Mara', { op: 'board' }), null); ticks(w, .5); assert.ok(b.known.has(a) && a.known.has(b));
+  /* where the other's screen has it: the last row or announcement about it */
+  const seenAt = (v: Actor, o: Actor) => { let q: any = null; for (const [t, k, p] of out) if (t === v) { if (k === 'actor.enter' && p.nid === o.nid) q = [p.x, p.y]; if (k === 'state') for (const m of p.moves) if (m[0] === o.nid) q = [m[1], m[2]]; } return q; };
+  const near = (v: Actor, o: Actor, why: string) => { const q = seenAt(v, o); assert.ok(q && Math.hypot(q[0] - o.s.x, q[1] - o.s.y) < .01, `${why}: seen at ${q}, stands at ${o.s.x},${o.s.y}`); };
+  near(b, a, 'Mara aboard'); assert.equal(w.ship('Bryn', { op: 'board' }), null); assert.equal(b.ship, r.nid); ticks(w, .5); near(a, b, 'Bryn aboard');
+  assert.equal(w.ship('Bryn', { op: 'leave' }), null); ticks(w, .5); near(a, b, 'Bryn ashore');
+  out.length = 0; ticks(w, .5); assert.ok(!out.some(([, k, p]) => k === 'state' && p.moves.some((m: any) => m[0] === a.nid || m[0] === b.nid)), 'told once, not every tick');
+});

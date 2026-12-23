@@ -58,7 +58,7 @@
        Hearthwake winter rare always drops in December). Counting every item made this fail on the calendar, not on a duplicate. */
     const fromPack = body ? body.cont.items.filter(i => left.has(i.uid)) : [], inBody = fromPack.reduce((a, i) => a + i.qty, 0);
     const back = body ? body.cont.items.filter(i => mine.has(i.uid)).length : -1, rolled = body ? body.cont.items.filter(i => !left.has(i.uid)).map(i => i.id) : [];
-    const rolledOk = rolled.every(id => /^rare_/.test(id) || (body.cont.items.find(i => i.id === id) || {}).unid);
+    const rolledOk = !body || body.cont.items.filter(i => !left.has(i.uid)).every(i => S.SF.RARES.is(i) || i.unid);   // a rare can be a coloured garment or a named cloak too
     return { ok: stolen > 0 && inBody === n1 && back === 0 && rolledOk, stolen, n1, inBody, back, rolled, log: lastLog(2) }; });
   run('poisoning: a blade takes charges by strength; the potion is used', () => {
     set('poisoning', 60); P.equip.weapon = SF.newItem('dagger', 1, { cond: 100 }); S.weaponChanged && S.weaponChanged(); SF.addItem(P.pack, SF.newItem('venom', 1)); const pot = P.pack.items.find(i => i.id === 'venom');

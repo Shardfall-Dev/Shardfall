@@ -64,6 +64,7 @@ SF.npcBuys = id => SF.BUYBACK_CAP[id] !== 0;
    The architect's deed buy-back stays its own path (economy.ts deedBack). */
 SF.npcSellRefusal = it => { const d = it && SF.ITEMS[it.id]; if (!d || it.id === 'gold' || !d.trade) return 'Merchants will not buy that.';
   if (it.starter) return 'Merchants do not buy back starter gear.';
+  if (it.blessed) return 'Merchants will not buy that. It is blessed.';
   if (it.rhue) return 'Merchants will not buy that. Its colour is worth what another player will give.';
   if (d.playersOnly) return 'Merchants will not buy that. Smiths among the players work it.';   // dragon scales (docs/design/DRAGONS.md)
   if (d.nosell) return 'Merchants will not buy that. Any banker cashes a bank note.';
