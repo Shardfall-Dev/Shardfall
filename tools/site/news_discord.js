@@ -59,7 +59,11 @@ async function edit(token, guild, hook, files) {
     const msg = message(f), url = msg.embeds[0].url, title = msg.embeds[0].title;
     // posted by any webhook of the channel (the bot's "Royal Dispatches" or the DISCORD_NEWS_WEBHOOK one)
     const old = recent.find(m => m.webhook_id && (m.embeds || []).some(e => e.url === url || e.title === title));
-    if (!old) { console.log(path.basename(f), `no earlier post to edit (${recent.filter(m => m.webhook_id).length} webhook posts read)`); failed++; continue; }
+    if (!old) {
+      console.log(path.basename(f), `no earlier post to edit in #${w.channel_id} (${recent.filter(m => m.webhook_id).length} webhook posts read):`);
+      for (const m of recent.slice(0, 8)) console.log('  ', m.timestamp, m.webhook_id ? 'webhook' : m.author.username, (m.embeds || []).map(e => e.title).join(' | '));
+      failed++; continue;
+    }
     const owner = old.webhook_id === id ? { token: hook.match(/webhooks\/\d+\/([\w-]+)/)[1] } : await bot(token, 'GET', `/webhooks/${old.webhook_id}`);
     if (!owner.token) { console.log(path.basename(f), 'posted by a webhook the bot cannot edit through'); failed++; continue; }
     await bot(token, 'PATCH', `/webhooks/${old.webhook_id}/${owner.token}/messages/${old.id}`, { embeds: msg.embeds, allowed_mentions: { parse: [] } });
