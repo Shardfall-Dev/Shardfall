@@ -118,6 +118,9 @@ A spell is told by its **shape** first and its colour second, and by **where** o
 
 Kept on purpose: Cinderball, Forked Lightning, Chain Lightning, Earthshaker, the heal (approved), the walls of stone, venom, paralysis and aether, the moongate.
 Cost: a spell plays two to four sheets, inside the same limits (`PXMAX` 40, ranks above). `column` and `blast` are `lazy` and are decoded while the spell is being cast (`WARM` in `src/spellfx.js`).
+Memory, counted from the sheet sizes in `src/pixelfx-art.js` (width x height x 4 bytes): the three bolt sheets add 0.3 MB to what is always decoded (19.4 to 19.7 MB);
+`column` and `blast` add 2.8 MB to what is decoded on first use (6.9 to 9.7 MB). With the world set (10.5 MB, all on first use) the most that can ever be decoded is
+about 40 MB, which is the limit under "Files": the next large sheet has to replace one or be smaller. The "combat uses 23 MB" there dates from stage 2 and is out of date.
 
 ## Files
 
