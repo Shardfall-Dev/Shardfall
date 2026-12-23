@@ -40,7 +40,7 @@ cut from the same paintings (`tools/furniture/make_icons.py` → `assets/backpac
 Pets, allies and practice creatures never drop rares. A Hearthwake rare can only drop while the feast runs (`SF_HEARTHWAKE.on`, the GM
 mode included), so each winter's pieces stay scarce.
 
-The tiered roll that will replace this table (`SF.RARES.DROPS`, `RARE_DROPS_PLAN.md` §11) is in the code but switched off.
+Since 2026-12-23 the tiered roll (`SF.RARES.DROPS`, `RARE_DROPS_PLAN.md` §11) is on and replaces this table. The table rolls again only if `DROPS.ON` is false.
 
 ## Offline and online
 

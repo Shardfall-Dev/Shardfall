@@ -1,4 +1,4 @@
-/* Rare drops, stage 1 (docs/design/RARE_DROPS_PLAN.md): the shared tiered roll SF.RARES.DROPS (src/furniture.js), switched off. Off, every
+/* Rare drops, stage 1 (docs/design/RARE_DROPS_PLAN.md): the shared tiered roll SF.RARES.DROPS (src/furniture.js), on since 2026-12-23. Off, every
    rare rolls exactly as it did, dice for dice; on, one source gives at most one find, at the tables' own odds, only to a player. The
    supply gate (tools/economy/rares_supply.js) runs here too, so CI holds it. */
 import test from 'node:test';
@@ -19,9 +19,9 @@ const plain = (v: any) => JSON.parse(JSON.stringify(v));   // the rules live in 
 const world = require('../../../server/data/world.json'), resources = require('../../../server/data/resources.json');
 const DEN = RA.DUNGEON as string[], ANY = D.ANY as string[], OGRE = { diff: 93, f: 'giants' }, WOLF = { diff: 48, f: 'predators' }, HART = { diff: 43, f: 'wildlife' };
 
-test('the roll ships switched off, and off it decides nothing', () => {
-  assert.equal(D.ON, false);
-  assert.equal(D.offer('kill', { who: 'player', d: OGRE }, fixed()), null, 'no offer to save, no dice drawn');
+test('the roll ships switched on (Asmax, 2026-12-23), and off it decides nothing', () => {
+  assert.equal(D.ON, true);
+  having({ ON: false }, () => assert.equal(D.offer('kill', { who: 'player', d: OGRE }, fixed()), null, 'no offer to save, no dice drawn'));
 });
 
 test('off: kills, chests and hoards roll the live chances, dice for dice, whoever asks', () => having({ ON: false }, () => {
