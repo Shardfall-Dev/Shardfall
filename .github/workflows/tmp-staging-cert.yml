@@ -1,20 +1,21 @@
-# TEMPORARY (launch PL-01-04): ask Fly for the test.anniabreen.com certificate on the staging app and print the DNS records
-# it needs. Runs once on push to this branch; the branch is deleted afterwards. Never merged.
-name: tmp staging cert
+# TEMPORARY (launch lead): read-only size check of the staging database before a 24 h soak. Runs on push to this branch only.
+# Never merged.
+name: tmp staging db size
 on:
   push:
     branches: [claude/project-thread-f9skyd-cert]
 permissions:
   contents: read
 jobs:
-  cert:
+  size:
     runs-on: ubuntu-latest
     environment: staging
     timeout-minutes: 5
     env:
-      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+      PGURL: ${{ secrets.DATABASE_URL }}
     steps:
-      - uses: superfly/flyctl-actions/setup-flyctl@master
-      - run: flyctl certs setup test.anniabreen.com -a anniabreen-test || true
-      - run: flyctl certs show test.anniabreen.com -a anniabreen-test
-      - run: flyctl ips list -a anniabreen-test
+      - run: |
+          psql "$PGURL" -v ON_ERROR_STOP=1 -P pager=off -c "select pg_size_pretty(pg_database_size(current_database())) as db_size"
+          psql "$PGURL" -v ON_ERROR_STOP=1 -P pager=off -c "select n.nspname||'.'||c.relname as rel, pg_size_pretty(pg_total_relation_size(c.oid)) as size, c.reltuples::bigint as est_rows from pg_class c join pg_namespace n on n.oid=c.relnamespace where c.relkind='r' and n.nspname not in ('pg_catalog','information_schema') order by pg_total_relation_size(c.oid) desc limit 15"
+          psql "$PGURL" -v ON_ERROR_STOP=1 -P pager=off -c "select count(*) as journal_rows, min(created_at) as first, max(created_at) as last from game.econ_journal" || psql "$PGURL" -P pager=off -c "select count(*) from game.econ_journal"
+          psql "$PGURL" -v ON_ERROR_STOP=1 -P pager=off -c "select count(*) as characters from game.characters"
