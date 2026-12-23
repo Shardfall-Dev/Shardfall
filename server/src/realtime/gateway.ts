@@ -816,7 +816,7 @@ export class Gateway implements PageWorld, GuideWorld {
         if (this.fenced) { this.counters.rejectedUpgrades++; return reply.code(503).send({ error: { code: 'try_later', message: 'The server is moving. Reconnect in a moment.' } }); }
         if (!originAllowed(this.cfg, requestOrigin(req))) { this.counters.rejectedUpgrades++; return reply.code(403).send({ error: { code: 'bad_origin', message: 'Origin not allowed.' } }); }
         // MP-01-03: an address already at its cap is refused here, before the session costs a database read (open() checks again)
-        if (this.openFrom(req.ip) >= this.cfg.admission.perIp) { this.counters.rejectedUpgrades++; this.counters.refusedIp++; return reply.code(429).send({ error: { code: 'too_many_connections', message: 'Too many connections from this address.' } }); }
+        if (this.openFrom(req.ip) >= this.cfg.admission.perIp) { this.counters.rejectedUpgrades++; this.counters.refusedIp++; this.noteIpRefusal(req.ip); return reply.code(429).send({ error: { code: 'too_many_connections', message: 'Too many connections from this address.' } }); }
         const s = await this.sessions.lookup(req.cookies[this.cfg.cookiePrefix + 'sf_session']);
         if (!s || s.kind !== 'full' || (await this.sessions.recheck(s)) !== 'ok') { this.counters.rejectedUpgrades++; return reply.code(401).send({ error: { code: 'not_signed_in', message: 'Please sign in.' } }); }
         req.sess = s; req.sessToken = req.cookies[this.cfg.cookiePrefix + 'sf_session'];
@@ -839,7 +839,7 @@ export class Gateway implements PageWorld, GuideWorld {
     if (refuse) {
       c.log.warn({ ip: c.ip, why: refuse }, 'connection refused');
       if (refuse === 'full') { this.counters.refusedFull++; this.close(c, P.CLOSE.TRY_LATER, 'server full', true); }
-      else { if (refuse === 'account') this.counters.refusedAccount++; else this.counters.refusedIp++;
+      else { if (refuse === 'account') this.counters.refusedAccount++; else { this.counters.refusedIp++; this.noteIpRefusal(c.ip); }
         this.close(c, P.CLOSE.TOO_MANY, refuse === 'account' ? 'too many connections for this account' : 'too many connections from this address', true); }
     } else this.helloDeadline(c, A.helloMs);
     socket.on('pong', () => { c.alive = true; });
@@ -860,6 +860,14 @@ export class Gateway implements PageWorld, GuideWorld {
   }
   /* MP-01-03: sockets still open (one already closing — taken over, kicked — no longer counts) */
   private openFrom(ip: string) { const k = addrPrefix(ip); let n = 0; for (const c of this.conns) if (addrPrefix(c.ip) === k && c.socket.readyState === 1) n++; return n; }   // IPv6 by its /64 (O-04)
+  /* PL-05: a refusal by WS_MAX_PER_IP is logged (once a minute per address prefix), so a shared mobile or office address turned
+     away in the first days shows in the logs and the limit can be raised */
+  private ipRefusalLogged = new Map<string, number>();
+  private noteIpRefusal(ip: string) {
+    const k = addrPrefix(ip), now = Date.now(); if ((this.ipRefusalLogged.get(k) || 0) > now - 60_000) return;
+    if (this.ipRefusalLogged.size > 5000) this.ipRefusalLogged.clear();
+    this.ipRefusalLogged.set(k, now); this.log.warn({ addr: k.replace(/\.\d+$/, '.x'), open: this.openFrom(ip), perIp: this.cfg.admission.perIp, refusedIp: this.counters.refusedIp }, 'connection refused: too many from one address (WS_MAX_PER_IP)');
+  }
   private admit(c: Conn): 'full' | 'account' | 'ip' | null {
     const A = this.cfg.admission; let all = 0, acct = 0, ip = 0;
     const k = addrPrefix(c.ip); for (const o of this.conns) { if (o.socket.readyState !== 1) continue; all++; if (o.accountId === c.accountId) acct++; if (addrPrefix(o.ip) === k) ip++; }
