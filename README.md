@@ -4,6 +4,10 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Fuller town streets and markets
+
+Market goods beside the stalls, carts, barrels, fish racks and nets, washing lines, gardens, flower boxes, banners and a few street lamps. Each town has its own: cloth and banners in Abeerdoom, ore and tools in Mynoc, fish and rope in Vespar, hides and targets in Brackenwold, herbs in Moonglen. Pictures only: nothing blocks, and `?streets=old` shows the old streets. See `docs/art/STREET_KIT_V1.md`.
+
 ## vNEXT — No more standing still at a doorpost
 
 Walking to a spot just past a doorpost (right mouse, or following the road into the Mynoc forge) could leave you stepping to and fro in front of it: the doorway help stepped you away from the side you leaned to and the next step slid you back. It now steps to the side you lean to, or to the nearer one when you walk straight at the post.
