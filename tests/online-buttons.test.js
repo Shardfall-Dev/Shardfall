@@ -52,3 +52,8 @@ test('no panel button is held by the online click filter', () => {
   }
   assert.deepStrictEqual([...held], []);
 });
+test('Cancel can stop every piece of work the server times', () => {
+  const kinds = new Set([...online.matchAll(/P\.task = \{ kind: '([a-z]+)', online/g)].map(m => m[1])); assert.ok(kinds.size > 8);
+  const stop = online.match(/const OW_TASK_STOP = \{([^}]*)\}/)[1], quick = ['poison', 'owappraise'];   // two seconds each; walking ends them
+  assert.deepStrictEqual([...kinds].filter(k => !quick.includes(k) && !new RegExp(`\\b${k}:`).test(stop)), []);
+});

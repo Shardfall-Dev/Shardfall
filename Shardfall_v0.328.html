@@ -257,6 +257,10 @@ body:has(#hdbar:not([hidden])) #hssign,body:has(#hdbar:not([hidden])) #hosign,bo
 /* MP-08h-03: the House sign button by a house's door (carved wood, above the bottom bar, never over the HUD's middle) */
 #hssign,#hosign{position:fixed;left:50%;bottom:max(96px,calc(env(safe-area-inset-bottom) + 96px));transform:translateX(-50%);z-index:40;min-height:36px;max-width:min(320px,calc(100vw - 24px));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 body:has(#panel:not([hidden])) #hssign,body:has(#panel:not([hidden])) #hosign{display:none}   /* QA-434 W4: the House sign button sat over an open window (the vendor's Collect button) */
+#shipbar{bottom:calc(98px + env(safe-area-inset-bottom))}   /* above the action bar: it hid most of it for as long as you were at sea */
+body.portrait #shipbar{bottom:auto;top:calc(env(safe-area-inset-top) + 212px);max-width:calc(100vw - 16px)!important;width:calc(100vw - 16px)}   /* a phone held upright: under the target frame, clear of the action bar and the round buttons */
+@media (max-height:520px){#shipbar{bottom:auto;top:calc(env(safe-area-inset-top) + 58px);max-width:calc(100vw - 420px)!important}#shipbar .note{display:none}#shipbar .round{height:34px!important;min-width:34px!important}   /* a phone on its side: under the online bar, or at the foot while a target frame is there */
+ body:has(#tgt:not([hidden])) #shipbar{top:auto;bottom:calc(10px + env(safe-area-inset-bottom))}}
 @media (max-height:520px){body:has(#panel:not([hidden])) #shipbar{display:none!important}}   /* QA-434 W4: on a landscape phone the helm bar lay over the open hold window; it returns when the window closes. QA v0.311: !important, since the bar sets display:flex inline */
 #hsbar[hidden]{display:none}   /* the id rule's display:flex would otherwise keep the bar up after Cancel or Place */
 @media (pointer:coarse){#hsbar .hsb button,#hsbar .hsh button{min-height:40px;min-width:40px}}
@@ -21163,7 +21167,7 @@ function interact() {
   if (P.ghost) { const r = nearestRes(); if (r && Math.hypot(r.x - P.x, r.y - P.y) <= 2.5) return resurrect(); return log('Walk to a shrine or healer to be restored. Follow the golden arrow.'); }
   if (nearBeacon()) return useBeacon();
   if (annInteract()) return;
-  if (typeof shipInteract === 'function' && shipInteract()) return;   // player ships: board, the hold, go ashore (src/ships.js)
+  if (typeof shipInteract === 'function' && !shipFishing() && shipInteract()) return;   // player ships: board, the hold, go ashore (src/ships.js)
   const dr = nearDoor(); if (dr && !nearerThanDoor(doorDist(dr))) return useDoor(dr);
   if (interactExtra()) return;
   const sel = P.sel;
@@ -27750,6 +27754,8 @@ function shipDryDock(s) {
 }
 
 /* ---- interact / tap ---- */
+/* you have chosen water to fish in: Interact fishes there, and does not open the hold under your feet */
+function shipFishing() { const n = P.sel; return !!(n && n.kind === 'node' && n.skill === 'fishing' && Math.hypot(n.x + .5 - P.x, n.y + .5 - P.y) <= 8); }
 function shipInteract() {
   if (!SHIPV.list.length) return false;
   const s = shipOf(P);
@@ -27794,7 +27800,7 @@ function shipSink(s) {
   log(`${s.name} has sunk from neglect, and her hold with her.`, '#ff6a5a'); save();
 }
 
-/* ---- the helm bar: a strip of carved buttons at the foot of the screen, only while you stand on a ship or by a plank. It never
+/* ---- the helm bar: a strip of carved buttons above the action bar (src/head.html #shipbar), only while you stand on a ship or by a plank. It never
    covers the HUD and takes no keys, so WASD and the stick keep working ---- */
 function shipBar(s) {
   if (typeof document === 'undefined') return; let el = document.getElementById('shipbar');
@@ -27802,7 +27808,7 @@ function shipBar(s) {
   if (key === SHIPV.bar) return; SHIPV.bar = key;
   if (!s) { if (el) el.hidden = true; return; }
   if (!el) { el = document.createElement('div'); el.id = 'shipbar'; el.className = 'panel'; el.setAttribute('role', 'toolbar'); el.setAttribute('aria-label', 'Ship');
-    el.style.cssText = 'position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:12;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:5px 7px;max-width:min(470px,calc(100vw - 420px));min-width:220px';
+    el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);z-index:12;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:5px 7px;max-width:min(470px,calc(100vw - 420px));min-width:220px';
     document.body.appendChild(el); }
   const b = (c, l, t) => `<button class="round" data-a="ship" data-c="${c}" title="${t || l}" aria-label="${t || l}" style="width:auto;min-width:40px;height:40px;padding:2px 9px;font-size:12px">${l}</button>`;
   let h = `<span class="note" style="width:100%;text-align:center;font-size:11.5px;color:#e6cf98">${esc(s.name)} · ${esc(shipCond(s))}</span>`;
@@ -30467,6 +30473,7 @@ function tgtCancel() {   // one layer per press; the history is never touched
   if (!tgtOnline() && typeof PICKT !== 'undefined' && PICKT) { PICKT = null; return log('Targeting cancelled.'); }
   if (typeof AIM !== 'undefined' && AIM && !(P.held || P.prep)) { AIM = null; return log('Targeting cancelled.'); }
   if (P.prep || P.held) return cancelCast();
+  if (P.task) { if (tgtOnline()) owCancel(); else ACT.cancel(); return; }   // B on a controller stops the work under way, as Escape does
   if (P.armed) { if (tgtOnline()) { if (ONW.combat) owToggleArm(); } else toggleArm(); return; }
   if (P.sel) { P.sel = null; }
 }
@@ -31426,12 +31433,15 @@ function gpSend(key, type) {   // a key through the page's own listeners (body t
 /* the window the highlight lives in: the topmost open one, or the title / character screens before you are in the world */
 function gpScope() {
   const vis = el => el && !el.hidden && el.getClientRects().length > 0;   // fixed windows have no offsetParent
-  for (const id of ['owend', 'ipop', 'ctxm']) { const el = document.getElementById(id); if (vis(el)) return el; }
+  for (const id of ['owend', 'hsoffer', 'ipop', 'ctxm']) { const el = document.getElementById(id); if (vis(el)) return el; }
   const top = typeof winTop === 'function' ? winTop() : null; if (top && vis(document.getElementById(top))) return document.getElementById(top);
   for (const id of ['menuScr', 'panel', 'eqwin']) { const el = document.getElementById(id); if (vis(el)) return el; }
   { const el = document.getElementById('hdbar'); if (typeof DEC !== 'undefined' && DEC.on && vis(el)) return el; }   // SBX-1c: the house decorator's bar, while it is open (B closes it)
   if (typeof SCREEN !== 'undefined' && SCREEN) { const el = document.querySelector('.scr:not([hidden])'); if (el) return el; }
   const cc = document.getElementById('cc'); if (cc && !cc.hidden) return cc;
+  /* bars that are not windows but have no other way in for a pad: the ghost's Return to shrine and Report, placing a house, and the helm
+     while you are aboard. The stick still walks, and X stays Interact unless a button that can be bound is highlighted */
+  if (typeof P !== 'undefined' && P) for (const id of [P.ghost ? 'ghost' : '', 'hsbar', P.ship ? 'shipbar' : '']) { const el = id && document.getElementById(id); if (vis(el)) return el; }
   return null;
 }
 function gpTargets(scope, all) {   // all: also what a scrolling window has above or below the screen (the highlight scrolls it into view)
@@ -36662,13 +36672,14 @@ function owCast(id, opt) {
   if (opt && opt.wand) { const it = SF.MAGIC_LOOT.find(P, +opt.wand), why = SF.MAGIC_LOOT.useRefusal(P, it); if (why) return log(why, '#ffb070'); if (!it.sid) return log('That item is not known to the server yet.', '#ffb070'); return owSend('cast', { op: 'prep', spell: id, wand: it.sid }); }   // UOR-7: a wand's or a worn charm's charge
   owSend('cast', Object.assign({ op: 'prep', spell: id }, opt && opt.scroll ? { scroll: true } : {}));
 }
-/* the Cancel button, and Escape while you work: a spell or a trance first, then the work the server is timing, then an aim or a
-   target being chosen (as offline: ACT.cancel) */
+/* the Cancel button, and Escape: a spell or a trance first, then the work the server is timing, then an aim or a target being
+   chosen, then an armed attack (as offline: ACT.cancel) */
 const OW_TASK_STOP = { gather: 'gather', survey: 'gather', owcarve: 'gather', owkindling: 'gather', craft: 'craft', repair: 'craft', tame: 'pet', vet: 'pet', owrevive: 'pet', owpick: 'chest', owlock: 'lock', owhide: 'hide', owsteal: 'thief' };
 function owCancel() {
   if (P.prep || P.held || P.meditating) { owCancelCast(); return true; }
   if (P.task && OW_TASK_STOP[P.task.kind]) { owSend(OW_TASK_STOP[P.task.kind], { op: 'stop' }); return true; }
   if (AIM || PICKT) { ACT.cancel(); return true; }
+  if (P.armed) { owToggleArm(); return true; }   // the swings stop, on the server too
   return false;
 }
 function owCancelCast() { if (P.prep || P.held || P.meditating) owSend('cast', { op: 'cancel' }); }   // MP-05-06b: Escape ends a trance too
@@ -38223,7 +38234,10 @@ function owTradeAct(a, d) {
   if (a === 'trhouse') { if (t.myHouse) send({ op: 'house', house: t.myHouse.id }); return; }   // MP-08h-06
   if (a === 'trunhouse') { if (t.mine.house) send({ op: 'unhouse', house: t.mine.house.id }); return; }
   if (a === 'trgold') { const el = $('#trgold'), g = Math.floor(+(el && el.value) || 0); if (!(g >= 0)) return; send({ op: 'gold', gold: g }); return; }
-  if (a === 'tracc') { send({ op: 'accept', rev: t.rev }); return; }
+  if (a === 'tracc') {   // gold typed but not Set yet: it goes on the table first, so nobody accepts an offer other than the one they wrote
+    const el = $('#trgold'), g = el ? Math.floor(+el.value || 0) : t.mine.gold; if (g >= 0 && g !== t.mine.gold) { send({ op: 'gold', gold: g }); log(`You offer ${g} gold. Press Accept again if that is right.`, '#ffe08a'); return; }
+    send({ op: 'accept', rev: t.rev }); return;
+  }
   if (a === 'trunacc') { send({ op: 'unaccept' }); return; }
 }
 /* ---------- MP-05-10: the optional quests online (docs/server/QUESTS.md) ----------
@@ -38331,7 +38345,16 @@ const owNodeReach = n => n.skill === 'fishing' ? 8 : 2, owNodeDist = n => Math.h
 function owInteractNear() {
   if (P.ghost && owNearShrine()) return owInteract();   // the dead at a shrine or a healer: be restored, whatever door is near
   const hd = hsNearDoor(), dr0 = nearDoor(), dr = hd && (!dr0 || Math.hypot(hsDoorMid(hd.door)[0] - P.x, hsDoorMid(hd.door)[1] - P.y) <= doorDist(dr0)) ? null : dr0, sel = P.sel, nearSel = sel && ((sel.kind === 'node' && owNodeDist(sel) <= owNodeReach(sel)) || ((sel.kind === 'corpse' || sel.kind === 'npc') && sel.online !== false && dist(sel, P) <= 2.5));
-  if (hd && !dr && !nearSel) hsUseDoor(hd); else if (dr && !nearSel) owUseDoor(dr); else owInteract();
+  const dd = hd && !dr ? Math.hypot(hsDoorMid(hd.door)[0] - P.x, hsDoorMid(hd.door)[1] - P.y) : dr ? doorDist(dr) : 0, first = nearSel || (dd > 0 && owNearerThan(dd));
+  if (hd && !dr && !first) hsUseDoor(hd); else if (dr && !first) owUseDoor(dr); else owInteract();
+}
+/* as game.js nearerThanDoor: a keeper, a body, a chest or a station at least as near as the door comes first, so Interact beside a
+   shopkeeper talks to them and does not swing the shop's door */
+function owNearerThan(dd) {
+  const k = owNearest(); if (k && dist(k, P) <= dd) return true;
+  if (ONW.chests) for (const c of CHESTS.values()) { const d = Math.hypot(c.x + .5 - P.x, c.y + .5 - P.y); if (d <= 2 && d <= dd) return true; }
+  if (ONW.craft) for (const s of STATIONS) { const d = Math.hypot(s.x + .5 - P.x, s.y + .5 - P.y); if (d <= 2.2 && d <= dd) return true; }
+  return false;
 }
 /* QA-19 (QA PR #708): online, the target card's own button acts on the selected target only (game.js targetAction offline). The
    server still decides every counter, body and stroke; this only keeps the click from reaching a door, station, chest or node
@@ -38368,7 +38391,7 @@ function owInteract(survey) {
   if (!ONW || P.ghost) return;
   const sel = P.sel;
   if (!survey && sel && sel.kind === 'corpse' && sel.online) return owTouchRemains(sel);
-  if (!survey && !(sel && (sel.kind === 'corpse' || sel.kind === 'npc') && dist(sel, P) <= 2.5) && shipInteract()) return;   // UOR-6: board, the hold, go ashore (src/ships.js)
+  if (!survey && !(sel && (sel.kind === 'corpse' || sel.kind === 'npc') && dist(sel, P) <= 2.5) && !shipFishing() && shipInteract()) return;   // UOR-6: board, the hold, go ashore (src/ships.js)
   if (!survey && sel && sel.kind === 'npc' && (sel.keeper || (sel.stall && sel.life && sel.life.goal && sel.life.goal.act !== 'travel'))) return owOpenCounter(sel);   // MP-04-01d: the merchant's stall too
   if (!survey && typeof bwNearStone === 'function') { const bs = bwNearStone(2.5); if (bs) return owBannerOpen(bs); }   // BW-02: a banner stone beside you
   if (!survey && typeof altInteract === 'function' && altInteract()) return;   // SBX-10: a blood altar's slab beside you (what state it is in)

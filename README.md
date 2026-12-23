@@ -25,6 +25,18 @@ Third round (an hour of crafting, banking, trading, moongates and the Sunken Bel
 - **Lamps, ore rocks and chests in the Sunken Bell, Liar's Keep, Gilt Maw, Sorrowstone and Wyrmhold use the kits' art** (`dunTall`, `src/hollowdeep.js`); only Hollowdeep's lamps and rocks did, the rest were plain coloured blocks.
 - "… eyes you, but leaves a Greenhand be" is said once by each creature online, as offline. Deaths and rewards read properly ("of poison", "to the Hollow Mother", "new smith tongs").
 
+Fourth round (several characters online at once: a mage, a tamer, a thief, a swordsman and a smith with a house, a vendor, a guild and a ship):
+
+- Eleven Use buttons of the Skills window did nothing online (Animal Taming, Animal Lore, Herding, Veterinary, Camping, Inscription, Cartography, Detecting Hidden, Lockpicking, Poisoning, Remove Trap). So did Report murder on the ghost panel, the skill locks (raise, hold, lower: now kept by the server and saved, `hotbar { skills }`), Open on the spellbook in the bag, a tap on your own bars, Cancel beside Attack, and Back in the controls pages.
+- Escape, Cancel and B on a controller stop the work under way (fishing, crafting, taming …) and an armed attack online, as offline.
+- Enter opens chat and Space attacks again after a click on a button; they pressed that button once more.
+- Interact talks to the shopkeeper, vendor, chest or station beside you when it is nearer than the door. It used to swing the door.
+- At sea: Interact on chosen water fishes and no longer opens the hold, and the helm sits clear of the action bar on computers and phones.
+- Controllers reach the ghost's Return to shrine and Report, the house placing bar and the helm.
+- A skill set to Lower that pays for a gain at the 700 cap says so, and a stat that falls no longer says it "rises".
+- Trade: gold typed but not Set goes on the table before Accept counts. Founding a guild is told once, and the banker stops offering a second charter.
+- Phone held upright: War, Sprint and Ride sit beside Attack, and the Pets button leaves the target frame's × free. Recipe rows say what is missing instead of "at the any". The Options window hides Save now and Delete character online.
+
 ## vNEXT — The server restarts itself when its world freezes
 
 - **Stalled-tick watchdog** (launch PL-03-02, `server/src/ops/watchdog.ts`): Fly's health check only takes a machine out of routing while `/api/health` is 503; it never restarts it. Now a world tick stalled for `TICK_STALL_EXIT_SECONDS` (default 60, 0 = off, off in tests) runs the normal shutdown (everyone saved, exit 1), and a worker thread kills the process if the event loop itself is blocked that long. Both Fly configs restart a failed machine (`[[restart]] on-failure`). Nothing fires before the first tick.

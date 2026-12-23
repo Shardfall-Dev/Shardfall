@@ -9264,8 +9264,8 @@ export class World {
     try {
       this.lastCharter = { id: g.id, name: g.name, abbr: g.abbr };
       this.inventoryChanged(a, true);
-      this.sink(a, 'counter', Object.assign(this.counterView(a, k), { say: GUILD_LINES.founded(g.name, g.abbr) }));
-      this.sendGuild(a.characterId, GUILD_LINES.founded(g.name, g.abbr)); this.guildRetag(a.characterId);
+      this.sendGuild(a.characterId, GUILD_LINES.founded(g.name, g.abbr)); this.guildRetag(a.characterId);   // the guild first: the banker's window that follows is drawn for a guildmaster
+      this.sink(a, 'counter', this.counterView(a, k));
       { const BB = this.bannerOf(a.realmId), rec = BB.members.get(a.characterId); if (rec && !BN.resigning(rec, Date.now())) { BB.enlist(g.id, rec.side); rec.guild = g.id; this.sendBanner(a.characterId); } }   // BW-03: a sworn founder's guild is sworn to its side (saved with the guild's own row write and the next world save)
       this.onTrade({ characterId: a.characterId, op: 'charter', keeper: k.post.key, itemDef: 'guild:' + g.abbr, gold: -cost });
       this.stats.guildsFounded++; this.questHappened(a, { type: 'guild', op: 'join' });   // Stage 8: founding counts as joining (The Roll of Guilds)

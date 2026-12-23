@@ -1193,7 +1193,7 @@ function interact() {
   if (P.ghost) { const r = nearestRes(); if (r && Math.hypot(r.x - P.x, r.y - P.y) <= 2.5) return resurrect(); return log('Walk to a shrine or healer to be restored. Follow the golden arrow.'); }
   if (nearBeacon()) return useBeacon();
   if (annInteract()) return;
-  if (typeof shipInteract === 'function' && shipInteract()) return;   // player ships: board, the hold, go ashore (src/ships.js)
+  if (typeof shipInteract === 'function' && !shipFishing() && shipInteract()) return;   // player ships: board, the hold, go ashore (src/ships.js)
   const dr = nearDoor(); if (dr && !nearerThanDoor(doorDist(dr))) return useDoor(dr);
   if (interactExtra()) return;
   const sel = P.sel;

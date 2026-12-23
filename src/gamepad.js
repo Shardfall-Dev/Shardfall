@@ -36,12 +36,15 @@ function gpSend(key, type) {   // a key through the page's own listeners (body t
 /* the window the highlight lives in: the topmost open one, or the title / character screens before you are in the world */
 function gpScope() {
   const vis = el => el && !el.hidden && el.getClientRects().length > 0;   // fixed windows have no offsetParent
-  for (const id of ['owend', 'ipop', 'ctxm']) { const el = document.getElementById(id); if (vis(el)) return el; }
+  for (const id of ['owend', 'hsoffer', 'ipop', 'ctxm']) { const el = document.getElementById(id); if (vis(el)) return el; }
   const top = typeof winTop === 'function' ? winTop() : null; if (top && vis(document.getElementById(top))) return document.getElementById(top);
   for (const id of ['menuScr', 'panel', 'eqwin']) { const el = document.getElementById(id); if (vis(el)) return el; }
   { const el = document.getElementById('hdbar'); if (typeof DEC !== 'undefined' && DEC.on && vis(el)) return el; }   // SBX-1c: the house decorator's bar, while it is open (B closes it)
   if (typeof SCREEN !== 'undefined' && SCREEN) { const el = document.querySelector('.scr:not([hidden])'); if (el) return el; }
   const cc = document.getElementById('cc'); if (cc && !cc.hidden) return cc;
+  /* bars that are not windows but have no other way in for a pad: the ghost's Return to shrine and Report, placing a house, and the helm
+     while you are aboard. The stick still walks, and X stays Interact unless a button that can be bound is highlighted */
+  if (typeof P !== 'undefined' && P) for (const id of [P.ghost ? 'ghost' : '', 'hsbar', P.ship ? 'shipbar' : '']) { const el = id && document.getElementById(id); if (vis(el)) return el; }
   return null;
 }
 function gpTargets(scope, all) {   // all: also what a scrolling window has above or below the screen (the highlight scrolls it into view)
