@@ -4,6 +4,13 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — One beta code for everyone
+
+- Closed beta: a new player types one shared code once on **Create an account**, and accepts there that they are 16 or older and that characters are wiped before launch. Accounts that exist sign in as before.
+- The game server keeps the rule where a game account is made, so a sign-up sent straight to Supabase, Google or Discord gets nothing without the code. Wrong codes, accounts per address and accounts in all are limited.
+- `BETA_CODE` (secret) and `BETA_MAX_ACCOUNTS`; neither set, sign-up is as it was. The "Deploy server" workflow has `settings_only` to change them without a build. How to: `docs/server/BETA_CODE.md`.
+- Tests: `tests/server/beta-code.test.ts`, `tests/server/unit/beta-code.test.ts`.
+
 ## vNEXT — Practice creatures give nothing, and the bank lesson wants real gold
 
 From Codex's gameplay QA of v0.328 (2026-12-23), offline and online alike.

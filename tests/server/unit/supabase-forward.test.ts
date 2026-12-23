@@ -62,6 +62,7 @@ test('sessions: a token refreshed while serving a player goes out for that playe
     await Promise.all([s.from('203.0.113.7').accessToken('x'), s.from('203.0.113.8').accessToken('x')]); await s.accessToken('x');
     assert.deepEqual(f.seen.slice(0, 2).map(h => h['sb-forwarded-for']).sort(), ['203.0.113.7', '203.0.113.8']);
     assert.equal(f.seen[2]['sb-forwarded-for'], undefined);
+    assert.equal(s.from('203.0.113.7').beta, s.beta);   // the beta code's limits count once, not once per request
   } finally { await f.close(); }
 });
 

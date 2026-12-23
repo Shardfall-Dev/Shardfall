@@ -405,3 +405,9 @@ The owner: "Royal dispatch is great but date is wrong". From now on a Royal Disp
 live, never the day they were drafted: the website and `#dev-log` date a dispatch by the day its file landed on `main`
 (`tools/site/news_date.js`), announcements fill `{date}` when they are posted, and header art carries no date
 (`site/admin/README.md`, `marketing/DISCORD.md`).
+
+## Closed beta with one shared code (owner, 2026-12-23)
+
+"And create account with code", "Like I send one same code to everyone." The closed beta on the test realm takes new accounts only with one
+code, the same for everyone; 16 or older; characters are wiped before launch. The code is a server secret and never goes into the
+repository, an issue or a pull request. `docs/server/BETA_CODE.md`.
