@@ -13,7 +13,9 @@ From Codex's gameplay QA of v0.328 (2026-12-23), offline and online alike.
 - **A Safe Place for Gold** counts coins going into the bank and nothing else: goods, worn pieces, bank notes and refused deposits do not. A quest that already counted its deposit keeps it.
 - Its words name the buttons the bank shows: Take, Take all or Withdraw.
 - Server tests wait for the server's own answer to an item, counter or trade command instead of sleeping (`answered`, `offerSettled` in `tests/server/helpers.ts`).
-- Tests: `tests/server/unit/quests.test.ts`, `tests/abeerdoom-smoke/starter_integrity.py`.
+- Offline, the game no longer stops for a second or more when the first long journey sets out: the travel graph is built a little per frame (`navWarm`, `src/living.js`) and comes out identical.
+- Offline, talking to Brega or Lark away from their post after hours answers when the shop opens instead of doing nothing. Two felled logs are "logs".
+- Tests: `tests/server/unit/quests.test.ts`, `tests/abeerdoom-smoke/starter_integrity.py`, `tests/world-smoke/mynoc_people.py`, `tests/world-smoke/phase2.py`. Full report: `docs/qa/2026-12-23-codex-qa-fixes.md`.
 
 ## vNEXT — Ten creatures leave a body instead of a skull
 
