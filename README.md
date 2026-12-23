@@ -15,6 +15,13 @@ The realm server sent the whole 45 MB game file on every visit. It now sends a s
 - For builders: new art is drawn with `SF_ART.img(...)` or `envIm(...)`, never with a bare `new Image()`; how it works is in `docs/server/WEB_PACK.md`.
 - Tests: `tests/server/unit/webgame.test.ts`, `tests/web-pack/run.py`.
 
+## vNEXT — The online game on a phone: top bar, stuck tips, keyboard words
+
+- **Small phones held sideways:** the online bar no longer prints its words over each other or cuts off its buttons (667×375), no longer lies over the action bar (568×320), and a ghost's **Be restored** fits.
+- **Touch:** tapping an action slot no longer leaves its tip on the screen; a held spell shows no key names and says **Cancel** lets it go, not Esc; upright, its strip stands above the action bar.
+- A long name with its standing fits the status panel; the paper doll's title stays inside its frame.
+- The action bar is laid out again only when something it reads has changed.
+- Findings and drawing speed: `docs/qa/2026-12-23-phone-test.md`.
 ## vNEXT — A phone can open the journal and the skills online
 
 - **Fixed:** online on a phone, tapping the errand line at the top left only said "Not available online yet", and after the first errand nothing opened the journal at all. The line opens the journal now, and stays there (it says Journal) when nothing is tracked. The bar at the bottom has a **Skills** button; all seven buttons fit phones from 360 points wide.

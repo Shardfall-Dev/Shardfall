@@ -1,6 +1,6 @@
 # The packed page (tools/web/pack.js, server/src/webgame.ts) looks exactly like the single file it was made from: the same places, held at the
 # same instant, compared pixel by pixel; and it survives a bad line (pictures that fail to arrive are asked for again).
-# usage: node tools/web/pack.js && python3 tests/web-pack/run.py Shardfall_v0.329.html [/path/to/chrome] [folder for pictures of a difference]
+# usage: node tools/web/pack.js && python3 tests/web-pack/run.py Shardfall_v0.330.html [/path/to/chrome] [folder for pictures of a difference]
 import sys, os, io, subprocess, socket, asyncio, warnings
 from PIL import Image, ImageChops
 from playwright.async_api import async_playwright
