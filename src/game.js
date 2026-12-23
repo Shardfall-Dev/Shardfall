@@ -1771,7 +1771,9 @@ function envDraw(g, id, wx, wy, h, alpha) {
   const fire = VFX.FIRES[id]; const s = ENV_SPR[fire ? VFX.fireCold(id) : id]; if (!s) return; const im = ENVI[s[0]]; if (!im) return;
   const X = Math.round(SX(wx, wy) - s[5]), Y = Math.round(SY(wx, wy) - (h || 0) * HPX - s[6]);
   if (s[7]) return envDrawFlip(g, im, s, X, Y, alpha);
-  if (alpha !== undefined && alpha < 1) { const a = g.globalAlpha; g.globalAlpha = a * alpha; g.drawImage(im, s[1], s[2], s[3], s[4], X, Y, s[3], s[4]); g.globalAlpha = a; }
+  const sw = typeof wxSway === 'function' ? wxSway(id, wx, wy, s[6]) : 0;   // trees lean with the wind, feet still (src/weather-fx.js)
+  if (alpha !== undefined && alpha < 1) { const a = g.globalAlpha; g.globalAlpha = a * alpha; if (sw) wxLeaning(g, im, s[1], s[2], s[3], s[4], X, Y, sw); else g.drawImage(im, s[1], s[2], s[3], s[4], X, Y, s[3], s[4]); g.globalAlpha = a; }
+  else if (sw) wxLeaning(g, im, s[1], s[2], s[3], s[4], X, Y, sw);
   else g.drawImage(im, s[1], s[2], s[3], s[4], X, Y, s[3], s[4]);
   if (fire) VFX.fireOver(g, id, X + s[5], Y + s[6]);
 }
@@ -3708,6 +3710,7 @@ function render() {
   if (ENVOK && !inDun) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + TH) continue; envOverlay(ctx, tAt(x, y), x, y); }
   if (!inDun && !ST && typeof hwGround === 'function') hwGround(ctx, x0, x1, y0, y1, camX, camY, vw, vh);   // Hearthwake: snow on the ground in towns (src/hearthwake.js)
   }
+  if (!inDun && !ST && typeof wxGround === 'function') wxGround(ctx, camX, camY, vw, vh);   // wet ground, puddles, settled snow, grass tufts (src/weather-fx.js)
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + 120) continue; if (inDun && (VOID[y * W + x] || levelAt(x, y) !== inDun)) continue; const t = tAt(x, y); if (TALL[t]) vis.push({ d: x + y + 1, x, y, t }); const k = y * W + x, pc = PIECES.get(k); if (pc) { const inF = ST && ST.foot.has(k); for (const p of pc) if (!inDun || p.dun) { if (ST && !p.up && (inF || storeyUnder(ST, p))) { if (p.stair === ST) vis.push({ d: ST.host.x + ST.host.y - 2.5, p }); continue; } vis.push({ d: p.d, p }); } } }   // underground: only a level's own props (p.dun), and nothing outside the level
   DAYL.ground(ctx, { x: camX, y: camY, w: vw, h: vh, st: !!ST });   // buildings' shadows (src/daylight.js)
   if (SHIPV && SHIPV.list.length && !inDun && !ST) shipsDraw(ctx, vis, camX, camY, vw, vh);

@@ -4,6 +4,12 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Better weather
+
+Rain fills puddles and darkens the ground, lamps reflect in it at night, snow settles, fog drifts and stays thin around you,
+storms throw a forked bolt, and grass and trees move with the same gusts you hear. Picture and sound only: weather's effect on
+play is unchanged. Drawn in code (`src/weather-fx.js`), no new art files. Options → Weather: Light keeps it gentler, Off hides it.
+
 ## vNEXT — Dawn, dusk, moonlight and lit windows
 
 The world's light, redrawn. Only the picture: how dark it is, creatures' senses, hiding, Night Sight and the server are unchanged.
