@@ -55,6 +55,8 @@ async function take(s, aspect) {
     for (const m of s.spawn || []) { const r = await c.spawn(m.type, m.dx, m.dy, m); await c.eval(id => window.__sp.push(id), r && r.id); }
     if (s.war) await c.war(true);
     if (s.arm !== undefined) await c.eval(i => { const S = __SF, m = S.ents.find(e => e.id === window.__sp[i]); return m ? S.armOn(m) : false; }, s.arm);
+    if (s.pieces) await c.eval(v => { window.__HOUSE_PIECES = v; }, s.pieces);   // furniture list for the house stage file: [id, dx, dy, turns]
+    if (s.postFile) { const r = await c.eval(fs.readFileSync(path.join(ROOT, 'tools/site/capture/stage', s.postFile), 'utf8')); if (!r || r.error) throw new Error(s.id + ' staging: ' + JSON.stringify(r)); }   // e.g. "house.js": raise a furnished player house through the game's own housing code
     for (const e of s.post || []) await c.eval(e);
     if (s.after) await c.settle(s.after, 20);   // virtual frames after post (as in shots.json), then post2
     for (const e of s.post2 || []) await c.eval(e);
