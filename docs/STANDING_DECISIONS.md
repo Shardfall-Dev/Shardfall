@@ -406,6 +406,15 @@ live, never the day they were drafted: the website and `#dev-log` date a dispatc
 (`tools/site/news_date.js`), announcements fill `{date}` when they are posted, and header art carries no date
 (`site/admin/README.md`, `marketing/DISCORD.md`).
 
+## Support address and closed-beta age (owner, 2026-12-23)
+
+The public contact address in the rules, privacy policy, terms and support page is **support@anniabreen.com** (Cloudflare Email
+Routing to the game's mailbox). The closed beta is for players aged 16 or older; the minimum age at launch is not decided yet.
+
+## Who is named as responsible (owner, 2026-12-23)
+
+The rules, privacy and terms pages name the company as responsible, never the owner personally: no personal name or personal
+e-mail address on them.
 ## Closed beta with one shared code (owner, 2026-12-23)
 
 "And create account with code", "Like I send one same code to everyone." The closed beta on the test realm takes new accounts only with one
