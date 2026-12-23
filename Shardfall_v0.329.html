@@ -36383,7 +36383,8 @@ async function onOpen(view, note) {
   ccRender(onFocusFor());
 }
 async function onRefreshSession() { try { const s = await onApi('GET', '/api/session'); ON.session = s.authenticated ? s : null; } catch (e) { ON.session = null; } }
-const onFocusFor = () => ({ signin: '#on-email', register: '#on-email', forgot: '#on-email', reset: '#on-pw' })[ON.view] || null;
+/* no field takes the focus on a touch screen: the keyboard would open over the form and hide its button (phone test 12-23) */
+const onFocusFor = () => window.matchMedia && matchMedia('(pointer: coarse)').matches ? null : ({ signin: '#on-email', register: '#on-email', forgot: '#on-email', reset: '#on-pw' })[ON.view] || null;
 /* links back from email and provider sign-in land on /?online=… — open the matching screen, then clean the address bar */
 function onBootFromUrl() {
   let q; try { q = new URLSearchParams(location.search); } catch (e) { return false; }
