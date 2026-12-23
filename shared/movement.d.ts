@@ -19,6 +19,9 @@ export declare function preyFlee(speed: number, since: number, fresh: boolean, h
 export declare const FLEE: { look: number[]; turns: number[]; hold: number; window: number; gain: number; calm: number };
 export declare function fleeStuck(o: { fleeProg?: { t: number; x: number; y: number } | null }, x: number, y: number, t: number): boolean;
 export declare function fleeWay(ux: number, uy: number, open: (dx: number, dy: number) => boolean, side?: number): [number, number, number] | null;
+export declare const PACK: { near: number; ring: number; close: number; on: number; step: number; slots: number[] };
+export declare function packSlot(n: number): number;
+export declare function packFlank(tx: number, ty: number, lx: number, ly: number, x: number, y: number, slot: number, reach: number): [number, number] | null;
 export interface SideRec { held?: boolean; still?: boolean; t?: number; x?: number; y?: number; ax?: number; ay?: number; path?: number; tx?: number; ty?: number }
 export declare const SIDE: { window: number; path: number; net: number; goal: number; away: number; go: number; stop: number; drift: number };
 export declare function sideOk(J: SideRec, x: number, y: number, tx: number, ty: number): boolean;

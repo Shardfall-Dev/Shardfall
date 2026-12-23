@@ -317,7 +317,7 @@ export class Population {
   /* MP-04-04a: the camps (SIM.newCamp on this population's clock): a cleared camp stays silent for its recovery time, then its
      members come back one every trickle seconds until it is full (ecology.js spawnTick, ecoKilled, ecoLeft) */
   readonly camps = new Map<string, Camp>();
-  stats = { spawned: 0, sunk: 0, active: 0, thinks: 0, stalking: 0, fleeing: 0, strikes: 0, killed: 0, settled: 0, blasts: 0, breaths: 0, bolts: 0, campsCleared: 0, campsRecovered: 0, campReturns: 0,
+  stats = { spawned: 0, sunk: 0, active: 0, thinks: 0, stalking: 0, fleeing: 0, flanks: 0, strikes: 0, killed: 0, settled: 0, blasts: 0, breaths: 0, bolts: 0, campsCleared: 0, campsRecovered: 0, campReturns: 0,
     /* MP-04-04b: trips sent by kind, trips home, trips whose leader fell, waypoints skipped; creature-against-creature fights begun
        (hunts: a predator after prey), fights settled at a distance and who died or fled in them */
     trips: 0, patrols: 0, haunts: 0, lurks: 0, scouts: 0, huntTrips: 0, tripsHome: 0, tripsFallen: 0, tripSkips: 0, hunts: 0, mvm: 0, fightsSettled: 0, fightDead: 0, fightFled: 0,
@@ -917,6 +917,12 @@ export class Population {
         if (dd <= reach * .92) {   // aiMon: in reach and in sight, the wind-up starts (a boss with an area blow slams the ground)
           c.state = 'tele'; c.st = this.t; c.mode = d.aoe && !wild && !folk ? 'aoe' : 'melee'; c.aim = { x: p.s.x, y: p.s.y }; this.face(c, p.s.x, p.s.y); c.act = 'winding up';
           this.host.event(this.realmId, c.s.x, c.s.y, c.mode === 'aoe' ? { k: 'tele', a: c.nid, t: p.nid, dur: d.tele || .6, mode: 'aoe', r: d.aoe } : { k: 'tele', a: c.nid, t: p.nid, dur: d.tele || .6 }); break;
+        }
+        const L = c.leader;   // 2026-12-23 (shared/movement.js packFlank): a follower of a pack takes its own side of the quarry instead of filing in behind its leader; never against a Greenhand, another creature or the merchant, and only while its leader hunts the same quarry
+        if (L && !wild && !folk && L.target === c.target && !L.dead && !(c.chaseNav && !c.chaseNav.clear) && !(this.host.greenhand && this.host.greenhand(p))) {
+          const g = MV.packFlank(p.s.x, p.s.y, L.s.x, L.s.y, c.s.x, c.s.y, MV.packSlot(c.nid), reach);
+          if (g && this.foot(c, g[0], g[1])) { const x0 = c.s.x, y0 = c.s.y; this.stepTo(c, g[0], g[1], d.speed);
+            if (Math.hypot(c.s.x - x0, c.s.y - y0) > d.speed * MOVE_SCALE * STEP * this.mul * .5) { this.stats.flanks++; c.act = 'chasing'; break; } }   // the way round is shut (a tree, a fence): straight on, as before
         }
         if (this.chaseTo(c, p.s.x, p.s.y, d.speed, !!wild) < 0) { c.state = 'return'; c.target = 0; c.chaseNav = undefined; c.why = 'no way to its quarry'; break; }
         c.act = 'chasing'; break;
