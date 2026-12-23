@@ -12553,7 +12553,7 @@ const VFX = (() => {
   const pxWant = {};
   const pxHas = k => { if (pxOff) return false; if (PXI[k]) return true; if (PXS[k] && PXS[k].lazy && !pxWant[k]) { pxWant[k] = 1; pxQ.unshift(k); } return false; };   // a lazy sheet starts to decode the first time it is asked for
   /* the spell parts are painted once in greys; this gives them a spell's four colours (light to dark), the last PXTN kept */
-  const PXT = new Map(), PXTN = 16;
+  const PXT = new Map(), PXTN = 32;
   function tint(k, pal) {
     const key = k + pal.join(''); let c = PXT.get(key); if (c) { PXT.delete(key); PXT.set(key, c); return c; }
     const im = PXI[k], T = [pal[3], pal[2], pal[1], pal[0]].map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))); T.unshift(T[0].map(v => v * .55));
