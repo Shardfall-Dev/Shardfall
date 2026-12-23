@@ -18,6 +18,8 @@ test('the game page: an ETag that follows the file, a 304 for the same page, a g
   const warned: string[] = []; const p = gamePage(html, 'Shardfall_v9.999.html', m => warned.push(m));
   try {
     assert.equal(p.size, Buffer.byteLength(body)); assert.match(p.tag, /^Shardfall_v9\.999\.html-[0-9a-z]+-[0-9a-z]+$/);
+    /* weak, so Cloudflare keeps it when it compresses the page again; what a browser sends back is the same page */
+    assert.equal(p.etag, `W/"${p.tag}"`); assert.ok(p.same(p.etag));
     /* the same page, whichever form the browser was sent before; anything else is not */
     assert.ok(p.same(`"${p.tag}"`)); assert.ok(p.same(`"${p.tag}-gz"`)); assert.ok(p.same(`W/"${p.tag}-gz"`)); assert.ok(p.same(`"x", "${p.tag}"`));
     assert.ok(!p.same('"Shardfall_v9.998.html-1-1"')); assert.ok(!p.same(undefined)); assert.ok(!p.same(''));
