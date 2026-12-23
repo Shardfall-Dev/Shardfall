@@ -81,6 +81,13 @@ test('PL-05-06: an escort’s fee and the end of the journey are one write: both
   assert.equal(W.counter(P.id, { op: 'escort', at: k.nid, act: 'take', offer: off.id }), null);
   const j = W.escorts.journeys.get(P.id); act.s.x = to.x; act.s.y = to.y; j.f.s.x = to.x + 1; j.f.s.y = to.y;
   await a.app.living!.save(); assert.equal((await dbRow(a.db, 'escorts')).rows.length, 1, 'the journey is in the saved row'); const g0 = await dbGold(a.db, P.id), fee = E.fee(j.st);
+  /* while a trade of theirs is still being written the clerk waits: that write carries only the two traders' items */
+  { const G = a.app.gateway as any, Q = await player(a, to), wq = await join(a, Q.c, Q.id); void G.enqueue(() => sleep(300)); G.tradeDone(act, W.actors.get(Q.id));
+    const early = w.send('counter', { op: 'escort', at: dk.nid, act: 'claim' }); const no = await w.wait(m => m.id === early && m.type === 'combat', 8000); assert.match(String(no.p.reason), /last trade/); await settle(a); assert.ok(W.escorts.journeys.has(P.id)); wq.close(); }
+  /* a claim that throws half-way: no fee, and the traveller is still there */
+  { const real = W.boardView, before = W.SF.count(act.ch.pack, 'gold'); W.boardView = () => { throw new Error('boom'); }; const er = W.onError; W.onError = () => {};
+    assert.ok(W.command(P.id, () => W.counter(P.id, { op: 'escort', at: dk.nid, act: 'claim' }))); W.boardView = real; W.onError = er;
+    assert.equal(W.SF.count(act.ch.pack, 'gold'), before); assert.ok(W.escorts.journeys.has(P.id)); assert.equal(W.claims.due(P.id), false); await settle(a); assert.equal(await dbGold(a.db, P.id), g0); j.f.s.x = act.s.x + 1; j.f.s.y = act.s.y; }
   const id = w.send('counter', { op: 'escort', at: dk.nid, act: 'claim' }); const r = await w.wait(m => m.id === id && m.type === 'combat' && (m.p.k === 'saved' || m.p.k === 'refused'), 8000); assert.equal(r.p.k, 'saved', r.p.reason);
   crash(a); w.close();
   assert.equal(await dbGold(a.db, P.id), g0 + fee); assert.deepEqual((await dbRow(a.db, 'escorts')).rows, [], 'the journey ended with the fee');

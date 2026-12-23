@@ -6,7 +6,8 @@
 export interface Claim { realmId: string; by: string; key: string; what: any; sent: boolean }
 export class Claims {
   private list: Claim[] = [];
-  add(realmId: string, by: string, key: string, what: unknown) { this.list.push({ realmId, by, key, what, sent: false }); }
+  /* returns how to take it back (the command that claimed was undone) */
+  add(realmId: string, by: string, key: string, what: unknown): () => void { const c: Claim = { realmId, by, key, what, sent: false }; this.list.push(c); return () => { this.list = this.list.filter(x => x !== c); }; }
   /* does this character's next write carry a claim? */
   due(by: string) { return this.list.some(c => c.by === by); }
   /* a snapshot of the row for this writer: its own claims go with it (sent); what it must still show as unclaimed is returned */

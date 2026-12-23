@@ -7426,6 +7426,7 @@ export class World {
     if (this.vendorsLive) this.claims.add(a.realmId, characterId, 'fixtures', i);   // PL-05-06: what it paid and its being used go in one write
     if (left.length) {   // game.js give: what the pack cannot hold is left on the ground
       const r = this.addRemains(a.realmId, { name: 'pile', items: left, x: f.x, y: f.y, sect: 0, life: ITEMS.pileLife, pile: true, pk: 'fixture' });
+      this.inTransit(characterId, r.cont.items);   // the claimer's until the write with the reward commits: no other write stores the pile first
       if (this.ledger) this.ledger.ground(a.realmId, { op: 'loot', category: 'loot', gold: 0, moves: {}, items: itemMoves(left, undefined, r.id), detail: { remains: r.id, fixture: i } });
     }
     const count = (f.kind === 'hoard' || f.kind === 'tomb') ? (cnt[f.zone] = (cnt[f.zone] || 0) + 1) : 0;
@@ -8695,6 +8696,7 @@ export class World {
     }
     if (cmd.act !== 'hire') return 'Say whether to hire a crier or call one off.';
     if (this.notoOf(a) === 'murderer') return 'The crier will not cry for a murderer.';
+    if (this.charterBlocked(a.characterId)) return 'Finish saving your last trade first, then try again.';   // a trade's pair write never carries the herald row
     const by = shownName(a.mg as Guise, a.info.name), r = HERALD.hireCheck(H, { town, towns, who: a.accountId, by, text: cmd.text, hours: cmd.hours, now }); if (!r.ok) return r.reason;
     const SF = this.SF, ch = a.ch, bank = ch.bank ? SF.count(ch.bank, 'gold') : 0, pack = SF.count(ch.pack, 'gold');
     if (bank + pack < r.fee) return `That advert costs ${r.fee} gold, from your bank or your pack.`;
@@ -8996,7 +8998,9 @@ export class World {
     }
     const near = !!j && Math.hypot(j.f.s.x - a.s.x, j.f.s.y - a.s.y) <= E.NEAR;
     const why = E.claimRefusal(j ? j.st : null, now, town, near); if (why) return why;
-    if (this.vendorsLive) this.claims.add(a.realmId, a.characterId, 'escorts', { c: a.characterId, st: JSON.parse(JSON.stringify(j!.st)), at: Math.floor(now / 60000) * 60000 });   // PL-05-06: the fee and the journey's end go in one write
+    if (this.charterBlocked(a.characterId)) return 'Finish saving your last trade first, then try again.';   // a trade's pair write never carries the escorts row
+    const unclaim = this.vendorsLive ? this.claims.add(a.realmId, a.characterId, 'escorts', { c: a.characterId, st: JSON.parse(JSON.stringify(j!.st)), at: Math.floor(now / 60000) * 60000 }) : null;   // PL-05-06: the fee and the journey's end go in one write
+    this.counterMade = () => { if (unclaim) unclaim(); if (this.escorts.journeys.has(a.characterId)) return; this.escorts.journeys.set(a.characterId, j!); this.escorts.byNid.set(j!.f.nid, j!); this.escorts.rest.delete(a.characterId); this.place(j!.f); };   // the fee did not stay: neither does the end of the journey
     const fee = E.fee(j!.st), paid = SF.EQ.payFound(a.ch, fee);   // QA 12-17 F3: what does not fit goes to the bank, never past the limit
     this.inventoryChanged(a, true); const nm = j!.st.name; this.folkSay(j!.f, E.LINES.thanks); this.escortEnd(a.characterId, 'claimed'); this.questHappened(a, { type: 'escort', op: 'done' });
     this.sink(a, 'combat', this.boardView(a, town, `${nm} is safely in ${E.TOWNS[town].n}. The clerk counts out ${fee} gold.${paid.bank ? ' ' + SF.EQ.payNote(paid) : ''}`)); return null;
