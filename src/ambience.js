@@ -1,6 +1,7 @@
 <script>
 /* ================= AMBIENCE AND MOODS (v0.vNEXT): generated soundscapes and music, src/ambience.js =================
-   Everything here is synthesised with Web Audio at run time, so it adds no download and no licence question.
+   The beds and one-shots play recorded takes from the sound pack; what is synthesised here (Web Audio) is the fallback where a take
+   is missing, the frogs' and drips' variety, the moods and the danger layer.
    - BEDS: continuous layers (wind, surf, crickets, town murmur, inn chatter, dungeon drone) whose levels follow the place
      (SFXA.ambState(), set by the sound section of src/game.js) and the hour of day; levels move with a 1.5 s time constant,
      so walking from the quay to the road fades one into the other. A bed that stays silent for 25 s is switched off again.
@@ -93,8 +94,10 @@ const BED = {
     return { stop() { o.forEach(x => x.stop()); w.stop(); } };
   }
 };
-BED.surf = recorded('world.shore', BED.surf); BED.crickets = recorded('world.crickets', BED.crickets); BED.birds = out => A.loopInto('world.birds', out) || { stop() { } }; BED.breeze = out => A.loopInto('world.breeze', out) || { stop() { } };
-const BED_GAIN = { birds: 1.6, breeze: 1, wind: .2, surf: A.has('world.shore') ? 2.6 : .26, crickets: A.has('world.crickets') ? .6 : .03, murmur: .13, inn: .22, drone: .2 };
+BED.surf = recorded('world.shore', BED.surf); BED.crickets = recorded('world.crickets', BED.crickets); BED.wind = recorded('world.windbed', BED.wind); BED.inn = recorded('world.crowd', BED.inn); BED.drone = recorded('world.cavern', BED.drone);
+const crowdFar = BED.murmur; BED.murmur = out => A.has('world.crowd') && A.loopInto('world.crowd', filt('lowpass', 850, .5, out)) || crowdFar(out);   // the same crowd heard from down the street
+BED.birds = out => A.loopInto('world.birds', out) || { stop() { } }; BED.breeze = out => A.loopInto('world.breeze', out) || { stop() { } };
+const BED_GAIN = { birds: 1.6, breeze: 1, wind: A.has('world.windbed') ? 1.8 : .2, surf: A.has('world.shore') ? 2.6 : .26, crickets: A.has('world.crickets') ? .6 : .03, murmur: A.has('world.crowd') ? 1.1 : .13, inn: A.has('world.crowd') ? 1.5 : .22, drone: A.has('world.cavern') ? 3 : .2 };
 function bedLevel(name, v, st) {
   let b = beds[name];
   if (!b) { if (v < .01 || !ctx) return; const out = gn(0, ambOut); reg = []; const made = BED[name](out), own = made.stop, all = stopAll(reg); made.stop = () => { all(); own(); }; reg = null; b = beds[name] = Object.assign(made, { out, quiet: 0 }); }
@@ -132,11 +135,13 @@ function drip(v) {
   o.connect(g); g.connect(dest); g.connect(s); o.start(t); o.stop(t + .3);
 }
 function stoneEcho(v) {   // a block settling a long way off
+  if (A.has('world.rockfall')) return A.play('world.rockfall', { amb: true, gain: v * 2, pan: rr(-.6, .6), rate: rr(.8, 1) });
   const t = ctx.currentTime + .05, o = ctx.createOscillator(), g = ctx.createGain(), lp = filt('lowpass', 260, 1), s = gn(2.4, revIn);
   o.type = 'triangle'; o.frequency.setValueAtTime(rr(60, 90), t); o.frequency.exponentialRampToValueAtTime(34, t + .6); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + 1.1);
   o.connect(lp); lp.connect(g); g.connect(ambOut); g.connect(s); o.start(t); o.stop(t + 1.3);
 }
 function clang(v, p) {   // a hammer on an anvil: one metallic strike
+  if (A.has('world.smithy')) return A.play('world.smithy', { amb: true, gain: v * 2, pan: p });
   const t = ctx.currentTime + .02, dest = pan(ambOut, p), base = rr(520, 880), s = gn(.5, revIn), g = ctx.createGain();
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .004); g.gain.exponentialRampToValueAtTime(.0001, t + .55); g.connect(dest); g.connect(s);
   for (const [m, a] of [[1, 1], [2.76, .6], [5.4, .35], [8.93, .18]]) { const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = base * m; const pg = gn(a / (m > 2 ? 1.6 : 1), g); o.connect(pg); o.start(t); o.stop(t + .6); }
@@ -159,7 +164,7 @@ function tick() {
   const L = { birds: 0, breeze: 0, wind: 0, surf: 0, crickets: 0, murmur: 0, inn: 0, drone: 0 };
   if (!none) {
     if (dun) { L.drone = .55 + .12 * cl((st.depth || 1) - 1, 0, 3); L.wind = .1; }
-    else if (st.inside) { L.inn = st.inside === 'inn' ? (night ? .8 : .6) : .12; L.murmur = st.inside === 'inn' ? 0 : .08; L.wind = .05; }
+    else if (st.inside) { L.inn = st.inside === 'inn' ? (night ? .8 : .6) : 0; L.murmur = st.inside === 'inn' ? 0 : .08; L.wind = .05; }
     else {
       L.wind = (st.windy ? .75 : town ? .15 : .35) * (night ? 1.25 : 1);
       L.surf = cl(st.water * 2.4, 0, 1);
@@ -184,7 +189,8 @@ function tick() {
     if (dun) { if (when('drip', 1.4, 5.5)) drip(.055); if (when('echo', 22, 55)) stoneEcho(.2); }
     if (st.forge && out && !night) {
       const f = st.forge, lvl = Math.pow(cl(1 - f.d / 24, 0, 1), 1.4) * .22, p = cl(f.dx / 18, -1, 1);
-      if (lvl > .01 && when('clang', 5, 12)) { const n = 2 + Math.floor(R() * 3); for (let i = 0; i < n; i++) setTimeout(() => { if (ctx && ctx.state === 'running') clang(lvl, p); }, i * rr(430, 620)); }
+      if (lvl > .01 && when('clang', 5, 12)) { const n = A.has('world.smithy') ? 1 : 2 + Math.floor(R() * 3);   // the recorded take holds three strokes
+        for (let i = 0; i < n; i++) setTimeout(() => { if (ctx && ctx.state === 'running') clang(lvl, p); }, i * rr(430, 620)); }
     }
     if (st.inside === 'inn' && when('clink', 2.5, 8)) clink(.03);
   }

@@ -74,11 +74,12 @@ function wxSound(w, mode) {
   const ctx = gr.ctx; let S = WX.snd;
   if (!S) { const buf = wxNoise(ctx), bed = (type, f, q) => { const src = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), gn = ctx.createGain(); src.buffer = buf; src.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; gn.gain.value = 0; src.connect(fl); fl.connect(gn); gn.connect(gr.bus); src.start(ctx.currentTime + Math.random()); return gn; };
     const rec = SFXA.has('world.rainfall') ? ctx.createGain() : null; if (rec) { rec.gain.value = 0; rec.connect(gr.bus); SFXA.loopInto('world.rainfall', rec); }   // recorded rain; the filtered noise only where the take is missing
-    S = WX.snd = { buf, rec: !!rec, rain: rec || bed('bandpass', 2600, .5), wind: bed('lowpass', 420, .7) }; }
+    const gale = SFXA.has('world.gale') ? ctx.createGain() : null; if (gale) { gale.gain.value = 0; gale.connect(gr.bus); SFXA.loopInto('world.gale', gale); }
+    S = WX.snd = { buf, rec: !!rec, rain: rec || bed('bandpass', 2600, .5), wind: gale || bed('lowpass', 420, .7), gale: !!gale }; }
   const on = w && mode !== 'off' && w.i > .02, roof = on && !!insideBuild(P.x, P.y), damp = roof ? .35 : 1, t = ctx.currentTime;
   const rain = on && (w.kind === 'rain' || w.kind === 'storm') ? (w.kind === 'storm' ? .34 : .22) * w.i * damp : 0;
   const wind = on && (w.kind === 'storm' || w.kind === 'snow') ? (w.kind === 'storm' ? .22 : .12) * w.i * damp : 0;
-  if ((WX.frame & 7) === 0) { S.rain.gain.setTargetAtTime(rain * (S.rec ? 7 : 1), t, .8); S.wind.gain.setTargetAtTime(wind, t, 1.2); }
+  if ((WX.frame & 7) === 0) { S.rain.gain.setTargetAtTime(rain * (S.rec ? 7 : 1), t, .8); S.wind.gain.setTargetAtTime(wind * (S.gale ? 10 : 1), t, 1.2); }
   if (!on || w.kind !== 'storm' || w.forced) return;
   const age = SF_WEATHER.lightning(wxNowMs(), P.x, P.y); if (age < 0 || age > 400) return;
   const at = wxNowMs() - age; if (at === WX.strikeAt) return; WX.strikeAt = at;

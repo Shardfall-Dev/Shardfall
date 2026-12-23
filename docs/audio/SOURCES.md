@@ -216,6 +216,20 @@ earshot; recipe `tools/audio/pack-v1.3.0.json`. Heard and accepted by the owner 
 | `world.surf` | 2 | waves-pebbles, waves-rocks |
 | `world.wind` | 2 | wind-gale, wind-mountain |
 
+## Pack v1.4.0
+
+The last sounds that were still made in code (wind, storm wind, inn and street crowd, dungeon hum, falling stone), asked for by the owner
+on 2026-12-23 ("everything is amaazing accept and work like this!! and redo"). From earshot; recipe `tools/audio/pack-v1.4.0.json`.
+**These takes are not heard by the owner yet.**
+
+| Sound | Takes | Made from |
+|---|---|---|
+| `world.windbed` | 1 | wind-mountain |
+| `world.gale` | 1 | wind-gale |
+| `world.crowd` | 1 | cafe-busy |
+| `world.cavern` | 1 | drone-dark |
+| `world.rockfall` | 2 | break-rock, rumble-quake |
+
 ## Recordings behind the earshot sounds used
 
 - "Pages that Turn #9" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/pages-that-turn-9-s2216.html>: `next/page`, `back/turn`, `back/leaf`, `flick/paper`, `slide/paper`, `page/turn`
@@ -350,10 +364,10 @@ earshot; recipe `tools/audio/pack-v1.3.0.json`. Heard and accepted by the owner 
 - "Cold water in mug #1" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/cold-water-in-mug-s1156.html>: `drink/pour`
 - "Woman scream.wav" by Vidrik (CC0 1.0), <https://freesound.org/people/Vidrik/sounds/384213/>: `scream/person`
 - "Yawn #1" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/yawn-1-s1406.html>: `yawn/person`
+- "Restaurant" by Joseph Sardin (BigSoundBank.com) (CC0 1.0), <https://bigsoundbank.com/restaurant-s0624.html>: `cafe/busy`
 - "Sea of the beach of Dellec #3" by Joseph Sardin (BigSoundBank.com) (CC0 1.0), <https://bigsoundbank.com/sea-of-the-beach-of-dellec-3-s2566.html>: `waves/pebbles`
 - "Sea of the beach of Dellec #4" by Joseph Sardin (BigSoundBank.com) (CC0 1.0), <https://bigsoundbank.com/sea-of-the-beach-of-dellec-4-s2567.html>: `waves/rocks`
 - "Strong Wind in a Village" by Joseph Sardin (BigSoundBank.com) (CC0 1.0), <https://bigsoundbank.com/strong-wind-in-a-village-s0625.html>: `wind/gale`
-- "Big Branching Fire #1" by Joseph Sardin (BigSoundBank.com) (CC0 1.0), <https://bigsoundbank.com/big-branching-fire-1-s0987.html>: `fire/camp`
 - "Small Waves, Froth and Beach" by Joseph Sardin (BigSoundBank.com) (CC0 1.0), <https://bigsoundbank.com/small-waves-froth-and-beach-s1447.html>: `waves/sand`
 - "Wind in a cornfield" by Joseph Sardin (BigSoundBank.com) (CC0 1.0), <https://bigsoundbank.com/wind-in-a-cornfield-s1097.html>: `wind/trees`
 - "Campaign at Night #4" by Joseph Sardin (BigSoundBank.com) (CC0 1.0), <https://bigsoundbank.com/campaign-at-night-4-s1880.html>: `night/crickets`
