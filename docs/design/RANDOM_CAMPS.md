@@ -33,5 +33,6 @@ The camp kit `cp_*` (#810). Until it is in the build the older props stand in.
 
 ## Open before switching on
 
+- The rare find (#813): roll `SF.RARES.DROPS.offer('camp', ...)` once in `make()`, save it with the camp, `take` it once when the camp is cleared. To be wired when #813 is in `main`.
 - The 200-client load gate on staging.
 - A playtest by people: how often camps are met, and whether 2 to 5 members feel right in the mid band.
