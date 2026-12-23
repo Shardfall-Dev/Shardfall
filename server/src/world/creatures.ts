@@ -54,6 +54,8 @@ export interface Species {
   hideChance?: number; hide?: number;
   /* MP-05-03b: venom (game.js MON poison: [tier, chance]), rolled on a blow of its own that wounds a character */
   poison?: [number, number];
+  /* game.js MON bleed: [total, chance, seconds], a blow that wounds may open a bleeding wound (Wyrmhold's Tithe flayers) */
+  bleed?: [number, number, number?];
   loot?: Record<string, number[]>; purse?: number[]; rare?: [string, number][];
   skin?: Record<string, [number, number]>;   // MP-05-04b: what carving its remains gives (game.js MON skin), camping.ts
   f?: string; hours?: string; temper?: string; hear?: number; terr?: number; pur?: number; flight?: number; social?: string; grp?: number[];
@@ -169,7 +171,9 @@ export interface Creature {
   retNav?: RetNav;   // 2026-12-17: walking home round a fence (never saved)
   petNav?: RetNav;   // 2026-12-17 (stage 5): a pet or summon walking to its owner or its quarry round a fence; stage 6: a trip's leader on its leg, a packmate fallen behind its leader (never saved)
   chaseNav?: { clear: boolean; clearAt: number; path: number[][] | null; wi: number; gx: number; gy: number; planAt: number; failT: number; seenAt: number; sp: { t: number; x: number; y: number } | null; stalls?: number };   // game.js monChaseStep (never saved)
+  side?: MV.SideRec;   // its sidestep's record (shared/movement.js sideNote; never saved)
   wx: number; wy: number; wt: number; wStuck: number; thinkAt: number; leader: Creature | null; seenAt: number; why: string;
+  near?: number;   // at a random camp: how far round its fire it roams (rehome; put back with the camp, never saved)
   led?: true;   // GA2 tick spikes: it has been some creature's leader (or a trip's), so its removal must clear the references to it
   st: number; lastHurt: number; ward: number; fleeDone: boolean; dead: boolean;
   /* MP-05-09 (game.js aiMon): the attack being wound up (a blow, a boss's area slam, a boss's bolt), where a bolt is aimed, when a
@@ -385,11 +389,13 @@ export class Population {
     let dx = tx - c.s.x, dy = ty - c.s.y; if (away) { dx = -dx; dy = -dy; }
     const l = Math.hypot(dx, dy); if (l < .05) return 0;
     const s = Math.min(away ? Infinity : l, spd * MOVE_SCALE * STEP * this.mul);
-    let mv = -1;
-    if (!away && c.state !== 'idle' && this.host.bodiesNear) { const [ux, uy] = crowdDir(this.host.bodiesNear, this.realmId, c, dx / l, dy / l, STEP * this.mul, this.t, tx, ty, spd * MOVE_SCALE, c.target || -1, c.state === 'stalk' ? 'creature' : '');   // 2026-12-14 (game.js aiMon step): round a packmate or a passer-by, never round its quarry (on the hunt, round its packmates alone: never politely round a traveller or a character it might go for); not while it grazes or wanders about home (the push apart, separate, keeps a herd from standing in itself, and the tick stays cheap)
+    const J = c.side || (c.side = {}), sx = c.s.x, sy = c.s.y, ok = MV.sideOk(J, sx, sy, tx, ty); let mv = -1, side = false;
+    if (!away && ok && c.state !== 'idle' && this.host.bodiesNear) { const [ux, uy] = crowdDir(this.host.bodiesNear, this.realmId, c, dx / l, dy / l, STEP * this.mul, this.t, tx, ty, spd * MOVE_SCALE, c.target || -1, c.state === 'stalk' ? 'creature' : '');   // 2026-12-14 (game.js aiMon step): round a packmate or a passer-by, never round its quarry (on the hunt, round its packmates alone: never politely round a traveller or a character it might go for); not while it grazes or wanders about home (the push apart, separate, keeps a herd from standing in itself, and the tick stays cheap)
       if (ux !== dx / l || uy !== dy / l) { const x0 = c.s.x, y0 = c.s.y; mv = this.moveBy(c, ux * s, uy * s); if (mv < s * MV.CROWD.free) { c.s.x = x0; c.s.y = y0; mv = -1; } } }   // walled that way: straight on
     if (mv < 0) mv = this.moveBy(c, dx / l * s, dy / l * s);
-    if (mv < s * .3) mv += this.moveBy(c, -dy / l * s, dx / l * s);
+    if (!ok && MV.sideStay(J, s, sx, sy, c.s.x, c.s.y)) { c.s.x = sx; c.s.y = sy; mv = 0; }   // held: no way on, so it stands (shared/movement.js SIDE)
+    if (ok && mv < s * .3) { side = true; mv += this.moveBy(c, -dy / l * s, dx / l * s); }
+    if (side || J.t !== undefined) MV.sideNote(J, this.t, side, sx, sy, c.s.x, c.s.y, tx, ty);
     c.speed = Math.max(c.speed, mv / (STEP * this.mul)); c.s.sect = MV.facing(c.s.sect, dx / l, dy / l) ?? c.s.sect;
     return mv;
   }
@@ -541,7 +547,7 @@ export class Population {
       fedAt: this.t - this.prng() * (d.sated || 300), wildThinks: 0, inView: this.ticks, trip: undefined, anchor: null, feed: undefined, settledAt: undefined, hidden: false, shout: undefined, raid: undefined,
       /* 2026-12-18 (tick cost at 200 players): every field set later on some creatures is here from birth, so all creatures share one
          object shape; added one by one in any order they made ~75 shapes, and every look at a creature in the step went the slow way */
-      ghStruck: undefined, discord: undefined, crowd: undefined, retNav: undefined, petNav: undefined, chaseNav: undefined, led: undefined, wfx: undefined, ccr: undefined,
+      ghStruck: undefined, discord: undefined, crowd: undefined, retNav: undefined, petNav: undefined, chaseNav: undefined, side: undefined, led: undefined, wfx: undefined, ccr: undefined,
       rootUntil: undefined, pinUntil: undefined, slowUntil: undefined, pcd: undefined, movedAt: undefined, poison: undefined, mg: undefined, pet: undefined, held: undefined,
       summon: undefined, lured: undefined, practice: undefined, passing: undefined, gm: undefined, pacified: undefined, provoked: undefined, bag: undefined, lure: undefined };   // ecology.js spawnTick: some come into the world hungry; a newcomer counts as in sight until the next look round
     if (leader) leader.led = true;
@@ -606,6 +612,15 @@ export class Population {
   clear() { for (const c of [...this.creatures]) this.remove(c); }
   /* MP-05-09d: a called creature pulled back (a bowl's bound daemon after its time): gone like a creature that sank */
   banish(c: Creature) { if (!this.creatures.has(c)) return false; this.remove(c); return true; }   // left without dying: no clearance
+  /* random camps (wildcamps.ts): a creature gets another place to call home, and walks there as any creature going home does (returnTo;
+     settle() when nobody is near). near: it roams that close round it instead of its kind's territory; undefined: its own again.
+     It leaves its pack and its pack lets it go; back with its own spawner's others it falls in behind one of them (rejoin). */
+  rehome(c: Creature, x: number, y: number, near?: number, rejoin = false) {
+    if (c.led) for (const o of this.creatures) if (o.leader === c) o.leader = null;
+    c.leader = null; c.home = { x, y }; c.anchor = null; c.feed = undefined; c.retNav = undefined; c.wt = 0; c.near = near;
+    if (rejoin && (c.sp.pack || 1) > 1) for (const o of this.creatures) if (o !== c && o.sp === c.sp && !o.leader && !o.near && !o.pet && !o.dead) { c.leader = o; o.led = true; break; }
+    if (c.state === 'idle' || c.state === 'return') { c.state = 'return'; c.hidden = false; c.why = 'on its way'; }
+  }
   /* boot: fill every spawner (the game's boot fill), a few passes so packs and crowded spawners settle */
   fill() { for (let k = 0; k < 4; k++) this.spawnTick(true); }
   private remove(c: Creature, died = false) {
@@ -909,7 +924,7 @@ export class Population {
       if (dd > 5) this.followTo(c, gx, gy, d.speed * .75); else if (dd > 1.2) this.stepTo(c, gx, gy, d.speed * (c.trip ? TRIP_PACE + .1 : .4)); c.act = 'following'; return;   // stage 6: fallen behind its leader (round a fence), it finds its way; on a trip it keeps up with a leader walking at TRIP_PACE (at .4 it hung 5 m back, closing only while the leader slid at a fence)
     }
     if (act === 'sleep') { c.act = 'asleep'; return; }
-    const rad = (d.terr || 12) * (act === 'active' ? 1 : .3) * (d.night && act === 'active' ? 1.6 : 1);
+    const rad = (c.near || d.terr || 12) * (act === 'active' ? 1 : .3) * (d.night && act === 'active' ? 1.6 : 1);
     if (!c.wt || this.t > c.wt || c.wStuck > 2) {
       c.wt = this.t + (act === 'active' ? 4 + this.rng() * 8 : 9 + this.rng() * 12); c.wStuck = 0;
       let ok = false;

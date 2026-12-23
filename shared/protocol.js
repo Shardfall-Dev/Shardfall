@@ -915,6 +915,24 @@
     },
     say: p => !onlyKeys(p, ['t']) ? 'unexpected field' : typeof p.t !== 'string' ? 't must be text' : p.t.length > 400 ? 't is too long' : null };
 
+  /* Text is made of whole characters (no half of a two-part character).
+       goodText(v)   every string in v, keys included, at any depth, is whole
+       cleanJson(s)  JSON.stringify's output with any half, and any NUL, taken out: the page sends and the server stores through it, so
+                     text cut in the middle of an emoji loses that emoji and nothing else. (JSON.stringify writes a whole pair as
+                     it is and only a half as an escape.) A NUL in a message is not refused: the cleaners make it a space, as always. */
+  const HALF = /[\ud800-\udfff]/u, HALF_ESC = /\\ud[89a-f][0-9a-f]{2}/i, ODD_ESC = /\\u(?:d[89a-f][0-9a-f]{2}|0000)/i;
+  P.goodText = v => {
+    const todo = [v];
+    while (todo.length) {
+      const x = todo.pop();
+      if (typeof x === 'string') { if (HALF.test(x)) return false; }
+      else if (Array.isArray(x)) for (const y of x) todo.push(y);
+      else if (x && typeof x === 'object') for (const k of Object.keys(x)) { if (HALF.test(k)) return false; todo.push(x[k]); }
+    }
+    return true;
+  };
+  P.cleanJson = s => ODD_ESC.test(s) ? s.replace(/\\(?:u(?:d[89a-f][0-9a-f]{2}|0000)|[^])/gi, e => e.length > 2 ? '' : e) : s;
+
   /* parseClient(text) → { ok: true, msg } or { ok: false, code, message, id? }. Never throws. */
   P.parseClient = text => {
     if (typeof text !== 'string') return { ok: false, code: 'bad_frame', message: 'text frames only' };
@@ -930,6 +948,7 @@
     if (!P.CLIENT.includes(m.type)) return { ok: false, code: 'unknown_type', message: 'unknown message type', id };
     const p = has(m, 'p') ? m.p : {};
     if (!isObj(p)) return { ok: false, code: 'bad_payload', message: 'payload must be an object', id };
+    if ((HALF_ESC.test(text) || HALF.test(text)) && !P.goodText(m)) return { ok: false, code: 'bad_payload', message: 'text must be whole characters', id: P.goodText(id) ? id : undefined };
     const why = V[m.type](p); if (why) return { ok: false, code: 'bad_payload', message: why, id };
     return { ok: true, msg: { type: m.type, id, p } };
   };

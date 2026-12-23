@@ -180,7 +180,7 @@ if (typeof window !== 'undefined') {
 }
 /* overhead chat (v0.59): when the game is connected to the realm, a spoken line goes to the server, which cleans it, rate limits it and
    sends it back to everyone in range, you included (game.js chatHear shows it). Not connected: false, and game.js shows it locally. */
-if (typeof CHAT !== 'undefined') CHAT.net = t => { if (!ONP) return false; if (typeof ONW !== 'undefined' && ONW) return owSend('say', { t }); const L = ON.lobby; if (!L || !L.ws || L.ws.readyState !== 1 || !L.character) return false; L.ws.send(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type: 'say', p: { t } })); return true; };
+if (typeof CHAT !== 'undefined') CHAT.net = t => { if (!ONP) return false; if (typeof ONW !== 'undefined' && ONW) return owSend('say', { t }); const L = ON.lobby; if (!L || !L.ws || L.ws.readyState !== 1 || !L.character) return false; L.ws.send(ONP.cleanJson(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type: 'say', p: { t } }))); return true; };
 function onRetry() { const L = ON.lobby; if (!L || L.stop) return; L.tries++; L.status = 'reconnecting'; onLobbyPaint(); clearTimeout(L.timer); L.timer = setTimeout(onConnect, Math.min(15000, 500 * 2 ** Math.min(5, L.tries)) + Math.random() * 300); }
 function onLobbyClose(quiet) { const L = ON.lobby; if (!L) return; L.stop = true; clearTimeout(L.timer); clearInterval(L.pingT); try { if (L.ws) L.ws.close(1000, 'leave'); } catch (e) { } ON.lobby = null; if (!quiet) onLoadRoster(); }
 
@@ -1158,7 +1158,7 @@ function onTreasureSpawners() {
    bit 2 no spawning (ecology.js ecoSpot: blocking tiles, water, bridges, stairs, shallows, camp zones). */
 function onPopulationSource() {
   ecoSpecies(); ecoSpawnKeys();
-  const SPEC_MON = ['n', 'size', 'hp', 'speed', 'aggro', 'leash', 'reach', 'atk', 'def', 'dmg', 'tele', 'rec', 'armor', 'ar', 'str', 'dex', 'diff', 'ward', 'wardEvery', 'ranged', 'ranged2', 'poison', 'keep', 'aoe', 'loot', 'purse', 'rare', 'kit', 'magic', 'resist', 'int', 'skin', 'hideChance', 'hide'], SPEC_ECO = ['f', 'hours', 'temper', 'hear', 'terr', 'pur', 'flight', 'social', 'grp', 'resp', 'cour', 'nv', 'night', 'flee', 'agg', 'prey', 'sated', 'call', 'sortie'];   // agg … sortie: MP-04-04b
+  const SPEC_MON = ['n', 'size', 'hp', 'speed', 'aggro', 'leash', 'reach', 'atk', 'def', 'dmg', 'tele', 'rec', 'armor', 'ar', 'str', 'dex', 'diff', 'ward', 'wardEvery', 'ranged', 'ranged2', 'poison', 'bleed', 'keep', 'aoe', 'loot', 'purse', 'rare', 'kit', 'magic', 'resist', 'int', 'skin', 'hideChance', 'hide'], SPEC_ECO = ['f', 'hours', 'temper', 'hear', 'terr', 'pur', 'flight', 'social', 'grp', 'resp', 'cour', 'nv', 'night', 'flee', 'agg', 'prey', 'sated', 'call', 'sortie'];   // agg … sortie: MP-04-04b
   const spawners = [], types = new Set();
   for (const s of SPAWNS) {
     if (s.quest || !MON[s.type] || ((s.starterMoved || s.ringMoved || s.bandMoved) && !s.max && !s.nightMax)) continue;   // a post the starter grounds or the spread pass emptied (src/wilds.js) spawns nothing
@@ -1271,6 +1271,7 @@ function owEnter(L, w) {
   P.cx = { survey: {}, pins: [], track: null, mark: false, doors: {} }; owQuestState(ch.quests || {}); P.batch = null; owDoors(world, w.doors); owTiles(world, w.tiles); owFixtures(w.fixtures); owGates(w.gates); owFields(world, w.fields); if (Array.isArray(ch.hotbar)) P.hotbar = ch.hotbar.slice(0, ONP.HOTBAR_SLOTS || 12).map(owSlotNorm); hotbarFill(P);   // MP-05-03b: the server's hotbar, all twelve (controls stage 1: the page kept only nine, and the next sync cut the server's tail)
   WS = SIM.create({ clock: () => GT, onError: e => console.error(e) }); simAdopt(P);
   if (typeof hwServer === 'function') hwServer(w.hearthwake || null);   // Hearthwake: the realm's mode (the server decides; src/hearthwake.js)
+  wildCampReset();   // random camps (src/wildcamps.js)
   owGmDecor(w.gmdecor || null);   // SBX-8: a Game Master event's props in this realm
   if (w.clock && Number.isFinite(w.clock.hour)) { WS.clock.setDayMinutes(GT, w.clock.dayMinutes || SIM.CLOCK.dayMinutes); WS.clock.setHour(GT, w.clock.hour); }   // the server's time of day (Server Creatures v1)
   if (w.weather && typeof wxSync === 'function') wxSync(w.weather.now);   // UOR-9a: the realm's weather follows the server's wall clock (src/weather.js)
@@ -1330,7 +1331,7 @@ function owResync(w) {   // a resync on the same connection (SF-QA-022): the ser
 /* every message sent is also a probe (MP-03-04): the server answers anything within a second (its state keepalive), so a socket
    that hears nothing ON_DEAD_MS after a step or a command is dead, found without waiting for the next 5 s ping (which put the
    time to notice anywhere between 6 and 12 s) */
-function owSend(type, p) { const L = ONW && ONW.L; if (L && L.ws && L.ws.readyState === 1) { L.ws.send(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type, p })); if (!L.probeAt || L.heardAt >= L.probeAt) L.probeAt = performance.now(); return true; } return false; }
+function owSend(type, p) { const L = ONW && ONW.L; if (L && L.ws && L.ws.readyState === 1) { L.ws.send(ONP.cleanJson(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type, p }))); if (!L.probeAt || L.heardAt >= L.probeAt) L.probeAt = performance.now(); return true; } return false; }
 /* one 50 ms step of the online world (called by the game's fixed-step loop instead of the offline update) */
 function onlineStep(dt) {
   GT += dt;
@@ -1401,20 +1402,34 @@ function owInterp(e, rt) {
   e.x = a[1] + (c[1] - a[1]) * k; e.y = a[2] + (c[2] - a[2]) * k; e.sect = c[3]; e.speed = rt - b[b.length - 1][0] > 150 ? 0 : c[4];
   if (SHIPV.list.length) { const l = b[b.length - 1]; if (shipOnDeck(l[1], l[2])) { e.x = l[1]; e.y = l[2]; e.sect = l[3]; } }   // UOR-6: on a deck, with her (not drawn in the past while she is not)
 }
+/* tick cost at 200 players (2026-12-19, server SEND_PACE): a busy server may write two ticks' states in one go, so a move is placed by
+   the server tick it was made in, not by when it arrived. The clock offset is the quickest arrival seen (arrival less tick × 50 ms):
+   it drops at once to a quicker one and creeps up slowly (a drifting clock, a slower route), and a stamp is never later than the
+   arrival itself. With every state on time this is the arrival time, as before. */
+const OW_TICK_MS = (ONP && ONP.TICK_MS) || 50;
+function owStamp(W, tick, now) {
+  if (typeof tick !== 'number') return now;
+  const d = now - tick * OW_TICK_MS;
+  if (W.tOff === undefined || d < W.tOff || d - W.tOff > 1000) W.tOff = d; else W.tOff += (d - W.tOff) * .01;
+  return Math.min(now, tick * OW_TICK_MS + W.tOff);
+}
+/* a move row [nid, x, y, sect, speed] into a body's buffer at stamp t, never before the buffer's last sample (one that came in with
+   an enter, stamped on arrival) */
+function owPush(e, t, mv) { const b = e.buf, l = b[b.length - 1]; b.push([l && l[0] > t ? l[0] : t, mv[1], mv[2], mv[3], mv[4]]); }
 function owMessage(m) {
   const W = ONW, p = m.p, now = performance.now();
   if (m.type === 'state') {
-    const y = p.you; W.acked = y.ack;
+    const y = p.you; W.acked = y.ack; const at = owStamp(W, p.tick, now);
     W.pending = W.pending.filter(i => i.s > y.ack);
     const ps = { x: y.x, y: y.y, stam: y.stam, sect: y.sect, t: y.t, lastDrain: y.ld, sc: y.sc || 0, sl: y.sl || 0 };   // sl: a Hamstring's end on the movement clock (the PvP law, part 3b)
     if (y.hp !== undefined) shipOnSelf(y.sh);   // UOR-6: aboard (the ship's nid) or ashore; the moves below put her where the server has her
-    for (const mv of p.moves) { const e = W.remotes.get(mv[0]); if (e && e.kind === 'ship') { e.buf.push([now, mv[1], mv[2], mv[3], mv[4]]); shipOnSync(e); } }
+    for (const mv of p.moves) { const e = W.remotes.get(mv[0]); if (e && e.kind === 'ship') { owPush(e, at, mv); shipOnSync(e); } }
     const ww = shipWalkWorld(W.world);
     for (const i of W.pending) SF_MOVEMENT.step(ww, ps, { x: i.x, y: i.y, want: i.w, sprint: i.r }, W.ctx, SF_COLLISION);
     const err = Math.hypot(ps.x - W.ps.x, ps.y - W.ps.y); if (err > 1e-6) { W.corrections++; W.lastErr = err; }
     W.ps = ps; P.x = ps.x; P.y = ps.y; P.stam = ps.stam;
     if (y.hp !== undefined) owVitals(y);
-    for (const mv of p.moves) { const e = W.remotes.get(mv[0]); if (e) e.buf.push([now, mv[1], mv[2], mv[3], mv[4]]); }
+    for (const mv of p.moves) { const e = W.remotes.get(mv[0]); if (e) owPush(e, at, mv); }
   } else if (m.type === 'actor.enter') {
     if (W.remotes.has(p.nid)) return;
     if (p.kind === 'remains') { owRemainsEnter(p, now); return; }
@@ -1593,6 +1608,7 @@ function owCombat(p) {
   if (p.k === 'raid') { if (p.ph === 'strike' && P && Math.hypot(p.x - P.x, p.y - P.y) < 40) log('Bandits burst from cover on the cart road and fall on Tobin!', '#ff8a6a'); return; }   // MP-04-01c (ambStrike)   // MP-04-03: a guard's challenge, a townsperson's cry for the guards
   if (p.k === 'field' || p.k === 'unfield' || p.k === 'gateshut' || p.k === 'fieldhit') { owFieldEvent(p, a, t, me); return; }   // MP-05-06b: the walls and Dispel Field
   if (p.k === 'node') { owNode(p.x, p.y, p.empty ? { n: 0 } : null); return; }
+  if (p.k === 'wildcamp') { wildCampEvent(p); return; }   // random camps: what stands near (src/wildcamps.js)
   if (p.k === 'camp') { if (p.ph === 'cleared') log((p.name || 'The camp') + ' falls silent. Nothing will stir here for a good while.', '#ffe08a'); return; }   // MP-04-04a (ecology.js ecoCampCleared)
   if (p.k === 'carved') { const e = ONW.remotes.get(p.t); if (e) e.skinned = true; if (P.sel === e || P.lootOpen === e) refreshHud(); return; }   // MP-05-04b: someone carved those remains
   if (p.k === 'campfire') { if (p.on) try { sndAt('world.hearth', { x: p.x + .5, y: p.y + .5 }, { gain: .6 }); } catch (e) { } return; }   // MP-05-05b: the fire-pit tile itself comes as tiles

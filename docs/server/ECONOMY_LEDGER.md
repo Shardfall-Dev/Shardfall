@@ -84,8 +84,10 @@ MP-02-02), and remains that were already due, or a bad saved item, are dropped o
 set to the ground restored in memory with one `reconcile` row. Characters are never reconciled: their gold and their rows are
 written together, so a difference there is a defect and the audit reports it.
 
-The boot sum and the audit read the whole realm's journal (statement timeout 120 s for those two). A per-holder checkpoint
-row, so only later rows are summed, is the follow-up once the journal grows large.
+Every boot leaves a row that says what the ground held (`reconcile`, or `checkpoint` with gold 0 when nothing differed; `detail.restored`),
+and the next boot sums only the ground moves after it (`groundBalance`), so a boot does not slow down as the journal grows (PL-07-01).
+A realm's first boot, the Game Master's audit and the backup status still read the whole journal (statement timeout 120 s for the first
+two); retention (below) is what bounds those.
 
 Known, bounded cases where `drift` is not 0 until the next boot's reconcile: creature remains left out of a ground row that is
 over its size budget (`world.stats.groundUnsaved` counts them), and remains in transit that decay after their owner's write snapshotted them

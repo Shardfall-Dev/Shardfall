@@ -74,6 +74,8 @@ import { ignores as ignoresOf } from './ignore';   // MP-08b: an ignored player'
 import { Escorts, escortPayload, type Journey } from './escort';   // UOR-1d: escort travellers
 import { GmEvents, type GmEvent, type GmEventsHost } from './gmevents';   // SBX-8: Game Master live events
 import { Altars, type AltarHost } from './altars';   // SBX-10: blood altars
+import RL = require('../../../shared/roadlife');
+import { WildCamps, campSites, type Site as CampSite, type WildCampHost } from './wildcamps';   // random camps in the wilds
 import { RareSpots, type RareSpotHost } from './rarespots';   // rare spawns (owner 2026-12-19)
 import { GM_EVENT, chestItems, cleanName, type ChestCmd } from '../gm/events';
 import { Guilds, GUILD, LINES as GUILD_LINES, cleanTitle, cleanCharter, isRank, type Guild, type GuildCmd, type RelKind } from './guilds';   // MP-08c
@@ -461,6 +463,9 @@ export class World {
   readonly altars: Altars = new Altars(this.altarHost());   // SBX-10: blood altars (nothing of a rite is saved)
   readonly rareSpots: RareSpots = new RareSpots(this.rareSpotHost());   // rare spawns (rarespots.ts; the waits are not saved)
   rareSpotsOn = process.env.RARE_SPOTS !== 'off';   // RARE_SPOTS=off leaves them out (a test that counts the ground)
+  wildCampsOn = process.env.WILD_CAMPS === 'on';   // random camps in the wilds (wildcamps.ts): off unless asked for
+  private wildCamps = new Map<string, WildCamps>();
+  private campGround: CampSite[] | null = null;
   private rrng: () => number = Math.random;
   wall: () => number = () => Date.now();   // wall-clock ms: notices expire and travellers' offers turn by it (a test sets its own)
   private guildCds = new Map<string, number>();
@@ -870,7 +875,7 @@ export class World {
   }
   setCtx(characterId: string, ctx: MV.MoveCtx) { const a = this.actors.get(characterId); if (a) { a.ctx = ctx; a.s.stam = Math.min(a.s.stam, ctx.stamMax); } }
   /* the public face of an actor for actor.enter */
-  enterPayload(b: Body) { return b.kind === 'creature' ? this.creaturePayload(b) : b.kind === 'remains' ? this.remainsPayload(b) : b.kind === 'npc' ? this.keeperPayload(b) : b.kind === 'folk' ? ((b as Folk).d.id.startsWith('esc:') || (b as Folk).d.id.startsWith('gmh:') ? escortPayload(b as Folk) : this.folk.get(b.realmId)!.payload(b as Folk)) : b.kind === 'guard' ? ((b as Guard).bs ? guardPayload(b as Guard) : this.watches.get(b.realmId)!.payload(b as Guard)) : this.playerPayload(b); }
+  enterPayload(b: Body) { return b.kind === 'creature' ? this.creaturePayload(b) : b.kind === 'remains' ? this.remainsPayload(b) : b.kind === 'npc' ? this.keeperPayload(b) : b.kind === 'folk' ? ((b as Folk).d.id.startsWith('esc:') || (b as Folk).d.id.startsWith('gmh:') || (b as Folk).d.id.startsWith('wcf:') ? escortPayload(b as Folk) : this.folk.get(b.realmId)!.payload(b as Folk)) : b.kind === 'guard' ? ((b as Guard).bs ? guardPayload(b as Guard) : this.watches.get(b.realmId)!.payload(b as Guard)) : this.playerPayload(b); }
   keeperPayload(k: Keeper) { const v = k.post.kind === 'vendor' ? this.vendorOfKeeper(k) : null; return { kind: 'npc', nid: k.nid, x: r3(k.s.x), y: r3(k.s.y), sect: 0, role: k.post.role, name: k.post.name, counter: k.post.kind, town: k.post.town, ...(v && v.quit ? { quit: true } : {}) }; }   // UOR-4a: a player vendor that quit
   remainsPayload(r: Remains) { return { kind: 'remains', ...(r.fig ? { fig: r.fig } : {}), nid: r.nid, x: r3(r.s.x), y: r3(r.s.y), sect: r.s.sect, name: r.name, mon: r.mon, pile: r.pile, owner: r.owner, ownerName: r.ownerName, left: Math.max(0, Math.round(r.expires - this.now)), full: r.cont.items.length > 0, ...(this.groundOne(r) ? { one: this.groundOne(r) } : {}), ...(r.chest ? { chest: true } : {}), ...(r.carved ? { carved: true } : {}), ...(r.ship ? { ship: shipView(r.ship, this.now) } : {}) }; }   // MP-03-03: never the items; UOR-6: a ship's face
   /* ground items (src/rules.js SF.GROUND): a pile that holds one thing shows everyone in view what it is, [item id, qty] (the old
@@ -960,6 +965,7 @@ export class World {
       if (this.gmEvents.events.size && this.tick % 20 === 13) this.guard('gmevents', () => this.gmEvents.step());
       if (this.populations.size && this.tick % 20 === 17) this.guard('altars', () => this.altars.step());   // SBX-10: the blood altars' rites, once a second
       if (this.rareSpotsOn && this.SF && this.terrain && this.populations.size && this.tick % (20 * 10) === 151) this.guard('rarespots', () => this.rareSpots.step());   // rare spawns, every SF.RARES.SPAWN.every s
+      if (this.wildCampsOn && this.wildCamps.size && this.tick % 20 === 9) for (const w of this.wildCamps.values()) this.guard('wildcamps', () => w.step());   // random camps, once a second
       // 1a'''. escort travellers follow their characters; once a second the journeys are looked at (UOR-1d)
       if (this.escorts.journeys.size) this.guard('escort', () => this.escortStep());
       // 1a'''. taming attempts finish (MP-05-07)
@@ -1278,6 +1284,7 @@ export class World {
     a.wRef = wi;
     if (!a.armed) return;
     if (!a.war) { a.armed = 0; return; }   // no swing from peace (CLAUDE.md, war mode)
+    if (a.mg.prep) return;   // game.js attackTick: no swing or shot while a spell is being prepared (a held spell does not stop one); stays armed
     { const v = this.characterOf(a, a.armed); if (v) return this.pvpSwing(a, v, w); }   // PvP: a character's swing at another (docs/design/PVP_LAW.md)
     { const hg = this.bannerGuardOf(a.realmId, a.armed); if (hg) return this.sideGuardSwing(a, hg, w); }   // BW-07: at a hired guard of the enemy side
     { const ff = this.folkFighter(a.realmId, a.armed); if (ff) return this.folkSwing(a, ff.m, ff.fr, w); }   // MP-04-01c: at Tobin or Hale
@@ -1513,6 +1520,8 @@ export class World {
     /* MP-05-03b (game.js applyBlow): a venomous creature's own blow that wounds poisons by its chance (MON[type].poison =
        [tier, chance]); a bolt never does. The cure's second of immunity holds it off (poisonOn) */
     const vn = c.d.poison; if (!dmg && r.hit && r.dmg > 0 && vn && !a.ghost && this.crng() < vn[1]) this.poisonOn(a, vn[0]);
+    /* game.js applyBlow: a creature whose own blows open wounds (bleed: [total, chance, seconds]); procStepPc ticks it */
+    const bl = c.d.bleed; if (!dmg && r.hit && r.dmg > 0 && bl && !a.ghost && this.crng() < bl[1]) { SF.PROC.addBleed(a, c.nid, bl[0], bl[2] || 6, this.now); this.bleedingPc.add(a); }
     this.learned(a, r.learned); this.wornOut(a, r.worn, r.broke);
     if (r.proc && !a.ghost) this.procOnCharacter(c, a, r);
     /* Riposte (game.js applyBlow, SF-QA-031): the character's weapon answers a parried blow once it has resolved, only from a
@@ -2487,7 +2496,7 @@ export class World {
      realm; the character's item write carries the new row (Gateway.saveItems → houseWrites), so the deed and the house reach the
      database together or not at all. */
   get housingOn() { return !!(this.housingMask && this.houseStore && this.SF && this.terrain); }
-  attachHousing(mask: HousingMask, store: HouseStore) { this.housingMask = mask; this.houseStore = store; }
+  attachHousing(mask: HousingMask, store: HouseStore) { this.housingMask = mask; this.houseStore = store; if (this.wildCampsOn) this.campGroundOf(); }
   private housesLoaded = new Set<string>();
   housesOf(realmId: string) { let m = this.houses.get(realmId); if (!m) this.houses.set(realmId, m = new Map()); return m; }
   private rehouse(realmId: string) { if (this.terrain) applyHouses(this.worldOf(realmId), this.housesOf(realmId).values()); }
@@ -4204,6 +4213,33 @@ export class World {
       bossName: type => { const sp = this.creatureOpts ? this.creatureOpts.data.species[type] : null; return sp ? sp.n : type; },
     };
   }
+  /* ---------- random camps in the wilds (wildcamps.ts) ---------- */
+  wildCampsOf(realmId: string): WildCamps {
+    let w = this.wildCamps.get(realmId);
+    if (!w) { const o = this.creatureOpts!; w = new WildCamps(realmId, this.wildCampHost(realmId), o.sim.stream(o.seed ?? 2026, 'wildcamps:' + realmId), this.wildCampsOn); this.wildCamps.set(realmId, w); }
+    return w;
+  }
+  /* where a camp could stand: looked for once, when the housing mask arrives at boot */
+  private campGroundOf(): CampSite[] {
+    if (!this.campGround) { const rl = this.folkData && this.folkData.roadlife; if (!this.terrain || !this.housingMask || !rl || !this.creatureOpts) return []; this.campGround = campSites(this.terrain.world, this.housingMask, rl, this.creatureOpts.data); }
+    return this.campGround;
+  }
+  private wildCampHost(r: string): WildCampHost {
+    const road = () => this.folk.get(r)?.roadlife;
+    return {
+      now: () => this.now, pop: () => this.populations.get(r) || null, sites: () => this.campGroundOf(),
+      land: (x, y) => { const rl = road(); return rl ? rl.landOf(x, y) : 0; },
+      stand: (x, y) => { const w = this.worldOf(r); return COL.canStand(w, x, y) && !COL.houseAt(w, x, y); },
+      starter: (x, y) => { const g = this.folkData?.roadlife?.grid, c = g ? RL.decode(RL.codeAt(g, ...RL.cellOf(x, y))) : null; return !!c && c.starter; },
+      houseAt: (x, y) => COL.houseAt(this.worldOf(r), x, y),
+      anyone: (x, y, rad) => { const r2 = rad * rad; for (const a of this.actors.values()) if (a.realmId === r && (a.s.x - x) ** 2 + (a.s.y - y) ** 2 <= r2) return true; return false; },
+      watchers: () => { const out: { key: object; x: number; y: number; send(p: object): void }[] = []; for (const v of this.actors.values()) if (v.viewing && v.realmId === r) out.push({ key: v.known, x: v.s.x, y: v.s.y, send: p => this.sink(v, 'combat', p) }); return out; },
+      hears: (x, y, rad) => { let n = false; this.near(r, x, y, rad, b => { if (b.kind === 'player' && !(b as Actor).ghost) n = true; }); return n; },
+      cleared: (x, y, id, name) => this.event(r, x, y, { k: 'camp', ph: 'cleared', camp: id, name }),
+      nextNid: () => this.nextNid++, place: f => this.place(f), unplace: f => this.unplace(f),
+      say: (f, say) => { const m = { nid: f.nid, act: f.act, doing: f.doing, say }; for (const v of this.actors.values()) if (v.viewing && v.realmId === r && v.known.has(f)) this.sink(v, 'folk', m); },
+    };
+  }
   /* ---------- rare spawns (rarespots.ts; rules src/furniture.js SF.RARES.SPOTS) ---------- */
   private rareSpotHost(): RareSpotHost {
     return {
@@ -4760,6 +4796,7 @@ export class World {
     if (!r.hit || r.dmg <= 0) return;
     if (hpAfter <= 0) this.event(pc.realmId, pc.s.x, pc.s.y, { k: 'death', t: pc.nid, by: c.nid, name: pc.d.n });
     this.petHurt(pc, r.dmg, c as unknown as PlayerView);
+    const bl = c.d.bleed; if (bl && !pc.dead && this.crng() < bl[1]) { this.SF.PROC.addBleed(pc, c.nid, bl[0], bl[2] || 6, p.now); this.bleeding.add(pc); }   // game.js applyBlow: the flayers' wound, on a pet too
     if (grow && pc.hp > 0 && !pc.dead) this.petGrow(pc, 'h');   // and one that lands and leaves it standing, toughness
   }
   /* ---------- the PvP law, part 3c: pets and summons against characters, characters against pets (docs/design/PVP_LAW.md) ----------
@@ -9528,10 +9565,10 @@ export class World {
     const T = BN.TRAPS[t.kind], mine = BB.sideOf(id, true), journal = (op: string, d: Record<string, unknown>) => { if (this.ledger) this.ledger.ground(a.realmId, { op, detail: Object.assign({ by: id, side: t.side, kind: t.kind, trap: t.id }, d) }); };
     if (mine === t.side) {
       if (t.by !== id && !BB.isCommander(id)) return 'Only the one who set it, or the commander, may take it up.';
-      BB.dropTrap(t.id); BB.trapsVersion++; journal('banner.trapGone', {}); this.sendBanner(id, BN.LINES.trapGone(T.n)); this.trapsTell(a.realmId, true); this.bannerSave(); return null;
+      BB.dropTrap(t.id); BB.trapsVersion++; journal('banner.trap_gone', {}); this.sendBanner(id, BN.LINES.trapGone(T.n)); this.trapsTell(a.realmId, true); this.bannerSave(); return null;
     }
     const chance = BN.trapRemoveChance(SF.SK.value(a.ch, 'removetrap')); if (chance <= 0) return `Disarming it needs Remove Trap ${BN.CFG.trapRemoveSkill}.`;
-    if (this.crng() < chance) { BB.dropTrap(t.id); BB.trapsVersion++; journal('banner.trapDisarmed', {}); this.sendBanner(id, BN.LINES.trapDisarmed(T.n)); this.trapsTell(a.realmId, true); this.bannerSave(); return null; }
+    if (this.crng() < chance) { BB.dropTrap(t.id); BB.trapsVersion++; journal('banner.trap_disarmed', {}); this.sendBanner(id, BN.LINES.trapDisarmed(T.n)); this.trapsTell(a.realmId, true); this.bannerSave(); return null; }
     this.trapSpring(a.realmId, BB, t, a); return null;
   }
   /* may this character see that trap? its own side always; an enemy within its Detecting Hidden reach */
@@ -9582,7 +9619,7 @@ export class World {
       this.event(realmId, v.s.x, v.s.y, { k: 'hit', t: v.nid, dmg, hp: Math.max(0, Math.ceil(v.hp - dmg)), why: 'trap' });
       this.damagePlayer(v, dmg, from ? shownName(from.mg as Guise, from.info.name) : 'a ' + T.n, from);
     }
-    if (this.ledger) this.ledger.ground(realmId, { op: 'banner.trapSprung', detail: { side: t.side, kind: t.kind, trap: t.id, by: by.characterId, hit: hit.length } });
+    if (this.ledger) this.ledger.ground(realmId, { op: 'banner.trap_sprung', detail: { side: t.side, kind: t.kind, trap: t.id, by: by.characterId, hit: hit.length } });
     this.sideTell(realmId, t.side, BN.LINES.trapSpent(T.n));
     this.trapsTell(realmId, true); this.bannerSave();
   }
@@ -9678,7 +9715,7 @@ export class World {
     const i = hg.e.w.list.indexOf(g); if (i >= 0) hg.e.w.list.splice(i, 1); this.unplace(g); by.armed = 0;
     const n = BB.guardSlain(hg.town);
     if (n === null || n === 0 || !hg.e.w.list.length) { for (const gd of hg.e.w.list) this.unplace(gd); this.bannerGuards.delete(hg.key); } else hg.e.n = n;   // the rest stay as they are (no fresh hit points from a rebuild)
-    if (this.ledger) this.ledger.ground(realmId, { op: 'banner.guardSlain', detail: { town: hg.town, side: hg.side, by: by.characterId, guards: n ?? 0 } });
+    if (this.ledger) this.ledger.ground(realmId, { op: 'banner.guard_slain', detail: { town: hg.town, side: hg.side, by: by.characterId, guards: n ?? 0 } });
     this.sideTell(realmId, hg.side, BN.LINES.guardSlain(BN.TOWN_NAME[hg.town] || hg.town, n ?? 0));
     this.bannerSave();
   }

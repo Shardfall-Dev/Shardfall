@@ -4167,7 +4167,7 @@ const B = { PAGES: 12, PAGE_CHARS: 400, PAGE_LINES: 14, TITLE: 40, AUTHOR: 30 };
 SF.ITEMS.book = { id: 'book', n: 'Book', kg: .5, cat: 'magic', trade: true, icon: 'journal' };   // icon: the strapped book tile (no new art)
 SF.PRICES.book = 35;
 // eslint-disable-next-line no-control-regex
-const BAD = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿]/g;
+const BAD = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿\ud800-\udfff]/gu;
 /* the one text cleaner: control and bidirectional characters out, no more than PAGE_LINES lines, no more than PAGE_CHARS characters,
    lines trimmed, blank lines in a row folded into one; a title is one line (max chars) */
 B.clean = (s, max, lines) => {
@@ -6243,7 +6243,7 @@ NP.COLORS = {
 NP.TAGS = { enemy: '(enemy)', greenhand: '(Greenhand)', criminal: '(criminal)', murderer: '(murderer)', tame: '(tame)', summoned: '(summoned)', hireling: '(hireling)', hidden: '(hidden)', ghost: '(ghost)', guide: '(guide)' };
 
 // eslint-disable-next-line no-control-regex
-const BAD = /[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿]/g;
+const BAD = /[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿\ud800-\udfff]/gu;
 NP.clean = function (s, max) {
   max = max || NP.MAX; let t = String(s == null ? '' : s).replace(BAD, '').replace(/\s+/g, ' ').trim();
   const cps = Array.from(t); if (cps.length > max) t = cps.slice(0, max - 1).join('').trimEnd() + '…';
@@ -7955,7 +7955,7 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   C.SHOW_MIN = 3; C.SHOW_MAX = 8;
 
   // eslint-disable-next-line no-control-regex
-  const BAD = /[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿]/g;
+  const BAD = /[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿\ud800-\udfff]/gu;
   C.clean = (s, max) => {
     max = max || C.MAX_LEN; if (typeof s !== 'string') return '';
     const t = s.replace(BAD, ' ').replace(/\s+/g, ' ').trim(); const cps = Array.from(t);
@@ -9242,8 +9242,8 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   };
   /* the gold a tax adds to a price (negative: the discount); the shop's own price is unchanged */
   B.taxOn = (price, pct) => { const p = Math.max(0, Math.floor(price || 0)); return pct > 0 ? Math.floor(p * pct / 100) : pct < 0 ? -Math.floor(p * -pct / 100) : 0; };
-  /* a proclamation: one line, cleaned (no control or bidirectional characters), cut to proclaimMax */
-  B.cleanLine = t => String(t == null ? '' : t).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, B.CFG.proclaimMax);
+  /* a proclamation: one line, cleaned (no control or bidirectional characters), cut to proclaimMax whole characters */
+  B.cleanLine = t => Array.from(String(t == null ? '' : t).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff\ud800-\udfff]/gu, ' ').replace(/\s+/g, ' ').trim()).slice(0, B.CFG.proclaimMax).join('').trimEnd();
 
   /* ---- BW-08: sworn gear (§9) ----
      A sworn piece carries it.sworn = { side, by (the character it was sworn for), until (epoch ms) } and the side's colour as its dye.
@@ -20306,6 +20306,14 @@ function moveBy(e, dx, dy) { let moved = 0; if (canStand(e, e.x + dx, e.y)) { e.
 /* a long move in short pieces (v0.97): an actor stepped with a long dt (tier B, the creature pace) slides round a fence or wall
    instead of jumping across it; a normal 50 ms step is one piece, exactly moveBy */
 function moveSplit(e, dx, dy) { const l = Math.hypot(dx, dy); if (l <= .3) return moveBy(e, dx, dy); const n = Math.ceil(l / .3); let mv = 0; for (let k = 0; k < n; k++) mv += moveBy(e, dx / n, dy / n); return mv; }
+/* one step straight on, or to the side when blocked; never to and fro on the spot (SF_MOVEMENT.SIDE). Returns the ground covered, the
+   sidestep's too, so a body sliding along a wall is drawn walking */
+function sideStep(e, dx, dy, s, tx, ty) {
+  const J = e._side || (e._side = {}), x0 = e.x, y0 = e.y, ok = SF_MOVEMENT.sideOk(J, x0, y0, tx, ty); let mv = moveSplit(e, dx, dy); const side = ok && mv < s * .3;
+  if (!ok) { if (!SF_MOVEMENT.sideStay(J, s, x0, y0, e.x, e.y)) return mv; e.x = x0; e.y = y0; return 0; }   // held: no way on, so it stands
+  if (side) mv += moveSplit(e, -dy, dx);
+  if (side || J.t !== undefined) SF_MOVEMENT.sideNote(J, GT, side, x0, y0, e.x, e.y, tx, ty); return mv;
+}
 function los(a, b) { const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.ceil(d / .25); for (let i = 1; i < n; i++) { const x = a.x + (b.x - a.x) * i / n, y = a.y + (b.y - a.y) * i / n; if (LOSB[tAt(Math.floor(x), Math.floor(y))]) return false; if (FIELDS.length && fieldBlocksSight(x, y)) return false; for (const f of EFX) if (f.k === 'cloud' && Math.hypot(x - f.x, y - f.y) < f.r && !(Math.hypot(a.x - f.x, a.y - f.y) < f.r && Math.hypot(b.x - f.x, b.y - f.y) < f.r)) return false; }
   return !SF_COLLISION.sightCut(W, SCOL, DOORS_SHUT > 0 ? losShutAt : null, a.x, a.y, b.x, b.y, SMASK); }   // O-01: town walls and shut doors (the server's Population.los asks the same)
 /* the closed doors' leaves on tile k (los), or null */
@@ -20796,8 +20804,8 @@ function aiMon(m, dt) {
   const seeP = () => !(m.pacified > GT) && ecoSeesPlayer(m);   // perception (Living World phase 3): night, sleep and Hiding count; only enemies and territorial creatures
   let anchor, home, hunting, pursuit; const frame = () => { anchor = m.anchor || m.home; home = Math.hypot(m.x - anchor.x, m.y - anchor.y); hunting = m.chaseKind === 'hunt' || !!(m.raid && m.raid.phase === 'strike'); pursuit = (pr.pur || d.leash) * (hunting ? 2 : 1); }; frame();   // a hunt may run further than a territorial chase
   const step = (tx, ty, spd, away) => { if (m.rooted > GT) return; let dx = tx - m.x, dy = ty - m.y; if (away) { dx = -dx; dy = -dy; } const l = Math.hypot(dx, dy); if (l < .05) return; const s = Math.min(l, spd * MOVE_SCALE * (m.slowUntil > GT ? .75 : 1) * dt); let mv = -1;
-    if (!away && m.state !== 'idle') { const [ux, uy] = crowdDir(m, dx / l, dy / l, dt, tx, ty, t, spd * MOVE_SCALE, m.state === 'chase'); if (ux !== dx / l || uy !== dy / l) { const x0 = m.x, y0 = m.y; mv = moveSplit(m, ux * s, uy * s); if (mv < s * SF_MOVEMENT.CROWD.free) { m.x = x0; m.y = y0; mv = -1; } } }   // 2026-12-14: round a packmate or a passer-by in the way, never round its quarry, and on the hunt round its packmates alone (src/living.js crowdDir); not while grazing or wandering about home (ecoSeparate)
-    if (mv < 0) mv = moveSplit(m, dx / l * s, dy / l * s); if (mv < s * .3) moveSplit(m, -dy / l * s, dx / l * s); m.speed = mv / dt; updateFacing(m, dx, dy); };
+    if (!away && m.state !== 'idle' && !(m._side && m._side.held)) { const [ux, uy] = crowdDir(m, dx / l, dy / l, dt, tx, ty, t, spd * MOVE_SCALE, m.state === 'chase'); if (ux !== dx / l || uy !== dy / l) { const x0 = m.x, y0 = m.y; mv = moveSplit(m, ux * s, uy * s); if (mv < s * SF_MOVEMENT.CROWD.free) { m.x = x0; m.y = y0; mv = -1; } } }   // 2026-12-14: round a packmate or a passer-by in the way, never round its quarry, and on the hunt round its packmates alone (src/living.js crowdDir); not while grazing or wandering about home (ecoSeparate)
+    if (mv < 0) mv = sideStep(m, dx / l * s, dy / l * s, s, tx, ty); m.speed = mv / dt; updateFacing(m, dx, dy); };
   if (d.ward && d.wardEvery && !(m.ward > 0) && GT > (m.wardAt || 0) && m.state === 'chase') { m.wardAt = GT + d.wardEvery; m.ward = d.ward; say(m, '*the bell hums: ward*'); }
   if (m.taming > GT && m.target !== P) { m.state = 'idle'; return; }   // a creature being tamed holds still for the attempt (Shardfall: timid wildlife would otherwise bolt)
   if (m.lured) { if (GT > m.lured.until || m.lastHurt > m.lured.t0) m.lured = null; else { m.target = null; m.state = 'idle'; const dl = Math.hypot(m.lured.x - m.x, m.lured.y - m.y); if (dl > 1.6) step(m.lured.x, m.lured.y, d.speed * .7); else if (!m.lured.arrived) m.lured.arrived = m.lured.until = Math.min(m.lured.until, GT + 5); return; } }   // Enticement: drawn to the bard, then lingers
@@ -20931,7 +20939,7 @@ function allyReclaim(a, reach) {
   for (const it of body.cont.items.slice()) { const s = SF.ITEMS[it.id].slot; if (s && (!a.equip[s] || a.equip[s].id === 'garment')) { if (a.equip[s]) a.pack.items.push(a.equip[s]); a.equip[s] = it; } else a.pack.items.push(it); }
   body.cont.items = []; rmEnt(body); if (P.lootOpen === body) { closePanel(); P.lootOpen = null; } say(a, 'Got my gear back.'); return false;
 }
-function allyStep(a, tx, ty, dt) { const dx = tx - a.x, dy = ty - a.y, l = Math.hypot(dx, dy); if (l < .05 || a.rooted > GT) { a.speed = 0; return; } const s = Math.min(l, SF.WALK * MOVE_SCALE * dt * (a.slowUntil > GT ? 1 - SF.TRAP.slow : 1)), mv = moveBy(a, dx / l * s, dy / l * s); if (mv < s * .3) moveBy(a, -dy / l * s, dx / l * s); a.speed = mv / Math.max(dt, 1e-6); if (mv > 0) a.movedAt = GT; updateFacing(a, dx, dy); }
+function allyStep(a, tx, ty, dt) { const dx = tx - a.x, dy = ty - a.y, l = Math.hypot(dx, dy); if (l < .05 || a.rooted > GT) { a.speed = 0; return; } const s = Math.min(l, SF.WALK * MOVE_SCALE * dt * (a.slowUntil > GT ? 1 - SF.TRAP.slow : 1)), mv = sideStep(a, dx / l * s, dy / l * s, s, tx, ty); a.speed = mv / Math.max(dt, 1e-6); if (mv > 0) a.movedAt = GT; updateFacing(a, dx, dy); }
 function allyTick(a, dt) {
   if (a.lunge) { a.lunge += dt / .2; if (a.lunge >= 1) a.lunge = 0; }
   if (a.ghost) { a.speed = 0;
@@ -21378,7 +21386,7 @@ function petWalk(p, gx, gy, spd, dt, skip) {
   const F = p.petNav || (p.petNav = { prog: null, route: false, clearAt: 0, at: 0, failT: 0 });
   if (F.prog && GT - F.prog.t > PET_NAV.window * 3) { F.prog = null; F.route = false; F.failT = 0; p.nav = null; }   // a walk begun afresh (it stood beside its goal, or stayed)
   const straight = () => { const dx = gx - p.x, dy = gy - p.y, l = Math.hypot(dx, dy); if (l < .05) { p.speed = 0; return; } const s = Math.min(l, spd * MOVE_SCALE * dt);
-    let mv = moveSplit(p, dx / l * s, dy / l * s); if (mv < s * .3) mv += moveSplit(p, -dy / l * s, dx / l * s); p.speed = mv / dt; updateFacing(p, dx, dy); };   // the creature's step: sidestep when blocked (aiMon step)
+    const mv = sideStep(p, dx / l * s, dy / l * s, s, gx, gy); p.speed = mv / dt; updateFacing(p, dx, dy); };   // the creature's step: sidestep when blocked (aiMon step)
   if (F.route && GT >= F.clearAt) { F.clearAt = GT + PET_NAV.recheck; if (segFree(p.x, p.y, gx, gy, false) && canStand(p, gx, gy)) { F.route = false; F.failT = 0; F.prog = null; p.nav = null; } }   // round the corner with the goal in the open: straight again
   if (!F.route) {
     const d = Math.hypot(gx - p.x, gy - p.y);
@@ -34347,6 +34355,24 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
     },
     say: p => !onlyKeys(p, ['t']) ? 'unexpected field' : typeof p.t !== 'string' ? 't must be text' : p.t.length > 400 ? 't is too long' : null };
 
+  /* Text is made of whole characters (no half of a two-part character).
+       goodText(v)   every string in v, keys included, at any depth, is whole
+       cleanJson(s)  JSON.stringify's output with any half, and any NUL, taken out: the page sends and the server stores through it, so
+                     text cut in the middle of an emoji loses that emoji and nothing else. (JSON.stringify writes a whole pair as
+                     it is and only a half as an escape.) A NUL in a message is not refused: the cleaners make it a space, as always. */
+  const HALF = /[\ud800-\udfff]/u, HALF_ESC = /\\ud[89a-f][0-9a-f]{2}/i, ODD_ESC = /\\u(?:d[89a-f][0-9a-f]{2}|0000)/i;
+  P.goodText = v => {
+    const todo = [v];
+    while (todo.length) {
+      const x = todo.pop();
+      if (typeof x === 'string') { if (HALF.test(x)) return false; }
+      else if (Array.isArray(x)) for (const y of x) todo.push(y);
+      else if (x && typeof x === 'object') for (const k of Object.keys(x)) { if (HALF.test(k)) return false; todo.push(x[k]); }
+    }
+    return true;
+  };
+  P.cleanJson = s => ODD_ESC.test(s) ? s.replace(/\\(?:u(?:d[89a-f][0-9a-f]{2}|0000)|[^])/gi, e => e.length > 2 ? '' : e) : s;
+
   /* parseClient(text) → { ok: true, msg } or { ok: false, code, message, id? }. Never throws. */
   P.parseClient = text => {
     if (typeof text !== 'string') return { ok: false, code: 'bad_frame', message: 'text frames only' };
@@ -34362,6 +34388,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
     if (!P.CLIENT.includes(m.type)) return { ok: false, code: 'unknown_type', message: 'unknown message type', id };
     const p = has(m, 'p') ? m.p : {};
     if (!isObj(p)) return { ok: false, code: 'bad_payload', message: 'payload must be an object', id };
+    if ((HALF_ESC.test(text) || HALF.test(text)) && !P.goodText(m)) return { ok: false, code: 'bad_payload', message: 'text must be whole characters', id: P.goodText(id) ? id : undefined };
     const why = V[m.type](p); if (why) return { ok: false, code: 'bad_payload', message: why, id };
     return { ok: true, msg: { type: m.type, id, p } };
   };
@@ -34803,6 +34830,32 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
     return L > 1e-6 ? [ox / L, oy / L] : [dx, dy];
   };
 
+  /* the sidestep of a blocked actor (2026-12-23, owner: "why npcs shaking and jumping instead of walking"). Walking straight at a goal
+     with something in the way, an actor steps to its side; where the next straight step slides it back, it went to and fro on the spot
+     many times a second. J is the actor's own record (never saved).
+     sideNote, after a step while not held: measures SIDE.window s of walking from a sidestep on. Ground covered but mostly undone means
+       there is no way on: the actor is held. Following a wall is not to and fro, so the way round a post or a corner stays.
+     sideOk: may it sidestep? Not while held, unless its goal is SIDE.goal m from the one it was held from; SIDE.away m off, it is over.
+     sideStay, held, after the straight step alone: true when it should stand instead (the caller puts it back). It stands until the way
+       is open (SIDE.go of a step) or its packmates have pushed it SIDE.drift m (more than they keep between them, .7, so they settle); then it walks straight till it is stopped again. */
+  M.SIDE = { window: .3, path: .12, net: .4, goal: 1, away: 2, go: .8, stop: .3, drift: .8 };
+  M.sideOk = function (J, x, y, tx, ty) {
+    if (!J.held) return true;
+    if (Math.hypot(x - J.ax, y - J.ay) > M.SIDE.away) { J.held = false; J.t = undefined; return true; }
+    return Math.hypot(tx - J.tx, ty - J.ty) > M.SIDE.goal;   // another goal (a step toward home between two chases): free for that one, the record stays
+  };
+  M.sideNote = function (J, now, side, x0, y0, x, y, tx, ty) {
+    if (J.t === undefined || now - J.t > M.SIDE.window * 2) { if (!side) return; J.t = now; J.x = x0; J.y = y0; J.path = 0; }   // a window opens with a sidestep
+    J.path += Math.hypot(x - x0, y - y0); if (now - J.t < M.SIDE.window) return;
+    if (J.path > M.SIDE.path && Math.hypot(x - J.x, y - J.y) < J.path * M.SIDE.net) { J.held = J.still = true; J.x = J.ax = x; J.y = J.ay = y; J.tx = tx; J.ty = ty; }
+    J.t = undefined;
+  };
+  M.sideStay = function (J, s, x0, y0, x, y) {
+    const d = Math.hypot(x - x0, y - y0);
+    if (J.still && d < s * M.SIDE.go && Math.hypot(x0 - J.x, y0 - J.y) <= M.SIDE.drift) return true;
+    J.still = d < s * M.SIDE.stop; if (J.still) { J.x = x0; J.y = y0; } return J.still;
+  };
+
   /* ctxFor(SF, ch) — the movement context for a character from the shared rules (src/rules.js, src/equipment.js) */
   /* UOR-5c: a rider (ch.mount set: offline the saved horse row, on the server the horse's kind) walks at SK.RIDE.walk and gallops at
      SK.RIDE.sprint × a foot run, for SK.RIDE.drain of the stamina; the one world constant MOVE_SCALE still applies in step */
@@ -34815,7 +34868,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.328","protocol":8,"rules":"eebe055dd4ad9d84b2e37677679270635e6e5d77a4b3a628c8c58e8a94e1eb1b"};
+const SF_RELEASE = {"build":"0.328","protocol":8,"rules":"d50d86d9b2c7a716df1b04eab01606dfe397c86b2ea2f6020c9831a7a6d74fa4"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -34998,7 +35051,7 @@ if (typeof window !== 'undefined') {
 }
 /* overhead chat (v0.59): when the game is connected to the realm, a spoken line goes to the server, which cleans it, rate limits it and
    sends it back to everyone in range, you included (game.js chatHear shows it). Not connected: false, and game.js shows it locally. */
-if (typeof CHAT !== 'undefined') CHAT.net = t => { if (!ONP) return false; if (typeof ONW !== 'undefined' && ONW) return owSend('say', { t }); const L = ON.lobby; if (!L || !L.ws || L.ws.readyState !== 1 || !L.character) return false; L.ws.send(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type: 'say', p: { t } })); return true; };
+if (typeof CHAT !== 'undefined') CHAT.net = t => { if (!ONP) return false; if (typeof ONW !== 'undefined' && ONW) return owSend('say', { t }); const L = ON.lobby; if (!L || !L.ws || L.ws.readyState !== 1 || !L.character) return false; L.ws.send(ONP.cleanJson(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type: 'say', p: { t } }))); return true; };
 function onRetry() { const L = ON.lobby; if (!L || L.stop) return; L.tries++; L.status = 'reconnecting'; onLobbyPaint(); clearTimeout(L.timer); L.timer = setTimeout(onConnect, Math.min(15000, 500 * 2 ** Math.min(5, L.tries)) + Math.random() * 300); }
 function onLobbyClose(quiet) { const L = ON.lobby; if (!L) return; L.stop = true; clearTimeout(L.timer); clearInterval(L.pingT); try { if (L.ws) L.ws.close(1000, 'leave'); } catch (e) { } ON.lobby = null; if (!quiet) onLoadRoster(); }
 
@@ -35976,7 +36029,7 @@ function onTreasureSpawners() {
    bit 2 no spawning (ecology.js ecoSpot: blocking tiles, water, bridges, stairs, shallows, camp zones). */
 function onPopulationSource() {
   ecoSpecies(); ecoSpawnKeys();
-  const SPEC_MON = ['n', 'size', 'hp', 'speed', 'aggro', 'leash', 'reach', 'atk', 'def', 'dmg', 'tele', 'rec', 'armor', 'ar', 'str', 'dex', 'diff', 'ward', 'wardEvery', 'ranged', 'ranged2', 'poison', 'keep', 'aoe', 'loot', 'purse', 'rare', 'kit', 'magic', 'resist', 'int', 'skin', 'hideChance', 'hide'], SPEC_ECO = ['f', 'hours', 'temper', 'hear', 'terr', 'pur', 'flight', 'social', 'grp', 'resp', 'cour', 'nv', 'night', 'flee', 'agg', 'prey', 'sated', 'call', 'sortie'];   // agg … sortie: MP-04-04b
+  const SPEC_MON = ['n', 'size', 'hp', 'speed', 'aggro', 'leash', 'reach', 'atk', 'def', 'dmg', 'tele', 'rec', 'armor', 'ar', 'str', 'dex', 'diff', 'ward', 'wardEvery', 'ranged', 'ranged2', 'poison', 'bleed', 'keep', 'aoe', 'loot', 'purse', 'rare', 'kit', 'magic', 'resist', 'int', 'skin', 'hideChance', 'hide'], SPEC_ECO = ['f', 'hours', 'temper', 'hear', 'terr', 'pur', 'flight', 'social', 'grp', 'resp', 'cour', 'nv', 'night', 'flee', 'agg', 'prey', 'sated', 'call', 'sortie'];   // agg … sortie: MP-04-04b
   const spawners = [], types = new Set();
   for (const s of SPAWNS) {
     if (s.quest || !MON[s.type] || ((s.starterMoved || s.ringMoved || s.bandMoved) && !s.max && !s.nightMax)) continue;   // a post the starter grounds or the spread pass emptied (src/wilds.js) spawns nothing
@@ -36089,6 +36142,7 @@ function owEnter(L, w) {
   P.cx = { survey: {}, pins: [], track: null, mark: false, doors: {} }; owQuestState(ch.quests || {}); P.batch = null; owDoors(world, w.doors); owTiles(world, w.tiles); owFixtures(w.fixtures); owGates(w.gates); owFields(world, w.fields); if (Array.isArray(ch.hotbar)) P.hotbar = ch.hotbar.slice(0, ONP.HOTBAR_SLOTS || 12).map(owSlotNorm); hotbarFill(P);   // MP-05-03b: the server's hotbar, all twelve (controls stage 1: the page kept only nine, and the next sync cut the server's tail)
   WS = SIM.create({ clock: () => GT, onError: e => console.error(e) }); simAdopt(P);
   if (typeof hwServer === 'function') hwServer(w.hearthwake || null);   // Hearthwake: the realm's mode (the server decides; src/hearthwake.js)
+  wildCampReset();   // random camps (src/wildcamps.js)
   owGmDecor(w.gmdecor || null);   // SBX-8: a Game Master event's props in this realm
   if (w.clock && Number.isFinite(w.clock.hour)) { WS.clock.setDayMinutes(GT, w.clock.dayMinutes || SIM.CLOCK.dayMinutes); WS.clock.setHour(GT, w.clock.hour); }   // the server's time of day (Server Creatures v1)
   if (w.weather && typeof wxSync === 'function') wxSync(w.weather.now);   // UOR-9a: the realm's weather follows the server's wall clock (src/weather.js)
@@ -36148,7 +36202,7 @@ function owResync(w) {   // a resync on the same connection (SF-QA-022): the ser
 /* every message sent is also a probe (MP-03-04): the server answers anything within a second (its state keepalive), so a socket
    that hears nothing ON_DEAD_MS after a step or a command is dead, found without waiting for the next 5 s ping (which put the
    time to notice anywhere between 6 and 12 s) */
-function owSend(type, p) { const L = ONW && ONW.L; if (L && L.ws && L.ws.readyState === 1) { L.ws.send(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type, p })); if (!L.probeAt || L.heardAt >= L.probeAt) L.probeAt = performance.now(); return true; } return false; }
+function owSend(type, p) { const L = ONW && ONW.L; if (L && L.ws && L.ws.readyState === 1) { L.ws.send(ONP.cleanJson(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type, p }))); if (!L.probeAt || L.heardAt >= L.probeAt) L.probeAt = performance.now(); return true; } return false; }
 /* one 50 ms step of the online world (called by the game's fixed-step loop instead of the offline update) */
 function onlineStep(dt) {
   GT += dt;
@@ -36219,20 +36273,34 @@ function owInterp(e, rt) {
   e.x = a[1] + (c[1] - a[1]) * k; e.y = a[2] + (c[2] - a[2]) * k; e.sect = c[3]; e.speed = rt - b[b.length - 1][0] > 150 ? 0 : c[4];
   if (SHIPV.list.length) { const l = b[b.length - 1]; if (shipOnDeck(l[1], l[2])) { e.x = l[1]; e.y = l[2]; e.sect = l[3]; } }   // UOR-6: on a deck, with her (not drawn in the past while she is not)
 }
+/* tick cost at 200 players (2026-12-19, server SEND_PACE): a busy server may write two ticks' states in one go, so a move is placed by
+   the server tick it was made in, not by when it arrived. The clock offset is the quickest arrival seen (arrival less tick × 50 ms):
+   it drops at once to a quicker one and creeps up slowly (a drifting clock, a slower route), and a stamp is never later than the
+   arrival itself. With every state on time this is the arrival time, as before. */
+const OW_TICK_MS = (ONP && ONP.TICK_MS) || 50;
+function owStamp(W, tick, now) {
+  if (typeof tick !== 'number') return now;
+  const d = now - tick * OW_TICK_MS;
+  if (W.tOff === undefined || d < W.tOff || d - W.tOff > 1000) W.tOff = d; else W.tOff += (d - W.tOff) * .01;
+  return Math.min(now, tick * OW_TICK_MS + W.tOff);
+}
+/* a move row [nid, x, y, sect, speed] into a body's buffer at stamp t, never before the buffer's last sample (one that came in with
+   an enter, stamped on arrival) */
+function owPush(e, t, mv) { const b = e.buf, l = b[b.length - 1]; b.push([l && l[0] > t ? l[0] : t, mv[1], mv[2], mv[3], mv[4]]); }
 function owMessage(m) {
   const W = ONW, p = m.p, now = performance.now();
   if (m.type === 'state') {
-    const y = p.you; W.acked = y.ack;
+    const y = p.you; W.acked = y.ack; const at = owStamp(W, p.tick, now);
     W.pending = W.pending.filter(i => i.s > y.ack);
     const ps = { x: y.x, y: y.y, stam: y.stam, sect: y.sect, t: y.t, lastDrain: y.ld, sc: y.sc || 0, sl: y.sl || 0 };   // sl: a Hamstring's end on the movement clock (the PvP law, part 3b)
     if (y.hp !== undefined) shipOnSelf(y.sh);   // UOR-6: aboard (the ship's nid) or ashore; the moves below put her where the server has her
-    for (const mv of p.moves) { const e = W.remotes.get(mv[0]); if (e && e.kind === 'ship') { e.buf.push([now, mv[1], mv[2], mv[3], mv[4]]); shipOnSync(e); } }
+    for (const mv of p.moves) { const e = W.remotes.get(mv[0]); if (e && e.kind === 'ship') { owPush(e, at, mv); shipOnSync(e); } }
     const ww = shipWalkWorld(W.world);
     for (const i of W.pending) SF_MOVEMENT.step(ww, ps, { x: i.x, y: i.y, want: i.w, sprint: i.r }, W.ctx, SF_COLLISION);
     const err = Math.hypot(ps.x - W.ps.x, ps.y - W.ps.y); if (err > 1e-6) { W.corrections++; W.lastErr = err; }
     W.ps = ps; P.x = ps.x; P.y = ps.y; P.stam = ps.stam;
     if (y.hp !== undefined) owVitals(y);
-    for (const mv of p.moves) { const e = W.remotes.get(mv[0]); if (e) e.buf.push([now, mv[1], mv[2], mv[3], mv[4]]); }
+    for (const mv of p.moves) { const e = W.remotes.get(mv[0]); if (e) owPush(e, at, mv); }
   } else if (m.type === 'actor.enter') {
     if (W.remotes.has(p.nid)) return;
     if (p.kind === 'remains') { owRemainsEnter(p, now); return; }
@@ -36411,6 +36479,7 @@ function owCombat(p) {
   if (p.k === 'raid') { if (p.ph === 'strike' && P && Math.hypot(p.x - P.x, p.y - P.y) < 40) log('Bandits burst from cover on the cart road and fall on Tobin!', '#ff8a6a'); return; }   // MP-04-01c (ambStrike)   // MP-04-03: a guard's challenge, a townsperson's cry for the guards
   if (p.k === 'field' || p.k === 'unfield' || p.k === 'gateshut' || p.k === 'fieldhit') { owFieldEvent(p, a, t, me); return; }   // MP-05-06b: the walls and Dispel Field
   if (p.k === 'node') { owNode(p.x, p.y, p.empty ? { n: 0 } : null); return; }
+  if (p.k === 'wildcamp') { wildCampEvent(p); return; }   // random camps: what stands near (src/wildcamps.js)
   if (p.k === 'camp') { if (p.ph === 'cleared') log((p.name || 'The camp') + ' falls silent. Nothing will stir here for a good while.', '#ffe08a'); return; }   // MP-04-04a (ecology.js ecoCampCleared)
   if (p.k === 'carved') { const e = ONW.remotes.get(p.t); if (e) e.skinned = true; if (P.sel === e || P.lootOpen === e) refreshHud(); return; }   // MP-05-04b: someone carved those remains
   if (p.k === 'campfire') { if (p.on) try { sndAt('world.hearth', { x: p.x + .5, y: p.y + .5 }, { gain: .6 }); } catch (e) { } return; }   // MP-05-05b: the fire-pit tile itself comes as tiles
@@ -38435,6 +38504,35 @@ document.addEventListener('click', e => {
 const ONLINE = { only: () => ON_ONLY, probeMode: onProbeMode, worldSource: onWorldSource, fixtures: { list: owFxList, set: owFixtures, msg: owFixtureMsg, seen: owFixtureSeen }, tap: owTap, useDoor: owUseDoor, interact: owInteract, gather: owGather, craft: owCraft, craftAct: owCraftAct, arm: owToggleArm, itemAct: owItemAct, openRemains: owOpenRemains, touchRemains: owTouchRemains, openCounter: owOpenCounter, counterAct: owCounterAct, open: onOpen, html: onHtml, click: onClick, submit: onSubmit, bootFromUrl: onBootFromUrl, create: onCreateFromWizard, leaveWizard: onLeaveWizard, paintLobby: onLobbyPaint, drawPortraits: onDrawPortraits,
   realm: id => { ON.realm = id; onLoadRoster(); }, get state() { return ON; }, get world() { return ONW; }, get player() { return ONW ? P : null; } };
 window.__ONLINE = ONLINE;   // test hook (the browser flow suite); not a security boundary — the server checks everything
+/* ---------- random camps in the wilds, online (server/src/world/wildcamps.ts, docs/design/RANDOM_CAMPS.md) ----------
+   The server tells a character near a camp what stands there: { k: 'wildcamp', id, ph: 'stands' | 'cold' | 'gone', p: [[sprite, x, y], …] }.
+   The props are pictures only (no collider: the server's collision never knew them). They come from the camp kit (cp_*) and the town
+   kit (td_*, bones_*); while a camp sprite is not in this build the nearest older prop stands in for it, and one without any is left out. */
+const WCAMP = { by: new Map(),
+  old: { cp_tent_x: ['lm', 'tent'], cp_tent_y: ['lm', 'tent'], cp_leanto_x: ['lm', 'tent'], cp_leanto_y: ['lm', 'tent'], cp_tent_hide: ['lm', 'tent', 'orc'], cp_hut_reed: ['lm', 'hut'],
+    cp_fire: ['lm', 'campfire'], cp_totem: ['lm', 'totem'], cp_lookout: ['kit', 'td_torch_post'], cp_dryrack: ['kit', 'td_hide_rack'], cp_logseat: ['kit', 'bench_oak'], cp_crate_broken: ['kit', 'td_rubbish'] } };
+function wildCampPiece(id, x, y) {
+  if (ENV_SPR[id]) return place(id, x, y);
+  const o = Object.prototype.hasOwnProperty.call(WCAMP.old, id) ? WCAMP.old[id] : null; if (!o) return null;
+  if (o[0] === 'kit') return ENV_SPR[o[1]] ? place(o[1], x, y) : null;
+  if (!FLMD[o[1]]) return null; const p = place('__lm', x, y); p.draw = FLMD[o[1]]; p.lm = o[1]; if (o[2]) p.tint = o[2]; return p;
+}
+function wildCampGone(id) {
+  const c = WCAMP.by.get(id); if (!c) return; WCAMP.by.delete(id);
+  for (const [k, p] of c.pieces) { const a = PIECES.get(k); if (!a) continue; const i = a.indexOf(p); if (i >= 0) a.splice(i, 1); if (!a.length) PIECES.delete(k); }
+  if (c.light) { const i = LIGHTS.indexOf(c.light); if (i >= 0) LIGHTS.splice(i, 1); }
+}
+function wildCampReset() { for (const id of [...WCAMP.by.keys()]) wildCampGone(id); }   // a new session: the server tells again what is near
+function wildCampEvent(p) {
+  if (typeof p.id !== 'string') return; wildCampGone(p.id);
+  if ((p.ph !== 'stands' && p.ph !== 'cold') || !Array.isArray(p.p)) return;
+  const c = { pieces: [], light: null }; WCAMP.by.set(p.id, c);
+  for (const r of p.p.slice(0, 24)) {
+    if (!Array.isArray(r) || typeof r[0] !== 'string' || !/^(cp|td|bones)_[a-z0-9_]+$/.test(r[0]) || !Number.isFinite(r[1]) || !Number.isFinite(r[2]) || r[1] < 0 || r[2] < 0 || r[1] >= W || r[2] >= H) continue;
+    const q = wildCampPiece(r[0], r[1], r[2]); if (!q) continue; c.pieces.push([Math.floor(r[2]) * W + Math.floor(r[1]), q]);
+    if (r[0] === 'cp_fire') LIGHTS.push(c.light = { x: r[1], y: r[2], r: 6, kind: 'fire' });
+  }
+}
 /* ---------- weather (UOR-9a, docs/design/WEATHER_AND_DEEP_SEA.md) ----------
    The sky over you: rain, storms with lightning and thunder, fog, and now and then snow in the cold north. Which weather is where and
    when is shared/weather.js (SF_WEATHER), from the real clock and the place, so every page online shows the same sky (the server's

@@ -156,6 +156,32 @@
     return L > 1e-6 ? [ox / L, oy / L] : [dx, dy];
   };
 
+  /* the sidestep of a blocked actor (2026-12-23, owner: "why npcs shaking and jumping instead of walking"). Walking straight at a goal
+     with something in the way, an actor steps to its side; where the next straight step slides it back, it went to and fro on the spot
+     many times a second. J is the actor's own record (never saved).
+     sideNote, after a step while not held: measures SIDE.window s of walking from a sidestep on. Ground covered but mostly undone means
+       there is no way on: the actor is held. Following a wall is not to and fro, so the way round a post or a corner stays.
+     sideOk: may it sidestep? Not while held, unless its goal is SIDE.goal m from the one it was held from; SIDE.away m off, it is over.
+     sideStay, held, after the straight step alone: true when it should stand instead (the caller puts it back). It stands until the way
+       is open (SIDE.go of a step) or its packmates have pushed it SIDE.drift m (more than they keep between them, .7, so they settle); then it walks straight till it is stopped again. */
+  M.SIDE = { window: .3, path: .12, net: .4, goal: 1, away: 2, go: .8, stop: .3, drift: .8 };
+  M.sideOk = function (J, x, y, tx, ty) {
+    if (!J.held) return true;
+    if (Math.hypot(x - J.ax, y - J.ay) > M.SIDE.away) { J.held = false; J.t = undefined; return true; }
+    return Math.hypot(tx - J.tx, ty - J.ty) > M.SIDE.goal;   // another goal (a step toward home between two chases): free for that one, the record stays
+  };
+  M.sideNote = function (J, now, side, x0, y0, x, y, tx, ty) {
+    if (J.t === undefined || now - J.t > M.SIDE.window * 2) { if (!side) return; J.t = now; J.x = x0; J.y = y0; J.path = 0; }   // a window opens with a sidestep
+    J.path += Math.hypot(x - x0, y - y0); if (now - J.t < M.SIDE.window) return;
+    if (J.path > M.SIDE.path && Math.hypot(x - J.x, y - J.y) < J.path * M.SIDE.net) { J.held = J.still = true; J.x = J.ax = x; J.y = J.ay = y; J.tx = tx; J.ty = ty; }
+    J.t = undefined;
+  };
+  M.sideStay = function (J, s, x0, y0, x, y) {
+    const d = Math.hypot(x - x0, y - y0);
+    if (J.still && d < s * M.SIDE.go && Math.hypot(x0 - J.x, y0 - J.y) <= M.SIDE.drift) return true;
+    J.still = d < s * M.SIDE.stop; if (J.still) { J.x = x0; J.y = y0; } return J.still;
+  };
+
   /* ctxFor(SF, ch) — the movement context for a character from the shared rules (src/rules.js, src/equipment.js) */
   /* UOR-5c: a rider (ch.mount set: offline the saved horse row, on the server the horse's kind) walks at SK.RIDE.walk and gallops at
      SK.RIDE.sprint × a foot run, for SK.RIDE.drain of the stamina; the one world constant MOVE_SCALE still applies in step */
