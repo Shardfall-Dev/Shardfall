@@ -12,7 +12,7 @@ One connected story in six chapters, through Abeerdoom, Moonglen, Mynoc, Vespar 
 - **The choice:** the last chapter is one of three, in Wyrmhold: The Crown's Leaf (Aldous Penwright: a fight), Read at the Charter Hall (Tollin: a rescue), A Candle for a Clerk (Sister Ilse: no fighting, hiding and bandages). Taking one shuts the other two for that character for good, and each ends differently.
 - **Quest rule:** a quest may name others that shut it (`not`); the giver then shows "You gave your word elsewhere" in place of Accept, and the server refuses it the same way.
 - Dungeon steps count that dungeon's own creatures, the boss for more. Rewards are 40 to 50 gold a chapter and 20 to 60 for the ending, once per character. No new items, creatures or art, and no price changed.
-- Tests: `tests/server/unit/quests.test.ts`, `tests/abeerdoom-smoke/run.py` block 10j.
+- Tests: `tests/server/winter-ledger.test.ts` (the whole story online, all three endings, through a dropped line, a restart and a crash), `tests/server/unit/quests.test.ts`, `tests/abeerdoom-smoke/run.py` block 10j.
 
 ## vNEXT — Road quests: Brackenwold, Moonglen, Vespar and the six dungeons
 
