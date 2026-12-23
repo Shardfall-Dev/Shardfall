@@ -73,6 +73,7 @@ import type { Ignored } from './ignore';   // MP-08a
 import HS = require('../../../shared/housing');   // MP-08h-02, player housing
 import { HOUSING, applyHouses, footDistance, houseFromRow, houseAtPoint, listRef, newHouseKeyId, thingFromRow, type House, type HouseStore, type HousingMask, type HouseThing, type HouseItemWrite } from './housing';
 import { ignores as ignoresOf } from './ignore';   // MP-08b: an ignored player's party invitation is dropped silently
+import { Rescue, RESCUE, type Hurt, type RescueHost } from './rescue';   // ROAD_RESCUE: the passers-by can be hurt and helped
 import { Escorts, escortPayload, type Journey } from './escort';   // UOR-1d: escort travellers
 import { GmEvents, type GmEvent, type GmEventsHost } from './gmevents';   // SBX-8: Game Master live events
 import { Altars, type AltarHost } from './altars';   // SBX-10: blood altars
@@ -5696,7 +5697,9 @@ export class World {
     const keep = { hp: a.hp, mana: a.mana, stam: a.s.stam, u: structuredClone(u), flasks: this.flasks.length };   // MP-01-04: the command undo restores the items; this, the rest
     if (at && !(kind === 'potion' && SF.CONSUMABLES[it.id] && SF.CONSUMABLES[it.id].blast)) { if (!had) this.uses.delete(a.characterId); return 'Only a flask is thrown.'; }
     try {
-      if (kind === 'bandage') {
+      if (kind === 'bandage' && on !== undefined && this.rescueOf(a.realmId)?.patient(on)) {   // ROAD_RESCUE: a hurt passer-by
+        const no = this.tendRoad(a, it, u, this.rescueOf(a.realmId)!.patient(on)!); if (no) { if (!had) this.uses.delete(a.characterId); return no; }
+      } else if (kind === 'bandage') {
         let t: Actor = a;
         if (on !== undefined && on !== a.nid) { const o = this.byNid.get(on); if (!o || o.kind !== 'player' || o.realmId !== a.realmId || !o.ch || o.hidden) return 'Bandages treat you or another character. Choose one first.'; t = o; }
         const self = t === a, d = self ? 0 : Math.max(0, Math.hypot(t.s.x - a.s.x, t.s.y - a.s.y) - USE.reachLag);
@@ -5808,12 +5811,38 @@ export class World {
     if (u.band && now >= u.band.t1) this.finishBandage(a, u);
     if (idle(u, now)) this.uses.delete(a.characterId);
   }
+  /* ROAD_RESCUE (rescue.ts): the same treatment for a hurt passer-by: the bandage, its time, the slips, the chance, what it heals and
+     what it teaches are the ones for another character */
+  private roadState(h: Hurt) { return { ghost: false, poisoned: false, hp: Math.ceil(h.fr.hp), max: h.fr.max, isPlayer: false }; }
+  private roadReach(a: Actor, h: Hurt) { const p = this.populations.get(a.realmId); return !p || p.los(a.s.x, a.s.y, h.f.s.x, h.f.s.y); }
+  private tendRoad(a: Actor, it: any, u: UseState, h: Hurt): string | null {
+    const SF = this.SF, d = Math.max(0, Math.hypot(h.f.s.x - a.s.x, h.f.s.y - a.s.y) - USE.reachLag), who = Rescue.nameOf(h.f);
+    const c = SF.firstAidCheck(this.roadState(h), { self: false, dist: d, bandages: SF.count(a.ch.pack, 'bandage'), busy: !!(u.band && u.band.healer === a.nid) });
+    if (!c.ok) return c.reason; if (!this.roadReach(a, h)) return 'You cannot reach your patient from here.';
+    this.useUp(a, it);
+    u.band = { id: (u.band ? u.band.id : 0) + 1, healer: a.nid, on: h.f.nid, self: false, kind: c.kind, t0: this.now, t1: this.now + c.time, slips: 0 }; u.hp = a.hp;
+    this.sink(a, 'combat', { k: 'use', id: 'bandage', ph: 'begin', kind: c.kind, dur: c.time, t: h.f.nid, msg: `You begin applying a bandage to ${who} (${c.time} s).` });
+    return null;
+  }
+  private finishRoad(a: Actor, b: NonNullable<UseState['band']>, h: Hurt, tell: (msg: string, x?: object) => void) {
+    const SF = this.SF, K = SF.SK, ch = a.ch, who = Rescue.nameOf(h.f), t = h.f.nid;
+    if (Math.hypot(h.f.s.x - a.s.x, h.f.s.y - a.s.y) > SF.FIRST_AID.range + USE.reachLag || !this.roadReach(a, h)) return tell(`${who} moved out of reach; the bandage is wasted.`);
+    if (h.fr.hp >= h.fr.max) return tell(`${who} no longer needs treatment.`);   // somebody else was quicker
+    this.questHappened(a, { type: 'bandage', kind: b.kind });
+    const r = SF.firstAidResolve({ kind: 'heal', heal: K.value(ch, 'healing'), ana: K.value(ch, 'anatomy'), slips: b.slips, missing: h.fr.max - h.fr.hp }, this.crng);
+    const learned: Learned[] = [], ctx = { rng: this.crng, now: this.now, target: 'f' + t, locks: ch.statLocks };
+    if (r.chance > 0) { for (const k of ['healing', 'anatomy']) { const bf = { str: ch.str, dex: ch.dex, int: ch.int }; note(SF, ch, bf, k, K.check(ch, k, USE.learnWindow[0], USE.learnWindow[1], ctx).learn, learned); } this.learned(a, learned); }
+    const sl = slipNote(b.slips); if (!r.success) return tell(`You fail to stop the bleeding${sl}.`, { t });
+    const amt = this.rescueOf(a.realmId)!.heal(h, r.amount, shownName(a.mg as Guise, a.info.name));
+    this.event(h.f.realmId, h.f.s.x, h.f.s.y, { k: 'heal', a: a.nid, t, amt, hp: Math.ceil(h.fr.hp) });
+    return tell(`You heal ${who} for ${amt} HP${sl}.`, { t, amt });
+  }
   /* game.js finishFirstAid: the patient is checked again, then the treatment is resolved and teaches */
   private finishBandage(a: Actor, u: UseState) {
     const SF = this.SF, b = u.band!; u.band = null;
     const o = b.self ? a : this.byNid.get(b.on), t = o && o.kind === 'player' && o.ch && o.realmId === a.realmId ? o : null;
     const tell = (msg: string, x: object = {}) => this.sink(a, 'combat', Object.assign({ k: 'use', id: 'bandage', ph: 'done', kind: b.kind, msg }, x));
-    if (!t) return tell('Your patient is gone; the bandage is wasted.');
+    if (!t) { const h = b.self ? null : this.rescueOf(a.realmId)?.patient(b.on); return h ? this.finishRoad(a, b, h, tell) : tell('Your patient is gone; the bandage is wasted.'); }
     const who = b.self ? 'yourself' : t.info.name, Who = capFirst(who);
     if (!b.self && this.ghAid(a, t)) return tell(GH.LINES.aid);   // the patient turned grey or red while being tended: the bandage is wasted
     if (!b.self && (Math.hypot(t.s.x - a.s.x, t.s.y - a.s.y) > SF.FIRST_AID.range + USE.reachLag || !this.sightOf(a, t))) return tell(`${Who} moved out of reach; the ${FA_WORD[b.kind]} is wasted.`);
@@ -7537,16 +7566,38 @@ export class World {
   readonly raids = new Map<string, Raids>();
   aftermathOn = false;   // ROAD_AFTERMATH (aftermath.ts): set before the realms open
   readonly aftermaths = new Map<string, Aftermath>();
+  rescueOn = false;   // ROAD_RESCUE (rescue.ts): set before the realms open
+  private rescueOf(realmId: string): Rescue | null { const rl = this.rescueOn ? this.folk.get(realmId)?.roadlife : null; return rl ? rl.rescue : null; }
+  private rescueHost(): RescueHost {
+    return {
+      now: () => this.now, threaten: h => this.roadThreat(h),
+      tell: (f, hp, say) => { const m: Record<string, unknown> = { nid: f.nid, act: f.act, doing: f.doing, hp: Math.ceil(hp) }; if (say) m.say = say; for (const v of this.actors.values()) if (v.viewing && v.realmId === f.realmId && v.known.has(f)) this.sink(v, 'folk', m); },
+      foe: (realmId, nid) => { const c = this.populations.get(realmId)?.byNid.get(nid); return c && !c.hidden ? { x: c.s.x, y: c.s.y, dead: c.dead } : null; },
+      hears: (r, x, y, rad) => { let n = false; this.near(r, x, y, rad, b => { if (b.kind === 'player' && !(b as Actor).ghost) n = true; }); return n; } };
+  }
+  /* the creatures about a passer-by: one that sees them, with no character nearer to it, goes for them (as for an escorted traveller, escortStep) */
+  private roadThreat(h: Hurt): boolean {
+    const f = h.f, pop = this.populations.get(f.realmId); if (!pop || pop.prot(f.s.x, f.s.y)) return false; let upon = false;
+    const chars: Actor[] = []; this.near(f.realmId, f.s.x, f.s.y, RESCUE.nerveR * 2, b => { if (b.kind === 'player' && !(b as Actor).ghost && !(b as Actor).hidden) chars.push(b as Actor); });
+    this.near(f.realmId, f.s.x, f.s.y, RESCUE.nerveR, b => {
+      if (b.kind !== 'creature') return; const c = b as Creature; if (c.dead || c.pet || c.summon || c.practice || (c.d.temper !== 'hostile' && c.d.temper !== 'territorial')) return;
+      const d = Math.hypot(c.s.x - f.s.x, c.s.y - f.s.y); if (d > Math.max(2, c.d.aggro || 4)) return;
+      if (c.target !== f.nid && chars.some(a => Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y) <= d)) return;
+      if (pop.los(c.s.x, c.s.y, f.s.x, f.s.y)) { pop.lureFolk(c, f.nid, 3, c.d.f === 'criminals'); if (c.target === f.nid && d < RESCUE.upon) upon = true; }   // brigands rob whom they meet
+    });
+    return upon;
+  }
   private merchantOf(realmId: string): Merchant | null { const t = this.folk.get(realmId); return t ? t.merchant : null; }
   private folkFighter(realmId: string, nid: number): { m: { hurt(fr: Fighter, dmg: number, by: Blow | null): boolean }; fr: Fighter } | null {
     const m = this.merchantOf(realmId), fr = m && m.combatant(nid); if (fr) return { m: m!, fr };
     const A = this.advsOf(realmId), af = A && A.combatant(nid); return af ? { m: A!, fr: af } : null;   // MP-04-04d: an adventurer
   }
-  /* who a creature may go after or strike besides a character: Tobin, Hale, an adventurer (folkFighter), or an escorted traveller (UOR-1d).
+  /* who a creature may go after or strike besides a character: Tobin, Hale, an adventurer (folkFighter), an escorted traveller (UOR-1d), or a passer-by (rescue.ts).
      Characters' swings never read the travellers (folkFighter alone): only creatures can hurt one. */
   private creatureFolk(realmId: string, nid: number): { m: { hurt(fr: Fighter, dmg: number, by: Blow | null): boolean }; fr: Fighter } | null {
     const ff = this.folkFighter(realmId, nid); if (ff) return ff;
-    const j = this.escorts.byNid.get(nid); return j && j.f.realmId === realmId ? { m: { hurt: (fr, dmg, by) => this.escortHurt(j, dmg, by) }, fr: j.fr } : null;
+    const j = this.escorts.byNid.get(nid); if (j) return j.f.realmId === realmId ? { m: { hurt: (fr, dmg, by) => this.escortHurt(j, dmg, by) }, fr: j.fr } : null;
+    const R = this.rescueOf(realmId), h = R && R.target(nid); return h ? { m: { hurt: (_fr, dmg, by) => R!.hurt(h, dmg, by) }, fr: h.fr } : null;   // ROAD_RESCUE: a passer-by
   }
   advsOf(realmId: string): Adventurers | null { const t = this.folk.get(realmId); return t ? t.adventurers : null; }
   /* the NPC's fighting profile: NPC_FIGHT for Tobin and Hale, SIM.ADV_STYLES for an adventurer (advMake) */
@@ -8098,6 +8149,7 @@ export class World {
         prices: () => this.eco!.prices, validItem: (id: string) => !!this.SF.ITEMS[id], rng: this.creatureOpts.sim.stream((this.creatureOpts.seed ?? 2026) + 23, 'merchant:' + realmId), fight: this.merchantFightHost(realmId) } : {}),
       ...(this.SF ? { adv: this.advHost(realmId), road: this.roadHost(realmId) } : {}) }, walk);   // MP-04-04d: the wandering adventurers; Living World part 2: bards, criers, encounters
     if (t.roadlife) t.roadlife.advert = (town, k, now) => HERALD.callFor(this.heraldOf(realmId), town, k, now);   // SBX-7: a paid advert in place of a crier's flavour call
+    if (t.roadlife && this.rescueOn) t.roadlife.rescue = new Rescue(realmId, this.rescueHost());   // ROAD_RESCUE
     this.folk.set(realmId, t); this.stats.townsfolk = [...this.folk.values()].reduce((n, x) => n + x.list.length, 0);
   }
   /* MP-04-02h: the realm's keepers who keep a routine of their own (Brega's forge, the veteran's drill, the fiddler's sets), made

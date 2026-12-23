@@ -517,9 +517,10 @@ export class Population {
   /* would this creature go after a player? (ecology.js ecoEnemy against the adventurers' faction) */
   enemyOfPlayers(d: Species) { return this.enemyOf(d, PLAYER_FACTION); }
   /* UOR-1d: a hostile creature that is idle, returning or stalking turns on an escorted traveller (a townsperson: the 'citizens'): it
-     keeps to them for a few seconds (the next look would otherwise go back to the nearest character). false: it would not, or it is busy. */
-  lureFolk(c: Creature, nid: number, secs: number): boolean {
-    if (c.dead || c.pet || c.summon || c.practice || c.state === 'tele' || c.state === 'rec' || c.state === 'flee' || !this.enemyOf(c.d, 'citizens') || this.calm(c)) return false;
+     keeps to them for a few seconds (the next look would otherwise go back to the nearest character). false: it would not, or it is busy. rob: a robber's own choice, whatever
+     its faction makes of townspeople (rescue.ts: brigands and the people on the road) */
+  lureFolk(c: Creature, nid: number, secs: number, rob = false): boolean {
+    if (c.dead || c.pet || c.summon || c.practice || c.state === 'tele' || c.state === 'rec' || c.state === 'flee' || (!rob && !this.enemyOf(c.d, 'citizens')) || this.calm(c)) return false;
     if (c.state !== 'stalk' || c.target !== nid) { c.state = 'stalk'; c.target = nid; c.why = 'after a traveller on the road'; c.act = 'after a traveller'; }
     c.lure = this.t + secs; return true;
   }

@@ -22,6 +22,7 @@ import RL = require('../../../shared/roadlife');
 import { newFolk, smooth, crowdDir, type Folk, type FolkData, type Spot, type Ground, type NearFn } from './townsfolk';
 import type { SimApi, SimSearch } from '../../../shared/game-rules-adapter';
 import type { Creature } from './creatures';
+import type { Rescue } from './rescue';
 
 export interface RoadTown { n: string; market: Spot; shrine: Spot; crier: Spot | null }
 export interface RoadlifeData { version: string; venues: Record<string, Spot | null>; roads: Record<string, Spot[]>; towns: Record<string, RoadTown>; wild: [string, number, number][]; grid: { w: number; h: number; cell: number; codes: number[] } }
@@ -74,6 +75,7 @@ export class Roadlife {
   readonly enc: Encounter[] = [];
   readonly news: RL.News[] = [];
   advert: ((town: string, k: number, now: number) => string | null) | null = null;   // SBX-7: a paid advert in place of a flavour call (herald.ts callFor), set by the world
+  rescue: Rescue | null = null;   // ROAD_RESCUE (rescue.ts): the passers-by can be hurt and helped, set by the world
   readonly byNid = new Map<number, Folk>();
   private rolled = new Map<string, number>();
   private tick = 0;
@@ -100,7 +102,7 @@ export class Roadlife {
     const f = newFolk(this.host.nextNid(), this.realmId, d); f.act = f.doing = act; f.sent = act + '|' + act;
     this.byNid.set(f.nid, f); this.host.place(f); return f;
   }
-  private drop(f: Folk) { if (!this.byNid.delete(f.nid)) return; this.host.unplace(f); }
+  private drop(f: Folk) { if (!this.byNid.delete(f.nid)) return; if (this.rescue) this.rescue.forget(f); this.host.unplace(f); }
   /* a bard follows the clock: at the venue, or f of the way along the road */
   private bardPos(b: Bard['b'], h: number) {
     const at = RL.bardAt(b, h);
@@ -217,12 +219,15 @@ export class Roadlife {
       this.stats.gone++; return false;
     }
     if (E.kind === 'bandits' && !E.shout && E.members[0].c && dist(E.members[0]) < 12) { E.shout = true; if (this.host.shout) this.host.shout(this.realmId, E.members[0].c, RL.pickOf(RL.BANDIT_LINES, E.seed)); }
-    const w = this.host.world(this.realmId), news = this.news[this.news.length - 1];
+    const w = this.host.world(this.realmId), news = this.news[this.news.length - 1], R = this.rescue;
+    const people = R && E.members[0].f ? E.members.map(m => m.f!) : null; if (R && people && this.tick % 20 === 7) R.think(people);
+    const halt = !!R && !!people && people.some(f => R.down(f) || R.held(f));   // one lies wounded or is set upon: nobody walks on without them
     for (const m of E.members) {
       const f = m.f; if (!f) continue; const d = dist(m), sp = f.speed;
+      if (halt) { f.speed = 0; if (sp) f.changed = true; continue; }
       if (E.kind === 'lost' && !E.walk && d < 6) { E.walk = true; const T = E.town && this.data.towns[E.town]; if (T) E.goal = T.market; }
       const k = Math.floor(now / RL.ENC.every) + m.i * 3;
-      if (d < RL.ENC.hear && k !== m.said && (m.i === 0 || k % 2)) { m.said = k;
+      if (d < RL.ENC.hear && k !== m.said && !(R && R.quiet(f)) && (m.i === 0 || k % 2)) { m.said = k;
         this.say(f, RL.personLine(f.d.role === 'pilgrim' ? 'pilgrim' : f.d.role === 'pedlar' ? 'pedlar' : 'traveller', Math.floor(now / RL.ENC.every), E.seed + m.i, { town: this.townName(E.town || ''), rumour: news ? RL.newsLine(news, this.townName)!.replace(/^Hear ye! /, '') : 'Wolves are thick this year, they say.' })); }
       if (E.walk && E.goal) this.walkTo(m, E.goal[0] + (m.i % 2 ? .9 : -.9) * m.i, E.goal[1] + .7 * m.i, dt, w);
       else f.speed = 0;
