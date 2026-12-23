@@ -192,6 +192,7 @@ function drawNpc3D(g, e, x, y) {
   const [clip, fr] = n3Clip(e, L), job = h3Sheet(L.body, L.job, clip, false) || !L.job0 ? L.job : L.job0;   // the helmed sheet still loading: the plain outfit meanwhile
   const im = h3Sheet(L.body, job, clip, false) || h3Sheet(L.body, job, 'Idle', false); if (!im) return false;
   const useClip = im === h3Sheet(L.body, job, clip, false) ? clip : 'Idle', f = useClip === clip ? fr : 0;
+  const hs = h3HitShift(L.body, useClip, e.sect, f); if (hs) { x += hs[0]; y += hs[1]; }   // a flinch stays on its shadow (game.js H3_HIT)
   const B = h3Box(useClip), C = B.w, H = B.h, dir = e.sect || 0, X = Math.round(x - B.x), Y = Math.round(y - B.y);
   if (e.ghost) g.globalAlpha = .75;
   const F = !N3.wholeOnly && L.outfit !== 'royal' ? n3Figure(e) : null, cell = F && n3FigureFrame(e, F, clip, fr, dir);
