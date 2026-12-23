@@ -4079,8 +4079,8 @@ function optionsPanel() {
   if (typeof ONW !== 'undefined' && ONW) h += '<div class="sec">Help</div>' + row('Game Masters', btn('hpopen', 'Page a Game Master'), 'Stuck, someone harassing you, a bug: page a Game Master, or ask to be helped to the nearest town.');   // MP-08d
   h += '<div class="sec">Sound</div><div class="grid2">' + btn('mute', muted ? 'Sound off' : 'Sound on') + btn('music', SFXA.musicOn ? 'Music on' : 'Music off') + '</div>'
     + `<div class="row"><span class="nm">Ambience</span><input type="range" min="0" max="100" step="5" data-vol="amb" value="${SETTINGS.ambVol === undefined ? 100 : SETTINGS.ambVol}" aria-label="Ambience volume"></div><div class="row"><span class="nm">Music</span><input type="range" min="0" max="100" step="5" data-vol="music" value="${SETTINGS.musicVol === undefined ? 100 : SETTINGS.musicVol}" aria-label="Music volume"></div><p class="note">Ambience is the wind, water, crowds and the world around you; music is the score.</p>`;
-  h += '<div class="sec">Game</div><div class="grid2">' + btn('savenow', 'Save now') + btn('open', 'How to play', { p: 'help' }) + btn('open', 'Event log', { p: 'log' }) + '</div>';
-  h += `<p class="note" style="margin-top:12px">Anniabreen Online web slice · offline M1. ${btn('wipe', 'Delete character', {}, 'on')}</p>`;
+  h += '<div class="sec">Game</div><div class="grid2">' + (typeof ONW !== 'undefined' && ONW ? '' : btn('savenow', 'Save now')) + btn('open', 'How to play', { p: 'help' }) + btn('open', 'Event log', { p: 'log' }) + '</div>';
+  if (!(typeof ONW !== 'undefined' && ONW)) h += `<p class="note" style="margin-top:12px">Anniabreen Online web slice · offline M1. ${btn('wipe', 'Delete character', {}, 'on')}</p>`;
   return ['Options', h];
 }
 let PICK = [];
@@ -4911,7 +4911,7 @@ function rowStatus(r) {
   const p = SF.craftPlan(P, P.pack, r, CUI.mat && r.prim ? CUI.mat : null);
   if (p.sk < p.effMin) return ['needs ' + SF.SKILL[r.skill].n + ' ' + p.effMin, 'na'];
   if (p.missing.length) return ['missing inputs', 'miss'];
-  const stn = craftStation(r); if (!stn.st) return [r.station === 'anvil' ? 'at the anvil' : 'at the ' + r.station, 'miss'];
+  const stn = craftStation(r); if (!stn.st) return [stn.short || 'at the ' + r.station, 'miss'];
   if (!toolState(r, stn.st).ok) return ['need ' + SF.ITEMS[r.tool].n.toLowerCase(), 'miss'];
   return [Math.round(p.chance * 100) + '%', 'ok'];
 }
@@ -5212,6 +5212,9 @@ $('#chatin').addEventListener('blur', () => setTimeout(() => { if (CHAT.open && 
 /* Enter opens chat when the keyboard is on the world: the page, the canvas or a window's own frame (C and B focus their frame), never a
    control inside a window (Enter presses that) nor while a confirming popup (quantity, item menu) is open */
 function chatKeyFree(t) { if (UIPOP.stack.some(q => !/^(pdwin|itip)/.test(q.id))) return false; if (!t || t === document.body || t === document.documentElement || t.id === 'c') return true; return !!(t.matches && t.matches('#panel,#eqwin,.sfwin,.pdwin,#hud') ); }
+/* a mouse click or a tap on a button hands the keys back to the game: the button kept the focus, so Enter (speech) and Space (attack)
+   pressed it again, and what you then typed ran hotkeys. A press from the keyboard or a controller (detail 0) keeps its place. */
+document.addEventListener('click', e => { if (!P || !e.detail || !e.target.closest) return; const b = e.target.closest('button'); if (b && b === document.activeElement) b.blur(); }, true);
 addEventListener('keydown', e => { if (!P || e.target.matches('input,select,textarea') || e.target.isContentEditable) return;
   if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && !SCREEN && chatKeyFree(e.target)) { e.preventDefault(); chatOpen(); return; }   // QA 2026-12-18 UX-06: Enter speaks with ordinary windows open; a focused button or link keeps its Enter
   // v0.90: UO style, windows never take WASD or Shift away; only a focused text field does (handled at the top of this listener)

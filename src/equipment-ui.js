@@ -518,7 +518,7 @@ rowStatus = function (r) {
   const p = SF.craftPlan(P, P.pack, r, matFor(r), secFor(r));
   if (p.sk < p.effMin) return ['needs ' + SF.SKILL[r.skill].n + ' ' + p.effMin, 'na'];
   if (p.missing.length) return ['missing inputs', 'miss'];
-  const stn = craftStation(r); if (!stn.st) return [r.station === 'anvil' ? 'at the anvil' : 'at the ' + r.station, 'miss'];
+  const stn = craftStation(r); if (!stn.st) return [stn.short || 'at the ' + r.station, 'miss'];
   if (!toolState(r, stn.st).ok) return ['need ' + SF.ITEMS[r.tool].n.toLowerCase(), 'miss'];
   return [Math.round(p.chance * 100) + '%', 'ok'];
 };

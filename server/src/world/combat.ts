@@ -73,6 +73,7 @@ export const dmgBonus = (SF: any, it: any) => SF.gearPct(it);   // v2: a share o
 
 export function note(SF: any, ch: any, before: { str: number; dex: number; int: number }, key: string, r: any, out: Learned[]) {
   if (r && r.gained) out.push({ skill: key, value: ch.skills[key].v });
+  if (r && r.lowered) out.push({ skill: r.lowered, value: ch.skills[r.lowered].v });   // at the 700 cap: a skill set to Lower paid for it
   for (const s of ['str', 'dex', 'int'] as const) if (ch[s] !== before[s] && !out.some(l => l.stat === s)) out.push({ skill: key, value: ch.skills[key] ? ch.skills[key].v : 0, stat: s });
 }
 

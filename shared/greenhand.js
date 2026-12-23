@@ -93,7 +93,7 @@
   G.LINES = {
     welcome: 'You are a Greenhand: for your first 5 hours of play creatures leave you be unless you strike first, other players cannot harm you, and you keep your belongings when you die. Say "' + G.RENOUNCE_LINE + '" twice to give it up for good.',
     held: n => 'The ' + n + ' eyes you, but leaves a Greenhand be.',
-    death: 'As a Greenhand you keep your belongings. Your spirit is carried to the nearest healer.',
+    death: 'As a Greenhand you keep your belongings. Your spirit is carried to the nearest shrine.',
     armed: 'Say it once more within 30 seconds to give up your Greenhand status for good.',
     renounced: 'You have revoked your Greenhand status for good. The realm will treat you as any other now.',
     aid: 'A Greenhand may not help criminals or murderers. To do it you must give up your Greenhand status for good: say "' + G.RENOUNCE_LINE + '" twice.',

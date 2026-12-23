@@ -1081,7 +1081,7 @@ export class Gateway implements PageWorld, GuideWorld {
       return;
     }
     if (m.type === 'hotbar') {   // MP-05-03b: the hotbar is kept with the character (saved with its position)
-      const why = this.world.setHotbar(c.characterId, m.p.slots as any, m.p.locks as any);
+      const why = this.world.setHotbar(c.characterId, m.p.slots as any, m.p.locks as any, m.p.skills as any);
       if (why) { this.world.metrics.reject('refused:hotbar'); this.send(c, 'combat', { k: 'refused', what: 'hotbar', reason: why }, m.id, true); }
       return;
     }
