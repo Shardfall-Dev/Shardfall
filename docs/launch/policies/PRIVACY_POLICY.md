@@ -4,7 +4,7 @@ Effective **[OWNER: date]**.
 
 ## Who is responsible
 
-**[OWNER: company's registered name]**, **[OWNER: company's registered address]**, **support@anniabreen.com** ("we") is the
+**[OWNER, before public launch: company's registered name]**, **[OWNER, before public launch: company's registered address]**, **support@anniabreen.com** ("we") is the
 controller of the personal data described here.
 
 ## What we keep

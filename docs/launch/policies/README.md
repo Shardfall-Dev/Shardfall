@@ -19,9 +19,11 @@ any change to what the server stores.
 
 ## Closed beta notice
 
-`site/content/pages/privacy.md` is the short version for the closed beta, to be served at `/privacy.html`. **Merging it publishes
-it** (the Pages workflow), so the pull request stays on hold until the owner says yes and gives the name for
-**[OWNER: company's registered name]**.
+`site/content/pages/privacy.md` is the short version for the closed beta, served at `/privacy.html`. It names "the Anniabreen
+team" and support@anniabreen.com (owner, 2026-12-23).
+
+**To do before the public launch:** put the company's registered name and address on the privacy pages and the terms. No
+registered company is confirmed yet, so no page calls Anniabreen one.
 
 ## Before publishing
 
