@@ -50,6 +50,7 @@ export interface SimOptions {
   stepS?: number;         // world seconds a step (default 10)
   play?: 'simple' | 'full' | 'sandbox';   // 'simple': the 2026-12-07 sim (swordsmen, bandages only, no wear); 'full' (default): the play styles below (gold sinks, 2026-12-12); 'sandbox': full play and the sandbox trades (sandbox.ts, QA #492 Stage 4)
   crafters?: number; traders?: number; collectors?: number; outlaws?: number;   // sandbox play: characters on top of `bots` (defaults in sandbox.ts)
+  busyRespawn?: boolean;  // PL-07-01: creatures come back sooner where many hunt (server/src/world/respawn.ts), as BUSY_RESPAWN=true
   houses?: number;        // full play: the share of characters who buy a house deed once they can (default 0.4)
   leak?: number;          // the audit's own check: this much gold put into the first character's pack at the start, with no journal row
   leakOre?: number;       // sandbox play, the item audit's own check: this much ore put into the first character's pack, with no journal row
@@ -128,7 +129,7 @@ export async function runEconomySim(opts: SimOptions): Promise<SimReport> {
   const T: Terrain = loadTerrain(ROOT), DATA = loadPopulation(ROOT, T), SIM = adapter.loadSim(), ECO: EconomyData = loadEconomy(ROOT, T.hash), R = adapter.load(), SF = R.SF;
   let w: World;
   const wall = () => CLOCK_EPOCH_MS + w.now * 1000;
-  w = new World(T, { creatures: { data: DATA, sim: SIM, clock: worldClock(SIM, wall), seed: o.seed * 7 + 5 }, combat: { SF, seed: o.seed * 7 + 9 }, economy: ECO, townsfolk: loadTownsfolk(ROOT, T.hash),
+  w = new World(T, { creatures: { data: DATA, sim: SIM, clock: worldClock(SIM, wall), seed: o.seed * 7 + 5, busyRespawn: !!o.busyRespawn }, combat: { SF, seed: o.seed * 7 + 9 }, economy: ECO, townsfolk: loadTownsfolk(ROOT, T.hash),
     ...(sbx ? { resources: loadResources(ROOT, T.hash) } : {}) });   // sandbox play crafts at the world's forges, anvils and benches
   const said = new Map<string, any>();   // sandbox play: the last trade window each character was shown (its id and revision)
   w.setSink(sbx ? (a: Actor, t: string, p: any) => { if (t === 'trade') said.set(a.characterId, p); if (t === 'craft' && process.env.SIM_DEBUG_QTY) { const l = said.get('craft:' + a.characterId) || []; l.push(p); said.set('craft:' + a.characterId, l.slice(-6)); } } : () => {});
@@ -370,7 +371,7 @@ export async function runEconomySim(opts: SimOptions): Promise<SimReport> {
   let prey: any[][] = GROUNDS.map(() => []); let preyAt = -1e9;
   const refreshPrey = () => { prey = GROUNDS.map(g => [...pop.creatures].filter((c: any) => g.kinds.includes(c.type) && !c.pet && !c.summon && !c.practice).sort((x: any, y: any) => x.nid - y.nid)); preyAt = w.now; };
   function hunt(b: Bot): boolean {
-    if (w.now - preyAt > 300) refreshPrey();
+    if (w.now - preyAt > 20) refreshPrey();   // PL-07-01: was 300 s, so what came back in between was never found and the shortage read too high
     const list = prey[b.ground]; let c: any = null;
     for (let n = 0; n < 8 && list.length; n++) { const x = list[Math.floor(b.r.next() * list.length)]; if (!x.dead && pop.creatures.has(x)) { c = x; break; } }
     if (!c) { acts.noPrey++; b.busy = w.now + 60; return false; }
@@ -489,7 +490,7 @@ export async function runEconomySim(opts: SimOptions): Promise<SimReport> {
 if (require.main === module) {
   const arg = (k: string, d: number) => { const i = process.argv.indexOf('--' + k); return i > 0 ? Number(process.argv[i + 1]) : d; };
   const out = (() => { const i = process.argv.indexOf('--report'); return i > 0 ? process.argv[i + 1] : null; })();
-  runEconomySim({ seed: arg('seed', 1), days: arg('days', 30), bots: arg('bots', 30), online: arg('online', 10), miners: arg('miners', .15), stepS: arg('step', 10), play: process.argv.includes('--simple') ? 'simple' : process.argv.includes('--sandbox') ? 'sandbox' : 'full', houses: arg('houses', .4),
+  runEconomySim({ busyRespawn: process.argv.includes('--busy-respawn'), seed: arg('seed', 1), days: arg('days', 30), bots: arg('bots', 30), online: arg('online', 10), miners: arg('miners', .15), stepS: arg('step', 10), play: process.argv.includes('--simple') ? 'simple' : process.argv.includes('--sandbox') ? 'sandbox' : 'full', houses: arg('houses', .4),
     ...(['crafters', 'traders', 'collectors', 'outlaws'].reduce((m: any, k) => { if (process.argv.includes('--' + k)) m[k] = arg(k, 0); return m; }, {})), log: l => console.log(l) }).then(rep => {
     const t = rep.totals;
     console.log(`\n${rep.options.days} game days: supply ${t.supply} (${t.perCharacter} a character; +${t.perDay} a day, the last week +${t.lastWeekPct}% a day); shops' share of new gold ${Math.round(100 * t.shopSellShare)}%`);
