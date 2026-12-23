@@ -188,7 +188,7 @@ function genAnniabreen(carve, disc) {
     for (const y of [634.5, 640.5, 646.5]) lm('butt', 87.5, y, { col: .3 }); for (const y of [632, 636, 644, 648]) place('fence_wood_post', 110.5 + AO, y + .5, { col: true });
     // the orchard and its moongate; a path down to the old tree
     for (let y = 594; y <= 616; y++) for (let x = 96; x <= 150; x++) if (Gt(x, y) !== T.WA && Gt(x, y) !== T.SA) S(x, y, T.G);
-    for (let y = 596; y <= 614; y += 4) for (let x = 98; x <= 148; x += 5) { if (Math.hypot(x - AL.skGate[0], y - AL.skGate[1]) < 6 || Math.abs(x - 127) < 3) continue; place((x + y) % 2 ? 'tree_autumn_birch' : 'tree_marsh_oak', x + AO + .5, y + .5, { col: true }); }
+    for (let y = 596; y <= 614; y += 4) for (let x = 98; x <= 148; x += 5) { if (Math.hypot(x - AL.skGate[0], y - AL.skGate[1]) < 6 || Math.abs(x - 127) < 3) continue; const nw = hash(x, y) % 2 && ENV_SPR.tree_noak_b; place((x + y) % 2 ? (nw ? 'tree_naspen_a' : 'tree_autumn_birch') : nw ? 'tree_noak_b' : 'tree_marsh_oak', x + AO + .5, y + .5, { col: true }); }
     disc(AL.skGate[0] + AO + .5, AL.skGate[1] + .5, 3.5, (x, y) => tSet(x, y, T.RD)); road([[122, 607], [131, 612], [139, 619], [139, 632]], 2, T.DI);
     // mainland side: fenced fields, the stable, the ranger hall, the ferry landing at the end of the forest road
     for (let y = 598; y <= 628; y++) for (let x = 206; x <= 246; x++) { const e = x === 206 || x === 246 || y === 598 || y === 628; if (e && !(y === 628 && (x === 226 || x === 227))) S(x, y, T.FN); else if (!e) S(x, y, y % 2 ? T.CP : T.DI); }
