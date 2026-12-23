@@ -14,7 +14,7 @@ import { loadPopulation, worldClock, CLOCK_EPOCH_MS } from '../../../server/src/
 import { loadEconomy } from '../../../server/src/world/economy';
 import { cleanRows, cleanStabled } from '../../../server/src/world/pets';
 import { Ledger } from '../../../server/src/world/ledger';
-import { World, type Actor } from '../../../server/src/world/world';
+import { World, COMMAND_UNDONE, type Actor } from '../../../server/src/world/world';
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 const T = loadTerrain(ROOT); const DATA = loadPopulation(ROOT, T); const SIM = adapter.loadSim(); const ECO = loadEconomy(ROOT, T.hash);
@@ -203,4 +203,20 @@ test('an oversized merged pack comes off in legal trips by qty, ids stay distinc
   assert.equal(SF.count(pk(), 'ironbar'), 0); assert.equal(SF.count(ch.bank, 'ironbar'), 240); assert.ok(trips >= 2, 'it took ' + trips + ' trips');
   assert.equal(w.counter('Dorna', { op: 'stable', at: k.nid, pet: horse.nid }), null, 'emptied, it stables');
   assert.equal(live(w, a).length, 0); void out;
+});
+
+test('PL-05-06: a stable or shop command that throws half-way puts back the pets, the stalls, the purse and the shelf', () => {
+  const { w } = world(), { a, k } = beside(w, 'Dorna', /stablemaster|stable/i, [boar(1)]); setGold(a.ch.bank, 500); w.onError = () => {};
+  const boom = () => { const real = (w as any).inventoryChanged; (w as any).inventoryChanged = () => { (w as any).inventoryChanged = real; throw new Error('boom'); }; };
+  const state = () => JSON.stringify([a.pets!.map(r => r.id), (a.stabled || []).map(r => r.id), live(w, a).map(c => c.pet!.row), SF.count(a.ch.bank, 'gold') + SF.count(a.ch.pack, 'gold')]);
+  const s0 = state(); boom(); assert.equal(w.command('Dorna', () => w.counter('Dorna', { op: 'stable', at: k.nid, pet: live(w, a)[0].nid })), COMMAND_UNDONE); assert.equal(state(), s0, 'the pet stands beside its owner again');
+  assert.equal(w.command('Dorna', () => w.counter('Dorna', { op: 'stable', at: k.nid, pet: live(w, a)[0].nid })), null); const s1 = state(); assert.notEqual(s1, s0);
+  boom(); assert.equal(w.command('Dorna', () => w.counter('Dorna', { op: 'claim', at: k.nid, row: a.stabled![0].id })), COMMAND_UNDONE); assert.equal(state(), s1, 'the pet is in its stall, and only there');
+  assert.equal(w.command('Dorna', () => w.counter('Dorna', { op: 'claim', at: k.nid, row: a.stabled![0].id })), null); assert.equal(live(w, a).length, 1);
+  /* a shop: buying and selling */
+  const sk = [...w.keepers.values()].find(x => x.post.kind === 'shop' && ECO.shops[x.post.role]?.includes('bandage'))!; assert.ok(sk, 'a shop that sells bandages'); a.s.x = sk.s.x; a.s.y = sk.s.y + 1; setGold(a.ch.pack, 400);
+  const P = w.pursesOf('realm')!.of(sk.post.key), M = w.marketOf('realm')!, shop = () => JSON.stringify([Math.round(P.g), M.view(sk.post)]), p0 = shop();
+  boom(); assert.equal(w.command('Dorna', () => w.counter('Dorna', { op: 'buy', at: sk.nid, itemDef: 'bandage', qty: 5 })), COMMAND_UNDONE); assert.equal(shop(), p0);
+  assert.equal(w.command('Dorna', () => w.counter('Dorna', { op: 'buy', at: sk.nid, itemDef: 'bandage', qty: 5 })), null); const p1 = shop(); assert.notEqual(p1, p0);
+  const it = a.ch.pack.items.find((i: any) => i.id === 'bandage'); boom(); assert.equal(w.command('Dorna', () => w.counter('Dorna', { op: 'sell', at: sk.nid, item: it.sid, qty: 5 })), COMMAND_UNDONE); assert.equal(shop(), p1);
 });

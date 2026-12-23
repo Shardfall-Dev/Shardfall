@@ -64,7 +64,8 @@
 
    Since build vNEXT (MP-05-01b, doors; no version change: client and server always share a build, MP-01-02): doors are the
    realm's. The world (shared/collision.js) carries every doorway by index; a client asks door { i, open } (open: the state it
-   wants) and the server answers everyone in the realm with door { i, open, by } (by: the nid of who used it). A refusal comes
+   wants) and the server answers everyone near with door { i, open, by? } (by: the nid of who used it, unless hidden) and anyone
+   farther, when they come near, with door { i, open, late: true } (PL-05-06). A refusal comes
    back as combat { k: 'refused', what: 'door', reason }. welcome and a live resync snapshot carry doors: the indices of the
    doors that stand closed. Closed doors block walking on the server and in the client's prediction alike.
 
@@ -268,7 +269,7 @@
    Since build vNEXT (MP-08h-03, doors, keys and the sign; no version change): the house view gains door (1 while its door stands
    open). house { op: 'door', id, open } opens or shuts a house's door (within H.DOOR_REACH; opening needs H.doorRefusal: standing
    inside, doors open to all, owner / co-owner / friend, or a key of that house in the backpack; it swings shut by itself after
-   H.DOOR_OPEN_S); everyone in the realm hears combat { k: 'house', op: 'door', id, open, by? } and the client's prediction walls
+   H.DOOR_OPEN_S); everyone near hears combat { k: 'house', op: 'door', id, open, by? } (farther: late, as door) and the client's prediction walls
    the doorway (H.walls shut). house { op: 'sign', id } reads the sign (within H.SIGN_REACH of it or inside): combat { k: 'house',
    op: 'sign', s: { id, name, owner, plan, cond, role, doors: 'open' | 'locked', door, pending, key, caps, fee, lists? } } (lists,
    for the owner and co-owners: { coowners, friends, bans } of { ref, name, you }: ref is opaque, never a character id). Value
@@ -328,7 +329,8 @@
    with combat { k: 'vendor', op: 'view', nid, id, name, owner, mine, quit, goods: [{ ...item, price, desc }], purse, and for the
    hirer gold, wage, days, left, slots }; buy { at, item, price } (price: the one you were shown; a changed price is refused), and
    for the hirer stock { at, item, price, desc? }, price { at, item, price, desc? }, take { at, item }, give { at, qty }, collect
-   { at, qty? }, rename { at, name }, dismiss { at }. All but open are value commands confirmed after commit (combat { k: 'saved' |
+   { at, qty? }, rename { at, name }, dismiss { at } (also the owner of the house, for another's vendor: the view says away: true, and it
+   leaves with its goods and gold, which go to its hirer's bank). All but open are value commands confirmed after commit (combat { k: 'saved' |
    'unsaved' | 'refused', what: 'vendor' }). The hirer hears { k: 'vendor', op: 'sold' | 'quit' | 'gone', id, msg }; everyone in
    view hears { k: 'vendor', t, quit? | name? } when one quits or is renamed. A vendor is a keeper (actor.enter kind npc, counter
    'vendor', quit?).

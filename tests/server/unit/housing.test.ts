@@ -236,7 +236,12 @@ test('MP-08h-03: two keys come with the house; the door is shut and locked; who 
   // a stranger is refused, the owner opens, everyone hears it and the doorway is open
   const b = hjoin(w, 'Stranger', q.x + .6, q.y + .4); assert.equal(hdoor(w, 'Stranger', h.id, true), 'This door is locked.');
   assert.equal(hdoor(w, 'Lord', h.id, true), null); assert.equal(h.doorOpen, true); assert.ok(COL.canStand(w.worldOf('realm'), door.x + .5, door.y));
-  assert.ok(out.some(m => m[0] === b && m[2] && m[2].k === 'house' && m[2].op === 'door' && m[2].open === true), 'the realm hears the door');
+  assert.ok(out.some(m => m[0] === b && m[2] && m[2].k === 'house' && m[2].op === 'door' && m[2].open === true && m[2].by === a.nid), 'those near hear the door');
+  // PL-05-06: one far off is told when it comes near, how the door stands then; a hidden character's door does not say who
+  const far = hjoin(w, 'Far', q.x + 200, q.y + 200); w.step(); out.length = 0; const heard = () => out.filter(m => m[0] === far && m[2] && m[2].k === 'house' && m[2].op === 'door').map(m => m[2]);
+  assert.equal(hdoor(w, 'Lord', h.id, false), null); a.hidden = true; assert.equal(hdoor(w, 'Lord', h.id, true), null); a.hidden = false;
+  assert.equal(out.filter(m => m[0] === b && m[2] && m[2].op === 'door').at(-1)![2].by, undefined); assert.deepEqual(heard(), []);
+  far.s.x = q.x + 8; far.s.y = q.y + 8; w.step(); assert.deepEqual(heard(), [{ k: 'house', op: 'door', id: h.id, open: true, late: true }]); w.remove('Far');
   assert.equal(w.housesStanding('realm').find((v: any) => v.id === h.id)!.door, 1);
   // not shut on someone in the doorway; then shut; too far away is refused
   b.s.x = door.x + .5; b.s.y = door.y; (w as any).place(b); assert.match(hdoor(w, 'Lord', h.id, false)!, /doorway/);

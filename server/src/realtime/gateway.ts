@@ -258,7 +258,7 @@ export class Gateway implements PageWorld, GuideWorld {
     if (link) { const b = link.a.characterId === id ? link.b : link.a; return [id, b.characterId, REALM_KEY + a.realmId]; }
     const w = this.world;
     const realm = (this.groundDue.get(id) ?? 0) > 0 || this.groundRetry.has(id) || w.hasTransit(id) || w.guildDue(id) || w.bannerDue(id) || w.heraldDue(id) || w.vendorDue(id)
-      || w.contractDue(id) || w.houseDebtDue(id) || w.houseWrites(id).length > 0 || w.houseItemsDue(id) || w.houseDeletes(id).length > 0;
+      || w.contractDue(id) || w.claims.due(id) || w.houseDebtDue(id) || w.houseWrites(id).length > 0 || w.houseItemsDue(id) || w.houseDeletes(id).length > 0;
     return realm ? [id, REALM_KEY + a.realmId] : [id];
   }
   /* PL-04-08: an item write queued and not yet started, per character: a later ask joins it (it snapshots at its turn anyway) */
@@ -379,7 +379,7 @@ export class Gateway implements PageWorld, GuideWorld {
     /* MP-02-03: everything about the write (whether it carries the ground, the character's items, the ground itself) is decided
        and snapshotted together when its turn in the queue comes, not when it was asked for, so it is one instant of the world
        and a write queued earlier (this character's or anyone's) has committed or failed by then */
-    let link: Link | null = null, b: Actor | null = null, journalB: JournalEntry[] = [], withGuild = false, withBanner = false, withVendors = false, withContracts = false, withDebts = false, withHerald = false;
+    let link: Link | null = null, b: Actor | null = null, journalB: JournalEntry[] = [], withGuild = false, withBanner = false, withVendors = false, withContracts = false, withDebts = false, withHerald = false, withClaims = false;
     let hgone: { id: string; realmId: string; owner: string }[] = []; let houses: { h: House; insert: boolean }[] = [], hitems: HouseItemWrite[] = [], hjournal: { realm: string; key: string; rows: JournalRow[] }[] = [];   // MP-08h-04: hitems, the house items this write carries   // MP-08h-02: the houses this write carries (copies; the live ones are marked written on commit); MP-08h-03: a new one is inserted, a changed one updated
     const p = this.queue(this.itemKeys(a), held => {
       if (this.itemWaiting.get(id)?.p === p) this.itemWaiting.delete(id);
@@ -400,8 +400,9 @@ export class Gateway implements PageWorld, GuideWorld {
       withContracts = this.world.contractDue(id);   // SBX-4: what passed between this character and a board's escrow, with the contracts row
       if (withContracts && (!fence || !this.living)) throw new Error('a contract needs a write under the realm epoch: the items are not saved until it can be');
       withDebts = !!fence && !!this.living && this.world.houseDebtDue(id);   // MP-08h-05: a fallen house's debt leaves the row with the bank gold it took
-      if (withGround || withGuild || withBanner || withVendors || withContracts || withDebts || withHerald) {   // fail closed: the items never move in the database without the ground they came from or went to
-        g = this.living!.capture(a.realmId, (withGround ? ['core', 'ground'] : []).concat(withGuild ? ['guilds'] : [], withBanner ? ['banner'] : [], withVendors ? ['vendors'] : [], withContracts ? ['contracts'] : [], withDebts ? ['housedebts'] : [], withHerald ? ['herald'] : []), ctx);
+      withClaims = !!fence && !!this.living && this.world.claims.due(id);   // PL-05-06: a one-time reward and the row that says it was claimed, together
+      if (withClaims || withGround || withGuild || withBanner || withVendors || withContracts || withDebts || withHerald) {   // fail closed: the items never move in the database without the ground they came from or went to
+        g = this.living!.capture(a.realmId, (withGround ? ['core', 'ground'] : []).concat(withGuild ? ['guilds'] : [], withBanner ? ['banner'] : [], withVendors ? ['vendors'] : [], withContracts ? ['contracts'] : [], withDebts ? ['housedebts'] : [], withHerald ? ['herald'] : [], withClaims ? ['escorts', 'fixtures'] : []), ctx);
         if (!g) throw new Error('the ground could not be captured (the realm is not served here): the items are not saved until it can be');
       }
       const rows = rowsOf(a.ch), progress = JSON.parse(JSON.stringify(this.progressOf(a)));
@@ -426,6 +427,7 @@ export class Gateway implements PageWorld, GuideWorld {
         const w = link && b && ctx.writer !== id ? b : a;   // MP-06-02: the ground went with whichever trader needed it
         if (withBanner) this.world.bannerWritten(id, false);   // still held: the retry carries the row again
         if (withVendors) this.world.vendorsFailed(id);   // UOR-4a: the vendors keep what the database holds as their base
+        if (withClaims) this.world.claims.written(id, false);
         if (withContracts) this.world.contractsFailed(id);   // SBX-4: the records keep what the database holds as their base
         if (g) { g.failed(); this.retryGround(w, true); } if (this.refusedWrite(e, a.realmId)) return;
         if (isHouseTaken(e)) {   // MP-08h-02: the deed goes back and the items are written again at once, without the house: not a database failure
@@ -443,6 +445,7 @@ export class Gateway implements PageWorld, GuideWorld {
         if (withBanner) this.world.bannerWritten(id, true);   // BW-08: the marks it carried are in the database with the piece
         if (withDebts) this.world.houseDebtWritten(id);   // MP-08h-05
         if (withVendors) this.world.vendorsSaved(id);   // UOR-4a: the vendors this write carried are clean (or carry on from what it wrote)
+        if (withClaims) this.world.claims.written(id, true);
         if (withContracts) this.world.contractsSaved(id);   // SBX-4: the records this write carried are clean (or carry on from what it wrote)
         const w = link && b && ctx.writer !== id ? b : a, wid = w.characterId;
         if (g) { g.done(); this.retryGround(w, false); if (ctx.mark !== undefined) this.world.settledUpTo(wid, ctx.mark); if (this.groundDue.get(wid) === due) this.groundDue.delete(wid); }
@@ -518,7 +521,7 @@ export class Gateway implements PageWorld, GuideWorld {
     for (const x of [a, b]) {
       const id = x.characterId, v = this.values.get(id);
       if (this.links.has(id)) return 'The last trade is still being saved. Accept again in a moment.';
-      if ((v && (v.failed || v.busy)) || (this.groundDue.get(id) ?? 0) > 0 || this.groundRetry.has(id) || this.world.hasPendingHouse(id) || this.world.houseItemsDue(id) || this.world.bannerDue(id) || this.world.heraldDue(id) || this.world.vendorDue(id) || this.world.contractDue(id) || this.world.houseDebtDue(id) || this.world.houseWrites(id).length > 0 || this.world.houseDeletes(id).length > 0) return 'Something is still being saved. Accept again in a moment.';   // MP-08h-05: an upkeep debt or a house change goes with the character's own write   // MP-08h-02: a house not yet written goes with its placer's own write, never a trade's (BW-08: so do held war marks)
+      if ((v && (v.failed || v.busy)) || (this.groundDue.get(id) ?? 0) > 0 || this.groundRetry.has(id) || this.world.hasPendingHouse(id) || this.world.houseItemsDue(id) || this.world.bannerDue(id) || this.world.heraldDue(id) || this.world.vendorDue(id) || this.world.contractDue(id) || this.world.claims.due(id) || this.world.houseDebtDue(id) || this.world.houseWrites(id).length > 0 || this.world.houseDeletes(id).length > 0) return 'Something is still being saved. Accept again in a moment.';   // MP-08h-05: an upkeep debt or a house change goes with the character's own write   // MP-08h-02: a house not yet written goes with its placer's own write, never a trade's (BW-08: so do held war marks)
     }
     if (this.fenced || this.stopping) return 'The server is moving. Try again in a moment.';
     return null;
@@ -979,7 +982,7 @@ export class Gateway implements PageWorld, GuideWorld {
       return;
     }
     if (m.type === 'fixture') {   // MP-05-09d: a hoard, tomb, shrine, cage or bowl beside you; the world answers what it paid
-      const why = this.world.fixture(c.characterId, m.p.i as number);
+      const why = this.links.has(c.characterId) ? 'Your last trade is still being saved. Try again in a moment.' : this.world.fixture(c.characterId, m.p.i as number);   // a pair write cannot carry the fixtures row
       if (why) { this.world.metrics.reject('refused:fixture'); this.send(c, 'combat', { k: 'refused', what: 'fixture', reason: why }, m.id, true); }
       return;
     }

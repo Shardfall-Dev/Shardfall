@@ -71,6 +71,7 @@ import type { Ignored } from './ignore';   // MP-08a
 import HS = require('../../../shared/housing');   // MP-08h-02, player housing
 import { HOUSING, applyHouses, footDistance, houseFromRow, houseAtPoint, listRef, newHouseKeyId, thingFromRow, type House, type HouseStore, type HousingMask, type HouseThing, type HouseItemWrite } from './housing';
 import { ignores as ignoresOf } from './ignore';   // MP-08b: an ignored player's party invitation is dropped silently
+import { Claims } from './claims';   // PL-05-06: one-time rewards and the rows that say they were claimed
 import { Escorts, escortPayload, type Journey } from './escort';   // UOR-1d: escort travellers
 import { GmEvents, type GmEvent, type GmEventsHost } from './gmevents';   // SBX-8: Game Master live events
 import { Altars, type AltarHost } from './altars';   // SBX-10: blood altars
@@ -148,6 +149,7 @@ export interface Actor {
   s: MV.MoveState; ctx: MV.MoveCtx; speed: number; changed: boolean;
   inputs: Input[]; lastSeq: number; credit: number; acked: number;
   viewing: boolean; known: Known; cell: number; slot: number; dirty: boolean;
+  doorsLate?: Map<string, [number, number]>; doorsAt?: [number, number];   // PL-05-06: doors that moved while it was too far to be told, and where it stood when they were last looked at (doorsNear)
   /* what decides whether an unchanged character is sent its state again (selfChanged): the values last sent, null = send at the next tick */
   lastSentSelf: unknown[] | null;
   /* combat (null ch: no combat for this character, e.g. a world without rules) */
@@ -255,7 +257,7 @@ const STILL_MARGIN = 8;
 const CELL = 16, MARK_PAD = 16, LEAVE_MARGIN = 4, MAX_CREDIT = 3, SELF_KEEPALIVE_TICKS = 20;
 /* MP-05-01b: a door is used from within DOOR_REACH tiles of its middle (game.js: 1.6 by the interact key, 2.2 by a tap; a little more
    for the lag between what the client shows and where the server has you), and once per DOOR_CD seconds (game.js useDoor) */
-const DOOR_REACH = 2.6, DOOR_CD = .45;
+const DOOR_REACH = 2.6, DOOR_CD = .45, DOOR_FAR = 16;   // DOOR_FAR: how far past the view radius a door's news still goes at once (doorNews)
 /* MP-08h-03: the house commands that change a standing house from its sign (value commands), and what every house command carries */
 const HOUSE_EDITS = new Set(['name', 'doors', 'list', 'unlist', 'eject', 'rekey', 'prepay', 'pay']);   // MP-08h-05: prepay, pay (the upkeep)
 const hr2 = (n: number) => Math.round(n * 100) / 100;   // MP-08h-04: a place on a house floor, to the centimetre
@@ -620,7 +622,7 @@ export class World {
   private sink: Sink = () => {};
   readonly viewRadius: number;
   stats = { disguises: 0, disguiseSlips: 0, contractsPosted: 0, contractsDone: 0, contractsLapsed: 0, bountiesEarned: 0, parcelsCollected: 0, houses: 0, housePasses: 0, housesFallen: 0, houseWeeksPaid: 0, houseUpkeepGold: 0, houseDebtsSettled: 0, housePrepaid: 0, housesPlaced: 0, housesRefused: 0, housesDemolished: 0, housesTransferred: 0, houseDoors: 0, houseEjects: 0, houseEdits: 0, houseStores: 0, houseItemsLoaded: 0, houseItemsSkipped: 0, errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, voyages: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, guards: 0, guardKills: 0, entersDeferred: 0,
-    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, loreUses: 0, begged: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, wrecks: 0, serpents: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0, tracks: 0, locksTurned: 0, boxesDisarmed: 0, partiesFormed: 0, partyJoins: 0, partyLawDrops: 0, guildsFounded: 0, guildJoins: 0, guildsEnded: 0, guildWars: 0, guildWarsEnded: 0, petsStabled: 0, petsClaimed: 0, petsBought: 0, packMoves: 0, packsDropped: 0, shipsSunk: 0, shipsCarryFail: 0, wearied: 0, wearyEnded: 0, bannerKills: 0, bannerKillsVoid: 0, standardSteals: 0, standardMoves: 0, townsTaken: 0, vendorsPlaced: 0, vendorSales: 0, vendorWages: 0, vendorsQuit: 0, vendorsDismissed: 0, petsTraded: 0, housesTraded: 0, mountsRidden: 0, ridersThrown: 0, petsBonded: 0, petsGhosted: 0, petsRevived: 0, discorded: 0, petsGrew: 0 };
+    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, loreUses: 0, begged: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, wrecks: 0, serpents: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, songs: 0, calmed: 0, enticed: 0, provoked: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0, tracks: 0, locksTurned: 0, boxesDisarmed: 0, partiesFormed: 0, partyJoins: 0, partyLawDrops: 0, guildsFounded: 0, guildJoins: 0, guildsEnded: 0, guildWars: 0, guildWarsEnded: 0, petsStabled: 0, petsClaimed: 0, petsBought: 0, packMoves: 0, packsDropped: 0, shipsSunk: 0, shipsCarryFail: 0, wearied: 0, wearyEnded: 0, bannerKills: 0, bannerKillsVoid: 0, standardSteals: 0, standardMoves: 0, townsTaken: 0, vendorsPlaced: 0, vendorSales: 0, vendorWages: 0, vendorsQuit: 0, vendorsDismissed: 0, vendorsSentAway: 0, petsTraded: 0, housesTraded: 0, mountsRidden: 0, ridersThrown: 0, petsBonded: 0, petsGhosted: 0, petsRevived: 0, discorded: 0, petsGrew: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null; townsfolk?: TownsfolkData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
@@ -803,7 +805,7 @@ export class World {
     if (had) {
       // a reconnect or a takeover is a new connection, and every connection numbers its movement intents from 0 (SF-QA-016):
       // the old numbering is forgotten, or a reloaded page (which starts again at 0) would have every step dropped as late
-      had.viewing = true; had.known = new Known(); had.inputs = []; had.lastSeq = -1; had.acked = -1; had.credit = 0;
+      had.viewing = true; had.doorsLate = undefined; had.known = new Known(); had.inputs = []; had.lastSeq = -1; had.acked = -1; had.credit = 0;
       // the look others see is the live one: the saved rows the hello read can be older than what the character wears (SF-QA-019)
       had.info = had.ch ? Object.assign({}, o.info, { equip: wornOf(had.ch) }) : Object.assign({}, o.info, { equip: had.info.equip });
       return { actor: had, resumed: true };
@@ -836,7 +838,7 @@ export class World {
     return { actor: a, resumed: false };
   }
   /* reannounce(): forget what this character's client was shown, so the next tick sends every actor in view again (resync) */
-  reannounce(characterId: string) { const a = this.actors.get(characterId); if (a) { a.known = new Known(); a.lastSentSelf = null; } }
+  reannounce(characterId: string) { const a = this.actors.get(characterId); if (a) { a.known = new Known(); a.lastSentSelf = null; a.doorsLate = undefined; } }   // the resync carries every door
   /* detach(): the connection dropped — the character stays where it is (reconnect grace), stops moving and receives nothing */
   detach(characterId: string) { this.tradeLeft(characterId, 'lost the connection'); const a = this.actors.get(characterId); if (a) { a.viewing = false; a.inputs = []; a.known = new Known(); a.task = null; a.craft = null; a.pick = null; a.coat = null; a.hiding = null; a.stealing = null; this.tames.delete(characterId); this.vets.delete(characterId); this.revives.delete(characterId); } }   // QA-019: and calling a spirit back
   /* remove(): the character leaves the world; everyone who could see it is told at the next tick */
@@ -981,6 +983,7 @@ export class World {
       if (this.bannerGuards.size && this.SF) for (const g of this.bannerGuards.values()) this.guard('banner', () => { g.w.step(MV.STEP); for (const gd of g.w.list) if (!gd.foe && gd.hp! < gd.max!) gd.hp = Math.min(gd.max!, gd.hp! + BN.CFG.guardRegen * MV.STEP); });   // BW-07: the sides' hired guards (healing when not fighting)
       // 1b'''. player ships sail and carry everyone aboard by their own delta, after everyone's own steps (UOR-6 step 2)
       if (this.ships.size || this.carriedNow.length) this.guard('ships', () => this.shipStep(), () => { for (const r of this.ships.values()) { const sh = r.ship!; sh.cmd = null; delete sh.left; } });
+      this.guard('doors', () => this.doorsNear());   // PL-05-06: after everyone has moved
       // 1c. the world pulse: the abstract life of everything nobody is near (each system guarded by Living)
       if (this.tick % GH_TICKS === 0) for (const a of this.actors.values()) if (a.viewing && GH.active(a.gh)) this.guard('greenhand', () => this.greenhandTick(a));   // a second of play for each Greenhand in the world
       if (this.SF && this.tick % 10 === 7) this.guard('law', () => this.lawStep());
@@ -2281,8 +2284,9 @@ export class World {
      order). open is the state the player wants, so two players pressing at once, or a press repeated across lag, settle on
      it instead of flipping it back. As game.js interact / useDoor: the living only (a ghost cannot), within reach of the
      doorway, one use per DOOR_CD per door, and never closed on anyone standing in it (a character, a ghost, a creature or a
-     keeper), so nobody is shut inside a leaf. Everyone in the realm is told at once (door { i, open, by }), in view or not, so
-     every client's prediction blocks on the same doors; a client that connects later reads them all in its welcome. Door
+     keeper), so nobody is shut inside a leaf. Everyone near enough to come to it is told at once (door { i, open, by }), anyone
+     farther when they come near (doorNews), so every client's prediction blocks on the same doors; a client that connects later
+     reads them all in its welcome. Door
      state is the realm's live state and is not saved: after a restart every door stands open, as the game starts. */
   door(characterId: string, i: number, open: boolean): string | null {
     const a = this.actors.get(characterId); if (!a || !this.terrain) return 'Not available.';
@@ -2297,8 +2301,35 @@ export class World {
       if (blocked) { this.stats.doorsRefused++; return 'Something is standing in the doorway.'; }
     }
     COL.setDoor(w, i, open); this.doorCd.set(key, this.now + DOOR_CD); this.stats.doors++;
-    for (const v of this.actors.values()) if (v.viewing && v.realmId === a.realmId) this.sink(v, 'door', a.hidden || a.gmHidden ? { i, open } : { i, open, by: a.nid });   // PL-05-02: a hidden opener's nid would place it
+    this.doorNews(a.realmId, 'd' + i, mx, my, a.hidden || a.gmHidden ? undefined : a.nid);   // PL-05-02: a hidden opener's nid would place it
     return null;
+  }
+  /* PL-05-06 (O-06): a door (key 'd' + its index, or 'h' + a house's id) moved. Every viewer within the view radius and DOOR_FAR m
+     hears it now; anyone farther has it noted and is told how it stands when they come within that range (doorsNear, `late`: no
+     sound), long before they could reach or see it. A welcome or a resync carries every door and clears the notes. */
+  private doorNews(realmId: string, key: string, x: number, y: number, by?: number) {
+    const R2 = (this.viewRadius + DOOR_FAR) ** 2;
+    for (const v of this.actors.values()) {
+      if (!v.viewing || v.realmId !== realmId) continue;
+      if ((v.s.x - x) ** 2 + (v.s.y - y) ** 2 <= R2) { if (v.doorsLate) v.doorsLate.delete(key); this.doorTell(v, key, by); continue; }
+      if (!v.doorsLate) { v.doorsLate = new Map(); v.doorsAt = [v.s.x, v.s.y]; }
+      v.doorsLate.set(key, [x, y]);
+    }
+  }
+  private doorTell(v: Actor, key: string, by?: number, late?: true) {
+    const more = Object.assign({}, by !== undefined ? { by } : {}, late ? { late } : {});
+    if (key[0] === 'd') { const i = +key.slice(1); this.sink(v, 'door', Object.assign({ i, open: COL.doorOpen(this.worldOf(v.realmId), i) }, more)); return; }
+    const h = this.housesOf(v.realmId).get(key.slice(1)); if (h) this.sink(v, 'combat', Object.assign({ k: 'house', op: 'door', id: h.id, open: h.doorOpen }, more));
+  }
+  /* once a tick: a viewer that has moved a few metres (or was carried far) since its noted doors were last looked at */
+  private doorsNear() {
+    const R2 = (this.viewRadius + DOOR_FAR) ** 2;
+    for (const v of this.actors.values()) {
+      if (!v.viewing || !v.doorsLate || !v.doorsLate.size) continue;
+      const at = v.doorsAt!, x = v.s.x, y = v.s.y; if ((x - at[0]) ** 2 + (y - at[1]) ** 2 < 16) continue;
+      at[0] = x; at[1] = y;
+      for (const [key, d] of v.doorsLate) if ((x - d[0]) ** 2 + (y - d[1]) ** 2 <= R2) { v.doorsLate.delete(key); this.doorTell(v, key, undefined, true); }
+    }
   }
   /* MP-05-06b — Rune Gate (travel.ts). gate(): a character standing in a mouth of open gate id steps through it (the page asked
      "Step through?"). As magic.js stepGate: the gate still open, the traveller within GATE.REACH of a mouth, travelCheck for the far
@@ -3056,7 +3087,8 @@ export class World {
 
   /* ---------- UOR-4a: player vendors (vendors.ts, docs/server/VENDORS.md, docs/design/VENDORS.md) ----------
      vendor { op, … }: open (look, answered at once), place (a contract from the backpack, inside a house the character owns or
-     co-owns), and for the vendor's owner stock, price, take, give, collect, rename, dismiss; for anyone else buy. Every op but
+     co-owns), and for the vendor's owner stock, price, take, give, collect, rename, dismiss; for anyone else buy; for the house's
+     owner dismiss, which sends another's vendor away. Every op but
      open is a value command (confirmed after commit): the change rides the character's own item write with the realm's 'vendors'
      row (Gateway.saveItems while vendorDue). One character at a time may have unsaved changes to a vendor (VendorBook.touch,
      busy). A vendor is a keeper (post kind 'vendor') in this.keepers, so it stands in the grid and is seen like a shopkeeper. */
@@ -3065,6 +3097,8 @@ export class World {
   private vendorMade: (() => void) | null = null;   // a command's vendor changes, put back if it throws (World.command)
   private vendorClock = new Map<string, number>();
   vendorsOf(realmId: string): VendorBook { let B = this.vendorBooks.get(realmId); if (!B) this.vendorBooks.set(realmId, B = new VendorBook(realmId)); return B; }
+  /* PL-05-06: one-time rewards paid and not yet in the database (claims.ts); a living world only: nothing else saves the rows */
+  readonly claims = new Claims();
   get vendorsOn() { return this.vendorsLive && this.housingOn && !!this.ledger; }
   private vendorShown(v: Omit<Vendor, 'keeper'>) { return v.name + ', ' + HS.VENDOR.TITLE; }
   private vendorKeeper(realmId: string, v: Omit<Vendor, 'keeper'>): Keeper {
@@ -3073,13 +3107,13 @@ export class World {
     this.keepers.set(k.nid, k); this.place(k); return k;
   }
   private vendorUnkeep(v: Vendor) { if (this.keepers.get(v.keeper.nid) === v.keeper) { this.keepers.delete(v.keeper.nid); this.unplace(v.keeper); } }
-  vendorOfKeeper(k: Keeper): Vendor | null { const v = this.vendorBooks.get(k.realmId)?.byNid.get(k.nid); return v && !v.gone ? v : null; }
+  vendorOfKeeper(k: Keeper): Vendor | null { const v = this.vendorBooks.get(k.realmId)?.byNid.get(k.nid); return v && !v.gone && !v.away ? v : null; }
   /* the living system's restore: the realm's vendors from their row, standing where they stood */
   restoreVendors(realmId: string, data: any) {
     const B = this.vendorsOf(realmId); for (const v of B.byId.values()) this.vendorUnkeep(v); B.clear();
     if (!this.SF) return { vendors: 0, goods: 0, dropped: 0, why: [] as string[] };
     const r = unpackVendors(data, this.SF); let goods = 0;
-    for (const o of r.vendors) { o.realmId = realmId; B.add(Object.assign(o, { keeper: this.vendorKeeper(realmId, o) }) as Vendor); goods += o.goods.length; }
+    for (const o of r.vendors) { o.realmId = realmId; const v = Object.assign(o, { keeper: this.vendorKeeper(realmId, o) }) as Vendor; B.add(v); if (v.away) this.vendorUnkeep(v); goods += o.goods.length; }
     B.kept = r.kept;
     return { vendors: r.vendors.length, goods, dropped: r.dropped, why: r.why };
   }
@@ -3094,6 +3128,13 @@ export class World {
     /* a vendor whose house is gone (its owner's account deleted, or demolished) stops trading: it quits, keeping goods and gold */
     if (this.houseStore && this.housesLoaded.has(realmId)) for (const v of B.byId.values()) if (!v.gone && !v.quit && !v.dirtyBy && !this.vendorHouse(v)) {
       v.quit = true; v.rev++; this.stats.vendorsQuit++; this.event(realmId, v.x, v.y, { k: 'vendor', t: v.keeper.nid, quit: true });
+    }
+    /* PL-05-06: a vendor sent away by a house's owner goes home to its hirer's bank, once the hirer is here and free to be written */
+    for (const v of B.byId.values()) {
+      if (!v.away || v.gone || v.dirtyBy || (v.kept.length && !v.goods.length && !v.gold)) continue;   // goods kept aside for a Game Master keep the row
+      const o = this.actors.get(v.owner); if (!o || !o.ch || !o.viewing || o.realmId !== realmId || this.tradeBy.has(v.owner) || this.charBusy(v.owner)) continue;
+      try { this.valueTask(v.owner, 'vendor', () => this.command(v.owner, () => this.vendorHome(o, B, v))); }
+      catch (e) { if (e instanceof UndoFailed) this.onUndoFailed(v.owner, e); else throw e; }
     }
     B.pulse((now - last) / 1000, (v, wage) => {
       if (this.ledger) this.ledger.sys(realmId, 'vendors', { op: 'vendor.wage', category: 'vendor_wage', gold: -wage, moves: { [vholder(v.id)]: -wage }, items: [], detail: { vendor: v.id, owner: v.owner } });
@@ -3111,9 +3152,9 @@ export class World {
   /* everything about a vendor a command may change, put back if the command throws */
   private vendorUndoable(B: VendorBook, v: Vendor, isNew = false) {
     if (isNew) { const prev = this.vendorMade; this.vendorMade = () => { B.drop(v); this.vendorUnkeep(v); if (prev) prev(); }; return; }
-    const s = { gold: v.gold, goods: v.goods.map(g => Object.assign({}, g)), peak: v.peak, name: v.name, quit: v.quit, worked: v.worked, rev: v.rev, dirtyBy: v.dirtyBy, base: v.base, inDb: v.inDb, gone: v.gone, post: v.keeper.post }, prev = this.vendorMade;
-    this.vendorMade = () => { const wasGone = v.gone; Object.assign(v, { gold: s.gold, goods: s.goods, peak: s.peak, name: s.name, quit: s.quit, worked: s.worked, rev: s.rev, dirtyBy: s.dirtyBy, base: s.base, inDb: s.inDb, gone: s.gone }); v.keeper.post = s.post;
-      if (wasGone && !s.gone && !this.keepers.has(v.keeper.nid)) { this.keepers.set(v.keeper.nid, v.keeper); this.place(v.keeper); } if (prev) prev(); };
+    const s = { gold: v.gold, goods: v.goods.map(g => Object.assign({}, g)), peak: v.peak, name: v.name, quit: v.quit, worked: v.worked, rev: v.rev, dirtyBy: v.dirtyBy, base: v.base, inDb: v.inDb, gone: v.gone, away: v.away, post: v.keeper.post }, prev = this.vendorMade;
+    this.vendorMade = () => { Object.assign(v, { gold: s.gold, goods: s.goods, peak: s.peak, name: s.name, quit: s.quit, worked: s.worked, rev: s.rev, dirtyBy: s.dirtyBy, base: s.base, inDb: s.inDb, gone: s.gone, away: s.away }); v.keeper.post = s.post;
+      if (!s.gone && !s.away && !this.keepers.has(v.keeper.nid)) { this.keepers.set(v.keeper.nid, v.keeper); this.place(v.keeper); } if (prev) prev(); };
   }
   private vendorHouse(v: { realmId: string; house: string }) { return this.housesOf(v.realmId).get(v.house) || null; }
   private vendorRole(h: House | null, a: Actor): HS.Role { return h ? HS.roleOf({ owner: h.owner, account: h.account, coowners: h.lists.coowners, friends: h.lists.friends, bans: h.lists.bans }, { id: a.characterId, account: a.accountId }) : 'anyone'; }
@@ -3123,7 +3164,7 @@ export class World {
     if (a.ghost) return 'The vendor cannot see you.';
     const B = this.vendorsOf(a.realmId); if (B.frozen) return 'The vendors are closed while their ledger is looked into.';
     const v = Number.isSafeInteger(nid) ? B.byNid.get(nid as number) : undefined;
-    if (!v || v.gone) return 'There is no vendor there.';
+    if (!v || v.gone || v.away) return 'There is no vendor there.';
     if (Math.hypot(v.x - a.s.x, v.y - a.s.y) > HS.VENDOR.REACH + .25) return 'Walk up to the vendor.';
     const h = this.vendorHouse(v);
     if (h) { if (!HS.inside(HS.rects(h.plan, h.x, h.y, h.side), Math.floor(a.s.x), Math.floor(a.s.y))) return 'Step inside to deal with the vendor.'; if (this.vendorRole(h, a) === 'banned') return 'You are banned from this house.'; }
@@ -3134,7 +3175,7 @@ export class World {
   vendorView(a: Actor, v: Vendor, msg?: string) {
     const SF = this.SF, mine = v.owner === a.characterId, wage = wageOf(v);
     this.sink(a, 'combat', Object.assign({ k: 'vendor', op: 'view', nid: v.keeper.nid, id: v.id, name: this.vendorShown(v), owner: v.ownerName, mine, quit: v.quit, goods: goodsView(v, this.SF, a.characterId),
-      purse: SF.count(a.ch.pack, 'gold') + SF.count(a.ch.bank, 'gold') }, mine ? { gold: v.gold, wage, days: wage > 0 ? Math.floor(v.gold / wage) : 0, left: Math.max(0, Math.round(HS.VENDOR.DAY - v.worked)), slots: HS.VENDOR.GOODS } : {}, msg ? { msg } : {}));
+      purse: SF.count(a.ch.pack, 'gold') + SF.count(a.ch.bank, 'gold') }, mine ? { gold: v.gold, wage, days: wage > 0 ? Math.floor(v.gold / wage) : 0, left: Math.max(0, Math.round(HS.VENDOR.DAY - v.worked)), slots: HS.VENDOR.GOODS } : this.vendorRole(this.vendorHouse(v), a) === 'owner' ? { away: true } : {}, msg ? { msg } : {}));
   }
   vendorOpen(characterId: string, cmd: { at?: number }): string | null {
     const a = this.actors.get(characterId); if (!a || !a.ch) return 'Vendors are not available.';
@@ -3147,8 +3188,33 @@ export class World {
     const r = this.vendorReach(a, cmd.at); if (typeof r === 'string') return r;
     const { v, B } = r, busy = B.busy(v, characterId); if (busy) return busy;
     if (cmd.op === 'buy') return this.vendorBuy(a, B, v, cmd);
-    if (v.owner !== characterId) return 'Only the one who hired this vendor may do that.';
+    if (v.owner !== characterId) return cmd.op === 'dismiss' && this.vendorRole(this.vendorHouse(v), a) === 'owner' ? this.vendorSendAway(a, B, v) : 'Only the one who hired this vendor may do that.';
     return this.vendorManage(a, B, v, cmd);
+  }
+  /* PL-05-06 (O-08): the house's owner sends another's vendor out of the house, so nobody's vendor can hold the house. Nothing changes
+     hands here: the vendor stops trading, leaves the world with its goods and gold, and this character's write carries the row. */
+  private vendorSendAway(a: Actor, B: VendorBook, v: Vendor): string | null {
+    this.vendorUndoable(B, v); B.touch(v, a.characterId);
+    v.away = true; v.quit = true; this.vendorUnkeep(v); this.stats.vendorsSentAway++;
+    if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'vendor.send_away', moves: {}, items: [], detail: { vendor: v.id, house: v.house, owner: v.owner } });
+    this.inventoryChanged(a, true);
+    this.sink(a, 'combat', { k: 'vendor', op: 'gone', id: v.id, nid: v.keeper.nid, msg: v.name + ' packs up and leaves your house. The goods and gold go to the bank of ' + v.ownerName + '.' });
+    return null;
+  }
+  /* the hirer's half: everything a sent-away vendor holds goes into the hirer's bank, in the hirer's own write with the row */
+  private vendorHome(a: Actor, B: VendorBook, v: Vendor): string | null {
+    const SF = this.SF, ch = a.ch, me = a.characterId, H = vholder(v.id), gold = v.gold, moved: ItemMove[] = [];
+    this.vendorUndoable(B, v); B.touch(v, me);
+    for (const g of v.goods) {
+      const sid = g.it.sid, def = g.it.id, qty = g.it.qty; if (!SF.addItem(ch.bank, g.it).ok) throw new Error('vendor home: the bank refused an item');
+      moved.push({ sid, def, qty, from: H, to: 'bank' });
+    }
+    if (gold && !SF.addItem(ch.bank, SF.newItem('gold', gold)).ok) throw new Error('vendor home: the bank refused gold');
+    v.goods = []; v.gold = 0; v.gone = !v.kept.length;
+    if (this.ledger) this.ledger.character(me, { realm: a.realmId, op: 'vendor.home', moves: gold ? { [H]: -gold, [me]: gold } : {}, items: moved, detail: { vendor: v.id, gold, bankItems: moved.length, bankGold: gold } });
+    this.inventoryChanged(a, true);
+    this.sink(a, 'combat', { k: 'vendor', op: 'gone', id: v.id, nid: v.keeper.nid, msg: v.name + ' was sent away by the owner of the house.' + (moved.length || gold ? ' ' + moved.length + ' good' + (moved.length === 1 ? '' : 's') + (gold ? ' and ' + gold.toLocaleString('en-GB') + ' gold' : '') + ' went to your bank.' : '') });
+    return null;
   }
   private vendorPlace(a: Actor, cmd: VendorCmd): string | null {
     if (!this.vendorsOn) return 'Vendors are not open on this server yet.';
@@ -3649,7 +3715,8 @@ export class World {
   }
   /* house { op: 'door', id, open }: the house's door, live state like the world's doors (not saved: shut at every start). Opening
      needs doorRefusal (inside, doors open to all, a friend or better, or a key of this house in the pack); closing is anyone's, never
-     on someone in the doorway. Everyone in the realm hears combat { k: 'house', op: 'door', id, open } (the walls change). */
+     on someone in the doorway. Everyone near hears combat { k: 'house', op: 'door', id, open, by } at once, anyone farther when they
+     come near (doorNews); by is left out for a hidden character. */
   houseDoor(characterId: string, id: unknown, open: boolean): string | null {
     const a = this.actors.get(characterId); if (!a || !a.ch || !this.terrain) return 'Not available.';
     const h = this.houseFor(a, id); if (!h) return 'That house is gone.';
@@ -3668,7 +3735,7 @@ export class World {
       h.doorOpen = false; this.houseDoorsOpen = Math.max(0, this.houseDoorsOpen - 1);
     }
     this.stats.houseDoors++; h.doorCd = this.now + DOOR_CD; COL.houseLeaf(this.worldOf(a.realmId), HS.doorLeaf(door), !h.doorOpen);   // review M1: only this door's leaf changes
-    const ev = { k: 'house', op: 'door', id: h.id, open: h.doorOpen, by: a.nid }; for (const v of this.actors.values()) if (v.viewing && v.realmId === a.realmId) this.sink(v, 'combat', ev);
+    const [mx, my] = HS.doorMid(door); this.doorNews(a.realmId, 'h' + h.id, mx, my, a.hidden || a.gmHidden ? undefined : a.nid);
     return null;
   }
   private houseDoorBlocked(h: House, door: HS.Door, push = false) {
@@ -3688,7 +3755,7 @@ export class World {
         const door = HS.doorOf(h.plan, h.x, h.y, h.side)!;
         if (this.houseDoorBlocked(h, door, true)) { h.doorUntil = this.now + 2; open++; continue; }
         h.doorOpen = false; COL.houseLeaf(this.worldOf(realmId), HS.doorLeaf(door), true);
-        const ev = { k: 'house', op: 'door', id: h.id, open: false }; for (const v of this.actors.values()) if (v.viewing && v.realmId === realmId) this.sink(v, 'combat', ev);
+        const [mx, my] = HS.doorMid(door); this.doorNews(realmId, 'h' + h.id, mx, my);
       }
     }
     this.houseDoorsOpen = open;
@@ -4365,17 +4432,21 @@ export class World {
     const p = this.population(a.realmId); if (!p) return;
     const rows = cleanRows(this.SF, this.creatureOpts!.data.species, raw); a.pets = [];
     a.stabled = cleanStabled(this.SF, this.creatureOpts!.data.species, raw, rows);   // UOR-5a
-    const taken = (x: number, y: number) => { for (const o of this.petLive.values()) if (o.realmId === a.realmId && Math.hypot(o.s.x - x, o.s.y - y) < .45) return true; return false; };
     a.ch.mount = undefined;
     for (const r of rows) {
       if (r.rd && a.ghost) { delete r.rd; r.order = 'stay'; }   // UOR-5c: a ghost does not ride: the horse waits beside it
       if (r.rd) { a.pets.push(r); a.ch.mount = r.type; continue; }   // UOR-5c: in the saddle, out of the world
       if (r.gh) { a.pets.push(r); continue; }   // SBX-14: a spirit stays with its owner, out of the world
-      const at = petSpot(r, a.s.x, a.s.y, (x, y) => p.petStand(x, y), taken);
-      const c = p.petAt(r.type, at.x, at.y, r.hp, { owner: a.characterId, ownerName: a.info.name, row: r.id, order: r.order, tgt: 0, ready: 0, loyal: r.loyal, fedAt: this.now - (r.fedAgo || 0), ...this.bondState(r), ...(r.pack ? { pack: r.pack } : {}) }, r.id);
-      if (c) { r.id = c.id; c.pet!.row = c.id; this.petLive.set(c.nid, c); if (r.pack) stamp(this.SF, r.pack, new Set(allItems(a.ch).map((i: any) => i.sid))); }   // UOR-5b: a pack's ids never share one with the character's
+      this.petPlace(a, p, r);
       a.pets.push(r);   // one that cannot stand anywhere near stays on the character and comes back next time
     }
+  }
+  /* a pet's row stands in the world beside its owner again */
+  private petPlace(a: Actor, p: Population, r: PetRow) {
+    const taken = (x: number, y: number) => { for (const o of this.petLive.values()) if (o.realmId === a.realmId && Math.hypot(o.s.x - x, o.s.y - y) < .45) return true; return false; };
+    const at = petSpot(r, a.s.x, a.s.y, (x, y) => p.petStand(x, y), taken);
+    const c = p.petAt(r.type, at.x, at.y, r.hp, { owner: a.characterId, ownerName: a.info.name, row: r.id, order: r.order, tgt: 0, ready: 0, loyal: r.loyal, fedAt: this.now - (r.fedAgo || 0), ...this.bondState(r), ...(r.pack ? { pack: r.pack } : {}) }, r.id);
+    if (c) { r.id = c.id; c.pet!.row = c.id; this.petLive.set(c.nid, c); if (r.pack) stamp(this.SF, r.pack, new Set(allItems(a.ch).map((i: any) => i.sid))); }   // UOR-5b: a pack's ids never share one with the character's
   }
   private petsOut(a: Actor) {
     this.petRows(a);
@@ -7318,9 +7389,9 @@ export class World {
      fixtures.list). A pile, a tomb, a cage or a bowl pays as one command (MP-01-04): gold and goods into the backpack, journaled as
      a 'loot' source on the character and saved at once; what the pack cannot hold lies in a pile at the fixture (a ground source).
      A shrine heals, cures and forgives the level's shame. The fixture is then used for the realm (fixture { k: 'state', i, used }
-     to everyone in it) and calls what it calls. Live state, not saved: after a restart every fixture stands as the world makes it. */
+     to everyone in it) and calls what it calls. Which are used is saved with the realm (fixturesSystem). */
   get fixturesOn() { return !!(this.SF && this.res && this.res.fixtures && this.res.fixtures.list.length); }
-  private fixturesOf(realmId: string): FixtureState[] {
+  fixturesOf(realmId: string): FixtureState[] {
     let l = this.fixturesBy.get(realmId);
     if (!l) { l = this.res!.fixtures.list.map(([kind, x, y, zone], i) => ({ i, kind, x, y, zone, used: false, back: 0 })); this.fixturesBy.set(realmId, l); }
     return l;
@@ -7348,10 +7419,11 @@ export class World {
       if (pay.gold) { SF.EQ.payFound(ch, pay.gold); moved.push({ def: 'gold', qty: pay.gold, to: characterId }); }   // QA 12-17 F3: never past the carrying limit, the overflow goes to the bank
       for (const [id, q] of pay.goods) { const it = SF.newItem(id, q); if (SF.addItem(ch.pack, it, SF.EQ.capFor(ch)).ok) moved.push({ def: id, qty: q, to: characterId }); else left.push(SF.newItem(id, q)); }
       if (this.ledger) this.ledger.character(characterId, { realm: a.realmId, op: 'fixture.' + f.kind, category: 'loot', gold: pay.gold, moves: { [characterId]: pay.gold }, items: moved, detail: { i, zone: f.zone } });
-      this.inventoryChanged(a, true);
+      this.inventoryChanged(a, true, false, left.length > 0);   // what the pack could not hold lies on the ground: the same write carries it
       return null;
     });
     if (no) return no;
+    if (this.vendorsLive) this.claims.add(a.realmId, characterId, 'fixtures', i);   // PL-05-06: what it paid and its being used go in one write
     if (left.length) {   // game.js give: what the pack cannot hold is left on the ground
       const r = this.addRemains(a.realmId, { name: 'pile', items: left, x: f.x, y: f.y, sect: 0, life: ITEMS.pileLife, pile: true, pk: 'fixture' });
       if (this.ledger) this.ledger.ground(a.realmId, { op: 'loot', category: 'loot', gold: 0, moves: {}, items: itemMoves(left, undefined, r.id), detail: { remains: r.id, fixture: i } });
@@ -8047,18 +8119,19 @@ export class World {
     return true;
   }
   /* a townsperson opens a shut door in its way, or closes one it opened behind it (game.js navStep / navCloseDoors): the same
-     debounce as a character's door and never shut on anyone standing in it; everyone in the realm hears it, as for a character */
+     debounce as a character's door and never shut on anyone standing in it; everyone near hears it, as for a character */
   private folkDoor(realmId: string, i: number, open: boolean, f: Folk | Guard): boolean {   // MP-04-03c: a shift guard's too
     const w = this.worldOf(realmId), d = w.doors[i]; if (!d) return false;
     if (COL.doorOpen(w, i) === open) return true;
     const key = realmId + '#' + i; if (this.now < (this.doorCd.get(key) ?? -1)) return false;
+    const [mx, my] = COL.doorMid(d);
     if (!open) {
-      const [mx, my] = COL.doorMid(d); let blocked = false;
+      let blocked = false;
       this.near(realmId, mx, my, 2, b => { if (b !== f && b.kind !== 'remains' && !(b.kind === 'creature' && b.dead) && COL.inDoor(d, b.s.x, b.s.y, .3)) blocked = true; });
       if (blocked) return false;
     }
     COL.setDoor(w, i, open); this.doorCd.set(key, this.now + DOOR_CD); this.stats.doors++;
-    for (const v of this.actors.values()) if (v.viewing && v.realmId === realmId) this.sink(v, 'door', { i, open, by: f.nid });
+    this.doorNews(realmId, 'd' + i, mx, my, f.nid);
     return true;
   }
   placeKeepers(realmId: string) {
@@ -8140,6 +8213,29 @@ export class World {
     }
     return out;
   }
+  /* PL-05-06 (O-09): what a counter command may change besides the character, put back if it throws (World.command): the shop's purse
+     and shelf, the towns' demand for trade goods, a held town's treasury, and at a stable the pets with the character and in the stalls */
+  private counterMade: (() => void) | null = null;
+  private counterUndoable(a: Actor, k: Keeper) {
+    const back: (() => void)[] = [], post = k.post;
+    const put = (o: any, was: any) => { for (const q of Object.keys(o)) if (!(q in was)) delete o[q]; Object.assign(o, was); };
+    if (post.kind === 'shop') {
+      const P = this.pursesOf(k.realmId), m = this.marketOf(k.realmId), BB = this.bannerBooks.get(k.realmId);
+      if (P) { const p = P.of(post.key), was = { ...p }; back.push(() => put(p, was)); }
+      if (m) { const s = m.shelf(post), was = treeClone(s), demand = treeClone(m.demand); back.push(() => { put(s, was); m.demand = demand; }); }
+      if (BB) { const was = { ...BB.treasury }; back.push(() => put(BB.treasury, was)); }
+    }
+    if (post.role === 'stable' && a.pets) {
+      const pets = a.pets.slice(), stabled = a.stabled && a.stabled.slice(), live = new Set(this.livePets(a));
+      back.push(() => {
+        const p = this.populations.get(a.realmId), now = this.livePets(a);
+        for (const c of now) if (!live.has(c)) { this.petLive.delete(c.nid); if (p) p.banish(c); }
+        a.pets = pets; a.stabled = stabled; const here = new Set(this.livePets(a));
+        if (p) for (const c of live) { const r = here.has(c) ? null : pets.find(x => x.id === c.pet!.row); if (r) this.petPlace(a, p, r); }
+      });
+    }
+    this.counterMade = back.length ? () => { for (const f of back) f(); } : null;
+  }
   private counterOp(characterId: string, cmd: CounterCmd): string | null {
     const a = this.actors.get(characterId); if (!a || !a.ch || !this.eco) return 'Counters are not available.';
     if (a.ghost) return 'The keeper cannot see you.';
@@ -8147,6 +8243,7 @@ export class World {
     const shut = k.post.role === 'trader' && !this.keepers.has(k.nid) ? this.folk.get(a.realmId)?.merchant?.stallShut() : null; if (shut) return shut;   // MP-04-01d: the merchant trades only at a market, alive
     if (Math.hypot(k.s.x - a.s.x, k.s.y - a.s.y) > this.eco.reach + .5) return 'You are no longer at the counter.';
     const SF = this.SF, ch = a.ch, post = k.post;
+    if (cmd.op !== 'open') this.counterUndoable(a, k);
     if (post.kind === 'boat') return 'Speak to the captain to sail.';   // UOR-1e: a captain keeps no counter (voyage)
     if (post.kind === 'vendor') return 'Deal with a hired vendor through its own window.';   // UOR-4a: vendor { op }, never a counter
     if (cmd.op === 'quest') return this.questCounter(a, k, cmd);   // MP-05-10
@@ -8899,6 +8996,7 @@ export class World {
     }
     const near = !!j && Math.hypot(j.f.s.x - a.s.x, j.f.s.y - a.s.y) <= E.NEAR;
     const why = E.claimRefusal(j ? j.st : null, now, town, near); if (why) return why;
+    if (this.vendorsLive) this.claims.add(a.realmId, a.characterId, 'escorts', { c: a.characterId, st: JSON.parse(JSON.stringify(j!.st)), at: Math.floor(now / 60000) * 60000 });   // PL-05-06: the fee and the journey's end go in one write
     const fee = E.fee(j!.st), paid = SF.EQ.payFound(a.ch, fee);   // QA 12-17 F3: what does not fit goes to the bank, never past the limit
     this.inventoryChanged(a, true); const nm = j!.st.name; this.folkSay(j!.f, E.LINES.thanks); this.escortEnd(a.characterId, 'claimed'); this.questHappened(a, { type: 'escort', op: 'done' });
     this.sink(a, 'combat', this.boardView(a, town, `${nm} is safely in ${E.TOWNS[town].n}. The clerk counts out ${fee} gold.${paid.bank ? ' ' + SF.EQ.payNote(paid) : ''}`)); return null;
@@ -10180,12 +10278,13 @@ export class World {
     let snap: CommandSnapshot | null = null;
     try { if (changes && a && a.ch) snap = this.snapshotFor(a); }   // changes false: a look (counter 'open'), nothing to put back
     catch (e) { this.fault('command snapshot', e); return COMMAND_UNDONE; }   // nothing ran yet: nothing changed
-    this.guildMade = null; this.vendorMade = null; this.contractMade = null;
-    try { const r = run(); this.vendorMade = null; this.contractMade = null; return r; }
+    this.guildMade = null; this.vendorMade = null; this.contractMade = null; this.counterMade = null;
+    try { const r = run(); this.vendorMade = null; this.contractMade = null; this.counterMade = null; return r; }
     catch (e) {
       this.fault('command', e); this.stats.commandsUndone++;
       if (this.guildMade) { const m = this.guildMade as { realmId: string; g: Guild }; this.guildsOf(m.realmId).unfound(m.g); const G2 = this.guildsOf(m.realmId); this.bannerOf(m.realmId).prune(x => G2.byId.has(x)); this.guildMade = null; }   // MP-08c: a founding put back with its gold
       const cm = this.contractMade as (() => void) | null; if (cm) { this.contractMade = null; try { cm(); } catch (e4) { this.fault('contract undo', e4); this.stats.undoFailed++; throw new UndoFailed(characterId, e4); } }   // SBX-4
+      const km = this.counterMade as (() => void) | null; if (km) { this.counterMade = null; try { km(); } catch (e5) { this.fault('counter undo', e5); this.stats.undoFailed++; throw new UndoFailed(characterId, e5); } }   // PL-05-06
       const vm = this.vendorMade as (() => void) | null; if (vm) { this.vendorMade = null; try { vm(); } catch (e3) { this.fault('vendor undo', e3); this.stats.undoFailed++; throw new UndoFailed(characterId, e3); } }   // UOR-4a
       if (snap) { try { this.restoreFrom(snap); } catch (e2) { this.fault('command undo', e2); this.stats.undoFailed++; throw new UndoFailed(characterId, e2); } }
       return COMMAND_UNDONE;

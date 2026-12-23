@@ -1359,7 +1359,7 @@ function onlineStep(dt) {
 /* doors (MP-05-01b): the realm's doors are the server's. owDoors sets them all from a list of the closed ones (welcome, reconnect,
    resync): the game's own leaf and collider (setDoor) and the prediction's world (SF_COLLISION.setDoor) together, so the client
    predicts against the doors the server walks you against. owUseDoor asks for the state the player wants; nothing moves until the
-   server's door message, which every client in the realm hears. */
+   server's door message, which every client near the door hears at once and one farther off when it comes near (late: no sound). */
 function owDoors(world, shut) {
   if (!Array.isArray(shut)) return; const c = new Set(shut);
   DOORS.forEach((d, i) => { const open = !c.has(i); SF_COLLISION.setDoor(world, i, open); if (d.open !== open) setDoor(d, open); });
@@ -1367,7 +1367,7 @@ function owDoors(world, shut) {
 function owDoor(p) {
   const W = ONW, d = DOORS[p.i]; if (!d || typeof p.open !== 'boolean') return;
   SF_COLLISION.setDoor(W.world, p.i, p.open);
-  if (d.open !== p.open) { setDoor(d, p.open); sndAt(p.open ? 'door.' + d.mat + '.open' : 'door.' + d.mat + '.close', { x: d.x + .1, y: d.y }, { key: 'door' + d.key }); }
+  if (d.open !== p.open) { setDoor(d, p.open); if (!p.late) sndAt(p.open ? 'door.' + d.mat + '.open' : 'door.' + d.mat + '.close', { x: d.x + .1, y: d.y }, { key: 'door' + d.key }); }
   /* the prediction replays what the server has not applied yet against the door as it now stands; a door shut in front of you
      moves you back by the next state like any correction */
 }

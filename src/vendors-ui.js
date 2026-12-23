@@ -68,6 +68,8 @@ function vnPanel() {
     h += `<div class="sec">Vendor</div><div class="row"><input id="vnname" type="text" maxlength="${SF_HOUSING.VENDOR.NAME_MAX}" value="${esc(String(v.name).split(',')[0])}" aria-label="Name" style="flex:1">${btn('vnrename', 'Rename', {})}${btn('vndismiss', 'Dismiss', {})}</div>`
       + '<p class="note">Dismissing gives back every good and all the gold (what does not fit goes to your bank).</p>';
   }
+  if (v.away) h += `<div class="sec">Your house</div><div class="row"><span class="nm">You own this house and may send this vendor out of it.</span>${btn('vndismiss', 'Send away', {})}</div>`
+    + `<p class="note">The goods and gold go to the bank of ${esc(v.owner)}.</p>`;
   return [String(v.name).split(',')[0] + (v.quit ? ' (closed)' : ', vendor'), h];
 }
 PANELS.vendor = vnPanel;
@@ -88,5 +90,5 @@ ACT.vnrename = () => { const el = document.getElementById('vnname'), n = el ? SF
 ACT.vndismiss = () => { if (!confirmVendorDismiss()) return; vnSend({ op: 'dismiss' }); };
 /* a second press within 4 s confirms (no browser dialog: they block the page) */
 let vnDismissAt = 0;
-function confirmVendorDismiss() { const now = Date.now(); if (now - vnDismissAt < 4000) { vnDismissAt = 0; return true; } vnDismissAt = now; log('Press Dismiss again to send the vendor away.', '#ffb070'); return false; }
+function confirmVendorDismiss() { const now = Date.now(); if (now - vnDismissAt < 4000) { vnDismissAt = 0; return true; } vnDismissAt = now; log(`Press ${VND.view && VND.view.mine ? 'Dismiss' : 'Send away'} again to send the vendor away.`, '#ffb070'); return false; }
 if (window.__SF) Object.assign(window.__SF, { VND, vnBagBtn, vnOpen, vnNews, vnPanel });
