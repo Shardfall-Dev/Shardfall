@@ -21,7 +21,7 @@ any change to what the server stores.
 
 `site/content/pages/privacy.md` is the short version for the closed beta, to be served at `/privacy.html`. **Merging it publishes
 it** (the Pages workflow), so the pull request stays on hold until the owner says yes and gives the name for
-**[OWNER: name]**.
+**[OWNER: company's registered name]**.
 
 ## Before publishing
 

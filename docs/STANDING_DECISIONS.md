@@ -370,3 +370,8 @@ Asmax: "Corpses should be bloody sprite on the ground, with blood" and "EVERY SI
 
 The public contact address in the rules, privacy policy, terms and support page is **support@anniabreen.com** (Cloudflare Email
 Routing to the game's mailbox). The closed beta is for players aged 16 or older; the minimum age at launch is not decided yet.
+
+## Who is named as responsible (owner, 2026-12-23)
+
+The rules, privacy and terms pages name the company as responsible, never the owner personally: no personal name or personal
+e-mail address on them.

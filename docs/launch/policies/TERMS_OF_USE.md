@@ -4,7 +4,7 @@ Effective **[OWNER: date]**.
 
 ## 1. Who we are
 
-Anniabreen Online is run by **[OWNER: legal name]**, **[OWNER: postal address]**, **support@anniabreen.com**. It is an
+Anniabreen Online is run by **[OWNER: company's registered name]**, **[OWNER: company's registered address]**, **support@anniabreen.com**. It is an
 independent game, not affiliated with or endorsed by Electronic Arts or Broadside Games.
 
 ## 2. The service

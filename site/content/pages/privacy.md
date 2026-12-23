@@ -10,7 +10,7 @@ This notice is for players of the Anniabreen Online closed beta, who must be 16 
 
 ## Who is responsible
 
-**[OWNER: name]**, [support@anniabreen.com](mailto:support@anniabreen.com).
+**[OWNER: company's registered name]**, [support@anniabreen.com](mailto:support@anniabreen.com).
 
 ## What we keep
 
