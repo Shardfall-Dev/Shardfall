@@ -23,7 +23,7 @@ async function onApi(method, path, body, extra) {
   return j;
 }
 
-const ON_AUTH_MSG = { cancelled: 'Sign-in was cancelled.', link_expired: 'That link has expired or was already used. Ask for a new one.', failed: 'Sign-in did not complete. Try again.',
+const ON_AUTH_MSG = { beta_code_required: 'This is a closed beta. Enter your beta code below, then sign in again.', beta_full: 'The beta is full right now. No new accounts can be made.', beta_address: 'Several beta accounts were already made from your connection today. Try again tomorrow, or ask us on Discord.', cancelled: 'Sign-in was cancelled.', link_expired: 'That link has expired or was already used. Ask for a new one.', failed: 'Sign-in did not complete. Try again.',
   unavailable: 'The sign-in service is unreachable. Try again shortly.', account_unavailable: 'This account cannot sign in.', account_banned: 'This account is banned. Sign in with your email and password to see why.', account_suspended: 'This account is suspended for now. Sign in with your email and password to see until when and why.', different_account: 'That sign-in belongs to a different account; nothing was linked.',
   open_in_same_browser: 'If you were confirming your email, it is confirmed — sign in below. Password reset links must be opened in the browser where you asked for them.', link_invalid: 'That link is not valid any more.' };
 
@@ -57,7 +57,7 @@ function onBootFromUrl() {
   const err = q.get('auth_error'), notice = q.get('auth_notice'), linked = q.get('linked');
   try { const u = new URL(location.href); ['online', 'auth_error', 'auth_notice', 'linked', 'reauth'].forEach(k => u.searchParams.delete(k)); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (e) { }
   const note = err ? '' : notice ? ON_AUTH_MSG[notice] || '' : st === 'verified' ? 'Your email address is confirmed. Welcome to Anniabreen Online.' : linked ? 'Sign-in method linked.' : '';
-  onOpen({ verified: 'roster', roster: 'roster', reset: 'reset', account: 'account', signin: 'signin' }[st] || 'signin', note).then(() => { if (err) { ON.err = ON_AUTH_MSG[err] || ON_AUTH_MSG.failed; ccRender(); } });
+  onOpen({ verified: 'roster', roster: 'roster', reset: 'reset', account: 'account', signin: 'signin' }[st] || 'signin', note).then(() => { if (err) { ON.err = ON_AUTH_MSG[err] || ON_AUTH_MSG.failed; ON.betaAsk = err === 'beta_code_required'; ccRender(); } });
   return true;
 }
 
@@ -257,12 +257,27 @@ function onLobbyClose(quiet) { const L = ON.lobby; if (!L) return; if (quiet) on
 
 /* ---- markup ---- */
 const onField = (id, label, type, extra) => `<div class="ccfield"><label class="cclab" for="${id}">${label}</label><input id="${id}" name="${id}" type="${type}" ${extra || ''}></div>`;
+/* closed beta (server/src/auth/beta.ts, docs/server/BETA_CODE.md): one shared code, typed once by a new player. Shown on Create an account,
+   and on Sign in only after the server says this sign-in has no game account yet. The server keeps the rule; this only asks. */
+const onBetaOn = () => !!(ON.cfg && ON.cfg.beta), onBetaFull = () => onBetaOn() && !ON.cfg.beta.open;
+function onBetaHtml() {
+  if (!onBetaOn()) return ''; const b = ON.betaVal || {};
+  return `${onField('on-beta', 'Beta code', 'text', `autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="100" required value="${onEsc(b.code || '')}"`)}
+    <label class="ccchk onbeta"><input type="checkbox" id="on-betaok"${b.ok ? ' checked' : ''}> <span>I am <b>16 or older</b>, and I understand this is a test: <b>all characters and everything they own are wiped before launch</b>.</span></label>`;
+}
+async function onBetaSend(may) {   // nothing to do when the code is not asked for on this screen; may: an empty one is fine (someone else, with an account, signs in here)
+  const el = document.getElementById('on-beta'); if (!el || may && !el.value.trim()) return; const ok = document.getElementById('on-betaok');
+  ON.betaVal = { code: el.value.trim(), ok: !!(ok && ok.checked) };
+  if (!ON.betaVal.code) throw { message: 'Enter your beta code.', at: 'on-beta' };
+  if (!ON.betaVal.ok) throw { message: 'Tick the box to go on: you must be 16 or older, and characters are wiped before launch.', at: 'on-betaok' };
+  try { await onApi('POST', '/api/auth/beta', { code: ON.betaVal.code, accept: true }); } catch (e) { if (e.code === 'beta_code_wrong') e.at = 'on-beta'; if (e.code === 'beta_full') { ON.cfg.beta.open = false; ON.betaAsk = false; } throw e; }
+}
 const ON_PROV_NAME = { google: 'Google', apple: 'Apple', discord: 'Discord' };
 function onProvidersHtml() {
   const p = ON.cfg && ON.cfg.providers || {}; const b = [];
-  if (p.google) b.push(`<a class="ccb onprov" href="/api/auth/oauth/google" data-c="on-prov">Continue with Google</a>`);
-  if (p.apple) b.push(`<a class="ccb onprov onapple" href="/api/auth/oauth/apple" data-c="on-prov">Sign in with Apple</a>`);
-  if (p.discord) b.push(`<a class="ccb onprov ondiscord" href="/api/auth/oauth/discord" data-c="on-prov">Continue with Discord</a>`);
+  if (p.google) b.push(`<a class="ccb onprov" href="/api/auth/oauth/google" data-c="on-prov" data-p="google">Continue with Google</a>`);
+  if (p.apple) b.push(`<a class="ccb onprov onapple" href="/api/auth/oauth/apple" data-c="on-prov" data-p="apple">Sign in with Apple</a>`);
+  if (p.discord) b.push(`<a class="ccb onprov ondiscord" href="/api/auth/oauth/discord" data-c="on-prov" data-p="discord">Continue with Discord</a>`);
   return b.length ? `<div class="onor"><span>or</span></div><div class="ccmenu">${b.join('')}</div>` : '';
 }
 const onBanner = () => `${ON.msg ? `<p class="onmsg" role="status">${onEsc(ON.msg)}</p>` : ''}${ON.err ? `<p class="onerr" role="alert">${onEsc(ON.err)}</p>` : ''}`;
@@ -278,12 +293,13 @@ function onHtml() {
   if (v === 'unavailable') return onFrame('Online play is not available here', `<p>${ON.err ? onEsc(ON.err) : 'This copy of the game is not connected to an Anniabreen Online server (for example the GitHub Pages build). Online play needs the server.'}</p>
     <p class="ccnote">Offline play works exactly as before and your saved character is untouched.</p><div class="ccmenu">${ccBtn('on-home', 'Back to the title', {}, 'pri big')}</div>`);
   if (v === 'signin') return onFrame('Sign in', `${onAlpha()}<form class="onform" data-f="signin" novalidate>${onField('on-email', 'Email', 'email', 'autocomplete="username" inputmode="email" required maxlength="254"')}
-    ${onField('on-pw', 'Password', 'password', 'autocomplete="current-password" required maxlength="72"')}${onCaptchaHtml('login')}<div class="ccmenu"><button class="ccb pri big" type="submit"${busy}>Sign in</button></div></form>
+    ${onField('on-pw', 'Password', 'password', 'autocomplete="current-password" required maxlength="72"')}${ON.betaAsk ? onBetaHtml() : ''}${onCaptchaHtml('login')}<div class="ccmenu"><button class="ccb pri big" type="submit"${busy}>Sign in</button></div></form>
     ${onProvidersHtml()}<div class="onlinks">${ccBtn('on-view', 'Create an account', { v: 'register' }, 'sm')}${ccBtn('on-view', 'Forgot your password?', { v: 'forgot' }, 'sm')}</div>
     ${ON_ONLY ? '' : '<p class="ccnote">Your offline character stays in this browser and is never uploaded. Online characters are made new, on the server.</p>'}`);
+  if (v === 'register' && onBetaFull()) return onFrame('The beta is full', `<p>No new accounts can be made right now. If you already have one, sign in as usual.</p><div class="onlinks">${ccBtn('on-view', 'Sign in', { v: 'signin' }, 'sm')}</div>`);
   if (v === 'register') return onFrame('Create an account', `${onAlpha()}<form class="onform" data-f="register" novalidate>${onField('on-name', 'Display name <span class="ccnote">(optional)</span>', 'text', 'autocomplete="nickname" maxlength="32"')}
     ${onField('on-email', 'Email', 'email', 'autocomplete="email" inputmode="email" required maxlength="254"')}${onField('on-pw', 'Password <span class="ccnote">(at least 10 characters)</span>', 'password', 'autocomplete="new-password" required minlength="10" maxlength="72"')}
-    ${onField('on-pw2', 'Repeat the password', 'password', 'autocomplete="new-password" required minlength="10" maxlength="72"')}${onCaptchaHtml('register')}<div class="ccmenu"><button class="ccb pri big" type="submit"${busy}>Create account</button></div></form>
+    ${onField('on-pw2', 'Repeat the password', 'password', 'autocomplete="new-password" required minlength="10" maxlength="72"')}${onBetaHtml()}${onCaptchaHtml('register')}<div class="ccmenu"><button class="ccb pri big" type="submit"${busy}>Create account</button></div></form>
     ${onProvidersHtml()}<div class="onlinks">${ccBtn('on-view', 'I already have an account', { v: 'signin' }, 'sm')}</div>`);
   if (v === 'sent') return onFrame('Check your email', `<p>We sent a link to ${ON.sentTo ? `<b>${onEsc(ON.sentTo)}</b>` : 'your address'} to confirm it. Open it <b>in this browser</b> to finish; it signs you in.</p><p class="ccnote">No email after a few minutes? Check the spam folder, or try again.</p><div class="onlinks">${ccBtn('on-view', 'Back to sign in', { v: 'signin' }, 'sm')}</div>`);
   if (v === 'forgot') return onFrame('Reset your password', `<form class="onform" data-f="forgot" novalidate>${onField('on-email', 'Email', 'email', 'autocomplete="email" inputmode="email" required maxlength="254"')}${onCaptchaHtml('recover')}<div class="ccmenu"><button class="ccb pri big" type="submit"${busy}>Send a reset link</button></div></form><div class="onlinks">${ccBtn('on-view', 'Back to sign in', { v: 'signin' }, 'sm')}</div>`);
@@ -466,9 +482,9 @@ function onDrawPortraits() { onCaptchaMount(); document.querySelectorAll('#ccin 
 
 /* ---- events (delegated from the title screen's listeners in src/creation-ui.js) ---- */
 async function onClick(c, d) {
-  if (c === 'on-prov') return;   // a plain link to the provider start: the browser navigates
+  if (c === 'on-prov') return document.getElementById('on-beta') ? onAct(async () => { await onBetaSend(); location.assign('/api/auth/oauth/' + d.p); }) : undefined;   // a plain link to the provider start: the browser navigates (with the beta code asked for, the code goes first)
   if (c === 'on-home') { onLobbyClose(true); CCD.screen = 'home'; ccRender('[data-c=online]'); return; }
-  if (c === 'on-view') { ON.view = d.v; ON.err = ''; ON.msg = ''; ccRender(onFocusFor()); return; }
+  if (c === 'on-view') { ON.view = d.v; ON.betaAsk = false; ON.err = ''; ON.msg = ''; ccRender(onFocusFor()); return; }
   if (c === 'on-roster') { ON.err = ''; ON.msg = ''; return onLoadRoster(); }
   if (c === 'on-account') { ON.err = ''; ON.msg = ''; return onLoadAccount(); }
   if (c === 'on-gm') { ON.err = ''; ON.msg = ''; return onLoadGm(); }
@@ -513,11 +529,11 @@ async function onSubmit(form) {
   let at = null;
   await onAct(async () => { try {
     ON.msg = '';
-    if (f === 'signin') { if (!v('on-email') || !v('on-pw')) throw { message: 'Enter your email and password.' }; const r = await onApi('POST', '/api/auth/login', onCaptchaBody({ email: v('on-email'), password: v('on-pw') })); await onRefreshSession(); if (r.csrfToken && ON.session) ON.session.csrfToken = r.csrfToken; return onLoadRoster(); }
+    if (f === 'signin') { if (!v('on-email') || !v('on-pw')) throw { message: 'Enter your email and password.' }; await onBetaSend(true); let r; try { r = await onApi('POST', '/api/auth/login', onCaptchaBody({ email: v('on-email'), password: v('on-pw') })); } catch (e) { if (e.code === 'beta_code_required') { ON.betaAsk = true; e.at = 'on-beta'; e.message = ON_AUTH_MSG.beta_code_required; } throw e; } ON.betaAsk = false; ON.betaVal = null; await onRefreshSession(); if (r.csrfToken && ON.session) ON.session.csrfToken = r.csrfToken; return onLoadRoster(); }
     if (f === 'register') {
       if (!onMailOk(v('on-email'))) throw ON_MAIL_ERR; if (v('on-pw').length < 10) throw { message: 'The password needs at least 10 characters.', at: 'on-pw' }; if (v('on-pw') !== v('on-pw2')) throw { message: 'The two passwords differ.', at: 'on-pw2' };
       const body = { email: v('on-email').trim(), password: v('on-pw') }; if (v('on-name').trim()) body.displayName = v('on-name').trim();
-      await onApi('POST', '/api/auth/register', onCaptchaBody(body)); ON.sentTo = body.email; ON.view = 'sent'; return;
+      await onBetaSend(); await onApi('POST', '/api/auth/register', onCaptchaBody(body)); ON.betaVal = null; ON.sentTo = body.email; ON.view = 'sent'; return;
     }
     if (f === 'forgot') { if (!onMailOk(v('on-email'))) throw ON_MAIL_ERR; const r = await onApi('POST', '/api/auth/recover', onCaptchaBody({ email: v('on-email') })); ON.msg = r.message; ON.view = 'signin'; return; }
     if (f === 'reset' || f === 'password') {

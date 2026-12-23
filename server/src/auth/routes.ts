@@ -31,13 +31,30 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
     setSessionCookie(cfg, reply, created.token, kind === 'recovery' ? cfg.recoveryTtlMs : cfg.sessionTtlMs);
   };
 
+  /* closed beta (auth/beta.ts): the shared code, with the two things a tester accepts; answers with the pass cookie */
+  app.post<{ Body: { code: string; accept: boolean } }>('/api/auth/beta', { config: authLimit, schema: { body: { type: 'object', additionalProperties: false, required: ['code', 'accept'], properties: { code: { type: 'string', minLength: 1, maxLength: 100 }, accept: { type: 'boolean' } } } } },
+    async (req, reply) => {
+      checkMutationOrigin(cfg, req);
+      if (!sessions.beta.on) return { ok: true };
+      if (!req.body.accept) throw fail(400, 'beta_accept', 'Tick the box: you are 16 or older and know that characters are wiped before launch.');
+      await sessions.beta.redeem(req, reply, req.body.code);
+      return { ok: true };
+    });
+  /* a sign-in that ends without a game account leaves no live session behind at Supabase either */
+  const refused = async (s: { access_token: string }) => { try { await sessions.auth.logout(s.access_token, 'local'); } catch { /* it expires by itself */ } };
+
   app.post<{ Body: { email: string; password: string; displayName?: string; captchaToken?: string } }>('/api/auth/register', { config: authLimit, schema: { body: { type: 'object', additionalProperties: false, required: ['email', 'password'], properties: { email: EMAIL, password: PASSWORD, displayName: DISPLAY, captchaToken: CAPTCHA_TOKEN } } } },
     async (req, reply) => {
       checkMutationOrigin(cfg, req);
       await captcha.check(req.body.captchaToken, req.ip, 'register');
+      const pass = await sessions.beta.needPass(req);   // closed beta: no code, no sign-up and no e-mail
       const { verifier, challenge } = pkcePair();
       const flow = await sessions.createFlow('signup', verifier, { provider: 'email' });
-      try { await sessions.auth.signUp(req.body.email.trim(), req.body.password, callbackUrl, challenge, req.body.displayName?.trim()); }
+      try {
+        const made = await sessions.auth.signUp(req.body.email.trim(), req.body.password, callbackUrl, challenge, req.body.displayName?.trim());
+        const id = made?.user?.id || made?.id;   // for an address already registered Supabase answers a made-up id: its row is never used and is swept after 7 days
+        if (pass && typeof id === 'string') await sessions.beta.remember(id, pass);
+      }
       catch (e) {
         if (e instanceof AuthError && e.unavailable) throw fail(503, 'auth_unavailable', 'The sign-in service is unreachable. Try again shortly.');
         if (e instanceof AuthError && (e.code === 'weak_password' || /password/i.test(e.message))) throw fail(400, 'weak_password', 'Choose a stronger password (at least 10 characters, not a common one).');
@@ -65,7 +82,9 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
         throw fail(401, 'invalid_credentials', 'The email or password is not right.');
       }
       const old = req.cookies[cookieNames(cfg).session]; if (old) { const prev = await sessions.lookup(old); if (prev) await sessions.revoke(prev.id, 'replaced_by_login'); }
-      const created = await sessions.create(s);
+      let created;
+      try { created = await sessions.create(s, 'full', sessions.beta.newcomer(req)); } catch (e) { if (/^beta_/.test((e as any).code)) await refused(s); throw e; }
+      if (sessions.beta.on) sessions.beta.clear(reply);
       sessionReply(reply, created);
       return { ok: true, csrfToken: created.csrf };
     });
@@ -184,7 +203,10 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
     const old = req.cookies[cookieNames(cfg).session]; if (old) { const prev = await sessions.lookup(old); if (prev) await sessions.revoke(prev.id, 'replaced_by_login'); }
     const kind = flow.kind === 'recovery' ? 'recovery' : 'full';
     let created;
-    try { created = await sessions.create(s, kind); } catch (e) { const c = (e as AuthError).code; return reply.redirect(home('signin', { auth_error: c === 'account_banned' || c === 'account_suspended' ? c : 'account_unavailable' }), 303); }   // PL-11-01
+    try { created = await sessions.create(s, kind, sessions.beta.newcomer(req)); } catch (e) { const c = (e as AuthError).code;
+      if (/^beta_/.test(c)) { await refused(s); return reply.redirect(home('signin', { auth_error: c }), 303); }
+      return reply.redirect(home('signin', { auth_error: c === 'account_banned' || c === 'account_suspended' ? c : 'account_unavailable' }), 303); }   // PL-11-01
+    if (sessions.beta.on) sessions.beta.clear(reply);
     sessionReply(reply, created, kind);
     return reply.redirect(home(kind === 'recovery' ? 'reset' : flow.kind === 'signup' ? 'verified' : 'roster'), 303);
   });

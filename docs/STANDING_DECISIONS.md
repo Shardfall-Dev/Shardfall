@@ -418,3 +418,9 @@ The question did not name hurt travellers (`ROAD_RESCUE`), travellers' warnings 
 ## Attack spells against creatures (2026-12-23, the coordinator's choice for the owner to change)
 
 A player's attack spell does double damage to a wild creature (`MG.VS_CREATURE`, src/magery.js), after resist and focus. Players, townsfolk, guards, pets and summons take it as before; Earthshaker is never doubled.
+
+## Closed beta with one shared code (owner, 2026-12-23)
+
+"And create account with code", "Like I send one same code to everyone." The closed beta on the test realm takes new accounts only with one
+code, the same for everyone; 16 or older; characters are wiped before launch. The code is a server secret and never goes into the
+repository, an issue or a pull request. `docs/server/BETA_CODE.md`.

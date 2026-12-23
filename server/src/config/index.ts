@@ -1,6 +1,7 @@
 /* Server configuration — environment only (see .env.example). Secrets never have defaults; a missing one stops the server at
    start-up with a clear message instead of running half-configured. */
 import { captchaConfig, type CaptchaConfig } from '../auth/captcha';
+import { betaConfig, type BetaConfig } from '../auth/beta';
 import fs = require('node:fs');
 import path = require('node:path');
 import { parseGmHash, type GmHash } from '../gm/password';
@@ -23,6 +24,7 @@ export interface Config {
   sessionTtlMs: number; sessionIdleMs: number; recoveryTtlMs: number; reauthWindowMs: number; providerRecheckMs: number; providerGraceMs: number;
   oauth: { google: boolean; apple: boolean; discord: boolean };
   captcha: CaptchaConfig | null;   // TURNSTILE_SITE_KEY + TURNSTILE_SECRET_KEY: optional Cloudflare Turnstile on email sign-up/sign-in/reset (auth/captcha.ts)
+  beta: BetaConfig | null;   // BETA_CODE + BETA_MAX_ACCOUNTS: closed beta, one shared sign-up code (auth/beta.ts); null: sign-up as always
   roadAftermath: boolean;   // ROAD_AFTERMATH: a robbery on the cart road leaves a scene and tracks (server/src/world/aftermath.ts)
   onlineOnly: boolean;   // ONLINE_ONLY (owner, 2026-12-16): the page this realm serves offers no single-player game
   characterPurgeDays: number;
@@ -133,6 +135,7 @@ export function loadConfig(e: NodeJS.ProcessEnv = process.env): Config {
     providerGraceMs: 60 * 60_000,
     oauth: { google: bool(e.OAUTH_GOOGLE_ENABLED, false), apple: bool(e.OAUTH_APPLE_ENABLED, false), discord: bool(e.OAUTH_DISCORD_ENABLED, false) },
     captcha: captchaConfig(e),   // anticheat audit 2026-12-18: off unless both Turnstile keys are set
+    beta: betaConfig(e),
     onlineOnly: bool(e.ONLINE_ONLY, false),
     roadAftermath: bool(e.ROAD_AFTERMATH, true),
     characterPurgeDays: num(e.CHARACTER_PURGE_DAYS, 7, 0, 90, 'CHARACTER_PURGE_DAYS'),

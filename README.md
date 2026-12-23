@@ -42,6 +42,13 @@ Sixth round of the bug hunt: three players on a local realm trading, in a party 
 - Numbers use full-height figures, so a zero no longer looks like the letter o.
 - Tests: `tests/online-reconnect.test.js`, `tests/server/unit/party.test.ts`, `vendors.test.ts`, `housing.test.ts`.
 
+## vNEXT — One beta code for everyone
+
+- Closed beta: a new player types one shared code once on **Create an account**, and accepts there that they are 16 or older and that characters are wiped before launch. Accounts that exist sign in as before.
+- The game server keeps the rule where a game account is made, so a sign-up sent straight to Supabase, Google or Discord gets nothing without the code. Wrong codes, accounts per address and accounts in all are limited.
+- `BETA_CODE` (secret) and `BETA_MAX_ACCOUNTS`; neither set, sign-up is as it was. The "Deploy server" workflow has `settings_only` to change them without a build. How to: `docs/server/BETA_CODE.md`.
+- Tests: `tests/server/beta-code.test.ts`, `tests/server/unit/beta-code.test.ts`.
+
 ## vNEXT — Practice creatures give nothing, and the bank lesson wants real gold
 
 From Codex's gameplay QA of v0.328 (2026-12-23), offline and online alike.
