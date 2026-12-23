@@ -138,6 +138,7 @@ const TAMABLE = new Set(['hare', 'rat', 'deer', 'boar', 'hound', 'wreckcrab', 'b
    veteran tamer takes, the gear the population packs for a veteran to put on, the gatherer's tools and goods, the artisan's round,
    the captain's voyage, the price a vendor asks for a dagger */
 const DUEL_REGS = ['black_pearl', 'blood_moss', 'garlic', 'ginseng', 'mandrake_root', 'nightshade', 'spider_silk', 'sulfurous_ash'];
+const MAGE_BOOK = ['magery.04', 'magery.05'];   // Lesser Mend, Arcane Arrow: MG.STARTER, what the creator writes into a new mage's book
 const DUEL_BOOK = ['magery.05', 'magery.12', 'magery.18', 'magery.29', 'magery.30', 'magery.42'];
 const DUEL_ATTACK: [string, number][] = [['magery.42', 20], ['magery.30', 11], ['magery.18', 9], ['magery.12', 6], ['magery.05', 4]];
 const BEASTS = new Set(['bear', 'black_bear', 'grizzly_bear', 'timber_wolf', 'grey_wolf', 'boar', 'cougar', 'hound', 'great_hart']);
@@ -1516,10 +1517,12 @@ export class Population {
       await tg.db.query(`update game.characters set skills = skills || $2::jsonb, str = $3, dex = $4, int = $5, stat_locks = '{"str":"lock","dex":"lock","int":"lock"}'::jsonb, bound_shrine = coalesce($6, bound_shrine) where id = $1`,
         [id, JSON.stringify(sk), vs, vd, vi, bound]);
     } else if (bound) await tg.db.query(`update game.characters set bound_shrine = $2 where id = $1`, [id, bound]);
-    if (role === 'duelist') {   // its spellbook holds the duel's six spells
+    const book = role === 'duelist' ? DUEL_BOOK : role === 'mage' ? MAGE_BOOK : null;
+    if (book) {   /* a duelist's spellbook holds the duel's six spells; a mage's the two it casts (the creator's starter book). A character
+                     reused from an earlier run may have lost its book with its body (full loot), and then it cast nothing all run */
       const bk = (await tg.db.query(`select id from game.items where character_id = $1 and item_def = 'spellbook' order by container, position limit 1`, [id])).rows[0];
-      if (bk) await tg.db.query(`update game.items set props = jsonb_set(props, '{spells}', $2::jsonb) where id = $1`, [bk.id, JSON.stringify(DUEL_BOOK)]);
-      else await tg.db.query(`insert into game.items (character_id, container, slot, position, item_def, qty, props) values ($1, 'pack', null, 79, 'spellbook', 1, $2::jsonb)`, [id, JSON.stringify({ spells: DUEL_BOOK })]);
+      if (bk) await tg.db.query(`update game.items set props = jsonb_set(props, '{spells}', $2::jsonb) where id = $1`, [bk.id, JSON.stringify(book)]);
+      else await tg.db.query(`insert into game.items (character_id, container, slot, position, item_def, qty, props) values ($1, 'pack', null, 79, 'spellbook', 1, $2::jsonb)`, [id, JSON.stringify({ spells: book })]);
     }
     /* one stack per tool: an existing pack stack (the starter kit's, or what an earlier run left) is topped up to the stake, else a new
        stack goes in at its own position */
