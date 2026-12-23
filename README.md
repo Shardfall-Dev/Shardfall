@@ -4,6 +4,12 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Game windows in parchment, leather and wood
+
+- Lists (skills, spellbook, journal, bank, shop, trainer, loot, trade and help) sit on a parchment page with dark ink; the windows have wood grain and stitched leather title straps; the backpack is grained leather; the character numbers are parchment tags; the action bar is a leather belt.
+- Look only: no size, position or button changed.
+- Textures are CC0 (ambientCG), about 11 KB in all, no Ludo credits (`assets/art/ui/skin-v2/`). Edit `tools/art-pipeline/ui_skin.css`, then run `python3 tools/art-pipeline/build_ui_skin.py` and rebuild.
+
 ## vNEXT — Practice creatures give nothing, and the bank lesson wants real gold
 
 From Codex's gameplay QA of v0.328 (2026-12-23), offline and online alike.
