@@ -8,6 +8,7 @@ export declare const BODY: number;
 export declare const WATER: number;
 export declare function makeWorld(o: { W: number; H: number; tiles: Uint8Array; blk: ArrayLike<number>; soft: ArrayLike<number>; rects: number[][]; stairs?: number[][]; doors?: number[][]; sight?: number[]; meta?: Record<string, unknown> }): World;
 export declare function tileAt(w: World, x: number, y: number): number;
+export declare function surface(stairs: ArrayLike<number>[], boxes: ArrayLike<number>[], x: number, y: number): { x: number; y: number; stair: [number, number] | null };
 export declare function stairAt(w: World, x: number, y: number): Stair | null;
 export declare function canStand(w: World, x: number, y: number): boolean;
 export declare function moveBy(w: World, pos: { x: number; y: number }, dx: number, dy: number): number;

@@ -423,7 +423,7 @@ function playerDies(src) {
   if (!protectedRoad) { const look = SF.GEAR.snapshot(P), corpse = SF.deathTransaction(P, GT, { x: P.x, y: P.y });   // the look is taken before the items move
   addEnt({ kind: 'corpse', mine: true, name: 'your body', x: P.x, y: P.y, cont: corpse, expires: corpse.expires, gear: look, t0: GT, sect: P.sect || 0 }); }
   for (const e of ents) if (e.target === P) { e.target = null; e.state = 'return'; }
-  log(`You have died${src ? ' to a ' + (src.name || 'foe') : ''}. ${gh ? 'Your belongings stay with you.' : protectedRoad ? 'Your belongings stay with you on this protected road.' : 'Your tradeable belongings stay on your body for 12 minutes.'}`, '#ff6a5a'); SFXA.cancelPending(); snd('player.death');
+  log(`You have died${diedTo(src && (src.name || 'foe'))}. ${gh ? 'Your belongings stay with you.' : protectedRoad ? 'Your belongings stay with you on this protected road.' : 'Your tradeable belongings stay on your body for 12 minutes.'}`, '#ff6a5a'); SFXA.cancelPending(); snd('player.death');
   if (gh) ghDeath();   // the ghost is carried to the nearest healer or shrine
   save(); refreshHud(); renderPanel();
 }
@@ -434,7 +434,16 @@ function ghostBody() {
   mine.sort((a, b) => { const ka = key(a), kb = key(b); for (let i = 0; i < 3; i++) if (ka[i] !== kb[i]) return ka[i] - kb[i]; return 0; });
   return mine[0] || null;
 }
-function nearestRes() { let best = null, bd = 1e9; for (const s of SHRINES) { const d = Math.hypot(s.x + .5 - P.x, s.y + .5 - P.y); if (d < bd) { bd = d; best = { x: s.x + .5, y: s.y + .5, n: s.n } } } for (const e of ents) if (e.kind === 'npc' && e.role === 'healer') { const d = dist(e, P); if (d < bd) { bd = d; best = { x: e.x, y: e.y, n: 'healer' } } } return best; }
+/* ' to an orc', ' to the Hollow Mother', ' to Captain Vane', ' of poison': the end of "You have died" */
+function diedTo(n) { return !n ? '' : n === 'poison' ? ' of poison' : ' to ' + (/^(the|an?) /i.test(n) || /^[A-Z]/.test(n) ? n : (/^[aeiou]/i.test(n) ? 'an ' : 'a ') + n); }
+/* above ground: where this place lies in the world outside a dungeon or an upper floor, and the stair that leads there (SF_COLLISION.surface) */
+let SURF_ST = null, SURF_BOX = null;
+function surfaceOf(x, y) {
+  if (!SURF_ST || SURF_ST.n !== STAIRS.length) { SURF_ST = STAIRS.map(s => [s.x, s.y, s.to.x, s.to.y]); SURF_ST.n = STAIRS.length; SURF_BOX = LEVELS.map(L => [L.x0, L.y0, L.x0 + LV, L.y0 + LV]); if (typeof STOREY_SEA !== 'undefined') SURF_BOX.push([STOREY_SEA.x0, STOREY_SEA.y0, STOREY_SEA.x1, STOREY_SEA.y1]); }
+  return SF_COLLISION.surface(SURF_ST, SURF_BOX, x, y);
+}
+/* nearestRes(o): the nearest shrine or healer to o, a place above ground */
+function nearestRes(o = surfaceOf(P.x, P.y)) { let best = null, bd = 1e9; for (const s of SHRINES) { const d = Math.hypot(s.x + .5 - o.x, s.y + .5 - o.y); if (d < bd) { bd = d; best = { x: s.x + .5, y: s.y + .5, n: s.n } } } for (const e of ents) if (e.kind === 'npc' && e.role === 'healer') { const d = dist(e, o); if (d < bd) { bd = d; best = { x: e.x, y: e.y, n: 'healer' } } } return best; }
 /* a legal place to wake up (QA B02-004): open ground a body can stand on, no creature or townsperson underfoot, off the shrine
    stone itself and, at a shrine, inside the 2.5 m reach so the ghost can still be restored again. Nearest to the wanted spot first. */
 function restSpot(cx, cy, prefX, prefY, minD, maxD) {
@@ -2476,7 +2485,7 @@ function lightKindling() {
   if (!spot) return log('There is no room for a fire here.', '#ffb070'); const [fx, fy] = spot;
   if (campWet(fx, fy)) return log(SF_WEATHER.TOO_WET, '#a8c4e0');   // SBX-13: kindling will not catch in the rain (no kindling spent)
   useAbilityReveal('camp'); SF.removeQty(P.pack, 'kindling', 1);
-  if (!skillCheck('camping', 0, 100)) return log('You fail to ignite the campfire.', '#a8a8a8');
+  if (!skillCheck('camping', 0, 100) && !(gq('CF1').s === 'active' && gqStep('CF1') < 2)) return log('You fail to ignite the campfire.', '#a8a8a8');
   const c = { x: fx + .5, y: fy + .5, t0: GT, until: GT + SKD.CAMP.life, secureAt: GT + SKD.CAMP.secureAfter, under: tAt(fx, fy), st: { k: 'fire', x: fx, y: fy, camp: true } };
   tSet(fx, fy, T.FP); CAMPS.push(c); STATIONS.push(c.st); sndAt('world.hearth', c, { gain: .6 });   // the existing fire-pit tile is the campfire
   questEvent({ type: 'camp', op: 'lit' }); log('The kindling catches. You can cook here; stay close and the camp will be secure.', '#ffd090');
@@ -3727,7 +3736,7 @@ function drawOverlay(camX, camY) {
   if (P.bandage) { const b = P.bandage; bar(`${{ heal: 'Bandaging', cure: 'Curing', res: 'Resurrecting' }[b.kind]} ${b.self ? 'self' : b.e.name} · ${Math.max(0, b.t1 - GT).toFixed(1)} s${b.slips ? ' · slips ' + b.slips : ''}`, (GT - b.t0) / (b.t1 - b.t0), '#7ee08a', row++); }
   { const w = wDef(); if (P.armed && w.ammo && !P.ghost) { const aim = (w.inn && w.inn.aim) || SF.ARCHERY.aim, left = SF.swingLeft(P.sw, GT, P.stam, w, dexOf(P), maxStamOf(P)), still = GT - (P.movedAt || -99); bar(left > 0 ? `Reloading ${left.toFixed(1)} s` : still < aim ? 'Stop to aim' : 'Aimed', left > 0 ? 1 - left / swingDelayOf(P, w) : Math.min(1, still / aim), '#ffb060', row++); } }
   if (P.task) bar(P.task.label, (GT - P.task.t0) / (P.task.t1 - P.task.t0), '#6ec6ff', row++);
-  if (P.ghost) { g.fillStyle = 'rgba(40,50,80,.28)'; g.fillRect(0, 0, VW, VH); const r = nearestRes(); if (r) { const [tx, ty] = S(r.x, r.y); const d = Math.round(Math.hypot(r.x - P.x, r.y - P.y)); const a = Math.atan2(ty - py, tx - px); const rad = Math.min(VW, VH) * .32, cx = VW / 2 + Math.cos(a) * rad, cy = VH / 2 + Math.sin(a) * rad; const on = tx > 30 && tx < VW - 30 && ty > 60 && ty < VH - 60;
+  if (P.ghost) { g.fillStyle = 'rgba(40,50,80,.28)'; g.fillRect(0, 0, VW, VH); const up = surfaceOf(P.x, P.y).stair, r = up ? { x: up[0] + .5, y: up[1] + .5, n: 'the way out' } : nearestRes(); if (r) { const [tx, ty] = S(r.x, r.y); const d = Math.round(Math.hypot(r.x - P.x, r.y - P.y)); const a = Math.atan2(ty - py, tx - px); const rad = Math.min(VW, VH) * .32, cx = VW / 2 + Math.cos(a) * rad, cy = VH / 2 + Math.sin(a) * rad; const on = tx > 30 && tx < VW - 30 && ty > 60 && ty < VH - 60;
       if (on) { g.save(); g.translate(tx, ty - 90 - 6 * Math.sin(GT * 5)); g.fillStyle = '#f0c94a'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, 14); g.lineTo(-11, -2); g.lineTo(-4, -2); g.lineTo(-4, -14); g.lineTo(4, -14); g.lineTo(4, -2); g.lineTo(11, -2); g.closePath(); g.fill(); g.stroke(); g.restore(); }
       if (d > 2) { const pul = 1 + .12 * Math.sin(GT * 6); g.save(); g.translate(cx, cy); g.rotate(a); g.scale(pul, pul); g.fillStyle = '#f0c94a'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.moveTo(22, 0); g.lineTo(-12, -15); g.lineTo(-5, 0); g.lineTo(-12, 15); g.closePath(); g.fill(); g.stroke(); g.restore(); g.font = `bold 13px ${PXF}`; g.lineWidth = 3; g.strokeStyle = '#000'; const lb = r.n + ' · ' + d + ' m'; g.strokeText(lb, cx, cy + 32); g.fillStyle = '#f0c94a'; g.fillText(lb, cx, cy + 32); } } }
   if (TRACKS && TRACKS.until > GT) for (const t of TRACKS.list) { const a = (t.bearing - 90) * Math.PI / 180, rad = Math.min(VW, VH) * .38, cx = VW / 2 + Math.cos(a) * rad, cy = VH / 2 + Math.sin(a) * rad * .8; g.fillStyle = 'rgba(110,198,255,.9)'; g.font = `12px ${PXF}`; g.fillText(t.label, cx, cy); }
@@ -3889,6 +3898,7 @@ function bagActions(it) {
   if (it.id === 'sosnote') a += btn('dsread', 'Read', { u: it.uid });   // UOR-6d (src/deepsea.js)
   if (it.id === 'tmap') a += btn('skitem', it.decoded ? 'Where?' : 'Decode', { k: 'decode', u: it.uid }) + (it.decoded && !it.dug ? btn('abil', 'Dig', { id: 'dig' }) : '');
   if (it.id === 'kindling') a += btn('abil', 'Light', { id: 'camp' });
+  if (it.id === 'bedroll') a += btn('abil', 'Make camp', { id: 'camp' });   // beside your own secure fire; without one the camp lines say what is missing
   if (d.trade) a += btn('drop', 'Drop', { u: it.uid });
   return a;
 }
@@ -3995,7 +4005,7 @@ function trainerPanel() { const n = P.talkTo; if (!npcAvail(n) || dist(n, P) > 4
   if (!work.length) return [n.name, gold + stab + trainerRows(n)];
   const tab = PTAB === 'work' || PTAB === 'learn' ? PTAB : (work.some(id => gqReady(id) || (gq(id).s === 'done' && gqOwed(id))) ? 'work' : 'learn');   // online sets PTAB 'buy' for every counter
   PTAB = tab;   // sticky: after a hand-in the next task (or the pay-out) stays on screen instead of the panel flipping back to the lessons
-  return [n.name, `<div class="tabs">${btn('tab', 'Lessons', { t: 'learn' }, tab === 'learn' ? 'ac' : '')}${btn('tab', 'Work' + (work.some(id => gq(id).s === 'none' && !(GQD[id].after && gq(GQD[id].after).s !== 'done')) ? ' !' : ''), { t: 'work' }, tab === 'work' ? 'ac' : '')}<span class="note" style="margin-left:auto">${SF.count(P.pack, 'gold')} gold</span></div>` + (tab === 'work' ? work.map(gqBlock).join('') : stab + trainerRows(n))]; }
+  return [n.name, `<div class="tabs">${btn('tab', stab ? 'Stable' : 'Lessons', { t: 'learn' }, tab === 'learn' ? 'ac' : '')}${btn('tab', 'Work' + (work.some(id => gq(id).s === 'none' && !(GQD[id].after && gq(GQD[id].after).s !== 'done')) ? ' !' : ''), { t: 'work' }, tab === 'work' ? 'ac' : '')}<span class="note" style="margin-left:auto">${SF.count(P.pack, 'gold')} gold</span></div>` + (tab === 'work' ? work.map(gqBlock).join('') : stab + trainerRows(n))]; }
 /* natural attributes with their locks (src/stats.js). Effective values (spells, equipment) show beside when they differ. */
 function statRowsHtml() { const b = SF.STATS.natural(P), L = P.statLocks || SF.STATS.newLocks(), sym = { raise: '▲', hold: '■', lower: '▼' };
   return SF.STATS.KEYS.map(k => { const eff = k === 'dex' ? P.dex + (P.eqDex || 0) : P[k]; const tip = SF.STATS.NAME[k] + ' is trained by ' + SF.STATS.trainedBy(k).join(', ');
@@ -4381,7 +4391,7 @@ const GQD = {
   ED1: { id: 'ED1', guild: 'abforgeyard', npc: 'smith', town: 'abeerdoom', giver: 'Tobias Ironhand', skill: 'blacksmithy', min: 10, n: 'An Edge for Hammer & Mail',
     say: '“Hammer & Mail sells what I forge, and I take no edge from a stranger without seeing it made. Here are practice bars and straps; tongs too, if you have none. Stand by my anvil, open crafting, choose Weapons, then Dagger, in iron, and forge one. Bring it to me.”',
     grant: [{ id: 'ironbar', qty: 3 }, { id: 'strap', qty: 3 }, { id: 'tongs', qty: 1, starter: true, ifNone: true }],
-    under: 'Below Blacksmithy 10 the dagger is beyond you. Buy a lesson from me (Learn), or forge rivets until you reach 10, then come back.',
+    under: 'Below Blacksmithy 10 the dagger is beyond you. Buy a lesson from me (Lessons), or forge rivets until you reach 10, then come back.',
     steps: [
       { t: () => `Forge 1 iron dagger at the mine forge anvil with tongs (${tutDaggerPct()}% a try for you; a failed try uses up the bar and the strap)`, short: () => `Forge an iron dagger at the mine forge (${tutDaggerPct()}% a try)`, need: 1, ev: e => e.type === 'make' && e.out === 'dagger' && e.mat === 'iron' && e.stn === 'anvil' && e.town === 'abeerdoom' ? e.qty : 0, own: e => e.uid, at: () => TUT_SPOT.anvil() },
       { t: 'Give Tobias Ironhand the dagger you forged', short: 'Give Tobias the dagger', deliver: { id: 'dagger', mat: 'iron', n: 1, fresh: true, own: 'ED1' }, at: () => gqNpc(GQD.ED1) }],
@@ -4406,7 +4416,7 @@ const GQD = {
     reward: { gold: 10 }, done: '“Now you know what a shop pays and asks. Sell loot where the price is best, and never carry your savings to a fight.”',
     next: 'Brother Cael at the House of the White Hand teaches the bandage (Binding Wounds).' },
   BD1: { id: 'BD1', guild: 'abwhite', npc: 'healer', town: 'abeerdoom', giver: 'Brother Cael', skill: 'healing', min: 0, plain: true, n: 'Binding Wounds',
-    say: '“A bandage is the cheapest healer there is. Use it on yourself, or on a friend, standing close and in sight; it takes a few heartbeats and a blow will spoil it. Cure poison and raise the fallen come with skill, later. Here are three bandages. Hurt yourself in an honest fight first: the rats in the barracks yard south of Hale’s hall will oblige. Then bind two wounds and come back.”',
+    say: '“A bandage is the cheapest healer there is. Use it on yourself, or on a friend, standing close and in sight; it takes a few heartbeats and a blow will spoil it. Cure poison and raise the fallen come with skill, later. Here are three bandages. Hurt yourself in an honest fight first: the dock rats in the fields outside the city walls will oblige, once you strike one. Then bind two wounds and come back.”',
     grant: [{ id: 'bandage', qty: 3 }],
     steps: [
       { t: 'Bind 2 wounds with a bandage: use it from your pack on yourself or a hurt friend, and stay still while it works', short: 'Bind two wounds', need: 2, ev: e => e.type === 'bandage' && e.kind === 'heal' ? 1 : 0, at: () => gqNpc(GQD.BD1) }],
@@ -4468,7 +4478,7 @@ const GQD = {
     say: '“A traveller who cannot make a fire dies of his own foolishness. Out in the wilds, use the kindling: it lights a campfire on a free tile beside you, and a fire cooks and mends and keeps off the dark. Stay close to it a while and the camp becomes secure; with a bedroll you may then make camp. A character who sleeps at their own secure camp, or in an inn, leaves the world at once when they log out, safe; anywhere else the body lingers a few minutes, and anyone may strike it. Kindling is here, and a bedroll if you have none. Light a fire outside the gates, then make camp.”',
     grant: [{ id: 'kindling', qty: 4 }, { id: 'bedroll', qty: 1, ifNone: true }],
     steps: [
-      { t: 'Light a campfire outside the city (use the kindling; it can fail, and each try spends one)', short: 'Light a campfire', need: 1, ev: e => e.type === 'camp' && e.op === 'lit' ? 1 : 0, at: () => gqNpc(GQD.CF1) },
+      { t: 'Light a campfire outside the city (use the kindling; Wendel’s is dry and catches, later on it can fail)', short: 'Light a campfire', need: 1, ev: e => e.type === 'camp' && e.op === 'lit' ? 1 : 0, at: () => gqNpc(GQD.CF1) },
       { t: 'Stay by your fire until the camp is secure, then use the bedroll to make camp', short: 'Make camp by your fire', need: 1, ev: e => e.type === 'camp' && e.op === 'made' ? 1 : 0, at: () => gqNpc(GQD.CF1) }],
     reward: { gold: 15 }, done: '“Now you can cross the wilds and sleep without fear of the road. Never camp on a dungeon stair, and never leave your pack unwatched.”',
     next: 'Nell Cutter on the Silver Net quay teaches keeping out of sight (Out of Sight).' },
@@ -4492,7 +4502,7 @@ const GQD = {
     say: '“A raw fish is half a meal. Stand beside any cooking fire, such as a kitchen hearth, an inn fire or your own campfire, open crafting, pick Cooking and cook the fish. Cooked food heals a little and sells for more. Here are two fish from the morning’s catch, and kindling in case you want a fire of your own outside the walls. Cook one for me.”',
     grant: [{ id: 'fish', qty: 2 }, { id: 'kindling', qty: 2 }],
     steps: [
-      { t: 'Cook a fish at a fire (the Castle Kitchens hearth, or a campfire of your own outside the walls; stand beside it, open crafting, Cooking, Cooked fish)', short: 'Cook a fish at the castle hearth', need: 1, ev: e => e.type === 'make' && e.out === 'cookedfish' ? e.qty : 0, at: () => abHearth() || gqNpc(GQD.CK1) }],   // the Fish Hall has no fire: show the way to the Castle Kitchens hearth
+      { t: 'Cook a fish at a fire (the Castle Kitchens hearth, or a campfire of your own outside the walls; stand beside it, open crafting, Cooking, Grilled perch)', short: 'Cook a fish at the castle hearth', need: 1, ev: e => e.type === 'make' && e.out === 'cookedfish' ? e.qty : 0, at: () => abHearth() || gqNpc(GQD.CK1) }],   // the Fish Hall has no fire: show the way to the Castle Kitchens hearth
     reward: { gold: 10 }, done: '“Hot and good. Eat it when you are hurt, or sell it. Stews and pies come with practice.”',
     next: 'More starter errands open in a later build.' },
   NT1: { id: 'NT1', guild: 'abbank', npc: 'banker', town: 'abeerdoom', giver: 'Aldous Penwright', after: 'BK1', skill: 'itemidentification', min: 0, plain: true, n: 'A Note for the Road',
@@ -4541,7 +4551,7 @@ const GQD = {
     grant: [],
     steps: [
       { t: 'Take on a traveller at a bank’s notice board (Notice board, Escort)', short: 'Take on a traveller', need: 1, ev: e => e.type === 'escort' && e.op === 'take' ? 1 : 0, at: () => gqNpc(GQD.ES1) },
-      { t: 'Bring a traveller safely to the bank of the town they asked for, then claim the fee there', short: 'Bring a traveller safely', need: 1, ev: e => e.type === 'escort' && e.op === 'done' ? 1 : 0, at: () => gqNpc(GQD.ES1) }],
+      { t: 'Bring a traveller safely to the bank of the town they asked for, then claim the fee there (ferries and boats carry them, a moongate does not)', short: 'Bring a traveller safely', need: 1, ev: e => e.type === 'escort' && e.op === 'done' ? 1 : 0, at: () => gqNpc(GQD.ES1) }],
     reward: { gold: 20 }, done: '“Delivered whole, and paid at the far end. Honest work, and the roads are safer for it.”',
     next: 'More starter errands open in a later build.' },
   PT1: { id: 'PT1', guild: 'abbarracks', npc: 'trainer', town: 'abeerdoom', giver: 'Sergeant-at-arms Roderic Hale', skill: 'tactics', min: 0, plain: true, online: true, n: 'Shoulder to Shoulder',
@@ -4563,7 +4573,7 @@ const GQD = {
     grant: [{ id: 'survey_rod', qty: 1, ifNone: true }],
     steps: [
       { t: 'Survey the land with a surveyor’s rod (Survey land on the rod in your pack, then walk or tap the ground)', short: 'Survey land with the rod', need: 1, ev: e => e.type === 'house' && e.op === 'survey' ? 1 : 0, at: () => gqNpc(GQD.HS1) },
-      { t: 'Find a spot where the rod shows the land is good for a house (out past the starter fields, on open wild ground)', short: 'Find land good for a house', need: 1, ev: e => e.type === 'house' && e.op === 'survey' && e.ok ? 1 : 0, at: () => gqNpc(GQD.HS1) }],
+      { t: 'Find a spot where the rod shows the land is good for a house (out past the starter fields, on open wild ground; the nearest is well north of the city)', short: 'Find land good for a house', need: 1, ev: e => e.type === 'house' && e.op === 'survey' && e.ok ? 1 : 0, at: () => gqNpc(GQD.HS1) }],
     reward: { gold: 15 }, done: '“Good land, and you found it yourself. Deeds come from the architect in Mynoc; the upkeep is weekly, so mind your bank.”',
     next: 'More starter errands open in a later build.' },
   VD1: { id: 'VD1', guild: 'abprov', npc: 'provisioner', town: 'abeerdoom', giver: 'Hal Brightwater', after: 'FP1', skill: 'itemidentification', min: 0, plain: true, online: true, n: 'Another’s Stall',
@@ -4777,7 +4787,7 @@ function gqClaim(id) {
   for (const p of d.reward.pins || []) addPin(p);
   if (d.reward.ledger) P.cx.ledger = true;
   if (P.cx.track === id) P.cx.track = null;
-  log(`Quest complete: ${d.n}. +${d.reward.gold} gold${(d.reward.items || []).map(i => ' and ' + (i.n || (/^[aeiou]/i.test(SF.ITEMS[i.id].n) ? 'an ' : 'a ') + SF.ITEMS[i.id].n.toLowerCase())).join('')}.`, '#7ee08a'); snd('quest.complete'); payPending(id, true); save(); renderPanel(true);
+  log(`Quest complete: ${d.n}. +${d.reward.gold} gold${(d.reward.items || []).map(i => ' and ' + (i.n || (/s$/.test(SF.ITEMS[i.id].n) ? 'new ' : /^[aeiou]/i.test(SF.ITEMS[i.id].n) ? 'an ' : 'a ') + SF.ITEMS[i.id].n.toLowerCase())).join('')}.`, '#7ee08a'); snd('quest.complete'); payPending(id, true); save(); renderPanel(true);
 }
 /* what a quest hands over on Accept: Hale's practice sword for a recruit with no melee weapon, Tobias's bars, straps and (when you have none) tongs.
    All of it goes in or none of it does, so a full pack never half-starts a quest. */

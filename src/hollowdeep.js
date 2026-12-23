@@ -72,9 +72,13 @@ function hdTinted(id, metal) {
   for (let i = 0; i < A.length; i += 4) { if (!A[i + 3] || !M[i]) continue; const wp = M[i] / 255, tt = (.299 * A[i] + .587 * A[i + 1] + .114 * A[i + 2]) / ref; for (let j = 0; j < 3; j++) A[i + j] = A[i + j] * (1 - wp) + bsTone(Pc[j], tt) * wp; }
   g.putImageData(d, 0, 0); HD_TINT.set(key, c); return c;
 }
+/* every dungeon draws its lamps, ore faces and chests with kit art; the lamp is the one its own kit has */
+const DUN_LAMP = { bell: 'sb_lantern', liarskeep: 'kp_candelabra', giltmaw: 'gm_brazier', sorrowstone: 'sr_ghostlamp', wyrmhold: 'wh_brazier' };
 function dunTall(g, t, x, y) {
-  if ((t !== T.RK && t !== T.FG && t !== T.LP) || !hdIn(x, y)) return false;
-  let id = t === T.FG ? 'hd_forge' : t === T.LP ? 'hd_lantern' : null, metal = null;
+  if (t !== T.RK && t !== T.FG && t !== T.LP && t !== T.CH) return false;
+  const L = levelOf(x, y); if (!L) return false;
+  let id = t === T.FG ? 'hd_forge' : t === T.LP ? DUN_LAMP[L.dg] || 'hd_lantern' : null, metal = null;
+  if (t === T.CH) { const c = CHESTS.get(y * W + x); id = c && c.open ? 'gm_chest_broken' : 'chest_iron'; }
   if (t === T.RK) { const st = RES.get(y * W + x); if (st && st.n <= 0) id = 'hd_vein_spent'; else { id = ['hd_vein_a', 'hd_vein_b', 'hd_vein_c'][hash(x, y) % 3]; const sv = P && P.cx && P.cx.survey && surveyOf(x, y); if (sv && sv.id && sv.id !== 'iron') metal = sv.id; } }
   const s = ENV_SPR[id]; if (!s || !ENVI[s[0]]) return false;
   const tc = metal && hdTinted(id, metal); if (tc) { g.drawImage(tc, Math.round(SX(x + .5, y + .5) - s[5]), Math.round(SY(x + .5, y + .5) - s[6])); return true; }

@@ -38,6 +38,7 @@ export const TRACKED = ['bandage', 'cloth'];   // what the bots buy and sell: co
 export interface Options {
   seed: number; bots: number; seconds: number; kills: number; disconnects: number; failWindows: number;
   keep?: boolean; log?: (line: string) => void;
+  outlaws?: boolean;     // a band of outlaws robs, dies and walks back all through the run, NPC custody on (outlaw-server.ts); `--outlaws`
   contracts?: boolean;   // the bank bots also work the notice board's contracts (#492 campaign A); default on, `--no-contracts` to play the older workload
 }
 export interface Report {
@@ -58,9 +59,9 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 class ServerProc {
   proc: cp.ChildProcess | null = null; tail: string[] = []; fatal: string[] = []; base: string;
   expected = false; died: { code: number | null; sig: string | null; fatal: string[]; tail: string[] } | null = null;   // an exit nobody asked for
-  constructor(public env: Record<string, string>, public port: number) { this.base = `http://localhost:${port}`; }
+  constructor(public env: Record<string, string>, public port: number, private entry = 'server/src/index.ts') { this.base = `http://localhost:${port}`; }
   async start() {
-    const p = cp.spawn(process.execPath, ['--import', 'tsx', path.join(ROOT, 'server/src/index.ts')], { cwd: ROOT, env: Object.assign({}, process.env, this.env), stdio: ['ignore', 'pipe', 'pipe'] });
+    const p = cp.spawn(process.execPath, ['--import', 'tsx', path.join(ROOT, this.entry)], { cwd: ROOT, env: Object.assign({}, process.env, this.env), stdio: ['ignore', 'pipe', 'pipe'] });
     this.proc = p; this.expected = false; this.fatal = [];
     p.once('exit', (code, sig) => { if (!this.expected && this.proc === p) this.died = { code, sig: sig || null, fatal: this.fatal.slice(-3), tail: this.tail.slice(-8) }; });
     const keep = (d: Buffer) => { for (const l of String(d).split('\n')) if (l.trim()) { this.tail.push(l.slice(0, 2000)); if (/"level":60/.test(l)) this.fatal.push(l.slice(0, 3000)); if (this.tail.length > 60) this.tail.shift(); } };
@@ -212,7 +213,7 @@ export class Harness {
       SESSION_ENCRYPTION_KEY: crypto.randomBytes(32).toString('base64'), AUTH_RATE_LIMIT_PER_MINUTE: '1000', RATE_LIMIT_PER_MINUTE: '100000',
       LOG_LEVEL: process.env.TEST_LOG_LEVEL || 'warn', METRICS_LOG_SECONDS: '0',
     };
-    this.srv = new ServerProc(env, port); await this.srv.start();
+    this.srv = new ServerProc(env, port, this.o.outlaws ? 'tests/server/conservation/outlaw-server.ts' : undefined); await this.srv.start();
     this.log(`server up on ${this.srv.base}, database ${this.dbName}`);
     /* accounts and characters: a session made directly (as tests/server do), the character through the real API, then placed at
        its counter (half at a shop, half at a bank) */
@@ -264,7 +265,7 @@ export class Harness {
     const d = this.srv.died!; this.srv.died = null; this.srv.proc = null; for (const b of this.bots) b.close();
     this.violations.push({ at: 'server exit', check: 'alive', detail: d });
     this.fault(`the server exited by itself (code ${d.code}, signal ${d.sig}): ${(d.fatal[0] || d.tail.join(' | ')).slice(0, 600)}`);
-    await this.admin.query(`drop trigger if exists sf_cons_fail on game.items`);
+    await this.writesWork();
     await this.checkNow('after the server exited');
     await this.srv.start(); this.fault('restarted after the exit'); await this.connectAll();
   }
@@ -273,7 +274,7 @@ export class Harness {
     const inFlight = this.bots.filter(b => b.pending).length;
     await this.srv.kill9(); this.running = false; await drive; for (const b of this.bots) b.close();
     this.fault(`kill -9 #${n} (${inFlight} commands in flight)`);
-    await this.admin.query(`drop trigger if exists sf_cons_fail on game.items`);
+    await this.writesWork();
     await this.checkNow(`after kill -9 #${n}`);
     await this.srv.start(); this.fault(`restarted after kill -9 #${n}`);
     await this.checkNow(`after restart #${n}`);
@@ -283,12 +284,14 @@ export class Harness {
     const r = await this.admin.query(`select pg_terminate_backend(pid) from pg_stat_activity where datname = $1 and application_name = 'shardfall-server'`, [this.dbName]);
     this.fault(`database disconnect #${n}: ${r.rowCount} server connection(s) terminated`);
   }
+  private async writesWork() { await this.admin.query(`drop trigger if exists sf_cons_fail on game.items`); if (this.o.outlaws) await this.admin.query(`drop trigger if exists sf_cons_fail on game.econ_journal`); }
   async failWindow(n: number, ms: number) {
-    await this.admin.query(`drop trigger if exists sf_cons_fail on game.items`);
+    await this.writesWork();
     await this.admin.query(`create trigger sf_cons_fail before insert or update on game.items for each row execute function public.sf_cons_fail()`);
+    if (this.o.outlaws) await this.admin.query(`create trigger sf_cons_fail before insert on game.econ_journal for each row when (new.op like 'npc_%') execute function public.sf_cons_fail()`);
     this.fault(`item writes fail #${n} for ${ms} ms`);
     await sleep(ms);
-    await this.admin.query(`drop trigger if exists sf_cons_fail on game.items`);
+    await this.writesWork();
   }
 
   async run(): Promise<Report> {
@@ -315,7 +318,7 @@ export class Harness {
     while (active < dur) { await sleep(50); active += 50; }
     /* the end: no new commands, the last answers come in, a clean stop, then the final checks */
     this.running = false; await drive;
-    await this.admin.query(`drop trigger if exists sf_cons_fail on game.items`);
+    await this.writesWork();
     if (this.srv.died) await this.serverDied();
     const tEnd = Date.now(); while (this.bots.some(b => b.pending && b.ws) && Date.now() - tEnd < 45_000) await sleep(100);
     const open = this.bots.filter(b => b.pending && b.ws).length; if (open) this.log(`${open} command(s) still unanswered at the end`);
@@ -352,7 +355,7 @@ export async function runConservation(o: Options): Promise<Report> {
 if (require.main === module) {
   const arg = (k: string, d: number) => { const i = process.argv.indexOf('--' + k); return i > 0 ? Number(process.argv[i + 1]) : d; };
   const o: Options = { seed: arg('seed', Date.now() % 100000), bots: arg('bots', 24), seconds: arg('seconds', 120), kills: arg('kills', 4), disconnects: arg('disconnects', 4),
-    failWindows: arg('fail-windows', 3), contracts: !process.argv.includes('--no-contracts'), keep: process.argv.includes('--keep'), log: s => console.log(s) };
+    failWindows: arg('fail-windows', 3), contracts: !process.argv.includes('--no-contracts'), outlaws: process.argv.includes('--outlaws'), keep: process.argv.includes('--keep'), log: s => console.log(s) };
   console.log('conservation harness', JSON.stringify(o, (k, v) => k === 'log' ? undefined : v));
   runConservation(o).then(r => {
     console.log(JSON.stringify(Object.assign({}, r, { violations: r.violations.slice(0, 20) }), null, 1));
