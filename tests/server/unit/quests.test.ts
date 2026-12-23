@@ -634,3 +634,17 @@ test('The Winter Ledger: each chapter waits for the one before, and the ending t
   const paid = (ids: string[]) => ids.reduce((a2, id) => a2 + B.byId.get(id)!.reward.gold, 0);
   assert.equal(paid(['WL1', 'WL2', 'WL3', 'WL4', 'WL5', 'WL6K']), 280); assert.ok(paid(['WL6T']) <= 60 && paid(['WL6C']) <= 60);
 });
+test('The Winter Ledger at the counters: the crown’s ending is taken at the West Bank, the Chamberlain hears it, and Tollin and Sister Ilse refuse the other two', () => {
+  const { w } = world();
+  const { a, k } = beside(w, 'Ledger', 'Aldous Penwright'); a.ch.quests = { WL5: { s: 'done', p: [4, 1] } };
+  const at = (who: string) => { const o = keeper(w, who)!; assert.ok(o, who); a.s.x = o.s.x; a.s.y = o.s.y + 1.2; return o; };
+  assert.equal(ask(w, a, k, 'WL6K', 'accept'), null); assert.equal(q(a, 'WL6K').s, 'active');
+  assert.match(ask(w, a, at('Tollin'), 'WL6T', 'accept')!, /gave your word elsewhere \(The Winter Ledger: The Crown’s Leaf\)/);
+  assert.match(ask(w, a, at('Sister Ilse'), 'WL6C', 'accept')!, /gave your word elsewhere/);
+  assert.equal(a.ch.quests.WL6T, undefined); assert.equal(a.ch.quests.WL6C, undefined);
+  const ck = at('Chamberlain Aldric Vane'); assert.equal(w.counter('Ledger', { op: 'open', at: ck.nid }), null); assert.equal(q(a, 'WL6K').p[0], 1, 'the Chamberlain has the leaf');
+  for (const mon of ['tithe_high', 'tithe_flayer']) questEvent(SF, B, a.ch, { type: 'kill', mon, practice: null, wskill: 'swordsmanship', ranged: false });
+  at('Aldous Penwright'); const gold0 = SF.count(a.ch.pack, 'gold'); assert.equal(ask(w, a, k, 'WL6K', 'claim'), null);
+  assert.equal(q(a, 'WL6K').s, 'done'); assert.equal(SF.count(a.ch.pack, 'gold') - gold0, 60);
+  assert.match(ask(w, a, at('Tollin'), 'WL6T', 'accept')!, /gave your word elsewhere/);
+});
