@@ -3321,13 +3321,24 @@ const hairBoxes = (im, clip, sect) => { const k = 'hb' + im.src + sect; let b = 
   for (let f = 0; f < n; f++) { let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1; for (let y = 0; y < H; y++) for (let x = f * C; x < f * C + C; x++) if (a[(y * im.width + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } b.push(x1 < 0 ? null : [x0 - f * C, x1 - f * C, y0, y1]); }
   return b; };
 function h3Unhair(entry, hairIm, clip, sect) {
-  const src = entry.tint || entry; if (!hairIm.complete && !hairIm.width) return entry; const k = 'uh' + sect, key = entry.tint ? src : src; if (!H3.uh) H3.uh = new WeakMap(); let m = H3.uh.get(key); if (m && m[k]) return m[k];
+  const src = entry.tint || entry; if (!hairIm.complete && !hairIm.width) return entry; const k = 'uh' + sect, key = entry.tint ? src : src; if (!H3.uh) H3.uh = new WeakMap(); let m = H3.uh.get(key); if (m && m[k]) { m[k].t = performance.now(); return m[k]; }
   const B = h3Box(clip), C = B.w, H = B.h, boxes = hairBoxes(hairIm, clip, sect), w = src.width, c = document.createElement('canvas'); c.width = w; c.height = H; const g = c.getContext('2d');
   g.drawImage(src, 0, entry.tint ? 0 : sect * H, w, H, 0, 0, w, H); const d = g.getImageData(0, 0, w, H), a = d.data;
   boxes.forEach((bx, f) => { if (!bx) return; const xa = Math.max(0, bx[0] - 5), xb = Math.min(C - 1, bx[1] + 5), ya = Math.max(0, bx[2] - 9), yb = bx[3] - 6;
     for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++) { const i = (y * w + f * C + x) * 4; if (!a[i + 3]) continue; const r = a[i], gg = a[i + 1], b = a[i + 2], L = .299 * r + .587 * gg + .114 * b;
       if (L < 62 && y <= bx[2] + 6 || r >= gg && gg >= b * .9 && L < 150 && r - b >= (L < 90 ? 7 : 14)) a[i + 3] = 0; } });   // L < 62: the very dark edge of the extra head, above the shoulders
-  g.putImageData(d, 0, 0); const out = { tint: c }; if (!m) H3.uh.set(key, m = {}); m[k] = out; return out;
+  g.putImageData(d, 0, 0); const out = { tint: c, t: performance.now() }; if (!m) H3.uh.set(key, m = {}); m[k] = out; h3UnhairKeep(m, k, out); return out;
+}
+/* Closed beta review, 2026-12-23: these copies were kept for as long as their sheet, one for every sheet and facing ever drawn:
+   89 MB after two and a half minutes in Abeerdoom on a phone-sized page, and rising with every new outfit in view. A phone's
+   browser ends a page that holds too much. Past H3_UH_MAXPX the copies not drawn for longest go (never one drawn in the last
+   few seconds, so a full screen of figures is not made again every frame); a copy that is wanted again is made again. */
+const H3_UH_MAXPX = (() => { try { return matchMedia('(pointer:coarse)').matches ? 8e6 : 24e6; } catch (_) { return 12e6; } })(), H3_UH_FRESH = 4000;
+function h3UnhairKeep(m, k, out) {
+  const L = H3.uhL || (H3.uhL = []); L.push({ m, k, out }); H3.uhPx = (H3.uhPx || 0) + out.tint.width * out.tint.height; if (H3.uhPx <= H3_UH_MAXPX) return;
+  const now = performance.now(); L.sort((a, b) => a.out.t - b.out.t); let n = 0;
+  while (n < L.length && H3.uhPx > H3_UH_MAXPX * .75 && now - L[n].out.t > H3_UH_FRESH) { const e = L[n++], c = e.out.tint; if (e.m[e.k] === e.out) delete e.m[e.k]; H3.uhPx -= c.width * c.height; setTimeout(() => { c.width = c.height = 0; }, 0); }   // emptied after this frame's drawing: Safari frees a canvas late otherwise
+  if (n) L.splice(0, n);
 }
 function h3Stack(ps, sx, sy, B) {
   const W = B.w, H = B.h; if (!H3.cv) { H3.cv = document.createElement('canvas'); H3.ov = document.createElement('canvas'); }
