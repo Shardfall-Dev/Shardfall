@@ -4,6 +4,7 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+<<<<<<< HEAD
 ## vNEXT — Practice creatures give nothing, and the bank lesson wants real gold
 
 From Codex's gameplay QA of v0.328 (2026-12-23), offline and online alike.
@@ -87,6 +88,12 @@ The shrine, town monument, boundary stone, ore bin, mugs, scales, wall map, tall
 ## vNEXT — Forges, anvils, tents and the throne stop being flat blocks
 
 Forges, anvils, workbenches, stills, cooking fires, mine and wild camps, hearths, Abeerdoom's throne and hall pillars are drawn with Blender kit sprites the game already had (`src/propswap.js`). Art only; footprints and collisions are unchanged. The ranked list of what is left: `docs/art/PLACEHOLDERS.md`.
+=======
+## vNEXT — A busy realm gathers movement only when it is sent
+
+- With 100 or more players on, a player's movement goes out every second tick (`SEND_PACE`), but the server gathered it every tick and made two states into one. It now gathers both ticks' moves at once, in the tick it sends (`World.setPace`). Who comes and who goes is still told at once, and every player sees the same picture after every send (`tests/server/unit/pace.test.ts`).
+- Side by side on one core each: about 5 % off the tick at 200 and at 400 players, 5 % fewer bytes.
+>>>>>>> 923e875b (Busy realm: gather a player's movement only in the tick it is sent [skip ci])
 
 ## vNEXT — The server's slowest ticks at 200 players
 
