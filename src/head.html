@@ -188,6 +188,7 @@ body.warmode #me{border-color:#b8452e}
 .onform.onreauth,.ccsec .onform{flex-direction:row;flex-wrap:wrap;align-items:flex-end;gap:8px}.ccsec .onform .ccfield{flex:1;min-width:180px;margin:0}
 .onmsg{padding:8px 12px;border:2px solid #4a6a2a;border-radius:6px;background:#e4efcc;color:#23380f}
 .onerr{padding:8px 12px;border:2px solid #9a2a14;border-radius:6px;background:#f8dccc;color:#5a1408}
+.onbeta{margin:4px 0 12px;min-height:44px}.onform .onbeta input{width:22px}
 .onalpha{padding:8px 12px;border:1px dashed #8a6a3a;border-radius:6px;background:rgba(255,248,228,.6);font-size:14px}
 .onor{display:flex;align-items:center;gap:10px;margin:12px 0;color:var(--dimp);font:12px var(--px)}.onor::before,.onor::after{content:'';flex:1;border-top:1px solid rgba(106,74,38,.45)}
 a.ccb{display:flex;align-items:center;justify-content:center;text-decoration:none}.onprov{min-height:48px}.onapple{background:linear-gradient(#222,#000);border-color:#777}.ondiscord{background:linear-gradient(#6872f5,#4752c4);border-color:#8f96f7;color:#fff}
@@ -236,12 +237,13 @@ body.online #panel{top:calc(50% + 26px);max-height:min(88vh,calc(100vh - 76px))}
 body:has(#mapScr:not([hidden])) #owbar{display:none}   /* the online bar lay over the map's own bar */
 #owend h2,#owline h2{margin:0 0 8px;font:700 22px var(--gothic);color:#4a2e12}
 @media (max-height:500px) and (min-width:621px){#owbar{left:calc(50% + 40px);gap:4px;font-size:11px;padding:3px 5px 3px 7px;max-width:calc(100vw - 330px)}#owbar .owalpha{display:none}#owbar .ccb.sm{padding:3px 6px;font-size:11px;min-height:0}}   /* landscape phones: clear the status panel (left) and the minimap (right) - playtest 2026-12-11 */
+@media (max-height:500px) and (min-width:621px) and (max-width:760px){#owbar>b,#owbar>span:not(.ondot):not(.owghost),#owbar .owlw{display:none}}   /* the smallest phones on their side: the buttons need the room */
 @media (min-width:621px) and (max-width:900px) and (orientation:portrait){#owbar{top:max(136px,calc(env(safe-area-inset-top) + 136px))}body.online #tgt,body.online #ghost{top:calc(env(safe-area-inset-top) + 184px)}}   /* QA-434 W4: on a tablet held upright the bar was as wide as the screen and covered the player frame; it sits under it */
 @media (max-width:620px) and (orientation:portrait){#owbar{top:auto;bottom:max(14px,env(safe-area-inset-bottom));left:auto;right:10px;transform:none;gap:6px;font-size:12px;padding:4px 6px 4px 8px}#owbar .owalpha{display:none}}
 /* a phone held upright (2026-12-23): the online bar was wider than the screen and lay over the action bar, which itself ran off the left edge.
    Bottom to top now: the online bar as a strip of buttons, the action bar across the width, then Attack and Say. */
 @media (max-width:620px) and (orientation:portrait){body{--pb:0px}body.online{--pb:50px}
-#owbar{left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 4px);gap:4px;padding:2px 6px;justify-content:space-between;overflow-x:auto}#owbar>b,#owbar>span:not(.ondot):not(.owghost){display:none}#owbar .ondot{flex:none}#owbar .ccb.sm{flex:none;padding:3px 6px;font-size:11px}
+#owbar{left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 4px);gap:4px;padding:2px 6px;justify-content:space-between;overflow-x:auto}#owbar>b,#owbar>span:not(.ondot):not(.owghost){display:none}#owbar .ondot{flex:none}#owbar .ccb.sm{flex:none;padding:3px 6px;font-size:11px}#owbar .owlw{display:none}@media (max-width:380px){#owbar{gap:2px;padding:2px 4px}#owbar .ccb.sm{padding:3px 4px}}
 body:not(.padon) #abar.tch{bottom:calc(env(safe-area-inset-bottom) + 8px + var(--pb))}
 body.portrait:not(.padon) #act{bottom:calc(env(safe-area-inset-bottom) + 82px + var(--pb) + var(--abh,99px))}
 #b-war{--x:88px!important;--y:2px!important}#b-run{--x:88px!important;--y:50px!important}#b-ride{--x:88px!important;--y:98px!important}   /* beside Attack: at their desktop place they stood in the middle of a phone, over the character */
@@ -252,9 +254,10 @@ body.portrait:not(.padon):has(#abar.two) #log{bottom:calc(env(safe-area-inset-bo
 /* a phone held sideways (2026-12-23 phone test): the bar is narrower than its words on a small phone, and with the ghost's buttons on any phone.
    The buttons keep their size, the words give way (never "Reconnecting"), and what still does not fit scrolls. */
 @media (max-height:500px) and (orientation:landscape) and (max-width:620px){#owbar{left:calc(50% + 54px);max-width:calc(100vw - 290px);flex-wrap:wrap;justify-content:center;font-size:11px;gap:4px;padding:3px 5px}#owbar .owalpha{display:none}#owbar>.ondot.connected~b,#owbar>.ondot.connected~span:not(.owghost){display:none}#owbar .ccb.sm{padding:3px 6px;font-size:11px}}   /* the smallest phones sideways: two short rows between the status panel and the minimap, not a strip over the action bar */
+@media (max-height:500px) and (orientation:landscape) and (max-width:620px){body.online #ghost{top:calc(env(safe-area-inset-top) + 146px);z-index:41}}   /* a ghost's bar is three rows there: the restore box sits under it, over the action bar a ghost cannot use */
 @media (max-height:500px) and (min-width:621px){#owbar .ccb.sm{flex:none}#owbar>b,#owbar>span{white-space:nowrap;flex:none}#owbar{overflow-x:auto}
 #owbar:has(.owghost)>.ondot.connected~b,#owbar:has(.owghost)>.ondot.connected~span:not(.owghost){display:none}}
-@media (max-height:500px) and (min-width:621px) and (max-width:760px){#owbar>.ondot.connected~b,#owbar>.ondot.connected~span:not(.owghost){display:none}}
+@media (max-height:500px) and (min-width:621px) and (max-width:760px){#owbar{left:calc(50% + 57px);max-width:calc(100vw - 300px);gap:2px;padding-left:5px;padding-right:4px}#owbar>.ondot.connected~b,#owbar>.ondot.connected~span:not(.owghost){display:none}}
 /* MP-08h-02: placing a house (src/housing-ui.js), carved wood like the online bar */
 #hsbar{position:fixed;left:50%;bottom:max(96px,calc(env(safe-area-inset-bottom) + 96px));transform:translateX(-50%);z-index:41;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--brass);border-radius:8px;
   background:linear-gradient(rgba(58,40,24,.95),rgba(23,13,7,.95));color:#f3e6c8;font:13px var(--px);box-shadow:0 4px 14px rgba(0,0,0,.5);max-width:calc(100vw - 20px)}

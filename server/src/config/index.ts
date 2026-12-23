@@ -1,6 +1,7 @@
 /* Server configuration — environment only (see .env.example). Secrets never have defaults; a missing one stops the server at
    start-up with a clear message instead of running half-configured. */
 import { captchaConfig, type CaptchaConfig } from '../auth/captcha';
+import { betaConfig, type BetaConfig } from '../auth/beta';
 import fs = require('node:fs');
 import path = require('node:path');
 import { parseGmHash, type GmHash } from '../gm/password';
@@ -23,12 +24,13 @@ export interface Config {
   sessionTtlMs: number; sessionIdleMs: number; recoveryTtlMs: number; reauthWindowMs: number; providerRecheckMs: number; providerGraceMs: number;
   oauth: { google: boolean; apple: boolean; discord: boolean };
   captcha: CaptchaConfig | null;   // TURNSTILE_SITE_KEY + TURNSTILE_SECRET_KEY: optional Cloudflare Turnstile on email sign-up/sign-in/reset (auth/captcha.ts)
+  beta: BetaConfig | null;   // BETA_CODE + BETA_MAX_ACCOUNTS: closed beta, one shared sign-up code (auth/beta.ts); null: sign-up as always
   roadAftermath: boolean;   // ROAD_AFTERMATH: a robbery on the cart road leaves a scene and tracks (server/src/world/aftermath.ts)
   onlineOnly: boolean;   // ONLINE_ONLY (owner, 2026-12-16): the page this realm serves offers no single-player game
   characterPurgeDays: number;
   serveGame: boolean; repoRoot: string;
   trustProxy: boolean | number | string;   // true: every hop; a number: that many proxy hops (Fly.io: 1); a string: trusted proxy addresses
-  originSecret: string | null;   // CF_ORIGIN_SECRET: behind Cloudflare, only requests carrying it are served (ops/origin.ts); adds Cloudflare's hop to a TRUST_PROXY count
+  originSecret: string | null;   // CF_ORIGIN_SECRET: behind Cloudflare, only requests carrying it are served (ops/origin.ts), with the address Cloudflare states (ops/player-address.ts); adds Cloudflare's hop to a TRUST_PROXY count
   logLevel: string;
   metricsToken: string | null; metricsLogSeconds: number;   // GET /api/metrics bearer token (public aggregates when unset); seconds between 'server metrics' log lines (0 = off)
   rateLimit: { globalPerMin: number; authPerMin: number };
@@ -47,6 +49,7 @@ export interface Config {
   shutdownGraceMs: number;
   startTown: string | null;   // every new character's town (owner, 2026-12-17: Abeerdoom); null only for the test suites, whose fixtures start where they say
   creatures: boolean; busyRespawn: boolean;
+  dragons: boolean;   // DRAGONS: the wild dragons' lairs are filled (shared/dragons.js, docs/design/DRAGONS.md); off until their art is in
   npcCustody: boolean;   // NPC_CUSTODY: NPCs keep people's things as themselves (docs/server/NPC_CUSTODY.md); off by default
   roadRescue: boolean;   // ROAD_RESCUE: beasts and brigands can beat down the people on the roads, and a bandage helps them up (server/src/world/rescue.ts)
   hearthwake: 'auto' | 'on' | 'off';   // the Hearthwake winter event at start (shared/hearthwake.js): auto follows the calendar; a GM can change it live
@@ -131,15 +134,16 @@ export function loadConfig(e: NodeJS.ProcessEnv = process.env): Config {
     providerGraceMs: 60 * 60_000,
     oauth: { google: bool(e.OAUTH_GOOGLE_ENABLED, false), apple: bool(e.OAUTH_APPLE_ENABLED, false), discord: bool(e.OAUTH_DISCORD_ENABLED, false) },
     captcha: captchaConfig(e),   // anticheat audit 2026-12-18: off unless both Turnstile keys are set
+    beta: betaConfig(e),
     onlineOnly: bool(e.ONLINE_ONLY, false),
     roadAftermath: bool(e.ROAD_AFTERMATH, false),
     characterPurgeDays: num(e.CHARACTER_PURGE_DAYS, 7, 0, 90, 'CHARACTER_PURGE_DAYS'),
     serveGame: bool(e.SERVE_GAME, true), repoRoot: findRepoRoot(),
     /* a hop count is the safe setting behind one proxy that appends the client's address (Fly.io): `true` trusts the
        left-most X-Forwarded-For entry, which the client itself can write, so per-address limits could be dodged */
-    /* Behind Cloudflare (CF_ORIGIN_SECRET set) there is one more proxy in front of Fly's: Cloudflare appends the player's address
-       to X-Forwarded-For and Fly appends Cloudflare's, so a hop count grows by one. Without it every player would share a few
-       Cloudflare addresses and hit WS_MAX_PER_IP. The secret proves the request came through Cloudflare, so its entry is real. */
+    /* Behind Cloudflare (CF_ORIGIN_SECRET set) the player's address is the one Cloudflare states (ops/player-address.ts). The hop
+       count, one more for Cloudflare, is only the fallback for a request without that header, and it is right only where the
+       host's proxy appends to X-Forwarded-For; behind Fly.io it gives Cloudflare's address. */
     trustProxy: (() => { const t = e.TRUST_PROXY ? (/^true$/i.test(e.TRUST_PROXY) ? true : /^\d+$/.test(e.TRUST_PROXY) ? num(e.TRUST_PROXY, 1, 1, 10, 'TRUST_PROXY') : e.TRUST_PROXY) : false;
       return originSecret && typeof t === 'number' ? t + 1 : t; })(),
     originSecret,
@@ -156,6 +160,7 @@ export function loadConfig(e: NodeJS.ProcessEnv = process.env): Config {
     roadRescue: bool(e.ROAD_RESCUE, false),
     hearthwake: (() => { const v = (e.HEARTHWAKE || 'auto').toLowerCase(); if (v !== 'auto' && v !== 'on' && v !== 'off') throw new Error('HEARTHWAKE must be auto, on or off'); return v as 'auto' | 'on' | 'off'; })(),
     busyRespawn: bool(e.BUSY_RESPAWN, false),   // PL-07-01: creatures come back sooner where many hunt (world/respawn.ts); off until the owner says so
+    dragons: bool(e.DRAGONS, false),
     npcCustody: bool(e.NPC_CUSTODY, false),
     creatures: bool(e.WORLD_CREATURES, true),   // Server Creatures v1: the world's wildlife and monsters (off only for diagnosis)
     rateLimit: { globalPerMin: num(e.RATE_LIMIT_PER_MINUTE, 300, 10, 100000, 'RATE_LIMIT_PER_MINUTE'), authPerMin: num(e.AUTH_RATE_LIMIT_PER_MINUTE, 10, 1, 10000, 'AUTH_RATE_LIMIT_PER_MINUTE') },

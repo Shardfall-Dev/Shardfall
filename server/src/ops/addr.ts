@@ -14,5 +14,5 @@ export function addrPrefix(ip: string): string {
   return full.slice(0, 4).map(x => (x || '0').replace(/^0+(?=.)/, '')).join(':') + '::/64';
 }
 
-/* the key the API rate limits use (Fastify's request.ip; TRUST_PROXY decides what that is) */
+/* the key the API rate limits use (Fastify's request.ip; TRUST_PROXY decides what that is, behind Cloudflare ops/player-address.ts) */
 export const rateKey = (req: { ip: string }) => 'ip:' + addrPrefix(req.ip);

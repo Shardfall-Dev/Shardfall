@@ -188,7 +188,7 @@ function genAnniabreen(carve, disc) {
     for (const y of [634.5, 640.5, 646.5]) lm('butt', 87.5, y, { col: .3 }); for (const y of [632, 636, 644, 648]) place('fence_wood_post', 110.5 + AO, y + .5, { col: true });
     // the orchard and its moongate; a path down to the old tree
     for (let y = 594; y <= 616; y++) for (let x = 96; x <= 150; x++) if (Gt(x, y) !== T.WA && Gt(x, y) !== T.SA) S(x, y, T.G);
-    for (let y = 596; y <= 614; y += 4) for (let x = 98; x <= 148; x += 5) { if (Math.hypot(x - AL.skGate[0], y - AL.skGate[1]) < 6 || Math.abs(x - 127) < 3) continue; place((x + y) % 2 ? 'tree_autumn_birch' : 'tree_marsh_oak', x + AO + .5, y + .5, { col: true }); }
+    for (let y = 596; y <= 614; y += 4) for (let x = 98; x <= 148; x += 5) { if (Math.hypot(x - AL.skGate[0], y - AL.skGate[1]) < 6 || Math.abs(x - 127) < 3) continue; const nw = hash(x, y) % 2 && ENV_SPR.tree_noak_b; place((x + y) % 2 ? (nw ? 'tree_naspen_a' : 'tree_autumn_birch') : nw ? 'tree_noak_b' : 'tree_marsh_oak', x + AO + .5, y + .5, { col: true }); }
     disc(AL.skGate[0] + AO + .5, AL.skGate[1] + .5, 3.5, (x, y) => tSet(x, y, T.RD)); road([[122, 607], [131, 612], [139, 619], [139, 632]], 2, T.DI);
     // mainland side: fenced fields, the stable, the ranger hall, the ferry landing at the end of the forest road
     for (let y = 598; y <= 628; y++) for (let x = 206; x <= 246; x++) { const e = x === 206 || x === 246 || y === 598 || y === 628; if (e && !(y === 628 && (x === 226 || x === 227))) S(x, y, T.FN); else if (!e) S(x, y, y % 2 ? T.CP : T.DI); }
@@ -503,7 +503,7 @@ const LMD = {
   sign(g, p) { const X = SX(p.x, p.y), Y = SY(p.x, p.y); annShadow(g, X, Y, 8, 3); g.fillStyle = '#5a3e22'; g.fillRect(X - 2, Y - 46, 4, 46);
     annPoly(g, '#a07444', [[X - 18, Y - 44], [X + 14, Y - 44], [X + 20, Y - 39], [X + 14, Y - 34], [X - 18, Y - 34]]); annPoly(g, '#8a6038', [[X + 18, Y - 30], [X - 14, Y - 30], [X - 20, Y - 25], [X - 14, Y - 20], [X + 18, Y - 20]]);
     g.fillStyle = '#3a2614'; g.fillRect(X - 12, Y - 40, 18, 1); g.fillRect(X - 8, Y - 26, 18, 1); },
-  gate(g, p) { const X = SX(p.x, p.y), Y = SY(p.x, p.y), c = Y - 48; g.save(); g.translate(X, c); g.scale(1.25, 1.25); g.translate(-X, -c); annShadow(g, X, Y, 20, 8);
+  gate(g, p) { const X = SX(p.x, p.y), Y = SY(p.x, p.y), c = Y - 48; if (VFX.pxHas('moongate')) { annShadow(g, X, Y, 26, 10); VFX.pxLoop(g, 'moongate', X, Y + 2, 1.5, p.x * 5); return; } g.save(); g.translate(X, c); g.scale(1.25, 1.25); g.translate(-X, -c); annShadow(g, X, Y, 20, 8);
     const gr = g.createRadialGradient(X, c, 2, X, c, 36); gr.addColorStop(0, `rgba(220,236,255,${.8 + .15 * Math.sin(GT * 3)})`); gr.addColorStop(.6, 'rgba(90,140,255,.55)'); gr.addColorStop(1, 'rgba(40,80,220,.15)');
     g.fillStyle = gr; g.beginPath(); g.ellipse(X, c, 15, 36, 0, 0, 7); g.fill();
     for (let i = 0; i < 3; i++) { g.strokeStyle = ['#2448b8', '#5a8cff', '#cfe0ff'][i]; g.lineWidth = 5 - i * 1.5; g.beginPath(); g.ellipse(X, c, 16 - i * 1.5, 38 - i * 2, 0, 0, 7); g.stroke(); }

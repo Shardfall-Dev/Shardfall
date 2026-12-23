@@ -4,7 +4,7 @@
    realm-wide). This keeps the hop count but checks the peer: the immediate peer (hop 0) must be a private, loopback or
    link-local address, which is what Fly.io's proxy connects from (172.16.0.0/12 or its fdaa::/16 network); the next hops (Cloudflare's
    edge, when CF_ORIGIN_SECRET is set) are trusted by count, because the origin lock already refuses requests that did not come
-   through Cloudflare. A client on the public internet that reaches the process directly is never believed. */
+   through Cloudflare (the player's own address then comes from ops/player-address.ts, not from this count). A client on the public internet that reaches the process directly is never believed. */
 import net = require('node:net');
 
 const PRIVATE = new net.BlockList();

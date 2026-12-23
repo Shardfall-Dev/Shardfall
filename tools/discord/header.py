@@ -10,6 +10,12 @@ a = argparse.ArgumentParser()
 a.add_argument('src'); a.add_argument('out'); a.add_argument('title'); a.add_argument('sub')
 a.add_argument('--font', default='cinzel700.ttf'); a.add_argument('--x', type=float, default=0.5); a.add_argument('--y', type=float, default=0.45)
 o = a.parse_args()
+# header art carries no date (owner, 2026-12-23: a banner drafted on the 19th went out on the 23rd still saying the 19th);
+# the announcement text says {date}, filled the day it is posted (tools/discord/announce.mjs)
+import re
+MONTHS = 'January|February|March|April|May|June|July|August|September|October|November|December'
+if re.search(rf'\b({MONTHS})\b|\d{{4}}-\d\d-\d\d', o.title + ' ' + o.sub) or re.search(r'\d{4}-\d\d-\d\d', o.out.split('/')[-1]):
+    raise SystemExit('header.py: no dates in header art or its file name; the announcement text carries {date}')
 W, H = 1200, 400
 im = Image.open(o.src).convert('RGB')
 s = max(W / im.width, H / im.height) * 1.15

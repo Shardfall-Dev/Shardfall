@@ -127,7 +127,8 @@ export function judge(name: string, s0: Sample, s1: Sample, samples: Sample[], b
     ack,
     db: { p99Ms: s1.m.db.latency && s1.m.db.latency.p99, slow: (s1.m.db.slow || 0) - (s0.m.db.slow || 0), errors: dbErrs, pool: s1.m.db.pool },
     net: { kBOutPerSecond: secs > 0 ? +(((s1.m.net.bytesOut || 0) - (s0.m.net.bytesOut || 0)) / secs / 1024).toFixed(1) : null, kBInPerSecond: secs > 0 ? +(((s1.m.net.bytesIn || 0) - (s0.m.net.bytesIn || 0)) / secs / 1024).toFixed(1) : null, slowConsumers: slow, realtime: s1.m.realtime },
-    memory: s1.m.memory, eventLoop: s1.m.eventLoop, cpu: s1.m.cpu, gc: s1.m.gc,
+    memory: s1.m.memory, eventLoop: s1.m.eventLoop, cpu: s1.m.cpu, gc: s1.m.gc, host: s1.m.host ? { ...s1.m.host, computeMs: mean(all.map(s => s.m.host.computeMs)), memoryMs: mean(all.map(s => s.m.host.memoryMs)) } : null,   // 2026-12-23: the machine's own speed (server/src/hostspeed.ts), its mean over the window: compare it before comparing two runs
+   
     welcomeMs: { n: welcome.length, p50: pct(welcome, .5), p95: pct(welcome, .95), max: Math.max(0, ...welcome) },
     workload: workload(all),
     worldErrors: errs, unhealthySamples: unhealthy.length, botActions: acts, bots_: d,

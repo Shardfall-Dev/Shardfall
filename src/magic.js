@@ -183,7 +183,7 @@ function releaseHeld(t, extra) {
   const res = sp.legacy ? (applyLegacy(sp, target), true) : effectOn(sp, target, extra || {});
   if (res === false) return false;                                                // effect refused the target: the hold timer keeps running
   playOnce('CastRelease', 0); questEvent({ type: 'cast', spell: sp.id }); P.held = null; AIM = null; P.spellReadyAt = GT + MG.RECOVERY; closeMagicPanel();
-  if (!sp.legacy) { if (sp.delay) snd('magic.release', { key: 'P' }); if (!DELIVERED[sp.effect]) spellSnd(sp, target === P ? P : pos); }   // launch, then the effect where it lands
+  if (!sp.legacy) { if (sp.delay) snd(launchSnd(sp), { key: 'P' }); if (!DELIVERED[sp.effect]) spellSnd(sp, target === P ? P : pos); }   // launch, then the effect where it lands
   if (P.hidden && !(sp.effect === 'concealment' && target === P)) reveal(P.mg && P.mg.invis > GT ? 'Casting ends your invisibility.' : 'Your spell reveals you.');
   if (target !== P && pos.x !== undefined) faceToward(P, pos.x, pos.y);
   return true;
@@ -475,7 +475,7 @@ function summonAt(sp, pt, M) {
   const look = SUMMON_LOOK[sp.id], type = sp.id === 'magery.40' ? pick(['boar', 'hound']) : null;
   const e = addEnt({ kind: 'pet', type, name: type ? 'conjured ' + MON[type].n : look.n, x: pt.x, y: pt.y, hp: s.hp, max: s.hp, state: '', home: { x: pt.x, y: pt.y }, sect: 0, ward: 0, order: 'follow', slots: s.slots, target: null,
     summon: { id: sp.id, wild, banish: s.banishDifficulty, prio: s.targetPriority, M, circle: sp.circle, melee: [s.meleeMin, s.meleeMax, s.meleeIntervalS], ranged: s.rangedMax ? [s.rangedMin, s.rangedMax, s.rangedIntervalS, s.rangeTiles] : null, col: look && look.col, int: sp.id === 'magery.58' ? 10 : 40 }, until: GT + MG.summonLife(sp, M) });
-  FX.push({ k: 'ring', x: e.x, y: e.y, c: (look && look.col) || '#e0e0ff', t0: GT, dur: .9 });
+  VFX.arrive(e.x, e.y); FX.push({ k: 'ring', x: e.x, y: e.y, c: (look && look.col) || '#e0e0ff', t0: GT, dur: .9 });
   log(wild ? `${cap1(e.name)} answer${sp.id === 'magery.33' ? '' : 's'}. They choose their own victims — keep clear.` : `${cap1(e.name)} answers. Select a creature and order your pets to attack.`, '#ffe08a'); return true;
 }
 function summonTarget(p) {

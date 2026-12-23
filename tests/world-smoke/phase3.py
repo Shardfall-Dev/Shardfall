@@ -52,11 +52,11 @@ with sync_playwright() as p:
     const missing = Object.keys(S.MON).filter(k => !S.ECO[k] || need.some(f => S.ECO[k][f] === undefined));
     const badSnd = Object.keys(S.MON).filter(k => { const c = S.CRE[k]; return c && !['alert', 'attack', 'death'].some(e => window.SFXA.has(c + '.' + e)); });
     const silent = Object.keys(S.MON).filter(k => !S.CRE[k] && !S.ECO[k].sndNote && S.ECO[k].snd !== null);
-    const F = S.ECO_FACTIONS; return { n: Object.keys(S.MON).length, missing, badSnd, silent, standIn: ['dire_wolf', 'bear', 'giant_spider'].map(k => [k, S.CRE[k], !!S.ECO[k].sndNote]),
+    const F = S.ECO_FACTIONS; return { n: Object.keys(S.MON).length, missing, badSnd, silent, voiceless: Object.keys(S.MON).filter(k => !S.CRE[k]), standIn: ['dire_wolf', 'bear', 'giant_spider'].map(k => [k, S.CRE[k], !!S.ECO[k].sndNote]),
       fac: [F.rel('guards', 'citizens'), F.rel('guards', 'criminals'), F.rel('orcs', 'goblins'), F.rel('undead', 'wildlife'), F.rel('predators', 'wildlife'), F.rel('orcs', 'adventurers')],
       factionOf: [S.factionOf(S.P), S.factionOf(S.allyOf()), S.factionOf(S.ents.find(e => e.role === 'guard')), S.factionOf(S.ents.find(e => e.role === 'banker')), S.factionOf(S.ents.find(e => e.type === 'skeleton'))] }; }""")
   check(not r['missing'], f"all {r['n']} creature types have a full species profile (faction, habitat, hours, temperament, senses, territory, social, respawn, art)", r)
-  check(not r['badSnd'] and not r['silent'] and all(x[1] and x[2] for x in r['standIn']), 'every sound mapping points at real takes; stand-ins and silent species are documented in the profile', r)
+  check(not r['badSnd'] and not r['silent'] and all(x[1] for x in r['standIn']) and not r['voiceless'], 'every creature kind has a voice (src/worldsound.js) and every voice points at real takes', r)
   check(r['fac'] == ['allied', 'hostile', 'friendly', 'hostile', 'neutral', 'hostile'] and r['factionOf'] == ['adventurers', 'adventurers', 'guards', 'merchants', 'undead'], 'faction table and faction of each actor kind', r)
 
   # 2. regional populations at boot: habitats, caps, valid ground, the new wildlife

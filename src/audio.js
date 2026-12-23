@@ -20,7 +20,8 @@ const WEB = typeof SFX_WEB !== 'undefined' ? SFX_WEB : null;
 const MUS = typeof MUSIC !== 'undefined' ? MUSIC : {};
 const AAC = (() => { try { return !!document.createElement('audio').canPlayType('audio/mp4; codecs="mp4a.40.2"'); } catch (e) { return false; } })();
 const MASTER = .70, MAX_VOICES = 14;
-const LARGE = { 'combat.blast': 1, 'boss.bell': 1, 'magic.storm': 1, 'world.beacon': 1, 'world.bell': 1 };
+const VARY = /^(step|swing|hit|block|parry|gather|bow|crossbow|projectile|skin)\.|\.(alert|attack|death|call)$/;   // heard again and again: no two quite alike
+const LARGE = { 'gather.treefall': 1, 'wolf.howl': 1, 'magic.quake': 1, 'combat.blast': 1, 'boss.bell': 1, 'magic.storm': 1, 'world.beacon': 1, 'world.bell': 1 };
 /* priority: UI 5 · danger/strike/door 3 · actions 2 · footsteps 1 · ambience 0 (distance lowers it further) */
 const prioOf = ev => /^(ui|quest|skill|player)\./.test(ev) ? 5 : /^(hit|block|parry|combat|door|chest|gate|boss)\.|\.(alert|attack|death)$/.test(ev) ? 3 : /^step\./.test(ev) ? 1 : /^world\./.test(ev) ? 0 : 2;
 
@@ -180,12 +181,14 @@ const API = {
   inWorld() { if (inWorld) return; inWorld = true; for (const evs of warmWait.splice(0)) API.warm(evs); if (ctx && ctx.state === 'running') prefetchTakes(); },
   /* play(ev, o): o.pos {x,y} world point (omit for UI and the player's own centred sounds) · o.ent emitter
      o.range culling distance (default 18, large impacts 28) · o.gain extra gain · o.prio · o.key emitter key
+     o.rate playback speed (pitch: a big troll slower than a small one); steps, blows, strokes and creatures also vary by a few per cent
+     o.pan side (-1..1) for a sound with no place
      o.peakIn seconds until the take's loudest moment should land (swings) · o.delay seconds · o.valid() keeps a
      not-yet-audible sound alive · o.late seconds a late decode may slip (default .15) · o.amb ambience bus */
   play(ev, o) {
     o = o || {}; const E = MAN.events[ev];
     if (!E || muted || !ctx || ctx.state !== 'running' || document.hidden) return null;
-    let gain = E.gain * (o.gain === undefined ? 1 : o.gain), pan = 0, prio = o.prio === undefined ? prioOf(ev) : o.prio;
+    let gain = E.gain * (o.gain === undefined ? 1 : o.gain), pan = o.pan || 0, prio = o.prio === undefined ? prioOf(ev) : o.prio;
     if (o.pos) {
       const range = o.range || (LARGE[ev] ? 28 : 18), w = API.where && API.where(o.pos, o.ent);
       if (!w || w.d > range) return null;
@@ -193,17 +196,17 @@ const API = {
       pan = w.pan || 0; prio -= w.d / range;
     }
     if (gain < .004 || !makeRoom(prio)) return null;
-    const rel = takeFor(ev, o.key), now = ctx.currentTime;
-    let when = now + (o.delay || 0); if (o.peakIn !== undefined) when = Math.max(now, now + o.peakIn - (MAN.peak[rel] || 0));
+    const rel = takeFor(ev, o.key), now = ctx.currentTime, rate = (o.rate || 1) * (VARY.test(ev) ? .96 + rand() * .08 : 1);
+    let when = now + (o.delay || 0); if (o.peakIn !== undefined) when = Math.max(now, now + o.peakIn - (MAN.peak[rel] || 0) / rate);
     const late = o.late === undefined ? .15 : o.late;
     const req = { valid: o.valid, src: null, dead: false, cancel() { this.dead = true; pending.delete(this); if (this.src) try { this.src.stop(); } catch (e) { } } };
     pending.add(req);
     const start = buf => {
       if (req.dead || !ctx || muted) return pending.delete(req);
       const t = ctx.currentTime; if (t > when + late) return pending.delete(req);   // decoded after its moment: obsolete
-      const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = buf; g.gain.value = gain; src.connect(g);
+      const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = buf; src.playbackRate.value = rate; g.gain.value = gain; src.connect(g);
       if (pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(p); p.connect(o.amb ? ambBus : sfxBus); } else g.connect(o.amb ? ambBus : sfxBus);
-      const at = Math.max(t, when), v = { src, prio, amb: !!o.amb, end: at + buf.duration + .05 }; req.src = src; req.at = at;
+      const at = Math.max(t, when), v = { src, prio, amb: !!o.amb, end: at + buf.duration / rate + .05 }; req.src = src; req.at = at;
       src.onended = () => { voices.delete(v); pending.delete(req); };
       voices.add(v); src.start(at); if (at <= t + .02) pending.delete(req); else req.voice = v;
     };
@@ -211,8 +214,8 @@ const API = {
     return req;
   },
   /* per frame: a scheduled sound whose action was cancelled before it became audible is dropped */
-  tick() { if (!ctx) return; const t = ctx.currentTime; for (const r of [...pending]) { if (r.at !== undefined && r.at <= t) { pending.delete(r); continue; } if (r.valid && !r.valid()) { r.cancel(); if (r.voice) voices.delete(r.voice); } } },
-  cancelPending, stopCat,
+  tick() { if (!ctx) return; tickLoops(); const t = ctx.currentTime; for (const r of [...pending]) { if (r.at !== undefined && r.at <= t) { pending.delete(r); continue; } if (r.valid && !r.valid()) { r.cancel(); if (r.voice) voices.delete(r.voice); } } },
+  cancelPending, stopCat, bed, loopInto,
   /* UOR-9a: the context and the ambience bus for sounds made in code (src/weather.js rain, wind, thunder); null until the first gesture */
   audioGraph() { return ctx ? { ctx, bus: ambBus } : null; },
   /* music(id): the track this area wants (a MUSIC id, or null for silence); safe to call every frame */
@@ -224,10 +227,44 @@ const API = {
     if (muted) { master.gain.setTargetAtTime(0, t, .015); cancelPending(); setTimeout(() => { if (muted) stopCat('all'); }, 120); }
     else master.gain.setTargetAtTime(MASTER, t, .02);
   },
-  get stats() { return { voices: voices.size, pending: pending.size, lastTake: lastTake.size, bufs: bufs.size, decoded: [...bufs.values()].filter(b => !b.then).length, state: ctx ? ctx.state : 'none' }; }
+  get stats() { return { voices: voices.size, pending: pending.size, lastTake: lastTake.size, bufs: bufs.size, loops: loops.size, decoded: [...bufs.values()].filter(b => !b.then).length, state: ctx ? ctx.state : 'none' }; }
 };
+/* bed(id, ev, o): a recorded sound that keeps going (a campfire). Call it a few times a second with o.pos and o.range; it starts,
+   follows your distance and side, and stops by itself about a second after the calls end or the place falls silent. The event's
+   "loop" in the manifest is the length that repeats; the file holds a little more, so the seam survives a decoder's padding. */
+const loops = new Map(), LOOP_IN = .1;
+function bed(id, ev, o) {
+  const E = MAN.events[ev]; if (!E || !E.loop || muted || !ctx || ctx.state !== 'running' || document.hidden) return;
+  const w = API.where && API.where(o.pos, o.ent), near = 2, d = w ? w.d : Infinity;
+  const g = d >= o.range ? 0 : E.gain * (o.gain === undefined ? 1 : o.gain) * (d > near ? Math.pow(1 - (d - near) / (o.range - near), 1.6) : 1);
+  let L = loops.get(id);
+  if (!L) {
+    if (g < .004) return;
+    L = { src: null, seen: 0 }; loops.set(id, L);
+    Promise.resolve(load(E.files[0])).then(buf => {   // load() hands back the buffer itself once it is decoded
+      if (loops.get(id) !== L) return;
+      const src = ctx.createBufferSource(), v = ctx.createGain(), p = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+      src.buffer = buf; src.loop = true; src.loopStart = LOOP_IN; src.loopEnd = LOOP_IN + E.loop; v.gain.value = 0;
+      src.connect(v); if (p) { v.connect(p); p.connect(ambBus); } else v.connect(ambBus);
+      src.start(0, LOOP_IN + rand() * E.loop); Object.assign(L, { src, v, p });
+    }, () => loops.delete(id));
+  }
+  L.seen = performance.now(); L.quiet = g < .004;
+  if (L.src) { const t = ctx.currentTime; L.v.gain.setTargetAtTime(g, t, .25); if (L.p && w) L.p.pan.setTargetAtTime(Math.max(-1, Math.min(1, w.pan || 0)), t, .25); }
+}
+/* loopInto(ev, out): a recorded loop played into a node of yours (the weather and the place's own hum set the level). Returns { stop } */
+function loopInto(ev, out) {
+  const E = MAN.events[ev]; let src = null, off = false; if (!E || !E.loop || !ctx) return null;
+  Promise.resolve(load(E.files[0])).then(buf => {
+    if (off) return; src = ctx.createBufferSource(); src.buffer = buf; src.loop = true; src.loopStart = LOOP_IN; src.loopEnd = LOOP_IN + E.loop;
+    const g = ctx.createGain(); g.gain.value = E.gain; src.connect(g); g.connect(out); src.start(0, LOOP_IN + rand() * E.loop);
+  }, () => { });
+  return { stop() { off = true; if (src) try { src.stop(); } catch (e) { } } };
+}
+function endLoop(id, L) { loops.delete(id); if (!L.src) return; const t = ctx.currentTime; L.v.gain.setTargetAtTime(0, t, .2); try { L.src.stop(t + 1.2); } catch (e) { } }
+function tickLoops() { const now = performance.now(); for (const [id, L] of loops) if (L.quiet || now - L.seen > 900) endLoop(id, L); }
 function cancelPending() { for (const r of [...pending]) { r.cancel(); if (r.voice) voices.delete(r.voice); } pending.clear(); }
-function stopCat(cat) { for (const v of [...voices]) if (cat === 'all' || (cat === 'amb') === v.amb) { try { v.src.stop(); } catch (e) { } voices.delete(v); } }
+function stopCat(cat) { for (const v of [...voices]) if (cat === 'all' || (cat === 'amb') === v.amb) { try { v.src.stop(); } catch (e) { } voices.delete(v); } for (const [id, L] of loops) endLoop(id, L); }
 window.SFXA = API;
 })();
 </script>
