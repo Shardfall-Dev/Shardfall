@@ -10,6 +10,11 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 - Stairs stand up as a flight or sink into the floor as an opening. Hollowdeep's pools have a bank. Walls cast a shadow at their foot.
 - Only the drawing changes: layouts, blocking, sight, saves and Reduced gore are as before. How it is made: `docs/art/DUNGEON_TEXTURES_V1.md`.
 
+## vNEXT — Furnished shops, workshops, temples and castle rooms
+
+The furniture of the homes and inns goes on into every other room (owner, 2026-12-23: "Furniture amazing. Keep smashing new graphics."). Each room is furnished for its trade: banks have coin chests and coins on the counter, smiths workbenches and shields, healers and mages shelves of bottles, scribes and libraries books and lecterns, kitchens crocks, casks and crates. The Hall of Lanterns gets an altar, long pews and a carpet up the aisle; the throne hall a red carpet from the door to the throne, banners and laid tables; barracks new beds and weapon stands. The shops of Saltmarsh, Vespar, Brackenwold and Moonglen that stood empty are furnished too. Candle stands and hanging lights light the rooms at night. Pictures only, as before.
+Code: the second half of `src/homefurnish.js` (`HOMEF_TRADE`), kit `home-v1` (70 pieces), test `tests/world-smoke/homes.py`.
+
 ## vNEXT — Furnished homes and inns
 
 Asmax saw one room and the plan on 2026-12-23 and said yes. Every home in Abeerdoom, Mynoc and Vespar (67; Vespar's stood empty) and all eight inns are laid out room by room with new wooden furniture: beds with quilts, laid tables with chairs, bookcases, cabinets, cask racks, chests, candle stands and hearths that light the room at night. Rich houses get the most, plain ones a little, and poor cottages keep their old furniture with a few plain things beside it. In the inns the chairs people sit on stay where they were. Pictures only: no collider, path, stair, seat, save or server message changes, and players' own houses are untouched. The models are the free Fantasy Props MegaKit (CC0), rendered with our camera; no Ludo credits.

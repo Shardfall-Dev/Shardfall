@@ -39,13 +39,17 @@ class Piece:
     """models put down in the piece's own frame (metres, its foot at the origin, facing south), then turned as one"""
     def __init__(s): s.all = []; s.nb = 0
 
-    def put(s, model, x=0, y=0, z=0, rz=0, k=1):
+    def put(s, model, x=0, y=0, z=0, rz=0, k=1, rx=0):
         old = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=os.path.join(SRC, model + '.gltf')); new = [o for o in bpy.data.objects if o not in old]
+        if rx:   # laid down first, then set on its lowest point
+            for o in new:
+                if o.parent is None: o.matrix_world = Matrix.Rotation(math.radians(rx), 4, 'X') @ o.matrix_world
         a, b = box(new); M = Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(rz), 4, 'Z') @ Matrix.Scale(k, 4) @ Matrix.Translation((-(a.x + b.x) / 2, -(a.y + b.y) / 2, -a.z))
         for o in new:
             if o.parent is None: o.matrix_world = M @ o.matrix_world
         s.all += new
-        if model.startswith('Book') and not model.startswith('Bookcase'): tint(new, BOOKS[s.nb % len(BOOKS)], (.75, .7, .6)); s.nb += 1
+        if model.startswith('Coin'): tint(new, (6, 5.2, 1.6), (.85, .68, .16))
+        if model.startswith('Book') and model not in ('Bookcase_2', 'BookStand'): tint(new, BOOKS[s.nb % len(BOOKS)], (.75, .7, .6)); s.nb += 1
         a, b = box(new); s.new = new; return b - a
 
     def turn(s, rz):
@@ -79,11 +83,12 @@ def bookcase(p): case(p, ['BookGroup_Medium_1', 'BookGroup_Medium_2', 'BookGroup
 def case_potions(p): case(p, ['Potion_1', 'Potion_2', 'Potion_4', 'SmallBottles_1', 'Potion_2', 'Potion_1', 'BookGroup_Small_1'])
 def case_goods(p): case(p, ['Pot_1', 'Mug', 'Vase_4', 'Bag', 'Bottle_1', 'Mug', 'Vase_2', 'Pouch_Large'])
 def case_scrolls(p): case(p, ['Scroll_1', 'Scroll_2', 'Scroll_1', 'BookGroup_Small_2', 'Scroll_2', 'Book_Stack_1'])
-def workbench(p): h = p.put('Workbench_Drawers', k=.8).z; p.put('Whetstone', -.35, 0, h, 20, .7); p.put('Rope_1', .4, .02, h, 0, .6)
-def smithbench(p): h = p.put('Workbench', k=.8).z; p.put('Sword_Bronze', 0, 0, h, 80, .8)
+def workbench(p): h = p.put('Workbench_Drawers', k=.8).z; p.put('Rope_1', -.4, .02, h, 0, .7); p.put('Mug', .45, .1, h); p.put('Axe_Bronze', .05, 0, h, 70, .8, 90)
+def smithbench(p): h = p.put('Workbench', k=.8).z; p.put('Sword_Bronze', .1, -.1, h, 75, 1, 90); p.put('Axe_Bronze', -.35, .1, h, 30, .8, 90)
+def weapons(p): p.put('WeaponStand', k=.85); p.put('Sword_Bronze', -.3, 0, .12, 0, 1.1); p.put('Axe_Bronze', 0, 0, .12, 0, 1.1); p.put('Sword_Bronze', .3, 0, .12, 0, 1.1)
 def crates(p): h = p.put('Crate_Wooden', -.3, 0, 0, 5, .55).z; p.put('Crate_Wooden', .32, .06, 0, -12, .45); p.put('Crate_Wooden', -.24, 0, h, 24, .38)
 def lectern(p): p.put('BookStand', k=.85)
-def hoard(p): p.put('Chest_Wood', k=.75); lid(p); p.put('Coin_Pile_2', .75, .2, k=.8); p.put('Coin_Pile', -.7, .25, k=.8); p.put('Pouch_Large', .5, .45, k=.8)
+def hoard(p): p.put('Chest_Wood', k=.75); lid(p); p.put('Coin_Pile_2', .78, .2, k=1.7); p.put('Coin_Pile', -.75, .25, k=1.6); p.put('Bag', .6, -.25, k=.5)
 def top(*things): return lambda p: [p.put(*t) for t in things]
 
 
@@ -133,12 +138,12 @@ P.update({'hk_stool': (one('Stool', .85), 0), 'hk_candles': (one('CandleStick_St
 HANG = set()   # pieces that hang on a wall or stand on a counter: no shadow on the floor
 for wall, rz in (('n', 0), ('w', 90)):
     P.update({'hk_case_potions_' + wall: (case_potions, rz), 'hk_case_goods_' + wall: (case_goods, rz), 'hk_case_scrolls_' + wall: (case_scrolls, rz), 'hk_workbench_' + wall: (workbench, rz), 'hk_smithbench_' + wall: (smithbench, rz),
-              'hk_weapons_' + wall: (one('WeaponStand', .85), rz), 'hk_hoard_' + wall: (hoard, rz)})
+              'hk_weapons_' + wall: (weapons, rz), 'hk_hoard_' + wall: (hoard, rz)})
     for pid, b in (('hk_banner_red_', top(('Banner_1', 0, 0, .55, 0, .8))), ('hk_banner_blue_', top(('Banner_2', 0, 0, .55, 0, .8))), ('hk_wallshelf_', top(('Shelf_Small_Bottles', 0, 0, 1.15, 0, .9))),
                    ('hk_shield_', top(('Shield_Wooden', 0, 0, 1.0, 0, .8))), ('hk_pegs_', top(('Peg_Rack', 0, 0, 1.3, 0, .9)))): P[pid + wall] = (b, rz); HANG.add(pid + wall)
 P.update({'hk_altar_x': (altar, 0), 'hk_lectern': (lectern, 0), 'hk_crates': (crates, 0), 'hk_cage': (one('Cage_Small', .8), 20), 'hk_dummy': (one('Dummy', .85), 30),
-          'hk_top_coins': (top(('Coin_Pile_2', 0, 0, 0, 0, .55), ('Pouch_Large', .35, .05, 0, 0, .6), ('Coin_Pile', -.3, 0, 0, 0, .5)), 0), 'hk_top_books': (top(('Book_Stack_2', 0, 0, 0, 10, .8), ('Scroll_1', .4, .05, 0, 40, .8), ('CandleStick', -.35, 0, 0)), 0),
-          'hk_top_bottles': (top(('Potion_1', -.25, 0, 0), ('Potion_2', 0, .05, 0), ('SmallBottles_1', .3, 0, 0)), 0), 'hk_top_goods': (top(('Pot_1', -.2, 0, 0, 0, .5), ('Bag', .25, 0, 0, 0, .45)), 0)})
+          'hk_top_coins': (top(('Coin_Pile_2', 0, 0, 0, 0, 1.5), ('Pouch_Large', .42, .05, 0, 0, .9), ('Coin_Pile', -.42, 0, 0, 0, 1.5)), 0), 'hk_top_books': (top(('Book_Stack_2', 0, 0, 0, 10, .8), ('Scroll_1', .4, .05, 0, 40, .8), ('CandleStick', -.35, 0, 0)), 0),
+          'hk_top_bottles': (top(('Potion_1', -.35, 0, 0, 0, 1.4), ('Potion_2', 0, .05, 0, 0, 1.4), ('Potion_4', .35, 0, 0, 0, 1.4)), 0), 'hk_top_goods': (top(('Pot_1', -.3, 0, 0, 0, .7), ('Bag', .3, 0, 0, 0, .55)), 0)})
 HANG |= {k for k in P if k.startswith('hk_top_')}
 
 
