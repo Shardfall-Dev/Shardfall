@@ -43,3 +43,7 @@ kill_timeout = "30s"            # the server saves everyone, then the world, and
 [[vm]]
   size = "shared-cpu-1x"
   memory = "512mb"
+
+[[restart]]                     # PL-03-02: the stalled-tick watchdog (server/src/ops/watchdog.ts) exits non-zero; Fly starts the machine again
+  policy = "on-failure"
+  retries = 10

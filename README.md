@@ -4,6 +4,12 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — The server restarts itself when its world freezes
+
+- **Stalled-tick watchdog** (launch PL-03-02, `server/src/ops/watchdog.ts`): Fly's health check only takes a machine out of routing while `/api/health` is 503; it never restarts it. Now a world tick stalled for `TICK_STALL_EXIT_SECONDS` (default 60, 0 = off, off in tests) runs the normal shutdown (everyone saved, exit 1), and a worker thread kills the process if the event loop itself is blocked that long. Both Fly configs restart a failed machine (`[[restart]] on-failure`). Nothing fires before the first tick.
+- **Admission cap** (PL-04-07): `fly.production.toml` sets `WS_MAX_CONNECTIONS = 120`, the proposed certified capacity of one performance-1x; the owner confirms the number before launch. Over it a login gets "The realm is full. Trying again…". Staging keeps the default so load tests can go to 200.
+- Tests: `tests/server/unit/watchdog.test.ts` (no stall at boot or while ticking, one shutdown on a stall, a blocked loop is killed).
+
 ## vNEXT — Ground piles cost the server little at 200 players
 
 - **Tick cost, 2026-12-19:** since piles lie an hour (#758) a busy square holds hundreds, and staging's 200-player tick grew (interest 3.9 → 6.6 ms, send 4.2 → 5.5 ms). Every viewer read every pile near it every tick, and a walker at the edge of a square of piles was told each of them again and again.

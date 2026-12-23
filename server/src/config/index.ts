@@ -39,6 +39,7 @@ export interface Config {
      world, attackable, unless it rested safely (an inn out of combat, its own secure camp). 0 turns the rule off (only the short
      reconnect grace; sign-outs leave at once; another character of the account takes over): the server test suites use that */
   logoutLingerMs: number;
+  tickStallExitMs: number;   // PL-03-02: stalled-tick watchdog, 0 = off
   startTown: string | null;   // every new character's town (owner, 2026-12-17: Abeerdoom); null only for the test suites, whose fixtures start where they say
   creatures: boolean;
   hearthwake: 'auto' | 'on' | 'off';   // the Hearthwake winter event at start (shared/hearthwake.js): auto follows the calendar; a GM can change it live
@@ -132,6 +133,7 @@ export function loadConfig(e: NodeJS.ProcessEnv = process.env): Config {
     viewRadius: num(e.WORLD_VIEW_RADIUS, 40, 2, 200, 'WORLD_VIEW_RADIUS'),
     admission: { perAccount: num(e.WS_MAX_PER_ACCOUNT, 3, 1, 100, 'WS_MAX_PER_ACCOUNT'), perIp: num(e.WS_MAX_PER_IP, 30, 1, 100000, 'WS_MAX_PER_IP'),
       total: num(e.WS_MAX_CONNECTIONS, 2000, 1, 1000000, 'WS_MAX_CONNECTIONS'), helloMs: num(e.WS_HELLO_SECONDS, 10, 1, 300, 'WS_HELLO_SECONDS') * 1000 },
+    tickStallExitMs: num(e.TICK_STALL_EXIT_SECONDS, env === 'test' ? 0 : 60, 0, 3600, 'TICK_STALL_EXIT_SECONDS') * 1000,   // PL-03-02 watchdog (ops/watchdog.ts); 0 = off
     logoutLingerMs: num(e.LOGOUT_LINGER_SECONDS, 300, 0, 3600, 'LOGOUT_LINGER_SECONDS') * 1000,
     startTown: (() => { const v = (e.START_TOWN || 'abeerdoom').toLowerCase(); if (v === 'chosen') { if (env !== 'test') throw new Error('START_TOWN=chosen is for the test suites only'); return null; } if (v !== 'abeerdoom') throw new Error('START_TOWN must be abeerdoom'); return v; })(),
     hearthwake: (() => { const v = (e.HEARTHWAKE || 'auto').toLowerCase(); if (v !== 'auto' && v !== 'on' && v !== 'off') throw new Error('HEARTHWAKE must be auto, on or off'); return v as 'auto' | 'on' | 'off'; })(),
