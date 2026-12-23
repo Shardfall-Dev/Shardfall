@@ -45,6 +45,8 @@ export interface Config {
      world, attackable, unless it rested safely (an inn out of combat, its own secure camp). 0 turns the rule off (only the short
      reconnect grace; sign-outs leave at once; another character of the account takes over): the server test suites use that */
   logoutLingerMs: number;
+  /* PROTOTYPE (docs/server/SCALE_500.md): helper processes that hold the players' sockets. 0 (the default) = off: sockets stay on the world's thread */
+  edgeProcs: number;
   tickStallExitMs: number;   // PL-03-02: stalled-tick watchdog, 0 = off
   shutdownGraceMs: number;
   startTown: string | null;   // every new character's town (owner, 2026-12-17: Abeerdoom); null only for the test suites, whose fixtures start where they say
@@ -155,6 +157,7 @@ export function loadConfig(e: NodeJS.ProcessEnv = process.env): Config {
     queue: { max: num(e.WS_LINE_MAX, 5000, 0, 100000, 'WS_LINE_MAX'), holdMs: num(e.WS_LINE_HOLD_SECONDS, 180, 10, 3600, 'WS_LINE_HOLD_SECONDS') * 1000 },
     tickStallExitMs: num(e.TICK_STALL_EXIT_SECONDS, env === 'test' ? 0 : 60, 0, 3600, 'TICK_STALL_EXIT_SECONDS') * 1000,   // PL-03-02 watchdog (ops/watchdog.ts); 0 = off
     logoutLingerMs: num(e.LOGOUT_LINGER_SECONDS, 300, 0, 3600, 'LOGOUT_LINGER_SECONDS') * 1000,
+    edgeProcs: num(e.WS_EDGE_PROCS, 0, 0, 8, 'WS_EDGE_PROCS'),
     shutdownGraceMs: num(e.SHUTDOWN_GRACE_SECONDS, 25, 1, 3600, 'SHUTDOWN_GRACE_SECONDS') * 1000,   // keep under the host's kill_timeout (30 s on Fly)
     startTown: (() => { const v = (e.START_TOWN || 'abeerdoom').toLowerCase(); if (v === 'chosen') { if (env !== 'test') throw new Error('START_TOWN=chosen is for the test suites only'); return null; } if (v !== 'abeerdoom') throw new Error('START_TOWN must be abeerdoom'); return v; })(),
     roadRescue: bool(e.ROAD_RESCUE, false),
