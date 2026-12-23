@@ -235,12 +235,13 @@ body.online #panel{top:calc(50% + 26px);max-height:min(88vh,calc(100vh - 76px))}
 body:has(#mapScr:not([hidden])) #owbar{display:none}   /* the online bar lay over the map's own bar */
 #owend h2,#owline h2{margin:0 0 8px;font:700 22px var(--gothic);color:#4a2e12}
 @media (max-height:500px) and (min-width:621px){#owbar{left:calc(50% + 40px);gap:4px;font-size:11px;padding:3px 5px 3px 7px;max-width:calc(100vw - 330px)}#owbar .owalpha{display:none}#owbar .ccb.sm{padding:3px 6px;font-size:11px;min-height:0}}   /* landscape phones: clear the status panel (left) and the minimap (right) - playtest 2026-12-11 */
+@media (max-height:500px) and (min-width:621px) and (max-width:760px){#owbar>b,#owbar>span:not(.ondot):not(.owghost),#owbar .owlw{display:none}}   /* the smallest phones on their side: the buttons need the room */
 @media (min-width:621px) and (max-width:900px) and (orientation:portrait){#owbar{top:max(136px,calc(env(safe-area-inset-top) + 136px))}body.online #tgt,body.online #ghost{top:calc(env(safe-area-inset-top) + 184px)}}   /* QA-434 W4: on a tablet held upright the bar was as wide as the screen and covered the player frame; it sits under it */
 @media (max-width:620px){#owbar{top:auto;bottom:max(14px,env(safe-area-inset-bottom));left:auto;right:10px;transform:none;gap:6px;font-size:12px;padding:4px 6px 4px 8px}#owbar .owalpha{display:none}}
 /* a phone held upright (2026-12-23): the online bar was wider than the screen and lay over the action bar, which itself ran off the left edge.
    Bottom to top now: the online bar as a strip of buttons, the action bar across the width, then Attack and Say. */
 @media (max-width:620px) and (orientation:portrait){body{--pb:0px}body.online{--pb:50px}
-#owbar{left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 4px);gap:4px;padding:2px 6px;justify-content:space-between;overflow-x:auto}#owbar>b,#owbar>span:not(.ondot):not(.owghost){display:none}#owbar .ondot{flex:none}#owbar .ccb.sm{flex:none;padding:3px 6px;font-size:11px}
+#owbar{left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 4px);gap:4px;padding:2px 6px;justify-content:space-between;overflow-x:auto}#owbar>b,#owbar>span:not(.ondot):not(.owghost){display:none}#owbar .ondot{flex:none}#owbar .ccb.sm{flex:none;padding:3px 6px;font-size:11px}#owbar .owlw{display:none}@media (max-width:380px){#owbar{gap:2px;padding:2px 4px}#owbar .ccb.sm{padding:3px 4px}}
 body:not(.padon) #abar.tch{bottom:calc(env(safe-area-inset-bottom) + 8px + var(--pb))}
 body.portrait:not(.padon) #act{bottom:calc(env(safe-area-inset-bottom) + 82px + var(--pb) + var(--abh,99px))}
 #b-war{--x:88px!important;--y:2px!important}#b-run{--x:88px!important;--y:50px!important}#b-ride{--x:88px!important;--y:98px!important}   /* beside Attack: at their desktop place they stood in the middle of a phone, over the character */
@@ -15571,6 +15572,7 @@ function abCourtWay(x, y) {
 function abAudience(n, aud) {
   if (P.ghost) return say(n, 'Even the departed find the throne’s mercy. Seek a healer, and return to us whole.');
   const st = P.cx.abAud || (P.cx.abAud = { n: 0 }), late = !abCourtOpen();   // a newcomer's first audience is given at any hour: the arrow sends them here, and the court is shut for more than half the day
+  if (performance.now() < (n.saying || 0)) return;   // still speaking to you: a click talks at once, and E pressed after it cut his welcome short with 'The court has risen'
   if (aud === undefined ? late && st.n : !aud) return say(n, 'The court has risen. Return at nine bells, traveller, and you shall have our ear.');
   st.n = aud || st.n + 1;
   const kills = (P.kills || 0), towns = ['mynoc', 'vespar', 'skara', 'moonglen'].filter(t => (P.cx.seen || {})[t]).length;
@@ -15578,10 +15580,11 @@ function abAudience(n, aud) {
     : st.n === 2 ? ['The crown remembers those who return. Tell us, where have your travels taken you?', towns ? 'You have seen ' + towns + ' of our towns. Mynoc’s forges, Vespar’s quays… the realm is wider than our walls.' : 'Mynoc for ore, Vespar for trade, Moonglen for learning, Brackenwold for the bow. See them, and come tell us.']
     : [pick(['The cemetery north of the city troubles us. The dead do not rest there. Put them down, and the city sleeps easier.', 'Our smiths on Guild Street work Mynoc iron. Bring them ore, and they will make you a blade fit for the guard.',
       'A crown is a promise kept every day. We keep ours. Keep yours.', kills > 50 ? 'They speak of your deeds in the Drawbridge tavern. The crown is pleased.' : 'Every great name in Anniabreen began as a stranger at our gate.'])];
+  n.saying = performance.now() + lines.length * 3200;
   lines.forEach((t, i) => at(i * 3.2, () => say(n, t)));
   if (st.n === 1) { log('You have been received at court by Lord Scottish, King of Anniabreen.', '#ffe08a');
-    const r = (P.cx.recs || [])[0], g = r && gqNpc(GQD[r.q]);   // the errand line goes away here, so say where to look next
-    log(g ? `What next is yours to choose. ${g.name.split(',')[0]} has work for you: open the journal (L) and press Track to be led there.` : 'What next is yours to choose. The journal (L) lists who has work in the city.', '#b6a68a'); }
+    const r = (P.cx.recs || [])[0], g = r && gqNpc(GQD[r.q]), tc = matchMedia('(pointer: coarse)').matches;   // the errand line goes away here, so say where to look next
+    log(g ? `What next is yours to choose. ${g.name.split(',')[0]} has work for you: open the journal${tc ? '' : ' (L)'} and press Track to be led there.` : `What next is yours to choose. The journal${tc ? '' : ' (L)'} lists who has work in the city.`, '#b6a68a'); }
 }
 function abTalk(n) {
   if (n.town !== 'abeerdoom') return false;
@@ -24809,7 +24812,7 @@ function refreshHud() {
   const g = $('#ghost'); g.hidden = !P.ghost;
   if (P.ghost) { const left = 12 - (GT - P.ghostAt); const s = SHRINES.find(z => z.id === P.bound); const body = ghostBody(); g.querySelector('p').textContent = (body ? `Your body is ${Math.round(dist(body, P))} m away, crumbling in ${Math.ceil((body.expires - GT) / 60)} min. ` : '') + 'Walk to a shrine or healer, or return to your bound shrine.'; const b = g.querySelector('button'); b.disabled = left > 0; b.textContent = left > 0 ? `Return to ${s.n} in ${Math.ceil(left)} s` : `Return to ${s.n} now`;  const rb = g.querySelector('[data-a=report]'); rb.hidden = !P.report; if (P.report) rb.textContent = 'Report murder by ' + P.report.name; }
   $('#b-int').hidden = !canInteract(); $('#b-cancel').hidden = !((AIM && !P.held) || P.task);
-  const o = questObjective(), ob = $('#obj'); ob.hidden = !o; if (o) ob.querySelector('span').textContent = o.t;
+  const o = questObjective(), ob = $('#obj'), jl = !o && document.body.classList.contains('online'); ob.hidden = !o && !jl; if (o || jl) ob.querySelector('span').textContent = o ? o.t : 'Journal';   // online there is no menu button, so with nothing tracked this line stays as the way into the journal (a phone has no L key)
   document.body.classList.toggle('pan-open', !!PANEL && !['loot', 'picker', 'quest'].includes(PANEL));
   if (SCREEN === 'map') drawMap();
   renderTarget();
@@ -24985,6 +24988,7 @@ function startRecs(k, quiet) {
   if (k.mining > 0) { recs.push({ q: 'FI1', skills: ['Mining'] }); say('You chose Mining. Greta Delve, the mine foreman, offers First Iron at the King’s Mine, north-east of the city. Open the journal to track her, or ignore it: the court and the whole realm stay open.'); }
   const fight = TUT_MELEE.filter(s => k[s] > 0); if (fight.length) { recs.push({ q: 'BW1', skills: fight.map(s => SF.SKILL[s].n) }); say(`You chose ${fight.map(s => SF.SKILL[s].n).join(' and ')}. Sergeant-at-arms Roderic Hale drills recruits at the Royal Barracks in the castle courtyard: A Blade for the Watch. Open the journal to track him.`); }
   if (k.blacksmithy > 0) { recs.push({ q: 'ED1', skills: ['Blacksmithy'] }); say('You chose Blacksmithy. Tobias Ironhand at the mine forge offers An Edge for Hammer & Mail. Open the journal to track him.'); }
+  if (k.magery > 0) { recs.push({ q: 'MG1', skills: ['Magery'] }); say('You chose Magery. Magister Vell Arrant at the Azure Spire offers A First Spell. Open the journal to track him.'); }
   if (recs.length) P.cx.recs = recs;
   return recs;
 }
@@ -31785,7 +31789,8 @@ function tgtRun(what) {
 function tgtIndicator() {
   if (!P) return; let el = document.getElementById('tgtcast');
   const pend = P.ghost ? null : P.held ? 'spell' : P.prep ? 'prep' : (!tgtOnline() && typeof PICKT !== 'undefined' && PICKT && GT <= PICKT.until) ? 'cursor' : null;
-  if (!pend) { if (el && !el.hidden) { el.hidden = true; TG.shown = ''; } return; }
+  const bare = !pend || (pend !== 'cursor' && !!document.querySelector('#abar.tch'));   // a phone: the spell and its seconds stand under your feet and Last, Target and Self are buttons; this box only covered the action bar
+  if (bare) { if (el && !el.hidden) { el.hidden = true; TG.shown = ''; } return; }
   if (!el) { el = document.createElement('div'); el.id = 'tgtcast'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'off');
     el.style.cssText = 'position:fixed;left:50%;bottom:calc(112px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:30;pointer-events:none;max-width:min(92vw,460px);padding:5px 12px;border:1px solid #8a6a3a;border-radius:6px;background:linear-gradient(#2a1d12ee,#1a120bee);box-shadow:0 2px 8px #0008,inset 0 1px 0 #c9a46a33;color:#f0e0c0;font:12px/1.35 Georgia,serif;text-align:center;text-shadow:0 1px 1px #000';
     document.body.appendChild(el); }
@@ -32220,7 +32225,7 @@ function abWire(el) {
   el.addEventListener('contextmenu', e => { const b = e.target.closest('.abs'); e.preventDefault(); if (b) abPick(+b.dataset.i); });
   el.addEventListener('pointerover', e => { const b = e.target.closest('.abs'); if (b && e.pointerType === 'mouse') abTip(+b.dataset.i); });
   el.addEventListener('pointerout', e => { if (e.target.closest('.abs')) abTipHide(); });
-  el.addEventListener('focusin', e => { const b = e.target.closest('.abs'); if (b) abTip(+b.dataset.i); }); el.addEventListener('focusout', () => { if (!el.querySelector('.abs:hover')) abTipHide(); });   // a click gives the focus back to the game; the slot under the pointer keeps its tip
+  el.addEventListener('focusin', e => { const b = e.target.closest('.abs'); if (b && b.matches(':focus-visible')) abTip(+b.dataset.i); }); el.addEventListener('focusout', () => { if (!el.querySelector('.abs:hover')) abTipHide(); });   // a click gives the focus back to the game; the slot under the pointer keeps its tip
   /* touch: a long press opens the picker (the tap that follows is swallowed); a drag of more than a few pixels moves the shortcut (swap with
      another slot, or drop it outside the bar to clear it) and never also fires the slot. Pointer events, because touch never starts a mouse drag. */
   let lp = null, tp = null; const ghostDrop = e => { const g = document.elementFromPoint(e.clientX, e.clientY); return g && g.closest && g.closest('#abar .abs, .abx .abs'); };
@@ -37657,7 +37662,7 @@ const OW_HOUSE_ACTS = new Set(['hsuse', 'hsdoor', 'hsname', 'hsdoors', 'hsrekey'
 /* Options online (MP-05-09): only the settings that stay on this device (Reduced gore among them); saving, the character and keys stay offline */
 const OW_OPTIONS = new Set(['optgore', 'optfx', 'names', 'zoom', 'mute', 'music', 'mirror', 'sprintt', 'optscale', 'opthint', 'close']);
 /* online item UI (Server Items v1): panels and views that only draw are allowed; item changes are sent to the server */
-const OW_UI = new Set(['tfmore', 'bag', 'gear', 'eqwin', 'eqclose', 'eqsel', 'bagfilter', 'bagsort', 'bagclear', 'baginspect', 'close', 'tab', 'gearart', 'page', 'assign', 'setslot', 'gqtrack', 'gqrechide']);   // gqtrack / gqrechide: tracking a quest is this page's own (MP-05-10)   // page, assign, setslot: the hotbar (MP-05-03), kept by the server since MP-05-03b (owHotbarSync)
+const OW_UI = new Set(['tfmore', 'bag', 'journal', 'skills', 'gear', 'eqwin', 'eqclose', 'eqsel', 'bagfilter', 'bagsort', 'bagclear', 'baginspect', 'close', 'tab', 'gearart', 'page', 'assign', 'setslot', 'gqtrack', 'gqrechide']);   // gqtrack / gqrechide: tracking a quest is this page's own (MP-05-10)   // page, assign, setslot: the hotbar (MP-05-03), kept by the server since MP-05-03b (owHotbarSync)
 const OW_ITEM_ACTS = new Set(['equip', 'uneq', 'drop', 'take', 'takeall', 'split', 'mergekind', 'bagmerge', 'useitem', 'bandother', 'slot']);   // useitem / bandother / slot: bandages, potions and food (MP-05-03)
 const OW_COUNTER_ACTS = new Set(['depgold', 'dep', 'depeq', 'wd', 'buy', 'sell', 'train', 'gqacc', 'gqclaim', 'gqmore', 'qaccept', 'qwick', 'qturn', 'notewrite', 'notecash', 'stablein', 'stableout', 'stabledeed', 'stabledeedout', 'packbuy', 'nrepair', 'wotake', 'wofill']);   // wotake / wofill: crafting work orders (SBX-3)   // nrepair: a paid repair at a crafting keeper (gold sinks, SF.NPC_REPAIR)   // packbuy: a pack animal (UOR-5b)   // stablein / stableout: the stable (UOR-5a)   // notewrite / notecash: bank notes (UOR-1a)   // gq*: the quest buttons (MP-05-10)   // the game's bank, shop and lesson buttons (Server Economy v1, Server Trainers v1)
 const OW_COUNTER_REACH = 4;   // game.js atCounter; the server allows half a tile more for latency   // Space arms on a creature (or stands down); Escape clears the selection
@@ -40044,7 +40049,7 @@ function owBar() {
   if (!el) { el = document.createElement('div'); el.id = 'owbar'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
   const L = ONW.L, st = L.status === 'connected' ? 'Online' : L.status === 'ended' ? 'Disconnected' : L.status === 'waiting' ? 'Waiting in line' : 'Reconnecting…';
   owLine(L);
-  const html = `<span class="ondot ${onEsc(L.status)}"></span><b>${st}</b><span class="owalpha">Alpha</span><span>${owPlayersNear()} nearby</span>${ONW.items ? '<button type="button" class="ccb sm" data-a="bag">Bag</button><button type="button" class="ccb sm" data-a="eqwin">Gear</button>' : ''}${ONW.magic ? '<button type="button" class="ccb sm" data-ow="spells">Spells</button>' : ''}${L.rtt != null ? `<span>${L.rtt} ms</span>` : ''}${P && P.ghost ? `<span class="owghost">Ghost</span>${owNearShrine() ? '<button type="button" class="ccb sm pri" data-ow="res-shrine">Be restored</button>' : ''}${P.report && P.report.online ? `<button type="button" class="ccb sm" data-ow="report">Report murder by ${onEsc(P.report.name)}${P.report.more ? ' (+' + P.report.more + ')' : ''}</button>` : ''}` : ''}<button type="button" class="ccb sm" data-a="hpopen">Help</button><button type="button" class="ccb sm" data-ow="opts">Options</button><button type="button" class="ccb sm" data-ow="leave">Leave world</button>`;
+  const html = `<span class="ondot ${onEsc(L.status)}"></span><b>${st}</b><span class="owalpha">Alpha</span><span>${owPlayersNear()} nearby</span>${ONW.items ? '<button type="button" class="ccb sm" data-a="bag">Bag</button><button type="button" class="ccb sm" data-a="eqwin">Gear</button>' : ''}${ONW.magic ? '<button type="button" class="ccb sm" data-ow="spells">Spells</button>' : ''}${ONW.items ? '<button type="button" class="ccb sm" data-a="skills">Skills</button>' : ''}${L.rtt != null ? `<span>${L.rtt} ms</span>` : ''}${P && P.ghost ? `<span class="owghost">Ghost</span>${owNearShrine() ? '<button type="button" class="ccb sm pri" data-ow="res-shrine">Be restored</button>' : ''}${P.report && P.report.online ? `<button type="button" class="ccb sm" data-ow="report">Report murder by ${onEsc(P.report.name)}${P.report.more ? ' (+' + P.report.more + ')' : ''}</button>` : ''}` : ''}<button type="button" class="ccb sm" data-a="hpopen">Help</button><button type="button" class="ccb sm" data-ow="opts">Options</button><button type="button" class="ccb sm" data-ow="leave">Leave<span class="owlw"> world</span></button>`;
   if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }   // rebuild only on change: a rebuild under a finger (many messages a second) swallowed the tap on Leave
 }
 /* away so long that the character left the world, and the realm is full now: the waiting line over the game */

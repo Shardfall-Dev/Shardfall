@@ -7,7 +7,7 @@ const test = require('node:test'), assert = require('node:assert'), fs = require
 const SRC = path.join(__dirname, '..', 'src'), online = fs.readFileSync(path.join(SRC, 'online.js'), 'utf8');
 const OFFLINE_ONLY = new Set([
   'allycmd',                                        // the hired companion
-  'hudmenu', 'mgo', 'journal',                      // the offline corner menu and goal line, hidden online (the online bar opens the same windows)
+  'hudmenu', 'mgo',                                 // the offline corner menu, hidden online (the online bar opens the same windows)
   'qpay', 'gqpay',                                  // rewards kept back for lack of room: online the server hands them over itself
   'pool',                                           // the old saves' skill reform
   'savenow', 'wipe', 'wipe2', 'saveexport', 'saveretry',                       // the save on this device
@@ -21,6 +21,13 @@ test('every panel button is known online or offline only on purpose', () => {
       if (!OFFLINE_ONLY.has(m[1]) && !online.includes(`'${m[1]}'`)) held.push(`${m[1]} (${f})`);
   }
   assert.deepStrictEqual([...new Set(held)], [], 'the online click filter holds these buttons');
+});
+test('a phone online can open the journal and the skills: no key for them there', () => {
+  const ui = online.match(/^const OW_UI = new Set\(\[([^\]]*)\]/m)[1], bar = online.slice(online.indexOf('function owBar(')).split('\n}')[0];
+  for (const a of ['journal', 'skills', 'bag', 'eqwin']) assert.ok(ui.includes(`'${a}'`), a + ' is held by the click filter');
+  for (const m of bar.matchAll(/data-a="([a-z]+)"/g)) assert.ok(online.includes(`'${m[1]}'`), m[1]);
+  assert.match(bar, /data-a="skills"/);
+  assert.match(fs.readFileSync(path.join(SRC, 'game.js'), 'utf8'), /classList\.contains\('online'\); ob\.hidden = !o && !jl;/);   // with nothing tracked the errand line stays, as the way into the journal
 });
 test('every online action list is used', () => {
   const names = [...online.matchAll(/^const (OW_[A-Z_]+) = /gm)].map(m => m[1]); assert.ok(names.includes('OW_CRAFT_UI'));

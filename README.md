@@ -4,6 +4,14 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — A phone can open the journal and the skills online
+
+- **Fixed:** online on a phone, tapping the errand line at the top left only said "Not available online yet", and after the first errand nothing opened the journal at all. The line opens the journal now, and stays there (it says Journal) when nothing is tracked. The bar at the bottom has a **Skills** button; all seven buttons fit phones from 360 points wide.
+- Casting on a phone no longer covers the action bar with two hint boxes: Last, Target and Self are buttons there.
+- Lord Scottish finishes his welcome. A click talks at once, and pressing E after it made him say "The court has risen" over it.
+- A new mage is told who has work for them (Magister Vell Arrant, A First Spell), as a fighter, a miner and a smith already were.
+- Tests: `tests/online-buttons.test.js`, `tests/e2e/online_flow.py` (a phone taps both).
+
 ## vNEXT — One beta code for everyone
 
 - Closed beta: a new player types one shared code once on **Create an account**, and accepts there that they are 16 or older and that characters are wiped before launch. Accounts that exist sign in as before.
