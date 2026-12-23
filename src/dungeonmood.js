@@ -17,14 +17,14 @@ const DMOOD = (() => {
      fog: [r, g, b, strength, drift x, drift y in px a second]. Some furnishings throw a light of their own (lit). */
   const K = {
     bell: { dark: [[.09, .21, .2], [.045, .17, .19]], edge: [.3, .55], lamp: [176, 232, 150, .05], heart: [70, 255, 196, 7, .8], fog: [150, 206, 190, .3, 7, 2],
-      lit: { window: [84, 190, 255], font: [84, 190, 255] }, drips: 12 },
+      lit: { window: [84, 190, 255], font: [84, 190, 255] }, drips: 16 },
     liarskeep: { dark: [[.2, .11, .25], [.16, .055, .23]], edge: [.34, .58], lamp: [255, 170, 122, .09], heart: [196, 84, 255, 7, .8], fog: [150, 120, 190, .1, -3, 1],
       lit: { harpsi: [196, 120, 255] }, gutter: 1, motes: [26, 235, 220, 255, .5] },
     hollowdeep: { dark: [[.13, .17, .18], [.07, .155, .16]], edge: [.3, .55], heart: [92, 226, 190, 6.5, .6] },
     giltmaw: { dark: [[.25, .17, .06], [.27, .145, .03]], edge: [.34, .6], lamp: [255, 190, 64, .07], heart: [255, 196, 48, 7, .8], fog: [214, 168, 76, .13, 4, -1], glints: /_f_(coins|trail|plates|serpent)$/ },
     sorrowstone: { dark: [[.1, .14, .27], [.05, .095, .27]], edge: [.32, .6], lamp: [104, 160, 255, .03], heart: [170, 206, 255, 7, .7], fog: [190, 206, 236, .34, -5, 1.5],
       lit: { waxwall: [255, 184, 100], drape: [150, 202, 255], mourners: [150, 202, 255], loculi: [150, 202, 255] }, sparks: [14, 200, 226, 255, 9, 5.5, 4, .5] },
-    wyrmhold: { dark: [[.3, .1, .085], [.33, .045, .035]], edge: [.4, .7], lamp: [255, 98, 36, .17], heart: [255, 34, 18, 8, .95], fog: [150, 26, 14, .11, 2, -5],
+    wyrmhold: { dark: [[.36, .13, .105], [.4, .07, .05]], edge: [.36, .62], lamp: [255, 98, 36, .17], heart: [255, 34, 18, 8, .95], fog: [150, 26, 14, .11, 2, -5],
       lit: { skull: [255, 30, 18], reliquary: [255, 60, 30] }, sparks: [56, 255, 124, 44, 34, 3.2, 3.4, 1], beat: 1 },
   };
   const TINT = {}; for (const d in K) { const k = K[d]; if (k.lamp) TINT['dm_' + d] = k.lamp.slice(0, 3); TINT['dm_' + d + '_h'] = k.heart.slice(0, 3); for (const n in k.lit || {}) TINT['dm_' + d + '_' + n] = k.lit[n]; }
@@ -38,6 +38,9 @@ const DMOOD = (() => {
     const all = LEVELS.filter(l => l.dg === L.dg), d = all.length > 1 ? all.indexOf(L) / (all.length - 1) : 1, k = C.k; C.dg = L.dg; C.d = d; C.tint = mix(k.dark[0], k.dark[1], d); C.edge = k.edge[0] + (k.edge[1] - k.edge[0]) * d;
     const F = (typeof DUNF !== 'undefined' && DUNF.lv[L.id]) || { floor: [] }, seal = typeof DUNF_KIT !== 'undefined' && DUNF_KIT[L.dg] ? '_f_' + DUNF_KIT[L.dg].seal : '\n';
     C.hearts = F.floor.filter(f => f[0].endsWith(seal)).map(f => [f[1], f[2]]); C.glints = k.glints ? F.floor.filter(f => k.glints.test(f[0])) : [];
+    /* the stairs down breathe the colour of what lies below; Wyrmhold's channels glow where they run (never under Reduced gore: there they are dark water) */
+    C.down = STAIRS.filter(t => levelOf(t.x, t.y) === L && tAt(t.x, t.y) === T.SD).map(t => [t.x + .5, t.y + .5]);
+    C.runs = L.dg === 'wyrmhold' && typeof WHS !== 'undefined' ? WHS.channels.filter(c => c.zone === L.zone).map(c => [(c.x0 + c.x1) / 2, (c.y0 + c.y1) / 2]) : [];
     return C;
   }
   /* a furnishing's or a lamp's light underground: the dungeon's own flame, or the piece's own colour */
@@ -56,6 +59,8 @@ const DMOOD = (() => {
   function pools(m, pool, glow, base) {
     const h = m.k.heart, b = pulse(m), s = calm() ? 1 : m.k.beat ? .78 + .3 * b : .86 + .14 * Math.sin(GT * 1.1);
     for (const q of m.hearts) if (pool(q[0], q[1], h[3] * (1 + .05 * b), 'dm_' + m.dg + '_h', base * h[4] * s, .72, 6)) glow.push(q[0], q[1], h[3] * .8, 'dm_' + m.dg + '_h', h[4] * s);
+    const w = calm() ? .8 : .8 + .18 * Math.sin(GT * .9); for (const q of m.down) if (pool(q[0], q[1], 2.6, 'dm_' + m.dg + '_h', base * w, .72, 6)) glow.push(q[0], q[1], 2.4, 'dm_' + m.dg + '_h', w);
+    if (m.runs.length && SETTINGS.gore !== 'reduced') for (const q of m.runs) pool(q[0], q[1], 2.1, 'dm_' + m.dg + '_h', base * (.42 + .2 * b), .5, 0);
   }
 
   /* ---- the air under the light: mist lies on the floor and is lit by the lamps it drifts past, like everything else ---- */
@@ -90,7 +95,7 @@ const DMOOD = (() => {
         const sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.drawImage(fc, 0, 0, w, h, camX, camY, w * FQ, h * FQ); g.imageSmoothingEnabled = sm; } }
     if (k.drips && !calm()) { g.lineWidth = 1.5; const PW = vw + 160, PH = vh + 160;   // drops from the roof: rings spreading on the wet floor
       for (let i = 0; i < k.drips; i++) { const T0 = 2.2 + h01(i, 3) * 2.6, c = Math.floor((GT + i * 1.37) / T0), a = (GT + i * 1.37) / T0 - c, X = mod(hash(i, c) % PW - camX, PW) - 80 + camX, Y = mod(hash(c, i + 50) % PH - camY, PH) - 80 + camY; if (a > .7 || !onFloor(X, Y)) continue;
-        const u = a / .7, R = 3 + u * 17; g.strokeStyle = `rgba(196,240,230,${(.42 * (1 - u)).toFixed(3)})`; g.beginPath(); g.ellipse(X, Y, R, R * .5, 0, 0, 7); g.stroke(); if (u > .3) { g.beginPath(); g.ellipse(X, Y, R * .5, R * .25, 0, 0, 7); g.stroke(); } } }
+        const u = a / .7, R = 3 + u * 17; g.strokeStyle = `rgba(196,240,230,${(.6 * (1 - u)).toFixed(3)})`; g.beginPath(); g.ellipse(X, Y, R, R * .5, 0, 0, 7); g.stroke(); if (u > .3) { g.beginPath(); g.ellipse(X, Y, R * .5, R * .25, 0, 0, 7); g.stroke(); } } }
   }
   /* in the air, under the light: dust turning where a candle shows it */
   function under(m, g, LW, LH, camX, camY) {
