@@ -217,8 +217,9 @@ body.online #tgt,body.online #ghost{top:calc(env(safe-area-inset-top) + 56px)}  
 body.online #panel{top:calc(50% + 26px);max-height:min(88vh,calc(100vh - 76px))}   /* panels (backpack, loot) clear the online bar */
 #owbar .owghost{padding:1px 6px;border-radius:4px;background:#3a4a5a;color:#dfefff;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
 #owbar .owalpha{padding:1px 6px;border-radius:4px;background:#4a2e12;color:#f0c94a;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
-#owend{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(5,4,2,.6)}
+#owend{--parch:#eadcbc;--parch2:#d6c296;--inkp:#2b1f14;--gothic:"Cinzel","Trajan Pro",Georgia,serif;position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(5,4,2,.6)}
 #owend .owendbox{max-width:420px;margin:16px;padding:18px 20px;border:2px solid #6a4a26;border-radius:8px;color:var(--inkp);background:linear-gradient(var(--parch),var(--parch2));text-align:center}
+body:has(#mapScr:not([hidden])) #owbar{display:none}   /* the online bar lay over the map's own bar */
 #owend h2{margin:0 0 8px;font:700 22px var(--gothic);color:#4a2e12}
 @media (max-height:500px) and (min-width:621px){#owbar{left:calc(50% + 40px);gap:4px;font-size:11px;padding:3px 5px 3px 7px;max-width:calc(100vw - 330px)}#owbar .owalpha{display:none}#owbar .ccb.sm{padding:3px 6px;font-size:11px;min-height:0}}   /* landscape phones: clear the status panel (left) and the minimap (right) - playtest 2026-12-11 */
 @media (min-width:621px) and (max-width:900px) and (orientation:portrait){#owbar{top:max(136px,calc(env(safe-area-inset-top) + 136px))}body.online #tgt,body.online #ghost{top:calc(env(safe-area-inset-top) + 184px)}}   /* QA-434 W4: on a tablet held upright the bar was as wide as the screen and covered the player frame; it sits under it */
@@ -12042,7 +12043,7 @@ function bdPanel() {
   } else if (M.trips && M.trips.length) {
     h += '<div class="sec">Travellers wanting an escort</div>' + (M.rest > 0 ? `<p class="note">The clerks have no one for you just now. Try again in ${Math.ceil(M.rest / 60)} min.</p>` : '');
     for (const t of M.trips) { const k = E.KINDS[t.kind]; h += `<div class="row"><span class="nm"><b>${esc(t.name)}</b>, ${esc(k ? k.n : 'traveller')}<br><small>to ${esc(t.toName)} · ${t.pay} gold · ${Math.round(t.secs / 60)} min allowed${t.isle ? ' · over the water' : ''}</small></span>${M.rest > 0 ? '' : btn('bdtake', 'Escort', { o: t.id }, 'ac')}</div>`; }
-    h += '<p class="note">One at a time. A traveller follows you on foot, loses nerve when anything hostile comes near, and can be cut down by beasts and brigands on the road. Brackenwold and Moonglen lie over water: the ferry and the boat carry them along with you. They give up if you outrun them or take too long.</p>';
+    h += '<p class="note">One at a time. A traveller follows you on foot, loses nerve when anything hostile comes near, and can be cut down by beasts and brigands on the road. Brackenwold and Moonglen lie over water: the ferry and the boat carry them along with you, a moongate does not. They give up if you outrun them or take too long.</p>';
   }
   if (M.contracts) h += bdContracts(M);   // SBX-4
   h += `<div class="sec">Notices at ${esc(M.townName)} (${M.posts.length})</div>`;
@@ -22423,7 +22424,7 @@ function lightKindling() {
   if (!spot) return log('There is no room for a fire here.', '#ffb070'); const [fx, fy] = spot;
   if (campWet(fx, fy)) return log(SF_WEATHER.TOO_WET, '#a8c4e0');   // SBX-13: kindling will not catch in the rain (no kindling spent)
   useAbilityReveal('camp'); SF.removeQty(P.pack, 'kindling', 1);
-  if (!skillCheck('camping', 0, 100)) return log('You fail to ignite the campfire.', '#a8a8a8');
+  if (!skillCheck('camping', 0, 100) && !(gq('CF1').s === 'active' && gqStep('CF1') < 2)) return log('You fail to ignite the campfire.', '#a8a8a8');
   const c = { x: fx + .5, y: fy + .5, t0: GT, until: GT + SKD.CAMP.life, secureAt: GT + SKD.CAMP.secureAfter, under: tAt(fx, fy), st: { k: 'fire', x: fx, y: fy, camp: true } };
   tSet(fx, fy, T.FP); CAMPS.push(c); STATIONS.push(c.st); sndAt('world.hearth', c, { gain: .6 });   // the existing fire-pit tile is the campfire
   questEvent({ type: 'camp', op: 'lit' }); log('The kindling catches. You can cook here; stay close and the camp will be secure.', '#ffd090');
@@ -23836,6 +23837,7 @@ function bagActions(it) {
   if (it.id === 'sosnote') a += btn('dsread', 'Read', { u: it.uid });   // UOR-6d (src/deepsea.js)
   if (it.id === 'tmap') a += btn('skitem', it.decoded ? 'Where?' : 'Decode', { k: 'decode', u: it.uid }) + (it.decoded && !it.dug ? btn('abil', 'Dig', { id: 'dig' }) : '');
   if (it.id === 'kindling') a += btn('abil', 'Light', { id: 'camp' });
+  if (it.id === 'bedroll') a += btn('abil', 'Make camp', { id: 'camp' });   // beside your own secure fire; without one the camp lines say what is missing
   if (d.trade) a += btn('drop', 'Drop', { u: it.uid });
   return a;
 }
@@ -23942,7 +23944,7 @@ function trainerPanel() { const n = P.talkTo; if (!npcAvail(n) || dist(n, P) > 4
   if (!work.length) return [n.name, gold + stab + trainerRows(n)];
   const tab = PTAB === 'work' || PTAB === 'learn' ? PTAB : (work.some(id => gqReady(id) || (gq(id).s === 'done' && gqOwed(id))) ? 'work' : 'learn');   // online sets PTAB 'buy' for every counter
   PTAB = tab;   // sticky: after a hand-in the next task (or the pay-out) stays on screen instead of the panel flipping back to the lessons
-  return [n.name, `<div class="tabs">${btn('tab', 'Lessons', { t: 'learn' }, tab === 'learn' ? 'ac' : '')}${btn('tab', 'Work' + (work.some(id => gq(id).s === 'none' && !(GQD[id].after && gq(GQD[id].after).s !== 'done')) ? ' !' : ''), { t: 'work' }, tab === 'work' ? 'ac' : '')}<span class="note" style="margin-left:auto">${SF.count(P.pack, 'gold')} gold</span></div>` + (tab === 'work' ? work.map(gqBlock).join('') : stab + trainerRows(n))]; }
+  return [n.name, `<div class="tabs">${btn('tab', stab ? 'Stable' : 'Lessons', { t: 'learn' }, tab === 'learn' ? 'ac' : '')}${btn('tab', 'Work' + (work.some(id => gq(id).s === 'none' && !(GQD[id].after && gq(GQD[id].after).s !== 'done')) ? ' !' : ''), { t: 'work' }, tab === 'work' ? 'ac' : '')}<span class="note" style="margin-left:auto">${SF.count(P.pack, 'gold')} gold</span></div>` + (tab === 'work' ? work.map(gqBlock).join('') : stab + trainerRows(n))]; }
 /* natural attributes with their locks (src/stats.js). Effective values (spells, equipment) show beside when they differ. */
 function statRowsHtml() { const b = SF.STATS.natural(P), L = P.statLocks || SF.STATS.newLocks(), sym = { raise: '▲', hold: '■', lower: '▼' };
   return SF.STATS.KEYS.map(k => { const eff = k === 'dex' ? P.dex + (P.eqDex || 0) : P[k]; const tip = SF.STATS.NAME[k] + ' is trained by ' + SF.STATS.trainedBy(k).join(', ');
@@ -24353,7 +24355,7 @@ const GQD = {
     reward: { gold: 10 }, done: '“Now you know what a shop pays and asks. Sell loot where the price is best, and never carry your savings to a fight.”',
     next: 'Brother Cael at the House of the White Hand teaches the bandage (Binding Wounds).' },
   BD1: { id: 'BD1', guild: 'abwhite', npc: 'healer', town: 'abeerdoom', giver: 'Brother Cael', skill: 'healing', min: 0, plain: true, n: 'Binding Wounds',
-    say: '“A bandage is the cheapest healer there is. Use it on yourself, or on a friend, standing close and in sight; it takes a few heartbeats and a blow will spoil it. Cure poison and raise the fallen come with skill, later. Here are three bandages. Hurt yourself in an honest fight first: the rats in the barracks yard south of Hale’s hall will oblige. Then bind two wounds and come back.”',
+    say: '“A bandage is the cheapest healer there is. Use it on yourself, or on a friend, standing close and in sight; it takes a few heartbeats and a blow will spoil it. Cure poison and raise the fallen come with skill, later. Here are three bandages. Hurt yourself in an honest fight first: the dock rats in the fields outside the city walls will oblige, once you strike one. Then bind two wounds and come back.”',
     grant: [{ id: 'bandage', qty: 3 }],
     steps: [
       { t: 'Bind 2 wounds with a bandage: use it from your pack on yourself or a hurt friend, and stay still while it works', short: 'Bind two wounds', need: 2, ev: e => e.type === 'bandage' && e.kind === 'heal' ? 1 : 0, at: () => gqNpc(GQD.BD1) }],
@@ -24415,7 +24417,7 @@ const GQD = {
     say: '“A traveller who cannot make a fire dies of his own foolishness. Out in the wilds, use the kindling: it lights a campfire on a free tile beside you, and a fire cooks and mends and keeps off the dark. Stay close to it a while and the camp becomes secure; with a bedroll you may then make camp. A character who sleeps at their own secure camp, or in an inn, leaves the world at once when they log out, safe; anywhere else the body lingers a few minutes, and anyone may strike it. Kindling is here, and a bedroll if you have none. Light a fire outside the gates, then make camp.”',
     grant: [{ id: 'kindling', qty: 4 }, { id: 'bedroll', qty: 1, ifNone: true }],
     steps: [
-      { t: 'Light a campfire outside the city (use the kindling; it can fail, and each try spends one)', short: 'Light a campfire', need: 1, ev: e => e.type === 'camp' && e.op === 'lit' ? 1 : 0, at: () => gqNpc(GQD.CF1) },
+      { t: 'Light a campfire outside the city (use the kindling; Wendel’s is dry and catches, later on it can fail)', short: 'Light a campfire', need: 1, ev: e => e.type === 'camp' && e.op === 'lit' ? 1 : 0, at: () => gqNpc(GQD.CF1) },
       { t: 'Stay by your fire until the camp is secure, then use the bedroll to make camp', short: 'Make camp by your fire', need: 1, ev: e => e.type === 'camp' && e.op === 'made' ? 1 : 0, at: () => gqNpc(GQD.CF1) }],
     reward: { gold: 15 }, done: '“Now you can cross the wilds and sleep without fear of the road. Never camp on a dungeon stair, and never leave your pack unwatched.”',
     next: 'Nell Cutter on the Silver Net quay teaches keeping out of sight (Out of Sight).' },
@@ -24488,7 +24490,7 @@ const GQD = {
     grant: [],
     steps: [
       { t: 'Take on a traveller at a bank’s notice board (Notice board, Escort)', short: 'Take on a traveller', need: 1, ev: e => e.type === 'escort' && e.op === 'take' ? 1 : 0, at: () => gqNpc(GQD.ES1) },
-      { t: 'Bring a traveller safely to the bank of the town they asked for, then claim the fee there', short: 'Bring a traveller safely', need: 1, ev: e => e.type === 'escort' && e.op === 'done' ? 1 : 0, at: () => gqNpc(GQD.ES1) }],
+      { t: 'Bring a traveller safely to the bank of the town they asked for, then claim the fee there (ferries and boats carry them, a moongate does not)', short: 'Bring a traveller safely', need: 1, ev: e => e.type === 'escort' && e.op === 'done' ? 1 : 0, at: () => gqNpc(GQD.ES1) }],
     reward: { gold: 20 }, done: '“Delivered whole, and paid at the far end. Honest work, and the roads are safer for it.”',
     next: 'More starter errands open in a later build.' },
   PT1: { id: 'PT1', guild: 'abbarracks', npc: 'trainer', town: 'abeerdoom', giver: 'Sergeant-at-arms Roderic Hale', skill: 'tactics', min: 0, plain: true, online: true, n: 'Shoulder to Shoulder',
@@ -24510,7 +24512,7 @@ const GQD = {
     grant: [{ id: 'survey_rod', qty: 1, ifNone: true }],
     steps: [
       { t: 'Survey the land with a surveyor’s rod (Survey land on the rod in your pack, then walk or tap the ground)', short: 'Survey land with the rod', need: 1, ev: e => e.type === 'house' && e.op === 'survey' ? 1 : 0, at: () => gqNpc(GQD.HS1) },
-      { t: 'Find a spot where the rod shows the land is good for a house (out past the starter fields, on open wild ground)', short: 'Find land good for a house', need: 1, ev: e => e.type === 'house' && e.op === 'survey' && e.ok ? 1 : 0, at: () => gqNpc(GQD.HS1) }],
+      { t: 'Find a spot where the rod shows the land is good for a house (out past the starter fields, on open wild ground; the nearest is well north of the city)', short: 'Find land good for a house', need: 1, ev: e => e.type === 'house' && e.op === 'survey' && e.ok ? 1 : 0, at: () => gqNpc(GQD.HS1) }],
     reward: { gold: 15 }, done: '“Good land, and you found it yourself. Deeds come from the architect in Mynoc; the upkeep is weekly, so mind your bank.”',
     next: 'More starter errands open in a later build.' },
   VD1: { id: 'VD1', guild: 'abprov', npc: 'provisioner', town: 'abeerdoom', giver: 'Hal Brightwater', after: 'FP1', skill: 'itemidentification', min: 0, plain: true, online: true, n: 'Another’s Stall',
@@ -31394,8 +31396,8 @@ function gpScope() {
   const cc = document.getElementById('cc'); if (cc && !cc.hidden) return cc;
   return null;
 }
-function gpTargets(scope) {
-  const out = []; for (const el of scope.querySelectorAll(GP_NAV_SEL)) { if (el.closest('[hidden]')) continue; const r = el.getBoundingClientRect(); if (r.width < 4 || r.height < 4 || r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) continue; if (el.parentElement && el.parentElement.closest(GP_NAV_SEL) && el.parentElement.closest(GP_NAV_SEL) !== el && scope.contains(el.parentElement.closest(GP_NAV_SEL))) continue; out.push(el); }
+function gpTargets(scope, all) {   // all: also what a scrolling window has above or below the screen (the highlight scrolls it into view)
+  const out = []; for (const el of scope.querySelectorAll(GP_NAV_SEL)) { if (el.closest('[hidden]')) continue; const r = el.getBoundingClientRect(); if (r.width < 4 || r.height < 4 || (!all && (r.bottom < 0 || r.top > innerHeight)) || r.right < 0 || r.left > innerWidth) continue; if (el.parentElement && el.parentElement.closest(GP_NAV_SEL) && el.parentElement.closest(GP_NAV_SEL) !== el && scope.contains(el.parentElement.closest(GP_NAV_SEL))) continue; out.push(el); }
   return out;
 }
 const gpSig = el => el.tagName + '|' + ['a', 'u', 'id', 't', 's', 'v', 'p', 'k'].map(k => el.dataset[k] || '').join('|') + '|' + (el.id || '') + '|' + (el.getAttribute('aria-label') || '');
@@ -31410,6 +31412,7 @@ function gpRefind(scope) {
 /* windows that take the pad on their own when they open (a pad cannot point): everything with buttons to press, except the pure readers */
 const GP_NOAUTO = new Set(['bag', 'skills', 'log', 'help', 'helppage', 'spells', 'keys', 'journal', 'abilities', 'names', 'skview']);
 function gpAuto(scope) {
+  if (scope.id === 'owend') return scope.querySelector('button');   // Disconnected: one button, and A presses it
   if (scope.id !== 'panel' || GP_NOAUTO.has(scope.dataset.kind) || performance.now() - GP.lastIn > 10000) return null;
   const list = gpTargets(scope).filter(el => el.dataset.a !== 'close'); if (!list.length) return null;
   const ac = list.filter(el => el.classList.contains('ac') && !el.closest('.seg,.tabs')); const pool = ac.length && scope.dataset.kind === 'loot' ? ac : list;   // a loot window opens on Take all, the rest on their first button
@@ -31425,7 +31428,7 @@ function gpNav(dx, dy) {   // spatial: the nearest button in that direction, fav
   const cur = GP.focus && scope.contains(GP.focus) && list.includes(GP.focus) ? GP.focus : null;
   if (!cur) { list.sort((a, b) => { const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect(); return (ra.top - rb.top) || (ra.left - rb.left); }); return gpSetFocus(list[0]); }
   const c = cur.getBoundingClientRect(), cx = c.left + c.width / 2, cy = c.top + c.height / 2; let best = null, bs = Infinity;
-  for (const el of list) { if (el === cur) continue; const r = el.getBoundingClientRect(), ex = r.left + r.width / 2, ey = r.top + r.height / 2, vx = ex - cx, vy = ey - cy, along = vx * dx + vy * dy; if (along <= 2) continue; const across = Math.abs(vx * dy - vy * dx), s = along + across * 2.5; if (s < bs) { bs = s; best = el; } }
+  for (const el of gpTargets(scope, true)) { if (el === cur) continue; const r = el.getBoundingClientRect(), ex = r.left + r.width / 2, ey = r.top + r.height / 2, vx = ex - cx, vy = ey - cy, along = vx * dx + vy * dy; if (along <= 2) continue; const across = Math.abs(vx * dy - vy * dx), s = along + across * 2.5; if (s < bs) { bs = s; best = el; } }
   if (best) gpSetFocus(best);
 }
 function gpPress(i) {
@@ -38207,8 +38210,12 @@ function owTargetAction() {
   }
   log('Nothing to do with that here.', '#ffb070');
 }
-/* nobody selected: the nearest one behind a counter within reach, as offline (game.js interact) */
-function owKeeperNear() { let best = null, bd = 2.5; for (const e of ents) if (e.kind === 'npc' && e.keeper && !e.gone) { const d = dist(e, P); if (d <= bd) { bd = d; best = e; } } return best; }
+/* nothing selected: the nearest body with something in it (2 m) or keeper (2.5 m), as offline (game.js interact) */
+function owNearest() {
+  let best = null, bd = 9;
+  for (const e of ents) { if (e.gone || !(e.kind === 'corpse' ? e.online && !e.chestKey && (e.full || e.cont.items.length) : e.kind === 'npc' && e.keeper)) continue; const d = dist(e, P); if (d <= (e.kind === 'corpse' ? 2 : 2.5) && d < bd) { bd = d; best = e; } }
+  return best;
+}
 function owInteract(survey) {
   if (ONW && P.ghost && !survey && typeof bwNearStone === 'function') { const bs = bwNearStone(2.5); if (bs) return owBannerOpen(bs); }   // BW-08: a ghost at its side's stone asks the healer
   if (!ONW || P.ghost) return;
@@ -38226,7 +38233,11 @@ function owInteract(survey) {
   }
   if (!survey && nearBeacon()) return owBeacon();   // MP-05-10c: game.js interact → useBeacon
   if (!survey && ONW.chests && owDevice()) return;   // MP-05-09b: a lever or a chest beside you (game.js interactExtra, src/liarskeep.js lkInteract)
-  if (!survey && ONW.craft && !(sel && sel.kind === 'node' && owNodeDist(sel) <= owNodeReach(sel))) { const st = nearestStation(['forge', 'anvil', 'bench', 'still', 'fire', 'spin', 'loom']), k = owKeeperNear(); if (k && !(st && Math.hypot(st.x + .5 - P.x, st.y + .5 - P.y) < dist(k, P))) { P.sel = k; return owOpenCounter(k); } if (st) return openCraft(st.k, !!st.home); if (typeof fnStationRefused === 'function' && fnStationRefused()) return; }   // MP-05-05: game.js interact; SBX-1b: home stations
+  if (!survey && !(sel && sel.kind === 'node' && owNodeDist(sel) <= owNodeReach(sel))) {   // game.js interact: the nearest body or keeper beside you, before the station, the tree and the rock (your own body in a wood used to give you the tree)
+    const k = owNearest(), st = k && k.kind === 'npc' ? nearestStation(['forge', 'anvil', 'bench', 'still', 'fire', 'spin', 'loom']) : null;
+    if (k && !(st && Math.hypot(st.x + .5 - P.x, st.y + .5 - P.y) < dist(k, P))) { P.sel = k; return k.kind === 'corpse' ? owTouchRemains(k) : owOpenCounter(k); }
+  }
+  if (!survey && ONW.craft && !(sel && sel.kind === 'node' && owNodeDist(sel) <= owNodeReach(sel))) { const st = nearestStation(['forge', 'anvil', 'bench', 'still', 'fire', 'spin', 'loom']); if (st) return openCraft(st.k, !!st.home); if (typeof fnStationRefused === 'function' && fnStationRefused()) return; }   // MP-05-05: game.js interact; SBX-1b: home stations
   if (!ONW.gather) return log('Gathering is not online on this server.', '#ffb070');
   if (sel && sel.kind === 'node') { if (owNodeDist(sel) <= owNodeReach(sel)) return owGatherAt(sel, survey); if (survey) return log('Move within 2 m.'); }
   if (survey) return log('Select a rock face or a tree to survey.');
@@ -38366,7 +38377,7 @@ addEventListener('keydown', e => { if (!ONW || e.target.matches('input,select,te
   if (typeof kbMoveDir === 'function' && (kbMoveDir(e) || kbSprintHit(e))) return;   // walking and running keys (Options > Controls) pass, whatever they are
   if (typeof inputResolve === 'function' && inputResolve(e)) return;   // controls stage 1: a binding (every spell, ability, window, slot, Q, F, E, R, Space, Tab, 1 2 3) goes on to the game's key handler, whose resolver runs it through its online adapter (src/keys.js inputOnline): never an offline rule
   if (ONW.items && (e.key === 'i' || e.key === 'I') && !e.ctrlKey && !e.metaKey && !e.altKey) { e.stopImmediatePropagation(); e.preventDefault(); if (!e.repeat) uiOpen('bag'); refreshHud(); return; }   // I: the backpack too, online
-  if (ONW.combat && e.key === 'Escape') { e.stopImmediatePropagation(); e.preventDefault(); if (P.prep || P.held || P.meditating) owCancelCast(); else P.sel = null; return; }
+  if (ONW.combat && e.key === 'Escape') { e.stopImmediatePropagation(); e.preventDefault(); if (P.prep || P.held || P.meditating) owCancelCast(); else if (SCREEN) closeScreen(); else P.sel = null; return; }   // the world map closes on Escape (and B on a controller) as offline
   if (!OW_KEYS.has(e.key) && !kbMoveDir(e) && !kbSprintHit(e)) e.stopImmediatePropagation(); }, true);   // online, only walking and the bound keys are live: other keys are held back here, before the offline handlers see them
 document.addEventListener('click', e => {
   if (!ONW) return; const ow = e.target.closest('[data-ow]'); if (ow) { e.preventDefault(); e.stopImmediatePropagation(); if (ow.dataset.ow === 'leave') owLeave(); else if (ow.dataset.ow === 'opts') { try { uiOpen('menu'); } catch (x) { console.error(x); } } else if (ow.dataset.ow === 'spells') { try { openPanel('spells'); } catch (x) { console.error(x); } } else if (ow.dataset.ow === 'res-shrine') owSend('resurrect', { at: 'shrine' }); else if (ow.dataset.ow === 'res-bound') owSend('resurrect', { at: 'bound' }); else if (ow.dataset.ow === 'report') lawReport(); return; }   // the PvP law: report a murderer

@@ -101,7 +101,7 @@ const BANNER_WHY = {
   short: { side: 'sworn to the other side', sworn: 'sworn elsewhere', greenhand: 'a Greenhand', account: 'another character of the account is sworn', rejoin: 'left a side not long ago', balance: 'the side is full' },
 } as const;
 import { PARTY, LINES as PARTY_LINES, inviteRefusal, dropMember, partyLoots, greenhandsToDrop, type Party, type Invite } from './party';   // MP-08b
-import { questBook, beaconRefusal, accept as questAccept, claim as questClaim, more as questMore, questEvent, questsAt, givesAt, drillOn, isAnvil, pickLoan, tongsLoan, cleanQuests, questsOf, audience, COURT, type QuestBook, type QEvent, type QResult, type Moved } from './quests';   // MP-05-10
+import { questBook, beaconRefusal, accept as questAccept, claim as questClaim, more as questMore, questEvent, currentStep, questsAt, givesAt, drillOn, isAnvil, pickLoan, tongsLoan, cleanQuests, questsOf, audience, COURT, type QuestBook, type QEvent, type QResult, type Moved } from './quests';   // MP-05-10
 import { ContractBook, CONTRACTS, HOLDER as CHOLDER, unpackContracts, newContract, newParcel, rowOf as rowOfRec, type Contract, type Parcel, type Rec } from './contracts';   // SBX-4, contracts and bounties
 import { VendorBook, VENDORS, unpackVendors, freshVendor, goodsView, wageOf, notePeak, rowOf as rowOfVendor, holder as vholder, type Vendor } from './vendors';   // UOR-4a, player vendors
 import { safeRest, type Rest } from './logout';   // D-05: leaving the world as in the old days
@@ -6105,7 +6105,8 @@ export class World {
       this.moved = []; const k = ch.pack.items.find((i: any) => i.id === 'kindling'); this.useUp(a, k);
       if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'camp.light', moves: {}, items: this.moved, detail: {} });   // the kindling leaves the economy
       this.moved = [];
-      const r = SF.SK.check(ch, 'camping', 0, 100, { rng: this.rng, now: this.now, target: 'camp', locks: ch.statLocks }); note(SF, ch, before, 'camping', r.learn, learned); ok = !!r.success;
+      const r = SF.SK.check(ch, 'camping', 0, 100, { rng: this.rng, now: this.now, target: 'camp', locks: ch.statLocks }); note(SF, ch, before, 'camping', r.learn, learned);
+      ok = !!r.success || !!(this.quests && ch.quests?.CF1?.s === 'active' && currentStep(SF, this.quests, ch, 'CF1') < 2);   // game.js lightKindling: Wendel's own kindling catches while his errand is open (a beginner's chance is about 1 in 100)
       if (learned.length) this.learned(a, learned);
       this.inventoryChanged(a, true);
       return null;
