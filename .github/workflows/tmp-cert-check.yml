@@ -54,3 +54,12 @@ jobs:
               except ValueError: cf='?'
               print('addr', 'RUNNER' if a==me else ('SPOOF' if a=='203.0.113.7' else ('CLOUDFLARE' if cf is True else ('private' if ipaddress.ip_address(a).is_private else 'other'))), (u.group(1)[:40] if u else '-'), (h.group(2) if h else '-'), l[:24])
           PY
+      - name: page headers straight from the origin (with the origin secret) and through Cloudflare
+        env:
+          OS: ${{ secrets.CF_ORIGIN_SECRET }}
+        run: |
+          echo "origin:"; curl -s -D - -o /dev/null -H "x-origin-secret: $OS" -H 'Accept-Encoding: gzip' https://anniabreen-test.fly.dev/ | grep -iE '^(HTTP|etag|content-encoding|cache-control|content-length)'
+          et=$(curl -s -D - -o /dev/null -H "x-origin-secret: $OS" -H 'Accept-Encoding: gzip' https://anniabreen-test.fly.dev/ | grep -i '^etag:' | cut -d' ' -f2- | tr -d '\r')
+          echo "origin revalidate: $(curl -s -o /dev/null -w '%{http_code} %{size_download}' -H "x-origin-secret: $OS" -H 'Accept-Encoding: gzip' -H "If-None-Match: $et" https://anniabreen-test.fly.dev/)"
+          echo "cloudflare:"; curl -s -D - -o /dev/null -H 'Accept-Encoding: gzip' https://test.anniabreen.com/ | grep -iE '^(HTTP|etag|content-encoding|cache-control|cf-cache)'
+          echo "cloudflare revalidate with origin etag: $(curl -s -o /dev/null -w '%{http_code} %{size_download}' -H 'Accept-Encoding: gzip' -H "If-None-Match: $et" https://test.anniabreen.com/)"
