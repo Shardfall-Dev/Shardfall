@@ -12,7 +12,7 @@ answered a blow. This adds the answer, as drawing only.
 | A miss | The striker goes half as far again and takes 550 ms to come back. The one missed sways about 4 px across the weapon's line. |
 | A block | The one behind the shield is pushed 2 px. The striker is thrown back off the shield before recovering. |
 | A bow | The archer is pushed 3 px back by the release. The arrow knocks its mark along its flight. |
-| A spell | The target of a damaging spell is knocked and lit like a blow at 80 % weight. Fireball, Explosion, Flame Strike, Chain Lightning, the storm, Meteor Shower and Earthshaker shake the camera where they land. |
+| A spell | The target of a damaging spell is knocked and lit like a blow at 80 % weight. The great fire, lightning and earth spells (the `fire`, `blast`, `pillar`, `chain`, `storm`, `meteor` and `quake` looks in `src/spellfx.js`) shake the camera where they land. |
 | A creature's strike | While its telegraph fills it draws back up to 3 px times its size and crouches 5 %, then goes 5 px times its size forward with the strike. |
 | A death | The fresh body is knocked and lit by its last blow. A person's fall and any creature of size 1.3 or more shake the camera a little when the body reaches the ground. |
 | The camera | Kicks along the blow and rings out in 380 ms: up to 7 px when you are struck (6 when it kills you), 2 to 3 px when your own heavy weapon lands or your blow kills, less with distance for big deaths and great spells within 11 m. |
