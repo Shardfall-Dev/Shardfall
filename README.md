@@ -136,11 +136,6 @@ Online, another player's mining, chopping, foraging, fishing and crafting now th
 (`server/src/world/toil.ts`, `docs/server/GATHERING.md` "Seen at work"), never the recipe or the result, and nobody hears of a hidden
 worker. With 200 bots, 120 of them working, the tick was 7.3 ms on average without it and 7.1 to 7.2 ms with it (one-minute windows).
 
-## vNEXT — Faces no longer hidden by the cloak
-
-The cloak's collar poked through the head in specks that covered part of the face, on every figure wearing a cape. They are gone
-(`capeSpecks`, `src/cape.js`).
-
 ## vNEXT — Phone fixes from the closed beta
 
 On phones the target window is one slim bar (name and the main action), Talk walks you there and the bar then gets out of the
