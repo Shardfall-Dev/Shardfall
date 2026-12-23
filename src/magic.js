@@ -552,7 +552,7 @@ function magicChips() { const g = P.mg || {}, c = []; if (g.armor && g.armor.unt
 function nightSight() { return P && P.mg && P.mg.night > GT; }
 
 /* ---------- drawing: the sign over the caster, fields, gates, summons, forms ---------- */
-const MSIGN = { img: null, url: {} }; { const im = new Image(); im.onload = () => { MSIGN.img = im; }; im.src = MAGERY_ATLAS_SRC; }
+const MSIGN = { img: null, url: {} }; { const im = SF_ART.img(MAGERY_ATLAS_SRC); im.onload = () => { MSIGN.img = im; }; }
 function signRect(id) { const sp = MG.SPELL[id]; if (!sp || !MSIGN.img) return null; const k = MSIGN.img.width / 1024; return sp.atlas.map(v => v * k); }
 function signURL(id) { if (MSIGN.url[id]) return MSIGN.url[id]; const r = signRect(id); if (!r) return ''; const c = document.createElement('canvas'); c.width = c.height = 64; c.getContext('2d').drawImage(MSIGN.img, r[0], r[1], r[2], r[3], 0, 0, 64, 64); return (MSIGN.url[id] = c.toDataURL('image/jpeg', .9)); }
 const FIELD_COL = { stone: ['#8a8378', '#5c564c'], fire: ['rgba(255,120,40,.75)', 'rgba(255,200,80,.9)'], venom: ['rgba(90,210,90,.55)', 'rgba(150,240,120,.8)'], bind: ['rgba(80,220,210,.45)', 'rgba(140,255,240,.9)'], aether: ['rgba(120,200,255,.45)', 'rgba(200,240,255,.95)'] };

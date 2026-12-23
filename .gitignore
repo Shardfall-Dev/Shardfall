@@ -19,3 +19,6 @@ render_out/
 __pycache__/
 *.pyc
 !site/src/img/*.png
+
+# the packed web build (tools/web/pack.js, made while the server image is built)
+/web/
