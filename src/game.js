@@ -170,7 +170,8 @@ const ARMORED = { snapper: 1, wreckcrab: 1, sentinel: 1, bellkeeper: 1, captain:
 const CRE = { rat: 'rat', skeleton: 'skeleton', hound: 'hound', boar: 'boar', wreckcrab: 'crab', snapper: 'crab', spider: 'spider', wisp: 'wisp' };
 function hurtVoice(g) { if (GT - SND.hurtAt < .8) return; SND.hurtAt = GT; snd('player.hurt', { gain: g }); }
 /* one impact owner for every blow: hx = { w: weapon, area, quiet, blocked } */
-function hitSound(t, kind, src, hx, lethal) {
+function hitSound(t, kind, src, hx, lethal) {   // the one place every wound passes: its sound, and its sparks and blood (VFX.hit, src/spellfx.js)
+  try { VFX.hit(t, src, kind, hx, lethal); } catch (e) { }
   hx = hx || {}; const me = t === P;
   if (kind === 'spell') { if (me && !lethal) hurtVoice(.8); return; }   // spells sound at their own effect
   if (kind === 'poison') { if (me && !lethal) hurtVoice(.45); return; }  // a tick is not a blow
@@ -2992,6 +2993,7 @@ function drawTall(t, x, y) {
   else if (t === T.AN) { g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(cx, cy, 16, 6, 0, 0, 7); g.fill(); g.fillStyle = '#3a3d42'; g.fillRect(cx - 6, cy - 16, 12, 16); g.fillStyle = '#585c62'; poly(g, [[cx - 18, cy - 22], [cx + 16, cy - 22], [cx + 12, cy - 15], [cx - 12, cy - 15]]); g.fillStyle = '#80858c'; g.fillRect(cx - 16, cy - 22, 30, 2); }
   else if (t === T.BN) { const p = block(g, x, y, 14, '#b07c44', '#8a5c30', '#6a4422'); g.fillStyle = '#d8d0c0'; g.fillRect(p.T[0] - 8, p.T[1] + 8 - 14, 10, 3); g.fillStyle = '#5a5a60'; g.fillRect(p.T[0] + 4, p.T[1] + 12 - 14, 6, 2); }
   else if (t === T.ST) { const p = block(g, x, y, 12, '#8a6a4a', '#6a4e34', '#523a26'); g.fillStyle = '#7ab0c0'; g.beginPath(); g.arc(cx - 4, cy - 22, 6, 0, 7); g.fill(); g.fillStyle = '#c8e8f0'; g.fillRect(cx - 6, cy - 26, 2, 2); g.strokeStyle = '#a07040'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx + 2, cy - 24); g.lineTo(cx + 12, cy - 30); g.stroke(); }
+  else if (t === T.FP && VFX.pxHas('campfire')) { g.fillStyle = '#3a3028'; g.beginPath(); g.ellipse(cx, cy, 16, 8, 0, 0, 7); g.fill(); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28 + .3, X = Math.round(cx + Math.cos(a) * 15), Y = Math.round(cy + Math.sin(a) * 7); g.fillStyle = '#4a443e'; g.fillRect(X - 3, Y - 2, 6, 4); g.fillStyle = '#8a8278'; g.fillRect(X - 3, Y - 3, 5, 2); } VFX.pxLoop(g, 'campfire', cx, cy + 3, 1.15, x * 7 + y * 3); }   // the painted fire in its ring of stones (src/spellfx.js)
   else if (t === T.FP) { g.fillStyle = '#3a3028'; g.beginPath(); g.ellipse(cx, cy, 14, 6, 0, 0, 7); g.fill(); g.fillStyle = '#7a7068'; for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28; g.fillRect(cx + Math.cos(a) * 12 - 2, cy + Math.sin(a) * 5 - 2, 4, 3); } const f = Math.sin(GT * 12 + x); g.fillStyle = '#ff7a1a'; g.beginPath(); g.moveTo(cx - 8, cy); g.quadraticCurveTo(cx, cy - 22 - f * 4, cx + 8, cy); g.fill(); g.fillStyle = '#ffd34a'; g.beginPath(); g.moveTo(cx - 4, cy); g.quadraticCurveTo(cx, cy - 11 + f * 2, cx + 4, cy); g.fill(); }
   else if (t === 30) { // Shore Beacon: stone tower with an iron fire basket
     g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(cx, cy, 16, 7, 0, 0, 7); g.fill(); block(g, x, y, 10, '#8a8478', '#6e685e', '#58524a');
@@ -3542,6 +3544,7 @@ function drawEnt0(e) {
 }
 function drawCorpse(e) {
   const g = ctx, x = SX(e.x, e.y), y = SY(e.x, e.y);
+  if (!e.pile && !e.chestKey && !e._pxFell && !e.online && GT - (e.t0 || -9) < .4) VFX.fell(e, corpseIsPerson(e) && !corpseIsScout(e));   // dust, and a person's soul (online: the death event does it)
   if (!e.pile && !e.chestKey) drawBlood(g, e, x, y);                                // a pool under every body (src/corpses.js)
   if (corpseIsPerson(e) && drawHeroCorpse(g, e, x, y)) { corpseGlint(g, e, x, y); return; }   // the person themselves, lying down: their Death clip's last frame
   if (e.gear && drawGearCorpse(e)) return;                                           // the owner's last appearance (src/gear-render.js)
@@ -4087,7 +4090,8 @@ function optionsPanel() {
   h += '<div class="sec">Controls</div><div class="grid2">' + btn('zoom', 'Zoom ×' + ZOOM) + btn('names', SETTINGS.names === false ? 'Names: off' : 'Names: on') + btn('mirror', SETTINGS.mirror ? 'Right-handed layout' : 'Left-handed layout') + btn('sprintt', SETTINGS.stickSprint ? 'Stick sprint: on (push far)' : 'Stick sprint: off (button only)') + btn('open', 'Controls', { p: 'keys' }) + btn('open', 'Abilities', { p: 'abilities' }) + '</div>';
   h += row('Controls hint', onoff('opthint', SETTINGS.ctrlHint !== false), 'A small box on the left that shows which key or controller button does what, for the window you have open.');
   h += row('Winter snow', onoff('optsnow', SETTINGS.snow !== false), 'During Hearthwake (18 December to 6 January): falling snow, and snow on the ground in towns. Turn it off on a slow phone; the festive lights stay.');
-  h += row('Reduced gore', onoff('optgore', SETTINGS.gore === 'reduced'), 'Wyrmhold\'s severed heads become carved wooden effigies, its blood dark water, its carcasses sacks. Nothing else changes.');
+  h += row('Reduced gore', onoff('optgore', SETTINGS.gore === 'reduced'), 'Blood becomes dark water everywhere, Wyrmhold\'s severed heads carved wooden effigies, its carcasses sacks. Nothing else changes.');
+  h += row('Reduced effects', onoff('optfx', SETTINGS.fx === 'reduced'), 'Fewer sparks and no bursts of light: calmer for the eyes, and lighter work for a slow phone.');
   if (typeof wxOptionRow === 'function') h += wxOptionRow(row, seg);   // UOR-9a (src/weather.js)
   if (typeof ONW !== 'undefined' && ONW && ONW.ignores) {   // MP-08a: online, the players whose speech you do not hear
     h += '<div class="sec">Ignored players</div>' + (ONW.ignores.length ? ONW.ignores.map(e => `<div class="row"><span class="nm">${esc(e.name || 'Someone')}</span>${btn('ignore', 'Hear again', { id: e.id, op: 'remove' })}</div>`).join('') : '<p class="note">Nobody. Choose another player, press ⋯ and Ignore to stop hearing what they say.</p>');
@@ -4097,6 +4101,7 @@ function optionsPanel() {
     + `<div class="row"><span class="nm">Ambience</span><input type="range" min="0" max="100" step="5" data-vol="amb" value="${SETTINGS.ambVol === undefined ? 100 : SETTINGS.ambVol}" aria-label="Ambience volume"></div><div class="row"><span class="nm">Music</span><input type="range" min="0" max="100" step="5" data-vol="music" value="${SETTINGS.musicVol === undefined ? 100 : SETTINGS.musicVol}" aria-label="Music volume"></div><p class="note">Ambience is the wind, water, crowds and the world around you; music is the score.</p>`;
   h += '<div class="sec">Game</div><div class="grid2">' + btn('savenow', 'Save now') + btn('open', 'How to play', { p: 'help' }) + btn('open', 'Event log', { p: 'log' }) + '</div>';
   h += `<p class="note" style="margin-top:12px">Anniabreen Online web slice · offline M1. ${btn('wipe', 'Delete character', {}, 'on')}</p>`;
+  h += '<p class="note">Credits: some of the hit, fire, lightning and moongate effects are made with pixelfx, © 2026 Patch and © 2026 Hugo Duprez, MIT License.</p>';
   return ['Options', h];
 }
 let PICK = [];
@@ -4169,6 +4174,7 @@ const ACT = {
   names: () => { SETTINGS.names = SETTINGS.names === false; saveSettings(); renderPanel(); },
   opthint: () => { SETTINGS.ctrlHint = SETTINGS.ctrlHint === false; saveSettings(); renderPanel(); },   // src/gamepad.js controls hint
   optsnow: () => { SETTINGS.snow = SETTINGS.snow === false; saveSettings(); renderPanel(); },   // Hearthwake (src/hearthwake.js)
+  optfx: () => { SETTINGS.fx = SETTINGS.fx === 'reduced' ? 'full' : 'reduced'; saveSettings(); renderPanel(); },
   optgore: () => { SETTINGS.gore = SETTINGS.gore === 'reduced' ? 'full' : 'reduced'; saveSettings(); if (typeof whGoreApply === 'function') whGoreApply(); renderPanel(); },
   sprintt: () => { SETTINGS.stickSprint = !SETTINGS.stickSprint; saveSettings(); renderPanel(); }, sprint: () => { if (P.ghost) return; if (!P.sprintOn && P.stam < 5) return log('Too tired to sprint.', '#ffb070'); P.sprintOn = !P.sprintOn; }, mute: () => { muted = !muted; SETTINGS.muted = muted; saveSettings(); SFXA.setMuted(muted); renderPanel(); }, music: () => { SFXA.musicOn = !SFXA.musicOn; SETTINGS.music = SFXA.musicOn; saveSettings(); renderPanel(); }, savenow: () => { log(save() ? 'Saved.' : 'Save failed. Check browser storage.'); },
   wipe: () => { const el = $('#panel .pb'); if (!el.querySelector('[data-a=wipe2]')) el.insertAdjacentHTML('beforeend', '<p>Delete this character for good? ' + btn('wipe2', 'Yes, delete', {}, 'on') + '</p>'); }, wipe2: () => { const why = wipeRefused(); if (why) { closePanel(); return log(why, '#ff6a5a'); } try { localStorage.removeItem(SAVEKEY); deletingSave = true; } catch (e) { return log('Could not delete the saved character.'); } location.reload(); },

@@ -1,7 +1,8 @@
 # Corpses lie down with a pool of blood (owner, 2026-12-19, src/corpses.js):  python3 tests/corpse-smoke/run.py Shardfall_vX.html [/path/to/chrome]
 # The page is served over http (a page opened from disk draws no 3D figures). Checks: a person's body draws as their Death clip's last frame
 # (drawHeroCorpse true, pixels on the canvas), a pool draws under any body in blood and, with Reduced gore, in dark water (different pixels),
-# and an online body with no recorded look still lies down in a plain outfit. Loot data on the body is untouched.
+# and an online body with no recorded look still lies down in a plain outfit. Loot data on the body is untouched. Also the hit effects
+# (VFX.hit / VFX.fell, src/spellfx.js): sheets decode, a wound bleeds by kind, Reduced gore and Reduced effects hold, the count is capped.
 import sys, os, json, threading, http.server, functools
 from playwright.sync_api import sync_playwright
 f = os.path.abspath(sys.argv[1]); chrome = sys.argv[2] if len(sys.argv) > 2 else os.environ.get('CHROME', '/usr/bin/google-chrome')
@@ -35,5 +36,16 @@ with sync_playwright() as p:
   pg.evaluate(JS, 'full'); pg.wait_for_timeout(800); a = pg.evaluate(JS, 'full'); bq = pg.evaluate(JS, 'reduced')
   check(a['pool']['n'] > 800 and a['pool']['r'] > a['pool']['b'] + 30, 'the pool under a body is blood red', a)
   check(bq['pool']['n'] > 800 and bq['pool']['b'] >= bq['pool']['r'], 'Reduced gore draws the same pool as dark water', bq)
+  pg.evaluate("() => { __SF.SETTINGS.gore = 'full'; }"); pg.wait_for_function('() => __SF.VFX.pxReady', timeout=20000)
+  v = pg.evaluate("""() => { const S = __SF, V = S.VFX, P = S.P, o = {}, w = { fam: 'Swordsmanship' }, n0 = () => V.pxCount, orc = { kind: 'mon', type: 'orc', x: P.x + 1, y: P.y, max: 9 };
+    o.shed = ['orc', 'skeleton', 'spider'].map(t => V.shed({ kind: 'mon', type: t })); const hp = P.hp;
+    let a = n0(); V.hit(orc, P, 'phys', { w }); o.blow = n0() - a; a = n0(); V.hit(orc, P, 'phys', { w, blocked: true }); o.blocked = n0() - a; a = n0(); V.hit(orc, P, 'spell'); V.hit(orc, P, 'poison'); o.quiet = n0() - a;
+    const body = { kind: 'corpse', x: P.x, y: P.y }; a = n0(); V.fell(body, true); V.fell(body, true); o.fell = n0() - a;
+    S.SETTINGS.fx = 'reduced'; a = n0(); V.fell({ kind: 'corpse', x: P.x, y: P.y }, true); o.reduced = n0() - a; S.SETTINGS.fx = 'full';
+    for (let i = 0; i < 200; i++) V.hit(orc, { x: P.x, y: P.y + 1 }, 'phys', { w }); o.crowd = n0(); for (let i = 0; i < 200; i++) V.hit(orc, P, 'phys', { w }); o.most = n0(); o.hp = P.hp === hp; return o; }""")
+  check(v['shed'] == ['blood', 'bone', 'ichor'], 'an orc bleeds, a skeleton sheds bone, a spider ichor', v)
+  check(v['blow'] == 2 and v['blocked'] == 1 and v['quiet'] == 0, 'a blow sparks and bleeds, a blocked one only sparks, spells and poison leave it to their own effect', v)
+  check(v['fell'] == 2 and v['reduced'] == 1, 'a fallen person raises dust and a soul once; Reduced effects keeps the dust only', v)
+  check(v['crowd'] <= 14 and v['most'] <= 40, 'other people\'s blows stop at 14 effects and everything at 40', v)
   check(not errs, 'no page errors', errs[:3]); b.close()
 print('ALL PASS' if not fails else 'FAILED: %d' % len(fails)); sys.exit(1 if fails else 0)

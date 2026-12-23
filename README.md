@@ -4,6 +4,15 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Blood, sparks and fire you can see
+
+Blows, wounds and deaths get their own effects, offline and online. Drawing only: no rule, timing or server message changes.
+
+- **New:** sparks and blood when a weapon or an arrow lands (bone chips from skeletons, ichor from spiders and slimes, nothing from spirits and stone), dust from blunt weapons, sparks alone on a parry, dust when a body goes down, and a pale soul leaving a dead person.
+- **Replaced:** the fireball in flight, the lightning bolt, campfires, public moongates and Rune Gates. The fireball's blast and the healing light stay as they were: the new ones did not look better.
+- **Options > Reduced effects:** half the sparks, no bursts of light and no souls. **Reduced gore** now turns all blood into dark water.
+- The pictures are baked at build time from [pixelfx](https://github.com/patch-gg/pixelfx) (MIT) in our own palette (`tools/pixelfx/`, `src/pixelfx-art.js`, 344 KB); none of its code runs in the game. They decode in the background and the older effect draws until they are ready; `?fx=old` shows the old look. At most 40 play at once, 14 for other people's fights, and half that when frames run long.
+
 ## vNEXT — Ten creatures leave a body instead of a skull
 
 The marsh hound, mud snapper, mire spider, bog slime, gargoyle and earth elemental keep their old art alive and gain a death strip made from that art (`tools/art-pipeline/death_strips.py`): onto their backs, into a puddle, toppled, or a heap of rocks. The stone gargoyle and the Hollow Mother tint the same strips. The wreck crab, ash wisp, bell sentinel and mimic get new Blender sheets for everything, built from code (`tools/art-pipeline/blender/creature_code.py`). The magenta fringe on the old slime, gargoyle and earth elemental sheets is cleaned off (`tools/art-pipeline/defringe.py`). 0 Ludo credits, `assets/bestiary/v1.4.0`.

@@ -503,7 +503,7 @@ const LMD = {
   sign(g, p) { const X = SX(p.x, p.y), Y = SY(p.x, p.y); annShadow(g, X, Y, 8, 3); g.fillStyle = '#5a3e22'; g.fillRect(X - 2, Y - 46, 4, 46);
     annPoly(g, '#a07444', [[X - 18, Y - 44], [X + 14, Y - 44], [X + 20, Y - 39], [X + 14, Y - 34], [X - 18, Y - 34]]); annPoly(g, '#8a6038', [[X + 18, Y - 30], [X - 14, Y - 30], [X - 20, Y - 25], [X - 14, Y - 20], [X + 18, Y - 20]]);
     g.fillStyle = '#3a2614'; g.fillRect(X - 12, Y - 40, 18, 1); g.fillRect(X - 8, Y - 26, 18, 1); },
-  gate(g, p) { const X = SX(p.x, p.y), Y = SY(p.x, p.y), c = Y - 48; g.save(); g.translate(X, c); g.scale(1.25, 1.25); g.translate(-X, -c); annShadow(g, X, Y, 20, 8);
+  gate(g, p) { const X = SX(p.x, p.y), Y = SY(p.x, p.y), c = Y - 48; if (VFX.pxHas('moongate')) { annShadow(g, X, Y, 26, 10); VFX.pxLoop(g, 'moongate', X, Y + 2, 1.5, p.x * 5); return; } g.save(); g.translate(X, c); g.scale(1.25, 1.25); g.translate(-X, -c); annShadow(g, X, Y, 20, 8);
     const gr = g.createRadialGradient(X, c, 2, X, c, 36); gr.addColorStop(0, `rgba(220,236,255,${.8 + .15 * Math.sin(GT * 3)})`); gr.addColorStop(.6, 'rgba(90,140,255,.55)'); gr.addColorStop(1, 'rgba(40,80,220,.15)');
     g.fillStyle = gr; g.beginPath(); g.ellipse(X, c, 15, 36, 0, 0, 7); g.fill();
     for (let i = 0; i < 3; i++) { g.strokeStyle = ['#2448b8', '#5a8cff', '#cfe0ff'][i]; g.lineWidth = 5 - i * 1.5; g.beginPath(); g.ellipse(X, c, 16 - i * 1.5, 38 - i * 2, 0, 0, 7); g.stroke(); }

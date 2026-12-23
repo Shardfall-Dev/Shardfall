@@ -75,6 +75,62 @@ const VFX = (() => {
   }
   function anim(name, x, y, z, pal, sc, o) { const A = ART[name]; return A && live(Object.assign({ t: 'anim', name, x, y, z, pal, sc, dur: A.n / A.fps }, o || {})); }
 
+  /* ----- pixelfx flipbooks (src/pixelfx-art.js, baked by tools/pixelfx/bake.mjs from github.com/patch-gg/pixelfx, MIT): hits, blood, fire,
+     lightning, campfires, moongates and deaths. Pictures only: nothing is simulated here. Each sheet is decoded in the background,
+     and until it is ready (or with ?fx=old) the older code effect draws instead, so nothing is ever missing. At most PXMAX play at once;
+     other people's blows stop at PXCROWD, so a crowded fight stays readable; both are halved when frames run long. Options > Reduced effects keeps blood and sparks small,
+     and leaves out the bursts of light, the rising souls and half of the particles. ----- */
+  const PXS = typeof PXART !== 'undefined' ? PXART : {}, PXI = {}, PXL = [], PXMAX = 40, PXCROWD = 14, PXSC = 2;
+  let pxOff = /[?&]fx=old\b/.test(typeof location !== 'undefined' ? location.search : ''), pxQ = Object.keys(PXS), pxTick = 0;
+  const less = () => typeof SETTINGS !== 'undefined' && SETTINGS.fx === 'reduced';
+  function pxLoad() {   // one sheet every few frames, decoded off the main thread
+    if (pxOff || !pxQ.length || pxTick++ % 6) return; const k = pxQ.shift(), im = new Image(); im.src = PXS[k].src;
+    const ok = () => { PXI[k] = im; }; if (im.decode) im.decode().then(ok, () => { im.onload = ok; if (im.complete && im.naturalWidth) ok(); }); else im.onload = ok;
+  }
+  const pxHas = k => !pxOff && !!PXI[k];
+  function pxFrame(g, k, f, X, Y, sc, flip, rot, a) {   // frame f of sheet k with its own origin at (X, Y)
+    const A = PXS[k], im = PXI[k]; if (!im) return; f = Math.max(0, Math.min(A.n - 1, f)); const sx_ = (f % A.cols) * A.w, sy_ = Math.floor(f / A.cols) * A.h;
+    g.globalAlpha = a === undefined ? 1 : a; g.imageSmoothingEnabled = false;
+    if (!flip && !rot) g.drawImage(im, sx_, sy_, A.w, A.h, Math.round(X - A.ox * sc), Math.round(Y - A.oy * sc), A.w * sc, A.h * sc);
+    else { g.save(); g.translate(Math.round(X), Math.round(Y)); if (rot) g.rotate(rot); if (flip) g.scale(-1, 1); g.drawImage(im, sx_, sy_, A.w, A.h, -A.ox * sc, -A.oy * sc, A.w * sc, A.h * sc); g.restore(); }
+    g.globalAlpha = 1;
+  }
+  function pxLoop(g, k, X, Y, sc, seed) { if (!pxHas(k)) return false; const A = PXS[k]; pxFrame(g, k, Math.floor(GT * A.fps + (seed || 0)) % A.n, X, Y, sc || PXSC); return true; }
+  /* play sheet k once at a place in the world; o: z (px above the ground), sc, flip, lt (its light: 'fire' | 'bolt' | 'magic'), crowd (someone else's), kind */
+  function px(k, x, y, o) {
+    if (!pxHas(k)) return null; o = o || {}; if (PXL.length >= (o.crowd ? PXCROWD : PXMAX) * (frMs > 30 ? .5 : 1)) return null;
+    const A = PXS[k], L = Object.assign({ k, x, y, z: 0, sc: PXSC, flip: false, t0: GT, dur: A.n / A.fps }, o); PXL.push(L); return L;
+  }
+  function drawPx(g) { for (const L of PXL) { if (GT < L.t0) continue; pxFrame(g, L.k, Math.floor((GT - L.t0) * PXS[L.k].fps), sx(L.x, L.y), sy(L.x, L.y, L.z), L.sc, L.flip); } }
+  const pxNear = (kind, x, y, s) => PXL.some(L => L.kind === kind && GT - L.t0 < s && Math.hypot(L.x - x, L.y - y) < 1.2);
+  /* what a creature sheds when it is wounded: blood, bone, ichor or nothing (spirits, stone, water) */
+  function shed(e) {
+    const t = e && (e.kind === 'corpse' ? e.mon : e.kind === 'mon' || e.kind === 'pet' ? e.type : null); if (!t) return 'blood';
+    const f = typeof ecoP === 'function' ? ecoP(t).f : '', art = (typeof MON !== 'undefined' && MON[t] && MON[t].art) || t;
+    if (f === 'undead') return /wraith|spectre|ghost|shade/.test(t + art) ? '' : /skele|bone|lich|knight/.test(t + art) ? 'bone' : 'ichor';
+    if (f === 'elementals' || f === 'constructs' || f === 'spirits') return ''; if (f === 'oozes' || f === 'arachnids') return 'ichor'; return 'blood';
+  }
+  const shedSheet = (e, big) => { const s = shed(e), dark = typeof SETTINGS !== 'undefined' && SETTINGS.gore === 'reduced'; return s === 'blood' ? (dark ? 'water_a' : big ? 'blood_c' : rn() < .5 ? 'blood_a' : 'blood_b') : s ? s + '_a' : ''; };
+  /* a blow lands on t (called beside every impact sound offline, and from the server's hit events online) */
+  function hit(t, src, kind, hx, lethal) {
+    if (pxOff || !t || t.x === undefined || kind === 'spell' || kind === 'poison') return; hx = hx || {};
+    const mine = t === P || src === P, crowd = !mine, z = ctrZ(t), from = src && src.x !== undefined && src !== t ? src : null, dx = from ? (t.x - from.x) - (t.y - from.y) : 1, flip = dx < 0;
+    const fam = hx.w && hx.w.fam || '', at_ = h => z - h * PXSC;
+    if (kind !== 'bleed' && !hx.area) {
+      if (hx.blocked) { px('spark_a', t.x, t.y, { z: at_(20), flip: !flip, crowd, kind: 'hit' }); return; }   // steel on a shield: sparks fly back at the striker, no wound
+      if (hx.ranged) px('spark_b', t.x, t.y, { z: z - 20 * 1.3, sc: 1.3, flip, crowd, kind: 'hit' });
+      else if (/Hammer|Mace|Unarmed|Staff/.test(fam)) px('thud', t.x, t.y, { z: z - 22 * 1.3, sc: 1.3, flip, crowd, kind: 'hit' });
+      else px(rn() < .5 ? 'spark_a' : 'spark_b', t.x, t.y, { z: z - 20 * 1.3, sc: 1.3, flip, crowd, kind: 'hit' });
+    }
+    const s = shedSheet(t, lethal && !less()); if (s) px(s, t.x, t.y, { z: at_(24), flip, crowd, kind: 'blood' });
+  }
+  /* somebody or something falls: dust off the ground, and a person's soul leaves the body */
+  function fell(e, person) {
+    if (pxOff || !e || e._pxFell) return; e._pxFell = true; const mine = e.mine || e === P, d = e.mon || e.type ? MON[e.mon || e.type] : null, size = d ? Math.max(.6, Math.min(1.6, d.size || 1)) : 1;
+    px('fall', e.x, e.y, { sc: PXSC * size, crowd: !mine, t0: GT + .25 });
+    if (person && !less()) px('soul', e.x, e.y, { crowd: !mine, t0: GT + .7, lt: 'magic' });
+  }
+
   /* ----- particles ----- */
   function part(x, y, z, vx, vy, vz, life, sz, c, o) {
     if (PA.length >= MAXP) return; if (dens < 1 && rn() > dens) return;
@@ -97,6 +153,11 @@ const VFX = (() => {
   function bolt(x0, y0, z0, x1, y1, z1, dur, c, o) { return live(Object.assign({ t: 'bolt', x0, y0, z0, x1, y1, z1, dur, c, seedT: -1 }, o || {})); }
   function cross(x, y, z, s, c, a) { return { x, y, z, s, c, a }; }
 
+  function pxBolt(a) {   // one strike from the sky; the spell and its 'bolt' record both ask for it, so the second one is answered by the first
+    if (pxNear('bolt', a.x, a.y, .3)) return true; if (!px('bolt', a.x, a.y, { sc: 1.15, flip: rn() < .5, lt: 'bolt', kind: 'bolt' })) return false;
+    if (!less()) flash(a.x, a.y, 14, 34, .25, PAL.bolt[1]); live({ t: 'scorch', x: a.x, y: a.y, dur: 1.8, r: .55 }); return true;
+  }
+
   /* ================= recipes: what a spell does where it lands (at = {x, y, e}) ================= */
   const R = {
     none() { },
@@ -117,7 +178,7 @@ const VFX = (() => {
     fire(a, P_) { anim('boom', a.x, a.y, ctrZ(a.e), P_, 1.6); const z = ctrZ(a.e); flash(a.x, a.y, z, 90, .45, P_[1]); flash(a.x, a.y, z, 50, .3, P_[0]); flames(a.x, a.y, 38, 60, 1, P_); live({ t: 'shock', x: a.x, y: a.y, dur: .55, r: 1.7, c: P_[1], c2: P_[0] }); ring(a.x, a.y, .1, 1.8, .6, P_[2], { w: 3 }); live({ t: 'scorch', x: a.x, y: a.y, dur: 2, r: .9 }); burst(a.x, a.y, z, 34, P_, { sp: 3.2, up0: 30, up1: 150, g: 200, c0: 0, c1: 2, life: 1.1, sz: 3 }); for (let i = 0; i < N(6); i++) part(a.x + rr(-.3, .3), a.y + rr(-.3, .3), z * .6, rr(-.3, .3), rr(-.3, .3), rr(20, 50), rr(.7, 1.2), 7, '#3a2a24', { k: 2, grow: 10, g: -10, a: .55 }); },
     blast(a, P_) { anim('boom', a.x, a.y, ctrZ(a.e), P_, 2.8); const z = ctrZ(a.e); flash(a.x, a.y, z, 130, .6, P_[1]); flash(a.x, a.y, z, 70, .4, P_[0]); flames(a.x, a.y, 66, 96, 1.2, P_); live({ t: 'scorch', x: a.x, y: a.y, dur: 2.5, r: 1.4 }); live({ t: 'shock', x: a.x, y: a.y, dur: .7, r: 3.4, c: P_[0], c2: P_[2] }); ring(a.x, a.y, .2, 3.4, .8, P_[1], { w: 4 }); burst(a.x, a.y, z, 36, P_, { sp: 3.6, up0: 30, up1: 140, g: 200, life: 1 }); for (let i = 0; i < N(9); i++) part(a.x + rr(-.5, .5), a.y + rr(-.5, .5), z * .5, rr(-.6, .6), rr(-.6, .6), rr(15, 45), rr(.8, 1.4), 8, '#34281f', { k: 2, grow: 12, g: -8, a: .6 }); },
     pillar(a, P_) { anim('boom', a.x, a.y, 12, P_, 1.4); flames(a.x, a.y, 46, 150, 1.4, P_); flames(a.x, a.y, 24, 190, 1.4, P_); ring(a.x, a.y, .2, 1.6, .9, P_[1], { w: 3 }); live({ t: 'scorch', x: a.x, y: a.y, dur: 2.5, r: .9 }); flash(a.x, a.y, 30, 70, .9, P_[1]); burst(a.x, a.y, 6, 20, P_, { sp: 1.6, up0: 90, up1: 220, g: -30, life: 1.3 }); },
-    storm(a, P_) { anim('strike', a.x, a.y, 0, P_, 1.6); anim('spark', a.x, a.y, ctrZ(a.e), P_, 1.2); const z = ctrZ(a.e); flash(a.x, a.y, z, 48, .3, P_[0]); ring(a.x, a.y, .1, 1.2, .45, P_[1], { w: 2 }); burst(a.x, a.y, 4, 14, P_, { sp: 3, up0: 0, up1: 60, g: 100, c0: 0, c1: 1, life: .5, k: 3 }); live({ t: 'scorch', x: a.x, y: a.y, dur: 1.4, r: .6 }); },
+    storm(a, P_) { if (pxBolt(a)) return; anim('strike', a.x, a.y, 0, P_, 1.6); anim('spark', a.x, a.y, ctrZ(a.e), P_, 1.2); const z = ctrZ(a.e); flash(a.x, a.y, z, 48, .3, P_[0]); ring(a.x, a.y, .1, 1.2, .45, P_[1], { w: 2 }); burst(a.x, a.y, 4, 14, P_, { sp: 3, up0: 0, up1: 60, g: 100, c0: 0, c1: 1, life: .5, k: 3 }); live({ t: 'scorch', x: a.x, y: a.y, dur: 1.4, r: .6 }); },
     chain(a, P_) { anim('strike', a.x, a.y, 0, P_, 2); flash(a.x, a.y, 10, 50, .35, P_[0]); ring(a.x, a.y, .2, 2.2, .6, P_[1], { w: 2 }); for (let i = 0; i < N(6); i++) { const t = rn() * TAU; bolt(a.x, a.y, 4, a.x + Math.cos(t) * rr(1.5, 3), a.y + Math.sin(t) * rr(1.5, 3), 4, .35, P_[1], { arcs: 1 }); } },
     mind(a, P_) { const z = ctrZ(a.e) * 1.9; for (let i = 0; i < 4; i++) ring(a.x, a.y, .15, .7 + i * .12, .6 + i * .12, P_[i % 2 + 1], { z: z + i * 4, w: 2, delay: i * .07 }); flash(a.x, a.y, z, 24, .5, P_[0]); for (let i = 0; i < N(8); i++) { const t = rn() * TAU; part(a.x + Math.cos(t) * .4, a.y + Math.sin(t) * .4, z + rr(-8, 8), -Math.sin(t) * 1.2, Math.cos(t) * 1.2, rr(-10, 40), .7, 2, P_[i % 3], { k: 4, d: 1.5 }); } },
     aether(a, P_) { anim('spark', a.x, a.y, ctrZ(a.e), P_, 1.7); const z = ctrZ(a.e); flash(a.x, a.y, z, 40, .4, P_[1]); ring(a.x, a.y, .1, 1.2, .5, P_[1], { w: 3 }); burst(a.x, a.y, z, 14, P_, { sp: 2.4, up0: -10, up1: 70, g: 80, c0: 0, c1: 1, k: 3, life: .6 }); live({ t: 'star', x: a.x, y: a.y, z, dur: .4, c: P_[0], c2: P_[1], r: 22 }); },
@@ -157,7 +218,7 @@ const VFX = (() => {
   function begin() {
     const now = typeof performance !== 'undefined' ? performance.now() : 0;
     if (lastNow) { const m = now - lastNow; if (m > 0 && m < 250) frMs += (m - frMs) * .08; }   // a smoothed frame time: when it runs long, VFX thins out
-    lastNow = now; dens = frMs > 30 ? .5 : frMs > 24 ? .75 : 1;
+    lastNow = now; dens = (frMs > 30 ? .5 : frMs > 24 ? .75 : 1) * (less() ? .5 : 1); pxLoad();
     dt = GT - lastGT; lastGT = GT; if (dt < 0 || dt > .25) dt = 0;
     for (let i = PA.length - 1; i >= 0; i--) {
       const p = PA[i]; if (dt) { p.age += dt; if (p.age >= p.life) { PA[i] = PA[PA.length - 1]; PA.pop(); continue; }
@@ -165,6 +226,7 @@ const VFX = (() => {
         p.vz -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.z < 0 && p.g > 0) { p.z = 0; p.vz *= -.3; p.vx *= .6; p.vy *= .6; } }
     }
     for (let i = FL.length - 1; i >= 0; i--) if (GT >= FL[i].t1 || GT < FL[i].t0 - 1) { if (GT >= FL[i].t1) arrowEnd(FL[i]); FL.splice(i, 1); }
+    for (let i = PXL.length - 1; i >= 0; i--) if (GT - PXL[i].t0 > PXL[i].dur || GT < PXL[i].t0 - 2) PXL.splice(i, 1);
     for (let i = LV.length - 1; i >= 0; i--) if (GT - LV[i].t0 > LV[i].dur + (LV[i].delay || 0) + .05) { LV[i] = LV[LV.length - 1]; LV.pop(); }
   }
   const sx = (x, y) => Math.round(wx(x, y)), sy = (x, y, z) => Math.round(wy(x, y) - (z || 0));
@@ -217,7 +279,7 @@ const VFX = (() => {
       else { g.globalAlpha = (1 - q) * (q < .1 ? q * 10 : 1); g.fillStyle = p.c; const s = p.sz; g.fillRect(X - 1, Y - s, 2, s * 2 + 1); g.fillRect(X - s, Y - 1, s * 2 + 1, 2); } }   // k 5: a plus sign
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
   }
-  function draw(g) { drawn = PA.length + LV.length; for (const L of LV) drawLive(g, L); if (PA.length) drawParts(g); }
+  function draw(g) { drawn = PA.length + LV.length; for (const L of LV) drawLive(g, L); if (PXL.length) drawPx(g); if (PA.length) drawParts(g); }
 
   /* ================= casting and holding ================= */
   function cast(g, f) {   // f: the 'msign' record { e, id, t0, dur }
@@ -245,6 +307,12 @@ const VFX = (() => {
     const z = 40 + (tz - 40) * p + Math.sin(p * Math.PI) * Math.min(18, dist * 2.4) * (key === '18' ? 1 : .4), X = sx(x, y), Y = sy(x, y, z);
     const kind = key === '18' ? 'fire' : key === '05' ? 'arrow' : key === '42' ? 'aether' : key === '37' ? 'mind' : key === '30' ? 'spark' : (!f.id && /^#ff[89a-f]/.test(f.col || '')) ? 'fire' : 'orb';
     const base = P_; const col = f.col || base[1];
+    if (kind === 'fire' && base === PAL.fire && pxHas('fireball')) {   // the painted fireball, nose along its flight
+      const q = Math.max(0, p - .05), bx = ex + (tgt.x - ex) * (q + .1), by = ey + (tgt.y - ey) * (q + .1), bz = 40 + (tz - 40) * (q + .1) + Math.sin((q + .1) * Math.PI) * Math.min(18, dist * 2.4);
+      const ax = ex + (tgt.x - ex) * q, ay = ey + (tgt.y - ey) * q, az = 40 + (tz - 40) * q + Math.sin(q * Math.PI) * Math.min(18, dist * 2.4), A = PXS.fireball;
+      pxFrame(g, 'fireball', Math.floor((GT - f.t0) * A.fps) % A.n, X, Y, 1.25, false, Math.atan2(sy(bx, by, bz) - sy(ax, ay, az), sx(bx, by) - sx(ax, ay)));
+      for (let i = em(24); i > 0; i--) part(x, y, z, rr(-.2, .2), rr(-.2, .2), rr(5, 30), rr(.3, .6), 2, base[ri(1, 2)], { g: 40 }); return;
+    }
     g.globalCompositeOperation = 'screen';
     if (kind === 'fire') { blob(g, X, Y, 30 + Math.sin(GT * 30) * 3, base[3], .55); blob(g, X, Y, 20, base[2], .8); blob(g, X, Y, 12, base[1], .95); blob(g, X, Y, 6, base[0], 1); for (let i = 0; i < 3; i++) { const a = GT * 18 + i * 2.1; blob(g, X + Math.cos(a) * 9, Y + Math.sin(a) * 6 - 4, 6, base[1], .8); } }
     else if (kind === 'aether') { blob(g, X, Y, 24, base[3], .5); blob(g, X, Y, 17, base[2], .75); blob(g, X, Y, 9, base[1], .95); blob(g, X, Y, 4, base[0], 1); for (let i = 0; i < 3; i++) { const a = GT * 14 + i * TAU / 3; blob(g, X + Math.cos(a) * 11, Y + Math.sin(a) * 6, 4, base[0], 1); } }
@@ -295,7 +363,7 @@ const VFX = (() => {
     if (f._end) return; f._end = 1; const miss = f.hit === false, x = f.tx + (miss ? (f.tx - f.x) * .12 : 0), y = f.ty + (miss ? (f.ty - f.y) * .12 : 0), z = miss ? 0 : (f.tz !== undefined ? f.tz : 30);
     if (f.vang === undefined) f.vang = Math.atan2(sy(f.tx, f.ty, z) - sy(f.x, f.y, f.z0 || 52), sx(f.tx, f.ty) - sx(f.x, f.y));
     if (f.hit === false) { stuck.push({ x, y, ang: f.vang || .4, t0: GT, dur: 1.6, bolt: f.arrow === 'bolt' }); for (let i = 0; i < N(5); i++) part(x, y, 2, rr(-.5, .5), rr(-.5, .5), rr(20, 50), .4, 2, '#8a7a50', { g: 220, d: 1 }); return; }
-    flash(x, y, z, 14, .22, '#fff4d0'); for (let i = 0; i < N(7); i++) part(x, y, z, rr(-1.2, 1.2), rr(-1.2, 1.2), rr(10, 60), rr(.25, .5), rn() < .5 ? 2 : 1, i % 3 ? '#c8a878' : '#f4e8d0', { g: 260, d: .8 });
+    if (!pxNear('hit', x, y, .3)) flash(x, y, z, 14, .22, '#fff4d0'); for (let i = 0; i < N(7); i++) part(x, y, z, rr(-1.2, 1.2), rr(-1.2, 1.2), rr(10, 60), rr(.25, .5), rn() < .5 ? 2 : 1, i % 3 ? '#c8a878' : '#f4e8d0', { g: 260, d: .8 });
     live({ t: 'star', x, y, z, dur: .18, c: '#ffffff', c2: '#ffe8b0', r: 9 });
   }
   function drawStuck(g) {
@@ -351,6 +419,7 @@ const VFX = (() => {
   function gate(g, m, closed) {   // a Rune Gate mouth: a swirling oval portal with a lit rim
     const X = sx(m.x, m.y), Y = sy(m.x, m.y, 0), P_ = PAL.arcane, t = GT;
     if (closed) { ell(g, X, Y - 26, 14, 26, 'rgba(140,140,160,.6)', null, 3, 1); return; }
+    if (pxLoop(g, 'moongate', X, Y, 1, m.x * 3)) return;
     g.globalAlpha = 1; ell(g, X, Y - 26, 14, 26, null, '#0a1230', 0, .7); g.globalCompositeOperation = 'screen';
     for (let i = 0; i < 4; i++) { const a = t * (2 + i * .4) + i * 1.6, rx = 3 + i * 3, ry = 5 + i * 6; ell(g, X + Math.cos(a) * 2, Y - 26 + Math.sin(a) * 3, rx, ry, P_[i % 2 + 1], null, 2, .8 - i * .15); }
     ell(g, X, Y - 26, 14, 26, P_[0], null, 2, .9); ell(g, X, Y - 26, 17, 29, P_[2], null, 3, .3); blob(g, X, Y - 26, 30, P_[2], .28); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
@@ -360,13 +429,14 @@ const VFX = (() => {
   /* ================= the generic records, upgraded (FX: ring, boom, puff, heal, bolt; EFX: groundwarn, cloud, root, mark, mring, flask) ================= */
   function fx(g, f, X, Y) {   // → true when drawn here
     const p = (GT - f.t0) / f.dur, k = f.k;
+    if (k === 'slash') return pxNear('hit', f.x, f.y, .25);   // the blow's own sparks say it; a miss keeps the thin arc
     if (k === 'ring') { if (!f._v) { f._v = 1; const C = f.c || '#e0e0ff'; for (let i = 0; i < N(6); i++) { const t = rn() * TAU; part(f.x, f.y, 0, Math.cos(t) * .9, Math.sin(t) * .9, rr(5, 30), .55, 2, C, { k: 4, d: 1.4 }); } }
       const C = f.c || '#e0e0ff', r = (f.r ? f.r * .35 : .22) + p * (f.r || 1.15), [rx, ry] = gr(r * .55); ell(g, X, Y, rx, ry, C, null, 4, (1 - p) * .25); ell(g, X, Y, rx, ry, C, null, 2, (1 - p) * .95); ell(g, X, Y, rx * .85, ry * .85, '#ffffff', null, 1, (1 - p) * .5); return true; }
     if (k === 'boom') { if (!f._v) { f._v = 1; const rr_ = f.r || 1.5; const P_ = PAL.fire, z = 8; flash(f.x, f.y, z, 30 + rr_ * 22, .45, P_[1]); live({ t: 'shock', x: f.x, y: f.y, dur: .55, r: rr_ * .9, c: P_[1], c2: P_[0] }); burst(f.x, f.y, z, 10 + rr_ * 6, P_, { sp: 1.6 + rr_ * .8, up0: 20, up1: 100, g: 180, life: .8 }); for (let i = 0; i < N(3 + rr_ * 2); i++) part(f.x + rr(-.4, .4) * rr_, f.y + rr(-.4, .4) * rr_, 8, rr(-.3, .3), rr(-.3, .3), rr(15, 40), rr(.6, 1), 7, '#34281f', { k: 2, grow: 10, g: -8, a: .55 }); }
       return true; }
     if (k === 'puff') { if (!f._v) { f._v = 1; for (let i = 0; i < N(7); i++) part(f.x + rr(-.25, .25), f.y + rr(-.25, .25), rr(14, 34), rr(-.3, .3), rr(-.3, .3), rr(10, 30), rr(.5, .9), rr(4, 6), '#d8d8e6', { k: 2, grow: 8, a: .55, g: -10 }); for (let i = 0; i < N(4); i++) part(f.x, f.y, rr(14, 30), rr(-.5, .5), rr(-.5, .5), rr(10, 40), .5, 2, '#ffffff', { k: 4 }); } return true; }
     if (k === 'heal') { if (!f._v) { f._v = 1; R.heal({ x: f.x, y: f.y, e: null }, PAL.heal); } return true; }
-    if (k === 'bolt') { if (!f._v) { f._v = 1; const P_ = PAL.bolt; bolt(f.x + rr(-.5, .5), f.y - rr(.5, 1.2), 150, f.x, f.y, 8, f.dur + .15, P_[1]); live({ t: 'scorch', x: f.x, y: f.y, dur: 1.4, r: .5 }); flash(f.x, f.y, 10, 44, .3, P_[0]); flash(f.x, f.y, 90, 40, .12, P_[1]); burst(f.x, f.y, 4, 10, P_, { sp: 2.2, up0: 0, up1: 50, g: 100, c0: 0, c1: 1, k: 3, life: .45 }); } return true; }
+    if (k === 'bolt') { if (!f._v) { f._v = 1; if (pxBolt(f)) return true; const P_ = PAL.bolt; bolt(f.x + rr(-.5, .5), f.y - rr(.5, 1.2), 150, f.x, f.y, 8, f.dur + .15, P_[1]); live({ t: 'scorch', x: f.x, y: f.y, dur: 1.4, r: .5 }); flash(f.x, f.y, 10, 44, .3, P_[0]); flash(f.x, f.y, 90, 40, .12, P_[1]); burst(f.x, f.y, 4, 10, P_, { sp: 2.2, up0: 0, up1: 50, g: 100, c0: 0, c1: 1, k: 3, life: .45 }); } return true; }
     return false;
   }
   function efx(g, f, X, Y) {
@@ -393,6 +463,6 @@ const VFX = (() => {
     for (let i = em(110); i > 0; i--) part(x + rr(-.06, .06), y + rr(-.06, .06), z + rr(-3, 3), 0, 0, rr(-8, 12), .4, 2, fire ? pal[ri(1, 3)] : f.col, { k: 4 });
     if (GT >= f.t1 - .03 && !f._end) { f._end = 1; if (!f.noImpact) { flash(f.tx, f.ty, 24, 30, .25, fire ? pal[1] : f.col); burst(f.tx, f.ty, 24, 7, fire ? pal : PAL.arcane, { sp: 1.4, up0: 0, up1: 40, g: 80, c0: 0, c1: 1, k: 4 }); } }
   }
-  function lights() { const out = []; for (const L of LV) { const p = (GT - L.t0 - (L.delay || 0)) / L.dur; if (p < 0 || p > 1) continue; if (L.t === 'flash' || L.t === 'pillar' || L.t === 'bolt') out.push([L.x !== undefined ? L.x : L.x1, L.y !== undefined ? L.y : L.y1, 2.6 * (1 - p) + .4, (L.t === 'bolt' || (L.c && /^#(cf|ff|e8)/.test(String(L.c)))) ? 'bolt' : (L.t === 'pillar' || (L.c && /^#ff[89a-f]/.test(String(L.c))) ? 'fire' : 'magic')]); } return out.slice(0, 8); }
-  return { land, begin, draw, cast, held, mproj, fx, efx, field, gate, shot, track, drawStuck, lights, PAL, palOf, live, flash, burst, part, ring, N, get dens() { return dens; }, get count() { return PA.length + LV.length; }, get drawn() { return drawn; }, ctrZ };
+  function lights() { const out = []; for (const L of PXL) { const p = (GT - L.t0) / L.dur; if (L.lt && p >= 0 && p < .7) out.push([L.x, L.y, (L.lt === 'magic' ? 1.8 : 3.2) * (1 - p) + .4, L.lt]); } for (const L of LV) { const p = (GT - L.t0 - (L.delay || 0)) / L.dur; if (p < 0 || p > 1) continue; if (L.t === 'flash' || L.t === 'pillar' || L.t === 'bolt') out.push([L.x !== undefined ? L.x : L.x1, L.y !== undefined ? L.y : L.y1, 2.6 * (1 - p) + .4, (L.t === 'bolt' || (L.c && /^#(cf|ff|e8)/.test(String(L.c)))) ? 'bolt' : (L.t === 'pillar' || (L.c && /^#ff[89a-f]/.test(String(L.c))) ? 'fire' : 'magic')]); } return out.slice(0, 8); }
+  return { hit, fell, px, pxLoop, pxHas, shed, get pxReady() { return pxOff || Object.keys(PXI).length === Object.keys(PXS).length; }, get pxCount() { return PXL.length; }, land, begin, draw, cast, held, mproj, fx, efx, field, gate, shot, track, drawStuck, lights, PAL, palOf, live, flash, burst, part, ring, N, get dens() { return dens; }, get count() { return PA.length + LV.length + PXL.length; }, get drawn() { return drawn; }, ctrZ };
 })();
