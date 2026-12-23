@@ -374,11 +374,11 @@ function ccScene() {
   const bg = $('#ccbg'); if (!bg || typeof TITLE_ART === 'undefined' || !TITLE_ART) return;
   if ((window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || (navigator.connection && navigator.connection.saveData)) return;
   try {
-    const bytes = Uint8Array.from(atob(TITLE_ART.video), c => c.charCodeAt(0)), v = document.createElement('video');
+    const src = TITLE_ART.video, v = document.createElement('video');   // in the single file a data: URL; packed (tools/web/pack.js) a file of its own
     v.muted = v.defaultMuted = v.loop = v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.tabIndex = -1;
     v.addEventListener('playing', () => v.classList.add('on'));
     const run = () => { if ($('#cc').hidden || document.hidden) v.pause(); else { const p = v.play(); if (p) p.catch(() => { }); } };   // refused (low power mode): the still stays
-    v.src = URL.createObjectURL(new Blob([bytes], { type: 'video/mp4' })); bg.appendChild(v);
+    v.src = /^data:/.test(src) ? URL.createObjectURL(new Blob([Uint8Array.from(atob(src.slice(src.indexOf(',') + 1)), c => c.charCodeAt(0))], { type: 'video/mp4' })) : src; bg.appendChild(v);
     new MutationObserver(run).observe($('#cc'), { attributes: true, attributeFilter: ['hidden'] });
     document.addEventListener('visibilitychange', run); document.addEventListener('pointerdown', () => { if (v.paused) run(); }, { passive: true });
     run();

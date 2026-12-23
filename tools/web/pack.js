@@ -18,7 +18,7 @@ const OUT = path.resolve(ROOT, has('--out') ? arg[arg.indexOf('--out') + 1] : 'w
 const FIG_SRC = path.join(ROOT, 'assets/art/blender/hero3d'), FIG_OUT = path.join(OUT, 'figures');
 const MIN = 2000;                                                   // a data: URL shorter than this stays in the page (a request would cost more)
 const RAW = ['SF.PAPERDOLL_ART', 'SF.PAPERDOLL_V2', 'SF.CREATION_ART'];  // modules that hold bare base64, read through SF_ART.b64 (src/artload.js)
-const EXT = { 'image/png': 'png', 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'font/woff2': 'woff2' };
+const EXT = { 'image/png': 'png', 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'font/woff2': 'woff2', 'video/mp4': 'mp4' };
 const hash = b => crypto.createHash('sha256').update(b).digest('hex').slice(0, 16);
 const mb = n => (n / 1e6).toFixed(2) + ' MB';
 sharp.concurrency(1); sharp.cache(false);
