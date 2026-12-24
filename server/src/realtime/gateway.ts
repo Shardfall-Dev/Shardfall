@@ -1679,8 +1679,10 @@ export class Gateway implements PageWorld, GuideWorld {
     const d = this.degraded(), bad = d.oldestMs > VALUE.tellMs || !!d.world?.behind;
     if (bad === this.toldBehind || (!bad && (d.degraded || d.oldestMs > 0))) return; this.toldBehind = bad;
     const text = bad ? 'The realm cannot save at the moment. You can play on, but what you do now could be lost if the server restarts.' : 'The realm is saving again.';
-    for (const e of this.presence.values()) if (e.conn) this.send(e.conn, 'notice', { from: 'realm', text });
+    this.realmNotice(text);
   }
+  realmNotice(text: string) { let n = 0; for (const e of this.presence.values()) if (e.conn) { this.send(e.conn, 'notice', { from: 'realm', text }); n++; } return n; }
+  online() { let n = 0; for (const e of this.presence.values()) if (e.conn) n++; return n; }
   private beat() { this.tellBehind();  for (const c of this.conns) { if (!c.alive) { c.log.info('heartbeat missed'); c.socket.terminate(); continue; } c.alive = false; try { c.socket.ping(); } catch { /* closing */ } } }
   /* PL-05-02: an open socket also rechecks its session with Supabase Auth (throttled to PROVIDER_RECHECK_MINUTES by recheck itself):
      a player banned, deleted or signed out everywhere at Supabase no longer plays on until the session's absolute end.

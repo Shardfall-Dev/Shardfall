@@ -37,6 +37,7 @@ import { registerGmRoutes } from './gm/routes';
 import { createWatch, purgeSuspicions } from './gm/suspicions';   // PL-03-06
 import { journalGains } from './gm/watch';
 import { installOriginLock } from './ops/origin';
+import { registerRestartNotice } from './ops/restart-notice';
 import { installPlayerAddress, requestLog } from './ops/player-address';
 import { HelpPages } from './gm/pages';   // MP-08d
 import { GuideBook } from './gm/guides';   // UOR-9c
@@ -187,6 +188,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   registerGmRoutes(app, cfg, db, sessions, guards, gateway, () => living ? [...living.realms.keys()] : [], pages, guides);
   gateway.register(app);
   registerLineRoutes(app, cfg, guards, gateway);   // the waiting line of a full realm
+  registerRestartNotice(app, cfg, gateway);   // the deploy says that a restart is coming; from this Machine only
 
   /* liveness (v0.81): also false when the world tick has stalled for 5 s, so a host's health check restarts a frozen world.
      Before the world starts (tests that never start it) lastTickAt is 0 and only the process is reported. */

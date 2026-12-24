@@ -254,8 +254,8 @@ The rollback in step 2 has not yet been rehearsed on a hosted realm (launch item
 
 ## 10. Emergency maintenance
 
-1. Warn players: GM tools → notice to everyone (`POST /api/gm/broadcast`), with the time in UTC, and post it on Discord. There
-   is no built-in countdown: repeat the notice yourself. Give at least 5 minutes if it can wait, so players can reach safety.
+1. Warn players: GM tools → notice to everyone (`POST /api/gm/broadcast`), with the time in UTC, and post it on Discord. A
+   deploy tells players by itself (DEPLOYMENT.md, *Warning players before a deploy*); for a stop by hand repeat the notice yourself. Give at least 5 minutes if it can wait, so players can reach safety.
 2. Take a backup if you will touch data: `npm run db:backup`.
 3. `fly machine stop <id> -a <app>`. The server saves everyone as it stops. It allows itself **25 seconds** (`SHUTDOWN_GRACE_SECONDS`) before it exits
    regardless (`server/src/index.ts`), so with a full realm check `npm run db:status` afterwards.
