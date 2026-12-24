@@ -65,6 +65,10 @@ A new player's first hour was played online on a phone-sized screen, sideways an
 - **Hand-ins:** a shopkeeper's last words stay up instead of the window jumping to Buy.
 - **Tests:** `tests/keys-smoke/firsthour.py` has a check for each of these. The key, gamepad, daylight and sound suites no longer depend on chance or on how busy the machine is.
 
+## vNEXT — A warband marches on the towns (off until switched on)
+
+Online only, behind the server switch `WARBAND` (off). Every two hours or so a band of raiders musters in the wilds, is cried in every town and marked on every map, marches on a town and camps before it. Whoever turns up can break it; its numbers follow how many fight and its strength follows how strong they are, so a handful of new characters can win too. When the ranks are broken the chief comes out, and when the chief falls everyone who fought finds a share of the hoard in the bank. The timetable and the shares survive a restart. Three bands, five roads, none within 350 m of Abeerdoom. Design, limits and measurements: `docs/design/WARBAND.md`.
+
 ## vNEXT — Crowds of big creatures no longer slow a phone
 
 - A creature drawn larger or smaller than its art is kept as a picture at its drawn size. Each picture held the whole frame, mostly empty, and a phone's cache was too small for a mixed crowd, so they were made again every frame. Only the part the creature fills is kept now (`bsBox`, `bsScaled` in `src/game.js`). Same look. A coloured creature drawn before its colour mask had loaded is no longer kept in the wrong colour.

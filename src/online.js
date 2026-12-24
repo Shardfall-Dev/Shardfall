@@ -1457,6 +1457,7 @@ function owEnter(L, w) {
   P.cx = { survey: {}, pins: [], track: null, mark: false, doors: {} }; owQuestState(ch.quests || {}); owTrackAgain(); P.batch = null; owDoors(world, w.doors); owTiles(world, w.tiles); owFixtures(w.fixtures); owGates(w.gates); owFields(world, w.fields); if (Array.isArray(ch.hotbar)) P.hotbar = ch.hotbar.slice(0, ONP.HOTBAR_SLOTS || 12).map(owSlotNorm); hotbarFill(P);   // MP-05-03b: the server's hotbar, all twelve (controls stage 1: the page kept only nine, and the next sync cut the server's tail)
   WS = SIM.create({ clock: () => GT, onError: e => console.error(e) }); simAdopt(P);
   if (typeof hwServer === 'function') hwServer(w.hearthwake || null);   // Hearthwake: the realm's mode (the server decides; src/hearthwake.js)
+  wbReset();   // the warband (src/warband.js)
   wildCampReset();   // random camps (src/wildcamps.js)
   roadReset();   // what a robbery left on the road (src/roadscene.js)
   owGmDecor(w.gmdecor || null);   // SBX-8: a Game Master event's props in this realm
@@ -1876,6 +1877,7 @@ function owCombat(p) {
   if (p.k === 'voyage') { owVoyaged(p); return; }   // UOR-1e: you sailed, crossed on the ferry or stepped out of a moongate
   if (p.k === 'quest') { owQuest(p); return; }
   if (p.k === 'altar') { if (typeof altOnNews === 'function') altOnNews(p); return; }   // SBX-10: a blood altar's state and lines (server/src/world/altars.ts)
+  if (p.k === 'warband') { wbOnNews(p); return; }   // the warband abroad in the realm (src/warband.js)
   if (p.k === 'gmdecor') { owGmDecor(p.list); return; }   // SBX-8: an event's props changed
   if (p.k === 'hearthwake') { if (typeof hwServer === 'function') hwServer(p); log(p.on ? 'Hearthwake has begun: warm hearth till dawn!' : 'Hearthwake is over for this year.', '#ffe08a'); if (PANEL) renderPanel(true); return; }   // MP-05-10: the optional quests
   if (p.k === 'gh') { owGreenhand(p, t, me); return; }

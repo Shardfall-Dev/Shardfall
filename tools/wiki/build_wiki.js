@@ -539,6 +539,7 @@ add('coming-soon', 'Coming soon', `
 <ul>
 <li><b>A public online realm.</b> The server, accounts, saves and rules are built and tested. Where and when a public realm opens is not decided.</li>
 ${SF.RARES.DROPS.ON ? '' : '<li><b><a href="rare-finds.html">Rare finds in three tiers</a>:</b> more decorations, clothes in colours no dyer has, and named cloaks.</li>\n'}<li><b>Dragons:</b> three kinds in lairs of the far wilds, to hunt with friends or, for the best tamers, to tame.</li>
+<li><b>Warbands (online only):</b> every couple of hours a host of raiders musters in the wilds, is cried in every town and marked on every map, and marches on a town. Whoever turns up can break it, and all who fought share its hoard.</li>
 <li><b>Keeps, towers and castles</b> as player buildings, and <b>player settlements.</b></li>
 <li><b>Real-hardware checks of Steam Deck play.</b> Controller support is in the game and passes its tests; it has not yet been tried on real handheld hardware.</li>
 </ul>

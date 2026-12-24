@@ -81,6 +81,8 @@ import { Witness, WITNESS, type Sight as RoadSight } from './witness';   // ROAD
 import { Rescue, RESCUE, type Hurt, type RescueHost } from './rescue';   // ROAD_RESCUE: the passers-by can be hurt and helped
 import { Escorts, escortPayload, type Journey } from './escort';   // UOR-1d: escort travellers
 import { GmEvents, type GmEvent, type GmEventsHost } from './gmevents';   // SBX-8: Game Master live events
+import { Warband, type WarbandHost, type Owed } from './warband';   // the repeating realm event
+import WB = require('../../../shared/warband');
 import { Altars, type AltarHost } from './altars';   // SBX-10: blood altars
 import RL = require('../../../shared/roadlife');
 import { WildCamps, campSites, type Site as CampSite, type WildCampHost } from './wildcamps';   // random camps in the wilds
@@ -508,6 +510,8 @@ export class World {
   rareSpotsOn = process.env.RARE_SPOTS !== 'off';   // RARE_SPOTS=off leaves them out (a test that counts the ground)
   wildCampsOn = process.env.WILD_CAMPS !== 'off';   // random camps in the wilds (wildcamps.ts): on (Asmax, 2026-12-23); WILD_CAMPS=off takes them down
   private wildCamps = new Map<string, WildCamps>();
+  warbandOn = false;   // the warband (warband.ts): WARBAND=on; off until Asmax says so
+  private warbands = new Map<string, Warband>();
   private campGround: CampSite[] | null = null;
   private rrng: () => number = Math.random;
   wall: () => number = () => Date.now();   // wall-clock ms: notices expire and travellers' offers turn by it (a test sets its own)
@@ -756,7 +760,8 @@ export class World {
       /* MP-04-01c: the merchant and his guard as quarry, a creature's blow at them, the raiders of Brigand's Rest */
       folkView: (realm, nid) => { const f = this.creatureFolk(realm, nid); return f ? { nid, s: f.fr.f.s, speed: f.fr.f.speed, ghost: false } : null; },
       creatureHitsFolk: (c, nid) => this.creatureHitsFolk(c, nid),
-      raidIdle: c => { const R = this.raidsOf(c.realmId); return !!R && R.idle(c); },
+      raidStruck: (c, dmg, from) => { const w = this.warbandOn ? this.warbands.get(c.realmId) : null; if (w && w.owns(c)) w.struck(c, dmg, this.warbandWho(from)); },
+      raidIdle: c => { const w = this.warbandOn ? this.warbands.get(c.realmId) : null; if (w && w.idle(c)) return true; const R = this.raidsOf(c.realmId); return !!R && R.idle(c); },
       creatureGone: (c, died) => { const R = this.raids.get(c.realmId); if (R) R.gone(c, died); } };
     /* 2026-12-17 (AI audit, AI-04): navigation telemetry in /api/metrics: the townsfolk's search queue (walkers waiting, the oldest
        wait, the longest without nodes now and at worst, waits of recent searches p50/p95/p99/max in seconds, the budget's use), and
@@ -1047,6 +1052,7 @@ export class World {
       if (this.snares.list.length || this.tick % SNARE.every === 7) this.guard('snares', () => this.snareStep());   // snare kits: who walked into one, who sees one
       if (this.rareSpotsOn && this.SF && this.terrain && this.populations.size && this.tick % (20 * 10) === 151) this.guard('rarespots', () => this.rareSpots.step());   // rare spawns, every SF.RARES.SPAWN.every s
       if (this.wildCampsOn && this.populations.size && this.tick % 20 === 9) for (const r of this.populations.keys()) this.guard('wildcamps', () => this.wildCampsOf(r).step());   // random camps, once a second; every realm, a brand-new one too (its first save is not waited for)
+      if (this.warbandOn && this.populations.size && this.tick % 20 === 14) for (const r of this.populations.keys()) this.guard('warband', () => this.warbandOf(r).step());   // the warband, once a second
       // 1a'''. escort travellers follow their characters; once a second the journeys are looked at (UOR-1d)
       if (this.escorts.journeys.size) this.guard('escort', () => this.escortStep());
       // 1a'''. taming attempts finish (MP-05-07)
@@ -1648,7 +1654,7 @@ export class World {
       const m = creatureSpell(this.SF, c.d, dmg || c.d.dmg || [1, 1], circle, a.ch, this.crng, this.now);
       a.lastCombat = this.now; const hpAfter = Math.max(0, Math.ceil(a.hp - m.dmg));
       this.event(a.realmId, a.s.x, a.s.y, { k: 'hit', a: c.nid, t: a.nid, dmg: m.dmg, hp: hpAfter, spell: circle, resisted: m.resisted || undefined });
-      this.learned(a, m.learned); this.damagePlayer(a, m.dmg, c.d.n, from); return;
+      this.learned(a, m.learned); this.warbandTaken(c, a, m.dmg); this.damagePlayer(a, m.dmg, c.d.n, from); return;
     }
     const share = pack ? pack.share : 1;
     const SF = this.SF, wn = !dmg && SF.MON_WPN && SF.MON_WPN[c.type], cw = wn ? SF.WEAPONS[wn] : undefined;   // MP-05-02: a creature's own blow (not a bolt) swings its weapon
@@ -1662,7 +1668,7 @@ export class World {
     const hpAfter = Math.max(0, Math.ceil(a.hp - r.dmg));
     this.event(a.realmId, a.s.x, a.s.y, { k: !r.hit ? 'miss' : r.parried ? 'parry' : 'hit', a: c.nid, t: a.nid, dmg: r.dmg, hp: hpAfter, region: r.region || undefined, proc: r.proc || undefined, absorbed: rb ? rb.absorbed : undefined });
     if (rb) this.rebound(a, c, rb);
-    if (r.hit && r.dmg > 0) this.damagePlayer(a, r.dmg, c.d.n, from, false, !!pack && !pack.lead);
+    if (r.hit && r.dmg > 0) { this.warbandTaken(c, a, r.dmg); this.damagePlayer(a, r.dmg, c.d.n, from, false, !!pack && !pack.lead); }
     /* MP-05-03b (game.js applyBlow): a venomous creature's own blow that wounds poisons by its chance (MON[type].poison =
        [tier, chance]); a bolt never does. The cure's second of immunity holds it off (poisonOn) */
     const vn = c.d.poison; if (!dmg && r.hit && r.dmg > 0 && vn && !a.ghost && this.crng() < vn[1] * share) this.poisonOn(a, vn[0]);
@@ -1844,7 +1850,7 @@ export class World {
     this.sink(a, 'combat', { k: 'spell', ph: 'released', id: sp.id, t: nid });
     if (sp.effect === 'heal') {
       const amt = MG.rollBase(sp.id, M, this.crng);
-      if (tp) { const mx = SF.maxHp(tp.ch), b = tp.hp; tp.hp = Math.min(mx, tp.hp + amt); tp.dirty = true; this.event(a.realmId, tx, ty, { k: 'mend', a: a.nid, t: tp.nid, id: sp.id, amt: Math.round(tp.hp - b), hp: Math.ceil(tp.hp) }); }
+      if (tp) { const mx = SF.maxHp(tp.ch), b = tp.hp; tp.hp = Math.min(mx, tp.hp + amt); tp.dirty = true; this.warbandHelped(a, tp, tp.hp - b); this.event(a.realmId, tx, ty, { k: 'mend', a: a.nid, t: tp.nid, id: sp.id, amt: Math.round(tp.hp - b), hp: Math.ceil(tp.hp) }); }
       else { const c = tc!.c, b = c.hp; c.hp = Math.min(c.max, c.hp + amt); c.changed = true; this.event(a.realmId, tx, ty, { k: 'mend', a: a.nid, t: c.nid, id: sp.id, amt: Math.round(c.hp - b), hp: c.hp, max: c.max }); }
       return null;
     }
@@ -4464,6 +4470,51 @@ export class World {
       bossName: type => { const sp = this.creatureOpts ? this.creatureOpts.data.species[type] : null; return sp ? sp.n : type; },
     };
   }
+  /* ---------- the warband (warband.ts; numbers, roads and words in shared/warband.js) ---------- */
+  warbandOf(realmId: string): Warband {
+    let w = this.warbands.get(realmId);
+    if (!w) { const o = this.creatureOpts!; this.warbands.set(realmId, w = new Warband(realmId, this.warbandHost(realmId), o.sim.stream(o.seed ?? 2026, 'warband:' + realmId))); }
+    return w;
+  }
+  private warbandHost(r: string): WarbandHost {
+    return {
+      now: () => this.now, pop: () => this.populations.get(r) || null,
+      chars: () => { const out: { id: string; x: number; y: number; ghost: boolean }[] = []; for (const a of this.actors.values()) if (a.realmId === r) out.push({ id: a.characterId, x: a.s.x, y: a.s.y, ghost: !!a.ghost }); return out; },
+      might: id => { const a = this.actors.get(id), SF = this.SF; return a && a.ch && SF ? WB.might((k: string) => SF.SK.value(a.ch, k), SF.maxHp(a.ch)) : null; },
+      stand: (x, y) => { const p = this.populations.get(r); return !!p && p.stand(x, y) && !(this.res && inPocket(this.res.pockets || [], Math.floor(x), Math.floor(y))); },
+      species: type => this.creatureOpts!.data.species[type],
+      chiefName: type => this.creatureOpts!.data.species[type].n,
+      tellAll: payload => { for (const v of this.actors.values()) if (v.viewing && v.realmId === r) this.sink(v, 'combat', payload); },
+      tellNear: (x, y, rad, payload) => { const r2 = rad * rad; for (const v of this.actors.values()) if (v.viewing && v.realmId === r && (v.s.x - x) ** 2 + (v.s.y - y) ** 2 <= r2) this.sink(v, 'combat', payload); },
+      tellOne: (id, payload) => { const a = this.actors.get(id); if (a && a.viewing) this.sink(a, 'combat', payload); },
+      watchers: () => { const out: { key: object; x: number; y: number; send(p: object): void }[] = []; for (const v of this.actors.values()) if (v.viewing && v.realmId === r) out.push({ key: v.known, x: v.s.x, y: v.s.y, send: p => this.sink(v, 'combat', p) }); return out; },
+      pay: o => this.warbandPay(r, o), held: writer => this.claims.held(r, 'warband', writer),
+    };
+  }
+  /* the character behind a blow: itself, or whoever owns the pet or summon that struck */
+  private warbandWho(from: unknown): { id: string; acc: string } | null {
+    const f = from as { kind?: string; characterId?: string; accountId?: string; pet?: { owner: string } } | null, a = f && f.pet ? this.actors.get(f.pet.owner) : f;
+    return a && a.characterId ? { id: a.characterId, acc: a.accountId! } : null;
+  }
+  private warbandTaken(c: Creature, a: Actor, dmg: number) { const w = c.raid && this.warbandOn ? this.warbands.get(c.realmId) : null; if (w) w.taken(c, { id: a.characterId, acc: a.accountId }, Math.min(dmg, a.hp)); }
+  private warbandHelped(a: Actor, t: Actor, amt: number) { const w = this.warbandOn ? this.warbands.get(a.realmId) : null; if (w && w.cur) w.helped({ id: a.characterId, acc: a.accountId }, t.characterId, amt); }
+  /* one share of a broken warband's hoard into its owner's bank, the gold and goods in the same write as the row that no longer owes it
+     (claims.ts), as a dungeon hoard's is. false: not now (away, or a trade is still being written), it is asked again in a second */
+  private warbandPay(realmId: string, o: Owed): boolean {
+    const a = this.actors.get(o.c), SF = this.SF; if (!SF || !a || !a.ch || !a.ch.bank || !a.viewing || a.realmId !== realmId || this.charterBlocked(o.c)) return false;
+    const band = WB.BANDS[o.band]; let done = false;
+    const no = this.command(o.c, () => {
+      const items = rollLoot(SF, band.hoard, WB.dice(o.seed)), gold = goldIn(items);
+      const unclaim = this.vendorsLive ? this.claims.add(realmId, o.c, 'warband', o) : null; this.counterMade = () => { if (unclaim) unclaim(); };
+      for (const it of items) if (!SF.addItem(a.ch!.bank, it).ok) throw new Error('warband: the bank refused ' + it.id);
+      if (this.ledger) this.ledger.character(o.c, { realm: realmId, op: 'warband.share', category: 'loot', gold, moves: { [o.c]: gold }, items: itemMoves(items, undefined, o.c), detail: { share: o.id, band: o.band } });
+      this.inventoryChanged(a, true); done = true;
+      this.sink(a, 'combat', { k: 'warband', ph: 'share', msg: WB.LINES.share(band, items.map((it: any) => it.id === 'gold' ? it.qty + ' gold' : (it.qty > 1 ? it.qty + ' × ' : '') + SF.ITEMS[it.id].n).join(', ')) }); return null;
+    });
+    return done && !no;
+  }
+  /* the gateway, after the welcome: a warband that is abroad */
+  welcomeWarband(characterId: string) { const a = this.actors.get(characterId), w = a && this.warbandOn ? this.warbands.get(a.realmId) : null, m = w && w.greeting(); if (a && m) this.sink(a, 'combat', m); }
   /* ---------- random camps in the wilds (wildcamps.ts) ---------- */
   wildCampsOf(realmId: string): WildCamps {
     let w = this.wildCamps.get(realmId);
@@ -6177,7 +6228,7 @@ export class World {
     const sl = slipNote(b.slips), told = (m: string) => { if (!b.self) this.sink(t, 'combat', { k: 'use', id: 'bandage', ph: 'done', kind: b.kind, a: a.nid, msg: m }); };
     if (b.kind === 'heal') {
       if (!r.success) return tell(`You fail to stop the bleeding${sl}.`, { t: t.nid });
-      const before = t.hp; t.hp = Math.min(st.max, t.hp + Math.max(1, Math.round(r.amount * SF.PROC.healMul(t, this.now)))); t.dirty = true; const amt = Math.round(t.hp - before);
+      const before = t.hp; t.hp = Math.min(st.max, t.hp + Math.max(1, Math.round(r.amount * SF.PROC.healMul(t, this.now)))); t.dirty = true; const amt = Math.round(t.hp - before); this.warbandHelped(a, t, amt);
       this.event(t.realmId, t.s.x, t.s.y, { k: 'heal', a: a.nid, t: t.nid, amt, hp: Math.ceil(t.hp) });
       told(`${shownName(a.mg as Guise, a.info.name)} heals you for ${amt} HP.`);
       return tell(r.note === 'barely' ? `You apply the bandage, but it barely helps${sl}.` : `You heal ${who} for ${amt} HP${sl}.`, { t: t.nid, amt });
@@ -8617,7 +8668,7 @@ export class World {
       ...(this.eco && this.SF ? { deliver: (town: string, cargo: { id: string; qty: number }[]) => { const m = this.marketOf(realmId); return m ? m.deliver(this.shopPosts(), town, cargo) : 0; },
         prices: () => this.eco!.prices, validItem: (id: string) => !!this.SF.ITEMS[id], rng: this.creatureOpts.sim.stream((this.creatureOpts.seed ?? 2026) + 23, 'merchant:' + realmId), fight: this.merchantFightHost(realmId) } : {}),
       ...(this.SF ? { adv: this.advHost(realmId), road: this.roadHost(realmId) } : {}) }, walk);   // MP-04-04d: the wandering adventurers; Living World part 2: bards, criers, encounters
-    if (t.roadlife) t.roadlife.advert = (town, k, now) => HERALD.callFor(this.heraldOf(realmId), town, k, now);   // SBX-7: a paid advert in place of a crier's flavour call
+    if (t.roadlife) t.roadlife.advert = (town, k, now) => (this.warbandOn && k % 2 === 0 && this.warbandOf(realmId).cry(k >> 1)) || HERALD.callFor(this.heraldOf(realmId), town, k, now);   // SBX-7: a paid advert in place of a crier's flavour call
     if (t.roadlife && this.rescueOn) t.roadlife.rescue = new Rescue(realmId, this.rescueHost());   // ROAD_RESCUE
     if (t.roadlife && this.witnessOn) t.roadlife.witness = new Witness((x, y, r, party) => this.sights(realmId, x, y, r, party));   // ROAD_WITNESS
     this.folk.set(realmId, t); this.stats.townsfolk = [...this.folk.values()].reduce((n, x) => n + x.list.length, 0);
