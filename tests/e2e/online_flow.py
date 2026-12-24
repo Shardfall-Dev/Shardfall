@@ -64,6 +64,23 @@ async def shot(page, name):
         for i in range(0, len(b64), 4000): print('@@B64 ' + b64[i:i + 4000], flush=True)
         print(f'@@END {name}', flush=True)
 
+async def mend_address(page):
+    """A mistyped address: the screen shows it, and everything typed is there to be mended (nothing is retyped)."""
+    await page.goto(BASE + '/'); await page.click('[data-c=online]'); await page.click('[data-c=on-view][data-v=register]')
+    pw = 'correct-horse-battery-7'; wrong = f'mend{time.time_ns()}@gmial.com'; right = wrong.replace('gmial', 'example')
+    await page.fill('#on-name', 'Mender'); await page.fill('#on-email', wrong); await page.fill('#on-pw', pw); await page.fill('#on-pw2', pw)
+    await page.click('form[data-f=register] button[type=submit]'); await page.wait_for_selector('text=Did you mean')
+    await page.click('form[data-f=register] button[type=submit]'); await page.wait_for_selector('text=Check your email')
+    check(await page.inner_text('.onsentto') == wrong, 'the screen shows the address the link went to')
+    check(await page.locator('[data-c=on-resend]').is_disabled(), 'send again waits a minute')
+    await page.click('[data-c=on-fixmail]'); await page.wait_for_selector('form[data-f=register]')
+    kept = [await page.input_value(i) for i in ('#on-name', '#on-email', '#on-pw', '#on-pw2')]
+    check(kept == ['Mender', wrong, pw, pw], 'going back keeps what was typed')
+    await page.fill('#on-email', right); await page.click('form[data-f=register] button[type=submit]'); await page.wait_for_selector('text=Check your email')
+    check(await page.inner_text('.onsentto') == right, 'the mended address is the one shown')
+    email_link(right)
+
+
 async def register_and_create(page, email, char_name, tag):
     await page.goto(BASE + '/'); await page.wait_for_selector('[data-c=online]')
     await page.click('[data-c=online]'); await page.wait_for_selector('form[data-f=signin]')
@@ -187,6 +204,7 @@ async def main():
             await shot(pa, 'A_00_title_with_offline_save')
             na, nb = 'Alder' + secrets.token_hex(2).translate(str.maketrans('0123456789', 'abcdefghij')), 'Briar' + secrets.token_hex(2).translate(str.maketrans('0123456789', 'abcdefghij'))
             ea, eb = f'a.{secrets.token_hex(4)}@shardfall.test', f'b.{secrets.token_hex(4)}@shardfall.test'
+            M = await b.new_context(viewport={'width': 1280, 'height': 800}); pm = await M.new_page(); await mend_address(pm); await M.close()
             await register_and_create(pa, ea, na, 'A')
             await register_and_create(pb, eb, nb, 'B')
             names = "[...__ONLINE.world.remotes.values()].map(e => e.name)"

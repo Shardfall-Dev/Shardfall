@@ -4,6 +4,13 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — A mistyped sign-up address can be put right
+
+- **Check your email** now shows the address the link went to, says to check spam and that it comes from support@anniabreen.com.
+- **Wrong address? Change it** goes back to Create an account with everything you typed.
+- **Send it again** sends the same e-mail once more, at most once a minute.
+- A likely slip such as `@gmial.com` or `.con` is asked about once before the account is made; pressing again keeps it as typed.
+
 ## v0.333 — No more long freezes when you enter the world
 
 - The world is now built in small slices while you look at your characters, make a new one or wait at the title with a saved one, and the snow and the ground are drawn piece by piece behind the loading cover (`worldAhead`, `GCACHE` in `src/game.js`, `hwMaskSteps` in `src/hearthwake.js`). The world itself is the same, tile for tile.
