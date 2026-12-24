@@ -482,7 +482,7 @@ export class Gateway implements PageWorld, GuideWorld {
       withDebts = !!fence && !!this.living && this.world.houseDebtDue(id);   // MP-08h-05: a fallen house's debt leaves the row with the bank gold it took
       withClaims = !!fence && !!this.living && this.world.claims.due(id);   // PL-05-06: a one-time reward and the row that says it was claimed, together
       if (withClaims || withGround || withGuild || withBanner || withVendors || withContracts || withDebts || withHerald) {   // fail closed: the items never move in the database without the ground they came from or went to
-        g = this.living!.capture(a.realmId, (withGround ? ['core', 'ground'] : []).concat(withGuild ? ['guilds'] : [], withBanner ? ['banner'] : [], withVendors ? ['vendors'] : [], withContracts ? ['contracts'] : [], withDebts ? ['housedebts'] : [], withHerald ? ['herald'] : [], withClaims ? ['escorts', 'fixtures'] : []), ctx);
+        g = this.living!.capture(a.realmId, (withGround ? ['core', 'ground'] : []).concat(withGuild ? ['guilds'] : [], withBanner ? ['banner'] : [], withVendors ? ['vendors'] : [], withContracts ? ['contracts'] : [], withDebts ? ['housedebts'] : [], withHerald ? ['herald'] : [], withClaims ? ['escorts', 'fixtures', 'warband'] : []), ctx);
         if (!g) throw new Error('the ground could not be captured (the realm is not served here): the items are not saved until it can be');
       }
       const rows = rowsOf(a.ch), progress = JSON.parse(JSON.stringify(this.progressOf(a)));
@@ -1272,6 +1272,7 @@ export class Gateway implements PageWorld, GuideWorld {
     this.world.sendBodies(characterId);   // where its own body lies, if one does
     this.world.sendHouseThings(characterId);   // and the furniture of the house it stands in
     this.world.welcomeBanner(characterId);   // BW-03: your standing in the banner war (and what changed while you were away)
+    this.world.welcomeWarband(characterId);
     this.world.welcomeStandards(characterId);   // BW-06: where the four town standards are
     if (this.houseStore && actor.houseAway === undefined) {   // MP-08h-02: the account's houses in other realms (one per account, H-2); placing waits for this
       const store = this.houseStore; store.elsewhere(c.accountId, ch.realmId).then(n => this.world.setHouseAway(characterId, n), e => this.log.warn({ err: (e as Error).message, character: characterId }, 'reading the account\'s houses failed; placing a house waits for the next join'));

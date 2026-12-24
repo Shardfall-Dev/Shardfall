@@ -49,7 +49,7 @@ function jrRow(w, rec) {
     : st === 'done' ? '' : `${st === 'offer' ? 'Speak to ' : ''}${who}${G.where ? ' ' + esc(G.where) : ''}${far ? ' · ' + far.t : ''}`;
   let h = `<div class="jq ${st}${tr ? ' trk' : ''}"><div class="jq-h"><b>${esc(d.n)}</b>${tag}${tb}</div>`;
   if (meta) h += `<div class="jq-m">${rec && rec.skills.length ? 'You chose ' + esc(rec.skills.join(' and ')) + ': ' : ''}${meta}</div>`;
-  if (st === 'offer' || st === 'skill') h += `<div class="jq-r">${d.plain || st === 'skill' ? '' : SF.SKILL[d.skill].n + ' ' + d.min + ' · '}Reward: ${esc(gqRewardText(d))}</div>`;
+  if (st === 'offer' || st === 'skill') h += `<div class="jq-r">${d.plain || st === 'skill' ? '' : gqSkillText(d) + ' · '}Reward: ${esc(gqRewardText(d))}</div>`;
   if (st === 'active' || st === 'ready') h += stepList(id);
   if (st === 'done' && d.next) h += `<div class="jq-m">${esc(d.next)}</div>`;
   return h + '</div>';

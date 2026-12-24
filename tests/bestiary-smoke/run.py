@@ -172,7 +172,7 @@ with sync_playwright() as p:
     const cv = document.createElement('canvas'); cv.width = 844 * 3; cv.height = 390 * 3; const g = cv.getContext('2d'); g.imageSmoothingEnabled = false; const F = S.BESTIARY.frame;
     const sheet = () => { for (const m of crowd) S.drawBestiary(g, m, 400, 300); };   // the game's own draw call (sheet rows, pose, scale)
     const proc = () => { for (const m of crowd) { const sp = S.beastSprite(m); g.drawImage(sp, 400 - sp.ox, 300 - sp.oy); } };
-    const bench = fn => { fn(); const runs = []; for (let k = 0; k < 7; k++) { const t0 = performance.now(); for (let i = 0; i < 40; i++) fn(); runs.push((performance.now() - t0) / 40); } return runs.sort((x, y) => x - y)[3]; };
+    const bench = fn => { for (let i = 0; i < 40; i++) fn(); const runs = []; for (let k = 0; k < 7; k++) { const t0 = performance.now(); for (let i = 0; i < 40; i++) fn(); runs.push((performance.now() - t0) / 40); } return runs.sort((x, y) => x - y)[3]; };
     const r = { drawn, sheets: bench(sheet), proc: bench(proc) };
     const frames = []; for (let k = 0; k < 30; k++) { const t0 = performance.now(); S.render(); frames.push(performance.now() - t0); } r.frame = frames.sort((x, y) => x - y)[15];
     for (const m of crowd) m.gone = true; return r; }""", NEW)

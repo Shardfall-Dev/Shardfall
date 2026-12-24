@@ -48,7 +48,7 @@ export interface House {
   lists: { coowners: string[]; friends: string[]; bans: string[]; names?: Record<string, string> };
   up: H.Upkeep; createdAt: number;
   /* MP-08h-03: the lock (keyId: what every key of this house carries; open: the owner's "doors open to all"), saved in flags */
-  flags: { keyId: string; open: boolean };
+  flags: { keyId: string; open: boolean; look?: Record<string, string> | null };   // look: the owner's choices of roof, garden, windows … (shared/housing.js H.LOOK), absent on a house as built
   /* MP-08h-03: the row's revision (rev, written with every change) and the last one the database holds (saved); dirtyBy: the
      characters whose next item writes carry the change (everyone who edited since the database last had it: a rekey's fee and the new
      lock land together, whoever edits after) */
@@ -110,6 +110,7 @@ export function houseFromRow(r: any): { house: House | null; why?: string } {
   const ids = (l: unknown) => Array.isArray(l) ? [...new Set(l.filter(v => typeof v === 'string' && UUID_RE.test(v)) as string[])] : [];
   const lists = r.lists && typeof r.lists === 'object' ? r.lists : {};
   const flags = r.flags && typeof r.flags === 'object' ? r.flags : {};
+  const look = H.cleanLook(String(r.plan), flags.look);   // only what the rules know: a row from before looks has none
   const keyId = LOCKS.validKeyId(flags.keyId) ? flags.keyId as string : newHouseKeyId();   // a row from before locks (MP-08h-02) gets one: no key fits it until the owner rekeys
   const co = ids(lists.coowners).slice(0, H.CAPS.coowners), fr = ids(lists.friends).slice(0, H.CAPS.friends), bn = ids(lists.bans).slice(0, H.CAPS.bans), names: Record<string, string> = {};
   const nm = lists.names && typeof lists.names === 'object' ? lists.names : {};
@@ -117,7 +118,7 @@ export function houseFromRow(r: any): { house: House | null; why?: string } {
   const now = Date.parse(r.created_at) / 1000 || 0, u = r.upkeep && typeof r.upkeep === 'object' && Number.isFinite(r.upkeep.due) ? r.upkeep : H.fresh(r.plan, now);
   return { house: { id: r.id, realmId: r.realm_id, plan: r.plan, x: r.x, y: r.y, side: r.side, name: H.cleanName(r.name, plan.n), owner: r.owner_id, account: r.account_id,
     ownerName: String(r.owner_name || 'Someone'), lists: { coowners: co, friends: fr, bans: bn, names }, up: u, createdAt: now, pending: null,
-    flags: { keyId, open: flags.open === true }, rev: Number.isSafeInteger(r.rev) && r.rev >= 1 ? r.rev : 1, saved: Number.isSafeInteger(r.rev) && r.rev >= 1 ? r.rev : 1, dirtyBy: new Set<string>(), doorOpen: false, doorUntil: 0, doorCd: 0,
+    flags: { keyId, open: flags.open === true, ...(look ? { look } : {}) }, rev: Number.isSafeInteger(r.rev) && r.rev >= 1 ? r.rev : 1, saved: Number.isSafeInteger(r.rev) && r.rev >= 1 ? r.rev : 1, dirtyBy: new Set<string>(), doorOpen: false, doorUntil: 0, doorCd: 0,
     store: new Map(), unsaved: new Map(), irev: 0 } };
 }
 
@@ -191,7 +192,7 @@ const itemArgs = (w: HouseItemWrite) => { const r = w.row!; return [w.sid, w.hou
 export function newHouseKeyId() { return LOCKS.newKeyId(() => crypto.randomInt(36) / 36); }
 /* what a house's row keeps of its lists and lock */
 const listsRow = (h: House) => dbJson(h.lists);
-const flagsRow = (h: House) => JSON.stringify({ keyId: h.flags.keyId, open: h.flags.open });
+const flagsRow = (h: House) => JSON.stringify({ keyId: h.flags.keyId, open: h.flags.open, ...(h.flags.look ? { look: h.flags.look } : {}) });
 /* MP-08h-05: the upkeep clocks and purse as the row keeps them (shared/housing.js fresh / pass; debt: the weeks paid from an absent
    owner's bank, taken from it when the owner next comes into the world) */
 const upkeepRow = (h: House) => JSON.stringify(h.up);

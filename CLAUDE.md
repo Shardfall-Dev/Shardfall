@@ -29,6 +29,7 @@ Session-by-session usage is the cost that matters.
 
 ## Working rules
 
+- **Definition of DONE (owner, 2026-12-18, `docs/audits/FULL_MERGE_RECONCILIATION.md`):** implemented, committed, merged, integrated with current main, regression tests passing and run by CI, assets present, deployed, and verified through real functionality. Until all hold, say "in PR #n" / "merged, not deployed", never "done" or "fixed", in chat, trackers and QA results. Checklist: `docs/audits/reconciliation/DONE_CHECKLIST.md`; checks: `python3 tools/audit/release_check.py` (registry, unrun suites, fix claims, deploy lag, open-PR queue) and `tools/audit/pr_survival.py`.
 - The repo wins. If an old chat, ZIP or handoff conflicts with the repo, follow the repo unless the owner explicitly asks for a change.
 - Several tasks run at once. Before starting, check open PRs and branches so you don't duplicate or clash.
 - Implementation work: feature branch, relevant checks, a PR. Leave merging to the queue or the owner.
@@ -46,7 +47,7 @@ Session-by-session usage is the cost that matters.
 - A PR merged by hand gets its number the same way, at merge time: the next free number after `main`, README section, file names and PR title updated.
 - To ship a build by hand, follow the `shardfall-shipping-checklist` skill. Its only copy is `.claude/skills/shardfall-shipping-checklist/SKILL.md`; change it in a PR, not in an account or chat copy.
 - CI runs the browser suites in parallel jobs. Add a suite as one more `run` line in `ci.yml`; add a world-smoke file to the list in `tests/world-smoke/run.py`. The repo is public: don't attach a self-hosted runner without the owner accepting that risk.
-- A merge to `main` publishes through `.github/workflows/pages.yml`: the website at the domain root (https://anniabreen.com/), the wiki at `/wiki/`, and the newest offline build at `/play/` (owner, 2026-12-17; old `/launch/` links and the old root game file redirect, `tools/site/root_files.js`). The owner's son playtests the offline build on a Mac, now at https://anniabreen.com/play/ behind the tester password (repository secret `PLAY_PASSWORD`, `tools/site/lock_game.js`; owner 2026-12-17), so it has to keep working.
+- A merge to `main` publishes through `.github/workflows/pages.yml` (a website-only merge runs just the site checks and is live in minutes; a game change needs a full green round for its exact files, docs/AUTOMERGE.md "Publishing"): the website at the domain root (https://anniabreen.com/), the wiki at `/wiki/`, and the newest offline build at `/play/` (owner, 2026-12-17; old `/launch/` links and the old root game file redirect, `tools/site/root_files.js`). The owner's son playtests the offline build on a Mac, now at https://anniabreen.com/play/ behind the tester password (repository secret `PLAY_PASSWORD`, `tools/site/lock_game.js`; owner 2026-12-17), so it has to keep working.
 - Old saves must keep loading. Change the save format only with a version bump, a migration, a backup and a test.
 
 ## Standing decisions (one line each; the full text is in docs/STANDING_DECISIONS.md and binds exactly as written)

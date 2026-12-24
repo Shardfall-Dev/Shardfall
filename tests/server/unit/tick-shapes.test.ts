@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs = require('node:fs');
 import DR = require('../../../shared/dragons');
+import WB = require('../../../shared/warband');
 import path = require('node:path');
 import { Duplex } from 'node:stream';
 import COL = require('../../../shared/collision');
@@ -45,6 +46,7 @@ test('every optional field of a creature and of a character is there from birth,
   assert.equal(new Set(Object.values(DATA.species).map(d => Object.keys(d).join())).size, 1, 'one shape for every species');
   const raw = JSON.parse(fs.readFileSync(path.join(ROOT, 'server/data/population.json'), 'utf8')).species;
   const { ...have } = JSON.parse(JSON.stringify(DATA.species)); for (const t of DR.types()) { assert.ok(have[t] && !raw[t], t + ' comes from shared/dragons.js, not the export'); delete have[t]; }
+  for (const t of Object.keys(WB.CHIEFS)) { assert.ok(have[t] && !raw[t], t + ' comes from shared/warband.js, not the export'); delete have[t]; }
   assert.deepEqual(have, raw, 'and nothing else about them changed');
 });
 

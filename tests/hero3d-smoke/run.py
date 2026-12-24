@@ -187,8 +187,8 @@ with sync_playwright() as p:
         need = pg.evaluate("() => __SF.h3Pieces()")
         if not all(j in have for j in need): print('note %s: pieces %s not all rendered yet, the whole outfit is drawn' % (body, need)); continue
         drew = False
-        for _ in range(60):
-            drew = pg.evaluate("() => { __SF.H3.cv = null; const c = document.createElement('canvas'); c.width = c.height = 200; return __SF.drawPlayer3D(c.getContext('2d'), __SF.P, 100, 150) && !!__SF.H3.cv; }")
+        for n in range(60):   # another facing each time: a picture the game's own frames have stacked and kept meanwhile (h3Stack) is not stacked again
+            drew = pg.evaluate("n => { __SF.H3.cv = null; const c = document.createElement('canvas'); c.width = c.height = 200; return __SF.drawPlayer3D(c.getContext('2d'), Object.assign(Object.create(__SF.P), { sect: n % 8 }), 100, 150) && !!__SF.H3.cv; }", n)
             if drew: break
             pg.wait_for_timeout(150)
         ok(drew, '%s: plate chest + leather leggings draws stacked from piece sheets' % body)

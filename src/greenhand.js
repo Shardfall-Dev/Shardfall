@@ -59,7 +59,7 @@ function ghSaid(text) {
 /* the Character page line */
 function ghLine() {
   if (!P || !P.greenhand) return '';
-  if (ghActive()) return `<div class="note" style="color:${GH.COLOR}">Greenhand: ${GH.leftText(P.greenhand)} of protection left. Say “${GH.RENOUNCE_LINE}” twice to give it up for good.</div>`;
+  if (ghActive()) return `<div class="note gh">Greenhand: ${GH.leftText(P.greenhand)} of protection left. Say “${GH.RENOUNCE_LINE}” twice to give it up for good.</div>`;
   return '';
 }
 /* load: a save from before the rule is a veteran; a damaged value never grants protection */

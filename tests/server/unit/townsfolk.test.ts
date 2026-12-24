@@ -6,6 +6,8 @@ import assert from 'node:assert/strict';
 import path = require('node:path');
 import COL = require('../../../shared/collision');
 import MV = require('../../../shared/movement');
+import FT = require('../../../shared/folktalk');
+import WXR = require('../../../shared/weather');
 import adapter = require('../../../shared/game-rules-adapter');
 import { loadTerrain } from '../../../server/src/world/terrain';
 import { loadPopulation, worldClock, CLOCK_EPOCH_MS } from '../../../server/src/world/creatures';
@@ -17,11 +19,14 @@ import { cpuMs } from './timing';
 const ROOT = path.join(__dirname, '..', '..', '..');
 const T = loadTerrain(ROOT); const DATA = loadPopulation(ROOT, T); const SIM = adapter.loadSim(); const FD = loadTownsfolk(ROOT, T.hash);
 const R = adapter.load(); const SF = R.SF; const CR = SF.CREATION;
+const TALK = new Set(FT.all());   // 2026-12-24: small talk (folktalk.test.ts)
 const HOUR_MS = 300_000;   // a 120-minute day
 const clockAt = (hour: number) => CLOCK_EPOCH_MS + (((hour - 9) % 24 + 24) % 24) * HOUR_MS;
+/* a moment when no town has weather worth a word: rain sends strollers under a roof (folktalk.test.ts), and the sky follows the real clock */
+const FAIR = (() => { const at = Object.values(FD.shelters).filter(l => l.length).map(l => l[0]); for (let t = CLOCK_EPOCH_MS; ; t += 600_000) if (at.every(([x, y]) => FT.sky(WXR.at(t, x, y)) === '')) return t; })();
 function world(hour: number, T0 = T, DATA0 = DATA) {
   const c = { t: clockAt(hour) };
-  const w = new World(T0, { creatures: { data: DATA0, sim: SIM, clock: worldClock(SIM, () => c.t), seed: 5 }, combat: { SF, seed: 9 }, townsfolk: FD });
+  const w = new World(T0, { creatures: { data: DATA0, sim: SIM, clock: worldClock(SIM, () => c.t), seed: 5 }, combat: { SF, seed: 9 }, townsfolk: FD }); w.wallNow = () => FAIR;
   const out: [Actor, string, any][] = []; w.setSink((a, t, p) => out.push([a, t, p]));
   return { w, out, c, setHour: (h: number) => { c.t = clockAt(h); } };
 }
@@ -243,7 +248,7 @@ test('talk lines: a word at supper with company near, Zzz asleep, only in earsho
     steps(s.w, 20 * 70);
     const lines = s.out.filter(m => m[0] === me2 && m[1] === 'folk' && m[2].say && m[2].say !== 'Zzz…');
     assert.ok(lines.length >= 1, 'a word at ' + hour);
-    for (const m of lines) { const who = L.find(f => f.nid === m[2].nid)!; assert.ok(FD.lines[who.act].includes(m[2].say), m[2].say + ' is one of the game\'s ' + who.act + ' lines'); }
+    for (const m of lines) { const who = L.find(f => f.nid === m[2].nid)!; assert.ok((FD.lines[who.act] || []).includes(m[2].say) || TALK.has(m[2].say), m[2].say + ' is one of the game\'s ' + who.act + ' lines or its small talk'); }
     found = true; break;
   }
   assert.ok(found, 'two townsfolk at supper or the gathering near each other');
@@ -301,7 +306,7 @@ test('chairs, seen: a patron walks to the chair (the one they take unseen), is t
 const RES = loadResources(ROOT, T.hash);
 function workWorld(hour: number) {
   const c = { t: clockAt(hour) };
-  const w = new World(T, { creatures: { data: DATA, sim: SIM, clock: worldClock(SIM, () => c.t), seed: 5 }, combat: { SF, seed: 9 }, townsfolk: FD, resources: RES });
+  const w = new World(T, { creatures: { data: DATA, sim: SIM, clock: worldClock(SIM, () => c.t), seed: 5 }, combat: { SF, seed: 9 }, townsfolk: FD, resources: RES }); w.wallNow = () => FAIR;
   const out: [Actor, string, any][] = []; w.setSink((a, t, p) => out.push([a, t, p]));
   return { w, out, c };
 }

@@ -83,6 +83,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   world.rescueOn = cfg.roadRescue;   // ROAD_RESCUE (docs/server/ROAD_RESCUE.md)
   world.witnessOn = cfg.roadWitness;   // ROAD_WITNESS (docs/server/ROAD_WITNESS.md)
   world.setHearthwake(cfg.hearthwake);   // the Hearthwake winter event's mode at start (shared/hearthwake.js)
+  world.warbandOn = cfg.warband;   // WARBAND (docs/design/WARBAND.md)
   world.aftermathOn = cfg.roadAftermath;   // ROAD_AFTERMATH (docs/server/ROAD_AFTERMATH.md)
   world.metrics.watchDb(db);   // MP-03-02: every query, from the boot reads on, is timed
   const gateway = new Gateway(cfg, sessions, chars, world, app.log, release);

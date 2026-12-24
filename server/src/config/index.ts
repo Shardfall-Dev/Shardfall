@@ -18,13 +18,14 @@ export interface Config {
   authUrl: string;                      // Supabase Auth base, e.g. https://<ref>.supabase.co/auth/v1 (local: http://127.0.0.1:54321/auth/v1)
   authSecretKey: string | null;   // sb_secret_ key: lets the server forward the player's address (Sb-Forwarded-For)
   authAnonKey: string;                  // Supabase publishable / anon key (public by design; sent as the apikey header)
-  authServiceKey: string | null;        // Supabase secret / service_role key — account deletion only; server side only
+  authServiceKey: string | null;        // Supabase secret / service_role key — account deletion and unfinished sign-ups (auth/signup.ts); server side only
   sessionKey: Buffer;                   // 32 bytes: AES-256-GCM key for provider tokens and PKCE verifiers at rest
   cookieSecure: boolean; cookiePrefix: string;
   sessionTtlMs: number; sessionIdleMs: number; recoveryTtlMs: number; reauthWindowMs: number; providerRecheckMs: number; providerGraceMs: number;
   oauth: { google: boolean; apple: boolean; discord: boolean };
   captcha: CaptchaConfig | null;   // TURNSTILE_SITE_KEY + TURNSTILE_SECRET_KEY: optional Cloudflare Turnstile on email sign-up/sign-in/reset (auth/captcha.ts)
   beta: BetaConfig | null;   // BETA_CODE + BETA_MAX_ACCOUNTS: closed beta, one shared sign-up code (auth/beta.ts); null: sign-up as always
+  warband: boolean;   // WARBAND: the repeating realm event (server/src/world/warband.ts); off until the owner says so
   roadAftermath: boolean;   // ROAD_AFTERMATH: a robbery on the cart road leaves a scene and tracks (server/src/world/aftermath.ts)
   onlineOnly: boolean;   // ONLINE_ONLY (owner, 2026-12-16): the page this realm serves offers no single-player game
   characterPurgeDays: number;
@@ -139,6 +140,7 @@ export function loadConfig(e: NodeJS.ProcessEnv = process.env): Config {
     beta: betaConfig(e),
     onlineOnly: bool(e.ONLINE_ONLY, false),
     roadAftermath: bool(e.ROAD_AFTERMATH, true),
+    warband: bool(e.WARBAND, false),
     characterPurgeDays: num(e.CHARACTER_PURGE_DAYS, 7, 0, 90, 'CHARACTER_PURGE_DAYS'),
     newCharactersPerDay: num(e.CHARACTERS_NEW_PER_DAY, 8, 0, 1000, 'CHARACTERS_NEW_PER_DAY'),
     serveGame: bool(e.SERVE_GAME, true), repoRoot: findRepoRoot(),

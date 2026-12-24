@@ -88,7 +88,10 @@ with sync_playwright() as pw:
     check('HUD Interact reopens with door.wood.open and the original open sprite', J(page, f"[{D}.open, {D}.leaf.id]") == [True, 'door_open_left_x'] and [e for e in played(page) if not e.startswith('world.')] == ['door.wood.open'], played(page))
     page.wait_for_timeout(500); clear(page)
     tap = J(page, f"(() => {{ const d = {D}, C = __SF.CAM; const wx = (d.x + .5 - d.y) * 32, wy = (d.x + .5 + d.y) * 16 - 30; return [(wx - C.x) / C.f, (wy - C.y) / C.f]; }})()")
-    page.mouse.click(tap[0], tap[1]); page.wait_for_timeout(550); page.mouse.click(tap[0], tap[1]); page.wait_for_timeout(150)
+    # the door takes a second tap .45 s of the game's own clock after the first: wait for that clock and for the leaf, not for wall time
+    ready = f"() => __SF.GT >= {D}.cd"; page.wait_for_function(ready, timeout=15000)
+    page.mouse.click(tap[0], tap[1]); page.wait_for_function(f"() => !{D}.open", timeout=15000); page.wait_for_function(ready, timeout=15000)
+    page.mouse.click(tap[0], tap[1]); page.wait_for_function(f"() => {D}.open", timeout=15000); page.wait_for_timeout(150)
     check('touch/click on the leaf: second close and open, one cue each', [e for e in played(page) if not e.startswith('world.')] == ['door.wood.close', 'door.wood.open'], played(page))   # random ambience (a hearth nearby, v0.86) may land in the window
     # walk through the open doorway
     tp(page, door['x'] + .5, door['y'] + 1.4); page.wait_for_timeout(100); clear(page)

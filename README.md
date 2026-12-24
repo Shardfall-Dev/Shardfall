@@ -4,7 +4,77 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## v0.332 — Sign-up: the person who opens the e-mail chooses the password
 
+- An address that was signed up more than once before it was confirmed now ends on **Choose a new password**: the e-mail is opened, the password is chosen there, and only that one works. Signing up once, or again with the same password, is as it was.
+- The sign-in page says what to do when a confirmation e-mail was opened on another device and the password is not accepted.
+- "Forgot your password?" on an address nobody confirmed yet follows the same rule.
+- Switched on by `SUPABASE_SERVICE_ROLE_KEY` (GitHub environment secret, `staging` and `production`); without it sign-up works as before. No new setting, no database change.
+- Tests: `tests/server/signup-password.test.ts`.
+
+## v0.332 — The first minutes in town take less memory
+
+- Every piece of clothing, armour, hair and weapon is a sheet of pictures that is about 90 % empty. Each is now cut to its painted part when it is first needed, unpacked in the background where it can be, and closed again when nothing has used it for a while (`src/figcuts.js`; the painted parts are measured by `tools/art-pipeline/hero3d_boxes.py`). Same look.
+- The small map keeps the 160 by 160 tiles around you instead of a picture of the whole realm.
+- After a minute in Abeerdoom on an emulated phone: 148 to 155 MB of canvases instead of 245 to 269, and 80 to 170 MB less for the page. Not measured on a real phone.
+- Numbers and method: `docs/qa/PHONE_MEMORY_PASS.md`, part 2. Test: `tests/perf/memory.py`.
+
+## v0.332 — A long walk no longer fills a phone's memory
+
+- Every creature and outfit you met stayed in memory for as long as the page was open. Now only the painted part of a creature's pictures is kept, and what nobody near you needs is let go and loaded again before it is seen; a creature that appears without warning is drawn standing until then (`bsPack`, `artNear`, `h3Far` in `src/game.js`, `n3Near` in `src/npc3d.js`). Same look.
+- After five minutes from town through the wilds and two dungeons and back, on an emulated phone: 333 to 363 MB of canvases instead of 865 to 876, and about 300 to 500 MB less for the page. The start in town is as heavy as before. Not measured on a real phone.
+- Numbers and method: `docs/qa/PHONE_MEMORY_PASS.md`. Test: `tests/perf/memory.py`.
+
+## v0.332 — Packs surround you, and cowards run for help
+
+Enemies fight a little smarter, offline and online alike. Loot, spawns and creature numbers are unchanged.
+
+- **Packs surround you** (`PACK`, `packFlank` in `shared/movement.js`). The leader of a pack comes straight on and each follower takes its own side of you. Kill the leader and the rest come straight on; with water or a wall at your back they stay in front of you.
+- **Cowards fetch help** (`FETCH` in `shared/movement.js`). Bandits, hounds and dire wolves already broke off when badly hurt. Now, if another of their kind stands idle within about 35 m and you are not in the way, they cry out and run there. Up to two come to where the blow fell, look round, and fight whoever they notice. Kill the runner on the way and nobody comes; hide and they go home. Those who were fetched never fetch others, and one creature does it at most once in two minutes.
+- **New players:** a Greenhand is never surrounded and nobody fetches help against one. Within 350 m of Abeerdoom's gates nobody fetches help, and footpads never do.
+- Online the cry is the event `combat { k: 'cry' }` (`docs/server/COMBAT.md`).
+- Tests: `tests/server/unit/pack-surround.test.ts`, `tests/server/unit/fetch-help.test.ts`, `tests/world-smoke/packsurround.py`, `tests/world-smoke/fetchhelp.py`.
+
+## v0.332 — Townspeople talk about the weather and come in out of the rain
+
+- **Small talk that fits** (`shared/folktalk.js`, both games): lines follow the hour, the sky, what the person is doing and recent trouble in town (a creature at the gates, a crime somebody saw). One speaks, a neighbour answers about 3 s later, and nobody repeats a line among a town's last eight. They greet a passer-by within 5 m, never somebody hidden.
+- **Rain:** strollers and people out on the square go to the inn, or home, about 15 s apart, and come out again after two dry minutes. Work goes on in the rain. Shops, banks, trainers and quest givers keep the hours they had.
+- **Longer evenings:** townspeople stay at the inn until about 20:30 to 21:15 (they went home at 19:00).
+- Speech bubbles are drawn after every name and bar, so no label covers them.
+- Design `docs/design/TOWN_DAYS.md`, server `docs/server/TOWNSFOLK.md`. Tests: `tests/world-smoke/town_days.py`, `tests/server/unit/folktalk.test.ts`.
+
+## v0.332 — Choose how your house looks
+
+- The sign of your own house has a "House looks…" page, online and offline: six roofs, five limewashes for the whitewashed cottage, six gardens, window hours, four floors and a fireplace. Each new choice uses up a deed that a crafter makes (ten deeds across Carpentry, Tailoring, Tinkering and Blacksmithing; plain looks from skill 50, the finest from 75 to 82). No shop sells or buys them. Going back as built is free. Only the owner chooses; everyone sees it.
+- Houses that already stand get a lived-in doorstep, a chimney and smoke morning and evening. Size, rooms, storage and upkeep do not change.
+- Every kit building: the dotted pale line across shingle roofs is gone, and granite walls no longer glitter at night.
+- No new art files and no Ludo credits (`src/houselooks.js`). Design: `docs/design/HOUSE_LOOKS.md`. Test: `tests/housing-smoke/looks.py`.
+
+## v0.332 — Six small things after the first hour
+
+- **Window buttons:** online, a second tap on Bag, Gear, Spells, Skills, Help or Options shuts the window it opened.
+- **Bank:** your own things come first, then the banker's offers, then work that is still locked. Work in hand stays on top so it can be claimed.
+- **Action bar on a sideways phone:** always one row of six slots with a button for the other six, instead of two rows on narrower phones. Buttons stay at least 44 px where the screen has room (a 568 px wide phone keeps about 38 px, as before). Where the row has no room for the settings button, the slot chooser has "Bar settings".
+- **Bandage other** has a small figure on its icon, so it is told from Bandage self.
+- **Quest titles** say the skill in words ("Magery 1.1 or more", "Mining, no skill needed yet") instead of "Mining 0".
+- **Buying** says what, how many and the price ("Bought 10 × Bandage for 20 gold.").
+
+## v0.332 — A first hour on a phone, smoothed
+
+A new player's first hour was played online on a phone-sized screen, sideways and upright, with a second player and once at computer size. These are the things it tripped over.
+
+- **Signing up:** a refused form keeps the ticked box and says why right above the field to mend.
+- **Two fingers:** while one finger walks, a second one can tap a creature or a person in the world (buttons already answered it).
+- **Finding the way:** the golden arrow and its words keep off the buttons, the message lines and your own name. A returning newcomer who has taken no work yet is pointed at the suggested giver again.
+- **Interact online:** beside a guard or a townsperson it talks to them, beside a bare body it says nothing is left, and after dealing with a smith it opens the anvil you stand at instead of his shop again.
+- **Reading:** speech bubbles stand clear of the message lines, or the lines fade while someone speaks. On a phone the newest messages also show over an open window (`winNote` in `src/hudfit.js`). The quest step you are on and the Greenhand note are dark enough for parchment.
+- **Fitting the screen:** the action bar's slot chooser and settings no longer run off the top. Upright, another player's name can be read beside Trade. Sideways, the ghost box no longer covers the ghost.
+- **Hand-ins:** a shopkeeper's last words stay up instead of the window jumping to Buy.
+- **Tests:** `tests/keys-smoke/firsthour.py` has a check for each of these. The key, gamepad, daylight and sound suites no longer depend on chance or on how busy the machine is.
+
+## v0.332 — A warband marches on the towns (off until switched on)
+
+Online only, behind the server switch `WARBAND` (off). Every two hours or so a band of raiders musters in the wilds, is cried in every town and marked on every map, marches on a town and camps before it. Whoever turns up can break it; its numbers follow how many fight and its strength follows how strong they are, so a handful of new characters can win too. When the ranks are broken the chief comes out, and when the chief falls everyone who fought finds a share of the hoard in the bank. The timetable and the shares survive a restart. Three bands, five roads, none within 350 m of Abeerdoom. Design, limits and measurements: `docs/design/WARBAND.md`.
 
 ## vNEXT — Crowds of big creatures no longer slow a phone
 

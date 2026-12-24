@@ -54,6 +54,8 @@ with sync_playwright() as p:
     # the pointer steers while held. The camera follows the character, so the character's screen position stays near the middle and
     # jitters by up to a frame's walk (more on a slow runner): steering is read from the world instead. Screen down is x + y rising;
     # walking screen east (where the pointer was) leaves x + y level.
+    # Fresh ground first: the run above ends near the edge of its clear stretch, and turning there slid along a tree at 2.9 tiles a second.
+    sx, sy = fresh(); pg.mouse.move(min(1270, sx + 560), sy); game_wait(.2)
     sx, sy = ps(); d0 = ev("() => __SF.P.x + __SF.P.y"); pg.mouse.move(sx, sy + 220); game_wait(.9); d1 = ev("() => __SF.P.x + __SF.P.y")
     check(d1 - d0 > 1.0 and pos()[2] > 3, 'moving the pointer while holding steers the walk', [d0, d1, pos()[2]])
     pg.mouse.up(button='right'); pg.wait_for_timeout(250); st = pos()
@@ -92,8 +94,9 @@ with sync_playwright() as p:
     ev(OPEN); ev(CALM); ev("() => __SF.openPanel('bag')"); pg.wait_for_timeout(300)
     vis = ev("() => ['#b-run', '#b-war', '#b-atk', '#abar .abs'].every(s => { const e = document.querySelector(s), r = e.getBoundingClientRect(); const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return getComputedStyle(e).display !== 'none' && r.width > 0 && !!top && e.contains(top); })")
     check(vis, 'with the backpack open Sprint, Peace, Attack and the hotbar stay visible and on top')
-    a = pos(); pg.keyboard.down('d'); game_wait(.7); pg.keyboard.up('d'); m = pos()
-    check(((m[0] - a[0]) ** 2 + (m[1] - a[1]) ** 2) ** .5 > 1.5, 'WASD walks with the backpack open', [a, m])
+    # the pace over game time, read while the key is held: the metres covered in a fixed wait depend on when the first frame sees the key
+    pg.keyboard.down('d'); game_wait(.15); a = pos(); game_wait(.8); m = pos(); pg.keyboard.up('d')
+    check(abs(rate(a, m) - 4.1) < .35, 'WASD walks with the backpack open', [rate(a, m), a, m])
     # Tab toggles war / peace with the backpack or the paper doll open
     war = lambda: ev("() => !!__SF.P.war")
     ev("() => __SF.setWar(false)"); w0 = war(); pg.keyboard.press('Tab'); pg.wait_for_timeout(150)

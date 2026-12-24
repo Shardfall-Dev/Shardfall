@@ -72,6 +72,15 @@ const DAYL = (() => {
 
   /* ---- windows: the glass of each window sprite, found once from its own pixels, filled with lamplight ---- */
   const PANE = new Map(), isWin = id => /^wall_.*_window_[xz]/.test(id) && !/abtomb/.test(id);
+  /* mortar between dark stones can look like glass: a small patch away from the panes goes dark again */
+  function paneSpecks(a, w, h) {
+    const seen = new Uint8Array(w * h), all = []; let gone = 0;
+    for (let k = 0; k < w * h; k++) { if (seen[k] || !a[k * 4 + 3]) continue; const q = [k]; seen[k] = 1;
+      for (let i = 0; i < q.length; i++) { const x = q[i] % w, y = (q[i] - x) / w; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy, n = Y * w + X; if (X >= 0 && Y >= 0 && X < w && Y < h && !seen[n] && a[n * 4 + 3]) { seen[n] = 1; q.push(n); } } }
+      all.push(q); }
+    const big = Math.max(0, ...all.map(q => q.length)); for (const q of all) if (q.length < Math.max(6, big * .4)) { gone += q.length; for (const n of q) a[n * 4 + 3] = 0; }
+    return gone;
+  }
   function paneOf(id) {
     let c = PANE.get(id); if (c !== undefined) return c; const s = ENV_SPR[id], im = s && ENVI[s[0]]; if (!s || !im || !(im.naturalWidth || im.width)) return null; c = null;
     try {
@@ -81,6 +90,7 @@ const DAYL = (() => {
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4, r = a[i], gg = a[i + 1], b = a[i + 2];
         const glass = x >= x0 && x < x1 && y >= y0 && y < y1 && (a[i + 3] < 40 || (dark ? r + gg + b < 150 : b > r + 5 && b >= gg - 1 && r + gg + b < 330));
         if (glass) { const k = (y - y0) / (y1 - y0); a[i] = 255; a[i + 1] = 206 - 46 * k; a[i + 2] = 118 - 50 * k; a[i + 3] = 235; n++; } else a[i + 3] = 0; }
+      n -= paneSpecks(a, w, h);
       g.clearRect(0, 0, w, h); if (n > 12) g.putImageData(d, 0, 0); else c = null;
     } catch (e) { c = null; }
     PANE.set(id, c); return c;

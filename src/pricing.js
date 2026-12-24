@@ -67,6 +67,7 @@ SF.npcSellRefusal = it => { const d = it && SF.ITEMS[it.id]; if (!d || it.id ===
   if (it.blessed) return 'Merchants will not buy that. It is blessed.';
   if (it.rhue) return 'Merchants will not buy that. Its colour is worth what another player will give.';
   if (d.playersOnly) return 'Merchants will not buy that. Smiths among the players work it.';   // dragon scales (docs/design/DRAGONS.md)
+  if (d.lookDeed) return 'Merchants will not buy that. Another house owner will.';
   if (d.nosell) return 'Merchants will not buy that. Any banker cashes a bank note.';
   if (d.deed) return 'Only the architect buys back a house deed (Oswin Marl, Mynoc).';
   if (!SF.npcBuys(it.id)) return 'Merchants will not buy that.';
@@ -79,7 +80,8 @@ SF.capFor = it => it && (it.magic || it.charm) ? null : SF.BUYBACK_CAP[it.id];
 /* plate armour, chain tunic and leggings, helms beyond the bascinet, and great weapons (two-handed metal, strength 55 or more) come from
    players only; NPCs keep leather, studded, ringmail, the chain coif, the bascinet, shields and the simple weapons */
 const KEEP = { chain_coif: 1, bascinet: 1 };
-SF.npcPlayerOnly = id => { const d = SF.ITEMS[id]; if (!d || KEEP[id]) return false;
+SF.npcPlayerOnly = id => { const d = SF.ITEMS[id]; if (!d || KEEP[id]) return false; if (d.lookDeed) return true;   // owner 2026-12-24: only crafters make them
+ 
   if (d.fam === 'plate' || d.fam === 'chain' || d.fam === 'helm' || d.fam === 'dragon' || d.fam === 'bone') return true;
   const w = d.wpn && SF.WEAPONS[d.wpn]; return !!(w && w.two && w.mat === 'metal' && (w.str || 0) >= 55 && !SF.WORK_TOOLS[id]); };
 SF.npcStock = ids => (ids || []).filter(id => !SF.npcPlayerOnly(id));

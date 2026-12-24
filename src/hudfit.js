@@ -53,9 +53,21 @@ function hudFit() {
   css.textContent = `#log.fit{display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;-webkit-mask-image:none;mask-image:none}#log.fit>div{flex:none}
 #log.fit.over{-webkit-mask-image:linear-gradient(transparent,#000 16px);mask-image:linear-gradient(transparent,#000 16px)}
 body.scr-open #log.fit{display:none}
+#wnote{position:fixed;z-index:44;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 8px);display:flex;flex-direction:column;align-items:center;gap:3px;pointer-events:none;font-size:14px;line-height:1.25}
+body.portrait.online #wnote{bottom:calc(env(safe-area-inset-bottom) + 62px)}
+#wnote>div{max-width:min(520px,100%);padding:4px 10px;border-radius:4px;background:rgba(10,7,4,.9);box-shadow:0 0 0 1px #6b5128;text-align:center;overflow-wrap:anywhere}
 @media (max-height:360px){#obj{margin-top:2px;padding-top:2px;padding-bottom:2px}}
 #gph.two{width:auto;display:grid;grid-template-columns:auto auto;column-gap:12px}#gph.two[hidden]{display:none}#gph.two .gph-t{grid-column:1/-1}`;
   document.head.appendChild(css); }
 { const hfLoop = t => { if (t - HF.at > 150) { HF.at = t; try { hudFit(); } catch (e) { console.error(e); } } requestAnimationFrame(hfLoop); }; requestAnimationFrame(hfLoop); }
+/* a phone's windows cover the message log: what the forge made, why the shop refused, what a quest paid all went unread. While a window
+   is open the newest two lines also show for a moment along the bottom, over the window; they never take a tap */
+const WN = { ms: 3600, max: 2 };
+function winNote(t, c) {
+  const eq = document.getElementById('eqwin'); if (typeof phoneUI !== 'function' || !phoneUI() || !(PANEL || (eq && !eq.hidden))) return;   // the setting eqOpen stays on while the paper doll is not shown
+  let el = document.getElementById('wnote'); if (!el) { el = document.createElement('div'); el.id = 'wnote'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+  const d = document.createElement('div'); d.textContent = t; d.style.color = c || '#e8e2d2'; el.appendChild(d); while (el.children.length > WN.max) el.firstChild.remove();
+  setTimeout(() => d.remove(), WN.ms + Math.min(3000, String(t).length * 25));
+}
 addEventListener('resize', () => { HF.at = 0; });
 if (window.__SF) Object.assign(window.__SF, { hudFit, playerKeepOut });

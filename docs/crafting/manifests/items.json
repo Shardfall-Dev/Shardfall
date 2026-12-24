@@ -230,16 +230,19 @@
    "recipes": [],
    "routes": [
     "gatherable",
+    "quest",
     "player-trade"
    ],
    "soldBy": [],
    "mentions": [
+    "quest",
     "skinning"
    ],
    "noProductionRoute": true,
    "note": null,
    "acquisition": [
-    "gatherable"
+    "gatherable",
+    "quest"
    ]
   },
   {
@@ -428,17 +431,21 @@
    "routes": [
     "craftable",
     "npc",
+    "quest",
     "player-trade"
    ],
    "soldBy": [
     "outfitter"
    ],
-   "mentions": [],
+   "mentions": [
+    "quest"
+   ],
    "noProductionRoute": false,
    "note": null,
    "acquisition": [
     "craftable",
-    "npc"
+    "npc",
+    "quest"
    ]
   },
   {
@@ -456,6 +463,7 @@
    "routes": [
     "craftable",
     "npc",
+    "quest",
     "player-trade"
    ],
    "soldBy": [
@@ -466,12 +474,15 @@
     "provisioner",
     "trader"
    ],
-   "mentions": [],
+   "mentions": [
+    "quest"
+   ],
    "noProductionRoute": false,
    "note": null,
    "acquisition": [
     "craftable",
-    "npc"
+    "npc",
+    "quest"
    ]
   },
   {
@@ -551,6 +562,7 @@
     "gatherable",
     "npc",
     "loot",
+    "quest",
     "player-trade"
    ],
    "soldBy": [
@@ -559,14 +571,16 @@
    ],
    "mentions": [
     "gather",
-    "loot"
+    "loot",
+    "quest"
    ],
    "noProductionRoute": true,
    "note": null,
    "acquisition": [
     "gatherable",
     "npc",
-    "loot"
+    "loot",
+    "quest"
    ]
   },
   {
@@ -4023,20 +4037,23 @@
     "craftable",
     "npc",
     "loot",
+    "quest",
     "player-trade"
    ],
    "soldBy": [
     "tinker"
    ],
    "mentions": [
-    "loot"
+    "loot",
+    "quest"
    ],
    "noProductionRoute": false,
    "note": null,
    "acquisition": [
     "craftable",
     "npc",
-    "loot"
+    "loot",
+    "quest"
    ]
   },
   {
@@ -4108,17 +4125,21 @@
    "recipes": [],
    "routes": [
     "npc",
+    "quest",
     "player-trade"
    ],
    "soldBy": [
     "outfitter",
     "provisioner"
    ],
-   "mentions": [],
+   "mentions": [
+    "quest"
+   ],
    "noProductionRoute": true,
    "note": null,
    "acquisition": [
-    "npc"
+    "npc",
+    "quest"
    ]
   },
   {
@@ -12599,14 +12620,18 @@
    ],
    "routes": [
     "craftable",
+    "quest",
     "player-trade"
    ],
    "soldBy": [],
-   "mentions": [],
+   "mentions": [
+    "quest"
+   ],
    "noProductionRoute": false,
    "note": null,
    "acquisition": [
-    "craftable"
+    "craftable",
+    "quest"
    ]
   },
   {
@@ -12908,6 +12933,246 @@
    "price": 1,
    "recipes": [
     "spin_thread"
+   ],
+   "routes": [
+    "craftable",
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": false,
+   "note": null,
+   "acquisition": [
+    "craftable"
+   ]
+  },
+  {
+   "id": "look_roof",
+   "n": "Plain roofing deed",
+   "cat": "deed",
+   "stack": false,
+   "kg": 0.1,
+   "trade": true,
+   "nosell": true,
+   "price": 121,
+   "recipes": [
+    "look_roof"
+   ],
+   "routes": [
+    "craftable",
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": false,
+   "note": null,
+   "acquisition": [
+    "craftable"
+   ]
+  },
+  {
+   "id": "look_roof_fine",
+   "n": "Fine roofing deed",
+   "cat": "deed",
+   "stack": false,
+   "kg": 0.1,
+   "trade": true,
+   "nosell": true,
+   "price": 231,
+   "recipes": [
+    "look_roof_fine"
+   ],
+   "routes": [
+    "craftable",
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": false,
+   "note": null,
+   "acquisition": [
+    "craftable"
+   ]
+  },
+  {
+   "id": "look_wash",
+   "n": "Plain limewash deed",
+   "cat": "deed",
+   "stack": false,
+   "kg": 0.1,
+   "trade": true,
+   "nosell": true,
+   "price": 51,
+   "recipes": [
+    "look_wash"
+   ],
+   "routes": [
+    "craftable",
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": false,
+   "note": null,
+   "acquisition": [
+    "craftable"
+   ]
+  },
+  {
+   "id": "look_wash_fine",
+   "n": "Fine limewash deed",
+   "cat": "deed",
+   "stack": false,
+   "kg": 0.1,
+   "trade": true,
+   "nosell": true,
+   "price": 102,
+   "recipes": [
+    "look_wash_fine"
+   ],
+   "routes": [
+    "craftable",
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": false,
+   "note": null,
+   "acquisition": [
+    "craftable"
+   ]
+  },
+  {
+   "id": "look_garden",
+   "n": "Plain garden deed",
+   "cat": "deed",
+   "stack": false,
+   "kg": 0.1,
+   "trade": true,
+   "nosell": true,
+   "price": 67,
+   "recipes": [
+    "look_garden"
+   ],
+   "routes": [
+    "craftable",
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": false,
+   "note": null,
+   "acquisition": [
+    "craftable"
+   ]
+  },
+  {
+   "id": "look_garden_fine",
+   "n": "Fine garden deed",
+   "cat": "deed",
+   "stack": false,
+   "kg": 0.1,
+   "trade": true,
+   "nosell": true,
+   "price": 144,
+   "recipes": [
+    "look_garden_fine"
+   ],
+   "routes": [
+    "craftable",
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": false,
+   "note": null,
+   "acquisition": [
+    "craftable"
+   ]
+  },
+  {
+   "id": "look_lamps",
+   "n": "House lamps deed",
+   "cat": "deed",
+   "stack": false,
+   "kg": 0.1,
+   "trade": true,
+   "nosell": true,
+   "price": 79,
+   "recipes": [
+    "look_lamps"
+   ],
+   "routes": [
+    "craftable",
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": false,
+   "note": null,
+   "acquisition": [
+    "craftable"
+   ]
+  },
+  {
+   "id": "look_floor",
+   "n": "Plain floor deed",
+   "cat": "deed",
+   "stack": false,
+   "kg": 0.1,
+   "trade": true,
+   "nosell": true,
+   "price": 96,
+   "recipes": [
+    "look_floor"
+   ],
+   "routes": [
+    "craftable",
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": false,
+   "note": null,
+   "acquisition": [
+    "craftable"
+   ]
+  },
+  {
+   "id": "look_floor_fine",
+   "n": "Flagstone floor deed",
+   "cat": "deed",
+   "stack": false,
+   "kg": 0.1,
+   "trade": true,
+   "nosell": true,
+   "price": 138,
+   "recipes": [
+    "look_floor_fine"
+   ],
+   "routes": [
+    "craftable",
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": false,
+   "note": null,
+   "acquisition": [
+    "craftable"
+   ]
+  },
+  {
+   "id": "look_hearth",
+   "n": "Fireplace deed",
+   "cat": "deed",
+   "stack": false,
+   "kg": 0.1,
+   "trade": true,
+   "nosell": true,
+   "price": 246,
+   "recipes": [
+    "look_hearth"
    ],
    "routes": [
     "craftable",

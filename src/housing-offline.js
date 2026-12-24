@@ -60,7 +60,7 @@ function hoSurvey(s) {
 const hoById = id => HO.list.find(h => h.id === id) || null;
 const hoOf = d => d && d.house ? hoById(d.house) : null;
 function hoRaise(h) {
-  const rec = hsBuild({ id: h.id, plan: h.plan, x: h.x, y: h.y, side: h.side, name: h.name, owner: P.name }, true); if (!rec) return false;
+  const rec = hsBuild({ id: h.id, plan: h.plan, x: h.x, y: h.y, side: h.side, name: h.name, owner: P.name, look: h.look || undefined }, true); if (!rec) return false;
   h.rec = rec; const d = rec.door; if (d) { d.house = h.id; setDoor(d, !!h.door); }
   hoFurn(h);   // SBX-1a: its furniture stands where it was set
   return true;
@@ -134,7 +134,7 @@ function hoFrame(g, S) {
   let el = $('#hosign'); const h = P && !P.ghost && !HSU.on && PANEL !== 'hosign' && PANEL !== 'hostore' ? hoSignNear() : null;
   if (!h) { if (el && !el.hidden) el.hidden = true; }
   else {
-    if (!el) { el = document.createElement('button'); el.id = 'hosign'; el.type = 'button'; el.className = 'ccb sm'; document.body.appendChild(el); el.addEventListener('click', e => { e.preventDefault(); if (el.dataset.id) { HO.signFor = el.dataset.id; HO.arm = ''; uiOpen('hosign'); } }); }
+    if (!el) { el = document.createElement('button'); el.id = 'hosign'; el.type = 'button'; el.className = 'ccb sm'; document.body.appendChild(el); el.addEventListener('click', e => { e.preventDefault(); if (el.dataset.id) { HO.signFor = el.dataset.id; HO.arm = ''; HLU.on = null; uiOpen('hosign'); } }); }
     if (el.dataset.id !== h.id || el.dataset.n !== h.name) { el.dataset.id = h.id; el.dataset.n = h.name; el.textContent = 'House sign: ' + h.name; el.setAttribute('aria-label', 'Read the sign of ' + h.name); }
     if (el.hidden) el.hidden = false;
   }
@@ -143,11 +143,12 @@ function hoFrame(g, S) {
 const hoCur = () => { const h = hoById(HO.signFor); return h && (hoInside(h, P.x, P.y) || hoSignNear() === h) ? h : null; };
 const gb = n => Math.floor(n || 0).toLocaleString('en-GB');
 function hoSignPanel() {
-  const h = hoCur(); if (!h) return null; const p = HOX.plan(h.plan), c = HOX.condition(h.up, GT), u = h.up, wk = p.upkeep;
+  const h = hoCur(); if (!h) return null; if (HLU.on === h.id) return ['House looks', hlPanel(h.plan, h.look, 'hllookback', hlDraft(h))];
+  const p = HOX.plan(h.plan), c = HOX.condition(h.up, GT), u = h.up, wk = p.upkeep;
   const due = Math.max(0, Math.ceil((u.due - GT) / 3600)), cover = Math.floor((u.purse || 0) / wk), pack = SF.count(P.pack, 'gold'), room = HOX.prepayRoom(u);
   let s = `<div class="row"><span class="nm"><b>${esc(h.name)}</b><br><span class="note">${esc(p.n)} of ${esc(P.name)} · ${esc(c.n)}</span></span></div>`;
   s += `<div class="row"><input id="honame" maxlength="${HOX.NAME_MAX}" value="${esc(h.name)}" aria-label="House name" style="flex:1;min-width:0;background:#140d08;border:1px solid #6f5631;color:#efe2c4;border-radius:5px;font:inherit;padding:5px">${btn('honame', 'Rename')}</div>`;
-  s += `<div class="acts">${btn('hostore', 'Storage (' + h.things.length + '/' + p.lockdowns + ')')}</div>`;
+  s += `<div class="acts">${btn('hostore', 'Storage (' + h.things.length + '/' + p.lockdowns + ')')}${btn('hllookopen', 'House looks…')}</div>`;
   s += '<div class="sec">Upkeep</div>';
   s += `<div class="row"><span class="nm">Weekly fee</span><span class="v">${gb(wk)} gold</span></div>`;
   s += `<div class="row"><span class="nm">Upkeep purse</span><span class="v">${gb(u.purse)} gold (${cover} week${cover === 1 ? '' : 's'})</span></div>`;
@@ -159,6 +160,16 @@ function hoSignPanel() {
   s += `<div class="acts">${btn('hodemolish', HO.arm === 'down' ? 'Yes: take the house down' : 'Take the house down…', {}, HO.arm === 'down' ? 'ac' : '')}</div>`;
   s += '<p class="note">You get the deed back, with the purse and everything locked down (what does not fit in your pack is left at the door).</p>';
   return ['House sign', s];
+}
+/* a new look: the house is raised again where it stands, its door as it was and what it holds untouched (src/houselooks.js) */
+function hoLook(h, look) {   // one deed from the backpack for every new choice, all or nothing (as the server does)
+  if (HOX.lookKey(look) === HOX.lookKey(h.look)) return true;
+  const was = h.look, need = HOX.lookDeeds(h.plan, was, look), used = need.map(id => P.pack.items.find(i => i.id === id)), miss = need.filter((_, n) => !used[n]);
+  if (miss.length) { log(`You need ${miss.map(id => SF.ITEMS[id].n).join(', ')} in your backpack. Crafters make them.`, '#ffb070'); return false; }
+  h.door = h.rec && h.rec.door && h.rec.door.open ? 1 : 0; hoRaze(h); if (look) h.look = look; else delete h.look;
+  if (!hoRaise(h)) { if (was) h.look = was; else delete h.look; hoRaise(h); return false; }
+  if (used.length) { P.pack.items = P.pack.items.filter(i => !used.includes(i)); P.pack.ver++; }
+  log(used.length ? `The deed${used.length > 1 ? 's are' : ' is'} used up. The house has its new look.` : 'The house has its new look.', '#7ee08a'); save(); return true;
 }
 /* what may go into a house: the realm's rule (goods only, tradeable, empty), and not something you wear */
 function hoStoreRefusal(it) {
@@ -256,7 +267,7 @@ function hoSell(u) {
 }
 
 /* ---- the save (format 11: `houses`) ---- */
-function hoSave() { return HO.list.map(h => ({ id: h.id, plan: h.plan, x: h.x, y: h.y, side: h.side, name: h.name, door: h.rec && h.rec.door && h.rec.door.open ? 1 : 0, up: Object.assign({}, h.up), things: h.things.map(t => ({ x: t.x, y: t.y, it: t.it })) })); }
+function hoSave() { return HO.list.map(h => ({ id: h.id, plan: h.plan, x: h.x, y: h.y, side: h.side, name: h.name, door: h.rec && h.rec.door && h.rec.door.open ? 1 : 0, up: Object.assign({}, h.up), things: h.things.map(t => ({ x: t.x, y: t.y, it: t.it })), ...(h.look ? { look: h.look } : {}) })); }
 function hoScan(scan) { for (const h of HO.list) for (const t of h.things) scan(t.it); }
 function hoLoad(rows) {
   for (const h of HO.list.slice()) hoRaze(h); HO.list = []; HO.tickAt = 0;
@@ -264,7 +275,7 @@ function hoLoad(rows) {
     if (!v || typeof v.id !== 'string' || !HOX.plan(v.plan) || HOX.plan(v.plan).later || !HOX.SIDES.includes(v.side) || !Number.isInteger(v.x) || !Number.isInteger(v.y) || HO.list.length >= HOX.MAX_PER_ACCOUNT) continue;
     const up = Object.assign(HOX.fresh(v.plan, GT), v.up && typeof v.up === 'object' ? v.up : {}); for (const k of ['placed', 'at', 'due', 'unpaid', 'purse', 'visited']) if (!Number.isFinite(up[k])) up[k] = HOX.fresh(v.plan, GT)[k]; if (up.retry !== null && !Number.isFinite(up.retry)) up.retry = null;
     const things = (Array.isArray(v.things) ? v.things : []).filter(t => t && t.it && SF.ITEMS[t.it.id] && Number.isFinite(t.x) && Number.isFinite(t.y));
-    const h = { id: v.id, plan: v.plan, x: v.x, y: v.y, side: v.side, name: HOX.cleanName(v.name, 'A house'), door: v.door ? 1 : 0, up, things };
+    const h = { id: v.id, plan: v.plan, x: v.x, y: v.y, side: v.side, name: HOX.cleanName(v.name, 'A house'), door: v.door ? 1 : 0, up, things }, look = HOX.cleanLook(v.plan, v.look); if (look) h.look = look;   // look: additive (src/houselooks.js); a save from before looks has none
     if (hoRaise(h)) HO.list.push(h);
     else if (things.length) { const q = HOX.outside(HOX.doorOf(h.plan, h.x, h.y, h.side)), cont = SF.newContainer('pile'); cont.items = things.map(t => t.it); addEnt({ kind: 'corpse', pile: true, name: 'dropped items', x: q.x, y: q.y, cont, expires: GT + HO_RUIN_S }); }   // never lose what it held
   }
@@ -273,4 +284,4 @@ function hoLoad(rows) {
 Object.assign(PANELS, { hoarch: hoArchPanel, hosign: hoSignPanel, hostore: hoStorePanel });
 Object.assign(ACT, { hobuy: d => hoBuy(d.k), hosell: d => hoSell(d.u), honame: hoRename, hopay: hoPay, hoprepay: hoPrepay, hodemolish: hoDemolish,
   hostore: () => { HO.arm = ''; uiOpen('hostore'); }, hosignback: () => uiOpen('hosign'), hodown: d => hoDown(d.u), horelease: d => hoRelease(d.i), hoarrange: d => hoArrange(d.i, d.k) });
-if (window.__SF) Object.assign(window.__SF, { HO, hoMask, hoCheck, hoPlace, hoRaise, hoRaze, hoTick, hoFall, hoSave, hoLoad, hoSignNear, hoSignPanel, hoStorePanel, hoArchPanel, hoBuy, hoSell, hoDown, hoRelease, hoArrange, hoFurn, hoDemolish, hoPay, hoPrepay, LIB, libTomes, tomeOf, isLib, PANELS });   // SBX-2: the rune libraries (src/magic.js)
+if (window.__SF) Object.assign(window.__SF, { HO, hoMask, hoCheck, hoPlace, hoRaise, hoRaze, hoTick, hoFall, hoSave, hoLoad, hoSignNear, hoSignPanel, hoStorePanel, hoArchPanel, hoLook, hoBuy, hoSell, hoDown, hoRelease, hoArrange, hoFurn, hoDemolish, hoPay, hoPrepay, LIB, libTomes, tomeOf, isLib, PANELS });   // SBX-2: the rune libraries (src/magic.js)

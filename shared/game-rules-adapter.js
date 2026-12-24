@@ -13,8 +13,8 @@ const path = require('path');
 const vm = require('vm');
 
 const SRC = path.join(__dirname, '..', 'src');
-// load order is build.sh's: rules → procs → skills → magery → equipment → stats → creation → dyebooks → disguise → boards → workorders → furniture → alchemy → textiles → pricing
-const MODULES = ['rules.js', 'procs.js', 'skills.js', 'magery.js', 'equipment.js', 'stats.js', 'creation.js', 'dyebooks.js', 'disguise.js', 'boards.js', 'workorders.js', 'furniture.js', 'alchemy.js', 'textiles.js', 'pricing.js'];
+// load order is build.sh's: rules → procs → skills → magery → equipment → stats → creation → dyebooks → disguise → boards → workorders → furniture → alchemy → textiles → lookdeeds → pricing
+const MODULES = ['rules.js', 'procs.js', 'skills.js', 'magery.js', 'equipment.js', 'stats.js', 'creation.js', 'dyebooks.js', 'disguise.js', 'boards.js', 'workorders.js', 'furniture.js', 'alchemy.js', 'textiles.js', 'lookdeeds.js', 'pricing.js'];
 
 let cached = null;
 function load(srcDir) {

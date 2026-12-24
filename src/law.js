@@ -88,7 +88,7 @@ function lawWitness(off, victim, what) {
   for (const w of LIFE.npcs) {
     if (!npcUp(w) || w === off) continue; const d = dist(w, off);
     if (w !== victim && (d > LAW_WITNESS || !los(w, off))) continue;
-    seen.push(w); const L = w.life;
+    seen.push(w); const L = w.life; if (seen.length === 1 && L) lifeNews(L.town, 'crime');   // the town talks about it for a while (src/townlife.js)
     if (L && !L.mem.knows('saw a crime by', id)) { LAWF.witnessed++; simEmit('CrimeWitnessed', { actor: aidOf(w), target: id, victim: aidOf(victim), crime: what, x: w.x, y: w.y }); }
     if (L) { const m = L.mem.note(GT, 'saw a crime by', id, { x: Math.round(off.x), y: Math.round(off.y) }, 120); if (off === P && m) m.face = lawFace(); }   // SBX-6: the face they saw
     if (w.npcFight.fights) { if ((!w.foe || !fighterAlive(w.foe)) && lawGuardTarget(w, off) && npcInJurisdiction(w, off, 0)) npcEngage(w, off, 'saw ' + (off === P ? 'you' : off.name) + (what === 'theft' ? ' steal' : what === 'looting' ? ' loot a body' : ' attack ' + (w === victim ? 'him' : (victim.name || 'someone').split(',')[0]))); }
