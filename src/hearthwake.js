@@ -89,13 +89,26 @@ function hwDrawLantern(g, p) { envDraw(g, 'hw_lantern_' + (1 + p.seed % 2), p.x,
        rim (the patch pattern runs on across tiles) and not the tile diamond;
      · a slow noise moves the falloff round town so the drift bands do not repeat the tile grid;
      · nothing under a roof: no snow inside a building's footprint, under a gazebo, bandstand or awning (HW_ROOFED). */
+/* The first cut worked all of it out in the first drawn frame (half a second on a phone), and again for every house in the realm: now it is
+   built in steps with the world (genWorldSteps, src/game.js), and a building that came later only does the tiles round itself again. */
 function hwMask() {
-  if (HWK.mask && HWK.maskKb === KBUILD.length) return HWK.mask; const N = W * H, D = new Uint8Array(N), R = HW_SNOW_REACH, BIG = 255;
+  if (HWK.mask && HWK.maskKb === KBUILD.length) return HWK.mask;
+  if (!HWK.mask) { for (const _ of hwMaskSteps()); return HWK.mask; }
+  const now = new Set(KBUILD), old = HWK.built, moved = [...KBUILD.filter(b => !old.has(b)), ...[...old.keys()].filter(b => !now.has(b)).map(b => old.get(b))];
+  for (const _ of hwCover(HWK.mask, HWK.cov, moved.map(b => [Math.floor(b.x) - 2, Math.floor(b.y) - 2, Math.ceil(b.x + b.w) + 2, Math.ceil(b.y + b.h) + 2])));
+  hwBuilt(); return HWK.mask;
+}
+function hwBuilt() { HWK.maskKb = KBUILD.length; HWK.built = new Map(KBUILD.map(b => [b, { x: b.x, y: b.y, w: b.w, h: b.h }])); }
+function* hwMaskSteps() {
+  const N = W * H, D = new Uint8Array(N), R = HW_SNOW_REACH, BIG = 255;
   for (let i = 0; i < N; i++) D[i] = PROT[i] === 1 ? 0 : BIG;
+  yield;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; let v = D[i]; if (!v) continue; if (x) v = Math.min(v, D[i - 1] + 1); if (y) v = Math.min(v, D[i - W] + 1); D[i] = v; }
+  yield;
   for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) { const i = y * W + x; let v = D[i]; if (!v) continue; if (x < W - 1) v = Math.min(v, D[i + 1] + 1); if (y < H - 1) v = Math.min(v, D[i + W] + 1); D[i] = v; }
+  yield;
   const M = new Uint8Array(N); for (let i = 0; i < N; i++) M[i] = D[i] > R ? 0 : Math.round(255 * (1 - D[i] / (R + 1)));
-  HWK.cov = hwCover(M); HWK.maskKb = KBUILD.length; return HWK.mask = M;
+  const C = new Int8Array(N).fill(-1); yield* hwCover(M, C, [[0, 0, W, H]]); HWK.cov = C; HWK.mask = M; hwBuilt();
 }
 const HW_GROUND = new Map([[T.G, 1], [T.DI, 1], [T.SA, .9], [T.RD, 1], [T.TR, 1], [T.BS, 1], [T.BC, 1]]);   // how much snow each kind of open ground keeps (a tree or a bush stands on grass: without them each stood on a green diamond)
 const HW_LANE = t => t === T.RD || t === T.DI;   // trodden: roads, plazas and dirt paths
@@ -103,8 +116,8 @@ const HW_ROOFED = { ab_gazebo: 1.4, ab_bandstand: 1.3, awning: 1.2 };   // roofe
 /* is there snow under this foot? (footsteps) */
 function hwSnowAt(x, y) { return !!HWK.cov && hwOn() && x >= 0 && y >= 0 && x < W && y < H && HWK.cov[y * W + x] >= 0 && HWK.cov[y * W + x] < 4; }
 /* one value per tile: -1 no snow, else c (0..3 = 25..100 % cover) + 4 for the trodden texture */
-function hwCover(M) {
-  const N = W * H, C = new Int8Array(N).fill(-1), hs = (x, y) => ((x * 374761393 + y * 668265263) >>> 0) % 1000 / 1000;
+function* hwCover(M, C, boxes) {   // into C, for the tiles of these boxes, in steps
+  const N = W * H, hs = (x, y) => ((x * 374761393 + y * 668265263) >>> 0) % 1000 / 1000;
   const vn = (x, y) => { const S = 7, gx = Math.floor(x / S), gy = Math.floor(y / S), fx = x / S - gx, fy = y / S - gy, ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);   // smooth value noise, 7-tile cells
     const a = hs(gx, gy), b = hs(gx + 1, gy), c = hs(gx, gy + 1), d = hs(gx + 1, gy + 1); return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy; };
   const roof = new Uint8Array(N);   // 2: under a roof, 1: right beside one
@@ -113,8 +126,8 @@ function hwCover(M) {
     for (let y = Math.floor(p.y - r - 1.5); y <= p.y + r + 1.5; y++) for (let x = Math.floor(p.x - r - 1.5); x <= p.x + r + 1.5; x++) { if (x < 0 || y < 0 || x >= W || y >= H) continue;
       const d = Math.hypot(x + .5 - p.x, y + .5 - p.y), i = y * W + x; if (d <= r) roof[i] = 2; else if (d <= r + 1.2 && !roof[i]) roof[i] = 1; } }
   const snowy = i => { const f = HW_GROUND.get(map[i]); return !!f && !HW_LANE(map[i]) && !VOID[i] && roof[i] !== 2; };
-  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
-    const i = y * W + x, m = M[i]; if (!m || roof[i] === 2 || VOID[i]) continue; const t = map[i], f = HW_GROUND.get(t); if (!f) continue;
+  for (const [bx0, by0, bx1, by1] of boxes) for (let y = Math.max(1, by0); y < Math.min(H - 1, by1); y++) { if (y % 64 === 63) yield; for (let x = Math.max(1, bx0); x < Math.min(W - 1, bx1); x++) {
+    const i = y * W + x, m = M[i]; C[i] = -1; if (!m || roof[i] === 2 || VOID[i]) continue; const t = map[i], f = HW_GROUND.get(t); if (!f) continue;
     const a = m / 255 * f * (.92 + .12 * hs(x, y)) + (vn(x, y) - .5) * .36;
     let c = a > .78 ? 3 : a > .55 ? 2 : a > .33 ? 1 : a > .12 ? 0 : -1; if (c < 0) continue;
     const n4 = [i - 1, i + 1, i - W, i + W];
@@ -123,8 +136,7 @@ function hwCover(M) {
     if (n4.some(j => HW_LANE(map[j]) && HW_GROUND.has(map[j]))) c = Math.min(c, 2);   // beside a lane: a ragged rim, not the tile's diamond
     if (roof[i] === 1) c = Math.min(c, 2);   // under the eaves of a gazebo or awning: a ragged rim
     C[i] = c;
-  }
-  return C;
+  } }
 }
 /* Ludo snow tiles (hw_snow_<deep|trod>_q<i><j>_c<k>): k = how much of the tile the snow covers (hwCover); the texture runs on
    across 4 x 4 tiles and the patches across 8 x 8 (q), lanes take the trodden snow. hit (the ground cache, src/game.js gcPaint):

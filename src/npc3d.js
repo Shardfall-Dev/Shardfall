@@ -158,20 +158,28 @@ function n3Figure(e) {
 /* finished figures, one strip per figure × clip × direction holding every frame of the clip (composed in one go while the piece
    tints are fresh), least recently used first out, bounded in pixels (less on touch devices); at most PER_FRAME new strips a frame.
    A crowd then costs one drawImage per person, as the whole-outfit sheets did. */
-const N3F = { cv: null, sc: null, jobs: new Map(), strips: new Map(), px: 0, MAXPX: (() => { try { return matchMedia('(pointer:coarse)').matches ? 2.5e6 : 6e6; } catch (_) { return 4e6; } })(), frame: -1, built: 0, PER_FRAME: 2, PATIENCE: 300, waits: 0, waitF: -1 };
+const N3F = { cv: null, sc: null, jobs: new Map(), strips: new Map(), px: 0, MAXPX: (() => { try { return matchMedia('(pointer:coarse)').matches ? 2.5e6 : 6e6; } catch (_) { return 4e6; } })(), frame: -1, built: 0, spent: 0, PER_FRAME: 2, FRAME_MS: 30, wip: null, PATIENCE: 300, waits: 0, waitF: -1 };
 function n3FigureFrame(e, F, clip, fr, dir) {
   const C = HERO3D.cell[0] + 2, k = F.key + '#' + (e.downed ? 'd' : '') + clip + '#' + dir; let s = N3F.strips.get(k);
   if (s) { N3F.strips.delete(k); N3F.strips.set(k, s); }
   else {
-    if (N3F.frame !== NPM.frame) { N3F.frame = NPM.frame; N3F.built = 0; }
-    if (N3F.built >= N3F.PER_FRAME) { N3F.waits++; N3F.waitF = NPM.frame; return e._figCell && e._figKey === F.key ? e._figCell : null; }   // over this frame's budget: the last frame drawn, else (a first sight) the whole-outfit sheet for a moment
+    if (N3F.frame !== NPM.frame) { N3F.frame = NPM.frame; N3F.built = N3F.spent = 0; }
+    let w = N3F.wip; if (w && w.seen < NPM.frame - 2) w = N3F.wip = null;   // the one who wanted it is gone or does something else now
+    if (N3F.built >= N3F.PER_FRAME || N3F.spent > N3F.FRAME_MS || w && w.k !== k) { N3F.waits++; N3F.waitF = NPM.frame; return e._figCell && e._figKey === F.key ? e._figCell : null; }   // over this frame's budget: the last frame drawn, else (a first sight) the whole-outfit sheet for a moment
     H3.rec = N3F.jobs.get(F.key) || new Set(); N3F.jobs.set(F.key, H3.rec); if (N3F.jobs.size > 400) N3F.jobs.delete(N3F.jobs.keys().next().value);   // which sheets this figure is made of (n3Near)
-    FIG.late = 0; h3Ahead(e.downed ? { look: F.look, equip: Object.assign({}, F.equip, { weapon: null }) } : F, clip, true); if (!FIG.late) e._figAsk = 0; else if (performance.now() - (e._figAsk || (e._figAsk = performance.now())) < N3F.PATIENCE) { H3.rec = null; N3F.waits++; N3F.waitF = NPM.frame; return e._figCell && e._figKey === F.key ? e._figCell : null; }   // a sheet is being unpacked in the background: the last frame drawn for that moment. Not there in time: opened on the spot, as always
-    N3F.built++; const n = figFrames(clip), t = N3F.sc || (N3F.sc = document.createElement('canvas')), ext = FIG.ext = [Infinity, Infinity, -Infinity, -Infinity]; let miss = 0; if (t.width < C * n) { t.width = C * n; t.height = C; } const tg = t.getContext('2d'); tg.clearRect(0, 0, t.width, C);
-    for (let f = 0; f < n; f++) { const cell = n3FigureCell(F, clip, f, dir, e.downed); miss += H3.miss;if (!cell) { H3.rec = FIG.ext = null; return null; } tg.drawImage(cell, f * C, 0); }
+    if (!w) { FIG.late = 0; h3Ahead(e.downed ? { look: F.look, equip: Object.assign({}, F.equip, { weapon: null }) } : F, clip, true); if (!FIG.late) e._figAsk = 0; else if (performance.now() - (e._figAsk || (e._figAsk = performance.now())) < N3F.PATIENCE) { H3.rec = null; N3F.waits++; N3F.waitF = NPM.frame; return e._figCell && e._figKey === F.key ? e._figCell : null; }   // a sheet is being unpacked in the background: the last frame drawn for that moment. Not there in time: opened on the spot, as always
+    }
+    const t0 = performance.now(), n = figFrames(clip), t = N3F.sc || (N3F.sc = document.createElement('canvas')); if (t.width < C * n) { t.width = C * n; t.height = C; w = null; } const tg = t.getContext('2d');
+    if (!w) { w = N3F.wip = { k, f: 0, miss: 0, seen: 0, ext: [Infinity, Infinity, -Infinity, -Infinity] }; tg.clearRect(0, 0, t.width, C); }
+    /* one strip at a time, a few of its frames in one drawn frame: a figure first seen in a new clip took a slow phone a third of a second */
+    w.seen = NPM.frame; const ext = FIG.ext = w.ext;
+    do { const cell = n3FigureCell(F, clip, w.f, dir, e.downed); w.miss += H3.miss; if (!cell) { H3.rec = FIG.ext = N3F.wip = null; return null; } tg.drawImage(cell, w.f * C, 0); w.f++; } while (w.f < n && N3F.spent + performance.now() - t0 < N3F.FRAME_MS);
+    if (w.f < n) { N3F.spent += performance.now() - t0; H3.rec = FIG.ext = null; N3F.waits++; N3F.waitF = NPM.frame; return e._figCell && e._figKey === F.key ? e._figCell : null; }
+    const miss = w.miss; N3F.built++; N3F.wip = null;
     H3.rec = FIG.ext = null; const x0 = Math.max(0, Math.floor(ext[0])), y0 = Math.max(0, Math.floor(ext[1])), cw = Math.max(1, Math.min(C, Math.ceil(ext[2])) - x0) || 1, ch = Math.max(1, Math.min(C, Math.ceil(ext[3])) - y0) || 1;   // only the part anything was drawn on is kept
     s = document.createElement('canvas'); s.width = cw * n; s.height = ch; s.cut = { c: s, oy: 0, cx: x0, cy: y0, cw, ch }; const g = s.getContext('2d'); for (let f = 0; f < n; f++) g.drawImage(t, f * C + x0, y0, cw, ch, f * cw, 0, cw, ch);
     if (!miss) { N3F.strips.set(k, s); N3F.px += s.width * s.height; while (N3F.px > N3F.MAXPX && N3F.strips.size > 1) { const [k0, s0] = N3F.strips.entries().next().value; N3F.strips.delete(k0); N3F.px -= s0.width * s0.height; } }   // a sheet still loading: drawn now, composed again later
+    N3F.spent += performance.now() - t0;
   }
   e._figKey = F.key; return e._figCell = [s, Math.min(fr, figFrames(clip) - 1)];   // [strip, frame]: also what is shown while over budget
 }

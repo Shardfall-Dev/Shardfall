@@ -251,11 +251,11 @@ const ECO_BIOME = {   // g.wild: a cell with no town ground in it; g.edge: a cel
   mountain: { cap: 4, mix: g => g.wild ? [['bear', 1, 1], g.h % 2 ? ['dire_wolf', 2, 2] : ['hare', 2, 1]] : g.edge ? [['hare', 2, 1], ['hound', 2, 2]] : [['hare', 2, 1]] } };
 const ECO_EDGE_GAP = 28;   // hostile spawn points in a town-edge cell stand at least this far from protected ground
 const ecoFarFromProt = (x, y, d) => { for (const r of [d, d * .5]) for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283; if (protAt(x + Math.cos(a) * r, y + Math.sin(a) * r)) return false; } return !protAt(x, y); };
-function ecoGenerate() {
+function* ecoGenerate() {   // in steps (genWorldSteps, src/game.js)
   ecoSpecies(); ECOS.regions.clear(); ECOS.camps.clear();
   const rng = SIM.stream(1999, 'population'), C = ECO_CELL, nx = Math.ceil(W / C), ny = Math.ceil(H / C);
   for (let cy = 0; cy < ny; cy++) for (let cx = 0; cx < nx; cx++) {
-    const x0 = cx * C, y0 = cy * C; let land = 0, tree = 0, grass = 0, swamp = 0, rock = 0, prot = 0, site = 0, tot = 0; const spots = { forest: [], plains: [], swamp: [], mountain: [] };
+    if (cx % 4 === 3) yield; const x0 = cx * C, y0 = cy * C; let land = 0, tree = 0, grass = 0, swamp = 0, rock = 0, prot = 0, site = 0, tot = 0; const spots = { forest: [], plains: [], swamp: [], mountain: [] };
     for (let y = y0 + 1; y < Math.min(H, y0 + C); y += 3) for (let x = x0 + 1; x < Math.min(W, x0 + C); x += 3) {
       tot++; if (levelAt(x, y) || VOID[y * W + x]) continue; const t = tAt(x, y); if (t === T.WA || (AB.mask && AB.mask[y * W + x])) continue; land++;
       if (protAt(x, y)) { prot++; continue; } const z = zoneAt(x, y); if (z && (z.startsWith('site_') || z === 'camp' || z === 'causeway')) { site++; continue; }
@@ -293,10 +293,10 @@ function ecoGenerate() {
     const cx = Math.floor(p.x / C), cy = Math.floor(p.y / C); p.region = 'wild:' + cx + ',' + cy;
     if (!ECOS.regions.has(p.region)) ECOS.regions.set(p.region, { id: p.region, kind: 'wilderness', name: 'wilds ' + cx + ',' + cy, x: cx * C + C / 2, y: cy * C + C / 2 });
   }
-  b2Populate();   // Bestiary 2.0 batch 1: camp, dungeon and wild spawns from their own random stream
-  abEcoGenerate();   // v0.72: the Crownlands' wildlife, after everything else, on its own stream (no older spawn moves)
+  yield; b2Populate();   // Bestiary 2.0 batch 1: camp, dungeon and wild spawns from their own random stream
+  yield; abEcoGenerate();   // v0.72: the Crownlands' wildlife, after everything else, on its own stream (no older spawn moves)
   cemPopulate();   // v0.92: the town cemeteries' undead (src/cemeteries.js), appended last so older spawner keys keep their places
-  wildsGenerate();   // v0.94: the living wilds, more life and danger in every wild cell, after everything else, on its own stream (src/wilds.js)
+  yield; yield* wildsGenerate();   // v0.94: the living wilds, more life and danger in every wild cell, after everything else, on its own stream (src/wilds.js)
 }
 const ecoRegionCounts = () => { const o = {}; for (const r of ECOS.regions.values()) o[r.id] = { kind: r.kind, n: 0, cap: 0 }; for (const s of SPAWNS) { const r = o[s.region]; if (r) { r.n += s.n; r.cap += Math.max(s.max, s.nightMax || 0); } } return o; };
 const ecoNight = () => ECOS.period === 'night' || ECOS.period === 'deepnight' || ECOS.period === 'sunset';

@@ -6,6 +6,13 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 
 
 
+## vNEXT — No more long freezes when you enter the world
+
+- The world is now built in small slices while you look at your characters, make a new one or wait at the title with a saved one, and the snow and the ground are drawn piece by piece behind the loading cover (`worldAhead`, `GCACHE` in `src/game.js`, `hwMaskSteps` in `src/hearthwake.js`). The world itself is the same, tile for tile.
+- Route searches, the travelling bards' roads and the first look at a person's clothes have a time limit per drawn frame.
+- Processor slowed 4 times, on an emulated phone: online, the longest pause in the character list went from 2.1 to 0.2 seconds and after Play from 1.0 to 0.3, and the loading cover lifts sooner; offline, starting went from a 12 second freeze to at most 1 second. Not measured on a real phone.
+- Numbers and method: `docs/qa/ENTRY_PAUSES.md`.
+
 ## vNEXT — The first minutes in town take less memory
 
 - Every piece of clothing, armour, hair and weapon is a sheet of pictures that is about 90 % empty. Each is now cut to its painted part when it is first needed, unpacked in the background where it can be, and closed again when nothing has used it for a while (`src/figcuts.js`; the painted parts are measured by `tools/art-pipeline/hero3d_boxes.py`). Same look.
