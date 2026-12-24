@@ -62,6 +62,7 @@ UNRUN_OK = {  # files run by hand on purpose (keep this list short and say why)
     'tests/e2e/line_flow.ts': 'helper server for looking at the waiting line by hand; tests/server/waiting-line.test.ts is the check',
     'tests/mynoc-smoke/playtest.py': 'prints a playtest report and asserts nothing',
     'tests/perf/phone.py': 'phone speed measurement, not a pass or fail check',
+    'tests/e2e/realm.py': 'no test of its own: the module that house_flow.py and war_flow.py import, and CI runs both',
 }
 
 
