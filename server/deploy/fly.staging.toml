@@ -21,6 +21,7 @@ kill_timeout = "30s"            # the server saves everyone, then the world; it 
   HOST = "0.0.0.0"
   PORT = "8787"
   TRUST_PROXY = "1"             # Fly's proxy: its appended X-Forwarded-For entry is the player's address. With CF_ORIGIN_SECRET set (Cloudflare in front) the server takes the address Cloudflare states instead (ops/player-address.ts)
+  WARBAND = "on"                # the warband event (docs/design/WARBAND.md): owner, 2026-12-24, "Test server first"; not in fly.production.toml until he says so
   # everything else (PUBLIC_URL, DATABASE_URL, keys …) is a secret: server/deploy/secrets.example.env
 
 [http_service]

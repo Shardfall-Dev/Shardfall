@@ -357,7 +357,9 @@ function canStand(e, x, y) { const r = .26; if (SHIPV && SHIPV.list.length) { co
 function moveBy(e, dx, dy) { let moved = 0; if (canStand(e, e.x + dx, e.y)) { e.x += dx; moved += Math.abs(dx); } if (canStand(e, e.x, e.y + dy)) { e.y += dy; moved += Math.abs(dy); } return moved; }
 /* a long move in short pieces (v0.97): an actor stepped with a long dt (tier B, the creature pace) slides round a fence or wall
    instead of jumping across it; a normal 50 ms step is one piece, exactly moveBy */
-function moveSplit(e, dx, dy) { const l = Math.hypot(dx, dy); if (l <= .3) return moveBy(e, dx, dy); const n = Math.ceil(l / .3); let mv = 0; for (let k = 0; k < n; k++) mv += moveBy(e, dx / n, dy / n); return mv; }
+function moveSplit(e, dx, dy, by = moveBy) { const l = Math.hypot(dx, dy); if (l <= .3) return by(e, dx, dy); const n = Math.ceil(l / .3); let mv = 0; for (let k = 0; k < n; k++) mv += by(e, dx / n, dy / n); return mv; }
+/* whoever walks after you (a pet, an escorted traveller) takes a doorway the way you do (shared/movement.js walk; issue #732) */
+function walkBy(e, dx, dy) { return SF_MOVEMENT.walk((x, y) => canStand(e, x, y), e, dx, dy); }
 /* Interact found nothing: say who is only a step or two out of reach, so a newcomer knows to walk up to them */
 function nothingHere() {
   const n = ents.filter(e => !e.gone && !e.far && e.kind === 'npc' && e.name && dist(e, P) <= 6).sort((a, b) => (b === P.sel) - (a === P.sel) || dist(a, P) - dist(b, P))[0];
@@ -366,7 +368,7 @@ function nothingHere() {
 /* one step straight on, or to the side when blocked; never to and fro on the spot (SF_MOVEMENT.SIDE). Returns the ground covered, the
    sidestep's too, so a body sliding along a wall is drawn walking */
 function sideStep(e, dx, dy, s, tx, ty) {
-  const J = e._side || (e._side = {}), x0 = e.x, y0 = e.y, ok = SF_MOVEMENT.sideOk(J, x0, y0, tx, ty); let mv = moveSplit(e, dx, dy); const side = ok && mv < s * .3;
+  const J = e._side || (e._side = {}), x0 = e.x, y0 = e.y, ok = SF_MOVEMENT.sideOk(J, x0, y0, tx, ty); let mv = moveSplit(e, dx, dy, e.kind === 'pet' ? walkBy : moveBy); const side = ok && mv < s * .3;
   if (!ok) { if (!SF_MOVEMENT.sideStay(J, s, x0, y0, e.x, e.y)) return mv; e.x = x0; e.y = y0; return 0; }   // held: no way on, so it stands
   if (side) mv += moveSplit(e, -dy, dx);
   if (side || J.t !== undefined) SF_MOVEMENT.sideNote(J, GT, side, x0, y0, e.x, e.y, tx, ty); return mv;
@@ -2108,9 +2110,11 @@ function envTall(g, t, x, y) {
   return false;
 }
 function insideQuayBox(x, y) { const q = ZONES.quay; return x >= q.x0 - 1 && x <= q.x1 + 1 && y >= q.y0 - 1 && y <= q.y1 + 1; }
+const PIECE_IN = { f: -1, x: 0, y: 0, b: null };   // the building the player stands in, looked up once a frame, not once for every wall in view
 function drawPiece(g, p) {
   if (p.draw) return p.draw(g, p);
-  const ST = VIEW, inB = P && (ST ? ST.host : insideBuild(P.x, P.y)), G = p.grp && (p.grp.main || p.grp);   // an L wing fades with its main block; upstairs you are in the storey's host
+  if (P && (PIECE_IN.f !== NPM.frame || PIECE_IN.x !== P.x || PIECE_IN.y !== P.y)) { PIECE_IN.f = NPM.frame; PIECE_IN.x = P.x; PIECE_IN.y = P.y; PIECE_IN.b = insideBuild(P.x, P.y); }
+  const ST = VIEW, inB = P && (ST ? ST.host : PIECE_IN.b), G = p.grp && (p.grp.main || p.grp);   // an L wing fades with its main block; upstairs you are in the storey's host
   if (G && G.storey && storeyHides(p, G, inB, ST)) return;   // two storeys (src/storeys.js): the floor you are not on stays hidden
   if (p.roof) { const inside = inB === G, lift = G.storey ? STOREY_H : 0; if (inside && lift) return; for (const [id, x, y] of p.grp.roof) envDraw(g, id, x, y, lift, inside ? .12 : roofTileHides(p.grp, x, y, lift) ? .3 : 1); return; }
   const al = p.part ? (wallHides(p) ? .3 : 1) : p.near && inB === G && (!ST || p.up) ? .35 : p.grp && inB !== G && wallHides(p) ? .3 : 1;
@@ -3045,7 +3049,7 @@ function npTrack(g, a) {
 let CAM = { x: 0, y: 0, f: 1 };
 function resize() {
   DPR = Math.min(3, window.devicePixelRatio || 1); VW = innerWidth; VH = innerHeight; const pw = Math.round(VW * DPR), ph = Math.round(VH * DPR);
-  DP = SIM.backBuffer(VW, VH, DPR, ZOOM, { budget: BB_BUDGET, phone: Math.min(VW, VH) < 600 }); LB.width = Math.ceil(pw / DP); LB.height = Math.ceil(ph / DP);
+  DP = SIM.backBuffer(VW, VH, DPR, ZOOM, { budget: BB_BUDGET, phone: Math.min(VW, VH) < 600 }); DP = detlDivisor(DP, pw, ph); LB.width = Math.ceil(pw / DP); LB.height = Math.ceil(ph / DP);
   CVK = detlScale(DPR, DP); cv.width = Math.round(pw * CVK); cv.height = Math.round(ph * CVK);   // CVK: a slow phone's coarser screen canvas (src/detail.js); the back buffer, and so the view, never changes
   lc.width = Math.ceil(LB.width / LIGHT_Q); lc.height = Math.ceil(LB.height / LIGHT_Q);
   document.body.classList.toggle('portrait', VH > VW);
@@ -3275,15 +3279,50 @@ function h3Clip(k, f) {
 }
 /* a looping clip by the clock at its own frame rate, offset per actor (idles breathe out of step) */
 function h3Loop(c, e) { const C = HERO3D.clips[c] || { n: 1, fps: 4 }; return Math.floor(GT * (C.fps || 4) + gaitSeed(e) * C.n) % C.n; }
+/* work at a node or the anvil (tools/art-pipeline/build_work_moves.py): the clip, and the tool that takes the weapon's place while
+   the shield is put away. The blow lands as src/worldfx.js throws the chips: gathering strikes fall every .35 of the task (frame 6 of
+   the loop), hammer blows at the anvil on the beats it records in the task (frame 5 of today's swing, where that swing hits) */
+const H3_WORKC = ['Mine', 'Chop', 'Fish'];   // fetched when somebody works, never beforehand, and let go like any other sheet afterwards (docs/qa/PHONE_MEMORY_PASS.md)
+const H3_WORK = { mine: ['Mine', 'weapon_pickaxe', 5], chop: ['Chop', 'weapon_hatchet', 5], fish: ['Fish', 'weapon_rod', 0], anvil: ['Bash1h', 'weapon_war_hammer', 4] };
+function h3WorkAt(kind, t0, t1, beat, next) {
+  const w = H3_WORK[kind]; if (!w || GT < t0 || GT > t1) return null;
+  const [clip, tool, hit] = w; if (kind === 'fish') return [clip, Math.min(7, Math.floor((GT - t0) * 6)), tool];   // one cast, then the line is held
+  let ph;
+  if (kind === 'anvil') {
+    if (beat !== undefined && beat >= t0 && next > beat) ph = (GT - beat) / (next - beat);
+    else { const m = ((GT - t0 - .3) % 1.155 + 1.155) % 1.155; ph = m < .605 ? m / .605 : (m - .605) / .55; }   // worldfx's beats: from .3 s in, .605 s and .55 s in turn
+  } else ph = (GT - t0) / Math.max(.1, (t1 - t0) * .35);
+  return [clip, (Math.floor(Math.max(0, ph) * 8) + hit) % 8, tool];
+}
+function h3TaskKind(t) {
+  if (!t) return null;
+  if (t.kind === 'gather' && t.node) return { mining: 'mine', lumberjacking: 'chop', fishing: 'fish' }[t.node.skill] || null;
+  if (t.kind === 'craft' || t.kind === 'repair') { const r = SF.RECIPE && SF.RECIPE[t.r]; return r && r.station === 'anvil' ? 'anvil' : null; }
+  return null;
+}
+/* every layer of the figure has its sheet of a work clip: until then (and for a look without one) the figure stands as before */
+function h3WorkReady(body, clip, tool) {
+  const q = P.equip || {}, wh = h3Whole(), pcs = !wh && h3Pieces(), L = P.look || {};
+  const jobs = [...(wh ? [wh.job] : pcs || ['outfit_' + h3Outfit()]), tool, n3HelmJob(q.head && q.head.id), n3NeckJob(q.neck && q.neck.id), n3BeltJob(q.belt && q.belt.id), q.cloak ? capeJob(q.cloak.id) : null,
+    wh && HERO3D.pieces ? 'piece_' + HERO3D.pieces.head_from + '_' + HERO3D.pieces.head_slot : null];
+  for (const [pre, st] of [['hair_', L.hairStyle], ['beard_', L.facialHairStyle]]) if (st && (HERO3D.have[body] || {})[pre + st]) jobs.push(pre + st);
+  return jobs.filter(Boolean).map(j => {
+    const s = h3Sheet(body, j, clip); if (!s || P.tool || s.rows || s.bg < 0) return !!s; figSoon(s, true); return !!s.rows; }).every(Boolean);   // your own: unpacked in the background too (other people's figures: h3Ahead)
+}
 const H3_CORE = ['Idle', 'Walk', 'Run', 'WarIdle', 'WarWalk', 'WarRun', 'Hit', 'Death'];
 function drawPlayer3D(g, e, x, y, still) {
   if (H3.off || typeof HERO3D === 'undefined') return false;
-  const body = h3Body(), [k, f] = P.ghost ? [e.speed > .3 ? 'Walk' : 'Idle', 0] : playerClip(), [clip, fr] = e.clipAt ? e.clipAt : still ? ['Idle', 0] : h3Clip(k, f);   // e.clipAt = [clip, frame]: the graphics sweep (tests/gm-smoke/clips.py) draws any clip frame
-  const job = 'outfit_' + h3Outfit(), wj = P.ghost ? null : h3Weapon(), pcs = P.ghost ? null : h3Pieces(), whj = P.ghost ? null : h3Whole(), pk = body + job + wj + pcs + (whj ? whj.job : '');
+  const body = h3Body(), [k, f] = P.ghost ? [e.speed > .3 ? 'Walk' : 'Idle', 0] : playerClip();
+  let [clip, fr] = e.clipAt ? e.clipAt : still ? ['Idle', 0] : h3Clip(k, f), tool = P.tool || null;   // e.clipAt = [clip, frame]: the graphics sweep (tests/gm-smoke/clips.py) draws any clip frame; P.tool: a figure at work (drawFigure3D)
+  if (!e.clipAt && !still && !P.ghost && !(P.speed > .3) && !P.once && !P.prep && !P.held && clip !== 'Hit') {
+    const t = P.task, w = t && h3WorkAt(h3TaskKind(t), t.t0, t.t1, t.beat, t.beatNext); if (w) [clip, fr, tool] = w;
+  }
+  if (tool && !h3WorkReady(body, clip, tool)) { clip = 'Idle'; fr = 0; tool = null; }
+  const job = 'outfit_' + h3Outfit(), w0 = P.ghost ? null : h3Weapon(), wj = P.ghost ? null : tool || w0, pcs = P.ghost ? null : h3Pieces(), whj = P.ghost ? null : h3Whole(), pk = body + job + w0 + pcs + (whj ? whj.job : '');
   const q0 = P.equip || {}, pk2 = pk + (q0.head ? q0.head.id : '') + (q0.shield ? q0.shield.id : '') + (q0.neck ? q0.neck.id : '') + (q0.belt ? q0.belt.id : '') + (q0.cloak ? q0.cloak.id : '') + (still ? clip : '');
-  if (H3.pre !== pk2 && !(SF_ART.remote && e.clipAt)) { H3.pre = pk2; const js = [job, wj, whj && whj.job, P.ghost ? null : n3HelmJob(q0.head && q0.head.id), P.ghost ? null : n3ShieldJob(q0.shield && q0.shield.id), P.ghost ? null : n3NeckJob(q0.neck && q0.neck.id), P.ghost ? null : n3BeltJob(q0.belt && q0.belt.id), P.ghost ? null : capeJob(q0.cloak && q0.cloak.id)].concat(pcs || []), atk = HERO3D.families[(SF.WEAPONS[q0.weapon && q0.weapon.id] || {}).fam] || 'Bash1h';   // still: another person's picture (n3FigureFrame): the clips people use, not the bow and spell clips of everyone in sight
+  if (H3.pre !== pk2 && !(SF_ART.remote && e.clipAt)) { H3.pre = pk2; const js = [job, w0, whj && whj.job, P.ghost ? null : n3HelmJob(q0.head && q0.head.id), P.ghost ? null : n3ShieldJob(q0.shield && q0.shield.id), P.ghost ? null : n3NeckJob(q0.neck && q0.neck.id), P.ghost ? null : n3BeltJob(q0.belt && q0.belt.id), P.ghost ? null : capeJob(q0.cloak && q0.cloak.id)].concat(pcs || []), atk = HERO3D.families[(SF.WEAPONS[q0.weapon && q0.weapon.id] || {}).fam] || 'Bash1h';   // still: another person's picture (n3FigureFrame): the clips people use, not the bow and spell clips of everyone in sight
     if (!still && e === P) H3.mine = [body, js];
-    const all = () => { for (const j of js) for (const c of (j && HERO3D.have[body][j]) || []) if (!still || H3_CORE.includes(c) || c === atk || c === clip) { h3Sheet(body, j, c); if (!still && e === P && (H3_CORE.includes(c) || c === atk) && c !== 'Death') figSoon(H3.img[body + '/' + j + '/' + c], false, true); } }; if (SF_ART.st.quiet) all(); else SF_ART.whenQuiet(all); }   // load every clip of this look at once: no Scout flicker on the first swing. Packed page: only for your own figure in the world, once the town's pictures are in; a character on the list asks for the one clip it stands in
+    const all = () => { for (const j of js) for (const c of (j && HERO3D.have[body][j]) || []) if (still ? H3_CORE.includes(c) || c === atk || c === clip : !H3_WORKC.includes(c)) { h3Sheet(body, j, c); if (!still && e === P && (H3_CORE.includes(c) || c === atk) && c !== 'Death') figSoon(H3.img[body + '/' + j + '/' + c], false, true); } }; if (SF_ART.st.quiet) all(); else SF_ART.whenQuiet(all); }   // load every clip of this look at once: no Scout flicker on the first swing. Packed page: only for your own figure in the world, once the town's pictures are in; a character on the list asks for the one clip it stands in
   const hs = h3HitShift(body, clip, e.sect, fr); if (hs) { x += hs[0]; y += hs[1]; }   // a flinch stays on its shadow
   if (!still && e === P && !H3.shown && !P.ghost) { FIG.late = 0; h3Ahead(P, clip, true); if (FIG.late) return false; H3.shown = true; }   // the very first look at yourself: a moment later, but unpacked in the background like everyone else
   const B = h3Box(clip), X = Math.round(x - B.x), Y = Math.round(y - B.y); g.imageSmoothingEnabled = false;
@@ -3308,7 +3347,7 @@ function drawPlayer3D(g, e, x, y, still) {
     if (hairJ && hairMode !== 2 && !hairOv) { const him = h3Sheet(body, hairJ, clip); if (him) { const hs = LK ? h3HeadStrip(body, clip, him, e.sect || 0, LK, hairMode === 1) : null, fs = !hs && hairMode === 1 ? h3FaceStrip(body + '/' + hairJ + '/' + clip, clip, him, e.sect || 0) : null, t = hs || fs; figBlit(g, t || him, clip, fr, e.sect || 0, X, Y); } } }
   else if (ps && ps.every(Boolean)) { const c = h3Stack(ps, clip, fr, e.sect || 0), b = c.ext; g.drawImage(c, X - 1, Y - 1); if (FIG.ext) figSeen(X + b[0] - 2, Y + b[1] - 2, X + b[2], Y + b[3]); }   // every piece of this clip loaded: the stacked figure
   else { const im = h3Sheet(body, job, clip); if (!im) return false; const st = P.ghost ? h3LookCache('ghost/' + im.k + '/' + (e.sect || 0), () => { const d = figPx(im, clip, e.sect || 0); h3Shade(d.data); return figCut(d, im, clip, e.sect || 0); }) : tn && /^outfit_(common|work)$/.test(job) ? n3Strip({ key: 'pl' + body + job + tn.s + tn.t, body, shirt: tn.s, trous: tn.t, force: true }, clip, e.sect || 0, im) : null; figBlit(g, st || im, clip, fr, e.sect || 0, X, Y); }   // else the whole outfit (ghosts, sets not split yet)
-  const q = P.equip || {}, hj = P.ghost ? null : n3HelmJob(q.head && q.head.id), nj = P.ghost ? null : n3NeckJob(q.neck && q.neck.id), bj = P.ghost ? null : n3BeltJob(q.belt && q.belt.id), sj = P.ghost || (q.weapon && EQ.twoHanded(q.weapon)) ? null : n3ShieldJob(q.shield && q.shield.id);
+  const q = P.equip || {}, hj = P.ghost ? null : n3HelmJob(q.head && q.head.id), nj = P.ghost ? null : n3NeckJob(q.neck && q.neck.id), bj = P.ghost ? null : n3BeltJob(q.belt && q.belt.id), sj = P.ghost || tool || (q.weapon && EQ.twoHanded(q.weapon)) ? null : n3ShieldJob(q.shield && q.shield.id);
   const over = (j, it) => matOver(g, body, j, clip, fr, e.sect || 0, it, X, Y, true);   // v0.88: shield, weapon, helmet overlays (src/npc3d.js), each in its material (src/mattint.js)
   if (!P.ghost && q.cloak) capeOver(g, body, capeJob(q.cloak.id), clip, fr, e.sect || 0, q.cloak, P.look, X, Y, !!(still || e.clipAt));   // the back cape: over the figure, under the neck, belt, hair, shield, weapon and helmet
   over(nj, q.neck); over(bj, q.belt); h3Hair(g, body, clip, fr, e.sect || 0, beardOv, L0.facialHairColor, X, Y); h3Hair(g, body, clip, fr, e.sect || 0, hairOv, L0.hairColor, X, Y); over(sj, q.shield); over(wj, q.weapon); over(hj, q.head);   // neck and belt first: the helmet, weapon and shield sit over them
@@ -3321,7 +3360,7 @@ function h3Ahead(ch, clip, now) {
   try {
     const q = P.equip || {}, L = P.look || {}, body = h3Body(), wh = h3Whole(), pcs = h3Pieces(), hm = h3HairMode(q.head), head = HERO3D.pieces ? 'piece_' + HERO3D.pieces.head_from + '_' + HERO3D.pieces.head_slot : null;
     const own = wh ? [wh.job, hm === 2 ? null : head] : pcs || ['outfit_' + h3Outfit()], hair = !hm && L.hairStyle && 'hair_' + L.hairStyle, beard = hm !== 2 && L.facialHairStyle && 'beard_' + L.facialHairStyle;
-    for (const j of own.concat(hair, beard, h3Weapon(), n3HelmJob(q.head && q.head.id), q.weapon && EQ.twoHanded(q.weapon) ? null : n3ShieldJob(q.shield && q.shield.id), n3NeckJob(q.neck && q.neck.id), n3BeltJob(q.belt && q.belt.id), capeJob(q.cloak && q.cloak.id))) {
+    for (const j of own.concat(hair, beard, P.tool || h3Weapon(), n3HelmJob(q.head && q.head.id), P.tool || q.weapon && EQ.twoHanded(q.weapon) ? null : n3ShieldJob(q.shield && q.shield.id), n3NeckJob(q.neck && q.neck.id), n3BeltJob(q.belt && q.belt.id), capeJob(q.cloak && q.cloak.id))) {
       if (!j) continue; const s = h3Sheet(body, j, clip) || H3.img[body + '/' + j + '/' + clip]; if (s && !s.rows && s.bg >= 0) { if (s.ready) FIG.late++; figSoon(s, now); } }
   } finally { P = P0; }
 }
@@ -3791,7 +3830,7 @@ function artNear() {
    whole outfits' standing and walking sheets always stay: a person is drawn from them while the pieces load. */
 const H3FAR = { max: (() => { try { return matchMedia('(pointer:coarse)').matches ? 600 : 1400; } catch (_) { return 700; } })(), idle: 90000, gone: 0 };
 function h3Far() {
-  if (H3.mine) for (const j of H3.mine[1]) for (const c of (j && HERO3D.have[H3.mine[0]][j]) || []) H3.use[H3.mine[0] + '/' + j + '/' + c] = bsNow;   // your own: never
+  if (H3.mine) for (const j of H3.mine[1]) for (const c of (j && HERO3D.have[H3.mine[0]][j]) || []) if (!H3_WORKC.includes(c)) H3.use[H3.mine[0] + '/' + j + '/' + c] = bsNow;   // your own: never
   figTidy(bsNow); const ks = Object.keys(H3.img); let over = ks.length - H3FAR.max; if (over <= 0) return;
   for (const [t, k] of ks.map(k => [H3.use[k] || 0, k]).sort((a, b) => a[0] - b[0])) { if (over <= 0 || bsNow - t < H3FAR.idle) break; if (/\/outfit_.*\/(Idle|Walk)$/.test(k)) continue; H3.img[k].close(); delete H3.img[k]; delete H3.use[k]; H3FAR.gone++; over--; }
 }
@@ -6127,7 +6166,8 @@ function frameErr(stage, e) {
   if (b.streak === 120 && !FRAME_ERR.shown && P) { FRAME_ERR.shown = true; try { log('The game keeps hitting an error (' + m + '). Your last save is safe; reloading the page usually clears it.', '#ff6a5a'); } catch (x) { } }
 }
 const frameOk = stage => { const b = FRAME_ERR.by[stage]; if (b) b.streak = 0; };
-function loop(t) { const dt = Math.min(.5, (t - last) / 1000); last = t;
+function loop(t) { if (detlSkip(t)) { requestAnimationFrame(loop); return; }   // a fast screen: not every refresh is drawn (src/detail.js)
+  const dt = Math.min(.5, (t - last) / 1000); last = t;
   NAV.until = performance.now() + NAV_FRAME_MS;
   try { if (!SIMPAUSE) { const r = STEPPER.advance(dt, s => { simStep(s); DEV.steps++; }); ALPHA = r.alpha; } frameOk('sim'); } catch (e) { frameErr('sim', e); }
   NAV.until = Infinity;

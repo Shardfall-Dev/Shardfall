@@ -159,7 +159,7 @@ function bdTick(dt) {
       const t = J.trail.length ? J.trail[0] : [P.x, P.y], dx = t[0] - e.x, dy = t[1] - e.y, l = Math.hypot(dx, dy);
       if (l < .3) { if (J.trail.length) { J.trail.shift(); continue; } break; }
       if (!J.trail.length && l <= 2) break;
-      const s = Math.min(step, l), m = moveBy(e, dx / l * s, dy / l * s); updateFacing(e, dx, dy); moved += m; step -= s; if (m < s * .3) { J.stuck++; break; }
+      const s = Math.min(step, l), m = walkBy(e, dx / l * s, dy / l * s); updateFacing(e, dx, dy); moved += m; step -= s; if (m < s * .3) { J.stuck++; break; }
     }
     if (moved > 0) J.stuck = 0;
     if (J.stuck >= 40) { const k = J.trail.find(p => Math.hypot(p[0] - e.x, p[1] - e.y) > .5) || [P.x, P.y]; e.x = k[0]; e.y = k[1]; J.stuck = 0; moved = 1; }

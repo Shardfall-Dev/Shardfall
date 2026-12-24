@@ -1425,14 +1425,14 @@
     "out": "scroll.01",
     "skill": "inscription",
     "posts": 3,
-    "shelfTarget": 17,
-    "unitsPerRealHourMax": 153,
-    "npcPrice": 14,
+    "shelfTarget": 22,
+    "unitsPerRealHourMax": 198,
+    "npcPrice": 11,
     "priceBand": [
-     11,
-     21
+     9,
+     17
     ],
-    "expectedCostGM": 11.22
+    "expectedCostGM": 9.18
    },
    {
     "out": "scroll.02",
@@ -1451,79 +1451,79 @@
     "out": "scroll.03",
     "skill": "inscription",
     "posts": 3,
-    "shelfTarget": 22,
-    "unitsPerRealHourMax": 198,
-    "npcPrice": 11,
+    "shelfTarget": 24,
+    "unitsPerRealHourMax": 216,
+    "npcPrice": 10,
     "priceBand": [
-     9,
-     17
+     8,
+     15
     ],
-    "expectedCostGM": 9.18
+    "expectedCostGM": 7.14
    },
    {
     "out": "scroll.04",
     "skill": "inscription",
     "posts": 3,
-    "shelfTarget": 16,
-    "unitsPerRealHourMax": 144,
-    "npcPrice": 15,
+    "shelfTarget": 18,
+    "unitsPerRealHourMax": 162,
+    "npcPrice": 13,
     "priceBand": [
-     12,
-     23
+     11,
+     20
     ],
-    "expectedCostGM": 12.24
+    "expectedCostGM": 10.2
    },
    {
     "out": "scroll.05",
     "skill": "inscription",
     "posts": 3,
-    "shelfTarget": 17,
-    "unitsPerRealHourMax": 153,
-    "npcPrice": 14,
+    "shelfTarget": 22,
+    "unitsPerRealHourMax": 198,
+    "npcPrice": 11,
     "priceBand": [
-     11,
-     21
+     9,
+     17
     ],
-    "expectedCostGM": 11.22
+    "expectedCostGM": 9.18
    },
    {
     "out": "scroll.06",
     "skill": "inscription",
     "posts": 3,
-    "shelfTarget": 22,
-    "unitsPerRealHourMax": 198,
-    "npcPrice": 11,
+    "shelfTarget": 24,
+    "unitsPerRealHourMax": 216,
+    "npcPrice": 10,
     "priceBand": [
-     9,
-     17
+     8,
+     15
     ],
-    "expectedCostGM": 9.18
+    "expectedCostGM": 7.14
    },
    {
     "out": "scroll.07",
     "skill": "inscription",
     "posts": 3,
-    "shelfTarget": 16,
-    "unitsPerRealHourMax": 144,
-    "npcPrice": 15,
+    "shelfTarget": 18,
+    "unitsPerRealHourMax": 162,
+    "npcPrice": 13,
     "priceBand": [
-     12,
-     23
+     11,
+     20
     ],
-    "expectedCostGM": 12.24
+    "expectedCostGM": 10.2
    },
    {
     "out": "scroll.08",
     "skill": "inscription",
     "posts": 3,
-    "shelfTarget": 22,
-    "unitsPerRealHourMax": 198,
-    "npcPrice": 11,
+    "shelfTarget": 24,
+    "unitsPerRealHourMax": 216,
+    "npcPrice": 10,
     "priceBand": [
-     9,
-     17
+     8,
+     15
     ],
-    "expectedCostGM": 9.18
+    "expectedCostGM": 7.14
    },
    {
     "out": "scroll.09",
@@ -1549,7 +1549,7 @@
      18,
      33
     ],
-    "expectedCostGM": 9.18
+    "expectedCostGM": 7.14
    },
    {
     "out": "scroll.11",
@@ -1575,7 +1575,7 @@
      18,
      33
     ],
-    "expectedCostGM": 9.18
+    "expectedCostGM": 5.1
    },
    {
     "out": "scroll.13",
@@ -1588,7 +1588,7 @@
      18,
      33
     ],
-    "expectedCostGM": 12.24
+    "expectedCostGM": 10.2
    },
    {
     "out": "scroll.14",
@@ -1627,7 +1627,7 @@
      18,
      33
     ],
-    "expectedCostGM": 9.18
+    "expectedCostGM": 7.14
    },
    {
     "out": "scroll.17",
@@ -1679,7 +1679,7 @@
      35,
      63
     ],
-    "expectedCostGM": 6.12
+    "expectedCostGM": 4.08
    },
    {
     "out": "scroll.21",
@@ -1770,7 +1770,7 @@
      59,
      105
     ],
-    "expectedCostGM": 12.24
+    "expectedCostGM": 10.2
    },
    {
     "out": "scroll.28",
@@ -1783,7 +1783,7 @@
      59,
      105
     ],
-    "expectedCostGM": 14.29
+    "expectedCostGM": 12.24
    },
    {
     "out": "scroll.29",
@@ -1796,7 +1796,7 @@
      59,
      105
     ],
-    "expectedCostGM": 15.31
+    "expectedCostGM": 13.27
    },
    {
     "out": "scroll.30",
@@ -1822,7 +1822,7 @@
      59,
      105
     ],
-    "expectedCostGM": 14.29
+    "expectedCostGM": 12.24
    },
    {
     "out": "scroll.32",
@@ -1848,7 +1848,7 @@
      90,
      159
     ],
-    "expectedCostGM": 14.29
+    "expectedCostGM": 12.24
    },
    {
     "out": "scroll.34",
@@ -1861,7 +1861,7 @@
      90,
      159
     ],
-    "expectedCostGM": 17.35
+    "expectedCostGM": 15.31
    },
    {
     "out": "scroll.35",
@@ -1874,7 +1874,7 @@
      90,
      159
     ],
-    "expectedCostGM": 14.29
+    "expectedCostGM": 12.24
    },
    {
     "out": "scroll.36",
@@ -1887,7 +1887,7 @@
      90,
      159
     ],
-    "expectedCostGM": 12.24
+    "expectedCostGM": 10.2
    },
    {
     "out": "scroll.37",
@@ -1900,7 +1900,7 @@
      90,
      159
     ],
-    "expectedCostGM": 17.35
+    "expectedCostGM": 15.31
    },
    {
     "out": "scroll.38",
@@ -1913,7 +1913,7 @@
      90,
      159
     ],
-    "expectedCostGM": 12.24
+    "expectedCostGM": 10.2
    },
    {
     "out": "scroll.39",
@@ -1926,7 +1926,7 @@
      90,
      159
     ],
-    "expectedCostGM": 14.29
+    "expectedCostGM": 10.2
    },
    {
     "out": "scroll.40",
@@ -1939,7 +1939,7 @@
      90,
      159
     ],
-    "expectedCostGM": 14.29
+    "expectedCostGM": 12.24
    },
    {
     "out": "rune_tome",

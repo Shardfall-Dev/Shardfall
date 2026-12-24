@@ -79,6 +79,13 @@ jobs:
           E2E_WEBKIT: '1'
         run: |
           python3 tests/e2e/network_flow.py
+      - name: A house and the banner war, played by several browsers, the server killed in the middle
+        env:
+          E2E_SHOTS: ${{ runner.temp }}/e2e-shots
+        run: |
+          python3 tests/e2e/house_flow.py
+          python3 tests/e2e/war_flow.py
+
       - name: The road and its people online (robberies, travellers)
         env:
           E2E_SHOTS: ${{ runner.temp }}/e2e-shots

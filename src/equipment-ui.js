@@ -500,7 +500,7 @@ renderPanel = function (top) {
   baseRender(top);
   if (PANEL === 'bag' && bagMeasure()) baseRender();                       // first open: measure, then draw the right window
   if (PANEL === 'bag') bagMeasureArea();
-  if (id) { const el = document.getElementById(id); if (el && el !== document.activeElement) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (_) { } } }
+  if (id) { const el = document.getElementById(id); if (el && el !== document.activeElement) { el.focus(); if (el.type === 'number') el.select();   /* a number box tells no caret: left alone it stood before the 0, and 300 typed there became 3000 gold (#734) */ else try { el.setSelectionRange(pos, pos); } catch (_) { } } }
 };
 document.addEventListener('input', e => { if (e.target && e.target.id === 'bagq') { BAG.q = e.target.value; BAG.rows = [0, BAG.rows[1] - BAG.rows[0]]; renderPanel(); } });
 

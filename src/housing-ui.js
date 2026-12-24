@@ -13,7 +13,7 @@
    tiles green or paints the blocked ones red with the reason. Turn (R) swaps the door side, Place (Enter) sends house { op:
    'place' } with the deed, Cancel (Esc) closes it; with the rod, ◀ ▶ cycle the plans. The ghost is drawn in code (no art). */
 const HSU = { houses: new Map(), on: false, plan: null, side: 'S', deed: null, rod: false, pin: null, fx: 0, fy: 1, lx: 0, ly: 0,
-  key: '', sentKey: '', ans: null, lastOp: 0, placing: false, demolishArm: false, giveArm: null, offer: null, offerT: 0 };
+  key: '', sentKey: '', ans: null, lastOp: 0, placing: false, q: [], lastAsk: '', demolishArm: false, giveArm: null, offer: null, offerT: 0 };
 const hsKey = (plan, x, y, side) => plan + '|' + x + '|' + y + '|' + side;
 const hsTiles = l => Array.isArray(l) ? l.filter(t => Array.isArray(t) && Number.isInteger(t[0]) && Number.isInteger(t[1])).slice(0, 400) : [];
 
@@ -105,7 +105,7 @@ function hsDeedTrack(back) {
    things put away as still in the bag) */
 function hsBack() {
   const op = PANEL === 'hstore' ? 'storage' : PANEL === 'hsign' ? 'sign' : '', id = op === 'sign' ? HSU.signFor : HSU.storeFor; if (!op || !id) return;
-  if (!hsSend('house', { op, id })) setTimeout(() => hsSend('house', { op, id }), SF_HOUSING.OP_PACE_MS + 60);
+  hsPress({ op, id });   // waits its turn: the Decorate button asks at the same moment
 }
 /* where the footprint stands now: its corner tile, from the point 4 m ahead (or the tap) */
 function hsSpot() {
@@ -114,11 +114,21 @@ function hsSpot() {
   const c = HSU.pin || { x: P.x + HSU.fx * 4, y: P.y + HSU.fy * 4 };
   return { x: Math.round(c.x - b[2] / 2), y: Math.round(c.y - b[3] / 2) };
 }
+const hsWait = () => HSU.lastOp + SF_HOUSING.OP_PACE_MS + 30 - Date.now();   // ms until the next house command may go
 function hsSend(type, p) {
-  const now = Date.now(), wait = HSU.lastOp + SF_HOUSING.OP_PACE_MS + 30 - now;
-  if (wait > 0) return false;
-  HSU.lastOp = now; return owSend(type, p);
+  if (hsWait() > 0) return false;
+  HSU.lastOp = Date.now(); HSU.lastAsk = JSON.stringify(p); return owSend(type, p);
 }
+/* a button pressed while the last request (the page asks for things by itself too) still holds the pace waits its turn, a few of them in
+   order (#734: it was lost). The same press over again is a double tap: that one is dropped (no()), so nothing is paid or given twice.
+   Without no() it is the page's own question, asked again because the answer changed */
+function hsPress(p, no) {
+  const Q = HSU.q, k = JSON.stringify(p), wait = hsWait() > 0;
+  if (!Q.length && !wait) { if (!hsSend('house', p) && no) no(); return; }
+  if (Q.length > 3 || k === (Q.length ? JSON.stringify(Q[Q.length - 1]) : no ? HSU.lastAsk : '')) { if (no) no(); return; }
+  Q.push(p); if (Q.length === 1) hsPump();
+}
+function hsPump() { setTimeout(() => { const Q = HSU.q; if (hsWait() <= 0) hsSend('house', Q.shift()); if (Q.length) hsPump(); }, Math.max(20, hsWait())); }   // the line lost meanwhile: hsSend drops it
 function hsTurn() { const S = SF_HOUSING.SIDES; HSU.side = S[(S.indexOf(HSU.side) + 1) % S.length]; HSU.ans = null; hsBarRender(); }
 function hsPlan(step) {
   if (!HSU.rod) return; const plans = Object.keys(SF_HOUSING.PLANS).filter(k => !SF_HOUSING.PLANS[k].later);
@@ -170,7 +180,7 @@ function hsTap(sx, sy) {
    owner of a house was still a visitor to the Decorate button until they came back another day), so it is asked again */
 function hsStandingNew(id) {
   if (HSU.store && HSU.store.id === id) HSU.store = null; if (typeof DEC !== 'undefined') DEC.asked.delete(id);
-  if (typeof PANEL !== 'undefined' && PANEL === 'hstore' && HSU.storeFor === id) hsSend('house', { op: 'storage', id });
+  if (typeof PANEL !== 'undefined' && (PANEL === 'hstore' && HSU.storeFor === id || PANEL === 'hsign' && HSU.signFor === id)) hsBack();   // #734: the open sign too (it went on saying "You own this house" after the house was given away)
 }
 /* combat { k: 'house' } from the server */
 function hsNews(p) {
@@ -190,7 +200,7 @@ function hsNews(p) {
   if (p.op === 'things') { if (typeof p.id === 'string' && Array.isArray(p.t)) { HSU.things.set(p.id, p.t.slice(0, 600)); if (typeof fnShow === 'function') fnShow('on:' + p.id, HSU.things.get(p.id), p.w === 1); if (p.t.some(t => t && t.d === SF_HOUSING.LIBRARY.TOME)) hsLibAsk(p.id); } return; }   // SBX-2: a rune library stands here: ask what it holds   // SBX-1a: its furniture stands as itself   // shown on coming in (may come before the house itself)
   if (p.op === 'storage') { if (!p.s || typeof p.s.id !== 'string') return; HSU.store = p.s; HSU.storeErr = ''; hsLibSet(p.s); if (typeof PANEL !== 'undefined' && PANEL === 'mtome') renderPanel(true); if (typeof PANEL !== 'undefined' && PANEL === 'hstore') renderPanel(true); return; }
   /* MP-08h-05: a week paid, a week that could not be paid, a warning at login, the fall */
-  if (p.op === 'upkeep') { if (p.msg) log(String(p.msg), p.warn || /fallen|owes|could not|not seen/.test(String(p.msg)) ? '#ffb070' : '#e8d8b0'); if (typeof PANEL !== 'undefined' && PANEL === 'hsign' && HSU.signFor === p.id) hsSend('house', { op: 'sign', id: p.id }); return; }
+  if (p.op === 'upkeep') { if (p.msg) log(String(p.msg), p.warn || /fallen|owes|could not|not seen/.test(String(p.msg)) ? '#ffb070' : '#e8d8b0'); if (typeof PANEL !== 'undefined' && PANEL === 'hsign' && HSU.signFor === p.id) hsBack(); return; }
   if (p.op === 'listed') hsStandingNew(p.id);
   if (p.op === 'listed' || p.op === 'ejected') { log(p.msg || '', p.op === 'listed' && p.list !== 'bans' ? '#7ee08a' : '#ffb070'); if (p.op === 'ejected' && typeof PANEL !== 'undefined' && PANEL === 'hsign') closePanel(); return; }
 }
@@ -351,7 +361,7 @@ function hsStoreHtml(s) {
   return h;
 }
 PANELS.hstore = hsStorePanel;
-const hsStoreGo = p => { const s = hsStoreCur(); if (!s) return; HSU.storeErr = ''; if (!hsSend('house', Object.assign({ id: s.id }, p))) { HSU.storeErr = 'A moment…'; renderPanel(true); } };
+const hsStoreGo = p => { const s = hsStoreCur(); if (!s) return; HSU.storeErr = ''; hsPress(Object.assign({ id: s.id }, p), () => { HSU.storeErr = 'A moment…'; renderPanel(true); }); };
 ACT.hsstore = () => { const s = hsCur(); if (s) hsOpenStore(s.id); };
 /* MP-08h-05: the upkeep (owner and co-owners): the weekly fee, the purse and what it covers, arrears, the visit clock */
 function hsUpkeepHtml(u) {
@@ -380,7 +390,7 @@ ACT.hstake = d => hsStoreGo({ op: 'take', item: String(d.s) });
    hsDrawThings is kept for the hook in game.js drawOverlay and draws nothing now */
 function hsDrawThings() { }
 const hsCur = () => HSU.sign && HSU.sign.id === HSU.signFor ? HSU.sign : null;
-const hsGo = p => { HSU.signErr = ''; if (!hsSend('house', p)) { HSU.signErr = 'A moment…'; renderPanel(true); } };
+const hsGo = p => { HSU.signErr = ''; hsPress(p, () => { HSU.signErr = 'A moment…'; renderPanel(true); }); };
 ACT.hsdoor = () => { const s = hsCur(), r = s && HSU.houses.get(s.id); if (!r) return; if (r.door && Math.hypot(hsDoorMid(r.door)[0] - P.x, hsDoorMid(r.door)[1] - P.y) <= 2.2) hsUseDoor(r); else log('Walk up to the door.'); };
 ACT.hsname = () => { const s = hsCur(), el = $('#hsname'); if (s && el) hsGo({ op: 'name', id: s.id, name: el.value.slice(0, 64) }); };
 ACT.hsdoors = d => { const s = hsCur(); if (s) hsGo({ op: 'doors', id: s.id, open: d.o === '1' }); };

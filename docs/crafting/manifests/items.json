@@ -4712,7 +4712,7 @@
    "kg": 0.02,
    "trade": true,
    "nosell": false,
-   "price": 3,
+   "price": 1,
    "recipes": [],
    "routes": [
     "npc",
@@ -4745,7 +4745,7 @@
    "kg": 0.02,
    "trade": true,
    "nosell": false,
-   "price": 3,
+   "price": 1,
    "recipes": [],
    "routes": [
     "npc",
@@ -4898,7 +4898,7 @@
    "kg": 0.05,
    "trade": true,
    "nosell": false,
-   "price": 14,
+   "price": 11,
    "recipes": [
     "insc_magery_01"
    ],
@@ -4956,7 +4956,7 @@
    "kg": 0.05,
    "trade": true,
    "nosell": false,
-   "price": 11,
+   "price": 10,
    "recipes": [
     "insc_magery_03"
    ],
@@ -4985,7 +4985,7 @@
    "kg": 0.05,
    "trade": true,
    "nosell": false,
-   "price": 15,
+   "price": 13,
    "recipes": [
     "insc_magery_04"
    ],
@@ -5014,7 +5014,7 @@
    "kg": 0.05,
    "trade": true,
    "nosell": false,
-   "price": 14,
+   "price": 11,
    "recipes": [
     "insc_magery_05"
    ],
@@ -5043,7 +5043,7 @@
    "kg": 0.05,
    "trade": true,
    "nosell": false,
-   "price": 11,
+   "price": 10,
    "recipes": [
     "insc_magery_06"
    ],
@@ -5072,7 +5072,7 @@
    "kg": 0.05,
    "trade": true,
    "nosell": false,
-   "price": 15,
+   "price": 13,
    "recipes": [
     "insc_magery_07"
    ],
@@ -5101,7 +5101,7 @@
    "kg": 0.05,
    "trade": true,
    "nosell": false,
-   "price": 11,
+   "price": 10,
    "recipes": [
     "insc_magery_08"
    ],

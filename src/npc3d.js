@@ -81,7 +81,24 @@ function n3Look(e) {
   return e._n3 = L;
 }
 /* the simulation's state → the 3D clip and frame (visual only) */
+/* another player at work (online): e.toil { w, x, y } is what the server said (combat 'toil', the enter payload's wk); no strokes come,
+   so the page keeps the time, in the rhythm of your own work. The swing here and the chips in src/worldfx.js both read this clock.
+   Walking stops it at once, a little ahead of the server's word. { kind (h3WorkAt's, or null), t0, t1, i } of the stroke now, or null */
+const TOIL_MOVE = { mining: 'mine', lumberjacking: 'chop', fishing: 'fish', blacksmithy: 'anvil' };
+function toilAt(e) {
+  const t = e.toil; if (!t || e.ghost || e.downed) return null;
+  if (e.speed > .3) { t.t0 = GT + .7; return null; }
+  if (t.t0 === undefined) t.t0 = GT + .1; if (GT < t.t0) return null;
+  if (t.turned !== t.t0) {   // face the work
+    t.turned = t.t0; const s = t.w === 'blacksmithy' && STATIONS.find(s => s.k === 'anvil' && Math.hypot(s.x + .5 - e.x, s.y + .5 - e.y) < 3);
+    if (s) faceToward(e, s.x + .5, s.y + .5); else if (t.x !== undefined) faceToward(e, t.x + .5, t.y + .5);
+    if (e.buf) e.turn = [e.sect, e.buf[e.buf.length - 1][3]];   // the server does not know of the turn: src/online.js owInterp keeps it
+  }
+  const kind = TOIL_MOVE[t.w] || null, d = SF.GATHER_TIME[t.w]; if (!d || t.x === undefined) return { kind, t0: t.t0, t1: Infinity, i: 0 };
+  const i = Math.floor((GT - t.t0) / (d + .15)), t0 = t.t0 + i * (d + .15); return { kind, t0, t1: t0 + d, i };   // .15: the server's pause between two strokes (gather.ts GATHER.again)
+}
 function n3Clip(e, L) {
+  e._tool = null;
   const n = c => (HERO3D.clips[c] || { n: 1 }).n, atk = HERO3D.families[L.fam] || 'Bash1h';
   if (e._rideOn && HERO3D.clips.Ride) return e._rideOn;   // in the saddle (src/mounts.js rideSeat)
   if (e.downed) return ['Death', n('Death') - 1];
@@ -89,6 +106,7 @@ function n3Clip(e, L) {
   if (e.lunge) return [atk, Math.min(n(atk) - 1, Math.floor(e.lunge * n(atk)))];
   if (e.hitT && GT - e.hitT < .3) return ['Hit', Math.min(n('Hit') - 1, Math.floor((GT - e.hitT) / .3 * n('Hit')))];
   const foe = !!(e.foe || (e.kind === 'mon' && e.target));
+  const k = toilAt(e), w = k && h3WorkAt(k.kind, k.t0, k.t1); if (w) { e._tool = w[2]; return [w[0], w[1]]; }   // another player at a node or the anvil
   if (e.speed > .3) { const run = gaitRun(e), c = foe ? (run && HERO3D.clips.WarRun ? 'WarRun' : 'WarWalk') : run ? 'Run' : 'Walk'; return [c, gaitFrame(e, c)]; }   // the cycle follows the ground covered (src/game.js gaitFrame)
   gaitOf(e);   // standing: keep the gait's position current so the first step does not jump
   return foe ? ['WarIdle', h3Loop('WarIdle', e)] : ['Idle', h3Loop('Idle', e)];
@@ -136,9 +154,9 @@ function n3Strip(L, clip, dir, im) {
    NPCs without equipment wear the wardrobe's cosmetic preset (src/wardrobe.js), turned into items by wdEquip; a working prop that is
    a real tool (pickaxe, hatchet, knife) is held as one. Re-checked twice a second, like n3Look. */
 function n3Figure(e) {
-  if (e._fig !== undefined && GT - (e._figT || 0) < .5) return e._fig; e._figT = GT;
+  if (e._fig !== undefined && GT - (e._figT || 0) < .5 && e._figTool === e._tool) return e._fig; e._figT = GT; e._figTool = e._tool;
   let F = null;
-  if (e.kind === 'remote') F = { look: e.look || {}, equip: e.equip || {} };
+  if (e.kind === 'remote') F = { look: e.look || {}, equip: e.equip || {}, tool: e._tool || null };
   else if (e.equip && (e.kind === 'ally' || e.adv || e.advOn)) {
     const id = e.actorId || e.aid || e.name || 'ally', idt = SF.WARDROBE ? SF.WARDROBE.identityFor(id, {}) : null;
     F = { look: idt ? wdLook(Object.assign({ palette: null }, idt, { body: e.kind === 'ally' ? 'female' : idt.body })) : SF.CREATION.defaultLook(e.kind === 'ally' ? 'female' : 'male'), equip: e.equip };
@@ -152,7 +170,7 @@ function n3Figure(e) {
       F = { look, equip, royal: e.role === 'king', D };
     }
   }
-  if (F) F.key = (SF.CREATION ? SF.CREATION.lookKey(SF.CREATION.normalizeLook(F.look)) : '') + '|' + Object.keys(F.equip).sort().map(k => { const i = F.equip[k]; return i ? k + ':' + i.id + ':' + (i.material || '') + ':' + (i.dye || '') : ''; }).join(',');
+  if (F) F.key = (F.tool || '') + '|' + (SF.CREATION ? SF.CREATION.lookKey(SF.CREATION.normalizeLook(F.look)) : '') + '|' + Object.keys(F.equip).sort().map(k => { const i = F.equip[k]; return i ? k + ':' + i.id + ':' + (i.material || '') + ':' + (i.dye || '') : ''; }).join(',');
   return e._fig = F;
 }
 /* finished figures, one strip per figure × clip × direction holding every frame of the clip (composed in one go while the piece
@@ -191,7 +209,7 @@ function n3FigureCell(F, clip, fr, dir, downed) {
   if (!N3F.cv) { N3F.cv = document.createElement('canvas'); N3F.cv.width = N3F.cv.height = C + 2; }
   const g = N3F.cv.getContext('2d'); g.clearRect(0, 0, C + 2, C + 2);
   const eq = downed && F.equip.weapon ? Object.assign({}, F.equip, { weapon: null }) : F.equip; H3.miss = 0;
-  const ok = drawFigure3D(g, { look: F.look, equip: eq }, clip, fr, dir, A[0] + 1, A[1] + 1); return ok ? N3F.cv : null;
+  const ok = drawFigure3D(g, { look: F.look, equip: eq, tool: F.tool }, clip, fr, dir, A[0] + 1, A[1] + 1); return ok ? N3F.cv : null;
 }
 /* another person's ghost is the shade your own is (it was a living body a little faded); kept with the strip it was made from */
 const N3_GHOST = new WeakMap();

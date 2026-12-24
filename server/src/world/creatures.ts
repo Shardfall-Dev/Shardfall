@@ -429,7 +429,7 @@ export class Population {
     const J = c.side || (c.side = {}), sx = c.s.x, sy = c.s.y, ok = MV.sideOk(J, sx, sy, tx, ty); let mv = -1, side = false;
     if (!away && ok && c.state !== 'idle' && this.host.bodiesNear) { const [ux, uy] = crowdDir(this.host.bodiesNear, this.realmId, c, dx / l, dy / l, STEP * this.mul, this.t, tx, ty, spd * MOVE_SCALE, c.target || -1, c.state === 'stalk' ? 'creature' : '');   // 2026-12-14 (game.js aiMon step): round a packmate or a passer-by, never round its quarry (on the hunt, round its packmates alone: never politely round a traveller or a character it might go for); not while it grazes or wanders about home (the push apart, separate, keeps a herd from standing in itself, and the tick stays cheap)
       if (ux !== dx / l || uy !== dy / l) { const x0 = c.s.x, y0 = c.s.y; mv = this.moveBy(c, ux * s, uy * s); if (mv < s * MV.CROWD.free) { c.s.x = x0; c.s.y = y0; mv = -1; } } }   // walled that way: straight on
-    if (mv < 0) mv = this.moveBy(c, dx / l * s, dy / l * s);
+    if (mv < 0) mv = c.pet ? MV.walk((x, y) => this.foot(c, x, y), c.s, dx / l * s, dy / l * s) : this.moveBy(c, dx / l * s, dy / l * s);   // a pet takes a doorway as its owner does (issue #732)
     if (!ok && MV.sideStay(J, s, sx, sy, c.s.x, c.s.y)) { c.s.x = sx; c.s.y = sy; mv = 0; }   // held: no way on, so it stands (shared/movement.js SIDE)
     if (ok && mv < s * .3) { side = true; mv += this.moveBy(c, -dy / l * s, dx / l * s); }
     if (side || J.t !== undefined) MV.sideNote(J, this.t, side, sx, sy, c.s.x, c.s.y, tx, ty);

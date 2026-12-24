@@ -485,6 +485,16 @@ archive for now." The beta reel ("You got into the beta") sits at the top of the
 shows only pictures taken in the current look; the older ones are kept in `docs/archive/website-media-2026-12-24/`.
 - House looks take crafters' deeds (owner, 2026-12-24: "To change color you need deed made by crafter", "Make it good not too hard but not too easy. Crafters need work"; `docs/design/HOUSE_LOOKS.md`): every new look on a house uses up a deed made by a player's Carpentry, Tailoring, Tinkering or Blacksmithing (`src/lookdeeds.js`). No keeper ever sells or buys one, and there is no gold fee. Plain looks are for a practised crafter, the finest for a master.
 
+## Work animations (owner, 2026-12-23)
+
+Mining, chopping, fishing and smithing are animated (`tools/art-pipeline/build_work_moves.py`). Of the samples the owner said
+"Hammering anvil komodo is shit. Better the other one." So never use the Kimodo hammering take at the anvil. The game uses the existing
+war hammer swing there (the builder's reading of "the other one"; the Quaternius take was the other candidate).
+
+## Two reagents at 1 gold (owner, 2026-12-24)
+
+Nightshade and spider silk cost 1 gold instead of 3 (proposed 2026-12-23, confirmed by the owner 2026-12-24: "All yes"): the two reagents of Inflict Harm, so a new mage's kills roughly pay for them. Black pearl (5) and sulfurous ash (3) stay, because cutting all four took the recurring gold sinks under the 25 % floor in the economy simulation (21.9 %; with these two, 29.8 %). On the v0.334 build three 30-day runs gave 24.6, 27.3 and 31.2 % (seeds 1 to 3; seed 1 at the old prices: 27.4 %), so reagents should not get cheaper without another sink. `MG.REAGENT_PRICE`, `src/magery.js`.
+
 ## "Play now (test)" on the website (owner, 2026-12-23)
 
 "Once all good next to discord let's do play now test", "Need to say join discord to get code". The home page shows a **Play now
@@ -492,3 +502,8 @@ shows only pictures taken in the current look; the older ones are kept in `docs/
 link) and that characters won't be kept. It goes live only once the owner says tonight's update is all good. This is the one
 exception to the closed release gate and to "no public Play button": the gate stays closed, "Coming soon™" stays, and the code
 is never in the repository or on the site. `site/content/release.json` "beta"; remove it to take the button down.
+
+## Warband event (owner, 2026-12-24)
+
+On the question of switching on the raiding warband: "Test server first". `WARBAND` is on for the test realm (`server/deploy/fly.staging.toml`)
+and stays off everywhere else until the owner says so. `docs/design/WARBAND.md`.

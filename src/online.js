@@ -358,7 +358,7 @@ function onHtml() {
     ${onField('on-email', 'Email', 'email', 'autocomplete="email" inputmode="email" required maxlength="254"')}${onField('on-pw', 'Password <span class="ccnote">(at least 10 characters)</span>', 'password', 'autocomplete="new-password" required minlength="10" maxlength="72"')}
     ${onField('on-pw2', 'Repeat the password', 'password', 'autocomplete="new-password" required minlength="10" maxlength="72"')}${onBetaHtml()}${onCaptchaHtml('register')}<div class="ccmenu"><button class="ccb pri big" type="submit"${busy}>Create account</button></div></form>
     ${onProvidersHtml()}<div class="onlinks">${ccBtn('on-view', 'I already have an account', { v: 'signin' }, 'sm')}</div>`);
-  if (v === 'sent') return onFrame('Check your email', `<p>We sent a link to ${ON.sentTo ? `<b>${onEsc(ON.sentTo)}</b>` : 'your address'} to confirm it. Open it <b>in this browser</b> to finish; it signs you in.</p><p class="ccnote">No email after a few minutes? Check the spam folder, or try again.</p><p class="ccnote"><b>Signed up before?</b> No email comes for an address that already has an account. Sign in instead.</p><div class="onlinks">${ccBtn('on-view', 'Back to sign in', { v: 'signin' }, 'sm')}</div>`);
+  if (v === 'sent') return onFrame('Check your email', onSentHtml());
   if (v === 'forgot') return onFrame('Reset your password', `<form class="onform" data-f="forgot" novalidate>${onField('on-email', 'Email', 'email', 'autocomplete="email" inputmode="email" required maxlength="254"')}${onCaptchaHtml('recover')}<div class="ccmenu"><button class="ccb pri big" type="submit"${busy}>Send a reset link</button></div></form><div class="onlinks">${ccBtn('on-view', 'Back to sign in', { v: 'signin' }, 'sm')}</div>`);
   if (v === 'reset') return onFrame('Choose a new password', `<form class="onform" data-f="reset" novalidate>${onField('on-pw', 'New password <span class="ccnote">(at least 10 characters)</span>', 'password', 'autocomplete="new-password" required minlength="10" maxlength="72"')}${onField('on-pw2', 'Repeat it', 'password', 'autocomplete="new-password" required minlength="10" maxlength="72"')}<div class="ccmenu"><button class="ccb pri big" type="submit"${busy}>Save the new password</button></div></form>`);
   if (v === 'roster') return onFrame('Your characters', onRosterHtml(), true);
@@ -366,6 +366,50 @@ function onHtml() {
   if (v === 'lobby') return onFrame('Test lobby', '<div id="onlobby"></div>', true);
   if (v === 'gm') return onFrame('Game Master', onGmHtml(), true);
   return '';
+}
+/* after Create account (2026-12-24, a tester waited for an e-mail sent to a mistyped address): where it went, how to mend that, and
+   the same e-mail once more. Says the same for every address, so it never tells which ones have an account. What was typed stays in
+   memory only (ON.reg), until another screen is opened or somebody signs in. A second "Create account" is how the e-mail is sent
+   again (server/src/auth/signup.ts); Supabase sends one address one e-mail a minute. */
+const ON_RESEND_MS = 60000;
+const onResendLeft = () => Math.max(0, Math.ceil(((ON.resendAt || 0) - Date.now()) / 1000));
+const onResendLabel = () => onResendLeft() ? `Send it again in ${onResendLeft()} s` : 'Send it again';
+function onResendWait() {
+  ON.resendAt = Date.now() + ON_RESEND_MS; clearInterval(ON.resendT);
+  ON.resendT = setInterval(() => {
+    const b = document.querySelector('#ccin [data-c=on-resend]'); if (b) { b.textContent = onResendLabel(); b.disabled = !!onResendLeft() || ON.busy; }
+    if (!onResendLeft()) clearInterval(ON.resendT);
+  }, 500);
+}
+function onSentHtml() {
+  const R = ON.reg;
+  return `<p>We sent a link to</p><p class="onsentto">${R ? onEsc(R.body.email) : 'your address'}</p><p>Open it <b>in this browser</b> to finish; it signs you in.</p>
+    <p class="ccnote">No email? Check your spam folder. It comes from <b>support@anniabreen.com</b>.</p>
+    ${R ? `${onCaptchaHtml('register')}<div class="ccmenu">${ccBtn('on-resend', onResendLabel(), {}, 'pri big', onResendLeft() || ON.busy ? ' disabled' : '')}${ccBtn('on-fixmail', 'Wrong address? Change it', {})}</div>` : ''}
+    <p class="ccnote"><b>Signed up before?</b> No email comes for an address that already has an account. Sign in instead.</p><div class="onlinks">${ccBtn('on-view', 'Back to sign in', { v: 'signin' }, 'sm')}</div>`;
+}
+/* back to the form with everything but nothing to retype */
+function onFixMail() {
+  const R = ON.reg; if (!R) return;
+  ON.view = 'register'; ON.err = ''; ON.msg = ''; ON.betaVal = R.beta; ccRender();
+  for (const [id, v] of [['on-name', R.body.displayName || ''], ['on-email', R.body.email], ['on-pw', R.body.password], ['on-pw2', R.body.password]]) { const el = document.getElementById(id); if (el) el.value = v; }
+  const el = document.getElementById('on-email'); if (el && onFocusFor()) el.focus(); else if (el) el.scrollIntoView({ block: 'center' });
+}
+async function onResend() {
+  const R = ON.reg; if (!R || onResendLeft()) return;
+  const body = onCaptchaBody(Object.assign({}, R.body));
+  if (R.beta) await onApi('POST', '/api/auth/beta', { code: R.beta.code, accept: true });   // the code's pass lasts an hour
+  try { await onApi('POST', '/api/auth/register', body); }
+  catch (e) { if (e.status === 429) onResendWait(); throw e; }
+  onResendWait(); ON.msg = 'Asked again. Only the newest email works.';
+}
+/* slips in the part after the @ that are worth a question; the player may still keep the address as typed */
+const ON_DOMAIN_SLIPS = { 'gmail.com': 'gmial gmai gmal gamil gnail gmaill gmail.co gmail.cm gmail.om', 'hotmail.com': 'hotmial hotmai hotmal hotmil hotmail.co', 'outlook.com': 'outlok outloo outllok outlook.co', 'yahoo.com': 'yaho yahooo yahoo.co', 'icloud.com': 'iclod icoud icloud.co' };
+function onMailFix(email) {
+  const at = email.lastIndexOf('@'); if (at < 1) return null;
+  const dom = email.slice(at + 1).toLowerCase(), name = email.slice(0, at + 1);
+  for (const [good, slips] of Object.entries(ON_DOMAIN_SLIPS)) if (slips.split(' ').some(w => dom === (w.includes('.') ? w : w + '.com'))) return name + good;
+  return /\.(con|cmo|ocm|comm)$/.test(dom) ? name + dom.replace(/\.\w+$/, '.com') : null;
 }
 function onRosterHtml() {
   const R = ON.roster; if (!R) return ON.busy ? '<p class="ccnote">Loading your characters…</p>' : '';
@@ -557,6 +601,8 @@ function onDrawPortraits() { onCaptchaMount(); document.querySelectorAll('#ccin 
 async function onClick(c, d) {
   if (c === 'on-prov') return document.getElementById('on-beta') ? onAct(async () => { await onBetaSend(); location.assign('/api/auth/oauth/' + d.p); }) : undefined;   // a plain link to the provider start: the browser navigates (with the beta code asked for, the code goes first)
   if (c === 'on-home') { onLobbyClose(true); CCD.screen = 'home'; ccRender('[data-c=online]'); return; }
+  if (c === 'on-home' || c === 'on-view') ON.reg = null;   // what was typed at sign-up is not kept past this
+  if (c === 'on-fixmail') return onFixMail();
   if (c === 'on-view') { ON.view = d.v; ON.betaAsk = false; ON.err = ''; ON.msg = ''; ccRender(onFocusFor()); return; }
   if (c === 'on-roster') { ON.err = ''; ON.msg = ''; return onLoadRoster(); }
   if (c === 'on-account') { ON.err = ''; ON.msg = ''; return onLoadAccount(); }
@@ -568,6 +614,7 @@ async function onClick(c, d) {
   if (c === 'on-delno') { ON.confirmDel = null; ccRender(); onDrawPortraits(); return; }
   return onAct(async () => {
     if (c === 'on-logout') { onLobbyClose(true); await onApi('POST', '/api/auth/logout', {}); ON.session = null; ON.view = 'signin'; ON.msg = 'Signed out.'; ON.roster = null; ON.account = null; return; }
+    if (c === 'on-resend') return onResend();
     if (c === 'on-logoutall') { await onApi('POST', '/api/auth/logout-all', {}); ON.session = null; ON.view = 'signin'; ON.msg = 'Signed out on every device.'; return; }
     if (c === 'on-gmout') { await onApi('POST', '/api/gm/logout', {}); ON.session.gm = false; ON.msg = 'GM tools locked.'; return onLoadGm(); }
     if (c === 'on-gmhw') { const r = await onApi('POST', '/api/gm/hearthwake', { mode: d.m }); ON.msg = `Hearthwake ${r.on ? 'is running' : 'is not running'} (${r.mode}); told ${r.sent} online.`; return onLoadGm(); }
@@ -603,11 +650,13 @@ async function onSubmit(form) {
   let at = null;
   await onAct(async () => { try {
     ON.msg = '';
-    if (f === 'signin') { if (!v('on-email') || !v('on-pw')) throw { message: 'Enter your email and password.' }; await onBetaSend(true); let r; try { r = await onApi('POST', '/api/auth/login', onCaptchaBody({ email: v('on-email'), password: v('on-pw') })); } catch (e) { if (e.code === 'beta_code_required') { ON.betaAsk = true; e.at = 'on-beta'; e.message = ON_AUTH_MSG.beta_code_required; } throw e; } ON.betaAsk = false; ON.betaVal = null; await onRefreshSession(); if (r.csrfToken && ON.session) ON.session.csrfToken = r.csrfToken; return onLoadRoster(); }
+    if (f === 'signin') { if (!v('on-email') || !v('on-pw')) throw { message: 'Enter your email and password.' }; await onBetaSend(true); let r; try { r = await onApi('POST', '/api/auth/login', onCaptchaBody({ email: v('on-email'), password: v('on-pw') })); } catch (e) { if (e.code === 'beta_code_required') { ON.betaAsk = true; e.at = 'on-beta'; e.message = ON_AUTH_MSG.beta_code_required; } throw e; } ON.betaAsk = false; ON.betaVal = null; ON.reg = null; await onRefreshSession(); if (r.csrfToken && ON.session) ON.session.csrfToken = r.csrfToken; return onLoadRoster(); }
     if (f === 'register') {
       if (!onMailOk(v('on-email'))) throw ON_MAIL_ERR; if (v('on-pw').length < 10) throw { message: 'The password needs at least 10 characters.', at: 'on-pw' }; if (v('on-pw') !== v('on-pw2')) throw { message: 'The two passwords differ.', at: 'on-pw2' };
       const body = { email: v('on-email').trim(), password: v('on-pw') }; if (v('on-name').trim()) body.displayName = v('on-name').trim();
-      await onBetaSend(); await onApi('POST', '/api/auth/register', onCaptchaBody(body)); ON.betaVal = null; ON.sentTo = body.email; ON.view = 'sent'; return;
+      const fix = onMailFix(body.email); if (fix && ON.askedMail !== body.email) { ON.askedMail = body.email; throw { message: `Did you mean ${fix}? Correct it, or press “Create account” again to keep it as typed.`, at: 'on-email' }; }
+      if (ON.reg && onResendLeft() && JSON.stringify(ON.reg.body) === JSON.stringify(body)) { ON.view = 'sent'; return; }   // nothing was changed: the e-mail asked for a moment ago stands
+      await onBetaSend(); const beta = ON.betaVal; await onApi('POST', '/api/auth/register', onCaptchaBody(Object.assign({}, body))); ON.reg = { body, beta }; ON.betaVal = null; ON.view = 'sent'; onResendWait(); return;
     }
     if (f === 'forgot') { if (!onMailOk(v('on-email'))) throw ON_MAIL_ERR; const r = await onApi('POST', '/api/auth/recover', onCaptchaBody({ email: v('on-email') })); ON.msg = r.message; ON.view = 'signin'; return; }
     if (f === 'reset' || f === 'password') {
@@ -1546,7 +1595,7 @@ function owResync(w) {   // a resync on the same connection (SF-QA-022): the ser
   const y = w.you; W.acked = y.ack; W.pending = W.pending.filter(i => i.s > y.ack);   // intents the server has not applied yet are replayed on its position
   const ps = { x: y.x, y: y.y, stam: y.stam, sect: y.sect || 0, t: y.t || 0, lastDrain: y.ld ?? -99, sc: y.sc || 0 };
   for (const i of W.pending) SF_MOVEMENT.step(W.world, ps, { x: i.x, y: i.y, want: i.w, sprint: i.r }, W.ctx, SF_COLLISION);
-  W.ps = ps; owShift(ps.x, ps.y); P.sect = ps.sect; P.stam = ps.stam;
+  W.ps = ps; owShift(ps.x, ps.y); P.sect = ps.sect; owTurnKeep(); P.stam = ps.stam;
   shipOnSelf(y.sh); owVitals(y); owBar(); refreshHud();
 }
 /* ---- a bad line (2026-12-23, docs/server/MOVEMENT.md "On a bad line") ----
@@ -1634,7 +1683,7 @@ function onlineStep(dt) {
   if (moving && P.task && P.task.online && Math.hypot(W.ps.x - P.task.x0, W.ps.y - P.task.y0) > .5) { log(P.task.label + ' interrupted by movement.'); P.task = null; }   // the server ends it the same way
   if (W.batch.length >= 2 || (W.batch.length && !moving)) { owSend('move', { inputs: W.batch }); W.batch = []; }
   if (r.stair) owStair(r.stair);
-  P.x = W.ps.x; P.y = W.ps.y; P.sect = W.ps.sect; P.stam = W.ps.stam; P.speed = r.speed;
+  P.x = W.ps.x; P.y = W.ps.y; P.sect = W.ps.sect; P.stam = W.ps.stam; P.speed = r.speed; owTurnKeep();
   if (r.moved > 0) { P.movedAt = GT; try { stepSound(r.moved); } catch (e) { } }
   W.back = (W.back || OW_INTERP_MS) + Math.max(-2.5, Math.min(20, (W.backTo || OW_INTERP_MS) - (W.back || OW_INTERP_MS)));
   const rt = performance.now() - W.back; for (const e of W.remotes.values()) { owInterp(e, rt); if ((e.folk || e.guard) && e.lunge) { e.lunge += dt / .2; if (e.lunge >= 1) e.lunge = 0; }   /* MP-04-02f: a townsperson's swing (as npcfight.js) */ if (e.recUntil && GT > e.recUntil) { e.state = 'idle'; e.recUntil = 0; e.impactT = null; } }
@@ -1674,6 +1723,10 @@ function owStair(st) {
   P.stairT = GT; P.armed = false; P.sel = null; FX.push({ k: 'puff', x: st[2], y: st[3], t0: GT, dur: .5 });
   log((ZONE_NAME[zoneAt(Math.floor(st[2]), Math.floor(st[3]))] || 'You climb out') + '.', '#ffe08a');
 }
+/* turned to your work: the walk's own facing (W.ps.sect) does not know of it and is written back every step, so the turn is kept here
+   until you walk, are turned by a step, or take the combat stance. owTurn is called after faceToward(P, …) */
+function owTurn() { if (ONW && ONW.ps) P.turn = [P.sect, ONW.ps.sect]; }
+function owTurnKeep() { if (!P.turn) return; if (P.speed > .3 || P.war || ONW.ps.sect !== P.turn[1]) P.turn = null; else P.sect = P.turn[0]; }
 function owInterp(e, rt) {
   if (e.kind === 'ship') return shipOnSync(e);   // UOR-6: a ship is where the server last put her
   const b = e.buf; while (b.length > 2 && b[1][0] <= rt) b.shift();
@@ -1682,6 +1735,7 @@ function owInterp(e, rt) {
   if (k > 0 && k < 1 && Math.hypot(c[1] - a[1], c[2] - a[2]) > 8) k = 1;   // a stair taken (MP-04-02e: townsfolk going to bed upstairs): there, not slid across the map
   e.x = a[1] + (c[1] - a[1]) * k; e.y = a[2] + (c[2] - a[2]) * k; e.sect = c[3]; e.speed = rt - b[b.length - 1][0] > 150 ? 0 : c[4];
   if (SHIPV.list.length) { const l = b[b.length - 1]; if (shipOnDeck(l[1], l[2])) { e.x = l[1]; e.y = l[2]; e.sect = l[3]; } }   // UOR-6: on a deck, with her (not drawn in the past while she is not)
+  if (e.turn) { if (e.speed > .3 || e.turn[1] !== b[b.length - 1][3]) e.turn = null; else e.sect = e.turn[0]; }   // turned to its work (src/npc3d.js toilAt) until it walks or the server turns it
 }
 /* tick cost at 200 players (2026-12-19, server SEND_PACE): a busy server may write two ticks' states in one go, so a move is placed by
    the server tick it was made in, not by when it arrived. The clock offset is the quickest arrival seen (arrival less tick × 50 ms):
@@ -2013,7 +2067,7 @@ function owGain(p) {
     if (e && e.keeper) say(e, L.full ? 'That is all I can teach thee.' : 'Practise what I have shown thee.');
     log(`${String(L.keeper || 'Your teacher').split(',')[0]} teaches you ${SF.SKILL[k].n}: ${f1(L.from)} → ${f1(p.value)} for ${L.price} gold.`, '#7fd4ff'); try { snd('loot.coin'); } catch (x) { }
     if (PANEL) renderPanel(); return;
-  } if (P.skills[k] && Number.isFinite(p.value) && !p.stat) { const d = p.value - P.skills[k].v; P.skills[k].v = p.value; if (d > 0) { log(`${SF.SKILL[k].n} +${f1(d)} (${f1(p.value)})`, '#7fd4ff', 'skill'); if (skillTen(p.value - d, p.value)) { try { snd('skill.gain'); } catch (e) { } } } else if (d < 0) log(`${SF.SKILL[k].n} −${f1(-d)} (${f1(p.value)}): it is set to Lower.`, '#a8a8a8', 'skill'); }
+  } if (P.skills[k] && Number.isFinite(p.value) && !p.stat) { const d = p.value - P.skills[k].v; P.skills[k].v = p.value; if (d > 0) { log(`${SF.SKILL[k].n} +${f1(d)} (${f1(p.value)})`, '#7fd4ff', 'skill'); if (skillTen(p.value - d, p.value)) { try { snd('skill.gain'); } catch (e) { } } } else if (d < 0) log(`${SF.SKILL[k].n} −${f1(-d)} (${f1(p.value)})${P.skills[k].lock === 'lower' ? ': it is set to Lower' : ''}.`, '#a8a8a8', 'skill'); }
   if (p.stat && Number.isFinite(p.statValue)) { const fell = p.statValue < P[p.stat]; P[p.stat] = p.statValue; log(`Your ${STAT_NAME[p.stat]} ${fell ? 'falls' : 'rises'} to ${p.statValue}.`, '#ffe08a', 'skill'); ONW.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: P.ghost }); refreshHud(); }
 }
 /* ---------- online magic (MP-05-06): the server prepares, holds and releases; the client shows it and asks ----------
@@ -2553,7 +2607,7 @@ function owBannerNews(p) {
   if (p.ask && typeof p.ask === 'object') { const a = p.ask, d = Array.isArray(a.drop) ? a.drop.slice(0, 100) : []; log(`Swear ${String(a.guild || 'your guild')} to the ${a.side === 'pact' ? 'Scarlet Pact' : "Crown's Oath"}? ${d.length ? 'These cannot follow and leave the guild: ' + d.map(x => String(x.name || 'someone') + ' (' + String(x.why || '') + ')').join(', ') + '. ' : ''}${a.later ? a.later + ' away will be asked when they return. ' : ''}Swear again to confirm.`, '#e0c070'); }
   if (p.ask && typeof p.ask === 'object') W.bannerAsk = p.ask; else if (p.b) W.bannerAsk = null;
   if (p.msg) log(String(p.msg), '#e0c070');
-  if (PANEL === 'bannerstone') renderPanel(true);
+  if (PANEL === 'bannerstone' || PANEL === 'bwstd') renderPanel(true);
   refreshHud();
 }
 /* BW-02: the banner stone's window (docs/design/BANNER_WAR.md §3). Use a side's stone in its stronghold (E or the Interact button):
@@ -2575,7 +2629,7 @@ function owStdNews(p) {
 /* the town whose standard this character bears, or '' */
 function owStdCarrier(e) { if (typeof ONW === 'undefined' || !ONW) return ''; if (e === P) return ONW.banner && OW_STD_TOWN[ONW.banner.carry] ? ONW.banner.carry : ''; return e && e.kind === 'remote' && e.sc ? e.sc : ''; }
 function owStdDraw(g, e, x, y) { const t = owStdCarrier(e); if (!t || typeof bwCarryDraw !== 'function') return; const s = (ONW.standards || []).find(o => o.town === t); bwCarryDraw(g, x, y, s && s.holder); }
-function owStdTime(ms) { ms = Math.max(0, ms | 0); const h = Math.floor(ms / 3600000), m = Math.ceil((ms % 3600000) / 60000); return h ? `${h} h ${m} min` : `${m} min`; }
+function owStdTime(ms) { const n = Math.ceil(Math.max(0, ms | 0) / 60000), h = Math.floor(n / 60), m = n % 60; return h ? `${h} h ${m} min` : `${m} min`; }
 /* one standard's line: where it is and what its clock says (ms counts down from when the list came) */
 function owStdLine(s) {
   const W = ONW, el = Math.max(0, (GT - (W.standardsAt || GT)) * 1000), side = x => x === 'oath' ? "Crown's Oath" : x === 'pact' ? 'Scarlet Pact' : '';
@@ -2635,7 +2689,7 @@ function owTrapPanel() {
   return ['Side traps', h];
 }
 PANELS.bwtraps = owTrapPanel;
-Object.assign(window.__SF, { owTrapPanel, owTrapNews, owTrapNear });
+Object.assign(window.__SF, { owGuildStanding, owTrapPanel, owTrapNews, owTrapNear });
 Object.assign(window.__SF, { owRecAgain, owInventory, owCounterAct, owBar, owStdPanel, owStdNews, owStdCarrier, owStdOnw: o => { ONW = o; }, owHotbarSync, ONP });   // for the browser suites (a page only fools itself: the server decides)
 function owStdOpen(at) { const W = ONW; if (!W || !W.bannerOn) return log('The banner war is not open on this server.', '#ffb070'); W.stdAt = at; openPanel('bwstd'); }
 function owBannerOpen(stone) {
@@ -2698,7 +2752,7 @@ function owBannerOffices(b, far) {
   const sel = P && P.sel && P.sel.kind === 'remote' && P.sel.bs === b.side ? P.sel : null;
   for (const t of towns.slice(0, 4)) {
     const T = OW_TOWNS_N[t.town] || t.town;
-    h += `<div class="row"><span class="nm">${esc(T)} <small>sheriff ${t.sheriff ? esc(String(t.sheriff)) : 'none'} · steward ${t.steward ? esc(String(t.steward)) : 'none'} · tax ${(t.tax > 0 ? '+' : '') + (t.tax | 0)} % · ${t.guards | 0} guards</small></span></div>`;
+    h += `<div class="row"><span class="nm">${esc(T)} <small>sheriff ${t.sheriff ? esc(String(t.sheriff)) : 'none'} · steward ${t.steward ? esc(String(t.steward)) : 'none'} · tax ${(t.tax > 0 ? '+' : '') + (t.tax | 0)} % · ${t.guards | 0} guard${(t.guards | 0) === 1 ? '' : 's'}</small></span></div>`;
     if (far) continue;
     let acts = '';
     if (o.me) { acts += sel ? btn('bwappoint', 'Make ' + esc(String(sel.name || 'them')) + ' sheriff', { town: t.town, office: 'sheriff' }) + btn('bwappoint', '… steward', { town: t.town, office: 'steward' }) : '';
@@ -3842,9 +3896,9 @@ function owGather(p) {
   const rw = p.skill === 'mining' || p.skill === 'lumberjacking', nm = () => rw ? nodeLabel(n) : n.name;
   if (p.k === 'start') {
     if (p.node) owNode(p.x, p.y, p.node);
-    if (p.op === 'carve' || p.op === 'kindling') { P.task = { kind: 'ow' + p.op, online: true, label: p.op === 'carve' ? 'Carving' : 'Cutting kindling', t0: GT, t1: GT + p.dur, still: true, x0: P.x, y0: P.y }; faceToward(P, p.x + .5, p.y + .5); return; }   // MP-05-04b / MP-05-05b
+    if (p.op === 'carve' || p.op === 'kindling') { P.task = { kind: 'ow' + p.op, online: true, label: p.op === 'carve' ? 'Carving' : 'Cutting kindling', t0: GT, t1: GT + p.dur, still: true, x0: P.x, y0: P.y }; faceToward(P, p.x + .5, p.y + .5); owTurn(); return; }   // MP-05-04b / MP-05-05b
     const label = p.op === 'survey' ? (p.skill === 'mining' ? 'Surveying' : 'Reading the grain') : p.skill === 'forage' ? 'Foraging' : p.skill === 'fishing' && p.tier === SF_DEEPSEA.TIER ? 'Deep-sea fishing' : SF.SKILL[p.skill].n;
-    P.task = { kind: p.op === 'survey' ? 'survey' : 'gather', online: true, node: n, label, t0: GT + (p.wait || 0), t1: GT + (p.wait || 0) + p.dur, still: true, x0: P.x, y0: P.y }; faceToward(P, p.x + .5, p.y + .5);
+    P.task = { kind: p.op === 'survey' ? 'survey' : 'gather', online: true, node: n, label, t0: GT + (p.wait || 0), t1: GT + (p.wait || 0) + p.dur, still: true, x0: P.x, y0: P.y }; faceToward(P, p.x + .5, p.y + .5); owTurn();
     if (p.skill === 'fishing' && p.op !== 'survey') try { snd('fish.cast', { key: 'P' }); } catch (e) { }
     return;
   }

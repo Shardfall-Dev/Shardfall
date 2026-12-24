@@ -54,10 +54,10 @@ test('rules: the potion families in strengths, each on its family cooldown, pric
   fam(['manatonic'], 'mana'); fam(['elixir_str', 'elixir_str_greater'], 'str'); fam(['elixir_agi', 'elixir_agi_greater'], 'agi'); fam(['nightsight'], 'night'); fam(['cinder', 'cinder_greater'], 'flask');
   assert.ok(C.draught_lesser.heal < C.draught.heal && C.draught.heal < C.greater_draught.heal);
   assert.ok(C.elixir_str.amt < C.elixir_str_greater.amt && C.elixir_str_greater.amt <= 10, 'elixirs stay small (PvP review)');
-  /* no new NPC buy-back arbitrage: 40 % of the list price stays under the ingredient cost */
+  /* no new NPC buy-back arbitrage: what a shop really pays (after the buy-back cap) stays under the ingredient cost */
   for (const id of ['vial', 'draught_lesser', 'antidote_lesser', 'stamtonic', 'manatonic', 'stamtonic_greater', 'elixir_str', 'elixir_str_greater', 'elixir_agi', 'elixir_agi_greater', 'nightsight', 'cinder_greater', 'potion_keg']) {
     const r = SF.RECIPE[id]; let cost = 0; for (const k in r.inputs) cost += SF.PRICES[k] * r.inputs[k];
-    assert.ok(SF.PRICES[id] * .4 * r.qty < cost, id + ' buy-back under cost');
+    const it = SF.newItem(id, 1); assert.ok(SF.capBuyback(id, SF.sellPrice(it), it) * r.qty < cost, id + ' buy-back under cost');
   }
   /* vials have a player route from gathered reed ash and shell dust */
   assert.equal(JSON.stringify(SF.RECIPE.vial.inputs), JSON.stringify({ reedash: 2, shelldust: 1 })); assert.equal(SF.RECIPE.vial.out, 'vial');

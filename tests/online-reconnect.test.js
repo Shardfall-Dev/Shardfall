@@ -20,11 +20,20 @@ test('after a dropped line a deed that is gone means the house was built, or the
     d.track(true); assert.equal(HSU.on, false); assert.match(d.said[0], placing ? /Your house stands/ : /no longer in your backpack/);
   }
 });
+/* asking the server about a house, as the page does it: hsBack with its queue and its pace, real code; only the socket (owSend) stands in */
+function asking(PANEL, HSU) {
+  const sent = [], line = name => { const l = housing.split('\n').find(x => x.startsWith(`const ${name} =`) || x.startsWith(`function ${name}(`)); assert.ok(l, name); return l; };
+  const c = vm.createContext({ PANEL, HSU: Object.assign({ storeFor: 'S', signFor: 'G', q: [], lastAsk: '', lastOp: 0 }, HSU), SF_HOUSING: { OP_PACE_MS: 1 }, setTimeout, Date, owSend: (t, p) => { sent.push([t, p.op, p.id]); return true; } });
+  vm.runInContext([line('hsWait'), fn(housing, 'hsSend'), fn(housing, 'hsPress'), line('hsPump'), fn(housing, 'hsBack')].join('\n'), c); return { sent, back: () => vm.runInContext('hsBack()', c) };
+}
 test('an open storage or sign window is asked for again once the line is back', () => {
   for (const [panel, op, id] of [['hstore', 'storage', 'S'], ['hsign', 'sign', 'G'], ['char', null]]) {
-    const sent = [], c = vm.createContext({ PANEL: panel, HSU: { storeFor: 'S', signFor: 'G' }, SF_HOUSING: { OP_PACE_MS: 1 }, setTimeout, hsSend: (t, p) => { sent.push([t, p.op, p.id]); return true; } });
-    vm.runInContext(fn(housing, 'hsBack') + ';hsBack()', c); assert.deepEqual(sent, op ? [['house', op, id]] : []);
+    const w = asking(panel); w.back(); assert.deepEqual(w.sent, op ? [['house', op, id]] : []);
   }
+});
+test('that question waits its turn when another house request has just gone out, and is asked once', async () => {
+  const w = asking('hstore', { lastOp: Date.now(), lastAsk: JSON.stringify({ op: 'storage', id: 'S' }) }); w.back(); w.back(); assert.deepEqual(w.sent, []);
+  await new Promise(r => setTimeout(r, 200)); assert.deepEqual(w.sent, [['house', 'storage', 'S']]);
 });
 test('a resumed connection closes the dead trade and any work the server has dropped', () => {
   const r = fn(online, 'owResume'); assert.match(r, /trade was cancelled\. Nothing changed hands/); assert.match(r, /OW_TASK_STOP/); assert.match(r, /invBack = true/);

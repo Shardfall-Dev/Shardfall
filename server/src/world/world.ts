@@ -9926,6 +9926,9 @@ export class World {
     this.sink(a, 'combat', Object.assign({ k: 'banner', b: this.bannerOf(a.realmId).view(characterId, a.info.body === 'female') }, extra || {}, msg ? { msg } : {}));
   }
   private bannerRetag(id: string) { this.guildRetag(id); }
+  /* who bears a standard changed: those around see it by the tag, the bearer by its own banner page (#734: only that page offers
+     Set down, and a thief was never sent it) */
+  private stdRetag(id: string) { this.sendBanner(id); this.bannerRetag(id); }
   /* why this character may not be (or become) sworn to `side` as a guild member: null, or a key of BANNER_WHY */
   private bannerCannot(a: Actor, side: 'oath' | 'pact'): keyof typeof BANNER_WHY.you | null {
     const BB = this.bannerOf(a.realmId), mine = BB.sideOf(a.characterId);
@@ -9983,12 +9986,12 @@ export class World {
       for (const st of BB.standards.values()) {
         if (st.state !== 'carried') continue;
         const c = st.carrier ? this.actors.get(st.carrier) : undefined;
-        if (!c || c.realmId !== realmId || c.ghost || !BB.sideOf(c.characterId)) { const who = st.carrier; this.stdNews(realmId, BB.giveBack(st)); if (who) this.bannerRetag(who); continue; }
+        if (!c || c.realmId !== realmId || c.ghost || !BB.sideOf(c.characterId)) { const who = st.carrier; this.stdNews(realmId, BB.giveBack(st)); if (who) this.stdRetag(who); continue; }
         const h = houseAtPoint(this.housesOf(realmId).values(), c.s.x, c.s.y); if (h) this.houseEject(h, c, 'No roof hides a town\'s standard.');   // a backstop: houseWalk puts a bearer out at once
       }
       const carriers: string[] = []; for (const st of BB.standards.values()) if (st.state === 'carried' && st.carrier) carriers.push(st.carrier);
       for (const n of BB.standardsStep()) this.stdNews(realmId, n);
-      for (const id of carriers) if (!BB.carried(id)) this.bannerRetag(id);
+      for (const id of carriers) if (!BB.carried(id)) this.stdRetag(id);
       /* BW-07: the offices' days (elections, guards' upkeep) and the hired guards in step with the held towns */
       const news = BB.officesStep(); for (const n of news) this.officeNews(realmId, BB, n);
       if (news.length) this.bannerSave();
@@ -10030,7 +10033,7 @@ export class World {
   }
   private bannerFall(a: Actor, from?: Actor | null) {
     const BB = this.bannerBooks.get(a.realmId); if (!BB || !a.characterId) return;
-    { const st = BB.carried(a.characterId); if (st) { this.stdNews(a.realmId, BB.drop(st, { x: a.s.x, y: a.s.y, sect: BW_FLOOR }), a); this.bannerRetag(a.characterId); } }   // BW-06: the standard falls with its bearer
+    { const st = BB.carried(a.characterId); if (st) { this.stdNews(a.realmId, BB.drop(st, { x: a.s.x, y: a.s.y, sect: BW_FLOOR }), a); this.stdRetag(a.characterId); } }   // BW-06: the standard falls with its bearer
     const vs = BB.sideOf(a.characterId), log = a.bwLog; a.bwLog = undefined; if (!vs) return;
     const now = BB.now(), sideOf = (id: string) => BB.sideOf(id);
     const kid = from && from !== a && from.characterId && BN.enemies(vs, BB.sideOf(from.characterId)) ? from.characterId : BN.topEnemy(log, vs, sideOf, now);
@@ -10399,7 +10402,7 @@ export class World {
   }
   private sideGuardSlain(by: Actor, hg: NonNullable<ReturnType<World['bannerGuardOf']>>) {
     const realmId = by.realmId, g = hg.g, BB = this.bannerOf(realmId);
-    this.event(realmId, g.s.x, g.s.y, { k: 'death', t: g.nid, by: by.nid, name: g.name });
+    this.event(realmId, g.s.x, g.s.y, { k: 'death', t: g.nid, by: shownName(by.mg as Guise, by.info.name), bp: 1, name: g.name });   // a name, as for any person slain (#734: the log said "has died to a 3543")
     const i = hg.e.w.list.indexOf(g); if (i >= 0) hg.e.w.list.splice(i, 1); this.unplace(g); by.armed = 0;
     const n = BB.guardSlain(hg.town);
     if (n === null || n === 0 || !hg.e.w.list.length) { for (const gd of hg.e.w.list) this.unplace(gd); this.bannerGuards.delete(hg.key); } else hg.e.n = n;   // the rest stay as they are (no fresh hit points from a rebuild)
@@ -10486,7 +10489,7 @@ export class World {
     this.stats.standardSteals++;
     this.stdBare(a);
     this.sink(a, 'combat', { k: 'theft', ph: 'done', ok: true, msg: `You take the standard of ${BN.TOWN_NAME[town] || town}. Carry it to your plinth within the hour.` });
-    this.stdNews(a.realmId, BB.take(st, a.characterId, side), a); this.bannerRetag(a.characterId);
+    this.stdNews(a.realmId, BB.take(st, a.characterId, side), a); this.stdRetag(a.characterId);
   }
 
   /* banner { op: 'view' | 'swear' | 'resign' | 'give' | 'take' | 'place', side?, confirm?, to? } */
@@ -10514,7 +10517,7 @@ export class World {
       const pl = BB.plinthNear(a.s.x, a.s.y, sect, BANNER.stdReach), pd = pl ? null : BB.pedestalNear(a.s.x, a.s.y, sect, BANNER.stdReach);
       if (!pl && !pd) return 'Stand at your side\'s plinth, or at the standard\'s own pedestal in its town.';
       const where = pl ? { plinth: pl.side } : { pedestal: pd!.town }, why = BN.placeRefusal(st, side, where); if (why) return why;
-      this.stdNews(a.realmId, pl ? BB.toPlinth(st, side) : BB.toPedestal(st, side), a); this.bannerRetag(characterId);
+      this.stdNews(a.realmId, pl ? BB.toPlinth(st, side) : BB.toPedestal(st, side), a); this.stdRetag(characterId);
       return null;
     }
     if (p.op === 'trap' || p.op === 'disarm') {   // BW-08b: side traps

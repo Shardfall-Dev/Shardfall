@@ -36,8 +36,9 @@ world every minute and at shutdown, restored at boot. The time the server was do
 
 ## Seen at work
 
-Everyone in view can see what a player is busy with, so the page draws the chips, sparks and splashes (`src/worldfx.js` `others`).
-The server never sends strokes: once a second `toilStep` (`server/src/world/toil.ts`) looks at who began, changed or ended their
+Everyone in view can see what a player is busy with, so the page draws the
+swing and the tool (`src/npc3d.js` `n3Clip`) and the chips, sparks and splashes (`src/worldfx.js` `others`), both from one clock (`toilAt`).
+The server never sends strokes: twice a second `toilStep` (`server/src/world/toil.ts`) looks at who began, changed or ended their
 work (idle at two looks running, so the pause between two items is no news) and sends each viewer one `combat { k: 'toil', l }` with a row per worker: `[nid, skill, x, y]` at a node, `[nid, craft]` at a
 bench (`smelt` and `repair` too), `[nid]` when it ended. Whoever comes into view later reads it from the worker's `actor.enter`
 (`wk`). It says nothing of the recipe, the item or the result, and a hidden worker is told to nobody.

@@ -6,7 +6,8 @@
 #   · figure sheets nobody near wears go past their limit, never the player's own, and a townsman's come back.
 #   · a figure sheet is cut to its paint and draws the same pixels as the whole picture; unpacked ahead for people near the screen;
 #     past the budget those unused for a while are closed, and open again;
-# usage: python3 tests/perf/memory.py Shardfall_v0.333.html [/path/to/chrome]
+#   · the pictures of mining, chopping and fishing are fetched only when somebody works, and let go afterwards;
+# usage: python3 tests/perf/memory.py Shardfall_v0.334.html [/path/to/chrome]
 import functools, http.server, json, os, sys, threading
 from playwright.sync_api import sync_playwright
 path = os.path.abspath(sys.argv[1]); chrome = sys.argv[2] if len(sys.argv) > 2 else os.environ.get('CHROME', '/usr/bin/google-chrome')
@@ -43,6 +44,10 @@ RUN = """async () => { const S = __SF, P = S.P, B = S.BESTIARY, F = B.frame, M =
       cut += s.c.width * s.c.height; whole += im.naturalWidth * im.naturalHeight; if (s.im) out.cut[1].push('still holds its picture'); }
     out.cutShare = cut / whole; const max = FG.max, one = S.h3Sheet(...ks[0]), open0 = [...FG.open]; FG.max = 1; for (const s of FG.open) s.t = performance.now() - 1e6; const old = () => open0.filter(s => s.rows && performance.now() - s.t > FG.idle).length; for (let i = 0; i < 80 && old(); i++) { S.BSMEM.next = 0; S.artNear(); await new Promise(r => setTimeout(r, 50)); }
     out.closed = [old(), open0.length, !one.rows && one.ready]; FG.max = max; S.figRow(one, ks[0][2], 0); out.reopened = !!one.rows && FG.px > 0; out.ahead = FG.soon; }
+  // the pictures of work (mining, chopping, fishing): only once somebody works, unpacked in the background, let go afterwards
+  { const H = S.H3, W = k => /\\/(Mine|Chop|Fish)$/.test(k), at = () => Object.keys(H.img).filter(W), n0 = at().length, opened = () => at().filter(k => H.img[k].rows).length, n = { skill: 'mining', x: Math.floor(P.x) + 1, y: Math.floor(P.y) };
+    const t = P.task = { kind: 'gather', label: 'Test', still: true, x0: P.x, y0: P.y, node: n, t0: S.GT, t1: S.GT + 60, pct: 0, done() { } }; const ok = await wait(() => { S.render(); return H.img[H.mine[0] + '/weapon_pickaxe/Mine'] && H.img[H.mine[0] + '/weapon_pickaxe/Mine'].rows && at().every(k => H.img[k].rows); }), mid = at().length, bg = at().every(k => H.img[k].bg === 0);
+    if (P.task === t) P.task = null; S.H3FAR.max = 1; for (const k of at()) H.use[k] = performance.now() - 1e6; S.render(); for (const k of at()) H.use[k] = performance.now() - 1e6; tick(); out.work = [n0, ok, mid, bg, at().length]; S.H3FAR.max = 1e9; }
   return out; }"""
 with sync_playwright() as p:
   b = p.chromium.launch(executable_path=chrome, args=['--no-sandbox'])
@@ -60,6 +65,7 @@ with sync_playwright() as p:
   check(f['n2'] > f['n1'], 'the townspeople have theirs back', f)
   check(r['cut'][0] >= 5 and not r['cut'][1] and r['cutShare'] < .3, f"figure sheets are cut to their paint ({r['cutShare']:.0%} of the sheet) and draw the same pixels", [r['cut'], r['cutShare']])
   check(r['ahead'] > 10, f"most are unpacked in the background ({r['ahead']})", r['ahead'])
+  w = r['work']; check(w[0] == 0 and w[1] and 5 <= w[2] <= 14 and w[4] == 0, f"the pictures of work come only when you work ({w[2]} sheets) and go afterwards", w)
   check(r['closed'][0] == 0 and r['closed'][1] > 10 and r['closed'][2] and r['reopened'], f"past the budget the unused ones are closed ({r['closed'][1]} were open), and open again", [r['closed'], r['reopened']])
   check(not errs, 'no page errors', errs[:3])
   b.close()
