@@ -121,4 +121,4 @@ Seen on the way, in both builds: with the processor slowed four times the first 
 
 ## Work animations (2026-12-24)
 
-Mining, chopping and fishing added 393 figure sheets. None is fetched before somebody works: your own preloading skips them (`H3_WORKC` in `src/game.js`), another worker's sheets come when their work is seen. They are cut and unpacked in the background like every other sheet, nothing pins them, and past the budgets they go. Until all of a figure's work sheets are unpacked it stands as before. Test: `tests/perf/memory.py`.
+Mining, chopping and fishing added 393 figure sheets. None is fetched before somebody works: your own preloading skips them (`H3_WORKC` in `src/game.js`), another worker's sheets come when their work is seen. They are cut and unpacked in the background like every other sheet, nothing pins them, and past the budgets they go. Until all of a figure's work sheets are unpacked it stands as before. Test: `tests/perf/memory.py`. After 45 s in Abeerdoom, single file, two runs each: canvases 151 and 156 MB on v0.333, 158 and 157 MB with these; the page 1278 and 1370 MB, then 1326 and 1289 MB.

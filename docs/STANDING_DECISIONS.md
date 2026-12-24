@@ -493,7 +493,7 @@ war hammer swing there (the builder's reading of "the other one"; the Quaternius
 
 ## Two reagents at 1 gold (owner, 2026-12-24)
 
-Nightshade and spider silk cost 1 gold instead of 3 (proposed 2026-12-23, confirmed by the owner 2026-12-24: "All yes"): the two reagents of Inflict Harm, so a new mage's kills roughly pay for them. Black pearl (5) and sulfurous ash (3) stay, because cutting all four took the recurring gold sinks under the 25 % floor in the economy simulation (21.9 %; with these two, 29.8 %). `MG.REAGENT_PRICE`, `src/magery.js`.
+Nightshade and spider silk cost 1 gold instead of 3 (proposed 2026-12-23, confirmed by the owner 2026-12-24: "All yes"): the two reagents of Inflict Harm, so a new mage's kills roughly pay for them. Black pearl (5) and sulfurous ash (3) stay, because cutting all four took the recurring gold sinks under the 25 % floor in the economy simulation (21.9 %; with these two, 29.8 %). On the v0.334 build three 30-day runs gave 24.6, 27.3 and 31.2 % (seeds 1 to 3; seed 1 at the old prices: 27.4 %), so reagents should not get cheaper without another sink. `MG.REAGENT_PRICE`, `src/magery.js`.
 
 ## "Play now (test)" on the website (owner, 2026-12-23)
 
