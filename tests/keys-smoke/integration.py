@@ -138,11 +138,12 @@ with sync_playwright() as p:
     def oput(x, y): ev("([x, y]) => { const P = __SF.P, W = window.__onw; P.x = W.ps.x = x; P.y = W.ps.y = y; W.ps.sect = P.sect = 0; W.ps.stam = P.stam = 100; }", [x, y]); pg.wait_for_timeout(150)
     import math
     for ks, (ux, uy) in {'w+d': (0, -1), 's+a': (0, 1), 'w+a': (-1, 0), 's+d': (1, 0)}.items():
-        oput(400.5, 1035.5); a = pos()
+        oput(400.5, 1035.5)
         for kk in ks.split('+'): k.down(kk)
-        pg.wait_for_timeout(350)
+        pg.wait_for_timeout(100); a = pos()   # measured once both keys are held: on a slow machine the first key alone walks a frame or two
+        pg.wait_for_timeout(350); c = pos()   # and while both are still held: the two releases are never together, and the key left down walks its own diagonal
         for kk in ks.split('+'): k.up(kk)
-        pg.wait_for_timeout(150); c = pos(); dx, dy = c[0] - a[0], c[1] - a[1]; m = math.hypot(dx, dy) or 1
+        pg.wait_for_timeout(150); dx, dy = c[0] - a[0], c[1] - a[1]; m = math.hypot(dx, dy) or 1
         check((dx * ux + dy * uy) / m > .995 and m > .5, f'online: {ks.upper()} walks along the grid ({ux:+d}, {uy:+d})', [round(dx, 2), round(dy, 2)])
     feet = "() => { const S = __SF, P = S.P, SX = (P.x - P.y) * 32, SY = (P.x + P.y) * 16; S.tapWorld((SX - S.CAM.x) / S.CAM.f, (SY - S.CAM.y) / S.CAM.f); }"   # the ground under your feet (as tests/magery-smoke/targeting.js)
     ev("() => { const S = __SF; for (const e of S.ents.slice()) if ((e.kind === 'mon' || e.kind === 'npc' || e.kind === 'pet') && Math.hypot(e.x - S.P.x, e.y - S.P.y) < 3) S.rmEnt(e); S.P.sel = null; }")

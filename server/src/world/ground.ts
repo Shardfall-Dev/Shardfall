@@ -68,16 +68,18 @@ export const worldSecond = (ms: number) => Math.round((ms - CLOCK_EPOCH_MS) / 10
 /* the realm's ground as its saved row. wt: the world clock now, in seconds.
    MP-02-03: items in transit (World.settling: dropped, or left on a body, by a character whose write has not committed yet)
    are written only in that character's own transaction (ctx.writer); every other snapshot leaves them out, as if they were
-   still with the character, which is where the database has them. ctx.mark is set to the world mark of this snapshot. */
+   still with the character, which is where the database has them. A pair write (MP-06-02) holds two characters' items: the
+   second (ctx.with) counts as the writer does. ctx.mark is set to the world mark of this snapshot. */
 export function packGround(world: World, realmId: string, wt: number, ctx: SnapCtx = {}): GroundSave {
   const rows: GroundRow[] = [], creature: GroundRow[] = []; let items = 0;
   ctx.mark = world.mark();
-  const transit = world.settling, writer = ctx.writer;
-  const shown = (it: any) => { const t = transit.size ? transit.get(it.sid) : undefined; return !t || t.by === writer; };
+  const transit = world.settling, writer = ctx.writer, also = ctx.with;
+  const mine = (by: string) => by === writer || (also !== undefined && by === also);
+  const shown = (it: any) => { const t = transit.size ? transit.get(it.sid) : undefined; return !t || mine(t.by); };
   /* MP-02-06: what others have taken but not yet written goes back where it lay (World.taken), the part taken added to what is
      left of its stack, or the stack itself, or the whole remains if it is gone from memory (an emptied pile, a decayed body) */
   const back = new Map<string, Taken[]>();
-  for (const t of world.takenBack(realmId, writer)) {
+  for (const t of world.takenBack(realmId, writer, also)) {
     if (t.own !== undefined) continue;   // taken back from its own drop or body before that was written: the database still has it with the taker (one taken and then left on a body by a death is put back: the ground had it)
     let l = back.get(t.rid); if (!l) back.set(t.rid, l = []); l.push(t);
   }
@@ -90,11 +92,11 @@ export function packGround(world: World, realmId: string, wt: number, ctx: SnapC
      only her placer's write carries her until it commits, as her deed is in its saved pack until then. One dry-docked by a
      character whose write has not committed is still written by everyone else (World.docking), as her deed is not saved yet. */
   const shipRowOf = (r: any, list: any[]): GroundRow => ({ id: r.id, k: 's', x: r3(r.s.x), y: r3(r.s.y), s: r.ship.f, u: 0, n: r.name, sh: shipRow(r.ship, world.now), it: list.map(packItem) });
-  for (const r of world.dockingBack(realmId, writer)) { const row = shipRowOf(r, r.cont.items); items += row.it.length; rows.push(row); }
+  for (const r of world.dockingBack(realmId, writer, also)) { const row = shipRowOf(r, r.cont.items); items += row.it.length; rows.push(row); }
   for (const r of world.remains.values()) {
     if (r.realmId !== realmId) continue;
     if (r.ship) {
-      const pend = transit.size ? transit.get('ship:' + r.id) : undefined; if (pend && pend.by !== writer) continue;
+      const pend = transit.size ? transit.get('ship:' + r.id) : undefined; if (pend && !mine(pend.by)) continue;
       const taken = back.get(r.id); if (taken) back.delete(r.id);
       let list = transit.size ? r.cont.items.filter(shown) : r.cont.items; if (taken) list = putBack(list, taken);
       const row = shipRowOf(r, list); items += row.it.length; rows.push(row); continue;

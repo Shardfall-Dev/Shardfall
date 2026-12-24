@@ -53,8 +53,8 @@
   {
    "name": "Idle",
    "action": "Idle",
-   "frames": 6,
-   "fps": 6
+   "frames": 8,
+   "fps": 4
   },
   {
    "name": "Walk",
@@ -241,6 +241,11 @@
    "tuck_deg": 20,
    "droop_deg": 0,
    "ground": true
+  },
+  "idle": {
+   "frames": 48,
+   "head": "bone_4",
+   "neck": "bone_3"
   }
  }
 }

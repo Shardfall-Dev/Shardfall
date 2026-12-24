@@ -170,7 +170,7 @@ Close codes: 4001 unauthorized · 4003 forbidden (not your character) · 4004 ta
 - CSRF: every mutation needs an allowed `Origin`, the `X-Shardfall: 1` header (forces a CORS preflight the server never grants)
   and, when signed in, the session's `X-CSRF-Token`.
 - Ownership on every character query (`account_id` in the `WHERE`); a guessed UUID of someone else's character is a 404.
-- Rate limits: 300/min per IP overall, 10/min per IP on sign-in / sign-up / reset / callback, 30/min per session on creation,
+- Rate limits: 300/min per IP overall, 10/min per IP on sign-in / sign-up / reset / callback, 30/min per session on creation, 8 new characters a day per account and realm (deleted ones count; `CHARACTERS_NEW_PER_DAY`),
   per-connection limits on the WebSocket.
 - Generic errors where specifics would reveal accounts; redirects only to fixed paths on `PUBLIC_URL`.
 - Logs redact cookies, authorization, CSRF tokens, passwords and provider tokens; responses carry `nosniff`, `DENY` framing,

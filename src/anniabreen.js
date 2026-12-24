@@ -59,7 +59,7 @@ const AL = {
   skPierIsle: [176, 640], skPierMain: [189, 640], skGate: [122, 604], skTree: [140, 640],
   mgPier: [1263, 776], mgGate: [1205, 603], mgCourt: [1265, 630], obs: [1258, 434] };
 
-function genAnniabreen(carve, disc) {
+function* genAnniabreen(carve, disc) {   // in steps (genWorldSteps, src/game.js)
   const r = mulberry(2026), LW = ANN_W0, LH = ANN_H0;   // drawn in the original v1.0 frame, then stretched (annStretch)
   const S = (x, y, t) => tSet(x + AO, y, t), Gt = (x, y) => tAt(x + AO, y);
   const nA = annNoise(r, 34, LW, LH), nB = annNoise(r, 34, LW, LH), nF = annNoise(r, 16, LW, LH), nF2 = annNoise(r, 6, LW, LH), nR = annNoise(r, 9, LW, LH), nC = annNoise(r, 60, LW, LH);
@@ -72,6 +72,7 @@ function genAnniabreen(carve, disc) {
     if (y >= 500 && y <= 664 && x >= 1000 && x < 1100) land = x < 1016;                          // a clean harbour front for Vespar
     S(x, y, land ? T.G : T.WA);
   }
+  yield;
   // 2. beaches
   for (let y = 2; y < LH - 2; y++) for (let x = 2; x < LW - 2; x++) { if (Gt(x, y) !== T.G) continue; let w = 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) if (Gt(x + dx, y + dy) === T.WA) { w = 1; break; } if (w) S(x, y, T.SA); }
   // 3. the northern ridge: cliffs, scree and ore-bearing rock; woods in the west; sparse trees elsewhere
@@ -85,6 +86,7 @@ function genAnniabreen(carve, disc) {
     if (inSk) { if (f > .55 && r() < .3) S(x, y, T.TR); continue; }
     if (f > .7 && r() < .22) S(x, y, T.TR); else if (r() < .004) S(x, y, T.MR); else if (hash(x, y) % 97 === 0 && f < .3) S(x, y, T.RK);
   }
+  yield;
   // 4. the river: a spring below the ridge, the narrow vale, three channels at the mouth
   const water = (pts, hw) => annAlong(pts, hw + 1.3, (x, y, d) => { if (d <= hw) S(x, y, T.WA); else if (Gt(x, y) !== T.WA) S(x, y, T.SH); });
   disc(AL.river[0][0] + AO, AL.river[0][1], 4.5, (x, y) => tSet(x, y, T.WA));
@@ -129,6 +131,7 @@ function genAnniabreen(carve, disc) {
 
   /* ---------------- MYNOC: the mining town (v0.55: src/mynoc.js) ---------------- */
   annMynoc({ S, Gt, lm, npc, town, prot, shrine, label });
+  yield;
   /* ---------------- VESPAR: river islands, bridges and trade ---------------- */
   {
     // bridges first: stone to Market Island, timber to Workshop Island, Customs Bridge, the quay footbridge, and one to the east bank
@@ -205,6 +208,7 @@ function genAnniabreen(carve, disc) {
     npc('guard', 'Brackenwold ranger', 160.5, 643.5, 'skara'); npc('guard', 'Brackenwold ranger', 199.5, 637.5, 'skaraland');
     label('Archery range', 98, 630, true); label('Orchard', 108, 598, true);
   }
+  yield;
   /* ---------------- MOONGLEN: island of mages ---------------- */
   {
     clear(1180, 420, 1345, 790); const lane = [[1263, 771], [1263, 740], [1262, 700], [1264, 660], [1264, 634]];
@@ -235,6 +239,7 @@ function genAnniabreen(carve, disc) {
     for (let y = 425; y <= 780; y++) for (let x = 1186; x <= 1344; x++) if (Gt(x, y) === T.G && hash(x, y) % 19 === 0 && Math.hypot(x - AL.mgGate[0], y - AL.mgGate[1]) > 8) S(x, y, T.TR);
     label('Observatory', 1264, 426, true); label('Library', 1244, 524, true); label('Herb gardens', 1314, 580, true);
   }
+  yield;
   // the main roads again, so town clearings never cut them
   road(AL.forest, 3); road(AL.north, 3); road(AL.east, 3); road(AL.cart, 3); road([[828, 598], [858, 595], [866, 592]], 2);
   /* ---------------- landmarks, signs and the three public moongates ---------------- */
@@ -261,7 +266,7 @@ function genAnniabreen(carve, disc) {
     { type: 'boar', x: 360 + AO, y: 610, r: 40, max: 6 }, { type: 'boar', x: 330 + AO, y: 470, r: 44, max: 5 }, { type: 'rat', x: 262 + AO, y: 712, r: 14, max: 4 },
     { type: 'skeleton', x: 470 + AO, y: 700, r: 9, max: 2 }, { type: 'hound', x: 720 + AO, y: 150, r: 40, max: 4, pack: 2 }, { type: 'snapper', x: 790 + AO, y: 640, r: 22, max: 3 },
     { type: 'spider', x: 1340 + AO, y: 430, r: 18, max: 3 }, { type: 'rat', x: 860 + AO, y: 660, r: 12, max: 3 });
-  annStretch(carve);
+  yield; annStretch(carve);
   for (const s of SPAWNS) if (s.n === undefined) { s.n = 0; s.next = 0; }
 }
 

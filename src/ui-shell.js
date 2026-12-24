@@ -235,7 +235,13 @@ addEventListener('keydown', e => {
 { const base = renderPanel; renderPanel = function (top) {
     const el = $('#panel'), ae = document.activeElement, keep = ae && el && el.contains(ae) && ae !== el && !ae.id && ae.dataset && ae.dataset.a ? ae.dataset : null;
     const sel = keep ? `[data-a="${keep.a}"]` + ['s', 'k', 'u', 'p', 'v', 'f', 'id'].filter(k => keep[k] !== undefined).map(k => `[data-${k}="${CSS.escape(keep[k])}"]`).join('') : null;
-    base(top); if (sel && !el.contains(document.activeElement)) { const q = el.querySelector(sel); if (q) try { q.focus({ preventScroll: true }); } catch (_) { } } }; }
+    /* what is being typed stays: the box in hand and the ones in its row (a guild's name and its letters, a price and its note). Only while
+       the panel itself offers the same value as before (a new one means the server or the page changed it), and only in the same window */
+    const typing = ae && el && el.contains(ae) && ae.id && ae.matches('input,textarea') ? [ae, ...(ae.closest('.row') || ae).querySelectorAll('input,textarea')].filter(i => i.id && i.type !== 'range' && i.type !== 'checkbox' && i.value !== i.defaultValue).map(i => [i.id, i.defaultValue, i.value]) : [], kind = el && el.dataset.kind;
+    let at = null; if (typing.length) try { at = [ae.selectionStart, ae.selectionEnd]; } catch (_) { }
+    base(top);
+    if (typing.length && el.dataset.kind === kind) for (const [id, d, v] of typing) { const i = document.getElementById(id); if (i && el.contains(i) && i !== ae && i.defaultValue === d && i.value !== v) { i.value = v; if (id === ae.id && at && at[0] !== null) try { i.setSelectionRange(at[0], at[1]); } catch (_) { } } }
+    if (sel && !el.contains(document.activeElement)) { const q = el.querySelector(sel); if (q) try { q.focus({ preventScroll: true }); } catch (_) { } } }; }
 /* the Character window follows item changes made anywhere (its slot popup included) */
 { const base = renderEqWin; renderEqWin = function (force) { base(force); if (IPOP.key && (IPOP.key.startsWith('slot:') || IPOP.key.startsWith('eq:'))) refreshItemPop(); }; }
 
@@ -252,4 +258,4 @@ addEventListener('resize', () => placeAll(false));
 addEventListener('orientationchange', () => setTimeout(() => { EQW.auto = null; placeAll(true); }, 250));
 
 /* test hook additions (see tests/ui-shell-smoke) */
-if (window.__SF) Object.assign(window.__SF, { renderPanel: t => renderPanel(t), WIN, MENU, openMenu, closeMenu, toggleMenu, openCharacter, toggleCharacter, placePanel, uiScale, resetLayout, get SETTINGS() { return SETTINGS; } });
+if (window.__SF) Object.assign(window.__SF, { PANELS, renderPanel: t => renderPanel(t), WIN, MENU, openMenu, closeMenu, toggleMenu, openCharacter, toggleCharacter, placePanel, uiScale, resetLayout, get SETTINGS() { return SETTINGS; } });

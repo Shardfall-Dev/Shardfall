@@ -44,6 +44,7 @@ def two_bone(arm, root, mid, end, target, pole):
 
 GAITS = {   # per horse gait: how far the rider leans forward, how much the hips leave the saddle, where the hands go (all on top of SEAT)
     'Walk': dict(lean=3.0, lift=0.0, hand=(0.0, 0.0, 0.0), follow=1.0),
+    'Idle': dict(lean=3.0, lift=0.0, hand=(0.0, 0.0, 0.0), follow=1.0),   # standing: only to build the horse_over layers for the idle (--act Idle --save)
     'Run': dict(lean=24.0, lift=0.09, hand=(0.0, -0.14, 0.02), follow=1.0)}
 N = 8   # rider frames per gait cycle (the horse's keyed cycles are 24 frames: every third one)
 

@@ -89,6 +89,20 @@ function hsStart(u) {
   hsBarRender();
 }
 function hsStop() { HSU.on = false; HSU.deed = null; HSU.ans = null; HSU.pin = null; HSU.placing = false; const el = $('#hsbar'); if (el) el.hidden = true; }
+/* online the bag is made anew whenever the server sends it: the deed is followed by its server id. back: after a dropped connection,
+   when the answer to Place may have been lost with the line: a deed that is gone was built, one still here may be placed again */
+function hsDeedTrack(back) {
+  if (!HSU.on || !HSU.deed) return;
+  const it = P.pack.items.find(i => i.sid && i.sid === HSU.deed.sid);
+  if (it) { HSU.deed = it; if (back && HSU.placing) { HSU.placing = false; HSU.sentKey = ''; hsBarRender(); } return; }
+  if (back) { const built = HSU.placing; hsStop(); log(built ? 'Your house stands. The key is in your backpack.' : 'The deed is no longer in your backpack.', built ? '#7ee08a' : '#ffb070'); }
+}
+/* the line came back: an open sign or storage window is asked for again (an answer may have been lost with it, and the window showed
+   things put away as still in the bag) */
+function hsBack() {
+  const op = PANEL === 'hstore' ? 'storage' : PANEL === 'hsign' ? 'sign' : '', id = op === 'sign' ? HSU.signFor : HSU.storeFor; if (!op || !id) return;
+  if (!hsSend('house', { op, id })) setTimeout(() => hsSend('house', { op, id }), SF_HOUSING.OP_PACE_MS + 60);
+}
 /* where the footprint stands now: its corner tile, from the point 4 m ahead (or the tap) */
 function hsSpot() {
   const p = SF_HOUSING.plan(HSU.plan); if (!p) return null;
@@ -148,9 +162,15 @@ function hsTap(sx, sy) {
   if (Math.hypot(w.x - P.x, w.y - P.y) > SF_HOUSING.PLACE_REACH + 4) { log('Too far away to survey.', '#ffb070'); return true; }
   HSU.pin = { x: w.x, y: w.y }; return true;
 }
+/* a house changed hands, or you were put on one of its lists: what you may do there was asked before that and no longer holds (the new
+   owner of a house was still a visitor to the Decorate button until they came back another day), so it is asked again */
+function hsStandingNew(id) {
+  if (HSU.store && HSU.store.id === id) HSU.store = null; if (typeof DEC !== 'undefined') DEC.asked.delete(id);
+  if (typeof PANEL !== 'undefined' && PANEL === 'hstore' && HSU.storeFor === id) hsSend('house', { op: 'storage', id });
+}
 /* combat { k: 'house' } from the server */
 function hsNews(p) {
-  if (p.op === 'add') { const fresh = p.h && !HSU.houses.has(p.h.id); hsAdd(p.h); if (fresh && HSU.houses.has(p.h.id)) WFX.built(SF_HOUSING.rects(p.h.plan, p.h.x, p.h.y, p.h.side)); const th = p.h && HSU.things.get(p.h.id); if (th && th.some(t => t && t.d === SF_HOUSING.LIBRARY.TOME)) hsLibAsk(p.h.id); return; }   // SBX-2: made public or private: who may use its library changed
+  if (p.op === 'add') { const had = p.h && HSU.houses.get(p.h.id); if (had && had.v.owner !== p.h.owner) hsStandingNew(p.h.id); const fresh = p.h && !HSU.houses.has(p.h.id); hsAdd(p.h); if (fresh && HSU.houses.has(p.h.id)) WFX.built(SF_HOUSING.rects(p.h.plan, p.h.x, p.h.y, p.h.side)); const th = p.h && HSU.things.get(p.h.id); if (th && th.some(t => t && t.d === SF_HOUSING.LIBRARY.TOME)) hsLibAsk(p.h.id); return; }   // SBX-2: made public or private: who may use its library changed
   if (p.op === 'remove') { hsRemove(p.id); HSU.things.delete(p.id); if (typeof fnClear === 'function') fnClear('on:' + p.id); if (HSU.offer && HSU.offer.id === p.id) hsOfferHide(); if (HSU.signFor === p.id && typeof PANEL !== 'undefined' && PANEL === 'hsign') closePanel(); return; }
   if (p.op === 'survey') { HSU.ans = { key: hsKey(p.plan, p.x, p.y, p.side), ok: !!p.ok, msg: String(p.msg || ''), tiles: hsTiles(p.tiles) }; hsBarRender(); return; }
   if (p.op === 'blocked') { HSU.placing = false; if (HSU.on) HSU.ans = { key: HSU.key, ok: false, msg: String(p.msg || ''), tiles: hsTiles(p.tiles) }; log(p.msg || 'The house cannot stand there.', '#ffb070'); hsBarRender(); return; }
@@ -167,6 +187,7 @@ function hsNews(p) {
   if (p.op === 'storage') { if (!p.s || typeof p.s.id !== 'string') return; HSU.store = p.s; HSU.storeErr = ''; hsLibSet(p.s); if (typeof PANEL !== 'undefined' && PANEL === 'mtome') renderPanel(true); if (typeof PANEL !== 'undefined' && PANEL === 'hstore') renderPanel(true); return; }
   /* MP-08h-05: a week paid, a week that could not be paid, a warning at login, the fall */
   if (p.op === 'upkeep') { if (p.msg) log(String(p.msg), p.warn || /fallen|owes|could not|not seen/.test(String(p.msg)) ? '#ffb070' : '#e8d8b0'); if (typeof PANEL !== 'undefined' && PANEL === 'hsign' && HSU.signFor === p.id) hsSend('house', { op: 'sign', id: p.id }); return; }
+  if (p.op === 'listed') hsStandingNew(p.id);
   if (p.op === 'listed' || p.op === 'ejected') { log(p.msg || '', p.op === 'listed' && p.list !== 'bans' ? '#7ee08a' : '#ffb070'); if (p.op === 'ejected' && typeof PANEL !== 'undefined' && PANEL === 'hsign') closePanel(); return; }
 }
 

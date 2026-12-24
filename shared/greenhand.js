@@ -27,6 +27,25 @@
   G.CONFIRM_S = 30;           // the renouncing line must be said again within this many seconds
   G.COLOR = '#3fd46a';        // the green name
   G.TAG = '(Greenhand)';
+  /* A ghost is never carried across water (PL-08-01): the nearest shrine in a straight line may stand on an island, a ferry ride
+     from where the player fell. islands(stand, spots): for each spot {x, y} the set of its island's tiles (y * 4096 + x), or null
+     on the mainland (more than cap tiles walkable from it). sameLand(spots, isles, x, y): the spots a ghost at (x, y) may be
+     carried to: those of its own island, else the mainland's. stand(x, y): may a body stand there. */
+  const near = (set, x, y) => { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (set.has((Math.floor(y) + dy) * 4096 + Math.floor(x) + dx)) return true; return false; };
+  G.islands = (stand, spots, cap = 220000) => {
+    const big = [];
+    return spots.map(p => {
+      if (big.some(set => near(set, p.x, p.y))) return null;   // already walked over: the same mainland
+      const seen = new Set(), queue = [];
+      const visit = (x, y) => { const k = y * 4096 + x; if (x < 0 || y < 0 || seen.has(k) || !stand(x + .5, y + .5)) return; seen.add(k); queue.push(k); };
+      for (const [dx, dy] of [[0, 0], [0, 1], [0, -1], [1, 0], [-1, 0], [0, 2]]) if (!queue.length) visit(Math.floor(p.x) + dx, Math.floor(p.y) + dy);
+      for (let i = 0; i < queue.length && queue.length <= cap; i++) { const x = queue[i] % 4096, y = Math.floor(queue[i] / 4096); visit(x + 1, y); visit(x - 1, y); visit(x, y + 1); visit(x, y - 1); }
+      if (queue.length <= cap) return seen;
+      big.push(seen); return null;
+    });
+  };
+  G.sameLand = (spots, isles, x, y) => { const here = spots.filter((p, i) => isles[i] && near(isles[i], x, y)); return here.length ? here : spots.filter((p, i) => !isles[i]); };
+  G.sameSide = (isles, ax, ay, bx, by) => { const of = (x, y) => isles.findIndex(set => set && near(set, x, y)); return of(ax, ay) === of(bx, by); };   // a healer too
   G.RENOUNCE_LINE = 'I WANT TO REVOKE MY GREENHAND STATUS';   // owner's words, 2026-12-17 (was "I renounce my Greenhand standing")
   G.AID_NOTO = ['criminal', 'murderer'];   // whom a Greenhand may not help (owner, 2026-12-17)
   G.ENDS = ['time', 'renounced', 'veteran'];

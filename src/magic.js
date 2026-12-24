@@ -196,6 +196,7 @@ function spellHit(sp, a, base, ctx) {
   if (!isLiving(a)) return null;
   const r = MG.resolveHit({ mode: ctx.mode || sp.resist, base, circle: ctx.circle || sp.circle, M: ctx.M, E: ctx.E, R: rOf(a) }, R);
   if (a === P && r.roll !== null && r.chance > 0 && svReal('resistingspells') < SF.SK.resistMaxFor(ctx.circle || sp.circle || 1)) skillCheck('resistingspells', 0, 120);   // any resistible spell that reaches you teaches, up to a ceiling set by its circle (RunUO CheckResisted)
+  if (a.kind === 'mon' && ctx.src === P) r.applied *= MG.vsCreature(sp);   // the player's spell on a wild creature (never a pet or summon: kind 'pet')
   if (r.applied > 0) hurt(a, r.applied, ctx.src, 'spell'); else floater(a.x, a.y, '0', '#c8c8c8');
   if (a !== P) aggro(a, ctx.src);
   log(`${sp.n}${ctx.reflected ? ' (reflected)' : ''} → ${nameOf(a)}: ${r.applied}${r.resisted ? ' (resisted)' : ''}${ctx.note || ''}`, a === P ? '#ff9a8a' : '#c8a0ff', 'combat');
@@ -383,7 +384,7 @@ function fieldTick() {
       if (!on) { if (st) st.inside = false; continue; }
       if (!st) { st = { inside: false, lastPulse: -99, enteredAt: GT, retried: false }; occ.set(key, st); }
       const fresh = !st.inside; if (fresh) { st.inside = true; st.enteredAt = GT; st.retried = false; }
-      if (f0.kind === 'fire' && GT - st.lastPulse >= 1) { st.lastPulse = GT; const r = MG.resolveHit({ mode: 'half_only', base: 2, circle: 4, M: f0.M, E: f0.E, R: rOf(a) }, R); hurt(a, r.applied, f0.src, 'spell'); aggro(a, f0.src); }
+      if (f0.kind === 'fire' && GT - st.lastPulse >= 1) { st.lastPulse = GT; const r = MG.resolveHit({ mode: 'half_only', base: 2, circle: 4, M: f0.M, E: f0.E, R: rOf(a) }, R); hurt(a, a.kind === 'mon' && f0.src === P ? r.applied * MG.VS_CREATURE : r.applied, f0.src, 'spell'); aggro(a, f0.src); }
       if (f0.kind === 'venom' && (fresh || (!st.retried && GT - st.enteredAt >= 2 && !a.poison))) { if (!fresh) st.retried = true; const tier = MG.poisonTier(f0.M); const res = R() < MG.resistChance(5, f0.M, rOf(a)); applyPoison(a, res ? MG.poisonOnResist(tier) : tier); aggro(a, f0.src); }
       if (f0.kind === 'bind' && fresh) { const g = mgOf(a); if (!(g.ctlImmune > GT) && !(g.bound && a.rooted > GT) && !(a.kind === 'mon' && MON[a.type].boss)) { a.rooted = GT + MG.ceilTick(MG.bindDuration(a === P, f0.M, rOf(a))); g.bound = true; floater(a.x, a.y, 'bound', '#5fe0d0'); aggro(a, f0.src); } }
     }
@@ -438,6 +439,7 @@ function moveWithFollowers(dest, land) {
   P.armed = false; P.sel = null; FX.push({ k: 'ring', x: P.x, y: P.y, c: '#ffe08a', t0: GT, dur: .8 });
 }
 function runeSpell(sp, uid, M, x) {
+  const sk = shipKeysHeld().find(i => i.uid === +uid); if (sk) { if (sp.id !== MG.TOME.RECALL) { log("Only Rune Recall works on a ship's key.", '#ffb070'); return false; } return shipRecall(sk); }
   const it = P.pack.items.find(i => i.uid === +uid && i.id === 'rune') || tomeOf(uid); if (!it) { log('Choose one of your runes.', '#ffb070'); return false; }   // SBX-2: tomeOf, a tome in the pack or a rune library in reach
   if (sp.effect === 'travel_preparation') {
     if (it.id !== 'rune') { log('Mark a rune, then put it into your tome.', '#ffb070'); return false; }   // UOR-1b
@@ -552,7 +554,7 @@ function magicChips() { const g = P.mg || {}, c = []; if (g.armor && g.armor.unt
 function nightSight() { return P && P.mg && P.mg.night > GT; }
 
 /* ---------- drawing: the sign over the caster, fields, gates, summons, forms ---------- */
-const MSIGN = { img: null, url: {} }; { const im = new Image(); im.onload = () => { MSIGN.img = im; }; im.src = MAGERY_ATLAS_SRC; }
+const MSIGN = { img: null, url: {} }; { const im = SF_ART.img(MAGERY_ATLAS_SRC); im.onload = () => { MSIGN.img = im; }; }
 function signRect(id) { const sp = MG.SPELL[id]; if (!sp || !MSIGN.img) return null; const k = MSIGN.img.width / 1024; return sp.atlas.map(v => v * k); }
 function signURL(id) { if (MSIGN.url[id]) return MSIGN.url[id]; const r = signRect(id); if (!r) return ''; const c = document.createElement('canvas'); c.width = c.height = 64; c.getContext('2d').drawImage(MSIGN.img, r[0], r[1], r[2], r[3], 0, 0, 64, 64); return (MSIGN.url[id] = c.toDataURL('image/jpeg', .9)); }
 const FIELD_COL = { stone: ['#8a8378', '#5c564c'], fire: ['rgba(255,120,40,.75)', 'rgba(255,200,80,.9)'], venom: ['rgba(90,210,90,.55)', 'rgba(150,240,120,.8)'], bind: ['rgba(80,220,210,.45)', 'rgba(140,255,240,.9)'], aether: ['rgba(120,200,255,.45)', 'rgba(200,240,255,.95)'] };
@@ -562,7 +564,18 @@ function drawMagicFx(g) {
   for (const f of FX) if (f.k === 'msign' && f.e && !f.e.gone) { VFX.cast(g, f); if (!MSIGN.img) continue; const r = signRect(f.id); if (!r) continue; const p = (GT - f.t0) / f.dur, X = SX(f.e.x, f.e.y), Y = SY(f.e.x, f.e.y) - 96 - p * 6; g.globalAlpha = Math.min(1, (1 - p) * 3); g.drawImage(MSIGN.img, r[0], r[1], r[2], r[3], X - 16, Y - 16, 32, 32); g.globalAlpha = 1; }
   if (P.held && !P.ghost) VFX.held(g, P, P.held.sp);   // a prepared spell waits as a charged orb at the hand
 }
+/* what answers a summoning is drawn from the creature sheets: the elementals are the earth elemental in their own colour (a: how solid),
+   the daemon is the bestiary's red one. The painted shape below is for the blades and the vortex, and while a sheet is still loading */
+const SUMMON_ART = { 'magery.60': { type: 'earth_elemental', paint: '#d8ecff', a: .6 }, 'magery.61': { type: 'daemon', v: 0 }, 'magery.62': { type: 'earth_elemental' },
+  'magery.63': { type: 'earth_elemental', paint: '#ff6a20', a: .95 }, 'magery.64': { type: 'earth_elemental', paint: '#3a92e0', a: .78 } };
+function summonSprite(g, e, x, y) {
+  const A = SUMMON_ART[e.summon.id]; if (!A || !MON[A.type]) return false; bsLoad(A.type); if (!BSR[A.type]) return false;
+  const q = e._art || (e._art = Object.create(e, { type: { value: A.type } })), F = BESTIARY.frame, s = MON[A.type].artScale || 1, p = bestiaryPose(q);   // q: this very summon, seen as that species
+  g.imageSmoothingEnabled = false;
+  bsBlit(g, A.type, A.paint ? `s:${A.paint}:${A.a}` : A.v ?? bsVariantOf(q), p.row, p.col, Math.round(x - F.pivot[0] * s), Math.round(y - F.pivot[1] * s), Math.round(F.width * s), Math.round(F.height * s)); return true;
+}
 function drawSummon(g, e, x, y) {
+  if (summonSprite(g, e, x, y)) return;
   const c = e.summon.col || '#e0e0ff', t = GT * 3 + e.id; g.globalAlpha = .9;
   if (e.summon.id === 'magery.33') { g.strokeStyle = c; g.lineWidth = 2; for (let i = 0; i < 3; i++) { const a = t + i * 2.1; g.beginPath(); g.moveTo(x + Math.cos(a) * 6, y - 20 + Math.sin(a) * 3); g.lineTo(x + Math.cos(a) * 16, y - 26 + Math.sin(a) * 8); g.stroke(); } }
   else if (e.summon.id === 'magery.58') { g.strokeStyle = c; g.lineWidth = 2; for (let i = 0; i < 4; i++) { g.beginPath(); g.ellipse(x, y - 10 - i * 8, 14 - i * 2, 5, t + i, 0, 5); g.stroke(); } }
@@ -608,10 +621,11 @@ function spellbookPanel() {
   return ['Spellbook · Circle ' + ROMAN[c], h];
 }
 function runePanel() {
-  if (!P.held) return null; const sp = P.held.sp, L = runes();
+  if (!P.held) return null; const sp = P.held.sp, L = runes(), K = sp.id === MG.TOME.RECALL ? shipKeysHeld() : [];   // Recall on a ship's key goes to her deck
   let h = `<p class="note">${esc(sp.n)}: choose a rune (${Math.max(0, P.held.until - GT).toFixed(1)} s left).</p>`;
-  if (!L.length) h += '<p class="warn">You carry no runes. Buy blank runes from the apothecary.</p>';
+  if (!L.length && !K.length) h += '<p class="warn">You carry no runes. Buy blank runes from the apothecary.</p>';
   for (const it of L) h += `<div class="row"><span class="nm">Rune · ${it.mark ? esc(it.mark.name) : '<span class="note">blank</span>'}</span>${btn('mrune', sp.effect === 'travel_preparation' ? (it.mark ? 'Overwrite' : 'Mark') : 'Use', { u: it.uid }, 'ac')}</div>`;
+  for (const it of K) h += `<div class="row"><span class="nm">${esc(SF.itemName(it))} · <span class="note">to her deck</span></span>${btn('mrune', 'Use', { u: it.uid }, 'ac')}</div>`;
   for (const t of tomes()) {   // UOR-1b: the places in each rune tome
     const E = MG.tomeRunes(t); h += `<div class="sec">${isLib(t) ? 'Rune library' : 'Rune tome'} · ${E.length} / ${MG.TOME.RUNES}</div>`;
     if (sp.effect === 'travel_preparation') { h += '<p class="note">A tome is not marked: mark a rune, then put it into the tome.</p>'; continue; }

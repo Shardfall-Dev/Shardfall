@@ -76,8 +76,9 @@ CROWN = lambda x, y, z: z > 0.74 or (z > 0.55 and y > -0.15) or (z > 0.36 and y 
 FACE_CUT = lambda x, y, z: not (y < -0.45 and z < 0.80)
 CAP = lambda x, y, z: CROWN(x, y, z) and FACE_CUT(x, y, z)
 
-def build(style, body, ids, lo, hi, mat):
+def build(style, body, ids, lo, hi, mat, sex='male'):
     c = (lo + hi) / 2; H = hi.z - lo.z; parts = []
+    # A figure is 72 px tall in the game (about 25 mm a pixel), so small facial hair is drawn well over life size.
     def add(bm, n='hair'): parts.append(finish(bm, 'HAIR_%s_%s%d' % (style, n, len(parts)), mat))
     beard = lambda zmax, xmax=1.0, sides=True: (lambda x, y, z: z < zmax and z > -0.05 and y < (0.05 if sides else -0.45) and abs(x) < xmax and not (z > 0.24 and abs(x) < 0.45))
     mustache = lambda x, y, z: 0.235 < z < 0.315 and y < -0.6 and abs(x) < 0.42
@@ -86,6 +87,10 @@ def build(style, body, ids, lo, hi, mat):
         add(shell(body, ids, lo, hi, CAP, 0.016, style, mat))
         bm = bmesh.new(); z0 = 0.66
         sheet(bm, ring(lo, hi, z0, -105, 105, 17, 0.014), (0.30 if style == 'long' else 0.115), 0.035 if style == 'long' else 0.022); add(bm, 'fall')
+    elif style == 'ponytail' and sex == 'female':   # over one shoulder: hung straight back it only showed as a point above the head
+        add(shell(body, ids, lo, hi, CAP, 0.010, style, mat))
+        bm = bmesh.new(); s = Vector((c.x + (hi.x - lo.x) * .36, c.y + .045, lo.z + H * .52))
+        tube(bm, [s, s + Vector((.038, 0, -.045)), s + Vector((.048, -.035, -.12)), s + Vector((.040, -.060, -.20)), s + Vector((.030, -.070, -.26))], [.030, .040, .036, .027, .008]); add(bm, 'tail')
     elif style == 'ponytail':
         add(shell(body, ids, lo, hi, CAP, 0.010, style, mat))
         bm = bmesh.new(); s = Vector((c.x, hi.y - 0.005, lo.z + H * .62))
@@ -104,13 +109,24 @@ def build(style, body, ids, lo, hi, mat):
     elif style == 'receding':
         add(shell(body, ids, lo, hi, lambda x, y, z: CAP(x, y, z) and (y > 0.1 or (abs(x) > 0.62 and z < 0.82)), 0.009, style, mat))
     elif style == 'mohawk':
-        add(shell(body, ids, lo, hi, lambda x, y, z: CAP(x, y, z) and abs(x) < 0.24, lambda x, y, z: 0.055 if z > 0.6 else 0.03, style, mat))
-    elif style == 'mustache': add(shell(body, ids, lo, hi, mustache, 0.014, style, mat))
-    elif style == 'goatee': add(shell(body, ids, lo, hi, chin, 0.018, style, mat))
-    elif style == 'vandyke':
-        add(shell(body, ids, lo, hi, mustache, 0.012, style, mat)); add(shell(body, ids, lo, hi, chin, 0.022, style, mat))
+        # low at the forehead and highest toward the back: one even height read as a post from the front
+        add(shell(body, ids, lo, hi, lambda x, y, z: CAP(x, y, z) and abs(x) < 0.27, lambda x, y, z: (0.018 + 0.030 * min(1.0, max(0.0, y + 0.9))) if z > 0.6 else 0.028, style, mat))
+    elif style in ('mustache', 'goatee', 'vandyke'):
+        if style != 'goatee':   # a wider bar with drooping ends
+            add(shell(body, ids, lo, hi, lambda x, y, z: 0.215 < z < 0.33 and y < -0.55 and abs(x) < 0.55, 0.026, style, mat))
+            for sx in (-1, 1):
+                bm = bmesh.new(); s = Vector((c.x + sx * (hi.x - lo.x) * .22, lo.y + .012, lo.z + H * .27))
+                tube(bm, [s, s + Vector((sx * .012, -.012, -.030)), s + Vector((sx * .016, -.010, -.062))], [.019, .016, .006]); add(bm, 'end')
+        if style != 'mustache':   # a tuft that hangs a little below the chin
+            add(shell(body, ids, lo, hi, lambda x, y, z: z < 0.19 and y < -0.45 and abs(x) < 0.40, 0.030, style, mat))
+            bm = bmesh.new(); s = Vector((c.x, lo.y + .020, lo.z + H * .09))
+            tube(bm, [s, s + Vector((0, -.016, -.030)), s + Vector((0, -.012, -.065))], [.030, .024, .006]); add(bm, 'tuft')
     elif style in ('short', 'longbeard'):
-        add(shell(body, ids, lo, hi, beard(0.34), 0.012, style, mat)); add(shell(body, ids, lo, hi, mustache, 0.010, style, mat))
+        full = style == 'short'
+        add(shell(body, ids, lo, hi, beard(0.37 if full else 0.34), 0.026 if full else 0.012, style, mat)); add(shell(body, ids, lo, hi, mustache, 0.020 if full else 0.010, style, mat))
+        if full:   # a blunt edge under the chin, far shorter than the long beard
+            bm = bmesh.new(); s = Vector((c.x, lo.y + 0.028, lo.z + H * .11))
+            tube(bm, [s, s + Vector((0, -.012, -.035)), s + Vector((0, -.008, -.060))], [.052, .042, .016]); add(bm, 'edge')
         if style == 'longbeard':
             bm = bmesh.new(); s = Vector((c.x, lo.y + 0.025, lo.z + H * .10))
             tube(bm, [s, s + Vector((0, -.022, -.045)), s + Vector((0, -.028, -.10)), s + Vector((0, -.02, -.16))], [.05, .046, .032, .008]); add(bm, 'drop')
@@ -123,7 +139,7 @@ def main():
     mat = bpy.data.materials.new('HAIR_grey'); mat.use_nodes = True; b = mat.node_tree.nodes.get('Principled BSDF'); b.inputs['Base Color'].default_value = (0.20, 0.20, 0.20, 1); b.inputs['Roughness'].default_value = 0.75; mat['sf'] = 'primary'
     ids, lo, hi = head_info(body, arm); col = bpy.data.collections.get('head')
     if not col: col = bpy.data.collections.new('head'); bpy.context.scene.collection.children.link(col)
-    for ob in build(style, body, ids, lo, hi, mat):
+    for ob in build(style, body, ids, lo, hi, mat, o.get('body', 'male')):
         col.objects.link(ob)
         ob.parent = arm; ob.parent_type = 'BONE'; ob.parent_bone = 'Head'
         bpy.context.view_layer.update()

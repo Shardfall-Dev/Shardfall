@@ -5,6 +5,10 @@
 #     walking scrolls the layer and never redraws it whole;
 #   · a frame in Abeerdoom stays under a draw-call budget (it was ~1,400 image draws before the ground cache);
 #   · the night light map is drawn at half resolution and still darkens the scene;
+#   · a dungeon's floor comes from the same cache with the same picture, in every dungeon, standing and after walking;
+#   · the moving water is neither made nor copied where no water is in view, and still is on the shore;
+#   · Detail (src/detail.js): a slow phone's screen canvas gets coarser step by step, the back buffer and the view never change, and
+#     Full never steps.
 #   · no page errors.
 # Frame rates (unthrottled and with the CPU slowed 4x through DevTools) are printed for the record, never checked: they depend
 # on the machine. The full before/after table and how it was taken: docs/qa/CLIENT_PERF_PASS.md.
@@ -39,11 +43,20 @@ DIFF = """() => { const S = __SF, P = S.P, g = S.LB.getContext('2d'), pn = perfo
     P.x = G.center.x; P.y = G.center.y + 4; const noon = lum(); S.WS.clock.setHour(S.GT, 0); const night = lum(); S.WS.clock.setHour(S.GT, 12); out.darker = night < noon * .8; out.lightQ = S.LIGHT_Q;
     return out;
   } finally { performance.now = pn; } }"""
+DUNGEONS = """() => { const S = __SF, P = S.P, g = S.LB.getContext('2d'), pn = performance.now.bind(performance), fake = pn(); performance.now = () => fake;
+  try { const grab = () => { S.render(); return g.getImageData(0, 0, S.LB.width, S.LB.height).data; }, both = () => { grab(); const a = grab(); S.GCACHE.on = false; const b = grab(); S.GCACHE.on = true; let n = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) n++; return n; };
+    const out = {}; for (const L of S.LEVELS) { if (out[L.dg]) continue; let at = null; for (let y = L.y0 + 12; y < L.y0 + 84 && !at; y++) for (let x = L.x0 + 12; x < L.x0 + 84; x++) if (S.canStand(P, x + .5, y + .5) && S.canStand(P, x + 3.5, y + 2.5)) { at = [x + .5, y + .5]; break; } if (!at) continue;
+      [P.x, P.y] = at; for (let k = 0; k < 6; k++) S.render(); const still = both(), b0 = S.GCACHE.builds, s0 = S.GCACHE.scrolls; for (let k = 0; k < 40; k++) { P.x += .3; P.y += .1; S.render(); } out[L.dg] = { still, walked: both(), rebuilds: S.GCACHE.builds - b0, scrolls: S.GCACHE.scrolls - s0, cached: !S.GCACHE.moves.has(L.id) }; }
+    return out; } finally { performance.now = pn; } }"""
+WATER = """() => { const S = __SF, P = S.P, g = S.LB.getContext('2d'); if (!__WTR.on) return { skip: true }; const od = g.drawImage; let n = 0; g.drawImage = function (im) { if (im === __WTR.c) n++; return od.apply(this, arguments); };
+  try { const count = (x, y) => { P.x = x; P.y = y; for (let i = 0; i < 90; i++) S.render(); n = 0; const d = __WTR.draws; for (let i = 0; i < 6; i++) { S.skipGT(.3); S.render(); } return [n, __WTR.draws - d]; }; return { dry: count(1000, 700), shore: count(102.5, 443.5) }; } finally { g.drawImage = od; } }"""
+DETAIL = """() => { const S = __SF, D = __DETL, c = document.getElementById('c'), view = () => [c.width, S.LB.width, S.LB.height, S.CAM.f], out = []; D.set('auto'); S.render(); out.push(view()); D.step(1); S.render(); out.push(view()); D.step(2); S.render(); out.push(view());
+  D.set('full'); D.step(2); S.render(); out.push(view()); D.set('low'); S.render(); const low = [view(), __DAYL.G.off]; D.set('auto'); S.render(); return { out, low, back: view() }; }"""
 FPS = """() => new Promise(res => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 < 3000) requestAnimationFrame(f); else res(n / ((performance.now() - t0) / 1000)); }; requestAnimationFrame(f); })"""
 SCREENS = [('deck', {'viewport': {'width': 1280, 'height': 800}, 'device_scale_factor': 1}),
            ('phone', {'viewport': {'width': 844, 'height': 390}, 'device_scale_factor': 3, 'is_mobile': True, 'has_touch': True})]
 with sync_playwright() as p:
-  b = p.chromium.launch(executable_path=chrome, args=['--no-sandbox'])
+  b = p.chromium.launch(executable_path=chrome, args=['--no-sandbox', '--enable-unsafe-swiftshader'])
   for name, opts in SCREENS:
     ctx = b.new_context(**opts); pg = ctx.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
@@ -55,6 +68,10 @@ with sync_playwright() as p:
     check(r['tileChanged'] == 0 and r['tileBack'] == 0, f'{name}: a tile change under the cache shows at once', r)
     check(r['draws'] < 700, f"{name}: a frame in Abeerdoom takes {r['draws']} image draws (budget 700; ~1,400 before the ground cache)", r)
     check(r['darker'] and r['lightQ'] == 2, f'{name}: night still darkens the scene, light map at half resolution', r)
+    d = pg.evaluate(DUNGEONS); check(len(d) >= 6 and all(v['still'] == 0 and v['walked'] == 0 and v['rebuilds'] == 0 and v['cached'] for v in d.values()), f'{name}: every dungeon floor comes from the cache with the same picture', d)
+    w = pg.evaluate(WATER); check(w.get('skip') or (w['dry'] == [0, 0] and w['shore'][0] >= 6 and w['shore'][1] >= 5), f'{name}: water is drawn on the shore and costs nothing inland' + (' (no WebGL here: skipped)' if w.get('skip') else ''), w)
+    t = pg.evaluate(DETAIL); o = t['out']; same = all(v[1:] == o[0][1:] for v in o + [t['low'][0], t['back']])
+    check(same and o[3] == o[0] == t['back'] and t['low'] == [o[2], 2] and ((o[0][0] > o[1][0] > o[2][0]) if name == 'phone' else o[0] == o[1] == o[2]), f'{name}: Detail lowers only the screen canvas ({o[0][0]}, {o[1][0]}, {o[2][0]} px wide), never the view', t)
     cdp = ctx.new_cdp_session(pg); rates = {}
     for rate in (1, 4):
       cdp.send('Emulation.setCPUThrottlingRate', {'rate': rate}); pg.wait_for_timeout(300); rates[rate] = round(pg.evaluate(FPS), 1)

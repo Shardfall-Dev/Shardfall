@@ -1,4 +1,4 @@
-/* Rare finds as they drop (docs/design/RARE_DROPS_PLAN.md §3.2, §5.2, §8). All of it is idle while SF.RARES.DROPS.ON is false.
+/* Rare finds as they drop (docs/design/RARE_DROPS_PLAN.md §3.2, §5.2, §8). On since 2026-12-23; idle if SF.RARES.DROPS.ON is false.
      · a spawner whose creature gave a very rare or ultra rare find runs dry for a while (DROPS.DRY). Kept in memory only: after a
        restart every spawner is fresh;
      · a very rare or ultra rare find gets its found-by line here, once, before anyone can see or take it (DROPS.sign). An ultra also

@@ -102,7 +102,10 @@ export class Sessions {
       await this.db.query('update game.sessions set provider_tokens = $2 where id = $1', [s.id, this.encTokens(fresh)]);
       return 'ok';
     } catch (e) {
-      if (e instanceof AuthError && e.unavailable) {
+      /* 429: Supabase is counting this server's refreshes (150 in five minutes from one address unless raised; every player's
+         check comes from the server's own address, so a few hundred players online reach it). Not a verdict on the player:
+         before 2026-12-23 it ended the session and signed the player out mid-game */
+      if (e instanceof AuthError && (e.unavailable || e.status === 429)) {
         await this.db.query('update game.sessions set provider_checked_at = $2 where id = $1', [s.id, s.provider_checked_at]);   // keep the old time: retry next request
         return age > this.cfg.providerGraceMs ? 'unavailable' : 'ok';
       }

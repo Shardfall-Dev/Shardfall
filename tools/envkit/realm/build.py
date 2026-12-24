@@ -295,7 +295,115 @@ def snare(rng):
     for i in range(4): F.sphere('link%d' % i, 0.022, (0.28 + i * 0.045, -0.02 * i, 0.02), ir, segs=6)
     F.cyl('stake', 0.028, 0.14, (0.46, -0.08, 0.06), w, verts=8)
 
-PROPS = {'rm_counter': counter, 'rm_snare': snare, 'rm_coal': coal, 'rm_bellows': bellows, 'rm_vat': vat, 'rm_drafting': drafting, 'rm_timber': timber, 'rm_spoil': spoil,
+def lantern_post(rng):
+    w, ir = wood(), iron(); glass = F.flat('glass', (0.16, 0.12, 0.05), rough=0.15)
+    F.box('foot', (0.16, 0.16, 0.08), (0, 0, 0.04), stone(), bevel=0.015, rng=rng)
+    F.box('post', (0.07, 0.07, 0.68), (0, 0, 0.4), w, bevel=0.01, rng=rng)
+    F.box('glass', (0.13, 0.13, 0.16), (0, 0, 0.83), glass, bevel=0.008)
+    for x in (-0.072, 0.072):
+        for y in (-0.072, 0.072): F.box('bar', (0.022, 0.022, 0.19), (x, y, 0.83), ir, bevel=0.003)
+    F.box('base', (0.19, 0.19, 0.03), (0, 0, 0.735), ir, bevel=0.005)
+    F.cyl('roof', 0.15, 0.1, (0, 0, 0.975), ir, verts=4, r_top=0.02, bevel=0.006, rot=(0, 0, 45))
+
+def ruin_tower(rng):
+    blocks, dr = stone(), dressed(); dark = F.flat('dark', (0.012, 0.01, 0.009), rough=1.0)
+    n = 12; R = 0.72
+    F.cyl('core', R - 0.1, 2.0, (0, 0, 1.0), blocks, verts=12, bevel=0.0, rng=rng)
+    tops = [3.1, 2.95, 2.7, 2.45, 2.2, 2.05, 2.15, 2.5, 2.75, 3.2, 3.3, 3.15]
+    for i in range(n):
+        a = i / n * TAU; z = 0.0; k = 0
+        while z < tops[i] - 0.12:
+            h = 0.24
+            F.box('s%d_%d' % (i, k), (0.2, R * TAU / n * 1.04, h - 0.012), (math.cos(a) * (R - 0.08), math.sin(a) * (R - 0.08), z + h / 2),
+                  dr if rng.random() < 0.1 else blocks, bevel=0.02, rot=(0, 0, math.degrees(a)), rng=rng)
+            z += h; k += 1
+    for a, z, w, h in ((-1.95, 0.36, 0.34, 0.66), (-1.6, 1.7, 0.17, 0.34), (-0.5, 1.25, 0.17, 0.34)):
+        F.box('hole', (0.1, w, h), (math.cos(a) * (R + 0.0), math.sin(a) * (R + 0.0), z), dark, bevel=0.02, rot=(0, 0, math.degrees(a)))
+    for i in range(16):
+        a = -2.6 + rng.random() * 2.4; r = R + rng.uniform(0.12, 0.42)
+        F.box('rubble%d' % i, (rng.uniform(.12, .26), rng.uniform(.1, .2), rng.uniform(.08, .16)), (math.cos(a) * r, math.sin(a) * r, 0.06), blocks, bevel=0.025, rot=(rng.uniform(-15, 15), 0, rng.uniform(0, 180)), rng=rng)
+
+def dome(rng):
+    dr, br, ir = dressed(), bronze(), iron(); lead = F.flat('lead', (0.32, 0.36, 0.42), rough=0.35, metal=0.7); dark = F.flat('slit', (0.01, 0.014, 0.03), rough=0.6)
+    z0 = 1.69
+    F.cyl('drum', 0.82, 0.34, (0, 0, z0 - 0.05), dr, verts=24, bevel=0.02, rng=rng)
+    F.lathe('cap', [(0.0, 0.82), (0.2, 0.795), (0.42, 0.71), (0.6, 0.57), (0.72, 0.4), (0.79, 0.2), (0.8, 0.0), (0.0, 0.0)], (0, 0, z0 + 0.12), lead, segs=32)
+    for i in range(10):
+        a = i / 10 * TAU
+        for j, (r, z) in enumerate(((0.8, 0.06), (0.77, 0.27), (0.68, 0.47), (0.54, 0.63), (0.35, 0.75), (0.14, 0.82))):
+            F.sphere('rib%d_%d' % (i, j), 0.022, (math.cos(a) * r, math.sin(a) * r, z0 + 0.12 + z), ir, segs=6)
+    for j, (r, z, t) in enumerate(((0.79, 0.14, 8), (0.74, 0.36, 26), (0.63, 0.55, 43), (0.47, 0.69, 60))):
+        F.box('slit%d' % j, (0.04, 0.15, 0.26), (math.cos(-1.9) * r, math.sin(-1.9) * r, z0 + 0.12 + z), dark, bevel=0.008, rot=(0, -t, math.degrees(-1.9)))
+    F.cyl('pin', 0.025, 0.24, (0, 0, z0 + 1.02), br, verts=8); F.sphere('orb', 0.06, (0, 0, z0 + 1.15), br, segs=12)
+
+def adit(rng):
+    w, ir, rock = wood(), iron(), stone(); dark = F.flat('dark', (0.008, 0.006, 0.005), rough=1.0)
+    F.box('mouth', (3.2, 0.1, 1.2), (0, 0.12, 0.6), dark, bevel=0.0)
+    for x in (-1.7, 1.7):
+        F.box('post', (0.2, 0.24, 1.34), (x, 0, 0.67), w, bevel=0.02, rng=rng)
+        F.box('brace', (0.5, 0.14, 0.11), (x * 0.86, -0.01, 1.12), w, bevel=0.012, rot=(0, 40 if x > 0 else -40, 0), rng=rng)
+        F.box('strap', (0.23, 0.27, 0.07), (x, 0, 1.22), ir, bevel=0.005)
+    F.box('lintel', (3.9, 0.3, 0.22), (0, 0, 1.43), w, bevel=0.025, rng=rng)
+    for i in range(14):
+        o = F.sphere('rock%d' % i, rng.uniform(0.1, 0.2), (-2.0 + i * 0.3 + rng.uniform(-.05, .05), 0.12, 1.6 + rng.uniform(-0.04, 0.08)), rock, scale=(1.2, 0.9, 0.7), segs=7)
+        F.lumps(o, 0.05, scale=0.1, seed=i)
+
+def crypt(rng):
+    blocks, dr, ir = stone(), dressed(), iron(); dark = F.flat('dark', (0.008, 0.007, 0.006), rough=1.0)
+    F.box('base', (1.9, 1.7, 0.14), (0, 0, 0.07), dr, bevel=0.025, rng=rng)
+    F.box('body', (1.6, 1.4, 1.1), (0, 0, 0.69), blocks, bevel=0.03, rng=rng)
+    F.box('cornice', (1.8, 1.6, 0.12), (0, 0, 1.3), dr, bevel=0.02, rng=rng)
+    F.extrude('roof', [(-0.9, 0.0), (0.9, 0.0), (0.0, 0.46)], 1.56, (0, 0, 1.36), dr, plane='XZ', bevel=0.02, rng=rng)
+    F.box('door', (0.52, 0.06, 0.82), (0, -0.71, 0.55), dark, bevel=0.0)
+    for x in (-0.34, 0.34): F.cyl('col', 0.08, 0.9, (x, -0.74, 0.59), dr, verts=10, bevel=0.01, rng=rng)
+    F.box('lintel', (0.86, 0.14, 0.14), (0, -0.74, 1.11), dr, bevel=0.015, rng=rng)
+    for x in (-0.16, 0.0, 0.16): F.box('bar', (0.028, 0.028, 0.8), (x, -0.75, 0.54), ir, bevel=0.004)
+    F.box('step', (0.8, 0.3, 0.08), (0, -0.98, 0.04), dr, bevel=0.015, rng=rng)
+
+def ferry(rng):
+    w = wood((1.9, 1.65, 1.3)); dk = wood((1.2, 0.95, 0.75)); ir = iron()
+    for i in range(7): F.box('deck%d' % i, (1.9, 0.135, 0.07), (0, -0.43 + i * 0.143, 0.16), w, bevel=0.012, rng=rng)
+    for y in (-0.55, 0.55): F.box('gunwale', (1.9, 0.09, 0.19), (0, y, 0.17), dk, bevel=0.018, rng=rng)
+    for x in (-1.02, 1.02): F.box('ramp', (0.2, 1.14, 0.06), (x, 0, 0.13), dk, bevel=0.01, rot=(0, 18 if x > 0 else -18, 0), rng=rng)
+    for x in (-0.85, -0.28, 0.28, 0.85):
+        for y in (-0.55, 0.55): F.box('stanchion', (0.05, 0.05, 0.34), (x, y, 0.39), dk, bevel=0.008, rng=rng)
+    for y in (-0.55, 0.55): F.box('rail', (1.78, 0.045, 0.045), (0, y, 0.55), w, bevel=0.008, rng=rng)
+    F.cyl('winch', 0.05, 0.62, (0.6, 0.3, 0.46), dk, verts=10, rng=rng); F.cyl('cap', 0.07, 0.05, (0.6, 0.3, 0.8), ir, verts=10)
+
+def bone_pile(rng):
+    b = F.flat('bone', (0.62, 0.56, 0.42), rough=0.65); dark = F.flat('dark', (0.01, 0.008, 0.006), rough=1.0)
+    def long(x, y, z, L, turn, tilt=90):
+        F.cyl('shaft', 0.022, L, (x, y, z), b, verts=8, rot=(0, tilt, turn))
+        for s in (-1, 1): F.sphere('knob', 0.037, (x + s * L / 2 * math.cos(math.radians(turn)), y + s * L / 2 * math.sin(math.radians(turn)), z), b, scale=(1, 1.25, .9), segs=8)
+    long(-0.16, 0.05, 0.035, 0.34, 20); long(0.02, -0.14, 0.035, 0.3, -35); long(0.12, 0.12, 0.05, 0.26, 75); long(-0.05, -0.02, 0.085, 0.3, 140)
+    for i in range(5): F.lathe('rib%d' % i, [(0.11 - i * 0.006, 0.0), (0.128 - i * 0.006, 0.0), (0.128 - i * 0.006, 0.02), (0.11 - i * 0.006, 0.02), (0.11 - i * 0.006, 0.0)], (-0.24 + i * 0.065, 0.16, 0.05), b, segs=14, rot=(0, 72, 15))
+    F.sphere('skull', 0.1, (0.24, -0.06, 0.09), b, scale=(1, 0.92, 0.88), segs=16)
+    F.box('jaw', (0.09, 0.1, 0.035), (0.24, -0.13, 0.025), b, bevel=0.012)
+    for x in (0.208, 0.272): F.sphere('eye', 0.026, (x, -0.145, 0.095), dark, segs=8)
+
+def beam(rng):
+    w, ir = wood(), iron()
+    F.box('low', (0.11, 0.11, 0.3), (-0.45, 0, 0.15), w, bevel=0.012, rng=rng)
+    F.box('high', (0.11, 0.11, 0.56), (0.45, 0, 0.28), w, bevel=0.012, rng=rng)
+    F.box('timber', (1.2, 0.14, 0.13), (0, 0, 0.5), w, bevel=0.018, rot=(0, -16, 0), rng=rng)
+    for x in (-0.45, 0.45): F.box('band', (0.05, 0.155, 0.145), (x, 0, 0.5 + x * 0.287), ir, bevel=0.004, rot=(0, -16, 0))
+
+def stage(rng):
+    w = wood((1.9, 1.65, 1.3)); dk = wood((1.1, 0.9, 0.7))
+    for i in range(8): F.box('board%d' % i, (0.99, 0.146, 0.05), (0, -0.52 + i * 0.149, 0.2), w, bevel=0.008, rng=rng)
+    for y in (-0.57, 0.57): F.box('skirt', (0.99, 0.05, 0.17), (0, y, 0.09), dk, bevel=0.008, rng=rng)
+
+def heap(rng):
+    w, ir = wood(), iron(); sack = linen((0.66, 0.52, 0.32), 'sack'); rope = F.flat('tie', (0.12, 0.08, 0.04), rough=0.9)
+    F.box('crate', (0.26, 0.26, 0.22), (-0.13, 0.03, 0.11), w, bevel=0.012, rot=(0, 0, 14), rng=rng)
+    for z in (0.03, 0.2): F.box('band', (0.28, 0.28, 0.035), (-0.13, 0.03, z), ir, bevel=0.004, rot=(0, 0, 14))
+    o = F.sphere('sack', 0.15, (0.13, -0.04, 0.115), sack, scale=(1, 0.95, 0.85), segs=18); F.lumps(o, 0.02, scale=0.08, seed=4)
+    F.cyl('neck', 0.045, 0.08, (0.13, -0.04, 0.27), sack, verts=10, r_top=0.062, rng=rng)
+    F.cyl('tie', 0.05, 0.022, (0.13, -0.04, 0.255), rope, verts=10)
+
+PROPS = {'rm_lantern': lantern_post, 'rm_tower': ruin_tower, 'rm_dome': dome, 'rm_adit': adit, 'rm_crypt': crypt, 'rm_ferry': ferry,
+         'rm_bones': bone_pile, 'rm_beam': beam, 'rm_stage': stage, 'rm_heap': heap,
+         'rm_counter': counter, 'rm_snare': snare, 'rm_coal': coal, 'rm_bellows': bellows, 'rm_vat': vat, 'rm_drafting': drafting, 'rm_timber': timber, 'rm_spoil': spoil,
          'rm_gears': gears, 'rm_truss': truss, 'rm_stonework': stonework, 'rm_wall_a': wall, 'rm_wall_b': wall, 'rm_beacon': beacon,
          'rm_shrine': shrine, 'rm_monument': monument, 'rm_boundary': boundary_stone, 'rm_ore_bin': ore_bin, 'rm_mugs': mugs, 'rm_scales': scales,
          'rm_map': wall_map, 'rm_tally': tally_board, 'rm_rope': rope_coil, 'rm_hooks': meat_hooks, 'rm_packs': packs}

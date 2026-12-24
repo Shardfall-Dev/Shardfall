@@ -13,7 +13,7 @@
    the light over a won standard or a finished quest 2. At most MAX at once. ?fx=old draws none of it. */
 const WFX = (() => {
   const L = [], MAX = 26, FAR = 17, A = typeof PXART !== 'undefined' ? PXART : {};
-  let seed = 0x51f15e, S = null, P0 = null, sv = { t: -9, x: 0, y: 0, shore: [], trees: [], fount: [], wrecks: [] }, workT = 0, taskT = null, strike = -1, stairAt, rareT = 0, cast = null;
+  let seed = 0x51f15e, S = null, P0 = null, sv = { t: -9, x: 0, y: 0, trees: [], fount: [], wrecks: [] }, workT = 0, taskT = null, strike = -1, stairAt, rareT = 0, cast = null, toilT = 0;
   const rn = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296), pick1 = a => a[Math.floor(rn() * a.length)];
   const hs = (a, b, c) => { let h = (a * 374761393 + b * 668265263 + (c || 0) * 2147483647) >>> 0; h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
   const less = () => SETTINGS.fx === 'reduced', slow = () => VFX.dens < (less() ? .3 : .6), quiet = () => less() || slow();   // quiet: nothing of rank 0
@@ -145,19 +145,42 @@ const WFX = (() => {
     }
   }
 
-  /* ----- the ground round you, looked over once a second: shores, trees, fountains ----- */
-  const wet = t => t === T.WA || t === T.SH, land = (x, y) => { const t = tAt(x, y); return !wet(t) && t !== T.BR && t !== T.RK; }, EX = [.5, .64, .5, .34], EY = [.64, .5, .34, .5];   // the painted bank reaches over the water's edge
+  /* ----- other players at work (online) -----
+     The server says when somebody's work begins or ends (combat 'toil', the enter payload's wk), not each stroke: the page keeps the
+     time itself, with the rhythm of your own work. e.toil: { w, x, y } at a node, { w } at a bench. */
+  const GATHERS = { mining: 1, lumberjacking: 1, forage: 1, fishing: 1 };
+  function toil(r) {   // the server's row, checked
+    if (!Array.isArray(r) || typeof r[0] !== 'string') return null; const w = r[0];
+    if (Object.hasOwn(GATHERS, w)) return Number.isFinite(r[1]) && Number.isFinite(r[2]) ? { w, x: r[1], y: r[2] } : null;
+    return w === 'repair' || w === 'smelt' || Object.hasOwn(SKILL, w) ? { w } : null;
+  }
+  function others() {
+    if (GT < toilT) return; toilT = GT + .1; if (quiet()) return; let n = 0;
+    for (const e of ents) {
+      const t = e.toil; if (!t || e.kind !== 'remote' || e.gone || e.ghost) continue;
+      if (e.x !== e._tlX || e.y !== e._tlY) { e._tlX = e.x; e._tlY = e.y; e._tl = null; continue; }   // walking: the end of the work comes a moment later
+      if ((e._tlT > GT && e._tl === t) || !near(e.x, e.y, 14) || !seen(e.x, e.y)) continue;
+      if (e._tl !== t) { e._tl = t; e._tlN = 0; e._tlT = GT + .3 + hs(e.nid | 0, 3) * .5; continue; } if (++n > 6) break; const i = e._tlN++;   // a crowd of smiths takes turns
+      if (GATHERS[t.w]) {
+        const x = t.x + .5, y = t.y + .5, l = Math.hypot(e.x - x, e.y - y) || 1, q = t.w === 'forage' ? 0 : .3, f = e.x - e.y > x - y; e._tlT = GT + (SF.GATHER_TIME[t.w] + .15) / (t.w === 'forage' ? 1 : 2);
+        if (t.w === 'fishing') { if (i % 4) beat('float', x, y); else play('w_splash', x, y, { sc: .6 }); }
+        else beat(t.w === 'mining' ? 'mine' : t.w === 'forage' ? 'pick' : 'chop', x + (e.x - x) / l * q, y + (e.y - y) / l * q, f);
+      } else { const k = t.w === 'repair' ? (benchOf(e, 'smith').hands ? 'saw' : 'smith') : t.w === 'smelt' ? 'smelt' : SKILL[t.w]; e._tlT = GT + (k === 'cook' || k === 'brew' || k === 'smelt' ? 1.1 : .58); craftBeat(e, k); }
+    }
+  }
+
+  /* ----- the ground round you, looked over once a second: trees, fountains ----- */
+  const wet = t => t === T.WA || t === T.SH;
   function survey() {
-    if (GT - sv.t < 1 && Math.hypot(P.x - sv.x, P.y - sv.y) < 3) return; sv.t = GT; sv.x = P.x; sv.y = P.y; sv.shore.length = sv.trees.length = sv.fount.length = 0; const X = Math.floor(P.x), Y = Math.floor(P.y), R = 17;
+    if (GT - sv.t < 1 && Math.hypot(P.x - sv.x, P.y - sv.y) < 3) return; sv.t = GT; sv.x = P.x; sv.y = P.y; sv.trees.length = sv.fount.length = 0; const X = Math.floor(P.x), Y = Math.floor(P.y), R = 17;
     for (let y = Y - R; y <= Y + R; y++) for (let x = X - R; x <= X + R; x++) {
       if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1) continue; const t = tAt(x, y);
-      if (t === T.TR) sv.trees.push(x, y); else if (wet(t)) { const a = [land(x, y - 1), land(x - 1, y), land(x, y + 1), land(x + 1, y)]; if (!(a[0] || a[2]) !== !(a[1] || a[3]) && hs(x, y, 1) < .85) for (let s = 0; s < 4; s++) if (a[s]) sv.shore.push(x, y, s); }   // a straight edge only: at a corner two lines would cross
+      if (t === T.TR) sv.trees.push(x, y);
       const pc = PIECES.get(y * W + x); if (pc) for (const p of pc) if (p.id === 'td_fountain') sv.fount.push(p); else if (/^(td_tree_(small|small_b|blossom)|tree_autumn_birch)$/.test(p.id)) sv.trees.push(x, y);
     }
   }
   function ground(g, vis, v) {   // drawn on the ground itself, under everybody
     const on = (X, Y) => X > v.x - 40 && X < v.x + v.w + 40 && Y > v.y - 40 && Y < v.y + v.h + 60, wx = typeof wxHere === 'function' && wxMode() !== 'off' ? wxHere() : null, rain = wx && wx.i > .2 && (wx.kind === 'rain' || wx.kind === 'storm');
-    if (VFX.pxHas('w_shore')) for (let i = 0, n = 0; i < sv.shore.length; i += 3) { const x = sv.shore[i], y = sv.shore[i + 1], s = sv.shore[i + 2], X = SX(x + EX[s], y + EY[s]), Y = SY(x + EX[s], y + EY[s]); if (on(X, Y) && n++ < 90) draw(g, 'w_shore', X, Y, 1, s % 2 > 0, GT + hs(x >> 2, y >> 2) * 3 + (x + y) * .12); }
     for (const p of sv.fount) { const X = SX(p.x, p.y), Y = SY(p.x, p.y) - (p.h || 0); if (on(X, Y - 40)) vis.push({ d: (p.d === undefined ? p.x + p.y : p.d) + .01, p: { draw: () => VFX.pxLoop(g, 'w_fountain', X, Y, 1, p.x * 3) } }); }
     if (rain && !insideBuild(P.x, P.y) && VFX.pxHas('w_drop')) {   // rain on the ground: little crowns, and rings on water and in the wet of the road
       const n = Math.round((wxMode() === 'light' ? 12 : 44) * wx.i * Math.min(2, v.w * v.h / 230400)), per = .9;
@@ -173,11 +196,6 @@ const WFX = (() => {
       const age = SF_WEATHER.lightning(wxNowMs(), P.x, P.y); if (age >= 0 && age < 220) { const at_ = Math.round((wxNowMs() - age) / 50); if (Math.abs(at_ - strike) > 2) { strike = at_; const a = (hs(at_, 5) - .5) * 2.2 + Math.PI * 1.25, r = 9 + hs(at_, 6) * 3; VFX.px('bolt', P.x + Math.cos(a) * r, P.y + Math.sin(a) * r, { sc: 1, pri: 0, lt: 'bolt', flip: hs(at_, 7) < .5 }); } }
     }
   }
-  function ships() {   // spray at the bow of a ship under way
-    if (typeof SHIPV === 'undefined' || !SHIPV.list) return;
-    for (const s of SHIPV.list) { const o = s._wf || (s._wf = { x: s.x, y: s.y, t: GT, next: 0 }), dt = GT - o.t; if (dt < .25) continue; const v = Math.hypot(s.x - o.x, s.y - o.y) / dt, dx = s.x - o.x, dy = s.y - o.y; o.x = s.x; o.y = s.y; o.t = GT;
-      if (v < .4 || v > 30 || !near(s.x, s.y, 22) || GT < o.next) continue; o.next = GT + .38; const h = SHX.kind(s.kind).L / 2 + .8, l = Math.hypot(dx, dy) || 1, x = s.x + dx / l * h, y = s.y + dy / l * h; for (const q of [-.8, .8]) play('w_splash', x - dy / l * q, y + dx / l * q, { z: -36, sc: 1.2, flip: q > 0, d: x + y - 1, delay: q > 0 ? .1 : 0 }); play('w_ripple', s.x - dx / l * h, s.y - dy / l * h, { z: -30, sc: 1.8, d: s.x + s.y - h - 2 }); }   // the painted waterline lies below the deck's own height; rings spread in her wake
-  }
   function things() {   // wreckage still smoking, a rare thing on the ground catching the light
     if (GT < rareT) return; rareT = GT + 2.6;
     if (typeof ROADS !== 'undefined') for (const c of ROADS.by.values()) if (near(c.x, c.y) && c.pieces[0] && !c.pieces[0][1].faint) play('w_soot', c.x, c.y, { sc: 1.2, z: 8, d: c.x + c.y + 1 });
@@ -192,7 +210,7 @@ const WFX = (() => {
   function frame(g, vis, v) {
     if (!P) return; try {
       if (warm.length && GT > 4 && VFX.pxHas(warm[0])) warm.shift();
-      moved(); task(); folk(); ships(); things(); if (!v.dun && !v.st && !quiet()) { survey(); ground(g, vis, v); }
+      moved(); task(); folk(); others(); things(); if (!v.dun && !v.st && !quiet()) { survey(); ground(g, vis, v); }
       for (let i = L.length - 1; i >= 0; i--) { const e = L[i], s = due(e); if (s < 0) { L.splice(i, 1); continue; } if (!s) continue;
         if (e.d < e.x + e.y - .4 && !v.st) drawOne(g, e); else vis.push({ d: v.st ? 1e9 : e.d, p: { draw: () => { if (v.st) g.setTransform(1, 0, 0, 1, -CAM.x, -CAM.y); drawOne(g, e); if (v.st) g.setTransform(1, 0, 0, 1, -v.x, -v.y); } } }); }   // upstairs: in the storey's own frame
     } catch (e) { WFX.err = String(e && e.stack || e); }
@@ -213,5 +231,5 @@ const WFX = (() => {
       g.restore(); g.globalAlpha = 1;
     } catch (e) { WFX.err = String(e && e.stack || e); }
   }
-  return { heard, beat, play, trap, built, camp, gleam, standards, frame, after, kindOf, get count() { return L.length; }, get list() { return L; }, err: '' };
+  return { heard, toil, beat, play, trap, built, camp, gleam, standards, frame, after, kindOf, get count() { return L.length; }, get list() { return L; }, err: '' };
 })();

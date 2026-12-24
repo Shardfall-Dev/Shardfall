@@ -84,6 +84,11 @@ the run; a vendor's wage clock runs on world time; a command's records are writt
 - Nobody dies, crafts or trades with another player. In `--simple` play nobody buys reagents, potions or arrows or pays for repairs; in
   full play nobody buys potions or scrolls, places a house or pays its upkeep.
 - Full play: a fight's blows are counted from its length, not swung; a mage casts without mana or a spellbook.
+- Full play, 2026-12-23: a mage's damage a second is multiplied by `SF.MAGERY.VS_CREATURE` where the rules have it (the most it could
+  speed up a hunt, since mana also limits a mage) and it uses that many fewer spells a kill. `--tamers 0.1` makes that share of the
+  hunters hunt with a full pack at 1.3 times a warrior's damage (`docs/combat/PET_BALANCE.md`); the pack's food is not simulated.
+- The report also gives, per play style, the hours, kills and gold in and out (`flows`), the rare finds by tier and item (`rares`),
+  and what the random camps and road scenes did.
 
 ## The checks
 

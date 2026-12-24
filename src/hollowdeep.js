@@ -56,16 +56,13 @@ function hdProp(kind, x, y, o) { o = o || {};
   let k = HD_KIT[kind]; if (Array.isArray(k)) k = k[hash(Math.floor(x * 3), Math.floor(y * 3)) % k.length];
   if (k && ENV_SPR[k]) { const p = place(k, x, y, { col: !!o.col && !!ENV_COL[k] }); p.dun = 1; return p; }
   const p = place('__lm', x, y, { d: x + y }); p.draw = HDLMD[kind] || MYNOC_LMD[kind] || FLMD[kind] || LMD[kind] || HDLMD.lamp; p.lm = kind; p.dun = 1; Object.assign(p, o.extra || {}); if (o.col) addCol(x - o.col, y - o.col, x + o.col, y + o.col); return p; }
-/* drawing underground: the kit's wet cave floor and standing water, Blender rock faces (tinted to their metal once you have
+/* drawing underground (floors, walls, stairs and water: src/dungeonart.js): Blender rock faces (tinted to their metal once you have
    surveyed and identified them, spent when exhausted), the camp smelter and hanging lanterns. Falls back to the old tiles. */
-const HD_FLOOR = new Set([T.CF, T.RK, T.LP, T.FG, T.AN, T.CH]);
-const hdIn = (x, y) => { const L = levelOf(x, y); return !!L && L.dg === 'hollowdeep'; };
-function dunGroundId(t, x, y) { if (!hdIn(x, y)) return null; const v = 1 + hash(x, y) % 4, id = t === T.SH ? 'ground_hd_floor_wet_' + v : HD_FLOOR.has(t) ? 'ground_hd_floor_' + v : null; return id && ENV_SPR[id] ? id : null; }
 const HD_TINT = new Map(), HD_MASKI = {};
 function hdTinted(id, metal) {
   const key = id + '#' + metal; if (HD_TINT.has(key)) return HD_TINT.get(key);
-  const src = typeof ENV_MASK !== 'undefined' && ENV_MASK[id], s = ENV_SPR[id], im = s && ENVI[s[0]]; if (!src || !im) return null;
-  let mk = HD_MASKI[id]; if (!mk) { mk = HD_MASKI[id] = new Image(); mk.src = src; } if (!mk.complete || !mk.naturalWidth) return null;
+  const src = typeof ENV_MASK !== 'undefined' && ENV_MASK[id], s = ENV_SPR[id], im = s && envIm(s[0]); if (!src || !im) return null;
+  let mk = HD_MASKI[id]; if (!mk) { mk = HD_MASKI[id] = SF_ART.img(src); } if (!mk.complete || !mk.naturalWidth) return null;
   const c = document.createElement('canvas'); c.width = s[3]; c.height = s[4]; const g = c.getContext('2d', { willReadFrequently: true });
   g.drawImage(mk, 0, 0); const M = g.getImageData(0, 0, s[3], s[4]).data; g.clearRect(0, 0, s[3], s[4]); g.drawImage(im, s[1], s[2], s[3], s[4], 0, 0, s[3], s[4]);
   const d = g.getImageData(0, 0, s[3], s[4]), A = d.data, col = SF.METAL[metal].col, Pc = [1, 3, 5].map(j => parseInt(col.slice(j, j + 2), 16)), ref = 140;   // the ore is painted as plain iron (luminance about 140)
@@ -75,12 +72,13 @@ function hdTinted(id, metal) {
 /* every dungeon draws its lamps, ore faces and chests with kit art; the lamp is the one its own kit has */
 const DUN_LAMP = { bell: 'sb_lantern', liarskeep: 'kp_candelabra', giltmaw: 'gm_brazier', sorrowstone: 'sr_ghostlamp', wyrmhold: 'wh_brazier' };
 function dunTall(g, t, x, y) {
+  if (dunStone(g, t, x, y)) return true;
   if (t !== T.RK && t !== T.FG && t !== T.LP && t !== T.CH) return false;
   const L = levelOf(x, y); if (!L) return false;
   let id = t === T.FG ? 'hd_forge' : t === T.LP ? DUN_LAMP[L.dg] || 'hd_lantern' : null, metal = null;
   if (t === T.CH) { const c = CHESTS.get(y * W + x); id = c && c.open ? 'gm_chest_broken' : 'chest_iron'; }
   if (t === T.RK) { const st = RES.get(y * W + x); if (st && st.n <= 0) id = 'hd_vein_spent'; else { id = ['hd_vein_a', 'hd_vein_b', 'hd_vein_c'][hash(x, y) % 3]; const sv = P && P.cx && P.cx.survey && surveyOf(x, y); if (sv && sv.id && sv.id !== 'iron') metal = sv.id; } }
-  const s = ENV_SPR[id]; if (!s || !ENVI[s[0]]) return false;
+  const s = ENV_SPR[id]; if (!s || !envIm(s[0])) return false;
   const tc = metal && hdTinted(id, metal); if (tc) { g.drawImage(tc, Math.round(SX(x + .5, y + .5) - s[5]), Math.round(SY(x + .5, y + .5) - s[6])); return true; }
   envDraw(g, id, x + .5, y + .5); return true;
 }

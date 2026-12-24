@@ -373,3 +373,12 @@ test('BW-07 hired guards can be slain by the side\'s enemies only: one fewer at 
   assert.equal(pa.armed, 0);
   (w as any).bannerGuardsSync('realm'); assert.equal(guards().length, 1, 'no rebuild brings him back');
 });
+
+test('hired guards: an enemy who has only just come into the world is left alone until it strikes one of them itself', () => {
+  const env = side(2), { w, BB } = env; Object.assign(BB.towns.get('mynoc')!, { guards: 2, upkeepAt: BB.now() + 864e5 }); (w as any).bannerGuardsSync('realm');
+  const guards = () => [...(w as any).bannerGuards.values()].flatMap((g: any) => g.w.list), g = guards()[0];
+  const pa = join(w, 'Pat', g.s.x + .8, g.s.y, person(true)); w.step(); BB.swear({ id: pa.characterId, acc: pa.accountId, name: 'Pat' }, 'pact', null); BB.entered.set(pa.characterId, BB.now());
+  const run = (n: number) => { for (let i = 0; i < n; i++) { at(pa, { x: g.s.x + .8, y: g.s.y }); w.step(); } }; pa.hp = 1e5; run(200); assert.ok(pa.hp >= 1e5 - 1 || pa.hp >= SF.maxHp(pa.ch), 'left alone');
+  pa.hp = 1e5; g.hp = 1e5; g.max = 1e5; assert.equal(w.target(pa.characterId, g.nid), null); run(400);
+  assert.ok(pa.hp < 1e5, 'they strike back'); w.remove(pa.characterId); assert.equal((w as any).guardStruck.size, 0);
+});

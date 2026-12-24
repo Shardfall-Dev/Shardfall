@@ -144,14 +144,19 @@
     "LF": 0.45,
     "RF": 0.57
    }
+  },
+  "idle": {
+   "frames": 48,
+   "head": "bone_5",
+   "neck": "bone_4"
   }
  },
  "actions": [
   {
    "name": "Idle",
    "action": "Idle",
-   "frames": 6,
-   "fps": 6
+   "frames": 8,
+   "fps": 4
   },
   {
    "name": "Walk",

@@ -21,7 +21,7 @@ import HEARTHWAKE = require('../../../shared/hearthwake');   // the winter event
 export interface Grant { id: string; qty: number; starter?: boolean; ifNone?: boolean; worn?: number }
 export interface Deliver { id: string; mat?: string; n: number; fresh?: boolean; own?: string }
 export interface StepDef { need?: number; deliver?: Deliver; have?: true; show?: true }
-export interface QuestDef { id: string; n: string; npc: string; town: string | null; giver: string | null; skill: string | null; min: number; after: string | null; season?: string | null; grant: Grant[]; reward: { gold: number; items: Grant[] }; steps: StepDef[] }
+export interface QuestDef { id: string; n: string; npc: string; town: string | null; giver: string | null; skill: string | null; min: number; after: string | null; season?: string | null; not?: string[]; grant: Grant[]; reward: { gold: number; items: Grant[] }; steps: StepDef[] }
 export interface Practice { key: string; q: string; step: number; type: string; n: number; name: string; hp: number; soft: [number, number]; near: number; every: number; x: number; y: number }
 /* MP-05-10b: the Quay's marked faces (game.js QUAY_ROCKS: Dena lends a pick there while pick's quests are active) and Mara's anvil
    (game.js QUAY_ANVIL: she lends tongs there while tongs' quests are active) */
@@ -147,6 +147,52 @@ export const STEP_RULES: Record<string, Rule> = {
   'ML1.0': e => e.type === 'cast' ? 1 : 0,   // The Lamps of Moonglen (Magister Orrin)
   'ML1.1': e => e.type === 'talk' && e.npc.startsWith('Astronomer Iska') ? 1 : 0,
   'FT1.0': e => e.type === 'kill' && e.mon === 'footpad' ? 1 : 0,   // Footpads in the Outer Fields (Roderic Hale)
+  /* Road quests, batch 7 (game.js GQD BN1..DW1) */
+  'BN1.0': e => e.type === 'voyage' && e.kind === 'ferry' ? 1 : 0,   // The Rope Across the Strait (Maeve)
+  'BN1.1': e => e.type === 'talk' && e.npc.startsWith('Dorn') ? 1 : 0,
+  'BN2.0': e => e.type === 'kill' && (e.mon === 'grey_wolf' || e.mon === 'timber_wolf' || e.mon === 'dire_wolf') ? 1 : e.type === 'tame' && (e.mon === 'grey_wolf' || e.mon === 'timber_wolf' || e.mon === 'dire_wolf') ? 3 : 0,   // Wolves Past the Fields: three killed, or one tamed
+  'BN3.0': e => e.type === 'talk' && e.npc.startsWith('Sister Moira') ? 1 : 0,   // Rowan’s Winter Shelf
+  'BN3.1': e => e.type === 'make' && e.out === 'draught_lesser' ? e.qty : 0,
+  'BN4.0': e => e.type === 'talk' && (e.npc.startsWith('Old Cray') || e.npc.startsWith('Adda')) ? 1 : 0,   // The Mule Called Turnip
+  'BN4.1': e => e.type === 'talk' && (e.npc.startsWith('Wat,') || e.npc.startsWith('Bess Kettleby')) ? 1 : 0,
+  'MO1.0': e => e.type === 'make' && e.out === 'map_local' ? 1 : 0,   // The Tide That Keeps Its Own Time
+  'MO1.1': e => e.type === 'camp' && e.op === 'made' ? 1 : 0,
+  'MO1.2': e => e.type === 'talk' && e.npc.startsWith('Archivist Venn') ? 1 : 0,
+  'MO2.0': e => e.type === 'hide' || (e.type === 'kill' && (e.mon === 'harpy' || e.mon === 'stone_harpy')) ? 1 : 0,   // Wings Over the Marsh Path
+  'MO3.0': e => e.type === 'harvest' && e.skill === 'fishing' ? e.qty : 0,   // Fish Night at the College
+  'VS4.0': e => (e.type === 'party' && e.op === 'join') || (e.type === 'board' && e.op === 'pin') ? 1 : 0,   // Nobody Walks Alone
+  'VS4.1': e => e.type === 'escort' && e.op === 'take' ? 1 : 0,
+  'VS4.2': e => e.type === 'escort' && e.op === 'done' ? 1 : 0,
+  'DB1.0': e => e.type === 'kill' ? (e.mon === 'captain' ? 2 : e.mon === 'sentinel' ? 1 : 0) : 0,   // The dungeon stories: DB1 Sunken Bell
+  'DL1.0': e => e.type === 'kill' && e.mon === 'mummy' ? 1 : 0,   // Liar’s Keep
+  'DL1.1': e => e.type === 'talk' && e.npc.startsWith('Astronomer Iska') ? 1 : 0,
+  'DH1.0': e => e.type === 'kill' && e.mon === 'earth_elemental' ? 1 : 0,   // Hollowdeep
+  'DH1.1': e => e.type === 'talk' && e.npc.startsWith('Tollin') ? 1 : 0,
+  'DG1.0': e => e.type === 'kill' ? (e.mon === 'giant_serpent' ? 2 : e.mon === 'alligator' ? 1 : 0) : 0,   // Gilt Maw
+  'DG1.1': e => e.type === 'trade' && e.op === 'deposit' && (e.gold ?? 0) > 0 ? 1 : 0,
+  'DS1.0': e => e.type === 'kill' ? (e.mon === 'grave_knight' ? 2 : e.mon === 'pale_wraith' ? 1 : 0) : 0,   // Sorrowstone
+  'DS1.1': e => e.type === 'talk' && e.npc.startsWith('Brother Cael') ? 1 : 0,
+  'DW1.0': e => e.type === 'kill' && e.mon.startsWith('tithe_') ? 1 : 0,   // Wyrmhold
+  'DW1.1': e => e.type === 'bandage' && e.kind === 'heal' ? 1 : 0,
+  /* The Winter Ledger (game.js GQD WL1..WL6C, docs/lore/THE_WINTER_LEDGER.md): six chapters, the last a choice of three */
+  'WL1.0': e => e.type === 'talk' && e.npc.startsWith('Aldous Penwright') ? 1 : 0,
+  'WL1.1': e => e.type === 'kill' ? (e.mon === 'bellkeeper' ? 3 : e.mon === 'captain' ? 2 : e.mon === 'sentinel' ? 1 : 0) : 0,
+  'WL2.0': e => e.type === 'kill' ? (e.mon === 'false_king' ? 3 : e.mon === 'mummy' ? 1 : 0) : 0,
+  'WL2.1': e => e.type === 'talk' && e.npc.startsWith('Astronomer Iska') ? 1 : 0,
+  'WL3.0': e => e.type === 'kill' ? (e.mon === 'hollow_mother' ? 3 : e.mon === 'earth_elemental' ? 1 : 0) : 0,
+  'WL3.1': e => e.type === 'talk' && e.npc.startsWith('Bess Kettleby') ? 1 : 0,
+  'WL4.0': e => e.type === 'kill' ? (e.mon === 'gilded_wyrm' ? 3 : e.mon === 'giant_serpent' ? 1 : 0) : 0,
+  'WL4.1': e => e.type === 'talk' && e.npc.startsWith('Old Cray') ? 1 : 0,
+  'WL5.0': e => e.type === 'kill' ? (e.mon === 'sorrow_lich' ? 4 : e.mon === 'grave_knight' ? 2 : e.mon === 'pale_wraith' ? 1 : 0) : 0,
+  'WL5.1': e => e.type === 'talk' && e.npc.startsWith('Maeve') ? 1 : 0,
+  'WL6K.0': e => e.type === 'talk' && e.npc.startsWith('Chamberlain Aldric Vane') ? 1 : 0,   // the crown
+  'WL6K.1': e => e.type === 'kill' ? (e.mon === 'archdaemon' ? 5 : e.mon === 'tithe_high_priest' ? 4 : e.mon === 'tithe_priest' ? 2 : e.mon.startsWith('tithe_') ? 1 : 0) : 0,
+  'WL6T.0': e => e.type === 'talk' && e.npc.startsWith('Quill') ? 1 : 0,   // the charter towns
+  'WL6T.1': e => e.type === 'talk' && e.npc.startsWith('Maeve') ? 1 : 0,
+  'WL6T.2': e => e.type === 'kill' && (e.mon.startsWith('tithe_') || e.mon === 'archdaemon') ? 1 : 0,
+  'WL6T.3': e => e.type === 'bandage' && e.kind === 'heal' ? 1 : 0,
+  'WL6C.0': e => e.type === 'hide' ? 1 : 0,   // the dead
+  'WL6C.1': e => e.type === 'bandage' && e.kind === 'heal' ? 1 : 0,
   /* MP-05-10c: A Light for the Quay (game.js questCrabKilled: the beacon's crab down by any blow or spell of the character's own;
      useBeacon: the beacon lit) */
   'LQ1.0': e => e.type === 'kill' && e.mon === 'wreckcrab' && e.practice === 'crab' ? 1 : 0,
@@ -200,7 +246,7 @@ export const questsAt = (B: QuestBook, post: { role: string; town: string | null
 
 /* game.js dlvOk / dlvCount: the pieces that count for a delivery */
 function dlvOk(SF: any, v: Deliver, q: QState, it: any) {
-  return it.id === v.id && (!v.mat || SF.matOf(it) === v.mat) && !(v.fresh && it.starter) && !(v.own && (q.own || []).length && !q.own!.includes(it.sid));
+  return it.id === v.id && !it.blessed && (!v.mat || SF.matOf(it) === v.mat) && !(v.fresh && it.starter) && !(v.own && (q.own || []).length && !q.own!.includes(it.sid));
 }
 const dlvCount = (SF: any, ch: any, v: Deliver, q: QState) => ch.pack.items.reduce((a: number, it: any) => a + (dlvOk(SF, v, q, it) ? it.qty : 0), 0);
 
@@ -247,6 +293,9 @@ export function accept(SF: any, B: QuestBook, ch: any, id: string, now: number, 
   if (d.season && !seasonOn(d.season)) return { ok: false, reason: d.season === HEARTHWAKE.ID ? `${HEARTHWAKE.NAME} is over. ${d.giver || 'The giver'} has that work again from ${HEARTHWAKE.opensText()}.` : 'That work is not offered now.' };
   if (d.skill && SF.SK.value(ch, d.skill) < d.min) return { ok: false, reason: `Needs ${SF.SKILL[d.skill].n} ${d.min}.` };
   if (d.after && stateOf(ch, d.after).s !== 'done') return { ok: false, reason: `Finish ${B.byId.get(d.after)!.n} first.` };
+  /* a choice (game.js gqShut): shut for good once any of the quests it names has been taken */
+  const other = (d.not || []).find(o => stateOf(ch, o).s !== 'none');
+  if (other) return { ok: false, reason: `You gave your word elsewhere (${B.byId.get(other) ? B.byId.get(other)!.n : other}). This road is closed to you.` };
   const L = grantList(SF, B, ch, d), g = grantAll(SF, ch, L);
   if (!g.ok) return { ok: false, reason: 'Your pack is too full to take the practice materials. Make room first.' };
   questsOf(ch)[id] = { s: 'active', p: [], at: Math.floor(now) };

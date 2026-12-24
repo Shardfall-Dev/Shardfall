@@ -1,0 +1,192 @@
+{
+ "atlases": {
+  "royal": "assets/art/envkit/royal-v1/atlas_royal.png"
+ },
+ "colliders": {},
+ "contract": "ENV_SPR [atlas, sx, sy, w, h, pivotX, pivotY]; pivot = the game point (tile corner or prop foot) in sprite pixels",
+ "kinds": {
+  "rk_brazier": "prop",
+  "rk_canopy": "hang",
+  "rk_dais": "hang",
+  "rk_gate": "hang",
+  "rk_gatetower": "hang",
+  "rk_glass_n": "hang",
+  "rk_glass_w": "hang",
+  "rk_pillar": "prop",
+  "rk_porch": "hang",
+  "rk_stag": "prop",
+  "rk_standard": "prop",
+  "rk_tapestry_w": "hang",
+  "rk_throne": "prop",
+  "rk_tower_a": "hang",
+  "rk_tower_b": "hang",
+  "rk_turret": "hang",
+  "rk_urn": "prop",
+  "rk_wallbanner": "hang"
+ },
+ "kit": "royal-v1",
+ "sprites": {
+  "rk_brazier": [
+   "royal",
+   126,
+   639,
+   72,
+   74,
+   17,
+   66
+  ],
+  "rk_canopy": [
+   "royal",
+   2,
+   438,
+   126,
+   199,
+   65,
+   178
+  ],
+  "rk_dais": [
+   "royal",
+   130,
+   438,
+   346,
+   176,
+   175,
+   89
+  ],
+  "rk_gate": [
+   "royal",
+   604,
+   2,
+   206,
+   290,
+   100,
+   240
+  ],
+  "rk_gatetower": [
+   "royal",
+   378,
+   2,
+   150,
+   379,
+   75,
+   342
+  ],
+  "rk_glass_n": [
+   "royal",
+   972,
+   438,
+   45,
+   94,
+   24,
+   96
+  ],
+  "rk_glass_w": [
+   "royal",
+   2,
+   639,
+   45,
+   94,
+   21,
+   96
+  ],
+  "rk_pillar": [
+   "royal",
+   690,
+   438,
+   71,
+   136,
+   21,
+   126
+  ],
+  "rk_porch": [
+   "royal",
+   812,
+   2,
+   117,
+   218,
+   64,
+   187
+  ],
+  "rk_stag": [
+   "royal",
+   763,
+   438,
+   109,
+   127,
+   39,
+   107
+  ],
+  "rk_standard": [
+   "royal",
+   478,
+   438,
+   94,
+   144,
+   24,
+   136
+  ],
+  "rk_tapestry_w": [
+   "royal",
+   874,
+   438,
+   47,
+   98,
+   23,
+   101
+  ],
+  "rk_throne": [
+   "royal",
+   574,
+   438,
+   114,
+   138,
+   39,
+   118
+  ],
+  "rk_tower_a": [
+   "royal",
+   2,
+   2,
+   186,
+   434,
+   93,
+   388
+  ],
+  "rk_tower_b": [
+   "royal",
+   190,
+   2,
+   186,
+   434,
+   93,
+   388
+  ],
+  "rk_turret": [
+   "royal",
+   530,
+   2,
+   72,
+   306,
+   36,
+   289
+  ],
+  "rk_urn": [
+   "royal",
+   49,
+   639,
+   75,
+   79,
+   20,
+   69
+  ],
+  "rk_wallbanner": [
+   "royal",
+   923,
+   438,
+   47,
+   98,
+   24,
+   101
+  ]
+ }
+}

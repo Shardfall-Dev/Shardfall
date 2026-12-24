@@ -101,7 +101,7 @@ test('Arcane Arrow: mana at once, reagents when the preparation ends, held, rele
   assert.ok(out.some(m => m[2].k === 'missile' && m[2].t === c.nid), 'the arrow flies');
   out.length = 0; steps(w, Math.ceil(sp.delay / MV.STEP) + 1);
   const hit = out.find(m => m[2].k === 'spell' && !m[2].ph && m[2].t === c.nid); assert.ok(hit, 'it lands');
-  assert.ok(hit![2].dmg >= 0 && hit![2].dmg <= 4 * 1.2, 'Arcane Arrow is 1d4 scaled by Evaluating Intelligence: ' + hit![2].dmg);
+  assert.ok(hit![2].dmg >= 0 && hit![2].dmg <= 4 * 1.2 * MG.VS_CREATURE, 'Arcane Arrow is 1d4 scaled by Evaluating Intelligence, doubled on a creature: ' + hit![2].dmg);
   assert.equal(c.hp, hp0 - hit![2].dmg); assert.ok(c.target === a.nid || c.state === 'flee', 'the creature turns on the caster');
 });
 
@@ -180,11 +180,24 @@ test('Mindburst: the weaker mind takes a quarter of the difference, and a caster
   a.mg.held = { id: 'magery.37', scroll: false, until: w.now + 30 };
   assert.equal(w.cast('Ilse', { op: 'release', nid: c.nid }), null); steps(w, 22);
   const hit = out.find(m => m[2].k === 'spell' && !m[2].ph && m[2].t === c.nid); assert.ok(hit, 'the bear takes it');
-  assert.ok(hit![2].dmg <= Math.floor((100 - (c.d.int ?? 20 + Math.round(c.d.diff! * .6))) / 4)); assert.equal(c.hp, hp0 - hit![2].dmg);
+  assert.ok(hit![2].dmg <= MG.VS_CREATURE * Math.floor((100 - (c.d.int ?? 20 + Math.round(c.d.diff! * .6))) / 4)); assert.equal(c.hp, hp0 - hit![2].dmg);
   ch.int = 5; a.mg.held = { id: 'magery.37', scroll: false, until: w.now + 30 }; a.mg.readyAt = 0; out.length = 0; const me0 = a.hp;
   assert.equal(w.cast('Ilse', { op: 'release', nid: c.nid }), null); steps(w, 22);
   const back = out.find(m => m[2].k === 'spell' && !m[2].ph && m[2].t === a.nid); assert.ok(back && back[2].back, 'it backfires on the caster');
   assert.ok(a.hp <= me0);
+});
+
+test('PL-08-01: an attack spell does double on a wild creature and as before on a pet, a summon or with Earthshaker', () => {
+  assert.equal(MG.VS_CREATURE, 2);
+  assert.equal(MG.vsCreature(MG.SPELL['magery.18']), 2); assert.equal(MG.vsCreature(MG.SPELL['magery.55']), MG.SPELL['magery.55'].effect === 'area_percent_hit' ? 1 : 2);
+  const hurtBy = (mark: 'pet' | 'summon' | null) => {
+    const { w, out } = world(); const o = openPatch(8); const a = join(w, 'Ilse', o.x, o.y); const p = pop(w); p.clear();
+    const c = p.spawnAt(keyOf('grizzly_bear'), o.x + 4, o.y)!; c.d = Object.assign({}, c.d, { resist: 0 }); if (mark) (c as any)[mark] = { owner: 'someone else' };
+    (w as any).spellOnCreature(a, MG.SPELL['magery.05'], p, c, 4, 100, 100);
+    return out.find(m => m[2].k === 'spell' && m[2].t === c.nid)![2].dmg as number;
+  };
+  const wild = hurtBy(null); assert.ok(wild >= 8, 'a 4 roll with a full focus is at least 8 on a wild creature: ' + wild);
+  assert.equal(hurtBy('pet') * 2, wild); assert.equal(hurtBy('summon') * 2, wild);
 });
 
 /* ---------- MP-05-06b: poison and cures (magic.js cureActor / poisonHit, Cure Venom, Circle of Cure, Inflict Poison) ---------- */

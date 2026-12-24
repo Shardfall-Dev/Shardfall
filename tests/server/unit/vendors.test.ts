@@ -134,7 +134,10 @@ test('UOR-4a: stocking, prices, buying with backpack then bank gold, the owner t
   gold(b, 100); SF.addItem(b.ch.bank, Object.assign(SF.newItem('gold', 500), { sid: uid() }));
   w.vendorOpen(bid, { at: v.keeper.nid }); const view = last(out, b, 'view'); assert.equal(view.mine, false); assert.equal(view.goods.length, 2); assert.equal('gold' in view, false, 'the vendor\'s gold is the owner\'s business');
   assert.equal(view.goods[0].price, 250); assert.equal(view.purse, 600);
+  const shown = () => out.filter(m => m[0] === b && m[2].k === 'vendor' && m[2].op === 'view').length, before = shown();
   assert.match(w.vendor(bid, { op: 'buy', at: v.keeper.nid, item: blade.sid, price: 300 })!, /price has changed/, 'a stale price never buys');
+  assert.equal(shown(), before + 1, 'and the buyer\'s window is sent again with the new price');
+  assert.match(w.vendor(bid, { op: 'buy', at: v.keeper.nid, item: uid(), price: 300 })!, /no longer for sale/); assert.equal(shown(), before + 2, 'a sold good leaves the window');
   assert.match(w.vendor(bid, { op: 'stock', at: v.keeper.nid, item: uid(), price: 5 })!, /Only the one who hired/);
   b.s.x = h.x + 2.5; b.s.y = h.y + 6.3; assert.match(w.vendor(bid, { op: 'buy', at: v.keeper.nid, item: blade.sid, price: 250 })!, /Step inside/); b.s.x = h.x + 1.5; b.s.y = h.y + 4.5;
   assert.equal(w.vendor(bid, { op: 'buy', at: v.keeper.nid, item: blade.sid, price: 250 }), null);

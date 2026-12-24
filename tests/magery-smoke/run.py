@@ -5,8 +5,9 @@ from playwright.sync_api import sync_playwright
 here = os.path.dirname(os.path.abspath(__file__)); f = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.16.html')
 chrome = sys.argv[2] if len(sys.argv) > 2 else '/usr/bin/google-chrome'
 EXPECT = {
+  # mind, meteor and the fire pulses land on creatures, where an attack spell does double (MG.VS_CREATURE, PL-08-01)
   'casting.js': {'held': 'magery.05', 'release': True, 'learn': True, 'held2': 'magery.18', 'heldAt3': True, 'burst': {'hits': [2, 3.1]}},
-  'spells.js': {'mind': 14, 'quake': {'b2': 46, 'self': True}, 'meteor': [11, 11, 11], 'reactiveAfter': {'pool': 15, 'houndLost': 2, 'playerLost': 0}, 'firePulsesWithinSecond': 2,
+  'spells.js': {'mind': 28, 'quake': {'b2': 46, 'self': True}, 'meteor': [22, 22, 22], 'reactiveAfter': {'pool': 15, 'houndLost': 2, 'playerLost': 0}, 'firePulsesWithinSecond': 4,
                 'dispel': {'midBlocked': True, 'passAfterDispel': True}, 'immune': True, 'rebindWhileImmune': False, 'banished': True, 'creatureExpired': True, 'recall': True,
                 'overweightRejected': True, 'gatePanel': 'mgate', 'invis': True, 'invisAfterMove': False, 'night': True, 'form': 'boar', 'armed': True, 'remoteSpent': True, 'opened': True, 'savedHot': {'k': 'spell', 'id': 'magery.42'}},
   'cancel.js': {'hiddenIdle': True, 'prepGone': True, 'reserved': 4, 'prepLedger': {'pearlsBack': True, 'refundOnCancel': 2}, 'held': True, 'heldGone': True, 'recovering': True, 'holdLedger': {'pearls': True, 'refundOnCancel': 0}, 'escCleared': True},
@@ -66,6 +67,14 @@ with sync_playwright() as p:
     pg.evaluate("() => { const SF = __SF.SF; for (const r of Object.keys(SF.MAGERY.REAGENTS)) SF.addItem(__SF.P.pack, SF.newItem(r, 12)); SF.addItem(__SF.P.pack, SF.newItem('rune', 1)); }")
     out = pg.evaluate(open(os.path.join(here, name)).read()); bad = sub(exp, out) + [f'page error: {e}' for e in errs]
     print(('ok   ' if not bad else 'FAIL ') + name); [print('     ' + x) for x in bad]; fails += len(bad); pg.close()
+  # what answers a summoning looks like itself: the elementals and the daemon come from the creature sheets, never the plain shape
+  pg = b.new_page(viewport={'width': 900, 'height': 600}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+  pg.goto('file://' + f); pg.wait_for_timeout(600); pg.evaluate("o => __CC.quick(o)", {'name': 'Tess', 'template': 'mage'}); pg.wait_for_timeout(1200)
+  pg.evaluate("() => { const S = __SF, P = S.P; window.__sum = ['magery.60', 'magery.61', 'magery.62', 'magery.63', 'magery.64'].map((id, i) => S.addEnt({ kind: 'pet', type: null, name: id, x: P.x + 1 + i * .4, y: P.y, hp: 9, max: 9, until: 1e9, order: 'stay', slots: 0, summon: { id } })); }")
+  try: pg.wait_for_function("() => __sum.every(e => e._art)", timeout=15000); plain = []
+  except Exception: plain = pg.evaluate("() => __sum.filter(e => !e._art).map(e => e.name)") or ['?']
+  bad = [f'drawn as a plain shape: {x}' for x in plain] + [f'page error: {e}' for e in errs]
+  print(('ok   ' if not bad else 'FAIL ') + 'summoned elementals and daemon are drawn from the creature sheets'); [print('     ' + x) for x in bad]; fails += len(bad); pg.close()
   # phone (v0.60): while a spell is held the held-spell button sits on screen with its time left, and tapping it lets the spell go
   ctx = b.new_context(viewport={'width': 844, 'height': 390}, is_mobile=True, has_touch=True, device_scale_factor=1); pg = ctx.new_page(); errs = []
   pg.on('pageerror', lambda e: errs.append(str(e)))

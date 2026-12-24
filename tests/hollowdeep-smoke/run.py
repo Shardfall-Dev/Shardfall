@@ -87,7 +87,7 @@ with sync_playwright() as p:
   r = J("""() => { const S = __SF, H = S.HD, [x, y] = H.veins.hd2[0]; const fl = S.HD.rooms.hd1[1]; S.hdTinted('hd_vein_a', 'verite'); return { floor: S.dunGroundId(S.T.CF, fl.cx, fl.cy), wet: S.dunGroundId(S.T.SH, fl.cx, fl.cy), surface: S.dunGroundId(S.T.CF, 300, 300) }; }""")
   pg.wait_for_timeout(400)
   r2 = J("""() => { const S = __SF, c = S.hdTinted('hd_vein_a', 'verite'), g = document.createElement('canvas').getContext('2d'); if (!c) return null; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let gr = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] && d[i + 1] > d[i] + 25 && d[i + 1] > d[i + 2]) gr++; return { w: c.width, green: gr }; }""")
-  check(bool(r['floor']) and r['floor'].startswith('ground_hd_floor_') and r['wet'].startswith('ground_hd_floor_wet_') and r['surface'] is None, 'kit cave floor and wet floor underground, never on the surface', r)
+  check(bool(r['floor']) and r['floor'].startswith('dun_hollow_f') and r['wet'].startswith('dun_water_') and r['surface'] is None, 'kit cave floor and wet floor underground, never on the surface', r)
   check(r2 is not None and r2['green'] > 20, 'a surveyed verite face is tinted green from its R mask', r2)
 
   pg.wait_for_timeout(300)

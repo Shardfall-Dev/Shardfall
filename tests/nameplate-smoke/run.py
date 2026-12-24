@@ -28,7 +28,9 @@ CALM = "() => { for (const e of __SF.ents) if (e.kind === 'mon') { e.pacified = 
 # served over http: the people are drawn from the 3D sheets, which a file: page never loads (it would draw only their shadows)
 srv = socketserver.TCPServer(('127.0.0.1', 0), lambda *a, **k: http.server.SimpleHTTPRequestHandler(*a, directory=os.path.dirname(f), **k)); srv.RequestHandlerClass.log_message = lambda *a: None
 threading.Thread(target=srv.serve_forever, daemon=True).start(); URL = 'http://127.0.0.1:%d/%s' % (srv.server_address[1], os.path.basename(f))
-FREEZE = "() => { const S = __SF; for (const e of S.ents) if (e.kind === 'mon') { e.thinkFrozen = 1; } }"
+# nobody goes for the player from the crowd check on (the colour checks are done by then): on a slow machine six rats killed the 30-hit-point mage in real time,
+# and a ghost is shown no living creature's name
+QUIET = "() => { for (const e of __SF.ents) if (e.kind === 'mon') e.pacified = 1e12; }"
 
 def start(pg, errs):
     pg.on('pageerror', lambda e: errs.append(str(e)))
@@ -100,7 +102,7 @@ with sync_playwright() as p:
 
     # overlap: six rats on one spot get six readable, non-overlapping names
     pg.evaluate("() => { const S = __SF; window.__crowd = []; for (let i = 0; i < 6; i++) { const m = S.spawnMon('rat', 0, -3); m.x = S.P.x + .05 * i; m.y = S.P.y - 3; m.home = { x: m.x, y: m.y }; __crowd.push(m); } }")
-    pg.evaluate(CALM); pg.evaluate(STEP, 1)
+    pg.evaluate(CALM); pg.evaluate(QUIET); pg.evaluate(STEP, 1)
     cr = pg.evaluate("() => { __SF.render(); return __SF.NPM.pool.filter(l => __crowd.includes(l.e)).map(l => ({ x: l.x, y: l.y, oy: l.oy, w: l.w, h: l.h, crowded: l.crowded })); }")
     bad = [(i, j) for i in range(len(cr)) for j in range(i) if overlaps(cr[i], cr[j])]
     check(len(cr) == 6 and not bad, 'six overlapping rats: six names, none on top of another', bad)

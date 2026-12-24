@@ -1,0 +1,712 @@
+{
+ "atlases": {
+  "home": "assets/art/envkit/home-v1/atlas_home.png"
+ },
+ "colliders": {},
+ "contract": "ENV_SPR [atlas, sx, sy, w, h, pivotX, pivotY]; pivot = the game point (tile corner or prop foot) in sprite pixels",
+ "kinds": {
+  "hk_altar_x": "prop",
+  "hk_apples": "prop",
+  "hk_banner_blue_n": "hang",
+  "hk_banner_blue_w": "hang",
+  "hk_banner_red_n": "hang",
+  "hk_banner_red_w": "hang",
+  "hk_barrel": "prop",
+  "hk_bed_blue_n": "prop",
+  "hk_bed_blue_w": "prop",
+  "hk_bed_green_n": "prop",
+  "hk_bed_green_w": "prop",
+  "hk_bench_x": "prop",
+  "hk_bench_y": "prop",
+  "hk_bookcase_n": "prop",
+  "hk_bookcase_w": "prop",
+  "hk_bucket": "prop",
+  "hk_cabinet_n": "prop",
+  "hk_cabinet_w": "prop",
+  "hk_cage": "prop",
+  "hk_candles": "prop",
+  "hk_case_goods_n": "prop",
+  "hk_case_goods_w": "prop",
+  "hk_case_potions_n": "prop",
+  "hk_case_potions_w": "prop",
+  "hk_case_scrolls_n": "prop",
+  "hk_case_scrolls_w": "prop",
+  "hk_cauldron": "prop",
+  "hk_chair_e": "prop",
+  "hk_chair_n": "prop",
+  "hk_chair_s": "prop",
+  "hk_chair_w": "prop",
+  "hk_chest_n": "prop",
+  "hk_chest_w": "prop",
+  "hk_cot_n": "prop",
+  "hk_cot_w": "prop",
+  "hk_crate_apple": "prop",
+  "hk_crate_carrot": "prop",
+  "hk_crates": "prop",
+  "hk_dummy": "prop",
+  "hk_hoard_n": "prop",
+  "hk_hoard_w": "prop",
+  "hk_keg_n": "prop",
+  "hk_keg_w": "prop",
+  "hk_lectern": "prop",
+  "hk_night_n": "prop",
+  "hk_night_w": "prop",
+  "hk_pegs_n": "hang",
+  "hk_pegs_w": "hang",
+  "hk_shield_n": "hang",
+  "hk_shield_w": "hang",
+  "hk_smithbench_n": "prop",
+  "hk_smithbench_w": "prop",
+  "hk_stool": "prop",
+  "hk_table_bare_x": "prop",
+  "hk_table_bare_y": "prop",
+  "hk_table_books_x": "prop",
+  "hk_table_books_y": "prop",
+  "hk_table_set_x": "prop",
+  "hk_table_set_y": "prop",
+  "hk_top_books": "hang",
+  "hk_top_bottles": "hang",
+  "hk_top_coins": "hang",
+  "hk_top_goods": "hang",
+  "hk_vase": "prop",
+  "hk_wallshelf_n": "hang",
+  "hk_wallshelf_w": "hang",
+  "hk_weapons_n": "prop",
+  "hk_weapons_w": "prop",
+  "hk_workbench_n": "prop",
+  "hk_workbench_w": "prop"
+ },
+ "kit": "home-v1",
+ "sprites": {
+  "hk_altar_x": [
+   "home",
+   231,
+   109,
+   127,
+   80,
+   51,
+   56
+  ],
+  "hk_apples": [
+   "home",
+   697,
+   363,
+   58,
+   43,
+   15,
+   37
+  ],
+  "hk_banner_blue_n": [
+   "home",
+   360,
+   109,
+   46,
+   79,
+   23,
+   98
+  ],
+  "hk_banner_blue_w": [
+   "home",
+   928,
+   109,
+   47,
+   75,
+   24,
+   98
+  ],
+  "hk_banner_red_n": [
+   "home",
+   134,
+   109,
+   46,
+   93,
+   23,
+   108
+  ],
+  "hk_banner_red_w": [
+   "home",
+   182,
+   109,
+   47,
+   88,
+   24,
+   108
+  ],
+  "hk_barrel": [
+   "home",
+   757,
+   363,
+   58,
+   43,
+   15,
+   37
+  ],
+  "hk_bed_blue_n": [
+   "home",
+   408,
+   109,
+   129,
+   78,
+   55,
+   50
+  ],
+  "hk_bed_blue_w": [
+   "home",
+   539,
+   109,
+   127,
+   78,
+   55,
+   50
+  ],
+  "hk_bed_green_n": [
+   "home",
+   668,
+   109,
+   129,
+   78,
+   55,
+   50
+  ],
+  "hk_bed_green_w": [
+   "home",
+   799,
+   109,
+   127,
+   78,
+   55,
+   50
+  ],
+  "hk_bench_x": [
+   "home",
+   196,
+   363,
+   84,
+   48,
+   36,
+   32
+  ],
+  "hk_bench_y": [
+   "home",
+   282,
+   363,
+   84,
+   47,
+   36,
+   31
+  ],
+  "hk_bookcase_n": [
+   "home",
+   2,
+   2,
+   130,
+   105,
+   25,
+   92
+  ],
+  "hk_bookcase_w": [
+   "home",
+   134,
+   2,
+   130,
+   105,
+   25,
+   92
+  ],
+  "hk_bucket": [
+   "home",
+   728,
+   419,
+   24,
+   17,
+   8,
+   13
+  ],
+  "hk_cabinet_n": [
+   "home",
+   516,
+   216,
+   90,
+   70,
+   27,
+   56
+  ],
+  "hk_cabinet_w": [
+   "home",
+   118,
+   293,
+   90,
+   67,
+   27,
+   53
+  ],
+  "hk_cage": [
+   "home",
+   498,
+   363,
+   66,
+   45,
+   21,
+   35
+  ],
+  "hk_candles": [
+   "home",
+   210,
+   293,
+   89,
+   66,
+   18,
+   61
+  ],
+  "hk_case_goods_n": [
+   "home",
+   266,
+   2,
+   130,
+   105,
+   25,
+   92
+  ],
+  "hk_case_goods_w": [
+   "home",
+   398,
+   2,
+   130,
+   105,
+   25,
+   92
+  ],
+  "hk_case_potions_n": [
+   "home",
+   530,
+   2,
+   130,
+   105,
+   25,
+   92
+  ],
+  "hk_case_potions_w": [
+   "home",
+   662,
+   2,
+   130,
+   105,
+   25,
+   92
+  ],
+  "hk_case_scrolls_n": [
+   "home",
+   794,
+   2,
+   130,
+   105,
+   25,
+   92
+  ],
+  "hk_case_scrolls_w": [
+   "home",
+   2,
+   109,
+   130,
+   105,
+   25,
+   92
+  ],
+  "hk_cauldron": [
+   "home",
+   151,
+   419,
+   54,
+   37,
+   16,
+   31
+  ],
+  "hk_chair_e": [
+   "home",
+   965,
+   293,
+   56,
+   54,
+   16,
+   46
+  ],
+  "hk_chair_n": [
+   "home",
+   368,
+   363,
+   56,
+   47,
+   16,
+   39
+  ],
+  "hk_chair_s": [
+   "home",
+   2,
+   363,
+   69,
+   54,
+   16,
+   46
+  ],
+  "hk_chair_w": [
+   "home",
+   426,
+   363,
+   70,
+   47,
+   16,
+   39
+  ],
+  "hk_chest_n": [
+   "home",
+   905,
+   363,
+   63,
+   42,
+   29,
+   27
+  ],
+  "hk_chest_w": [
+   "home",
+   2,
+   419,
+   62,
+   42,
+   19,
+   27
+  ],
+  "hk_cot_n": [
+   "home",
+   769,
+   293,
+   97,
+   58,
+   41,
+   37
+  ],
+  "hk_cot_w": [
+   "home",
+   868,
+   293,
+   95,
+   58,
+   41,
+   37
+  ],
+  "hk_crate_apple": [
+   "home",
+   659,
+   419,
+   31,
+   19,
+   13,
+   13
+  ],
+  "hk_crate_carrot": [
+   "home",
+   554,
+   419,
+   34,
+   22,
+   14,
+   15
+  ],
+  "hk_crates": [
+   "home",
+   73,
+   363,
+   65,
+   52,
+   25,
+   42
+  ],
+  "hk_dummy": [
+   "home",
+   313,
+   216,
+   84,
+   71,
+   16,
+   64
+  ],
+  "hk_hoard_n": [
+   "home",
+   622,
+   363,
+   73,
+   44,
+   29,
+   27
+  ],
+  "hk_hoard_w": [
+   "home",
+   66,
+   419,
+   83,
+   42,
+   39,
+   27
+  ],
+  "hk_keg_n": [
+   "home",
+   521,
+   293,
+   86,
+   63,
+   25,
+   50
+  ],
+  "hk_keg_w": [
+   "home",
+   609,
+   293,
+   85,
+   63,
+   26,
+   50
+  ],
+  "hk_lectern": [
+   "home",
+   696,
+   293,
+   71,
+   59,
+   11,
+   54
+  ],
+  "hk_night_n": [
+   "home",
+   140,
+   363,
+   54,
+   49,
+   12,
+   43
+  ],
+  "hk_night_w": [
+   "home",
+   566,
+   363,
+   54,
+   45,
+   12,
+   39
+  ],
+  "hk_pegs_n": [
+   "home",
+   302,
+   419,
+   37,
+   29,
+   18,
+   72
+  ],
+  "hk_pegs_w": [
+   "home",
+   341,
+   419,
+   37,
+   29,
+   19,
+   72
+  ],
+  "hk_shield_n": [
+   "home",
+   476,
+   419,
+   18,
+   23,
+   7,
+   61
+  ],
+  "hk_shield_w": [
+   "home",
+   496,
+   419,
+   18,
+   23,
+   11,
+   61
+  ],
+  "hk_smithbench_n": [
+   "home",
+   301,
+   293,
+   108,
+   65,
+   40,
+   48
+  ],
+  "hk_smithbench_w": [
+   "home",
+   411,
+   293,
+   108,
+   65,
+   40,
+   48
+  ],
+  "hk_stool": [
+   "home",
+   261,
+   419,
+   39,
+   30,
+   10,
+   25
+  ],
+  "hk_table_bare_x": [
+   "home",
+   608,
+   216,
+   114,
+   68,
+   46,
+   46
+  ],
+  "hk_table_bare_y": [
+   "home",
+   724,
+   216,
+   115,
+   68,
+   46,
+   46
+  ],
+  "hk_table_books_x": [
+   "home",
+   841,
+   216,
+   114,
+   68,
+   46,
+   46
+  ],
+  "hk_table_books_y": [
+   "home",
+   196,
+   216,
+   115,
+   73,
+   46,
+   51
+  ],
+  "hk_table_set_x": [
+   "home",
+   2,
+   293,
+   114,
+   68,
+   46,
+   46
+  ],
+  "hk_table_set_y": [
+   "home",
+   399,
+   216,
+   115,
+   71,
+   46,
+   49
+  ],
+  "hk_top_books": [
+   "home",
+   692,
+   419,
+   34,
+   19,
+   15,
+   12
+  ],
+  "hk_top_bottles": [
+   "home",
+   441,
+   419,
+   33,
+   24,
+   16,
+   17
+  ],
+  "hk_top_coins": [
+   "home",
+   590,
+   419,
+   39,
+   21,
+   19,
+   13
+  ],
+  "hk_top_goods": [
+   "home",
+   516,
+   419,
+   36,
+   23,
+   18,
+   15
+  ],
+  "hk_vase": [
+   "home",
+   631,
+   419,
+   26,
+   21,
+   7,
+   18
+  ],
+  "hk_wallshelf_n": [
+   "home",
+   817,
+   363,
+   42,
+   43,
+   21,
+   78
+  ],
+  "hk_wallshelf_w": [
+   "home",
+   861,
+   363,
+   42,
+   43,
+   21,
+   78
+  ],
+  "hk_weapons_n": [
+   "home",
+   2,
+   216,
+   96,
+   75,
+   33,
+   58
+  ],
+  "hk_weapons_w": [
+   "home",
+   100,
+   216,
+   94,
+   75,
+   32,
+   58
+  ],
+  "hk_workbench_n": [
+   "home",
+   380,
+   419,
+   59,
+   29,
+   23,
+   21
+  ],
+  "hk_workbench_w": [
+   "home",
+   207,
+   419,
+   52,
+   36,
+   23,
+   26
+  ]
+ }
+}

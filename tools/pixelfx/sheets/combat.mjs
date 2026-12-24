@@ -42,4 +42,10 @@ export const SHEETS = {
   shaft: ["./own/magic.js#shaft", {}, { fps: 15, light: 0.5, tint: true }],
   missile: [V + "fire/fireball.js", { palette: ["#303030", "#606060", "#949494", "#cccccc", "#ffffff"] }, { fps: 20, light: 0.55 , tint: true }],
   dust: ["./own/magic.js#dust", {}, { fps: 15, light: 0, tint: true }],
+  // each spell its own shape on the way (own/spells.js): Arcane Arrow, Aether Bolt, Mindburst; and the two great fires
+  dart: ["./own/spells.js#dart", {}, { fps: 20, light: 0.55, tint: true }],
+  orbit: ["./own/spells.js#orbit", {}, { fps: 20, light: 0.55, tint: true }],
+  pulse: ["./own/spells.js#pulse", {}, { fps: 20, light: 0.45, tint: true }],
+  column: ["./own/spells.js#column", {}, { fps: 15, light: 0.5, lazy: true }],
+  blast: ["./own/spells.js#blast", {}, { fps: 18, light: 0.55, lazy: true }],
 };

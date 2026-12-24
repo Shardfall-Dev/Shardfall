@@ -98,7 +98,7 @@
    "frames": 24,
    "duty": 0.35,
    "stride_m": 0.2,
-    "cycle_m": 1.2,
+   "cycle_m": 1.2,
    "lift_m": 0.09,
    "hop_m": 0.14,
    "pitch_deg": 16,
@@ -120,14 +120,18 @@
    "roll_deg": 88,
    "tuck_deg": 20,
    "droop_deg": 18
+  },
+  "idle": {
+   "frames": 48,
+   "head": "bone_2"
   }
  },
  "actions": [
   {
    "name": "Idle",
    "action": "Idle",
-   "frames": 6,
-   "fps": 6
+   "frames": 8,
+   "fps": 4
   },
   {
    "name": "Walk",

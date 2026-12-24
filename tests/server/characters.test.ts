@@ -74,6 +74,22 @@ test('five slots, enforced atomically under parallel creation', async () => {
   assert.deepEqual((await c.get(R)).json.slots, { used: 5, max: 5 });
 });
 
+test('a daily limit on new characters: deleting one frees its slot, not its place in the day; a day later there is room again', async () => {
+  const srv2 = await startServer({ CHARACTERS_NEW_PER_DAY: '3' });
+  try {
+    const { c } = await signUp(srv2); const names = ['Limone', 'Limtwo', 'Limthree', 'Limfour'], keys = names.map(() => crypto.randomUUID());
+    for (const [i, n] of names.slice(0, 3).entries()) {
+      const r = await c.post(R, creation(n), { headers: { 'idempotency-key': keys[i] } }); assert.equal(r.status, 201, r.text);
+      assert.equal((await c.post(`/api/characters/${r.json.character.id}/delete`, { confirmName: n })).status, 200);
+    }
+    const no = await c.post(R, creation(names[3])); assert.equal(no.status, 429, no.text); assert.match(no.text, /3 new characters a day/);
+    const again = await c.post(R, creation(names[2]), { headers: { 'idempotency-key': keys[2] } }); assert.notEqual(again.status, 429, 'a retry of one already made is answered as before');
+    const other = await signUp(srv2); assert.equal((await other.c.post(R, creation('Limother'))).status, 201, 'the limit is each account\'s own');
+    await srv2.db.query(`update game.characters set created_at = created_at - interval '25 hours'`);
+    assert.equal((await c.post(R, creation(names[3]))).status, 201, 'a day later there is room again');
+  } finally { await srv2.close(); }
+});
+
 test('idempotent creation: a retry with the same Idempotency-Key returns the same character', async () => {
   const { c } = await signUp(srv); const key = crypto.randomUUID(); const body = creation(uniq('Idem'));
   const [x, y] = await Promise.all([c.post(R, body, { headers: { 'idempotency-key': key } }), c.post(R, body, { headers: { 'idempotency-key': key } })]);

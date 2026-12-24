@@ -33,5 +33,4 @@ export const SHEETS = {
   w_rocket: [O + "firework.js", { palette: GOLDEN, seed: 5 }, L({ light: 0.6, fps: 12 })],
   w_rocket2: [O + "firework.js", { palette: PACT, seed: 9 }, L({ light: 0.6, fps: 12 })],
   w_fountain: [O + "jet.js", { palette: SPRAY, seed: 2 }, L()],
-  w_shore: [O + "shore.js", { palette: SPRAY, seed: 4 }, L()],
 };
