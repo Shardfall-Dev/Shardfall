@@ -4,6 +4,11 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Sign up without a beta code
+
+- A realm with `BETA_CODE` set to `open` asks new players for no code. They still tick that they are 16 or older and that characters are wiped before launch, confirm their e-mail, and the account limit holds. A code that somebody still types is accepted.
+- Nothing changes until the setting is changed (`docs/server/BETA_CODE.md`).
+
 ## v0.334 — Smooth on a laptop's built-in graphics
 
 - On Windows a page cannot choose the graphics card: Chrome draws every page on one, on a laptop usually the chip built into the processor. A computer that cannot keep up now draws less by itself:
