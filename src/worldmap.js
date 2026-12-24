@@ -21,7 +21,7 @@ const wmHidden = (x, y) => !!levelOf(x, y) || (typeof STOREY_SEA !== 'undefined'
 /* the painted sheet, one pixel a tile: built once, the first time the map opens */
 function buildMapImgs() {
   const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), N = W * H;
-  const src = miniImg.getContext('2d').getImageData(0, 0, W, H).data, id = g.createImageData(W, H), o = id.data;
+  const src = miniPixels(0, 0, W, H).data, id = g.createImageData(W, H), o = id.data;
   const sea = new Uint8Array(N); for (let i = 0; i < N; i++) if (map[i] === T.WA) sea[i] = 1;
   const pocket = (x0, y0, x1, y1) => { for (let y = Math.max(0, y0); y < Math.min(H, y1); y++) sea.fill(1, y * W + Math.max(0, x0), y * W + Math.min(W, x1)); };
   for (const L of LEVELS) pocket(L.x0, L.y0, L.x0 + LV, L.y0 + LV);
