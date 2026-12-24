@@ -21,6 +21,8 @@ in main. For each, the branch's added lines were looked up in main (`python3 too
 
 ## Documents that exist only on a branch (not in main)
 
+**Recovered 2026-12-24 (FMR-018):** the reports below are now in `docs/qa/archive/` and `docs/design/archive/`; probes and evidence stay on their branches.
+
 These QA and design reports were pushed to a branch and never merged. Their findings are not lost (the branches exist), but
 nobody reading main can find them. Recovery: one docs-only PR that brings them into `docs/qa/archive/` (FMR-018).
 

@@ -12,14 +12,14 @@ Source report: `git show origin/qa/singleplayer-v0113-20261202:docs/qa/SINGLEPLA
 
 | ID | Pri | Status | Where (main 4330d1f) | Stage | Model | Overlap / duplicates |
 |---|---|---|---|---|---|---|
-| SF-QA-024 | P1 candidate | OPEN | `src/game.js` npcPack ~1675, killMon ~670; `src/ecology.js` ecoSave ~398, ecoRestore ~410; `src/world.js` packCreatures ~530 | 1 | Opus med | none. NPC/adventurer theft packs to be checked separately |
-| SF-QA-025 | P2 | OPEN | `src/magic.js` moveWithFollowers ~348 | 2 | Sonnet med | RELATED to SF-QA-009 (gate landing, same function; not duplicate: 009 is landing legality, 025 is the Stay order). 009 still OPEN, no PR |
-| SF-QA-026 | P1 candidate | OPEN | `src/game.js` petLoadPos ~3759, pet restore ~3798 | 2 | Sonnet med | RELATED to SF-QA-009 (follower landing) and stairs; separate load-time placement |
-| SF-QA-027 | P2 | OPEN (reachability narrow) | `src/game.js` TASKS.disarm ~1740 | 3 | Sonnet med | same pattern as fixed SF-QA-013 (#149, TASKS.lock) but a different handler: not a duplicate |
-| SF-QA-028 | P2 | OPEN | `src/game.js` skin ~1048, finishSkin ~1052 | 3 | Sonnet med | not a duplicate of the ghost-loot/carve guard in #139 (that checks corpse and reach, not the blade) |
-| SF-QA-029 | P2 | OPEN | `src/game.js` repair ~3049, TASKS.repair ~1763 | 3 | Sonnet med | same family as SF-QA-008 (stale consumption, still OPEN, Stage 4a of programme 1, no PR) but a different handler: not a duplicate. QA-008 is the flask path; do not fold it in |
-| SF-QA-030 | P1 candidate | OPEN (needs design decision) | `src/equipment.js` canEquip ~349; `src/magic.js` recomputeStats ~423; `src/game.js` strDropped ~124 | 4 | Opus med | none |
-| SF-QA-031 | P2 design/QA | OPEN (needs design decision) | `src/game.js` applyBlow ~505; `src/procs.js` duel ~159 | 5 | Opus med | none |
+| SF-QA-024 | P1 candidate | FIXED-TESTED (v0.122; `tests/persist.test.js`) | `src/game.js` npcPack ~1675, killMon ~670; `src/ecology.js` ecoSave ~398, ecoRestore ~410; `src/world.js` packCreatures ~530 | 1 | Opus med | none. NPC/adventurer theft packs to be checked separately |
+| SF-QA-025 | P2 | FIXED-TESTED (v0.122; `tests/pet-smoke/run.py`) | `src/magic.js` moveWithFollowers ~348 | 2 | Sonnet med | RELATED to SF-QA-009 (gate landing, same function; not duplicate: 009 is landing legality, 025 is the Stay order). 009 still OPEN, no PR |
+| SF-QA-026 | P1 candidate | FIXED-TESTED (v0.122; `tests/pet-smoke/run.py`) | `src/game.js` petLoadPos ~3759, pet restore ~3798 | 2 | Sonnet med | RELATED to SF-QA-009 (follower landing) and stairs; separate load-time placement |
+| SF-QA-027 | P2 | FIXED-TESTED (v0.122; `tests/delayed-smoke/run.py`) | `src/game.js` TASKS.disarm ~1740 | 3 | Sonnet med | same pattern as fixed SF-QA-013 (#149, TASKS.lock) but a different handler: not a duplicate |
+| SF-QA-028 | P2 | FIXED-TESTED (v0.122; `tests/delayed-smoke/run.py`) | `src/game.js` skin ~1048, finishSkin ~1052 | 3 | Sonnet med | not a duplicate of the ghost-loot/carve guard in #139 (that checks corpse and reach, not the blade) |
+| SF-QA-029 | P2 | FIXED-TESTED (v0.122; `tests/delayed-smoke/run.py`) | `src/game.js` repair ~3049, TASKS.repair ~1763 | 3 | Sonnet med | same family as SF-QA-008 (stale consumption, still OPEN, Stage 4a of programme 1, no PR) but a different handler: not a duplicate. QA-008 is the flask path; do not fold it in |
+| SF-QA-030 | P1 candidate | Offline FIXED-TESTED (v0.128, `tests/equipment-smoke/strength.py`); online IN PR (2026-12-24, `tests/server/unit/boons.test.ts`) | `src/equipment.js` canEquip ~349; `src/magic.js` recomputeStats ~423; `src/game.js` strDropped ~124 | 4 | Opus med | none |
+| SF-QA-031 | P2 design/QA | FIXED-TESTED (v0.127; `tests/procs.test.js`) | `src/game.js` applyBlow ~505; `src/procs.js` duel ~159 | 5 | Opus med | none |
 
 The report's mention of QA-027/028/029 overlapping SF-QA-008/013: only the pattern overlaps (013 is fixed for locks; 008 is open for flasks); each of these three is a distinct unfixed handler. QA-025/026 versus SF-QA-009: related code and the same landing tile, but distinct contracts; whichever lands second must merge main in (never rebase) and keep both tests.
 

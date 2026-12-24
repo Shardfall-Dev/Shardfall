@@ -198,9 +198,7 @@ Not covered by automated tests: a real Google or Apple account signing in (needs
    client-secret JWT (expires every 6 months); Supabase Apple provider; `OAUTH_APPLE_ENABLED=true`. Then verify once by hand.
 3. **A Supabase project and a host** for staging/production (see DEPLOYMENT.md), a real SMTP sender for Supabase Auth emails, a
    domain with TLS. None exist yet; no credentials were available to this work.
-4. **`package-lock.json`** — the environment this branch was built in could not reach the npm registry, so the lockfile could not
-   be generated here. Versions are pinned exactly in `package.json` and CI installs them; run `npm install` once and commit the
-   resulting `package-lock.json` (CI switches to `npm ci` automatically when it exists).
+4. **`package-lock.json`** — no longer a blocker: the lockfile is committed and CI installs with `npm ci`.
 5. Presence lives in one process: run one server instance until a shared presence store is added.
 
 ## Next phase

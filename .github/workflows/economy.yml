@@ -1,0 +1,25 @@
+# The 30-day realm economy (docs/server/ECONOMY_SIM.md): warriors, archers and mages on the real server code, no database. It exits 1
+# when gold, sinks or items leave their bounds. About 15 minutes, so it runs once a week on main and by hand, not on every pull request;
+# the quick economy gates (shops, purses, trade routes) are the `gates` job in ci.yml.
+name: Economy (weekly)
+
+on:
+  schedule:
+    - cron: '17 3 * * 1'   # Mondays
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  economy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - name: 30 game days
+        run: npm run test:economy
