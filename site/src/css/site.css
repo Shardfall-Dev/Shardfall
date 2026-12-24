@@ -234,7 +234,7 @@ dialog.lightbox button{float:right;font:600 15px/1 var(--display);padding:9px 14
 /* Home: the beta video at the top of the masthead. Its width follows the screen height so the whole frame and the Discord button stay on screen. */
 .reel{margin:0 auto;width:clamp(200px,calc((100svh - 340px) * 9 / 16),300px)}
 .reel .video{padding:3px;border-color:var(--gold);box-shadow:0 4px 18px rgba(0,0,0,.6)}
-.reel .play-tr{position:absolute;inset:3px;width:calc(100% - 6px);transform:none;display:flex;align-items:flex-end;justify-content:center;padding:0 0 14%;border:0;background:transparent;cursor:pointer}
+.reel .play-tr{position:absolute;top:3px;left:3px;width:calc(100% - 6px);height:auto;aspect-ratio:9/16;transform:none;display:flex;align-items:flex-end;justify-content:center;padding:0 0 14%;border:0;background:transparent;cursor:pointer}
 .reel .play-tr span{white-space:nowrap;display:inline-flex;align-items:center;gap:.5em;padding:11px 18px;border:1px solid var(--gold);border-radius:3px;background:rgba(18,14,11,.88);color:#f5ecd5;font:inherit;font-size:17px}
 .reel .play-tr span::before{content:"";border-left:13px solid currentColor;border-top:8px solid transparent;border-bottom:8px solid transparent}
 .reel .play-tr[hidden]{display:none}
