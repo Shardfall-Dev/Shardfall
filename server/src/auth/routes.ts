@@ -6,6 +6,7 @@ import type { Config } from '../config';
 import type { Db } from '../db/pool';
 import { pkcePair } from './crypto';
 import { AuthError } from './supabase';
+import { signUp, beforeReset, proven } from './signup';   // whose password a new account gets
 import { Sessions, audit } from './sessions';
 import { fail, setSessionCookie, clearSessionCookie, setFlowCookie, clearFlowCookie, cookieNames, checkMutationOrigin, makeGuards } from './guard';
 import type { SuspicionWatch } from '../gm/watch';   // PL-03-06
@@ -51,9 +52,9 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
       const { verifier, challenge } = pkcePair();
       const flow = await sessions.createFlow('signup', verifier, { provider: 'email' });
       try {
-        const made = await sessions.from(req.ip).auth.signUp(req.body.email.trim(), req.body.password, callbackUrl, challenge, req.body.displayName?.trim());
-        const id = made?.user?.id || made?.id;   // for an address already registered Supabase answers a made-up id: its row is never used and is swept after 7 days
-        if (pass && typeof id === 'string') await sessions.beta.remember(id, pass);
+        const id = await signUp(sessions.from(req.ip).auth, { email: req.body.email.trim(), password: req.body.password, displayName: req.body.displayName?.trim(), redirectTo: callbackUrl, verifier, challenge }, req.log);
+        // for an address already registered Supabase answers a made-up id: its row is never used and is swept after 7 days
+        if (pass && id) await sessions.beta.remember(id, pass);
       }
       catch (e) {
         if (e instanceof AuthError && e.unavailable) throw fail(503, 'auth_unavailable', 'The sign-in service is unreachable. Try again shortly.');
@@ -111,7 +112,7 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
       await captcha.check(req.body.captchaToken, req.ip, 'recover');
       const { verifier, challenge } = pkcePair();
       const flow = await sessions.createFlow('recovery', verifier, { provider: 'email' });
-      try { await sessions.from(req.ip).auth.recover(req.body.email.trim(), callbackUrl, challenge); }
+      try { await beforeReset(sessions.from(req.ip).auth, req.body.email.trim(), verifier, req.log); await sessions.from(req.ip).auth.recover(req.body.email.trim(), callbackUrl, challenge); }
       catch (e) { if ((e as AuthError).unavailable) throw fail(503, 'auth_unavailable', 'The sign-in service is unreachable. Try again shortly.'); req.log.info({ code: (e as AuthError).code }, 'recover refused'); }
       setFlowCookie(cfg, reply, flow);
       return { ok: true, message: 'If an account uses this address, a reset link is on its way. Open it in this browser.' };
@@ -190,7 +191,9 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
     }
     let s;
     try { s = await sessions.from(req.ip).auth.exchangeCode(authCode, flow.verifier); }
-    catch (e) { req.log.warn({ code: (e as AuthError).code }, 'code exchange failed'); return reply.redirect(home('signin', { auth_error: (e as AuthError).unavailable ? 'unavailable' : 'link_expired' }), 303); }
+    catch (e) { req.log.warn({ code: (e as AuthError).code }, 'code exchange failed');
+      if (flow.kind === 'signup' && sessions.auth.hasServiceKey && !(e as AuthError).unavailable) return reply.redirect(home('signin', { auth_notice: 'open_in_same_browser' }), 303);   // the link of another sign-up for this address: it is confirmed all the same
+      return reply.redirect(home('signin', { auth_error: (e as AuthError).unavailable ? 'unavailable' : 'link_expired' }), 303); }
     if (flow.kind === 'link' || flow.kind === 'reauth') {
       const acct = (await db.query('select auth_subject from game.accounts where id = $1', [flow.accountId])).rows[0];
       const sessOk = flow.sessionId && (await db.query('select 1 from game.sessions where id = $1 and revoked_at is null', [flow.sessionId])).rowCount;
@@ -201,13 +204,16 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
       return reply.redirect(home('account', flow.kind === 'link' ? { linked: flow.provider || '' } : { reauth: 'ok' }), 303);
     }
     const old = req.cookies[cookieNames(cfg).session]; if (old) { const prev = await sessions.lookup(old); if (prev) await sessions.revoke(prev.id, 'replaced_by_login'); }
-    const kind = flow.kind === 'recovery' ? 'recovery' : 'full';
+    let kind: 'full' | 'recovery' = 'full';
+    try { const p = await proven(sessions.from(req.ip).auth, flow.kind, flow.verifier, s); s.user = p.user; if (p.choose) kind = 'recovery'; }
+    catch (e) { req.log.warn({ code: (e as AuthError).code }, 'callback: the earlier password could not be ended'); return reply.redirect(home('signin', { auth_error: (e as AuthError).unavailable ? 'unavailable' : 'failed' }), 303); }
     let created;
     try { created = await sessions.create(s, kind, sessions.beta.newcomer(req)); } catch (e) { const c = (e as AuthError).code;
       if (/^beta_/.test(c)) { await refused(s, req.ip); return reply.redirect(home('signin', { auth_error: c }), 303); }
       return reply.redirect(home('signin', { auth_error: c === 'account_banned' || c === 'account_suspended' ? c : 'account_unavailable' }), 303); }   // PL-11-01
     if (sessions.beta.on) sessions.beta.clear(reply);
     sessionReply(reply, created, kind);
+    if (kind === 'recovery' && flow.kind === 'signup') return reply.redirect(home('reset', { auth_notice: 'choose_password' }), 303);
     return reply.redirect(home(kind === 'recovery' ? 'reset' : flow.kind === 'signup' ? 'verified' : 'roster'), 303);
   });
 }

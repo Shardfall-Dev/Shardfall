@@ -131,9 +131,12 @@ with sync_playwright() as p:
   check(f1 is not None and f1 != f0, 'the D-pad moves the highlight in the backpack', [f0, f1])
   shot('c10-window-bag'); tap(1); check(panel() is None, 'B closes the backpack')
   # ---------- precast with the pad: RT+A prepares, RB picks B, Y releases at A while moving ----------
-  ev("() => { const P = __SF.P; P.skills.magery.v = 1000;   /* no chance of a fizzle: this is about the pad */ P.mana = 100; P.sel = __A; __SF.TG.cyc = null; __SF.TG.last = null; __SF.TG.asked.length = 0; P.spellReadyAt = 0; }")
+  ev("() => { const P = __SF.P; P.skills.magery.v = 1000; __SF.SF.MAGERY.bookChance = () => 1;   /* this is about the pad: a book spell keeps a 1 in 100 fizzle even at 100 Magery */ P.mana = 100; P.sel = __A; __SF.TG.cyc = null; __SF.TG.last = null; __SF.TG.asked.length = 0; P.spellReadyAt = 0; }")
   tap(11); check(nm('__SF.TG.last && __SF.TG.last.e') == 'A', 'R3 sets Last target to the selection (A)')
-  at('rt', 'a'); pg.wait_for_timeout(2500); frames(2)
+  at('rt', 'a')
+  try: pg.wait_for_function("() => !!__SF.P.held && __SF.P.held.sp.id === 'magery.05'", timeout=10000)   # until it is held, not a fixed 2.5 s: a slow runner prepares it later
+  except Exception: pass
+  frames(2)
   check(ev("() => !!__SF.P.held && __SF.P.held.sp.id === 'magery.05'"), 'RT+A prepares Arcane Arrow and it is held', ev("() => [__SF.P.prep && __SF.P.prep.sp.id, __SF.P.held && __SF.P.held.sp.id, __SF.LOG.slice(-2).map(l => l.t)]"))
   shot('c10-precast-held')
   ev("() => { __SF.P.sel = __A; __SF.TG.cyc = null; }"); tap(5); check(nm('__SF.P.sel') == 'B' and ev("() => !!__SF.P.held"), 'RB selects B; the spell stays held', nm('__SF.P.sel'))

@@ -8,7 +8,7 @@ rows: [D1, D2, D4, A4, D10, B8]
 sources: [docs/design/PVP_LAW.md, shared/law.js, server/src/world/law.ts, server/src/world/watch.ts, docs/design/GREENHAND.md]
 checked: v0.309
 wiki: [law, notoriety]
-og_image: shots/road-ambush-night
+og_image: shots/law-red-encounter
 ---
 
 # Blue, grey and red

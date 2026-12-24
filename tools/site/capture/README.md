@@ -32,8 +32,5 @@ node tools/site/capture/atlas_data.js /tmp/atlas && python3 tools/site/atlas.py 
   spellbook with its reagents, the release must target the spawned creature (`window.__sp[0]`), and `waitFor` holds until the spell is prepared.
 - `house-furnished`: `stage/house.js` (a `postFile` page expression) buys nothing and spends nothing: it grants a deed and furniture, then raises
   the house with the game's own housing code (`hoPlace`, `hoDown`), as `tests/housing-smoke/furniture.py` does.
-- `law-red-encounter`, `banner-war-standard`: `online_shots.py`, two real accounts on the docker stack (`tools/trailer/online/srv.sh up`; it needs
-  `dockerd &` first and `npm ci`). Staged and recorded as such: Greenhand ended in the database, five murder counts written to the character row,
-  start positions written before entry; both banner characters really swore at their stones (the Pact one then waits out the 5-minute linger).
-  Online characters wear the starter kit and the server clock sets the hour (these were shot at night).
+- `law-red-encounter`, `banner-war-standard`: `online_shots.py OUTDIR`, then `finalize.py --src OUTDIR`. Two or more real accounts on the local docker stack (`dockerd &` first, `npm ci`; it wipes the local dev database). The script writes gear, places, murder counts, the oaths and Vespar's held standard with its guards to the database, and for the take only sets the server clock to late morning and hides the newcomer's arrow. Each shot's record says so. The game caps its pixel ratio at 3, so the canvas is 2400 wide.
 - Gardens: the Gazebo and Lyre gardens are in the v0.310 train; none is in frame.

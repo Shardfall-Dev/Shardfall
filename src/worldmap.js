@@ -182,6 +182,7 @@ function wmLive(g, c) {
       const x = cw / 2 + Math.cos(a) * cw * Math.abs(t), y = ch / 2 + Math.sin(a) * ch * Math.abs(t), qx = Math.max(34 * D, Math.min(cw - 34 * D, x)), qy = Math.max(34 * D, Math.min(ch - 34 * D, y));
       g.save(); g.translate(qx, qy); g.rotate(a); g.fillStyle = '#e8b93a'; g.strokeStyle = WM_INK; g.lineWidth = 1.6 * D; g.beginPath(); g.moveTo(15 * D, 0); g.lineTo(-8 * D, -10 * D); g.lineTo(-3 * D, 0); g.lineTo(-8 * D, 10 * D); g.closePath(); g.fill(); g.stroke(); g.restore();
       wmTag(g, 'Goal · ' + m + ' m ' + WM_DIR2[dir], Math.max(70 * D, Math.min(cw - 70 * D, qx - Math.cos(a) * 46 * D)), Math.max(26 * D, Math.min(ch - 26 * D, qy - Math.sin(a) * 30 * D)), f, WM_RED, D); } }
+  wbMap(g, D, cw, ch);   // the warband abroad in the realm (src/warband.js)
   if (typeof owBodies === 'function') for (const b of owBodies()) { const o = surfaceOf(b.x, b.y), [x, y] = mapPt(o.x, o.y); g.fillStyle = '#7a1a12'; g.strokeStyle = WM_HALO; g.lineWidth = 2 * D; g.beginPath(); g.arc(x, y, 5 * D, 0, 7); g.fill(); g.stroke(); wmTag(g, 'Your body', x, y - 18 * D, f, '#7a1a12', D); }   // above its mark: a body in a dungeon lies on the dungeon's own badge and name
   if (WM.sel && GT - WM.sel.t < 6) { const [x, y] = mapPt(WM.sel.x, WM.sel.y); g.strokeStyle = WM_RED; g.lineWidth = 2.5 * D; g.globalAlpha = .9 - pulse * .6; g.beginPath(); g.arc(x, y, (13 + pulse * 12) * D, 0, 7); g.stroke(); g.globalAlpha = 1; wmTag(g, WM.sel.n, x, y - 26 * D, f, WM_INK, D); }
   if (has) { const [x, y] = px, [ux, uy] = you.below || you.up ? [0, -1] : mapHeading(P), R2 = 10 * D;
@@ -228,7 +229,7 @@ function mapShowGoal(cap) { const y = wmYou(), go = wmGoal(), c = $('#mapc'); if
 /* ---- Nearby: what is close, how far, which way ---- */
 function wmIcon(kind) {
   if (WM.icons[kind]) return WM.icons[kind]; const c = document.createElement('canvas'); c.width = c.height = 56; const g = c.getContext('2d');
-  if (kind === 'town') wmTown(g, 28, 44, 15, false); else if (kind === 'capital') wmTown(g, 28, 48, 13, true); else if (kind === 'gate') wmMoongate(g, 28, 44, 17); else if (kind === 'boat') wmBoat(g, 28, 38, 14); else if (kind === 'dungeon') dungeonBadge(g, 28, 28, 22, false); else shopBadge(g, kind, 28, 28, 24);
+  if (kind === 'town') wmTown(g, 28, 44, 15, false); else if (kind === 'capital') wmTown(g, 28, 48, 13, true); else if (kind === 'gate') wmMoongate(g, 28, 44, 17); else if (kind === 'boat') wmBoat(g, 28, 38, 14); else if (kind === 'dungeon') dungeonBadge(g, 28, 28, 22, false); else if (kind === 'warband') wbPennant(g, 18, 50, 16, 2.4); else shopBadge(g, kind, 28, 28, 24);
   return WM.icons[kind] = c.toDataURL();
 }
 function wmNearList() {
@@ -240,7 +241,8 @@ function wmNearList() {
   for (const d of dungeonList()) add('dungeon', 'dungeon', d.n || 'Dungeon', d.x, d.y, d.open ? 'dungeon' : 'sealed');
   for (const k in best) if (best[k].d <= 450 || k === 'gate' || k === 'boat' || k === 'dungeon') out.push(best[k]);
   for (const t of ANN.towns.concat([{ id: 'quay', n: LM.quay.n, x: LM.quay.x, y: LM.quay.y }])) out.push({ kind: t.id === 'abeerdoom' ? 'capital' : 'town', n: t.n, x: t.x, y: t.y, d: Math.hypot(t.x - px, t.y - py), sub: t.id === 'abeerdoom' ? 'the capital' : 'town', town: true });
-  out.sort((a, b) => a.d - b.d); const towns = out.filter(e => e.town).slice(0, 3); return out.filter(e => !e.town || towns.includes(e)).slice(0, 16).map(e => Object.assign(e, { dir: wmDir(e.x - px, e.y - py) }));
+  { const w = wbNear(px, py); if (w) out.push(w); }   // the warband abroad in the realm (src/warband.js)
+  out.sort((a, b) => a.d - b.d); const towns = out.filter(e => e.town).slice(0, 3); return out.filter(e => !e.town || towns.includes(e)).filter((e, i) => i < 16 || e.kind === 'warband').map(e => Object.assign(e, { dir: wmDir(e.x - px, e.y - py) }));
 }
 function wmNearFill() {
   const el = $('#mapNear'); if (!el) return; WM.near = wmNearList(); WM.nearAt = { x: P.x, y: P.y };

@@ -35,6 +35,7 @@ change nothing about quests, places or saves: they only show them.
 The map shows only what the old map showed. Dungeon levels and the upper floors of buildings are sealed pockets in the sea and are
 drawn as sea (`wmHidden`). Nothing unfound is named: no rare-find spots, no camps, no creatures, no other players. A goal inside a
 dungeon is marked at its mouth on the surface (`surfaceOf`). Anything new on the map goes through the same rule.
+One exception: a warband the criers call out in every town is public news, so its banner and its road are drawn (`docs/design/WARBAND.md`).
 
 ## The journal
 

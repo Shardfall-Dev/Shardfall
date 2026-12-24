@@ -33,11 +33,16 @@ old and new builds in turns on one shared cloud machine; they depend on who stan
 | | Before | After |
 |---|---|---|
 | Online, character list: longest pause (6 runs, 4 old) | 1.8 to 2.7 s | 0.18 to 0.27 s |
-| Online, 16 s after Play in an inn at Mynoc (2 runs each, 6 to 9 people): pauses over 0.2 s | 21 and 18, longest 1.2 s | 4 and 6, longest 0.6 s, all behind the cover |
-| The same, cover gone after | 8.7 and 8.8 s | 7.3 and 7.7 s |
-| Online, quiet street in Abeerdoom (2 runs, 2 people) | not run | 1 pause each, 0.2 and 0.3 s, behind the cover |
+| Online, 16 s after Play in an inn at Mynoc: longest pause | 1.2 to 1.6 s | 0.55 to 0.66 s |
+| The same: pauses over 0.3 s (v0.332 against this change, 2 runs each in turns) | 10 and 10 | 5 and 2 |
+| The same, after the cover has gone: longest | 0.4 and 0.6 s | 0.34 and 0.27 s |
+| The same: loading cover gone after | 8.8 and 8.9 s | 8.5 and 8.8 s |
 | Offline single file, Start: longest pause | 12.2 s | 1.0 s |
 | Offline single file, next 25 s: pauses over 1 s | 7 | 0 |
+
+How many pauses pass 0.2 s says more about the machine than about the game: the very same build had 4 and 6 in the morning and 11 and 16 after
+the test machine had been restarted on slower hardware, where an ordinary frame in a busy inn already takes about 0.2 s. On the faster one none
+came after the cover, which lifted a second sooner. So compare builds only in turns, and look at the longest pause.
 
 ## Left
 

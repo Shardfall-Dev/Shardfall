@@ -15,13 +15,15 @@ const LIFE_TOWNS = { vespar: 1, mynoc: 1, skara: 1, moonglen: 1 };   // since v0
 const LIFE_SHOP_ROLES = { tailor: 1, tinker: 1, provisioner: 1, fishmonger: 1, smith: 1, miner: 1, innkeeper: 1, workshop: 1, fletcher: 1, mage: 1, reagents: 1 };
 const LIFE_ROLE_PROF = { smith: 'smith', innkeeper: 'innkeeper', scholar: 'scholar' };   // every other shop role keeps shop hours; scholars keep college hours
 /* [from, to, act, place]; places: home, work, hall (eat and meet), market (wander), field (gather), buyer (sell the haul) */
+/* 2026-12-24: evenings at the inn last until about nine (they broke up between seven and eight, and the halls stood empty while
+   people were still up); hours of work are as they were */
 const LIFE_SCHED = {
-  shop:       [[22, 5.5, 'sleep', 'home'], [5.5, 6.5, 'home', 'home'], [6.5, 12, 'work', 'work'], [12, 13, 'eat', 'hall'], [13, 18, 'work', 'work'], [18, 20.5, 'social', 'hall'], [20.5, 22, 'home', 'home']],
+  shop:       [[22, 5.5, 'sleep', 'home'], [5.5, 6.5, 'home', 'home'], [6.5, 12, 'work', 'work'], [12, 13, 'eat', 'hall'], [13, 18, 'work', 'work'], [18, 21.25, 'social', 'hall'], [21.25, 22, 'home', 'home']],
   smith:      [[22, 5.5, 'sleep', 'home'], [5.5, 6, 'home', 'home'], [6, 12, 'work', 'work'], [12, 13, 'eat', 'hall'], [13, 17.5, 'work', 'work'], [17.5, 20, 'social', 'hall'], [20, 22, 'home', 'home']],   // the spec's blacksmith day
-  miner:      [[21, 5, 'sleep', 'home'], [5, 5.5, 'home', 'home'], [5.5, 12, 'gather', 'field'], [12, 13, 'eat', 'hall'], [13, 16.5, 'gather', 'field'], [16.5, 17.5, 'trade', 'buyer'], [17.5, 20, 'social', 'hall'], [20, 21, 'home', 'home']],
-  fisher:     [[21, 4.5, 'sleep', 'home'], [4.5, 5, 'home', 'home'], [5, 11, 'gather', 'field'], [11, 12, 'trade', 'buyer'], [12, 13, 'eat', 'hall'], [13, 16, 'gather', 'field'], [16, 17, 'trade', 'buyer'], [17, 20, 'social', 'hall'], [20, 21, 'home', 'home']],
-  dockhand:   [[22, 6, 'sleep', 'home'], [6, 7, 'home', 'home'], [7, 12, 'work', 'work'], [12, 13, 'eat', 'hall'], [13, 17, 'work', 'work'], [17, 20, 'social', 'hall'], [20, 22, 'home', 'home']],
-  townsfolk:  [[22, 6.5, 'sleep', 'home'], [6.5, 8, 'home', 'home'], [8, 11, 'wander', 'market'], [11, 13, 'eat', 'hall'], [13, 16, 'wander', 'market'], [16, 19, 'social', 'hall'], [19, 22, 'home', 'home']] };
+  miner:      [[21, 5, 'sleep', 'home'], [5, 5.5, 'home', 'home'], [5.5, 12, 'gather', 'field'], [12, 13, 'eat', 'hall'], [13, 16.5, 'gather', 'field'], [16.5, 17.5, 'trade', 'buyer'], [17.5, 20.5, 'social', 'hall'], [20.5, 21, 'home', 'home']],
+  fisher:     [[21, 4.5, 'sleep', 'home'], [4.5, 5, 'home', 'home'], [5, 11, 'gather', 'field'], [11, 12, 'trade', 'buyer'], [12, 13, 'eat', 'hall'], [13, 16, 'gather', 'field'], [16, 17, 'trade', 'buyer'], [17, 20.5, 'social', 'hall'], [20.5, 21, 'home', 'home']],
+  dockhand:   [[22, 6, 'sleep', 'home'], [6, 7, 'home', 'home'], [7, 12, 'work', 'work'], [12, 13, 'eat', 'hall'], [13, 17, 'work', 'work'], [17, 21.25, 'social', 'hall'], [21.25, 22, 'home', 'home']],
+  townsfolk:  [[22, 6.5, 'sleep', 'home'], [6.5, 8, 'home', 'home'], [8, 11, 'wander', 'market'], [11, 13, 'eat', 'hall'], [13, 17, 'wander', 'market'], [17, 21.25, 'social', 'hall'], [21.25, 22, 'home', 'home']] };
 LIFE_SCHED.woodcutter = LIFE_SCHED.miner;
 Object.assign(LIFE_SCHED, {
   innkeeper:  [[1, 8.5, 'sleep', 'home'], [8.5, 9.5, 'home', 'home'], [9.5, 1, 'work', 'work']],                                   // the inn keeps late hours; the innkeeper lives in
@@ -105,6 +107,7 @@ function lifePlace(e, place) {
     case 'field': return lifeField(e);
     case 'buyer': return lifeBuyer(e);
     case 'study': { const G = lifeTownGeo(L.town), lib = G.blds.find(b => b.role === 'moon_library') || G.hall.b; return lib ? lifeSpot(e, { x: lib.cx, y: lib.cy }, Math.max(1.2, Math.min(lib.w, lib.h) / 2 - .9)) : lifeSpot(e, G.center, 4); }
+    case 'roof': return lifeRoof(e);   // out of the rain
     case 'shelter': { const hd = Math.hypot(L.home.x - e.x, L.home.y - e.y); if (hd < 45) return L.home; let best = null, bd = 1e9; for (const b of G.blds) { const d = Math.hypot(b.cx - e.x, b.cy - e.y); if (d < bd) { bd = d; best = b; } } return best ? { x: best.cx, y: best.cy } : G.center; }
   }
   return L.home;
@@ -154,6 +157,7 @@ function lifeResume(e) {
   if (L.prof === 'trader') return;
   const b = SIM.scheduleAt(L.sched, hourOfDay()); if (!b) return; const p = lifePlace(e, b.place); lifeTeleport(e, p);
   L.goal = { act: b.act, place: b.place, x: p.x, y: p.y, key: b.act + '@' + b.place + '#' + b.i }; L.doing = b.act; L.mind.act = L.goal.key; L.mind.at = GT; L.mind.why = 'schedule: ' + b.act;
+  if (P && lifeRained(e, b)) { const q = lifeRoof(e); lifeTeleport(e, q); L.goal = { act: 'social', place: 'roof', x: q.x, y: q.y, key: 'social@roof' }; L.doing = 'social'; L.mind.act = L.goal.key; L.mind.why = 'out of the rain'; }   // back in range while it rains: already indoors
 }
 function lifeTeleport(e, p) { if (p && canStand(e, p.x, p.y)) { e.x = p.x; e.y = p.y; e._px = e.x; e._py = e.y; } }
 const lifeNight = () => { const h = hourOfDay(); return h >= 19 || h < 6; };
@@ -189,17 +193,20 @@ function lifeDanger(e, r) {
 }
 function lifeThink(e) {
   if (recSeek(e)) return;   // v0.92: hurt or poisoned, and nothing in sight: to the healer (src/recovery.js)
-  const L = e.life, h = hourOfDay(), b = SIM.scheduleAt(L.sched, h), opts = [];
-  if (b) opts.push({ act: b.act + '@' + b.place + '#' + b.i, a: b.act, place: b.place, score: .5, why: 'schedule: ' + b.act + ' (' + SIM.fmtHour(b.from) + '–' + SIM.fmtHour(b.to) + ')' });
+  const L = e.life, h = hourOfDay(), b = SIM.scheduleAt(L.sched, h), opts = [], roof = !!b && lifeRained(e, b);
+  if (L.reply && GT >= L.replyAt) { const t = L.reply; L.reply = ''; if (!(e.nav && e.nav.state === 'moving') && L.doing !== 'shelter' && P && dist(e, P) < 16) say(e, t, SF_FOLKTALK.sayFor(t)); }   // the answer to a neighbour's remark
+  if (roof) opts.push({ act: 'social@roof', a: 'social', place: 'roof', score: .5, why: 'out of the rain' });
+  else if (b) opts.push({ act: b.act + '@' + b.place + '#' + b.i, a: b.act, place: b.place, score: .5, why: 'schedule: ' + b.act + ' (' + SIM.fmtHour(b.from) + '–' + SIM.fmtHour(b.to) + ')' });
   const th = lifeDanger(e, 12);
-  if (th) { if (L.needs.safety < .5) { LIFE.events.frights++; L.mem.note(GT, 'fled from', aidOf(th), { x: Math.round(e.x), y: Math.round(e.y) }, 120); say(e, pick(LIFE_LINES.shelter)); } SIM.frighten(L.needs, 1); }
+  if (th) { if (L.needs.safety < .5) { LIFE.events.frights++; L.mem.note(GT, 'fled from', aidOf(th), { x: Math.round(e.x), y: Math.round(e.y) }, 120); lifeNews(L.town, 'beast'); say(e, pick(LIFE_LINES.shelter)); } SIM.frighten(L.needs, 1); }
   if (L.needs.safety > .3) opts.push({ act: 'shelter', a: 'shelter', place: 'shelter', score: 1 + L.needs.safety, force: true, why: 'danger: ' + (th ? th.name : 'still shaken') });
   const eating = L.goal && L.goal.key === 'eat@hall';   // v0.86: a meal brought forward is finished (hunger under .4), not dropped the moment hunger dips under .85; the old edge made a hungry miner flit between the hall and the mine and miss his shift
-  if ((L.needs.hunger > .85 || (eating && L.needs.hunger > .4)) && b && b.act !== 'sleep' && b.act !== 'eat') opts.push({ act: 'eat@hall', a: 'eat', place: 'hall', score: .5 + L.needs.hunger * .3, why: 'hungry (' + Math.round(L.needs.hunger * 100) + '%)' });
+  if ((L.needs.hunger > .85 || (eating && L.needs.hunger > .4)) && b && b.act !== 'sleep' && b.act !== 'eat') opts.push({ act: 'eat@hall', a: 'eat', place: roof ? 'roof' : 'hall', score: .5 + L.needs.hunger * .3, why: 'hungry (' + Math.round(L.needs.hunger * 100) + '%)' });
   if (L.needs.fatigue > .92 && b && b.act !== 'sleep') opts.push({ act: 'sleep@home', a: 'sleep', place: 'home', score: .6 + L.needs.fatigue * .3, why: 'exhausted' });
   if (L.carry >= LIFE_CARRY && b && b.act === 'gather') opts.push({ act: 'trade@buyer', a: 'trade', place: 'buyer', score: .75, why: 'hands full (' + L.carry + ' ' + LIFE_ITEM[L.prof] + ')' });
   const pick1 = SIM.decide(L.mind, opts, GT, { commit: 20, margin: .15 }); if (!pick1) return;
   if (!L.goal || L.goal.key !== pick1.act || (pick1.a === 'shelter' && !L.goal)) {
+    if (pick1.place === 'roof' && P && dist(e, P) < 16 && L.goal) { const t = SF_FOLKTALK.fresh(lifeSky(L.town), k => SF_FOLKTALK.rainCry(k, !!lifeRoofBld(e)), e.id + Math.floor(GT)); say(e, t, SF_FOLKTALK.sayFor(t)); }
     const p = lifePlace(e, pick1.place); L.goal = { act: pick1.a, place: pick1.place, x: p.x, y: p.y, key: pick1.act, nx: p.nx, ny: p.ny, near: p.near }; L.doing = 'walk'; lifeGo(e, L.goal); }
 }
 /* doing the act once there */
@@ -207,7 +214,7 @@ function lifeDo(e, dt) {
   const L = e.life, g = L.goal; if (!g) return; const gd = Math.hypot(g.x - e.x, g.y - e.y), there = gd < 1.2 || (gd < 2.6 && e.nav && e.nav.state === 'done') || (g.near && !g.near.gone && dist(e, g.near) < 3.2);   // a journey that ends a step short (behind a counter) still counts as arrived
   if ((L.seat || g.act === 'social' || g.act === 'eat') && lifeSit(e, g, there)) return;   // the evening crowd takes the inn's chairs
   if (!there) { if (!e.nav || e.nav.state !== 'moving') { if (!e.nav || e.nav.state === 'done') lifeGo(e, g); } return; }
-  L.doing = g.act;
+  L.doing = g.act; lifeGreet(e, g);
   if (L.town === 'abeerdoom' && ablDo(e, g, dt)) return;   // Abeerdoom's routines (src/abeerdoom-life.js)
   lifePotter(e, g);   // 2026-12-11: nobody stands frozen through a long block (the evening crowd, a muster, a dockhand's shift)
   if (mypDo(e, g, dt)) return;   // Mynoc's routines: the forge, the ore run, deliveries, drill, music (src/mynoc-people.js)
@@ -216,7 +223,56 @@ function lifeDo(e, dt) {
   if (g.act === 'gather') return lifeGather(e, dt);
   if (g.act === 'trade' && L.carry > 0) return lifeSell(e);
   if (g.act === 'social' || g.act === 'eat') { if (GT > (L.chatAt || 0)) { L.chatAt = GT + 25 + (e.id % 13) * 3; const o = LIFE.npcs.find(o => o !== e && !o.gone && o.life.goal && o.life.doing === g.act && dist(o, e) < 3.5);
-      if (o) { faceToward(e, o.x, o.y); if (P && dist(e, P) < 16) say(e, pick(LIFE_LINES[g.act])); L.mem.note(GT, 'talked with', aidOf(o), null, 900); } } }
+      if (o) { faceToward(e, o.x, o.y); lifeTalkTo(e, o, g.act); L.mem.note(GT, 'talked with', aidOf(o), null, 900); } } }
+}
+/* ---------- small talk and the rain (2026-12-24; shared/folktalk.js, docs/design/TOWN_DAYS.md; online server/src/world/townsfolk.ts) ----------
+   What people say fits the hour, the sky over their town and what the town has just seen; at a meal or the evening's gathering the
+   neighbour may answer; someone in the street, at home or at work has a word for you when you come close (never if you are hidden).
+   When it rains, whoever is in the open with nothing that must be done (a stroll, a wander, a meal or an evening on the benches) goes
+   indoors to an inn or a hall, or home where the town has none, and comes out once it has been dry a while. Nobody at work moves, so
+   shops, banks, trainers and quest givers are where they always were. With the weather turned off in Options there is no rain to run
+   from. Nothing is saved. */
+const LIFE_TALK = { towns: {}, skyEvery: 10, greetR: 5, replyS: 3, stats: { greets: 0, exchanges: 0, rained: 0 } };
+LIFE.talk = LIFE_TALK;
+function lifeSky(town) {   // the town's sky, news and rain clock; the sky is asked every ten seconds
+  const t = LIFE_TALK.towns[town] || (LIFE_TALK.towns[town] = { sky: '', at: -1e9, rainFrom: 0, rainTo: -1e9, news: '', newsTo: 0 });
+  if (GT - t.at >= LIFE_TALK.skyEvery || GT < t.at) { t.at = GT; const c = lifeTownGeo(town).center; t.sky = wxMode() === 'off' ? '' : SF_FOLKTALK.sky(wxAt(c.x, c.y)); if (t.rainTo > GT + SF_FOLKTALK.DRY_S) t.rainTo = -1e9; SF_FOLKTALK.rainStep(t, t.sky, GT); }
+  if (t.news && (GT > t.newsTo || t.newsTo > GT + SF_FOLKTALK.NEWS_S)) t.news = '';
+  return t;
+}
+function lifeNews(town, kind) { if (!town) return; const t = lifeSky(town); t.news = kind; t.newsTo = GT + SF_FOLKTALK.NEWS_S; }
+function lifeCtx(e, act) { const t = lifeSky(e.life.town); return { act, hour: hourOfDay(), sky: t.sky, town: e.life.town, news: t.news, roof: !!insideBuild(e.x, e.y) || !!storeyOf(e.x, e.y) }; }
+function lifeTalkTo(e, o, act) {   // a remark to the neighbour o, who may answer three seconds later
+  if (!P || dist(e, P) >= 16) return;
+  const c = lifeCtx(e, act), n = e.id + Math.floor(GT), T = lifeSky(e.life.town), pair = o.life.reply ? null : SF_FOLKTALK.fresh(T, k => SF_FOLKTALK.exchange(c, k), n), t = pair ? pair[0] : SF_FOLKTALK.fresh(T, k => SF_FOLKTALK.line(c, k), n) || pick(LIFE_LINES[act]);
+  say(e, t, SF_FOLKTALK.sayFor(t));
+  if (pair) { o.life.reply = pair[1]; o.life.replyAt = GT + LIFE_TALK.replyS; o.life.chatAt = Math.max(o.life.chatAt || 0, GT + LIFE_TALK.replyS + 8); LIFE_TALK.stats.exchanges++; }
+}
+function lifeGreet(e, g) {
+  const L = e.life; if (!SF_FOLKTALK.GREET_ACTS[g.act] || GT < (L.greetNext || 0) || L.reply) return;
+  if (!P || P.ghost || P.hidden || dist(e, P) > LIFE_TALK.greetR || (g.act === 'work' && lifeKeeper(e))) { L.greetNext = GT + 1; return; }
+  L.greetNext = GT + 50 + e.id % 40; L.sayAt = Math.max(L.sayAt || 0, GT + 10);
+  const c = lifeCtx(e, g.act), n = e.id + Math.floor(GT), t = SF_FOLKTALK.fresh(lifeSky(L.town), k => (n % 3 ? '' : SF_FOLKTALK.line(c, k)) || SF_FOLKTALK.greet(c, k), n); LIFE_TALK.stats.greets++; say(e, t, SF_FOLKTALK.sayFor(t));
+}
+/* is this person's time just now spent in the open, and is it raining? A meal or a gathering is in the open if the spot they went to
+   for it is (Mynoc's benches, the doors of Abeerdoom's inns), so that is known once they have set out for it. */
+function lifeRained(e, b) {
+  const L = e.life; if (!SF_FOLKTALK.RAIN_OUT[b.act] || !LIFE_TOWNS[L.town] && L.town !== 'abeerdoom') return false;
+  const key = b.act + '@' + b.place + '#' + b.i;
+  if (L.goal && L.goal.key === key) L.openKey = b.act === 'wander' || b.act === 'stroll' || !insideBuild(L.goal.x, L.goal.y) ? key : '';
+  if (L.openKey !== key) return false;
+  const wet = SF_FOLKTALK.inRain(lifeSky(L.town), GT, e.id); if (wet && !L.wet) LIFE_TALK.stats.rained++; L.wet = wet; return wet;
+}
+/* the roof for the rain: an inn or a hall of the town with room inside, else home (shared with the server export, src/online.js onTownsfolkSource) */
+function lifeRoofBld(e) {
+  const L = e.life; if (L.town === 'abeerdoom') return (L.lodge && L.lodge.host) || (L.inns && AB.b[L.inns[e.id % L.inns.length]]) || null;
+  if (L.town === 'mynoc' && MYP.on) return mypBld(e.id % 2 ? 'mynoc_music' : 'mynoc_inn');
+  return lifeTownGeo(L.town).hall.b || null;
+}
+function lifeRoof(e) {
+  const b = lifeRoofBld(e); if (!b) return e.life.home;
+  const p = e.life.town === 'mynoc' && MYP.on ? mypPlace(e, e.id % 2 ? '@b:mynoc_music' : '@b:mynoc_inn') : lifeSpot(e, { x: b.cx, y: b.cy }, Math.max(1, Math.min(b.w, b.h) / 2 - .9));
+  return p && insideBuild(p.x, p.y) && canStand({ kind: 'npc' }, p.x, p.y) ? p : e.life.home;
 }
 /* ---------- pottering (2026-12-11): a game hour is five real minutes, so an evening at the hall or a dockhand's shift used to be ten minutes
    of a crowd standing frozen on one spot. Someone who has arrived for a standing act now shifts about every 14–34 s: a few steps to another
@@ -259,7 +315,7 @@ function lifeSit(e, g, there) {
       e.nav = null; L.sg = null; e.x = s.x; e.y = s.y; e._px = e.x; e._py = e.y; e.seated = true; L.seatUntil = GT + sph * (.8 + (e.id % 7) * .15); }
     e.speed = 0; L.doing = g.act; faceToward(e, s.tx, s.ty);
     if (GT > (L.chatAt || 0)) { L.chatAt = GT + 25 + (e.id % 13) * 3; const o = LIFE.npcs.find(o => o !== e && !o.gone && o.life.goal && o.life.doing === g.act && dist(o, e) < 3.5);
-      if (o) { if (P && dist(e, P) < 16) say(e, pick(LIFE_LINES[g.act])); L.mem.note(GT, 'talked with', aidOf(o), null, 900); } }
+      if (o) { lifeTalkTo(e, o, g.act); L.mem.note(GT, 'talked with', aidOf(o), null, 900); } }
     return true; }
   if (!there || GT < (L.seatCool || 0) || !ANN.seatMap || e.nav && e.nav.state === 'moving') return false;
   L.seatCool = GT + 20;   // whether he sits or not, ask again in twenty seconds, not every tick

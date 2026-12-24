@@ -53,10 +53,10 @@ const ablTo = (a, b) => ((b - a) % 24 + 24) % 24;
 /* base schedules (validated with the others); a person's own copy is shifted by a seeded offset */
 Object.assign(LIFE_SCHED, {
   citizen:   [[22.5, 6.5, 'sleep', 'bed'], [6.5, 7.5, 'home', 'home'], [7.5, 10, 'stroll', 'p0'], [10, 12, 'stroll', 'em'], [12, 13, 'eat', 'hall'], [13, 16.5, 'stroll', 'p1'], [16.5, 19, 'stroll', 'p2'], [19, 22.5, 'social', 'hall']],
-  porter:    [[21, 5.5, 'sleep', 'bed'], [5.5, 6.5, 'home', 'home'], [6.5, 11.5, 'haul', 'cargo'], [11.5, 12.5, 'eat', 'hall'], [12.5, 17, 'haul', 'cargo'], [17, 20, 'social', 'hall'], [20, 21, 'home', 'home']],
-  docker:    [[22, 6, 'sleep', 'bed'], [6, 7, 'home', 'home'], [7, 12, 'dock', 'work'], [12, 13, 'eat', 'hall'], [13, 17.5, 'dock', 'work'], [17.5, 20, 'social', 'hall'], [20, 22, 'home', 'home']],
+  porter:    [[21, 5.5, 'sleep', 'bed'], [5.5, 6.5, 'home', 'home'], [6.5, 11.5, 'haul', 'cargo'], [11.5, 12.5, 'eat', 'hall'], [12.5, 17, 'haul', 'cargo'], [17, 20.5, 'social', 'hall'], [20.5, 21, 'home', 'home']],
+  docker:    [[22, 6, 'sleep', 'bed'], [6, 7, 'home', 'home'], [7, 12, 'dock', 'work'], [12, 13, 'eat', 'hall'], [13, 17.5, 'dock', 'work'], [17.5, 21.25, 'social', 'hall'], [21.25, 22, 'home', 'home']],
   gardener:  [[20, 5, 'sleep', 'bed'], [5, 6, 'home', 'home'], [6, 12, 'tend', 'work'], [12, 13, 'eat', 'hall'], [13, 17.5, 'tend', 'work'], [17.5, 20, 'social', 'hall']],
-  scullion:  [[21, 4.5, 'sleep', 'bed'], [4.5, 5.5, 'home', 'home'], [5.5, 12, 'serve', 'work'], [12, 13, 'eat', 'hall'], [13, 18, 'serve', 'work'], [18, 20, 'social', 'hall'], [20, 21, 'home', 'home']] });
+  scullion:  [[21, 4.5, 'sleep', 'bed'], [4.5, 5.5, 'home', 'home'], [5.5, 12, 'serve', 'work'], [12, 13, 'eat', 'hall'], [13, 18, 'serve', 'work'], [18, 20.5, 'social', 'hall'], [20.5, 21, 'home', 'home']] });
 LIFE_SCHED.local = [[22.5, 6.5, 'sleep', 'bed'], [6.5, 7.5, 'home', 'home'], [7.5, 13, 'stroll', 'loc'], [13, 14, 'eat', 'hall'], [14, 19, 'stroll', 'loc'], [19, 22.5, 'social', 'hall']];
 LIFE_SCHED.lodger = [[22.5, 7, 'sleep', 'bed'], [7, 8, 'eat', 'inn'], [8, 12, 'stroll', 'p0'], [12, 13, 'eat', 'hall'], [13, 17, 'stroll', 'p1'], [17, 19, 'stroll', 'p2'], [19, 22.5, 'social', 'inn']];   // the King's Rest's guests (src/storeys.js storeyLodgers): breakfast and the evening in the inn, the night upstairs
 LIFE_SCHED.netmender = LIFE_SCHED.docker; LIFE_SCHED.groom = LIFE_SCHED.gardener; LIFE_SCHED.hauler = LIFE_SCHED.docker;
