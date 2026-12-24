@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Anniabreen Online v0.332</title>
+<title>Anniabreen Online v0.333</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -20,6 +20,17 @@
 :root{color-scheme:dark;--bg:#07101c;--ink:#efe9dc;--dim:#a9b2c2;--p1:rgba(16,24,42,.9);--p2:rgba(9,14,26,.92);--edge:#b89a5a;--acc:#5fc4c0;--hp:#5fd068;--st:#f0c040;--mp:#6a8cff;--warn:#ff9a6a;--px:"Anniabreen Digits","Pixelify Sans",ui-monospace,monospace}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.4 "Alegreya Sans",system-ui,sans-serif;font-variant-numeric:lining-nums;overflow:hidden;position:fixed;inset:0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+/* Safari only (docs/qa/IPHONE_SAFARI.md); no other engine knows -webkit-nbsp-mode, so nothing here reaches Chrome.
+   --vh: an iPhone's vh is the screen without Safari's own bars, taller than what you see, so windows ran under them; dvh is what you see.
+   Pinching and double tapping zoomed the page (Safari ignores user-scalable=no), a text field under 16 px zoomed it as well, and a drop-down
+   box drew its own dark face under our dark ink. */
+:root{--vh:1vh}
+@supports (-webkit-nbsp-mode:space){
+html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}
+#cc select,#panel select,#gmw select{-webkit-appearance:none;appearance:none;padding-right:28px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%239a7a48' stroke-width='2'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 10px center!important}
+}
+@supports (-webkit-nbsp-mode:space) and (height:1dvh){:root{--vh:1dvh}}
+@supports (-webkit-nbsp-mode:space){@media (pointer:coarse){#chatin,#panel input:not([type=range]):not([type=checkbox]),#panel textarea,#panel select,#eqwin input,#gmw input,#gmw select,#gml input,#qbcat input,#menuScr input:not([type=range]):not([type=checkbox]),.pdwin input,.sfwin input:not([type=range]):not([type=checkbox]){font-size:16px!important}}}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
@@ -66,7 +77,7 @@ body.warmode #me{border-color:#b8452e}
 .x{min-width:40px;min-height:40px;border:0;background:none;font-size:22px;color:var(--dim)}
 #ghost{text-align:center}
 #ghost b{font:700 16px var(--px);color:#cfe0ff}#ghost p{margin:4px 0 8px;font-size:14px;color:var(--dim)}
-#panel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(540px,94vw);max-height:min(88vh,calc(100vh - 20px));display:flex;flex-direction:column;z-index:10}
+#panel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(540px,94vw);max-height:min(calc(88*var(--vh)),calc(calc(100*var(--vh)) - 20px));display:flex;flex-direction:column;z-index:10}
 #panel[hidden],#tgt[hidden],#ghost[hidden],#rot[hidden],#cc[hidden]{display:none}
 #unsaved{position:fixed;left:50%;bottom:calc(8px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:25;display:flex;align-items:center;gap:8px;padding:6px 10px;background:rgba(60,12,10,.92);border:1px solid #ff6a5a;border-radius:6px;color:#ffd8d0;font-size:13px;max-width:96vw}#unsaved[hidden]{display:none}#unsaved .btn{min-height:44px;min-width:44px}
 .ph{display:flex;align-items:center;justify-content:space-between;padding:4px 4px 4px 14px;border-bottom:1px solid var(--edge)}.ph b{font:700 17px var(--px);color:#f2dfa8}
@@ -292,7 +303,7 @@ body.online:not(.online-items) .slot, body.online:not(.online-items) #b-page, bo
 #tgtcast{bottom:calc(112px + env(safe-area-inset-bottom,0px))}
 @media (max-width:620px) and (orientation:portrait){#tgtcast{bottom:calc(140px + env(safe-area-inset-bottom,0px) + var(--pb,0px) + var(--abh,99px))}}   /* upright, the strip lay over the action bar's slots */
 body.online #tgt,body.online #ghost{top:calc(env(safe-area-inset-top) + 56px)}   /* below the online bar */
-body.online #panel{top:calc(50% + 26px);max-height:min(88vh,calc(100vh - 76px))}   /* panels (backpack, loot) clear the online bar */
+body.online #panel{top:calc(50% + 26px);max-height:min(calc(88*var(--vh)),calc(calc(100*var(--vh)) - 76px))}   /* panels (backpack, loot) clear the online bar */
 #owbar .owghost{padding:1px 6px;border-radius:4px;background:#3a4a5a;color:#dfefff;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
 #owbar .owalpha{padding:1px 6px;border-radius:4px;background:#4a2e12;color:#f0c94a;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
 #owend,#owline{--parch:#eadcbc;--parch2:#d6c296;--inkp:#2b1f14;--gothic:"Cinzel","Trajan Pro",Georgia,serif;position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(5,4,2,.6)}
@@ -392,7 +403,7 @@ body.portrait #ghost{left:8px;top:calc(env(safe-area-inset-top) + 112px);width:c
 @media(max-height:420px){#me{width:180px}#tgt,#ghost{left:calc(env(safe-area-inset-left) + 196px)}}
 
 /* v0.25 equipment: paper doll window, item tooltips, context menu, drag and drop, backpack tools */
-#eqwin{position:fixed;z-index:12;background:linear-gradient(#162139,#0a1122);width:min(318px,calc(100vw - 16px));max-height:calc(100vh - 12px);display:flex;flex-direction:column}
+#eqwin{position:fixed;z-index:12;background:linear-gradient(#162139,#0a1122);width:min(318px,calc(100vw - 16px));max-height:calc(calc(100*var(--vh)) - 12px);display:flex;flex-direction:column}
 #eqwin[hidden],#itip[hidden],#ctxm[hidden]{display:none}
 .eqh{display:flex;align-items:center;gap:8px;padding:2px 2px 2px 10px;border-bottom:1px solid var(--edge);cursor:move;touch-action:none}
 .eqh b{font:700 15px var(--px);color:#f2dfa8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.eqh .note{flex:1;font:11px var(--px);text-align:right;white-space:nowrap}
@@ -493,7 +504,7 @@ ol.steps{margin:4px 0 6px;padding-left:22px}ol.steps li{margin:3px 0}ol.steps li
 .baghead span{font:bold 16px Georgia;color:#f3d89f}
 
 /* v0.29 item tooltip and popup: compact, WoW-style, in the field-kit colours; fixed overlays, so the backpack never moves */
-#ipop{position:fixed;z-index:42;width:262px;max-width:calc(100vw - 12px);max-height:calc(100vh - 12px);overflow:auto;padding:8px 10px 9px;background:linear-gradient(#162139,#0a1122);font-size:13px;overscroll-behavior:contain}
+#ipop{position:fixed;z-index:42;width:262px;max-width:calc(100vw - 12px);max-height:calc(calc(100*var(--vh)) - 12px);overflow:auto;padding:8px 10px 9px;background:linear-gradient(#162139,#0a1122);font-size:13px;overscroll-behavior:contain}
 #ipop[hidden]{display:none}
 #ipop .ipx{position:absolute;right:0;top:0;width:44px;height:44px;min-width:44px;min-height:44px;font-size:24px;line-height:1;color:#e8d8b0}
 #ipop .baghead{padding-right:34px}
@@ -561,7 +572,7 @@ body.hh #gph{zoom:1.25}
 /* Handheld interface size (Steam Deck, 7-inch 1280 × 800): the HUD grows with the windows; controller highlight (src/gamepad.js) */
 body.hh #me,body.hh #obj,body.hh #log,body.hh #act,body.hh #topr,body.hh #tgt,body.hh #chips,body.hh #owbar{zoom:1.25}
 .gpf{outline:3px solid #ffd060!important;outline-offset:2px;box-shadow:0 0 12px rgba(255,208,96,.6)!important}
-#panel{left:8px;top:8px;width:min(480px,calc((100vw - 16px) / var(--uis)));max-height:calc((100vh - 16px) / var(--uis))}
+#panel{left:8px;top:8px;width:min(480px,calc((100vw - 16px) / var(--uis)));max-height:calc((calc(100*var(--vh)) - 16px) / var(--uis))}
 #panel:focus,#eqwin:focus,#menuScr:focus{outline:none}
 #panel[data-kind=bag]{width:min(352px,calc((100vw - 12px) / var(--uis)))}
 #panel[data-kind=skills],#panel[data-kind=log]{width:min(440px,calc((100vw - 16px) / var(--uis)))}
@@ -668,7 +679,7 @@ body.hh #me,body.hh #obj,body.hh #log,body.hh #act,body.hh #topr,body.hh #tgt,bo
 #panel .bagcell[aria-pressed=true],#panel .bagcell:focus-visible{outline:2px solid var(--wsel);outline-offset:-2px}
 #panel .bagv .baggroup{height:20px;margin:6px 0 0;font:600 12px/18px var(--wserif);letter-spacing:.06em;color:#d9bd86;border-bottom-color:#5e4a2c}
 /* Classic: a leather bag (CSS stand-in art), items where they were put, the last touched on top */
-#panel .bagarea{position:relative;margin-top:2px;height:clamp(150px,calc(100vh / var(--uis) - 182px),268px);overflow:hidden;touch-action:none;border-radius:20px 20px 40px 40px / 16px 16px 46px 46px;
+#panel .bagarea{position:relative;margin-top:2px;height:clamp(150px,calc(calc(100*var(--vh)) / var(--uis) - 182px),268px);overflow:hidden;touch-action:none;border-radius:20px 20px 40px 40px / 16px 16px 46px 46px;
   background:radial-gradient(ellipse 58% 15% at 50% 5%,rgba(10,5,2,.75),transparent 72%),repeating-radial-gradient(circle at 30% 40%,rgba(255,255,255,.018) 0 1px,transparent 1px 4px),radial-gradient(ellipse at 50% 46%,#6c4b2c,#523720 58%,#3a2616);
   box-shadow:inset 0 0 0 2px #2a1a0e,inset 0 0 0 4px rgba(214,170,100,.22),inset 0 -12px 26px rgba(0,0,0,.45),inset 0 10px 18px rgba(0,0,0,.5);outline:1px dashed rgba(232,192,122,.34);outline-offset:-9px}
 #panel .bagitem{position:absolute;width:44px;height:44px;padding:2px;margin:0;background:none;border:0;border-radius:7px;cursor:grab;touch-action:none;filter:drop-shadow(0 2px 2px rgba(0,0,0,.65))}
@@ -808,7 +819,7 @@ body.hh #me,body.hh #obj,body.hh #log,body.hh #act,body.hh #topr,body.hh #tgt,bo
 #eqwin .pdpaint{display:block;width:100%;height:auto;max-height:100%;object-fit:contain;pointer-events:none;user-select:none;filter:drop-shadow(0 3px 4px rgba(0,0,0,.55))}
 #eqwin .pdmini{position:absolute;right:3px;bottom:3px;width:40px;height:60px;border:1px solid rgba(60,40,20,.6);border-radius:3px;background:rgba(30,20,10,.28);image-rendering:pixelated;pointer-events:none}
 .pdwin[hidden]{display:none!important}
-.pdwin{position:fixed;z-index:13;right:max(8px,env(safe-area-inset-right));top:72px;width:min(270px,calc(100vw - 16px));max-height:calc(100vh - 84px);display:flex;flex-direction:column;overflow:auto;background:linear-gradient(#2c2016,#1a120b);border:1px solid #6f5631;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.6);color:#e8d8b4}
+.pdwin{position:fixed;z-index:13;right:max(8px,env(safe-area-inset-right));top:72px;width:min(270px,calc(100vw - 16px));max-height:calc(calc(100*var(--vh)) - 84px);display:flex;flex-direction:column;overflow:auto;background:linear-gradient(#2c2016,#1a120b);border:1px solid #6f5631;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.6);color:#e8d8b4}
 .pdwin .pdh{cursor:move;touch-action:none;display:flex;align-items:center;gap:4px;min-height:40px;padding:0 0 0 12px;background:linear-gradient(#3e2d1f,#2a1d13);border-bottom:1px solid #6f5631;border-radius:6px 6px 0 0}
 .pdwin .pdh b{font:600 15px/1.15 var(--wserif);color:#ecd6a0;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pdwin .x{width:40px;height:40px;font-size:23px;color:#dcc79c;background:none;border:0;cursor:pointer}
@@ -8148,9 +8159,18 @@ function create() {
   ambBus.gain.value = VOL.amb; musicBus.gain.value = VOL.music;
   return ctx;
 }
+/* An iPhone that was locked, or took a call, can come back with a context that says 'running' while its clock stands still, and nothing
+   sounds. Each tap looks at the clock; if it has not moved since a tap a second or more ago, the context is stopped and started again. */
+let clk = null;
+function unstick() {
+  if (ctx.state !== 'running' || document.hidden) { clk = null; return; }
+  const now = Date.now(), at = ctx.currentTime; if (!clk || at !== clk.at) { clk = { at, t: now }; return; }
+  if (now - clk.t < 1000 || !ctx.suspend) return; clk = null; const c = ctx; c.suspend().then(() => c.resume()).catch(() => { });
+}
 /* unlock or resume from a trusted gesture anywhere on the page, including HUD taps and keys */
 function ensure() {
   if (!create()) return;
+  unstick();
   if (ctx.state !== 'running' && !document.hidden) { const p = ctx.resume && ctx.resume(); if (p && p.then) p.then(onRunning, () => { }); else onRunning(); }
   else onRunning();
 }
@@ -8696,6 +8716,7 @@ const SF_ART = (() => {
   /* the first look at the world: a cover with a bar until what stands around you is in (mine(): is your own figure drawn yet), never longer
      than MAX, and gone at once on a key or a tap: the game already runs beneath it */
   const MAX = 8000;
+  const covered = () => { const el = st.world && document.getElementById('artcover'); return !!el && !el.dataset.off; };   // the world is drawn, but nobody sees it yet
   function cover(mine) {
     if (!remote || st.world) return; st.world = true; const t0 = performance.now(), el = document.createElement('div'); let calm = 0, w0 = st.want, g0 = st.got;
     el.id = 'artcover'; el.setAttribute('role', 'status');
@@ -8710,7 +8731,7 @@ const SF_ART = (() => {
     for (const t of ['keydown', 'pointerdown']) addEventListener(t, end, true); document.body.appendChild(el);
     const q = setInterval(() => { if (st.got >= st.want || performance.now() - t0 > 30000) { clearInterval(q); setTimeout(quiet, 1500); } }, 500);
   }
-  return { remote, st, img, ready, b64, sheet, whenQuiet, warm, cover, saver };
+  return { remote, st, img, ready, b64, sheet, whenQuiet, warm, cover, covered, saver };
 })();
 </script>
 <script>
@@ -8754,12 +8775,15 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   };
   C.seconds = t => Math.min(C.SHOW_MAX, C.SHOW_MIN + Array.from(String(t || '')).length * 0.045);
 
+  /* a word as the characters a reader sees: an emoji with its skin tone or joined family, or a letter with its accents, is one */
+  const SEG = typeof Intl === 'object' && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+  const glyphs = w => /^[\x20-\x7e]*$/.test(w) ? w.split('') : SEG ? Array.from(SEG.segment(w), s => s.segment) : Array.from(w);
   C.wrap = (text, measure, maxW) => {
     const words = String(text).split(' '), lines = []; let cur = '';
     for (let w of words) {
-      while (measure(w) > maxW && w.length > 1) {            // a word longer than a line is cut
-        let k = w.length; while (k > 1 && measure(w.slice(0, k)) > maxW) k--;
-        if (cur) { lines.push(cur); cur = ''; } lines.push(w.slice(0, k)); w = w.slice(k);
+      for (let cs = glyphs(w); measure(w) > maxW && cs.length > 1;) {   // a word longer than a line is cut, between whole characters (SF-QA-006)
+        let k = cs.length; while (k > 1 && measure(cs.slice(0, k).join('')) > maxW) k--;
+        if (cur) { lines.push(cur); cur = ''; } lines.push(cs.slice(0, k).join('')); cs = cs.slice(k); w = cs.join('');
       }
       const next = cur ? cur + ' ' + w : w;
       if (cur && measure(next) > maxW) { lines.push(cur); cur = w; } else cur = next;
@@ -9268,7 +9292,7 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   /* a house's name on its sign: printable, at most NAME_MAX, never empty (the plan's name with the owner's) */
   /* PL-05-02: the same characters go as from a vendor's text (lone surrogates, control, bidi and zero-width marks), so a sign cannot
      be spoofed with a right-to-left override or hidden characters */
-  H.cleanName = (s, fallback) => { const t = Array.from(String(s == null ? '' : s).replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '').normalize('NFC')
+  H.cleanName = (s, fallback) => { const t = Array.from(String(s == null ? '' : s).replace(/[\uD800-\uDFFF]/gu, '').normalize('NFC')
     .replace(/[\u0000-\u001f\u007f-\u009f<>\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]/g, '').replace(/\s+/g, ' ').trim()).slice(0, H.NAME_MAX).join('').trim(); return t || String(fallback || 'A house').slice(0, H.NAME_MAX); };
   /* a house's default name ("Halden's timber cottage", what placing gives it) */
   H.defaultName = (ownerName, planId) => { const p = H.plan(planId); return p ? H.cleanName(String(ownerName || '') + '\'s ' + p.n.toLowerCase(), p.n) : null; };
@@ -9679,7 +9703,7 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   H.vendorPriceOk = n => Number.isSafeInteger(n) && n >= 1 && n <= H.VENDOR.PRICE_MAX;
   /* text a player writes: lone surrogate halves (which PostgreSQL's jsonb refuses), control, bidi and zero-width characters go;
      the cut counts code points, so it never splits a character in two */
-  const LONE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+  const LONE = /[\uD800-\uDFFF]/gu;
   const clean = (s, max) => Array.from(String(s == null ? '' : s).replace(LONE, '').normalize('NFC')
     .replace(/[\u0000-\u001f\u007f-\u009f<>\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]/g, '').replace(/\s+/g, ' ').trim())
     .slice(0, max).join('').trim();
@@ -9693,7 +9717,7 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
     return String(fallback || H.VENDOR.NAMES[0]).slice(0, H.VENDOR.NAME_MAX);
   };
   /* is this text well formed (no lone surrogate halves)? the protocol refuses text that is not */
-  H.wellFormed = s => typeof s === 'string' && !new RegExp(LONE.source).test(s);
+  H.wellFormed = s => typeof s === 'string' && !new RegExp(LONE.source, 'u').test(s);
   /* a first name for a new vendor, steady for its id */
   H.vendorFirstName = id => { let h = 0; const s = String(id || ''); for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return H.VENDOR.NAMES[h % H.VENDOR.NAMES.length]; };
   /* whether an item (as the game holds it: { id, qty, items? }, and its definition) may be put up for sale: tradeable, not coin
@@ -12271,7 +12295,7 @@ HERO3D.box = {"male":{"beard_goatee":"PMYVNMRXHLQVEKRSIJROPITNQKZPPLcSNKRNNKQNOK
    figPx     one facing at full size as pixels, to be recoloured in place; figCut puts the painted part of it onto a canvas of its own
    Sheets nothing was drawn from for a while are closed past a budget: the picture is asked for again first (from the browser's own cache, not
    decoded), and only when it is there the canvas goes, so a closed sheet can always be opened at once. */
-const FIG = { px: 0, max: (() => { try { return matchMedia('(pointer:coarse)').matches ? 10e6 : 30e6; } catch (_) { return 10e6; } })(), idle: 20000, open: new Set(), ext: null, sc: null, opened: 0, soon: 0, closed: 0, late: 0, q: [], busy: 0, rest: false, ms: 0 };
+const FIG = { px: 0, max: (() => { try { return matchMedia('(pointer:coarse)').matches ? 10e6 : 30e6; } catch (_) { return 10e6; } })(), idle: 20000, open: new Set(), ext: null, sc: null, stop: 0, done: 0, opened: 0, soon: 0, closed: 0, late: 0, q: [], busy: 0, rest: false, ms: 0 };
 const FIG_CH = {}; 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'.split('').forEach((c, i) => { FIG_CH[c] = i * 4; });
 const figFrames = clip => (HERO3D.clips[clip] || { n: 1 }).n;
 class FigSheet {
@@ -12342,7 +12366,11 @@ function figPart(g, r, fr, sx, sy, sw, sh, dx, dy, dw, dh) {
   const x0 = Math.max(sx, r.cx), y0 = Math.max(sy, r.cy), x1 = Math.min(sx + sw, r.cx + r.cw), y1 = Math.min(sy + sh, r.cy + r.ch); if (x1 <= x0 || y1 <= y0) return; const kx = dw / sw, ky = dh / sh;
   g.drawImage(r.c, fr * r.cw + x0 - r.cx, r.oy + y0 - r.cy, x1 - x0, y1 - y0, dx + (x0 - sx) * kx, dy + (y0 - sy) * ky, (x1 - x0) * kx, (y1 - y0) * ky);
 }
+/* FIG.stop: while another person's figure is being put together (n3FigureFrame, src/npc3d.js) this is when the drawn frame has given it enough time.
+   Then the next recolouring is not begun: FIG_LATER is thrown, everything recoloured so far is kept, and the figure goes on from there next frame. */
+const FIG_LATER = { later: true };
 function figPx(src, clip, dir) {
+  if (FIG.stop) { if (FIG.done && performance.now() > FIG.stop) throw FIG_LATER; FIG.done++; }   // always at least one, so it does get finished
   const B = h3Box(clip), n = figFrames(clip), w = B.w * n, r = figRow(src, clip, dir); if (!FIG.sc) FIG.sc = document.createElement('canvas');
   const c = FIG.sc; if (c.width < w || c.height < B.h) { c.width = Math.max(c.width, w); c.height = Math.max(c.height, B.h); }
   const g = c.getContext('2d', { willReadFrequently: true }); g.clearRect(0, 0, w, B.h); if (r.cw && r.ch) for (let f = 0; f < n; f++) g.drawImage(r.c, f * r.cw, r.oy, r.cw, r.ch, f * B.w + r.cx, r.cy, r.cw, r.ch);
@@ -12884,7 +12912,7 @@ function recomputeStats() {
   // pools never fill on a cap increase; they clamp down on a decrease. A living character keeps at least 1 HP.
   P.hp = Math.min(P.hp, SF.maxHp(P)); if (!P.ghost) P.hp = Math.max(1, P.hp); P.stam = Math.min(P.stam, SF.maxStam(P)); P.mana = Math.min(P.mana, SF.maxMana(P));
   // SF-QA-030: when the effective Strength drops (buff over, hex, natural loss) gear it no longer carries goes to the backpack.
-  // Offline only: online the server holds the items and will apply the same rule (SF.EQ.overStrength).
+  // Offline only: online the server holds the items and applies the same rule (World.putAwayHeavy, server/src/world/world.ts).
   if (P.str < was && !(ONW && ONW.items)) strDropped(was);
 }
 // a strength hex weakens a creature's blows; a dexterity hex its aim (tuning)
@@ -15058,19 +15086,20 @@ function tdPut(id, x, y, o) {
 }
 const tdPick = (list, h) => list[h % list.length];
 
-function tdStreets(z, dens) {
+function* tdStreets(z, dens) {
   const near = (x, y, t) => tAt(x + 1, y) === t || tAt(x - 1, y) === t || tAt(x, y + 1) === t || tAt(x, y - 1) === t;
   let lastLamp = [], lastSet = [];
   const far = (list, x, y, d) => list.every(p => Math.abs(p[0] - x) + Math.abs(p[1] - y) >= d);
   if (!TD_GROUND) TD_GROUND = new Set([T.G, T.DI, T.HB]);
-  for (let y = z.y0; y <= z.y1; y++) for (let x = z.x0; x <= z.x1; x++) {
+  for (let y = z.y0; y <= z.y1; y++) { if (y % 12 === 11) yield; for (let x = z.x0; x <= z.x1; x++) {
     const t = tAt(x, y); if (!TD_GROUND.has(t) || !near(x, y, T.RD)) continue;
     const h = hash(x * 7 + 3, y * 13 + 5);
     if (far(lastLamp, x, y, 11) && (h & 7) < 3 && ![1, 2, 3, 4, 5, 6].some(d => [[d, 0], [-d, 0], [0, d], [0, -d]].some(([dx, dy]) => tAt(x + dx, y + dy) === T.LP))) {
       if (tdPut((h >>> 4) % 5 ? 'td_lantern' : 'td_lantern_double', x + .5, y + .5, { town: z.id, nocol: 1 })) { lastLamp.push([x, y]); continue; } }
     if ((h % 1000) / 1000 < .3 * dens && far(lastSet, x, y, 3)) {
       const id = tdPick(TD_STREET, h >>> 8);
-      if (tdPut(id, x + .5, y + .5, { town: z.id, nocol: 1 })) lastSet.push([x, y]); } }
+      if (tdPut(id, x + .5, y + .5, { town: z.id, nocol: 1 })) lastSet.push([x, y]); } } }
+  yield;
   // greenery in open grass inside the town (not beside a road): small trees, shrubs, flowers, grass tufts
   for (let y = z.y0; y <= z.y1; y += 2) for (let x = z.x0; x <= z.x1; x += 2) {
     if (tAt(x, y) !== T.G || near(x, y, T.RD)) continue; const h = hash(x * 31 + 7, y * 17 + 11);
@@ -15086,11 +15115,11 @@ const TD_PARKS = [
   [['td_statue_lion', 0, 0], ['td_tree_planter', -1.6, -1.6], ['td_tree_planter', 1.6, -1.6], ['td_tree_planter', -1.6, 1.6], ['td_tree_planter', 1.6, 1.6], ['td_bench_stone', 0, 2.4]],
   [['td_obelisk', 0, 0], ['td_shrub_round', -1.6, 0], ['td_shrub_round', 1.6, 0], ['td_flowerbed', 0, 2], ['td_tree_cypress', -2.4, -1.6], ['td_tree_cypress', 2.4, -1.6]],
   [['td_tree_blossom', 0, -.6], ['td_bench_stone', 0, 1.4], ['td_flowerbed', -2, .6], ['td_flowerbed', 2, .6], ['td_shrub_flowering', -1.6, -2], ['td_shrub_flowering', 1.6, -2]] ];
-function tdParks(z, dens) {
+function* tdParks(z, dens) {
   const open = (x, y) => { for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) if (tAt(x + dx, y + dy) !== T.G) return false; return !tdInB(x, y, 3); };
-  for (let y = z.y0 + 4; y <= z.y1 - 4; y += 9) for (let x = z.x0 + 4; x <= z.x1 - 4; x += 9) {
+  for (let y = z.y0 + 4; y <= z.y1 - 4; y += 9) { if (y % 2) yield; for (let x = z.x0 + 4; x <= z.x1 - 4; x += 9) {
     const h = hash(x * 3 + 17, y * 5 + 23); if ((h % 1000) / 1000 > .55 * dens || !open(x, y)) continue;
-    const fl = (h >>> 5) & 1 ? -1 : 1; for (const [id, dx, dy] of TD_PARKS[(h >>> 10) % TD_PARKS.length]) tdPut(id, x + .5 + dx * fl, y + .5 + dy, { town: z.id }); }
+    const fl = (h >>> 5) & 1 ? -1 : 1; for (const [id, dx, dy] of TD_PARKS[(h >>> 10) % TD_PARKS.length]) tdPut(id, x + .5 + dx * fl, y + .5 + dy, { town: z.id }); } }
 }
 /* big paved squares (7×7 of open cobbles) get market corners, wells, planted trees and statues; only in the busy towns */
 const TD_PLAZA = [
@@ -15625,8 +15654,9 @@ const TD_AUTHORED = {
   ] };
 TD.free = tdFree; TD.AUTH = TD_AUTHORED;   // for the smoke tests and slot placement tools
 function tdZoneAt(x, y) { for (const z of TD.zones) { const [x0, y0, x1, y1] = z.rect; if (x >= x0 && x <= x1 && y >= y0 && y <= y1) return z; } return null; }
-function tdAuthored(town) {
+function* tdAuthored(town) {
   for (const z of TD_AUTHORED[town] || []) {
+    yield;
     for (const [slot, id, x, y, o] of z.slots) { const w0 = Object.assign({}, TD.why), p = tdPut(id, x, y, Object.assign({ town, road: 1, authored: 1 }, o));
       const why = p ? null : !tdHas(id) ? 'noart' : Object.keys(TD.why).find(k => (TD.why[k] || 0) !== (w0[k] || 0)) || '?';
       TD.authored.push({ zone: z.id, slot, id, x, y, placed: !!p, why }); }
@@ -15643,7 +15673,7 @@ function tdSwap() {
     const id = Array.isArray(w) ? w[hash(Math.round(p.x * 4), Math.round(p.y * 4)) % w.length] : w; if (!tdHas(id)) continue;
     p.draw = (g, q) => envDraw(g, id, q.x, q.y); TD.swapped = (TD.swapped || 0) + 1; }
 }
-function townDecor() {
+function* townDecor() {   // in steps (genWorldSteps, src/game.js)
   if (TD_OFF || !tdHas('td_lantern')) return;
   tdSwap();
   // the town's own landmarks keep a clear ring (gazebos, towers, wagons, stalls ... and every kit prop already placed)
@@ -15660,10 +15690,11 @@ function townDecor() {
   if (typeof ANN !== 'undefined') for (const z of ANN.zones) if (ids.has(z.id) || z.id === 'abeerdoom') zones.push(z);
   if (typeof AB_PLAN !== 'undefined' && !zones.some(z => z.id === 'abeerdoom')) { const [x0, y0, x1, y1] = AB_PLAN.box; zones.push({ id: 'abeerdoom', x0, y0, x1, y1 }); }
   if (typeof ZONES !== 'undefined' && ZONES.quay) zones.push(Object.assign({ id: 'quay' }, ZONES.quay));
-  for (const z of zones) tdAuthored(z.id);
+  for (const z of zones) { yield; yield* tdAuthored(z.id); }
   if (TD_DEBUG && TD.authored.length && typeof console !== 'undefined') { console.info('[decor] authored slots: ' + TD.authored.filter(a => a.placed).length + ' of ' + TD.authored.length + ' placed'); console.table(TD.authored); }
+  yield;
   for (const z of zones) for (const [id, x, y, o] of (TD_SETS[z.id] || [])) tdPut(id, x, y, Object.assign({ town: z.id }, o));
-  for (const z of zones) { const dens = TD_DENSITY[z.id] !== undefined ? TD_DENSITY[z.id] : .5; tdInside(z); tdWalls(z, dens); tdStreets(z, dens); tdParks(z, dens); tdPlazas(z, dens); }
+  for (const z of zones) { const dens = TD_DENSITY[z.id] !== undefined ? TD_DENSITY[z.id] : .5; yield; tdInside(z); yield; tdWalls(z, dens); yield; yield* tdStreets(z, dens); yield; yield* tdParks(z, dens); yield; tdPlazas(z, dens); }
 }
 /* ================= ANNIABREEN v1.0: the mainland, Vespar's river islands, Brackenwold and Moonglen =================
    Design reference: the four classic Britannian towns (mining, river trade, rangers and ferry, mages), redrawn with
@@ -15732,18 +15763,19 @@ function* genAnniabreen(carve, disc) {   // in steps (genWorldSteps, src/game.js
   const nA = annNoise(r, 34, LW, LH), nB = annNoise(r, 34, LW, LH), nF = annNoise(r, 16, LW, LH), nF2 = annNoise(r, 6, LW, LH), nR = annNoise(r, 9, LW, LH), nC = annNoise(r, 60, LW, LH);
   const ell = (o, x, y, j) => Math.hypot((x - o.cx) / o.rx, (y - o.cy) / o.ry) + j < 1;
   // 1. land and water
-  for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) {
+  for (let y = 0; y < LH; y++) { if (y % 32 === 31) yield; for (let x = 0; x < LW; x++) {
     const ja = (nA(x, y) - .5), jb = (nB(x, y) - .5), jc = nF2(x, y) - .5; let land = annInPoly(x + ja * 44 + jc * 8, y + jb * 44 - jc * 8, AL.mainland) || ell(AL.skara, x, y, ja * .14) || ell(AL.moon, x, y, ja * .12);
     if (y >= 596 && y <= 690 && x >= 177 && x <= 189) land = false;                 // Bracken channel: narrow, both landings in view
     if (y >= 600 && y <= 682 && x >= 190 && x <= 206) land = true;
     if (y >= 500 && y <= 664 && x >= 1000 && x < 1100) land = x < 1016;                          // a clean harbour front for Vespar
     S(x, y, land ? T.G : T.WA);
-  }
+  } }
   yield;
   // 2. beaches
-  for (let y = 2; y < LH - 2; y++) for (let x = 2; x < LW - 2; x++) { if (Gt(x, y) !== T.G) continue; let w = 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) if (Gt(x + dx, y + dy) === T.WA) { w = 1; break; } if (w) S(x, y, T.SA); }
+  for (let y = 2; y < LH - 2; y++) { if (y % 96 === 95) yield; for (let x = 2; x < LW - 2; x++) { if (Gt(x, y) !== T.G) continue; let w = 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) if (Gt(x + dx, y + dy) === T.WA) { w = 1; break; } if (w) S(x, y, T.SA); } }
   // 3. the northern ridge: cliffs, scree and ore-bearing rock; woods in the west; sparse trees elsewhere
-  for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) {
+  yield;
+  for (let y = 0; y < LH; y++) { if (y % 96 === 95) yield; for (let x = 0; x < LW; x++) {
     if (Gt(x, y) !== T.G) continue; const inMoon = ell(AL.moon, x, y, 0), inSk = ell(AL.skara, x, y, 0);
     const ridgeY = 168 + (nC(x, 0) - .5) * 60;
     if (!inMoon && !inSk && y < ridgeY && x > 240 && x < 1000) { const k = nR(x, y); if (k > .6) S(x, y, T.CL); else if (hash(x, y) % 11 === 0) S(x, y, T.RK); else if (k > .5 && hash(x + 1, y) % 3 === 0) S(x, y, T.DI); continue; }
@@ -15752,7 +15784,7 @@ function* genAnniabreen(carve, disc) {   // in steps (genWorldSteps, src/game.js
     if (x < 520 && !inSk) { if (f > .44 && r() < .55) S(x, y, T.TR); else if (r() < .006) S(x, y, T.MR); continue; }
     if (inSk) { if (f > .55 && r() < .3) S(x, y, T.TR); continue; }
     if (f > .7 && r() < .22) S(x, y, T.TR); else if (r() < .004) S(x, y, T.MR); else if (hash(x, y) % 97 === 0 && f < .3) S(x, y, T.RK);
-  }
+  } }
   yield;
   // 4. the river: a spring below the ridge, the narrow vale, three channels at the mouth
   const water = (pts, hw) => annAlong(pts, hw + 1.3, (x, y, d) => { if (d <= hw) S(x, y, T.WA); else if (Gt(x, y) !== T.WA) S(x, y, T.SH); });
@@ -15933,7 +15965,7 @@ function* genAnniabreen(carve, disc) {   // in steps (genWorldSteps, src/game.js
     { type: 'boar', x: 360 + AO, y: 610, r: 40, max: 6 }, { type: 'boar', x: 330 + AO, y: 470, r: 44, max: 5 }, { type: 'rat', x: 262 + AO, y: 712, r: 14, max: 4 },
     { type: 'skeleton', x: 470 + AO, y: 700, r: 9, max: 2 }, { type: 'hound', x: 720 + AO, y: 150, r: 40, max: 4, pack: 2 }, { type: 'snapper', x: 790 + AO, y: 640, r: 22, max: 3 },
     { type: 'spider', x: 1340 + AO, y: 430, r: 18, max: 3 }, { type: 'rat', x: 860 + AO, y: 660, r: 12, max: 3 });
-  yield; annStretch(carve);
+  yield; yield* annStretch(carve);
   for (const s of SPAWNS) if (s.n === undefined) { s.n = 0; s.next = 0; }
 }
 
@@ -15958,37 +15990,49 @@ const boxD = (b, x, y) => Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b
 function annDispExact(x, y) { let sx = 0, sy = 0, sw = 0; for (const a of annAnchors()) { const q = boxD(a.b, x, y); if (a.rigid && q < 1e-9) return a.t; const w = 1 / ((q + 1e-6) * (q + 1e-6)); sx += w * a.t[0]; sy += w * a.t[1]; sw += w; } return [sx / sw, sy / sw]; }
 let ANN_RIG = null; const annRigids = () => ANN_RIG || (ANN_RIG = annAnchors().filter(a => a.rigid));
 function annRigidAt(x, y) { for (const a of annRigids()) if (x >= a.b[0] && x <= a.b[2] && y >= a.b[1] && y <= a.b[3]) return a; return null; }
+/* annDisp's grid, some rows at a time (annUnwarpGrid runs it between two steps of the world) */
+function* annDispGrid() {
+  if (WARP.fw) return; const G = ANN_G, nw = Math.ceil(ANN_W0 / G) + 2, nh = Math.ceil(ANN_H0 / G) + 2, fw = new Float32Array(nw * nh * 2);
+  for (let j = 0; j < nh; j++) { if (j % 64 === 63) yield; for (let i = 0; i < nw; i++) { const d = annDispExact(i * G, j * G); fw[(j * nw + i) * 2] = d[0]; fw[(j * nw + i) * 2 + 1] = d[1]; } }
+  WARP.fwW = nw; WARP.fw = fw;
+}
 function annDisp(x, y) {   // fast: exact in towns, bilinear on a 4-tile grid elsewhere
-  const a = annRigidAt(x, y); if (a) return a.t; const G = ANN_G, gw = WARP.fwW;
-  if (!WARP.fw) { const nw = Math.ceil(ANN_W0 / G) + 2, nh = Math.ceil(ANN_H0 / G) + 2; WARP.fwW = nw; WARP.fw = new Float32Array(nw * nh * 2); for (let j = 0; j < nh; j++) for (let i = 0; i < nw; i++) { const d = annDispExact(i * G, j * G); WARP.fw[(j * nw + i) * 2] = d[0]; WARP.fw[(j * nw + i) * 2 + 1] = d[1]; } return annDisp(x, y); }
+  const a = annRigidAt(x, y); if (a) return a.t; if (!WARP.fw) for (const _ of annDispGrid()); const G = ANN_G, gw = WARP.fwW;
   const fx = Math.min(Math.max(x / G, 0), gw - 1.001), fy = Math.min(Math.max(y / G, 0), WARP.fw.length / 2 / gw - 1.001), i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, F = WARP.fw;
   const at = (ii, jj, c) => F[(jj * gw + ii) * 2 + c]; return [0, 1].map(c => (at(i, j, c) * (1 - u) + at(i + 1, j, c) * u) * (1 - v) + (at(i, j + 1, c) * (1 - u) + at(i + 1, j + 1, c) * u) * v);
 }
 /* original local → new global, and new global → original local (towns exactly; elsewhere solved on a grid and interpolated) */
 function annWarp(lx, ly) { const d = annDisp(lx, ly); return [lx + d[0] + AO, ly + d[1]]; }
+/* the grid annUnwarp reads (new -> original), some rows at a time: annStretch fills it between two steps of the world */
+function* annUnwarpGrid() {
+  if (WARP.iv) return; const G = ANN_G, nw = Math.ceil(ANN_W0 * ANN_S / G) + 3, nh = Math.ceil(ANN_H0 * ANN_S / G) + 3, iv = new Float32Array(nw * nh * 2); yield* annDispGrid(); yield;
+  for (let j = 0; j < nh; j++) { if (j % 24 === 23) yield; let px = 0, py = j * G / ANN_S; for (let i = 0; i < nw; i++) { const tx = i * G, ty = j * G; if (i === 0 || j && i % 32 === 0) { px = tx / ANN_S; py = ty / ANN_S; for (let it = 0; it < 24; it++) { const d = annDisp(px, py); px += (tx - px - d[0]) * .6; py += (ty - py - d[1]) * .6; } }
+    else { px += G / ANN_S; for (let it = 0; it < 6; it++) { const d = annDisp(px, py); px += (tx - px - d[0]) * .8; py += (ty - py - d[1]) * .8; } }   // warm start from the neighbour
+    iv[(j * nw + i) * 2] = px; iv[(j * nw + i) * 2 + 1] = py; } }
+  WARP.ivW = nw; WARP.ivH = nh; WARP.iv = iv;
+}
 function annUnwarp(gx, gy) {
   const qx = gx - AO, qy = gy;
   for (const a of annRigids()) { const px = qx - a.t[0], py = qy - a.t[1]; if (px >= a.b[0] && px <= a.b[2] && py >= a.b[1] && py <= a.b[3]) return [px, py]; }
-  const G = ANN_G; if (!WARP.iv) { const nw = Math.ceil(ANN_W0 * ANN_S / G) + 3, nh = Math.ceil(ANN_H0 * ANN_S / G) + 3; WARP.ivW = nw; WARP.ivH = nh; WARP.iv = new Float32Array(nw * nh * 2);
-    for (let j = 0; j < nh; j++) { let px = 0, py = j * G / ANN_S; for (let i = 0; i < nw; i++) { const tx = i * G, ty = j * G; if (i === 0 || j && i % 32 === 0) { px = tx / ANN_S; py = ty / ANN_S; for (let it = 0; it < 24; it++) { const d = annDisp(px, py); px += (tx - px - d[0]) * .6; py += (ty - py - d[1]) * .6; } }
-      else { px += G / ANN_S; for (let it = 0; it < 6; it++) { const d = annDisp(px, py); px += (tx - px - d[0]) * .8; py += (ty - py - d[1]) * .8; } }   // warm start from the neighbour
-      WARP.iv[(j * nw + i) * 2] = px; WARP.iv[(j * nw + i) * 2 + 1] = py; } } }
+  const G = ANN_G; if (!WARP.iv) for (const _ of annUnwarpGrid());
   const fx = Math.min(Math.max(qx / G, 0), WARP.ivW - 1.001), fy = Math.min(Math.max(qy / G, 0), WARP.ivH - 1.001), i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, F = WARP.iv, gw = WARP.ivW;
   const at = (ii, jj, c) => F[(jj * gw + ii) * 2 + c]; return [0, 1].map(c => (at(i, j, c) * (1 - u) + at(i + 1, j, c) * u) * (1 - v) + (at(i, j + 1, c) * (1 - u) + at(i + 1, j + 1, c) * u) * v);
 }
 const annDense = (pts, step) => { const out = []; for (let i = 0; i < pts.length - 1; i++) { const [ax, ay] = pts[i], [bx, by] = pts[i + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / step)); for (let k = 0; k < n; k++) out.push([ax + (bx - ax) * k / n, ay + (by - ay) * k / n]); } out.push(pts[pts.length - 1].slice()); return out; };
 const annWarpPoly = (localPts, step) => annDense(localPts, step || 3).map(([x, y]) => annWarp(x, y));
-function annStretch(carve) {
+function* annStretch(carve) {   // in steps, as genAnniabreen
   const W0 = ANN_W0, H0 = ANN_H0, NW = Math.ceil(W0 * ANN_S) + 6, NH = Math.min(H, Math.ceil(H0 * ANN_S) + 6);
   // 1. the original frame, then a clean sea where the stretched Anniabreen goes
   const old = new Uint8Array(W0 * H0), oldP = new Uint8Array(W0 * H0);
-  for (let y = 0; y < H0; y++) for (let x = 0; x < W0; x++) { old[y * W0 + x] = tAt(x + AO, y); oldP[y * W0 + x] = PROT[y * W + x + AO]; }
-  for (let y = 0; y < H; y++) for (let x = AO; x < W; x++) { map[y * W + x] = T.WA; PROT[y * W + x] = 0; }
+  for (let y = 0; y < H0; y++) { if (y % 256 === 255) yield; for (let x = 0; x < W0; x++) { old[y * W0 + x] = tAt(x + AO, y); oldP[y * W0 + x] = PROT[y * W + x + AO]; } }
+  yield;
+  for (let y = 0; y < H; y++) { map.fill(T.WA, y * W + AO, (y + 1) * W); PROT.fill(0, y * W + AO, (y + 1) * W); }
+  yield;
   // 2. resample: towns copied tile for tile; elsewhere the nearest original tile, without roads and rivers (carved again below)
   const rivM = new Uint8Array(W0 * H0); for (const l of [AL.river, AL.C1, AL.C2, AL.C3, AL.X]) for (const [a, b] of annDense(l, 1)) for (let dy = -5; dy <= 5; dy++) for (let dx = -5; dx <= 5; dx++) { const x = Math.round(a) + dx, y = Math.round(b) + dy; if (x >= 0 && y >= 0 && x < W0 && y < H0 && Math.hypot(x - a, y - b) < 4.2) rivM[y * W0 + x] = 1; }
   const nearRiver = (x, y) => rivM[Math.round(y) * W0 + Math.round(x)] === 1;
-  const rigid = new Uint8Array(NW * NH); annUnwarp(AO, 0); const IV = WARP.iv, ivW = WARP.ivW, ivH = WARP.ivH, RG = annRigids(), G4 = ANN_G;
-  for (let y = 0; y < NH; y++) for (let x = 0; x < NW && x + AO < W; x++) {
+  yield* annUnwarpGrid(); yield; const rigid = new Uint8Array(NW * NH), IV = WARP.iv, ivW = WARP.ivW, ivH = WARP.ivH, RG = annRigids(), G4 = ANN_G;
+  for (let y = 0; y < NH; y++) { if (y % 32 === 31) yield; for (let x = 0; x < NW && x + AO < W; x++) {
     let px, py, rg = null; for (const a of RG) { const qx = x - a.t[0], qy = y - a.t[1]; if (qx >= a.b[0] && qx <= a.b[2] && qy >= a.b[1] && qy <= a.b[3]) { px = qx; py = qy; rg = a; break; } }
     if (!rg) { const fx = Math.min(x / G4, ivW - 1.001), fy = Math.min(y / G4, ivH - 1.001), i = fx | 0, j = fy | 0, u = fx - i, v = fy - j, k00 = (j * ivW + i) * 2, k10 = k00 + 2, k01 = k00 + ivW * 2, k11 = k01 + 2;
       px = (IV[k00] * (1 - u) + IV[k10] * u) * (1 - v) + (IV[k01] * (1 - u) + IV[k11] * u) * v; py = (IV[k00 + 1] * (1 - u) + IV[k10 + 1] * u) * (1 - v) + (IV[k01 + 1] * (1 - u) + IV[k11 + 1] * u) * v; rg = annRigidAt(px, py); }
@@ -15997,7 +16041,8 @@ function annStretch(carve) {
     let t = old[iy * W0 + ix];
     if (!rg) { if (t === T.RD || t === T.BR) t = T.G; else if ((t === T.WA || t === T.SH) && px > 180 && px < 1030 && py > 150 && py < 700 && nearRiver(px, py)) t = T.G; }
     map[y * W + x + AO] = t; if (oldP[iy * W0 + ix]) PROT[y * W + x + AO] = 1;
-  }
+  } }
+  yield;
   const loose = (x, y) => { const lx = x - AO; return lx >= 0 && y >= 0 && lx < NW && y < NH && !rigid[y * NW + lx]; };
   // 3. rivers and roads again, along their stretched lines (only outside the towns, which kept theirs)
   const water = (pts, hw) => annAlong(annWarpPoly(pts).map(([x, y]) => [x - AO, y]), hw + 1.3, (x, y, d) => { const gx = x + AO; if (!loose(gx, y)) return; if (d <= hw) tSet(gx, y, T.WA); else if (tAt(gx, y) !== T.WA) tSet(gx, y, T.SH); });
@@ -16006,8 +16051,10 @@ function annStretch(carve) {
   for (const k of ['forest', 'north', 'east', 'cart']) road(AL[k]);
   ANN.roads = { forest: annWarpPoly(AL.forest, 10), north: annWarpPoly(AL.north, 10), east: annWarpPoly(AL.east, 10), cart: annWarpPoly(AL.cart, 10) };
   ANN.river0 = ANN.river; ANN.river = annWarpPoly(AL.river, 10);
+  yield;
   // 4. thin the stretched woods again: one tree in a 3×3 cell, so every wood stays walkable
   { const cell = new Set(); for (let y = 0; y < NH; y++) for (let x = AO; x < AO + NW && x < W; x++) { if (tAt(x, y) !== T.TR || !loose(x, y)) continue; /* towns were thinned already and are left alone */ const k = Math.floor(x / 3) + ',' + Math.floor(y / 3); if (x % 3 === 2 || y % 3 === 2 || cell.has(k)) tSet(x, y, T.G); else cell.add(k); } }
+  yield;
   // 5. move everything the towns placed, rigidly (whole tiles)
   const mv = (x, y) => { const lx = x - AO; const d = annRigidAt(lx, y) ? annRigidAt(lx, y).t : annDisp(lx, y); return [Math.round(d[0]), Math.round(d[1])]; };
   const inAnn = x => x >= AO;
@@ -16016,6 +16063,7 @@ function annStretch(carve) {
   const rects = new Set(); for (const [k, a] of ECOL) if (k % W >= AO) { for (const r of a) rects.add(r); ECOL.delete(k); }
   for (const r of rects) { const [dx, dy] = mv((r[0] + r[2]) / 2, (r[1] + r[3]) / 2); r[0] += dx; r[2] += dx; r[1] += dy; r[3] += dy;
     for (let y = Math.floor(r[1] - .5); y <= Math.floor(r[3] + .5); y++) for (let x = Math.floor(r[0] - .5); x <= Math.floor(r[2] + .5); x++) { const k = y * W + x; let a = ECOL.get(k); if (!a) ECOL.set(k, a = []); a.push(r); } }
+  yield;
   for (const [k, a] of [...DOORK]) if (k % W >= AO) DOORK.delete(k);
   for (const d of DOORS) if (inAnn(d.x)) { const [dx, dy] = mv(...doorMid(d)); d.x += dx; d.y += dy; d.key = d.x + ',' + d.y; for (let i = 0; i < 4; i++) d.col[i] += i % 2 ? dy : dx;
     for (let ty = Math.floor(d.col[1] - .5); ty <= Math.floor(d.col[3] + .5); ty++) for (let tx = Math.floor(d.col[0] - .5); tx <= Math.floor(d.col[2] + .5); tx++) { const k = ty * W + tx; let a = DOORK.get(k); if (!a) DOORK.set(k, a = []); a.push(d); } }
@@ -16245,7 +16293,7 @@ const FRONT_SITES = [
      spawner and trail is laid out exactly as before. */
   { id: 'brigands', k: 'camp', n: "Brigand's Rest", at: [1662, 575], camp: 'bandit', raids: true, spawn: [['bandit', 4, 2]] }];
 
-function genFrontier(carve, disc) {
+function* genFrontier(carve, disc) {   // in steps (genWorldSteps, src/game.js)
   /* a road bandit: the brine smuggler's rules and look in road leathers (provisional; phase 3 gives bandits their own profile) */
   if (!MON.bandit) { MON.bandit = Object.assign({}, MON.smuggler, { n: 'road bandit', scout: '#5a3a26', hideChance: .3 }); SPECIES_CLASS.bandit = 'criminal'; }
   /* a footpad (2026-12-13, src/wilds.js wildsBand): the bandit's weaker cousin in Abeerdoom's outer fields, the fight between the
@@ -16258,17 +16306,18 @@ function genFrontier(carve, disc) {
   const X0 = 680, X1 = 2320, Y0 = 1100, Y1 = H - 6, ell = (o, x, y) => Math.hypot((x - o.cx) / o.rx, (y - o.cy) / o.ry);
   const inReach = (x, y) => { const j = nA(x, y) - .5, k = nF2(x, y) - .5; return annInPoly(x + j * 46 + k * 8, y - j * 40 + k * 8, REACH); };
   // 1. land, beaches
-  for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) if (inReach(x, y)) tSet(x, y, T.G);
-  for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) { if (tAt(x, y) !== T.G) continue; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) if (tAt(x + dx, y + dy) === T.WA) { tSet(x, y, T.SA); break; } }
+  for (let y = Y0; y < Y1; y++) { if (y % 24 === 23) yield; for (let x = X0; x < X1; x++) if (inReach(x, y)) tSet(x, y, T.G); }
+  for (let y = Y0; y < Y1; y++) { if (y % 96 === 95) yield; for (let x = X0; x < X1; x++) { if (tAt(x, y) !== T.G) continue; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) if (tAt(x + dx, y + dy) === T.WA) { tSet(x, y, T.SA); break; } } }
   // 2. regions: Greyspine's cliffs and ore, Mirefen's pools and reeds, the barrow field's graves; woods elsewhere
-  const A = REACH_AREAS;
-  for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) {
+  const A = REACH_AREAS; yield;
+  for (let y = Y0; y < Y1; y++) { if (y % 96 === 95) yield; for (let x = X0; x < X1; x++) {
     if (tAt(x, y) !== T.G) continue; const f = nF(x, y) * .7 + nF2(x, y) * .3;
     const gs = ell(A.greyspine, x, y); if (gs < 1) { const k = nR(x, y); if (k > .58 && gs < .92) tSet(x, y, T.CL); else if (hash(x, y) % 9 === 0) tSet(x, y, T.RK); else if (k > .5 && hash(x + 3, y) % 3 === 0) tSet(x, y, T.DI); continue; }
     const mf = ell(A.mirefen, x, y); if (mf < 1) { if (f > .6 && mf < .9) tSet(x, y, T.SH); else if (r() < .05) tSet(x, y, T.MR); else if (f > .52 && r() < .12) tSet(x, y, T.TR); continue; }
     if (Math.hypot(x - A.barrows.cx, y - A.barrows.cy) < A.barrows.r) { if (hash(x, y) % 11 === 0 && (x + y) % 3) tSet(x, y, T.GV); else if (hash(x + 7, y) % 5 === 0) tSet(x, y, T.DI); continue; }
     if (f > .5 && r() < .5) tSet(x, y, T.TR); else if (r() < .004) tSet(x, y, T.MR);
-  }
+  } }
+  yield;
   // 3. the Long Causeway from the forest fork, Southwatch crossroads and the Reach roads
   const fork = annWarp(AL.fork[0] + 1, AL.fork[1] + 1), sw = [A.southwatch.cx, A.southwatch.cy];
   let coast = Math.round(fork[1]); while (coast < Y0 && tAt(Math.round(fork[0]), coast) !== T.WA) coast++;
@@ -16286,7 +16335,8 @@ function genFrontier(carve, disc) {
   flm('sign', sw[0] + 2.5, sw[1] + 4.5, { col: .12 }); ANN.signs.push({ x: sw[0] + 2.5, y: sw[1] + 4.5, lines: ['↑ The Long Causeway', '← Mirefen', '→ Greyspine · Kragmaw', '↓ Ashen Barrows'] });
   ANN.labels.push({ n: 'Southern Reach', x: 1500, y: 1170, minor: true }, { n: 'Mirefen', x: 900, y: 1390, minor: true }, { n: 'Greyspine', x: 1900, y: 1150, minor: true }, { n: 'The Long Causeway', x: fork[0] + 30, y: (coast + sw[1]) / 2, minor: true });
   // 5. camps and dungeon mouths
-  for (const s of FRONT_SITES) placeSite(s, carve, disc);
+  for (const s of FRONT_SITES) { yield; placeSite(s, carve, disc); }
+  yield;
   ANN_BOUNDS[0] = AO + 60; ANN_BOUNDS[1] = 30; ANN_BOUNDS[2] = Math.min(W - 10, 2600); ANN_BOUNDS[3] = H - 10;
   // 6. thin the new woods: one tree in a 3×3 cell
   const cell = new Set(); for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) { if (tAt(x, y) !== T.TR) continue; const k = Math.floor(x / 3) + ',' + Math.floor(y / 3); if (x % 3 === 2 || y % 3 === 2 || cell.has(k)) tSet(x, y, T.G); else cell.add(k); }
@@ -16574,32 +16624,36 @@ function abZone(x, y) {
   return null;
 }
 /* the new land, its coast and wilderness: only open sea is filled; Brackenwold, the Saltmarsh isle and the old mainland stay as they were */
-function abLand(r) {
+function* abLand(r) {
   const L = AB_PLAN.land, x0 = 30, y0 = 630, x1 = 962, y1 = 1320, w = x1 - x0, h = y1 - y0, nA = annNoise(r, 34, w, h), nB = annNoise(r, 34, w, h), nF = annNoise(r, 16, w, h), nF2 = annNoise(r, 6, w, h);
   const mask = AB.mask = new Uint8Array(W * H), calm = (x, y) => abIn([AB_PLAN.box[0] - 30, AB_PLAN.box[1] - 40, AB_PLAN.box[2] + 30, AB_PLAN.box[3] + 10], x, y) || (x > 840 && y < 800);
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+  for (let y = y0; y <= y1; y++) { if (y % 24 === 23) yield; for (let x = x0; x <= x1; x++) {
     if (tAt(x, y) !== T.WA || abIn(AB_PLAN.skaraBox, x, y) || y < 640) continue;
     const ja = nA(x - x0, y - y0) - .5, jb = nB(x - x0, y - y0) - .5, k = calm(x, y) ? 0 : 1;
     if (!annInPoly(x + ja * 40 * k, y + jb * 40 * k, L)) continue;
     mask[y * W + x] = 1; tSet(x, y, T.G);
-  }
+  } }
+  yield;
   // join the old mainland's beach where the Crownlands meet it (north of Bracken Sound)
   for (let y = 650; y <= 800; y++) for (let x = 860; x <= 962; x++) if (tAt(x, y) === T.SA && !abIn(AB_PLAN.skaraBox, x, y)) { let sea = false; for (const [dx, dy] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) if (tAt(x + dx, y + dy) === T.WA) sea = true; if (!sea) tSet(x, y, T.G); }
+  yield;
   // beaches, then woods (the Kingswood in the north-west), meadows and scattered rock
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { if (!mask[y * W + x] || tAt(x, y) !== T.G) continue; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) if (tAt(x + dx, y + dy) === T.WA) { tSet(x, y, T.SA); break; } }
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+  for (let y = y0; y <= y1; y++) { if (y % 128 === 127) yield; for (let x = x0; x <= x1; x++) { if (!mask[y * W + x] || tAt(x, y) !== T.G) continue; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) if (tAt(x + dx, y + dy) === T.WA) { tSet(x, y, T.SA); break; } } }
+  yield;
+  for (let y = y0; y <= y1; y++) { if (y % 128 === 127) yield; for (let x = x0; x <= x1; x++) {
     if (!mask[y * W + x] || tAt(x, y) !== T.G || abIn(AB_PLAN.box, x, y)) continue;
     const f = nF(x - x0, y - y0) * .7 + nF2(x - x0, y - y0) * .3, west = x < 250;
     if (f > (west ? .46 : .62) && r() < (west ? .5 : .3)) tSet(x, y, T.TR); else if (r() < .004) tSet(x, y, T.MR); else if (hash(x, y) % 113 === 0 && f < .3) tSet(x, y, T.RK);
-  }
+  } }
+  yield;
   // one tree in a 3×3 cell, so every wood stays walkable (as the mainland)
   { const cell = new Set(); for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { if (!mask[y * W + x] || tAt(x, y) !== T.TR) continue; const k = Math.floor(x / 3) + ',' + Math.floor(y / 3); if (x % 3 === 2 || y % 3 === 2 || cell.has(k)) tSet(x, y, T.G); else cell.add(k); } }
 }
 
 /* ---------------- the builder (called by genWorld after the frontier) ---------------- */
-function genAbeerdoom(carve, disc) {
+function* genAbeerdoom(carve, disc) {   // in steps (genWorldSteps, src/game.js)
   const M = AB_PLAN, r = mulberry(2072), S = tSet, Gt = tAt;   // its own seeded stream: nothing else in the world moves
-  abLand(r);
+  yield* abLand(r); yield;
   const [bx0, by0, bx1, by1] = M.box, mark = (x, y) => { if (x >= 0 && y >= 0 && x < W && y < H) AB.mask[y * W + x] = 1; };
   const lm = (kind, x, y, o) => { o = o || {}; const p = place('__lm', x, y, { d: o.d !== undefined ? o.d : x + y }); p.draw = LMD[kind]; p.lm = kind; Object.assign(p, o.extra || {}); if (o.col) addCol(x - o.col, y - o.col, x + o.col, y + o.col); return p; };
   const fill = (rect, t, only) => { const [x0, y0, x1, y1] = rect; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { if (only && !only(Gt(x, y))) continue; S(x, y, t); mark(x, y); } };
@@ -16607,6 +16661,7 @@ function genAbeerdoom(carve, disc) {
   const land = t => t !== T.WA && t !== T.SH;
   // 1. clear the city ground (and the slope north of it) to open grass
   for (let y = by0 - 14; y <= by1; y++) for (let x = bx0 - 4; x <= bx1 + 2; x++) { if (!annInPoly(x, y, M.land)) continue; S(x, y, T.G); mark(x, y); }
+  yield;
   // 2. water: the harbour, the river, the royal moat and the Kingsditch, the estate moat, the garden pond
   for (const h of M.harbour) fill(h, T.WA);
   disc(M.river[0][0], M.river[0][1], 5, (x, y) => { S(x, y, T.WA); mark(x, y); });
@@ -16634,6 +16689,7 @@ function genAbeerdoom(carve, disc) {
     if (b.t === 'SBR') for (const yy of [y0 - 1, y1 + 1]) { const ey = yy + (yy === y0 - 1 ? 1 : 0); let run = 0;
       for (let x = x0; x <= x1; x++) if (Gt(x, yy) === T.WA || Gt(x, yy) === T.SH) { const p = place('ab_parapet', x, ey, { d: x + yy + .5 }); p.draw = abParapet; run++; }
       if (run) for (const px of [x0, x1 + 1]) { const p = place('ab_bridgepost', px, ey, { d: px + yy + .6 }); p.draw = abBridgePost; } } }
+  yield;
   // 5. buildings (kit modules: grey granite for civic stone, limewash plaster homes, dark timber workshops), then door paths
   const mat = (m, role) => kitTownMat('abeerdoom', m, role);
   const doorPath = (bx, by, side) => { const st = side === 'S' ? 1 : -1; for (let k = 0; k < 12; k++) { const yy = by + k * st, t = Gt(bx, yy); if (k && (t === T.RD || t === T.DI || t === T.SBR || t === T.BR)) break; if (t === T.G || t === T.HB || t === T.TR || t === T.MR) S(bx, yy, T.DI); else if (k) break; } };
@@ -16655,6 +16711,7 @@ function genAbeerdoom(carve, disc) {
     const x0 = h.x + h.w, x1 = o.x - 1, y0 = Math.min(h.y, o.y), y1 = Math.max(h.y + h.d, o.y + o.d) - 1, lay = (x, y) => { const t = Gt(x, y); if (t === T.G || t === T.HB || t === T.TR || t === T.MR || t === T.DI) S(x, y, T.DI); };
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) lay(x, y);
     for (const st of [-1, 1]) for (let k = 1; k < 16; k++) { const y = st < 0 ? y0 - k : y1 + k; if (Gt(x0, y) === T.RD || Gt(x1, y) === T.RD || Gt(x0, y) === T.SBR) break; for (let x = x0; x <= x1; x++) lay(x, y); } }
+  yield;
   // 6. stations: the Kingsforge (forge + anvil), the joinery bench, the tannery; the shrine on the square (the soul's binding and the new arrival)
   { const f = AB.b.forge, fx = f.x + 2, fy = f.y + 3; S(fx, fy, T.FG); S(fx + 1, fy + 1, T.AN); STATIONS.push({ k: 'forge', x: fx, y: fy, town: 'abeerdoom' }, { k: 'anvil', x: fx + 1, y: fy + 1, town: 'abeerdoom' });
     const j = AB.b.joinery; S(j.x + 2, j.y + 1, T.BN); S(j.x + 7, j.y + 1, T.BN); STATIONS.push({ k: 'bench', x: j.x + 2, y: j.y + 1, town: 'abeerdoom' }, { k: 'bench', x: j.x + 7, y: j.y + 1, town: 'abeerdoom' });
@@ -16673,6 +16730,7 @@ function genAbeerdoom(carve, disc) {
     [356, 864], [608, 1044], [446, 1110], [550, 1108]]) if (Gt(x, y) === T.G || Gt(x, y) === T.DI || Gt(x, y) === T.RD) S(x, y, T.LP);
   // 8. anchors
   AB.anchors = {}; for (const [k, [x, y]] of Object.entries(M.anchors)) { const o = { k, x, y }; AB.anchors[k] = o; ANN.anchors['ab_' + k] = o; ANN.anchorList.push(o); }
+  yield;
   // 9. dressing: castle towers and gatehouse, the throne and banners, the square, the docks, the cemetery, gardens
   for (const [x, y] of C.towers) lm('ab_tower', x, y, { col: 1.15, d: x + y + 1 });
   for (const [x, y] of Hd.towers) lm('ab_tower', x, y, { col: .9, d: x + y + 1, extra: { small: 1 } });
@@ -17305,7 +17363,7 @@ function drawLight(LW, LH, camX, camY) {
 }
 
 /* ---------- navigation (§14): walkable tiles, A* in budgeted slices, a travel graph for long journeys ---------- */
-const NAV = { walk: null, graph: null, jobs: [], low: [], lowBudget: 800, cache: SIM.newLRU(256), epoch: 0, budget: 3000, spent: 0, searches: 0, failed: 0, hits: 0 };
+const NAV = { walk: null, graph: null, jobs: [], low: [], lowBudget: 800, cache: SIM.newLRU(256), epoch: 0, budget: 3000, until: Infinity, spent: 0, searches: 0, failed: 0, hits: 0 };
 const NAV_R = .26;   // the same body radius canStand uses
 const NAV_BIG = { pad: 130, maxNodes: 200000, low: true };   // a leg's second, wider search (navStep), in the background lane
 function staticCol(x, y, r) { const a = ECOL.get(Math.floor(y) * W + Math.floor(x)); if (a) for (const c of a) if (x + r > c[0] && x - r < c[2] && y + r > c[1] && y - r < c[3]) return true; return false; }
@@ -17365,15 +17423,16 @@ function navRequest(sx, sy, gx, gy, o, fresh) {
 /* run queued searches within this step's budget, oldest first (§14: stagger and limit expensive searches). The background lane
    (o.low) runs after the main queue with whatever is left, at most NAV.lowBudget nodes a step, so a long walk never holds up
    townsfolk, guards or creatures */
+const NAV_SLICE = 400, NAV_FRAME_MS = 12;   // nodes between two looks at the clock; ms of searching in one drawn frame
 function navTick() {
   let left = NAV.budget; NAV.spent = 0;
-  const run = (Q, cap) => { let room = cap; while (room > 0 && Q.length) {
+  const run = (Q, cap) => { let room = cap; while (room > 0 && Q.length && !(cap - room >= NAV_SLICE && performance.now() > NAV.until)) {   // until: the frame loop's own limit (loop(), src/game.js), so a new town's first searches never hold a slow phone's picture; every step still does one slice
     /* v0.43.2: a search nobody waits for any more is dropped, not finished. Its walker gave up (timeout), was given a new path or
        goal, or is gone. These used to run on to their node limit (400,000 for an adventurer's long walk): one such search held the
        background lane for half a minute, every other search queued behind it timed out at 8 s, was asked again and left behind
        another orphan. Adventurers then stood still for hours and camp patrols never left camp (the flaky soak and patrol checks). */
     if (Q[0].e && (Q[0].e.gone || Q[0].e.nav !== Q[0].nav || Q[0].nav.job !== Q[0] || Q[0].nav.state !== 'moving')) { const z = Q.shift(); z.status = 'cancelled'; z.search = null; NAV.dropped = (NAV.dropped || 0) + 1; continue; }
-    const j = Q[0], before = j.search.expanded, st = j.search.step(room); const used = j.search.expanded - before; room -= Math.max(1, used); NAV.spent += used;
+    const j = Q[0], before = j.search.expanded, st = j.search.step(Math.min(room, NAV_SLICE)); const used = j.search.expanded - before; room -= Math.max(1, used); NAV.spent += used;
     if (st === 'running') continue;
     Q.shift(); j.status = st;
     if (st === 'found') { j.path = SIM.smoothPath(j.search.path, navClear(j.pass, j.o)); NAV.cache.set(j.key, j.path); } else { j.reason = j.search.reason; NAV.failed++; }
@@ -18266,11 +18325,11 @@ const ECO_BIOME = {   // g.wild: a cell with no town ground in it; g.edge: a cel
   mountain: { cap: 4, mix: g => g.wild ? [['bear', 1, 1], g.h % 2 ? ['dire_wolf', 2, 2] : ['hare', 2, 1]] : g.edge ? [['hare', 2, 1], ['hound', 2, 2]] : [['hare', 2, 1]] } };
 const ECO_EDGE_GAP = 28;   // hostile spawn points in a town-edge cell stand at least this far from protected ground
 const ecoFarFromProt = (x, y, d) => { for (const r of [d, d * .5]) for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283; if (protAt(x + Math.cos(a) * r, y + Math.sin(a) * r)) return false; } return !protAt(x, y); };
-function ecoGenerate() {
+function* ecoGenerate() {   // in steps (genWorldSteps, src/game.js)
   ecoSpecies(); ECOS.regions.clear(); ECOS.camps.clear();
   const rng = SIM.stream(1999, 'population'), C = ECO_CELL, nx = Math.ceil(W / C), ny = Math.ceil(H / C);
   for (let cy = 0; cy < ny; cy++) for (let cx = 0; cx < nx; cx++) {
-    const x0 = cx * C, y0 = cy * C; let land = 0, tree = 0, grass = 0, swamp = 0, rock = 0, prot = 0, site = 0, tot = 0; const spots = { forest: [], plains: [], swamp: [], mountain: [] };
+    if (cx % 4 === 3) yield; const x0 = cx * C, y0 = cy * C; let land = 0, tree = 0, grass = 0, swamp = 0, rock = 0, prot = 0, site = 0, tot = 0; const spots = { forest: [], plains: [], swamp: [], mountain: [] };
     for (let y = y0 + 1; y < Math.min(H, y0 + C); y += 3) for (let x = x0 + 1; x < Math.min(W, x0 + C); x += 3) {
       tot++; if (levelAt(x, y) || VOID[y * W + x]) continue; const t = tAt(x, y); if (t === T.WA || (AB.mask && AB.mask[y * W + x])) continue; land++;
       if (protAt(x, y)) { prot++; continue; } const z = zoneAt(x, y); if (z && (z.startsWith('site_') || z === 'camp' || z === 'causeway')) { site++; continue; }
@@ -18308,10 +18367,10 @@ function ecoGenerate() {
     const cx = Math.floor(p.x / C), cy = Math.floor(p.y / C); p.region = 'wild:' + cx + ',' + cy;
     if (!ECOS.regions.has(p.region)) ECOS.regions.set(p.region, { id: p.region, kind: 'wilderness', name: 'wilds ' + cx + ',' + cy, x: cx * C + C / 2, y: cy * C + C / 2 });
   }
-  b2Populate();   // Bestiary 2.0 batch 1: camp, dungeon and wild spawns from their own random stream
-  abEcoGenerate();   // v0.72: the Crownlands' wildlife, after everything else, on its own stream (no older spawn moves)
+  yield; b2Populate();   // Bestiary 2.0 batch 1: camp, dungeon and wild spawns from their own random stream
+  yield; abEcoGenerate();   // v0.72: the Crownlands' wildlife, after everything else, on its own stream (no older spawn moves)
   cemPopulate();   // v0.92: the town cemeteries' undead (src/cemeteries.js), appended last so older spawner keys keep their places
-  wildsGenerate();   // v0.94: the living wilds, more life and danger in every wild cell, after everything else, on its own stream (src/wilds.js)
+  yield; yield* wildsGenerate();   // v0.94: the living wilds, more life and danger in every wild cell, after everything else, on its own stream (src/wilds.js)
 }
 const ecoRegionCounts = () => { const o = {}; for (const r of ECOS.regions.values()) o[r.id] = { kind: r.kind, n: 0, cap: 0 }; for (const s of SPAWNS) { const r = o[s.region]; if (r) { r.n += s.n; r.cap += Math.max(s.max, s.nightMax || 0); } } return o; };
 const ecoNight = () => ECOS.period === 'night' || ECOS.period === 'deepnight' || ECOS.period === 'sunset';
@@ -18723,12 +18782,12 @@ const WILDS_MIX = {   // [type, max, pack]; a type the game does not have (yet) 
               camp: [['ogre', 2, 1], ['harpy', 3, 3], ['cyclops', 1, 1]] } };
 const WILDS_DEAD = { mid: [['skeleton', 2, 1], ['zombie', 2, 1]], far: [['skeleton', 2, 2], ['zombie', 2, 1], ['wraith', 1, 1], ['skeletal_knight', 1, 1]] };
 function wildsTowns() { return SHRINES.filter(s => s.id !== 'camp'); }   // the Ashfen outlaw camp is no town
-function wildsGenerate() {
+function* wildsGenerate() {   // in steps (genWorldSteps, src/game.js)
   if (!WILDS.on) return; const rng = SIM.stream(2093, 'wilds'), C = ECO_CELL, towns = wildsTowns();
   const pick = a => a[Math.floor(rng() * a.length)];
   const regs = [...ECOS.regions.values()].filter(r => r.id.startsWith('wild:') && WILDS_MIX[r.kind]).sort((a, b) => a.id < b.id ? -1 : 1);
-  for (const r of regs) {
-    const cx = Math.floor(r.x / C), cy = Math.floor(r.y / C), x0 = cx * C, y0 = cy * C; if (x0 < SW && y0 < SW) continue;   // the starter slice keeps its tutorial balance
+  let n = 0; for (const r of regs) {
+    if (++n % 6 === 0) yield; const cx = Math.floor(r.x / C), cy = Math.floor(r.y / C), x0 = cx * C, y0 = cy * C; if (x0 < SW && y0 < SW) continue;   // the starter slice keeps its tutorial balance
     const open = [], road = [];
     for (let y = y0 + 2; y < Math.min(H - 1, y0 + C); y += 4) for (let x = x0 + 2; x < Math.min(W - 1, x0 + C); x += 4) {
       if (levelAt(x, y) || VOID[y * W + x] || protAt(x, y)) continue; const t = tAt(x, y); if (t !== T.G && t !== T.DI && t !== T.RD) continue;
@@ -18751,9 +18810,9 @@ function wildsGenerate() {
       if (camp.types.length) WILDS.camps.push(camp);
     }
   }
-  wildsStarter();
-  wildsBalance();
-  wildsBand();
+  yield; wildsStarter();
+  yield; wildsBalance();
+  yield;   wildsBand();
 }
 
 /* ================= STARTER GROUNDS (owner, 2026-12-03): the fields outside the capital's gates are for new characters =================
@@ -20992,10 +21051,13 @@ function advResurrect(e, how) {
 function advReclaim(e, dt) {
   const A = e.adv, body = advBodyOf(e);
   if (!body) { ADV.stats.lost++; A.spot = null; advSet(e, 'return', ['my body is gone; buying new gear']); return; }
-  const bd = dist(e, body);
-  if (bd > 2 && GT - (A.modeAt || GT) > 150) { body.abandoned = true; ADV.stats.lost++; A.spot = null; e.nav = null; advSet(e, 'return', ['could not reach my body; buying new gear']); return; }   // the body stays where it fell, for anyone, until it decays
+  const bd = dist(e, body); if (bd > 2) body.sought = (body.sought || 0) + dt;   // counted on the body: the watchdog (advStuck) turns the mode away and back each minute, which starts modeAt again
+  if (bd > 2 && (GT - (A.modeAt || GT) > 150 || body.sought > 300)) { body.abandoned = true; ADV.stats.lost++; A.spot = null; e.nav = null; advSet(e, 'return', ['could not reach my body; buying new gear']); return; }   // the body stays where it fell, for anyone, until it decays
   if (bd > 2) {   // within 2 m, like you
-    if (bd < 6 && (!e.nav || e.nav.state !== 'moving')) { e.nav = null; allyStep(e, body.x, body.y, dt); return; }   // the last few metres straight in
+    /* the last few metres straight in, for as long as that brings it nearer; held up for a second (a rock, a tent, a fence between), it
+       finds a way round like any other walk. Mott stood at a rock in his own camp until his body decayed (the 24 h soak of 24 December) */
+    const L = body.last || (body.last = { d: bd, t: GT }); if (bd >= 6 || bd < L.d - .2) { L.d = bd; L.t = GT; }
+    if (bd < 6 && GT - L.t <= 1 && (!e.nav || e.nav.state !== 'moving')) { e.nav = null; allyStep(e, body.x, body.y, dt); return; }
     if (!e.nav || ((e.nav.state === 'failed' || e.nav.state === 'done') && GT > (A.retryAt || 0))) { A.retryAt = GT + 4; navTo(e, body.x, body.y, Object.assign({}, ADV_NAV, { speed: SF.WALK * .6, name: 'my body' })); }
     if (e.nav && e.nav.state === 'moving') navStep(e, dt); return; }
   e.nav = null; e.speed = 0; let n = 0;
@@ -22228,11 +22290,14 @@ function rlRoadSearch(A, B) {
   const [sx, sy] = navSnap(Math.floor(A[0]), Math.floor(A[1])), [gx, gy] = navSnap(Math.floor(B[0]), Math.floor(B[1]));
   const S = SIM.newSearch({ sx, sy, gx, gy, passable: pass, canStep: navCanStep(o), cost: navCost, minCost: .7, maxNodes: 1500000, goalR: .5,
     bounds: [Math.max(0, Math.min(sx, gx) - pad), Math.max(0, Math.min(sy, gy) - pad), Math.min(W - 1, Math.max(sx, gx) + pad), Math.min(H - 1, Math.max(sy, gy) + pad)] });
-  return { done: false, road: null, step(n) {
-    if (this.done) return; const st = S.step(n); if (st === 'running') return; this.done = true; if (st !== 'found') return;
-    const pts = [A].concat(S.path.slice(1, -1).map(([x, y]) => [x + .5, y + .5]), [B]), road = [pts[0]]; let i0 = 0;
-    while (i0 < pts.length - 1) { let j = pts.length - 1; while (j > i0 + 1 && !free(pts[i0], pts[j])) j--; road.push(pts[j]); i0 = j; }
-    this.road = road.map(([x, y]) => [rl2(x), rl2(y)]);
+  let pull = null;
+  return { done: false, road: null, step(n, whole) {
+    if (this.done) return;
+    if (!pull) { const st = S.step(n); if (st === 'running') return; if (st !== 'found') { this.done = true; return; }
+      const pts = [A].concat(S.path.slice(1, -1).map(([x, y]) => [x + .5, y + .5]), [B]); pull = { pts, road: [pts[0]], i: 0, j: pts.length - 1 }; if (!whole) return; }
+    const p = pull, last = p.pts.length - 1;   // the string is pulled a few tries at a time: over a long road it is as much work as the search
+    for (let k = whole ? Infinity : Math.max(1, n / 50); k > 0 && p.i < last; k--) { if (p.j > p.i + 1 && !free(p.pts[p.i], p.pts[p.j])) p.j--; else { p.road.push(p.pts[p.j]); p.i = p.j; p.j = last; } }
+    if (p.i < last) return; this.done = true; this.road = p.road.map(([x, y]) => [rl2(x), rl2(y)]);
   } };
 }
 /* every bard's venues and roads; sync: search to the end now (the export), else a little each step (rlJobsTick) */
@@ -22242,12 +22307,15 @@ function rlPlan(sync) {
   for (const b of RL.BARDS) {
     if (b.stops.some(s => !out.venues[s[0]])) continue;   // a town this world does not have
     b.stops.forEach((s, i) => { const A = out.venues[s[0]], B = out.venues[b.stops[(i + 1) % b.stops.length][0]], k = RL.roadKey(b, i), j = rlRoadSearch(A, B); j.key = k;
-      if (j.done) out.roads[k] = j.road; else if (sync) { while (!j.done) j.step(1e6); if (j.road) out.roads[k] = j.road; } else jobs.push(j); });
+      if (j.done) out.roads[k] = j.road; else if (sync) { while (!j.done) j.step(1e6, true); if (j.road) out.roads[k] = j.road; } else jobs.push(j); });
   }
   return { plan: out, jobs };
 }
+const RL_SLICE = 3;   // ms a step: 20,000 tiles at once stopped a phone for seconds at a time in a new game's first half minute
 function rlJobsTick() {
-  if (!RLG.jobs.length) return; const j = RLG.jobs[0]; j.step(20000);
+  if (!RLG.jobs.length) return; const j = RLG.jobs[0];
+  if (NAV.until === Infinity) j.step(20000, true);   // stepped from outside the frame loop (tests, catching up): by count, so the same dice give the same day on any machine
+  else { const end = performance.now() + RL_SLICE; do j.step(200); while (!j.done && performance.now() < end); }
   if (j.done) { RLG.jobs.shift(); if (j.road) RLG.roads[j.key] = j.road; }
 }
 
@@ -24412,9 +24480,10 @@ function worldStep() {
   if (d) { WORLD_AT = WORLD_STEPS; worldStep.done = true; } else WORLD_AT = Math.min(WORLD_AT + 1, WORLD_STEPS - 1);
 }
 function genWorld() { while (!worldStep.done) worldStep(); }
+const WORLD_SLICE = 24;   // ms of building between two rests: the character list stays alive under the finger
 /* resolves when the world stands. hurry(): true once somebody waits for it (no rests between the steps then) */
 function worldAhead(hurry) {
-  return worldAhead.on || (worldAhead.on = new Promise((res, rej) => { const go = () => { try { if (!worldStep.done) worldStep(); } catch (e) { return rej(e); } if (worldStep.done) return res(); setTimeout(go, hurry && hurry() ? 0 : 120); }; setTimeout(go, 0); }));
+  return worldAhead.on || (worldAhead.on = new Promise((res, rej) => { const go = () => { const end = performance.now() + WORLD_SLICE; try { while (!worldStep.done && performance.now() < end) worldStep(); } catch (e) { return rej(e); } if (worldStep.done) return res(); setTimeout(go, hurry && hurry() ? 0 : 16); }; setTimeout(go, 0); }));
 }
 function* genWorldSteps() {
   const r = mulberry(1999);
@@ -24489,30 +24558,31 @@ function* genWorldSteps() {
   // Homestead Belt lease plots (decor)
   for (let px = 240; px < 410; px += 26) for (const py of [88, 108]) for (let i = 0; i < 14; i++) for (let j = 0; j < 12; j++) { if (tAt(px + i, py + j) === T.WA) continue; const e = i === 0 || j === 0 || i === 13 || j === 11; if (e && !(i === 6 || i === 7)) tSet(px + i, py + j, T.FN); else if (!e) tSet(px + i, py + j, T.G); }
   placeQuayNodes();
-  yield* genAnniabreen(carve, disc); yield; genFrontier(carve, disc); yield; genAbeerdoom(carve, disc); yield;   // v0.77: the Crownlands and the royal capital (src/abeerdoom.js)
+  yield* genAnniabreen(carve, disc); yield; yield* genFrontier(carve, disc); yield; yield* genAbeerdoom(carve, disc); yield;   // v0.77: the Crownlands and the royal capital (src/abeerdoom.js)
   genHollowdeep();   // Hollowdeep's three levels and its open mouth (src/hollowdeep.js; own seeded stream, nothing else moves)
-  genLiarsKeep();   // Liar's Keep's three levels and its open door (src/liarskeep.js; own seeded stream, after Hollowdeep, nothing else moves)
+  yield; genLiarsKeep();   // Liar's Keep's three levels and its open door (src/liarskeep.js; own seeded stream, after Hollowdeep, nothing else moves)
   yield; genGiltMaw();   // Gilt Maw's three levels and its open cave (src/giltmaw.js; own seeded stream, after Liar's Keep, nothing else moves)
-  genSorrowstone();   // Sorrowstone's four levels and its open crypt (src/sorrowstone.js; own seeded stream, after Gilt Maw, nothing else moves)
-  genWyrmhold();   // Wyrmhold's four levels and its open cave (src/wyrmhold.js; own seeded stream, after Sorrowstone, nothing else moves)
+  yield; genSorrowstone();   // Sorrowstone's four levels and its open crypt (src/sorrowstone.js; own seeded stream, after Gilt Maw, nothing else moves)
+  yield; genWyrmhold();   // Wyrmhold's four levels and its open cave (src/wyrmhold.js; own seeded stream, after Sorrowstone, nothing else moves)
   yield; genCemeteries();   // a cemetery outside every town (src/cemeteries.js; fixed plots, no dice), before the decoration fills the towns
-  townDecor(); yield;   // the town decoration kit: street furniture, greenery, yards and shop displays (src/towndecor.js)
+  yield; yield* townDecor(); yield;   // the town decoration kit: street furniture, greenery, yards and shop displays (src/towndecor.js)
   genShopSigns();   // a painted hanging sign beside every shop's door, the same in every town (src/shopicons.js; props only, no dice)
   if (KIT_PROOF) kitProof();   // developer flag ?kit=proof: the mining-kit street corner (src/envkit.js)
-  wtrInit();   // moving water (src/water.js), before the terrain kit paints any shore
+  yield; wtrInit();   // moving water (src/water.js), before the terrain kit paints any shore
   wgInit(); yield;   // world terrain kit: materials and blended transitions (src/envkit-world.js)
-  ecoGenerate(); yield;   // Living World phase 3: habitat regions, wildlife spawners, camps (own seeded stream: the map is unchanged)
+  yield* ecoGenerate(); yield;   // Living World phase 3: habitat regions, wildlife spawners, camps (own seeded stream: the map is unchanged)
   genBellSite();   // the Sunken Bell's entrance by Abeerdoom: after every population, on its own stream, so no spawner moves
   genStoreys();   // two-storey buildings: upper floors in sealed sea pockets, stairs, lifted roofs (src/storeys.js; fixed data, no dice, after everything else)
   genStrongholds();   // BW-02: the banner war's two strongholds and the four town standards (src/banner.js; last of all, nothing else moves)
   genDragons();   // the dragons' lairs, only while they are on (src/dragons.js; spawners only, last of all)
   genAltars();   // SBX-10: the four blood altars' stones (src/altars.js; props only, nothing blocks, no tile changes, after everything else)
   yield; homeFurnish();   // furnished homes and inns (src/homefurnish.js): pictures only, no colliders, no dice, after the stairs have taken their places
-  royalDress();   // the royal castle (src/royalcastle.js): pictures only
-  streetLife();   // market goods and street furniture, town by town (src/streetlife.js): pictures only, no colliders, no dice
-  dungeonFurnish();   // each dungeon's own things (src/dungeonfurnish.js): pictures only, after everything else
+  yield; royalDress();   // the royal castle (src/royalcastle.js): pictures only
+  yield; yield* streetLife();   // market goods and street furniture, town by town (src/streetlife.js): pictures only, no colliders, no dice
+  yield; dungeonFurnish();   // each dungeon's own things (src/dungeonfurnish.js): pictures only, after everything else
   yield; scolBuild();   // O-01: the sight walls where they finally stand
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const t = map[y * W + x]; if (t === T.LP) LIGHTS.push({ x, y, r: 5 }); if (t === T.FG) LIGHTS.push({ x, y, r: 4 }); if (t === T.AK) LIGHTS.push({ x, y, r: 4 }); }
+  yield; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const t = map[y * W + x]; if (t === T.LP) LIGHTS.push({ x, y, r: 5 }); if (t === T.FG) LIGHTS.push({ x, y, r: 4 }); if (t === T.AK) LIGHTS.push({ x, y, r: 4 }); }
+  if (typeof hwOn === 'function' && hwOn()) { yield; yield* hwMaskSteps(); }   // the feast's snow (src/hearthwake.js), else worked out when it first falls
 }
 const RES = new Map();
 
@@ -24598,14 +24668,14 @@ ENVI_FAIL = [];
 /* Packed (SF_ART.remote) the atlases are files: the ones every first screen needs come first (ENV_START, only a hint: an atlas that is missing
    from it is fetched the moment something of it is drawn, and the ground is painted again when it lands), the rest once the world is quiet. */
 const ENV_START = ['ground', 'world', 'world2', 'nature', 'props', 'walkways', 'buildings', 'fences', 'town', 'mining', 'abgrey', 'trees', 'trees2'];
-let ENVN = 0, envStartOk; const ENVQ = {}, ENV_FIRST = new Promise(r => { envStartOk = r; });   // ENVN: atlases that came late (part of the ground cache's key)
+let ENVN = 0, envStartOk; const ENVQ = {}, ENV_FIRST = new Promise(r => { envStartOk = r; });   // ENVN: late atlases the ground layer had to leave out (part of the ground cache's key)
 function envWant(c, o) {
   if (ENVQ[c] || !ENV_ATLAS[c]) return ENVQ[c]; let tries = 3;
-  const load = () => SF_ART.ready(SF_ART.img(ENV_ATLAS[c], o)).then(im => { if (im) { ENVI[c] = im; if (ENVOK) ENVN++; return; }
+  const load = () => SF_ART.ready(SF_ART.img(ENV_ATLAS[c], o)).then(im => { if (im) { ENVI[c] = im; if (ENVOK && GCACHE.miss.has(c)) ENVN++; return; }
     if (tries-- > 0) return new Promise(r => setTimeout(r, 250)).then(load); ENVI_FAIL.push(c); console.warn('environment art "' + c + '" did not load'); });
   return ENVQ[c] = load();
 }
-const envIm = c => ENVI[c] || (ENVQ[c] || envWant(c, { count: true }), null);   // the atlas, or null while it is on its way
+const envIm = c => ENVI[c] || (GCACHE.painting && GCACHE.miss.add(c), ENVQ[c] || envWant(c, { count: true }), null);   // the atlas, or null while it is on its way
 { const all = Object.keys(ENV_ATLAS), first = SF_ART.remote ? all.filter(c => ENV_START.includes(c)) : all;
   Promise.all(first.map(c => envWant(c, { count: true }))).then(() => { ENVOK = true; envStartOk(); });
   for (const c of all) if (!first.includes(c)) SF_ART.whenQuiet(() => SF_ART.saver() ? null : envWant(c, { low: true })); }
@@ -26708,13 +26778,15 @@ const PXF = '"Anniabreen Digits", "Pixelify Sans", ui-monospace, monospace';
    in the same order), so walking never redraws the whole ground at once. The whole layer is redrawn when the map, a building,
    the snow or the view size changes. Overworld only (dungeons animate their fallback water). ?gcache=off draws the ground every
    frame as before. Pixel-identical: every tile lands on the same whole pixel, and a clipped redraw equals a full one. */
-const GCACHE = { on: !/[?&#]gcache=off\b/.test(location.search + location.hash), c: null, g: null, c2: null, g2: null, x: 0, y: 0, w: 0, h: 0, key: '', mask: null, builds: 0, scrolls: 0, M: 160, moves: new Set() };   // moves: dungeon levels with floor tiles that change by themselves (fallback water, no kit art), drawn every frame as before
+const GCACHE = { on: !/[?&#]gcache=off\b/.test(location.search + location.hash), c: null, g: null, c2: null, g2: null, x: 0, y: 0, w: 0, h: 0, key: '', mask: null, builds: 0, scrolls: 0, M: 160, moves: new Set(), miss: new Set(), painting: false, todo: [] };   // miss: atlases a painted tile wanted that were not in yet (only their arrival redraws the layer: every late atlas used to, a dozen whole redraws in the first seconds online); moves: dungeon levels with floor tiles that change by themselves (fallback water, no kit art), drawn every frame as before
+const GC_STRIPS = 5;   // a new layer is drawn in this many strips (GCACHE.todo), one a frame, while the loading cover hides the world
 function tileBounds(cx, cy, w, h) {
   const inv = (sx, sy) => [(sx / HW + sy / HH) / 2, (sy / HH - sx / HW) / 2], cs = [inv(cx, cy), inv(cx + w, cy), inv(cx, cy + h), inv(cx + w, cy + h)];
   return [Math.floor(Math.min(...cs.map(c => c[0]))) - 2, Math.ceil(Math.max(...cs.map(c => c[0]))) + 4, Math.floor(Math.min(...cs.map(c => c[1]))) - 2, Math.ceil(Math.max(...cs.map(c => c[1]))) + 4];
 }
 /* draws the ground passes for the world-pixel rectangles rs ([x, y, w, h], inside the layer) into the layer g, clipped to them */
-function gcPaint(g, rs, up, dun) {
+function gcPaint(g, rs, up, dun) { GCACHE.painting = true; try { gcTiles(g, rs, up, dun); } finally { GCACHE.painting = false; } }
+function gcTiles(g, rs, up, dun) {
   const C = GCACHE; g.save(); g.setTransform(1, 0, 0, 1, -C.x, -C.y); g.beginPath(); for (const r of rs) g.rect(r[0], r[1], r[2], r[3]); g.clip();
   g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.fillStyle = dun ? '#000' : '#0a1a30'; for (const r of rs) g.fillRect(r[0], r[1], r[2], r[3]); g.imageSmoothingEnabled = false;
   const cx = Math.min(...rs.map(r => r[0])), cy = Math.min(...rs.map(r => r[1])), w = Math.max(...rs.map(r => r[0] + r[2])) - cx, h = Math.max(...rs.map(r => r[1] + r[3])) - cy;
@@ -26734,10 +26806,12 @@ function groundCached(g0, camX, camY, vw, vh, up, dun) {
   const C = GCACHE, M = C.M, w = vw + 2 * M, h = vh + 2 * M, hwOn = typeof HWK !== 'undefined', hw = hwOn ? (HWK.applied ? 1 : 0) + (SETTINGS.snow !== false ? 2 : 0) : 0, mask = hwOn ? HWK.mask : null;
   const key = MAPV + '|' + ENVN + '|' + KBUILD.length + '|' + (typeof WG !== 'undefined' && WG.on ? 1 : 0) + '|' + hw + '|' + (up ? 1 : 0) + '|' + vw + 'x' + vh + '|' + (dun || 0);
   const inside = C.c && camX - M / 4 >= C.x && camY - M / 4 >= C.y && camX + vw + M / 4 <= C.x + C.w && camY + vh + M / 4 <= C.y + C.h;
-  if (!C.c || key !== C.key || mask !== C.mask) {   // everything again
+  if (!C.c || key !== C.key || mask !== C.mask || C.todo.length && !inside) {   // everything again
     if (!C.c) { C.c = document.createElement('canvas'); C.g = C.c.getContext('2d', { alpha: false }); C.c2 = document.createElement('canvas'); C.g2 = C.c2.getContext('2d', { alpha: false }); }
     for (const c of [C.c, C.c2]) if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
-    C.x = camX - M; C.y = camY - M; C.w = w; C.h = h; C.key = key; C.mask = mask; C.builds++; gcPaint(C.g, [[C.x, C.y, w, h]], up, dun);
+    C.x = camX - M; C.y = camY - M; C.w = w; C.h = h; C.key = key; C.mask = mask; C.builds++; C.miss.clear(); C.todo = [];
+    if (SF_ART.covered()) for (let i = 0; i < GC_STRIPS; i++) { const a = Math.round(h * i / GC_STRIPS), b = Math.round(h * (i + 1) / GC_STRIPS); C.todo.push([C.x, C.y + a, w, b - a]); }
+    else gcPaint(C.g, [[C.x, C.y, w, h]], up, dun);
   } else if (!inside) {   // scroll: keep what is still in the layer, draw the uncovered strips
     const nx = camX - M, ny = camY - M, ox = C.x, oy = C.y, g2 = C.g2; g2.setTransform(1, 0, 0, 1, 0, 0); g2.globalAlpha = 1; g2.globalCompositeOperation = 'copy'; g2.drawImage(C.c, ox - nx, oy - ny); g2.globalCompositeOperation = 'source-over';
     [C.c, C.c2] = [C.c2, C.c]; [C.g, C.g2] = [C.g2, C.g]; C.x = nx; C.y = ny; C.scrolls++;
@@ -26746,7 +26820,8 @@ function groundCached(g0, camX, camY, vw, vh, up, dun) {
     else { if (iy0 > ny) rs.push([nx, ny, w, iy0 - ny]); if (iy1 < ny + h) rs.push([nx, iy1, w, ny + h - iy1]); if (ix0 > nx) rs.push([nx, iy0, ix0 - nx, iy1 - iy0]); if (ix1 < nx + w) rs.push([ix1, iy0, nx + w - ix1, iy1 - iy0]); }
     if (rs.length) gcPaint(C.g, rs, up, dun);
   }
-  g0.drawImage(C.c, camX - C.x, camY - C.y, vw, vh, camX, camY, vw, vh);
+  if (C.todo.length) { if (SF_ART.covered()) { gcPaint(C.g, [C.todo.shift()], up, dun); if (C.todo.length) return false; } else for (const r of C.todo.splice(0)) gcPaint(C.g, [r], up, dun); }
+  g0.drawImage(C.c, camX - C.x, camY - C.y, vw, vh, camX, camY, vw, vh); return true;   // false: not whole yet
 }
 function render() {
   if (!P) return; if (DETL.dirty) detlApply(); artNear(); const LW = LB.width, LH = LB.height, vw = LW, vh = LH;
@@ -26760,8 +26835,8 @@ function render() {
   const x0 = Math.floor(Math.min(...cs.map(c => c[0]))) - 2, x1 = Math.ceil(Math.max(...cs.map(c => c[0]))) + 4, y0 = Math.floor(Math.min(...cs.map(c => c[1]))) - 2, y1 = Math.ceil(Math.max(...cs.map(c => c[1]))) + 4;
   const wf = Math.floor(GT * 2) % 3, vis = []; DAYL.frame(inDun);
   const gc = ENVOK && GCACHE.on;   // the ground, its overlays and the ground snow come from the ground cache (one blit, not ~1200); a dungeon's floor too, unless its tiles move (gcDun)
-  if (gc && inDun && !GCACHE.moves.has(inDun)) groundCached(ctx, camX, camY, vw, vh, false, inDun);
-  if (gc && !inDun) groundCached(ctx, camX, camY, vw, vh, !!ST, 0); else if (!gc || GCACHE.moves.has(inDun)) {
+  if (gc && inDun && !GCACHE.moves.has(inDun) && !groundCached(ctx, camX, camY, vw, vh, false, inDun)) return;   // behind the loading cover the ground goes in strips, and nothing else is drawn until it is whole
+  if (gc && !inDun) { if (!groundCached(ctx, camX, camY, vw, vh, !!ST, 0)) return; } else if (!gc || GCACHE.moves.has(inDun)) {
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y >= camY + vh + TH) continue; if (inDun && (VOID[y * W + x] || levelAt(x, y) !== inDun)) continue; const t = tAt(x, y); { const gid = ENVOK ? (!inDun ? (kitGroundId(t, x, y) || worldGroundId(t, x, y) || envGroundId(t, x, y, wf)) : dunGroundId(t, x, y)) : null; if (gid) { envDraw(ctx, gid, x, y); if (inDun) dunGroundOver(ctx, t, x, y); } else ctx.drawImage(ground(t, x, y, wf), X - 34, Y - 2); } }
   if (ENVOK && !inDun) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + TH) continue; envOverlay(ctx, tAt(x, y), x, y); }
   if (ENVOK && !inDun) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + TH) continue; worldDecor(ctx, tAt(x, y), x, y); }
@@ -26954,24 +27029,27 @@ SFXA.setVolume('music', SETTINGS.musicVol === undefined ? 1 : SETTINGS.musicVol 
 
 document.addEventListener('input', e => { const t = e.target; if (!t || !t.dataset || !t.dataset.vol) return; const v = Math.max(0, Math.min(100, +t.value || 0)); SETTINGS[t.dataset.vol === 'amb' ? 'ambVol' : 'musicVol'] = v; saveSettings(); SFXA.setVolume(t.dataset.vol, v / 100); });
 /* ---------- HUD ---------- */
-function bar(id, v, m, lbl) { const el = $(id); el.querySelector('i').style.width = cl(v / m * 100, 0, 100) + '%'; el.querySelector('span').textContent = lbl + ' ' + Math.floor(v) + '/' + m; }
+/* the HUD is refreshed eight times a second and mostly says what it said before. Writing the same words again still makes the browser lay
+   the box out and paint it, and Safari's engine paid for every one (docs/qa/IPHONE_SAFARI.md): write only what changed. */
+function setTxt(el, v) { v = String(v ?? ''); if (el.textContent !== v) el.textContent = v; }
+function bar(id, v, m, lbl) { const el = $(id), w = cl(v / m * 100, 0, 100) + '%', i = el.querySelector('i'); if (i._w !== w) i.style.width = i._w = w; setTxt(el.querySelector('span'), lbl + ' ' + Math.floor(v) + '/' + m); }
 function refreshHud() {
   if (!P) return; eqTick(); bar('#hp', P.hp, SF.maxHp(P), 'HP'); bar('#sp', P.stam, SF.maxStam(P), 'ST'); bar('#mp', P.mana, SF.maxMana(P), 'MP');
   { const pn = $('#pname'), tag = P.name + (P.ghost ? ' · ghost' : (disguiseWorn() ? ' · as ' + P.mg.disguise.name : '') + lawNameTag()); if (pn.textContent !== tag) { pn.textContent = tag; pn.classList.toggle('long', tag.length > 16); } pn.style.color = P.ghost ? '' : notoOf(P) !== 'criminal' && notoOf(P) !== 'murderer' && ghActive() ? SF_GREENHAND.COLOR : notoColor(P); }   // your notoriety: blue, grey (criminal, with the time left) or red
   const chips = []; if (P.hidden) chips.push(`hidden ${Math.max(0, P.stepBudget)} steps`); if (P.poison) chips.push('poisoned'); if (P.skillPool > 0) chips.push(f1(P.skillPool) + ' skill points to place'); if (P.meditating) chips.push('meditating'); if (P.war) chips.push('war mode'); if (P.veil && P.veil.until > GT && P.veil.left > 0) chips.push('stoneveil ' + Math.round(P.veil.left)); if (P.fed > GT) chips.push('fed'); { const en = encumb(); if (en.stage) chips.push(en.n.toLowerCase()); } if (inCombat() && !P.ghost) chips.push('in combat'); if (!P.ghost) chips.push(...magicChips());
-  $('#chips').textContent = chips.join(' · ');
-  { const z = zoneAt(Math.floor(P.x), Math.floor(P.y)); $('#zone').textContent = (z === 'abeerdoom' && !protAt(P.x, P.y) ? 'Abeerdoom outskirts · wilderness' : ZONE_NAME[z]) || ''; }   // the city's box reaches past its walls and gates: only guarded ground says protected
-  { const ck = $('#clock'); ck.textContent = clockText(); ck.title = PERIOD_NAME[SIM.periodOf(hourOfDay())] + ' · day ' + (WS ? WS.clock.dayAt(GT) : 1); }
-  const sb = $('#b-run'); sb.classList.toggle('on', !!P.sprintOn); sb.textContent = P.sprintOn ? 'Sprint on' : 'Sprint';
+  setTxt($('#chips'), chips.join(' · '));
+  { const z = zoneAt(Math.floor(P.x), Math.floor(P.y)); setTxt($('#zone'), (z === 'abeerdoom' && !protAt(P.x, P.y) ? 'Abeerdoom outskirts · wilderness' : ZONE_NAME[z]) || ''); }   // the city's box reaches past its walls and gates: only guarded ground says protected
+  { const ck = $('#clock'); setTxt(ck, clockText()); ck.title = PERIOD_NAME[SIM.periodOf(hourOfDay())] + ' · day ' + (WS ? WS.clock.dayAt(GT) : 1); }
+  const sb = $('#b-run'); sb.classList.toggle('on', !!P.sprintOn); setTxt(sb, P.sprintOn ? 'Sprint on' : 'Sprint');
   if (typeof rideHud === 'function') rideHud();   // UOR-5c: Dismount shows only while riding
-  { const wb = $('#b-war'); if (wb) { wb.classList.toggle('on', !!P.war); wb.textContent = P.war ? 'War' : 'Peace'; wb.setAttribute('aria-pressed', P.war ? 'true' : 'false'); } document.body.classList.toggle('warmode', !!P.war); }
-  const ab = $('#b-atk'); ab.classList.toggle('on', !!P.armed); ab.querySelector('b').textContent = P.armed ? 'Armed' : 'Attack'; { const w = wDef(), left = SF.swingLeft(P.sw, GT, P.stam, w, dexOf(P), maxStamOf(P)); ab.querySelector('small').textContent = weaponLabel(P) + (left > 0 ? ' · ' + left.toFixed(1) + ' s' : ' · ready'); }
-  P.hbPage = P.hbPage || 0; $('#b-page').textContent = 'Bar ' + (P.hbPage + 1) + '/' + HOTBAR_PAGES;
-  document.querySelectorAll('.slot').forEach((b, i0) => { const i = i0 + P.hbPage * 3; const s = P.hotbar[i]; const [a, c] = slotLabel(s); b.querySelector('b').textContent = a; b.querySelector('small').textContent = c; const held = s && s.k === 'spell' && P.held && P.held.sp.id === s.id, prep = s && s.k === 'spell' && P.prep && P.prep.sp.id === s.id; b.classList.toggle('held', !!held); b.classList.toggle('prep', !!prep); let cd = 0; if (s && s.k === 'item' && SF.CONSUMABLES[s.id] && P.cd) cd = Math.max(0, (P.cd[SF.CONSUMABLES[s.id].fam] || 0) - GT); b.querySelector('em').textContent = cd ? Math.ceil(cd) : ''; }); magicSlots();
+  { const wb = $('#b-war'); if (wb) { wb.classList.toggle('on', !!P.war); setTxt(wb, P.war ? 'War' : 'Peace'); wb.setAttribute('aria-pressed', P.war ? 'true' : 'false'); } document.body.classList.toggle('warmode', !!P.war); }
+  const ab = $('#b-atk'); ab.classList.toggle('on', !!P.armed); setTxt(ab.querySelector('b'), P.armed ? 'Armed' : 'Attack'); { const w = wDef(), left = SF.swingLeft(P.sw, GT, P.stam, w, dexOf(P), maxStamOf(P)); setTxt(ab.querySelector('small'), weaponLabel(P) + (left > 0 ? ' · ' + left.toFixed(1) + ' s' : ' · ready')); }
+  P.hbPage = P.hbPage || 0; setTxt($('#b-page'), 'Bar ' + (P.hbPage + 1) + '/' + HOTBAR_PAGES);
+  document.querySelectorAll('.slot').forEach((b, i0) => { const i = i0 + P.hbPage * 3; const s = P.hotbar[i]; const [a, c] = slotLabel(s); setTxt(b.querySelector('b'), a); setTxt(b.querySelector('small'), c); const held = s && s.k === 'spell' && P.held && P.held.sp.id === s.id, prep = s && s.k === 'spell' && P.prep && P.prep.sp.id === s.id; b.classList.toggle('held', !!held); b.classList.toggle('prep', !!prep); let cd = 0; if (s && s.k === 'item' && SF.CONSUMABLES[s.id] && P.cd) cd = Math.max(0, (P.cd[SF.CONSUMABLES[s.id].fam] || 0) - GT); setTxt(b.querySelector('em'), cd ? Math.ceil(cd) : ''); }); magicSlots();
   const g = $('#ghost'); g.hidden = !P.ghost;
-  if (P.ghost) { const left = 12 - (GT - P.ghostAt); const s = SHRINES.find(z => z.id === P.bound); const body = ghostBody(), away = !body && typeof owBodies === 'function' && owBodies()[0]; g.querySelector('p').textContent = (away ? `Your body lies ${owBodyWhere(away)}, crumbling in ${Math.ceil((away.until - GT) / 60)} min. ` : body ? `Your body is ${Math.round(dist(body, P))} m away, crumbling in ${Math.ceil((body.expires - GT) / 60)} min. ` : '') + 'Walk to a shrine or healer, or return to your bound shrine.'; const b = g.querySelector('button'); b.disabled = left > 0; b.textContent = left > 0 ? `Return to ${s.n} in ${Math.ceil(left)} s` : `Return to ${s.n} now`;  const rb = g.querySelector('[data-a=report]'); rb.hidden = !P.report; if (P.report) rb.textContent = 'Report murder by ' + P.report.name; }
+  if (P.ghost) { const left = 12 - (GT - P.ghostAt); const s = SHRINES.find(z => z.id === P.bound); const body = ghostBody(), away = !body && typeof owBodies === 'function' && owBodies()[0]; setTxt(g.querySelector('p'), (away ? `Your body lies ${owBodyWhere(away)}, crumbling in ${Math.ceil((away.until - GT) / 60)} min. ` : body ? `Your body is ${Math.round(dist(body, P))} m away, crumbling in ${Math.ceil((body.expires - GT) / 60)} min. ` : '') + 'Walk to a shrine or healer, or return to your bound shrine.'); const b = g.querySelector('button'); b.disabled = left > 0; setTxt(b, left > 0 ? `Return to ${s.n} in ${Math.ceil(left)} s` : `Return to ${s.n} now`);  const rb = g.querySelector('[data-a=report]'); rb.hidden = !P.report; if (P.report) setTxt(rb, 'Report murder by ' + P.report.name); }
   $('#b-int').hidden = !canInteract(); $('#b-cancel').hidden = !((AIM && !P.held) || P.task);
-  const o = questObjective(), ob = $('#obj'), jl = !o && document.body.classList.contains('online'); ob.hidden = !o && !jl; if (o || jl) ob.querySelector('span').textContent = o ? o.t : 'Journal';   // online there is no menu button, so with nothing tracked this line stays as the way into the journal (a phone has no L key)
+  const o = questObjective(), ob = $('#obj'), jl = !o && document.body.classList.contains('online'); ob.hidden = !o && !jl; if (o || jl) setTxt(ob.querySelector('span'), o ? o.t : 'Journal');   // online there is no menu button, so with nothing tracked this line stays as the way into the journal (a phone has no L key)
   document.body.classList.toggle('pan-open', !!PANEL && !['loot', 'picker', 'quest'].includes(PANEL));
   if (SCREEN === 'map') drawMap();
   renderTarget();
@@ -26992,7 +27070,10 @@ function renderTarget() {
   const html = `<div class="trow">${body}<button class="x" data-a="desel" aria-label="Clear target">×</button></div>${btns ? '<div class="acts">' + btns + '</div>' : ''}`; if (el._h !== html) { el.innerHTML = html; el._h = html; }
 }
 const cap1 = s => s[0].toUpperCase() + s.slice(1);
-function renderLog() { const el = $('#log'); if (!el) return; el.innerHTML = LOG.filter(l => GT - l.at < (l.keep || (l.kind === 'gm' ? 60 : 12))).slice(-6).map(l => `<div style="color:${l.c}">${esc(l.t)}</div>`).join(''); }
+/* QAF-070: the same line said again right after itself is shown once with a count; LOG itself keeps every line */
+function logFold(ls) { const out = []; for (const l of ls) { const p = out[out.length - 1]; if (p && p.l.t === l.t && p.l.c === l.c) p.n++; else out.push({ l, n: 1 }); } return out; }
+const logTxt = f => esc(f.l.t) + (f.n > 1 ? ` <span class="note">×${f.n}</span>` : '');
+function renderLog() { const el = $('#log'); if (!el) return; const html = logFold(LOG.filter(l => GT - l.at < (l.keep || (l.kind === 'gm' ? 60 : 12)))).slice(-6).map(f => `<div style="color:${f.l.c}">${logTxt(f)}</div>`).join(''); if (el._h !== html || (html && !el.firstChild)) { el.innerHTML = html; el._h = html; } }
 
 /* ---------- panels ---------- */
 let PANEL = null, PTAB = null, ASSIGN = null, lootFar = false;   // lootFar: the open loot window is out of reach (2 m), its note shown
@@ -27235,7 +27316,7 @@ const PANELS = {
     if (tab === 'sell') for (const it of P.pack.items) { if (SF.npcSellRefusal(it)) continue; const p = oc && oc.offers ? oc.offers[it.sid] : mktSellPrice(n, it); if (p === undefined) continue; h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${SF.LOT_RATE[it.id] !== undefined && !(it.magic || it.charm) ? `<span class="v">${SF.lotGold(it, it.qty, p)} gp for ${it.qty}</span>${SF.lotGold(it, it.qty, p) >= 1 ? btn('sell', 'All', { u: it.uid, all: 1 }) : ''}` : `<span class="v">${p} gp ea</span>${btn('sell', 'Sell 1', { u: it.uid })}${it.qty > 1 ? btn('sell', 'All', { u: it.uid, all: 1 }) : ''}`}</div>`; }   // GP-01: a good under a coin each is sold by the lot
     return [n.name, h]; },
   trainer: () => trainerPanel(),
-  log: () => ['Combat and system log', LOG.slice(-150).reverse().map(l => `<div style="color:${l.c};padding:2px 0">${esc(l.t)}</div>`).join('')],
+  log: () => ['Combat and system log', logFold(LOG.slice(-150)).reverse().map(f => `<div style="color:${f.l.c};padding:2px 0">${logTxt(f)}</div>`).join('')],
   picker: () => ['Which one?', PICK.map((e, i) => `<div class="row"><span class="nm">${esc(e.name)}</span><span class="v">${dist(e, P).toFixed(1)} m</span>${btn('pick', 'Select', { i })}</div>`).join('')],
   menu: () => optionsPanel(),
   quest: () => questPanel(), journal: () => journalPanel(),
@@ -28580,9 +28661,9 @@ const KM = { ArrowUp: 'u', w: 'u', W: 'u', ArrowDown: 'd', s: 'd', S: 'd', Arrow
 const CHAT = { open: false, lim: SF_CHAT.limiter(), net: null };
 function chatOpen() {
   if (!P || P.dead || CHAT.open || SCREEN) return; CHAT.open = true; resetInput(); const f = $('#chatbox'), i = $('#chatin'); f.hidden = false; i.value = ''; i.focus({ preventScroll: true });
-  if (window.visualViewport) { const k = () => f.style.setProperty('--kb', Math.max(0, innerHeight - visualViewport.height - visualViewport.offsetTop) + 'px'); CHAT.kb = k; visualViewport.addEventListener('resize', k); k(); }
+  if (window.visualViewport) { const k = () => f.style.setProperty('--kb', Math.max(0, innerHeight - visualViewport.height - visualViewport.offsetTop) + 'px'); CHAT.kb = k; for (const ev of ['resize', 'scroll']) visualViewport.addEventListener(ev, k); k(); }   // Safari moves the view up after it has opened the keyboard, which is a scroll
 }
-function chatClose() { if (!CHAT.open) return; CHAT.open = false; const i = $('#chatin'); i.blur(); $('#chatbox').hidden = true; if (window.visualViewport && CHAT.kb) { visualViewport.removeEventListener('resize', CHAT.kb); CHAT.kb = null; } resetInput(); }
+function chatClose() { if (!CHAT.open) return; CHAT.open = false; const i = $('#chatin'); i.blur(); $('#chatbox').hidden = true; if (window.visualViewport && CHAT.kb) { for (const ev of ['resize', 'scroll']) visualViewport.removeEventListener(ev, CHAT.kb); CHAT.kb = null; } resetInput(); }
 function chatSay(raw) {
   const t = SF_CHAT.clean(raw); if (!t) return;
   if (P.ghost) { say(P, 'Ooo…', 3, true); return; }      // a ghost only moans, as in UO
@@ -28625,6 +28706,9 @@ addEventListener('keyup', e => { if (e.key === 'Tab') KEYS.tabHeld = 0; keyMove(
 /* QA-434 W3: the turn-sideways gate is for phones in portrait, and once the player has chosen to play on it stays away (it came back on every entry, and on tablets) */
 const rotNeeded = () => VH > VW && Math.min(VW, VH) < 600 && !ROTOK;
 addEventListener('resize', () => { resize(); if (SCREEN === 'map') { sizeMap(); mapFit(); drawMap(); } $('#rot').hidden = !(P && rotNeeded()); });
+/* Safari can report the old size while a phone is being turned, and can leave the page pushed up after its keyboard has gone */
+addEventListener('orientationchange', () => { for (const ms of [250, 800]) setTimeout(() => { if (innerWidth !== VW || innerHeight !== VH) dispatchEvent(new Event('resize')); }, ms); });
+addEventListener('focusout', () => setTimeout(() => { const a = document.activeElement, v = window.visualViewport; if (a && a.matches && a.matches('input,textarea,select')) return; if (scrollY || (v && v.scale === 1 && v.offsetTop > 0)) scrollTo(0, 0); }, 120));
 
 /* ---------- persistence: one atomic write per save ---------- */
 /* What persists (v0.28.2): the character (pack, bank, equipment), your body, your dropped piles (with their time left), chests
@@ -28868,7 +28952,9 @@ function frameErr(stage, e) {
 }
 const frameOk = stage => { const b = FRAME_ERR.by[stage]; if (b) b.streak = 0; };
 function loop(t) { const dt = Math.min(.5, (t - last) / 1000); last = t;
+  NAV.until = performance.now() + NAV_FRAME_MS;
   try { if (!SIMPAUSE) { const r = STEPPER.advance(dt, s => { simStep(s); DEV.steps++; }); ALPHA = r.alpha; } frameOk('sim'); } catch (e) { frameErr('sim', e); }
+  NAV.until = Infinity;
   try { if (DEV.on) devFrame(dt); renderInterp(); if (DEV.open && t - (DEV.panelT || 0) > 300) { DEV.panelT = t; devRender(); } frameOk('draw'); } catch (e) { frameErr('draw', e); }
   try { if (P && t - hudT > 120) { hudT = t; refreshHud(); drawMini(); if (PANEL === 'loot' || PANEL === 'shop') renderPanel(); renderLog(); } frameOk('hud'); } catch (e) { frameErr('hud', e); }
   try { if (P && !NAV.graph && !(typeof ONW !== 'undefined' && ONW)) navWarm(2); frameOk('nav'); } catch (e) { frameErr('nav', e); }   // the travel graph a little per frame: built whole when the first traveller set out, it stopped the game for a second or more (src/living.js)
@@ -31862,7 +31948,7 @@ function stkNear(town, id, x, y) {
   for (const [dx, dy] of [[0, 0], [.75, 0], [-.75, 0], [0, .75], [0, -.75], [1.25, 1.25], [-1.25, -1.25], [1.25, -1.25], [-1.25, 1.25], [2, 0], [-2, 0], [0, 2], [0, -2], [3, 1], [-3, -1], [1, 3], [-1, -3]]) if (stkPut(town, id, x + dx, y + dy)) return true;
   return false;
 }
-function streetLife() {
+function* streetLife() {   // in steps (genWorldSteps, src/game.js)
   STREET.put.length = STREET.lamps.length = STREET.spots.length = STREET.taken.length = 0; STREET.towns = {};
   if (!STREET.on || TD_OFF || !ENV_SPR.sk_fruit) return;
   // only inside the towns' own ground, where no house plot can lie (shared/housing.js keeps houses TOWN_GAP off it)
@@ -31879,12 +31965,13 @@ function streetLife() {
     const big = /stall|fountain|wagon|statue|obelisk|well|gazebo|tent|boat|ferry/.test(id + (p.lm || '')), h = big ? 1.15 : /tree|cart|cask|bench|trough|table/.test(id + (p.lm || '')) ? .65 : /^(wall_|corner_|door|post_|gate_|fence_)/.test(id) ? 0 : .35;
     if (h) STREET.taken.push([p.x - h, p.y - h, p.x + h, p.y + h]); }
   // the markets
-  for (const [town, P] of Object.entries(STREET_PITCH)) { const t = towns.find(q => q.id === town), ox = P.at === null ? 0 : t && t.x, oy = P.at === null ? 0 : t && t.y; if (ox === undefined) continue; for (const [id, x, y] of P.list) stkNear(town, id, ox + x, oy + y); }
+  for (const [town, P] of Object.entries(STREET_PITCH)) { yield; const t = towns.find(q => q.id === town), ox = P.at === null ? 0 : t && t.x, oy = P.at === null ? 0 : t && t.y; if (ox === undefined) continue; for (const [id, x, y] of P.list) stkNear(town, id, ox + x, oy + y); }
+  yield;
   // goods beside today's stalls
   for (const p of stalls) { const town = townAt(p.x, p.y); if (!town) continue; let n = 0; const G = STREET_STALL[p.id], h = stkHash(p.x, p.y, 3);
     for (const [dx, dy] of [[-2.1, .1], [2.1, .1], [-1.9, -1.3], [1.9, -1.3], [0, -1.9], [-2.1, 1.4], [2.1, 1.4]]) { if (n >= 2) break; if (stkPut(town, G[(n + h) % G.length], p.x + dx, p.y + dy)) n++; } }
   // flower boxes under the windows (south and east walls), and something in the back yard of every second house
-  for (const B of KBUILD) { const town = townAt(B.cx, B.cy), S = town && STREET_TOWN[town]; if (!S) continue; const h = stkHash(B.x, B.y, 5);
+  let n = 0; for (const B of KBUILD) { if (++n % 24 === 1) yield; const town = townAt(B.cx, B.cy), S = town && STREET_TOWN[town]; if (!S) continue; const h = stkHash(B.x, B.y, 5);
     if (S.box.length) { const col = S.box[h % S.box.length]; let n = 0, m = 0;
       for (let x = B.x + 1.1; x < B.x + B.w - .7 && n < 2; x += 2.6) if (stkPut(town, 'sk_box_' + col + '_x', x, B.y + B.h + .36, { wall: 1 })) n++;
       for (let y = B.y + 1.1; y < B.y + B.h - .7 && m < 1; y += 2.6) if (stkPut(town, 'sk_box_' + col + '_y', B.x + B.w + .36, y, { wall: 1 })) m++; }
@@ -34086,7 +34173,7 @@ function n3Strip(L, clip, dir, im) {
   const k = L.key + '/' + clip + '/' + dir; let s = N3.strips.get(k);
   if (s) { N3.strips.delete(k); N3.strips.set(k, s); return s; }   // least recently used goes first
   if (!L.force) { if (N3.frame !== NPM.frame) { N3.frame = NPM.frame; N3.built = 0; } if (N3.built >= N3.PER_FRAME) return null; N3.built++; }   // L.force: the player's own strips are never skipped
-  try { const d = figPx(im, clip, dir); n3Tint(d.data, L.shirt, L.trous, d.width, N3_HEM[L.body], L.mode, h3Box(clip).y - HERO3D.anchor[1]); s = figCut(d, im, clip, dir); } catch (_) { N3.noTint = true; return null; }
+  try { const d = figPx(im, clip, dir); n3Tint(d.data, L.shirt, L.trous, d.width, N3_HEM[L.body], L.mode, h3Box(clip).y - HERO3D.anchor[1]); s = figCut(d, im, clip, dir); } catch (_) { if (_ === FIG_LATER) throw _; N3.noTint = true; return null; }
   N3.strips.set(k, s); N3.px += s.width * s.height;
   while (N3.px > N3.MAXPX && N3.strips.size > 1) { const [k0, s0] = N3.strips.entries().next().value; N3.strips.delete(k0); N3.px -= s0.width * s0.height; }
   return s;
@@ -34120,20 +34207,30 @@ function n3Figure(e) {
 /* finished figures, one strip per figure × clip × direction holding every frame of the clip (composed in one go while the piece
    tints are fresh), least recently used first out, bounded in pixels (less on touch devices); at most PER_FRAME new strips a frame.
    A crowd then costs one drawImage per person, as the whole-outfit sheets did. */
-const N3F = { cv: null, sc: null, jobs: new Map(), strips: new Map(), px: 0, MAXPX: (() => { try { return matchMedia('(pointer:coarse)').matches ? 2.5e6 : 6e6; } catch (_) { return 4e6; } })(), frame: -1, built: 0, PER_FRAME: 2, PATIENCE: 300, waits: 0, waitF: -1 };
+const N3F = { cv: null, sc: null, jobs: new Map(), strips: new Map(), px: 0, MAXPX: (() => { try { return matchMedia('(pointer:coarse)').matches ? 2.5e6 : 6e6; } catch (_) { return 4e6; } })(), frame: -1, built: 0, spent: 0, PER_FRAME: 2, FRAME_MS: 30, wip: null, PATIENCE: 300, waits: 0, waitF: -1 };
 function n3FigureFrame(e, F, clip, fr, dir) {
   const C = HERO3D.cell[0] + 2, k = F.key + '#' + (e.downed ? 'd' : '') + clip + '#' + dir; let s = N3F.strips.get(k);
   if (s) { N3F.strips.delete(k); N3F.strips.set(k, s); }
   else {
-    if (N3F.frame !== NPM.frame) { N3F.frame = NPM.frame; N3F.built = 0; }
-    if (N3F.built >= N3F.PER_FRAME) { N3F.waits++; N3F.waitF = NPM.frame; return e._figCell && e._figKey === F.key ? e._figCell : null; }   // over this frame's budget: the last frame drawn, else (a first sight) the whole-outfit sheet for a moment
+    if (N3F.frame !== NPM.frame) { N3F.frame = NPM.frame; N3F.built = N3F.spent = 0; }
+    let w = N3F.wip; if (w && w.seen < NPM.frame - 2) w = N3F.wip = null;   // the one who wanted it is gone or does something else now
+    if (N3F.built >= N3F.PER_FRAME || N3F.spent > N3F.FRAME_MS || w && w.k !== k) { N3F.waits++; N3F.waitF = NPM.frame; return e._figCell && e._figKey === F.key ? e._figCell : null; }   // over this frame's budget: the last frame drawn, else (a first sight) the whole-outfit sheet for a moment
     H3.rec = N3F.jobs.get(F.key) || new Set(); N3F.jobs.set(F.key, H3.rec); if (N3F.jobs.size > 400) N3F.jobs.delete(N3F.jobs.keys().next().value);   // which sheets this figure is made of (n3Near)
-    FIG.late = 0; h3Ahead(e.downed ? { look: F.look, equip: Object.assign({}, F.equip, { weapon: null }) } : F, clip, true); if (!FIG.late) e._figAsk = 0; else if (performance.now() - (e._figAsk || (e._figAsk = performance.now())) < N3F.PATIENCE) { H3.rec = null; N3F.waits++; N3F.waitF = NPM.frame; return e._figCell && e._figKey === F.key ? e._figCell : null; }   // a sheet is being unpacked in the background: the last frame drawn for that moment. Not there in time: opened on the spot, as always
-    N3F.built++; const n = figFrames(clip), t = N3F.sc || (N3F.sc = document.createElement('canvas')), ext = FIG.ext = [Infinity, Infinity, -Infinity, -Infinity]; let miss = 0; if (t.width < C * n) { t.width = C * n; t.height = C; } const tg = t.getContext('2d'); tg.clearRect(0, 0, t.width, C);
-    for (let f = 0; f < n; f++) { const cell = n3FigureCell(F, clip, f, dir, e.downed); miss += H3.miss;if (!cell) { H3.rec = FIG.ext = null; return null; } tg.drawImage(cell, f * C, 0); }
+    if (!w) { FIG.late = 0; h3Ahead(e.downed ? { look: F.look, equip: Object.assign({}, F.equip, { weapon: null }) } : F, clip, true); if (!FIG.late) e._figAsk = 0; else if (performance.now() - (e._figAsk || (e._figAsk = performance.now())) < N3F.PATIENCE) { H3.rec = null; N3F.waits++; N3F.waitF = NPM.frame; return e._figCell && e._figKey === F.key ? e._figCell : null; }   // a sheet is being unpacked in the background: the last frame drawn for that moment. Not there in time: opened on the spot, as always
+    }
+    const t0 = performance.now(), n = figFrames(clip), t = N3F.sc || (N3F.sc = document.createElement('canvas')); if (t.width < C * n) { t.width = C * n; t.height = C; w = null; } const tg = t.getContext('2d');
+    if (!w) { w = N3F.wip = { k, f: 0, miss: 0, seen: 0, ext: [Infinity, Infinity, -Infinity, -Infinity] }; tg.clearRect(0, 0, t.width, C); }
+    /* one strip at a time, a few of its frames in one drawn frame: a figure first seen in a new clip took a slow phone a third of a second */
+    w.seen = NPM.frame; const ext = FIG.ext = w.ext;
+    FIG.stop = t0 + Math.max(1, N3F.FRAME_MS - N3F.spent); FIG.done = 0;
+    do { let cell; try { cell = n3FigureCell(F, clip, w.f, dir, e.downed); } catch (err) { if (err !== FIG_LATER) { FIG.stop = 0; H3.rec = FIG.ext = N3F.wip = null; throw err; } N3F.cv.width = N3F.cv.height = C; N3F.spent = Infinity; break; }   // enough recoloured for this frame
+      w.miss += H3.miss; if (!cell) { FIG.stop = 0; H3.rec = FIG.ext = N3F.wip = null; return null; } tg.drawImage(cell, w.f * C, 0); w.f++; } while (w.f < n && N3F.spent + performance.now() - t0 < N3F.FRAME_MS);
+    FIG.stop = 0; if (w.f < n) { N3F.spent += performance.now() - t0; H3.rec = FIG.ext = null; N3F.waits++; N3F.waitF = NPM.frame; return e._figCell && e._figKey === F.key ? e._figCell : null; }
+    const miss = w.miss; N3F.built++; N3F.wip = null;
     H3.rec = FIG.ext = null; const x0 = Math.max(0, Math.floor(ext[0])), y0 = Math.max(0, Math.floor(ext[1])), cw = Math.max(1, Math.min(C, Math.ceil(ext[2])) - x0) || 1, ch = Math.max(1, Math.min(C, Math.ceil(ext[3])) - y0) || 1;   // only the part anything was drawn on is kept
     s = document.createElement('canvas'); s.width = cw * n; s.height = ch; s.cut = { c: s, oy: 0, cx: x0, cy: y0, cw, ch }; const g = s.getContext('2d'); for (let f = 0; f < n; f++) g.drawImage(t, f * C + x0, y0, cw, ch, f * cw, 0, cw, ch);
     if (!miss) { N3F.strips.set(k, s); N3F.px += s.width * s.height; while (N3F.px > N3F.MAXPX && N3F.strips.size > 1) { const [k0, s0] = N3F.strips.entries().next().value; N3F.strips.delete(k0); N3F.px -= s0.width * s0.height; } }   // a sheet still loading: drawn now, composed again later
+    N3F.spent += performance.now() - t0;
   }
   e._figKey = F.key; return e._figCell = [s, Math.min(fr, figFrames(clip) - 1)];   // [strip, frame]: also what is shown while over budget
 }
@@ -34254,7 +34351,7 @@ function matStrip(sheetKey, im, dir, spec, force) {
   if (!spec || !im || MT.broken) return null; const k = sheetKey + '/' + dir + '/' + spec.key; let s = MT.strips.get(k);
   if (s) { MT.strips.delete(k); MT.strips.set(k, s); return s; }
   if (!force) { const fr = typeof NPM !== 'undefined' ? NPM.frame : 0; if (MT.frame !== fr) { MT.frame = fr; MT.built = 0; } if (MT.built >= MT.PER_FRAME) return null; MT.built++; }
-  const clip = im.clip; try { const d = figPx(im, clip, dir); matTintPixels(d.data, spec); s = figCut(d, im, clip, dir); } catch (_) { MT.broken = true; return null; }   // a tainted canvas (file://): plain art from now on
+  const clip = im.clip; try { const d = figPx(im, clip, dir); matTintPixels(d.data, spec); s = figCut(d, im, clip, dir); } catch (_) { if (_ === FIG_LATER) throw _; MT.broken = true; return null; }   // a tainted canvas (file://): plain art from now on
   MT.strips.set(k, s); MT.px += s.width * s.height;
   while (MT.px > MT.MAXPX && MT.strips.size > 1) { const [k0, s0] = MT.strips.entries().next().value; MT.strips.delete(k0); MT.px -= s0.width * s0.height; }
   return s;
@@ -34332,7 +34429,7 @@ function capeStrip(key, im, dir, hex, H, hem, C) { return capeKeep(key + '/' + d
 /* one direction's row of a sheet, painted once and kept, the longest unused going first */
 function capeKeep(k, im, dir, paint) {
   let s = CAPE.strips.get(k); if (s) { CAPE.strips.delete(k); CAPE.strips.set(k, s); return s; }
-  try { const d = figPx(im, im.clip, dir); paint(d.data, d.width); s = figCut(d, im, im.clip, dir); } catch (_) { return null; }   // a tainted canvas (file://): the grey sheet
+  try { const d = figPx(im, im.clip, dir); paint(d.data, d.width); s = figCut(d, im, im.clip, dir); } catch (_) { if (_ === FIG_LATER) throw _; return null; }   // a tainted canvas (file://): the grey sheet
   CAPE.strips.set(k, s); CAPE.px += s.width * s.height;
   while (CAPE.px > CAPE.MAXPX && CAPE.strips.size > 1) { const [k0, s0] = CAPE.strips.entries().next().value; CAPE.strips.delete(k0); CAPE.px -= s0.width * s0.height; }
   return s;
@@ -34493,11 +34590,12 @@ function placePanel(fresh) {
   if (hbr && hbr.height && hbr.top > VH / 2 && px < hbr.right && px + w > hbr.left && VH - hbr.top + 2 > bot) {
     bot = VH - hbr.top + 2; el.style.maxHeight = Math.max(180, Math.min(PANEL_MAXH[kind] || 1e4, (VH - top - bot - 12) / k)) + 'px'; w = el.offsetWidth * k; h = el.offsetHeight * k;
   }
-  /* QA-434 W4: on a landscape phone a window never covers the player frame (HP, stamina, mana): it starts right of it and narrows to stay left of the action buttons */
+  /* QA-434 W4: on a landscape phone a window never covers the player frame (HP, stamina, mana): it starts right of it and narrows to stay left of the action buttons.
+     A phone with a notch loses about 47 px at each side as well: 250 px were left, which broke the Skills list into bits of words, so there a window keeps 330 px and lies over Sprint and Peace while it is open */
   const me = VH < 520 && kind !== 'bag' && kind !== 'journal' && $('#me') && $('#me').getBoundingClientRect();
   if (me && me.width && p.x < me.right + 6 && top + 4 < me.bottom) { let lim = VW - SAFE.r - 4; const act = $('#act');
     if (act) for (const bt of act.querySelectorAll('button')) { const r = bt.getBoundingClientRect(); if (r.width && r.height && r.bottom > top && r.left > me.right && r.left - 6 < lim) lim = r.left - 6; }
-    p.x = me.right + 6; el.style.maxWidth = Math.max(220, (lim - p.x) / k) + 'px'; w = el.offsetWidth * k; h = el.offsetHeight * k; }
+    p.x = me.right + 6; el.style.maxWidth = Math.max(SAFE.l + SAFE.r > 40 ? 330 : 220, (lim - p.x) / k) + 'px'; w = el.offsetWidth * k; h = el.offsetHeight * k; }
   /* a first place (auto) keeps its top, which clears the minimap: a window too tall for the room down to the hotbar gets shorter (its
      content scrolls) rather than sliding up under the minimap (1280x800, the 190 px computer minimap) */
   if (p.auto && p.y > top + 4 && p.y + h > VH - bot - 4) { const room = VH - bot - 4 - p.y;
@@ -34633,7 +34731,8 @@ if (window.__SF) Object.assign(window.__SF, { PANELS, renderPanel: t => renderPa
    - A short window stands the controls panel in two columns, which gives the log about 90 px more.
    - Where the column has no room at all (a phone held sideways), the log goes beside the player frame, above the player’s head and name.
    A phone held upright anchors the log to the bottom (src/head.html) and is left to that. */
-const HF = { at: 0 };
+const HF = { at: 0, sig: '', n: 0 };
+const HF_ABOVE = ['#me', '#obj', '#chips', '#topr', '#tgt', '#ghost'], HF_BELOW = ['#gph', '#b-say', '#abar', '#abar .abtg', '#abar .qbtab', '#abar .pftab', '#act'];
 function hfRect(sel) { const e = document.querySelector(sel); if (!e || e.hidden) return null; const s = getComputedStyle(e); if (s.display === 'none' || s.visibility === 'hidden') return null; const r = e.getBoundingClientRect(); return r.width && r.height ? r : null; }
 function hfZoom(e) { return e.currentCSSZoom || parseFloat(getComputedStyle(e).zoom) || 1; }
 /* the free height for a box spanning x0..x1 that starts at or below `from`: it moves down past what already covers that line,
@@ -34652,6 +34751,13 @@ function hfLift(gph) {
   const hit = ['#abar', '#abar .qbtab', '#abar .pftab'].map(hfRect).filter(r => r && r.left < g.right && r.right > g.left && r.top < g.bottom && r.bottom > g.top);
   if (hit.length) gph.style.bottom = Math.round((innerHeight - Math.min(...hit.map(r => r.top)) + 6) / hfZoom(gph)) + 'px';
 }
+/* fitting measures the log unfitted, so the page is laid out twice; done six times a second for the same answer, that was a good part of
+   what Safari's engine spent on the HUD. The loop fits again only when something it reads has changed, and every two seconds anyway. */
+function hfSig() {
+  const log = document.getElementById('log'); return [innerWidth, innerHeight, document.body.className, log ? [log._h, log.childElementCount, log.scrollHeight, log.className, log.style.cssText].join() : '', playerKeepOut().top | 0,
+    ...[...HF_ABOVE, ...HF_BELOW, '#owbar'].map(s => { const r = hfRect(s); return r ? [r.left | 0, r.top | 0, r.right | 0, r.bottom | 0].join() : '-'; })].join(';');
+}
+function hfTick() { if (++HF.n % 13 && hfSig() === HF.sig) return; hudFit(); HF.sig = hfSig(); }
 function hudFit() {
   const log = document.getElementById('log'), gph = document.getElementById('gph');
   if (gph) { gph.classList.toggle('two', innerHeight < 900 && !document.body.classList.contains('padon')); hfLift(gph); }
@@ -34660,8 +34766,7 @@ function hudFit() {
   const z = hfZoom(log);
   log.style.top = log.style.left = log.style.right = log.style.width = ''; log.classList.remove('side');
   const own = log.getBoundingClientRect(), css = getComputedStyle(log), home = own.top, x0 = own.left, x1 = own.left + own.width;
-  const above = ['#me', '#obj', '#chips', '#topr', '#tgt', '#ghost'], below = ['#gph', '#b-say', '#abar', '#abar .abtg', '#abar .qbtab', '#abar .pftab', '#act'];
-  const rects = [...above, ...below].map(hfRect);
+  const rects = [...HF_ABOVE, ...HF_BELOW].map(hfRect);
   let q = hfRoom(x0, x1, home, innerHeight - 8, rects), side = null;
   if (q.h < 60) {   // no room in the column: beside the player frame, clear of the minimap and the player
     const me = hfRect('#me'), map = hfRect('#topr'), obj = hfRect('#obj'), mirror = document.body.classList.contains('mirror');
@@ -34687,7 +34792,7 @@ body.portrait.online #wnote{bottom:calc(env(safe-area-inset-bottom) + 62px)}
 @media (max-height:360px){#obj{margin-top:2px;padding-top:2px;padding-bottom:2px}}
 #gph.two{width:auto;display:grid;grid-template-columns:auto auto;column-gap:12px}#gph.two[hidden]{display:none}#gph.two .gph-t{grid-column:1/-1}`;
   document.head.appendChild(css); }
-{ const hfLoop = t => { if (t - HF.at > 150) { HF.at = t; try { hudFit(); } catch (e) { console.error(e); } } requestAnimationFrame(hfLoop); }; requestAnimationFrame(hfLoop); }
+{ const hfLoop = t => { if (t - HF.at > 150) { HF.at = t; try { hfTick(); } catch (e) { console.error(e); } } requestAnimationFrame(hfLoop); }; requestAnimationFrame(hfLoop); }
 /* a phone's windows cover the message log: what the forge made, why the shop refused, what a quest paid all went unread. While a window
    is open the newest two lines also show for a moment along the bottom, over the window; they never take a tap */
 const WN = { ms: 3600, max: 2 };
@@ -35656,8 +35761,8 @@ body.online:not(.online-items) #abar{display:none}
 .abtool button.grip{cursor:grab;touch-action:none}.abtool button[aria-pressed=true]{background:#5a4a1a;box-shadow:0 0 0 1px #ffd060}
 #abtip{position:fixed;z-index:60;max-width:240px;padding:6px 9px;border-radius:5px;background:rgba(18,11,5,.96);border:1px solid #8c6b33;color:#efe3c3;font:12px/1.35 var(--wsans,system-ui);pointer-events:none;box-shadow:0 4px 12px rgba(0,0,0,.7)}
 #abtip b{display:block;font:700 13px var(--wserif,Georgia,serif);color:#f0d8a0}#abtip kbd{font:700 11px var(--px);color:#ffd060}#abtip .w{color:#ff9a6a}
-#abmenu{position:fixed;z-index:61;width:min(300px,92vw);max-height:min(360px,70vh);display:flex;flex-direction:column;padding:8px;border-radius:7px;background:linear-gradient(rgba(30,18,8,.96),rgba(12,7,3,.98));border:1px solid #120b05;box-shadow:0 0 0 1px #8c6b33,0 0 0 3px #1e1209,0 8px 20px rgba(0,0,0,.75);color:#efe3c3}
-#abmenu{overflow:auto;box-sizing:border-box}@media (max-height:500px){#abmenu{max-height:calc(100vh - 16px)}}   /* the bar settings are taller than a phone held sideways: their last rows and the note hung out of the box */
+#abmenu{position:fixed;z-index:61;width:min(300px,92vw);max-height:min(360px,calc(70*var(--vh)));display:flex;flex-direction:column;padding:8px;border-radius:7px;background:linear-gradient(rgba(30,18,8,.96),rgba(12,7,3,.98));border:1px solid #120b05;box-shadow:0 0 0 1px #8c6b33,0 0 0 3px #1e1209,0 8px 20px rgba(0,0,0,.75);color:#efe3c3}
+#abmenu{overflow:auto;box-sizing:border-box}@media (max-height:500px){#abmenu{max-height:calc(calc(100*var(--vh)) - 16px)}}   /* the bar settings are taller than a phone held sideways: their last rows and the note hung out of the box */
 #abmenu h4{margin:0 0 6px;font:700 13px var(--wserif,Georgia,serif);color:#f0d8a0}
 #abmenu input{width:100%;box-sizing:border-box;padding:6px 8px;margin-bottom:6px;border-radius:4px;border:1px solid #6b5230;background:#120b05;color:#efe3c3;font:14px var(--wsans,system-ui)}
 #abmenu .abl{overflow:auto;flex:1;display:flex;flex-direction:column;gap:2px}
@@ -37375,7 +37480,7 @@ function pwCss() {
 #petwin .pwh{display:flex;align-items:center;gap:4px;min-height:36px;padding:0 0 0 10px;background:linear-gradient(#3e2d1f,#2a1d13);border-bottom:1px solid #6f5631;border-radius:6px 6px 0 0;cursor:move;user-select:none;-webkit-user-select:none}
 #petwin .pwh b{font:600 15px/1.15 var(--wserif,serif);color:#ecd6a0;letter-spacing:.04em;margin-right:auto}
 #petwin .pwh .x{width:36px;height:36px;font-size:22px;line-height:1;color:#dcc79c;background:none;border:0;border-radius:5px;cursor:pointer}
-#petwin .pwb{padding:8px;display:flex;flex-direction:column;gap:7px;max-height:min(70vh,520px);overflow:auto}
+#petwin .pwb{padding:8px;display:flex;flex-direction:column;gap:7px;max-height:min(calc(70*var(--vh)),520px);overflow:auto}
 #petwin .pwall{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
 #petwin button.pc{position:relative;min-height:38px;padding:3px 2px;background:linear-gradient(#4a3524,#2f2117);border:1px solid #8a6c3c;color:#efe2c4;font:600 12px var(--wsans,sans-serif);border-radius:5px;cursor:pointer;line-height:1.1}
 #petwin button.pc:hover,#petwin button.pc.gpf{filter:brightness(1.2);outline:2px solid #e8c674;outline-offset:0}
@@ -37552,7 +37657,7 @@ const TU = { swallow: false, touching: false, sheet: null, lp: null, kbd: 0 };
 @media (max-height:520px){body.padon:has(#abar.fold) #log{max-height:calc(100dvh - env(safe-area-inset-bottom) - 312px)}}   /* with a controller, Say stands above the folded bar's left end: the log ends above it */   /* a controller's diamonds and their badges own the corners: the log ends above them */
 body:has(#abar.two) #qb{bottom:calc(env(safe-area-inset-bottom) + 8px + var(--abh,99px) + 26px)}   /* Quick Bind's strip sits above the two-row bar, never over it */
 body:has(#abar.two) #log{max-height:calc(100dvh - env(safe-area-inset-bottom) - 316px);overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;-webkit-mask-image:linear-gradient(transparent,#000 16px);mask-image:linear-gradient(transparent,#000 16px)}   /* the two-row bar and its tabs own the strip above the bottom edge */
-html.kbd-open #panel{top:4px!important;max-height:calc(var(--kbvh,100vh) - 8px)!important;transform:none!important}
+html.kbd-open #panel{top:4px!important;max-height:calc(var(--kbvh,calc(100*var(--vh))) - 8px)!important;transform:none!important}
 @media (pointer:coarse){#abmenu .abl button,#abmenu .abset button{min-height:44px}#abmenu input{min-height:44px}#panel .kbtools{position:sticky;top:0;z-index:3;background:linear-gradient(#2e2015,#2a1d13);padding:4px 0}}`;
   document.head.appendChild(c);
 })();
@@ -37710,6 +37815,14 @@ for (const ev of ['dragend', 'drop']) addEventListener(ev, () => { if (!TUD.d &&
 
 if (window.__SF) Object.assign(window.__SF, { TU, TUD, tuSquare, tuAddSheet, tuSheetClose, tuKb, tuEntryOf });
 
+/* Safari makes a click only for something it takes for clickable: a button, or an element with a click listener of its own or on a parent
+   below the page itself. The game listens on the document, so a tap on the minimap or on your own frame did nothing there
+   (tests/webkit-smoke). A listener that does nothing on each top-level box is enough; the world's canvas has its own touch handling. */
+if (window.CSS && CSS.supports('-webkit-nbsp-mode', 'space')) {
+  const nop = () => { }, arm = n => { if (n.nodeType === 1 && n.id !== 'c') n.addEventListener('click', nop); };
+  for (const n of document.body.children) arm(n);
+  new MutationObserver(l => { for (const m of l) m.addedNodes.forEach(arm); }).observe(document.body, { childList: true });
+}
 /* A second finger (owner, 2026-12-24: "when u walk there is no multitouch"). A browser makes a click only from a single finger, so with
    one thumb on the walking stick no button answered. A touch that shared the screen with another and lifts on the button it
    pressed is clicked here; preventDefault keeps a browser that does make its own click from doing it twice. */
@@ -37924,13 +38037,26 @@ function hwDrawLantern(g, p) { envDraw(g, 'hw_lantern_' + (1 + p.seed % 2), p.x,
        rim (the patch pattern runs on across tiles) and not the tile diamond;
      · a slow noise moves the falloff round town so the drift bands do not repeat the tile grid;
      · nothing under a roof: no snow inside a building's footprint, under a gazebo, bandstand or awning (HW_ROOFED). */
+/* The first cut worked all of it out in the first drawn frame (half a second on a phone), and again for every house in the realm: now it is
+   built in steps with the world (genWorldSteps, src/game.js), and a building that came later only does the tiles round itself again. */
 function hwMask() {
-  if (HWK.mask && HWK.maskKb === KBUILD.length) return HWK.mask; const N = W * H, D = new Uint8Array(N), R = HW_SNOW_REACH, BIG = 255;
+  if (HWK.mask && HWK.maskKb === KBUILD.length) return HWK.mask;
+  if (!HWK.mask) { for (const _ of hwMaskSteps()); return HWK.mask; }
+  const now = new Set(KBUILD), old = HWK.built, moved = [...KBUILD.filter(b => !old.has(b)), ...[...old.keys()].filter(b => !now.has(b)).map(b => old.get(b))];
+  for (const _ of hwCover(HWK.mask, HWK.cov, moved.map(b => [Math.floor(b.x) - 2, Math.floor(b.y) - 2, Math.ceil(b.x + b.w) + 2, Math.ceil(b.y + b.h) + 2])));
+  hwBuilt(); return HWK.mask;
+}
+function hwBuilt() { HWK.maskKb = KBUILD.length; HWK.built = new Map(KBUILD.map(b => [b, { x: b.x, y: b.y, w: b.w, h: b.h }])); }
+function* hwMaskSteps() {
+  const N = W * H, D = new Uint8Array(N), R = HW_SNOW_REACH, BIG = 255;
   for (let i = 0; i < N; i++) D[i] = PROT[i] === 1 ? 0 : BIG;
+  yield;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; let v = D[i]; if (!v) continue; if (x) v = Math.min(v, D[i - 1] + 1); if (y) v = Math.min(v, D[i - W] + 1); D[i] = v; }
+  yield;
   for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) { const i = y * W + x; let v = D[i]; if (!v) continue; if (x < W - 1) v = Math.min(v, D[i + 1] + 1); if (y < H - 1) v = Math.min(v, D[i + W] + 1); D[i] = v; }
+  yield;
   const M = new Uint8Array(N); for (let i = 0; i < N; i++) M[i] = D[i] > R ? 0 : Math.round(255 * (1 - D[i] / (R + 1)));
-  HWK.cov = hwCover(M); HWK.maskKb = KBUILD.length; return HWK.mask = M;
+  const C = new Int8Array(N).fill(-1); yield* hwCover(M, C, [[0, 0, W, H]]); HWK.cov = C; HWK.mask = M; hwBuilt();
 }
 const HW_GROUND = new Map([[T.G, 1], [T.DI, 1], [T.SA, .9], [T.RD, 1], [T.TR, 1], [T.BS, 1], [T.BC, 1]]);   // how much snow each kind of open ground keeps (a tree or a bush stands on grass: without them each stood on a green diamond)
 const HW_LANE = t => t === T.RD || t === T.DI;   // trodden: roads, plazas and dirt paths
@@ -37938,8 +38064,8 @@ const HW_ROOFED = { ab_gazebo: 1.4, ab_bandstand: 1.3, awning: 1.2 };   // roofe
 /* is there snow under this foot? (footsteps) */
 function hwSnowAt(x, y) { return !!HWK.cov && hwOn() && x >= 0 && y >= 0 && x < W && y < H && HWK.cov[y * W + x] >= 0 && HWK.cov[y * W + x] < 4; }
 /* one value per tile: -1 no snow, else c (0..3 = 25..100 % cover) + 4 for the trodden texture */
-function hwCover(M) {
-  const N = W * H, C = new Int8Array(N).fill(-1), hs = (x, y) => ((x * 374761393 + y * 668265263) >>> 0) % 1000 / 1000;
+function* hwCover(M, C, boxes) {   // into C, for the tiles of these boxes, in steps
+  const N = W * H, hs = (x, y) => ((x * 374761393 + y * 668265263) >>> 0) % 1000 / 1000;
   const vn = (x, y) => { const S = 7, gx = Math.floor(x / S), gy = Math.floor(y / S), fx = x / S - gx, fy = y / S - gy, ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);   // smooth value noise, 7-tile cells
     const a = hs(gx, gy), b = hs(gx + 1, gy), c = hs(gx, gy + 1), d = hs(gx + 1, gy + 1); return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy; };
   const roof = new Uint8Array(N);   // 2: under a roof, 1: right beside one
@@ -37948,8 +38074,8 @@ function hwCover(M) {
     for (let y = Math.floor(p.y - r - 1.5); y <= p.y + r + 1.5; y++) for (let x = Math.floor(p.x - r - 1.5); x <= p.x + r + 1.5; x++) { if (x < 0 || y < 0 || x >= W || y >= H) continue;
       const d = Math.hypot(x + .5 - p.x, y + .5 - p.y), i = y * W + x; if (d <= r) roof[i] = 2; else if (d <= r + 1.2 && !roof[i]) roof[i] = 1; } }
   const snowy = i => { const f = HW_GROUND.get(map[i]); return !!f && !HW_LANE(map[i]) && !VOID[i] && roof[i] !== 2; };
-  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
-    const i = y * W + x, m = M[i]; if (!m || roof[i] === 2 || VOID[i]) continue; const t = map[i], f = HW_GROUND.get(t); if (!f) continue;
+  for (const [bx0, by0, bx1, by1] of boxes) for (let y = Math.max(1, by0); y < Math.min(H - 1, by1); y++) { if (y % 64 === 63) yield; for (let x = Math.max(1, bx0); x < Math.min(W - 1, bx1); x++) {
+    const i = y * W + x, m = M[i]; C[i] = -1; if (!m || roof[i] === 2 || VOID[i]) continue; const t = map[i], f = HW_GROUND.get(t); if (!f) continue;
     const a = m / 255 * f * (.92 + .12 * hs(x, y)) + (vn(x, y) - .5) * .36;
     let c = a > .78 ? 3 : a > .55 ? 2 : a > .33 ? 1 : a > .12 ? 0 : -1; if (c < 0) continue;
     const n4 = [i - 1, i + 1, i - W, i + W];
@@ -37958,8 +38084,7 @@ function hwCover(M) {
     if (n4.some(j => HW_LANE(map[j]) && HW_GROUND.has(map[j]))) c = Math.min(c, 2);   // beside a lane: a ragged rim, not the tile's diamond
     if (roof[i] === 1) c = Math.min(c, 2);   // under the eaves of a gazebo or awning: a ragged rim
     C[i] = c;
-  }
-  return C;
+  } }
 }
 /* Ludo snow tiles (hw_snow_<deep|trod>_q<i><j>_c<k>): k = how much of the tile the snow covers (hwCover); the texture runs on
    across 4 x 4 tiles and the patches across 8 x 8 (q), lanes take the trodden snow. hit (the ground cache, src/game.js gcPaint):
@@ -38101,7 +38226,7 @@ async function gmCheckPassword(pw, line) {
   s.textContent = `#gmb{position:fixed;left:4px;bottom:30px;z-index:61;font:bold 11px Georgia,serif;padding:5px 9px;background:linear-gradient(#5a3d1c,#3a2610);color:#ffd88a;border:1px solid #c9973f;border-radius:5px;box-shadow:0 1px 4px #0008}
 .mirror #gmb{left:auto;right:4px}
 #gmw,#gml{position:fixed;z-index:70;color:#ecdcb8;font:13px Georgia,serif;background:#1d150d;border:2px solid #9a7434;border-radius:10px;box-shadow:0 8px 30px #000c}
-#gmw{left:50%;top:50%;transform:translate(-50%,-50%);width:min(760px,96vw);height:min(640px,92vh);display:flex;flex-direction:column}
+#gmw{left:50%;top:50%;transform:translate(-50%,-50%);width:min(760px,96vw);height:min(640px,calc(92*var(--vh)));display:flex;flex-direction:column}
 #gml{left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,92vw);padding:18px}
 #gml h2,#gmw h2{margin:0;font:bold 18px Georgia,serif;color:#ffd88a}
 .gmhd{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid #5a4422;background:linear-gradient(#3a2814,#24180c);border-radius:8px 8px 0 0}
@@ -39400,7 +39525,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
       for (const k of ['item', 'to', 'mon']) if (has(p, k) && !(typeof p[k] === 'string' && /^[a-z0-9_.]{1,40}$/.test(p[k]))) return k + ' must be an id';
       for (const k of ['qty', 'n']) if (has(p, k) && !(Number.isSafeInteger(p[k]) && p[k] >= 1 && p[k] <= 10000)) return k + ' must be a positive whole number';
       if (has(p, 'target') && !(typeof p.target === 'string' && p.target.length >= 1 && p.target.length <= 40)) return 'target must be a character name';
-      for (const k of ['note', 'target']) if (has(p, k) && /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(p[k])) return k + ' must be well-formed text';
+      for (const k of ['note', 'target']) if (has(p, k) && /[\uD800-\uDFFF]/u.test(p[k])) return k + ' must be well-formed text';
       return null;
     },
     help: p => {   // MP-08d: page { cat, text, about? }; cancel, status, stuck, stop take nothing else
@@ -39476,7 +39601,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
       if (has(p, 'qty') && !(Number.isSafeInteger(p.qty) && p.qty >= 1 && p.qty <= 1e12)) return 'qty must be a positive whole number';
       if (has(p, 'desc') && !(typeof p.desc === 'string' && p.desc.length <= 120)) return 'desc must be text up to 120 characters';
       if (has(p, 'name') && !(typeof p.name === 'string' && p.name.length >= 1 && p.name.length <= 48)) return 'name must be text up to 48 characters';
-      for (const k of ['desc', 'name']) if (has(p, k) && /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(p[k])) return k + ' must be well-formed text';
+      for (const k of ['desc', 'name']) if (has(p, k) && /[\uD800-\uDFFF]/u.test(p[k])) return k + ' must be well-formed text';
       if (has(p, 'x') && !(typeof p.x === 'number' && Number.isFinite(p.x) && p.x >= 0 && p.x < 1e5 && typeof p.y === 'number' && Number.isFinite(p.y) && p.y >= 0 && p.y < 1e5)) return 'x and y must be a place in the world';
       return null;
     },
@@ -39850,14 +39975,15 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
 
   /* hash(world) — FNV-1a 32 over the tiles, the soft/blocking tables, the rectangles, the stairs and the door places (not whether
      they are open): the client and server compare it */
-  C.hash = function (w) {
+  C.hash = function (w) { const s = C.hashSteps(w); let r; do r = s.next(); while (!r.done); return r.value; };
+  C.hashSteps = function* (w) {   // the same, with rests: the game's page works it out while the player is still at the character list
     let h = 0x811c9dc5 >>> 0;
     const mix = b => { h ^= b; h = Math.imul(h, 0x01000193) >>> 0; };
     mix(w.W & 255); mix(w.W >>> 8); mix(w.H & 255); mix(w.H >>> 8);
-    for (let i = 0; i < w.tiles.length; i++) mix(w.tiles[i]);
+    for (let i = 0; i < w.tiles.length;) { for (const n = Math.min(w.tiles.length, i + 524288); i < n; i++) { h ^= w.tiles[i]; h = Math.imul(h, 0x01000193) >>> 0; } yield; }
     for (let i = 0; i < 64; i++) { mix(w.blk[i]); mix(Math.round(w.soft[i] * 1000) & 255); }
     const f = new Float64Array(1), b = new Uint8Array(f.buffer);
-    for (const r of w.rects) for (let j = 0; j < 4; j++) { f[0] = r[j]; for (let k = 0; k < 8; k++) mix(b[k]); }
+    let c = 0; for (const r of w.rects) { if (++c % 8192 === 0) yield; for (let j = 0; j < 4; j++) { f[0] = r[j]; for (let k = 0; k < 8; k++) mix(b[k]); } }
     for (const r of w.stairs || []) for (let j = 0; j < 5; j++) { f[0] = r[j]; for (let k = 0; k < 8; k++) mix(b[k]); }
     for (const r of w.doors || []) for (let j = 0; j < 7; j++) { f[0] = r[j]; for (let k = 0; k < 8; k++) mix(b[k]); }
     if (w.sight && w.sight.length) { mix(83); for (const i of w.sight) { mix(i & 255); mix((i >>> 8) & 255); mix((i >>> 16) & 255); } }   // O-01: which colliders are sight walls (a world without any hashes as before)
@@ -40167,7 +40293,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.332","protocol":8,"rules":"ab36f2f942018a0e6ec03171be3cae1141d1e8e9b562a95d412263dc113a665a"};
+const SF_RELEASE = {"build":"0.333","protocol":8,"rules":"af71e9c9f1c1d7dea2cf74eced37087c37b74b0a4e04b8039ebbbd2c354bd214"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -40242,7 +40368,12 @@ async function onLoadRoster() {
   if (ON.session && ON.roster && ON.roster.characters && ON.roster.characters.length) onAhead();
 }
 /* the world is built while the player looks at the characters, a step at a time, so Play has less to wait for */
-function onAhead() { return worldAhead(() => !!(ON.lobby && ON.lobby.status === 'art')).catch(e => console.error('world', e)); }
+let onWorldReady = null;   // the tiles are painted and the realm check is worked out too, so entering has less to do in one go; good for the first entry only
+function onAhead() { return worldAhead(() => !!(ON.lobby && ON.lobby.status === 'art')).catch(e => console.error('world', e)).then(async () => {
+  for (const c of ['wild'].concat(hwOn() ? ['winter', 'winter2'] : [])) if (ENV_ATLAS[c] && !ENVI[c] && !ENVQ[c]) envWant(c, { count: true });   // the ground asks for these too: in now, or the whole of it is drawn twice
+  if (P || onWorldReady || !worldStep.done) return; const rest = () => new Promise(r => setTimeout(r, 0)); await rest(); if (P) return; buildTiles(); buildMini(); await rest(); if (P) return;
+  const shut = DOORS.filter(d => !d.open), src = onWorldSource(); for (const d of shut) setDoor(d, false);   // it opens every door; an offline game may still start in this tab
+  const world = SF_COLLISION.makeWorld(src); const steps = SF_COLLISION.hashSteps(world); let r; do { await rest(); if (P) return; r = steps.next(); } while (!r.done); onWorldReady = { world, hash: r.value }; }); }
 async function onLoadAccount() {
   ON.view = 'account'; ON.busy = true; ccRender();
   try { ON.account = await onApi('GET', '/api/account'); } catch (e) { if (e.status === 401) { ON.session = null; ON.view = 'signin'; } ON.err = e.message; }
@@ -41613,10 +41744,11 @@ const OW_COUNTER_ACTS = new Set(['depgold', 'dep', 'depeq', 'wd', 'buy', 'sell',
 const OW_COUNTER_REACH = 4;   // game.js atCounter; the server allows half a tile more for latency   // Space arms on a creature (or stands down); Escape clears the selection
 function owEnter(L, w) {
   if (P) { L.note = 'An offline game is open in this tab. Reload the page to play online.'; return false; }
-  genWorld(); buildTiles(); buildMini(); resize();
-  const world = SF_COLLISION.makeWorld(onWorldSource());
+  genWorld(); const ahead = onWorldReady; onWorldReady = null; if (!ahead) { buildTiles(); buildMini(); } resize();
+  if (ahead) for (const d of DOORS) if (!d.open) setDoor(d, true);
+  const world = ahead ? ahead.world : SF_COLLISION.makeWorld(onWorldSource()), hash = ahead ? ahead.hash : SF_COLLISION.hash(world);
   SF_COLLISION.setWades(world, w.world.wades);   // MP-05-09g: the blood channels the server slows waders in (none from a server without them)
-  if (SF_COLLISION.hash(world) !== w.world.hash) { L.note = 'This copy of the game is out of date for the server (the world differs). Reload the page to update.'; return false; }
+  if (hash !== w.world.hash) { L.note = 'This copy of the game is out of date for the server (the world differs). Reload the page to update.'; return false; }
   const ch = w.character, you = w.you;
   P = newChar({ name: ch.name, str: ch.stats.str, dex: ch.stats.dex, int: ch.stats.int, skills: {}, look: ch.appearance });
   P.skills = JSON.parse(JSON.stringify(ch.skills)); P.statLocks = Object.assign({}, ch.statLocks); P.look = Object.assign({}, ch.appearance);
@@ -42108,6 +42240,7 @@ function owCombat(p) {
   if (p.k === 'help') return owHelpNews(p);   // MP-08d: your help page and the journey to town
   if (p.k === 'ignore') { ONW.ignores = owIgnoreList(p.list); if (p.msg) log(p.msg, '#9fd0ff'); if (PANEL === 'menu') renderPanel(true); return; }   // MP-08a
   if (p.k === 'meditate' || p.k === 'learned') return owMedNews(p);   // MP-05-06b: your trance, a scroll learned
+  if (p.k === 'heavy') { log(String(p.msg || ''), '#ffb070'); return; }   // FMR-007: Strength fell and the server put a piece away (offline: strDropped)
   if (p.k === 'disguise') { log(String(p.msg || ''), p.ph === 'on' || p.ph === 'off' || p.ph === 'time' ? '#c8e0ff' : '#ffb070'); if (p.ph === 'on' && P) FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .6 }); try { if (PANEL) renderPanel(); } catch (e) { } return; }   // SBX-6: a disguise put on or lost (the status carries the face)
   if (p.k === 'bless') { log(String(p.msg || ''), '#c79bff'); try { snd('ui.page'); if (PANEL === 'bless') closePanel(); else if (PANEL) renderPanel(); } catch (e) { } return; }   // the clothing bless deed (SF.BLESS)
   if (p.k === 'dye' || p.k === 'book' || p.k === 'keg') { log(String(p.msg || ''), '#ffe08a'); try { snd('ui.page'); if (PANEL) renderPanel(); } catch (e) { } return; }   // UOR-1c / UOR-9b: a dye tub or a book changed
@@ -46406,6 +46539,7 @@ const ccGoBlocked = v => !v.ok || CCD.creating || (!CCD.online && ccSaved() && !
 function ccRender(focusSel) {
   $('#cc').dataset.screen = CCD.screen; const el = $('#ccin'); el.innerHTML = CCD.screen === 'home' ? ccHomeHtml() : CCD.screen === 'online' ? ONLINE.html() : ccWizHtml(); el.className = CCD.screen;
   if (CCD.screen === 'online') { ONLINE.drawPortraits(); ONLINE.paintLobby(); }
+  if (CCD.screen === 'home' && ccSaved()) setTimeout(() => { if (!P) worldAhead().catch(e => console.error('world', e)); }, 600);   // a saved character waits here: the world is built a slice at a time before Continue is pressed
   if (CCD.screen === 'wiz') { ccPreview(); ccStartAnim(); ccNameErr(); }
   const f = focusSel && el.querySelector(focusSel); if (f) f.focus();
 }
@@ -46457,7 +46591,7 @@ $('#cc').addEventListener('click', ev => {
   if (c === 'gm') { snd('ui.page'); gmOpenLogin(); return; }
   if (c === 'gm-off') { gmSignOut(); ccRender(); return; }
   if (c.startsWith('on-')) { if (c !== 'on-prov' || document.getElementById('on-beta')) ev.preventDefault(); ONLINE.click(c, d); return; }
-  if (c === 'new') { CCD.screen = 'wiz'; CCD.step = 0; CCD.replace = false; CCD.err = ''; ccRender('#ccn'); snd('ui.page'); return; }
+  if (c === 'new') { worldAhead().catch(e => console.error('world', e));   /* built a slice at a time while the character is being made */ CCD.screen = 'wiz'; CCD.step = 0; CCD.replace = false; CCD.err = ''; ccRender('#ccn'); snd('ui.page'); return; }
   if (c === 'back') { if (CCD.step) ccGoStep(CCD.step - 1); else if (CCD.online) ONLINE.leaveWizard(); else { CCD.screen = 'home'; ccRender('[data-c=new]'); } return; }
   if (c === 'next') { if (CCD.step === 0) { CCD.tried = true; ccNameErr(); if (CR.checkName(CCD.name) || CR.checkLook(CCD.look).length) { const n = $('#ccn'); if (n) n.focus(); return; } } ccGoStep(CCD.step + 1); snd('ui.page'); return; }
   if (c === 'step') { ccGoStep(+d.s); return; }

@@ -168,3 +168,41 @@ test('effectiveStats is idempotent and clamps to MG.STAT_MAX', () => {
   r = effectiveStats(SF, ch, g, 1); assert.equal(r.changed, false); assert.equal(ch.str, MG.STAT_MAX);
   r = effectiveStats(SF, ch, g, 200); assert.ok(r.changed); assert.equal(ch.str, 120); assert.equal(ch.base, undefined);
 });
+
+/* FMR-007 (SF-QA-030 online): Strength falling under a worn piece's requirement puts the piece in the backpack, never on the ground */
+const HEAVY = Object.keys(SF.ITEMS).find(id => SF.ITEMS[id].slot === 'chest' && SF.EQ.strReq({ id }) > 40)!;
+function wearing(w: World, name: string, o: { x: number; y: number }, need = 0) {
+  const ch = mage(); const it = SF.newItem(HEAVY, 1), at = SF.EQ.strReq(it) + need; ch.str = at; ch.pack.items.push(it);
+  const a = join(w, name, o.x, o.y, ch); pop(w).clear(); w.step();
+  const live = a.ch.pack.items.find((i: any) => i.id === HEAVY); assert.equal(w.item(name, { op: 'equip', item: live.sid, slot: 'chest' } as any), null); return { a, it: live };
+}
+const heavyTo = (out: [Actor, string, any][], a: Actor) => out.filter(m => m[0] === a && m[1] === 'combat' && m[2].k === 'heavy').map(m => m[2]);
+const held = (a: Actor, it: any) => [a.ch.equip.chest === it, a.ch.pack.items.filter((i: any) => i === it).length];
+
+test('a boon running out puts the armour only it could carry into the backpack; lighter pieces stay on', () => {
+  const { w, out } = world(); const o = openPatch(6);
+  const ch = mage(), it = SF.newItem(HEAVY, 1), light = SF.newItem('shirt', 1); ch.str = SF.EQ.strReq(it) - 4; ch.equip.shirt = null; ch.pack.items.push(it, light);
+  const a = join(w, 'Ilse', o.x, o.y, ch); pop(w).clear(); w.step(); assert.match(String(w.item('Ilse', { op: 'equip', item: it.sid, slot: 'chest' } as any)), /not strong enough/i);
+  assert.equal(w.item('Ilse', { op: 'equip', item: light.sid, slot: 'shirt' } as any), null);
+  applyStats(SF, a.mg, ['str'], 10, w.now + 5); w.step(); (w as any).restat(a); assert.equal(w.item('Ilse', { op: 'equip', item: it.sid, slot: 'chest' } as any), null, 'worn while the boon lasts'); steps(w, 3);
+  assert.deepEqual(held(a, it), [true, 0]); assert.equal(heavyTo(out, a).length, 0);
+  expire(w, a.mg); steps(w, 3); assert.deepEqual(held(a, it), [false, 1], 'back in the pack, once'); assert.equal(a.ch.equip.shirt, light);
+  const told = heavyTo(out, a); assert.equal(told.length, 1); assert.match(told[0].msg, /too heavy for your Strength now/);
+  assert.equal(a.info.equip.chest ?? null, null, 'others see it come off'); assert.ok(out.some(m => m[1] === 'inv' && m[0] === a));
+  steps(w, 5); assert.equal(heavyTo(out, a).length, 1, 'told once');
+});
+test('a Strength hex does the same, and a piece it still leaves strong enough for stays on', () => {
+  const { w, out } = world(); const o = openPatch(6);
+  const x = wearing(w, 'Weak', o), y = wearing(w, 'Strong', { x: o.x + 1, y: o.y }, 20);
+  for (const p of [x, y]) { applyStats(SF, p.a.mg, ['str'], -8, w.now + 30); (w as any).restat(p.a); } steps(w, 3);
+  assert.deepEqual(held(x.a, x.it), [false, 1]); assert.deepEqual(held(y.a, y.it), [true, 0]); assert.equal(heavyTo(out, y.a).length, 0);
+});
+test('a Strength point given up at the cap counts too', () => {
+  const { w } = world(); const o = openPatch(6); const x = wearing(w, 'Ilse', o); steps(w, 2); assert.deepEqual(held(x.a, x.it), [true, 0]);
+  x.a.ch.str--; (w as any).learned(x.a, [{ skill: 'magery', value: 1000, stat: 'str' }]); steps(w, 2); assert.deepEqual(held(x.a, x.it), [false, 1]);
+});
+test('coming back without the boon: what only it could carry is in the pack on arrival; a fair outfit is untouched', () => {
+  const { w, out } = world(); const o = openPatch(6);
+  const ch = mage(), it = SF.newItem(HEAVY, 1); ch.str = SF.EQ.strReq(it) - 1; ch.equip.chest = it; const a = join(w, 'Ilse', o.x, o.y, ch); pop(w).clear(); steps(w, 2); assert.deepEqual(held(a, it), [false, 1]);
+  const fair = mage(), it2 = SF.newItem(HEAVY, 1); fair.str = SF.EQ.strReq(it2); fair.equip.chest = it2; const b = join(w, 'Fair', o.x + 1, o.y, fair); steps(w, 2); assert.deepEqual(held(b, it2), [true, 0]); assert.equal(heavyTo(out, b).length, 0);
+});

@@ -39,6 +39,7 @@ const SF_ART = (() => {
   /* the first look at the world: a cover with a bar until what stands around you is in (mine(): is your own figure drawn yet), never longer
      than MAX, and gone at once on a key or a tap: the game already runs beneath it */
   const MAX = 8000;
+  const covered = () => { const el = st.world && document.getElementById('artcover'); return !!el && !el.dataset.off; };   // the world is drawn, but nobody sees it yet
   function cover(mine) {
     if (!remote || st.world) return; st.world = true; const t0 = performance.now(), el = document.createElement('div'); let calm = 0, w0 = st.want, g0 = st.got;
     el.id = 'artcover'; el.setAttribute('role', 'status');
@@ -53,6 +54,6 @@ const SF_ART = (() => {
     for (const t of ['keydown', 'pointerdown']) addEventListener(t, end, true); document.body.appendChild(el);
     const q = setInterval(() => { if (st.got >= st.want || performance.now() - t0 > 30000) { clearInterval(q); setTimeout(quiet, 1500); } }, 500);
   }
-  return { remote, st, img, ready, b64, sheet, whenQuiet, warm, cover, saver };
+  return { remote, st, img, ready, b64, sheet, whenQuiet, warm, cover, covered, saver };
 })();
 </script>

@@ -72,7 +72,12 @@ async function onLoadRoster() {
   if (ON.session && ON.roster && ON.roster.characters && ON.roster.characters.length) onAhead();
 }
 /* the world is built while the player looks at the characters, a step at a time, so Play has less to wait for */
-function onAhead() { return worldAhead(() => !!(ON.lobby && ON.lobby.status === 'art')).catch(e => console.error('world', e)); }
+let onWorldReady = null;   // the tiles are painted and the realm check is worked out too, so entering has less to do in one go; good for the first entry only
+function onAhead() { return worldAhead(() => !!(ON.lobby && ON.lobby.status === 'art')).catch(e => console.error('world', e)).then(async () => {
+  for (const c of ['wild'].concat(hwOn() ? ['winter', 'winter2'] : [])) if (ENV_ATLAS[c] && !ENVI[c] && !ENVQ[c]) envWant(c, { count: true });   // the ground asks for these too: in now, or the whole of it is drawn twice
+  if (P || onWorldReady || !worldStep.done) return; const rest = () => new Promise(r => setTimeout(r, 0)); await rest(); if (P) return; buildTiles(); buildMini(); await rest(); if (P) return;
+  const shut = DOORS.filter(d => !d.open), src = onWorldSource(); for (const d of shut) setDoor(d, false);   // it opens every door; an offline game may still start in this tab
+  const world = SF_COLLISION.makeWorld(src); const steps = SF_COLLISION.hashSteps(world); let r; do { await rest(); if (P) return; r = steps.next(); } while (!r.done); onWorldReady = { world, hash: r.value }; }); }
 async function onLoadAccount() {
   ON.view = 'account'; ON.busy = true; ccRender();
   try { ON.account = await onApi('GET', '/api/account'); } catch (e) { if (e.status === 401) { ON.session = null; ON.view = 'signin'; } ON.err = e.message; }
@@ -1443,10 +1448,11 @@ const OW_COUNTER_ACTS = new Set(['depgold', 'dep', 'depeq', 'wd', 'buy', 'sell',
 const OW_COUNTER_REACH = 4;   // game.js atCounter; the server allows half a tile more for latency   // Space arms on a creature (or stands down); Escape clears the selection
 function owEnter(L, w) {
   if (P) { L.note = 'An offline game is open in this tab. Reload the page to play online.'; return false; }
-  genWorld(); buildTiles(); buildMini(); resize();
-  const world = SF_COLLISION.makeWorld(onWorldSource());
+  genWorld(); const ahead = onWorldReady; onWorldReady = null; if (!ahead) { buildTiles(); buildMini(); } resize();
+  if (ahead) for (const d of DOORS) if (!d.open) setDoor(d, true);
+  const world = ahead ? ahead.world : SF_COLLISION.makeWorld(onWorldSource()), hash = ahead ? ahead.hash : SF_COLLISION.hash(world);
   SF_COLLISION.setWades(world, w.world.wades);   // MP-05-09g: the blood channels the server slows waders in (none from a server without them)
-  if (SF_COLLISION.hash(world) !== w.world.hash) { L.note = 'This copy of the game is out of date for the server (the world differs). Reload the page to update.'; return false; }
+  if (hash !== w.world.hash) { L.note = 'This copy of the game is out of date for the server (the world differs). Reload the page to update.'; return false; }
   const ch = w.character, you = w.you;
   P = newChar({ name: ch.name, str: ch.stats.str, dex: ch.stats.dex, int: ch.stats.int, skills: {}, look: ch.appearance });
   P.skills = JSON.parse(JSON.stringify(ch.skills)); P.statLocks = Object.assign({}, ch.statLocks); P.look = Object.assign({}, ch.appearance);
@@ -1938,6 +1944,7 @@ function owCombat(p) {
   if (p.k === 'help') return owHelpNews(p);   // MP-08d: your help page and the journey to town
   if (p.k === 'ignore') { ONW.ignores = owIgnoreList(p.list); if (p.msg) log(p.msg, '#9fd0ff'); if (PANEL === 'menu') renderPanel(true); return; }   // MP-08a
   if (p.k === 'meditate' || p.k === 'learned') return owMedNews(p);   // MP-05-06b: your trance, a scroll learned
+  if (p.k === 'heavy') { log(String(p.msg || ''), '#ffb070'); return; }   // FMR-007: Strength fell and the server put a piece away (offline: strDropped)
   if (p.k === 'disguise') { log(String(p.msg || ''), p.ph === 'on' || p.ph === 'off' || p.ph === 'time' ? '#c8e0ff' : '#ffb070'); if (p.ph === 'on' && P) FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .6 }); try { if (PANEL) renderPanel(); } catch (e) { } return; }   // SBX-6: a disguise put on or lost (the status carries the face)
   if (p.k === 'bless') { log(String(p.msg || ''), '#c79bff'); try { snd('ui.page'); if (PANEL === 'bless') closePanel(); else if (PANEL) renderPanel(); } catch (e) { } return; }   // the clothing bless deed (SF.BLESS)
   if (p.k === 'dye' || p.k === 'book' || p.k === 'keg') { log(String(p.msg || ''), '#ffe08a'); try { snd('ui.page'); if (PANEL) renderPanel(); } catch (e) { } return; }   // UOR-1c / UOR-9b: a dye tub or a book changed

@@ -8,6 +8,7 @@ Checks (each prints PASS / WARN / FAIL; exit 1 on any FAIL):
   claims     no doc under docs/qa or docs/audits says a finding is "Fixed in #N" / "fixed (#N)" while PR #N is still open   [needs gh]
   deploy     the last successful Pages deploy is main's head, or main moved less than --deploy-lag minutes ago            [needs gh]
   site       https://anniabreen.com/ shows main's build number                                                           [needs network]
+  realm      the test realm's /api/health names the commit it runs: how far behind main is it                           [WARN only]
   queue      open PRs older than --stale-days, and open PRs whose code is already in main (pr_survival.csv)               [WARN only]
 
 usage: python3 tools/audit/release_check.py [--offline] [--deploy-lag 60] [--stale-days 3]
@@ -16,6 +17,7 @@ usage: python3 tools/audit/release_check.py [--offline] [--deploy-lag 60] [--sta
 import argparse, csv, datetime as dt, glob, json, os, re, subprocess, sys, urllib.request
 
 REPO = 'shardfall-dev/shardfall'
+REALM = 'https://test.anniabreen.com'
 results = []
 
 
@@ -57,6 +59,9 @@ UNRUN_OK = {  # files run by hand on purpose (keep this list short and say why)
     'tests/mynoc-smoke/shots.py': 'screenshots for docs',
     'tests/gm-smoke/sweep.py': 'manual GM item sweep', 'tests/gm-smoke/clips.py': 'manual GM clip capture',
     'tests/e2e/live_world.ts': 'run against a live realm by hand',
+    'tests/e2e/line_flow.ts': 'helper server for looking at the waiting line by hand; tests/server/waiting-line.test.ts is the check',
+    'tests/mynoc-smoke/playtest.py': 'prints a playtest report and asserts nothing',
+    'tests/perf/phone.py': 'phone speed measurement, not a pass or fail check',
 }
 
 
@@ -140,6 +145,20 @@ def check_site():
     report('site', 'PASS' if want in got else 'FAIL', f'site shows {sorted(got)}; main builds v{want}')
 
 
+def check_realm():
+    try:
+        h = json.load(urllib.request.urlopen(urllib.request.Request(REALM + '/api/health', headers={'User-Agent': 'release-check'}), timeout=20))
+    except Exception as e:
+        return report('realm', 'WARN', f'{REALM} unreachable: {e}')
+    commit = h.get('commit')
+    if not commit or not re.fullmatch(r'[0-9a-f]{7,40}', commit):
+        return report('realm', 'WARN', f'{REALM} does not name its commit yet (it runs a server from before FMR-010, or a build without GIT_COMMIT)')
+    c = gh(f'repos/{REPO}/compare/{commit}...main')
+    if c is None: return report('realm', 'WARN', f'realm runs {commit[:9]} (build {h.get("build")}); gh cannot compare it with main')
+    n = c['ahead_by']
+    report('realm', 'WARN' if n else 'PASS', f'realm runs {commit[:9]} (build {h.get("build")}), {n} commits behind main')
+
+
 def check_queue(stale_days):
     p = 'docs/audits/reconciliation/pr_survival.csv'
     if os.path.exists(p):
@@ -163,7 +182,7 @@ def main():
     a = ap.parse_args()
     check_registry(); check_unrun()
     if not a.offline:
-        check_claims(); check_deploy(a.deploy_lag); check_site(); check_queue(a.stale_days)
+        check_claims(); check_deploy(a.deploy_lag); check_site(); check_realm(); check_queue(a.stale_days)
     fails = sum(1 for r in results if r[1] == 'FAIL')
     print(f'\n{fails} FAIL, {sum(1 for r in results if r[1] == "WARN")} WARN')
     return 1 if fails else 0

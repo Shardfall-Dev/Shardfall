@@ -42,12 +42,12 @@ const WILDS_MIX = {   // [type, max, pack]; a type the game does not have (yet) 
               camp: [['ogre', 2, 1], ['harpy', 3, 3], ['cyclops', 1, 1]] } };
 const WILDS_DEAD = { mid: [['skeleton', 2, 1], ['zombie', 2, 1]], far: [['skeleton', 2, 2], ['zombie', 2, 1], ['wraith', 1, 1], ['skeletal_knight', 1, 1]] };
 function wildsTowns() { return SHRINES.filter(s => s.id !== 'camp'); }   // the Ashfen outlaw camp is no town
-function wildsGenerate() {
+function* wildsGenerate() {   // in steps (genWorldSteps, src/game.js)
   if (!WILDS.on) return; const rng = SIM.stream(2093, 'wilds'), C = ECO_CELL, towns = wildsTowns();
   const pick = a => a[Math.floor(rng() * a.length)];
   const regs = [...ECOS.regions.values()].filter(r => r.id.startsWith('wild:') && WILDS_MIX[r.kind]).sort((a, b) => a.id < b.id ? -1 : 1);
-  for (const r of regs) {
-    const cx = Math.floor(r.x / C), cy = Math.floor(r.y / C), x0 = cx * C, y0 = cy * C; if (x0 < SW && y0 < SW) continue;   // the starter slice keeps its tutorial balance
+  let n = 0; for (const r of regs) {
+    if (++n % 6 === 0) yield; const cx = Math.floor(r.x / C), cy = Math.floor(r.y / C), x0 = cx * C, y0 = cy * C; if (x0 < SW && y0 < SW) continue;   // the starter slice keeps its tutorial balance
     const open = [], road = [];
     for (let y = y0 + 2; y < Math.min(H - 1, y0 + C); y += 4) for (let x = x0 + 2; x < Math.min(W - 1, x0 + C); x += 4) {
       if (levelAt(x, y) || VOID[y * W + x] || protAt(x, y)) continue; const t = tAt(x, y); if (t !== T.G && t !== T.DI && t !== T.RD) continue;
@@ -70,9 +70,9 @@ function wildsGenerate() {
       if (camp.types.length) WILDS.camps.push(camp);
     }
   }
-  wildsStarter();
-  wildsBalance();
-  wildsBand();
+  yield; wildsStarter();
+  yield; wildsBalance();
+  yield;   wildsBand();
 }
 
 /* ================= STARTER GROUNDS (owner, 2026-12-03): the fields outside the capital's gates are for new characters =================

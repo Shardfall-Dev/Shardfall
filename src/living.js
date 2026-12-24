@@ -73,7 +73,7 @@ function drawLight(LW, LH, camX, camY) {
 }
 
 /* ---------- navigation (§14): walkable tiles, A* in budgeted slices, a travel graph for long journeys ---------- */
-const NAV = { walk: null, graph: null, jobs: [], low: [], lowBudget: 800, cache: SIM.newLRU(256), epoch: 0, budget: 3000, spent: 0, searches: 0, failed: 0, hits: 0 };
+const NAV = { walk: null, graph: null, jobs: [], low: [], lowBudget: 800, cache: SIM.newLRU(256), epoch: 0, budget: 3000, until: Infinity, spent: 0, searches: 0, failed: 0, hits: 0 };
 const NAV_R = .26;   // the same body radius canStand uses
 const NAV_BIG = { pad: 130, maxNodes: 200000, low: true };   // a leg's second, wider search (navStep), in the background lane
 function staticCol(x, y, r) { const a = ECOL.get(Math.floor(y) * W + Math.floor(x)); if (a) for (const c of a) if (x + r > c[0] && x - r < c[2] && y + r > c[1] && y - r < c[3]) return true; return false; }
@@ -133,15 +133,16 @@ function navRequest(sx, sy, gx, gy, o, fresh) {
 /* run queued searches within this step's budget, oldest first (§14: stagger and limit expensive searches). The background lane
    (o.low) runs after the main queue with whatever is left, at most NAV.lowBudget nodes a step, so a long walk never holds up
    townsfolk, guards or creatures */
+const NAV_SLICE = 400, NAV_FRAME_MS = 12;   // nodes between two looks at the clock; ms of searching in one drawn frame
 function navTick() {
   let left = NAV.budget; NAV.spent = 0;
-  const run = (Q, cap) => { let room = cap; while (room > 0 && Q.length) {
+  const run = (Q, cap) => { let room = cap; while (room > 0 && Q.length && !(cap - room >= NAV_SLICE && performance.now() > NAV.until)) {   // until: the frame loop's own limit (loop(), src/game.js), so a new town's first searches never hold a slow phone's picture; every step still does one slice
     /* v0.43.2: a search nobody waits for any more is dropped, not finished. Its walker gave up (timeout), was given a new path or
        goal, or is gone. These used to run on to their node limit (400,000 for an adventurer's long walk): one such search held the
        background lane for half a minute, every other search queued behind it timed out at 8 s, was asked again and left behind
        another orphan. Adventurers then stood still for hours and camp patrols never left camp (the flaky soak and patrol checks). */
     if (Q[0].e && (Q[0].e.gone || Q[0].e.nav !== Q[0].nav || Q[0].nav.job !== Q[0] || Q[0].nav.state !== 'moving')) { const z = Q.shift(); z.status = 'cancelled'; z.search = null; NAV.dropped = (NAV.dropped || 0) + 1; continue; }
-    const j = Q[0], before = j.search.expanded, st = j.search.step(room); const used = j.search.expanded - before; room -= Math.max(1, used); NAV.spent += used;
+    const j = Q[0], before = j.search.expanded, st = j.search.step(Math.min(room, NAV_SLICE)); const used = j.search.expanded - before; room -= Math.max(1, used); NAV.spent += used;
     if (st === 'running') continue;
     Q.shift(); j.status = st;
     if (st === 'found') { j.path = SIM.smoothPath(j.search.path, navClear(j.pass, j.o)); NAV.cache.set(j.key, j.path); } else { j.reason = j.search.reason; NAV.failed++; }

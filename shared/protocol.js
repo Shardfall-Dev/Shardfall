@@ -780,7 +780,7 @@
       for (const k of ['item', 'to', 'mon']) if (has(p, k) && !(typeof p[k] === 'string' && /^[a-z0-9_.]{1,40}$/.test(p[k]))) return k + ' must be an id';
       for (const k of ['qty', 'n']) if (has(p, k) && !(Number.isSafeInteger(p[k]) && p[k] >= 1 && p[k] <= 10000)) return k + ' must be a positive whole number';
       if (has(p, 'target') && !(typeof p.target === 'string' && p.target.length >= 1 && p.target.length <= 40)) return 'target must be a character name';
-      for (const k of ['note', 'target']) if (has(p, k) && /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(p[k])) return k + ' must be well-formed text';
+      for (const k of ['note', 'target']) if (has(p, k) && /[\uD800-\uDFFF]/u.test(p[k])) return k + ' must be well-formed text';
       return null;
     },
     help: p => {   // MP-08d: page { cat, text, about? }; cancel, status, stuck, stop take nothing else
@@ -856,7 +856,7 @@
       if (has(p, 'qty') && !(Number.isSafeInteger(p.qty) && p.qty >= 1 && p.qty <= 1e12)) return 'qty must be a positive whole number';
       if (has(p, 'desc') && !(typeof p.desc === 'string' && p.desc.length <= 120)) return 'desc must be text up to 120 characters';
       if (has(p, 'name') && !(typeof p.name === 'string' && p.name.length >= 1 && p.name.length <= 48)) return 'name must be text up to 48 characters';
-      for (const k of ['desc', 'name']) if (has(p, k) && /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(p[k])) return k + ' must be well-formed text';
+      for (const k of ['desc', 'name']) if (has(p, k) && /[\uD800-\uDFFF]/u.test(p[k])) return k + ' must be well-formed text';
       if (has(p, 'x') && !(typeof p.x === 'number' && Number.isFinite(p.x) && p.x >= 0 && p.x < 1e5 && typeof p.y === 'number' && Number.isFinite(p.y) && p.y >= 0 && p.y < 1e5)) return 'x and y must be a place in the world';
       return null;
     },

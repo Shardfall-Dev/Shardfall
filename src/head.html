@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Anniabreen Online v0.332</title>
+<title>Anniabreen Online v0.333</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -20,6 +20,17 @@
 :root{color-scheme:dark;--bg:#07101c;--ink:#efe9dc;--dim:#a9b2c2;--p1:rgba(16,24,42,.9);--p2:rgba(9,14,26,.92);--edge:#b89a5a;--acc:#5fc4c0;--hp:#5fd068;--st:#f0c040;--mp:#6a8cff;--warn:#ff9a6a;--px:"Anniabreen Digits","Pixelify Sans",ui-monospace,monospace}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.4 "Alegreya Sans",system-ui,sans-serif;font-variant-numeric:lining-nums;overflow:hidden;position:fixed;inset:0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+/* Safari only (docs/qa/IPHONE_SAFARI.md); no other engine knows -webkit-nbsp-mode, so nothing here reaches Chrome.
+   --vh: an iPhone's vh is the screen without Safari's own bars, taller than what you see, so windows ran under them; dvh is what you see.
+   Pinching and double tapping zoomed the page (Safari ignores user-scalable=no), a text field under 16 px zoomed it as well, and a drop-down
+   box drew its own dark face under our dark ink. */
+:root{--vh:1vh}
+@supports (-webkit-nbsp-mode:space){
+html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}
+#cc select,#panel select,#gmw select{-webkit-appearance:none;appearance:none;padding-right:28px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%239a7a48' stroke-width='2'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 10px center!important}
+}
+@supports (-webkit-nbsp-mode:space) and (height:1dvh){:root{--vh:1dvh}}
+@supports (-webkit-nbsp-mode:space){@media (pointer:coarse){#chatin,#panel input:not([type=range]):not([type=checkbox]),#panel textarea,#panel select,#eqwin input,#gmw input,#gmw select,#gml input,#qbcat input,#menuScr input:not([type=range]):not([type=checkbox]),.pdwin input,.sfwin input:not([type=range]):not([type=checkbox]){font-size:16px!important}}}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
@@ -66,7 +77,7 @@ body.warmode #me{border-color:#b8452e}
 .x{min-width:40px;min-height:40px;border:0;background:none;font-size:22px;color:var(--dim)}
 #ghost{text-align:center}
 #ghost b{font:700 16px var(--px);color:#cfe0ff}#ghost p{margin:4px 0 8px;font-size:14px;color:var(--dim)}
-#panel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(540px,94vw);max-height:min(88vh,calc(100vh - 20px));display:flex;flex-direction:column;z-index:10}
+#panel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(540px,94vw);max-height:min(calc(88*var(--vh)),calc(calc(100*var(--vh)) - 20px));display:flex;flex-direction:column;z-index:10}
 #panel[hidden],#tgt[hidden],#ghost[hidden],#rot[hidden],#cc[hidden]{display:none}
 #unsaved{position:fixed;left:50%;bottom:calc(8px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:25;display:flex;align-items:center;gap:8px;padding:6px 10px;background:rgba(60,12,10,.92);border:1px solid #ff6a5a;border-radius:6px;color:#ffd8d0;font-size:13px;max-width:96vw}#unsaved[hidden]{display:none}#unsaved .btn{min-height:44px;min-width:44px}
 .ph{display:flex;align-items:center;justify-content:space-between;padding:4px 4px 4px 14px;border-bottom:1px solid var(--edge)}.ph b{font:700 17px var(--px);color:#f2dfa8}
@@ -292,7 +303,7 @@ body.online:not(.online-items) .slot, body.online:not(.online-items) #b-page, bo
 #tgtcast{bottom:calc(112px + env(safe-area-inset-bottom,0px))}
 @media (max-width:620px) and (orientation:portrait){#tgtcast{bottom:calc(140px + env(safe-area-inset-bottom,0px) + var(--pb,0px) + var(--abh,99px))}}   /* upright, the strip lay over the action bar's slots */
 body.online #tgt,body.online #ghost{top:calc(env(safe-area-inset-top) + 56px)}   /* below the online bar */
-body.online #panel{top:calc(50% + 26px);max-height:min(88vh,calc(100vh - 76px))}   /* panels (backpack, loot) clear the online bar */
+body.online #panel{top:calc(50% + 26px);max-height:min(calc(88*var(--vh)),calc(calc(100*var(--vh)) - 76px))}   /* panels (backpack, loot) clear the online bar */
 #owbar .owghost{padding:1px 6px;border-radius:4px;background:#3a4a5a;color:#dfefff;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
 #owbar .owalpha{padding:1px 6px;border-radius:4px;background:#4a2e12;color:#f0c94a;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
 #owend,#owline{--parch:#eadcbc;--parch2:#d6c296;--inkp:#2b1f14;--gothic:"Cinzel","Trajan Pro",Georgia,serif;position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(5,4,2,.6)}
@@ -392,7 +403,7 @@ body.portrait #ghost{left:8px;top:calc(env(safe-area-inset-top) + 112px);width:c
 @media(max-height:420px){#me{width:180px}#tgt,#ghost{left:calc(env(safe-area-inset-left) + 196px)}}
 
 /* v0.25 equipment: paper doll window, item tooltips, context menu, drag and drop, backpack tools */
-#eqwin{position:fixed;z-index:12;background:linear-gradient(#162139,#0a1122);width:min(318px,calc(100vw - 16px));max-height:calc(100vh - 12px);display:flex;flex-direction:column}
+#eqwin{position:fixed;z-index:12;background:linear-gradient(#162139,#0a1122);width:min(318px,calc(100vw - 16px));max-height:calc(calc(100*var(--vh)) - 12px);display:flex;flex-direction:column}
 #eqwin[hidden],#itip[hidden],#ctxm[hidden]{display:none}
 .eqh{display:flex;align-items:center;gap:8px;padding:2px 2px 2px 10px;border-bottom:1px solid var(--edge);cursor:move;touch-action:none}
 .eqh b{font:700 15px var(--px);color:#f2dfa8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.eqh .note{flex:1;font:11px var(--px);text-align:right;white-space:nowrap}
@@ -493,7 +504,7 @@ ol.steps{margin:4px 0 6px;padding-left:22px}ol.steps li{margin:3px 0}ol.steps li
 .baghead span{font:bold 16px Georgia;color:#f3d89f}
 
 /* v0.29 item tooltip and popup: compact, WoW-style, in the field-kit colours; fixed overlays, so the backpack never moves */
-#ipop{position:fixed;z-index:42;width:262px;max-width:calc(100vw - 12px);max-height:calc(100vh - 12px);overflow:auto;padding:8px 10px 9px;background:linear-gradient(#162139,#0a1122);font-size:13px;overscroll-behavior:contain}
+#ipop{position:fixed;z-index:42;width:262px;max-width:calc(100vw - 12px);max-height:calc(calc(100*var(--vh)) - 12px);overflow:auto;padding:8px 10px 9px;background:linear-gradient(#162139,#0a1122);font-size:13px;overscroll-behavior:contain}
 #ipop[hidden]{display:none}
 #ipop .ipx{position:absolute;right:0;top:0;width:44px;height:44px;min-width:44px;min-height:44px;font-size:24px;line-height:1;color:#e8d8b0}
 #ipop .baghead{padding-right:34px}
@@ -561,7 +572,7 @@ body.hh #gph{zoom:1.25}
 /* Handheld interface size (Steam Deck, 7-inch 1280 × 800): the HUD grows with the windows; controller highlight (src/gamepad.js) */
 body.hh #me,body.hh #obj,body.hh #log,body.hh #act,body.hh #topr,body.hh #tgt,body.hh #chips,body.hh #owbar{zoom:1.25}
 .gpf{outline:3px solid #ffd060!important;outline-offset:2px;box-shadow:0 0 12px rgba(255,208,96,.6)!important}
-#panel{left:8px;top:8px;width:min(480px,calc((100vw - 16px) / var(--uis)));max-height:calc((100vh - 16px) / var(--uis))}
+#panel{left:8px;top:8px;width:min(480px,calc((100vw - 16px) / var(--uis)));max-height:calc((calc(100*var(--vh)) - 16px) / var(--uis))}
 #panel:focus,#eqwin:focus,#menuScr:focus{outline:none}
 #panel[data-kind=bag]{width:min(352px,calc((100vw - 12px) / var(--uis)))}
 #panel[data-kind=skills],#panel[data-kind=log]{width:min(440px,calc((100vw - 16px) / var(--uis)))}
@@ -668,7 +679,7 @@ body.hh #me,body.hh #obj,body.hh #log,body.hh #act,body.hh #topr,body.hh #tgt,bo
 #panel .bagcell[aria-pressed=true],#panel .bagcell:focus-visible{outline:2px solid var(--wsel);outline-offset:-2px}
 #panel .bagv .baggroup{height:20px;margin:6px 0 0;font:600 12px/18px var(--wserif);letter-spacing:.06em;color:#d9bd86;border-bottom-color:#5e4a2c}
 /* Classic: a leather bag (CSS stand-in art), items where they were put, the last touched on top */
-#panel .bagarea{position:relative;margin-top:2px;height:clamp(150px,calc(100vh / var(--uis) - 182px),268px);overflow:hidden;touch-action:none;border-radius:20px 20px 40px 40px / 16px 16px 46px 46px;
+#panel .bagarea{position:relative;margin-top:2px;height:clamp(150px,calc(calc(100*var(--vh)) / var(--uis) - 182px),268px);overflow:hidden;touch-action:none;border-radius:20px 20px 40px 40px / 16px 16px 46px 46px;
   background:radial-gradient(ellipse 58% 15% at 50% 5%,rgba(10,5,2,.75),transparent 72%),repeating-radial-gradient(circle at 30% 40%,rgba(255,255,255,.018) 0 1px,transparent 1px 4px),radial-gradient(ellipse at 50% 46%,#6c4b2c,#523720 58%,#3a2616);
   box-shadow:inset 0 0 0 2px #2a1a0e,inset 0 0 0 4px rgba(214,170,100,.22),inset 0 -12px 26px rgba(0,0,0,.45),inset 0 10px 18px rgba(0,0,0,.5);outline:1px dashed rgba(232,192,122,.34);outline-offset:-9px}
 #panel .bagitem{position:absolute;width:44px;height:44px;padding:2px;margin:0;background:none;border:0;border-radius:7px;cursor:grab;touch-action:none;filter:drop-shadow(0 2px 2px rgba(0,0,0,.65))}
@@ -808,7 +819,7 @@ body.hh #me,body.hh #obj,body.hh #log,body.hh #act,body.hh #topr,body.hh #tgt,bo
 #eqwin .pdpaint{display:block;width:100%;height:auto;max-height:100%;object-fit:contain;pointer-events:none;user-select:none;filter:drop-shadow(0 3px 4px rgba(0,0,0,.55))}
 #eqwin .pdmini{position:absolute;right:3px;bottom:3px;width:40px;height:60px;border:1px solid rgba(60,40,20,.6);border-radius:3px;background:rgba(30,20,10,.28);image-rendering:pixelated;pointer-events:none}
 .pdwin[hidden]{display:none!important}
-.pdwin{position:fixed;z-index:13;right:max(8px,env(safe-area-inset-right));top:72px;width:min(270px,calc(100vw - 16px));max-height:calc(100vh - 84px);display:flex;flex-direction:column;overflow:auto;background:linear-gradient(#2c2016,#1a120b);border:1px solid #6f5631;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.6);color:#e8d8b4}
+.pdwin{position:fixed;z-index:13;right:max(8px,env(safe-area-inset-right));top:72px;width:min(270px,calc(100vw - 16px));max-height:calc(calc(100*var(--vh)) - 84px);display:flex;flex-direction:column;overflow:auto;background:linear-gradient(#2c2016,#1a120b);border:1px solid #6f5631;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.6);color:#e8d8b4}
 .pdwin .pdh{cursor:move;touch-action:none;display:flex;align-items:center;gap:4px;min-height:40px;padding:0 0 0 12px;background:linear-gradient(#3e2d1f,#2a1d13);border-bottom:1px solid #6f5631;border-radius:6px 6px 0 0}
 .pdwin .pdh b{font:600 15px/1.15 var(--wserif);color:#ecd6a0;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pdwin .x{width:40px;height:40px;font-size:23px;color:#dcc79c;background:none;border:0;cursor:pointer}

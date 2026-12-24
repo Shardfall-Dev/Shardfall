@@ -34,7 +34,7 @@ const FRONT_SITES = [
      spawner and trail is laid out exactly as before. */
   { id: 'brigands', k: 'camp', n: "Brigand's Rest", at: [1662, 575], camp: 'bandit', raids: true, spawn: [['bandit', 4, 2]] }];
 
-function genFrontier(carve, disc) {
+function* genFrontier(carve, disc) {   // in steps (genWorldSteps, src/game.js)
   /* a road bandit: the brine smuggler's rules and look in road leathers (provisional; phase 3 gives bandits their own profile) */
   if (!MON.bandit) { MON.bandit = Object.assign({}, MON.smuggler, { n: 'road bandit', scout: '#5a3a26', hideChance: .3 }); SPECIES_CLASS.bandit = 'criminal'; }
   /* a footpad (2026-12-13, src/wilds.js wildsBand): the bandit's weaker cousin in Abeerdoom's outer fields, the fight between the
@@ -47,17 +47,18 @@ function genFrontier(carve, disc) {
   const X0 = 680, X1 = 2320, Y0 = 1100, Y1 = H - 6, ell = (o, x, y) => Math.hypot((x - o.cx) / o.rx, (y - o.cy) / o.ry);
   const inReach = (x, y) => { const j = nA(x, y) - .5, k = nF2(x, y) - .5; return annInPoly(x + j * 46 + k * 8, y - j * 40 + k * 8, REACH); };
   // 1. land, beaches
-  for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) if (inReach(x, y)) tSet(x, y, T.G);
-  for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) { if (tAt(x, y) !== T.G) continue; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) if (tAt(x + dx, y + dy) === T.WA) { tSet(x, y, T.SA); break; } }
+  for (let y = Y0; y < Y1; y++) { if (y % 24 === 23) yield; for (let x = X0; x < X1; x++) if (inReach(x, y)) tSet(x, y, T.G); }
+  for (let y = Y0; y < Y1; y++) { if (y % 96 === 95) yield; for (let x = X0; x < X1; x++) { if (tAt(x, y) !== T.G) continue; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) if (tAt(x + dx, y + dy) === T.WA) { tSet(x, y, T.SA); break; } } }
   // 2. regions: Greyspine's cliffs and ore, Mirefen's pools and reeds, the barrow field's graves; woods elsewhere
-  const A = REACH_AREAS;
-  for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) {
+  const A = REACH_AREAS; yield;
+  for (let y = Y0; y < Y1; y++) { if (y % 96 === 95) yield; for (let x = X0; x < X1; x++) {
     if (tAt(x, y) !== T.G) continue; const f = nF(x, y) * .7 + nF2(x, y) * .3;
     const gs = ell(A.greyspine, x, y); if (gs < 1) { const k = nR(x, y); if (k > .58 && gs < .92) tSet(x, y, T.CL); else if (hash(x, y) % 9 === 0) tSet(x, y, T.RK); else if (k > .5 && hash(x + 3, y) % 3 === 0) tSet(x, y, T.DI); continue; }
     const mf = ell(A.mirefen, x, y); if (mf < 1) { if (f > .6 && mf < .9) tSet(x, y, T.SH); else if (r() < .05) tSet(x, y, T.MR); else if (f > .52 && r() < .12) tSet(x, y, T.TR); continue; }
     if (Math.hypot(x - A.barrows.cx, y - A.barrows.cy) < A.barrows.r) { if (hash(x, y) % 11 === 0 && (x + y) % 3) tSet(x, y, T.GV); else if (hash(x + 7, y) % 5 === 0) tSet(x, y, T.DI); continue; }
     if (f > .5 && r() < .5) tSet(x, y, T.TR); else if (r() < .004) tSet(x, y, T.MR);
-  }
+  } }
+  yield;
   // 3. the Long Causeway from the forest fork, Southwatch crossroads and the Reach roads
   const fork = annWarp(AL.fork[0] + 1, AL.fork[1] + 1), sw = [A.southwatch.cx, A.southwatch.cy];
   let coast = Math.round(fork[1]); while (coast < Y0 && tAt(Math.round(fork[0]), coast) !== T.WA) coast++;
@@ -75,7 +76,8 @@ function genFrontier(carve, disc) {
   flm('sign', sw[0] + 2.5, sw[1] + 4.5, { col: .12 }); ANN.signs.push({ x: sw[0] + 2.5, y: sw[1] + 4.5, lines: ['↑ The Long Causeway', '← Mirefen', '→ Greyspine · Kragmaw', '↓ Ashen Barrows'] });
   ANN.labels.push({ n: 'Southern Reach', x: 1500, y: 1170, minor: true }, { n: 'Mirefen', x: 900, y: 1390, minor: true }, { n: 'Greyspine', x: 1900, y: 1150, minor: true }, { n: 'The Long Causeway', x: fork[0] + 30, y: (coast + sw[1]) / 2, minor: true });
   // 5. camps and dungeon mouths
-  for (const s of FRONT_SITES) placeSite(s, carve, disc);
+  for (const s of FRONT_SITES) { yield; placeSite(s, carve, disc); }
+  yield;
   ANN_BOUNDS[0] = AO + 60; ANN_BOUNDS[1] = 30; ANN_BOUNDS[2] = Math.min(W - 10, 2600); ANN_BOUNDS[3] = H - 10;
   // 6. thin the new woods: one tree in a 3×3 cell
   const cell = new Set(); for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) { if (tAt(x, y) !== T.TR) continue; const k = Math.floor(x / 3) + ',' + Math.floor(y / 3); if (x % 3 === 2 || y % 3 === 2 || cell.has(k)) tSet(x, y, T.G); else cell.add(k); }

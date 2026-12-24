@@ -4,6 +4,41 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## v0.333 — No more long freezes when you enter the world
+
+- The world is now built in small slices while you look at your characters, make a new one or wait at the title with a saved one, and the snow and the ground are drawn piece by piece behind the loading cover (`worldAhead`, `GCACHE` in `src/game.js`, `hwMaskSteps` in `src/hearthwake.js`). The world itself is the same, tile for tile.
+- Route searches, the travelling bards' roads and the first look at a person's clothes have a time limit per drawn frame.
+- Processor slowed 4 times, on an emulated phone: online, the longest pause in the character list went from over 2 to about 0.3 seconds and after Play in a busy inn from about 1.4 to 0.6; offline, starting went from a 12 second freeze to at most 1 second. Not measured on a real phone.
+- Numbers and method: `docs/qa/ENTRY_PAUSES.md`.
+
+## v0.333 — Open fixes from the merge audit
+
+- **Online, armour and weapons you are no longer strong enough for go to your backpack** (FMR-007, SF-QA-030), as they do offline: when a strength spell runs out, a hex lands, Strength is given up at the stat cap, or you come back into the world. You are told which piece. Nothing is dropped on the ground, and a ghost is left alone.
+- **Chat cuts a very long word between whole characters**, so an emoji or an accented letter at the end of a line is no longer broken in two (SF-QA-006).
+- **The message log shows a line that repeats at once a single time with a count** ("×3"), on the screen and in the Log window (QAF-070).
+- `/api/health` and `/api/config` name the build and the git commit the realm runs (FMR-010); `tools/audit/release_check.py` compares it with `main`.
+- CI (FMR-008, FMR-009): the ship, housing and craft-recipe rules, the trade-goods and inn-seat checks and the two-browser road test now run on every pull request; a new `gates` job runs the crafting, shop, trade-route and weapon balance gates; `.github/workflows/economy.yml` plays the 30-day economy once a week.
+- Docs: trackers, QA registers and the marketing truth table say what is really in `main`; 25 QA reports and five design documents that existed only on branches are in `docs/qa/archive/` and `docs/design/archive/`.
+- Tests: `tests/server/unit/boons.test.ts`, `tests/server/unit/chat.test.ts`, `tests/server/auth.test.ts`, `tests/craft-recipes.test.js`.
+
+## v0.333 — Outlaws and adventurers get back to their bodies
+
+- An outlaw or adventurer going back for its own body walked the last few metres straight at it, and stood there until the body decayed if a rock, a tent or a fence lay between (the 24-hour test found Mott the cutpurse at the rock in his own camp). It now finds the way round.
+- A body nobody can reach is given up after five minutes of trying in all. The old limit of 150 seconds never ran out, because the stuck watchdog started it again every minute.
+- Offline game only; the realm server counts this time its own way and is unchanged.
+- Test: `tests/world-smoke/bodyreclaim.py`.
+
+## v0.333 — The game in iPhone Safari
+
+Played in Safari's own engine for the first time (WebKit on Linux, iPhone size; no real iPhone yet). What it found, fixed for Safari and
+with nothing changed in how Chrome looks or plays, except that sideways on a phone with a notch the Skills window is wider:
+- tapping the minimap or your own frame did nothing; it opens the map and your window now
+- drawing in town went from about 17 to 27 frames a second there, because the HUD is only written when something on it changed
+- pages no longer zoom on a pinch, a double tap or a small text field, and windows fit above Safari's bars
+- iPhones older than iOS 16.4 refused the whole script; sound that comes back stuck after a lock or a call starts again at a tap
+
+What was played, what was only reasoned, and what still needs a real iPhone: docs/qa/IPHONE_SAFARI.md. Check: `tests/webkit-smoke/run.py`.
+
 ## v0.332 — Sign-up: the person who opens the e-mail chooses the password
 
 - An address that was signed up more than once before it was confirmed now ends on **Choose a new password**: the e-mail is opened, the password is chosen there, and only that one works. Signing up once, or again with the same password, is as it was.

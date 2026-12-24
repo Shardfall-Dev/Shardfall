@@ -4,6 +4,8 @@ Owner brief: Asmax, 2026-12-17 09:53 UTC. Audit input: branch `audit/launch-2026
 (`docs/qa/2026-12-17-launch/README.md`, `probe.cjs`). Main at sign-off: `c023b1e` (v0.315 + #630).
 Gates and thresholds: `docs/launch/RELEASE_GATES.md` (PR #597). This report feeds those gates and does not replace them.
 
+> **Since then (2026-12-24):** #590, #595 and #596, named below as unmerged, landed together in v0.316. The rest of this report stands as signed off on its day.
+
 ## Verdict
 
 **NO-GO for public launch. Capacity is now good enough for a closed beta, pending the 24 h soak.**

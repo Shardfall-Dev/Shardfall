@@ -234,14 +234,15 @@
 
   /* hash(world) — FNV-1a 32 over the tiles, the soft/blocking tables, the rectangles, the stairs and the door places (not whether
      they are open): the client and server compare it */
-  C.hash = function (w) {
+  C.hash = function (w) { const s = C.hashSteps(w); let r; do r = s.next(); while (!r.done); return r.value; };
+  C.hashSteps = function* (w) {   // the same, with rests: the game's page works it out while the player is still at the character list
     let h = 0x811c9dc5 >>> 0;
     const mix = b => { h ^= b; h = Math.imul(h, 0x01000193) >>> 0; };
     mix(w.W & 255); mix(w.W >>> 8); mix(w.H & 255); mix(w.H >>> 8);
-    for (let i = 0; i < w.tiles.length; i++) mix(w.tiles[i]);
+    for (let i = 0; i < w.tiles.length;) { for (const n = Math.min(w.tiles.length, i + 524288); i < n; i++) { h ^= w.tiles[i]; h = Math.imul(h, 0x01000193) >>> 0; } yield; }
     for (let i = 0; i < 64; i++) { mix(w.blk[i]); mix(Math.round(w.soft[i] * 1000) & 255); }
     const f = new Float64Array(1), b = new Uint8Array(f.buffer);
-    for (const r of w.rects) for (let j = 0; j < 4; j++) { f[0] = r[j]; for (let k = 0; k < 8; k++) mix(b[k]); }
+    let c = 0; for (const r of w.rects) { if (++c % 8192 === 0) yield; for (let j = 0; j < 4; j++) { f[0] = r[j]; for (let k = 0; k < 8; k++) mix(b[k]); } }
     for (const r of w.stairs || []) for (let j = 0; j < 5; j++) { f[0] = r[j]; for (let k = 0; k < 8; k++) mix(b[k]); }
     for (const r of w.doors || []) for (let j = 0; j < 7; j++) { f[0] = r[j]; for (let k = 0; k < 8; k++) mix(b[k]); }
     if (w.sight && w.sight.length) { mix(83); for (const i of w.sight) { mix(i & 255); mix((i >>> 8) & 255); mix((i >>> 16) & 255); } }   // O-01: which colliders are sight walls (a world without any hashes as before)
