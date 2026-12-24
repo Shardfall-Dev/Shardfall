@@ -18,6 +18,16 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 - Processor slowed 4 times, on an emulated phone: online, the longest pause in the character list went from over 2 to about 0.3 seconds and after Play in a busy inn from about 1.4 to 0.6; offline, starting went from a 12 second freeze to at most 1 second. Not measured on a real phone.
 - Numbers and method: `docs/qa/ENTRY_PAUSES.md`.
 
+## vNEXT — The banner war and houses, played online by several browsers
+
+Issue #734: neither had been played by real browsers against a real server. Both have now, with the server killed in the middle.
+
+- **Banner war: whoever stole a town's standard was never told that they carry it**, so **Set down the standard** did not appear and it could not be planted, unless they happened to open the banner stone on the way. The bearer now hears of every change: stolen, taken up, set down, dropped, returned.
+- War-weary skills are no longer explained with "it is set to Lower" (only a skill you set to Lower says so); a slain guard is slain by a name, not a number; it is the sheriff who hires the next one; clocks no longer read "71 h 60 min".
+- **A number box that has the cursor** when its window is drawn again (the other side of a trade changes its offer) keeps its number chosen: 300 typed over the 0 was becoming 3000 gold.
+- **Houses:** a button pressed within a quarter of a second of the last one waits its turn instead of being lost ("A moment…"); a double tap still counts once. The old owner's open sign follows when the house is given away, and an open sign always follows a paid week.
+- Tests: `tests/e2e/house_flow.py` (four browsers) and `tests/e2e/war_flow.py` (two a side and one outside the war), run by the Server workflow. They share `tests/e2e/realm.py` and `tests/e2e/realm_server.ts`.
+
 ## v0.332 — Sign-up: the person who opens the e-mail chooses the password
 
 - An address that was signed up more than once before it was confirmed now ends on **Choose a new password**: the e-mail is opened, the password is chosen there, and only that one works. Signing up once, or again with the same password, is as it was.

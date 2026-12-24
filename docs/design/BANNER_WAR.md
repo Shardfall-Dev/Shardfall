@@ -276,7 +276,7 @@ One row per PR, in order. Sizes: S about a session, M a few, L a week of session
 | BW-07 ✅ | Offices: commander election, sheriff hires side guards, steward tax, treasury in the economy journal | L | Opus medium | BW-06 |
 | BW-08 ✅ (traps: BW-08b ✅) | Quartermaster: sworn gear (recolour masks, kept at death 21 days, wear caps), traps | M | Opus medium + Sonnet UI | BW-05 |
 | BW-09 | War horses | S | Sonnet | mounts (riding renders on the owner's PC) |
-| BW-10 ✅ (registry soak) | Security review, QA soak (two-side bot war), wiki pages, `docs/server/MP_BACKLOG.md` rows | M | security + QA agents, Sonnet docs | BW-01..08 |
+| BW-10 ✅ (registry soak; `tests/e2e/war_flow.py` plays both sides in real browsers, #734) | Security review, QA soak (two-side bot war), wiki pages, `docs/server/MP_BACKLOG.md` rows | M | security + QA agents, Sonnet docs | BW-01..08 |
 
 Built in step 2 (vNEXT, `src/banner.js`): **Oathwatch** at (1144, 604), between Brackenwold and Mynoc, 642 m from Abeerdoom's nearest
 gate, and **Scarlet Spire** at (1584, 990), by the southern shore south-west of Vespar, 953 m out. Both 27 × 27 m behind castle-stone

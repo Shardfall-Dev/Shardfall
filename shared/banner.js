@@ -357,7 +357,7 @@
     tax: (t, p) => `The tax in ${t} is now ${p > 0 ? '+' : ''}${p} %.`,
     hired: (t, n) => `${n} guard${n === 1 ? '' : 's'} of your side now keep the standard of ${t}.`,
     unpaid: (t, n) => `The treasury could not pay the guards of ${t}: ${n} went home.`,
-    guardSlain: (t, n) => `A guard of your side fell at the standard of ${t}. ${n ? n + ' still keep' + (n === 1 ? 's' : '') + ' it' : 'None keep it now'}: the steward may hire another.`,
+    guardSlain: (t, n) => `A guard of your side fell at the standard of ${t}. ${n ? n + ' still keep' + (n === 1 ? 's' : '') + ' it' : 'None keep it now'}: the sheriff may hire another.`,
     /* BW-08 */
     swornGear: (n, s, c) => `The ${n} is sworn to the ${B.SIDE[s].name} for 21 days (${c} war marks).`,
     restored: s => `The healer of the ${B.SIDE[s].name} restores you.`,
