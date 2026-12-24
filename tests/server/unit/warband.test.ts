@@ -78,7 +78,7 @@ for (const [n, lo, hi] of [[2, 10, 30], [50, 100, 160]] as const) test(`${n} peo
   const { w, out } = world(), W = w.warbandOf('realm'), P = w.populations.get('realm')!, B = W.muster('kragmaw-vespar'), [x, y] = B.path.pts[0];
   const who = Array.from({ length: n }, (_, i) => join(w, x + 16 * Math.cos(i), y + 16 * Math.sin(i), 'F' + i)), idler = join(w, x + 20, y, 'Idler'), alt = join(w, x + 18, y + 3, 'Second', 'acc-F0');
   seconds(w, 2); assert.ok(B.here && B.list.length >= 4); assert.ok(B.list.every(m => m.c.passing && P.creatures.has(m.c))); assert.ok(!JSON.stringify(P.pack()).includes(B.list[0].c.id), 'never saved');
-  const gold0 = who.map(bankGold), r = fight(w, who.concat([alt]), 1200, 12);
+  const gold0 = who.map(bankGold), r = fight(w, who.concat([alt]), 1200, n === 2 ? 12 : 5);
   assert.equal(W.stats.won, 1, 'broken'); assert.ok(W.stats.fallen >= lo && W.stats.fallen <= hi, `${W.stats.fallen} raiders fell`); assert.ok(r.most <= WB.CFG.alive[2] && r.most >= (n === 2 ? 5 : 30), `${r.most} on the field at once`);
   seconds(w, 4); const got = who.map((a, i) => bankGold(a) - gold0[i]);
   for (let i = 0; i < n; i++) { const pair = i ? got[i] : got[0] + bankGold(alt); assert.ok(pair >= 160 && pair <= 240, `F${i} got ${pair}`); }   // F0 and its second character: one share between them
@@ -117,4 +117,21 @@ test('a restart: the band, the shares owed and the timetable come back; a share 
   const three = world().w, U = three.warbandOf('realm'); U.restore(row, 60); const b = join(three, 92, 300, 'Ann'); seconds(three, 2); assert.equal(bankGold(b), paid, 'the same roll');
   const four = world().w.warbandOf('realm'); four.restore(row, 7200); assert.equal(four.cur, null, 'down for long: it has gone home'); assert.equal(four.owed.length, 0, 'and a share out of time is gone');
   assert.throws(() => four.restore({ v: 2 } as any, 0)); assert.throws(() => four.restore(Object.assign({}, row, { cur: { path: 'kragmaw-vespar' } }), 0));
+});
+
+test('its strength follows those who fight it: new characters meet an easier band, grandmasters the full one, and the kinds in the wild are untouched', () => {
+  const m = (s: number, t: number, hp: number) => WB.levelFor(WB.might(k => k === 'swordsmanship' ? s : k === 'tactics' ? t : 0, hp));
+  assert.ok(m(66, 45, 79) <= .3, 'a first evening'); assert.equal(m(100, 100, 100), 1); assert.ok(m(75, 75, 93) > .5 && m(75, 75, 93) < 1);
+  const b = WB.BANDS.orcs; for (const f of [2, 10, 50]) { assert.equal(WB.ranksFor(b, f, 1), WB.ranksFor(b, f)); assert.equal(WB.chiefHp(f, 1), WB.chiefHp(f)); assert.ok(WB.chiefHp(f, .2) < WB.chiefHp(f) * .5 && WB.guardFor(b, f, .2) < WB.guardFor(b, f)); }
+  const { w } = world(), W = w.warbandOf('realm'), B = W.muster('kragmaw-vespar'), [x, y] = B.path.pts[0], a = join(w, x + 20, y, 'NEW'), was = JSON.stringify(DATA.species.orc);
+  seconds(w, 3); assert.ok(B.lvl <= .3 && B.list.length > 0, 'level ' + B.lvl); for (const { c } of B.list) { assert.ok(c.d.dmg![1] < DATA.species[c.type].dmg![1] && c.max < DATA.species[c.type].hp); assert.ok(c.hp <= c.max); }
+  assert.equal(JSON.stringify(DATA.species.orc), was); const ch = a.ch as any; for (const k of ['swordsmanship', 'tactics']) ch.skills[k] = { v: 1000, lock: 'raise' }; ch.str = 100;
+  seconds(w, 2); assert.equal(B.lvl, 1); for (const { c } of B.list) { assert.equal(c.max, DATA.species[c.type].hp); assert.deepEqual(c.d.dmg, DATA.species[c.type].dmg); }
+});
+
+test('a band nobody can beat goes home by itself, also while it is being fought all the time', () => {
+  const { w } = world(), W = w.warbandOf('realm'), B = W.muster('kragmaw-vespar'), t0 = w.now, last = WB.CFG.muster + WB.pathLen(B.path) + WB.CFG.stand + WB.CFG.over;
+  const P = w.populations.get('realm')!, [x, y] = B.path.pts[0], a = join(w, x + 20, y, 'ONE'), b = join(w, x + 20, y + 1, 'TWO');
+  while (W.cur && w.now - t0 < last + 60) seconds(w, 5, () => { const c = B.list[0]?.c; if (c && !c.dead) { P.hurt(c, 1, a as any); c.hp = c.max; } a.hp = b.hp = 70; });
+  assert.equal(W.cur, null); assert.equal(W.stats.left, 1); assert.equal(W.stats.won, 0); assert.ok(w.now - t0 <= last + 10, 'after ' + (w.now - t0)); assert.equal(W.owed.length, 0); assert.ok(!B.list.length && [...P.creatures].every(c => c.raid !== B));
 });

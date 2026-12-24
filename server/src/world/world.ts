@@ -4468,7 +4468,9 @@ export class World {
     return {
       now: () => this.now, pop: () => this.populations.get(r) || null,
       chars: () => { const out: { id: string; x: number; y: number; ghost: boolean }[] = []; for (const a of this.actors.values()) if (a.realmId === r) out.push({ id: a.characterId, x: a.s.x, y: a.s.y, ghost: !!a.ghost }); return out; },
+      might: id => { const a = this.actors.get(id), SF = this.SF; return a && a.ch && SF ? WB.might((k: string) => SF.SK.value(a.ch, k), SF.maxHp(a.ch)) : null; },
       stand: (x, y) => { const p = this.populations.get(r); return !!p && p.stand(x, y) && !(this.res && inPocket(this.res.pockets || [], Math.floor(x), Math.floor(y))); },
+      species: type => this.creatureOpts!.data.species[type],
       chiefName: type => this.creatureOpts!.data.species[type].n,
       tellAll: payload => { for (const v of this.actors.values()) if (v.viewing && v.realmId === r) this.sink(v, 'combat', payload); },
       tellNear: (x, y, rad, payload) => { const r2 = rad * rad; for (const v of this.actors.values()) if (v.viewing && v.realmId === r && (v.s.x - x) ** 2 + (v.s.y - y) ** 2 <= r2) this.sink(v, 'combat', payload); },

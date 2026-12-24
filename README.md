@@ -8,7 +8,7 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 
 ## vNEXT — A warband marches on the towns (off until switched on)
 
-Online only, behind the server switch `WARBAND` (off). Every two hours or so a band of raiders musters in the wilds, is cried in every town and marked on every map, marches on a town and camps before it. Whoever turns up can break it; its numbers follow how many fight. When the ranks are broken the chief comes out, and when the chief falls everyone who fought finds a share of the hoard in the bank. The timetable and the shares survive a restart. Three bands, five roads, none within 350 m of Abeerdoom. Design, limits and measurements: `docs/design/WARBAND.md`.
+Online only, behind the server switch `WARBAND` (off). Every two hours or so a band of raiders musters in the wilds, is cried in every town and marked on every map, marches on a town and camps before it. Whoever turns up can break it; its numbers follow how many fight and its strength follows how strong they are, so a handful of new characters can win too. When the ranks are broken the chief comes out, and when the chief falls everyone who fought finds a share of the hoard in the bank. The timetable and the shares survive a restart. Three bands, five roads, none within 350 m of Abeerdoom. Design, limits and measurements: `docs/design/WARBAND.md`.
 
 ## vNEXT — Crowds of big creatures no longer slow a phone
 

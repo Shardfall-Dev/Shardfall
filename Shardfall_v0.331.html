@@ -11337,6 +11337,8 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
     alive: [4, 1.1, 44],     // raiders on the field: base, for each fighter, at most
     ranks: [6, 4, 150],      // raiders to break before the chief comes out: base, for each fighter, at most
     chief: [500, 350, 18000],   // the chief's health: for one, for each more, at most
+    weak: .55, strong: .9,    // mean might of the fighters (WB.might) at which the band is at its easiest, and at its full strength
+    ease: { hp: .45, dmg: .4, atk: 20, def: 20, chief: .35, ranks: .7, guard: .3 },   // at its easiest: this share of the health, harm and chief's health; this much less skill
     share: 80,               // what a character must have done (harm dealt, blows taken, wounds closed) for a share of the hoard
     taken: .5,               // a blow taken counts half
     owedFor: 7 * 86400,      // seconds a share waits for its owner to come back
@@ -11385,8 +11387,23 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   /* ---------- how strong it is for f fighters ---------- */
   const scaled = (r, f, tough) => Math.max(3, Math.round(clamp(r[0] + r[1] * Math.max(1, f), 0, r[2]) * tough));
   WB.aliveFor = (band, f) => scaled(WB.CFG.alive, f, band.tough);
-  WB.ranksFor = (band, f) => scaled(WB.CFG.ranks, f, band.tough);
-  WB.chiefHp = f => Math.min(WB.CFG.chief[2], WB.CFG.chief[0] + WB.CFG.chief[1] * (Math.max(1, f) - 1));
+  WB.ranksFor = (band, f, lvl = 1) => Math.max(3, Math.round(scaled(WB.CFG.ranks, f, band.tough) * (WB.CFG.ease.ranks + (1 - WB.CFG.ease.ranks) * lvl)));
+  /* those who stay round the chief once the ranks are broken */
+  WB.guardFor = (band, f, lvl = 1) => Math.ceil(WB.aliveFor(band, f) * .4 * (WB.CFG.ease.guard + (1 - WB.CFG.ease.guard) * lvl));
+  WB.chiefHp = (f, lvl = 1) => Math.round(Math.min(WB.CFG.chief[2], WB.CFG.chief[0] + WB.CFG.chief[1] * (Math.max(1, f) - 1)) * (WB.CFG.ease.chief + (1 - WB.CFG.ease.chief) * lvl));
+  WB.shareFor = lvl => WB.CFG.share * (WB.CFG.ease.hp + (1 - WB.CFG.ease.hp) * lvl);
+  /* how strong a character is, 0 to 1: its best fighting craft, what goes with it, and its health. A new character after its first hours
+     is about .55, a grandmaster 1. skill: name -> 0 to 100 */
+  WB.might = (skill, maxHp) => { const best = l => Math.max(...l.map(k => skill(k) || 0)); return clamp((best(WB.CRAFTS) * .5 + best(WB.AIDS) * .3) / 100 + clamp((maxHp - 50) / 50, 0, 1) * .2, 0, 1); };
+  WB.CRAFTS = ['swordsmanship', 'macefighting', 'fencing', 'archery', 'wrestling', 'magery', 'animaltaming', 'musicianship'];
+  WB.AIDS = ['tactics', 'evaluatingintelligence', 'animallore', 'provocation', 'enticement', 'peacemaking'];
+  /* the band's own strength, 0 to 1 in tenths, from the mean might of those who fight it: 1 is the creatures as they are in the wild */
+  WB.levelFor = might => Math.round(clamp((might - WB.CFG.weak) / (WB.CFG.strong - WB.CFG.weak), 0, 1) * 10) / 10;
+  /* a creature's numbers at that strength; the kind itself is not touched */
+  WB.eased = (d, lvl) => {
+    if (lvl >= 1) return d; const E = WB.CFG.ease, k = r => r + (1 - r) * lvl, less = n => Math.round(n * (1 - lvl)), o = Object.assign({}, d, { hp: Math.max(1, Math.round(d.hp * k(E.hp))), atk: (d.atk || 40) - less(E.atk), def: (d.def || 40) - less(E.def), dmg: d.dmg.map(v => Math.max(1, Math.round(v * k(E.dmg)))) });
+    if (d.armor) o.armor = Math.round(d.armor * k(E.hp)); return o;
+  };
   WB.pick = (band, u) => { let n = 0; for (const r of band.ranks) n += r[1]; let v = u * n; for (const [t, w] of band.ranks) { v -= w; if (v < 0) return t; } return band.ranks[0][0]; };
   /* where the i-th raider stands round the banner: a loose spiral, so a small band stands close and a large one wide */
   WB.post = i => { const [a, b] = WB.CFG.ring, r = a + (b - a) * Math.sqrt((i + .5) / WB.CFG.alive[2]), t = i * 2.39996; return [Math.cos(t) * r, Math.sin(t) * r]; };

@@ -22,8 +22,10 @@ export interface WarbandHost {
   now(): number;
   pop(): Population | null;
   chars(): WarbandChar[];
+  might(characterId: string): number | null;                 // how strong it is, 0 to 1 (WB.might); null: not here
   stand(x: number, y: number): boolean;
   chiefName(type: string): string;
+  species(type: string): Creature['d'];
   tellAll(payload: Record<string, unknown>): void;
   tellNear(x: number, y: number, r: number, payload: Record<string, unknown>): void;
   tellOne(characterId: string, payload: Record<string, unknown>): void;
@@ -35,7 +37,7 @@ type Phase = 'muster' | 'march' | 'stand';
 interface Fighter { acc: string; pts: number; at: number }
 interface Member { c: Creature; i: number }
 export interface Band { n: number; path: WB.Path; band: WB.Band; ph: Phase; at: number; until: number; hard: number; fallen: number; need: number; out: boolean; half: boolean; hp: number;
-  who: Map<string, Fighter>; hitAt: number; list: Member[]; chief: Creature | null; low: number; lone: number; here: boolean; toldAt: number; nearAt: number; tellNow: boolean }
+  who: Map<string, Fighter>; hitAt: number; list: Member[]; chief: Creature | null; low: number; lone: number; here: boolean; toldAt: number; nearAt: number; tellNow: boolean; lvl: number }
 export interface WarbandSave { v: 1; n: number; next: number; last: string; rng: number; owed: [string, string, string, number, number][];
   cur: { n: number; path: string; ph: Phase; at: number; left: number; hard: number; fallen: number; need: number; out: boolean; half: boolean; hp: number; who: [string, string, number][] } | null }
 
@@ -76,7 +78,7 @@ export class Warband {
     this.tell(B, WB.LINES.muster(band, WB.townName(path.town))); return B;
   }
   private blank(n: number, path: WB.Path, band: WB.Band, now: number): Band {
-    return { n, path, band, ph: 'muster', at: 0, until: now, hard: now, fallen: 0, need: WB.ranksFor(band, 1), out: false, half: false, hp: 1, who: new Map(), hitAt: -1e9, list: [], chief: null, low: 0, lone: 0, here: false, toldAt: now, nearAt: now, tellNow: false };
+    return { n, path, band, ph: 'muster', at: 0, until: now, hard: now, fallen: 0, need: WB.ranksFor(band, 1), out: false, half: false, hp: 1, who: new Map(), hitAt: -1e9, list: [], chief: null, low: 0, lone: 0, here: false, toldAt: now, nearAt: now, tellNow: false, lvl: 1 };
   }
   place(B: Band): WB.Spot { return WB.at(B.path, B.at); }
   private fighters(B: Band, now: number) { let n = 0; for (const f of B.who.values()) if (now - f.at <= WB.CFG.active) n++; return n; }
@@ -85,7 +87,7 @@ export class Warband {
     const pop = this.host.pop(); if (!pop) return;
     this.reap(B, pop, now); if (this.cur !== B) return;
     const town = WB.townName(B.path.town), f = this.fighters(B, now), engaged = now - B.hitAt < WB.CFG.fought;
-    if (!B.out) B.need = Math.max(B.need, WB.ranksFor(B.band, f));
+    if (!B.out) B.need = Math.max(B.need, WB.ranksFor(B.band, f, B.lvl));
     if (B.ph === 'muster' && now >= B.until) { B.ph = 'march'; this.tell(B, WB.LINES.march(B.band, town)); }
     else if (B.ph === 'march' && !engaged && !B.out) { B.at += WB.CFG.pace * dt; if (B.at >= WB.pathLen(B.path)) { B.at = WB.pathLen(B.path); B.ph = 'stand'; B.until = now + WB.CFG.stand; this.tell(B, WB.LINES.stand(B.band, town)); } }
     if (now >= B.hard || (B.ph === 'stand' && now >= B.until && (!engaged || now >= B.until + WB.CFG.over))) return this.end(B, 'left', WB.LINES.left(B.band, town));
@@ -93,7 +95,7 @@ export class Warband {
     const [x, y] = this.place(B); let near = false, close = false;
     for (const c of chars) { if (c.ghost) continue; const d = Math.hypot(c.x - x, c.y - y); if (d <= WB.CFG.near) { near = close = true; break; } if (d <= WB.CFG.fold) close = true; }
     if (!close) { if (B.here && ++B.lone >= WB.CFG.foldAfter) this.fold(B, pop); } else B.lone = 0;
-    if (near || (B.here && close)) this.muster2(B, pop, x, y, f, chars);
+    if (near || (B.here && close)) { this.weigh(B, chars, now, x, y); this.muster2(B, pop, x, y, f, chars); }
     if (B.tellNow || now - B.toldAt >= WB.CFG.farEvery) this.tell(B);
     else if (B.here && now - B.nearAt >= WB.CFG.nearEvery) { B.nearAt = now; this.host.tellNear(x, y, WB.CFG.tellR, this.view(B)); }
   }
@@ -109,19 +111,30 @@ export class Warband {
     if (!B.out && B.fallen >= B.need) { B.out = true; this.tell(B, WB.LINES.chief(B.band, this.host.chiefName(B.band.chief))); }
     else if (!B.half && !B.out && B.fallen * 2 >= B.need) { B.half = true; this.tell(B, WB.LINES.half(B.band)); }
   }
+  /* its strength follows those who fight it; before the first blow, those who have come */
+  private weigh(B: Band, chars: WarbandChar[], now: number, x: number, y: number) {
+    let n = 0, sum = 0; const add = (id: string) => { const m = this.host.might(id); if (m !== null) { n++; sum += m; } };
+    for (const [id, f] of B.who) if (now - f.at <= WB.CFG.active) add(id);
+    if (!n) for (const c of chars) if (!c.ghost && Math.hypot(c.x - x, c.y - y) <= WB.CFG.near) add(c.id);
+    if (!n) return; const lvl = WB.levelFor(sum / n); if (lvl === B.lvl) return; B.lvl = lvl;
+    for (const m of B.list) this.ease(m.c, lvl);   // those already on the field too, as hurt as they were
+    if (B.chief) B.chief.d = WB.eased(this.host.species(B.chief.type), lvl);   // its health only ever goes up (muster2)
+  }
+  private ease(c: Creature, lvl: number) { const base = this.host.species(c.type), d = WB.eased(base, lvl), k = c.hp / c.max; c.d = d; c.max = d.hp; c.hp = Math.max(1, Math.round(d.hp * k)); c.changed = true; }
+
   /* the field: as many raiders as the fighters call for, each at its post round the banner; the first ones are simply there, later ones come up from behind */
   private muster2(B: Band, pop: Population, x: number, y: number, f: number, chars: WarbandChar[]) {
-    const full = WB.aliveFor(B.band, f), want = B.out ? Math.ceil(full * .4) : Math.min(full, B.need - B.fallen), first = !B.here; B.here = true;
+    const full = WB.aliveFor(B.band, f), want = B.out ? WB.guardFor(B.band, f, B.lvl) : Math.min(full, B.need - B.fallen), first = !B.here; B.here = true;
     let room = first ? want : Math.max(1, Math.ceil(f / 6));
     while (B.list.length < want && room-- > 0) {
       const used = new Set(B.list.map(m => m.i)); let i = 0; while (used.has(i)) i++;
       const c = this.raise(B, pop, WB.pick(B.band, this.rng()), x, y, i, first, chars); if (!c) { this.stats.refused++; break; }
-      B.list.push({ c, i });
+      this.ease(c, B.lvl); B.list.push({ c, i });
     }
     if (B.out && !B.chief) {
       const c = this.raise(B, pop, B.band.chief, x, y, 0, true, []);
-      if (c) { B.chief = c; c.max = WB.chiefHp(f); c.hp = B.low = Math.max(1, Math.round(c.max * B.hp)); }
-    } else if (B.chief) { const m = WB.chiefHp(f); if (m > B.chief.max) { const up = m - B.chief.max; B.chief.max = m; B.chief.hp += up; B.low = B.chief.hp; } }   // more people came: it has that much more in it
+      if (c) { this.ease(c, B.lvl); B.chief = c; c.max = WB.chiefHp(f, B.lvl); c.hp = B.low = Math.max(1, Math.round(c.max * B.hp)); }
+    } else if (B.chief) { const m = WB.chiefHp(f, B.lvl); if (m > B.chief.max) { const up = m - B.chief.max; B.chief.max = m; B.chief.hp += up; B.low = B.chief.hp; } }   // more people came: it has that much more in it
     for (const m of B.list) this.post(B, m.c, x, y, m.i, pop);
     if (B.chief) this.post(B, B.chief, x, y, -1, pop);
   }
@@ -166,7 +179,7 @@ export class Warband {
   /* ---------- the end ---------- */
   private won(B: Band, now: number) {
     const best = new Map<string, [string, number]>();   // one share for each account: its character that did the most
-    for (const [id, f] of B.who) { if (f.pts < WB.CFG.share) { this.host.tellOne(id, { k: 'warband', ph: 'share', msg: WB.LINES.small(B.band) }); continue; } const o = best.get(f.acc); if (!o || f.pts > o[1]) best.set(f.acc, [id, f.pts]); }
+    for (const [id, f] of B.who) { if (f.pts < WB.shareFor(B.lvl)) { this.host.tellOne(id, { k: 'warband', ph: 'share', msg: WB.LINES.small(B.band) }); continue; } const o = best.get(f.acc); if (!o || f.pts > o[1]) best.set(f.acc, [id, f.pts]); }
     for (const [id] of best.values()) { this.owed.push({ id: B.n + ':' + id, c: id, band: B.path.band, seed: Math.floor(this.rng() * 4294967296), until: now + WB.CFG.owedFor }); this.stats.shares++; }
     this.end(B, 'won', WB.LINES.won(B.band, this.host.chiefName(B.band.chief)));
   }
