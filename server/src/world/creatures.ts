@@ -318,7 +318,7 @@ export class Population {
   /* MP-04-04a: the camps (SIM.newCamp on this population's clock): a cleared camp stays silent for its recovery time, then its
      members come back one every trickle seconds until it is full (ecology.js spawnTick, ecoKilled, ecoLeft) */
   readonly camps = new Map<string, Camp>();
-  stats = { spawned: 0, sunk: 0, active: 0, thinks: 0, stalking: 0, fleeing: 0, flanks: 0, strikes: 0, killed: 0, settled: 0, blasts: 0, breaths: 0, bolts: 0, campsCleared: 0, campsRecovered: 0, campReturns: 0,
+  stats = { spawned: 0, sunk: 0, active: 0, thinks: 0, stalking: 0, fleeing: 0, flanks: 0, fetching: 0, fetched: 0, rallied: 0, strikes: 0, killed: 0, settled: 0, blasts: 0, breaths: 0, bolts: 0, campsCleared: 0, campsRecovered: 0, campReturns: 0,
     /* MP-04-04b: trips sent by kind, trips home, trips whose leader fell, waypoints skipped; creature-against-creature fights begun
        (hunts: a predator after prey), fights settled at a distance and who died or fled in them */
     trips: 0, patrols: 0, haunts: 0, lurks: 0, scouts: 0, huntTrips: 0, tripsHome: 0, tripsFallen: 0, tripSkips: 0, hunts: 0, mvm: 0, fightsSettled: 0, fightDead: 0, fightFled: 0,
@@ -351,6 +351,12 @@ export class Population {
   private mul = 1;   // MP-04-04b: steps taken at once by the creature being stepped (2 out of everyone's sight, every other tick)
   get now() { return this.t; }
   /* 2026-12-18: an idle creature that may walk at half rate (IDLE_EVERY) while in sight: nothing about it needs a look every tick */
+  /* 2026-12-24 (shared/movement.js FETCH): who is running for help (to whom, where it was struck, by whom), who was fetched and is on the
+     way there or fights away from home because of it, and when each last ran. Kept beside the creatures, not on them: next to nobody is in
+     here, so the tick pays only for an empty map. Never saved. */
+  private runners = new Map<Creature, { to: Creature; foe: number; x: number; y: number; until: number }>();
+  private rallies = new Map<Creature, { x: number; y: number; until: number; there: boolean }>();
+  private ranAt = new WeakMap<Creature, number>();
   static idleLazy(c: Creature) { return !c.pet && !c.practice && !c.lured && !c.held && !c.hidden && !c.trip && !c.raid && !c.feed; }
 
   constructor(readonly realmId: string, private terrain: Terrain, private data: PopulationData, private SIM: SimApi, private clock: Clock, private host: CreatureHost, seed = 1999, busyRespawn = false) {
@@ -653,7 +659,7 @@ export class Population {
      It leaves its pack and its pack lets it go; back with its own spawner's others it falls in behind one of them (rejoin). */
   rehome(c: Creature, x: number, y: number, near?: number, rejoin = false) {
     if (c.led) for (const o of this.creatures) if (o.leader === c) o.leader = null;
-    c.leader = null; c.home = { x, y }; c.anchor = null; c.feed = undefined; c.retNav = undefined; c.wt = 0; c.near = near;
+    this.unrally(c); c.leader = null; c.home = { x, y }; c.anchor = null; c.feed = undefined; c.retNav = undefined; c.wt = 0; c.near = near;
     if (rejoin && (c.sp.pack || 1) > 1) for (const o of this.creatures) if (o !== c && o.sp === c.sp && !o.leader && !o.near && !o.pet && !o.dead) { c.leader = o; o.led = true; break; }
     if (c.state === 'idle' || c.state === 'return') { c.state = 'return'; c.hidden = false; c.why = 'on its way'; }
   }
@@ -661,7 +667,7 @@ export class Population {
   fill() { for (let k = 0; k < 4; k++) this.spawnTick(true); }
   private remove(c: Creature, died = false) {
     if (c.sp.camp && this.host.creatureGone) this.host.creatureGone(c, died);   // MP-04-01c: a raider's haul falls with it (a camp creature: it may carry after the raid is over)
-    this.creatures.delete(c); this.byNid.delete(c.nid); c.sp.n--; this.campLeft(c.sp, died); this.host.unplace(c); this.host.releaseId(this.realmId, c.id);
+    this.unrally(c); this.creatures.delete(c); this.byNid.delete(c.nid); c.sp.n--; this.campLeft(c.sp, died); this.host.unplace(c); this.host.releaseId(this.realmId, c.id);
     const tr = c.trip; if (tr) { if (tr.leader === c) this.endTrip(tr, died ? 'fallen' : 'gone'); else { tr.was.delete(c); c.trip = undefined; } }   // a patrol leader killed on the road ends the patrol (ecology.js ecoDied)
     /* GA2 (gameplay audit II, tick spikes): only a creature that ever led others can be anyone's leader or a trip's remembered leader;
        every other death skips the walk over the whole population (about 3,300 creatures a realm), which made a burst of kills cost
@@ -700,7 +706,7 @@ export class Population {
          running or walking home it steps every other tick, twice as far. A pet, a practice drill, a herded or held creature and an
          attack being wound up always step every tick. */
       const far = !this.seen(c) && !c.pet && !c.practice && !c.lured && !c.held && c.state !== 'tele' && c.state !== 'rec';
-      if (far && c.state === 'idle' && !c.feed) { c.speed = 0; c.changed = false; return; }
+      if (far && c.state === 'idle' && !c.feed && !(this.rallies.size && this.rallies.has(c))) { c.speed = 0; c.changed = false; return; }
       if (far && (this.ticks + c.nid) % 2) return;
       /* 2026-12-18 (tick cost at 200 players): one in sight but idle, with nobody to go for (grazing, roaming about home, following its
          leader, asleep), walks every other tick, twice as far: the same pace and path, shown at 10 moves a second, which the client's
@@ -802,7 +808,7 @@ export class Population {
     if (fleeFrom && (c.cornerUntil || 0) > this.t) fleeFrom = null;   // 2026-12-18: just out of a corner it ran into ('flee', fleeStuck), it walks out before it bolts again (game.js ecoApply)
     if (fleeFrom) { const p = fleeFrom as PlayerView; if (c.state !== 'flee') { c.fleeT0 = this.t; c.fleeUntil = this.t + 5 + this.rng() * 3; } c.state = 'flee'; c.threat = p.nid; c.target = 0; c.why = 'startled by a player'; this.callPack(c, null); return; }
     if (chase && (c.raid || (c.lure && c.lure > this.t)) && c.state === 'stalk' && this.host.folkView && this.host.folkView(this.realmId, c.target)) chase = null;   // MP-04-01c (ambThinkOpts): striking, a raider keeps to the merchant
-    if (chase && (c.state === 'idle' || c.state === 'return' || c.state === 'stalk')) { const p = chase as PlayerView; if (c.state !== 'stalk' && c.trip) c.anchor = { x: c.s.x, y: c.s.y }; c.state = 'stalk'; c.target = p.nid; c.why = d.temper === 'territorial' ? 'defends its ground' : 'enemy in sight'; this.callPack(c, p); return; }
+    if (chase && (c.state === 'idle' || c.state === 'return' || c.state === 'stalk')) { const p = chase as PlayerView; if (c.state !== 'stalk' && this.afield(c)) c.anchor = { x: c.s.x, y: c.s.y }; c.state = 'stalk'; c.target = p.nid; c.why = d.temper === 'territorial' ? 'defends its ground' : 'enemy in sight'; this.callPack(c, p); return; }
     if (this.seen(c) && (c.state !== 'idle' || (++c.wildThinks & 1))) this.thinkWild(c, sense, ctx, rng, reach, act);   // at rest, it looks over the creatures about every other look (~0.9 s)
   }
   /* MP-04-04b: could a character see it (within SEEN_RADIUS of one, by grid cell, refreshed every SEEN_EVERY ticks)? */
@@ -870,7 +876,7 @@ export class Population {
     if (pick.kind === 'flee' && (c.cornerUntil || 0) > this.t) return;   // 2026-12-18 (game.js ecoApply): out of a corner, it walks out before it bolts again
     if (pick.kind === 'flee') { c.fleeT0 = this.t; c.fleeUntil = this.t + 5 + this.prng() * 3; c.state = 'flee'; c.threat = o.nid; c.target = 0; c.why = (this.preys(o.d, c) ? 'hunted by ' : 'startled by ') + o.d.n; this.callPack(c, null); return; }
     if (on) return;   // already after a creature: it keeps to it (ecoThink commits to a choice for a while)
-    if (c.state !== 'stalk' && c.trip) c.anchor = { x: c.s.x, y: c.s.y };   // out on a trip, it fights from where it stands (v0.53)
+    if (c.state !== 'stalk' && this.afield(c)) c.anchor = { x: c.s.x, y: c.s.y };   // out on a trip, it fights from where it stands (v0.53)
     c.state = 'stalk'; c.target = o.nid; c.why = pick.kind === 'hunt' ? 'hunting ' + o.d.n : (d.temper === 'territorial' ? 'defends its ground against ' : 'enemy: ') + o.d.n;
     if (pick.kind === 'hunt') this.stats.hunts++; else this.stats.mvm++;
     this.callPack(c, o as unknown as PlayerView);
@@ -883,6 +889,46 @@ export class Population {
       if (p && o.state !== 'flee' && o.state !== 'tele' && o.state !== 'rec') { o.state = 'stalk'; o.target = p.nid; o.why = 'with its pack'; }
       else if (!p && c.state === 'flee' && o.state === 'idle' && !((o.cornerUntil || 0) > this.t)) { o.state = 'flee'; o.threat = c.threat; o.fleeT0 = this.t; o.fleeUntil = this.t + 5 + this.rng() * 3; o.why = 'its herd bolted'; }
     });
+  }
+
+  /* ---------- 2026-12-24: a coward fetches help (shared/movement.js FETCH; game.js aiMon 'flee', src/ecology.js ecoFetch) ---------- */
+  private unrally(c: Creature) { if (this.runners.size) this.runners.delete(c); if (this.rallies.size) this.rallies.delete(c); }
+  /* does it count its pursuit from where it takes up a fight, not from home? on a trip, or fetched to one (once: it is not led on and on) */
+  private afield(c: Creature) { return !!c.trip || (this.rallies.size > 0 && !c.anchor && this.rallies.has(c)); }
+  /* may it be fetched: one of its kind at rest at home, minding nothing */
+  private idler(o: Creature) { return !o.dead && !o.pet && !o.summon && !o.practice && !o.passing && !o.gm && !o.hidden && !o.trip && !o.raid && !o.lured && o.state === 'idle' && !this.calm(o) && !this.rallies.has(o) && MV.fetchRange(o.type, o.home.x, o.home.y) > 0; }
+  /* badly hurt by a character (or its pet) and just turned to flee: is there help to run to? */
+  private runForHelp(c: Creature, from: PlayerView) {
+    const r = MV.fetchRange(c.type, c.home.x, c.home.y); if (!r || c.pet || c.summon || c.practice || c.passing || c.gm || c.trip || c.raid || this.rallies.has(c) || this.t - (this.ranAt.get(c) ?? -1e9) < MV.FETCH.rest) return;
+    const b = from as unknown as Creature, foe = b.pet ? (this.host.petOwner ? this.host.petOwner(b) : null) : b.kind === 'creature' ? null : this.host.playerByNid(from.nid);
+    if (!foe || (this.host.greenhand && this.host.greenhand(foe))) return;
+    let to: Creature | null = null, bd = Infinity;
+    this.host.creaturesNear(this.realmId, c.s.x, c.s.y, r, o => {
+      if (o === c || o.type !== c.type || !this.idler(o)) return; const dd = Math.hypot(o.s.x - c.s.x, o.s.y - c.s.y);
+      if (dd < bd && MV.fetchOpen(c.s.x, c.s.y, o.s.x, o.s.y, from.s.x, from.s.y)) { to = o; bd = dd; } });
+    if (!to) return;
+    this.ranAt.set(c, this.t); this.runners.set(c, { to, foe: foe.nid, x: c.s.x, y: c.s.y, until: this.t + MV.FETCH.run }); c.chaseNav = undefined; c.why = 'running for help'; this.stats.fetching++;
+    this.host.event(this.realmId, c.s.x, c.s.y, { k: 'cry', a: c.nid, say: MV.FETCH.cry[c.type] });
+  }
+  /* a step of that run; false: no help to be had any more, it just runs */
+  private runStep(c: Creature): boolean {
+    const F = this.runners.get(c); if (!F) return false; const o = F.to, p = this.host.playerByNid(F.foe);
+    if (this.t > F.until || !p || p.ghost || !this.creatures.has(o) || !this.idler(o)) { this.runners.delete(c); c.chaseNav = undefined; return false; }
+    if (Math.hypot(o.s.x - c.s.x, o.s.y - c.s.y) <= MV.FETCH.near && this.los(c.s.x, c.s.y, o.s.x, o.s.y)) {
+      this.runners.delete(c); c.chaseNav = undefined; let n = 0;
+      const send = (h: Creature) => { this.rallies.set(h, { x: F.x, y: F.y, until: this.t + MV.FETCH.come, there: false }); h.seenAt = this.t; h.feed = undefined; h.petNav = undefined; h.why = 'fetched by ' + c.d.n; n++; };
+      send(o); this.host.creaturesNear(this.realmId, o.s.x, o.s.y, MV.FETCH.call, h => { if (n < MV.FETCH.max && h !== c && h.type === c.type && this.idler(h)) send(h); });
+      this.stats.fetched++; this.stats.rallied += n; c.state = 'return'; c.threat = 0; c.act = 'returning'; c.why = 'fetched help'; return true;
+    }
+    if (this.chaseTo(c, o.s.x, o.s.y, c.d.speed * .85) < 0) { this.runners.delete(c); c.chaseNav = undefined; return false; }   // no way there
+    c.act = 'running for help'; return true;
+  }
+  /* one that was fetched, with nobody in sight yet: to the place, a look round, and home */
+  private rally(c: Creature): boolean {
+    const Y = this.rallies.get(c); if (!Y) return false;
+    if (this.t > Y.until) { this.rallies.delete(c); c.anchor = null; c.retNav = undefined; c.state = 'return'; c.why = 'found nobody'; return true; }
+    if (!Y.there) { if (Math.hypot(Y.x - c.s.x, Y.y - c.s.y) > 1.5) { this.followTo(c, Y.x, Y.y, c.d.speed * .9); c.act = 'coming to help'; return true; } Y.there = true; Y.until = Math.min(Y.until, this.t + MV.FETCH.look); }
+    c.act = 'looking round'; return true;
   }
 
   private act(c: Creature, period: string) {
@@ -968,6 +1014,7 @@ export class Population {
         c.act = 'recovering'; break;
       }
       case 'flee': {
+        if (this.runners.size && this.runStep(c)) break;   // 2026-12-24: for help, not just away
         const p = this.quarry(c.threat); const safe = (d.flight || 6) + 6;
         const dd = p ? Math.hypot(p.s.x - c.s.x, p.s.y - c.s.y) : Infinity;
         if (!p || (this.t > c.fleeUntil && dd > safe) || dd > safe * 1.8) { c.state = 'return'; c.threat = 0; c.why = 'safe again'; break; }
@@ -988,7 +1035,8 @@ export class Population {
         c.act = 'fleeing'; break;
       }
       case 'return': {   // home, or (MP-04-04b) back to where it left its trip or its meal
-        if (homeD < 1.2) { c.retNav = undefined; c.state = 'idle'; c.act = 'idle'; c.why = ''; c.fleeDone = false; if (!c.trip) c.anchor = null; if (!c.anchor && this.t - c.lastHurt > 8) { c.hp = c.max; c.ward = c.d.ward || 0; }
+        if (homeD < 1.2 && c.anchor && !c.trip && this.rallies.size && this.rallies.delete(c)) { c.anchor = null; c.retNav = undefined; break; }   // 2026-12-24: fetched to a fight that is over: now home
+        if (homeD < 1.2) { if (this.rallies.size) this.rallies.delete(c); c.retNav = undefined; c.state = 'idle'; c.act = 'idle'; c.why = ''; c.fleeDone = false; if (!c.trip) c.anchor = null; if (!c.anchor && this.t - c.lastHurt > 8) { c.hp = c.max; c.ward = c.d.ward || 0; }
           if (!c.trip && !c.pet && d.hideChance && this.hrng() < d.hideChance) this.conceal(c);   // MP-04-04c (game.js aiMon 'return'): home again, it may hide
           break; }
         this.returnTo(c, base.x, base.y, homeD, d.speed); c.act = 'returning'; break;
@@ -999,6 +1047,7 @@ export class Population {
   /* ecoIdle: follow the leader, sleep, or roam the territory by activity hours */
   private idle(c: Creature, period: string) {
     const d = c.d, act = this.activity(c, period); const L = c.leader;
+    if (this.rallies.size && !c.trip && this.rally(c)) return;   // 2026-12-24: fetched by a wounded one of its kind
     if (c.hidden && !c.trip) { c.act = 'hiding'; return; }   // MP-04-04c (game.js aiMon 'idle'): one lying hidden at home keeps still
     if (c.feed) { if (this.t > c.feed.until) c.feed = undefined; else { if (Math.hypot(c.feed.x - c.s.x, c.feed.y - c.s.y) > .9) this.stepTo(c, c.feed.x, c.feed.y, d.speed * .4); c.act = 'feeding'; return; } }   // MP-04-04b: at its kill
     if (c.trip && c.trip.leader === c) { if (this.seen(c)) this.tripStep(c, period); else c.act = c.trip.kind + ' (on its way)'; return; }   // out of sight the trip hops (tripAdvance)   // MP-04-04b: a trip's leader walks its route; the rest follow it
@@ -1064,7 +1113,7 @@ export class Population {
       else return;   // no road for the dead: they stay by their graves
     }
     const tr: Trip = { camp: cp.id, kind, leader: L, was: new Map(), pts, back: [], i: 0, phase: 'out', until: 0, legAt: this.t, wait, ground, walk: 0 };
-    for (const o of grp) { tr.was.set(o, o.leader && this.creatures.has(o.leader) ? o.leader : null); o.trip = tr; o.anchor = null; if (o !== L) o.leader = L; }
+    for (const o of grp) { tr.was.set(o, o.leader && this.creatures.has(o.leader) ? o.leader : null); o.trip = tr; this.unrally(o); o.anchor = null; if (o !== L) o.leader = L; }
     L.leader = null; L.led = true; this.trips.set(cp.id, tr); this.stats.trips++;
     const k = kind as string; if (k === 'patrol') this.stats.patrols++; else if (k === 'haunt') this.stats.haunts++; else if (k === 'lurk') this.stats.lurks++; else if (k === 'hunt') this.stats.huntTrips++; else this.stats.scouts++;
   }
@@ -1297,15 +1346,16 @@ export class Population {
     c.hp -= dmg;
     if (c.hp <= 0) { c.hp = 0; c.dead = true; this.stats.killed++; this.remove(c, true); if (this.hunting) this.huntedBy(c.sp, from); return true; }   // dies once; the spawner refills at its pace
     const d = c.d;
+    if (c.state === 'flee' && this.runners.size && this.runners.has(c)) return false;   // 2026-12-24: running for help, it does not turn round for a blow (only its death stops it)
     if (d.temper === 'timid' || (d.flee && c.hp / c.max < d.flee && !c.fleeDone)) {   // prey bolts; a creature with a retreat rule runs when badly hurt
       if (c.state === 'tele') return false;
       if (d.temper !== 'timid') c.fleeDone = true;
       if (c.state !== 'flee') { c.fleeT0 = this.t; c.fleeUntil = this.t + 5 + this.rng() * 3; }
-      c.state = 'flee'; c.threat = from.nid; c.target = 0; c.why = d.temper === 'timid' ? 'hurt and frightened' : 'badly wounded (' + Math.round(c.hp / c.max * 100) + '%)'; return false;
+      c.state = 'flee'; c.threat = from.nid; c.target = 0; c.why = d.temper === 'timid' ? 'hurt and frightened' : 'badly wounded (' + Math.round(c.hp / c.max * 100) + '%)'; if (turn && d.temper !== 'timid') this.runForHelp(c, from); return false;
     }
     if (!turn) return false;
     if (this.setOn(c)) return false;   // MP-05-08c (game.js damageMon): a provoked creature keeps to its foe until the song wears off
-    if (c.state !== 'tele' && c.state !== 'rec') { if (c.trip && c.state !== 'stalk') c.anchor = { x: c.s.x, y: c.s.y }; c.state = 'stalk'; c.target = from.nid; c.why = 'attacked'; this.callPack(c, from); }
+    if (c.state !== 'tele' && c.state !== 'rec') { if (c.state !== 'stalk' && this.afield(c)) c.anchor = { x: c.s.x, y: c.s.y }; c.state = 'stalk'; c.target = from.nid; c.why = 'attacked'; this.callPack(c, from); }
     else if (!c.target) c.target = from.nid;
     return false;
   }
@@ -1321,7 +1371,7 @@ export class Population {
      it stays in the world as a pet. Taken out of everyone's view and put back, so every client meets it again as a pet. */
   adopt(c: Creature, pet: PetState) {
     if (!this.creatures.has(c) || c.pet) return false;
-    c.sp.n--; this.campLeft(c.sp, false); c.sp = petSpawner(c.type); c.sp.n = 1;
+    this.unrally(c); c.sp.n--; this.campLeft(c.sp, false); c.sp = petSpawner(c.type); c.sp.n = 1;
     for (const o of this.creatures) { if (o.leader === c) o.leader = null; if (o.target === c.nid && !o.pet) { o.state = 'return'; o.target = 0; } }
     c.aloft = undefined; c.leader = null; c.pet = pet; c.held = 0; c.state = 'idle'; c.act = 'following'; c.target = 0; c.threat = 0; c.why = ''; c.home = { x: c.s.x, y: c.s.y }; c.fleeDone = false;
     this.host.unplace(c); this.host.place(c); return true;
@@ -1578,7 +1628,7 @@ export class Population {
       const base = c.trip ? c.anchor || c.trip.leader.s : c.home;   // MP-04-04b: one out on a trip is back with it, not home
       let seen = false; this.host.playersNear(this.realmId, base.x, base.y, ACTIVE_RADIUS, () => { seen = true; }); if (seen) continue;
       if (this.stand(base.x, base.y)) { c.s.x = base.x; c.s.y = base.y; this.host.place(c); }
-      if (!c.trip) c.anchor = null; c.feed = undefined; c.settledAt = undefined;
+      this.unrally(c); if (!c.trip) c.anchor = null; c.feed = undefined; c.settledAt = undefined;
       c.state = 'idle'; c.act = 'idle'; c.target = 0; c.threat = 0; c.why = ''; c.hp = c.max; c.ward = c.d.ward || 0; c.mode = 'melee'; c.fleeDone = false; c.wStuck = 0; c.speed = 0; c.changed = false; c.lone = 0; c.poison = undefined; c.mg = undefined; c.lured = undefined;
       n++; this.stats.settled++;
     }

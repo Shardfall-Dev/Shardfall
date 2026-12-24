@@ -67,7 +67,7 @@ test('open ground: four hounds end up round the character, not in a knot, and th
   const first: number[] = pk.map(() => -1);
   run(w, a, 8, i => pk.forEach((c, k) => { if (first[k] < 0 && c.state === 'tele') first[k] = i * MV.STEP; }));
   assert.ok(p.stats.flanks > 0, 'followers ran round');
-  for (const c of pk) assert.ok(dist(a, c) <= c.d.reach + .6, 'every hound is at the character: ' + dist(a, c).toFixed(2));
+  for (const c of pk) assert.ok(dist(a, c) <= c.d.reach! + .6, 'every hound is at the character: ' + dist(a, c).toFixed(2));
   assert.ok(emptyArc(a, pk) <= 200, 'they stand round it: the widest empty arc is ' + emptyArc(a, pk).toFixed(0) + '°');
   assert.ok(first.every(t => t >= 0), 'all four have wound up a bite: ' + first);
   assert.ok(first.slice(1).every(t => t >= first[0]), 'no follower bites before the leader: ' + first);
@@ -84,13 +84,13 @@ test('beatable: the leader down, the rest come straight on; with the sea at your
   run(w, a, .3); const f0 = p.stats.flanks; assert.ok(f0 > 0, 'they began to fan out');
   (p as any).remove(pk[0], true); assert.ok(pk.slice(1).every(c => c.leader === null), 'the leader is gone from its followers');
   run(w, a, 6); assert.equal(p.stats.flanks, f0, 'no more running round once the leader has fallen');
-  for (const c of pk.slice(1)) assert.ok(dist(a, c) <= c.d.reach + .6, 'they still come for the character');
+  for (const c of pk.slice(1)) assert.ok(dist(a, c) <= c.d.reach! + .6, 'they still come for the character');
 
   // Abeerdoom east shore: the sea due east of (706.5, 833.5)
   const sx = 706.5, sy = 833.5; assert.ok(stand(sx, sy) && !stand(sx + 2, sy) && !stand(sx + 3, sy + 1), 'the sea is at the character\'s back');
   const w2 = world(), a2 = join(w2, 'Walker', sx, sy), k2 = pack(w2, sx, sy);
   run(w2, a2, 9);
-  for (const c of k2.pk) { assert.ok(stand(c.s.x, c.s.y), 'no hound stands in the sea'); assert.ok(dist(a2, c) <= c.d.reach + .9, 'none is held up by the water: ' + dist(a2, c).toFixed(2)); }
+  for (const c of k2.pk) { assert.ok(stand(c.s.x, c.s.y), 'no hound stands in the sea'); assert.ok(dist(a2, c) <= c.d.reach! + .9, 'none is held up by the water: ' + dist(a2, c).toFixed(2)); }
   assert.ok(k2.pk.every(c => c.s.x < sx + 1.2), 'none got behind the character');
   assert.equal(w2.stats.errors, 0);
 });

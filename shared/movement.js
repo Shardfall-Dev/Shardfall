@@ -171,6 +171,29 @@
     return [tx + (ux * PK.sc - uy * PK.ss * side) * r, ty + (ux * PK.ss * side + uy * PK.sc) * r];
   };
 
+  /* a coward that fetches help (2026-12-24, "make enemies fight smarter"). A badly hurt bandit, hound or dire wolf already broke off and
+     ran once (its species' `flee`). Now, if another of its kind stands idle within FETCH.kinds m and not behind you, it cries out and
+     runs there instead; when it comes within FETCH.near m, up to FETCH.max of them go to the place where it was struck, look round for
+     FETCH.look s and fight whoever they notice there, by their ordinary senses.
+     It is readable and beatable: it cries out as it turns, it limps (it runs no faster than it ever fled), and killed on the way it
+     fetches nobody; walk off or hide and they find no one and go home. Those who were fetched never fetch others, a runner does it once in
+     FETCH.rest s, nobody new comes into the world (so there is no extra loot), and it is never done against a Greenhand, nor by or to
+     anyone who lives within FETCH.soft m of Abeerdoom's gates, where packs come singly on purpose (src/wilds.js WILDS_STARTER; footpads
+     are left out altogether). FETCH.gates are AB_PLAN's gates (the offline test compares them). Pure, game and server alike. */
+  M.FETCH = { kinds: { bandit: 34, hound: 34, dire_wolf: 36 }, cry: { bandit: 'Help! To me!', hound: '*yelps for its pack*', dire_wolf: '*howls for its pack*' },
+    near: 4, call: 8, max: 2, run: 14, come: 20, look: 4, rest: 120, behind: .35, soft: 350, gates: [[631.5, 990.5], [302.5, 1112.5], [362.5, 869.5]] };
+  /* how far one of this kind, whose home is (hx, hy), runs for help; 0: it does not, and is not fetched either */
+  M.fetchRange = function (type, hx, hy) {
+    const r = Object.prototype.hasOwnProperty.call(M.FETCH.kinds, type) ? M.FETCH.kinds[type] : 0; if (!r) return 0;
+    for (const g of M.FETCH.gates) if (Math.hypot(hx - g[0], hy - g[1]) < M.FETCH.soft) return 0;
+    return r;
+  };
+  /* is the way from (x, y) to help at (hx, hy) clear of the foe at (fx, fy)? not when the foe stands on that side */
+  M.fetchOpen = function (x, y, hx, hy, fx, fy) {
+    const ax = hx - x, ay = hy - y, bx = fx - x, by = fy - y, al = Math.hypot(ax, ay), bl = Math.hypot(bx, by);
+    return al < .05 || bl < .05 || (ax * bx + ay * by) / (al * bl) < M.FETCH.behind;
+  };
+
   /* crowd steering (2026-12-14, owner: "can we work on better AI for NPC"): a walker that would walk into someone ahead of it eases
      round them instead of walking through them. Townsfolk, the road's passers-by and creatures, offline (src/living.js navStep,
      game.js aiMon) and online (server townsfolk, roadlife, creatures), call this once a step with the bodies within CROWD.look
