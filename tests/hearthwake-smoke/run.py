@@ -65,7 +65,8 @@ with sync_playwright() as p:
     for (const b of S.KBUILD) for (let y = Math.floor(b.y); y < b.y + b.h; y++) for (let x = Math.floor(b.x); x < b.x + b.w; x++) if (C[y * W + x] >= 0) inBuild++;
     for (let y = 840; y < 1140; y++) for (let x = 280; x < 660; x++) { const v = C[y * W + x]; if (lane(S.tAt(x, y)) && v >= 0) { lanes++; if ((v & 3) >= 2) laneHeavy++; } }
     S.SETTINGS.snow = true; P.x = 400.5; P.y = 1040.5; S.JOY.on = false; S.update(.01); S.render();
-    const g = G.c.getContext('2d'), SXY = (x, y) => [(x - y) * 32 - G.x, (x + y) * 16 - G.y];   // ground layer pixels round a tile's centre
+    const c0 = document.createElement('canvas'), g = c0.getContext('2d', { willReadFrequently: true }), VX = (P.x - P.y) * 32 - S.LB.width / 2 | 0, VY = (P.x + P.y) * 16 - 34 - S.LB.height / 2 | 0; c0.width = S.LB.width; c0.height = S.LB.height; g.translate(-VX, -VY); G.copy(g, VX, VY, c0.width, c0.height);
+    const SXY = (x, y) => [(x - y) * 32 - VX, (x + y) * 16 - VY];   // the ground layer's pixels round a tile's centre
     const white = (x, y) => { const [cx, cy] = SXY(x + .5, y + .5), d = g.getImageData(Math.round(cx) - 12, Math.round(cy) - 5, 24, 10).data; let w = 0, L = 0;
       for (let i = 0; i < d.length; i += 4) { const a = d[i], b = d[i + 1], c = d[i + 2]; L += (a + b + c) / 3; if (a > 195 && b > 195 && c > 195 && Math.max(a, b, c) - Math.min(a, b, c) < 32) w++; } return [w / 240, L / 240]; };
     const near = (ok) => { const out = []; for (let r = 0; r < 14 && out.length < 6; r++) for (let y = 1040 - r; y <= 1040 + r; y++) for (let x = 400 - r; x <= 400 + r; x++) { if (Math.max(Math.abs(x - 400), Math.abs(y - 1040)) !== r) continue; if (ok(x, y) && out.length < 6) out.push([x, y]); } return out; };

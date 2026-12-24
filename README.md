@@ -4,6 +4,12 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — No more stutter every few steps on a phone
+
+- The ground, and snow that has settled, are painted ahead of you a small piece at a time. Before, a whole strip was painted in one frame every four tiles or so.
+- Your own clothes stay loaded while you walk. Once a phone's picture limit was reached they were unloaded and loaded again without end.
+- Measured in Safari's engine and Chrome, not on a real iPhone: `docs/qa/PHONE_STUTTER.md`.
+
 ## vNEXT — Sign up without a beta code
 
 - A realm with `BETA_CODE` set to `open` asks new players for no code. They still tick that they are 16 or older and that characters are wiped before launch, confirm their e-mail, and the account limit holds. A code that somebody still types is accepted.

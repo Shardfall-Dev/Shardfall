@@ -87,23 +87,21 @@ function wxTile(x, y) {
   if (WXFX.tiles.size > 6000) WXFX.tiles.clear();
   WXFX.tiles.set(k, v); return v;
 }
-/* settled snow: painted once, at full depth, into a layer a margin larger than the view, and laid down as one picture; painted
-   again only when you have walked out of the margin */
+/* settled snow: painted once, at full depth, into a layer that follows the camera (newLayer, src/game.js), a block at a time ahead of you.
+   It used to be painted whole in one frame each time you had walked five tiles */
 function wxCover(g, camX, camY, vw, vh, snow) {
-  const M = 160, w = vw + 2 * M, h = vh + 2 * M; let C = WXFX.cover;
-  if (!C) C = WXFX.cover = { c: document.createElement('canvas'), x: 1e9, y: 1e9, key: '' };
-  const key = w + 'x' + h + ':' + MAPV;
-  if (key !== C.key || Math.abs(camX - M - C.x) > M || Math.abs(camY - M - C.y) > M) {
-    if (C.c.width !== w || C.c.height !== h) { C.c.width = w; C.c.height = h; }
-    C.key = key; C.x = camX - M; C.y = camY - M; const A = wxArt(), c = C.c.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, h);
-    c.fillStyle = 'rgba(226,233,244,.2)'; c.fillRect(0, 0, w, h);
-    wxEach(C.x, C.y, w, h, 60, (x, y, X, Y) => {
-      const v = wxTile(x, y), t = tAt(x, y); if (t === T.WA || t === T.SH) { c.clearRect(Math.round(X - C.x) - 16, Math.round(Y - C.y) - 8, 32, 16); return; }
-      if (!(v & 2)) return; const n = wxHash(x, y, 77), trod = t === T.RD || t === T.DI || t === T.FL;
-      c.globalAlpha = (.3 + .3 * wxHash(x, y, 78)) * (trod ? .45 : 1); c.drawImage(A.drift[n * 997 % 5 | 0], Math.round(X - C.x - 60 + (wxHash(x, y, 79) - .5) * 24), Math.round(Y - C.y - 30)); c.globalAlpha = 1;
-    });
-  }
-  const a = g.globalAlpha; g.globalAlpha = Math.min(1, snow * 1.2); g.drawImage(C.c, camX - C.x, camY - C.y, vw, vh, camX, camY, vw, vh); g.globalAlpha = a;
+  const L = WXFX.cover || (WXFX.cover = newLayer(true)); layReady(L, camX, camY, vw, vh, vw + 'x' + vh + ':' + MAPV, wxCoverPaint, false);
+  const a = g.globalAlpha; g.globalAlpha = Math.min(1, snow * 1.2); layCopy(L, g, camX, camY, vw, vh); g.globalAlpha = a;
+}
+function wxCoverPaint(L, [bx, by, w, h]) {
+  const A = wxArt(), c = L.g; c.save(); c.setTransform(1, 0, 0, 1, -L.x, -L.y); c.beginPath(); c.rect(bx, by, w, h); c.clip(); c.clearRect(bx, by, w, h);
+  c.fillStyle = 'rgba(226,233,244,.2)'; c.fillRect(bx, by, w, h);
+  wxEach(bx, by, w, h, 76, (x, y, X, Y) => {   // 76: a drift reaches 60 px from its middle, which lies up to 12 px off the tile's
+    const v = wxTile(x, y), t = tAt(x, y); if (t === T.WA || t === T.SH) { c.clearRect(Math.round(X) - 16, Math.round(Y) - 8, 32, 16); return; }
+    if (!(v & 2)) return; const n = wxHash(x, y, 77), trod = t === T.RD || t === T.DI || t === T.FL;
+    c.globalAlpha = (.3 + .3 * wxHash(x, y, 78)) * (trod ? .45 : 1); c.drawImage(A.drift[n * 997 % 5 | 0], Math.round(X - 60 + (wxHash(x, y, 79) - .5) * 24), Math.round(Y - 30)); c.globalAlpha = 1;
+  });
+  c.restore();
 }
 /* every tile whose middle lies in a box of world pixels (pad px beyond it) */
 function wxEach(bx, by, bw, bh, pad, fn) {

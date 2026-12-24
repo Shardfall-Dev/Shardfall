@@ -220,7 +220,7 @@ function n3Ghost(im) {
 /* a person near the screen keeps their sheets, or has them fetched again before they are seen (artNear in src/game.js) */
 /* the sheets of someone near the screen, unpacked before they are drawn: standing, walking and what they are doing now */
 function n3Soon(e, F) {
-  if (!F || F.royal || N3.wholeOnly || FIG.px >= FIG.max) return; const c = n3Clip(e, e._n3)[0]; for (const k of c === 'Idle' || c === 'Walk' ? ['Idle', 'Walk'] : [c]) h3Ahead(F, k, false);
+  if (!F || F.royal || N3.wholeOnly) return; const c = n3Clip(e, e._n3)[0], keep = FIG.px - FIG.own >= FIG.max; for (const k of c === 'Idle' || c === 'Walk' ? ['Idle', 'Walk'] : [c]) h3Ahead(F, k, false, keep);   // over the budget nothing new is unpacked ahead, but what is open stays open
 }
 function n3Near(e) {
   if (H3.off || N3.off || typeof HERO3D === 'undefined') return; if (!e._n3Pre) { if ((e.kind === 'npc' || e.kind === 'ally' || e.kind === 'remote' || (e.kind === 'mon' && MON[e.type] && MON[e.type].scout)) && n3Look(e) && e._n3.outfit !== 'royal') n3Soon(e, n3Figure(e)); return; }   // never drawn yet

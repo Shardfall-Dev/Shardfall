@@ -11,7 +11,7 @@
    figPx     one facing at full size as pixels, to be recoloured in place; figCut puts the painted part of it onto a canvas of its own
    Sheets nothing was drawn from for a while are closed past a budget: the picture is asked for again first (from the browser's own cache, not
    decoded), and only when it is there the canvas goes, so a closed sheet can always be opened at once. */
-const FIG = { px: 0, max: (() => { try { return matchMedia('(pointer:coarse)').matches ? 10e6 : 30e6; } catch (_) { return 10e6; } })(), idle: 20000, open: new Set(), ext: null, sc: null, stop: 0, done: 0, opened: 0, soon: 0, closed: 0, late: 0, q: [], busy: 0, rest: false, ms: 0 };
+const FIG = { px: 0, own: 0, max: (() => { try { return matchMedia('(pointer:coarse)').matches ? 10e6 : 30e6; } catch (_) { return 10e6; } })(), idle: 20000, open: new Set(), ext: null, sc: null, stop: 0, done: 0, opened: 0, soon: 0, closed: 0, late: 0, q: [], busy: 0, rest: false, ms: 0 };
 const FIG_CH = {}; 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'.split('').forEach((c, i) => { FIG_CH[c] = i * 4; });
 const figFrames = clip => (HERO3D.clips[clip] || { n: 1 }).n;
 class FigSheet {
@@ -60,7 +60,7 @@ async function figNext() {
 }
 /* once a second (h3Far, src/game.js) */
 function figTidy(now) {
-  let over = FIG.px - FIG.max; for (const s of FIG.open) if (s.im && now - s.t < FIG.idle) s.im = null;   // drawn from again before its picture came back: it stays
+  let over = FIG.px - FIG.own - FIG.max; for (const s of FIG.open) if (s.im && now - s.t < FIG.idle) s.im = null;   // drawn from again before its picture came back: it stays
   if (over <= 0) return;
   for (const s of [...FIG.open].sort((a, b) => a.t - b.t)) {
     if (over <= 0 || now - s.t < FIG.idle) break; over -= s.c.width * s.c.height;
