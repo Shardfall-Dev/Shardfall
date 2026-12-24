@@ -32,7 +32,7 @@ old and new builds in turns on one shared cloud machine; they depend on who stan
 
 | | Before | After |
 |---|---|---|
-| Online, character list: longest pause (6 runs, 4 old) | 1.8 to 2.7 s | 0.18 to 0.27 s |
+| Online, character list: longest pause (all runs) | 1.8 to 2.7 s | 0.18 to 0.31 s |
 | Online, 16 s after Play in an inn at Mynoc: longest pause | 1.2 to 1.6 s | 0.55 to 0.66 s |
 | The same: pauses over 0.3 s (v0.332 against this change, 2 runs each in turns) | 10 and 10 | 5 and 2 |
 | The same, after the cover has gone: longest | 0.4 and 0.6 s | 0.34 and 0.27 s |
