@@ -37,6 +37,28 @@ Enemies fight a little smarter, offline and online alike. Loot, spawns and creat
 - Every kit building: the dotted pale line across shingle roofs is gone, and granite walls no longer glitter at night.
 - No new art files and no Ludo credits (`src/houselooks.js`). Design: `docs/design/HOUSE_LOOKS.md`. Test: `tests/housing-smoke/looks.py`.
 
+## vNEXT — Six small things after the first hour
+
+- **Window buttons:** online, a second tap on Bag, Gear, Spells, Skills, Help or Options shuts the window it opened.
+- **Bank:** your own things come first, then the banker's offers, then work that is still locked. Work in hand stays on top so it can be claimed.
+- **Action bar on a sideways phone:** always one row of six slots with a button for the other six, instead of two rows on narrower phones. Buttons stay at least 44 px where the screen has room (a 568 px wide phone keeps about 38 px, as before). Where the row has no room for the settings button, the slot chooser has "Bar settings".
+- **Bandage other** has a small figure on its icon, so it is told from Bandage self.
+- **Quest titles** say the skill in words ("Magery 1.1 or more", "Mining, no skill needed yet") instead of "Mining 0".
+- **Buying** says what, how many and the price ("Bought 10 × Bandage for 20 gold.").
+
+## vNEXT — A first hour on a phone, smoothed
+
+A new player's first hour was played online on a phone-sized screen, sideways and upright, with a second player and once at computer size. These are the things it tripped over.
+
+- **Signing up:** a refused form keeps the ticked box and says why right above the field to mend.
+- **Two fingers:** while one finger walks, a second one can tap a creature or a person in the world (buttons already answered it).
+- **Finding the way:** the golden arrow and its words keep off the buttons, the message lines and your own name. A returning newcomer who has taken no work yet is pointed at the suggested giver again.
+- **Interact online:** beside a guard or a townsperson it talks to them, beside a bare body it says nothing is left, and after dealing with a smith it opens the anvil you stand at instead of his shop again.
+- **Reading:** speech bubbles stand clear of the message lines, or the lines fade while someone speaks. On a phone the newest messages also show over an open window (`winNote` in `src/hudfit.js`). The quest step you are on and the Greenhand note are dark enough for parchment.
+- **Fitting the screen:** the action bar's slot chooser and settings no longer run off the top. Upright, another player's name can be read beside Trade. Sideways, the ghost box no longer covers the ghost.
+- **Hand-ins:** a shopkeeper's last words stay up instead of the window jumping to Buy.
+- **Tests:** `tests/keys-smoke/firsthour.py` has a check for each of these. The key, gamepad, daylight and sound suites no longer depend on chance or on how busy the machine is.
+
 ## vNEXT — Crowds of big creatures no longer slow a phone
 
 - A creature drawn larger or smaller than its art is kept as a picture at its drawn size. Each picture held the whole frame, mostly empty, and a phone's cache was too small for a mixed crowd, so they were made again every frame. Only the part the creature fills is kept now (`bsBox`, `bsScaled` in `src/game.js`). Same look. A coloured creature drawn before its colour mask had loaded is no longer kept in the wrong colour.

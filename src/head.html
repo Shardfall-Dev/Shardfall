@@ -48,7 +48,8 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 #act>*{position:absolute;right:var(--x);bottom:var(--y);pointer-events:auto}
 .mirror #act{right:auto;left:calc(env(safe-area-inset-left) + 10px)}.mirror #act>*{right:auto;left:var(--x)}
 .mirror #log{left:auto;right:calc(env(safe-area-inset-right) + 8px);text-align:right}
-#log>div{width:fit-content;max-width:100%;margin:1px 0;padding:0 5px;border-radius:3px;background:rgba(12,9,5,.46)}   /* a faint plate: green and grey lines were lost on grass and cobbles */
+#log{transition:opacity .15s}#log.hush{opacity:.12}
+#log>div{width:fit-content;max-width:100%;margin:1px 0;padding:0 5px;border-radius:3px;background:rgba(12,9,5,.46)}@media (pointer:coarse){#log>div{background:rgba(12,9,5,.74)}}   /* a faint plate (a darker one on a phone, where the lines lie over people's names): green and grey lines were lost on grass and cobbles */
 .mirror #log>div{margin-left:auto}
 #b-atk{width:96px;height:96px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#5a2a28,#2a1212);border:2px solid var(--edge);display:flex;flex-direction:column;align-items:center;justify-content:center}
 #b-atk b{font:700 17px var(--px)}#b-atk small{font:11px var(--px);color:var(--dim)}
@@ -319,6 +320,7 @@ body.portrait:not(.padon):has(#abar.two) #log{bottom:calc(env(safe-area-inset-bo
    The buttons keep their size, the words give way (never "Reconnecting"), and what still does not fit scrolls. */
 @media (max-height:500px) and (orientation:landscape) and (max-width:620px){#owbar{left:calc(50% + 54px);max-width:calc(100vw - 290px);flex-wrap:wrap;justify-content:center;font-size:11px;gap:4px;padding:3px 5px}#owbar .owalpha{display:none}#owbar>.ondot.connected~b,#owbar>.ondot.connected~span:not(.owghost){display:none}#owbar .ccb.sm{padding:3px 6px;font-size:11px}}   /* the smallest phones sideways: two short rows between the status panel and the minimap, not a strip over the action bar */
 @media (max-height:500px) and (orientation:landscape) and (max-width:620px){body.online #ghost{top:calc(env(safe-area-inset-top) + 146px);z-index:41}}   /* a ghost's bar is three rows there: the restore box sits under it, over the action bar a ghost cannot use */
+@media (max-height:500px) and (orientation:landscape) and (min-width:621px) and (pointer:coarse){body.online #ghost{top:auto;bottom:calc(env(safe-area-inset-bottom) + 8px);left:50%;transform:translateX(-50%);width:min(330px,calc(100vw - 430px))}}   /* a sideways phone: under the bar the box lay over the ghost itself; the action bar's place is free, a ghost cannot use it */
 @media (max-height:500px) and (min-width:621px){#owbar .ccb.sm{flex:none}#owbar>b,#owbar>span{white-space:nowrap;flex:none}#owbar{overflow-x:auto}
 #owbar:has(.owghost)>.ondot.connected~b,#owbar:has(.owghost)>.ondot.connected~span:not(.owghost){display:none}}
 @media (max-height:500px) and (min-width:621px) and (max-width:760px){#owbar{left:calc(50% + 57px);max-width:calc(100vw - 300px);gap:2px;padding-left:5px;padding-right:4px}#owbar>.ondot.connected~b,#owbar>.ondot.connected~span:not(.owghost){display:none}}
@@ -536,6 +538,8 @@ ol.steps{margin:4px 0 6px;padding-left:22px}ol.steps li{margin:3px 0}ol.steps li
 #tgt.slim .tf-hp{margin:0 8px 0 0;height:3px}
 body.portrait #tgt{left:auto;right:8px;transform:none;top:calc(env(safe-area-inset-top) + 104px);width:200px}
 body.portrait #tgt.pop-in{animation:popin .12s ease-out}
+body.portrait #tgt.slim:has(.tf-h>.btn) .tf-h{flex-wrap:wrap;row-gap:0;justify-content:flex-end}body.portrait #tgt.slim:has(.tf-h>.btn) .tf-n{flex:1 0 calc(100% - 24px);-webkit-line-clamp:2;padding-top:4px}   /* upright, beside Trade or Talk a name had room for one letter ("A…"): it has its own row */
+#tgt:has(.tf-more.on){z-index:10}   /* opened with ⋯ on a sideways phone, the strip Last · Target · Self lay over its last buttons */
 
 /* ===== v0.64 shared window style: dark leather and wood, restrained aged brass, warm ivory text =====
    One family for Character, Backpack, Skills, Spellbook, Journal, Options and the item popups. Titles use Cinzel (serif),
@@ -858,6 +862,8 @@ body.hh #me,body.hh #obj,body.hh #log,body.hh #act,body.hh #topr,body.hh #tgt,bo
   & .sec,& .skgrp,& h3,& h4{color:#5a300a;border-color:rgba(100,64,22,.45);box-shadow:none;text-shadow:0 1px 0 rgba(255,248,225,.55)}
   & .row,& .optrow{border-bottom-color:rgba(100,64,22,.24)}
   & .row.na{opacity:.86}
+  & .note.gh{color:#1d5c2e}   /* the Greenhand's green, dark enough for the page */
+  & ol.steps li.cur{color:#5e3600;font-weight:700}   /* the step you are on: its pale gold was lost on the page */
   & :is(.row,.baghead) :is(.bagico,.bagglyph){background-color:#2c1e12;border-radius:3px;box-shadow:0 0 0 1px #7d5d2c,inset 0 0 6px rgba(0,0,0,.55)}
   & [style*="color:#ffe08a"]{color:#6e4200!important}
   & [style*="color:#ffb070"]{color:#8c3608!important}
