@@ -6,6 +6,19 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 
 
 
+## vNEXT — A first hour on a phone, smoothed
+
+A new player's first hour was played online on a phone-sized screen, sideways and upright, with a second player and once at computer size. These are the things it tripped over.
+
+- **Signing up:** a refused form keeps the ticked box and says why right above the field to mend.
+- **Two fingers:** while one finger walks, a second one can tap a creature or a person in the world (buttons already answered it).
+- **Finding the way:** the golden arrow and its words keep off the buttons, the message lines and your own name. A returning newcomer who has taken no work yet is pointed at the suggested giver again.
+- **Interact online:** beside a guard or a townsperson it talks to them, beside a bare body it says nothing is left, and after dealing with a smith it opens the anvil you stand at instead of his shop again.
+- **Reading:** speech bubbles stand clear of the message lines, or the lines fade while someone speaks. On a phone the newest messages also show over an open window (`winNote` in `src/hudfit.js`). The quest step you are on and the Greenhand note are dark enough for parchment.
+- **Fitting the screen:** the action bar's slot chooser and settings no longer run off the top. Upright, another player's name can be read beside Trade. Sideways, the ghost box no longer covers the ghost.
+- **Hand-ins:** a shopkeeper's last words stay up instead of the window jumping to Buy.
+- **Tests:** `tests/keys-smoke/firsthour.py` has a check for each of these. The key, gamepad, daylight and sound suites no longer depend on chance or on how busy the machine is.
+
 ## vNEXT — Crowds of big creatures no longer slow a phone
 
 - A creature drawn larger or smaller than its art is kept as a picture at its drawn size. Each picture held the whole frame, mostly empty, and a phone's cache was too small for a mixed crowd, so they were made again every frame. Only the part the creature fills is kept now (`bsBox`, `bsScaled` in `src/game.js`). Same look. A coloured creature drawn before its colour mask had loaded is no longer kept in the wrong colour.
