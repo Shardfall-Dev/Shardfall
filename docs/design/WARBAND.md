@@ -1,6 +1,7 @@
 # The warband: a realm event that gathers players
 
-Online only. **Off by default**: the server setting `WARBAND=on` turns it on. The owner decides when (his ask, 2026-12-24: "something big that
+Online only. **Off by default**: the server setting `WARBAND=on` turns it on. Owner, 2026-12-24: "Test server first", so it is on
+in `server/deploy/fly.staging.toml` only. The owner decides when it goes further (his ask, 2026-12-24: "something big that
 happens in the realm and pulls players together"). Rules and numbers `shared/warband.js` (`SF_WARBAND`), server `server/src/world/warband.ts`,
 drawing `src/warband.js`.
 

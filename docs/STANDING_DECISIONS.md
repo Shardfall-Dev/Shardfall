@@ -484,3 +484,8 @@ STR, DEX and INT are shown in the Gear window itself, not only under Details (ow
 archive for now." The beta reel ("You got into the beta") sits at the top of the home page (click to play, never autoplay). The site
 shows only pictures taken in the current look; the older ones are kept in `docs/archive/website-media-2026-12-24/`.
 - House looks take crafters' deeds (owner, 2026-12-24: "To change color you need deed made by crafter", "Make it good not too hard but not too easy. Crafters need work"; `docs/design/HOUSE_LOOKS.md`): every new look on a house uses up a deed made by a player's Carpentry, Tailoring, Tinkering or Blacksmithing (`src/lookdeeds.js`). No keeper ever sells or buys one, and there is no gold fee. Plain looks are for a practised crafter, the finest for a master.
+
+## Warband event (owner, 2026-12-24)
+
+On the question of switching on the raiding warband: "Test server first". `WARBAND` is on for the test realm (`server/deploy/fly.staging.toml`)
+and stays off everywhere else until the owner says so. `docs/design/WARBAND.md`.
