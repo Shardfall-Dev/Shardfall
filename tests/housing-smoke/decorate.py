@@ -94,6 +94,11 @@ with sync_playwright() as p:
     r = pg.evaluate("() => { const r = document.querySelector('#hdbar').getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, W: innerWidth, H: innerHeight }; }")
     check(r['l'] >= 0 and r['r'] <= r['W'] and r['t'] >= 0 and r['b'] <= r['H'], 'on a phone held sideways the bar fits on the screen', r)
     pg.screenshot(path=os.path.join(shots, 'decorate_2_phone.png'))
+    # and upright: inside the screen and off the house
+    pg.set_viewport_size({'width': 390, 'height': 844}); pg.evaluate("() => { const S = __SF; if (!S.DEC.on) S.decOpen(); S.render(); }"); pg.wait_for_timeout(500)
+    r = pg.evaluate("() => { const r = document.querySelector('#hdbar').getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, W: innerWidth, H: innerHeight }; }")
+    check(r['l'] >= 0 and r['r'] <= r['W'] and r['t'] > r['H'] / 2 and r['b'] <= r['H'], 'on a phone held upright the bar fits in the lower half of the screen', r)
+    pg.screenshot(path=os.path.join(shots, 'decorate_3_upright.png'))
     check(not errs, 'no page errors', errs[:3])
     br.close()
 print('ALL PASS' if not fails else f'{len(fails)} FAILED'); sys.exit(1 if fails else 0)
