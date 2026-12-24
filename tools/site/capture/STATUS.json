@@ -1,1 +1,14 @@
-[]
+[
+ {
+  "id": "law-red-encounter",
+  "status": "online",
+  "title": "A red name on the road",
+  "note": "shot by tools/site/capture/online_shots.py (two real clients on the docker stack), not by shoot.js"
+ },
+ {
+  "id": "banner-war-standard",
+  "status": "online",
+  "title": "Banner war",
+  "note": "shot by tools/site/capture/online_shots.py (two real clients on the docker stack), not by shoot.js"
+ }
+]

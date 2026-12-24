@@ -15,7 +15,7 @@ standfirst: The mining town in its vale. Practical, loud, generous, and suspicio
 
 *A journeyman at Redbell Forge, over the noise. The shift changes at two.*
 
-:::figure The forge yard of Mynoc. Captured in the single-player game, v0.309.
+:::figure The forge yard of Mynoc. Captured in the single-player game, v0.330.
 ![The forge yard of Mynoc, the mining town](media/shots/mynoc-forge-800.webp)
 :::
 

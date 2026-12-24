@@ -15,7 +15,7 @@ standfirst: The royal capital and the start of most new lives. A guide to its di
 
 *The history of the city and its king is in [Abeerdoom and Lord Scottish](../abeerdoom.html). This page is for the first day.*
 
-:::figure The Exchange market at midday, the heart of the city. Captured in the single-player game, v0.309.
+:::figure The Exchange market at midday, the heart of the city. Captured in the single-player game, v0.330.
 ![The Exchange market of Abeerdoom at midday, crowded with townsfolk](media/shots/abeerdoom-exchange-market-800.webp)
 :::
 
