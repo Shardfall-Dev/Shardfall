@@ -1,7 +1,8 @@
 # Phone memory smoke (docs/qa/PHONE_MEMORY_PASS.md): what is far away is let go, and is back before it is seen.
 #   · a wide creature sheet is kept as its painted parts only, a small share of the sheet, and the sheet itself is not held;
 #   · a species near the screen but outside it is loaded before it is seen, and never let go while something of it is near;
-#   · past the budget the species nobody near needs go, oldest first, with their variants; seen again, they draw the same pixels;
+#   · past the budget the species nobody near needs go, oldest first, with their variants, but for one standing and one dead cell a facing;
+#     seen again, they draw the same pixels;
 #   · figure sheets nobody near wears go past their limit, never the player's own, and a townsman's come back.
 # usage: python3 tests/perf/memory.py Shardfall_v0.331.html [/path/to/chrome]
 import functools, http.server, json, os, sys, threading
@@ -23,8 +24,10 @@ RUN = """async () => { const S = __SF, P = S.P, B = S.BESTIARY, F = B.frame, M =
   const a = wide[0], before = pic(a);
   // one creature of the first species just outside the screen; everything else is long unused
   const m = S.spawnMon(a, 0, 0), k0 = S.CAM; let d = 0; while (S.pxOf(P.x + d, P.y)[0] < k0.x + S.LB.width + 300) d += .5; m.x = P.x + d; m.y = P.y; m.speed = 0;
-  M.max = 1; for (const k of wide) S.BSU[k] = performance.now() - 1e6; tick(); out.kept = live(a); out.left = wide.slice(1).filter(k => S.BSR[k] || S.BSI[k] || S.BSM[k] || S.BSL[k]); out.aliases = Object.keys(S.BALIAS).filter(k => wide.slice(1).includes(S.BALIAS[k]) && S.BSR[k]);
-  S.bsDrop(a); M.max = 1e9; await new Promise(r => setTimeout(r, 30)); tick(); out.back = await wait(() => live(a)); out.unseen = !m.pose; out.same = pic(a) === before; m.gone = true;
+  M.max = 1; for (const k of wide) S.BSU[k] = performance.now() - 1e6; tick(); out.kept = live(a); out.left = wide.slice(1).filter(k => S.bsBytes(k) > 2.5e6 || S.BSL[k] || !S.BSR[k][0].map); out.aliases = Object.keys(S.BALIAS).filter(k => wide.slice(1).includes(S.BALIAS[k]) && S.BSR[k] !== S.BSR[S.BALIAS[k]]);
+  { const k = wide.slice(1).find(k => B.mask[k]), L = S.BMOB[k].layout.animations, pose = q => { const c = document.createElement('canvas'); c.width = c.height = 160; const g = c.getContext('2d'); S.bsBlit(g, k, 0, 2, q, 0, 0, 160, 160); return c.toDataURL(); }, D = L.death.frames, a = pose(L.walk.frames[3]), d = pose(D[1]);
+    out.stub = [a === pose(L.idle.frames[0]), d === pose(D[D.length - 1]), a !== d]; const im = new Image(); im.src = B.src[k]; await im.decode(); const c = document.createElement('canvas'); c.width = c.height = 160; c.getContext('2d').drawImage(im, L.idle.frames[0] * 160, 320, 160, 160, 0, 0, 160, 160); out.stub.push(a === c.toDataURL()); }
+  S.bsDrop(a); M.max = 1e9; const full = k => !S.BSR[k][0].map && !(S.BSM[k] && S.BSM[k][0].map); await new Promise(r => setTimeout(r, 30)); tick(); out.back = await wait(() => full(a)); out.unseen = !m.pose; out.same = pic(a) === before; m.gone = true;
   // people
   const G = S.lifeTownGeo('abeerdoom'); P.x = G.center.x; P.y = G.center.y + 4; for (let i = 0; i < 30; i++) { S.render(); await new Promise(r => setTimeout(r, 40)); }
   const H = S.H3, n0 = Object.keys(H.img).length, mine = Object.keys(H.img).filter(k => H.mine && k.startsWith(H.mine[0] + '/') && H.mine[1].includes(k.split('/')[1]));
@@ -36,13 +39,14 @@ with sync_playwright() as p:
   ctx = b.new_context(viewport={'width': 844, 'height': 390}, device_scale_factor=3, is_mobile=True, has_touch=True); pg = ctx.new_page(); errs = []
   pg.on('pageerror', lambda e: errs.append(str(e)))
   pg.goto('http://127.0.0.1:%d/%s' % (srv.server_address[1], os.path.basename(path))); pg.wait_for_function('() => window.__CC && window.__SF'); pg.evaluate("o => __CC.quick(o)", {'name': 'Tess', 'town': 'abeerdoom'}); pg.wait_for_timeout(1500)
-  lim = pg.evaluate('() => [__SF.BSMEM.max, __SF.H3FAR.max]'); check(lim == [64e6, 360], 'a touch screen has the small budgets', lim)
+  lim = pg.evaluate('() => [__SF.BSMEM.max, __SF.H3FAR.max]'); check(lim == [64e6, 600], 'a touch screen has the small budgets', lim)
   r = pg.evaluate(RUN)
   check(r['loaded'] and r['share'] < .45 and not r['held'], f"a wide sheet is kept as its painted parts (at most {r['share']:.0%} of the sheet), the sheet itself is let go", r)
   check(r['kept'], 'a species just outside the screen is not let go', r)
   check(not r['left'] and not r['aliases'], 'the species nobody near needs go, with their variants', r)
+  check(all(r['stub']), 'one that was let go is still drawn as itself, standing, and a body lying down, until its sheet is back', r)
   check(r['back'] and r['unseen'] and r['same'], 'let go and near again: loaded before it is seen, with the same pixels', r)
-  f = r['fig']; check(f['n1'] <= f['mine'] + 60 and f['n1'] < f['n0'] and f['lost'] == 0 and f['mine'] > 10, f"figure sheets nobody near wears go ({f['n0']} to {f['n1']}), never your own", f)
+  f = r['fig']; check(f['n1'] <= f['mine'] + 90 and f['n1'] < f['n0'] and f['lost'] == 0 and f['mine'] > 10, f"figure sheets nobody near wears go ({f['n0']} to {f['n1']}), never your own", f)
   check(f['n2'] > f['n1'], 'the townspeople have theirs back', f)
   check(not errs, 'no page errors', errs[:3])
   b.close()

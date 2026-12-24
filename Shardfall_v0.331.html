@@ -25666,14 +25666,33 @@ function bsRows(src) {
    row.bx = its box in the cell [left, top, width, height] four by four. BSI[k] of such a species only says that it is there, and its size. */
 const BSBOX = {};
 function bsBoxes(k) { if (BSBOX[k] !== undefined) return BSBOX[k]; const b = BESTIARY.box && BESTIARY.box[k]; return (BSBOX[k] = b ? Uint8Array.from(atob(b), ch => ch.charCodeAt(0)) : null); }
-function bsPack(src, B) {
+/* on the screen now and not cut up yet. In the background a sheet takes several frames to arrive; one that nobody has seen before cannot wait for
+   that (older art would show meanwhile), so its <img> is asked for as well and the first to arrive is taken. Packed page: the line decides */
+const BSWANT = new Set(), BSNOW = {}, bsUrgent = t => { const k = BALIAS[t] || t; BSWANT.add(k); if (BSNOW[k] && !BSR[k] && !SF_ART.remote) { const f = BSNOW[k]; delete BSNOW[k]; f(); } return false; };
+async function bsPack(src, B, k) {
   const F = BESTIARY.frame, sw = src.naturalWidth || src.width, n = Math.round((src.naturalHeight || src.height) / F.height), N = Math.round(sw / F.width), rows = [];
   for (let r = 0; r < n; r++) {
+    if (r && !BSWANT.has(k)) await new Promise(ok => setTimeout(ok, 0));   // a facing at a time, so no frame waits for all eight; at once when somebody is looking at it
     const bx = B.subarray(r * N * 4, (r + 1) * N * 4), ix = new Int32Array(N); let w = 0, h = 1; for (let q = 0; q < N; q++) { ix[q] = w; w += bx[q * 4 + 2]; h = Math.max(h, bx[q * 4 + 3]); }
     const c = document.createElement('canvas'); c.width = w; c.height = h; c.ix = ix; c.bx = bx; const g = c.getContext('2d');
     for (let q = 0; q < N; q++) { const [x, y, bw, bh] = bx.subarray(q * 4, q * 4 + 4); g.drawImage(src, q * F.width + x, r * F.height + y, bw, bh, ix[q], 0, bw, bh); }
     rows.push(c); }
-  return rows;
+  if (src.close) src.close(); return rows;
+}
+/* the pixels of a wide sheet, decoded off the main thread where the browser can: as an <img> it was decoded in the middle of the frame that first
+   drew it, a tenth of a second or more on a phone. An <img> still does it where that fails (and asks again for a file lost on the line) */
+const bsImg = src => new Promise((ok, no) => { const im = SF_ART.img(src); im.onload = () => ok(im); im.onerror = () => no(new Error('lost')); });
+const bsPixels = src => (typeof createImageBitmap === 'function' ? fetch(src).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); }).then(b => createImageBitmap(b)) : Promise.reject(new Error('no createImageBitmap')))
+  .catch(() => bsImg(src));
+/* a species that was let go keeps two cells a facing, standing and lying dead (0.1 to 2 MB): met again after a jump across the map
+   it stands still for the moment its sheet takes, instead of being drawn in older art. row.map: which kept cell stands in for each column */
+function bsStub(k, rows) {
+  const A = BMOB[k].layout.animations, dead = A.death ? A.death.frames : [], last = dead[dead.length - 1], idle = A.idle ? A.idle.frames[0] : dead.length ? last : 0;
+  return rows.map(R => { const N = R.ix.length, keep = last == null || last === idle ? [idle] : [idle, last], bx = new Uint8Array(N * 4), ix = new Int32Array(N), map = new Uint8Array(N), at = {}, c = document.createElement('canvas'); let w = 0, h = 1;
+    for (const q of keep) { at[q] = w; w += R.bx[q * 4 + 2]; h = Math.max(h, R.bx[q * 4 + 3]); } c.width = w; c.height = h; const g = c.getContext('2d');
+    for (const q of keep) { const bw = R.bx[q * 4 + 2], bh = R.bx[q * 4 + 3]; g.drawImage(R, R.ix[q], 0, bw, bh, at[q], 0, bw, bh); }
+    for (let q = 0; q < N; q++) { const o = map[q] = dead.includes(q) ? last : idle; ix[q] = at[o]; bx.set(R.bx.subarray(o * 4, o * 4 + 4), q * 4); }
+    c.ix = ix; c.bx = bx; c.map = map; return c; });
 }
 const bsShut = im => ({ naturalWidth: im.naturalWidth || im.width, naturalHeight: im.naturalHeight || im.height, width: im.width, height: im.height, packed: true });
 /* a species' rows in another colour (b2TintSheet, src/bestiary2.js): a small sheet as a whole, a packed one row by row */
@@ -25696,8 +25715,18 @@ function bsSync(k) { for (const a in BALIAS) if (BALIAS[a] === k) { if (BSR[k]) 
 function bsLoad(k) {
   if (BALIAS[k]) { bsLoad(BALIAS[k]); bsSync(BALIAS[k]); return; }
   if (BSL[k] || !BESTIARY.src[k]) return; BSL[k] = 1;
-  BSU[k] = performance.now(); const box = bsBoxes(k), im = SF_ART.img(BESTIARY.src[k]); im.onload = () => { BSR[k] = box ? bsPack(im, box) : bsRows(im); BSI[k] = box ? bsShut(im) : im; bsSync(k); }; im.onerror = () => { BSF[k] = 1; console.warn('bestiary sheet failed to load:', k); };
-  if (BESTIARY.mask && BESTIARY.mask[k]) { const mk = SF_ART.img(BESTIARY.mask[k]); mk.onload = () => { BSM[k] = box ? bsPack(mk, box) : mk; bsSync(k); }; mk.onerror = () => { BSF[k] = 1; console.warn('bestiary mask failed to load:', k); }; }
+  BSU[k] = performance.now(); const box = bsBoxes(k), src = BESTIARY.src[k], msk = BESTIARY.mask && BESTIARY.mask[k], lost = what => () => { BSF[k] = 1; console.warn('bestiary ' + what + ' failed to load:', k); };
+  if (box) {
+    /* one of the two pictures, from whichever way brings it first; the other way's is thrown away */
+    const one = u => { let done = false; const cut = im => { if (done) { if (im.close) im.close(); return new Promise(() => { }); } done = true; const shut = bsShut(im); return bsPack(im, box, k).then(R => [R, shut]); };
+      return new Promise((ok, no) => { bsPixels(u).then(cut).then(ok, no); now.push(() => bsImg(u).then(cut).then(ok, () => { })); }); }, now = [];
+    const art = one(src), mask = msk ? one(msk) : null, put = ([R, shut]) => { BSR[k] = R; BSI[k] = shut; BSWANT.delete(k); delete BSNOW[k]; bsSync(k); }, putM = ([M]) => { BSM[k] = M; bsSync(k); };
+    BSNOW[k] = () => now.forEach(f => f());
+    if (BSR[k]) Promise.all([art, mask]).then(([a, M]) => { put(a); if (M) putM(M); }).catch(lost('sheet'));   // back again: sheet and mask together, or the new cells would take their colours from the mask of the kept ones
+    else { art.then(put).catch(lost('sheet')); if (mask) mask.then(putM).catch(lost('mask')); }
+    return; }
+  const im = SF_ART.img(src); im.onload = () => { BSR[k] = bsRows(im); BSI[k] = im; bsSync(k); }; im.onerror = lost('sheet');
+  if (msk) { const mk = SF_ART.img(msk); mk.onload = () => { BSM[k] = mk; bsSync(k); }; mk.onerror = lost('mask'); }
 }
 /* packed page: a creature whose sheet (or colour mask) is still on its way over the network is its shadow for that moment, never older art or the wrong colour; one that is lost for good falls back as before */
 const BSF = {}, bsComing = t => { if (!SF_ART.remote) return false; const k = BALIAS[t] || t; return !!(BESTIARY.src[k] && BSL[k] && !BSF[k] && (!BSI[k] || (BESTIARY.mask && BESTIARY.mask[k] && !BSM[k]))); };
@@ -25783,7 +25812,7 @@ function bsScaled(type, v, row, col, dw, dh, whole) {
 }
 /* where one cell of a species' sheet is drawn from, at the size asked for: [image, x of the part kept, its offset in the cell (x, y), its size]; recoloured by the variant when it has one */
 function bsSrc(type, v, row, col, dw, dh, whole) {
-  const F = BESTIARY.frame, vr = bsVr(type, v), R0 = BSR[type][row]; BSU[BALIAS[type] || type] = bsNow;
+  const F = BESTIARY.frame, vr = bsVr(type, v), R0 = BSR[type][row]; BSU[BALIAS[type] || type] = bsNow; if (R0.map) { col = R0.map[col]; bsUrgent(type); }
   if (dw !== F.width || dh !== F.height) { const c = bsScaled(type, v, row, col, dw, dh, whole); return [c, 0, c.ox, c.oy, c.width, c.height]; }
   if (vr && vr.primary && (BSM[type] || vr.rare) && BSI[type]) { const c = bsCell(type, v, row, col); return [c, 0, c.ox, c.oy, c.width, c.height]; }
   if (R0.ix) { const [x, y, w, h] = R0.bx.subarray(col * 4, col * 4 + 4); return [R0, R0.ix[col], x, y, w, h]; }
@@ -25852,7 +25881,9 @@ function drawBestiaryCorpse(g, e, x, y) {
 const bsBytes = k => [BSR[k], BSM[k]].reduce((n, R) => n + (Array.isArray(R) ? R.reduce((a, c) => a + c.width * c.height * 4, 0) : 0), 0);
 function bsNeed(t) { const k = BALIAS[t] || t; if (k.endsWith('~dead')) { if (BSI[k]) BSU[k] = bsNow; return; } if (!BESTIARY.src[k] || !bsLayout(k)) return; BSU[k] = bsNow; if (!BSL[k]) bsLoad(k); }
 function bsDrop(k) {
-  const all = [BSR[k], BSM[k]].filter(Array.isArray).flat(); for (const a of [k, ...Object.keys(BALIAS).filter(a => BALIAS[a] === k)]) { delete BSR[a]; delete BSI[a]; delete BSM[a]; } delete BSL[k]; delete BSU[k]; BSMEM.gone++;
+  const all = [BSR[k], BSM[k]].filter(Array.isArray).flat(), as = [k, ...Object.keys(BALIAS).filter(a => BALIAS[a] === k)], own = !BESTIARY.src[k];   // own: a recoloured death strip, made again from its base
+  const R = own ? null : bsStub(k, BSR[k]), M = R && BSM[k] ? bsStub(k, BSM[k]) : null;
+  for (const a of as) if (R) { BSR[a] = R; if (M) BSM[a] = M; } else { delete BSR[a]; delete BSI[a]; } delete BSL[k]; delete BSU[k]; BSMEM.gone++;
   setTimeout(() => { for (const c of all) c.width = c.height = 0; }, 0);   // emptied after this frame's drawing: Safari frees a canvas late otherwise
 }
 function artNear() {
@@ -25863,17 +25894,18 @@ function artNear() {
     const m = e === P ? P.mount && P.mount.type : e.mount; if (typeof m === 'string') { bsNeed(m); if (RIDE_ART.over[m]) bsNeed(RIDE_ART.over[m]); } if (typeof e.form === 'string') bsNeed(e.form);
     if (typeof n3Near === 'function') n3Near(e); }
   if (P.mount && P.mount.type) { bsNeed(P.mount.type); if (RIDE_ART.over[P.mount.type]) bsNeed(RIDE_ART.over[P.mount.type]); } if (P.mg && P.mg.form) bsNeed(P.mg.form.type);
-  let sum = 0; const old = []; for (const k in BSR) { if (BALIAS[k]) continue; const n = bsBytes(k); if (!n || !(bsLayout(k) || BESTIARY.src[k])) continue; if (!BSR[k][0].ix) continue; sum += n; if (bsNow - (BSU[k] || 0) > BSMEM.idle && (BESTIARY.src[k] || k.endsWith('~dead'))) old.push([BSU[k] || 0, k, n]); }
+  let sum = 0; const old = []; for (const k in BSR) { if (BALIAS[k]) continue; const n = bsBytes(k); if (!n || !(bsLayout(k) || BESTIARY.src[k])) continue; if (!BSR[k][0].ix || BSR[k][0].map || (BESTIARY.mask && BESTIARY.mask[k] && !BSM[k])) continue; sum += n; if (bsNow - (BSU[k] || 0) > BSMEM.idle && (BESTIARY.src[k] || k.endsWith('~dead'))) old.push([BSU[k] || 0, k, n]); }
   old.sort((a, b) => a[0] - b[0]); for (const [, k, n] of old) { if (sum <= BSMEM.max) break; bsDrop(k); sum -= n; }
   h3Far();
 }
 /* the figure sheets the same way: every clip of every piece anybody ever wore stayed loaded (975 sheets, 90 MB before decoding, after seven
-   minutes). Past H3FAR.max those that nobody near has worn for a minute go; people coming near have theirs asked for again (n3Near, src/npc3d.js). */
-const H3FAR = { max: (() => { try { return matchMedia('(pointer:coarse)').matches ? 360 : 1400; } catch (_) { return 700; } })(), idle: 60000, gone: 0 };
+   minutes). Past H3FAR.max those that nobody near has worn for a minute and a half go; people coming near have theirs asked for again (n3Near, src/npc3d.js). The
+   whole outfits' standing and walking sheets always stay: a person is drawn from them while the pieces load. */
+const H3FAR = { max: (() => { try { return matchMedia('(pointer:coarse)').matches ? 600 : 1400; } catch (_) { return 700; } })(), idle: 90000, gone: 0 };
 function h3Far() {
   if (H3.mine) for (const j of H3.mine[1]) for (const c of (j && HERO3D.have[H3.mine[0]][j]) || []) H3.use[H3.mine[0] + '/' + j + '/' + c] = bsNow;   // your own: never
   const ks = Object.keys(H3.img); let over = ks.length - H3FAR.max; if (over <= 0) return;
-  for (const [t, k] of ks.map(k => [H3.use[k] || 0, k]).sort((a, b) => a[0] - b[0])) { if (over <= 0 || bsNow - t < H3FAR.idle) break; delete H3.img[k]; delete H3.ghost[k]; delete H3.use[k]; H3FAR.gone++; over--; }
+  for (const [t, k] of ks.map(k => [H3.use[k] || 0, k]).sort((a, b) => a[0] - b[0])) { if (over <= 0 || bsNow - t < H3FAR.idle) break; if (/\/outfit_.*\/(Idle|Walk)$/.test(k)) continue; delete H3.img[k]; delete H3.ghost[k]; delete H3.use[k]; H3FAR.gone++; over--; }
 }
 /* draws one actor and records its real height above the feet for its overhead name (e._nh, back-buffer px; rises fast, settles slowly) */
 function drawEnt(e) {
@@ -25929,7 +25961,7 @@ function drawEnt0(e) {
   else if (e.kind === 'player') drawPlayer3D(g, e, x, y);                              // the player: the 3D sheets (drawPlayer3D); nothing but the shadow until they load
   // creature art, best first: a decoded bestiary sheet, a legacy MON_SHEETS sheet, the scout tint, then procedural art.
   // A sheet that is still decoding (or failed to load) falls through, so a creature is never drawn invisible.
-  else if ((e.kind === 'mon' || (e.kind === 'pet' && e.type)) && (BSL[e.type] || bsLoad(e.type), BSI[e.type]) && !bsComing(e.type) && drawBestiary(g, e, x, y)) { }
+  else if ((e.kind === 'mon' || (e.kind === 'pet' && e.type)) && (BSL[e.type] || bsLoad(e.type), BSI[e.type] || bsUrgent(e.type)) && !bsComing(e.type) && drawBestiary(g, e, x, y)) { }
   else if ((e.kind === 'mon' || (e.kind === 'pet' && e.type)) && bsComing(e.type)) { }
   else if ((e.kind === 'mon' || (e.kind === 'pet' && e.type)) && MSI[e.type]) { const a0 = g.globalAlpha; g.globalAlpha = a0 * rareAlpha(e); drawSheet(g, e.type, e.sect, sheetFrame(e), x, y); g.globalAlpha = a0; }
   else if (e.kind === 'mon' || (e.kind === 'pet' && e.type)) { const s = beastSprite(e), a0 = g.globalAlpha; g.imageSmoothingEnabled = false; g.globalAlpha = a0 * rareAlpha(e); g.drawImage(s, Math.round(x - s.ox), Math.round(y - s.oy)); g.globalAlpha = a0; if (e.rooted > GT) { g.fillStyle = 'rgba(120,90,50,.6)'; g.fillRect(x - 12, y - 4, 24, 4); } }
