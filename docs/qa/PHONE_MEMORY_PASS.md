@@ -105,6 +105,16 @@ Of what is left on the online page, about 420 MB is pictures Chrome keeps unpack
 
 Same look: 450 figures in random clothes, clips, facings and frames, 110 of Abeerdoom's people with every frame of what they were doing, and 28 of them seated: identical pixels.
 
-Processor slowed four times: people get their clothes at the same pace in the first seconds after entering, and the loading cover of the online page lifts no later (26.6 and 32.2 s before, 23.8 and 29.3 s after). Frame times in town vary more between two runs of the same build than between the builds. People keep their last frame for a moment more often than before: 7 times a frame right after entering, falling to about one every two or three frames after ten seconds.
+Processor slowed four times: people get their clothes at the same pace in the first seconds after entering, and the loading cover of the online page lifts no later (26.6 and 32.2 s before, 23.8 and 29.3 s after). The final builds at the same time, median / slowest 5 % of frames in ms:
+
+| | Part 1 | Part 2 |
+|---|---|---|
+| Standing, 6 to 11 s after entering | 78 / 178 | 106 / 186 |
+| Standing, 11 to 16 s | 84 / 172 | 108 / 233 |
+| Standing, 16 to 21 s | 131 / 366 | 79 / 234 |
+| First round of the town | 135 / 301 | 160 / 356 |
+| Second round | 103 / 246 | 103 / 238 |
+
+One run of the same build can differ from the next as much as these do. The first ten seconds may still be a little slower, while your own clothes are unpacked. People drawn with their last frame for a moment: 51 / 46 times in the first six seconds, 5 / 25 in the first round, 0 / 4 in the second.
 
 Seen on the way, in both builds: with the processor slowed four times the first 10 to 30 seconds in the world have single frames of several seconds. Not looked into.
