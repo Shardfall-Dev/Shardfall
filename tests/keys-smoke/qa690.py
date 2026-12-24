@@ -188,6 +188,10 @@ with sync_playwright() as p:
     check('Next hostile' in hint and 'Next person' in hint, 'the controls hint calls Q Next hostile and lists Next person', hint)
     # QA-12: every label is laid out clear of the others (names and speech bubbles together)
     pg.wait_for_timeout(1500)
+    # townsfolk speak when they like, so the three people nearest the tamer are given a line each: there is always a bubble to lay out
+    pg.evaluate("""() => { const S = __SF, P = S.P; [...S.ents].filter(e => (e.kind === 'npc' || e.kind === 'ally') && e.name).sort((a, b) => Math.hypot(a.x - P.x, a.y - P.y) - Math.hypot(b.x - P.x, b.y - P.y))
+        .slice(0, 3).forEach((e, i) => { e.say = { t: ['Fresh bread, still warm from the oven!', 'Mind the cart, friend.', 'A fine day for a walk to the river.'][i], until: S.GT + 5 }; }); }""")
+    pg.wait_for_function("() => __SF.NPM.pool.slice(0, __SF.NPM.shown).some(l => l.say)", timeout=20000)
     lab = pg.evaluate("() => __SF.NPM.pool.slice(0, __SF.NPM.shown).map(l => ({ n: l.text, s: !!l.say, x: l.x, b: l.y - l.oy, w: l.w, h: l.h, c: l.crowded }))")
     overl = []
     for i, a in enumerate(lab):

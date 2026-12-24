@@ -34,6 +34,15 @@ with sync_playwright() as p:
         a = pos(); k.down(key); pg.wait_for_timeout(ms); c = pos(); k.up(key)
         if hold: k.up(hold)
         pg.wait_for_timeout(250); return moved(a, c)
+    def pace(key, hold=None):   # metres per second of the game's own clock while the key walks, so a slow machine changes nothing
+        ev("() => { __SF.P.stam = __SF.P.maxStam || 100; __SF.P.sprintOn = false; }")
+        if hold: k.down(hold)
+        a = pos(); k.down(key); pg.wait_for_function("a => Math.abs(__SF.P.x - a[0]) + Math.abs(__SF.P.y - a[1]) > .01", arg=a, timeout=20000)
+        v = ev("""() => new Promise(done => { const S = __SF, P = S.P, x = P.x, y = P.y, t = S.GT, end = performance.now() + 20000;
+            const look = () => { const dt = S.GT - t; if (dt >= .3 || performance.now() > end) done(dt > 0 ? (Math.abs(P.x - x) + Math.abs(P.y - y)) / dt : 0); else requestAnimationFrame(look); }; look(); })""")
+        k.up(key)
+        if hold: k.up(hold)
+        pg.wait_for_timeout(250); return v
     def free_spot():   # walk until a clear patch is under us (the start tile can sit by a wall)
         for key in ('s', 'd', 'w', 'a'):
             if walk(key, 300) > .3: return
@@ -73,13 +82,13 @@ with sync_playwright() as p:
     # --- the run key ---
     ev("() => { __SF.kbAssign('mv:l', 'a', true); __SF.kbAssign('mv:u', 'w', true, 0); }")
     reset_keys(); ev("() => { delete __SF.SETTINGS.sprintToggle; }")
-    d_walk = walk('w'); d_run = walk('w', hold='Shift')
+    d_walk = pace('w'); d_run = pace('w', hold='Shift')
     check(d_run > d_walk * 1.1, 'Shift held: running is faster than walking', [d_walk, d_run])
     ev("() => __SF.kbAssign('mv:sprint', 'x')"); pg.wait_for_timeout(50)
-    d_x = walk('w', hold='x')
+    d_x = pace('w', hold='x')
     k.down('Shift'); k.down('w'); pg.wait_for_timeout(250); sh_run = ev("() => !!__SF.P.sprinting"); k.up('w'); k.up('Shift'); pg.wait_for_timeout(250)
-    d_sh = walk('w', hold='Shift')   # distance comes in whole game steps: one extra step in 500 ms reads ~10 % more, so the margin is wider than a step (QA 2026-12-18)
-    check(d_x > d_walk * 1.1 and not sh_run and d_sh < d_walk * 1.18, 'run key moved to X: X runs, Shift no longer does', [d_walk, d_x, d_sh, sh_run])
+    d_sh = pace('w', hold='Shift')
+    check(d_x > d_walk * 1.1 and not sh_run and d_sh < d_walk * 1.1, 'run key moved to X: X runs, Shift no longer does', [d_walk, d_x, d_sh, sh_run])
     ev("() => { __SF.SETTINGS.sprintToggle = true; __SF.P.stam = 100; __SF.P.sprintOn = false; }")
     k.press('x'); pg.wait_for_timeout(80); on1 = ev("() => !!__SF.P.sprintOn"); k.press('x'); pg.wait_for_timeout(80); on2 = ev("() => !!__SF.P.sprintOn")
     check(on1 and not on2, 'toggle mode: X once switches running on, again off', [on1, on2])

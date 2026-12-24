@@ -81,7 +81,7 @@ with sync_playwright() as pw:
     D = "__SF.DOORS.find(d => d.x === %d && d.y === %d)" % (door['x'], door['y'])
     check('six kit doors registered at the Quay, open by default', door['n'] == 6 and door['open'] and door['id'] == 'door_open_left_x', door)
     tp(page, door['x'] + .5, door['y'] + 1.1); page.wait_for_timeout(100); clear(page)
-    page.keyboard.press('e'); page.keyboard.press('e'); page.wait_for_timeout(150)
+    J(page, "(() => { for (let i = 0; i < 2; i++) for (const t of ['keydown', 'keyup']) document.body.dispatchEvent(new KeyboardEvent(t, { key: 'e', code: 'KeyE', bubbles: true, cancelable: true })); })()"); page.wait_for_timeout(150)   # in one go: on a busy machine two real presses fell further apart than the debounce, and the door rightly opened again
     s1 = J(page, f"[{D}.open, {D}.leaf.id]")
     check('keyboard E closes once; the immediate repeat is debounced', s1 == [False, 'door_closed_x'] and [e for e in played(page) if not e.startswith('world.')] == ['door.wood.close'], [s1, played(page)])
     page.wait_for_timeout(500); clear(page); page.click('#b-int'); page.wait_for_timeout(150)
@@ -230,10 +230,15 @@ with sync_playwright() as pw:
     # ---------- concurrency, concealment, zone change ----------
     clear(page); J(page, "(() => { for (let i = 0; i < 30; i++) SFXA.play('hit.flesh', { key: 'x' + i }); })()"); vs = J(page, "SFXA.stats.voices")
     check('never more than 14 voices', vs <= 14, vs)
-    page.wait_for_timeout(600)
-    hid = J(page, """(() => { const S = __SF, P = S.P; const m = S.addEnt({ kind: 'mon', type: 'smuggler', name: 'x', x: P.x + 2, y: P.y, hp: 9, max: 9, state: 'idle', home: { x: P.x + 2, y: P.y }, sect: 0, hidden: true }); const r = SFXA.play('combat.warn', { pos: m, ent: m }); m.gone = true; return r === null; })()""")
+    # the 30 blows above fill every voice, and on a busy machine the audio clock runs late: until they have ended, a chest or a far
+    # blast rightly finds no room and the checks below could go either way. So wait for silence, not for 600 ms.
+    quiet = "SFXA.ctx.state === 'running' && SFXA.stats.voices === 0 && SFXA.stats.pending === 0"
+    J(page, "SFXA.stopCat('all'); SFXA.cancelPending()"); page.wait_for_function(quiet, timeout=15000)
+    # the same foe in the same place, hidden and then seen: silence alone could be an engine that plays nothing at all
+    hid = J(page, """(() => { const S = __SF, P = S.P; const m = S.addEnt({ kind: 'mon', type: 'smuggler', name: 'x', x: P.x + 2, y: P.y, hp: 9, max: 9, state: 'idle', home: { x: P.x + 2, y: P.y }, sect: 0, hidden: true }); const r = SFXA.play('combat.warn', { pos: m, ent: m }); m.hidden = false; const seen = SFXA.play('combat.warn', { pos: m, ent: m }); m.gone = true; return r === null && seen !== null; })()""")
     far = J(page, "(() => { const P = __SF.P; return SFXA.play('hit.flesh', { pos: { x: P.x + 25, y: P.y } }) === null && SFXA.play('combat.blast', { pos: { x: P.x + 25, y: P.y } }) !== null; })()")
     check('hidden foes are silent; interaction range 18, large impacts 28', hid and far, [hid, far])
+    J(page, "SFXA.stopCat('all'); SFXA.cancelPending()"); page.wait_for_function(quiet, timeout=15000)
     J(page, "(() => { const P = __SF.P; SFXA.play('chest.open', { pos: { x: P.x, y: P.y }, delay: 2 }); })()"); before = J(page, "SFXA.stats.pending")
     tp(page, 300.5, 296.5); page.wait_for_timeout(300)
     check('zone change cancels pending sounds', before >= 1 and J(page, "SFXA.stats.pending") == 0, [before, J(page, "SFXA.stats.pending")])
