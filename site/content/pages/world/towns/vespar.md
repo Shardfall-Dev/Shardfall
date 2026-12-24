@@ -15,7 +15,7 @@ standfirst: The river-trade town of boats, bridges and ledgers. Everyone in it i
 
 *A factor of Vespar, to a stranger off the boat. Not rich, not poor, careful.*
 
-:::figure A street in Vespar. Captured in the single-player game, v0.309.
+:::figure A street in Vespar. Captured in the single-player game, v0.330.
 ![A street in Vespar, the river-trade town](media/shots/vespar-street-800.webp)
 :::
 

@@ -48,20 +48,20 @@
     });
   };
   if (tables.length) { fit(); var rt; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(fit, 150); }); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit); }
-  // The trailer: a poster until clicked, never autoplay. The box keeps its 16:9 shape while the video loads; if it cannot play,
+  // The video: a poster until clicked, never autoplay. The box keeps its shape while the video loads; if it cannot play,
   // the poster comes back with a message and a direct link.
   document.querySelectorAll('.video').forEach(function (box) {
     var b = box.querySelector('.play-tr'); if (!b) return; b.hidden = false;
     var poster = box.innerHTML;
     var start = function () {
       var v = document.createElement('video'); v.controls = true; v.playsInline = true; v.preload = 'auto'; v.src = box.dataset.src;
-      v.poster = box.querySelector('img').src; v.width = 1100; v.height = 619;
-      v.setAttribute('aria-label', box.dataset.label || 'Trailer');
+      var im = box.querySelector('img'); v.poster = im.src; v.width = im.getAttribute('width'); v.height = im.getAttribute('height');
+      v.setAttribute('aria-label', box.dataset.label || 'Video');
       if (box.dataset.captions) { var t = document.createElement('track'); t.kind = 'captions'; t.srclang = 'en'; t.label = 'English'; t.src = box.dataset.captions; v.appendChild(t); }
       v.addEventListener('error', function () {
         box.innerHTML = poster;
         var m = document.createElement('p'); m.className = 'vid-msg'; m.setAttribute('role', 'status');
-        m.innerHTML = 'The trailer could not be played here. <a href="' + box.dataset.src + '">Open the video file</a> or <button type="button" class="retry">try again</button>.';
+        m.innerHTML = 'The video could not be played here. <a href="' + box.dataset.src + '">Open the video file</a> or <button type="button" class="retry">try again</button>.';
         box.appendChild(m); var r = box.querySelector('.play-tr'); if (r) { r.hidden = false; r.addEventListener('click', start); }
         m.querySelector('.retry').addEventListener('click', start);
       });

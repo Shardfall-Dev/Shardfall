@@ -30,7 +30,7 @@ still applies, and the best ore stays rare.
 | [Sorrowstone](sorrowstone.html) | 5 | Mirefen, in the Southern Reach | 4 | the Lich of Sorrowstone |
 | [Wyrmhold](wyrmhold.html) | 6 | Greyspine, in the far east | 4 | the Archdaemon |
 
-:::figure A passage in Hollowdeep, third of the six. A creature was placed in the passage for this picture, in a test build of the single-player game, v0.309.
+:::figure A passage in Hollowdeep, third of the six. A creature was placed in the passage for this picture, in a test build of the single-player game, v0.330.
 ![A passage in Hollowdeep with a creature ahead, lit by lantern light](media/shots/dungeon-hollowdeep-800.webp)
 :::
 

@@ -7,7 +7,7 @@ rows: [E2, B3]
 sources: [docs/lore/LORE_BIBLE.md, docs/design/DUNGEONS.md]
 checked: v0.309
 wiki: [dungeons, hollowdeep]
-og_image: shots/dungeon-hollowdeep
+og_image: shots/new-hollowdeep
 standfirst: Tier 3. The abandoned mine under the Northern Ridge: three levels, the best ore in Anniabreen at the bottom, and the Hollow Mother.
 ---
 
@@ -15,7 +15,7 @@ standfirst: Tier 3. The abandoned mine under the Northern Ridge: three levels, t
 
 *A hard-rock miner of Mynoc. She says she will tell you what she knows, which is the mountain, and nothing else.*
 
-:::figure A passage in Hollowdeep. A creature was placed in the passage for this picture, in a test build of the single-player game, v0.309.
+:::figure A passage in Hollowdeep. A creature was placed in the passage for this picture, in a test build of the single-player game, v0.330.
 ![A passage in Hollowdeep with a creature ahead](media/shots/dungeon-hollowdeep-800.webp)
 :::
 
