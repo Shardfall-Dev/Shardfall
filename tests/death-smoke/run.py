@@ -52,6 +52,7 @@ with sync_playwright() as p:
     out.corpse = S.ents.filter(e => e.mine && e.kind === 'corpse').length; out.safe = !!P.deathSafe; window.__body = S.ents.filter(e => e.mine && e.kind === 'corpse').pop(); out.items = window.__body.cont.items.length;
     P.ghostAt = S.GT - 20; const s = S.SHRINES.find(z => z.id === P.bound); S.resurrect({ x: s.x + .5, y: s.y + .5 }); out.msg = last();""")
   check(r['corpse'] == 1 and not r['safe'] and r['items'] > 0 and 'body still holds your belongings' in r['msg'], 'open ground death with a loaded body: the message says the body holds your belongings', r)
+  spot_open = r['spot']
   # the body emptied before the wake-up: say so
   r = ev(HELP + """const body = window.__body; P.x = body.x; P.y = body.y; P.ghost = false; P.hp = 50;
     body.cont.items.length = 0; P.ghost = true; P.ghostAt = S.GT - 20; S.resurrect(); out.msg = last();""")
@@ -76,6 +77,20 @@ with sync_playwright() as p:
   check(r['head'] and r['back'] == 1 and 'back on' in r['msg'], 'Take on one worn piece puts it straight back on', r)
   r = ev(HELP + "document.querySelector('[data-a=takeall]').click(); " + NOW)
   check(r['back'] == len(wore) and 'back on' in r['msg'] and r['audit'], 'Take all puts the rest back on; nothing is doubled', r)
+  # the clothing bless deed (docs/design/BLESS_DEED.md): the real buttons, pressed twice; then death, a save and a reload
+  r = ev(HELP + """S.ents.filter(e => e.mine && e.kind === 'corpse').forEach(e => S.rmEnt(e)); P.ghost = false; P.hp = 50; for (const s in P.equip) P.equip[s] = null; P.pack.items.length = 0;
+    const put = id => { const it = S.SF.newItem(id, 1); P.pack.items.push(it); return it; }; const d = [put('bless_deed'), put('bless_deed'), put('bless_deed')], cloak = put('cloak'), robe = put('robe'); put('leather_cap'); put('dagger');
+    S.SF.EQ.equipItem(P, { uid: cloak.uid }); window.__bl = { cloak: cloak.uid, robe: robe.uid }; const q = s => document.querySelector(s); out.steps = [];
+    for (const [i, t] of [[0, cloak], [1, robe]]) { const el = document.createElement('div'); el.innerHTML = bagActions(d[i]); out.btn = !!el.querySelector('[data-a=blessopen]'); S.ACT.blessopen({ u: d[i].uid }); out.rows = document.querySelectorAll('[data-a=blessdo]').length;
+      q('[data-a=blessdo][data-t="' + t.uid + '"]').click(); const once = !!t.blessed; q('[data-a=blessdo][data-t="' + t.uid + '"]').click(); out.steps.push([once, t.blessed === true, P.pack.items.filter(x => x.id === 'bless_deed').length]); }
+    out.tip = S.itemTip(cloak); out.msg = last();""")
+  check(r['btn'] and r['steps'] == [[False, True, 2], [False, True, 1]] and r['rows'] == 1 and 'Blessed: Robe' in r['msg'], 'the bless deed: choose the piece, press twice; one deed each; armour, weapons and blessed pieces are not offered', r)
+  check('stays with you when you die' in r['tip'] and '(blessed)' in r['tip'], 'a blessed piece says so', r['tip'][:300])
+  r = ev(HELP + """P.x = %f; P.y = %f; S.playerDies(null); const b = S.ents.filter(e => e.mine && e.kind === 'corpse').pop(); out.body = b.cont.items.map(i => i.id).sort(); out.drawn = Object.keys(b.gear.slots); S.save();""" % tuple(spot_open))
+  check(r['body'] == ['bless_deed', 'dagger', 'leather_cap'] and 'cloak' not in r['drawn'], 'at death the unused deed and the rest lie on the body, the blessed clothes do not', r)
+  pg.reload(); pg.wait_for_timeout(700); pg.click('[data-c=cont]'); pg.wait_for_timeout(1200)
+  r = ev(HELP + "const w = P.equip.cloak, k = P.pack.items.find(i => i.id === 'robe'); out.on = !!(w && w.blessed && w.uid); out.pack = !!(k && k.blessed); out.sell = S.SF.npcSellRefusal(k); P.ghostAt = S.GT - 20; S.resurrect();")
+  check(r['on'] and r['pack'] and 'blessed' in r['sell'], 'after a reload the blessed cloak is still worn, the robe still carried, and no merchant buys it', r)
   # the flag survives a save while a ghost
   r = ev(HELP + """const s = S.SHRINES.find(z => z.id === 'abeerdoom'); die(s, 0, 3); S.save(); out.saved = JSON.parse(localStorage.getItem('shardfall.save.v1')).char.deathSafe""")
   check(r['saved'] is True, 'the protected-death flag is saved while a ghost', r)

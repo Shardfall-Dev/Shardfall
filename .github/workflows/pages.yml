@@ -1,4 +1,6 @@
-# Publish the game on GitHub Pages every time main changes, after every check in ci.yml has passed (browser suites included).
+# Publish the website, the wiki and the offline test build on GitHub Pages every time main changes (docs/AUTOMERGE.md, "Publishing").
+# A game change is published only after every check in ci.yml has passed for its exact files (browser suites included). A change to
+# the website or docs alone runs the site checks and is published in minutes, with the newest game that has passed.
 # The official website (tools/site/build_site.js, from site/content and site/src) is published at the domain root; the offline test build at /play/ (owner, 2026-12-17).
 # The player wiki (tools/wiki/build_wiki.js, generated from the game's own data) is published beside it at /wiki/.
 # The newest Shardfall_vX.Y.Z.html becomes the site's front page (index.html); the sound and music it loads go beside it.
@@ -16,22 +18,48 @@ on:
       - '.claude/skills/**'
       - '.claude/agents/**'
   workflow_dispatch:
+    inputs:
+      full:
+        description: "Run every game test first, even if only the website changed"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
   pages: write
   id-token: write
 
-concurrency:
-  group: pages
-  cancel-in-progress: false   # never kill a deploy half way: a newer push waits, and the newest waiting one wins
-
 jobs:
-  checks:   # every check, browser suites and soak included, must pass before a deploy (v0.33.1: no advisory smoke)
+  plan:   # route=publish: nothing here needs a new round of game tests. Anything else, an error included, means the full round.
+    runs-on: ubuntu-latest
+    outputs:
+      route: ${{ steps.plan.outputs.route }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+          FULL: ${{ inputs.full }}
+        run: node .github/scripts/publish-plan.js plan
+
+  checks:   # every check, browser suites and soak included, must pass before a game change is published (v0.33.1: no advisory smoke)
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.outputs.route != 'publish' }}
+    concurrency:   # one round at a time: a newer game push waits, and the newest waiting one wins. Website publishes don't wait here
+      group: pages-checks
+      cancel-in-progress: false
     uses: ./.github/workflows/ci.yml
 
   deploy:
-    needs: checks
+    needs: [plan, checks]
+    if: ${{ !cancelled() && (needs.checks.result == 'success' || (needs.plan.outputs.route == 'publish' && needs.checks.result == 'skipped')) }}
+    concurrency:   # one deploy at a time, never killed half way. Each works out what is newest when it starts, so order can't go wrong
+      group: pages
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -48,12 +76,36 @@ jobs:
       - uses: actions/checkout@v5
         if: steps.pages.outputs.enabled == 'true'
         with:
+          ref: main   # the newest main, not this run's commit: the next step picks what may be published from it
           fetch-depth: 0
           filter: blob:none
       - uses: actions/setup-node@v5
         if: steps.pages.outputs.enabled == 'true'
         with:
           node-version: 22
+      - name: Take the newest website, and the newest game that passed a full round
+        if: steps.pages.outputs.enabled == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PASSED: ${{ needs.checks.result == 'success' && github.sha || '' }}
+        run: node .github/scripts/publish-plan.js compose
+      - uses: actions/setup-python@v6
+        if: steps.pages.outputs.enabled == 'true'
+        with:
+          python-version: '3.12'
+      - name: Site checks, on exactly the files that are published below
+        if: steps.pages.outputs.enabled == 'true'
+        env:
+          CHROME: /usr/bin/google-chrome
+        run: |
+          pip install playwright pillow
+          python3 tests/check-site.py
+          G="$PWD/$(ls Shardfall_v*.html | grep -v _offline | sort -V | tail -n 1)"
+          python3 tests/site-smoke/tables.py "$G" > "$RUNNER_TEMP/tables.log" 2>&1 & tables=$!
+          rc=0; python3 tests/site-smoke/pages.py "$G" || rc=1
+          wait $tables || rc=1; cat "$RUNNER_TEMP/tables.log"
+          git diff --quiet   # the checks left the files as they were
+          exit $rc
       # Owner 2026-12-17: the website is the domain's home page, the offline test build lives at /play/, old /launch/ links and the
       # old root game file redirect (tools/site/root_files.js). The website build empties its folder, so it runs first.
       - name: Build the website (/)

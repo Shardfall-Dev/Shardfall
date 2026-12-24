@@ -21,7 +21,7 @@ def boot(b, q=''):
   pg.evaluate("o => __CC.quick(o)", {'name': 'Tess'}); pg.wait_for_timeout(300); return pg, errs
 STEP = "window.__step = (s, each) => { const S = __SF; for (let i = 0; i < s * 20; i++) { if (!S.P.ghost) S.P.hp = S.SF.maxHp(S.P); S.update(.05); if (each && each()) return true; } return false; };"
 def shot(pg, name):
-  if shots: pg.evaluate("() => { window.__rafCb && window.__rafCb(performance.now()); }"); pg.wait_for_timeout(200); pg.evaluate("() => { window.__rafCb && window.__rafCb(performance.now()); }"); pg.screenshot(path=os.path.join(shots, name + '.png'))
+  if shots: pg.evaluate("() => { __SF.render(); }"); pg.wait_for_timeout(200); pg.evaluate("() => { __SF.render(); }"); pg.screenshot(path=os.path.join(shots, name + '.png'))
 with sync_playwright() as p:
   b = p.chromium.launch(executable_path=chrome, args=['--no-sandbox'])
   # 1. off: the species, and nothing else
@@ -67,6 +67,11 @@ with sync_playwright() as p:
   # 7. what the server tells the online game
   r = pg.evaluate("""() => { const S = __SF, a = S.ents.find(e => e.type === 'rime_dragon'), o = {}; S.drgNews({ k: 'soar' }, a); o.up = !!a.aloft; S.drgNews({ k: 'land', dur: 2 }, a); o.down = !a.aloft; S.drgNews({ k: 'breath', a: 1, el: 'frost', x: a.x, y: a.y, tx: a.x + 4, ty: a.y }, a); S.drgNews({ k: 'breath', a: 9, el: 'fire', x: 1, y: 1, tx: 4, ty: 1 }, null); o.st = a.state; return o; }""")
   check(r == {'up': True, 'down': True, 'st': 'rec'}, 'online the drawing follows the server: up, down, breath, also from a dragon out of view', r)
+  for _ in range(60):
+    if pg.evaluate("() => { for (let i = 0; i < 6; i++) __SF.render(); return ['fire', 'frost'].map(k => __SF.VFX.pxHas('breath_' + k)).every(Boolean); }"): break
+    pg.wait_for_timeout(50)
+  r = pg.evaluate("""() => { const S = __SF, a = S.ents.find(e => e.type === 'rime_dragon'), n = S.VFX.pxCount; S.FX.length = 0; for (const el of ['fire', 'frost']) S.drgNews({ k: 'breath', a: 1, el, x: a.x, y: a.y, tx: a.x + 4, ty: a.y }, a); const f = S.FX.filter(q => q.k === 'breath'); return { painted: f.map(q => !!q.drawn), more: S.VFX.pxCount - n }; }""")
+  check(r == {'painted': [True, True], 'more': 2}, 'fire and frost are drawn with the painted breath once it has decoded', r)
   check(not errs, 'no page errors (on)', errs)
   b.close()
 print('dragons: ' + ('all passed' if not fails else str(fails) + ' FAILED')); sys.exit(1 if fails else 0)

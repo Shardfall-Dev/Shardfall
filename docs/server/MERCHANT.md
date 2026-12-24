@@ -101,4 +101,4 @@ fallen), a raid stepped blow by blow beside a character, a character striking To
 and dagger, Hale on the criminal, back at Mynoc), the cart abandoned and taken back, and the living system (saved carry, a carrier
 gone, one killed dropping it).
 
-What a raid leaves on the road afterwards (off by default): [ROAD_AFTERMATH.md](ROAD_AFTERMATH.md).
+What a raid leaves on the road afterwards: [ROAD_AFTERMATH.md](ROAD_AFTERMATH.md).

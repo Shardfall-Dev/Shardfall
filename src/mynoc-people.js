@@ -77,7 +77,7 @@ Object.assign(LIFE_SCHED, {
   shiftboss:  [[21.5, 4.75, 'sleep', 'home'], [4.75, 5.25, 'home', 'home'], [5.25, 6.25, 'muster', 'work'], [6.25, 12, 'work', 'work'], [12, 13, 'eat', 'hall'], [13, 14.5, 'muster', 'work'],
                [14.5, 17.5, 'work', 'work'], [17.5, 20, 'social', 'hall'], [20, 21.5, 'home', 'home']],
   foreman:    [[22, 5.5, 'sleep', 'home'], [5.5, 6.5, 'home', 'home'], [6.5, 9.25, 'work', 'work'], [9.25, 10, 'notice', '@a:noticeboard'], [10, 12, 'inspect', '@a:mine_mouth'],
-               [12, 13, 'eat', 'hall'], [13, 17, 'work', 'work'], [17, 20.5, 'social', 'hall'], [20.5, 22, 'home', 'home']],
+               [12, 13, 'eat', 'hall'], [13, 17, 'work', 'work'], [17, 21.25, 'social', 'hall'], [21.25, 22, 'home', 'home']],
   // the ore run: camp → weigh house → forge yard, three times a day; the cart waits at the pull-offs between runs
   carter:     [[21, 5.5, 'sleep', 'home'], [5.5, 6, 'home', 'home'], [6, 7, 'cartload', 'work'], [7, 7.75, 'cartweigh', '@d:mynoc_weigh'], [7.75, 8.5, 'cartforge', '@a:cart_pulloff_forge'],
                [8.5, 10, 'cartwait', '@a:cart_pulloff_mine'], [10, 11, 'cartload', 'work'], [11, 11.75, 'cartweigh', '@d:mynoc_weigh'], [11.75, 12.5, 'cartforge', '@a:cart_pulloff_forge'],
@@ -85,10 +85,10 @@ Object.assign(LIFE_SCHED, {
                [16.25, 17, 'cartforge', '@a:cart_pulloff_forge'], [17, 20, 'social', 'hall'], [20, 21, 'home', 'home']],
   courier:    [[22, 6, 'sleep', 'home'], [6, 7.25, 'home', 'home'], [7.25, 8, 'wait', '@d:mynoc_weigh'], [8, 8.5, 'deliver', 'work'], [8.5, 11, 'wander', 'market'],
                [11, 12, 'deliver', '@b:mynoc_charter'], [12, 13, 'eat', 'hall'], [13, 15.5, 'wander', 'market'], [15.5, 16.25, 'wait', '@d:mynoc_weigh'], [16.25, 16.75, 'deliver', 'work'],
-               [16.75, 19.5, 'social', 'hall'], [19.5, 22, 'home', 'home']],
+               [16.75, 21.25, 'social', 'hall'], [21.25, 22, 'home', 'home']],
   forgemistress: [[22, 5.5, 'sleep', 'home'], [5.5, 6, 'home', 'home'], [6, 12, 'forge', 'work'], [12, 13, 'eat', 'hall'], [13, 17.5, 'forge', 'work'], [17.5, 20, 'social', 'hall'], [20, 22, 'home', 'home']],
   apprentice: [[22, 5, 'sleep', 'home'], [5, 5.75, 'home', 'home'], [5.75, 8.25, 'fetch', 'work'], [8.25, 9, 'unload', '@a:cart_pulloff_forge'], [9, 12, 'fetch', 'work'],
-               [12, 13, 'eat', 'hall'], [13, 17.5, 'fetch', 'work'], [17.5, 20, 'social', 'hall'], [20, 22, 'home', 'home']],
+               [12, 13, 'eat', 'hall'], [13, 17.5, 'fetch', 'work'], [17.5, 21.25, 'social', 'hall'], [21.25, 22, 'home', 'home']],
   tinker:     [[22, 5.5, 'sleep', 'home'], [5.5, 6.5, 'home', 'home'], [6.5, 12, 'work', 'work'], [12, 13, 'eat', 'hall'], [13, 14, 'work', 'work'], [14, 14.5, 'parts', '@a:outdoor_anvil'],
                [14.5, 18, 'work', 'work'], [18, 20.5, 'social', 'hall'], [20.5, 22, 'home', 'home']],
   butcher:    [[21, 4.5, 'sleep', 'home'], [4.5, 5, 'home', 'home'], [5, 9.75, 'work', 'work'], [9.75, 10.5, 'deliver', '@a:inn_kitchen_door'], [10.5, 12, 'work', 'work'],
@@ -106,10 +106,10 @@ Object.assign(LIFE_SCHED, {
   recruit:    [[22, 5.5, 'sleep', 'home'], [5.5, 7.75, 'home', 'home'], [7.75, 12, 'drill', 'work'], [12, 13, 'eat', 'hall'], [13, 15, 'wander', 'market'], [15, 17.5, 'drill', 'work'],
                [17.5, 21, 'social', 'hall'], [21, 22, 'home', 'home']],
   surveyor:   [[22, 6, 'sleep', 'home'], [6, 7, 'home', 'home'], [7, 10, 'work', 'work'], [10, 10.6, 'survey', '@a:survey_1'], [10.6, 11.2, 'survey', '@a:survey_2'], [11.2, 12, 'survey', '@a:survey_3'],
-               [12, 13, 'eat', 'hall'], [13, 17, 'work', 'work'], [17, 20, 'social', 'hall'], [20, 22, 'home', 'home']],
+               [12, 13, 'eat', 'hall'], [13, 17, 'work', 'work'], [17, 21.25, 'social', 'hall'], [21.25, 22, 'home', 'home']],
   orderly:    [[23, 7, 'sleep', 'home'], [7, 12, 'work', 'work'], [12, 13, 'eat', 'work'], [13, 15, 'tend', '@d:mynoc_ward'], [15, 19, 'work', 'work'], [19, 21, 'social', 'hall'], [21, 23, 'home', 'home']],
   washer:     [[21.5, 6.5, 'sleep', 'home'], [6.5, 7.5, 'home', 'home'], [7.5, 10, 'wash', '@a:well'], [10, 12, 'social', '@a:benches'], [12, 13, 'eat', 'hall'], [13, 15, 'wash', '@a:well'],
-               [15, 18, 'social', '@a:monument'], [18, 21.5, 'home', 'home']],
+               [15, 18, 'social', '@a:monument'], [18, 21, 'social', 'hall'], [21, 21.5, 'home', 'home']],
   caravaner:  [[23, 6, 'sleep', 'home'], [6, 9, 'work', 'work'], [9, 12, 'wander', 'market'], [12, 13, 'eat', 'work'], [13, 18, 'work', 'work'], [18, 23, 'campfire', 'work']] });
 
 /* acts that read as being at work (the wardrobe's work outfit and props) and their idle chatter */

@@ -81,6 +81,11 @@ with sync_playwright() as p:
     const it = S.SF.EQ.make('chain_tunic', { origin: 'npc' }); it.cond = 40; S.SF.addItem(S.P.pack, it); S.SF.addItem(S.P.pack, S.SF.newItem('gold', 500)); const g0 = S.SF.count(S.P.pack, 'gold');
     S.mypRepair({ u: it.uid }); out.repair = [it.cond, it.maxc, g0 - S.SF.count(S.P.pack, 'gold')]; S.closePanel(); return out; }""")
   check(all(v[0] > 0 and v[1] for v in [r[k] for k in ['armourer', 'butcher', 'outfitter', 'tanner', 'musician', 'weighmaster', 'miner', 'innkeeper', 'tinker']]), 'every Mynoc shop sells real goods the rules know', r)
+  # Codex QA 2026-12-23: a keeper away from the post answers when the shop opens, whatever the work block of the day is called (Brega 'forge', Lark 'rehearse')
+  r2 = J(pg, """() => { const S = __SF, out = {}; for (const n of ['Brega', 'Lark', 'Ansel']) { const e = S.ents.find(e => e.kind === 'npc' && e.name.startsWith(n)), w = e.life.work, doing = e.life.doing, goal = e.life.goal;
+    e.life.work = { x: e.x + 40, y: e.y }; e.life.doing = 'social'; e.life.goal = null; S.P.x = e.x + 1; S.P.y = e.y; const n0 = S.LOG.length;
+    try { S.talk(e); out[n] = (e.say && (e.say.t || e.say)) || S.LOG.slice(n0).map(l => l.t || l.m || l).join(' '); } catch (x) { out[n] = 'ERROR ' + x.message; } S.closePanel(); Object.assign(e.life, { work: w, doing, goal }); } return out; }""")
+  check(all('I open at' in str(v) for v in r2.values()), 'away from the post, every keeper says when the shop opens', r2)
   check(r['rate'][0] > r['rate'][1], f"the Weigh House pays {r['rate'][0]:.0%} for ore, other shops {r['rate'][1]:.0%}", r)
   check(r['panel'] == 'shop' and r['repair'][0] == r['repair'][1] and r['repair'][2] > 0, f"Ansel's shop opens and he repairs a worn chain tunic for {r['repair'][2]} gold", r)
 

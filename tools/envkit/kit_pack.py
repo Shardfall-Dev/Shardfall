@@ -79,7 +79,7 @@ CP_COL = {'cp_tent_x': [[-1.2, -0.9, 1.2, 0.9]], 'cp_tent_y': [[-0.9, -1.2, 0.9,
 CP_COL.update({'cr_cart_wreck_x': [[-0.9, -0.65, 0.9, 0.65]], 'cr_cart_wreck_y': [[-0.65, -0.9, 0.65, 0.9]]})
 # Tree kit (trees-v1): only the trees that stand as props; each collides like the tree it is mixed with, so the map does not change
 TR_COL = {'tree_ndead_a': [[-0.2, -0.2, 0.2, 0.2]], 'tree_ndead_b': [[-0.2, -0.2, 0.2, 0.2]], 'tree_noak_b': [[-0.16, -0.16, 0.16, 0.16]], 'tree_naspen_a': [[-0.12, -0.12, 0.12, 0.12]]}
-KEEP_PREFIX = ('hd_', 'kp_', 'gm_', 'sr_', 'wh_', 'sb_', 'cp_', 'cr_')
+KEEP_PREFIX = ('hd_', 'kp_', 'gm_', 'sr_', 'wh_', 'sb_', 'cp_', 'cr_', 'rk_')
 
 def keep_connected(body, shadow):
     """drop shadow pixels that do not touch the object (stray shadow-catcher specks at canvas corners)"""
@@ -108,7 +108,8 @@ def grade(rgb, kind):
 def pixelate(pid, im, kind):
     if kind in ('ground', 'mask'): return im, 0, 0
     rgb, A, B = reduce2x(im)
-    if not pid.startswith('fw_'): rgb = grade(rgb, kind)   # furniture keeps its true wood shades
+    if pid.startswith(('hk_', 'sk_')): rgb = np.clip(rgb * 1.25, 0, 1)   # home-v1 and street-v1: the models' dark wood, lifted to stand out on the ground
+    elif not pid.startswith(('fw_', 'rk_')): rgb = grade(rgb, kind)   # furniture and the royal kit keep their true shades
     H, W = A.shape; out = np.zeros((H, W, 4), np.uint8)
     body = B >= 0.5
     # palette: adaptive per sprite (props 30 colours, walls 36, trees-v1 64: with fewer the trunk took the leaves' green), dither off for clean clusters

@@ -266,3 +266,22 @@ test('without the living world no charter is sold; a pending trade write blocks 
   assert.match(String(w.counter(a.characterId, { op: 'charter', at: k.nid, name: 'Iron Oath', abbr: 'IO' })), /last trade/);
   assert.equal(SF.count(a.ch.pack, 'gold'), g0, 'no gold taken');
 });
+
+test('a deleted character leaves its guild: the next in line is guildmaster at once; alone, the guild waits until the character is purged', () => {
+  const { w, out, a, b, c } = setup();
+  const g = guildOf(w, a, 'Iron Oath', 'IO', b), G = w.guildsOf('realm'), y = guildOf(w, c, 'Black Sail', 'BS');
+  dip(w, a.characterId, { op: 'declare', g: y.id, k: 'war' }); dip(w, c.characterId, { op: 'answer', g: g.id, k: 'war', yes: true });
+  w.remove(a.characterId); assert.ok(w.guildRoll().includes(a.characterId)); assert.ok(!w.guildRoll().includes(b.characterId), 'only those not in the world are asked about');
+  w.characterDeleted(a.characterId); assert.equal(G.of(a.characterId), undefined); assert.equal(G.member(g, b.characterId)!.rank, 'master');
+  assert.match(lastG(out, b).msg, /Ada resigns from the guild\. Ben is now the guildmaster|resigns from the guild\. .* is now the guildmaster/);
+  skip(w, 20); assert.equal(w.guild(b.characterId, { op: 'end', g: y.id, k: 'war' }), null, 'and can end the war');
+  w.remove(c.characterId); w.characterDeleted(c.characterId); assert.equal(G.of(c.characterId), y, 'a guild of one stands while the character can be restored');
+  w.characterDeleted(c.characterId, true); assert.equal(G.byId.has(y.id), false, 'purged: the guild ends'); assert.equal(G.byId.size, 1);
+});
+
+test('an invitation that is refused because another stands is never announced as sent', () => {
+  const { w, out, a, b, c } = setup(); guildOf(w, a, 'Red Hand', 'RH'); guildOf(w, b, 'Blue Oath', 'BO');
+  skip(w, 3); assert.equal(w.guild(a.characterId, { op: 'invite', nid: c.nid }), null); skip(w, 3); const n0 = out.length;
+  assert.match(w.guild(b.characterId, { op: 'invite', nid: c.nid })!, /considering another invitation/);
+  assert.ok(!out.slice(n0).some(m => m[0] === b && /You invite/.test(m[2].msg || '')));
+});

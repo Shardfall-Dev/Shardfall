@@ -23,7 +23,7 @@ function pdArtLoad(done) {
   if (PDA.st === 2) return true; if (!SF.PAPERDOLL_ART || !SF.CREATION_ART) return false;
   if (PDA.st === 1) { if (done) PDA.wait.push(done); return false; } PDA.st = 1; PDA.wait = done ? [done] : [];
   const A = SF.PAPERDOLL_ART, jobs = [];
-  const img = (b64, mime) => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = 'data:' + mime + ';base64,' + b64; });
+  const img = (b64, mime) => new Promise(res => { const im = SF_ART.img(SF_ART.b64(b64, mime)); im.onload = () => res(im); im.onerror = () => res(null); });
   for (const b of Object.keys(A.layers)) { const T = PDA.L[b] = {};
     for (const [k, e] of Object.entries(A.layers[b])) jobs.push(Promise.all([img(e.img, 'image/webp'), e.erase ? img(e.erase, 'image/png') : null, e.skin ? img(e.skin, 'image/png') : null, e.cloth ? img(e.cloth, 'image/png') : null, e.hull ? img(e.hull, 'image/png') : null]).then(([im, er, skm, clm, hul]) => {
       if (!im) return;

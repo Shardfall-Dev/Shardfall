@@ -118,9 +118,28 @@ def dried_flowers():
     d.arc([N*.30, N*.62, N*.70, N*.80], 20, 160, fill=(230, 200, 150), width=S)   # a painted band
     return im
 
+def bless_deed():
+    # a folded parchment tied with a violet ribbon, a gold seal with a small cloak pressed into it
+    im = canvas(); d = ImageDraw.Draw(im); paper = (232, 216, 172)
+    d.polygon([(N*.16, N*.22), (N*.78, N*.12), (N*.88, N*.78), (N*.26, N*.90)], fill=shade(paper, .72))
+    d.polygon([(N*.14, N*.18), (N*.76, N*.08), (N*.86, N*.74), (N*.24, N*.86)], fill=paper)
+    d.polygon([(N*.14, N*.18), (N*.76, N*.08), (N*.775, N*.18), (N*.155, N*.28)], fill=shade(paper, 1.12))   # the folded top
+    d.line([N*.155, N*.28, N*.775, N*.18], fill=shade(paper, .7), width=S)
+    for k in range(5):
+        y = .36 + k * .085; d.line([N*(.225 + k*.013), N*y, N*(.70 + k*.013 - (.12 if k == 4 else 0)), N*(y - .077 + (.019 if k == 4 else 0))], fill=(122, 96, 66), width=max(1, S))
+    vio = (112, 62, 150)
+    d.polygon([(N*.44, N*.132), (N*.53, N*.118), (N*.635, N*.778), (N*.545, N*.794)], fill=vio); d.line([N*.455, N*.135, N*.558, N*.79], fill=shade(vio, 1.4), width=S)   # the ribbon
+    for (x0, x1) in ((.50, .40), (.60, .72)): d.polygon([(N*x0, N*.68), (N*(x0 + .08), N*.68), (N*(x1 + .08), N*.95), (N*(x1 + .035), N*.90), (N*(x1 - .01), N*.95)], fill=shade(vio, .85))
+    ball(d, N*.585, N*.66, N*.155, (214, 166, 58), hi=1.25, lo=.6)
+    d.ellipse([N*.475, N*.55, N*.695, N*.77], outline=(140, 98, 26), width=S)
+    d.polygon([(N*.585, N*.575), (N*.625, N*.61), (N*.655, N*.735), (N*.515, N*.735), (N*.545, N*.61)], fill=(140, 98, 26)); d.line([N*.585, N*.61, N*.585, N*.73], fill=(214, 166, 58), width=S)
+    return im
+
 PAINT = {'rare_fruit_basket': fruit_basket, 'rare_dusty_wine': wine_bottles, 'rare_book_stack': book_stack, 'rare_forgotten_pan': frying_pan, 'rare_skull_candle': skull_candle, 'rare_dried_flowers': dried_flowers}
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assets', 'backpack-icons', 'v1.0.13', 'icons_64')
     os.makedirs(out, exist_ok=True)
     for k, f in PAINT.items(): finish(f(), k, out)
     print('painted %d icons into %s' % (len(PAINT), os.path.normpath(out)))
+    if len(sys.argv) <= 1:   # the clothing bless deed, pack v1.0.15
+        out = os.path.join(out, '..', '..', 'v1.0.15', 'icons_64'); os.makedirs(out, exist_ok=True); finish(bless_deed(), 'bless_deed', out)

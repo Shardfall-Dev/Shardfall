@@ -51,7 +51,7 @@ shrine where the fallen are raised.
 Within a short walk of Abeerdoom's gates the creatures are the gentle kind: hares, rats, deer. Farther out, the land grows
 hungrier with every mile from the nearest town shrine, and camps, packs and ambushes become usual.
 
-:::figure A street in Abeerdoom at dusk, from the real game. Single-player build v0.309.
+:::figure A street in Abeerdoom at dusk, from the real game. Single-player build v0.330.
 ![A street in Abeerdoom at dusk, townsfolk about their business](media/shots/about-abeerdoom-dusk-800.webp)
 :::
 

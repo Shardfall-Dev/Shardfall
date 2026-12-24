@@ -50,9 +50,9 @@ with sync_playwright() as p:
   check(r['noon'] is not None and r['noon'] >= 14 and r['night'] == 0 and not r['moved'], f"the city is busy at noon ({r['noon']} citizens out of doors) and quiet at night ({r['night']}); every named NPC is still at their post", r)
   pq.close(); pt = life_page('?adv=off')   # with tiers on (the real game) a far citizen is placed by the schedule when it wakes: the same rule as after a load
   r = pt.evaluate("""() => { const S = __SF, A = S.ABL, B = Object.values(S.AB.b), inB = (x, y) => !!S.storeyOf(x, y) || B.some(b => x > b.x + .2 && x < b.x + b.w - .2 && y > b.y + .2 && y < b.y + b.h - .2), out = {};
-    for (const h of [3, 8, 12, 15.5, 20]) { S.WS.clock.setHour(S.GT, h); for (const e of A.people) S.lifeResume(e); out[h] = A.people.filter(e => !inB(e.x, e.y)).length; }
+    for (const h of [3, 8, 12, 15.5, 20, 21.5]) { S.WS.clock.setHour(S.GT, h); for (const e of A.people) S.lifeResume(e); out[h] = A.people.filter(e => !inB(e.x, e.y)).length; }
     const spots = new Set(); S.WS.clock.setHour(S.GT, 12); for (const e of A.people) { S.lifeResume(e); spots.add(Math.round(e.x / 4) + ',' + Math.round(e.y / 4)); } out.spread = spots.size; return out; }""")
-  check(r['3'] == 0 and r['12'] >= 14 and r['8'] >= 10 and r['20'] <= 36 and r['spread'] >= 10, f"by the clock: citizens out of doors {r['3']} at 03:00, {r['8']} at 08:00, {r['12']} at noon, {r['15.5']} in the afternoon, {r['20']} at 20:00, spread over {r['spread']} blocks", r)
+  check(r['3'] == 0 and r['12'] >= 14 and r['8'] >= 10 and r['20'] >= 14 and r['21.5'] <= 36 and r['spread'] >= 10, f"by the clock: citizens out of doors {r['3']} at 03:00, {r['8']} at 08:00, {r['12']} at noon, {r['15.5']} in the afternoon, {r['20']} at 20:00 (evenings at the inn last until a quarter past nine), {r['21.5']} at 21:30, spread over {r['spread']} blocks", r)
   pt.close()
   # 5e. masterplan Stage 6: the whole city is in the watch's jurisdiction (the old 60 m circle left the West Gate, the King's Mine and the East Gate outside the law), the 17
   # named posts and four new wardens (West Gate, Mine Road) hold their posts and fight, "Guards!" brings the watch for a criminal in sight, the cemetery stays unguarded

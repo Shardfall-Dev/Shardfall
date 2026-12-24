@@ -9,10 +9,11 @@ function simStep(dt) { const ep = TIER_DOZE.ep; for (const e of ents) if (e._dz 
 /* draw the world as it was (1 − alpha) of a step ago: positions blend between the last two steps and the render clock
    trails the simulation by the same amount, so nothing on screen is ever ahead of the simulation */
 function renderInterp() {
-  const a = ALPHA, saved = []; const gt = GT;
+  const a = ALPHA, saved = []; const gt = GT, off = typeof owGlide === 'function' ? owGlide() : null, px = P && P.x, py = P && P.y;
   for (const e of ents) if (e._px !== undefined && !e.gone) { const dx = e.x - e._px, dy = e.y - e._py; if ((dx || dy) && dx * dx + dy * dy < 9) { saved.push(e, e.x, e.y); e.x = e._px + dx * a; e.y = e._py + dy * a; } }
+  if (off) { P.x += off.x; P.y += off.y; }   // online: a correction is drawn as a short glide (src/online.js owShift)
   GT = gt - (1 - a) * STEPPER.step * (SIMPAUSE ? 0 : 1);
-  try { render(); } finally { GT = gt; for (let i = 0; i < saved.length; i += 3) { saved[i].x = saved[i + 1]; saved[i].y = saved[i + 2]; } }
+  try { render(); } finally { GT = gt; for (let i = 0; i < saved.length; i += 3) { saved[i].x = saved[i + 1]; saved[i].y = saved[i + 2]; } if (off) { P.x = px; P.y = py; } }
 }
 
 /* ---------- world clock (§5) ---------- */
@@ -27,12 +28,13 @@ function lightNow() {
 }
 const GLOW = { bolt: '190,220,255', fire: '255,170,80', lamp: '255,205,120', magic: '170,140,255', wisp: '255,140,60', window: '255,190,110' };
 /* every light in view this frame: placed lamps, forges and fires (LIGHTS), lit doorways after dusk, glowing creatures, fire in flight, blasts */
-function frameLights(dark, inDun) {
-  const out = []; for (const l of LIGHTS) out.push([l.x + .5, l.y + .5, l.r, l.kind || 'lamp']);
-  if (!inDun && dark > .25) for (const d of DOORS) out.push(d.axis === 'z' ? [d.x + .3, d.y + .5, 2.4, 'window'] : [d.x + .5, d.y + .3, 2.4, 'window']);
+function frameLights(dark, inDun, moving) {   // moving: only what moves or passes (src/daylight.js draws the fixed ones itself)
+  const out = []; if (!moving) for (const l of LIGHTS) out.push([l.x + .5, l.y + .5, l.r, l.kind || 'lamp']);
+  if (!moving && !inDun && dark > .25) for (const d of DOORS) out.push(d.axis === 'z' ? [d.x + .3, d.y + .5, 2.4, 'window'] : [d.x + .5, d.y + .3, 2.4, 'window']);
   for (const e of ents) if (!e.gone && e.type === 'wisp') out.push([e.x, e.y, 3, 'wisp']);
   for (const f of EFX) if (f.k === 'proj' && f.col && GT >= f.t0) { const k = Math.min(1, (GT - f.t0) / Math.max(.01, f.t1 - f.t0)); out.push([f.x + (f.tx - f.x) * k, f.y + (f.ty - f.y) * k, 2.2, f.col === '#e8dcc0' ? null : /^#ff[89a-f]/.test(f.col) ? 'fire' : 'magic']); }
   for (const f of FX) if (f.k === 'boom') out.push([f.x, f.y, 3, 'fire']);
+  if (!inDun && typeof HBR !== 'undefined') for (const l of HBR.lit) out.push(l);   // pier and stern lanterns (src/harbour.js)
   for (const l of VFX.lights()) out.push(l);   // spells in the air and where they land (src/spellfx.js)
   return out.filter(l => l[3]);
 }
@@ -49,6 +51,7 @@ function lightSprite(kind, RR) {
   g.fillStyle = gr; g.fillRect(0, 0, RR * 2, RR * 2); LSPR.set(k, c); return c;
 }
 function drawLight(LW, LH, camX, camY) {
+  if (DAYL.full()) return DAYL.draw(LW, LH, camX, camY);   // Options → Light: Full (src/daylight.js); below is Simple, the older flat overlay
   /* SBX-13: the night as drawn comes from Options → Nights (src/weather.js nightLook): Classic is the old overlay, Dark (the default)
      and Darkest deepen it. Only the picture changes: the light the world's rules use (SIM.lightAt, creatures' senses) is untouched */
   const L0 = lightNow(), L = typeof nightLook === 'function' ? nightLook(L0) : L0; if (L.dark <= .02) return; const inDun = !!L.dungeon, dk = L.dark, c = L.col;
@@ -148,7 +151,10 @@ function navTick() {
 }
 
 /* the travel graph: road points (merged where roads meet), towns, landmarks, piers, moongates and dungeon stairs */
-function buildNavGraph() {
+/* The whole build costs a second or more of path searches (3.7 s on a slow machine), once per visit. It is written as a generator:
+   navWarm runs it a few milliseconds per drawn frame soon after the world opens, and a journey asked for before that is ready
+   finishes the rest at once (navGraph). The searches read only the fixed map, so both ways give the same graph. */
+function* navGraphSteps() {
   const G = SIM.newNavGraph(); let n = 0; const pts = [];
   const snap = (x, y) => { if (navStatic(Math.floor(x), Math.floor(y))) return [x, y]; for (let r = 1; r <= 8; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === r && navStatic(Math.floor(x) + dx, Math.floor(y) + dy)) return [Math.floor(x) + dx + .5, Math.floor(y) + dy + .5]; return [x, y]; };
   const node = (x, y, o) => { [x, y] = snap(x, y);   // a named place in the water (a ford, a strand) is reached at its nearest dry tile
@@ -159,31 +165,32 @@ function buildNavGraph() {
   // join a place to the nearest point of each road within reach and to the nearest town, so a town where two roads begin joins both
   // a link is made only if a walker can really get there (A* over the same tiles the navigator uses), so no link crosses a channel
   const walkPass = navPass({ doors: true }), walkStep = navCanStep({ doors: true }); let checks = 0;
-  const reach = (a, b) => { checks++; const s0 = navSnap(Math.floor(a.x), Math.floor(a.y)), g0 = navSnap(Math.floor(b.x), Math.floor(b.y)); const pad = Math.max(40, Math.round(Math.hypot(a.x - b.x, a.y - b.y) * .4)), s = SIM.findPath({ sx: s0[0], sy: s0[1], gx: g0[0], gy: g0[1], passable: walkPass, canStep: walkStep, cost: navCost, minCost: .7, maxNodes: b.maxNodes || 60000, goalR: 1.5,
-    bounds: [Math.min(a.x, b.x) - pad, Math.min(a.y, b.y) - pad, Math.max(a.x, b.x) + pad, Math.max(a.y, b.y) + pad] }); return s.status === 'found' ? s.path : null; };
-  const link = (id, maxD, any) => { const a = G.node(id), cand = {};
+  const reach = function* (a, b) { checks++; const s0 = navSnap(Math.floor(a.x), Math.floor(a.y)), g0 = navSnap(Math.floor(b.x), Math.floor(b.y)); const pad = Math.max(40, Math.round(Math.hypot(a.x - b.x, a.y - b.y) * .4)), s = SIM.newSearch({ sx: s0[0], sy: s0[1], gx: g0[0], gy: g0[1], passable: walkPass, canStep: walkStep, cost: navCost, minCost: .7, maxNodes: b.maxNodes || 60000, goalR: 1.5,
+    bounds: [Math.min(a.x, b.x) - pad, Math.min(a.y, b.y) - pad, Math.max(a.x, b.x) + pad, Math.max(a.y, b.y) + pad] }); while (s.step(200) === 'running') yield; return s.status === 'found' ? s.path : null; };
+  const link = function* (id, maxD, any) { const a = G.node(id), cand = {};
     for (const r of G.ids()) { if (r === id) continue; const b = G.node(r); if (!any && b.kind !== 'road' && b.kind !== 'town') continue; if (b.kind === 'stair' || b.kind === 'gate' || b.kind === 'pier') continue; const d = Math.hypot(a.x - b.x, a.y - b.y); if (d > maxD) continue; const k = any ? 'any:' + b.kind : b.kind === 'road' ? 'road:' + b.road : 'town'; (cand[k] = cand[k] || []).push({ r, d }); }
-    let n = 0; for (const k in cand) for (const c of cand[k].sort((p, q) => p.d - q.d).slice(0, any ? 8 : 3)) { const path = reach(a, G.node(c.r)); if (!path) continue; chain(id, c.r, path); n++; break; } return n; };
+    let n = 0; for (const k in cand) for (const c of cand[k].sort((p, q) => p.d - q.d).slice(0, any ? 8 : 3)) { const path = yield* reach(a, G.node(c.r)); if (!path) continue; chain(id, c.r, path); n++; break; } return n; };
   // a long link is laid along its verified path as short legs (≤ 35 tiles), so every leg stays within one search budget
   const chain = (a, b, path) => { let prev = a; for (let i = 35; i < path.length - 12; i += 35) { const [x, y] = path[i]; const id = 'trail:' + (n++); G.addNode(id, { x: x + .5, y: y + .5, kind: 'trail' }); G.addEdge(prev, id); prev = id; } G.addEdge(prev, b); };
-  for (const t of ANN.towns || []) link(node(t.x, t.y, { kind: 'town', name: t.n, keep: 1 }), 70);
-  const lms = Object.entries(LM).map(([k, l]) => { const id = node(l.x + .5, l.y + .5, { kind: k === 'quay' ? 'town' : 'landmark', name: l.n, keep: 1 }); link(id, 60); return id; });
-  for (const id of lms) if (G.edges(id).length === 0 || G.node(id).kind === 'landmark') link(id, 160, true);   // wilderness landmarks off the roads join the nearest place
-  for (const r of ANN.routes || []) { const w = r.id === 'packet' ? 'packet' : r.kind; const a = node(r.a.x, r.a.y, { kind: 'pier', name: r.a.n + ' ' + w + ' pier', keep: 1 }), b = node(r.b.x, r.b.y, { kind: 'pier', name: r.b.n + ' ' + w + ' pier', keep: 1 }); link(a, 200); link(b, 200); G.addEdge(a, b, { kind: 'travel', cost: 25, via: w }); }
+  for (const t of ANN.towns || []) yield* link(node(t.x, t.y, { kind: 'town', name: t.n, keep: 1 }), 70);
+  const lms = []; for (const [k, l] of Object.entries(LM)) { const id = node(l.x + .5, l.y + .5, { kind: k === 'quay' ? 'town' : 'landmark', name: l.n, keep: 1 }); yield* link(id, 60); lms.push(id); }
+  for (const id of lms) if (G.edges(id).length === 0 || G.node(id).kind === 'landmark') yield* link(id, 160, true);   // wilderness landmarks off the roads join the nearest place
+  for (const r of ANN.routes || []) { const w = r.id === 'packet' ? 'packet' : r.kind; const a = node(r.a.x, r.a.y, { kind: 'pier', name: r.a.n + ' ' + w + ' pier', keep: 1 }), b = node(r.b.x, r.b.y, { kind: 'pier', name: r.b.n + ' ' + w + ' pier', keep: 1 }); yield* link(a, 200); yield* link(b, 200); G.addEdge(a, b, { kind: 'travel', cost: 25, via: w }); }
   // camps, dungeon mouths and Southwatch join the road where their trail meets it (known from the frontier build), else the nearest place
   for (const st of (typeof FRONT !== 'undefined' ? FRONT.sites : [])) { const id = node(st.x + .5, st.y + (st.k === 'dungeon' ? 2.5 : .5), { kind: st.k, name: st.n, keep: 1 });
-    const j = st.join && G.nearest(st.join[0], st.join[1], q => q.kind === 'road' || q.kind === 'town'), path = j && reach(G.node(id), Object.assign({ maxNodes: 120000 }, j));
-    if (path) chain(id, j.id, path); else link(id, 280, true); }
-  const gates = (ANN.gates || []).map(g => { const id = node(g.x, g.y, { kind: 'gate', name: (g.n || '') + ' moongate', keep: 1 }); link(id, 200); return id; });
+    const j = st.join && G.nearest(st.join[0], st.join[1], q => q.kind === 'road' || q.kind === 'town'), path = j && (yield* reach(G.node(id), Object.assign({ maxNodes: 120000 }, j)));
+    if (path) chain(id, j.id, path); else yield* link(id, 280, true); }
+  const gates = []; for (const g of ANN.gates || []) { const id = node(g.x, g.y, { kind: 'gate', name: (g.n || '') + ' moongate', keep: 1 }); yield* link(id, 200); gates.push(id); }
   for (const a of gates) for (const b of gates) if (a < b) G.addEdge(a, b, { kind: 'travel', cost: 15, via: 'moongate' });
   const st = STAIRS.map(s => ({ s, a: node(s.x + .5, s.y + .5, { kind: 'stair', keep: 1 }), b: node(s.to.x, s.to.y, { kind: 'stair', keep: 1 }) }));
   for (const { a, b } of st) G.addEdge(a, b, { kind: 'travel', cost: 4, via: 'stairs', oneWay: true });
   const stairNodes = [...new Set(st.flatMap(o => [o.a, o.b]))];
   for (const a of stairNodes) for (const b of stairNodes) if (a < b) { const A = G.node(a), B = G.node(b); if (levelAt(Math.floor(A.x), Math.floor(A.y)) === levelAt(Math.floor(B.x), Math.floor(B.y)) && levelAt(Math.floor(A.x), Math.floor(A.y)) || storeyOf(A.x, A.y) && storeyOf(A.x, A.y) === storeyOf(B.x, B.y) || !levelAt(Math.floor(A.x), Math.floor(A.y)) && insideBuild(A.x, A.y) && insideBuild(A.x, A.y) === insideBuild(B.x, B.y)) G.addEdge(a, b); }   // ends on one dungeon level, one upper floor, or inside one building (a house stair's step and foot)
-  for (const a of stairNodes) { const A = G.node(a); if (!levelAt(Math.floor(A.x), Math.floor(A.y)) && !storeyOf(A.x, A.y)) link(a, 160, true); }   // an upper floor is reached only by its stair   // a dungeon mouth in the wilds joins the nearest place
+  for (const a of stairNodes) { const A = G.node(a); if (!levelAt(Math.floor(A.x), Math.floor(A.y)) && !storeyOf(A.x, A.y)) yield* link(a, 160, true); }   // an upper floor is reached only by its stair   // a dungeon mouth in the wilds joins the nearest place
   G.checks = checks; return G;
 }
-const navGraph = () => NAV.graph || (NAV.graph = buildNavGraph());
+function navWarm(ms) { if (NAV.graph) return true; const b = NAV.build = NAV.build || navGraphSteps(), end = performance.now() + ms; let r; do r = b.next(); while (!r.done && performance.now() < end); if (r.done) { NAV.graph = r.value; NAV.build = null; } return r.done; }
+const navGraph = () => { if (!NAV.graph) navWarm(Infinity); return NAV.graph; };
 const navPlaces = () => navGraph().ids().map(id => navGraph().node(id)).filter(n => n.name && n.kind !== 'road' && n.kind !== 'stair');
 
 /* ---------- the navigator: one actor following a journey leg by leg, opening doors, recovering when stuck ---------- */

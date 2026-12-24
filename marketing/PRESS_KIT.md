@@ -74,7 +74,7 @@ Not in the list on purpose (planned): keeps and castles, player settlements, sto
 | --- | --- | --- |
 | Logo (stacked, horizontal, mark) | `site/src/img/logo.svg`, `logo-horizontal.svg`, `logo-mark.svg`, `logo-mark-180.png` | SVG preferred; see [BRAND_GUIDELINES.md §3](BRAND_GUIDELINES.md) |
 | Key art / masthead | `site/src/img/masthead.webp`, `og-card.jpg` | |
-| Screenshots (32, real game output, each with a record of build, place and method) | `site/media/shots/*-1600.webp`, records in `site/content/screenshots.json` | Staged scenes are marked in the records |
+| Screenshots (55, real game output, each with a record of build, place and method) | `site/media/shots/*-1600.webp`, records in `site/content/screenshots.json` | Staged scenes are marked in the records |
 | Trailer 30 s (16:9, 9:16) | `/mnt/project-files/trailer/Anniabreen_trailer_v2_16x9.mp4`, `…_9x16.mp4` | Real build v0.308, Kokoro narration, own music; end card to be updated with the domain |
 | Gameplay b-roll | produced by the video factory (PR 3) under `/mnt/project-files/marketing/` | HUD-on and HUD-off versions |
 

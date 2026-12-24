@@ -100,6 +100,14 @@ with sync_playwright() as p:
   out = pg.evaluate(open(os.path.join(here, 'scenario.js')).read())
   H = man['frame']['height'] * len(man['rows'])
   check('game embeds exactly the merged pack set', sorted(m['id'] for m in pg.evaluate('window.__SF.BESTIARY.mobs')) == sorted(ids))
+  # creature motion (src/creature-motion.js)
+  check('motion: the creatures still on first-pack sheets all have their motion', len(out['motion']) >= 6, str(list(out['motion'])))
+  for id, r in out['motion'].items():
+    check(f'{id}: standing, it shows the stand pose and is no longer one frozen picture', r['idleCol'] == man['animations']['idle']['frames'][0] and r['stand'] >= 2, str(r))
+    check(f'{id}: its legs follow the ground covered (still when held, all walk columns on the move)', r['still'] and r['cols'] == sorted(set(man['animations']['walk']['frames'])) and not r['threw'], str(r))
+  check('an orc that turns about passes through the facings between', len(out['turn']) == 5 and out['turn'][0] == 0 and out['turn'][-1] == 4 and all(abs(a - b) in (1, 7) for a, b in zip(out['turn'], out['turn'][1:])), str(out['turn']))
+  sc = out['scaled']; check(f"{sc['id']}: a creature drawn larger than its art is resampled once (the frame, and the next while one melts into the other) and kept", sc['added'] in (1, 2) and sc['again'] == 0 and sc['drawn'] and sc['bytes'] <= sc['max'], str(sc))
+  check('its kept picture leaves out the empty part of the frame, so a phone\'s cache holds a mixed crowd', sc['share'] < .8, str(sc))
   check('timid wildlife among the new sheets is deer and hare', sorted(out['timidIds']) == ['deer', 'hare'], str(out['timidIds']))
   for id in [i for i in ids if i not in out["skipped"]]:
     W = FW * ncols(id); A = anims(id); ci = A['attack']['contactIndex']
@@ -164,7 +172,7 @@ with sync_playwright() as p:
     const cv = document.createElement('canvas'); cv.width = 844 * 3; cv.height = 390 * 3; const g = cv.getContext('2d'); g.imageSmoothingEnabled = false; const F = S.BESTIARY.frame;
     const sheet = () => { for (const m of crowd) S.drawBestiary(g, m, 400, 300); };   // the game's own draw call (sheet rows, pose, scale)
     const proc = () => { for (const m of crowd) { const sp = S.beastSprite(m); g.drawImage(sp, 400 - sp.ox, 300 - sp.oy); } };
-    const bench = fn => { fn(); const runs = []; for (let k = 0; k < 7; k++) { const t0 = performance.now(); for (let i = 0; i < 40; i++) fn(); runs.push((performance.now() - t0) / 40); } return runs.sort((x, y) => x - y)[3]; };
+    const bench = fn => { for (let i = 0; i < 40; i++) fn(); const runs = []; for (let k = 0; k < 7; k++) { const t0 = performance.now(); for (let i = 0; i < 40; i++) fn(); runs.push((performance.now() - t0) / 40); } return runs.sort((x, y) => x - y)[3]; };
     const r = { drawn, sheets: bench(sheet), proc: bench(proc) };
     const frames = []; for (let k = 0; k < 30; k++) { const t0 = performance.now(); S.render(); frames.push(performance.now() - t0); } r.frame = frames.sort((x, y) => x - y)[15];
     for (const m of crowd) m.gone = true; return r; }""", NEW)

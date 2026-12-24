@@ -372,6 +372,8 @@ One fresh thread and one PR per row; builders open the PR, trigger CI once and s
 
 Player vendors (UOR-4a) and guild charter stones (UOR-2b) build on MP-08h-04.
 
+The owner may choose how the house looks (roof, limewash, garden, windows, floor, fireplace): `docs/design/HOUSE_LOOKS.md`.
+
 ## 13. Still open (not blocking the first slice)
 
 - Prices, the 4 % weekly fee, 4 unpaid weeks and the 90-day visit clock are first numbers; MP-08h-09 checks them against the

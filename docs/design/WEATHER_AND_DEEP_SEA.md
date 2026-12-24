@@ -18,11 +18,19 @@ Rules: `shared/weather.js` (`SF_WEATHER`), pure, shared by the page and the serv
 - **Lightning** in a storm: one possible strike per cell every 12 s, from the same hash, so everyone in a storm sees the flash at the
   same moment; thunder follows 0.5–2.7 s later.
 - **No weather** in dungeon levels or upstairs (sealed pockets). Under a roof: no rain on screen, sound damped.
-- **Drawing** (`wxDraw`, called by `render()` after the light): a tint, rain streaks or snowflakes from a fixed pool in screen space,
-  fog bands, the flash. Cost is a few hundred line segments a frame at most; fewer on small screens.
-- **Sound**: rain bed, wind and thunder made in code (filtered noise) on the sound pack's ambience bus (`SFXA.audioGraph()`). No
-  audio files, no Ludo credits. The ambience system (PR #409) can read `WX.here` (`{ kind, i }` or null) for its own beds.
-- **Options → Weather**: Full / Light (fewer drops, no flashes: easier on phones and on eyes) / Off (clear and quiet). Stored with
+- **Drawing** (`src/weather-fx.js`; every picture is painted in code, once, so there are no art files):
+  - on the ground, under everything that stands (`wxGround`, from `render()`): wet ground, puddles with drop rings (they gather in
+    low spots, fill in about 20 s of rain and dry in a minute and a half), settled snow (thinner on paths, painted into a cached
+    layer and laid down as one picture), grass tufts that lean with the gusts;
+  - trees, shrubs and reeds lean a few pixels, more in a storm (`wxSway`, from `envDraw`; drawn as three straight bands);
+  - over the lit scene (`wxDraw`): lamp reflections on wet ground at night, rain in two depths, soft snowflakes in three, drifting
+    fog that stays thin round your own character (put together at a quarter size), a forked bolt with a double flash, torn leaves.
+  - Under a roof there is no rain or snow on screen. Plants stop moving while frames run long. Automated browsers keep still plants
+    unless the address has `?weather=`.
+- **Sound**: rain bed, wind and thunder on the sound pack's ambience bus (`SFXA.audioGraph()`): the pack's recorded takes, with
+  filtered noise where a take is missing. The wind follows the same gust curve as the plants (`wxGust`), and under a roof the rain
+  is muffled. No Ludo credits. The ambience system (PR #409) can read `WX.here` (`{ kind, i }` or null) for its own beds.
+- **Options → Weather**: Full / Light (fewer drops, still plants, no reflections or flashes: easier on phones and on eyes) / Off (clear and quiet). Stored with
   the other device settings, online too. `?weather=rain|storm|fog|snow|cloud|clear` forces it for screenshots and tests.
 - **Rules it touches:** deep-sea fishing (a storm doubles the serpent chance and washes up more letters) and campfires (SBX-13,
   below). No damage, slowing or sight limit.

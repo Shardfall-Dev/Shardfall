@@ -21,7 +21,7 @@ Abeerdoom is the royal capital of Anniabreen, and the place most new lives begin
 and the East Bank, joined by five bridges: the North Bridge, the Crown Bridge, the Exchange Bridge, the Dock Bridge and the West
 Bridge. The castle of Lord Scottish stands behind a moat and the royal drawbridge, with Crown Green before it.
 
-:::figure The Great Hall of Abeerdoom, where Lord Scottish holds court. Captured in the single-player game, v0.309.
+:::figure The Great Hall of Abeerdoom, where Lord Scottish holds court. Captured in the single-player game, v0.330.
 ![The Great Hall: the throne, courtiers and Lord Scottish](media/shots/great-hall-800.webp)
 :::
 

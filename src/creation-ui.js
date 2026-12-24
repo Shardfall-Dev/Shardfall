@@ -81,8 +81,24 @@ function ccSpriteFrame(cv, t) {
   if (!drawFigure3D(og, { look: CCD.look, equip: ccCloakEquip(CCD.look) }, 'Walk', f, CCD.facing, HERO3D.anchor[0], HERO3D.anchor[1])) return;   // still loading: empty, the next frame tries again
   g.drawImage(o, 24, 14, 80, 104, 0, 0, cv.width, cv.height);
 }
+/* a character of the online list or lobby, standing as the world draws them; false until the 3D sheets are in (or on file: pages).
+   Turned a little: they look down as they stand, and from straight ahead the face is in shadow */
+function ccFigure(cv, look, t) {
+  if (H3.off || typeof HERO3D === 'undefined') return false;
+  const C = HERO3D.cell[0], n = (HERO3D.clips.Idle || { n: 10 }).n, o = CCS.cv || (CCS.cv = document.createElement('canvas'));
+  o.width = o.height = C; const og = o.getContext('2d');
+  if (!drawFigure3D(og, { look, equip: ccCloakEquip(look) }, 'Idle', Math.floor(t * 4) % n, 1, HERO3D.anchor[0], HERO3D.anchor[1])) return false;
+  if (cv.width !== 80 || cv.height !== 104) { cv.width = 80; cv.height = 104; }
+  const g = cv.getContext('2d'); g.clearRect(0, 0, 80, 104); g.imageSmoothingEnabled = false; g.drawImage(o, 24, 14, 80, 104, 0, 0, 80, 104); return true;
+}
 let CC_RAF = 0;
-function ccAnimate(ts) { CC_RAF = 0; if ($('#cc').hidden || CCD.screen !== 'wiz') return; const cv = $('#ccsprite'); if (cv) ccSpriteFrame(cv, ts / 1000); CC_RAF = requestAnimationFrame(ccAnimate); }
+function ccAnimate(ts) {
+  CC_RAF = 0; if ($('#cc').hidden) return;
+  if (CCD.screen === 'wiz') { const cv = $('#ccsprite'); if (cv) ccSpriteFrame(cv, ts / 1000); }
+  else if (CCD.screen === 'online') { const all = document.querySelectorAll('#ccin canvas.onport'); if (!all.length) return; for (const cv of all) if (cv._look) ccFigure(cv, cv._look, ts / 1000); }
+  else return;
+  CC_RAF = requestAnimationFrame(ccAnimate);
+}
 function ccStartAnim() { if (!CC_RAF) CC_RAF = requestAnimationFrame(ccAnimate); }
 /* ---- the painted paperdoll (Ludo paintings, src/creation-art.js, tools/art-pipeline/build_creation_paperdoll.py) ----
    A bald, clean-shaven painted figure per body; skin tone and tunic colour re-tint masked pixels keeping the painted shading,
@@ -93,7 +109,7 @@ function ccArtLoad() {
   if (CCA.st || !SF.CREATION_ART) return; CCA.st = 1;
   const A = SF.CREATION_ART, W = A.w, H = A.h, jobs = [];
   const px = img => { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.drawImage(img, 0, 0, W, H); return g.getImageData(0, 0, W, H).data; };
-  const load = (b64, mime, fn) => jobs.push(new Promise(res => { const im = new Image(); im.onload = () => { try { fn(px(im)); } catch (e) { } res(); }; im.onerror = res; im.src = 'data:' + mime + ';base64,' + b64; }));
+  const load = (b64, mime, fn) => jobs.push(new Promise(res => { const im = SF_ART.img(SF_ART.b64(b64, mime)); im.onload = () => { try { fn(px(im)); } catch (e) { } res(); }; im.onerror = res; }));
   for (const k of Object.keys(A.bodies)) {
     const E = A.bodies[k], B = CCA.B[k] = { skinMean: E.skinMean, clothMean: E.clothMean, hair: {}, beard: {} };
     load(E.fig, 'image/webp', d => B.fig = d); load(E.skin, 'image/png', d => B.skin = d); load(E.cloth, 'image/png', d => B.cloth = d);
@@ -224,13 +240,14 @@ function ccRecoverHtml() {
     <div class="ccmenu" style="margin-top:6px">${good && good.save ? ccBtn('restore', `Restore the last good save (${esc(good.save.char.name)})`, {}, 'sm') : ''}${rs.raw ? ccBtn('export', 'Export the save', {}, 'sm') + ccBtn('savedel', 'Delete the saved game…', {}, 'sm') : ''}</div>
     <p class="ccnote">Creating a new character keeps a copy of the damaged save.</p></div>`;
 }
+const ccBrandHtml = () => '<div class="ccbrand"><h1>Anniabreen <small>Online</small></h1><div class="ccrule" aria-hidden="true"><i></i></div><div class="ccsub">A Second Age sandbox</div></div>';
 function ccHomeHtml() {
-  if (ONLINE.only()) return `<div class="cchome"><div class="ccbrand"><h1>Anniabreen Online</h1><div class="ccsub">A Second Age sandbox · Anniabreen</div></div>
-    <div class="ccmodes"><section class="ccmode" aria-labelledby="ccm-on"><h3 id="ccm-on">Play</h3><div class="ccmenu">${ccBtn('online', 'Play Online', {}, 'pri big')}</div>
+  if (ONLINE.only()) return `<div class="cchome">${ccBrandHtml()}
+    <div class="ccmodes one"><section class="ccmode" aria-labelledby="ccm-on"><h3 id="ccm-on">Play</h3><div class="ccmenu">${ccBtn('online', 'Play Online', {}, 'pri big')}</div>
     <p class="ccnote">Sign in or make an account. Your characters live on the Anniabreen Online server.</p></section></div></div>`;
   const sv0 = CC.bootErr ? null : ccSaved();
   // two modes: Offline (the single-player game, saved in this browser, unchanged) and Online (src/online.js, alpha)
-  return `<div class="cchome"><div class="ccbrand"><h1>Anniabreen Online</h1><div class="ccsub">A Second Age sandbox · Anniabreen</div></div>${ccRecoverHtml()}
+  return `<div class="cchome">${ccBrandHtml()}${ccRecoverHtml()}
     <div class="ccmodes"><section class="ccmode" aria-labelledby="ccm-off"><h3 id="ccm-off">Play Offline</h3>
     <div class="ccmenu">${sv0 ? ccBtn('cont', `Continue as ${esc(sv0.char.name)}${sv0.char.ghost ? ' (ghost)' : ''}`, {}, 'pri big') : ''}${ccBtn('new', 'New character', {}, (sv0 ? '' : 'pri ') + 'big')}</div>
     ${sv0 ? '<p class="ccnote">Your character saves in this browser. Starting a new one asks before it replaces the old one.</p>' : '<p class="ccnote">Your character saves in this browser.</p>'}</section>
@@ -247,7 +264,7 @@ function ccWizHtml() {
 }
 const ccGoBlocked = v => !v.ok || CCD.creating || (!CCD.online && ccSaved() && !CCD.replace);
 function ccRender(focusSel) {
-  const el = $('#ccin'); el.innerHTML = CCD.screen === 'home' ? ccHomeHtml() : CCD.screen === 'online' ? ONLINE.html() : ccWizHtml(); el.className = CCD.screen;
+  $('#cc').dataset.screen = CCD.screen; const el = $('#ccin'); el.innerHTML = CCD.screen === 'home' ? ccHomeHtml() : CCD.screen === 'online' ? ONLINE.html() : ccWizHtml(); el.className = CCD.screen;
   if (CCD.screen === 'online') { ONLINE.drawPortraits(); ONLINE.paintLobby(); }
   if (CCD.screen === 'wiz') { ccPreview(); ccStartAnim(); ccNameErr(); }
   const f = focusSel && el.querySelector(focusSel); if (f) f.focus();
@@ -352,4 +369,22 @@ window.__CC = {
     if (o.stats) CCD.stats = o.stats.slice(); if (o.skills) { CCD.skills = o.skills.map(r => r.slice()); while (CCD.skills.length < SF.CREATE_SKILL_SLOTS) CCD.skills.push([null, 0]); ccMarkEdited(); }
     CCD.town = o.town || 'quay'; CCD.replace = o.replace !== false; CCD.step = 3; CC.testVeteran = o.greenhand !== true; ccRender(); try { return ccCommit(); } finally { CC.testVeteran = false; CCD.town = 'abeerdoom'; } } };   // a test's character is a veteran unless it asks to be a Greenhand (src/greenhand.js)
 
-ONLINE.probeMode(); if (!ONLINE.bootFromUrl()) ccRender(); resize(); requestAnimationFrame(loop);
+/* the living scene behind the title screens (src/title-art.js): the still is in the page's CSS from the first paint; the loop of
+   the same view starts over it. None for reduced motion or data saver; it stops while the game is on screen. */
+function ccScene() {
+  const bg = $('#ccbg'); if (!bg || typeof TITLE_ART === 'undefined' || !TITLE_ART) return;
+  if ((window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || (navigator.connection && navigator.connection.saveData)) return;
+  if (SF_ART.remote && navigator.connection && navigator.connection.downlink < 3) return;   // a slow line keeps the still: the moving picture (0.35 MB) would hold up the town's pictures
+  try {
+    const src = TITLE_ART.video, v = document.createElement('video');   // in the single file a data: URL; packed (tools/web/pack.js) a file of its own
+    v.muted = v.defaultMuted = v.loop = v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.tabIndex = -1;
+    v.addEventListener('playing', () => v.classList.add('on'));
+    const run = () => { if ($('#cc').hidden || document.hidden) v.pause(); else { const p = v.play(); if (p) p.catch(() => { }); } };   // refused (low power mode): the still stays
+    const show = b => { v.src = URL.createObjectURL(b); bg.appendChild(v); run(); };
+    if (/^data:/.test(src)) show(new Blob([Uint8Array.from(atob(src.slice(src.indexOf(',') + 1)), c => c.charCodeAt(0))], { type: 'video/mp4' }));
+    else fetch(src, { priority: 'low' }).then(r => r.ok ? r.blob() : null).then(b => b && show(b)).catch(() => { });   // after everything else, and kept by the browser (a video element's own request is not)
+    new MutationObserver(run).observe($('#cc'), { attributes: true, attributeFilter: ['hidden'] });
+    document.addEventListener('visibilitychange', run); document.addEventListener('pointerdown', () => { if (v.paused) run(); }, { passive: true });
+  } catch (e) { console.warn('title scene', e); }
+}
+ONLINE.probeMode(); ccScene(); if (!ONLINE.bootFromUrl()) ccRender(); resize(); requestAnimationFrame(loop);

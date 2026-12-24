@@ -86,7 +86,8 @@
    gather { k: 'stroke', skill, x, y, hit, item, qty, mat, rare, q, shards, shardsLost, broke, full, node, exhausted } when a
    stroke resolves (the next one starts by itself while you stand still), gather { k: 'survey', x, y, gen, id, n, max } and
    gather { k: 'stop', reason? } when it ends; refusals are combat { k: 'refused', what: 'gather', reason }. Everyone in view is told
-   when a node is emptied or comes back: combat { k: 'node', x, y, empty }. Never an item, an amount or a skill value from the client.
+   when a node is emptied or comes back: combat { k: 'node', x, y, empty }; and when somebody near begins, changes or ends work, crafting too: combat { k: 'toil',
+   l: [[nid, skill, x, y] | [nid, craft] | [nid]] } (and wk in a player's actor.enter). Never an item, an amount or a skill value from the client.
    MP-05-04b / MP-05-05b (carving and campfires, docs/server/CAMPING.md): item { op: 'carve', from } carves a creature's remains
    beside you; gather { op: 'camp' } makes camp, lights kindling or cuts it (game.js campUse). The worker hears gather { k: 'start',
    op: 'carve' | 'kindling', x, y, dur, from? }, then gather { k: 'carved', from, mon, items, left } or { k: 'kindling', qty, left },
@@ -340,6 +341,8 @@
    Since build vNEXT (hurt passers-by; no version change; only from a realm with ROAD_RESCUE on): the actor.enter of a road
    encounter's person carries road: 1, hp and max, and act 'wounded' while they lie on the ground; folk messages about them carry hp;
    item { op: 'use' } of a bandage takes their nid as `on` (docs/server/ROAD_RESCUE.md).
+   Since build vNEXT (what travellers saw; no version change; only from a realm with ROAD_WITNESS on): a folk message whose say is
+   something a road encounter's person saw carries saw: 1 (docs/server/ROAD_WITNESS.md).
    Since build vNEXT (UOR-1e, Tracking; no version change; the welcome's authoritative.track says the server does it): track { op:
    'look', kind: 'animals' | 'monsters' | 'people' } checks Tracking (once in 10 s) and lists the nearest of that kind in range;
    track { op: 'follow', nid } follows one of the last list; track { op: 'stop' } forgets the trail. The tracker hears combat
@@ -496,7 +499,10 @@
   P.HEARTBEAT_MS = 15000;              // the server pings; a connection that misses two heartbeats is closed
   P.RECONNECT_GRACE_MS = 10000;        // a dropped character stays present this long, so a quick reconnect is not a leave + join
   P.MAX_INPUTS = 10;                   // movement intents per move message (0.5 s of 50 ms steps)
-  P.INPUT_QUEUE = 10;                  // intents the server holds per character; older ones are dropped beyond that
+  /* intents the server holds per character; older ones are dropped beyond that. It is what an honest page may have on the way
+     (src/online.js OW_MAX_PENDING and the stop after them), so the steps a stalled line lets go of at once are walked, not lost (2026-12-23: at 10 the
+     character was pulled back 3 to 4 m after a second's stall). It buys no speed: a character takes one intent a tick (MAX_CREDIT) */
+  P.INPUT_QUEUE = 44;
   P.VIEW_RADIUS = 40;                  // tiles: characters closer than this are sent to you
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
@@ -512,7 +518,7 @@
   P.LORE_OPS = ['anatomy', 'evalint', 'forensic', 'spirit', 'beg'];   // MP-05-08d: the knowledge skills on a body (nid), Spirit Speak, Begging from a townsperson (nid)
   P.HIDE_OPS = ['hide', 'stealth', 'stop'];   // MP-05-08a: Hiding (0.7 s standing still), Stealth (quiet steps while hidden), stop a hiding attempt
   P.VENDOR_OPS = ['open', 'place', 'buy', 'stock', 'price', 'take', 'give', 'collect', 'rename', 'dismiss'];   // UOR-4a: player vendors (docs/server/VENDORS.md)
-  P.HOUSE_OPS = ['survey', 'place', 'sign', 'door', 'name', 'doors', 'list', 'unlist', 'eject', 'rekey', 'storage', 'down', 'release', 'secure', 'access', 'put', 'take', 'turn', 'nudge', 'lift', 'bind', 'prepay', 'pay', 'demolish', 'transfer', 'accept', 'decline'];   // SBX-2: bind (Recall scrolls into a rune library)   // MP-08h-06: demolish, transfer (offer), accept / decline (the offer's answer); MP-08h-02: survey, place; MP-08h-03: the sign, the door, the lists, eject, rekey; MP-08h-04: the contents; MP-08h-05: the upkeep (prepay, pay); SBX-1a: arranging furniture (turn, nudge)
+  P.HOUSE_OPS = ['survey', 'place', 'sign', 'door', 'name', 'doors', 'list', 'unlist', 'eject', 'rekey', 'storage', 'down', 'release', 'secure', 'access', 'put', 'take', 'turn', 'nudge', 'lift', 'bind', 'prepay', 'pay', 'demolish', 'transfer', 'accept', 'decline', 'look'];   // SBX-2: bind (Recall scrolls into a rune library)   // MP-08h-06: demolish, transfer (offer), accept / decline (the offer's answer); MP-08h-02: survey, place; MP-08h-03: the sign, the door, the lists, eject, rekey; MP-08h-04: the contents; MP-08h-05: the upkeep (prepay, pay); SBX-1a: arranging furniture (turn, nudge)
   P.HOUSE_LIFT = ['up', 'down'];   // SBX-1c: raising and lowering a lock down (src/furniture.js SF.FURN.LIFTS)
   P.HOUSE_NUDGE = ['xm', 'xp', 'ym', 'yp'];   // SBX-1a: the four nudges along the floor's axes (src/furniture.js SF.FURN.DIRS)
   P.HOUSE_LISTS = ['coowners', 'friends', 'bans'];
@@ -548,7 +554,7 @@
   P.GATHER_OPS = ['start', 'survey', 'stop', 'camp'];   // camp (MP-05-05b): game.js campUse (make camp, light kindling or cut it), no tile
   P.CRAFT_OPS = ['make', 'repair', 'stop'];
   P.BOOK_PAGES = 12; P.BOOK_TEXT_MAX = 2000;   // UOR-9b: SF.BOOK.PAGES, and the longest text one write may send (the server cuts it to SF.BOOK.PAGE_CHARS)
-  P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use', 'poison', 'decode', 'dig', 'learn', 'carve', 'armslore', 'taste', 'appraise', 'tomeadd', 'tomeout', 'tomecharge', 'dyepour', 'dye', 'undye', 'bookwrite', 'booktitle', 'booksign', 'stow', 'disguise', 'undisguise', 'kegfill', 'kegdraw'];   // kegfill / kegdraw (CRAFT-09): a potion stack poured into a keg (item: the stack, into: the keg), potions drawn out (item: the keg, qty?)   // disguise / undisguise (SBX-6): a use of a disguise kit (item: the kit), taking the disguise off (no fields)   // dyepour / dye / undye / bookwrite / booktitle / booksign (UOR-1c, UOR-9b): a pot of dye into a dye tub (item: the pot, into: the tub), a cloth piece dyed from the tub (item: the piece, into: the tub), the dye washed off (item), text on a book's page (item: the book, page, text), its title (item, text), and its signature (item; locks it)   // tome*   // tome* (UOR-1b): a marked rune into a rune tome (item: the rune, into: the tome), entry out as a rune (item: the tome, entry), Recall scrolls bound in as charges (item: the tome)   // armslore / taste / appraise (MP-05-08d): Arms Lore, Taste Identification, Item Identification on an item (docs/server/LORE.md)   // carve (MP-05-04b): item { op: 'carve', from } carves a creature's remains (docs/server/CAMPING.md)   // decode / dig (MP-05-09f): a treasure map read with Cartography, and digging at its spot (item optional: the first decoded map in reach)   // poison (MP-05-02c): item { op: 'poison', item, into? } applies a poison potion to the weapon in hand (no into) or to food (into)
+  P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use', 'poison', 'decode', 'dig', 'learn', 'carve', 'armslore', 'taste', 'appraise', 'tomeadd', 'tomeout', 'tomecharge', 'bless', 'dyepour', 'dye', 'undye', 'bookwrite', 'booktitle', 'booksign', 'stow', 'disguise', 'undisguise', 'kegfill', 'kegdraw'];   // kegfill / kegdraw (CRAFT-09): a potion stack poured into a keg (item: the stack, into: the keg), potions drawn out (item: the keg, qty?)   // disguise / undisguise (SBX-6): a use of a disguise kit (item: the kit), taking the disguise off (no fields)   // dyepour / dye / undye / bookwrite / booktitle / booksign (UOR-1c, UOR-9b): a pot of dye into a dye tub (item: the pot, into: the tub), a cloth piece dyed from the tub (item: the piece, into: the tub), the dye washed off (item), text on a book's page (item: the book, page, text), its title (item, text), and its signature (item; locks it)   // tome*   // tome* (UOR-1b): a marked rune into a rune tome (item: the rune, into: the tome), entry out as a rune (item: the tome, entry), Recall scrolls bound in as charges (item: the tome)   // armslore / taste / appraise (MP-05-08d): Arms Lore, Taste Identification, Item Identification on an item (docs/server/LORE.md)   // carve (MP-05-04b): item { op: 'carve', from } carves a creature's remains (docs/server/CAMPING.md)   // decode / dig (MP-05-09f): a treasure map read with Cartography, and digging at its spot (item optional: the first decoded map in reach)   // poison (MP-05-02c): item { op: 'poison', item, into? } applies a poison potion to the weapon in hand (no into) or to food (into)
   P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'state', 'actor.enter', 'actor.leave', 'combat', 'gain', 'inv', 'remains', 'counter', 'notice', 'say', 'door', 'gather', 'craft', 'chest', 'tiles', 'fixture', 'folk', 'trade'];   // folk: MP-04-02, what a townsperson is doing now   // notice: a Game Master message to everyone online (v0.44)
   P.RESERVED = ['teleport', 'position', 'attack', 'use', 'equip', 'unequip', 'pickup', 'drop', 'gold', 'skill', 'stat', 'inventory', 'damage', 'loot'];
 
@@ -575,6 +581,7 @@
       if (has(p, 'page') !== (p.op === 'bookwrite') || has(p, 'text') !== (p.op === 'bookwrite' || p.op === 'booktitle')) return 'page is for bookwrite, text for bookwrite and booktitle';
       if (has(p, 'page') && !(Number.isSafeInteger(p.page) && p.page >= 0 && p.page < P.BOOK_PAGES)) return 'page must be a page number';
       if (has(p, 'text') && !(typeof p.text === 'string' && p.text.length <= P.BOOK_TEXT_MAX)) return 'text must be at most ' + P.BOOK_TEXT_MAX + ' characters';
+      if (p.op === 'bless') return !has(p, 'item') || !has(p, 'into') ? 'bless needs item and into' : Object.keys(p).some(k => !['op', 'item', 'into'].includes(k)) ? 'bless takes item and into only' : !P.isUuid(p.item) || !P.isUuid(p.into) ? 'item and into must be item ids' : null;   // SF.BLESS: the deed and the piece; combat { k: 'bless', msg }
       if (p.op === 'dyepour' || p.op === 'dye') return !has(p, 'item') || !has(p, 'into') ? p.op + ' needs item and into' : ['slot', 'qty', 'from', 'on', 'x', 'y', 'entry'].some(k => has(p, k)) ? p.op + ' takes item and into only' : !P.isUuid(p.item) || !P.isUuid(p.into) ? 'item and into must be item ids' : null;
       if (p.op === 'undye' || p.op === 'bookwrite' || p.op === 'booktitle' || p.op === 'booksign') return !has(p, 'item') ? p.op + ' needs item' : ['into', 'slot', 'qty', 'from', 'on', 'x', 'y', 'entry'].some(k => has(p, k)) ? p.op + ' takes item' + (p.op === 'bookwrite' ? ', page and text' : p.op === 'booktitle' ? ' and text' : '') + ' only' : !P.isUuid(p.item) ? 'item must be an item id' : null;
       if (p.op === 'disguise') return !has(p, 'item') ? 'disguise needs item' : Object.keys(p).some(k => k !== 'op' && k !== 'item') ? 'disguise takes item only' : !P.isUuid(p.item) ? 'item must be an item id' : null;   // SBX-6
@@ -811,6 +818,8 @@
           case 'transfer': return onlyKeys(p, ['op', 'id', 'nid']) && nid() ? null : 'transfer takes id and nid';   // MP-08h-06
           case 'prepay': return onlyKeys(p, ['op', 'id', 'gold']) && (p.gold === undefined || (Number.isSafeInteger(p.gold) && p.gold > 0 && p.gold <= 1e9)) ? null : 'prepay takes id and gold (a whole number, optional)';   // MP-08h-05
           case 'door': case 'doors': return onlyKeys(p, ['op', 'id', 'open']) && typeof p.open === 'boolean' ? null : p.op + ' takes id and open (true or false)';
+          case 'look': { const l = p.look; if (!onlyKeys(p, ['op', 'id', 'look']) || !l || typeof l !== 'object' || Array.isArray(l)) return 'look takes id and look (an object of choices)';   // house looks (shared/housing.js H.LOOK): the server keeps only what it knows
+            const ks = Object.keys(l); return ks.length <= 8 && ks.every(k => /^[a-z]{1,12}$/.test(k) && typeof l[k] === 'string' && /^[a-z]{1,12}$/.test(l[k])) ? null : 'look takes at most 8 short choices'; }
           case 'name': return onlyKeys(p, ['op', 'id', 'name']) && typeof p.name === 'string' && p.name.length <= 64 ? null : 'name takes id and name (text)';
           case 'list': return onlyKeys(p, ['op', 'id', 'list', 'nid']) && P.HOUSE_LISTS.includes(p.list) && nid() ? null : 'list takes id, list (' + P.HOUSE_LISTS.join(', ') + ') and nid';
           case 'unlist': return onlyKeys(p, ['op', 'id', 'list', 'ref']) && P.HOUSE_LISTS.includes(p.list) && typeof p.ref === 'string' && /^[0-9a-f]{16}$/.test(p.ref) ? null : 'unlist takes id, list and ref';

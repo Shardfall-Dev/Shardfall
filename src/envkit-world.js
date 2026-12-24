@@ -5,7 +5,7 @@
    into the tile through shared masks (wm_fill_*), with a lip along the edge: dark on land, foam on water. The composite
    for one tile (material, 4x4 position, neighbour edges) is drawn once into a small canvas and reused while visible.
    ?terrain=old turns the world kit off (the Saltmarsh ground as before). */
-const WG_MATS = ['deep', 'shallow', 'road', 'sand', 'dirt', 'marsh', 'meadow', 'forest', 'rock', 'cave'];   // index = blend priority
+const WG_MATS = ['deep', 'shallow', 'road', 'sand', 'dirt', 'marsh', 'meadow', 'forest', 'rock', 'cave', 'field', 'heath'];   // index = blend priority
 const WG_OFF = /[?&#]terrain=old\b/.test(typeof location !== 'undefined' ? location.search + location.hash : '');
 const WG = { on: false, mat: null, typ: null, cache: new Map(), hits: 0, made: 0 };
 const WG_NONE = 255;
@@ -13,7 +13,8 @@ const WG_NONE = 255;
 function wgBase(t) {
   switch (t) {
     case T.G: case T.TR: case T.RK: case T.BS: case T.BC: case T.GV: return 6;
-    case T.DI: case T.BL: case T.CH: case T.FP: case T.CP: return 4;
+    case T.DI: case T.BL: case T.CH: case T.FP: return 4;
+    case T.CP: return 10;
     case T.RD: case T.AK: case T.LP: case T.SBR: return 2;
     case T.SA: case T.SB: case T.SC: return 3;
     case T.MR: case T.RB: case T.HB: return 5;
@@ -26,12 +27,20 @@ function wgBase(t) {
 }
 /* forest floor under and around trees, marsh grass around reeds and marsh shrubs (counts in a 5x5 window) */
 function wgNear(x, y, set) { let n = 0; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (set(tAt(x + dx, y + dy))) n++; return n; }
-const wgTree = t => t === T.TR, wgMarsh = t => t === T.MR || t === T.RB || t === T.HB;
+const wgTree = t => t === T.TR, wgMarsh = t => t === T.MR || t === T.RB || t === T.HB, wgRocky = t => t === T.RK || t === T.CL;
+const WG_FENS = /^(mirefen|ashfen|silt|camp)$/;
 function wgCompute(x, y) {
   const t = tAt(x, y); let m = wgBase(t);
   if (m !== WG_NONE && levelAt(x, y)) m = WG_NONE;                                   // dungeon levels keep their own ground
   if (m !== WG_NONE && typeof kitRegionAt === 'function' && KIT_REGIONS.length) { const r = kitRegionAt(x, y); if (r && r.map[t]) m = WG_NONE; }
-  if (m === 6) { if (wgNear(x, y, wgTree) >= 6) m = 7; else if (wgNear(x, y, wgMarsh) >= 5) m = 5; }
+  if (m === 6 && t !== T.GV) {   // open grass takes its country's ground: forest floor under trees, mud in the fens, scree by the rocks, dry patches in the open
+    // the window is pushed about by slow noise, so the patches have ragged, rounded edges instead of square ones
+    const jx = x + Math.round((wdNoise(x, y, 4, 61) - .5) * 5), jy = y + Math.round((wdNoise(x, y, 4, 87) - .5) * 5);
+    if (wgNear(jx, jy, wgTree) >= 3) m = 7;
+    else if (wgNear(jx, jy, wgMarsh) >= 4 || (WG_FENS.test(zoneAt(x, y)) && wdNoise(jx, jy, 9, 13) > .5)) m = 5;
+    else if (wgNear(jx, jy, wgRocky) >= 3) m = 8;
+    else if (!protAt(x, y) && wdNoise(jx, jy, 14, 3) * .7 + wdNoise(jx, jy, 5, 41) * .3 > .63) m = 11;
+  }
   return m;
 }
 function wgInit() {
@@ -49,7 +58,7 @@ function worldGroundId(t, x, y) {
   return 'ground_w' + WG_MATS[m] + '_q' + (x & 3) + (y & 3);
 }
 /* sprite at a canvas origin (the tile's top vertex) */
-function wgBlit(g, id, X, Y) { const s = ENV_SPR[id]; if (!s) return; const im = ENVI[s[0]]; if (im) g.drawImage(im, s[1], s[2], s[3], s[4], X - s[5], Y - s[6], s[3], s[4]); }
+function wgBlit(g, id, X, Y) { const s = ENV_SPR[id]; if (!s) return; const im = envIm(s[0]); if (im) g.drawImage(im, s[1], s[2], s[3], s[4], X - s[5], Y - s[6], s[3], s[4]); }
 const WG_SIDES = [['N', 0, -1], ['E', 1, 0], ['S', 0, 1], ['W', -1, 0]], WG_CORNERS = [['NE', 1, -1, 0, 1], ['SE', 1, 1, 2, 1], ['SW', -1, 1, 2, 3], ['NW', -1, -1, 0, 3]];
 function wgMake(m, q, list, wet) {
   const c = document.createElement('canvas'); c.width = 64; c.height = 34; const g = c.getContext('2d');
@@ -59,8 +68,10 @@ function wgMake(m, q, list, wet) {
     tg.globalCompositeOperation = 'source-over'; tg.clearRect(0, 0, 64, 34); for (const p of parts) wgBlit(tg, 'wm_fill_' + p, 32, 1);
     tg.globalCompositeOperation = 'source-in'; wgBlit(tg, 'ground_w' + WG_MATS[n] + '_q' + q, 32, 1);
     g.drawImage(tmp, 0, 0);
+    const bank = wet && n >= 4;   // earth meets water in a dark bank; sand and stone leave the edge to the surf
+    if (wet && WTR.on && !bank) continue;   // the moving surf (src/water.js) draws its own edge
     tg.globalCompositeOperation = 'source-over'; tg.clearRect(0, 0, 64, 34); for (const p of parts) wgBlit(tg, 'wm_lip_' + p, 32, 1);
-    tg.globalCompositeOperation = 'source-in'; tg.fillStyle = wet ? 'rgba(226,238,232,.62)' : 'rgba(18,22,10,.30)'; tg.fillRect(0, 0, 64, 34);
+    tg.globalCompositeOperation = 'source-in'; tg.fillStyle = bank ? 'rgba(58,44,28,.82)' : wet ? 'rgba(226,238,232,.62)' : 'rgba(18,22,10,.30)'; tg.fillRect(0, 0, 64, 34);
     g.drawImage(tmp, 0, 0);
   }
   return c;
@@ -111,8 +122,53 @@ function wtSpecies(x, y) {
     const id = pool.length ? pool[hash(x + 3, y * 7) % pool.length] : null; v = id ? WT_IX[id] + 1 : 255; WG.tree[k] = v; }
   return v === 255 ? null : WT_IDS[v - 1];
 }
+/* ---- ground cover (kit wild-v1, tools/envkit/wild_decor.py): tufts, flowers, ferns, stones, sticks and puddles lying on the open ground.
+   Drawn after the ground and its edges, into the same cached layer, so walking costs nothing extra. Where each lies is fixed by the tile
+   (hash) and by two slow noises that gather them into patches. Low and quiet on purpose: they are not things, block nothing and must never
+   hide a creature or an item. Towns get half as much. ?wilds=old turns it off. ---- */
+const WD_OFF = /[?&#]wilds=old\b/.test(typeof location !== 'undefined' ? location.search + location.hash : '');
+const WD_N = { tuft: 3, tall: 2, weed: 5, yellow: 4, white: 4, dande: 4, fern: 4, nettle: 3, stone: 4, shell: 1, stick: 2, dry: 3, reed: 3, puddle: 4 };
+/* material index -> [family, share of tiles] (a family named twice may lie twice on one tile) */
+const WD_SET = {
+  6: [['tuft', .42], ['tuft', .2], ['weed', .09], ['tall', .025], ['dande', .02], ['stone', .015], ['nettle', .012]],   // meadow
+  11: [['dry', .4], ['tuft', .22], ['weed', .05], ['stone', .025], ['yellow', .03]],   // dry grass
+  7: [['fern', .2], ['weed', .15], ['tuft', .16], ['stick', .07], ['nettle', .05], ['stone', .025]],   // forest floor
+  5: [['tall', .24], ['reed', .18], ['puddle', .09], ['weed', .1], ['tuft', .2]],   // marsh
+  3: [['shell', .05], ['stone', .045], ['dry', .045]],   // sand
+  4: [['stone', .09], ['dry', .06]],   // dirt
+  8: [['stone', .4], ['stone', .2], ['dry', .09]],   // rock
+  9: [['stone', .15]] };
+const WD_TILES = () => [T.G, T.TR, T.RK, T.DI, T.SA, T.CF, T.MR, T.RB, T.HB];
+let WD_OK = null;
+function wdNoise(x, y, s, seed) {   // smooth 0..1 noise, one value per s tiles
+  const gx = Math.floor(x / s), gy = Math.floor(y / s), f = t => t * t * (3 - 2 * t), u = f(x / s - gx), v = f(y / s - gy), at = (i, j) => (hash(i + seed, j - seed) % 1000) / 1000;
+  return at(gx, gy) * (1 - u) * (1 - v) + at(gx + 1, gy) * u * (1 - v) + at(gx, gy + 1) * (1 - u) * v + at(gx + 1, gy + 1) * u * v;
+}
+const wdRand = h => { let a = h >>> 0; return () => { a = Math.imul(a ^ (a >>> 15), 0x2c1b3c6d) >>> 0; a = Math.imul(a ^ (a >>> 13), 0x297a2d39) >>> 0; a = (a + 0x9e3779b9) >>> 0; return (a >>> 8) / 16777216; }; };
+const wdFlax = (x, y) => WG.on && !WD_OFF && !!ENV_SPR.wd_flax_1 && wgMat(x, y) === 10;
+function worldDecor(g, t, x, y) {
+  if (!WG.on || WD_OFF || !ENV_SPR.wd_tuft_1) return; const m = wgMat(x, y); if (m === WG_NONE || m <= 2) return;
+  if (t === T.CP) { if (m === 10) { const h = hash(x, y); envDraw(g, 'wd_flax_' + (1 + (h & 3)), x + .5 + ((h >> 4) % 5 - 2) * .04, y + .5 + ((h >> 7) % 5 - 2) * .03); } return; }
+  if (!WD_OK) WD_OK = new Set(WD_TILES()); if (!WD_OK.has(t) || PIECES.has(y * W + x) || insideBuildTile(x, y)) return;
+  const R = wdRand(hash(x * 3 + 11, y * 5 + 7)), town = protAt(x, y) ? .5 : 1;
+  const put = (fam, fx, fy) => envDraw(g, 'wd_' + fam + '_' + (1 + (R() * WD_N[fam] | 0)), x + fx, y + fy);
+  /* the water's edge: stones and grass clumps on an earth bank, so land does not stop like a cut */
+  if (m >= 4) for (const [, dx, dy] of WG_SIDES) { const n = wgMat(x + dx, y + dy); if (n > 1) continue; const along = .15 + R() * .7, inset = .08 + R() * .14, k = R();
+    const fx = dx ? (dx > 0 ? 1 - inset : inset) : along, fy = dy ? (dy > 0 ? 1 - inset : inset) : along;
+    if (k < .34) put('stone', fx, fy); else if (k < .66) put(m === 5 || m === 6 || m === 7 ? 'reed' : 'dry', fx, fy); }
+  /* tufts lean in along roads and paths, so a way through the grass looks walked, not stamped */
+  if (m === 6 || m === 7 || m === 11) for (const [, dx, dy] of WG_SIDES) { const n = wgMat(x + dx, y + dy); if (n !== 2 && n !== 4) continue; if (R() < .45 * town) put(R() < .6 ? 'tuft' : R() < .5 ? 'dry' : 'stone', dx ? (dx > 0 ? .86 : .14) : .1 + R() * .8, dy ? (dy > 0 ? .86 : .14) : .1 + R() * .8); }
+  /* where grass gives way to sand, dry tufts grow out into it */
+  if (m === 3) for (const [, dx, dy] of WG_SIDES) { const n = wgMat(x + dx, y + dy); if (n !== 6 && n !== 7) continue; if (R() < .4) put('dry', dx ? (dx > 0 ? .8 : .2) : .15 + R() * .7, dy ? (dy > 0 ? .8 : .2) : .15 + R() * .7); }
+  const patch = wdNoise(x, y, 7, 31), thick = .3 + 2.6 * patch * patch;
+  for (const [fam, share] of WD_SET[m] || []) { if (town < 1 && (fam === 'stick' || fam === 'puddle' || fam === 'nettle')) continue; if (R() < share * thick * town) put(fam, .12 + R() * .76, .12 + R() * .76); }
+  if (m === 6 || m === 11) {   // flowers come in drifts, one kind to a drift
+    const f = wdNoise(x, y, 9, 77); if (f > .58) { const kind = ['yellow', 'white', 'yellow', 'dande'][(wdNoise(x, y, 23, 5) * 997 | 0) % 4]; if (R() < (f - .58) * 3 * town) put(kind, .15 + R() * .7, .15 + R() * .7); }
+  }
+}
 function worldTall(g, t, x, y) {
   if (!WG.on) return false;
+  if (t === T.CP && wdFlax(x, y)) return true;   // the flax plants lie in the ground layer (worldDecor), so they never cover a thing or a creature
   if (t === T.TR && ENV_SPR.tree_woak_a) {
     if (levelAt(x, y) || (KIT_REGIONS.length && kitRegionAt(x, y))) return false;
     const o = RES.get(y * W + x); if (o && o.n <= 0) { envDraw(g, 'stump_w', x + .5, y + .5); return true; }

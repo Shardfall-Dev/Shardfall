@@ -1,0 +1,412 @@
+{
+ "atlases": {
+  "street": "assets/art/envkit/street-v1/atlas_street.png"
+ },
+ "colliders": {},
+ "contract": "ENV_SPR [atlas, sx, sy, w, h, pivotX, pivotY]; pivot = the game point (tile corner or prop foot) in sprite pixels",
+ "kinds": {
+  "sk_arms": "prop",
+  "sk_banner_blue": "prop",
+  "sk_banner_red": "prop",
+  "sk_barrels": "prop",
+  "sk_box_blue_x": "prop",
+  "sk_box_blue_y": "prop",
+  "sk_box_gold_x": "prop",
+  "sk_box_gold_y": "prop",
+  "sk_box_red_x": "prop",
+  "sk_box_red_y": "prop",
+  "sk_bread": "prop",
+  "sk_cheese": "prop",
+  "sk_cloth": "prop",
+  "sk_coal": "prop",
+  "sk_crates": "prop",
+  "sk_fence": "prop",
+  "sk_fishrack_x": "prop",
+  "sk_fishrack_y": "prop",
+  "sk_fishstall": "prop",
+  "sk_fruit": "prop",
+  "sk_garden": "prop",
+  "sk_handcart": "prop",
+  "sk_herbs": "prop",
+  "sk_hides": "prop",
+  "sk_lamp": "prop",
+  "sk_nets_x": "prop",
+  "sk_nets_y": "prop",
+  "sk_ore": "prop",
+  "sk_pots": "prop",
+  "sk_ropes": "prop",
+  "sk_rugwares": "prop",
+  "sk_sacks": "prop",
+  "sk_smith": "prop",
+  "sk_target": "prop",
+  "sk_toolrack": "prop",
+  "sk_veg": "prop",
+  "sk_wagon": "prop",
+  "sk_washing_x": "prop",
+  "sk_washing_y": "prop",
+  "sk_woodpile": "prop"
+ },
+ "kit": "street-v1",
+ "sprites": {
+  "sk_arms": [
+   "street",
+   800,
+   121,
+   111,
+   83,
+   40,
+   61
+  ],
+  "sk_banner_blue": [
+   "street",
+   851,
+   2,
+   133,
+   104,
+   17,
+   93
+  ],
+  "sk_banner_red": [
+   "street",
+   150,
+   2,
+   133,
+   109,
+   17,
+   93
+  ],
+  "sk_barrels": [
+   "street",
+   130,
+   226,
+   93,
+   80,
+   26,
+   59
+  ],
+  "sk_box_blue_x": [
+   "street",
+   931,
+   309,
+   56,
+   35,
+   23,
+   24
+  ],
+  "sk_box_blue_y": [
+   "street",
+   2,
+   370,
+   56,
+   35,
+   23,
+   24
+  ],
+  "sk_box_gold_x": [
+   "street",
+   814,
+   309,
+   57,
+   36,
+   23,
+   25
+  ],
+  "sk_box_gold_y": [
+   "street",
+   60,
+   370,
+   56,
+   35,
+   23,
+   24
+  ],
+  "sk_box_red_x": [
+   "street",
+   118,
+   370,
+   56,
+   35,
+   23,
+   24
+  ],
+  "sk_box_red_y": [
+   "street",
+   873,
+   309,
+   56,
+   36,
+   23,
+   25
+  ],
+  "sk_bread": [
+   "street",
+   720,
+   226,
+   102,
+   62,
+   41,
+   44
+  ],
+  "sk_cheese": [
+   "street",
+   327,
+   226,
+   98,
+   68,
+   42,
+   48
+  ],
+  "sk_cloth": [
+   "street",
+   225,
+   226,
+   100,
+   70,
+   36,
+   48
+  ],
+  "sk_coal": [
+   "street",
+   443,
+   309,
+   73,
+   51,
+   31,
+   29
+  ],
+  "sk_crates": [
+   "street",
+   427,
+   226,
+   98,
+   65,
+   50,
+   52
+  ],
+  "sk_fence": [
+   "street",
+   518,
+   309,
+   73,
+   48,
+   25,
+   35
+  ],
+  "sk_fishrack_x": [
+   "street",
+   382,
+   121,
+   135,
+   100,
+   34,
+   83
+  ],
+  "sk_fishrack_y": [
+   "street",
+   519,
+   121,
+   135,
+   100,
+   34,
+   83
+  ],
+  "sk_fishstall": [
+   "street",
+   614,
+   226,
+   104,
+   63,
+   48,
+   42
+  ],
+  "sk_fruit": [
+   "street",
+   824,
+   226,
+   68,
+   62,
+   38,
+   45
+  ],
+  "sk_garden": [
+   "street",
+   347,
+   309,
+   94,
+   52,
+   44,
+   30
+  ],
+  "sk_handcart": [
+   "street",
+   656,
+   121,
+   142,
+   88,
+   39,
+   69
+  ],
+  "sk_herbs": [
+   "street",
+   2,
+   121,
+   138,
+   103,
+   34,
+   84
+  ],
+  "sk_hides": [
+   "street",
+   257,
+   121,
+   123,
+   101,
+   29,
+   79
+  ],
+  "sk_lamp": [
+   "street",
+   142,
+   121,
+   113,
+   103,
+   8,
+   98
+  ],
+  "sk_nets_x": [
+   "street",
+   285,
+   2,
+   136,
+   108,
+   40,
+   78
+  ],
+  "sk_nets_y": [
+   "street",
+   423,
+   2,
+   132,
+   108,
+   36,
+   78
+  ],
+  "sk_ore": [
+   "street",
+   670,
+   309,
+   68,
+   41,
+   38,
+   26
+  ],
+  "sk_pots": [
+   "street",
+   98,
+   309,
+   94,
+   55,
+   47,
+   31
+  ],
+  "sk_ropes": [
+   "street",
+   194,
+   309,
+   61,
+   53,
+   31,
+   31
+  ],
+  "sk_rugwares": [
+   "street",
+   257,
+   309,
+   88,
+   53,
+   44,
+   31
+  ],
+  "sk_sacks": [
+   "street",
+   593,
+   309,
+   75,
+   42,
+   37,
+   29
+  ],
+  "sk_smith": [
+   "street",
+   2,
+   309,
+   94,
+   59,
+   39,
+   43
+  ],
+  "sk_target": [
+   "street",
+   527,
+   226,
+   85,
+   64,
+   24,
+   56
+  ],
+  "sk_toolrack": [
+   "street",
+   2,
+   226,
+   126,
+   81,
+   48,
+   63
+  ],
+  "sk_veg": [
+   "street",
+   740,
+   309,
+   72,
+   40,
+   30,
+   23
+  ],
+  "sk_wagon": [
+   "street",
+   2,
+   2,
+   146,
+   117,
+   71,
+   82
+  ],
+  "sk_washing_x": [
+   "street",
+   557,
+   2,
+   145,
+   108,
+   37,
+   89
+  ],
+  "sk_washing_y": [
+   "street",
+   704,
+   2,
+   145,
+   108,
+   37,
+   89
+  ],
+  "sk_woodpile": [
+   "street",
+   894,
+   226,
+   88,
+   62,
+   34,
+   41
+  ]
+ }
+}

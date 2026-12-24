@@ -195,6 +195,36 @@ def main():
     gait(Q.get('walk', {}), Q.get('walk_action', 'Walk'), 'walk')
     if Q.get('run'): gait(Q['run'], Q.get('run_action', 'Run'), 'run')
 
+    # ---------------- idle ----------------
+    IK = Q.get('idle')
+    if IK:
+        # The living idle (owner, 2026-12-23): the head looks to each side and nods, the tail waves root to tip. The motion and its numbers
+        # follow blender-kiln's quadruped idle (tools/quadruped.py, MIT, (c) 2026 Nicolas Dolphens, github.com/elithril/blender-kiln); legs and
+        # body stay in the rest pose, so the feet never move and a rider stays seated. "neck" is left out where the neck bone carries the legs.
+        NI = int(IK.get('frames', 48)); head = IK.get('head', Q['head']); neck = IK.get('neck'); tail = IK.get('tail', Q.get('tail', []))
+        for n in [head, neck] if neck else [head]:
+            below = {c.name for c in arm.data.bones[n].children_recursive}
+            if any(L['chain'][0] in below for L in legs.values()): raise SystemExit('quadruped_keys: idle bone %s carries a leg' % n)
+        look_deg = IK.get('look_deg', 20); nod = math.radians(IK.get('nod_deg', 3)); wave = math.radians(IK.get('tail_deg', 10))
+        idle_mats = []; before = arm.animation_data.action if arm.animation_data else None
+        if before: arm.animation_data.action = None                        # or the walk just keyed would pose the first frame
+        for f in range(NI + 1):
+            w = 2 * math.pi * (f % NI) / NI; reset_pose(arm)
+            look = math.radians(look_deg) * math.sin(w) * min(1.0, abs(math.sin(w)) * 1.5)
+            if neck: set_rel_rot(arm, neck, up, 0.4 * look)
+            set_rel_rot(arm, head, lat, nod * math.sin(w)); set_rel_rot(arm, head, up, (0.6 if neck else 1.0) * look)
+            for i, n in enumerate(tail):
+                amp = wave * (1 + 0.25 * i) / (1 + 0.125 * (len(tail) - 1))
+                set_rel_rot(arm, n, up, amp * math.sin(w - 0.55 * i))
+            bpy.context.view_layer.update()
+            idle_mats.append({p.name: p.matrix.copy() for p in arm.pose.bones})
+        old = bpy.data.actions.get('Idle')
+        if old: old.name = 'Idle_clip'                                    # the Ludo prompt clip this replaces
+        act = bpy.data.actions.new('Idle'); act.use_fake_user = True
+        key_from_matrices(arm, act, idle_mats, root); act.use_frame_range = True; act.frame_start = 0; act.frame_end = NI
+        arm.animation_data.action = before
+        report['idle'] = {'action': act.name, 'frames': NI, 'head': head, 'neck': neck}
+
     # ---------------- death ----------------
     DK = Q.get('death', {}); ND = int(DK.get('frames', 20)); side = 1 if DK.get('side', 'right') == 'right' else -1
     roll = math.radians(DK.get('roll_deg', 88)); tuck = math.radians(DK.get('tuck_deg', 28)); droop = math.radians(DK.get('droop_deg', 22))

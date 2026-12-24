@@ -1,0 +1,711 @@
+pr,state,labels,branch,code_lines_in_main,code_lines_added,survival,class,title
+1,merged,,feature/magery,802,941,0.85,IN_MAIN,Magery: the 64 spells of the Eight Circles + cancel cast (v0.16)
+2,merged,,feature/sfx-v1.0.0,0,0,,NO_SIGNAL,"Sound pack v1.0.0, working doors and surface footsteps (v0.17)"
+4,merged,,art/bestiary-v1,0,0,,NO_SIGNAL,Bestiary v1 art handoff and GitHub project instructions
+5,merged,,feature/graphical-backpack,0,0,,NO_SIGNAL,Add a sortable graphical backpack with item inspection
+6,closed,,feature/bestiary-integration,0,0,,NO_SIGNAL,Bestiary v1: 11 creatures in the renderer and combat (v0.18)
+7,closed,,docs/sfx-github-handoff-v1.0.1,0,0,,NO_SIGNAL,Add GitHub handoff v1.0.1 for Shardfall audio
+8,closed,,feature/web-hosting,0,0,,NO_SIGNAL,"Online hosting: small web build, web audio and area music (v0.18)"
+9,merged,,feature/t2a-combat-first-aid,0,0,,NO_SIGNAL,Second Age combat and First Aid (v0.18) — closes #3
+10,merged,,integration/v0.19,0,0,,NO_SIGNAL,v0.19: all feature branches incl. Second Age combat in one build
+11,closed,,feature/anniabreen-map,0,0,,NO_SIGNAL,"Anniabreen v1.0: new world map, passable woods, north-up maps (v0.20)"
+12,closed,,feature/living-world-phase1,0,0,,NO_SIGNAL,"Living World phase 1: actor ids, controllers, events (v0.21)"
+13,closed,,feature/living-world-phase2,0,0,,NO_SIGNAL,"Living World phase 2: world clock, day and night, navigation, dev panel (v0.22)"
+14,closed,,fix/gear-panel-v0.19.1,0,0,,NO_SIGNAL,Fix Gear menu (v0.19.1)
+15,closed,,feature/backpack-icons-v1,0,0,,NO_SIGNAL,"Backpack icons v1.0.0 in slots, tooltips and tap cards (v0.19.2)"
+16,closed,,feature/world-expansion,0,0,,NO_SIGNAL,"World expansion: stretched Anniabreen, Southern Reach, 8 camps, 5 dungeon mouths (v0.23)"
+17,merged,,integration/v0.24,3327,4019,0.83,IN_MAIN,v0.24: everything merged — world expansion + Living World 1–2 + Gear fix + backpack icons
+18,merged,,feature/missing-inventory-icons-v1.0.1,0,0,,NO_SIGNAL,v0.24.1: seven missing inventory icons (backpack icons v1.0.1)
+19,closed,,feature/equipment-paperdoll-v1,0,0,,NO_SIGNAL,"v0.25: Equipment, paper doll, inventory and armor system"
+20,merged,,feature/living-world-phase3,0,0,,NO_SIGNAL,v0.25: Living World phase 3 — the monster ecosystem
+21,merged,,integration/v0.26,1974,2263,0.87,IN_MAIN,v0.26: everything merged — monster ecosystem (#20) + equipment (#19) + missing icons (#18)
+22,merged,,feature/living-world-phase4,324,405,0.80,IN_MAIN,v0.27: Living World phase 4 — living NPCs
+23,merged,,feature/living-world-phase4b,58,78,0.74,IN_MAIN_EVOLVED,"v0.28: Living World phase 4, part 2 — every town keeps its own day"
+24,merged,,fix/v0.28.1-vespar-life,18,18,1.00,IN_MAIN,"v0.28.1 — life around Vespar: populate town-edge land, fix frozen strollers"
+25,merged,,feature/inventory-target-ux,0,0,,NO_SIGNAL,v0.29: backpack item popups and a compact dynamic target frame
+26,merged,,art/bestiary-v1.1.0,0,0,,NO_SIGNAL,v0.28.2: Bestiary v1.1.0 draft01 — six wildlife sheets
+27,merged,,fix/v0.28.2-stabilization,0,0,,NO_SIGNAL,v0.28.2 — Stabilization release (audit v0.28.1)
+28,merged,,integration/v0.29.1,0,0,,NO_SIGNAL,v0.29.1: everything merged — target frame & backpack popups (#25) + wildlife sheets (#26)
+29,closed,,fix/v0.28.3-audit-inventory,17,315,0.05,NOT_IN_MAIN,v0.28.3: inventory and save fixes from the v0.28.1 audit
+30,merged,,integration/v0.29.2,0,0,,NO_SIGNAL,"v0.29.2: everything merged — stabilization (#27) + popups, target frame, wildlife sheets (#28)"
+31,closed,,feature/living-world-phase5a,0,0,,NO_SIGNAL,"v0.30: Living World phase 5, step 1 — townsfolk can be hurt, guards fight back"
+32,closed,,feature/t2a-stat-system,15,771,0.02,NOT_IN_MAIN,"v0.30: T2A attributes — natural STR/DEX/INT gains, locks and the 225 cap"
+33,merged,,feature/character-creation-v2,0,0,,NO_SIGNAL,"v0.30: Character Creation v2.0 — T2A creator, natural attributes, canonical skill names"
+34,merged,,feature/t2a-skill-system,0,0,,NO_SIGNAL,"v0.30.0: Second Age skill system (49 classic skills, gains fixed, natural stats, migration)"
+35,closed,,feature/layered-armor-v1,67,587,0.11,NOT_IN_MAIN,v0.31: Layered armor rendering v1.0
+36,closed,,feature/classic-humans-v2,1278,2336,0.55,NOT_IN_MAIN,"v0.30: classic humans v2 — one human renderer, all weapons, appearance (flag, prototype art)"
+37,closed,,feature/paperdoll-v1,849,2147,0.40,NOT_IN_MAIN,v0.31: Classic paperdoll v1.0 — layered compositor and shared appearance
+38,closed,,feature/medieval-equipment-art-v1,833,862,0.97,LANDED_VIA_OTHER_PR,v0.32: Medieval equipment art v1.0 — layered paper doll and world gear (behind a review flag)
+39,closed,,feature/npc-wardrobe-v1,1008,1810,0.56,NOT_IN_MAIN,"v0.31: NPC wardrobe & faction appearance v1.0 (layered humans, prototype art)"
+40,closed,,feature/classic-humans-v2.1,1008,2266,0.44,NOT_IN_MAIN,"v0.32: Classic painted humans v2.1 — layered compositor + painted renderer (partial art, behind flag)"
+41,closed,,art/painted-candidates-integration-v0.1,833,1310,0.64,NOT_IN_MAIN,v0.32.1: Painted Human Candidates v0.1 behind the dev flag (101/192 accepted)
+42,closed,,art/painted-backlog-v0.1,833,1585,0.53,NOT_IN_MAIN,"v0.32.1: painted art backlog: what Painted Candidates v0.1 covers (0 exist, 4 partial, 11 missing)"
+43,merged,,integration/v0.33,5787,6711,0.86,IN_MAIN,"v0.33: everything merged — skills + creator + stat locks, living world, layered equipment art, NPC wardrobes; art gap report"
+44,merged,,feature/sprites3d-pipeline,0,0,,NO_SIGNAL,"3D → sprite pipeline v1.0.0 (Blender render + packer, layered armour with material masks)"
+45,merged,,fix/ci-pillow,1,1,,NO_SIGNAL,CI: install Pillow so the checks pass and v0.33 publishes
+46,merged,,fix/flaky-bandage-test,0,1,,NO_SIGNAL,Tests: make the new-character bandage check deterministic
+47,merged,,fix/deploy-gate,8,12,0.67,IN_MAIN_EVOLVED,Publish when the build and rules suites pass (browser smoke advisory for Pages)
+48,merged,,feature/living-world-phase5b,0,0,,NO_SIGNAL,"v0.34: crime and the law (Living World phase 5, step 2)"
+49,merged,,feature/living-world-phase6a,0,0,,NO_SIGNAL,"v0.35: Living World phase 6, step 1 — simulation tiers, the population saved, phone profiling"
+50,merged,,fix/v0.33.1-stabilization,0,0,,NO_SIGNAL,"v0.33.1 stabilization: save durability, stale tabs, pet Stay persistence, stable combat-close test, required v0.28.1 migration, blocking smoke gate"
+51,merged,,fix/paperdoll-safe-area,0,0,,NO_SIGNAL,Paper doll: clear the iPhone camera island
+52,merged,,feature/server-foundation-v1,0,0,,NO_SIGNAL,"v0.36: Server Foundation v1 — accounts, online roster, authenticated realtime lobby (alpha)"
+53,closed,,fix/v0.33.1-stabilization-verify,0,0,,NO_SIGNAL,v0.33.1: fix ui-smoke shot-in-flight race + independent verification (stacked on #50)
+54,merged,,feature/living-world-phase5c,0,0,,NO_SIGNAL,"v0.36: NPC adventurers and NPC spellcasting (Living World phase 5, step 3)"
+55,merged,,integration/v0.37,4073,4490,0.91,IN_MAIN,"v0.37: merge everything ready — v0.33.1 stabilization, Living World 5.2–5.3 + 6.1, Server Foundation v1, paper doll fix, sprite pipeline"
+56,closed,,feature/server-movement-v1,669,847,0.79,NOT_IN_MAIN,v0.37: Server Movement v1 — walking together in the online world (server-authoritative)
+57,merged,,feature/server-movement-v1.1,674,852,0.79,IN_MAIN_EVOLVED,v0.47: Server Movement v1 — walking together (replaces #56)
+58,merged,,feature/server-creatures-v1,467,598,0.78,IN_MAIN_EVOLVED,v0.48: Server Creatures v1 — the wildlife lives on the server (stacked on #57)
+59,merged,,feature/living-world-phase5d,506,525,0.96,IN_MAIN,"v0.39: NPC death, bodies and looting, the first NPC outlaws (Living World phase 5, step 4)"
+60,merged,,feature/server-combat-v1,357,495,0.72,IN_MAIN_EVOLVED,v0.49: Server Combat v1 — every blow decided by the server (stacked on #58)
+61,merged,,feature/living-world-phase6b,210,223,0.94,IN_MAIN,"v0.43: remains and cargo through a reload, phone drawing, long-run checks (Living World phase 6, step 2)"
+62,merged,,feature/server-items-v1,404,536,0.75,IN_MAIN_EVOLVED,"v0.50: Server Items v1 — loot, bodies and your backpack on the server (stacked on #60)"
+63,merged,,feature/server-economy-v1,479,589,0.81,IN_MAIN,v0.51: Server Economy v1 — banks and shops on the server (stacked on #62)
+64,merged,,docs/claude-code-working-rules,0,0,,NO_SIGNAL,Add Claude Code working rules to CLAUDE.md
+65,merged,,fix/creature-leash-v0.43.1,96,103,0.93,IN_MAIN,v0.43.1: creatures going home after a chase can be fought and killed (hound fix)
+66,merged,,feature/living-world-phase7a,555,582,0.95,IN_MAIN,"v0.46: merchant ambushes (Living World phase 7, step 1)"
+67,closed,,docs/claude-code-migration,0,0,,NO_SIGNAL,Move Project context into the repo for Claude Code
+68,merged,,claude/project-thread-h7e2yc,0,0,,NO_SIGNAL,"Docs: repo context for Claude Code, one shipping skill, version-reservation rule (replaces #67)"
+69,merged,,claude/lucid-brown-nqu9an,757,774,0.98,IN_MAIN,"Art production stage 1: male Hero recovered from Ludo, art pipeline v1.0.0"
+70,merged,,claude/project-thread-ykf8eo,854,861,0.99,IN_MAIN,"Blender pipeline v1: first real Blender 5.3 run, layered rendering checks (stacked on #69)"
+71,merged,,claude/project-thread-lm1kkw,1,1,,NO_SIGNAL,"Art production stage 2: Ludo clips, female base, item and orc pilots (73 credits)"
+72,merged,,claude/project-thread-ab797p,153,188,0.81,IN_MAIN,"v0.52: Server Trainers v1 — lessons from the townsfolk, on the server (stacked on #63)"
+73,merged,,claude/project-thread-00i4ie,59,65,0.91,IN_MAIN,"v0.43.2: fix adventurers and outlaws stuck in the wild, plus two flaky checks"
+74,merged,,claude/project-thread-46mazs,2435,2516,0.97,IN_MAIN,"v0.57: Mynoc rebuilt + mining kit + world terrain and trees (combined #78, #74, #84)"
+75,merged,,claude/project-thread-i7vmx8,0,0,,NO_SIGNAL,"Docs: armor bible, NPC costume matrix and NPC look assignments"
+76,merged,,claude/project-thread-8m60ep,565,610,0.93,IN_MAIN,"v0.44: Game Master sign-in and GM menu (spawn anything, set skills, god mode, online GM tools)"
+77,merged,,claude/orc-pilot,599,637,0.94,IN_MAIN,v0.45: the orc rebuilt from its Ludo model in Blender (creature art pilot)
+78,closed,,claude/project-thread-sgvf1d,0,0,,NO_SIGNAL,"v0.55: Mynoc rebuilt, the first art-directed mining town"
+79,merged,,claude/project-thread-hgiox7,0,0,,NO_SIGNAL,"Mynoc v2 people: residents, routines and services (into the Mynoc v2 branch)"
+80,merged,,claude/project-thread-oeqwm7,2513,2593,0.97,IN_MAIN,"v0.85: The 3D player — dressed armour sets on both bodies, with every weapon"
+81,merged,,claude/project-thread-bk15y6,0,0,,NO_SIGNAL,AI development team: nine Claude Code subagents and automatic model routing
+82,merged,,ui/compact-menu-character,0,0,,NO_SIGNAL,Compact the field menu and unify Gear with the character paperdoll
+83,merged,,claude/project-thread-hmq2ak,401,447,0.90,IN_MAIN,"v0.53: Living World 7.2, camp patrols, hunting grounds and distant fights"
+84,merged,,claude/project-thread-w21bug,0,0,,NO_SIGNAL,v0.57: new terrain and trees across the whole world (stacked on #74)
+85,merged,,claude/project-thread-rszge9,277,300,0.92,IN_MAIN,"v0.58: overhead names on everyone (Bestiary 2.0, priority 0)"
+86,merged,,claude/project-thread-mp71ea,478,526,0.91,IN_MAIN,"v0.61.2: Bestiary 2.0 — UO creature catalogue, creature audit, 14 classic creatures"
+87,merged,,claude/project-thread-00i4ie,63,72,0.88,IN_MAIN,v0.52.1: no more standing about at home; a path queue that never starves (soak and sfx flake fix)
+88,merged,,claude/project-thread-5scy7p,220,247,0.89,IN_MAIN,"v0.59: classic overhead chat, no chat window (stacked on #85)"
+89,merged,,claude/project-thread-ksere1,58,64,0.91,IN_MAIN,v0.60: precast spells stay held 30 s (classic precasting)
+90,closed,,claude/project-thread-6qzwc6,0,0,,NO_SIGNAL,"v0.56: war mode, the combat stance (attack only from war mode)"
+91,merged,,claude/project-thread-t1zgud,759,890,0.85,IN_MAIN,"v0.61: classic combat — Weapon System V1.1 (49 weapons, automatic procs) + war mode (folds #90)"
+92,merged,,claude/project-thread-v2ijl8,214,315,0.68,IN_MAIN_EVOLVED,"Player wiki at /wiki/ (generated from game data, no version bump)"
+93,merged,,claude/project-thread-v1lz8w,246,258,0.95,IN_MAIN,v0.61.3: eight save and gameplay fixes from the v0.46 audit
+94,merged,,claude/project-thread-ykf8eo,2039,2058,0.99,IN_MAIN,v0.62: Bestiary 2.0 art — Ludo creatures rendered in Blender (pack v1.3.0)
+95,merged,,claude/project-thread-4lopyp,976,1018,0.96,IN_MAIN,"v0.64: compact menu, one Character window, Grid and Classic backpack, key bindings, painted UI art (folds in #82)"
+96,merged,,claude/project-thread-hgiox7,0,0,,NO_SIGNAL,Mynoc v0.55: spread the evening crowd
+97,merged,,claude/project-thread-46mazs,0,0,,NO_SIGNAL,"Remove committed Python bytecode, ignore __pycache__"
+98,merged,,claude/project-thread-sgvf1d,78,81,0.96,IN_MAIN,v0.60.1: the Brigand's Rest ambush springs again (+ Mynoc playtest script)
+99,merged,,claude/project-thread-hmq2ak,5,5,1.00,IN_MAIN,"v0.57.3: camp patrol fixes after the terrain update (distant fights settle once, ambush and patrol smokes)"
+100,merged,,claude/chat-followup-fix,6,6,1.00,IN_MAIN,"v0.59 chat follow-up: remote players hear and speak, range test fixed for the shared world"
+101,merged,,claude/project-thread-rszge9,19,21,0.90,IN_MAIN,v0.65: names stay under the roof (hide indoor names unless you are inside)
+102,merged,,claude/project-thread-hmq2ak,4,7,0.57,IN_MAIN_EVOLVED,"v0.66: camp patrol fixes after the terrain update (distant fights settle once, patrol smoke)"
+103,merged,,claude/project-thread-6qzwc6,12,22,0.55,IN_MAIN_EVOLVED,"v0.67: war mode online, and the wiki's controls (follow-up to v0.61)"
+104,merged,,claude/project-thread-7101yc,116,148,0.78,IN_MAIN_EVOLVED,"v0.81: Server Stability v1 — a world tick that can't freeze, health that notices a stall, war mode on the server"
+105,merged,,claude/project-thread-mp71ea,101,112,0.90,IN_MAIN,"v0.68 — Bestiary 2.0: eleven creatures with their own Ludo art, variants fixed"
+106,merged,,claude/project-thread-e8k0yg,0,0,,NO_SIGNAL,Docs: model usage plan v2 and one-task-per-thread rule
+107,merged,,claude/project-thread-ver4bh,97,98,0.99,IN_MAIN,"v0.74: the brown hare gets its own Ludo art, with a hop"
+108,merged,,claude/project-thread-4lopyp,52,54,0.96,IN_MAIN,"v0.70: Backpack grid rework, HUD in the gump style, painted flap, buttons and menu icons"
+109,merged,,claude/project-thread-7j34r6,284,293,0.97,IN_MAIN,v0.100: fixes from both v0.68 audits (combat/input/simulator + single player)
+110,merged,,claude/project-thread-cxup08,5,7,0.71,IN_MAIN_EVOLVED,v0.72: giants stand taller than the player
+111,merged,,claude/project-thread-ver4bh,468,469,1.00,IN_MAIN,"v0.76: new harpy and giant spider art, alligator and giant serpent sheets"
+112,merged,,claude/project-thread-kq64v8,1585,1656,0.96,IN_MAIN,"v0.86: Abeerdoom, the royal capital and starting town (King's Mine, cemetery, grey stone)"
+113,merged,,claude/project-thread-zd7516,34,38,0.89,IN_MAIN,Fix main CI: re-export server/data (giant sizes) and the failing smoke checks
+114,merged,,claude/project-thread-fdyx0s,368,380,0.97,IN_MAIN,"v0.101: A cemetery outside every town (undead, cemetery kit, ghoul)"
+115,open,,claude/project-thread-traqb3,2,19,0.11,OPEN_UNMERGED,v0.92: Alligators and giant serpents in the world
+116,merged,,claude/project-thread-fhhzab,143,154,0.93,IN_MAIN,"v0.82: Slower movement for everything, UO-style right-mouse walking, red outline on the attack target"
+117,merged,,claude/project-thread-4ur0rg,697,722,0.97,IN_MAIN,"v0.93: Hollowdeep, the mining dungeon (three levels, the Hollow Mother, better ore deeper)"
+118,merged,,claude/project-thread-09xkf3,749,802,0.93,IN_MAIN,"v0.92: Living World phase 7 complete — healers, a living market, road trips, dungeon expeditions"
+119,closed,,claude/project-thread-ttnbqp,0,5,0.00,NOT_IN_MAIN,"v0.87: real market stalls, crates and benches instead of placeholder boxes"
+120,merged,,claude/project-thread-v5gno4,107,112,0.96,IN_MAIN,v0.87: Shop and service badges on the minimap and world map
+121,merged,,claude/project-thread-r11zun,225,271,0.83,IN_MAIN,"v0.97: NPCs on the 3D sprites, dressed by the wardrobe"
+122,merged,,claude/project-thread-77gi73,452,538,0.84,IN_MAIN,"Server Living World step 1: the world boots with the server, lives with nobody online and survives restarts"
+123,merged,,claude/project-thread-xrpzup,283,304,0.93,IN_MAIN,"v0.89: town decoration kit — lanterns, gardens, markets and shop displays in every town"
+124,merged,,claude/project-thread-l255lh,15,16,0.94,IN_MAIN,v0.92: Sprint joins the action buttons; windows keep the HUD and WASD working
+125,closed,,claude/project-thread-5yz4t8,1,52,0.02,NOT_IN_MAIN,v0.90: GM spawns keep quality and material; UO-style item names
+126,merged,,claude/project-thread-uxz9d7,113,119,0.95,IN_MAIN,v0.91: the war mace gets its art; new weapons borrow real weapons; the backpack is a UO container
+127,merged,,claude/project-thread-0maakb,72,77,0.94,IN_MAIN,v0.95: the minimap and world map turn with the isometric camera
+128,merged,,claude/project-thread-q14n8s,140,145,0.97,IN_MAIN,v0.93: painted Ludo paperdoll in character creation
+129,merged,,claude/project-thread-8mi06v,0,0,,NO_SIGNAL,Docs: save the usage-saving workflow to CLAUDE.md
+131,closed,,claude/project-thread-1641pa,0,0,,NO_SIGNAL,v0.97: the living wilds — life and danger in every wild region
+132,merged,,claude/project-thread-wxmk4y,17,18,0.94,IN_MAIN,Tests: fix the flaky smoke and server tests (no version bump)
+133,merged,,claude/project-thread-30jigd,47,47,1.00,IN_MAIN,CI: run the browser suites in parallel (no version bump)
+134,merged,,claude/project-thread-8t108l,194,197,0.98,IN_MAIN,"CI: automerge queue, docs-only CI skip, shorter CLAUDE.md (no version bump)"
+135,merged,,claude/project-thread-r441zq,24,24,1.00,IN_MAIN,Tests: make timing-sensitive smoke checks robust (no version bump)
+136,merged,,claude/project-thread-oc1iuy,208,219,0.95,IN_MAIN,"v0.103: the living wilds, with a performance pass (supersedes #131)"
+137,merged,,claude/project-thread-vpw2hk,144,148,0.97,IN_MAIN,"v0.104: gameplay audit fixes (map badges, Abeerdoom cemetery loot, lich weapon, Take all reach, map legend)"
+138,merged,,claude/project-thread-l1k0e6,21,21,1.00,IN_MAIN,"vNEXT: cleanup — no first-sight stall for recoloured creatures, dead code removed"
+139,merged,,claude/project-thread-rw81g2,123,130,0.95,IN_MAIN,"Fix ghost looting, carving from gone bodies and the ghost HUD body"
+140,closed,,test/200-active-hunters-2026-11-30,0,245,0.00,NOT_IN_MAIN,Test: 200 active hunters and multiplayer stress matrix
+141,merged,,claude/project-thread-49i8xx,4,7,0.57,IN_MAIN_EVOLVED,Scale horses and deer to UO-like size
+142,merged,,claude/project-thread-62oryo,0,10,0.00,IN_MAIN_EVOLVED,GM spawn list shows the chosen material and quality
+143,closed,,design/abeerdoom-urban-masterplan,0,0,,NO_SIGNAL,Abeerdoom: architectural masterplan and visual design atlas
+144,merged,,claude/project-thread-3zlgl1,48,48,1.00,IN_MAIN,Bosses take damage and hit like bosses (Bellkeeper)
+145,merged,,claude/project-thread-novg3b,0,0,,NO_SIGNAL,Abeerdoom tutorials Stage 0: queue and coverage matrix
+146,merged,,claude/project-thread-ux8v51,165,167,0.99,IN_MAIN,Abeerdoom masterplan Stage 0: survey and validated Exchange Square plan
+147,merged,no-bump,claude/project-thread-75byd5,0,0,,NO_SIGNAL,QA remediation Stage 0: master register and thread prompts (docs only)
+148,merged,,claude/project-thread-06okuc,140,148,0.95,IN_MAIN,"Server: one character per WebSocket connection, even when hellos race (SF-QA-004)"
+149,merged,,claude/project-thread-mzbshm,145,146,0.99,IN_MAIN,"Chest traps fire after Open Seal; stale lockpicking does nothing (QA SF-QA-011, SF-QA-013)"
+150,merged,,claude/project-thread-95l15e,99,102,0.97,IN_MAIN,"Shops draw only the materials they use, at any tick rate (QA SF-QA-001)"
+151,closed,,claude/project-thread-2rrntj,61,68,0.90,LANDED_VIA_OTHER_PR,vNEXT: Abeerdoom: an authored Exchange Square (masterplan Stage 1)
+152,merged,,claude/project-thread-3hgp65,0,0,,NO_SIGNAL,Abeerdoom tutorial 1: First Iron (Greta Delve)
+153,closed,,claude/project-thread-38plzt,0,0,,NO_SIGNAL,Add hard usage limits to CLAUDE.md
+154,merged,,claude/project-thread-0x46g5,21,25,0.84,IN_MAIN,Fix adventurers stuck in Skara and widen world step budget
+155,merged,,claude/project-thread-3zlgl1,232,233,1.00,IN_MAIN,Bellkeeper art: Ludo model with Blender-keyed moves
+156,merged,,claude/project-thread-dkub8x,0,0,,NO_SIGNAL,vNEXT: Per-piece armour: each worn piece shows on its own
+157,merged,,claude/project-thread-53qp4r,0,0,,NO_SIGNAL,Extreme Beta QA Stage 0: task register and stage prompts
+158,closed,,claude/project-thread-05fe8g,20,30,0.67,NOT_IN_MAIN,Online death tells the truth and shows ghost/stripped look (QA-020)
+159,closed,,claude/project-thread-u1d69l,99,102,0.97,LANDED_VIA_OTHER_PR,vNEXT: One persistent id per item: split-off stacks get their own (SF-QA-014)
+160,closed,,claude/project-thread-dnvf7g,181,202,0.90,LANDED_VIA_OTHER_PR,"vNEXT: Saves land in order and progress is saved whole (SF-QA-018, SF-QA-023)"
+161,merged,,claude/project-thread-2nrv0d,135,141,0.96,IN_MAIN,"vNEXT: Network messages in order, resync from the live world (SF-QA-015, SF-QA-022)"
+162,closed,,claude/project-thread-kld3ky,0,0,,NO_SIGNAL,Single-player QA Stage 0: register and stage prompts (SF-QA-024..031)
+163,closed,,claude/project-thread-fcs6t9,57,57,1.00,LANDED_VIA_OTHER_PR,Pets obey Stay on Recall/Gate and load onto legal ground (SF-QA-025/026)
+164,merged,,claude/project-thread-dlez18,146,149,0.98,IN_MAIN,"vNEXT: NPC purchases: items, stock and gold agree (SF-QA-002)"
+165,closed,,claude/project-thread-a9m72k,,,,NO_SIGNAL,vNEXT: delayed actions re-check their target (QA SF-QA-027/028/029)
+166,closed,,claude/project-thread-sf1ann,150,152,0.99,LANDED_VIA_OTHER_PR,vNEXT: Stolen creature loot stays stolen after a reload (SF-QA-024)
+167,closed,,claude/project-thread-kukadf,145,145,1.00,LANDED_VIA_OTHER_PR,vNEXT: Strength requirements hold when buffs end (SF-QA-030)
+168,closed,,claude/project-thread-tfwfl4,92,96,0.96,LANDED_VIA_OTHER_PR,vNEXT: Live combat and the balance simulator follow one contract (SF-QA-031)
+169,merged,,claude/project-thread-lkohx2,39,43,0.91,IN_MAIN,vNEXT: Walkers round corners instead of looping; the spatial index stays exact
+170,merged,,claude/project-thread-j0hepj,0,0,,NO_SIGNAL,"Finish per-piece gear rendering: robe, tabard, cloak, buckler (builds on #156)"
+171,closed,,claude/project-thread-1ifmz1,38,40,0.95,LANDED_VIA_OTHER_PR,Fix flask use on attack: commit the cinder flask on release (SF-QA-008)
+172,merged,,claude/project-thread-xmni0i,145,146,0.99,IN_MAIN,vNEXT: Rune Gate and Recall land you and your pets on legal ground (SF-QA-009)
+173,merged,,claude/project-thread-0uo5nl,0,0,,NO_SIGNAL,"GM equipment Stage 0: overlap check, register, gap list, stage prompts"
+174,closed,,claude/project-thread-wluanm,28,28,1.00,LANDED_VIA_OTHER_PR,"Near the skill cap, a gain fills the free space (SF-QA-012)"
+175,merged,,claude/project-thread-5aly2j,25,29,0.86,IN_MAIN,SF-QA-007: Veil of Invisibility ends cleanly at expiry
+176,merged,,claude/project-thread-nlygh2,95,99,0.96,IN_MAIN,"vNEXT: Dead shopkeepers: the shop stays, the counter closes (SF-QA-003)"
+177,closed,,claude/project-thread-1khxc4,152,154,0.99,LANDED_VIA_OTHER_PR,"GM spawns keep material, quality and studs; Full suit (GM equipment Stage 1)"
+178,merged,,claude/project-thread-szaz1s,274,309,0.89,IN_MAIN,"Gear pieces: coif, caps, gorgets, belt in 3D; creator colours tint clothes"
+179,merged,,claude/project-thread-sp7xmw,89,93,0.96,IN_MAIN,"vNEXT: People walk instead of shuffling (animation overhaul, every layer re-rendered)"
+180,closed,,claude/project-thread-g2syul,195,203,0.96,LANDED_VIA_OTHER_PR,vNEXT: Abeerdoom: royal courtyards (masterplan Stage 2)
+181,closed,,claude/project-thread-txpqxx,0,0,,NO_SIGNAL,GM Stage 3b: every combat weapon drawn with its own model
+182,closed,,claude/project-thread-s8l9ns,0,0,,NO_SIGNAL,vNEXT: Gear takes the colour of its material (GM equipment Stage 2)
+183,closed,,claude/project-thread-nqxky7,0,0,,NO_SIGNAL,Helmets you can see out of; bone and dragon armour art
+184,closed,,claude/project-thread-exmlzl,104,109,0.95,LANDED_VIA_OTHER_PR,vNEXT: Abeerdoom: East market and the quays (masterplan Stage 3)
+185,closed,,claude/project-thread-bjkuc2,0,0,,NO_SIGNAL,"vNEXT: Paper doll wears what you wear, in its material (GM equipment Stage 4)"
+186,closed,,claude/project-thread-5oj2fx,0,0,,NO_SIGNAL,"Gear asset table, tooltip damage fixes and piece icons (GM equipment Stage 4, part 2)"
+187,closed,,claude/project-thread-zj5l8c,624,716,0.87,LANDED_VIA_OTHER_PR,"vNEXT: Abeerdoom: trades, culture and homes (masterplan Stage 4)"
+188,merged,,claude/project-thread-g6no6n,47,53,0.89,IN_MAIN,"Make CI checks reliable: CPU-time and median budgets, two test races, Chrome launch lint"
+189,closed,,claude/project-thread-2i3a0w,267,274,0.97,LANDED_VIA_OTHER_PR,vNEXT: GM item inspector (GM equipment Stage 5)
+190,closed,,claude/project-thread-2m6akc,55,60,0.92,LANDED_VIA_OTHER_PR,vNEXT: Potion cooldowns survive a reload (SF-QA-010)
+191,closed,,claude/project-thread-l9f47h,138,141,0.98,LANDED_VIA_OTHER_PR,vNEXT: Stolen goods stay stolen from townsfolk and adventurers
+192,closed,,claude/project-thread-xptvm8,0,0,,NO_SIGNAL,vNEXT: Every backpack item has a real picture (plate arms and legs were squares)
+193,merged,,claude/project-thread-5ewu32,108,118,0.92,IN_MAIN,"vNEXT: Choose how far a trainer teaches you (trainer cap 33.0, onboarding)"
+194,closed,no-bump,claude/project-thread-h53ef1,116,116,1.00,LANDED_VIA_OTHER_PR,"Test: line of sight in the browser (spells, bow, aim assist, target cycle)"
+195,closed,,claude/project-thread-g9x64q,0,0,,NO_SIGNAL,"Fix scythe and pike frame clipping (re-framed, kept long)"
+196,closed,,claude/project-thread-x49hf6,671,692,0.97,LANDED_VIA_OTHER_PR,"vNEXT: Paper doll polish: bigger figure, softer metal, no hair through helmets"
+197,merged,,claude/project-thread-ld74np,157,186,0.84,IN_MAIN,"vNEXT: Abeerdoom starter fixes (one objective, Brann at the counter, kitchen fire) + First Iron"
+198,closed,,claude/project-thread-310u3z,0,0,,NO_SIGNAL,vNEXT: NPCs under helmets show no hair (helmed outfit sheets)
+199,merged,,claude/project-thread-train-v0122,478,499,0.96,IN_MAIN,"v0.122: train of stolen loot, delayed re-checks, pets, online death, courtyards"
+200,closed,,claude/project-thread-train-v0123,322,335,0.96,LANDED_VIA_OTHER_PR,v0.123: train of GM item inspector and potion cooldowns
+201,merged,,claude/project-thread-train-v0124,325,338,0.96,IN_MAIN,v0.124: GM item inspector and potion cooldowns
+202,merged,,claude/project-thread-z7tz6p,1075,1105,0.97,IN_MAIN,"vNEXT: Art stack on current main (weapons, tint, paper doll, icons, helmets, NPC hair)"
+203,closed,,claude/project-thread-g25u5k,0,0,,NO_SIGNAL,"vNEXT: starter grounds outside Abeerdoom, and prey you can catch"
+204,closed,,claude/project-thread-palagl,0,0,,NO_SIGNAL,"vNEXT: Abeerdoom tutorials Stage 2: Hale's yard rats, the Cemetery Gate, Tobias's dagger"
+205,merged,,claude/project-thread-train-v0125,267,300,0.89,IN_MAIN,v0.125: starter hunting balance and tutorial Stage 2 quests
+206,closed,,claude/project-thread-train-v0127,660,689,0.96,LANDED_VIA_OTHER_PR,"v0.127: single-player QA fixes (#167, #168, #174, #194, #159, #162)"
+207,merged,,claude/project-thread-train-v0127b,516,547,0.94,IN_MAIN,"v0.127: single-player QA fixes (#168, #174, #194, #159, #162, #160)"
+208,closed,,claude/project-thread-train-v0128,312,327,0.95,LANDED_VIA_OTHER_PR,"v0.128: Strength holds when buffs end, flask on attack, stolen goods stay stolen (#167, #171, #191)"
+209,merged,,claude/project-thread-train-v0128b,183,187,0.98,IN_MAIN,"v0.128: Strength holds when buffs end, flask on attack (#167, #171)"
+210,merged,,claude/project-thread-train-v0129,567,662,0.86,IN_MAIN,"v0.129: Abeerdoom trades and East market, dead townsperson's pack (#191, #184, #187, #153)"
+211,merged,,claude/project-thread-train-v0130,152,156,0.97,IN_MAIN,v0.130: GM equipment Stage 1 and Strength tests (#177)
+212,merged,,claude/project-thread-sjxzd0,20,21,0.95,IN_MAIN,"vNEXT: Stage 6 campaign fixes: trainer hint per archetype, conflict markers out of head.html"
+213,merged,no-bump,claude/project-thread-3oayp2,149,151,0.99,IN_MAIN,GM equipment Stage 6: browser regression sweep and findings
+214,merged,,claude/project-thread-6k5slz,0,0,,NO_SIGNAL,"vNEXT: Abeerdoom trainers for Carpentry, Lumberjacking and the thief skills (SF-QA-034)"
+215,merged,,claude/project-thread-onnpfk,3,4,,NO_SIGNAL,"vNEXT: Continue greets the hero back (SF-QA-035), Stage 6 second pass"
+216,merged,,claude/project-thread-nl8q90,31,31,1.00,IN_MAIN,"vNEXT: worn boots, shoes and cloth gloves draw on the character"
+217,merged,,claude/project-thread-vhcu3f,0,0,,NO_SIGNAL,vNEXT: Provocation range and veterinary patient re-checks (QA Batch 02 stage 2)
+218,merged,,claude/project-thread-sgot6x,59,59,1.00,IN_MAIN,"vNEXT: Item and loot integrity: drop lifetimes, merchant cargo, stale chest windows (QA Batch 02 Stage 1)"
+219,merged,,claude/project-thread-9ce5v1,0,0,,NO_SIGNAL,vNEXT: Safe resurrection spots and honest wake-up messages (QA Batch 02 stage 3)
+220,merged,,claude/project-thread-6dfcy1,0,0,,NO_SIGNAL,"Equipment cards, Character window and swings agree (Batch 02 Stage 4)"
+221,merged,,claude/project-thread-dqro2u,0,0,,NO_SIGNAL,"Appraise gear by material and quality; poisoned food keeps stack fields (B03-009, B03-011)"
+222,merged,,claude/project-thread-72s9d4,0,0,,NO_SIGNAL,Stage 4: NPC availability and stair pets (B03-012)
+223,closed,,claude/project-thread-9uzgth,4,4,,NO_SIGNAL,vNEXT: Kills credited to the weapon that dealt them; dead attackers take no actions (QA Batch 03 Stage 2)
+224,closed,,claude/project-thread-train-v0133,21,24,0.88,LANDED_VIA_OTHER_PR,"v0.133: Abeerdoom teaches Carpentry, Lumberjacking, Hiding, Lockpicking and Stealing (#214)"
+225,merged,,claude/project-thread-pmeo9u,0,0,,NO_SIGNAL,"vNEXT: Tutorial integrity: practice-only credit, own dagger, exact rollback, no practice loot (QA Batch 03 Stage 1)"
+226,merged,,claude/project-thread-1fkula,0,0,,NO_SIGNAL,vNEXT: alchemy still in Abeerdoom; Inscription and Cartography panel titles (Batch 03 Stage 5)
+227,merged,,claude/project-thread-auzbjv,218,220,0.99,IN_MAIN,"Gear graphics beyond idle: attack, cast, hit, death sweep (Batch 03 Stage 6)"
+228,merged,,claude/project-thread-xcoq90,7,7,1.00,IN_MAIN,"Tamers, bards and rogues start with a weapon"
+229,closed,no-bump,claude/project-thread-xyszpf,14,14,1.00,LANDED_VIA_OTHER_PR,vNEXT: magery smoke phone check no longer flakes
+230,merged,,claude/project-thread-htg35i,0,0,,NO_SIGNAL,"vNEXT: held weapons stay in hand while casting, hit and dying (Stage 6b S6B-1)"
+231,closed,,claude/project-thread-train-v0134,21,24,0.88,LANDED_VIA_OTHER_PR,"v0.134: Abeerdoom teaches Carpentry, Lumberjacking, Hiding, Lockpicking and Stealing (#214)"
+232,closed,,claude/project-thread-train-v0135,181,204,0.89,LANDED_VIA_OTHER_PR,"v0.135: QA batch fixes: greetings, bard and veterinary re-checks, resurrection spots, item cards (#215, #217, #219, #220)"
+233,closed,,claude/project-thread-train-v0136,0,0,,NO_SIGNAL,"v0.136: Batch 03 fixes: appraisal, counters and stair pets, kill attribution, alchemy still, panel titles (#221, #222, #223, #226)"
+234,merged,,claude/project-thread-g7z1ks,0,0,,NO_SIGNAL,"vNEXT: Abeerdoom urban life (Stage 5): citizens, shift guards, porters, dock workers"
+235,merged,,claude/project-thread-train-229,14,14,1.00,IN_MAIN,"magery smoke no longer flakes (test only, #229)"
+236,merged,,claude/project-thread-r214-v0135,21,24,0.88,IN_MAIN,"v0.135: Abeerdoom teaches Carpentry, Lumberjacking, Hiding, Lockpicking and Stealing (#214)"
+237,closed,,claude/project-thread-r-trainA-v0136,178,200,0.89,LANDED_VIA_OTHER_PR,"v0.136: QA batch fixes: bard range, veterinary re-checks, resurrection spots, item cards (#217, #219, #220)"
+238,merged,,claude/project-thread-r-trainB-v0137,0,0,,NO_SIGNAL,"v0.137: Batch 03 fixes: appraisal, counters and stair pets, kill attribution, alchemy still, panel titles (#221, #222, #223, #226)"
+239,merged,,claude/project-thread-r-219-220-v0138,180,198,0.91,IN_MAIN,"v0.138: bard and veterinary re-checks, safe resurrection spots, item cards and the swing agree (#217, #219, #220)"
+240,merged,,claude/project-thread-k8pcx1,0,0,,NO_SIGNAL,Fade roof and walls when hidden behind a building (back-side doors)
+241,merged,,claude/project-thread-w1iy4s,15,16,0.94,IN_MAIN,"Fix Tab (war/peace), Space and 1-3 with the backpack open"
+242,merged,,claude/project-thread-5m4865,35,35,1.00,IN_MAIN,vNEXT: worn shoes and boots walk with the legs
+243,merged,,claude/project-thread-1kjamp,0,0,,NO_SIGNAL,"Abeerdoom: West Gate, King's Mine and a watch that covers the city (Stage 6)"
+244,closed,,claude/project-thread-lkkmyr,1,1,,NO_SIGNAL,vNEXT: buildings in both orientations (turned houses with east and west doors)
+245,merged,,claude/project-thread-81l98u,2,8,0.25,IN_MAIN_EVOLVED,Fix flaky creature-tick and chat-burst tests
+246,closed,,claude/project-thread-train-v0140,0,0,,NO_SIGNAL,"v0.140: merge train for the queued PRs (#230, #238, #240, #242, #243, #244, #245)"
+247,merged,,claude/project-thread-train-v0141,638,751,0.85,IN_MAIN,"v0.141: merge train for #230, #238, #240, #243, #244, #245 (on main v0.140)"
+248,merged,,claude/project-thread-w8sure,14,25,0.56,IN_MAIN_EVOLVED,"vNEXT: Abeerdoom acceptance pass, garden walk fix and ten more locals"
+249,merged,,claude/project-thread-ltn2hu,11,39,0.28,IN_MAIN_EVOLVED,Turned buildings in Mynoc and Abeerdoom (Building shapes Stage 2)
+250,merged,,claude/project-thread-34kacr,0,0,,NO_SIGNAL,QA: merged-build playtest of main v0.141 (docs only)
+251,closed,,claude/project-thread-46g3bt,30,38,0.79,NOT_IN_MAIN,"Playtest fixes: shrine crowd, citizen looks, phone bag"
+252,merged,,claude/project-thread-ltn2hu,22,51,0.43,IN_MAIN_EVOLVED,Buildings front onto both road axes (Building shapes Stage 2 rework)
+253,merged,,claude/project-thread-dm11t8,74,77,0.96,IN_MAIN,vNEXT: The Sunken Bell moves next to Abeerdoom
+254,merged,,claude/project-thread-92l8nu,344,352,0.98,IN_MAIN,"vNEXT: Liar's Keep, the tier-2 dungeon"
+255,merged,,claude/project-thread-lath2l,145,158,0.92,IN_MAIN,vNEXT: L-shaped buildings (Building shapes Stage 3)
+256,closed,,claude/project-thread-train-v0145,372,389,0.96,LANDED_VIA_OTHER_PR,"v0.145: merge train for #251, #254 and #255 (Liar's Keep, L-shaped buildings, playtest fixes)"
+257,merged,,qa/adversarial-v0144-regressions,85,87,0.98,IN_MAIN,"Fix three adversarial-QA defects (non-stacking item quantity, counter multi-buy, server data build)"
+258,merged,,claude/project-thread-q9qgav,96,100,0.96,IN_MAIN,v0.150: buildings that run the other way (Building shapes Stage 2c)
+259,closed,,claude/project-thread-12nje4,325,342,0.95,LANDED_VIA_OTHER_PR,"vNEXT: Gilt Maw, the tier-4 dungeon"
+260,closed,,claude/project-thread-31hkzk,683,728,0.94,LANDED_VIA_OTHER_PR,vNEXT: Real art for the new dungeons (keep-v1 kit and hall dressing)
+261,closed,,claude/project-thread-z66f17,0,0,,NO_SIGNAL,"vNEXT: Lived-in inns (chairs on every side, laden tables, bar, hearth, rugs)"
+262,merged,,claude/project-thread-train-v0148,63,80,0.79,IN_MAIN_EVOLVED,"v0.148: merge train for #251 and #261 (playtest fixes, lived-in inns)"
+263,merged,,claude/project-thread-aixb6s,93,96,0.97,IN_MAIN,vNEXT: Seated inn patrons
+264,closed,,claude/project-thread-gurb8d,1283,1341,0.96,LANDED_VIA_OTHER_PR,"vNEXT: Sorrowstone, the tier-5 dungeon"
+265,closed,,claude/project-thread-train-v0149,92,96,0.96,LANDED_VIA_OTHER_PR,"v0.149: buildings that run the other way (#258, Building shapes Stage 2c)"
+266,closed,,claude/project-thread-ffmjpt,2061,2124,0.97,LANDED_VIA_OTHER_PR,"vNEXT: Wyrmhold, the tier-6 dungeon"
+267,merged,,claude/project-thread-vm741z,326,333,0.98,IN_MAIN,vNEXT: Two-storey buildings (Building shapes Stage 4)
+268,merged,,claude/project-thread-train-chain-v0149,1283,1342,0.96,IN_MAIN,"v0.149: the dungeon chain: Gilt Maw, Sorrowstone and real dungeon art (#259, #260, #264)"
+269,merged,,claude/project-thread-czk5tp,29,31,0.94,IN_MAIN,v0.154: Abeerdoom masterplan: building shapes on purpose
+270,merged,,claude/project-thread-wyrmhold-v0152,779,797,0.98,IN_MAIN,"v0.153: Wyrmhold, the tier-6 dungeon (the Crimson Tithe and the Archdaemon)"
+271,merged,,claude/project-thread-cq30fn,40,43,0.93,IN_MAIN,"v0.155: Online reconnects that keep working (multiplayer beta, stage 1)"
+272,merged,,claude/project-thread-044hoi,202,211,0.96,IN_MAIN,"v0.157: Inn chandeliers, and townsfolk sleeping upstairs"
+273,merged,,claude/project-thread-drod34,13,17,0.76,IN_MAIN_EVOLVED,"v0.156: Playtest fix: merchants pay for weapon material, quality and wear"
+274,merged,,claude/project-thread-jl0hls,0,0,,NO_SIGNAL,"Multiplayer Stage 00: server audit, capability matrix, risk register and backlog (docs)"
+275,merged,,claude/project-thread-7demie,8,9,0.89,IN_MAIN,v0.158: Let online characters start in Abeerdoom
+276,merged,,claude/project-thread-ehojxn,247,276,0.89,IN_MAIN,v0.160: Server realm fencing on every write; replaced process stops (MP-02-01)
+277,merged,,claude/project-thread-hy1ndb,176,205,0.86,IN_MAIN,v0.160: Crowds online: 200 players in one spot stay connected (SF-QA-021)
+278,merged,,claude/project-thread-k55nrd,500,581,0.86,IN_MAIN,Server: dropped items and bodies survive a restart (MP-02-02)
+279,merged,,claude/project-thread-wgl74t,238,245,0.97,IN_MAIN,v0.166: Online: refuse pages from another release (MP-01-02)
+280,merged,,claude/project-thread-x9tpxq,202,214,0.94,IN_MAIN,"Server health metrics: tick, event loop, commands, bandwidth, queues, database"
+281,merged,,claude/project-thread-0uta7r,523,561,0.93,IN_MAIN,v0.162: Online: item and gold actions are confirmed only once saved (MP-02-03)
+282,merged,,claude/project-thread-7khol6,527,575,0.92,IN_MAIN,"vNEXT: Server economy journal: transaction ids, sources and sinks, supply audit (MP-02-04)"
+283,merged,,claude/project-thread-qthvpd,299,312,0.96,IN_MAIN,vNEXT: Online: a server error mid item or gold action changes nothing (MP-01-04)
+284,merged,,claude/project-thread-ue8cem,160,164,0.98,IN_MAIN,"v0.168: Online: damaged stored items are set aside at load, not played (MP-02-05)"
+285,merged,,claude/project-thread-k65mhr,112,112,1.00,IN_MAIN,vNEXT: Online: limits on game connections (MP-01-03)
+286,merged,,claude/project-thread-ciotih,11,11,1.00,IN_MAIN,MP-01-05: GM accounts mandatory in production
+287,merged,,claude/project-thread-d72ieo,534,555,0.96,IN_MAIN,v0.170: Online: dropped and taken items survive every crash; a database hiccup no longer stops the server (MP-02-06)
+288,merged,,claude/project-thread-cxhhku,287,291,0.99,IN_MAIN,v0.174: Online: phones and bad networks: tests and dead-connection reconnect (MP-03-04)
+289,merged,,claude/project-thread-3gkb59,119,133,0.89,IN_MAIN,v0.172: Online: what lies in a body is seen only by whoever opens it (MP-03-03)
+290,merged,,claude/project-thread-i5cd5l,163,183,0.89,IN_MAIN,vNEXT: Online: take the stairs into dungeons and upstairs (MP-05-01)
+291,merged,,claude/project-thread-hoel01,213,242,0.88,IN_MAIN,v0.174: Online: doors open and close for everyone (MP-05-01b)
+292,merged,,claude/project-thread-rkegkq,164,188,0.87,IN_MAIN,"v0.175: Online: the dungeons come alive, bosses included (MP-05-09)"
+293,merged,,claude/project-thread-7rbe50,547,609,0.90,IN_MAIN,"v0.178: Online: mining, lumberjacking, foraging and fishing (MP-04-05, MP-05-04)"
+294,closed,,claude/project-thread-4meaps,0,1,,NO_SIGNAL,"v0.180: Online: smelting, crafting and repairs (MP-05-05)"
+295,merged,,claude/project-thread-sygv7a,432,504,0.86,IN_MAIN,"v0.176: Online: magic, first group: cast, hold and release on the server (MP-05-06)"
+296,merged,,claude/project-thread-epl0ib,330,369,0.89,IN_MAIN,"v0.179: Online: bandages, potions and food (MP-05-03)"
+297,merged,,claude/project-thread-minth7,291,325,0.90,IN_MAIN,v0.177: Online: weapon procs (MP-05-02)
+298,merged,,claude/project-thread-ojxld8,137,151,0.91,IN_MAIN,v0.181: Online: poison and cures (MP-05-06b)
+299,merged,,claude/project-thread-oe0ufo,384,452,0.85,IN_MAIN,"v0.183: Online: chests, traps, mimics and levers (MP-05-09b)"
+300,merged,,claude/project-thread-2r57t0,164,181,0.91,IN_MAIN,vNEXT: Online: the weapons' innate numbers (MP-05-02b)
+301,merged,,claude/project-thread-imcr0k,216,232,0.93,IN_MAIN,"v0.184: Online: creature venom, the cinder flask and the hotbar (MP-05-03b)"
+302,merged,,claude/project-thread-ss6lj4,259,264,0.98,IN_MAIN,v0.185: Online: venom on blades (MP-05-02c)
+303,merged,,claude/project-thread-zrqq7v,222,238,0.93,IN_MAIN,v0.186: Online: Detecting Hidden and Remove Trap on dungeon chests (MP-05-09c)
+304,merged,,claude/project-thread-ocdsvp,253,280,0.90,IN_MAIN,v0.187: Online: boons and hexes (MP-05-06b)
+305,merged,,claude/project-thread-6sad9f,148,164,0.90,IN_MAIN,v0.188: Online: area spells (MP-05-06b)
+306,merged,,claude/project-thread-tebqcv,378,397,0.95,IN_MAIN,"v0.189: Online: hoards, tombs, shrines, captives and offering bowls (MP-05-09d)"
+307,merged,,claude/project-thread-ikygbz,190,199,0.95,IN_MAIN,v0.190: Online: Rebounding Armor and Mirror Ward (MP-05-06b)
+308,merged,,claude/project-thread-tmc6i4,245,286,0.86,IN_MAIN,"v0.191: Online: Blink Step, Mark Rune and Rune Recall (MP-05-06b travel)"
+309,merged,,claude/project-thread-83a21g,265,274,0.97,IN_MAIN,v0.192: Online: the dungeon bosses' summons and the Archdaemon's flood (MP-05-09e)
+310,merged,,claude/project-thread-prj6w2,129,148,0.87,IN_MAIN,v0.193: Online: Rune Gate (MP-05-06b travel)
+311,merged,,claude/project-thread-plstgj,225,239,0.94,IN_MAIN,v0.194: Online: the chest spells (MP-05-06b containers)
+312,closed,,claude/project-thread-uw39c9,441,534,0.83,NOT_IN_MAIN,v0.198: Online: taming and pets (MP-05-07)
+313,merged,,claude/project-thread-04z060,359,397,0.90,IN_MAIN,vNEXT: Online: treasure maps (MP-05-09f)
+314,merged,,claude/project-thread-mngpvq,310,352,0.88,IN_MAIN,vNEXT: Online: the walls and Dispel Field (MP-05-06b fields)
+315,merged,,claude/project-thread-pz2gmm,378,412,0.92,IN_MAIN,v0.199: Online: the summon spells (MP-05-06b summons)
+316,merged,,claude/project-thread-3v18km,85,92,0.92,IN_MAIN,vNEXT: Online: Wyrmhold's blood channels slow waders (MP-05-09g)
+317,merged,,claude/project-thread-ns69m8,823,916,0.90,IN_MAIN,"vNEXT: Online: feeding pets, Veterinary, Animal Lore and Herding (MP-05-07b)"
+318,merged,,claude/project-thread-v5qpr5,101,111,0.91,IN_MAIN,v0.202: Online: healing and blessing your pets with magic (MP-05-07c)
+319,merged,,claude/project-thread-5g4izm,470,549,0.86,IN_MAIN,vNEXT: Online: Abeerdoom's tutorial quests (MP-05-10)
+320,merged,,claude/project-thread-wmfs6m,127,154,0.82,IN_MAIN,v0.201: Online: the Quay's guild quests (MP-05-10b)
+321,merged,,claude/project-thread-atnbbe,135,149,0.91,IN_MAIN,"v0.204: Online: A Light for the Quay, the beacon quest (MP-05-10c)"
+322,merged,,claude/project-thread-htdeng,178,190,0.94,IN_MAIN,"v0.203: Online: Conjure Rations, Night Sight and Restore Life (MP-05-06b)"
+323,merged,,claude/project-thread-wjzg4u,144,160,0.90,IN_MAIN,"v0.205: Online: Drain Mana, Mana Siphon and Paralyzing Bind (MP-05-06b)"
+324,merged,,claude/project-thread-nxv9vb,316,344,0.92,IN_MAIN,v0.206: Online: Hiding and Stealth (MP-05-08a)
+325,merged,,claude/project-thread-321-main,0,1,,NO_SIGNAL,"v0.204: Online: A Light for the Quay, the beacon quest (MP-05-10c)"
+326,merged,,claude/project-thread-14zwb3,374,393,0.95,IN_MAIN,"v0.209: Online: carving remains, kindling and campfires (MP-05-04b / MP-05-05b)"
+327,merged,,claude/project-thread-cg68vv,176,192,0.92,IN_MAIN,vNEXT: Online: Veiled Identity and Borrowed Form (MP-05-06b)
+328,merged,,claude/project-thread-7po1x2,232,238,0.97,IN_MAIN,vNEXT: Online: active meditation and learning scrolls (MP-05-06b)
+329,merged,,claude/project-thread-uqj5kj,246,257,0.96,IN_MAIN,v0.210: Online: Veil of Invisibility and Unveil (MP-05-06b)
+330,closed,,claude/project-thread-htvwya,0,1,,NO_SIGNAL,v0.211: Online: cleared camps stay cleared and recover slowly (MP-04-04a)
+331,merged,,claude/project-thread-nmhhdl,0,1,,NO_SIGNAL,"v0.213: Online: camp patrols, hunting trips and creatures fighting each other (MP-04-04b)"
+332,merged,,claude/project-thread-7astip,385,486,0.79,IN_MAIN_EVOLVED,vNEXT: Online: townsfolk going about their day (MP-04-02)
+333,merged,,claude/project-thread-nfiptn,170,193,0.88,IN_MAIN,"v0.212: Online: townsfolk take fright and shelter, and talk (MP-04-02b)"
+334,merged,,claude/project-thread-or2v4z,120,141,0.85,IN_MAIN,v0.214: Online: townsfolk sit at the inns' chairs (MP-04-02c)
+335,merged,,claude/project-thread-fr5xu0,123,135,0.91,IN_MAIN,vNEXT: Online: townsfolk carry their hauls to the buyer (MP-04-02d)
+336,merged,,claude/project-thread-d0n34s,7,8,0.88,IN_MAIN,v0.217: Online: townsfolk sleep upstairs; the King's Rest's lodgers (MP-04-02e)
+337,merged,,claude/project-thread-4bpffu,240,260,0.92,IN_MAIN,"vNEXT: Online: Mynoc's fetch round, drill and ore runs (MP-04-02f)"
+338,merged,,claude/project-thread-ezfq4v,50,53,0.94,IN_MAIN,"v0.218: Online: Abeerdoom's dockers, gardener, grooms and scullion at work (MP-04-02g)"
+339,merged,,claude/project-thread-fnr2z3,189,201,0.94,IN_MAIN,"v0.219: Online: hidden smugglers and bandits, and their ambushes (MP-04-04c)"
+340,merged,,claude/project-thread-r937sj,646,697,0.93,IN_MAIN,v0.222: Online: secure trade between players (MP-06-02)
+341,merged,,claude/project-thread-hfmaez,437,454,0.96,IN_MAIN,v0.221: Online: Game Master roles and audited compensations (MP-09-02)
+342,merged,,claude/project-thread-uf5qba,144,155,0.93,IN_MAIN,vNEXT: Online: ignore another player's speech (MP-08a)
+343,merged,,claude/project-thread-fnr2z3-fix,8,8,1.00,IN_MAIN,Fix main's red Server job: wilds creature test picks an awake kind that never hides
+344,merged,,claude/project-thread-w7o86u,188,222,0.85,IN_MAIN,"vNEXT: Online: shop gold limits by the numbers (D-03, MP-06-01)"
+345,merged,,claude/project-thread-tgrkwp,224,237,0.95,IN_MAIN,vNEXT: Online: leaving the world as in the old days (D-05 logout rule)
+346,merged,,claude/project-thread-9fkdcz,501,557,0.90,IN_MAIN,v0.225: Greenhand: new players protected for their first 5 hours
+347,merged,,claude/project-thread-ghgbi7,543,597,0.91,IN_MAIN,"v0.226: The law online, part 1: players fight players, criminals and murderers (MP-07-00)"
+348,merged,,claude/project-thread-ghgbi7,328,374,0.88,IN_MAIN,"v0.227: The law online, part 2: the town watch (MP-04-03)"
+349,merged,,claude/project-thread-ghgbi7,92,98,0.94,IN_MAIN,"v0.228: The law online, part 3a: spells against people"
+350,closed,,claude/project-thread-ik5z54,278,290,0.96,LANDED_VIA_OTHER_PR,"v0.229: The law online, part 3b: areas, fields, flasks, traps and weapon effects against people"
+351,merged,,claude/project-thread-wqngx0,566,583,0.97,IN_MAIN,"vNEXT: The law online, part 3c: pets and summons against people"
+352,merged,no-bump,claude/project-thread-wqngx0,0,0,,NO_SIGNAL,"README: one v0.229 section for the law online, parts 3b and 3c"
+353,merged,,claude/project-thread-74vkap,0,3,,NO_SIGNAL,v0.230: Online: the living market (MP-04-01)
+354,merged,,claude/project-thread-xg3lct,365,407,0.90,IN_MAIN,v0.231: Online: the travelling merchant (MP-04-01b)
+355,merged,,claude/project-thread-cr4m75,796,839,0.95,IN_MAIN,v0.232: Online: raids on the travelling merchant (MP-04-01c)
+356,merged,,claude/project-thread-47xpg0,505,530,0.95,IN_MAIN,v0.233: Online: Snooping and Stealing (MP-05-08b)
+357,merged,,claude/project-thread-rfpdy5,327,349,0.94,IN_MAIN,v0.234: Online: the bard's songs (MP-05-08c)
+358,merged,,claude/project-thread-05ea4m,425,448,0.95,IN_MAIN,v0.235: Online: the knowledge skills and Begging (MP-05-08d)
+359,merged,,claude/project-thread-yc5u8k,133,138,0.96,IN_MAIN,v0.236: Online: trading at the travelling merchant's stall (MP-04-01d)
+360,merged,,claude/project-thread-wrlo95,150,155,0.97,IN_MAIN,v0.238: Online: a crash never forgets a kill or a looting (MP-07-01)
+361,merged,,claude/project-thread-ryk5os,623,741,0.84,IN_MAIN,v0.239: Online: the wandering adventurers (MP-04-04d)
+362,merged,,claude/project-thread-jlo816,155,163,0.95,IN_MAIN,vNEXT: Online: the town watch fights creatures (MP-04-03b)
+363,merged,,claude/project-thread-ia3ozc,297,331,0.90,IN_MAIN,vNEXT: Online economy: a seeded 30-game-day simulation (MP-06-03)
+364,merged,,claude/project-thread-bsfmes,290,296,0.98,IN_MAIN,v0.240: Online: Abeerdoom's guards walk their shifts (MP-04-03c)
+365,merged,,claude/project-thread-l3gsgm,0,0,,NO_SIGNAL,"v0.241: Online: the adventurers loot, trade and bank (MP-04-04e, part 1)"
+366,merged,,claude/project-thread-tejgdr,494,525,0.94,IN_MAIN,"v0.242: Online: the adventurers learn, mend their kit, walk back as ghosts and move between towns (MP-04-04e, part 2)"
+367,merged,,claude/project-thread-wr57ec,83,83,1.00,IN_MAIN,Load test: bots in their own process so server metrics are clean (MP-03-02)
+368,merged,,claude/project-thread-3i5d8q,748,756,0.99,IN_MAIN,"Online: the Ashfen outlaws and dungeon expeditions (MP-04-04e, part 3)"
+369,open,hold,claude/project-thread-oi1iys,0,316,0.00,OPEN_UNMERGED,vNEXT: Online: Mynoc's keepers keep their own routines at their posts (MP-04-02h)
+370,merged,,claude/project-thread-apt5bf,133,157,0.85,IN_MAIN,"vNEXT: Server: a crowd's world tick 40 % cheaper (interest scan cell snapshots, tick budget test)"
+371,merged,,claude/project-thread-871chm,0,0,,NO_SIGNAL,Docs: audit against the Renaissance era and a plan of what to add
+372,closed,hold,claude/project-thread-olqa9k,359,487,0.74,NOT_IN_MAIN,"vNEXT: Server: a bot population with roles, ramps to 250 and soaks (MP-10-01)"
+373,closed,hold,claude/project-thread-rx9s6e,325,338,0.96,LANDED_VIA_OTHER_PR,"vNEXT: Online: parties, the old-school way (MP-08b)"
+374,merged,,claude/project-thread-871chm,0,0,,NO_SIGNAL,"Docs: Renaissance plan, recommended answers to the five questions"
+375,merged,,claude/project-thread-tzamon,0,0,,NO_SIGNAL,"Docs: player housing design and its build backlog (UOR-3a, MP-08h)"
+376,closed,hold,claude/project-thread-b2f9t2,444,444,1.00,LANDED_VIA_OTHER_PR,"vNEXT: Server: backups, the restore drill and incident runbooks (MP-09-03)"
+377,open,hold,claude/project-thread-ruvazz,566,579,0.98,OPEN_ALREADY_IN_MAIN,vNEXT: Player housing step 1: the shared rules and where a house may stand (MP-08h-01)
+378,closed,,claude/project-thread-mrxgq3,176,176,1.00,LANDED_VIA_OTHER_PR,"vNEXT: Server: a save whose answer was lost is read back, not retried blind (MP-02-06 follow-up)"
+379,merged,,claude/project-thread-mekpb5,415,470,0.88,IN_MAIN,"vNEXT: Bank notes and rune tomes (UOR-1a, UOR-1b)"
+380,closed,,claude/project-thread-sg2nwv,0,0,,NO_SIGNAL,"Starter lessons: the bank, a fair price, binding wounds and a paid lesson"
+381,merged,hold,claude/project-thread-r8jy8b,1846,1949,0.95,IN_MAIN,"v0.265: merge train (#381 boats and moongates, #387 Brackenwold, #390 stables, #405 ships online)"
+382,closed,,claude/merge-train-v0244,680,749,0.91,LANDED_VIA_OTHER_PR,"v0.244: merge train (bank notes, starter lessons, read-back saves, load bots)"
+383,merged,,claude/project-thread-1txs6k,71,80,0.89,IN_MAIN,"Starter lessons batch 2: a first spell, a gentle hand, stand and stand down, the King's peace"
+384,merged,,claude/project-thread-7pl4on,642,661,0.97,IN_MAIN,"vNEXT: Online: the help menu, player reports and the GM help queue (MP-08d)"
+385,closed,hold,claude/project-thread-ehb5h9,680,783,0.87,LANDED_VIA_OTHER_PR,"Player housing step 2: deeds, the survey and the first houses online (MP-08h-02)"
+386,closed,hold,claude/project-thread-qno1km,534,542,0.99,LANDED_VIA_OTHER_PR,"vNEXT: Online: Tracking, lockboxes and keys (UOR-1e)"
+387,closed,hold,claude/project-thread-wx3e3f,260,276,0.94,LANDED_VIA_OTHER_PR,vNEXT: The royal packet lands at Vespar; Skara Bryn becomes Brackenwold
+388,merged,,claude/merge-train2-v0245,265,280,0.95,IN_MAIN,"v0.245: merge train (starter lessons, read-back saves)"
+389,closed,hold,claude/project-thread-b3cprg,811,861,0.94,LANDED_VIA_OTHER_PR,"vNEXT: Online: guilds and guild wars, the old-school way (MP-08c)"
+390,closed,hold,claude/project-thread-ggjbza,577,638,0.90,LANDED_VIA_OTHER_PR,"vNEXT: Stables and pack animals, offline and online (UOR-5a, UOR-5b)"
+391,merged,,claude/project-thread-n7asgf,412,422,0.98,IN_MAIN,"vNEXT: Richer magic loot: durability, slayers, wands, charged jewellery (UOR-7)"
+392,closed,hold,claude/project-thread-z72bsu,68,73,0.93,LANDED_VIA_OTHER_PR,"Starter quests batch 3: timber, fishing, a campfire and camp, hiding"
+393,merged,hold,claude/merge-train3-v0246,534,543,0.98,IN_MAIN,"v0.250: merge train (tracking, lockboxes and keys)"
+394,closed,hold,claude/project-thread-5iobx4,9,9,1.00,LANDED_VIA_OTHER_PR,Fix the flaky bow-shot smoke test (attribution-play)
+395,closed,hold,claude/project-thread-bfce5d,18,18,1.00,LANDED_VIA_OTHER_PR,Tests: steady phone first walk and socket-teardown console noise
+396,merged,,claude/merge-train4-v0251,95,101,0.94,IN_MAIN,"v0.251: merge train (flake fixes, starter quests batch 3)"
+397,merged,hold,claude/project-thread-whc5b0,692,746,0.93,IN_MAIN,"v0.256: player housing, step 3 (doors, keys, the sign, who may come in)"
+398,merged,,claude/merge-train5-v0252,769,783,0.98,IN_MAIN,"v0.252: merge train (backups with restore fix, parties)"
+399,closed,hold,claude/project-thread-hkd307,352,363,0.97,LANDED_VIA_OTHER_PR,"Dye tubs and writable books (UOR-1c, UOR-9b)"
+400,merged,,claude/merge-train6-v0253,566,580,0.98,IN_MAIN,v0.253: housing step 1 (the rules and where a house may stand)
+401,merged,hold,claude/merge-train7-v0254,1163,1227,0.95,IN_MAIN,"v0.254: guilds and guild wars, dye tubs and writable books"
+402,merged,hold,claude/merge-train8-v0255,680,785,0.87,IN_MAIN,"v0.255: player housing, step 2 (deeds, survey, first houses)"
+403,closed,hold,claude/project-thread-xjg8lc,585,637,0.92,LANDED_VIA_OTHER_PR,"vNEXT: Player ships, step 1: buy, place, sail (UOR-6, offline)"
+404,merged,hold,claude/project-thread-glistt,93,96,0.97,IN_MAIN,"v0.257: living world, nobody stands frozen in town"
+405,closed,hold,claude/project-thread-0vyyac,1004,1037,0.97,LANDED_VIA_OTHER_PR,"Player ships, step 2: online (UOR-6)"
+406,closed,hold,claude/project-thread-i4hdcz,982,1012,0.97,LANDED_VIA_OTHER_PR,vNEXT: Player vendors (UOR-4a)
+407,merged,hold|no-bump,claude/project-thread-pqmqlv,0,0,,NO_SIGNAL,Banner war design: two sworn sides (UOR-8)
+408,closed,hold,claude/project-thread-csvfim,5,118,0.04,NOT_IN_MAIN,Launch page: landing site at /launch/ (no build change)
+409,closed,hold,claude/project-thread-6ywkfg,294,298,0.99,LANDED_VIA_OTHER_PR,Ambient sound and generated music
+410,closed,hold,claude/project-thread-20jrek,27,30,0.90,LANDED_VIA_OTHER_PR,New player polish: first hour on a phone
+411,closed,hold,claude/project-thread-nqgzve,491,497,0.99,LANDED_VIA_OTHER_PR,"vNEXT: Hearthwake, the winter launch event (snow, decorations, Maud's errands, the Hearthwake star)"
+412,closed,hold,claude/project-thread-3cur57,34,41,0.83,NOT_IN_MAIN,"Delete the old character sprites (Scout atlas, painted candidates, armour test renders)"
+413,open,hold,claude/project-thread-bclbbt,188,202,0.93,OPEN_ALREADY_IN_MAIN,Dungeon art pass: Sunken Bell kit (bell-v1)
+414,closed,hold,claude/project-thread-1svtvp,834,880,0.95,LANDED_VIA_OTHER_PR,"Living world part 2: road encounters, travelling bards and town criers"
+415,closed,hold,claude/project-thread-7c7rzp,663,715,0.93,LANDED_VIA_OTHER_PR,"Banner war, step 1: the two sides, swearing and the law (BW-01, BW-03, BW-04)"
+416,merged,hold,claude/project-thread-ivc9wd,664,682,0.97,IN_MAIN,"v0.264: weather and deep-sea fishing (UOR-9a, UOR-6d)"
+417,closed,hold,claude/project-thread-0flmvj,560,603,0.93,LANDED_VIA_OTHER_PR,Dungeon art pass 2: new set dressing for all dungeons
+418,closed,hold,claude/project-thread-k5v40t,593,665,0.89,LANDED_VIA_OTHER_PR,"Notice boards and escort journeys (UOR-9b, UOR-1d)"
+419,merged,hold,claude/merge-trainA-v0258,66,190,0.35,IN_MAIN_EVOLVED,"v0.258: old sprites gone, launch page, first-hour polish"
+420,closed,hold,claude/project-thread-n4z45l,350,360,0.97,LANDED_VIA_OTHER_PR,Second score: nine original cues by place and hour (stacked on #409)
+421,closed,hold,claude/project-thread-dtvevq,976,1052,0.93,LANDED_VIA_OTHER_PR,"Banner war, step 2: strongholds, banner stones, town standards and war-weary (BW-02, BW-04)"
+422,open,hold,claude/merge-trainB-v0259,1729,1832,0.94,OPEN_ALREADY_IN_MAIN,"v0.259: living world part 2 (road encounters, bards, criers) (#414 train)"
+423,merged,hold,claude/merge-trainB2-v0259,910,964,0.94,IN_MAIN,"v0.259: ambient sound, music cues, Bell art kit (train B2)"
+424,merged,hold,claude/project-thread-3nzm7e,8,11,0.73,IN_MAIN_EVOLVED,"v0.260: pre-launch playtest fixes (online players visible, trade, houses, Abeerdoom start)"
+425,closed,hold,claude/project-thread-ywg5yc,1755,1824,0.96,LANDED_VIA_OTHER_PR,"Banner war, step 3: kill points, war marks and town standards (BW-05, BW-06)"
+426,merged,hold,claude/merge-trainC-v0261,1325,1378,0.96,IN_MAIN,"v0.261: living world part 2, Hearthwake winter event (train C)"
+427,merged,hold,claude/project-thread-7b2a4d,3669,3750,0.98,IN_MAIN,"v0.266 merge train: banner war (#415, #421, #425, #427) and player vendors (#406)"
+428,merged,,claude/merge-trainD-v0262,585,637,0.92,IN_MAIN,"v0.262: player ships, step 1 (buy, place, sail)"
+429,merged,hold,claude/merge-trainF-v0263,593,667,0.89,IN_MAIN,v0.263: notice boards and escort journeys
+430,merged,hold,claude/project-thread-7b2a4d,523,535,0.98,IN_MAIN,Banner war: side traps and spells on hired guards (BW-08b)
+431,merged,hold,claude/project-thread-46p3zy,25,30,0.83,IN_MAIN,"Playtest v0.266: ship, vendor, book and Say buttons work online"
+432,merged,hold,claude/project-thread-46p3zy,40,42,0.95,IN_MAIN,Ships keep to the sea; town standard pedestals; Greenhand's Swear greyed
+433,merged,hold,claude/project-thread-k5v40t,197,211,0.93,IN_MAIN,"Escorts: isles by ferry and boat, attackable travellers, journeys saved (UOR-1d)"
+435,closed,hold|no-bump,claude/project-thread-n4z45l,1,3,,NO_SIGNAL,Daytime town music cue (Market Morning)
+436,merged,hold,claude/project-thread-9p9mkm,176,177,0.99,IN_MAIN,QA #434: ships carry everyone exactly; nobody left in the open sea (QA-001/003/006/008/009/010)
+437,merged,hold,claude/music-cities-fights-n4z45l,26,27,0.96,IN_MAIN,"Music for every city, fights and travel (ten cues)"
+438,merged,hold,claude/project-thread-46p3zy,11,12,0.92,IN_MAIN,House sign button and online bar no longer cover windows; hold title escaping
+439,closed,hold,claude/project-thread-xdd0j9,132,136,0.97,LANDED_VIA_OTHER_PR,"Ship art from Ludo: hull and rig sprites, four facings"
+440,closed,hold,claude/project-thread-llgvbn,1560,1567,1.00,LANDED_VIA_OTHER_PR,QA #434: eight online gameplay journey tests
+441,closed,hold,claude/project-thread-hkxrfc,0,1,,NO_SIGNAL,Character window keeps the name on phones (QA-434 W3)
+442,closed,hold,claude/project-thread-g1g5dw,260,264,0.98,LANDED_VIA_OTHER_PR,QA-434 W1: item matrix test + the online beacon quest re-landed (lost PR #321)
+443,closed,hold,claude/qa434-w3-phone-ui,9,9,1.00,LANDED_VIA_OTHER_PR,"Phone UI: windows clear of action buttons, 40 px targets, compact Backpack chips (QA-434 W3)"
+444,merged,hold,claude/qa434-w3-online-ui,32,33,0.97,IN_MAIN,"Online UI: 40 px online-bar buttons, Character window clears the bar (QA-434 W3)"
+445,merged,hold,claude/project-thread-qo0vdu,6,9,0.67,IN_MAIN_EVOLVED,"QA-434 W4: online windows clear the online bar (vendor, hold)"
+446,merged,hold,claude/qa434-boards-179708533030986,34,35,0.97,IN_MAIN,QA #434: notice boards load with unique ids (QA-005); conservation harness counts NPC bodies
+447,merged,hold,claude/project-thread-wu7p9o,1,6,0.17,IN_MAIN_EVOLVED,"Painted icons for the last 49 items, jewellery included (icon pack v1.0.7)"
+448,closed,hold,claude/project-thread-1ypfo7,203,218,0.93,LANDED_VIA_OTHER_PR,"vNEXT: Gold sinks: paid repairs at every crafting keeper, economy sim plays like players"
+449,closed,hold,claude/project-thread-le082b,123,126,0.98,LANDED_VIA_OTHER_PR,"vNEXT: Monsters spread across the whole world, harder the further out"
+450,closed,hold,claude/project-thread-f71ppo,220,225,0.98,LANDED_VIA_OTHER_PR,Steam Deck: controller play and a Handheld interface size
+451,merged,hold,claude/project-thread-4raq9b,2859,3024,0.95,IN_MAIN,Merge train: #448 #449 #450 #440 #442 #439 #372
+452,merged,hold,claude/project-thread-8fwql1,86,92,0.93,IN_MAIN,"Five more starter quests: bench, fire, notes, stable, worn gear"
+453,closed,hold,claude/project-thread-p2i3h7,136,141,0.96,LANDED_VIA_OTHER_PR,"Eight more starter quests: gates and boats, notices, escorts, parties, guilds, house land, vendors, Help"
+454,open,hold,claude/project-thread-5vanvo,118,121,0.98,OPEN_ALREADY_IN_MAIN,"Faster drawing for the Steam Deck and phones (ground cache, light map, overlay strips)"
+455,merged,hold,claude/project-thread-tkqrlt,57,59,0.97,IN_MAIN,Server: road encounters no longer slow the tick over an hour (QA-434 soak)
+456,merged,hold,claude/project-thread-x907xs,128,137,0.93,IN_MAIN,vNEXT — Server deployment ready for one click (Fly.io + Supabase)
+457,merged,hold,claude/project-thread-vjn3f7,173,178,0.97,IN_MAIN,vNEXT: Lighter world simulation for weak devices (stacked on #454)
+458,merged,hold,claude/project-thread-9nwe4a,1086,1138,0.95,IN_MAIN,vNEXT: House storage: lock downs and secure lockboxes (MP-08h-04)
+459,merged,hold,claude/project-thread-d5mb38,1086,1135,0.96,IN_MAIN,vNEXT: House upkeep and the fall (MP-08h-05)
+460,merged,hold,claude/project-thread-y415i1,323,346,0.93,IN_MAIN,vNEXT: Player houses in the single-player game (MP-08h-08)
+461,closed,hold,claude/project-thread-iez7mh,320,341,0.94,LANDED_VIA_OTHER_PR,"vNEXT: Riding horses (mounts, UOR-5c)"
+462,closed,hold,claude/project-thread-pwbj7y,23,23,1.00,LANDED_VIA_OTHER_PR,Server: every offline-tameable creature is tameable online
+463,closed,hold,claude/project-thread-iusqru,10,11,0.91,LANDED_VIA_OTHER_PR,Playtest v0.281: three starter lessons a new character could not finish
+464,closed,hold,claude/project-thread-kjfd8n,225,251,0.90,LANDED_VIA_OTHER_PR,vNEXT: Sell or give a pet through the trade window (UOR-3g)
+465,merged,hold,claude/project-thread-9xi8po,714,766,0.93,IN_MAIN,"Train: starter quests, riding, taming online, pet trading (#453 #463 #461 #462 #464)"
+466,merged,hold,claude/project-thread-xdd0j9,4,6,0.67,IN_MAIN_EVOLVED,Caravel from its own Ludo model
+467,closed,hold,claude/project-thread-ehscy2,384,406,0.95,LANDED_VIA_OTHER_PR,"vNEXT: Houses change hands: back into a deed, given away, deeds bought back (MP-08h-06)"
+468,merged,hold,claude/project-thread-b5jdw3,591,598,0.99,IN_MAIN,vNEXT: Greenhand guides (UOR-9c)
+469,merged,hold,claude/project-thread-hgp1j6,717,744,0.96,IN_MAIN,"vNEXT: Sell or give a furnished house through the trade window (MP-08h-06 title deed, contains #467)"
+470,merged,hold,claude/project-thread-7wf8om,55,59,0.93,IN_MAIN,"vNEXT: Small leftovers: online cemetery loot, caravel foremast, GM Shift+F5"
+471,merged,hold,claude/project-thread-cmonbe,17,19,0.89,IN_MAIN,"vNEXT: Online playtest fixes: house gift Accept, R to ride, Interact opens doors, gallop speed"
+472,merged,hold,claude/house-owner-calls-1797136470,69,73,0.95,IN_MAIN,"vNEXT: Houses: deeds paid from the bank too, ruins lie an hour, a default name follows the new owner"
+473,merged,hold,claude/project-thread-aoh1pl,47,47,1.00,IN_MAIN,Stop the tick-budget test flaking on shared CI runners (test only)
+474,merged,hold,claude/project-thread-lenft5,182,185,0.98,IN_MAIN,"vNEXT: The outer fields: footpads, starter leather and a gentler ramp round Abeerdoom"
+475,merged,no-bump,claude/project-thread-bpjajr,0,0,,NO_SIGNAL,Sandbox audit 2: what is left from UOR and what to add
+476,merged,,claude/project-thread-vitic3,174,178,0.98,IN_MAIN,"Road quests: eleven mid-level quests in Mynoc, Vespar, Brackenwold, Moonglen and the outer fields"
+477,merged,,claude/project-thread-f7p49h,34,53,0.64,IN_MAIN_EVOLVED,"Dungeon art pass 3: four Ludo-made props for the Bell, Liar's Keep, Gilt Maw and Hollowdeep"
+478,merged,hold,claude/project-thread-eehmk9,0,0,,NO_SIGNAL,"vNEXT: Furniture: carpenters furnish houses, and pieces can be turned and moved (SBX-1a)"
+479,merged,hold,claude/project-thread-55dmat,0,0,,NO_SIGNAL,"vNEXT: Home crafting stations: a forge, an anvil, a workbench, an alchemy table and a hearth in your own house (SBX-1b)"
+480,merged,,claude/project-thread-dxkya8,9,10,0.90,IN_MAIN,Fix shop purses check: deeds and contract are not purse goods
+481,merged,no-bump,claude/project-thread-mq5v9x,9,9,1.00,IN_MAIN,"Stealing from players open to everyone, no guild (owner decision)"
+482,merged,,claude/project-thread-hrl7p2,743,783,0.95,IN_MAIN,"vNEXT: Public houses and rune libraries: open your house to everyone, and let visitors travel from your rune tomes (SBX-2)"
+483,merged,hold,claude/project-thread-3mz59r,0,0,,NO_SIGNAL,"vNEXT: Work orders from smiths, tailors and carpenters (SBX-3)"
+484,merged,hold,claude/project-thread-0iyfz1,0,0,,NO_SIGNAL,vNEXT: Town price gaps: trade between towns pays (SBX-5)
+485,merged,hold,claude/project-thread-nd46cb,0,0,,NO_SIGNAL,vNEXT: Contracts and bounties on the notice boards (SBX-4)
+486,merged,hold,claude/project-thread-ess1qh,0,0,,NO_SIGNAL,Herald adverts: pay the town crier to cry your words (SBX-7)
+487,merged,hold,claude/project-thread-5buyin,0,0,,NO_SIGNAL,vNEXT: GM live events online (SBX-8)
+488,merged,,claude/project-thread-um73qr-train,2291,2365,0.97,IN_MAIN,"Sandbox batch: work orders, town price gaps, contracts, herald adverts, GM event tools (train of #483-#487)"
+489,merged,,claude/project-thread-vqqk5h,436,439,0.99,IN_MAIN,"Pet depth and Discordance: control slots, bonded pets, Enticement's second song (SBX-14, SBX-15)"
+490,merged,hold,claude/project-thread-92w64j,176,193,0.91,IN_MAIN,vNEXT: Rares: collectable decorations from the dungeons and the Hearthwake feast (SBX-9)
+491,merged,hold,claude/project-thread-vgj96a,13,16,0.81,IN_MAIN,vNEXT: Playtest fixes for the sandbox wave
+493,closed,hold,claude/project-thread-06d62u,41,41,1.00,LANDED_VIA_OTHER_PR,"Fix work-order validation on load (QA-014, QA-015)"
+494,closed,hold,claude/project-thread-sw0l5g,113,113,1.00,LANDED_VIA_OTHER_PR,QA-012: prove weighted pet slots on restore (not a bug; regression tests)
+495,closed,hold,claude/project-thread-1m40o9,41,41,1.00,LANDED_VIA_OTHER_PR,QA-011 (#492): contract parcels refuse a repeated item id; kept parcels stay aside
+496,closed,hold,claude/project-thread-eue435,143,143,1.00,LANDED_VIA_OTHER_PR,QA-019: bonded pet revive keeps its bandage with no room; a call ends with its caller
+497,closed,hold|no-bump,claude/project-thread-j2tudr,147,148,0.99,LANDED_VIA_OTHER_PR,"QA #492 F: online tests pinning rares (single award, restart, placement)"
+498,closed,hold,claude/project-thread-rp4r8w,20,20,1.00,LANDED_VIA_OTHER_PR,QA-011b: vendor goods with a repeated item id stay set aside on restart (Refs #492)
+499,closed,hold,claude/project-thread-ga7ylr,264,265,1.00,LANDED_VIA_OTHER_PR,"QA-016, QA-017 (#492): bounties earned in the target's death write; safe parcel collection"
+500,closed,hold,claude/project-thread-hfdf42,414,414,1.00,LANDED_VIA_OTHER_PR,QA #492 campaign D: public houses and rune libraries tests; fix spell scrolls that could not be saved or traded online
+501,closed,hold,claude/project-thread-32qbqs,223,223,1.00,LANDED_VIA_OTHER_PR,QA-013 + QA-018: keep hourly limits and paid adverts through a restart
+502,closed,hold|no-bump,claude/project-thread-55wmef,291,291,1.00,LANDED_VIA_OTHER_PR,Pets and Discordance campaign tests (Refs #492)
+503,closed,hold,claude/project-thread-4vedy3,116,116,1.00,LANDED_VIA_OTHER_PR,Work orders: no unmakeable exceptional offers + campaign B tests (contains #493)
+504,merged,hold|no-bump,claude/project-thread-p44nil,337,340,0.99,IN_MAIN,"QA #492 campaign A/H: contracts, bounties and heralds played end to end (tests only)"
+505,merged,,claude/train-492-a,342,345,0.99,IN_MAIN,"v0.301: QA train for the #492 sprint (#493, #494, #495, #497)"
+507,open,hold,claude/project-thread-xj8tvw,62,73,0.85,OPEN_PARTLY_IN_MAIN,Rename the game to Anniabreen Online
+508,closed,hold,claude/project-thread-8of32d,572,581,0.98,LANDED_VIA_OTHER_PR,"Economy sim: 30-day sandbox play, and the journal records what a short purse bought (QA #492 Stage 4)"
+509,merged,,claude/train-492-b,652,654,1.00,IN_MAIN,"v0.302: train of #496, #498, #500, #503 (#492 sprint)"
+510,closed,hold,claude/project-thread-cpokfp,87,88,0.99,LANDED_VIA_OTHER_PR,Bank: take part of a stack out (offline and online)
+511,merged,,claude/train-492-c,1086,1097,0.99,IN_MAIN,"v0.303: train of #501, #502, #508 (#492 sprint)"
+512,closed,hold|no-bump,claude/project-thread-yxoo1h,25,25,1.00,LANDED_VIA_OTHER_PR,Test: make the creature-step speed test relative to a yardstick
+513,closed,hold,claude/project-thread-tysc7p,63,103,0.61,NOT_IN_MAIN,Launch page: spiritual successor to Ultima Online
+514,closed,hold,claude/project-thread-ti1m0x,0,3,,NO_SIGNAL,Check the launch page Play now target exists
+515,closed,hold,claude/project-thread-y4ttu9,111,111,1.00,LANDED_VIA_OTHER_PR,"QA-020: a town's standard is carried on foot (moongates, ferries, ships, mounts)"
+516,closed,hold,claude/project-thread-cmdyxv,118,119,0.99,LANDED_VIA_OTHER_PR,QA-024: dug treasure map and its chest are written together
+517,closed,hold,claude/project-thread-ocsftm,326,328,0.99,LANDED_VIA_OTHER_PR,QA-028: pets travel with their owner; travel matrix (contains #515)
+518,closed,hold,claude/project-thread-f3g8nd,296,296,1.00,LANDED_VIA_OTHER_PR,"QA III #506: binds break on a wound, walls honour immunity, no refresh while bound"
+519,closed,hold|no-bump,claude/project-thread-nj6fuh,290,293,0.99,LANDED_VIA_OTHER_PR,QA III #506 campaign 2: weapon matrix report (tools only)
+520,merged,hold,claude/project-thread-qbij9e,144,146,0.99,IN_MAIN,QA-027 + campaign 7: ward vs procs pinned; arrows that never land give the proc cooldown back (Refs #506)
+521,closed,hold,claude/project-thread-7av1p1,771,774,1.00,LANDED_VIA_OTHER_PR,QA-025/QA-026: treasure maps always point where you can dig (contains #516)
+522,merged,,claude/train-492-d,112,118,0.95,IN_MAIN,"v0.304: train of #512, #510, #514 (#492 sprint)"
+523,merged,,claude/train-492-e,554,560,0.99,IN_MAIN,v0.305: train of #499 and #519 (#492 sprint)
+524,closed,hold,claude/project-thread-7cqnjr,69,69,1.00,LANDED_VIA_OTHER_PR,QA-506-H1: offline ghosts can take dungeon stairs (Refs #506)
+525,merged,,claude/train-492-f,1462,1465,1.00,IN_MAIN,"v0.307: train of #517, #518, #521, #524 (#492 and #506 sprint)"
+526,merged,hold,claude/housing-probe-deterministic,18,18,1.00,IN_MAIN,Housing smoke: make the plot probe deterministic (tests only)
+527,closed,hold,claude/project-thread-nz8fag,225,225,1.00,LANDED_VIA_OTHER_PR,"QA III #506 campaign 6: banner war stones, standards and traps ignore facing"
+528,closed,hold,claude/project-thread-xfieii,314,314,1.00,LANDED_VIA_OTHER_PR,"vNEXT: Weapon Balance v2 — every weapon has a place, none rules them all"
+529,merged,hold,claude/project-thread-qboxib,67,74,0.91,IN_MAIN,Pay house deeds back at their worth offline (was 1 gold)
+530,merged,hold,claude/train-v0309-qa,288,329,0.88,IN_MAIN,"Train v0.309: banner war facing and launch page (#527, #513)"
+531,closed,hold,claude/project-thread-883jq5,90,90,1.00,LANDED_VIA_OTHER_PR,Gamepad windows work (loot) and a controls hint
+532,closed,hold,claude/project-thread-z256jp,42,42,1.00,LANDED_VIA_OTHER_PR,"Formal gardens in Abeerdoom: stone gazebo, hedges, sundial"
+533,merged,hold|no-bump,claude/project-thread-s5peth,0,0,,NO_SIGNAL,"Website Stage 1: creative direction, architecture and lore canon (docs)"
+534,closed,hold,claude/project-thread-tpdjwr,122,129,0.95,LANDED_VIA_OTHER_PR,"vNEXT: Creatures chase round fences and walls (NPC pathfinding, part 2)"
+535,closed,hold,claude/project-thread-yfqv10,348,357,0.97,LANDED_VIA_OTHER_PR,"Disguise kits for everyone (SBX-6), offline and online"
+536,merged,hold|no-bump,claude/project-thread-n5wguf,0,0,,NO_SIGNAL,Website S5-1: feature status register (docs only)
+537,merged,hold,claude/project-thread-5pd70e,0,12,0.00,IN_MAIN_EVOLVED,Close the launch page's public Play gate (S2-1)
+538,merged,hold|no-bump,claude/project-thread-itfzg9,0,0,,NO_SIGNAL,Lore bible for Anniabreen (website S3-1) + Lord Scottish's title fix
+539,closed,hold,claude/lore-l11-anniabreen,2,2,,NO_SIGNAL,"Lore L11: King of Anniabreen, not Abeerdoom"
+540,merged,hold,claude/project-thread-d9mlgz,52,52,1.00,IN_MAIN,Website art: Anniabreen Online logo and Ludo art (S4-1)
+541,merged,hold,claude/project-thread-fhg1ez,273,273,1.00,IN_MAIN,"Trailer capture tools (dev only, no bump)"
+542,closed,hold|no-bump,claude/project-thread-l12nyu,13,13,1.00,LANDED_VIA_OTHER_PR,QA III #506 J: criers and bards heard whichever way you face; smoke canStand args
+543,merged,hold,claude/project-thread-xcgksg,0,0,,NO_SIGNAL,"Website editorial A: home, About, Law of Anniabreen, FAQ, Community (S3-2)"
+544,merged,hold,claude/train-v0310,971,993,0.98,IN_MAIN,"Train v0.310: weapon balance, gamepad loot, gardens, disguise kits, NPC pathing, QA III, lore L11"
+545,merged,hold|no-bump,claude/project-thread-9mvfdi,554,626,0.88,IN_MAIN,Website: site generator and medieval shell (S2-2)
+546,merged,hold|no-bump,claude/project-thread-3s670r,47,47,1.00,IN_MAIN,"Website S3-3: guide, crafting, guilds and devices pages (editorial B)"
+547,closed,hold,claude/project-thread-87ewnt,335,345,0.97,LANDED_VIA_OTHER_PR,Spell and arrow visuals: all 64 spells and a real bow draw/release
+548,open,hold|no-bump,claude/project-thread-mgbv59,35,52,0.67,OPEN_PARTLY_IN_MAIN,"Wiki part 1: fix stale coming-soon, full bestiary, branding (no bump)"
+549,merged,hold,claude/project-thread-wgmfrg,0,0,,NO_SIGNAL,Website S3-5: eight Royal Dispatches (news)
+550,closed,hold,claude/project-thread-ks0zta,184,185,0.99,LANDED_VIA_OTHER_PR,"SBX-13: darker nights, no green disc, rain puts out campfires"
+551,closed,hold,claude/project-thread-5kz9o0,370,376,0.98,LANDED_VIA_OTHER_PR,"Trade between towns pays, modestly (trade goods)"
+552,merged,hold|no-bump,claude/project-thread-hl8ozj,0,0,,NO_SIGNAL,"Design player settlements (hamlets), SBX-11 (docs, no bump)"
+553,merged,hold,claude/project-thread-ijhmyd,1257,1296,0.97,IN_MAIN,"Website S4-2: screenshot harness, game shots, figures, atlas (no bump, hold)"
+554,closed,hold,claude/project-thread-eo0hxr,573,579,0.99,LANDED_VIA_OTHER_PR,"vNEXT: Blood altars in the wilds (SBX-10), offline and online"
+555,merged,hold,claude/project-thread-wkrikg,1683,1908,0.88,IN_MAIN,"Website world pages: towns, dungeons, history, atlas (S3-4, no bump)"
+556,closed,hold,claude/project-thread-nqsuuj,2,58,0.03,NOT_IN_MAIN,Put weapons back in the hand (grip shifts for weapon sheets)
+557,merged,hold,claude/project-thread-mfcqpi,19,19,1.00,IN_MAIN,Secret scan on every pull request
+558,closed,hold,claude/archer-arms-179728713929233,326,435,0.75,NOT_IN_MAIN,Archer arms: real arms in the worn colour (stacked on #547)
+559,closed,hold,claude/project-thread-5pbj3g,417,426,0.98,LANDED_VIA_OTHER_PR,NPC pathfinding part 3: walkers step round each other; pilgrims go to a town they can walk to (stacked on #534)
+560,merged,hold,claude/project-thread-khjyrh,232,252,0.92,IN_MAIN,"Website S5-3: wiki in the site shell, new wiki pages, coverage report (no bump)"
+561,merged,hold,claude/train-v0311,1904,1983,0.96,IN_MAIN,"Train v0.311: spell effects, archer draw, dark nights, town trade, blood altars, pathing, weapons in hand"
+562,merged,hold,claude/website-titles-fix,0,0,,NO_SIGNAL,Website: unique title for the Forging a Living dispatch (no bump)
+563,merged,hold|no-bump,claude/project-thread-mfcqpi,91,92,0.99,IN_MAIN,"Realm behind Cloudflare: origin lock, real player address, deploy from a phone"
+564,merged,hold|no-bump,claude/project-thread-eo0hxr,3,3,,NO_SIGNAL,Altar smoke: measure the ring at spawn (no bump)
+565,merged,hold|no-bump,claude/website-shots-round2-17974421348495,193,193,1.00,IN_MAIN,"Website S4-2 round 2: spell, archery, house, red name and banner war shots (no bump)"
+566,merged,hold,claude/project-thread-l3nn7o,182,184,0.99,IN_MAIN,"Crafting Master Plan V2.0 step 1: registry, audits, designs, tracker; lockbox key fix"
+567,merged,hold|no-bump,claude/project-thread-sk8jie,3,3,,NO_SIGNAL,"Harden rat-corpse smoke check (test-only, no-bump)"
+568,closed,hold|no-bump,claude/craft-02-parity,0,0,,NO_SIGNAL,"CRAFT-02: UO:R parity matrix finished (docs, no bump)"
+569,closed,hold,claude/project-thread-v8jif8,302,312,0.97,LANDED_VIA_OTHER_PR,CRAFT-03: every crafted product can be Exceptional
+570,closed,hold,claude/project-thread-li9gsu,194,196,0.99,LANDED_VIA_OTHER_PR,"CRAFT-05a: craft the seven shop weapons, add clasps and buckles"
+571,closed,hold,claude/project-thread-0fvcg2,353,355,0.99,LANDED_VIA_OTHER_PR,"CRAFT-19a: online crafting confirmed after commit, kill tests"
+572,closed,hold,claude/project-thread-owo1rs,401,408,0.98,LANDED_VIA_OTHER_PR,"CRAFT-04: tools of any metal, lasting uses, the six work tools craftable"
+573,closed,hold,claude/project-thread-5yke0a,528,538,0.98,LANDED_VIA_OTHER_PR,CRAFT-07: 46 new housing goods and a choice of wood for carpenter furniture
+574,closed,hold,claude/project-thread-qzibp5,598,610,0.98,LANDED_VIA_OTHER_PR,"CRAFT-09: alchemy as a trade (potion families, vials, kegs, PvP review)"
+575,closed,hold,claude/project-thread-im0saw,424,431,0.98,LANDED_VIA_OTHER_PR,CRAFT-08: tinkering as the industrial backbone
+576,merged,hold|no-bump,claude/project-thread-mfcqpi,62,63,0.98,IN_MAIN,"Supabase Auth sees each player's address, not the server's (optional key)"
+577,closed,hold,claude/project-thread-hqk3xa,748,757,0.99,LANDED_VIA_OTHER_PR,"vNEXT: CRAFT-14a one crafting window: search over the whole catalogue, favourites, Normal / Exceptional outcome"
+578,closed,hold,claude/bow-draw-release,15,17,0.88,LANDED_VIA_OTHER_PR,"Bow: a real draw and release on both bodies (art, no bump)"
+579,closed,hold,claude/furniture-v1-art,533,543,0.98,LANDED_VIA_OTHER_PR,"Furniture kit furniture-v1: rendered art and build wiring (art, no bump)"
+580,merged,hold,claude/project-thread-w9n2po,1303,1313,0.99,IN_MAIN,"Crafting integration train (#568–#575, #577, #579)"
+581,merged,hold|no-bump,claude/ci-docker-mirror,8,8,1.00,IN_MAIN,CI: pull Docker images through mirror.gcr.io
+582,closed,hold,claude/attack-clip-stay,26,26,1.00,LANDED_VIA_OTHER_PR,"Lunge clips stay inside the sprite cell (art, no bump)"
+583,merged,hold,claude/inn-v1-art,5,5,1.00,IN_MAIN,"Inn kit inn-v1: chandelier art and build wiring (art, no bump)"
+584,open,hold,claude/project-thread-4oia1b,187,190,0.98,OPEN_ALREADY_IN_MAIN,"CRAFT-06: tailoring from the field (wool, flax, spinning wheel, loom, bedroll, dye tub)"
+585,merged,hold,claude/project-thread-0p6884,453,462,0.98,IN_MAIN,"v0.313: Crafting train: tailoring (#584), player crafting pays over NPC shops (#585), bowcraft (#591)"
+586,closed,hold,claude/knee-seam,28,28,1.00,LANDED_VIA_OTHER_PR,"Male trousers close at the knee (art, no bump)"
+587,merged,hold|no-bump,claude/project-thread-t0hlsu,1400,1415,0.99,IN_MAIN,"Marketing docs, Discord plan, past news, and website fixes from the launch audit (no bump)"
+588,open,hold,claude/project-thread-mfcqpi,0,48,0.00,OPEN_UNMERGED,"Sign in with Discord, and an online-only public realm (ONLINE_ONLY)"
+589,merged,hold|no-bump,claude/project-thread-mfcqpi-wiki,84,85,0.99,IN_MAIN,"Website and wiki tables fit the page (no tall rows, no sideways scroll)"
+590,closed,hold,claude/project-thread-vt9cl9,231,231,1.00,LANDED_VIA_OTHER_PR,vNEXT: Cargo comes back out of pack animals and ships in parts (QA v0.311 P1)
+591,merged,hold,claude/project-thread-tibcf5,259,268,0.97,IN_MAIN,"vNEXT: Bowcraft and fletching: shafts, feathers, arrows (CRAFT-10)"
+592,merged,no-bump,claude/version-bump-v0.312,0,2,,NO_SIGNAL,v0.312: version bump (no content change)
+593,closed,,claude/rider-pose,304,305,1.00,LANDED_VIA_OTHER_PR,"Seated riders on the horse (UOR-5d, art, no bump)"
+594,closed,hold|no-bump,claude/project-thread-mfcqpi-admin,119,126,0.94,LANDED_VIA_OTHER_PR,"A news panel for the website at /admin (free, from a phone), with a Discord hook"
+595,closed,hold,claude/project-thread-vt9cl9-bank,171,171,1.00,LANDED_VIA_OTHER_PR,vNEXT: Bank journal rows match what was saved (QA v0.311 P2)
+596,closed,hold,claude/project-thread-vt9cl9-architect,90,90,1.00,LANDED_VIA_OTHER_PR,vNEXT: The architect checks what you can carry (QA v0.311 P2)
+597,open,hold|no-bump,claude/project-thread-f9skyd,0,0,,NO_SIGNAL,"Launch masterplan: plan, tracker, release gates, risks, go/no-go (docs, no bump)"
+598,merged,hold|no-bump,claude/project-thread-f9skyd-ops,110,110,1.00,IN_MAIN,"Ops: realm probe, hosted restore drill, realm watch alerts, deploy backup guard (launch PL-01/02/03, no bump)"
+599,merged,hold,claude/project-thread-f9skyd-deps,44,44,1.00,IN_MAIN,"vNEXT: Server security updates (fastify, ws, static) with correct player addresses behind the proxy (PL-05-01)"
+600,open,hold|no-bump,claude/project-thread-vt9cl9-perf,1,10,0.10,OPEN_UNMERGED,"QA v0.311 follow-up: load recheck report, Pages deploy retry (no bump)"
+601,merged,hold,claude/project-thread-op6y8u,502,520,0.97,IN_MAIN,vNEXT — Painted paper doll in game; creator preview follows hair and skin
+602,open,hold|no-bump,claude/project-thread-tdd9ky,0,235,0.00,OPEN_UNMERGED,"Launch PL-02-04: restore drill proves every player's property comes back (test + docs, no bump)"
+603,closed,hold,claude/project-thread-vtla1s,212,218,0.97,LANDED_VIA_OTHER_PR,"vNEXT: Security audit fixes (PL-05-02): no deleting a character mid-fight, offline murder reports, GM login and probe limits"
+604,open,hold,claude/project-thread-w3ilau,2,393,0.01,OPEN_UNMERGED,"vNEXT: pets learn from their fights (fighting, defence, tactics, toughness)"
+605,merged,hold,claude/project-thread-86r2xq,462,524,0.88,IN_MAIN,"Load runner plays the staging realm: launch roles, login storm, Fly CPU quota (PL-04, no bump)"
+606,open,hold,claude/project-thread-0endot,0,92,0.00,OPEN_UNMERGED,vNEXT: fleeing animals turn at rivers instead of sticking
+607,closed,hold,claude/project-thread-ceptgg,241,243,0.99,LANDED_VIA_OTHER_PR,"vNEXT: PvP rules before launch (moongate escape, Greenhands help no outlaws, walls stop sight)"
+608,merged,hold,claude/project-thread-2q5c58,298,298,1.00,IN_MAIN,"vNEXT: saves keep up with 100+ players (per-key save queue, PL-04-08)"
+609,merged,hold,claude/abeerdoom-only-start,52,52,1.00,IN_MAIN,Every new character starts in Abeerdoom
+610,merged,hold|no-bump,claude/project-thread-t0hlsu,1,1,,NO_SIGNAL,Pages: never cancel a running site deploy (+ two video episode fixes)
+611,merged,hold,claude/project-thread-zyprn3,50,51,0.98,IN_MAIN,Dungeon entrances: Ludo landmarks for all six overworld mouths
+612,closed,hold,claude/project-thread-bg4gpd,412,419,0.98,LANDED_VIA_OTHER_PR,"vNEXT: Bans, suspensions, mutes and GM two-factor sign-in (PL-11-01/02)"
+613,closed,hold,claude/project-thread-kxixui,851,858,0.99,LANDED_VIA_OTHER_PR,"vNEXT: Suspicious-activity log for moderators (PL-03-06, stacked on #612)"
+614,merged,hold,claude/project-thread-np6as8,78,78,1.00,IN_MAIN,Split the Abeerdoom game-day test into its own smoke line (shard 3 timeouts)
+615,closed,hold,claude/weapon-in-hand,28,28,1.00,LANDED_VIA_OTHER_PR,"Weapons sit in the hand: weapon sheets re-rendered (art, no bump)"
+616,closed,,claude/hair-beards,447,448,1.00,LANDED_VIA_OTHER_PR,vNEXT: hairstyles and beards on the in-world figure
+617,closed,,claude/spell-art,124,124,1.00,LANDED_VIA_OTHER_PR,vNEXT: painted spell effects
+618,closed,hold,claude/royal-regalia,138,138,1.00,LANDED_VIA_OTHER_PR,vNEXT: Lord Scottish's royal armour and paper-doll jewellery
+619,merged,hold,claude/project-thread-ornlgd,602,606,0.99,IN_MAIN,"Art train: bow, lunge, knee, weapons in hand, riders, hair/beards, spell effects"
+620,merged,hold,claude/project-thread-ivduxl,29,31,0.94,IN_MAIN,v0.314: Horse death frames fit their cells
+621,merged,hold|no-bump,claude/project-thread-f9skyd-soak,161,185,0.87,IN_MAIN,"Soak staging 24 h: segments on one running realm + joined verdict (launch PL-04, no bump)"
+622,merged,hold|no-bump,claude/project-thread-ivduxl,167,169,0.99,IN_MAIN,v0.314: Horse death frames fit their cells; Lord Scottish royal armour
+623,closed,hold,claude/project-thread-oarwqv,216,219,0.99,LANDED_VIA_OTHER_PR,vNEXT: Merchant payouts never carry you past your limit (launch QA 12-17 F3)
+624,closed,hold,claude/project-thread-4oqtj5,226,226,1.00,LANDED_VIA_OTHER_PR,vNEXT: A dead pack animal's load comes up in trips (launch QA W1)
+625,closed,hold,claude/project-thread-c4n50o,373,375,0.99,LANDED_VIA_OTHER_PR,"Revoked Greenhand status is saved at once; two-client PvP test (launch QA W4, no bump)"
+626,closed,hold,claude/project-thread-rmmyhr,389,393,0.99,LANDED_VIA_OTHER_PR,"vNEXT: Other gold payouts never carry past the limit (launch QA 12-17 F3, stacked on #623)"
+627,merged,hold|no-bump,claude/project-thread-t0hlsu,0,0,,NO_SIGNAL,"Marketing video: World walks on the bridge, not the river"
+628,merged,hold|no-bump,claude/project-thread-ifqxpx,2068,2078,1.00,IN_MAIN,"v0.315: Launch fixes train (security audit, PvP rules, Greenhand revoke, bans/mutes/GM 2FA, suspicious-activity log, payout overflow, pack cargo)"
+629,open,,qa/2026-12-17-load-verdict-audit,0,0,,NO_SIGNAL,QA: independent 200-player load verdict audit and regression probes
+630,merged,hold|no-bump,claude/project-thread-bi5f6c,371,376,0.99,IN_MAIN,"Load verdicts fail closed: window judge, 24 h joiner, verdict step (QA audit LV01–LV09, no bump)"
+631,open,,qa/gameplay-mega-audit-2026-12-17,0,83,0.00,OPEN_UNMERGED,QA: v0.315 mega gameplay audit and reproducible economy/PvP defects
+632,merged,hold|no-bump,claude/project-thread-f9skyd-restart,12,12,1.00,IN_MAIN,"Staging machine size: restart option for recovery checks (launch PL-04, no bump)"
+633,merged,hold|no-bump,claude/project-thread-bi5f6c-workload,44,51,0.86,IN_MAIN,"Load report: per-role confirmed outcomes and idle roles (QA audit LV11, stacked on #630, no bump)"
+634,closed,hold,claude/project-thread-trrae7,297,299,0.99,LANDED_VIA_OTHER_PR,"vNEXT: Gameplay audit GP-01/02/03: shops buy cheap goods by the lot, weight after paying, Greenhands leave outlaw parties"
+635,merged,hold|no-bump,claude/project-thread-aufi58,0,0,,NO_SIGNAL,"QA: mega public launch GO/NO-GO report 2026-12-17 (docs, no bump)"
+636,merged,hold,claude/project-thread-h1gyiy,414,436,0.95,IN_MAIN,"Load bots: gameplay roles, gameplay mix and database audit (no bump)"
+637,open,,qa/gameplay-audit-ii-2026-12-17,0,477,0.00,OPEN_UNMERGED,QA II: five 200-actor gameplay stress campaigns + material-weight theft defect
+638,closed,hold,claude/project-thread-c6565g,192,192,1.00,LANDED_VIA_OTHER_PR,"Stealing weighs the real item: material mass (gameplay audit II, GA2-01)"
+639,closed,hold,claude/ga2-tick-spikes,83,83,1.00,LANDED_VIA_OTHER_PR,"Cheaper creature deaths in big fights (gameplay audit II, tick spikes)"
+640,merged,hold|no-bump,claude/project-thread-v0316-train,789,794,0.99,IN_MAIN,"v0.316: Train: tailoring, player crafting pays over NPC shops, bank and deeds, shop weight (#590, #595, #596, #634)"
+641,merged,hold|no-bump,claude/project-thread-brcp9j,1033,1033,1.00,IN_MAIN,QA: 200-actor gameplay campaigns for audit II item 6 (+ GA2-W1 red probe)
+642,closed,hold,claude/ga2-law-records,40,40,1.00,LANDED_VIA_OTHER_PR,"Murders stay reportable in busy realms (gameplay audit II, GA2-W1)"
+643,closed,hold,claude/ga2-dock-empty-bodies,21,21,1.00,LANDED_VIA_OTHER_PR,Emptied bodies on deck no longer block dry-docking (owner 2026-12-17)
+644,merged,hold|no-bump,claude/project-thread-v0317-train,336,339,0.99,IN_MAIN,"v0.317: Train: #638, #639, #642, #643 (gameplay audit II)"
+645,closed,hold,claude/project-thread-w1f03f,327,327,1.00,LANDED_VIA_OTHER_PR,vNEXT: Veil refused on a standard bearer stays held; Greenhands don't help outlaws' pets (audit III)
+646,open,,qa/ai-navigation-audit-2026-12-17,0,397,0.00,OPEN_UNMERGED,"QA: creature AI, NPC navigation and 200-player PvE audit"
+647,closed,hold,claude/project-thread-apuyut,79,79,1.00,LANDED_VIA_OTHER_PR,"Server tick at 200 players: road search time cap, cheaper creature and view scans (hold, no bump)"
+648,merged,hold|no-bump,claude/project-thread-v0318-train,406,409,0.99,IN_MAIN,"v0.318: Train: Veil held on standard bearers, Greenhands don't help outlaws' pets, 200-player speed-up (#645, #647)"
+649,closed,hold,claude/project-thread-kgggr6,126,129,0.98,LANDED_VIA_OTHER_PR,"AI audit stage 1: creatures walk home round fences, a bind never moves their home (AI-01, AI-02; hold, no bump)"
+650,closed,hold,claude/project-thread-kgggr6-guards,171,171,1.00,LANDED_VIA_OTHER_PR,"AI audit stage 2: town guards route round obstacles to criminals and back to their posts (AI-03; hold, no bump)"
+651,closed,hold,claude/project-thread-kgggr6-town,219,219,1.00,LANDED_VIA_OTHER_PR,"AI audit stage 3: townsfolk share the path-search budget fairly, no 40 s waits (AI-04; hold, no bump)"
+652,closed,hold,claude/project-thread-kgggr6-qa4,0,0,,NO_SIGNAL,"Docs: AI navigation audit stage 4 (pets, escorts, adventurers) + 200-bot comparison"
+653,closed,hold,claude/project-thread-kgggr6-follow,424,425,1.00,LANDED_VIA_OTHER_PR,"Stage 5: pets, escorts and Hale walk round fences instead of jumping (AI audit)"
+654,merged,hold|no-bump,claude/project-thread-v0319-train,818,822,1.00,IN_MAIN,"v0.319: Train: navigation fixes (#650, #651, #653, #652)"
+655,merged,hold|no-bump,claude/project-thread-v96h7m,296,306,0.97,IN_MAIN,"Load bots keep playing for hours: restock loops (QA audit LV11, no bump)"
+656,merged,hold,claude/soak-hosted-ip-1797536820,37,37,1.00,IN_MAIN,Load verdict: hosted soaks set aside accounts_per_ip (one runner address)
+657,merged,hold,claude/project-thread-kgggr6-trips,77,77,1.00,IN_MAIN,Stage 6: camp trips and adventurers walk round fences (AI audit)
+658,merged,hold,claude/project-thread-icoysj,117,120,0.97,IN_MAIN,Server slowdown after hours: creatures killed mid-tick linger on the grid; soak shows per-system cost and world sizes
+659,merged,no-bump,claude/project-thread-f9skyd-play,23,23,1.00,IN_MAIN,"Play lock: trim the password, salt-named game file, real error messages (no bump, urgent)"
+660,merged,hold,claude/project-thread-y0idmu,0,0,,NO_SIGNAL,Replace website hero video with the v2 trailer (no bump)
+661,merged,hold,claude/website-cleanup-crafting,1,2,,NO_SIGNAL,"Website: drop internal ids, update crafting pages (no bump)"
+662,merged,hold,claude/website-taming-combat,5,5,1.00,IN_MAIN,Website: taming and combat pages current with main (no bump)
+663,merged,hold,claude/website-stale-sweep,1,1,,NO_SIGNAL,Wiki housing: current furniture and home stations (no bump)
+664,merged,hold,claude/website-ships-vendors,0,0,,NO_SIGNAL,Website: guide pages for player ships and hired vendors (no bump)
+666,open,hold,claude/project-thread-tukxzg,6,301,0.02,OPEN_UNMERGED,"Controls stage 1: one input resolver for keys, pad and hotbar; audit input bugs fixed"
+667,open,hold,claude/project-thread-mwc43j,0,90,0.00,OPEN_UNMERGED,"Sprite frames that fit falls, knockback, riding and lunges; Character window header fits on handhelds"
+668,open,hold,claude/project-thread-ch7ebn,6,676,0.01,OPEN_UNMERGED,Controls C8 + C9: classic targeting and precasting with Last Target
+669,open,hold,claude/project-thread-uir39i,6,657,0.01,OPEN_UNMERGED,Controls C5: 12-slot bottom action bar
+670,open,hold,claude/furniture-wood-art,9,196,0.05,OPEN_UNMERGED,"Furniture shows its wood: grain textures, distinct colours, own models"
+671,open,hold,claude/project-thread-3obdn6,10,622,0.02,OPEN_UNMERGED,"Controls C2+C3: rebind walking and running, Controls panel"
+672,open,hold|no-bump,claude/pet-training-site,2,393,0.01,OPEN_UNMERGED,Site: Pet training on the tamer page
+673,open,hold,claude/controls-train-c235,10,1361,0.01,OPEN_UNMERGED,"Controls train: C2+C3 movement and Controls panel, C5 action bar, C8+C9 targeting (replaces #668 #669 #671)"
+674,open,hold,claude/project-thread-24rzab,10,1757,0.01,OPEN_UNMERGED,Controls C6: every action bindable and placeable (catalogue + coverage matrix)
+675,open,hold,claude/controls-c7-equip,11,1635,0.01,OPEN_UNMERGED,Controls C7: switch weapons and gear by the exact item (vNEXT)
+676,merged,hold|no-bump,claude/project-thread-ok9nkv,606,610,0.99,IN_MAIN,Load bots: gameplay audit II scenarios as staging roles (--mix ga2)
+677,open,hold,claude/project-thread-kgggr6-navmetrics,0,11,0.00,OPEN_UNMERGED,Navigation figures in /api/metrics nav and the soak report (AI audit)
+678,open,hold,claude/food-poison-hidden,0,101,0.00,OPEN_UNMERGED,Online: hide untasted poison on food from the item list (vNEXT)
+679,merged,hold|no-bump,claude/steal-body-count,7,7,1.00,IN_MAIN,skills-smoke: stealing check counts the body by item identity (no-bump)
+680,open,hold,claude/project-thread-5rctrk,10,2121,0.00,OPEN_UNMERGED,Controls C4: Quick Bind (hover-to-bind keys)
+681,merged,hold,claude/website-rows-fix,1,1,,NO_SIGNAL,Site check: catch any Row(s) code form (no bump)
+682,open,hold,claude/paperdoll-drag,3,182,0.02,OPEN_UNMERGED,"vNEXT: every window moves (several paper dolls at once, game menu, GM window)"
+683,open,hold,claude/project-thread-poeq69,12,3035,0.00,OPEN_UNMERGED,"Controls C10: controller layers, two diamonds and 84 positions (vNEXT)"
+684,open,hold,claude/project-thread-qc3j5j,0,6,0.00,OPEN_UNMERGED,Winter snow: walking outdoors no longer a slideshow
+685,open,hold,claude/phase3-speed-yardstick,0,17,0.00,OPEN_UNMERGED,"Make the phase3 3-day sim speed check robust (yardstick, not wall ms)"
+686,open,hold,claude/project-thread-xilwuz,3,288,0.01,OPEN_UNMERGED,"vNEXT — Playtest fixes: running stamina, every paper doll is the world figure, bigger minimap, painted shop signs, drawbridge chains"
+687,open,hold,claude/project-thread-cafpk1,12,3561,0.00,OPEN_UNMERGED,Controls C11: saveable control profiles (TXT / JSON / clipboard)
+688,open,hold,claude/project-thread-xcr0io,13,3583,0.00,OPEN_UNMERGED,"Controls C14: the Pets window, with Guard and Stop orders"
+689,merged,hold|no-bump,claude/project-thread-t0hlsu,11,11,1.00,IN_MAIN,"Site and videos: ""Coming soon™"" replaces ""Coming December 2026"""
+690,open,,qa/player-experience-ii-2026-12-18,0,0,,NO_SIGNAL,QA: second player-experience pass (eight new findings)
+691,open,hold,claude/project-thread-6yfmpb,0,66,0.00,OPEN_UNMERGED,"Winter snow: keep streets readable, no snow under roofs (UX-04)"
+692,open,hold,claude/project-thread-0wqsyz,12,3245,0.00,OPEN_UNMERGED,vNEXT: walk and talk with windows open; Enter chat online; no walking behind the map (QA UX-05/06/10)
+693,open,hold,claude/project-thread-v0fr5p,3,310,0.01,OPEN_UNMERGED,Fix window layout on small screens (UX-07/08/09)
+694,open,hold,claude/project-thread-zz8xa3,1,199,0.01,OPEN_UNMERGED,"Server tick: interest management ~20% cheaper for 200 players (hold, no bump)"
+695,open,hold,claude/project-thread-0wqsyz-look,0,161,0.00,OPEN_UNMERGED,Hair stays under robes and cloaks; tabard drawn as a tabard (QA 2026-12-18)
+696,open,hold,claude/paperdoll-v2-renders,0,641,0.00,OPEN_UNMERGED,Paperdoll v2: Blender layer renderer (tools)
+697,open,hold,claude/project-thread-8plwpv,12,3857,0.00,OPEN_UNMERGED,Controls C12: mobile and touch controls
+698,open,hold,claude/project-thread-je065z,3,540,0.01,OPEN_UNMERGED,"Paper doll v2: classic doll pose, every armour piece and weapon (vNEXT)"
+699,open,hold,claude/upright-weapon-carry,226,248,0.91,OPEN_ALREADY_IN_MAIN,"Staves, crooks, spears and polearms carried upright"
+700,open,hold|no-bump,claude/project-thread-0vmf03,1,230,0.00,OPEN_UNMERGED,"Server tick: show the socket send time in metrics; per-character systems timed once a pass (hold, no bump)"
+701,open,hold,claude/project-thread-iouyab,16,5115,0.00,OPEN_UNMERGED,"Controls C13: final QA of the whole controls line (integrated build, report, cross-stage tests) (vNEXT)"
+702,open,hold|no-bump,claude/project-thread-wmfmr8,1,332,0.00,OPEN_UNMERGED,"Server tick: idle creatures ~half the cost at 200 players (one object shape, idle walk every other tick) (hold, no bump)"
+703,open,hold|no-bump,claude/project-thread-1d3658,16,5203,0.00,OPEN_UNMERGED,"Phone overlaps in the new controls: Pets window, Say with a controller, fold bar to one row"
+704,merged,hold|no-bump,claude/project-thread-0wqsyz-docs,0,0,,NO_SIGNAL,QA 2026-12-18: player experience audit and repair results (docs)
+705,open,hold|no-bump,claude/storey-stair-art,1,65,0.02,OPEN_UNMERGED,Blender stair and floor joist band for two-storey buildings (storey-v1 kit)
+706,open,hold|no-bump,claude/project-thread-c43r6v,2,386,0.01,OPEN_UNMERGED,"Server tick: interest management ~16-20% cheaper at 200 players (hold, no bump)"
+707,merged,hold|no-bump,claude/project-thread-tu3i5t,295,295,1.00,IN_MAIN,Busy ground regrows faster: gathering nodes keep up with a crowd
+708,open,,qa/player-experience-iii-2026-12-18,0,0,,NO_SIGNAL,"QA: third player gameplay pass — targeting, shop and onboarding"
+709,open,,qa/2026-12-18-ground-trade-audit,0,41,0.00,OPEN_UNMERGED,QA 2026-12-18: special ground piles can erase player items; 200-actor trade campaign
+710,merged,hold|no-bump,claude/project-thread-t0hlsu,2,2,,NO_SIGNAL,Marketing videos: no portrait gate in tall takes; deer shot on a wild herd
+711,open,hold|no-bump,claude/project-thread-if48oq,0,222,0.00,OPEN_UNMERGED,"Fleeing animals no longer freeze against shores, rivers or walls (replaces #606) (hold, no bump)"
+712,open,hold,claude/project-thread-4aqwcl,16,5504,0.00,OPEN_UNMERGED,"vNEXT: QA #690 fixes — Escape lets the spell go first, Next person, no overlapping bubbles, doll placement and title, unit weight, slot Undo, search reset"
+713,open,hold|no-bump,claude/hero3d-wide-cells,1,46,0.02,OPEN_UNMERGED,Death and Hit sprites get a wider cell (no more clipping)
+714,open,hold|no-bump,claude/action-icons,16,5405,0.00,OPEN_UNMERGED,Action bar: pictures for the 78 lettered actions
+715,open,hold|no-bump,claude/project-thread-3nmizm,0,14,0.00,OPEN_UNMERGED,Tests: set World.crng instead of the read-only rng alias
+716,open,hold|no-bump,claude/project-thread-15wfvl,,,,NO_SIGNAL,"Keep player drops out of ruins, cargo and special ground piles (QA-1812-01..03)"

@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.329",
+ "build": "0.332",
  "world": "e856847b",
  "posts": [
   {
@@ -1363,6 +1363,7 @@
   "blackstaff": 50,
   "blankmap": 4,
   "blankscroll": 3,
+  "bless_deed": 0,
   "blood_moss": 5,
   "bolt": 1,
   "bone": 3,
@@ -1583,6 +1584,16 @@
   "log_heartwood": 3,
   "log_oak": 3,
   "log_yew": 3,
+  "look_floor": 96,
+  "look_floor_fine": 138,
+  "look_garden": 67,
+  "look_garden_fine": 144,
+  "look_hearth": 246,
+  "look_lamps": 79,
+  "look_roof": 121,
+  "look_roof_fine": 231,
+  "look_wash": 51,
+  "look_wash_fine": 102,
   "lute": 40,
   "mace": 84,
   "manatonic": 22,

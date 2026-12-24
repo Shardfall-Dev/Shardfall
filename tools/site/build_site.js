@@ -129,13 +129,17 @@ const MAST_DISCORD = (() => {
   const rail = read(path.join(S, 'partials', 'rail.html')), href = (/class="discord-btn" href="([^"]+)"/.exec(rail) || [])[1], svg = (/<svg[\s\S]*?<\/svg>/.exec(rail) || [''])[0];
   return href ? `<p class="mast-discord"><a class="discord-btn" href="${href}" target="_blank" rel="noopener noreferrer">${svg}<span><strong>Join the Discord</strong><small>News, screenshots and playtests, first</small></span></a></p>` : '';
 })();
+// The beta video (owner, 2026-12-24): click to play with sound, never autoplay, so a phone's first load is only the poster.
+function reelHtml(pre) {
+  return `<figure class="reel"><div class="video" data-src="${pre}assets/media/reel/beta-reel.mp4" data-label="Video: You got into the beta"><img src="${pre}assets/media/reel/beta-reel-poster.webp" alt="You got into the beta: a painted disc marked BETA on an old computer keyboard" width="720" height="1280" fetchpriority="high"><button type="button" class="play-tr" hidden><span>Play the video</span></button><noscript><a href="${pre}assets/media/reel/beta-reel.mp4">Watch the video (MP4)</a></noscript></div><figcaption>Painted opening, staged in-game scenes, synthetic voice.</figcaption></figure>`;
+}
 function masthead(rel, pre, page) {
   const home = !!page.home;
   if (!home) return `<div class="masthead slim" role="region" aria-label="Anniabreen Online"><a href="${pre}index.html" class="mast-logo"><img src="${pre}assets/img/logo-horizontal.svg" alt="Anniabreen Online" width="300" height="121"></a></div>`;
-  return `<div class="masthead" role="region" aria-label="Anniabreen Online"><div class="mast-inner"><h1 class="mast-h1"><img class="mast-logo-big" src="${pre}assets/img/logo.svg" alt="Anniabreen Online" width="360" height="145"></h1>` +
+  return `<div class="masthead" role="region" aria-label="Anniabreen Online"><div class="mast-inner"><h1 class="mast-h1"><img class="mast-logo-big" src="${pre}assets/img/logo.svg" alt="Anniabreen Online" width="360" height="145"></h1>` + reelHtml(pre) + `<div class="mast-actions">` + betaButton() + MAST_DISCORD + `</div>` +
     `<p class="tagline">${esc(page.mast.tagline || 'A world worth living in. A world worth dying for.')}</p><p class="lede">${esc(page.mast.lede || '')}</p>` +
     `<p class="seal"><img src="${pre}assets/img/seal-1.webp" alt="" width="64" height="64"><span>${esc(page.mast.seal || release.message)}</span></p>` +
-    `<div class="mast-actions">` + betaButton() + MAST_DISCORD + `</div></div></div>`;
+    `</div></div>`;
 }
 function shot(id) { return SHOTS.find(s => s.id === id); }
 function featuredHtml(pre) {
@@ -181,12 +185,9 @@ function homeBody(page, pre) {
   const secs = homeSections(page.body), opts = { link: linker('index.html'), image: imgMap('index.html') };
   page.mast = {}; for (const l of (secs['Masthead'] || '').split('\n')) { const m = /^(tagline|lede|seal):\s*(.*)$/.exec(l); if (m) page.mast[m[1]] = m[2]; }
   let h = '';
-  const cap = /A walk through Abeerdoom[^\n]*/.exec(secs['Step into Abeerdoom'] || '');
-  // Real gameplay first: the trailer, then the pitch and pictures from the game, then the news.
-  h += `<section class="block trailer" aria-labelledby="t-h"><h2 id="t-h">Step into Abeerdoom</h2><div class="video" data-src="${pre}assets/media/launch/trailer.mp4" data-label="Trailer: a walk through Abeerdoom"><img src="${pre}assets/media/launch/poster.jpg" alt="Opening frame of the trailer, filmed in Abeerdoom" width="1100" height="619" fetchpriority="high"><button type="button" class="play-tr" hidden>Watch the trailer</button><noscript><a href="${pre}assets/media/launch/trailer.mp4">Watch the trailer (MP4)</a></noscript></div><p class="caption">${esc(cap ? cap[0].replace(/\*/g, '') : 'A walk through Abeerdoom.')} Filmed in the game.</p>` +
-    `<p class="ctas"><a class="btn" href="${pre}guide/index.html">Read the handbook</a> <a class="btn alt" href="${pre}screenshots/index.html">See the screenshots</a> <a class="btn alt" href="${pre}news/index.html">Follow the dispatches</a></p></section>`;
   if (secs['At a glance']) h += `<section class="block glance"><h2>At a glance</h2>${md.render(secs['At a glance'], opts).html}</section>`;
-  const strip = ['combat-war-mode', 'craft-smithing', 'royal-docks', 'dungeon-hollowdeep'].map(shot).filter(Boolean);
+  const strip = ['new-castle-gate', 'new-meteors', 'new-night-inn', 'new-sunken-bell'].map(shot).filter(Boolean);
+  h += `<p class="ctas"><a class="btn" href="${pre}guide/index.html">Read the handbook</a> <a class="btn alt" href="${pre}screenshots/index.html">See the screenshots</a> <a class="btn alt" href="${pre}news/index.html">Follow the dispatches</a></p>`;
   if (strip.length) h += `<section class="block"><h2>From the game</h2><div class="gallery home-strip">${strip.map(s => { const f = shotFiles(s); return `<figure class="shot"><a href="${pre}screenshots/index.html"><img src="${pre}assets/media/${esc(f.thumb)}"${f.srcset.length > 1 ? ` srcset="${f.srcset.map(x => pre + 'assets/media/' + esc(x)).join(', ')}" sizes="(max-width: 700px) 46vw, 220px"` : ''} alt="${esc(s.caption)}" width="${f.tw}" height="${Math.round(s.h * f.tw / s.w)}" loading="lazy" decoding="async"></a><figcaption>${esc(s.title)}${s.staged ? '<span class="staged">Staged scene</span>' : ''}</figcaption></figure>`; }).join('')}</div><p><a href="${pre}screenshots/index.html">All ${SHOTS.length} screenshots »</a></p></section>`;
   h += `<hr class="orn">`;
   if (secs['In Anniabreen']) h += `<section class="block"><h2>In Anniabreen</h2>${md.render(secs['In Anniabreen'], opts).html}</section><hr class="orn">`;
@@ -231,7 +232,7 @@ function notFoundBody(pre) {
   return `<h1>This road is not on any map</h1><figure class="chapter"><img src="${pre}assets/img/chapter-notfound.webp" alt="" width="720" height="540"></figure><p>The clerks have searched every ledger and found no page by that name. Choose a road from the contents, or start again from the <a href="${pre}index.html">gate</a>.</p>`;
 }
 // ---- the screenshot gallery (site/content/screenshots.json; every record is a capture of the real game) ---------------------
-const CHAPTERS = { world: 'Towns', civilization: 'Towns', wilderness: 'The wilds', combat: 'Combat', law: 'Law and death', professions: 'Trades and homes', devices: 'Devices', figures: 'Characters' };
+const CHAPTERS = { world: 'Towns', civilization: 'Towns', wilderness: 'The wilds', combat: 'Combat', law: 'Law and death', professions: 'Trades and homes', devices: 'Devices', figures: 'Characters', dungeons: 'Dungeons' };
 function shotFiles(s) {
   if (!(s.sizes && s.sizes.length)) return { thumb: s.file, full: s.file, tw: s.w, srcset: '' };
   const base = s.file.replace(/-\d+\.webp$/, ''), sz = s.sizes.slice().sort((x, y) => x - y), small = sz.filter(x => x <= 800);

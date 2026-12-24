@@ -125,12 +125,26 @@ function shipPut(e, s, at) { e.x = at[0]; e.y = at[1]; if (e._px !== undefined) 
 function shipLeave(s) {
   if (ONW) return shipOnSend('leave', s || shipOf(P));
   s = s || shipOf(P); if (!s || P.ship !== s.id) return; const p = shipNearPlank(s, P.x, P.y); if (p.d > SHX.BOARD_REACH) return log('Walk to a plank to go ashore.', '#ffb070');
-  const why = shipOpenPlank(s, p.i); if (why) return log(why, '#ffb070');
   const land = SHX.landNear(p.x, p.y, SHX.LAND_REACH, shipLand); if (!land) return log('There is no land near enough to step onto.', '#ffb070');
+  shipOpenPlank(s, p.i);   // nobody is shut in: a locked plank lets you off without her key and closes again behind you
   const pets = ents.filter(e => e.kind === 'pet' && !e.gone && e.ship === s.id && !SF_PETORDERS.holds(e.order));
   shipPut(P, null, land); P.task = null;
   pets.forEach((e, n) => { const q = SHX.landNear(land[0], land[1], 2.5, shipLand) || land; shipPut(e, null, n ? q : land); });
   log('You step ashore.', '#9fd0ff'); save();
+}
+/* Rune Recall on a ship's key (the server: World.shipRecall): the keys in your pack that a ship was sold with */
+const shipKeysHeld = () => P.pack.items.filter(it => it.id === SF_LOCKS.KEY && Object.values(SHX.KINDS).some(k => k.n.toLowerCase() === it.lbl));
+function shipRecall(it) {   // offline: true when it took you aboard
+  const s = SHIPV.list.find(o => SF_LOCKS.fits(it, o)); if (!s) { log('That key fits no ship at sea.', '#ffb070'); return false; }
+  if (P.ship === s.id) { log('You are already aboard.', '#ffb070'); return false; }
+  if (P.mount) { log(SF.SK.RIDE_LINES.board, '#ffb070'); return false; }
+  const why = travelCheck(null); if (why) { log(why, '#ffb070'); return false; }
+  const at = SHX.boardSpot(s, s.x, s.y); if (!at) { log('There is no room on deck.', '#ffb070'); return false; }
+  const followers = typeof stairFollowers === 'function' ? stairFollowers() : [], taken = [at];
+  FX.push({ k: 'ring', x: P.x, y: P.y, c: '#ffe08a', t0: GT, dur: .8 }); shipPut(P, s, at);
+  for (const pet of followers) { const q = SHX.boardSpot(s, at[0], at[1], taken); if (!q) break; shipPut(pet, s, q); taken.push(q); }
+  FX.push({ k: 'ring', x: P.x, y: P.y, c: '#ffe08a', t0: GT, dur: .8 }); P.task = null; P.armed = false; P.sel = null; s.used = GT;
+  log(`The key pulls you aboard ${s.name}.`, '#ffe08a'); save(); return true;
 }
 function shipLockToggle(s) {
   if (ONW) return shipOnSend('lock', s);
@@ -267,11 +281,11 @@ function shipSink(s) {
    covers the HUD and takes no keys, so WASD and the stick keep working ---- */
 function shipBar(s) {
   if (typeof document === 'undefined') return; let el = document.getElementById('shipbar');
-  const aboard = s && P.ship === s.id, cap = s && shipKey(s), key = !s ? '' : [s.id, aboard ? 1 : 0, cap ? 1 : 0, s.anchor ? 1 : 0, s.locked ? 1 : 0, P.ghost ? 1 : 0, shipCond(s)].join(':');
-  if (key === SHIPV.bar) return; SHIPV.bar = key;
+  const aboard = s && P.ship === s.id, cap = s && shipKey(s), key = !s ? 'none' : [s.id, aboard ? 1 : 0, cap ? 1 : 0, s.anchor ? 1 : 0, s.locked ? 1 : 0, P.ghost ? 1 : 0, shipCond(s)].join(':');
+  if (key === SHIPV.bar) return; SHIPV.bar = key;   // '' asks for a redraw; 'none' is a bar put away (once they were the same, a ship out of sight left her bar up)
   if (!s) { if (el) el.hidden = true; return; }
   if (!el) { el = document.createElement('div'); el.id = 'shipbar'; el.className = 'panel'; el.setAttribute('role', 'toolbar'); el.setAttribute('aria-label', 'Ship');
-    el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);z-index:12;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:5px 7px;max-width:min(470px,calc(100vw - 420px));min-width:220px';
+    el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);z-index:9;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:5px 7px;max-width:min(470px,calc(100vw - 420px));min-width:220px';
     document.body.appendChild(el); }
   const b = (c, l, t) => `<button class="round" data-a="ship" data-c="${c}" title="${t || l}" aria-label="${t || l}" style="width:auto;min-width:40px;height:40px;padding:2px 9px;font-size:12px">${l}</button>`;
   let h = `<span class="note" style="width:100%;text-align:center;font-size:11.5px;color:#e6cf98">${esc(s.name)} · ${esc(shipCond(s))}</span>`;
@@ -288,18 +302,19 @@ function shipBar(s) {
 const SHIP_IMG = {};
 function shipImg(kind, f, layer) {
   const e = typeof SHIP_ART !== 'undefined' && SHIP_ART[kind] && SHIP_ART[kind][((f % 4) + 4) % 4], v = e && e[layer]; if (!v) return null;
-  const key = kind + f + layer; let im = SHIP_IMG[key]; if (!im) { im = SHIP_IMG[key] = new Image(); im.src = v[0]; }
+  const key = kind + f + layer; let im = SHIP_IMG[key]; if (!im) { im = SHIP_IMG[key] = SF_ART.img(v[0]); }
   return im.complete && im.naturalWidth ? { im, dx: v[1], dy: v[2], w: v[3], h: v[4] } : null;
 }
 /* a moored ship as scenery (the royal packet at the Abeerdoom pier, the Vespar and Moonglen boats; src/anniabreen.js `boat`): the same Ludo
    hull and rig as a player's ship, drawn at (X, Y). f 1 lies along world x, f 2 along world y. False until both images have loaded. */
 function shipDrawMoored(g, kind, f, X, Y) {
   const h = shipImg(kind, f, 'hull'), r = h && shipImg(kind, f, 'rig'); if (!r) return false;
-  g.drawImage(h.im, X + h.dx, Y + h.dy, h.w, h.h); g.drawImage(r.im, X + r.dx, Y + r.dy, r.w, r.h); return true;
+  const art = SHIP_ART[kind][((f % 4) + 4) % 4];
+  hbrShadow(g, art, X, Y); g.drawImage(h.im, X + h.dx, Y + h.dy, h.w, h.h); hbrFoam(g, art, X, Y, 0); g.drawImage(r.im, X + r.dx, Y + r.dy, r.w, r.h); hbrPennant(g, art, X, Y, '#a8322a'); return true;
 }
 /* start decoding every ship image as the game loads (about 1 MB of PNG), so a ship bought or met later is drawn whole on its first frame: a
    capture that steps the clock by hand, or a slow phone, no longer catches the plank stand-in while the art is still decoding. */
-if (typeof SHIP_ART !== 'undefined' && typeof Image !== 'undefined') for (const k in SHIP_ART) for (const f in SHIP_ART[k]) for (const l of ['hull', 'rig']) shipImg(k, +f, l);
+if (typeof SHIP_ART !== 'undefined' && typeof Image !== 'undefined') SF_ART.whenQuiet(() => { for (const k in SHIP_ART) for (const f in SHIP_ART[k]) for (const l of ['hull', 'rig']) shipImg(k, +f, l); });
 function shipsDraw(g, vis, camX, camY, vw, vh) {
   if (!SHIPV.list.length) return;
   for (const s of SHIPV.list) {
@@ -308,8 +323,11 @@ function shipsDraw(g, vis, camX, camY, vw, vh) {
     const poly = (pts, fill, dy) => { g.fillStyle = fill; g.beginPath(); pts.forEach(([a, b], i) => { const [x, y] = pt(a, b); i ? g.lineTo(x, y + (dy || 0)) : g.moveTo(x, y + (dy || 0)); }); g.closePath(); g.fill(); };
     const hullImg = shipImg(s.kind, s.f, 'hull'), rigImg = hullImg && shipImg(s.kind, s.f, 'rig'), P2 = SHX.parts(k);
     if (!(hullImg && rigImg) && typeof SHIP_ART !== 'undefined' && SHIP_ART[s.kind]) continue;   // art present but still decoding: draw nothing for a frame rather than the plank stand-in
+    const art = hullImg && SHIP_ART[s.kind][((s.f % 4) + 4) % 4], way = art ? hbrWake(g, s, art) : 0;
     if (hullImg) {
+      hbrShadow(g, art, X, Y);
       g.drawImage(hullImg.im, X + hullImg.dx, Y + hullImg.dy, hullImg.w, hullImg.h);
+      hbrFoam(g, art, X, Y, way); hbrBowCurls(g, s, art, X, Y, way);
       poly([[P2.hold[0], P2.hold[1]], [P2.hold[2], P2.hold[1]], [P2.hold[2], P2.hold[3]], [P2.hold[0], P2.hold[3]]], 'rgba(40,24,10,.55)'); // the hatch, so the deck shows where the hold opens
     } else {
       const hull = [[-h, -bb], [h - 1.4, -bb], [h + .55, 0], [h - 1.4, bb], [-h, bb]];
@@ -321,7 +339,7 @@ function shipsDraw(g, vis, camX, camY, vw, vh) {
     }
     P2.planks.forEach(([a, b], i) => { const sg = Math.sign(b); if (s.planks[i]) poly([[a - .45, b], [a + .45, b], [a + .45, b + sg * 1.15], [a - .45, b + sg * 1.15]], '#7c5630', -1);
       else if (!hullImg) poly([[a - .45, b - sg * .08], [a + .45, b - sg * .08], [a + .45, b + sg * .12], [a - .45, b + sg * .12]], s.locked ? '#2a1a0c' : '#6e4a26', 0); });
-    if (rigImg) vis.push({ d: s.x + s.y + .05, p: { draw: () => { const aboard = P && P.ship === s.id; if (aboard) g.globalAlpha = .55; g.drawImage(rigImg.im, X + rigImg.dx, Y + rigImg.dy, rigImg.w, rigImg.h); g.globalAlpha = 1; } } });   // sail see-through while you stand under it
+    if (rigImg) vis.push({ d: s.x + s.y + .05, p: { draw: () => { const aboard = P && P.ship === s.id; if (aboard) g.globalAlpha = .55; g.drawImage(rigImg.im, X + rigImg.dx, Y + rigImg.dy, rigImg.w, rigImg.h); hbrSternLamp(g, art, X, Y); hbrPennant(g, art, X, Y, '#a8322a'); g.globalAlpha = 1; } } });   // sail see-through while you stand under it
     else vis.push({ d: s.x + s.y + .05, p: { draw: () => shipMast(g, s, k, pt) } });
     const ta = SHX.tillerAt(s); vis.push({ d: ta[0] + ta[1], p: { draw: () => shipTiller(g, s, ta) } });
   }

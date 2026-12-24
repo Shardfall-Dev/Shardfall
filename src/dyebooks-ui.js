@@ -29,13 +29,27 @@ function bookPanel() {
   if (!signed) s += btn('bsave', 'Save page', { u }, 'ac') + btn('bsign', 'Sign book…', { u });
   return ['Book', s + '</div>' + (signed ? '' : '<p class="note">Signing puts your name on the book and locks it for good. An empty last page is taken out when saved.</p>')];
 }
-function dyebooksItemActions(it) { return it.id === 'dye_tub' ? btn('dtub', 'Open', { u: it.uid }) : it.id === 'book' ? btn('bopen', SF.BOOK.signed(it) ? 'Read' : 'Open', { u: it.uid }) : ''; }
+/* the clothing bless deed (SF.BLESS): choose the piece; the deed is gone for good, so the choice is pressed twice */
+let BLS = { u: null, t: null };
+function blessPieces() { return [...P.pack.items.map(it => ({ it, worn: false })), ...Object.values(P.equip || {}).filter(Boolean).map(it => ({ it, worn: true }))].filter(x => !SF.BLESS.refusal(x.it)); }
+function blessPanel() {
+  const deed = P.pack.items.find(i => i.uid === BLS.u && i.id === SF.BLESS.DEED); if (!deed) return null; const L = blessPieces();
+  return ['Clothing bless deed', '<p class="note">Choose one piece of clothing. It stays with you when you die, no thief can take it, and it keeps the blessing when you trade it. The deed is used up.</p>'
+    + (L.length ? L.map(({ it, worn }) => `<div class="row"><span class="nm">${esc(SF.itemName(it))}${worn ? ' <span class="note">(worn)</span>' : ''}</span>${btn('blessdo', BLS.t === it.uid ? 'Use the deed on this' : 'Bless', { u: deed.uid, t: it.uid }, 'ac')}</div>`).join('') : '<p class="note">You carry no clothing it can bless.</p>')
+    + '<p class="note">Armour, weapons, jewellery and clothes that hold a spell cannot be blessed.</p>'];
+}
+/* true once the same piece is pressed a second time */
+function blessSure(d) { if (BLS.t === +d.t) { BLS.t = null; return true; } BLS.t = +d.t; renderPanel(); return false; }
+function dyebooksItemActions(it) { return it.id === SF.BLESS.DEED ? btn('blessopen', 'Bless clothing…', { u: it.uid }) : it.id === 'dye_tub' ? btn('dtub', 'Open', { u: it.uid }) : it.id === 'book' ? btn('bopen', SF.BOOK.signed(it) ? 'Read' : 'Open', { u: it.uid }) : ''; }
 function bookStash() { const el = document.getElementById('bookpage'); if (el) BK.drafts[BK.page] = el.value; }
 function dyeBooksUi() {
   if (SHOPS.tailor && !SHOPS.tailor.includes('dye_tub')) SHOPS.tailor.push('dye_tub', ...SF.DYE.HUES.map(h => SF.DYE.POT + h[0]), 'book');
   for (const k of ['mage', 'apothecary']) if (SHOPS[k] && !SHOPS[k].includes('book')) SHOPS[k].push('book');
-  Object.assign(PANELS, { dyetub: dyePanel, book: bookPanel });
+  Object.assign(PANELS, { dyetub: dyePanel, book: bookPanel, bless: blessPanel });
   Object.assign(ACT, {
+    blessopen: d => { BLS = { u: +d.u, t: null }; openPanel('bless'); },
+    blessdo: d => { if (!blessSure(d)) return; const it = blessPieces().map(x => x.it).find(i => i.uid === +d.t), nm = it && SF.itemName(it), r = SF.BLESS.apply(P.pack, P.pack.items.find(i => i.uid === +d.u), it);
+      log(r.ok ? `The deed crumbles. Blessed: ${nm}.` : r.reason, r.ok ? '#c79bff' : '#ffb070'); if (r.ok) { snd('ui.page'); save(); closePanel(); } else renderPanel(); },
     dtub: d => { DY_TUB = +d.u; openPanel('dyetub'); },
     dpour: d => { const r = SF.DYE.pour(P.pack, P.pack.items.find(i => i.uid === +d.u), P.pack.items.find(i => i.uid === +d.p)); log(r.ok ? `You pour ${r.hue.n.toLowerCase()} into the tub (${r.uses} uses).` : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) { snd('ui.page'); save(); } renderPanel(); },
     ddye: d => { const it = dyePieces().map(x => x.it).find(i => i.uid === +d.t), r = SF.DYE.apply(P.pack, P.pack.items.find(i => i.uid === +d.u), it); log(r.ok ? `The ${SF.ITEMS[it.id].n.toLowerCase()} takes the ${r.hue.n.toLowerCase()} dye (${r.left} use${r.left === 1 ? '' : 's'} left).` : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) { snd('ui.page'); save(); } renderPanel(); },

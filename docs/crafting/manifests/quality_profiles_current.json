@@ -52,6 +52,10 @@
     "recipes": 9,
     "quality": 9
    },
+   "deed": {
+    "recipes": 10,
+    "quality": 10
+   },
    "fitting": {
     "recipes": 8,
     "quality": 8

@@ -40,6 +40,7 @@ with sync_playwright() as p:
     slots = J(pg, "() => [...document.querySelectorAll('#eqwin .eqs')].map(b => b.dataset.s)")
     check(len(slots) == 18 and set(slots) == set(J(pg, '__SF.EQ.SLOT_IDS')), 'eighteen functional slots on the doll', slots)
     check('armor' in pg.inner_text('#eqwin .cstats').lower(), 'the main view shows the armor rating')
+    check(all(k in pg.inner_text('#eqwin .cattr') for k in ('STR', 'DEX', 'INT')), 'the main view shows STR, DEX and INT')
     pg.click('#eqwin [data-a=chardetails]'); pg.wait_for_timeout(100)   # v0.64: the rest of the numbers are under Details
     check('Armor rating' in pg.inner_text('#eqwin') and 'Encumbrance' in pg.inner_text('#eqwin') and 'Meditation' in pg.inner_text('#eqwin'), 'statistics panel shows AR, encumbrance and meditation')
     empty_svg = J(pg, "() => !!document.querySelector('#eqwin .eqs[data-s=head] svg')")

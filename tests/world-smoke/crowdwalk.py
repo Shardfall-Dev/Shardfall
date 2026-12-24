@@ -43,6 +43,9 @@ HELP = r"""() => { const S = __SF; window.__T = {
 with sync_playwright() as p:
   b = p.chromium.launch(executable_path=chrome, args=['--no-sandbox'])
   pg = b.new_page(viewport={'width': 844, 'height': 390}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+  # the game's own loop is held: every step below is the test's, .05 s each. With it running, how far the clock had got when a crowd set off
+  # decided which creature thought first, and the files met a little differently in every run.
+  pg.add_init_script("window.requestAnimationFrame = () => 0;")
   pg.goto('file://' + f + '?tiers=off&adv=off&crim=off'); pg.wait_for_timeout(400); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_timeout(400)
   pg.evaluate("o => __CC.quick(o)", {'name': 'Tess'}); pg.wait_for_timeout(500)
   pg.evaluate("() => { __SF.P.greenhand = SF_GREENHAND.veteran(); }")

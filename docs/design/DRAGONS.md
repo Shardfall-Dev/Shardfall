@@ -35,7 +35,8 @@ One table and one set of rules serve both games: `shared/dragons.js` (`SF_DRAGON
   nobody. It comes down when someone living and visible is 16 m away, further than any bow or spell reaches, and takes two seconds.
 - **Breath:** a cone 8 m long, fixed when the dragon starts and shown for one second. Whoever steps out is spared. Never in the first
   three seconds of a fight, then at most every ten seconds. It weakens as the dragon loses health. People take half the roll, as from
-  every creature's spell, and half again when Resisting Spells (circle 6) holds.
+  every creature's spell, and half again when Resisting Spells (circle 6) holds. It is drawn with the painted breath (`VFX.breath`,
+  approved by the owner 2026-12-23 with the other effects), over the cone kept faint on the ground.
 
 ## 3. Tame dragons
 
@@ -69,8 +70,7 @@ exceptional valorite axe and bandage themselves; four times in five a person ste
 ## 6. What is left
 
 1. From 28 December: concept pictures and one model from Ludo, at most 15 credits, then a trial picture for the owner's yes.
-2. All movements rendered in Blender on the owner's PC, with a recoloured, smaller drake; the breath in the new spell effects once the
-   owner has approved those.
+2. All movements rendered in Blender on the owner's PC, with a recoloured, smaller drake.
 3. A fight on a phone-size screen with the real art, then the switch goes on.
 
 Tests: `tests/server/unit/dragons.test.ts`, `tests/world-smoke/dragons.py`.

@@ -29,13 +29,17 @@ with sync_playwright() as p:
         ev("([ks, kind]) => { for (const [k, c] of ks) document.body.dispatchEvent(new KeyboardEvent(kind, { key: k, code: c, bubbles: true, cancelable: true })); }", [[[k, CODES[k]] for k in keys], kind])
     def hold(keys, ms):
         keys_ev(keys, 'keydown')
-        pg.wait_for_timeout(ms)
+        # ms of the game's own clock: a slow machine draws fewer frames in the same wall time, and the walk comes out short
+        t0 = ev("() => __SF.GT"); pg.wait_for_function("([t0, s]) => __SF.GT - t0 >= s", arg=[t0, ms / 1000], timeout=20000)
         keys_ev(keys, 'keyup')
         pg.wait_for_timeout(80)
     # on the open street in front of the West Bank (clear for a couple of steps each way)
+    # the first tile walked, read in the page itself: a slow machine draws fewer frames in a fixed wait, and a long one walks into the bank's doorway
+    WALKED = """([x, y]) => new Promise(done => { const P = __SF.P, end = performance.now() + 20000;
+        const look = () => { if (Math.hypot(P.x - x, P.y - y) > 1 || performance.now() > end) done([P.x - x, P.y - y]); else requestAnimationFrame(look); }; look(); })"""
     want = {'w': (-1, -1), 'd': (1, -1), 'w+d': (0, -1), 's+a': (0, 1), 'w+a': (-1, 0), 's+d': (1, 0)}
     for ks, (ux, uy) in want.items():
-        put(400.5, 1035.5); a = pos(); hold(ks.split('+'), 350); c = pos(); dx, dy = c[0] - a[0], c[1] - a[1]; m = math.hypot(dx, dy) or 1
+        put(400.5, 1035.5); keys_ev(ks.split('+'), 'keydown'); dx, dy = ev(WALKED, [400.5, 1035.5]); keys_ev(ks.split('+'), 'keyup'); pg.wait_for_timeout(80); m = math.hypot(dx, dy) or 1
         cos = (dx * ux + dy * uy) / (m * math.hypot(ux, uy))
         check(cos > .995 and m > 1, f'{ks.upper()} walks along the grid ({ux:+d}, {uy:+d})', [round(dx, 2), round(dy, 2)])
     # the pace is the same on a key pair as on one key (SF.MOVE_SCALE, normalised direction)
@@ -50,7 +54,7 @@ with sync_playwright() as p:
     # online (a stand-in session, no server): the move inputs sent to the server carry the same grid direction
     ev("""() => { const S = __SF; window.__sent = []; const ws = { readyState: 1, send: m => window.__sent.push(JSON.parse(m)) };
       window.__W = { L: { ws, status: 'connected' }, combat: true, items: true, magic: true, pets: true, gather: true, craft: true, remotes: new Map(), ctx: {}, ps: {}, pending: [], batch: [], uidOf: new Map(), pstat: new Map() }; S.owStdOnw(window.__W); }""")
-    hold(['w', 'd'], 300)   # the stand-in has no movement context: the step after queueing fails, so read the queued inputs (what is sent to the server)
+    keys_ev(['w', 'd'], 'keydown'); pg.wait_for_function("() => window.__W.pending.concat(window.__sent.filter(m => m.type === 'move').flatMap(m => m.p.inputs)).some(i => i.w > 0)", timeout=20000); keys_ev(['w', 'd'], 'keyup'); pg.wait_for_timeout(80)   # the stand-in has no movement context: the step after queueing fails, so read the queued inputs (what is sent to the server)
     mv = ev("() => window.__W.pending.concat(window.__sent.filter(m => m.type === 'move').flatMap(m => m.p.inputs)).filter(i => i.w > 0).map(i => [i.x, i.y])")
     check(len(mv) > 0 and all(abs(x) < .01 and y < -.99 for x, y in mv), 'online: W+D sends the server straight-north move inputs', mv[:4])
     ev("() => { __SF.owStdOnw(null); __SF.KEYS.u = __SF.KEYS.r = 0; }")

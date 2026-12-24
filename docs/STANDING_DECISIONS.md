@@ -362,6 +362,13 @@ different drops. So rares carry no stat or power, are never made or sold by a ke
 ultra rare) from per-family, per-region, per-NPC and per-dungeon-depth tables. Plan and the calls taken while the owner was away:
 `docs/design/RARE_DROPS_PLAN.md`.
 
+## The clothing bless deed (owner, 2026-12-23)
+
+Owner's words: "Add tradable clothing bless deed to very rare drops." One deed, one piece of clothing, which then stays with its owner at
+death. It is the one rare that does something, and it stays inside the rule above: clothing only, never armour, weapons, jewellery or clothes
+that hold a spell. The details (it stays blessed when traded, thieves cannot take it, the deed itself can be looted) are calls the owner may
+change: `docs/design/BLESS_DEED.md`.
+
 ## Corpses lie down with blood (owner, 2026-12-19)
 
 Asmax: "Corpses should be bloody sprite on the ground, with blood" and "EVERY SINGLE DEAD STUFF MUST BE LYING DOWN". Every corpse is the body itself on the ground: a person (player, NPC, adventurer, human enemy) is the last frame of their own Death clip on the hero3d sheets in the look and gear they died in, a creature is the last frame of its own Death sheet, and every body lies in a pool of blood (six Blender pools, `src/blood-art.js`, `tools/art-pipeline/blender/blood_decals.py` and `pack_blood.py`). The Reduced gore option draws the same pools as dark water. Never a standing sprite or a drawn-in-code figure for a corpse. Loot, the 90 s rights and decay are unchanged. `src/corpses.js`, `tests/corpse-smoke/run.py`. Open follow-up: online person bodies carry no look in the ground row, so they lie in a plain outfit until the server sends one.
@@ -383,8 +390,8 @@ strikes and the pack shares the damage of its hardest hitter (`petShare`, server
 ## Random camps are on (owner, 2026-12-23)
 
 Asked whether to turn on the random camps, robbed carts and random loot, Asmax answered **"Yes do camps."** The online server founds
-random camps by default (`WILD_CAMPS`, `docs/design/RANDOM_CAMPS.md`); `WILD_CAMPS=off` takes them down. The answer names the camps
-only: the cart scene (`ROAD_AFTERMATH`), hurt travellers (`ROAD_RESCUE`), NPC custody (`NPC_CUSTODY`) and random loot stay off.
+random camps by default (`WILD_CAMPS`, `docs/design/RANDOM_CAMPS.md`); `WILD_CAMPS=off` takes them down. That answer named the camps
+only; the carts and the rare finds got their own yes the same day (below).
 
 ## Outlaws never sell what they stole (owner, 2026-12-23)
 
@@ -397,6 +404,41 @@ carries it until it dies, and then it lies on its body (`docs/server/NPC_CUSTODY
 plan for missing features still waits for the owner's word. On their look he said "Wait for ludo": the model comes from Ludo from 28
 December, at most 15 credits, and Blender on his PC does the movements. Wild dragons stay switched off (`DRAGONS`) until the real art is
 in. Rules, numbers and what is left: `docs/design/DRAGONS.md`.
+
+## Moving water, new music and furniture from free sources (owner, 2026-12-23)
+
+After the samples of the moving water and two pieces of music written with a free tool, the owner wrote: "everything is amaazing accept
+and work like this!! and redo". The water replaces the painted shore foam (`src/water.js`, `docs/art/WATER_V1.md`); the soundtrack is
+redone in the style of the two pieces, all original; furniture may use the free (CC0) Fantasy Props MegaKit, rendered in our own camera and light.
+
+Later the same day, after a picture of one furnished room: "Furniture amazing. Keep smashing new graphics." The homes and inns are
+furnished with it (`src/homefurnish.js`, `docs/art/HOME_KIT_V1.md`), and so are shops, workshops, temples and the castle.
+The same words carried on into the dungeons: each of the six has its own furniture and debris (docs/art/DUNGEON_FURNISHING_V1.md), pictures only,
+nothing that could hide a creature, chest or lever, and nothing that looks usable but is not.
+
+## New ground and building textures (owner, 2026-12-23)
+
+Shown today's look beside four sources (Poly Haven, ambientCG, Material Maker, tgen), the owner picked the mix: Poly Haven grass, dirt,
+cobbles and slate roofs, ambientCG granite walls, our own Material Maker stone floor (`docs/art/ENVKIT_TEXTURES_V2.md`).
+
+## Dungeon stone (owner, 2026-12-23: "Keep smashing new graphics")
+
+Each dungeon keeps its own floor, wall and stair art (kit `dungeon-v1`, `docs/art/DUNGEON_TEXTURES_V1.md`), made from the same free sources as
+the town textures. Floors stay dark and low in contrast so creatures, levers, chests and loot stand out. No Ludo credits.
+
+## Robbed carts and rare finds are on (owner, 2026-12-23)
+
+Asked "Turn on robbed carts on the roads and random rare finds? I'd say yes to both", Asmax answered **"All yes."** So by default:
+
+- a robbery on the cart road leaves its wreck and tracks (`ROAD_AFTERMATH`, `docs/server/ROAD_AFTERMATH.md`); `ROAD_AFTERMATH=off` stops it;
+- rare finds drop by the tiered roll (`SF.RARES.DROPS.ON`, `docs/design/RARE_DROPS_PLAN.md` §11), online and offline.
+
+The question did not name hurt travellers (`ROAD_RESCUE`), travellers' warnings (`ROAD_WITNESS`), outlaws keeping what they take
+(`NPC_CUSTODY`) or the busy respawn (`BUSY_RESPAWN`): they stay off until Asmax says.
+
+## Attack spells against creatures (2026-12-23, the coordinator's choice for the owner to change)
+
+A player's attack spell does double damage to a wild creature (`MG.VS_CREATURE`, src/magery.js), after resist and focus. Players, townsfolk, guards, pets and summons take it as before; Earthshaker is never doubled.
 
 ## A dispatch is dated the day it goes live (owner, 2026-12-23)
 
@@ -420,6 +462,28 @@ e-mail address on them.
 "And create account with code", "Like I send one same code to everyone." The closed beta on the test realm takes new accounts only with one
 code, the same for everyone; 16 or older; characters are wiped before launch. The code is a server secret and never goes into the
 repository, an issue or a pull request. `docs/server/BETA_CODE.md`.
+
+## Drag to the toolbars (owner, 2026-12-23)
+
+"Need drag and drop items and skills squares too to toolbars as extra option". Skills have a square in the Skills window; squares, rows,
+spells, pet orders and items drag onto any slot of any bar, with mouse or finger (`src/touchui.js`). It is an extra way: tapping, long
+press and Add to bar stay. A drag only writes the shortcut; nothing is used or moved.
+
+## Phone play (owner, 2026-12-23)
+
+"Menu for talking etc is way too big for mobile. No need for that. Should be one bar name talk that's it." On phones the
+target window is one slim bar, and nothing covers what somebody is saying. Walking by touch works while a window is open.
+The paper doll has no "New art" button (the painted doll is the only look) and no weather is drawn inside buildings.
+The skill gain sound plays only when a skill passes a full ten (10, 20 … 100); ordinary gains stay silent (owner, 2026-12-24).
+A second finger must work on every button while the first walks (owner, 2026-12-24).
+STR, DEX and INT are shown in the Gear window itself, not only under Details (owner, 2026-12-24).
+
+## Website video and pictures (owner, 2026-12-24)
+
+"Update webdite with our viral video on top. Then screenshots are outdated use the new ones and delete old ones. They could go to
+archive for now." The beta reel ("You got into the beta") sits at the top of the home page (click to play, never autoplay). The site
+shows only pictures taken in the current look; the older ones are kept in `docs/archive/website-media-2026-12-24/`.
+- House looks take crafters' deeds (owner, 2026-12-24: "To change color you need deed made by crafter", "Make it good not too hard but not too easy. Crafters need work"; `docs/design/HOUSE_LOOKS.md`): every new look on a house uses up a deed made by a player's Carpentry, Tailoring, Tinkering or Blacksmithing (`src/lookdeeds.js`). No keeper ever sells or buys one, and there is no gold fee. Plain looks are for a practised crafter, the finest for a master.
 
 ## "Play now (test)" on the website (owner, 2026-12-23)
 

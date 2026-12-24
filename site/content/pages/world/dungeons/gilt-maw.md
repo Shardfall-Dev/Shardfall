@@ -7,7 +7,7 @@ rows: [E2, B3]
 sources: [docs/lore/LORE_BIBLE.md, docs/design/DUNGEONS.md]
 checked: v0.309
 wiki: [dungeons, gilt-maw]
-og_image: shots/gilt-maw
+og_image: shots/new-gilt-maw
 standfirst: Tier 4. A collapsed treasury swallowed by a serpent nest, in the cliffs above Vespar. Gold everywhere, nearly all of it trapped or guarded.
 ---
 
@@ -15,8 +15,8 @@ standfirst: Tier 4. A collapsed treasury swallowed by a serpent nest, in the cli
 
 *A factor of Vespar, who says the Maw is the only honest bank in the realm, because it takes everything it is owed.*
 
-:::figure A hall of the Gilt Maw, captured for the launch page, 2026-12-11. The scene was staged in a test build of the single-player game.
-![A hall of the Gilt Maw, with gold heaped among the pillars](media/launch/dg_giltmaw.jpg)
+:::figure The hoard of the Gilt Maw. The scene was staged in a test build of the single-player game, v0.330.
+![The Gilded Wyrm coiled in the old-gold dark of the Gilt Maw](media/shots/new-gilt-maw-800.webp)
 :::
 
 ## What it is

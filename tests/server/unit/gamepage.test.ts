@@ -1,4 +1,4 @@
-/* The game page as the server sends it (server/src/app.ts gamePage): one file of about 48 MB. Closed beta review, 2026-12-23:
+/* The game page as the server sends it (server/src/gamepage.ts, used by webgame.ts when there is no pack): one file of about 48 MB. Closed beta review, 2026-12-23:
    with "no-cache" and nothing to compare, every visit and every reload downloaded all of it again. It now has an ETag, so an
    unchanged page is a 304, and a gzipped copy made once in the background. */
 import test from 'node:test';
@@ -7,7 +7,7 @@ import fs = require('node:fs');
 import os = require('node:os');
 import path = require('node:path');
 import zlib = require('node:zlib');
-import { gamePage } from '../../../server/src/app';
+import { gamePage } from '../../../server/src/gamepage';
 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 

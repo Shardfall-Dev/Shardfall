@@ -140,7 +140,7 @@ td .badge{margin:1px 0}
 .noto-name{font:700 22px/1.2 var(--display)}
 .noto-blue .noto-name{color:var(--noto-blue)}.noto-grey .noto-name{color:var(--noto-grey)}.noto-red .noto-name{color:var(--noto-red)}.noto-green .noto-name{color:var(--noto-green)}
 .video{position:relative;max-width:100%;border:1px solid #8c7440;padding:4px;background:#00000014}
-.video img,.video video{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;background:#120e0b}
+.video img,.video video{display:block;width:100%;height:auto;aspect-ratio:9/16;object-fit:cover;background:#120e0b}
 .video .vid-msg{margin:.6em 0 .2em;font-size:16px}
 .side-close{display:none}
 .gal-filter{display:flex;flex-wrap:wrap;gap:6px;margin:.8em 0 1.2em}
@@ -229,6 +229,20 @@ dialog.lightbox button{float:right;font:600 15px/1 var(--display);padding:9px 14
 .discord-btn strong{display:block;font:700 14px/1.2 var(--display);letter-spacing:.12em;text-transform:uppercase}
 .discord-btn small{display:block;font-size:13.5px;line-height:1.3;opacity:.92;margin-top:2px}
 .discord-btn svg{flex:none}
+.mast-discord{margin:16px 0 0}.mast-discord .discord-btn{display:inline-flex;border:1px solid var(--gold);border-radius:3px;box-shadow:0 2px 10px rgba(0,0,0,.5)}
+
+/* Home: the beta video at the top of the masthead. Its width follows the screen height so the whole frame and the Discord button stay on screen. */
+.reel{margin:0 auto;width:clamp(200px,calc((100svh - 340px) * 9 / 16),300px)}
+.reel .video{padding:3px;border-color:var(--gold);box-shadow:0 4px 18px rgba(0,0,0,.6)}
+.reel .play-tr{position:absolute;top:3px;left:3px;width:calc(100% - 6px);height:auto;aspect-ratio:9/16;transform:none;display:flex;align-items:flex-end;justify-content:center;padding:0 0 14%;border:0;background:transparent;cursor:pointer}
+.reel .play-tr span{white-space:nowrap;display:inline-flex;align-items:center;gap:.5em;padding:11px 18px;border:1px solid var(--gold);border-radius:3px;background:rgba(18,14,11,.88);color:#f5ecd5;font:inherit;font-size:17px}
+.reel .play-tr span::before{content:"";border-left:13px solid currentColor;border-top:8px solid transparent;border-bottom:8px solid transparent}
+.reel .play-tr[hidden]{display:none}
+.reel figcaption{margin:6px 0 0;font-size:13px;opacity:.8}
+.reel .vid-msg{font-size:14px}
+@media (min-width:760px){.masthead:not(.slim) .mast-inner{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:30px;align-content:start;max-width:940px}
+  .masthead:not(.slim) .mast-inner>*{grid-column:2}.masthead:not(.slim) .mast-inner>.mast-discord{order:1}.masthead:not(.slim) .mast-inner>.reel{grid-column:1;grid-row:1/span 6;margin:0;width:clamp(220px,calc(70svh * 9 / 16),300px)}}
+@media (max-width:759px){.masthead:not(.slim) .mast-inner{text-align:center;padding-top:12px}.masthead:not(.slim) .mast-logo-big{width:190px;margin:0 auto 8px}.mast-discord{margin-top:10px}}
 .mast-actions{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px;margin:16px 0 0}
 .beta-play{flex:0 1 260px}
 .mast-actions .btn.beta{display:flex;align-items:center;justify-content:center;min-height:60px;border-radius:3px;box-shadow:0 2px 10px rgba(0,0,0,.5)}
@@ -237,7 +251,7 @@ dialog.lightbox button{float:right;font:600 15px/1 var(--display);padding:9px 14
 .beta-note{margin:6px 0 0}
 .mast-actions .beta-note{color:#fff;text-shadow:0 1px 4px #000}
 .mast-actions .beta-note a{color:#fff;text-decoration:underline}
-.mast-discord{margin:0}
+.mast-actions .mast-discord{margin:0}
 @media (max-width:560px){
   .mast-actions{display:grid;grid-template-columns:1fr 1fr;align-items:stretch;gap:8px 10px}
   .beta-play{display:contents}
@@ -248,4 +262,10 @@ dialog.lightbox button{float:right;font:600 15px/1 var(--display);padding:9px 14
   .mast-actions .discord-btn strong{font-size:12.5px;letter-spacing:.06em}
   .mast-actions .discord-btn small{display:none}
   .mast-actions .discord-btn svg{width:28px;height:22px}
-}.mast-discord .discord-btn{display:inline-flex;border:1px solid var(--gold);border-radius:3px;box-shadow:0 2px 10px rgba(0,0,0,.5)}
+}
+/* The Play now (test) button sits with Discord, beside or below the video (main's layout for the Discord button, applied to both). */
+@media (min-width:760px){.masthead:not(.slim) .mast-inner>.mast-actions{order:1}.mast-actions .beta-play{flex:0 1 210px}}
+@media (max-width:759px){.mast-actions{justify-content:center;margin:10px 0 16px}.mast-actions .beta-note{margin-top:0}
+  .mast-actions .btn.beta{min-height:48px;padding:6px 8px}.mast-actions .discord-btn{padding:6px 8px}
+  .mast-actions .beta-note{font-size:15px;line-height:1.35}
+  .reel{width:clamp(170px,calc((100svh - 420px) * 9 / 16),300px)}}

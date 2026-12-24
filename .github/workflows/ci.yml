@@ -8,6 +8,8 @@
 #           The smoke_advisory input is kept only for a manual diagnostic run (workflow_dispatch); nothing passes it by default.
 #   soak:   one game day of the long-duration world simulation (tests/soak/run.py): blocking on errors, failed requests and
 #           unbounded growth. Its step and draw times are reported as diagnostics in the log and the uploaded JSON report.
+#   passed: runs only when every job above passed, and carries the tested tree in its name, so that pages.yml need not test the
+#           same files again (.github/scripts/publish-plan.js).
 name: Checks
 
 on:   # no `push`: pull requests are checked here and main is checked by pages.yml, so nothing runs twice
@@ -31,12 +33,15 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       code: ${{ steps.diff.outputs.code }}
+      tree: ${{ steps.tree.outputs.tree }}
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 2
       - id: diff
         run: .github/scripts/changed-code.sh
+      - id: tree   # what this run tests, for the job `passed` below
+        run: echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
 
   build:
     needs: changes
@@ -59,9 +64,11 @@ jobs:
         run: python3 tests/check-site.py
       - name: Rules suites
         run: |
-          for t in rules skills stats creation magery equipment combat procs world persist adventurers npcdeath ambush patrols phase7c market-accounting inventory gear greenhand banner wardrobe bestiary2; do
+          for t in rules skills stats creation magery equipment combat procs world persist adventurers npcdeath ambush patrols phase7c market-accounting inventory gear greenhand banner wardrobe bestiary2 online-buttons online-reconnect; do
             echo "::group::$t"; node "tests/$t.test.js" "$GAME"; echo "::endgroup::"
           done
+      - name: Publishing rules (which merges need a full round, what goes on the site)
+        run: node tests/publish-plan.test.js
       - name: Bestiary catalogue is up to date
         run: python3 tools/bestiary/build_catalogue.py --check
 
@@ -169,7 +176,9 @@ jobs:
           run gm          python3 tests/gm-smoke/run.py "$G"
           run gm-inspect  python3 tests/gm-smoke/inspector.py "$G"
           run abeerlife   python3 tests/abeerdoom-smoke/life.py "$G"
-          # keep abeerlife last: adding it anywhere else would move every later suite onto another shard
+          run memory      python3 tests/perf/memory.py "$G"
+          run fig-boxes   python3 tools/art-pipeline/hero3d_boxes.py --check
+          # add new suites at the end: anywhere else would move every later suite onto another shard
           exit $fail
 
   world:
@@ -220,3 +229,11 @@ jobs:
           name: soak-report
           path: soak-report.json
           if-no-files-found: ignore
+
+  passed:   # the receipt of a full round: skipped after any failure, after a docs-only skip and on an advisory run
+    name: Full round passed for tree ${{ needs.changes.outputs.tree }}   # publish-plan.js looks for this exact name
+    needs: [changes, build, smoke, world, soak]
+    if: inputs.smoke_advisory != true
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Every check passed for this tree."

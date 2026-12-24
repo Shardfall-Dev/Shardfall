@@ -31,6 +31,8 @@ function kitRegion(x0, y0, x1, y1, map, roads) { const r = { x0, y0, x1, y1, map
 function kitRegionAt(x, y) { for (let i = KIT_REGIONS.length - 1; i >= 0; i--) { const r = KIT_REGIONS[i]; if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1) return r; } return null; }
 const kitMatAt = (r, x, y) => r.map[tAt(x, y)] || null;
 function kitGroundId(t, x, y) { if (!KIT_REGIONS.length) return null; const r = kitRegionAt(x, y); if (!r) return null; const m = r.map[t]; if (!m) return null; if (ENV_SPR['ground_' + m + '_q00']) return 'ground_' + m + '_q' + (x & 3) + (y & 3); return 'ground_' + m + '_' + VAR(hash(x, y)); }
+/* a stone floor is one 4x4-tile pattern (ground_wflag_q<i><j>, textures v2), so the slabs run on from tile to tile */
+const kitFloorId = (id, x, y) => id === 'floor_flagstone' && ENV_SPR.ground_wflag_q00 ? 'ground_wflag_q' + (x & 3) + (y & 3) : id;
 /* verges: a road tile draws a grass fringe on each side whose neighbour is not road and a rounding at convex corners;
    a grass tile draws the road into a corner where both sides around it are road (stair-step roads read as curves) */
 const KIT_SIDES = [['N', 0, -1], ['E', 1, 0], ['S', 0, 1], ['W', -1, 0]], KIT_CORNERS = [['NE', 0, 1], ['SE', 2, 1], ['SW', 2, 3], ['NW', 0, 3]];

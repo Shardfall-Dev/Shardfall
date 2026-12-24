@@ -1,15 +1,11 @@
 /* buildApp(cfg): the whole server as one Fastify instance (tests build it on a random port; index.ts listens). */
 import fs = require('node:fs');
-import os = require('node:os');
-import zlib = require('node:zlib');
-import { pipeline } from 'node:stream';
 import crypto = require('node:crypto');
 import path = require('node:path');
 import Fastify, { type FastifyInstance } from 'fastify';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
 import { rateKey } from './ops/addr';
-import fastifyStatic from '@fastify/static';
 import { fastifyTrustProxy } from './config/trust-proxy';
 import websocket from '@fastify/websocket';
 import type { Config } from './config';
@@ -45,6 +41,7 @@ import { installPlayerAddress, requestLog } from './ops/player-address';
 import { HelpPages } from './gm/pages';   // MP-08d
 import { GuideBook } from './gm/guides';   // UOR-9c
 import { loadRelease, checkSchema } from './release';
+import { registerGame } from './webgame';   // the page, packed or single file
 import P = require('../../shared/protocol');
 import adapter = require('../../shared/game-rules-adapter');
 
@@ -56,33 +53,6 @@ export function latestBuild(root: string): string | null {
   const files = fs.readdirSync(root).filter(f => /^Shardfall_v\d+(\.\d+)+\.html$/.test(f))
     .sort((a, b) => { const x = v(a), y = v(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; });
   return files.length ? files[files.length - 1] : null;
-}
-
-/* The game page is one file of about 48 MB. Sent as it is, with "no-cache" and nothing to compare, every visit and every reload
-   downloaded all of it again: about 20 s of dark screen at 20 Mbit/s (closed beta review, 2026-12-23). So the page carries an
-   ETag (the build's name, size and date) and an unchanged page is answered with 304, and it is gzipped once into the temp folder
-   (about 34 MB, made in the background on the first visit and found again by later processes; until it exists the plain file
-   goes out). */
-export function gamePage(html: string, build: string, warn: (m: string) => void = () => {}) {
-  const st = fs.statSync(html), tag = `${build.replace(/[^\w.]/g, '')}-${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}`;
-  const file = path.join(os.tmpdir(), `sf-page-${tag}.html.gz`); let size = 0, making = false;
-  const ready = () => { if (!size) { try { size = fs.statSync(file).size; } catch { /* not made yet */ } } return size > 0; };
-  const make = () => {
-    if (making) return; making = true; const part = `${file}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.part`;
-    pipeline(fs.createReadStream(html), zlib.createGzip({ level: 6 }), fs.createWriteStream(part), err => {
-      if (err) { warn('the game page could not be compressed: ' + err.message); fs.rm(part, { force: true }, () => {}); making = false; return; }
-      fs.rename(part, file, e => { if (e) { warn('the compressed game page could not be kept: ' + e.message); fs.rm(part, { force: true }, () => {}); } making = false; });   // whole or not at all
-    });
-  };
-  return {
-    tag, size: st.size,
-    /* a weak ETag, the same for the plain and the gzipped page (the same page, not the same bytes). Cloudflare stands in front
-       and compresses the page again (br): it drops a strong ETag when it does, and reloads downloaded everything again (seen on
-       the test realm, 2026-12-23); a weak one it passes on */
-    etag: `W/"${tag}"`,
-    gzip(): { file: string; size: number } | null { if (ready()) return { file, size }; make(); return null; },
-    same(inm: unknown) { return typeof inm === 'string' && inm.split(',').some(t => { const v = t.trim().replace(/^W\//, ''); return v === `"${tag}"` || v === `"${tag}-gz"`; }); },
-  };
 }
 
 export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App> {
@@ -105,13 +75,15 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   const auth = new SupabaseAuth(cfg.authUrl, cfg.authAnonKey, cfg.authServiceKey, 10_000, cfg.authSecretKey);
   const sessions = new Sessions(db, cfg, auth);
   const guards = makeGuards(cfg, sessions);
-  const chars = new Characters(db, rules, cfg.characterPurgeDays, cfg.startTown);
+  const chars = new Characters(db, rules, cfg.characterPurgeDays, cfg.startTown, cfg.newCharactersPerDay);
   const terrain = loadTerrain(cfg.repoRoot); const sim = adapter.loadSim();
   const world = new World(terrain, { viewRadius: cfg.viewRadius, creatures: cfg.creatures ? { data: loadPopulation(cfg.repoRoot, terrain, cfg.dragons), sim, clock: worldClock(sim), busyRespawn: cfg.busyRespawn } : null,
     combat: cfg.creatures ? { SF: rules.SF } : null, economy: cfg.creatures ? loadEconomy(cfg.repoRoot, terrain.hash) : null, resources: cfg.creatures ? loadResources(cfg.repoRoot, terrain.hash) : null,
     townsfolk: cfg.creatures ? loadTownsfolk(cfg.repoRoot, terrain.hash) : null });   // MP-04-02
   world.rescueOn = cfg.roadRescue;   // ROAD_RESCUE (docs/server/ROAD_RESCUE.md)
+  world.witnessOn = cfg.roadWitness;   // ROAD_WITNESS (docs/server/ROAD_WITNESS.md)
   world.setHearthwake(cfg.hearthwake);   // the Hearthwake winter event's mode at start (shared/hearthwake.js)
+  world.warbandOn = cfg.warband;   // WARBAND (docs/design/WARBAND.md)
   world.aftermathOn = cfg.roadAftermath;   // ROAD_AFTERMATH (docs/server/ROAD_AFTERMATH.md)
   world.metrics.watchDb(db);   // MP-03-02: every query, from the boot reads on, is timed
   const gateway = new Gateway(cfg, sessions, chars, world, app.log, release);
@@ -209,7 +181,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   registerAuthRoutes(app, cfg, db, sessions, guards, endSessions, watch, captcha);
   registerAccountRoutes(app, cfg, db, sessions, guards, endSessions, id => gateway.closeAccount(id));
   chars.sworn = id => world.bannerHolds(id);   // BW-03: a sworn character is not deleted
-  registerCharacterRoutes(app, chars, rules, guards, id => gateway.closeCharacter(id), id => gateway.deleteRefusal(id));
+  registerCharacterRoutes(app, chars, rules, guards, id => { gateway.closeCharacter(id); world.characterDeleted(id); }, id => gateway.deleteRefusal(id));
   const pages = new HelpPages(db); gateway.attachHelp(pages);   // MP-08d: the help queue
   const guides = new GuideBook(db); gateway.attachGuides(guides);   // UOR-9c: Greenhand guides
   registerGmRoutes(app, cfg, db, sessions, guards, gateway, () => living ? [...living.realms.keys()] : [], pages, guides);
@@ -255,34 +227,18 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
 
   // the browser game, same origin as the API (cookies stay first-party). Only the build and its public assets are served.
   if (cfg.serveGame) {
-    const build = latestBuild(cfg.repoRoot);
-    if (build) {
-      const html = path.join(cfg.repoRoot, build);
-      const page = gamePage(html, build, m => app.log.warn(m));
-      const send = async (req: any, reply: any) => {
-        if (cfg.onlineOnly) reply.header('server-timing', 'sf-online-only');   // ONLINE_ONLY: the title offers Play Online only (src/online.js onProbeMode)
-        const gz = /\bgzip\b/.test(String(req.headers['accept-encoding'] || '')) ? page.gzip() : null;
-        reply.header('cache-control', 'no-cache').header('vary', 'Accept-Encoding').header('etag', page.etag);
-        /* an online-only realm tells the page so in this response's own header, and whether every browser shows a 304's header to
-           the page is not tested: there the page is always sent whole */
-        if (!cfg.onlineOnly && page.same(req.headers['if-none-match'])) return reply.code(304).send();
-        reply.type('text/html; charset=utf-8');
-        if (gz) return reply.header('content-encoding', 'gzip').header('content-length', gz.size).send(fs.createReadStream(gz.file));
-        return reply.header('content-length', page.size).send(fs.createReadStream(html));
-      };
-      app.get('/', send); app.get('/' + build, send);
-    }
-    for (const sub of ['audio/web', 'music', 'art/blender/hero3d']) {   // hero3d: the 3D player and NPC sheets the page loads beside it (as on GitHub Pages)
-      const dir = path.join(cfg.repoRoot, 'assets', sub);
-      if (fs.existsSync(dir)) await app.register(fastifyStatic, { root: dir, prefix: '/assets/' + sub + '/', decorateReply: false, dotfiles: 'deny', index: false });
-    }
+    const pack = await registerGame(app, cfg.repoRoot, latestBuild(cfg.repoRoot), cfg.onlineOnly);
+    app.log.info({ packed: !!pack }, 'serving the browser game');
   }
 
   world.onError = (where, e) => app.log.error({ where, err: e && e.message, stack: e && e.stack }, 'world system failed; the tick goes on');
   world.metrics.start();
   const metricsLog = cfg.metricsLogSeconds > 0 ? setInterval(() => { try { app.log.info({ metrics: world.metrics.summary() }, 'server metrics'); world.metrics.resetWindow(); } catch { /* never stops the server */ } }, cfg.metricsLogSeconds * 1000) : null; metricsLog?.unref();
   world.start(); if (living) living.start();
-  const purge = setInterval(() => { chars.purge().catch(() => {}); sessions.cleanup().catch(() => {}); pages.purge().catch(() => {}); purgeSuspicions(db).catch(() => {}); watch.prune(); }, 3600_000); purge.unref();
+  /* a guild roll still naming a deleted character (deleted before a crash could save the guild, or purged since) is put right */
+  const guildSweep = async () => { for (const g of await chars.deletedOf(world.guildRoll())) world.characterDeleted(g.id, g.purged); };
+  if (living) void guildSweep().catch(e => app.log.error({ err: e && e.message }, 'guild sweep failed'));
+  const purge = setInterval(() => { chars.purge().then(guildSweep).catch(() => {}); sessions.cleanup().catch(() => {}); pages.purge().catch(() => {}); purgeSuspicions(db).catch(() => {}); watch.prune(); }, 3600_000); purge.unref();
   return {
     app, cfg, db, sessions, chars, gateway, world, living, captcha,
     async close() { clearInterval(purge); if (metricsLog) clearInterval(metricsLog); world.stop(); world.metrics.stop(); await gateway.shutdown(); if (living) { living.stop(); await living.flush(); } await app.close(); if (!opts.db) await db.end(); },

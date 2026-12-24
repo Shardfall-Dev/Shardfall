@@ -81,7 +81,7 @@ with sync_playwright() as p:
     if ev("() => !!__SF.P.armed"): ev("() => __SF.toggleArm()")
     # --- 1-4: online (simulated session: no server, commands captured) ---
     ev("""() => { const S = __SF; window.__sent = [];
-      const ws = { readyState: 1, send: m => window.__sent.push(JSON.parse(m)) };
+      const ws = { readyState: 1, send: m => { const o = JSON.parse(m); /* the line check (a ping after a command) is not the action */ if (o.type !== 'ping') window.__sent.push(o); } };
       S.owStdOnw({ L: { ws, status: 'connected' }, combat: true, items: true, magic: true, pets: true, gather: true, craft: true, chests: true, stealth: true, lore: true, track: true, bard: true, theft: true, remotes: new Map(), ctx: {}, ps: {}, pending: [], batch: [], uidOf: new Map(), pstat: new Map() });
       const m = { kind: 'mon', online: true, id: 1e6 + 77, nid: 77, type: 'deer', name: 'a deer', x: S.P.x + 1.5, y: S.P.y + .5, sect: 0, hp: 20, max: 20, state: 'idle', buf: [] };
       S.ents.push(m); window.__SF.tgtRemotes && __SF.tgtRemotes().set(77, m); window.__deer = m; }""")   # a server creature is in the session's remotes

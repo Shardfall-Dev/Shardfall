@@ -7,7 +7,7 @@ rows: [E2, B3]
 sources: [docs/lore/LORE_BIBLE.md, docs/design/DUNGEONS.md]
 checked: v0.309
 wiki: [dungeons, sunken-bell]
-og_image: shots/boss-bellkeeper
+og_image: shots/new-sunken-bell
 standfirst: Tier 1. A drowned salvage ruin of brine and rust on the harbour shore, three levels deep, with the Bellkeeper at the bottom. The place to learn.
 ---
 
@@ -15,8 +15,8 @@ standfirst: Tier 1. A drowned salvage ruin of brine and rust on the harbour shor
 
 *A fisher of the Quay, who has not been down and does not mean to.*
 
-:::figure The Bellkeeper, boss of the Sunken Bell. The boss was placed in the scene in a test build of the single-player game, v0.309.
-![The Bellkeeper in the bell chamber](media/shots/boss-bellkeeper-800.webp)
+:::figure The Bellkeeper, boss of the Sunken Bell. The boss was placed in the scene in a test build of the single-player game, v0.330.
+![The Bellkeeper in the sea-green dark of the Sunken Bell](media/shots/new-sunken-bell-800.webp)
 :::
 
 ## What it is

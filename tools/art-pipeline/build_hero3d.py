@@ -174,7 +174,7 @@ def main():
                 blender(o, hands, 'piece_core.py', [os.path.abspath(os.path.join(ROOT, blend)), '--inset', str(C['pieces'].get('inset', 0.025))], lg + '_core.log')
             if layer == 'hair' and 'weapons' in steps and stale(blend, o):
                 kind, style = job.split('_', 1)
-                blender(o, master, 'make_hair.py', ['--style', 'longbeard' if job == 'beard_long' else style, '--out', os.path.abspath(os.path.join(ROOT, blend))], os.path.join(ROOT, W, 'logs', '%s_%s.log' % (body, job)))
+                blender(o, master, 'make_hair.py', ['--style', 'longbeard' if job == 'beard_long' else style, '--body', body, '--out', os.path.abspath(os.path.join(ROOT, blend))], os.path.join(ROOT, W, 'logs', '%s_%s.log' % (body, job)))
             gear = C.get('gear') or {}; gk = job[len(layer) + 1:]
             if layer in ('helm', 'neck', 'belt', 'cape') and gk in gear and 'weapons' in steps and stale(blend, o):   # gear pieces: modelled from the body, no Ludo item
                 blender(o, master, 'make_gear_piece.py', ['--piece', gk, '--out', blend], os.path.join(ROOT, W, 'logs', '%s_%s.log' % (body, job)))
@@ -266,6 +266,7 @@ def embed(C, o):
     os.makedirs(os.path.join(ROOT, C['out']), exist_ok=True)
     open(os.path.join(ROOT, o['embed_to']), 'w').write(js); json.dump(T, open(os.path.join(ROOT, C['out'], 'manifest.json'), 'w'), indent=1)
     print('build_hero3d: wrote %s (%d bodies, %d sheets)' % (o['embed_to'], len(have), sum(len(c) for b in have.values() for c in b.values())))
+    subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'hero3d_boxes.py')], check=True)   # where the paint lies on each sheet (src/hero3d-boxes.js)
 
 
 if __name__ == '__main__':

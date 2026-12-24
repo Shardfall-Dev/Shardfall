@@ -30,7 +30,7 @@ export type Progress = { hp: number; mana: number; ghost: boolean; skills: any; 
 export class Characters {
   /* BW-03: the live banner registry (World.bannerHolds), asked before the saved row, which can lag a moment behind an oath */
   sworn: ((id: string) => boolean) | null = null;
-  constructor(private db: Db, private rules: RulesApi, private purgeDays: number, private startTown: string | null = 'abeerdoom') {}
+  constructor(private db: Db, private rules: RulesApi, private purgeDays: number, private startTown: string | null = 'abeerdoom', private newPerDay = 0) {}
   get SF() { return this.rules.SF; }
 
   async realmFor(realmId: string) {
@@ -78,6 +78,12 @@ export class Characters {
         const used = (await c.query('select count(*)::int as n from game.characters where account_id = $1 and realm_id = $2 and deleted_at is null', [accountId, realmId])).rows[0].n;
         const max = Math.min(acct.character_slots, realm.max_characters_per_account);
         if (used >= max) throw fail(409, 'no_free_slot', `All ${max} character slots on this realm are in use.`);
+        /* new characters an account may make on a realm in 24 hours, deleted ones counted too (their rows stay for the recovery
+           window; a purge shorter than a day would forget them). The account row is locked above, so parallel requests are counted. */
+        if (this.newPerDay > 0) {
+          const made = (await c.query(`select count(*)::int as n from game.characters where account_id = $1 and realm_id = $2 and created_at > now() - interval '24 hours'`, [accountId, realmId])).rows[0].n;
+          if (made >= this.newPerDay) throw fail(429, 'too_many_new_characters', `An account can make ${this.newPerDay} new characters a day. Please try again tomorrow.`);
+        }
         const ins = await c.query(`insert into game.characters (account_id, realm_id, name, name_key, body, appearance, str, dex, int, stat_locks, skills, template, starting_town, bound_shrine,
             hp, stam, mana, position, hotbar, rules_version, creation_key)
           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21) returning id`,
@@ -187,7 +193,7 @@ export class Characters {
      that this process still owns the realm and throws FencedError, writing nothing, if it does not; the batch is one realm's
      characters and only characters of that realm are written. fence null: no living world runs, so no realm is claimed (the
      alpha lobby and the tests that run without creatures); the gateway passes one whenever a living world runs. */
-  async savePositions(list: { id: string; x: number; y: number; sect: number; town: string; stam: number; hotbar?: unknown[]; locks?: { str: string; dex: string; int: string }; pets?: unknown[]; ignores?: unknown[]; law?: { flag: number; counts: number[] }; greenhand?: { s: number; end: string | null }; combat?: { hp: number; mana: number; ghost: boolean; skills: any; str: number; dex: number; int: number; quests?: unknown } }[], fence: Fence | null) {
+  async savePositions(list: { id: string; x: number; y: number; sect: number; ship?: string; town: string; stam: number; hotbar?: unknown[]; locks?: { str: string; dex: string; int: string }; pets?: unknown[]; ignores?: unknown[]; law?: { flag: number; counts: number[] }; greenhand?: { s: number; end: string | null }; combat?: { hp: number; mana: number; ghost: boolean; skills: any; str: number; dex: number; int: number; quests?: unknown } }[], fence: Fence | null) {
     if (!list.length) return 0;
     return writeTx(this.db, async c => {
       if (fence) await assertOwner(c, fence);
@@ -237,7 +243,7 @@ export class Characters {
       }
       const r = await c.query(`update game.characters c set position = v.position, stam = v.stam, updated_at = now(), state_version = c.state_version + 1
         from (select unnest($1::uuid[]) as id, unnest($2::jsonb[]) as position, unnest($3::int[]) as stam) v where c.id = v.id and c.deleted_at is null and ($4::text is null or c.realm_id = $4)`,
-        [list.map(a => a.id), list.map(a => dbJson({ map: 'anniabreen', town: a.town, x: Math.round(a.x * 1000) / 1000, y: Math.round(a.y * 1000) / 1000, sect: a.sect })), list.map(a => Math.max(0, Math.round(a.stam))), realm]);
+        [list.map(a => a.id), list.map(a => dbJson({ map: 'anniabreen', town: a.town, x: Math.round(a.x * 1000) / 1000, y: Math.round(a.y * 1000) / 1000, sect: a.sect, ...(a.ship ? { ship: a.ship } : {}) })), list.map(a => Math.max(0, Math.round(a.stam))), realm]);
       return r.rowCount || 0;
     });
   }
@@ -357,6 +363,12 @@ export class Characters {
   async markPlayed(id: string) { await this.db.query('update game.characters set last_played_at = now() where id = $1', [id]); }
   /* purge characters past their recovery window (items cascade); frees their names */
   /* MP-02-04: the gold a purged character still held leaves the realm (a sink, one journal row each, in the same statement) */
+  /* which of these characters are deleted (still restorable) or gone from the database (purged): the guild rolls are cleared of them */
+  async deletedOf(ids: string[]): Promise<{ id: string; purged: boolean }[]> {
+    if (!ids.length) return [];
+    const r = await this.db.query(`select v.id, (c.id is null) as purged from unnest($1::uuid[]) v(id) left join game.characters c on c.id = v.id where c.id is null or c.deleted_at is not null`, [ids]);
+    return r.rows;
+  }
   async purge() {
     const r = await this.db.query(`with gone as (delete from game.characters where deleted_at is not null and purge_after <= now() returning id, realm_id),
         held as (select g.id, g.realm_id, coalesce((select sum(i.qty) from game.items i where i.character_id = g.id and i.item_def = 'gold'), 0)::bigint as gold from gone g),

@@ -7,7 +7,7 @@ rows: [A2, A4, B1, D1, D3, E2, F7, G1, G3, G4]
 sources: [docs/website/FEATURE_STATUS.md, docs/lore/LORE_BIBLE.md, docs/STANDING_DECISIONS.md]
 checked: v0.309
 wiki: [getting-started, skills, combat]
-og_image: shots/abeerdoom-exchange-bridge
+og_image: shots/new-castle-gate
 ---
 
 <!-- Home intro, the long text under the dispatches (STAGE1_PLAN §6.1). The masthead tagline and wax seal are part of the
@@ -67,12 +67,6 @@ criminal for a few minutes, a red name is a murderer, and the town guards know t
 | Red | A murderer, counted by the dead. Guards and townsfolk will have nothing to do with a red. |
 
 Outside the green hours, Anniabreen is full loot: whoever falls leaves their belongings on their body.
-
-## Step into Abeerdoom
-
-*The trailer poster and a click-to-play. No autoplay. Caption text:* A walk through Abeerdoom.
-
-*(The caption is written for the S4-2 capture; if the final trailer shows another scene, the caption changes with it.)*
 
 ## The gates
 

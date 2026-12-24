@@ -467,8 +467,10 @@ def face_shield(o):   # turn the shield's face to the viewer, about its own midd
     vs = [mw @ v.co for v in o.data.vertices]; c = sum(vs, Vector()) / len(vs)
     import numpy as np
     P = np.array([v - c for v in vs]); _, _, Vt = np.linalg.svd(P, full_matrices=False); n = Vector(Vt[2]).normalized()
-    if n.y > 0: n = -n
-    q = n.rotation_difference(Vector((0.12 * sx['L'], -1, 0)).normalized()); at = c + Vector((0, -0.06, 0))
+    # the face is the side away from the arm that carries it (the other side is the grip): that side goes to the viewer
+    mid = (W('L_Elbow') + W('L_Wrist')) / 2
+    if n.dot(c - mid) < 0: n = -n
+    q = n.rotation_difference(Vector((0.12 * sx['L'], -1, 0)).normalized()); at = Vector((c.x, min(c.y, palm('L').y) - 0.13, c.z))   # in front of the hand, which is behind the board
     o.parent = None; o.matrix_world = Matrix.Translation(at) @ q.to_matrix().to_4x4() @ Matrix.Translation(-c) @ mw
     bpy.context.view_layer.update()
 # the plate gauntlets came out flat grey: give them the steel the rest of the plate has

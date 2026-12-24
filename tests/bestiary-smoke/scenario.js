@@ -6,21 +6,22 @@
   // wait for the embedded sheets to decode (layout sheets decode on first sight in the game, so ask for them all)
   for (const m of B.mobs) S.bsLoad(m.id);
   for (let i = 0; i < 100 && ids.some(id => !S.BSI[id]); i++) await new Promise(r => setTimeout(r, 50));
+  const full = {}; for (const id of ids) { const im = new Image(); im.src = B.src[id]; await im.decode(); full[id] = im; }   // the whole sheets: the game keeps only the painted parts of the wide ones (bsPack)
   for (const id of ids) { const im = S.BSI[id]; out.loaded[id] = im ? [im.naturalWidth, im.naturalHeight] : null; }
 
   // 1) every cell, drawn through the game's own draw path, matches the source pixels exactly (no outline, tint or alpha threshold)
   const src = document.createElement('canvas'), dst = document.createElement('canvas'); src.width = dst.width = F.width; src.height = dst.height = F.height;
   const sg = src.getContext('2d', { willReadFrequently: true }), dg = dst.getContext('2d', { willReadFrequently: true });
   const drawVia = (id, row, col) => { // reproduce drawBestiary's maths into a cell-sized canvas
-    const s = 1; /* native scale: the cell contents are checked, not the giants' artScale (v0.72) */ dg.clearRect(0, 0, F.width, F.height); dg.imageSmoothingEnabled = false;
-    dg.drawImage(S.BSI[id], col * F.width, row * F.height, F.width, F.height, Math.round(F.pivot[0] - F.pivot[0] * s), Math.round(F.pivot[1] - F.pivot[1] * s), F.width * s, F.height * s); };
+    /* native scale: the cell contents are checked, not the giants' artScale (v0.72) */ dg.clearRect(0, 0, F.width, F.height); dg.imageSmoothingEnabled = false;
+    S.bsBlit(dg, id, 0, row, col, 0, 0, F.width, F.height); };
   for (const id of ids) { let diff = 0, cells = 0;
     const nc = ((B.mobs.find(m => m.id === id) || {}).layout || { columns: [0, 1, 2, 3, 4] }).columns.length;
-    for (let r = 0; r < 8; r++) for (let c = 0; c < nc; c++) { sg.clearRect(0, 0, F.width, F.height); sg.drawImage(S.BSI[id], c * F.width, r * F.height, F.width, F.height, 0, 0, F.width, F.height); drawVia(id, r, c);
+    for (let r = 0; r < 8; r++) for (let c = 0; c < nc; c++) { sg.clearRect(0, 0, F.width, F.height); sg.drawImage(full[id], c * F.width, r * F.height, F.width, F.height, 0, 0, F.width, F.height); drawVia(id, r, c);
       const a = sg.getImageData(0, 0, F.width, F.height).data, b = dg.getImageData(0, 0, F.width, F.height).data; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) { diff++; } cells++; }
     out.pixelExact[id] = { cells, diffBytes: diff }; }
   // Lich Lord rim: count turquoise-ish and semi-transparent rim pixels in its S neutral cell
-  { sg.clearRect(0, 0, F.width, F.height); sg.drawImage(S.BSI.lich_lord, F.width, 0, F.width, F.height, 0, 0, F.width, F.height); const a = sg.getImageData(0, 0, F.width, F.height).data; let teal = 0, semi = 0;
+  { sg.clearRect(0, 0, F.width, F.height); sg.drawImage(full.lich_lord, F.width, 0, F.width, F.height, 0, 0, F.width, F.height); const a = sg.getImageData(0, 0, F.width, F.height).data; let teal = 0, semi = 0;
     for (let i = 0; i < a.length; i += 4) { if (a[i + 3] && a[i + 2] > 150 && a[i + 1] > 150 && a[i] < 120) teal++; if (a[i + 3] > 0 && a[i + 3] < 255) semi++; } out.lichRim = { teal, semi }; }
 
   // find open, unprotected ground with room around it
@@ -98,5 +99,18 @@
   // 5) fallback: while a sheet is not decoded the creature is still drawn (procedural art), never invisible
   { const id = out.timidIds[0] || ids[0], keep = S.BSI[id]; delete S.BSI[id]; const m = S.spawnMon(id, 1, 1); let threw = null;
     try { S.render(); } catch (err) { threw = String(err); } out.fallback = { id, threw, poseSet: !!m.pose }; S.BSI[id] = keep; m.gone = true; }
+  // 6) creature motion (src/creature-motion.js): a first-pack creature breathes where it stands, its steps follow the ground it covers,
+  //    and a creature drawn at another size than its art is resampled once per cell
+  { const shot = m => { const c = document.createElement('canvas'); c.width = c.height = 420; const g = c.getContext('2d'); S.drawBestiary(g, m, 210, 360); return c.toDataURL(); };
+    out.motion = {}; for (const id of Object.keys(S.CMO)) { if (!S.BSR[id] || S.BMOB[id] && S.BMOB[id].layout) continue;
+      const m = S.spawnMon(id, 6, 0), r = { stand: 0, still: true, cols: new Set(), idleCol: null }; m.sect = 7; m.speed = 0; m.state = 'idle'; m.target = null;
+      r.idleCol = S.bestiaryPose(m).col; const seen = new Set(); for (let i = 0; i < 48; i++) { seen.add(shot(m)); S.skipGT(.12); } r.stand = seen.size;
+      m.speed = 2; const a = S.bestiaryPose(m).wph, b = S.bestiaryPose(m).wph; r.still = a === b;                    // held in place: the legs do not run on
+      for (let i = 0; i < 80; i++) { m.x += .05; const p = S.bestiaryPose(m); if (p.ph === 'walk') r.cols.add(p.col); } r.cols = [...r.cols].sort((x, y) => x - y);
+      let threw = null; try { shot(m); } catch (err) { threw = String(err); } r.threw = threw; m.gone = true; out.motion[id] = r; }
+    { const m = S.spawnMon('orc', 6, 0), rows = []; m.speed = 0; m.state = 'idle'; m.target = null; m.sect = 0; S.bestiaryPose(m); S.skipGT(.05); S.bestiaryPose(m);   // turning: from facing 0 to facing 4, through the facings between
+      m.sect = 4; for (let i = 0; i < 30; i++) { const r = S.bestiaryPose(m).row; if (rows[rows.length - 1] !== r) rows.push(r); S.skipGT(.02); } out.turn = rows; m.gone = true; }
+    const big = Object.keys(S.MON).filter(id => (S.MON[id].artScale || 1) > 1.4 && S.BSR[id])[0], n0 = S.BSS.size, m = S.spawnMon(big, 6, 0); m.sect = 0; m.speed = 0; m.state = 'idle';
+    const u = shot(m), n1 = S.BSS.size; shot(m); out.scaled = { id: big, added: n1 - n0, again: S.BSS.size - n1, drawn: u.length > 3000, bytes: S.BSSM.bytes, max: S.BSSM.max, share: (() => { const c = [...S.BSS.entries()].filter(([k]) => k.startsWith(big + '#') && !k.endsWith('w')).map(([, c]) => c.width * c.height), f = Math.round(S.BESTIARY.frame.width * S.MON[big].artScale); return c.length ? Math.max(...c) / (f * f) : 1; })() }; m.gone = true; }
   return out;
 })()
