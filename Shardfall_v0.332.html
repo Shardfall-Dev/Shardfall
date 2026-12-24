@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Anniabreen Online v0.331</title>
+<title>Anniabreen Online v0.332</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -48,7 +48,8 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 #act>*{position:absolute;right:var(--x);bottom:var(--y);pointer-events:auto}
 .mirror #act{right:auto;left:calc(env(safe-area-inset-left) + 10px)}.mirror #act>*{right:auto;left:var(--x)}
 .mirror #log{left:auto;right:calc(env(safe-area-inset-right) + 8px);text-align:right}
-#log>div{width:fit-content;max-width:100%;margin:1px 0;padding:0 5px;border-radius:3px;background:rgba(12,9,5,.46)}   /* a faint plate: green and grey lines were lost on grass and cobbles */
+#log{transition:opacity .15s}#log.hush{opacity:.12}
+#log>div{width:fit-content;max-width:100%;margin:1px 0;padding:0 5px;border-radius:3px;background:rgba(12,9,5,.46)}@media (pointer:coarse){#log>div{background:rgba(12,9,5,.74)}}   /* a faint plate (a darker one on a phone, where the lines lie over people's names): green and grey lines were lost on grass and cobbles */
 .mirror #log>div{margin-left:auto}
 #b-atk{width:96px;height:96px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#5a2a28,#2a1212);border:2px solid var(--edge);display:flex;flex-direction:column;align-items:center;justify-content:center}
 #b-atk b{font:700 17px var(--px)}#b-atk small{font:11px var(--px);color:var(--dim)}
@@ -319,6 +320,7 @@ body.portrait:not(.padon):has(#abar.two) #log{bottom:calc(env(safe-area-inset-bo
    The buttons keep their size, the words give way (never "Reconnecting"), and what still does not fit scrolls. */
 @media (max-height:500px) and (orientation:landscape) and (max-width:620px){#owbar{left:calc(50% + 54px);max-width:calc(100vw - 290px);flex-wrap:wrap;justify-content:center;font-size:11px;gap:4px;padding:3px 5px}#owbar .owalpha{display:none}#owbar>.ondot.connected~b,#owbar>.ondot.connected~span:not(.owghost){display:none}#owbar .ccb.sm{padding:3px 6px;font-size:11px}}   /* the smallest phones sideways: two short rows between the status panel and the minimap, not a strip over the action bar */
 @media (max-height:500px) and (orientation:landscape) and (max-width:620px){body.online #ghost{top:calc(env(safe-area-inset-top) + 146px);z-index:41}}   /* a ghost's bar is three rows there: the restore box sits under it, over the action bar a ghost cannot use */
+@media (max-height:500px) and (orientation:landscape) and (min-width:621px) and (pointer:coarse){body.online #ghost{top:auto;bottom:calc(env(safe-area-inset-bottom) + 8px);left:50%;transform:translateX(-50%);width:min(330px,calc(100vw - 430px))}}   /* a sideways phone: under the bar the box lay over the ghost itself; the action bar's place is free, a ghost cannot use it */
 @media (max-height:500px) and (min-width:621px){#owbar .ccb.sm{flex:none}#owbar>b,#owbar>span{white-space:nowrap;flex:none}#owbar{overflow-x:auto}
 #owbar:has(.owghost)>.ondot.connected~b,#owbar:has(.owghost)>.ondot.connected~span:not(.owghost){display:none}}
 @media (max-height:500px) and (min-width:621px) and (max-width:760px){#owbar{left:calc(50% + 57px);max-width:calc(100vw - 300px);gap:2px;padding-left:5px;padding-right:4px}#owbar>.ondot.connected~b,#owbar>.ondot.connected~span:not(.owghost){display:none}}
@@ -536,6 +538,8 @@ ol.steps{margin:4px 0 6px;padding-left:22px}ol.steps li{margin:3px 0}ol.steps li
 #tgt.slim .tf-hp{margin:0 8px 0 0;height:3px}
 body.portrait #tgt{left:auto;right:8px;transform:none;top:calc(env(safe-area-inset-top) + 104px);width:200px}
 body.portrait #tgt.pop-in{animation:popin .12s ease-out}
+body.portrait #tgt.slim:has(.tf-h>.btn) .tf-h{flex-wrap:wrap;row-gap:0;justify-content:flex-end}body.portrait #tgt.slim:has(.tf-h>.btn) .tf-n{flex:1 0 calc(100% - 24px);-webkit-line-clamp:2;padding-top:4px}   /* upright, beside Trade or Talk a name had room for one letter ("A…"): it has its own row */
+#tgt:has(.tf-more.on){z-index:10}   /* opened with ⋯ on a sideways phone, the strip Last · Target · Self lay over its last buttons */
 
 /* ===== v0.64 shared window style: dark leather and wood, restrained aged brass, warm ivory text =====
    One family for Character, Backpack, Skills, Spellbook, Journal, Options and the item popups. Titles use Cinzel (serif),
@@ -858,6 +862,8 @@ body.hh #me,body.hh #obj,body.hh #log,body.hh #act,body.hh #topr,body.hh #tgt,bo
   & .sec,& .skgrp,& h3,& h4{color:#5a300a;border-color:rgba(100,64,22,.45);box-shadow:none;text-shadow:0 1px 0 rgba(255,248,225,.55)}
   & .row,& .optrow{border-bottom-color:rgba(100,64,22,.24)}
   & .row.na{opacity:.86}
+  & .note.gh{color:#1d5c2e}   /* the Greenhand's green, dark enough for the page */
+  & ol.steps li.cur{color:#5e3600;font-weight:700}   /* the step you are on: its pale gold was lost on the page */
   & :is(.row,.baghead) :is(.bagico,.bagglyph){background-color:#2c1e12;border-radius:3px;box-shadow:0 0 0 1px #7d5d2c,inset 0 0 6px rgba(0,0,0,.55)}
   & [style*="color:#ffe08a"]{color:#6e4200!important}
   & [style*="color:#ffb070"]{color:#8c3608!important}
@@ -5913,6 +5919,38 @@ SF.TEXTILE = X;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script>
 <script>
+/* Deeds for a house's look (owner, 2026-12-24: "To change color you need deed made by crafter", "Crafters need work";
+   docs/design/HOUSE_LOOKS.md). Pure rules, loaded before src/pricing.js, by the game and the server alike (shared/game-rules-adapter.js).
+   A new look on a house takes one deed for every choice that is new (shared/housing.js H.LOOK_DEEDS says which deed covers which
+   choice, H.lookDeeds what a change takes). Plain looks are work for a practised crafter, fine ones for a master. No keeper sells a
+   deed and none buys one: crafters make them and players set the price. A deed is an ordinary tradeable thing until it is used up. */
+(function (G) {
+'use strict';
+const SF = G.SF; if (!SF || !SF.ITEMS || SF.LOOKDEED) return;
+const D = SF.LOOKDEED = { CAT: 'House looks', IDS: [] };
+/* id, name, what it covers, skill, min, diff, station, tool, inputs */
+const LIST = [
+  ['look_roof', 'Plain roofing deed', 'a russet, golden straw or charcoal roof', 'carpentry', 55, 75, 'bench', 'knife', { pine: 16, ironshard: 12 }],
+  ['look_roof_fine', 'Fine roofing deed', 'a moss green or heather blue roof', 'carpentry', 80, 97, 'bench', 'knife', { pine: 20, ironbar: 2, ironshard: 16, shelldust: 6 }],
+  ['look_wash', 'Plain limewash deed', 'cream or sage walls on a whitewashed cottage', 'tailoring', 50, 70, 'bench', 'sewkit', { shelldust: 10, cloth: 4, reedash: 4 }],
+  ['look_wash_fine', 'Fine limewash deed', 'rose or pale blue walls on a whitewashed cottage', 'tailoring', 78, 95, 'bench', 'sewkit', { shelldust: 16, cloth: 6, reedash: 6, marshroot: 4 }],
+  ['look_garden', 'Plain garden deed', 'a cottage garden or a kitchen garden', 'carpentry', 50, 70, 'bench', 'knife', { pine: 10, flax: 8, marshroot: 3 }],
+  ['look_garden_fine', 'Fine garden deed', 'blossom trees or clipped hedges', 'carpentry', 78, 95, 'bench', 'knife', { pine: 16, flax: 12, marshroot: 6, ironshard: 6 }],
+  ['look_lamps', 'House lamps deed', 'windows lit all night', 'tinkering', 50, 70, 'bench', 'tongs', { ironbar: 2, vial: 3, lanternoil: 4 }],
+  ['look_floor', 'Plain floor deed', 'timber boards or packed earth', 'carpentry', 55, 75, 'bench', 'knife', { pine: 14, ironshard: 8 }],
+  ['look_floor_fine', 'Flagstone floor deed', 'a floor of flagstones', 'blacksmithy', 75, 93, 'anvil', 'tongs', { ore: 14, ironbar: 1, shelldust: 6 }],
+  ['look_hearth', 'Fireplace deed', 'a fireplace on the back wall', 'blacksmithy', 82, 98, 'anvil', 'tongs', { ironbar: 8, ore: 6, shelldust: 6 }]
+];
+for (const [id, n, what, skill, min, diff, station, tool, inputs] of LIST) {
+  D.IDS.push(id);
+  SF.ITEMS[id] = { id, n, kg: .1, cat: 'deed', icon: 'vendor_contract', trade: true, nosell: true, qp: 'commodity', lookDeed: true, flavor: 'For ' + what + '. Carry it to the sign of your own house and choose House looks. It is used up there.' };
+  SF.PRICES[id] = 1;   // raised to what it costs to make by SF.applyRefPrices: a yardstick only, no keeper trades in it
+  SF.RECIPES.push({ id, name: n, out: id, qty: 1, skill, min, diff, station, tool, cat: D.CAT, inputs });
+}
+if (typeof SF.reindexRecipes === 'function') SF.reindexRecipes();
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
+<script>
 /* Player economy, CRAFT-16a (Crafting Master Plan V2.0; docs/design/PLAYER_ECONOMY_ARCHITECTURE.md). Owner calls, 2026-12-16
    ("Yes, all three"): (1) gear and tools that NPCs sell are Poor iron; (2) plate armour and great weapons leave NPC shops;
    (3) reference prices come from recipe inputs, with a cap on what a shop pays back. Pure rules, loaded last of the rules modules
@@ -5981,6 +6019,7 @@ SF.npcSellRefusal = it => { const d = it && SF.ITEMS[it.id]; if (!d || it.id ===
   if (it.blessed) return 'Merchants will not buy that. It is blessed.';
   if (it.rhue) return 'Merchants will not buy that. Its colour is worth what another player will give.';
   if (d.playersOnly) return 'Merchants will not buy that. Smiths among the players work it.';   // dragon scales (docs/design/DRAGONS.md)
+  if (d.lookDeed) return 'Merchants will not buy that. Another house owner will.';
   if (d.nosell) return 'Merchants will not buy that. Any banker cashes a bank note.';
   if (d.deed) return 'Only the architect buys back a house deed (Oswin Marl, Mynoc).';
   if (!SF.npcBuys(it.id)) return 'Merchants will not buy that.';
@@ -5993,7 +6032,8 @@ SF.capFor = it => it && (it.magic || it.charm) ? null : SF.BUYBACK_CAP[it.id];
 /* plate armour, chain tunic and leggings, helms beyond the bascinet, and great weapons (two-handed metal, strength 55 or more) come from
    players only; NPCs keep leather, studded, ringmail, the chain coif, the bascinet, shields and the simple weapons */
 const KEEP = { chain_coif: 1, bascinet: 1 };
-SF.npcPlayerOnly = id => { const d = SF.ITEMS[id]; if (!d || KEEP[id]) return false;
+SF.npcPlayerOnly = id => { const d = SF.ITEMS[id]; if (!d || KEEP[id]) return false; if (d.lookDeed) return true;   // owner 2026-12-24: only crafters make them
+ 
   if (d.fam === 'plate' || d.fam === 'chain' || d.fam === 'helm' || d.fam === 'dragon' || d.fam === 'bone') return true;
   const w = d.wpn && SF.WEAPONS[d.wpn]; return !!(w && w.two && w.mat === 'metal' && (w.str || 0) >= 55 && !SF.WORK_TOOLS[id]); };
 SF.npcStock = ids => (ids || []).filter(id => !SF.npcPlayerOnly(id));
@@ -9187,8 +9227,44 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
     if (shut && door) out.push(H.doorLeaf(door));
     return out;
   };
+  /* ---- looks (docs/design/HOUSE_LOOKS.md): what an owner may choose for a house of the same plan. Pictures only: the footprint,
+     walls, door, deed price, upkeep and every placement rule stay the plan's. A look is a small object { roof, garden, windows, floor,
+     hearth, wash } of the keys below; the first key of each list is how the house is built with no choice made, and is never stored,
+     so a house from before looks (no `look` in its flags) reads as all defaults. only: the kit materials a choice exists for. ---- */
+  H.LOOK = {
+    roof:    { n: 'Roof', opts: { own: 'As built', russet: 'Russet tile', moss: 'Moss green', heather: 'Heather blue', straw: 'Golden straw', char: 'Charcoal' } },
+    wash:    { n: 'Limewash', only: ['whitewash'], opts: { own: 'White', cream: 'Cream', rose: 'Rose', sky: 'Pale blue', sage: 'Sage' } },
+    garden:  { n: 'Garden', opts: { step: 'Doorstep', cottage: 'Cottage garden', kitchen: 'Kitchen garden', orchard: 'Blossom trees', hedge: 'Clipped hedges', none: 'Bare ground' } },
+    windows: { n: 'Windows', opts: { own: 'Lit in the evening', late: 'Lit all night', dark: 'Always dark' } },
+    floor:   { n: 'Floor', opts: { own: 'As built', timber: 'Timber boards', flag: 'Flagstones', earth: 'Packed earth' } },
+    hearth:  { n: 'Fireplace', opts: { no: 'None', yes: 'A fireplace on the back wall' } }
+  };
+  H.LOOK_KEYS = Object.keys(H.LOOK);
+  /* the choices a plan offers: [key, ...] (limewash only on limewashed walls) */
+  H.lookKeys = planId => { const p = H.plan(planId); return p ? H.LOOK_KEYS.filter(k => !H.LOOK[k].only || H.LOOK[k].only.includes(p.mat)) : []; };
+  /* a look as it is kept and sent: only known keys this plan offers, only known choices, never a default; null when nothing is left */
+  H.cleanLook = (planId, raw) => {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null; let out = null;
+    for (const k of H.lookKeys(planId)) { const v = raw[k], o = H.LOOK[k].opts;
+      if (typeof v === 'string' && Object.prototype.hasOwnProperty.call(o, v) && v !== Object.keys(o)[0]) (out = out || {})[k] = v; }
+    return out;
+  };
+  /* one choice of a look (the default when none was made) */
+  H.lookOf = (look, k) => { const o = H.LOOK[k] && H.LOOK[k].opts; if (!o) return null; const v = look && look[k]; return typeof v === 'string' && Object.prototype.hasOwnProperty.call(o, v) ? v : Object.keys(o)[0]; };
+  /* owner, 2026-12-24: a new look takes deeds that crafters make (src/lookdeeds.js), one for every choice that is new. A choice not named
+     here takes none: as built, bare ground, dark windows. plain ones first, the fine ones are a master's work */
+  H.LOOK_DEEDS = {
+    roof: { russet: 'look_roof', straw: 'look_roof', char: 'look_roof', moss: 'look_roof_fine', heather: 'look_roof_fine' },
+    wash: { cream: 'look_wash', sage: 'look_wash', rose: 'look_wash_fine', sky: 'look_wash_fine' },
+    garden: { cottage: 'look_garden', kitchen: 'look_garden', orchard: 'look_garden_fine', hedge: 'look_garden_fine' },
+    windows: { late: 'look_lamps' }, floor: { timber: 'look_floor', earth: 'look_floor', flag: 'look_floor_fine' }, hearth: { yes: 'look_hearth' }
+  };
+  H.lookDeed = (k, c) => H.LOOK_DEEDS[k] && Object.prototype.hasOwnProperty.call(H.LOOK_DEEDS[k], c) ? H.LOOK_DEEDS[k][c] : null;
+  /* the deeds (item ids, at most one of each) that turn the look `was` into `look` on this plan */
+  H.lookDeeds = (planId, was, look) => H.lookKeys(planId).filter(k => H.lookOf(look, k) !== H.lookOf(was, k)).map(k => H.lookDeed(k, H.lookOf(look, k))).filter(Boolean);
+  H.lookKey = look => look ? H.LOOK_KEYS.map(k => look[k] || '').join('|') : '';   // for comparing two looks
   /* what the server tells everyone of a house (the welcome, combat { k: 'house' }): no owner id, no account, no lists */
-  H.view = (h, now) => ({ id: h.id, plan: h.plan, x: h.x, y: h.y, side: h.side, name: h.name, owner: h.ownerName, cond: h.up ? H.condition(h.up, now).n : H.FEE_STAGES[0].n, door: h.doorOpen ? 1 : 0, ...(h.flags && h.flags.open ? { pub: 1 } : {}) });   // SBX-2: pub, a public house (doors open to all)   // door (MP-08h-03): 1 while the door stands open
+  H.view = (h, now) => ({ id: h.id, plan: h.plan, x: h.x, y: h.y, side: h.side, name: h.name, owner: h.ownerName, cond: h.up ? H.condition(h.up, now).n : H.FEE_STAGES[0].n, door: h.doorOpen ? 1 : 0, ...(h.flags && h.flags.open ? { pub: 1 } : {}), ...(h.flags && h.flags.look ? { look: h.flags.look } : {}) });   // look: the owner's choices (H.LOOK), only when one was made   // SBX-2: pub, a public house (doors open to all)   // door (MP-08h-03): 1 while the door stands open
   /* a house's name on its sign: printable, at most NAME_MAX, never empty (the plan's name with the owner's) */
   /* PL-05-02: the same characters go as from a vendor's text (lone surrogates, control, bidi and zero-width marks), so a sign cannot
      be spoofed with a right-to-left override or hidden characters */
@@ -9384,7 +9460,7 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
     down: 'coowner', release: 'coowner', secure: 'coowner', access: 'coowner',
     prepay: 'coowner',
     refresh: 'coowner',   // a visit keeps the house (friends do not)
-    coowners: 'owner', name: 'owner', rekey: 'owner', doors: 'owner', demolish: 'owner', transfer: 'owner'
+    coowners: 'owner', name: 'owner', rekey: 'owner', doors: 'owner', demolish: 'owner', transfer: 'owner', look: 'owner'
   };
   H.may = (role, act) => role !== 'banned' && H.ACTS[act] !== undefined && RANK[role] >= RANK[H.ACTS[act]];
   /* a secure container's access level: 'owner' | 'coowner' | 'friend' | 'anyone' */
@@ -17736,6 +17812,15 @@ const DAYL = (() => {
 
   /* ---- windows: the glass of each window sprite, found once from its own pixels, filled with lamplight ---- */
   const PANE = new Map(), isWin = id => /^wall_.*_window_[xz]/.test(id) && !/abtomb/.test(id);
+  /* mortar between dark stones can look like glass: a small patch away from the panes goes dark again */
+  function paneSpecks(a, w, h) {
+    const seen = new Uint8Array(w * h), all = []; let gone = 0;
+    for (let k = 0; k < w * h; k++) { if (seen[k] || !a[k * 4 + 3]) continue; const q = [k]; seen[k] = 1;
+      for (let i = 0; i < q.length; i++) { const x = q[i] % w, y = (q[i] - x) / w; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy, n = Y * w + X; if (X >= 0 && Y >= 0 && X < w && Y < h && !seen[n] && a[n * 4 + 3]) { seen[n] = 1; q.push(n); } } }
+      all.push(q); }
+    const big = Math.max(0, ...all.map(q => q.length)); for (const q of all) if (q.length < Math.max(6, big * .4)) { gone += q.length; for (const n of q) a[n * 4 + 3] = 0; }
+    return gone;
+  }
   function paneOf(id) {
     let c = PANE.get(id); if (c !== undefined) return c; const s = ENV_SPR[id], im = s && ENVI[s[0]]; if (!s || !im || !(im.naturalWidth || im.width)) return null; c = null;
     try {
@@ -17745,6 +17830,7 @@ const DAYL = (() => {
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4, r = a[i], gg = a[i + 1], b = a[i + 2];
         const glass = x >= x0 && x < x1 && y >= y0 && y < y1 && (a[i + 3] < 40 || (dark ? r + gg + b < 150 : b > r + 5 && b >= gg - 1 && r + gg + b < 330));
         if (glass) { const k = (y - y0) / (y1 - y0); a[i] = 255; a[i + 1] = 206 - 46 * k; a[i + 2] = 118 - 50 * k; a[i + 3] = 235; n++; } else a[i + 3] = 0; }
+      n -= paneSpecks(a, w, h);
       g.clearRect(0, 0, w, h); if (n > 12) g.putImageData(d, 0, 0); else c = null;
     } catch (e) { c = null; }
     PANE.set(id, c); return c;
@@ -20359,7 +20445,7 @@ function ghSaid(text) {
 /* the Character page line */
 function ghLine() {
   if (!P || !P.greenhand) return '';
-  if (ghActive()) return `<div class="note" style="color:${GH.COLOR}">Greenhand: ${GH.leftText(P.greenhand)} of protection left. Say “${GH.RENOUNCE_LINE}” twice to give it up for good.</div>`;
+  if (ghActive()) return `<div class="note gh">Greenhand: ${GH.leftText(P.greenhand)} of protection left. Say “${GH.RENOUNCE_LINE}” twice to give it up for good.</div>`;
   return '';
 }
 /* load: a save from before the rule is a veteran; a damaged value never grants protection */
@@ -22775,7 +22861,7 @@ function npRel(e) {
 }
 
 /* ---------- log ---------- */
-function log(t, c, kind) { LOG.push({ t, c: c || '#e8e2d2', at: GT, kind: kind || 'sys' }); if (LOG.length > 300) LOG.shift(); renderLog(); }
+function log(t, c, kind) { LOG.push({ t, c: c || '#e8e2d2', at: GT, kind: kind || 'sys' }); if (LOG.length > 300) LOG.shift(); renderLog(); if (typeof winNote === 'function') winNote(t, c); }
 /* a line a newcomer has to have time to read (the first errand, how to walk): it stays for `keep` seconds instead of the usual 12 */
 function logKeep(t, c, keep) { log(t, c); LOG[LOG.length - 1].keep = keep; }
 function floater(x, y, t, c) { FX.push({ k: 'txt', x, y, t, c, t0: GT, dur: 1.1 }); }
@@ -23940,6 +24026,13 @@ function slotLabel(s) { if (!s) return ['+', 'empty']; if (s.k === 'eq') { const
 /* ---------- world interaction: gather, skin, fish, loot, NPCs, shrines, stations ---------- */
 function nodeAt(x, y) { const t = tAt(x, y); return NODE[t] ? { kind: 'node', x, y, t, skill: NODE[t], name: NODE_NAME[t] } : abMineNode(x, y, t); }   // v0.77: the King's Mine is mined UO-style, mountain and floor (src/abeerdoom.js)
 function nearestStation(kinds) { let best = null, bd = 9; for (const s of STATIONS) if (kinds.includes(s.k) && (!s.home || fnStationOk(s))) { const d = Math.hypot(s.x + .5 - P.x, s.y + .5 - P.y); if (d < bd) { bd = d; best = s; } } return bd <= 2.2 ? best : null; }
+/* a keeper you have dealt with stays your selection, so a smith who bought iron and stepped to the anvil got the shop again at every
+   Interact. Once their window has been open, a station nearer than they are comes first; a tap on them makes them the choice again */
+let SERVED = null;   // whom you dealt with last
+function stationFirst(n) {
+  if (!SERVED || SERVED !== n) return false;
+  const s = nearestStation(['forge', 'anvil', 'bench', 'still', 'fire', 'spin', 'loom']); return !!s && Math.hypot(s.x + .5 - P.x, s.y + .5 - P.y) < dist(n, P);
+}
 function interact() {
   if (AIM) { AIM = null; return; }
   if (P.ghost) { const r = nearestRes(); if (r && Math.hypot(r.x - P.x, r.y - P.y) <= 2.5) return resurrect(); return log('Walk to a shrine or healer to be restored. Follow the golden arrow.'); }
@@ -23950,7 +24043,7 @@ function interact() {
   if (interactExtra()) return;
   const sel = P.sel;
   if (sel && sel.kind === 'corpse' && dist(sel, P) <= 2) return openCorpse(sel);
-  if (sel && sel.kind === 'npc' && dist(sel, P) <= 2.5) return talk(sel);
+  if (sel && sel.kind === 'npc' && dist(sel, P) <= 2.5 && !stationFirst(sel)) return talk(sel);
   if (sel && sel.kind === 'node') { const d = Math.hypot(sel.x + .5 - P.x, sel.y + .5 - P.y); if (d <= (sel.skill === 'fishing' ? 8 : 2)) return startGather(sel); }   // out of reach: fall through to what is next to you
   // nearest thing in reach
   const near = ents.filter(e => !e.gone && ((e.kind === 'corpse' && dist(e, P) <= 2) || (e.kind === 'npc' && dist(e, P) <= 2.5))).sort((a, b) => dist(a, P) - dist(b, P))[0];
@@ -24062,7 +24155,7 @@ function openCorpse(c) {
   if (!lootGuard(c, 2)) return;
   const tok = P.opening = GT + .35; at(.35, () => { if (P.opening !== tok) return; P.opening = 0; if (lootGuard(c, 3, true)) { P.lootOpen = c; openPanel('loot'); sndAt('loot.rummage', c); } });
 }
-function talk(n) { if (n.escort) { say(n, pick(['Lead on, I will keep close.', 'Mind the road.', 'How far is it?']), 3); return; }   /* UOR-1d */ if (lawRefuses(n)) return; if (!P.ghost && n.name) questEvent({ type: 'talk', npc: n.name });   /* Stage 5: a starter errand can send you to speak to someone */ if (advTalk(n)) return; if (rlTalk(n)) return; if (n.dev) return say(n, n.nav && n.nav.state === 'moving' ? 'On my way to ' + (n.nav.goal.name || 'somewhere') + '.' : 'Just passing through.'); if (!P.ghost && teachesHere(n)) { P.talkTo = n; return openPanel('trainer'); } if (lifeTalk(n)) return; if (annTalk(n)) return; if (n.role === 'assay' || n.role === 'qsmith') { if (P.ghost) return; P.talkTo = n; return openPanel('guild'); } if (n.role === 'quaywarden') { if (P.ghost) return resurrect(); P.talkTo = n; return openPanel('quest'); } if (n.role === 'healer' || n.role === 'guard') { if (P.ghost) return resurrect(); say(n, n.role === 'guard' ? 'Keep the peace inside the Quay.' : 'Rest easy. Bind at the shrine if you travel.'); return; } P.talkTo = n; openPanel(n.role === 'banker' || n.role === 'campbank' ? 'bank' : n.role === 'trainer' ? 'trainer' : 'shop'); }
+function talk(n) { SERVED = n; if (n.escort) { say(n, pick(['Lead on, I will keep close.', 'Mind the road.', 'How far is it?']), 3); return; }   /* UOR-1d */ if (lawRefuses(n)) return; if (!P.ghost && n.name) questEvent({ type: 'talk', npc: n.name });   /* Stage 5: a starter errand can send you to speak to someone */ if (advTalk(n)) return; if (rlTalk(n)) return; if (n.dev) return say(n, n.nav && n.nav.state === 'moving' ? 'On my way to ' + (n.nav.goal.name || 'somewhere') + '.' : 'Just passing through.'); if (!P.ghost && teachesHere(n)) { P.talkTo = n; return openPanel('trainer'); } if (lifeTalk(n)) return; if (annTalk(n)) return; if (n.role === 'assay' || n.role === 'qsmith') { if (P.ghost) return; P.talkTo = n; return openPanel('guild'); } if (n.role === 'quaywarden') { if (P.ghost) return resurrect(); P.talkTo = n; return openPanel('quest'); } if (n.role === 'healer' || n.role === 'guard') { if (P.ghost) return resurrect(); say(n, n.role === 'guard' ? 'Keep the peace inside the Quay.' : 'Rest easy. Bind at the shrine if you travel.'); return; } P.talkTo = n; openPanel(n.role === 'banker' || n.role === 'campbank' ? 'bank' : n.role === 'trainer' ? 'trainer' : 'shop'); }
 
 /* ---------- world population ---------- */
 function populate() {
@@ -24584,7 +24677,7 @@ function doorAtScreen(wx, wy) { for (const d of DOORS) { const [mx, my] = doorMi
    every three tiles and a beam (kit art when the material has it); chimney = [x, y, id] places a stack */
 function kitBuilding(x, y, w, d, doorSide, mat, role, o) {
   if (((doorSide === 'E' || doorSide === 'W') && !(o && o.gable)) || (o && o.turn && (doorSide === 'S' || doorSide === 'N'))) return kitBuildingZ(x, y, w, d, doorSide, mat, role, o);
-  o = o || {}; const K = kitMat(mat), wall = K.wall, B = { x, y, w, h: d, role, cx: x + w / 2, cy: y + d / 2, kit: true, mat };
+  o = o || {}; const K = o.kmat || kitMat(mat), wall = K.wall, B = { x, y, w, h: d, role, cx: x + w / 2, cy: y + d / 2, kit: true, mat };   // o.kmat: a material set of its own (a player house's look, src/houselooks.js)
   const open = o.open === true ? doorSide : o.open, openY = open === 'S' ? y + d : open === 'N' ? y : null, kitOpen = !!ENV_SPR.post_timber;
   const gab = o.gable && (doorSide === 'E' || doorSide === 'W');   // gable door: on a short end wall (east or west) of the ridge-along-X building
   const doorX = !doorSide ? null : gab ? (doorSide === 'E' ? x + w : x) : o.doorAt !== undefined ? o.doorAt : x + (w >> 1), doorY = gab ? (o.doorAt !== undefined ? o.doorAt : y + (d >> 1)) : doorSide === 'S' ? y + d : y;
@@ -24611,7 +24704,7 @@ function kitBuilding(x, y, w, d, doorSide, mat, role, o) {
       if (doorSide === 'E') { place('foundation_step_z', ex, y + j, { d: ex + y + j + .3 }); place('lantern_wall_lit', ex + .12, y + j + .88, { h: 1.58, d: ex + y + j + 1.05, grp, near: true }); LIGHTS.push({ x: ex + .3, y: y + j + 1, r: 4 }); } } }
   for (const [cx, cy] of [[x, y], [x + w, y], [x, y + d], [x + w, y + d]]) if (!(corner0 && corner0.has(cx + ',' + cy))) place(cy === openY && kitOpen ? 'post_timber' : K.corner, cx, cy, { d: cx + cy + .02, grp, near: cx === x + w || cy === y + d, col: true });
   // roof: gabled pairs along X, back to front; drawn as one group just behind the front corner
-  const vF = K.roofFar.replace('roof_slate_', 'roof_slate_verge_'), vN = K.roofNear.replace('roof_slate_', 'roof_slate_verge_');   // slate overhang past each gable
+  const vF = K.vergeFar || K.roofFar.replace('roof_slate_', 'roof_slate_verge_'), vN = K.vergeNear || K.roofNear.replace('roof_slate_', 'roof_slate_verge_'), KIT_VALLEY = K.valley || KIT_VALLEY0;   // slate overhang past each gable
   const joinW = o.join === 'W' && o.valley, va = o.valley && o.valley.a0 !== undefined ? o.valley : null;   // L wings: see kitBuildingL
   const roof = []; for (let z = y; z < y + d; z += 2) {
     // back to front: the far gable end and its verge first, so the slopes cover it; the near gable end and its verge last
@@ -24622,6 +24715,7 @@ function kitBuilding(x, y, w, d, doorSide, mat, role, o) {
       const vi = va && z + 2 >= y + d && x + i >= va.a0 && x + i < va.a1 ? (x + i - va.a0) & 1 : -1;   // the main roof's half of the valley over a wing
       roof.push([alt(vi < 0 ? K.roofNear : vi ? KIT_VALLEY.b : KIT_VALLEY.a, x + i), x + i, z + 1]); }
     roof.push([K.gableFar, x + w, z], [K.gableNear, x + w, z + 1]);
+    if (vF === K.roofFar) roof.push([vF, x + w - 1 / 32, z], [vN, x + w - 1 / 32, z + 1]);   // a shingle roof reaches past the gable with one more tile: a pixel of overlap, or the gable shows through the joint as a dotted line
     if (vF && ENV_SPR[vF]) roof.push([vF, x + w, z], [vN, x + w, z + 1]); }
   if (o.chimney === false) { } else if (o.chimney) roof.push([o.chimney[2] || K.chimney, o.chimney[0], o.chimney[1]]); else if (K.chimney && mat !== 'whitewash') roof.push([K.chimney, x + .45, y + .8]);
   B.roof = roof; place('__roof', x, y, { d: x + w + y + d - .4, grp, roof: true, bx: x + (w >> 1), by: y + (d >> 1) });
@@ -24632,7 +24726,7 @@ function kitBuilding(x, y, w, d, doorSide, mat, role, o) {
    pieces mirrored (kitMirror), which is exactly the X building with the world X and Y swapped. Mirrored slopes sit on the long Z
    walls and mirrored gables on the short X walls, so they are lifted or lowered by the height difference between those walls. */
 function kitBuildingZ(x, y, w, d, doorSide, mat, role, o) {
-  o = o || {}; const K = kitMat(mat), wall = K.wall, B = { x, y, w, h: d, role, cx: x + w / 2, cy: y + d / 2, kit: true, mat, axis: 'z' };
+  o = o || {}; const K = o.kmat || kitMat(mat), wall = K.wall, B = { x, y, w, h: d, role, cx: x + w / 2, cy: y + d / 2, kit: true, mat, axis: 'z' };
   const open = o.open === true ? doorSide : o.open, openX = open === 'E' ? x + w : open === 'W' ? x : null, kitOpen = !!ENV_SPR.post_timber;
   const gab = doorSide === 'S' || doorSide === 'N';   // gable door: on a short end wall (south or north), as the unturned building's door
   const doorX = !doorSide ? null : gab ? (o.doorAt !== undefined ? o.doorAt : x + (w >> 1)) : doorSide === 'E' ? x + w : x, doorY = gab ? (doorSide === 'S' ? y + d : y) : o.doorAt !== undefined ? o.doorAt : y + (d >> 1);
@@ -24663,7 +24757,7 @@ function kitBuildingZ(x, y, w, d, doorSide, mat, role, o) {
   // roof: the X building's pieces mirrored, pairs along Y, back (west) to front (east)
   const wx = ENV_SPR[`wall_${wall}_x`], wz = ENV_SPR[`wall_${wall}_z`], lift = wx && wz ? (wz[6] - wx[6]) / 32 : 0;   // + : the Z walls stand taller
   const M = kitMirror, rF = M(K.roofFar), rN = M(K.roofNear), gF = M(K.gableFar), gN = M(K.gableNear);
-  const vF0 = K.roofFar.replace('roof_slate_', 'roof_slate_verge_'), vF = ENV_SPR[vF0] ? M(vF0) : null, vN = vF ? M(K.roofNear.replace('roof_slate_', 'roof_slate_verge_')) : null;
+  const vF0 = K.vergeFar || K.roofFar.replace('roof_slate_', 'roof_slate_verge_'), vF = ENV_SPR[vF0] ? M(vF0) : null, vN = vF ? M(K.vergeNear || K.roofNear.replace('roof_slate_', 'roof_slate_verge_')) : null, KIT_VALLEY = K.valley || KIT_VALLEY0;
   const S = (id, px, py, up) => [id, px - up, py - up];   // raise a piece by `up` (x+y) units: SY drops 2·HH px per unit
   const joinN = o.join === 'N' && o.valley, va = o.valley && o.valley.a0 !== undefined ? o.valley : null;   // L wings: see kitBuildingL
   const roof = []; for (let z = x; z < x + w; z += 2) {
@@ -24674,6 +24768,7 @@ function kitBuildingZ(x, y, w, d, doorSide, mat, role, o) {
       const vj = va && z + 2 >= x + w && y + j >= va.a0 && y + j < va.a1 ? (y + j - va.a0) & 1 : -1;   // the main roof's half of the valley beside a wing
       roof.push(S(vj < 0 ? alt(rN, y + j) : M(alt(vj ? KIT_VALLEY.b : KIT_VALLEY.a, y + j)), z + 1, y + j, lift)); }
     roof.push(S(gF, z, y + d, -lift), S(gN, z + 1, y + d, -lift));
+    if (vF0 === K.roofFar && vF) roof.push(S(vF, z, y + d - 1 / 32, lift), S(vN, z + 1, y + d - 1 / 32, lift));   // as in kitBuilding: no gable showing through the joint
     if (vF) roof.push(S(vF, z, y + d, lift), S(vN, z + 1, y + d, lift)); }
   if (o.chimney === false) { } else if (o.chimney) roof.push([o.chimney[2] || K.chimney, o.chimney[0], o.chimney[1]]); else if (K.chimney && mat !== 'whitewash') roof.push([K.chimney, x + .8, y + .45]);
   B.roof = roof; place('__roof', x, y, { d: x + w + y + d - .4, grp, roof: true, bx: x + (w >> 1), by: y + (d >> 1) });
@@ -24692,25 +24787,25 @@ function kitBuildingZ(x, y, w, d, doorSide, mat, role, o) {
    The wing is its own KBUILD record (role 'wing', .main = the main block): rectangle tests, floors and decor see both rectangles;
    insideBuild answers with the main block, so the whole roof fades together. Needs the slate roof (the kit's valley art); other
    roofs get the same footprint with the wing's gable butted against the main eave. */
-const KIT_VALLEY = { a: 'roof_slate_valley_a_x', b: 'roof_slate_valley_b_x', c: 'roof_slate_valley_c_x', d: 'roof_slate_valley_d_x' };
+const KIT_VALLEY0 = { a: 'roof_slate_valley_a_x', b: 'roof_slate_valley_b_x', c: 'roof_slate_valley_c_x', d: 'roof_slate_valley_d_x' };
 function kitCut(c, x, y, w, d) {
   if (!c) return () => false; const a0 = c.a0 !== undefined ? c.a0 : -1e9, a1 = c.a1 !== undefined ? c.a1 : 1e9;
   if (c.side === 'S' || c.side === 'N') { const ey0 = c.side === 'S' ? y + d : y; return (ax, ex, ey) => ax === 'x' && ey === ey0 && ex >= a0 && ex < a1; }
   const ex0 = c.side === 'E' ? x + w : x; return (ax, ex, ey) => ax === 'z' && ex === ex0 && ey >= a0 && ey < a1;
 }
 function kitBuildingL(x, y, w, d, doorSide, mat, role, o) {
-  const wg = o.wing, K = kitMat(mat), slate = K.roofFar === 'roof_slate_far_x' && ['a', 'b', 'c', 'd'].every(k => !!ENV_SPR[KIT_VALLEY[k]]);
+  const wg = o.wing, K = o.kmat || kitMat(mat), KIT_VALLEY = K.valley || KIT_VALLEY0, slate = (K.roofFar === 'roof_slate_far_x' || !!K.valley) && ['a', 'b', 'c', 'd'].every(k => !!ENV_SPR[KIT_VALLEY[k]]);
   const base = Object.assign({}, o); delete base.wing; delete base.turn;
   const corners = (bx, by, bw, bd) => new Set([[bx, by], [bx + bw, by], [bx, by + bd], [bx + bw, by + bd]].map(c => c[0] + ',' + c[1]));
   let A, Wg; const turned = !!o.turn || ((doorSide === 'E' || doorSide === 'W') && !o.gable);   // as kitBuilding decides: an east or west door turns the block
   if (!turned) {   // main ridge along X; the wing hangs south from one end
     const wx = wg.at === 'E' ? x + w - wg.w : x, wy = y + d;
     A = kitBuilding(x, y, w, d, doorSide, mat, role, Object.assign(base, { cut: { side: 'S', a0: wx, a1: wx + wg.w }, valley: slate && { a0: wx, a1: wx + wg.w } }));
-    Wg = kitBuildingZ(wx, wy, wg.w, wg.d, wg.door || null, mat, 'wing', { join: 'N', valley: slate, cut: { side: 'N' }, skipCorners: corners(x, y, w, d), chimney: false });
+    Wg = kitBuildingZ(wx, wy, wg.w, wg.d, wg.door || null, mat, 'wing', { join: 'N', valley: slate, cut: { side: 'N' }, skipCorners: corners(x, y, w, d), chimney: false, kmat: o.kmat });
   } else {         // main ridge along Y; the wing runs east from one end
     const wy = wg.at === 'S' ? y + d - wg.d : y, wx = x + w;
     A = kitBuildingZ(x, y, w, d, doorSide, mat, role, Object.assign(base, { cut: { side: 'E', a0: wy, a1: wy + wg.d }, valley: slate && { a0: wy, a1: wy + wg.d } }));
-    Wg = kitBuilding(wx, wy, wg.w, wg.d, wg.door || null, mat, 'wing', { join: 'W', valley: slate, cut: { side: 'W' }, skipCorners: corners(x, y, w, d), gable: wg.door === 'E', chimney: false });
+    Wg = kitBuilding(wx, wy, wg.w, wg.d, wg.door || null, mat, 'wing', { join: 'W', valley: slate, cut: { side: 'W' }, skipCorners: corners(x, y, w, d), gable: wg.door === 'E', chimney: false, kmat: o.kmat });
   }
   Wg.main = A; Wg.floor = A.floor; A.wings = [Wg]; A.lshape = turned ? 'E' + wg.at : 'S' + wg.at;
   return A;
@@ -25608,6 +25703,17 @@ function canInteract() {
   const fx = Math.floor(P.x), fy = Math.floor(P.y); for (let y = fy - 1; y <= fy + 1; y++) for (let x = fx - 1; x <= fx + 1; x++) { const t = tAt(x, y); if (NODE[t] || t === T.SD || t === T.SU) return true; if (t === T.WA && SF.count(P.pack, 'rod')) return true; }
   return false;
 }
+/* where the HUD stands, for the golden arrow; read a few times a second */
+const ARW = { at: -1e9, r: [], last: null };
+/* where message lines can be seen: older ones run out over the top of the log's box and are cut there, but still have a place on the page */
+function logRects() { const el = document.getElementById('log'); if (!el || el.hidden) return []; const box = el.getBoundingClientRect(), cut = getComputedStyle(el).overflowY !== 'visible';
+  return [...el.children].map(e => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right, width: r.width, top: cut ? Math.max(r.top, box.top) : r.top, bottom: cut ? Math.min(r.bottom, box.bottom) : r.bottom }; }).filter(r => r.width && r.bottom > r.top); }
+function arrowHud() {
+  const now = performance.now(); if (now - ARW.at < 300) return ARW.r; ARW.at = now; ARW.r = [];
+  for (const el of document.querySelectorAll('#me,#obj,#owbar,#topr,#tgt,#abar,#abar .abtg button,#abar .qbtab,#abar .pftab,#act button,#b-say')) { const r = el.getBoundingClientRect(); if (r.width && r.height && getComputedStyle(el).visibility !== 'hidden') ARW.r.push(r); }
+  const lg = document.getElementById('log'); if (lg && !lg.classList.contains('hush')) ARW.r.push(...logRects());
+  return ARW.r;
+}
 function questMarkers(g, S) {
   const o = questObjective(); const mk = (wx, wy, ch, h) => { const [x, y] = S(wx, wy); const yy = y - h / CAM.f - 14 + Math.sin(GT * 4) * 3; g.font = `bold 22px ${PXF}`; g.lineWidth = 4; g.strokeStyle = '#000'; g.strokeText(ch, x, yy); g.fillStyle = '#ffd23a'; g.fillText(ch, x, yy); };
   const s = Q().beacon, qw = ents.find(e => e.role === 'quaywarden');
@@ -25618,11 +25724,18 @@ function questMarkers(g, S) {
     if (ch) mk(n.x, n.y, ch, 94); }
   const lead = o && (o.id || o.lead);   // lead: an errand that is no quest (the court) has the arrow too: its line said to follow one and there was none
   if (!lead || !o.at || P.ghost) return;
-  /* the arrow on the edge of the view toward what is out of it: a golden head, the name and the metres */
+  /* the arrow on the edge of the view toward what is out of it: a golden head, the name and the metres. Both keep off the HUD: on a
+     phone held sideways an errand to the south had its arrow under the action bar, held upright under Interact. The head comes in along
+     its line until it is clear, else stands a little aside and still points the way; the words take the first clear place around it. */
   const arrow = (wx, wy, name) => { const d = Math.hypot(wx - P.x, wy - P.y), [tx, ty] = S(wx, wy), [px, py] = S(P.x, P.y); if (d <= 4 || (tx > 40 && tx < VW - 40 && ty > 70 && ty < VH - 70)) return;
-    const a = Math.atan2(ty - py, tx - px), rad = Math.min(VW, VH) * .34, cx = VW / 2 + Math.cos(a) * rad, cy = VH / 2 + Math.sin(a) * rad, t = (name ? name + ' · ' : '') + Math.round(d) + ' m';
+    const a = Math.atan2(ty - py, tx - px), t = (name ? name + ' · ' : '') + Math.round(d) + ' m', R0 = arrowHud(), hit = (l, u, r, b) => l < 0 || u < 0 || r > VW || b > VH || R0.some(q => l < q.right && r > q.left && u < q.bottom && b > q.top);
+    const far = Math.min(VW, VH) * .34, spot = (t, r) => [VW / 2 + Math.cos(t) * r, VH / 2 + Math.sin(t) * r]; let c = null;
+    for (const da of [0, .3, -.3, .6, -.6, .9, -.9, 1.2, -1.2, 1.5, -1.5]) { for (let r = far; r >= 50 && !c; r -= 8) { const q = spot(a + da, r); if (!hit(q[0] - 16, q[1] - 16, q[0] + 16, q[1] + 16)) c = q; } if (c) break; }
+    const [cx, cy] = c || spot(a, far);
     g.save(); g.translate(cx, cy); g.rotate(a); g.fillStyle = '#ffd23a'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.moveTo(18, 0); g.lineTo(-10, -12); g.lineTo(-4, 0); g.lineTo(-10, 12); g.closePath(); g.fill(); g.stroke(); g.restore();
-    g.font = `bold 12px ${PXF}`; g.lineWidth = 3; g.strokeStyle = '#000'; g.strokeText(t, cx, cy + 26); g.fillStyle = '#ffd23a'; g.fillText(t, cx, cy + 26); };
+    g.font = `bold 12px ${PXF}`; g.lineWidth = 3; const hw = g.measureText(t).width / 2 + 3, mid = cl(cx, hw + 3, Math.max(hw + 3, VW - hw - 3)), at = [[mid, cy + 26], [cx + 22 + hw, cy + 4], [cx - 22 - hw, cy + 4], [mid, cy - 20], [cx + 22 + hw, cy - 14], [cx + 22 + hw, cy + 22], [cx - 22 - hw, cy - 14], [cx - 22 - hw, cy + 22], [mid, cy - 38], [mid, cy + 44]], me = playerKeepOut(), own = q => q[0] - hw < me.right + 40 && q[0] + hw > me.left - 40 && q[1] - 11 < me.bottom && q[1] + 4 > me.top - 16,   /* nor over your own name */
+      ok = at.filter(q => !hit(q[0] - hw, q[1] - 11, q[0] + hw, q[1] + 4)), [lx, ly] = ok.find(q => !own(q)) || ok[0] || at[0];
+    g.strokeStyle = '#000'; g.strokeText(t, lx, ly); g.fillStyle = '#ffd23a'; g.fillText(t, lx, ly); ARW.last = { head: [cx, cy], text: [lx - hw, ly - 11, lx + hw, ly + 4], t }; };
   /* underground or upstairs, with the errand out in the open: the stairs that lead there. The straight line pointed at a dungeon's wall */
   const T1 = o.way || (o.at.kind ? o.at : { x: o.at.x + .5, y: o.at.y + .5 }), up = surfaceOf(P.x, P.y).stair; if (up && !surfaceOf(T1.x, T1.y).stair) { mk(up[0] + .5, up[1] + .5, '!', 54); arrow(up[0] + .5, up[1] + .5, 'the way out'); return; }
   if (o.way) { mk(o.way.x, o.way.y, '!', 54); arrow(o.way.x, o.way.y, o.way.n); }   // a way in to find first (the castle gate, then the hall's door): the straight line ended at a wall
@@ -26713,13 +26826,13 @@ function npOverlay(g, S) {
     lb.e = e; lb.x = Math.round(x); lb.y = Math.round(top); lb.text = text; lb.color = r.color; lb.glow = typeof owStdCarrier === 'function' && !!owStdCarrier(e); lb.bar = bar; lb.tele = tele; lb.say = say; lb.dim = (self && !!P.hidden) || (!!e.ghost && !self);   // BW-06: glow = a standard bearer's name glows purple
     lb.w = Math.max(text ? npW(font, text) + 4 : 0, bar ? 36 : 0, tele ? 12 : 0); lb.h = (text ? fs + 2 : 0) + (bar ? 6 : 0) + (tele ? 18 : 0);
     if (say) {   // QA-12 (PR #690): the speech bubble is part of the label's box, so bubbles and names step out of each other's way too
-      g.font = `13px ${PXF}`; if (e.say._w !== e.say.t) { e.say._w = e.say.t; e.say._l = CHATR.wrap(e.say.t, s => g.measureText(s).width, 190); }
+      g.font = `13px ${PXF}`; const sw = VH < 500 && VW > VH ? 280 : 190; if (e.say._w !== e.say.t || e.say._s !== sw) { e.say._w = e.say.t; e.say._s = sw; e.say._l = CHATR.wrap(e.say.t, s => g.measureText(s).width, sw); }   // wider on a phone held sideways: a tall bubble hid whoever spoke
       lb.sw = Math.max(...e.say._l.map(s => g.measureText(s).width)) + 12; lb.sh = e.say._l.length * 16 + 4; lb.w = Math.max(lb.w, lb.sw); lb.h += lb.sh + 1; g.font = font;
     }
     lb.pri = sel ? 0 : self ? 1 : (tele || (e.kind === 'mon' && e.target === P)) ? 2 : isC ? 4 : say ? 2.5 : 3; lb.d = Math.round(Math.hypot(e.x - P.x, e.y - P.y) * 100); lb.key = String(e.actorId || e.aid || e.id || e.name || ''); lb.oy = 0; lb.crowded = false;
   }
   L.length = n; NPL.layout(L, { gap: 1, maxShift: 10 }); NPM.shown = n;
-  if (L.some(l => l.say) && phoneUI()) speechClear(L);
+  if (L.some(l => l.say) && phoneUI()) speechClear(L); else if (SPQ.hush) speechHush(false);
   g.textAlign = 'center'; g.lineJoin = 'round';
   for (const lb of L) {
     const e = lb.e; let b = lb.y - lb.oy; g.globalAlpha = lb.dim ? .6 : lb.crowded ? .8 : 1;
@@ -26738,16 +26851,24 @@ function npOverlay(g, S) {
   g.globalAlpha = 1; g.textBaseline = 'alphabetic';
 }
 /* on a phone nothing covers what is being said: a bubble is moved below (or beside) the top bar, the status panel, the errand
-   line, the minimap and the target bar, and kept on the screen */
+   line, the minimap and the target bar, and kept on the screen. The message lines lie over the world too: a bubble steps below them
+   when that is a small step, otherwise they fade until the speaker is done (a line lives 12 s, a bubble 3) */
+const SPQ = { hush: false, box: null };   // box: where the last bubble was drawn (tests)
+function speechHush(on) { if (SPQ.hush === on) return; SPQ.hush = on; const el = $('#log'); if (el) el.classList.toggle('hush', on); }
 function speechClear(L) {
   const boxes = []; for (const q of ['#owbar', '#me', '#obj', '#topr', '#tgt']) { const el = $(q); if (!el || el.hidden) continue; const r = el.getBoundingClientRect(); if (r.width && r.height && r.top < VH / 2) boxes.push(r); }
+  const lines = logRects(), ab = $('#abar'), floor = ab && !ab.hidden ? ab.getBoundingClientRect().top || VH : VH; let hush = false;
   for (const lb of L) { if (!lb.say) continue;
     const hw = lb.sw / 2; lb.x = Math.round(cl(lb.x, hw + 4, VW - hw - 4));
     let top = lb.y - lb.oy - lb.h; const was = top;
     for (let k = 0; k < 2; k++) for (const r of boxes) if (lb.x + hw > r.left && lb.x - hw < r.right && top < r.bottom + 2 && top + lb.sh > r.top) top = r.bottom + 2;
     if (top < 4) top = 4;
-    lb.y += Math.round(top - was);
+    const over = r => lb.x + hw > r.left && lb.x - hw < r.right && top < r.bottom && top + lb.sh > r.top, base = top;
+    for (const r of lines) if (over(r)) top = r.bottom + 2;
+    if (top - base > 44 || top + lb.sh > floor) { top = base; hush = hush || lines.some(over); }
+    lb.y += Math.round(top - was); SPQ.box = [lb.x - hw, top, lb.x + hw, top + lb.sh];
   }
+  speechHush(hush);
 }
 /* crisp text overlay in CSS pixels. Ghosts get no names, health or enemy information (§4). */
 function drawOverlay(camX, camY) {
@@ -26874,7 +26995,7 @@ function renderLog() { const el = $('#log'); if (!el) return; el.innerHTML = LOG
 
 /* ---------- panels ---------- */
 let PANEL = null, PTAB = null, ASSIGN = null, lootFar = false;   // lootFar: the open loot window is out of reach (2 m), its note shown
-function resetInput() { PT = null; JOY.on = false; JOY.sprint = false; RMB.on = false; HELD.clear(); RUNK.clear(); for (const key in KEYS) KEYS[key] = 0; }
+function resetInput() { PT = PT2 = null; JOY.on = false; JOY.sprint = false; RMB.on = false; HELD.clear(); RUNK.clear(); for (const key in KEYS) KEYS[key] = 0; }
 addEventListener('blur', resetInput);
 document.addEventListener('visibilitychange', () => { if (document.hidden) resetInput(); });   // a hidden tab never hears the key going up
 function openPanel(k, tab) { if (k === 'gear') { openCharacter(); return; } PANEL = k; PTAB = tab || null; if (k === 'help' && P && P.cx && !(typeof ONW !== 'undefined' && ONW)) questEvent({ type: 'help' }); renderPanel(true); }   // batch 5: Where to Turn (online the server counts the Help page)   // v0.64: Gear, Equip and the paper doll are one Character window   // QA 2026-12-18 UX-05: a window opening never lets go of a held walking key, the right mouse or the stick (UO style: windows are not modal; a text field, chat, blur and a hidden tab still release them)
@@ -27095,13 +27216,14 @@ const PANELS = {
     for (const it of c.cont.items) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${btn('take', 'Take', { u: it.uid })}${it.qty > 1 ? btn('take', 'Half', { u: it.uid, half: 1 }) : ''}</div>`;
     if (c.mon && !c.skinned) h += '<p>' + btn('skin', 'Carve the remains', {}) + '</p>';
     return [cap1(c.name), h]; },
-  bank: () => { let h = `<div class="note">Bank storage is safe when you die. One account at every bank in Anniabreen, and at a camp's strongbox.</div>${btn('depgold', 'Deposit all gold', {}, 'ac')}${P.talkTo && npcAvail(P.talkTo) ? gqHere(P.talkTo).map(gqBlock).join('') : ''}<div class="sec">Bank (${SF.count(P.bank, 'gold')} gold)</div>`;
+  bank: () => { const bw = P.talkTo && npcAvail(P.talkTo) ? gqHere(P.talkTo) : [], bankNow = id => gq(id).s === 'active' || (gq(id).s === 'done' && gqOwed(id));   /* the banker's work: what is in hand on top (to claim it), the rest under your own things */ let h = `<div class="note">Bank storage is safe when you die. One account at every bank in Anniabreen, and at a camp's strongbox.</div>${btn('depgold', 'Deposit all gold', {}, 'ac')}${bw.filter(id => bankNow(id)).map(gqBlock).join('')}<div class="sec">Bank (${SF.count(P.bank, 'gold')} gold)</div>`;
     h += noteRow();   // UOR-1a: write a bank note
     if (!P.bank.items.length) h += '<p class="note">Empty.</p>'; for (const it of P.bank.items) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${it.id === 'bank_note' ? btn('notecash', 'Cash', { u: it.uid }, 'ac') : ''}${it.qty > 1 && SF.ITEMS[it.id].stack ? `<input id="bankq-${it.uid}" type="number" inputmode="numeric" min="1" max="${it.qty}" step="1" value="${Math.max(1, Math.floor(it.qty / 2))}" style="width:5em" aria-label="How many to take out">${btn('wd', 'Take', { u: it.uid, part: 1 })}` : ''}${btn('wd', it.qty > 1 ? 'Take all' : 'Withdraw', { u: it.uid })}</div>`;
     h += '<div class="sec">Pack</div>'; for (const it of P.pack.items) if (SF.ITEMS[it.id].trade) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${it.id === 'bank_note' ? btn('notecash', 'Cash', { u: it.uid }, 'ac') : ''}${btn('dep', 'Deposit', { u: it.uid })}</div>`;
     for (const s of SF.EQ.SLOT_IDS) { const it = P.equip[s]; if (it && SF.ITEMS[it.id].trade) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))} <span class="note">worn</span></span>${btn('depeq', 'Deposit', { s })}</div>`; }
+    const open = id => gq(id).s === 'none' && (!GQD[id].after || gq(GQD[id].after).s === 'done') && !gqShut(id); h += [...bw.filter(open), ...bw.filter(id => !open(id) && !bankNow(id))].map(gqBlock).join('');   // offers, then what is still locked or done
     return [P.talkTo ? P.talkTo.name : 'Bank', h]; },
-  shop: () => { const n = P.talkTo; if (!npcAvail(n) || dist(n, P) > 4) return null; const stock = mktShopIds(n), work = gqHere(n), oc = typeof owShopNums === 'function' ? owShopNums(n) : null; const tab = PTAB || (work.some(id => gqReady(id) || (gq(id).s === 'done' && gqOwed(id)) || (id === (P.cx && P.cx.track) && gq(id).s === 'none')) ? 'work' : 'buy'); let h = `<div class="tabs">${btn('tab', 'Buy', { t: 'buy' }, tab === 'buy' ? 'ac' : '')}${btn('tab', 'Sell', { t: 'sell' }, tab === 'sell' ? 'ac' : '')}${SF.SK.TRAINERS[n.role] ? btn('tab', 'Lessons', { t: 'learn' }, tab === 'learn' ? 'ac' : '') : ''}${work.length ? btn('tab', 'Work' + (work.some(id => gq(id).s === 'none' && !gqShut(id)) ? ' !' : ''), { t: 'work' }, tab === 'work' ? 'ac' : '') : ''}${SF.NPC_REPAIR.roles[n.role] ? btn('tab', 'Repair', { t: 'repair' }, tab === 'repair' ? 'ac' : '') : ''}${typeof woCraft === 'function' && woCraft(n) ? btn('tab', 'Orders', { t: 'orders' }, tab === 'orders' ? 'ac' : '') : ''}<span class="note" style="margin-left:auto">${SF.count(P.pack, 'gold')} gold${tab === 'sell' && (oc ? oc.purse !== undefined : mktPurse(n) !== null) ? ' · keeper has ' + (oc ? oc.purse : mktPurse(n)) : ''}</span></div>`;
+  shop: () => { const n = P.talkTo; if (!npcAvail(n) || dist(n, P) > 4) return null; const stock = mktShopIds(n), work = gqHere(n), oc = typeof owShopNums === 'function' ? owShopNums(n) : null; const tab = PTAB || (work.some(id => gqReady(id) || (gq(id).s === 'done' && gqOwed(id)) || (id === (P.cx && P.cx.track) && gq(id).s === 'none')) ? 'work' : 'buy'); PTAB = tab;   /* sticky, as the trainer's: the keeper's last words after a hand-in stay up instead of flipping to Buy */ let h = `<div class="tabs">${btn('tab', 'Buy', { t: 'buy' }, tab === 'buy' ? 'ac' : '')}${btn('tab', 'Sell', { t: 'sell' }, tab === 'sell' ? 'ac' : '')}${SF.SK.TRAINERS[n.role] ? btn('tab', 'Lessons', { t: 'learn' }, tab === 'learn' ? 'ac' : '') : ''}${work.length ? btn('tab', 'Work' + (work.some(id => gq(id).s === 'none' && !gqShut(id)) ? ' !' : ''), { t: 'work' }, tab === 'work' ? 'ac' : '') : ''}${SF.NPC_REPAIR.roles[n.role] ? btn('tab', 'Repair', { t: 'repair' }, tab === 'repair' ? 'ac' : '') : ''}${typeof woCraft === 'function' && woCraft(n) ? btn('tab', 'Orders', { t: 'orders' }, tab === 'orders' ? 'ac' : '') : ''}<span class="note" style="margin-left:auto">${SF.count(P.pack, 'gold')} gold${tab === 'sell' && (oc ? oc.purse !== undefined : mktPurse(n) !== null) ? ' · keeper has ' + (oc ? oc.purse : mktPurse(n)) : ''}</span></div>`;
     { const tn = (tab === 'buy' || tab === 'sell') && typeof mktTradeNote === 'function' ? mktTradeNote(n) : ''; if (tn) h += `<div class="note">${esc(tn)}</div>`; }   // SBX-5: what this town has plenty of and lacks (shared/towntrade.js)
     if (tab === 'work') h += work.map(gqBlock).join('');
     else if (tab === 'learn') h += trainerRows(n);
@@ -27194,7 +27316,7 @@ const ACT = {
     const pk = P.pack, order = pk.items.slice(), coins = order.filter(i => i.id === 'gold').map(i => [i, i.qty]);
     if (!SF.removeQty(pk, 'gold', p)) { if (q.undo) q.undo(); return log('Not enough gold.', '#ffb070'); }
     const r = SF.addItem(pk, it, cap()); if (!r.ok) { for (const [i, n] of coins) i.qty = n; pk.items.length = 0; pk.items.push(...order); pk.ver++; if (q.undo) q.undo(); return log(r.reason, '#ffb070'); }
-    snd('loot.coin'); questEvent({ type: 'trade', op: 'buy' }); renderPanel(); },
+    snd('loot.coin'); logBought([[d.id, +d.n]], p); questEvent({ type: 'trade', op: 'buy' }); renderPanel(); },
   statlock: d => { const k = d.k; if (!SF.STATS.KEYS.includes(k)) return; const cur = (P.statLocks || SF.STATS.newLocks())[k]; SF.STATS.setLock(P, k, SF.STATS.cycleLock(cur)); save(); eqChanged(); renderPanel(); },
   nrepair: d => { mypRepair(d); renderPanel(); },
   wotake: () => { woTake(); renderPanel(); }, wofill: d => { woFill(d); renderPanel(); },   // work orders (SBX-3, src/workorders-ui.js)
@@ -27523,7 +27645,7 @@ const GQD = {
     reward: { gold: 15 }, done: '“It follows you. Good. Larger beasts need more skill, and more patience. Ask me about lore, if you wish to know what a creature eats.”',
     next: 'More starter errands open in a later build.' },
   WM1: { id: 'WM1', guild: 'abbarracks', npc: 'trainer', town: 'abeerdoom', giver: 'Sergeant-at-arms Roderic Hale', skill: 'swordsmanship', min: 0, plain: true, n: 'Stand and Stand Down',
-    say: '“A weapon is drawn only in war mode. Peace is the default; nobody swings in peace, so you cannot start a brawl by accident. Press Tab (the War button on a phone) to go to war, pick a target, and Q cycles between targets. A soldier who cannot stand down is a danger to his own side: go to war now, then back to peace.”',
+    say: '“A weapon is drawn only in war mode. Peace is the default; nobody swings in peace, so you cannot start a brawl by accident. Press Tab (the Peace button on a phone, which then reads War) to go to war, pick a target, and Q cycles between targets. A soldier who cannot stand down is a danger to his own side: go to war now, then back to peace.”',
     grant: [],
     steps: [
       { t: () => `Enter war mode (${tutWarKey()})`, short: 'Enter war mode', need: 1, ev: e => e.type === 'war' && e.on ? 1 : 0, at: () => gqNpc(GQD.WM1) },
@@ -27970,7 +28092,7 @@ const GQD = {
 /* Stage 2 helpers: the melee weapon families Hale drills, the war-mode key, day and night, the dagger chance, and where the work is */
 const TUT_MELEE = ['swordsmanship', 'macefighting', 'fencing'];
 const tutMelee = w => !!w && TUT_MELEE.includes(w.skill) && !w.ammo && w.fam !== 'Unarmed';
-const tutWarKey = () => 'Tab on a keyboard, the War button on a phone';
+const tutWarKey = () => 'Tab on a keyboard, the Peace button on a phone';
 const tutDay = () => { const h = typeof hourOfDay === 'function' ? hourOfDay() : 12; return h >= 6 && h < 20; };
 const tutDaggerPct = () => Math.round(SF.craftPlan(P, P.pack, SF.RECIPE.dagger, 'iron').chance * 100);
 const TUT_SPOT = {
@@ -28077,9 +28199,16 @@ function guildObjective() {
 }
 const rwItem = i => i.n || 'a fresh ' + SF.ITEMS[i.id].n.toLowerCase();
 function gqRewardText(d) { return `${d.reward.gold} gold${(d.reward.items || []).map(i => ' and ' + rwItem(i)).join('')}`; }
+/* the skill a quest belongs to, in words: "Mining 0" beside its name read like part of the name */
+const gqSkillText = d => d.plain ? '' : SF.SKILL[d.skill].n + (d.min > 0 ? ` ${d.min} or more` : ', no skill needed yet');
+/* one line for a purchase: what, how many and the price ("You buy 20 bandages for 60 gold."); got: [item id, how many] pairs */
+function logBought(got, price) {
+  const what = got.map(([id, n]) => (n > 1 ? n + ' × ' : '') + ((SF.ITEMS[id] || {}).n || id)).join(' and ');
+  log(`Bought ${what}${price > 0 ? ` for ${SF.goldText(price)} gold` : ''}.`, '#ffe08a');
+}
 function gqBlock(id) {
   if (gqSeasonOff(id)) return '';
-  const d = GQD[id], q = gq(id); let h = `<div class="sec">${esc(d.n)}${d.plain ? '' : ` <span class="note">· ${SF.SKILL[d.skill].n} ${d.min}</span>`}</div>`;
+  const d = GQD[id], q = gq(id); let h = `<div class="sec">${esc(d.n)}${d.plain ? '' : ` <span class="note">· ${gqSkillText(d)}</span>`}</div>`;
   if (q.s === 'none' && d.after && gq(d.after).s !== 'done') return h + `<p class="note">After ${esc(GQD[d.after].n)}.</p>`;
   if (q.s === 'none' && gqShut(id)) return h + `<p class="note">${esc(gqShutText(id))}</p>`;
   if (q.s === 'none') { h += `<p>${d.say}</p>`; if (d.town) h += `<p class="note">Steps: ${d.steps.map(s => esc(stepShort(s))).join('; ')}. Reward: ${esc(gqRewardText(d))}.</p>`; h += gqOnlineOnly(id) ? `<p class="note">${esc(GQ_ONLINE_ONLY)}</p>` : sv(d.skill) >= d.min ? `<div class="row">${btn('gqacc', 'Accept: ' + d.n, { q: id }, 'ac')}</div>` : `<p class="note">${d.under ? esc(d.under) + ' ' : ''}Come back at ${SF.SKILL[d.skill].n} ${d.min} (you have ${sv(d.skill).toFixed(1)}).</p>`; }
@@ -28397,6 +28526,7 @@ function hitEnts(wx, wy) { const out = []; for (const e of ents) { if (e === P |
 function tapOnSelf(w) { const [X, Y] = pxOf(P.x, P.y); return Math.hypot(w.x - P.x, w.y - P.y) < .7 || Math.hypot(w.wx - X, w.wy - (Y - 33)) < 36; }
 function tallAt(wx, wy) { const fx = (wx / HW + wy / HH) / 2, fy = (wy / HH - wx / HW) / 2; for (let k = 3; k >= 0; k--) { const x0 = Math.floor(fx) + k, y0 = Math.floor(fy) + k; for (const [ax, ay] of [[x0, y0], [x0 + 1, y0], [x0, y0 + 1]]) { const t = tAt(ax, ay); const hh = { [T.TR]: 80, [T.RK]: 46, [T.RB]: 30 }[t]; if (!hh) continue; const cx = SX(ax + .5, ay + .5), cy = SY(ax + .5, ay + .5); if (Math.abs(wx - cx) < HW * .8 && wy > cy - hh && wy < cy + HH * .7) return { x: ax, y: ay }; } } return null; }
 function tapWorld(sx, sy) {
+  if (SERVED && P) { const w = screenToWorld(sx, sy); if (hitEnts(w.wx, w.wy)[0] === SERVED) SERVED = null; }
   if (ONW) { if (P) owTap(sx, sy); return; }   // online: selection only (src/online.js)
   if (!P || CHAT.open) return; const w = screenToWorld(sx, sy);
   if (AIM) { const pt = { x: w.x, y: w.y }; if (Math.hypot(pt.x - P.x, pt.y - P.y) > AIM.range) return log('Out of range.', '#ffb070'); return AIM.fn(pt); }
@@ -28418,15 +28548,17 @@ function tapWorld(sx, sy) {
   const n = nodeAt(tx, ty); if (n) { P.sel = n; return; }
   if (tAt(tx, ty) === T.WA && SF.count(P.pack, 'rod')) { P.sel = { kind: 'node', x: tx, y: ty, t: T.WA, skill: 'fishing', name: 'fishing water' }; return; }
 }
-let PT = null;
+let PT = null, PT2 = null;   // PT2: a second finger on the world while the first one walks; it taps (a target, a held spell's mark), it never steers
 cv.addEventListener('pointerdown', e => {
   if (e.pointerType === 'mouse' && e.button === 2) { e.preventDefault(); if (!P || CHAT.open) return; RMB.on = true; RMB.x = e.clientX; RMB.y = e.clientY; try { cv.setPointerCapture(e.pointerId); } catch (_) { } return; }   // right button: UO mouse walking, never a tap
+  if (P && PT && PT.joy && !PT2 && e.pointerType !== 'mouse') { PT2 = { id: e.pointerId, x: e.clientX, y: e.clientY }; e.preventDefault(); return; }
   if (!P || PT) return; const leftZone = (SETTINGS.mirror ? e.clientX > VW * .55 : e.clientX < VW * .45) || (e.pointerType !== 'mouse' && phoneUI() && !!(PANEL || SETTINGS.eqOpen));   // a phone with a window open: a drag on any free ground walks, whichever side
   PT = { id: e.pointerId, x: e.clientX, y: e.clientY, joy: leftZone, moved: false }; if (leftZone) { JOY.x0 = e.clientX; JOY.y0 = e.clientY; JOY.x = e.clientX; JOY.y = e.clientY; }
   try { cv.setPointerCapture(e.pointerId); } catch (_) { } e.preventDefault();
 });
 cv.addEventListener('pointermove', e => { if (!PT || e.pointerId !== PT.id) return; if (PT.joy) { JOY.x = e.clientX; JOY.y = e.clientY; if (!PT.moved && Math.hypot(e.clientX - PT.x, e.clientY - PT.y) > 10) { PT.moved = true; JOY.on = true; } } else if (AIM) { const w = screenToWorld(e.clientX, e.clientY); AIM.pt = { x: w.x, y: w.y }; } });
 const pend = e => { if (!PT || e.pointerId !== PT.id) return; if (!PT.moved) tapWorld(PT.x, PT.y); PT = null; JOY.on = false; JOY.sprint = false; refreshHud(); };
+for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, e => { if (!PT2 || e.pointerId !== PT2.id) return; const t = PT2; PT2 = null; if (ev === 'pointerup' && P && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 24) { tapWorld(t.x, t.y); refreshHud(); } });
 cv.addEventListener('pointerup', pend); cv.addEventListener('pointercancel', () => { PT = null; JOY.on = false; });
 /* a phone: the paper doll lies where the walking thumb is, so a drag that starts on its figure or bare parts is the stick too (its
    slots, buttons and title bar keep their own touches) */
@@ -28748,7 +28880,7 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
   return addEnt({ kind: 'mon', type, name: d.n, x, y, hp: d.hp, max: d.hp, state: 'idle', home: { x, y }, sect: 0, ward: 0 }); }
 /* __SF is a development and test hook (the browser suites drive the game through it). It is not a security boundary: anything
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
-window.__SF = { FIG, figPx, figWhole, figRow, h3Sheet, BSU, BSL, pxOf, BSMEM, H3FAR, bsBytes, bsDrop, bsBlit, bsNeed, artNear, get DRG() { return DRG; }, get DRR() { return DRR; }, drgLift, drgNews, GCACHE, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, mktShopIds, mktDemandSave, mktDemandLoad, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navWarm, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, BANKS, bankOf, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, petSpot, PETNAV, PET_NAV, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; }, KEEN, keenTick, keenOn, skillUse, npName, disguiseEnd, disguiseWear, disguiseShownName, disguiseShownLook, lawFace };   // SBX-6: disguise kits (tests/magery-smoke/disguise.js)
+window.__SF = { FIG, figPx, figWhole, figRow, h3Sheet, ARW, SPQ, logRects, log, BSU, BSL, pxOf, BSMEM, H3FAR, bsBytes, bsDrop, bsBlit, bsNeed, artNear, get DRG() { return DRG; }, get DRR() { return DRR; }, drgLift, drgNews, GCACHE, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, mktShopIds, mktDemandSave, mktDemandLoad, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navWarm, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').putImageData(miniPixels(0, 0, W, H), 0, 0); return c; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, BANKS, bankOf, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, petSpot, PETNAV, PET_NAV, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; }, KEEN, keenTick, keenOn, skillUse, npName, disguiseEnd, disguiseWear, disguiseShownName, disguiseShownLook, lawFace };   // SBX-6: disguise kits (tests/magery-smoke/disguise.js)
 window.__SF.envArt = () => ({ got: Object.keys(ENVI).length, all: Object.keys(ENV_ATLAS).length, fail: ENVI_FAIL.slice() });   // tests/web-pack
 window.__SF.mktPurse = mktPurse;   // tests: the keeper's market purse (SBX-3 work orders smoke)
 Object.assign(window.__SF, { drawBlood, drawHeroCorpse, corpseIsPerson, drawFigure3D });   // tests: corpses (src/corpses.js)
@@ -29070,7 +29202,7 @@ function jrRow(w, rec) {
     : st === 'done' ? '' : `${st === 'offer' ? 'Speak to ' : ''}${who}${G.where ? ' ' + esc(G.where) : ''}${far ? ' · ' + far.t : ''}`;
   let h = `<div class="jq ${st}${tr ? ' trk' : ''}"><div class="jq-h"><b>${esc(d.n)}</b>${tag}${tb}</div>`;
   if (meta) h += `<div class="jq-m">${rec && rec.skills.length ? 'You chose ' + esc(rec.skills.join(' and ')) + ': ' : ''}${meta}</div>`;
-  if (st === 'offer' || st === 'skill') h += `<div class="jq-r">${d.plain || st === 'skill' ? '' : SF.SKILL[d.skill].n + ' ' + d.min + ' · '}Reward: ${esc(gqRewardText(d))}</div>`;
+  if (st === 'offer' || st === 'skill') h += `<div class="jq-r">${d.plain || st === 'skill' ? '' : gqSkillText(d) + ' · '}Reward: ${esc(gqRewardText(d))}</div>`;
   if (st === 'active' || st === 'ready') h += stepList(id);
   if (st === 'done' && d.next) h += `<div class="jq-m">${esc(d.next)}</div>`;
   return h + '</div>';
@@ -34548,10 +34680,22 @@ function hudFit() {
   css.textContent = `#log.fit{display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;-webkit-mask-image:none;mask-image:none}#log.fit>div{flex:none}
 #log.fit.over{-webkit-mask-image:linear-gradient(transparent,#000 16px);mask-image:linear-gradient(transparent,#000 16px)}
 body.scr-open #log.fit{display:none}
+#wnote{position:fixed;z-index:44;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 8px);display:flex;flex-direction:column;align-items:center;gap:3px;pointer-events:none;font-size:14px;line-height:1.25}
+body.portrait.online #wnote{bottom:calc(env(safe-area-inset-bottom) + 62px)}
+#wnote>div{max-width:min(520px,100%);padding:4px 10px;border-radius:4px;background:rgba(10,7,4,.9);box-shadow:0 0 0 1px #6b5128;text-align:center;overflow-wrap:anywhere}
 @media (max-height:360px){#obj{margin-top:2px;padding-top:2px;padding-bottom:2px}}
 #gph.two{width:auto;display:grid;grid-template-columns:auto auto;column-gap:12px}#gph.two[hidden]{display:none}#gph.two .gph-t{grid-column:1/-1}`;
   document.head.appendChild(css); }
 { const hfLoop = t => { if (t - HF.at > 150) { HF.at = t; try { hudFit(); } catch (e) { console.error(e); } } requestAnimationFrame(hfLoop); }; requestAnimationFrame(hfLoop); }
+/* a phone's windows cover the message log: what the forge made, why the shop refused, what a quest paid all went unread. While a window
+   is open the newest two lines also show for a moment along the bottom, over the window; they never take a tap */
+const WN = { ms: 3600, max: 2 };
+function winNote(t, c) {
+  const eq = document.getElementById('eqwin'); if (typeof phoneUI !== 'function' || !phoneUI() || !(PANEL || (eq && !eq.hidden))) return;   // the setting eqOpen stays on while the paper doll is not shown
+  let el = document.getElementById('wnote'); if (!el) { el = document.createElement('div'); el.id = 'wnote'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+  const d = document.createElement('div'); d.textContent = t; d.style.color = c || '#e8e2d2'; el.appendChild(d); while (el.children.length > WN.max) el.firstChild.remove();
+  setTimeout(() => d.remove(), WN.ms + Math.min(3000, String(t).length * 25));
+}
 addEventListener('resize', () => { HF.at = 0; });
 if (window.__SF) Object.assign(window.__SF, { hudFit, playerKeepOut });
 /* ---------- key bindings and the input resolver (v0.64; controls overhaul stage 1, docs/design/CONTROLS_PROGRAMME.md) ----------
@@ -35420,6 +35564,8 @@ const AB_GAPS = [0, 1, 2, 3, 4, 6, 8, 10, 12];
 const AB_XDEF = [{ on: false, o: 'h', scale: 1, gap: 3, x: null, y: null }, { on: false, o: 'v', scale: 1, gap: 3, x: null, y: null }, { on: false, o: 'v', scale: 1, gap: 3, x: null, y: null }];
 const abSlotName = i => i < HOTBAR_SLOTS ? 'Slot ' + (i + 1) : 'Bar ' + (Math.floor(i / HOTBAR_SLOTS) + 1) + ' slot ' + (i % HOTBAR_SLOTS + 1);
 const AB_FALLBACK = { hide: 'Hide', track: 'Track', meditate: 'Meditate', brace: 'Brace' };
+/* Bandage other has the bandage's picture too: a second person in the corner tells it from Bandage self */
+const AB_ACT_MARK = { bandother: '<svg class="abwho" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7.4"/><path d="M8 2.9a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5M3.4 13c.2-2.9 2-4.3 4.6-4.3s4.4 1.4 4.6 4.3z"/></svg>' };
 const AB_DESC = { bandage: 'Bandage yourself. Needs a bandage in your backpack.', bandother: 'Bandage an ally or a pet.', hide: 'Try to hide from sight.', track: 'Look for creatures nearby.', meditate: 'Sit and recover mana.', tame: 'Pick a creature to tame.', lore: 'Pick a creature to study.' };
 
 function abKey() { return P ? 'shardfall.abar.v1.' + String(P.charId || P.name || 'player').slice(0, 80) : null; }
@@ -35510,6 +35656,7 @@ body.online:not(.online-items) #abar{display:none}
 #abtip{position:fixed;z-index:60;max-width:240px;padding:6px 9px;border-radius:5px;background:rgba(18,11,5,.96);border:1px solid #8c6b33;color:#efe3c3;font:12px/1.35 var(--wsans,system-ui);pointer-events:none;box-shadow:0 4px 12px rgba(0,0,0,.7)}
 #abtip b{display:block;font:700 13px var(--wserif,Georgia,serif);color:#f0d8a0}#abtip kbd{font:700 11px var(--px);color:#ffd060}#abtip .w{color:#ff9a6a}
 #abmenu{position:fixed;z-index:61;width:min(300px,92vw);max-height:min(360px,70vh);display:flex;flex-direction:column;padding:8px;border-radius:7px;background:linear-gradient(rgba(30,18,8,.96),rgba(12,7,3,.98));border:1px solid #120b05;box-shadow:0 0 0 1px #8c6b33,0 0 0 3px #1e1209,0 8px 20px rgba(0,0,0,.75);color:#efe3c3}
+#abmenu{overflow:auto;box-sizing:border-box}@media (max-height:500px){#abmenu{max-height:calc(100vh - 16px)}}   /* the bar settings are taller than a phone held sideways: their last rows and the note hung out of the box */
 #abmenu h4{margin:0 0 6px;font:700 13px var(--wserif,Georgia,serif);color:#f0d8a0}
 #abmenu input{width:100%;box-sizing:border-box;padding:6px 8px;margin-bottom:6px;border-radius:4px;border:1px solid #6b5230;background:#120b05;color:#efe3c3;font:14px var(--wsans,system-ui)}
 #abmenu .abl{overflow:auto;flex:1;display:flex;flex-direction:column;gap:2px}
@@ -35531,6 +35678,12 @@ body.online:not(.online-items) #abar{display:none}
 #abar.fold{align-items:center}#abar.fold .abs.pgoff{display:none}
 #abar.fold .abtg{display:flex;position:static;order:-1;margin-right:3px}#abar.fold .abtool{flex-direction:row;width:auto;min-height:0;gap:3px}
 #abar.fold .abtool button{width:40px;height:44px;font-size:15px}#abar.fold .abtool .grip{display:none}#abar.fold .abtool .flip{display:block;font:700 11px/1.05 var(--px)}
+.abs .abwho{position:absolute;right:-2px;bottom:-2px;width:20px;height:20px;pointer-events:none}.abwho circle{fill:#1f5a2c;stroke:#e9d9a6;stroke-width:1.2}.abwho path{fill:#fff3d0}
+/* a phone held sideways that is too narrow for the folded bar as it is: slots of 44 px, less air, and the settings button moves into the slot
+   chooser. When even that is too wide the target strip stands above the row (.up) */
+#abar.tight{gap:2px;padding:4px 2px}#abar.tight .abs{width:44px;height:44px}#abar.tight .abrow,#abar.tight .abtg{gap:2px}#abar.tight .abtg{margin-right:0}
+#abar.tight .abtool{gap:0}#abar.tight .abtool .cfg{display:none}#abar.tight .abtool .flip{width:44px}
+#abar.fold.up .abtg{position:absolute;order:0}
 .slot,#b-page{display:none!important}
 .abx{position:fixed;left:0;top:0;z-index:9;display:flex;padding:4px;border-radius:7px;transform-origin:0 0;transform:scale(var(--abs,1));pointer-events:none;background:linear-gradient(rgba(30,18,8,.55),rgba(12,7,3,.75));border:1px solid #120b05;box-shadow:0 0 0 1px #8c6b33,0 0 0 3px #1e1209,0 3px 10px rgba(0,0,0,.65)}
 .abx>*{pointer-events:auto}.abx[hidden]{display:none}body.online:not(.online-items) .abx{display:none}
@@ -35572,7 +35725,7 @@ function abApplyLayout() {
   const touch = abPhone() || abCoarse(), padon = document.body.classList.contains('padon');
   el.classList.toggle('tch', touch);
   if (!touch && !padon) {   // a computer: the old layout, untouched
-    el.classList.remove('two'); document.documentElement.style.removeProperty('--abh'); const small = p.compact;
+    el.classList.remove('two', 'fold', 'tight', 'up'); document.documentElement.style.removeProperty('--abh'); const small = p.compact;
     ABX.nat = el.offsetWidth || ABX.nat || 0;
     const lim = Math.max(0, vw / 2 - 40), dx = Math.max(-lim, Math.min(lim, p.dx)), dy = Math.max(-(vh - 120), Math.min(40, p.dy));
     el.style.setProperty('--abx', Math.round(dx) + 'px'); el.style.setProperty('--aby', dy + 'px'); el.style.setProperty('--abs', String(p.scale * (small ? .78 : 1)));
@@ -35585,16 +35738,18 @@ function abApplyLayout() {
     if (upright) say = null;   // a phone held upright: Attack and Say stand above the bar (src/head.html), which takes the whole width
     if (act) R = Math.min(R, act.left - 6); if (say) L = Math.max(L, say.right + 6); if (dl) L = Math.max(L, dl.right + 6); if (dr) R = Math.min(R, dr.left - 6);
     ABX.slots.forEach((b, i) => b.classList.toggle('hide', p.hideEmpty && !P.hotbar[i] && ABX.pend !== i && ABX.pickSlot !== i));
-    el.classList.remove('two', 'fold'); el.style.setProperty('--abs', '1'); const w1 = el.offsetWidth || 1;
+    el.classList.remove('two', 'fold', 'tight', 'up'); el.style.setProperty('--abs', '1'); const w1 = el.offsetWidth || 1;
     /* a phone held sideways: one row of six (the target strip beside it, a button for the other six) when that fits at full size, so the
        bar keeps clear of the ground just below the player (QA 2026-12-18 gap 1); two rows of six where it does not */
-    let fold = false; if (abPhone() || vh < 520) { el.classList.add('fold'); abPageShow(); fold = el.offsetWidth <= R - L; if (!fold) el.classList.remove('fold'); }
+    let fold = false; if (abPhone() || vh < 520) { el.classList.add('fold'); abPageShow(); fold = el.offsetWidth <= R - L;
+      if (!fold && !padon && !upright) { el.classList.add('tight'); if (el.offsetWidth > R - L) el.classList.add('up'); fold = true; }
+      if (!fold) el.classList.remove('fold'); }
     const two = !fold && (abPhone() || w1 > R - L); el.classList.toggle('two', two);
     const w = el.offsetWidth || w1, h = el.offsetHeight || 60, sw = (ABX.slots[0] && ABX.slots[0].offsetWidth) || 44;
     let s = Math.max(p.scale, two || fold ? 44 / sw : 0); if (w * s > R - L) s = Math.max(.8, (R - L) / w);
     const half = w * s / 2; let cx = vw / 2 + p.dx; cx = R - L < 2 * half ? (L + R) / 2 : Math.max(L + half, Math.min(R - half, cx));
     const top0 = vh - sf.b - 8 - (upright && document.body.classList.contains('online') ? 50 : 0) - h * s, me = abVisRect('#me'); let dy = Math.min(0, p.dy);
-    if (me) dy = Math.max(dy, me.bottom + 6 + (fold ? 20 : 70) - top0);   // the strip and the tabs above the bar stay below the player frame
+    if (me) dy = Math.max(dy, me.bottom + 6 + (fold && !el.classList.contains('up') ? 20 : 70) - top0);   // the strip and the tabs above the bar stay below the player frame
     el.style.setProperty('--abx', Math.round(cx - vw / 2) + 'px'); el.style.setProperty('--aby', Math.round(dy) + 'px'); el.style.setProperty('--abs', String(s));
     if (sayOn) {   // QA 2026-12-18 gap 3: on a phone with a controller the left diamond covered Say; it stands just inside that diamond, above the bar's tabs
       const sw2 = sayEl.offsetWidth || 42, sh = sayEl.offsetHeight || 42, top = Math.max(sf.t + 4, top0 + dy - 22 - 6 - sh);
@@ -35618,7 +35773,7 @@ function playerKeepOut() { const z = DP / (DPR || 1), x = (VW || innerWidth) / 2
    keeps its own place; only the strip moves. */
 function abClearPlayer(el, touch) {
   const tg = el.querySelector('.abtg'); if (tg.style.left) { tg.style.left = ''; tg.style.right = ''; }
-  if (!touch || el.classList.contains('fold') || el.hidden) return;
+  if (!touch || (el.classList.contains('fold') && !el.classList.contains('up')) || el.hidden) return;
   const meet = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
   const keep = playerKeepOut(); let r = tg.getBoundingClientRect(); if (!r.width || !meet(r, keep)) return;
   const bar = el.getBoundingClientRect(), s = r.width / (tg.offsetWidth || r.width), vw = VW || innerWidth;
@@ -35672,7 +35827,7 @@ function abRefresh() {
     if (inf.url) { ic.innerHTML = inf.badge ? `<span class="abbd">${esc(inf.badge)}</span>` : ''; ic.style.backgroundImage = `linear-gradient(rgba(8,12,24,.05),rgba(8,12,24,.35)),url(${inf.url})`; }   // badge: which of the shared targeting reticles (src/action-icons.js)
     else if (s.k === 'item' && SF.ITEMS[s.id]) { ic.style.backgroundImage = ''; ic.innerHTML = bagIcon({ id: s.id }, 34); }
     else if (s.k === 'eq' && SF.ITEMS[s.id]) { ic.style.backgroundImage = ''; ic.innerHTML = bagIcon(inf.item || { id: s.id }, 34); }
-    else if (inf.iconItem && SF.ITEMS[inf.iconItem]) { ic.style.backgroundImage = ''; ic.innerHTML = bagIcon({ id: inf.iconItem }, 34); }   // a catalogue action with an item picture (crafting, smelting, Bandage other)
+    else if (inf.iconItem && SF.ITEMS[inf.iconItem]) { ic.style.backgroundImage = ''; ic.innerHTML = bagIcon({ id: inf.iconItem }, 34) + (AB_ACT_MARK[s.id] || ''); }   // a catalogue action with an item picture (crafting, smelting, Bandage other)
     else { ic.style.backgroundImage = ''; ic.innerHTML = `<span class="abg">${esc(inf.icon || '?')}</span>`; }
     q.textContent = inf.qty; c.hidden = !inf.cd; if (inf.cd) c.style.transform = 'scaleY(' + Math.min(1, inf.cd / (inf.cdMax || inf.cd)) + ')'; t.textContent = inf.cd ? Math.ceil(inf.cd) : '';
     b.setAttribute('aria-label', abSlotName(i) + ': ' + inf.name + (inf.qty ? ', ' + inf.qty + ' left' : '') + (kl ? ', key ' + kl : '') + (inf.flags.includes('equipped') ? ', equipped' : '') + (inf.flags.includes('missing') ? ', unavailable' : '') + (inf.flags.includes('nomana') ? ', not enough mana' : ''));
@@ -35732,13 +35887,14 @@ function abPickClose() { if (ABX.pickEl) { ABX.pickEl.remove(); ABX.pickEl = nul
 function abPick(i) {
   abPickClose(); abTipHide(); ABX.pickSlot = i; const m = document.createElement('div'); m.id = 'abmenu'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Choose an action for ' + abSlotName(i).toLowerCase());
   const all = abChoices();
-  m.innerHTML = `<h4>${abSlotName(i)}${abKeyLabel(i) ? ' · ' + esc(abKeyLabel(i)) : ''}</h4><input type="search" placeholder="Search spells, abilities, items…" aria-label="Search" autocomplete="off"><div class="abl"></div><div class="abset"><button type="button" data-x="clear">Clear slot</button><button type="button" data-x="close">Close</button></div>`;
+  m.innerHTML = `<h4>${abSlotName(i)}${abKeyLabel(i) ? ' · ' + esc(abKeyLabel(i)) : ''}</h4><input type="search" placeholder="Search spells, abilities, items…" aria-label="Search" autocomplete="off"><div class="abl"></div><div class="abset"><button type="button" data-x="clear">Clear slot</button>${ABX.el.classList.contains('tight') ? '<button type="button" data-x="cfg">Bar settings</button>' : ''}<button type="button" data-x="close">Close</button></div>`;
   document.body.appendChild(m); ABX.pickEl = m; const list = m.querySelector('.abl'), inp = m.querySelector('input');
   const draw = () => { const q = inp.value.trim().toLowerCase(); let g = '', h = ''; for (const c of all) { if (q && !(c.n.toLowerCase().includes(q) || c.g.toLowerCase().includes(q))) continue; if (c.g !== g) { g = c.g; h += `<div class="gh">${g}</div>`; } h += `<button type="button" data-k="${c.k}" data-id="${esc(c.id)}"${c.ref ? ` data-ref="${esc(c.ref)}"` : ''}>${esc(c.n)}<small>${esc(c.s)}</small></button>`; } list.innerHTML = h || '<div class="gh">Nothing matches</div>'; };
   draw(); inp.addEventListener('input', draw);
-  m.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.x === 'close') return abPickClose(); if (b.dataset.x === 'clear') { abSet(i, null); return abPickClose(); } if (b.dataset.k) { abSet(i, { k: b.dataset.k, id: b.dataset.id, ref: b.dataset.ref }); abPickClose(); } });
+  m.addEventListener('click', e => { if (ABX.held) return;   /* the finger that opened the chooser is only now lifting, and on a low screen the chooser lies under it */
+    const b = e.target.closest('button'); if (!b) return; if (b.dataset.x === 'close') return abPickClose(); if (b.dataset.x === 'cfg') return abSettings(); if (b.dataset.x === 'clear') { abSet(i, null); return abPickClose(); } if (b.dataset.k) { abSet(i, { k: b.dataset.k, id: b.dataset.id, ref: b.dataset.ref }); abPickClose(); } });
   m.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); abPickClose(); } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { const bs = [...m.querySelectorAll('.abl button')]; if (!bs.length) return; const at = bs.indexOf(document.activeElement); bs[(at + (e.key === 'ArrowDown' ? 1 : bs.length - 1)) % bs.length].focus(); e.preventDefault(); } });
-  const r = ABX.slots[i].getBoundingClientRect(), w = Math.min(300, (VW || innerWidth) * .92); m.style.left = Math.max(4, Math.min((VW || innerWidth) - w - 4, r.left + r.width / 2 - w / 2)) + 'px'; m.style.bottom = Math.max(4, (VH || innerHeight) - r.top + 8) + 'px';
+  const r = ABX.slots[i].getBoundingClientRect(), w = Math.min(300, (VW || innerWidth) * .92); m.style.left = Math.max(4, Math.min((VW || innerWidth) - w - 4, r.left + r.width / 2 - w / 2)) + 'px'; m.style.bottom = Math.max(4, Math.min((VH || innerHeight) - r.top + 8, (VH || innerHeight) - m.offsetHeight - 8)) + 'px';   // over the slot, but never off the top: a phone held sideways lost its title there
   inp.focus(); abApplyLayout();
 }
 function abSettings() {
@@ -35766,7 +35922,7 @@ function abSettings() {
     else if (n && x === 'on') t.on = !t.on; else if (n && (x === 'oh' || x === 'ov')) { const o = x === 'oh' ? 'h' : 'v'; if (t.o !== o) { t.o = o; t.x = t.y = null; } }
     if (n) abXSave(); else abSavePref(); ABX.sig.fill(null); abRefresh(); abSettings(); });
   m.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); abPickClose(); } });
-  const r = ABX.el.querySelector('.cfg').getBoundingClientRect(), w = Math.min(300, (VW || innerWidth) * .92); m.style.left = Math.max(4, Math.min((VW || innerWidth) - w - 4, r.right - w)) + 'px'; m.style.bottom = Math.max(4, (VH || innerHeight) - r.top + 8) + 'px';
+  const cf = ABX.el.querySelector('.cfg'), r = (cf.offsetWidth ? cf : ABX.el).getBoundingClientRect(), w = Math.min(300, (VW || innerWidth) * .92); m.style.left = Math.max(4, Math.min((VW || innerWidth) - w - 4, r.right - w)) + 'px'; m.style.bottom = Math.max(4, Math.min((VH || innerHeight) - r.top + 8, (VH || innerHeight) - m.offsetHeight - 8)) + 'px';
   const f = m.querySelector('[aria-selected=true]') || m.querySelector('button'); f.focus(); abLayoutX();
 }
 /* the folded phone bar shows six slots at a time: the page with a slot that is waiting (pending, being picked) comes forward */
@@ -35794,7 +35950,7 @@ function abWire(el) {
      another slot, or drop it outside the bar to clear it) and never also fires the slot. Pointer events, because touch never starts a mouse drag. */
   let lp = null, tp = null; const ghostDrop = e => { const g = document.elementFromPoint(e.clientX, e.clientY); return g && g.closest && g.closest('#abar .abs, .abx .abs'); };
   const tpEnd = () => { clearTimeout(lp); lp = null; if (tp && tp.ghost) tp.ghost.remove(); if (tp) { ABX.slots.forEach(x => x.classList.remove('drop', 'srcdrag')); } ABX.drag = -1; tp = null; };
-  el.addEventListener('pointerdown', e => { const b = e.target.closest('.abs'); if (!b || e.pointerType === 'mouse') return; tpEnd(); tp = { id: e.pointerId, i: +b.dataset.i, x: e.clientX, y: e.clientY, drag: false, ghost: null }; lp = setTimeout(() => { lp = null; if (tp && !tp.drag) { ABX.kill = performance.now() + 500; const i = tp.i; tp = null; abPick(i); } }, 450); });
+  el.addEventListener('pointerdown', e => { const b = e.target.closest('.abs'); if (!b || e.pointerType === 'mouse') return; tpEnd(); tp = { id: e.pointerId, i: +b.dataset.i, x: e.clientX, y: e.clientY, drag: false, ghost: null }; lp = setTimeout(() => { lp = null; if (tp && !tp.drag) { ABX.kill = performance.now() + 500; const i = tp.i; tp = null; abPick(i); ABX.held = true; } }, 450); });
   el.addEventListener('pointermove', e => {
     if (e.pointerType === 'mouse' || !tp || e.pointerId !== tp.id) return;
     if (!tp.drag) { if (Math.hypot(e.clientX - tp.x, e.clientY - tp.y) < 10) return; clearTimeout(lp); lp = null;
@@ -35837,7 +35993,7 @@ function abWire(el) {
   const cend = e => { if (!cm || e.pointerId !== cm.id) return; cm = null; if (el === ABX.el) abSavePref(); else { const q = abXPref()[+el.dataset.bar - 1], r = el.getBoundingClientRect(); q.x = Math.round(r.left); q.y = Math.round(r.top); abXSave(); } };
   cov.addEventListener('pointerup', cend); cov.addEventListener('pointercancel', cend);
   if (el !== ABX.el) return;   // what follows is once for the page
-  document.addEventListener('pointerdown', e => { if (ABX.pickEl && !e.target.closest('#abmenu') && !e.target.closest('#abar, .abx')) abPickClose(); }, true);
+  document.addEventListener('pointerdown', e => { ABX.held = false; if (ABX.pickEl && !e.target.closest('#abmenu') && !e.target.closest('#abar, .abx')) abPickClose(); }, true);
   document.addEventListener('keydown', e => { if (ABX.move && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); abMove(false); } }, true);
   addEventListener('resize', () => { if (P) { ABX.sig.fill(null); abApplyLayout(); } });
 }
@@ -36716,7 +36872,7 @@ function plHud() {
     pn.textContent = plShort(name || (o && o.hint) || ''); cell.title = name || '';
     if (inf && inf.url) { pi.innerHTML = inf.badge ? `<span class="abbd">${esc(inf.badge)}</span>` : ''; pi.style.backgroundImage = `url(${inf.url})`; }
     else if (e && e.s && (e.s.k === 'item' || e.s.k === 'eq') && SF.ITEMS[e.s.id] && typeof bagIcon === 'function') { pi.style.backgroundImage = ''; pi.innerHTML = bagIcon(inf && inf.item || { id: e.s.id }, 36); }
-    else if (inf && inf.iconItem && typeof bagIcon === 'function') { pi.style.backgroundImage = ''; pi.innerHTML = bagIcon({ id: inf.iconItem }, 36); }
+    else if (inf && inf.iconItem && typeof bagIcon === 'function') { pi.style.backgroundImage = ''; pi.innerHTML = bagIcon({ id: inf.iconItem }, 36) + ((e.s && AB_ACT_MARK[e.s.id]) || ''); }
     else { pi.style.backgroundImage = ''; const g = o && o.glyph ? o.glyph : inf && inf.icon ? inf.icon : e ? (typeof actIconGlyph === 'function' ? actIconGlyph(e.name) : '?') : (o && o.hint ? '+' : ''); pi.innerHTML = g ? `<span class="pgl">${esc(g)}</span>` : ''; }
     cd.hidden = !(inf && inf.cd); if (inf && inf.cd) cd.style.transform = 'scaleY(' + Math.min(1, inf.cd / (inf.cdMax || inf.cd)) + ')';
   }
@@ -37492,7 +37648,7 @@ function tuPic(entry) {
   const inf = abInfo(entry) || {};
   if (inf.url) return { bg: `url(${inf.url})`, html: inf.badge ? `<span class="abbd">${esc(inf.badge)}</span>` : '' };
   const item = entry.k === 'item' && SF.ITEMS[entry.id] ? entry.id : inf.iconItem && SF.ITEMS[inf.iconItem] ? inf.iconItem : null;
-  return { bg: '', html: item ? bagIcon({ id: item }, 34) : `<span class="abg">${esc(inf.icon || '?')}</span>` };
+  return { bg: '', html: item ? bagIcon({ id: item }, 34) + (AB_ACT_MARK[entry.id] || '') : `<span class="abg">${esc(inf.icon || '?')}</span>` };
 }
 /* the square in the Skills window: the first action that uses this skill (the same order as actSkillCover), nothing for a passive skill */
 function tuSkillAction(k) {
@@ -38980,7 +39136,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.LORE_OPS = ['anatomy', 'evalint', 'forensic', 'spirit', 'beg'];   // MP-05-08d: the knowledge skills on a body (nid), Spirit Speak, Begging from a townsperson (nid)
   P.HIDE_OPS = ['hide', 'stealth', 'stop'];   // MP-05-08a: Hiding (0.7 s standing still), Stealth (quiet steps while hidden), stop a hiding attempt
   P.VENDOR_OPS = ['open', 'place', 'buy', 'stock', 'price', 'take', 'give', 'collect', 'rename', 'dismiss'];   // UOR-4a: player vendors (docs/server/VENDORS.md)
-  P.HOUSE_OPS = ['survey', 'place', 'sign', 'door', 'name', 'doors', 'list', 'unlist', 'eject', 'rekey', 'storage', 'down', 'release', 'secure', 'access', 'put', 'take', 'turn', 'nudge', 'lift', 'bind', 'prepay', 'pay', 'demolish', 'transfer', 'accept', 'decline'];   // SBX-2: bind (Recall scrolls into a rune library)   // MP-08h-06: demolish, transfer (offer), accept / decline (the offer's answer); MP-08h-02: survey, place; MP-08h-03: the sign, the door, the lists, eject, rekey; MP-08h-04: the contents; MP-08h-05: the upkeep (prepay, pay); SBX-1a: arranging furniture (turn, nudge)
+  P.HOUSE_OPS = ['survey', 'place', 'sign', 'door', 'name', 'doors', 'list', 'unlist', 'eject', 'rekey', 'storage', 'down', 'release', 'secure', 'access', 'put', 'take', 'turn', 'nudge', 'lift', 'bind', 'prepay', 'pay', 'demolish', 'transfer', 'accept', 'decline', 'look'];   // SBX-2: bind (Recall scrolls into a rune library)   // MP-08h-06: demolish, transfer (offer), accept / decline (the offer's answer); MP-08h-02: survey, place; MP-08h-03: the sign, the door, the lists, eject, rekey; MP-08h-04: the contents; MP-08h-05: the upkeep (prepay, pay); SBX-1a: arranging furniture (turn, nudge)
   P.HOUSE_LIFT = ['up', 'down'];   // SBX-1c: raising and lowering a lock down (src/furniture.js SF.FURN.LIFTS)
   P.HOUSE_NUDGE = ['xm', 'xp', 'ym', 'yp'];   // SBX-1a: the four nudges along the floor's axes (src/furniture.js SF.FURN.DIRS)
   P.HOUSE_LISTS = ['coowners', 'friends', 'bans'];
@@ -39280,6 +39436,8 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
           case 'transfer': return onlyKeys(p, ['op', 'id', 'nid']) && nid() ? null : 'transfer takes id and nid';   // MP-08h-06
           case 'prepay': return onlyKeys(p, ['op', 'id', 'gold']) && (p.gold === undefined || (Number.isSafeInteger(p.gold) && p.gold > 0 && p.gold <= 1e9)) ? null : 'prepay takes id and gold (a whole number, optional)';   // MP-08h-05
           case 'door': case 'doors': return onlyKeys(p, ['op', 'id', 'open']) && typeof p.open === 'boolean' ? null : p.op + ' takes id and open (true or false)';
+          case 'look': { const l = p.look; if (!onlyKeys(p, ['op', 'id', 'look']) || !l || typeof l !== 'object' || Array.isArray(l)) return 'look takes id and look (an object of choices)';   // house looks (shared/housing.js H.LOOK): the server keeps only what it knows
+            const ks = Object.keys(l); return ks.length <= 8 && ks.every(k => /^[a-z]{1,12}$/.test(k) && typeof l[k] === 'string' && /^[a-z]{1,12}$/.test(l[k])) ? null : 'look takes at most 8 short choices'; }
           case 'name': return onlyKeys(p, ['op', 'id', 'name']) && typeof p.name === 'string' && p.name.length <= 64 ? null : 'name takes id and name (text)';
           case 'list': return onlyKeys(p, ['op', 'id', 'list', 'nid']) && P.HOUSE_LISTS.includes(p.list) && nid() ? null : 'list takes id, list (' + P.HOUSE_LISTS.join(', ') + ') and nid';
           case 'unlist': return onlyKeys(p, ['op', 'id', 'list', 'ref']) && P.HOUSE_LISTS.includes(p.list) && typeof p.ref === 'string' && /^[0-9a-f]{16}$/.test(p.ref) ? null : 'unlist takes id, list and ref';
@@ -40007,7 +40165,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.331","protocol":8,"rules":"ad725dab563d698c5b822def49d07d48755fe49add34a8c85f9f63d0269f916f"};
+const SF_RELEASE = {"build":"0.332","protocol":8,"rules":"ab36f2f942018a0e6ec03171be3cae1141d1e8e9b562a95d412263dc113a665a"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -40604,7 +40762,7 @@ const onMailOk = m => /^\S+@\S+\.\S+$/.test(m.trim()), ON_MAIL_ERR = { message: 
 async function onSubmit(form) {
   const f = form.dataset.f, v = id => { const el = form.querySelector('#' + id); return el ? el.value : ''; };
   /* a refused form is drawn again: what was typed stays (it used to be wiped, the email too) and the field to mend has the focus */
-  const typed = ['signin', 'register', 'forgot', 'reset'].includes(f) ? [...form.querySelectorAll('input[id]')].map(i => [i.id, i.value]) : [], view = ON.view;
+  const typed = ['signin', 'register', 'forgot', 'reset'].includes(f) ? [...form.querySelectorAll('input[id]')].map(i => [i.id, i.type === 'checkbox' ? i.checked : i.value]) : [], view = ON.view;
   let at = null;
   await onAct(async () => { try {
     ON.msg = '';
@@ -40651,8 +40809,10 @@ async function onSubmit(form) {
     if (f === 'delacct') { await onApi('DELETE', '/api/account', { confirm: v('on-delphrase') }); ON.session = null; ON.account = null; ON.roster = null; ON.view = 'signin'; ON.msg = 'Your account has been deleted.'; return; }
   } catch (e) { at = (e && e.at) || null; throw e; } });
   if (!ON.err || ON.view !== view) return;
-  for (const [id, val] of typed) { const el = document.getElementById(id); if (el && !el.value) el.value = val; }
-  const el = at && document.getElementById(at); if (el) el.focus();
+  for (const [id, val] of typed) { const el = document.getElementById(id); if (!el) continue; if (el.type === 'checkbox') el.checked = val; else if (!el.value) el.value = val; }
+  /* the reason stands right above the field to mend: at the head of the form a phone had it scrolled away, and the button seemed to do nothing */
+  const el = at && document.getElementById(at), err = document.querySelector('#ccin .onerr'), box = el && el.closest('.ccfield, .ccchk'); if (err && box) box.before(err);
+  if (el) el.focus({ preventScroll: true }); if (err && err.scrollIntoView) err.scrollIntoView({ block: box ? 'center' : 'nearest' });
 }
 /* the live world, for the online client's collision (shared/collision.js) and for tools/export-world.py, which exports it for
    the server. Doors are opened first: the world is exported with every door open, as the game starts; each kit doorway goes in
@@ -41441,7 +41601,7 @@ const OW_PAGE_ACTS = new Set(['padl', 'abbars', 'tusq', 'pf', 'speak', 'ctkind',
   'report', 'lock', 'open', 'self', 'pick',   // reporting a murderer (src/law.js), the skill locks (owHotbarSync sends them), a panel opened from another panel, tapping your own bars, choosing between things that overlap
   'mcharm',   // UOR-7: a charged wand or charm (castSlot sends cast { op: 'prep', wand })
   'ride', 'dismount']);   // UOR-5c: src/mounts.js sends pet { op: 'ride' | 'dismount' } itself
-const OW_HOUSE_ACTS = new Set(['hsuse', 'hsdoor', 'hsname', 'hsdoors', 'hsrekey', 'hslist', 'hsunlist', 'hseject', 'hsstore', 'hsdown', 'hssecure', 'hsrelease', 'hsacc', 'hsput', 'hstake', 'hspay', 'hsprepay', 'hsdemolish', 'hsgive']);   // MP-08h-06: demolish, give away   // MP-08h-05: the upkeep   // MP-08h-04: the storage window   // src/housing-ui.js: online-only, sent by hsGo / hsSend
+const OW_HOUSE_ACTS = new Set(['hsuse', 'hsdoor', 'hsname', 'hsdoors', 'hsrekey', 'hslist', 'hsunlist', 'hseject', 'hsstore', 'hsdown', 'hssecure', 'hsrelease', 'hsacc', 'hsput', 'hstake', 'hspay', 'hsprepay', 'hsdemolish', 'hsgive', 'hllook', 'hllookopen', 'hllookback', 'hluse', 'hlundo']);   // hl*: how the house looks (src/houselooks.js)   // MP-08h-06: demolish, give away   // MP-08h-05: the upkeep   // MP-08h-04: the storage window   // src/housing-ui.js: online-only, sent by hsGo / hsSend
 /* Options online (MP-05-09): only the settings that stay on this device (Reduced gore among them); saving, the character and keys stay offline */
 const OW_OPTIONS = new Set(['optgore', 'optfx', 'optdetail', 'names', 'zoom', 'mute', 'music', 'mirror', 'sprintt', 'optscale', 'opthint', 'optbag', 'optmove', 'optremember', 'optsnow', 'close']);
 /* online item UI (Server Items v1): panels and views that only draw are allowed; item changes are sent to the server */
@@ -41501,7 +41661,7 @@ function owEnter(L, w) {
 function owWelcome(ch) {
   const fresh = !ch.lastPlayedAt, home = P.created.town === 'abeerdoom', touch = !!(window.matchMedia && matchMedia('(hover: none) and (pointer: coarse)').matches), k = {};
   for (const s of Object.keys(P.skills)) if (P.skills[s].v >= (fresh ? 1 : 200)) k[s] = P.skills[s].v / 10;
-  if (!fresh) { log('Welcome back, ' + P.name + '.', '#ffe08a'); if (home) startRecs(k, true);
+  if (!fresh) { log('Welcome back, ' + P.name + '.', '#ffe08a'); if (home) { startRecs(k, true); owRecAgain(); }
     at(3, () => { const o = questObjective(), gh = ghActive() ? ` Greenhand: ${SF_GREENHAND.leftText(P.greenhand)} of protection left.` : '';   // what you were doing, once the people near you are in view
       if (o && !P.ghost) logKeep(`You were on your way: ${o.t}. Follow the golden arrow.${gh}`, '#ffe08a', 20); else if (gh) log(gh.trim(), SF_GREENHAND.COLOR); });
     return; }
@@ -42373,9 +42533,15 @@ function owItem(o) {
   const W = ONW; const uid = W.uidOf.get(o.id); const it = Object.assign(SF.newItem(o.itemDef, o.qty), o.props || {}, { sid: o.id });
   if (uid) it.uid = uid; else W.uidOf.set(o.id, it.uid); return it;
 }
+/* what a purchase brought and cost, once the server's backpack shows it: a refused one says its own reason and nothing here */
+function owBought() {
+  const B = ONW.bought; if (!B) return; if (GT > B.until) { ONW.bought = null; return; }
+  const got = Object.keys(B.had).map(id => [id, SF.count(P.pack, id) - B.had[id]]).filter(q => q[1] > 0); if (!got.length) return;
+  const now = SF.count(P.pack, 'gold'); logBought(got, B.gold - now); for (const [id, n] of got) B.had[id] += n; B.gold = now;
+}
 function owInventory(inv) {
   const wasWeapon = P.equip.weapon && P.equip.weapon.sid;
-  P.pack.items = (inv.pack || []).map(owItem); P.pack.ver = (P.pack.ver || 0) + 1; hsDeedTrack(ONW.invBack); if (ONW.invBack) hsBack(); ONW.invBack = false;
+  P.pack.items = (inv.pack || []).map(owItem); P.pack.ver = (P.pack.ver || 0) + 1; hsDeedTrack(ONW.invBack); if (ONW.invBack) hsBack(); ONW.invBack = false; owBought();
   const eq = emptyEquip(); for (const s in inv.equip || {}) eq[s] = inv.equip[s] ? owItem(inv.equip[s]) : null; P.equip = eq;
   ONW.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: P.ghost });
   if ((P.equip.weapon && P.equip.weapon.sid) !== wasWeapon) { try { SF.swingEquip(P.sw, GT, P.stam, wDef()); P.drawn = false; } catch (e) { } }
@@ -42631,7 +42797,7 @@ function owTrapPanel() {
 }
 PANELS.bwtraps = owTrapPanel;
 Object.assign(window.__SF, { owTrapPanel, owTrapNews, owTrapNear });
-Object.assign(window.__SF, { owStdPanel, owStdNews, owStdCarrier, owStdOnw: o => { ONW = o; }, owHotbarSync, ONP });   // for the browser suites (a page only fools itself: the server decides)
+Object.assign(window.__SF, { owRecAgain, owInventory, owCounterAct, owBar, owStdPanel, owStdNews, owStdCarrier, owStdOnw: o => { ONW = o; }, owHotbarSync, ONP });   // for the browser suites (a page only fools itself: the server decides)
 function owStdOpen(at) { const W = ONW; if (!W || !W.bannerOn) return log('The banner war is not open on this server.', '#ffb070'); W.stdAt = at; openPanel('bwstd'); }
 function owBannerOpen(stone) {
   const W = ONW; if (!W || !W.bannerOn) return log('The banner war is not open on this server.', '#ffb070');
@@ -43491,7 +43657,7 @@ function owOpenCounter(e) {
   if (!ONW || !ONW.economy) return log('Banks and shops are not online on this server.', '#ffb070');
   if (P.ghost) return log('The keeper cannot see you.', '#ffb070');
   if (dist(e, P) > OW_COUNTER_REACH) return log(`Walk up to ${e.name.split(',')[0]} to ${e.counter === 'bank' ? 'bank' : e.counter === 'trainer' ? 'learn' : e.counter === 'quest' ? 'ask about work' : e.counter === 'talk' ? 'talk' : 'trade'}.`);
-  P.talkTo = e; PTAB = 'buy'; owSend('counter', { op: 'open', at: e.nid });
+  SERVED = e; P.talkTo = e; PTAB = 'buy'; owSend('counter', { op: 'open', at: e.nid });
 }
 /* UOR-1e (docs/server/VOYAGES.md): boats, ferries and the public moongates are the server's. A tap on a captain within reach sails
    (anniabreen.js annTalk: the dead are turned away with the captain's own line); the moongate picker's Travel (annGateTo) sends
@@ -43553,7 +43719,7 @@ function owCounterAct(a, d) {
   }
   if (a === 'train') { if (!d.k || !P.skills[d.k]) return; if (d.t !== undefined) TRUI[d.k] = +d.t; const q = trainQuoteUI(d.k); if (!q.ok) return log(q.reason, '#ffb070');
     send({ op: 'train', skill: d.k, upTo: trainTo(d.k) }); delete TRUI[d.k]; return; }   // a lesson to the value the player chose: the server prices it and takes the gold
-  if (a === 'buy') { const n = Math.floor(+d.n || 1); send(n > 1 ? { op: 'buy', itemDef: d.id, qty: n } : { op: 'buy', itemDef: d.id }); try { snd('loot.coin'); } catch (x) { } }
+  if (a === 'buy') { const n = Math.floor(+d.n || 1); if (!W.bought || GT > W.bought.until) W.bought = { had: {}, gold: SF.count(P.pack, 'gold') }; W.bought.until = GT + 6; if (W.bought.had[d.id] === undefined) W.bought.had[d.id] = SF.count(P.pack, d.id); send(n > 1 ? { op: 'buy', itemDef: d.id, qty: n } : { op: 'buy', itemDef: d.id }); try { snd('loot.coin'); } catch (x) { } }
   if (OW_QUEST_ACTS[a] && d.q) send({ op: 'quest', quest: d.q, act: OW_QUEST_ACTS[a] });
   if (OW_BEACON_ACTS[a]) send({ op: 'quest', quest: 'LQ1', act: OW_BEACON_ACTS[a] });   // MP-05-10c: Brann's Accept, Take a new wick, Claim reward   // MP-05-10: the quest panel's Accept, claim and practice-iron buttons
 }
@@ -43643,6 +43809,9 @@ function owQuestState(qs) {
 /* what you follow is kept on the page only: after a login or a server restart the errand line and its arrow were gone in the middle
    of a quest, so the work you took last is followed again */
 function owTrackAgain() { const g = gqAll(), on = Object.keys(g).filter(id => GQD[id] && g[id].s === 'active').sort((a, b) => (g[b].at || 0) - (g[a].at || 0)); if (!P.cx.track && on.length) P.cx.track = on[0]; }
+/* the same for a newcomer the king has sent on who had not reached the giver yet: after a login the errand line was empty and nothing
+   said where to go. Only while no work was ever taken; it is a suggestion, as at the audience (src/abeerdoom.js abAudience) */
+function owRecAgain() { if (P.cx.track || !((P.cx.abAud || {}).n > 0) || Object.values(gqAll()).some(q => q && q.s && q.s !== 'none')) return; const r = (P.cx.recs || []).find(r => GQD[r.q]); if (r) P.cx.track = r.q; }
 /* the beacon beside you (game.js useBeacon): with the errand at the lighting step and a wick, the server lights it with that wick */
 function owBeacon() {
   const q = Q(), w = P.pack.items.find(i => i.id === 'wick' && i.sid);
@@ -43786,7 +43955,7 @@ function owInteract(survey) {
   const sel = P.sel;
   if (!survey && sel && sel.kind === 'corpse' && sel.online) return owTouchRemains(sel);
   if (!survey && !(sel && (sel.kind === 'corpse' || sel.kind === 'npc') && dist(sel, P) <= 2.5) && !shipFishing() && shipInteract()) return;   // UOR-6: board, the hold, go ashore (src/ships.js)
-  if (!survey && sel && sel.kind === 'npc' && (sel.keeper || (sel.stall && sel.life && sel.life.goal && sel.life.goal.act !== 'travel'))) return owOpenCounter(sel);   // MP-04-01d: the merchant's stall too
+  if (!survey && sel && sel.kind === 'npc' && !stationFirst(sel) && (sel.keeper || (sel.stall && sel.life && sel.life.goal && sel.life.goal.act !== 'travel'))) return owOpenCounter(sel);   // MP-04-01d: the merchant's stall too
   if (!survey && typeof bwNearStone === 'function') { const bs = bwNearStone(2.5); if (bs) return owBannerOpen(bs); }   // BW-02: a banner stone beside you
   if (!survey && typeof altInteract === 'function' && altInteract()) return;   // SBX-10: a blood altar's slab beside you (what state it is in)
   if (!survey && typeof bwNearStd === 'function') { const sd = bwNearStd(2); if (sd) return owStdOpen(sd); }   // BW-06: a standard (pedestal, plinth or ground) beside you
@@ -43810,7 +43979,17 @@ function owInteract(survey) {
   for (let r = 1; r <= 2; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const n = nodeAt(Math.floor(P.x) + dx, Math.floor(P.y) + dy); if (n && owNodeDist(n) <= 2) { P.sel = n; return owGatherAt(n); } }
   for (let r = 1; r <= 7; r++) for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, x = Math.floor(P.x + Math.cos(a) * r), y = Math.floor(P.y + Math.sin(a) * r); if (tAt(x, y) === T.WA && findTool('rod')) { const n = { kind: 'node', x, y, t: T.WA, skill: 'fishing', name: 'fishing water' }; P.sel = n; return owGatherAt(n); } }
   if (sel && sel.kind === 'node') return log('Move closer to the ' + (sel.skill === 'mining' || sel.skill === 'lumberjacking' ? nodeLabel(sel) : sel.name) + '.');
+  if (owInteractRest()) return;
   log(nothingHere());
+}
+/* nothing else beside you: whoever stands within reach has a word for you, and a body opens or is said to be bare. The button shows
+   for both, and it used to answer "Step closer" to a guard at your elbow and "Nothing to interact with here" over your own kill */
+function owInteractRest() {
+  const near = [...ents].filter(e => !e.gone && !e.hidden && ((e.kind === 'npc' && (e.guard || e.folk) && dist(e, P) <= 2.5) || (e.kind === 'corpse' && e.online && !e.chestKey && dist(e, P) <= 2))).sort((a, b) => dist(a, P) - dist(b, P))[0];
+  if (!near) return false; P.sel = near;
+  if (near.kind === 'npc') { if (near.guard) owGuardTalk(near); else owFolkTalk(near); } else if (near.mon && !near.skinned && !near.quest) owOpenRemains(near);
+  else log(`Nothing is left on the ${near.name}.`);
+  return true;
 }
 function owGatherAt(n, survey) { ONW.gatherNode = n; owSend('gather', { op: survey ? 'survey' : 'start', x: n.x, y: n.y }); }
 /* the node as the server holds it: RES drives the stump and spent-face art and the target panel (null: forget it, it is full again) */
@@ -43933,6 +44112,14 @@ function owBar() {
   if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }   // rebuild only on change: a rebuild under a finger (many messages a second) swallowed the tap on Leave
 }
 /* away so long that the character left the world, and the realm is full now: the waiting line over the game */
+/* a window button on the online bar shuts the window it opened when that window is up already (playtest 2026-12-24: a second tap did nothing) */
+const OW_BAR_WIN = { bag: 'bag', skills: 'skills', hpopen: 'helppage', spells: 'spells', opts: 'menu' };
+function owBarShut(b) {
+  if (!b || !b.closest('#owbar')) return false; const k = b.dataset.a || b.dataset.ow;
+  if (k === 'eqwin') { toggleCharacter(); return true; }   // as the C key: covered by another window it comes forward, on top it shuts
+  if (!OW_BAR_WIN[k] || PANEL !== OW_BAR_WIN[k] || $('#panel').hidden) return false;
+  ACT.close(); return true;
+}
 function owLine(L) {
   let el = $('#owline'); if (L.status !== 'waiting') { if (el) el.remove(); return; }
   if (!el) { el = document.createElement('div'); el.id = 'owline'; document.body.appendChild(el); }
@@ -43953,7 +44140,8 @@ addEventListener('keydown', e => { if (!ONW || e.target.matches('input,select,te
   if (ONW.combat && e.key === 'Escape') { e.stopImmediatePropagation(); e.preventDefault(); if (SCREEN && !(P.prep || P.held || P.meditating)) closeScreen(); else if (!owCancel()) P.sel = null; return; }   // the world map closes on Escape (and B on a controller) as offline
   if (!OW_KEYS.has(e.key) && !kbMoveDir(e) && !kbSprintHit(e)) e.stopImmediatePropagation(); }, true);   // online, only walking and the bound keys are live: other keys are held back here, before the offline handlers see them
 document.addEventListener('click', e => {
-  if (!ONW) return; const ow = e.target.closest('[data-ow]'); if (ow) { e.preventDefault(); e.stopImmediatePropagation(); if (ow.dataset.ow === 'leave') owLeave(); else if (ow.dataset.ow === 'opts') { try { uiOpen('menu'); } catch (x) { console.error(x); } } else if (ow.dataset.ow === 'spells') { try { openPanel('spells'); } catch (x) { console.error(x); } } else if (ow.dataset.ow === 'res-shrine') owSend('resurrect', { at: 'shrine' }); else if (ow.dataset.ow === 'res-bound') owSend('resurrect', { at: 'bound' }); else if (ow.dataset.ow === 'report') lawReport(); return; }   // the PvP law: report a murderer
+  if (!ONW) return; if (owBarShut(e.target.closest('#owbar button'))) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+  const ow = e.target.closest('[data-ow]'); if (ow) { e.preventDefault(); e.stopImmediatePropagation(); if (ow.dataset.ow === 'leave') owLeave(); else if (ow.dataset.ow === 'opts') { try { uiOpen('menu'); } catch (x) { console.error(x); } } else if (ow.dataset.ow === 'spells') { try { openPanel('spells'); } catch (x) { console.error(x); } } else if (ow.dataset.ow === 'res-shrine') owSend('resurrect', { at: 'shrine' }); else if (ow.dataset.ow === 'res-bound') owSend('resurrect', { at: 'bound' }); else if (ow.dataset.ow === 'report') lawReport(); return; }   // the PvP law: report a murderer
   const fb = e.target.closest('[data-a]'); if (fb && fb.dataset.a === 'atk' && ONW.combat) { e.preventDefault(); e.stopImmediatePropagation(); if (!armMash()) owToggleArm(); return; }
   if (fb && fb.dataset.a === 'war' && ONW.combat) { e.preventDefault(); e.stopImmediatePropagation(); owToggleWar(); return; }
   if (fb && ONW.items && OW_ITEM_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owItemAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }
@@ -44519,6 +44707,172 @@ function dsOnlineNews(p) {
   if (d.k !== 'serpent' && d.k !== 'calm' && d.k !== 'lost') try { snd('fish.catch', { key: 'P' }); } catch (e) { }
 }
 window.__DS = { dsDeep, dsSpot, dsCatch, dsShore, dsRead, dsWreck, dsSerpent };
+/* ---------- House looks (docs/design/HOUSE_LOOKS.md) ----------
+   What a player's house looks like beyond its plan: the owner's choices (shared/housing.js H.LOOK: roof, limewash, garden, windows,
+   floor, fireplace) and the dressing every house has with no choice made (pots and wood by the door, a chimney that smokes).
+   Pictures only: no collider, no tile, no price. The server's walls (SF_HOUSING.walls) and every placement rule stay the plan's, and
+   everything stands inside the two open tiles the rules keep round a house (SF_HOUSING.MARGIN).
+   No new art files: a coloured roof or wall is the town kit's own cells, tinted once into a small canvas the first time a house in that
+   colour comes into the world (about 0.3 MB a colour). src/housing-ui.js hsBuild calls hlKit before and hlDress after the kit builds. */
+const HLK = { made: {} };   // made: each tinted sheet's size
+/* ---- colours: the source pixel's own light and dark, in another hue. keep(r, g, b): what is left as it was (beams, trims, stone) ---- */
+const HL_ROOF = { russet: [118, 66, 50], moss: [80, 90, 58], heather: [80, 86, 110], straw: [138, 114, 70], char: [56, 55, 58] };
+const HL_WASH = { cream: [1.02, .93, .74], rose: [1.02, .8, .74], sky: [.8, .92, 1.02], sage: [.84, .95, .76] };
+const HL_SLATE = ['far', 'near', 'verge_far', 'verge_near', 'valley_a', 'valley_b', 'valley_c', 'valley_d'];
+/* a small atlas made from cells of the kit's: list of [new id, source id]. It counts as loaded when its source is (game.js envIm) */
+function hlAtlas(key, list, paint) {
+  if (HLK.made[key]) return true;
+  list = list.filter(([, from]) => ENV_SPR[from] && !ENV_SPR[from][7]); if (!list.length) return false;
+  let x = 0, y = 0, rh = 0, w = 0; const cells = [];
+  for (const [id, from] of list) { const s = ENV_SPR[from]; if (x + s[3] > 512) { x = 0; y += rh + 1; rh = 0; } cells.push([s, x, y]); ENV_SPR[id] = [key, x, y, s[3], s[4], s[5], s[6]]; if (ENV_COL[from]) ENV_COL[id] = ENV_COL[from]; x += s[3] + 1; w = Math.max(w, x); rh = Math.max(rh, s[4]); }
+  const srcs = [...new Set(cells.map(c => c[0][0]))];
+  HLK.made[key] = [w, y + rh];
+  ENVQ[key] = Promise.all(srcs.map(c => envWant(c, { count: true }))).then(() => {
+    const c = document.createElement('canvas'); c.width = w; c.height = y + rh; const g = c.getContext('2d', { willReadFrequently: true });
+    for (const [s, cx, cy] of cells) if (ENVI[s[0]]) g.drawImage(ENVI[s[0]], s[1], s[2], s[3], s[4], cx, cy, s[3], s[4]);
+    const d = g.getImageData(0, 0, c.width, c.height); paint(d.data); g.putImageData(d, 0, 0); ENVI[key] = c; ENVN++;
+  });
+  return true;
+}
+const hlClamp = (v, a, b) => Math.max(a, Math.min(b, v)), hlLum = (r, g, b) => r * .3 + g * .59 + b * .11;
+function hlRoofPaint(rgb, slate) {
+  return a => { let n = 0, sum = 0; const is = i => a[i + 3] > 0 && (slate ? a[i] - a[i + 2] < 22 : a[i + 1] > a[i] + 2);   // the tiles, not the wooden trims
+    for (let i = 0; i < a.length; i += 4) if (is(i)) { sum += hlLum(a[i], a[i + 1], a[i + 2]); n++; }
+    const mean = sum / (n || 1), own = hlLum(...rgb);
+    for (let i = 0; i < a.length; i += 4) if (is(i)) { const l = hlLum(a[i], a[i + 1], a[i + 2]) / mean, k = Math.min(1.45, 1 + (l - 1) * (slate ? 1.15 : .72)), lift = Math.max(0, k - 1) * own * .2; for (let j = 0; j < 3; j++) a[i + j] = Math.max(0, Math.min(255, rgb[j] * k + lift)); } };
+}
+function hlWashPaint(m) {   // only the plaster: light and nearly colourless; on the shaded walls a cool grey, where the stone below is darker or warmer
+  return a => { for (let i = 0; i < a.length; i += 4) { if (!a[i + 3]) continue; const r = a[i], g = a[i + 1], b = a[i + 2], l = hlLum(r, g, b), t = (l > 111 && l < 134 && b > r ? 1 : hlClamp((l - 128) / 34, 0, 1)) * hlClamp((60 - (Math.max(r, g, b) - Math.min(r, g, b))) / 20, 0, 1);
+    for (let j = 0; j < 3; j++) a[i + j] = Math.min(255, a[i + j] * (1 + (m[j] - 1) * t)); } };
+}
+/* the material set and the options the kit builds this house with */
+function hlKit(planId, look) {
+  const p = SF_HOUSING.plan(planId), K = Object.assign({}, kitMat(p.mat)), L = k => SF_HOUSING.lookOf(look, k), slate = /^roof_slate_/.test(K.roofFar);
+  const roof = L('roof'), wash = L('wash'), floor = L('floor');
+  if (HL_ROOF[roof]) {
+    const pre = 'hlroof_' + roof + (slate ? '_s_' : '_t_'), list = [];
+    if (slate) for (const c of HL_SLATE) for (const b of ['', '_b']) list.push([pre + c + '_x' + b, 'roof_slate_' + c + '_x' + b]);
+    else for (const c of ['far', 'near']) for (const a of ['x', 'z']) list.push([pre + c + '_' + a, 'roof_' + c + '_' + a]);
+    if (hlAtlas(pre, list, hlRoofPaint(HL_ROOF[roof], slate))) {
+      K.roofFar = pre + 'far_x'; K.roofNear = pre + 'near_x';
+      if (slate) { K.vergeFar = pre + 'verge_far_x'; K.vergeNear = pre + 'verge_near_x'; K.valley = { a: pre + 'valley_a_x', b: pre + 'valley_b_x', c: pre + 'valley_c_x', d: pre + 'valley_d_x' }; }
+    }
+  }
+  if (HL_WASH[wash] && K.wall === 'whitewash') {
+    const w = 'whitewash' + wash, list = [['corner_' + w, 'corner_whitewash'], ['gable_' + w + '_far_x', 'gable_whitewash_far_x'], ['gable_' + w + '_near_x', 'gable_whitewash_near_x']];
+    for (const v of ['', 'window_', 'doorframe_']) for (const a of ['x', 'z']) for (const b of ['', '_b']) list.push(['wall_' + w + '_' + v + a + b, 'wall_whitewash_' + v + a + b]);
+    if (hlAtlas('hlwash_' + wash, list, hlWashPaint(HL_WASH[wash]))) Object.assign(K, { wall: w, corner: 'corner_' + w, gableFar: 'gable_' + w + '_far_x', gableNear: 'gable_' + w + '_near_x' });
+  }
+  const fl = { timber: 'floor_timber', flag: 'floor_flagstone', earth: 'floor_earth' }[floor]; if (fl && ENV_SPR[fl]) K.floor = fl;
+  return K;
+}
+/* every house has a chimney; on the kinds the kit gives none (timber, dark timber, limewash) it stands where the others have theirs */
+function hlChimney(p, m, x, y, turned) { return [turned ? x + .8 : x + .45, turned ? y + .45 : y + .8, kitMat(p.mat).chimney || (p.mat === 'timber' ? 'chimney_saltstone' : 'chimney_cottage')]; }
+
+/* ---- the open walls the camera sees (south and east), as runs without the doorway: { ax, at, a, b } along x or y ---- */
+function hlRuns(rs, door) {
+  const out = [], add = (ax, at, a, b) => { if (b - a > .9) out.push({ ax, at, a, b }); };
+  for (const r of rs) for (const ax of ['x', 'z']) {
+    const at = ax === 'x' ? r[3] : r[2]; let a = ax === 'x' ? r[0] : r[1], b = ax === 'x' ? r[2] : r[3];
+    for (const o of rs) if (o !== r) {   // a wing on this wall
+      const touch = ax === 'x' ? o[1] <= at && o[3] > at : o[0] <= at && o[2] > at, oa = ax === 'x' ? o[0] : o[1], ob = ax === 'x' ? o[2] : o[3]; if (!touch || ob <= a || oa >= b) continue;
+      if (oa <= a) a = ob; else b = oa; }
+    const on = door && (ax === 'x' ? door.axis === 'x' && door.y === at : door.axis === 'z' && door.x === at);
+    if (on) { const m = (ax === 'x' ? door.x : door.y) + .5; add(ax, at, a, m - .75); add(ax, at, m + .75, b); } else add(ax, at, a, b);
+  }
+  return out;
+}
+/* what stands by the walls. Sizes are half-lengths along the wall; nothing reaches past the two open tiles */
+const HL_STEP = { timber: 'td_firewood', stone: 'td_barrels', whitewash: 'td_shrub_flowering', darktimber: null, granite: null };
+function hlDress(v, p, rs, main) {
+  const L = k => SF_HOUSING.lookOf(v.look, k), HS = SF_HOUSING, door = HS.doorOf(p, v.x, v.y, v.side), runs = hlRuns(rs, door), garden = L('garden'), h0 = hash(v.x, v.y);
+  const way = door && HS.outside(door);   // the tile before the door stays clear, also where a wing's wall runs past it
+  const put = (id, run, t, off, half) => { if (!ENV_SPR[id]) return null; const x = run.ax === 'x' ? t : run.at + off, y = run.ax === 'x' ? run.at + off : t; if (way && Math.hypot(x - way.x, y - way.y) < .75) return null; const q = place(id, x, y, { d: x + y + Math.min(.9, half || .3) + .25 }); q.look = 1; return q; };
+  const box = (run, t, col) => put('sk_box_' + col + '_' + (run.ax === 'x' ? 'x' : 'y'), run, t, .34, .55);
+  const len = r => r.b - r.a, front = runs.filter(r => door && (r.b === (r.ax === 'x' ? door.x : door.y) - .25 || r.a === (r.ax === 'x' ? door.x : door.y) + 1.25) && r.at === (r.ax === 'x' ? door.y : door.x)), sides = runs.filter(r => !front.includes(r));
+  const byDoor = r => r.a === (r.ax === 'x' ? door.x : door.y) + 1.25 ? r.a + .3 : r.b - .3;   // the end of a front run next to the door
+  const along = (r, gap, f) => { const n = Math.max(1, Math.floor((len(r) - .5) / gap)), s = (len(r) - (n - 1) * gap) / 2; for (let i = 0; i < n; i++) f(r.a + s + i * gap, i); };
+  if (garden === 'step') {   // no choice made: a lived-in doorstep
+    const own = HL_STEP[p.mat];   // none: a flower box
+    front.forEach((r, i) => { if (i === front.length - 1) put('td_flowerpots', r, byDoor(r), .42, .3); else if (own) put(own, r, r.a + len(r) / 2 - .1, .5, .5); else box(r, r.a + len(r) / 2, ['red', 'gold', 'blue'][h0 % 3]); });
+    sides.forEach((r, i) => { if (len(r) < 2) return; put(['td_barrels', 'sk_woodpile', 'td_firewood', 'td_sacks'][(h0 + i) % 4], r, r.a + len(r) * .3, .55, .8); if (len(r) > 4) put('td_shrub_round', r, r.b - .7, .5, .4); });
+  } else if (garden === 'cottage') {   // flowers all along the walls, a round bed and a bench
+    runs.forEach((r, i) => along(r, 1.25, (t, k) => box(r, t, ['red', 'gold', 'blue'][(k + i + h0) % 3])));
+    runs.forEach((r, i) => along(r, 1.5, (t, k) => put(['td_shrub_flowering', 'wd_yellow_1', 'wd_white_2', 'td_shrub_round', 'wd_yellow_3'][(k * 2 + i) % 5], r, t + .2, 1.15, .3)));
+    if (sides[0]) { put('td_flowerbed', sides[0], sides[0].b - 1, 1.15, .8); }
+  } else if (garden === 'kitchen') {   // beds, hives and a coop
+    const kit = ['sk_garden', 'td_veg_plot', 'td_beehives', 'sk_garden', 'td_chicken_coop', 'td_veg_plot'];
+    let n = 0; for (const r of [...sides, ...front]) if (len(r) >= 1.7) along(r, 1.95, t => put(kit[n++ % kit.length], r, t, 1.05, .85));
+    front.forEach(r => put('td_flowerpots', r, byDoor(r), .42, .3));
+  } else if (garden === 'orchard') {   // blossom trees at the corners, petals and a bench under them
+    for (const r of sides) { put('td_tree_blossom', r, r.a + .4, 1.35, .3); if (len(r) > 5) put('td_tree_blossom', r, r.b - .5, 1.5, .3); along(r, .9, (t, k) => put('wd_white_' + (1 + (k + h0) % 5), r, t, .7 + (k % 3) * .4, .2)); if (len(r) > 3) put('td_bench_wood', r, r.a + len(r) * .5, .75, .7); }
+    front.forEach((r, i) => { put('wd_white_' + (1 + i), r, r.a + .6, .9, .2); put('td_shrub_flowering', r, byDoor(r), .45, .3); });
+  } else if (garden === 'hedge') {   // clipped balls in a row, a tree in a tub either side of the door
+    front.forEach(r => put('td_tree_planter', r, byDoor(r) + (byDoor(r) > r.b - .5 ? -.05 : .05), .5, .3));
+    front.forEach(r => along(r, .72, t => put('td_shrub_round', r, t, 1.3, .3)));
+    for (const r of sides) along(r, .72, t => put('td_shrub_round', r, t, .75, .3));
+  }
+  /* the fireplace: against the back wall (north, or west in a turned house), only when chosen: an owner's own things may stand there */
+  if (L('hearth') === 'yes' && ENV_SPR.td_inn_fireplace) { const f = main, x = f[0] + (f[2] - f[0] > 5 ? 2 : 1.6), y = f[1] + .62; const q = place('td_inn_fireplace', x, y, { d: x + y + .1 }); q.look = 1; LIGHTS.push({ x: x - .5, y: y + .2, r: 4, kind: 'fire' }); }
+}
+/* the windows' hours (src/daylight.js windowLit reads p._dlW when it is already set) */
+function hlWindows(pieces, look) {
+  const w = SF_HOUSING.lookOf(look, 'windows'); if (w === 'own') return;
+  for (const [, l] of pieces) for (const p of l) if (/^wall_.*_window_[xz]/.test(p.id)) p._dlW = w === 'dark' ? 0 : { on: 17.3 + (hash(Math.floor(p.x), Math.floor(p.y)) % 40) / 100, off: 31, up: 4.5 };
+}
+/* ---- chimney smoke: one soft puff, drawn small once; it leans with the wind (src/weather.js). A fire is lit in the morning and from
+   late afternoon to bedtime, all day where the owner chose a fireplace, and in no house whose windows are always dark ---- */
+let HL_PUFF = null;
+function hlPuff() { if (HL_PUFF) return HL_PUFF; const c = HL_PUFF = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), gr = g.createRadialGradient(16, 16, 1, 16, 16, 16); gr.addColorStop(0, 'rgba(214,212,208,.85)'); gr.addColorStop(.55, 'rgba(200,198,196,.42)'); gr.addColorStop(1, 'rgba(196,194,192,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); return c; }
+function hlSmokes(look, h) { const S = SF_HOUSING; if (S.lookOf(look, 'hearth') === 'yes') return true; if (S.lookOf(look, 'windows') === 'dark') return false; return (h > 5.5 && h < 9) || h > 16.5 || h < .5; }
+function hlSmoke(v, ch, B) {
+  const s = ENV_SPR[ch[2]]; if (!s) return; const p = place('__fx', ch[0], ch[1], { d: B.x + B.w + B.y + B.h - .35 }), ph = hash(v.x, v.y) % 97; p.look = 1; p.smoke = 1;
+  p.draw = g => {
+    if (!hlSmokes(v.look, WS ? WS.clock.hourAt(GT) : 12) || (P && !VIEW && insideBuild(P.x, P.y) === B)) return;
+    const X = SX(ch[0], ch[1]) - s[5] + s[3] / 2, Y = SY(ch[0], ch[1]) - s[6] + 7, wind = typeof WX !== 'undefined' && WX.wind || .3, im = hlPuff(), a = g.globalAlpha;
+    for (let i = 0; i < 9; i++) { const t = ((GT + ph) * .11 + i / 9) % 1, r = 6 + t * 15; g.globalAlpha = a * .85 * Math.min(1, t * 8) * Math.pow(1 - t, 1.2); g.drawImage(im, X - r + Math.sin(GT * .5 + i * 2.1 + ph) * 3 * t + t * t * 34 * wind, Y - r - t * 70, r * 2, r * 2); }
+    g.globalAlpha = a; };
+}
+/* what one house adds on top of the kit; called by hsBuild while it is still counting what the house places */
+function hlFinish(v, p, rs, ch) { hlDress(v, p, rs, rs[0]); const B = KBUILD.find(b => b.x === rs[0][0] && b.y === rs[0][1] && b.kit && !b.main); if (B) hlSmoke(v, ch, B); }
+
+/* ---- the chooser: the owner's page behind the house sign, online and offline. Offline a tap changes the
+   house where it stands; online it asks the server, whose news to everyone changes it ---- */
+const HLU = { on: null, want: null };   // on: the house whose looks page is open; want: the look asked for and not answered yet (two quick taps add up)
+function hlPanel(planId, look, back, draft) {   // draft: what has been picked and not used a deed on yet (the look itself when nothing was)
+  const S = SF_HOUSING, d = draft === undefined ? look : draft, need = S.lookDeeds(planId, look, d), changed = S.lookKey(d) !== S.lookKey(look), has = id => P.pack.items.filter(i => i.id === id).length;
+  const by = id => { const r = SF.RECIPE[id]; return r ? `${SF.SKILL[r.skill].n} ${r.min}` : ''; }, miss = need.filter(id => !has(id));
+  let h = '<p class="note">How the house looks to everyone. Nothing else changes: not its size, its rooms, its upkeep or what it holds. Each new choice uses up one deed made by a crafter; no shop sells them. Going back to as built is free.</p>';
+  for (const k of S.lookKeys(planId)) { const o = S.LOOK[k], cur = S.lookOf(d, k), kinds = [null, ...new Set(Object.values(S.LOOK_DEEDS[k] || {}))];
+    h += `<div class="sec">${esc(o.n)}</div>`;
+    for (const id of kinds) {   // the free choices, then each deed's
+      const cs = Object.keys(o.opts).filter(c => S.lookDeed(k, c) === id); if (!cs.length) continue;
+      if (id) h += `<p class="note" style="margin:6px 0 2px">${esc(SF.ITEMS[id].n)} (${by(id)}). You carry ${has(id)}.</p>`;
+      h += `<div class="acts" role="group" aria-label="${esc(o.n + (id ? ', ' + SF.ITEMS[id].n : ''))}">` + cs.map(c => btn('hllook', o.opts[c], { k, c }, c === cur ? 'ac' : '')).join('') + '</div>'; }
+    if (k === 'hearth') h += '<p class="note">For the look only: to cook at home, set down a stone hearth of your own.</p>'; }
+  /* the last row stays in sight while the choices scroll under it */
+  return h + `<div class="acts">${btn('hllook', 'All as built', { k: 'all', c: '' })}${btn(back, 'Back to the sign')}</div>`
+    + (changed ? `<div id="hluse" style="position:sticky;bottom:-14px;z-index:1;padding:6px 8px 16px;background:#2a1a10;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px"><p class="note" style="margin:0;flex:1 1 150px${miss.length ? ';color:#ffb070' : ''}">${miss.length ? 'You still need: ' + miss.map(id => esc(SF.ITEMS[id].n)).join(', ') + '.' : need.length ? 'Uses up: ' + need.map(id => esc(SF.ITEMS[id].n)).join(', ') + '.' : 'No deed needed.'}</p><div class="acts" style="margin:0">${miss.length ? '' : btn('hluse', need.length ? 'Use the deed' + (need.length > 1 ? 's' : '') : 'Change it', {}, 'ac')}${btn('hlundo', 'Undo')}</div></div>` : '');
+}
+/* the look with one choice changed (k 'all': none left) */
+function hlWith(planId, look, k, c) { return k === 'all' ? null : SF_HOUSING.cleanLook(planId, Object.assign({}, look, { [k]: c })); }
+const hlAt = () => typeof ONW !== 'undefined' && ONW ? HSU.houses.get(HSU.signFor) && HSU.houses.get(HSU.signFor).v : hoCur();
+const hlDraft = h => HLU.want && HLU.want.id === h.id ? HLU.want.look : h.look || null;   // picks are only a draft until the deeds are used
+let hlT = 0;
+function hlAsk(id, look) {   // one house command per pace on the server: a tap too soon goes out a moment later. The same look twice uses nothing the second time
+  clearTimeout(hlT); HSU.signErr = '';
+  const go = () => { if (ONW && !hsSend('house', { op: 'look', id, look: look || {} })) hlT = setTimeout(go, SF_HOUSING.OP_PACE_MS / 2); }; go();
+}
+ACT.hllookopen = () => { const h = hlAt(); if (!h) return; HLU.on = h.id; HLU.want = null; renderPanel(); };
+ACT.hllookback = () => { HLU.on = null; HLU.want = null; renderPanel(); };
+ACT.hllook = d => { const h = hlAt(); if (!h || HLU.on !== h.id) return; HLU.want = { id: h.id, look: hlWith(h.plan, hlDraft(h), String(d.k), String(d.c)) }; renderPanel(true); };
+ACT.hlundo = () => { HLU.want = null; renderPanel(true); };
+ACT.hluse = () => {
+  const h = hlAt(); if (!h || HLU.on !== h.id || !HLU.want || HLU.want.id !== h.id) return; const look = HLU.want.look;
+  if (ONW) return hlAsk(h.id, look);
+  if (hoLook(h, look)) HLU.want = null; renderPanel(true);
+};
+if (window.__SF) Object.assign(window.__SF, { HLK, HLU, hlArt: k => !!ENVI[k], hlSmokes, hlPanel, hlWith });   // tests/housing-smoke/looks.py
 /* ---------- MP-08h-02: player houses on the client (docs/design/HOUSING.md sections 4.2 and 10, docs/server/HOUSING.md) ----------
    Online (the offline game's houses are src/housing-offline.js, on this file's building, ghost and bar). The server's houses (welcome / resync `houses`, then combat { k: 'house', op: 'add' | 'remove' }) are built with the
    town kit the towns use (game.js kitBuilding / kitBuildingZ / kitBuildingL), so a house looks like the buildings of Mynoc; every
@@ -44547,18 +44901,22 @@ function hsBuild(v, keep) {   // keep (MP-08h-08, offline): the kit door stays o
   const pc0 = new Map(keys.map(k => [k, (PIECES.get(k) || []).length])), ec0 = new Map(keys.map(k => [k, (ECOL.get(k) || []).length]));
   const tiles = []; for (const r of rs) for (let y = r[1]; y < r[3]; y++) for (let x = r[0]; x < r[2]; x++) tiles.push([x, y, map[y * W + x]]);
   const d0 = DOORS.length, l0 = LIGHTS.length, k0 = KBUILD.length, b0 = BUILD.length;
-  const f = p.foot[v.side], m = f[0];
+  const f = p.foot[v.side], m = f[0], turned = v.side === 'E' || v.side === 'W', ch = hlChimney(p, m, v.x + m[0], v.y + m[1], turned);   // the look: src/houselooks.js
   try {
+    const kmat = hlKit(v.plan, v.look);
     if (p.l && f[1]) {
-      const wg = f[1], turned = v.side === 'E' || v.side === 'W';
-      kitBuildingL(v.x + m[0], v.y + m[1], m[2], m[3], v.side, p.mat, 'house', { wing: { at: turned ? (wg[1] === m[1] ? 'N' : 'S') : (wg[0] === m[0] ? 'W' : 'E'), w: wg[2], d: wg[3] } });
-    } else kitBuilding(v.x + m[0], v.y + m[1], m[2], m[3], v.side, p.mat, 'house');
+      const wg = f[1];
+      kitBuildingL(v.x + m[0], v.y + m[1], m[2], m[3], v.side, p.mat, 'house', { wing: { at: turned ? (wg[1] === m[1] ? 'N' : 'S') : (wg[0] === m[0] ? 'W' : 'E'), w: wg[2], d: wg[3] }, kmat, chimney: ch });
+    } else kitBuilding(v.x + m[0], v.y + m[1], m[2], m[3], v.side, p.mat, 'house', { kmat, chimney: ch });
+    hlFinish(v, p, rs, ch);
   } catch (e) { console.error(e); }
   const rec = { v, rs, tiles, pieces: [], ecol: [], lights: LIGHTS.slice(l0), kb: KBUILD.slice(k0), bd: BUILD.slice(b0), door: null };
   for (const k of keys) { const a = PIECES.get(k), n = pc0.get(k); if (a && a.length > n) rec.pieces.push([k, a.slice(n)]); const c = ECOL.get(k), e = ec0.get(k); if (c && c.length > e) rec.ecol.push([k, c.slice(e)]); }
   for (const d of keep ? DOORS.slice(d0) : DOORS.splice(d0)) { if (!rec.door) rec.door = d; if (keep) continue; for (const [k, a] of DOORK) { const i = a.indexOf(d); if (i >= 0) { a.splice(i, 1); if (!a.length) DOORK.delete(k); } } }
+  hlWindows(rec.pieces, v.look);
   if (!keep) hsDoorShow(rec);
   for (const o of rec.kb) o.house = v.id;
+  for (const l of LIGHTS) if (l.x > b[0] - 12 && l.x < b[2] + 12 && l.y > b[1] - 12 && l.y < b[3] + 12) l._dlK = -1;   // which house a lamp hangs in is looked up again (src/daylight.js): a new look builds the house anew
   try { NAV.epoch++; } catch (e) { }
   return rec;
 }
@@ -44579,7 +44937,7 @@ function hsRecollide() {
 function hsDoorShow(rec) { const d = rec && rec.door; if (!d || !d.leaf) return; const open = !!rec.v.door; if (d.open !== open && typeof DOORS_SHUT === 'number') DOORS_SHUT += open ? -1 : 1; d.open = open; d.leaf.id = open ? d.openId : 'door_closed_' + (d.axis || 'x'); try { NAV.epoch++; } catch (e) { } }
 function hsAdd(v, quiet) {
   if (!v || typeof v.id !== 'string') return; const old = HSU.houses.get(v.id);
-  if (old) { if (old.v.plan === v.plan && old.v.x === v.x && old.v.y === v.y && old.v.side === v.side) { const dc = !old.v.door !== !v.door; old.v = v; if (dc) { hsDoorShow(old); if (!quiet) hsRecollide(); } return; } hsUnbuild(old); HSU.houses.delete(v.id); }
+  if (old) { if (old.v.plan === v.plan && old.v.x === v.x && old.v.y === v.y && old.v.side === v.side && SF_HOUSING.lookKey(old.v.look) === SF_HOUSING.lookKey(v.look)) { const dc = !old.v.door !== !v.door; old.v = v; if (dc) { hsDoorShow(old); if (!quiet) hsRecollide(); } return; } hsUnbuild(old); HSU.houses.delete(v.id); }
   const rec = hsBuild(v); if (rec) HSU.houses.set(v.id, rec);
   if (!quiet) hsRecollide();
 }
@@ -44691,7 +45049,7 @@ function hsStandingNew(id) {
 }
 /* combat { k: 'house' } from the server */
 function hsNews(p) {
-  if (p.op === 'add') { const had = p.h && HSU.houses.get(p.h.id); if (had && had.v.owner !== p.h.owner) hsStandingNew(p.h.id); const fresh = p.h && !HSU.houses.has(p.h.id); hsAdd(p.h); if (fresh && HSU.houses.has(p.h.id)) WFX.built(SF_HOUSING.rects(p.h.plan, p.h.x, p.h.y, p.h.side)); const th = p.h && HSU.things.get(p.h.id); if (th && th.some(t => t && t.d === SF_HOUSING.LIBRARY.TOME)) hsLibAsk(p.h.id); return; }   // SBX-2: made public or private: who may use its library changed
+  if (p.op === 'add') { if (p.h && HLU.want && HLU.want.id === p.h.id && SF_HOUSING.lookKey(p.h.look) === SF_HOUSING.lookKey(HLU.want.look)) HLU.want = null; const had = p.h && HSU.houses.get(p.h.id); if (had && had.v.owner !== p.h.owner) hsStandingNew(p.h.id); const fresh = p.h && !HSU.houses.has(p.h.id); hsAdd(p.h); if (fresh && HSU.houses.has(p.h.id)) WFX.built(SF_HOUSING.rects(p.h.plan, p.h.x, p.h.y, p.h.side)); const th = p.h && HSU.things.get(p.h.id); if (th && th.some(t => t && t.d === SF_HOUSING.LIBRARY.TOME)) hsLibAsk(p.h.id); return; }   // SBX-2: made public or private: who may use its library changed
   if (p.op === 'remove') { hsRemove(p.id); HSU.things.delete(p.id); if (typeof fnClear === 'function') fnClear('on:' + p.id); if (HSU.offer && HSU.offer.id === p.id) hsOfferHide(); if (HSU.signFor === p.id && typeof PANEL !== 'undefined' && PANEL === 'hsign') closePanel(); return; }
   if (p.op === 'survey') { HSU.ans = { key: hsKey(p.plan, p.x, p.y, p.side), ok: !!p.ok, msg: String(p.msg || ''), tiles: hsTiles(p.tiles) }; hsBarRender(); return; }
   if (p.op === 'blocked') { HSU.placing = false; if (HSU.on) HSU.ans = { key: HSU.key, ok: false, msg: String(p.msg || ''), tiles: hsTiles(p.tiles) }; log(p.msg || 'The house cannot stand there.', '#ffb070'); hsBarRender(); return; }
@@ -44744,7 +45102,7 @@ function hsFrame() {
   if (el.hidden) el.hidden = false;
 }
 function hsOpenSign(id) {
-  if (!ONW) return; HSU.signFor = id; HSU.signErr = ''; HSU.rekeyArm = false; HSU.demolishArm = false; HSU.giveArm = null; if (!HSU.sign || HSU.sign.id !== id) HSU.sign = null;
+  if (!ONW) return; HLU.on = null; HSU.signFor = id; HSU.signErr = ''; HSU.rekeyArm = false; HSU.demolishArm = false; HSU.giveArm = null; if (!HSU.sign || HSU.sign.id !== id) HSU.sign = null;
   if (!hsSend('house', { op: 'sign', id })) setTimeout(() => hsSend('house', { op: 'sign', id }), SF_HOUSING.OP_PACE_MS + 60);
   uiOpen('hsign');
 }
@@ -44753,6 +45111,7 @@ function hsSignPanel() {
   if (!ONW) return null; const s = HSU.sign && HSU.sign.id === HSU.signFor ? HSU.sign : null;
   if (!s) return ['House sign', '<p class="note">Reading the sign…</p>'];
   const near = [...ONW.remotes.values()].filter(e => e.kind === 'remote' && Number.isInteger(e.nid) && !e.ghost).sort((a, b) => dist(a, P) - dist(b, P)).filter(e => dist(e, P) < 24).slice(0, 10);
+  const at = HSU.houses.get(s.id); if (HLU.on === s.id && s.role === 'owner' && at) return ['House looks', (HSU.signErr ? `<p class="note" style="color:#ffb070" role="alert">${esc(HSU.signErr)}</p>` : '') + hlPanel(at.v.plan, at.v.look, 'hllookback', hlDraft(at.v))];
   return ['House sign', hsSignHtml(s, near)];
 }
 /* the sign window's body (s: the server's sign view; near: the people in view, nearest first) */
@@ -44766,6 +45125,7 @@ function hsSignHtml(s, near) {
     h += '<div class="sec">House</div>';
     h += `<div class="row"><input id="hsname" maxlength="${SF_HOUSING.NAME_MAX}" value="${esc(s.name)}" aria-label="House name" style="flex:1;min-width:0;background:#140d08;border:1px solid #6f5631;color:#efe2c4;border-radius:5px;font:inherit;padding:5px">${btn('hsname', 'Rename')}</div>`;
     h += `<div class="acts">${btn('hsdoors', s.doors === 'open' ? 'Make it private' : 'Open it to the public', { o: s.doors === 'open' ? '0' : '1' })}${btn('hsrekey', HSU.rekeyArm ? 'Pay ' + s.fee + ' gold: change the locks' : 'Change the locks…', {}, HSU.rekeyArm ? 'ac' : '')}</div>`;
+    h += `<div class="acts">${btn('hllookopen', 'House looks…')}</div>`;   /* roof, garden, windows …: src/houselooks.js */
     h += `<p class="note">A public house lets anyone in (never the banned), and the nearest town's crier calls it. A rune tome you lock down becomes a rune library: whoever may come in can travel from it and spend its charges.</p>`;   /* SBX-2 */
     h += `<p class="note">Changing the locks makes every old key useless (${s.fee} gold, backpack then bank) and gives you two new keys.</p>`;
     /* MP-08h-06: fold the house back into its deed (a second tap confirms) */
@@ -45010,7 +45370,7 @@ function hoSurvey(s) {
 const hoById = id => HO.list.find(h => h.id === id) || null;
 const hoOf = d => d && d.house ? hoById(d.house) : null;
 function hoRaise(h) {
-  const rec = hsBuild({ id: h.id, plan: h.plan, x: h.x, y: h.y, side: h.side, name: h.name, owner: P.name }, true); if (!rec) return false;
+  const rec = hsBuild({ id: h.id, plan: h.plan, x: h.x, y: h.y, side: h.side, name: h.name, owner: P.name, look: h.look || undefined }, true); if (!rec) return false;
   h.rec = rec; const d = rec.door; if (d) { d.house = h.id; setDoor(d, !!h.door); }
   hoFurn(h);   // SBX-1a: its furniture stands where it was set
   return true;
@@ -45084,7 +45444,7 @@ function hoFrame(g, S) {
   let el = $('#hosign'); const h = P && !P.ghost && !HSU.on && PANEL !== 'hosign' && PANEL !== 'hostore' ? hoSignNear() : null;
   if (!h) { if (el && !el.hidden) el.hidden = true; }
   else {
-    if (!el) { el = document.createElement('button'); el.id = 'hosign'; el.type = 'button'; el.className = 'ccb sm'; document.body.appendChild(el); el.addEventListener('click', e => { e.preventDefault(); if (el.dataset.id) { HO.signFor = el.dataset.id; HO.arm = ''; uiOpen('hosign'); } }); }
+    if (!el) { el = document.createElement('button'); el.id = 'hosign'; el.type = 'button'; el.className = 'ccb sm'; document.body.appendChild(el); el.addEventListener('click', e => { e.preventDefault(); if (el.dataset.id) { HO.signFor = el.dataset.id; HO.arm = ''; HLU.on = null; uiOpen('hosign'); } }); }
     if (el.dataset.id !== h.id || el.dataset.n !== h.name) { el.dataset.id = h.id; el.dataset.n = h.name; el.textContent = 'House sign: ' + h.name; el.setAttribute('aria-label', 'Read the sign of ' + h.name); }
     if (el.hidden) el.hidden = false;
   }
@@ -45093,11 +45453,12 @@ function hoFrame(g, S) {
 const hoCur = () => { const h = hoById(HO.signFor); return h && (hoInside(h, P.x, P.y) || hoSignNear() === h) ? h : null; };
 const gb = n => Math.floor(n || 0).toLocaleString('en-GB');
 function hoSignPanel() {
-  const h = hoCur(); if (!h) return null; const p = HOX.plan(h.plan), c = HOX.condition(h.up, GT), u = h.up, wk = p.upkeep;
+  const h = hoCur(); if (!h) return null; if (HLU.on === h.id) return ['House looks', hlPanel(h.plan, h.look, 'hllookback', hlDraft(h))];
+  const p = HOX.plan(h.plan), c = HOX.condition(h.up, GT), u = h.up, wk = p.upkeep;
   const due = Math.max(0, Math.ceil((u.due - GT) / 3600)), cover = Math.floor((u.purse || 0) / wk), pack = SF.count(P.pack, 'gold'), room = HOX.prepayRoom(u);
   let s = `<div class="row"><span class="nm"><b>${esc(h.name)}</b><br><span class="note">${esc(p.n)} of ${esc(P.name)} · ${esc(c.n)}</span></span></div>`;
   s += `<div class="row"><input id="honame" maxlength="${HOX.NAME_MAX}" value="${esc(h.name)}" aria-label="House name" style="flex:1;min-width:0;background:#140d08;border:1px solid #6f5631;color:#efe2c4;border-radius:5px;font:inherit;padding:5px">${btn('honame', 'Rename')}</div>`;
-  s += `<div class="acts">${btn('hostore', 'Storage (' + h.things.length + '/' + p.lockdowns + ')')}</div>`;
+  s += `<div class="acts">${btn('hostore', 'Storage (' + h.things.length + '/' + p.lockdowns + ')')}${btn('hllookopen', 'House looks…')}</div>`;
   s += '<div class="sec">Upkeep</div>';
   s += `<div class="row"><span class="nm">Weekly fee</span><span class="v">${gb(wk)} gold</span></div>`;
   s += `<div class="row"><span class="nm">Upkeep purse</span><span class="v">${gb(u.purse)} gold (${cover} week${cover === 1 ? '' : 's'})</span></div>`;
@@ -45109,6 +45470,16 @@ function hoSignPanel() {
   s += `<div class="acts">${btn('hodemolish', HO.arm === 'down' ? 'Yes: take the house down' : 'Take the house down…', {}, HO.arm === 'down' ? 'ac' : '')}</div>`;
   s += '<p class="note">You get the deed back, with the purse and everything locked down (what does not fit in your pack is left at the door).</p>';
   return ['House sign', s];
+}
+/* a new look: the house is raised again where it stands, its door as it was and what it holds untouched (src/houselooks.js) */
+function hoLook(h, look) {   // one deed from the backpack for every new choice, all or nothing (as the server does)
+  if (HOX.lookKey(look) === HOX.lookKey(h.look)) return true;
+  const was = h.look, need = HOX.lookDeeds(h.plan, was, look), used = need.map(id => P.pack.items.find(i => i.id === id)), miss = need.filter((_, n) => !used[n]);
+  if (miss.length) { log(`You need ${miss.map(id => SF.ITEMS[id].n).join(', ')} in your backpack. Crafters make them.`, '#ffb070'); return false; }
+  h.door = h.rec && h.rec.door && h.rec.door.open ? 1 : 0; hoRaze(h); if (look) h.look = look; else delete h.look;
+  if (!hoRaise(h)) { if (was) h.look = was; else delete h.look; hoRaise(h); return false; }
+  if (used.length) { P.pack.items = P.pack.items.filter(i => !used.includes(i)); P.pack.ver++; }
+  log(used.length ? `The deed${used.length > 1 ? 's are' : ' is'} used up. The house has its new look.` : 'The house has its new look.', '#7ee08a'); save(); return true;
 }
 /* what may go into a house: the realm's rule (goods only, tradeable, empty), and not something you wear */
 function hoStoreRefusal(it) {
@@ -45206,7 +45577,7 @@ function hoSell(u) {
 }
 
 /* ---- the save (format 11: `houses`) ---- */
-function hoSave() { return HO.list.map(h => ({ id: h.id, plan: h.plan, x: h.x, y: h.y, side: h.side, name: h.name, door: h.rec && h.rec.door && h.rec.door.open ? 1 : 0, up: Object.assign({}, h.up), things: h.things.map(t => ({ x: t.x, y: t.y, it: t.it })) })); }
+function hoSave() { return HO.list.map(h => ({ id: h.id, plan: h.plan, x: h.x, y: h.y, side: h.side, name: h.name, door: h.rec && h.rec.door && h.rec.door.open ? 1 : 0, up: Object.assign({}, h.up), things: h.things.map(t => ({ x: t.x, y: t.y, it: t.it })), ...(h.look ? { look: h.look } : {}) })); }
 function hoScan(scan) { for (const h of HO.list) for (const t of h.things) scan(t.it); }
 function hoLoad(rows) {
   for (const h of HO.list.slice()) hoRaze(h); HO.list = []; HO.tickAt = 0;
@@ -45214,7 +45585,7 @@ function hoLoad(rows) {
     if (!v || typeof v.id !== 'string' || !HOX.plan(v.plan) || HOX.plan(v.plan).later || !HOX.SIDES.includes(v.side) || !Number.isInteger(v.x) || !Number.isInteger(v.y) || HO.list.length >= HOX.MAX_PER_ACCOUNT) continue;
     const up = Object.assign(HOX.fresh(v.plan, GT), v.up && typeof v.up === 'object' ? v.up : {}); for (const k of ['placed', 'at', 'due', 'unpaid', 'purse', 'visited']) if (!Number.isFinite(up[k])) up[k] = HOX.fresh(v.plan, GT)[k]; if (up.retry !== null && !Number.isFinite(up.retry)) up.retry = null;
     const things = (Array.isArray(v.things) ? v.things : []).filter(t => t && t.it && SF.ITEMS[t.it.id] && Number.isFinite(t.x) && Number.isFinite(t.y));
-    const h = { id: v.id, plan: v.plan, x: v.x, y: v.y, side: v.side, name: HOX.cleanName(v.name, 'A house'), door: v.door ? 1 : 0, up, things };
+    const h = { id: v.id, plan: v.plan, x: v.x, y: v.y, side: v.side, name: HOX.cleanName(v.name, 'A house'), door: v.door ? 1 : 0, up, things }, look = HOX.cleanLook(v.plan, v.look); if (look) h.look = look;   // look: additive (src/houselooks.js); a save from before looks has none
     if (hoRaise(h)) HO.list.push(h);
     else if (things.length) { const q = HOX.outside(HOX.doorOf(h.plan, h.x, h.y, h.side)), cont = SF.newContainer('pile'); cont.items = things.map(t => t.it); addEnt({ kind: 'corpse', pile: true, name: 'dropped items', x: q.x, y: q.y, cont, expires: GT + HO_RUIN_S }); }   // never lose what it held
   }
@@ -45223,7 +45594,7 @@ function hoLoad(rows) {
 Object.assign(PANELS, { hoarch: hoArchPanel, hosign: hoSignPanel, hostore: hoStorePanel });
 Object.assign(ACT, { hobuy: d => hoBuy(d.k), hosell: d => hoSell(d.u), honame: hoRename, hopay: hoPay, hoprepay: hoPrepay, hodemolish: hoDemolish,
   hostore: () => { HO.arm = ''; uiOpen('hostore'); }, hosignback: () => uiOpen('hosign'), hodown: d => hoDown(d.u), horelease: d => hoRelease(d.i), hoarrange: d => hoArrange(d.i, d.k) });
-if (window.__SF) Object.assign(window.__SF, { HO, hoMask, hoCheck, hoPlace, hoRaise, hoRaze, hoTick, hoFall, hoSave, hoLoad, hoSignNear, hoSignPanel, hoStorePanel, hoArchPanel, hoBuy, hoSell, hoDown, hoRelease, hoArrange, hoFurn, hoDemolish, hoPay, hoPrepay, LIB, libTomes, tomeOf, isLib, PANELS });   // SBX-2: the rune libraries (src/magic.js)
+if (window.__SF) Object.assign(window.__SF, { HO, hoMask, hoCheck, hoPlace, hoRaise, hoRaze, hoTick, hoFall, hoSave, hoLoad, hoSignNear, hoSignPanel, hoStorePanel, hoArchPanel, hoLook, hoBuy, hoSell, hoDown, hoRelease, hoArrange, hoFurn, hoDemolish, hoPay, hoPrepay, LIB, libTomes, tomeOf, isLib, PANELS });   // SBX-2: the rune libraries (src/magic.js)
 /* ---------------- Furniture in houses (SBX-1a; rules in src/furniture.js SF.FURN, design docs/design/FURNITURE.md) ----------------
    A locked-down piece of furniture is drawn as the piece itself, standing in the world among everything else (a placed piece in
    PIECES, sorted by depth like the town's own props), not as a floating icon. fnShow(key, list) replaces what one house shows:
