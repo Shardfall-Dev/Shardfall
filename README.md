@@ -10,6 +10,11 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 - **Play Online first.** On the realm's own page the golden button is Play Online, a visitor who is not signed in lands on Create an account (I already have an account is right under it), and a first character walks straight into the world. The offline build keeps its title as it was.
 - The giver's window closes after Accept when the work is somewhere else, and the Hearthwake greeting waits until a newcomer's first two minutes are over.
 - Online, a practice creature no longer gives up because its recruit stands on town ground (it now fights back, as offline).
+## vNEXT — Sign-up answers are the same in every case
+
+- Creating an account, sending the e-mail again and "Forgot your password?" answer the same thing after the same two seconds, whatever the address. A sign-up with an address that already has an account sends its owner a link to choose a new password; the account is not changed.
+- Pressing twice no longer spoils the e-mail on its way. When a newer e-mail has replaced an older one, opening the old link first no longer spoils the new one.
+- Closed beta: 10 password resets a day from one connection and 250 sign-ups a day in all, so the daily e-mails are not used up (`docs/server/BETA_CODE.md`).
 
 ## vNEXT — Sign up without a beta code
 

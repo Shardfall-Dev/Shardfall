@@ -34,6 +34,8 @@ const PASS_TTL_MS = 3600_000, PASS_AAD = 'shardfall/beta-pass/v1';
 const WRONG_MAX = 10, WRONG_WINDOW_MS = 15 * 60_000;   // wrong codes per address
 const NEW_MAX = 5, NEW_WINDOW_MS = 24 * 3600_000;   // new accounts per address in a day: one person with the code cannot take every place
 const MAIL_MAX = 10;   // sign-ups (each may send an e-mail) per address in a day
+const RESET_MAX = 10;   // the same for "Forgot your password?", counted apart: a full house can still reset one
+const MAIL_REALM = 250;   // sign-ups in a day, everyone together: the free mail plan sends 300, and the rest is kept for password resets
 const WRONG_REALM = 200;   // wrong codes in an hour, realm-wide: a line in the log, never a lock (that would shut honest players out)
 
 /* the settings from the environment. Error texts name the setting, never its value */
@@ -53,6 +55,8 @@ export class Beta {
   private wrong = new Map<string, { n: number; until: number }>();
   private fresh = new Map<string, { n: number; until: number }>();   // accounts made lately, by address
   private mails = new Map<string, { n: number; until: number }>();   // sign-ups sent to Supabase lately, by address
+  private resets = new Map<string, { n: number; until: number }>();   // password resets asked for lately, by address
+  private today = { n: 0, until: 0 };   // sign-ups in this day, everyone together
   private tries = { n: 0, until: 0 };   // wrong codes this hour, everyone together
   private seen: { at: number; open: boolean } | null = null;   // /api/config is public: its answer is counted at most every 5 s
   constructor(private cfg: Config, private db: Db) { this.fp = cfg.beta?.noCode ? 'open' : cfg.beta?.code ? this.fingerprint(cfg.beta.code) : null; }
@@ -116,8 +120,19 @@ export class Beta {
     if (!await this.hasRoom()) throw full();
     const from = addrPrefix(req.ip);   // checked and counted in one go, so many at once are counted one by one
     if (this.spent(this.mails, from, MAIL_MAX)) throw fail(429, 'beta_try_later', 'Too many sign-ups from your connection today. Check your e-mail (and the spam folder), or ask us on Discord.');
+    const now = Date.now(); if (this.today.until <= now) this.today = { n: 0, until: now + NEW_WINDOW_MS };
+    if (this.today.n >= MAIL_REALM) throw fail(429, 'beta_try_later', 'So many people signed up today that we cannot send more e-mails. Please try again tomorrow, or ask us on Discord.');
+    if (++this.today.n === MAIL_REALM) req.log.warn('beta: the sign-up e-mails of this day are used up; new sign-ups wait');
     this.count(this.mails, from);
     return p;
+  }
+  /* the sign-up was refused before any e-mail (a weak password): it takes nothing from the day's e-mails */
+  notSent() { if (this.today.n) this.today.n--; }
+  /* before a reset link is asked for */
+  countReset(req: FastifyRequest) {
+    if (!this.on) return; const from = addrPrefix(req.ip);
+    if (this.spent(this.resets, from, RESET_MAX)) throw fail(429, 'beta_try_later', 'Too many password resets from your connection today. Check your e-mail (and the spam folder), or ask us on Discord.');
+    this.count(this.resets, from);
   }
   /* the sign-up went through: remember the pass for that Supabase user until its first sign-in */
   async remember(authSubject: string, p: BetaPass) {

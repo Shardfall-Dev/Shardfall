@@ -29,7 +29,8 @@ The first use needs a normal deploy of a version that has this feature. The depl
 
 - Only accounts made with the code in force count. A new code starts again from nought, so the total can grow by the limit each time.
 - A deleted account keeps its place. A new `SESSION_ENCRYPTION_KEY` also restarts the count.
-- One address (an IPv6 /64) can make 5 accounts and send 10 sign-ups a day, and gets 10 wrong codes in 15 minutes. All three start afresh when the server restarts.
+- One address (an IPv6 /64) can make 5 accounts and send 10 sign-ups a day, asks for 10 password resets a day, and gets 10 wrong codes in 15 minutes. All of them start afresh when the server restarts.
+- Everyone together can send 250 sign-ups in a day (`MAIL_REALM`), so the 300 e-mails of the free Brevo plan leave room for password resets. Raise it with the mail plan. After that, new players are told to come back tomorrow, and the log says so.
 - How many so far: `select beta_code, count(*) from game.accounts where beta_code is not null group by 1;` (`beta_code` is a keyed fingerprint, never the code).
 
 ## Supabase
