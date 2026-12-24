@@ -6,6 +6,15 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 
 
 
+## vNEXT — Six small things after the first hour
+
+- **Window buttons:** online, a second tap on Bag, Gear, Spells, Skills, Help or Options shuts the window it opened.
+- **Bank:** your own things come first, then the banker's offers, then work that is still locked. Work in hand stays on top so it can be claimed.
+- **Action bar on a sideways phone:** always one row of six slots with a button for the other six, instead of two rows on narrower phones. Buttons stay at least 44 px where the screen has room (a 568 px wide phone keeps about 38 px, as before). Where the row has no room for the settings button, the slot chooser has "Bar settings".
+- **Bandage other** has a small figure on its icon, so it is told from Bandage self.
+- **Quest titles** say the skill in words ("Magery 1.1 or more", "Mining, no skill needed yet") instead of "Mining 0".
+- **Buying** says what, how many and the price ("Bought 10 × Bandage for 20 gold.").
+
 ## vNEXT — A first hour on a phone, smoothed
 
 A new player's first hour was played online on a phone-sized screen, sideways and upright, with a second player and once at computer size. These are the things it tripped over.

@@ -4335,11 +4335,12 @@ const PANELS = {
     for (const it of c.cont.items) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${btn('take', 'Take', { u: it.uid })}${it.qty > 1 ? btn('take', 'Half', { u: it.uid, half: 1 }) : ''}</div>`;
     if (c.mon && !c.skinned) h += '<p>' + btn('skin', 'Carve the remains', {}) + '</p>';
     return [cap1(c.name), h]; },
-  bank: () => { let h = `<div class="note">Bank storage is safe when you die. One account at every bank in Anniabreen, and at a camp's strongbox.</div>${btn('depgold', 'Deposit all gold', {}, 'ac')}${P.talkTo && npcAvail(P.talkTo) ? gqHere(P.talkTo).map(gqBlock).join('') : ''}<div class="sec">Bank (${SF.count(P.bank, 'gold')} gold)</div>`;
+  bank: () => { const bw = P.talkTo && npcAvail(P.talkTo) ? gqHere(P.talkTo) : [], bankNow = id => gq(id).s === 'active' || (gq(id).s === 'done' && gqOwed(id));   /* the banker's work: what is in hand on top (to claim it), the rest under your own things */ let h = `<div class="note">Bank storage is safe when you die. One account at every bank in Anniabreen, and at a camp's strongbox.</div>${btn('depgold', 'Deposit all gold', {}, 'ac')}${bw.filter(id => bankNow(id)).map(gqBlock).join('')}<div class="sec">Bank (${SF.count(P.bank, 'gold')} gold)</div>`;
     h += noteRow();   // UOR-1a: write a bank note
     if (!P.bank.items.length) h += '<p class="note">Empty.</p>'; for (const it of P.bank.items) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${it.id === 'bank_note' ? btn('notecash', 'Cash', { u: it.uid }, 'ac') : ''}${it.qty > 1 && SF.ITEMS[it.id].stack ? `<input id="bankq-${it.uid}" type="number" inputmode="numeric" min="1" max="${it.qty}" step="1" value="${Math.max(1, Math.floor(it.qty / 2))}" style="width:5em" aria-label="How many to take out">${btn('wd', 'Take', { u: it.uid, part: 1 })}` : ''}${btn('wd', it.qty > 1 ? 'Take all' : 'Withdraw', { u: it.uid })}</div>`;
     h += '<div class="sec">Pack</div>'; for (const it of P.pack.items) if (SF.ITEMS[it.id].trade) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${it.id === 'bank_note' ? btn('notecash', 'Cash', { u: it.uid }, 'ac') : ''}${btn('dep', 'Deposit', { u: it.uid })}</div>`;
     for (const s of SF.EQ.SLOT_IDS) { const it = P.equip[s]; if (it && SF.ITEMS[it.id].trade) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))} <span class="note">worn</span></span>${btn('depeq', 'Deposit', { s })}</div>`; }
+    const open = id => gq(id).s === 'none' && (!GQD[id].after || gq(GQD[id].after).s === 'done') && !gqShut(id); h += [...bw.filter(open), ...bw.filter(id => !open(id) && !bankNow(id))].map(gqBlock).join('');   // offers, then what is still locked or done
     return [P.talkTo ? P.talkTo.name : 'Bank', h]; },
   shop: () => { const n = P.talkTo; if (!npcAvail(n) || dist(n, P) > 4) return null; const stock = mktShopIds(n), work = gqHere(n), oc = typeof owShopNums === 'function' ? owShopNums(n) : null; const tab = PTAB || (work.some(id => gqReady(id) || (gq(id).s === 'done' && gqOwed(id)) || (id === (P.cx && P.cx.track) && gq(id).s === 'none')) ? 'work' : 'buy'); PTAB = tab;   /* sticky, as the trainer's: the keeper's last words after a hand-in stay up instead of flipping to Buy */ let h = `<div class="tabs">${btn('tab', 'Buy', { t: 'buy' }, tab === 'buy' ? 'ac' : '')}${btn('tab', 'Sell', { t: 'sell' }, tab === 'sell' ? 'ac' : '')}${SF.SK.TRAINERS[n.role] ? btn('tab', 'Lessons', { t: 'learn' }, tab === 'learn' ? 'ac' : '') : ''}${work.length ? btn('tab', 'Work' + (work.some(id => gq(id).s === 'none' && !gqShut(id)) ? ' !' : ''), { t: 'work' }, tab === 'work' ? 'ac' : '') : ''}${SF.NPC_REPAIR.roles[n.role] ? btn('tab', 'Repair', { t: 'repair' }, tab === 'repair' ? 'ac' : '') : ''}${typeof woCraft === 'function' && woCraft(n) ? btn('tab', 'Orders', { t: 'orders' }, tab === 'orders' ? 'ac' : '') : ''}<span class="note" style="margin-left:auto">${SF.count(P.pack, 'gold')} gold${tab === 'sell' && (oc ? oc.purse !== undefined : mktPurse(n) !== null) ? ' · keeper has ' + (oc ? oc.purse : mktPurse(n)) : ''}</span></div>`;
     { const tn = (tab === 'buy' || tab === 'sell') && typeof mktTradeNote === 'function' ? mktTradeNote(n) : ''; if (tn) h += `<div class="note">${esc(tn)}</div>`; }   // SBX-5: what this town has plenty of and lacks (shared/towntrade.js)
@@ -4434,7 +4435,7 @@ const ACT = {
     const pk = P.pack, order = pk.items.slice(), coins = order.filter(i => i.id === 'gold').map(i => [i, i.qty]);
     if (!SF.removeQty(pk, 'gold', p)) { if (q.undo) q.undo(); return log('Not enough gold.', '#ffb070'); }
     const r = SF.addItem(pk, it, cap()); if (!r.ok) { for (const [i, n] of coins) i.qty = n; pk.items.length = 0; pk.items.push(...order); pk.ver++; if (q.undo) q.undo(); return log(r.reason, '#ffb070'); }
-    snd('loot.coin'); questEvent({ type: 'trade', op: 'buy' }); renderPanel(); },
+    snd('loot.coin'); logBought([[d.id, +d.n]], p); questEvent({ type: 'trade', op: 'buy' }); renderPanel(); },
   statlock: d => { const k = d.k; if (!SF.STATS.KEYS.includes(k)) return; const cur = (P.statLocks || SF.STATS.newLocks())[k]; SF.STATS.setLock(P, k, SF.STATS.cycleLock(cur)); save(); eqChanged(); renderPanel(); },
   nrepair: d => { mypRepair(d); renderPanel(); },
   wotake: () => { woTake(); renderPanel(); }, wofill: d => { woFill(d); renderPanel(); },   // work orders (SBX-3, src/workorders-ui.js)
@@ -5317,9 +5318,16 @@ function guildObjective() {
 }
 const rwItem = i => i.n || 'a fresh ' + SF.ITEMS[i.id].n.toLowerCase();
 function gqRewardText(d) { return `${d.reward.gold} gold${(d.reward.items || []).map(i => ' and ' + rwItem(i)).join('')}`; }
+/* the skill a quest belongs to, in words: "Mining 0" beside its name read like part of the name */
+const gqSkillText = d => d.plain ? '' : SF.SKILL[d.skill].n + (d.min > 0 ? ` ${d.min} or more` : ', no skill needed yet');
+/* one line for a purchase: what, how many and the price ("You buy 20 bandages for 60 gold."); got: [item id, how many] pairs */
+function logBought(got, price) {
+  const what = got.map(([id, n]) => (n > 1 ? n + ' × ' : '') + ((SF.ITEMS[id] || {}).n || id)).join(' and ');
+  log(`Bought ${what}${price > 0 ? ` for ${SF.goldText(price)} gold` : ''}.`, '#ffe08a');
+}
 function gqBlock(id) {
   if (gqSeasonOff(id)) return '';
-  const d = GQD[id], q = gq(id); let h = `<div class="sec">${esc(d.n)}${d.plain ? '' : ` <span class="note">· ${SF.SKILL[d.skill].n} ${d.min}</span>`}</div>`;
+  const d = GQD[id], q = gq(id); let h = `<div class="sec">${esc(d.n)}${d.plain ? '' : ` <span class="note">· ${gqSkillText(d)}</span>`}</div>`;
   if (q.s === 'none' && d.after && gq(d.after).s !== 'done') return h + `<p class="note">After ${esc(GQD[d.after].n)}.</p>`;
   if (q.s === 'none' && gqShut(id)) return h + `<p class="note">${esc(gqShutText(id))}</p>`;
   if (q.s === 'none') { h += `<p>${d.say}</p>`; if (d.town) h += `<p class="note">Steps: ${d.steps.map(s => esc(stepShort(s))).join('; ')}. Reward: ${esc(gqRewardText(d))}.</p>`; h += gqOnlineOnly(id) ? `<p class="note">${esc(GQ_ONLINE_ONLY)}</p>` : sv(d.skill) >= d.min ? `<div class="row">${btn('gqacc', 'Accept: ' + d.n, { q: id }, 'ac')}</div>` : `<p class="note">${d.under ? esc(d.under) + ' ' : ''}Come back at ${SF.SKILL[d.skill].n} ${d.min} (you have ${sv(d.skill).toFixed(1)}).</p>`; }

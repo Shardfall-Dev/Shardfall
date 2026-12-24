@@ -120,7 +120,7 @@ function tuPic(entry) {
   const inf = abInfo(entry) || {};
   if (inf.url) return { bg: `url(${inf.url})`, html: inf.badge ? `<span class="abbd">${esc(inf.badge)}</span>` : '' };
   const item = entry.k === 'item' && SF.ITEMS[entry.id] ? entry.id : inf.iconItem && SF.ITEMS[inf.iconItem] ? inf.iconItem : null;
-  return { bg: '', html: item ? bagIcon({ id: item }, 34) : `<span class="abg">${esc(inf.icon || '?')}</span>` };
+  return { bg: '', html: item ? bagIcon({ id: item }, 34) + (AB_ACT_MARK[entry.id] || '') : `<span class="abg">${esc(inf.icon || '?')}</span>` };
 }
 /* the square in the Skills window: the first action that uses this skill (the same order as actSkillCover), nothing for a passive skill */
 function tuSkillAction(k) {

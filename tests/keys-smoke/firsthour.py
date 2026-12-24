@@ -8,6 +8,8 @@
 #   - a target's name is readable upright beside Trade, and its opened card is not under the target strip
 #   - Interact: a guard beside you answers, a bare body says so, and after dealing with a smith the anvil comes before his shop
 #   - a keeper's last words stay up after a hand-in; a returning newcomer is pointed at the suggested giver again
+# and the six follow-ups (2026-12-24): one row of slots on every sideways phone, "Bandage other" told from "Bandage self", the bank's own things
+#   above work that is still locked, a quest's skill in words, a line for a purchase, and a second tap on a window button shuts the window
 # usage: python3 tests/keys-smoke/firsthour.py Shardfall_vX.html [/path/to/chrome]
 import sys, os, json, threading, functools, http.server
 from playwright.sync_api import sync_playwright
@@ -92,6 +94,27 @@ with sync_playwright() as p:
     r = ev("() => { const m = document.querySelector('#abmenu'); if (!m) return null; const q = m.getBoundingClientRect(), last = m.lastElementChild.getBoundingClientRect(); return { top: q.top, bottom: q.bottom, h: innerHeight, inside: last.bottom <= q.bottom + 1 || (m.scrollHeight > m.clientHeight && getComputedStyle(m).overflowY === 'auto') }; }")
     check(r and r['top'] >= 0 and r['bottom'] <= r['h'] and r['inside'], 'sideways: the bar settings stay inside their box', r); ev("() => { const c = [...document.querySelectorAll('#abmenu button')].find(b => b.textContent === 'Close'); c && c.click(); }")
 
+    r = ev("() => ['bandage', 'bandother'].map((id, i) => { __SF.P.hotbar[i] = { k: i ? 'act' : 'item', id }; __SF.abRefresh(); return document.querySelectorAll('#abar .abs')[i].querySelectorAll('.abwho').length; })")
+    check(r == [0, 1], 'Bandage other has a mark of its own, Bandage self has none', r)
+    BAR = """() => { const R = e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }, el = document.querySelector('#abar'), z = __SF.playerKeepOut(), b = [...el.querySelectorAll('.abs, .abtg button, .abtool button')].filter(e => e.offsetWidth);
+        return { rows: new Set([...el.querySelectorAll('.abs')].filter(e => e.offsetWidth).map(e => Math.round(e.getBoundingClientRect().top))).size, small: b.map(e => { const r = R(e); return [e.textContent, r[2] - r[0], r[3] - r[1]]; }).filter(q => q[1] < 43.5 || q[2] < 43.5), out: b.map(R).filter(r => r[0] < 0 || r[2] > innerWidth || r[3] > innerHeight), over: b.map(R).filter(r => r[0] < z.right && r[2] > z.left && r[1] < z.bottom && r[3] > z.top), n: b.length, h: innerHeight - R(el)[1] }; }"""
+    for size in (SIDE, (667, 375)):
+        pg.set_viewport_size({'width': size[0], 'height': size[1]}); pg.wait_for_timeout(500); r = ev(BAR)
+        check(r['rows'] == 1 and r['n'] == 10 and not r['small'] and not r['out'] and not r['over'] and r['h'] < 70, f'{size[0]}x{size[1]}: one row of slots, every button at least 44 px, on the screen and off the player', r)
+    pg.set_viewport_size({'width': SIDE[0], 'height': SIDE[1]}); pg.wait_for_timeout(400)
+    ev("() => document.querySelectorAll('#abar .abs')[5].click()"); pg.wait_for_timeout(200); ev("() => { const b = document.querySelector('#abmenu [data-x=cfg]'); if (b) b.click(); }"); pg.wait_for_timeout(200)
+    r = ev("() => { const m = document.querySelector('#abmenu'); if (!m) return null; const q = m.getBoundingClientRect(); return [m.getAttribute('aria-label'), q.top >= 0 && q.bottom <= innerHeight]; }"); check(r and 'settings' in r[0] and r[1], 'the slot chooser leads to the bar settings where the row has no room for their button', r)
+    ev("() => { const c = [...document.querySelectorAll('#abmenu button')].find(b => b.textContent === 'Close'); c && c.click(); }")
+
+    # the bank, a purchase, a quest's skill
+    r = ev("""() => { const S = __SF, P = S.P, n = S.ents.find(e => e.kind === 'npc' && /Penwright/.test(e.name)); if (!n) return null; P.x = n.x + 1; P.y = n.y; P.talkTo = n; S.openPanel('bank');
+        const t = [...document.querySelectorAll('#panel .sec')].map(e => e.textContent), at = re => t.findIndex(x => re.test(x)); const text = document.querySelector('#panel').innerText; S.closePanel(); return { t, bank: at(/^Bank \\(/), pack: at(/^Pack/), n: t.length, locked: text.lastIndexOf('After '), dep: text.lastIndexOf('Deposit\\n') }; }""")
+    check(r and r['bank'] == 0 and r['pack'] == 1 and r['n'] > 2 and r['locked'] > r['dep'], 'the bank shows your things first, the banker\'s offers under them and locked work last', r)
+    r = ev("""() => { const S = __SF, P = S.P, n = S.ents.find(e => e.kind === 'npc' && /Wendel/.test(e.name)); P.x = n.x + 1; P.y = n.y; P.talkTo = n; S.openPanel('shop', 'buy'); const had = S.SF.count(P.pack, 'bandage'), g = S.SF.count(P.pack, 'gold'); const b = [...document.querySelectorAll('#panel [data-a=buy]')].find(b => b.dataset.id === 'bandage' && b.dataset.n === '10'); b.click(); const l = S.LOG[S.LOG.length - 1].t; S.closePanel(); return { l, got: S.SF.count(P.pack, 'bandage') - had, paid: g - S.SF.count(P.pack, 'gold') }; }""")
+    check(r['got'] == 10 and r['l'] == f"Bought 10 × Bandage for {r['paid']} gold.", 'buying says what, how many and the price', r)
+    r = ev("() => { const S = __SF, n = S.ents.find(e => e.kind === 'npc' && /Arrant/.test(e.name)); S.P.x = n.x + 1; S.P.y = n.y; S.P.talkTo = n; S.openPanel('shop', 'work'); const t = [...document.querySelectorAll('#panel .sec')].map(e => e.textContent); S.closePanel(); return t; }")
+    check(any('Magery 1.1 or more' in t for t in r) and not any(t.endswith(' 0') for t in r), "a quest's skill is said in words", r)
+
     # a keeper's last words after a hand-in
     r = ev("""async () => { const S = __SF, P = S.P, id = Object.keys(S.GQD).find(k => S.GQD[k].n === 'A First Spell'), d = S.GQD[id], n = S.ents.find(e => e.kind === 'npc' && /Arrant/.test(e.name)); if (!id || !n) return { id, n: !!n }; P.x = n.x + 1; P.y = n.y; P.talkTo = n;
         __row(id, { s: 'active', p: d.steps.map(s => s.need || 1) }); S.openPanel('shop'); const tab = () => { const b = document.querySelector('#panel [data-a=tab].ac'); return b && b.dataset.t; }, before = tab(), c = document.querySelector('#panel [data-a=gqclaim]'); if (c) c.click(); await new Promise(r => setTimeout(r, 150)); return { before, claim: !!c, after: tab(), s: S.gq(id).s }; }""")
@@ -111,6 +134,12 @@ with sync_playwright() as p:
     r = ev("""() => { const S = __SF, P = S.P, s = __anvil; P.x = s.x + .5; P.y = s.y - .3; const k = S.addEnt({ kind: 'npc', online: true, keeper: true, counter: 'shop', role: 'ab_smith', name: 'Bertram Stoneharrow, royal smith', nid: 78, x: P.x + 1.6, y: P.y, sect: 0 }); P.sel = k; const sent = () => __sent.filter(m => m.type === 'counter').length, a = sent();
         __ONLINE.interact(); const b = sent(); S.closePanel(); __ONLINE.interact(); const c = sent(), p = document.querySelector('#panel'), craft = !p.hidden && p.dataset.kind; S.closePanel(); return { first: b - a, second: c - b, craft }; }""")
     check(r['first'] == 1 and r['second'] == 0 and r['craft'] == 'craft', 'Interact opens the chosen smith once, and then the anvil you stand at', r)
+    r = ev("""() => { const S = __SF, P = S.P, out = {}; document.body.classList.add('online', 'online-items'); S.owBar(); for (const [n, k] of [['Bag', 'bag'], ['Skills', 'skills'], ['Spells', 'spells'], ['Help', 'helppage'], ['Options', 'menu'], ['Gear', '']]) {
+        const go = () => [...document.querySelectorAll('#owbar button')].find(b => b.textContent === n).click(), up = () => k ? !document.querySelector('#panel').hidden : !document.querySelector('#eqwin').hidden; go(); const a = up(); go(); out[n] = [a, up()]; S.closePanel(); } return out; }""")
+    check(all(v == [True, False] for v in r.values()) and len(r) == 6, 'online: a second tap on a window button shuts its window', r)
+    r = ev("""() => { const S = __SF, P = S.P, W = __onw; P.talkTo = { nid: 90, kind: 'npc' }; W.counter = { nid: 90, kind: 'shop' }; const mk = (g, b) => ({ pack: [{ id: 'g', itemDef: 'gold', qty: g }, ...(b ? [{ id: 'b', itemDef: 'bandage', qty: b }] : [])], equip: {} }); S.owInventory(mk(100, 0)); const n = S.LOG.length;
+        S.owCounterAct('buy', { id: 'bandage', n: 10 }); S.owInventory(mk(100, 0)); const early = S.LOG.length - n; S.owInventory(mk(80, 10)); S.owInventory(mk(80, 10)); return { early, l: S.LOG.slice(n).map(l => l.t) }; }""")
+    check(r['early'] == 0 and r['l'] == ['Bought 10 × Bandage for 20 gold.'], 'online: the line comes once, when the bought goods are in the pack', r)
     MATE = "() => { const S = __SF, P = S.P; const m = S.addEnt({ kind: 'remote', online: true, name: 'Annwen', characterId: 'c2', nid: 79, x: P.x + 1.2, y: P.y, sect: 0, hp: 1, speed: 0, look: P.look, equip: {} }); __onw.remotes.set(79, m); P.sel = m; S.refreshHud(); }"
     ev("() => { for (const e of __SF.ents) if (e !== __SF.P) e.gone = true; }"); ev(MATE); pg.wait_for_timeout(250); ev("() => { const m = document.querySelector('#tgt .tf-more'); m && m.click(); }"); pg.wait_for_timeout(250)
     r = ev("() => [...document.querySelectorAll('#tgt button')].map(b => { const q = b.getBoundingClientRect(), t = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); return [b.textContent, !!(t && t.closest('#tgt'))]; })")
