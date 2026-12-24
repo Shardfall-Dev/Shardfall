@@ -36,6 +36,7 @@ import { groundOf, smooth, crowdDir, type NearFn } from './townsfolk';
 import { newSearch } from './gridsearch';   // SIM.newSearch node for node, cheaper
 import { PET, type PetState, type Grow } from './pets';
 import PO = require('../../../shared/petorders');
+import WB = require('../../../shared/warband');
 import DR = require('../../../shared/dragons');   // dragons: breeds, lairs, breath, flight
 import RH = require('../../../shared/rarehues');   // owner 12-19: rare coats   // controls C14: guard and halt
 import { bindBreak } from './magic';
@@ -103,7 +104,9 @@ export function loadPopulation(repoRoot: string, terrain: Terrain, dragons = fal
   if (m.world !== terrain.hash) throw new Error(`population.json was exported for world ${m.world}, the terrain is ${terrain.hash} — run python3 tools/export-world.py`);
   if (ground.length !== terrain.world.W * terrain.world.H) throw new Error('ground mask size differs from the world');
   for (const t of DR.types()) m.species[t] = Object.assign({}, DR.BREEDS[t].mon, DR.BREEDS[t].eco, DR.BREEDS[t].flies ? { flies: true } : {});
+  m.spawners = m.spawners.concat(WB.types().map((t: string) => ({ key: 'wb:' + t, type: t, x: 0, y: 0, r: 1, max: 0 })));
   if (dragons) m.spawners = m.spawners.filter((s: SpawnerDef) => !s.key.startsWith('drg:')).concat(DR.spawners());   // last, after every older creature's
+  for (const id in WB.CHIEFS) { const B = WB.CHIEFS[id]; m.species[id] = Object.assign({}, m.species[B.base], B.mon, { rare: undefined, sortie: undefined, resp: 0 }); }   // the warband's chiefs (warband.ts): its spawners never fill by themselves
   for (const s of m.spawners) if (!m.species[s.type]) throw new Error('spawner ' + s.key + ': unknown species ' + s.type);
   const camps: CampDef[] = Array.isArray(m.camps) ? m.camps : [], campIds = new Set(camps.map(c => c.id));
   for (const s of m.spawners) if (s.camp && !campIds.has(s.camp)) throw new Error('spawner ' + s.key + ': unknown camp ' + s.camp + ' — run python3 tools/export-world.py');
@@ -172,6 +175,7 @@ export interface CreatureHost {
   folkView?(realmId: string, nid: number): PlayerView | null;
   creatureHitsFolk?(c: Creature, nid: number): void;
   raidIdle?(c: Creature): boolean;
+  raidStruck?(c: Creature, dmg: number, from: PlayerView): void;   // a blow on one of a warband (warband.ts)
   creatureGone?(c: Creature, died: boolean): void;
 }
 
@@ -1288,6 +1292,7 @@ export class Population {
     this.reveal(c);   // MP-04-04c (game.js damageMon, provoke): any blow or spell, even one that does nothing, brings it out
     c.pacified = 0;   // MP-05-08c (game.js damageMon): any harm ends Peacemaking
     if (dmg > 0 && bindBreak(c.mg || (c.mg = {}), c, this.t) && this.host.unbound) this.host.unbound(c);   // QA III #506 (game.js damageMon): a wound breaks a bind, not a Paralyzing Blow's hold
+    if (c.raid && dmg > 0 && this.host.raidStruck) this.host.raidStruck(c, Math.min(dmg, c.hp), from);
     c.hp -= dmg;
     if (c.hp <= 0) { c.hp = 0; c.dead = true; this.stats.killed++; this.remove(c, true); if (this.hunting) this.huntedBy(c.sp, from); return true; }   // dies once; the spawner refills at its pace
     const d = c.d;

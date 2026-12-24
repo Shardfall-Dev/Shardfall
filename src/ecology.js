@@ -27,6 +27,7 @@ function ecoSpecies() {
   srSpecies();   // Sorrowstone's Lich, pale wraiths, grave knights and elder liches (src/sorrowstone.js): derived from the Lich Lord, wraith and skeletal knight
   drgSpecies();   // the dragons (src/dragons.js; numbers in shared/dragons.js), always there; their lairs only with ?dragons=on
   altSpecies();   // SBX-10: the blood altars' four bosses (src/altars.js): derived from the troll, ettin, lizardman and ogre
+  wbSpecies();   // the warband's three chiefs (src/warband.js): derived from the orcish lord, ettin and lizardman
   whSpecies();   // Wyrmhold's Crimson Tithe (humans), the bound daemon and the Archdaemon (src/wyrmhold.js): derived from the smuggler and the daemon
   creatureVoices();   // the voice, pitch and loudness of every kind above (src/worldsound.js)
 }
