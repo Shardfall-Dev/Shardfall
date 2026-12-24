@@ -4,6 +4,8 @@
 #   · past the budget the species nobody near needs go, oldest first, with their variants, but for one standing and one dead cell a facing;
 #     seen again, they draw the same pixels;
 #   · figure sheets nobody near wears go past their limit, never the player's own, and a townsman's come back.
+#   · a figure sheet is cut to its paint and draws the same pixels as the whole picture; unpacked ahead for people near the screen;
+#     past the budget those unused for a while are closed, and open again;
 # usage: python3 tests/perf/memory.py Shardfall_v0.331.html [/path/to/chrome]
 import functools, http.server, json, os, sys, threading
 from playwright.sync_api import sync_playwright
@@ -33,6 +35,14 @@ RUN = """async () => { const S = __SF, P = S.P, B = S.BESTIARY, F = B.frame, M =
   const H = S.H3, n0 = Object.keys(H.img).length, mine = Object.keys(H.img).filter(k => H.mine && k.startsWith(H.mine[0] + '/') && H.mine[1].includes(k.split('/')[1]));
   P.x = 1000; P.y = 700; S.H3FAR.max = 1; S.render(); for (const k in H.use) H.use[k] = performance.now() - 1e6; tick(); const n1 = Object.keys(H.img).length; out.fig = { n0, n1, mine: mine.length, lost: mine.filter(k => !H.img[k]).length };
   S.H3FAR.max = 1e9; P.x = G.center.x; P.y = G.center.y + 4; for (let i = 0; i < 30; i++) { S.render(); tick(); await new Promise(r => setTimeout(r, 40)); } out.fig.n2 = Object.keys(H.img).length;
+  // cut figure sheets against the whole pictures, every frame and facing
+  { const FG = S.FIG, T = S.HERO3D, ks = [['male', 'piece_plate_chest', 'Idle'], ['female', 'piece_common_hair', 'Walk'], ['male', 'weapon_halberd', 'Polearm'], ['male', 'outfit_common', 'Death'], ['female', 'cape_cape', 'Hit'], ['male', 'helm_plate_helm', 'Ride'], ['male', 'shield_heater_shield', 'Run']].filter(([b, j, c]) => T.have[b][j] && T.have[b][j].includes(c));
+    await wait(() => ks.every(k => S.h3Sheet(...k))); let cut = 0, whole = 0; out.cut = [ks.length, []];
+    for (const k of ks) { const s = S.h3Sheet(...k), im = new Image(); im.src = s.src; await im.decode(); const h = im.naturalHeight / 8, c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = h; const g = c.getContext('2d', { willReadFrequently: true });
+      for (let d = 0; d < 8; d++) { g.clearRect(0, 0, c.width, h); g.drawImage(im, 0, d * h, c.width, h, 0, 0, c.width, h); const a = new Uint32Array(g.getImageData(0, 0, c.width, h).data.buffer), q = new Uint32Array(S.figPx(s, k[2], d).data.buffer); if (a.length !== q.length || a.some((v, i) => v !== q[i])) out.cut[1].push(k.join('/') + ' ' + d); }
+      cut += s.c.width * s.c.height; whole += im.naturalWidth * im.naturalHeight; if (s.im) out.cut[1].push('still holds its picture'); }
+    out.cutShare = cut / whole; const max = FG.max, one = S.h3Sheet(...ks[0]), open0 = [...FG.open]; FG.max = 1; for (const s of FG.open) s.t = performance.now() - 1e6; const old = () => open0.filter(s => s.rows && performance.now() - s.t > FG.idle).length; for (let i = 0; i < 80 && old(); i++) { S.BSMEM.next = 0; S.artNear(); await new Promise(r => setTimeout(r, 50)); }
+    out.closed = [old(), open0.length, !one.rows && one.ready]; FG.max = max; S.figRow(one, ks[0][2], 0); out.reopened = !!one.rows && FG.px > 0; out.ahead = FG.soon; }
   return out; }"""
 with sync_playwright() as p:
   b = p.chromium.launch(executable_path=chrome, args=['--no-sandbox'])
@@ -48,6 +58,9 @@ with sync_playwright() as p:
   check(r['back'] and r['unseen'] and r['same'], 'let go and near again: loaded before it is seen, with the same pixels', r)
   f = r['fig']; check(f['n1'] <= f['mine'] + 90 and f['n1'] < f['n0'] and f['lost'] == 0 and f['mine'] > 10, f"figure sheets nobody near wears go ({f['n0']} to {f['n1']}), never your own", f)
   check(f['n2'] > f['n1'], 'the townspeople have theirs back', f)
+  check(r['cut'][0] >= 5 and not r['cut'][1] and r['cutShare'] < .3, f"figure sheets are cut to their paint ({r['cutShare']:.0%} of the sheet) and draw the same pixels", [r['cut'], r['cutShare']])
+  check(r['ahead'] > 10, f"most are unpacked in the background ({r['ahead']})", r['ahead'])
+  check(r['closed'][0] == 0 and r['closed'][1] > 10 and r['closed'][2] and r['reopened'], f"past the budget the unused ones are closed ({r['closed'][1]} were open), and open again", [r['closed'], r['reopened']])
   check(not errs, 'no page errors', errs[:3])
   b.close()
 print('phone memory smoke: ' + ('all passed' if not fails else f'{fails} failed')); sys.exit(1 if fails else 0)

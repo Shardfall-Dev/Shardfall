@@ -170,6 +170,7 @@ jobs:
           run gm-inspect  python3 tests/gm-smoke/inspector.py "$G"
           run abeerlife   python3 tests/abeerdoom-smoke/life.py "$G"
           run memory      python3 tests/perf/memory.py "$G"
+          run fig-boxes   python3 tools/art-pipeline/hero3d_boxes.py --check
           # add new suites at the end: anywhere else would move every later suite onto another shard
           exit $fail
 

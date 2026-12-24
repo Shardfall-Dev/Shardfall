@@ -266,6 +266,7 @@ def embed(C, o):
     os.makedirs(os.path.join(ROOT, C['out']), exist_ok=True)
     open(os.path.join(ROOT, o['embed_to']), 'w').write(js); json.dump(T, open(os.path.join(ROOT, C['out'], 'manifest.json'), 'w'), indent=1)
     print('build_hero3d: wrote %s (%d bodies, %d sheets)' % (o['embed_to'], len(have), sum(len(c) for b in have.values() for c in b.values())))
+    subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'hero3d_boxes.py')], check=True)   # where the paint lies on each sheet (src/hero3d-boxes.js)
 
 
 if __name__ == '__main__':

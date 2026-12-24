@@ -13,7 +13,7 @@
    Caches: icons (one data URL per tile × material) and sprite strips (one canvas per sheet × clip × direction × material,
    bounded by pixel count, least recently used out). NPC strips are built at most MT.PER_FRAME per frame; the player's never wait.
    ?mattint=0 turns the world-sprite tint off (the icons too). */
-const MT = { strips: new Map(), px: 0, MAXPX: 12e6, frame: -1, built: 0, PER_FRAME: 2, icons: new Map(), atlas: null, atlasLoading: false, broken: false,
+const MT = { strips: new Map(), px: 0, MAXPX: 3e6, frame: -1, built: 0, PER_FRAME: 2, icons: new Map(), atlas: null, atlasLoading: false, broken: false,
   off: (() => { try { return new URLSearchParams(location.search).get('mattint') === '0'; } catch (_) { return false; } })() };
 const MT_DEFAULT = { iron: 1, regular: 1, pine: 1 };
 /* the tint an item's art takes: { g: metal hex | null, w: organic hex | null, key } or null when the art already shows it */
@@ -53,21 +53,15 @@ function matStrip(sheetKey, im, dir, spec, force) {
   if (!spec || !im || MT.broken) return null; const k = sheetKey + '/' + dir + '/' + spec.key; let s = MT.strips.get(k);
   if (s) { MT.strips.delete(k); MT.strips.set(k, s); return s; }
   if (!force) { const fr = typeof NPM !== 'undefined' ? NPM.frame : 0; if (MT.frame !== fr) { MT.frame = fr; MT.built = 0; } if (MT.built >= MT.PER_FRAME) return null; MT.built++; }
-  const C = h3Box(sheetKey.split('/')[2]).h, w = im.width; s = document.createElement('canvas'); s.width = w; s.height = C; const g = s.getContext('2d');
-  g.drawImage(im, 0, dir * C, w, C, 0, 0, w, C);
-  if (!spec.plain) try { const d = g.getImageData(0, 0, w, C); matTintPixels(d.data, spec); g.putImageData(d, 0, 0); } catch (_) { MT.broken = true; return null; }   // a tainted canvas (file://): plain art from now on
-  MT.strips.set(k, s); MT.px += w * C;
+  const clip = im.clip; try { const d = figPx(im, clip, dir); matTintPixels(d.data, spec); s = figCut(d, im, clip, dir); } catch (_) { MT.broken = true; return null; }   // a tainted canvas (file://): plain art from now on
+  MT.strips.set(k, s); MT.px += s.width * s.height;
   while (MT.px > MT.MAXPX && MT.strips.size > 1) { const [k0, s0] = MT.strips.entries().next().value; MT.strips.delete(k0); MT.px -= s0.width * s0.height; }
   return s;
 }
 /* draw one overlay frame (helmet, gorget, belt, shield, weapon) in its item's material */
-/* performance pass: an untinted overlay is drawn from a plain copy of its direction row too (same LRU as the tinted strips). Drawn
-   straight from the sheet image, every frame paid for the browser decoding the whole sheet again once many sheets were loaded. */
-const MT_PLAIN = { key: 'plain', plain: true };
 function matOver(g, body, job, clip, f, dir, it, X, Y, force) {
-  const s = job && h3Sheet(body, job, clip, false); if (!s) return;
-  const B = h3Box(clip), C = B.w, H = B.h, st = matStrip(body + '/' + job + '/' + clip, s, dir, matTintSpec(it) || (MT.off ? null : MT_PLAIN), force);
-  if (st) g.drawImage(st, f * C, 0, C, H, X, Y, C, H); else g.drawImage(s, f * C, dir * H, C, H, X, Y, C, H);
+  const s = job && h3Sheet(body, job, clip); if (!s) return;
+  figBlit(g, matStrip(body + '/' + job + '/' + clip, s, dir, matTintSpec(it), force) || s, clip, f, dir, X, Y);
 }
 /* backpack and paper-doll icons: the painted tile recoloured; null until the atlas is decoded (the caller keeps the plain tile) */
 function matIconUrl(r, spec) {
@@ -83,4 +77,4 @@ function mtLoadAtlas() {
 }
 if (!MT.off) SF_ART.whenQuiet(mtLoadAtlas);
 MT.rect = typeof BAG_ICONS !== "undefined" ? BAG_ICONS.rect.plate : null;   // (tests)
-globalThis.__MATTINT = { MT, spec: matTintSpec, pixels: matTintPixels, strip: matStrip, iconUrl: matIconUrl, bagIcon: (it, s) => bagIcon(it, s), sheet: h3Sheet };
+globalThis.__MATTINT = { MT, spec: matTintSpec, pixels: matTintPixels, strip: (k, s, dir, spec, force) => { const im = s.sheet, st = matStrip(k, im, dir, spec, force); return st && figWhole(st, im.clip, dir); }, iconUrl: matIconUrl, bagIcon: (it, s) => bagIcon(it, s), sheet: (b, j, c) => { const s = h3Sheet(b, j, c); if (!s) return null; const w = document.createElement('canvas'), H = h3Box(c).h; w.width = s.width; w.height = s.height; for (let d = 0; d < 8; d++) w.getContext('2d').drawImage(figWhole(s, c, d), 0, d * H); w.sheet = s; return w; } }   // tests: whole cells;

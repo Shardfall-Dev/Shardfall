@@ -6,6 +6,13 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 
 
 
+## vNEXT — The first minutes in town take less memory
+
+- Every piece of clothing, armour, hair and weapon is a sheet of pictures that is about 90 % empty. Each is now cut to its painted part when it is first needed, unpacked in the background where it can be, and closed again when nothing has used it for a while (`src/figcuts.js`; the painted parts are measured by `tools/art-pipeline/hero3d_boxes.py`). Same look.
+- The small map keeps the 160 by 160 tiles around you instead of a picture of the whole realm.
+- After a minute in Abeerdoom on an emulated phone: 148 to 155 MB of canvases instead of 245 to 269, and 80 to 170 MB less for the page. Not measured on a real phone.
+- Numbers and method: `docs/qa/PHONE_MEMORY_PASS.md`, part 2. Test: `tests/perf/memory.py`.
+
 ## vNEXT — A long walk no longer fills a phone's memory
 
 - Every creature and outfit you met stayed in memory for as long as the page was open. Now only the painted part of a creature's pictures is kept, and what nobody near you needs is let go and loaded again before it is seen; a creature that appears without warning is drawn standing until then (`bsPack`, `artNear`, `h3Far` in `src/game.js`, `n3Near` in `src/npc3d.js`). Same look.

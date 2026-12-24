@@ -41,7 +41,7 @@ The browser may drop the decoded pixels of a loaded picture by itself and make t
 - The table was made before the last changes of this PR (standing poses, background decoding, 600 sheets instead of 360). One more walk with them: canvases 193 at the start and 363 at the end, the page 1885 at the end and 2018 at its highest. The old build ended at 865 to 876 and 2165 to 2260, and peaked at 2240 to 2400.
 - Figure sheets held at the end: 963 to 1002 before, 708 now.
 - "Page's memory" includes several hundred MB of decoded pictures that Chrome keeps while memory is free (460 MB in a dump taken in town). A phone gets a smaller share.
-- **The start in Abeerdoom is no lighter.** This pass stops the growth; it does not make the first minute smaller.
+- **The start in Abeerdoom is no lighter** with this part. Part 2 below is about that.
 
 Smoothness on the same walks: the median frame is 16 to 18 ms in both builds, and frames over 300 ms in the last leg are 0 to 2. No difference that stands out from the noise.
 
@@ -69,4 +69,42 @@ The browser suites for creatures, figures, capes, pets, bodies, drawing speed an
 - A real phone, and Safari.
 - The 53 MB page: offline its text is held about twice (110 MB). The online page does not carry it.
 - The environment atlases (89 MB decoded) are all loaded; the browser may drop their pixels.
-- The world map's picture (16 MB) and the six oldest creature sheets (25 MB of canvases) are kept as they were.
+- The six oldest creature sheets (25 MB of canvases, 16 MB more for their recoloured copies) are kept as they were.
+
+## Part 2: the first minutes in Abeerdoom
+
+**Also not measured on a real iPhone, nor in Safari.** Desktop Chrome at phone size, as above.
+
+What filled the first minute, before (online page, 247 to 269 MB of canvases):
+
+| What | MB of canvases |
+|---|---|
+| Clothes, armour, hair and skin of the people in view, dyed or tinted, one full-size strip per facing | about 150 |
+| The six oldest creature sheets and two recoloured ones | 41 |
+| The small map: the whole realm at one pixel a tile | 16 |
+| Screen, back buffer and kept ground | 22 |
+
+On top of that, 70 to 120 figure sheets are drawn from in that minute. Each is 6 MB once unpacked, 400 to 670 MB together, and about 90 % empty. Chrome keeps what fits in its own limit (about 530 MB) and throws the rest away, to unpack it again later. Sound held nothing worth cutting.
+
+What changed:
+
+- **Figure sheets are cut to their paint** (`src/figcuts.js`): one small canvas per sheet, 8 facings, each only as large as its paint. The full picture is let go. Every strip made from a sheet keeps only that part too. The boxes are measured beforehand (`HERO3D.box`, `tools/art-pipeline/hero3d_boxes.py`; 127 KB, 58 KB on the line). `--check` fails in CI when art was rendered again and the boxes were not.
+- **Unpacked in the background** (`figSoon`): for people near the screen before they are seen, for your own clothes one after another. Somebody whose next sheet is not there yet keeps their last frame for up to 0.3 seconds; after that it is opened on the spot, as before.
+- **Closed again** (`figTidy`): past 40 MB on a touch screen (120 MB elsewhere), sheets nothing was drawn from for 20 seconds.
+- **The small map** keeps 160 by 160 tiles around you.
+
+After 45 seconds of walking round the centre of Abeerdoom, part 1 / part 2, side by side at the same time. MB.
+
+| | Canvases | Page |
+|---|---|---|
+| Online page, round 1 | 247 / 148 | 1158 / 993 |
+| Online page, round 2 | 269 / 149 | 1191 / 1024 |
+| Single file | 245 / 155 | 1346 / 1263 |
+
+Of what is left on the online page, about 420 MB is pictures Chrome keeps unpacked as long as memory is free (530 before).
+
+Same look: 450 figures in random clothes, clips, facings and frames, 110 of Abeerdoom's people with every frame of what they were doing, and 28 of them seated: identical pixels.
+
+Processor slowed four times: people get their clothes at the same pace in the first seconds after entering, and the loading cover of the online page lifts no later (26.6 and 32.2 s before, 23.8 and 29.3 s after). Frame times in town vary more between two runs of the same build than between the builds. People keep their last frame for a moment more often than before: 7 times a frame right after entering, falling to about one every two or three frames after ten seconds.
+
+Seen on the way, in both builds: with the processor slowed four times the first 10 to 30 seconds in the world have single frames of several seconds. Not looked into.
