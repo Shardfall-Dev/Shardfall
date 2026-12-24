@@ -1,12 +1,12 @@
 ---
-title: Closed beta privacy notice
-description: What the Anniabreen Online closed beta keeps about you, why, who processes it, how long, and your choices.
+title: Beta privacy notice
+description: What the Anniabreen Online beta keeps about you, why, who processes it, how long, and your choices.
 slug: privacy
 ---
 
-# Closed beta: your data
+# The beta: your data
 
-This notice is for players of the Anniabreen Online closed beta, who must be 16 or older.
+This notice is for players of the Anniabreen Online open beta, who must be 16 or older.
 
 ## Who is responsible
 

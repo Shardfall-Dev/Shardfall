@@ -72,5 +72,5 @@ warrior, who spends almost nothing else, a steady cost.
 :::aside
 **Status.** Shops, purses, banks, notes, regional prices, work orders and repairs are **Playable** in single-player and
 **Online · verified**. Secure trade, hired vendors, herald adverts, contracts and bounties need other players, so they are
-**Online · verified** only. Housing is both. No public online realm is open yet.
+**Online · verified** only. Housing is both. Online play is open now as a free beta.
 :::

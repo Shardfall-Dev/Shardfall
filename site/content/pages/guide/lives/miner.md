@@ -38,5 +38,5 @@ Smelt your own ore and learn to forge, or sell ore at the forge yard and buy bet
 make better kit, so the deepest veins are worth the walk, with company.
 
 :::aside
-**Status.** Everything on this page is **Playable** in single-player and **Online · verified**. No public online realm is open yet.
+**Status.** Everything on this page is **Playable** in single-player and **Online · verified**. Online play is open now as a free beta.
 :::

@@ -7,7 +7,7 @@ order: 90
 ---
 ## Can I play online yet?
 
-As a closed beta, yes. It is for players 16 or older, and the number of places is limited. It is free and no key is needed: use the test button on the [home page](../index.html), and join our [Discord](https://discord.gg/g5gNRxPzNM). All characters and everything they own are wiped before launch. The first start loads a few MB and usually takes a few seconds. More art and sound load as you explore, so Wi-Fi is nicer the first time. At most five new accounts a day can be made from one home or office connection. If the page reloads by itself on an iPhone, press **Play Online** again; you come back to the same spot. No public online realm is open yet. See [Coming soon](coming-soon.html).
+Yes, in the open beta. It is free, needs no key and is for players 16 or older. There are 200 places and 50 players can be online at once. Press [Play now](https://test.anniabreen.com/), and join our [Discord](https://discord.gg/g5gNRxPzNM). All characters and everything they own are wiped before launch. The first start loads a few MB and usually takes a few seconds. More art and sound load as you explore, so Wi-Fi is nicer the first time. At most five new accounts a day can be made from one home or office connection. If the page reloads by itself on an iPhone, press **Play Online** again; you come back to the same spot. The full launch is still to come.
 
 ## How do I sign in?
 

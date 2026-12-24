@@ -247,25 +247,29 @@ dialog.lightbox button{float:right;font:600 15px/1 var(--display);padding:9px 14
 .beta-play{flex:0 1 260px}
 .mast-actions .btn.beta{display:flex;align-items:center;justify-content:center;min-height:60px;border-radius:3px;box-shadow:0 2px 10px rgba(0,0,0,.5)}
 .btn.beta{background:var(--gold);color:#1d1712}
+.mast-actions .btn.beta{font-size:22px}
+.top-play{margin-left:auto;display:inline-flex;align-items:center;min-height:44px;padding:0 14px;background:var(--gold);color:#1d1712;border:2px solid var(--gold);border-radius:3px;font:700 14px/1 var(--display);letter-spacing:.06em;text-transform:uppercase;text-decoration:none;white-space:nowrap}
+.top-play+.contents-btn{margin-left:0}
+@media (max-width:479px){.topbar .brand span{display:none}}
+.since-beta{border:1px solid var(--gold);padding:.6em 1em;background:var(--parchment-lo)}
 .btn.beta:hover,.btn.beta:focus-visible{filter:brightness(1.1)}
 .beta-note{margin:6px 0 0}
 .mast-actions .beta-note{color:#fff;text-shadow:0 1px 4px #000}
 .mast-actions .beta-note a{color:#fff;text-decoration:underline}
 .mast-actions .mast-discord{margin:0}
 @media (max-width:560px){
-  .mast-actions{display:grid;grid-template-columns:1fr 1fr;align-items:stretch;gap:8px 10px}
+  .mast-actions{display:grid;grid-template-columns:1fr;justify-items:stretch;gap:8px}
   .beta-play{display:contents}
-  .mast-actions .btn.beta{grid-row:1;grid-column:1}
-  .mast-actions .beta-note{grid-row:2;grid-column:1/-1;margin:0}
-  .mast-actions .mast-discord{grid-row:1;grid-column:2;display:flex}
-  .mast-actions .discord-btn{width:100%;gap:8px;padding:8px}
+  .mast-actions .mast-discord{display:flex;justify-content:center}
+  .mast-actions .discord-btn{gap:8px}
   .mast-actions .discord-btn strong{font-size:12.5px;letter-spacing:.06em}
   .mast-actions .discord-btn small{display:none}
   .mast-actions .discord-btn svg{width:28px;height:22px}
 }
-/* The Play now (test) button sits with Discord, beside or below the video (main's layout for the Discord button, applied to both). */
-@media (min-width:760px){.masthead:not(.slim) .mast-inner>.mast-actions{order:1}.mast-actions .beta-play{flex:0 1 210px}}
+/* Play now comes first and biggest, Discord second, beside or below the video. */
+@media (min-width:760px){.masthead:not(.slim) .mast-inner>.mast-actions{order:1}.mast-actions .beta-play{flex:0 1 260px}.mast-actions .mast-discord{align-self:flex-start}}
 @media (max-width:759px){.mast-actions{justify-content:center;margin:10px 0 16px}.mast-actions .beta-note{margin-top:0}
-  .mast-actions .btn.beta{min-height:48px;padding:6px 8px}.mast-actions .discord-btn{padding:6px 8px}
+  .mast-actions .btn.beta{min-height:56px;padding:6px 8px;font-size:21px}.mast-actions .discord-btn{padding:6px 8px}
   .mast-actions .beta-note{font-size:15px;line-height:1.35}
-  .reel{width:clamp(170px,calc((100svh - 420px) * 9 / 16),300px)}}
+  .reel .play-tr span{font-size:14px;padding:8px 12px}
+  .reel{width:clamp(170px,calc((100svh - 500px) * 9 / 16),300px)}}

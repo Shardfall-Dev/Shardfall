@@ -38,5 +38,5 @@ Some outlaws become hunters of outlaws. Others become the best-informed traders 
 before you choose, because the choice is yours and so is the price.
 
 :::aside
-**Status.** Everything on this page is **Playable** in single-player and **Online · verified**. No public online realm is open yet.
+**Status.** Everything on this page is **Playable** in single-player and **Online · verified**. Online play is open now as a free beta.
 :::

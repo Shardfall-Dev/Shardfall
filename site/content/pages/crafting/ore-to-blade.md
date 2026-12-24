@@ -94,4 +94,4 @@ launch.
 | Shops with a living market, purses and regional price gaps | Playable | Online · verified |
 | Work orders from crafting keepers | Playable | Online · verified |
 
-*Online · verified* means the server code and its tests are in the game. No public online realm is open yet. Checked against v0.309.
+*Online · verified* means the server code and its tests are in the game. Online play is open now as a free beta. Checked against v0.309.

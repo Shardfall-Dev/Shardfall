@@ -25,7 +25,7 @@ This part of the guide has three pages.
 
 :::aside
 **Status.** Gathering, smelting, crafting and paid repairs are **Playable** in the single-player game and **Online · verified**:
-they run on the game server and the server tests cover them. No public online realm is open yet. See the
+they run on the game server and the server tests cover them. Online play is open now as a free beta. See the
 [Game Guide](../guide/index.html) for what that means.
 :::
 

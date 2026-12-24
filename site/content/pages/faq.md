@@ -3,7 +3,7 @@ title: Frequently asked questions
 description: Answers to common questions about Anniabreen Online: what kind of game it is, full loot and PvP, new players, devices and saves.
 slug: faq
 voice: editorial
-status: [playable-offline, online-verified, in-testing, coming-soon]
+status: [playable-offline, online-verified, in-testing]
 rows: [A1, A4, B1, C1, D3, D4, D5, E2, F7, F9, G1, G2, G3, G4, G7]
 sources: [docs/website/FEATURE_STATUS.md, docs/STANDING_DECISIONS.md, docs/design/PVP_LAW.md, docs/design/GREENHAND.md, docs/server/LOGOUT.md]
 checked: v0.309
@@ -26,13 +26,13 @@ No. It is an independent game with its own world, towns, creatures and law. It i
 by Electronic Arts, Broadside Entertainment or the makers of Ultima Online, and it does not use their code, art or names.
 
 ### When does it open?
-A small **closed beta** of the online world is open now (see below). The public launch is **Coming soon™**, and no date has
-been announced.
+You can play **now**: the **open beta** of the online world is running (see below). The full launch is still to come, and no date
+has been announced.
 
 ### Can I play it now?
-The shared world, yes, as a **beta** for players **16 or older**. It is free and no key is needed: use the test button on the
-[home page](index.html) and create an account, and join our [Discord](https://discord.gg/g5gNRxPzNM). Places are limited, and when they are
-gone no new accounts can be made. It is a test: the server may restart or go down, and **all characters and everything they own
+Yes. The **open beta** is free, runs in your browser and is for players **16 or older**; no key is needed. Press
+**[Play now](https://test.anniabreen.com/)**, create an account and join our [Discord](https://discord.gg/g5gNRxPzNM). There are
+**200 places** and **50 players can be online at once**; when the places are gone no new accounts can be made. It is a beta: the server may restart or go down, and **all characters and everything they own
 are wiped before launch**.
 
 The first start loads a few MB and usually takes a few seconds. More art and sound load as you explore, so Wi-Fi is nicer the first time. At most five new
@@ -44,13 +44,12 @@ There are two different things:
   open only to our testers; a tester's character is saved in their own browser and is never uploaded, and nobody else is in your world. Features that work there are marked
   **Playable** on this site.
 - **The online realm** is the MMORPG itself: one shared world held on our servers, where your character, belongings and
-  houses live. Features that work there are marked **Online · verified**. Today it is open only as the closed beta; no public
-  realm is open yet.
+  houses live. Features that work there are marked **Online · verified**. Today it runs as the open beta.
 
 An offline character cannot be carried into the online realm.
 
 ### What does it cost?
-The closed beta is free. No price has been announced for the game, and this site says nothing about it until one is decided.
+The open beta is free. No price has been announced for the game, and this site says nothing about it until one is decided.
 
 ### Where does the game run?
 In a web browser on a computer, and on a phone or tablet. Controller support and a handheld interface exist and pass their

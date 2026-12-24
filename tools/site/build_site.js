@@ -5,7 +5,7 @@
 //        site/content/news/*.md (Royal Dispatches); nav.json (the twelve contents entries; an entry without a page becomes a
 //        "chapter in preparation" page); release.json (the release gate); screenshots.json + featured.json.
 // The gate (release.json): while "closed" every launch Play button is rendered disabled and no page links to the game files.
-// release.json "beta" (owner, 2026-12-23) is the one exception: a "Play now (test)" button to the closed test realm.
+// release.json "beta" (owner, 2026-12-23) is the one exception: a "Play now" button to the open beta realm.
 // Exit code 1 on: unknown FEATURE_STATUS row ids, a page without title, a broken image or asset. Links to pages that do not
 // exist yet are rendered as plain text (class "pending") and listed in the report; --strict turns them into failures.
 'use strict';
@@ -117,13 +117,16 @@ function playButton(pre) {
   if (release.gate === 'closed') return `<span class="btn off" role="link" aria-disabled="true">Play online: ${esc(release.message)}</span>` + off;
   return `<a class="btn" href="${esc(release.playUrl)}">Play now</a>` + off;
 }
-// the test realm's button (owner, 2026-12-23): its own address, marked as a test, with the Discord beside it. No key is needed (owner, 2026-12-24).
+// The open beta's button (owner, 2026-12-23; open to all, 2026-12-24): its own address, the clearest thing on the page, with the
+// Discord second. While release.json names it, the seal and footer say the beta is open ("message" stays the full launch's line).
 const DISCORD_URL = (/class="discord-btn" href="([^"]+)"/.exec(read(path.join(S, 'partials', 'rail.html'))) || [])[1];
+const BETA_URL = release.gate === 'closed' && release.beta ? release.beta.url : '';
+const SEAL = BETA_URL ? 'Open beta: play now' : release.message;
 function betaButton() {
-  const beta = release.beta;
-  if (!beta || release.gate !== 'closed') return '';
-  return `<div class="beta-play"><a class="btn beta" href="${esc(beta.url)}">Play now (test)</a><p class="small beta-note"><a href="${esc(DISCORD_URL)}" target="_blank" rel="noopener noreferrer">Join our Discord</a>. Free, no key needed. A test: characters won't be kept.</p></div>`;
+  if (!BETA_URL) return '';
+  return `<div class="beta-play"><a class="btn beta" href="${esc(BETA_URL)}">Play now</a><p class="small beta-note">Free open beta in your browser, 16+. 200 places, 50 online at once. Characters are wiped before launch.</p></div>`;
 }
+const topPlay = () => BETA_URL ? `<a class="top-play" href="${esc(BETA_URL)}">Play now</a>` : '';
 // the Discord invite near the top of the home page, seen on a phone without scrolling (owner, 2026-12-23); same link and emblem as the rail
 const MAST_DISCORD = (() => {
   const rail = read(path.join(S, 'partials', 'rail.html')), href = (/class="discord-btn" href="([^"]+)"/.exec(rail) || [])[1], svg = (/<svg[\s\S]*?<\/svg>/.exec(rail) || [''])[0];
@@ -138,7 +141,7 @@ function masthead(rel, pre, page) {
   if (!home) return `<div class="masthead slim" role="region" aria-label="Anniabreen Online"><a href="${pre}index.html" class="mast-logo"><img src="${pre}assets/img/logo-horizontal.svg" alt="Anniabreen Online" width="300" height="121"></a></div>`;
   return `<div class="masthead" role="region" aria-label="Anniabreen Online"><div class="mast-inner"><h1 class="mast-h1"><img class="mast-logo-big" src="${pre}assets/img/logo.svg" alt="Anniabreen Online" width="360" height="145"></h1>` + reelHtml(pre) + `<div class="mast-actions">` + betaButton() + MAST_DISCORD + `</div>` +
     `<p class="tagline">${esc(page.mast.tagline || 'A world worth living in. A world worth dying for.')}</p><p class="lede">${esc(page.mast.lede || '')}</p>` +
-    `<p class="seal"><img src="${pre}assets/img/seal-1.webp" alt="" width="64" height="64"><span>${esc(page.mast.seal || release.message)}</span></p>` +
+    `<p class="seal"><img src="${pre}assets/img/seal-1.webp" alt="" width="64" height="64"><span>${esc(page.mast.seal || SEAL)}</span></p>` +
     `</div></div>`;
 }
 function shot(id) { return SHOTS.find(s => s.id === id); }
@@ -259,14 +262,15 @@ function pageBody(page, pre) {
   let html = r.html;
   if (!/<h1[ >]/.test(html)) html = `<h1>${esc(page.fm.title)}</h1>` + html;
   const first = html.indexOf('</h1>') + 5;
-  const extra = (page.news ? `<p class="date">${esc(page.date)}</p>` : '') + badgeRow(page.fm) + (page.news ? '' : chapterFig(page.rel, pre)) + tocHtml(r.headings);
+  const since = page.news && BETA_URL && page.date < '2026-12-24' ? `<p class="since-beta"><strong>Since this was written the open beta has started.</strong> <a href="${esc(BETA_URL)}">Play now</a>, free in your browser.</p>` : '';
+  const extra = (page.news ? `<p class="date">${esc(page.date)}</p>` : '') + since + badgeRow(page.fm) + (page.news ? '' : chapterFig(page.rel, pre)) + tocHtml(r.headings);
   html = html.slice(0, first) + extra + html.slice(first);
   return html + (page.fm.gallery ? galleryHtml(pre) : '') + checkedLine(page.fm);
 }
 
 // Home title and description: what the game is, in plain generic words (a browser sandbox MMORPG with full loot).
-const HOME_TITLE = 'Anniabreen Online: a browser sandbox MMORPG with full loot';
-const HOME_DESC = 'Anniabreen Online is a classic isometric sandbox MMORPG for your browser: no classes, full loot, open PvP under an old-school law, and a world that keeps moving. Coming soon™.';
+const HOME_TITLE = 'Anniabreen Online: play the free browser sandbox MMORPG now';
+const HOME_DESC = 'Play now, free in your browser: the open beta of Anniabreen Online, an old-school sandbox MMORPG with full loot and open PvP. Phone or computer, 16+.';
 // ---- render -------------------------------------------------------------------------------------------------------------
 function plainText(h) { return h.replace(/<[^>]+>/g, ' ').replace(/&[a-z]+;/g, ' ').replace(/\s+/g, ' ').trim(); }
 function render(page) {
@@ -303,13 +307,13 @@ function render(page) {
     { '@context': 'https://schema.org', '@type': 'VideoGame', name: 'Anniabreen Online', alternateName: 'Anniabreen', genre: ['MMORPG', 'Sandbox', 'Role-playing'], gamePlatform: 'Web browser', playMode: 'MultiPlayer', applicationCategory: 'Game', inLanguage: 'en', description: desc, url: SITE_URL, image: SITE_URL + 'assets/img/og-card.jpg', screenshot: ['abeerdoom-exchange-bridge', 'royal-docks', 'craft-smithing'].map(shot).filter(Boolean).map(s => SITE_URL + 'assets/media/' + s.file), publisher: { '@id': SITE_URL + '#org' } },
   ] : page.news ? crumbLd.concat([{ '@context': 'https://schema.org', '@type': 'NewsArticle', headline: page.fm.title, datePublished: page.date, description: desc, url: canonical, image: og, author: { '@type': 'Organization', name: 'Anniabreen Online' }, publisher: { '@type': 'Organization', name: 'Anniabreen Online', logo: { '@type': 'ImageObject', url: SITE_URL + 'assets/img/logo-mark-180.png' } } }]) : crumbLd;
   const jsonld = ld.map(o => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>\n`).join('');
-  const vars = { prefix: pre, version: VERSION, message: esc(release.message), analytics_note: ANALYTICS.footNote(SITE_CFG) };
+  const vars = { prefix: pre, version: VERSION, message: esc(SEAL), topplay: topPlay(), analytics_note: ANALYTICS.footNote(SITE_CFG) };
   const rail = fill(RAIL, Object.assign({}, vars, { play: playButton(pre), featured: featuredHtml(pre), dispatches: dispatchesRail(pre) }));
   const stubOrDead = page.stub || page.notFound || page.newsIndex && !newsList.length;
   return fill(LAYOUT, {
-    prefix: pre, title: esc(title), description: esc(desc), canonical, og_type: page.news ? 'article' : 'website', og_image_meta, og_title: esc(page.home ? 'Anniabreen Online' : page.fm.title),
+    prefix: pre, title: esc(title), description: esc(desc), canonical, og_type: page.news ? 'article' : 'website', og_image_meta, og_title: esc(page.home ? 'Anniabreen Online: play now, free in your browser' : page.fm.title),
     og_image: og, robots: stubOrDead ? '<meta name="robots" content="noindex">\n' : '<meta name="robots" content="index,follow,max-image-preview:large">\n', og_alt: esc(ogAlt), jsonld, head_extra: ANALYTICS.headExtra(SITE_CFG), bodyclass: page.home ? 'home' : 'inner',
-    strip: stripHtml(pre), masthead: masthead(rel, pre, page), nav: navHtml(rel, pre),
+    strip: stripHtml(pre), topplay: topPlay(), masthead: masthead(rel, pre, page), nav: navHtml(rel, pre),
     main: `<div class="page">${crumbs(rel, page.fm.title, pre)}${main}</div>`, rail, footer: fill(FOOT, vars),
   });
 }

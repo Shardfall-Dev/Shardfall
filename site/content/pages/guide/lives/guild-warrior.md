@@ -34,8 +34,8 @@ falls to an enemy is **war-weary**, which costs a third of every skill for twent
 ## Where it leads
 
 Swear the whole guild to the Crown's Oath or the Scarlet Pact and fight the [banner war](../../guilds/banner-war.html): kill
-points, ranks, standards, offices, sworn gear. There is no public online realm yet, so this life has to wait for launch.
+points, ranks, standards, offices, sworn gear. You can live it now in the open beta.
 
 :::aside
-**Status.** Parties, guilds and the banner war are **Online · verified** only, with no single-player form. No public online realm is open yet.
+**Status.** Parties, guilds and the banner war are **Online · verified** only, with no single-player form. Online play is open now as a free beta.
 :::
