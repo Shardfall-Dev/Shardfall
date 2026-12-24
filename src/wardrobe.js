@@ -235,7 +235,7 @@ W.ACTOR_REGION_PREFIX = { 'npc:quay-warden': 'saltmarsh' };
 const F = 'female', M = 'male';
 W.ACTOR_BODY = { 'npc:odile-banker': F, 'npc:harl-smith': M, 'npc:master-vey-trainer': M, 'npc:pell-bowyer': M, 'npc:sorrel-apothecary': F, 'npc:gus-provisioner': M,
   'npc:mara-quay-smith': F, 'npc:dena-assaymaster': F, 'npc:sister-maud-healer': F, 'npc:quaywarden-brann': M, 'npc:old-fenna-camp-healer': F, 'npc:mags-fence': F,
-  'npc:hobb-mynoc-banker': M, 'npc:brega-forgemistress': F, 'npc:tollin-mine-stores': M, 'npc:sister-ewe-healer': F, 'npc:merrin-tailor': F, 'npc:pip-tinker': M,
+  'npc:hobb-mynoc-banker': M, 'npc:brega-forgemistress': F, 'npc:tollin-mine-stores': M, 'npc:sister-ewe-healer': F, 'npc:merrin-tailor': F, 'npc:pip-tinker': M, 'npc:odo-cogwell-tinker': M,
   'npc:adda-supplies': F, 'npc:old-cray-fishmonger': M, 'npc:brother-lune-healer': M, 'npc:captain-rhea-moonglen-boat': F, 'npc:captain-ysolde-quay-packet': F,
   'npc:tam-ferryman': M, 'npc:wenna-ferrywoman': F, 'npc:ivo-skara-banker': M, 'npc:maeve-innkeeper': F, 'npc:old-rowan-healer': M, 'npc:ranger-captain-hale': M,
   'npc:dorn-stablehand': M, 'npc:sela-college-bank': F, 'npc:magister-orrin': M, 'npc:nettle-reagent-seller': F, 'npc:pell-innkeeper': M, 'npc:astronomer-iska': F,

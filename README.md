@@ -35,6 +35,9 @@ Played online by two to four characters at once, on a computer and a phone: kill
 - **Every region has its own goods**, in the caches and now and then on its stronger creatures.
 - Online and offline. No house plot is lost, nothing near Abeerdoom's gates changed, old saves load. `WILD_PLACES=off` stops the caches online.
 - Design, map and numbers: `docs/design/WILD_PLACES.md` (spoilers). Check: `node tools/economy/wild_places.js`.
+## vNEXT — A tinker in Abeerdoom
+
+- **Odo Cogwell, tinker**, works at Oakheart Joinery in Abeerdoom. He teaches Tinkering up to 33.0, sells the tinker's tools and buys like every tinker, offline and online. Before, the nearest tinkers were in Mynoc and Vespar.
 
 ## vNEXT — Sign up without a beta code
 

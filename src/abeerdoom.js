@@ -601,6 +601,12 @@ function abVesparMate(npc) {
   const rt = ANN.routes.find(r => r.id === 'royal'); if (!rt) return;
   const e = npc('royalboat', 'Mate Corwin Tidewell, royal packet', rt.b.x + 1, rt.b.y); e.town = 'vespar';
 }
+/* the capital's tinker, at the joinery's second bench (a player asked for one, 2026-12-24). populate() adds him last: guards' rounds and
+   townsfolk's habits are keyed by actor id, so an actor placed earlier would shift them all */
+function abTinker(npc) {
+  const J = AB.b.joinery; if (!J) return;
+  const e = npc('tinker', 'Odo Cogwell, tinker', J.x + 7.5, J.y + 2.6); e.town = 'abeerdoom';
+}
 /* the Vespar captain of the royal packet answers on the far end too */
 function abVesparTalk(n) {
   if (n.role !== 'royalboat' || n.town === 'abeerdoom') return false; return abTalk(Object.assign({}, n, { town: 'abeerdoom' }));
