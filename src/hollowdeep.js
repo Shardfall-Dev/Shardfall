@@ -156,7 +156,7 @@ function hdArt() {
   const id = 'hollow_mother', a = 'earth_elemental', d = MON[id]; if (BSI[id] || BALIAS[id]) return;
   try {
     if (BESTIARY.src[a] && BESTIARY.mask && BESTIARY.mask[a] && BMOB[a]) { BALIAS[id] = a; BMOB[id] = Object.assign({}, BMOB[a], { id, name: d.n, variants: [{ id: 'natural' }, { id, primary: '#5e7a44' }] }); d.bsVari = 1; return; }
-    if (BESTIARY.src[a]) { if (BSI[a]) { BSI[id] = b2TintSheet(BSI[a], d.tint); BSR[id] = bsRows(BSI[id]); BSL[id] = 1; return; } bsLoad(a); }
+    if (BESTIARY.src[a]) { if (BSI[a]) { bsTintAs(id, a, d.tint); BSL[id] = 1; return; } bsLoad(a); }
     else if (MON_SHEETS[a]) { if (!MON_SHEETS[id]) MON_SHEETS[id] = MON_SHEETS[a]; if (MSI[a]) { MSI[id] = b2TintSheet(MSI[a], d.tint); return; } }
     else return;
   } catch (err) { console.warn('hollowdeep: could not recolour the Hollow Mother', err); return; }

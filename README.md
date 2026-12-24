@@ -6,6 +6,12 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 
 
 
+## vNEXT — A long walk no longer fills a phone's memory
+
+- Every creature and outfit you met stayed in memory for as long as the page was open. Now only the painted part of a creature's pictures is kept, and what nobody near you needs is let go and loaded again before it is seen; a creature that appears without warning is drawn standing until then (`bsPack`, `artNear`, `h3Far` in `src/game.js`, `n3Near` in `src/npc3d.js`). Same look.
+- After five minutes from town through the wilds and two dungeons and back, on an emulated phone: 333 to 363 MB of canvases instead of 865 to 876, and about 300 to 500 MB less for the page. The start in town is as heavy as before. Not measured on a real phone.
+- Numbers and method: `docs/qa/PHONE_MEMORY_PASS.md`. Test: `tests/perf/memory.py`.
+
 ## vNEXT — Crowds of big creatures no longer slow a phone
 
 - A creature drawn larger or smaller than its art is kept as a picture at its drawn size. Each picture held the whole frame, mostly empty, and a phone's cache was too small for a mixed crowd, so they were made again every frame. Only the part the creature fills is kept now (`bsBox`, `bsScaled` in `src/game.js`). Same look. A coloured creature drawn before its colour mask had loaded is no longer kept in the wrong colour.

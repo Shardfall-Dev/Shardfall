@@ -169,7 +169,8 @@ jobs:
           run gm          python3 tests/gm-smoke/run.py "$G"
           run gm-inspect  python3 tests/gm-smoke/inspector.py "$G"
           run abeerlife   python3 tests/abeerdoom-smoke/life.py "$G"
-          # keep abeerlife last: adding it anywhere else would move every later suite onto another shard
+          run memory      python3 tests/perf/memory.py "$G"
+          # add new suites at the end: anywhere else would move every later suite onto another shard
           exit $fail
 
   world:
