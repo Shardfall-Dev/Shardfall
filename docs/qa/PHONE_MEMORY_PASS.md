@@ -118,3 +118,7 @@ Processor slowed four times: people get their clothes at the same pace in the fi
 One run of the same build can differ from the next as much as these do. The first ten seconds may still be a little slower, while your own clothes are unpacked. People drawn with their last frame for a moment: 51 / 46 times in the first six seconds, 5 / 25 in the first round, 0 / 4 in the second.
 
 Seen on the way, in both builds: with the processor slowed four times the first 10 to 30 seconds in the world have single frames of several seconds. Not looked into.
+
+## Work animations (2026-12-24)
+
+Mining, chopping and fishing added 393 figure sheets. None is fetched before somebody works: your own preloading skips them (`H3_WORKC` in `src/game.js`), another worker's sheets come when their work is seen. They are cut and unpacked in the background like every other sheet, nothing pins them, and past the budgets they go. Until all of a figure's work sheets are unpacked it stands as before. Test: `tests/perf/memory.py`.

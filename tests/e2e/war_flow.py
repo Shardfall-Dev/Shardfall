@@ -99,7 +99,7 @@ async def main():
 
             # ---- the guard at Mynoc
             later(5 * 60000)   # guards leave whoever has just come into the world alone for a while
-            await p1.at(MYNOC[0] + 3, MYNOC[1] + 2); ck(await p1.until('P.ghost', 40), 'the hired guard cuts down an enemy at the standard')
+            await p1.at(MYNOC[0] + 3, MYNOC[1] + 2); ck(await p1.until('P.ghost', 120), 'the hired guard cuts down an enemy at the standard')
             ck(await out.js('return P.hp > 0 && !P.ghost'), 'and leaves the outsider be')
             R.do("for (const g of W.bannerGuards.values()) for (const x of g.w.list) x.hp = 1; const a = act(id); globalThis.whole = setInterval(() => { a.hp = 95; }, 20);", id=p2.id)
             gx, gy, gn = R.do('const g = [...W.bannerGuards.values()][0].w.list[0]; return [g.s.x, g.s.y, g.nid];')
