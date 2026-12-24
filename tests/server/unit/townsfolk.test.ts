@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import path = require('node:path');
 import COL = require('../../../shared/collision');
 import MV = require('../../../shared/movement');
+import FT = require('../../../shared/folktalk');
 import adapter = require('../../../shared/game-rules-adapter');
 import { loadTerrain } from '../../../server/src/world/terrain';
 import { loadPopulation, worldClock, CLOCK_EPOCH_MS } from '../../../server/src/world/creatures';
@@ -17,6 +18,7 @@ import { cpuMs } from './timing';
 const ROOT = path.join(__dirname, '..', '..', '..');
 const T = loadTerrain(ROOT); const DATA = loadPopulation(ROOT, T); const SIM = adapter.loadSim(); const FD = loadTownsfolk(ROOT, T.hash);
 const R = adapter.load(); const SF = R.SF; const CR = SF.CREATION;
+const TALK = new Set(FT.all());   // 2026-12-24: small talk (folktalk.test.ts)
 const HOUR_MS = 300_000;   // a 120-minute day
 const clockAt = (hour: number) => CLOCK_EPOCH_MS + (((hour - 9) % 24 + 24) % 24) * HOUR_MS;
 function world(hour: number, T0 = T, DATA0 = DATA) {
@@ -243,7 +245,7 @@ test('talk lines: a word at supper with company near, Zzz asleep, only in earsho
     steps(s.w, 20 * 70);
     const lines = s.out.filter(m => m[0] === me2 && m[1] === 'folk' && m[2].say && m[2].say !== 'Zzz…');
     assert.ok(lines.length >= 1, 'a word at ' + hour);
-    for (const m of lines) { const who = L.find(f => f.nid === m[2].nid)!; assert.ok(FD.lines[who.act].includes(m[2].say), m[2].say + ' is one of the game\'s ' + who.act + ' lines'); }
+    for (const m of lines) { const who = L.find(f => f.nid === m[2].nid)!; assert.ok((FD.lines[who.act] || []).includes(m[2].say) || TALK.has(m[2].say), m[2].say + ' is one of the game\'s ' + who.act + ' lines or its small talk'); }
     found = true; break;
   }
   assert.ok(found, 'two townsfolk at supper or the gathering near each other');

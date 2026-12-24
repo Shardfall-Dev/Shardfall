@@ -74,6 +74,18 @@ A line goes out as `folk { nid, act, doing, say }` to those who see them; the pa
 townsperson within 2.5 m gets a word from the same lines by what they are doing, on that page only (`owFolkTalk`, as offline
 `lifeTalk`); it changes nothing on the server.
 
+## Small talk and rain
+
+Shared rules in `shared/folktalk.js`, design [TOWN_DAYS.md](../design/TOWN_DAYS.md).
+
+- The talk above now comes from `SF_FOLKTALK`: by act, hour, the realm's sky and the town's news (a fright, a witnessed crime; ten
+  minutes). A neighbour answers 3 s later. A town does not repeat its last eight lines.
+- A townsperson greets a character passing within 5 m, never a hidden one.
+- `people[].out` (the blocks spent in the open) and `people[].rain` (`{ act: 'social' | 'home', spots }`): when it rains where
+  they stand, someone in such a block goes to the rain spots, up to 15 s apart, and back after two dry minutes. A bad entry stops
+  the boot. The walks are ordinary walks, and jumps when nobody sees. Nothing is saved.
+- Counter keepers are not in this file, so rain never closes a shop.
+
 ## The inns' chairs (MP-04-02c)
 
 As offline (`townlife.js lifeSit`):
