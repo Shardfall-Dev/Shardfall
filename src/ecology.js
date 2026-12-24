@@ -146,7 +146,7 @@ function ecoThink(m) {
 }
 function ecoApply(m, pick) {
   const c = pick.c;
-  if (pick.kind === 'flee') { if (m.state === 'tele' || m.state === 'strike' || (m.cornerUntil > GT && !pick.force)) return;   /* 2026-12-18: just out of a corner it ran into (aiMon 'flee', fleeStuck), it walks out before it bolts again */ if (m.state !== 'flee') ECOS.flees++; m.state = 'flee'; m.threat = c; m.fleeUntil = GT + 5 + R() * 3; m.target = null; if (pick.force) m.fleeDone = true; ecoCall(m, c, true); return; }
+  if (pick.kind === 'flee') { if (m.state === 'tele' || m.state === 'strike' || (m.cornerUntil > GT && !pick.force)) return;   /* 2026-12-18: just out of a corner it ran into (aiMon 'flee', fleeStuck), it walks out before it bolts again */ if (m.state !== 'flee') ECOS.flees++; m.state = 'flee'; m.threat = c; m.fleeUntil = GT + 5 + R() * 3; m.target = null; if (pick.force) { m.fleeDone = true; ecoFetch(m, c); } ecoCall(m, c, true); return; }
   if (m.target === c && m.state !== 'idle' && m.state !== 'return') return;
   if (m.state === 'return') {   // v0.43.1: a creature walking home after a long chase does not turn back the moment it sees you (that flipped it between chase and home every half second); attacked within 10 s, it fights from where it stands
     const a = m.anchor || m.home; if (GT - (m.aggroT ?? -99) < 10) m.anchor = { x: m.x, y: m.y }; else if (Math.hypot(m.x - a.x, m.y - a.y) > (ecoP(m.type).pur || MON[m.type].leash) * .9) return; }
@@ -166,6 +166,37 @@ function ecoCall(m, c, flee, kind) {
     if (flee) { if (ecoP(o.type).temper === 'timid' && !(o.cornerUntil > GT)) { o.state = 'flee'; o.threat = c; o.fleeUntil = GT + 5 + R() * 3; } return; }
     if (!ecoTargetable(o, c)) return; o.target = c; o.state = 'chase'; o.alertUntil = GT + 10; o.nav = null; o.mind = o.mind || {}; kind = kind || 'attack'; o.mind.act = kind + ':' + aidOf(c); o.mind.at = GT; o.mind.kind = kind; o.chaseKind = kind; o.mind.why = 'answered ' + (m.name || 'a call');
   });
+}
+/* a coward fetches help (2026-12-24, shared/movement.js FETCH; the server's creatures.ts runForHelp, runStep, rally): badly hurt by you or
+   yours it runs to one of its kind that stands idle, who comes with another to where it was struck. ecoFetch: is there help to run to? */
+const ecoIdler = o => o.kind === 'mon' && !o.gone && !o.dead && !o.quest && !o.hidden && !o.sortie && !o.raid && !o.lured && !o.rally && o.state === 'idle' && !(o.pacified > GT) && !!o.home && SF_MOVEMENT.fetchRange(o.type, o.home.x, o.home.y) > 0;
+function ecoFetch(m, c) {
+  m.fetch = null; const FT = SF_MOVEMENT.FETCH, r = m.home ? SF_MOVEMENT.fetchRange(m.type, m.home.x, m.home.y) : 0;
+  if (!r || m.quest || m.sortie || m.raid || m.rally || GT - (m.ranAt ?? -1e9) < FT.rest || !(c === P || c.kind === 'pet' || isAlly(c)) || P.ghost || ghActive()) return;
+  let to = null, bd = Infinity;
+  ECOS.grid.query(m.x, m.y, r, o => { if (o === m || o.type !== m.type || !ecoIdler(o)) return; const dd = dist(m, o); if (dd < bd && dd <= r && SF_MOVEMENT.fetchOpen(m.x, m.y, o.x, o.y, c.x, c.y)) { to = o; bd = dd; } });
+  if (!to) return; m.ranAt = GT; m.fetch = { to, x: m.x, y: m.y, until: GT + FT.run }; m.nav = null; m.chaseNav = null; ECOS.fetching = (ECOS.fetching || 0) + 1; say(m, FT.cry[m.type]);
+}
+/* a step of that run (aiMon 'flee'); false: no help to be had any more, it just runs */
+function ecoFetchStep(m, step, dt) {
+  const F = m.fetch, o = F.to, FT = SF_MOVEMENT.FETCH, drop = () => { m.fetch = null; m.nav = null; m.chaseNav = null; };
+  if (GT > F.until || P.ghost || !ecoIdler(o)) { drop(); return false; }
+  if (dist(m, o) <= FT.near && los(m, o)) {
+    drop(); let n = 0; const send = h => { h.rally = { x: F.x, y: F.y, until: GT + FT.come, there: false }; h.alertUntil = GT + 10; h.feed = null; h.nav = null; h.anchor = null; n++; };
+    send(o); ECOS.grid.query(o.x, o.y, FT.call, h => { if (n < FT.max && h !== m && h.type === m.type && ecoIdler(h) && dist(h, o) <= FT.call) send(h); });
+    ECOS.fetched = (ECOS.fetched || 0) + 1; m.state = 'return'; m.threat = null; m.fleeT0 = 0; if (m.mind) m.mind.act = null; return true;
+  }
+  if (monChaseStep(m, { x: o.x, y: o.y }, MON[m.type].speed * .7, step, dt)) { drop(); return false; }   // no way there
+  return true;
+}
+/* one that was fetched, with nobody in sight yet: to the place, a look round, and home */
+function ecoRally(m, dt) {
+  const Y = m.rally, d = MON[m.type], home = () => { m.rally = null; m.anchor = null; m.nav = null; m.state = 'return'; };
+  if (GT > Y.until) { home(); return; }
+  if (!Y.there) {
+    if (Math.hypot(Y.x - m.x, Y.y - m.y) > 1.5) { if (!m.nav || m.nav.goal.name !== 'rally' || m.nav.state === 'failed') { if (m.nav && m.nav.goal.name === 'rally') { home(); return; } ecoNav(m, Y.x, Y.y, { doors: false, avoidProt: true, speed: d.speed * .9, name: 'rally' }); } else if (m.nav.state === 'done') m.nav = null; if (m.nav && m.nav.state === 'moving') navStep(m, dt); m.act = 'coming to help'; return; }
+    Y.there = true; Y.until = Math.min(Y.until, GT + SF_MOVEMENT.FETCH.look); m.nav = null; }
+  m.act = 'looking round';
 }
 /* a creature leaves the world without dying (sunk into its grave, cleared away): its spawner and camp count it gone, no clearance */
 function ecoLeft(m) { const s = m.sp; if (!s) return; s.n = Math.max(0, s.n - 1); if (s.camp) s.camp.removed(); m.sp = null; if (m.sortie) ecoSortieEnd(m); }
@@ -190,6 +221,7 @@ function ecoCampCleared(c) {
 /* ---------- idle behaviour: roam, rest, sleep, feed, follow, sorties ---------- */
 function ecoIdle(m, dt, step) {
   const d = MON[m.type], pr = ecoP(m.type), act = ecoActivity(m); m.act = act;
+  if (m.rally && !m.raid && !m.sortie) return ecoRally(m, dt);   // fetched by a wounded one of its kind
   if (m.feed) { if (GT > m.feed.until) m.feed = null; else { if (Math.hypot(m.feed.x - m.x, m.feed.y - m.y) > .9) step(m.feed.x, m.feed.y, d.speed * .4); m.act = 'feeding'; return; } }
   if (m.raid) return ambRaidStep(m, dt, step);   // a raiding party on the move (v0.46, src/ambush.js)
   if (m.sortie) return ecoSortieStep(m, dt);

@@ -12,6 +12,16 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 - After five minutes from town through the wilds and two dungeons and back, on an emulated phone: 333 to 363 MB of canvases instead of 865 to 876, and about 300 to 500 MB less for the page. The start in town is as heavy as before. Not measured on a real phone.
 - Numbers and method: `docs/qa/PHONE_MEMORY_PASS.md`. Test: `tests/perf/memory.py`.
 
+## vNEXT — Packs surround you, and cowards run for help
+
+Enemies fight a little smarter, offline and online alike. Loot, spawns and creature numbers are unchanged.
+
+- **Packs surround you** (`PACK`, `packFlank` in `shared/movement.js`). The leader of a pack comes straight on and each follower takes its own side of you. Kill the leader and the rest come straight on; with water or a wall at your back they stay in front of you.
+- **Cowards fetch help** (`FETCH` in `shared/movement.js`). Bandits, hounds and dire wolves already broke off when badly hurt. Now, if another of their kind stands idle within about 35 m and you are not in the way, they cry out and run there. Up to two come to where the blow fell, look round, and fight whoever they notice. Kill the runner on the way and nobody comes; hide and they go home. Those who were fetched never fetch others, and one creature does it at most once in two minutes.
+- **New players:** a Greenhand is never surrounded and nobody fetches help against one. Within 350 m of Abeerdoom's gates nobody fetches help, and footpads never do.
+- Online the cry is the event `combat { k: 'cry' }` (`docs/server/COMBAT.md`).
+- Tests: `tests/server/unit/pack-surround.test.ts`, `tests/server/unit/fetch-help.test.ts`, `tests/world-smoke/packsurround.py`, `tests/world-smoke/fetchhelp.py`.
+
 ## vNEXT — Crowds of big creatures no longer slow a phone
 
 - A creature drawn larger or smaller than its art is kept as a picture at its drawn size. Each picture held the whole frame, mostly empty, and a phone's cache was too small for a mixed crowd, so they were made again every frame. Only the part the creature fills is kept now (`bsBox`, `bsScaled` in `src/game.js`). Same look. A coloured creature drawn before its colour mask had loaded is no longer kept in the wrong colour.

@@ -17610,7 +17610,7 @@ function ecoThink(m) {
 }
 function ecoApply(m, pick) {
   const c = pick.c;
-  if (pick.kind === 'flee') { if (m.state === 'tele' || m.state === 'strike' || (m.cornerUntil > GT && !pick.force)) return;   /* 2026-12-18: just out of a corner it ran into (aiMon 'flee', fleeStuck), it walks out before it bolts again */ if (m.state !== 'flee') ECOS.flees++; m.state = 'flee'; m.threat = c; m.fleeUntil = GT + 5 + R() * 3; m.target = null; if (pick.force) m.fleeDone = true; ecoCall(m, c, true); return; }
+  if (pick.kind === 'flee') { if (m.state === 'tele' || m.state === 'strike' || (m.cornerUntil > GT && !pick.force)) return;   /* 2026-12-18: just out of a corner it ran into (aiMon 'flee', fleeStuck), it walks out before it bolts again */ if (m.state !== 'flee') ECOS.flees++; m.state = 'flee'; m.threat = c; m.fleeUntil = GT + 5 + R() * 3; m.target = null; if (pick.force) { m.fleeDone = true; ecoFetch(m, c); } ecoCall(m, c, true); return; }
   if (m.target === c && m.state !== 'idle' && m.state !== 'return') return;
   if (m.state === 'return') {   // v0.43.1: a creature walking home after a long chase does not turn back the moment it sees you (that flipped it between chase and home every half second); attacked within 10 s, it fights from where it stands
     const a = m.anchor || m.home; if (GT - (m.aggroT ?? -99) < 10) m.anchor = { x: m.x, y: m.y }; else if (Math.hypot(m.x - a.x, m.y - a.y) > (ecoP(m.type).pur || MON[m.type].leash) * .9) return; }
@@ -17630,6 +17630,37 @@ function ecoCall(m, c, flee, kind) {
     if (flee) { if (ecoP(o.type).temper === 'timid' && !(o.cornerUntil > GT)) { o.state = 'flee'; o.threat = c; o.fleeUntil = GT + 5 + R() * 3; } return; }
     if (!ecoTargetable(o, c)) return; o.target = c; o.state = 'chase'; o.alertUntil = GT + 10; o.nav = null; o.mind = o.mind || {}; kind = kind || 'attack'; o.mind.act = kind + ':' + aidOf(c); o.mind.at = GT; o.mind.kind = kind; o.chaseKind = kind; o.mind.why = 'answered ' + (m.name || 'a call');
   });
+}
+/* a coward fetches help (2026-12-24, shared/movement.js FETCH; the server's creatures.ts runForHelp, runStep, rally): badly hurt by you or
+   yours it runs to one of its kind that stands idle, who comes with another to where it was struck. ecoFetch: is there help to run to? */
+const ecoIdler = o => o.kind === 'mon' && !o.gone && !o.dead && !o.quest && !o.hidden && !o.sortie && !o.raid && !o.lured && !o.rally && o.state === 'idle' && !(o.pacified > GT) && !!o.home && SF_MOVEMENT.fetchRange(o.type, o.home.x, o.home.y) > 0;
+function ecoFetch(m, c) {
+  m.fetch = null; const FT = SF_MOVEMENT.FETCH, r = m.home ? SF_MOVEMENT.fetchRange(m.type, m.home.x, m.home.y) : 0;
+  if (!r || m.quest || m.sortie || m.raid || m.rally || GT - (m.ranAt ?? -1e9) < FT.rest || !(c === P || c.kind === 'pet' || isAlly(c)) || P.ghost || ghActive()) return;
+  let to = null, bd = Infinity;
+  ECOS.grid.query(m.x, m.y, r, o => { if (o === m || o.type !== m.type || !ecoIdler(o)) return; const dd = dist(m, o); if (dd < bd && dd <= r && SF_MOVEMENT.fetchOpen(m.x, m.y, o.x, o.y, c.x, c.y)) { to = o; bd = dd; } });
+  if (!to) return; m.ranAt = GT; m.fetch = { to, x: m.x, y: m.y, until: GT + FT.run }; m.nav = null; m.chaseNav = null; ECOS.fetching = (ECOS.fetching || 0) + 1; say(m, FT.cry[m.type]);
+}
+/* a step of that run (aiMon 'flee'); false: no help to be had any more, it just runs */
+function ecoFetchStep(m, step, dt) {
+  const F = m.fetch, o = F.to, FT = SF_MOVEMENT.FETCH, drop = () => { m.fetch = null; m.nav = null; m.chaseNav = null; };
+  if (GT > F.until || P.ghost || !ecoIdler(o)) { drop(); return false; }
+  if (dist(m, o) <= FT.near && los(m, o)) {
+    drop(); let n = 0; const send = h => { h.rally = { x: F.x, y: F.y, until: GT + FT.come, there: false }; h.alertUntil = GT + 10; h.feed = null; h.nav = null; h.anchor = null; n++; };
+    send(o); ECOS.grid.query(o.x, o.y, FT.call, h => { if (n < FT.max && h !== m && h.type === m.type && ecoIdler(h) && dist(h, o) <= FT.call) send(h); });
+    ECOS.fetched = (ECOS.fetched || 0) + 1; m.state = 'return'; m.threat = null; m.fleeT0 = 0; if (m.mind) m.mind.act = null; return true;
+  }
+  if (monChaseStep(m, { x: o.x, y: o.y }, MON[m.type].speed * .7, step, dt)) { drop(); return false; }   // no way there
+  return true;
+}
+/* one that was fetched, with nobody in sight yet: to the place, a look round, and home */
+function ecoRally(m, dt) {
+  const Y = m.rally, d = MON[m.type], home = () => { m.rally = null; m.anchor = null; m.nav = null; m.state = 'return'; };
+  if (GT > Y.until) { home(); return; }
+  if (!Y.there) {
+    if (Math.hypot(Y.x - m.x, Y.y - m.y) > 1.5) { if (!m.nav || m.nav.goal.name !== 'rally' || m.nav.state === 'failed') { if (m.nav && m.nav.goal.name === 'rally') { home(); return; } ecoNav(m, Y.x, Y.y, { doors: false, avoidProt: true, speed: d.speed * .9, name: 'rally' }); } else if (m.nav.state === 'done') m.nav = null; if (m.nav && m.nav.state === 'moving') navStep(m, dt); m.act = 'coming to help'; return; }
+    Y.there = true; Y.until = Math.min(Y.until, GT + SF_MOVEMENT.FETCH.look); m.nav = null; }
+  m.act = 'looking round';
 }
 /* a creature leaves the world without dying (sunk into its grave, cleared away): its spawner and camp count it gone, no clearance */
 function ecoLeft(m) { const s = m.sp; if (!s) return; s.n = Math.max(0, s.n - 1); if (s.camp) s.camp.removed(); m.sp = null; if (m.sortie) ecoSortieEnd(m); }
@@ -17654,6 +17685,7 @@ function ecoCampCleared(c) {
 /* ---------- idle behaviour: roam, rest, sleep, feed, follow, sorties ---------- */
 function ecoIdle(m, dt, step) {
   const d = MON[m.type], pr = ecoP(m.type), act = ecoActivity(m); m.act = act;
+  if (m.rally && !m.raid && !m.sortie) return ecoRally(m, dt);   // fetched by a wounded one of its kind
   if (m.feed) { if (GT > m.feed.until) m.feed = null; else { if (Math.hypot(m.feed.x - m.x, m.feed.y - m.y) > .9) step(m.feed.x, m.feed.y, d.speed * .4); m.act = 'feeding'; return; } }
   if (m.raid) return ambRaidStep(m, dt, step);   // a raiding party on the move (v0.46, src/ambush.js)
   if (m.sortie) return ecoSortieStep(m, dt);
@@ -23077,7 +23109,7 @@ function aiMon(m, dt) {
   if (m.hidden && dist(m, P) < 2.4 && !P.ghost && !P.hidden && ecoEnemy(m, P) && !ghHeld(m, true)) { m.hidden = false; m.target = P; m.state = 'tele'; m.st = GT; if (m.sortie) ecoSortieEnd(m); say(m, 'Ambush!'); }
   if (d.flies && drgFly(m)) { m.speed = 0; return; }   // a dragon over its lair (src/dragons.js)
   if (d.breath && (m.state === 'chase' || m.state === 'tele' || m.state === 'rec')) drgFight(m);
-  if (m.state !== 'tele' && m.state !== 'strike') { ecoThink(m); t = m.target; frame(); }   // the decision may have chosen a new target
+  if (m.state !== 'tele' && m.state !== 'strike' && !(m.fetch && m.state === 'flee')) { ecoThink(m); t = m.target; frame(); }   // the decision may have chosen a new target
   switch (m.state) {
     case 'idle': if (m.hidden && !m.sortie) break; if (seeP()) { m.target = P; m.state = 'chase'; if (m.sortie) ecoSortieEnd(m); m.anchor = m.anchor || { x: m.x, y: m.y }; break; } if (m.pacified > GT) break; ecoIdle(m, dt, step); break;
     case 'chase': {
@@ -23090,13 +23122,18 @@ function aiMon(m, dt) {
       if (d.ranged && dd < (d.keep || 0) - .5) { step(t.x, t.y, d.speed, true); break; }
       if (far && GT > (m.r2At || 0) && los(m, t)) { m.state = 'tele'; m.st = GT; m.mode = 'r2'; m.aim = { x: t.x, y: t.y }; faceToward(m, t.x, t.y); break; }
       if (dd <= d.reach * .92 && (!d.ranged || los(m, t))) { m.state = 'tele'; m.st = GT; m.mode = d.aoe ? 'aoe' : d.ranged ? 'shot' : 'melee'; m.aim = { x: t.x, y: t.y }; faceToward(m, t.x, t.y); }
-      else if (monChaseStep(m, t, d.speed * (hunting ? 1.25 : 1), step, dt)) { m.state = 'return'; m.target = null; m.nav = null; }   // a hunting predator puts on a burst; no way to its quarry: it gives up
+      else { let round = false; const L = m.leader;   // 2026-12-23 (shared/movement.js packFlank; the server's creatures.ts 'stalk'): a pack surrounds you. Its leader comes straight on, each follower takes its own side; never a Greenhand, and straight on where the way round is shut or the leader has fallen
+        if (L && L !== m && t === P && L.target === P && !L.gone && !L.dead && !(m.chaseNav && m.chaseNav.clear === false) && !ghActive()) {
+          const g = SF_MOVEMENT.packFlank(P.x, P.y, L.x, L.y, m.x, m.y, SF_MOVEMENT.packSlot(m.id), d.reach);
+          if (g && canStand(m, g[0], g[1])) { const x0 = m.x, y0 = m.y; step(g[0], g[1], d.speed); round = Math.hypot(m.x - x0, m.y - y0) > d.speed * MOVE_SCALE * dt * .5; if (round) ECOS.flanks = (ECOS.flanks || 0) + 1; } }
+        if (!round && monChaseStep(m, t, d.speed * (hunting ? 1.25 : 1), step, dt)) { m.state = 'return'; m.target = null; m.nav = null; } }   // a hunting predator puts on a burst; no way to its quarry: it gives up
     } break;
     case 'tele': { const tt = m.mode === 'breath' ? DRR.BREATH.tele : m.mode === 'r2' ? d.ranged2.tele : d.tele; if (t && m.mode !== 'aoe' && m.mode !== 'breath') faceToward(m, t.x, t.y);
       if (hunting && t && (t.kind === 'mon' || (m.raid && t.kind === 'npc')) && m.mode === 'melee' && dist(m, t) > d.reach * .6) { step(t.x, t.y, d.speed * 1.25); faceToward(m, t.x, t.y); }   /* a pounce: a hunter keeps after fleeing prey through its wind-up (creature prey, and a raider's NPC quarry since v0.46; the player can still sidestep a telegraph) */ if (m.atkSt !== m.st) { m.atkSt = m.st; m.atkRow = m.sect || 0; } if (GT - m.st >= tt) { m.state = 'strike'; m.st = GT; m.impactT = GT; monStrike(m, t); } } break;
     case 'strike': if (GT - m.st > .15) { m.state = 'rec'; m.st = GT; } break;
     case 'rec': if (GT - m.st >= d.rec * (monT2A(d).dex + 100) / (stamOf(m) + 100)) m.state = m.target ? 'chase' : 'return'; break;   // a winded creature recovers slower (same stamina term as the swing formula)
-    case 'flee': {   // run from a threat until it is out of sight or the scare wears off, then go home (§10: retreat, return to habitat)
+    case 'flee': { if (m.fetch && ecoFetchStep(m, step, dt)) break;   // for help, not just away (src/ecology.js)
+      // run from a threat until it is out of sight or the scare wears off, then go home (§10: retreat, return to habitat)
       const th = m.threat, gone = !th || th.gone || th.dead || th.ghost, dd = gone ? 99 : dist(m, th), safe = Math.max(d.aggro * 1.4, (pr.flight || 6) * 1.6);
       if (gone || (GT > m.fleeUntil && dd > safe) || dd > safe * 1.8) { m.state = 'return'; m.threat = null; m.fleeT0 = 0; if (m.mind) m.mind.act = null; break; }
       if (!m.fleeT0 || GT - m.fleeT0 > 20) m.fleeT0 = GT; const x0 = m.x, y0 = m.y;
@@ -23122,7 +23159,7 @@ function aiMon(m, dt) {
       if (m.retStuck >= 8 && calm && (P.ghost || dist(m, P) > 24 || !los(m, P))) { m.x = m.home.x; m.y = m.home.y; m.nav = null; ECOS.stuckHomes = (ECOS.stuckHomes || 0) + 1; }
       if (calm) m.hp = Math.min(m.max, m.hp + m.max * .05 * dt);
       const hd2 = Math.hypot(m.x - m.home.x, m.y - m.home.y);
-      if (hd2 < 1.2) { m.state = 'idle'; m.anchor = null; m.chaseKind = null; m.fleeDone = false; m.nav = null; m.retStuck = 0; m.retProg = null; if (calm) m.hp = m.max; if (d.hideChance && R() < d.hideChance) m.hidden = true; }
+      if (hd2 < 1.2) { m.state = 'idle'; m.anchor = null; m.rally = null; m.chaseKind = null; m.fleeDone = false; m.nav = null; m.retStuck = 0; m.retProg = null; if (calm) m.hp = m.max; if (d.hideChance && R() < d.hideChance) m.hidden = true; }
       else if (seeP() && hd2 < d.leash * .6) { m.target = P; m.state = 'chase'; m.nav = null; m.retStuck = 0; m.retProg = null; } } break;
   }
   ecoSeparate(m);
@@ -39273,6 +39310,54 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
     return moved < M.FLEE.gain;
   };
 
+  /* a pack that surrounds (2026-12-23, "make enemies fight smarter"). The members of a pack used to run at their quarry in one file and
+     stand in a knot on the side they came from. Now the leader comes straight on and each follower takes its own place round the
+     quarry, measured from the side the leader is on (PACK.slots, degrees: the flanks first, then behind), so wolves fan out as they
+     close and bite from several sides. A follower within PACK.near m of the quarry that is not yet on its place (more than
+     PACK.on degrees off it) runs round at arm's length (its reach + PACK.ring, drawing in as it goes: PACK.close of its distance),
+     PACK.step degrees at a time, the shorter way; on its place, or far off, or in reach, it comes straight in as before.
+     It is readable and beatable: the pack takes a moment to form up (the ones running round bite later, never sooner); with a wall,
+     water or a cliff at your back nothing can stand behind you, so they come from the front (the callers step round only onto open
+     ground, and straight on where the way round is shut); and a pack whose leader falls has no shape left: the rest come straight
+     on, as a pack always did. packFlank(tx, ty, lx, ly, x, y, slot, reach) gives the point to run to, or null for "straight in".
+     slot 0 is the leader's own. Nothing here draws dice or keeps a record, so it costs a dozen multiplications for a follower on
+     the hunt and nothing for anyone else. Pure: game (src/game.js aiMon 'chase') and server (creatures.ts 'stalk') alike. */
+  M.PACK = { near: 9, ring: 1, close: .8, on: 28, step: 40, slots: [0, 80, -80, 150, -150] };
+  M.packSlot = function (n) { return 1 + (Math.abs(n | 0) % (M.PACK.slots.length - 1)); };   // a follower's place, from its own number (packmates are born with numbers in a row)
+  const PK = { c: M.PACK.slots.map(a => Math.cos(a * Math.PI / 180)), s: M.PACK.slots.map(a => Math.sin(a * Math.PI / 180)), on: Math.cos(M.PACK.on * Math.PI / 180), sc: Math.cos(M.PACK.step * Math.PI / 180), ss: Math.sin(M.PACK.step * Math.PI / 180) };
+  M.packFlank = function (tx, ty, lx, ly, x, y, slot, reach) {
+    if (!(slot > 0)) return null;
+    const ux = x - tx, uy = y - ty, dd = Math.hypot(ux, uy); if (dd > M.PACK.near || dd <= reach * 1.1 || dd < .05) return null;
+    const bx = lx - tx, by = ly - ty, bl = Math.hypot(bx, by); if (bl < .05) return null;
+    const px = (bx * PK.c[slot] - by * PK.s[slot]) / bl, py = (bx * PK.s[slot] + by * PK.c[slot]) / bl;   // its place: the leader's side, turned
+    const dot = (ux * px + uy * py) / dd; if (dot >= PK.on) return null;   // on its place: in it goes
+    const side = ux * py - uy * px >= 0 ? 1 : -1, r = Math.max(reach + M.PACK.ring, dd * M.PACK.close) / dd;
+    return [tx + (ux * PK.sc - uy * PK.ss * side) * r, ty + (ux * PK.ss * side + uy * PK.sc) * r];
+  };
+
+  /* a coward that fetches help (2026-12-24, "make enemies fight smarter"). A badly hurt bandit, hound or dire wolf already broke off and
+     ran once (its species' `flee`). Now, if another of its kind stands idle within FETCH.kinds m and not behind you, it cries out and
+     runs there instead; when it comes within FETCH.near m, up to FETCH.max of them go to the place where it was struck, look round for
+     FETCH.look s and fight whoever they notice there, by their ordinary senses.
+     It is readable and beatable: it cries out as it turns, it limps (it runs no faster than it ever fled), and killed on the way it
+     fetches nobody; walk off or hide and they find no one and go home. Those who were fetched never fetch others, a runner does it once in
+     FETCH.rest s, nobody new comes into the world (so there is no extra loot), and it is never done against a Greenhand, nor by or to
+     anyone who lives within FETCH.soft m of Abeerdoom's gates, where packs come singly on purpose (src/wilds.js WILDS_STARTER; footpads
+     are left out altogether). FETCH.gates are AB_PLAN's gates (the offline test compares them). Pure, game and server alike. */
+  M.FETCH = { kinds: { bandit: 34, hound: 34, dire_wolf: 36 }, cry: { bandit: 'Help! To me!', hound: '*yelps for its pack*', dire_wolf: '*howls for its pack*' },
+    near: 4, call: 8, max: 2, run: 14, come: 20, look: 4, rest: 120, behind: .35, soft: 350, gates: [[631.5, 990.5], [302.5, 1112.5], [362.5, 869.5]] };
+  /* how far one of this kind, whose home is (hx, hy), runs for help; 0: it does not, and is not fetched either */
+  M.fetchRange = function (type, hx, hy) {
+    const r = Object.prototype.hasOwnProperty.call(M.FETCH.kinds, type) ? M.FETCH.kinds[type] : 0; if (!r) return 0;
+    for (const g of M.FETCH.gates) if (Math.hypot(hx - g[0], hy - g[1]) < M.FETCH.soft) return 0;
+    return r;
+  };
+  /* is the way from (x, y) to help at (hx, hy) clear of the foe at (fx, fy)? not when the foe stands on that side */
+  M.fetchOpen = function (x, y, hx, hy, fx, fy) {
+    const ax = hx - x, ay = hy - y, bx = fx - x, by = fy - y, al = Math.hypot(ax, ay), bl = Math.hypot(bx, by);
+    return al < .05 || bl < .05 || (ax * bx + ay * by) / (al * bl) < M.FETCH.behind;
+  };
+
   /* crowd steering (2026-12-14, owner: "can we work on better AI for NPC"): a walker that would walk into someone ahead of it eases
      round them instead of walking through them. Townsfolk, the road's passers-by and creatures, offline (src/living.js navStep,
      game.js aiMon) and online (server townsfolk, roadlife, creatures), call this once a step with the bodies within CROWD.look
@@ -39356,7 +39441,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.331","protocol":8,"rules":"f49c44b816690614e36d4b2d1b637de0e80d14546c0cce117216848e56712ec8"};
+const SF_RELEASE = {"build":"0.331","protocol":8,"rules":"ad725dab563d698c5b822def49d07d48755fe49add34a8c85f9f63d0269f916f"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -41296,6 +41381,7 @@ function owCombat(p) {
   /* MP-05-02: a weapon proc fired (the game's own small overhead word, journal line and sound, game.js procFeedback), and the
      secondary damage procs deal (Double Strike, Cleave, Riposte, bleeding) */
   if (p.k === 'proc') { owProc(p, a, t, me); return; }
+  if (p.k === 'cry') { if (a && typeof p.say === 'string') say(a, p.say.slice(0, 60)); return; }   // 2026-12-24: a badly hurt creature runs to fetch help (shared/movement.js FETCH)
   if (p.k === 'unbind') { if (t) { t.rooted = 0; t.pinHold = 0; floater(t.x, t.y, 'free', '#5fe0d0'); } return; }   // QA III #506: a wound broke the bind (the server's bindBreak)
   if (p.k === 'wound') { if (!t) return; if (p.why !== 'poison' && p.dmg > 0) try { VFX.hit(t, a, 'bleed'); } catch (e) { } if (t.kind === 'mon') { if (p.hp !== undefined) t.hp = p.hp; if (p.max) t.max = p.max; t.hitT = GT; if (p.ward) floater(t.x, t.y - .4, 'ward ' + p.ward, '#e8d090'); floater(t.x, t.y, String(p.dmg), p.why === 'bleed' ? '#e06060' : p.why === 'poison' ? '#7be07b' : '#ffd27a'); if (mine) t.nameUntil = GT + 3; } else { t.hitT = GT; floater(t.x, t.y, String(p.dmg), p.why === 'bleed' ? '#e06060' : '#ffd27a'); if (me && p.why === 'bleed') log(`You bleed for ${p.dmg}.`, '#e06060', 'combat'); } return; }   // the PvP law, part 3b: a character bleeding from another's blade
   if (p.k === 'hit' || p.k === 'miss' || p.k === 'parry' || p.k === 'whiff') {

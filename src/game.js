@@ -928,7 +928,7 @@ function aiMon(m, dt) {
   if (m.hidden && dist(m, P) < 2.4 && !P.ghost && !P.hidden && ecoEnemy(m, P) && !ghHeld(m, true)) { m.hidden = false; m.target = P; m.state = 'tele'; m.st = GT; if (m.sortie) ecoSortieEnd(m); say(m, 'Ambush!'); }
   if (d.flies && drgFly(m)) { m.speed = 0; return; }   // a dragon over its lair (src/dragons.js)
   if (d.breath && (m.state === 'chase' || m.state === 'tele' || m.state === 'rec')) drgFight(m);
-  if (m.state !== 'tele' && m.state !== 'strike') { ecoThink(m); t = m.target; frame(); }   // the decision may have chosen a new target
+  if (m.state !== 'tele' && m.state !== 'strike' && !(m.fetch && m.state === 'flee')) { ecoThink(m); t = m.target; frame(); }   // the decision may have chosen a new target
   switch (m.state) {
     case 'idle': if (m.hidden && !m.sortie) break; if (seeP()) { m.target = P; m.state = 'chase'; if (m.sortie) ecoSortieEnd(m); m.anchor = m.anchor || { x: m.x, y: m.y }; break; } if (m.pacified > GT) break; ecoIdle(m, dt, step); break;
     case 'chase': {
@@ -941,13 +941,18 @@ function aiMon(m, dt) {
       if (d.ranged && dd < (d.keep || 0) - .5) { step(t.x, t.y, d.speed, true); break; }
       if (far && GT > (m.r2At || 0) && los(m, t)) { m.state = 'tele'; m.st = GT; m.mode = 'r2'; m.aim = { x: t.x, y: t.y }; faceToward(m, t.x, t.y); break; }
       if (dd <= d.reach * .92 && (!d.ranged || los(m, t))) { m.state = 'tele'; m.st = GT; m.mode = d.aoe ? 'aoe' : d.ranged ? 'shot' : 'melee'; m.aim = { x: t.x, y: t.y }; faceToward(m, t.x, t.y); }
-      else if (monChaseStep(m, t, d.speed * (hunting ? 1.25 : 1), step, dt)) { m.state = 'return'; m.target = null; m.nav = null; }   // a hunting predator puts on a burst; no way to its quarry: it gives up
+      else { let round = false; const L = m.leader;   // 2026-12-23 (shared/movement.js packFlank; the server's creatures.ts 'stalk'): a pack surrounds you. Its leader comes straight on, each follower takes its own side; never a Greenhand, and straight on where the way round is shut or the leader has fallen
+        if (L && L !== m && t === P && L.target === P && !L.gone && !L.dead && !(m.chaseNav && m.chaseNav.clear === false) && !ghActive()) {
+          const g = SF_MOVEMENT.packFlank(P.x, P.y, L.x, L.y, m.x, m.y, SF_MOVEMENT.packSlot(m.id), d.reach);
+          if (g && canStand(m, g[0], g[1])) { const x0 = m.x, y0 = m.y; step(g[0], g[1], d.speed); round = Math.hypot(m.x - x0, m.y - y0) > d.speed * MOVE_SCALE * dt * .5; if (round) ECOS.flanks = (ECOS.flanks || 0) + 1; } }
+        if (!round && monChaseStep(m, t, d.speed * (hunting ? 1.25 : 1), step, dt)) { m.state = 'return'; m.target = null; m.nav = null; } }   // a hunting predator puts on a burst; no way to its quarry: it gives up
     } break;
     case 'tele': { const tt = m.mode === 'breath' ? DRR.BREATH.tele : m.mode === 'r2' ? d.ranged2.tele : d.tele; if (t && m.mode !== 'aoe' && m.mode !== 'breath') faceToward(m, t.x, t.y);
       if (hunting && t && (t.kind === 'mon' || (m.raid && t.kind === 'npc')) && m.mode === 'melee' && dist(m, t) > d.reach * .6) { step(t.x, t.y, d.speed * 1.25); faceToward(m, t.x, t.y); }   /* a pounce: a hunter keeps after fleeing prey through its wind-up (creature prey, and a raider's NPC quarry since v0.46; the player can still sidestep a telegraph) */ if (m.atkSt !== m.st) { m.atkSt = m.st; m.atkRow = m.sect || 0; } if (GT - m.st >= tt) { m.state = 'strike'; m.st = GT; m.impactT = GT; monStrike(m, t); } } break;
     case 'strike': if (GT - m.st > .15) { m.state = 'rec'; m.st = GT; } break;
     case 'rec': if (GT - m.st >= d.rec * (monT2A(d).dex + 100) / (stamOf(m) + 100)) m.state = m.target ? 'chase' : 'return'; break;   // a winded creature recovers slower (same stamina term as the swing formula)
-    case 'flee': {   // run from a threat until it is out of sight or the scare wears off, then go home (§10: retreat, return to habitat)
+    case 'flee': { if (m.fetch && ecoFetchStep(m, step, dt)) break;   // for help, not just away (src/ecology.js)
+      // run from a threat until it is out of sight or the scare wears off, then go home (§10: retreat, return to habitat)
       const th = m.threat, gone = !th || th.gone || th.dead || th.ghost, dd = gone ? 99 : dist(m, th), safe = Math.max(d.aggro * 1.4, (pr.flight || 6) * 1.6);
       if (gone || (GT > m.fleeUntil && dd > safe) || dd > safe * 1.8) { m.state = 'return'; m.threat = null; m.fleeT0 = 0; if (m.mind) m.mind.act = null; break; }
       if (!m.fleeT0 || GT - m.fleeT0 > 20) m.fleeT0 = GT; const x0 = m.x, y0 = m.y;
@@ -973,7 +978,7 @@ function aiMon(m, dt) {
       if (m.retStuck >= 8 && calm && (P.ghost || dist(m, P) > 24 || !los(m, P))) { m.x = m.home.x; m.y = m.home.y; m.nav = null; ECOS.stuckHomes = (ECOS.stuckHomes || 0) + 1; }
       if (calm) m.hp = Math.min(m.max, m.hp + m.max * .05 * dt);
       const hd2 = Math.hypot(m.x - m.home.x, m.y - m.home.y);
-      if (hd2 < 1.2) { m.state = 'idle'; m.anchor = null; m.chaseKind = null; m.fleeDone = false; m.nav = null; m.retStuck = 0; m.retProg = null; if (calm) m.hp = m.max; if (d.hideChance && R() < d.hideChance) m.hidden = true; }
+      if (hd2 < 1.2) { m.state = 'idle'; m.anchor = null; m.rally = null; m.chaseKind = null; m.fleeDone = false; m.nav = null; m.retStuck = 0; m.retProg = null; if (calm) m.hp = m.max; if (d.hideChance && R() < d.hideChance) m.hidden = true; }
       else if (seeP() && hd2 < d.leash * .6) { m.target = P; m.state = 'chase'; m.nav = null; m.retStuck = 0; m.retProg = null; } } break;
   }
   ecoSeparate(m);

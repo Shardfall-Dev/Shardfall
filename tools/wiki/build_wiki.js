@@ -394,6 +394,7 @@ ${filterBox('bt')}<div id="bt">${table(['Creature', 'Health', 'Damage', 'Armour'
   const d = MON[k]; const notes = [d.boss && 'boss', d.ranged && 'ranged', d.ranged2 && 'ranged spell', d.poison && 'poisons', d.strong && 'strong bite'].filter(Boolean).join(', ');
   return [`<b>${esc(cap(d.n))}</b>`, d.hp, range(d.dmg), d.armor, d.diff, esc(notes || '—'), tame(k), esc(lootText(d) || '—'), esc(skinText(d) || '—')];
 }))}</div>
+<p><b>How they fight.</b> A pack spreads out: its leader comes straight at you and the others take your sides and your back. Put a wall or water behind you, or kill the leader, and they come from the front again. A badly hurt bandit, hound or dire wolf may cry out and run to fetch others of its kind; catch it on the way and nobody comes. Neither happens to a <a href="combat.html">Greenhand</a>.</p>
 <p>Skinning a body with a knife gives hides, sinew and meat, which feed <a href="crafting.html">crafting</a> and cooking. Rare drops from tougher creatures can include weapons and armour.</p>`);
 
 /* ---------------- taming ---------------- */
