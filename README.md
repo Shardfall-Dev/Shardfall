@@ -4,19 +4,19 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
-## vNEXT — A fight in the first minute
+## v0.335 — A fight in the first minute
 
 - **Rats at the Market.** A new character in Abeerdoom has its first fight where it arrives: three market rats come at it, and putting them down pays 15 gold and a leather cap on the spot, with no giver and no window. Their bites stop at 12 hit points, so they cannot kill; any kill of yours counts, a spell too; it is done once. Then the king's errand follows as before. Offline and online (`GQD.RM1` in `src/game.js`, `docs/server/QUESTS.md`).
 - **Play Online first.** On the realm's own page the golden button is Play Online, a visitor who is not signed in lands on Create an account (I already have an account is right under it), and a first character walks straight into the world. The offline build keeps its title as it was.
 - The giver's window closes after Accept when the work is somewhere else, and the Hearthwake greeting waits until a newcomer's first two minutes are over.
 - Online, a practice creature no longer gives up because its recruit stands on town ground (it now fights back, as offline).
-## vNEXT — Sign-up answers are the same in every case
+## v0.335 — Sign-up answers are the same in every case
 
 - Creating an account, sending the e-mail again and "Forgot your password?" answer the same thing after the same two seconds, whatever the address. A sign-up with an address that already has an account sends its owner a link to choose a new password; the account is not changed.
 - Pressing twice no longer spoils the e-mail on its way. When a newer e-mail has replaced an older one, opening the old link first no longer spoils the new one.
 - Closed beta: 10 password resets a day from one connection and 250 sign-ups a day in all, so the daily e-mails are not used up (`docs/server/BETA_CODE.md`).
 
-## vNEXT — Bugs found by playing the realm with several characters
+## v0.335 — Bugs found by playing the realm with several characters
 
 Played online by two to four characters at once, on a computer and a phone: killing, looting one body together, revival, trading, decorating, giving a house away, sailing with a crew, levers and mimics, guilds, the town crier, thieving, deleting a character and the warband, with lines dropped in the middle.
 
@@ -27,7 +27,7 @@ Played online by two to four characters at once, on a computer and a phone: kill
 - **The warband's news** says "the Trollgate hungerers are mustering", no longer "is".
 - Tests: `tests/e2e/house_flow.py`, `tests/server/unit/warband.test.ts`.
 
-## vNEXT — Sign up without a beta code
+## v0.335 — Sign up without a beta code
 
 - A realm with `BETA_CODE` set to `open` asks new players for no code. They still tick that they are 16 or older and that characters are wiped before launch, confirm their e-mail, and the account limit holds. A code that somebody still types is accepted.
 - Nothing changes until the setting is changed (`docs/server/BETA_CODE.md`).
