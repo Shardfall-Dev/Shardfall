@@ -22,8 +22,8 @@ jobs:
           while read -r op kv; do
             case "$op" in
               set) flyctl secrets set -a anniabreen-test "$kv" ;;
-              unset) flyctl secrets unset -a anniabreen-test "$kv" || true ;;
+              unset) flyctl secrets unset -a anniabreen-test $kv || true ;;
             esac
           done < tmp-node-settings.txt
-          flyctl secrets list -a anniabreen-test | grep -E "NODE_|NAME|BETA_|WS_MAX|SUPABASE_SERVICE|WARBAND|CF_ORIGIN" | awk "{print \$1, \$3, \$4}" || true
+          flyctl secrets list -a anniabreen-test | grep -E "NODE_|NAME|BETA_|WS_MAX|SUPABASE_SERVICE|WARBAND|CF_ORIGIN|RATE_LIMIT" | awk "{print \$1, \$3, \$4}" || true
           flyctl machine list -a anniabreen-test
