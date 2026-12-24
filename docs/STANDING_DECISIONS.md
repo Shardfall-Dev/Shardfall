@@ -484,3 +484,11 @@ STR, DEX and INT are shown in the Gear window itself, not only under Details (ow
 archive for now." The beta reel ("You got into the beta") sits at the top of the home page (click to play, never autoplay). The site
 shows only pictures taken in the current look; the older ones are kept in `docs/archive/website-media-2026-12-24/`.
 - House looks take crafters' deeds (owner, 2026-12-24: "To change color you need deed made by crafter", "Make it good not too hard but not too easy. Crafters need work"; `docs/design/HOUSE_LOOKS.md`): every new look on a house uses up a deed made by a player's Carpentry, Tailoring, Tinkering or Blacksmithing (`src/lookdeeds.js`). No keeper ever sells or buys one, and there is no gold fee. Plain looks are for a practised crafter, the finest for a master.
+
+## "Play now (test)" on the website (owner, 2026-12-23)
+
+"Once all good next to discord let's do play now test", "Need to say join discord to get code". The home page shows a **Play now
+(test)** button beside the Discord button, opening https://test.anniabreen.com/, with "Join Discord to get the code" (the invite
+link) and that characters won't be kept. It goes live only once the owner says tonight's update is all good. This is the one
+exception to the closed release gate and to "no public Play button": the gate stays closed, "Coming soon™" stays, and the code
+is never in the repository or on the site. `site/content/release.json` "beta"; remove it to take the button down.
