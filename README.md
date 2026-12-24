@@ -13,6 +13,13 @@ passes a full ten. The Gear window shows STR, DEX and INT without opening Detail
 ## vNEXT — Townsfolk keep out of the market stalls
 
 A townsperson's stroll could end inside one of the new market pieces, drawn overlapping the goods. Spots are now chosen clear of every piece; the server's townsfolk days are re-exported.
+## vNEXT — Polearms and staves are held in the hand
+
+Standing, walking and running, all 20 polearms and staves floated about a metre away from whoever carried them (guards with a bardiche, for example), on both bodies.
+
+- **Cause:** the render script turned an upright weapon about a point given in the skeleton's own scaled units, not about the fist. It now turns it about the point where the fist closes on the shaft (`sf_grip`).
+- A long weapon slides along the shaft, through the fist, so its head is not cut off at the edge of the sprite. The one-handed axe is now carried head up.
+- Art only: the `Idle`, `Walk` and `Run` sheets of those 20 weapons under `assets/art/blender/hero3d/v1.1.0/`. Attack and war-stance sheets are unchanged.
 
 ## vNEXT — The Winter Ledger: a long story with a choice of three endings
 
