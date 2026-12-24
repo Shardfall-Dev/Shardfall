@@ -1,5 +1,6 @@
 {
   "gate": "closed",
   "message": "Coming soon™",
-  "playUrl": null
+  "playUrl": null,
+  "beta": { "url": "https://test.anniabreen.com/" }
 }

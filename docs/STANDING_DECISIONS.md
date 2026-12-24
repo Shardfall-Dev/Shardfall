@@ -494,3 +494,11 @@ war hammer swing there (the builder's reading of "the other one"; the Quaternius
 ## Two reagents at 1 gold (owner, 2026-12-24)
 
 Nightshade and spider silk cost 1 gold instead of 3 (proposed 2026-12-23, confirmed by the owner 2026-12-24: "All yes"): the two reagents of Inflict Harm, so a new mage's kills roughly pay for them. Black pearl (5) and sulfurous ash (3) stay, because cutting all four took the recurring gold sinks under the 25 % floor in the economy simulation (21.9 %; with these two, 29.8 %). `MG.REAGENT_PRICE`, `src/magery.js`.
+
+## "Play now (test)" on the website (owner, 2026-12-23)
+
+"Once all good next to discord let's do play now test", "Need to say join discord to get code". The home page shows a **Play now
+(test)** button beside the Discord button, opening https://test.anniabreen.com/, with "Join Discord to get the code" (the invite
+link) and that characters won't be kept. It goes live only once the owner says tonight's update is all good. This is the one
+exception to the closed release gate and to "no public Play button": the gate stays closed, "Coming soon™" stays, and the code
+is never in the repository or on the site. `site/content/release.json` "beta"; remove it to take the button down.
