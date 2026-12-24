@@ -113,10 +113,11 @@ const CHATR = SF_CHAT;
 function say(e, t, secs, spoken) { e.say = { t, until: GT + (secs || 3), spoken: !!spoken }; }   // NPC barks (3 s) and spoken lines (SF_CHAT.seconds)
 /* ---------- skill checks (src/skills.js, SF.SK): every use goes through one of these and lands in the skill log ---------- */
 const STAT_NAME = { str: 'Strength', dex: 'Dexterity', int: 'Intelligence' };
+const skillTen = (from, to) => Math.floor(to / 100 + 1e-6) > Math.floor(from / 100 + 1e-6);   // owner, 2026-12-24: the gain sound is for each full ten (10.0, 20.0 … 100.0) only; values are in tenths
 function noteLearn(key, r) {
   if (!r) return r;
   SKLOG.push({ k: key, at: GT, r: r.gained ? `+${f1(r.amount)} → ${f1(P.skills[key].v)}` + (r.lowered ? ` (−${f1(r.loweredAmount || r.amount)} ${SF.SKILL[r.lowered].n})` : '') : r.reason || '' }); if (SKLOG.length > 80) SKLOG.shift();
-  if (r.gained) { log(`${SF.SKILL[key].n} +${f1(r.amount)} (${f1(P.skills[key].v)})`, '#7fd4ff', 'skill'); if (GT - SND.gainAt > 1.5) { SND.gainAt = GT; snd('skill.gain'); } }
+  if (r.gained) { log(`${SF.SKILL[key].n} +${f1(r.amount)} (${f1(P.skills[key].v)})`, '#7fd4ff', 'skill'); if (skillTen(P.skills[key].v - r.amount, P.skills[key].v)) snd('skill.gain'); }
   if (r.stat && P.base && typeof recomputeStats === 'function') recomputeStats();
   if (r.stat) { log(`Your ${STAT_NAME[r.stat.stat]} rises to ${r.stat.value}.` + (r.stat.lowered ? ` Your ${STAT_NAME[r.stat.lowered]} falls to ${(P.base || P)[r.stat.lowered]} (it is set to Lower, and 225 is the most anyone can hold).` : ''), '#ffe08a', 'skill');
     simEmit('StatChanged', { actor: aidOf(P), stat: r.stat.stat, value: r.stat.value, lowered: r.stat.lowered || null, skill: key });

@@ -527,7 +527,7 @@ ol.steps{margin:4px 0 6px;padding-left:22px}ol.steps li{margin:3px 0}ol.steps li
 #tgt .tf-acts{margin-top:5px;gap:4px}
 #tgt .btn,#tgt .tf-acts button{min-height:30px;padding:2px 8px;font-size:11.5px}
 @media(pointer:coarse),(max-height:500px){#tgt{width:208px}#tgt .tf-acts button{min-height:34px}}
-#eqwin .eqfig,#eqwin .eqside .cstats{touch-action:none}
+#eqwin .eqfig,#eqwin .eqside .cattr,#eqwin .eqside .cstats{touch-action:none}
 #tgt.slim{width:max-content;min-width:200px;max-width:min(320px,calc(100vw - 16px));padding:2px 2px 3px 9px}
 #tgt.slim .tf-h{min-height:40px;margin:0}
 #tgt.slim .tf-n{-webkit-line-clamp:1}
@@ -610,6 +610,9 @@ body.hh #me,body.hh #obj,body.hh #log,body.hh #act,body.hh #topr,body.hh #tgt,bo
 #eqwin .eqrow .eqs-weapon,#eqwin .eqrow .eqs-shield{width:50px;height:50px;border-color:#8a6c3c}
 #eqwin .eqs:hover{border-color:#b69252}
 #eqwin .eqs.on{outline:2px solid var(--wsel);outline-offset:0;box-shadow:0 0 0 3px rgba(230,199,126,.25),inset 0 1px 3px rgba(0,0,0,.7)}
+#eqwin .cattr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
+#eqwin .cattr span{display:flex;justify-content:center;align-items:baseline;flex-wrap:wrap;column-gap:4px;min-width:0;padding:1px 2px;border:1px solid #5e4a2c;border-radius:5px;background:linear-gradient(#2c1f14,#1b120b)}
+#eqwin .cattr small{font:600 9.5px var(--wsans);letter-spacing:.04em;color:#b9a783}#eqwin .cattr b{font:700 14px/1.2 var(--wserif);color:#f3dfa8}#eqwin .cattr .warn b{color:#f0b060}
 #eqwin .cstats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
 #eqwin .cstat{display:flex;flex-direction:column;align-items:center;min-width:0;padding:3px 3px 5px;border:1px solid #5e4a2c;border-radius:5px;background:linear-gradient(#2c1f14,#1b120b)}
 #eqwin .cstat small{font:600 10px var(--wsans);letter-spacing:.09em;text-transform:uppercase;color:#b9a783}
@@ -22167,10 +22170,11 @@ const CHATR = SF_CHAT;
 function say(e, t, secs, spoken) { e.say = { t, until: GT + (secs || 3), spoken: !!spoken }; }   // NPC barks (3 s) and spoken lines (SF_CHAT.seconds)
 /* ---------- skill checks (src/skills.js, SF.SK): every use goes through one of these and lands in the skill log ---------- */
 const STAT_NAME = { str: 'Strength', dex: 'Dexterity', int: 'Intelligence' };
+const skillTen = (from, to) => Math.floor(to / 100 + 1e-6) > Math.floor(from / 100 + 1e-6);   // owner, 2026-12-24: the gain sound is for each full ten (10.0, 20.0 … 100.0) only; values are in tenths
 function noteLearn(key, r) {
   if (!r) return r;
   SKLOG.push({ k: key, at: GT, r: r.gained ? `+${f1(r.amount)} → ${f1(P.skills[key].v)}` + (r.lowered ? ` (−${f1(r.loweredAmount || r.amount)} ${SF.SKILL[r.lowered].n})` : '') : r.reason || '' }); if (SKLOG.length > 80) SKLOG.shift();
-  if (r.gained) { log(`${SF.SKILL[key].n} +${f1(r.amount)} (${f1(P.skills[key].v)})`, '#7fd4ff', 'skill'); if (GT - SND.gainAt > 1.5) { SND.gainAt = GT; snd('skill.gain'); } }
+  if (r.gained) { log(`${SF.SKILL[key].n} +${f1(r.amount)} (${f1(P.skills[key].v)})`, '#7fd4ff', 'skill'); if (skillTen(P.skills[key].v - r.amount, P.skills[key].v)) snd('skill.gain'); }
   if (r.stat && P.base && typeof recomputeStats === 'function') recomputeStats();
   if (r.stat) { log(`Your ${STAT_NAME[r.stat.stat]} rises to ${r.stat.value}.` + (r.stat.lowered ? ` Your ${STAT_NAME[r.stat.lowered]} falls to ${(P.base || P)[r.stat.lowered]} (it is set to Lower, and 225 is the most anyone can hold).` : ''), '#ffe08a', 'skill');
     simEmit('StatChanged', { actor: aidOf(P), stat: r.stat.stat, value: r.stat.value, lowered: r.stat.lowered || null, skill: key });
@@ -31674,11 +31678,12 @@ const encCls = en => en.stage >= 2 ? 'bad' : en.stage === 1 ? 'warn' : '';
 /* the damage the Character window shows: the wielded item's own range (quality, metal, identified magic, wear), then your skills, as SF.rawDamage applies them */
 function yourDmg(w) { const it = P.equip.weapon, sc = SF.damageScale({ tactics: sv('tactics'), anatomy: sv('anatomy'), str: P.str });
   if (it && SF.weaponOf(it) === w) { const dm = SF.itemDamage(it, { hideMagic: !!it.unid }); return [Math.floor(dm.worn[0] * sc), Math.floor(dm.worn[1] * sc)]; } return dmgRange(w, sc); }
-/* the three numbers on the main view: armor rating, the equipped weapon's damage, carried weight */
+/* the main view: the three attributes (owner, 2026-12-24: seen without opening Details), then armor rating, the equipped weapon's damage, carried weight */
 function eqKeyStats() {
   const e = EQ.effective(P, { hideUnid: true }), en = encumb(), w = wDef(), [lo, hi] = yourDmg(w), mag = magicArmor(P);
   const t = (k, lab, v, sub, c) => `<div class="cstat cstat-${k} ${c || ''}"><small>${lab}</small><b>${v}</b><span>${sub}</span></div>`;
-  return `<div class="cstats">${t('ar', 'Armor', f1w(e.ar) + (mag ? `<i>+${mag}</i>` : ''), mag ? 'with magic armor' : 'rating')}${t('dmg', 'Damage', lo + '–' + hi, esc(weaponLabel(P)))}${t('wt', 'Carried', f1w(en.wt), '/ ' + f1w(en.cap) + (en.stage ? ' · ' + esc(en.n.toLowerCase()) : ''), encCls(en))}</div>`;
+  const a = (lab, v, c) => `<span class="${c || ''}"><small>${lab}</small><b>${v}</b></span>`;
+  return `<div class="cattr" title="Strength, Dexterity, Intelligence">${a('STR', P.str)}${a('DEX', e.dexMod ? e.dex : P.dex, e.dexMod ? 'warn' : '')}${a('INT', P.int)}</div><div class="cstats">${t('ar', 'Armor', f1w(e.ar) + (mag ? `<i>+${mag}</i>` : ''), mag ? 'with magic armor' : 'rating')}${t('dmg', 'Damage', lo + '–' + hi, esc(weaponLabel(P)))}${t('wt', 'Carried', f1w(en.wt), '/ ' + f1w(en.cap) + (en.stage ? ' · ' + esc(en.n.toLowerCase()) : ''), encCls(en))}</div>`;
 }
 /* Details: every other value the game keeps for the character, and the attribute locks */
 function eqStatsHtml() {
@@ -36428,6 +36433,26 @@ addEventListener('dragstart', e => { if (e.target.closest && e.target.closest('[
 for (const ev of ['dragend', 'drop']) addEventListener(ev, () => { if (!TUD.d && (typeof DRAG === 'undefined' || !DRAG.on)) { document.body.classList.remove('dragging'); tudBars(false); } });
 
 if (window.__SF) Object.assign(window.__SF, { TU, TUD, tuSquare, tuAddSheet, tuSheetClose, tuKb, tuEntryOf });
+
+/* A second finger (owner, 2026-12-24: "when u walk there is no multitouch"). A browser makes a click only from a single finger, so with
+   one thumb on the walking stick no button answered. A touch that shared the screen with another and lifts on the button it
+   pressed is clicked here; preventDefault keeps a browser that does make its own click from doing it twice. */
+const FING2 = new Map();   // touch id -> { x, y, shared }
+addEventListener('touchstart', e => {
+  for (const t of e.changedTouches) FING2.set(t.identifier, { x: t.clientX, y: t.clientY, shared: false });
+  if (e.touches.length > 1) for (const t of e.touches) { const m = FING2.get(t.identifier); if (m) m.shared = true; }
+}, { capture: true, passive: true });
+addEventListener('touchend', e => {
+  for (const t of e.changedTouches) {
+    const m = FING2.get(t.identifier); FING2.delete(t.identifier);
+    if (!m || !m.shared || Math.hypot(t.clientX - m.x, t.clientY - m.y) > 24) continue;
+    const el = t.target.closest && t.target.closest('button,[data-a],[data-ow],summary'), at = document.elementFromPoint(t.clientX, t.clientY);
+    if (!el || el.disabled || !at || !el.contains(at)) continue;
+    if (e.cancelable) e.preventDefault();
+    at.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, detail: 1, clientX: t.clientX, clientY: t.clientY }));
+  }
+}, { capture: true, passive: false });
+addEventListener('touchcancel', e => { for (const t of e.changedTouches) FING2.delete(t.identifier); }, { capture: true, passive: true });
 /* Painted action icons for the action bar and the controller diamonds (Ludo createImage, owner-approved 2026-12-18; sources
    and ledger in assets/art/ludo/actionicons/v1/). Generated by tools/art-pipeline/build_actionicons.py: do not edit by hand.
    Which action uses which picture: src/action-icons.js. */
@@ -40806,7 +40831,7 @@ function owGain(p) {
     if (e && e.keeper) say(e, L.full ? 'That is all I can teach thee.' : 'Practise what I have shown thee.');
     log(`${String(L.keeper || 'Your teacher').split(',')[0]} teaches you ${SF.SKILL[k].n}: ${f1(L.from)} → ${f1(p.value)} for ${L.price} gold.`, '#7fd4ff'); try { snd('loot.coin'); } catch (x) { }
     if (PANEL) renderPanel(); return;
-  } if (P.skills[k] && Number.isFinite(p.value) && !p.stat) { const d = p.value - P.skills[k].v; P.skills[k].v = p.value; if (d > 0) { log(`${SF.SKILL[k].n} +${f1(d)} (${f1(p.value)})`, '#7fd4ff', 'skill'); if (GT - SND.gainAt > 1.5) { SND.gainAt = GT; try { snd('skill.gain'); } catch (e) { } } } else if (d < 0) log(`${SF.SKILL[k].n} −${f1(-d)} (${f1(p.value)}): it is set to Lower.`, '#a8a8a8', 'skill'); }
+  } if (P.skills[k] && Number.isFinite(p.value) && !p.stat) { const d = p.value - P.skills[k].v; P.skills[k].v = p.value; if (d > 0) { log(`${SF.SKILL[k].n} +${f1(d)} (${f1(p.value)})`, '#7fd4ff', 'skill'); if (skillTen(p.value - d, p.value)) { try { snd('skill.gain'); } catch (e) { } } } else if (d < 0) log(`${SF.SKILL[k].n} −${f1(-d)} (${f1(p.value)}): it is set to Lower.`, '#a8a8a8', 'skill'); }
   if (p.stat && Number.isFinite(p.statValue)) { const fell = p.statValue < P[p.stat]; P[p.stat] = p.statValue; log(`Your ${STAT_NAME[p.stat]} ${fell ? 'falls' : 'rises'} to ${p.statValue}.`, '#ffe08a', 'skill'); ONW.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: P.ghost }); refreshHud(); }
 }
 /* ---------- online magic (MP-05-06): the server prepares, holds and releases; the client shows it and asks ----------

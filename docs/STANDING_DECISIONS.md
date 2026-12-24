@@ -474,3 +474,6 @@ press and Add to bar stay. A drag only writes the shortcut; nothing is used or m
 "Menu for talking etc is way too big for mobile. No need for that. Should be one bar name talk that's it." On phones the
 target window is one slim bar, and nothing covers what somebody is saying. Walking by touch works while a window is open.
 The paper doll has no "New art" button (the painted doll is the only look) and no weather is drawn inside buildings.
+The skill gain sound plays only when a skill passes a full ten (10, 20 … 100); ordinary gains stay silent (owner, 2026-12-24).
+A second finger must work on every button while the first walks (owner, 2026-12-24).
+STR, DEX and INT are shown in the Gear window itself, not only under Details (owner, 2026-12-24).

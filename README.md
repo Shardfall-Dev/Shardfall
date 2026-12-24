@@ -6,6 +6,11 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 
 
 
+## vNEXT — Buttons work while you walk
+
+On phones every button now answers a second finger while the first one walks. The skill gain sound plays only when a skill
+passes a full ten. The Gear window shows STR, DEX and INT without opening Details.
+
 ## vNEXT — The Winter Ledger: a long story with a choice of three endings
 
 One connected story in six chapters, through Abeerdoom, Moonglen, Mynoc, Vespar and Brackenwold and all six dungeons, on the ordinary quest system, offline and online alike. It starts with Sister Ilse at Mercy House. The story and its lore notes are in `docs/lore/THE_WINTER_LEDGER.md`.

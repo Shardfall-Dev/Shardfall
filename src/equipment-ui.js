@@ -156,11 +156,12 @@ const encCls = en => en.stage >= 2 ? 'bad' : en.stage === 1 ? 'warn' : '';
 /* the damage the Character window shows: the wielded item's own range (quality, metal, identified magic, wear), then your skills, as SF.rawDamage applies them */
 function yourDmg(w) { const it = P.equip.weapon, sc = SF.damageScale({ tactics: sv('tactics'), anatomy: sv('anatomy'), str: P.str });
   if (it && SF.weaponOf(it) === w) { const dm = SF.itemDamage(it, { hideMagic: !!it.unid }); return [Math.floor(dm.worn[0] * sc), Math.floor(dm.worn[1] * sc)]; } return dmgRange(w, sc); }
-/* the three numbers on the main view: armor rating, the equipped weapon's damage, carried weight */
+/* the main view: the three attributes (owner, 2026-12-24: seen without opening Details), then armor rating, the equipped weapon's damage, carried weight */
 function eqKeyStats() {
   const e = EQ.effective(P, { hideUnid: true }), en = encumb(), w = wDef(), [lo, hi] = yourDmg(w), mag = magicArmor(P);
   const t = (k, lab, v, sub, c) => `<div class="cstat cstat-${k} ${c || ''}"><small>${lab}</small><b>${v}</b><span>${sub}</span></div>`;
-  return `<div class="cstats">${t('ar', 'Armor', f1w(e.ar) + (mag ? `<i>+${mag}</i>` : ''), mag ? 'with magic armor' : 'rating')}${t('dmg', 'Damage', lo + '–' + hi, esc(weaponLabel(P)))}${t('wt', 'Carried', f1w(en.wt), '/ ' + f1w(en.cap) + (en.stage ? ' · ' + esc(en.n.toLowerCase()) : ''), encCls(en))}</div>`;
+  const a = (lab, v, c) => `<span class="${c || ''}"><small>${lab}</small><b>${v}</b></span>`;
+  return `<div class="cattr" title="Strength, Dexterity, Intelligence">${a('STR', P.str)}${a('DEX', e.dexMod ? e.dex : P.dex, e.dexMod ? 'warn' : '')}${a('INT', P.int)}</div><div class="cstats">${t('ar', 'Armor', f1w(e.ar) + (mag ? `<i>+${mag}</i>` : ''), mag ? 'with magic armor' : 'rating')}${t('dmg', 'Damage', lo + '–' + hi, esc(weaponLabel(P)))}${t('wt', 'Carried', f1w(en.wt), '/ ' + f1w(en.cap) + (en.stage ? ' · ' + esc(en.n.toLowerCase()) : ''), encCls(en))}</div>`;
 }
 /* Details: every other value the game keeps for the character, and the attribute locks */
 function eqStatsHtml() {

@@ -180,3 +180,23 @@ addEventListener('dragstart', e => { if (e.target.closest && e.target.closest('[
 for (const ev of ['dragend', 'drop']) addEventListener(ev, () => { if (!TUD.d && (typeof DRAG === 'undefined' || !DRAG.on)) { document.body.classList.remove('dragging'); tudBars(false); } });
 
 if (window.__SF) Object.assign(window.__SF, { TU, TUD, tuSquare, tuAddSheet, tuSheetClose, tuKb, tuEntryOf });
+
+/* A second finger (owner, 2026-12-24: "when u walk there is no multitouch"). A browser makes a click only from a single finger, so with
+   one thumb on the walking stick no button answered. A touch that shared the screen with another and lifts on the button it
+   pressed is clicked here; preventDefault keeps a browser that does make its own click from doing it twice. */
+const FING2 = new Map();   // touch id -> { x, y, shared }
+addEventListener('touchstart', e => {
+  for (const t of e.changedTouches) FING2.set(t.identifier, { x: t.clientX, y: t.clientY, shared: false });
+  if (e.touches.length > 1) for (const t of e.touches) { const m = FING2.get(t.identifier); if (m) m.shared = true; }
+}, { capture: true, passive: true });
+addEventListener('touchend', e => {
+  for (const t of e.changedTouches) {
+    const m = FING2.get(t.identifier); FING2.delete(t.identifier);
+    if (!m || !m.shared || Math.hypot(t.clientX - m.x, t.clientY - m.y) > 24) continue;
+    const el = t.target.closest && t.target.closest('button,[data-a],[data-ow],summary'), at = document.elementFromPoint(t.clientX, t.clientY);
+    if (!el || el.disabled || !at || !el.contains(at)) continue;
+    if (e.cancelable) e.preventDefault();
+    at.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, detail: 1, clientX: t.clientX, clientY: t.clientY }));
+  }
+}, { capture: true, passive: false });
+addEventListener('touchcancel', e => { for (const t of e.changedTouches) FING2.delete(t.identifier); }, { capture: true, passive: true });
