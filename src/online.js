@@ -700,10 +700,11 @@ function onTownsfolkSource() {
   const sph = WS.clock.secondsPerHour(), off = (WS.clock.dayAt(0) - 1) * 24 + WS.clock.hourAt(0), setHour = h => { GT = (48 + h - off) * sph; };
   const mid = b => b[0] < b[1] ? (b[0] + b[1]) / 2 : ((b[0] + b[1] + 24) / 2) % 24;
   const r2 = v => Math.round(v * 100) / 100, out = [], spotsOf = new Map();
+  const spotsClear = (l, q) => !levelAt(Math.floor(q.x), Math.floor(q.y)) && l.every(s => Math.hypot(s[0] - q.x, s[1] - q.y) > .6);
   const upstairs = p => p.x >= STOREY_SEA.x0 && p.x <= STOREY_SEA.x1 && p.y >= STOREY_SEA.y0 && p.y <= STOREY_SEA.y1;
   try {
     for (const e of list) {
-      const L = e.life, blocks = [], mine = [];
+      const L = e.life, blocks = [], mine = [], open = [];
       for (let i = 0; i < L.sched.length; i++) {
         const b = L.sched[i], h = mid(b); setHour(h);
         for (const o of LIFE.npcs) if (o.life) o.life.goal = null;   // the earlier townsfolk stand where they chose for this hour
@@ -726,16 +727,27 @@ function onTownsfolkSource() {
           for (let k = 1; k <= 6 && spots.length < 4; k++) { const q = lifePotterSpot(e, a, potter, k); if (q && !levelAt(Math.floor(q.x), Math.floor(q.y)) && spots.every(s => Math.hypot(s[0] - q.x, s[1] - q.y) > .6)) spots.push([r2(q.x), r2(q.y)]); }
         }
         mine.push(spots); blocks.push([r2(b[0]), r2(b[1]), b[2], spots.map(s => [s[0], s[1]])]);
+        if ((ON_FOLK_WANDER[b[2]] || !insideBuild(spots[0][0], spots[0][1])) && !upstairs({ x: spots[0][0], y: spots[0][1] })) open.push(i);   // 2026-12-24: spent in the open (the talk of it, and the rain)
       }
       spotsOf.set(e.actorId, mine);
       const steps = onFolkSteps(e);
-      out.push({ id: e.actorId, name: e.name, role: e.role, prof: L.prof, town: L.town, home: [r2(L.home.x), r2(L.home.y)], sched: L.sched.map(b => [r2(b[0]), r2(b[1]), b[2], b[3]]), blocks, steps });
+      /* 2026-12-24, the rain (townlife.js lifeRained, lifeRoof): where this person goes when it rains while they stroll, eat or meet in the open:
+         a free spot indoors at an inn or a hall with a few more beside it, or home. Those before them stand at theirs already */
+      let rain = null;
+      if (open.some(i => SF_FOLKTALK.RAIN_OUT[L.sched[i][2]])) {
+        setHour(19); for (const o of LIFE.npcs) if (o.life) o.life.goal = null;
+        for (const o of out) if (o.rain) list.find(x => x.actorId === o.id).life.goal = { x: o.rain.spots[0][0], y: o.rain.spots[0][1] };
+        const p = lifeRoof(e), inn = p !== L.home, l = [[r2(p.x), r2(p.y)]];
+        for (let k = 1; k <= 8 && l.length < 4; k++) { const q = lifePotterSpot(e, p, inn ? LIFE_POTTER.social : LIFE_POTTER.home, k); if (q && spotsClear(l, q)) l.push([r2(q.x), r2(q.y)]); }
+        rain = { act: inn ? 'social' : 'home', spots: l };
+      }
+      out.push({ id: e.actorId, name: e.name, role: e.role, prof: L.prof, town: L.town, home: [r2(L.home.x), r2(L.home.y)], sched: L.sched.map(b => [r2(b[0]), r2(b[1]), b[2], b[3]]), blocks, steps, open, rain });
     }
   } finally {
     GT = gt0;
     for (const [o, g, sn, wn, id] of saved) { o.id = id; if (o.life) { o.life.goal = g; o.life.sn = sn; o.life.wn = wn; } }
   }
-  return out.map(o => Object.assign({ id: o.id, name: o.name, role: o.role, prof: o.prof, town: o.town, home: o.home, blocks: o.blocks }, o.steps ? { steps: o.steps } : {}));
+  return out.map(o => Object.assign({ id: o.id, name: o.name, role: o.role, prof: o.prof, town: o.town, home: o.home, blocks: o.blocks }, o.steps ? { steps: o.steps } : {}, o.open.length ? { out: o.open } : {}, o.rain ? { rain: o.rain } : {}));
 }
 /* MP-04-02f: the spots of a routine inside a block (src/mynoc-people.js mypDo), by act: Mynoc's forge apprentice fetches between
    the rack at the forge's door and the hearth (mypFetchSpots). Only standable ground, and only both ends or none. */
@@ -1751,7 +1763,7 @@ function owFolk(p) { const e = ONW.remotes.get(p.nid); if (e && e.keeper) return
   if (e.stall && p.act === 'travel' && P.talkTo === e && ONW.counter) { closePanel(); ONW.counter = null; P.talkTo = null; }   // MP-04-01d: he packs up his stall
   if (p.cart !== undefined) e.life.cart = p.cart; if (p.dest) e.dest = p.dest; if (p.swing) { e.lunge = .001; if ((e.nid + Math.floor(GT)) % 9 === 0 && dist(e, P) < 16) sndAt('swing.hammer', e, { gain: .3 }); }   /* MP-04-02f: the ore cart's load, a recruit's swing at the drill */
   if (p.saw && typeof p.say === 'string') e.saw = { say: p.say, t: GT };   // what a passer-by saw (server/src/world/witness.ts): a tap has them say it again
-  if (typeof p.say === 'string' && p.say) try { say(e, p.say, p.saw ? 6 : 0); } catch (er) { } }   // MP-04-02b: a line overhead (a fright, a word at supper, Zzz); MP-04-02c: sit, at an inn's chair (src/npc3d.js draws the pose)
+  if (typeof p.say === 'string' && p.say) try { say(e, p.say, p.saw ? 6 : SF_FOLKTALK.sayFor(p.say)); } catch (er) { } }   // MP-04-02b: a line overhead (a fright, a word at supper, Zzz); MP-04-02c: sit, at an inn's chair (src/npc3d.js draws the pose)
 /* MP-04-02h: a keeper's routine at the post (server/src/world/keepers.ts; offline src/mynoc-people.js mypDo): Brega's hammer at the
    anvil, the veteran's drill swing, a line overhead (a drill call, the fiddler's set). Where she walks comes in the state moves. */
 function owKeeperDo(e, p) {

@@ -4044,7 +4044,7 @@ function npOverlay(g, S) {
       g.font = `13px ${PXF}`; if (e.say._w !== e.say.t) { e.say._w = e.say.t; e.say._l = CHATR.wrap(e.say.t, s => g.measureText(s).width, 190); }
       lb.sw = Math.max(...e.say._l.map(s => g.measureText(s).width)) + 12; lb.sh = e.say._l.length * 16 + 4; lb.w = Math.max(lb.w, lb.sw); lb.h += lb.sh + 1; g.font = font;
     }
-    lb.pri = sel ? 0 : self ? 1 : (tele || (e.kind === 'mon' && e.target === P)) ? 2 : isC ? 4 : 3; lb.d = Math.round(Math.hypot(e.x - P.x, e.y - P.y) * 100); lb.key = String(e.actorId || e.aid || e.id || e.name || ''); lb.oy = 0; lb.crowded = false;
+    lb.pri = sel ? 0 : self ? 1 : (tele || (e.kind === 'mon' && e.target === P)) ? 2 : isC ? 4 : say ? 2.5 : 3; lb.d = Math.round(Math.hypot(e.x - P.x, e.y - P.y) * 100); lb.key = String(e.actorId || e.aid || e.id || e.name || ''); lb.oy = 0; lb.crowded = false;
   }
   L.length = n; NPL.layout(L, { gap: 1, maxShift: 10 }); NPM.shown = n;
   if (L.some(l => l.say) && phoneUI()) speechClear(L);
@@ -4056,6 +4056,10 @@ function npOverlay(g, S) {
     else if (lb.text) { g.font = font; g.textBaseline = 'bottom'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,10,.92)'; if (lb.glow) { g.save(); g.shadowColor = '#b070ff'; g.shadowBlur = 10; g.strokeText(lb.text, lb.x, b + 1); g.restore(); } else g.strokeText(lb.text, lb.x, b + 1); g.fillStyle = lb.color; g.fillText(lb.text, lb.x, b + 1); b -= fs + 2; }
     if (lb.tele) { g.font = `bold 18px ${PXF}`; g.textBaseline = 'bottom'; g.lineWidth = 3; g.strokeStyle = '#000'; g.strokeText('!', lb.x, b + 2); g.fillStyle = '#ff5040'; g.fillText('!', lb.x, b + 2); b -= 18; }
     g.textBaseline = 'alphabetic';
+    lb.sb = b;
+  }
+  for (let i = L.length - 1; i >= 0; i--) {   // 2026-12-24: what is said is drawn after every name and bar, the nearest speaker last, so nothing in a crowded inn covers a speech bubble
+    const lb = L[i], e = lb.e, b = lb.sb;
     if (lb.say) { g.globalAlpha = 1; g.font = `13px ${PXF}`; const sp = !!e.say.spoken;
       const ls = e.say._l, lh = 16, tw = lb.sw, th = lb.sh, ty = b - 6 - th + 18; g.fillStyle = sp ? 'rgba(20,16,6,.9)' : 'rgba(14,20,36,.88)'; g.fillRect(lb.x - tw / 2, ty - 13, tw, th); g.strokeStyle = sp ? '#ffd060' : '#c8a860'; g.lineWidth = 1; g.strokeRect(lb.x - tw / 2 + .5, ty - 12.5, tw - 1, th - 1); g.fillStyle = sp ? '#fff2b8' : '#f2ecdc'; ls.forEach((l, i) => g.fillText(l, lb.x, ty + i * lh)); }
   }

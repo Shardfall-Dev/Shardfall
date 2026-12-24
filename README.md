@@ -22,6 +22,14 @@ Enemies fight a little smarter, offline and online alike. Loot, spawns and creat
 - Online the cry is the event `combat { k: 'cry' }` (`docs/server/COMBAT.md`).
 - Tests: `tests/server/unit/pack-surround.test.ts`, `tests/server/unit/fetch-help.test.ts`, `tests/world-smoke/packsurround.py`, `tests/world-smoke/fetchhelp.py`.
 
+## vNEXT — Townspeople talk about the weather and come in out of the rain
+
+- **Small talk that fits** (`shared/folktalk.js`, both games): lines follow the hour, the sky, what the person is doing and recent trouble in town (a creature at the gates, a crime somebody saw). One speaks, a neighbour answers about 3 s later, and nobody repeats a line among a town's last eight. They greet a passer-by within 5 m, never somebody hidden.
+- **Rain:** strollers and people out on the square go to the inn, or home, about 15 s apart, and come out again after two dry minutes. Work goes on in the rain. Shops, banks, trainers and quest givers keep the hours they had.
+- **Longer evenings:** townspeople stay at the inn until about 20:30 to 21:15 (they went home at 19:00).
+- Speech bubbles are drawn after every name and bar, so no label covers them.
+- Design `docs/design/TOWN_DAYS.md`, server `docs/server/TOWNSFOLK.md`. Tests: `tests/world-smoke/town_days.py`, `tests/server/unit/folktalk.test.ts`.
+
 ## vNEXT — Crowds of big creatures no longer slow a phone
 
 - A creature drawn larger or smaller than its art is kept as a picture at its drawn size. Each picture held the whole frame, mostly empty, and a phone's cache was too small for a mixed crowd, so they were made again every frame. Only the part the creature fills is kept now (`bsBox`, `bsScaled` in `src/game.js`). Same look. A coloured creature drawn before its colour mask had loaded is no longer kept in the wrong colour.
