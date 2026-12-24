@@ -1188,13 +1188,18 @@ test('SBX-2: a public house\'s rune library: visitors recall and gate from it, s
 
 test('house looks: only the owner chooses, the realm hears it, it is written with the house, read back clean and kept by a new owner', async () => {
   const env = await kept(58); const { w, h, q, store, out } = env as any;
-  const pal = hjoin(w, 'Pal', q.x + .8, q.y + .6), far = hjoin(w, 'Far', q.x + 6, q.y + 4), r0 = h.rev, gold0 = SF.count(w.actors.get('Lord').ch.pack, 'gold');
+  const pal = hjoin(w, 'Pal', q.x + .8, q.y + .6), far = hjoin(w, 'Far', q.x + 6, q.y + 4), r0 = h.rev, lord = w.actors.get('Lord'), give = (...ids: string[]) => ids.map(id => { const it = Object.assign(SF.newItem(id, 1, null), { sid: uid() }); SF.addItem(lord.ch.pack, it); return it.sid; }), n = (id: string) => lord.ch.pack.items.filter((i: any) => i.id === id).length;
+  const [roof] = give('look_roof_fine', 'look_roof', 'look_roof_fine'), gold0 = SF.count(lord.ch.pack, 'gold');
+  assert.match(w.house('Lord', { op: 'look', id: h.id, look: { roof: 'moss', garden: 'cottage' } })!, /You need Plain garden deed in your backpack/);
+  assert.deepEqual([h.flags.look, h.rev, n('look_roof_fine'), n('look_roof')], [undefined, r0, 2, 1], 'refused: nothing used, nothing changed');
+  const [garden] = give('look_garden'); env.L.takeCharacter('Lord');
   assert.match(w.house('Pal', { op: 'look', id: h.id, look: { roof: 'moss' } })!, /Only the owner/); assert.equal(h.flags.look, undefined);
   assert.equal(w.house('Lord', { op: 'look', id: h.id, look: { roof: 'moss', garden: 'cottage', wash: 'rose', hat: 'x', floor: 'own' } }), null);
   assert.deepEqual(h.flags.look, { roof: 'moss', garden: 'cottage' }, 'a timber cottage takes no limewash; the unknown and the default are not kept');
-  assert.equal(h.rev, r0 + 1); assert.equal(SF.count(w.actors.get('Lord').ch.pack, 'gold'), gold0, 'free');
+  assert.equal(h.rev, r0 + 1); assert.deepEqual([n('look_roof_fine'), n('look_garden'), n('look_roof'), SF.count(lord.ch.pack, 'gold')], [1, 0, 1, gold0], 'one deed for each new choice, no gold');
+  { const j = env.L.takeCharacter('Lord').find((e: any) => e.op === 'house.look')!; assert.deepEqual([j.gold, j.items.map((i: any) => [i.sid, i.from, i.to])], [0, [[roof, 'Lord', undefined], [garden, 'Lord', undefined]]], 'the journal names the deeds used up'); }
   if (out) assert.deepEqual(lastHouse(out, far, 'add').h.look, { roof: 'moss', garden: 'cottage' }, 'everyone sees it');
-  assert.equal(w.house('Lord', { op: 'look', id: h.id, look: { garden: 'cottage', roof: 'moss' } }), null); assert.equal(h.rev, r0 + 1, 'the same look again writes nothing');
+  assert.equal(w.house('Lord', { op: 'look', id: h.id, look: { garden: 'cottage', roof: 'moss' } }), null); assert.equal(h.rev, r0 + 1, 'the same look again writes nothing'); assert.equal(n('look_roof_fine'), 1, 'and uses nothing');
   /* the database row and back */
   const pw = w.houseWrites('Lord'); await store.updateIn(null as any, pw[0]); w.housesWritten(pw.map((x: any) => ({ id: x.id, realmId: x.realmId, rev: x.rev })));
   const row = { ...store.rows.find((r: any) => r.id === h.id), owner_id: uid(), account_id: uid() }, flags = row.flags;   // the helpers name people by name; a row holds ids
@@ -1206,7 +1211,7 @@ test('house looks: only the owner chooses, the realm hears it, it is written wit
   assert.equal(w.house('Lord', { op: 'transfer', id: h.id, nid: pal.nid }), null); assert.equal(w.house('Pal', { op: 'accept', id: h.id }), null);
   assert.deepEqual(h.flags.look, { roof: 'moss', garden: 'cottage' }, 'the house keeps its look');
   assert.match(w.house('Lord', { op: 'look', id: h.id, look: {} })!, /Only the owner/);
-  assert.equal(w.house('Pal', { op: 'look', id: h.id, look: {} }), null); assert.equal(h.flags.look, undefined, 'all as built again');
+  assert.equal(w.house('Pal', { op: 'look', id: h.id, look: {} }), null); assert.equal(h.flags.look, undefined, 'all as built again, free');
 });
 
 test('house looks protocol: a short object of short words, nothing else', () => {
@@ -1214,4 +1219,21 @@ test('house looks protocol: a short object of short words, nothing else', () => 
   for (const look of [{}, { roof: 'moss' }, { roof: 'moss', wash: 'rose', garden: 'none', windows: 'late', floor: 'flag', hearth: 'yes' }]) assert.ok(ok({ op: 'look', id, look }), JSON.stringify(look));
   for (const look of [undefined, null, 'moss', ['moss'], { roof: 1 }, { roof: 'MOSS' }, { roof: 'm'.repeat(13) }, { 'roof top': 'moss' }, Object.fromEntries('abcdefghi'.split('').map(k => [k, 'x']))]) assert.equal(ok({ op: 'look', id, look }), false, JSON.stringify(look));
   assert.equal(ok({ op: 'look', id, look: {}, gold: 1 }), false);
+});
+
+test('house look deeds: every deed has a recipe, plain ones for a practised crafter and fine ones for a master; no keeper sells or buys one', () => {
+  const eco = loadEconomy(ROOT) as any, ids = [...new Set(Object.values(H.LOOK_DEEDS).flatMap(o => Object.values(o)))].sort();
+  assert.deepEqual([...SF.LOOKDEED.IDS].sort(), ids, 'the deeds the house rules ask for are the deeds that can be made');
+  for (const id of ids) { const r = SF.RECIPE[id], d = SF.ITEMS[id]; assert.ok(r && r.out === id && r.qty === 1 && d.trade && !d.stack, id);
+    if (/_fine$|_hearth$/.test(id)) assert.ok(r.min >= 75 && r.min <= 85, id); else assert.ok(r.min >= 50 && r.min <= 60, id);
+    for (const i of Object.keys(r.inputs)) assert.ok(SF.ITEMS[i], id + ' ' + i);
+    assert.ok(SF.npcPlayerOnly(id)); assert.match(SF.npcSellRefusal(SF.newItem(id, 1, null)), /Another house owner/); assert.equal(JSON.stringify(eco).includes('"' + id + '"'), false, 'on no shelf'); }
+});
+
+test('house looks: an error half-way puts the deed back and leaves the house as it was', async () => {
+  const { w, h } = await kept(61) as any, lord = w.actors.get('Lord'), deed = Object.assign(SF.newItem('look_roof', 1, null), { sid: uid() }); SF.addItem(lord.ch.pack, deed);
+  const rev = h.rev, real = w.inventoryChanged; w.fault = () => {}; w.inventoryChanged = () => { throw new Error('injected'); };
+  const why = w.command('Lord', () => w.house('Lord', { op: 'look', id: h.id, look: { roof: 'char' } })); w.inventoryChanged = real;
+  assert.ok(why); assert.deepEqual([h.flags.look, h.rev, lord.ch.pack.items.filter((i: any) => i.sid === deed.sid).length], [undefined, rev, 1]);
+  assert.equal(w.house('Lord', { op: 'look', id: h.id, look: { roof: 'char' } }), null); assert.deepEqual([h.flags.look, lord.ch.pack.items.some((i: any) => i.id === 'look_roof')], [{ roof: 'char' }, false]);
 });

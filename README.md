@@ -8,7 +8,7 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 
 ## vNEXT — Choose how your house looks
 
-- The sign of your own house has a "House looks…" page, online and offline: six roofs, five limewashes for the whitewashed cottage, six gardens, window hours, four floors and a fireplace. Free, and changeable at any time. Only the owner chooses; everyone sees it.
+- The sign of your own house has a "House looks…" page, online and offline: six roofs, five limewashes for the whitewashed cottage, six gardens, window hours, four floors and a fireplace. Each new choice uses up a deed that a crafter makes (ten deeds across Carpentry, Tailoring, Tinkering and Blacksmithing; plain looks from skill 50, the finest from 75 to 82). No shop sells or buys them. Going back as built is free. Only the owner chooses; everyone sees it.
 - Houses that already stand get a lived-in doorstep, a chimney and smoke morning and evening. Size, rooms, storage and upkeep do not change.
 - Every kit building: the dotted pale line across shingle roofs is gone, and granite walls no longer glitter at night.
 - No new art files and no Ludo credits (`src/houselooks.js`). Design: `docs/design/HOUSE_LOOKS.md`. Test: `tests/housing-smoke/looks.py`.

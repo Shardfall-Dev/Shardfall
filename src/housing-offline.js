@@ -143,7 +143,7 @@ function hoFrame(g, S) {
 const hoCur = () => { const h = hoById(HO.signFor); return h && (hoInside(h, P.x, P.y) || hoSignNear() === h) ? h : null; };
 const gb = n => Math.floor(n || 0).toLocaleString('en-GB');
 function hoSignPanel() {
-  const h = hoCur(); if (!h) return null; if (HLU.on === h.id) return ['House looks', hlPanel(h.plan, h.look, 'hllookback')];
+  const h = hoCur(); if (!h) return null; if (HLU.on === h.id) return ['House looks', hlPanel(h.plan, h.look, 'hllookback', hlDraft(h))];
   const p = HOX.plan(h.plan), c = HOX.condition(h.up, GT), u = h.up, wk = p.upkeep;
   const due = Math.max(0, Math.ceil((u.due - GT) / 3600)), cover = Math.floor((u.purse || 0) / wk), pack = SF.count(P.pack, 'gold'), room = HOX.prepayRoom(u);
   let s = `<div class="row"><span class="nm"><b>${esc(h.name)}</b><br><span class="note">${esc(p.n)} of ${esc(P.name)} · ${esc(c.n)}</span></span></div>`;
@@ -162,11 +162,14 @@ function hoSignPanel() {
   return ['House sign', s];
 }
 /* a new look: the house is raised again where it stands, its door as it was and what it holds untouched (src/houselooks.js) */
-function hoLook(h, look) {
-  if (HOX.lookKey(look) === HOX.lookKey(h.look)) return; const was = h.look;
+function hoLook(h, look) {   // one deed from the backpack for every new choice, all or nothing (as the server does)
+  if (HOX.lookKey(look) === HOX.lookKey(h.look)) return true;
+  const was = h.look, need = HOX.lookDeeds(h.plan, was, look), used = need.map(id => P.pack.items.find(i => i.id === id)), miss = need.filter((_, n) => !used[n]);
+  if (miss.length) { log(`You need ${miss.map(id => SF.ITEMS[id].n).join(', ')} in your backpack. Crafters make them.`, '#ffb070'); return false; }
   h.door = h.rec && h.rec.door && h.rec.door.open ? 1 : 0; hoRaze(h); if (look) h.look = look; else delete h.look;
-  if (!hoRaise(h)) { if (was) h.look = was; else delete h.look; hoRaise(h); }
-  save();
+  if (!hoRaise(h)) { if (was) h.look = was; else delete h.look; hoRaise(h); return false; }
+  if (used.length) { P.pack.items = P.pack.items.filter(i => !used.includes(i)); P.pack.ver++; }
+  log(used.length ? `The deed${used.length > 1 ? 's are' : ' is'} used up. The house has its new look.` : 'The house has its new look.', '#7ee08a'); save(); return true;
 }
 /* what may go into a house: the realm's rule (goods only, tradeable, empty), and not something you wear */
 function hoStoreRefusal(it) {

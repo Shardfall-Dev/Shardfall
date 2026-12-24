@@ -88,12 +88,22 @@ test('a house, its keys, a friend, a rekey and a rename reach the database with 
   const del = await O.c.post(`/api/characters/${O.ch.id}/delete`, { confirmName: O.name }); assert.equal(del.status, 409, del.text);
   assert.equal(await house(wO, { op: 'list', id: houseId, list: 'coowners', nid: f.nid }), null);
   const del2 = await F.c.post(`/api/characters/${F.ch.id}/delete`, { confirmName: F.name }); assert.equal(del2.status, 409, del2.text);
+  // house looks: the crafter's deed leaves the backpack and the look goes on the house in one write …
+  const deeds = async () => (await srv.db.query(`select item_def from game.items where character_id = $1 and item_def like 'look\\_%' order by item_def`, [O.ch.id])).rows.map((r: any) => r.item_def);
+  for (const id of ['look_roof_fine', 'look_garden']) a.ch.pack.items.push(SF.newItem(id, 1, null)); W.inventoryChanged(a, true); await sleep(400);
+  assert.deepEqual(await deeds(), ['look_garden', 'look_roof_fine']);
+  assert.equal(await house(wO, { op: 'look', id: houseId, look: { roof: 'moss' } }), null);
+  assert.deepEqual((await srv.db.query('select flags from game.houses where id = $1', [houseId])).rows[0].flags.look, { roof: 'moss' }); assert.deepEqual(await deeds(), ['look_garden']);
+  // … and when the server dies with the next one on its way, both are done or neither (read after the restart below)
+  house(wO, { op: 'look', id: houseId, look: { roof: 'moss', garden: 'cottage' } }).catch(() => {}); await sleep(8);
   crash(srv);
 });
 
 test('after a restart the house stands with its lists, name and lock; the door is shut; a co-owner who leaves can be deleted', async () => {
   const srv = await boot(dbUrl); const W = srv.app.world;
   const h = W.housesOf('anniabreen').get(houseId)!; assert.ok(h, 'loaded');
+  { const left = (await srv.db.query(`select count(*)::int n from game.items where character_id = $1 and item_def = 'look_garden'`, [ownerId])).rows[0].n, look = h.flags.look as any;
+    assert.equal(look.roof, 'moss', 'the look came back'); assert.equal(left, look.garden === 'cottage' ? 0 : 1, 'the deed is gone if and only if the garden is there'); }
   assert.equal(h.name, 'Hearth Rest'); assert.deepEqual(h.lists.coowners, [friendId]); assert.equal(h.flags.keyId, keyAfter); assert.equal(h.doorOpen, false);
   const door = H.doorOf(h.plan, h.x, h.y, h.side)!; assert.equal(COL.canStand(W.worldOf('anniabreen'), door.x + .5, door.y), false, 'shut at start');
   // out of the world, the owner and the co-owner are refused by the house rule

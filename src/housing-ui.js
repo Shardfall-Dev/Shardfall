@@ -236,7 +236,7 @@ function hsSignPanel() {
   if (!ONW) return null; const s = HSU.sign && HSU.sign.id === HSU.signFor ? HSU.sign : null;
   if (!s) return ['House sign', '<p class="note">Reading the sign…</p>'];
   const near = [...ONW.remotes.values()].filter(e => e.kind === 'remote' && Number.isInteger(e.nid) && !e.ghost).sort((a, b) => dist(a, P) - dist(b, P)).filter(e => dist(e, P) < 24).slice(0, 10);
-  const at = HSU.houses.get(s.id); if (HLU.on === s.id && s.role === 'owner' && at) return ['House looks', (HSU.signErr ? `<p class="note" style="color:#ffb070" role="alert">${esc(HSU.signErr)}</p>` : '') + hlPanel(at.v.plan, at.v.look, 'hllookback')];
+  const at = HSU.houses.get(s.id); if (HLU.on === s.id && s.role === 'owner' && at) return ['House looks', (HSU.signErr ? `<p class="note" style="color:#ffb070" role="alert">${esc(HSU.signErr)}</p>` : '') + hlPanel(at.v.plan, at.v.look, 'hllookback', hlDraft(at.v))];
   return ['House sign', hsSignHtml(s, near)];
 }
 /* the sign window's body (s: the server's sign view; near: the people in view, nearest first) */
@@ -401,7 +401,7 @@ function hsOfferShow(p) {
 }
 function hsOfferHide() { HSU.offer = null; clearTimeout(HSU.offerT); const el = $('#hsoffer'); if (el) el.hidden = true; }
 /* a refusal from the server (combat { k: 'refused', what: 'house' }): placing may be tried again; the sign shows why */
-function hsRefused(reason) { HSU.placing = false; HLU.want = null; hsBarRender(); if (typeof PANEL !== 'undefined' && PANEL === 'hsign') { HSU.signErr = String(reason || ''); HSU.rekeyArm = false; HSU.demolishArm = false; HSU.giveArm = null; renderPanel(true); }
+function hsRefused(reason) { HSU.placing = false; hsBarRender(); if (typeof PANEL !== 'undefined' && PANEL === 'hsign') { HSU.signErr = String(reason || ''); HSU.rekeyArm = false; HSU.demolishArm = false; HSU.giveArm = null; renderPanel(true); }
   if (typeof PANEL !== 'undefined' && PANEL === 'hstore') { HSU.storeErr = String(reason || ''); renderPanel(true); } }   // MP-08h-04
 
 /* ---- the carved-wood bar under the ghost ---- */

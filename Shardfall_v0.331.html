@@ -5913,6 +5913,38 @@ SF.TEXTILE = X;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script>
 <script>
+/* Deeds for a house's look (owner, 2026-12-24: "To change color you need deed made by crafter", "Crafters need work";
+   docs/design/HOUSE_LOOKS.md). Pure rules, loaded before src/pricing.js, by the game and the server alike (shared/game-rules-adapter.js).
+   A new look on a house takes one deed for every choice that is new (shared/housing.js H.LOOK_DEEDS says which deed covers which
+   choice, H.lookDeeds what a change takes). Plain looks are work for a practised crafter, fine ones for a master. No keeper sells a
+   deed and none buys one: crafters make them and players set the price. A deed is an ordinary tradeable thing until it is used up. */
+(function (G) {
+'use strict';
+const SF = G.SF; if (!SF || !SF.ITEMS || SF.LOOKDEED) return;
+const D = SF.LOOKDEED = { CAT: 'House looks', IDS: [] };
+/* id, name, what it covers, skill, min, diff, station, tool, inputs */
+const LIST = [
+  ['look_roof', 'Plain roofing deed', 'a russet, golden straw or charcoal roof', 'carpentry', 55, 75, 'bench', 'knife', { pine: 16, ironshard: 12 }],
+  ['look_roof_fine', 'Fine roofing deed', 'a moss green or heather blue roof', 'carpentry', 80, 97, 'bench', 'knife', { pine: 20, ironbar: 2, ironshard: 16, shelldust: 6 }],
+  ['look_wash', 'Plain limewash deed', 'cream or sage walls on a whitewashed cottage', 'tailoring', 50, 70, 'bench', 'sewkit', { shelldust: 10, cloth: 4, reedash: 4 }],
+  ['look_wash_fine', 'Fine limewash deed', 'rose or pale blue walls on a whitewashed cottage', 'tailoring', 78, 95, 'bench', 'sewkit', { shelldust: 16, cloth: 6, reedash: 6, marshroot: 4 }],
+  ['look_garden', 'Plain garden deed', 'a cottage garden or a kitchen garden', 'carpentry', 50, 70, 'bench', 'knife', { pine: 10, flax: 8, marshroot: 3 }],
+  ['look_garden_fine', 'Fine garden deed', 'blossom trees or clipped hedges', 'carpentry', 78, 95, 'bench', 'knife', { pine: 16, flax: 12, marshroot: 6, ironshard: 6 }],
+  ['look_lamps', 'House lamps deed', 'windows lit all night', 'tinkering', 50, 70, 'bench', 'tongs', { ironbar: 2, vial: 3, lanternoil: 4 }],
+  ['look_floor', 'Plain floor deed', 'timber boards or packed earth', 'carpentry', 55, 75, 'bench', 'knife', { pine: 14, ironshard: 8 }],
+  ['look_floor_fine', 'Flagstone floor deed', 'a floor of flagstones', 'blacksmithy', 75, 93, 'anvil', 'tongs', { ore: 14, ironbar: 1, shelldust: 6 }],
+  ['look_hearth', 'Fireplace deed', 'a fireplace on the back wall', 'blacksmithy', 82, 98, 'anvil', 'tongs', { ironbar: 8, ore: 6, shelldust: 6 }]
+];
+for (const [id, n, what, skill, min, diff, station, tool, inputs] of LIST) {
+  D.IDS.push(id);
+  SF.ITEMS[id] = { id, n, kg: .1, cat: 'deed', icon: 'vendor_contract', trade: true, nosell: true, qp: 'commodity', lookDeed: true, flavor: 'For ' + what + '. Carry it to the sign of your own house and choose House looks. It is used up there.' };
+  SF.PRICES[id] = 1;   // raised to what it costs to make by SF.applyRefPrices: a yardstick only, no keeper trades in it
+  SF.RECIPES.push({ id, name: n, out: id, qty: 1, skill, min, diff, station, tool, cat: D.CAT, inputs });
+}
+if (typeof SF.reindexRecipes === 'function') SF.reindexRecipes();
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
+<script>
 /* Player economy, CRAFT-16a (Crafting Master Plan V2.0; docs/design/PLAYER_ECONOMY_ARCHITECTURE.md). Owner calls, 2026-12-16
    ("Yes, all three"): (1) gear and tools that NPCs sell are Poor iron; (2) plate armour and great weapons leave NPC shops;
    (3) reference prices come from recipe inputs, with a cap on what a shop pays back. Pure rules, loaded last of the rules modules
@@ -5981,6 +6013,7 @@ SF.npcSellRefusal = it => { const d = it && SF.ITEMS[it.id]; if (!d || it.id ===
   if (it.blessed) return 'Merchants will not buy that. It is blessed.';
   if (it.rhue) return 'Merchants will not buy that. Its colour is worth what another player will give.';
   if (d.playersOnly) return 'Merchants will not buy that. Smiths among the players work it.';   // dragon scales (docs/design/DRAGONS.md)
+  if (d.lookDeed) return 'Merchants will not buy that. Another house owner will.';
   if (d.nosell) return 'Merchants will not buy that. Any banker cashes a bank note.';
   if (d.deed) return 'Only the architect buys back a house deed (Oswin Marl, Mynoc).';
   if (!SF.npcBuys(it.id)) return 'Merchants will not buy that.';
@@ -5993,7 +6026,8 @@ SF.capFor = it => it && (it.magic || it.charm) ? null : SF.BUYBACK_CAP[it.id];
 /* plate armour, chain tunic and leggings, helms beyond the bascinet, and great weapons (two-handed metal, strength 55 or more) come from
    players only; NPCs keep leather, studded, ringmail, the chain coif, the bascinet, shields and the simple weapons */
 const KEEP = { chain_coif: 1, bascinet: 1 };
-SF.npcPlayerOnly = id => { const d = SF.ITEMS[id]; if (!d || KEEP[id]) return false;
+SF.npcPlayerOnly = id => { const d = SF.ITEMS[id]; if (!d || KEEP[id]) return false; if (d.lookDeed) return true;   // owner 2026-12-24: only crafters make them
+ 
   if (d.fam === 'plate' || d.fam === 'chain' || d.fam === 'helm' || d.fam === 'dragon' || d.fam === 'bone') return true;
   const w = d.wpn && SF.WEAPONS[d.wpn]; return !!(w && w.two && w.mat === 'metal' && (w.str || 0) >= 55 && !SF.WORK_TOOLS[id]); };
 SF.npcStock = ids => (ids || []).filter(id => !SF.npcPlayerOnly(id));
@@ -9188,7 +9222,7 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
     return out;
   };
   /* ---- looks (docs/design/HOUSE_LOOKS.md): what an owner may choose for a house of the same plan. Pictures only: the footprint,
-     walls, door, price, upkeep and every placement rule stay the plan's. A look is a small object { roof, garden, windows, floor,
+     walls, door, deed price, upkeep and every placement rule stay the plan's. A look is a small object { roof, garden, windows, floor,
      hearth, wash } of the keys below; the first key of each list is how the house is built with no choice made, and is never stored,
      so a house from before looks (no `look` in its flags) reads as all defaults. only: the kit materials a choice exists for. ---- */
   H.LOOK = {
@@ -9211,6 +9245,17 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   };
   /* one choice of a look (the default when none was made) */
   H.lookOf = (look, k) => { const o = H.LOOK[k] && H.LOOK[k].opts; if (!o) return null; const v = look && look[k]; return typeof v === 'string' && Object.prototype.hasOwnProperty.call(o, v) ? v : Object.keys(o)[0]; };
+  /* owner, 2026-12-24: a new look takes deeds that crafters make (src/lookdeeds.js), one for every choice that is new. A choice not named
+     here takes none: as built, bare ground, dark windows. plain ones first, the fine ones are a master's work */
+  H.LOOK_DEEDS = {
+    roof: { russet: 'look_roof', straw: 'look_roof', char: 'look_roof', moss: 'look_roof_fine', heather: 'look_roof_fine' },
+    wash: { cream: 'look_wash', sage: 'look_wash', rose: 'look_wash_fine', sky: 'look_wash_fine' },
+    garden: { cottage: 'look_garden', kitchen: 'look_garden', orchard: 'look_garden_fine', hedge: 'look_garden_fine' },
+    windows: { late: 'look_lamps' }, floor: { timber: 'look_floor', earth: 'look_floor', flag: 'look_floor_fine' }, hearth: { yes: 'look_hearth' }
+  };
+  H.lookDeed = (k, c) => H.LOOK_DEEDS[k] && Object.prototype.hasOwnProperty.call(H.LOOK_DEEDS[k], c) ? H.LOOK_DEEDS[k][c] : null;
+  /* the deeds (item ids, at most one of each) that turn the look `was` into `look` on this plan */
+  H.lookDeeds = (planId, was, look) => H.lookKeys(planId).filter(k => H.lookOf(look, k) !== H.lookOf(was, k)).map(k => H.lookDeed(k, H.lookOf(look, k))).filter(Boolean);
   H.lookKey = look => look ? H.LOOK_KEYS.map(k => look[k] || '').join('|') : '';   // for comparing two looks
   /* what the server tells everyone of a house (the welcome, combat { k: 'house' }): no owner id, no account, no lists */
   H.view = (h, now) => ({ id: h.id, plan: h.plan, x: h.x, y: h.y, side: h.side, name: h.name, owner: h.ownerName, cond: h.up ? H.condition(h.up, now).n : H.FEE_STAGES[0].n, door: h.doorOpen ? 1 : 0, ...(h.flags && h.flags.open ? { pub: 1 } : {}), ...(h.flags && h.flags.look ? { look: h.flags.look } : {}) });   // look: the owner's choices (H.LOOK), only when one was made   // SBX-2: pub, a public house (doors open to all)   // door (MP-08h-03): 1 while the door stands open
@@ -39285,7 +39330,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.331","protocol":8,"rules":"06fc58f81773c6d23d1711c8098e2d35865be2612db257eaed7f3f2ca32dbb10"};
+const SF_RELEASE = {"build":"0.331","protocol":8,"rules":"fe95020c289a0979c14da29a4700d0e89ce70a436c3dc090b59cd8d3e9077904"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -40706,7 +40751,7 @@ const OW_PAGE_ACTS = new Set(['padl', 'abbars', 'tusq', 'pf', 'speak', 'ctkind',
   'report', 'lock', 'open', 'self', 'pick',   // reporting a murderer (src/law.js), the skill locks (owHotbarSync sends them), a panel opened from another panel, tapping your own bars, choosing between things that overlap
   'mcharm',   // UOR-7: a charged wand or charm (castSlot sends cast { op: 'prep', wand })
   'ride', 'dismount']);   // UOR-5c: src/mounts.js sends pet { op: 'ride' | 'dismount' } itself
-const OW_HOUSE_ACTS = new Set(['hsuse', 'hsdoor', 'hsname', 'hsdoors', 'hsrekey', 'hslist', 'hsunlist', 'hseject', 'hsstore', 'hsdown', 'hssecure', 'hsrelease', 'hsacc', 'hsput', 'hstake', 'hspay', 'hsprepay', 'hsdemolish', 'hsgive', 'hllook', 'hllookopen', 'hllookback']);   // hl*: how the house looks (src/houselooks.js)   // MP-08h-06: demolish, give away   // MP-08h-05: the upkeep   // MP-08h-04: the storage window   // src/housing-ui.js: online-only, sent by hsGo / hsSend
+const OW_HOUSE_ACTS = new Set(['hsuse', 'hsdoor', 'hsname', 'hsdoors', 'hsrekey', 'hslist', 'hsunlist', 'hseject', 'hsstore', 'hsdown', 'hssecure', 'hsrelease', 'hsacc', 'hsput', 'hstake', 'hspay', 'hsprepay', 'hsdemolish', 'hsgive', 'hllook', 'hllookopen', 'hllookback', 'hluse', 'hlundo']);   // hl*: how the house looks (src/houselooks.js)   // MP-08h-06: demolish, give away   // MP-08h-05: the upkeep   // MP-08h-04: the storage window   // src/housing-ui.js: online-only, sent by hsGo / hsSend
 /* Options online (MP-05-09): only the settings that stay on this device (Reduced gore among them); saving, the character and keys stay offline */
 const OW_OPTIONS = new Set(['optgore', 'optfx', 'optdetail', 'names', 'zoom', 'mute', 'music', 'mirror', 'sprintt', 'optscale', 'opthint', 'optbag', 'optmove', 'optremember', 'optsnow', 'close']);
 /* online item UI (Server Items v1): panels and views that only draw are allowed; item changes are sent to the server */
@@ -43913,29 +43958,38 @@ function hlFinish(v, p, rs, ch) { hlDress(v, p, rs, rs[0]); const B = KBUILD.fin
 /* ---- the chooser: the owner's page behind the house sign, online and offline. Offline a tap changes the
    house where it stands; online it asks the server, whose news to everyone changes it ---- */
 const HLU = { on: null, want: null };   // on: the house whose looks page is open; want: the look asked for and not answered yet (two quick taps add up)
-function hlPanel(planId, look, back) {
-  const S = SF_HOUSING; let h = '<p class="note">How the house looks to everyone. Nothing else changes: not its size, its rooms, its upkeep or what it holds. Every look is free, and you may change it as often as you like.</p>';
-  for (const k of S.lookKeys(planId)) { const o = S.LOOK[k], cur = S.lookOf(look, k);
-    h += `<div class="sec">${esc(o.n)}</div><div class="acts" role="group" aria-label="${esc(o.n)}">`;
-    for (const c of Object.keys(o.opts)) h += btn('hllook', o.opts[c], { k, c }, c === cur ? 'ac' : '');
-    h += '</div>'; if (k === 'hearth') h += '<p class="note">For the look only: to cook at home, set down a stone hearth of your own.</p>'; }
-  return h + `<div class="acts">${btn('hllook', 'All as built', { k: 'all', c: '' })}${btn(back, 'Back to the sign')}</div>`;
+function hlPanel(planId, look, back, draft) {   // draft: what has been picked and not used a deed on yet (the look itself when nothing was)
+  const S = SF_HOUSING, d = draft === undefined ? look : draft, need = S.lookDeeds(planId, look, d), changed = S.lookKey(d) !== S.lookKey(look), has = id => P.pack.items.filter(i => i.id === id).length;
+  const by = id => { const r = SF.RECIPE[id]; return r ? `${SF.SKILL[r.skill].n} ${r.min}` : ''; }, miss = need.filter(id => !has(id));
+  let h = '<p class="note">How the house looks to everyone. Nothing else changes: not its size, its rooms, its upkeep or what it holds. Each new choice uses up one deed made by a crafter; no shop sells them. Going back to as built is free.</p>';
+  for (const k of S.lookKeys(planId)) { const o = S.LOOK[k], cur = S.lookOf(d, k), kinds = [null, ...new Set(Object.values(S.LOOK_DEEDS[k] || {}))];
+    h += `<div class="sec">${esc(o.n)}</div>`;
+    for (const id of kinds) {   // the free choices, then each deed's
+      const cs = Object.keys(o.opts).filter(c => S.lookDeed(k, c) === id); if (!cs.length) continue;
+      if (id) h += `<p class="note" style="margin:6px 0 2px">${esc(SF.ITEMS[id].n)} (${by(id)}). You carry ${has(id)}.</p>`;
+      h += `<div class="acts" role="group" aria-label="${esc(o.n + (id ? ', ' + SF.ITEMS[id].n : ''))}">` + cs.map(c => btn('hllook', o.opts[c], { k, c }, c === cur ? 'ac' : '')).join('') + '</div>'; }
+    if (k === 'hearth') h += '<p class="note">For the look only: to cook at home, set down a stone hearth of your own.</p>'; }
+  /* the last row stays in sight while the choices scroll under it */
+  return h + `<div class="acts">${btn('hllook', 'All as built', { k: 'all', c: '' })}${btn(back, 'Back to the sign')}</div>`
+    + (changed ? `<div id="hluse" style="position:sticky;bottom:-14px;z-index:1;padding:6px 8px 16px;background:#2a1a10;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px"><p class="note" style="margin:0;flex:1 1 150px${miss.length ? ';color:#ffb070' : ''}">${miss.length ? 'You still need: ' + miss.map(id => esc(SF.ITEMS[id].n)).join(', ') + '.' : need.length ? 'Uses up: ' + need.map(id => esc(SF.ITEMS[id].n)).join(', ') + '.' : 'No deed needed.'}</p><div class="acts" style="margin:0">${miss.length ? '' : btn('hluse', need.length ? 'Use the deed' + (need.length > 1 ? 's' : '') : 'Change it', {}, 'ac')}${btn('hlundo', 'Undo')}</div></div>` : '');
 }
 /* the look with one choice changed (k 'all': none left) */
 function hlWith(planId, look, k, c) { return k === 'all' ? null : SF_HOUSING.cleanLook(planId, Object.assign({}, look, { [k]: c })); }
 const hlAt = () => typeof ONW !== 'undefined' && ONW ? HSU.houses.get(HSU.signFor) && HSU.houses.get(HSU.signFor).v : hoCur();
+const hlDraft = h => HLU.want && HLU.want.id === h.id ? HLU.want.look : h.look || null;   // picks are only a draft until the deeds are used
 let hlT = 0;
-function hlAsk(id, look) {   // one house command per pace on the server: a tap too soon goes out a moment later, with whatever was tapped since
-  clearTimeout(hlT); HLU.want = { id, look, t: performance.now() }; HSU.signErr = '';
-  const go = () => { const w = HLU.want; if (w && w.id === id && !hsSend('house', { op: 'look', id, look: w.look || {} })) hlT = setTimeout(go, SF_HOUSING.OP_PACE_MS / 2); }; go();
+function hlAsk(id, look) {   // one house command per pace on the server: a tap too soon goes out a moment later. The same look twice uses nothing the second time
+  clearTimeout(hlT); HSU.signErr = '';
+  const go = () => { if (ONW && !hsSend('house', { op: 'look', id, look: look || {} })) hlT = setTimeout(go, SF_HOUSING.OP_PACE_MS / 2); }; go();
 }
 ACT.hllookopen = () => { const h = hlAt(); if (!h) return; HLU.on = h.id; HLU.want = null; renderPanel(); };
-ACT.hllookback = () => { HLU.on = null; renderPanel(); };
-ACT.hllook = d => {
-  const h = hlAt(); if (!h || HLU.on !== h.id) return; const on = ONW, w = on && HLU.want && HLU.want.id === h.id && performance.now() - HLU.want.t < 3000 ? HLU.want : null;
-  const look = hlWith(h.plan, w ? w.look : h.look, String(d.k), String(d.c));
-  if (on) { if (SF_HOUSING.lookKey(look) !== SF_HOUSING.lookKey(w ? w.look : h.look)) hlAsk(h.id, look); return; }
-  hoLook(h, look); renderPanel(true);
+ACT.hllookback = () => { HLU.on = null; HLU.want = null; renderPanel(); };
+ACT.hllook = d => { const h = hlAt(); if (!h || HLU.on !== h.id) return; HLU.want = { id: h.id, look: hlWith(h.plan, hlDraft(h), String(d.k), String(d.c)) }; renderPanel(true); };
+ACT.hlundo = () => { HLU.want = null; renderPanel(true); };
+ACT.hluse = () => {
+  const h = hlAt(); if (!h || HLU.on !== h.id || !HLU.want || HLU.want.id !== h.id) return; const look = HLU.want.look;
+  if (ONW) return hlAsk(h.id, look);
+  if (hoLook(h, look)) HLU.want = null; renderPanel(true);
 };
 if (window.__SF) Object.assign(window.__SF, { HLK, HLU, hlArt: k => !!ENVI[k], hlSmokes, hlPanel, hlWith });   // tests/housing-smoke/looks.py
 /* ---------- MP-08h-02: player houses on the client (docs/design/HOUSING.md sections 4.2 and 10, docs/server/HOUSING.md) ----------
@@ -44176,7 +44230,7 @@ function hsSignPanel() {
   if (!ONW) return null; const s = HSU.sign && HSU.sign.id === HSU.signFor ? HSU.sign : null;
   if (!s) return ['House sign', '<p class="note">Reading the sign…</p>'];
   const near = [...ONW.remotes.values()].filter(e => e.kind === 'remote' && Number.isInteger(e.nid) && !e.ghost).sort((a, b) => dist(a, P) - dist(b, P)).filter(e => dist(e, P) < 24).slice(0, 10);
-  const at = HSU.houses.get(s.id); if (HLU.on === s.id && s.role === 'owner' && at) return ['House looks', (HSU.signErr ? `<p class="note" style="color:#ffb070" role="alert">${esc(HSU.signErr)}</p>` : '') + hlPanel(at.v.plan, at.v.look, 'hllookback')];
+  const at = HSU.houses.get(s.id); if (HLU.on === s.id && s.role === 'owner' && at) return ['House looks', (HSU.signErr ? `<p class="note" style="color:#ffb070" role="alert">${esc(HSU.signErr)}</p>` : '') + hlPanel(at.v.plan, at.v.look, 'hllookback', hlDraft(at.v))];
   return ['House sign', hsSignHtml(s, near)];
 }
 /* the sign window's body (s: the server's sign view; near: the people in view, nearest first) */
@@ -44341,7 +44395,7 @@ function hsOfferShow(p) {
 }
 function hsOfferHide() { HSU.offer = null; clearTimeout(HSU.offerT); const el = $('#hsoffer'); if (el) el.hidden = true; }
 /* a refusal from the server (combat { k: 'refused', what: 'house' }): placing may be tried again; the sign shows why */
-function hsRefused(reason) { HSU.placing = false; HLU.want = null; hsBarRender(); if (typeof PANEL !== 'undefined' && PANEL === 'hsign') { HSU.signErr = String(reason || ''); HSU.rekeyArm = false; HSU.demolishArm = false; HSU.giveArm = null; renderPanel(true); }
+function hsRefused(reason) { HSU.placing = false; hsBarRender(); if (typeof PANEL !== 'undefined' && PANEL === 'hsign') { HSU.signErr = String(reason || ''); HSU.rekeyArm = false; HSU.demolishArm = false; HSU.giveArm = null; renderPanel(true); }
   if (typeof PANEL !== 'undefined' && PANEL === 'hstore') { HSU.storeErr = String(reason || ''); renderPanel(true); } }   // MP-08h-04
 
 /* ---- the carved-wood bar under the ghost ---- */
@@ -44518,7 +44572,7 @@ function hoFrame(g, S) {
 const hoCur = () => { const h = hoById(HO.signFor); return h && (hoInside(h, P.x, P.y) || hoSignNear() === h) ? h : null; };
 const gb = n => Math.floor(n || 0).toLocaleString('en-GB');
 function hoSignPanel() {
-  const h = hoCur(); if (!h) return null; if (HLU.on === h.id) return ['House looks', hlPanel(h.plan, h.look, 'hllookback')];
+  const h = hoCur(); if (!h) return null; if (HLU.on === h.id) return ['House looks', hlPanel(h.plan, h.look, 'hllookback', hlDraft(h))];
   const p = HOX.plan(h.plan), c = HOX.condition(h.up, GT), u = h.up, wk = p.upkeep;
   const due = Math.max(0, Math.ceil((u.due - GT) / 3600)), cover = Math.floor((u.purse || 0) / wk), pack = SF.count(P.pack, 'gold'), room = HOX.prepayRoom(u);
   let s = `<div class="row"><span class="nm"><b>${esc(h.name)}</b><br><span class="note">${esc(p.n)} of ${esc(P.name)} · ${esc(c.n)}</span></span></div>`;
@@ -44537,11 +44591,14 @@ function hoSignPanel() {
   return ['House sign', s];
 }
 /* a new look: the house is raised again where it stands, its door as it was and what it holds untouched (src/houselooks.js) */
-function hoLook(h, look) {
-  if (HOX.lookKey(look) === HOX.lookKey(h.look)) return; const was = h.look;
+function hoLook(h, look) {   // one deed from the backpack for every new choice, all or nothing (as the server does)
+  if (HOX.lookKey(look) === HOX.lookKey(h.look)) return true;
+  const was = h.look, need = HOX.lookDeeds(h.plan, was, look), used = need.map(id => P.pack.items.find(i => i.id === id)), miss = need.filter((_, n) => !used[n]);
+  if (miss.length) { log(`You need ${miss.map(id => SF.ITEMS[id].n).join(', ')} in your backpack. Crafters make them.`, '#ffb070'); return false; }
   h.door = h.rec && h.rec.door && h.rec.door.open ? 1 : 0; hoRaze(h); if (look) h.look = look; else delete h.look;
-  if (!hoRaise(h)) { if (was) h.look = was; else delete h.look; hoRaise(h); }
-  save();
+  if (!hoRaise(h)) { if (was) h.look = was; else delete h.look; hoRaise(h); return false; }
+  if (used.length) { P.pack.items = P.pack.items.filter(i => !used.includes(i)); P.pack.ver++; }
+  log(used.length ? `The deed${used.length > 1 ? 's are' : ' is'} used up. The house has its new look.` : 'The house has its new look.', '#7ee08a'); save(); return true;
 }
 /* what may go into a house: the realm's rule (goods only, tradeable, empty), and not something you wear */
 function hoStoreRefusal(it) {

@@ -130,28 +130,37 @@ function hlFinish(v, p, rs, ch) { hlDress(v, p, rs, rs[0]); const B = KBUILD.fin
 /* ---- the chooser: the owner's page behind the house sign, online and offline. Offline a tap changes the
    house where it stands; online it asks the server, whose news to everyone changes it ---- */
 const HLU = { on: null, want: null };   // on: the house whose looks page is open; want: the look asked for and not answered yet (two quick taps add up)
-function hlPanel(planId, look, back) {
-  const S = SF_HOUSING; let h = '<p class="note">How the house looks to everyone. Nothing else changes: not its size, its rooms, its upkeep or what it holds. Every look is free, and you may change it as often as you like.</p>';
-  for (const k of S.lookKeys(planId)) { const o = S.LOOK[k], cur = S.lookOf(look, k);
-    h += `<div class="sec">${esc(o.n)}</div><div class="acts" role="group" aria-label="${esc(o.n)}">`;
-    for (const c of Object.keys(o.opts)) h += btn('hllook', o.opts[c], { k, c }, c === cur ? 'ac' : '');
-    h += '</div>'; if (k === 'hearth') h += '<p class="note">For the look only: to cook at home, set down a stone hearth of your own.</p>'; }
-  return h + `<div class="acts">${btn('hllook', 'All as built', { k: 'all', c: '' })}${btn(back, 'Back to the sign')}</div>`;
+function hlPanel(planId, look, back, draft) {   // draft: what has been picked and not used a deed on yet (the look itself when nothing was)
+  const S = SF_HOUSING, d = draft === undefined ? look : draft, need = S.lookDeeds(planId, look, d), changed = S.lookKey(d) !== S.lookKey(look), has = id => P.pack.items.filter(i => i.id === id).length;
+  const by = id => { const r = SF.RECIPE[id]; return r ? `${SF.SKILL[r.skill].n} ${r.min}` : ''; }, miss = need.filter(id => !has(id));
+  let h = '<p class="note">How the house looks to everyone. Nothing else changes: not its size, its rooms, its upkeep or what it holds. Each new choice uses up one deed made by a crafter; no shop sells them. Going back to as built is free.</p>';
+  for (const k of S.lookKeys(planId)) { const o = S.LOOK[k], cur = S.lookOf(d, k), kinds = [null, ...new Set(Object.values(S.LOOK_DEEDS[k] || {}))];
+    h += `<div class="sec">${esc(o.n)}</div>`;
+    for (const id of kinds) {   // the free choices, then each deed's
+      const cs = Object.keys(o.opts).filter(c => S.lookDeed(k, c) === id); if (!cs.length) continue;
+      if (id) h += `<p class="note" style="margin:6px 0 2px">${esc(SF.ITEMS[id].n)} (${by(id)}). You carry ${has(id)}.</p>`;
+      h += `<div class="acts" role="group" aria-label="${esc(o.n + (id ? ', ' + SF.ITEMS[id].n : ''))}">` + cs.map(c => btn('hllook', o.opts[c], { k, c }, c === cur ? 'ac' : '')).join('') + '</div>'; }
+    if (k === 'hearth') h += '<p class="note">For the look only: to cook at home, set down a stone hearth of your own.</p>'; }
+  /* the last row stays in sight while the choices scroll under it */
+  return h + `<div class="acts">${btn('hllook', 'All as built', { k: 'all', c: '' })}${btn(back, 'Back to the sign')}</div>`
+    + (changed ? `<div id="hluse" style="position:sticky;bottom:-14px;z-index:1;padding:6px 8px 16px;background:#2a1a10;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px"><p class="note" style="margin:0;flex:1 1 150px${miss.length ? ';color:#ffb070' : ''}">${miss.length ? 'You still need: ' + miss.map(id => esc(SF.ITEMS[id].n)).join(', ') + '.' : need.length ? 'Uses up: ' + need.map(id => esc(SF.ITEMS[id].n)).join(', ') + '.' : 'No deed needed.'}</p><div class="acts" style="margin:0">${miss.length ? '' : btn('hluse', need.length ? 'Use the deed' + (need.length > 1 ? 's' : '') : 'Change it', {}, 'ac')}${btn('hlundo', 'Undo')}</div></div>` : '');
 }
 /* the look with one choice changed (k 'all': none left) */
 function hlWith(planId, look, k, c) { return k === 'all' ? null : SF_HOUSING.cleanLook(planId, Object.assign({}, look, { [k]: c })); }
 const hlAt = () => typeof ONW !== 'undefined' && ONW ? HSU.houses.get(HSU.signFor) && HSU.houses.get(HSU.signFor).v : hoCur();
+const hlDraft = h => HLU.want && HLU.want.id === h.id ? HLU.want.look : h.look || null;   // picks are only a draft until the deeds are used
 let hlT = 0;
-function hlAsk(id, look) {   // one house command per pace on the server: a tap too soon goes out a moment later, with whatever was tapped since
-  clearTimeout(hlT); HLU.want = { id, look, t: performance.now() }; HSU.signErr = '';
-  const go = () => { const w = HLU.want; if (w && w.id === id && !hsSend('house', { op: 'look', id, look: w.look || {} })) hlT = setTimeout(go, SF_HOUSING.OP_PACE_MS / 2); }; go();
+function hlAsk(id, look) {   // one house command per pace on the server: a tap too soon goes out a moment later. The same look twice uses nothing the second time
+  clearTimeout(hlT); HSU.signErr = '';
+  const go = () => { if (ONW && !hsSend('house', { op: 'look', id, look: look || {} })) hlT = setTimeout(go, SF_HOUSING.OP_PACE_MS / 2); }; go();
 }
 ACT.hllookopen = () => { const h = hlAt(); if (!h) return; HLU.on = h.id; HLU.want = null; renderPanel(); };
-ACT.hllookback = () => { HLU.on = null; renderPanel(); };
-ACT.hllook = d => {
-  const h = hlAt(); if (!h || HLU.on !== h.id) return; const on = ONW, w = on && HLU.want && HLU.want.id === h.id && performance.now() - HLU.want.t < 3000 ? HLU.want : null;
-  const look = hlWith(h.plan, w ? w.look : h.look, String(d.k), String(d.c));
-  if (on) { if (SF_HOUSING.lookKey(look) !== SF_HOUSING.lookKey(w ? w.look : h.look)) hlAsk(h.id, look); return; }
-  hoLook(h, look); renderPanel(true);
+ACT.hllookback = () => { HLU.on = null; HLU.want = null; renderPanel(); };
+ACT.hllook = d => { const h = hlAt(); if (!h || HLU.on !== h.id) return; HLU.want = { id: h.id, look: hlWith(h.plan, hlDraft(h), String(d.k), String(d.c)) }; renderPanel(true); };
+ACT.hlundo = () => { HLU.want = null; renderPanel(true); };
+ACT.hluse = () => {
+  const h = hlAt(); if (!h || HLU.on !== h.id || !HLU.want || HLU.want.id !== h.id) return; const look = HLU.want.look;
+  if (ONW) return hlAsk(h.id, look);
+  if (hoLook(h, look)) HLU.want = null; renderPanel(true);
 };
 if (window.__SF) Object.assign(window.__SF, { HLK, HLU, hlArt: k => !!ENVI[k], hlSmokes, hlPanel, hlWith });   // tests/housing-smoke/looks.py

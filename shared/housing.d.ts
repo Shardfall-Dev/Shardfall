@@ -17,6 +17,9 @@ export declare const LOOK: Record<string, { n: string; opts: Record<string, stri
 export declare function lookKeys(planId: string): string[];
 export declare function cleanLook(planId: string, raw: unknown): Look | null;
 export declare function lookOf(look: Look | null | undefined, k: string): string | null;
+export declare const LOOK_DEEDS: Record<string, Record<string, string>>;
+export declare function lookDeed(k: string, c: string): string | null;
+export declare function lookDeeds(planId: string, was: Look | null | undefined, look: Look | null | undefined): string[];
 export declare function lookKey(look: Look | null | undefined): string;
 export declare const VERSION: string;
 export declare const MARGIN: number, TOWN_GAP: number, NEAR_GAP: number, GROVE: number, HOUSE_GAP: number, PLACE_REACH: number, SIGN_REACH: number, PEACE_S: number, OP_PACE_MS: number,

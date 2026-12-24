@@ -3621,8 +3621,13 @@ export class World {
       case 'look': {   // the owner's choice of roof, garden, windows, floor … (shared/housing.js H.LOOK): pictures only, kept in flags
         if (!HS.may(role, 'look')) return 'Only the owner may change how the house looks.';
         const look = HS.cleanLook(h.plan, cmd.look); if (HS.lookKey(look) === HS.lookKey(h.flags.look)) return null;
+        /* one crafter's deed from the backpack for every new choice (src/lookdeeds.js), all of them or nothing: used up in this command,
+           so World.command undoes both and one write carries both, with the journal row that names the deeds */
+        const need = HS.lookDeeds(h.plan, h.flags.look, look), used: any[] = need.map(id => a.ch.pack.items.find((i: any) => i.id === id)), miss = need.filter((_, n) => !used[n]);
+        if (miss.length) return 'You need ' + miss.map(id => SF.ITEMS[id].n).join(', ') + ' in your backpack. Crafters make them.';
+        if (used.length) { a.ch.pack.items = a.ch.pack.items.filter((i: any) => !used.includes(i)); a.ch.pack.ver++; journal = { op: 'house.look', items: used.map(i => ({ sid: i.sid, def: i.id, qty: 1, from: a.characterId } as ItemMove)), detail: { house: h.id } }; }
         if (look) h.flags.look = look; else delete h.flags.look;
-        say = 'The house has its new look.'; break;
+        say = used.length ? 'The deed' + (used.length > 1 ? 's are' : ' is') + ' used up. The house has its new look.' : 'The house has its new look.'; break;
       }
       case 'doors': {
         if (!HS.may(role, 'doors')) return 'Only the owner may change the doors.';

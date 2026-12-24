@@ -50,6 +50,9 @@ with sync_playwright() as p:
     r = pg.evaluate("""() => { const base = { id: 'a', name: 'R', owner: 'Ann', plan: 'Timber cottage', cond: 'Well kept', doors: 'locked', door: 0, caps: {}, fee: 500 }, f = role => __SF.hsSignHtml(Object.assign({}, base, { role }), []).includes('data-a="hllookopen"');
       return { own: f('owner'), co: f('coowner'), any: f('anyone'), t: __SF.hlPanel('cottage_timber', null, 'hllookback').includes('Limewash'), w: __SF.hlPanel('cottage_whitewash', { wash: 'rose' }, 'hllookback').includes('Limewash') }; }""")
     check(r == {'own': True, 'co': False, 'any': False, 't': False, 'w': True}, 'only the owner has House looks; limewash is offered on a limewashed cottage only', r)
+    # online: picks wait for Use the deeds, which sends the whole look once; a refusal keeps them, the server's news clears them
+    r = pg.evaluate("""() => { const S = __SF, p = (l, d) => S.hlPanel('hall_granite', l, 'hllookback', d); return { none: p(null).includes('hluse'), two: p(null, { roof: 'moss', floor: 'earth' }).includes('You still need: Fine roofing deed, Plain floor deed.'), back: p({ roof: 'moss' }, null).includes('No deed needed.') }; }""")
+    check(r == {'none': False, 'two': True, 'back': True}, 'the page names the deeds a change takes, and none for going back', r)
     # offline: a real house in the wilds, chosen by tapping
     spot = pg.evaluate("""() => { const S = __SF, HS = SF_HOUSING, m = S.hoMask(), P = S.P, w = { W: S.GW, H: S.GH, mask: m, houses: [] }, m0 = S.ents.find(e => e.kind === 'npc' && e.role === 'architect') || P, cx = Math.round(m0.x), cy = Math.round(P.y);
       for (let r = 20; r < 900; r += 3) for (let a = 0; a < 32; a++) { const x = Math.round(cx + Math.cos(a / 16 * Math.PI) * r), y = Math.round(cy + Math.sin(a / 16 * Math.PI) * r); if (HS.canPlace(w, 'cottage_whitewash', x, y, 'S').ok && S.canStand(P, x + 2.5, y + 2.5)) return { x, y }; } return null; }""")
@@ -60,10 +63,16 @@ with sync_playwright() as p:
     pg.wait_for_timeout(300); pg.click('#hosign'); pg.wait_for_timeout(200)
     pg.click('[data-a=hllookopen]'); pg.wait_for_timeout(150)
     for k, c in [('roof', 'moss'), ('wash', 'rose'), ('garden', 'cottage'), ('hearth', 'yes')]: pg.click(f'[data-a=hllook][data-k={k}][data-c={c}]')
+    deeds = "() => __SF.P.pack.items.filter(i => i.id.startsWith('look_')).map(i => i.id).sort()"
+    pg.evaluate("() => { const S = __SF; for (const d of ['look_roof_fine', 'look_roof_fine', 'look_wash_fine', 'look_garden']) S.SF.addItem(S.P.pack, S.SF.newItem(d, 1)); S.ACT.hluse(); }"); pg.wait_for_timeout(150)
+    r = pg.evaluate("() => [__SF.HO.list[0].look === undefined, document.querySelector('#hluse').textContent, !!document.querySelector('[data-a=hluse]')]")
+    check(r[0] and 'You still need: Fireplace deed' in r[1] and not r[2] and len(pg.evaluate(deeds)) == 4, 'picks are a draft that names the missing deed; until it is there nothing is used or changed', r)
+    pg.evaluate("() => { const S = __SF; S.SF.addItem(S.P.pack, S.SF.newItem('look_hearth', 1)); S.ACT.hllook({ k: 'hearth', c: 'yes' }); }"); pg.click('[data-a=hluse]'); pg.wait_for_timeout(200)
+    check(pg.evaluate(deeds) == ['look_roof_fine'] and pg.query_selector('#hluse') is None, 'four choices use up their four deeds, once; the spare stays', pg.evaluate(deeds))
     pg.wait_for_timeout(200)
     r = pg.evaluate("""() => { const S = __SF, h = S.HO.list[0], row = S.hoSave()[0], b = document.querySelector('[data-a=hllook][data-c=moss]'); return { look: h.look, saved: row.look, things: h.things.length, doors: S.DOORS.filter(d => d.house === 'hx').length, shut: !S.DOORS.find(d => d.house === 'hx').open, on: b && b.classList.contains('ac'), stand: S.canStand(S.P, S.P.x, S.P.y) }; }""")
     want = {'roof': 'moss', 'wash': 'rose', 'garden': 'cottage', 'hearth': 'yes'}
-    check(r['look'] == want and r['saved'] == want, 'tapping four choices on the sign keeps all four, and they are in the save', r)
+    check(r['look'] == want and r['saved'] == want, 'the four choices are kept, and they are in the save', r)
     check(r['things'] == 1 and r['doors'] == 1 and r['shut'] and r['on'] and r['stand'], 'what it holds, its one door and where you stand are untouched; the choice is marked', r)
     pg.set_viewport_size({'width': 390, 'height': 844}); pg.wait_for_timeout(300)
     r = pg.evaluate("""() => { const e = [...document.querySelectorAll('[data-a=hllook]')].map(b => b.getBoundingClientRect()); return { n: e.length, out: e.filter(b => b.left < 0 || b.right > innerWidth).length, small: Math.min(...e.map(b => b.height)) }; }""")

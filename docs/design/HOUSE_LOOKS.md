@@ -1,7 +1,7 @@
 # House looks
 
 An owner chooses how a house looks, on the house sign ("House looks…"), online and offline. Looks are pictures only: the plan's
-footprint, walls, door, storage, price and upkeep are the same whatever is chosen, so nothing can be hidden behind a garden and no
+footprint, walls, door, storage, deed price and upkeep are the same whatever is chosen, so nothing can be hidden behind a garden and no
 look is better than another in a fight or a theft.
 
 ## What an owner chooses
@@ -26,9 +26,33 @@ owner's own furniture may already stand at that wall.
   first choice of each key is never stored.
 - Only the owner chooses (not co-owners). The choice stays with the house when it changes hands.
 - Online: the house command `look` carries the whole look. The server cleans it, keeps it in `game.houses.flags.look` (no schema
-  change) and sends the house to everyone near. The same look again writes nothing. Taps are paced by the client and add up.
+  change) and sends the house to everyone near. The same look again writes nothing. The client sends it once, when the owner pays.
 - Offline: `look` is an optional field on a house in the save; a save without it loads as before, and the save version is unchanged.
-- Looks are free. **Open question for the owner:** should a change cost gold (a gold sink), and how much?
+- Picks on the sign are a draft. The page names the deeds they take; nothing is used before the owner presses "Use the deeds".
+
+## Deeds made by crafters
+
+Owner, 2026-12-24: "To change color you need deed made by crafter", "Make it good not too hard but not too easy. Crafters need work".
+Every new choice uses up one deed from the owner's backpack (`src/lookdeeds.js`, `H.LOOK_DEEDS`). No keeper sells or buys them and
+there is no gold fee: players make them and set the price. Skill is the least that can try, then where it becomes easy.
+
+| Deed | Covers | Craft | Skill | Made of |
+|---|---|---|---|---|
+| Plain roofing | russet, golden straw, charcoal | Carpentry | 55 / 75 | 16 pine logs, 12 iron shards |
+| Fine roofing | moss green, heather blue | Carpentry | 80 / 97 | 20 pine logs, 2 iron bars, 16 iron shards, 6 shell dust |
+| Plain limewash | cream, sage | Tailoring | 50 / 70 | 10 shell dust, 4 cloth, 4 reed ash |
+| Fine limewash | rose, pale blue | Tailoring | 78 / 95 | 16 shell dust, 6 cloth, 6 reed ash, 4 marshroot |
+| Plain garden | cottage, kitchen | Carpentry | 50 / 70 | 10 pine logs, 8 flax, 3 marshroot |
+| Fine garden | blossom trees, clipped hedges | Carpentry | 78 / 95 | 16 pine logs, 12 flax, 6 marshroot, 6 iron shards |
+| House lamps | windows lit all night | Tinkering | 50 / 70 | 2 iron bars, 3 vials, 4 lantern oil |
+| Plain floor | timber boards, packed earth | Carpentry | 55 / 75 | 14 pine logs, 8 iron shards |
+| Flagstone floor | flagstones | Blacksmithing | 75 / 93 | 14 iron ore, 1 iron bar, 6 shell dust |
+| Fireplace | fireplace | Blacksmithing | 82 / 98 | 8 iron bars, 6 iron ore, 6 shell dust |
+
+Free, with no deed: anything back as built, bare ground, dark windows, and the doorstep, chimney and smoke every house has. All the
+deeds a change takes must be there, or none is used. Online the deeds and the look go in one command and one database write (journal
+`house.look`, which names the deeds), so a dropped connection or a crash leaves either both done or neither, and sending the same look
+again uses nothing. A house taken down loses its look.
 
 ## Drawing (`src/houselooks.js`)
 

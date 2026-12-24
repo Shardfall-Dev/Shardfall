@@ -177,6 +177,10 @@ eq([H.charge(1200, 500, 1000), H.charge(1200, 2000, 0), H.charge(1200, 0, 1200),
   eq([H.lookKeys('cottage_whitewash').includes('wash'), H.lookKeys('hall_granite').includes('wash')], [true, false], 'limewash is offered on limewashed walls only');
   eq([H.lookOf(null, 'roof'), H.lookOf({ roof: 'moss' }, 'roof'), H.lookOf({ roof: 'x' }, 'roof'), H.lookOf(null, 'x')], ['own', 'moss', 'own', null], 'no choice reads as built');
   eq([H.lookKey(null), H.lookKey(undefined), H.lookKey({ garden: 'none', roof: 'moss' }) === H.lookKey({ roof: 'moss', garden: 'none' })], ['', '', true], 'two looks compare by their choices');
+  { const F = H.lookDeeds, m = { roof: 'moss' };
+    eq([F('cottage_timber', null, m), F('cottage_timber', m, { roof: 'char', garden: 'hedge', hearth: 'yes' })], [['look_roof_fine'], ['look_roof', 'look_garden_fine', 'look_hearth']], 'one deed for each new choice, a finer one for the finer looks');
+    eq([F('cottage_timber', m, m), F('cottage_timber', m, null), F('cottage_timber', null, { garden: 'none', windows: 'dark' }), F('cottage_timber', null, { wash: 'rose' }), F('nowhere', null, m)], [[], [], [], [], []], 'the same, back as built, bare ground, dark windows, or what the plan does not offer take none');
+    eq(H.LOOK_KEYS.every(k => Object.keys(H.LOOK_DEEDS[k]).every(c => c in H.LOOK[k].opts && c !== Object.keys(H.LOOK[k].opts)[0])), true, 'deeds name real choices'); }
   eq([H.may('owner', 'look'), H.may('coowner', 'look'), H.may('friend', 'look')], [true, false, false], 'only the owner chooses'); }
 eq([H.unpaidFall, H.visitFall, H.prepayWeeks, H.upkeepRate], [4, 90, 8, 0.04], 'the first numbers: 4 unpaid weeks, 90 days, 8 weeks ahead, 4 % a week');
 console.log(fails ? fails + ' FAILED' : 'ALL PASS'); process.exit(fails ? 1 : 0);
