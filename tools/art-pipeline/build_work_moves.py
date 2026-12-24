@@ -5,7 +5,8 @@ Bash1h swing the sheets already have; shields are not drawn while working, so th
 
     python tools/art-pipeline/build_work_moves.py --blends work/hero3d,work/artfix/hero3d --blender <blender> [--jobs 3] [--only male:piece_plate]
 
---blends: folders searched in order for each layer's .blend (only read). Frames and logs go to --work (default work/work_moves)."""
+--blends: folders searched in order for each layer's .blend (only read). Frames and logs go to --work (default work/work_moves).
+--only takes several jobs, comma separated. --cycles: every layer in Cycles, for a machine without a graphics card (the piece sheets always are)."""
 import os, sys, json, subprocess, time
 from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
@@ -65,14 +66,15 @@ def main():
 
     def one(j):
         body, job, layer = j
-        if only and body + ':' + job != only: return True
+        if only and body + ':' + job not in only.split(','): return True
         t = time.time(); names = [TOOLS[job]] if job in TOOLS else list(clips)
         dsts = [job + '_' + x for x in H.piece_slots(C, job)] if layer == 'piece' else [job]
         if '--resume' in a and all(os.path.exists(os.path.join(ROOT, C['out'], body, d, n + '.png')) for d in dsts for n in names): return True
         name = '%s_%s.blend' % (body, 'weapon_pickaxe' if job == 'weapon_rod' else job)
         blend = next((b for b in (os.path.join(ROOT, d, name) for d in opt('--blends', 'work/hero3d').split(',')) if os.path.exists(b)), None)
         if not blend: print('MISSING', name, flush=True); return False
-        cfgp, _ = H.render_config(C, o, body, job, layer, names)
+        cfgp, cfg = H.render_config(C, o, body, job, layer, names)
+        if '--cycles' in a: cfg.update(engine='cycles', cycles_samples=16); json.dump(cfg, open(cfgp, 'w'), indent=1)
         rl = ','.join(H.piece_slots(C, job)) if layer == 'piece' else {'helm': 'head', 'hair': 'head', 'cape': 'cloak'}.get(layer, layer)
         if job == 'piece_common': rl = ','.join(H.piece_slots(C, job))
         moves = json.load(open(os.path.join(ROOT, 'assets', 'art', 'motion', 'work-moves', body + '.json')))
@@ -93,7 +95,7 @@ def main():
     with ThreadPoolExecutor(int(opt('--jobs', '3'))) as ex: ok = list(ex.map(one, jobs(C)))
     if not all(ok): raise SystemExit('build_work_moves: some jobs failed')
     for body in C['bodies']:
-        if not only or only == body + ':cape_cape':
+        if not only or body + ':cape_cape' in only.split(','):
             for clip in clips: clear_face(C, body, clip)
     if not only: H.embed(C, o)
 

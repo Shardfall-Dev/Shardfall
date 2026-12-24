@@ -490,3 +490,7 @@ shows only pictures taken in the current look; the older ones are kept in `docs/
 Mining, chopping, fishing and smithing are animated (`tools/art-pipeline/build_work_moves.py`). Of the samples the owner said
 "Hammering anvil komodo is shit. Better the other one." So never use the Kimodo hammering take at the anvil. The game uses the existing
 war hammer swing there (the builder's reading of "the other one"; the Quaternius take was the other candidate).
+
+## Two reagents at 1 gold (owner, 2026-12-24)
+
+Nightshade and spider silk cost 1 gold instead of 3 (proposed 2026-12-23, confirmed by the owner 2026-12-24: "All yes"): the two reagents of Inflict Harm, so a new mage's kills roughly pay for them. Black pearl (5) and sulfurous ash (3) stay, because cutting all four took the recurring gold sinks under the 25 % floor in the economy simulation (21.9 %; with these two, 29.8 %). `MG.REAGENT_PRICE`, `src/magery.js`.

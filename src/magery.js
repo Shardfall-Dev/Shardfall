@@ -14,7 +14,7 @@ MG.DATA = SPELL_DATA;
 /* ---------------- reagents & items ---------------- */
 // Eight new reagent items. No existing item is merged into these (Mire silk stays a cloth material).
 MG.REAGENTS = { black_pearl: 'Black pearl', blood_moss: 'Blood moss', garlic: 'Garlic', ginseng: 'Ginseng', mandrake_root: 'Mandrake root', nightshade: 'Nightshade', spider_silk: 'Spider silk', sulfurous_ash: 'Sulfurous ash' };
-MG.REAGENT_PRICE = { black_pearl: 5, blood_moss: 5, garlic: 3, ginseng: 3, mandrake_root: 3, nightshade: 3, spider_silk: 3, sulfurous_ash: 3 };
+MG.REAGENT_PRICE = { black_pearl: 5, blood_moss: 5, garlic: 3, ginseng: 3, mandrake_root: 3, nightshade: 1, spider_silk: 1, sulfurous_ash: 3 };   // PL-08-01: nightshade and spider silk (Inflict Harm) at a coin, so a new mage's kills pay for them
 for (const [id, n] of Object.entries(MG.REAGENTS)) { SF.ITEMS[id] = { n, kg: .02, stack: 1, cat: 'reagent', trade: true }; if (SF.PRICES) SF.PRICES[id] = MG.REAGENT_PRICE[id]; }
 SF.ITEMS.spellbook = { n: 'Spellbook', kg: 1, cat: 'magic', trade: true };
 SF.ITEMS.rune = { n: 'Recall rune', kg: .1, cat: 'magic', trade: true };
