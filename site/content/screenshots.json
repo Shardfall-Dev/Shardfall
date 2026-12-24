@@ -1262,5 +1262,51 @@
   "w": 1600,
   "h": 900,
   "alias_of": "abeerdoom-night-lamps"
+ },
+ {
+  "id": "law-red-encounter",
+  "file": "shots/law-red-encounter-1600.webp",
+  "title": "A red name on the road",
+  "place": "The crown road near Abeerdoom",
+  "caption": "A murderer, named in red, faces an innocent on the road outside Abeerdoom.",
+  "chapter": "combat",
+  "build": "Shardfall_v0.331.html",
+  "commit": "b117295f1b",
+  "captured_utc": "2026-12-24T05:58:29Z",
+  "method": "playwright-online-2-clients",
+  "staged": true,
+  "staging_note": "Two real characters on a local server. Their gear, places and standing (five murder counts) were set in the database, the clock was set to late morning and the newcomer's pointer hidden; the server and the game drew the rest.",
+  "hud": false,
+  "label": "",
+  "sizes": [
+   1600,
+   800,
+   400
+  ],
+  "w": 1600,
+  "h": 900
+ },
+ {
+  "id": "banner-war-standard",
+  "file": "shots/banner-war-standard-1600.webp",
+  "title": "Banner war",
+  "place": "Vespar",
+  "caption": "A raider of the Scarlet Pact faces a knight of the Crown's Oath at Vespar's standard, held by the Oath and kept by its guards.",
+  "chapter": "combat",
+  "build": "Shardfall_v0.331.html",
+  "commit": "b117295f1b",
+  "captured_utc": "2026-12-24T05:58:29Z",
+  "method": "playwright-online-2-clients",
+  "staged": true,
+  "staging_note": "Two real characters on a local server. Their gear, places and standing (both oaths, the held standard and its guards) were set in the database, the clock was set to late morning and the newcomer's pointer hidden; the server and the game drew the rest.",
+  "hud": false,
+  "label": "",
+  "sizes": [
+   1600,
+   800,
+   400
+  ],
+  "w": 1600,
+  "h": 900
  }
 ]
