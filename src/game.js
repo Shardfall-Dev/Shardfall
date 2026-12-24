@@ -3562,6 +3562,8 @@ function bsCell(type, v, row, col) {
    the size it is drawn at (smooth, then its inner detail sharpened again; edges keep their own softness) and kept in a cache bounded by
    memory, oldest out first. A phone on low detail (src/detail.js) skips the sharpening, which is the only read-back. */
 const BSS = new Map(), BSSM = { bytes: 0, max: Math.min(innerWidth, innerHeight) < 600 ? 16e6 : 40e6 };
+/* a coloured creature whose colour mask is still loading: it is drawn in its plain colours until then */
+const bsPlain = (type, vr) => { const k = BALIAS[type] || type; return !!(vr && vr.primary && !vr.rare && !BSM[type] && BESTIARY.mask && BESTIARY.mask[k] && !BSF[k]); };
 /* where a cell's creature is in its frame (its first and last painted column and row), read once per cell of a species' sheet */
 const BSBX = new Map();
 function bsBox(type, row, col) {
@@ -3585,7 +3587,7 @@ function bsScaled(type, v, row, col, dw, dh, whole) {
     for (let y = 1; y < h - 1; y++) for (let i = y * w4 + 4, e = (y + 1) * w4 - 4; i < e; i += 4) { if (B[i + 3] < 200 || B[i - 1] < 200 || B[i + 7] < 200 || B[i + 3 - w4] < 200 || B[i + 3 + w4] < 200) continue;
       for (let j = 0; j < 3; j++) A[i + j] = B[i + j] + (B[i + j] - (B[i + j - 4] + B[i + j + 4] + B[i + j - w4] + B[i + j + w4]) / 4) * k; }
     g.putImageData(d, 0, 0); }
-  const mk = BALIAS[type] || type; if (vr && vr.primary && !vr.rare && !BSM[type] && BESTIARY.mask && BESTIARY.mask[mk] && !BSF[mk]) return c;   // its colour mask is still loading: drawn plain for now, never kept that way
+  if (bsPlain(type, vr)) return c;   // drawn plain for now, never kept that way
   BSS.set(key, c); BSSM.bytes += w * h * 4;
   while (BSSM.bytes > BSSM.max && BSS.size > 1) { const k0 = BSS.keys().next().value, c0 = BSS.get(k0); BSSM.bytes -= c0.width * c0.height * 4; BSS.delete(k0); }
   return c;
