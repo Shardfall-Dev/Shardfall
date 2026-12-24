@@ -358,7 +358,7 @@ function onHtml() {
     ${onField('on-email', 'Email', 'email', 'autocomplete="email" inputmode="email" required maxlength="254"')}${onField('on-pw', 'Password <span class="ccnote">(at least 10 characters)</span>', 'password', 'autocomplete="new-password" required minlength="10" maxlength="72"')}
     ${onField('on-pw2', 'Repeat the password', 'password', 'autocomplete="new-password" required minlength="10" maxlength="72"')}${onBetaHtml()}${onCaptchaHtml('register')}<div class="ccmenu"><button class="ccb pri big" type="submit"${busy}>Create account</button></div></form>
     ${onProvidersHtml()}<div class="onlinks">${ccBtn('on-view', 'I already have an account', { v: 'signin' }, 'sm')}</div>`);
-  if (v === 'sent') return onFrame('Check your email', `<p>We sent a link to ${ON.sentTo ? `<b>${onEsc(ON.sentTo)}</b>` : 'your address'} to confirm it. Open it <b>in this browser</b> to finish; it signs you in.</p><p class="ccnote">No email after a few minutes? Check the spam folder, or try again.</p><p class="ccnote"><b>Signed up before?</b> No email comes for an address that already has an account. Sign in instead.</p><div class="onlinks">${ccBtn('on-view', 'Back to sign in', { v: 'signin' }, 'sm')}</div>`);
+  if (v === 'sent') return onFrame('Check your email', onSentHtml());
   if (v === 'forgot') return onFrame('Reset your password', `<form class="onform" data-f="forgot" novalidate>${onField('on-email', 'Email', 'email', 'autocomplete="email" inputmode="email" required maxlength="254"')}${onCaptchaHtml('recover')}<div class="ccmenu"><button class="ccb pri big" type="submit"${busy}>Send a reset link</button></div></form><div class="onlinks">${ccBtn('on-view', 'Back to sign in', { v: 'signin' }, 'sm')}</div>`);
   if (v === 'reset') return onFrame('Choose a new password', `<form class="onform" data-f="reset" novalidate>${onField('on-pw', 'New password <span class="ccnote">(at least 10 characters)</span>', 'password', 'autocomplete="new-password" required minlength="10" maxlength="72"')}${onField('on-pw2', 'Repeat it', 'password', 'autocomplete="new-password" required minlength="10" maxlength="72"')}<div class="ccmenu"><button class="ccb pri big" type="submit"${busy}>Save the new password</button></div></form>`);
   if (v === 'roster') return onFrame('Your characters', onRosterHtml(), true);
@@ -366,6 +366,50 @@ function onHtml() {
   if (v === 'lobby') return onFrame('Test lobby', '<div id="onlobby"></div>', true);
   if (v === 'gm') return onFrame('Game Master', onGmHtml(), true);
   return '';
+}
+/* after Create account (2026-12-24, a tester waited for an e-mail sent to a mistyped address): where it went, how to mend that, and
+   the same e-mail once more. Says the same for every address, so it never tells which ones have an account. What was typed stays in
+   memory only (ON.reg), until another screen is opened or somebody signs in. A second "Create account" is how the e-mail is sent
+   again (server/src/auth/signup.ts); Supabase sends one address one e-mail a minute. */
+const ON_RESEND_MS = 60000;
+const onResendLeft = () => Math.max(0, Math.ceil(((ON.resendAt || 0) - Date.now()) / 1000));
+const onResendLabel = () => onResendLeft() ? `Send it again in ${onResendLeft()} s` : 'Send it again';
+function onResendWait() {
+  ON.resendAt = Date.now() + ON_RESEND_MS; clearInterval(ON.resendT);
+  ON.resendT = setInterval(() => {
+    const b = document.querySelector('#ccin [data-c=on-resend]'); if (b) { b.textContent = onResendLabel(); b.disabled = !!onResendLeft() || ON.busy; }
+    if (!onResendLeft()) clearInterval(ON.resendT);
+  }, 500);
+}
+function onSentHtml() {
+  const R = ON.reg;
+  return `<p>We sent a link to</p><p class="onsentto">${R ? onEsc(R.body.email) : 'your address'}</p><p>Open it <b>in this browser</b> to finish; it signs you in.</p>
+    <p class="ccnote">No email? Check your spam folder. It comes from <b>support@anniabreen.com</b>.</p>
+    ${R ? `${onCaptchaHtml('register')}<div class="ccmenu">${ccBtn('on-resend', onResendLabel(), {}, 'pri big', onResendLeft() || ON.busy ? ' disabled' : '')}${ccBtn('on-fixmail', 'Wrong address? Change it', {})}</div>` : ''}
+    <p class="ccnote"><b>Signed up before?</b> No email comes for an address that already has an account. Sign in instead.</p><div class="onlinks">${ccBtn('on-view', 'Back to sign in', { v: 'signin' }, 'sm')}</div>`;
+}
+/* back to the form with everything but nothing to retype */
+function onFixMail() {
+  const R = ON.reg; if (!R) return;
+  ON.view = 'register'; ON.err = ''; ON.msg = ''; ON.betaVal = R.beta; ccRender();
+  for (const [id, v] of [['on-name', R.body.displayName || ''], ['on-email', R.body.email], ['on-pw', R.body.password], ['on-pw2', R.body.password]]) { const el = document.getElementById(id); if (el) el.value = v; }
+  const el = document.getElementById('on-email'); if (el && onFocusFor()) el.focus(); else if (el) el.scrollIntoView({ block: 'center' });
+}
+async function onResend() {
+  const R = ON.reg; if (!R || onResendLeft()) return;
+  const body = onCaptchaBody(Object.assign({}, R.body));
+  if (R.beta) await onApi('POST', '/api/auth/beta', { code: R.beta.code, accept: true });   // the code's pass lasts an hour
+  try { await onApi('POST', '/api/auth/register', body); }
+  catch (e) { if (e.status === 429) onResendWait(); throw e; }
+  onResendWait(); ON.msg = 'Asked again. Only the newest email works.';
+}
+/* slips in the part after the @ that are worth a question; the player may still keep the address as typed */
+const ON_DOMAIN_SLIPS = { 'gmail.com': 'gmial gmai gmal gamil gnail gmaill gmail.co gmail.cm gmail.om', 'hotmail.com': 'hotmial hotmai hotmal hotmil hotmail.co', 'outlook.com': 'outlok outloo outllok outlook.co', 'yahoo.com': 'yaho yahooo yahoo.co', 'icloud.com': 'iclod icoud icloud.co' };
+function onMailFix(email) {
+  const at = email.lastIndexOf('@'); if (at < 1) return null;
+  const dom = email.slice(at + 1).toLowerCase(), name = email.slice(0, at + 1);
+  for (const [good, slips] of Object.entries(ON_DOMAIN_SLIPS)) if (slips.split(' ').some(w => dom === (w.includes('.') ? w : w + '.com'))) return name + good;
+  return /\.(con|cmo|ocm|comm)$/.test(dom) ? name + dom.replace(/\.\w+$/, '.com') : null;
 }
 function onRosterHtml() {
   const R = ON.roster; if (!R) return ON.busy ? '<p class="ccnote">Loading your characters…</p>' : '';
@@ -557,6 +601,8 @@ function onDrawPortraits() { onCaptchaMount(); document.querySelectorAll('#ccin 
 async function onClick(c, d) {
   if (c === 'on-prov') return document.getElementById('on-beta') ? onAct(async () => { await onBetaSend(); location.assign('/api/auth/oauth/' + d.p); }) : undefined;   // a plain link to the provider start: the browser navigates (with the beta code asked for, the code goes first)
   if (c === 'on-home') { onLobbyClose(true); CCD.screen = 'home'; ccRender('[data-c=online]'); return; }
+  if (c === 'on-home' || c === 'on-view') ON.reg = null;   // what was typed at sign-up is not kept past this
+  if (c === 'on-fixmail') return onFixMail();
   if (c === 'on-view') { ON.view = d.v; ON.betaAsk = false; ON.err = ''; ON.msg = ''; ccRender(onFocusFor()); return; }
   if (c === 'on-roster') { ON.err = ''; ON.msg = ''; return onLoadRoster(); }
   if (c === 'on-account') { ON.err = ''; ON.msg = ''; return onLoadAccount(); }
@@ -568,6 +614,7 @@ async function onClick(c, d) {
   if (c === 'on-delno') { ON.confirmDel = null; ccRender(); onDrawPortraits(); return; }
   return onAct(async () => {
     if (c === 'on-logout') { onLobbyClose(true); await onApi('POST', '/api/auth/logout', {}); ON.session = null; ON.view = 'signin'; ON.msg = 'Signed out.'; ON.roster = null; ON.account = null; return; }
+    if (c === 'on-resend') return onResend();
     if (c === 'on-logoutall') { await onApi('POST', '/api/auth/logout-all', {}); ON.session = null; ON.view = 'signin'; ON.msg = 'Signed out on every device.'; return; }
     if (c === 'on-gmout') { await onApi('POST', '/api/gm/logout', {}); ON.session.gm = false; ON.msg = 'GM tools locked.'; return onLoadGm(); }
     if (c === 'on-gmhw') { const r = await onApi('POST', '/api/gm/hearthwake', { mode: d.m }); ON.msg = `Hearthwake ${r.on ? 'is running' : 'is not running'} (${r.mode}); told ${r.sent} online.`; return onLoadGm(); }
@@ -603,11 +650,13 @@ async function onSubmit(form) {
   let at = null;
   await onAct(async () => { try {
     ON.msg = '';
-    if (f === 'signin') { if (!v('on-email') || !v('on-pw')) throw { message: 'Enter your email and password.' }; await onBetaSend(true); let r; try { r = await onApi('POST', '/api/auth/login', onCaptchaBody({ email: v('on-email'), password: v('on-pw') })); } catch (e) { if (e.code === 'beta_code_required') { ON.betaAsk = true; e.at = 'on-beta'; e.message = ON_AUTH_MSG.beta_code_required; } throw e; } ON.betaAsk = false; ON.betaVal = null; await onRefreshSession(); if (r.csrfToken && ON.session) ON.session.csrfToken = r.csrfToken; return onLoadRoster(); }
+    if (f === 'signin') { if (!v('on-email') || !v('on-pw')) throw { message: 'Enter your email and password.' }; await onBetaSend(true); let r; try { r = await onApi('POST', '/api/auth/login', onCaptchaBody({ email: v('on-email'), password: v('on-pw') })); } catch (e) { if (e.code === 'beta_code_required') { ON.betaAsk = true; e.at = 'on-beta'; e.message = ON_AUTH_MSG.beta_code_required; } throw e; } ON.betaAsk = false; ON.betaVal = null; ON.reg = null; await onRefreshSession(); if (r.csrfToken && ON.session) ON.session.csrfToken = r.csrfToken; return onLoadRoster(); }
     if (f === 'register') {
       if (!onMailOk(v('on-email'))) throw ON_MAIL_ERR; if (v('on-pw').length < 10) throw { message: 'The password needs at least 10 characters.', at: 'on-pw' }; if (v('on-pw') !== v('on-pw2')) throw { message: 'The two passwords differ.', at: 'on-pw2' };
       const body = { email: v('on-email').trim(), password: v('on-pw') }; if (v('on-name').trim()) body.displayName = v('on-name').trim();
-      await onBetaSend(); await onApi('POST', '/api/auth/register', onCaptchaBody(body)); ON.betaVal = null; ON.sentTo = body.email; ON.view = 'sent'; return;
+      const fix = onMailFix(body.email); if (fix && ON.askedMail !== body.email) { ON.askedMail = body.email; throw { message: `Did you mean ${fix}? Correct it, or press “Create account” again to keep it as typed.`, at: 'on-email' }; }
+      if (ON.reg && onResendLeft() && JSON.stringify(ON.reg.body) === JSON.stringify(body)) { ON.view = 'sent'; return; }   // nothing was changed: the e-mail asked for a moment ago stands
+      await onBetaSend(); const beta = ON.betaVal; await onApi('POST', '/api/auth/register', onCaptchaBody(Object.assign({}, body))); ON.reg = { body, beta }; ON.betaVal = null; ON.view = 'sent'; onResendWait(); return;
     }
     if (f === 'forgot') { if (!onMailOk(v('on-email'))) throw ON_MAIL_ERR; const r = await onApi('POST', '/api/auth/recover', onCaptchaBody({ email: v('on-email') })); ON.msg = r.message; ON.view = 'signin'; return; }
     if (f === 'reset' || f === 'password') {
