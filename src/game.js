@@ -1867,6 +1867,7 @@ const HPX = 39.19;   // screen px per world unit of height
 function envDraw(g, id, wx, wy, h, alpha) {
   const fire = VFX.FIRES[id]; const s = ENV_SPR[fire ? VFX.fireCold(id) : id]; if (!s) return; const im = envIm(s[0]); if (!im) return;
   const X = Math.round(SX(wx, wy) - s[5]), Y = Math.round(SY(wx, wy) - (h || 0) * HPX - s[6]);
+  if (GCACHE.painting) { const b = GCACHE.box; if (X > b[2] + 8 || Y > b[3] + 8 || X + s[3] < b[0] - 8 || Y + s[4] < b[1] - 8) return; }   // the ground is painted a block at a time (gcPaint)
   if (s[7]) return envDrawFlip(g, im, s, X, Y, alpha);
   const sw = typeof wxSway === 'function' ? wxSway(id, wx, wy, s[6]) : 0;   // trees lean with the wind, feet still (src/weather-fx.js)
   if (alpha !== undefined && alpha < 1) { const a = g.globalAlpha; g.globalAlpha = a * alpha; if (sw) wxLeaning(g, im, s[1], s[2], s[3], s[4], X, Y, sw); else g.drawImage(im, s[1], s[2], s[3], s[4], X, Y, s[3], s[4]); g.globalAlpha = a; }
@@ -3324,11 +3325,15 @@ function drawPlayer3D(g, e, x, y, still) {
     const t = P.task, w = t && h3WorkAt(h3TaskKind(t), t.t0, t.t1, t.beat, t.beatNext); if (w) [clip, fr, tool] = w;
   }
   if (tool && !h3WorkReady(body, clip, tool)) { clip = 'Idle'; fr = 0; tool = null; }
+  if (e === P && !still && !e.clipAt && !P.ghost && H3.shown && !tool && clip !== H3.last) {   // you begin something whose sheets were closed meanwhile: a moment longer in what you did before, while they are unpacked in the background
+    FIG.late = 0; h3Ahead(P, clip, true); const now = performance.now(); if (FIG.late && H3.last && now - (H3.lateAt || (H3.lateAt = now)) < 300) { clip = H3.last; fr = Math.min(fr, figFrames(clip) - 1); } else { H3.last = clip; H3.lateAt = 0; }
+  }
   const job = 'outfit_' + h3Outfit(), w0 = P.ghost ? null : h3Weapon(), wj = P.ghost ? null : tool || w0, pcs = P.ghost ? null : h3Pieces(), whj = P.ghost ? null : h3Whole(), pk = body + job + w0 + pcs + (whj ? whj.job : '');
   const q0 = P.equip || {}, pk2 = pk + (q0.head ? q0.head.id : '') + (q0.shield ? q0.shield.id : '') + (q0.neck ? q0.neck.id : '') + (q0.belt ? q0.belt.id : '') + (q0.cloak ? q0.cloak.id : '') + (still ? clip : '');
-  if (H3.pre !== pk2 && !(SF_ART.remote && e.clipAt)) { H3.pre = pk2; const js = [job, w0, whj && whj.job, P.ghost ? null : n3HelmJob(q0.head && q0.head.id), P.ghost ? null : n3ShieldJob(q0.shield && q0.shield.id), P.ghost ? null : n3NeckJob(q0.neck && q0.neck.id), P.ghost ? null : n3BeltJob(q0.belt && q0.belt.id), P.ghost ? null : capeJob(q0.cloak && q0.cloak.id)].concat(pcs || []), atk = HERO3D.families[(SF.WEAPONS[q0.weapon && q0.weapon.id] || {}).fam] || 'Bash1h';   // still: another person's picture (n3FigureFrame): the clips people use, not the bow and spell clips of everyone in sight
-    if (!still && e === P) H3.mine = [body, js];
-    const all = () => { for (const j of js) for (const c of (j && HERO3D.have[body][j]) || []) if (still ? H3_CORE.includes(c) || c === atk || c === clip : !H3_WORKC.includes(c)) { h3Sheet(body, j, c); if (!still && e === P && (H3_CORE.includes(c) || c === atk) && c !== 'Death') figSoon(H3.img[body + '/' + j + '/' + c], false, true); } }; if (SF_ART.st.quiet) all(); else SF_ART.whenQuiet(all); }   // load every clip of this look at once: no Scout flicker on the first swing. Packed page: only for your own figure in the world, once the town's pictures are in; a character on the list asks for the one clip it stands in
+  const pre = still || e !== P ? 'preOf' : 'pre';   // another person's picture and your own remember apart: they took turns, so every townsman dressed asked for all of your own sheets anew
+  if (H3[pre] !== pk2 && !(SF_ART.remote && e.clipAt)) { H3[pre] = pk2; const js = [job, w0, whj && whj.job, P.ghost ? null : n3HelmJob(q0.head && q0.head.id), P.ghost ? null : n3ShieldJob(q0.shield && q0.shield.id), P.ghost ? null : n3NeckJob(q0.neck && q0.neck.id), P.ghost ? null : n3BeltJob(q0.belt && q0.belt.id), P.ghost ? null : capeJob(q0.cloak && q0.cloak.id)].concat(pcs || []), atk = HERO3D.families[(SF.WEAPONS[q0.weapon && q0.weapon.id] || {}).fam] || 'Bash1h';   // still: another person's picture (n3FigureFrame): the clips people use, not the bow and spell clips of everyone in sight
+    if (!still && e === P) { H3.mine = [body, js]; H3.atk = atk; H3.spare = pcs ? job : null; }   // spare: the whole outfit, which pieces are worn instead of
+    const all = () => { for (const j of js) for (const c of (j && HERO3D.have[body][j]) || []) if (still ? H3_CORE.includes(c) || c === atk || c === clip : !H3_WORKC.includes(c)) { h3Sheet(body, j, c); if (!still && e === P && (H3_CORE.includes(c) || c === atk) && c !== 'Death' && j !== H3.spare) figSoon(H3.img[body + '/' + j + '/' + c], false, true); } }; if (SF_ART.st.quiet) all(); else SF_ART.whenQuiet(all); }   // load every clip of this look at once: no Scout flicker on the first swing. Packed page: only for your own figure in the world, once the town's pictures are in; a character on the list asks for the one clip it stands in
   const hs = h3HitShift(body, clip, e.sect, fr); if (hs) { x += hs[0]; y += hs[1]; }   // a flinch stays on its shadow
   if (!still && e === P && !H3.shown && !P.ghost) { FIG.late = 0; h3Ahead(P, clip, true); if (FIG.late) return false; H3.shown = true; }   // the very first look at yourself: a moment later, but unpacked in the background like everyone else
   const B = h3Box(clip), X = Math.round(x - B.x), Y = Math.round(y - B.y); g.imageSmoothingEnabled = false;
@@ -3361,13 +3366,13 @@ function drawPlayer3D(g, e, x, y, still) {
 }
 /* have every sheet a character's figure is made of in a clip unpacked in the background (the list drawPlayer3D draws from); FIG.late counts those
    that are not yet. now: it waits to be drawn */
-function h3Ahead(ch, clip, now) {
+function h3Ahead(ch, clip, now, keep) {
   const P0 = P; P = Object.assign({ equip: {}, ghost: false }, ch);
   try {
     const q = P.equip || {}, L = P.look || {}, body = h3Body(), wh = h3Whole(), pcs = h3Pieces(), hm = h3HairMode(q.head), head = HERO3D.pieces ? 'piece_' + HERO3D.pieces.head_from + '_' + HERO3D.pieces.head_slot : null;
     const own = wh ? [wh.job, hm === 2 ? null : head] : pcs || ['outfit_' + h3Outfit()], hair = !hm && L.hairStyle && 'hair_' + L.hairStyle, beard = hm !== 2 && L.facialHairStyle && 'beard_' + L.facialHairStyle;
     for (const j of own.concat(hair, beard, P.tool || h3Weapon(), n3HelmJob(q.head && q.head.id), P.tool || q.weapon && EQ.twoHanded(q.weapon) ? null : n3ShieldJob(q.shield && q.shield.id), n3NeckJob(q.neck && q.neck.id), n3BeltJob(q.belt && q.belt.id), capeJob(q.cloak && q.cloak.id))) {
-      if (!j) continue; const s = h3Sheet(body, j, clip) || H3.img[body + '/' + j + '/' + clip]; if (s && !s.rows && s.bg >= 0) { if (s.ready) FIG.late++; figSoon(s, now); } }
+      if (!j) continue; const s = h3Sheet(body, j, clip) || H3.img[body + '/' + j + '/' + clip]; if (s && s.rows) s.t = performance.now(); else if (s && !keep && s.bg >= 0) { if (s.ready) FIG.late++; figSoon(s, now); } }   // open and wanted by somebody near: in use. A finished figure is drawn from its own strip, so its sheets looked idle, were closed 20 s later and opened again within the second, for as long as the budget was full (docs/qa/PHONE_STUTTER.md)
   } finally { P = P0; }
 }
 /* another character's figure through the very same code (the creator's world preview): drawPlayer3D reads the player, so the
@@ -3835,9 +3840,15 @@ function artNear() {
    minutes). Past H3FAR.max those that nobody near has worn for a minute and a half go; people coming near have theirs asked for again (n3Near, src/npc3d.js). The
    whole outfits' standing and walking sheets always stay: a person is drawn from them while the pieces load. */
 const H3FAR = { max: (() => { try { return matchMedia('(pointer:coarse)').matches ? 600 : 1400; } catch (_) { return 700; } })(), idle: 90000, gone: 0 };
+/* your own sheets for what you do now (at peace: standing, walking, running; at war: those of war) stay open and are not counted in the budget of
+   figcuts.js. All your clips together are more than that whole budget on a phone, so they were closed and unpacked again without end */
+function h3Keep() {
+  FIG.own = 0; if (!H3.mine || !P || P.ghost) return; const set = new Set(P.war ? ['WarIdle', 'WarWalk', 'WarRun', 'Hit', H3.atk] : ['Idle', 'Walk', 'Run']); if (H3.last) set.add(H3.last);
+  for (const j of new Set(H3.mine[1])) if (j && j !== H3.spare) for (const c of set) { const s = H3.img[H3.mine[0] + '/' + j + '/' + c]; if (!s) continue; s.t = bsNow; if (s.rows) FIG.own += s.c.width * s.c.height; else figSoon(s, false, true); }
+}
 function h3Far() {
   if (H3.mine) for (const j of H3.mine[1]) for (const c of (j && HERO3D.have[H3.mine[0]][j]) || []) if (!H3_WORKC.includes(c)) H3.use[H3.mine[0] + '/' + j + '/' + c] = bsNow;   // your own: never
-  figTidy(bsNow); const ks = Object.keys(H3.img); let over = ks.length - H3FAR.max; if (over <= 0) return;
+  h3Keep(); figTidy(bsNow); const ks = Object.keys(H3.img); let over = ks.length - H3FAR.max; if (over <= 0) return;
   for (const [t, k] of ks.map(k => [H3.use[k] || 0, k]).sort((a, b) => a[0] - b[0])) { if (over <= 0 || bsNow - t < H3FAR.idle) break; if (/\/outfit_.*\/(Idle|Walk)$/.test(k)) continue; H3.img[k].close(); delete H3.img[k]; delete H3.use[k]; H3FAR.gone++; over--; }
 }
 /* draws one actor and records its real height above the feet for its overhead name (e._nh, back-buffer px; rises fast, settles slowly) */
@@ -3993,26 +4004,71 @@ function drawEffects() {
 function hourOfDay() { return WS ? WS.clock.hourAt(GT) : (GT / 60 + 9) % 24; }   // the world clock (src/world.js, src/living.js)
 function darkness() { return lightNow().dark; }   // kept for callers; the light model is lightNow() in src/living.js
 const PXF = '"Anniabreen Digits", "Pixelify Sans", ui-monospace, monospace';
+/* ---- layers that follow the camera (docs/qa/PHONE_STUTTER.md) ----
+   What lies still on the ground is painted once into a canvas larger than the view and copied from it each frame. The canvas is cut into
+   LAYB px blocks and wraps round: a block that falls behind you is painted over with the one that comes into reach ahead, in its place, so
+   nothing is ever moved. Blocks are painted one a frame, before they are seen, those you walk towards first. Until 24 December the
+   whole uncovered strip was painted in one frame each time you had walked four tiles: the stutter "every few steps" on a warm phone.
+   A new key (another map, snow, view size) paints what is in view at once.
+   paint(L, [x, y, w, h]): paints that rectangle of world pixels; L.x, L.y is the world pixel at the canvas's own 0, 0 for it. */
+const LAYB = 128;
+function newLayer(alpha) { return { alpha, c: null, g: null, x: 0, y: 0, cols: 0, rows: 0, key: null, bx: null, by: null, camX: 0, camY: 0, vx: 0, vy: 0, builds: 0, scrolls: 0, last: 0 }; }   // builds: painted anew; scrolls: blocks painted ahead; last: blocks painted this frame
+const layMod = (v, n) => ((v % n) + n) % n;
+function layPaint(L, paint, bx, by, nx, ny) {   // nx by ny blocks that do not run over the canvas's edge
+  const cx = layMod(bx, L.cols), cy = layMod(by, L.rows); L.x = (bx - cx) * LAYB; L.y = (by - cy) * LAYB; paint(L, [bx * LAYB, by * LAYB, nx * LAYB, ny * LAYB]); L.last += nx * ny;
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const k = (cy + j) * L.cols + cx + i; L.bx[k] = bx + i; L.by[k] = by + j; }
+}
+/* true once everything in view is there; behind the loading cover (slow) a fifth of the view is painted a frame */
+function layReady(L, camX, camY, vw, vh, key, paint, slow) {
+  const cols = Math.ceil(vw / LAYB) + 3, rows = Math.ceil(vh / LAYB) + 3; L.last = 0;
+  if (!L.c) { L.c = document.createElement('canvas'); L.g = L.c.getContext('2d', { alpha: L.alpha }); }
+  if (L.cols !== cols || L.rows !== rows) { L.cols = cols; L.rows = rows; L.c.width = cols * LAYB; L.c.height = rows * LAYB; L.bx = new Int32Array(cols * rows); L.by = new Int32Array(cols * rows); L.key = null; }
+  if (L.key !== key) { L.key = key; L.bx.fill(0x7fffffff); L.builds++; }
+  const has = (x, y) => { const k = layMod(y, rows) * cols + layMod(x, cols); return L.bx[k] === x && L.by[k] === y; };
+  const x0 = Math.floor(camX / LAYB), y0 = Math.floor(camY / LAYB), x1 = Math.ceil((camX + vw) / LAYB) - 1, y1 = Math.ceil((camY + vh) / LAYB) - 1, miss = [];
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (!has(x, y)) miss.push([x, y]);
+  const jump = Math.abs(camX - L.camX) > vw || Math.abs(camY - L.camY) > vh; L.vx = jump ? 0 : L.vx * .8 + (camX - L.camX) * .2; L.vy = jump ? 0 : L.vy * .8 + (camY - L.camY) * .2; L.camX = camX; L.camY = camY;
+  if (miss.length) {
+    if (slow) { for (const m of miss.splice(0, Math.ceil((x1 - x0 + 1) * (y1 - y0 + 1) / GC_STRIPS))) layPaint(L, paint, m[0], m[1], 1, 1); return !miss.length; }
+    if (miss.length < 8) for (const m of miss) layPaint(L, paint, m[0], m[1], 1, 1);
+    else {   // most of the view: in the (at most four) pieces the canvas's edges cut it into, which is less work than block by block
+      const cut = (a, b, n) => { const e = (Math.floor(a / n) + 1) * n; return e > b ? [[a, b]] : [[a, e - 1], [e, b]]; };
+      for (const [ya, yb] of cut(y0, y1, rows)) for (const [xa, xb] of cut(x0, x1, cols)) if (miss.some(([x, y]) => x >= xa && x <= xb && y >= ya && y <= yb)) layPaint(L, paint, xa, ya, xb - xa + 1, yb - ya + 1);
+    }
+    return true;
+  }
+  /* one block round the view: which comes into sight first, in frames, as the camera moves now */
+  const next = [], when = (gap, v) => v > .05 ? gap / v : 1e4 + gap;
+  for (let y = y0 - 1; y <= y1 + 1; y++) for (let x = x0 - 1; x <= x1 + 1; x++) { if (x >= x0 && x <= x1 && y >= y0 && y <= y1 || has(x, y)) continue;
+    next.push([Math.max(x < x0 ? when(camX - x0 * LAYB, -L.vx) : x > x1 ? when(x * LAYB - camX - vw, L.vx) : 0, y < y0 ? when(camY - y0 * LAYB, -L.vy) : y > y1 ? when(y * LAYB - camY - vh, L.vy) : 0), x, y]); }
+  if (!next.length) return true; next.sort((a, b) => a[0] - b[0]);
+  let n = 1; next.forEach((q, i) => { n = Math.max(n, Math.ceil((i + 1) / Math.max(1, q[0]))); });   // more only when they would come too late (few frames a second, a galloping horse)
+  for (const q of next.slice(0, n)) { layPaint(L, paint, q[1], q[2], 1, 1); L.scrolls++; }
+  return true;
+}
+/* the rectangle x, y, w, h (world pixels, painted before) copied into g at the same world pixels */
+function layCopy(L, g, x, y, w, h) {
+  const cw = L.cols * LAYB, ch = L.rows * LAYB;
+  for (let yy = y; yy < y + h;) { const sy = layMod(yy, ch), hh = Math.min(ch - sy, y + h - yy); for (let xx = x; xx < x + w;) { const sx = layMod(xx, cw), ww = Math.min(cw - sx, x + w - xx); g.drawImage(L.c, sx, sy, ww, hh, xx, yy, ww, hh); xx += ww; } yy += hh; }
+}
 /* ---- the ground cache (performance pass, Deck and phones): ground tiles, their overlays (shorelines, verges, floors) and the
-   Hearthwake ground snow do not change from frame to frame, so they are drawn once into a layer GCACHE.M px larger than the view
-   on every side and copied each frame (one drawImage instead of ~1200). When the view nears the layer's edge the layer scrolls:
-   the part still in view is copied across and only the newly uncovered strips are drawn (clipped, every tile that touches them,
-   in the same order), so walking never redraws the whole ground at once. The whole layer is redrawn when the map, a building,
-   the snow or the view size changes. Overworld only (dungeons animate their fallback water). ?gcache=off draws the ground every
-   frame as before. Pixel-identical: every tile lands on the same whole pixel, and a clipped redraw equals a full one. */
-const GCACHE = { on: !/[?&#]gcache=off\b/.test(location.search + location.hash), c: null, g: null, c2: null, g2: null, x: 0, y: 0, w: 0, h: 0, key: '', mask: null, builds: 0, scrolls: 0, M: 160, moves: new Set(), miss: new Set(), painting: false, todo: [] };   // miss: atlases a painted tile wanted that were not in yet (only their arrival redraws the layer: every late atlas used to, a dozen whole redraws in the first seconds online); moves: dungeon levels with floor tiles that change by themselves (fallback water, no kit art), drawn every frame as before
-const GC_STRIPS = 5;   // a new layer is drawn in this many strips (GCACHE.todo), one a frame, while the loading cover hides the world
+   Hearthwake ground snow do not change from frame to frame, so they are drawn once into such a layer and copied each frame (a few drawImage
+   instead of ~1200). A block is drawn clipped, with every tile that touches it, in the same order as the whole. The whole layer is
+   redrawn when the map, a building, the snow or the view size changes. Overworld and dungeons (those whose fallback water moves are drawn
+   every frame). ?gcache=off draws the ground every frame as before. Pixel-identical: every tile lands on the same whole pixel, and a clipped
+   redraw equals a full one. */
+const GCACHE = Object.assign(newLayer(false), { on: !/[?&#]gcache=off\b/.test(location.search + location.hash), mask: null, maskN: 0, moves: new Set(), miss: new Set(), painting: false, box: [0, 0, 0, 0], copy: (g, x, y, w, h) => layCopy(GCACHE, g, x, y, w, h) });   // miss: atlases a painted tile wanted that were not in yet (only their arrival redraws the layer: every late atlas used to, a dozen whole redraws in the first seconds online); moves: dungeon levels with floor tiles that change by themselves (fallback water, no kit art), drawn every frame as before; box: what is being painted, so that envDraw leaves out what lies outside it
+const GC_STRIPS = 5;   // a new layer is drawn in about this many frames while the loading cover hides the world
 function tileBounds(cx, cy, w, h) {
   const inv = (sx, sy) => [(sx / HW + sy / HH) / 2, (sy / HH - sx / HW) / 2], cs = [inv(cx, cy), inv(cx + w, cy), inv(cx, cy + h), inv(cx + w, cy + h)];
   return [Math.floor(Math.min(...cs.map(c => c[0]))) - 2, Math.ceil(Math.max(...cs.map(c => c[0]))) + 4, Math.floor(Math.min(...cs.map(c => c[1]))) - 2, Math.ceil(Math.max(...cs.map(c => c[1]))) + 4];
 }
-/* draws the ground passes for the world-pixel rectangles rs ([x, y, w, h], inside the layer) into the layer g, clipped to them */
-function gcPaint(g, rs, up, dun) { GCACHE.painting = true; try { gcTiles(g, rs, up, dun); } finally { GCACHE.painting = false; } }
-function gcTiles(g, rs, up, dun) {
-  const C = GCACHE; g.save(); g.setTransform(1, 0, 0, 1, -C.x, -C.y); g.beginPath(); for (const r of rs) g.rect(r[0], r[1], r[2], r[3]); g.clip();
-  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.fillStyle = dun ? '#000' : '#0a1a30'; for (const r of rs) g.fillRect(r[0], r[1], r[2], r[3]); g.imageSmoothingEnabled = false;
-  const cx = Math.min(...rs.map(r => r[0])), cy = Math.min(...rs.map(r => r[1])), w = Math.max(...rs.map(r => r[0] + r[2])) - cx, h = Math.max(...rs.map(r => r[1] + r[3])) - cy;
-  const hit = (X, Y) => { for (const r of rs) if (X >= r[0] - 96 && X <= r[0] + r[2] + 96 && Y >= r[1] - 96 && Y <= r[1] + r[3] + 64) return true; return false; };
+/* draws the ground passes for the world-pixel rectangle r ([x, y, w, h], inside the layer) into the layer g, clipped to it */
+function gcPaint(g, r, up, dun) { GCACHE.painting = true; GCACHE.box = [r[0], r[1], r[0] + r[2], r[1] + r[3]]; try { gcTiles(g, r, up, dun); } finally { GCACHE.painting = false; } }
+function gcTiles(g, r, up, dun) {
+  const C = GCACHE, [cx, cy, w, h] = r; g.save(); g.setTransform(1, 0, 0, 1, -C.x, -C.y); g.beginPath(); g.rect(cx, cy, w, h); g.clip();
+  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.fillStyle = dun ? '#000' : '#0a1a30'; g.fillRect(cx, cy, w, h); g.imageSmoothingEnabled = false;
+  const hit = (X, Y) => X >= cx - 96 && X <= cx + w + 96 && Y >= cy - 96 && Y <= cy + h + 64;
   const [x0, x1, y0, y1] = tileBounds(cx - 96, cy - 96, w + 192, h + 160);
   if (dun) {
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (!hit(X, Y) || VOID[y * W + x] || levelAt(x, y) !== dun) continue; const t = tAt(x, y), gid = dunGroundId(t, x, y); if (gid) envDraw(g, gid, x, y); else { g.drawImage(ground(t, x, y, 0), X - 34, Y - 2); if (t === T.WA || t === T.SH || t === T.RB || t === T.MR) GCACHE.moves.add(dun); } if (gid) dunGroundOver(g, t, x, y); }
@@ -4025,25 +4081,10 @@ function gcTiles(g, rs, up, dun) {
   g.restore();
 }
 function groundCached(g0, camX, camY, vw, vh, up, dun) {
-  const C = GCACHE, M = C.M, w = vw + 2 * M, h = vh + 2 * M, hwOn = typeof HWK !== 'undefined', hw = hwOn ? (HWK.applied ? 1 : 0) + (SETTINGS.snow !== false ? 2 : 0) : 0, mask = hwOn ? HWK.mask : null;
-  const key = MAPV + '|' + ENVN + '|' + KBUILD.length + '|' + (typeof WG !== 'undefined' && WG.on ? 1 : 0) + '|' + hw + '|' + (up ? 1 : 0) + '|' + vw + 'x' + vh + '|' + (dun || 0);
-  const inside = C.c && camX - M / 4 >= C.x && camY - M / 4 >= C.y && camX + vw + M / 4 <= C.x + C.w && camY + vh + M / 4 <= C.y + C.h;
-  if (!C.c || key !== C.key || mask !== C.mask || C.todo.length && !inside) {   // everything again
-    if (!C.c) { C.c = document.createElement('canvas'); C.g = C.c.getContext('2d', { alpha: false }); C.c2 = document.createElement('canvas'); C.g2 = C.c2.getContext('2d', { alpha: false }); }
-    for (const c of [C.c, C.c2]) if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
-    C.x = camX - M; C.y = camY - M; C.w = w; C.h = h; C.key = key; C.mask = mask; C.builds++; C.miss.clear(); C.todo = [];
-    if (SF_ART.covered()) for (let i = 0; i < GC_STRIPS; i++) { const a = Math.round(h * i / GC_STRIPS), b = Math.round(h * (i + 1) / GC_STRIPS); C.todo.push([C.x, C.y + a, w, b - a]); }
-    else gcPaint(C.g, [[C.x, C.y, w, h]], up, dun);
-  } else if (!inside) {   // scroll: keep what is still in the layer, draw the uncovered strips
-    const nx = camX - M, ny = camY - M, ox = C.x, oy = C.y, g2 = C.g2; g2.setTransform(1, 0, 0, 1, 0, 0); g2.globalAlpha = 1; g2.globalCompositeOperation = 'copy'; g2.drawImage(C.c, ox - nx, oy - ny); g2.globalCompositeOperation = 'source-over';
-    [C.c, C.c2] = [C.c2, C.c]; [C.g, C.g2] = [C.g2, C.g]; C.x = nx; C.y = ny; C.scrolls++;
-    const rs = [], ix0 = Math.max(nx, ox), ix1 = Math.min(nx + w, ox + w), iy0 = Math.max(ny, oy), iy1 = Math.min(ny + h, oy + h);
-    if (ix0 >= ix1 || iy0 >= iy1) rs.push([nx, ny, w, h]);
-    else { if (iy0 > ny) rs.push([nx, ny, w, iy0 - ny]); if (iy1 < ny + h) rs.push([nx, iy1, w, ny + h - iy1]); if (ix0 > nx) rs.push([nx, iy0, ix0 - nx, iy1 - iy0]); if (ix1 < nx + w) rs.push([ix1, iy0, nx + w - ix1, iy1 - iy0]); }
-    if (rs.length) gcPaint(C.g, rs, up, dun);
-  }
-  if (C.todo.length) { if (SF_ART.covered()) { gcPaint(C.g, [C.todo.shift()], up, dun); if (C.todo.length) return false; } else for (const r of C.todo.splice(0)) gcPaint(C.g, [r], up, dun); }
-  g0.drawImage(C.c, camX - C.x, camY - C.y, vw, vh, camX, camY, vw, vh); return true;   // false: not whole yet
+  const C = GCACHE, hwOn = typeof HWK !== 'undefined', hw = hwOn ? (HWK.applied ? 1 : 0) + (SETTINGS.snow !== false ? 2 : 0) : 0; if (hwOn && HWK.mask !== C.mask) { C.mask = HWK.mask; C.maskN++; }
+  const key = MAPV + '|' + ENVN + '|' + KBUILD.length + '|' + (typeof WG !== 'undefined' && WG.on ? 1 : 0) + '|' + hw + '|' + C.maskN + '|' + (up ? 1 : 0) + '|' + vw + 'x' + vh + '|' + (dun || 0); if (C.key !== key) C.miss.clear();
+  if (!layReady(C, camX, camY, vw, vh, key, (L, r) => gcPaint(L.g, r, up, dun), SF_ART.covered())) return false;   // not whole yet
+  layCopy(C, g0, camX, camY, vw, vh); return true;
 }
 function render() {
   if (!P) return; if (DETL.dirty) detlApply(); artNear(); const LW = LB.width, LH = LB.height, vw = LW, vh = LH;
@@ -6213,7 +6254,7 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
   return addEnt({ kind: 'mon', type, name: d.n, x, y, hp: d.hp, max: d.hp, state: 'idle', home: { x, y }, sect: 0, ward: 0 }); }
 /* __SF is a development and test hook (the browser suites drive the game through it). It is not a security boundary: anything
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
-window.__SF = { FIG, figPx, figWhole, figRow, h3Sheet, ARW, SPQ, logRects, log, BSU, BSL, pxOf, BSMEM, H3FAR, bsBytes, bsDrop, bsBlit, bsNeed, artNear, get DRG() { return DRG; }, get DRR() { return DRR; }, drgLift, drgNews, GCACHE, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, mktShopIds, mktDemandSave, mktDemandLoad, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navWarm, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').putImageData(miniPixels(0, 0, W, H), 0, 0); return c; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, BANKS, bankOf, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, petSpot, PETNAV, PET_NAV, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; }, KEEN, keenTick, keenOn, skillUse, npName, disguiseEnd, disguiseWear, disguiseShownName, disguiseShownLook, lawFace };   // SBX-6: disguise kits (tests/magery-smoke/disguise.js)
+window.__SF = { FIG, figPx, figWhole, figRow, h3Sheet, ARW, SPQ, logRects, log, BSU, BSL, pxOf, BSMEM, H3FAR, bsBytes, bsDrop, bsBlit, bsNeed, artNear, get DRG() { return DRG; }, get DRR() { return DRR; }, drgLift, drgNews, GCACHE, layCopy, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, mktShopIds, mktDemandSave, mktDemandLoad, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navWarm, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').putImageData(miniPixels(0, 0, W, H), 0, 0); return c; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, BANKS, bankOf, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, petSpot, PETNAV, PET_NAV, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; }, KEEN, keenTick, keenOn, skillUse, npName, disguiseEnd, disguiseWear, disguiseShownName, disguiseShownLook, lawFace };   // SBX-6: disguise kits (tests/magery-smoke/disguise.js)
 window.__SF.envArt = () => ({ got: Object.keys(ENVI).length, all: Object.keys(ENV_ATLAS).length, fail: ENVI_FAIL.slice() });   // tests/web-pack
 window.__SF.mktPurse = mktPurse;   // tests: the keeper's market purse (SBX-3 work orders smoke)
 Object.assign(window.__SF, { drawBlood, drawHeroCorpse, corpseIsPerson, drawFigure3D });   // tests: corpses (src/corpses.js)

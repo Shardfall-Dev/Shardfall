@@ -1,5 +1,6 @@
 # Client frame-cost smoke (performance pass for the Steam Deck and phones): the cheap-drawing paths stay correct and stay cheap.
 # Runs the built game over http in Chrome at the Steam Deck's 1280 x 800 and a phone's 844 x 390 (pixel ratio 3), in Abeerdoom.
+#   · walking paints the ground and settled snow ahead a small block at a time, never a whole strip in one frame (the phone stutter of 24 December);
 #   · the ground cache (GCACHE in src/game.js) draws exactly the same picture as drawing every ground tile (?gcache=off path),
 #     standing still, after walking far enough that the layer scrolls many times, and after a tile changes under it;
 #     walking scrolls the layer and never redraws it whole;
@@ -43,6 +44,14 @@ DIFF = """() => { const S = __SF, P = S.P, g = S.LB.getContext('2d'), pn = perfo
     P.x = G.center.x; P.y = G.center.y + 4; const noon = lum(); S.WS.clock.setHour(S.GT, 0); const night = lum(); S.WS.clock.setHour(S.GT, 12); out.darker = night < noon * .8; out.lightQ = S.LIGHT_Q;
     return out;
   } finally { performance.now = pn; } }"""
+# walking paints the ground, and settled snow, a small piece at a time (docs/qa/PHONE_STUTTER.md). Counted in blocks, so the machine's speed does not matter
+AHEAD = """() => { const S = __SF, P = S.P, G = S.GCACHE, X = __WXFX, G0 = S.lifeTownGeo('abeerdoom'), out = {}, wx = [X.snow, X.still], O = S.SETTINGS.weather;
+  try { const cover = () => { const L = X.cover, c = document.createElement('canvas'); c.width = S.LB.width; c.height = S.LB.height; const g = c.getContext('2d', { willReadFrequently: true }); g.translate(-Math.floor(L.camX), -Math.floor(L.camY)); S.layCopy(L, g, L.camX, L.camY, c.width, c.height); return g.getImageData(0, 0, c.width, c.height).data; };
+    for (const [k, dx, dy, n] of [['walk', .1, 0, 200], ['slant', .07, .07, 160], ['gallop', -.3, .1, 90]]) { P.x = G0.center.x; P.y = G0.center.y + 4; X.snow = 1; for (let i = 0; i < 70; i++) { X.snow = 1; S.render(); }
+      const b0 = G.builds, c0 = X.cover.builds, s0 = G.scrolls; let most = 0, snow = 0; for (let i = 0; i < n; i++) { P.x += dx; P.y += dy; X.snow = 1; S.render(); most = Math.max(most, G.last); snow = Math.max(snow, X.cover.last); }
+      const a = cover(); X.cover.key = null; X.snow = 1; S.render(); const b = cover(); let d = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) d++;
+      out[k] = { most, snow, ahead: G.scrolls - s0, builds: G.builds - b0, coverBuilds: X.cover.builds - 1 - c0, diff: d, all: G.cols * G.rows }; }
+    return out; } finally { [X.snow, X.still] = wx; } }"""
 DUNGEONS = """() => { const S = __SF, P = S.P, g = S.LB.getContext('2d'), pn = performance.now.bind(performance), fake = pn(); performance.now = () => fake;
   try { const grab = () => { S.render(); return g.getImageData(0, 0, S.LB.width, S.LB.height).data; }, both = () => { grab(); const a = grab(); S.GCACHE.on = false; const b = grab(); S.GCACHE.on = true; let n = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) n++; return n; };
     const out = {}; for (const L of S.LEVELS) { if (out[L.dg]) continue; let at = null; for (let y = L.y0 + 12; y < L.y0 + 84 && !at; y++) for (let x = L.x0 + 12; x < L.x0 + 84; x++) if (S.canStand(P, x + .5, y + .5) && S.canStand(P, x + 3.5, y + 2.5)) { at = [x + .5, y + .5]; break; } if (!at) continue;
@@ -73,6 +82,11 @@ with sync_playwright() as p:
     r = pg.evaluate(DIFF)
     check(r['still'] == 0, f'{name}: the ground cache draws the same picture as drawing every tile', r)
     check(r['walked'] == 0 and r['scrolls'] >= 4 and r['rebuilds'] == 0, f"{name}: walking scrolls the layer ({r['scrolls']} scrolls, no full redraw) and the picture stays the same", r)
+    if name != 'laptop':
+      a = pg.evaluate(AHEAD); w, s, q = a['walk'], a['slant'], a['gallop']
+      check(all(v['ahead'] > 5 and v['builds'] == 0 and v['coverBuilds'] == 0 for v in a.values()) and max(w['most'], s['most'], w['snow'], s['snow']) <= 2 and max(q['most'], q['snow']) <= 4,
+        f"{name}: walking never paints much ground or snow in one frame (at most {max(w['most'], s['most'])} of {w['all']} blocks, {q['most']} at a gallop)", a)
+      check(all(v['diff'] == 0 for v in a.values()), f'{name}: snow painted a piece at a time is the same picture as painted at once', a)
     check(r['tileChanged'] == 0 and r['tileBack'] == 0, f'{name}: a tile change under the cache shows at once', r)
     # the laptop's picture is four times the Deck's: the budget and "never the view" are for the other two (its own steps are checked below)
     if name != 'laptop': check(r['draws'] < 700, f"{name}: a frame in Abeerdoom takes {r['draws']} image draws (budget 700; ~1,400 before the ground cache)", r)

@@ -38,6 +38,11 @@ Played online by two to four characters at once, on a computer and a phone: kill
 ## vNEXT — A tinker in Abeerdoom
 
 - **Odo Cogwell, tinker**, works at Oakheart Joinery in Abeerdoom. He teaches Tinkering up to 33.0, sells the tinker's tools and buys like every tinker, offline and online. Before, the nearest tinkers were in Mynoc and Vespar.
+## vNEXT — No more stutter every few steps on a phone
+
+- The ground, and snow that has settled, are painted ahead of you a small piece at a time. Before, a whole strip was painted in one frame every four tiles or so.
+- Your own clothes stay loaded while you walk. Once a phone's picture limit was reached they were unloaded and loaded again without end.
+- Measured in Safari's engine and Chrome, not on a real iPhone: `docs/qa/PHONE_STUTTER.md`.
 
 ## vNEXT — Sign up without a beta code
 

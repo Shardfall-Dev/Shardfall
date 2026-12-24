@@ -6,6 +6,7 @@
 #   · figure sheets nobody near wears go past their limit, never the player's own, and a townsman's come back.
 #   · a figure sheet is cut to its paint and draws the same pixels as the whole picture; unpacked ahead for people near the screen;
 #     past the budget those unused for a while are closed, and open again;
+#   · with the budget full, sheets still in use are not closed and unpacked again without end (the phone stutter of 24 December);
 #   · the pictures of mining, chopping and fishing are fetched only when somebody works, and let go afterwards;
 # usage: python3 tests/perf/memory.py Shardfall_v0.335.html [/path/to/chrome]
 import functools, http.server, json, os, sys, threading
@@ -48,6 +49,11 @@ RUN = """async () => { const S = __SF, P = S.P, B = S.BESTIARY, F = B.frame, M =
   { const H = S.H3, W = k => /\\/(Mine|Chop|Fish)$/.test(k), at = () => Object.keys(H.img).filter(W), n0 = at().length, opened = () => at().filter(k => H.img[k].rows).length, n = { skill: 'mining', x: Math.floor(P.x) + 1, y: Math.floor(P.y) };
     const t = P.task = { kind: 'gather', label: 'Test', still: true, x0: P.x, y0: P.y, node: n, t0: S.GT, t1: S.GT + 60, pct: 0, done() { } }; const ok = await wait(() => { S.render(); return H.img[H.mine[0] + '/weapon_pickaxe/Mine'] && H.img[H.mine[0] + '/weapon_pickaxe/Mine'].rows && at().every(k => H.img[k].rows); }), mid = at().length, bg = at().every(k => H.img[k].bg === 0);
     if (P.task === t) P.task = null; S.H3FAR.max = 1; for (const k of at()) H.use[k] = performance.now() - 1e6; S.render(); for (const k of at()) H.use[k] = performance.now() - 1e6; tick(); out.work = [n0, ok, mid, bg, at().length]; S.H3FAR.max = 1e9; }
+  // over the budget nothing goes round in circles: your own sheets for what you do stay open, however many others are dressed meanwhile (docs/qa/PHONE_STUTTER.md)
+  { const FG = S.FIG, H = S.H3, max = FG.max, seen = {}, g = document.createElement('canvas').getContext('2d'); P.x = 1000; P.y = 700; FG.max = 1; const own = c => H.mine[1].filter(j => j && j !== H.spare).map(j => H.img[H.mine[0] + '/' + j + '/' + c]).filter(Boolean);
+    let was = new Set(FG.open); out.again = []; for (let i = 0; i < 70; i++) { S.drawFigure3D(g, { look: { body: i % 2 ? 'female' : 'male' }, equip: {} }, 'Idle', 0, 0, 0, 0); for (const s of FG.open) s.t = performance.now() - 1e6; S.render(); tick(); await new Promise(r => setTimeout(r, 60));
+      for (const s of FG.open) if (!was.has(s)) seen[s.k] = (seen[s.k] || 0) + 1; was = new Set(FG.open); }
+    out.again = Object.entries(seen).filter(([k, n]) => n > 1 && k.startsWith(H.mine[0] + '/')).map(x => x.join(' x')); out.ownOpen = ['Idle', 'Walk', 'Run'].map(c => own(c).length > 3 && own(c).every(s => s.rows)); FG.max = max; }
   return out; }"""
 with sync_playwright() as p:
   b = p.chromium.launch(executable_path=chrome, args=['--no-sandbox'])
@@ -57,6 +63,7 @@ with sync_playwright() as p:
   lim = pg.evaluate('() => [__SF.BSMEM.max, __SF.H3FAR.max]'); check(lim == [64e6, 600], 'a touch screen has the small budgets', lim)
   r = pg.evaluate(RUN)
   check(r['loaded'] and r['share'] < .45 and not r['held'], f"a wide sheet is kept as its painted parts (at most {r['share']:.0%} of the sheet), the sheet itself is let go", r)
+  check(r['ownOpen'] == [True] * 3 and not r['again'], 'over the budget your own standing, walking and running sheets stay open, and none is closed and unpacked over and over', [r['ownOpen'], r['again'][:8]])
   check(r['kept'], 'a species just outside the screen is not let go', r)
   check(not r['left'] and not r['aliases'], 'the species nobody near needs go, with their variants', r)
   check(all(r['stub']), 'one that was let go is still drawn as itself, standing, and a body lying down, until its sheet is back', r)
