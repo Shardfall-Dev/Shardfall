@@ -124,3 +124,23 @@ test('changing the code: old passes stop, members stay, the new code counts from
     assert.equal((await new Client(s4.base).get('/api/config')).json.beta, null); await signUp(s4);
   } finally { await s4?.close(); await s3?.close(); await s2?.close(); await s1.close(); }
 });
+
+test('BETA_CODE "open": no code asked, the tick and the limit stay, an old typed code still gets in', async () => {
+  const key = crypto.randomBytes(32).toString('base64');
+  const before = await start({ SESSION_ENCRYPTION_KEY: key });   // one account and one unfinished sign-up, both made with a code
+  const member = new Client(before.base), m = uniqueEmail('member'); await give(member); await direct(m); assert.equal((await login(member, m)).status, 200);
+  const waiting = new Client(before.base), w = uniqueEmail('waiting'); await give(waiting); await waiting.post('/api/auth/register', { email: w, password: PASSWORD });
+  const link = (await waitForEmail(w)).link;
+  const s = await startServer({ BETA_CODE: 'open', BETA_MAX_ACCOUNTS: '4', SESSION_ENCRYPTION_KEY: key }, { dbUrl: before.dbUrl }); open.push(s);
+  assert.deepEqual((await new Client(s.base).get('/api/config')).json.beta, { open: true, code: false });
+  const later = new Client(s.base); await later.follow(link); assert.equal((await login(later, w)).status, 200, 'a sign-up begun with the code finishes without it');
+  const c = new Client(s.base), email = uniqueEmail('nocode');
+  assert.equal((await c.post('/api/auth/register', { email, password: PASSWORD })).json.error.code, 'beta_code_required', 'the box must still be ticked');
+  assert.equal((await c.post('/api/auth/beta', { accept: false })).json.error.code, 'beta_accept');
+  assert.equal((await c.post('/api/auth/beta', { accept: true })).status, 200);
+  assert.equal((await c.post('/api/auth/register', { email, password: PASSWORD })).status, 200);
+  await c.follow((await waitForEmail(email)).link); assert.equal((await c.session()).authenticated, true);
+  const typed = new Client(s.base), t = uniqueEmail('typed'); assert.equal((await give(typed, 'WHATEVER-1')).status, 200); await direct(t); assert.equal((await login(typed, t)).status, 200);
+  assert.equal((await new Client(s.base).post('/api/auth/beta', { accept: true })).json.error.code, 'beta_full', 'accounts made with the code count towards the limit');
+  assert.equal((await login(new Client(s.base), m)).status, 200);
+});

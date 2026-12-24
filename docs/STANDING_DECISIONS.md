@@ -457,7 +457,7 @@ Routing to the game's mailbox). The closed beta is for players aged 16 or older;
 
 The rules, privacy and terms pages name the company as responsible, never the owner personally: no personal name or personal
 e-mail address on them.
-## Closed beta with one shared code (owner, 2026-12-23)
+## Closed beta with one shared code (owner, 2026-12-23; code dropped 2026-12-24, see below)
 
 "And create account with code", "Like I send one same code to everyone." The closed beta on the test realm takes new accounts only with one
 code, the same for everyone; 16 or older; characters are wiped before launch. The code is a server secret and never goes into the
@@ -507,3 +507,8 @@ is never in the repository or on the site. `site/content/release.json` "beta"; r
 
 On the question of switching on the raiding warband: "Test server first". `WARBAND` is on for the test realm (`server/deploy/fly.staging.toml`)
 and stays off everywhere else until the owner says so. `docs/design/WARBAND.md`.
+
+## Beta with no code (owner, 2026-12-24)
+
+"U know what fuck this password for beta." The closed beta's shared code is dropped: `BETA_CODE` = `open` on the realm. The 16+ and wipe
+tick, e-mail confirmation and the account and online limits stay. This replaces the one-code rule below. `docs/server/BETA_CODE.md`.

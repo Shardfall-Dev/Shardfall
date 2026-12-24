@@ -59,7 +59,7 @@ function onBootFromUrl() {
   const err = q.get('auth_error'), notice = q.get('auth_notice'), linked = q.get('linked');
   try { const u = new URL(location.href); ['online', 'auth_error', 'auth_notice', 'linked', 'reauth'].forEach(k => u.searchParams.delete(k)); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (e) { }
   const note = err ? '' : notice ? ON_AUTH_MSG[notice] || '' : st === 'verified' ? 'Your email address is confirmed. Welcome to Anniabreen Online.' : linked ? 'Sign-in method linked.' : '';
-  onOpen({ verified: 'roster', roster: 'roster', reset: 'reset', account: 'account', signin: 'signin' }[st] || 'signin', note).then(() => { if (err) { ON.err = ON_AUTH_MSG[err] || ON_AUTH_MSG.failed; ON.betaAsk = err === 'beta_code_required'; ccRender(); } });
+  onOpen({ verified: 'roster', roster: 'roster', reset: 'reset', account: 'account', signin: 'signin' }[st] || 'signin', note).then(() => { if (err) { ON.err = onAuthMsg(err); ON.betaAsk = err === 'beta_code_required'; ccRender(); } });
   return true;
 }
 
@@ -316,18 +316,21 @@ const onField = (id, label, type, extra) => `<div class="ccfield"><label class="
 /* closed beta (server/src/auth/beta.ts, docs/server/BETA_CODE.md): one shared code, typed once by a new player. Shown on Create an account,
    and on Sign in only after the server says this sign-in has no game account yet. The server keeps the rule; this only asks. */
 const onBetaOn = () => !!(ON.cfg && ON.cfg.beta), onBetaFull = () => onBetaOn() && !ON.cfg.beta.open;
+const onBetaCode = () => !(ON.cfg && ON.cfg.beta && ON.cfg.beta.code === false);   // false: the server asks for no code, only the tick
+const onAuthMsg = c => c === 'beta_code_required' && !onBetaCode() ? 'Tick the box below (16 or older, characters are wiped before launch), then sign in again.' : ON_AUTH_MSG[c] || ON_AUTH_MSG.failed;
 function onBetaHtml() {
   if (!onBetaOn()) return ''; const b = ON.betaVal || {};
-  return `${onField('on-beta', 'Beta code', 'text', `autocomplete="off" ${ON_KB} maxlength="100" required value="${onEsc(b.code || '')}"`)}
+  return `${onBetaCode() ? onField('on-beta', 'Beta code', 'text', `autocomplete="off" ${ON_KB} maxlength="100" required value="${onEsc(b.code || '')}"`) : ''}
     <label class="ccchk onbeta"><input type="checkbox" id="on-betaok"${b.ok ? ' checked' : ''}> <span>I am <b>16 or older</b>, and I understand this is a test: <b>all characters and everything they own are wiped before launch</b>.</span></label>`;
 }
 async function onBetaSend(may) {   // nothing to do when the code is not asked for on this screen; may: an empty one is fine (someone else, with an account, signs in here)
-  const el = document.getElementById('on-beta'); if (!el || may && !el.value.trim()) return; const ok = document.getElementById('on-betaok');
-  ON.betaVal = { code: el.value.trim(), ok: !!(ok && ok.checked) };
-  if (!ON.betaVal.code) throw { message: 'Enter your beta code.', at: 'on-beta' };
+  const ok = document.getElementById('on-betaok'), el = document.getElementById('on-beta'); if (!ok || may && !(el ? el.value.trim() : ok.checked)) return;
+  ON.betaVal = { code: el ? el.value.trim() : '', ok: ok.checked };
+  if (el && !ON.betaVal.code) throw { message: 'Enter your beta code.', at: 'on-beta' };
   if (!ON.betaVal.ok) throw { message: 'Tick the box to go on: you must be 16 or older, and characters are wiped before launch.', at: 'on-betaok' };
-  try { await onApi('POST', '/api/auth/beta', { code: ON.betaVal.code, accept: true }); } catch (e) { if (e.code === 'beta_code_wrong') e.at = 'on-beta'; if (e.code === 'beta_full') { ON.cfg.beta.open = false; ON.betaAsk = false; } throw e; }
+  try { await onBetaPass(ON.betaVal.code); } catch (e) { if (e.code === 'beta_code_wrong') e.at = 'on-beta'; if (e.code === 'beta_full') { ON.cfg.beta.open = false; ON.betaAsk = false; } throw e; }
 }
+const onBetaPass = code => onApi('POST', '/api/auth/beta', code ? { code, accept: true } : { accept: true });
 const ON_PROV_NAME = { google: 'Google', apple: 'Apple', discord: 'Discord' };
 function onProvidersHtml() {
   const p = ON.cfg && ON.cfg.providers || {}; const b = [];
@@ -398,7 +401,7 @@ function onFixMail() {
 async function onResend() {
   const R = ON.reg; if (!R || onResendLeft()) return;
   const body = onCaptchaBody(Object.assign({}, R.body));
-  if (R.beta) await onApi('POST', '/api/auth/beta', { code: R.beta.code, accept: true });   // the code's pass lasts an hour
+  if (R.beta) await onBetaPass(R.beta.code);   // the pass lasts an hour
   try { await onApi('POST', '/api/auth/register', body); }
   catch (e) { if (e.status === 429) onResendWait(); throw e; }
   onResendWait(); ON.msg = 'Asked again. Only the newest email works.';
@@ -599,7 +602,7 @@ function onDrawPortraits() { onCaptchaMount(); document.querySelectorAll('#ccin 
 
 /* ---- events (delegated from the title screen's listeners in src/creation-ui.js) ---- */
 async function onClick(c, d) {
-  if (c === 'on-prov') return document.getElementById('on-beta') ? onAct(async () => { await onBetaSend(); location.assign('/api/auth/oauth/' + d.p); }) : undefined;   // a plain link to the provider start: the browser navigates (with the beta code asked for, the code goes first)
+  if (c === 'on-prov') return document.getElementById('on-betaok') ? onAct(async () => { await onBetaSend(); location.assign('/api/auth/oauth/' + d.p); }) : undefined;   // a plain link to the provider start: the browser navigates (with the beta code asked for, the code goes first)
   if (c === 'on-home') { onLobbyClose(true); CCD.screen = 'home'; ccRender('[data-c=online]'); return; }
   if (c === 'on-home' || c === 'on-view') ON.reg = null;   // what was typed at sign-up is not kept past this
   if (c === 'on-fixmail') return onFixMail();
@@ -650,7 +653,7 @@ async function onSubmit(form) {
   let at = null;
   await onAct(async () => { try {
     ON.msg = '';
-    if (f === 'signin') { if (!v('on-email') || !v('on-pw')) throw { message: 'Enter your email and password.' }; await onBetaSend(true); let r; try { r = await onApi('POST', '/api/auth/login', onCaptchaBody({ email: v('on-email'), password: v('on-pw') })); } catch (e) { if (e.code === 'beta_code_required') { ON.betaAsk = true; e.at = 'on-beta'; e.message = ON_AUTH_MSG.beta_code_required; } throw e; } ON.betaAsk = false; ON.betaVal = null; ON.reg = null; await onRefreshSession(); if (r.csrfToken && ON.session) ON.session.csrfToken = r.csrfToken; return onLoadRoster(); }
+    if (f === 'signin') { if (!v('on-email') || !v('on-pw')) throw { message: 'Enter your email and password.' }; await onBetaSend(true); let r; try { r = await onApi('POST', '/api/auth/login', onCaptchaBody({ email: v('on-email'), password: v('on-pw') })); } catch (e) { if (e.code === 'beta_code_required') { ON.betaAsk = true; e.at = onBetaCode() ? 'on-beta' : 'on-betaok'; e.message = onAuthMsg(e.code); } throw e; } ON.betaAsk = false; ON.betaVal = null; ON.reg = null; await onRefreshSession(); if (r.csrfToken && ON.session) ON.session.csrfToken = r.csrfToken; return onLoadRoster(); }
     if (f === 'register') {
       if (!onMailOk(v('on-email'))) throw ON_MAIL_ERR; if (v('on-pw').length < 10) throw { message: 'The password needs at least 10 characters.', at: 'on-pw' }; if (v('on-pw') !== v('on-pw2')) throw { message: 'The two passwords differ.', at: 'on-pw2' };
       const body = { email: v('on-email').trim(), password: v('on-pw') }; if (v('on-name').trim()) body.displayName = v('on-name').trim();

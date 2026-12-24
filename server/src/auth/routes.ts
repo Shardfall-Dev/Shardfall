@@ -32,8 +32,8 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
     setSessionCookie(cfg, reply, created.token, kind === 'recovery' ? cfg.recoveryTtlMs : cfg.sessionTtlMs);
   };
 
-  /* closed beta (auth/beta.ts): the shared code, with the two things a tester accepts; answers with the pass cookie */
-  app.post<{ Body: { code: string; accept: boolean } }>('/api/auth/beta', { config: authLimit, schema: { body: { type: 'object', additionalProperties: false, required: ['code', 'accept'], properties: { code: { type: 'string', minLength: 1, maxLength: 100 }, accept: { type: 'boolean' } } } } },
+  /* closed beta (auth/beta.ts): the shared code (none when BETA_CODE is "open"), with the two things a tester accepts; answers with the pass cookie */
+  app.post<{ Body: { code?: string; accept: boolean } }>('/api/auth/beta', { config: authLimit, schema: { body: { type: 'object', additionalProperties: false, required: ['accept'], properties: { code: { type: 'string', minLength: 1, maxLength: 100 }, accept: { type: 'boolean' } } } } },
     async (req, reply) => {
       checkMutationOrigin(cfg, req);
       if (!sessions.beta.on) return { ok: true };

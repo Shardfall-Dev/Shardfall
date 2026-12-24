@@ -2,6 +2,12 @@
 
 One code, the same for everyone. A new player opens the game, chooses **Create an account**, types the code once, ticks "I am 16 or older, and I understand … characters … are wiped before launch", confirms the e-mail and plays. Code: `server/src/auth/beta.ts`; tests: `tests/server/beta-code.test.ts`.
 
+## No code (owner, 2026-12-24)
+
+Set the `BETA_CODE` secret to the word `open`. Nobody is asked for a code. The 16+ and wipe tick, the e-mail confirmation, `BETA_MAX_ACCOUNTS` (every account made in the beta counts, with a code or without) and the per-address limits stay, and an old code that somebody still types is accepted.
+
+Deploy a version that knows `open` **before** setting it: an older one refuses to start with it. To ask for a code again, put a real code in the secret.
+
 ## Settings (GitHub → Settings → Environments → staging)
 
 | Name | Where | Meaning |
