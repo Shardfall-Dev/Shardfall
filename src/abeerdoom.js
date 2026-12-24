@@ -208,32 +208,36 @@ function abZone(x, y) {
   return null;
 }
 /* the new land, its coast and wilderness: only open sea is filled; Brackenwold, the Saltmarsh isle and the old mainland stay as they were */
-function abLand(r) {
+function* abLand(r) {
   const L = AB_PLAN.land, x0 = 30, y0 = 630, x1 = 962, y1 = 1320, w = x1 - x0, h = y1 - y0, nA = annNoise(r, 34, w, h), nB = annNoise(r, 34, w, h), nF = annNoise(r, 16, w, h), nF2 = annNoise(r, 6, w, h);
   const mask = AB.mask = new Uint8Array(W * H), calm = (x, y) => abIn([AB_PLAN.box[0] - 30, AB_PLAN.box[1] - 40, AB_PLAN.box[2] + 30, AB_PLAN.box[3] + 10], x, y) || (x > 840 && y < 800);
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+  for (let y = y0; y <= y1; y++) { if (y % 24 === 23) yield; for (let x = x0; x <= x1; x++) {
     if (tAt(x, y) !== T.WA || abIn(AB_PLAN.skaraBox, x, y) || y < 640) continue;
     const ja = nA(x - x0, y - y0) - .5, jb = nB(x - x0, y - y0) - .5, k = calm(x, y) ? 0 : 1;
     if (!annInPoly(x + ja * 40 * k, y + jb * 40 * k, L)) continue;
     mask[y * W + x] = 1; tSet(x, y, T.G);
-  }
+  } }
+  yield;
   // join the old mainland's beach where the Crownlands meet it (north of Bracken Sound)
   for (let y = 650; y <= 800; y++) for (let x = 860; x <= 962; x++) if (tAt(x, y) === T.SA && !abIn(AB_PLAN.skaraBox, x, y)) { let sea = false; for (const [dx, dy] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) if (tAt(x + dx, y + dy) === T.WA) sea = true; if (!sea) tSet(x, y, T.G); }
+  yield;
   // beaches, then woods (the Kingswood in the north-west), meadows and scattered rock
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { if (!mask[y * W + x] || tAt(x, y) !== T.G) continue; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) if (tAt(x + dx, y + dy) === T.WA) { tSet(x, y, T.SA); break; } }
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+  for (let y = y0; y <= y1; y++) { if (y % 128 === 127) yield; for (let x = x0; x <= x1; x++) { if (!mask[y * W + x] || tAt(x, y) !== T.G) continue; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) if (tAt(x + dx, y + dy) === T.WA) { tSet(x, y, T.SA); break; } } }
+  yield;
+  for (let y = y0; y <= y1; y++) { if (y % 128 === 127) yield; for (let x = x0; x <= x1; x++) {
     if (!mask[y * W + x] || tAt(x, y) !== T.G || abIn(AB_PLAN.box, x, y)) continue;
     const f = nF(x - x0, y - y0) * .7 + nF2(x - x0, y - y0) * .3, west = x < 250;
     if (f > (west ? .46 : .62) && r() < (west ? .5 : .3)) tSet(x, y, T.TR); else if (r() < .004) tSet(x, y, T.MR); else if (hash(x, y) % 113 === 0 && f < .3) tSet(x, y, T.RK);
-  }
+  } }
+  yield;
   // one tree in a 3×3 cell, so every wood stays walkable (as the mainland)
   { const cell = new Set(); for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { if (!mask[y * W + x] || tAt(x, y) !== T.TR) continue; const k = Math.floor(x / 3) + ',' + Math.floor(y / 3); if (x % 3 === 2 || y % 3 === 2 || cell.has(k)) tSet(x, y, T.G); else cell.add(k); } }
 }
 
 /* ---------------- the builder (called by genWorld after the frontier) ---------------- */
-function genAbeerdoom(carve, disc) {
+function* genAbeerdoom(carve, disc) {   // in steps (genWorldSteps, src/game.js)
   const M = AB_PLAN, r = mulberry(2072), S = tSet, Gt = tAt;   // its own seeded stream: nothing else in the world moves
-  abLand(r);
+  yield* abLand(r); yield;
   const [bx0, by0, bx1, by1] = M.box, mark = (x, y) => { if (x >= 0 && y >= 0 && x < W && y < H) AB.mask[y * W + x] = 1; };
   const lm = (kind, x, y, o) => { o = o || {}; const p = place('__lm', x, y, { d: o.d !== undefined ? o.d : x + y }); p.draw = LMD[kind]; p.lm = kind; Object.assign(p, o.extra || {}); if (o.col) addCol(x - o.col, y - o.col, x + o.col, y + o.col); return p; };
   const fill = (rect, t, only) => { const [x0, y0, x1, y1] = rect; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { if (only && !only(Gt(x, y))) continue; S(x, y, t); mark(x, y); } };
@@ -241,6 +245,7 @@ function genAbeerdoom(carve, disc) {
   const land = t => t !== T.WA && t !== T.SH;
   // 1. clear the city ground (and the slope north of it) to open grass
   for (let y = by0 - 14; y <= by1; y++) for (let x = bx0 - 4; x <= bx1 + 2; x++) { if (!annInPoly(x, y, M.land)) continue; S(x, y, T.G); mark(x, y); }
+  yield;
   // 2. water: the harbour, the river, the royal moat and the Kingsditch, the estate moat, the garden pond
   for (const h of M.harbour) fill(h, T.WA);
   disc(M.river[0][0], M.river[0][1], 5, (x, y) => { S(x, y, T.WA); mark(x, y); });
@@ -268,6 +273,7 @@ function genAbeerdoom(carve, disc) {
     if (b.t === 'SBR') for (const yy of [y0 - 1, y1 + 1]) { const ey = yy + (yy === y0 - 1 ? 1 : 0); let run = 0;
       for (let x = x0; x <= x1; x++) if (Gt(x, yy) === T.WA || Gt(x, yy) === T.SH) { const p = place('ab_parapet', x, ey, { d: x + yy + .5 }); p.draw = abParapet; run++; }
       if (run) for (const px of [x0, x1 + 1]) { const p = place('ab_bridgepost', px, ey, { d: px + yy + .6 }); p.draw = abBridgePost; } } }
+  yield;
   // 5. buildings (kit modules: grey granite for civic stone, limewash plaster homes, dark timber workshops), then door paths
   const mat = (m, role) => kitTownMat('abeerdoom', m, role);
   const doorPath = (bx, by, side) => { const st = side === 'S' ? 1 : -1; for (let k = 0; k < 12; k++) { const yy = by + k * st, t = Gt(bx, yy); if (k && (t === T.RD || t === T.DI || t === T.SBR || t === T.BR)) break; if (t === T.G || t === T.HB || t === T.TR || t === T.MR) S(bx, yy, T.DI); else if (k) break; } };
@@ -289,6 +295,7 @@ function genAbeerdoom(carve, disc) {
     const x0 = h.x + h.w, x1 = o.x - 1, y0 = Math.min(h.y, o.y), y1 = Math.max(h.y + h.d, o.y + o.d) - 1, lay = (x, y) => { const t = Gt(x, y); if (t === T.G || t === T.HB || t === T.TR || t === T.MR || t === T.DI) S(x, y, T.DI); };
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) lay(x, y);
     for (const st of [-1, 1]) for (let k = 1; k < 16; k++) { const y = st < 0 ? y0 - k : y1 + k; if (Gt(x0, y) === T.RD || Gt(x1, y) === T.RD || Gt(x0, y) === T.SBR) break; for (let x = x0; x <= x1; x++) lay(x, y); } }
+  yield;
   // 6. stations: the Kingsforge (forge + anvil), the joinery bench, the tannery; the shrine on the square (the soul's binding and the new arrival)
   { const f = AB.b.forge, fx = f.x + 2, fy = f.y + 3; S(fx, fy, T.FG); S(fx + 1, fy + 1, T.AN); STATIONS.push({ k: 'forge', x: fx, y: fy, town: 'abeerdoom' }, { k: 'anvil', x: fx + 1, y: fy + 1, town: 'abeerdoom' });
     const j = AB.b.joinery; S(j.x + 2, j.y + 1, T.BN); S(j.x + 7, j.y + 1, T.BN); STATIONS.push({ k: 'bench', x: j.x + 2, y: j.y + 1, town: 'abeerdoom' }, { k: 'bench', x: j.x + 7, y: j.y + 1, town: 'abeerdoom' });
@@ -307,6 +314,7 @@ function genAbeerdoom(carve, disc) {
     [356, 864], [608, 1044], [446, 1110], [550, 1108]]) if (Gt(x, y) === T.G || Gt(x, y) === T.DI || Gt(x, y) === T.RD) S(x, y, T.LP);
   // 8. anchors
   AB.anchors = {}; for (const [k, [x, y]] of Object.entries(M.anchors)) { const o = { k, x, y }; AB.anchors[k] = o; ANN.anchors['ab_' + k] = o; ANN.anchorList.push(o); }
+  yield;
   // 9. dressing: castle towers and gatehouse, the throne and banners, the square, the docks, the cemetery, gardens
   for (const [x, y] of C.towers) lm('ab_tower', x, y, { col: 1.15, d: x + y + 1 });
   for (const [x, y] of Hd.towers) lm('ab_tower', x, y, { col: .9, d: x + y + 1, extra: { small: 1 } });

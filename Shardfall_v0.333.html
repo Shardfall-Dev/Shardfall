@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Anniabreen Online v0.332</title>
+<title>Anniabreen Online v0.333</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -8696,6 +8696,7 @@ const SF_ART = (() => {
   /* the first look at the world: a cover with a bar until what stands around you is in (mine(): is your own figure drawn yet), never longer
      than MAX, and gone at once on a key or a tap: the game already runs beneath it */
   const MAX = 8000;
+  const covered = () => { const el = st.world && document.getElementById('artcover'); return !!el && !el.dataset.off; };   // the world is drawn, but nobody sees it yet
   function cover(mine) {
     if (!remote || st.world) return; st.world = true; const t0 = performance.now(), el = document.createElement('div'); let calm = 0, w0 = st.want, g0 = st.got;
     el.id = 'artcover'; el.setAttribute('role', 'status');
@@ -8710,7 +8711,7 @@ const SF_ART = (() => {
     for (const t of ['keydown', 'pointerdown']) addEventListener(t, end, true); document.body.appendChild(el);
     const q = setInterval(() => { if (st.got >= st.want || performance.now() - t0 > 30000) { clearInterval(q); setTimeout(quiet, 1500); } }, 500);
   }
-  return { remote, st, img, ready, b64, sheet, whenQuiet, warm, cover, saver };
+  return { remote, st, img, ready, b64, sheet, whenQuiet, warm, cover, covered, saver };
 })();
 </script>
 <script>
@@ -12271,7 +12272,7 @@ HERO3D.box = {"male":{"beard_goatee":"PMYVNMRXHLQVEKRSIJROPITNQKZPPLcSNKRNNKQNOK
    figPx     one facing at full size as pixels, to be recoloured in place; figCut puts the painted part of it onto a canvas of its own
    Sheets nothing was drawn from for a while are closed past a budget: the picture is asked for again first (from the browser's own cache, not
    decoded), and only when it is there the canvas goes, so a closed sheet can always be opened at once. */
-const FIG = { px: 0, max: (() => { try { return matchMedia('(pointer:coarse)').matches ? 10e6 : 30e6; } catch (_) { return 10e6; } })(), idle: 20000, open: new Set(), ext: null, sc: null, opened: 0, soon: 0, closed: 0, late: 0, q: [], busy: 0, rest: false, ms: 0 };
+const FIG = { px: 0, max: (() => { try { return matchMedia('(pointer:coarse)').matches ? 10e6 : 30e6; } catch (_) { return 10e6; } })(), idle: 20000, open: new Set(), ext: null, sc: null, stop: 0, done: 0, opened: 0, soon: 0, closed: 0, late: 0, q: [], busy: 0, rest: false, ms: 0 };
 const FIG_CH = {}; 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'.split('').forEach((c, i) => { FIG_CH[c] = i * 4; });
 const figFrames = clip => (HERO3D.clips[clip] || { n: 1 }).n;
 class FigSheet {
@@ -12342,7 +12343,11 @@ function figPart(g, r, fr, sx, sy, sw, sh, dx, dy, dw, dh) {
   const x0 = Math.max(sx, r.cx), y0 = Math.max(sy, r.cy), x1 = Math.min(sx + sw, r.cx + r.cw), y1 = Math.min(sy + sh, r.cy + r.ch); if (x1 <= x0 || y1 <= y0) return; const kx = dw / sw, ky = dh / sh;
   g.drawImage(r.c, fr * r.cw + x0 - r.cx, r.oy + y0 - r.cy, x1 - x0, y1 - y0, dx + (x0 - sx) * kx, dy + (y0 - sy) * ky, (x1 - x0) * kx, (y1 - y0) * ky);
 }
+/* FIG.stop: while another person's figure is being put together (n3FigureFrame, src/npc3d.js) this is when the drawn frame has given it enough time.
+   Then the next recolouring is not begun: FIG_LATER is thrown, everything recoloured so far is kept, and the figure goes on from there next frame. */
+const FIG_LATER = { later: true };
 function figPx(src, clip, dir) {
+  if (FIG.stop) { if (FIG.done && performance.now() > FIG.stop) throw FIG_LATER; FIG.done++; }   // always at least one, so it does get finished
   const B = h3Box(clip), n = figFrames(clip), w = B.w * n, r = figRow(src, clip, dir); if (!FIG.sc) FIG.sc = document.createElement('canvas');
   const c = FIG.sc; if (c.width < w || c.height < B.h) { c.width = Math.max(c.width, w); c.height = Math.max(c.height, B.h); }
   const g = c.getContext('2d', { willReadFrequently: true }); g.clearRect(0, 0, w, B.h); if (r.cw && r.ch) for (let f = 0; f < n; f++) g.drawImage(r.c, f * r.cw, r.oy, r.cw, r.ch, f * B.w + r.cx, r.cy, r.cw, r.ch);
@@ -14457,7 +14462,7 @@ function bdTick(dt) {
       const t = J.trail.length ? J.trail[0] : [P.x, P.y], dx = t[0] - e.x, dy = t[1] - e.y, l = Math.hypot(dx, dy);
       if (l < .3) { if (J.trail.length) { J.trail.shift(); continue; } break; }
       if (!J.trail.length && l <= 2) break;
-      const s = Math.min(step, l), m = walkBy(e, dx / l * s, dy / l * s); updateFacing(e, dx, dy); moved += m; step -= s; if (m < s * .3) { J.stuck++; break; }
+      const s = Math.min(step, l), m = moveBy(e, dx / l * s, dy / l * s); updateFacing(e, dx, dy); moved += m; step -= s; if (m < s * .3) { J.stuck++; break; }
     }
     if (moved > 0) J.stuck = 0;
     if (J.stuck >= 40) { const k = J.trail.find(p => Math.hypot(p[0] - e.x, p[1] - e.y) > .5) || [P.x, P.y]; e.x = k[0]; e.y = k[1]; J.stuck = 0; moved = 1; }
@@ -15058,19 +15063,20 @@ function tdPut(id, x, y, o) {
 }
 const tdPick = (list, h) => list[h % list.length];
 
-function tdStreets(z, dens) {
+function* tdStreets(z, dens) {
   const near = (x, y, t) => tAt(x + 1, y) === t || tAt(x - 1, y) === t || tAt(x, y + 1) === t || tAt(x, y - 1) === t;
   let lastLamp = [], lastSet = [];
   const far = (list, x, y, d) => list.every(p => Math.abs(p[0] - x) + Math.abs(p[1] - y) >= d);
   if (!TD_GROUND) TD_GROUND = new Set([T.G, T.DI, T.HB]);
-  for (let y = z.y0; y <= z.y1; y++) for (let x = z.x0; x <= z.x1; x++) {
+  for (let y = z.y0; y <= z.y1; y++) { if (y % 12 === 11) yield; for (let x = z.x0; x <= z.x1; x++) {
     const t = tAt(x, y); if (!TD_GROUND.has(t) || !near(x, y, T.RD)) continue;
     const h = hash(x * 7 + 3, y * 13 + 5);
     if (far(lastLamp, x, y, 11) && (h & 7) < 3 && ![1, 2, 3, 4, 5, 6].some(d => [[d, 0], [-d, 0], [0, d], [0, -d]].some(([dx, dy]) => tAt(x + dx, y + dy) === T.LP))) {
       if (tdPut((h >>> 4) % 5 ? 'td_lantern' : 'td_lantern_double', x + .5, y + .5, { town: z.id, nocol: 1 })) { lastLamp.push([x, y]); continue; } }
     if ((h % 1000) / 1000 < .3 * dens && far(lastSet, x, y, 3)) {
       const id = tdPick(TD_STREET, h >>> 8);
-      if (tdPut(id, x + .5, y + .5, { town: z.id, nocol: 1 })) lastSet.push([x, y]); } }
+      if (tdPut(id, x + .5, y + .5, { town: z.id, nocol: 1 })) lastSet.push([x, y]); } } }
+  yield;
   // greenery in open grass inside the town (not beside a road): small trees, shrubs, flowers, grass tufts
   for (let y = z.y0; y <= z.y1; y += 2) for (let x = z.x0; x <= z.x1; x += 2) {
     if (tAt(x, y) !== T.G || near(x, y, T.RD)) continue; const h = hash(x * 31 + 7, y * 17 + 11);
@@ -15086,11 +15092,11 @@ const TD_PARKS = [
   [['td_statue_lion', 0, 0], ['td_tree_planter', -1.6, -1.6], ['td_tree_planter', 1.6, -1.6], ['td_tree_planter', -1.6, 1.6], ['td_tree_planter', 1.6, 1.6], ['td_bench_stone', 0, 2.4]],
   [['td_obelisk', 0, 0], ['td_shrub_round', -1.6, 0], ['td_shrub_round', 1.6, 0], ['td_flowerbed', 0, 2], ['td_tree_cypress', -2.4, -1.6], ['td_tree_cypress', 2.4, -1.6]],
   [['td_tree_blossom', 0, -.6], ['td_bench_stone', 0, 1.4], ['td_flowerbed', -2, .6], ['td_flowerbed', 2, .6], ['td_shrub_flowering', -1.6, -2], ['td_shrub_flowering', 1.6, -2]] ];
-function tdParks(z, dens) {
+function* tdParks(z, dens) {
   const open = (x, y) => { for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) if (tAt(x + dx, y + dy) !== T.G) return false; return !tdInB(x, y, 3); };
-  for (let y = z.y0 + 4; y <= z.y1 - 4; y += 9) for (let x = z.x0 + 4; x <= z.x1 - 4; x += 9) {
+  for (let y = z.y0 + 4; y <= z.y1 - 4; y += 9) { if (y % 2) yield; for (let x = z.x0 + 4; x <= z.x1 - 4; x += 9) {
     const h = hash(x * 3 + 17, y * 5 + 23); if ((h % 1000) / 1000 > .55 * dens || !open(x, y)) continue;
-    const fl = (h >>> 5) & 1 ? -1 : 1; for (const [id, dx, dy] of TD_PARKS[(h >>> 10) % TD_PARKS.length]) tdPut(id, x + .5 + dx * fl, y + .5 + dy, { town: z.id }); }
+    const fl = (h >>> 5) & 1 ? -1 : 1; for (const [id, dx, dy] of TD_PARKS[(h >>> 10) % TD_PARKS.length]) tdPut(id, x + .5 + dx * fl, y + .5 + dy, { town: z.id }); } }
 }
 /* big paved squares (7×7 of open cobbles) get market corners, wells, planted trees and statues; only in the busy towns */
 const TD_PLAZA = [
@@ -15625,8 +15631,9 @@ const TD_AUTHORED = {
   ] };
 TD.free = tdFree; TD.AUTH = TD_AUTHORED;   // for the smoke tests and slot placement tools
 function tdZoneAt(x, y) { for (const z of TD.zones) { const [x0, y0, x1, y1] = z.rect; if (x >= x0 && x <= x1 && y >= y0 && y <= y1) return z; } return null; }
-function tdAuthored(town) {
+function* tdAuthored(town) {
   for (const z of TD_AUTHORED[town] || []) {
+    yield;
     for (const [slot, id, x, y, o] of z.slots) { const w0 = Object.assign({}, TD.why), p = tdPut(id, x, y, Object.assign({ town, road: 1, authored: 1 }, o));
       const why = p ? null : !tdHas(id) ? 'noart' : Object.keys(TD.why).find(k => (TD.why[k] || 0) !== (w0[k] || 0)) || '?';
       TD.authored.push({ zone: z.id, slot, id, x, y, placed: !!p, why }); }
@@ -15643,7 +15650,7 @@ function tdSwap() {
     const id = Array.isArray(w) ? w[hash(Math.round(p.x * 4), Math.round(p.y * 4)) % w.length] : w; if (!tdHas(id)) continue;
     p.draw = (g, q) => envDraw(g, id, q.x, q.y); TD.swapped = (TD.swapped || 0) + 1; }
 }
-function townDecor() {
+function* townDecor() {   // in steps (genWorldSteps, src/game.js)
   if (TD_OFF || !tdHas('td_lantern')) return;
   tdSwap();
   // the town's own landmarks keep a clear ring (gazebos, towers, wagons, stalls ... and every kit prop already placed)
@@ -15660,10 +15667,11 @@ function townDecor() {
   if (typeof ANN !== 'undefined') for (const z of ANN.zones) if (ids.has(z.id) || z.id === 'abeerdoom') zones.push(z);
   if (typeof AB_PLAN !== 'undefined' && !zones.some(z => z.id === 'abeerdoom')) { const [x0, y0, x1, y1] = AB_PLAN.box; zones.push({ id: 'abeerdoom', x0, y0, x1, y1 }); }
   if (typeof ZONES !== 'undefined' && ZONES.quay) zones.push(Object.assign({ id: 'quay' }, ZONES.quay));
-  for (const z of zones) tdAuthored(z.id);
+  for (const z of zones) { yield; yield* tdAuthored(z.id); }
   if (TD_DEBUG && TD.authored.length && typeof console !== 'undefined') { console.info('[decor] authored slots: ' + TD.authored.filter(a => a.placed).length + ' of ' + TD.authored.length + ' placed'); console.table(TD.authored); }
+  yield;
   for (const z of zones) for (const [id, x, y, o] of (TD_SETS[z.id] || [])) tdPut(id, x, y, Object.assign({ town: z.id }, o));
-  for (const z of zones) { const dens = TD_DENSITY[z.id] !== undefined ? TD_DENSITY[z.id] : .5; tdInside(z); tdWalls(z, dens); tdStreets(z, dens); tdParks(z, dens); tdPlazas(z, dens); }
+  for (const z of zones) { const dens = TD_DENSITY[z.id] !== undefined ? TD_DENSITY[z.id] : .5; yield; tdInside(z); yield; tdWalls(z, dens); yield; yield* tdStreets(z, dens); yield; yield* tdParks(z, dens); yield; tdPlazas(z, dens); }
 }
 /* ================= ANNIABREEN v1.0: the mainland, Vespar's river islands, Brackenwold and Moonglen =================
    Design reference: the four classic Britannian towns (mining, river trade, rangers and ferry, mages), redrawn with
@@ -15732,18 +15740,19 @@ function* genAnniabreen(carve, disc) {   // in steps (genWorldSteps, src/game.js
   const nA = annNoise(r, 34, LW, LH), nB = annNoise(r, 34, LW, LH), nF = annNoise(r, 16, LW, LH), nF2 = annNoise(r, 6, LW, LH), nR = annNoise(r, 9, LW, LH), nC = annNoise(r, 60, LW, LH);
   const ell = (o, x, y, j) => Math.hypot((x - o.cx) / o.rx, (y - o.cy) / o.ry) + j < 1;
   // 1. land and water
-  for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) {
+  for (let y = 0; y < LH; y++) { if (y % 32 === 31) yield; for (let x = 0; x < LW; x++) {
     const ja = (nA(x, y) - .5), jb = (nB(x, y) - .5), jc = nF2(x, y) - .5; let land = annInPoly(x + ja * 44 + jc * 8, y + jb * 44 - jc * 8, AL.mainland) || ell(AL.skara, x, y, ja * .14) || ell(AL.moon, x, y, ja * .12);
     if (y >= 596 && y <= 690 && x >= 177 && x <= 189) land = false;                 // Bracken channel: narrow, both landings in view
     if (y >= 600 && y <= 682 && x >= 190 && x <= 206) land = true;
     if (y >= 500 && y <= 664 && x >= 1000 && x < 1100) land = x < 1016;                          // a clean harbour front for Vespar
     S(x, y, land ? T.G : T.WA);
-  }
+  } }
   yield;
   // 2. beaches
-  for (let y = 2; y < LH - 2; y++) for (let x = 2; x < LW - 2; x++) { if (Gt(x, y) !== T.G) continue; let w = 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) if (Gt(x + dx, y + dy) === T.WA) { w = 1; break; } if (w) S(x, y, T.SA); }
+  for (let y = 2; y < LH - 2; y++) { if (y % 96 === 95) yield; for (let x = 2; x < LW - 2; x++) { if (Gt(x, y) !== T.G) continue; let w = 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) if (Gt(x + dx, y + dy) === T.WA) { w = 1; break; } if (w) S(x, y, T.SA); } }
   // 3. the northern ridge: cliffs, scree and ore-bearing rock; woods in the west; sparse trees elsewhere
-  for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) {
+  yield;
+  for (let y = 0; y < LH; y++) { if (y % 96 === 95) yield; for (let x = 0; x < LW; x++) {
     if (Gt(x, y) !== T.G) continue; const inMoon = ell(AL.moon, x, y, 0), inSk = ell(AL.skara, x, y, 0);
     const ridgeY = 168 + (nC(x, 0) - .5) * 60;
     if (!inMoon && !inSk && y < ridgeY && x > 240 && x < 1000) { const k = nR(x, y); if (k > .6) S(x, y, T.CL); else if (hash(x, y) % 11 === 0) S(x, y, T.RK); else if (k > .5 && hash(x + 1, y) % 3 === 0) S(x, y, T.DI); continue; }
@@ -15752,7 +15761,7 @@ function* genAnniabreen(carve, disc) {   // in steps (genWorldSteps, src/game.js
     if (x < 520 && !inSk) { if (f > .44 && r() < .55) S(x, y, T.TR); else if (r() < .006) S(x, y, T.MR); continue; }
     if (inSk) { if (f > .55 && r() < .3) S(x, y, T.TR); continue; }
     if (f > .7 && r() < .22) S(x, y, T.TR); else if (r() < .004) S(x, y, T.MR); else if (hash(x, y) % 97 === 0 && f < .3) S(x, y, T.RK);
-  }
+  } }
   yield;
   // 4. the river: a spring below the ridge, the narrow vale, three channels at the mouth
   const water = (pts, hw) => annAlong(pts, hw + 1.3, (x, y, d) => { if (d <= hw) S(x, y, T.WA); else if (Gt(x, y) !== T.WA) S(x, y, T.SH); });
@@ -15933,7 +15942,7 @@ function* genAnniabreen(carve, disc) {   // in steps (genWorldSteps, src/game.js
     { type: 'boar', x: 360 + AO, y: 610, r: 40, max: 6 }, { type: 'boar', x: 330 + AO, y: 470, r: 44, max: 5 }, { type: 'rat', x: 262 + AO, y: 712, r: 14, max: 4 },
     { type: 'skeleton', x: 470 + AO, y: 700, r: 9, max: 2 }, { type: 'hound', x: 720 + AO, y: 150, r: 40, max: 4, pack: 2 }, { type: 'snapper', x: 790 + AO, y: 640, r: 22, max: 3 },
     { type: 'spider', x: 1340 + AO, y: 430, r: 18, max: 3 }, { type: 'rat', x: 860 + AO, y: 660, r: 12, max: 3 });
-  yield; annStretch(carve);
+  yield; yield* annStretch(carve);
   for (const s of SPAWNS) if (s.n === undefined) { s.n = 0; s.next = 0; }
 }
 
@@ -15958,37 +15967,49 @@ const boxD = (b, x, y) => Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b
 function annDispExact(x, y) { let sx = 0, sy = 0, sw = 0; for (const a of annAnchors()) { const q = boxD(a.b, x, y); if (a.rigid && q < 1e-9) return a.t; const w = 1 / ((q + 1e-6) * (q + 1e-6)); sx += w * a.t[0]; sy += w * a.t[1]; sw += w; } return [sx / sw, sy / sw]; }
 let ANN_RIG = null; const annRigids = () => ANN_RIG || (ANN_RIG = annAnchors().filter(a => a.rigid));
 function annRigidAt(x, y) { for (const a of annRigids()) if (x >= a.b[0] && x <= a.b[2] && y >= a.b[1] && y <= a.b[3]) return a; return null; }
+/* annDisp's grid, some rows at a time (annUnwarpGrid runs it between two steps of the world) */
+function* annDispGrid() {
+  if (WARP.fw) return; const G = ANN_G, nw = Math.ceil(ANN_W0 / G) + 2, nh = Math.ceil(ANN_H0 / G) + 2, fw = new Float32Array(nw * nh * 2);
+  for (let j = 0; j < nh; j++) { if (j % 64 === 63) yield; for (let i = 0; i < nw; i++) { const d = annDispExact(i * G, j * G); fw[(j * nw + i) * 2] = d[0]; fw[(j * nw + i) * 2 + 1] = d[1]; } }
+  WARP.fwW = nw; WARP.fw = fw;
+}
 function annDisp(x, y) {   // fast: exact in towns, bilinear on a 4-tile grid elsewhere
-  const a = annRigidAt(x, y); if (a) return a.t; const G = ANN_G, gw = WARP.fwW;
-  if (!WARP.fw) { const nw = Math.ceil(ANN_W0 / G) + 2, nh = Math.ceil(ANN_H0 / G) + 2; WARP.fwW = nw; WARP.fw = new Float32Array(nw * nh * 2); for (let j = 0; j < nh; j++) for (let i = 0; i < nw; i++) { const d = annDispExact(i * G, j * G); WARP.fw[(j * nw + i) * 2] = d[0]; WARP.fw[(j * nw + i) * 2 + 1] = d[1]; } return annDisp(x, y); }
+  const a = annRigidAt(x, y); if (a) return a.t; if (!WARP.fw) for (const _ of annDispGrid()); const G = ANN_G, gw = WARP.fwW;
   const fx = Math.min(Math.max(x / G, 0), gw - 1.001), fy = Math.min(Math.max(y / G, 0), WARP.fw.length / 2 / gw - 1.001), i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, F = WARP.fw;
   const at = (ii, jj, c) => F[(jj * gw + ii) * 2 + c]; return [0, 1].map(c => (at(i, j, c) * (1 - u) + at(i + 1, j, c) * u) * (1 - v) + (at(i, j + 1, c) * (1 - u) + at(i + 1, j + 1, c) * u) * v);
 }
 /* original local → new global, and new global → original local (towns exactly; elsewhere solved on a grid and interpolated) */
 function annWarp(lx, ly) { const d = annDisp(lx, ly); return [lx + d[0] + AO, ly + d[1]]; }
+/* the grid annUnwarp reads (new -> original), some rows at a time: annStretch fills it between two steps of the world */
+function* annUnwarpGrid() {
+  if (WARP.iv) return; const G = ANN_G, nw = Math.ceil(ANN_W0 * ANN_S / G) + 3, nh = Math.ceil(ANN_H0 * ANN_S / G) + 3, iv = new Float32Array(nw * nh * 2); yield* annDispGrid(); yield;
+  for (let j = 0; j < nh; j++) { if (j % 24 === 23) yield; let px = 0, py = j * G / ANN_S; for (let i = 0; i < nw; i++) { const tx = i * G, ty = j * G; if (i === 0 || j && i % 32 === 0) { px = tx / ANN_S; py = ty / ANN_S; for (let it = 0; it < 24; it++) { const d = annDisp(px, py); px += (tx - px - d[0]) * .6; py += (ty - py - d[1]) * .6; } }
+    else { px += G / ANN_S; for (let it = 0; it < 6; it++) { const d = annDisp(px, py); px += (tx - px - d[0]) * .8; py += (ty - py - d[1]) * .8; } }   // warm start from the neighbour
+    iv[(j * nw + i) * 2] = px; iv[(j * nw + i) * 2 + 1] = py; } }
+  WARP.ivW = nw; WARP.ivH = nh; WARP.iv = iv;
+}
 function annUnwarp(gx, gy) {
   const qx = gx - AO, qy = gy;
   for (const a of annRigids()) { const px = qx - a.t[0], py = qy - a.t[1]; if (px >= a.b[0] && px <= a.b[2] && py >= a.b[1] && py <= a.b[3]) return [px, py]; }
-  const G = ANN_G; if (!WARP.iv) { const nw = Math.ceil(ANN_W0 * ANN_S / G) + 3, nh = Math.ceil(ANN_H0 * ANN_S / G) + 3; WARP.ivW = nw; WARP.ivH = nh; WARP.iv = new Float32Array(nw * nh * 2);
-    for (let j = 0; j < nh; j++) { let px = 0, py = j * G / ANN_S; for (let i = 0; i < nw; i++) { const tx = i * G, ty = j * G; if (i === 0 || j && i % 32 === 0) { px = tx / ANN_S; py = ty / ANN_S; for (let it = 0; it < 24; it++) { const d = annDisp(px, py); px += (tx - px - d[0]) * .6; py += (ty - py - d[1]) * .6; } }
-      else { px += G / ANN_S; for (let it = 0; it < 6; it++) { const d = annDisp(px, py); px += (tx - px - d[0]) * .8; py += (ty - py - d[1]) * .8; } }   // warm start from the neighbour
-      WARP.iv[(j * nw + i) * 2] = px; WARP.iv[(j * nw + i) * 2 + 1] = py; } } }
+  const G = ANN_G; if (!WARP.iv) for (const _ of annUnwarpGrid());
   const fx = Math.min(Math.max(qx / G, 0), WARP.ivW - 1.001), fy = Math.min(Math.max(qy / G, 0), WARP.ivH - 1.001), i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, F = WARP.iv, gw = WARP.ivW;
   const at = (ii, jj, c) => F[(jj * gw + ii) * 2 + c]; return [0, 1].map(c => (at(i, j, c) * (1 - u) + at(i + 1, j, c) * u) * (1 - v) + (at(i, j + 1, c) * (1 - u) + at(i + 1, j + 1, c) * u) * v);
 }
 const annDense = (pts, step) => { const out = []; for (let i = 0; i < pts.length - 1; i++) { const [ax, ay] = pts[i], [bx, by] = pts[i + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / step)); for (let k = 0; k < n; k++) out.push([ax + (bx - ax) * k / n, ay + (by - ay) * k / n]); } out.push(pts[pts.length - 1].slice()); return out; };
 const annWarpPoly = (localPts, step) => annDense(localPts, step || 3).map(([x, y]) => annWarp(x, y));
-function annStretch(carve) {
+function* annStretch(carve) {   // in steps, as genAnniabreen
   const W0 = ANN_W0, H0 = ANN_H0, NW = Math.ceil(W0 * ANN_S) + 6, NH = Math.min(H, Math.ceil(H0 * ANN_S) + 6);
   // 1. the original frame, then a clean sea where the stretched Anniabreen goes
   const old = new Uint8Array(W0 * H0), oldP = new Uint8Array(W0 * H0);
-  for (let y = 0; y < H0; y++) for (let x = 0; x < W0; x++) { old[y * W0 + x] = tAt(x + AO, y); oldP[y * W0 + x] = PROT[y * W + x + AO]; }
-  for (let y = 0; y < H; y++) for (let x = AO; x < W; x++) { map[y * W + x] = T.WA; PROT[y * W + x] = 0; }
+  for (let y = 0; y < H0; y++) { if (y % 256 === 255) yield; for (let x = 0; x < W0; x++) { old[y * W0 + x] = tAt(x + AO, y); oldP[y * W0 + x] = PROT[y * W + x + AO]; } }
+  yield;
+  for (let y = 0; y < H; y++) { map.fill(T.WA, y * W + AO, (y + 1) * W); PROT.fill(0, y * W + AO, (y + 1) * W); }
+  yield;
   // 2. resample: towns copied tile for tile; elsewhere the nearest original tile, without roads and rivers (carved again below)
   const rivM = new Uint8Array(W0 * H0); for (const l of [AL.river, AL.C1, AL.C2, AL.C3, AL.X]) for (const [a, b] of annDense(l, 1)) for (let dy = -5; dy <= 5; dy++) for (let dx = -5; dx <= 5; dx++) { const x = Math.round(a) + dx, y = Math.round(b) + dy; if (x >= 0 && y >= 0 && x < W0 && y < H0 && Math.hypot(x - a, y - b) < 4.2) rivM[y * W0 + x] = 1; }
   const nearRiver = (x, y) => rivM[Math.round(y) * W0 + Math.round(x)] === 1;
-  const rigid = new Uint8Array(NW * NH); annUnwarp(AO, 0); const IV = WARP.iv, ivW = WARP.ivW, ivH = WARP.ivH, RG = annRigids(), G4 = ANN_G;
-  for (let y = 0; y < NH; y++) for (let x = 0; x < NW && x + AO < W; x++) {
+  yield* annUnwarpGrid(); yield; const rigid = new Uint8Array(NW * NH), IV = WARP.iv, ivW = WARP.ivW, ivH = WARP.ivH, RG = annRigids(), G4 = ANN_G;
+  for (let y = 0; y < NH; y++) { if (y % 32 === 31) yield; for (let x = 0; x < NW && x + AO < W; x++) {
     let px, py, rg = null; for (const a of RG) { const qx = x - a.t[0], qy = y - a.t[1]; if (qx >= a.b[0] && qx <= a.b[2] && qy >= a.b[1] && qy <= a.b[3]) { px = qx; py = qy; rg = a; break; } }
     if (!rg) { const fx = Math.min(x / G4, ivW - 1.001), fy = Math.min(y / G4, ivH - 1.001), i = fx | 0, j = fy | 0, u = fx - i, v = fy - j, k00 = (j * ivW + i) * 2, k10 = k00 + 2, k01 = k00 + ivW * 2, k11 = k01 + 2;
       px = (IV[k00] * (1 - u) + IV[k10] * u) * (1 - v) + (IV[k01] * (1 - u) + IV[k11] * u) * v; py = (IV[k00 + 1] * (1 - u) + IV[k10 + 1] * u) * (1 - v) + (IV[k01 + 1] * (1 - u) + IV[k11 + 1] * u) * v; rg = annRigidAt(px, py); }
@@ -15997,7 +16018,8 @@ function annStretch(carve) {
     let t = old[iy * W0 + ix];
     if (!rg) { if (t === T.RD || t === T.BR) t = T.G; else if ((t === T.WA || t === T.SH) && px > 180 && px < 1030 && py > 150 && py < 700 && nearRiver(px, py)) t = T.G; }
     map[y * W + x + AO] = t; if (oldP[iy * W0 + ix]) PROT[y * W + x + AO] = 1;
-  }
+  } }
+  yield;
   const loose = (x, y) => { const lx = x - AO; return lx >= 0 && y >= 0 && lx < NW && y < NH && !rigid[y * NW + lx]; };
   // 3. rivers and roads again, along their stretched lines (only outside the towns, which kept theirs)
   const water = (pts, hw) => annAlong(annWarpPoly(pts).map(([x, y]) => [x - AO, y]), hw + 1.3, (x, y, d) => { const gx = x + AO; if (!loose(gx, y)) return; if (d <= hw) tSet(gx, y, T.WA); else if (tAt(gx, y) !== T.WA) tSet(gx, y, T.SH); });
@@ -16006,8 +16028,10 @@ function annStretch(carve) {
   for (const k of ['forest', 'north', 'east', 'cart']) road(AL[k]);
   ANN.roads = { forest: annWarpPoly(AL.forest, 10), north: annWarpPoly(AL.north, 10), east: annWarpPoly(AL.east, 10), cart: annWarpPoly(AL.cart, 10) };
   ANN.river0 = ANN.river; ANN.river = annWarpPoly(AL.river, 10);
+  yield;
   // 4. thin the stretched woods again: one tree in a 3×3 cell, so every wood stays walkable
   { const cell = new Set(); for (let y = 0; y < NH; y++) for (let x = AO; x < AO + NW && x < W; x++) { if (tAt(x, y) !== T.TR || !loose(x, y)) continue; /* towns were thinned already and are left alone */ const k = Math.floor(x / 3) + ',' + Math.floor(y / 3); if (x % 3 === 2 || y % 3 === 2 || cell.has(k)) tSet(x, y, T.G); else cell.add(k); } }
+  yield;
   // 5. move everything the towns placed, rigidly (whole tiles)
   const mv = (x, y) => { const lx = x - AO; const d = annRigidAt(lx, y) ? annRigidAt(lx, y).t : annDisp(lx, y); return [Math.round(d[0]), Math.round(d[1])]; };
   const inAnn = x => x >= AO;
@@ -16016,6 +16040,7 @@ function annStretch(carve) {
   const rects = new Set(); for (const [k, a] of ECOL) if (k % W >= AO) { for (const r of a) rects.add(r); ECOL.delete(k); }
   for (const r of rects) { const [dx, dy] = mv((r[0] + r[2]) / 2, (r[1] + r[3]) / 2); r[0] += dx; r[2] += dx; r[1] += dy; r[3] += dy;
     for (let y = Math.floor(r[1] - .5); y <= Math.floor(r[3] + .5); y++) for (let x = Math.floor(r[0] - .5); x <= Math.floor(r[2] + .5); x++) { const k = y * W + x; let a = ECOL.get(k); if (!a) ECOL.set(k, a = []); a.push(r); } }
+  yield;
   for (const [k, a] of [...DOORK]) if (k % W >= AO) DOORK.delete(k);
   for (const d of DOORS) if (inAnn(d.x)) { const [dx, dy] = mv(...doorMid(d)); d.x += dx; d.y += dy; d.key = d.x + ',' + d.y; for (let i = 0; i < 4; i++) d.col[i] += i % 2 ? dy : dx;
     for (let ty = Math.floor(d.col[1] - .5); ty <= Math.floor(d.col[3] + .5); ty++) for (let tx = Math.floor(d.col[0] - .5); tx <= Math.floor(d.col[2] + .5); tx++) { const k = ty * W + tx; let a = DOORK.get(k); if (!a) DOORK.set(k, a = []); a.push(d); } }
@@ -16245,7 +16270,7 @@ const FRONT_SITES = [
      spawner and trail is laid out exactly as before. */
   { id: 'brigands', k: 'camp', n: "Brigand's Rest", at: [1662, 575], camp: 'bandit', raids: true, spawn: [['bandit', 4, 2]] }];
 
-function genFrontier(carve, disc) {
+function* genFrontier(carve, disc) {   // in steps (genWorldSteps, src/game.js)
   /* a road bandit: the brine smuggler's rules and look in road leathers (provisional; phase 3 gives bandits their own profile) */
   if (!MON.bandit) { MON.bandit = Object.assign({}, MON.smuggler, { n: 'road bandit', scout: '#5a3a26', hideChance: .3 }); SPECIES_CLASS.bandit = 'criminal'; }
   /* a footpad (2026-12-13, src/wilds.js wildsBand): the bandit's weaker cousin in Abeerdoom's outer fields, the fight between the
@@ -16258,17 +16283,18 @@ function genFrontier(carve, disc) {
   const X0 = 680, X1 = 2320, Y0 = 1100, Y1 = H - 6, ell = (o, x, y) => Math.hypot((x - o.cx) / o.rx, (y - o.cy) / o.ry);
   const inReach = (x, y) => { const j = nA(x, y) - .5, k = nF2(x, y) - .5; return annInPoly(x + j * 46 + k * 8, y - j * 40 + k * 8, REACH); };
   // 1. land, beaches
-  for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) if (inReach(x, y)) tSet(x, y, T.G);
-  for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) { if (tAt(x, y) !== T.G) continue; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) if (tAt(x + dx, y + dy) === T.WA) { tSet(x, y, T.SA); break; } }
+  for (let y = Y0; y < Y1; y++) { if (y % 24 === 23) yield; for (let x = X0; x < X1; x++) if (inReach(x, y)) tSet(x, y, T.G); }
+  for (let y = Y0; y < Y1; y++) { if (y % 96 === 95) yield; for (let x = X0; x < X1; x++) { if (tAt(x, y) !== T.G) continue; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) if (tAt(x + dx, y + dy) === T.WA) { tSet(x, y, T.SA); break; } } }
   // 2. regions: Greyspine's cliffs and ore, Mirefen's pools and reeds, the barrow field's graves; woods elsewhere
-  const A = REACH_AREAS;
-  for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) {
+  const A = REACH_AREAS; yield;
+  for (let y = Y0; y < Y1; y++) { if (y % 96 === 95) yield; for (let x = X0; x < X1; x++) {
     if (tAt(x, y) !== T.G) continue; const f = nF(x, y) * .7 + nF2(x, y) * .3;
     const gs = ell(A.greyspine, x, y); if (gs < 1) { const k = nR(x, y); if (k > .58 && gs < .92) tSet(x, y, T.CL); else if (hash(x, y) % 9 === 0) tSet(x, y, T.RK); else if (k > .5 && hash(x + 3, y) % 3 === 0) tSet(x, y, T.DI); continue; }
     const mf = ell(A.mirefen, x, y); if (mf < 1) { if (f > .6 && mf < .9) tSet(x, y, T.SH); else if (r() < .05) tSet(x, y, T.MR); else if (f > .52 && r() < .12) tSet(x, y, T.TR); continue; }
     if (Math.hypot(x - A.barrows.cx, y - A.barrows.cy) < A.barrows.r) { if (hash(x, y) % 11 === 0 && (x + y) % 3) tSet(x, y, T.GV); else if (hash(x + 7, y) % 5 === 0) tSet(x, y, T.DI); continue; }
     if (f > .5 && r() < .5) tSet(x, y, T.TR); else if (r() < .004) tSet(x, y, T.MR);
-  }
+  } }
+  yield;
   // 3. the Long Causeway from the forest fork, Southwatch crossroads and the Reach roads
   const fork = annWarp(AL.fork[0] + 1, AL.fork[1] + 1), sw = [A.southwatch.cx, A.southwatch.cy];
   let coast = Math.round(fork[1]); while (coast < Y0 && tAt(Math.round(fork[0]), coast) !== T.WA) coast++;
@@ -16286,7 +16312,8 @@ function genFrontier(carve, disc) {
   flm('sign', sw[0] + 2.5, sw[1] + 4.5, { col: .12 }); ANN.signs.push({ x: sw[0] + 2.5, y: sw[1] + 4.5, lines: ['↑ The Long Causeway', '← Mirefen', '→ Greyspine · Kragmaw', '↓ Ashen Barrows'] });
   ANN.labels.push({ n: 'Southern Reach', x: 1500, y: 1170, minor: true }, { n: 'Mirefen', x: 900, y: 1390, minor: true }, { n: 'Greyspine', x: 1900, y: 1150, minor: true }, { n: 'The Long Causeway', x: fork[0] + 30, y: (coast + sw[1]) / 2, minor: true });
   // 5. camps and dungeon mouths
-  for (const s of FRONT_SITES) placeSite(s, carve, disc);
+  for (const s of FRONT_SITES) { yield; placeSite(s, carve, disc); }
+  yield;
   ANN_BOUNDS[0] = AO + 60; ANN_BOUNDS[1] = 30; ANN_BOUNDS[2] = Math.min(W - 10, 2600); ANN_BOUNDS[3] = H - 10;
   // 6. thin the new woods: one tree in a 3×3 cell
   const cell = new Set(); for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) { if (tAt(x, y) !== T.TR) continue; const k = Math.floor(x / 3) + ',' + Math.floor(y / 3); if (x % 3 === 2 || y % 3 === 2 || cell.has(k)) tSet(x, y, T.G); else cell.add(k); }
@@ -16574,32 +16601,36 @@ function abZone(x, y) {
   return null;
 }
 /* the new land, its coast and wilderness: only open sea is filled; Brackenwold, the Saltmarsh isle and the old mainland stay as they were */
-function abLand(r) {
+function* abLand(r) {
   const L = AB_PLAN.land, x0 = 30, y0 = 630, x1 = 962, y1 = 1320, w = x1 - x0, h = y1 - y0, nA = annNoise(r, 34, w, h), nB = annNoise(r, 34, w, h), nF = annNoise(r, 16, w, h), nF2 = annNoise(r, 6, w, h);
   const mask = AB.mask = new Uint8Array(W * H), calm = (x, y) => abIn([AB_PLAN.box[0] - 30, AB_PLAN.box[1] - 40, AB_PLAN.box[2] + 30, AB_PLAN.box[3] + 10], x, y) || (x > 840 && y < 800);
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+  for (let y = y0; y <= y1; y++) { if (y % 24 === 23) yield; for (let x = x0; x <= x1; x++) {
     if (tAt(x, y) !== T.WA || abIn(AB_PLAN.skaraBox, x, y) || y < 640) continue;
     const ja = nA(x - x0, y - y0) - .5, jb = nB(x - x0, y - y0) - .5, k = calm(x, y) ? 0 : 1;
     if (!annInPoly(x + ja * 40 * k, y + jb * 40 * k, L)) continue;
     mask[y * W + x] = 1; tSet(x, y, T.G);
-  }
+  } }
+  yield;
   // join the old mainland's beach where the Crownlands meet it (north of Bracken Sound)
   for (let y = 650; y <= 800; y++) for (let x = 860; x <= 962; x++) if (tAt(x, y) === T.SA && !abIn(AB_PLAN.skaraBox, x, y)) { let sea = false; for (const [dx, dy] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) if (tAt(x + dx, y + dy) === T.WA) sea = true; if (!sea) tSet(x, y, T.G); }
+  yield;
   // beaches, then woods (the Kingswood in the north-west), meadows and scattered rock
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { if (!mask[y * W + x] || tAt(x, y) !== T.G) continue; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) if (tAt(x + dx, y + dy) === T.WA) { tSet(x, y, T.SA); break; } }
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+  for (let y = y0; y <= y1; y++) { if (y % 128 === 127) yield; for (let x = x0; x <= x1; x++) { if (!mask[y * W + x] || tAt(x, y) !== T.G) continue; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) if (tAt(x + dx, y + dy) === T.WA) { tSet(x, y, T.SA); break; } } }
+  yield;
+  for (let y = y0; y <= y1; y++) { if (y % 128 === 127) yield; for (let x = x0; x <= x1; x++) {
     if (!mask[y * W + x] || tAt(x, y) !== T.G || abIn(AB_PLAN.box, x, y)) continue;
     const f = nF(x - x0, y - y0) * .7 + nF2(x - x0, y - y0) * .3, west = x < 250;
     if (f > (west ? .46 : .62) && r() < (west ? .5 : .3)) tSet(x, y, T.TR); else if (r() < .004) tSet(x, y, T.MR); else if (hash(x, y) % 113 === 0 && f < .3) tSet(x, y, T.RK);
-  }
+  } }
+  yield;
   // one tree in a 3×3 cell, so every wood stays walkable (as the mainland)
   { const cell = new Set(); for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { if (!mask[y * W + x] || tAt(x, y) !== T.TR) continue; const k = Math.floor(x / 3) + ',' + Math.floor(y / 3); if (x % 3 === 2 || y % 3 === 2 || cell.has(k)) tSet(x, y, T.G); else cell.add(k); } }
 }
 
 /* ---------------- the builder (called by genWorld after the frontier) ---------------- */
-function genAbeerdoom(carve, disc) {
+function* genAbeerdoom(carve, disc) {   // in steps (genWorldSteps, src/game.js)
   const M = AB_PLAN, r = mulberry(2072), S = tSet, Gt = tAt;   // its own seeded stream: nothing else in the world moves
-  abLand(r);
+  yield* abLand(r); yield;
   const [bx0, by0, bx1, by1] = M.box, mark = (x, y) => { if (x >= 0 && y >= 0 && x < W && y < H) AB.mask[y * W + x] = 1; };
   const lm = (kind, x, y, o) => { o = o || {}; const p = place('__lm', x, y, { d: o.d !== undefined ? o.d : x + y }); p.draw = LMD[kind]; p.lm = kind; Object.assign(p, o.extra || {}); if (o.col) addCol(x - o.col, y - o.col, x + o.col, y + o.col); return p; };
   const fill = (rect, t, only) => { const [x0, y0, x1, y1] = rect; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { if (only && !only(Gt(x, y))) continue; S(x, y, t); mark(x, y); } };
@@ -16607,6 +16638,7 @@ function genAbeerdoom(carve, disc) {
   const land = t => t !== T.WA && t !== T.SH;
   // 1. clear the city ground (and the slope north of it) to open grass
   for (let y = by0 - 14; y <= by1; y++) for (let x = bx0 - 4; x <= bx1 + 2; x++) { if (!annInPoly(x, y, M.land)) continue; S(x, y, T.G); mark(x, y); }
+  yield;
   // 2. water: the harbour, the river, the royal moat and the Kingsditch, the estate moat, the garden pond
   for (const h of M.harbour) fill(h, T.WA);
   disc(M.river[0][0], M.river[0][1], 5, (x, y) => { S(x, y, T.WA); mark(x, y); });
@@ -16634,6 +16666,7 @@ function genAbeerdoom(carve, disc) {
     if (b.t === 'SBR') for (const yy of [y0 - 1, y1 + 1]) { const ey = yy + (yy === y0 - 1 ? 1 : 0); let run = 0;
       for (let x = x0; x <= x1; x++) if (Gt(x, yy) === T.WA || Gt(x, yy) === T.SH) { const p = place('ab_parapet', x, ey, { d: x + yy + .5 }); p.draw = abParapet; run++; }
       if (run) for (const px of [x0, x1 + 1]) { const p = place('ab_bridgepost', px, ey, { d: px + yy + .6 }); p.draw = abBridgePost; } } }
+  yield;
   // 5. buildings (kit modules: grey granite for civic stone, limewash plaster homes, dark timber workshops), then door paths
   const mat = (m, role) => kitTownMat('abeerdoom', m, role);
   const doorPath = (bx, by, side) => { const st = side === 'S' ? 1 : -1; for (let k = 0; k < 12; k++) { const yy = by + k * st, t = Gt(bx, yy); if (k && (t === T.RD || t === T.DI || t === T.SBR || t === T.BR)) break; if (t === T.G || t === T.HB || t === T.TR || t === T.MR) S(bx, yy, T.DI); else if (k) break; } };
@@ -16655,6 +16688,7 @@ function genAbeerdoom(carve, disc) {
     const x0 = h.x + h.w, x1 = o.x - 1, y0 = Math.min(h.y, o.y), y1 = Math.max(h.y + h.d, o.y + o.d) - 1, lay = (x, y) => { const t = Gt(x, y); if (t === T.G || t === T.HB || t === T.TR || t === T.MR || t === T.DI) S(x, y, T.DI); };
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) lay(x, y);
     for (const st of [-1, 1]) for (let k = 1; k < 16; k++) { const y = st < 0 ? y0 - k : y1 + k; if (Gt(x0, y) === T.RD || Gt(x1, y) === T.RD || Gt(x0, y) === T.SBR) break; for (let x = x0; x <= x1; x++) lay(x, y); } }
+  yield;
   // 6. stations: the Kingsforge (forge + anvil), the joinery bench, the tannery; the shrine on the square (the soul's binding and the new arrival)
   { const f = AB.b.forge, fx = f.x + 2, fy = f.y + 3; S(fx, fy, T.FG); S(fx + 1, fy + 1, T.AN); STATIONS.push({ k: 'forge', x: fx, y: fy, town: 'abeerdoom' }, { k: 'anvil', x: fx + 1, y: fy + 1, town: 'abeerdoom' });
     const j = AB.b.joinery; S(j.x + 2, j.y + 1, T.BN); S(j.x + 7, j.y + 1, T.BN); STATIONS.push({ k: 'bench', x: j.x + 2, y: j.y + 1, town: 'abeerdoom' }, { k: 'bench', x: j.x + 7, y: j.y + 1, town: 'abeerdoom' });
@@ -16673,6 +16707,7 @@ function genAbeerdoom(carve, disc) {
     [356, 864], [608, 1044], [446, 1110], [550, 1108]]) if (Gt(x, y) === T.G || Gt(x, y) === T.DI || Gt(x, y) === T.RD) S(x, y, T.LP);
   // 8. anchors
   AB.anchors = {}; for (const [k, [x, y]] of Object.entries(M.anchors)) { const o = { k, x, y }; AB.anchors[k] = o; ANN.anchors['ab_' + k] = o; ANN.anchorList.push(o); }
+  yield;
   // 9. dressing: castle towers and gatehouse, the throne and banners, the square, the docks, the cemetery, gardens
   for (const [x, y] of C.towers) lm('ab_tower', x, y, { col: 1.15, d: x + y + 1 });
   for (const [x, y] of Hd.towers) lm('ab_tower', x, y, { col: .9, d: x + y + 1, extra: { small: 1 } });
@@ -17305,7 +17340,7 @@ function drawLight(LW, LH, camX, camY) {
 }
 
 /* ---------- navigation (§14): walkable tiles, A* in budgeted slices, a travel graph for long journeys ---------- */
-const NAV = { walk: null, graph: null, jobs: [], low: [], lowBudget: 800, cache: SIM.newLRU(256), epoch: 0, budget: 3000, spent: 0, searches: 0, failed: 0, hits: 0 };
+const NAV = { walk: null, graph: null, jobs: [], low: [], lowBudget: 800, cache: SIM.newLRU(256), epoch: 0, budget: 3000, until: Infinity, spent: 0, searches: 0, failed: 0, hits: 0 };
 const NAV_R = .26;   // the same body radius canStand uses
 const NAV_BIG = { pad: 130, maxNodes: 200000, low: true };   // a leg's second, wider search (navStep), in the background lane
 function staticCol(x, y, r) { const a = ECOL.get(Math.floor(y) * W + Math.floor(x)); if (a) for (const c of a) if (x + r > c[0] && x - r < c[2] && y + r > c[1] && y - r < c[3]) return true; return false; }
@@ -17365,15 +17400,16 @@ function navRequest(sx, sy, gx, gy, o, fresh) {
 /* run queued searches within this step's budget, oldest first (§14: stagger and limit expensive searches). The background lane
    (o.low) runs after the main queue with whatever is left, at most NAV.lowBudget nodes a step, so a long walk never holds up
    townsfolk, guards or creatures */
+const NAV_SLICE = 400, NAV_FRAME_MS = 12;   // nodes between two looks at the clock; ms of searching in one drawn frame
 function navTick() {
   let left = NAV.budget; NAV.spent = 0;
-  const run = (Q, cap) => { let room = cap; while (room > 0 && Q.length) {
+  const run = (Q, cap) => { let room = cap; while (room > 0 && Q.length && !(cap - room >= NAV_SLICE && performance.now() > NAV.until)) {   // until: the frame loop's own limit (loop(), src/game.js), so a new town's first searches never hold a slow phone's picture; every step still does one slice
     /* v0.43.2: a search nobody waits for any more is dropped, not finished. Its walker gave up (timeout), was given a new path or
        goal, or is gone. These used to run on to their node limit (400,000 for an adventurer's long walk): one such search held the
        background lane for half a minute, every other search queued behind it timed out at 8 s, was asked again and left behind
        another orphan. Adventurers then stood still for hours and camp patrols never left camp (the flaky soak and patrol checks). */
     if (Q[0].e && (Q[0].e.gone || Q[0].e.nav !== Q[0].nav || Q[0].nav.job !== Q[0] || Q[0].nav.state !== 'moving')) { const z = Q.shift(); z.status = 'cancelled'; z.search = null; NAV.dropped = (NAV.dropped || 0) + 1; continue; }
-    const j = Q[0], before = j.search.expanded, st = j.search.step(room); const used = j.search.expanded - before; room -= Math.max(1, used); NAV.spent += used;
+    const j = Q[0], before = j.search.expanded, st = j.search.step(Math.min(room, NAV_SLICE)); const used = j.search.expanded - before; room -= Math.max(1, used); NAV.spent += used;
     if (st === 'running') continue;
     Q.shift(); j.status = st;
     if (st === 'found') { j.path = SIM.smoothPath(j.search.path, navClear(j.pass, j.o)); NAV.cache.set(j.key, j.path); } else { j.reason = j.search.reason; NAV.failed++; }
@@ -18266,11 +18302,11 @@ const ECO_BIOME = {   // g.wild: a cell with no town ground in it; g.edge: a cel
   mountain: { cap: 4, mix: g => g.wild ? [['bear', 1, 1], g.h % 2 ? ['dire_wolf', 2, 2] : ['hare', 2, 1]] : g.edge ? [['hare', 2, 1], ['hound', 2, 2]] : [['hare', 2, 1]] } };
 const ECO_EDGE_GAP = 28;   // hostile spawn points in a town-edge cell stand at least this far from protected ground
 const ecoFarFromProt = (x, y, d) => { for (const r of [d, d * .5]) for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283; if (protAt(x + Math.cos(a) * r, y + Math.sin(a) * r)) return false; } return !protAt(x, y); };
-function ecoGenerate() {
+function* ecoGenerate() {   // in steps (genWorldSteps, src/game.js)
   ecoSpecies(); ECOS.regions.clear(); ECOS.camps.clear();
   const rng = SIM.stream(1999, 'population'), C = ECO_CELL, nx = Math.ceil(W / C), ny = Math.ceil(H / C);
   for (let cy = 0; cy < ny; cy++) for (let cx = 0; cx < nx; cx++) {
-    const x0 = cx * C, y0 = cy * C; let land = 0, tree = 0, grass = 0, swamp = 0, rock = 0, prot = 0, site = 0, tot = 0; const spots = { forest: [], plains: [], swamp: [], mountain: [] };
+    if (cx % 4 === 3) yield; const x0 = cx * C, y0 = cy * C; let land = 0, tree = 0, grass = 0, swamp = 0, rock = 0, prot = 0, site = 0, tot = 0; const spots = { forest: [], plains: [], swamp: [], mountain: [] };
     for (let y = y0 + 1; y < Math.min(H, y0 + C); y += 3) for (let x = x0 + 1; x < Math.min(W, x0 + C); x += 3) {
       tot++; if (levelAt(x, y) || VOID[y * W + x]) continue; const t = tAt(x, y); if (t === T.WA || (AB.mask && AB.mask[y * W + x])) continue; land++;
       if (protAt(x, y)) { prot++; continue; } const z = zoneAt(x, y); if (z && (z.startsWith('site_') || z === 'camp' || z === 'causeway')) { site++; continue; }
@@ -18308,10 +18344,10 @@ function ecoGenerate() {
     const cx = Math.floor(p.x / C), cy = Math.floor(p.y / C); p.region = 'wild:' + cx + ',' + cy;
     if (!ECOS.regions.has(p.region)) ECOS.regions.set(p.region, { id: p.region, kind: 'wilderness', name: 'wilds ' + cx + ',' + cy, x: cx * C + C / 2, y: cy * C + C / 2 });
   }
-  b2Populate();   // Bestiary 2.0 batch 1: camp, dungeon and wild spawns from their own random stream
-  abEcoGenerate();   // v0.72: the Crownlands' wildlife, after everything else, on its own stream (no older spawn moves)
+  yield; b2Populate();   // Bestiary 2.0 batch 1: camp, dungeon and wild spawns from their own random stream
+  yield; abEcoGenerate();   // v0.72: the Crownlands' wildlife, after everything else, on its own stream (no older spawn moves)
   cemPopulate();   // v0.92: the town cemeteries' undead (src/cemeteries.js), appended last so older spawner keys keep their places
-  wildsGenerate();   // v0.94: the living wilds, more life and danger in every wild cell, after everything else, on its own stream (src/wilds.js)
+  yield; yield* wildsGenerate();   // v0.94: the living wilds, more life and danger in every wild cell, after everything else, on its own stream (src/wilds.js)
 }
 const ecoRegionCounts = () => { const o = {}; for (const r of ECOS.regions.values()) o[r.id] = { kind: r.kind, n: 0, cap: 0 }; for (const s of SPAWNS) { const r = o[s.region]; if (r) { r.n += s.n; r.cap += Math.max(s.max, s.nightMax || 0); } } return o; };
 const ecoNight = () => ECOS.period === 'night' || ECOS.period === 'deepnight' || ECOS.period === 'sunset';
@@ -18723,12 +18759,12 @@ const WILDS_MIX = {   // [type, max, pack]; a type the game does not have (yet) 
               camp: [['ogre', 2, 1], ['harpy', 3, 3], ['cyclops', 1, 1]] } };
 const WILDS_DEAD = { mid: [['skeleton', 2, 1], ['zombie', 2, 1]], far: [['skeleton', 2, 2], ['zombie', 2, 1], ['wraith', 1, 1], ['skeletal_knight', 1, 1]] };
 function wildsTowns() { return SHRINES.filter(s => s.id !== 'camp'); }   // the Ashfen outlaw camp is no town
-function wildsGenerate() {
+function* wildsGenerate() {   // in steps (genWorldSteps, src/game.js)
   if (!WILDS.on) return; const rng = SIM.stream(2093, 'wilds'), C = ECO_CELL, towns = wildsTowns();
   const pick = a => a[Math.floor(rng() * a.length)];
   const regs = [...ECOS.regions.values()].filter(r => r.id.startsWith('wild:') && WILDS_MIX[r.kind]).sort((a, b) => a.id < b.id ? -1 : 1);
-  for (const r of regs) {
-    const cx = Math.floor(r.x / C), cy = Math.floor(r.y / C), x0 = cx * C, y0 = cy * C; if (x0 < SW && y0 < SW) continue;   // the starter slice keeps its tutorial balance
+  let n = 0; for (const r of regs) {
+    if (++n % 6 === 0) yield; const cx = Math.floor(r.x / C), cy = Math.floor(r.y / C), x0 = cx * C, y0 = cy * C; if (x0 < SW && y0 < SW) continue;   // the starter slice keeps its tutorial balance
     const open = [], road = [];
     for (let y = y0 + 2; y < Math.min(H - 1, y0 + C); y += 4) for (let x = x0 + 2; x < Math.min(W - 1, x0 + C); x += 4) {
       if (levelAt(x, y) || VOID[y * W + x] || protAt(x, y)) continue; const t = tAt(x, y); if (t !== T.G && t !== T.DI && t !== T.RD) continue;
@@ -18751,9 +18787,9 @@ function wildsGenerate() {
       if (camp.types.length) WILDS.camps.push(camp);
     }
   }
-  wildsStarter();
-  wildsBalance();
-  wildsBand();
+  yield; wildsStarter();
+  yield; wildsBalance();
+  yield;   wildsBand();
 }
 
 /* ================= STARTER GROUNDS (owner, 2026-12-03): the fields outside the capital's gates are for new characters =================
@@ -22228,11 +22264,14 @@ function rlRoadSearch(A, B) {
   const [sx, sy] = navSnap(Math.floor(A[0]), Math.floor(A[1])), [gx, gy] = navSnap(Math.floor(B[0]), Math.floor(B[1]));
   const S = SIM.newSearch({ sx, sy, gx, gy, passable: pass, canStep: navCanStep(o), cost: navCost, minCost: .7, maxNodes: 1500000, goalR: .5,
     bounds: [Math.max(0, Math.min(sx, gx) - pad), Math.max(0, Math.min(sy, gy) - pad), Math.min(W - 1, Math.max(sx, gx) + pad), Math.min(H - 1, Math.max(sy, gy) + pad)] });
+  let pull = null;
   return { done: false, road: null, step(n) {
-    if (this.done) return; const st = S.step(n); if (st === 'running') return; this.done = true; if (st !== 'found') return;
-    const pts = [A].concat(S.path.slice(1, -1).map(([x, y]) => [x + .5, y + .5]), [B]), road = [pts[0]]; let i0 = 0;
-    while (i0 < pts.length - 1) { let j = pts.length - 1; while (j > i0 + 1 && !free(pts[i0], pts[j])) j--; road.push(pts[j]); i0 = j; }
-    this.road = road.map(([x, y]) => [rl2(x), rl2(y)]);
+    if (this.done) return;
+    if (!pull) { const st = S.step(n); if (st === 'running') return; if (st !== 'found') { this.done = true; return; }
+      const pts = [A].concat(S.path.slice(1, -1).map(([x, y]) => [x + .5, y + .5]), [B]); pull = { pts, road: [pts[0]], i: 0, j: pts.length - 1 }; if (n < 1e5) return; }
+    const p = pull, last = p.pts.length - 1;   // the string is pulled a few tries at a time: over a long road it is as much work as the search
+    for (let k = Math.max(1, n / 50); k > 0 && p.i < last; k--) { if (p.j > p.i + 1 && !free(p.pts[p.i], p.pts[p.j])) p.j--; else { p.road.push(p.pts[p.j]); p.i = p.j; p.j = last; } }
+    if (p.i < last) return; this.done = true; this.road = p.road.map(([x, y]) => [rl2(x), rl2(y)]);
   } };
 }
 /* every bard's venues and roads; sync: search to the end now (the export), else a little each step (rlJobsTick) */
@@ -22246,8 +22285,9 @@ function rlPlan(sync) {
   }
   return { plan: out, jobs };
 }
+const RL_SLICE = 3;   // ms a step: 20,000 tiles at once stopped a phone for seconds at a time in a new game's first half minute
 function rlJobsTick() {
-  if (!RLG.jobs.length) return; const j = RLG.jobs[0]; j.step(20000);
+  if (!RLG.jobs.length) return; const j = RLG.jobs[0], end = performance.now() + RL_SLICE; do j.step(200); while (!j.done && performance.now() < end);
   if (j.done) { RLG.jobs.shift(); if (j.road) RLG.roads[j.key] = j.road; }
 }
 
@@ -23113,9 +23153,7 @@ function canStand(e, x, y) { const r = .26; if (SHIPV && SHIPV.list.length) { co
 function moveBy(e, dx, dy) { let moved = 0; if (canStand(e, e.x + dx, e.y)) { e.x += dx; moved += Math.abs(dx); } if (canStand(e, e.x, e.y + dy)) { e.y += dy; moved += Math.abs(dy); } return moved; }
 /* a long move in short pieces (v0.97): an actor stepped with a long dt (tier B, the creature pace) slides round a fence or wall
    instead of jumping across it; a normal 50 ms step is one piece, exactly moveBy */
-function moveSplit(e, dx, dy, by = moveBy) { const l = Math.hypot(dx, dy); if (l <= .3) return by(e, dx, dy); const n = Math.ceil(l / .3); let mv = 0; for (let k = 0; k < n; k++) mv += by(e, dx / n, dy / n); return mv; }
-/* whoever walks after you (a pet, an escorted traveller) takes a doorway the way you do (shared/movement.js walk; issue #732) */
-function walkBy(e, dx, dy) { return SF_MOVEMENT.walk((x, y) => canStand(e, x, y), e, dx, dy); }
+function moveSplit(e, dx, dy) { const l = Math.hypot(dx, dy); if (l <= .3) return moveBy(e, dx, dy); const n = Math.ceil(l / .3); let mv = 0; for (let k = 0; k < n; k++) mv += moveBy(e, dx / n, dy / n); return mv; }
 /* Interact found nothing: say who is only a step or two out of reach, so a newcomer knows to walk up to them */
 function nothingHere() {
   const n = ents.filter(e => !e.gone && !e.far && e.kind === 'npc' && e.name && dist(e, P) <= 6).sort((a, b) => (b === P.sel) - (a === P.sel) || dist(a, P) - dist(b, P))[0];
@@ -23124,7 +23162,7 @@ function nothingHere() {
 /* one step straight on, or to the side when blocked; never to and fro on the spot (SF_MOVEMENT.SIDE). Returns the ground covered, the
    sidestep's too, so a body sliding along a wall is drawn walking */
 function sideStep(e, dx, dy, s, tx, ty) {
-  const J = e._side || (e._side = {}), x0 = e.x, y0 = e.y, ok = SF_MOVEMENT.sideOk(J, x0, y0, tx, ty); let mv = moveSplit(e, dx, dy, e.kind === 'pet' ? walkBy : moveBy); const side = ok && mv < s * .3;
+  const J = e._side || (e._side = {}), x0 = e.x, y0 = e.y, ok = SF_MOVEMENT.sideOk(J, x0, y0, tx, ty); let mv = moveSplit(e, dx, dy); const side = ok && mv < s * .3;
   if (!ok) { if (!SF_MOVEMENT.sideStay(J, s, x0, y0, e.x, e.y)) return mv; e.x = x0; e.y = y0; return 0; }   // held: no way on, so it stands
   if (side) mv += moveSplit(e, -dy, dx);
   if (side || J.t !== undefined) SF_MOVEMENT.sideNote(J, GT, side, x0, y0, e.x, e.y, tx, ty); return mv;
@@ -24414,9 +24452,10 @@ function worldStep() {
   if (d) { WORLD_AT = WORLD_STEPS; worldStep.done = true; } else WORLD_AT = Math.min(WORLD_AT + 1, WORLD_STEPS - 1);
 }
 function genWorld() { while (!worldStep.done) worldStep(); }
+const WORLD_SLICE = 24;   // ms of building between two rests: the character list stays alive under the finger
 /* resolves when the world stands. hurry(): true once somebody waits for it (no rests between the steps then) */
 function worldAhead(hurry) {
-  return worldAhead.on || (worldAhead.on = new Promise((res, rej) => { const go = () => { try { if (!worldStep.done) worldStep(); } catch (e) { return rej(e); } if (worldStep.done) return res(); setTimeout(go, hurry && hurry() ? 0 : 120); }; setTimeout(go, 0); }));
+  return worldAhead.on || (worldAhead.on = new Promise((res, rej) => { const go = () => { const end = performance.now() + WORLD_SLICE; try { while (!worldStep.done && performance.now() < end) worldStep(); } catch (e) { return rej(e); } if (worldStep.done) return res(); setTimeout(go, hurry && hurry() ? 0 : 16); }; setTimeout(go, 0); }));
 }
 function* genWorldSteps() {
   const r = mulberry(1999);
@@ -24491,30 +24530,31 @@ function* genWorldSteps() {
   // Homestead Belt lease plots (decor)
   for (let px = 240; px < 410; px += 26) for (const py of [88, 108]) for (let i = 0; i < 14; i++) for (let j = 0; j < 12; j++) { if (tAt(px + i, py + j) === T.WA) continue; const e = i === 0 || j === 0 || i === 13 || j === 11; if (e && !(i === 6 || i === 7)) tSet(px + i, py + j, T.FN); else if (!e) tSet(px + i, py + j, T.G); }
   placeQuayNodes();
-  yield* genAnniabreen(carve, disc); yield; genFrontier(carve, disc); yield; genAbeerdoom(carve, disc); yield;   // v0.77: the Crownlands and the royal capital (src/abeerdoom.js)
+  yield* genAnniabreen(carve, disc); yield; yield* genFrontier(carve, disc); yield; yield* genAbeerdoom(carve, disc); yield;   // v0.77: the Crownlands and the royal capital (src/abeerdoom.js)
   genHollowdeep();   // Hollowdeep's three levels and its open mouth (src/hollowdeep.js; own seeded stream, nothing else moves)
-  genLiarsKeep();   // Liar's Keep's three levels and its open door (src/liarskeep.js; own seeded stream, after Hollowdeep, nothing else moves)
+  yield; genLiarsKeep();   // Liar's Keep's three levels and its open door (src/liarskeep.js; own seeded stream, after Hollowdeep, nothing else moves)
   yield; genGiltMaw();   // Gilt Maw's three levels and its open cave (src/giltmaw.js; own seeded stream, after Liar's Keep, nothing else moves)
-  genSorrowstone();   // Sorrowstone's four levels and its open crypt (src/sorrowstone.js; own seeded stream, after Gilt Maw, nothing else moves)
-  genWyrmhold();   // Wyrmhold's four levels and its open cave (src/wyrmhold.js; own seeded stream, after Sorrowstone, nothing else moves)
+  yield; genSorrowstone();   // Sorrowstone's four levels and its open crypt (src/sorrowstone.js; own seeded stream, after Gilt Maw, nothing else moves)
+  yield; genWyrmhold();   // Wyrmhold's four levels and its open cave (src/wyrmhold.js; own seeded stream, after Sorrowstone, nothing else moves)
   yield; genCemeteries();   // a cemetery outside every town (src/cemeteries.js; fixed plots, no dice), before the decoration fills the towns
-  townDecor(); yield;   // the town decoration kit: street furniture, greenery, yards and shop displays (src/towndecor.js)
+  yield; yield* townDecor(); yield;   // the town decoration kit: street furniture, greenery, yards and shop displays (src/towndecor.js)
   genShopSigns();   // a painted hanging sign beside every shop's door, the same in every town (src/shopicons.js; props only, no dice)
   if (KIT_PROOF) kitProof();   // developer flag ?kit=proof: the mining-kit street corner (src/envkit.js)
-  wtrInit();   // moving water (src/water.js), before the terrain kit paints any shore
+  yield; wtrInit();   // moving water (src/water.js), before the terrain kit paints any shore
   wgInit(); yield;   // world terrain kit: materials and blended transitions (src/envkit-world.js)
-  ecoGenerate(); yield;   // Living World phase 3: habitat regions, wildlife spawners, camps (own seeded stream: the map is unchanged)
+  yield* ecoGenerate(); yield;   // Living World phase 3: habitat regions, wildlife spawners, camps (own seeded stream: the map is unchanged)
   genBellSite();   // the Sunken Bell's entrance by Abeerdoom: after every population, on its own stream, so no spawner moves
   genStoreys();   // two-storey buildings: upper floors in sealed sea pockets, stairs, lifted roofs (src/storeys.js; fixed data, no dice, after everything else)
   genStrongholds();   // BW-02: the banner war's two strongholds and the four town standards (src/banner.js; last of all, nothing else moves)
   genDragons();   // the dragons' lairs, only while they are on (src/dragons.js; spawners only, last of all)
   genAltars();   // SBX-10: the four blood altars' stones (src/altars.js; props only, nothing blocks, no tile changes, after everything else)
   yield; homeFurnish();   // furnished homes and inns (src/homefurnish.js): pictures only, no colliders, no dice, after the stairs have taken their places
-  royalDress();   // the royal castle (src/royalcastle.js): pictures only
-  streetLife();   // market goods and street furniture, town by town (src/streetlife.js): pictures only, no colliders, no dice
-  dungeonFurnish();   // each dungeon's own things (src/dungeonfurnish.js): pictures only, after everything else
+  yield; royalDress();   // the royal castle (src/royalcastle.js): pictures only
+  yield; yield* streetLife();   // market goods and street furniture, town by town (src/streetlife.js): pictures only, no colliders, no dice
+  yield; dungeonFurnish();   // each dungeon's own things (src/dungeonfurnish.js): pictures only, after everything else
   yield; scolBuild();   // O-01: the sight walls where they finally stand
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const t = map[y * W + x]; if (t === T.LP) LIGHTS.push({ x, y, r: 5 }); if (t === T.FG) LIGHTS.push({ x, y, r: 4 }); if (t === T.AK) LIGHTS.push({ x, y, r: 4 }); }
+  yield; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const t = map[y * W + x]; if (t === T.LP) LIGHTS.push({ x, y, r: 5 }); if (t === T.FG) LIGHTS.push({ x, y, r: 4 }); if (t === T.AK) LIGHTS.push({ x, y, r: 4 }); }
+  if (typeof hwOn === 'function' && hwOn()) { yield; yield* hwMaskSteps(); }   // the feast's snow (src/hearthwake.js), else worked out when it first falls
 }
 const RES = new Map();
 
@@ -24600,14 +24640,14 @@ ENVI_FAIL = [];
 /* Packed (SF_ART.remote) the atlases are files: the ones every first screen needs come first (ENV_START, only a hint: an atlas that is missing
    from it is fetched the moment something of it is drawn, and the ground is painted again when it lands), the rest once the world is quiet. */
 const ENV_START = ['ground', 'world', 'world2', 'nature', 'props', 'walkways', 'buildings', 'fences', 'town', 'mining', 'abgrey', 'trees', 'trees2'];
-let ENVN = 0, envStartOk; const ENVQ = {}, ENV_FIRST = new Promise(r => { envStartOk = r; });   // ENVN: atlases that came late (part of the ground cache's key)
+let ENVN = 0, envStartOk; const ENVQ = {}, ENV_FIRST = new Promise(r => { envStartOk = r; });   // ENVN: late atlases the ground layer had to leave out (part of the ground cache's key)
 function envWant(c, o) {
   if (ENVQ[c] || !ENV_ATLAS[c]) return ENVQ[c]; let tries = 3;
-  const load = () => SF_ART.ready(SF_ART.img(ENV_ATLAS[c], o)).then(im => { if (im) { ENVI[c] = im; if (ENVOK) ENVN++; return; }
+  const load = () => SF_ART.ready(SF_ART.img(ENV_ATLAS[c], o)).then(im => { if (im) { ENVI[c] = im; if (ENVOK && GCACHE.miss.has(c)) ENVN++; return; }
     if (tries-- > 0) return new Promise(r => setTimeout(r, 250)).then(load); ENVI_FAIL.push(c); console.warn('environment art "' + c + '" did not load'); });
   return ENVQ[c] = load();
 }
-const envIm = c => ENVI[c] || (ENVQ[c] || envWant(c, { count: true }), null);   // the atlas, or null while it is on its way
+const envIm = c => ENVI[c] || (GCACHE.painting && GCACHE.miss.add(c), ENVQ[c] || envWant(c, { count: true }), null);   // the atlas, or null while it is on its way
 { const all = Object.keys(ENV_ATLAS), first = SF_ART.remote ? all.filter(c => ENV_START.includes(c)) : all;
   Promise.all(first.map(c => envWant(c, { count: true }))).then(() => { ENVOK = true; envStartOk(); });
   for (const c of all) if (!first.includes(c)) SF_ART.whenQuiet(() => SF_ART.saver() ? null : envWant(c, { low: true })); }
@@ -26710,13 +26750,15 @@ const PXF = '"Anniabreen Digits", "Pixelify Sans", ui-monospace, monospace';
    in the same order), so walking never redraws the whole ground at once. The whole layer is redrawn when the map, a building,
    the snow or the view size changes. Overworld only (dungeons animate their fallback water). ?gcache=off draws the ground every
    frame as before. Pixel-identical: every tile lands on the same whole pixel, and a clipped redraw equals a full one. */
-const GCACHE = { on: !/[?&#]gcache=off\b/.test(location.search + location.hash), c: null, g: null, c2: null, g2: null, x: 0, y: 0, w: 0, h: 0, key: '', mask: null, builds: 0, scrolls: 0, M: 160, moves: new Set() };   // moves: dungeon levels with floor tiles that change by themselves (fallback water, no kit art), drawn every frame as before
+const GCACHE = { on: !/[?&#]gcache=off\b/.test(location.search + location.hash), c: null, g: null, c2: null, g2: null, x: 0, y: 0, w: 0, h: 0, key: '', mask: null, builds: 0, scrolls: 0, M: 160, moves: new Set(), miss: new Set(), painting: false, todo: [] };   // miss: atlases a painted tile wanted that were not in yet (only their arrival redraws the layer: every late atlas used to, a dozen whole redraws in the first seconds online); moves: dungeon levels with floor tiles that change by themselves (fallback water, no kit art), drawn every frame as before
+const GC_STRIPS = 5;   // a new layer is drawn in this many strips (GCACHE.todo), one a frame, while the loading cover hides the world
 function tileBounds(cx, cy, w, h) {
   const inv = (sx, sy) => [(sx / HW + sy / HH) / 2, (sy / HH - sx / HW) / 2], cs = [inv(cx, cy), inv(cx + w, cy), inv(cx, cy + h), inv(cx + w, cy + h)];
   return [Math.floor(Math.min(...cs.map(c => c[0]))) - 2, Math.ceil(Math.max(...cs.map(c => c[0]))) + 4, Math.floor(Math.min(...cs.map(c => c[1]))) - 2, Math.ceil(Math.max(...cs.map(c => c[1]))) + 4];
 }
 /* draws the ground passes for the world-pixel rectangles rs ([x, y, w, h], inside the layer) into the layer g, clipped to them */
-function gcPaint(g, rs, up, dun) {
+function gcPaint(g, rs, up, dun) { GCACHE.painting = true; try { gcTiles(g, rs, up, dun); } finally { GCACHE.painting = false; } }
+function gcTiles(g, rs, up, dun) {
   const C = GCACHE; g.save(); g.setTransform(1, 0, 0, 1, -C.x, -C.y); g.beginPath(); for (const r of rs) g.rect(r[0], r[1], r[2], r[3]); g.clip();
   g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.fillStyle = dun ? '#000' : '#0a1a30'; for (const r of rs) g.fillRect(r[0], r[1], r[2], r[3]); g.imageSmoothingEnabled = false;
   const cx = Math.min(...rs.map(r => r[0])), cy = Math.min(...rs.map(r => r[1])), w = Math.max(...rs.map(r => r[0] + r[2])) - cx, h = Math.max(...rs.map(r => r[1] + r[3])) - cy;
@@ -26736,10 +26778,12 @@ function groundCached(g0, camX, camY, vw, vh, up, dun) {
   const C = GCACHE, M = C.M, w = vw + 2 * M, h = vh + 2 * M, hwOn = typeof HWK !== 'undefined', hw = hwOn ? (HWK.applied ? 1 : 0) + (SETTINGS.snow !== false ? 2 : 0) : 0, mask = hwOn ? HWK.mask : null;
   const key = MAPV + '|' + ENVN + '|' + KBUILD.length + '|' + (typeof WG !== 'undefined' && WG.on ? 1 : 0) + '|' + hw + '|' + (up ? 1 : 0) + '|' + vw + 'x' + vh + '|' + (dun || 0);
   const inside = C.c && camX - M / 4 >= C.x && camY - M / 4 >= C.y && camX + vw + M / 4 <= C.x + C.w && camY + vh + M / 4 <= C.y + C.h;
-  if (!C.c || key !== C.key || mask !== C.mask) {   // everything again
+  if (!C.c || key !== C.key || mask !== C.mask || C.todo.length && !inside) {   // everything again
     if (!C.c) { C.c = document.createElement('canvas'); C.g = C.c.getContext('2d', { alpha: false }); C.c2 = document.createElement('canvas'); C.g2 = C.c2.getContext('2d', { alpha: false }); }
     for (const c of [C.c, C.c2]) if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
-    C.x = camX - M; C.y = camY - M; C.w = w; C.h = h; C.key = key; C.mask = mask; C.builds++; gcPaint(C.g, [[C.x, C.y, w, h]], up, dun);
+    C.x = camX - M; C.y = camY - M; C.w = w; C.h = h; C.key = key; C.mask = mask; C.builds++; C.miss.clear(); C.todo = [];
+    if (SF_ART.covered()) for (let i = 0; i < GC_STRIPS; i++) { const a = Math.round(h * i / GC_STRIPS), b = Math.round(h * (i + 1) / GC_STRIPS); C.todo.push([C.x, C.y + a, w, b - a]); }
+    else gcPaint(C.g, [[C.x, C.y, w, h]], up, dun);
   } else if (!inside) {   // scroll: keep what is still in the layer, draw the uncovered strips
     const nx = camX - M, ny = camY - M, ox = C.x, oy = C.y, g2 = C.g2; g2.setTransform(1, 0, 0, 1, 0, 0); g2.globalAlpha = 1; g2.globalCompositeOperation = 'copy'; g2.drawImage(C.c, ox - nx, oy - ny); g2.globalCompositeOperation = 'source-over';
     [C.c, C.c2] = [C.c2, C.c]; [C.g, C.g2] = [C.g2, C.g]; C.x = nx; C.y = ny; C.scrolls++;
@@ -26748,7 +26792,8 @@ function groundCached(g0, camX, camY, vw, vh, up, dun) {
     else { if (iy0 > ny) rs.push([nx, ny, w, iy0 - ny]); if (iy1 < ny + h) rs.push([nx, iy1, w, ny + h - iy1]); if (ix0 > nx) rs.push([nx, iy0, ix0 - nx, iy1 - iy0]); if (ix1 < nx + w) rs.push([ix1, iy0, nx + w - ix1, iy1 - iy0]); }
     if (rs.length) gcPaint(C.g, rs, up, dun);
   }
-  g0.drawImage(C.c, camX - C.x, camY - C.y, vw, vh, camX, camY, vw, vh);
+  if (C.todo.length) { if (SF_ART.covered()) { gcPaint(C.g, [C.todo.shift()], up, dun); if (C.todo.length) return false; } else for (const r of C.todo.splice(0)) gcPaint(C.g, [r], up, dun); }
+  g0.drawImage(C.c, camX - C.x, camY - C.y, vw, vh, camX, camY, vw, vh); return true;   // false: not whole yet
 }
 function render() {
   if (!P) return; if (DETL.dirty) detlApply(); artNear(); const LW = LB.width, LH = LB.height, vw = LW, vh = LH;
@@ -26762,8 +26807,8 @@ function render() {
   const x0 = Math.floor(Math.min(...cs.map(c => c[0]))) - 2, x1 = Math.ceil(Math.max(...cs.map(c => c[0]))) + 4, y0 = Math.floor(Math.min(...cs.map(c => c[1]))) - 2, y1 = Math.ceil(Math.max(...cs.map(c => c[1]))) + 4;
   const wf = Math.floor(GT * 2) % 3, vis = []; DAYL.frame(inDun);
   const gc = ENVOK && GCACHE.on;   // the ground, its overlays and the ground snow come from the ground cache (one blit, not ~1200); a dungeon's floor too, unless its tiles move (gcDun)
-  if (gc && inDun && !GCACHE.moves.has(inDun)) groundCached(ctx, camX, camY, vw, vh, false, inDun);
-  if (gc && !inDun) groundCached(ctx, camX, camY, vw, vh, !!ST, 0); else if (!gc || GCACHE.moves.has(inDun)) {
+  if (gc && inDun && !GCACHE.moves.has(inDun) && !groundCached(ctx, camX, camY, vw, vh, false, inDun)) return;   // behind the loading cover the ground goes in strips, and nothing else is drawn until it is whole
+  if (gc && !inDun) { if (!groundCached(ctx, camX, camY, vw, vh, !!ST, 0)) return; } else if (!gc || GCACHE.moves.has(inDun)) {
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y >= camY + vh + TH) continue; if (inDun && (VOID[y * W + x] || levelAt(x, y) !== inDun)) continue; const t = tAt(x, y); { const gid = ENVOK ? (!inDun ? (kitGroundId(t, x, y) || worldGroundId(t, x, y) || envGroundId(t, x, y, wf)) : dunGroundId(t, x, y)) : null; if (gid) { envDraw(ctx, gid, x, y); if (inDun) dunGroundOver(ctx, t, x, y); } else ctx.drawImage(ground(t, x, y, wf), X - 34, Y - 2); } }
   if (ENVOK && !inDun) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + TH) continue; envOverlay(ctx, tAt(x, y), x, y); }
   if (ENVOK && !inDun) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + TH) continue; worldDecor(ctx, tAt(x, y), x, y); }
@@ -28870,7 +28915,9 @@ function frameErr(stage, e) {
 }
 const frameOk = stage => { const b = FRAME_ERR.by[stage]; if (b) b.streak = 0; };
 function loop(t) { const dt = Math.min(.5, (t - last) / 1000); last = t;
+  NAV.until = performance.now() + NAV_FRAME_MS;
   try { if (!SIMPAUSE) { const r = STEPPER.advance(dt, s => { simStep(s); DEV.steps++; }); ALPHA = r.alpha; } frameOk('sim'); } catch (e) { frameErr('sim', e); }
+  NAV.until = Infinity;
   try { if (DEV.on) devFrame(dt); renderInterp(); if (DEV.open && t - (DEV.panelT || 0) > 300) { DEV.panelT = t; devRender(); } frameOk('draw'); } catch (e) { frameErr('draw', e); }
   try { if (P && t - hudT > 120) { hudT = t; refreshHud(); drawMini(); if (PANEL === 'loot' || PANEL === 'shop') renderPanel(); renderLog(); } frameOk('hud'); } catch (e) { frameErr('hud', e); }
   try { if (P && !NAV.graph && !(typeof ONW !== 'undefined' && ONW)) navWarm(2); frameOk('nav'); } catch (e) { frameErr('nav', e); }   // the travel graph a little per frame: built whole when the first traveller set out, it stopped the game for a second or more (src/living.js)
@@ -31864,7 +31911,7 @@ function stkNear(town, id, x, y) {
   for (const [dx, dy] of [[0, 0], [.75, 0], [-.75, 0], [0, .75], [0, -.75], [1.25, 1.25], [-1.25, -1.25], [1.25, -1.25], [-1.25, 1.25], [2, 0], [-2, 0], [0, 2], [0, -2], [3, 1], [-3, -1], [1, 3], [-1, -3]]) if (stkPut(town, id, x + dx, y + dy)) return true;
   return false;
 }
-function streetLife() {
+function* streetLife() {   // in steps (genWorldSteps, src/game.js)
   STREET.put.length = STREET.lamps.length = STREET.spots.length = STREET.taken.length = 0; STREET.towns = {};
   if (!STREET.on || TD_OFF || !ENV_SPR.sk_fruit) return;
   // only inside the towns' own ground, where no house plot can lie (shared/housing.js keeps houses TOWN_GAP off it)
@@ -31881,12 +31928,13 @@ function streetLife() {
     const big = /stall|fountain|wagon|statue|obelisk|well|gazebo|tent|boat|ferry/.test(id + (p.lm || '')), h = big ? 1.15 : /tree|cart|cask|bench|trough|table/.test(id + (p.lm || '')) ? .65 : /^(wall_|corner_|door|post_|gate_|fence_)/.test(id) ? 0 : .35;
     if (h) STREET.taken.push([p.x - h, p.y - h, p.x + h, p.y + h]); }
   // the markets
-  for (const [town, P] of Object.entries(STREET_PITCH)) { const t = towns.find(q => q.id === town), ox = P.at === null ? 0 : t && t.x, oy = P.at === null ? 0 : t && t.y; if (ox === undefined) continue; for (const [id, x, y] of P.list) stkNear(town, id, ox + x, oy + y); }
+  for (const [town, P] of Object.entries(STREET_PITCH)) { yield; const t = towns.find(q => q.id === town), ox = P.at === null ? 0 : t && t.x, oy = P.at === null ? 0 : t && t.y; if (ox === undefined) continue; for (const [id, x, y] of P.list) stkNear(town, id, ox + x, oy + y); }
+  yield;
   // goods beside today's stalls
   for (const p of stalls) { const town = townAt(p.x, p.y); if (!town) continue; let n = 0; const G = STREET_STALL[p.id], h = stkHash(p.x, p.y, 3);
     for (const [dx, dy] of [[-2.1, .1], [2.1, .1], [-1.9, -1.3], [1.9, -1.3], [0, -1.9], [-2.1, 1.4], [2.1, 1.4]]) { if (n >= 2) break; if (stkPut(town, G[(n + h) % G.length], p.x + dx, p.y + dy)) n++; } }
   // flower boxes under the windows (south and east walls), and something in the back yard of every second house
-  for (const B of KBUILD) { const town = townAt(B.cx, B.cy), S = town && STREET_TOWN[town]; if (!S) continue; const h = stkHash(B.x, B.y, 5);
+  let n = 0; for (const B of KBUILD) { if (++n % 24 === 1) yield; const town = townAt(B.cx, B.cy), S = town && STREET_TOWN[town]; if (!S) continue; const h = stkHash(B.x, B.y, 5);
     if (S.box.length) { const col = S.box[h % S.box.length]; let n = 0, m = 0;
       for (let x = B.x + 1.1; x < B.x + B.w - .7 && n < 2; x += 2.6) if (stkPut(town, 'sk_box_' + col + '_x', x, B.y + B.h + .36, { wall: 1 })) n++;
       for (let y = B.y + 1.1; y < B.y + B.h - .7 && m < 1; y += 2.6) if (stkPut(town, 'sk_box_' + col + '_y', B.x + B.w + .36, y, { wall: 1 })) m++; }
@@ -34088,7 +34136,7 @@ function n3Strip(L, clip, dir, im) {
   const k = L.key + '/' + clip + '/' + dir; let s = N3.strips.get(k);
   if (s) { N3.strips.delete(k); N3.strips.set(k, s); return s; }   // least recently used goes first
   if (!L.force) { if (N3.frame !== NPM.frame) { N3.frame = NPM.frame; N3.built = 0; } if (N3.built >= N3.PER_FRAME) return null; N3.built++; }   // L.force: the player's own strips are never skipped
-  try { const d = figPx(im, clip, dir); n3Tint(d.data, L.shirt, L.trous, d.width, N3_HEM[L.body], L.mode, h3Box(clip).y - HERO3D.anchor[1]); s = figCut(d, im, clip, dir); } catch (_) { N3.noTint = true; return null; }
+  try { const d = figPx(im, clip, dir); n3Tint(d.data, L.shirt, L.trous, d.width, N3_HEM[L.body], L.mode, h3Box(clip).y - HERO3D.anchor[1]); s = figCut(d, im, clip, dir); } catch (_) { if (_ === FIG_LATER) throw _; N3.noTint = true; return null; }
   N3.strips.set(k, s); N3.px += s.width * s.height;
   while (N3.px > N3.MAXPX && N3.strips.size > 1) { const [k0, s0] = N3.strips.entries().next().value; N3.strips.delete(k0); N3.px -= s0.width * s0.height; }
   return s;
@@ -34122,20 +34170,30 @@ function n3Figure(e) {
 /* finished figures, one strip per figure × clip × direction holding every frame of the clip (composed in one go while the piece
    tints are fresh), least recently used first out, bounded in pixels (less on touch devices); at most PER_FRAME new strips a frame.
    A crowd then costs one drawImage per person, as the whole-outfit sheets did. */
-const N3F = { cv: null, sc: null, jobs: new Map(), strips: new Map(), px: 0, MAXPX: (() => { try { return matchMedia('(pointer:coarse)').matches ? 2.5e6 : 6e6; } catch (_) { return 4e6; } })(), frame: -1, built: 0, PER_FRAME: 2, PATIENCE: 300, waits: 0, waitF: -1 };
+const N3F = { cv: null, sc: null, jobs: new Map(), strips: new Map(), px: 0, MAXPX: (() => { try { return matchMedia('(pointer:coarse)').matches ? 2.5e6 : 6e6; } catch (_) { return 4e6; } })(), frame: -1, built: 0, spent: 0, PER_FRAME: 2, FRAME_MS: 30, wip: null, PATIENCE: 300, waits: 0, waitF: -1 };
 function n3FigureFrame(e, F, clip, fr, dir) {
   const C = HERO3D.cell[0] + 2, k = F.key + '#' + (e.downed ? 'd' : '') + clip + '#' + dir; let s = N3F.strips.get(k);
   if (s) { N3F.strips.delete(k); N3F.strips.set(k, s); }
   else {
-    if (N3F.frame !== NPM.frame) { N3F.frame = NPM.frame; N3F.built = 0; }
-    if (N3F.built >= N3F.PER_FRAME) { N3F.waits++; N3F.waitF = NPM.frame; return e._figCell && e._figKey === F.key ? e._figCell : null; }   // over this frame's budget: the last frame drawn, else (a first sight) the whole-outfit sheet for a moment
+    if (N3F.frame !== NPM.frame) { N3F.frame = NPM.frame; N3F.built = N3F.spent = 0; }
+    let w = N3F.wip; if (w && w.seen < NPM.frame - 2) w = N3F.wip = null;   // the one who wanted it is gone or does something else now
+    if (N3F.built >= N3F.PER_FRAME || N3F.spent > N3F.FRAME_MS || w && w.k !== k) { N3F.waits++; N3F.waitF = NPM.frame; return e._figCell && e._figKey === F.key ? e._figCell : null; }   // over this frame's budget: the last frame drawn, else (a first sight) the whole-outfit sheet for a moment
     H3.rec = N3F.jobs.get(F.key) || new Set(); N3F.jobs.set(F.key, H3.rec); if (N3F.jobs.size > 400) N3F.jobs.delete(N3F.jobs.keys().next().value);   // which sheets this figure is made of (n3Near)
-    FIG.late = 0; h3Ahead(e.downed ? { look: F.look, equip: Object.assign({}, F.equip, { weapon: null }) } : F, clip, true); if (!FIG.late) e._figAsk = 0; else if (performance.now() - (e._figAsk || (e._figAsk = performance.now())) < N3F.PATIENCE) { H3.rec = null; N3F.waits++; N3F.waitF = NPM.frame; return e._figCell && e._figKey === F.key ? e._figCell : null; }   // a sheet is being unpacked in the background: the last frame drawn for that moment. Not there in time: opened on the spot, as always
-    N3F.built++; const n = figFrames(clip), t = N3F.sc || (N3F.sc = document.createElement('canvas')), ext = FIG.ext = [Infinity, Infinity, -Infinity, -Infinity]; let miss = 0; if (t.width < C * n) { t.width = C * n; t.height = C; } const tg = t.getContext('2d'); tg.clearRect(0, 0, t.width, C);
-    for (let f = 0; f < n; f++) { const cell = n3FigureCell(F, clip, f, dir, e.downed); miss += H3.miss;if (!cell) { H3.rec = FIG.ext = null; return null; } tg.drawImage(cell, f * C, 0); }
+    if (!w) { FIG.late = 0; h3Ahead(e.downed ? { look: F.look, equip: Object.assign({}, F.equip, { weapon: null }) } : F, clip, true); if (!FIG.late) e._figAsk = 0; else if (performance.now() - (e._figAsk || (e._figAsk = performance.now())) < N3F.PATIENCE) { H3.rec = null; N3F.waits++; N3F.waitF = NPM.frame; return e._figCell && e._figKey === F.key ? e._figCell : null; }   // a sheet is being unpacked in the background: the last frame drawn for that moment. Not there in time: opened on the spot, as always
+    }
+    const t0 = performance.now(), n = figFrames(clip), t = N3F.sc || (N3F.sc = document.createElement('canvas')); if (t.width < C * n) { t.width = C * n; t.height = C; w = null; } const tg = t.getContext('2d');
+    if (!w) { w = N3F.wip = { k, f: 0, miss: 0, seen: 0, ext: [Infinity, Infinity, -Infinity, -Infinity] }; tg.clearRect(0, 0, t.width, C); }
+    /* one strip at a time, a few of its frames in one drawn frame: a figure first seen in a new clip took a slow phone a third of a second */
+    w.seen = NPM.frame; const ext = FIG.ext = w.ext;
+    FIG.stop = t0 + Math.max(1, N3F.FRAME_MS - N3F.spent); FIG.done = 0;
+    do { let cell; try { cell = n3FigureCell(F, clip, w.f, dir, e.downed); } catch (err) { if (err !== FIG_LATER) { FIG.stop = 0; H3.rec = FIG.ext = N3F.wip = null; throw err; } N3F.cv.width = N3F.cv.height = C; N3F.spent = Infinity; break; }   // enough recoloured for this frame
+      w.miss += H3.miss; if (!cell) { FIG.stop = 0; H3.rec = FIG.ext = N3F.wip = null; return null; } tg.drawImage(cell, w.f * C, 0); w.f++; } while (w.f < n && N3F.spent + performance.now() - t0 < N3F.FRAME_MS);
+    FIG.stop = 0; if (w.f < n) { N3F.spent += performance.now() - t0; H3.rec = FIG.ext = null; N3F.waits++; N3F.waitF = NPM.frame; return e._figCell && e._figKey === F.key ? e._figCell : null; }
+    const miss = w.miss; N3F.built++; N3F.wip = null;
     H3.rec = FIG.ext = null; const x0 = Math.max(0, Math.floor(ext[0])), y0 = Math.max(0, Math.floor(ext[1])), cw = Math.max(1, Math.min(C, Math.ceil(ext[2])) - x0) || 1, ch = Math.max(1, Math.min(C, Math.ceil(ext[3])) - y0) || 1;   // only the part anything was drawn on is kept
     s = document.createElement('canvas'); s.width = cw * n; s.height = ch; s.cut = { c: s, oy: 0, cx: x0, cy: y0, cw, ch }; const g = s.getContext('2d'); for (let f = 0; f < n; f++) g.drawImage(t, f * C + x0, y0, cw, ch, f * cw, 0, cw, ch);
     if (!miss) { N3F.strips.set(k, s); N3F.px += s.width * s.height; while (N3F.px > N3F.MAXPX && N3F.strips.size > 1) { const [k0, s0] = N3F.strips.entries().next().value; N3F.strips.delete(k0); N3F.px -= s0.width * s0.height; } }   // a sheet still loading: drawn now, composed again later
+    N3F.spent += performance.now() - t0;
   }
   e._figKey = F.key; return e._figCell = [s, Math.min(fr, figFrames(clip) - 1)];   // [strip, frame]: also what is shown while over budget
 }
@@ -34256,7 +34314,7 @@ function matStrip(sheetKey, im, dir, spec, force) {
   if (!spec || !im || MT.broken) return null; const k = sheetKey + '/' + dir + '/' + spec.key; let s = MT.strips.get(k);
   if (s) { MT.strips.delete(k); MT.strips.set(k, s); return s; }
   if (!force) { const fr = typeof NPM !== 'undefined' ? NPM.frame : 0; if (MT.frame !== fr) { MT.frame = fr; MT.built = 0; } if (MT.built >= MT.PER_FRAME) return null; MT.built++; }
-  const clip = im.clip; try { const d = figPx(im, clip, dir); matTintPixels(d.data, spec); s = figCut(d, im, clip, dir); } catch (_) { MT.broken = true; return null; }   // a tainted canvas (file://): plain art from now on
+  const clip = im.clip; try { const d = figPx(im, clip, dir); matTintPixels(d.data, spec); s = figCut(d, im, clip, dir); } catch (_) { if (_ === FIG_LATER) throw _; MT.broken = true; return null; }   // a tainted canvas (file://): plain art from now on
   MT.strips.set(k, s); MT.px += s.width * s.height;
   while (MT.px > MT.MAXPX && MT.strips.size > 1) { const [k0, s0] = MT.strips.entries().next().value; MT.strips.delete(k0); MT.px -= s0.width * s0.height; }
   return s;
@@ -34334,7 +34392,7 @@ function capeStrip(key, im, dir, hex, H, hem, C) { return capeKeep(key + '/' + d
 /* one direction's row of a sheet, painted once and kept, the longest unused going first */
 function capeKeep(k, im, dir, paint) {
   let s = CAPE.strips.get(k); if (s) { CAPE.strips.delete(k); CAPE.strips.set(k, s); return s; }
-  try { const d = figPx(im, im.clip, dir); paint(d.data, d.width); s = figCut(d, im, im.clip, dir); } catch (_) { return null; }   // a tainted canvas (file://): the grey sheet
+  try { const d = figPx(im, im.clip, dir); paint(d.data, d.width); s = figCut(d, im, im.clip, dir); } catch (_) { if (_ === FIG_LATER) throw _; return null; }   // a tainted canvas (file://): the grey sheet
   CAPE.strips.set(k, s); CAPE.px += s.width * s.height;
   while (CAPE.px > CAPE.MAXPX && CAPE.strips.size > 1) { const [k0, s0] = CAPE.strips.entries().next().value; CAPE.strips.delete(k0); CAPE.px -= s0.width * s0.height; }
   return s;
@@ -37926,13 +37984,26 @@ function hwDrawLantern(g, p) { envDraw(g, 'hw_lantern_' + (1 + p.seed % 2), p.x,
        rim (the patch pattern runs on across tiles) and not the tile diamond;
      · a slow noise moves the falloff round town so the drift bands do not repeat the tile grid;
      · nothing under a roof: no snow inside a building's footprint, under a gazebo, bandstand or awning (HW_ROOFED). */
+/* The first cut worked all of it out in the first drawn frame (half a second on a phone), and again for every house in the realm: now it is
+   built in steps with the world (genWorldSteps, src/game.js), and a building that came later only does the tiles round itself again. */
 function hwMask() {
-  if (HWK.mask && HWK.maskKb === KBUILD.length) return HWK.mask; const N = W * H, D = new Uint8Array(N), R = HW_SNOW_REACH, BIG = 255;
+  if (HWK.mask && HWK.maskKb === KBUILD.length) return HWK.mask;
+  if (!HWK.mask) { for (const _ of hwMaskSteps()); return HWK.mask; }
+  const now = new Set(KBUILD), old = HWK.built, moved = [...KBUILD.filter(b => !old.has(b)), ...[...old.keys()].filter(b => !now.has(b)).map(b => old.get(b))];
+  for (const _ of hwCover(HWK.mask, HWK.cov, moved.map(b => [Math.floor(b.x) - 2, Math.floor(b.y) - 2, Math.ceil(b.x + b.w) + 2, Math.ceil(b.y + b.h) + 2])));
+  hwBuilt(); return HWK.mask;
+}
+function hwBuilt() { HWK.maskKb = KBUILD.length; HWK.built = new Map(KBUILD.map(b => [b, { x: b.x, y: b.y, w: b.w, h: b.h }])); }
+function* hwMaskSteps() {
+  const N = W * H, D = new Uint8Array(N), R = HW_SNOW_REACH, BIG = 255;
   for (let i = 0; i < N; i++) D[i] = PROT[i] === 1 ? 0 : BIG;
+  yield;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; let v = D[i]; if (!v) continue; if (x) v = Math.min(v, D[i - 1] + 1); if (y) v = Math.min(v, D[i - W] + 1); D[i] = v; }
+  yield;
   for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) { const i = y * W + x; let v = D[i]; if (!v) continue; if (x < W - 1) v = Math.min(v, D[i + 1] + 1); if (y < H - 1) v = Math.min(v, D[i + W] + 1); D[i] = v; }
+  yield;
   const M = new Uint8Array(N); for (let i = 0; i < N; i++) M[i] = D[i] > R ? 0 : Math.round(255 * (1 - D[i] / (R + 1)));
-  HWK.cov = hwCover(M); HWK.maskKb = KBUILD.length; return HWK.mask = M;
+  const C = new Int8Array(N).fill(-1); yield* hwCover(M, C, [[0, 0, W, H]]); HWK.cov = C; HWK.mask = M; hwBuilt();
 }
 const HW_GROUND = new Map([[T.G, 1], [T.DI, 1], [T.SA, .9], [T.RD, 1], [T.TR, 1], [T.BS, 1], [T.BC, 1]]);   // how much snow each kind of open ground keeps (a tree or a bush stands on grass: without them each stood on a green diamond)
 const HW_LANE = t => t === T.RD || t === T.DI;   // trodden: roads, plazas and dirt paths
@@ -37940,8 +38011,8 @@ const HW_ROOFED = { ab_gazebo: 1.4, ab_bandstand: 1.3, awning: 1.2 };   // roofe
 /* is there snow under this foot? (footsteps) */
 function hwSnowAt(x, y) { return !!HWK.cov && hwOn() && x >= 0 && y >= 0 && x < W && y < H && HWK.cov[y * W + x] >= 0 && HWK.cov[y * W + x] < 4; }
 /* one value per tile: -1 no snow, else c (0..3 = 25..100 % cover) + 4 for the trodden texture */
-function hwCover(M) {
-  const N = W * H, C = new Int8Array(N).fill(-1), hs = (x, y) => ((x * 374761393 + y * 668265263) >>> 0) % 1000 / 1000;
+function* hwCover(M, C, boxes) {   // into C, for the tiles of these boxes, in steps
+  const N = W * H, hs = (x, y) => ((x * 374761393 + y * 668265263) >>> 0) % 1000 / 1000;
   const vn = (x, y) => { const S = 7, gx = Math.floor(x / S), gy = Math.floor(y / S), fx = x / S - gx, fy = y / S - gy, ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);   // smooth value noise, 7-tile cells
     const a = hs(gx, gy), b = hs(gx + 1, gy), c = hs(gx, gy + 1), d = hs(gx + 1, gy + 1); return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy; };
   const roof = new Uint8Array(N);   // 2: under a roof, 1: right beside one
@@ -37950,8 +38021,8 @@ function hwCover(M) {
     for (let y = Math.floor(p.y - r - 1.5); y <= p.y + r + 1.5; y++) for (let x = Math.floor(p.x - r - 1.5); x <= p.x + r + 1.5; x++) { if (x < 0 || y < 0 || x >= W || y >= H) continue;
       const d = Math.hypot(x + .5 - p.x, y + .5 - p.y), i = y * W + x; if (d <= r) roof[i] = 2; else if (d <= r + 1.2 && !roof[i]) roof[i] = 1; } }
   const snowy = i => { const f = HW_GROUND.get(map[i]); return !!f && !HW_LANE(map[i]) && !VOID[i] && roof[i] !== 2; };
-  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
-    const i = y * W + x, m = M[i]; if (!m || roof[i] === 2 || VOID[i]) continue; const t = map[i], f = HW_GROUND.get(t); if (!f) continue;
+  for (const [bx0, by0, bx1, by1] of boxes) for (let y = Math.max(1, by0); y < Math.min(H - 1, by1); y++) { if (y % 64 === 63) yield; for (let x = Math.max(1, bx0); x < Math.min(W - 1, bx1); x++) {
+    const i = y * W + x, m = M[i]; C[i] = -1; if (!m || roof[i] === 2 || VOID[i]) continue; const t = map[i], f = HW_GROUND.get(t); if (!f) continue;
     const a = m / 255 * f * (.92 + .12 * hs(x, y)) + (vn(x, y) - .5) * .36;
     let c = a > .78 ? 3 : a > .55 ? 2 : a > .33 ? 1 : a > .12 ? 0 : -1; if (c < 0) continue;
     const n4 = [i - 1, i + 1, i - W, i + W];
@@ -37960,8 +38031,7 @@ function hwCover(M) {
     if (n4.some(j => HW_LANE(map[j]) && HW_GROUND.has(map[j]))) c = Math.min(c, 2);   // beside a lane: a ragged rim, not the tile's diamond
     if (roof[i] === 1) c = Math.min(c, 2);   // under the eaves of a gazebo or awning: a ragged rim
     C[i] = c;
-  }
-  return C;
+  } }
 }
 /* Ludo snow tiles (hw_snow_<deep|trod>_q<i><j>_c<k>): k = how much of the tile the snow covers (hwCover); the texture runs on
    across 4 x 4 tiles and the patches across 8 x 8 (q), lanes take the trodden snow. hit (the ground cache, src/game.js gcPaint):
@@ -39852,14 +39922,15 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
 
   /* hash(world) — FNV-1a 32 over the tiles, the soft/blocking tables, the rectangles, the stairs and the door places (not whether
      they are open): the client and server compare it */
-  C.hash = function (w) {
+  C.hash = function (w) { const s = C.hashSteps(w); let r; do r = s.next(); while (!r.done); return r.value; };
+  C.hashSteps = function* (w) {   // the same, with rests: the game's page works it out while the player is still at the character list
     let h = 0x811c9dc5 >>> 0;
     const mix = b => { h ^= b; h = Math.imul(h, 0x01000193) >>> 0; };
     mix(w.W & 255); mix(w.W >>> 8); mix(w.H & 255); mix(w.H >>> 8);
-    for (let i = 0; i < w.tiles.length; i++) mix(w.tiles[i]);
+    for (let i = 0; i < w.tiles.length;) { for (const n = Math.min(w.tiles.length, i + 524288); i < n; i++) { h ^= w.tiles[i]; h = Math.imul(h, 0x01000193) >>> 0; } yield; }
     for (let i = 0; i < 64; i++) { mix(w.blk[i]); mix(Math.round(w.soft[i] * 1000) & 255); }
     const f = new Float64Array(1), b = new Uint8Array(f.buffer);
-    for (const r of w.rects) for (let j = 0; j < 4; j++) { f[0] = r[j]; for (let k = 0; k < 8; k++) mix(b[k]); }
+    let c = 0; for (const r of w.rects) { if (++c % 8192 === 0) yield; for (let j = 0; j < 4; j++) { f[0] = r[j]; for (let k = 0; k < 8; k++) mix(b[k]); } }
     for (const r of w.stairs || []) for (let j = 0; j < 5; j++) { f[0] = r[j]; for (let k = 0; k < 8; k++) mix(b[k]); }
     for (const r of w.doors || []) for (let j = 0; j < 7; j++) { f[0] = r[j]; for (let k = 0; k < 8; k++) mix(b[k]); }
     if (w.sight && w.sight.length) { mix(83); for (const i of w.sight) { mix(i & 255); mix((i >>> 8) & 255); mix((i >>> 16) & 255); } }   // O-01: which colliders are sight walls (a world without any hashes as before)
@@ -39934,13 +40005,8 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
      - a lip: door frames and corner posts stand 2 to 3 cm proud of their wall, which stopped a body sliding along it dead;
      - an opening passed in mid-step: the gap in a doorway is narrower than a running step, so a slide could jump clean over it;
      - an opening just beside a nearly straight push (EASE.reach), on the side it leans to: you step sideways into the doorway instead
-       of standing at its jamb;
-     - a doorway you have just missed, on the side the push leans away from (issue #732): aim at a door a little askew and you met the far
-       jamb, and the slide then took you along the wall, away from the door. You are drawn back into it, when it is an opening with
-       something on its far side too (EASE.gap: a doorway or a gate; the open end of a wall is no doorway, there the slide stays) and
-       the push is straight enough for how far back it lies (EASE.back less that distance: about 24° at .4 m, 37° at .2 m). The
-       allowance grows as you near the opening, and the nearer of two openings wins, so one step never undoes the last. */
-  M.EASE = { lip: .06, reach: .5, ahead: .3, straight: .35, back: .8, gap: 3 };
+       of standing at its jamb. */
+  M.EASE = { lip: .06, reach: .5, ahead: .3, straight: .35 };
   M.walk = function (can, pos, dx, dy) {
     const x0 = pos.x, y0 = pos.y, len = Math.hypot(dx, dy); if (!len) return 0;
     const xOk = !dx || can(x0 + dx, y0), x1 = xOk ? x0 + dx : x0, yOk = !dy || can(x1, y0 + dy);
@@ -39958,14 +40024,12 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
     /* against the way the push leans only for a lip, and only when that way is a wall (a slide along it): the next steps would undo it,
        and whoever walks to a point rocked beside a post for good (Rivet Row at Mynoc's forge). A push that leans to neither side
        (the keys) may take either */
-    const doorway = (g, s) => { for (let w = .15; w <= M.EASE.gap; w += .15) if (!at(g * (s + w), f)) return true; return false; };
     const away = d ? -Math.sign(d) : 1, lean = Math.abs(d) > len * .02;
     for (const g of !lean || !at(d, 0) ? [away, -away] : [-away]) for (let s = .02; s <= M.EASE.lip + 1e-9; s += .02) { if (!at(g * s, 0)) break; if (at(g * s, f) && at(g * s, far)) return go(g * s, f); }
-    const tilt = Math.abs(d) / len, shut = [false, false];
-    for (let s = M.EASE.lip + .06; s <= M.EASE.reach + 1e-9; s += .06) for (let k = 0; k < 2; k++) {   // outward, both sides at once: the nearest opening
-      if (shut[k]) continue; const back = lean && k === 0, g = k ? -away : away;
-      if (tilt >= (back ? M.EASE.back - s : M.EASE.straight) || !at(g * s, 0)) { shut[k] = true; continue; }
-      if (at(g * s, f) && at(g * s, far) && (!back || doorway(g, s))) return go(g * Math.min(s, len), 0);
+    if (Math.abs(d) >= len * M.EASE.straight) return false;
+    for (const g of lean ? [-away] : [away, -away]) for (let s = M.EASE.lip + .06; s <= M.EASE.reach + 1e-9; s += .06) {
+      if (!at(g * s, 0)) break;
+      if (at(g * s, f) && at(g * s, far)) return go(g * Math.min(s, len), 0);
     }
     return false;
   }
@@ -40176,7 +40240,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.332","protocol":8,"rules":"b13be4b26a2f7a6e45558fff58eb88761ec4547a8f6a701d03328b3510b9fc2e"};
+const SF_RELEASE = {"build":"0.333","protocol":8,"rules":"671d7b931520a6e64c4f8420755a4c21f03a2f928d02f8db2a8e10d5b636aada"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -40251,7 +40315,12 @@ async function onLoadRoster() {
   if (ON.session && ON.roster && ON.roster.characters && ON.roster.characters.length) onAhead();
 }
 /* the world is built while the player looks at the characters, a step at a time, so Play has less to wait for */
-function onAhead() { return worldAhead(() => !!(ON.lobby && ON.lobby.status === 'art')).catch(e => console.error('world', e)); }
+let onWorldReady = null;   // the tiles are painted and the realm check is worked out too, so entering has less to do in one go; good for the first entry only
+function onAhead() { return worldAhead(() => !!(ON.lobby && ON.lobby.status === 'art')).catch(e => console.error('world', e)).then(async () => {
+  for (const c of ['wild'].concat(hwOn() ? ['winter', 'winter2'] : [])) if (ENV_ATLAS[c] && !ENVI[c] && !ENVQ[c]) envWant(c, { count: true });   // the ground asks for these too: in now, or the whole of it is drawn twice
+  if (P || onWorldReady || !worldStep.done) return; const rest = () => new Promise(r => setTimeout(r, 0)); await rest(); if (P) return; buildTiles(); buildMini(); await rest(); if (P) return;
+  const shut = DOORS.filter(d => !d.open), src = onWorldSource(); for (const d of shut) setDoor(d, false);   // it opens every door; an offline game may still start in this tab
+  const world = SF_COLLISION.makeWorld(src); const steps = SF_COLLISION.hashSteps(world); let r; do { await rest(); if (P) return; r = steps.next(); } while (!r.done); onWorldReady = { world, hash: r.value }; }); }
 async function onLoadAccount() {
   ON.view = 'account'; ON.busy = true; ccRender();
   try { ON.account = await onApi('GET', '/api/account'); } catch (e) { if (e.status === 401) { ON.session = null; ON.view = 'signin'; } ON.err = e.message; }
@@ -41622,10 +41691,11 @@ const OW_COUNTER_ACTS = new Set(['depgold', 'dep', 'depeq', 'wd', 'buy', 'sell',
 const OW_COUNTER_REACH = 4;   // game.js atCounter; the server allows half a tile more for latency   // Space arms on a creature (or stands down); Escape clears the selection
 function owEnter(L, w) {
   if (P) { L.note = 'An offline game is open in this tab. Reload the page to play online.'; return false; }
-  genWorld(); buildTiles(); buildMini(); resize();
-  const world = SF_COLLISION.makeWorld(onWorldSource());
+  genWorld(); const ahead = onWorldReady; onWorldReady = null; if (!ahead) { buildTiles(); buildMini(); } resize();
+  if (ahead) for (const d of DOORS) if (!d.open) setDoor(d, true);
+  const world = ahead ? ahead.world : SF_COLLISION.makeWorld(onWorldSource()), hash = ahead ? ahead.hash : SF_COLLISION.hash(world);
   SF_COLLISION.setWades(world, w.world.wades);   // MP-05-09g: the blood channels the server slows waders in (none from a server without them)
-  if (SF_COLLISION.hash(world) !== w.world.hash) { L.note = 'This copy of the game is out of date for the server (the world differs). Reload the page to update.'; return false; }
+  if (hash !== w.world.hash) { L.note = 'This copy of the game is out of date for the server (the world differs). Reload the page to update.'; return false; }
   const ch = w.character, you = w.you;
   P = newChar({ name: ch.name, str: ch.stats.str, dex: ch.stats.dex, int: ch.stats.int, skills: {}, look: ch.appearance });
   P.skills = JSON.parse(JSON.stringify(ch.skills)); P.statLocks = Object.assign({}, ch.statLocks); P.look = Object.assign({}, ch.appearance);
@@ -46415,6 +46485,7 @@ const ccGoBlocked = v => !v.ok || CCD.creating || (!CCD.online && ccSaved() && !
 function ccRender(focusSel) {
   $('#cc').dataset.screen = CCD.screen; const el = $('#ccin'); el.innerHTML = CCD.screen === 'home' ? ccHomeHtml() : CCD.screen === 'online' ? ONLINE.html() : ccWizHtml(); el.className = CCD.screen;
   if (CCD.screen === 'online') { ONLINE.drawPortraits(); ONLINE.paintLobby(); }
+  if (CCD.screen === 'home' && ccSaved()) setTimeout(() => { if (!P) worldAhead().catch(e => console.error('world', e)); }, 600);   // a saved character waits here: the world is built a slice at a time before Continue is pressed
   if (CCD.screen === 'wiz') { ccPreview(); ccStartAnim(); ccNameErr(); }
   const f = focusSel && el.querySelector(focusSel); if (f) f.focus();
 }
@@ -46466,7 +46537,7 @@ $('#cc').addEventListener('click', ev => {
   if (c === 'gm') { snd('ui.page'); gmOpenLogin(); return; }
   if (c === 'gm-off') { gmSignOut(); ccRender(); return; }
   if (c.startsWith('on-')) { if (c !== 'on-prov' || document.getElementById('on-beta')) ev.preventDefault(); ONLINE.click(c, d); return; }
-  if (c === 'new') { CCD.screen = 'wiz'; CCD.step = 0; CCD.replace = false; CCD.err = ''; ccRender('#ccn'); snd('ui.page'); return; }
+  if (c === 'new') { worldAhead().catch(e => console.error('world', e));   /* built a slice at a time while the character is being made */ CCD.screen = 'wiz'; CCD.step = 0; CCD.replace = false; CCD.err = ''; ccRender('#ccn'); snd('ui.page'); return; }
   if (c === 'back') { if (CCD.step) ccGoStep(CCD.step - 1); else if (CCD.online) ONLINE.leaveWizard(); else { CCD.screen = 'home'; ccRender('[data-c=new]'); } return; }
   if (c === 'next') { if (CCD.step === 0) { CCD.tried = true; ccNameErr(); if (CR.checkName(CCD.name) || CR.checkLook(CCD.look).length) { const n = $('#ccn'); if (n) n.focus(); return; } } ccGoStep(CCD.step + 1); snd('ui.page'); return; }
   if (c === 'step') { ccGoStep(+d.s); return; }

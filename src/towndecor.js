@@ -81,19 +81,20 @@ function tdPut(id, x, y, o) {
 }
 const tdPick = (list, h) => list[h % list.length];
 
-function tdStreets(z, dens) {
+function* tdStreets(z, dens) {
   const near = (x, y, t) => tAt(x + 1, y) === t || tAt(x - 1, y) === t || tAt(x, y + 1) === t || tAt(x, y - 1) === t;
   let lastLamp = [], lastSet = [];
   const far = (list, x, y, d) => list.every(p => Math.abs(p[0] - x) + Math.abs(p[1] - y) >= d);
   if (!TD_GROUND) TD_GROUND = new Set([T.G, T.DI, T.HB]);
-  for (let y = z.y0; y <= z.y1; y++) for (let x = z.x0; x <= z.x1; x++) {
+  for (let y = z.y0; y <= z.y1; y++) { if (y % 12 === 11) yield; for (let x = z.x0; x <= z.x1; x++) {
     const t = tAt(x, y); if (!TD_GROUND.has(t) || !near(x, y, T.RD)) continue;
     const h = hash(x * 7 + 3, y * 13 + 5);
     if (far(lastLamp, x, y, 11) && (h & 7) < 3 && ![1, 2, 3, 4, 5, 6].some(d => [[d, 0], [-d, 0], [0, d], [0, -d]].some(([dx, dy]) => tAt(x + dx, y + dy) === T.LP))) {
       if (tdPut((h >>> 4) % 5 ? 'td_lantern' : 'td_lantern_double', x + .5, y + .5, { town: z.id, nocol: 1 })) { lastLamp.push([x, y]); continue; } }
     if ((h % 1000) / 1000 < .3 * dens && far(lastSet, x, y, 3)) {
       const id = tdPick(TD_STREET, h >>> 8);
-      if (tdPut(id, x + .5, y + .5, { town: z.id, nocol: 1 })) lastSet.push([x, y]); } }
+      if (tdPut(id, x + .5, y + .5, { town: z.id, nocol: 1 })) lastSet.push([x, y]); } } }
+  yield;
   // greenery in open grass inside the town (not beside a road): small trees, shrubs, flowers, grass tufts
   for (let y = z.y0; y <= z.y1; y += 2) for (let x = z.x0; x <= z.x1; x += 2) {
     if (tAt(x, y) !== T.G || near(x, y, T.RD)) continue; const h = hash(x * 31 + 7, y * 17 + 11);
@@ -109,11 +110,11 @@ const TD_PARKS = [
   [['td_statue_lion', 0, 0], ['td_tree_planter', -1.6, -1.6], ['td_tree_planter', 1.6, -1.6], ['td_tree_planter', -1.6, 1.6], ['td_tree_planter', 1.6, 1.6], ['td_bench_stone', 0, 2.4]],
   [['td_obelisk', 0, 0], ['td_shrub_round', -1.6, 0], ['td_shrub_round', 1.6, 0], ['td_flowerbed', 0, 2], ['td_tree_cypress', -2.4, -1.6], ['td_tree_cypress', 2.4, -1.6]],
   [['td_tree_blossom', 0, -.6], ['td_bench_stone', 0, 1.4], ['td_flowerbed', -2, .6], ['td_flowerbed', 2, .6], ['td_shrub_flowering', -1.6, -2], ['td_shrub_flowering', 1.6, -2]] ];
-function tdParks(z, dens) {
+function* tdParks(z, dens) {
   const open = (x, y) => { for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) if (tAt(x + dx, y + dy) !== T.G) return false; return !tdInB(x, y, 3); };
-  for (let y = z.y0 + 4; y <= z.y1 - 4; y += 9) for (let x = z.x0 + 4; x <= z.x1 - 4; x += 9) {
+  for (let y = z.y0 + 4; y <= z.y1 - 4; y += 9) { if (y % 2) yield; for (let x = z.x0 + 4; x <= z.x1 - 4; x += 9) {
     const h = hash(x * 3 + 17, y * 5 + 23); if ((h % 1000) / 1000 > .55 * dens || !open(x, y)) continue;
-    const fl = (h >>> 5) & 1 ? -1 : 1; for (const [id, dx, dy] of TD_PARKS[(h >>> 10) % TD_PARKS.length]) tdPut(id, x + .5 + dx * fl, y + .5 + dy, { town: z.id }); }
+    const fl = (h >>> 5) & 1 ? -1 : 1; for (const [id, dx, dy] of TD_PARKS[(h >>> 10) % TD_PARKS.length]) tdPut(id, x + .5 + dx * fl, y + .5 + dy, { town: z.id }); } }
 }
 /* big paved squares (7×7 of open cobbles) get market corners, wells, planted trees and statues; only in the busy towns */
 const TD_PLAZA = [
@@ -648,8 +649,9 @@ const TD_AUTHORED = {
   ] };
 TD.free = tdFree; TD.AUTH = TD_AUTHORED;   // for the smoke tests and slot placement tools
 function tdZoneAt(x, y) { for (const z of TD.zones) { const [x0, y0, x1, y1] = z.rect; if (x >= x0 && x <= x1 && y >= y0 && y <= y1) return z; } return null; }
-function tdAuthored(town) {
+function* tdAuthored(town) {
   for (const z of TD_AUTHORED[town] || []) {
+    yield;
     for (const [slot, id, x, y, o] of z.slots) { const w0 = Object.assign({}, TD.why), p = tdPut(id, x, y, Object.assign({ town, road: 1, authored: 1 }, o));
       const why = p ? null : !tdHas(id) ? 'noart' : Object.keys(TD.why).find(k => (TD.why[k] || 0) !== (w0[k] || 0)) || '?';
       TD.authored.push({ zone: z.id, slot, id, x, y, placed: !!p, why }); }
@@ -666,7 +668,7 @@ function tdSwap() {
     const id = Array.isArray(w) ? w[hash(Math.round(p.x * 4), Math.round(p.y * 4)) % w.length] : w; if (!tdHas(id)) continue;
     p.draw = (g, q) => envDraw(g, id, q.x, q.y); TD.swapped = (TD.swapped || 0) + 1; }
 }
-function townDecor() {
+function* townDecor() {   // in steps (genWorldSteps, src/game.js)
   if (TD_OFF || !tdHas('td_lantern')) return;
   tdSwap();
   // the town's own landmarks keep a clear ring (gazebos, towers, wagons, stalls ... and every kit prop already placed)
@@ -683,8 +685,9 @@ function townDecor() {
   if (typeof ANN !== 'undefined') for (const z of ANN.zones) if (ids.has(z.id) || z.id === 'abeerdoom') zones.push(z);
   if (typeof AB_PLAN !== 'undefined' && !zones.some(z => z.id === 'abeerdoom')) { const [x0, y0, x1, y1] = AB_PLAN.box; zones.push({ id: 'abeerdoom', x0, y0, x1, y1 }); }
   if (typeof ZONES !== 'undefined' && ZONES.quay) zones.push(Object.assign({ id: 'quay' }, ZONES.quay));
-  for (const z of zones) tdAuthored(z.id);
+  for (const z of zones) { yield; yield* tdAuthored(z.id); }
   if (TD_DEBUG && TD.authored.length && typeof console !== 'undefined') { console.info('[decor] authored slots: ' + TD.authored.filter(a => a.placed).length + ' of ' + TD.authored.length + ' placed'); console.table(TD.authored); }
+  yield;
   for (const z of zones) for (const [id, x, y, o] of (TD_SETS[z.id] || [])) tdPut(id, x, y, Object.assign({ town: z.id }, o));
-  for (const z of zones) { const dens = TD_DENSITY[z.id] !== undefined ? TD_DENSITY[z.id] : .5; tdInside(z); tdWalls(z, dens); tdStreets(z, dens); tdParks(z, dens); tdPlazas(z, dens); }
+  for (const z of zones) { const dens = TD_DENSITY[z.id] !== undefined ? TD_DENSITY[z.id] : .5; yield; tdInside(z); yield; tdWalls(z, dens); yield; yield* tdStreets(z, dens); yield; yield* tdParks(z, dens); yield; tdPlazas(z, dens); }
 }
