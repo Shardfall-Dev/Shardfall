@@ -4,6 +4,13 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Doorways no longer catch you
+
+- **Walk at a door a little askew and you go through** (issue #732). Before, about one such walk in four met the far side of the frame and slid off along the wall; now about one in a thousand does, at the steepest angles. The rule is in `shared/movement.js` (`walk`, `EASE.back`), one step for the offline game, the online page and the server, so there is nothing to correct afterwards. It covers keyboard, phone stick, controller and right mouse, and every doorway, passage and gate up to about three metres wide.
+- Only an opening with something on both sides draws you in: at the open end of a wall you slide the way you lean, as before. Walls and shut or locked doors hold.
+- **Pets and escorted travellers** take a doorway the same way. Townspeople, guards and adventurers follow planned paths through the middle of doors and are unchanged.
+- Test: `tests/server/unit/movement.test.ts` walks at every door in the world, open and shut. Nothing in it is random.
+
 ## v0.332 — Sign-up: the person who opens the e-mail chooses the password
 
 - An address that was signed up more than once before it was confirmed now ends on **Choose a new password**: the e-mail is opened, the password is chosen there, and only that one works. Signing up once, or again with the same password, is as it was.

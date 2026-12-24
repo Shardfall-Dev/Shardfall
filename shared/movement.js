@@ -42,8 +42,13 @@
      - a lip: door frames and corner posts stand 2 to 3 cm proud of their wall, which stopped a body sliding along it dead;
      - an opening passed in mid-step: the gap in a doorway is narrower than a running step, so a slide could jump clean over it;
      - an opening just beside a nearly straight push (EASE.reach), on the side it leans to: you step sideways into the doorway instead
-       of standing at its jamb. */
-  M.EASE = { lip: .06, reach: .5, ahead: .3, straight: .35 };
+       of standing at its jamb;
+     - a doorway you have just missed, on the side the push leans away from (issue #732): aim at a door a little askew and you met the far
+       jamb, and the slide then took you along the wall, away from the door. You are drawn back into it, when it is an opening with
+       something on its far side too (EASE.gap: a doorway or a gate; the open end of a wall is no doorway, there the slide stays) and
+       the push is straight enough for how far back it lies (EASE.back less that distance: about 24° at .4 m, 37° at .2 m). The
+       allowance grows as you near the opening, and the nearer of two openings wins, so one step never undoes the last. */
+  M.EASE = { lip: .06, reach: .5, ahead: .3, straight: .35, back: .8, gap: 3 };
   M.walk = function (can, pos, dx, dy) {
     const x0 = pos.x, y0 = pos.y, len = Math.hypot(dx, dy); if (!len) return 0;
     const xOk = !dx || can(x0 + dx, y0), x1 = xOk ? x0 + dx : x0, yOk = !dy || can(x1, y0 + dy);
@@ -61,12 +66,14 @@
     /* against the way the push leans only for a lip, and only when that way is a wall (a slide along it): the next steps would undo it,
        and whoever walks to a point rocked beside a post for good (Rivet Row at Mynoc's forge). A push that leans to neither side
        (the keys) may take either */
+    const doorway = (g, s) => { for (let w = .15; w <= M.EASE.gap; w += .15) if (!at(g * (s + w), f)) return true; return false; };
     const away = d ? -Math.sign(d) : 1, lean = Math.abs(d) > len * .02;
     for (const g of !lean || !at(d, 0) ? [away, -away] : [-away]) for (let s = .02; s <= M.EASE.lip + 1e-9; s += .02) { if (!at(g * s, 0)) break; if (at(g * s, f) && at(g * s, far)) return go(g * s, f); }
-    if (Math.abs(d) >= len * M.EASE.straight) return false;
-    for (const g of lean ? [-away] : [away, -away]) for (let s = M.EASE.lip + .06; s <= M.EASE.reach + 1e-9; s += .06) {
-      if (!at(g * s, 0)) break;
-      if (at(g * s, f) && at(g * s, far)) return go(g * Math.min(s, len), 0);
+    const tilt = Math.abs(d) / len, shut = [false, false];
+    for (let s = M.EASE.lip + .06; s <= M.EASE.reach + 1e-9; s += .06) for (let k = 0; k < 2; k++) {   // outward, both sides at once: the nearest opening
+      if (shut[k]) continue; const back = lean && k === 0, g = k ? -away : away;
+      if (tilt >= (back ? M.EASE.back - s : M.EASE.straight) || !at(g * s, 0)) { shut[k] = true; continue; }
+      if (at(g * s, f) && at(g * s, far) && (!back || doorway(g, s))) return go(g * Math.min(s, len), 0);
     }
     return false;
   }
