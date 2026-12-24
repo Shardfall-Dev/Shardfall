@@ -4,6 +4,13 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Outlaws and adventurers get back to their bodies
+
+- An outlaw or adventurer going back for its own body walked the last few metres straight at it, and stood there until the body decayed if a rock, a tent or a fence lay between (the 24-hour test found Mott the cutpurse at the rock in his own camp). It now finds the way round.
+- A body nobody can reach is given up after five minutes of trying in all. The old limit of 150 seconds never ran out, because the stuck watchdog started it again every minute.
+- Offline game only; the realm server counts this time its own way and is unchanged.
+- Test: `tests/world-smoke/bodyreclaim.py`.
+
 ## v0.332 — Sign-up: the person who opens the e-mail chooses the password
 
 - An address that was signed up more than once before it was confirmed now ends on **Choose a new password**: the e-mail is opened, the password is chosen there, and only that one works. Signing up once, or again with the same password, is as it was.
