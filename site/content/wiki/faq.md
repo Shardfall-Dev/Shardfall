@@ -7,11 +7,11 @@ order: 90
 ---
 ## Can I play online yet?
 
-As a closed beta, yes. It is for players 16 or older, the number of places is limited, and the beta code and address are posted in our [Discord](https://discord.gg/g5gNRxPzNM). All characters and everything they own are wiped before launch. The first start loads a few MB and usually takes a few seconds. More art and sound load as you explore, so Wi-Fi is nicer the first time. At most five new accounts a day can be made from one home or office connection. If the page reloads by itself on an iPhone, press **Play Online** again; you come back to the same spot. No public online realm is open yet. See [Coming soon](coming-soon.html).
+As a closed beta, yes. It is for players 16 or older, and the number of places is limited. It is free and no key is needed: use the test button on the [home page](../index.html), and join our [Discord](https://discord.gg/g5gNRxPzNM). All characters and everything they own are wiped before launch. The first start loads a few MB and usually takes a few seconds. More art and sound load as you explore, so Wi-Fi is nicer the first time. At most five new accounts a day can be made from one home or office connection. If the page reloads by itself on an iPhone, press **Play Online** again; you come back to the same spot. No public online realm is open yet. See [Coming soon](coming-soon.html).
 
 ## How do I sign in?
 
-Online play uses an account: sign up with an email address and confirm it, or sign in with Google or Apple, and reset a forgotten password by email. During the closed beta a new account also needs the beta code. The single-player game needs no account.
+Online play uses an account: sign up with an email address and confirm it, or sign in with Google or Apple, and reset a forgotten password by email. The single-player game needs no account.
 
 ## Where is my character saved?
 

@@ -43,7 +43,7 @@ BETA = r'<a class="btn beta" href="%s">Play now \(test\)</a>' % re.escape(beta['
 if beta:
   mast = re.search(r'<div class="mast-actions">(.*?</p>)</div><p class="tagline">', pages['index.html'], re.S)
   check(bool(mast) and re.search(BETA, mast.group(1)) and 'class="discord-btn"' in mast.group(1), 'the home masthead has the "Play now (test)" button beside Discord')
-  check(bool(mast) and re.search(r'<a href="https://discord\.gg/\w+"[^>]*>Join Discord to get the code</a>\. A test: characters won\'t be kept\.', mast.group(1)), 'the button says where the code is and that characters are not kept')
+  check(bool(mast) and re.search(r'<a href="https://discord\.gg/\w+"[^>]*>Join our Discord</a>\. Free, no key needed\. A test: characters won\'t be kept\.', mast.group(1)), 'under the button: the Discord, no key needed, and that characters are not kept')
 check(all(not re.search(r'Play now|\bfree[- ]to[- ]play\b|\bfor free\b|\bfree (game|in your browser|to play)\b|\bfree\b[^.<]{0,20}\b(download|account)', re.sub(r'<script.*?</script>', '', re.sub(BETA, '', h), flags=re.S), re.I) for h in pages.values()), 'no other "Play now" and no "Free" pricing wording')
 check('href="wiki/index.html"' in pages['index.html'], 'the home page links the player wiki')
 offb = re.findall(r'<a class="btn offline" href="([^"]+)">([^<]+)</a>', pages['index.html'])

@@ -30,8 +30,8 @@ A small **closed beta** of the online world is open now (see below). The public 
 been announced.
 
 ### Can I play it now?
-The shared world, yes, as a **closed beta** for players **16 or older**. Join our
-[Discord](https://discord.gg/g5gNRxPzNM): the beta code and the address are posted there. Places are limited, and when they are
+The shared world, yes, as a **beta** for players **16 or older**. It is free and no key is needed: use the test button on the
+[home page](index.html) and create an account, and join our [Discord](https://discord.gg/g5gNRxPzNM). Places are limited, and when they are
 gone no new accounts can be made. It is a test: the server may restart or go down, and **all characters and everything they own
 are wiped before launch**.
 
