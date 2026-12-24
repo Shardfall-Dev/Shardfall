@@ -54,7 +54,7 @@ void main(){
   gl_FragColor=vec4(o.rgb*o.a,o.a);
 }`;
 function wtrGL() {   // the program and its two maps; false when this device cannot
-  const c = document.createElement('canvas'), g = c.getContext('webgl', { alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: false, depth: false }); if (!g) return false;
+  const c = document.createElement('canvas'), g = c.getContext('webgl', { alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: false, depth: false, powerPreference: 'high-performance' }); if (!g) return false;
   const sh = (t, s) => { const o = g.createShader(t); g.shaderSource(o, s); g.compileShader(o); if (!g.getShaderParameter(o, g.COMPILE_STATUS)) throw new Error(g.getShaderInfoLog(o)); return o; };
   const p = g.createProgram(); g.attachShader(p, sh(g.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}')); g.attachShader(p, sh(g.FRAGMENT_SHADER, WTR_FS)); g.linkProgram(p); g.useProgram(p);
   g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.bindAttribLocation(p, 0, 'a'); g.linkProgram(p); g.useProgram(p); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
@@ -120,7 +120,7 @@ function waterDraw(ctx, camX, camY, vw, vh) {
   /* the part of the view that has water, in eighths of its width and quarters of its height: nothing is made or copied for the rest */
   let bx0 = 8, bx1 = -1, by0 = 4, by1 = -1; const cw = vw / 8, ch = vh / 4; if (wtrWet(camX, camY, vw, vh)) for (let j = 0; j < 4; j++) for (let i = 0; i < 8; i++) if (wtrWet(camX + i * cw, camY + j * ch, cw, ch)) { bx0 = Math.min(bx0, i); bx1 = Math.max(bx1, i); by0 = Math.min(by0, j); by1 = Math.max(by1, j); }
   if (bx1 < 0) return;
-  const light = SETTINGS.fx === 'reduced' || (typeof VFX !== 'undefined' && VFX.dens < .6), S = light ? 2 : 1, M = WTR.M, fps = light ? 4 : 7, step = Math.floor(GT * fps);
+  const light = SETTINGS.fx === 'reduced' || detlCalm() || (typeof VFX !== 'undefined' && VFX.dens < .6), S = light ? 2 : 1, M = WTR.M, fps = light ? 4 : 7, step = Math.floor(GT * fps);
   const w = Math.ceil((vw + 2 * M) / S), h = Math.ceil((vh + 2 * M) / S);
   if (WTR.c.width !== w || WTR.c.height !== h) { WTR.c.width = w; WTR.c.height = h; g.viewport(0, 0, w, h); WTR.step = -1; }
   if (step !== WTR.step || light !== WTR.light || camX < WTR.ox || camY < WTR.oy || camX + vw > WTR.ox + w * S || camY + vh > WTR.oy + h * S) {

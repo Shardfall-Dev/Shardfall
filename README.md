@@ -4,6 +4,14 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Smooth on a laptop's built-in graphics
+
+- On Windows a page cannot choose the graphics card: Chrome draws every page on one, on a laptop usually the chip built into the processor. A computer that cannot keep up now draws less by itself:
+  on a fast screen every second refresh, evenly; then calmer water, no mist, no long shadows; last, and only on a very large picture, the view comes a little closer.
+- **Options > Detail** decides: Full never lowers anything, Low does it at once. Computers that keep up see no change.
+- When the game has had to draw less, it says once how to give the browser the faster card in Windows, or that the browser draws without any card. The same text stays under Options > Detail.
+- `src/detail.js`; numbers and method: `docs/qa/PC_GRAPHICS_PASS.md`; tool: `tools/perf/gpu_bench.js`. Tests: `tests/perf/fps-smoke.py`, `tests/perf/pc-pace.test.js`.
+
 ## vNEXT — A mistyped sign-up address can be put right
 
 - **Check your email** now shows the address the link went to, says to check spam and that it comes from support@anniabreen.com.
