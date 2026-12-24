@@ -2453,7 +2453,7 @@ function owInventory(inv) {
   const eq = emptyEquip(); for (const s in inv.equip || {}) eq[s] = inv.equip[s] ? owItem(inv.equip[s]) : null; P.equip = eq;
   ONW.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: P.ghost });
   if ((P.equip.weapon && P.equip.weapon.sid) !== wasWeapon) { try { SF.swingEquip(P.sw, GT, P.stam, wDef()); P.drawn = false; } catch (e) { } }
-  try { renderEqWin(true); } catch (e) { } if (PANEL === 'bag' || PANEL === 'gear' || PANEL === 'loot') renderPanel(); refreshHud();
+  try { renderEqWin(true); } catch (e) { } if (PANEL === 'bag' || PANEL === 'gear' || PANEL === 'loot' || PANEL === 'trade' || PANEL === 'shiphold') renderPanel(); refreshHud();   // a trade and a ship's hold list the backpack too: what a thief took stayed on offer there
 }
 /* SBX-8 (server/src/world/gmevents.ts): the props of a Game Master's live events in this realm, [event, id, kind, x, y], drawn with the
    town kit (ENV_SPR td_*). They are pictures only (no collider: the server's collision never knew them) and go when the event stops. */
@@ -3671,6 +3671,7 @@ function owTradePanel() {
     + (s.house ? `<div class="row"><span class="nm">Title deed: ${esc(s.house.name)} (${esc(String(s.house.plan).toLowerCase())} at ${+s.house.x}, ${+s.house.y}; ${esc(s.house.cond)}; ${+s.house.things} thing${s.house.things === 1 ? '' : 's'} inside stay with it; ${+s.house.purse} gold in its upkeep purse, ${+s.house.fee} a week)</span>${mine ? btn('trunhouse', 'Take back', {}) : ''}</div>` : '')   // MP-08h-06: a furnished house
     + `<div class="row"><span class="nm">${s.gold} gold</span></div>` + `<p class="note">${s.ok ? '✔ Accepted' : 'Not accepted yet'}</p>`;
   const offered = new Set(t.mine.items.map(o => o.id)), have = SF.count(P.pack, 'gold');
+  const box = PANEL === 'trade' ? $('#trgold') : null, typed = box && box.dataset.t === String(t.id) && box.value !== box.dataset.g ? box.value : t.mine.gold;   // gold typed but not Set outlives a redraw: the other side's next change put the old sum back
   const petsOn = new Set((t.mine.pets || []).map(o => o.nid));   // UOR-3g: your pets beside you can go on your side (the server checks the rest)
   const pets = ONW.pets ? ents.filter(e => e.kind === 'pet' && e.online && !e.gone && !e.foreign && !e.summon && e.hp > 0 && !petsOn.has(e.nid))
     .map(e => `<div class="row"><span class="nm">${esc(e.name)}</span>${btn('trpet', 'Offer', { n: e.nid })}</div>`).join('') : '';
@@ -3679,7 +3680,7 @@ function owTradePanel() {
   const h = `<p class="note">Nothing changes hands until you both accept the same offer. Any change takes both acceptances back.</p>`
     + `<div class="sec">${esc(t.with.name)} offers</div>${side(t.theirs, false)}`
     + `<div class="sec">You offer</div>${side(t.mine, true)}`
-    + `<div class="row"><span class="nm">Gold to offer (you carry ${have})</span><input id="trgold" type="number" min="0" max="${have}" step="1" value="${t.mine.gold}" style="width:6em">${btn('trgold', 'Set', {})}</div>`
+    + `<div class="row"><span class="nm">Gold to offer (you carry ${have})</span><input id="trgold" type="number" min="0" max="${have}" step="1" data-t="${t.id}" data-g="${t.mine.gold}" value="${esc(String(typed))}" style="width:6em">${btn('trgold', 'Set', {})}</div>`
     + `<div class="acts">${t.mine.ok ? btn('trunacc', 'Undo accept', {}) : btn('tracc', 'Accept', {}, 'ac')}${btn('trcan', 'Cancel trade', {})}</div>`
     + `<div class="sec">Your backpack</div>${pack}`
     + (pets ? `<div class="sec">Your pets</div>${pets}` : '')

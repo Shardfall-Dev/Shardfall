@@ -233,7 +233,8 @@ function hsFrame() {
   let el = $('#hssign'); const rec = ONW && P && !P.ghost && !HSU.on && !(typeof PANEL !== 'undefined' && PANEL === 'hsign') ? hsSignNear() : null;   /* hidden while the sign window is open: it sat over the window */
   if (!rec) { if (el && !el.hidden) el.hidden = true; return; }
   if (!el) { el = document.createElement('button'); el.id = 'hssign'; el.type = 'button'; el.className = 'ccb sm'; document.body.appendChild(el); el.addEventListener('click', e => { e.preventDefault(); if (el.dataset.id) hsOpenSign(el.dataset.id); }); }
-  if (el.dataset.id !== rec.v.id || el.dataset.pub !== (rec.v.pub ? '1' : '')) { el.dataset.id = rec.v.id; el.dataset.pub = rec.v.pub ? '1' : ''; el.textContent = 'House sign: ' + String(rec.v.name || 'a house') + (rec.v.pub ? ' (public)' : '');   /* SBX-2: a public house says so */ el.setAttribute('aria-label', 'Read the sign of ' + String(rec.v.name || 'the house')); }
+  const said = 'House sign: ' + String(rec.v.name || 'a house') + (rec.v.pub ? ' (public)' : '');   /* SBX-2: a public house says so */
+  if (el.dataset.id !== rec.v.id || el.dataset.said !== said) { el.dataset.id = rec.v.id; el.dataset.said = said; el.textContent = said; el.setAttribute('aria-label', 'Read the sign of ' + String(rec.v.name || 'the house')); }   /* the name too: a house renamed or given away kept the old one on the button */
   if (el.hidden) el.hidden = false;
 }
 function hsOpenSign(id) {
@@ -403,10 +404,10 @@ ACT.hsdemolish = () => { const s = hsCur(); if (!s) return; if (!HSU.demolishArm
 ACT.hsgive = d => { const s = hsCur(), n = +d.n; if (!s) return; if (HSU.giveArm !== n) { HSU.giveArm = n; renderPanel(true); return; } HSU.giveArm = null; hsGo({ op: 'transfer', id: s.id, nid: n }); };
 function hsOfferShow(p) {
   let el = $('#hsoffer');
-  if (!el) { el = document.createElement('div'); el.id = 'hsoffer'; el.className = 'ccw'; el.setAttribute('role', 'dialog'); el.style.cssText = 'position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:60;max-width:min(92vw,420px);padding:10px 12px;background:#1d140c;border:2px solid #6f5631;border-radius:8px;color:#efe2c4;text-align:center'; document.body.appendChild(el); }
+  if (!el) { el = document.createElement('div'); el.id = 'hsoffer'; el.className = 'ccw'; el.setAttribute('role', 'dialog'); el.style.cssText = 'position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:60;width:max-content;max-width:min(92vw,420px);padding:10px 12px;background:#1d140c;border:2px solid #6f5631;border-radius:8px;color:#efe2c4;text-align:center'; document.body.appendChild(el); }
   HSU.offer = { id: p.id, until: performance.now() + Math.max(1, +p.s || 30) * 1000 };
   el.innerHTML = `<p>${esc(String(p.from || 'Someone'))} offers you <b>${esc(String(p.name || 'a house'))}</b> (${esc(String(p.plan || 'a house'))}).</p><p class="note">Your account may own one house. Accepting changes its locks for you.</p><div class="acts"><button type="button" class="ccb sm ac" data-hso="1">Accept</button> <button type="button" class="ccb sm" data-hso="0">Decline</button></div>`;
-  for (const b of el.querySelectorAll('button')) b.addEventListener('click', e => { e.preventDefault(); const o = HSU.offer; hsOfferHide(); if (o) hsSend('house', { op: b.dataset.hso === '1' ? 'accept' : 'decline', id: o.id }); });
+  for (const b of el.querySelectorAll('button')) b.addEventListener('click', e => { e.preventDefault(); const o = HSU.offer; hsOfferHide(); if (o) hsPress({ op: b.dataset.hso === '1' ? 'accept' : 'decline', id: o.id }); });   // waits its turn: the page's own question a moment before swallowed the answer, and the offer ran out
   el.hidden = false; clearTimeout(HSU.offerT); HSU.offerT = setTimeout(hsOfferHide, Math.max(1, +p.s || 30) * 1000);
 }
 function hsOfferHide() { HSU.offer = null; clearTimeout(HSU.offerT); const el = $('#hsoffer'); if (el) el.hidden = true; }

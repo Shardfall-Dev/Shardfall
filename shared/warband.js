@@ -46,9 +46,9 @@
   WB.BANDS = {
     orcs: { n: 'the Kragmaw host', from: 'the hills of the Reach', chief: 'wb_ghrusk', tough: 1, ranks: [['orc', 7], ['orcish_mage', 1], ['orc_captain', 1]],
       hoard: { loot: { gold: [160, 240], ore_golden: [0, 2], bandage: [2, 6] }, rare: [['ring', .08], ['bracelet', .07], ['battleaxe', .06], ['ore_valorite', .01]], diff: 83 } },
-    giants: { n: 'the Trollgate hungerers', from: 'the high cairns', chief: 'wb_gorrel', tough: .5, ranks: [['ogre', 2], ['troll', 3], ['ettin', 1]],
+    giants: { n: 'the Trollgate hungerers', pl: true, from: 'the high cairns', chief: 'wb_gorrel', tough: .5, ranks: [['ogre', 2], ['troll', 3], ['ettin', 1]],
       hoard: { loot: { gold: [160, 240], ore_agapite: [0, 2], hide_horned: [0, 2] }, rare: [['necklace', .08], ['ring', .07], ['plate_helm', .05], ['ore_valorite', .01]], diff: 83 } },
-    lizards: { n: 'the Scalemire spears', from: 'the drowned marsh', chief: 'wb_issrik', tough: 1, ranks: [['lizardman', 1]],
+    lizards: { n: 'the Scalemire spears', pl: true, from: 'the drowned marsh', chief: 'wb_issrik', tough: 1, ranks: [['lizardman', 1]],
       hoard: { loot: { gold: [160, 240], marshroot: [1, 3], hide_spined: [0, 2] }, rare: [['bracelet', .08], ['ring', .07], ['spear', .06], ['ore_valorite', .01]], diff: 83 } } };
 
   /* The warpaths: from open ground in the wild to a camp before a town's fields, every leg walkable, never on protected ground, never
@@ -100,22 +100,23 @@
   /* ---------- the words ---------- */
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
   WB.cap = cap;
+  const v = (b, one, many) => b.pl ? many : one;   // "the Kragmaw host is", "the Scalemire spears are" (WB.BANDS pl)
   WB.LINES = {
-    muster: (b, t) => `${cap(b.n)} is mustering in the wilds and means to march on ${t}! It is marked on your map. Gather who you can.`,
-    march: (b, t) => `${cap(b.n)} is on the march towards ${t}!`,
-    stand: (b, t) => `${cap(b.n)} has camped before ${t}. It will not stay long.`,
-    half: b => `Half of ${b.n} is down.`,
+    muster: (b, t) => `${cap(b.n)} ${v(b, 'is', 'are')} mustering in the wilds and ${v(b, 'means', 'mean')} to march on ${t}! It is marked on your map. Gather who you can.`,
+    march: (b, t) => `${cap(b.n)} ${v(b, 'is', 'are')} on the march towards ${t}!`,
+    stand: (b, t) => `${cap(b.n)} ${v(b, 'has', 'have')} camped before ${t}. ${v(b, 'It', 'They')} will not stay long.`,
+    half: b => `Half of ${b.n} ${v(b, 'is', 'are')} down.`,
     chief: (b, c) => `The ranks are broken! ${c} comes out to fight. Bring the chief down!`,
-    won: (b, c) => `${c} has fallen and ${b.n} is broken! The hoard is shared among all who fought.`,
-    left: (b, t) => `${cap(b.n)} has had enough of waiting and goes home from ${t}, unbeaten.`,
+    won: (b, c) => `${c} has fallen and ${b.n} ${v(b, 'is', 'are')} broken! The hoard is shared among all who fought.`,
+    left: (b, t) => `${cap(b.n)} ${v(b, 'has', 'have')} had enough of waiting and ${v(b, 'goes', 'go')} home from ${t}, unbeaten.`,
     share: (b, what) => `Your share of the hoard of ${b.n} is in your bank: ${what}.`,
     small: b => `You did too little against ${b.n} for a share of the hoard.` };
   /* a crier's call while it is abroad (server world.ts advert), k: the call's number */
   WB.cry = (path, ph, k) => {
     const b = WB.BANDS[path.band], t = WB.townName(path.town);
-    if (ph === 'muster') return [`To arms! ${cap(b.n)} musters out of ${b.from} against ${t}!`, `Every blade is wanted! ${cap(b.n)} means to march on ${t}!`][k & 1];
-    if (ph === 'march') return `To arms! ${cap(b.n)} marches on ${t}! Break it on the road!`;
-    if (ph === 'stand') return `${cap(b.n)} is camped before ${t}! Who will drive it off?`;
+    if (ph === 'muster') return [`To arms! ${cap(b.n)} ${v(b, 'musters', 'muster')} out of ${b.from} against ${t}!`, `Every blade is wanted! ${cap(b.n)} ${v(b, 'means', 'mean')} to march on ${t}!`][k & 1];
+    if (ph === 'march') return `To arms! ${cap(b.n)} ${v(b, 'marches', 'march')} on ${t}! Break ${v(b, 'it', 'them')} on the road!`;
+    if (ph === 'stand') return `${cap(b.n)} ${v(b, 'is', 'are')} camped before ${t}! Who will drive ${v(b, 'it', 'them')} off?`;
     return null;
   };
   WB.PHASES = ['muster', 'march', 'stand', 'won', 'left'];
