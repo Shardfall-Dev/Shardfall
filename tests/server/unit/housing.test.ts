@@ -532,7 +532,7 @@ test('MP-08h-04 review fixes: lock downs shown only inside; a co-owner cannot ma
 });
 
 /* ---------- MP-08h-05: upkeep, the visit clock and the fall (docs/design/HOUSING.md section 7) ---------- */
-import { houseClockSystem } from '../../../server/src/world/housing';
+import { houseClockSystem, houseFromRow } from '../../../server/src/world/housing';
 const FEE = H.upkeep('cottage_timber');
 const bankGold = (a: Actor) => SF.count(a.ch.bank, 'gold');
 const setBank = (a: Actor, n: number) => { const g = bankGold(a); if (g) SF.removeQty(a.ch.bank, 'gold', g); if (n) { const it = SF.newItem('gold', n, null); it.sid = uid(); a.ch.bank.items.push(it); } };
@@ -1184,4 +1184,34 @@ test('SBX-2: a public house\'s rune library: visitors recall and gate from it, s
   /* Mark Rune never marks a library */
   h.lists.friends.length = 0; h.flags.open = true; stand(); hold('magery.45');
   assert.match(w.cast('Visitor', { op: 'release', rune: tome.sid, entry: 0, house: h.id, name: 'x' } as any)!, /Mark a rune/);
+});
+
+test('house looks: only the owner chooses, the realm hears it, it is written with the house, read back clean and kept by a new owner', async () => {
+  const env = await kept(58); const { w, h, q, store, out } = env as any;
+  const pal = hjoin(w, 'Pal', q.x + .8, q.y + .6), far = hjoin(w, 'Far', q.x + 6, q.y + 4), r0 = h.rev, gold0 = SF.count(w.actors.get('Lord').ch.pack, 'gold');
+  assert.match(w.house('Pal', { op: 'look', id: h.id, look: { roof: 'moss' } })!, /Only the owner/); assert.equal(h.flags.look, undefined);
+  assert.equal(w.house('Lord', { op: 'look', id: h.id, look: { roof: 'moss', garden: 'cottage', wash: 'rose', hat: 'x', floor: 'own' } }), null);
+  assert.deepEqual(h.flags.look, { roof: 'moss', garden: 'cottage' }, 'a timber cottage takes no limewash; the unknown and the default are not kept');
+  assert.equal(h.rev, r0 + 1); assert.equal(SF.count(w.actors.get('Lord').ch.pack, 'gold'), gold0, 'free');
+  if (out) assert.deepEqual(lastHouse(out, far, 'add').h.look, { roof: 'moss', garden: 'cottage' }, 'everyone sees it');
+  assert.equal(w.house('Lord', { op: 'look', id: h.id, look: { garden: 'cottage', roof: 'moss' } }), null); assert.equal(h.rev, r0 + 1, 'the same look again writes nothing');
+  /* the database row and back */
+  const pw = w.houseWrites('Lord'); await store.updateIn(null as any, pw[0]); w.housesWritten(pw.map((x: any) => ({ id: x.id, realmId: x.realmId, rev: x.rev })));
+  const row = { ...store.rows.find((r: any) => r.id === h.id), owner_id: uid(), account_id: uid() }, flags = row.flags;   // the helpers name people by name; a row holds ids
+  assert.deepEqual(flags.look, { roof: 'moss', garden: 'cottage' });
+  assert.deepEqual(houseFromRow({ ...row, flags }).house!.flags.look, { roof: 'moss', garden: 'cottage' });
+  assert.equal(houseFromRow({ ...row, flags: { ...flags, look: { roof: 'lava' } } }).house!.flags.look, undefined, 'a row with nonsense reads as built');
+  assert.equal('look' in houseFromRow({ ...row, flags: { keyId: flags.keyId, open: false } }).house!.flags, false, 'a row from before looks has none');
+  /* the walls are the plan's, whatever the look */
+  assert.equal(w.house('Lord', { op: 'transfer', id: h.id, nid: pal.nid }), null); assert.equal(w.house('Pal', { op: 'accept', id: h.id }), null);
+  assert.deepEqual(h.flags.look, { roof: 'moss', garden: 'cottage' }, 'the house keeps its look');
+  assert.match(w.house('Lord', { op: 'look', id: h.id, look: {} })!, /Only the owner/);
+  assert.equal(w.house('Pal', { op: 'look', id: h.id, look: {} }), null); assert.equal(h.flags.look, undefined, 'all as built again');
+});
+
+test('house looks protocol: a short object of short words, nothing else', () => {
+  const ok = (p: any) => P.parseClient(JSON.stringify({ v: P.PROTOCOL_VERSION, type: 'house', p })).ok, id = '11111111-1111-4111-8111-111111111111';
+  for (const look of [{}, { roof: 'moss' }, { roof: 'moss', wash: 'rose', garden: 'none', windows: 'late', floor: 'flag', hearth: 'yes' }]) assert.ok(ok({ op: 'look', id, look }), JSON.stringify(look));
+  for (const look of [undefined, null, 'moss', ['moss'], { roof: 1 }, { roof: 'MOSS' }, { roof: 'm'.repeat(13) }, { 'roof top': 'moss' }, Object.fromEntries('abcdefghi'.split('').map(k => [k, 'x']))]) assert.equal(ok({ op: 'look', id, look }), false, JSON.stringify(look));
+  assert.equal(ok({ op: 'look', id, look: {}, gold: 1 }), false);
 });

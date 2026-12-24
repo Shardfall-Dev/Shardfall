@@ -1947,6 +1947,7 @@ function kitBuilding(x, y, w, d, doorSide, mat, role, o) {
       const vi = va && z + 2 >= y + d && x + i >= va.a0 && x + i < va.a1 ? (x + i - va.a0) & 1 : -1;   // the main roof's half of the valley over a wing
       roof.push([alt(vi < 0 ? K.roofNear : vi ? KIT_VALLEY.b : KIT_VALLEY.a, x + i), x + i, z + 1]); }
     roof.push([K.gableFar, x + w, z], [K.gableNear, x + w, z + 1]);
+    if (vF === K.roofFar) roof.push([vF, x + w - 1 / 32, z], [vN, x + w - 1 / 32, z + 1]);   // a shingle roof reaches past the gable with one more tile: a pixel of overlap, or the gable shows through the joint as a dotted line
     if (vF && ENV_SPR[vF]) roof.push([vF, x + w, z], [vN, x + w, z + 1]); }
   if (o.chimney === false) { } else if (o.chimney) roof.push([o.chimney[2] || K.chimney, o.chimney[0], o.chimney[1]]); else if (K.chimney && mat !== 'whitewash') roof.push([K.chimney, x + .45, y + .8]);
   B.roof = roof; place('__roof', x, y, { d: x + w + y + d - .4, grp, roof: true, bx: x + (w >> 1), by: y + (d >> 1) });
@@ -1999,6 +2000,7 @@ function kitBuildingZ(x, y, w, d, doorSide, mat, role, o) {
       const vj = va && z + 2 >= x + w && y + j >= va.a0 && y + j < va.a1 ? (y + j - va.a0) & 1 : -1;   // the main roof's half of the valley beside a wing
       roof.push(S(vj < 0 ? alt(rN, y + j) : M(alt(vj ? KIT_VALLEY.b : KIT_VALLEY.a, y + j)), z + 1, y + j, lift)); }
     roof.push(S(gF, z, y + d, -lift), S(gN, z + 1, y + d, -lift));
+    if (vF0 === K.roofFar && vF) roof.push(S(vF, z, y + d - 1 / 32, lift), S(vN, z + 1, y + d - 1 / 32, lift));   // as in kitBuilding: no gable showing through the joint
     if (vF) roof.push(S(vF, z, y + d, lift), S(vN, z + 1, y + d, lift)); }
   if (o.chimney === false) { } else if (o.chimney) roof.push([o.chimney[2] || K.chimney, o.chimney[0], o.chimney[1]]); else if (K.chimney && mat !== 'whitewash') roof.push([K.chimney, x + .8, y + .45]);
   B.roof = roof; place('__roof', x, y, { d: x + w + y + d - .4, grp, roof: true, bx: x + (w >> 1), by: y + (d >> 1) });

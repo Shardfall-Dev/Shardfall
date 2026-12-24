@@ -168,5 +168,15 @@ eq([H.charge(1200, 500, 1000), H.charge(1200, 2000, 0), H.charge(1200, 0, 1200),
   eq([H.unlistRefusal(house, 'friends', { id: 'f' }, 'f'), H.unlistRefusal(house, 'coowners', { id: 'c' }, 'c'), H.unlistRefusal(house, 'bans', { id: 'b' }, 'b'), H.unlistRefusal(house, 'coowners', { id: 'c' }, 'x'), H.unlistRefusal(house, 'friends', { id: 'c' }, 'f'), H.unlistRefusal(house, 'coowners', { id: 'f' }, 'c')],
     [null, null, 'Only the owner or a co-owner may do that.', 'They are not on that list.', null, 'Only the owner may do that.'], 'unlist: anyone leaves a list (never a ban), co-owners keep friends and bans, the owner co-owners');
   eq(H.listName('  A<b>\u0001 '), 'Ab', 'a list name is cleaned'); }
+/* ---- looks (docs/design/HOUSE_LOOKS.md) ---- */
+{ const C = H.cleanLook;
+  eq(C('cottage_whitewash', { roof: 'moss', wash: 'rose', garden: 'hedge' }), { roof: 'moss', wash: 'rose', garden: 'hedge' }, 'known choices are kept');
+  eq(C('cottage_timber', { roof: 'own', wash: 'rose', garden: 'step', hat: 'red', floor: 'lava', windows: 7, hearth: 'toString' }), null, 'defaults, limewash on timber, and anything unknown go; nothing left is no look');
+  eq([C('cottage_timber', null), C('cottage_timber', ['roof']), C('cottage_timber', 'moss'), C('nowhere', { roof: 'moss' })], [null, null, null, null], 'anything but an object of a known plan is no look');
+  eq(JSON.stringify(C('cottage_timber', JSON.parse('{"__proto__":"moss","constructor":"moss","roof":"moss"}'))), '{"roof":"moss"}', 'a hostile key is not kept');
+  eq([H.lookKeys('cottage_whitewash').includes('wash'), H.lookKeys('hall_granite').includes('wash')], [true, false], 'limewash is offered on limewashed walls only');
+  eq([H.lookOf(null, 'roof'), H.lookOf({ roof: 'moss' }, 'roof'), H.lookOf({ roof: 'x' }, 'roof'), H.lookOf(null, 'x')], ['own', 'moss', 'own', null], 'no choice reads as built');
+  eq([H.lookKey(null), H.lookKey(undefined), H.lookKey({ garden: 'none', roof: 'moss' }) === H.lookKey({ roof: 'moss', garden: 'none' })], ['', '', true], 'two looks compare by their choices');
+  eq([H.may('owner', 'look'), H.may('coowner', 'look'), H.may('friend', 'look')], [true, false, false], 'only the owner chooses'); }
 eq([H.unpaidFall, H.visitFall, H.prepayWeeks, H.upkeepRate], [4, 90, 8, 0.04], 'the first numbers: 4 unpaid weeks, 90 days, 8 weeks ahead, 4 % a week');
 console.log(fails ? fails + ' FAILED' : 'ALL PASS'); process.exit(fails ? 1 : 0);

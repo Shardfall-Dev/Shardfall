@@ -11,6 +11,13 @@ export interface HouseLists { owner: string; account?: string; coowners?: string
 export interface Who { id: string; account?: string }
 export interface Upkeep { plan: string; placed: number; at?: number; due: number; unpaid: number; retry: number | null; purse: number; visited: number; debt?: number }   // debt (MP-08h-05): weeks paid from an absent owner's bank, taken when the owner comes back
 export interface Condition { id: string; n: string; unpaid: number; owed: number; days: number | null; noNewLockdowns: boolean; warn: boolean }
+/* looks (docs/design/HOUSE_LOOKS.md) */
+export type Look = Record<string, string>;
+export declare const LOOK: Record<string, { n: string; opts: Record<string, string>; only?: string[] }>, LOOK_KEYS: string[];
+export declare function lookKeys(planId: string): string[];
+export declare function cleanLook(planId: string, raw: unknown): Look | null;
+export declare function lookOf(look: Look | null | undefined, k: string): string | null;
+export declare function lookKey(look: Look | null | undefined): string;
 export declare const VERSION: string;
 export declare const MARGIN: number, TOWN_GAP: number, NEAR_GAP: number, GROVE: number, HOUSE_GAP: number, PLACE_REACH: number, SIGN_REACH: number, PEACE_S: number, OP_PACE_MS: number,
   MAX_PER_ACCOUNT: number, KEYS_AT_PLACING: number, REKEY_FEE: number, looseCap: number, RUINS_LIFE_S: number, RUINS_PREFIX: string, DAY: number, WEEK: number, upkeepRate: number, prepayWeeks: number, unpaidFall: number,

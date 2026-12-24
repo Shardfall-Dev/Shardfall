@@ -9187,8 +9187,33 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
     if (shut && door) out.push(H.doorLeaf(door));
     return out;
   };
+  /* ---- looks (docs/design/HOUSE_LOOKS.md): what an owner may choose for a house of the same plan. Pictures only: the footprint,
+     walls, door, price, upkeep and every placement rule stay the plan's. A look is a small object { roof, garden, windows, floor,
+     hearth, wash } of the keys below; the first key of each list is how the house is built with no choice made, and is never stored,
+     so a house from before looks (no `look` in its flags) reads as all defaults. only: the kit materials a choice exists for. ---- */
+  H.LOOK = {
+    roof:    { n: 'Roof', opts: { own: 'As built', russet: 'Russet tile', moss: 'Moss green', heather: 'Heather blue', straw: 'Golden straw', char: 'Charcoal' } },
+    wash:    { n: 'Limewash', only: ['whitewash'], opts: { own: 'White', cream: 'Cream', rose: 'Rose', sky: 'Pale blue', sage: 'Sage' } },
+    garden:  { n: 'Garden', opts: { step: 'Doorstep', cottage: 'Cottage garden', kitchen: 'Kitchen garden', orchard: 'Blossom trees', hedge: 'Clipped hedges', none: 'Bare ground' } },
+    windows: { n: 'Windows', opts: { own: 'Lit in the evening', late: 'Lit all night', dark: 'Always dark' } },
+    floor:   { n: 'Floor', opts: { own: 'As built', timber: 'Timber boards', flag: 'Flagstones', earth: 'Packed earth' } },
+    hearth:  { n: 'Fireplace', opts: { no: 'None', yes: 'A fireplace on the back wall' } }
+  };
+  H.LOOK_KEYS = Object.keys(H.LOOK);
+  /* the choices a plan offers: [key, ...] (limewash only on limewashed walls) */
+  H.lookKeys = planId => { const p = H.plan(planId); return p ? H.LOOK_KEYS.filter(k => !H.LOOK[k].only || H.LOOK[k].only.includes(p.mat)) : []; };
+  /* a look as it is kept and sent: only known keys this plan offers, only known choices, never a default; null when nothing is left */
+  H.cleanLook = (planId, raw) => {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null; let out = null;
+    for (const k of H.lookKeys(planId)) { const v = raw[k], o = H.LOOK[k].opts;
+      if (typeof v === 'string' && Object.prototype.hasOwnProperty.call(o, v) && v !== Object.keys(o)[0]) (out = out || {})[k] = v; }
+    return out;
+  };
+  /* one choice of a look (the default when none was made) */
+  H.lookOf = (look, k) => { const o = H.LOOK[k] && H.LOOK[k].opts; if (!o) return null; const v = look && look[k]; return typeof v === 'string' && Object.prototype.hasOwnProperty.call(o, v) ? v : Object.keys(o)[0]; };
+  H.lookKey = look => look ? H.LOOK_KEYS.map(k => look[k] || '').join('|') : '';   // for comparing two looks
   /* what the server tells everyone of a house (the welcome, combat { k: 'house' }): no owner id, no account, no lists */
-  H.view = (h, now) => ({ id: h.id, plan: h.plan, x: h.x, y: h.y, side: h.side, name: h.name, owner: h.ownerName, cond: h.up ? H.condition(h.up, now).n : H.FEE_STAGES[0].n, door: h.doorOpen ? 1 : 0, ...(h.flags && h.flags.open ? { pub: 1 } : {}) });   // SBX-2: pub, a public house (doors open to all)   // door (MP-08h-03): 1 while the door stands open
+  H.view = (h, now) => ({ id: h.id, plan: h.plan, x: h.x, y: h.y, side: h.side, name: h.name, owner: h.ownerName, cond: h.up ? H.condition(h.up, now).n : H.FEE_STAGES[0].n, door: h.doorOpen ? 1 : 0, ...(h.flags && h.flags.open ? { pub: 1 } : {}), ...(h.flags && h.flags.look ? { look: h.flags.look } : {}) });   // look: the owner's choices (H.LOOK), only when one was made   // SBX-2: pub, a public house (doors open to all)   // door (MP-08h-03): 1 while the door stands open
   /* a house's name on its sign: printable, at most NAME_MAX, never empty (the plan's name with the owner's) */
   /* PL-05-02: the same characters go as from a vendor's text (lone surrogates, control, bidi and zero-width marks), so a sign cannot
      be spoofed with a right-to-left override or hidden characters */
@@ -9384,7 +9409,7 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
     down: 'coowner', release: 'coowner', secure: 'coowner', access: 'coowner',
     prepay: 'coowner',
     refresh: 'coowner',   // a visit keeps the house (friends do not)
-    coowners: 'owner', name: 'owner', rekey: 'owner', doors: 'owner', demolish: 'owner', transfer: 'owner'
+    coowners: 'owner', name: 'owner', rekey: 'owner', doors: 'owner', demolish: 'owner', transfer: 'owner', look: 'owner'
   };
   H.may = (role, act) => role !== 'banned' && H.ACTS[act] !== undefined && RANK[role] >= RANK[H.ACTS[act]];
   /* a secure container's access level: 'owner' | 'coowner' | 'friend' | 'anyone' */
@@ -17304,6 +17329,15 @@ const DAYL = (() => {
 
   /* ---- windows: the glass of each window sprite, found once from its own pixels, filled with lamplight ---- */
   const PANE = new Map(), isWin = id => /^wall_.*_window_[xz]/.test(id) && !/abtomb/.test(id);
+  /* mortar between dark stones can look like glass: a small patch away from the panes goes dark again */
+  function paneSpecks(a, w, h) {
+    const seen = new Uint8Array(w * h), all = []; let gone = 0;
+    for (let k = 0; k < w * h; k++) { if (seen[k] || !a[k * 4 + 3]) continue; const q = [k]; seen[k] = 1;
+      for (let i = 0; i < q.length; i++) { const x = q[i] % w, y = (q[i] - x) / w; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy, n = Y * w + X; if (X >= 0 && Y >= 0 && X < w && Y < h && !seen[n] && a[n * 4 + 3]) { seen[n] = 1; q.push(n); } } }
+      all.push(q); }
+    const big = Math.max(0, ...all.map(q => q.length)); for (const q of all) if (q.length < Math.max(6, big * .4)) { gone += q.length; for (const n of q) a[n * 4 + 3] = 0; }
+    return gone;
+  }
   function paneOf(id) {
     let c = PANE.get(id); if (c !== undefined) return c; const s = ENV_SPR[id], im = s && ENVI[s[0]]; if (!s || !im || !(im.naturalWidth || im.width)) return null; c = null;
     try {
@@ -17313,6 +17347,7 @@ const DAYL = (() => {
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4, r = a[i], gg = a[i + 1], b = a[i + 2];
         const glass = x >= x0 && x < x1 && y >= y0 && y < y1 && (a[i + 3] < 40 || (dark ? r + gg + b < 150 : b > r + 5 && b >= gg - 1 && r + gg + b < 330));
         if (glass) { const k = (y - y0) / (y1 - y0); a[i] = 255; a[i + 1] = 206 - 46 * k; a[i + 2] = 118 - 50 * k; a[i + 3] = 235; n++; } else a[i + 3] = 0; }
+      n -= paneSpecks(a, w, h);
       g.clearRect(0, 0, w, h); if (n > 12) g.putImageData(d, 0, 0); else c = null;
     } catch (e) { c = null; }
     PANE.set(id, c); return c;
@@ -24058,7 +24093,7 @@ function doorAtScreen(wx, wy) { for (const d of DOORS) { const [mx, my] = doorMi
    every three tiles and a beam (kit art when the material has it); chimney = [x, y, id] places a stack */
 function kitBuilding(x, y, w, d, doorSide, mat, role, o) {
   if (((doorSide === 'E' || doorSide === 'W') && !(o && o.gable)) || (o && o.turn && (doorSide === 'S' || doorSide === 'N'))) return kitBuildingZ(x, y, w, d, doorSide, mat, role, o);
-  o = o || {}; const K = kitMat(mat), wall = K.wall, B = { x, y, w, h: d, role, cx: x + w / 2, cy: y + d / 2, kit: true, mat };
+  o = o || {}; const K = o.kmat || kitMat(mat), wall = K.wall, B = { x, y, w, h: d, role, cx: x + w / 2, cy: y + d / 2, kit: true, mat };   // o.kmat: a material set of its own (a player house's look, src/houselooks.js)
   const open = o.open === true ? doorSide : o.open, openY = open === 'S' ? y + d : open === 'N' ? y : null, kitOpen = !!ENV_SPR.post_timber;
   const gab = o.gable && (doorSide === 'E' || doorSide === 'W');   // gable door: on a short end wall (east or west) of the ridge-along-X building
   const doorX = !doorSide ? null : gab ? (doorSide === 'E' ? x + w : x) : o.doorAt !== undefined ? o.doorAt : x + (w >> 1), doorY = gab ? (o.doorAt !== undefined ? o.doorAt : y + (d >> 1)) : doorSide === 'S' ? y + d : y;
@@ -24085,7 +24120,7 @@ function kitBuilding(x, y, w, d, doorSide, mat, role, o) {
       if (doorSide === 'E') { place('foundation_step_z', ex, y + j, { d: ex + y + j + .3 }); place('lantern_wall_lit', ex + .12, y + j + .88, { h: 1.58, d: ex + y + j + 1.05, grp, near: true }); LIGHTS.push({ x: ex + .3, y: y + j + 1, r: 4 }); } } }
   for (const [cx, cy] of [[x, y], [x + w, y], [x, y + d], [x + w, y + d]]) if (!(corner0 && corner0.has(cx + ',' + cy))) place(cy === openY && kitOpen ? 'post_timber' : K.corner, cx, cy, { d: cx + cy + .02, grp, near: cx === x + w || cy === y + d, col: true });
   // roof: gabled pairs along X, back to front; drawn as one group just behind the front corner
-  const vF = K.roofFar.replace('roof_slate_', 'roof_slate_verge_'), vN = K.roofNear.replace('roof_slate_', 'roof_slate_verge_');   // slate overhang past each gable
+  const vF = K.vergeFar || K.roofFar.replace('roof_slate_', 'roof_slate_verge_'), vN = K.vergeNear || K.roofNear.replace('roof_slate_', 'roof_slate_verge_'), KIT_VALLEY = K.valley || KIT_VALLEY0;   // slate overhang past each gable
   const joinW = o.join === 'W' && o.valley, va = o.valley && o.valley.a0 !== undefined ? o.valley : null;   // L wings: see kitBuildingL
   const roof = []; for (let z = y; z < y + d; z += 2) {
     // back to front: the far gable end and its verge first, so the slopes cover it; the near gable end and its verge last
@@ -24096,6 +24131,7 @@ function kitBuilding(x, y, w, d, doorSide, mat, role, o) {
       const vi = va && z + 2 >= y + d && x + i >= va.a0 && x + i < va.a1 ? (x + i - va.a0) & 1 : -1;   // the main roof's half of the valley over a wing
       roof.push([alt(vi < 0 ? K.roofNear : vi ? KIT_VALLEY.b : KIT_VALLEY.a, x + i), x + i, z + 1]); }
     roof.push([K.gableFar, x + w, z], [K.gableNear, x + w, z + 1]);
+    if (vF === K.roofFar) roof.push([vF, x + w - 1 / 32, z], [vN, x + w - 1 / 32, z + 1]);   // a shingle roof reaches past the gable with one more tile: a pixel of overlap, or the gable shows through the joint as a dotted line
     if (vF && ENV_SPR[vF]) roof.push([vF, x + w, z], [vN, x + w, z + 1]); }
   if (o.chimney === false) { } else if (o.chimney) roof.push([o.chimney[2] || K.chimney, o.chimney[0], o.chimney[1]]); else if (K.chimney && mat !== 'whitewash') roof.push([K.chimney, x + .45, y + .8]);
   B.roof = roof; place('__roof', x, y, { d: x + w + y + d - .4, grp, roof: true, bx: x + (w >> 1), by: y + (d >> 1) });
@@ -24106,7 +24142,7 @@ function kitBuilding(x, y, w, d, doorSide, mat, role, o) {
    pieces mirrored (kitMirror), which is exactly the X building with the world X and Y swapped. Mirrored slopes sit on the long Z
    walls and mirrored gables on the short X walls, so they are lifted or lowered by the height difference between those walls. */
 function kitBuildingZ(x, y, w, d, doorSide, mat, role, o) {
-  o = o || {}; const K = kitMat(mat), wall = K.wall, B = { x, y, w, h: d, role, cx: x + w / 2, cy: y + d / 2, kit: true, mat, axis: 'z' };
+  o = o || {}; const K = o.kmat || kitMat(mat), wall = K.wall, B = { x, y, w, h: d, role, cx: x + w / 2, cy: y + d / 2, kit: true, mat, axis: 'z' };
   const open = o.open === true ? doorSide : o.open, openX = open === 'E' ? x + w : open === 'W' ? x : null, kitOpen = !!ENV_SPR.post_timber;
   const gab = doorSide === 'S' || doorSide === 'N';   // gable door: on a short end wall (south or north), as the unturned building's door
   const doorX = !doorSide ? null : gab ? (o.doorAt !== undefined ? o.doorAt : x + (w >> 1)) : doorSide === 'E' ? x + w : x, doorY = gab ? (doorSide === 'S' ? y + d : y) : o.doorAt !== undefined ? o.doorAt : y + (d >> 1);
@@ -24137,7 +24173,7 @@ function kitBuildingZ(x, y, w, d, doorSide, mat, role, o) {
   // roof: the X building's pieces mirrored, pairs along Y, back (west) to front (east)
   const wx = ENV_SPR[`wall_${wall}_x`], wz = ENV_SPR[`wall_${wall}_z`], lift = wx && wz ? (wz[6] - wx[6]) / 32 : 0;   // + : the Z walls stand taller
   const M = kitMirror, rF = M(K.roofFar), rN = M(K.roofNear), gF = M(K.gableFar), gN = M(K.gableNear);
-  const vF0 = K.roofFar.replace('roof_slate_', 'roof_slate_verge_'), vF = ENV_SPR[vF0] ? M(vF0) : null, vN = vF ? M(K.roofNear.replace('roof_slate_', 'roof_slate_verge_')) : null;
+  const vF0 = K.vergeFar || K.roofFar.replace('roof_slate_', 'roof_slate_verge_'), vF = ENV_SPR[vF0] ? M(vF0) : null, vN = vF ? M(K.vergeNear || K.roofNear.replace('roof_slate_', 'roof_slate_verge_')) : null, KIT_VALLEY = K.valley || KIT_VALLEY0;
   const S = (id, px, py, up) => [id, px - up, py - up];   // raise a piece by `up` (x+y) units: SY drops 2·HH px per unit
   const joinN = o.join === 'N' && o.valley, va = o.valley && o.valley.a0 !== undefined ? o.valley : null;   // L wings: see kitBuildingL
   const roof = []; for (let z = x; z < x + w; z += 2) {
@@ -24148,6 +24184,7 @@ function kitBuildingZ(x, y, w, d, doorSide, mat, role, o) {
       const vj = va && z + 2 >= x + w && y + j >= va.a0 && y + j < va.a1 ? (y + j - va.a0) & 1 : -1;   // the main roof's half of the valley beside a wing
       roof.push(S(vj < 0 ? alt(rN, y + j) : M(alt(vj ? KIT_VALLEY.b : KIT_VALLEY.a, y + j)), z + 1, y + j, lift)); }
     roof.push(S(gF, z, y + d, -lift), S(gN, z + 1, y + d, -lift));
+    if (vF0 === K.roofFar && vF) roof.push(S(vF, z, y + d - 1 / 32, lift), S(vN, z + 1, y + d - 1 / 32, lift));   // as in kitBuilding: no gable showing through the joint
     if (vF) roof.push(S(vF, z, y + d, lift), S(vN, z + 1, y + d, lift)); }
   if (o.chimney === false) { } else if (o.chimney) roof.push([o.chimney[2] || K.chimney, o.chimney[0], o.chimney[1]]); else if (K.chimney && mat !== 'whitewash') roof.push([K.chimney, x + .8, y + .45]);
   B.roof = roof; place('__roof', x, y, { d: x + w + y + d - .4, grp, roof: true, bx: x + (w >> 1), by: y + (d >> 1) });
@@ -24166,25 +24203,25 @@ function kitBuildingZ(x, y, w, d, doorSide, mat, role, o) {
    The wing is its own KBUILD record (role 'wing', .main = the main block): rectangle tests, floors and decor see both rectangles;
    insideBuild answers with the main block, so the whole roof fades together. Needs the slate roof (the kit's valley art); other
    roofs get the same footprint with the wing's gable butted against the main eave. */
-const KIT_VALLEY = { a: 'roof_slate_valley_a_x', b: 'roof_slate_valley_b_x', c: 'roof_slate_valley_c_x', d: 'roof_slate_valley_d_x' };
+const KIT_VALLEY0 = { a: 'roof_slate_valley_a_x', b: 'roof_slate_valley_b_x', c: 'roof_slate_valley_c_x', d: 'roof_slate_valley_d_x' };
 function kitCut(c, x, y, w, d) {
   if (!c) return () => false; const a0 = c.a0 !== undefined ? c.a0 : -1e9, a1 = c.a1 !== undefined ? c.a1 : 1e9;
   if (c.side === 'S' || c.side === 'N') { const ey0 = c.side === 'S' ? y + d : y; return (ax, ex, ey) => ax === 'x' && ey === ey0 && ex >= a0 && ex < a1; }
   const ex0 = c.side === 'E' ? x + w : x; return (ax, ex, ey) => ax === 'z' && ex === ex0 && ey >= a0 && ey < a1;
 }
 function kitBuildingL(x, y, w, d, doorSide, mat, role, o) {
-  const wg = o.wing, K = kitMat(mat), slate = K.roofFar === 'roof_slate_far_x' && ['a', 'b', 'c', 'd'].every(k => !!ENV_SPR[KIT_VALLEY[k]]);
+  const wg = o.wing, K = o.kmat || kitMat(mat), KIT_VALLEY = K.valley || KIT_VALLEY0, slate = (K.roofFar === 'roof_slate_far_x' || !!K.valley) && ['a', 'b', 'c', 'd'].every(k => !!ENV_SPR[KIT_VALLEY[k]]);
   const base = Object.assign({}, o); delete base.wing; delete base.turn;
   const corners = (bx, by, bw, bd) => new Set([[bx, by], [bx + bw, by], [bx, by + bd], [bx + bw, by + bd]].map(c => c[0] + ',' + c[1]));
   let A, Wg; const turned = !!o.turn || ((doorSide === 'E' || doorSide === 'W') && !o.gable);   // as kitBuilding decides: an east or west door turns the block
   if (!turned) {   // main ridge along X; the wing hangs south from one end
     const wx = wg.at === 'E' ? x + w - wg.w : x, wy = y + d;
     A = kitBuilding(x, y, w, d, doorSide, mat, role, Object.assign(base, { cut: { side: 'S', a0: wx, a1: wx + wg.w }, valley: slate && { a0: wx, a1: wx + wg.w } }));
-    Wg = kitBuildingZ(wx, wy, wg.w, wg.d, wg.door || null, mat, 'wing', { join: 'N', valley: slate, cut: { side: 'N' }, skipCorners: corners(x, y, w, d), chimney: false });
+    Wg = kitBuildingZ(wx, wy, wg.w, wg.d, wg.door || null, mat, 'wing', { join: 'N', valley: slate, cut: { side: 'N' }, skipCorners: corners(x, y, w, d), chimney: false, kmat: o.kmat });
   } else {         // main ridge along Y; the wing runs east from one end
     const wy = wg.at === 'S' ? y + d - wg.d : y, wx = x + w;
     A = kitBuildingZ(x, y, w, d, doorSide, mat, role, Object.assign(base, { cut: { side: 'E', a0: wy, a1: wy + wg.d }, valley: slate && { a0: wy, a1: wy + wg.d } }));
-    Wg = kitBuilding(wx, wy, wg.w, wg.d, wg.door || null, mat, 'wing', { join: 'W', valley: slate, cut: { side: 'W' }, skipCorners: corners(x, y, w, d), gable: wg.door === 'E', chimney: false });
+    Wg = kitBuilding(wx, wy, wg.w, wg.d, wg.door || null, mat, 'wing', { join: 'W', valley: slate, cut: { side: 'W' }, skipCorners: corners(x, y, w, d), gable: wg.door === 'E', chimney: false, kmat: o.kmat });
   }
   Wg.main = A; Wg.floor = A.floor; A.wings = [Wg]; A.lshape = turned ? 'E' + wg.at : 'S' + wg.at;
   return A;
@@ -38267,7 +38304,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.LORE_OPS = ['anatomy', 'evalint', 'forensic', 'spirit', 'beg'];   // MP-05-08d: the knowledge skills on a body (nid), Spirit Speak, Begging from a townsperson (nid)
   P.HIDE_OPS = ['hide', 'stealth', 'stop'];   // MP-05-08a: Hiding (0.7 s standing still), Stealth (quiet steps while hidden), stop a hiding attempt
   P.VENDOR_OPS = ['open', 'place', 'buy', 'stock', 'price', 'take', 'give', 'collect', 'rename', 'dismiss'];   // UOR-4a: player vendors (docs/server/VENDORS.md)
-  P.HOUSE_OPS = ['survey', 'place', 'sign', 'door', 'name', 'doors', 'list', 'unlist', 'eject', 'rekey', 'storage', 'down', 'release', 'secure', 'access', 'put', 'take', 'turn', 'nudge', 'lift', 'bind', 'prepay', 'pay', 'demolish', 'transfer', 'accept', 'decline'];   // SBX-2: bind (Recall scrolls into a rune library)   // MP-08h-06: demolish, transfer (offer), accept / decline (the offer's answer); MP-08h-02: survey, place; MP-08h-03: the sign, the door, the lists, eject, rekey; MP-08h-04: the contents; MP-08h-05: the upkeep (prepay, pay); SBX-1a: arranging furniture (turn, nudge)
+  P.HOUSE_OPS = ['survey', 'place', 'sign', 'door', 'name', 'doors', 'list', 'unlist', 'eject', 'rekey', 'storage', 'down', 'release', 'secure', 'access', 'put', 'take', 'turn', 'nudge', 'lift', 'bind', 'prepay', 'pay', 'demolish', 'transfer', 'accept', 'decline', 'look'];   // SBX-2: bind (Recall scrolls into a rune library)   // MP-08h-06: demolish, transfer (offer), accept / decline (the offer's answer); MP-08h-02: survey, place; MP-08h-03: the sign, the door, the lists, eject, rekey; MP-08h-04: the contents; MP-08h-05: the upkeep (prepay, pay); SBX-1a: arranging furniture (turn, nudge)
   P.HOUSE_LIFT = ['up', 'down'];   // SBX-1c: raising and lowering a lock down (src/furniture.js SF.FURN.LIFTS)
   P.HOUSE_NUDGE = ['xm', 'xp', 'ym', 'yp'];   // SBX-1a: the four nudges along the floor's axes (src/furniture.js SF.FURN.DIRS)
   P.HOUSE_LISTS = ['coowners', 'friends', 'bans'];
@@ -38567,6 +38604,8 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
           case 'transfer': return onlyKeys(p, ['op', 'id', 'nid']) && nid() ? null : 'transfer takes id and nid';   // MP-08h-06
           case 'prepay': return onlyKeys(p, ['op', 'id', 'gold']) && (p.gold === undefined || (Number.isSafeInteger(p.gold) && p.gold > 0 && p.gold <= 1e9)) ? null : 'prepay takes id and gold (a whole number, optional)';   // MP-08h-05
           case 'door': case 'doors': return onlyKeys(p, ['op', 'id', 'open']) && typeof p.open === 'boolean' ? null : p.op + ' takes id and open (true or false)';
+          case 'look': { const l = p.look; if (!onlyKeys(p, ['op', 'id', 'look']) || !l || typeof l !== 'object' || Array.isArray(l)) return 'look takes id and look (an object of choices)';   // house looks (shared/housing.js H.LOOK): the server keeps only what it knows
+            const ks = Object.keys(l); return ks.length <= 8 && ks.every(k => /^[a-z]{1,12}$/.test(k) && typeof l[k] === 'string' && /^[a-z]{1,12}$/.test(l[k])) ? null : 'look takes at most 8 short choices'; }
           case 'name': return onlyKeys(p, ['op', 'id', 'name']) && typeof p.name === 'string' && p.name.length <= 64 ? null : 'name takes id and name (text)';
           case 'list': return onlyKeys(p, ['op', 'id', 'list', 'nid']) && P.HOUSE_LISTS.includes(p.list) && nid() ? null : 'list takes id, list (' + P.HOUSE_LISTS.join(', ') + ') and nid';
           case 'unlist': return onlyKeys(p, ['op', 'id', 'list', 'ref']) && P.HOUSE_LISTS.includes(p.list) && typeof p.ref === 'string' && /^[0-9a-f]{16}$/.test(p.ref) ? null : 'unlist takes id, list and ref';
@@ -39246,7 +39285,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.331","protocol":8,"rules":"f49c44b816690614e36d4b2d1b637de0e80d14546c0cce117216848e56712ec8"};
+const SF_RELEASE = {"build":"0.331","protocol":8,"rules":"06fc58f81773c6d23d1711c8098e2d35865be2612db257eaed7f3f2ca32dbb10"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -40667,7 +40706,7 @@ const OW_PAGE_ACTS = new Set(['padl', 'abbars', 'tusq', 'pf', 'speak', 'ctkind',
   'report', 'lock', 'open', 'self', 'pick',   // reporting a murderer (src/law.js), the skill locks (owHotbarSync sends them), a panel opened from another panel, tapping your own bars, choosing between things that overlap
   'mcharm',   // UOR-7: a charged wand or charm (castSlot sends cast { op: 'prep', wand })
   'ride', 'dismount']);   // UOR-5c: src/mounts.js sends pet { op: 'ride' | 'dismount' } itself
-const OW_HOUSE_ACTS = new Set(['hsuse', 'hsdoor', 'hsname', 'hsdoors', 'hsrekey', 'hslist', 'hsunlist', 'hseject', 'hsstore', 'hsdown', 'hssecure', 'hsrelease', 'hsacc', 'hsput', 'hstake', 'hspay', 'hsprepay', 'hsdemolish', 'hsgive']);   // MP-08h-06: demolish, give away   // MP-08h-05: the upkeep   // MP-08h-04: the storage window   // src/housing-ui.js: online-only, sent by hsGo / hsSend
+const OW_HOUSE_ACTS = new Set(['hsuse', 'hsdoor', 'hsname', 'hsdoors', 'hsrekey', 'hslist', 'hsunlist', 'hseject', 'hsstore', 'hsdown', 'hssecure', 'hsrelease', 'hsacc', 'hsput', 'hstake', 'hspay', 'hsprepay', 'hsdemolish', 'hsgive', 'hllook', 'hllookopen', 'hllookback']);   // hl*: how the house looks (src/houselooks.js)   // MP-08h-06: demolish, give away   // MP-08h-05: the upkeep   // MP-08h-04: the storage window   // src/housing-ui.js: online-only, sent by hsGo / hsSend
 /* Options online (MP-05-09): only the settings that stay on this device (Reduced gore among them); saving, the character and keys stay offline */
 const OW_OPTIONS = new Set(['optgore', 'optfx', 'optdetail', 'names', 'zoom', 'mute', 'music', 'mirror', 'sprintt', 'optscale', 'opthint', 'optbag', 'optmove', 'optremember', 'optsnow', 'close']);
 /* online item UI (Server Items v1): panels and views that only draw are allowed; item changes are sent to the server */
@@ -43742,6 +43781,163 @@ function dsOnlineNews(p) {
   if (d.k !== 'serpent' && d.k !== 'calm' && d.k !== 'lost') try { snd('fish.catch', { key: 'P' }); } catch (e) { }
 }
 window.__DS = { dsDeep, dsSpot, dsCatch, dsShore, dsRead, dsWreck, dsSerpent };
+/* ---------- House looks (docs/design/HOUSE_LOOKS.md) ----------
+   What a player's house looks like beyond its plan: the owner's choices (shared/housing.js H.LOOK: roof, limewash, garden, windows,
+   floor, fireplace) and the dressing every house has with no choice made (pots and wood by the door, a chimney that smokes).
+   Pictures only: no collider, no tile, no price. The server's walls (SF_HOUSING.walls) and every placement rule stay the plan's, and
+   everything stands inside the two open tiles the rules keep round a house (SF_HOUSING.MARGIN).
+   No new art files: a coloured roof or wall is the town kit's own cells, tinted once into a small canvas the first time a house in that
+   colour comes into the world (about 0.3 MB a colour). src/housing-ui.js hsBuild calls hlKit before and hlDress after the kit builds. */
+const HLK = { made: {} };   // made: each tinted sheet's size
+/* ---- colours: the source pixel's own light and dark, in another hue. keep(r, g, b): what is left as it was (beams, trims, stone) ---- */
+const HL_ROOF = { russet: [118, 66, 50], moss: [80, 90, 58], heather: [80, 86, 110], straw: [138, 114, 70], char: [56, 55, 58] };
+const HL_WASH = { cream: [1.02, .93, .74], rose: [1.02, .8, .74], sky: [.8, .92, 1.02], sage: [.84, .95, .76] };
+const HL_SLATE = ['far', 'near', 'verge_far', 'verge_near', 'valley_a', 'valley_b', 'valley_c', 'valley_d'];
+/* a small atlas made from cells of the kit's: list of [new id, source id]. It counts as loaded when its source is (game.js envIm) */
+function hlAtlas(key, list, paint) {
+  if (HLK.made[key]) return true;
+  list = list.filter(([, from]) => ENV_SPR[from] && !ENV_SPR[from][7]); if (!list.length) return false;
+  let x = 0, y = 0, rh = 0, w = 0; const cells = [];
+  for (const [id, from] of list) { const s = ENV_SPR[from]; if (x + s[3] > 512) { x = 0; y += rh + 1; rh = 0; } cells.push([s, x, y]); ENV_SPR[id] = [key, x, y, s[3], s[4], s[5], s[6]]; if (ENV_COL[from]) ENV_COL[id] = ENV_COL[from]; x += s[3] + 1; w = Math.max(w, x); rh = Math.max(rh, s[4]); }
+  const srcs = [...new Set(cells.map(c => c[0][0]))];
+  HLK.made[key] = [w, y + rh];
+  ENVQ[key] = Promise.all(srcs.map(c => envWant(c, { count: true }))).then(() => {
+    const c = document.createElement('canvas'); c.width = w; c.height = y + rh; const g = c.getContext('2d', { willReadFrequently: true });
+    for (const [s, cx, cy] of cells) if (ENVI[s[0]]) g.drawImage(ENVI[s[0]], s[1], s[2], s[3], s[4], cx, cy, s[3], s[4]);
+    const d = g.getImageData(0, 0, c.width, c.height); paint(d.data); g.putImageData(d, 0, 0); ENVI[key] = c; ENVN++;
+  });
+  return true;
+}
+const hlClamp = (v, a, b) => Math.max(a, Math.min(b, v)), hlLum = (r, g, b) => r * .3 + g * .59 + b * .11;
+function hlRoofPaint(rgb, slate) {
+  return a => { let n = 0, sum = 0; const is = i => a[i + 3] > 0 && (slate ? a[i] - a[i + 2] < 22 : a[i + 1] > a[i] + 2);   // the tiles, not the wooden trims
+    for (let i = 0; i < a.length; i += 4) if (is(i)) { sum += hlLum(a[i], a[i + 1], a[i + 2]); n++; }
+    const mean = sum / (n || 1), own = hlLum(...rgb);
+    for (let i = 0; i < a.length; i += 4) if (is(i)) { const l = hlLum(a[i], a[i + 1], a[i + 2]) / mean, k = Math.min(1.45, 1 + (l - 1) * (slate ? 1.15 : .72)), lift = Math.max(0, k - 1) * own * .2; for (let j = 0; j < 3; j++) a[i + j] = Math.max(0, Math.min(255, rgb[j] * k + lift)); } };
+}
+function hlWashPaint(m) {   // only the plaster: light and nearly colourless; on the shaded walls a cool grey, where the stone below is darker or warmer
+  return a => { for (let i = 0; i < a.length; i += 4) { if (!a[i + 3]) continue; const r = a[i], g = a[i + 1], b = a[i + 2], l = hlLum(r, g, b), t = (l > 111 && l < 134 && b > r ? 1 : hlClamp((l - 128) / 34, 0, 1)) * hlClamp((60 - (Math.max(r, g, b) - Math.min(r, g, b))) / 20, 0, 1);
+    for (let j = 0; j < 3; j++) a[i + j] = Math.min(255, a[i + j] * (1 + (m[j] - 1) * t)); } };
+}
+/* the material set and the options the kit builds this house with */
+function hlKit(planId, look) {
+  const p = SF_HOUSING.plan(planId), K = Object.assign({}, kitMat(p.mat)), L = k => SF_HOUSING.lookOf(look, k), slate = /^roof_slate_/.test(K.roofFar);
+  const roof = L('roof'), wash = L('wash'), floor = L('floor');
+  if (HL_ROOF[roof]) {
+    const pre = 'hlroof_' + roof + (slate ? '_s_' : '_t_'), list = [];
+    if (slate) for (const c of HL_SLATE) for (const b of ['', '_b']) list.push([pre + c + '_x' + b, 'roof_slate_' + c + '_x' + b]);
+    else for (const c of ['far', 'near']) for (const a of ['x', 'z']) list.push([pre + c + '_' + a, 'roof_' + c + '_' + a]);
+    if (hlAtlas(pre, list, hlRoofPaint(HL_ROOF[roof], slate))) {
+      K.roofFar = pre + 'far_x'; K.roofNear = pre + 'near_x';
+      if (slate) { K.vergeFar = pre + 'verge_far_x'; K.vergeNear = pre + 'verge_near_x'; K.valley = { a: pre + 'valley_a_x', b: pre + 'valley_b_x', c: pre + 'valley_c_x', d: pre + 'valley_d_x' }; }
+    }
+  }
+  if (HL_WASH[wash] && K.wall === 'whitewash') {
+    const w = 'whitewash' + wash, list = [['corner_' + w, 'corner_whitewash'], ['gable_' + w + '_far_x', 'gable_whitewash_far_x'], ['gable_' + w + '_near_x', 'gable_whitewash_near_x']];
+    for (const v of ['', 'window_', 'doorframe_']) for (const a of ['x', 'z']) for (const b of ['', '_b']) list.push(['wall_' + w + '_' + v + a + b, 'wall_whitewash_' + v + a + b]);
+    if (hlAtlas('hlwash_' + wash, list, hlWashPaint(HL_WASH[wash]))) Object.assign(K, { wall: w, corner: 'corner_' + w, gableFar: 'gable_' + w + '_far_x', gableNear: 'gable_' + w + '_near_x' });
+  }
+  const fl = { timber: 'floor_timber', flag: 'floor_flagstone', earth: 'floor_earth' }[floor]; if (fl && ENV_SPR[fl]) K.floor = fl;
+  return K;
+}
+/* every house has a chimney; on the kinds the kit gives none (timber, dark timber, limewash) it stands where the others have theirs */
+function hlChimney(p, m, x, y, turned) { return [turned ? x + .8 : x + .45, turned ? y + .45 : y + .8, kitMat(p.mat).chimney || (p.mat === 'timber' ? 'chimney_saltstone' : 'chimney_cottage')]; }
+
+/* ---- the open walls the camera sees (south and east), as runs without the doorway: { ax, at, a, b } along x or y ---- */
+function hlRuns(rs, door) {
+  const out = [], add = (ax, at, a, b) => { if (b - a > .9) out.push({ ax, at, a, b }); };
+  for (const r of rs) for (const ax of ['x', 'z']) {
+    const at = ax === 'x' ? r[3] : r[2]; let a = ax === 'x' ? r[0] : r[1], b = ax === 'x' ? r[2] : r[3];
+    for (const o of rs) if (o !== r) {   // a wing on this wall
+      const touch = ax === 'x' ? o[1] <= at && o[3] > at : o[0] <= at && o[2] > at, oa = ax === 'x' ? o[0] : o[1], ob = ax === 'x' ? o[2] : o[3]; if (!touch || ob <= a || oa >= b) continue;
+      if (oa <= a) a = ob; else b = oa; }
+    const on = door && (ax === 'x' ? door.axis === 'x' && door.y === at : door.axis === 'z' && door.x === at);
+    if (on) { const m = (ax === 'x' ? door.x : door.y) + .5; add(ax, at, a, m - .75); add(ax, at, m + .75, b); } else add(ax, at, a, b);
+  }
+  return out;
+}
+/* what stands by the walls. Sizes are half-lengths along the wall; nothing reaches past the two open tiles */
+const HL_STEP = { timber: 'td_firewood', stone: 'td_barrels', whitewash: 'td_shrub_flowering', darktimber: null, granite: null };
+function hlDress(v, p, rs, main) {
+  const L = k => SF_HOUSING.lookOf(v.look, k), HS = SF_HOUSING, door = HS.doorOf(p, v.x, v.y, v.side), runs = hlRuns(rs, door), garden = L('garden'), h0 = hash(v.x, v.y);
+  const way = door && HS.outside(door);   // the tile before the door stays clear, also where a wing's wall runs past it
+  const put = (id, run, t, off, half) => { if (!ENV_SPR[id]) return null; const x = run.ax === 'x' ? t : run.at + off, y = run.ax === 'x' ? run.at + off : t; if (way && Math.hypot(x - way.x, y - way.y) < .75) return null; const q = place(id, x, y, { d: x + y + Math.min(.9, half || .3) + .25 }); q.look = 1; return q; };
+  const box = (run, t, col) => put('sk_box_' + col + '_' + (run.ax === 'x' ? 'x' : 'y'), run, t, .34, .55);
+  const len = r => r.b - r.a, front = runs.filter(r => door && (r.b === (r.ax === 'x' ? door.x : door.y) - .25 || r.a === (r.ax === 'x' ? door.x : door.y) + 1.25) && r.at === (r.ax === 'x' ? door.y : door.x)), sides = runs.filter(r => !front.includes(r));
+  const byDoor = r => r.a === (r.ax === 'x' ? door.x : door.y) + 1.25 ? r.a + .3 : r.b - .3;   // the end of a front run next to the door
+  const along = (r, gap, f) => { const n = Math.max(1, Math.floor((len(r) - .5) / gap)), s = (len(r) - (n - 1) * gap) / 2; for (let i = 0; i < n; i++) f(r.a + s + i * gap, i); };
+  if (garden === 'step') {   // no choice made: a lived-in doorstep
+    const own = HL_STEP[p.mat];   // none: a flower box
+    front.forEach((r, i) => { if (i === front.length - 1) put('td_flowerpots', r, byDoor(r), .42, .3); else if (own) put(own, r, r.a + len(r) / 2 - .1, .5, .5); else box(r, r.a + len(r) / 2, ['red', 'gold', 'blue'][h0 % 3]); });
+    sides.forEach((r, i) => { if (len(r) < 2) return; put(['td_barrels', 'sk_woodpile', 'td_firewood', 'td_sacks'][(h0 + i) % 4], r, r.a + len(r) * .3, .55, .8); if (len(r) > 4) put('td_shrub_round', r, r.b - .7, .5, .4); });
+  } else if (garden === 'cottage') {   // flowers all along the walls, a round bed and a bench
+    runs.forEach((r, i) => along(r, 1.25, (t, k) => box(r, t, ['red', 'gold', 'blue'][(k + i + h0) % 3])));
+    runs.forEach((r, i) => along(r, 1.5, (t, k) => put(['td_shrub_flowering', 'wd_yellow_1', 'wd_white_2', 'td_shrub_round', 'wd_yellow_3'][(k * 2 + i) % 5], r, t + .2, 1.15, .3)));
+    if (sides[0]) { put('td_flowerbed', sides[0], sides[0].b - 1, 1.15, .8); }
+  } else if (garden === 'kitchen') {   // beds, hives and a coop
+    const kit = ['sk_garden', 'td_veg_plot', 'td_beehives', 'sk_garden', 'td_chicken_coop', 'td_veg_plot'];
+    let n = 0; for (const r of [...sides, ...front]) if (len(r) >= 1.7) along(r, 1.95, t => put(kit[n++ % kit.length], r, t, 1.05, .85));
+    front.forEach(r => put('td_flowerpots', r, byDoor(r), .42, .3));
+  } else if (garden === 'orchard') {   // blossom trees at the corners, petals and a bench under them
+    for (const r of sides) { put('td_tree_blossom', r, r.a + .4, 1.35, .3); if (len(r) > 5) put('td_tree_blossom', r, r.b - .5, 1.5, .3); along(r, .9, (t, k) => put('wd_white_' + (1 + (k + h0) % 5), r, t, .7 + (k % 3) * .4, .2)); if (len(r) > 3) put('td_bench_wood', r, r.a + len(r) * .5, .75, .7); }
+    front.forEach((r, i) => { put('wd_white_' + (1 + i), r, r.a + .6, .9, .2); put('td_shrub_flowering', r, byDoor(r), .45, .3); });
+  } else if (garden === 'hedge') {   // clipped balls in a row, a tree in a tub either side of the door
+    front.forEach(r => put('td_tree_planter', r, byDoor(r) + (byDoor(r) > r.b - .5 ? -.05 : .05), .5, .3));
+    front.forEach(r => along(r, .72, t => put('td_shrub_round', r, t, 1.3, .3)));
+    for (const r of sides) along(r, .72, t => put('td_shrub_round', r, t, .75, .3));
+  }
+  /* the fireplace: against the back wall (north, or west in a turned house), only when chosen: an owner's own things may stand there */
+  if (L('hearth') === 'yes' && ENV_SPR.td_inn_fireplace) { const f = main, x = f[0] + (f[2] - f[0] > 5 ? 2 : 1.6), y = f[1] + .62; const q = place('td_inn_fireplace', x, y, { d: x + y + .1 }); q.look = 1; LIGHTS.push({ x: x - .5, y: y + .2, r: 4, kind: 'fire' }); }
+}
+/* the windows' hours (src/daylight.js windowLit reads p._dlW when it is already set) */
+function hlWindows(pieces, look) {
+  const w = SF_HOUSING.lookOf(look, 'windows'); if (w === 'own') return;
+  for (const [, l] of pieces) for (const p of l) if (/^wall_.*_window_[xz]/.test(p.id)) p._dlW = w === 'dark' ? 0 : { on: 17.3 + (hash(Math.floor(p.x), Math.floor(p.y)) % 40) / 100, off: 31, up: 4.5 };
+}
+/* ---- chimney smoke: one soft puff, drawn small once; it leans with the wind (src/weather.js). A fire is lit in the morning and from
+   late afternoon to bedtime, all day where the owner chose a fireplace, and in no house whose windows are always dark ---- */
+let HL_PUFF = null;
+function hlPuff() { if (HL_PUFF) return HL_PUFF; const c = HL_PUFF = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), gr = g.createRadialGradient(16, 16, 1, 16, 16, 16); gr.addColorStop(0, 'rgba(214,212,208,.85)'); gr.addColorStop(.55, 'rgba(200,198,196,.42)'); gr.addColorStop(1, 'rgba(196,194,192,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); return c; }
+function hlSmokes(look, h) { const S = SF_HOUSING; if (S.lookOf(look, 'hearth') === 'yes') return true; if (S.lookOf(look, 'windows') === 'dark') return false; return (h > 5.5 && h < 9) || h > 16.5 || h < .5; }
+function hlSmoke(v, ch, B) {
+  const s = ENV_SPR[ch[2]]; if (!s) return; const p = place('__fx', ch[0], ch[1], { d: B.x + B.w + B.y + B.h - .35 }), ph = hash(v.x, v.y) % 97; p.look = 1; p.smoke = 1;
+  p.draw = g => {
+    if (!hlSmokes(v.look, WS ? WS.clock.hourAt(GT) : 12) || (P && !VIEW && insideBuild(P.x, P.y) === B)) return;
+    const X = SX(ch[0], ch[1]) - s[5] + s[3] / 2, Y = SY(ch[0], ch[1]) - s[6] + 7, wind = typeof WX !== 'undefined' && WX.wind || .3, im = hlPuff(), a = g.globalAlpha;
+    for (let i = 0; i < 9; i++) { const t = ((GT + ph) * .11 + i / 9) % 1, r = 6 + t * 15; g.globalAlpha = a * .85 * Math.min(1, t * 8) * Math.pow(1 - t, 1.2); g.drawImage(im, X - r + Math.sin(GT * .5 + i * 2.1 + ph) * 3 * t + t * t * 34 * wind, Y - r - t * 70, r * 2, r * 2); }
+    g.globalAlpha = a; };
+}
+/* what one house adds on top of the kit; called by hsBuild while it is still counting what the house places */
+function hlFinish(v, p, rs, ch) { hlDress(v, p, rs, rs[0]); const B = KBUILD.find(b => b.x === rs[0][0] && b.y === rs[0][1] && b.kit && !b.main); if (B) hlSmoke(v, ch, B); }
+
+/* ---- the chooser: the owner's page behind the house sign, online and offline. Offline a tap changes the
+   house where it stands; online it asks the server, whose news to everyone changes it ---- */
+const HLU = { on: null, want: null };   // on: the house whose looks page is open; want: the look asked for and not answered yet (two quick taps add up)
+function hlPanel(planId, look, back) {
+  const S = SF_HOUSING; let h = '<p class="note">How the house looks to everyone. Nothing else changes: not its size, its rooms, its upkeep or what it holds. Every look is free, and you may change it as often as you like.</p>';
+  for (const k of S.lookKeys(planId)) { const o = S.LOOK[k], cur = S.lookOf(look, k);
+    h += `<div class="sec">${esc(o.n)}</div><div class="acts" role="group" aria-label="${esc(o.n)}">`;
+    for (const c of Object.keys(o.opts)) h += btn('hllook', o.opts[c], { k, c }, c === cur ? 'ac' : '');
+    h += '</div>'; if (k === 'hearth') h += '<p class="note">For the look only: to cook at home, set down a stone hearth of your own.</p>'; }
+  return h + `<div class="acts">${btn('hllook', 'All as built', { k: 'all', c: '' })}${btn(back, 'Back to the sign')}</div>`;
+}
+/* the look with one choice changed (k 'all': none left) */
+function hlWith(planId, look, k, c) { return k === 'all' ? null : SF_HOUSING.cleanLook(planId, Object.assign({}, look, { [k]: c })); }
+const hlAt = () => typeof ONW !== 'undefined' && ONW ? HSU.houses.get(HSU.signFor) && HSU.houses.get(HSU.signFor).v : hoCur();
+let hlT = 0;
+function hlAsk(id, look) {   // one house command per pace on the server: a tap too soon goes out a moment later, with whatever was tapped since
+  clearTimeout(hlT); HLU.want = { id, look, t: performance.now() }; HSU.signErr = '';
+  const go = () => { const w = HLU.want; if (w && w.id === id && !hsSend('house', { op: 'look', id, look: w.look || {} })) hlT = setTimeout(go, SF_HOUSING.OP_PACE_MS / 2); }; go();
+}
+ACT.hllookopen = () => { const h = hlAt(); if (!h) return; HLU.on = h.id; HLU.want = null; renderPanel(); };
+ACT.hllookback = () => { HLU.on = null; renderPanel(); };
+ACT.hllook = d => {
+  const h = hlAt(); if (!h || HLU.on !== h.id) return; const on = ONW, w = on && HLU.want && HLU.want.id === h.id && performance.now() - HLU.want.t < 3000 ? HLU.want : null;
+  const look = hlWith(h.plan, w ? w.look : h.look, String(d.k), String(d.c));
+  if (on) { if (SF_HOUSING.lookKey(look) !== SF_HOUSING.lookKey(w ? w.look : h.look)) hlAsk(h.id, look); return; }
+  hoLook(h, look); renderPanel(true);
+};
+if (window.__SF) Object.assign(window.__SF, { HLK, HLU, hlArt: k => !!ENVI[k], hlSmokes, hlPanel, hlWith });   // tests/housing-smoke/looks.py
 /* ---------- MP-08h-02: player houses on the client (docs/design/HOUSING.md sections 4.2 and 10, docs/server/HOUSING.md) ----------
    Online (the offline game's houses are src/housing-offline.js, on this file's building, ghost and bar). The server's houses (welcome / resync `houses`, then combat { k: 'house', op: 'add' | 'remove' }) are built with the
    town kit the towns use (game.js kitBuilding / kitBuildingZ / kitBuildingL), so a house looks like the buildings of Mynoc; every
@@ -43770,18 +43966,22 @@ function hsBuild(v, keep) {   // keep (MP-08h-08, offline): the kit door stays o
   const pc0 = new Map(keys.map(k => [k, (PIECES.get(k) || []).length])), ec0 = new Map(keys.map(k => [k, (ECOL.get(k) || []).length]));
   const tiles = []; for (const r of rs) for (let y = r[1]; y < r[3]; y++) for (let x = r[0]; x < r[2]; x++) tiles.push([x, y, map[y * W + x]]);
   const d0 = DOORS.length, l0 = LIGHTS.length, k0 = KBUILD.length, b0 = BUILD.length;
-  const f = p.foot[v.side], m = f[0];
+  const f = p.foot[v.side], m = f[0], turned = v.side === 'E' || v.side === 'W', ch = hlChimney(p, m, v.x + m[0], v.y + m[1], turned);   // the look: src/houselooks.js
   try {
+    const kmat = hlKit(v.plan, v.look);
     if (p.l && f[1]) {
-      const wg = f[1], turned = v.side === 'E' || v.side === 'W';
-      kitBuildingL(v.x + m[0], v.y + m[1], m[2], m[3], v.side, p.mat, 'house', { wing: { at: turned ? (wg[1] === m[1] ? 'N' : 'S') : (wg[0] === m[0] ? 'W' : 'E'), w: wg[2], d: wg[3] } });
-    } else kitBuilding(v.x + m[0], v.y + m[1], m[2], m[3], v.side, p.mat, 'house');
+      const wg = f[1];
+      kitBuildingL(v.x + m[0], v.y + m[1], m[2], m[3], v.side, p.mat, 'house', { wing: { at: turned ? (wg[1] === m[1] ? 'N' : 'S') : (wg[0] === m[0] ? 'W' : 'E'), w: wg[2], d: wg[3] }, kmat, chimney: ch });
+    } else kitBuilding(v.x + m[0], v.y + m[1], m[2], m[3], v.side, p.mat, 'house', { kmat, chimney: ch });
+    hlFinish(v, p, rs, ch);
   } catch (e) { console.error(e); }
   const rec = { v, rs, tiles, pieces: [], ecol: [], lights: LIGHTS.slice(l0), kb: KBUILD.slice(k0), bd: BUILD.slice(b0), door: null };
   for (const k of keys) { const a = PIECES.get(k), n = pc0.get(k); if (a && a.length > n) rec.pieces.push([k, a.slice(n)]); const c = ECOL.get(k), e = ec0.get(k); if (c && c.length > e) rec.ecol.push([k, c.slice(e)]); }
   for (const d of keep ? DOORS.slice(d0) : DOORS.splice(d0)) { if (!rec.door) rec.door = d; if (keep) continue; for (const [k, a] of DOORK) { const i = a.indexOf(d); if (i >= 0) { a.splice(i, 1); if (!a.length) DOORK.delete(k); } } }
+  hlWindows(rec.pieces, v.look);
   if (!keep) hsDoorShow(rec);
   for (const o of rec.kb) o.house = v.id;
+  for (const l of LIGHTS) if (l.x > b[0] - 12 && l.x < b[2] + 12 && l.y > b[1] - 12 && l.y < b[3] + 12) l._dlK = -1;   // which house a lamp hangs in is looked up again (src/daylight.js): a new look builds the house anew
   try { NAV.epoch++; } catch (e) { }
   return rec;
 }
@@ -43802,7 +44002,7 @@ function hsRecollide() {
 function hsDoorShow(rec) { const d = rec && rec.door; if (!d || !d.leaf) return; const open = !!rec.v.door; if (d.open !== open && typeof DOORS_SHUT === 'number') DOORS_SHUT += open ? -1 : 1; d.open = open; d.leaf.id = open ? d.openId : 'door_closed_' + (d.axis || 'x'); try { NAV.epoch++; } catch (e) { } }
 function hsAdd(v, quiet) {
   if (!v || typeof v.id !== 'string') return; const old = HSU.houses.get(v.id);
-  if (old) { if (old.v.plan === v.plan && old.v.x === v.x && old.v.y === v.y && old.v.side === v.side) { const dc = !old.v.door !== !v.door; old.v = v; if (dc) { hsDoorShow(old); if (!quiet) hsRecollide(); } return; } hsUnbuild(old); HSU.houses.delete(v.id); }
+  if (old) { if (old.v.plan === v.plan && old.v.x === v.x && old.v.y === v.y && old.v.side === v.side && SF_HOUSING.lookKey(old.v.look) === SF_HOUSING.lookKey(v.look)) { const dc = !old.v.door !== !v.door; old.v = v; if (dc) { hsDoorShow(old); if (!quiet) hsRecollide(); } return; } hsUnbuild(old); HSU.houses.delete(v.id); }
   const rec = hsBuild(v); if (rec) HSU.houses.set(v.id, rec);
   if (!quiet) hsRecollide();
 }
@@ -43914,7 +44114,7 @@ function hsStandingNew(id) {
 }
 /* combat { k: 'house' } from the server */
 function hsNews(p) {
-  if (p.op === 'add') { const had = p.h && HSU.houses.get(p.h.id); if (had && had.v.owner !== p.h.owner) hsStandingNew(p.h.id); const fresh = p.h && !HSU.houses.has(p.h.id); hsAdd(p.h); if (fresh && HSU.houses.has(p.h.id)) WFX.built(SF_HOUSING.rects(p.h.plan, p.h.x, p.h.y, p.h.side)); const th = p.h && HSU.things.get(p.h.id); if (th && th.some(t => t && t.d === SF_HOUSING.LIBRARY.TOME)) hsLibAsk(p.h.id); return; }   // SBX-2: made public or private: who may use its library changed
+  if (p.op === 'add') { if (p.h && HLU.want && HLU.want.id === p.h.id && SF_HOUSING.lookKey(p.h.look) === SF_HOUSING.lookKey(HLU.want.look)) HLU.want = null; const had = p.h && HSU.houses.get(p.h.id); if (had && had.v.owner !== p.h.owner) hsStandingNew(p.h.id); const fresh = p.h && !HSU.houses.has(p.h.id); hsAdd(p.h); if (fresh && HSU.houses.has(p.h.id)) WFX.built(SF_HOUSING.rects(p.h.plan, p.h.x, p.h.y, p.h.side)); const th = p.h && HSU.things.get(p.h.id); if (th && th.some(t => t && t.d === SF_HOUSING.LIBRARY.TOME)) hsLibAsk(p.h.id); return; }   // SBX-2: made public or private: who may use its library changed
   if (p.op === 'remove') { hsRemove(p.id); HSU.things.delete(p.id); if (typeof fnClear === 'function') fnClear('on:' + p.id); if (HSU.offer && HSU.offer.id === p.id) hsOfferHide(); if (HSU.signFor === p.id && typeof PANEL !== 'undefined' && PANEL === 'hsign') closePanel(); return; }
   if (p.op === 'survey') { HSU.ans = { key: hsKey(p.plan, p.x, p.y, p.side), ok: !!p.ok, msg: String(p.msg || ''), tiles: hsTiles(p.tiles) }; hsBarRender(); return; }
   if (p.op === 'blocked') { HSU.placing = false; if (HSU.on) HSU.ans = { key: HSU.key, ok: false, msg: String(p.msg || ''), tiles: hsTiles(p.tiles) }; log(p.msg || 'The house cannot stand there.', '#ffb070'); hsBarRender(); return; }
@@ -43967,7 +44167,7 @@ function hsFrame() {
   if (el.hidden) el.hidden = false;
 }
 function hsOpenSign(id) {
-  if (!ONW) return; HSU.signFor = id; HSU.signErr = ''; HSU.rekeyArm = false; HSU.demolishArm = false; HSU.giveArm = null; if (!HSU.sign || HSU.sign.id !== id) HSU.sign = null;
+  if (!ONW) return; HLU.on = null; HSU.signFor = id; HSU.signErr = ''; HSU.rekeyArm = false; HSU.demolishArm = false; HSU.giveArm = null; if (!HSU.sign || HSU.sign.id !== id) HSU.sign = null;
   if (!hsSend('house', { op: 'sign', id })) setTimeout(() => hsSend('house', { op: 'sign', id }), SF_HOUSING.OP_PACE_MS + 60);
   uiOpen('hsign');
 }
@@ -43976,6 +44176,7 @@ function hsSignPanel() {
   if (!ONW) return null; const s = HSU.sign && HSU.sign.id === HSU.signFor ? HSU.sign : null;
   if (!s) return ['House sign', '<p class="note">Reading the sign…</p>'];
   const near = [...ONW.remotes.values()].filter(e => e.kind === 'remote' && Number.isInteger(e.nid) && !e.ghost).sort((a, b) => dist(a, P) - dist(b, P)).filter(e => dist(e, P) < 24).slice(0, 10);
+  const at = HSU.houses.get(s.id); if (HLU.on === s.id && s.role === 'owner' && at) return ['House looks', (HSU.signErr ? `<p class="note" style="color:#ffb070" role="alert">${esc(HSU.signErr)}</p>` : '') + hlPanel(at.v.plan, at.v.look, 'hllookback')];
   return ['House sign', hsSignHtml(s, near)];
 }
 /* the sign window's body (s: the server's sign view; near: the people in view, nearest first) */
@@ -43989,6 +44190,7 @@ function hsSignHtml(s, near) {
     h += '<div class="sec">House</div>';
     h += `<div class="row"><input id="hsname" maxlength="${SF_HOUSING.NAME_MAX}" value="${esc(s.name)}" aria-label="House name" style="flex:1;min-width:0;background:#140d08;border:1px solid #6f5631;color:#efe2c4;border-radius:5px;font:inherit;padding:5px">${btn('hsname', 'Rename')}</div>`;
     h += `<div class="acts">${btn('hsdoors', s.doors === 'open' ? 'Make it private' : 'Open it to the public', { o: s.doors === 'open' ? '0' : '1' })}${btn('hsrekey', HSU.rekeyArm ? 'Pay ' + s.fee + ' gold: change the locks' : 'Change the locks…', {}, HSU.rekeyArm ? 'ac' : '')}</div>`;
+    h += `<div class="acts">${btn('hllookopen', 'House looks…')}</div>`;   /* roof, garden, windows …: src/houselooks.js */
     h += `<p class="note">A public house lets anyone in (never the banned), and the nearest town's crier calls it. A rune tome you lock down becomes a rune library: whoever may come in can travel from it and spend its charges.</p>`;   /* SBX-2 */
     h += `<p class="note">Changing the locks makes every old key useless (${s.fee} gold, backpack then bank) and gives you two new keys.</p>`;
     /* MP-08h-06: fold the house back into its deed (a second tap confirms) */
@@ -44139,7 +44341,7 @@ function hsOfferShow(p) {
 }
 function hsOfferHide() { HSU.offer = null; clearTimeout(HSU.offerT); const el = $('#hsoffer'); if (el) el.hidden = true; }
 /* a refusal from the server (combat { k: 'refused', what: 'house' }): placing may be tried again; the sign shows why */
-function hsRefused(reason) { HSU.placing = false; hsBarRender(); if (typeof PANEL !== 'undefined' && PANEL === 'hsign') { HSU.signErr = String(reason || ''); HSU.rekeyArm = false; HSU.demolishArm = false; HSU.giveArm = null; renderPanel(true); }
+function hsRefused(reason) { HSU.placing = false; HLU.want = null; hsBarRender(); if (typeof PANEL !== 'undefined' && PANEL === 'hsign') { HSU.signErr = String(reason || ''); HSU.rekeyArm = false; HSU.demolishArm = false; HSU.giveArm = null; renderPanel(true); }
   if (typeof PANEL !== 'undefined' && PANEL === 'hstore') { HSU.storeErr = String(reason || ''); renderPanel(true); } }   // MP-08h-04
 
 /* ---- the carved-wood bar under the ghost ---- */
@@ -44233,7 +44435,7 @@ function hoSurvey(s) {
 const hoById = id => HO.list.find(h => h.id === id) || null;
 const hoOf = d => d && d.house ? hoById(d.house) : null;
 function hoRaise(h) {
-  const rec = hsBuild({ id: h.id, plan: h.plan, x: h.x, y: h.y, side: h.side, name: h.name, owner: P.name }, true); if (!rec) return false;
+  const rec = hsBuild({ id: h.id, plan: h.plan, x: h.x, y: h.y, side: h.side, name: h.name, owner: P.name, look: h.look || undefined }, true); if (!rec) return false;
   h.rec = rec; const d = rec.door; if (d) { d.house = h.id; setDoor(d, !!h.door); }
   hoFurn(h);   // SBX-1a: its furniture stands where it was set
   return true;
@@ -44307,7 +44509,7 @@ function hoFrame(g, S) {
   let el = $('#hosign'); const h = P && !P.ghost && !HSU.on && PANEL !== 'hosign' && PANEL !== 'hostore' ? hoSignNear() : null;
   if (!h) { if (el && !el.hidden) el.hidden = true; }
   else {
-    if (!el) { el = document.createElement('button'); el.id = 'hosign'; el.type = 'button'; el.className = 'ccb sm'; document.body.appendChild(el); el.addEventListener('click', e => { e.preventDefault(); if (el.dataset.id) { HO.signFor = el.dataset.id; HO.arm = ''; uiOpen('hosign'); } }); }
+    if (!el) { el = document.createElement('button'); el.id = 'hosign'; el.type = 'button'; el.className = 'ccb sm'; document.body.appendChild(el); el.addEventListener('click', e => { e.preventDefault(); if (el.dataset.id) { HO.signFor = el.dataset.id; HO.arm = ''; HLU.on = null; uiOpen('hosign'); } }); }
     if (el.dataset.id !== h.id || el.dataset.n !== h.name) { el.dataset.id = h.id; el.dataset.n = h.name; el.textContent = 'House sign: ' + h.name; el.setAttribute('aria-label', 'Read the sign of ' + h.name); }
     if (el.hidden) el.hidden = false;
   }
@@ -44316,11 +44518,12 @@ function hoFrame(g, S) {
 const hoCur = () => { const h = hoById(HO.signFor); return h && (hoInside(h, P.x, P.y) || hoSignNear() === h) ? h : null; };
 const gb = n => Math.floor(n || 0).toLocaleString('en-GB');
 function hoSignPanel() {
-  const h = hoCur(); if (!h) return null; const p = HOX.plan(h.plan), c = HOX.condition(h.up, GT), u = h.up, wk = p.upkeep;
+  const h = hoCur(); if (!h) return null; if (HLU.on === h.id) return ['House looks', hlPanel(h.plan, h.look, 'hllookback')];
+  const p = HOX.plan(h.plan), c = HOX.condition(h.up, GT), u = h.up, wk = p.upkeep;
   const due = Math.max(0, Math.ceil((u.due - GT) / 3600)), cover = Math.floor((u.purse || 0) / wk), pack = SF.count(P.pack, 'gold'), room = HOX.prepayRoom(u);
   let s = `<div class="row"><span class="nm"><b>${esc(h.name)}</b><br><span class="note">${esc(p.n)} of ${esc(P.name)} · ${esc(c.n)}</span></span></div>`;
   s += `<div class="row"><input id="honame" maxlength="${HOX.NAME_MAX}" value="${esc(h.name)}" aria-label="House name" style="flex:1;min-width:0;background:#140d08;border:1px solid #6f5631;color:#efe2c4;border-radius:5px;font:inherit;padding:5px">${btn('honame', 'Rename')}</div>`;
-  s += `<div class="acts">${btn('hostore', 'Storage (' + h.things.length + '/' + p.lockdowns + ')')}</div>`;
+  s += `<div class="acts">${btn('hostore', 'Storage (' + h.things.length + '/' + p.lockdowns + ')')}${btn('hllookopen', 'House looks…')}</div>`;
   s += '<div class="sec">Upkeep</div>';
   s += `<div class="row"><span class="nm">Weekly fee</span><span class="v">${gb(wk)} gold</span></div>`;
   s += `<div class="row"><span class="nm">Upkeep purse</span><span class="v">${gb(u.purse)} gold (${cover} week${cover === 1 ? '' : 's'})</span></div>`;
@@ -44332,6 +44535,13 @@ function hoSignPanel() {
   s += `<div class="acts">${btn('hodemolish', HO.arm === 'down' ? 'Yes: take the house down' : 'Take the house down…', {}, HO.arm === 'down' ? 'ac' : '')}</div>`;
   s += '<p class="note">You get the deed back, with the purse and everything locked down (what does not fit in your pack is left at the door).</p>';
   return ['House sign', s];
+}
+/* a new look: the house is raised again where it stands, its door as it was and what it holds untouched (src/houselooks.js) */
+function hoLook(h, look) {
+  if (HOX.lookKey(look) === HOX.lookKey(h.look)) return; const was = h.look;
+  h.door = h.rec && h.rec.door && h.rec.door.open ? 1 : 0; hoRaze(h); if (look) h.look = look; else delete h.look;
+  if (!hoRaise(h)) { if (was) h.look = was; else delete h.look; hoRaise(h); }
+  save();
 }
 /* what may go into a house: the realm's rule (goods only, tradeable, empty), and not something you wear */
 function hoStoreRefusal(it) {
@@ -44429,7 +44639,7 @@ function hoSell(u) {
 }
 
 /* ---- the save (format 11: `houses`) ---- */
-function hoSave() { return HO.list.map(h => ({ id: h.id, plan: h.plan, x: h.x, y: h.y, side: h.side, name: h.name, door: h.rec && h.rec.door && h.rec.door.open ? 1 : 0, up: Object.assign({}, h.up), things: h.things.map(t => ({ x: t.x, y: t.y, it: t.it })) })); }
+function hoSave() { return HO.list.map(h => ({ id: h.id, plan: h.plan, x: h.x, y: h.y, side: h.side, name: h.name, door: h.rec && h.rec.door && h.rec.door.open ? 1 : 0, up: Object.assign({}, h.up), things: h.things.map(t => ({ x: t.x, y: t.y, it: t.it })), ...(h.look ? { look: h.look } : {}) })); }
 function hoScan(scan) { for (const h of HO.list) for (const t of h.things) scan(t.it); }
 function hoLoad(rows) {
   for (const h of HO.list.slice()) hoRaze(h); HO.list = []; HO.tickAt = 0;
@@ -44437,7 +44647,7 @@ function hoLoad(rows) {
     if (!v || typeof v.id !== 'string' || !HOX.plan(v.plan) || HOX.plan(v.plan).later || !HOX.SIDES.includes(v.side) || !Number.isInteger(v.x) || !Number.isInteger(v.y) || HO.list.length >= HOX.MAX_PER_ACCOUNT) continue;
     const up = Object.assign(HOX.fresh(v.plan, GT), v.up && typeof v.up === 'object' ? v.up : {}); for (const k of ['placed', 'at', 'due', 'unpaid', 'purse', 'visited']) if (!Number.isFinite(up[k])) up[k] = HOX.fresh(v.plan, GT)[k]; if (up.retry !== null && !Number.isFinite(up.retry)) up.retry = null;
     const things = (Array.isArray(v.things) ? v.things : []).filter(t => t && t.it && SF.ITEMS[t.it.id] && Number.isFinite(t.x) && Number.isFinite(t.y));
-    const h = { id: v.id, plan: v.plan, x: v.x, y: v.y, side: v.side, name: HOX.cleanName(v.name, 'A house'), door: v.door ? 1 : 0, up, things };
+    const h = { id: v.id, plan: v.plan, x: v.x, y: v.y, side: v.side, name: HOX.cleanName(v.name, 'A house'), door: v.door ? 1 : 0, up, things }, look = HOX.cleanLook(v.plan, v.look); if (look) h.look = look;   // look: additive (src/houselooks.js); a save from before looks has none
     if (hoRaise(h)) HO.list.push(h);
     else if (things.length) { const q = HOX.outside(HOX.doorOf(h.plan, h.x, h.y, h.side)), cont = SF.newContainer('pile'); cont.items = things.map(t => t.it); addEnt({ kind: 'corpse', pile: true, name: 'dropped items', x: q.x, y: q.y, cont, expires: GT + HO_RUIN_S }); }   // never lose what it held
   }
@@ -44446,7 +44656,7 @@ function hoLoad(rows) {
 Object.assign(PANELS, { hoarch: hoArchPanel, hosign: hoSignPanel, hostore: hoStorePanel });
 Object.assign(ACT, { hobuy: d => hoBuy(d.k), hosell: d => hoSell(d.u), honame: hoRename, hopay: hoPay, hoprepay: hoPrepay, hodemolish: hoDemolish,
   hostore: () => { HO.arm = ''; uiOpen('hostore'); }, hosignback: () => uiOpen('hosign'), hodown: d => hoDown(d.u), horelease: d => hoRelease(d.i), hoarrange: d => hoArrange(d.i, d.k) });
-if (window.__SF) Object.assign(window.__SF, { HO, hoMask, hoCheck, hoPlace, hoRaise, hoRaze, hoTick, hoFall, hoSave, hoLoad, hoSignNear, hoSignPanel, hoStorePanel, hoArchPanel, hoBuy, hoSell, hoDown, hoRelease, hoArrange, hoFurn, hoDemolish, hoPay, hoPrepay, LIB, libTomes, tomeOf, isLib, PANELS });   // SBX-2: the rune libraries (src/magic.js)
+if (window.__SF) Object.assign(window.__SF, { HO, hoMask, hoCheck, hoPlace, hoRaise, hoRaze, hoTick, hoFall, hoSave, hoLoad, hoSignNear, hoSignPanel, hoStorePanel, hoArchPanel, hoLook, hoBuy, hoSell, hoDown, hoRelease, hoArrange, hoFurn, hoDemolish, hoPay, hoPrepay, LIB, libTomes, tomeOf, isLib, PANELS });   // SBX-2: the rune libraries (src/magic.js)
 /* ---------------- Furniture in houses (SBX-1a; rules in src/furniture.js SF.FURN, design docs/design/FURNITURE.md) ----------------
    A locked-down piece of furniture is drawn as the piece itself, standing in the world among everything else (a placed piece in
    PIECES, sorted by depth like the town's own props), not as a floating icon. fnShow(key, list) replaces what one house shows:
