@@ -68,6 +68,7 @@ import { FIX, FX_EMPTY, fixtureRefusal, fixtureReward, fixtureWakes, fixtureOmen
 import { CHEST, chestKey, trapRoll, chestLoot, springTrap, chestRefusal, trapPower, type ChestState } from './chests';
 import { DIG, TRAP as TMAP_TRAP, tmapSpawner, mapSpot, nearestSpot, spotFault, chestFault, newMap, creatureMap, decodeRefusal, digMap, digStill, levelOf, chestTier, treasureLoot, validSpot, type MapMaker, type TreasureRow } from './treasure';
 import { PET, BITE, tameMin, tameRefusal, beastBlow, cleanRows, cleanStabled, type StabledRow, isPackBeast, packCap, petSpot, petLimit, type PetRow, type PetOrder, type PetState, CARE, loyaltyAt, petFood, HUNGRY_FOR, loreReport, herdDiff, hasCrook, followerSlots, type Grow } from './pets';
+const BOLD = { near: 6.5, wait: 10, floor: 12 };   // game.js TUT_BOLD: the first errand's rats come at their character
 const PETS_ALONG = 6;   // QA-028: metres; the followers beside a traveller who come along (as a ship's boarding, shipBoard)
 import { CONJURE, CONJURE_EFFECTS, typeOf as conjType, speciesOf as conjSpecies, stateOf as conjState, slotsUsed, summonRefusal, pickVictim, boltOf, banishChance, type Victim } from './conjure';   // MP-05-06b, the summons
 import { CONTAINERS, CONTAINER_EFFECTS, chestAt, chestSpell, unsealed, runeBurst } from './containers';   // MP-05-06b, the containers group
@@ -1664,6 +1665,7 @@ export class World {
     const soft = !dmg && c.practice ? c.practice.soft : null;   // MP-05-10: a practice creature hits for less (game.js monStrike m.soft)
     const r = creatureBlow(SF, dmg || soft ? Object.assign({}, this.dv(c), { dmg: dmg || soft }) : this.dv(c), a.ch, this.crng, this.now, 'c' + c.nid, cw, { cd: c.pcd || (c.pcd = SF.PROC.newCd()), fx: a, mana: a.mana }, mx);   // a boss's bolt: its own damage range (MP-05-09)
     a.lastCombat = this.now;
+    if (c.practice?.bold) r.dmg = Math.max(0, Math.min(r.dmg, Math.floor(a.hp) - BOLD.floor));   // the first errand cannot kill
     const rb = r.rebound;
     if (share < 1) { const x = r.dmg * share; r.dmg = Math.floor(x) + (this.crng() < x % 1 ? 1 : 0); if (rb) rb.recoil = Math.round(rb.recoil * share); }
     const hpAfter = Math.max(0, Math.ceil(a.hp - r.dmg));
@@ -8670,7 +8672,7 @@ export class World {
       /* MP-04-02b (game.js lifeDanger): the nearest live creature, not a pet, that would fight a citizen, within r and in sight */
       danger: (r, x, y, rad) => {
         const pop = this.populations.get(r); if (!pop) return null; let best: Creature | null = null, bd = rad;
-        this.near(r, x, y, rad, b => { if (b.kind !== 'creature') return; const c = b as Creature; if (c.dead || c.pet || !pop.enemyOf(c.d, 'citizens')) return; const d = Math.hypot(c.s.x - x, c.s.y - y); if (d < bd && pop.los(x, y, c.s.x, c.s.y)) { bd = d; best = c; } });
+        this.near(r, x, y, rad, b => { if (b.kind !== 'creature') return; const c = b as Creature; if (c.dead || c.pet || c.practice?.bold || !pop.enemyOf(c.d, 'citizens')) return;   /* a newcomer's first rats empty no market */ const d = Math.hypot(c.s.x - x, c.s.y - y); if (d < bd && pop.los(x, y, c.s.x, c.s.y)) { bd = d; best = c; } });
         const c = best as Creature | null; return c ? { nid: c.nid, x: c.s.x, y: c.s.y } : null;
       },
       hears: (r, x, y, rad, seen) => { let n = false; this.near(r, x, y, rad, b => { if (b.kind === 'player' && !(b as Actor).ghost && !(seen && (b as Actor).hidden)) n = true; }); return n; },
@@ -8855,6 +8857,7 @@ export class World {
   private counterOp(characterId: string, cmd: CounterCmd): string | null {
     const a = this.actors.get(characterId); if (!a || !a.ch || !this.eco) return 'Counters are not available.';
     if (a.ghost) return 'The keeper cannot see you.';
+    if (cmd.op === 'quest' && this.quests?.byId.get(cmd.quest!)?.auto) return this.questCounter(a, null, cmd);   // the first errand has no giver
     const k = this.keeperAt(a.realmId, cmd.at); if (!k) return 'There is no one at that counter.';
     const shut = k.post.role === 'trader' && !this.keepers.has(k.nid) ? this.folk.get(a.realmId)?.merchant?.stallShut() : null; if (shut) return shut;   // MP-04-01d: the merchant trades only at a market, alive
     if (Math.hypot(k.s.x - a.s.x, k.s.y - a.s.y) > this.eco.reach + .5) return 'You are no longer at the counter.';
@@ -9027,18 +9030,19 @@ export class World {
      confirmed after commit like a purchase, journaled (a claim's purse is a 'quest' source), and the quest state goes into the
      same write as the items, so a reward is paid once. */
   private questMoves: ItemMove[] = [];
-  private questCounter(a: Actor, k: Keeper, cmd: CounterCmd): string | null {
+  private questCounter(a: Actor, k: Keeper | null, cmd: CounterCmd): string | null {
     const B = this.quests, d = B && cmd.quest ? B.byId.get(cmd.quest) : undefined;
     this.questMoves = [];
-    if (!B || !d || !givesAt(d, k.post)) return 'There is no such work here.';
+    if (!B || !d || !(k ? givesAt(d, k.post) : d.auto)) return 'There is no such work here.';
     const SF = this.SF, ch = a.ch;
+    if (!k && cmd.act === 'accept' && (!GH.active(a.gh) || Object.keys(questsOf(ch)).length)) return 'That work is for newcomers.';
     const r: QResult = cmd.act === 'accept' ? questAccept(SF, B, ch, d.id, Date.now() / 1000, season => season === HEARTHWAKE.ID && this.hearthwakeOn()) : cmd.act === 'claim' ? questClaim(SF, B, ch, d.id) : cmd.act === 'more' ? questMore(SF, B, ch, d.id) : { ok: false, reason: 'Unknown quest command.' };
     if (!r.ok) return r.reason;
     this.questMoves = r.given.filter(g => g.id !== 'gold').map(g => ({ def: g.id, qty: g.qty, to: a.characterId } as ItemMove)).concat(r.taken.map(t => ({ def: t.def, qty: t.qty, sid: t.sid, from: a.characterId })));
     this.inventoryChanged(a, true);
     this.sink(a, 'combat', { k: 'quest', ph: cmd.act === 'accept' ? 'accepted' : cmd.act === 'claim' ? 'done' : 'more', id: d.id, msg: r.msg, quests: questsOf(ch) });
-    this.sink(a, 'counter', this.counterView(a, k));
-    this.onTrade({ characterId: a.characterId, op: 'quest.' + cmd.act, keeper: k.post.key, itemDef: d.id, gold: r.gold || undefined });
+    if (k) this.sink(a, 'counter', this.counterView(a, k));
+    this.onTrade({ characterId: a.characterId, op: 'quest.' + cmd.act, keeper: k ? k.post.key : 'market', itemDef: d.id, gold: r.gold || undefined });
     if (cmd.act === 'accept') this.drills.delete(a.characterId);
     return null;
   }
@@ -9063,7 +9067,8 @@ export class World {
       const dr = c.practice!, a = this.actors.get(dr.owner), P0 = B.D.practice.find(x => x.key === dr.key);
       if (c.dead || !p.byNid.has(nid)) { this.practiceLive.delete(nid); continue; }
       const keep = !!a && !!a.ch && !!P0 && a.realmId === c.realmId && !a.ghost && drillOn(SF, B, a.ch, P0) && Math.hypot(a.s.x - P0.x, a.s.y - P0.y) <= P0.near * 2.5;
-      if (!keep && !(a && c.target === a.nid && !a.ghost && a.realmId === c.realmId)) { p.banish(c); this.practiceLive.delete(nid); this.stats.drillsGone++; }
+      if (!keep && !(a && c.target === a.nid && !a.ghost && a.realmId === c.realmId && !dr.bold)) { p.banish(c); this.practiceLive.delete(nid); this.stats.drillsGone++; continue; }
+      if (dr.bold && a && !a.ghost && !c.target && (this.now >= dr.bold || Math.hypot(a.s.x - c.s.x, a.s.y - c.s.y) < BOLD.near)) p.provoked(c, a.nid, 'a market rat');   // game.js TUT_BOLD
     }
     for (const a of this.actors.values()) {
       if (!a.ch || a.ghost || !a.ch.quests) continue;
@@ -9072,18 +9077,19 @@ export class World {
         if (!drillOn(SF, B, a.ch, P0) || Math.hypot(a.s.x - P0.x, a.s.y - P0.y) > P0.near) continue;
         let mine = 0; for (const v of this.practiceLive.values()) if (v.c.practice!.owner === a.characterId && v.c.practice!.key === P0.key) mine++;
         const key = a.characterId + '|' + P0.key;
-        if (mine >= P0.n || this.now < (this.drills.get(key) ?? -1e9)) continue;
+        const n = P0.bold ? P0.n - (questsOf(a.ch)[P0.q]?.p[P0.step] || 0) : P0.n;   // the market's rats do not come back once they are down
+        if (mine >= n || this.now < (this.drills.get(key) ?? -1e9)) continue;
         this.drills.set(key, this.now + P0.every);   // the whole drill at once; a lost one comes back after `every` seconds
         /* game.js tutSpawn's places around the spot. A busy yard (closed beta, 12-23): with six or more recruits and their drills
            standing on those fourteen places nobody else's drill ever rose. So when no clear place is left, the second pass lets
            a drill rise beside other recruits and other drills, rather than not at all; never on a keeper, a guard, a townsman
            or a wild creature */
-        for (let pass = 0, j = mine; pass < 2 && j < P0.n; pass++) for (let i = 0; i < 14 && j < P0.n; i++) {
+        for (let pass = 0, j = mine; pass < 2 && j < n; pass++) for (let i = 0; i < 14 && j < n; i++) {
           const ang = (i * 2.4) % (Math.PI * 2), r = i ? 1 + (i % 3) : 0, x = P0.x + Math.cos(ang) * r, y = P0.y + Math.sin(ang) * r;
           if (Math.hypot(a.s.x - x, a.s.y - y) < 1.2) continue;
           let crowd = false; this.near(a.realmId, x, y, .8, b => { if (pass ? b.kind === 'npc' || b.kind === 'folk' || b.kind === 'guard' || (b.kind === 'creature' && !(b as Creature).practice) : b.kind === 'creature' || b.kind === 'npc' || b.kind === 'folk' || b.kind === 'guard' || b.kind === 'player') crowd = true; }); if (crowd) continue;
           const c = p.practiceAt(P0.key, x, y, { owner: a.characterId, hp: P0.hp, soft: P0.soft, name: P0.name });
-          if (c) { this.practiceLive.set(c.nid, { c, p }); this.stats.drillsRisen++; j++; }
+          if (c) { if (P0.bold) c.practice!.bold = this.now + BOLD.wait; this.practiceLive.set(c.nid, { c, p }); this.stats.drillsRisen++; j++; }
         }
       }
     }

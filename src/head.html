@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Anniabreen Online v0.334</title>
+<title>Anniabreen Online v0.335</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -344,7 +344,7 @@ body.portrait:not(.padon):has(#abar.two) #log{bottom:calc(env(safe-area-inset-bo
 #hsbar .hsm{font-size:12px;color:#e8d8b0;text-align:center;max-width:360px}#hsbar .hsm.ok{color:#9fe08a}#hsbar .hsm.no{color:#ffb070}
 /* SBX-1c: the house decorator (src/decorate-ui.js): the Decorate button above the sign, and the carved-wood bar that replaces both while open */
 #hdopen{position:fixed;left:50%;bottom:max(140px,calc(env(safe-area-inset-bottom) + 140px));transform:translateX(-50%);z-index:40;min-height:36px}
-#hdbar{position:fixed;left:50%;bottom:max(96px,calc(env(safe-area-inset-bottom) + 96px));transform:translateX(-50%);z-index:41;display:flex;flex-direction:column;align-items:center;gap:5px;padding:7px 10px;border:1px solid var(--brass);border-radius:8px;
+#hdbar{position:fixed;left:50%;width:max-content;bottom:max(96px,calc(env(safe-area-inset-bottom) + 96px));transform:translateX(-50%);z-index:41;display:flex;flex-direction:column;align-items:center;gap:5px;padding:7px 10px;border:1px solid var(--brass);border-radius:8px;
   background:linear-gradient(rgba(58,40,24,.95),rgba(23,13,7,.95));color:#f3e6c8;font:13px var(--px);box-shadow:0 4px 14px rgba(0,0,0,.5);max-width:calc(100vw - 20px)}
 #hdbar .hdh,#hdbar .hdb,#hdbar .hdp{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center}
 #hdbar .hdw{display:flex;flex-direction:column;align-items:center;min-width:150px;max-width:240px;text-align:center;line-height:1.2}#hdbar .hdw b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
@@ -354,7 +354,7 @@ body.portrait:not(.padon):has(#abar.two) #log{bottom:calc(env(safe-area-inset-bo
 #hdbar[hidden],#hdopen[hidden]{display:none}
 body:has(#hdbar:not([hidden])) #hssign,body:has(#hdbar:not([hidden])) #hosign,body:has(#panel:not([hidden])) #hdopen,body:has(#panel:not([hidden])) #hdbar{display:none}   /* one carved bar at a time; a window wins */
 @media (pointer:coarse){#hdbar button,#hdopen{min-height:40px;min-width:40px}}
-@media (max-height:520px){#hdopen{bottom:max(56px,env(safe-area-inset-bottom))}#hdbar{bottom:max(8px,env(safe-area-inset-bottom));left:calc(env(safe-area-inset-left) + 70px);right:calc(env(safe-area-inset-right) + 214px);transform:none;flex-direction:row;flex-wrap:wrap;justify-content:center;gap:2px 6px;padding:4px 8px}#hdbar .hdw{min-width:110px}#hdbar .hdp{max-height:70px}}   /* phones held sideways: one low row, as the house plans' bar */
+@media (max-height:520px){#hdopen{bottom:max(56px,env(safe-area-inset-bottom))}#hdbar{bottom:max(8px,env(safe-area-inset-bottom));left:calc(env(safe-area-inset-left) + 70px);right:calc(env(safe-area-inset-right) + 214px);width:auto;transform:none;flex-direction:row;flex-wrap:wrap;justify-content:center;gap:2px 6px;padding:4px 8px}#hdbar .hdw{min-width:110px}#hdbar .hdp{max-height:70px}}   /* phones held sideways: one low row, as the house plans' bar */
 /* MP-08h-03: the House sign button by a house's door (carved wood, above the bottom bar, never over the HUD's middle) */
 #hssign,#hosign{position:fixed;left:50%;bottom:max(96px,calc(env(safe-area-inset-bottom) + 96px));transform:translateX(-50%);z-index:40;min-height:36px;max-width:min(320px,calc(100vw - 24px));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 body:has(#panel:not([hidden])) #hssign,body:has(#panel:not([hidden])) #hosign{display:none}   /* QA-434 W4: the House sign button sat over an open window (the vendor's Collect button) */
@@ -365,6 +365,7 @@ body.portrait #shipbar{bottom:auto;top:calc(env(safe-area-inset-top) + 212px);ma
  body:has(#tgt:not([hidden])) #shipbar{top:auto;bottom:calc(10px + env(safe-area-inset-bottom))}}
 @media (max-height:520px){body:has(#panel:not([hidden])) #shipbar{display:none!important}}   /* QA-434 W4: on a landscape phone the helm bar lay over the open hold window; it returns when the window closes. QA v0.311: !important, since the bar sets display:flex inline */
 body.portrait #hssign,body.portrait #hosign{left:64px;transform:none;bottom:calc(env(safe-area-inset-bottom) + 200px);max-width:calc(100vw - 224px)}   /* a phone held upright: between Say and the target buttons; it lay over the action bar's slots for as long as you stood by a house */
+body.portrait #hdbar{bottom:calc(env(safe-area-inset-bottom) + 58px)}   /* over the action bar, which waits while you decorate, not over the house */
 body.portrait #hdopen{left:64px;transform:none;bottom:calc(env(safe-area-inset-bottom) + 242px);max-width:calc(100vw - 224px)}
 #hsbar[hidden]{display:none}   /* the id rule's display:flex would otherwise keep the bar up after Cancel or Place */
 @media (pointer:coarse){#hsbar .hsb button,#hsbar .hsh button{min-height:40px;min-width:40px}}

@@ -246,6 +246,12 @@ function ccHomeHtml() {
     <div class="ccmodes one"><section class="ccmode" aria-labelledby="ccm-on"><h3 id="ccm-on">Play</h3><div class="ccmenu">${ccBtn('online', 'Play Online', {}, 'pri big')}</div>
     <p class="ccnote">Sign in or make an account. Your characters live on the Anniabreen Online server.</p></section></div></div>`;
   const sv0 = CC.bootErr ? null : ccSaved();
+  if (ONLINE.hosted()) return `<div class="cchome">${ccBrandHtml()}${ccRecoverHtml()}
+    <div class="ccmodes"><section class="ccmode" aria-labelledby="ccm-on"><h3 id="ccm-on">Play Online</h3><div class="ccmenu">${ccBtn('online', 'Play Online', {}, 'pri big')}</div>
+    <p class="ccnote">One shared world, free to play. Make an account with your email address and step in.</p></section>
+    <section class="ccmode" aria-labelledby="ccm-off"><h3 id="ccm-off">Play Offline</h3>
+    <div class="ccmenu">${sv0 ? ccBtn('cont', `Continue as ${esc(sv0.char.name)}${sv0.char.ghost ? ' (ghost)' : ''}`, {}, 'big') : ''}${ccBtn('new', 'New character', {}, sv0 ? 'sm' : 'big')}</div>
+    <p class="ccnote">Alone, saved in this browser. Offline characters cannot go online.</p></section></div>${typeof gmTitleHtml === 'function' ? gmTitleHtml() : ''}</div>`;   // the realm's page: online first (src/online.js onHosted)
   // two modes: Offline (the single-player game, saved in this browser, unchanged) and Online (src/online.js, alpha)
   return `<div class="cchome">${ccBrandHtml()}${ccRecoverHtml()}
     <div class="ccmodes"><section class="ccmode" aria-labelledby="ccm-off"><h3 id="ccm-off">Play Offline</h3>

@@ -37,7 +37,7 @@ test('register → verification email → confirmed and signed in; account row k
 test('an unverified address cannot sign in; wrong passwords get one generic error', async () => {
   const email = uniqueEmail('unverified'); const c = new Client(srv.base);
   assert.equal((await c.post('/api/auth/register', { email, password: PASSWORD })).status, 200);
-  const r = await c.post('/api/auth/login', { email, password: PASSWORD }); assert.equal(r.status, 403); assert.equal(r.json.error.code, 'email_not_confirmed');
+  const r = await c.post('/api/auth/login', { email, password: PASSWORD }); assert.equal(r.status, 401); assert.equal(r.json.error.code, 'invalid_credentials'); assert.match(r.json.error.message, /Open the link/);
   await waitForEmail(email);   // drain
   const { email: e2 } = await signUp(srv);
   const bad = await new Client(srv.base).post('/api/auth/login', { email: e2, password: 'wrong-password-123' });

@@ -18,7 +18,8 @@ export function decrypt(key: Buffer, blob: Buffer, aad: string): string {
 }
 
 /* PKCE (RFC 7636): a 43–128 character verifier and its S256 challenge */
-export function pkcePair() { const verifier = crypto.randomBytes(48).toString('base64url'); return { verifier, challenge: crypto.createHash('sha256').update(verifier).digest('base64url') }; }
+export const challengeOf = (verifier: string) => crypto.createHash('sha256').update(verifier).digest('base64url');
+export function pkcePair() { const verifier = crypto.randomBytes(48).toString('base64url'); return { verifier, challenge: challengeOf(verifier) }; }
 
 /* constant-time string comparison for CSRF tokens */
 export function safeEqual(a: string, b: string) { const x = Buffer.from(a, 'utf8'), y = Buffer.from(b, 'utf8'); return x.length === y.length && crypto.timingSafeEqual(x, y); }

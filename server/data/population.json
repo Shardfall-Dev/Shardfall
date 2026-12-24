@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.333",
+ "build": "0.335",
  "world": "e856847b",
  "groundSha256": "34b711395f8ade86168d0bac4f6323c412fc84f4c198faa8e27e3d264e18171e",
  "sightBlock": [
@@ -21151,6 +21151,14 @@
    "type": "skeleton",
    "x": 347.5,
    "y": 840,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "tut:market",
+   "type": "rat",
+   "x": 406.5,
+   "y": 1052,
    "r": 1,
    "max": 0
   },
