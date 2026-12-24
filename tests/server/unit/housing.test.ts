@@ -1227,7 +1227,8 @@ test('house look deeds: every deed has a recipe, plain ones for a practised craf
   for (const id of ids) { const r = SF.RECIPE[id], d = SF.ITEMS[id]; assert.ok(r && r.out === id && r.qty === 1 && d.trade && !d.stack, id);
     if (/_fine$|_hearth$/.test(id)) assert.ok(r.min >= 75 && r.min <= 85, id); else assert.ok(r.min >= 50 && r.min <= 60, id);
     for (const i of Object.keys(r.inputs)) assert.ok(SF.ITEMS[i], id + ' ' + i);
-    assert.ok(SF.npcPlayerOnly(id)); assert.match(SF.npcSellRefusal(SF.newItem(id, 1, null)), /Another house owner/); assert.equal(JSON.stringify(eco).includes('"' + id + '"'), false, 'on no shelf'); }
+    assert.ok(SF.npcPlayerOnly(id)); assert.match(SF.npcSellRefusal(SF.newItem(id, 1, null)), /Another house owner/); assert.equal(JSON.stringify([eco.posts, eco.shops]).includes('"' + id + '"'), false, 'on no shelf');   // eco.prices is the list price of every good, sold by a keeper or not
+    }
 });
 
 test('house looks: an error half-way puts the deed back and leaves the house as it was', async () => {
